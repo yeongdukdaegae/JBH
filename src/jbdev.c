@@ -2236,7 +2236,7 @@ static void handleMsg(MSG *m) {
 /* Windows 「앱」 목록의 버전 · 이름을 지금 것으로 (jdh update 로 올리면 설치 때 적힌 값이 남아 있으므로 · 설치 프로그램이 만든 열쇠가 있을 때만) */
 static void regSync(void) {
     HKEY k; if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{6B1E6C0E-5E0B-4B1B-9C0E-4A44483D4831}_is1", 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &k)) return;
-    wchar_t nm[64]; _snwprintf(nm, 64, L"%ls %ls", JDH_WIDEN(JDH_PRODUCT), JDH_VER_W); nm[63] = 0;
+    wchar_t nm[64]; _snwprintf(nm, 64, L"%ls", JDH_WIDEN(JDH_PRODUCT)); nm[63] = 0;   /* 이름만 (버전은 DisplayVersion 칸) */
     const wchar_t *names[2] = {L"DisplayVersion", L"DisplayName"}, *vals[2] = {JDH_VER_W, nm};
     for (int i = 0; i < 2; i++) {
         wchar_t cur[128] = L""; DWORD sz = sizeof cur, ty = 0;

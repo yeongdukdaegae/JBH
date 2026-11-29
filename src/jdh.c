@@ -2023,7 +2023,7 @@ static int cmdUpdate(int check, int yes, int repair) {
         HKEY k; wchar_t wv[32]; MultiByteToWideChar(CP_UTF8, 0, lat.ver, -1, wv, 32);
         if (!RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{6B1E6C0E-5E0B-4B1B-9C0E-4A44483D4831}_is1", 0, KEY_SET_VALUE, &k)) {
             RegSetValueExW(k, L"DisplayVersion", 0, REG_SZ, (const BYTE *)wv, (DWORD)((wcslen(wv) + 1) * sizeof(wchar_t)));
-            wchar_t nm[64]; swprintf(nm, 64, L"JawBreaker Development %ls", wv);
+            wchar_t nm[64]; swprintf(nm, 64, L"%ls", L"JawBreaker Development");   /* 이름만 (버전은 DisplayVersion 칸) */
             RegSetValueExW(k, L"DisplayName", 0, REG_SZ, (const BYTE *)nm, (DWORD)((wcslen(nm) + 1) * sizeof(wchar_t)));
             RegCloseKey(k);
         }
