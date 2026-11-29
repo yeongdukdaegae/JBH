@@ -31,6 +31,10 @@ jobs:
           New-Item -ItemType Directory -Force P\lib, P\img | Out-Null
           [IO.File]::WriteAllText("$PWD\P\lib\util.jbl", "Lib id util;`n")
           Copy-Item win\jdh.png P\img\logo.png
+          New-Item -ItemType Directory -Force P\ext, P\save | Out-Null
+          [IO.File]::WriteAllText("$PWD\P\save\data.json", "[1, 2]")
+          [IO.File]::WriteAllText("$PWD\P\save\note.txt", "memo")
+          [IO.File]::WriteAllBytes("$PWD\P\ext\Demo.jbx", [byte[]](74, 66, 76, 88, 0, 0, 0, 0))
           # 1초짜리 소리 (wav · 440Hz)
           $sr = 22050; $n = $sr; $ms = New-Object IO.MemoryStream; $bw = New-Object IO.BinaryWriter($ms)
           $bw.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $bw.Write([int](36 + $n * 2)); $bw.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $bw.Write([int]16); $bw.Write([int16]1); $bw.Write([int16]1); $bw.Write([int]$sr); $bw.Write([int]($sr * 2)); $bw.Write([int16]2); $bw.Write([int16]16)

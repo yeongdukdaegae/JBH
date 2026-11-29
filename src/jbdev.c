@@ -1297,21 +1297,69 @@ static void polyFill(HDC dc, const POINT *pt, int n, COLORREF fill, COLORREF edg
     HBRUSH b = CreateSolidBrush(fill); HPEN pn = CreatePen(PS_SOLID, 1, edge);
     HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, pn); Polygon(dc, pt, n); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(b); DeleteObject(pn);
 }
-static void iconFolder(HDC dc, int x, int y, int sz, int open) {   /* 탭이 달린 폴더 (펼치면 앞면이 기울어짐) */
-    COLORREF c = RGB(220, 182, 122), d = mix(c, RGB(0, 0, 0), 70);
-    int t = sz / 6, w = sz, h = sz * 3 / 4, top = y + (sz - h) / 2;
-    POINT back[] = {{x, top}, {x + w * 2 / 5, top}, {x + w * 2 / 5 + t, top + t}, {x + w - 1, top + t}, {x + w - 1, top + h}, {x, top + h}};
-    polyFill(dc, back, 6, d, d);
-    if (open) { POINT fr[] = {{x + t, top + t * 2}, {x + w, top + t * 2}, {x + w - t, top + h}, {x, top + h}}; polyFill(dc, fr, 4, c, c); }
-    else { POINT fr[] = {{x, top + t * 2}, {x + w - 1, top + t * 2}, {x + w - 1, top + h}, {x, top + h}}; polyFill(dc, fr, 4, c, c); }
+/* 탐색기 아이콘: 흑백 선 그림 (테마 글자색 쪽) · 파일 종류는 모양으로 구별 */
+static COLORREF icoCol(void) { return mix(TH.panel, TH.text, 175); }
+static void polyLine(HDC dc, const POINT *pt, int n, COLORREF c) {
+    HPEN pn = CreatePen(PS_SOLID, SC(1) < 1 ? 1 : SC(1), c), op = SelectObject(dc, pn); Polyline(dc, pt, n); SelectObject(dc, op); DeleteObject(pn);
 }
-static void iconFile(HDC dc, int x, int y, int sz, const wchar_t *p) {   /* 귀퉁이가 접힌 종이 · 종류 색 띠 */
-    COLORREF c = fileColor(p), page = mix(TH.panel, TH.text, 40);
-    int w = sz * 3 / 4, h = sz, l = x + (sz - w) / 2, f = sz / 4;
-    POINT pg[] = {{l, y}, {l + w - f, y}, {l + w, y + f}, {l + w, y + h - 1}, {l, y + h - 1}};
-    polyFill(dc, pg, 5, page, mix(page, TH.text, 60));
-    POINT ear[] = {{l + w - f, y}, {l + w, y + f}, {l + w - f, y + f}}; polyFill(dc, ear, 3, mix(page, TH.text, 90), mix(page, TH.text, 90));
-    RECT r = {l + 1, y + h - h / 3, l + w, y + h - 1}; HBRUSH b = CreateSolidBrush(c); FillRect(dc, &r, b); DeleteObject(b);
+static void ellipseLine(HDC dc, int l, int t, int r, int b, COLORREF c, int fill) {
+    HPEN pn = CreatePen(PS_SOLID, SC(1) < 1 ? 1 : SC(1), c); HBRUSH br = fill ? CreateSolidBrush(c) : NULL;
+    HGDIOBJ op = SelectObject(dc, pn), ob = SelectObject(dc, fill ? (HGDIOBJ)br : GetStockObject(NULL_BRUSH));
+    Ellipse(dc, l, t, r, b); SelectObject(dc, op); SelectObject(dc, ob); DeleteObject(pn); if (br) DeleteObject(br);
+}
+static void iconFolder(HDC dc, int x, int y, int sz, int open) {   /* 탭이 달린 폴더 테두리 (펼치면 앞면이 기울어짐) */
+    COLORREF c = icoCol(); int w = sz - 1, h = sz * 3 / 4, top = y + (sz - h) / 2, t = sz / 6;
+    POINT back[] = {{x, top + h}, {x, top}, {x + w * 2 / 5, top}, {x + w * 2 / 5 + t, top + t}, {x + w, top + t}, {x + w, top + h}, {x, top + h}};
+    if (!open) { polyLine(dc, back, 7, c); return; }
+    POINT bk[] = {{x + w - t, top + t * 2}, {x + w - t, top + t}, {x + w * 2 / 5 + t, top + t}, {x + w * 2 / 5, top}, {x, top}, {x, top + h}};
+    polyLine(dc, bk, 6, c);
+    POINT fr[] = {{x, top + h}, {x + t, top + t * 2}, {x + w, top + t * 2}, {x + w - t, top + h}, {x, top + h}}; polyLine(dc, fr, 5, c);
+}
+static int extIs(const wchar_t *p, const wchar_t *list) {   /* list = L".png.jpg" 꼴 */
+    const wchar_t *x = wcsrchr(p, L'.'); if (!x || wcschr(x, L'\\')) return 0;
+    size_t n = wcslen(x);
+    for (const wchar_t *q = list; (q = wcschr(q, L'.')); q++) { size_t m = 1; while (q[m] && q[m] != L'.') m++; if (m == n && !_wcsnicmp(q, x, n)) return 1; }
+    return 0;
+}
+static void iconFile(HDC dc, int x, int y, int sz, const wchar_t *p) {
+    COLORREF c = icoCol(); int s = sz - 1, m = sz / 8;
+    if (extIs(p, L".jb")) {   /* 코드: < > */
+        POINT l[] = {{x + s * 5 / 12, y + m * 2}, {x + m, y + s / 2}, {x + s * 5 / 12, y + s - m * 2}}; polyLine(dc, l, 3, c);
+        POINT r[] = {{x + s * 7 / 12, y + m * 2}, {x + s - m, y + s / 2}, {x + s * 7 / 12, y + s - m * 2}}; polyLine(dc, r, 3, c);
+    } else if (extIs(p, L".jbl")) {   /* 라이브러리: 책 (등 · 띠) */
+        POINT b[] = {{x + m * 2, y + m}, {x + s - m, y + m}, {x + s - m, y + s - m}, {x + m * 2, y + s - m}, {x + m * 2, y + m}}; polyLine(dc, b, 5, c);
+        lineAt(dc, c, 1, x + m * 4, y + m, x + m * 4, y + s - m);
+        lineAt(dc, c, 1, x + m * 5, y + s / 3, x + s - m * 2, y + s / 3);
+    } else if (extIs(p, L".jbs")) {   /* 프로젝트 파일: 육각형 + 가운데 점 */
+        int cx = x + s / 2, cy = y + s / 2, r = s / 2 - m / 2, hr = r * 7 / 8;
+        POINT hx[] = {{cx, cy - r}, {cx + hr, cy - r / 2}, {cx + hr, cy + r / 2}, {cx, cy + r}, {cx - hr, cy + r / 2}, {cx - hr, cy - r / 2}, {cx, cy - r}}; polyLine(dc, hx, 7, c);
+        ellipseLine(dc, cx - m, cy - m, cx + m + 1, cy + m + 1, c, 1);
+    } else if (extIs(p, L".jbx")) {   /* 사용자 라이브러리 묶음: 상자 */
+        int t = s / 4;
+        POINT bx[] = {{x + m, y + t}, {x + s / 2, y + m}, {x + s - m, y + t}, {x + s - m, y + s - t}, {x + s / 2, y + s - m}, {x + m, y + s - t}, {x + m, y + t}}; polyLine(dc, bx, 7, c);
+        POINT in[] = {{x + m, y + t}, {x + s / 2, y + t * 2 - m}, {x + s - m, y + t}}; polyLine(dc, in, 3, c);
+        lineAt(dc, c, 1, x + s / 2, y + t * 2 - m, x + s / 2, y + s - m);
+    } else if (extIs(p, L".png.jpg.jpeg.gif.bmp.webp.ico")) {   /* 그림: 틀 · 산 · 해 */
+        POINT f[] = {{x + m, y + m * 2}, {x + s - m, y + m * 2}, {x + s - m, y + s - m * 2}, {x + m, y + s - m * 2}, {x + m, y + m * 2}}; polyLine(dc, f, 5, c);
+        POINT mt[] = {{x + m * 2, y + s - m * 3}, {x + s * 2 / 5, y + s / 2}, {x + s * 3 / 5, y + s * 2 / 3}, {x + s * 3 / 4, y + s / 2 + m}, {x + s - m * 2, y + s - m * 3}}; polyLine(dc, mt, 5, c);
+        ellipseLine(dc, x + s - m * 5, y + m * 3, x + s - m * 3, y + m * 5, c, 1);
+    } else if (extIs(p, L".wav.mp3.ogg.m4a.flac")) {   /* 소리: 음표 */
+        int hx = x + s / 3, hy = y + s - m * 3;
+        ellipseLine(dc, hx - m * 2, hy - m - m / 2, hx + m, hy + m + m / 2, c, 1);
+        lineAt(dc, c, 1, hx + m - 1, hy, hx + m - 1, y + m);
+        POINT fl[] = {{hx + m - 1, y + m}, {x + s - m * 2, y + m * 3}, {x + s - m * 2, y + m * 5}}; polyLine(dc, fl, 3, c);
+    } else if (extIs(p, L".ttf.otf.woff.woff2")) {   /* 글꼴: A */
+        POINT a[] = {{x + m * 2, y + s - m}, {x + s / 2, y + m}, {x + s - m * 2, y + s - m}}; polyLine(dc, a, 3, c);
+        lineAt(dc, c, 1, x + s / 3, y + s * 2 / 3, x + s * 2 / 3, y + s * 2 / 3);
+    } else if (extIs(p, L".json")) {   /* JSON: { } */
+        POINT l[] = {{x + s * 2 / 5, y + m}, {x + s / 4, y + m * 2}, {x + s / 4, y + s / 2 - m}, {x + m, y + s / 2}, {x + s / 4, y + s / 2 + m}, {x + s / 4, y + s - m * 2}, {x + s * 2 / 5, y + s - m}}; polyLine(dc, l, 7, c);
+        POINT r[] = {{x + s * 3 / 5, y + m}, {x + s * 3 / 4, y + m * 2}, {x + s * 3 / 4, y + s / 2 - m}, {x + s - m, y + s / 2}, {x + s * 3 / 4, y + s / 2 + m}, {x + s * 3 / 4, y + s - m * 2}, {x + s * 3 / 5, y + s - m}}; polyLine(dc, r, 7, c);
+    } else {   /* 그 밖: 귀퉁이가 접힌 종이 + 글 줄 */
+        int w = s * 3 / 4, l = x + (s - w) / 2, f = s / 4;
+        POINT pg[] = {{l, y}, {l + w - f, y}, {l + w, y + f}, {l + w, y + s}, {l, y + s}, {l, y}}; polyLine(dc, pg, 6, c);
+        POINT ear[] = {{l + w - f, y}, {l + w - f, y + f}, {l + w, y + f}}; polyLine(dc, ear, 3, c);
+        lineAt(dc, c, 1, l + m, y + s / 2, l + w - m, y + s / 2); lineAt(dc, c, 1, l + m, y + s * 3 / 4, l + w - m, y + s * 3 / 4);
+    }
 }
 static HTREEITEM DROPHI;   /* 끌어 놓을 곳 (강조) */
 static LRESULT treeDraw(NMTVCUSTOMDRAW *cd) {
