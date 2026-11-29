@@ -120,6 +120,7 @@ Jawbreaker 는 이 저장소 주인이 만드는 프로그래밍 언어와 게�
 - **.jbx 는 C 와 같은 믿음**: 격리 (워커 · iframe) 없이 엔진과 같은 스레드에서 돌고 명령어가 값을 바로 돌려준다 (jdl.json 명령어의 `"returns"`). 신뢰 확인 창은 남긴다 (처음 넣을 때 한 번 · 문구는 "격리 없음").
 - **C 는 하위 언어** (Kotlin ↔ Java 꼴): `Use c "lib/x.c" call al;` → `JB_EXPORT` 함수를 식 · 명령으로 바로 부름. jdh 가 프로젝트와 같이 컴파일 (EXE 는 실행기와 함께 · 웹은 같은 스레드의 wasm · C 변환은 소스 그대로). 검사기가 서명을 읽어 인자 · 형식을 미리 검사.
 - **C++ 도 같은 하위 언어**: `Use cpp "lib/x.cpp" call al;` (또는 .jbx 의 `native/*.cpp`) — `zig c++` 로 같이 컴파일 · 내보내는 함수는 `extern "C"` (jdh.h 가 감쌈 · `JB_EXPORT` 도 extern "C") · 예외는 C 경계를 넘지 않게 잡아서 오류로 (`jdh_error`). 웹은 wasm32-wasi 의 libc++ (예외 끔).
+- **C# 은 둘 다**: ① 백엔드 (따로 도는 C# 프로그램 · JSON Lines · 웹 · EXE · 도우미 `JdhBridge.cs`) ② EXE 에서는 하위 언어로도 — `Use cs "lib/X.cs" call al;` · `[UnmanagedCallersOnly(EntryPoint = "…")]` 정적 메서드를 jdh 가 .NET NativeAOT 로 네이티브 DLL 로 만들어 같은 프로세스에서 바로 부름 (.NET SDK 필요 · 웹 · HTML · APK 에서는 "EXE 에서만" 검사 오류).
 - **JS 는 백엔드로만**: 게임 안에 넣지 않고 따로 도는 프로그램 (Node 등) 으로 돌며 아래 규약으로 주고받음.
 - **밖의 프로그램과 통신**: JSON Lines 규약 (`{"t":"call","id","fn","args"}` · `{"t":"ret","id","v"}` · `{"t":"ev","name","v"}` · 값은 data · compound 의 JSON 규칙). 통로 = localhost WebSocket (`jaw.connect` · 웹 · EXE) · 자식 프로세스 표준 입출력 (`jaw.spawn` · EXE 만). 웹은 처음 접속할 때 묻는다.
 - 차례: A1 명령어 돌려주는 값 → A2 웹 같은 스레드 → B C 하위 언어 → C 통신 (엔진 1.8).
