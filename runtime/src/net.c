@@ -22,6 +22,7 @@
 #include <ncrypt.h>
 #else
 #include <unistd.h>
+#include <errno.h>
 #include <netdb.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -33,8 +34,17 @@
 #define NET_SRV 8
 #define NET_MAX (NET_CLI + NET_ACC + NET_SRV)
 #define NET_CAP (16 << 20)
+/* 서버를 지키는 한도 (보안 점검 · 0.8.8) — 한 클라이언트가 게임을 멈추거나 메모리를 바닥내지 못하게
+ *   NET_PEND: 받은 접속 스레드 (머리 · 본문을 받는 중 포함) · NET_WSMAX: 서버 WebSocket (HTTP 자리를 남김) · REQ_BUDGET: 받는 중 · 답을 기다리는 요청 본문의 합
+ *   SRV_DEADLINE: 머리 + 본문을 다 받을 때까지 (초) · SRV_SNDTIMEO: 보내기 한 번이 막히는 한도 · WS_IDLE: 조용하면 ping, 한 번 더 조용하면 닫음 */
+#define NET_PEND (NET_ACC + 32)
+#define NET_WSMAX 128
+#define REQ_BUDGET (256LL << 20)
+#define SRV_DEADLINE 30
+#define SRV_SNDTIMEO 30000
+#define WS_IDLE 60000
 enum { K_HTTP = 1, K_WS, K_SRV, K_REQ };
-typedef struct Msg { unsigned char *b; int n; struct Msg *next; } Msg;
+typedef struct Msg { unsigned char *b; int n, shut; struct Msg *next; } Msg;   /* shut: 보낸 뒤 연결을 닫음 (close 틀) */
 typedef struct {
     int kind, id, released, running;
     /* http */
@@ -45,6 +55,7 @@ typedef struct {
     /* 서버: srv = 받은 서버 번호 (0 = 클라이언트) · sk = 소켓 · ready = 꺼낼 수 있음 · taken = 꺼냄 · seq = 받은 차례
      *   K_SRV: port · K_REQ: method · url (경로) · headers · req (본문) · addr · 답 (done · rst · rhead · rbody) */
     int srv, ready, taken, done, port, rst, rn; unsigned seq; long long sk; char addr[64]; char *rhead; unsigned char *rbody; void *tls, *cred;   /* tls = 받은 연결의 Tls · cred = 서버의 TCred */
+    Msg *oh, *ot; int obytes, wexit, wdead;   /* 서버 WebSocket 의 보낼 큐 — 쓰기 스레드가 MU 없이 보냄 (게임 스레드는 큐에 넣기만) */
 #ifdef _WIN32
     HINTERNET h, hc;
 #else
@@ -72,9 +83,10 @@ static Conn *slotNew(int kind) {   /* MU 를 잡은 채로 */
     return NULL;
 }
 static Conn *slotOf(int id, int kind) { if (id <= 0) return NULL; Conn *c = &CN[(id - 1) % NET_MAX]; return c->kind == kind && c->id == id && !c->released ? c : NULL; }
+static void msgFree(Msg *m) { while (m) { Msg *n = m->next; free(m->b); free(m); m = n; } }
 static void slotFree(Conn *c) {   /* MU 를 잡은 채로 */
     free(c->body); free(c->method); free(c->url); free(c->headers); free(c->req); free(c->rhead); free(c->rbody);
-    for (Msg *m = c->head; m; ) { Msg *n = m->next; free(m->b); free(m); m = n; }
+    msgFree(c->head); msgFree(c->oh);
     memset(c, 0, sizeof *c);
 }
 static int grow(unsigned char **b, int *n, int *cap, const unsigned char *p, int k) {
@@ -85,7 +97,7 @@ static int grow(unsigned char **b, int *n, int *cap, const unsigned char *p, int
 static void wsPush(Conn *c, unsigned char *b, int n) {   /* b 는 넘겨받음 */
     pthread_mutex_lock(&MU);
     if (c->released || c->qbytes + n > NET_CAP) { free(b); pthread_mutex_unlock(&MU); return; }
-    Msg *m = malloc(sizeof *m); m->b = b; m->n = n; m->next = NULL;
+    Msg *m = malloc(sizeof *m); m->b = b; m->n = n; m->shut = 0; m->next = NULL;
     if (c->tail) c->tail->next = m; else c->head = m;
     c->tail = m; c->qbytes += n;
     pthread_mutex_unlock(&MU);
@@ -281,6 +293,8 @@ typedef SOCKET sk_t;
 typedef int sklen_t;
 static int skInit(void) { static int ok; if (!ok) { WSADATA w; ok = WSAStartup(MAKEWORD(2, 2), &w) == 0; } return ok; }
 static void skTimeout(sk_t s, int ms) { DWORD t = (DWORD)ms; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char *)&t, sizeof t); }
+static void skSndTimeout(sk_t s, int ms) { DWORD t = (DWORD)ms; setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (const char *)&t, sizeof t); }
+static int skTimedOut(void) { int e = WSAGetLastError(); return e == WSAETIMEDOUT || e == WSAEWOULDBLOCK; }
 static void skSleep(int ms) { Sleep((DWORD)ms); }
 #else
 typedef int sk_t;
@@ -290,6 +304,8 @@ typedef int sk_t;
 typedef socklen_t sklen_t;
 static int skInit(void) { return 1; }
 static void skTimeout(sk_t s, int ms) { struct timeval t = {ms / 1000, (ms % 1000) * 1000}; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &t, sizeof t); }
+static void skSndTimeout(sk_t s, int ms) { struct timeval t = {ms / 1000, (ms % 1000) * 1000}; setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &t, sizeof t); }
+static int skTimedOut(void) { return errno == EAGAIN || errno == EWOULDBLOCK; }
 static void skSleep(int ms) { struct timespec t = {ms / 1000, (long)(ms % 1000) * 1000000L}; nanosleep(&t, NULL); }
 #endif
 static pthread_cond_t CV = PTHREAD_COND_INITIALIZER;
@@ -298,7 +314,7 @@ static int skSend(sk_t s, const void *b, size_t n) { const char *p = b; while (n
 /* ---- 연결 하나의 입출력: 평문 소켓 또는 TLS (https · wss — Windows 의 SChannel) ---- */
 typedef struct TCred TCred;
 typedef struct Tls Tls;
-typedef struct { sk_t s; Tls *t; } Io;
+typedef struct { sk_t s; Tls *t; const unsigned char *pre; int pn; } Io;   /* pre: 먼저 내줄 바이트 (WebSocket 악수와 같이 온 첫 틀) */
 #ifdef _WIN32
 /* 서버의 인증서 (.pfx 를 읽은 것) — 그 서버와 연결들이 나눠 씀 (ref) */
 struct TCred { CredHandle h; HCERTSTORE st; PCCERT_CONTEXT cert; int ref; };
@@ -439,7 +455,10 @@ static int tlsRecv(Io *io, void *out, int n) { (void)io; (void)out; (void)n; ret
 static int tlsSend(Io *io, const void *d, size_t n) { (void)io; (void)d; (void)n; return 0; }
 static void tlsEnd(Io *io) { (void)io; }
 #endif
-static int ioRecv(Io *io, void *b, int n) { return io->t ? tlsRecv(io, b, n) : recv(io->s, b, n, 0); }
+static int ioRecv(Io *io, void *b, int n) {
+    if (io->pn > 0) { int k = io->pn < n ? io->pn : n; memcpy(b, io->pre, (size_t)k); io->pre += k; io->pn -= k; return k; }
+    return io->t ? tlsRecv(io, b, n) : recv(io->s, b, n, 0);
+}
 static int ioRecvN(Io *io, void *b, size_t n) { char *p = b; while (n) { int k = ioRecv(io, p, (int)(n > (1u << 30) ? (1u << 30) : n)); if (k <= 0) return 0; p += k; n -= (size_t)k; } return 1; }
 static int ioSend(Io *io, const void *b, size_t n) { return io->t ? tlsSend(io, b, n) : skSend(io->s, b, n); }
 static void ioClose(Io *io) { tlsEnd(io); shutdown(io->s, 2); skClose(io->s); }
@@ -508,6 +527,8 @@ static void srvReply(Io *io, int st, const char *uh, const unsigned char *body, 
         const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p);
         while (ln && p[ln - 1] == '\r') ln--;
         int skip = !ln || !memchr(p, ':', ln) || (ln >= 15 && lowEq(p, "content-length:", 15)) || (ln >= 11 && lowEq(p, "connection:", 11));
+        for (size_t i = 0; i < ln && !skip; i++) { unsigned char ch = (unsigned char)p[i]; if ((ch < 32 && ch != '\t') || ch == 127) skip = 1; }   /* CR · LF · NUL 등 = 머리 끼워 넣기 */
+        if (!skip) { const char *co = memchr(p, ':', ln); if (co == p) skip = 1; for (const char *q = p; q < co && !skip; q++) if (*q == ' ' || *q == '\t') skip = 1; }   /* 이름에 빈칸 없음 */
         if (!skip) { memcpy(w, p, ln); w += ln; *w++ = '\r'; *w++ = '\n'; }
         p = e ? e + 1 : p + strlen(p);
     }
@@ -516,71 +537,180 @@ static void srvReply(Io *io, int st, const char *uh, const unsigned char *body, 
     free(h);
 }
 static void srvBye(Io *io, int st, const char *msg) { srvReply(io, st, NULL, (const unsigned char *)msg, (int)strlen(msg)); ioClose(io); }
-/* 서버 쪽 WebSocket 틀 (가리지 않음) */
-static int srvFrame(Io *io, int op, const void *d, int n) {
+/* 서버 쪽 WebSocket 틀 (가리지 않음) — 머리 + 내용을 한 덩어리로 */
+static unsigned char *frameMake(int op, const void *d, int n, int *outn) {
     unsigned char h[10]; int k = 0; h[k++] = (unsigned char)(0x80 | op);
     if (n < 126) h[k++] = (unsigned char)n; else if (n < 65536) { h[k++] = 126; h[k++] = (unsigned char)(n >> 8); h[k++] = (unsigned char)n; }
     else { h[k++] = 127; for (int i = 7; i >= 0; i--) h[k++] = (unsigned char)(((unsigned long long)n >> (8 * i)) & 255); }
-    return ioSend(io, h, (size_t)k) && (!n || ioSend(io, d, (size_t)n));
+    unsigned char *b = malloc((size_t)k + (size_t)n + 1); if (!b) return NULL;
+    memcpy(b, h, (size_t)k); if (n) memcpy(b + k, d, (size_t)n); *outn = k + n; return b;
 }
-static void srvWsLoop(Conn *c, Io *io) {
-    unsigned char *acc = NULL; int an = 0, cap = 0;
+static pthread_cond_t WCV = PTHREAD_COND_INITIALIZER;   /* 쓰기 스레드를 깨움 */
+/* MU 를 잡은 채로 — 큐에 넣기만 (보내기는 쓰기 스레드) · 큐가 16MB 를 넘거나 쓰기가 끝났으면 0 */
+static int outPush(Conn *c, int op, const void *d, int n, int shut) {
+    if (c->wdead || c->wexit || c->obytes + n > NET_CAP) return 0;
+    int fn = 0; unsigned char *b = frameMake(op, d, n, &fn); Msg *m = b ? malloc(sizeof *m) : NULL;
+    if (!m) { free(b); return 0; }
+    m->b = b; m->n = fn; m->shut = shut; m->next = NULL;
+    if (c->ot) c->ot->next = m; else c->oh = m;
+    c->ot = m; c->obytes += fn; pthread_cond_broadcast(&WCV); return 1;
+}
+typedef struct { Conn *c; Io *io; } WArg;
+static void *wsWriter(void *a) {
+    Conn *c = ((WArg *)a)->c; Io *io = ((WArg *)a)->io;
+    pthread_mutex_lock(&MU);
     for (;;) {
-        unsigned char h[2]; if (!ioRecvN(io, h, 2)) break;
+        while (!c->oh && !c->wexit) pthread_cond_wait(&WCV, &MU);
+        Msg *m = c->oh; if (!m) break;
+        c->oh = m->next; if (!c->oh) c->ot = NULL; c->obytes -= m->n;
+        pthread_mutex_unlock(&MU);
+        int ok = ioSend(io, m->b, (size_t)m->n), sh = m->shut; free(m->b); free(m);   /* 받지 않는 클라이언트면 SO_SNDTIMEO 에서 실패 */
+        pthread_mutex_lock(&MU);
+        if (!ok || sh) { c->wdead = 1; msgFree(c->oh); c->oh = c->ot = NULL; c->obytes = 0; shutdown(io->s, 2); break; }   /* 읽기 쪽도 깨어나 끝남 */
+    }
+    pthread_mutex_unlock(&MU);
+    return NULL;
+}
+/* 틀 하나의 나머지를 받음 · 실패 = 끊김 또는 시간 초과 */
+static int wsRead(Io *io, void *b, size_t n) { return ioRecvN(io, b, n); }
+static void srvWsLoop(Conn *c, Io *io) {
+    unsigned char *acc = NULL; int an = 0, cap = 0, pinged = 0, inMsg = 0;
+    for (;;) {
+        unsigned char h[2];
+        int k = ioRecv(io, h, 1);
+        if (k <= 0) {   /* 조용함: 한 번은 ping 을 보내 보고, 그래도 조용하면 닫음 (WS_IDLE 두 번) */
+            if (k < 0 && skTimedOut() && !pinged) { pthread_mutex_lock(&MU); int ok = outPush(c, 9, "jb", 2, 0); pthread_mutex_unlock(&MU); if (!ok) break; pinged = 1; continue; }
+            break;
+        }
+        pinged = 0;
+        if (!wsRead(io, h + 1, 1)) break;
         int op = h[0] & 15, fin = h[0] & 0x80, masked = h[1] & 0x80; unsigned long long len = h[1] & 127;
-        if (len == 126) { unsigned char e[2]; if (!ioRecvN(io, e, 2)) break; len = (unsigned long long)e[0] << 8 | e[1]; }
-        else if (len == 127) { unsigned char e[8]; if (!ioRecvN(io, e, 8)) break; len = 0; for (int i = 0; i < 8; i++) len = len << 8 | e[i]; }
-        unsigned char mk[4] = {0, 0, 0, 0}; if (masked && !ioRecvN(io, mk, 4)) break;
-        if (len > NET_CAP) break;
-        unsigned char *p = malloc(len ? (size_t)len : 1); if (len && !ioRecvN(io, p, (size_t)len)) { free(p); break; }
-        if (masked) for (unsigned long long i = 0; i < len; i++) p[i] ^= mk[i & 3];
-        if (op == 8) { pthread_mutex_lock(&MU); if (c->sk != -1) srvFrame(io, 8, p, len >= 2 ? 2 : 0); pthread_mutex_unlock(&MU); free(p); break; }
-        if (op == 9) { pthread_mutex_lock(&MU); if (c->sk != -1) srvFrame(io, 10, p, (int)len); pthread_mutex_unlock(&MU); free(p); continue; }
+        if (h[0] & 0x70) break;                                  /* RSV (확장 없음) */
+        if ((op > 2 && op < 8) || op > 10) break;               /* 없는 opcode */
+        if (!masked) break;                                       /* 클라이언트 틀은 반드시 가림 (RFC 6455) */
+        if (op >= 8 && (!fin || len > 125)) break;               /* 제어 틀은 조각 없이 125 바이트까지 */
+        if (op == 0 && !inMsg) break;                             /* 이을 메시지가 없음 */
+        if ((op == 1 || op == 2) && inMsg) break;                 /* 앞 메시지가 안 끝났는데 새 메시지 */
+        if (len == 126) { unsigned char e[2]; if (!wsRead(io, e, 2)) break; len = (unsigned long long)e[0] << 8 | e[1]; }
+        else if (len == 127) { unsigned char e[8]; if (!wsRead(io, e, 8)) break; len = 0; for (int i = 0; i < 8; i++) len = len << 8 | e[i]; }
+        unsigned char mk[4]; if (!wsRead(io, mk, 4)) break;
+        if (len > NET_CAP || (op < 8 && (unsigned long long)an + len > NET_CAP)) break;
+        unsigned char *p = malloc(len ? (size_t)len : 1); if (!p) break;
+        if (len && !wsRead(io, p, (size_t)len)) { free(p); break; }
+        for (unsigned long long i = 0; i < len; i++) p[i] ^= mk[i & 3];
+        if (op == 8) { pthread_mutex_lock(&MU); outPush(c, 8, p, len >= 2 ? 2 : 0, 0); pthread_mutex_unlock(&MU); free(p); break; }
+        if (op == 9) { pthread_mutex_lock(&MU); int ok = outPush(c, 10, p, (int)len, 0); pthread_mutex_unlock(&MU); free(p); if (!ok) break; continue; }
         if (op == 10) { free(p); continue; }
         int okg = grow(&acc, &an, &cap, p, (int)len); free(p); if (!okg) break;
+        inMsg = !fin;
         if (fin) { wsPush(c, acc ? acc : calloc(1, 1), an); acc = NULL; an = 0; cap = 0; }
     }
     free(acc);
 }
+/* 받은 접속 스레드 수 (머리 · 본문을 받는 중 포함) · 받는 중 · 답을 기다리는 본문의 합 — MU */
+static int ACTIVE; static long long REQMEM;
 typedef struct { sk_t s; int sid; char addr[64]; TCred *cr; } Acc;
-static void *connThread(void *a) {
-    Acc x = *(Acc *)a; free(a); sk_t s = x.s; Io io0 = {s, NULL}, *io = &io0;
-    skTimeout(s, 30000);
+/* 남은 시간 (마감까지) 을 받기 시간 제한으로 — 0 이하면 마감 지남 */
+static int dlLeft(sk_t s, time_t dl) { long left = (long)(dl - time(NULL)); if (left <= 0) return 0; skTimeout(s, (int)(left * 1000)); return 1; }
+static int tokenCh(char ch) { return ch > 32 && ch < 127 && !strchr("()<>@,;:\\\"/[]?={}", ch); }
+/* 요청 머리 검사 (보안 점검 6): 줄마다 "이름: 값" · 이름은 토큰 (빈칸 없음) · 값에 제어 문자 없음 · 이어 쓰기 (obs-fold) 없음 */
+static int hdrValid(const char *hd) {
+    for (const char *p = hd; *p; ) {
+        const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p);
+        if (ln) {
+            const char *co = memchr(p, ':', ln); if (!co || co == p) return 0;
+            for (const char *q = p; q < co; q++) if (!tokenCh(*q)) return 0;
+            for (const char *q = co + 1; q < p + ln; q++) { unsigned char ch = (unsigned char)*q; if ((ch < 32 && ch != '\t') || ch == 127) return 0; }
+        }
+        p = e ? e + 1 : p + ln;
+    }
+    return 1;
+}
+/* Content-Length: 숫자만 · 여러 번이면 모두 같아야 · -1 = 없음 · -2 = 틀림 */
+static long long hdrLength(const char *hd) {
+    long long v = -1;
+    for (const char *p = hd; *p; ) {
+        const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p);
+        if (ln > 15 && lowEq(p, "content-length:", 15)) {
+            const char *q = p + 15, *z = p + ln; while (q < z && (*q == ' ' || *q == '\t')) q++; while (z > q && (z[-1] == ' ' || z[-1] == '\t')) z--;
+            if (q == z || z - q > 10) return -2;
+            long long x = 0; for (const char *r = q; r < z; r++) { if (*r < '0' || *r > '9') return -2; x = x * 10 + (*r - '0'); }
+            if (v >= 0 && v != x) return -2;
+            v = x;
+        }
+        p = e ? e + 1 : p + ln;
+    }
+    return v;
+}
+static void *connBody(Acc x) {
+    sk_t s = x.s; Io io0 = {s, NULL, NULL, 0}, *io = &io0;
+    time_t dl = time(NULL) + SRV_DEADLINE;   /* 머리 + 본문을 받는 마감 (느리게 보내기 막음) */
+    skTimeout(s, SRV_DEADLINE * 1000); skSndTimeout(s, SRV_SNDTIMEO);
 #ifdef _WIN32
     if (x.cr) { io->t = tlsAccept(s, x.cr); if (!io->t) { pthread_mutex_lock(&MU); credDrop(x.cr); pthread_mutex_unlock(&MU); shutdown(s, 2); skClose(s); return NULL; } }
 #endif
-    /* 머리 (64KB 까지) */
-    int cap = 65536 + 1, n = 0; char *buf = malloc((size_t)cap), *end = NULL;
+    /* 머리 (64KB 까지 · NUL 은 받지 않음) */
+    int cap = 65536 + 1, n = 0, scan = 0, bad = 0; char *buf = malloc((size_t)cap), *end = NULL;
     while (!end && n < cap - 1) {
-        int k = ioRecv(io, buf + n, cap - 1 - n); if (k <= 0) break;
-        n += k; buf[n] = 0; end = strstr(buf, "\r\n\r\n");
+        if (!dlLeft(s, dl)) { bad = 408; break; }
+        int k = ioRecv(io, buf + n, cap - 1 - n); if (k <= 0) { if (k < 0 && skTimedOut()) bad = 408; break; }
+        if (memchr(buf + n, 0, (size_t)k)) { bad = 400; break; }
+        n += k; buf[n] = 0;
+        end = strstr(buf + scan, "\r\n\r\n"); scan = n > 3 ? n - 3 : 0;   /* 새로 받은 곳만 다시 찾음 */
     }
-    if (!end) { if (n >= cap - 1) srvBye(io, 431, "request header too large"); else ioClose(io); free(buf); return NULL; }
+    if (!end) {
+        if (bad == 400) srvBye(io, 400, "bad request");
+        else if (bad == 408) srvBye(io, 408, "request timeout");
+        else if (n >= cap - 1) srvBye(io, 431, "request header too large");
+        else ioClose(io);
+        free(buf); return NULL;
+    }
     *end = 0; char *bodyAt = end + 4; int have = n - (int)(bodyAt - buf);
-    char method[16], target[4096];
     char *nl = strstr(buf, "\r\n"); if (nl) *nl = 0;
-    if (sscanf(buf, "%15s %4095s HTTP/", method, target) != 2) { srvBye(io, 400, "bad request"); free(buf); return NULL; }
+    /* 요청 줄: "방법 경로 HTTP/1.x" — 방법은 대문자 16자까지 · 경로는 / 로 시작 · 4096자까지 */
+    char method[17], target[4096]; int ml = 0;
+    const char *q = buf; while (*q >= 'A' && *q <= 'Z' && ml < 16) method[ml++] = *q++; method[ml] = 0;
+    if (!ml || *q != ' ') { srvBye(io, ml >= 16 ? 501 : 400, "bad request"); free(buf); return NULL; }
+    q++; const char *sp = strchr(q, ' ');
+    if (!sp || *q != '/') { srvBye(io, 400, "bad request"); free(buf); return NULL; }
+    if ((size_t)(sp - q) >= sizeof target) { srvBye(io, 414, "URI too long"); free(buf); return NULL; }
+    memcpy(target, q, (size_t)(sp - q)); target[sp - q] = 0;
+    for (const char *t = target; *t; t++) if ((unsigned char)*t <= 32 || *t == 127) { srvBye(io, 400, "bad request"); free(buf); return NULL; }
+    if (strncmp(sp + 1, "HTTP/1.", 7) || !sp[8] || sp[9]) { srvBye(io, 400, "bad request"); free(buf); return NULL; }
     /* 머리 → "이름: 값\n…" */
     char *hd = malloc(strlen(nl ? nl + 2 : "") + 2), *hw = hd;
-    for (const char *p = nl ? nl + 2 : ""; *p; p++) { if (*p == '\r') continue; *hw++ = *p; }
+    for (const char *p = nl ? nl + 2 : ""; *p; p++) {   /* 줄 끝은 CRLF 만 (CR 하나 · LF 하나는 400 — 앞의 프록시와 해석이 어긋나지 않게) */
+        if (*p == '\r') { if (p[1] != '\n') { free(hd); srvBye(io, 400, "bad request"); free(buf); return NULL; } continue; }
+        if (*p == '\n' && (p == (nl ? nl + 2 : "") || p[-1] != '\r')) { free(hd); srvBye(io, 400, "bad request"); free(buf); return NULL; }
+        *hw++ = *p;
+    }
     *hw = 0;
-    char up[32] = "", key[128] = "", cl[32] = "", te[64] = "";
-    hdrGet(hd, "upgrade", up, sizeof up); hdrGet(hd, "sec-websocket-key", key, sizeof key); hdrGet(hd, "content-length", cl, sizeof cl); hdrGet(hd, "transfer-encoding", te, sizeof te);
+    if (!hdrValid(hd)) { free(hd); srvBye(io, 400, "bad request"); free(buf); return NULL; }
+    char up[32] = "", key[128] = "", te[64] = "", ver[16] = "";
+    hdrGet(hd, "upgrade", up, sizeof up); hdrGet(hd, "sec-websocket-key", key, sizeof key); hdrGet(hd, "transfer-encoding", te, sizeof te); hdrGet(hd, "sec-websocket-version", ver, sizeof ver);
     if (*up && lowEq(up, "websocket", 10) && *key) {
-        /* ---- WebSocket ---- */
+        /* ---- WebSocket ---- (GET · 판 13 · 키는 base64 24자) */
+        if (strcmp(method, "GET") || strcmp(ver, "13") || strlen(key) != 24) { free(hd); free(buf); srvBye(io, 400, "bad websocket request"); return NULL; }
         pthread_mutex_lock(&MU);
-        Conn *sv = slotOf(x.sid, K_SRV); Conn *c = sv && slotCount(1) < NET_ACC ? slotNew(K_WS) : NULL;
+        int nws = 0; for (int i = 0; i < NET_MAX; i++) if (CN[i].kind == K_WS && CN[i].srv) nws++;
+        Conn *sv = slotOf(x.sid, K_SRV); Conn *c = sv && slotCount(1) < NET_ACC && nws < NET_WSMAX ? slotNew(K_WS) : NULL;   /* WebSocket 은 HTTP 자리를 남김 */
         if (c) { c->srv = x.sid; c->sk = (long long)s; c->tls = io->t; c->running = 1; c->method = sdup("GET"); c->url = sdup(target); c->headers = hd; hd = NULL; snprintf(c->addr, sizeof c->addr, "%s", x.addr); c->seq = ++SEQ; }
         pthread_mutex_unlock(&MU);
-        free(buf);
-        if (!c) { free(hd); srvBye(io, 503, "server busy"); return NULL; }
+        if (!c) { free(hd); free(buf); srvBye(io, 503, "server busy"); return NULL; }
         char cat[200], acc[64]; unsigned char dg[20];
         snprintf(cat, sizeof cat, "%s258EAFA5-E914-47DA-95CA-C5AB0DC85B11", key); sha1((const unsigned char *)cat, strlen(cat), dg); b64(dg, 20, acc);
         char resp[256]; int rl = snprintf(resp, sizeof resp, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", acc);
         int ok = ioSend(io, resp, (size_t)rl);
-        skTimeout(s, 0);   /* 메시지는 언제 올지 모름 */
-        pthread_mutex_lock(&MU); c->wstate = ok ? 1 : 2; c->ready = 1; pthread_mutex_unlock(&MU);
-        if (ok) srvWsLoop(c, io);
+        skTimeout(s, WS_IDLE);   /* 조용하면 ping (srvWsLoop) */
+        io->pre = (const unsigned char *)bodyAt; io->pn = have;   /* 악수와 같이 온 첫 틀 */
+        WArg wa = {c, io}; pthread_t wt; int wok = ok && pthread_create(&wt, NULL, wsWriter, &wa) == 0;
+        pthread_mutex_lock(&MU); c->wstate = wok ? 1 : 2; c->ready = 1; if (!wok) c->wdead = 1; pthread_mutex_unlock(&MU);
+        if (wok) {
+            srvWsLoop(c, io);
+            pthread_mutex_lock(&MU); c->wexit = 1; pthread_cond_broadcast(&WCV); pthread_mutex_unlock(&MU);
+            pthread_join(wt, NULL);   /* 남은 것 (close 답 등) 을 보내고 끝남 · 막혀도 SO_SNDTIMEO 까지 */
+        }
+        free(buf);
         pthread_mutex_lock(&MU);
         c->sk = -1; c->tls = NULL; c->running = 0; if (c->wstate == 1) c->wstate = 2;
         if (c->released) slotFree(c);
@@ -590,11 +720,24 @@ static void *connThread(void *a) {
     }
     /* ---- HTTP ---- */
     if (*te) { free(hd); free(buf); srvBye(io, 411, "Content-Length required (chunked is not supported)"); return NULL; }
-    long long want = *cl ? atoll(cl) : 0;
-    if (want < 0 || want > NET_CAP) { free(hd); free(buf); srvBye(io, 413, "body too large"); return NULL; }
+    long long want = hdrLength(hd);
+    if (want == -2) { free(hd); free(buf); srvBye(io, 400, "bad Content-Length"); return NULL; }
+    if (want < 0) want = 0;
+    if (want > NET_CAP) { free(hd); free(buf); srvBye(io, 413, "body too large"); return NULL; }
+    /* 본문을 받기 전에: 자리가 있는지 · 본문 메모리 예산 (REQ_BUDGET) 을 먼저 잡음 */
+    pthread_mutex_lock(&MU);
+    int room = slotOf(x.sid, K_SRV) && slotCount(1) < NET_ACC && REQMEM + want <= REQ_BUDGET;
+    if (room) REQMEM += want;
+    pthread_mutex_unlock(&MU);
+    if (!room) { free(hd); free(buf); srvBye(io, 503, "server busy"); return NULL; }
     unsigned char *body = malloc((size_t)want + 1); int got = have < want ? have : (int)want;
     memcpy(body, bodyAt, (size_t)got);
-    if (got < want && !ioRecvN(io, body + got, (size_t)(want - got))) { free(body); free(hd); free(buf); ioClose(io); return NULL; }
+    while (got < want) {   /* 마감 안에 */
+        if (!dlLeft(s, dl)) break;
+        int k = ioRecv(io, body + got, (int)(want - got > (1 << 30) ? (1 << 30) : want - got)); if (k <= 0) break;
+        got += k;
+    }
+    if (got < want) { free(body); free(hd); free(buf); pthread_mutex_lock(&MU); REQMEM -= want; pthread_mutex_unlock(&MU); srvBye(io, 408, "request timeout"); return NULL; }
     body[want] = 0; free(buf);
     pthread_mutex_lock(&MU);
     Conn *sv = slotOf(x.sid, K_SRV); Conn *c = sv && slotCount(1) < NET_ACC ? slotNew(K_REQ) : NULL;
@@ -607,12 +750,19 @@ static void *connThread(void *a) {
     int had = c != NULL, done = c && c->done, st = done ? c->rst : 503, rn = done ? c->rn : 0;
     char *rh = done ? c->rhead : NULL; unsigned char *rb = done ? c->rbody : NULL;
     if (c) { c->rhead = NULL; c->rbody = NULL; c->running = 0; slotFree(c); }
+    REQMEM -= want;
     pthread_mutex_unlock(&MU);
     free(hd); free(body);
-    if (done) srvReply(io, st, rh, rb, rn);
+    if (done) srvReply(io, st, rh, rb, rn);   /* 받지 않는 클라이언트면 SO_SNDTIMEO 에서 끝남 */
     else { const char *m = had ? "no response" : "server busy"; srvReply(io, 503, NULL, (const unsigned char *)m, (int)strlen(m)); }
     free(rh); free(rb);
     ioClose(io);
+    return NULL;
+}
+static void *connThread(void *a) {
+    Acc x = *(Acc *)a; free(a);
+    connBody(x);
+    pthread_mutex_lock(&MU); ACTIVE--; pthread_mutex_unlock(&MU);
     return NULL;
 }
 static void *srvThread(void *a) {
@@ -623,11 +773,13 @@ static void *srvThread(void *a) {
         pthread_mutex_lock(&MU); int stop = sv->released; pthread_mutex_unlock(&MU);
         if (k == SK_BAD) { if (stop) break; skSleep(20); continue; }
         if (stop) { skClose(k); break; }
+        pthread_mutex_lock(&MU); int full = ACTIVE >= NET_PEND; if (!full) ACTIVE++; pthread_mutex_unlock(&MU);
+        if (full) { shutdown(k, 2); skClose(k); continue; }   /* 접속이 너무 많음 — 스레드 · 메모리를 쓰기 전에 닫음 */
         Acc *x = malloc(sizeof *x); x->s = k; x->sid = sid;
         pthread_mutex_lock(&MU); x->cr = sv->cred; if (x->cr) x->cr->ref++; pthread_mutex_unlock(&MU);
         const unsigned char *ip = (const unsigned char *)&ad.sin_addr; snprintf(x->addr, sizeof x->addr, "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], (unsigned)ntohs(ad.sin_port));
         pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
-        if (pthread_create(&t, &at, connThread, x)) { pthread_mutex_lock(&MU); credDrop(x->cr); pthread_mutex_unlock(&MU); free(x); skClose(k); }
+        if (pthread_create(&t, &at, connThread, x)) { pthread_mutex_lock(&MU); credDrop(x->cr); ACTIVE--; pthread_mutex_unlock(&MU); free(x); skClose(k); }
         pthread_attr_destroy(&at);
     }
 #ifndef _WIN32
@@ -770,7 +922,7 @@ int jdh_ws_open(const char *url) {
 int jdh_ws_state(int id) { pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c ? c->wstate : -1; pthread_mutex_unlock(&MU); return r; }
 int jdh_ws_send(int id, const void *data, int n, int text) {
     if (n < 0 || n > NET_CAP || (n && !data)) return 0;
-    pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c && c->wstate == 1 && (c->srv ? (c->sk != -1 && srvFrame(&(Io){(sk_t)c->sk, (Tls *)c->tls}, text ? 1 : 2, data, n)) : wsSendRaw(c, data, n, text)); pthread_mutex_unlock(&MU); return r;
+    pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c && c->wstate == 1 && (c->srv ? (c->sk != -1 && outPush(c, text ? 1 : 2, data, n, 0)) : wsSendRaw(c, data, n, text)); pthread_mutex_unlock(&MU); return r;   /* 서버 쪽은 큐에 넣기만 (게임 스레드가 막히지 않음) */
 }
 int jdh_ws_peek(int id) { pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c && c->head ? c->head->n : -1; pthread_mutex_unlock(&MU); return r; }
 int jdh_ws_recv(int id, void *buf, int n) {
@@ -784,7 +936,7 @@ int jdh_ws_recv(int id, void *buf, int n) {
 }
 void jdh_ws_close(int id) {
     pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS);
-    if (c && c->srv) { if (c->running) { c->released = 1; if (c->sk != -1) { srvFrame(&(Io){(sk_t)c->sk, (Tls *)c->tls}, 8, "\x03\xe8", 2); shutdown((sk_t)c->sk, 2); } } else slotFree(c); }
+    if (c && c->srv) { if (c->running) { c->released = 1; if (c->sk != -1 && !outPush(c, 8, "\x03\xe8", 2, 1)) shutdown((sk_t)c->sk, 2); } else slotFree(c); }   /* close 틀을 보낸 뒤 쓰기 스레드가 닫음 */
     else if (c) { if (c->running) { c->released = 1; wsShut(c); } else slotFree(c); }
     pthread_mutex_unlock(&MU);
 }

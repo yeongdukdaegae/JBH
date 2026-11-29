@@ -116,7 +116,11 @@ JDH__IMPORT(ws_close) void jdh_ws_close(int id);          /* 닫고 잊음 (닫�
  *   모두 기다리지 않습니다: 받은 것은 쌓아 두고, 명령이나 JDH_FRAME 에서 jdh_srv_next · jdh_srv_ws 로 꺼냅니다.
  *   HTTP: 요청 하나 = 번호 하나. jdh_req_respond 로 답하면 그 번호는 끝 (30초 안에 답하지 않으면 엔진이 503 으로 답함 · 연결은 요청마다 닫힘).
  *   WebSocket: jdh_srv_ws 가 준 번호는 jdh_ws_state · send · peek · recv · close 로 씁니다 (클라이언트로 연 것과 같음).
- *   한도: 서버 8개 · 받은 접속 (요청 + WebSocket) 동시에 192개 · 요청 머리 64KB · 본문 16MB (Content-Length 가 있는 것만 · chunked 는 411). */
+ *   한도: 서버 8개 · 받은 접속 (요청 + WebSocket) 동시에 192개 (WebSocket 은 그중 128개까지) · 요청 머리 64KB · 본문 16MB (Content-Length 가 있는 것만 · chunked 는 411).
+ *   보호 (0.8.8): 머리 + 본문은 30초 안에 다 와야 함 (아니면 408) · 받는 중인 접속은 224개까지 (넘으면 바로 끊음) · 받는 중 · 답을 기다리는 본문은 모두 합쳐 256MB 까지 (넘으면 503)
+ *   · 요청 줄 · 머리를 엄격히 읽음 (CRLF 만 · 이름에 빈칸 없음 · Content-Length 는 숫자만 — 틀리면 400 · 긴 경로 414) · jdh_req_respond 의 머리 중 제어 문자 (CR 등) 가 든 줄은 버림
+ *   · 서버 WebSocket 은 jdh_ws_send 가 큐에 넣기만 하고 (16MB 를 넘으면 0) 따로 보냄 — 받지 않는 클라이언트가 게임을 멈추지 못함 · 60초 조용하면 ping, 다시 60초면 닫음
+ *   · 가리지 않은 틀 · 없는 opcode · 125 바이트를 넘는 제어 틀은 연결을 닫음. */
 #define JDH_SRV_LOCAL 1      /* flags: 이 PC 안 (127.0.0.1) 에서 오는 접속만 받음 · 0 = 모든 주소 (방화벽이 물을 수 있음) */
 JDH__IMPORT(srv_listen) int jdh_srv_listen(int port, int flags);   /* 포트를 열고 서버 번호 (0 = 실패: 포트를 쓰는 중 · 막힘 · 웹) · port 0 = 비어 있는 아무 포트 */
 /* https · wss 로 받는 서버 (Windows 의 SChannel): pfx = 인증서와 개인 키가 든 .pfx 파일 · password = 그 비밀번호 (없으면 "")

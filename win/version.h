@@ -1,6 +1,6 @@
-#define JDH_VERSION "0.8.7a"
-#define JDH_VERDOT "0.8.7.1"
+#define JDH_VERSION "0.8.8"
+#define JDH_VERDOT "0.8.8.0"
 #define JDH_PRODUCT "JawBreaker Development"
 #ifndef ISPP_INVOKED
-#define JDH_VERNUM 0,8,7,1
+#define JDH_VERNUM 0,8,8,0
 #endif

@@ -52,6 +52,7 @@ Jawbreaker 는 이 저장소 주인이 만드는 프로그래밍 언어와 게�
   - WebSocket: 받은 번호는 클라이언트와 같은 `jdh_ws_state · send · peek · recv · close` 로 쓴다 (이 다섯은 `network` 나 `server` 어느 쪽 권한으로도 씀 — 표에 `"network|server"`).
   - https · wss: `jdh_srv_listen_tls(포트, flags, "인증서.pfx", "비밀번호")` — Windows 의 SChannel (`-lsecur32 -lcrypt32 -lncrypt`). .pfx 는 프로젝트 파일 (EXE 에 들어감) 에서 먼저 찾고, 없으면 디스크 (절대 경로 · 지금 폴더 · 실행 파일 폴더). 개인 키는 여는 동안 사용자 키 저장소에 두고 서버를 닫을 때 지운다 (강제 종료면 남을 수 있음). 그 밖 (요청 · WebSocket) 은 평문 서버와 같은 함수 · 같은 코드 (`Io` = 소켓 또는 TLS). Windows 가 아닌 빌드는 늘 0.
   - 구현: `runtime/src/net.c` 의 "서버" 부분 (소켓 · Windows 는 Winsock `-lws2_32` · 접속마다 스레드 · SHA-1 은 직접). 한도: 서버 8개 · 받은 접속 192개 (클라이언트 64개와 따로) · 머리 64KB · 본문 16MB.
+  - 보호 (보안 점검 · 0.8.8): 소켓 입출력은 `MU` 를 잡은 채로 하지 않는다 — 서버 WebSocket 은 `outPush` 로 큐 (16MB) 에 넣고 연결마다 쓰기 스레드 (`wsWriter`) 가 보냄 · 보내기는 `SO_SNDTIMEO` 30초. 받을 때 스레드 수 `NET_PEND` (224 · 넘으면 바로 끊음) · 본문 메모리 예산 `REQ_BUDGET` (256MB · 본문을 받기 전에 잡음) · 머리 + 본문 마감 30초 (408) · WebSocket 은 `NET_WSMAX` 128 (HTTP 자리를 남김) · 60초 조용하면 ping, 다시 60초면 닫음. 요청은 엄격히 읽음 (방법 = 대문자 16자 · 경로는 / · `HTTP/1.x` · CRLF 만 · 이름 = 토큰 · NUL · 제어 문자 · 이어 쓰기 거부 · Content-Length 숫자만 · 여럿이면 같아야 → 400 / 414 / 501) · WebSocket 은 GET · 판 13 · 키 24자 · 가린 틀만 · RSV · 없는 opcode · 126+ 제어 틀 거부 · 악수와 같이 온 첫 틀도 읽음. 응답 머리의 제어 문자 줄 · 빈칸 든 이름은 버림. 시험: 로컬 ASan · UBSan · TSan 로 점검 시나리오 (받지 않는 WS · 반쯤 보낸 접속 600개 · 16MB 본문 300개 · WS 200개 · 느리게 보내기 · 잘못된 요청) 를 다시 돌려 모두 막힘 (저장소에 넣은 시험은 아님).
   - 웹은 브라우저 안이라 포트를 열 수 없다: `jdh_srv_listen` 이 늘 0 이고 로그에 "EXE 에서만" 을 알린다.
   - 시험: `tests/libs/Server` · `tests/fixtures/server-main.jb` (Net 라이브러리로 자기 자신에 접속 · 웹은 "server off" 와 compound 줄만) — EXE 는 CI 의 서버 시험 단계. TLS 는 CI 의 https · wss 단계 (`tests/fixtures/server-tls-main.jb` · 스스로 서명한 인증서를 그 PC 의 루트에 넣고 엔진의 WinHTTP 클라이언트 · `tests/tls_client.py` · curl 로 접속).
 - 라이브러리 값 형식 `compound` (엔진 1.6): C 는 `JDH_VALUE(const char *, 이름)` 으로 JSON 글자를 돌려주고 엔진이 compound 로 바꾼다. 규칙은 `jaw.loadJson` 과 같다 (`[ ]` · 숫자 · 문자열 · true/false → 1/0 · null → 0 · 맨 바깥이 배열이 아니면 `[값]` · 빈 글자 = `[]` · `{ }` 나 틀린 JSON 은 그 값을 읽는 줄에서 오류). 웹 (`JBEXT.val`) 과 EXE (`run.c` 의 `ext_value`) 가 같은 문구.
@@ -126,6 +127,7 @@ Jawbreaker 는 이 저장소 주인이 만드는 프로그래밍 언어와 게�
 - `run.bat`: 실제 PC 에서 두 번 눌러 본 적은 없다 (CI 에서 cmd 로 실행 · 콘솔 프로그램만).
 - APK (`jdh build apk`): 실제 Android 기기에 설치해 본 적이 없다 (CI 는 apksigner · aapt 로 검사만). 웹 판 키로 만든 APK 가 웹 판 APK 위에 업데이트로 설치되는지도 기기에서 확인하지 못했다.
 - 네이티브 에디터의 새 모양: CI 창 그림으로만 봤다 (실제 PC 의 화면 배율 · 한글 입력 · 메뉴 · 콤보 상자 어두운 모양은 미확인).
+- 서버 보호 (0.8.8): Linux 소켓 빌드로만 점검 · 시험했다 (Windows 의 SChannel TLS · 쓰기 스레드와 TLS 읽기가 같은 연결을 같이 쓰는 경우는 CI 의 https · wss 시험뿐). Origin · Host 확인은 없다 (127.0.0.1 서버에 브라우저의 다른 사이트가 ws 로 붙을 수 있음 — 라이브러리가 `jdh_req_info` 의 머리로 직접 볼 수 있음).
 - 서버 (`server`): 실제 PC 의 방화벽 창 (모든 주소로 열 때) · 다른 PC 에서의 접속 · 공인 인증서 (Let's Encrypt 등) 로 연 https · 브라우저에서의 wss 접속은 확인하지 못했다 (CI 는 같은 PC 의 127.0.0.1 · 스스로 서명한 인증서).
 - 네트워크: https · wss (실제 인터넷의 서버) 는 확인하지 못했다 (시험은 로컬의 http · ws 서버). APK 에서의 네트워크 (INTERNET 권한) 도 미확인.
 - 업데이트: 실제 GitHub 릴리스에서 받는 것 · 변경 목록 방식의 실제 릴리스 간 업데이트 (0.8.6 → 다음) · `jbdev.exe` 의 "업데이트하시겠습니까?" 창은 확인하지 못했다 (CI 는 로컬 HTTP 서버로 `jdh update` 만 시험 · 릴리스를 게시한 적이 없음).
