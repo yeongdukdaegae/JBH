@@ -1096,7 +1096,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     char *objs = xdup("");
     for (int q = 0; q < nobj; q++) {
         char *o = fmtdup("%s/x%d_%d.o", bd, objlib[q], q);
-        char *cmd = fmtdup("%s cc %s -O2 -c -Wall -Wno-unused-function -DJDH_LIB=x%d -I\"%s\" -o \"%s\" \"%s\"", zig, tg, objlib[q], sdk, o, objsrc[q]);
+        char *cmd = fmtdup("%s %s %s -O2 -c -Wall -Wno-unused-function -DJDH_LIB=x%d -I\"%s\" -o \"%s\" \"%s\"", zig, endsWith(objsrc[q], ".cpp") ? "c++" : "cc", tg, objlib[q], sdk, o, objsrc[q]);   /* C++ 는 zig c++ (libc++ 헤더) */
         if (run(cmd)) die("라이브러리의 C 구현을 컴파일하지 못했습니다: %s", objsrc[q]);
         objs = catf(objs, " \"%s\"", o); free(cmd);
     }
