@@ -1,12 +1,15 @@
 /* jdh.h — JawBreaker 사용자 라이브러리 (C 로 한 번만 작성)
  *
  *   같은 C 파일이 두 곳에서 쓰입니다.
- *     · 웹 (JawBreaker Dev. 실행 · HTML · APK): jdh lib build 가 WebAssembly 로 컴파일 — 격리된 공간에서 실행
+ *     · 웹 (JawBreaker Dev. 실행 · HTML · APK): jdh lib build 가 WebAssembly 로 컴파일 — 엔진과 같은 스레드에서 실행 (엔진 1.8 부터 · 격리 없음)
  *     · EXE: 실행기와 함께 컴파일
  *
  *   명령어:  JDH_COMMAND(add, int n) { total += n; }            코드에서  별칭.add(3);
  *            JDH_COMMAND(reset, void) { total = 0; }             인자가 없으면 void
  *   값:      JDH_VALUE(int, total) { return total; }             코드에서  별칭.total
+ *   값을 돌려주는 명령어 (엔진 1.8 · 선언에 "returns": "int" 꼴):
+ *            JDH_FUNCTION(int, add2, int a, int b) { return a + b; }   코드에서  var int call n = 별칭.add2(1, 2);
+ *            돌려주는 형식은 값과 같음 (int · float · string · bit · compound) · 문장으로 불러도 됨 (값은 버림)
  *   선택:    JDH_INIT() { }   JDH_FRAME(dt) { }   JDH_STOP() { }
  *
  *   선언(jdl.json)의 형식 → C 의 형식
@@ -150,6 +153,7 @@ JDH__IMPORT(req_respond) int jdh_req_respond(int rid, int status, const char *he
 #ifdef __wasm__
 #define JDH_COMMAND(name, ...) JDH__EXPORT(jdh_cmd_##name) void jdh_cmd_##name(__VA_ARGS__)
 #define JDH_VALUE(type, name) JDH__EXPORT(jdh_val_##name) type jdh_val_##name(void)
+#define JDH_FUNCTION(type, name, ...) JDH__EXPORT(jdh_cmd_##name) type jdh_cmd_##name(__VA_ARGS__)
 #define JDH_INIT() JDH__EXPORT(jdh_init) void jdh_init(void)
 #define JDH_FRAME(dt) JDH__EXPORT(jdh_frame) void jdh_frame(double dt)
 #define JDH_STOP() JDH__EXPORT(jdh_stop) void jdh_stop(void)
@@ -164,6 +168,7 @@ JDH__IMPORT(req_respond) int jdh_req_respond(int rid, int status, const char *he
 #define JDH__H2(l, n) JDH__H3(l, n)
 #define JDH_COMMAND(name, ...) void JDH__N2(JDH_LIB, cmd, name)(__VA_ARGS__)
 #define JDH_VALUE(type, name) type JDH__N2(JDH_LIB, val, name)(void)
+#define JDH_FUNCTION(type, name, ...) type JDH__N2(JDH_LIB, cmd, name)(__VA_ARGS__)
 #define JDH_INIT() void JDH__H2(JDH_LIB, init)(void)
 #define JDH_FRAME(dt) void JDH__H2(JDH_LIB, frame)(double dt)
 #define JDH_STOP() void JDH__H2(JDH_LIB, stop)(void)

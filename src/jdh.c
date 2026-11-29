@@ -6,7 +6,7 @@
  */
 #include "../win/version.h"   /* JDH_VERSION ("0.8.7a" 꼴 · 끝 글자 = 같은 번호의 고친 판) · 설치 프로그램 · exe 버전 정보도 여기서 */
 #define JDH_ENGINE_MAJOR 1
-#define JDH_ENGINE_MINOR 7   /* 이 JDH 와 짝인 엔진 버전 (에디터의 JB_VER) */
+#define JDH_ENGINE_MINOR 8   /* 이 JDH 와 짝인 엔진 버전 (에디터의 JB_VER) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -217,6 +217,7 @@ static char *ptProto(const PTy *t, char *b, size_t n) {
     return b;
 }
 static const char *VT[] = { "int", "float", "string", "bit", "compound", NULL };
+static const char *ctyOf(const char *t);
 static const char *PERMS[] = { "draw", "objects.read", "objects.write", "files.read", "network", "server", NULL };
 static const char *BUILTIN[] = { "jawbreaker", "DisPlayer", "colliders", "Canvas", "Magellan", "soundMaster", "SeongBin", NULL };
 static const char *HOSTKEYS[] = { "values", NULL };
@@ -337,7 +338,9 @@ static void libCheck(Lib *L) {
             if (slots > 64) lerr(L, "명령어 '%s': 인자가 C 에서 너무 많습니다 (리스트 항목을 모두 합쳐 64칸까지 · 받은 것: %d칸)", name, slots);
             if (coll && L->needEng < 3) L->needEng = 3;
         }
-        if (jget(c, "returns")) lerr(L, "명령어 '%s': \"returns\" 는 지원하지 않습니다 — 돌려줄 값은 \"values\" 에 선언하고 코드에서 별칭.값이름 으로 읽습니다", name);
+        { JV *rv = jget(c, "returns");   /* 돌려주는 값 (엔진 1.8) — 식 안에서 별칭.명령어(…) 로 받음 */
+          if (rv) { if (rv->k != J_STR || !inSet(rv->str, VT)) lerr(L, "명령어 '%s': \"returns\" 는 int · float · string · bit · compound 중 하나입니다", name);
+                    else if (L->needEng < 8) L->needEng = 8; } }
     }
     /* 값 */
     JV *vs = jget(j, "values"); int nval = 0;
@@ -351,7 +354,7 @@ static void libCheck(Lib *L) {
     }
     if (!ncmd && !nval) lwarn(L, "명령어도 값도 선언하지 않았습니다");
     if (L->needEng && (L->reqMa < 1 || (L->reqMa == 1 && L->reqMi < L->needEng)))
-        lwarn(L, "%s 엔진 1.%d 부터 씁니다 — \"requires\": { \"engine\": \">=1.%d\" } 로 적어 두면 예전 에디터가 알기 쉬운 오류를 냅니다", L->needEng >= 6 ? "compound 값 · server 권한은" : "리스트 · 행렬 인자는", L->needEng, L->needEng);
+        lwarn(L, "%s 엔진 1.%d 부터 씁니다 — \"requires\": { \"engine\": \">=1.%d\" } 로 적어 두면 예전 에디터가 알기 쉬운 오류를 냅니다", L->needEng >= 8 ? "명령어의 \"returns\" 는" : L->needEng >= 6 ? "compound 값 · server 권한은" : "리스트 · 행렬 인자는", L->needEng, L->needEng);
 }
 
 /* ---------- C → WebAssembly 컴파일 · 결과 검사 ---------- */
@@ -520,10 +523,12 @@ static void checkWasm(Lib *L, const unsigned char *b, size_t len) {
             if (strlen(proto) + strlen(pb) + 3 < sizeof proto) { if (k) strcat(proto, ", "); strcat(proto, pb); }
         }
         if (!okp) continue;
-        want[w++] = '>'; want[w] = 0; if (!ps->n) strcpy(proto, "void");
+        JV *rv = jget(cm->items[i], "returns"); const char *rt = rv && rv->k == J_STR ? rv->str : NULL;
+        want[w++] = '>'; if (rt) want[w++] = !strcmp(rt, "float") ? 'd' : 'i'; want[w] = 0; if (!ps->n) strcpy(proto, "void");
+        char how[1200]; if (rt) snprintf(how, sizeof how, "JDH_FUNCTION(%s, %s, %s)", ctyOf(rt), name, proto); else snprintf(how, sizeof how, "JDH_COMMAND(%s, %s)", name, proto);
         const char *sig = expSig(ex, n, "jdh_cmd_", name);
-        if (!sig) lerr(L, "명령어 '%s' 이(가) C 구현에 없습니다 — JDH_COMMAND(%s, %s) { … } 가 필요합니다", name, name, proto);
-        else if (strcmp(sig, want)) lerr(L, "명령어 '%s' 의 인자가 선언과 다릅니다 — 선언대로라면 JDH_COMMAND(%s, %s)", name, name, proto);
+        if (!sig) lerr(L, "명령어 '%s' 이(가) C 구현에 없습니다 — %s { … } 가 필요합니다", name, how);
+        else if (strcmp(sig, want)) lerr(L, "명령어 '%s' 의 인자 · 돌려주는 값이 선언과 다릅니다 — 선언대로라면 %s", name, how);
     }
     if (vs && vs->k == J_OBJ) for (int i = 0; i < vs->n; i++) {
         const char *name = vs->keys[i]; if (vs->items[i]->k != J_STR) continue;
@@ -937,9 +942,11 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
                 } else { proto = catf(proto, "%s%s", sep, ptCty(pt.k)); call = catf(call, "%sa[%d].%s", sep, k, slotOf(pt.k)); k++; }
             }
             if (!np) proto = catf(proto, "void");
-            gen = catf(gen, "void jdh_x%d_cmd_%s(%s);\nstatic void c_%d_%d(const JdhArg *a) { (void)a; jdh_x%d_cmd_%s(%s); }\n", li, cm->keys[q], proto, li, q, li, cm->keys[q], call);
+            JV *rv = jget(cm->items[q], "returns"); const char *rt = rv && rv->k == J_STR ? rv->str : NULL; int rc = rt ? tcode(rt) : 0;
+            if (rt) gen = catf(gen, "%s jdh_x%d_cmd_%s(%s);\nstatic void c_%d_%d(const JdhArg *a, JdhArg *o) { (void)a; o->%s = jdh_x%d_cmd_%s(%s); }\n", ctyOf(rt), li, cm->keys[q], proto, li, q, rc == 2 ? "d" : rc == 3 || rc == 9 ? "s" : "i", li, cm->keys[q], call);
+            else gen = catf(gen, "void jdh_x%d_cmd_%s(%s);\nstatic void c_%d_%d(const JdhArg *a, JdhArg *o) { (void)a; (void)o; jdh_x%d_cmd_%s(%s); }\n", li, cm->keys[q], proto, li, q, li, cm->keys[q], call);
             char *nm = cstrLit(cm->keys[q]);
-            ct = catf(ct, "    {%s, %d, {%s}, c_%d_%d},\n", nm, np, np ? codes : "{0}", li, q);
+            ct = catf(ct, "    {%s, %d, {%s}, c_%d_%d, %d},\n", nm, np, np ? codes : "{0}", li, q, rc);
             free(nm); free(proto); free(call); free(codes);
         }
         for (int q = 0; q < nv; q++) {

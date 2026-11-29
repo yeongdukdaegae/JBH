@@ -1,0 +1,3 @@
+{"jdl":1,"id":"Ret","version":"0.1.0","permissions":[],"requires":{"engine":">=1.8"},
+ "commands":{"add2":{"params":["int","int"],"returns":"int"},"half":{"params":["float"],"returns":"float"},"greet":{"params":["string"],"returns":"string"},"pos":{"params":["int"],"returns":"bit"},"pair":{"params":["int"],"returns":"compound"},"sum":{"params":["[int, ...]"],"returns":"int"},"bump":{"params":[]}},
+ "values":{"n":"int"},"native":["native/ret.c"]}

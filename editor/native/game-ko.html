@@ -1208,7 +1208,11 @@ function check(mod,prog){
           e.target={mod:uf.mod,name:e.name,def:uf.def};if(uf.def.retTy==='matrix')e.dims=uf.def.retDims;return e.ty=uf.def.retTy;
         }
         if(e.lib!==null&&!hget(mod.uses,e.lib))throw aliasErr(e.lib,e);
-        /*DEV-START*/if(e.lib!==null&&hget(mod.uses,e.lib).startsWith('@ext:'))throw E(`'${e.lib}.${e.name}(...)' 은(는) 식 안에서 쓸 수 없습니다 — 격리된 라이브러리의 값은 ${e.lib}.값이름 으로 읽습니다`,e);/*DEV-END*/
+        /*DEV-START*/if(e.lib!==null&&hget(mod.uses,e.lib).startsWith('@ext:')){   // 라이브러리 명령어: "returns" 가 있으면 값을 돌려줌 (엔진 1.8)
+          const xl=prog.exts.get(hget(mod.uses,e.lib).slice(5)),sp=xl.cmds[e.name];
+          if(sp&&!sp.returns)throw E(`'${e.lib}.${e.name}(...)' 은(는) 값을 돌려주지 않는 명령어라 식 안에서 쓸 수 없습니다 (돌려주려면 선언에 "returns" 를 적습니다)`,e);
+          call(e,sc,[]);e.extRet=sp.returns;return e.ty=sp.returns;
+        }/*DEV-END*/
         throw E(`'${e.name}' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 (식 안에서는 수학 함수와 'func 형식 이름(...)' 로 만든 함수만 쓸 수 있음)`,e);
       }
       case 'un':{
@@ -1987,7 +1991,7 @@ function jbxArg(cmd,i,t,v,err){
   }
   return v;
 }
-const JBX_ENGINE='1.7';   // 엔진 버전 (편집기의 JB_VER 와 같게)
+const JBX_ENGINE='1.8';   // 엔진 버전 (편집기의 JB_VER 와 같게)
 const JBX_CACHE=new Map();   // 경로 → {src, lib}
 function jbxRead(d,path){
   const bad=m=>new JBError(`${path}: ${m}`,1,path);
@@ -2014,6 +2018,7 @@ function jbxRead(d,path){
     const spec=ps.map(jbxPT),bi=spec.findIndex(x=>!x);
     if(bi>=0)throw bad(`명령어 '${k}' 의 ${bi+1}번째 인자 형식 '${ps[bi]}' 은(는) 쓸 수 없습니다 (${JBX_PT_HELP})`);
     if(ps.length>8||spec.reduce((n,x)=>n+jbxSlots(x),0)>64)throw bad(`명령어 '${k}': 인자가 너무 많습니다 (8개까지 · 리스트 항목을 모두 합쳐 64칸까지)`);
+    if(c.returns!=null&&!JBX_VT.has(c.returns))throw bad(`명령어 '${k}' 의 "returns" 는 ${[...JBX_VT].join(' · ')} 중에서 씁니다`);
     cmds[k]={params:ps,spec,returns:c.returns||null,doc:c.doc||null};
   }
   for(const [k,t] of Object.entries(man.values||{})){
@@ -2044,175 +2049,6 @@ function jbxScan(files){
   }
   return reg;
 }
-const JBX_BOOT=`'use strict';
-let P=null,X=null,man=null,looping=false,last=0;const vals={};
-const send=m=>{if(P)P.postMessage(m);};
-const raf=self.requestAnimationFrame?f=>self.requestAnimationFrame(f):f=>setTimeout(f,16);
-const fail=(e,c)=>send({t:'err',s:String(e&&e.message||e),line:c?c[2]:0,file:c?c[3]:''});
-const td=new TextDecoder('utf-8'),te=new TextEncoder();
-const mem=()=>new Uint8Array(X.memory.buffer);
-const dv=()=>new DataView(X.memory.buffer);
-function cstr(p){if(!p)return '';const m=mem();let e=p;while(e<m.length&&m[e])e++;return td.decode(m.slice(p,e));}
-function scratch(n){const p=X.jdh_scratch?X.jdh_scratch(n+8):0;if(!p)throw new Error('인자를 넣을 메모리가 모자랍니다 (글자 · 리스트 · 행렬이 너무 큽니다)');return (p+7)&~7;}   // 8바이트 맞춤
-function putStr(s){
-  const b=te.encode(String(s)),p=scratch(b.length+1);
-  const m=mem();m.set(b,p);m[p+b.length]=0;return p;
-}
-function put1(a,t,v){if(t==='int'||t==='bit')a.push(v|0);else if(t==='float')a.push(+v);else a.push(putStr(v));}
-// ---- 엔진 기능 (host 함수) — 실행기(EXE) 의 run.c · gfx.c · render.c 와 같은 뜻 ----
-//   읽기 = 엔진이 보내 준 가장 최근 상태 (O · F) · 쓰기 · 그리기 = ops 에 모았다가 명령 묶음 · 프레임이 끝나면 엔진으로
-const O=new Map();let F=null,ops=[],dn=0;   // O: id → [x, y, w, h, vx, vy, 색, 글자 (글자 오브젝트가 아니면 null)]
-const HEX=/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-function col(p){const c=cstr(p);if(!HEX.test(c))throw new Error('색은 헥스코드여야 합니다 (예: "#ff8800") — 받은 값: "'+c+'"');const h=c.replace('#','');return '#'+(h.length===3?h.replace(/./g,'$&$&'):h);}
-const fin=(...a)=>a.every(Number.isFinite);
-function drawAdd(op){if(dn>=20000)throw new Error('그리기 층에 그린 것이 너무 많습니다 (20000개까지 · jdh_draw_clear 로 지우세요)');dn++;ops.push(op);}
-function objW(p){const id=cstr(p);const o=O.get(id);if(!o)throw new Error("오브젝트 '"+id+"' 이(가) 없습니다");return [id,o];}
-function out2(o,i,a,b){if(!o)return 0;const d=dv();if(a)d.setFloat64(a,o[i],true);if(b)d.setFloat64(b,o[i+1],true);return 1;}
-function outS(s,p,n){const b=te.encode(s);if(p&&n>0){const k=Math.min(b.length,n-1),m=mem();m.set(b.subarray(0,k),p);m[p+k]=0;}return b.length;}
-function fileOf(p){const path=cstr(p);return F&&!/^ext\\//.test(path)?F.get(path)||null:null;}
-const NET=new Map(),NET_CAP=16<<20;let netSeq=0;   // 번호 → HTTP 요청 {k:1, status, body} · WebSocket {k:2, st, q}
-function netId(){if(NET.size>=64)return 0;return ++netSeq;}
-const HOST={
-  draw_clear(){ops.push([0]);dn=0;},
-  draw_layer(k,n){if(k!==0&&k!==1&&k!==2)throw new Error('jdh_draw_layer 의 층은 JDH_LAYER_OWN · JDH_LAYER_OBJECT · JDH_LAYER_UI 중 하나입니다 (받은 값: '+k+')');ops.push([5,k,k===1?n|0:0]);},
-  draw_rect(x,y,w,h,c){const k=col(c);if(fin(x,y,w,h))drawAdd([1,x,y,w,h,k]);},
-  draw_circle(x,y,w,h,c){const k=col(c);if(fin(x,y,w,h))drawAdd([2,x,y,w,h,k]);},
-  draw_line(x1,y1,x2,y2,w,c){const k=col(c);if(fin(x1,y1,x2,y2,w))drawAdd([3,x1,y1,x2,y2,w,k]);},
-  draw_text(x,y,s,t,c){const k=col(c),tx=cstr(t);if(fin(x,y,s))drawAdd([4,x,y,s,tx,k]);},
-  obj_exists(p){return O.has(cstr(p))?1:0;},
-  obj_pos(p,a,b){return out2(O.get(cstr(p)),0,a,b);},
-  obj_scale(p,a,b){return out2(O.get(cstr(p)),2,a,b);},
-  obj_vel(p,a,b){return out2(O.get(cstr(p)),4,a,b);},
-  obj_color(p,s,n){const o=O.get(cstr(p));return o?outS(o[6],s,n):-1;},
-  obj_text(p,s,n){const o=O.get(cstr(p));return o&&o[7]!=null?outS(o[7],s,n):-1;},
-  obj_set_pos(p,x,y){const [id,o]=objW(p);if(fin(x,y)){o[0]=x;o[1]=y;ops.push([10,id,x,y]);}},
-  obj_set_scale(p,w,h){const [id,o]=objW(p);if(fin(w,h)){o[2]=w;o[3]=h;ops.push([11,id,w,h]);}},
-  obj_set_vel(p,x,y){const [id,o]=objW(p);if(fin(x,y)){o[4]=x;o[5]=y;ops.push([12,id,x,y]);}},
-  obj_set_color(p,c){const [id,o]=objW(p),k=col(c);o[6]=k;ops.push([13,id,k]);},
-  obj_set_text(p,t){const [id,o]=objW(p);if(o[7]==null)throw new Error("'"+id+"' 은(는) 글자 오브젝트가 아니라 Text 가 없습니다 (dis.setText 로 만든 오브젝트만)");const s=cstr(t);o[7]=s;ops.push([14,id,s]);},
-  file_size(p){const f=fileOf(p);return f?f.length:-1;},
-  // "network" — 실행기(EXE) 의 net.c 와 같은 뜻 · 허락하지 않았으면 (man.net 이 아니면) 시작하지 못함 (0)
-  http_request(m,u,h,b,n){
-    if(!man.net)return 0;
-    const method=cstr(m),url=cstr(u);
-    if(!/^https?:\\/\\//.test(url)||url.length>3900||n<0||n>NET_CAP||!method||method.length>12)return 0;
-    const id=netId();if(!id)return 0;
-    const hd={};for(const ln of cstr(h).split('\\n')){const i=ln.indexOf(':');if(i>0)hd[ln.slice(0,i).trim()]=ln.slice(i+1).trim();}
-    const e={k:1,status:-1,body:null,ac:new AbortController()};NET.set(id,e);
-    try{
-      fetch(url,{method,headers:hd,body:b&&n>0?mem().slice(b,b+n):undefined,cache:'no-store',credentials:'omit',signal:e.ac.signal})
-        .then(r=>r.arrayBuffer().then(a=>{if(a.byteLength>NET_CAP)throw new Error('too big');e.body=new Uint8Array(a);e.status=r.status;})).catch(()=>{e.status=0;});
-    }catch(x){e.status=0;}
-    return id;
-  },
-  http_status(id){const e=NET.get(id);return e&&e.k===1?e.status:0;},
-  http_size(id){const e=NET.get(id);return e&&e.k===1&&e.status>0?e.body.length:0;},
-  http_read(id,off,buf,n){const e=NET.get(id);if(!e||e.k!==1||e.status<=0||off<0||off>=e.body.length||n<=0||!buf)return 0;const k=Math.min(n,e.body.length-off);mem().set(e.body.subarray(off,off+k),buf);return k;},
-  http_close(id){const e=NET.get(id);if(e&&e.k===1){try{e.ac.abort();}catch(x){}NET.delete(id);}},
-  ws_open(u){
-    if(!man.net)return 0;
-    const url=cstr(u);if(!/^wss?:\\/\\//.test(url)||url.length>3900)return 0;
-    const id=netId();if(!id)return 0;
-    const e={k:2,st:0,q:[],bytes:0,ws:null};NET.set(id,e);
-    try{
-      const w=new WebSocket(url);w.binaryType='arraybuffer';e.ws=w;let opened=false;
-      w.onopen=()=>{opened=true;e.st=1;};
-      w.onmessage=v=>{const d=typeof v.data==='string'?te.encode(v.data):new Uint8Array(v.data);if(e.bytes+d.length>NET_CAP)return;e.q.push(d);e.bytes+=d.length;};
-      w.onclose=()=>{e.st=opened?2:-1;};w.onerror=()=>{};
-    }catch(x){e.st=-1;}
-    return id;
-  },
-  ws_state(id){const e=NET.get(id);return e&&e.k===2?e.st:-1;},
-  ws_send(id,p,n,text){const e=NET.get(id);if(!e||e.k!==2||e.st!==1||n<0||n>NET_CAP||(n&&!p))return 0;const d=mem().slice(p,p+n);try{e.ws.send(text?td.decode(d):d);return 1;}catch(x){return 0;}},
-  ws_peek(id){const e=NET.get(id);return e&&e.k===2&&e.q.length?e.q[0].length:-1;},
-  ws_recv(id,buf,n){const e=NET.get(id);if(!e||e.k!==2||!e.q.length)return -1;const d=e.q.shift();e.bytes-=d.length;if(buf&&n>0)mem().set(d.subarray(0,Math.min(n,d.length)),buf);return d.length;},
-  ws_close(id){const e=NET.get(id);if(e&&e.k===2){try{if(e.ws)e.ws.close();}catch(x){}NET.delete(id);}},
-  file_read(p,b,n){const f=fileOf(p);if(!f)return -1;const k=Math.max(0,Math.min(n,f.length));if(k&&b)mem().set(f.subarray(0,k),b);return k;},
-  // "server" — 브라우저 안에서는 포트를 열 수 없음: 늘 실패 (EXE 의 net.c 만 됨)
-  srv_listen(){return 0;},srv_listen_tls(){return 0;},srv_port(){return 0;},srv_limit(){return 0;},srv_close(){},srv_next(){return 0;},srv_ws(){return 0;},
-  req_info(){return -1;},req_size(){return 0;},req_read(){return 0;},req_respond(){return 0;}
-};
-function flush(){if(ops.length){send({t:'ops',o:ops});ops=[];}}
-function sync(s){if(!s)return;if(s.all)O.clear();for(const id of s.rm||[])O.delete(id);for(const e of s.d||[])O.set(e[0],e.slice(1));}
-function callCmd(name,args){
-  const sp=man.cmds[name],f=X['jdh_cmd_'+name];
-  if(typeof f!=='function')throw new Error("컴파일된 구현에 명령어 '"+name+"' 이(가) 없습니다");
-  if(X.jdh_scratch)X.jdh_scratch(-1);
-  const a=[];
-  // 리스트 [a, b] → 항목마다 한 칸 · [형식, ...] → 배열 주소 · 개수 · 행렬 → 주소 (행 순서) 뒤에 ... 인 크기
-  sp.forEach((t,i)=>{const v=args[i];
-    if(t.k==='mat12'){a.push(+v[0],+v[1]);}
-    else if(t.k==='list'&&!t.var)t.el.forEach((e,q)=>put1(a,e,v[q]));
-    else if(t.k==='list'){
-      const e=t.el[0],n=v.length;
-      if(e==='string'){const ps=v.map(putStr),p=scratch(4*n),d=dv();ps.forEach((x,q)=>d.setUint32(p+4*q,x,true));a.push(p,n);}
-      else{const p=scratch((e==='float'?8:4)*n),d=dv();for(let q=0;q<n;q++){if(e==='float')d.setFloat64(p+8*q,+v[q],true);else d.setInt32(p+4*q,v[q]|0,true);}a.push(p,n);}
-    }
-    else if(t.k==='matrix'){const n=v.d.length,p=scratch(8*n),d=dv();for(let q=0;q<n;q++)d.setFloat64(p+8*q,+v.d[q],true);a.push(p);if(!t.r)a.push(v.r);if(!t.c)a.push(v.c);}
-    else put1(a,t.k,v);});
-  f.apply(null,a);
-}
-function pushVals(){
-  if(!X)return;let ch=null;
-  for(const k in man.vals){const f=X['jdh_val_'+k];if(typeof f!=='function')continue;let v;try{v=f();if(man.vals[k]==='string'||man.vals[k]==='compound')v=cstr(v);}catch(e){continue;}if(vals[k]!==v){vals[k]=v;(ch||(ch={}))[k]=v;}}
-  if(ch)send({t:'val',v:ch});
-}
-function loop(){
-  if(looping)return;looping=true;last=performance.now();let dead=false;
-  const tick=()=>{if(dead)return;const n=performance.now(),dt=n-last;last=n;if(X.jdh_frame){try{X.jdh_frame(dt);}catch(e){dead=true;ops=[];fail(e);return;}}flush();pushVals();raf(tick);};
-  raf(tick);
-}
-self.onmessage=async e=>{
-  P=e.data.port;man=e.data.man;F=e.data.files||null;
-  let up;const ready=new Promise(r=>{up=r;});   // 컴파일이 끝나기 전에 온 명령은 순서대로 기다렸다가 처리
-  P.onmessage=m=>ready.then(()=>{
-    const d=m.data;
-    if(d.t==='sync')sync(d.s);
-    else if(d.t==='call'){
-      sync(d.s);
-      for(const c of d.q){const mk=ops.length;try{if(!X)throw new Error('라이브러리가 시작되지 않았습니다');callCmd(c[0],c[1]);}catch(x){ops.length=mk;fail(x,c);}}
-      flush();pushVals();send({t:'ack',n:d.n});
-    }else if(d.t==='stop'){try{if(X&&X.jdh_stop)X.jdh_stop();}catch(x){}send({t:'bye'});}
-  });
-  try{
-    // 파일 · 환경 변수는 "없음" 으로, 시계와 난수만 실제 값으로
-    const WASI={
-      proc_exit(){throw new Error('라이브러리가 멈췄습니다 (abort · exit)');},
-      environ_sizes_get(a,b){dv().setUint32(a,0,true);dv().setUint32(b,0,true);return 0;},
-      environ_get(){return 0;},
-      args_sizes_get(a,b){dv().setUint32(a,0,true);dv().setUint32(b,0,true);return 0;},
-      args_get(){return 0;},
-      fd_prestat_get(){return 8;},fd_prestat_dir_name(){return 8;},fd_fdstat_get(){return 8;},fd_close(){return 8;},fd_seek(){return 8;},fd_read(){return 8;},
-      fd_write(fd,iov,n,out){let t=0;const d=dv();for(let i=0;i<n;i++)t+=d.getUint32(iov+i*8+4,true);d.setUint32(out,t,true);return 0;},   // printf 등은 버림
-      clock_time_get(id,pr,out){dv().setBigUint64(out,BigInt(Math.round((id===0?Date.now():performance.now())*1e6)),true);return 0;},
-      clock_res_get(id,out){dv().setBigUint64(out,1000000n,true);return 0;},
-      random_get(p,n){const m=mem();for(let i=0;i<n;i+=65536)crypto.getRandomValues(m.subarray(p+i,p+Math.min(n,i+65536)));return 0;}
-    };
-    const mod=await WebAssembly.compile(e.data.wasm),imp={jdh:{log:p=>send({t:'log',s:cstr(p)}),error:p=>send({t:'err',s:cstr(p),line:0,file:''})}};
-    // 엔진 기능은 선언한 권한 (permissions) 의 것만 · C 표준 라이브러리가 바깥(파일 · 시계 등)을 부르는 자리는 "지원하지 않음"
-    for(const im of WebAssembly.Module.imports(mod)){
-      if(im.kind!=='function')continue;
-      if(im.module==='jdh'){
-        if(imp.jdh[im.name])continue;
-        const need=man.host[im.name];
-        if(need===undefined||!HOST[im.name])throw new Error('jdh_'+im.name+' 은(는) 엔진이 주는 함수가 아닙니다');
-        if(need&&!need.split('|').some(q=>man.perms.includes(q)))throw new Error('jdh_'+im.name+' 을(를) 쓰려면 선언의 "permissions" 에 "'+need.split('|').join('" 나 "')+'" 가 있어야 합니다');
-        imp.jdh[im.name]=HOST[im.name];continue;
-      }
-      (imp[im.module]||(imp[im.module]={}))[im.name]=WASI[im.name]||(()=>52);
-    }
-    X=(await WebAssembly.instantiate(mod,imp)).exports;
-    if(!X.memory)throw new Error('컴파일된 구현에 memory 가 없습니다');
-    if(X._initialize)X._initialize();
-    if(X.jdh_init)X.jdh_init();
-    flush();
-    send({t:'ready',cmds:Object.keys(man.cmds).filter(k=>typeof X['jdh_cmd_'+k]==='function'),vals:Object.keys(man.vals).filter(k=>typeof X['jdh_val_'+k]==='function')});
-    pushVals();if(X.jdh_frame||Object.keys(man.vals).length)loop();
-  }catch(x){X=null;ops=[];fail(x);}
-  up();
-};
-`;
-const JBX_FRAME='<!doctype html><meta charset="utf-8"><script>onmessage=function(e){if(e.source!==parent||!e.data||!e.data.code)return;var w=new Worker(URL.createObjectURL(new Blob([e.data.code],{type:"text/javascript"})));w.postMessage(e.data.init,e.data.xfer);onmessage=null;};<\/script>';
 // host 함수 → 필요한 권한 ('' = 늘 쓸 수 있음) — jdh 의 HOSTFN 과 같게
 const JBX_HOST={log:'',error:'',draw_clear:'draw',draw_layer:'draw',draw_rect:'draw',draw_circle:'draw',draw_line:'draw',draw_text:'draw',
   obj_exists:'objects.read',obj_pos:'objects.read',obj_scale:'objects.read',obj_vel:'objects.read',obj_color:'objects.read',obj_text:'objects.read',
@@ -2232,110 +2068,201 @@ function jbxFiles(files){
   }
   return m;
 }
+// 사용자 라이브러리 (.jbx) — 엔진 1.8 부터 C 하위 언어와 같은 믿음: 격리 없이 엔진과 같은 스레드에서 lib.wasm 을 돌림
+//   명령어 · 값은 바로 (한 박자 늦지 않음) · 명령어는 "returns" 가 있으면 값을 돌려줌 · 쓰기 · 그리기는 바로 엔진에
+//   실행기 (EXE) 의 run.c · gfx.c · render.c 와 같은 뜻
+const JBX_NET_CAP=16<<20;
+function jbxInstance(lib,man,files,host,io){
+  const td=new TextDecoder('utf-8'),te=new TextEncoder();let X=null;
+  const L={lib,X:null,layer:[],lw:0,ln:0,dn:0,NET:new Map(),seq:0};
+  const mem=()=>new Uint8Array(X.memory.buffer),dv=()=>new DataView(X.memory.buffer);
+  const cstr=p=>{if(!p)return '';const m=mem();let e=p;while(e<m.length&&m[e])e++;return td.decode(m.slice(p,e));};
+  const HEX=/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  const col=p=>{const c=cstr(p);if(!HEX.test(c))throw new Error('색은 헥스코드여야 합니다 (예: "#ff8800") — 받은 값: "'+c+'"');const h=c.replace('#','');return '#'+(h.length===3?h.replace(/./g,'$&$&'):h);};
+  const fin=(...a)=>a.every(Number.isFinite);
+  const drew=()=>{if(host)host.redraw();};
+  const drawAdd=op=>{if(L.dn>=20000)throw new Error('그리기 층에 그린 것이 너무 많습니다 (20000개까지 · jdh_draw_clear 로 지우세요)');L.dn++;op.lw=L.lw;op.ln=L.ln;L.layer.push(op);drew();};
+  const objs=()=>{try{return host&&host.objs();}catch(e){return null;}};
+  const objR=p=>{const m=objs(),o=m&&m.get(cstr(p));if(o&&o.kind==='text')host.fit(o);return o||null;};
+  const objW=p=>{const id=cstr(p),m=objs();if(!m||!m.has(id))throw new Error("오브젝트 '"+id+"' 이(가) 없습니다");return id;};
+  const out2=(d,a,b)=>{if(!d)return 0;const v=dv();if(a)v.setFloat64(a,d[0],true);if(b)v.setFloat64(b,d[1],true);return 1;};
+  const outS=(s,p,n)=>{const b=te.encode(s);if(p&&n>0){const k=Math.min(b.length,n-1),m=mem();m.set(b.subarray(0,k),p);m[p+k]=0;}return b.length;};
+  const fileOf=p=>{const path=cstr(p);return files&&!jbxPathP(path)?files.get(path)||null:null;};
+  const netId=()=>L.NET.size>=64?0:++L.seq;
+  const HOST={
+    log:p=>{(io.log||io.sys)&&(io.log||io.sys)(`[${lib.id}] ${cstr(p)}`);},
+    error:p=>{throw new Error(cstr(p));},
+    draw_clear(){L.layer=[];L.dn=0;drew();},
+    draw_layer(k,n){if(k!==0&&k!==1&&k!==2)throw new Error('jdh_draw_layer 의 층은 JDH_LAYER_OWN · JDH_LAYER_OBJECT · JDH_LAYER_UI 중 하나입니다 (받은 값: '+k+')');L.lw=k;L.ln=k===1?n|0:0;},
+    draw_rect(x,y,w,h,c){const k=col(c);if(fin(x,y,w,h))drawAdd({k:1,x,y,w,h,color:k});},
+    draw_circle(x,y,w,h,c){const k=col(c);if(fin(x,y,w,h))drawAdd({k:2,x,y,w,h,color:k});},
+    draw_line(x1,y1,x2,y2,w,c){const k=col(c);if(fin(x1,y1,x2,y2,w))drawAdd({k:3,x:x1,y:y1,x2,y2,w,color:k});},
+    draw_text(x,y,s,t,c){const k=col(c),tx=cstr(t);if(fin(x,y,s))drawAdd({k:4,x,y,size:s,text:tx,color:k,outline:0});},
+    obj_exists(p){const m=objs();return m&&m.has(cstr(p))?1:0;},
+    obj_pos(p,a,b){const o=objR(p);return out2(o&&o.pos.d,a,b);},
+    obj_scale(p,a,b){const o=objR(p);return out2(o&&o.scale.d,a,b);},
+    obj_vel(p,a,b){const o=objR(p);return out2(o&&(o.vel&&o.vel.d||[0,0]),a,b);},
+    obj_color(p,s,n){const o=objR(p);return o?outS(String(o.color),s,n):-1;},
+    obj_text(p,s,n){const o=objR(p);return o&&o.kind==='text'?outS(String(o.text),s,n):-1;},
+    obj_set_pos(p,x,y){const id=objW(p);if(fin(x,y))host.set(10,id,x,y);},
+    obj_set_scale(p,w,h){const id=objW(p);if(fin(w,h))host.set(11,id,w,h);},
+    obj_set_vel(p,x,y){const id=objW(p);if(fin(x,y))host.set(12,id,x,y);},
+    obj_set_color(p,c){const id=objW(p),k=col(c);host.set(13,id,k);},
+    obj_set_text(p,t){const id=objW(p);host.set(14,id,cstr(t));},
+    file_size(p){const f=fileOf(p);return f?f.length:-1;},
+    file_read(p,b,n){const f=fileOf(p);if(!f)return -1;const k=Math.max(0,Math.min(n,f.length));if(k&&b)mem().set(f.subarray(0,k),b);return k;},
+    // "network" — 실행기(EXE) 의 net.c 와 같은 뜻 · 허락하지 않았으면 (man.net 이 아니면) 시작하지 못함 (0)
+    http_request(m,u,h,b,n){
+      if(!man.net)return 0;
+      const method=cstr(m),url=cstr(u);
+      if(!/^https?:\/\//.test(url)||url.length>3900||n<0||n>JBX_NET_CAP||!method||method.length>12)return 0;
+      const id=netId();if(!id)return 0;
+      const hd={};for(const ln of cstr(h).split('\n')){const i=ln.indexOf(':');if(i>0)hd[ln.slice(0,i).trim()]=ln.slice(i+1).trim();}
+      const e={k:1,status:-1,body:null,ac:new AbortController()};L.NET.set(id,e);
+      try{
+        fetch(url,{method,headers:hd,body:b&&n>0?mem().slice(b,b+n):undefined,cache:'no-store',credentials:'omit',signal:e.ac.signal})
+          .then(r=>r.arrayBuffer().then(a=>{if(a.byteLength>JBX_NET_CAP)throw new Error('too big');e.body=new Uint8Array(a);e.status=r.status;})).catch(()=>{e.status=0;});
+      }catch(x){e.status=0;}
+      return id;
+    },
+    http_status(id){const e=L.NET.get(id);return e&&e.k===1?e.status:0;},
+    http_size(id){const e=L.NET.get(id);return e&&e.k===1&&e.status>0?e.body.length:0;},
+    http_read(id,off,buf,n){const e=L.NET.get(id);if(!e||e.k!==1||e.status<=0||off<0||off>=e.body.length||n<=0||!buf)return 0;const k=Math.min(n,e.body.length-off);mem().set(e.body.subarray(off,off+k),buf);return k;},
+    http_close(id){const e=L.NET.get(id);if(e&&e.k===1){try{e.ac.abort();}catch(x){}L.NET.delete(id);}},
+    ws_open(u){
+      if(!man.net)return 0;
+      const url=cstr(u);if(!/^wss?:\/\//.test(url)||url.length>3900)return 0;
+      const id=netId();if(!id)return 0;
+      const e={k:2,st:0,q:[],bytes:0,ws:null};L.NET.set(id,e);
+      try{
+        const w=new WebSocket(url);w.binaryType='arraybuffer';e.ws=w;let opened=false;
+        w.onopen=()=>{opened=true;e.st=1;};
+        w.onmessage=v=>{const d=typeof v.data==='string'?te.encode(v.data):new Uint8Array(v.data);if(e.bytes+d.length>JBX_NET_CAP)return;e.q.push(d);e.bytes+=d.length;};
+        w.onclose=()=>{e.st=opened?2:-1;};w.onerror=()=>{};
+      }catch(x){e.st=-1;}
+      return id;
+    },
+    ws_state(id){const e=L.NET.get(id);return e&&e.k===2?e.st:-1;},
+    ws_send(id,p,n,text){const e=L.NET.get(id);if(!e||e.k!==2||e.st!==1||n<0||n>JBX_NET_CAP||(n&&!p))return 0;const d=mem().slice(p,p+n);try{e.ws.send(text?td.decode(d):d);return 1;}catch(x){return 0;}},
+    ws_peek(id){const e=L.NET.get(id);return e&&e.k===2&&e.q.length?e.q[0].length:-1;},
+    ws_recv(id,buf,n){const e=L.NET.get(id);if(!e||e.k!==2||!e.q.length)return -1;const d=e.q.shift();e.bytes-=d.length;if(buf&&n>0)mem().set(d.subarray(0,Math.min(n,d.length)),buf);return d.length;},
+    ws_close(id){const e=L.NET.get(id);if(e&&e.k===2){try{if(e.ws)e.ws.close();}catch(x){}L.NET.delete(id);}},
+    // "server" — 브라우저 안에서는 포트를 열 수 없음: 늘 실패 (EXE 의 net.c 만 됨)
+    srv_listen(){return 0;},srv_listen_tls(){return 0;},srv_port(){return 0;},srv_limit(){return 0;},srv_close(){},srv_next(){return 0;},srv_ws(){return 0;},
+    req_info(){return -1;},req_size(){return 0;},req_read(){return 0;},req_respond(){return 0;}
+  };
+  // 파일 · 환경 변수는 "없음" 으로, 시계와 난수만 실제 값으로
+  const WASI={
+    proc_exit(){throw new Error('라이브러리가 멈췄습니다 (abort · exit)');},
+    environ_sizes_get(a,b){dv().setUint32(a,0,true);dv().setUint32(b,0,true);return 0;},environ_get(){return 0;},
+    args_sizes_get(a,b){dv().setUint32(a,0,true);dv().setUint32(b,0,true);return 0;},args_get(){return 0;},
+    fd_prestat_get(){return 8;},fd_prestat_dir_name(){return 8;},fd_fdstat_get(){return 8;},fd_close(){return 8;},fd_seek(){return 8;},fd_read(){return 8;},
+    fd_write(fd,iov,n,out){let t=0;const d=dv();for(let i=0;i<n;i++)t+=d.getUint32(iov+i*8+4,true);d.setUint32(out,t,true);return 0;},   // printf 등은 버림
+    clock_time_get(id,pr,out){dv().setBigUint64(out,BigInt(Math.round((id===0?Date.now():performance.now())*1e6)),true);return 0;},
+    clock_res_get(id,out){dv().setBigUint64(out,1000000n,true);return 0;},
+    random_get(p,n){const m=mem();for(let i=0;i<n;i+=65536)crypto.getRandomValues(m.subarray(p+i,p+Math.min(n,i+65536)));return 0;}
+  };
+  const scratch=n=>{const p=X.jdh_scratch?X.jdh_scratch(n+8):0;if(!p)throw new Error('인자를 넣을 메모리가 모자랍니다 (글자 · 리스트 · 행렬이 너무 큽니다)');return (p+7)&~7;};
+  const putStr=v=>{const b=te.encode(String(v)),p=scratch(b.length+1),m=mem();m.set(b,p);m[p+b.length]=0;return p;};
+  const put1=(a,t,v)=>{if(t==='int'||t==='bit')a.push(v|0);else if(t==='float')a.push(+v);else a.push(putStr(v));};
+  L.ready=(async()=>{
+    const mod=await WebAssembly.compile(lib.wasm),imp={jdh:{}};
+    // 엔진 기능은 선언한 권한 (permissions) 의 것만 · C 표준 라이브러리가 바깥(파일 · 시계 등)을 부르는 자리는 "지원하지 않음"
+    for(const im of WebAssembly.Module.imports(mod)){
+      if(im.kind!=='function')continue;
+      if(im.module==='jdh'){
+        const need=man.host[im.name];
+        if(need===undefined||!HOST[im.name])throw new Error('jdh_'+im.name+' 은(는) 엔진이 주는 함수가 아닙니다');
+        if(need&&!need.split('|').some(q=>man.perms.includes(q)))throw new Error('jdh_'+im.name+' 을(를) 쓰려면 선언의 "permissions" 에 "'+need.split('|').join('" 나 "')+'" 가 있어야 합니다');
+        imp.jdh[im.name]=HOST[im.name];continue;
+      }
+      (imp[im.module]||(imp[im.module]={}))[im.name]=WASI[im.name]||(()=>52);
+    }
+    X=L.X=(await WebAssembly.instantiate(mod,imp)).exports;
+    if(!X.memory)throw new Error('컴파일된 구현에 memory 가 없습니다');
+    if(X._initialize)X._initialize();
+    const miss=Object.keys(lib.cmds).filter(k=>typeof X['jdh_cmd_'+k]!=='function').concat(Object.keys(lib.vals).filter(k=>typeof X['jdh_val_'+k]!=='function'));
+    if(miss.length)throw new Error(`컴파일된 구현에 선언된 명령어 · 값이 없습니다: ${miss.join(', ')}`);
+    if(X.jdh_init)X.jdh_init();
+  })();
+  // 명령어: 인자를 wasm 메모리에 넣고 부름 → 돌려준 값 (returns 가 없으면 undefined)
+  L.call=(name,args)=>{
+    const sp=lib.cmds[name].spec,f=X['jdh_cmd_'+name];
+    if(X.jdh_scratch)X.jdh_scratch(-1);
+    const a=[];
+    // 리스트 [a, b] → 항목마다 한 칸 · [형식, ...] → 배열 주소 · 개수 · 행렬 → 주소 (행 순서) 뒤에 ... 인 크기
+    sp.forEach((t,i)=>{const v=args[i];
+      if(t.k==='mat12'){a.push(+v[0],+v[1]);}
+      else if(t.k==='list'&&!t.var)t.el.forEach((e,q)=>put1(a,e,v[q]));
+      else if(t.k==='list'){
+        const e=t.el[0],n=v.length;
+        if(e==='string'){const ps=v.map(putStr),p=scratch(4*n),d=dv();ps.forEach((x,q)=>d.setUint32(p+4*q,x,true));a.push(p,n);}
+        else{const p=scratch((e==='float'?8:4)*n),d=dv();for(let q=0;q<n;q++){if(e==='float')d.setFloat64(p+8*q,+v[q],true);else d.setInt32(p+4*q,v[q]|0,true);}a.push(p,n);}
+      }
+      else if(t.k==='matrix'){const n=v.d.length,p=scratch(8*n),d=dv();for(let q=0;q<n;q++)d.setFloat64(p+8*q,+v.d[q],true);a.push(p);if(!t.r)a.push(v.r);if(!t.c)a.push(v.c);}
+      else put1(a,t.k,v);});
+    const r=f.apply(null,a),rt=lib.cmds[name].returns;
+    return rt==='string'||rt==='compound'?cstr(r):r;
+  };
+  L.val=name=>{const r=X['jdh_val_'+name]();const t=lib.vals[name];return t==='string'||t==='compound'?cstr(r):r;};
+  return L;
+}
 const JBEXT={
-  live:new Map(),timer:null,raf:0,host:null,kept:[],   // kept: 실행이 끝난 뒤에도 화면에 남는 그리기 층 (다음 실행까지 · EXE 도 창이 닫힐 때까지 남음)
-  // 실행 시작: 이 프로그램이 쓰는 라이브러리마다 격리된 공간을 만들고 lib.wasm 을 올림
+  live:new Map(),raf:0,host:null,kept:[],   // kept: 실행이 끝난 뒤에도 화면에 남는 그리기 층 (다음 실행까지 · EXE 도 창이 닫힐 때까지 남음)
+  // 실행 시작: 이 프로그램이 쓰는 라이브러리마다 lib.wasm 을 같은 스레드에 올림 (끝날 때까지 기다림 — 그 뒤 호출 · 값은 바로)
   //   host: 엔진 쪽 (오브젝트 · 다시 그리기) · grant: files.read 를 허락한 라이브러리 id
-  start(prog,io,onErr,host){
+  async start(prog,io,onErr,host){
     this.stopAll();this.kept=[];
-    if(!prog.exts||!prog.exts.size||typeof document==='undefined')return;
+    if(!prog.exts||!prog.exts.size)return;
     this.host=host||null;const grant=io.extGrant||new Set(),netGrant=io.extNet||new Set();
+    const all=[];
     for(const lib of prog.exts.values()){
-      const ch=new MessageChannel(),fr=document.createElement('iframe');
-      const L={lib,fr,port:ch.port1,q:[],vals:Object.create(null),ready:false,n:0,pend:new Map(),dead:false,sched:false,
-        read:lib.perms.includes('objects.read'),sent:new Map(),layer:[],lw:0,ln:0,onErr};   // lw · ln: 지금 그리는 것이 놓이는 곳 (jdh_draw_layer) — 0 자체 · 1 오브젝트 (레이어 ln) · 2 UI
-      fr.setAttribute('sandbox','allow-scripts');fr.setAttribute('aria-hidden','true');
-      fr.style.cssText='position:absolute;width:0;height:0;border:0;visibility:hidden';
-      fr.srcdoc=JBX_FRAME;
-      const man={cmds:{},vals:{},perms:lib.perms.slice(),host:JBX_HOST,net:lib.perms.includes('network')&&netGrant.has(lib.id)};for(const k in lib.cmds)man.cmds[k]=lib.cmds[k].spec;for(const k in lib.vals)man.vals[k]=lib.vals[k];
+      const man={perms:lib.perms.slice(),host:JBX_HOST,net:lib.perms.includes('network')&&netGrant.has(lib.id)};
       if(lib.perms.includes('files.read')&&!grant.has(lib.id))io.sys&&io.sys(`⧉ 라이브러리 ${lib.id}: 파일 읽기를 허락하지 않아 파일이 없는 것처럼 실행합니다`);
       if(lib.perms.includes('network')&&!netGrant.has(lib.id))io.sys&&io.sys(`⧉ 라이브러리 ${lib.id}: 네트워크를 허락하지 않아 접속하지 않습니다`);
       if(lib.perms.includes('server'))io.sys&&io.sys(`⧉ 라이브러리 ${lib.id}: 서버 (접속 받기) 는 EXE 에서만 됩니다 — 여기서는 포트를 열지 않습니다`);
-      fr.onload=()=>{if(L.dead)return;try{
-        const wb=lib.wasm.slice().buffer,init={port:ch.port2,wasm:wb,man},xfer=[ch.port2,wb];
-        if(lib.perms.includes('files.read')&&grant.has(lib.id)){init.files=jbxFiles(prog.files);for(const u of init.files.values())xfer.push(u.buffer);}
-        fr.contentWindow.postMessage({code:JBX_BOOT,init,xfer},'*',xfer);
-      }catch(e){onErr(new JBError(`라이브러리 '${lib.id}' 을(를) 시작하지 못했습니다: ${e.message}`,1,lib.path));}};
-      ch.port1.onmessage=m=>{
-        const d=m.data;if(L.dead||!d)return;
-        if(d.t==='val'){for(const k in d.v)if(Object.hasOwn(lib.vals,k))L.vals[k]=d.v[k];}
-        else if(d.t==='ack')L.pend.delete(d.n);
-        else if(d.t==='ops')this.apply(L,d.o);
-        else if(d.t==='ready'){
-          L.ready=true;
-          const miss=Object.keys(lib.cmds).filter(k=>!d.cmds.includes(k)).concat(Object.keys(lib.vals).filter(k=>!d.vals.includes(k)));
-          if(miss.length)onErr(new JBError(`라이브러리 '${lib.id}' 의 컴파일된 구현에 선언된 명령어 · 값이 없습니다: ${miss.join(', ')}`,1,lib.path));
-          io.sys&&io.sys(`⧉ 라이브러리 ${lib.id}${lib.version?' '+lib.version:''} (격리 실행)`);
-        }
-        else if(d.t==='log'){(io.log||io.sys)&&(io.log||io.sys)(`[${lib.id}] ${d.s}`);}
-        else if(d.t==='err')onErr(new JBError(`라이브러리 '${lib.id}': ${d.s}`,d.line||1,d.file||lib.path));
-      };
-      document.body.appendChild(fr);
-      this.live.set(lib.id,L);
+      const files=lib.perms.includes('files.read')&&grant.has(lib.id)?jbxFiles(prog.files):null;
+      const L=jbxInstance(lib,man,files,this.host,io);L.onErr=onErr;this.live.set(lib.id,L);
+      all.push(L.ready.then(()=>{L.ok=true;io.sys&&io.sys(`⧉ 라이브러리 ${lib.id}${lib.version?' '+lib.version:''}`);},
+        e=>{L.dead=true;onErr(new JBError(`라이브러리 '${lib.id}' 을(를) 시작하지 못했습니다: ${e.message||e}`,1,lib.path));}));
     }
-    // 응답이 없는 라이브러리 (무한 반복 등) 는 끄고 오류로 알림
-    this.timer=setInterval(()=>{
-      const now=performance.now();
-      for(const L of this.live.values()){
-        if(L.dead)continue;
-        for(const t of L.pend.values()){if(now-t>4000){this.kill(L);onErr(new JBError(`라이브러리 '${L.lib.id}' 이(가) 응답하지 않아 껐습니다 (명령 처리가 4초 넘게 끝나지 않음)`,1,L.lib.path));break;}}
-      }
-    },500);
-    // 화면 프레임마다: objects.read 라이브러리에 바뀐 오브젝트를 보냄
-    if([...this.live.values()].some(L=>L.read)){const tick=()=>{if(!this.live.size)return;for(const L of this.live.values())if(L.read&&!L.dead){const s=this.diff(L);if(s)L.port.postMessage({t:'sync',s});}this.raf=requestAnimationFrame(tick);};this.raf=requestAnimationFrame(tick);}
-  },
-  // 지난번에 보낸 것과 달라진 오브젝트만 [id, x, y, w, h, vx, vy, 색, 글자]
-  diff(L){
-    const H=this.host;let objs=null;try{objs=H&&H.objs();}catch(e){return null;}
-    const d=[],rm=[],S=L.sent;
-    if(objs)for(const o of objs.values()){
-      if(o.kind==='text')H.fit(o);
-      const v=o.vel&&o.vel.d||[0,0],t=o.kind==='text'?String(o.text):null,p=S.get(o.id);
-      if(p&&p[1]===o.pos.d[0]&&p[2]===o.pos.d[1]&&p[3]===o.scale.d[0]&&p[4]===o.scale.d[1]&&p[5]===v[0]&&p[6]===v[1]&&p[7]===o.color&&p[8]===t)continue;
-      const e=[o.id,o.pos.d[0],o.pos.d[1],o.scale.d[0],o.scale.d[1],v[0],v[1],o.color,t];S.set(o.id,e);d.push(e);
-    }
-    for(const id of S.keys())if(!objs||!objs.has(id))rm.push(id);
-    for(const id of rm)S.delete(id);
-    return d.length||rm.length?{d,rm}:null;
-  },
-  // 라이브러리가 보낸 쓰기 · 그리기를 엔진에 반영
-  apply(L,ops){
-    const H=this.host;let drew=false;
-    try{
-      for(const o of ops){
-        const k=o[0];
-        if(k===0){L.layer=[];drew=true;}
-        else if(k===5){L.lw=o[1];L.ln=o[2];}
-        else if(k===1)L.layer.push({k,x:o[1],y:o[2],w:o[3],h:o[4],color:o[5],lw:L.lw,ln:L.ln}),drew=true;
-        else if(k===2)L.layer.push({k,x:o[1],y:o[2],w:o[3],h:o[4],color:o[5],lw:L.lw,ln:L.ln}),drew=true;
-        else if(k===3)L.layer.push({k,x:o[1],y:o[2],x2:o[3],y2:o[4],w:o[5],color:o[6],lw:L.lw,ln:L.ln}),drew=true;
-        else if(k===4)L.layer.push({k,x:o[1],y:o[2],size:o[3],text:o[4],color:o[5],outline:0,lw:L.lw,ln:L.ln}),drew=true;
-        else if(H)H.set(k,o[1],o[2],o[3]);
-      }
-    }catch(e){this.kill(L);L.onErr(new JBError(`라이브러리 '${L.lib.id}': ${e.message}`,1,L.lib.path));}
-    if(drew&&H)H.redraw();
+    await Promise.all(all);
+    // 화면 프레임마다 JDH_FRAME (실행이 끝나면 멈춤)
+    const fr=[...this.live.values()].filter(L=>L.ok&&L.X.jdh_frame);
+    if(fr.length&&typeof requestAnimationFrame!=='undefined'){let last=performance.now();const tick=()=>{
+      if(!this.live.size)return;const n=performance.now(),dt=n-last;last=n;
+      for(const L of fr){if(L.dead)continue;try{L.X.jdh_frame(dt);}catch(e){L.dead=true;L.onErr(new JBError(`라이브러리 '${L.lib.id}': ${e.message||e}`,1,L.lib.path));}}
+      this.raf=requestAnimationFrame(tick);};this.raf=requestAnimationFrame(tick);}
   },
   layers(){const a=this.kept.slice();for(const L of this.live.values())if(L.layer.length)a.push(L.layer);return a;},
-  // 명령 호출: 같은 실행 조각 안의 호출을 묶어 한 번에 보냄 (그 앞에 바뀐 오브젝트를 함께)
+  lib(id,c){const L=this.live.get(id);if(!L||!L.ok||L.dead)throw new JBError(`라이브러리 '${id}' 이(가) 시작되지 않았습니다`,c.line,c.file);return L;},
+  // 명령 호출 (바로 · 돌려준 값이 있으면 그것을 형식에 맞게)
   call(id,name,args,c){
-    const L=this.live.get(id);if(!L||L.dead)return;
-    L.q.push([name,args,c.line,c.file]);
-    if(!L.sched){L.sched=true;Promise.resolve().then(()=>{L.sched=false;if(L.dead||!L.q.length)return;const n=++L.n;L.pend.set(n,performance.now());L.port.postMessage({t:'call',n,q:L.q,s:L.read?this.diff(L):null});L.q=[];});}
+    const L=this.lib(id,c);let r;
+    try{r=L.call(name,args);}catch(e){if(e instanceof JBError)throw e;throw new JBError(`라이브러리 '${id}': ${e.message||e}`,c.line,c.file);}
+    const rt=L.lib.cmds[name].returns;return rt?this.conv(id,name,rt,r,c):undefined;
   },
-  val(id,name,ty,e){const L=this.live.get(id);const v=L?L.vals[name]:undefined;
-    if(ty==='compound'){   // JSON → compound (jaw.loadJson 과 같은 규칙 · 빈 글자 = []) — EXE 의 ext_value 와 같은 문구
+  val(id,name,ty,e){
+    const L=this.lib(id,e);let v;
+    try{v=L.val(name);}catch(x){throw new JBError(`라이브러리 '${id}': ${x.message||x}`,e.line,e.file);}
+    return this.conv(id,name,ty,v,e);
+  },
+  conv(id,name,ty,v,e){
+    if(ty==='compound'){   // JSON → compound (jaw.loadJson 과 같은 규칙 · 빈 글자 = []) — EXE 의 ext_ret 과 같은 문구
       const s=v==null?'':String(v);if(!s.trim())return {items:[],comp:true};
       let j;try{j=JSON.parse(s);}catch(x){throw new JBError(`라이브러리 '${id}' 의 값 '${name}' 이(가) 올바른 JSON 이 아닙니다`,e.line,e.file);}
       let r;try{r=jsonToJb(j);}catch(x){throw new JBError(`라이브러리 '${id}' 의 값 '${name}' 에 { } (객체)가 있습니다 — compound 값은 [ ] · 숫자 · 문자열 · true/false · null 만 씁니다`,e.line,e.file);}
       return r&&r.items?r:{items:[r],comp:true};
     }
     return ty==='string'?(v==null?'':String(v)):ty==='bit'?(v?1:0):ty==='int'?(Number(v)|0):(Number(v)||0);},
-  kill(L){L.dead=true;try{L.port.close();}catch(e){}try{L.fr.remove();}catch(e){}},
   stopAll(){
-    if(this.timer){clearInterval(this.timer);this.timer=null;}
     if(this.raf){cancelAnimationFrame(this.raf);this.raf=0;}
-    for(const L of this.live.values())if(L.layer.length)this.kept.push(L.layer);
-    for(const L of this.live.values()){if(L.dead)continue;try{L.port.postMessage({t:'stop'});}catch(e){}const x=L;setTimeout(()=>this.kill(x),50);x.dead=true;}
+    for(const L of this.live.values()){
+      if(L.layer.length)this.kept.push(L.layer);
+      if(L.ok&&!L.dead){try{if(L.X.jdh_stop)L.X.jdh_stop();}catch(e){}}
+      for(const e of L.NET.values()){try{if(e.ac)e.ac.abort();if(e.ws)e.ws.close();}catch(x){}}
+      L.dead=true;
+    }
     this.live.clear();this.host=null;
   }
 };
@@ -2346,7 +2273,7 @@ function sndStopAll(){for(const v of SND_LIVE){try{v.src.stop();}catch(e){}}SND_
 async function execProgram(prog,io,ctl){
   sndStopAll();
   JBMEM.reset(io.sys?t=>io.sys(t):null);   // 램 한도: 지난 실행의 것은 세지 않음
-  /*DEV-START*/JBEXT.start(prog,io,e=>{if(!halted)halted=e;},{   // 사용자 라이브러리가 엔진에 닿는 곳 (objects.read · objects.write · draw) — 실행기(EXE) 의 gfx.c 와 같은 뜻
+  /*DEV-START*/const jbxReady=JBEXT.start(prog,io,e=>{if(!halted)halted=e;},{   // 사용자 라이브러리가 엔진에 닿는 곳 (objects.read · objects.write · draw) — 실행기(EXE) 의 gfx.c 와 같은 뜻
     objs:()=>objOn?objects:null,fit:o=>fitText(o),redraw:()=>{if(io.dis&&io.dis.draw){drawPend=true;hubKick();}},
     set(k,id,a,b){
       const o=objOn?objects.get(id):null;if(!o)throw new Error(`오브젝트 '${id}' 이(가) 없습니다`);
@@ -2946,6 +2873,7 @@ async function execProgram(prog,io,ctl){
         return m.d[ix(ev(e.i,env),m.r,'행',e)*m.c+ix(ev(e.j,env),m.c,'열',e)];
       }
       case 'call':{   // 수학 함수 · 값을 돌려주는 함수 · 리스트.find
+        /*DEV-START*/if(e.extRet)return callFn(e,env);/*DEV-END*/   // 라이브러리 명령어의 돌려주는 값
         if(e.lfind){const L=ev(e.lnode,env),x=ev(e.args[0],env);return (typeof x==='object'||L.comp?L.items.findIndex(y=>deepEq(y,x)):L.items.indexOf(x))+1;}
         if(e.canKey)return keyOn(ev(e.args[0],env));
         if(e.fileEx){   // 프로젝트 기준 (./ ../ 는 이 파일 기준) · 이번 실행에서 genJson 으로 만든 파일도 · 폴더면 안에 파일이 있을 때
@@ -3573,7 +3501,7 @@ async function execProgram(prog,io,ctl){
   }
   function callFn(c,env){
     const t=c.target;selfNow=env.self;
-    /*DEV-START*/if(t.mod==='@ext'){JBEXT.call(t.lib,t.name,c.args.map((x,i)=>jbxArg(t.name,i,t.spec[i],ev(x,env),m=>rt(m,x))),c);return;}/*DEV-END*/
+    /*DEV-START*/if(t.mod==='@ext'){const r=JBEXT.call(t.lib,t.name,c.args.map((x,i)=>jbxArg(t.name,i,t.spec[i],ev(x,env),m=>rt(m,x))),c);return c.extRet?r:undefined;}/*DEV-END*/   // 식 안이면 돌려준 값 · 문장이면 버림
     if(t.mod==='@belong'){   // dis.BelongObj("id"): 아직 귀속되지 않은 실행이면 지금부터 이 파일 전체가 그 오브젝트에 귀속
       if(t.name!=='BelongObj'||env.self!==null)return;   // 이미 귀속된 실행 (오브젝트가 생길 때 시작된 것 등)
       if(!objOn)throw rt(NOOBJ,c);
@@ -4287,6 +4215,7 @@ async function execProgram(prog,io,ctl){
       raf(step);
     });
   }
+  /*DEV-START*/await jbxReady;if(halted)throw halted;/*DEV-END*/   // 사용자 라이브러리가 다 올라간 뒤 (그 뒤 호출 · 값은 바로)
   for(const m of prog.libs){
     const env=envs.get(m.name);
     for(const s of m.ast)if(s.k==='var')exec(s,env);

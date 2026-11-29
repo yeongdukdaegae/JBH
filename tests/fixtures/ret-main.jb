@@ -1,0 +1,14 @@
+Use jawbreaker call jaw;
+Use Ret call r;
+
+run{
+    var int call a = r.add2(2, 3);
+    var float call h = r.half(5);
+    var string call g = r.greet("lee");
+    var bit call p = r.pos(-1);
+    var compound call c = r.pair(4);
+    var int call s = r.sum([1, 2, 3, 4]);
+    r.bump();
+    r.add2(1, 1);
+    print("a=" + a + " h=" + h + " g=" + g + " p=" + p + " c=" + c + " s=" + s + " n=" + r.n + " x=" + (r.add2(10, r.add2(1, 1)) * 2));
+}

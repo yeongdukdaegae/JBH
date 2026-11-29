@@ -232,7 +232,9 @@ static void xitem(Node *n, const char *cmd, int ai, int ii, int t, Value it, Jdh
     else if (t == JDH_T_BIT) out->i = it.u.n != 0 && it.u.n == it.u.n;
     else out->i = xint(it.u.n);
 }
-static int ext_call(Node *c, Env *env) {
+/* 사용자 라이브러리 명령 부르기 — ret 이 있으면 돌려준 값을 넣음 */
+static Value ext_ret(Node *c, const char *lib, const char *name, int ty, JdhArg o);
+static void ext_invoke(Node *c, Env *env, Value *ret) {
     const JdhCmd *cm = c->ext; JdhArg a[JDH_MAXSLOT + 8]; Value keep[8]; int nk = 0; void *heap[8]; int nh = 0; char *tmp[8]; int nt = 0, k = 0;
     a[0].i = 0;
     for (int i = 0; i < cm->np; i++) {
@@ -274,31 +276,37 @@ static int ext_call(Node *c, Env *env) {
                 else { v_free(&v); a[k++].s = ""; }
         }
     }
+    JdhArg o; memset(&o, 0, sizeof o);
     EXT_CUR = c->extLib; EXT_NODE = c;
-    cm->call(a);
+    cm->call(a, &o);
     EXT_NODE = NULL;
     for (int i = 0; i < nt; i++) free(tmp[i]);
     for (int i = 0; i < nh; i++) free(heap[i]);
     for (int i = 0; i < nk; i++) v_free(&keep[i]);
-    return S_OK;
+    if (ret) *ret = ext_ret(c, c->extLib, cm->name, cm->rt, o);
 }
+static int ext_call(Node *c, Env *env) { ext_invoke(c, env, NULL); return S_OK; }
 static Value ext_value(Node *e) {
     const JdhVal *xv = e->ext; JdhArg o; memset(&o, 0, sizeof o);
     EXT_CUR = e->extLib; EXT_NODE = e;
     xv->get(&o);
     EXT_NODE = NULL;
-    if (xv->ty == JDH_T_STRING) return v_str(o.s ? o.s : "");
-    if (xv->ty == JDH_T_COMPOUND) {   /* JSON → compound (jaw.loadJson 과 같은 규칙 · 빈 글자 = []) — 에디터의 JBEXT.val 과 같은 문구 */
+    return ext_ret(e, e->extLib, xv->name, xv->ty, o);
+}
+/* 라이브러리가 돌려준 값 (값 · 명령어의 returns) → 엔진 값 */
+static Value ext_ret(Node *e, const char *lib, const char *name, int ty, JdhArg o) {
+    if (ty == JDH_T_STRING) return v_str(o.s ? o.s : "");
+    if (ty == JDH_T_COMPOUND) {   /* JSON → compound (jaw.loadJson 과 같은 규칙 · 빈 글자 = []) — 에디터의 JBEXT.val 과 같은 문구 */
         const char *s = o.s ? o.s : ""; const char *p = s; while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
         if (!*p) return v_list(1);
         Value v; int ok = json_parse(s, &v);
-        if (ok == 0) RT(e, "라이브러리 '%s' 의 값 '%s' 이(가) 올바른 JSON 이 아닙니다", e->extLib, xv->name);
-        if (ok < 0) RT(e, "라이브러리 '%s' 의 값 '%s' 에 { } (객체)가 있습니다 — compound 값은 [ ] · 숫자 · 문자열 · true/false · null 만 씁니다", e->extLib, xv->name);
+        if (ok == 0) RT(e, "라이브러리 '%s' 의 값 '%s' 이(가) 올바른 JSON 이 아닙니다", lib, name);
+        if (ok < 0) RT(e, "라이브러리 '%s' 의 값 '%s' 에 { } (객체)가 있습니다 — compound 값은 [ ] · 숫자 · 문자열 · true/false · null 만 씁니다", lib, name);
         if (v.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, v); v = l; }
         return v;
     }
-    if (xv->ty == JDH_T_FLOAT) return v_num(o.d);
-    return v_num(xv->ty == JDH_T_BIT ? (o.i != 0) : o.i);
+    if (ty == JDH_T_FLOAT) return v_num(o.d);
+    return v_num(ty == JDH_T_BIT ? (o.i != 0) : o.i);
 }
 static void ext_init_all(void) { for (int i = 0; i < JDH_NLIBS; i++) if (JDH_LIBS[i].init) { EXT_CUR = JDH_LIBS[i].id; JDH_LIBS[i].init(); } }
 static void ext_frame_all(double now) {
@@ -390,6 +398,7 @@ Value ev(Node *e, Env *env) {
         return v_num(v);
     }
     case N_CALL: {
+        if (e->target == M_EXT) { Value r = v_num(0); ext_invoke(e, env, &r); return r; }   /* 라이브러리 명령어의 돌려주는 값 */
         if (e->lfind) {
             Value *L = ev_ref(e->lnode, env); Value x = ev(e->args.v[0], env); int r = 0;
             for (int i = 0; i < L->u.l->n; i++) {

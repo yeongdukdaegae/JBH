@@ -9,7 +9,8 @@ typedef union { int i; double d; const char *s; const void *p; } JdhArg;
 /* 인자 형식 — LIST: el[0 .. n-1] (var = 1 이면 [el[0], ...]) · MAT: r · c (0 = ... 아무 크기) */
 typedef struct { int t, n, var, el[8], r, c; } JdhPT;
 #define JDH_MAXSLOT 64
-typedef struct { const char *name; int np; JdhPT p[8]; void (*call)(const JdhArg *a); } JdhCmd;
+/* rt: 돌려주는 값의 형식 (0 = 없음 · JDH_T_INT · FLOAT · STRING · BIT · COMPOUND) — call 이 o 에 넣음 */
+typedef struct { const char *name; int np; JdhPT p[8]; void (*call)(const JdhArg *a, JdhArg *o); int rt; } JdhCmd;
 typedef struct { const char *name; int ty; void (*get)(JdhArg *out); } JdhVal;
 typedef struct {
     const char *id;

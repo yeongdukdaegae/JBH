@@ -142,6 +142,7 @@ static int STR_KEY(int k) { return k == K_COLOR || k == K_TEXT || k == K_TRIGID 
 
 /* ---------- 검사기 ---------- */
 typedef struct { int kind; Node *node; } CS;   /* 0 if · 1 loop */
+static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs);
 static __thread Module *M;
 static __thread int curLine, objCtx, runK, runN;
 static __thread Node *curFn;
@@ -446,7 +447,13 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             return e->ty = ufd->retTy;
         }
         if (e->lib && !mod_use(M, e->lib)) aliasErr(e->lib, e);
-        if (e->lib && ext_find(mod_use(M, e->lib))) E(e, "'%s.%s(...)' 은(는) 식 안에서 쓸 수 없습니다 — 격리된 라이브러리의 값은 %s.값이름 으로 읽습니다", e->lib, e->name, e->lib);
+        if (e->lib && ext_find(mod_use(M, e->lib))) {   /* 라이브러리 명령어: "returns" 가 있으면 값을 돌려줌 */
+            const JdhLib *xl = ext_find(mod_use(M, e->lib)); const JdhCmd *xc = NULL;
+            for (int q = 0; q < xl->ncmds; q++) if (!strcmp(xl->cmds[q].name, e->name)) xc = &xl->cmds[q];
+            if (xc && !xc->rt) E(e, "'%s.%s(...)' 은(는) 값을 돌려주지 않는 명령어라 식 안에서 쓸 수 없습니다 (돌려주려면 선언에 \"returns\" 를 적습니다)", e->lib, e->name);
+            call(e, sc, ns, NULL, 0);
+            return e->ty = ext_ty(xc->rt);
+        }
         E(e, "'%s' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 (식 안에서는 수학 함수와 'func 형식 이름(...)' 로 만든 함수만 쓸 수 있음)", e->name);
         return 0;
     }
