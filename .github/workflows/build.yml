@@ -379,7 +379,10 @@ jobs:
           # 지난 릴리스 (이 버전보다 낮고 파일 목록이 붙은 가장 새 것) 의 목록 · 변경 목록 → 파일마다 "마지막으로 바뀐 버전" 을 이어받음
           New-Item -ItemType Directory -Force prev | Out-Null
           $tags = gh release list --limit 40 --json tagName --jq '.[].tagName' 2>$null
-          $cands = @($tags | Where-Object { $_ -match '^v\d+(\.\d+){1,3}$' } | ForEach-Object { [pscustomobject]@{ t = $_; v = [version]($_.Substring(1)) } } | Where-Object { $_.v -lt [version]$ver } | Sort-Object v -Descending)
+          # 버전 비교 열쇠 (0.8.7 · 0.8.7a 꼴 — 끝 글자 = 같은 번호의 고친 판 · 없음 < a < b)
+          function VKey($v) { if ($v -match '^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?([a-z]?)$') { '{0:D5}{1:D5}{2:D5}{3:D5}{4}' -f [int]$matches[1], [int]$matches[2], [int]$matches[3], [int]("0" + $matches[4]), $matches[5] } else { '' } }
+          $me = VKey $ver
+          $cands = @($tags | Where-Object { $_ -like 'v*' } | ForEach-Object { [pscustomobject]@{ t = $_; k = (VKey $_.Substring(1)) } } | Where-Object { $_.k -and $_.k -lt $me } | Sort-Object k -Descending)
           foreach ($c in $cands) {
             gh release download $c.t -p jdh-manifest.txt -D prev --clobber 2>$null
             if ($LASTEXITCODE -eq 0 -and (Test-Path prev\jdh-manifest.txt)) { gh release download $c.t -p jdh-changes.txt -D prev --clobber 2>$null; Write-Host "지난 릴리스: $($c.t)"; break }

@@ -4,7 +4,7 @@
  *   .jbx: "JBLX" u32 개수 · (u32 경로 길이 · 경로 · u32 크기 · 내용)…   (모두 little-endian)
  *         jdl.json (선언) · lib.wasm (웹용) · native/… (C 소스 · EXE 용) · doc/… (설명서)
  */
-#define JDH_VERSION "0.8.7"
+#include "../win/version.h"   /* JDH_VERSION ("0.8.7a" 꼴 · 끝 글자 = 같은 번호의 고친 판) · 설치 프로그램 · exe 버전 정보도 여기서 */
 #define JDH_ENGINE_MAJOR 1
 #define JDH_ENGINE_MINOR 6   /* 이 JDH 와 짝인 엔진 버전 (에디터의 JB_VER) */
 #include <stdio.h>
@@ -1313,7 +1313,16 @@ static char *updUrl(const char *ver, const char *name) {   /* ver = NULL: 가장
     return ver ? fmtdup(JDH_UPDATE_BASE "/download/v%s/%s", ver, name) : fmtdup(JDH_UPDATE_BASE "/latest/download/%s", name);
 }
 /* 버전 비교 (a.b.c) */
-static int verOk(const char *v) { int dots = 0; if (!isdigit((unsigned char)*v)) return 0; for (const char *p = v; *p; p++) { if (*p == '.') { dots++; if (!isdigit((unsigned char)p[1])) return 0; } else if (!isdigit((unsigned char)*p)) return 0; } return dots <= 3 && strlen(v) < 24; }
+/* 버전: 0.8.7 꼴 (숫자 · 점 · 4마디까지) + 끝에 소문자 하나 (0.8.7a = 0.8.7 다음의 고친 판) */
+static int verOk(const char *v) {
+    int dots = 0; if (!isdigit((unsigned char)*v)) return 0;
+    for (const char *p = v; *p; p++) {
+        if (*p == '.') { dots++; if (!isdigit((unsigned char)p[1])) return 0; }
+        else if (*p >= 'a' && *p <= 'z') { if (p[1] || !isdigit((unsigned char)p[-1])) return 0; }
+        else if (!isdigit((unsigned char)*p)) return 0;
+    }
+    return dots <= 3 && strlen(v) < 24;
+}
 static int verCmp(const char *a, const char *b) {
     for (int i = 0; i < 4; i++) {
         long x = strtol(a, (char **)&a, 10), y = strtol(b, (char **)&b, 10);
@@ -1321,7 +1330,8 @@ static int verCmp(const char *a, const char *b) {
         if (*a == '.') a++;
         if (*b == '.') b++;
     }
-    return 0;
+    char la = (*a >= 'a' && *a <= 'z') ? *a : 0, lb = (*b >= 'a' && *b <= 'z') ? *b : 0;   /* 없음 < a < b … */
+    return la == lb ? 0 : la < lb ? -1 : 1;
 }
 /* 목록 */
 typedef struct { char *path, *pack; uint64_t off, size; char sha[65]; int need; } UFile;
@@ -2008,6 +2018,17 @@ static int cmdUpdate(int check, int yes, int repair) {
         char *p = fmtdup("%s/%s", root, chg.c[i].path); if (!remove(p)) gone++; free(p);
     }
     writeAll(lmp, mtext, strlen(mtext));
+#ifdef _WIN32
+    if (vc) {   /* Windows 「앱」 목록의 버전 · 이름 (설치 프로그램이 만든 열쇠가 있을 때만) */
+        HKEY k; wchar_t wv[32]; MultiByteToWideChar(CP_UTF8, 0, lat.ver, -1, wv, 32);
+        if (!RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{6B1E6C0E-5E0B-4B1B-9C0E-4A44483D4831}_is1", 0, KEY_SET_VALUE, &k)) {
+            RegSetValueExW(k, L"DisplayVersion", 0, REG_SZ, (const BYTE *)wv, (DWORD)((wcslen(wv) + 1) * sizeof(wchar_t)));
+            wchar_t nm[64]; swprintf(nm, 64, L"JawBreaker Development %ls", wv);
+            RegSetValueExW(k, L"DisplayName", 0, REG_SZ, (const BYTE *)nm, (DWORD)((wcslen(nm) + 1) * sizeof(wchar_t)));
+            RegCloseKey(k);
+        }
+    }
+#endif
     if (vc) printf("✔ 업데이트했습니다: %s → %s (파일 %d개", JDH_VERSION, lat.ver, applied);
     else printf("✔ 고쳤습니다: %s (파일 %d개", lat.ver, applied);
     if (gone) printf(" · 지운 것 %d개", gone);

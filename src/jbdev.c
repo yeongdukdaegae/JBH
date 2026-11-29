@@ -26,7 +26,10 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
-#define JDH_VER_W L"0.8.7"   /* src/jdh.c 의 JDH_VERSION 과 같게 */
+#include "../win/version.h"   /* JDH_VERSION · JDH_PRODUCT (jdh.c · 설치 프로그램 · exe 버전 정보와 한 곳) */
+#define JDH_WIDEN2(x) L##x
+#define JDH_WIDEN(x) JDH_WIDEN2(x)
+#define JDH_VER_W JDH_WIDEN(JDH_VERSION)
 
 static int fileExists(const wchar_t *p) { DWORD a = GetFileAttributesW(p); return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY); }
 static int dirExists(const wchar_t *p) { DWORD a = GetFileAttributesW(p); return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY); }
@@ -2185,13 +2188,24 @@ static void handleMsg(MSG *m) {
     if (m->message == WM_KEYDOWN && m->hwnd == hEdit && (m->wParam == VK_BACK || m->wParam == VK_DELETE)) acRefilter();
     if (m->message == WM_LBUTTONDBLCLK && m->hwnd == hLog) { CHARRANGE cr; SendMessageW(hLog, EM_EXGETSEL, 0, (LPARAM)&cr); logJump((int)SendMessageW(hLog, EM_EXLINEFROMCHAR, 0, cr.cpMin)); }
 }
+/* Windows 「앱」 목록의 버전 · 이름을 지금 것으로 (jdh update 로 올리면 설치 때 적힌 값이 남아 있으므로 · 설치 프로그램이 만든 열쇠가 있을 때만) */
+static void regSync(void) {
+    HKEY k; if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{6B1E6C0E-5E0B-4B1B-9C0E-4A44483D4831}_is1", 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &k)) return;
+    wchar_t nm[64]; _snwprintf(nm, 64, L"%ls %ls", JDH_WIDEN(JDH_PRODUCT), JDH_VER_W); nm[63] = 0;
+    const wchar_t *names[2] = {L"DisplayVersion", L"DisplayName"}, *vals[2] = {JDH_VER_W, nm};
+    for (int i = 0; i < 2; i++) {
+        wchar_t cur[128] = L""; DWORD sz = sizeof cur, ty = 0;
+        if (RegQueryValueExW(k, names[i], NULL, &ty, (BYTE *)cur, &sz) || wcscmp(cur, vals[i])) RegSetValueExW(k, names[i], 0, REG_SZ, (const BYTE *)vals[i], (DWORD)((wcslen(vals[i]) + 1) * sizeof(wchar_t)));
+    }
+    RegCloseKey(k);
+}
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     (void)hp; (void)cl;
     cfgLoad(); pickLang();
     wchar_t exe[MAX_PATH]; DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
     if (!n || n >= MAX_PATH) { fail(L"프로그램 위치를 알 수 없습니다."); return 1; }
     wcscpy(BINDIR, exe); { wchar_t *sl = wcsrchr(BINDIR, L'\\'); if (sl) *sl = 0; }
-    findNatDir();
+    if (!SELFTEST) regSync(); findNatDir();
     int argc = 0; wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     const wchar_t *openArg = NULL; int noUpdate = 0;
     for (int i = 1; i < argc; i++) {

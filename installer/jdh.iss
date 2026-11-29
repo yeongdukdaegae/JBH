@@ -1,14 +1,21 @@
 ; JDH 설치 프로그램 (Inno Setup 6) — 사용자 계정에 설치 (관리자 권한 없이)
+; 버전 · 이름은 win/version.h 한 곳 (jdh.c · jbdev.c · exe 버전 정보와 같음)
+#include "..\win\version.h"
 [Setup]
 AppId={{6B1E6C0E-5E0B-4B1B-9C0E-4A44483D4831}
-AppName=JDH (JawBreaker Development Helper)
-AppVersion=0.8.7
+AppName=JawBreaker Development
+AppVersion={#JDH_VERSION}
+AppVerName=JawBreaker Development {#JDH_VERSION}
+VersionInfoVersion={#JDH_VERDOT}
+VersionInfoTextVersion={#JDH_VERSION}
+VersionInfoProductName=JawBreaker Development
+VersionInfoProductTextVersion={#JDH_VERSION}
 DefaultDirName={localappdata}\Programs\JDH
 DefaultGroupName=JawBreaker
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=out
-OutputBaseFilename=JDH-Setup-0.8.7
+OutputBaseFilename=JDH-Setup-{#JDH_VERSION}
 SetupIconFile=..\win\jdh.ico
 UninstallDisplayIcon={app}\bin\jbdev.exe
 Compression=lzma2
