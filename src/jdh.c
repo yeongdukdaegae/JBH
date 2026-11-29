@@ -312,7 +312,7 @@ static void libCheck(Lib *L) {
     else for (int i = 0; i < nt->n; i++) {
         if (nt->items[i]->k != J_STR || !okRelPath(nt->items[i]->str)) { lerr(L, "native 경로가 올바르지 않습니다"); continue; }
         const char *np = nt->items[i]->str;
-        if (strncmp(np, "native/", 7) || strchr(np + 7, '/') || !endsWith(np, ".c")) { lerr(L, "C 파일은 native/ 폴더 바로 아래의 .c 파일이어야 합니다: %s", np); continue; }
+        if (strncmp(np, "native/", 7) || strchr(np + 7, '/') || !(endsWith(np, ".c") || endsWith(np, ".cpp"))) { lerr(L, "C · C++ 파일은 native/ 폴더 바로 아래의 .c · .cpp 파일이어야 합니다: %s", np); continue; }
         char *fp = fmtdup("%s/%s", L->dir, np);
         if (!isFile(fp)) lerr(L, "C 구현 파일이 없습니다: %s", np);
         else { L->csrc = realloc(L->csrc, sizeof(char*) * (L->ncsrc + 1)); L->csrc[L->ncsrc++] = xdup(np); }
@@ -393,7 +393,8 @@ static int compileWasm(Lib *L, const char *out) {
     char *sdk = sdkDir();
     if (!sdk) { lerr(L, "jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요"); return 0; }
     char *zig = zigCmd();
-    char *cmd = fmtdup("%s cc -target wasm32-wasi -mexec-model=reactor -O2 -s -Wall -Wno-unused-function -I\"%s\" -o \"%s\"", zig, sdk, out);
+    int cpp = 0; for (int i = 0; i < L->ncsrc; i++) if (endsWith(L->csrc[i], ".cpp")) cpp = 1;   /* C++ 가 있으면 zig c++ (libc++ · 예외 끔) */
+    char *cmd = fmtdup("%s %s -target wasm32-wasi -mexec-model=reactor -O2 -s -Wall -Wno-unused-function%s -I\"%s\" -o \"%s\"", zig, cpp ? "c++" : "cc", cpp ? " -fno-exceptions" : "", sdk, out);
     for (int i = 0; i < L->ncsrc; i++) cmd = catf(cmd, " \"%s/%s\"", L->dir, L->csrc[i]);
 #ifdef _WIN32
     char *full = fmtdup("\"%s\"", cmd);   /* cmd.exe: 따옴표로 시작하는 명령은 통째로 한 번 더 감쌈 */
@@ -864,6 +865,128 @@ static void exeHostMsg(void *ud, const char *fn, const char *perm) {
 /* console: 콘솔 창 프로그램으로 (print 가 그 창에 보임 · jdh run) · base: 실행기 (프로젝트를 붙이기 전) 를 여기에 두고
  *   다음에 같은 라이브러리 · 같은 SDK 면 다시 컴파일하지 않고 프로젝트만 붙임 (key 파일로 비교) */
 static void copyFile(const char *from, const char *to) { size_t n; unsigned char *b = readAll(from, &n); writeAll(to, b, n); free(b); }
+/* ---------- C · C++ 하위 언어 (엔진 1.8): 코드의  Use c "lib/x.c" call al;  ·  Use cpp "lib/x.cpp" call al;
+ *   소스의 JB_EXPORT 함수 선언을 읽어 라이브러리 꼴 (jdl.json · 감싸는 jb_wrap.c) 을 만들고 .jbx 로 구움 → 다른 라이브러리와 같은 길
+ *   id = "src_" + 경로 (글자 · 숫자 말고는 _) — 에디터 · 실행기의 srcId 와 같게 ---------- */
+static char **SRCMAP; static int NSRCMAP;   /* build html: 프로젝트 경로 "lib/<id>.jbx" → 실제로 구운 파일 */
+static char *srcId(const char *path) { char *id = fmtdup("src_%s", path); for (char *q = id + 4; *q; q++) if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') || (*q >= '0' && *q <= '9'))) *q = '_'; return id; }
+typedef struct { char *id, *path, *jbx; } SrcLib;
+static char *cStrip(const char *t) {   /* 주석 · 글자 상수를 빈칸으로 (줄 수는 그대로) */
+    char *o = xdup(t); size_t n = strlen(o);
+    for (size_t i = 0; i < n; i++) {
+        if (o[i] == '/' && o[i + 1] == '/') { while (i < n && o[i] != '\n') o[i++] = ' '; }
+        else if (o[i] == '/' && o[i + 1] == '*') { o[i++] = ' '; o[i++] = ' '; while (i < n && !(o[i] == '*' && o[i + 1] == '/')) { if (o[i] != '\n') o[i] = ' '; i++; } if (i < n) { o[i++] = ' '; o[i] = ' '; } }
+        else if (o[i] == '"' || o[i] == '\'') { char q = o[i++]; while (i < n && o[i] != q && o[i] != '\n') { if (o[i] == '\\' && i + 1 < n) o[i++] = ' '; o[i++] = ' '; } }
+    }
+    return o;
+}
+static void squash(char *t) {   /* 빈칸 정리: 앞뒤 · 여러 개 → 하나 · '*' 앞뒤 빈칸 없앰 */
+    char *w = t; int sp = 0;
+    for (char *r = t; *r; r++) { if (isspace((unsigned char)*r)) { sp = 1; continue; } if (sp && w > t && *r != '*' && w[-1] != '*') *w++ = ' '; sp = 0; *w++ = *r; }
+    *w = 0;
+}
+/* C 형식 → jdl 형식 ("" = void) · 0 = 쓸 수 없음 */
+static const char *cType(char *t, int ret) {
+    squash(t);
+    if (!strcmp(t, "int")) return "int";
+    if (!strcmp(t, "bool") || !strcmp(t, "_Bool")) return "bit";
+    if (!strcmp(t, "double")) return "float";
+    if (!strcmp(t, "const char*") || !strcmp(t, "char const*") || !strcmp(t, "const char *")) return "string";
+    if (ret && !strcmp(t, "void")) return "";
+    return NULL;
+}
+static SrcLib *srcLibs(const char *pd, int *count) {
+    SrcLib *v = NULL; int n = 0;
+    PList pl = { NULL, 0 }; projScan(pd, "", &pl);
+    for (int i = 0; i < pl.n; i++) {
+        if (!endsWith(pl.path[i], ".jb") && !endsWith(pl.path[i], ".jbl")) continue;
+        char *fp = fmtdup("%s/%s", pd, pl.path[i]); size_t tl; char *tx = (char *)readAll(fp, &tl); free(fp); if (!tx) continue;
+        for (char *q = tx; (q = strstr(q, "se")); q++) {
+            if (q == tx || (q[-1] != 'U' && q[-1] != 'u') || (q - 1 > tx && (isalnum((unsigned char)q[-2]) || q[-2] == '_'))) continue;
+            char *r = q + 2; if (!isspace((unsigned char)*r)) continue; while (isspace((unsigned char)*r)) r++;
+            int cpp = !strncmp(r, "cpp", 3) && isspace((unsigned char)r[3]), c = *r == 'c' && isspace((unsigned char)r[1]);
+            if (!cpp && !c) continue;
+            r += cpp ? 3 : 1; while (isspace((unsigned char)*r)) r++;
+            if (*r != '"') continue; char *e = strchr(r + 1, '"'); if (!e) continue;
+            char *path = xalloc(e - r); memcpy(path, r + 1, e - r - 1); path[e - r - 1] = 0;
+            char *pp = path; while (pp[0] == '.' && pp[1] == '/') pp += 2;
+            int dup = 0; for (int k = 0; k < n; k++) if (!strcmp(v[k].path, pp)) dup = 1;
+            if (dup || !okRelPath(pp)) { free(path); continue; }
+            if (cpp != endsWith(pp, ".cpp") || (!cpp && !endsWith(pp, ".c"))) die("%s: Use %s 에는 %s 파일을 적습니다 (받은 것: \"%s\")", pl.path[i], cpp ? "cpp" : "c", cpp ? ".cpp" : ".c", pp);
+            v = realloc(v, sizeof(SrcLib) * (n + 1)); v[n].path = xdup(pp); v[n].id = srcId(pp); v[n].jbx = NULL; n++; free(path);
+        }
+        free(tx);
+    }
+    for (int k = 0; k < n; k++) {
+        SrcLib *S = &v[k];
+        char *src = fmtdup("%s/%s", pd, S->path); struct stat st;
+        if (stat(src, &st) || !S_ISREG(st.st_mode)) die("Use %s \"%s\": 프로젝트에 그 파일이 없습니다", endsWith(S->path, ".cpp") ? "cpp" : "c", S->path);
+        char *dir = fmtdup("%s/build/jdh/src/%s", pd, S->id), *out = fmtdup("%s.jbx", dir), *kp = fmtdup("%s.key", dir);
+        char *key = fmtdup("jdh %s\n%s %lld %lld\n", JDH_VERSION, S->path, (long long)st.st_size, (long long)st.st_mtime);
+        size_t kl = 0; unsigned char *kb = isFile(kp) && isFile(out) ? readAll(kp, &kl) : NULL;
+        S->jbx = out;
+        if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) { free(kb); continue; }   /* 바뀌지 않았으면 다시 굽지 않음 */
+        free(kb);
+        /* JB_EXPORT 선언 읽기 */
+        size_t sl; char *raw = (char *)readAll(src, &sl), *t = cStrip(raw);
+        const char *base = strrchr(S->path, '/') ? strrchr(S->path, '/') + 1 : S->path;
+        int isCpp = endsWith(S->path, ".cpp");
+        char *cmds = xdup(""), *wrap = fmtdup("/* jdh 가 만든 파일 — %s 의 JB_EXPORT 함수를 엔진에 잇는 곳 */\n#include \"jdh.h\"\n#include <stdbool.h>\n", S->path);
+        int nf = 0;
+        for (char *q = t; (q = strstr(q, "JB_EXPORT")); q += 9) {
+            if ((q > t && (isalnum((unsigned char)q[-1]) || q[-1] == '_')) || isalnum((unsigned char)q[9]) || q[9] == '_') continue;
+            int line = 1; for (char *z = t; z < q; z++) if (*z == '\n') line++;
+            char *lp = strchr(q, '('), *rp = lp ? strchr(lp, ')') : NULL;
+            if (!lp || !rp) die("%s:%d  JB_EXPORT 뒤에는 함수 선언이 와야 합니다 (예: JB_EXPORT int add(int a, int b) { … })", S->path, line);
+            char head[256]; size_t hl = lp - (q + 9); if (hl >= sizeof head) hl = sizeof head - 1; memcpy(head, q + 9, hl); head[hl] = 0;
+            char *ne = head + strlen(head); while (ne > head && isspace((unsigned char)ne[-1])) ne--; *ne = 0;
+            char *nb = ne; while (nb > head && (isalnum((unsigned char)nb[-1]) || nb[-1] == '_')) nb--;
+            char name[128]; snprintf(name, sizeof name, "%s", nb); *nb = 0;
+            if (!*name || !okName(name)) die("%s:%d  JB_EXPORT 함수의 이름을 읽을 수 없습니다", S->path, line);
+            char rt[256]; snprintf(rt, sizeof rt, "%s", head); char rtc[256]; snprintf(rtc, sizeof rtc, "%s", rt); squash(rtc);
+            const char *jr = cType(rt, 1);
+            if (!jr) die("%s:%d  '%s' 의 돌려주는 형식 '%s' 은(는) 쓸 수 없습니다 (int · bool · double · const char * · void)", S->path, line, name, rtc);
+            char ps[1024]; size_t pn = rp - lp - 1; if (pn >= sizeof ps) die("%s:%d  '%s' 의 인자가 너무 깁니다", S->path, line, name); memcpy(ps, lp + 1, pn); ps[pn] = 0;
+            char pchk[1024]; snprintf(pchk, sizeof pchk, "%s", ps); squash(pchk);
+            char *jp = xdup(""), *wp = xdup(""), *wc = xdup(""); int np = 0;
+            if (*pchk && strcmp(pchk, "void")) for (char *tok = strtok(ps, ","); tok; tok = strtok(NULL, ",")) {
+                char pt[256]; snprintf(pt, sizeof pt, "%s", tok); squash(pt);
+                char *pe = pt + strlen(pt), *pb = pe; while (pb > pt && (isalnum((unsigned char)pb[-1]) || pb[-1] == '_')) pb--;
+                char ty[256]; snprintf(ty, sizeof ty, "%s", pt);
+                if (pb > pt && (pb[-1] == ' ' || pb[-1] == '*')) { ty[pb - pt] = 0; }   /* 끝의 이름을 뗌 */
+                char tyc[256]; snprintf(tyc, sizeof tyc, "%s", ty);
+                const char *jt = cType(ty, 0);
+                if (!jt) { squash(tyc); die("%s:%d  '%s' 의 %d번째 인자 형식 '%s' 은(는) 쓸 수 없습니다 (int · bool · double · const char *)", S->path, line, name, np + 1, tyc); }
+                if (np >= 8) die("%s:%d  '%s' 의 인자는 8개까지입니다", S->path, line, name);
+                const char *jc = !strcmp(jt, "float") ? "double" : !strcmp(jt, "string") ? "const char *" : "int";
+                jp = catf(jp, "%s\"%s\"", np ? "," : "", jt);
+                wp = catf(wp, "%s%s a%d", np ? ", " : "", jc, np);
+                wc = catf(wc, "%s%sa%d", np ? ", " : "", !strcmp(jt, "bit") ? "(bool)" : "", np);
+                np++;
+            }
+            /* 원래 함수의 C 선언 (C++ 도 extern "C" 이름이라 C 로 부를 수 있음) */
+            char *proto = xdup("");
+            { char pp2[1024]; size_t pn2 = rp - lp - 1; memcpy(pp2, lp + 1, pn2); pp2[pn2] = 0; char *pt2 = cStrip(pp2); squash(pt2); proto = catf(proto, "%s %s(%s);\n", rtc, name, *pt2 ? pt2 : "void"); free(pt2); }
+            const char *wr = !strcmp(jr, "float") ? "double" : !strcmp(jr, "string") ? "const char *" : "int";
+            wrap = catf(wrap, "%s", proto);
+            if (*jr) wrap = catf(wrap, "JDH_FUNCTION(%s, %s, %s) { return %s%s(%s); }\n", wr, name, np ? wp : "void", !strcmp(jr, "bit") ? "(int)" : "", name, wc);
+            else wrap = catf(wrap, "JDH_COMMAND(%s, %s) { %s(%s); }\n", name, np ? wp : "void", name, wc);
+            cmds = catf(cmds, "%s\"%s\":{\"params\":[%s]%s%s%s}", nf ? "," : "", name, jp, *jr ? ",\"returns\":\"" : "", jr, *jr ? "\"" : "");
+            nf++; free(jp); free(wp); free(wc); free(proto);
+        }
+        if (!nf) die("%s: JB_EXPORT 를 붙인 함수가 없습니다 — Jawbreaker 에서 부를 함수 앞에 JB_EXPORT 를 붙이세요 (#include \"jdh.h\")", S->path);
+        mkdirs(dir); char *nd = fmtdup("%s/native", dir); mkdirs(nd);
+        char *man = fmtdup("{\"jdl\":1,\"id\":\"%s\",\"version\":\"0\",\"permissions\":[\"draw\",\"objects.read\",\"objects.write\",\"files.read\",\"network\",\"server\"],\"requires\":{\"engine\":\">=1.8\"},\"commands\":{%s},\"native\":[\"native/%s\",\"native/jb_wrap.c\"]}", S->id, cmds, base);
+        char *p1 = fmtdup("%s/jdl.json", dir), *p2 = fmtdup("%s/%s", nd, base), *p3 = fmtdup("%s/jb_wrap.c", nd);
+        writeAll(p1, man, strlen(man)); writeAll(p2, raw, sl); writeAll(p3, wrap, strlen(wrap));
+        (void)isCpp;
+        printf("  %s → 함수 %d개를 굽습니다\n", S->path, nf);
+        if (cmdLibBuild(dir, out)) die("%s 을(를) 컴파일하지 못했습니다 (위 메시지를 확인하세요)", S->path);
+        writeAll(kp, key, strlen(key));
+        free(raw); free(t); free(cmds); free(wrap); free(man); free(p1); free(p2); free(p3); free(nd);
+    }
+    *count = n; return v;
+}
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
     char *home = homeDir(), *sdk = sdkDir();
@@ -877,6 +1000,8 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     /* 1. 라이브러리 풀기 · 잇는 표 만들기 */
     int nj; char **jbx = jbxFind(pd, &nj);
     for (int li = 0; li < nj; li++) { char *full = fmtdup("%s/%s", pd, jbx[li]); free(jbx[li]); jbx[li] = full; }
+    { int ns; SrcLib *sl = srcLibs(pd, &ns);   /* C · C++ 하위 언어 → 구운 .jbx 도 같이 */
+      for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
     char *key = NULL;
     if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) 가 같으면 */
         key = fmtdup("jdh %s\nsdk %s\n%s\n", JDH_VERSION, sdk, console ? "console" : "window");
@@ -908,7 +1033,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
             for (int q = 0; q < nx; q++) { if (!strcmp(ex[q].name, "jdh_init")) hasInit = 1; if (!strcmp(ex[q].name, "jdh_frame")) hasFrame = 1; if (!strcmp(ex[q].name, "jdh_stop")) hasStop = 1; } }
         int nsrc = 0;
         for (int q = 0; q < ne; q++) {
-            if (strncmp(en[q].name, "native/", 7) || !endsWith(en[q].name, ".c") || strchr(en[q].name + 7, '/') || strstr(en[q].name, "..")) continue;
+            if (strncmp(en[q].name, "native/", 7) || !(endsWith(en[q].name, ".c") || endsWith(en[q].name, ".cpp")) || strchr(en[q].name + 7, '/') || strstr(en[q].name, "..")) continue;
             char *ld = fmtdup("%s/x%d", bd, li); mkdirs(ld);
             char *fp = fmtdup("%s/%s", ld, en[q].name + 7); writeAll(fp, en[q].data, en[q].len);
             objsrc = realloc(objsrc, sizeof(char*) * (nobj + 1)); objlib = realloc(objlib, sizeof(int) * (nobj + 1)); objsrc[nobj] = fp; objlib[nobj++] = li; nsrc++; free(ld);
@@ -1002,8 +1127,9 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     const char *cout = base ? base : out;   /* 실행기를 둘 곳 (base 면 나중에 다시 씀) */
     if (base) remove(base);
     printf("  실행기를 컴파일합니다 (처음에는 1분쯤 걸릴 수 있습니다)…\n");
-    char *cmd = fmtdup("%s cc %s -O2 -s %s -w -I\"%s/vendor\" -I\"%s/include/SDL2\" -I\"%s\" -I\"%s\" -D_REENTRANT -DSDL_MAIN_HANDLED -o \"%s\"%s \"%s\"%s%s \"%s\" -lm -lpthread -lcomdlg32 -lsetupapi -lcfgmgr32 -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luuid -lshell32 -luser32 -ladvapi32 -lwinhttp -lws2_32 -lsecur32 -lcrypt32 -lncrypt",
-        zig, tg, console ? "-mconsole" : "-mwindows", rt, sdl, rtsrc, sdk, cout, srcs, genp, objs, rcarg, sdla);
+    int anyCpp = 0; for (int q = 0; q < nobj; q++) if (endsWith(objsrc[q], ".cpp")) anyCpp = 1;   /* C++ 가 있으면 libc++ 와 같이 링크 */
+    char *cmd = fmtdup("%s %s %s -O2 -s %s -w -I\"%s/vendor\" -I\"%s/include/SDL2\" -I\"%s\" -I\"%s\" -D_REENTRANT -DSDL_MAIN_HANDLED -o \"%s\"%s \"%s\"%s%s \"%s\" -lm -lpthread -lcomdlg32 -lsetupapi -lcfgmgr32 -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luuid -lshell32 -luser32 -ladvapi32 -lwinhttp -lws2_32 -lsecur32 -lcrypt32 -lncrypt",
+        zig, anyCpp ? "c++" : "cc", tg, console ? "-mconsole" : "-mwindows", rt, sdl, rtsrc, sdk, cout, srcs, genp, objs, rcarg, sdla);
     if (run(cmd) || !isFile(cout)) die("실행 파일을 만들지 못했습니다 (위 메시지를 확인하세요)");
     if (base) { char *kp = fmtdup("%s.key", base); writeAll(kp, key, strlen(key)); free(kp); copyFile(base, out); }
     /* 3. 프로젝트 붙이기 */
@@ -1128,6 +1254,16 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
     /* 파일들 */
     PList pl = { NULL, 0 }; projScan(pd, "", &pl);
     Sb grant = {0}, net = {0}; int nj; char **jl = jbxFind(pd, &nj);
+    { int ns; SrcLib *sl = srcLibs(pd, &ns);   /* C · C++ 하위 언어: 구운 것을 lib/<id>.jbx 자리로 (웹이 같은 스레드의 wasm 으로 돌림) */
+      for (int k = 0; k < ns; k++) {
+          unsigned char *raw; size_t rl; JV *j = jbxManifest(sl[k].jbx, &raw, &rl); (void)j;
+          char *rel = fmtdup("lib/%s.jbx", sl[k].id), *dst = fmtdup("%s/build/jdh/src/%s.jbx", pd, sl[k].id); (void)dst;
+          pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = rel;
+          /* 내 코드라 파일 읽기 · 네트워크를 허락한 것으로 */
+          if (grant.n) sbStr(&grant, ","); jsonStr(&grant, sl[k].id, strlen(sl[k].id));
+          if (net.n) sbStr(&net, ","); jsonStr(&net, sl[k].id, strlen(sl[k].id));
+          SRCMAP = realloc(SRCMAP, sizeof(char*) * 2 * (NSRCMAP + 1)); SRCMAP[2 * NSRCMAP] = xdup(rel); SRCMAP[2 * NSRCMAP + 1] = xdup(sl[k].jbx); NSRCMAP++;
+      } }
     for (int q0 = 0; q0 < nj; q0++) {
         pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = xdup(jl[q0]);
         char *jp = fmtdup("%s/%s", pd, jl[q0]); unsigned char *raw; size_t rl; JV *j = jbxManifest(jp, &raw, &rl);
@@ -1146,7 +1282,9 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
     int nf = 0;
     for (int i = 0; i < pl.n; i++) {
         if (endsWith(pl.path[i], ".bat") || endsWith(pl.path[i], ".html")) continue;   /* run.bat · 만든 HTML 등은 넣지 않음 */
-        char *fp = fmtdup("%s/%s", pd, pl.path[i]); size_t len; unsigned char *b = readAll(fp, &len); free(fp);
+        char *fp = fmtdup("%s/%s", pd, pl.path[i]);
+        for (int k = 0; k < NSRCMAP; k++) if (!strcmp(SRCMAP[2 * k], pl.path[i])) { free(fp); fp = xdup(SRCMAP[2 * k + 1]); }   /* C · C++ 하위 언어를 구운 것 */
+        size_t len; unsigned char *b = readAll(fp, &len); free(fp);
         if (!b) continue;
         if (nf++) sbStr(&js, ",");
         jsonStr(&js, pl.path[i], strlen(pl.path[i])); sbStr(&js, ":");

@@ -33,6 +33,16 @@
  */
 #ifndef JDH_H
 #define JDH_H
+/* C · C++ 하위 언어 (엔진 1.8 · 코드에서  Use c "lib/x.c" call al;  ·  Use cpp "lib/x.cpp" call al;):
+ *   JB_EXPORT 를 붙인 함수를 Jawbreaker 가 바로 부름 (값을 돌려받음) — jdh 가 선언을 읽어 같이 컴파일
+ *     JB_EXPORT int add(int a, int b) { return a + b; }        → var int call n = al.add(1, 2);
+ *   형식: int · bool → int · bit   double → float   const char * → string (돌려줄 땐 함수가 끝난 뒤에도 남는 곳 · 엔진이 복사)   void (돌려주지 않음)
+ *   C++ 는 extern "C" 로 내보냄 (JB_EXPORT 가 붙여 줌) · 예외는 C 경계를 넘지 않게 함수 안에서 잡을 것 */
+#ifdef __cplusplus
+#define JB_EXPORT extern "C"
+#else
+#define JB_EXPORT
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif

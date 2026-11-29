@@ -160,6 +160,18 @@ await pg.evaluate(()=>{delete files['lib/Lists.jbx'];});
    ok(L.some(x=>x.includes(want)),'returns error: '+want);
  }
  await pg.evaluate(()=>{delete files['lib/Ret.jbx'];});}
+// ---- C · C++ 하위 언어 (Use c · Use cpp · 엔진 1.8) — jdh 가 구운 것 (lib/src_….jbx) 으로 실행 · 신뢰 창 없음 · 실행기(EXE) 와 같은 줄 ----
+{await pg.evaluate(([a,b,m,v])=>{files['lib/src_lib_m_c.jbx']=bytesToDataUrl('src_lib_m_c.jbx',new Uint8Array(a));files['lib/src_lib_v_cpp.jbx']=bytesToDataUrl('src_lib_v_cpp.jbx',new Uint8Array(b));files['lib/m.c']=m;files['lib/v.cpp']=v;},
+   [[...fs.readFileSync(ROOT+'/tests/fixtures/dev-src_lib_m_c.jbx')],[...fs.readFileSync(ROOT+'/tests/fixtures/dev-src_lib_v_cpp.jbx')],fs.readFileSync(ROOT+'/tests/fixtures/sub-m.c','utf8'),fs.readFileSync(ROOT+'/tests/fixtures/sub-v.cpp','utf8')]);
+ A=await runAsk(fs.readFileSync(ROOT+'/tests/fixtures/sub-main.jb','utf8'),null,800);L=A.L;console.log(L.map(x=>'    | '+x).join('\n'));
+ ok(A.title===null,'own C · C++: no trust window');
+ ok(L.includes('a=42 h=1.5 t=x#2 o=1 vs=55 r=ababab')&&L.some(x=>x.includes('hello from C')),'Use c · Use cpp: same lines as the EXE');
+ await pg.evaluate(()=>{delete files['lib/src_lib_m_c.jbx'];delete files['lib/src_lib_v_cpp.jbx'];});
+ for(const [body,want] of [['Use c "lib/m.c" call m;\nrun{ print(m.add(1, 2)); }','C · C++ 소스가 컴파일되지 않았습니다'],['Use c "lib/m.cpp" call m;\nrun{ }','Use c 에는 .c 파일을 적습니다'],['Use cs "lib/X.cs" call m;\nrun{ }','Use cs (C# 하위 언어) 는 아직 없습니다']]){
+   L=await run('Use jawbreaker call jaw;\n'+body+'\n',300);
+   ok(L.some(x=>x.includes(want)),'sub-language error: '+want);
+ }
+ await pg.evaluate(()=>{delete files['lib/m.c'];delete files['lib/v.cpp'];});}
 // ---- 그리기가 놓이는 곳 (jdh_draw_layer: 자체 · 오브젝트 레이어 · UI) — tests/libs/Layers · 실행기(EXE) 와 같은 화면이어야 함 ----
 await pg.evaluate(a=>{files['lib/Layers.jbx']=bytesToDataUrl('Layers.jbx',new Uint8Array(a));},[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Layers.jbx')]);
 A=await runAsk(fs.readFileSync(ROOT+'/tests/fixtures/layers-main.jb','utf8'),'신뢰하고 쓰기',1500);L=A.L;

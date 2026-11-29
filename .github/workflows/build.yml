@@ -268,6 +268,23 @@ jobs:
           if (-not ($py | Where-Object { "$_" -eq 'py wss=HTTP/1.1 101 Switching Protocols first=welcome echo=132' })) { Write-Host '✖ Python wss'; $bad++ }
           if ($cu -ne 'hi GET') { Write-Host '✖ curl https'; $bad++ }
           if ($bad) { exit 1 }
+      - name: 엔진 1.8 — 값을 돌려주는 명령어 (Ret) · C · C++ 하위 언어 (Use c · Use cpp — 웹 시험과 같은 main.jb · 같은 줄)
+        shell: pwsh
+        run: |
+          $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'; $bad = 0
+          dist\bin\jdh.exe lib build tests\libs\Ret; if ($LASTEXITCODE) { exit 1 }
+          dist\bin\jdh.exe new project RetGame; if ($LASTEXITCODE) { exit 1 }
+          dist\bin\jdh.exe lib add tests\libs\Ret\Ret-0.1.0.jbx RetGame; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\ret-main.jb RetGame\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run RetGame < NUL 2>&1"; $out
+          if (-not ($out | Where-Object { "$_" -eq 'a=5 h=2.5 g=hi lee p=0 c=[4, "x8"] s=10 n=1 x=24' })) { Write-Host '✖ returns'; $bad++ }
+          dist\bin\jdh.exe new project SubGame; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\sub-m.c SubGame\lib\m.c; Copy-Item tests\fixtures\sub-v.cpp SubGame\lib\v.cpp; Copy-Item tests\fixtures\sub-main.jb SubGame\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run SubGame < NUL 2>&1"; $out
+          if (-not ($out | Where-Object { "$_" -eq 'a=42 h=1.5 t=x#2 o=1 vs=55 r=ababab' })) { Write-Host '✖ Use c · Use cpp (EXE)'; $bad++ }
+          if (-not ($out | Where-Object { "$_".Contains('hello from C') })) { Write-Host '✖ C 의 jdh_log'; $bad++ }
+          dist\bin\jdh.exe build html SubGame -o sub.html; if ($LASTEXITCODE) { Write-Host '✖ build html'; $bad++ }
+          if ($bad) { exit 1 }
       - name: data 형식 시험 (넣기 · 꺼내기 · 안 맞으면 건너뜀 — 웹 시험과 같은 main.jb · 같은 줄)
         shell: pwsh
         run: |

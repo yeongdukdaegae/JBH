@@ -466,12 +466,27 @@ static Node *stmt(void) {
     E("알 수 없는 문장입니다: %s", desc(t));
     return NULL;
 }
+/* C · C++ 하위 언어 (엔진 1.8): Use c "lib/x.c" call al;  → 라이브러리 id = "src_" + 경로 (글자 · 숫자 말고는 _) — jdh · 에디터의 srcId 와 같게 */
+static const char *srcLibId(const char *path) {
+    while (path[0] == '.' && path[1] == '/') path += 2;
+    char *id = jb_fmt("src_%s", path);
+    for (char *q = id + 4; *q; q++) if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') || (*q >= '0' && *q <= '9'))) *q = '_';
+    return jb_in(id);
+}
 static Node *useStmt(void) {
     Tok *t = &S->toks[S->p++]; Tok *lib = ident("라이브러리 id");
+    const char *libId = lib->v;
+    if ((!strcmp(lib->v, "c") || !strcmp(lib->v, "cpp") || !strcmp(lib->v, "cs")) && T()->t == T_STR) {
+        Tok *ps = &S->toks[S->p++]; const char *x = ps->v; size_t L = strlen(x);
+        if (!strcmp(lib->v, "cs")) E("Use cs (C# 하위 언어) 는 아직 없습니다 — EXE 에서만 쓰게 될 기능입니다");
+        int cpp = !strcmp(lib->v, "cpp");
+        if (cpp ? !(L > 4 && !strcmp(x + L - 4, ".cpp")) : !(L > 2 && !strcmp(x + L - 2, ".c"))) E("Use %s 에는 %s 파일을 적습니다 (받은 것: \"%s\")", lib->v, cpp ? ".cpp" : ".c", x);
+        libId = srcLibId(x);
+    }
     if (!isKw("call")) E("'call' 이(가) 필요합니다 (예: Use %s call 이름)", lib->v);
     S->p++; Tok *al = ident("별칭 이름");
     if (isOp(";")) S->p++;
-    Node *n = N(N_USE, t->line); n->libId = lib->v; n->alias = al->v; return n;
+    Node *n = N(N_USE, t->line); n->libId = libId; n->alias = al->v; return n;
 }
 static Node *libHeader(void) {
     Tok *t = &S->toks[S->p++];

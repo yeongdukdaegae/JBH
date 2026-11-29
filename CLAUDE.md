@@ -39,12 +39,12 @@ Jawbreaker 는 이 저장소 주인이 만드는 프로그래밍 언어와 게�
   - 시험: CI 의 APK 단계 (Android SDK 의 `apksigner verify` · `aapt dump badging` · 키가 PKCS#8 인지) · jbdev selftest 도 APK 를 만듦.
 - `jdh check [프로젝트]`: `jdh run` 과 같은 실행기로 `--check` (실행하지 않고 검사 · 오류는 "✖ 파일:줄  메시지"). 실행기의 `--no-box` = 오류를 메시지 상자 없이 콘솔에만 (jdh run · check 가 씀).
 - `jdh build html [프로젝트] [-o 파일] [--lang 언어]`: 틀의 `/*__JB_PROJECT__*/` 자리에 프로젝트 JSON (`name` · `main` · `files` = 글자 파일은 글자 · 그림 · 소리 · 글꼴 · .jbx 는 data: 주소 · run.bat 은 뺌) · `__JB_TITLE__` 에 이름. 사용자 라이브러리의 files.read · network 는 선언한 대로 허락해 넣는다 (`extGrant` · `extNet`).
-- 사용자 라이브러리는 **C 로 한 번만** 쓴다. 웹 (Dev. 실행 · HTML · APK) 에서는 `jdh lib build` 가 WebAssembly 로 컴파일한 것을 격리된 워커에서 돌리고, EXE 에서는 `jdh build exe` 가 같은 C 소스를 실행기와 함께 컴파일한다.
+- 사용자 라이브러리는 **C 로 한 번만** 쓴다. 웹 (Dev. 실행 · HTML · APK) 에서는 `jdh lib build` 가 WebAssembly 로 컴파일한 것을 엔진과 같은 스레드에서 돌리고 (엔진 1.8 부터 · 격리 없음 · `jbxInstance`), EXE 에서는 `jdh build exe` 가 같은 C 소스를 실행기와 함께 컴파일한다.
 - 컴파일러는 zig (`zig cc`). 웹은 `wasm32-wasi`, EXE 는 `x86_64-windows-gnu`.
-- 웹에서 라이브러리는 에디터 · 저장 공간에 닿지 못한다. 프로젝트 파일은 선언에 `files.read` 권한이 있고 사용자가 허락한 경우에만, 그 프로젝트의 파일을 읽기 전용으로 연다 (쓰기는 없음 · 사용자 라이브러리 `.jbx` 는 못 읽음). 허락은 신뢰 확인 창에서 고른다. 내보낸 HTML · APK 는 에디터에서 허락한 것을 그대로 가진다. EXE 는 격리가 없으므로 선언만 있으면 읽는다.
+- 웹에서 라이브러리는 엔진 기능 (host 함수) 으로만 엔진에 닿는다 (격리는 없음 · 내 코드와 같은 믿음). 프로젝트 파일은 선언에 `files.read` 권한이 있고 사용자가 허락한 경우에만, 그 프로젝트의 파일을 읽기 전용으로 연다 (쓰기는 없음 · 사용자 라이브러리 `.jbx` 는 못 읽음). 허락은 신뢰 확인 창에서 고른다. 내보낸 HTML · APK 는 에디터에서 허락한 것을 그대로 가진다. EXE 는 격리가 없으므로 선언만 있으면 읽는다.
 - 네트워크 (`network` 권한 · 엔진 1.5 부터): HTTP 요청 (`jdh_http_*`) 과 WebSocket (`jdh_ws_*`). 모두 기다리지 않는다 — 걸어 두고 다음 명령 · `JDH_FRAME` 에서 상태를 물어본다.
   - 웹에서는 선언에 `network` 가 있고 사용자가 신뢰 확인 창에서 허락한 경우에만 접속한다 (허락하지 않으면 시작하지 못함 = 0). 허락하면 어느 서버든 접속할 수 있다 — 창에 "읽은 것을 밖으로 보낼 수 있음" 을 알린다. 허락은 `jawbreaker.jbx.trust` 의 `net` 에 기억하고, 내보낸 HTML · APK 는 에디터에서 허락한 것을 그대로 가진다 (`PROJECT.extNet` · APK 는 INTERNET 권한을 넣음). EXE 는 격리가 없으므로 선언만 있으면 된다.
-  - 웹은 워커 안에서 `fetch` · `WebSocket` 을 쓴다 (`JBX_BOOT` 의 `HOST`). 그래서 브라우저 규칙을 따른다: HTTP 는 서버가 CORS 를 허용해야 응답을 읽고, https 페이지에서는 http · ws 에 접속하지 못한다. EXE (`runtime/src/net.c` · WinHTTP · 스레드) 에는 이 제한이 없다 — 차이로 남아 있음.
+  - 웹은 같은 스레드에서 `fetch` · `WebSocket` 을 쓴다 (`jbxInstance` 의 `HOST`). 그래서 브라우저 규칙을 따른다: HTTP 는 서버가 CORS 를 허용해야 응답을 읽고, https 페이지에서는 http · ws 에 접속하지 못한다. EXE (`runtime/src/net.c` · WinHTTP · 스레드) 에는 이 제한이 없다 — 차이로 남아 있음.
   - 한도: 동시에 64개 · 응답 본문과 WebSocket 에 쌓인 메시지는 16MB.
   - 시험: `tests/libs/Net` · `tests/fixtures/net-main.jb` · `tests/net_server.py` (HTTP + WebSocket) 를 웹 (`tests/dev.mjs`) 과 EXE (CI) 가 같이 돌린다. Windows 가 아닌 빌드의 `net.c` 는 소켓으로 http · ws 만 한다 (시험용).
 - 서버 (`server` 권한 · 엔진 1.6 · EXE 에서만): 라이브러리 C 코드에서 `jdh_srv_listen(포트, JDH_SRV_LOCAL 또는 0)` 으로 포트를 열고, 한 포트에서 HTTP 와 WebSocket 을 같이 받는다. `JDH_FRAME` (또는 명령) 에서 `jdh_srv_next` (HTTP 요청) · `jdh_srv_ws` (새 WebSocket) 로 꺼낸다 — 기다리지 않음.
@@ -68,15 +68,15 @@ Jawbreaker 는 이 저장소 주인이 만드는 프로그래밍 언어와 게�
 - 지금 시각 값 (`jaw.now…` · 식 안 · 문자열 안 `%jaw.nowDay%` 도 · 읽기 전용 · 이 컴퓨터의 시간대 · 읽을 때마다 새로): `nowYear` · `nowMonth` (1 ~ 12) · `nowDate` (1 ~ 31) · `nowDay` (요일 · 0 일 ~ 6 토) · `nowHour` · `nowMinute` · `nowSecond` · `nowMilli` (int) · `nowTime` (1970 UTC 부터의 초 · float). 웹 (`JAW_VARS` · `jawNow`) · C 변환 (`jb_now`) · EXE (`check.c` · `run.c` 의 `jaw_now` · `M_JAW`) 를 같게 둔다. 시험: `tests/dev.mjs` 의 `jaw.now` 줄 (EXE 는 로컬 Linux 빌드로만).
 - 프로젝트 폴더의 `run.bat` (`jdh new project` 가 만듦): 두 번 누르면 `jdh run .` 으로 main 을 실행한다 — 서버처럼 계속 도는 프로그램을 띄우기 쉽게. `jdh run` 은 콘솔 판 실행기 (`-mconsole` · print 가 그 창에 보임) 를 `build/jdh/run-base.exe` 에 두고 (JDH 버전 · SDK · `lib/*.jbx` 의 이름 · 크기 · 고친 때가 같으면 다시 컴파일하지 않음 · `run-base.exe.key`) 프로젝트 파일만 붙여 `build/jdh/run/<이름>.exe` 로 실행한다. 종료 코드를 그대로 돌려준다. run.bat 은 끝나면 늘 "실행이 끝났습니다 (종료 코드 N). 아무 키나 누르면 창을 닫습니다." 를 찍고 키를 기다린다 (창이 바로 닫히지 않게) — 단 `JDH_NOPAUSE` 가 있으면 기다리지 않는다 (JawBreaker Dev. 의 ▶ 가 넣음 · 입력이 NUL 이면 pause 는 바로 끝남). 이미 만든 프로젝트의 run.bat 은 그대로 (새로 만든 프로젝트부터). 시험: CI 의 run.bat 단계.
 - `jdh_log` 는 `print` 와 같은 디버그 출력이다. 에디터에서는 로그 패널에, EXE 에서는 표준 출력에 나온다 (창 프로그램이라 화면에는 안 보임).
-- 엔진 버전은 1.7 (1.7 = `jdh_srv_limit` · 에디터의 `JB_VER` · `JBX_ENGINE` · `src/jdh.c` 의 `JDH_ENGINE_*` 를 같이 올린다). 라이브러리 선언의 `requires.engine` (">=1.2" 꼴) 을 `jdh lib check` 와 에디터가 검사한다.
-- 신뢰 확인 (Dev.): `.jbx` 내용의 SHA-256 마다 한 번 묻고 `localStorage` 의 `jawbreaker.jbx.trust` 에 기억한다 (다시 구우면 다시 물음). 창에는 버전 · 명령어 · 값 개수 · 쓰는 권한 · "EXE 에서는 격리 없음" 을 보여 주고, files.read 가 있으면 허락 여부도 고른다. 묻는 때: 「라이브러리 불러오기 (.jbx)」 메뉴 · 파일로 넣을 때 (불러오기 · 끌어 놓기) · 프로젝트 zip 등으로 들어온 것은 처음 실행할 때. 신뢰하지 않은 라이브러리를 쓰는 프로그램은 실행하지 않는다. 코드는 에디터 쪽 DEV 구간 (`jbxTrustRun` · `jbxImport` · `jbxDocText` · `jbxAcMembers`) — 내보낸 게임에는 없다.
+- 엔진 버전은 1.8 (1.8 = 명령어의 `"returns"` · 웹 같은 스레드 · C · C++ 하위 언어 · 1.7 = `jdh_srv_limit` · 에디터의 `JB_VER` · `JBX_ENGINE` · `src/jdh.c` 의 `JDH_ENGINE_*` 를 같이 올린다). 라이브러리 선언의 `requires.engine` (">=1.2" 꼴) 을 `jdh lib check` 와 에디터가 검사한다.
+- 신뢰 확인 (Dev.): `.jbx` 내용의 SHA-256 마다 한 번 묻고 `localStorage` 의 `jawbreaker.jbx.trust` 에 기억한다 (다시 구우면 다시 물음). 창에는 버전 · 명령어 · 값 개수 · 쓰는 권한 · "격리 없이 내 코드와 같은 권한" 을 보여 주고, files.read 가 있으면 허락 여부도 고른다. 묻는 때: 「라이브러리 불러오기 (.jbx)」 메뉴 · 파일로 넣을 때 (불러오기 · 끌어 놓기) · 프로젝트 zip 등으로 들어온 것은 처음 실행할 때. 신뢰하지 않은 라이브러리를 쓰는 프로그램은 실행하지 않는다. 코드는 에디터 쪽 DEV 구간 (`jbxTrustRun` · `jbxImport` · `jbxDocText` · `jbxAcMembers`) — 내보낸 게임에는 없다.
 - 사용자 라이브러리는 `lib/` 에 `.jbl` 과 같이 둔다 (`lib/<id>.jbx` · lib 바로 아래만 · 예전 프로젝트의 `ext/*.jbx` 도 읽음 — 웹 `jbxScan` · `jdh.c` 의 `jbxFind` · 새로 넣을 때 (`jdh lib add` · 불러오기 · 끌어 놓기) 는 lib/ 에 넣고 ext/ 의 같은 것은 뺌 · `jdh new project` 는 ext/ 를 만들지 않음). EXE 에 붙이는 프로젝트 파일에는 .jbx 를 넣지 않는다 (C 로 같이 컴파일하므로). `files.read` · `copyFileData` 는 .jbx 를 못 읽는다 (`jbxPathP` · `run.c` 의 `jbxPath`).
 - `lib/*.jbx` 를 열면 설명서 (선언 · 권한 · `doc/` 파일) 를 읽기 전용으로 보여 준다. 자동완성은 `Use ` · `별칭.` · 문자열 안 `%별칭.값%` 에서 라이브러리의 명령어 · 값을 낸다.
-- 엔진 기능 (host 함수) 은 `sdk/jdh.h` 에 선언하고 웹 (`JBX_BOOT` 의 `HOST` · `JBEXT`) 과 EXE (`runtime/src/gfx.c` · `render.c` · `run.c` 의 `jdh_*`) 에 같은 뜻으로 구현한다. 함수 → 권한 표는 `src/jdh.c` 의 `HOSTFN` 과 에디터의 `JBX_HOST` 를 같게 둔다.
+- 엔진 기능 (host 함수) 은 `sdk/jdh.h` 에 선언하고 웹 (`jbxInstance` 의 `HOST` · `JBEXT`) 과 EXE (`runtime/src/gfx.c` · `render.c` · `run.c` 의 `jdh_*`) 에 같은 뜻으로 구현한다. 함수 → 권한 표는 `src/jdh.c` 의 `HOSTFN` 과 에디터의 `JBX_HOST` 를 같게 둔다.
   - `draw`: 라이브러리마다 그리기 층 하나 (사각형 · 타원 · 선 · 글자) · 지울 때까지 남음 · 화면 단위. 놓이는 곳은 `jdh_draw_layer(층, n)` 으로 고른다 (그 뒤에 그리는 것부터 · 엔진 1.4 부터): `JDH_LAYER_OWN` = 오브젝트 위 · UI 아래 (기본) · `JDH_LAYER_OBJECT` = 오브젝트 사이 (n = `dis.setObjLayer` 와 같은 번호 — 번호가 n 이하인 오브젝트 위 · n 보다 큰 오브젝트 아래) · `JDH_LAYER_UI` = 화면에 고정 (카메라를 따르지 않음 · 배율 1) · UI 오브젝트 위. `jdh_draw_clear` 는 놓인 곳과 상관없이 모두 지운다. 시험: `tests/libs/Layers` · `tests/fixtures/layers-main.jb`.
   - `objects.read`: 위치 · 크기 · 속도 · 색 · 글자. `objects.write`: 같은 것을 바꿈 (없는 오브젝트는 오류). 만들기 · 지우기는 없다.
   - 권한은 컴파일된 `lib.wasm` 이 가져다 쓰는 host 함수로 확인한다: `jdh lib check` · `jdh build exe` · 에디터 (불러올 때) 세 곳 모두 거부한다.
-  - 웹에서는 엔진이 바뀐 오브젝트를 명령 묶음과 화면 프레임마다 워커로 보내고, 쓰기 · 그리기는 명령 묶음 · 프레임이 끝날 때 엔진으로 온다 (한 박자 늦을 수 있음 — 값과 같은 규칙). EXE 는 바로.
+  - 읽기 · 쓰기 · 그리기 모두 바로 (웹도 엔진 1.8 부터 같은 스레드).
   - 시험: `tests/libs/Probe` (모든 기능) · `tests/libs/NoPerm` (권한 없이 씀 → 거부) · `tests/fixtures/probe-main.jb` 를 웹 (`tests/dev.mjs`) 과 EXE (CI) 가 같이 돌려 같은 줄이 나오는지 본다.
 - Windows 에 보이는 이름 · 버전: 이름은 **JawBreaker Development** (설치 프로그램 `AppName` · `UninstallDisplayName` · 「앱」 목록 · 제어판 「프로그램 제거」 · exe 속성 — 이름 칸에는 버전을 붙이지 않음 · 버전은 `DisplayVersion` 칸). `jdh update` 로 올리면 설치 때 적힌 값이 남으므로 jbdev 가 열 때 (`regSync`) 와 `jdh update` 뒤에 `HKCU\…\Uninstall\{6B1E6C0E-…}_is1` 의 `DisplayVersion` · `DisplayName` 을 지금 것으로 고친다 (열쇠가 있을 때만). 버전 비교 (`verOk` · `verCmp` · CI 의 `VKey`) 는 끝 글자를 안다 (0.8.7 < 0.8.7a < 0.8.7b < 0.8.8).
 - JDH 프로그램 아이콘: `win/jdh.ico` (원래 JawBreaker 고리 · 바탕만 검정 · `win/jdh.png` 은 256 그림) → `win/app.rc` 로 jdh.exe · jbdev.exe 에 · 설치 프로그램 (`SetupIconFile`). 게임 EXE 의 기본 아이콘 (`runtime/win/icon.ico`) 은 그대로.
@@ -98,7 +98,7 @@ Jawbreaker 는 이 저장소 주인이 만드는 프로그래밍 언어와 게�
   - C 에서 인자는 모두 합쳐 64칸까지 (리스트 항목 · 개수 · 크기 포함). 웹에서는 인자를 `jdh_scratch` (64KB 를 넘으면 malloc) 에 넣는다.
   - 시험: `tests/libs/Lists` · `tests/fixtures/lists-main.jb` 를 웹 (`tests/dev.mjs`) 과 EXE (CI) 가 같이 돌린다.
 - `.jbx` 에는 `lib.wasm` 이 반드시 있어야 한다 (`jdh build exe` 가 init · frame · stop 이 있는지를 거기서 읽음 — 없으면 오류).
-- 명령어는 값을 돌려주지 않는다 (엔진의 식 계산이 기다릴 수 없음). 돌려줄 것은 "값" 으로 선언하고 코드에서 `별칭.값이름` 으로 읽는다. 웹에서는 명령 직후 읽으면 한 박자 늦은 값일 수 있고, EXE 에서는 바로 새 값이다.
+- 명령어는 선언에 `"returns"` (int · float · string · bit · compound) 가 있으면 값을 돌려준다 (엔진 1.8 · C 는 `JDH_FUNCTION(형식, 이름, …)` · 식 안에서 `별칭.명령어(…)` · 문장으로 부르면 버림 · 웹 `JBEXT.call` · EXE `run.c` 의 `ext_invoke` · 생성 표의 `JdhCmd.rt`). "값" (`별칭.값이름`) 도 그대로 · 웹 · EXE 모두 바로 새 값. 시험: `tests/libs/Ret` · `tests/fixtures/ret-main.jb` (웹 · CI).
 - `.jbx` 형식: `"JBLX"` · u32 개수 · (u32 경로 길이 · 경로 · u32 크기 · 내용)… — 안에 `jdl.json` · `lib.wasm` · `native/*.c` · `doc/*`. (`"JBX1"` 은 `jaw.exportFile` 의 난독화 파일이 쓰는 표시라 쓰지 않는다.)
 - 결정 기준은 실행 성능이다. 단 격리는 안전을 우선한다.
 - 화면 문구 (안내 · 알림 · 창 제목 · 네이티브 `TR` 과 웹 `I18N`) 는 **합니다체** 로 쓴다 ("저장했습니다" · "먼저 정지하십시오" · "저장하겠습니까?") — 해요체 (~세요 · ~까요) · ~함 꼴은 쓰지 않는다. 단추 · 메뉴 · 상태 표시 (저장됨 · 없음) · 자동완성 설명은 짧은 말 그대로. 언어의 오류 메시지 · 내장 설명서는 예전 문체 그대로.
@@ -123,7 +123,8 @@ Jawbreaker 는 이 저장소 주인이 만드는 프로그래밍 언어와 게�
 - **C# 은 둘 다**: ① 백엔드 (따로 도는 C# 프로그램 · JSON Lines · 웹 · EXE · 도우미 `JdhBridge.cs`) ② EXE 에서는 하위 언어로도 — `Use cs "lib/X.cs" call al;` · `[UnmanagedCallersOnly(EntryPoint = "…")]` 정적 메서드를 jdh 가 .NET NativeAOT 로 네이티브 DLL 로 만들어 같은 프로세스에서 바로 부름 (.NET SDK 필요 · 웹 · HTML · APK 에서는 "EXE 에서만" 검사 오류).
 - **JS 는 백엔드로만**: 게임 안에 넣지 않고 따로 도는 프로그램 (Node 등) 으로 돌며 아래 규약으로 주고받음.
 - **밖의 프로그램과 통신**: JSON Lines 규약 (`{"t":"call","id","fn","args"}` · `{"t":"ret","id","v"}` · `{"t":"ev","name","v"}` · 값은 data · compound 의 JSON 규칙). 통로 = localhost WebSocket (`jaw.connect` · 웹 · EXE) · 자식 프로세스 표준 입출력 (`jaw.spawn` · EXE 만). 웹은 처음 접속할 때 묻는다.
-- 차례: A1 명령어 돌려주는 값 → A2 웹 같은 스레드 → B C 하위 언어 → C 통신 (엔진 1.8).
+- 된 것: A1 명령어 돌려주는 값 · A2 웹 같은 스레드 · B C · C++ 하위 언어 (`jdh.c` 의 `srcLibs` — 코드의 `Use c|cpp "경로"` 를 찾아 `JB_EXPORT` 선언 (int · bool · double · const char * · void) 을 읽고 `build/jdh/src/<id>/` 에 jdl.json · `jb_wrap.c` 를 만들어 굽기 · 바뀌지 않으면 다시 굽지 않음 (`.key`) · EXE 는 같이 링크 (C++ 가 있으면 `zig c++`) · HTML · APK 는 `lib/<id>.jbx` 자리로 넣음 · id = `src_` + 경로 (`srcId` · `srcLibId`) · 내 코드라 신뢰 창 없이 files.read · network 허락 · 웹 에디터에서 굽지 않은 소스는 검사 오류 · 시험: `tests/fixtures/sub-*` (웹 · CI)).
+- 남은 차례: C 통신 (JSON Lines · JS · Python · C# 도우미) → D C# 하위 언어 (EXE · NativeAOT).
 
 ## 남은 일 (순서대로)
 

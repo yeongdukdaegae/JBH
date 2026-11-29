@@ -1,0 +1,12 @@
+Use jawbreaker call jaw;
+Use c "lib/m.c" call m;
+Use cpp "lib/v.cpp" call v;
+
+run{
+    m.hello();
+    var int call a = m.add(2, 40);
+    var float call h = m.mean(1, 2);
+    var string call t = m.tag("x", m.add(1, 1));
+    var bit call o = m.odd(3);
+    print("a=" + a + " h=" + h + " t=" + t + " o=" + o + " vs=" + v.vsum(10) + " r=" + v.rep("ab", 3));
+}

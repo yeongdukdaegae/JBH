@@ -1093,11 +1093,18 @@ function parse(toks,file,kind){
     throw E(`알 수 없는 문장입니다: ${desc(t)}`);
   }
   function useStmt(){
-    const t=toks[p++];const lib=ident('라이브러리 id');
+    const t=toks[p++];const lib=ident('라이브러리 id');let id=lib.v;
+    // C · C++ 하위 언어 (엔진 1.8): Use c "lib/x.c" call al;  → 라이브러리 id = srcId(경로) — jdh · 실행기와 같게
+    if((lib.v==='c'||lib.v==='cpp'||lib.v==='cs')&&toks[p]&&toks[p].t==='str'){
+      const x=toks[p++].v;
+      if(lib.v==='cs')throw E('Use cs (C# 하위 언어) 는 아직 없습니다 — EXE 에서만 쓰게 될 기능입니다');
+      if(lib.v==='cpp'?!/.\.cpp$/.test(x):!/.\.c$/.test(x))throw E(`Use ${lib.v} 에는 ${lib.v==='cpp'?'.cpp':'.c'} 파일을 적습니다 (받은 것: "${x}")`);
+      id=srcId(x);
+    }
     if(!isKw('call'))throw E(`'call' 이(가) 필요합니다 (예: Use ${lib.v} call 이름)`);
     p++;const al=ident('별칭 이름');
     if(isOp(';'))p++;
-    return N('use',t.line,{lib:lib.v,alias:al.v});
+    return N('use',t.line,{lib:id,alias:al.v});
   }
   function libHeader(){
     const t=toks[p++];
@@ -1311,6 +1318,8 @@ const bytesFile=(name,b)=>{const t=utf8Of(b);return t!==null?t:bytesToDataUrl(na
 // jaw.overWriteFile 로 쓸 수 없는 프로젝트 경로 (코드 · 프로젝트 파일 · 사용자 라이브러리) — 실행기 run.c 와 같음
 const noWritePath=p=>!p||p.startsWith('ext/')||/\.(jb|jbl|jbs|jbx)$/i.test(p);
 // 사용자 라이브러리 파일 (lib/ 의 .jbx · 예전 자리 ext/) — 코드 · 라이브러리가 읽지 못함
+// C · C++ 하위 언어의 라이브러리 id: "src_" + 경로 (글자 · 숫자 말고는 _) — jdh 의 srcId · 실행기의 srcLibId 와 같게
+function srcId(path){return 'src_'+String(path).replace(/^(\.\/)+/,'').replace(/[^A-Za-z0-9]/g,'_');}
 const jbxPathP=p=>!p||p.startsWith('ext/')||/\.jbx$/i.test(p);
 function toData(v){
   if(isData(v))return dataShare(v.bytes);
@@ -2217,6 +2226,8 @@ function buildProgram(files,mainPath){
     if(byId.has(id))return byId.get(id);
     const paths=reg.get(id);
     
+    
+    if(!paths&&id.startsWith('src_'))throw new JBError('C · C++ 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build) 로 실행하면 같이 컴파일합니다',fromLine,fromFile);
     if(!paths)throw new JBError(`라이브러리 id '${id}' 을(를) 찾을 수 없습니다 (lib/ 폴더의 .jbl 파일 맨 위에 'Lib id ${id};' 가 있어야 합니다)`,fromLine,fromFile);
     if(paths.length>1)throw new JBError(`라이브러리 id '${id}' 이(가) 여러 파일에 중복되었습니다: ${paths.join(', ')}`,fromLine,fromFile);
     if(loading.includes(id))throw new JBError(`라이브러리가 서로를 순환 참조합니다: ${[...loading,id].join(' → ')}`,fromLine,fromFile);
@@ -6343,7 +6354,7 @@ function updateDirtyUI(){
 }
 if(typeof addEventListener==='function')addEventListener('beforeunload',e=>{if(isDirty()){e.preventDefault();e.returnValue='';}});
 
-const DIR_RE=/^[\p{L}\p{N}_-]+$/u,FILE_RE={test:n=>/^[\p{L}\p{N}_-]+\.(jb|jbl|jbs|json|tl)$/u.test(n)||/^[\p{L}\p{N}_-]+\.(png|jpe?g|gif|webp|bmp|wav|mp3|ogg|m4a|ttf|otf|jbx)$/iu.test(n)};
+const DIR_RE=/^[\p{L}\p{N}_-]+$/u,FILE_RE={test:n=>/^[\p{L}\p{N}_-]+\.(jb|jbl|jbs|json|tl|c|cpp|h|hpp)$/u.test(n)||/^[\p{L}\p{N}_-]+\.(png|jpe?g|gif|webp|bmp|wav|mp3|ogg|m4a|ttf|otf|jbx)$/iu.test(n)};
 // 이미지 파일 (Magellan 텍스쳐): 프로젝트에는 data URL 문자열로 들어 있음
 const IMG_EXT=/\.(png|jpe?g|gif|webp|bmp|wav|mp3|ogg|m4a|ttf|otf|jbx)$/i;   // 그림 · 소리 · 글꼴 (프로젝트에 data URL 로 들어 있는 파일)
 const isImg=p=>IMG_EXT.test(p||'');
@@ -8218,6 +8229,7 @@ async function jbxTrustOf(lib,dataUrl,replacing){
 async function jbxTrustRun(prog){
   const g=new Set();g.net=new Set();if(!prog.exts)return g;   // g = files.read 를 허락한 id · g.net = network 를 허락한 id
   for(const lib of prog.exts.values()){
+    if(lib.id.startsWith('src_')){g.add(lib.id);g.net.add(lib.id);continue;}   // 프로젝트의 C · C++ 소스를 구운 것 = 내 코드 (묻지 않음)
     const t=await jbxTrustOf(lib,files[lib.path]);
     if(!t)throw new JBError(`라이브러리 '${lib.id}' 을(를) 신뢰하지 않아 실행하지 않았습니다`,1,lib.path);
     if(t.files&&lib.perms.includes('files.read'))g.add(lib.id);
