@@ -99,11 +99,11 @@ enum { L_KO, L_EN, L_JA, L_ZHCN, L_ZHTW };
 static int LANG = L_EN;
 static const wchar_t *LANGCODE[5] = {L"ko", L"en", L"ja", L"zh-CN", L"zh-TW"};
 typedef struct { int lang, ram, mono, askRun; } Cfg;
-static Cfg CFG = {-1, 0, 1, 0};   /* mono = 1 고정 (화면은 흑백 판만) */
+static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 기본 · 1 다크 · 2 라이트) */
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -154,9 +154,9 @@ static const wchar_t *TR[S_N][5] = {
     {L"자동 (기기에 맞춤)", L"Auto (fits this device)", L"自動 (端末に合わせる)", L"自动 (按设备调整)", L"自動 (按裝置調整)"},
     {L"무제한", L"Unlimited", L"無制限", L"无限制", L"無限制"},
     {L"게임 실행 중 풀어 둔 이미지 · 소리 · 글자 그림이 쓰는 램의 상한입니다. 넘으면 오래 안 쓴 것부터 비우고, 다시 쓰일 때 다시 읽습니다. HTML · APK 로 내보낸 게임에도 들어갑니다 (EXE 제외).", L"Caps the RAM used by decoded images · sounds · text bitmaps while a game runs. When it is exceeded, the least recently used ones are cleared and reloaded when needed. It is also built into games exported as HTML · APK (not EXE).", L"ゲーム実行中に展開した画像 · サウンド · 文字画像が使う RAM の上限です。超えると長く使っていないものから解放し、再び使うときに読み込み直します。HTML · APK でエクスポートしたゲームにも適用されます (EXE は除く)。", L"游戏运行时已解码的图片 · 声音 · 文本位图所占内存的上限。超过后会先释放最久未使用的内容，再次用到时重新读取。导出为 HTML · APK 的游戏也会带上此设置 (EXE 除外)。", L"遊戲執行時已解碼的圖片 · 聲音 · 文字點陣圖所佔記憶體的上限。超過後會先釋放最久未使用的內容，再次用到時重新讀取。匯出為 HTML · APK 的遊戲也會帶上此設定 (EXE 除外)。"},
-    {L"UI", L"UI", L"UI", L"UI", L"UI"},
-    {L"컬러", L"Color", L"カラー", L"彩色", L"彩色"},
-    {L"흑백", L"Black & white", L"白黒", L"黑白", L"黑白"},
+    {L"테마", L"Theme", L"テーマ", L"主题", L"主題"},
+    {L"기본", L"Default", L"標準", L"默认", L"預設"},
+    {L"다크", L"Dark", L"ダーク", L"深色", L"深色"},
     {L"닫기", L"Close", L"閉じる", L"关闭", L"關閉"},
     {L"APK로 변환 (Android)", L"Convert to APK (Android)", L"APK に変換 (Android)", L"转为 APK (Android)", L"轉為 APK (Android)"},
     {L"Android 7.0 이상 · 설치할 때 \"출처를 알 수 없는 앱\" 허용이 필요합니다.\n같은 앱을 업데이트하려면 같은 패키지 이름 · 같은 서명 키 · 더 큰 버전 번호로 만드십시오.", L"Android 7.0+ · installing needs \"unknown apps\" allowed.\nTo update an installed app, build with the same package name, the same signing key and a larger version code.", L"Android 7.0 以上 · インストール時に「提供元不明のアプリ」の許可が必要です。\n同じアプリをアップデートするには、同じパッケージ名 · 同じ署名鍵 · より大きいバージョンコードでビルドしてください。", L"Android 7.0 及以上 · 安装时需要允许“未知来源的应用”。\n要更新同一个应用，请使用相同的包名 · 相同的签名密钥 · 更大的版本号来构建。", L"Android 7.0 及以上 · 安裝時需要允許“未知來源的應用”。\n要更新同一個應用，請使用相同的套件名稱 · 相同的簽名金鑰 · 更大的版本號來建置。"},
@@ -202,6 +202,8 @@ static const wchar_t *TR[S_N][5] = {
     {L"프로젝트 닫기", L"Close project", L"プロジェクトを閉じる", L"关闭项目", L"關閉專案"},
     {L"이 그림을 읽을 수 없습니다.", L"This image cannot be read.", L"この画像を読み込めません。", L"无法读取此图片。", L"無法讀取此圖片。"},
     {L"이 소리 형식은 재생할 수 없습니다 (wav · mp3 · m4a 는 됩니다).", L"This audio format cannot be played (wav · mp3 · m4a work).", L"この音声形式は再生できません (wav · mp3 · m4a は再生できます)。", L"无法播放此音频格式 (wav · mp3 · m4a 可以播放)。", L"無法播放此音訊格式 (wav · mp3 · m4a 可以播放)。"},
+    {L"라이트", L"Light", L"ライト", L"浅色", L"淺色"},
+    {L"직접 정함", L"Custom", L"指定する", L"自定义", L"自訂"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -255,24 +257,30 @@ typedef struct { COLORREF bg, panel, panel2, line, text, dim, accent, deep, acce
 static const Theme TH_COLOR_UNUSED = {RGB(0, 0, 12), RGB(1, 1, 20), RGB(3, 3, 30), RGB(11, 11, 56), RGB(233, 230, 245), RGB(140, 135, 166), RGB(92, 104, 255), RGB(0, 0, 159), RGB(42, 52, 224)};
 #endif
 /* IntelliJ IDEA (New UI · Dark) 의 회색 계열 — bg = 편집기 · panel = 도구 창 · 막대 · panel2 = 칸 · 강조 · line = 나눔 줄 · deep = 테두리 · 주 단추 · accent2 = 고른 줄 */
+static const Theme TH_DARK = {RGB(14, 14, 16), RGB(22, 23, 26), RGB(36, 37, 41), RGB(14, 14, 16), RGB(214, 216, 221), RGB(118, 122, 130), RGB(200, 202, 208), RGB(62, 64, 70), RGB(48, 50, 55)};
+static const Theme TH_LIGHT = {RGB(255, 255, 255), RGB(246, 247, 249), RGB(222, 224, 229), RGB(235, 236, 240), RGB(28, 29, 33), RGB(104, 108, 122), RGB(40, 42, 48), RGB(64, 66, 74), RGB(214, 216, 222)};
 static const Theme TH_MONO = {RGB(30, 31, 34), RGB(43, 45, 48), RGB(57, 59, 64), RGB(30, 31, 34), RGB(223, 225, 229), RGB(134, 138, 145), RGB(206, 208, 214), RGB(78, 81, 87), RGB(67, 69, 74)};
 static Theme TH;
-#define CR_MINT RGB(77, 226, 180)
-#define CR_RED RGB(255, 107, 107)
-#define CR_PINK RGB(255, 93, 143)
-#define CR_YELLOW RGB(255, 209, 102)
-#define CR_VIOLET RGB(182, 156, 255)
-#define CR_BLUE RGB(108, 182, 255)
-#define CR_ORANGE RGB(255, 166, 107)
-#define CR_TS RGB(93, 88, 121)
-#define CR_COM RGB(111, 106, 138)
-#define CR_CODE RGB(233, 230, 245)   /* 코드 · 로그의 보통 글자 (웹 판 --text) */
+/* 글자 색 (구문 · 로그): 어두운 테마 = 원래 JawBreaker 색 · 라이트 = 흰 바탕에서 읽히는 짙은 색 */
+typedef struct { COLORREF mint, red, pink, yellow, violet, blue, orange, ts, com, code; } SynCol;
+static const SynCol SY_DARK = {RGB(77, 226, 180), RGB(255, 107, 107), RGB(255, 93, 143), RGB(255, 209, 102), RGB(182, 156, 255), RGB(108, 182, 255), RGB(255, 166, 107), RGB(93, 88, 121), RGB(111, 106, 138), RGB(233, 230, 245)};
+static const SynCol SY_LIGHT = {RGB(10, 135, 100), RGB(214, 40, 40), RGB(208, 36, 100), RGB(168, 104, 0), RGB(104, 64, 214), RGB(20, 110, 200), RGB(196, 96, 20), RGB(150, 150, 168), RGB(128, 128, 150), RGB(28, 29, 33)};
+static SynCol SY;
+#define CR_MINT SY.mint
+#define CR_RED SY.red
+#define CR_PINK SY.pink
+#define CR_YELLOW SY.yellow
+#define CR_VIOLET SY.violet
+#define CR_BLUE SY.blue
+#define CR_ORANGE SY.orange
+#define CR_TS SY.ts
+#define CR_COM SY.com
+#define CR_CODE SY.code   /* 코드 · 로그의 보통 글자 */
 static HBRUSH brBg, brPanel, brPanel2;
 static COLORREF mix(COLORREF a, COLORREF b, int t) {   /* a 에서 b 쪽으로 t/256 */
     return RGB((GetRValue(a) * (256 - t) + GetRValue(b) * t) >> 8, (GetGValue(a) * (256 - t) + GetGValue(b) * t) >> 8, (GetBValue(a) * (256 - t) + GetBValue(b) * t) >> 8);
 }
 /* 설정 (☰ → 설정): 언어 · 램 한도 · UI · 실행 전 저장 묻기 — %APPDATA%\JDH\dev-settings.txt */
-static const wchar_t *RAMV[6] = {L"auto", L"256", L"512", L"1024", L"2048", L"0"};
 static const wchar_t *LANGNAME[5] = {L"한국어", L"English", L"日本語", L"简体中文", L"繁體中文"};
 static int appPath(const wchar_t *name, wchar_t *out) {
     wchar_t app[MAX_PATH]; DWORD an = GetEnvironmentVariableW(L"APPDATA", app, MAX_PATH); if (!an || an >= MAX_PATH - 60) return 0;
@@ -286,20 +294,21 @@ static void cfgLoad(void) {
     for (char *ln = strtok(b, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
         char *eq = strchr(ln, '='); if (!eq) continue; *eq++ = 0;
         if (!strcmp(ln, "lang")) { for (int i = 0; i < 5; i++) { char c[8]; WideCharToMultiByte(CP_UTF8, 0, LANGCODE[i], -1, c, 8, NULL, NULL); if (!strcmp(eq, c)) CFG.lang = i; } }
-        else if (!strcmp(ln, "ram")) { for (int i = 0; i < 6; i++) { char c[8]; WideCharToMultiByte(CP_UTF8, 0, RAMV[i], -1, c, 8, NULL, NULL); if (!strcmp(eq, c)) CFG.ram = i; } }
+        else if (!strcmp(ln, "ram")) { int v = atoi(eq); CFG.ram = !strcmp(eq, "auto") ? 0 : v <= 0 ? 8192 : v < 128 ? 128 : v > 8192 ? 8192 : v / 128 * 128; }   /* MB (0 = 자동 · 예전의 0 = 무제한 → 8192) */
+        else if (!strcmp(ln, "theme")) { int v = atoi(eq); CFG.mono = v >= 0 && v <= 2 ? v : 0; }
         else if (!strcmp(ln, "runask")) CFG.askRun = atoi(eq) != 0;
     }
 }
 static void cfgSave(void) {
     wchar_t p[MAX_PATH]; if (!appPath(L"dev-settings.txt", p)) return;
-    char b[256], lc[8] = "", rv[8]; if (CFG.lang >= 0) WideCharToMultiByte(CP_UTF8, 0, LANGCODE[CFG.lang], -1, lc, 8, NULL, NULL);
-    WideCharToMultiByte(CP_UTF8, 0, RAMV[CFG.ram], -1, rv, 8, NULL, NULL);
-    int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\n", lc, rv, CFG.askRun);
+    char b[256], lc[8] = "", rv[16]; if (CFG.lang >= 0) WideCharToMultiByte(CP_UTF8, 0, LANGCODE[CFG.lang], -1, lc, 8, NULL, NULL);
+    if (CFG.ram) snprintf(rv, sizeof rv, "%d", CFG.ram); else strcpy(rv, "auto");
+    int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\n", lc, rv, CFG.askRun, CFG.mono);
     HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) return;
     DWORD w; WriteFile(f, b, (DWORD)n, &w, NULL); CloseHandle(f);
 }
-static void themeSet(int mono) {
-    (void)mono; TH = TH_MONO;   /* 흑백 판만 (컬러 판은 쓰지 않음) */
+static void themeSet(int t) {   /* 0 기본 (IntelliJ 회색) · 1 더 어두운 다크 · 2 라이트 */
+    TH = t == 1 ? TH_DARK : t == 2 ? TH_LIGHT : TH_MONO; SY = t == 2 ? SY_LIGHT : SY_DARK;
     if (brBg) { DeleteObject(brBg); DeleteObject(brPanel); DeleteObject(brPanel2); }
     brBg = CreateSolidBrush(TH.bg); brPanel = CreateSolidBrush(TH.panel); brPanel2 = CreateSolidBrush(TH.panel2);
 }
@@ -307,12 +316,12 @@ static void themeSet(int mono) {
 static void darkTitle(HWND h) {
     typedef HRESULT (WINAPI *DwmSet)(HWND, DWORD, LPCVOID, DWORD);
     static DwmSet f; static int tried; if (!tried) { HMODULE m = LoadLibraryW(L"dwmapi.dll"); if (m) f = (DwmSet)(void *)GetProcAddress(m, "DwmSetWindowAttribute"); tried = 1; }
-    BOOL on = TRUE; if (f && f(h, 20, &on, sizeof on) != S_OK) f(h, 19, &on, sizeof on);
+    BOOL on = CFG.mono != 2; if (f && f(h, 20, &on, sizeof on) != S_OK) f(h, 19, &on, sizeof on);
 }
 static void darkScroll(HWND h) {   /* 어두운 스크롤 막대 (Windows 10+) */
     typedef HRESULT (WINAPI *SetTheme)(HWND, LPCWSTR, LPCWSTR);
     static SetTheme f; static int tried; if (!tried) { HMODULE m = LoadLibraryW(L"uxtheme.dll"); if (m) f = (SetTheme)(void *)GetProcAddress(m, "SetWindowTheme"); tried = 1; }
-    if (f) f(h, L"DarkMode_Explorer", NULL);
+    if (f) f(h, CFG.mono == 2 ? L"Explorer" : L"DarkMode_Explorer", NULL);
 }
 static void fillRect(HDC dc, int x, int y, int w, int h, COLORREF c) { RECT r = {x, y, x + w, y + h}; HBRUSH b = CreateSolidBrush(c); FillRect(dc, &r, b); DeleteObject(b); }
 static void roundRect(HDC dc, int x, int y, int w, int h, int rad, COLORREF fill, COLORREF edge) {
@@ -580,7 +589,7 @@ static void viewPaint(HDC dc, int W, int H) {
         BITMAPINFO bi; ZeroMemory(&bi, sizeof bi); bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = dw; bi.bmiHeader.biHeight = -dh; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
         unsigned char *out = NULL; HBITMAP db = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, (void **)&out, NULL, 0);
         if (db && out) {
-            int cell = SC(8); COLORREF c1 = TH.bg, c2 = RGB(38, 40, 44);
+            int cell = SC(8); COLORREF c1 = TH.bg, c2 = mix(TH.bg, TH.text, 20);
             for (int y = 0; y < dh; y++) {
                 int sy = (int)((long long)y * MV.h / dh); const unsigned char *srow = MV.px + (size_t)sy * MV.w * 4; unsigned char *d = out + (size_t)y * dw * 4;
                 for (int x = 0; x < dw; x++) {
@@ -859,7 +868,7 @@ static void drawBtn(DRAWITEMSTRUCT *d) {
     else if (dn) roundRect(dc, 0, 0, w, h, rad, TH.accent2, TH.accent2);
     wchar_t t[160]; GetWindowTextW(d->hwndItem, t, 160);
     COLORREF tc = st == BS_J_GHOST ? TH.dim : TH.text; if (st == BS_J_PRIMARY) tc = RGB(255, 255, 255);
-    if (dis) tc = RGB(90, 93, 99);
+    if (dis) tc = mix(TH.panel, TH.text, 80);
     if (st == BS_J_ICON) textAt(dc, hFontIcon, tc, 0, 0, w, h, t, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     else if (st == BS_J_WIDGET) {   /* 프로젝트 위젯: 머리글자 네모 · 이름 · ⌄ */
         int sq = SC(20), y0 = (h - sq) / 2; roundRect(dc, SC(6), y0, sq, sq, SC(5), TH.accent2, TH.accent2);
@@ -896,8 +905,8 @@ static void menuDraw(DRAWITEMSTRUCT *d) {
     if (it->sep) { fillRect(dc, r.left + SC(8), r.top + h / 2, w - SC(16), 1, TH.panel2); return; }
     if (d->itemState & ODS_SELECTED) roundRect(dc, r.left + SC(4), r.top + SC(1), w - SC(8), h - SC(2), SC(6), TH.accent2, TH.accent2);
     int dis = (d->itemState & (ODS_GRAYED | ODS_DISABLED)) != 0;
-    textAt(dc, hFontIcon, dis ? RGB(90, 93, 99) : TH.dim, r.left + SC(8), r.top, SC(24), h, it->icon, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    textAt(dc, hFontUI, dis ? RGB(90, 93, 99) : TH.text, r.left + SC(40), r.top, w - SC(52), h, it->text, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    textAt(dc, hFontIcon, dis ? mix(TH.panel, TH.text, 80) : TH.dim, r.left + SC(8), r.top, SC(24), h, it->icon, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    textAt(dc, hFontUI, dis ? mix(TH.panel, TH.text, 80) : TH.text, r.left + SC(40), r.top, w - SC(52), h, it->text, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     if (it->hint[0]) textAt(dc, hFontSmall, TH.dim, r.left, r.top, w - SC(12), h, it->hint, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
     if (it->check) textAt(dc, hFontBold, TH.accent, r.left, r.top, w - SC(12), h, L"✓", DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 }
@@ -906,7 +915,7 @@ typedef struct { int done, result; int (*onCmd)(HWND d, int id, int code); } Dlg
 static LRESULT CALLBACK DlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     DlgCtx *c = (DlgCtx *)GetWindowLongPtrW(h, GWLP_USERDATA);
     switch (msg) {
-    case WM_CTLCOLORSTATIC: { HDC dc = (HDC)wp; LONG_PTR k = GetWindowLongPtrW((HWND)lp, GWLP_USERDATA); SetBkColor(dc, TH.panel); SetTextColor(dc, k == 1 ? TH.dim : k == 2 ? RGB(247, 84, 100) : k == 3 ? RGB(95, 184, 101) : TH.text); return (LRESULT)brPanel; }
+    case WM_CTLCOLORSTATIC: { HDC dc = (HDC)wp; LONG_PTR k = GetWindowLongPtrW((HWND)lp, GWLP_USERDATA); SetBkColor(dc, TH.panel); SetTextColor(dc, k == 1 ? TH.dim : k == 2 ? CR_RED : k == 3 ? CR_MINT : TH.text); return (LRESULT)brPanel; }
     case WM_CTLCOLOREDIT: case WM_CTLCOLORLISTBOX: { HDC dc = (HDC)wp; SetBkColor(dc, TH.bg); SetTextColor(dc, TH.text); return (LRESULT)brBg; }
     case WM_DRAWITEM: if (((DRAWITEMSTRUCT *)lp)->CtlType == ODT_BUTTON) { drawBtn((DRAWITEMSTRUCT *)lp); return TRUE; } break;
     case WM_ERASEBKGND: { RECT r; GetClientRect(h, &r); FillRect((HDC)wp, &r, brPanel); return 1; }
@@ -939,7 +948,7 @@ static HWND dlgEdit(HWND d, int id, int x, int y, int w, const wchar_t *t) {
 static HWND dlgCombo(HWND d, int id, int x, int y, int w) {
     HWND c = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, x, y, w, SC(260), d, (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
     SendMessageW(c, WM_SETFONT, (WPARAM)hFontUI, TRUE);
-    { typedef HRESULT (WINAPI *SetTheme)(HWND, LPCWSTR, LPCWSTR); HMODULE m = LoadLibraryW(L"uxtheme.dll"); SetTheme f = m ? (SetTheme)(void *)GetProcAddress(m, "SetWindowTheme") : NULL; if (f) f(c, L"DarkMode_CFD", NULL); }
+    { typedef HRESULT (WINAPI *SetTheme)(HWND, LPCWSTR, LPCWSTR); HMODULE m = LoadLibraryW(L"uxtheme.dll"); SetTheme f = m ? (SetTheme)(void *)GetProcAddress(m, "SetWindowTheme") : NULL; if (f) f(c, CFG.mono == 2 ? L"CFD" : L"DarkMode_CFD", NULL); }
     return c;
 }
 static HWND dlgButton(HWND d, int id, int x, int y, int w, int h, const wchar_t *t, int style) { HWND b = mkBtn(d, id, t, style); MoveWindow(b, x, y, w, h, FALSE); return b; }
@@ -1228,7 +1237,7 @@ static LRESULT CALLBACK TabsProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             fileBadge(dc, x + SC(12), (H - SC(14)) / 2, SC(14), DOCS[i].path);
             textAt(dc, hFontUI, on ? TH.text : TH.dim, x + SC(12) + SC(20), 0, w, H, baseName(DOCS[i].path), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             int xx = x + w - SC(26);
-            textAt(dc, hFontSmall, DOCS[i].dirty ? TH.text : TH.dim, xx, 0, SC(16), H, DOCS[i].ro ? L"🔒" : DOCS[i].dirty ? L"●" : L"✕", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            textAt(dc, hFontSmall, DOCS[i].dirty ? TH.text : TH.dim, xx, 0, SC(16), H, DOCS[i].dirty ? L"●" : L"✕", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         }
         fillRect(dc, 0, H - 1, W, 1, TH.panel2);
         BitBlt(wdc, 0, 0, W, H, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
@@ -1266,9 +1275,9 @@ static LRESULT CALLBACK PathProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         }
         textAt(dc, hFontUI, TH.dim, x, 0, W, H, crumb, DT_LEFT | DT_VCENTER | DT_SINGLELINE); x += textW(dc, hFontUI, crumb) + SC(24);
         wchar_t right[96] = L"";
-        if (CURD >= 0 && DOCS[CURD].kind) { _snwprintf(right, 96, L"%ls", L"🔒"); }
+        if (CURD >= 0 && DOCS[CURD].kind) { right[0] = 0; }
         else if (CURD >= 0) { CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), col = cr.cpMax - (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0);
-            wchar_t lc[48]; _snwprintf(lc, 48, T(S_LNCOL), ln + 1, col + 1); lc[47] = 0; _snwprintf(right, 96, L"%ls     UTF-8     LF%ls", lc, DOCS[CURD].ro ? L"     🔒" : L""); right[95] = 0; }
+            wchar_t lc[48]; _snwprintf(lc, 48, T(S_LNCOL), ln + 1, col + 1); lc[47] = 0; _snwprintf(right, 96, L"%ls     UTF-8     LF", lc); right[95] = 0; }
         int rw = textW(dc, hFontUI, right);
         textAt(dc, hFontUI, TH.dim, W - SC(14) - rw, 0, rw, H, right, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         if (STATUS[0] && W - SC(40) - rw > x) textAt(dc, hFontUI, TH.dim, x, 0, W - SC(40) - rw - x, H, STATUS, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -1294,8 +1303,8 @@ static LRESULT CALLBACK GutProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 int ci = (int)SendMessageW(hEdit, EM_LINEINDEX, i, 0); if (ci < 0) break;
                 POINTL pt; SendMessageW(hEdit, EM_POSFROMCHAR, (WPARAM)&pt, ci); if (pt.y > H) break;
                 wchar_t t[16]; _snwprintf(t, 16, L"%d", i + 1); t[15] = 0;
-                if (i == err) fillRect(dc, 0, pt.y, W, lh, RGB(94, 56, 56));
-                textAt(dc, hFontCode, i == err ? CR_RED : i == cur ? RGB(161, 163, 171) : RGB(75, 80, 89), 0, pt.y, W - SC(12), lh, t, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+                if (i == err) fillRect(dc, 0, pt.y, W, lh, mix(TH.bg, CR_RED, 70));
+                textAt(dc, hFontCode, i == err ? CR_RED : i == cur ? mix(TH.bg, TH.text, 170) : mix(TH.bg, TH.text, 80), 0, pt.y, W - SC(12), lh, t, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
             }
         }
         BitBlt(wdc, 0, 0, W, H, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
@@ -1381,27 +1390,95 @@ static void cmdRun(void) {
 }
 /* ================= ☰ → 설정 (웹 판과 같은 항목: 언어 · 램 한도 · UI) ================= */
 static void applyLang(void); static void applyTheme(void);
-static HWND sLang, sRam, sSegC, sSegM; static int sReopen;
+static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal; static int sReopen, sRamTyping;
+/* 슬라이더 (직접 그림): 값 = 1 ~ 64 (× 128 MB) · 끌거나 ← → 로 · 바뀌면 부모에 WM_COMMAND (코드 1) */
+static int slVal(HWND h) { return (int)GetWindowLongPtrW(h, GWLP_USERDATA); }
+static void slSet(HWND h, int v, int notify) {
+    if (v < 1) v = 1; if (v > 64) v = 64; if (v == slVal(h)) return;
+    SetWindowLongPtrW(h, GWLP_USERDATA, v); InvalidateRect(h, NULL, FALSE);
+    if (notify) SendMessageW(GetParent(h), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(h), 1), (LPARAM)h);
+}
+static LRESULT CALLBACK SliderProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    RECT r; GetClientRect(h, &r); int pad = SC(8), W = r.right - 2 * pad;
+    switch (msg) {
+    case WM_PAINT: {
+        PAINTSTRUCT ps; HDC wdc = BeginPaint(h, &ps);
+        HDC dc = CreateCompatibleDC(wdc); HBITMAP bm = CreateCompatibleBitmap(wdc, r.right, r.bottom); HGDIOBJ ob = SelectObject(dc, bm);
+        int on = IsWindowEnabled(h), v = slVal(h), cy = r.bottom / 2, x = pad + (int)((long long)W * (v - 1) / 63);
+        fillRect(dc, 0, 0, r.right, r.bottom, TH.panel);
+        roundRect(dc, pad, cy - SC(2), W, SC(4), SC(4), TH.panel2, TH.panel2);
+        if (on) roundRect(dc, pad, cy - SC(2), x - pad, SC(4), SC(4), TH.accent, TH.accent);
+        roundRect(dc, x - SC(7), cy - SC(7), SC(14), SC(14), SC(14), on ? TH.text : TH.panel2, on ? TH.text : mix(TH.panel, TH.text, 80));
+        if (GetFocus() == h) { RECT f = {1, 1, r.right - 1, r.bottom - 1}; DrawFocusRect(dc, &f); }
+        BitBlt(wdc, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
+        EndPaint(h, &ps); return 0;
+    }
+    case WM_ERASEBKGND: return 1;
+    case WM_LBUTTONDOWN: SetFocus(h); SetCapture(h); /* 이어서 */
+    case WM_MOUSEMOVE: if (msg == WM_MOUSEMOVE && GetCapture() != h) return 0;
+        { int x = GET_X_LPARAM(lp) - pad; slSet(h, 1 + (int)(((long long)x * 63 + W / 2) / (W > 0 ? W : 1)), 1); } return 0;
+    case WM_LBUTTONUP: if (GetCapture() == h) ReleaseCapture(); return 0;
+    case WM_GETDLGCODE: return DLGC_WANTARROWS;
+    case WM_KEYDOWN:
+        if (wp == VK_LEFT || wp == VK_DOWN) slSet(h, slVal(h) - 1, 1); else if (wp == VK_RIGHT || wp == VK_UP) slSet(h, slVal(h) + 1, 1);
+        else if (wp == VK_HOME) slSet(h, 1, 1); else if (wp == VK_END) slSet(h, 64, 1); return 0;
+    case WM_SETFOCUS: case WM_KILLFOCUS: case WM_ENABLE: InvalidateRect(h, NULL, FALSE); return 0;
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+static void ramShow(void) {   /* 램 한도 칸: 자동이면 슬라이더 · 숫자 칸을 끔 */
+    int custom = CFG.ram != 0, mb = custom ? CFG.ram : slVal(sRamSl) * 128;
+    SetWindowLongPtrW(sRamSeg[0], GWLP_USERDATA, custom ? BS_J_SEGOFF : BS_J_SEGON); SetWindowLongPtrW(sRamSeg[1], GWLP_USERDATA, custom ? BS_J_SEGON : BS_J_SEGOFF);
+    EnableWindow(sRamSl, custom); EnableWindow(sRamVal, custom);
+    if (!sRamTyping) { wchar_t t[16]; _snwprintf(t, 16, L"%d", mb); t[15] = 0; sRamTyping = 1; SetWindowTextW(sRamVal, t); sRamTyping = 0; }
+    InvalidateRect(sRamSeg[0], NULL, FALSE); InvalidateRect(sRamSeg[1], NULL, FALSE);
+}
+/* 숫자 칸: 치는 동안 128 ~ 8192 안이면 바로 반영 (슬라이더도 옮김) · 칸을 떠나거나 닫을 때 범위로 맞춤 */
+static void ramTyped(int final) {
+    if (!CFG.ram) return;
+    wchar_t t[16]; GetWindowTextW(sRamVal, t, 16); int v = _wtoi(t);
+    if (final) { if (v < 128) v = 128; if (v > 8192) v = 8192; }
+    else if (v < 128 || v > 8192) return;
+    CFG.ram = v; cfgSave(); slSet(sRamSl, (v + 64) / 128, 0);
+    if (final) ramShow();
+}
 static int setCmd(HWND d, int id, int code) {
     if (id == ID_D_FIRST && code == CBN_SELCHANGE) { int k = (int)SendMessageW(sLang, CB_GETCURSEL, 0, 0); if (k >= 0 && k < 5 && k != LANG) { CFG.lang = k; cfgSave(); applyLang(); sReopen = 1; return 1; } return 0; }
-    if (id == ID_D_FIRST + 1 && code == CBN_SELCHANGE) { int k = (int)SendMessageW(sRam, CB_GETCURSEL, 0, 0); if (k >= 0 && k < 6) { CFG.ram = k; cfgSave(); } return 0; }
-    if (id == ID_D_FIRST + 2 || id == ID_D_FIRST + 3) {
-        CFG.mono = id == ID_D_FIRST + 3; cfgSave(); applyTheme();
-        SetWindowLongPtrW(sSegC, GWLP_USERDATA, CFG.mono ? BS_J_SEGOFF : BS_J_SEGON); SetWindowLongPtrW(sSegM, GWLP_USERDATA, CFG.mono ? BS_J_SEGON : BS_J_SEGOFF);
-        RedrawWindow(d, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN); return 0;
+    if (id >= ID_D_FIRST + 2 && id <= ID_D_FIRST + 4) {   /* 테마 */
+        int t = id - ID_D_FIRST - 2; if (t == CFG.mono) return 0;
+        CFG.mono = t; cfgSave(); applyTheme(); sReopen = 1; return 1;   /* 창도 새 색으로 다시 엶 */
     }
+    if (id == ID_D_FIRST + 5 || id == ID_D_FIRST + 6) { CFG.ram = id == ID_D_FIRST + 5 ? 0 : slVal(sRamSl) * 128; cfgSave(); ramShow(); return 0; }
+    if (id == ID_D_FIRST + 7 && code == 1) { CFG.ram = slVal(sRamSl) * 128; cfgSave(); ramShow(); return 0; }
+    if (id == ID_D_FIRST + 8 && !sRamTyping) { if (code == EN_CHANGE) { sRamTyping = 1; ramTyped(0); sRamTyping = 0; } else if (code == EN_KILLFOCUS) ramTyped(1); return 0; }
+    if (id == IDOK) ramTyped(1);
     return id == IDOK;
 }
 static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · 칸은 오른쪽 · 단추는 오른쪽 아래 */
-    int W = SC(500), M = SC(20), LW = SC(110), y = SC(20), fw = W - 2 * M - LW;
-    HWND d = dlgNew(T(S_SET_TITLE), W, SC(300), c);
+    int W = SC(520), M = SC(20), LW = SC(110), y = SC(20), fw = W - 2 * M - LW;
+    HWND d = dlgNew(T(S_SET_TITLE), W, SC(340), c);
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_LANG), 0);
-    sLang = dlgCombo(d, ID_D_FIRST, M + LW, y, fw); for (int i = 0; i < 5; i++) SendMessageW(sLang, CB_ADDSTRING, 0, (LPARAM)LANGNAME[i]); SendMessageW(sLang, CB_SETCURSEL, LANG, 0); y += SC(42);
+    sLang = dlgCombo(d, ID_D_FIRST, M + LW, y, fw); for (int i = 0; i < 5; i++) SendMessageW(sLang, CB_ADDSTRING, 0, (LPARAM)LANGNAME[i]); SendMessageW(sLang, CB_SETCURSEL, LANG, 0); y += SC(44);
+    dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_UI), 0);
+    { const int ts[3] = {S_UI_COLOR, S_UI_MONO, S_UI_LIGHT}; int bw = SC(96);
+      for (int i = 0; i < 3; i++) sTheme[i] = dlgButton(d, ID_D_FIRST + 2 + i, M + LW + i * (bw + SC(4)), y, bw, SC(30), T(ts[i]), CFG.mono == i ? BS_J_SEGON : BS_J_SEGOFF); }
+    y += SC(44);
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_RAM), 0);
-    sRam = dlgCombo(d, ID_D_FIRST + 1, M + LW, y, fw);
-    const wchar_t *rl[6] = {T(S_RAM_AUTO), L"256 MB", L"512 MB", L"1 GB", L"2 GB", T(S_RAM_UNL)};
-    for (int i = 0; i < 6; i++) SendMessageW(sRam, CB_ADDSTRING, 0, (LPARAM)rl[i]); SendMessageW(sRam, CB_SETCURSEL, CFG.ram, 0); y += SC(36);
-    dlgLabel(d, M + LW, y, fw, SC(66), T(S_RAM_HINT), 1); y += SC(84);
+    { int bw = SC(150);
+      sRamSeg[0] = dlgButton(d, ID_D_FIRST + 5, M + LW, y, bw, SC(30), T(S_RAM_AUTO), BS_J_SEGOFF);
+      sRamSeg[1] = dlgButton(d, ID_D_FIRST + 6, M + LW + bw + SC(4), y, SC(110), SC(30), T(S_RAM_SET), BS_J_SEGOFF); }
+    y += SC(38);
+    { static int reg; HINSTANCE hi = GetModuleHandleW(NULL);
+      if (!reg) { WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = SliderProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_HAND); wc.lpszClassName = L"JBDevSlider"; RegisterClassExW(&wc); reg = 1; }
+      sRamSl = CreateWindowExW(0, L"JBDevSlider", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP, M + LW, y, fw - SC(130), SC(28), d, (HMENU)(INT_PTR)(ID_D_FIRST + 7), hi, NULL);
+      SetWindowLongPtrW(sRamSl, GWLP_USERDATA, CFG.ram ? CFG.ram / 128 : 8);
+      sRamVal = dlgEdit(d, ID_D_FIRST + 8, M + LW + fw - SC(118), y - SC(1), SC(80), L"");
+      SetWindowLongPtrW(sRamVal, GWL_STYLE, GetWindowLongPtrW(sRamVal, GWL_STYLE) | ES_NUMBER | ES_RIGHT); SendMessageW(sRamVal, EM_SETLIMITTEXT, 4, 0);
+      dlgLabel(d, M + LW + fw - SC(32), y + SC(5), SC(32), SC(20), L"MB", 1); }
+    ramShow();
+    y += SC(36);
+    { wchar_t h[64]; _snwprintf(h, 64, L"128 MB ~ 8192 MB"); h[63] = 0; dlgLabel(d, M + LW, y, fw, SC(18), h, 1); y += SC(22); }
+    dlgLabel(d, M + LW, y, fw, SC(66), T(S_RAM_HINT), 1); y += SC(80);
     wchar_t v[96]; _snwprintf(v, 96, T(S_VERSION), L"1.6", JDH_VER_W); v[95] = 0;
     dlgLabel(d, M, y + SC(8), W - 2 * M - SC(100), SC(18), v, 1);
     dlgButton(d, IDOK, W - M - SC(88), y, SC(88), SC(30), T(S_CLOSE), BS_J_PRIMARY); y += SC(30) + SC(16);
@@ -1410,7 +1487,7 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
 static void cmdSettings(void) {
     do { sReopen = 0; DlgCtx c = {0, 0, setCmd}; HWND d = buildSettings(&c); dlgRun(d, &c, NULL); } while (sReopen);
 }
-static const wchar_t *ramArg(void) { static wchar_t a[24]; if (!CFG.ram) return L""; _snwprintf(a, 24, L" --ram %ls", RAMV[CFG.ram]); a[23] = 0; return a; }
+static const wchar_t *ramArg(void) { static wchar_t a[24]; if (!CFG.ram) return L""; _snwprintf(a, 24, L" --ram %d", CFG.ram); a[23] = 0; return a; }
 static void cmdHtml(void) { wchar_t a[96]; _snwprintf(a, 96, L"build html --lang %ls%ls", LANGCODE[LANG], ramArg()); a[95] = 0; runJdhCmd(a, L"jdh build html"); }
 
 /* ================= ☰ → APK 로 변환 (웹 판 exportApk 와 같은 칸 · jdh build apk) ================= */
@@ -1717,12 +1794,13 @@ static void paintMain(HDC dc) {
 }
 static void editColors(void) {
     SendMessageW(hEdit, EM_SETBKGNDCOLOR, 0, TH.bg); SendMessageW(hLog, EM_SETBKGNDCOLOR, 0, TH.bg);
-    CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_COLOR; cf.crTextColor = RGB(188, 190, 196);
+    CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_COLOR; cf.crTextColor = CR_CODE;
     SendMessageW(hEdit, EM_SETCHARFORMAT, SCF_DEFAULT, (LPARAM)&cf); SendMessageW(hLog, EM_SETCHARFORMAT, SCF_DEFAULT, (LPARAM)&cf);
     SendMessageW(hTree, TVM_SETBKCOLOR, 0, TH.panel); SendMessageW(hTree, TVM_SETTEXTCOLOR, 0, TH.text); SendMessageW(hTree, TVM_SETLINECOLOR, 0, TH.panel2);
 }
 static void applyTheme(void) {
     themeSet(CFG.mono); editColors(); recolor();
+    darkTitle(hMain); darkScroll(hEdit); darkScroll(hLog); darkScroll(hAc); darkScroll(hTree);
     RedrawWindow(hMain, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 }
 static void btnTexts(void) {
@@ -1818,8 +1896,13 @@ static void selftestNext(void) {
         }
         { DlgCtx c1 = {0, 0, setCmd}; shotDialog(buildSettings(&c1), L"set"); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); }
         { HMENU m = menuNew(); menuAdd(m, 1, L"x", L"x", NULL, 0); DestroyMenu(m); }
-        logLine(L"[selftest] ui=%ls lang=%ls", CFG.mono ? L"mono" : L"color", LANGCODE[LANG]);
+        logLine(L"[selftest] theme=%d ram=%d lang=%ls", CFG.mono, CFG.ram, LANGCODE[LANG]);
         _snwprintf(p, MAX_PATH + 8, L"%ls.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+        { int keep = CFG.mono; const wchar_t *nm[3] = {NULL, L"dark", L"light"};   /* 테마 그림 (설정은 저장하지 않음) */
+          for (int t = 1; t <= 2; t++) { CFG.mono = t; applyTheme(); MSG mm; DWORD t0 = GetTickCount(); while (GetTickCount() - t0 < 300) { while (PeekMessageW(&mm, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&mm); DispatchMessageW(&mm); } Sleep(20); }
+              _snwprintf(p, MAX_PATH + 8, L"%ls-%ls.bmp", SELFOUT, nm[t]); p[MAX_PATH + 7] = 0; saveShot(p);
+              if (t == 2) { DlgCtx c3 = {0, 0, setCmd}; shotDialog(buildSettings(&c3), L"set-light"); } }
+          CFG.mono = keep; applyTheme(); }
         int Lg = GetWindowTextLengthW(hLog); wchar_t *w = malloc((Lg + 1) * sizeof(wchar_t)); GetWindowTextW(hLog, w, Lg + 1);
         DWORD m; char *b = wideToUtf8(w, &m); _snwprintf(p, MAX_PATH + 8, L"%ls.log", SELFOUT); p[MAX_PATH + 7] = 0; writeFileA(p, b, m); free(w); free(b);
         for (int i = 0; i < NDOCS; i++) DOCS[i].dirty = 0;
