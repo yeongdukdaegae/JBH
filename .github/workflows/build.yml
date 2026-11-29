@@ -353,6 +353,7 @@ jobs:
           if (-not (Test-Path RunGame\RunGame.html)) { Write-Host '✖ HTML 만들기 결과가 없습니다'; $bad++ } elseif (-not (Select-String -Path RunGame\RunGame.html -SimpleMatch 'run ok 2' -Quiet -Encoding utf8)) { Write-Host '✖ HTML 에 프로젝트가 들어가지 않았습니다'; $bad++ }
           if (-not (Test-Path RunGame\RunGame.apk)) { Write-Host '✖ APK 만들기 결과가 없습니다 (☰ → APK 로 변환)'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] theme=[0-2] ram=[0-9]+ lang=ko' -Quiet -Encoding utf8)) { Write-Host '✖ 설정 창 · APK 창을 그리지 못했습니다'; $bad++ }
+          if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] tree move ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 탐색기에서 길게 눌러 옮기지 못했습니다'; $bad++ }
           foreach ($f in @('jbdev-shot-set.bmp', 'jbdev-shot-apk.bmp')) { if (-not (Test-Path $f)) { Write-Host "✖ 창 그림이 없습니다: $f"; $bad++ } }
           if ($bad) { exit 1 }
           if (-not (Test-Path jbdev-shot.bmp)) { Write-Error '창 그림이 없습니다'; exit 1 }
@@ -467,7 +468,7 @@ jobs:
         run: |
           if (Test-Path jbdev-shot.log) { Get-Content jbdev-shot.log -Encoding utf8 | Select-Object -Last 30 }
           Add-Type -AssemblyName System.Drawing
-          foreach ($n in @('jbdev-shot-welcome', 'jbdev-shot', 'jbdev-shot-ac', 'jbdev-shot-img', 'jbdev-shot-aud', 'jbdev-shot-set', 'jbdev-shot-apk', 'jbdev-shot-dark', 'jbdev-shot-light', 'jbdev-shot-set-light')) {
+          foreach ($n in @('jbdev-shot-welcome', 'jbdev-shot', 'jbdev-shot-ac', 'jbdev-shot-img', 'jbdev-shot-aud', 'jbdev-shot-set', 'jbdev-shot-apk', 'jbdev-shot-dark', 'jbdev-shot-light', 'jbdev-shot-set-light', 'jbdev-shot-tree')) {
             if (-not (Test-Path "$n.bmp")) { continue }
             $img = [System.Drawing.Image]::FromFile("$PWD\$n.bmp"); $img.Save("$PWD\$n.png", [System.Drawing.Imaging.ImageFormat]::Png); $img.Dispose()
             $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$n.png")); Write-Host "SHOT $n $($s.Length)"

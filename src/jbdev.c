@@ -106,7 +106,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -134,7 +134,7 @@ static const wchar_t *TR[S_N][5] = {
     {L"내장 설명서", L"Built-in reference", L"組み込みリファレンス", L"内置参考文档", L"內建參考文件"},
     {L"새 파일", L"New file", L"新規ファイル", L"新建文件", L"新建檔案"},
     {L"새 폴더", L"New folder", L"新規フォルダー", L"新建文件夹", L"新建資料夾"},
-    {L"이름 바꾸기", L"Rename", L"名前の変更", L"重命名", L"重新命名"},
+    {L"이름·이동", L"Rename/Move", L"名前・移動", L"重命名·移动", L"重新命名·移動"},
     {L"지우기 (휴지통)", L"Delete (Recycle Bin)", L"削除 (ごみ箱)", L"删除 (回收站)", L"刪除 (資源回收筒)"},
     {L"탐색기에서 열기", L"Open in Explorer", L"エクスプローラーで開く", L"在资源管理器中打开", L"在檔案總管中開啟"},
     {L"'%ls' 을(를) 휴지통으로 보내겠습니까?", L"Send '%ls' to the Recycle Bin?", L"'%ls' をごみ箱に移動しますか?", L"要把 '%ls' 移到回收站吗?", L"要把 '%ls' 移到資源回收筒嗎?"},
@@ -207,6 +207,10 @@ static const wchar_t *TR[S_N][5] = {
     {L"이 소리 형식은 재생할 수 없습니다 (wav · mp3 · m4a 는 됩니다).", L"This audio format cannot be played (wav · mp3 · m4a work).", L"この音声形式は再生できません (wav · mp3 · m4a は再生できます)。", L"无法播放此音频格式 (wav · mp3 · m4a 可以播放)。", L"無法播放此音訊格式 (wav · mp3 · m4a 可以播放)。"},
     {L"라이트", L"Light", L"ライト", L"浅色", L"淺色"},
     {L"직접 정함", L"Custom", L"指定する", L"自定义", L"自訂"},
+    {L"프로젝트 폴더 밖으로 나갈 수 없습니다 (..)", L"You can't leave the project folder (..)", L"プロジェクトフォルダの外には出られません (..)", L"不能离开项目文件夹 (..)", L"不能離開專案資料夾 (..)"},
+    {L"폴더를 그 안으로 옮길 수 없습니다: %ls", L"A folder can't be moved into itself: %ls", L"フォルダをその中には移動できません: %ls", L"不能把文件夹移到它自己里面: %ls", L"不能把資料夾移到它自己裡面: %ls"},
+    {L"옮겼습니다: %ls", L"Moved: %ls", L"移動しました: %ls", L"已移动: %ls", L"已移動: %ls"},
+    {L"옮길 폴더 위에서 놓으십시오 (빈 곳 = 프로젝트 최상위 · Esc = 취소)", L"Drop on a folder (empty space = project root · Esc = cancel)", L"移動先のフォルダの上で離してください (空白 = プロジェクト最上位 · Esc = キャンセル)", L"在目标文件夹上松开 (空白处 = 项目根目录 · Esc = 取消)", L"在目標資料夾上放開 (空白處 = 專案根目錄 · Esc = 取消)"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -241,7 +245,7 @@ static wchar_t PROJ[MAX_PATH];                       /* 연 프로젝트 폴더 
 static int COLORING;
 /* 탐색기 항목: lParam >= 0 → TPATHS · < 0 → 내장 설명서 DOCP[-lParam-1] · LP_DOCROOT = 설명서 묶음 */
 #define LP_DOCROOT (-100000)
-static wchar_t **TPATHS; static int NTP;
+static wchar_t **TPATHS; static int NTP; static char *TISDIR;   /* TISDIR[k] = 폴더 */
 static wchar_t DOCP[16][MAX_PATH]; static int NDOC;
 static HANDLE childProc, childJob;
 static DWORD childStart;
@@ -760,6 +764,21 @@ static void gotoLine(int line) {   /* 1 부터 */
 }
 
 /* ================= 탐색기 ================= */
+/* 다시 읽을 때 펼친 폴더를 그대로 (처음 = 최상위 폴더만 펼침) */
+static wchar_t **TOPEN; static int NTOPEN, TKEEP;
+static int treeWantOpen(const wchar_t *full, int depth) {
+    if (!TKEEP) return depth == 0;
+    for (int i = 0; i < NTOPEN; i++) if (!_wcsicmp(TOPEN[i], full)) return 1;
+    return 0;
+}
+static void treeSaveOpen(HTREEITEM it) {
+    for (; it; it = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)it)) {
+        TVITEMW tv; tv.mask = TVIF_PARAM | TVIF_STATE; tv.stateMask = TVIS_EXPANDED; tv.hItem = it; SendMessageW(hTree, TVM_GETITEMW, 0, (LPARAM)&tv);
+        if (tv.lParam >= 0 && tv.lParam < NTP && (tv.state & TVIS_EXPANDED)) { TOPEN = realloc(TOPEN, sizeof(wchar_t*) * (NTOPEN + 1)); TOPEN[NTOPEN++] = _wcsdup(TPATHS[tv.lParam]); }
+        treeSaveOpen((HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_CHILD, (LPARAM)it));
+    }
+}
+static void treeOpenAlso(const wchar_t *dir) { TOPEN = realloc(TOPEN, sizeof(wchar_t*) * (NTOPEN + 1)); TOPEN[NTOPEN++] = _wcsdup(dir); }
 static void treeAdd(HTREEITEM parent, const wchar_t *dir, int depth) {
     if (depth > 12) return;
     wchar_t pat[MAX_PATH]; _snwprintf(pat, MAX_PATH, L"%ls\\*", dir); pat[MAX_PATH - 1] = 0;
@@ -772,10 +791,11 @@ static void treeAdd(HTREEITEM parent, const wchar_t *dir, int depth) {
             if (isd && depth == 0 && !_wcsicmp(fd.cFileName, L"build")) continue;   /* 만들어진 파일 */
             wchar_t full[MAX_PATH]; _snwprintf(full, MAX_PATH, L"%ls\\%ls", dir, fd.cFileName); full[MAX_PATH - 1] = 0;
             TPATHS = realloc(TPATHS, sizeof(wchar_t*) * (NTP + 1)); TPATHS[NTP] = _wcsdup(full);
+            TISDIR = realloc(TISDIR, NTP + 1); TISDIR[NTP] = (char)isd;
             TVINSERTSTRUCTW ti; ZeroMemory(&ti, sizeof ti); ti.hParent = parent; ti.hInsertAfter = TVI_LAST;
             ti.item.mask = TVIF_TEXT | TVIF_PARAM; ti.item.pszText = fd.cFileName; ti.item.lParam = NTP++;
             HTREEITEM it = (HTREEITEM)SendMessageW(hTree, TVM_INSERTITEMW, 0, (LPARAM)&ti);
-            if (isd) { treeAdd(it, full, depth + 1); if (depth == 0) SendMessageW(hTree, TVM_EXPAND, TVE_EXPAND, (LPARAM)it); }
+            if (isd) { treeAdd(it, full, depth + 1); if (treeWantOpen(full, depth)) SendMessageW(hTree, TVM_EXPAND, TVE_EXPAND, (LPARAM)it); }
         } while (FindNextFileW(h, &fd));
         FindClose(h);
     }
@@ -789,9 +809,12 @@ static void findDocs(void) {   /* 내장 설명서: NATDIR\docs\<언어>\*.jbl (
 }
 static void treeReload(void) {
     SendMessageW(hTree, WM_SETREDRAW, FALSE, 0);
+    TKEEP = NTP > 0 && PROJ[0] && !_wcsnicmp(TPATHS[0], PROJ, wcslen(PROJ));   /* 같은 프로젝트를 다시 읽음 */
+    if (TKEEP) treeSaveOpen((HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_ROOT, 0));
     SendMessageW(hTree, TVM_DELETEITEM, 0, (LPARAM)TVI_ROOT);
-    for (int i = 0; i < NTP; i++) free(TPATHS[i]); free(TPATHS); TPATHS = NULL; NTP = 0;
+    for (int i = 0; i < NTP; i++) free(TPATHS[i]); free(TPATHS); TPATHS = NULL; free(TISDIR); TISDIR = NULL; NTP = 0;
     if (PROJ[0]) treeAdd(TVI_ROOT, PROJ, 0);
+    for (int i = 0; i < NTOPEN; i++) free(TOPEN[i]); free(TOPEN); TOPEN = NULL; NTOPEN = 0; TKEEP = 0;
     if (NDOC) {
         TVINSERTSTRUCTW ti; ZeroMemory(&ti, sizeof ti); ti.hParent = TVI_ROOT; ti.hInsertAfter = TVI_LAST;
         ti.item.mask = TVIF_TEXT | TVIF_PARAM; ti.item.pszText = (wchar_t*)T(S_DOCS); ti.item.lParam = LP_DOCROOT;
@@ -1005,21 +1028,47 @@ static void cmdNewFile(int folder) {
     if (!ok) { msgf(MB_ICONERROR, T(S_FAILFILE), full); return; }
     treeReload(); if (!folder) openFile(full, 0);
 }
-static void cmdRename(void) {
-    if (!MENUPATH[0]) return;
-    wchar_t name[MAX_PATH] = L"", full[MAX_PATH], dir[MAX_PATH];
-    if (!inputBox(T(S_RENAME), baseName(MENUPATH), name)) return;
-    if (!okName(name)) { msgf(MB_ICONWARNING, T(S_BADNAME), name); return; }
-    wcscpy(dir, MENUPATH); { wchar_t *s = wcsrchr(dir, L'\\'); if (s) *s = 0; }
-    _snwprintf(full, MAX_PATH, L"%ls\\%ls", dir, name); full[MAX_PATH - 1] = 0;
-    if (!_wcsicmp(full, MENUPATH)) return;
-    if (fileExists(full) || dirExists(full)) { msgf(MB_ICONWARNING, T(S_EXISTS), name); return; }
-    if (!MoveFileW(MENUPATH, full)) { msgf(MB_ICONERROR, T(S_FAILFILE), MENUPATH); return; }
-    size_t L = wcslen(MENUPATH);   /* 열린 탭의 경로도 바꿈 */
-    for (int i = 0; i < NDOCS; i++) if (!_wcsnicmp(DOCS[i].path, MENUPATH, L) && (DOCS[i].path[L] == 0 || DOCS[i].path[L] == L'\\')) {
-        wchar_t np[MAX_PATH]; _snwprintf(np, MAX_PATH, L"%ls%ls", full, DOCS[i].path + L); np[MAX_PATH - 1] = 0; wcscpy(DOCS[i].path, np); tabLabel(i);
+/* 파일 · 폴더 옮기기 (이름·이동 · 끌어 놓기 같이 씀) — 열린 탭의 경로도 바꿈 · to 의 폴더가 없으면 만듦 */
+static int movePath(const wchar_t *from, const wchar_t *to) {
+    if (!wcscmp(from, to)) return 0;
+    size_t L = wcslen(from);
+    if (!_wcsnicmp(to, from, L) && to[L] == L'\\') { msgf(MB_ICONWARNING, T(S_MOVEIN), baseName(from)); return 0; }
+    if (_wcsicmp(from, to) && (fileExists(to) || dirExists(to))) { msgf(MB_ICONWARNING, T(S_EXISTS), baseName(to)); return 0; }
+    wchar_t dir[MAX_PATH]; wcscpy(dir, to); { wchar_t *q = wcsrchr(dir, L'\\'); if (q) *q = 0; }
+    for (wchar_t *q = dir + wcslen(PROJ) + 1; *q; q++) if (*q == L'\\') { *q = 0; CreateDirectoryW(dir, NULL); *q = L'\\'; }
+    CreateDirectoryW(dir, NULL);
+    if (!MoveFileW(from, to)) { msgf(MB_ICONERROR, T(S_FAILFILE), from); return 0; }
+    for (int i = 0; i < NDOCS; i++) if (!_wcsnicmp(DOCS[i].path, from, L) && (DOCS[i].path[L] == 0 || DOCS[i].path[L] == L'\\')) {
+        wchar_t np[MAX_PATH]; _snwprintf(np, MAX_PATH, L"%ls%ls", to, DOCS[i].path + L); np[MAX_PATH - 1] = 0; wcscpy(DOCS[i].path, np); tabLabel(i);
     }
-    treeReload(); setTitle();
+    treeOpenAlso(dir); treeReload(); setTitle();
+    status(T(S_MOVED), to + wcslen(PROJ) + 1);
+    return 1;
+}
+/* 이름·이동 (웹 판처럼): 프로젝트 안의 경로를 통째로 고침 — 이름만 바꾸거나 "tools/new.jb" 처럼 다른 폴더로 */
+static void cmdRename(void) {
+    if (!MENUPATH[0] || !PROJ[0]) return;
+    size_t PL = wcslen(PROJ); if (_wcsnicmp(MENUPATH, PROJ, PL) || MENUPATH[PL] != L'\\') return;
+    wchar_t rel[MAX_PATH], name[MAX_PATH] = L"", full[MAX_PATH];
+    wcscpy(rel, MENUPATH + PL + 1); for (wchar_t *q = rel; *q; q++) if (*q == L'\\') *q = L'/';
+    if (!inputBox(T(S_RENAME), rel, name)) return;
+    wchar_t *n = name; while (*n == L' ' || *n == L'/' || *n == L'\\') n++;
+    size_t nl = wcslen(n); while (nl && (n[nl - 1] == L' ' || n[nl - 1] == L'/' || n[nl - 1] == L'\\')) n[--nl] = 0;
+    if (!nl) return;
+    _snwprintf(full, MAX_PATH, L"%ls", PROJ); full[MAX_PATH - 1] = 0;
+    for (wchar_t *seg = n; seg && *seg; ) {   /* 칸마다 이름 검사 · . 은 건너뜀 · .. 은 거부 */
+        wchar_t *e = seg; while (*e && *e != L'/' && *e != L'\\') e++;
+        wchar_t c = *e; *e = 0;
+        if (!wcscmp(seg, L"..")) { msgf(MB_ICONWARNING, L"%ls", T(S_MOVEOUT)); return; }
+        if (wcscmp(seg, L".") && *seg) {
+            if (!okName(seg)) { msgf(MB_ICONWARNING, T(S_BADNAME), seg); return; }
+            size_t fl = wcslen(full); if (fl + wcslen(seg) + 2 >= MAX_PATH) return;
+            full[fl] = L'\\'; wcscpy(full + fl + 1, seg);
+        }
+        if (!c) break; seg = e + 1;
+    }
+    if (wcslen(full) <= PL) return;
+    movePath(MENUPATH, full);
 }
 static void cmdDelete(void) {
     if (!MENUPATH[0]) return;
@@ -1239,6 +1288,133 @@ static void fileBadge(HDC dc, int x, int y, int sz, const wchar_t *p) {   /* 작
     const wchar_t *x2 = wcsrchr(p, L'.'); wchar_t ch[2] = {x2 && x2[1] ? (wchar_t)towupper(x2[1]) : L'·', 0};
     roundRect(dc, x, y, sz, sz, SC(4), fileColor(p), fileColor(p));
     textAt(dc, hFontSmall, TH.bg, x, y, sz, sz, ch, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+}
+/* ---- 탐색기 줄 그리기: ㄴ 표시 (위계) · ▸/▾ · 폴더 · 파일 아이콘 · 이름 ---- */
+static void lineAt(HDC dc, COLORREF c, int w, int x1, int y1, int x2, int y2) {
+    HPEN pn = CreatePen(PS_SOLID, w, c), op = SelectObject(dc, pn); MoveToEx(dc, x1, y1, NULL); LineTo(dc, x2, y2); SelectObject(dc, op); DeleteObject(pn);
+}
+static void polyFill(HDC dc, const POINT *pt, int n, COLORREF fill, COLORREF edge) {
+    HBRUSH b = CreateSolidBrush(fill); HPEN pn = CreatePen(PS_SOLID, 1, edge);
+    HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, pn); Polygon(dc, pt, n); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(b); DeleteObject(pn);
+}
+static void iconFolder(HDC dc, int x, int y, int sz, int open) {   /* 탭이 달린 폴더 (펼치면 앞면이 기울어짐) */
+    COLORREF c = RGB(220, 182, 122), d = mix(c, RGB(0, 0, 0), 70);
+    int t = sz / 6, w = sz, h = sz * 3 / 4, top = y + (sz - h) / 2;
+    POINT back[] = {{x, top}, {x + w * 2 / 5, top}, {x + w * 2 / 5 + t, top + t}, {x + w - 1, top + t}, {x + w - 1, top + h}, {x, top + h}};
+    polyFill(dc, back, 6, d, d);
+    if (open) { POINT fr[] = {{x + t, top + t * 2}, {x + w, top + t * 2}, {x + w - t, top + h}, {x, top + h}}; polyFill(dc, fr, 4, c, c); }
+    else { POINT fr[] = {{x, top + t * 2}, {x + w - 1, top + t * 2}, {x + w - 1, top + h}, {x, top + h}}; polyFill(dc, fr, 4, c, c); }
+}
+static void iconFile(HDC dc, int x, int y, int sz, const wchar_t *p) {   /* 귀퉁이가 접힌 종이 · 종류 색 띠 */
+    COLORREF c = fileColor(p), page = mix(TH.panel, TH.text, 40);
+    int w = sz * 3 / 4, h = sz, l = x + (sz - w) / 2, f = sz / 4;
+    POINT pg[] = {{l, y}, {l + w - f, y}, {l + w, y + f}, {l + w, y + h - 1}, {l, y + h - 1}};
+    polyFill(dc, pg, 5, page, mix(page, TH.text, 60));
+    POINT ear[] = {{l + w - f, y}, {l + w, y + f}, {l + w - f, y + f}}; polyFill(dc, ear, 3, mix(page, TH.text, 90), mix(page, TH.text, 90));
+    RECT r = {l + 1, y + h - h / 3, l + w, y + h - 1}; HBRUSH b = CreateSolidBrush(c); FillRect(dc, &r, b); DeleteObject(b);
+}
+static HTREEITEM DROPHI;   /* 끌어 놓을 곳 (강조) */
+static LRESULT treeDraw(NMTVCUSTOMDRAW *cd) {
+    HDC dc = cd->nmcd.hdc; RECT rc = cd->nmcd.rc; HTREEITEM it = (HTREEITEM)cd->nmcd.dwItemSpec; int k = (int)cd->nmcd.lItemlParam;
+    if (rc.bottom <= rc.top) return CDRF_SKIPDEFAULT;
+    int depth = 0; for (HTREEITEM p = it; (p = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_PARENT, (LPARAM)p)); ) depth++;
+    UINT st = (UINT)SendMessageW(hTree, TVM_GETITEMSTATE, (WPARAM)it, TVIS_EXPANDED | TVIS_SELECTED);
+    int sel = (st & TVIS_SELECTED) != 0, open = (st & TVIS_EXPANDED) != 0;
+    int isDir = k == LP_DOCROOT || (k >= 0 && k < NTP && TISDIR[k]);
+    COLORREF bg = it == DROPHI ? mix(TH.panel, TH.text, 70) : sel ? TH.accent2 : TH.panel;
+    HBRUSH b = CreateSolidBrush(bg); FillRect(dc, &rc, b); DeleteObject(b);
+    if (it == DROPHI) { HBRUSH e = CreateSolidBrush(TH.dim); FrameRect(dc, &rc, e); DeleteObject(e); }
+    int IND = SC(16), ic = SC(16), cy = (rc.top + rc.bottom) / 2, x = rc.left + SC(6) + depth * IND;
+    COLORREF ln = mix(TH.panel, TH.dim, 170);
+    if (depth > 0) {   /* ㄴ: 부모의 ▸ 칸 가운데에서 내려와 오른쪽으로 */
+        int px = x - IND + IND / 2;
+        lineAt(dc, ln, 1, px, rc.top, px, cy);
+        lineAt(dc, ln, 1, px, cy, isDir ? x + SC(3) : x + IND - SC(3), cy);
+    }
+    if (isDir) {   /* ▸ · ▾ */
+        int cx = x + IND / 2, a = SC(3);
+        if (open) { POINT tr[] = {{cx - a - 1, cy - a / 2}, {cx + a + 1, cy - a / 2}, {cx, cy + a}}; polyFill(dc, tr, 3, TH.dim, TH.dim); }
+        else { POINT tr[] = {{cx - a / 2, cy - a - 1}, {cx - a / 2, cy + a + 1}, {cx + a, cy}}; polyFill(dc, tr, 3, TH.dim, TH.dim); }
+    }
+    int ix = x + IND, iy = cy - ic / 2;
+    wchar_t txt[MAX_PATH]; TVITEMW tv; tv.mask = TVIF_TEXT; tv.hItem = it; tv.pszText = txt; tv.cchTextMax = MAX_PATH; txt[0] = 0; SendMessageW(hTree, TVM_GETITEMW, 0, (LPARAM)&tv);
+    if (isDir) iconFolder(dc, ix, iy, ic, open);
+    else iconFile(dc, ix, iy, ic, k >= 0 && k < NTP ? TPATHS[k] : txt);
+    int tx = ix + ic + SC(6);
+    textAt(dc, hFontUI, k < 0 ? TH.dim : TH.text, tx, rc.top, rc.right - tx - SC(4), rc.bottom - rc.top, txt, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+    return CDRF_SKIPDEFAULT;
+}
+/* ---- 탐색기 마우스: 누름 = 열기 · 폴더는 펼치기/접기 · 길게 누르면 (0.45초) 끌어서 옮김 ---- */
+#define TIMER_HOLD 77
+static struct { int down, drag; HTREEITEM it; POINT pt; } TD;
+static int treeIsDir(int k) { return k >= 0 && k < NTP && TISDIR[k]; }
+static int treeParam(HTREEITEM it) { TVITEMW tv; tv.mask = TVIF_PARAM; tv.hItem = it; tv.lParam = 0; SendMessageW(hTree, TVM_GETITEMW, 0, (LPARAM)&tv); return (int)tv.lParam; }
+static HTREEITEM treeAt(POINT cp) { TVHITTESTINFO ht = {cp, 0, NULL}; return (HTREEITEM)SendMessageW(hTree, TVM_HITTEST, 0, (LPARAM)&ht); }
+static HTREEITEM dropTarget(POINT cp, wchar_t *dir) {   /* 놓을 폴더 (빈 곳 = 프로젝트 최상위 · 파일 위 = 그 파일의 폴더) · NULL 이고 dir 이 "" 면 놓을 수 없음 */
+    HTREEITEM it = treeAt(cp); dir[0] = 0;
+    if (!it) { wcscpy(dir, PROJ); return NULL; }
+    int k = treeParam(it); if (k < 0 || k >= NTP) return NULL;
+    if (TISDIR[k]) { wcscpy(dir, TPATHS[k]); return it; }
+    wcscpy(dir, TPATHS[k]); { wchar_t *q = wcsrchr(dir, L'\\'); if (q) *q = 0; }
+    HTREEITEM p = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_PARENT, (LPARAM)it); return p;
+}
+static void dropHi(HTREEITEM it) { if (it == DROPHI) return; DROPHI = it; InvalidateRect(hTree, NULL, FALSE); }
+static void dragEnd(void) { TD.down = TD.drag = 0; KillTimer(hTree, TIMER_HOLD); dropHi(NULL); if (GetCapture() == hTree) ReleaseCapture(); }
+static LRESULT CALLBACK treeSub(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR ref) {
+    (void)id; (void)ref;
+    switch (msg) {
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: {
+        POINT cp = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; SetFocus(h);
+        HTREEITEM it = treeAt(cp); if (!it) return 0;
+        TD.down = 1; TD.drag = 0; TD.it = it; TD.pt = cp; SetCapture(h); SetTimer(h, TIMER_HOLD, 450, NULL);
+        return 0;
+    }
+    case WM_TIMER:
+        if (wp == TIMER_HOLD) {
+            KillTimer(h, TIMER_HOLD);
+            int k = treeParam(TD.it);
+            if (TD.down && (SELFTEST || (GetKeyState(VK_LBUTTON) & 0x8000)) && k >= 0 && k < NTP) { TD.drag = 1; SetCursor(LoadCursor(NULL, IDC_SIZEALL)); status(L"%ls", T(S_DRAGHINT)); }
+            return 0;
+        }
+        break;
+    case WM_MOUSEMOVE:
+        if (TD.drag) {
+            POINT cp = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; RECT rc; GetClientRect(h, &rc);
+            if (cp.y < SC(12)) SendMessageW(h, WM_VSCROLL, SB_LINEUP, 0); else if (cp.y > rc.bottom - SC(12)) SendMessageW(h, WM_VSCROLL, SB_LINEDOWN, 0);
+            wchar_t dir[MAX_PATH]; HTREEITEM t = dropTarget(cp, dir); dropHi(t);
+            SetCursor(LoadCursor(NULL, dir[0] ? IDC_SIZEALL : IDC_NO));
+            return 0;
+        }
+        if (TD.down) {
+            POINT cp = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+            if (abs(cp.x - TD.pt.x) > GetSystemMetrics(SM_CXDRAG) * 2 || abs(cp.y - TD.pt.y) > GetSystemMetrics(SM_CYDRAG) * 2) dragEnd();   /* 길게 누르기 전에 움직임 = 취소 */
+            return 0;
+        }
+        break;
+    case WM_SETCURSOR: if (TD.drag) return TRUE; break;
+    case WM_LBUTTONUP: {
+        POINT cp = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
+        if (TD.drag) {
+            int k = treeParam(TD.it); wchar_t dir[MAX_PATH]; dropTarget(cp, dir); dragEnd(); status(L"");
+            if (dir[0] && k >= 0 && k < NTP) {
+                wchar_t src[MAX_PATH], to[MAX_PATH]; wcscpy(src, TPATHS[k]);
+                _snwprintf(to, MAX_PATH, L"%ls\\%ls", dir, baseName(src)); to[MAX_PATH - 1] = 0;
+                movePath(src, to);
+            }
+            return 0;
+        }
+        if (TD.down) {
+            HTREEITEM it = TD.it; dragEnd();
+            int k = treeParam(it);
+            SendMessageW(h, TVM_SELECTITEM, TVGN_CARET, (LPARAM)it);
+            if (treeIsDir(k) || k == LP_DOCROOT) SendMessageW(h, TVM_EXPAND, TVE_TOGGLE, (LPARAM)it);
+        }
+        return 0;
+    }
+    case WM_KEYDOWN: if (wp == VK_ESCAPE && (TD.down || TD.drag)) { dragEnd(); status(L""); return 0; } break;
+    case WM_CAPTURECHANGED: if ((HWND)lp != h && (TD.down || TD.drag)) { TD.down = TD.drag = 0; KillTimer(h, TIMER_HOLD); dropHi(NULL); } break;
+    }
+    return DefSubclassProc(h, msg, wp, lp);
 }
 static LRESULT CALLBACK TabsProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
@@ -1941,6 +2117,29 @@ static void selftestNext(void) {
             if (k >= 0) closeDoc(k);
             break;
         }
+        /* 탐색기: 길게 눌러 끌어 옮기기 (실제 마우스 메시지) · ㄴ · 아이콘 그림 — _mv\sub\t.jb 를 _mv 로 */
+        { wchar_t d1[MAX_PATH], d2[MAX_PATH], f1[MAX_PATH], f2[MAX_PATH];
+          _snwprintf(d1, MAX_PATH, L"%ls\\_mv", PROJ); _snwprintf(d2, MAX_PATH, L"%ls\\sub", d1); _snwprintf(f1, MAX_PATH, L"%ls\\t.jb", d2); _snwprintf(f2, MAX_PATH, L"%ls\\t.jb", d1);
+          CreateDirectoryW(d1, NULL); CreateDirectoryW(d2, NULL); writeFileA(f1, "", 0);
+          treeOpenAlso(d1); treeOpenAlso(d2); treeReload(); stPump(100);
+          HTREEITEM src = NULL, dst = NULL;
+          for (int pass = 0; pass < 2; pass++) for (HTREEITEM it = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_ROOT, 0); it; it = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_NEXTVISIBLE, (LPARAM)it)) {
+              int k = treeParam(it); if (k < 0 || k >= NTP) continue;
+              if (!_wcsicmp(TPATHS[k], f1)) src = it; if (!_wcsicmp(TPATHS[k], d1)) dst = it; }
+          _snwprintf(p, MAX_PATH + 8, L"%ls-tree.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+          int okm = 0;
+          if (src && dst) {
+              RECT rs, rd; *(HTREEITEM *)&rs = src; SendMessageW(hTree, TVM_GETITEMRECT, FALSE, (LPARAM)&rs); *(HTREEITEM *)&rd = dst; SendMessageW(hTree, TVM_GETITEMRECT, FALSE, (LPARAM)&rd);
+              LPARAM ps = MAKELPARAM(SC(60), (rs.top + rs.bottom) / 2), pd = MAKELPARAM(SC(60), (rd.top + rd.bottom) / 2);
+              PostMessageW(hTree, WM_LBUTTONDOWN, MK_LBUTTON, ps); stPump(650);
+              int dragging = TD.drag;
+              PostMessageW(hTree, WM_MOUSEMOVE, MK_LBUTTON, pd); stPump(60); PostMessageW(hTree, WM_LBUTTONUP, 0, pd); stPump(150);
+              okm = dragging && fileExists(f2) && !fileExists(f1);
+          }
+          logLine(L"[selftest] tree move ok=%d (src=%d dst=%d)", okm, src != NULL, dst != NULL);
+          wchar_t from[MAX_PATH + 2]; ZeroMemory(from, sizeof from); wcscpy(from, d1);
+          SHFILEOPSTRUCTW op; ZeroMemory(&op, sizeof op); op.wFunc = FO_DELETE; op.pFrom = from; op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI; SHFileOperationW(&op);
+          treeReload(); }
         { DlgCtx c1 = {0, 0, setCmd}; shotDialog(buildSettings(&c1), L"set"); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); }
         { HMENU m = menuNew(); menuAdd(m, 1, L"x", L"x", NULL, 0); DestroyMenu(m); }
         logLine(L"[selftest] theme=%d ram=%d lang=%ls", CFG.mono, CFG.ram, LANGCODE[LANG]);
@@ -2057,15 +2256,10 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (k >= 0 && k < NTP && fileExists(TPATHS[k])) openFile(TPATHS[k], 0);
             else if (k < 0 && k != LP_DOCROOT && -k - 1 < NDOC) openFile(DOCP[-k - 1], 1);
         } else if (nh->idFrom == ID_TREE && nh->code == NM_RCLICK) { treeMenu(); return 1; }
-        else if (nh->idFrom == ID_TREE && nh->code == NM_CUSTOMDRAW) {   /* 파일 종류마다 색 (웹 판 .tr .ic) · 고른 줄은 강조색 바탕 */
+        else if (nh->idFrom == ID_TREE && nh->code == NM_CUSTOMDRAW) {   /* 줄을 직접 그림 (ㄴ · ▸ · 폴더 · 파일 아이콘) */
             NMTVCUSTOMDRAW *cd = (NMTVCUSTOMDRAW *)lp;
             if (cd->nmcd.dwDrawStage == CDDS_PREPAINT) return CDRF_NOTIFYITEMDRAW;
-            if (cd->nmcd.dwDrawStage == CDDS_ITEMPREPAINT) {
-                int k = (int)cd->nmcd.lItemlParam; COLORREF c = TH.text;
-                if (k < 0) c = TH.dim;
-                cd->clrText = c; cd->clrTextBk = (cd->nmcd.uItemState & CDIS_SELECTED) ? TH.accent2 : TH.panel; cd->nmcd.uItemState &= ~(CDIS_SELECTED | CDIS_FOCUS);
-                return CDRF_NEWFONT;
-            }
+            if (cd->nmcd.dwDrawStage == CDDS_ITEMPREPAINT) return treeDraw(cd);
             return CDRF_DODEFAULT;
         }
         return 0;
@@ -2118,7 +2312,7 @@ static void createUI(HINSTANCE hi) {
     }
     btnTexts();
     hTree = CreateWindowExW(0, WC_TREEVIEWW, L"", WS_CHILD | WS_VISIBLE | TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_FULLROWSELECT | TVS_TRACKSELECT, 0, 0, 10, 10, hMain, (HMENU)ID_TREE, hi, NULL);
-    SendMessageW(hTree, WM_SETFONT, (WPARAM)hFontUI, TRUE); SendMessageW(hTree, TVM_SETITEMHEIGHT, SC(26), 0); SendMessageW(hTree, TVM_SETINDENT, SC(16), 0); darkScroll(hTree);
+    SendMessageW(hTree, WM_SETFONT, (WPARAM)hFontUI, TRUE); SendMessageW(hTree, TVM_SETITEMHEIGHT, SC(26), 0); SendMessageW(hTree, TVM_SETINDENT, SC(16), 0); darkScroll(hTree); SetWindowSubclass(hTree, treeSub, 2, 0);
     hTabs = mkChild(L"JBDevTabs", TabsProc, ID_TAB, hi);
     hPath = mkChild(L"JBDevPath", PathProc, ID_PATH, hi);
     hGut = mkChild(L"JBDevGutter", GutProc, ID_GUT, hi);
