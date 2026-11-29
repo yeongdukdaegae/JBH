@@ -37,6 +37,15 @@ jawbreaker	endsWith	func	(s, t) → bit	endsWith($0)	s 가 t 로 끝나면 1
 jawbreaker	toInt	func	(s) → int	toInt($0)	문자열 → int (숫자가 아니면 0)
 jawbreaker	toFloat	func	(s) → float	toFloat($0)	문자열 → float (숫자가 아니면 0)
 jawbreaker	splitStr	func	(s, sep) → list	splitStr($0)	구분자로 나눈 list — 리스트 변수에 바로 넣을 때만
+jawbreaker	nowYear	var	int	nowYear	jawbreaker · 지금 연도 (2026 꼴)
+jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 지금 월 (1 ~ 12)
+jawbreaker	nowDate	var	int	nowDate	jawbreaker · 오늘 날짜 (1 ~ 31)
+jawbreaker	nowDay	var	int	nowDay	jawbreaker · 요일 (0 일 · 1 월 … 6 토)
+jawbreaker	nowHour	var	int	nowHour	jawbreaker · 지금 시 (0 ~ 23)
+jawbreaker	nowMinute	var	int	nowMinute	jawbreaker · 지금 분 (0 ~ 59)
+jawbreaker	nowSecond	var	int	nowSecond	jawbreaker · 지금 초 (0 ~ 59)
+jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 지금 밀리초 (0 ~ 999)
+jawbreaker	nowTime	var	float	nowTime	jawbreaker · 1970-01-01 UTC 부터의 초 (소수 = 밀리초)
 jawbreaker	isKeyInput	func	("키") → bit	isKeyInput("$0")	jawbreaker · 그 키를 누르고 있으면 1 ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · 프로젝트에 그 파일(폴더)이 있으면 1
 jawbreaker	log	builtin	(값)	log($0);	jawbreaker · 디버그 로그에 출력

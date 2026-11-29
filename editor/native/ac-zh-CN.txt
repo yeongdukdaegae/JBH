@@ -37,6 +37,15 @@ jawbreaker	endsWith	func	(s, t) → bit	endsWith($0)	s 以 t 结尾时为 1
 jawbreaker	toInt	func	(s) → int	toInt($0)	字符串 → int (不是数字则为 0)
 jawbreaker	toFloat	func	(s) → float	toFloat($0)	字符串 → float (不是数字则为 0)
 jawbreaker	splitStr	func	(s, sep) → list	splitStr($0)	按分隔符拆分成的 list — 只能直接放入列表变量
+jawbreaker	nowYear	var	int	nowYear	jawbreaker · 当前年份 (如 2026)
+jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 当前月份 (1 ~ 12)
+jawbreaker	nowDate	var	int	nowDate	jawbreaker · 今天的日期 (1 ~ 31)
+jawbreaker	nowDay	var	int	nowDay	jawbreaker · 星期 (0 日 · 1 一 … 6 六)
+jawbreaker	nowHour	var	int	nowHour	jawbreaker · 当前小时 (0 ~ 23)
+jawbreaker	nowMinute	var	int	nowMinute	jawbreaker · 当前分钟 (0 ~ 59)
+jawbreaker	nowSecond	var	int	nowSecond	jawbreaker · 当前秒 (0 ~ 59)
+jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 当前毫秒 (0 ~ 999)
+jawbreaker	nowTime	var	float	nowTime	jawbreaker · 自 1970-01-01 UTC 起的秒数 (小数 = 毫秒)
 jawbreaker	isKeyInput	func	("按键") → bit	isKeyInput("$0")	jawbreaker · 按住该键时为 1 ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · 项目中有该文件 (文件夹) 时为 1
 jawbreaker	log	builtin	(值)	log($0);	jawbreaker · 输出到调试日志

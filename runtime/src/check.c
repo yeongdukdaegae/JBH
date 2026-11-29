@@ -358,7 +358,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->lnode = lnode(e->lib, li, e->line); return e->ty = TY_INT;
         }
         const char *al = mod_use(M, e->lib); if (!al) aliasErr(e->lib, e);
-        if (!strcmp(al, "jawbreaker")) E(e, "jawbreaker 라이브러리에는 변수가 없습니다 (명령어는 %s.%s(...) 로 호출)", e->lib, e->name);
+        if (!strcmp(al, "jawbreaker")) {   /* jaw.nowYear … (지금 시각) — 편집기의 JAW_VARS 와 같게 */
+            int k = jaw_now_key(e->name);
+            if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
+            e->target = M_JAW; e->key = k; return e->ty = k == 8 ? TY_FLOAT : TY_INT;
+        }
         if (!strcmp(al, COL_ID)) E(e, "colliders 라이브러리에는 변수가 없습니다 (명령어는 %s.%s(...) 로 호출)", e->lib, e->name);
         if (!strcmp(al, MAG_ID)) E(e, "Magellan 라이브러리에는 변수가 없습니다 (명령어는 %s.%s(...) 로 호출)", e->lib, e->name);
         if (!strcmp(al, SND_ID) || !strcmp(al, CAM_ID)) E(e, "라이브러리 '%s' (부모 포함) 에 변수 '%s' 이(가) 없습니다", al, e->name);

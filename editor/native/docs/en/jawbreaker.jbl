@@ -161,6 +161,14 @@
 //                                   var list call a = splitStr("a,b,c", ",");   (sep "" = one character each)
 //   number → string: "" + value   (e.g. "score: " + score)
 //
+// ── Current time (in expressions · values · this computer's time zone) ──
+//   jaw.nowYear · jaw.nowMonth · jaw.nowDate   year · month (1 – 12) · day (1 – 31) → int
+//   jaw.nowDay                      day of the week → int (0 Sun · 1 Mon · 2 Tue · 3 Wed · 4 Thu · 5 Fri · 6 Sat)
+//   jaw.nowHour · jaw.nowMinute · jaw.nowSecond · jaw.nowMilli   hour (0 – 23) · minute · second · millisecond (0 – 999) → int
+//   jaw.nowTime                     seconds since 1970-01-01 UTC → float (fraction = milliseconds · for timing)
+//   read fresh every time · works inside strings too: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   e.g. if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("weekend"); }
+//
 // ── Saving JSON ────────────────────────
 //   jaw.setJson("id", value);        keep a value under id (a copy at that moment) — number · string · matrix · list · compound
 //                                    a bare [ … ] is a compound:  jaw.setJson("save", [3, "Lee", [10, 20]]);

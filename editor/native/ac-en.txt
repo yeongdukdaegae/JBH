@@ -37,6 +37,15 @@ jawbreaker	endsWith	func	(s, t) → bit	endsWith($0)	1 if s ends with t
 jawbreaker	toInt	func	(s) → int	toInt($0)	string → int (0 if not a number)
 jawbreaker	toFloat	func	(s) → float	toFloat($0)	string → float (0 if not a number)
 jawbreaker	splitStr	func	(s, sep) → list	splitStr($0)	a list split by sep — only straight into a list variable
+jawbreaker	nowYear	var	int	nowYear	jawbreaker · current year (like 2026)
+jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · current month (1 – 12)
+jawbreaker	nowDate	var	int	nowDate	jawbreaker · day of the month (1 – 31)
+jawbreaker	nowDay	var	int	nowDay	jawbreaker · day of the week (0 Sun · 1 Mon … 6 Sat)
+jawbreaker	nowHour	var	int	nowHour	jawbreaker · current hour (0 – 23)
+jawbreaker	nowMinute	var	int	nowMinute	jawbreaker · current minute (0 – 59)
+jawbreaker	nowSecond	var	int	nowSecond	jawbreaker · current second (0 – 59)
+jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · current millisecond (0 – 999)
+jawbreaker	nowTime	var	float	nowTime	jawbreaker · seconds since 1970-01-01 UTC (fraction = milliseconds)
 jawbreaker	isKeyInput	func	("key") → bit	isKeyInput("$0")	jawbreaker · 1 while that key is held ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · 1 if that file (folder) is in the project
 jawbreaker	log	builtin	(value)	log($0);	jawbreaker · print to the debug log

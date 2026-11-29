@@ -161,6 +161,14 @@
 //                                   var list call a = splitStr("a,b,c", ",");   (구분자 "" = 한 글자씩)
 //   숫자 → 문자열은 "" + 값   (예: "점수: " + score)
 //
+// ── 지금 시각 (식 안에서 · 값 · 이 컴퓨터의 시간대) ──
+//   jaw.nowYear · jaw.nowMonth · jaw.nowDate   연 · 월 (1 ~ 12) · 일 (1 ~ 31) → int
+//   jaw.nowDay                      요일 → int (0 일 · 1 월 · 2 화 · 3 수 · 4 목 · 5 금 · 6 토)
+//   jaw.nowHour · jaw.nowMinute · jaw.nowSecond · jaw.nowMilli   시 (0 ~ 23) · 분 · 초 · 밀리초 (0 ~ 999) → int
+//   jaw.nowTime                     1970-01-01 UTC 부터의 초 → float (소수 = 밀리초 · 시간 재기에)
+//   읽을 때마다 새로 읽음 · 문자열 안에서도: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   예: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("주말"); }
+//
 // ── JSON 저장 ──────────────────────────
 //   jaw.setJson("id", 값);           값을 id 로 담아 둠 (그때의 복사본) — 숫자 · 문자열 · 행렬 · 리스트 · compound
 //                                    [ … ] 를 바로 쓰면 compound:  jaw.setJson("save", [3, "Lee", [10, 20]]);

@@ -37,6 +37,15 @@ jawbreaker	endsWith	func	(s, t) → bit	endsWith($0)	s が t で終われば 1
 jawbreaker	toInt	func	(s) → int	toInt($0)	文字列 → int (数値でなければ 0)
 jawbreaker	toFloat	func	(s) → float	toFloat($0)	文字列 → float (数値でなければ 0)
 jawbreaker	splitStr	func	(s, sep) → list	splitStr($0)	区切り文字で分けた list — リスト変数に直接入れるときだけ
+jawbreaker	nowYear	var	int	nowYear	jawbreaker · 現在の年 (2026 など)
+jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 現在の月 (1 ~ 12)
+jawbreaker	nowDate	var	int	nowDate	jawbreaker · 今日の日 (1 ~ 31)
+jawbreaker	nowDay	var	int	nowDay	jawbreaker · 曜日 (0 日 · 1 月 … 6 土)
+jawbreaker	nowHour	var	int	nowHour	jawbreaker · 現在の時 (0 ~ 23)
+jawbreaker	nowMinute	var	int	nowMinute	jawbreaker · 現在の分 (0 ~ 59)
+jawbreaker	nowSecond	var	int	nowSecond	jawbreaker · 現在の秒 (0 ~ 59)
+jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 現在のミリ秒 (0 ~ 999)
+jawbreaker	nowTime	var	float	nowTime	jawbreaker · 1970-01-01 UTC からの秒 (小数 = ミリ秒)
 jawbreaker	isKeyInput	func	("キー") → bit	isKeyInput("$0")	jawbreaker · そのキーを押している間 1 ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · プロジェクトにそのファイル (フォルダ) があれば 1
 jawbreaker	log	builtin	(値)	log($0);	jawbreaker · デバッグログに出力

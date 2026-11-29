@@ -155,6 +155,10 @@ const hget=(o,k)=>Object.hasOwn(o,k)?o[k]:undefined;   // 이름표 객체 조�
 const isTagId=v=>typeof v==='string'&&v.length>2&&v[0]==='<'&&v[v.length-1]==='>';
 // Canvas — DisPlayer 의 하위 내장 라이브러리 (입력)
 const CAN_ID='Canvas';
+// jaw.now… — 지금 시각 (이 컴퓨터의 시간대) · 읽을 때마다 새로 · nowDay = 요일 (0 일 · 1 월 … 6 토) · nowTime = 1970-01-01 UTC 부터의 초 (소수 = 밀리초)
+const JAW_VARS=new Map([['nowYear','int'],['nowMonth','int'],['nowDate','int'],['nowDay','int'],['nowHour','int'],['nowMinute','int'],['nowSecond','int'],['nowMilli','int'],['nowTime','float']]);
+const JAW_NOW_I=['nowYear','nowMonth','nowDate','nowDay','nowHour','nowMinute','nowSecond','nowMilli','nowTime'];
+function jawNow(n){const d=new Date();switch(n){case 'nowYear':return d.getFullYear();case 'nowMonth':return d.getMonth()+1;case 'nowDate':return d.getDate();case 'nowDay':return d.getDay();case 'nowHour':return d.getHours();case 'nowMinute':return d.getMinutes();case 'nowSecond':return d.getSeconds();case 'nowMilli':return d.getMilliseconds();}return d.getTime()/1000;}
 const CAN_VARS=new Map([['ScreenClicked','bit'],['MouseX','float'],['MouseY','float'],['SceneName','string']]);   // 이름 → 형식
 // Canvas 명령 (장면) — 'obj.이름' 은 can.obj.이름(...) 형태
 const CAN_FUNCS={setUi:{params:['string']},setasButton:{params:['string']},bindInput:{params:['string']},setUpScene:{params:[]},nameScene:{params:['string']},setScene:{params:['string']},sendtoScene:{params:['string']},popupScene:{params:['string']},closeScene:{params:[]},
@@ -1126,7 +1130,10 @@ function check(mod,prog){
           e.lnode=lnode(e.lib,li,e.line);return e.ty='int';
         }
         const al=hget(mod.uses,e.lib);if(!al)throw aliasErr(e.lib,e);
-        if(al==='jawbreaker')throw E(`jawbreaker 라이브러리에는 변수가 없습니다 (명령어는 ${e.lib}.${e.name}(...) 로 호출)`,e);
+        if(al==='jawbreaker'){   // jaw.nowYear … (지금 시각)
+          if(!JAW_VARS.has(e.name))throw E(`jawbreaker 에 값 '${e.name}' 이(가) 없습니다 (사용 가능: ${[...JAW_VARS.keys()].join(', ')} · 명령어는 ${e.lib}.${e.name}(...) 로 호출)`,e);
+          e.mod='jawbreaker';return e.ty=JAW_VARS.get(e.name);
+        }
         if(al===COL_ID)throw E(`colliders 라이브러리에는 변수가 없습니다 (명령어는 ${e.lib}.${e.name}(...) 로 호출)`,e);
         if(al===MAG_ID)throw E(`Magellan 라이브러리에는 변수가 없습니다 (명령어는 ${e.lib}.${e.name}(...) 로 호출)`,e);
         if(al===CAN_ID){
@@ -3012,6 +3019,7 @@ async function execProgram(prog,io,ctl){
       case 'member':
         if(e.lnode)return ev(e.lnode,env).items.length;
         /*DEV-START*/if(e.mod==='@ext')return JBEXT.val(e.ext,e.name,e.ty,e);/*DEV-END*/
+        if(e.mod==='jawbreaker')return jawNow(e.name);
         if(e.mod===CAN_ID){   // can.ScreenClicked · can.MouseX · can.MouseY · can.SceneName
           if(e.name==='SceneName')return sceneOn?sceneNameOf.get(curScene)||'':'';
           if(!io.dis)return 0;
@@ -4490,6 +4498,7 @@ function genC(prog){
       case 'member':
         if(e.lnode)return `${lv(e.lnode)}.n`;
         if(e.mod===DIS_ID){D();return e.name==='idWidthmode'?'jb_widthmode()':e.name==='displayX'?'jb_disw()':'jb_dish()';}
+        if(e.mod==='jawbreaker'){used.now=true;const k=JAW_NOW_I.indexOf(e.name);return k===8?'jb_now(8)':`((int)jb_now(${k}))`;}
         if(e.mod===CAN_ID){D();return {ScreenClicked:'jb_clicked()',MouseX:'jb_mousex()',MouseY:'jb_mousey()',SceneName:'jb_scenename()'}[e.name];}
         if(e.info&&e.info.kind==='public')return vname(e.info);
         return `g_${cid(e.mod)}_${cid(e.name)}`;
@@ -4974,6 +4983,7 @@ function genC(prog){
   if(used.math)o.push('#define JB_PI 3.14159265358979323846','#define JB_D2R (JB_PI / 180.0)','#define JB_R2D (180.0 / JB_PI)',
     'static inline int jb_mini(int a, int b) { return a < b ? a : b; }','static inline int jb_maxi(int a, int b) { return a > b ? a : b; }',
     'static inline double jb_minf(double a, double b) { return a < b ? a : b; }','static inline double jb_maxf(double a, double b) { return a > b ? a : b; }');
+  if(used.now)o.push('#include <time.h>','/* jaw.now… (지금 시각 · 이 컴퓨터의 시간대): 0 년 1 월 2 일 3 요일 (0 = 일) 4 시 5 분 6 초 7 밀리초 8 Unix 초 */','static double jb_now(int k) {','    struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);','    time_t t = ts.tv_sec; struct tm *m = localtime(&t);','    if (k == 8) return (double)ts.tv_sec + (double)(ts.tv_nsec / 1000000) / 1000.0;','    if (k == 7) return (double)(ts.tv_nsec / 1000000);','    if (!m) return 0;','    switch (k) { case 0: return m->tm_year + 1900; case 1: return m->tm_mon + 1; case 2: return m->tm_mday; case 3: return m->tm_wday; case 4: return m->tm_hour; case 5: return m->tm_min; default: return m->tm_sec; }','}');
   if(used.rand)o.push('static double jb_rand(double a, double b) { return a + (b - a) * (rand() / ((double)RAND_MAX + 1.0)); }');
   if(used.fexist)o.push('static int jb_fileExists(const char *p) {   /* jaw.fileExists: 실행한 폴더 기준 · 파일이나 폴더가 있으면 1 */',
     "    while (*p == '/') p++;","    while (p[0] == '.' && p[1] == '/') p += 2;",'    if (!*p) return 0;',

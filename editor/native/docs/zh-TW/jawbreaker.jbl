@@ -161,6 +161,14 @@
 //                                   var list call a = splitStr("a,b,c", ",");   (分隔符 "" = 逐個字元)
 //   數字 → 字串用 "" + 值     (例: "分數: " + score)
 //
+// ── 目前時間 (在運算式中 · 值 · 本機時區) ──
+//   jaw.nowYear · jaw.nowMonth · jaw.nowDate   年 · 月 (1 ~ 12) · 日 (1 ~ 31) → int
+//   jaw.nowDay                      星期 → int (0 日 · 1 一 · 2 二 · 3 三 · 4 四 · 5 五 · 6 六)
+//   jaw.nowHour · jaw.nowMinute · jaw.nowSecond · jaw.nowMilli   時 (0 ~ 23) · 分 · 秒 · 毫秒 (0 ~ 999) → int
+//   jaw.nowTime                     自 1970-01-01 UTC 起的秒數 → float (小數 = 毫秒 · 用於計時)
+//   每次讀取都是新值 · 字串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
+//
 // ── 儲存 JSON ──────────────────────────
 //   jaw.setJson("id", 值);           把值以 id 存起來 (當時的副本) — 數字 · 字串 · 矩陣 · 串列 · compound
 //                                    直接寫 [ … ] 則為 compound:   jaw.setJson("save", [3, "Lee", [10, 20]]);

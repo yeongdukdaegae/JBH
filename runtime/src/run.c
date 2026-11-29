@@ -22,6 +22,21 @@ RtOpt RT_OPT = {1280, 720, 0, 0, 0, 0, NULL, 0, NULL, 0};
 __thread Ctl C;
 double RT_T0;
 double perf_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000.0 + t.tv_nsec / 1e6 - RT_T0; }
+static const char *const JAW_NOW_N[] = { "nowYear", "nowMonth", "nowDate", "nowDay", "nowHour", "nowMinute", "nowSecond", "nowMilli", "nowTime" };
+int jaw_now_key(const char *name) { for (int i = 0; i < 9; i++) if (!strcmp(name, JAW_NOW_N[i])) return i; return -1; }
+double jaw_now(int k) {
+    struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
+    long ms = ts.tv_nsec / 1000000;
+    if (k == 8) return (double)ts.tv_sec + ms / 1000.0;
+    if (k == 7) return (double)ms;
+    time_t t = ts.tv_sec; struct tm m;
+#ifdef _WIN32
+    { struct tm *q = localtime(&t); if (!q) return 0; m = *q; }   /* Windows CRT 는 스레드마다 따로 */
+#else
+    if (!localtime_r(&t, &m)) return 0;
+#endif
+    switch (k) { case 0: return m.tm_year + 1900; case 1: return m.tm_mon + 1; case 2: return m.tm_mday; case 3: return m.tm_wday; case 4: return m.tm_hour; case 5: return m.tm_min; default: return m.tm_sec; }
+}
 double jb_now(void) { return perf_now(); }
 void rt_sys(const char *fmt, ...) {
     if (!RT_OPT.sysLog) return;
@@ -313,7 +328,7 @@ Value *ev_ref(Node *e, Env *env) {
     case N_ID: return &slot_of(e->info, e->name, env, e)->v;
     case N_OBJVAR: return &gfx_ovslot(e, env)->v;
     case N_MEMBER:
-        if (e->lnode || e->target == M_CAN || e->target == M_DIS || e->target == M_EXT) return NULL;
+        if (e->lnode || e->target == M_CAN || e->target == M_DIS || e->target == M_EXT || e->target == M_JAW) return NULL;
         if (e->info && e->info->kind == VK_PUBLIC) return &env_get(PUB, e->name)->v;
         { Env *le = lib_env(e->info->mod); Slot *s = le ? env_own(le, e->name) : NULL; return s ? &s->v : NULL; }
     case N_IDX:
@@ -410,6 +425,7 @@ Value ev(Node *e, Env *env) {
         if (e->lnode) return v_num(ev_ref(e->lnode, env)->u.l->n);
         if (e->target == M_CAN || e->target == M_DIS) return gfx_value(e, env);
         if (e->target == M_EXT) return ext_value(e);
+        if (e->target == M_JAW) return v_num(jaw_now(e->key));
         if (e->info && e->info->kind == VK_PUBLIC) return v_copy(env_get(PUB, e->name)->v);
         { Env *le = lib_env(e->info->mod); Slot *s = le ? env_own(le, e->name) : NULL; if (!s) RT(e, "라이브러리 변수 '%s' 이(가) 아직 없습니다", e->name); return v_copy(s->v); }
     case N_UN: {

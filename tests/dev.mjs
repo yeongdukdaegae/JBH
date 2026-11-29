@@ -203,6 +203,17 @@ await pg.evaluate(()=>{delete files['ext/Layers.jbx'];});
   ok(L.some(x=>x.includes("라이브러리 'Server' 의 값 'bad' 에 { } (객체)가 있습니다")),'compound: { } value → error (same text as EXE)');
  }finally{await pg.evaluate(()=>{delete files['ext/Net.jbx'];delete files['ext/Server.jbx'];});}
 }
+// ---- jaw.now… (지금 시각) — 이 컴퓨터의 시간대 · 문자열 안 %jaw.nowDay% 도 ----
+{
+  const nd=new Date();
+  L=await run('Use jawbreaker call jaw;\nrun{\n    var int call d = jaw.nowDay;\n    print("ymd=%jaw.nowYear%-%jaw.nowMonth%-%jaw.nowDate% day=%d%");\n    print("hms=" + jaw.nowHour + ":" + jaw.nowMinute + ":" + jaw.nowSecond + " ms=" + jaw.nowMilli);\n    var float call t = jaw.nowTime;\n    print("t=" + (t > 1700000000));\n}\n',400);
+  console.log(L.map(x=>'    | '+x).join('\n'));
+  ok(L.includes(`ymd=${nd.getFullYear()}-${nd.getMonth()+1}-${nd.getDate()} day=${nd.getDay()}`),'jaw.now: year · month · date · day');
+  ok(L.some(x=>/^hms=\d{1,2}:\d{1,2}:\d{1,2} ms=\d{1,3}$/.test(x)),'jaw.now: hour · minute · second · milli');
+  ok(L.includes('t=1'),'jaw.now: nowTime (Unix seconds)');
+  L=await run('Use jawbreaker call jaw;\nrun{ print(jaw.nowWeek); }\n',300);
+  ok(L.some(x=>x.includes("jawbreaker 에 값 'nowWeek' 이(가) 없습니다")),'jaw.now: unknown value → error (same text as EXE)');
+}
 // ---- data 형식 (넣기 · 꺼내기 · 안 맞으면 건너뜀) — EXE (CI) 와 같은 줄 ----
 const DATA_EXPECT=['d=406fe00000000000','n=255','s=6869','t=hi','k=7','k2=0','bad=keep','fd=3fe0000000000000 b=1 f2=0.5','md=5b5b312c325d2c5b332c345d5d','m2=[1, 2 | 3, 4]','m3=[0 | 0 | 0]','ls=[1,"x",3] l2=[1, "x", 3]','c2=[1, "a", [2, 3]]','l3=[9]','e=[]','big=3031323334353637383930313233343536373839303132333435363738393031… (70 B)','d2=406fe00000000000 d=7a','three=0','lb=[1, 0, 2]'];
 L=await run(fs.readFileSync(ROOT+'/tests/fixtures/data-main.jb','utf8'),800);console.log(L.map(x=>'    | '+x).join('\n'));
