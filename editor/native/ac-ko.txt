@@ -52,10 +52,12 @@ jawbreaker	log	builtin	(값)	log($0);	jawbreaker · 디버그 로그에 출력
 jawbreaker	print	builtin	(값)	print($0);	jawbreaker · 디버그 로그에 출력
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · ms 밀리초 대기
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · 진행 중인 작업 전체 종료
+jawbreaker	sendto	builtin	(string 경로)	sendto("$0");	jawbreaker · 그 .jb 파일로 넘어감 — 지금 run 은 끝 (돌아오지 않음)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 가장 안쪽 loop 탈출 (loop 밖이면 if 탈출)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 가장 안쪽 loop 의 처음(조건 검사)으로
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · 그 줄의 문장으로 넘어감 (지금 블록이나 바깥 블록 · 메뉴로 돌아가기 등)
 jawbreaker	label	builtin	("이름")	label("$0");	jawbreaker · 이 줄에 이름을 붙임 (goTo("이름") 으로 이 줄로 옴)
+jawbreaker	setup	builtin	(string 경로)	setup("$0");	jawbreaker · .jb 파일을 같이 실행 (기다리지 않고 다음 줄로)
 jawbreaker	keyClick	builtin	(string 키)	keyClick("$0");	jawbreaker · 그 키를 톡 누른 것처럼 (1 프레임)
 jawbreaker	keyPush	builtin	(string 키)	keyPush("$0");	jawbreaker · 그 키를 누른 채로 둔 것처럼 (keyRlse 까지)
 jawbreaker	keyRlse	builtin	(string 키)	keyRlse("$0");	jawbreaker · keyPush · keyClick 으로 누른 키를 뗌

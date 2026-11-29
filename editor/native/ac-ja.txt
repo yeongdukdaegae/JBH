@@ -52,10 +52,12 @@ jawbreaker	log	builtin	(値)	log($0);	jawbreaker · デバッグログに出力
 jawbreaker	print	builtin	(値)	print($0);	jawbreaker · デバッグログに出力
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · ms ミリ秒待つ
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · 実行中の処理をすべて終了
+jawbreaker	sendto	builtin	(string パス)	sendto("$0");	jawbreaker · その .jb ファイルへ移る — 現在の run は終了 (戻りません)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 一番内側の loop を抜ける (loop の外なら if を抜ける)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 一番内側の loop の先頭 (条件判定) へ
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · その行の文へジャンプ (現在のブロックか外側のブロック · メニューに戻るときなど)
 jawbreaker	label	builtin	("名前")	label("$0");	jawbreaker · この行に名前を付ける (goTo("名前") でこの行へ)
+jawbreaker	setup	builtin	(string パス)	setup("$0");	jawbreaker · .jb ファイルを同時に実行 (待たずに次の行へ)
 jawbreaker	keyClick	builtin	(string キー)	keyClick("$0");	jawbreaker · そのキーを軽く押したように (1 フレーム)
 jawbreaker	keyPush	builtin	(string キー)	keyPush("$0");	jawbreaker · そのキーを押したままにしたように (keyRlse まで)
 jawbreaker	keyRlse	builtin	(string キー)	keyRlse("$0");	jawbreaker · keyPush · keyClick で押したキーを離す

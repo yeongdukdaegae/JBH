@@ -52,10 +52,12 @@ jawbreaker	log	builtin	(值)	log($0);	jawbreaker · 輸出到除錯日誌
 jawbreaker	print	builtin	(值)	print($0);	jawbreaker · 輸出到除錯日誌
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · 等待 ms 毫秒
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · 結束所有正在進行的任務
+jawbreaker	sendto	builtin	(string 路徑)	sendto("$0");	jawbreaker · 轉到該 .jb 檔案 — 目前 run 結束 (不再返回)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 跳出最內層 loop (在 loop 外則跳出 if)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 回到最內層 loop 的開頭 (條件檢查)
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · 跳到該行的陳述式 (目前區塊或外層區塊 · 例如返回選單)
 jawbreaker	label	builtin	("名稱")	label("$0");	jawbreaker · 給這一行命名 (goTo("名稱") 跳到這裡)
+jawbreaker	setup	builtin	(string 路徑)	setup("$0");	jawbreaker · 同時執行 .jb 檔案 (不等待，直接到下一行)
 jawbreaker	keyClick	builtin	(string 按鍵)	keyClick("$0");	jawbreaker · 如同輕按了一下該鍵 (1 幀)
 jawbreaker	keyPush	builtin	(string 按鍵)	keyPush("$0");	jawbreaker · 如同一直按住該鍵 (直到 keyRlse)
 jawbreaker	keyRlse	builtin	(string 按鍵)	keyRlse("$0");	jawbreaker · 鬆開用 keyPush · keyClick 按下的鍵

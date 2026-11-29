@@ -52,10 +52,12 @@ jawbreaker	log	builtin	(value)	log($0);	jawbreaker · print to the debug log
 jawbreaker	print	builtin	(value)	print($0);	jawbreaker · print to the debug log
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · wait ms milliseconds
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · end everything that is running
+jawbreaker	sendto	builtin	(string path)	sendto("$0");	jawbreaker · move on to that .jb file — this run ends (no coming back)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · leave the innermost loop (or the if, outside loops)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · back to the innermost loop's condition check
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · jump to the statement on that line (current or outer block · e.g. back to a menu)
 jawbreaker	label	builtin	("name")	label("$0");	jawbreaker · name this line (goTo("name") jumps here)
+jawbreaker	setup	builtin	(string path)	setup("$0");	jawbreaker · run a .jb file alongside (continues without waiting)
 jawbreaker	keyClick	builtin	(string key)	keyClick("$0");	jawbreaker · act as if the key was tapped (1 frame)
 jawbreaker	keyPush	builtin	(string key)	keyPush("$0");	jawbreaker · act as if the key is held (until keyRlse)
 jawbreaker	keyRlse	builtin	(string key)	keyRlse("$0");	jawbreaker · release a key pressed with keyPush · keyClick

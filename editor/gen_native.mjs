@@ -21,7 +21,7 @@ for(const L of LANGS){
     const esc=s=>String(s).replace(/\\/g,'\\\\').replace(/\t/g,'\\t').replace(/\r?\n/g,'\\n');
     const docs={};for(const n of [BUILTIN,DIS_DOC,COL_DOC,CAN_DOC,MAG_DOC,SND_DOC,CAM_DOC])docs[n]=getContent(n);
     const libs=['jawbreaker',DIS_ID,COL_ID,CAN_ID,MAG_ID,SND_ID,CAM_ID];const ac=[];
-    for(const lib of libs)for(const it of acMembers(lib,'',null,null))ac.push([lib,it.label,it.kind,tr(it.detail||''),it.insert,tr(it.doc||'')].map(esc).join('\t'));
+    for(const lib of libs)for(const it of acMembers(lib,'','jb',null))ac.push([lib,it.label,it.kind,tr(it.detail||''),it.insert,tr(it.doc||'')].map(esc).join('\t'));
     for(const [k,ins,d] of STMT_SNIPS)ac.push(['@stmt',k,'snippet','',ins,tr(d)].map(esc).join('\t'));
     for(const lib of libs)ac.push(['@lib',lib,'lib','','',''].map(esc).join('\t'));
     // 내보낸 HTML 의 틀
