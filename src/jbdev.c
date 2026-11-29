@@ -1156,6 +1156,8 @@ static void acRefilter(void) {
     free(w);
     if (!okp) { acClose(); return; }
     acFill(pre);
+    if (!nAcShown) { acClose(); return; }
+    SetWindowPos(hAc, NULL, 0, 0, SC(480), SC(26) * (nAcShown < 9 ? nAcShown : 9) + SC(4), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);   /* 줄어든 목록에 맞춤 */
 }
 static void acAccept(void) {
     int k = (int)SendMessageW(hAc, LB_GETCURSEL, 0, 0); if (k < 0 || k >= nAcShown) { acClose(); return; }
@@ -1190,7 +1192,18 @@ static void acManual(void) {
 }
 /* 글자를 친 뒤: '.' 앞이 별칭이면 그 라이브러리 목록 */
 static void acAfterChar(wchar_t ch) {
-    if (acOpen()) { acRefilter(); return; }
+    if (acOpen()) { acRefilter(); if (acOpen()) return; }   /* 목록이 닫혔으면 (예: '.') 이 글자로 다시 봄 */
+    if (iswalpha(ch) || ch == L'_') {   /* 웹 판처럼 단어를 치는 동안에도 목록 (주석 · 문자열 안은 빼고) */
+        CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
+        int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), ls = (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0), n = cr.cpMax - ls;
+        if (n <= 0 || n > 1000 || CURD < 0 || DOCS[CURD].ro) return;
+        wchar_t *t = malloc((n + 1) * sizeof(wchar_t)); TEXTRANGEW tr = {{ls, cr.cpMax}, t}; int got = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); t[got] = 0;
+        int inStr = 0, inCom = 0; for (int i = 0; i < got; i++) { if (!inStr && t[i] == L'/' && t[i + 1] == L'/') { inCom = 1; break; } if (t[i] == L'"' && (i == 0 || t[i - 1] != L'\\')) inStr = !inStr; }
+        int ws = got; while (ws > 0 && (iswalnum(t[ws - 1]) || t[ws - 1] == L'_')) ws--;
+        int isNum = ws < got && iswdigit(t[ws]); free(t);
+        if (inStr || inCom || isNum) return;
+        acManual(); return;
+    }
     if (ch != L'.') return;
     CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
     int L; wchar_t *w = editTextRE(&L); int d = cr.cpMax - 1, a = d; while (a > 0 && (iswalnum(w[a - 1]) || w[a - 1] == L'_')) a--;
