@@ -262,6 +262,7 @@ static Theme TH;
 #define CR_ORANGE RGB(255, 166, 107)
 #define CR_TS RGB(93, 88, 121)
 #define CR_COM RGB(111, 106, 138)
+#define CR_CODE RGB(233, 230, 245)   /* 코드 · 로그의 보통 글자 (웹 판 --text) */
 static HBRUSH brBg, brPanel, brPanel2;
 static COLORREF mix(COLORREF a, COLORREF b, int t) {   /* a 에서 b 쪽으로 t/256 */
     return RGB((GetRValue(a) * (256 - t) + GetRValue(b) * t) >> 8, (GetGValue(a) * (256 - t) + GetGValue(b) * t) >> 8, (GetBValue(a) * (256 - t) + GetBValue(b) * t) >> 8);
@@ -333,11 +334,11 @@ static void logPut(const wchar_t *t, int n, COLORREF c) {
 }
 static COLORREF logKind(const wchar_t *t) {
     while (*t == L' ') t++;
-    if (*t == L'✖') return RGB(247, 84, 100);
-    if (*t == L'⚠') return RGB(230, 180, 80);
+    if (*t == L'✖') return CR_RED;
+    if (*t == L'⚠') return CR_ORANGE;
     static const wchar_t *SYS[] = {L"▶", L"■", L"✔", L"⧉", L"🔑", L"🤖", L"🪟", L"🌐", L"[selftest]", L"  ", NULL};
-    for (int i = 0; SYS[i]; i++) if (!wcsncmp(t, SYS[i], wcslen(SYS[i])) && i < 9) return TH.dim;
-    return RGB(188, 190, 196);
+    for (int i = 0; SYS[i]; i++) if (!wcsncmp(t, SYS[i], wcslen(SYS[i])) && i < 9) return CR_MINT;
+    return CR_CODE;
 }
 static void logAppend(const wchar_t *t) {
     int n = GetWindowTextLengthW(hLog);
@@ -346,7 +347,7 @@ static void logAppend(const wchar_t *t) {
         const wchar_t *e = t; while (*e && *e != L'\r' && *e != L'\n') e++;
         if (LOGBOL && (e > t || *e)) {
             SYSTEMTIME st; GetLocalTime(&st); wchar_t ts[16]; _snwprintf(ts, 16, L"%02d:%02d:%02d  ", st.wHour, st.wMinute, st.wSecond); ts[15] = 0;
-            logPut(ts, (int)wcslen(ts), RGB(90, 93, 99)); LOGCOL = logKind(t); LOGBOL = 0;
+            logPut(ts, (int)wcslen(ts), CR_TS); LOGCOL = logKind(t); LOGBOL = 0;
         }
         logPut(t, (int)(e - t), LOGCOL);
         if (*e) { int k = (e[0] == L'\r' && e[1] == L'\n') ? 2 : 1; logPut(L"\r", 1, LOGCOL); LOGBOL = 1; e += k; }
@@ -399,11 +400,10 @@ static const wchar_t *KW[] = {L"Use", L"use", L"Lib", L"call", L"var", L"public"
 static const wchar_t *TY[] = {L"int", L"float", L"string", L"bit", L"matrix", L"list", L"compound", L"data", NULL};
 enum { C_TEXT, C_KW, C_TYPE, C_STR, C_NUM, C_COM, C_N };
 /* 웹 판 #hl 의 색: 키워드 분홍 (굵게) · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석 흐린 보라 (기울임) */
-/* IntelliJ Dark 편집기 색: 키워드 · 형식 주황 · 문자열 초록 · 숫자 청록 · 주석 회색 (기울임) · 글자 연회색 */
-static COLORREF colOf(int c) { return c == C_KW || c == C_TYPE ? RGB(207, 142, 109) : c == C_STR ? RGB(106, 171, 115) : c == C_NUM ? RGB(42, 172, 184) : c == C_COM ? RGB(122, 126, 133) : RGB(188, 190, 196); }
+static COLORREF colOf(int c) { return c == C_KW ? CR_PINK : c == C_TYPE ? CR_MINT : c == C_STR ? CR_YELLOW : c == C_NUM ? CR_VIOLET : c == C_COM ? CR_COM : CR_CODE; }
 static int inList(const wchar_t *w, int n, const wchar_t **L) { for (int i = 0; L[i]; i++) if ((int)wcslen(L[i]) == n && !wcsncmp(L[i], w, n)) return 1; return 0; }
 static void paintRange(int a, int b, int c) {
-    CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_COLOR | CFM_ITALIC | CFM_BOLD; cf.crTextColor = colOf(c); cf.dwEffects = c == C_COM ? CFE_ITALIC : 0;
+    CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_COLOR | CFM_ITALIC | CFM_BOLD; cf.crTextColor = colOf(c); cf.dwEffects = (c == C_COM ? CFE_ITALIC : 0) | (c == C_KW ? CFE_BOLD : 0);
     CHARRANGE cr = {a, b}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&cr); SendMessageW(hEdit, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
 }
 static wchar_t *editTextRE(int *len) {   /* RichEdit 위치와 같은 글자 (\r 하나가 한 칸) */
@@ -430,7 +430,7 @@ static void tomInit(void) {
 static void tomPaint(long a, long b, int c) {
     ITextRange *r = NULL; ITextFont *f = NULL;
     if (FAILED(TDOC->lpVtbl->Range(TDOC, a, b, &r)) || !r) return;
-    if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetForeColor(f, (long)colOf(c)); f->lpVtbl->SetItalic(f, c == C_COM ? tomTrue : tomFalse); f->lpVtbl->Release(f); }
+    if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetForeColor(f, (long)colOf(c)); f->lpVtbl->SetItalic(f, c == C_COM ? tomTrue : tomFalse); f->lpVtbl->SetBold(f, c == C_KW ? tomTrue : tomFalse); f->lpVtbl->Release(f); }
     r->lpVtbl->Release(r);
 }
 /* [la, lb] 줄을 칠함 */
@@ -1117,7 +1117,7 @@ static LRESULT CALLBACK GutProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 POINTL pt; SendMessageW(hEdit, EM_POSFROMCHAR, (WPARAM)&pt, ci); if (pt.y > H) break;
                 wchar_t t[16]; _snwprintf(t, 16, L"%d", i + 1); t[15] = 0;
                 if (i == err) fillRect(dc, 0, pt.y, W, lh, RGB(94, 56, 56));
-                textAt(dc, hFontCode, i == err ? RGB(247, 84, 100) : i == cur ? RGB(161, 163, 171) : RGB(75, 80, 89), 0, pt.y, W - SC(12), lh, t, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+                textAt(dc, hFontCode, i == err ? CR_RED : i == cur ? RGB(161, 163, 171) : RGB(75, 80, 89), 0, pt.y, W - SC(12), lh, t, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
             }
         }
         BitBlt(wdc, 0, 0, W, H, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
