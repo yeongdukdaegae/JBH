@@ -508,7 +508,7 @@ static int mediaKind(const wchar_t *p) {
     for (int i = 0; AUD[i]; i++) if (!_wcsicmp(x, AUD[i])) return 2;
     return 0;
 }
-static struct { wchar_t path[MAX_PATH]; int kind, ok, w, h, open, len, playing; unsigned char *px; unsigned long long bytes; RECT bPlay, bStop, bBar; } MV;
+static struct { wchar_t path[MAX_PATH], err[160]; int kind, ok, w, h, open, len, playing; unsigned char *px; unsigned long long bytes; RECT bPlay, bStop, bBar; } MV;
 static void mediaClose(void) {
     if (MV.open) { mciSendStringW(L"close jbaud", NULL, 0, NULL); MV.open = 0; }
     if (hView) KillTimer(hView, 1);
@@ -540,8 +540,13 @@ static void mediaOpen(const wchar_t *p, int kind) {
     if (kind == 1) MV.ok = imgLoad(p);
     else {
         wchar_t c[MAX_PATH + 64];
-        _snwprintf(c, MAX_PATH + 64, L"open \"%ls\" type mpegvideo alias jbaud", p); c[MAX_PATH + 63] = 0;
-        if (mciSendStringW(c, NULL, 0, NULL)) { _snwprintf(c, MAX_PATH + 64, L"open \"%ls\" alias jbaud", p); c[MAX_PATH + 63] = 0; if (mciSendStringW(c, NULL, 0, NULL)) { MV.ok = 0; goto done; } }
+        static const wchar_t *TYPES[] = {L" type mpegvideo", L" type waveaudio", L"", NULL}; MCIERROR e = 1, e0 = 0;
+        for (int t = 0; TYPES[t] && e; t++) {
+            if (t == 1 && _wcsicmp(wcsrchr(p, L'.'), L".wav")) continue;
+            _snwprintf(c, MAX_PATH + 64, L"open \"%ls\"%ls alias jbaud", p, TYPES[t]); c[MAX_PATH + 63] = 0;
+            e = mciSendStringW(c, NULL, 0, NULL); if (e && !e0) e0 = e;
+        }
+        if (e) { mciGetErrorStringW(e0, MV.err, 160); MV.ok = 0; goto done; }
         MV.open = 1; mciSendStringW(L"set jbaud time format milliseconds", NULL, 0, NULL);
         MV.len = mciInt(L"length"); MV.ok = 1;
     }
@@ -594,7 +599,11 @@ static void viewPaint(HDC dc, int W, int H) {
     int cy = H / 2, bw = W - SC(80); if (bw > SC(520)) bw = SC(520); int bx = (W - bw) / 2;
     _snwprintf(cap, MAX_PATH + 96, L"%ls  ·  %ls", baseName(MV.path), sz); cap[MAX_PATH + 95] = 0;
     textAt(dc, hFontBold, TH.text, 0, cy - SC(86), W, SC(24), cap, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    if (!MV.ok) { textAt(dc, hFontUI, TH.dim, 0, cy - SC(40), W, SC(24), T(S_NOAUDIO), DT_CENTER | DT_VCENTER | DT_SINGLELINE); ZeroMemory(&MV.bPlay, sizeof(RECT) * 3); return; }
+    if (!MV.ok) {
+        textAt(dc, hFontUI, TH.dim, 0, cy - SC(40), W, SC(24), T(S_NOAUDIO), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        if (MV.err[0]) textAt(dc, hFontSmall, TH.dim, SC(20), cy - SC(12), W - SC(40), SC(40), MV.err, DT_CENTER | DT_TOP | DT_WORDBREAK);   /* MCI 가 알려 준 까닭 (소리 장치 없음 등) */
+        ZeroMemory(&MV.bPlay, sizeof(RECT) * 3); return;
+    }
     int pos = MV.open ? mciInt(L"position") : 0; if (MV.len && pos > MV.len) pos = MV.len;
     SetRect(&MV.bBar, bx, cy - SC(12), bx + bw, cy + SC(12));
     roundRect(dc, bx, cy - SC(3), bw, SC(6), SC(3), TH.panel2, TH.panel2);
@@ -1257,7 +1266,8 @@ static LRESULT CALLBACK PathProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         }
         textAt(dc, hFontUI, TH.dim, x, 0, W, H, crumb, DT_LEFT | DT_VCENTER | DT_SINGLELINE); x += textW(dc, hFontUI, crumb) + SC(24);
         wchar_t right[96] = L"";
-        if (CURD >= 0) { CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), col = cr.cpMax - (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0);
+        if (CURD >= 0 && DOCS[CURD].kind) { _snwprintf(right, 96, L"%ls", L"🔒"); }
+        else if (CURD >= 0) { CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), col = cr.cpMax - (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0);
             wchar_t lc[48]; _snwprintf(lc, 48, T(S_LNCOL), ln + 1, col + 1); lc[47] = 0; _snwprintf(right, 96, L"%ls     UTF-8     LF%ls", lc, DOCS[CURD].ro ? L"     🔒" : L""); right[95] = 0; }
         int rw = textW(dc, hFontUI, right);
         textAt(dc, hFontUI, TH.dim, W - SC(14) - rw, 0, rw, H, right, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -1801,7 +1811,7 @@ static void selftestNext(void) {
         for (int want = 1; want <= 2; want++) for (int i = 0; i < NTP; i++) if (mediaKind(TPATHS[i]) == want) {
             int k = openFile(TPATHS[i], 1); MSG mm; DWORD t0 = GetTickCount(); while (GetTickCount() - t0 < 400) { while (PeekMessageW(&mm, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&mm); DispatchMessageW(&mm); } Sleep(20); }
             if (want == 1) logLine(L"[selftest] img %ls ok=%d %dx%d", baseName(TPATHS[i]), MV.ok, MV.w, MV.h);
-            else logLine(L"[selftest] audio %ls ok=%d len=%dms", baseName(TPATHS[i]), MV.ok, MV.len);
+            else logLine(L"[selftest] audio %ls ok=%d len=%dms %ls", baseName(TPATHS[i]), MV.ok, MV.len, MV.err);
             _snwprintf(p, MAX_PATH + 8, L"%ls-%ls.bmp", SELFOUT, want == 1 ? L"img" : L"aud"); p[MAX_PATH + 7] = 0; saveShot(p);
             if (k >= 0) closeDoc(k);
             break;
