@@ -678,7 +678,14 @@ static const char *TPL_RUNBAT =
     "  exit /b 1\r\n"
     ")\r\n"
     "jdh run .\r\n"
-    "if errorlevel 1 pause\r\n";
+    "set JB_CODE=%errorlevel%\r\n"
+    "rem JawBreaker Dev. (JDH_NOPAUSE=1) runs this without a window - only keep the window open when double-clicked\r\n"
+    "if not defined JDH_NOPAUSE (\r\n"
+    "  echo.\r\n"
+    "  echo 실행이 끝났습니다 ^(종료 코드 %JB_CODE%^). 아무 키나 누르면 창을 닫습니다.\r\n"
+    "  pause >nul\r\n"
+    ")\r\n"
+    "exit /b %JB_CODE%\r\n";
 static int cmdNewProject(const char *name) {
     if (isDir(name) || isFile(name)) die("이미 '%s' 이(가) 있습니다", name);
     char *p = fmtdup("%s/lib", name); mkdirs(p); free(p);

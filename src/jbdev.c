@@ -1356,9 +1356,10 @@ static int startChild(const wchar_t *cmdline, const wchar_t *label) {
     /* 자식이 jdh 를 찾도록 PATH 앞에 bin 폴더 · 언어 */
     static wchar_t envPath[32768]; static wchar_t old[30000]; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
     _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);
+    SetEnvironmentVariableW(L"JDH_NOPAUSE", L"1");   /* run.bat 이 끝에 키를 기다리지 않게 (두 번 눌러 연 창에서만 기다림) */
     wchar_t *cl = _wcsdup(cmdline);
     BOOL ok = CreateProcessW(NULL, cl, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, PROJ, &si, &pi);
-    free(cl); SetEnvironmentVariableW(L"PATH", old);
+    free(cl); SetEnvironmentVariableW(L"PATH", old); SetEnvironmentVariableW(L"JDH_NOPAUSE", NULL);
     CloseHandle(wr); if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     if (!ok) { CloseHandle(rd); logLine(T(S_FAILRUN), cmdline); return 0; }
     childJob = CreateJobObjectW(NULL, NULL);
