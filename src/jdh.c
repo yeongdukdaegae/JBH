@@ -6,7 +6,7 @@
  */
 #include "../win/version.h"   /* JDH_VERSION ("0.8.7a" 꼴 · 끝 글자 = 같은 번호의 고친 판) · 설치 프로그램 · exe 버전 정보도 여기서 */
 #define JDH_ENGINE_MAJOR 1
-#define JDH_ENGINE_MINOR 6   /* 이 JDH 와 짝인 엔진 버전 (에디터의 JB_VER) */
+#define JDH_ENGINE_MINOR 7   /* 이 JDH 와 짝인 엔진 버전 (에디터의 JB_VER) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -419,7 +419,7 @@ static const char *HOSTFN[][2] = {
     {"file_size", "files.read"}, {"file_read", "files.read"},
     {"http_request", "network"}, {"http_status", "network"}, {"http_size", "network"}, {"http_read", "network"}, {"http_close", "network"},
     {"ws_open", "network"}, {"ws_state", "network|server"}, {"ws_send", "network|server"}, {"ws_peek", "network|server"}, {"ws_recv", "network|server"}, {"ws_close", "network|server"},   /* | = 둘 중 하나 (서버가 받은 WebSocket 도 같은 함수) */
-    {"srv_listen", "server"}, {"srv_listen_tls", "server"}, {"srv_port", "server"}, {"srv_close", "server"}, {"srv_next", "server"}, {"srv_ws", "server"},
+    {"srv_listen", "server"}, {"srv_listen_tls", "server"}, {"srv_port", "server"}, {"srv_limit", "server"}, {"srv_close", "server"}, {"srv_next", "server"}, {"srv_ws", "server"},
     {"req_info", "server"}, {"req_size", "server"}, {"req_read", "server"}, {"req_respond", "server"},
     {NULL, NULL}
 };

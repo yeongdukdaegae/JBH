@@ -128,6 +128,10 @@ JDH__IMPORT(srv_listen) int jdh_srv_listen(int port, int flags);   /* 포트를 
  *   0 = 실패 (파일 없음 · 비밀번호 틀림 · 개인 키 없음 · 포트를 쓰는 중 · 웹).  받은 요청 · WebSocket 은 jdh_srv_listen 과 같은 함수로 씁니다.
  *   개인 키는 여는 동안 이 사용자의 Windows 키 저장소에 두었다가 서버를 닫을 때 지웁니다 (강제로 끄면 남을 수 있음). */
 JDH__IMPORT(srv_listen_tls) int jdh_srv_listen_tls(int port, int flags, const char *pfx, const char *password);
+/* 디도스 막기 (엔진 1.7): max_bytes = 이 서버의 HTTP 본문 · WebSocket 메시지 최대 바이트 (0 = 기본 16MB · 16MB 까지)
+ *   per_sec = 보낸 곳 (IP) 마다 초당 새 접속 수 · WebSocket 연결마다 초당 틀 수 (0 = 제한 없음)
+ *   넘으면: 본문이 크면 413 · 메시지가 크면 WebSocket 을 1009 로 닫음 · 접속이 잦으면 바로 끊음 · 틀이 잦으면 1008 로 닫음.  1 = 설정함 · 0 = 없는 서버 · 틀린 값 */
+JDH__IMPORT(srv_limit) int jdh_srv_limit(int sid, int max_bytes, int per_sec);
 JDH__IMPORT(srv_port) int jdh_srv_port(int sid);           /* 실제로 연 포트 (port 0 으로 연 경우) · 없으면 0 */
 JDH__IMPORT(srv_close) void jdh_srv_close(int sid);        /* 더는 받지 않음 (이미 받은 요청 · WebSocket 은 그대로 씀) */
 JDH__IMPORT(srv_next) int jdh_srv_next(int sid);           /* 다음 HTTP 요청 번호 · 없으면 0 */

@@ -1497,7 +1497,7 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     y += SC(36);
     { wchar_t h[64]; _snwprintf(h, 64, L"128 MB ~ 8192 MB"); h[63] = 0; dlgLabel(d, M + LW, y, fw, SC(18), h, 1); y += SC(22); }
     dlgLabel(d, M + LW, y, fw, SC(66), T(S_RAM_HINT), 1); y += SC(80);
-    wchar_t v[96]; _snwprintf(v, 96, T(S_VERSION), L"1.6", JDH_VER_W); v[95] = 0;
+    wchar_t v[96]; _snwprintf(v, 96, T(S_VERSION), L"1.7", JDH_VER_W); v[95] = 0;
     dlgLabel(d, M, y + SC(8), W - 2 * M - SC(100), SC(18), v, 1);
     dlgButton(d, IDOK, W - M - SC(88), y, SC(88), SC(30), T(S_CLOSE), BS_J_PRIMARY); y += SC(30) + SC(16);
     dlgFit(d, y); return d;
@@ -1709,7 +1709,7 @@ static LRESULT CALLBACK WelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
           Ellipse(dc, cx - rr, cy - rr, cx + rr, cy + rr); SelectObject(dc, op); DeleteObject(p1);
           HPEN p2 = CreatePen(PS_SOLID, SC(2), TH.accent); op = SelectObject(dc, p2); Arc(dc, cx - rr, cy - rr, cx + rr, cy + rr, cx + rr, cy - rr / 2, cx, cy - rr); SelectObject(dc, op); SelectObject(dc, obr); DeleteObject(p2); }
         textAt(dc, hFontBold, TH.text, SC(64), SC(20), WSIDE, SC(18), L"JawBreaker Dev.", DT_LEFT | DT_SINGLELINE);
-        wchar_t v[48]; _snwprintf(v, 48, L"1.6 · JDH %ls", JDH_VER_W); v[47] = 0; textAt(dc, hFontSmall, TH.dim, SC(64), SC(40), WSIDE, SC(16), v, DT_LEFT | DT_SINGLELINE);
+        wchar_t v[48]; _snwprintf(v, 48, L"1.7 · JDH %ls", JDH_VER_W); v[47] = 0; textAt(dc, hFontSmall, TH.dim, SC(64), SC(40), WSIDE, SC(16), v, DT_LEFT | DT_SINGLELINE);
         roundRect(dc, SC(10), SC(80), WSIDE - SC(20), SC(30), SC(6), TH.accent2, TH.accent2);
         textAt(dc, hFontUI, TH.text, SC(22), SC(80), WSIDE, SC(30), T(S_PROJECTS), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         textAt(dc, hFontIcon, TH.dim, SC(14), H - SC(44), SC(28), SC(28), L"⚙", DT_CENTER | DT_VCENTER | DT_SINGLELINE);

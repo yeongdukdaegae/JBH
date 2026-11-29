@@ -56,6 +56,7 @@ typedef struct {
      *   K_SRV: port · K_REQ: method · url (경로) · headers · req (본문) · addr · 답 (done · rst · rhead · rbody) */
     int srv, ready, taken, done, port, rst, rn; unsigned seq; long long sk; char addr[64]; char *rhead; unsigned char *rbody; void *tls, *cred;   /* tls = 받은 연결의 Tls · cred = 서버의 TCred */
     Msg *oh, *ot; int obytes, wexit, wdead;   /* 서버 WebSocket 의 보낼 큐 — 쓰기 스레드가 MU 없이 보냄 (게임 스레드는 큐에 넣기만) */
+    int limBytes, limRate;   /* K_SRV: jdh_srv_limit — 본문 · 메시지 최대 바이트 (0 = 16MB) · 초당 횟수 (0 = 제한 없음) */
 #ifdef _WIN32
     HINTERNET h, hc;
 #else
@@ -573,8 +574,8 @@ static void *wsWriter(void *a) {
 }
 /* 틀 하나의 나머지를 받음 · 실패 = 끊김 또는 시간 초과 */
 static int wsRead(Io *io, void *b, size_t n) { return ioRecvN(io, b, n); }
-static void srvWsLoop(Conn *c, Io *io) {
-    unsigned char *acc = NULL; int an = 0, cap = 0, pinged = 0, inMsg = 0;
+static void srvWsLoop(Conn *c, Io *io, int limBytes, int limRate) {   /* limBytes: 메시지 최대 · limRate: 초당 틀 수 (0 = 제한 없음) */
+    unsigned char *acc = NULL; int an = 0, cap = 0, pinged = 0, inMsg = 0, nsec = 0; time_t sec = 0;
     for (;;) {
         unsigned char h[2];
         int k = ioRecv(io, h, 1);
@@ -583,6 +584,10 @@ static void srvWsLoop(Conn *c, Io *io) {
             break;
         }
         pinged = 0;
+        if (limRate > 0) {   /* 초당 틀 수를 넘으면 1008 (정책 위반) 으로 닫음 */
+            time_t now = time(NULL); if (now != sec) { sec = now; nsec = 0; }
+            if (++nsec > limRate) { pthread_mutex_lock(&MU); outPush(c, 8, "\x03\xf0", 2, 1); pthread_mutex_unlock(&MU); break; }
+        }
         if (!wsRead(io, h + 1, 1)) break;
         int op = h[0] & 15, fin = h[0] & 0x80, masked = h[1] & 0x80; unsigned long long len = h[1] & 127;
         if (h[0] & 0x70) break;                                  /* RSV (확장 없음) */
@@ -594,7 +599,9 @@ static void srvWsLoop(Conn *c, Io *io) {
         if (len == 126) { unsigned char e[2]; if (!wsRead(io, e, 2)) break; len = (unsigned long long)e[0] << 8 | e[1]; }
         else if (len == 127) { unsigned char e[8]; if (!wsRead(io, e, 8)) break; len = 0; for (int i = 0; i < 8; i++) len = len << 8 | e[i]; }
         unsigned char mk[4]; if (!wsRead(io, mk, 4)) break;
-        if (len > NET_CAP || (op < 8 && (unsigned long long)an + len > NET_CAP)) break;
+        if (len > (unsigned long long)limBytes || (op < 8 && (unsigned long long)an + len > (unsigned long long)limBytes)) {   /* 너무 큼: 1009 로 닫음 */
+            pthread_mutex_lock(&MU); outPush(c, 8, "\x03\xf1", 2, 1); pthread_mutex_unlock(&MU); break;
+        }
         unsigned char *p = malloc(len ? (size_t)len : 1); if (!p) break;
         if (len && !wsRead(io, p, (size_t)len)) { free(p); break; }
         for (unsigned long long i = 0; i < len; i++) p[i] ^= mk[i & 3];
@@ -609,6 +616,20 @@ static void srvWsLoop(Conn *c, Io *io) {
 }
 /* 받은 접속 스레드 수 (머리 · 본문을 받는 중 포함) · 받는 중 · 답을 기다리는 본문의 합 — MU */
 static int ACTIVE; static long long REQMEM;
+/* jdh_srv_limit 의 초당 횟수: 서버 · 보낸 곳 (IP) 마다 이번 초에 받은 접속 수 — MU · 칸이 모자라면 가장 오래된 것을 씀 */
+typedef struct { int sid; unsigned ip; time_t sec; int n; } Rate;
+static Rate RT[1024];
+static int rateHit(int sid, unsigned ip, int lim) {   /* 1 = 넘음 */
+    time_t now = time(NULL); unsigned h = (ip * 2654435761u) ^ (unsigned)sid; Rate *best = NULL;
+    for (int i = 0; i < 8; i++) {
+        Rate *r = &RT[(h + (unsigned)i) % 1024];
+        if (r->sid == sid && r->ip == ip) { if (r->sec != now) { r->sec = now; r->n = 0; } return ++r->n > lim; }
+        if (!best || r->sec < best->sec) best = r;
+    }
+    best->sid = sid; best->ip = ip; best->sec = now; best->n = 1; return 1 > lim;
+}
+static int srvLimBytes(int sid) { Conn *sv = slotOf(sid, K_SRV); return sv && sv->limBytes > 0 ? sv->limBytes : NET_CAP; }   /* MU */
+static int srvLimRate(int sid) { Conn *sv = slotOf(sid, K_SRV); return sv ? sv->limRate : 0; }   /* MU */
 typedef struct { sk_t s; int sid; char addr[64]; TCred *cr; } Acc;
 /* 남은 시간 (마감까지) 을 받기 시간 제한으로 — 0 이하면 마감 지남 */
 static int dlLeft(sk_t s, time_t dl) { long left = (long)(dl - time(NULL)); if (left <= 0) return 0; skTimeout(s, (int)(left * 1000)); return 1; }
@@ -706,7 +727,8 @@ static void *connBody(Acc x) {
         WArg wa = {c, io}; pthread_t wt; int wok = ok && pthread_create(&wt, NULL, wsWriter, &wa) == 0;
         pthread_mutex_lock(&MU); c->wstate = wok ? 1 : 2; c->ready = 1; if (!wok) c->wdead = 1; pthread_mutex_unlock(&MU);
         if (wok) {
-            srvWsLoop(c, io);
+            pthread_mutex_lock(&MU); int lb = srvLimBytes(x.sid), lr = srvLimRate(x.sid); pthread_mutex_unlock(&MU);
+            srvWsLoop(c, io, lb, lr);
             pthread_mutex_lock(&MU); c->wexit = 1; pthread_cond_broadcast(&WCV); pthread_mutex_unlock(&MU);
             pthread_join(wt, NULL);   /* 남은 것 (close 답 등) 을 보내고 끝남 · 막혀도 SO_SNDTIMEO 까지 */
         }
@@ -723,7 +745,8 @@ static void *connBody(Acc x) {
     long long want = hdrLength(hd);
     if (want == -2) { free(hd); free(buf); srvBye(io, 400, "bad Content-Length"); return NULL; }
     if (want < 0) want = 0;
-    if (want > NET_CAP) { free(hd); free(buf); srvBye(io, 413, "body too large"); return NULL; }
+    pthread_mutex_lock(&MU); int limB = srvLimBytes(x.sid); pthread_mutex_unlock(&MU);
+    if (want > limB) { free(hd); free(buf); srvBye(io, 413, "body too large"); return NULL; }   /* jdh_srv_limit 의 최대 바이트 (없으면 16MB) */
     /* 본문을 받기 전에: 자리가 있는지 · 본문 메모리 예산 (REQ_BUDGET) 을 먼저 잡음 */
     pthread_mutex_lock(&MU);
     int room = slotOf(x.sid, K_SRV) && slotCount(1) < NET_ACC && REQMEM + want <= REQ_BUDGET;
@@ -773,8 +796,9 @@ static void *srvThread(void *a) {
         pthread_mutex_lock(&MU); int stop = sv->released; pthread_mutex_unlock(&MU);
         if (k == SK_BAD) { if (stop) break; skSleep(20); continue; }
         if (stop) { skClose(k); break; }
-        pthread_mutex_lock(&MU); int full = ACTIVE >= NET_PEND; if (!full) ACTIVE++; pthread_mutex_unlock(&MU);
-        if (full) { shutdown(k, 2); skClose(k); continue; }   /* 접속이 너무 많음 — 스레드 · 메모리를 쓰기 전에 닫음 */
+        unsigned ipv = ntohl(ad.sin_addr.s_addr);
+        pthread_mutex_lock(&MU); int lr = sv->limRate, over = lr > 0 && rateHit(sid, ipv, lr), full = over || ACTIVE >= NET_PEND; if (!full) ACTIVE++; pthread_mutex_unlock(&MU);
+        if (full) { shutdown(k, 2); skClose(k); continue; }   /* 접속이 너무 많음 (전체 · 또는 이 IP 의 초당 횟수) — 스레드 · 메모리를 쓰기 전에 닫음 */
         Acc *x = malloc(sizeof *x); x->s = k; x->sid = sid;
         pthread_mutex_lock(&MU); x->cr = sv->cred; if (x->cr) x->cr->ref++; pthread_mutex_unlock(&MU);
         const unsigned char *ip = (const unsigned char *)&ad.sin_addr; snprintf(x->addr, sizeof x->addr, "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], (unsigned)ntohs(ad.sin_port));
@@ -833,6 +857,13 @@ int jdh_srv_listen_tls(int port, int flags, const char *pfx, const char *passwor
 #else
     (void)port; (void)flags; (void)pfx; (void)password; return 0;   /* 시험용 빌드에는 TLS 가 없음 */
 #endif
+}
+/* 디도스 막기 (라이브러리 코드에서 설정): max_bytes = HTTP 본문 · WebSocket 메시지 최대 바이트 (0 = 기본 16MB · 1 ~ 16MB)
+ *   per_sec = 보낸 곳 (IP) 마다 초당 새 접속 수 · WebSocket 연결마다 초당 틀 수 (0 = 제한 없음) — 넘으면 접속은 바로 끊고 WebSocket 은 1008 로 닫음 */
+int jdh_srv_limit(int sid, int max_bytes, int per_sec) {
+    if (max_bytes < 0 || max_bytes > NET_CAP || per_sec < 0) return 0;
+    pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); if (c) { c->limBytes = max_bytes; c->limRate = per_sec; } pthread_mutex_unlock(&MU);
+    return c != NULL;
 }
 int jdh_srv_port(int sid) { pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); int r = c ? c->port : 0; pthread_mutex_unlock(&MU); return r; }
 void jdh_srv_close(int sid) {
