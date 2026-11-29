@@ -181,6 +181,7 @@
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
 //   C 側: #include "jdh.h"  JB_EXPORT int add(int a, int b) { return a + b; }   → var int call n = m.add(1, 2);
 //   型別: int · bool (bit) · double (float) · const char * (string) · void — 執行 · 匯出時 jdh 一起編譯
+//   Use cs "lib/X.cs" call k;   C# 的 [JbExport] public static 方法 (int · bool · double · string) — 僅 EXE · 需要 .NET SDK
 //
 // ── 儲存 JSON ──────────────────────────
 //   jaw.setJson("id", 值);           把值以 id 存起來 (當時的副本) — 數字 · 字串 · 矩陣 · 串列 · compound

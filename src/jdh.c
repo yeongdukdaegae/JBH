@@ -870,7 +870,8 @@ static void copyFile(const char *from, const char *to) { size_t n; unsigned char
  *   id = "src_" + 경로 (글자 · 숫자 말고는 _) — 에디터 · 실행기의 srcId 와 같게 ---------- */
 static char **SRCMAP; static int NSRCMAP;   /* build html: 프로젝트 경로 "lib/<id>.jbx" → 실제로 구운 파일 */
 static char *srcId(const char *path) { char *id = fmtdup("src_%s", path); for (char *q = id + 4; *q; q++) if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') || (*q >= '0' && *q <= '9'))) *q = '_'; return id; }
-typedef struct { char *id, *path, *jbx; } SrcLib;
+typedef struct { char *id, *path, *jbx; int cs; } SrcLib;
+static char **CSDLL; static int NCSDLL;   /* C# 하위 언어: 실행 파일 옆에 둘 DLL */
 static char *cStrip(const char *t) {   /* 주석 · 글자 상수를 빈칸으로 (줄 수는 그대로) */
     char *o = xdup(t); size_t n = strlen(o);
     for (size_t i = 0; i < n; i++) {
@@ -895,7 +896,8 @@ static const char *cType(char *t, int ret) {
     if (ret && !strcmp(t, "void")) return "";
     return NULL;
 }
-static SrcLib *srcLibs(const char *pd, int *count) {
+static void csBuild(const char *pd, SrcLib *S);
+static SrcLib *srcLibs(const char *pd, int *count, int allowCs) {
     SrcLib *v = NULL; int n = 0;
     PList pl = { NULL, 0 }; projScan(pd, "", &pl);
     for (int i = 0; i < pl.n; i++) {
@@ -904,21 +906,24 @@ static SrcLib *srcLibs(const char *pd, int *count) {
         for (char *q = tx; (q = strstr(q, "se")); q++) {
             if (q == tx || (q[-1] != 'U' && q[-1] != 'u') || (q - 1 > tx && (isalnum((unsigned char)q[-2]) || q[-2] == '_'))) continue;
             char *r = q + 2; if (!isspace((unsigned char)*r)) continue; while (isspace((unsigned char)*r)) r++;
-            int cpp = !strncmp(r, "cpp", 3) && isspace((unsigned char)r[3]), c = *r == 'c' && isspace((unsigned char)r[1]);
-            if (!cpp && !c) continue;
-            r += cpp ? 3 : 1; while (isspace((unsigned char)*r)) r++;
+            int cpp = !strncmp(r, "cpp", 3) && isspace((unsigned char)r[3]), c = *r == 'c' && isspace((unsigned char)r[1]), cs = !strncmp(r, "cs", 2) && isspace((unsigned char)r[2]);
+            if (!cpp && !c && !cs) continue;
+            r += cpp ? 3 : cs ? 2 : 1; while (isspace((unsigned char)*r)) r++;
             if (*r != '"') continue; char *e = strchr(r + 1, '"'); if (!e) continue;
             char *path = xalloc(e - r); memcpy(path, r + 1, e - r - 1); path[e - r - 1] = 0;
             char *pp = path; while (pp[0] == '.' && pp[1] == '/') pp += 2;
             int dup = 0; for (int k = 0; k < n; k++) if (!strcmp(v[k].path, pp)) dup = 1;
             if (dup || !okRelPath(pp)) { free(path); continue; }
-            if (cpp != endsWith(pp, ".cpp") || (!cpp && !endsWith(pp, ".c"))) die("%s: Use %s 에는 %s 파일을 적습니다 (받은 것: \"%s\")", pl.path[i], cpp ? "cpp" : "c", cpp ? ".cpp" : ".c", pp);
-            v = realloc(v, sizeof(SrcLib) * (n + 1)); v[n].path = xdup(pp); v[n].id = srcId(pp); v[n].jbx = NULL; n++; free(path);
+            if (cs) { if (!endsWith(pp, ".cs")) die("%s: Use cs 에는 .cs 파일을 적습니다 (받은 것: \"%s\")", pl.path[i], pp);
+                      if (!allowCs) die("%s: Use cs (C# 하위 언어) 는 EXE 에서만 씁니다 — HTML · APK 로는 내보낼 수 없습니다 (웹에서는 C# 을 백엔드로: sdk/bridge/JdhBridge.cs)", pl.path[i]); }
+            else if (cpp != endsWith(pp, ".cpp") || (!cpp && !endsWith(pp, ".c"))) die("%s: Use %s 에는 %s 파일을 적습니다 (받은 것: \"%s\")", pl.path[i], cpp ? "cpp" : "c", cpp ? ".cpp" : ".c", pp);
+            v = realloc(v, sizeof(SrcLib) * (n + 1)); v[n].path = xdup(pp); v[n].id = srcId(pp); v[n].jbx = NULL; v[n].cs = cs; n++; free(path);
         }
         free(tx);
     }
     for (int k = 0; k < n; k++) {
         SrcLib *S = &v[k];
+        if (S->cs) { csBuild(pd, S); continue; }
         char *src = fmtdup("%s/%s", pd, S->path); struct stat st;
         if (stat(src, &st) || !S_ISREG(st.st_mode)) die("Use %s \"%s\": 프로젝트에 그 파일이 없습니다", endsWith(S->path, ".cpp") ? "cpp" : "c", S->path);
         char *dir = fmtdup("%s/build/jdh/src/%s", pd, S->id), *out = fmtdup("%s.jbx", dir), *kp = fmtdup("%s.key", dir);
@@ -987,6 +992,122 @@ static SrcLib *srcLibs(const char *pd, int *count) {
     }
     *count = n; return v;
 }
+/* C# 하위 언어 (EXE 만): Use cs "lib/X.cs" call al;  — [JbExport] 를 붙인 정적 메서드를 jdh 가 읽어
+ *   ① UnmanagedCallersOnly 받침 (JbExports.g.cs) 을 만들어 .NET NativeAOT 로 네이티브 DLL (<id>.dll) 을 만들고
+ *   ② 그 DLL 을 불러 부르는 jb_wrap.c 와 jdl.json 을 .jbx (wasm 없음 · "lang": "cs") 로 묶음 → EXE 는 다른 라이브러리와 같은 길 · DLL 은 실행 파일 옆에
+ *   형식: int · bool · double · string · void (C# 쪽) */
+static const char *csType(char *t, int ret) {
+    squash(t);
+    if (!strcmp(t, "int") || !strcmp(t, "Int32") || !strcmp(t, "System.Int32")) return "int";
+    if (!strcmp(t, "double") || !strcmp(t, "Double")) return "float";
+    if (!strcmp(t, "bool") || !strcmp(t, "Boolean")) return "bit";
+    if (!strcmp(t, "string") || !strcmp(t, "String")) return "string";
+    if (ret && !strcmp(t, "void")) return "";
+    return NULL;
+}
+static void jbxPack(const char *out, const char **names, const char **datas, int n) {   /* "JBLX" · 개수 · (이름 · 내용)… */
+    FILE *f = fopen(out, "wb"); if (!f) die("파일을 쓸 수 없습니다: %s", out);
+    fwrite("JBLX", 1, 4, f); put32(f, (uint32_t)n);
+    for (int i = 0; i < n; i++) { put32(f, (uint32_t)strlen(names[i])); fputs(names[i], f); put32(f, (uint32_t)strlen(datas[i])); fputs(datas[i], f); }
+    fclose(f);
+}
+static void csBuild(const char *pd, SrcLib *S) {
+    char *src = fmtdup("%s/%s", pd, S->path); struct stat st;
+    if (stat(src, &st) || !S_ISREG(st.st_mode)) die("Use cs \"%s\": 프로젝트에 그 파일이 없습니다", S->path);
+    char *dir = fmtdup("%s/build/jdh/src/%s", pd, S->id), *out = fmtdup("%s.jbx", dir), *kp = fmtdup("%s.key", dir), *dll = fmtdup("%s/out/%s.dll", dir, S->id);
+    char *key = fmtdup("jdh %s cs\n%s %lld %lld\n", JDH_VERSION, S->path, (long long)st.st_size, (long long)st.st_mtime);
+    S->jbx = out; CSDLL = realloc(CSDLL, sizeof(char*) * (NCSDLL + 1)); CSDLL[NCSDLL++] = dll;
+    size_t kl = 0; unsigned char *kb = isFile(kp) && isFile(out) && isFile(dll) ? readAll(kp, &kl) : NULL;
+    if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) { free(kb); return; }
+    free(kb);
+    size_t sl; char *raw = (char *)readAll(src, &sl), *t = cStrip(raw);
+    const char *base = strrchr(S->path, '/') ? strrchr(S->path, '/') + 1 : S->path;
+    char ns[256] = ""; { char *q = strstr(t, "namespace "); if (q) { q += 10; while (isspace((unsigned char)*q)) q++; size_t k = 0; while (k < sizeof ns - 1 && (isalnum((unsigned char)q[k]) || q[k] == '_' || q[k] == '.')) { ns[k] = q[k]; k++; } ns[k] = 0; } }
+    char *shim = fmtdup("// jdh 가 만든 파일 — %s 의 [JbExport] 메서드를 네이티브로 내보내는 받침\nusing System;\nusing System.Runtime.InteropServices;\n"
+        "[AttributeUsage(AttributeTargets.Method)] public sealed class JbExportAttribute : Attribute { }\n"
+        "static unsafe class __JbExports {\n    static IntPtr __s, __e;\n"
+        "    static IntPtr __keep(string s) { if (__s != IntPtr.Zero) Marshal.FreeCoTaskMem(__s); __s = Marshal.StringToCoTaskMemUTF8(s ?? \"\"); return __s; }\n"
+        "    static void __err(Exception x) { if (__e != IntPtr.Zero) Marshal.FreeCoTaskMem(__e); __e = Marshal.StringToCoTaskMemUTF8(x.GetType().Name + \": \" + x.Message); }\n"
+        "    [UnmanagedCallersOnly(EntryPoint = \"jbcs__err\")] static IntPtr jbcs__err() { var e = __e; __e = IntPtr.Zero; return e; }   // 마지막 예외 (C 가 읽고 그 줄 오류로)\n", S->path);
+    char *wrap = fmtdup("/* jdh 가 만든 파일 — %s.dll (C# NativeAOT) 의 함수를 엔진에 잇는 곳 */\n#include \"jdh.h\"\n#ifdef _WIN32\n#include <windows.h>\n#include <string.h>\n"
+        "static HMODULE M; static const char *(*E_)(void);\n"
+        "static void *fn(const char *n) {\n    if (!M) { char p[MAX_PATH + 64]; DWORD k = GetModuleFileNameA(NULL, p, MAX_PATH); while (k && p[k - 1] != '\\\\' && p[k - 1] != '/') k--; p[k] = 0; strcat(p, \"%s.dll\");\n"
+        "        M = LoadLibraryA(p); if (!M) { jdh_error(\"C# DLL (%s.dll) 을 실행 파일 옆에서 찾지 못했습니다\"); return 0; } E_ = (const char *(*)(void))GetProcAddress(M, \"jbcs__err\"); }\n"
+        "    void *f = (void *)GetProcAddress(M, n); if (!f) jdh_error(\"C# DLL 에 함수가 없습니다\"); return f;\n}\n"
+        "static void chk(void) { const char *e = E_ ? E_() : 0; if (e) jdh_error(e); }\n#define JBCS_OK 1\n#else\nstatic void *fn(const char *n) { (void)n; jdh_error(\"C# 하위 언어 (Use cs) 는 Windows EXE 에서만 됩니다\"); return 0; }\nstatic void chk(void) { }\n#define JBCS_OK 0\n#endif\n", S->id, S->id, S->id);
+    char *cmds = xdup(""); int nf = 0;
+    for (char *q = t; (q = strstr(q, "[JbExport]")); q += 10) {
+        int line = 1; for (char *z = t; z < q; z++) if (*z == '\n') line++;
+        char cls[128] = ""; for (char *z = t; (z = strstr(z, "class ")) && z < q; z += 6) { if (z > t && (isalnum((unsigned char)z[-1]) || z[-1] == '_')) continue; char *w = z + 6; while (isspace((unsigned char)*w)) w++; size_t k = 0; while (k < sizeof cls - 1 && (isalnum((unsigned char)w[k]) || w[k] == '_')) { cls[k] = w[k]; k++; } cls[k] = 0; }
+        if (!*cls) die("%s:%d  [JbExport] 메서드는 클래스 안에 있어야 합니다", S->path, line);
+        char *lp = strchr(q, '('), *rp = lp ? strchr(lp, ')') : NULL;
+        if (!lp || !rp) die("%s:%d  [JbExport] 뒤에는 public static 메서드가 와야 합니다", S->path, line);
+        char head[512]; size_t hl = lp - (q + 10); if (hl >= sizeof head) hl = sizeof head - 1; memcpy(head, q + 10, hl); head[hl] = 0;
+        for (char *z = head; (z = strchr(z, '[')); ) { char *e = strchr(z, ']'); if (!e) break; memset(z, ' ', e - z + 1); }   /* 다른 특성 [ ] 는 지움 */
+        char *ne = head + strlen(head); while (ne > head && isspace((unsigned char)ne[-1])) ne--; *ne = 0;
+        char *nb = ne; while (nb > head && (isalnum((unsigned char)nb[-1]) || nb[-1] == '_')) nb--;
+        char name[128]; snprintf(name, sizeof name, "%s", nb); *nb = 0;
+        if (!strstr(head, "static")) die("%s:%d  [JbExport] '%s' 은(는) static 메서드여야 합니다", S->path, line, name);
+        char rt[256]; snprintf(rt, sizeof rt, "%s", head);
+        for (const char *kw[] = {"public", "internal", "static", "private", "unsafe", NULL}, **w = kw; *w; w++) for (char *z; (z = strstr(rt, *w)); ) memset(z, ' ', strlen(*w));
+        char rtc[256]; snprintf(rtc, sizeof rtc, "%s", rt); squash(rtc);
+        const char *jr = csType(rt, 1);
+        if (!jr || !okName(name)) die("%s:%d  '%s' 의 돌려주는 형식 '%s' 은(는) 쓸 수 없습니다 (int · bool · double · string · void)", S->path, line, name, rtc);
+        char ps[1024]; size_t pn = rp - lp - 1; if (pn >= sizeof ps) die("%s:%d  '%s' 의 인자가 너무 깁니다", S->path, line, name); memcpy(ps, lp + 1, pn); ps[pn] = 0;
+        char pchk[1024]; snprintf(pchk, sizeof pchk, "%s", ps); squash(pchk);
+        char *jp = xdup(""), *sp = xdup(""), *sc = xdup(""), *cp = xdup(""), *cc = xdup(""), *cw = xdup(""); int np = 0;
+        if (*pchk) for (char *tok = strtok(ps, ","); tok; tok = strtok(NULL, ",")) {
+            char pt[256]; snprintf(pt, sizeof pt, "%s", tok); squash(pt);
+            char *pe = pt + strlen(pt), *pb = pe; while (pb > pt && (isalnum((unsigned char)pb[-1]) || pb[-1] == '_')) pb--;
+            char ty[256]; snprintf(ty, sizeof ty, "%s", pt); if (pb > pt) ty[pb - pt] = 0;
+            char tyc[256]; snprintf(tyc, sizeof tyc, "%s", ty); squash(tyc);
+            const char *jt = csType(ty, 0);
+            if (!jt) die("%s:%d  '%s' 의 %d번째 인자 형식 '%s' 은(는) 쓸 수 없습니다 (int · bool · double · string)", S->path, line, name, np + 1, tyc);
+            if (np >= 8) die("%s:%d  '%s' 의 인자는 8개까지입니다", S->path, line, name);
+            const char *sty = !strcmp(jt, "float") ? "double" : !strcmp(jt, "string") ? "IntPtr" : "int";
+            const char *cty = !strcmp(jt, "float") ? "double" : !strcmp(jt, "string") ? "const char *" : "int";
+            jp = catf(jp, "%s\"%s\"", np ? "," : "", jt);
+            sp = catf(sp, "%s%s a%d", np ? ", " : "", sty, np);
+            sc = catf(sc, "%s%s", np ? ", " : "", !strcmp(jt, "string") ? fmtdup("Marshal.PtrToStringUTF8(a%d) ?? \"\"", np) : !strcmp(jt, "bit") ? fmtdup("a%d != 0", np) : fmtdup("a%d", np));
+            cp = catf(cp, "%s%s a%d", np ? ", " : "", cty, np); cc = catf(cc, "%sa%d", np ? ", " : "", np); cw = catf(cw, "%s%s", np ? ", " : "", cty);
+            np++;
+        }
+        char full[512]; snprintf(full, sizeof full, "global::%s%s%s.%s", ns, *ns ? "." : "", cls, name);
+        const char *sret = !strcmp(jr, "float") ? "double" : !strcmp(jr, "string") ? "IntPtr" : !*jr ? "void" : "int";
+        const char *conv = !strcmp(jr, "string") ? "__keep(%s)" : !strcmp(jr, "bit") ? "(%s ? 1 : 0)" : "%s";
+        char callx[700]; snprintf(callx, sizeof callx, "%s(%s)", full, sc); char retx[900]; snprintf(retx, sizeof retx, conv, callx);
+        shim = catf(shim, "    [UnmanagedCallersOnly(EntryPoint = \"jbcs_%s\")] static %s jbcs_%s(%s) { try { %s%s; } catch (Exception x) { __err(x); %s } }\n",
+            name, sret, name, sp, *jr ? "return " : "", *jr ? retx : callx, *jr ? (!strcmp(jr, "string") ? "return IntPtr.Zero;" : !strcmp(jr, "float") ? "return 0.0;" : "return 0;") : "");
+        const char *cr = !strcmp(jr, "float") ? "double" : !strcmp(jr, "string") ? "const char *" : !*jr ? "void" : "int";
+        if (*jr) wrap = catf(wrap, "JDH_FUNCTION(%s, %s, %s) { static %s (*f)(%s); if (!f) f = (%s (*)(%s))fn(\"jbcs_%s\"); %s r = f(%s); chk(); return r%s; }\n",
+            cr, name, np ? cp : "void", cr, np ? cw : "void", cr, np ? cw : "void", name, cr, cc, !strcmp(jr, "string") ? " ? r : \"\"" : "");
+        else wrap = catf(wrap, "JDH_COMMAND(%s, %s) { static void (*f)(%s); if (!f) f = (void (*)(%s))fn(\"jbcs_%s\"); f(%s); chk(); }\n", name, np ? cp : "void", np ? cw : "void", np ? cw : "void", name, cc);
+        cmds = catf(cmds, "%s\"%s\":{\"params\":[%s]%s%s%s}", nf ? "," : "", name, jp, *jr ? ",\"returns\":\"" : "", jr, *jr ? "\"" : "");
+        nf++; free(jp); free(sp); free(sc); free(cp); free(cc); free(cw);
+    }
+    if (!nf) die("%s: [JbExport] 를 붙인 메서드가 없습니다 — Jawbreaker 에서 부를 public static 메서드 앞에 [JbExport] 를 붙이세요", S->path);
+    shim = catf(shim, "}\n");
+    mkdirs(dir);
+    char *csproj = fmtdup("<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n    <OutputType>Library</OutputType>\n    <PublishAot>true</PublishAot>\n    <NativeLib>Shared</NativeLib>\n"
+        "    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>\n    <InvariantGlobalization>true</InvariantGlobalization>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <Nullable>disable</Nullable>\n    <AssemblyName>%s</AssemblyName>\n    <RuntimeIdentifier>win-x64</RuntimeIdentifier>\n  </PropertyGroup>\n</Project>\n", S->id);
+    char *p1 = fmtdup("%s/%s.csproj", dir, S->id), *p2 = fmtdup("%s/%s", dir, base), *p3 = fmtdup("%s/JbExports.g.cs", dir);
+    writeAll(p1, csproj, strlen(csproj)); writeAll(p2, raw, sl); writeAll(p3, shim, strlen(shim));
+    printf("  %s → C# 메서드 %d개를 NativeAOT 로 컴파일합니다 (처음에는 몇 분 걸릴 수 있습니다)…\n", S->path, nf);
+    if (run("dotnet --version >NUL 2>&1") && run("dotnet --version > /dev/null 2>&1")) die("C# 하위 언어 (Use cs) 를 쓰려면 .NET SDK 8 이상이 필요합니다 — https://dot.net 에서 설치하십시오");
+    char *cmd = fmtdup("dotnet publish \"%s\" -c Release -r win-x64 -o \"%s/out\" --nologo -v q", p1, dir);
+    remove(dll);
+    if (run(cmd) || !isFile(dll)) die("%s 을(를) NativeAOT 로 컴파일하지 못했습니다 (위 메시지를 확인하세요 · Visual Studio 의 C++ 도구가 필요합니다)", S->path);
+    char *man = fmtdup("{\"jdl\":1,\"id\":\"%s\",\"version\":\"0\",\"lang\":\"cs\",\"permissions\":[],\"requires\":{\"engine\":\">=1.8\"},\"commands\":{%s},\"native\":[\"native/jb_wrap.c\"]}", S->id, cmds);
+    const char *nm[2] = {"jdl.json", "native/jb_wrap.c"}, *dt[2] = {man, wrap};
+    jbxPack(out, nm, dt, 2);
+    writeAll(kp, key, strlen(key));
+    free(raw); free(t); free(shim); free(wrap); free(cmds); free(csproj); free(p1); free(p2); free(p3); free(cmd); free(man);
+}
+static void csCopyDlls(const char *exeOut) {   /* C# DLL 을 실행 파일 옆에 */
+    char *d = xdup(exeOut); char *s = strrchr(d, '/'), *b = strrchr(d, '\\'); if (b > s) s = b; if (s) *s = 0; else { free(d); d = xdup("."); }
+    for (int i = 0; i < NCSDLL; i++) { const char *bn = strrchr(CSDLL[i], '/') ? strrchr(CSDLL[i], '/') + 1 : CSDLL[i]; char *to = fmtdup("%s/%s", d, bn); copyFile(CSDLL[i], to); printf("  C# DLL: %s\n", to); free(to); }
+    free(d);
+}
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
     char *home = homeDir(), *sdk = sdkDir();
@@ -1000,7 +1121,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     /* 1. 라이브러리 풀기 · 잇는 표 만들기 */
     int nj; char **jbx = jbxFind(pd, &nj);
     for (int li = 0; li < nj; li++) { char *full = fmtdup("%s/%s", pd, jbx[li]); free(jbx[li]); jbx[li] = full; }
-    { int ns; SrcLib *sl = srcLibs(pd, &ns);   /* C · C++ 하위 언어 → 구운 .jbx 도 같이 */
+    { int ns; SrcLib *sl = srcLibs(pd, &ns, 1);   /* C · C++ · C# 하위 언어 → 구운 .jbx 도 같이 */
       for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
     char *key = NULL;
     if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) 가 같으면 */
@@ -1012,6 +1133,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
             char *out = outArg ? xdup(outArg) : fmtdup("%s/%s.exe", pd, projName(pd));
             remove(out); copyFile(base, out); appendPayload(out, pd);
             printf("✔ 실행기는 그대로 · 프로젝트 파일만 새로 붙였습니다: %s\n", out);
+            csCopyDlls(out);
             free(kb); free(kp); return 0;
         }
         free(kb); free(kp);
@@ -1026,7 +1148,8 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
         char *mt = xalloc(me->len + 1); memcpy(mt, me->data, me->len); mt[me->len] = 0;
         const char *err; int line; JV *j = jparse(mt, &err, &line); if (!j) die("%s 의 선언을 읽을 수 없습니다 — %s", jbx[li], err);
         const char *id = jgets(j, "id"); if (!id) die("%s 의 선언에 id 가 없습니다", jbx[li]);
-        if (!we) die("%s 에 컴파일된 구현(lib.wasm)이 없습니다 — jdh lib build 로 다시 구워 주세요", jbx[li]);
+        int isCs = jgets(j, "lang") && !strcmp(jgets(j, "lang"), "cs");   /* C# 하위 언어: wasm 없음 (EXE 만) */
+        if (!we && !isCs) die("%s 에 컴파일된 구현(lib.wasm)이 없습니다 — jdh lib build 로 다시 구워 주세요", jbx[li]);
         int hasInit = 0, hasFrame = 0, hasStop = 0;
         if (we) { int nx; WExp *ex = wasmExports(we->data, we->len, &nx);
             if (hostCheck(jget(j, "permissions"), exeHostMsg, jbx[li])) die("라이브러리 '%s' 가 선언하지 않은 권한의 기능을 씁니다 — jdh lib build 로 다시 구워 주세요", id);
@@ -1136,6 +1259,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     appendPayload(out, pd);
     size_t total; unsigned char *b = readAll(out, &total); free(b);
     printf("✔ 만들었습니다: %s (%.1f MB)\n", out, total / 1048576.0);
+    csCopyDlls(out);
     return 0;
 }
 /* jdh run [프로젝트] — main 을 실행 (프로젝트의 run.bat 이 부름)
@@ -1254,7 +1378,7 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
     /* 파일들 */
     PList pl = { NULL, 0 }; projScan(pd, "", &pl);
     Sb grant = {0}, net = {0}; int nj; char **jl = jbxFind(pd, &nj);
-    { int ns; SrcLib *sl = srcLibs(pd, &ns);   /* C · C++ 하위 언어: 구운 것을 lib/<id>.jbx 자리로 (웹이 같은 스레드의 wasm 으로 돌림) */
+    { int ns; SrcLib *sl = srcLibs(pd, &ns, 0);   /* C · C++ 하위 언어: 구운 것을 lib/<id>.jbx 자리로 (웹이 같은 스레드의 wasm 으로 돌림) */
       for (int k = 0; k < ns; k++) {
           unsigned char *raw; size_t rl; JV *j = jbxManifest(sl[k].jbx, &raw, &rl); (void)j;
           char *rel = fmtdup("lib/%s.jbx", sl[k].id), *dst = fmtdup("%s/build/jdh/src/%s.jbx", pd, sl[k].id); (void)dst;

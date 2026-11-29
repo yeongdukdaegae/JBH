@@ -1112,6 +1112,7 @@ static Module *loadLib(const char *id, const char *fromFile, int fromLine) {
         if (strncmp(f, "lib/", 4) || L < 9 || strcmp(f + L - 4, ".jbl")) continue;
         if (!strcmp(scanLibId(&P.files[i]), id) && np < 16) paths[np++] = f;
     }
+    if (!np && !strncmp(id, "src_", 4) && strlen(id) > 7 && !strcmp(id + strlen(id) - 3, "_cs")) jb_fail(fromFile, fromLine, "C# 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build exe) 로 실행하면 같이 컴파일합니다 (.NET SDK 필요)");
     if (!np && !strncmp(id, "src_", 4)) jb_fail(fromFile, fromLine, "C · C++ 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build) 로 실행하면 같이 컴파일합니다");
         if (!np) jb_fail(fromFile, fromLine, "라이브러리 id '%s' 을(를) 찾을 수 없습니다 (lib/ 폴더의 .jbl 파일 맨 위에 'Lib id %s;' 가 있어야 합니다)", id, id);
     if (np > 1) { char b[1024] = ""; for (int q = 0; q < np; q++) { if (q) strcat(b, ", "); strncat(b, paths[q], 200); } jb_fail(fromFile, fromLine, "라이브러리 id '%s' 이(가) 여러 파일에 중복되었습니다: %s", id, b); }

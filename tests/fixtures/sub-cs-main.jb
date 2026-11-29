@@ -1,0 +1,8 @@
+Use jawbreaker call jaw;
+Use cs "lib/Calc.cs" call c;
+
+run{
+    var int call a = c.Add(2, 40);
+    print("cs a=" + a + " h=" + c.Half(5) + " s=" + c.Hello("한글") + " o=" + c.Odd(3));
+    var int call z = c.Boom(7);
+}

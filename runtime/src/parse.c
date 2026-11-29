@@ -478,9 +478,8 @@ static Node *useStmt(void) {
     const char *libId = lib->v;
     if ((!strcmp(lib->v, "c") || !strcmp(lib->v, "cpp") || !strcmp(lib->v, "cs")) && T()->t == T_STR) {
         Tok *ps = &S->toks[S->p++]; const char *x = ps->v; size_t L = strlen(x);
-        if (!strcmp(lib->v, "cs")) E("Use cs (C# 하위 언어) 는 아직 없습니다 — EXE 에서만 쓰게 될 기능입니다");
-        int cpp = !strcmp(lib->v, "cpp");
-        if (cpp ? !(L > 4 && !strcmp(x + L - 4, ".cpp")) : !(L > 2 && !strcmp(x + L - 2, ".c"))) E("Use %s 에는 %s 파일을 적습니다 (받은 것: \"%s\")", lib->v, cpp ? ".cpp" : ".c", x);
+        int cpp = !strcmp(lib->v, "cpp"), cs = !strcmp(lib->v, "cs");
+        if (cs ? !(L > 3 && !strcmp(x + L - 3, ".cs")) : cpp ? !(L > 4 && !strcmp(x + L - 4, ".cpp")) : !(L > 2 && !strcmp(x + L - 2, ".c"))) E("Use %s 에는 %s 파일을 적습니다 (받은 것: \"%s\")", lib->v, cs ? ".cs" : cpp ? ".cpp" : ".c", x);
         libId = srcLibId(x);
     }
     if (!isKw("call")) E("'call' 이(가) 필요합니다 (예: Use %s call 이름)", lib->v);

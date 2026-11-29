@@ -181,6 +181,7 @@
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
 //   C 側: #include "jdh.h"  JB_EXPORT int add(int a, int b) { return a + b; }   → var int call n = m.add(1, 2);
 //   型: int · bool (bit) · double (float) · const char * (string) · void — 実行 · 書き出し時に jdh が一緒にコンパイル
+//   Use cs "lib/X.cs" call k;   C# の [JbExport] public static メソッド (int · bool · double · string) — EXE のみ · .NET SDK が必要
 //
 // ── JSON の保存 ────────────────────────
 //   jaw.setJson("id", 値);           値を id で保持 (その時点のコピー) — 数値 · 文字列 · 行列 · リスト · compound

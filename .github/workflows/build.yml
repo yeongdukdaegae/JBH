@@ -295,6 +295,14 @@ jobs:
           $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
           if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ jaw.spawn (EXE)'; $bad++ }
           if (-not ($out | Where-Object { "$_".Contains("백엔드 'p': 일부러 실패") })) { Write-Host '✖ 백엔드 오류'; $bad++ }
+          # C# 하위 언어 (Use cs · EXE 만 · .NET NativeAOT DLL — 러너의 .NET SDK · VS C++ 도구)
+          dotnet --version
+          dist\bin\jdh.exe new project CsGame; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\sub-Calc.cs CsGame\lib\Calc.cs; Copy-Item tests\fixtures\sub-cs-main.jb CsGame\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run CsGame < NUL 2>&1"; $out
+          if (-not ($out | Where-Object { "$_" -eq 'cs a=42 h=2.5 s=cs 한글 2 o=1' })) { Write-Host '✖ Use cs (C# · EXE)'; $bad++ }
+          if (-not ($out | Where-Object { "$_".Contains('InvalidOperationException: 일부러 7') })) { Write-Host '✖ C# 예외 → 그 줄 오류'; $bad++ }
+          if (-not (Test-Path CsGame\build\jdh\run\src_lib_Calc_cs.dll)) { Write-Host '✖ C# DLL 이 실행 파일 옆에 없음'; $bad++ }
           if ($bad) { exit 1 }
       - name: data 형식 시험 (넣기 · 꺼내기 · 안 맞으면 건너뜀 — 웹 시험과 같은 main.jb · 같은 줄)
         shell: pwsh

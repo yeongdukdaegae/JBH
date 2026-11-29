@@ -180,7 +180,7 @@ await pg.evaluate(()=>{delete files['lib/Lists.jbx'];});
  ok(A.title===null,'own C · C++: no trust window');
  ok(L.includes('a=42 h=1.5 t=x#2 o=1 vs=55 r=ababab')&&L.some(x=>x.includes('hello from C')),'Use c · Use cpp: same lines as the EXE');
  await pg.evaluate(()=>{delete files['lib/src_lib_m_c.jbx'];delete files['lib/src_lib_v_cpp.jbx'];});
- for(const [body,want] of [['Use c "lib/m.c" call m;\nrun{ print(m.add(1, 2)); }','C · C++ 소스가 컴파일되지 않았습니다'],['Use c "lib/m.cpp" call m;\nrun{ }','Use c 에는 .c 파일을 적습니다'],['Use cs "lib/X.cs" call m;\nrun{ }','Use cs (C# 하위 언어) 는 아직 없습니다']]){
+ for(const [body,want] of [['Use c "lib/m.c" call m;\nrun{ print(m.add(1, 2)); }','C · C++ 소스가 컴파일되지 않았습니다'],['Use c "lib/m.cpp" call m;\nrun{ }','Use c 에는 .c 파일을 적습니다'],['Use cs "lib/X.cs" call m;\nrun{ }','Use cs (C# 하위 언어) 는 EXE 에서만 씁니다']]){
    L=await run('Use jawbreaker call jaw;\n'+body+'\n',300);
    ok(L.some(x=>x.includes(want)),'sub-language error: '+want);
  }

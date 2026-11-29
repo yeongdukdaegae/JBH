@@ -652,7 +652,7 @@ function parse(toks,file,kind){
     // C · C++ 하위 언어 (엔진 1.8): Use c "lib/x.c" call al;  → 라이브러리 id = srcId(경로) — jdh · 실행기와 같게
     if((lib.v==='c'||lib.v==='cpp'||lib.v==='cs')&&toks[p]&&toks[p].t==='str'){
       const x=toks[p++].v;
-      if(lib.v==='cs')throw E('Use cs (C# 하위 언어) 는 아직 없습니다 — EXE 에서만 쓰게 될 기능입니다');
+      if(lib.v==='cs')throw E('Use cs (C# 하위 언어) 는 EXE 에서만 씁니다 — 웹 · HTML · APK 에서는 C# 을 백엔드로 (jaw.connect · sdk/bridge/JdhBridge.cs)');
       if(lib.v==='cpp'?!/.\.cpp$/.test(x):!/.\.c$/.test(x))throw E(`Use ${lib.v} 에는 ${lib.v==='cpp'?'.cpp':'.c'} 파일을 적습니다 (받은 것: "${x}")`);
       id=srcId(x);
     }
