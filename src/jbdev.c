@@ -459,6 +459,7 @@ static void colorLines(int la, int lb) {
     COLORING = 1;
     DWORD em = (DWORD)SendMessageW(hEdit, EM_SETEVENTMASK, 0, 0);
     long fz = 0; CHARRANGE sel; POINT sp;
+    int ro = (GetWindowLongPtrW(hEdit, GWL_STYLE) & ES_READONLY) != 0; if (ro && TDOC) SendMessageW(hEdit, EM_SETREADONLY, FALSE, 0);   /* 읽기 전용이면 TOM 이 서식을 바꾸지 않음 → 칠하는 동안만 풂 */
     if (TDOC) { TDOC->lpVtbl->Undo(TDOC, tomSuspend, NULL); TDOC->lpVtbl->Freeze(TDOC, &fz); }
     else { SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&sel); SendMessageW(hEdit, EM_GETSCROLLPOS, 0, (LPARAM)&sp); SendMessageW(hEdit, WM_SETREDRAW, FALSE, 0); }
     #define PAINT(x, y, c) (TDOC ? tomPaint(ca + (x), ca + (y), (c)) : paintRange(ca + (x), ca + (y), (c)))
@@ -476,7 +477,7 @@ static void colorLines(int la, int lb) {
         i++;
     }
     #undef PAINT
-    if (TDOC) { TDOC->lpVtbl->Unfreeze(TDOC, &fz); TDOC->lpVtbl->Undo(TDOC, tomResume, NULL); }
+    if (TDOC) { TDOC->lpVtbl->Unfreeze(TDOC, &fz); TDOC->lpVtbl->Undo(TDOC, tomResume, NULL); if (ro) SendMessageW(hEdit, EM_SETREADONLY, TRUE, 0); }
     else { SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&sel); SendMessageW(hEdit, EM_SETSCROLLPOS, 0, (LPARAM)&sp); SendMessageW(hEdit, WM_SETREDRAW, TRUE, 0); InvalidateRect(hEdit, NULL, FALSE); }
     SendMessageW(hEdit, EM_SETEVENTMASK, 0, em);
     COLORING = 0; free(w);
