@@ -7081,11 +7081,23 @@ ta.addEventListener('keydown',e=>{
   }
   if(acKey(e))return;
   if(e.key==='Tab'){e.preventDefault();ins('    ');}
-  else if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey){
+  else if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey){   // 자동 들여쓰기: 윗줄을 따라감 · '{' 로 끝나면 한 단계 더 · '{|}' 사이면 세 줄로 벌림
     const s=ta.selectionStart,v=ta.value,ls=v.lastIndexOf('\n',s-1)+1;
-    const line=v.slice(ls,s),ind=line.match(/^\s*/)[0];
-    const extra=/\{\s*$/.test(line)?'    ':'';
-    e.preventDefault();ins('\n'+ind+extra);
+    const line=v.slice(ls,s),ind=line.match(/^[ \t]*/)[0];
+    const open=/\{\s*$/.test(line),extra=open?'    ':'';
+    e.preventDefault();
+    if(open&&ta.selectionEnd===s&&/^[ \t]*\}/.test(v.slice(s))){
+      const rest=v.slice(s).match(/^[ \t]*/)[0].length;   // '}' 앞의 빈칸은 지우고 다시 맞춤
+      ta.setSelectionRange(s,s+rest);ins('\n'+ind+extra+'\n'+ind);
+      const c=s+1+ind.length+extra.length;ta.setSelectionRange(c,c);
+    }else ins('\n'+ind+extra);
+  }
+  else if(e.key==='}'&&!e.isComposing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&ta.selectionStart===ta.selectionEnd){   // 줄 첫머리의 '}' 는 한 단계 내어씀
+    const s=ta.selectionStart,v=ta.value,ls=v.lastIndexOf('\n',s-1)+1,before=v.slice(ls,s);
+    if(before.length&&/^[ \t]+$/.test(before)){
+      const cut=before.endsWith('\t')?1:Math.min(4,before.length-before.trimEnd().length);
+      e.preventDefault();ta.setSelectionRange(s-cut,s);ins('}');
+    }
   }
 });
 function ins(t){

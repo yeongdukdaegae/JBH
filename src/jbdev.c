@@ -1922,7 +1922,13 @@ static void selftestNext(void) {
           int ln = (int)SendMessageW(hEdit, EM_LINEFROMCHAR, (WPARAM)-1, 0); wchar_t lt[128] = L""; *(WORD *)lt = 120; int n = (int)SendMessageW(hEdit, EM_GETLINE, ln, (LPARAM)lt); if (n > 0 && n < 128) lt[n] = 0; else lt[0] = 0;
           for (wchar_t *q = lt; *q; q++) if (*q == L'\r' || *q == L'\n') *q = 0;
           logLine(L"[selftest] ac accept line=%ls open=%d", lt, acOpen()); }
-        acClose(); { GETTEXTLENGTHEX gl = {GTL_NUMCHARS, 1200}; (void)gl; } SetWindowTextW(hEdit, DOCS[CURD].text ? DOCS[CURD].text : L""); recolor(); DOCS[CURD].dirty = 0;
+        acClose(); SetWindowTextW(hEdit, L""); stPump(50);
+        { const wchar_t *keys = L"run{\rif [x]{\rprint(1);\r}\r}\rloop{}";   /* 자동 들여쓰기: Enter 는 WM_KEYDOWN (VK_RETURN) 으로 */
+          for (const wchar_t *k = keys; *k; k++) { if (*k == L'\r') { acClose(); PostMessageW(hEdit, WM_KEYDOWN, VK_RETURN, 1); } else PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(30); }
+          acClose(); PostMessageW(hEdit, WM_KEYDOWN, VK_LEFT, 1); stPump(30); PostMessageW(hEdit, WM_KEYDOWN, VK_RETURN, 1); stPump(30); PostMessageW(hEdit, WM_CHAR, L'x', 1); stPump(60); acClose();
+          int L2; wchar_t *w = editTextRE(&L2); for (wchar_t *q = w; *q; q++) if (*q == L'\r') *q = L'|';
+          logLine(L"[selftest] indent %ls", w); free(w); }
+        SetWindowTextW(hEdit, DOCS[CURD].text ? DOCS[CURD].text : L""); recolor(); DOCS[CURD].dirty = 0;
         /* 설명서 */
         if (NDOC) { int k = openFile(DOCP[0], 1); logLine(L"[selftest] doc %ls lines=%d ro=%d", baseName(DOCP[0]), (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0), k >= 0 ? DOCS[k].ro : -1); }
         logLine(L"[selftest] tabs=%d", NDOCS);
@@ -2151,6 +2157,43 @@ static void wheelScroll(HWND h, int horiz, int delta, int hw) {
     else SendMessageW(h, EM_LINESCROLL, 0, (LPARAM)-n);
     if (h == hEdit && hGut) InvalidateRect(hGut, NULL, FALSE);
 }
+/* 자동 들여쓰기 (웹 판과 같음): Enter = 윗줄의 들여쓰기를 따라감 · '{' 로 끝나면 빈칸 4개 더 · '{|}' 사이면 세 줄로 벌리고 가운데에 커서
+ *   줄 첫머리 (앞이 빈칸뿐) 에서 '}' 를 치면 빈칸 4개 (또는 탭 하나) 를 지움 · 모두 되돌리기 (Ctrl+Z) 로 한 번에 되돌림 */
+static wchar_t *lineBefore(int *ls, int *pos) {   /* 커서가 있는 줄의 처음부터 커서까지 */
+    CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); if (cr.cpMin != cr.cpMax) return NULL;
+    int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax); *ls = (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0); *pos = cr.cpMax;
+    int n = *pos - *ls; if (n < 0 || n > 4000) return NULL;
+    wchar_t *t = malloc((n + 1) * sizeof(wchar_t)); TEXTRANGEW tr = {{*ls, *pos}, t}; int got = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); t[got > 0 ? got : 0] = 0; return t;
+}
+static int autoIndentEnter(void) {
+    if (CURD < 0 || DOCS[CURD].ro || DOCS[CURD].kind) return 0;
+    int ls, pos; wchar_t *t = lineBefore(&ls, &pos); if (!t) return 0;
+    int ni = 0; while (t[ni] == L' ' || t[ni] == L'\t') ni++;
+    int e = (int)wcslen(t); while (e > 0 && (t[e - 1] == L' ' || t[e - 1] == L'\t')) e--;
+    int open = e > 0 && t[e - 1] == L'{';
+    wchar_t after[64] = L""; { TEXTRANGEW tr = {{pos, pos + 63}, after}; int g = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); after[g > 0 ? g : 0] = 0; }
+    int sp = 0; while (after[sp] == L' ' || after[sp] == L'\t') sp++;
+    int closeNext = open && after[sp] == L'}';
+    wchar_t *ins = malloc((2 * ni + 16) * sizeof(wchar_t)); int o = 0;
+    ins[o++] = L'\r'; for (int i = 0; i < ni; i++) ins[o++] = t[i]; if (open) for (int i = 0; i < 4; i++) ins[o++] = L' ';
+    int caret = o;
+    if (closeNext) { ins[o++] = L'\r'; for (int i = 0; i < ni; i++) ins[o++] = t[i]; }
+    ins[o] = 0;
+    if (closeNext && sp) { CHARRANGE r = {pos, pos + sp}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&r); }   /* '}' 앞 빈칸은 지우고 다시 맞춤 */
+    SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)ins);
+    if (closeNext) { CHARRANGE c = {pos + caret, pos + caret}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c); }
+    SendMessageW(hEdit, EM_SCROLLCARET, 0, 0);
+    free(ins); free(t); return 1;
+}
+static int autoDedent(void) {
+    if (CURD < 0 || DOCS[CURD].ro || DOCS[CURD].kind) return 0;
+    int ls, pos; wchar_t *t = lineBefore(&ls, &pos); if (!t) return 0;
+    int n = (int)wcslen(t), ok = n > 0; for (int i = 0; i < n; i++) if (t[i] != L' ' && t[i] != L'\t') ok = 0;
+    int cut = 0; if (ok) { if (t[n - 1] == L'\t') cut = 1; else while (cut < 4 && cut < n && t[n - 1 - cut] == L' ') cut++; }
+    free(t); if (!ok || !cut) return 0;
+    CHARRANGE r = {pos - cut, pos}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&r); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"}");
+    acClose(); return 1;
+}
 /* 메시지 하나 처리 (메인 루프 · 시험의 키 입력이 같은 길을 탐) */
 static void handleMsg(MSG *m) {
     if (hFind && IsDialogMessageW(hFind, m)) return;
@@ -2174,8 +2217,10 @@ static void handleMsg(MSG *m) {
         if (m->wParam == VK_F3 && frWhat[0]) { findNext(GetKeyState(VK_SHIFT) < 0 ? 0 : FR_DOWN); return; }
         if (ctrl && m->wParam == VK_TAB && NDOCS > 1) { int nx = (CURD + (GetKeyState(VK_SHIFT) < 0 ? NDOCS - 1 : 1)) % NDOCS; docStash(); docShow(nx); return; }
         if (m->wParam == VK_TAB && m->hwnd == hEdit && !ctrl) { SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"    "); return; }   /* 탭 = 빈칸 4개 */
+        if (m->wParam == VK_RETURN && m->hwnd == hEdit && !ctrl && GetKeyState(VK_SHIFT) >= 0 && autoIndentEnter()) return;   /* 자동 들여쓰기 */
     }
-    if (m->message == WM_CHAR && m->hwnd == hEdit && m->wParam == L' ' && GetKeyState(VK_CONTROL) < 0) return;   /* Ctrl+Space 의 빈칸은 넣지 않음 */
+    if (m->message == WM_CHAR && m->hwnd == hEdit && m->wParam == L' ' && GetKeyState(VK_CONTROL) < 0) return;
+    if (m->message == WM_CHAR && m->hwnd == hEdit && m->wParam == L'}' && autoDedent()) return;   /* 줄 첫머리의 '}' 는 한 단계 내어씀 */   /* Ctrl+Space 의 빈칸은 넣지 않음 */
     if (m->message == WM_KEYDOWN && m->hwnd == hEdit && ((GetKeyState(VK_CONTROL) < 0 && m->wParam == 'V') || (GetKeyState(VK_SHIFT) < 0 && m->wParam == VK_INSERT))) { SendMessageW(hEdit, EM_PASTESPECIAL, CF_UNICODETEXT, 0); return; }   /* 붙여 넣기는 글자만 */
     if ((m->message == WM_LBUTTONDOWN || m->message == WM_MOUSEWHEEL) && m->hwnd != hAc) acClose();
     if ((m->message == WM_MOUSEWHEEL || m->message == WM_MOUSEHWHEEL) && (m->hwnd == hEdit || m->hwnd == hLog) && !(GET_KEYSTATE_WPARAM(m->wParam) & MK_CONTROL)) {
