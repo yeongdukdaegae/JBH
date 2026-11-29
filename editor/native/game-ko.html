@@ -865,6 +865,8 @@ const fileBytes=t=>/^data:[^;,]*;base64,/.test(t)?dataUrlToBytes(t):new TextEnco
 const bytesFile=(name,b)=>{const t=utf8Of(b);return t!==null?t:bytesToDataUrl(name,b);};
 // jaw.overWriteFile 로 쓸 수 없는 프로젝트 경로 (코드 · 프로젝트 파일 · 사용자 라이브러리) — 실행기 run.c 와 같음
 const noWritePath=p=>!p||p.startsWith('ext/')||/\.(jb|jbl|jbs|jbx)$/i.test(p);
+// 사용자 라이브러리 파일 (lib/ 의 .jbx · 예전 자리 ext/) — 코드 · 라이브러리가 읽지 못함
+const jbxPathP=p=>!p||p.startsWith('ext/')||/\.jbx$/i.test(p);
 function toData(v){
   if(isData(v))return dataShare(v.bytes);
   if(typeof v==='number'){const b=new Uint8Array(8);new DataView(b.buffer).setFloat64(0,v,false);return {bytes:b};}
@@ -2030,11 +2032,11 @@ function jbxRead(d,path){
   for(const q of perms)if(!JBX_PERMS.has(q))throw bad(`알 수 없는 권한입니다: ${q}`);
   return{id:man.id,version:String(man.version||''),path,cmds,vals,perms,requires:(man.requires&&man.requires.libs)||[],wasm:ent['lib.wasm'].slice(),native:Object.keys(ent).some(k=>k.startsWith('native/')),docs:Object.keys(ent).filter(k=>k.startsWith('doc/')).map(k=>({name:k.slice(4),text:td.decode(ent[k])}))};
 }
-// 프로젝트의 ext/*.jbx → Map(id → 라이브러리)
+// 프로젝트의 lib/*.jbx (예전 자리 ext/*.jbx 도) → Map(id → 라이브러리)
 function jbxScan(files){
   const reg=new Map();
   for(const f of Object.keys(files).sort()){
-    if(!/^ext\/[^/]+\.jbx$/i.test(f))continue;
+    if(!/^(lib|ext)\/[^/]+\.jbx$/i.test(f))continue;
     let c=JBX_CACHE.get(f);
     if(!c||c.src!==files[f]){c={src:files[f],lib:jbxRead(files[f],f)};JBX_CACHE.set(f,c);}
     if(reg.has(c.lib.id))throw new JBError(`라이브러리 id '${c.lib.id}' 이(가) 여러 파일에 중복되었습니다: ${reg.get(c.lib.id).path}, ${f}`,1,f);
@@ -2219,11 +2221,11 @@ const JBX_HOST={log:'',error:'',draw_clear:'draw',draw_layer:'draw',draw_rect:'d
   http_request:'network',http_status:'network',http_size:'network',http_read:'network',http_close:'network',
   ws_open:'network',ws_state:'network|server',ws_send:'network|server',ws_peek:'network|server',ws_recv:'network|server',ws_close:'network|server',
   srv_listen:'server',srv_listen_tls:'server',srv_port:'server',srv_limit:'server',srv_close:'server',srv_next:'server',srv_ws:'server',req_info:'server',req_size:'server',req_read:'server',req_respond:'server'};
-// "files.read": 이 프로젝트의 파일 → 바이트 (ext/ 는 빼고 · 그림 · 소리 · 글꼴은 data: 주소를 풂)
+// "files.read": 이 프로젝트의 파일 → 바이트 (사용자 라이브러리 .jbx 는 빼고 · 그림 · 소리 · 글꼴은 data: 주소를 풂)
 function jbxFiles(files){
   const m=new Map(),bin=/\.(png|jpe?g|gif|webp|bmp|wav|mp3|ogg|m4a|ttf|otf)$/i,te=new TextEncoder();
   for(const [p,v] of Object.entries(files||{})){
-    if(/^ext\//.test(p)||typeof v!=='string')continue;
+    if(jbxPathP(p)||typeof v!=='string')continue;
     const d=bin.test(p)&&/^data:[^;,]*;base64,(.*)$/.exec(v);
     if(d){const b=atob(d[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);m.set(p,u);}
     else m.set(p,te.encode(v));
@@ -3622,14 +3624,14 @@ async function execProgram(prog,io,ctl){
           return;
         }
         case 'copyFileData':{   // jaw.copyFileData("경로") as ("data 변수") — 프로젝트 파일의 바이트를 data 변수로 (이번 실행에서 쓴 것도)
-          const raw=String(ev(c.args[0],env)),path=resolveTaskPath(raw,c.file),t=path&&!path.startsWith('ext/')?(jsonOut.has(path)?jsonOut.get(path):prog.files[path]):undefined;
+          const raw=String(ev(c.args[0],env)),path=resolveTaskPath(raw,c.file),t=path&&!jbxPathP(path)?(jsonOut.has(path)?jsonOut.get(path):prog.files[path]):undefined;
           if(typeof t!=='string')throw rt(`프로젝트에 '${path||raw}' 파일이 없습니다`,c.args[0]);
           slotOf(c.asInfo,c.asName,env,c).v={bytes:fileBytes(t)};return;
         }
         case 'overWriteFile':{   // jaw.overWriteFile(값, "경로") — 값의 바이트로 프로젝트 파일을 덮어씀 (genJson 과 같은 곳)
           const b=bytesOf(ev(c.args[0],env)),raw=String(ev(c.args[1],env));
           const path=resolveTaskPath(raw,c.file);
-          if(noWritePath(path))throw rt(`overWriteFile 로 쓸 수 없는 경로입니다 — 코드 (.jb · .jbl) · project.jbs · ext/ 는 안 됨 (받은 값: "${raw}")`,c.args[1]);
+          if(noWritePath(path))throw rt(`overWriteFile 로 쓸 수 없는 경로입니다 — 코드 (.jb · .jbl) · project.jbs · 라이브러리 (.jbx) 는 안 됨 (받은 값: "${raw}")`,c.args[1]);
           const t=bytesFile(path,b);jsonOut.set(path,t);if(io.writeFile)io.writeFile(path,t);
           io.sys&&io.sys(`💾 ${path} ← ${b.length} B`);
           return;

@@ -65,14 +65,14 @@ ok(await pg.evaluate(()=>document.querySelectorAll('iframe[sandbox]').length)===
 // export html
 await pg.evaluate(t=>{files['main.jb']=t;},fs.readFileSync(ROOT+'/tests/fixtures/dev-main.jb','utf8'));
 const html=await pg.evaluate(()=>gameHtml(readProject(files),'main.jb'));
-fs.mkdirSync(ROOT+'/tests/out',{recursive:true});fs.writeFileSync(ROOT+'/tests/out/game.html',html);ok(html.includes('JBEXT')&&html.includes('ext/Counter.jbx'),'exported HTML carries the runner and the library ('+html.length+' chars)');
+fs.mkdirSync(ROOT+'/tests/out',{recursive:true});fs.writeFileSync(ROOT+'/tests/out/game.html',html);ok(html.includes('JBEXT')&&html.includes('ext/Counter.jbx'),'exported HTML carries the runner and the library (old ext/ place still works · '+html.length+' chars)');
 const g=await ctx.newPage();const gl=[];g.on('console',m=>gl.push(m.text()));g.on('pageerror',e=>gl.push('PAGEERR '+e.message));
 await g.goto('file://'+ROOT+'/tests/out/game.html');await g.waitForTimeout(2000);
 console.log('  game console:',gl.join(' || ').slice(0,400));
 ok(gl.some(x=>x.includes('total=7 name=hello')),'exported game runs the library');
 
 // ---- 엔진 기능 (그리기 · 오브젝트 · 파일) — tests/libs/Probe · 실행기(EXE) 와 같은 결과여야 함 (CI 의 EXE 시험과 같은 main.jb) ----
-await pg.evaluate(a=>{files['ext/Probe.jbx']=bytesToDataUrl('Probe.jbx',new Uint8Array(a[0]));files['data.txt']=a[1];},[[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Probe.jbx')],fs.readFileSync(ROOT+'/tests/fixtures/probe-data.txt','utf8')]);
+await pg.evaluate(a=>{files['lib/Probe.jbx']=bytesToDataUrl('Probe.jbx',new Uint8Array(a[0]));files['data.txt']=a[1];},[[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Probe.jbx')],fs.readFileSync(ROOT+'/tests/fixtures/probe-data.txt','utf8')]);
 const PROBE=fs.readFileSync(ROOT+'/tests/fixtures/probe-main.jb','utf8');
 A=await runAsk(PROBE,'신뢰 · 파일 읽기 허락',1500);L=A.L;
 ok(/화면에 그리기/.test(A.msg)&&/오브젝트 읽기/.test(A.msg)&&/오브젝트 바꾸기/.test(A.msg)&&/파일 읽기/.test(A.msg),'trust window lists the permissions');console.log(L.map(x=>'    | '+x).join('\n'));
@@ -90,42 +90,42 @@ ok(colors.r>500&&colors.g>500&&colors.b>100,'draw layer is painted (red '+colors
  const miss=EXPECT.filter(e=>!gl2.some(x=>x.startsWith(e)));console.log('  exported probe:',miss.length?'missing '+miss.join(' | ')+' || '+gl2.join(' || ').slice(0,300):'all lines');
  ok(!miss.length,'exported HTML gives the same results (files.read grant carried)');await g2.close();}
 // 허락하지 않으면 파일이 없는 것처럼
-await pg.evaluate(async()=>{const h=await jbxHash(files['ext/Probe.jbx']);jbxTrustSet(h,{id:'Probe',version:'0.1.0',files:0});});
+await pg.evaluate(async()=>{const h=await jbxHash(files['lib/Probe.jbx']);jbxTrustSet(h,{id:'Probe',version:'0.1.0',files:0});});
 L=await run('Use jawbreaker call jaw;\nUse Probe call p;\nrun{\n    p.readf("data.txt");\n    jaw.wait(200);\n    print("nogrant size=%p.fsize%");\n}\n',800);
 ok(L.some(x=>x.includes('nogrant size=-1')),'files.read without permission from the user: no files');
 // 없는 오브젝트에 쓰기 → 그 줄에서 멈춤
 L=await run('Use jawbreaker call jaw;\nUse DisPlayer call dis;\nUse Probe call p;\nrun{\n    dis.setupObject();\n    p.move("ghost", [1, 2]);\n    jaw.wait(300);\n}\n',800);console.log('  write missing:',L.slice(-1)[0]);
 ok(L.some(x=>/main\.jb:6/.test(x)&&/ghost/.test(x)),'writing a missing object stops at the calling line');
 // 권한 없이 엔진 기능을 쓰는 라이브러리 (jdh 가 굽지 않는 것을 손으로 만든 것) → 불러오지 않음
-await pg.evaluate(a=>{delete files['ext/Probe.jbx'];files['ext/NoPerm.jbx']=bytesToDataUrl('NoPerm.jbx',new Uint8Array(a));},[...fs.readFileSync(ROOT+'/tests/fixtures/dev-NoPerm.jbx')]);
+await pg.evaluate(a=>{delete files['lib/Probe.jbx'];files['lib/NoPerm.jbx']=bytesToDataUrl('NoPerm.jbx',new Uint8Array(a));},[...fs.readFileSync(ROOT+'/tests/fixtures/dev-NoPerm.jbx')]);
 L=(await runAsk('Use jawbreaker call jaw;\nUse NoPerm call q;\nrun{\n    q.peek("x");\n    jaw.wait(300);\n}\n','신뢰하고 쓰기',800)).L;console.log('  no permission:',L.slice(-1)[0]);
 ok(L.some(x=>/objects\.read/.test(x)&&/NoPerm/.test(x)),'host function without the declared permission is refused');
-await pg.evaluate(()=>{delete files['ext/NoPerm.jbx'];delete files['data.txt'];});
+await pg.evaluate(()=>{delete files['lib/NoPerm.jbx'];delete files['data.txt'];});
 
 // ---- 불러오기 · 설명서 · 자동완성 ----
-await pg.evaluate(()=>{localStorage.removeItem('jawbreaker.jbx.trust');delete files['ext/Probe.jbx'];document.querySelector('#log').replaceChildren();});
+await pg.evaluate(()=>{localStorage.removeItem('jawbreaker.jbx.trust');delete files['lib/Probe.jbx'];document.querySelector('#log').replaceChildren();});
 ok(await pg.evaluate(()=>!!document.getElementById('m-importlib')),'menu has "라이브러리 불러오기 (.jbx)"');
 await pg.setInputFiles('#jbxin',{name:'Probe-0.1.0.jbx',mimeType:'application/octet-stream',buffer:fs.readFileSync(ROOT+'/tests/fixtures/dev-Probe.jbx')});
 await pg.waitForTimeout(500);
 let T=await pg.evaluate(()=>document.getElementById('modal').hidden?null:document.getElementById('m-title').textContent);
 ok(T==='라이브러리를 신뢰하겠습니까?','import → trust window');
 await pg.locator('#m-btns button',{hasText:'취소'}).first().click();await pg.waitForTimeout(300);
-ok(await pg.evaluate(()=>!files['ext/Probe.jbx']),'cancel → not added');
+ok(await pg.evaluate(()=>!files['lib/Probe.jbx']),'cancel → not added');
 await pg.setInputFiles('#jbxin',{name:'Probe-0.1.0.jbx',mimeType:'application/octet-stream',buffer:fs.readFileSync(ROOT+'/tests/fixtures/dev-Probe.jbx')});
 await pg.waitForTimeout(500);await pg.locator('#m-btns button',{hasText:'파일 읽기는 막음'}).first().click();await pg.waitForTimeout(300);
-ok(await pg.evaluate(()=>!!files['ext/Probe.jbx']),'trust → added as ext/Probe.jbx (file name from the id)');
+ok(await pg.evaluate(()=>!!files['lib/Probe.jbx']),'trust → added as lib/Probe.jbx (file name from the id)');
 console.log('  log:',(await logs()).slice(-1)[0]);
 // 프로젝트에 파일로 넣어도 (불러오기 · 끌어 놓기) 같은 창
-await pg.evaluate(()=>{delete files['ext/Probe.jbx'];});
+await pg.evaluate(()=>{delete files['lib/Probe.jbx'];});
 const imp=pg.evaluate(async a=>{await handleImport([new File([new Uint8Array(a)],'Probe.jbx')],'project');},[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Probe.jbx')]);
 await pg.waitForTimeout(500);
 T=await pg.evaluate(()=>document.getElementById('modal').hidden?null:document.getElementById('m-title').textContent);
 ok(T===null,'same file already trusted → not asked again');await imp;
-ok(await pg.evaluate(()=>!!files['ext/Probe.jbx']),'import as a file → ext/Probe.jbx');
-// 설명서: ext/Probe.jbx 를 열면 읽기 전용 설명
-const doc=await pg.evaluate(()=>{openFile('ext/Probe.jbx');return {v:ta.value,ro:ta.readOnly,img:!document.getElementById('imgview').hidden};});
+ok(await pg.evaluate(()=>!!files['lib/Probe.jbx']),'import as a file → lib/Probe.jbx');
+// 설명서: lib/Probe.jbx 를 열면 읽기 전용 설명
+const doc=await pg.evaluate(()=>{openFile('lib/Probe.jbx');return {v:ta.value,ro:ta.readOnly,img:!document.getElementById('imgview').hidden};});
 console.log(doc.v.split('\n').slice(0,6).map(x=>'    | '+x).join('\n'));
-ok(doc.ro&&!doc.img&&/Probe 0\.1\.0/.test(doc.v)&&/별칭\.move\(string, mat12\);/.test(doc.v)&&/별칭\.px   float/.test(doc.v)&&/objects\.write/.test(doc.v),'opening ext/Probe.jbx shows its documentation (read only)');
+ok(doc.ro&&!doc.img&&/Probe 0\.1\.0/.test(doc.v)&&/별칭\.move\(string, mat12\);/.test(doc.v)&&/별칭\.px   float/.test(doc.v)&&/objects\.write/.test(doc.v),'opening lib/Probe.jbx shows its documentation (read only)');
 // 자동완성
 const ac=await pg.evaluate(()=>{
   const at=src=>{files['main.jb']=src;openFile('main.jb');ta.value=src;ta.selectionStart=ta.selectionEnd=src.length;const r=acCompute();return r?r.items.map(i=>i.label+'|'+(i.detail||'')):[];};
@@ -134,7 +134,7 @@ ok(ac.mem.includes('move|(string, mat12)')&&ac.mem.includes('px|float'),'autocom
 ok(ac.use.some(x=>x.startsWith('Probe|')),'autocomplete: Use → user library');
 ok(ac.str.some(x=>x.startsWith('p.fsize|')),'autocomplete: %alias.value% in strings');
 // ---- 리스트 · 행렬 인자 — tests/libs/Lists · 실행기(EXE) 와 같은 줄 · 같은 오류여야 함 (CI 의 EXE 시험과 같은 main.jb) ----
-await pg.evaluate(a=>{files['ext/Lists.jbx']=bytesToDataUrl('Lists.jbx',new Uint8Array(a));},[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Lists.jbx')]);
+await pg.evaluate(a=>{files['lib/Lists.jbx']=bytesToDataUrl('Lists.jbx',new Uint8Array(a));},[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Lists.jbx')]);
 A=await runAsk(fs.readFileSync(ROOT+'/tests/fixtures/lists-main.jb','utf8'),'신뢰하고 쓰기',1500);L=A.L;console.log(L.map(x=>'    | '+x).join('\n'));
 const LEXPECT=['isum n=3 sum=5 total=5','isum n=0 sum=0','fsum n=3 sum=4 n=3','join n=3:a|bc|한글','bits 10101','pair 7 seven','mix t 1.5 -2 3 9','mat 1 2 3 4 5 6','anymat 3x2 sum=21 last=6','rowmat rows=3 (1,2) (3,4) (5,6)','isum n=20000 sum=200010000'];
 ok(LEXPECT.every(x=>L.includes(x)),'lists · matrices: same lines as the EXE');
@@ -151,9 +151,9 @@ for(const [body,want] of LERR){
   const last=L.filter(x=>/✖|오류/.test(x)).slice(-1)[0]||L.slice(-1)[0]||'';
   ok(last.includes('main.jb:5')&&last.includes(want),'lists error: '+want+(last.includes(want)?'':' — got: '+last));
 }
-await pg.evaluate(()=>{delete files['ext/Lists.jbx'];});
+await pg.evaluate(()=>{delete files['lib/Lists.jbx'];});
 // ---- 그리기가 놓이는 곳 (jdh_draw_layer: 자체 · 오브젝트 레이어 · UI) — tests/libs/Layers · 실행기(EXE) 와 같은 화면이어야 함 ----
-await pg.evaluate(a=>{files['ext/Layers.jbx']=bytesToDataUrl('Layers.jbx',new Uint8Array(a));},[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Layers.jbx')]);
+await pg.evaluate(a=>{files['lib/Layers.jbx']=bytesToDataUrl('Layers.jbx',new Uint8Array(a));},[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Layers.jbx')]);
 A=await runAsk(fs.readFileSync(ROOT+'/tests/fixtures/layers-main.jb','utf8'),'신뢰하고 쓰기',1500);L=A.L;
 ok(L.includes('layers painted'),'layers: program ran');
 await pg.locator('#display canvas').screenshot({path:ROOT+'/tests/out/layers-web.png'});
@@ -170,12 +170,12 @@ const lay=await pg.evaluate(()=>{const cv=document.querySelector('#display canva
  ok(near(r('yellow'),1600/50000)&&Math.abs((lay.yellow.x-lay.blue.x)/u-(-150))<6,'layers: UI layer is fixed to the screen (camera moved by 50)');}
 L=await run('Use jawbreaker call jaw;\nUse Layers call ly;\nrun{\n    ly.bad();\n    jaw.wait(300);\n}\n',600);
 ok(L.some(x=>x.includes('jdh_draw_layer 의 층은 JDH_LAYER_OWN · JDH_LAYER_OBJECT · JDH_LAYER_UI 중 하나입니다 (받은 값: 7)')),'layers: unknown layer → error');
-await pg.evaluate(()=>{delete files['ext/Layers.jbx'];});
+await pg.evaluate(()=>{delete files['lib/Layers.jbx'];});
 // ---- 네트워크 (HTTP · WebSocket) — tests/libs/Net · tests/net_server.py · 실행기(EXE) 와 같은 줄이어야 함 ----
 {const {spawn}=await import('child_process');
  const srv=spawn('python3',[ROOT+'/tests/net_server.py','8770','8771'],{stdio:'ignore'});await pg.waitForTimeout(1200);
  try{
-  await pg.evaluate(a=>{files['ext/Net.jbx']=bytesToDataUrl('Net.jbx',new Uint8Array(a));},[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Net.jbx')]);
+  await pg.evaluate(a=>{files['lib/Net.jbx']=bytesToDataUrl('Net.jbx',new Uint8Array(a));},[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Net.jbx')]);
   const NET=fs.readFileSync(ROOT+'/tests/fixtures/net-main.jb','utf8');
   A=await runAsk(NET,'신뢰 · 네트워크 허락',14500);L=A.L;console.log(L.map(x=>'    | '+x).join('\n'));
   ok(/네트워크/.test(A.msg)&&/밖으로 보낼 수 있습니다/.test(A.msg),'trust window: network permission and its warning');
@@ -188,20 +188,20 @@ await pg.evaluate(()=>{delete files['ext/Layers.jbx'];});
    await g2.goto('file://'+ROOT+'/tests/out/net.html');await g2.waitForTimeout(15500);
    const miss=NEXPECT.filter(e=>!gl2.includes(e));ok(!miss.length,'net: exported HTML gives the same lines (network grant carried)'+(miss.length?' — missing '+miss.join(' | '):''));await g2.close();}
   // 허락하지 않으면: 시작하지 못함 (0) · 접속하지 않음
-  await pg.evaluate(async()=>{const h=await jbxHash(files['ext/Net.jbx']);jbxTrustSet(h,{id:'Net',version:'0.1.0',files:0,net:0});});
+  await pg.evaluate(async()=>{const h=await jbxHash(files['lib/Net.jbx']);jbxTrustSet(h,{id:'Net',version:'0.1.0',files:0,net:0});});
   L=await run('Use jawbreaker call jaw;\nUse Net call net;\nrun{\n    net.get("http://127.0.0.1:8770/hello");\n    jaw.wait(600);\n    print("nogrant started=%net.started% status=%net.status%");\n    net.wsopen("ws://127.0.0.1:8771/");\n    jaw.wait(600);\n    print("nogrant ws=%net.ws%");\n}\n',1800);
   ok(L.includes('nogrant started=0 status=0')&&L.includes('nogrant ws=-1')&&L.some(x=>/네트워크를 허락하지 않아/.test(x)),'net: without the grant nothing connects');
- }finally{srv.kill();await pg.evaluate(()=>{delete files['ext/Net.jbx'];});}
+ }finally{srv.kill();await pg.evaluate(()=>{delete files['lib/Net.jbx'];});}
 }
 // ---- 서버 (server · EXE 에서만) · compound 값 — tests/libs/Server · 웹에서는 listen 이 늘 0 · compound 줄은 EXE (CI) 와 같아야 함 ----
-{await pg.evaluate(([a,b])=>{files['ext/Net.jbx']=bytesToDataUrl('Net.jbx',new Uint8Array(a));files['ext/Server.jbx']=bytesToDataUrl('Server.jbx',new Uint8Array(b));},[[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Net.jbx')],[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Server.jbx')]]);
- await pg.evaluate(async()=>{jbxTrustSet(await jbxHash(files['ext/Net.jbx']),{id:'Net',version:'0.1.0',files:0,net:0});jbxTrustSet(await jbxHash(files['ext/Server.jbx']),{id:'Server',version:'0.1.0',files:0,net:0});});
+{await pg.evaluate(([a,b])=>{files['lib/Net.jbx']=bytesToDataUrl('Net.jbx',new Uint8Array(a));files['lib/Server.jbx']=bytesToDataUrl('Server.jbx',new Uint8Array(b));},[[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Net.jbx')],[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Server.jbx')]]);
+ await pg.evaluate(async()=>{jbxTrustSet(await jbxHash(files['lib/Net.jbx']),{id:'Net',version:'0.1.0',files:0,net:0});jbxTrustSet(await jbxHash(files['lib/Server.jbx']),{id:'Server',version:'0.1.0',files:0,net:0});});
  try{
   L=await run(fs.readFileSync(ROOT+'/tests/fixtures/server-main.jb','utf8'),1500);console.log(L.map(x=>'    | '+x).join('\n'));
   for(const e of ['info0=[0, 0, [], 1, 0, "한글"]','one=[5] empty=[]','server off'])ok(L.includes(e),'server/compound: '+e);
   ok(L.some(x=>/서버 \(접속 받기\) 는 EXE 에서만 됩니다/.test(x)),'server: web says the server only works in EXE');
   ok(L.some(x=>x.includes("라이브러리 'Server' 의 값 'bad' 에 { } (객체)가 있습니다")),'compound: { } value → error (same text as EXE)');
- }finally{await pg.evaluate(()=>{delete files['ext/Net.jbx'];delete files['ext/Server.jbx'];});}
+ }finally{await pg.evaluate(()=>{delete files['lib/Net.jbx'];delete files['lib/Server.jbx'];});}
 }
 // ---- jaw.now… (지금 시각) — 이 컴퓨터의 시간대 · 문자열 안 %jaw.nowDay% 도 ----
 {
@@ -237,6 +237,6 @@ for(const [body,want] of [['jaw.overWriteFile("x", "main.jb");','overWriteFile �
   ok(L.some(x=>x.includes(want)),'datafile error: '+want);
 }
 await pg.evaluate(()=>{delete files['doc/out.txt'];});
-await pg.evaluate(()=>{delete files['ext/Probe.jbx'];});
+await pg.evaluate(()=>{delete files['lib/Probe.jbx'];});
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();

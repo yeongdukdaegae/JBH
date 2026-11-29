@@ -4,7 +4,7 @@
 //   projectFolder/
 //     project.jbs      exactly one at the root; marks the folder as a project
 //     main.jb          code file (.jb)
-//     lib/             library files (.jbl)
+//     lib/             library files (.jbl) · user libraries (.jbx)
 //       base.jbl       Lib id base;
 //       greet.jbl      Lib id greet parent base;
 //
@@ -133,7 +133,7 @@
 //                                · data connected to the camera · microphone is disconnected first (the bytes of that moment are changed)
 //   jaw.copyFileData("path") as ("var"); put a project file's bytes into a data variable (files written this run too)
 //   jaw.overWriteFile(v, "path");  overwrite a file with the bytes of v · written to the same place as genJson
-//                                · cannot write code (.jb · .jbl) · project.jbs · ext/
+//                                · cannot write code (.jb · .jbl) · project.jbs · libraries (.jbx)
 //
 // ── Math functions (in expressions · jaw.sin(30) works too) ──
 //   sin(deg) cos(deg) tan(deg)         angles are in degrees by default   sin(30) → 0.5

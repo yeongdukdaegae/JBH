@@ -45,7 +45,7 @@ jdh lib build              Hello-0.1.0.jbx 로 굽기
 jdh lib add Hello-0.1.0.jbx <프로젝트 폴더>
 ```
 
-구운 `.jbx` 는 JawBreaker Dev. 에서 프로젝트를 연 뒤 불러오기로 넣어도 `ext/` 에 들어갑니다.
+구운 `.jbx` 는 JawBreaker Dev. 에서 프로젝트를 연 뒤 불러오기로 넣어도 `lib/` 에 들어갑니다 (`.jbl` 라이브러리와 같은 폴더 · 예전 프로젝트의 `ext/` 도 그대로 읽음).
 
 ## 라이브러리는 C 로 한 번만
 

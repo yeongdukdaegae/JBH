@@ -689,7 +689,6 @@ static const char *TPL_RUNBAT =
 static int cmdNewProject(const char *name) {
     if (isDir(name) || isFile(name)) die("이미 '%s' 이(가) 있습니다", name);
     char *p = fmtdup("%s/lib", name); mkdirs(p); free(p);
-    p = fmtdup("%s/ext", name); mkdirs(p); free(p);
     char *t = fmtdup("// Jawbreaker 프로젝트 파일 — 이 파일이 있는 폴더가 프로젝트 최상위입니다.\njbs 1\nname = %s\nmain = main.jb\n", baseName(name));
     p = fmtdup("%s/project.jbs", name); writeAll(p, t, strlen(t)); free(p); free(t);
     t = fmtdup("// 코드는 run{ } 안에 써야 실행됩니다.\nUse jawbreaker call jaw;\n\nrun{\n    print(\"Hello, %s\");\n}\n", baseName(name));
@@ -721,44 +720,53 @@ static const char *projDir(const char *arg) {
     if (!isFile(p)) die("%s 에 project.jbs 가 없습니다 — 프로젝트 폴더에서 실행하거나 폴더를 적어 주세요", d);
     free(p); return d;
 }
+/* 프로젝트의 사용자 라이브러리: lib 폴더의 .jbx (예전 프로젝트의 ext 폴더 것도 읽음) — 프로젝트 기준 상대 경로 ("lib/X.jbx") 를 이름 순으로 */
+static char **jbxFind(const char *pd, int *count) {
+    char **v = NULL; int n = 0;
+    static const char *DIRS[] = {"lib", "ext"};
+    for (int k = 0; k < 2; k++) {
+        char *dir = fmtdup("%s/%s", pd, DIRS[k]); DIR *d = opendir(dir);
+        if (d) { struct dirent *e; while ((e = readdir(d))) if (e->d_name[0] != '.' && endsWith(e->d_name, ".jbx")) { v = realloc(v, sizeof(char*) * (n + 1)); v[n++] = fmtdup("%s/%s", DIRS[k], e->d_name); } closedir(d); }
+        free(dir);
+    }
+    if (n) qsort(v, n, sizeof(char*), cmpStr);
+    *count = n; return v;
+}
 static int cmdLibAdd(const char *jbx, const char *projArg) {
     const char *pd = projDir(projArg);
     unsigned char *raw; size_t len;
     JV *j = jbxManifest(jbx, &raw, &len);
     const char *id = jgets(j, "id"), *ver = jgets(j, "version");
     if (!id || !okName(id)) die("%s 의 선언에 올바른 id 가 없습니다", jbx);
-    char *ext = fmtdup("%s/ext", pd); mkdirs(ext);
+    char *ext = fmtdup("%s/lib", pd); mkdirs(ext);
     char *dst = fmtdup("%s/%s.jbx", ext, id);
     int had = isFile(dst);
+    { char *old = fmtdup("%s/ext/%s.jbx", pd, id); if (isFile(old)) remove(old); free(old); }   /* 예전 자리 (ext/) 의 같은 라이브러리는 뺌 */
     writeAll(dst, raw, len);
     printf("✔ %s %s — %s: %s\n  코드에서:  Use %s call 별칭;\n", id, ver ? ver : "", had ? "새 파일로 바꿨습니다" : "프로젝트에 적용했습니다", dst, id);
     return 0;
 }
 static int cmdLibList(const char *projArg) {
     const char *pd = projDir(projArg);
-    char *ext = fmtdup("%s/ext", pd); DIR *d = opendir(ext); int n = 0;
-    if (d) {
-        struct dirent *e;
-        while ((e = readdir(d))) {
-            if (!endsWith(e->d_name, ".jbx")) continue;
-            char *p = fmtdup("%s/%s", ext, e->d_name); JV *j = jbxManifest(p, NULL, NULL);
-            const char *id = jgets(j, "id"), *ver = jgets(j, "version");
-            JV *cm = jget(j, "commands"), *vs = jget(j, "values"), *pm = jget(j, "permissions");
-            printf("  %s %s — 명령어 %d개 · 값 %d개 · 권한: ", id ? id : "?", ver ? ver : "", cm && cm->k == J_OBJ ? cm->n : 0, vs && vs->k == J_OBJ ? vs->n : 0);
-            if (!pm || pm->k != J_ARR || !pm->n) fputs("없음", stdout);
-            else for (int i = 0; i < pm->n; i++) printf("%s%s", i ? ", " : "", pm->items[i]->k == J_STR ? pm->items[i]->str : "?");
-            putchar('\n'); n++; free(p);
-        }
-        closedir(d);
+    int nj; char **jl = jbxFind(pd, &nj);
+    for (int q = 0; q < nj; q++) {
+        char *p = fmtdup("%s/%s", pd, jl[q]); JV *j = jbxManifest(p, NULL, NULL);
+        const char *id = jgets(j, "id"), *ver = jgets(j, "version");
+        JV *cm = jget(j, "commands"), *vs = jget(j, "values"), *pm = jget(j, "permissions");
+        printf("  %s %s — 명령어 %d개 · 값 %d개 · 권한: ", id ? id : "?", ver ? ver : "", cm && cm->k == J_OBJ ? cm->n : 0, vs && vs->k == J_OBJ ? vs->n : 0);
+        if (!pm || pm->k != J_ARR || !pm->n) fputs("없음", stdout);
+        else for (int i = 0; i < pm->n; i++) printf("%s%s", i ? ", " : "", pm->items[i]->k == J_STR ? pm->items[i]->str : "?");
+        printf("  (%s)\n", jl[q]); free(p);
     }
-    if (!n) puts("  적용된 라이브러리가 없습니다 (ext/ 가 비어 있음)");
+    if (!nj) puts("  적용된 라이브러리가 없습니다 (lib/ 에 .jbx 가 없음)");
     return 0;
 }
 static int cmdLibRemove(const char *id, const char *projArg) {
     const char *pd = projDir(projArg);
     if (!okName(id)) die("라이브러리 이름이 올바르지 않습니다: %s", id);
-    char *p = fmtdup("%s/ext/%s.jbx", pd, id);
-    if (!isFile(p)) die("이 프로젝트에 '%s' 라이브러리가 없습니다 (%s)", id, p);
+    char *p = fmtdup("%s/lib/%s.jbx", pd, id);
+    if (!isFile(p)) { free(p); p = fmtdup("%s/ext/%s.jbx", pd, id); }   /* 예전 자리 */
+    if (!isFile(p)) die("이 프로젝트에 '%s' 라이브러리가 없습니다 (lib/%s.jbx)", id, id);
     if (remove(p)) die("지울 수 없습니다: %s", p);
     printf("✔ %s 을(를) 프로젝트에서 뺐습니다\n", id);
     return 0;
@@ -808,7 +816,7 @@ static void projScan(const char *root, const char *rel, PList *pl) {
         if (isDir(f2)) {
             if (!*rel && (!strcmp(e->d_name, "build") || !strcmp(e->d_name, "ext") || endsWith(e->d_name, "_data"))) { free(r2); free(f2); continue; }
             projScan(root, r2, pl); free(r2);
-        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk")) {
+        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk") && !endsWith(e->d_name, ".jbx")) {
             pl->path = realloc(pl->path, sizeof(char*) * (pl->n + 1)); pl->path[pl->n++] = r2;
         } else free(r2);
         free(f2);
@@ -862,10 +870,8 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     (void)home;
     char *bd = fmtdup("%s/build/jdh", pd); mkdirs(bd);
     /* 1. 라이브러리 풀기 · 잇는 표 만들기 */
-    char *ext = fmtdup("%s/ext", pd); DIR *d = opendir(ext);
-    char **jbx = NULL; int nj = 0;
-    if (d) { struct dirent *e; while ((e = readdir(d))) if (endsWith(e->d_name, ".jbx")) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = fmtdup("%s/%s", ext, e->d_name); } closedir(d); }
-    if (nj) qsort(jbx, nj, sizeof(char*), cmpStr);
+    int nj; char **jbx = jbxFind(pd, &nj);
+    for (int li = 0; li < nj; li++) { char *full = fmtdup("%s/%s", pd, jbx[li]); free(jbx[li]); jbx[li] = full; }
     char *key = NULL;
     if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) 가 같으면 */
         key = fmtdup("jdh %s\nsdk %s\n%s\n", JDH_VERSION, sdk, console ? "console" : "window");
@@ -1114,17 +1120,17 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
     if (!tpl) die("HTML 틀이 없습니다: %s — JDH 를 다시 설치해 주세요", tp);
     /* 파일들 */
     PList pl = { NULL, 0 }; projScan(pd, "", &pl);
-    char *ext = fmtdup("%s/ext", pd); DIR *d = opendir(ext); Sb grant = {0}, net = {0};
-    if (d) { struct dirent *e; while ((e = readdir(d))) if (endsWith(e->d_name, ".jbx")) {
-        pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = fmtdup("ext/%s", e->d_name);
-        char *jp = fmtdup("%s/%s", ext, e->d_name); unsigned char *raw; size_t rl; JV *j = jbxManifest(jp, &raw, &rl);
+    Sb grant = {0}, net = {0}; int nj; char **jl = jbxFind(pd, &nj);
+    for (int q0 = 0; q0 < nj; q0++) {
+        pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = xdup(jl[q0]);
+        char *jp = fmtdup("%s/%s", pd, jl[q0]); unsigned char *raw; size_t rl; JV *j = jbxManifest(jp, &raw, &rl);
         const char *id = jgets(j, "id"); JV *pm = jget(j, "permissions");
         if (id && pm && pm->k == J_ARR) for (int q = 0; q < pm->n; q++) if (pm->items[q]->k == J_STR) {
             if (!strcmp(pm->items[q]->str, "files.read")) { if (grant.n) sbStr(&grant, ","); jsonStr(&grant, id, strlen(id)); }
             if (!strcmp(pm->items[q]->str, "network")) { if (net.n) sbStr(&net, ","); jsonStr(&net, id, strlen(id)); }
         }
         free(jp);
-    } closedir(d); }
+    }
     qsort(pl.path, pl.n, sizeof(char*), cmpStr);
     char *name = projField(pd, "name"), *mainf = projField(pd, "main");
     Sb js = {0}; sbStr(&js, "{\"name\":"); jsonStr(&js, name ? name : "", name ? strlen(name) : 0);
@@ -2056,7 +2062,7 @@ static void usage(void) {
          "  jdh new lib <id>                 라이브러리 틀 만들기\n"
          "  jdh lib check [폴더]             선언과 C 구현이 맞는지 검사 (컴파일해 봄)\n"
          "  jdh lib build [폴더] [-o 파일]   라이브러리 폴더를 .jbx 하나로 굽기\n"
-         "  jdh lib add <.jbx> [프로젝트]    프로젝트의 ext/ 에 적용\n"
+         "  jdh lib add <.jbx> [프로젝트]    프로젝트의 lib/ 에 적용\n"
          "  jdh lib list [프로젝트]          적용된 라이브러리 보기\n"
          "  jdh lib remove <id> [프로젝트]   프로젝트에서 빼기\n"
          "  jdh build exe [프로젝트] [-o 파일]  Windows 실행 파일 만들기 (라이브러리 포함)\n"

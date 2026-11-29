@@ -4,7 +4,7 @@
 //   프로젝트폴더/
 //     project.jbs      최상위에 반드시 1개. 이 폴더가 프로젝트임을 표시
 //     main.jb          코드 파일 (.jb)
-//     lib/             라이브러리 파일(.jbl) 모음
+//     lib/             라이브러리 파일(.jbl) · 사용자 라이브러리(.jbx) 모음
 //       base.jbl       Lib id base;
 //       greet.jbl      Lib id greet parent base;
 //
@@ -133,7 +133,7 @@
 //                                · 카메라 · 마이크에 연결된 data 는 먼저 연결을 풂 (그 순간의 바이트를 고침)
 //   jaw.copyFileData("경로") as ("변수"); 프로젝트 파일의 바이트를 data 변수에 넣음 (이번 실행에서 쓴 파일도)
 //   jaw.overWriteFile(값, "경로"); 값의 바이트로 파일을 덮어씀 · 쓰는 곳은 genJson 과 같음
-//                                · 코드 (.jb · .jbl) · project.jbs · ext/ 에는 못 씀
+//                                · 코드 (.jb · .jbl) · project.jbs · 라이브러리 (.jbx) 에는 못 씀
 //
 // ── 수학 함수 (식 안에서 · jaw.sin(30) 도 가능) ──
 //   sin(도) cos(도) tan(도)            각도는 기본 '도'   sin(30) → 0.5

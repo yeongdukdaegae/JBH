@@ -4,7 +4,7 @@
 //   项目文件夹/
 //     project.jbs      根目录必须有 1 个。表明这个文件夹是项目
 //     main.jb          代码文件 (.jb)
-//     lib/             存放库文件 (.jbl)
+//     lib/             存放库文件 (.jbl) · 用户库 (.jbx)
 //       base.jbl       Lib id base;
 //       greet.jbl      Lib id greet parent base;
 //
@@ -133,7 +133,7 @@
 //                                · 连接到摄像头 · 麦克风的 data 先解除连接 (修改那一刻的字节)
 //   jaw.copyFileData("路径") as ("变量"); 把项目文件的字节放进 data 变量 (本次运行写入的文件也可以)
 //   jaw.overWriteFile(值, "路径"); 用值的字节覆盖文件 · 写入位置与 genJson 相同
-//                                · 不能写入代码 (.jb · .jbl) · project.jbs · ext/
+//                                · 不能写入代码 (.jb · .jbl) · project.jbs · 库 (.jbx)
 //
 // ── 数学函数 (用在表达式中 · 也可以写 jaw.sin(30)) ──
 //   sin(度) cos(度) tan(度)            角度默认为“度”   sin(30) → 0.5

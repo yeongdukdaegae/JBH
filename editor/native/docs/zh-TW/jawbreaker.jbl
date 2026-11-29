@@ -4,7 +4,7 @@
 //   專案資料夾/
 //     project.jbs      根目錄必須有 1 個。表明這個資料夾是專案
 //     main.jb          程式碼檔案 (.jb)
-//     lib/             存放函式庫檔案 (.jbl)
+//     lib/             存放函式庫檔案 (.jbl) · 使用者函式庫 (.jbx)
 //       base.jbl       Lib id base;
 //       greet.jbl      Lib id greet parent base;
 //
@@ -133,7 +133,7 @@
 //                                · 連接到攝影機 · 麥克風的 data 先解除連接 (修改那一刻的位元組)
 //   jaw.copyFileData("路徑") as ("變數"); 把專案檔案的位元組放進 data 變數 (本次執行寫入的檔案也可以)
 //   jaw.overWriteFile(值, "路徑"); 用值的位元組覆寫檔案 · 寫入位置與 genJson 相同
-//                                · 不能寫入程式碼 (.jb · .jbl) · project.jbs · ext/
+//                                · 不能寫入程式碼 (.jb · .jbl) · project.jbs · 程式庫 (.jbx)
 //
 // ── 數學函式 (用在運算式中 · 也可以寫 jaw.sin(30)) ──
 //   sin(度) cos(度) tan(度)            角度預設為“度”   sin(30) → 0.5

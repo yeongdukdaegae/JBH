@@ -84,7 +84,7 @@ JDH__IMPORT(obj_set_vel) void jdh_obj_set_vel(const char *id, double vx, double 
 JDH__IMPORT(obj_set_color) void jdh_obj_set_color(const char *id, const char *color);
 JDH__IMPORT(obj_set_text) void jdh_obj_set_text(const char *id, const char *text);   /* 글자 오브젝트만 */
 
-/* "files.read" — 이 프로젝트의 파일을 읽기만 (경로는 프로젝트 기준 · ext/ 는 못 읽음)
+/* "files.read" — 이 프로젝트의 파일을 읽기만 (경로는 프로젝트 기준 · 사용자 라이브러리 .jbx 는 못 읽음)
  *   웹에서는 사용자가 허락한 경우에만 열립니다 (허락하지 않았으면 없는 파일처럼 -1) */
 JDH__IMPORT(file_size) int jdh_file_size(const char *path);                 /* 바이트 수 · 없으면 -1 */
 JDH__IMPORT(file_read) int jdh_file_read(const char *path, void *buf, int n);   /* 앞에서부터 n 바이트까지 · 읽은 바이트 수 · 없으면 -1 */

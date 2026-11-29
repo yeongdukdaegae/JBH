@@ -4,7 +4,7 @@
 //   プロジェクトフォルダ/
 //     project.jbs      ルートに必ず 1 つ。このフォルダがプロジェクトであることを示す
 //     main.jb          コードファイル (.jb)
-//     lib/             ライブラリファイル (.jbl) 置き場
+//     lib/             ライブラリファイル (.jbl) · ユーザーライブラリ (.jbx) 置き場
 //       base.jbl       Lib id base;
 //       greet.jbl      Lib id greet parent base;
 //
@@ -133,7 +133,7 @@
 //                                · カメラ · マイクにつないだ data は先につながりを解く (その瞬間のバイトを書き換える)
 //   jaw.copyFileData("パス") as ("変数"); プロジェクトのファイルのバイトを data 変数に入れる (今回の実行で書いたファイルも)
 //   jaw.overWriteFile(値, "パス"); 値のバイトでファイルを上書き · 書く場所は genJson と同じ
-//                                · コード (.jb · .jbl) · project.jbs · ext/ には書けない
+//                                · コード (.jb · .jbl) · project.jbs · ライブラリ (.jbx) には書けない
 //
 // ── 数学関数 (式の中で · jaw.sin(30) も可) ───────
 //   sin(度) cos(度) tan(度)            角度は基本的に「度」   sin(30) → 0.5

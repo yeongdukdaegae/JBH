@@ -204,10 +204,12 @@ void jdh__fail(const char *fmt, ...) {
     va_list ap; va_start(ap, fmt); char b[600]; vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
     jdh_error(b);
 }
-/* "files.read": 이 프로젝트의 파일 (ext/ 와 프로젝트 밖은 안 됨) — 텍스트 파일은 에디터처럼 줄바꿈이 \n */
+/* 사용자 라이브러리 파일 (lib 폴더의 .jbx · 예전 자리 ext/) — 라이브러리 · 코드가 읽지 못함 */
+static int jbxPath(const char *p) { size_t L = p ? strlen(p) : 0; return !p || !strncmp(p, "ext/", 4) || (L >= 4 && !strcasecmp(p + L - 4, ".jbx")); }
+/* "files.read": 이 프로젝트의 파일 (사용자 라이브러리 .jbx 와 프로젝트 밖은 안 됨) — 텍스트 파일은 에디터처럼 줄바꿈이 \n */
 extern const unsigned char *proj_bytes(const char *path, size_t *len);
 static const unsigned char *xfile(const char *path, size_t *len) {
-    if (!path || !*path || path[0] == '/' || path[0] == '\\' || strstr(path, "..") || strchr(path, ':') || !strncmp(path, "ext/", 4)) return NULL;
+    if (!path || !*path || path[0] == '/' || path[0] == '\\' || strstr(path, "..") || strchr(path, ':') || jbxPath(path)) return NULL;
     return proj_bytes(path, len);
 }
 int jdh_file_size(const char *path) { size_t n; const unsigned char *b = xfile(path, &n); return b ? (int)(n > 0x7fffffff ? 0x7fffffff : n) : -1; }
@@ -899,7 +901,7 @@ int jaw_call(Node *c, Env *env) {
     if (!strcmp(n, "copyFileData")) {   /* jaw.copyFileData("경로") as ("data 변수") — 프로젝트 파일의 바이트 (이번 실행에서 쓴 것도) */
         char *raw = evs(c->args.v[0], env); Value d;
         {
-            char *path = path_resolve(raw, c->file); int ok = path && strncmp(path, "ext/", 4);
+            char *path = path_resolve(raw, c->file); int ok = path && !jbxPath(path);
             const Out *o = ok ? outOf(path) : NULL; size_t n = 0; const unsigned char *b = NULL;
             if (o) d = v_data((const unsigned char *)o->text, o->len);
             else if (ok && (b = proj_bytes(path, &n))) d = v_data(b, n);
@@ -913,7 +915,7 @@ int jaw_call(Node *c, Env *env) {
         Value t = ev(c->args.v[0], env), v = to_data(t); v_free(&t); char *raw = evs(c->args.v[1], env);
         char *path = path_resolve(raw, c->file);
         if (noWritePath(path))
-            RT(c->args.v[1], "overWriteFile 로 쓸 수 없는 경로입니다 — 코드 (.jb · .jbl) · project.jbs · ext/ 는 안 됨 (받은 값: \"%s\")", raw);
+            RT(c->args.v[1], "overWriteFile 로 쓸 수 없는 경로입니다 — 코드 (.jb · .jbl) · project.jbs · 라이브러리 (.jbx) 는 안 됨 (받은 값: \"%s\")", raw);
         writeOutB(path, v.u.dt->b, v.u.dt->n);
         rt_sys("💾 %s ← %zu B", path, v.u.dt->n);
         v_free(&v); free(raw); free(path); return S_OK;
