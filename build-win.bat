@@ -15,7 +15,7 @@ if not exist dist\editor mkdir dist\editor
 if not exist build mkdir build
 %RC% win\app.rc -O coff -o build\app.res.o || exit /b 1
 %CC% -O2 -static -Wall -o dist\bin\jdh.exe src\jdh.c build\app.res.o -lshell32 -lwinhttp -lncrypt || exit /b 1
-%CC% -O2 -static -Wall -mwindows -o dist\bin\jbdev.exe src\jbdev.c build\app.res.o -lcomctl32 -lcomdlg32 -lshell32 -lole32 -lgdi32 -luser32 -ladvapi32 || exit /b 1
+%CC% -O2 -static -Wall -mwindows -o dist\bin\jbdev.exe src\jbdev.c build\app.res.o -lcomctl32 -lcomdlg32 -lshell32 -lole32 -lgdi32 -luser32 -ladvapi32 -lwinmm || exit /b 1
 copy /y editor\jbdev.html dist\editor\jbdev.html >nul || exit /b 1
 xcopy /e /i /q /y editor\native\docs dist\editor\native\docs >nul || exit /b 1
 copy /y editor\native\ac-*.txt dist\editor\native\ >nul || exit /b 1
@@ -32,4 +32,4 @@ copy /y runtime\win\app.manifest dist\sdk\runtime\win\app.manifest >nul || exit 
 copy /y runtime\win\icon.ico dist\sdk\runtime\win\icon.ico >nul || exit /b 1
 echo.
 echo 빌드 끝: dist\bin\jdh.exe · dist\bin\jbdev.exe · dist\editor\jbdev.html
-echo 설치 파일: Inno Setup 으로 installer\jdh.iss 를 컴파일하면 installer\out\JDH-Setup-0.8.6.exe
+echo 설치 파일: Inno Setup 으로 installer\jdh.iss 를 컴파일하면 installer\out\JDH-Setup-0.8.7.exe

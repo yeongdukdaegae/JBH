@@ -20,11 +20,13 @@
 #include <richedit.h>
 #include <richole.h>
 #include <tom.h>
+#include <wincodec.h>
+#include <mmsystem.h>
 #include <wchar.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
-#define JDH_VER_W L"0.8.6"   /* src/jdh.c 의 JDH_VERSION 과 같게 */
+#define JDH_VER_W L"0.8.7"   /* src/jdh.c 의 JDH_VERSION 과 같게 */
 
 static int fileExists(const wchar_t *p) { DWORD a = GetFileAttributesW(p); return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY); }
 static int dirExists(const wchar_t *p) { DWORD a = GetFileAttributesW(p); return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY); }
@@ -101,7 +103,7 @@ static Cfg CFG = {-1, 0, 1, 0};   /* mono = 1 고정 (화면은 흑백 판만) *
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -198,6 +200,8 @@ static const wchar_t *TR[S_N][5] = {
     {L"숨기기", L"Hide", L"隠す", L"隐藏", L"隱藏"},
     {L"만들기", L"Build", L"ビルド", L"构建", L"建置"},
     {L"프로젝트 닫기", L"Close project", L"プロジェクトを閉じる", L"关闭项目", L"關閉專案"},
+    {L"이 그림을 읽을 수 없습니다.", L"This image cannot be read.", L"この画像を読み込めません。", L"无法读取此图片。", L"無法讀取此圖片。"},
+    {L"이 소리 형식은 재생할 수 없습니다 (wav · mp3 · m4a 는 됩니다).", L"This audio format cannot be played (wav · mp3 · m4a work).", L"この音声形式は再生できません (wav · mp3 · m4a は再生できます)。", L"无法播放此音频格式 (wav · mp3 · m4a 可以播放)。", L"無法播放此音訊格式 (wav · mp3 · m4a 可以播放)。"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -240,7 +244,7 @@ static int SELFTEST, SHOTSONLY; static wchar_t SELFOUT[MAX_PATH];   /* SHOTSONLY
 static UINT WM_FINDMSG;
 
 /* 열린 파일 (탭) */
-typedef struct { wchar_t path[MAX_PATH]; wchar_t *text; int dirty, ro; CHARRANGE sel; POINT scroll; } Doc;
+typedef struct { wchar_t path[MAX_PATH]; wchar_t *text; int dirty, ro, kind; CHARRANGE sel; POINT scroll; } Doc;   /* kind: 0 = 글자 · 1 = 그림 · 2 = 소리 (읽기 전용 보기) */
 #define MAXDOC 48
 static Doc DOCS[MAXDOC]; static int NDOCS, CURD = -1;
 static void recentAdd(const wchar_t *dir); static void btnTexts(void); static void showWelcome(int on); static void layout(void);
@@ -493,6 +497,156 @@ static void colorBackground(void) {
     if (BGLINE >= n) { KillTimer(hMain, TIMER_BGCOLOR); BGLINE = -1; }
 }
 
+/* ================= 그림 · 소리 보기 (웹 판 imgview 처럼 · 읽기 전용 탭) =================
+ *   그림: WIC 로 읽음 (png · jpg · gif · bmp · webp · ico) → 모눈 바탕 위에 · 크면 줄이고 작으면 그대로 (픽셀 그대로) · 아래에 크기
+ *   소리: MCI (wav · mp3 · m4a · ogg 는 코덱이 있으면) → ▶ / ⏸ · ■ · 진행 막대 (누르면 그 자리로) · Space = 재생 / 일시 정지 */
+static HWND hView, hWel;
+static int mediaKind(const wchar_t *p) {
+    const wchar_t *x = wcsrchr(p, L'.'); if (!x) return 0;
+    static const wchar_t *IMG[] = {L".png", L".jpg", L".jpeg", L".gif", L".bmp", L".webp", L".ico", NULL}, *AUD[] = {L".wav", L".mp3", L".ogg", L".m4a", NULL};
+    for (int i = 0; IMG[i]; i++) if (!_wcsicmp(x, IMG[i])) return 1;
+    for (int i = 0; AUD[i]; i++) if (!_wcsicmp(x, AUD[i])) return 2;
+    return 0;
+}
+static struct { wchar_t path[MAX_PATH]; int kind, ok, w, h, open, len, playing; unsigned char *px; unsigned long long bytes; RECT bPlay, bStop, bBar; } MV;
+static void mediaClose(void) {
+    if (MV.open) { mciSendStringW(L"close jbaud", NULL, 0, NULL); MV.open = 0; }
+    if (hView) KillTimer(hView, 1);
+    free(MV.px); ZeroMemory(&MV, sizeof MV);
+}
+static int imgLoad(const wchar_t *p) {
+    static const GUID CLSID_WIC = {0xcacaf262, 0x9370, 0x4615, {0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a}};
+    static const GUID IID_WICF = {0xec5ec8a9, 0xc395, 0x4314, {0x9c, 0x77, 0x54, 0xd7, 0xa9, 0x35, 0xff, 0x70}};
+    static const GUID FMT_PBGRA = {0x6fddc324, 0x4e03, 0x4bfe, {0xb1, 0x85, 0x3d, 0x77, 0x76, 0x8d, 0xc9, 0x10}};
+    IWICImagingFactory *f = NULL; IWICBitmapDecoder *dec = NULL; IWICBitmapFrameDecode *fr = NULL; IWICFormatConverter *cv = NULL; int ok = 0;
+    if (FAILED(CoCreateInstance(&CLSID_WIC, NULL, CLSCTX_INPROC_SERVER, &IID_WICF, (void **)&f)) || !f) return 0;
+    if (SUCCEEDED(f->lpVtbl->CreateDecoderFromFilename(f, p, NULL, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) && dec
+        && SUCCEEDED(dec->lpVtbl->GetFrame(dec, 0, &fr)) && fr && SUCCEEDED(f->lpVtbl->CreateFormatConverter(f, &cv)) && cv
+        && SUCCEEDED(cv->lpVtbl->Initialize(cv, (IWICBitmapSource *)fr, &FMT_PBGRA, WICBitmapDitherTypeNone, NULL, 0.0, WICBitmapPaletteTypeCustom))) {
+        UINT w = 0, h = 0; cv->lpVtbl->GetSize(cv, &w, &h);
+        if (w && h && (unsigned long long)w * h <= 64ull * 1024 * 1024) {
+            MV.px = malloc((size_t)w * h * 4);
+            if (MV.px && SUCCEEDED(cv->lpVtbl->CopyPixels(cv, NULL, w * 4, w * h * 4, MV.px))) { MV.w = (int)w; MV.h = (int)h; ok = 1; }
+            else { free(MV.px); MV.px = NULL; }
+        }
+    }
+    if (cv) cv->lpVtbl->Release(cv); if (fr) fr->lpVtbl->Release(fr); if (dec) dec->lpVtbl->Release(dec); f->lpVtbl->Release(f);
+    return ok;
+}
+static int mciInt(const wchar_t *what) { wchar_t c[64], r[64] = L""; _snwprintf(c, 64, L"status jbaud %ls", what); c[63] = 0; mciSendStringW(c, r, 64, NULL); return _wtoi(r); }
+static void mediaOpen(const wchar_t *p, int kind) {
+    mediaClose(); wcsncpy(MV.path, p, MAX_PATH - 1); MV.kind = kind;
+    WIN32_FILE_ATTRIBUTE_DATA fa; if (GetFileAttributesExW(p, GetFileExInfoStandard, &fa)) MV.bytes = ((unsigned long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
+    if (kind == 1) MV.ok = imgLoad(p);
+    else {
+        wchar_t c[MAX_PATH + 64];
+        _snwprintf(c, MAX_PATH + 64, L"open \"%ls\" type mpegvideo alias jbaud", p); c[MAX_PATH + 63] = 0;
+        if (mciSendStringW(c, NULL, 0, NULL)) { _snwprintf(c, MAX_PATH + 64, L"open \"%ls\" alias jbaud", p); c[MAX_PATH + 63] = 0; if (mciSendStringW(c, NULL, 0, NULL)) { MV.ok = 0; goto done; } }
+        MV.open = 1; mciSendStringW(L"set jbaud time format milliseconds", NULL, 0, NULL);
+        MV.len = mciInt(L"length"); MV.ok = 1;
+    }
+done:
+    if (hView) InvalidateRect(hView, NULL, FALSE);
+}
+static void audPlay(void) {
+    if (!MV.open) return;
+    if (MV.playing) { mciSendStringW(L"pause jbaud", NULL, 0, NULL); MV.playing = 0; KillTimer(hView, 1); }
+    else { if (MV.len && mciInt(L"position") >= MV.len - 30) mciSendStringW(L"seek jbaud to start", NULL, 0, NULL); mciSendStringW(L"play jbaud", NULL, 0, NULL); MV.playing = 1; SetTimer(hView, 1, 100, NULL); }
+    InvalidateRect(hView, NULL, FALSE);
+}
+static void audStop(void) { if (!MV.open) return; mciSendStringW(L"stop jbaud", NULL, 0, NULL); mciSendStringW(L"seek jbaud to start", NULL, 0, NULL); MV.playing = 0; KillTimer(hView, 1); InvalidateRect(hView, NULL, FALSE); }
+static void audSeek(int ms) {
+    if (!MV.open || !MV.len) return; if (ms < 0) ms = 0; if (ms > MV.len) ms = MV.len;
+    wchar_t c[64]; _snwprintf(c, 64, L"seek jbaud to %d", ms); c[63] = 0; mciSendStringW(c, NULL, 0, NULL);
+    if (MV.playing) mciSendStringW(L"play jbaud", NULL, 0, NULL);
+    InvalidateRect(hView, NULL, FALSE);
+}
+static void fmtTime(wchar_t *o, int ms) { int s = ms / 1000; _snwprintf(o, 16, L"%d:%02d", s / 60, s % 60); o[15] = 0; }
+static void fmtBytes(wchar_t *o, unsigned long long b) { if (b < 1024) _snwprintf(o, 32, L"%llu B", b); else if (b < 1048576) _snwprintf(o, 32, L"%.1f KB", b / 1024.0); else _snwprintf(o, 32, L"%.1f MB", b / 1048576.0); o[31] = 0; }
+static void viewPaint(HDC dc, int W, int H) {
+    fillRect(dc, 0, 0, W, H, TH.bg);
+    wchar_t sz[32], cap[MAX_PATH + 96]; fmtBytes(sz, MV.bytes);
+    if (MV.kind == 1) {
+        if (!MV.ok) { textAt(dc, hFontUI, TH.dim, 0, 0, W, H, T(S_NOIMG), DT_CENTER | DT_VCENTER | DT_SINGLELINE); return; }
+        int capH = SC(30), aw = W - SC(32), ah = H - SC(32) - capH; if (aw < 8 || ah < 8) return;
+        double k = 1.0; if (MV.w > aw) k = (double)aw / MV.w; if (MV.h * k > ah) k = (double)ah / MV.h;
+        int dw = (int)(MV.w * k + 0.5), dh = (int)(MV.h * k + 0.5); if (dw < 1) dw = 1; if (dh < 1) dh = 1;
+        int x0 = (W - dw) / 2, y0 = SC(16) + (ah - dh) / 2;
+        BITMAPINFO bi; ZeroMemory(&bi, sizeof bi); bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = dw; bi.bmiHeader.biHeight = -dh; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+        unsigned char *out = NULL; HBITMAP db = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, (void **)&out, NULL, 0);
+        if (db && out) {
+            int cell = SC(8); COLORREF c1 = TH.bg, c2 = RGB(38, 40, 44);
+            for (int y = 0; y < dh; y++) {
+                int sy = (int)((long long)y * MV.h / dh); const unsigned char *srow = MV.px + (size_t)sy * MV.w * 4; unsigned char *d = out + (size_t)y * dw * 4;
+                for (int x = 0; x < dw; x++) {
+                    const unsigned char *sp = srow + (size_t)((long long)x * MV.w / dw) * 4; COLORREF bg = ((x / cell + y / cell) & 1) ? c2 : c1; int ia = 255 - sp[3];
+                    d[0] = (unsigned char)(sp[0] + GetBValue(bg) * ia / 255); d[1] = (unsigned char)(sp[1] + GetGValue(bg) * ia / 255); d[2] = (unsigned char)(sp[2] + GetRValue(bg) * ia / 255); d[3] = 255; d += 4;
+                }
+            }
+            HDC md = CreateCompatibleDC(dc); HGDIOBJ ob = SelectObject(md, db); BitBlt(dc, x0, y0, dw, dh, md, 0, 0, SRCCOPY); SelectObject(md, ob); DeleteDC(md);
+        }
+        if (db) DeleteObject(db);
+        _snwprintf(cap, MAX_PATH + 96, L"%ls  ·  %d × %d  ·  %ls%ls", baseName(MV.path), MV.w, MV.h, sz, k < 1.0 ? L"  ·  ↓" : L""); cap[MAX_PATH + 95] = 0;
+        textAt(dc, hFontCode, TH.dim, 0, H - SC(16) - capH, W, capH, cap, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        return;
+    }
+    /* 소리 */
+    int cy = H / 2, bw = W - SC(80); if (bw > SC(520)) bw = SC(520); int bx = (W - bw) / 2;
+    _snwprintf(cap, MAX_PATH + 96, L"%ls  ·  %ls", baseName(MV.path), sz); cap[MAX_PATH + 95] = 0;
+    textAt(dc, hFontBold, TH.text, 0, cy - SC(86), W, SC(24), cap, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    if (!MV.ok) { textAt(dc, hFontUI, TH.dim, 0, cy - SC(40), W, SC(24), T(S_NOAUDIO), DT_CENTER | DT_VCENTER | DT_SINGLELINE); ZeroMemory(&MV.bPlay, sizeof(RECT) * 3); return; }
+    int pos = MV.open ? mciInt(L"position") : 0; if (MV.len && pos > MV.len) pos = MV.len;
+    SetRect(&MV.bBar, bx, cy - SC(12), bx + bw, cy + SC(12));
+    roundRect(dc, bx, cy - SC(3), bw, SC(6), SC(3), TH.panel2, TH.panel2);
+    int fw = MV.len ? (int)((long long)bw * pos / MV.len) : 0; if (fw > 0) roundRect(dc, bx, cy - SC(3), fw, SC(6), SC(3), TH.accent, TH.accent);
+    roundRect(dc, bx + fw - SC(6), cy - SC(6), SC(12), SC(12), SC(6), TH.text, TH.text);
+    wchar_t t1[16], t2[16], tt[40]; fmtTime(t1, pos); fmtTime(t2, MV.len); _snwprintf(tt, 40, L"%ls / %ls", t1, t2); tt[39] = 0;
+    textAt(dc, hFontCode, TH.dim, 0, cy + SC(12), W, SC(24), tt, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    int s = SC(40), gy = cy + SC(46);
+    SetRect(&MV.bPlay, W / 2 - s - SC(6), gy, W / 2 - SC(6), gy + s); SetRect(&MV.bStop, W / 2 + SC(6), gy, W / 2 + SC(6) + s, gy + s);
+    roundRect(dc, MV.bPlay.left, gy, s, s, SC(6), TH.panel2, TH.panel2); roundRect(dc, MV.bStop.left, gy, s, s, SC(6), TH.panel2, TH.panel2);
+    HBRUSH br = CreateSolidBrush(TH.text); HGDIOBJ ob = SelectObject(dc, br); HGDIOBJ op = SelectObject(dc, GetStockObject(NULL_PEN));
+    int px = MV.bPlay.left, m = SC(13);
+    if (MV.playing) { Rectangle(dc, px + m, gy + m, px + m + SC(5), gy + s - m + 1); Rectangle(dc, px + s - m - SC(5), gy + m, px + s - m, gy + s - m + 1); }
+    else { POINT tri[3] = {{px + m + SC(2), gy + m - SC(1)}, {px + s - m + SC(2), gy + s / 2}, {px + m + SC(2), gy + s - m + SC(1)}}; Polygon(dc, tri, 3); }
+    Rectangle(dc, MV.bStop.left + m, gy + m, MV.bStop.left + s - m + 1, gy + s - m + 1);
+    SelectObject(dc, op); SelectObject(dc, ob); DeleteObject(br);
+}
+static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_PAINT: {
+        PAINTSTRUCT ps; HDC wdc = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r);
+        HDC dc = CreateCompatibleDC(wdc); HBITMAP bm = CreateCompatibleBitmap(wdc, r.right, r.bottom); HGDIOBJ ob = SelectObject(dc, bm);
+        viewPaint(dc, r.right, r.bottom);
+        BitBlt(wdc, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
+        EndPaint(h, &ps); return 0;
+    }
+    case WM_ERASEBKGND: return 1;
+    case WM_SIZE: InvalidateRect(h, NULL, FALSE); return 0;
+    case WM_TIMER:
+        if (wp == 1) { wchar_t md[32] = L""; mciSendStringW(L"status jbaud mode", md, 32, NULL); if (wcscmp(md, L"playing")) { MV.playing = 0; KillTimer(h, 1); } InvalidateRect(h, NULL, FALSE); }
+        return 0;
+    case WM_LBUTTONDOWN: {
+        POINT pt = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; SetFocus(h);
+        if (MV.kind != 2) return 0;
+        if (PtInRect(&MV.bPlay, pt)) audPlay(); else if (PtInRect(&MV.bStop, pt)) audStop();
+        else if (PtInRect(&MV.bBar, pt) && MV.bBar.right > MV.bBar.left) audSeek((int)((long long)(pt.x - MV.bBar.left) * MV.len / (MV.bBar.right - MV.bBar.left)));
+        return 0;
+    }
+    case WM_KEYDOWN: if (wp == VK_SPACE && MV.kind == 2) { audPlay(); return 0; } break;
+    case WM_SETCURSOR: { POINT pt; GetCursorPos(&pt); ScreenToClient(h, &pt); if (MV.kind == 2 && (PtInRect(&MV.bPlay, pt) || PtInRect(&MV.bStop, pt) || PtInRect(&MV.bBar, pt))) { SetCursor(LoadCursor(NULL, IDC_HAND)); return TRUE; } break; }
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+/* 지금 탭이 그림 · 소리면 보기 · 아니면 코드 칸 */
+static void viewSync(void) {
+    int media = CURD >= 0 && DOCS[CURD].kind;
+    if (hWel && IsWindowVisible(hWel)) return;
+    if (hView) ShowWindow(hView, media ? SW_SHOW : SW_HIDE);
+    if (hEdit) ShowWindow(hEdit, media ? SW_HIDE : SW_SHOW);
+    if (hGut) ShowWindow(hGut, media ? SW_HIDE : SW_SHOW);
+}
+
 /* ================= 탭 · 열기 · 저장 ================= */
 static void setTitle(void) {
     wchar_t t[MAX_PATH * 2];
@@ -504,12 +658,18 @@ static void tabsChanged(void) { if (hTabs) InvalidateRect(hTabs, NULL, FALSE); i
 static void tabLabel(int i) { (void)i; tabsChanged(); }
 /* 지금 탭의 글자 · 선택 · 스크롤을 DOCS 에 기억 */
 static void docStash(void) {
-    if (CURD < 0) return;
+    if (CURD < 0 || DOCS[CURD].kind) return;
     Doc *d = &DOCS[CURD]; free(d->text); d->text = editText();
     SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&d->sel); SendMessageW(hEdit, EM_GETSCROLLPOS, 0, (LPARAM)&d->scroll);
 }
 static void docShow(int i) {
     CURD = i; tabsChanged();
+    if (i < 0 || !DOCS[i].kind) mediaClose();
+    viewSync();
+    if (i >= 0 && DOCS[i].kind) {   /* 그림 · 소리 */
+        if (_wcsicmp(MV.path, DOCS[i].path)) mediaOpen(DOCS[i].path, DOCS[i].kind);
+        setTitle(); status(L""); SetFocus(hView); return;
+    }
     COLORING = 1;
     if (i < 0) { SetWindowTextW(hEdit, L""); SendMessageW(hEdit, EM_SETREADONLY, TRUE, 0); COLORING = 0; setTitle(); return; }
     Doc *d = &DOCS[i];
@@ -554,8 +714,16 @@ static void closeAll(void) { for (int i = 0; i < NDOCS; i++) free(DOCS[i].text);
 static int findDoc(const wchar_t *p) { for (int i = 0; i < NDOCS; i++) if (!_wcsicmp(DOCS[i].path, p)) return i; return -1; }
 static int openFile(const wchar_t *p, int ro) {
     int k = findDoc(p); if (k >= 0) { if (k != CURD) { docStash(); docShow(k); } return k; }
-    if (!isTextName(p)) { wchar_t m[MAX_PATH + 64]; _snwprintf(m, MAX_PATH + 64, T(S_BINARY), baseName(p)); m[MAX_PATH + 63] = 0; status(L"%ls", m); return -1; }
+    int kind = mediaKind(p);
+    if (!kind && !isTextName(p)) { wchar_t m[MAX_PATH + 64]; _snwprintf(m, MAX_PATH + 64, T(S_BINARY), baseName(p)); m[MAX_PATH + 63] = 0; status(L"%ls", m); return -1; }
     if (NDOCS >= MAXDOC) closeDoc(0);
+    if (kind) {   /* 그림 · 소리: 글자 없이 읽기 전용 탭 */
+        docStash();
+        Doc *d = &DOCS[NDOCS]; ZeroMemory(d, sizeof *d);
+        wcsncpy(d->path, p, MAX_PATH - 1); d->ro = 1; d->kind = kind;
+        NDOCS++; tabLabel(NDOCS - 1); docShow(NDOCS - 1);
+        return NDOCS - 1;
+    }
     DWORD n; char *b = readFileA(p, &n); if (!b) { msgf(MB_ICONERROR, T(S_FAILFILE), p); return -1; }
     docStash();
     Doc *d = &DOCS[NDOCS]; ZeroMemory(d, sizeof *d);
@@ -1398,7 +1566,6 @@ static int logJump(int line) {
 #define TABH SC(36)
 #define PHEAD SC(32)
 #define PWID (EXPL ? SC(260) : 0)
-static HWND hWel;
 static int logH(int H) { if (!LOGV) return 0; int lh = SC(LOGH); int mx = H - TBH - SBH - TABH - PHEAD - SC(80); if (lh > mx) lh = mx; if (lh < SC(60)) lh = SC(60); return lh; }
 static int runTop(int H) { return LOGV ? H - SBH - logH(H) - PHEAD : H - SBH; }
 static void editMargins(void) { RECT r; GetClientRect(hEdit, &r); r.left += SC(8); r.top += SC(4); SendMessageW(hEdit, EM_SETRECT, 0, (LPARAM)&r); RECT q; GetClientRect(hLog, &q); q.left += SC(10); q.top += SC(4); SendMessageW(hLog, EM_SETRECT, 0, (LPARAM)&q); }
@@ -1505,6 +1672,7 @@ static void layout(void) {
     int ey = TBH + TABH, eh = rt - ey;
     MoveWindow(hGut, ex, ey, SC(52), eh, TRUE);
     MoveWindow(hEdit, ex + SC(52), ey, W - ex - SC(52), eh, TRUE);
+    MoveWindow(hView, ex, ey, W - ex, eh, TRUE); viewSync();
     ShowWindow(hLog, LOGV ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_CLEAR], LOGV ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_HIDE], LOGV ? SW_SHOW : SW_HIDE);
     if (LOGV) {
         MoveWindow(hBtn[B_HIDE], W - SC(8) - SC(28), rt + SC(2), SC(28), SC(28), TRUE);
@@ -1629,6 +1797,15 @@ static void selftestNext(void) {
         /* 설명서 */
         if (NDOC) { int k = openFile(DOCP[0], 1); logLine(L"[selftest] doc %ls lines=%d ro=%d", baseName(DOCP[0]), (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0), k >= 0 ? DOCS[k].ro : -1); }
         logLine(L"[selftest] tabs=%d", NDOCS);
+        /* 그림 · 소리 보기: 프로젝트에서 처음 찾은 것 */
+        for (int want = 1; want <= 2; want++) for (int i = 0; i < NTP; i++) if (mediaKind(TPATHS[i]) == want) {
+            int k = openFile(TPATHS[i], 1); MSG mm; DWORD t0 = GetTickCount(); while (GetTickCount() - t0 < 400) { while (PeekMessageW(&mm, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&mm); DispatchMessageW(&mm); } Sleep(20); }
+            if (want == 1) logLine(L"[selftest] img %ls ok=%d %dx%d", baseName(TPATHS[i]), MV.ok, MV.w, MV.h);
+            else logLine(L"[selftest] audio %ls ok=%d len=%dms", baseName(TPATHS[i]), MV.ok, MV.len);
+            _snwprintf(p, MAX_PATH + 8, L"%ls-%ls.bmp", SELFOUT, want == 1 ? L"img" : L"aud"); p[MAX_PATH + 7] = 0; saveShot(p);
+            if (k >= 0) closeDoc(k);
+            break;
+        }
         { DlgCtx c1 = {0, 0, setCmd}; shotDialog(buildSettings(&c1), L"set"); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); }
         { HMENU m = menuNew(); menuAdd(m, 1, L"x", L"x", NULL, 0); DestroyMenu(m); }
         logLine(L"[selftest] ui=%ls lang=%ls", CFG.mono ? L"mono" : L"color", LANGCODE[LANG]);
@@ -1805,6 +1982,7 @@ static void createUI(HINSTANCE hi) {
     hTabs = mkChild(L"JBDevTabs", TabsProc, ID_TAB, hi);
     hPath = mkChild(L"JBDevPath", PathProc, ID_PATH, hi);
     hGut = mkChild(L"JBDevGutter", GutProc, ID_GUT, hi);
+    hView = mkChild(L"JBDevView", ViewProc, 4321, hi); ShowWindow(hView, SW_HIDE);
     hEdit = CreateWindowExW(0, MSFTEDIT_CLASS, L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_NOHIDESEL | ES_WANTRETURN, 0, 0, 10, 10, hMain, (HMENU)ID_EDIT, hi, NULL);
     SendMessageW(hEdit, EM_SETTEXTMODE, TM_RICHTEXT | TM_MULTILEVELUNDO | TM_MULTICODEPAGE, 0);   /* 색칠하려면 서식 있는 글 (붙여 넣기는 글자만) */
     SendMessageW(hEdit, WM_SETFONT, (WPARAM)hFontCode, TRUE); SendMessageW(hEdit, EM_SETEVENTMASK, 0, ENM_CHANGE | ENM_SCROLL | ENM_UPDATE | ENM_SELCHANGE); SendMessageW(hEdit, EM_EXLIMITTEXT, 0, 64 * 1024 * 1024);

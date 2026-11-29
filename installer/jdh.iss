@@ -2,13 +2,15 @@
 [Setup]
 AppId={{6B1E6C0E-5E0B-4B1B-9C0E-4A44483D4831}
 AppName=JDH (JawBreaker Development Helper)
-AppVersion=0.8.6
+AppVersion=0.8.7
 DefaultDirName={localappdata}\Programs\JDH
 DefaultGroupName=JawBreaker
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=out
-OutputBaseFilename=JDH-Setup-0.8.6
+OutputBaseFilename=JDH-Setup-0.8.7
+SetupIconFile=..\win\jdh.ico
+UninstallDisplayIcon={app}\bin\jbdev.exe
 Compression=lzma2
 SolidCompression=yes
 ChangesEnvironment=yes
