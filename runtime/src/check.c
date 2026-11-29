@@ -60,7 +60,8 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"sendto",1,{S_}},
     {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
-    {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},{NULL}};
+    {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
+    {"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"emit",3,{S_,S_,A_}},{"ask",3,{S_,S_,J_}},{"receive",1,{S_}},{"disconnect",1,{S_}},{NULL}};
 static const Spec *spec(const Spec *t, const char *n) { for (; t->name; t++) if (!strcmp(t->name, n)) return t; return NULL; }
 static char *specList(const Spec *t, const char *pre, int objStyle) {
     size_t cap = 1024, L = 0; char *s = jb_alloc(cap); s[0] = 0;
@@ -411,6 +412,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             int pt = ex(e->args.v[0], sc, ns);
             if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "fileExists 에는 경로(문자열)를 넣습니다 (예: \"save/s.json\") — 받은 형식: %s", tyTxt(pt, e->args.v[0]));
             e->fileEx = 1; return e->ty = TY_BIT;
+        }
+        if ((!strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs")) && jaw) {   /* jaw.peerOn("p") · jaw.peerMsgs("p") */
+            if (e->args.n != 1) E(e, "'%s' 은(는) 값 1개가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
+            int pt = ex(e->args.v[0], sc, ns);
+            if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "%s 에는 연결 이름(문자열)을 넣습니다 (예: \"p\") — 받은 형식: %s", e->name, tyTxt(pt, e->args.v[0]));
+            e->peerQ = 1; return e->ty = !strcmp(e->name, "peerOn") ? TY_BIT : TY_INT;
         }
         const char *sig; int sr; int sn = strf_n(e->name, &sig, &sr);
         if (sn >= 0 && jaw) {
@@ -809,8 +816,16 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         if (st != TY_STRING && st != TY_ANY) E(c->saveAs, "save as 다음은 id 문자열입니다 (받은 형식: %s)", tyTxt(st, c->saveAs));
         if (st == TY_ANY) c->saveAs->chk = TY_STRING;
     }
-    int isCopy = IS(M_JAW, "copyFileData");
-    if (c->asName && !IS(M_DIS, "getVar") && !isCopy) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) 뒤에서만 쓸 수 있습니다");
+    int isCopy = IS(M_JAW, "copyFileData"), isPeer = IS(M_JAW, "ask") || IS(M_JAW, "receive");
+    if (c->asName && !IS(M_DIS, "getVar") && !isCopy && !isPeer) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) 뒤에서만 쓸 수 있습니다");
+    if (isPeer) {   /* jaw.ask(…) as ("변수") · jaw.receive("이름") as ("compound 변수") — 에디터와 같은 문구 */
+        if (!c->asName || !c->asQ) E(c, "%s 은(는) 받을 변수를 as (\"이름\") 으로 정합니다 (예: jaw.%s as (\"v\");)", c->name, !strcmp(c->name, "ask") ? "ask(\"p\", \"score\", [3, 4])" : "receive(\"p\")");
+        c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
+        if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
+        if (!strcmp(c->name, "receive") && i->ty != TY_COMPOUND) EL(c->asLine, "receive 는 compound 변수에 [이름, 값] 으로 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        if (i->ty == TY_MATRIX || i->ty == TY_DATA) EL(c->asLine, "ask 의 답은 int · float · string · bit · list · compound 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        c->asInfo = i;
+    }
     if (isCopy) {   /* jaw.copyFileData("경로") as ("data 변수"); */
         if (!c->asName || !c->asQ) E(c, "copyFileData 는 받을 data 변수를 as (\"이름\") 으로 정합니다 (예: jaw.copyFileData(\"doc/a.txt\") as (\"doc\");)");
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);

@@ -169,6 +169,19 @@
 //   読むたびに新しい値 · 文字列の中でも: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //
+// ── 外部プログラム (バックエンド) とのやり取り — JS · Python · C# など ──
+//   jaw.connect("p", "ws://127.0.0.1:7000");   別に起動したバックエンドに接続 (Web · EXE · 待たない)
+//   jaw.spawn("p", "node", ["back.js"]);       プログラムを起動し標準入出力で接続 (EXE のみ)
+//   jaw.ask("p", "score", [3, 4]) as ("v");    バックエンドの関数を呼び、答えを v に (10 秒まで待つ)
+//   jaw.emit("p", "hit", [10, 20]);            通知を送る · jaw.receive("p") as ("e"); 次の通知を待つ → e = [名前, 値]
+//   jaw.disconnect("p");   式: jaw.peerOn("p") (接続中 1) · jaw.peerMsgs("p") (たまった通知の数)
+//   バックエンド側のヘルパー: JDH インストールフォルダの sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
+//
+// ── C · C++ 下位言語 (JawBreaker Dev.) ──
+//   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
+//   C 側: #include "jdh.h"  JB_EXPORT int add(int a, int b) { return a + b; }   → var int call n = m.add(1, 2);
+//   型: int · bool (bit) · double (float) · const char * (string) · void — 実行 · 書き出し時に jdh が一緒にコンパイル
+//
 // ── JSON の保存 ────────────────────────
 //   jaw.setJson("id", 値);           値を id で保持 (その時点のコピー) — 数値 · 文字列 · 行列 · リスト · compound
 //                                    [ … ] を直接書くと compound:  jaw.setJson("save", [3, "Lee", [10, 20]]);

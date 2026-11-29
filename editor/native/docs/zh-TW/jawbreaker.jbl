@@ -169,6 +169,19 @@
 //   每次讀取都是新值 · 字串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //
+// ── 與外部程式 (後端) 通訊 — JS · Python · C# 等 ──
+//   jaw.connect("p", "ws://127.0.0.1:7000");   連接另行啟動的後端 (網頁 · EXE · 不等待)
+//   jaw.spawn("p", "node", ["back.js"]);       啟動程式並透過標準輸入輸出連接 (僅 EXE)
+//   jaw.ask("p", "score", [3, 4]) as ("v");    呼叫後端函式, 回答放入 v (最多等 10 秒)
+//   jaw.emit("p", "hit", [10, 20]);            發送通知 · jaw.receive("p") as ("e"); 等待下一個通知 → e = [名稱, 值]
+//   jaw.disconnect("p");   運算式: jaw.peerOn("p") (已連接為 1) · jaw.peerMsgs("p") (積壓的通知數)
+//   後端輔助: JDH 安裝資料夾的 sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
+//
+// ── C · C++ 子語言 (JawBreaker Dev.) ──
+//   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
+//   C 側: #include "jdh.h"  JB_EXPORT int add(int a, int b) { return a + b; }   → var int call n = m.add(1, 2);
+//   型別: int · bool (bit) · double (float) · const char * (string) · void — 執行 · 匯出時 jdh 一起編譯
+//
 // ── 儲存 JSON ──────────────────────────
 //   jaw.setJson("id", 值);           把值以 id 存起來 (當時的副本) — 數字 · 字串 · 矩陣 · 串列 · compound
 //                                    直接寫 [ … ] 則為 compound:   jaw.setJson("save", [3, "Lee", [10, 20]]);

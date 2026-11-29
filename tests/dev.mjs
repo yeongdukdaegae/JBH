@@ -160,6 +160,19 @@ await pg.evaluate(()=>{delete files['lib/Lists.jbx'];});
    ok(L.some(x=>x.includes(want)),'returns error: '+want);
  }
  await pg.evaluate(()=>{delete files['lib/Ret.jbx'];});}
+// ---- 밖의 프로그램 (백엔드) 과 주고받기 — sdk/bridge/jdh_bridge.js · tests/peer_back.js · 실행기(EXE) 와 같은 줄 ----
+{const {spawn}=await import('child_process');const srv=spawn('node',[ROOT+'/tests/peer_back.js','7010'],{stdio:['ignore','pipe','inherit']});
+ await new Promise(r=>{srv.stdout.on('data',d=>{if(String(d).includes('ready'))r();});setTimeout(r,3000);});
+ try{
+  L=await run(fs.readFileSync(ROOT+'/tests/fixtures/peer-main.jb','utf8'),1500);console.log(L.map(x=>'    | '+x).join('\n'));
+  ok(L.includes('s=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0')&&L.includes('off=0'),'backend: connect · ask · emit · receive · peerOn (same lines as the EXE)');
+  for(const [body,want] of [['jaw.connect("p", "ws://127.0.0.1:7010");\n    var int call s = 0;\n    jaw.ask("p", "fail", []) as ("s");',"백엔드 'p': 일부러 실패"],
+    ['jaw.spawn("p", "node", ["back.js"]);','jaw.spawn (프로그램 띄우기) 은 EXE 에서만 됩니다'],['var int call s = 0;\n    jaw.ask("q", "x", []) as ("s");',"'q' 연결이 없습니다"],
+    ['jaw.connect("p", "ws://127.0.0.1:7010");\n    var int call s = 0;\n    jaw.ask("p", "greet", ["a"]) as ("s");','은(는) 숫자가 아니라 int 변수'],['var int call e = 0;\n    jaw.receive("p") as ("e");','receive 는 compound 변수에']]){
+    L=await run('Use jawbreaker call jaw;\nrun{\n    '+body+'\n}\n',700);
+    ok(L.some(x=>x.includes(want)),'backend error: '+want);
+  }
+ }finally{srv.kill();}}
 // ---- C · C++ 하위 언어 (Use c · Use cpp · 엔진 1.8) — jdh 가 구운 것 (lib/src_….jbx) 으로 실행 · 신뢰 창 없음 · 실행기(EXE) 와 같은 줄 ----
 {await pg.evaluate(([a,b,m,v])=>{files['lib/src_lib_m_c.jbx']=bytesToDataUrl('src_lib_m_c.jbx',new Uint8Array(a));files['lib/src_lib_v_cpp.jbx']=bytesToDataUrl('src_lib_v_cpp.jbx',new Uint8Array(b));files['lib/m.c']=m;files['lib/v.cpp']=v;},
    [[...fs.readFileSync(ROOT+'/tests/fixtures/dev-src_lib_m_c.jbx')],[...fs.readFileSync(ROOT+'/tests/fixtures/dev-src_lib_v_cpp.jbx')],fs.readFileSync(ROOT+'/tests/fixtures/sub-m.c','utf8'),fs.readFileSync(ROOT+'/tests/fixtures/sub-v.cpp','utf8')]);

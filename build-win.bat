@@ -25,6 +25,8 @@ if not exist dist\sdk\apk mkdir dist\sdk\apk
 copy /y editor\native\apk-tpl.json dist\sdk\apk\apk-tpl.json >nul || exit /b 1
 if not exist dist\sdk mkdir dist\sdk
 copy /y sdk\jdh.h dist\sdk\jdh.h >nul || exit /b 1
+if not exist dist\sdk\bridge mkdir dist\sdk\bridge
+copy /y sdk\bridge\* dist\sdk\bridge\ >nul || exit /b 1
 xcopy /e /i /q /y runtime\src dist\sdk\runtime\src >nul || exit /b 1
 xcopy /e /i /q /y runtime\vendor dist\sdk\runtime\vendor >nul || exit /b 1
 if not exist dist\sdk\runtime\win mkdir dist\sdk\runtime\win

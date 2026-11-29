@@ -48,6 +48,8 @@ jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 現在のミリ秒 (0 ~ 999)
 jawbreaker	nowTime	var	float	nowTime	jawbreaker · 1970-01-01 UTC からの秒 (小数 = ミリ秒)
 jawbreaker	isKeyInput	func	("キー") → bit	isKeyInput("$0")	jawbreaker · そのキーを押している間 1 ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · プロジェクトにそのファイル (フォルダ) があれば 1
+jawbreaker	peerOn	func	("이름") → bit	peerOn("$0")	jawbreaker · バックエンドに接続中なら 1
+jawbreaker	peerMsgs	func	("이름") → int	peerMsgs("$0")	jawbreaker · たまっている (まだ receive していない) 通知の数
 jawbreaker	log	builtin	(値)	log($0);	jawbreaker · デバッグログに出力
 jawbreaker	print	builtin	(値)	print($0);	jawbreaker · デバッグログに出力
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · ms ミリ秒待つ
@@ -68,6 +70,12 @@ jawbreaker	copyFileData	builtin	("パス") as ("data 変数")	copyFileData("$0")
 jawbreaker	overWriteFile	builtin	(値, "パス")	overWriteFile($0);	jawbreaker · 値のバイトでファイルを上書き (genJson と同じ場所)
 jawbreaker	exportFile	builtin	("パス.json", "ファイル名")	exportFile($0);	jawbreaker · そのファイルを難読化して端末にダウンロード
 jawbreaker	openFile	builtin	("パス.json")	openFile("$0");	jawbreaker · 端末のファイルを選んでそのパスに取り込む (選ぶまで待つ)
+jawbreaker	connect	builtin	("이름", "ws://…")	connect($0);	jawbreaker · 外部プログラム (バックエンド) に WebSocket で接続
+jawbreaker	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	jawbreaker · 外部プログラムを起動し標準入出力で接続 (EXE のみ)
+jawbreaker	emit	builtin	("이름", "알림", 값)	emit($0);	jawbreaker · バックエンドに通知を送る
+jawbreaker	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	jawbreaker · バックエンドの関数を呼び、答えを待つ (10 秒まで)
+jawbreaker	receive	builtin	("이름") as ("compound 변수")	receive("$0");	jawbreaker · バックエンドからの次の通知を待つ → [名前, 値]
+jawbreaker	disconnect	builtin	("名前")	disconnect("$0");	jawbreaker · バックエンドとの接続を閉じる
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } の中 · このファイル全体をオブジェクトにバインド (そのオブジェクトができると実行)
 DisPlayer	waitF	func	(int フレーム)	waitF($0);	DisPlayer · 画面のフレーム n 個分待つ (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 画面いっぱいのディスプレイを開く · (0, 0) = 左下

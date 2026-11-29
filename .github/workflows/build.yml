@@ -268,7 +268,7 @@ jobs:
           if (-not ($py | Where-Object { "$_" -eq 'py wss=HTTP/1.1 101 Switching Protocols first=welcome echo=132' })) { Write-Host '✖ Python wss'; $bad++ }
           if ($cu -ne 'hi GET') { Write-Host '✖ curl https'; $bad++ }
           if ($bad) { exit 1 }
-      - name: 엔진 1.8 — 값을 돌려주는 명령어 (Ret) · C · C++ 하위 언어 (Use c · Use cpp — 웹 시험과 같은 main.jb · 같은 줄)
+      - name: 엔진 1.8 — 값을 돌려주는 명령어 (Ret) · C · C++ 하위 언어 (Use c · Use cpp) · 백엔드 (connect · spawn) — 웹 시험과 같은 main.jb · 같은 줄
         shell: pwsh
         run: |
           $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'; $bad = 0
@@ -284,6 +284,17 @@ jobs:
           if (-not ($out | Where-Object { "$_" -eq 'a=42 h=1.5 t=x#2 o=1 vs=55 r=ababab' })) { Write-Host '✖ Use c · Use cpp (EXE)'; $bad++ }
           if (-not ($out | Where-Object { "$_".Contains('hello from C') })) { Write-Host '✖ C 의 jdh_log'; $bad++ }
           dist\bin\jdh.exe build html SubGame -o sub.html; if ($LASTEXITCODE) { Write-Host '✖ build html'; $bad++ }
+          # 밖의 프로그램 (백엔드) — WebSocket (jaw.connect) · 표준 입출력 (jaw.spawn) — 웹 시험과 같은 main.jb · 같은 줄
+          $srv = Start-Process node -ArgumentList 'tests\peer_back.js', '7010' -PassThru -WindowStyle Hidden; Start-Sleep -Seconds 2
+          dist\bin\jdh.exe new project PeerGame; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\peer-main.jb PeerGame\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
+          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ jaw.connect (EXE)'; $bad++ }
+          Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue
+          Copy-Item tests\fixtures\peer-spawn-main.jb PeerGame\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
+          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ jaw.spawn (EXE)'; $bad++ }
+          if (-not ($out | Where-Object { "$_".Contains("백엔드 'p': 일부러 실패") })) { Write-Host '✖ 백엔드 오류'; $bad++ }
           if ($bad) { exit 1 }
       - name: data 형식 시험 (넣기 · 꺼내기 · 안 맞으면 건너뜀 — 웹 시험과 같은 main.jb · 같은 줄)
         shell: pwsh

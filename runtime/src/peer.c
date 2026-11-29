@@ -1,0 +1,256 @@
+/* 밖의 프로그램 (백엔드) 과 주고받기 — 엔진 1.8 · 에디터 (웹) 의 peers 와 같은 뜻 · sdk/bridge 의 도우미와 같은 규약
+ *   jaw.connect("p", "ws://…")  · jaw.spawn("p", "명령", ["인자", …]) (표준 입출력 · 한 줄 = 메시지 하나)
+ *   jaw.emit("p", "알림", 값) · jaw.ask("p", "함수", [인자…]) as ("변수") (10초) · jaw.receive("p") as ("compound 변수") · jaw.disconnect("p")
+ *   식: jaw.peerOn("p") (연결됨 1) · jaw.peerMsgs("p") (쌓인 알림 수)
+ *   규약: {"t":"call","id":n,"fn":"…","args":[…]} → {"t":"ret","id":n,"v":…} · {"t":"err","id":n,"msg":"…"} · {"t":"ev","name":"…","v":…} */
+#include "rt.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <pthread.h>
+#include <math.h>
+#include <stdint.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#include <signal.h>
+#include <sys/wait.h>
+#endif
+int jdh_ws_open(const char *url); int jdh_ws_state(int id); int jdh_ws_send(int id, const void *data, int n, int text);
+int jdh_ws_peek(int id); int jdh_ws_recv(int id, void *buf, int n); void jdh_ws_close(int id);
+
+static int32_t i32(double x) { if (!isfinite(x)) return 0; double t = fmod(trunc(x), 4294967296.0); if (t < 0) t += 4294967296.0; return (int32_t)(uint32_t)t; }
+typedef struct { char *name; Value v; } PEv;
+typedef struct { int id, done, isErr; Value v; char *msg; } PRet;
+typedef struct Peer {
+    const char *name; int kind;   /* 1 WebSocket · 2 자식 프로세스 */
+    int ws, st;                    /* st: 0 여는 중 · 1 열림 · 2 닫힘 */
+    pthread_mutex_t mu; char **lines; int nlines;   /* 프로세스가 보낸 줄 (읽기 스레드가 넣음) */
+    PEv *q; int nq; PRet *rets; int nrets; int seq;
+#ifdef _WIN32
+    HANDLE proc, in, out;
+#else
+    pid_t pid; int in, out;
+#endif
+} Peer;
+static Peer **PEERS; static int NPEERS;
+static Peer *peerFind(const char *nm) { for (int i = 0; i < NPEERS; i++) if (!strcmp(PEERS[i]->name, nm)) return PEERS[i]; return NULL; }
+
+/* ---- 메시지 읽기: 맨 바깥 { } 의 키 → 값 자리 (문자열 · 중첩은 건너뜀) ---- */
+static const char *jskip(const char *p) {
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    if (*p == '"') { p++; while (*p && *p != '"') { if (*p == '\\' && p[1]) p++; p++; } return *p ? p + 1 : p; }
+    if (*p == '[' || *p == '{') { int d = 0; do { if (*p == '"') { p = jskip(p); continue; } if (*p == '[' || *p == '{') d++; else if (*p == ']' || *p == '}') d--; if (*p) p++; } while (*p && d > 0); return p; }
+    while (*p && *p != ',' && *p != '}' && *p != ']') p++;
+    return p;
+}
+/* key 의 값 글자 (malloc) · 없으면 NULL */
+static char *jfield(const char *s, const char *key) {
+    const char *p = s; while (*p == ' ' || *p == '\t') p++; if (*p != '{') return NULL; p++;
+    for (;;) {
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n' || *p == ',') p++;
+        if (*p != '"') return NULL;
+        const char *k = p + 1, *ke = jskip(p) - 1; p = ke + 1;
+        while (*p == ' ' || *p == '\t') p++; if (*p != ':') return NULL; p++;
+        while (*p == ' ' || *p == '\t') p++;
+        const char *v = p, *ve = jskip(p); p = ve;
+        if ((size_t)(ke - k) == strlen(key) && !strncmp(k, key, ke - k)) { size_t n = ve - v; char *o = malloc(n + 1); memcpy(o, v, n); o[n] = 0; return o; }
+        if (!*p || *p == '}') return NULL;
+    }
+}
+static char *jstr(const char *s, const char *key) {   /* 문자열 값 (\" \\ \n 만 풂) */
+    char *f = jfield(s, key); if (!f || f[0] != '"') { free(f); return NULL; }
+    char *o = malloc(strlen(f) + 1), *w = o;
+    for (const char *r = f + 1; *r && *r != '"'; r++) { if (*r == '\\' && r[1]) { r++; *w++ = *r == 'n' ? '\n' : *r == 't' ? '\t' : *r; } else *w++ = *r; }
+    *w = 0; free(f); return o;
+}
+static int peerHandle(Peer *P, const char *line) {   /* 한 메시지 → 답 · 알림 */
+    char *t = jstr(line, "t"); if (!t) return 0;
+    char *vs = jfield(line, "v"); Value v = v_num(0); int bad = 0;
+    if (vs) { int ok = json_parse(vs, &v); if (ok <= 0) { bad = 1; v = v_num(0); } }
+    if (!strcmp(t, "ret") || !strcmp(t, "err")) {
+        char *ids = jfield(line, "id"); int id = ids ? atoi(ids) : -1; free(ids);
+        for (int i = 0; i < P->nrets; i++) if (P->rets[i].id == id && !P->rets[i].done) {
+            PRet *r = &P->rets[i]; r->done = 1;
+            if (!strcmp(t, "err")) { r->isErr = 1; r->msg = jstr(line, "msg"); if (!r->msg) r->msg = jb_strdup("오류"); v_free(&v); }
+            else if (bad) { r->isErr = 1; r->msg = jb_strdup("답에 { } (객체) 가 있습니다 — [ ] · 숫자 · 문자열 · true/false · null 만 씁니다"); }
+            else r->v = v;
+            break;
+        }
+    } else if (!strcmp(t, "ev") && !bad && P->nq < 10000) {
+        char *nm = jstr(line, "name");
+        if (nm) { P->q = jb_realloc(P->q, sizeof(PEv) * (P->nq + 1)); P->q[P->nq].name = nm; P->q[P->nq].v = v; P->nq++; } else v_free(&v);
+    } else v_free(&v);
+    free(t); free(vs); return 1;
+}
+/* 들어온 것을 모두 처리 */
+static void peerPump(Peer *P) {
+    if (P->kind == 1) {
+        int s = jdh_ws_state(P->ws); P->st = s == 1 ? 1 : s == 0 ? 0 : 2;
+        for (int n; (n = jdh_ws_peek(P->ws)) >= 0; ) { char *b = malloc(n + 1); jdh_ws_recv(P->ws, b, n); b[n] = 0; peerHandle(P, b); free(b); }
+    } else {
+        pthread_mutex_lock(&P->mu); char **ls = P->lines; int n = P->nlines; P->lines = NULL; P->nlines = 0; pthread_mutex_unlock(&P->mu);
+        for (int i = 0; i < n; i++) { peerHandle(P, ls[i]); free(ls[i]); }
+        free(ls);
+    }
+}
+static void peerSend(Peer *P, const char *s) {
+    if (P->kind == 1) { jdh_ws_send(P->ws, s, (int)strlen(s), 1); return; }
+    size_t n = strlen(s); char *b = malloc(n + 2); memcpy(b, s, n); b[n] = '\n'; b[n + 1] = 0;
+#ifdef _WIN32
+    DWORD w; if (!WriteFile(P->in, b, (DWORD)(n + 1), &w, NULL)) P->st = 2;
+#else
+    if (write(P->in, b, n + 1) < 0) P->st = 2;
+#endif
+    free(b);
+}
+/* 자식 프로세스의 표준 출력 → 줄 */
+static void *readerThread(void *a) {
+    Peer *P = a; char buf[4096]; char *acc = NULL; size_t al = 0;
+    for (;;) {
+#ifdef _WIN32
+        DWORD n = 0; if (!ReadFile(P->out, buf, sizeof buf, &n, NULL) || !n) break;
+#else
+        ssize_t n = read(P->out, buf, sizeof buf); if (n <= 0) break;
+#endif
+        acc = realloc(acc, al + n + 1); memcpy(acc + al, buf, n); al += n; acc[al] = 0;
+        char *s = acc, *e;
+        while ((e = memchr(s, '\n', al - (s - acc)))) {
+            *e = 0; if (e > s && e[-1] == '\r') e[-1] = 0;
+            if (*s) { pthread_mutex_lock(&P->mu); P->lines = realloc(P->lines, sizeof(char*) * (P->nlines + 1)); P->lines[P->nlines++] = jb_strdup(s); pthread_mutex_unlock(&P->mu); }
+            s = e + 1;
+        }
+        al -= s - acc; memmove(acc, s, al);
+    }
+    free(acc); P->st = 2; return NULL;
+}
+static void peerClose(const char *nm) {
+    for (int i = 0; i < NPEERS; i++) if (!strcmp(PEERS[i]->name, nm)) {
+        Peer *P = PEERS[i]; P->st = 2;
+        if (P->kind == 1) jdh_ws_close(P->ws);
+        else {
+#ifdef _WIN32
+            CloseHandle(P->in); TerminateProcess(P->proc, 0); CloseHandle(P->proc);
+#else
+            close(P->in); kill(P->pid, SIGTERM); waitpid(P->pid, NULL, WNOHANG);
+#endif
+        }
+        PEERS[i] = PEERS[--NPEERS];   /* 읽기 스레드가 아직 쓸 수 있어 Peer 자체는 놓아 둠 */
+        return;
+    }
+}
+void peer_close_all(void) { while (NPEERS) peerClose(PEERS[0]->name); }
+static Peer *peerNew(const char *nm, int kind) {
+    peerClose(nm);
+    Peer *P = jb_calloc(sizeof(Peer)); P->name = jb_strdup(nm); P->kind = kind; pthread_mutex_init(&P->mu, NULL);
+    PEERS = jb_realloc(PEERS, sizeof(Peer*) * (NPEERS + 1)); PEERS[NPEERS++] = P; return P;
+}
+static Peer *peerOf(const char *nm, Node *c) { Peer *P = peerFind(nm); if (!P) RT(c, "'%s' 연결이 없습니다 — 먼저 jaw.connect(\"%s\", \"ws://…\") 로 접속하십시오", nm, nm); return P; }
+/* 받은 값 → 받는 변수의 형식 (에디터의 peerVal 과 같은 문구) */
+static Value peerVal(Value v, Info *info, Node *c) {
+    int ty = info->ty;
+    if (ty == TY_COMPOUND) { if (v.k == V_LIST) { v.u.l->comp = 1; return v; } Value l = v_list(1); list_push(l.u.l, v); return l; }
+    if (ty == TY_LIST) {
+        if (v.k != V_LIST) { Value l = v_list(0); list_push(l.u.l, v); return l; }
+        for (int i = 0; i < v.u.l->n; i++) if (v.u.l->items[i].k == V_LIST) { char *j = json_of(v); RT(c, "답 %s 은(는) 안에 목록이 있어 list 변수에 넣을 수 없습니다 — compound 를 쓰십시오", j); }
+        v.u.l->comp = 0; return v;
+    }
+    if (ty == TY_STRING) { if (v.k != V_STR) { char *j = json_of(v); RT(c, "답 %s 은(는) 문자열이 아니라 string 변수 '%s' 에 넣을 수 없습니다", j, c->asName); } return v; }
+    if (v.k != V_NUM) { char *j = json_of(v); RT(c, "답 %s 은(는) 숫자가 아니라 %s 변수 '%s' 에 넣을 수 없습니다", j, ty_name(ty), c->asName); }
+    if (ty == TY_INT) return v_num((double)i32(v.u.n));
+    if (ty == TY_BIT) return v_num(v.u.n != 0);
+    return v;
+}
+static int sleepTick(Env *env, Node *c) { extern int rt_peer_sleep(double ms, Env *env, Node *c); return rt_peer_sleep(8, env, c); }
+
+/* 문장 — 처리했으면 1 (*st 에 S_OK 등) */
+int peer_stmt(Node *c, Env *env, int *st) {
+    const char *n = c->name; *st = S_OK;
+    if (!strcmp(n, "connect")) {
+        char *nm = evs(c->args.v[0], env), *url = evs(c->args.v[1], env);
+        if (strncmp(url, "ws://", 5) && strncmp(url, "wss://", 6)) RT(c->args.v[1], "connect 의 주소는 ws:// 나 wss:// 로 시작합니다 (받은 값: \"%s\")", url);
+        Peer *P = peerNew(nm, 1); P->ws = jdh_ws_open(url); P->st = P->ws ? 0 : 2;
+        rt_sys("⇄ %s → %s", nm, url); free(nm); free(url); return 1;
+    }
+    if (!strcmp(n, "spawn")) {   /* jaw.spawn("이름", "명령", ["인자", …]) — 표준 입출력으로 (EXE 만) */
+        char *nm = evs(c->args.v[0], env), *cmd = evs(c->args.v[1], env); Value a = ev(c->args.v[2], env);
+        int na = a.k == V_LIST ? a.u.l->n : 1; char **av = jb_alloc(sizeof(char*) * (na + 2)); av[0] = cmd;
+        for (int i = 0; i < na; i++) { Value x = a.k == V_LIST ? a.u.l->items[i] : a; av[i + 1] = x.k == V_STR ? jb_strdup(x.u.s) : fmt_any(x); }
+        av[na + 1] = NULL;
+        Peer *P = peerNew(nm, 2); int ok = 0;
+#ifdef _WIN32
+        SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE }; HANDLE inR, inW, outR, outW;
+        if (CreatePipe(&inR, &inW, &sa, 0) && CreatePipe(&outR, &outW, &sa, 0)) {
+            SetHandleInformation(inW, HANDLE_FLAG_INHERIT, 0); SetHandleInformation(outR, HANDLE_FLAG_INHERIT, 0);
+            char *line = jb_strdup("");   /* 명령 줄: 인자마다 따옴표 (안의 " 는 \") */
+            for (int i = 0; av[i]; i++) { char *q = jb_fmt("%s%s\"", line, i ? " " : ""); free(line); line = q; for (const char *r = av[i]; *r; r++) { q = jb_fmt("%s%s%c", line, *r == '"' ? "\\" : "", *r); free(line); line = q; } q = jb_fmt("%s\"", line); free(line); line = q; }
+            int wl = MultiByteToWideChar(CP_UTF8, 0, line, -1, NULL, 0); wchar_t *wline = jb_alloc(sizeof(wchar_t) * wl); MultiByteToWideChar(CP_UTF8, 0, line, -1, wline, wl);
+            STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESTDHANDLES; si.hStdInput = inR; si.hStdOutput = outW; si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+            PROCESS_INFORMATION pi;
+            if (CreateProcessW(NULL, wline, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) { CloseHandle(pi.hThread); P->proc = pi.hProcess; P->in = inW; P->out = outR; ok = 1; }
+            CloseHandle(inR); CloseHandle(outW); if (!ok) { CloseHandle(inW); CloseHandle(outR); }
+            free(line); free(wline);
+        }
+#else
+        int pin[2], pout[2];
+        if (!pipe(pin) && !pipe(pout)) {
+            pid_t pid = fork();
+            if (pid == 0) { dup2(pin[0], 0); dup2(pout[1], 1); close(pin[1]); close(pout[0]); execvp(av[0], av); _exit(127); }
+            if (pid > 0) { close(pin[0]); close(pout[1]); P->pid = pid; P->in = pin[1]; P->out = pout[0]; ok = 1; signal(SIGPIPE, SIG_IGN); }
+        }
+#endif
+        if (!ok) { P->st = 2; RT(c, "프로그램을 띄우지 못했습니다: %s", cmd); }
+        P->st = 1; pthread_t th; pthread_create(&th, NULL, readerThread, P); pthread_detach(th);
+        rt_sys("⇄ %s → %s", nm, cmd);
+        v_free(&a); free(nm); return 1;
+    }
+    if (!strcmp(n, "emit")) {
+        char *nm = evs(c->args.v[0], env), *en = evs(c->args.v[1], env); Peer *P = peerOf(nm, c); peerPump(P);
+        if (P->st != 1) RT(c, "백엔드 '%s' 에 아직 연결되지 않았습니다 (jaw.peerOn 으로 확인)", nm);
+        Value v = ev(c->args.v[2], env); char *j = json_of(v), *ej = json_of(v_str(en));
+        char *m = jb_fmt("{\"t\":\"ev\",\"name\":%s,\"v\":%s}", ej, j); peerSend(P, m);
+        free(m); free(j); free(ej); v_free(&v); free(nm); free(en); return 1;
+    }
+    if (!strcmp(n, "ask")) {
+        rt_need_async(c);
+        char *nm = evs(c->args.v[0], env), *fn = evs(c->args.v[1], env); Peer *P = peerOf(nm, c);
+        Value a = ev(c->args.v[2], env); char *aj = json_of(a), *fj = json_of(v_str(fn));
+        double t0 = perf_now();
+        for (peerPump(P); P->st == 0 && perf_now() - t0 < 10000; peerPump(P)) { int r = sleepTick(env, c); if (r != S_OK) { *st = r; return 1; } }
+        if (P->st != 1) RT(c, "백엔드 '%s' 에 연결하지 못했습니다", nm);
+        int id = ++P->seq;
+        P->rets = jb_realloc(P->rets, sizeof(PRet) * (P->nrets + 1)); memset(&P->rets[P->nrets], 0, sizeof(PRet)); P->rets[P->nrets].id = id; int ri = P->nrets++;
+        char *m = jb_fmt("{\"t\":\"call\",\"id\":%d,\"fn\":%s,\"args\":%s%s%s}", id, fj, a.k == V_LIST ? "" : "[", aj, a.k == V_LIST ? "" : "]"); peerSend(P, m); free(m);
+        for (;;) {
+            peerPump(P);
+            if (P->rets[ri].done) break;
+            if (P->st == 2) RT(c, "백엔드 '%s' 와의 연결이 끊어졌습니다", nm);
+            if (perf_now() - t0 > 10000) RT(c, "백엔드 '%s' 이(가) 10초 안에 답하지 않았습니다 (%s)", nm, fn);
+            int r = sleepTick(env, c); if (r != S_OK) { *st = r; return 1; }
+        }
+        PRet R = P->rets[ri]; P->rets[ri] = P->rets[--P->nrets];
+        if (R.isErr) RT(c, "백엔드 '%s': %s", nm, R.msg);
+        Value got = peerVal(R.v, c->asInfo, c);
+        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = got;
+        v_free(&a); free(aj); free(fj); free(nm); free(fn); return 1;
+    }
+    if (!strcmp(n, "receive")) {
+        rt_need_async(c);
+        char *nm = evs(c->args.v[0], env); Peer *P = peerOf(nm, c);
+        for (;;) { peerPump(P); if (P->nq) break; if (P->st == 2) RT(c, "백엔드 '%s' 와의 연결이 끊어졌습니다", nm); int r = sleepTick(env, c); if (r != S_OK) { *st = r; return 1; } }
+        PEv e = P->q[0]; memmove(P->q, P->q + 1, sizeof(PEv) * (P->nq - 1)); P->nq--;
+        Value l = v_list(1); list_push(l.u.l, v_str(e.name)); list_push(l.u.l, e.v); free(e.name);
+        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = l;
+        free(nm); return 1;
+    }
+    if (!strcmp(n, "disconnect")) { char *nm = evs(c->args.v[0], env); peerClose(nm); free(nm); return 1; }
+    return 0;
+}
+/* 식: jaw.peerOn("p") · jaw.peerMsgs("p") */
+Value peer_query(Node *e, Env *env) {
+    char *nm = evs(e->args.v[0], env); Peer *P = peerFind(nm); free(nm);
+    if (P) peerPump(P);
+    if (!strcmp(e->name, "peerOn")) return v_num(P && P->st == 1);
+    return v_num(P ? P->nq : 0);
+}

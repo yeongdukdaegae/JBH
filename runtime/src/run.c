@@ -409,6 +409,7 @@ Value ev(Node *e, Env *env) {
             v_free(&x); return v_num(r);
         }
         if (e->canKey) { char *k = evs(e->args.v[0], env); int r = key_on(k); free(k); return v_num(r); }
+        if (e->peerQ) return peer_query(e, env);
         if (e->fileEx) {
             char *raw = evs(e->args.v[0], env); char *path = path_resolve(raw, e->file); free(raw);
             extern int rt_file_exists(const char *path);
@@ -834,9 +835,11 @@ static int doSleep(double ms, Env *env, Node *c) {
     C.sliceT = perf_now();
     return S_OK;
 }
+int rt_peer_sleep(double ms, Env *env, Node *c) { return doSleep(ms, env, c); }
 int jaw_call(Node *c, Env *env) {
     C.selfNow = env_self(env);
     const char *n = c->name;
+    if (c->target == M_JAW) { int st; if (peer_stmt(c, env, &st)) return st; }   /* 밖의 프로그램 (백엔드) */
     if (c->target == M_LIST) {
         Value *L = ev_ref(c->lnode, env);
         if (!strcmp(n, "add")) { Value v = v_own(chkd(ev(c->args.v[0], env), c->args.v[0])); L = ev_ref(c->lnode, env); list_push(L->u.l, v); return S_OK; }

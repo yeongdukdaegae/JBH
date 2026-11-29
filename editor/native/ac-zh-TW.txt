@@ -48,6 +48,8 @@ jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 目前毫秒 (0 ~ 999)
 jawbreaker	nowTime	var	float	nowTime	jawbreaker · 自 1970-01-01 UTC 起的秒數 (小數 = 毫秒)
 jawbreaker	isKeyInput	func	("按鍵") → bit	isKeyInput("$0")	jawbreaker · 按住該鍵時為 1 ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · 專案中有該檔案 (資料夾) 時為 1
+jawbreaker	peerOn	func	("이름") → bit	peerOn("$0")	jawbreaker · 連接後端時為 1
+jawbreaker	peerMsgs	func	("이름") → int	peerMsgs("$0")	jawbreaker · 尚未 receive 的通知數
 jawbreaker	log	builtin	(值)	log($0);	jawbreaker · 輸出到除錯日誌
 jawbreaker	print	builtin	(值)	print($0);	jawbreaker · 輸出到除錯日誌
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · 等待 ms 毫秒
@@ -68,6 +70,12 @@ jawbreaker	copyFileData	builtin	("路徑") as ("data 變數")	copyFileData("$0")
 jawbreaker	overWriteFile	builtin	(值, "路徑")	overWriteFile($0);	jawbreaker · 用值的位元組覆寫檔案 (與 genJson 相同的位置)
 jawbreaker	exportFile	builtin	("路徑.json", "檔案名稱")	exportFile($0);	jawbreaker · 把該檔案混淆後下載到裝置
 jawbreaker	openFile	builtin	("路徑.json")	openFile("$0");	jawbreaker · 選擇裝置上的檔案並匯入到該路徑 (等待選擇)
+jawbreaker	connect	builtin	("이름", "ws://…")	connect($0);	jawbreaker · 透過 WebSocket 連接外部程式 (後端)
+jawbreaker	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	jawbreaker · 啟動外部程式並透過標準輸入輸出連接 (僅 EXE)
+jawbreaker	emit	builtin	("이름", "알림", 값)	emit($0);	jawbreaker · 向後端發送通知
+jawbreaker	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	jawbreaker · 呼叫後端函式並等待回答 (最多 10 秒)
+jawbreaker	receive	builtin	("이름") as ("compound 변수")	receive("$0");	jawbreaker · 等待後端發來的下一個通知 → [名稱, 值]
+jawbreaker	disconnect	builtin	("名稱")	disconnect("$0");	jawbreaker · 關閉後端連接
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 內 · 把整個檔案綁定到物件 (該物件建立時執行)
 DisPlayer	waitF	func	(int 幀)	waitF($0);	DisPlayer · 等待 n 個畫面幀 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 開啟鋪滿螢幕的顯示畫面 · (0, 0) = 左下

@@ -48,6 +48,8 @@ jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 지금 밀리초 (0 ~ 999)
 jawbreaker	nowTime	var	float	nowTime	jawbreaker · 1970-01-01 UTC 부터의 초 (소수 = 밀리초)
 jawbreaker	isKeyInput	func	("키") → bit	isKeyInput("$0")	jawbreaker · 그 키를 누르고 있으면 1 ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · 프로젝트에 그 파일(폴더)이 있으면 1
+jawbreaker	peerOn	func	("이름") → bit	peerOn("$0")	jawbreaker · 백엔드에 연결되어 있으면 1
+jawbreaker	peerMsgs	func	("이름") → int	peerMsgs("$0")	jawbreaker · 쌓인 (아직 receive 하지 않은) 알림 수
 jawbreaker	log	builtin	(값)	log($0);	jawbreaker · 디버그 로그에 출력
 jawbreaker	print	builtin	(값)	print($0);	jawbreaker · 디버그 로그에 출력
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · ms 밀리초 대기
@@ -68,6 +70,12 @@ jawbreaker	copyFileData	builtin	("경로") as ("data 변수")	copyFileData("$0")
 jawbreaker	overWriteFile	builtin	(값, "경로")	overWriteFile($0);	jawbreaker · 값의 바이트로 파일을 덮어씀 (genJson 과 같은 곳)
 jawbreaker	exportFile	builtin	("경로.json", "파일 이름")	exportFile($0);	jawbreaker · 그 파일을 난독화해서 기기로 내려받기
 jawbreaker	openFile	builtin	("경로.json")	openFile("$0");	jawbreaker · 기기의 파일을 골라 그 경로로 가져옴 (고를 때까지 기다림)
+jawbreaker	connect	builtin	("이름", "ws://…")	connect($0);	jawbreaker · 밖의 프로그램 (백엔드) 에 WebSocket 으로 연결
+jawbreaker	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	jawbreaker · 밖의 프로그램을 띄워 표준 입출력으로 연결 (EXE 만)
+jawbreaker	emit	builtin	("이름", "알림", 값)	emit($0);	jawbreaker · 백엔드에 알림을 보냄
+jawbreaker	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	jawbreaker · 백엔드의 함수를 부르고 답을 기다림 (10초까지)
+jawbreaker	receive	builtin	("이름") as ("compound 변수")	receive("$0");	jawbreaker · 백엔드가 보낸 다음 알림을 기다림 → [이름, 값]
+jawbreaker	disconnect	builtin	("이름")	disconnect("$0");	jawbreaker · 백엔드 연결을 닫음
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)
 DisPlayer	waitF	func	(int 프레임)	waitF($0);	DisPlayer · 화면 프레임 n 개만큼 기다림 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래

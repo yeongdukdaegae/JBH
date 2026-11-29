@@ -124,7 +124,8 @@ Jawbreaker 는 이 저장소 주인이 만드는 프로그래밍 언어와 게�
 - **JS 는 백엔드로만**: 게임 안에 넣지 않고 따로 도는 프로그램 (Node 등) 으로 돌며 아래 규약으로 주고받음.
 - **밖의 프로그램과 통신**: JSON Lines 규약 (`{"t":"call","id","fn","args"}` · `{"t":"ret","id","v"}` · `{"t":"ev","name","v"}` · 값은 data · compound 의 JSON 규칙). 통로 = localhost WebSocket (`jaw.connect` · 웹 · EXE) · 자식 프로세스 표준 입출력 (`jaw.spawn` · EXE 만). 웹은 처음 접속할 때 묻는다.
 - 된 것: A1 명령어 돌려주는 값 · A2 웹 같은 스레드 · B C · C++ 하위 언어 (`jdh.c` 의 `srcLibs` — 코드의 `Use c|cpp "경로"` 를 찾아 `JB_EXPORT` 선언 (int · bool · double · const char * · void) 을 읽고 `build/jdh/src/<id>/` 에 jdl.json · `jb_wrap.c` 를 만들어 굽기 · 바뀌지 않으면 다시 굽지 않음 (`.key`) · EXE 는 같이 링크 (C++ 가 있으면 `zig c++`) · HTML · APK 는 `lib/<id>.jbx` 자리로 넣음 · id = `src_` + 경로 (`srcId` · `srcLibId`) · 내 코드라 신뢰 창 없이 files.read · network 허락 · 웹 에디터에서 굽지 않은 소스는 검사 오류 · 시험: `tests/fixtures/sub-*` (웹 · CI)).
-- 남은 차례: C 통신 (JSON Lines · JS · Python · C# 도우미) → D C# 하위 언어 (EXE · NativeAOT).
+- C 통신 (된 것): jawbreaker 명령 `jaw.connect("이름", "ws://…")` (웹 · EXE · 기다리지 않음) · `jaw.spawn("이름", "명령", ["인자", …])` (EXE 만 · 표준 입출력 · 웹은 실행 오류) · `jaw.emit(이름, 알림, 값)` · `jaw.ask(이름, 함수, [인자…]) as ("변수")` (10초까지 기다림 · 받는 변수 형식으로 · 백엔드의 err 는 그 줄 오류) · `jaw.receive(이름) as ("compound 변수")` (→ [이름, 값]) · `jaw.disconnect(이름)` · 식 `jaw.peerOn` (bit) · `jaw.peerMsgs` (int). `call` 은 키워드라 `ask` · `emit` 으로. 웹 = `execProgram` 의 `peers` (`peerMsg` · `peerVal` · 실행이 끝나면 닫음) · EXE = `runtime/src/peer.c` (WebSocket 은 net.c 의 클라이언트 · spawn 은 Windows `CreateProcessW` + 파이프 · 그 밖 fork · 읽기 스레드) · C 변환은 거부. 도우미 `sdk/bridge/` (`jdh_bridge.js` · `jdh_bridge.py` · `JdhBridge.cs` · 설치본 `sdk\bridge\`) — JS · Python 은 표준 입출력 · WebSocket 모두 시험 (`tests/peer_back.js` · `.py`), C# 은 .NET 이 없어 확인하지 못함. EXE 는 게임 창이 열려 있는 동안 연결이 남음 (웹은 실행이 끝나면 닫음 — 차이). 시험: `tests/fixtures/peer-main.jb` · `peer-spawn-main.jb` (웹 · CI).
+- 남은 차례: D C# 하위 언어 (EXE · NativeAOT).
 
 ## 남은 일 (순서대로)
 

@@ -1,0 +1,17 @@
+Use jawbreaker call jaw;
+
+run{
+    jaw.connect("p", "ws://127.0.0.1:7010");
+    var int call s = 0;
+    jaw.ask("p", "score", [3, 4]) as ("s");
+    var string call g = "";
+    jaw.ask("p", "greet", ["lee"]) as ("g");
+    var compound call c = [];
+    jaw.ask("p", "pair", [5]) as ("c");
+    jaw.emit("p", "hit", [10, 20]);
+    var compound call e = [];
+    jaw.receive("p") as ("e");
+    print("s=" + s + " g=" + g + " c=" + c + " on=" + jaw.peerOn("p") + " e=" + e + " q=" + jaw.peerMsgs("p"));
+    jaw.disconnect("p");
+    print("off=" + jaw.peerOn("p"));
+}

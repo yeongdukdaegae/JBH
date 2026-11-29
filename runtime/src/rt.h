@@ -64,6 +64,11 @@ int block(NodeList *l, Env *env);
 Value co(Value v, int ty);
 Value dflt(int ty, const int *dims);
 Slot *slot_of(Info *info, const char *name, Env *env, Node *n);
+/* 밖의 프로그램 (백엔드) — peer.c */
+int peer_stmt(Node *c, Env *env, int *st);
+Value peer_query(Node *e, Env *env);
+void peer_close_all(void);
+int rt_need_async(Node *c);
 void rt_spawn(void (*fn)(void *), void *ud);   /* 새 실행 (스레드) — 차례 맨 뒤 */
 void rt_spawn_now(void (*fn)(void *), void *ud);   /* 새 실행을 바로 시작 (첫 기다림까지) 한 뒤 돌아옴 — 편집기의 동기 시작 */
 int rt_need_async(Node *c);
