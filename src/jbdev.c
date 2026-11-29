@@ -1868,6 +1868,21 @@ static void shotDialog(HWND d, const wchar_t *suffix) {
     MSG m; DWORD t0 = GetTickCount(); while (GetTickCount() - t0 < 600) { while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(20); }
     wchar_t p[MAX_PATH + 16]; _snwprintf(p, MAX_PATH + 16, L"%ls-%ls.bmp", SELFOUT, suffix); p[MAX_PATH + 15] = 0; saveShotOf(d, p); DestroyWindow(d);
 }
+/* 시험용: n ms 동안 메시지를 메인 루프와 같게 처리 */
+static void handleMsg(MSG *m);
+static void stPump(int ms) { MSG mm; DWORD t0 = GetTickCount(); while (GetTickCount() - t0 < (DWORD)ms) { while (PeekMessageW(&mm, NULL, 0, 0, PM_REMOVE)) handleMsg(&mm); Sleep(10); } }
+/* 화면에서 바로 떠 옴 (자동완성 목록 같은 따로 뜬 창까지 같이) */
+static void saveScreenOf(HWND hw, const wchar_t *path) {
+    RECT r; GetWindowRect(hw, &r); int w = r.right - r.left, h = r.bottom - r.top;
+    HDC sc = GetDC(NULL), mdc = CreateCompatibleDC(sc); HBITMAP bm = CreateCompatibleBitmap(sc, w, h); HGDIOBJ old = SelectObject(mdc, bm);
+    BitBlt(mdc, 0, 0, w, h, sc, r.left, r.top, SRCCOPY);
+    BITMAPINFOHEADER bi; ZeroMemory(&bi, sizeof bi); bi.biSize = sizeof bi; bi.biWidth = w; bi.biHeight = h; bi.biPlanes = 1; bi.biBitCount = 24; bi.biCompression = BI_RGB;
+    DWORD row = ((w * 3 + 3) & ~3), sz = row * h; char *px = malloc(sz); GetDIBits(mdc, bm, 0, h, px, (BITMAPINFO*)&bi, DIB_RGB_COLORS);
+    BITMAPFILEHEADER fh; ZeroMemory(&fh, sizeof fh); fh.bfType = 0x4D42; fh.bfOffBits = sizeof fh + sizeof bi; fh.bfSize = fh.bfOffBits + sz;
+    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f != INVALID_HANDLE_VALUE) { DWORD wr; WriteFile(f, &fh, sizeof fh, &wr, NULL); WriteFile(f, &bi, sizeof bi, &wr, NULL); WriteFile(f, px, sz, &wr, NULL); CloseHandle(f); }
+    free(px); SelectObject(mdc, old); DeleteObject(bm); DeleteDC(mdc); ReleaseDC(NULL, sc);
+}
 /* --selftest: 열기 → 검사 → 실행 → HTML 만들기 → 자동완성 → 설명서 → 끝 (차례대로 · 자식이 끝날 때마다 다음) */
 static int stStep;
 static void selftestNext(void) {
@@ -1879,11 +1894,19 @@ static void selftestNext(void) {
     case 2: logLine(L"[selftest] html"); cmdHtml(); return;
     case 3: logLine(L"[selftest] apk"); apkCfgLoad(); if (AC.vcode < 1) AC.vcode = 1; apkStart(); return;
     case 4: {   /* 자동완성: 끝에 "jaw." 를 치고 목록을 띄움 */
+        /* 실제 입력과 같은 길: 키 메시지를 보내고 메인 루프와 같은 handleMsg 로 처리 */
+        SetForegroundWindow(hMain); SetFocus(hEdit);
         int L = GetWindowTextLengthW(hEdit); CHARRANGE cr = {L, L}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&cr);
-        SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r// jaw."); acAfterChar(L'.');
-        logLine(L"[selftest] ac items=%d first=%ls", nAcShown, nAcShown ? ACI[acShown[0]].label : L"-");
-        _snwprintf(p, MAX_PATH + 8, L"%ls-ac.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
-        acClose(); SendMessageW(hEdit, EM_UNDO, 0, 0); DOCS[CURD].dirty = 0;
+        { const wchar_t *keys = L"\rjaw.wa";
+          for (const wchar_t *k = keys; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
+          stPump(200); }
+        logLine(L"[selftest] ac items=%d first=%ls open=%d", nAcShown, nAcShown ? ACI[acShown[0]].label : L"-", acOpen());
+        _snwprintf(p, MAX_PATH + 8, L"%ls-ac.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveScreenOf(hMain, p);
+        { PostMessageW(hEdit, WM_KEYDOWN, VK_RETURN, 1); stPump(150);
+          int ln = (int)SendMessageW(hEdit, EM_LINEFROMCHAR, (WPARAM)-1, 0); wchar_t lt[128] = L""; *(WORD *)lt = 120; int n = (int)SendMessageW(hEdit, EM_GETLINE, ln, (LPARAM)lt); if (n > 0 && n < 128) lt[n] = 0; else lt[0] = 0;
+          for (wchar_t *q = lt; *q; q++) if (*q == L'\r' || *q == L'\n') *q = 0;
+          logLine(L"[selftest] ac accept line=%ls open=%d", lt, acOpen()); }
+        acClose(); { GETTEXTLENGTHEX gl = {GTL_NUMCHARS, 1200}; (void)gl; } SetWindowTextW(hEdit, DOCS[CURD].text ? DOCS[CURD].text : L""); recolor(); DOCS[CURD].dirty = 0;
         /* 설명서 */
         if (NDOC) { int k = openFile(DOCP[0], 1); logLine(L"[selftest] doc %ls lines=%d ro=%d", baseName(DOCP[0]), (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0), k >= 0 ? DOCS[k].ro : -1); }
         logLine(L"[selftest] tabs=%d", NDOCS);
@@ -2112,6 +2135,43 @@ static void wheelScroll(HWND h, int horiz, int delta, int hw) {
     else SendMessageW(h, EM_LINESCROLL, 0, (LPARAM)-n);
     if (h == hEdit && hGut) InvalidateRect(hGut, NULL, FALSE);
 }
+/* 메시지 하나 처리 (메인 루프 · 시험의 키 입력이 같은 길을 탐) */
+static void handleMsg(MSG *m) {
+    if (hFind && IsDialogMessageW(hFind, m)) return;
+    if (m->message == WM_KEYDOWN) {
+        int ctrl = GetKeyState(VK_CONTROL) < 0;
+        if (acOpen() && m->hwnd == hEdit) {
+            int k = (int)SendMessageW(hAc, LB_GETCURSEL, 0, 0);
+            if (m->wParam == VK_DOWN) { SendMessageW(hAc, LB_SETCURSEL, k + 1 < nAcShown ? k + 1 : k, 0); SendMessageW(hMain, WM_COMMAND, MAKEWPARAM(ID_AC, LBN_SELCHANGE), 0); return; }
+            if (m->wParam == VK_UP) { SendMessageW(hAc, LB_SETCURSEL, k > 0 ? k - 1 : 0, 0); SendMessageW(hMain, WM_COMMAND, MAKEWPARAM(ID_AC, LBN_SELCHANGE), 0); return; }
+            if (m->wParam == VK_RETURN || m->wParam == VK_TAB) { acAccept(); return; }
+            if (m->wParam == VK_ESCAPE) { acClose(); return; }
+        }
+        if (m->wParam == VK_F5) { cmdRun(); return; }
+        if (m->wParam == VK_F7) { runJdhCmd(L"check", L"jdh check"); return; }
+        if (ctrl && m->wParam == 'S') { saveAll(); tabsChanged(); return; }
+        if (ctrl && m->wParam == 'O') { cmdOpen(); return; }
+        if (ctrl && m->wParam == 'F') { cmdFind(0); return; }
+        if (ctrl && m->wParam == 'H') { cmdFind(1); return; }
+        if (ctrl && m->wParam == 'W') { closeDoc(CURD); return; }
+        if (ctrl && m->wParam == VK_SPACE && m->hwnd == hEdit) { acManual(); return; }
+        if (m->wParam == VK_F3 && frWhat[0]) { findNext(GetKeyState(VK_SHIFT) < 0 ? 0 : FR_DOWN); return; }
+        if (ctrl && m->wParam == VK_TAB && NDOCS > 1) { int nx = (CURD + (GetKeyState(VK_SHIFT) < 0 ? NDOCS - 1 : 1)) % NDOCS; docStash(); docShow(nx); return; }
+        if (m->wParam == VK_TAB && m->hwnd == hEdit && !ctrl) { SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"    "); return; }   /* 탭 = 빈칸 4개 */
+    }
+    if (m->message == WM_CHAR && m->hwnd == hEdit && m->wParam == L' ' && GetKeyState(VK_CONTROL) < 0) return;   /* Ctrl+Space 의 빈칸은 넣지 않음 */
+    if (m->message == WM_KEYDOWN && m->hwnd == hEdit && ((GetKeyState(VK_CONTROL) < 0 && m->wParam == 'V') || (GetKeyState(VK_SHIFT) < 0 && m->wParam == VK_INSERT))) { SendMessageW(hEdit, EM_PASTESPECIAL, CF_UNICODETEXT, 0); return; }   /* 붙여 넣기는 글자만 */
+    if ((m->message == WM_LBUTTONDOWN || m->message == WM_MOUSEWHEEL) && m->hwnd != hAc) acClose();
+    if ((m->message == WM_MOUSEWHEEL || m->message == WM_MOUSEHWHEEL) && (m->hwnd == hEdit || m->hwnd == hLog) && !(GET_KEYSTATE_WPARAM(m->wParam) & MK_CONTROL)) {
+        int hw = m->message == WM_MOUSEHWHEEL, sh = !hw && (GET_KEYSTATE_WPARAM(m->wParam) & MK_SHIFT);
+        wheelScroll(m->hwnd, hw || sh, GET_WHEEL_DELTA_WPARAM(m->wParam), hw);
+        return;
+    }
+    TranslateMessage(m); DispatchMessageW(m);
+    if (m->message == WM_CHAR && m->hwnd == hEdit) acAfterChar((wchar_t)m->wParam);
+    if (m->message == WM_KEYDOWN && m->hwnd == hEdit && (m->wParam == VK_BACK || m->wParam == VK_DELETE)) acRefilter();
+    if (m->message == WM_LBUTTONDBLCLK && m->hwnd == hLog) { CHARRANGE cr; SendMessageW(hLog, EM_EXGETSEL, 0, (LPARAM)&cr); logJump((int)SendMessageW(hLog, EM_EXLINEFROMCHAR, 0, cr.cpMin)); }
+}
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     (void)hp; (void)cl;
     cfgLoad(); pickLang();
@@ -2149,42 +2209,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     if (!PROJ[0]) showWelcome(1);
     if (SELFTEST) { if (!PROJ[0]) { DestroyWindow(hMain); return 2; } logLine(L"[selftest] natdir=%ls docs=%d ac=%d", NATDIR, NDOC, NACI); selftestNext(); }
     MSG m;
-    while (GetMessageW(&m, NULL, 0, 0)) {
-        if (hFind && IsDialogMessageW(hFind, &m)) continue;
-        if (m.message == WM_KEYDOWN) {
-            int ctrl = GetKeyState(VK_CONTROL) < 0;
-            if (acOpen() && m.hwnd == hEdit) {
-                int k = (int)SendMessageW(hAc, LB_GETCURSEL, 0, 0);
-                if (m.wParam == VK_DOWN) { SendMessageW(hAc, LB_SETCURSEL, k + 1 < nAcShown ? k + 1 : k, 0); SendMessageW(hMain, WM_COMMAND, MAKEWPARAM(ID_AC, LBN_SELCHANGE), 0); continue; }
-                if (m.wParam == VK_UP) { SendMessageW(hAc, LB_SETCURSEL, k > 0 ? k - 1 : 0, 0); SendMessageW(hMain, WM_COMMAND, MAKEWPARAM(ID_AC, LBN_SELCHANGE), 0); continue; }
-                if (m.wParam == VK_RETURN || m.wParam == VK_TAB) { acAccept(); continue; }
-                if (m.wParam == VK_ESCAPE) { acClose(); continue; }
-            }
-            if (m.wParam == VK_F5) { cmdRun(); continue; }
-            if (m.wParam == VK_F7) { runJdhCmd(L"check", L"jdh check"); continue; }
-            if (ctrl && m.wParam == 'S') { saveAll(); tabsChanged(); continue; }
-            if (ctrl && m.wParam == 'O') { cmdOpen(); continue; }
-            if (ctrl && m.wParam == 'F') { cmdFind(0); continue; }
-            if (ctrl && m.wParam == 'H') { cmdFind(1); continue; }
-            if (ctrl && m.wParam == 'W') { closeDoc(CURD); continue; }
-            if (ctrl && m.wParam == VK_SPACE && m.hwnd == hEdit) { acManual(); continue; }
-            if (m.wParam == VK_F3 && frWhat[0]) { findNext(GetKeyState(VK_SHIFT) < 0 ? 0 : FR_DOWN); continue; }
-            if (ctrl && m.wParam == VK_TAB && NDOCS > 1) { int nx = (CURD + (GetKeyState(VK_SHIFT) < 0 ? NDOCS - 1 : 1)) % NDOCS; docStash(); docShow(nx); continue; }
-            if (m.wParam == VK_TAB && m.hwnd == hEdit && !ctrl) { SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"    "); continue; }   /* 탭 = 빈칸 4개 */
-        }
-        if (m.message == WM_CHAR && m.hwnd == hEdit && m.wParam == L' ' && GetKeyState(VK_CONTROL) < 0) continue;   /* Ctrl+Space 의 빈칸은 넣지 않음 */
-        if (m.message == WM_KEYDOWN && m.hwnd == hEdit && ((GetKeyState(VK_CONTROL) < 0 && m.wParam == 'V') || (GetKeyState(VK_SHIFT) < 0 && m.wParam == VK_INSERT))) { SendMessageW(hEdit, EM_PASTESPECIAL, CF_UNICODETEXT, 0); continue; }   /* 붙여 넣기는 글자만 */
-        if ((m.message == WM_LBUTTONDOWN || m.message == WM_MOUSEWHEEL) && m.hwnd != hAc) acClose();
-        if ((m.message == WM_MOUSEWHEEL || m.message == WM_MOUSEHWHEEL) && (m.hwnd == hEdit || m.hwnd == hLog) && !(GET_KEYSTATE_WPARAM(m.wParam) & MK_CONTROL)) {
-            int hw = m.message == WM_MOUSEHWHEEL, sh = !hw && (GET_KEYSTATE_WPARAM(m.wParam) & MK_SHIFT);
-            wheelScroll(m.hwnd, hw || sh, GET_WHEEL_DELTA_WPARAM(m.wParam), hw);
-            continue;
-        }
-        TranslateMessage(&m); DispatchMessageW(&m);
-        if (m.message == WM_CHAR && m.hwnd == hEdit) acAfterChar((wchar_t)m.wParam);
-        if (m.message == WM_KEYDOWN && m.hwnd == hEdit && (m.wParam == VK_BACK || m.wParam == VK_DELETE)) acRefilter();
-        if (m.message == WM_LBUTTONDBLCLK && m.hwnd == hLog) { CHARRANGE cr; SendMessageW(hLog, EM_EXGETSEL, 0, (LPARAM)&cr); logJump((int)SendMessageW(hLog, EM_EXLINEFROMCHAR, 0, cr.cpMin)); }
-    }
+    while (GetMessageW(&m, NULL, 0, 0)) handleMsg(&m);
     LocalFree(argv);
     return 0;
 }
