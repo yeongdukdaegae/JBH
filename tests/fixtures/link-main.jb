@@ -13,4 +13,5 @@ run{
     dis.setText([0, 0], "go " [[www.yaju.com|#ff0000]], "lbl", 40, false, "#ffffff");
     dis.setText([0, -150], [[jaw.dev]], "l2", 30, false, "#ffffff");
     jaw.wait(1500);
+    jaw.terminate();   // EXE 는 창이 열려 있으면 끝나지 않음
 }
