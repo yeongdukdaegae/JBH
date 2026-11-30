@@ -10,7 +10,8 @@
 //   バックエンド側のヘルパー: JDH インストールフォルダの sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
 // ── サーバー (server.bat) — HTML · APK · EXE ゲームが zer.connect で接続 ──
-//   作成: jdh new server 名前 [jb | node | python]   → server.bat をダブルクリックで起動 (アドレスが表示される · Ctrl+C で終了)
+//   作成: ゲームのプロジェクトフォルダーで jdh new server [jb | node | python]   → そのフォルダーに server.bat + サーバーコード (server.jb · server.js · server.py) — ゲームの main と run.bat はそのまま
+//         server.bat をダブルクリックでサーバー起動 (アドレスが表示される · Ctrl+C で終了) · JawBreaker Dev. は ☰ → サーバーを追加 · サーバーを実行 · .js · .py · .bat はゲーム (EXE · HTML · APK) に入らない
 //   jb サーバー (EXE 実行環境 · Web · HTML · APK では開けない):
 //   zer.host("srv", 7000);                     サーバーを開く (すべてのアドレス · 同じネットワークのスマホも · 初回はファイアウォールが尋ねることがある)
 //   zer.receive("srv") as ("m");               次のものを待つ → m = [種類, 接続番号, 名前, 値, 要求番号]

@@ -358,22 +358,26 @@ jobs:
           $expect = @('inner x=2', 'inner x2=12', 'outer x=1', 'k=1', 'k=11', 'k=21', 'x after loop=5 i=4', 'n=3', 'fact=3628800 sh=107 sh1=3', 'rep=ababab', 'l=[1, 4, 9, 16] avg=7.5', 'g=7', 's=ab32.55', 'wrap=-2147483648', 'div=3', 'fdiv=3', 'b=1', 'neg=-7', 'f3=1', 'c=[1, "xy", [2, 3]]', 'm=[1, 2 | 10, 4]', 'cmp 1 1 1 2 -2', 't=xxxx', 'acc=10')
           $bad = 0; foreach ($e in $expect) { if ($out -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
           if ($bad) { exit 1 }
-      - name: 서버 시험 (jdh new server jb · node · python → server.bat 으로 띄움 → EXE 게임이 zer.connect · ask · emit · receive · replyErr)
+      - name: 서버 시험 (jdh new server jb · node · python → 같은 프로젝트의 server.bat 으로 띄움 → EXE 게임이 zer.connect · ask · emit · receive · replyErr)
         shell: pwsh
         run: |
           $env:JDH_HOME = ''; $env:PATH = "$PWD\dist\bin;$env:PATH"; $env:JDH_NOPAUSE = '1'
           $bad = 0
           # ① zer.host 서버 (클라이언트 둘이 끝나면 서버도 끝남) — host-main.jb
-          dist\bin\jdh.exe new server HostSrv jb; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\host-main.jb HostSrv\server.jb -Force; Copy-Item tests\fixtures\host-math.jb HostSrv\host-math.jb -Force
-          dist\bin\jdh.exe new project HostCli; Copy-Item tests\fixtures\host-client-main.jb HostCli\main.jb -Force
-          cmd /c "dist\bin\jdh.exe run HostCli < NUL > NUL 2>&1"   # 실행기를 먼저 만들어 둠 (서버가 없어 오류로 끝남)
-          $sp = Start-Process cmd -ArgumentList '/c', 'server.bat' -WorkingDirectory HostSrv -RedirectStandardOutput host-srv.txt -RedirectStandardError host-srv-err.txt -PassThru -WindowStyle Hidden
+          #   게임과 서버가 같은 프로젝트 (HostGame): run.bat = 게임 (main.jb) · server.bat = 서버 (jdh run . --main server.jb)
+          dist\bin\jdh.exe new project HostGame; if ($LASTEXITCODE) { exit 1 }
+          dist\bin\jdh.exe new server jb HostGame; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\host-main.jb HostGame\server.jb -Force; Copy-Item tests\fixtures\host-math.jb HostGame\host-math.jb -Force
+          Copy-Item tests\fixtures\host-client-main.jb HostGame\main.jb -Force
+          if (-not (Select-String -Path HostGame\server.bat -Pattern 'jdh run . --main server.jb' -SimpleMatch -Quiet)) { Write-Host '✖ server.bat 이 server.jb 를 돌리지 않습니다'; $bad++ }
+          dist\bin\jdh.exe new server node HostGame; if (-not $LASTEXITCODE) { Write-Host '✖ 서버가 이미 있는데 또 넣었습니다'; $bad++ }
+          cmd /c "dist\bin\jdh.exe run HostGame < NUL > NUL 2>&1"   # 실행기를 먼저 만들어 둠 (서버가 없어 오류로 끝남)
+          $sp = Start-Process cmd -ArgumentList '/c', 'server.bat' -WorkingDirectory HostGame -RedirectStandardOutput host-srv.txt -RedirectStandardError host-srv-err.txt -PassThru -WindowStyle Hidden
           for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7020); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
           $h = curl.exe -s -d b "http://127.0.0.1:7020/api/x?y=1"; Write-Host "http: $h"
           if ($h -ne '[["path","/api/x?y=1"],["method","POST"],["body","b"]]') { Write-Host '✖ jb 서버의 HTTP 답이 다릅니다'; $bad++ }
-          $c1 = cmd /c "dist\bin\jdh.exe run HostCli < NUL 2>&1"; $c1
-          $c2 = cmd /c "dist\bin\jdh.exe run HostCli < NUL 2>&1"; $c2
+          $c1 = cmd /c "dist\bin\jdh.exe run HostGame < NUL 2>&1"; $c1
+          $c2 = cmd /c "dist\bin\jdh.exe run HostGame < NUL 2>&1"; $c2
           if (-not $sp.WaitForExit(30000)) { $sp.Kill(); Write-Host '✖ 서버가 끝나지 않았습니다' ; $bad++ }
           $so = Get-Content host-srv.txt -Encoding utf8; $so; Get-Content host-srv-err.txt -Encoding utf8
           foreach ($o in @($c1, $c2)) {
@@ -486,6 +490,7 @@ jobs:
           if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] theme=[0-2] ram=[0-9]+ lang=ko' -Quiet -Encoding utf8)) { Write-Host '✖ 설정 창 · APK 창을 그리지 못했습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] tree move ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 탐색기에서 길게 눌러 옮기지 못했습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] link ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 로그 칸의 링크 [[…]] 를 읽지 못했습니다'; $bad++ }
+          if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] lang ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ js · C 파일을 그 언어로 칠하지 못했습니다'; $bad++ }
           foreach ($f in @('jbdev-shot-set.bmp', 'jbdev-shot-apk.bmp')) { if (-not (Test-Path $f)) { Write-Host "✖ 창 그림이 없습니다: $f"; $bad++ } }
           if ($bad) { exit 1 }
           if (-not (Test-Path jbdev-shot.bmp)) { Write-Error '창 그림이 없습니다'; exit 1 }

@@ -10,7 +10,8 @@
 //   backend helpers: sdk/bridge in the JDH install folder (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
 // ── Servers (server.bat) — HTML · APK · EXE games connect with zer.connect ──
-//   create: jdh new server name [jb | node | python]   → double-click server.bat to run (the address is shown · stop with Ctrl+C)
+//   create: in the game's project folder, jdh new server [jb | node | python]   → server.bat + server code (server.jb · server.js · server.py) in that folder — the game's main and run.bat stay
+//           double-click server.bat to run the server (the address is shown · stop with Ctrl+C) · in JawBreaker Dev.: ☰ → Add server · Run server · .js · .py · .bat files are not put into the game (EXE · HTML · APK)
 //   jb server (EXE runtime · cannot be opened in web · HTML · APK):
 //   zer.host("srv", 7000);                     open a server (all addresses · phones on the same network too · the firewall may ask the first time)
 //   zer.receive("srv") as ("m");               wait for the next thing → m = [kind, connection, name, value, request]

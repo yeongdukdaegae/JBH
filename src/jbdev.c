@@ -106,7 +106,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_SRVADD, S_SRVRUN, S_SRVSTART, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -211,6 +211,9 @@ static const wchar_t *TR[S_N][5] = {
     {L"폴더를 그 안으로 옮길 수 없습니다: %ls", L"A folder can't be moved into itself: %ls", L"フォルダをその中には移動できません: %ls", L"不能把文件夹移到它自己里面: %ls", L"不能把資料夾移到它自己裡面: %ls"},
     {L"옮겼습니다: %ls", L"Moved: %ls", L"移動しました: %ls", L"已移动: %ls", L"已移動: %ls"},
     {L"옮길 폴더 위에서 놓으십시오 (빈 곳 = 프로젝트 최상위 · Esc = 취소)", L"Drop on a folder (empty space = project root · Esc = cancel)", L"移動先のフォルダの上で離してください (空白 = プロジェクト最上位 · Esc = キャンセル)", L"在目标文件夹上松开 (空白处 = 项目根目录 · Esc = 取消)", L"在目標資料夾上放開 (空白處 = 專案根目錄 · Esc = 取消)"},
+    {L"서버 넣기 · %ls", L"Add server · %ls", L"サーバーを追加 · %ls", L"添加服务器 · %ls", L"新增伺服器 · %ls"},
+    {L"서버 실행 (server.bat)", L"Run server (server.bat)", L"サーバーを実行 (server.bat)", L"运行服务器 (server.bat)", L"執行伺服器 (server.bat)"},
+    {L"▶ 서버를 새 창에서 띄웠습니다: %ls (그 창에서 Ctrl+C 로 끝냄)", L"▶ Started the server in a new window: %ls (stop it there with Ctrl+C)", L"▶ サーバーを新しいウィンドウで起動しました: %ls (そのウィンドウで Ctrl+C で終了)", L"▶ 已在新窗口中启动服务器: %ls (在该窗口按 Ctrl+C 结束)", L"▶ 已在新視窗中啟動伺服器: %ls (在該視窗按 Ctrl+C 結束)"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -227,7 +230,7 @@ static void pickLang(void) {
 enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_N };
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
        ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_IN_EDIT = 400,
-       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET,
+       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_SRVRUN,
        ID_R_FIRST = 700,
        ID_D_FIRST = 600 };
 #define WM_APP_OUT (WM_APP + 1)   /* 자식의 출력 (lParam = wchar_t* · 받은 쪽이 free) */
@@ -437,7 +440,8 @@ static int writeFileA(const wchar_t *p, const char *b, DWORD n) {
 }
 static int isTextName(const wchar_t *p) {
     const wchar_t *x = wcsrchr(p, L'.'); if (!x) return 0;
-    static const wchar_t *E[] = {L".jb", L".jbl", L".jbs", L".json", L".txt", L".md", L".bat", L".tl", L".csv", NULL};
+    static const wchar_t *E[] = {L".jb", L".jbl", L".jbs", L".json", L".txt", L".md", L".bat", L".cmd", L".tl", L".csv",
+        L".js", L".mjs", L".cjs", L".ts", L".c", L".h", L".cpp", L".hpp", L".cc", L".cxx", L".hh", L".cs", L".py", L".html", L".css", L".xml", L".csproj", L".yml", L".yaml", L".ini", L".cfg", NULL};
     for (int i = 0; E[i]; i++) if (!_wcsicmp(x, E[i])) return 1;
     return 0;
 }
@@ -473,6 +477,96 @@ static wchar_t *editTextRE(int *len) {   /* RichEdit 위치와 같은 글자 (\r
     int L = GetWindowTextLengthW(hEdit); wchar_t *w = malloc((L + 1) * sizeof(wchar_t)); GETTEXTEX gt = {(DWORD)((L + 1) * sizeof(wchar_t)), GT_DEFAULT, 1200, NULL, NULL};
     L = (int)SendMessageW(hEdit, EM_GETTEXTEX, (WPARAM)&gt, (LPARAM)w); w[L] = 0; *len = L; return w;
 }
+/* ---- 다른 언어 (js · Node · C · C++ · C# · Python · 배치 · JSON) 의 색칠: 같은 색 (키워드 분홍 · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석) ----
+ *   여러 줄 주석 (슬래시 별 … 별 슬래시) 만 줄을 넘음 → 칠할 범위 앞의 글자를 훑어 시작 상태를 앎 (blockBefore) · 그 밖 (문자열 · 파이썬 세 따옴표) 은 줄 안에서 */
+enum { LG_JB, LG_C, LG_CPP, LG_CS, LG_JS, LG_PY, LG_BAT, LG_JSON, LG_PLAIN };
+static int extIs(const wchar_t *p, const wchar_t *list);
+static int langOf(const wchar_t *p) {
+    if (extIs(p, L".jb.jbl.jbs")) return LG_JB;
+    if (extIs(p, L".c.h")) return LG_C;
+    if (extIs(p, L".cpp.hpp.cc.cxx.hh")) return LG_CPP;
+    if (extIs(p, L".cs")) return LG_CS;
+    if (extIs(p, L".js.mjs.cjs.ts")) return LG_JS;
+    if (extIs(p, L".py")) return LG_PY;
+    if (extIs(p, L".bat.cmd")) return LG_BAT;
+    if (extIs(p, L".json.csproj")) return LG_JSON;
+    if (extIs(p, L".txt.md.csv.tl.html.css.xml.yml.yaml.ini.cfg")) return LG_PLAIN;
+    return LG_JB;   /* 내장 설명서 등 */
+}
+static const wchar_t *KW_C[] = {L"if", L"else", L"for", L"while", L"do", L"switch", L"case", L"default", L"break", L"continue", L"return", L"goto", L"sizeof", L"typedef", L"struct", L"union", L"enum", L"static", L"extern", L"const", L"volatile", L"inline", L"register", L"restrict", L"NULL", L"true", L"false", NULL};
+static const wchar_t *KW_CPP[] = {L"class", L"namespace", L"template", L"typename", L"public", L"private", L"protected", L"virtual", L"override", L"new", L"delete", L"this", L"try", L"catch", L"throw", L"using", L"nullptr", L"operator", L"friend", L"constexpr", L"noexcept", L"explicit", L"mutable", L"static_cast", L"reinterpret_cast", L"const_cast", L"dynamic_cast", L"final", NULL};
+static const wchar_t *KW_CS[] = {L"if", L"else", L"for", L"foreach", L"in", L"while", L"do", L"switch", L"case", L"default", L"break", L"continue", L"return", L"goto", L"class", L"struct", L"interface", L"enum", L"namespace", L"using", L"public", L"private", L"protected", L"internal", L"static", L"readonly", L"const", L"new", L"this", L"base", L"try", L"catch", L"finally", L"throw", L"null", L"true", L"false", L"async", L"await", L"var", L"override", L"virtual", L"abstract", L"sealed", L"partial", L"out", L"ref", L"params", L"is", L"as", L"typeof", L"unsafe", L"fixed", L"lock", L"get", L"set", L"record", NULL};
+static const wchar_t *KW_JS[] = {L"if", L"else", L"for", L"of", L"in", L"while", L"do", L"switch", L"case", L"default", L"break", L"continue", L"return", L"function", L"class", L"extends", L"new", L"this", L"super", L"const", L"let", L"var", L"try", L"catch", L"finally", L"throw", L"typeof", L"instanceof", L"delete", L"void", L"yield", L"async", L"await", L"import", L"export", L"from", L"require", L"module", L"exports", L"null", L"undefined", L"true", L"false", L"static", L"get", L"set", NULL};
+static const wchar_t *KW_PY[] = {L"if", L"elif", L"else", L"for", L"while", L"in", L"not", L"and", L"or", L"is", L"def", L"class", L"return", L"yield", L"import", L"from", L"as", L"with", L"try", L"except", L"finally", L"raise", L"pass", L"break", L"continue", L"lambda", L"global", L"nonlocal", L"assert", L"del", L"async", L"await", L"None", L"True", L"False", L"self", NULL};
+static const wchar_t *KW_BAT[] = {L"echo", L"set", L"if", L"else", L"goto", L"call", L"exit", L"for", L"in", L"do", L"not", L"exist", L"errorlevel", L"defined", L"cd", L"pause", L"where", L"chcp", L"setlocal", L"endlocal", L"start", L"shift", L"off", L"on", L"nul", NULL};
+static const wchar_t *KW_JSON[] = {L"true", L"false", L"null", NULL};
+static const wchar_t *TY_C[] = {L"int", L"char", L"short", L"long", L"float", L"double", L"void", L"unsigned", L"signed", L"bool", L"size_t", L"int8_t", L"int16_t", L"int32_t", L"int64_t", L"uint8_t", L"uint16_t", L"uint32_t", L"uint64_t", L"wchar_t", L"FILE", L"auto", L"string", L"vector", L"map", L"std", NULL};
+static const wchar_t *TY_CS[] = {L"int", L"long", L"short", L"byte", L"sbyte", L"uint", L"ulong", L"ushort", L"float", L"double", L"decimal", L"bool", L"char", L"string", L"object", L"void", L"dynamic", L"nint", L"List", L"Dictionary", L"Task", NULL};
+static const wchar_t *TY_JS[] = {L"Array", L"Object", L"String", L"Number", L"Boolean", L"Map", L"Set", L"Promise", L"JSON", L"Math", L"console", L"process", L"Buffer", L"Date", L"Error", NULL};
+static const wchar_t *TY_PY[] = {L"int", L"float", L"str", L"bool", L"list", L"dict", L"tuple", L"set", L"bytes", L"object", L"print", L"len", L"range", L"open", NULL};
+static int inListI(const wchar_t *w, int n, const wchar_t **L) { for (int i = 0; L[i]; i++) if ((int)wcslen(L[i]) == n && !_wcsnicmp(L[i], w, n)) return 1; return 0; }
+static int lgBlock(int lg) { return lg == LG_C || lg == LG_CPP || lg == LG_CS || lg == LG_JS; }
+/* 문자 위치 ca 앞에서 여러 줄 주석 안인지 (그 앞 글자를 모두 훑음 · 문자열 · // 주석 안의 여는 표시는 셈하지 않음) */
+static int blockBefore(LONG ca, int lg) {
+    if (!lgBlock(lg) || ca <= 0) return 0;
+    wchar_t *w = malloc((ca + 2) * sizeof(wchar_t)); TEXTRANGEW tr = {{0, ca}, w};
+    int L = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr), in = 0; w[L] = 0;
+    for (int i = 0; i < L; i++) {
+        wchar_t c = w[i];
+        if (in) { if (c == L'*' && w[i + 1] == L'/') { in = 0; i++; } continue; }
+        if (c == L'/' && w[i + 1] == L'*') { in = 1; i++; continue; }
+        if (c == L'/' && w[i + 1] == L'/') { while (i < L && w[i] != L'\r' && w[i] != L'\n') i++; continue; }
+        if (c == L'"' || c == L'\'' || (c == L'`' && lg == LG_JS)) { wchar_t q = c; i++; while (i < L && w[i] != q && w[i] != L'\r' && w[i] != L'\n') { if (w[i] == L'\\') i++; i++; } }
+    }
+    free(w); return in;
+}
+/* 줄들 w[0..L) (ca 부터) 을 lg 규칙으로 칠함 — PAINT(시작, 끝, 색) */
+#define CPAINT(x, y, c) paintFn(ca + (x), ca + (y), (c))
+static void codeColor(const wchar_t *w, int L, LONG ca, int lg, int inB, void (*paintFn)(long, long, int)) {
+    const wchar_t **kw = lg == LG_C ? KW_C : lg == LG_CPP ? KW_CPP : lg == LG_CS ? KW_CS : lg == LG_JS ? KW_JS : lg == LG_PY ? KW_PY : lg == LG_BAT ? KW_BAT : KW_JSON;
+    const wchar_t **ty = lg == LG_C || lg == LG_CPP ? TY_C : lg == LG_CS ? TY_CS : lg == LG_JS ? TY_JS : lg == LG_PY ? TY_PY : NULL;
+    int bol = 1;   /* 줄 첫머리 (빈칸만 지남) */
+    for (int i = 0; i < L;) {
+        wchar_t c = w[i];
+        if (c == L'\r' || c == L'\n') { bol = 1; i++; continue; }
+        if (inB) { int j = i; while (j < L && !(w[j] == L'*' && j + 1 < L && w[j + 1] == L'/')) j++; if (j < L) { j += 2; inB = 0; } CPAINT(i, j, C_COM); i = j; bol = 0; continue; }
+        if (c == L' ' || c == L'\t') { i++; continue; }
+        int lineCom = (lgBlock(lg) && c == L'/' && i + 1 < L && w[i + 1] == L'/') || (lg == LG_PY && c == L'#')
+            || (lg == LG_BAT && bol && ((c == L':' && i + 1 < L && w[i + 1] == L':') || ((c == L'r' || c == L'R') && i + 3 <= L && !_wcsnicmp(w + i, L"rem", 3) && (i + 3 == L || w[i + 3] == L' ' || w[i + 3] == L'\r' || w[i + 3] == L'\n'))));
+        if (lineCom) { int j = i; while (j < L && w[j] != L'\r' && w[j] != L'\n') j++; CPAINT(i, j, C_COM); i = j; continue; }
+        if (lgBlock(lg) && c == L'/' && i + 1 < L && w[i + 1] == L'*') { inB = 1; int j = i + 2; while (j < L && !(w[j] == L'*' && j + 1 < L && w[j + 1] == L'/')) j++; if (j < L) { j += 2; inB = 0; } CPAINT(i, j, C_COM); i = j; bol = 0; continue; }
+        if ((lg == LG_C || lg == LG_CPP || lg == LG_CS) && bol && c == L'#') {   /* #include <x.h> · #define … */
+            int j = i + 1; while (j < L && (w[j] == L' ' || w[j] == L'\t')) j++; while (j < L && iswalpha(w[j])) j++;
+            CPAINT(i, j, C_KW);
+            int k = j; while (k < L && (w[k] == L' ' || w[k] == L'\t')) k++;
+            if (k < L && w[k] == L'<') { int e = k; while (e < L && w[e] != L'>' && w[e] != L'\r' && w[e] != L'\n') e++; if (e < L && w[e] == L'>') e++; CPAINT(k, e, C_STR); j = e; }
+            i = j; bol = 0; continue;
+        }
+        bol = 0;
+        if (c == L'"' || (c == L'\'' && lg != LG_BAT && lg != LG_JSON) || (c == L'`' && lg == LG_JS)) {
+            int j = i + 1;
+            if (lg == LG_PY && i + 2 < L && w[i + 1] == c && w[i + 2] == c) {   /* 세 따옴표 (줄 안에서만) */
+                j = i + 3; while (j < L && !(w[j] == c && j + 2 < L && w[j + 1] == c && w[j + 2] == c) && w[j] != L'\r' && w[j] != L'\n') j++;
+                if (j + 2 < L && w[j] == c) j += 3;
+            } else { while (j < L && w[j] != c && w[j] != L'\r' && w[j] != L'\n') { if (w[j] == L'\\' && lg != LG_BAT && j + 1 < L) j++; j++; } if (j < L && w[j] == c) j++; }
+            CPAINT(i, j, C_STR); i = j; continue;
+        }
+        if (lg == LG_BAT && c == L'%') {   /* %이름% · %~dp0 · %1 */
+            int j = i + 1; if (j < L && w[j] == L'~') { while (j < L && iswalnum(w[j])) j++; } else if (j < L && iswdigit(w[j])) j++; else { while (j < L && w[j] != L'%' && w[j] != L'\r' && w[j] != L'\n' && w[j] != L' ') j++; if (j < L && w[j] == L'%') j++; }
+            CPAINT(i, j, C_NUM); i = j; continue;
+        }
+        if (lg == LG_BAT && c == L':' && (i == 0 || w[i - 1] == L'\n' || w[i - 1] == L'\r')) { int j = i; while (j < L && w[j] != L'\r' && w[j] != L'\n' && w[j] != L' ') j++; CPAINT(i, j, C_KW); i = j; continue; }   /* 이름표 */
+        if ((c >= L'0' && c <= L'9') && (i == 0 || !(iswalnum(w[i - 1]) || w[i - 1] == L'_'))) { int j = i; while (j < L && (iswalnum(w[j]) || w[j] == L'.' || w[j] == L'_')) j++; CPAINT(i, j, C_NUM); i = j; continue; }
+        if (iswalpha(c) || c == L'_' || (c == L'@' && lg == LG_BAT)) {
+            int j = i + (c == L'@'); while (j < L && (iswalnum(w[j]) || w[j] == L'_')) j++;
+            int a = i + (c == L'@');
+            if (lg == LG_BAT ? inListI(w + a, j - a, kw) : inList(w + a, j - a, kw)) CPAINT(i, j, C_KW); else if (ty && inList(w + a, j - a, ty)) CPAINT(i, j, C_TYPE);
+            i = j; continue;
+        }
+        i++;
+    }
+}
+#undef CPAINT
 /* 색칠은 줄 안에서 끝남 (주석 · 문자열이 줄을 넘지 않음) → 아무 줄 범위나 따로 칠해도 결과가 같음
  *   고친 뒤: 보이는 줄 (+ 커서 줄) 만 바로 · 나머지는 TIMER_BGCOLOR 로 조금씩 (긴 파일에서 멈추지 않게)
  *   TOM (ITextDocument) 범위로 칠함 — 선택 · 스크롤을 건드리지 않고 · 되돌리기 기록에 남기지 않고 (tomSuspend) · Freeze 로 다시 그리기를 한 번만 */
@@ -496,6 +590,8 @@ static void tomPaint(long a, long b, int c) {
     if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetForeColor(f, (long)colOf(c)); f->lpVtbl->SetItalic(f, c == C_COM ? tomTrue : tomFalse); f->lpVtbl->SetBold(f, c == C_KW ? tomTrue : tomFalse); f->lpVtbl->Release(f); }
     r->lpVtbl->Release(r);
 }
+static void tomPaintL(long a, long b, int c) { tomPaint(a, b, c); }
+static void paintRangeL(long a, long b, int c) { paintRange((int)a, (int)b, c); }
 /* [la, lb] 줄을 칠함 */
 static void colorLines(int la, int lb) {
     if (!hEdit || CURD < 0) return;
@@ -514,6 +610,8 @@ static void colorLines(int la, int lb) {
     else { SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&sel); SendMessageW(hEdit, EM_GETSCROLLPOS, 0, (LPARAM)&sp); SendMessageW(hEdit, WM_SETREDRAW, FALSE, 0); }
     #define PAINT(x, y, c) (TDOC ? tomPaint(ca + (x), ca + (y), (c)) : paintRange(ca + (x), ca + (y), (c)))
     PAINT(0, L, C_TEXT);
+    int lg = langOf(DOCS[CURD].path);
+    if (lg != LG_JB) { if (lg != LG_PLAIN) codeColor(w, L, ca, lg, blockBefore(ca, lg), TDOC ? tomPaintL : paintRangeL); L = 0; }   /* JB 가 아닌 파일 (js · C · … · 글자만은 색 없이) */
     for (int i = 0; i < L;) {
         wchar_t c = w[i];
         if (c == L'/' && i + 1 < L && w[i + 1] == L'/') { int j = i; while (j < L && w[j] != L'\r' && w[j] != L'\n') j++; PAINT(i, j, C_COM); i = j; continue; }
@@ -1280,7 +1378,7 @@ static void acAccept(void) {
 }
 /* Ctrl+Space: 지금 단어 (와 앞의 "별칭.") 를 보고 목록을 띄움 */
 static void acManual(void) {
-    if (CURD < 0) return;
+    if (CURD < 0 || langOf(DOCS[CURD].path) != LG_JB) return;   /* 자동완성은 JB 파일만 */
     CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
     int L; wchar_t *w = editTextRE(&L); int s = cr.cpMax; while (s > 0 && (iswalnum(w[s - 1]) || w[s - 1] == L'_')) s--;
     wchar_t lib[64] = L"*";
@@ -1291,6 +1389,7 @@ static void acManual(void) {
 }
 /* 글자를 친 뒤: '.' 앞이 별칭이면 그 라이브러리 목록 */
 static void acAfterChar(wchar_t ch) {
+    if (CURD >= 0 && langOf(DOCS[CURD].path) != LG_JB) return;   /* js · C · … 에서는 JB 목록을 내지 않음 */
     if (acOpen()) { acRefilter(); if (acOpen()) return; }   /* 목록이 닫혔으면 (예: '.') 이 글자로 다시 봄 */
     if (iswalpha(ch) || ch == L'_') {   /* 웹 판처럼 단어를 치는 동안에도 목록 (주석 · 문자열 안은 빼고) */
         CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
@@ -1401,6 +1500,11 @@ static void iconFile(HDC dc, int x, int y, int sz, const wchar_t *p) {
     } else if (extIs(p, L".json")) {   /* JSON: { } */
         POINT l[] = {{x + s * 2 / 5, y + m}, {x + s / 4, y + m * 2}, {x + s / 4, y + s / 2 - m}, {x + m, y + s / 2}, {x + s / 4, y + s / 2 + m}, {x + s / 4, y + s - m * 2}, {x + s * 2 / 5, y + s - m}}; polyLine(dc, l, 7, c);
         POINT r[] = {{x + s * 3 / 5, y + m}, {x + s * 3 / 4, y + m * 2}, {x + s * 3 / 4, y + s / 2 - m}, {x + s - m, y + s / 2}, {x + s * 3 / 4, y + s / 2 + m}, {x + s * 3 / 4, y + s - m * 2}, {x + s * 3 / 5, y + s - m}}; polyLine(dc, r, 7, c);
+    } else if (extIs(p, L".js.mjs.cjs.ts.c.h.cpp.hpp.cc.cxx.hh.cs.py.bat.cmd")) {   /* 다른 언어: 테두리 + 짧은 이름 (JS · TS · C · H · C++ · C# · PY · BAT) */
+        const wchar_t *lb = extIs(p, L".js.mjs.cjs") ? L"JS" : extIs(p, L".ts") ? L"TS" : extIs(p, L".c") ? L"C" : extIs(p, L".h.hh.hpp") ? L"H" : extIs(p, L".cs") ? L"C#" : extIs(p, L".py") ? L"PY" : extIs(p, L".bat.cmd") ? L">_" : L"C++";
+        static HFONT fIco[2]; static int fSz; if (!fIco[0] || fSz != sz) { for (int q = 0; q < 2; q++) { if (fIco[q]) DeleteObject(fIco[q]); fIco[q] = CreateFontW(-(sz * (q ? 6 : 9) / 16), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI"); } fSz = sz; }
+        POINT b[] = {{x + m / 2, y + m * 2}, {x + s - m / 2, y + m * 2}, {x + s - m / 2, y + s - m * 2}, {x + m / 2, y + s - m * 2}, {x + m / 2, y + m * 2}}; polyLine(dc, b, 5, c);
+        textAt(dc, fIco[wcslen(lb) > 2], c, x, y + m * 2, s + 1, s - m * 4 + 1, lb, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     } else {   /* 그 밖: 귀퉁이가 접힌 종이 + 글 줄 */
         int w = s * 3 / 4, l = x + (s - w) / 2, f = s / 4;
         POINT pg[] = {{l, y}, {l + w - f, y}, {l + w, y + f}, {l + w, y + s}, {l, y + s}, {l, y}}; polyLine(dc, pg, 6, c);
@@ -1676,6 +1780,23 @@ static void cmdRun(void) {
     GetSystemDirectoryW(cmdexe, MAX_PATH); wcscat(cmdexe, L"\\cmd.exe");
     _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" /c \"\"%ls\"\"", cmdexe, bat); cmd[MAX_PATH * 3 - 1] = 0;
     startChild(cmd, L"run.bat");
+}
+/* 서버 실행: 이 프로젝트의 server.bat 을 새 콘솔 창으로 (게임 ▶ 와 같이 돎 · 끝나면 그 창이 키를 기다림 · 그 창에서 Ctrl+C) */
+static void cmdServer(void) {
+    if (!prep()) return;
+    wchar_t bat[MAX_PATH], cmd[MAX_PATH * 3], cmdexe[MAX_PATH];
+    _snwprintf(bat, MAX_PATH, L"%ls\\server.bat", PROJ); bat[MAX_PATH - 1] = 0;
+    if (!fileExists(bat)) return;
+    GetSystemDirectoryW(cmdexe, MAX_PATH); wcscat(cmdexe, L"\\cmd.exe");
+    _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" /c \"\"%ls\"\"", cmdexe, bat); cmd[MAX_PATH * 3 - 1] = 0;
+    static wchar_t envPath[32768]; static wchar_t old[30000]; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
+    _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);   /* server.bat 이 jdh 를 찾도록 */
+    STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
+    BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, PROJ, &si, &pi);
+    SetEnvironmentVariableW(L"PATH", old);
+    if (!ok) { logLine(T(S_FAILRUN), bat); return; }
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    logLine(T(S_SRVSTART), L"server.bat");
 }
 /* ================= ☰ → 설정 (웹 판과 같은 항목: 언어 · 램 한도 · UI) ================= */
 static void applyLang(void); static void applyTheme(void);
@@ -2118,6 +2239,15 @@ static void mainMenu(void) {
     menuAdd(m, ID_C_EXE, L"", T(S_M_EXE), NULL, 0);
     menuAdd(m, ID_C_APK, L"", T(S_M_APK), NULL, 0);
     menuSep(m);
+    {   /* 서버 = 이 프로젝트 폴더의 server.bat (없으면 넣기 — jdh new server <종류> <프로젝트>) */
+        wchar_t bat[MAX_PATH]; _snwprintf(bat, MAX_PATH, L"%ls\\server.bat", PROJ); bat[MAX_PATH - 1] = 0;
+        if (p && fileExists(bat)) menuAdd(m, ID_C_SRVRUN, L"▶", T(S_SRVRUN), NULL, 0);
+        else {
+            static wchar_t sv[3][96]; const wchar_t *kn[3] = {L"JawBreaker", L"Node.js", L"Python"}; int ids[3] = {ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY};
+            for (int q = 0; q < 3; q++) { _snwprintf(sv[q], 96, T(S_SRVADD), kn[q]); sv[q][95] = 0; menuAdd(m, ids[q], L"", sv[q], NULL, 0); if (!p || run) EnableMenuItem(m, ids[q], MF_GRAYED); }
+        }
+    }
+    menuSep(m);
     menuAdd(m, ID_C_RUNASK, L"", T(S_RUNASK), NULL, CFG.askRun);
     menuAdd(m, ID_C_SETTINGS, L"⚙", T(S_SETTINGS), NULL, 0);
     menuAdd(m, ID_C_EXPLORE, L"", T(S_EXPLORE), NULL, 0);
@@ -2232,6 +2362,27 @@ static void selftestNext(void) {
               okm = dragging && fileExists(f2) && !fileExists(f1);
           }
           logLine(L"[selftest] tree move ok=%d (src=%d dst=%d)", okm, src != NULL, dst != NULL);
+          {   /* 다른 언어 파일: 열림 · 그 언어로 칠함 (js 키워드 · 문자열 · 주석 · C 의 여러 줄 주석 · #include) */
+              const char *srcs[2] = {"const x = 'a'; // c\nfunction f() {}\n", "#include <stdio.h>\n/* a\nb */ int y;\n"};
+              const wchar_t *nm[2] = {L"st_lang.js", L"st_lang.c"}; int okc = 1; wchar_t why[160] = L"";
+              for (int q = 0; q < 2; q++) {
+                  wchar_t fp[MAX_PATH]; _snwprintf(fp, MAX_PATH, L"%ls\\%ls", PROJ, nm[q]); fp[MAX_PATH - 1] = 0;
+                  writeFileA(fp, srcs[q], (DWORD)strlen(srcs[q]));
+                  if (openFile(fp, 0) < 0) { okc = 0; wcscpy(why, L"open"); DeleteFileW(fp); continue; }
+                  /* 글자 위치 → 색 (RichEdit 은 줄 끝이 한 칸): js = const (0 · 키워드) · 'a' (10 · 문자열) · // c (15 · 주석) · function (20)
+                   *   c = 셋째 줄만 칠해 봄 (앞 줄의 여는 표시를 훑어 앎 · blockBefore): b (24 · 여러 줄 주석) · int (29 · 형식) → 모두 칠한 뒤 #include (0) · <stdio.h> (9 · 문자열) */
+                  int at[2][4] = {{0, 10, 15, 20}, {24, 29, 0, 9}}, want[2][4] = {{C_KW, C_STR, C_COM, C_KW}, {C_COM, C_TYPE, C_KW, C_STR}};
+                  if (q == 1) { paintRange(0, -1, C_TEXT); colorLines(2, 2); } else colorLines(0, 10);
+                  for (int k = 0; k < 4; k++) {
+                      if (q == 1 && k == 2) colorLines(0, 10);
+                      CHARRANGE cr = {at[q][k], at[q][k] + 1}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&cr);
+                      CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_COLOR; SendMessageW(hEdit, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
+                      if (cf.crTextColor != colOf(want[q][k])) { okc = 0; _snwprintf(why, 160, L"%ls@%d=%06lx", nm[q], at[q][k], (unsigned long)cf.crTextColor); }
+                  }
+                  closeDoc(CURD); DeleteFileW(fp);
+              }
+              logLine(L"[selftest] lang ok=%d %ls", okc, why);
+          }
           {   /* 로그 칸의 링크 [[…]]: 실행기가 찍는 꼴을 둘로 나눠 넣어도 (ESC 가 중간에서 끊김) 링크 하나 · 그 색 */
               int n0 = NLK;
               logAppend(L"[selftest] link \x1b]8;;https://www.yaju.com\x1b\\\x1b[38;2;255;0;0m\x1b[4mwww.ya");
@@ -2330,6 +2481,10 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_C_HTML: cmdHtml(); return 0;
         case ID_C_EXE: runJdhCmd(L"build exe", L"jdh build exe"); return 0;
         case ID_C_APK: cmdApk(); return 0;
+        case ID_C_SRVJB: runJdhCmd(L"new server jb", L"jdh new server jb"); return 0;
+        case ID_C_SRVNODE: runJdhCmd(L"new server node", L"jdh new server node"); return 0;
+        case ID_C_SRVPY: runJdhCmd(L"new server python", L"jdh new server python"); return 0;
+        case ID_C_SRVRUN: cmdServer(); return 0;
         case ID_C_RUNASK: CFG.askRun = !CFG.askRun; cfgSave(); return 0;
         case ID_C_SETTINGS: cmdSettings(); return 0;
         case ID_C_CLOSEP: closeProject(); return 0;
@@ -2348,7 +2503,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     }
     case WM_TIMER:
-        if (wp == TIMER_COLOR) { KillTimer(h, TIMER_COLOR); if (COMPOSING) SetTimer(h, TIMER_COLOR, 150, NULL); else colorVisible(); }
+        if (wp == TIMER_COLOR) { KillTimer(h, TIMER_COLOR); if (COMPOSING) SetTimer(h, TIMER_COLOR, 150, NULL); else { colorVisible(); if (CURD >= 0 && lgBlock(langOf(DOCS[CURD].path))) { BGLINE = (int)SendMessageW(hEdit, EM_GETFIRSTVISIBLELINE, 0, 0); SetTimer(h, TIMER_BGCOLOR, 15, NULL); } } }   /* 여러 줄 주석이 있는 언어: 아래 줄도 다시 (뒤에서) */
         else if (wp == TIMER_BGCOLOR) colorBackground();
         return 0;
     case WM_NOTIFY: {

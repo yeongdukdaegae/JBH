@@ -246,7 +246,7 @@ static void readJbs(const char *pickMain) {
     if (ver < 0) jb_fail(jbs, 1, "프로젝트 파일에 'jbs 1' 줄이 필요합니다");
     /* 실행할 파일: 지정한 .jb → project.jbs 의 main → main.jb (편집기의 pickMain) */
     char *m = NULL;
-    if (pickMain && proj_file(pickMain) && endsWith(pickMain, ".jb")) m = jb_strdup(pickMain);
+    if (pickMain) { char *n = normPath(pickMain); if (n && proj_file(n) && endsWith(n, ".jb")) m = n; else jb_fail("", 1, "실행할 .jb 파일이 없습니다: %s", pickMain); }
     if (!m && P.main) { char *n = normPath(P.main); if (n && proj_file(n)) m = n; }
     if (!m && proj_file("main.jb")) m = jb_strdup("main.jb");
     if (!m || !endsWith(m, ".jb")) jb_fail("", 1, "실행할 .jb 파일이 없습니다: %s", m ? m : (P.main ? P.main : "main.jb"));
@@ -262,6 +262,7 @@ static void usage(const char *a0) {
         "  --size WxH        창 크기 (기본 1280x720)\n"
         "  --fullscreen      전체 화면\n"
         "  --check           검사만 하고 실행하지 않음\n"
+        "  --main 파일.jb    project.jbs 의 main 대신 이 파일을 실행 (프로젝트 안의 경로)\n"
         "  --no-box          오류를 메시지 상자로 보이지 않음 (콘솔에만)\n"
         "  --mute            소리 끔\n"
         "  --shot 파일.png --shot-at ms   그 시각의 화면을 PNG 로 저장하고 끝 (테스트용)\n"
@@ -276,7 +277,7 @@ int main(int argc, char **argv) {
 #endif
         if (!strcmp(JB_EXE_DIR, ".") && strchr(argv[0], '/')) { char *d = jb_strdup(argv[0]); *strrchr(d, '/') = 0; JB_EXE_DIR = d; }
     }
-    const char *target = NULL;
+    const char *target = NULL, *mainOpt = NULL;
     int noBox = 0;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -284,6 +285,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--size") && i + 1 < argc) { sscanf(argv[++i], "%dx%d", &RT_OPT.winW, &RT_OPT.winH); }
         else if (!strcmp(a, "--fullscreen")) RT_OPT.fullscreen = 1;
         else if (!strcmp(a, "--check")) RT_OPT.checkOnly = 1;
+        else if (!strcmp(a, "--main") && i + 1 < argc) mainOpt = argv[++i];   /* 프로젝트 안의 다른 .jb 를 main 으로 (jdh run --main server.jb) */
         else if (!strcmp(a, "--no-box")) noBox = 1;   /* jdh run · check: 오류는 콘솔에만 (메시지 상자 없이) */
         else if (!strcmp(a, "--mute")) RT_OPT.mute = 1;
         else if (!strcmp(a, "--log")) RT_OPT.sysLog = 1;
@@ -309,7 +311,7 @@ int main(int argc, char **argv) {
         mkdir(P.root, 0755);
         overlay(P.root, "");
         qsort(P.files, P.nfiles, sizeof(SrcFile), cmpFile);
-        readJbs(NULL);
+        readJbs(mainOpt);
         jb_build();
         if (RT_OPT.checkOnly) { printf("검사 통과: %s\n", P.main); return 0; }
         jb_run();
@@ -333,7 +335,7 @@ int main(int argc, char **argv) {
         if (!found) { fprintf(stderr, ".jbs 프로젝트 파일이 있는 폴더를 찾을 수 없습니다: %s\n", target); return 1; }
         P.root = found;
         pick = jb_strdup(rp + strlen(found) + 1);
-    } else P.root = rp;
+    } else { P.root = rp; pick = mainOpt; }
     scan(P.root, "");
     qsort(P.files, P.nfiles, sizeof(SrcFile), cmpFile);
     readJbs(pick);

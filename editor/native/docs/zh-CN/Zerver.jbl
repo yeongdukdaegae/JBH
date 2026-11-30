@@ -10,7 +10,8 @@
 //   后端辅助: JDH 安装文件夹的 sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
 // ── 服务器 (server.bat) — HTML · APK · EXE 游戏用 zer.connect 连接 ──
-//   创建: jdh new server 名称 [jb | node | python]   → 双击 server.bat 运行 (窗口中显示地址 · Ctrl+C 结束)
+//   创建: 在游戏的项目文件夹中 jdh new server [jb | node | python]   → 该文件夹中加入 server.bat + 服务器代码 (server.jb · server.js · server.py) — 游戏的 main 和 run.bat 不变
+//         双击 server.bat 运行服务器 (窗口中显示地址 · Ctrl+C 结束) · JawBreaker Dev.: ☰ → 添加服务器 · 运行服务器 · .js · .py · .bat 不会放入游戏 (EXE · HTML · APK)
 //   jb 服务器 (EXE 运行器 · 网页 · HTML · APK 中无法打开):
 //   zer.host("srv", 7000);                     打开服务器 (所有地址 · 同一网络的手机也可 · 首次防火墙可能询问)
 //   zer.receive("srv") as ("m");               等待下一个 → m = [类型, 连接号, 名称, 值, 请求号]

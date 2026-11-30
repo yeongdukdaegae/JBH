@@ -298,5 +298,30 @@ for(const [body,want] of [['jaw.overWriteFile("x", "main.jb");','overWriteFile �
 }
 await pg.evaluate(()=>{delete files['doc/out.txt'];});
 await pg.evaluate(()=>{delete files['lib/Probe.jbx'];});
+// 다른 언어 파일 (js · Node · C · C++ · C# · Python · 배치): 이름 규칙 · 빈 틀 · 그 언어로 칠함 · 아이콘 · 게임 HTML 에는 서버 쪽 (.js · .py · .bat) 을 넣지 않음
+{const R=await pg.evaluate(()=>{
+  const out={};
+  out.names=['server.js','tools/a.mjs','lib/x.c','lib/y.cpp','lib/z.h','lib/W.cs','server.py','server.bat','notes.md'].map(n=>n+'='+(pathError(n,false)||'ok'));
+  out.tpl=fsCreate('srvx/t.js',false).ok?JSON.stringify(files['srvx/t.js']):'fail';
+  files['srvx/t.js']="const x = 'a'; // c\nfunction f() { return `t` + 0x1f; }\n";
+  files['srvx/m.c']='#include <stdio.h>\n/* a\nb */ int y = 3;\n';
+  files['srvx/s.py']="def f(x):  # hi\n    return '''d'''\n";
+  files['srvx/r.bat']='@echo off\nrem note\nset A=%~dp0\n';
+  const hl=p=>{openFile(p);render();return [...document.querySelectorAll('#hl span')].map(e=>e.className+':'+e.textContent).join(' ');};
+  out.js=hl('srvx/t.js');out.c=hl('srvx/m.c');out.py=hl('srvx/s.py');out.bat=hl('srvx/r.bat');
+  exs.openDirs.add('srvx');renderExplorer();
+  out.ic=[...document.querySelectorAll('.tr .ic.code')].map(e=>e.textContent).join(',');
+  const g=gameHtml(readProject(files),'main.jb');out.inGame=['srvx/t.js','srvx/s.py','srvx/r.bat','srvx/m.c'].map(k=>k+'='+g.includes(JSON.stringify(k))).join(' ');
+  openFile('main.jb');for(const k of Object.keys(files))if(k.startsWith('srvx/'))delete files[k];dirs.delete('srvx');renderExplorer();
+  return out;});
+ console.log('    | '+JSON.stringify(R));
+ ok(R.names.every(x=>x.endsWith('=ok')),'other languages: file names allowed: '+R.names.filter(x=>!x.endsWith('=ok')).join(' | '));
+ ok(R.tpl==='""','other languages: a new .js file is empty (not the .jbs template): '+R.tpl);
+ ok(R.js.includes('k:const')&&R.js.includes("s:'a'")&&R.js.includes('c:// c')&&R.js.includes('k:function')&&R.js.includes('s:`t`')&&R.js.includes('n:0x1f'),'other languages: js colors: '+R.js);
+ ok(R.c.includes('k:#include')&&R.c.includes('s: <stdio.h>')&&R.c.includes('c:b */')&&R.c.includes('t:int')&&R.c.includes('n:3'),'other languages: C colors (multi-line comment): '+R.c);
+ ok(R.py.includes('k:def')&&R.py.includes('c:# hi')&&R.py.includes("s:'''d'''"),'other languages: python colors: '+R.py);
+ ok(R.bat.includes('k:@echo')&&R.bat.includes('c:rem note')&&R.bat.includes('n:%~dp0'),'other languages: batch colors: '+R.bat);
+ ok(R.ic.split(',').sort().join(',')==='>_,C,JS,PY','other languages: explorer icons: '+R.ic);
+ ok(R.inGame==='srvx/t.js=false srvx/s.py=false srvx/r.bat=false srvx/m.c=true','other languages: game HTML leaves out server-side files: '+R.inGame);}
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();
