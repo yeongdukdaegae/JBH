@@ -463,7 +463,7 @@ jobs:
           Copy-Item tests\fixtures\link-main.jb LinkGame\main.jb -Force
           dist\bin\jdh.exe build exe LinkGame -o Link.exe; if ($LASTEXITCODE) { exit 1 }
           $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'; $env:JDH_LINK_LOG = '1'
-          $p = Start-Process .\Link.exe -ArgumentList '--keys', '400:click@40;0:d,450:click@40;0:u,500:click@-200;0:d,550:click@-200;0:u,600:click@0;-150:d,650:click@0;-150:u' -RedirectStandardOutput link-out.txt -RedirectStandardError link-err.txt -PassThru
+          $p = Start-Process .\Link.exe -ArgumentList '--keys', '900:click@40;0:d,950:click@40;0:u,1000:click@-200;0:d,1050:click@-200;0:u,1100:click@0;-150:d,1150:click@0;-150:u' -RedirectStandardOutput link-out.txt -RedirectStandardError link-err.txt -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
           Get-Content link-err.txt -Encoding utf8
           $raw = Get-Content link-out.txt -Encoding utf8
