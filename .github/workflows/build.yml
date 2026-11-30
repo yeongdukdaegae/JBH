@@ -289,7 +289,8 @@ jobs:
           if (-not ($out | Where-Object { "$_".Contains('hello from C') })) { Write-Host '✖ C 의 jdh_log'; $bad++ }
           dist\bin\jdh.exe build html SubGame -o sub.html; if ($LASTEXITCODE) { Write-Host '✖ build html'; $bad++ }
           # 밖의 프로그램 (백엔드) — WebSocket (jaw.connect) · 표준 입출력 (jaw.spawn) — 웹 시험과 같은 main.jb · 같은 줄
-          $srv = Start-Process node -ArgumentList 'tests\peer_back.js', '7010' -PassThru -WindowStyle Hidden; Start-Sleep -Seconds 2
+          $srv = Start-Process node -ArgumentList 'tests\peer_back.js', '7010' -PassThru -WindowStyle Hidden
+          for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7010); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }   # 백엔드가 포트를 열 때까지 (최대 15초)
           dist\bin\jdh.exe new project PeerGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\peer-main.jb PeerGame\main.jb -Force
           $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
