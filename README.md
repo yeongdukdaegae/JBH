@@ -52,3 +52,7 @@ jdh lib add Hello-0.1.0.jbx <프로젝트 폴더>
 `native/Hello.c` 하나가 웹(Dev. 실행 · HTML · APK)에서는 WebAssembly 로, EXE 에서는 실행기와 함께 컴파일되어 쓰입니다.
 `jdh lib build` 가 웹용으로 컴파일하고, 선언(`jdl.json`)과 명령어 · 값 · 인자 형식이 맞는지 확인한 뒤 `.jbx` 에 담습니다.
 컴파일러(zig)는 설치 파일에 들어 있습니다. 직접 빌드할 때는 `dist\toolchain\zig` 에 zig 를 넣거나 환경 변수 `JDH_ZIG` 로 알려 줍니다.
+
+## 라이선스 / License
+
+[Apache License 2.0](LICENSE) — 저작권 표시와 사용한 외부 코드는 [NOTICE](NOTICE) 에 있습니다. / Copyright and third-party notices are in [NOTICE](NOTICE).

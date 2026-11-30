@@ -1,0 +1,11 @@
+JawBreaker / JDH (JawBreaker Development Helper)
+Copyright 2026 yeongdukdaegae
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes or uses third-party software under its own license:
+- stb_image, stb_image_write, stb_truetype, stb_vorbis (runtime/vendor) — public domain or MIT, by Sean Barrett
+- dr_wav, dr_mp3 (runtime/vendor) — public domain or MIT No Attribution, by David Reid
+- SDL2 — zlib License
+- Zig (C compiler used by jdh) — MIT License
+- llvm-mingw toolchain — the licenses of its components (LLVM: Apache License 2.0 with LLVM Exceptions; mingw-w64: see its own notices)
