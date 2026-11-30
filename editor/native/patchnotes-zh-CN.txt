@@ -1,3 +1,12 @@
+0.9.0
+新增
+· 错误处理 — 用 jaw.deBug("文件.jb") save as ("id"); 启动的文件出错时不会让整体停止 · id.bugOn · bugMsg · bugLine · bugFile · running · jaw.termDebug("id"); · throw("消息");
+· 调试器 (两个编辑器) — 点击行号设置断点 · 🐞 调试 · 继续 F8 · 下一行 F10 · 步入 F11 · 步出 Shift+F11 · 查看变量
+· 服务器示例 — 聊天 · 排行榜 (JB · Node.js · Python 服务器 + 游戏)
+· 函数调用更快 (EXE 约 30% · 网页约 2 倍)
+修复
+· EXE 中同一秒启动的程序的 random() 返回相同数字的问题
+
 0.8.9
 新增
 · Zerver — 用 Use Zerver call zer; 使用网络 · 服务器 · Web API (以前的 jaw.connect · jaw.host … 移到 zer.)

@@ -128,7 +128,7 @@ Env *PUB;
 Env **LIB_ENVS; Module **LIB_MODS; int NLIB_ENVS;
 Env *lib_env(const char *mod) { for (int i = 0; i < NLIB_ENVS; i++) if (LIB_MODS[i]->name == mod || !strcmp(LIB_MODS[i]->name, mod)) return LIB_ENVS[i]; return NULL; }
 
-Slot *slot_of(Info *info, const char *name, Env *env, Node *n) {
+Slot *slot_of_slow(Info *info, const char *name, Env *env, Node *n) {
     if (info && info->kind == VK_PUBLIC) return env_get(PUB, name);
     if (info && info->kind == VK_PVAR) return gfx_pslot(name, env, n);
     /* 캐시: 같은 환경에서 변수 수가 그대로면 같은 자리 (바깥 환경은 안쪽이 도는 동안 멈춰 있어 새 변수가 생기지 않음) */
@@ -1115,7 +1115,14 @@ int jaw_call(Node *c, Env *env) {
     C.selfNow = env_self(env);
     const char *n = c->name;
     if (c->store) { int st = S_OK; if (store_stmt(c, env, &st)) return S_OK; }   /* Use Store call db; */
-    if (c->target == M_JAW) { int st; if (peer_stmt(c, env, &st)) return st; }   /* 밖의 프로그램 (백엔드) */
+    if (c->target == M_JAW) {   /* break() · return() 은 아래의 긴 이름 비교를 거치지 않음 (뜻은 아래와 같음) */
+        if (!c->jawJump) c->jawJump = !strcmp(n, "break") ? 1 : !strcmp(n, "return") ? 2 : 3;
+        if (c->jawJump < 3) {
+            if (c->ret) { C.ret = dcoD(chkd(ev(c->args.v[0], env), c->args.v[0]), c->retTy, c->retDims); return S_RET; }
+            C.jump = c->jump; return c->jawJump == 1 ? S_BREAK : S_CONT;
+        }
+    }
+    if (c->target == M_JAW && !c->notPeer) { int st; if (peer_stmt(c, env, &st)) return st; c->notPeer = 1; }   /* 밖의 프로그램 (백엔드) */
     if (c->target == M_LIST) {
         Value *L = ev_ref(c->lnode, env);
         if (!strcmp(n, "add")) { Value v = v_own(chkd(ev(c->args.v[0], env), c->args.v[0])); L = ev_ref(c->lnode, env); list_push(L->u.l, v); return S_OK; }

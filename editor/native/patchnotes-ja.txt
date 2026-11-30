@@ -1,3 +1,12 @@
+0.9.0
+追加
+· エラー処理 — jaw.deBug("ファイル.jb") save as ("id"); で起動したファイルはエラーが出ても全体が止まらない · id.bugOn · bugMsg · bugLine · bugFile · running · jaw.termDebug("id"); · throw("メッセージ");
+· デバッガー (両エディター) — 行番号を押してブレークポイント · 🐞 デバッグ · 続行 F8 · 次の行 F10 · ステップイン F11 · ステップアウト Shift+F11 · 変数の表示
+· サーバーの例 — チャット · スコアボード (JB · Node.js · Python サーバー + ゲーム)
+· 関数呼び出しが速くなった (EXE 約 30% · Web 約 2 倍)
+修正
+· EXE で同じ秒に起動したプログラムの random() が同じ数を返していた問題
+
 0.8.9
 追加
 · Zerver — ネットワーク · サーバー · Web API を Use Zerver call zer; で (以前の jaw.connect · jaw.host … は zer. に移動)

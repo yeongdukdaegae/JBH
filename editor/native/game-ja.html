@@ -134,6 +134,8 @@ const STOP={stop:true},TERM={terminate:true};
 class JBJump{constructor(kind,target){this.kind=kind;this.target=target;}}
 class JBSend{constructor(path){this.path=path;}}   // sendto("경로") — 지금 run 을 끝내고 그 파일로 넘어감
 class JBRet{constructor(v){this.v=v;}}
+// 값 함수 (syncDepth > 0) 안의 return(값): throw 대신 이 표지를 돌려줌 (V8 에서 throw 가 느림 · 뜻은 같음) — seq · block · runIf · runLoop 가 그대로 넘기고 callValue · callFn · jbCall 이 받음
+const RETS={v:undefined};
 // goTo(줄); — 그 줄의 문장으로 넘어감. 지금 블록부터 바깥 블록 쪽으로 그 줄을 찾음 (못 찾고 빠져나가면 이 메시지가 오류로)
 class JBGoto extends JBError{constructor(to,n){super(`goTo(${to}): ${to}번째 줄의 문장을 찾을 수 없습니다 — 지금 있는 블록이나 그 바깥 블록의 문장으로만 갈 수 있습니다 (안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감)`,n.line,n.file);this.to=to;}}   // return(값); — 값을 돌려주는 함수에서 빠져나감
 const DIS_ID='DisPlayer';   // 내장 디스플레이 라이브러리 id
@@ -3614,6 +3616,7 @@ async function execProgram(prog,io,ctl){
         i=g-1;continue;
       }
       if(r){
+        if(r===RETS)return r;
         if(syncDepth>0){r.catch(()=>{});throw rt('값을 돌려주는 함수 안에서는 기다리는 명령(wait · dis.waitF · moveObj … for · sendto)을 쓸 수 없습니다',list[i]);}const k=i+1;
         return r.then(()=>seq(list,k,env),e=>{const g=gotoIdx(list,e);if(g<0)throw e;return seq(list,g,env);});}
     }
@@ -3637,6 +3640,7 @@ async function execProgram(prog,io,ctl){
         const y=slice();if(y)return y.then(()=>runIf(s,env));   // return(): if 처음(조건 검사)부터 다시
         continue;
       }
+      if(r===RETS)return r;
       if(r)return r.then(undefined,e=>{if(!isJump(e,s))throw e;return e.kind==='break'?undefined:runIf(s,env);});
       return;
     }
@@ -3652,6 +3656,7 @@ async function execProgram(prog,io,ctl){
         if(!isJump(e,s))throw e;
         if(e.kind==='break')return;   // return(): 다음 반복(조건 검사)으로
       }
+      if(r===RETS)return r;
       if(r)return r.then(()=>runLoop(s,env,end),e=>{if(!isJump(e,s))throw e;return e.kind==='break'?undefined:runLoop(s,env,end);});
       const y=slice();if(y)return y.then(()=>runLoop(s,env,end));
     }
@@ -3709,7 +3714,7 @@ async function execProgram(prog,io,ctl){
       case 'call':
         if(s.target.mod==='jawbreaker'&&(s.target.name==='return'||s.target.name==='break')){   // 빠른 길: 큰 callFn 에 들어가지 않음 (callFn 의 같은 case 와 같음)
           selfNow=env.self;
-          if(s.ret)throw new JBRet(co(ev(s.args[0],env),s.retTy));
+          if(s.ret){const v=co(ev(s.args[0],env),s.retTy);if(syncDepth>0){RETS.v=v;return RETS;}throw new JBRet(v);}
           throw new JBJump(s.target.name,s.jump);
         }
         return callFn(s,env);
@@ -4550,6 +4555,7 @@ async function execProgram(prog,io,ctl){
     dc.n++;
     let r;
     try{r=seq(f.def.body,0,fenv);}catch(e){dc.n--;if(e instanceof JBRet)return;if(e instanceof JBGoto)throw new JBError(e.message,e.line,e.file);throw e;}
+    if(r===RETS){RETS.v=undefined;dc.n--;return;}
     if(r)return r.then(undefined,e=>{if(e instanceof JBGoto)throw new JBError(e.message,e.line,e.file);if(!(e instanceof JBRet))throw e;}).finally(()=>{dc.n--;});
     dc.n--;
   }
@@ -4575,13 +4581,13 @@ async function execProgram(prog,io,ctl){
     const prevSelf=selfNow;dcJ.n++;
     if(syncDepth++===0){syncNode=c;syncStart=performance.now();}
     let r=dflt(f.def.retTy,f.def.retDims);
-    try{seq(f.def.body,0,fenv);}
+    try{if(seq(f.def.body,0,fenv)===RETS){r=RETS.v;RETS.v=undefined;}}
     catch(e){if(e instanceof JBRet)r=e.v;else if(e instanceof JBGoto)throw new JBError(e.message,e.line,e.file);else throw e;}
     finally{dcJ.n--;syncDepth--;selfNow=prevSelf;}
     return f.def.retTy?jbJson(r):'0';
   }
   function callValue(c,env){
-    const f=fns.get(c.target.mod+'.'+c.name);
+    let f;if(c._fns===fns)f=c._fn;else{f=fns.get(c.target.mod+'.'+c.name);c._fns=fns;c._fn=f;}   // 이번 실행의 함수 표에서 한 번만 찾음
     const dc=dcOf(env);
     if(dc.n>=200)throw rt('함수 호출이 너무 깊습니다 (무한 재귀?)',c);
     const fenv=new Env(f.env);fenv.dc=dc;
@@ -4589,7 +4595,7 @@ async function execProgram(prog,io,ctl){
     const prevSelf=selfNow;
     dc.n++;
     if(syncDepth++===0){syncNode=c;syncStart=performance.now();}
-    try{seq(f.def.body,0,fenv);}
+    try{if(seq(f.def.body,0,fenv)===RETS){const v=RETS.v;RETS.v=undefined;return v;}}
     catch(e){if(e instanceof JBRet)return e.v;if(e instanceof JBGoto)throw new JBError(e.message,e.line,e.file);throw e;}
     finally{dc.n--;syncDepth--;selfNow=prevSelf;}
     return dflt(f.def.retTy,f.def.retDims);   // return(값) 없이 끝나면 기본값 (0 · "" · 빈 리스트 · 0 행렬)

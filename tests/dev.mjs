@@ -411,7 +411,7 @@ await pg.evaluate(()=>{for(const n of ['debug-bad.jb','debug-idx.jb','debug-loop
  ok(R.d===2,'fix: js error line found without running code: '+R.d);}
 {await pg.evaluate(()=>{openSettings();});await pg.waitForTimeout(300);
  const t=await pg.evaluate(()=>{const p=document.querySelector('pre.patch');return p?p.textContent:'';});
- ok(t.startsWith('0.8.9')&&t.includes('Zerver')&&t.includes('Store'),'patch notes at the bottom of the settings: '+t.slice(0,40));
+ ok(/^\d+\.\d+\.\d+/.test(t)&&t.includes('\n0.8.9\n')&&t.includes('deBug')&&t.includes('Zerver')&&t.includes('Store'),'patch notes at the bottom of the settings: '+t.slice(0,40));
  await pg.keyboard.press('Escape');await pg.waitForTimeout(200);}
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();

@@ -64,7 +64,12 @@ int seq(NodeList *l, int i, Env *env);
 int block(NodeList *l, Env *env);
 Value co(Value v, int ty);
 Value dflt(int ty, const int *dims);
-Slot *slot_of(Info *info, const char *name, Env *env, Node *n);
+Slot *slot_of_slow(Info *info, const char *name, Env *env, Node *n);
+/* 빠른 길: 노드의 자리 캐시 (공용 · pvar 는 캐시를 채우지 않으므로 cId 가 0 = 맞지 않음 · 환경 id 는 1 부터) */
+static inline Slot *slot_of(Info *info, const char *name, Env *env, Node *n) {
+    if (n && n->cId == env->id && n->cN == env->n) return (Slot *)n->cSlot;
+    return slot_of_slow(info, name, env, n);
+}
 /* 밖의 프로그램 (백엔드) — peer.c */
 int peer_stmt(Node *c, Env *env, int *st);
 void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */

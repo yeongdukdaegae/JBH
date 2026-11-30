@@ -1,3 +1,12 @@
+0.9.0
+추가
+· 오류 처리 — jaw.deBug("파일.jb") save as ("id"); 로 띄운 파일은 오류가 나도 전체가 멈추지 않음 · id.bugOn · bugMsg · bugLine · bugFile · running · jaw.termDebug("id"); · throw("메시지");
+· 디버거 (두 에디터) — 줄 번호를 눌러 중단점 · 🐞 디버그 · 계속 F8 · 다음 줄 F10 · 들어가기 F11 · 나가기 Shift+F11 · 변수 보기
+· 서버 예제 — 채팅 · 점수판 (JB · Node.js · Python 서버 + 게임)
+· 함수 호출이 빨라짐 (EXE 약 30% · 웹 약 2배)
+고침
+· EXE 에서 같은 초에 시작한 프로그램의 random() 이 같은 수를 내던 문제
+
 0.8.9
 추가
 · Zerver — 네트워크 · 서버 · 웹 API 를 Use Zerver call zer; 로 (예전 jaw.connect · jaw.host … 는 zer. 로 옮김)
