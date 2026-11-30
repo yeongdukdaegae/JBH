@@ -1,0 +1,21 @@
+// Store — built-in storage library (read-only reference) · keep a server's users · scores · logs after it stops
+//   Use Store call db;
+//
+// ── name → value (collection · key) ──
+//   db.set("users", "lee", value);        put under key lee in collection users (replaces · numbers · text · list · compound)
+//   db.get("users", "lee") as ("v");      read → into the receiving variable's type (missing → that type's default: 0 · "" · [])
+//   db.remove("users", "lee");            delete
+//   db.keys("users") as ("k");            the keys → compound ["lee", "kim", …]
+//   expressions: db.has("users", "lee") (1 if present) · db.count("users") (number of keys)
+//
+// ── appending in order (logs · chat) ──
+//   db.append("log", value);              add at the end
+//   db.items("log") as ("c");             everything appended → compound · expression: db.length("log") (how many)
+//   db.clear("log");                      clear the whole collection (keys · items · file)
+//
+// ── where it is stored ──
+//   EXE (jdh run · server EXE · game EXE): data/<collection>.json in the run folder (jdh run: build/jdh/run/<name>_data/data · EXE: <EXE name>_data/data)
+//     · written to .tmp first, then swapped in (not broken if it stops while writing) · a broken file is an error on that line
+//   web · HTML · APK: that device's browser storage (separate per project name · gone if cleared)
+//   · collection names: letters · digits · _ · - (up to 64) · values go through JSON once (matrix → list · data → hex text)
+//   · never store passwords as they are — mix them, e.g. sha256Str(randomToken(16) + password)

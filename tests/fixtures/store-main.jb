@@ -1,0 +1,30 @@
+Use jawbreaker call jaw;
+Use Store call db;
+// 저장 (Store) — 웹 · EXE 같은 줄 · 처음에 clear 하므로 몇 번을 돌려도 같음
+run{
+    db.clear("users");
+    db.clear("log");
+    var compound call lee = [["lv", 3], ["name", "Lee"]];
+    db.set("users", "lee", lee);
+    db.set("users", "kim", 7);
+    db.set("users", "kim", 8);
+    var compound call u = [];
+    db.get("users", "lee") as ("u");
+    var int call k = 0;
+    db.get("users", "kim") as ("k");
+    var string call none = "x";
+    db.get("users", "nobody") as ("none");
+    print("lee=" + u + " lv=" + u["lv"] + " kim=" + k + " none=[" + none + "]");
+    var compound call ks = [];
+    db.keys("users") as ("ks");
+    print("keys=" + ks + " count=" + db.count("users") + " has=" + db.has("users", "lee") + db.has("users", "x"));
+    db.remove("users", "lee");
+    db.keys("users") as ("ks");
+    print("after remove=" + ks);
+    db.append("log", "start");
+    var compound call two = [1, 2];
+    db.append("log", two);
+    var compound call lg = [];
+    db.items("log") as ("lg");
+    print("log=" + lg + " length=" + db.length("log"));
+}

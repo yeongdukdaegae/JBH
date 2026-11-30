@@ -32,6 +32,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define MAG_ID "Magellan"
 #define SND_ID "soundMaster"
 #define CAM_ID "SeongBin"
+#define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
 #define ZER_ID "Zerver"   /* 네트워크 · 서버 (엔진 1.8 · Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (M_JAW · peer.c) */
 typedef struct { const char *name; int n; int p[6]; } Spec;
 enum { I_ = TY_INT, F_ = TY_FLOAT, S_ = TY_STRING, B_ = TY_BIT, M12 = TY_MAT12, C_ = TY_COLOR, L_ = TY_LIST, A_ = TY_ANY, J_ = TY_JSON };
@@ -69,6 +70,7 @@ static const Spec ZER_FUNCS[] = {{"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"
     {"host",2,{S_,I_}},{"start",1,{S_}},{"hostTls",4,{S_,I_,S_,S_}},{"limit",3,{S_,I_,I_}},{"route",2,{S_,S_}},{"every",3,{S_,S_,I_}},{"after",3,{S_,S_,I_}},{"stopTimer",2,{S_,S_}},
     {"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"respond",4,{S_,I_,I_,A_}},{"emitTo",4,{S_,I_,S_,A_}},
     {"get",1,{S_}},{"request",4,{S_,S_,A_,S_}},{NULL}};
+static const Spec STORE_FUNCS[] = {{"set",3,{S_,S_,A_}},{"get",2,{S_,S_}},{"remove",2,{S_,S_}},{"keys",1,{S_}},{"append",2,{S_,A_}},{"items",1,{S_}},{"clear",1,{S_}},{NULL}};
 static const Spec *spec(const Spec *t, const char *n) { for (; t->name; t++) if (!strcmp(t->name, n)) return t; return NULL; }
 static char *specList(const Spec *t, const char *pre, int objStyle) {
     size_t cap = 1024, L = 0; char *s = jb_alloc(cap); s[0] = 0;
@@ -85,7 +87,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, DIS_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, DIS_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID);
 }
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
 int mod_uses_lib(Module *m, const char *lib) { for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, lib)) return 1; return 0; }
@@ -424,6 +426,13 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         int zer = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), ZER_ID);
         if ((!strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs")) && jaw) E(e, "'%s' 은(는) Zerver 로 옮겼습니다 — 파일 위쪽에 'Use Zerver call zer;' 을 쓰고 zer.%s(…) 로 쓰십시오", e->name, e->name);
+        int sto = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), STORE_ID);
+        if (sto && (!strcmp(e->name, "has") || !strcmp(e->name, "count") || !strcmp(e->name, "length"))) {   /* db.has("모음", "키") · db.count("모음") · db.length("모음") */
+            int want = !strcmp(e->name, "has") ? 2 : 1;
+            if (e->args.n != want) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, want, e->args.n);
+            for (int i = 0; i < want; i++) { int pt = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], pt, TY_STRING)) E(e->args.v[i], "%s 의 %d번째 값은 문자열 (모음 · 키 이름) 입니다 — 받은 형식: %s", e->name, i + 1, tyTxt(pt, e->args.v[i])); }
+            e->storeQ = 1; return e->ty = !strcmp(e->name, "has") ? TY_BIT : TY_INT;
+        }
         int zq = !strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs") || !strcmp(e->name, "clients") || !strcmp(e->name, "ping") || !strcmp(e->name, "stats") || !strcmp(e->name, "conns");
         if (zq && zer) {   /* zer.peerOn("p") · zer.peerMsgs("p") · 서버 데이터 zer.clients · ping("srv"[, 연결번호]) · stats · conns */
             int ping = !strcmp(e->name, "ping");
@@ -658,6 +667,10 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
                 c->objId = 1;
             }
             SETSPEC(sp, M_MAG);
+        } else if (!strcmp(al, STORE_ID)) {
+            sp = spec(STORE_FUNCS, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Store 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %shas(\"모음\", \"키\") · %scount(\"모음\") · %slength(\"모음\"))", c->name, specList(STORE_FUNCS, pre, 0), pre, pre, pre); }
+            SETSPEC(sp, M_JAW); c->store = 1;
         } else if (!strcmp(al, ZER_ID)) {
             sp = spec(ZER_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Zerver 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %speerOn(\"이름\") · %speerMsgs(\"이름\"))", c->name, specList(ZER_FUNCS, pre, 0), pre, pre); }
@@ -838,8 +851,17 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         if (st != TY_STRING && st != TY_ANY) E(c->saveAs, "save as 다음은 id 문자열입니다 (받은 형식: %s)", tyTxt(st, c->saveAs));
         if (st == TY_ANY) c->saveAs->chk = TY_STRING;
     }
-    int isCopy = IS(M_JAW, "copyFileData"), isPeer = IS(M_JAW, "ask") || IS(M_JAW, "receive") || IS(M_JAW, "receiveFor"), isWeb = IS(M_JAW, "get") || IS(M_JAW, "request");
-    if (c->asName && !IS(M_DIS, "getVar") && !isCopy && !isPeer && !isWeb) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
+    int isStore = c->store && (!strcmp(c->name, "get") || !strcmp(c->name, "keys") || !strcmp(c->name, "items"));
+    int isCopy = IS(M_JAW, "copyFileData"), isPeer = !c->store && (IS(M_JAW, "ask") || IS(M_JAW, "receive") || IS(M_JAW, "receiveFor")), isWeb = !c->store && (IS(M_JAW, "get") || IS(M_JAW, "request"));
+    if (isStore) {   /* db.get("모음", "키") as ("v") · db.keys("모음") as ("k") · db.list("모음") as ("c") */
+        if (!c->asName || !c->asQ) E(c, "%s 은(는) 받을 변수를 as (\"이름\") 으로 정합니다 (예: %s.%s as (\"v\");)", c->name, c->lib, !strcmp(c->name, "get") ? "get(\"users\", \"lee\")" : !strcmp(c->name, "keys") ? "keys(\"users\")" : "items(\"log\")");
+        c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
+        if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
+        if (strcmp(c->name, "get") && i->ty != TY_COMPOUND) EL(c->asLine, "%s 는 compound 변수에 넣습니다 ('%s' 은(는) %s)", c->name, c->asName, ty_name(i->ty));
+        if (i->ty == TY_MATRIX || i->ty == TY_DATA) EL(c->asLine, "저장된 값은 int · float · string · bit · list · compound 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        c->asInfo = i;
+    } else if (c->store && c->asName) E(c, "Store 의 %s 는 as 없이 씁니다 (as 는 get · keys · items 뒤에)", c->name);
+    if (c->asName && !IS(M_DIS, "getVar") && !isCopy && !isPeer && !isWeb && !isStore) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
     if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);

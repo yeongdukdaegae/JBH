@@ -127,7 +127,7 @@ struct Node {
     const char *asName; int asLine; Info *asInfo;
     int target; Module *tmod; Node *tdef;   /* 대상 */
     const void *ext; const char *extLib;   /* M_EXT: 사용자 라이브러리 (JDH) 의 명령어 · 값 */
-    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ;
+    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ;   /* store = Use Store 의 명령 · storeQ = 그 값 (has · count · length) */
     int asQ;      /* as ("이름") — jaw.copyFileData */
     Node *lnode;                      /* 리스트 명령 · .length · .find 의 리스트 변수 */
     int ret, retTy, retDims[2];       /* return(값) */

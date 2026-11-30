@@ -1,0 +1,21 @@
+// Store — 保存の組み込みライブラリ (読み取り専用リファレンス) · サーバーのユーザー · スコア · 記録などを終了後も残す
+//   Use Store call db;
+//
+// ── 名前 → 値 (コレクション · キー) ──
+//   db.set("users", "lee", 値);           コレクション users にキー lee で入れる (あれば置き換え · 値は数値 · 文字列 · リスト · compound)
+//   db.get("users", "lee") as ("v");      取り出す → 受け取る変数の形式で (なければその形式の既定値: 0 · "" · [])
+//   db.remove("users", "lee");            削除
+//   db.keys("users") as ("k");            キーの一覧 → compound ["lee", "kim", …]
+//   式: db.has("users", "lee") (あれば 1) · db.count("users") (キーの数)
+//
+// ── 順に積む (記録 · チャット) ──
+//   db.append("log", 値);                 末尾に追加
+//   db.items("log") as ("c");             積んだものすべて → compound · 式: db.length("log") (積んだ数)
+//   db.clear("log");                      そのコレクションをすべて削除 (キー · 積んだもの · ファイル)
+//
+// ── 保存場所 ──
+//   EXE (jdh run · サーバー EXE · ゲーム EXE): 実行フォルダーの data/<コレクション>.json (jdh run は build/jdh/run/<名前>_data/data · EXE は <EXE 名>_data/data)
+//     · .tmp に書いてから置き換え (書き込み中に終了しても壊れない) · ファイルが壊れていればその行がエラー
+//   Web · HTML · APK: その端末のブラウザー保存領域 (プロジェクト名ごとに別 · 消すと消える)
+//   · コレクション名は文字 · 数字 · _ · - (64 文字まで) · 値は JSON を一度通して入れる (行列 → リスト · data → 16 進数文字列)
+//   · パスワードはそのまま入れず sha256Str(randomToken(16) + パスワード) のように混ぜる

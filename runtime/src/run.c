@@ -487,6 +487,7 @@ Value ev(Node *e, Env *env) {
             v_free(&x); return v_num(r);
         }
         if (e->canKey) { char *k = evs(e->args.v[0], env); int r = key_on(k); free(k); return v_num(r); }
+        if (e->storeQ) return store_query(e, env);
         if (e->peerQ) return peer_query(e, env);
         if (e->fileEx) {
             char *raw = evs(e->args.v[0], env); char *path = path_resolve(raw, e->file); free(raw);
@@ -994,6 +995,7 @@ int rt_peer_sleep(double ms, Env *env, Node *c) { return doSleep(ms, env, c); }
 int jaw_call(Node *c, Env *env) {
     C.selfNow = env_self(env);
     const char *n = c->name;
+    if (c->store) { int st = S_OK; if (store_stmt(c, env, &st)) return S_OK; }   /* Use Store call db; */
     if (c->target == M_JAW) { int st; if (peer_stmt(c, env, &st)) return st; }   /* 밖의 프로그램 (백엔드) */
     if (c->target == M_LIST) {
         Value *L = ev_ref(c->lnode, env);

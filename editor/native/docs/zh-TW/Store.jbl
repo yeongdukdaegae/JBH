@@ -1,0 +1,21 @@
+// Store — 儲存內建函式庫 (唯讀參考文件) · 讓伺服器的使用者 · 分數 · 記錄等在關閉後仍保留
+//   Use Store call db;
+//
+// ── 名稱 → 值 (集合 · 鍵) ──
+//   db.set("users", "lee", 值);           以鍵 lee 放入集合 users (已有則替換 · 值為數字 · 文字 · 串列 · compound)
+//   db.get("users", "lee") as ("v");      取出 → 依接收變數的型別 (沒有則為該型別的預設值: 0 · "" · [])
+//   db.remove("users", "lee");            刪除
+//   db.keys("users") as ("k");            鍵列表 → compound ["lee", "kim", …]
+//   運算式: db.has("users", "lee") (有則 1) · db.count("users") (鍵數)
+//
+// ── 依序追加 (記錄 · 聊天) ──
+//   db.append("log", 值);                 追加到末尾
+//   db.items("log") as ("c");             所有追加的內容 → compound · 運算式: db.length("log") (追加數)
+//   db.clear("log");                      清空該集合 (鍵 · 追加內容 · 檔案)
+//
+// ── 儲存位置 ──
+//   EXE (jdh run · 伺服器 EXE · 遊戲 EXE): 執行資料夾的 data/<集合>.json (jdh run 為 build/jdh/run/<名稱>_data/data · EXE 為 <EXE 名>_data/data)
+//     · 先寫入 .tmp 再替換 (寫入時關閉也不會損壞) · 檔案損壞則該行出錯
+//   網頁 · HTML · APK: 該裝置的瀏覽器儲存空間 (依專案名稱分開 · 清除後消失)
+//   · 集合名稱為字母 · 數字 · _ · - (最多 64 個) · 值先經過一次 JSON (矩陣 → 串列 · data → 十六進位文字)
+//   · 密碼不要原樣儲存, 應像 sha256Str(randomToken(16) + 密碼) 這樣混合

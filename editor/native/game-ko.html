@@ -200,6 +200,7 @@ const SND_FUNCS={setSpeaker:{params:['string']},playSfx:{params:['string','strin
   'spk.belongto':{params:['string','string']},'spk.belongtoScene':{params:['string','string']}};   // sou.spk.스피커.belongto("오브젝트")
 // SeongBin — Canvas 의 하위 내장 라이브러리 (카메라)
 const CAM_ID='SeongBin';
+const STORE_ID='Store';   // 저장 (Use Store call db;) — 실행은 target.mod 'store' · 브라우저 저장 공간 (EXE 는 store.c 의 data/이름.json)
 const ZER_ID='Zerver';   // 네트워크 · 서버 · 웹 API (Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (target.mod 'jawbreaker')
 const CAM_FUNCS={setUpCam:{params:[]},setCam:{params:['string']},setMainCamas:{params:['string']},
   'cam.setZoom':{params:['string','float']},'cam.moveCamto':{params:['string','mat12']},'cam.follow':{params:['string','string']},'cam.followOut':{params:['string']}};
@@ -1010,6 +1011,8 @@ const BUILTINS={
   exportFile:{params:['string','string']},openFile:{params:['string']},   // 파일을 난독화해서 내려받기 · 기기의 파일을 골라 그 경로로 (난독화된 것도 풀어서 · 고를 때까지 기다림)
 };
 // Zerver — 밖의 프로그램 · 서버와 주고받기 (JSON Lines · sdk/bridge) · 서버 열기 (EXE) · 웹 API (check.c 의 ZER_FUNCS 와 같음)
+const STORE_FUNCS={set:{params:['string','string','any']},get:{params:['string','string']},remove:{params:['string','string']},keys:{params:['string']},append:{params:['string','any']},items:{params:['string']},clear:{params:['string']}};
+const STORE_Q={has:2,count:1,length:1};   // Store 의 값 (식) → 인자 수
 const ZER_Q=new Set(['peerOn','peerMsgs','clients','ping','stats','conns']);   // Zerver 의 값 (식)
 const ZER_FUNCS={
   connect:{params:['string','string']},spawn:{params:['string','string','json']},emit:{params:['string','string','any']},
@@ -1083,7 +1086,7 @@ function check(mod,prog){
     if(c.lib===null)return isLib?resolveFunc(prog,mod.name,c.name):null;
     const al=hget(mod.uses,c.lib);
     /*DEV-START*/if(al&&al.startsWith('@ext:'))return null;/*DEV-END*/
-    if(!al||al==='jawbreaker'||al===ZER_ID||al===DIS_ID||al===COL_ID||al===CAN_ID||al===MAG_ID||al===SND_ID||al===CAM_ID)return null;
+    if(!al||al==='jawbreaker'||al===ZER_ID||al===STORE_ID||al===DIS_ID||al===COL_ID||al===CAN_ID||al===MAG_ID||al===SND_ID||al===CAM_ID)return null;
     return resolveFunc(prog,al,c.name);
   }
   function fnArgs(c,def,sc){
@@ -1273,6 +1276,12 @@ function check(mod,prog){
           e.fileEx=true;return e.ty='bit';
         }
         if((e.name==='peerOn'||e.name==='peerMsgs')&&(e.lib===null?!uf:hget(mod.uses,e.lib)==='jawbreaker'))throw E(`'${e.name}' 은(는) Zerver 로 옮겼습니다 — 파일 위쪽에 'Use Zerver call zer;' 을 쓰고 zer.${e.name}(…) 로 쓰십시오`,e);
+        if(Object.hasOwn(STORE_Q,e.name)&&e.lib!==null&&hget(mod.uses,e.lib)===STORE_ID){   // db.has("모음", "키") · db.count("모음") · db.length("모음")
+          const want=STORE_Q[e.name];
+          if(e.args.length!==want)throw E(`'${e.name}' 은(는) 값 ${want}개가 필요합니다 (받은 값: ${e.args.length}개)`,e);
+          e.args.forEach((a,i)=>{const pt=ex(a,sc);if(!fit(a,pt,'string'))throw E(`${e.name} 의 ${i+1}번째 값은 문자열 (모음 · 키 이름) 입니다 — 받은 형식: ${tyTxt(pt,a)}`,a);});
+          e.storeQ=e.name;return e.ty=e.name==='has'?'bit':'int';
+        }
         if(ZER_Q.has(e.name)&&e.lib!==null&&hget(mod.uses,e.lib)===ZER_ID){   // zer.peerOn("p") → 연결됨 1 · zer.peerMsgs("p") → 쌓인 알림 수 · 서버 데이터 clients · ping("srv"[, 연결번호]) · stats · conns
           const ping=e.name==='ping';
           if(ping&&e.args.length!==1&&e.args.length!==2)throw E(`'ping' 은(는) 값 1개 (평균) 나 2개 ("이름", 연결번호) 가 필요합니다 (받은 값: ${e.args.length}개)`,e);
@@ -1466,6 +1475,7 @@ function check(mod,prog){
         params=sp.params;target={mod:MAG_ID,name:c.name};
       }
       else if(al==='jawbreaker')builtin();else if(al===DIS_ID)disFn();
+      else if(al===STORE_ID){const sp=hget(STORE_FUNCS,c.name);if(!sp)throw E(`Store 에 '${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(STORE_FUNCS).map(n=>c.lib+'.'+n).join(', ')} · 값: ${c.lib}.has("모음", "키") · ${c.lib}.count("모음") · ${c.lib}.length("모음"))`,c);params=sp.params;target={mod:'store',name:c.name};}
       else if(al===ZER_ID){const sp=hget(ZER_FUNCS,c.name);if(!sp)throw E(`Zerver 에 '${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(ZER_FUNCS).map(n=>c.lib+'.'+n).join(', ')} · 값: ${c.lib}.peerOn("이름") · ${c.lib}.peerMsgs("이름"))`,c);params=sp.params;target={mod:'jawbreaker',name:c.name};}
       else if(al===COL_ID){
         if(!Object.values(mod.uses).includes(DIS_ID))throw E(`colliders 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,c);
@@ -1631,8 +1641,17 @@ function check(mod,prog){
       if(st==='any')c.saveAs.chk='string';
     }
     // dis.getVar("id", "이름") as 변수;
+    const isStore=target.mod==='store'&&(c.name==='get'||c.name==='keys'||c.name==='items');
+    if(isStore){   // db.get("모음", "키") as ("v") · db.keys("모음") as ("k") · db.items("모음") as ("c")
+      if(c.asName===undefined||!c.asQ)throw E(`${c.name} 은(는) 받을 변수를 as ("이름") 으로 정합니다 (예: ${c.lib}.${c.name==='get'?'get("users", "lee")':c.name==='keys'?'keys("users")':'items("log")'} as ("v");)`,c);
+      const i=look(c.asName,sc);
+      if(!i)throw E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다`,{line:c.asLine});
+      if(c.name!=='get'&&i.ty!=='compound')throw E(`${c.name} 는 compound 변수에 넣습니다 ('${c.asName}' 은(는) ${tyTxt(i.ty,i)})`,{line:c.asLine});
+      if(i.ty==='matrix'||i.ty==='data')throw E(`저장된 값은 int · float · string · bit · list · compound 변수에 넣습니다 ('${c.asName}' 은(는) ${tyTxt(i.ty,i)})`,{line:c.asLine});
+      c.asInfo=i;
+    }else if(target.mod==='store'&&c.asName!==undefined)throw E(`Store 의 ${c.name} 는 as 없이 씁니다 (as 는 get · keys · items 뒤에)`,c);
     const isCopy=target.mod==='jawbreaker'&&c.name==='copyFileData',isPeer=target.mod==='jawbreaker'&&(c.name==='ask'||c.name==='receive'||c.name==='receiveFor'),isWeb=target.mod==='jawbreaker'&&(c.name==='get'||c.name==='request');
-    if(c.asName!==undefined&&!(target.mod===DIS_ID&&c.name==='getVar')&&!isCopy&&!isPeer&&!isWeb)throw E(`'as' 는 dis.getVar(...) · jaw.copyFileData(...) · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다`,c);
+    if(c.asName!==undefined&&!(target.mod===DIS_ID&&c.name==='getVar')&&!isCopy&&!isPeer&&!isWeb&&!isStore)throw E(`'as' 는 dis.getVar(...) · jaw.copyFileData(...) · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다`,c);
     if(isWeb){   // zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)]
       if(c.asName===undefined||!c.asQ)throw E(`${c.name} 은(는) 답을 받을 변수를 as ("이름") 으로 정합니다 (예: zer.get("https://…") as ("v");)`,c);
       const i=look(c.asName,sc);
@@ -1882,6 +1901,7 @@ function buildProgram(files,mainPath){
       if(hget(mod.uses,s.alias))throw new JBError(`별칭 '${s.alias}' 이(가) 중복되었습니다`,s.line,mod.file);
       if(s.lib==='jawbreaker'){mod.uses[s.alias]='jawbreaker';continue;}
       if(s.lib===ZER_ID){mod.uses[s.alias]=ZER_ID;continue;}
+      if(s.lib===STORE_ID){mod.uses[s.alias]=STORE_ID;continue;}
       if(s.lib===DIS_ID){mod.uses[s.alias]=DIS_ID;continue;}
       if(s.lib===COL_ID){mod.uses[s.alias]=COL_ID;continue;}
       if(s.lib===CAN_ID){mod.uses[s.alias]=CAN_ID;continue;}
@@ -2998,6 +3018,41 @@ async function execProgram(prog,io,ctl){
     if(m.t==='ret'||m.t==='err'){const x=P.pend.get(m.id);if(!x)return;P.pend.delete(m.id);if(m.t==='err')x.rej(String(m.msg||'오류'));else if(m.bad)x.rej('답에 { } (객체) 가 있습니다 — [ ] · 숫자 · 문자열 · true/false · null 만 씁니다');else x.res(v);}
     else if(m.t==='ev'&&typeof m.name==='string'&&!m.bad&&P.q.length<10000)P.q.push({name:m.name,v});
   }
+  /* 저장 (Store) — store.c 와 같은 규칙 · 모음마다 브라우저 저장 공간의 한 칸: jawbreaker.store.<프로젝트 이름>.<모음> = [[["키", 값], …], [쌓인 값, …]] (JB 의 JSON 꼴)
+   *   값은 JSON 으로 한 번 돌려서 넣음 (행렬 → 목록 · data → 16진수 글자 — EXE 와 같음) */
+  const STORE_NS='jawbreaker.store.'+((prog.proj&&prog.proj.name)||'')+'.',storeCache=new Map();
+  const storeNorm=v=>jsonToJb(JSON.parse(jbJson(v)));
+  function storeCol(nm,c){
+    if(!/^[A-Za-z0-9_-]{1,64}$/.test(nm))throw rt(`저장 모음 이름은 글자 · 숫자 · _ · - 로 64자까지입니다 (받은 값: "${nm}")`,c);
+    let k=storeCache.get(nm);if(k)return k;
+    k={pairs:{items:[],comp:true},items:{items:[],comp:true}};let t=null;
+    try{t=localStorage.getItem(STORE_NS+nm);}catch(e){}
+    if(t!==null){let v;try{v=jsonToJb(JSON.parse(t));}catch(e){v=null;}
+      if(!v||!v.items||v.items.length!==2||!v.items[0].items||!v.items[1].items)throw rt(`저장 파일이 깨졌습니다: data/${nm}.json — 고치거나 지운 뒤 다시 하십시오`,c);
+      k.pairs=v.items[0];k.items=v.items[1];}
+    storeCache.set(nm,k);return k;
+  }
+  function storeSave(nm,k,c){try{localStorage.setItem(STORE_NS+nm,jbJson({items:[k.pairs,k.items],comp:true}));}catch(e){throw rt(`저장하지 못했습니다: data/${nm}.json (브라우저 저장 공간이 가득 찼거나 막힘)`,c);}}
+  function storeAs(v,info,c){   // store.c 의 asType 과 같은 문구
+    const ty=info.ty;
+    if(ty==='compound')return typeof v==='object'?v:{items:[v],comp:true};
+    if(ty==='list'){if(typeof v!=='object')return {items:[v]};if(v.items.some(x=>typeof x==='object'))throw rt(`저장된 값 ${jbJson(v)} 은(는) 안에 목록이 있어 list 변수에 넣을 수 없습니다 — compound 를 쓰십시오`,c);return {items:v.items.slice()};}
+    if(ty==='string'){if(typeof v!=='string')throw rt(`저장된 값 ${jbJson(v)} 은(는) 문자열이 아니라 string 변수 '${c.asName}' 에 넣을 수 없습니다`,c);return v;}
+    if(typeof v!=='number')throw rt(`저장된 값 ${jbJson(v)} 은(는) 숫자가 아니라 ${ty} 변수 '${c.asName}' 에 넣을 수 없습니다`,c);
+    return ty==='int'?Math.trunc(v)|0:ty==='bit'?(v!==0?1:0):v;
+  }
+  function storeCall(n,c,env){
+    const nm=String(ev(c.args[0],env)),k=storeCol(nm,c),at=key=>k.pairs.items.findIndex(p=>p.items[0]===key);
+    switch(n){
+      case 'set':{const key=String(ev(c.args[1],env)),v=storeNorm(ev(c.args[2],env)),i=at(key);if(i>=0)k.pairs.items[i].items[1]=v;else k.pairs.items.push({items:[key,v],comp:true});storeSave(nm,k,c);return;}
+      case 'get':{const i=at(String(ev(c.args[1],env))),ty=c.asInfo.ty;slotOf(c.asInfo,c.asName,env,c).v=i<0?(ty==='string'?'':ty==='list'?{items:[]}:ty==='compound'?{items:[],comp:true}:0):storeAs(deepCopy(k.pairs.items[i].items[1]),c.asInfo,c);return;}
+      case 'remove':{const i=at(String(ev(c.args[1],env)));if(i>=0){k.pairs.items.splice(i,1);storeSave(nm,k,c);}return;}
+      case 'keys':slotOf(c.asInfo,c.asName,env,c).v={items:k.pairs.items.map(p=>p.items[0]),comp:true};return;
+      case 'append':k.items.items.push(storeNorm(ev(c.args[1],env)));storeSave(nm,k,c);return;
+      case 'items':slotOf(c.asInfo,c.asName,env,c).v=deepCopy(k.items);return;
+      case 'clear':k.pairs={items:[],comp:true};k.items={items:[],comp:true};try{localStorage.removeItem(STORE_NS+nm);}catch(e){}return;
+    }
+  }
   function peerVal(v,info,c){   // 받은 값 → 받는 변수의 형식
     const ty=info.ty;
     if(ty==='compound')return typeof v==='object'?v:{items:[v],comp:true};
@@ -3047,6 +3102,7 @@ async function execProgram(prog,io,ctl){
         /*DEV-START*/if(e.extRet)return callFn(e,env);/*DEV-END*/   // 라이브러리 명령어의 돌려주는 값
         if(e.lfind){const L=ev(e.lnode,env),x=ev(e.args[0],env);return (typeof x==='object'||L.comp?L.items.findIndex(y=>deepEq(y,x)):L.items.indexOf(x))+1;}
         if(e.canKey)return keyOn(ev(e.args[0],env));
+        if(e.storeQ){const k=storeCol(String(ev(e.args[0],env)),e);if(e.storeQ==='has')return k.pairs.items.some(p=>p.items[0]===String(ev(e.args[1],env)))?1:0;return e.storeQ==='count'?k.pairs.items.length:k.items.items.length;}
         if(e.peerQ){const P=peers.get(String(ev(e.args[0],env)));const q=e.peerQ;   // 웹에는 서버가 없음: clients 0 · ping -1 · conns [] · stats = 연결 상태만
           if(q==='peerOn')return P&&P.st===1?1:0;if(q==='peerMsgs')return P?P.q.length:0;if(q==='clients')return 0;if(q==='ping')return -1;
           const C=a=>({items:a,comp:true});if(q==='conns')return C([]);return C([C(['on',P&&P.st===1?1:0]),C(['queued',P?P.q.length:0])]);}
@@ -3689,6 +3745,7 @@ async function execProgram(prog,io,ctl){
   function callFn(c,env){
     const t=c.target;selfNow=env.self;
     /*DEV-START*/if(t.mod==='@ext'){const r=JBEXT.call(t.lib,t.name,c.args.map((x,i)=>jbxArg(t.name,i,t.spec[i],ev(x,env),m=>rt(m,x))),c);return c.extRet?r:undefined;}/*DEV-END*/   // 식 안이면 돌려준 값 · 문장이면 버림
+    if(t.mod==='store')return storeCall(t.name,c,env);   // Use Store call db;
     if(t.mod==='@belong'){   // dis.BelongObj("id"): 아직 귀속되지 않은 실행이면 지금부터 이 파일 전체가 그 오브젝트에 귀속
       if(t.name!=='BelongObj'||env.self!==null)return;   // 이미 귀속된 실행 (오브젝트가 생길 때 시작된 것 등)
       if(!objOn)throw rt(NOOBJ,c);
@@ -5003,6 +5060,7 @@ function genC(prog){
       case 'run':L('{');stmts(s.body,ind+1,out);L('}');return;
       case 'call':{
         const t=s.target;
+        if(t.mod==='store')throw new JBError(`C 변환은 아직 Store (저장) 를 지원하지 않습니다 (편집기 · HTML · EXE 에서만 실행됨)`,s.line,s.file);
         if(t.mod==='jawbreaker'){
           if(t.name==='log'||t.name==='print'){
             const a=s.args[0];

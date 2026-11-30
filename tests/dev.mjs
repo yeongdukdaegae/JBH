@@ -307,6 +307,18 @@ for(const [body,want] of [['var compound call c = fromJson("{bad");','fromJson: 
   L=await run('Use jawbreaker call jaw;\nrun{\n    '+body+'\n}\n',300);
   ok(L.some(x=>x.includes(want)),'string · json error: '+want);
 }
+// 저장 (Store) — EXE (CI) 와 같은 줄 · 브라우저 저장 공간에 남음 (다음 실행에서 clear 없이 읽힘)
+L=await run(fs.readFileSync(ROOT+'/tests/fixtures/store-main.jb','utf8'),300);
+{const ST=['lee=[["lv", 3], ["name", "Lee"]] lv=3 kim=8 none=[]','keys=["lee", "kim"] count=2 has=10','after remove=["kim"]','log=["start", [1, 2]] length=2'];
+ ok(ST.every(e=>L.includes(e)),'store: same lines as the EXE: '+ST.filter(e=>!L.includes(e)).join(' | '));
+ const keys=await pg.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('jawbreaker.store.')).sort());
+ ok(keys.some(k=>k.endsWith('.users'))&&keys.some(k=>k.endsWith('.log')),'store: kept in browser storage: '+keys.join(' '));
+ L=await run('Use jawbreaker call jaw;\nUse Store call db;\nrun{\n    var int call k = 0;\n    db.get("users", "kim") as ("k");\n    print("again kim=" + k + " n=" + db.length("log"));\n}\n',300);
+ ok(L.includes('again kim=8 n=2'),'store: the next run reads it back: '+L.join(' | '));}
+for(const [body,want] of [['db.set("a b", "k", 1);','저장 모음 이름은 글자'],['var int call v = 0;\n    db.keys("u") as ("v");','keys 는 compound 변수에 넣습니다'],['db.set("u", "k", 1) as ("x");','as 없이 씁니다']]){
+  L=await run('Use jawbreaker call jaw;\nUse Store call db;\nrun{\n    '+body+'\n}\n',300);
+  ok(L.some(x=>x.includes(want)),'store error: '+want);
+}
 // 다른 언어 파일 (js · Node · C · C++ · C# · Python · 배치): 이름 규칙 · 빈 틀 · 그 언어로 칠함 · 아이콘 · 게임 HTML 에는 서버 쪽 (.js · .py · .bat) 을 넣지 않음
 {const R=await pg.evaluate(()=>{
   const out={};
