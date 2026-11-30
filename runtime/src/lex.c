@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdarg.h>
+#include <ctype.h>
 
 static const char *KW[] = {"Use","use","Lib","call","var","public","if","else","loop","while","run","func","true","false","as","obj","cam","spk","to","for",NULL};
 static const char *TY[] = {"int","float","string","bit","matrix","list","compound","data",NULL};
@@ -14,6 +15,46 @@ static int inset(const char **set, const char *s, size_t n) {
 }
 static int idstart(unsigned char c) { return c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c >= 0x80; }
 static int idchar(unsigned char c) { return idstart(c) || (c >= '0' && c <= '9'); }
+
+
+/* 하이퍼링크 [[주소]] · [[주소|색]] (따옴표 밖) → 문자열 "\x1d주소\x1f#rrggbb\x1e" (편집기 lexLink 와 같은 규칙)
+   주소꼴이 아니면 링크가 아님 (리스트 안의 리스트 [[1, 2]] 등은 그대로) · 0 = 링크 아님 · 1 = 링크 (*end 에 끝 자리) */
+static int urlish(const char *u, size_t n) {
+    if (!n) return 0;
+    for (size_t i = 0; i + 2 < n; i++) if (u[i] == ':' && u[i+1] == '/' && u[i+2] == '/') return i > 0;
+    if (n > 4 && !memcmp(u, "www.", 4)) return 1;
+    /* 이름.이름 … .tld (tld = 소문자 2자 이상) [:포트] [/ ? # …] */
+    size_t e = 0; while (e < n && u[e] != '/' && u[e] != '?' && u[e] != '#' && u[e] != ':') e++;
+    size_t dot = 0; int dots = 0;
+    for (size_t i = 0; i < e; i++) { char c = u[i]; if (c == '.') { if (i == 0 || u[i-1] == '.') return 0; dots++; dot = i; } else if (!(isalnum((unsigned char)c) || c == '-')) return 0; }
+    if (!dots || e - dot - 1 < 2) return 0;
+    for (size_t i = dot + 1; i < e; i++) if (!(u[i] >= 'a' && u[i] <= 'z')) return 0;
+    return 1;
+}
+int jb_hexcol(const char *c, size_t n, char out[8]) {
+    if (n && c[0] == '#') { c++; n--; }
+    if (n != 3 && n != 6) return 0;
+    for (size_t i = 0; i < n; i++) if (!isxdigit((unsigned char)c[i])) return 0;
+    if (n == 3) snprintf(out, 8, "#%c%c%c%c%c%c", c[0], c[0], c[1], c[1], c[2], c[2]); else snprintf(out, 8, "#%.6s", c);
+    for (int i = 1; i < 7; i++) out[i] = (char)tolower((unsigned char)out[i]);
+    return 1;
+}
+static char *lexLink(const char *src, size_t i, size_t len, const char *file, int line, size_t *end) {
+    size_t j = i + 2;
+    while (j + 1 < len && !(src[j] == ']' && src[j+1] == ']')) {
+        unsigned char c = (unsigned char)src[j];
+        if (c <= ' ' || c == '"' || c == '[' || c == ']' || c == ',') return NULL;
+        j++;
+    }
+    if (j + 1 >= len) return NULL;
+    const char *u = src + i + 2; size_t n = j - (i + 2), un = n;
+    const char *bar = memchr(u, '|', n); if (bar) un = (size_t)(bar - u);
+    if (!urlish(u, un)) return NULL;
+    char col[8] = "#ffd166";
+    if (bar && !jb_hexcol(bar + 1, n - un - 1, col)) jb_fail(file, line, "링크의 색은 헥스코드여야 합니다 (예: [[www.example.com|#ff8800]]) — 받은 값: %.*s", (int)(n - un - 1), bar + 1);
+    *end = j + 2;
+    return jb_fmt("\x1d%.*s\x1f%s\x1e", (int)un, u, col);
+}
 
 Tok *jb_lex(const char *src, const char *file, int *count) {
     int cap = 256, n = 0, line = 1;
@@ -65,6 +106,10 @@ Tok *jb_lex(const char *src, const char *file, int *count) {
             s[sn] = 0;
             PUSH(T_STR, s, line);
             i = j + 1; continue;
+        }
+        if (c == '[' && src[i+1] == '[') {
+            size_t e; char *lk = lexLink(src, i, len, file, line, &e);
+            if (lk) { PUSH(T_STR, lk, line); snprintf(t[n-1].raw, sizeof t[n-1].raw, "link"); i = e; continue; }
         }
         static const char *TWO[] = {"==","!=","<=",">=","&&","||",NULL};
         int two = 0;

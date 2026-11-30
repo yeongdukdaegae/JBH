@@ -344,13 +344,46 @@ static int textW(HDC dc, HFONT f, const wchar_t *t) { HGDIOBJ o = SelectObject(d
 static void status(const wchar_t *fmt, ...) { va_list ap; va_start(ap, fmt); _vsnwprintf(STATUS, 512, fmt, ap); va_end(ap); STATUS[511] = 0; if (hPath) InvalidateRect(hPath, NULL, FALSE); }
 /* 로그 칸 — 웹 판처럼 줄마다 시각 (흐리게) · 색 (✖ = 빨강 · 편집기 알림 = 민트 · 프로그램 출력 = 글자색) */
 static int LOGBOL = 1; static COLORREF LOGCOL;
+/* 링크 [[주소|색]]: 실행기가 터미널 링크 (ESC]8;;주소 ESC\\ · ESC[38;2;r;g;bm) 로 찍음 → 그 색 · 밑줄 · 누르면 브라우저 (EN_LINK) */
+static COLORREF LOGLC; static int LOGLCON; static wchar_t *LOGURL;
+typedef struct { LONG a, b; wchar_t *url; } LogLk;
+static LogLk *LKS; static int NLK, CAPLK;
 static void logPut(const wchar_t *t, int n, COLORREF c) {
     if (n <= 0) return;
     int L = GetWindowTextLengthW(hLog); SendMessageW(hLog, EM_SETSEL, L, L);
-    CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_COLOR | CFM_FACE | CFM_SIZE | CFM_BOLD | CFM_ITALIC; cf.crTextColor = c;
+    CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_COLOR | CFM_FACE | CFM_SIZE | CFM_BOLD | CFM_ITALIC | CFM_LINK | CFM_UNDERLINE; cf.crTextColor = LOGLCON ? LOGLC : c;
+    if (LOGURL) cf.dwEffects = CFE_LINK | CFE_UNDERLINE; else if (LOGLCON) cf.dwEffects = CFE_UNDERLINE;
+    if (LOGURL) { if (NLK == CAPLK) { CAPLK = CAPLK ? CAPLK * 2 : 16; LKS = realloc(LKS, sizeof(LogLk) * CAPLK); } LKS[NLK].a = L; LKS[NLK].b = L + n; LKS[NLK].url = _wcsdup(LOGURL); NLK++; }
     wcscpy(cf.szFaceName, L"Consolas"); cf.yHeight = 13 * 15;   /* 줄마다 글꼴 · 크기를 다시 정함 (이모지 뒤에 글꼴이 바뀌지 않게) */
     SendMessageW(hLog, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
     wchar_t *b = malloc((n + 1) * sizeof(wchar_t)); memcpy(b, t, n * sizeof(wchar_t)); b[n] = 0; SendMessageW(hLog, EM_REPLACESEL, FALSE, (LPARAM)b); free(b);
+}
+static void logSeg(const wchar_t *t, int n) {
+    int i = 0, st = 0;
+    while (i < n) {
+        if (t[i] != 27) { i++; continue; }
+        logPut(t + st, i - st, LOGCOL);
+        if (i + 1 < n && t[i + 1] == L']') {   /* OSC: ESC ] … (ESC \\ 또는 BEL) */
+            int j = i + 2; while (j < n && t[j] != 7 && !(t[j] == 27 && j + 1 < n && t[j + 1] == L'\\')) j++;
+            if (j - (i + 2) >= 3 && t[i + 2] == L'8' && t[i + 3] == L';') {
+                int k = i + 4; while (k < j && t[k] != L';') k++;
+                free(LOGURL); LOGURL = NULL;
+                if (k < j && j - k - 1 > 0) { LOGURL = malloc((j - k) * sizeof(wchar_t)); memcpy(LOGURL, t + k + 1, (j - k - 1) * sizeof(wchar_t)); LOGURL[j - k - 1] = 0; }
+            }
+            i = j >= n ? n : j + (t[j] == 7 ? 1 : 2);
+        } else if (i + 1 < n && t[i + 1] == L'[') {   /* CSI: 색만 (38;2;r;g;b · 39) */
+            int j = i + 2; while (j < n && !(t[j] >= 0x40 && t[j] <= 0x7e)) j++;
+            if (j < n && t[j] == L'm') {
+                int r, g, b;
+                if (swscanf(t + i + 2, L"38;2;%d;%d;%d", &r, &g, &b) == 3) { LOGLC = RGB(r, g, b); LOGLCON = 1; }
+                else if (j - i - 2 == 2 && t[i + 2] == L'3' && t[i + 3] == L'9') LOGLCON = 0;
+                else if (j - i - 2 <= 1) { LOGLCON = 0; free(LOGURL); LOGURL = NULL; }
+            }
+            i = j >= n ? n : j + 1;
+        } else i++;
+        st = i;
+    }
+    logPut(t + st, n - st, LOGCOL);
 }
 static COLORREF logKind(const wchar_t *t) {
     while (*t == L' ') t++;
@@ -362,17 +395,25 @@ static COLORREF logKind(const wchar_t *t) {
 }
 static void logAppend(const wchar_t *t) {
     int n = GetWindowTextLengthW(hLog);
-    if (n > 400000) { SendMessageW(hLog, EM_SETSEL, 0, n / 2); SendMessageW(hLog, EM_REPLACESEL, FALSE, (LPARAM)L""); }
+    if (n > 400000) { SendMessageW(hLog, EM_SETSEL, 0, n / 2); SendMessageW(hLog, EM_REPLACESEL, FALSE, (LPARAM)L"");
+        int k = 0; for (int i = 0; i < NLK; i++) { if (LKS[i].a < n / 2) { free(LKS[i].url); continue; } LKS[i].a -= n / 2; LKS[i].b -= n / 2; LKS[k++] = LKS[i]; } NLK = k; }
+    static wchar_t *carry; wchar_t *joined = NULL;   /* 나뉘어 온 ESC 줄: 끝까지 온 뒤에 */
+    if (carry) { size_t a = wcslen(carry), b = wcslen(t); joined = malloc((a + b + 1) * sizeof(wchar_t)); memcpy(joined, carry, a * sizeof(wchar_t)); memcpy(joined + a, t, (b + 1) * sizeof(wchar_t)); free(carry); carry = NULL; t = joined; }
+    { const wchar_t *x = wcsrchr(t, 27);
+      if (x) { int done = 0; if (x[1] == L'[') { for (const wchar_t *q = x + 2; *q; q++) if (*q >= 0x40 && *q <= 0x7e) { done = 1; break; } }
+               else if (x[1] == L'\\') done = 1; else if (x[1] == L']') { for (const wchar_t *q = x + 2; *q; q++) if (*q == 7) { done = 1; break; } } else if (x[1]) done = 1;
+               if (!done) { carry = _wcsdup(x); ((wchar_t *)x)[0] = 0; } } }
     while (*t) {
         const wchar_t *e = t; while (*e && *e != L'\r' && *e != L'\n') e++;
         if (LOGBOL && (e > t || *e)) {
             SYSTEMTIME st; GetLocalTime(&st); wchar_t ts[16]; _snwprintf(ts, 16, L"%02d:%02d:%02d  ", st.wHour, st.wMinute, st.wSecond); ts[15] = 0;
             logPut(ts, (int)wcslen(ts), CR_TS); LOGCOL = logKind(t); LOGBOL = 0;
         }
-        logPut(t, (int)(e - t), LOGCOL);
+        logSeg(t, (int)(e - t));
         if (*e) { int k = (e[0] == L'\r' && e[1] == L'\n') ? 2 : 1; logPut(L"\r", 1, LOGCOL); LOGBOL = 1; e += k; }
         t = e;
     }
+    free(joined);
     SendMessageW(hLog, WM_VSCROLL, SB_BOTTOM, 0);
 }
 static void logLine(const wchar_t *fmt, ...) { wchar_t b[2048]; va_list ap; va_start(ap, fmt); _vsnwprintf(b, 2046, fmt, ap); va_end(ap); b[2045] = 0; wcscat(b, L"\r\n"); logAppend(b); }
@@ -475,6 +516,10 @@ static void colorLines(int la, int lb) {
         wchar_t c = w[i];
         if (c == L'/' && i + 1 < L && w[i + 1] == L'/') { int j = i; while (j < L && w[j] != L'\r' && w[j] != L'\n') j++; PAINT(i, j, C_COM); i = j; continue; }
         if (c == L'"') { int j = i + 1; while (j < L && w[j] != L'"' && w[j] != L'\r' && w[j] != L'\n') { if (w[j] == L'\\' && j + 1 < L) j++; j++; } if (j < L && w[j] == L'"') j++; PAINT(i, j, C_STR); i = j; continue; }
+        if (c == L'[' && i + 1 < L && w[i + 1] == L'[') {   /* 링크 [[주소|색]] (웹 판 urlish 와 거의 같게: 빈칸 · 따옴표 · 쉼표 · 대괄호 없음 + . 또는 :) */
+            int j = i + 2, dot = 0; while (j + 1 < L && !(w[j] == L']' && w[j + 1] == L']') && w[j] > L' ' && w[j] != L'"' && w[j] != L',' && w[j] != L'[' && w[j] != L']') { if (w[j] == L'.' || w[j] == L':') dot = 1; j++; }
+            if (dot && j + 1 < L && w[j] == L']' && w[j + 1] == L']') { PAINT(i, j + 2, C_STR); i = j + 2; continue; }
+        }
         if ((c >= L'0' && c <= L'9') && (i == 0 || !(iswalnum(w[i - 1]) || w[i - 1] == L'_'))) { int j = i; while (j < L && (iswalnum(w[j]) || w[j] == L'.')) j++; PAINT(i, j, C_NUM); i = j; continue; }
         if (iswalpha(c) || c == L'_') {
             int j = i; while (j < L && (iswalnum(w[j]) || w[j] == L'_')) j++;
@@ -2185,6 +2230,14 @@ static void selftestNext(void) {
               okm = dragging && fileExists(f2) && !fileExists(f1);
           }
           logLine(L"[selftest] tree move ok=%d (src=%d dst=%d)", okm, src != NULL, dst != NULL);
+          {   /* 로그 칸의 링크 [[…]]: 실행기가 찍는 꼴을 둘로 나눠 넣어도 (ESC 가 중간에서 끊김) 링크 하나 · 그 색 */
+              int n0 = NLK;
+              logAppend(L"[selftest] link \x1b]8;;https://www.yaju.com\x1b\\\x1b[38;2;255;0;0m\x1b[4mwww.ya");
+              logAppend(L"ju.com\x1b[24m\x1b[39m\x1b]8;;\x1b\\ end\r\n");
+              int okl = NLK == n0 + 1 && !wcscmp(LKS[NLK - 1].url, L"https://www.yaju.com") && LKS[NLK - 1].b - LKS[NLK - 1].a == 12;
+              wchar_t tx[64] = L""; if (okl) { TEXTRANGEW tr; tr.chrg.cpMin = LKS[NLK - 1].a; tr.chrg.cpMax = LKS[NLK - 1].b; tr.lpstrText = tx; SendMessageW(hLog, EM_GETTEXTRANGE, 0, (LPARAM)&tr); okl = !wcscmp(tx, L"www.yaju.com"); }
+              logLine(L"[selftest] link ok=%d (n=%d)", okl, NLK - n0);
+          }
           wchar_t from[MAX_PATH + 2]; ZeroMemory(from, sizeof from); wcscpy(from, d1);
           SHFILEOPSTRUCTW op; ZeroMemory(&op, sizeof op); op.wFunc = FO_DELETE; op.pFrom = from; op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI; SHFileOperationW(&op);
           treeReload(); }
@@ -2256,7 +2309,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             case B_RUN: cmdRun(); break; case B_STOP: cmdStop(); break; case B_CHECK: runJdhCmd(L"check", L"jdh check"); break;
             case B_MENU: mainMenu(); break;
             case B_ADDFILE: MENUPATH[0] = 0; cmdNewFile(0); break; case B_ADDDIR: MENUPATH[0] = 0; cmdNewFile(1); break;
-            case B_CLEAR: SetWindowTextW(hLog, L""); LOGBOL = 1; break;
+            case B_CLEAR: SetWindowTextW(hLog, L""); LOGBOL = 1; for (int i = 0; i < NLK; i++) free(LKS[i].url); NLK = 0; break;
             case B_PROJ: projMenu(); break;
             case B_SET: cmdSettings(); break;
             case B_HIDE: LOGV = 0; layout(); break;
@@ -2298,6 +2351,11 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_NOTIFY: {
         NMHDR *nh = (NMHDR*)lp;
+        if (nh->idFrom == ID_LOG && nh->code == EN_LINK) {   /* 로그의 링크 [[…]] → 브라우저 */
+            ENLINK *el = (ENLINK *)lp;
+            if (el->msg == WM_LBUTTONUP) for (int i = NLK - 1; i >= 0; i--) if (el->chrg.cpMin >= LKS[i].a && el->chrg.cpMin < LKS[i].b) { ShellExecuteW(hMain, L"open", LKS[i].url, NULL, NULL, SW_SHOWNORMAL); return 1; }
+            return 0;
+        }
         if (nh->idFrom == ID_EDIT && nh->code == EN_SELCHANGE) { InvalidateRect(hPath, NULL, FALSE); InvalidateRect(hGut, NULL, FALSE); return 0; }
         if (nh->idFrom == ID_TREE && nh->code == TVN_SELCHANGEDW) {
             NMTREEVIEWW *tv = (NMTREEVIEWW*)lp; int k = (int)tv->itemNew.lParam;
@@ -2371,7 +2429,7 @@ static void createUI(HINSTANCE hi) {
     { PARAFORMAT2 pf; ZeroMemory(&pf, sizeof pf); pf.cbSize = sizeof pf; pf.dwMask = PFM_TABSTOPS | PFM_LINESPACING; pf.cTabCount = 32; for (int i = 0; i < 32; i++) pf.rgxTabs[i] = (i + 1) * 4 * 120; pf.bLineSpacingRule = 4; pf.dyLineSpacing = 330; SendMessageW(hEdit, EM_SETPARAFORMAT, 0, (LPARAM)&pf); }
     SendMessageW(hEdit, EM_SETREADONLY, TRUE, 0); darkScroll(hEdit); tomInit();
     hLog = CreateWindowExW(0, MSFTEDIT_CLASS, L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY, 0, 0, 10, 10, hMain, (HMENU)ID_LOG, hi, NULL);
-    SendMessageW(hLog, WM_SETFONT, (WPARAM)hFontLog, TRUE); SendMessageW(hLog, EM_EXLIMITTEXT, 0, 16 * 1024 * 1024); darkScroll(hLog);
+    SendMessageW(hLog, WM_SETFONT, (WPARAM)hFontLog, TRUE); SendMessageW(hLog, EM_EXLIMITTEXT, 0, 16 * 1024 * 1024); SendMessageW(hLog, EM_SETEVENTMASK, 0, ENM_LINK); darkScroll(hLog);
     hAc = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"LISTBOX", L"", WS_POPUP | WS_BORDER | WS_VSCROLL | LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS, 0, 0, 10, 10, hMain, NULL, hi, NULL);
     SetWindowLongPtrW(hAc, GWLP_ID, ID_AC); SendMessageW(hAc, WM_SETFONT, (WPARAM)hFontCode, TRUE); darkScroll(hAc);
     editColors();

@@ -66,6 +66,9 @@
 //   "Wild %dex[n]% appeared!"   %リスト[インデックス]% · %行列[行, 列]% · %c[1][2]% も (角括弧の中は式)
 //   "Wild " dex[n] " appeared!" 文字列のすぐ前後に値を並べて書くと連結する (= "Wild " + dex[n] + " appeared!")
 //                                · 空白はダブルクォートの中に · 例: print("Lv." lv "  HP " hp * 2);
+//   [[www.example.com]]          ハイパーリンク — 引用符の外に書く (文字列と並べて書く) · 既定は黄色 · [[アドレス|#ff0000]] ならその色
+//                                print · テキストオブジェクトで下線 · クリックするとブラウザで開く (スキームがなければ https://)
+//                                例: print("訪問: " [[www.example.com]]);  dis.setText([0, 0], [[jaw.dev|#4de2b4]], "lnk", 30, false, "#ffffff");
 //   if [条件]{ } else if [条件]{ } else{ }
 //   loop [条件]{ }               条件が真の間繰り返す (while の代わり)
 //   [条件] and [条件]            角括弧の条件を複数つなげて書く (if · loop どちらも)

@@ -66,6 +66,9 @@
 //   "Wild %dex[n]% appeared!"   也可以写 %列表[索引]% · %矩阵[行, 列]% · %c[1][2]% (方括号内是表达式)
 //   "Wild " dex[n] " appeared!" 在字符串前后直接写值就会连接起来 (= "Wild " + dex[n] + " appeared!")
 //                                · 空格要写在引号内 · 例: print("Lv." lv "        HP " hp * 2);
+//   [[www.example.com]]          超链接 — 写在引号外 (与字符串并排写) · 默认黄色 · [[地址|#ff0000]] 则为该颜色
+//                                在 print · 文字对象中带下划线 · 点击后用浏览器打开 (没有协议时为 https://)
+//                                例: print("访问: " [[www.example.com]]);  dis.setText([0, 0], [[jaw.dev|#4de2b4]], "lnk", 30, false, "#ffffff");
 //   if [条件]{ } else if [条件]{ } else{ }
 //   loop [条件]{ }               条件为真时重复 (代替 while)
 //   [条件] and [条件]            把多个方括号条件连起来写 (if · loop 都可以)

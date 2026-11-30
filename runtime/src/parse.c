@@ -72,7 +72,7 @@ static int scanId(const char *s, int i) { if (!isIdStart((unsigned char)s[i])) r
 /* "...%이름%..." → "" + 이름 + "..." */
 static Node *strNode(Tok *t) {
     const char *s = t->v;
-    if (!strchr(s, '%')) return strN(s, t->line, 1);
+    if (!strchr(s, '%') || !strcmp(t->raw, "link")) return strN(s, t->line, 1);   /* 링크 [[…]] 의 주소는 %…% 를 읽지 않음 */
     NodeList parts = {0};
     size_t cap = strlen(s) + 1, ln = 0; char *lit = jb_alloc(cap); lit[0] = 0;
 #define FLUSH() do { if (ln) { lit[ln] = 0; nl_push(&parts, strN(lit, t->line, 0)); ln = 0; } } while (0)

@@ -13,6 +13,12 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#else
+#include <sys/wait.h>
+#endif
 #include "stb_image.h"
 #include "stb_truetype.h"
 #include "stb_image_write.h"
@@ -156,7 +162,8 @@ static FK fontK(void) {
 double rd_measure(const char *t, double size) { FK k = fontK(); return lineMeasure(t, size / k.k).width; }
 
 /* 글자 그림: RGBA (위에서 아래) — 편집기 textImg 와 같은 크기 · 자리 */
-typedef struct { SDL_Texture *tex; int W, H; double w, h; char *key; } TextImg;
+typedef struct { float x0, y0, x1, y1; char *url; } LinkR;   /* 링크 [[…]] 의 누를 자리 (글자 그림 픽셀 · 위에서 아래) */
+typedef struct { SDL_Texture *tex; int W, H; double w, h; char *key; LinkR *lk; int nlk; } TextImg;
 static void dilate(float *m, int W, int H, double r) {
     if (r <= 0) return;
     int R = (int)ceil(r); float *o = jb_alloc(sizeof(float) * W * H);
@@ -171,10 +178,38 @@ static void dilate(float *m, int W, int H, double r) {
     }
     memcpy(m, o, sizeof(float) * W * H); free(o);
 }
-static void drawLineMask(float *m, int W, int H, const char *t, double px, double cx, double baseline) {
+/* 링크 [[주소|색]] (lex.c 의 "\x1d주소\x1f#rrggbb\x1e"): 줄의 보이는 글자 + 바이트마다 색 · 링크 번호 — 편집기 textImg 의 링크 조각과 같음 */
+typedef struct { unsigned *bc; int *bl; char **url; int nurl; unsigned *cb; LinkR *out; int nout, cap; double hp; } LineLk;
+static char *linkLine(const char *t, LineLk *L) {
+    size_t n = strlen(t); char *o = jb_alloc(n + 1); size_t k = 0;
+    L->bc = jb_calloc(sizeof(unsigned) * (n + 1)); L->bl = jb_alloc(sizeof(int) * (n + 1)); L->url = NULL; L->nurl = 0;
+    for (size_t i = 0; i <= n; i++) L->bl[i] = -1;
+    for (const char *p = t; *p;) {
+        const char *a = strchr(p, 0x1d), *b = a ? strchr(a, 0x1f) : NULL, *e = b ? strchr(b, 0x1e) : NULL;
+        if (!e) { size_t l = strlen(p); memcpy(o + k, p, l); k += l; break; }
+        memcpy(o + k, p, (size_t)(a - p)); k += (size_t)(a - p);
+        unsigned c = 0xffd166; if (e - b == 8) c = (unsigned)strtoul(b + 2, NULL, 16);
+        size_t un = (size_t)(b - a - 1);
+        L->url = jb_realloc(L->url, sizeof(char *) * (L->nurl + 1)); L->url[L->nurl] = jb_link_href(a + 1, un);
+        for (size_t q = 0; q < un; q++) { L->bc[k + q] = c | 0x1000000u; L->bl[k + q] = L->nurl; }
+        L->nurl++;
+        memcpy(o + k, a + 1, un); k += un; p = e + 1;
+    }
+    o[k] = 0; return o;
+}
+static void drawLineMask(float *m, int W, int H, const char *t, double px, double cx, double baseline, LineLk *L) {
     LineM lm = lineMeasure(t, px);
     double x = cx - lm.width / 2; int prev = 0; Font *pf = NULL;
+    int cur = -1; double lx0 = 0, lx1 = 0; unsigned lc = 0;
+#define LK_END() do { if (L && cur >= 0) { \
+        int y0 = (int)floor(baseline + L->hp * 0.1), th = (int)fmax(1, ceil(L->hp * 0.07)); \
+        for (int yy = y0; yy < y0 + th; yy++) for (int xx = (int)floor(lx0); xx < (int)ceil(lx1); xx++) if (xx >= 0 && yy >= 0 && xx < W && yy < H) { m[yy * W + xx] = 1; L->cb[yy * W + xx] = lc; } \
+        if (L->url[cur]) { if (L->nout == L->cap) { L->cap = L->cap ? L->cap * 2 : 4; L->out = jb_realloc(L->out, sizeof(LinkR) * L->cap); } \
+            LinkR *r_ = &L->out[L->nout++]; r_->x0 = (float)lx0; r_->x1 = (float)lx1; r_->y0 = (float)(baseline - L->hp); r_->y1 = (float)(baseline + L->hp * 0.3); r_->url = jb_strdup(L->url[cur]); } \
+        cur = -1; } } while (0)
     for (const char *s = t; *s;) {
+        size_t off = (size_t)(s - t); unsigned bc = L ? L->bc[off] : 0;
+        if (L && L->bl[off] != cur) { LK_END(); if (L->bl[off] >= 0) { cur = L->bl[off]; lx0 = lx1 = x; lc = bc; } }
         int cp = u8next(&s); Font *f = fontFor(cp); if (!f) continue;
         double sc = emScale(f, px);
         if (pf == f && prev) x += stbtt_GetCodepointKernAdvance(&f->info, prev, cp) * sc;
@@ -189,16 +224,19 @@ static void drawLineMask(float *m, int W, int H, const char *t, double px, doubl
                 float *g = jb_calloc(sizeof(float) * W2 * H2);
                 for (int yy = 0; yy < bh; yy++) for (int xx = 0; xx < bw; xx++) g[(yy + pad) * W2 + xx + pad] = bm[yy * bw + xx] / 255.0f;
                 dilate(g, W2, H2, eb);
-                for (int yy = 0; yy < H2; yy++) for (int xx = 0; xx < W2; xx++) { int X = gx - pad + xx, Y = gy - pad + yy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; float v = g[yy * W2 + xx]; float *d = &m[Y * W + X]; *d = *d + v - *d * v; }
+                for (int yy = 0; yy < H2; yy++) for (int xx = 0; xx < W2; xx++) { int X = gx - pad + xx, Y = gy - pad + yy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; float v = g[yy * W2 + xx]; float *d = &m[Y * W + X]; *d = *d + v - *d * v; if (bc && v > 0) L->cb[Y * W + X] = bc; }
                 free(g);
             } else for (int yy = 0; yy < bh; yy++) for (int xx = 0; xx < bw; xx++) {
                 int X = gx + xx, Y = gy + yy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
                 float v = bm[yy * bw + xx] / 255.0f; float *d = &m[Y * W + X]; *d = *d + v - *d * v;
+                if (bc && v > 0) L->cb[Y * W + X] = bc;
             }
             stbtt_FreeBitmap(bm, NULL);
         }
-        x += adv * sc; prev = cp; pf = f;
+        x += adv * sc; prev = cp; pf = f; if (cur >= 0) lx1 = x;
     }
+    LK_END();
+#undef LK_END
 }
 static void hexRGB(const char *h, int *r, int *g, int *b) {
     const char *x = h[0] == '#' ? h + 1 : h; char t[7];
@@ -206,13 +244,16 @@ static void hexRGB(const char *h, int *r, int *g, int *b) {
     long n = strtol(t, NULL, 16); *r = n >> 16 & 255; *g = n >> 8 & 255; *b = n & 255;
 }
 /* 글자 가림 (mask) 을 만듦 — 크기는 편집기와 같은 W × H */
-static float *textMask(const char *text, double sz, int outline, double s, int *pW, int *pH, float **outlineMask, double *bw, double *bh) {
+static float *textMask(const char *text, double sz, int outline, double s, int *pW, int *pH, float **outlineMask, double *bw, double *bh, unsigned **colBuf, LinkR **links, int *nlinks) {
     FK fk = fontK();
     int n = 1; for (const char *p = text; *p; p++) if (*p == '\n') n++;
     double hp = sz * s, px = hp / fk.k, lh = hp * 1.2, ol = outline ? fmax(2, sz / 8) * s : 0;
     double bl = hp * (fk.asc - fk.desc) / 2;
     double hw = 1, ext = hp / 2;
     char **ls = jb_alloc(sizeof(char*) * n); { const char *p = text; for (int i = 0; i < n; i++) { const char *e = strchr(p, '\n'); ls[i] = jb_strndup(p, e ? (size_t)(e - p) : strlen(p)); p = e ? e + 1 : p + strlen(p); } }
+    int hasLk = strchr(text, 0x1d) != NULL;
+    LineLk *lk = hasLk ? jb_calloc(sizeof(LineLk) * n) : NULL;
+    if (hasLk) for (int i = 0; i < n; i++) { char *pl = linkLine(ls[i], &lk[i]); free(ls[i]); ls[i] = pl; lk[i].hp = hp; }
     for (int i = 0; i < n; i++) {
         LineM m = lineMeasure(ls[i], px);
         double abL = m.width / 2 - m.inkL, abR = m.inkR - m.width / 2;
@@ -221,10 +262,21 @@ static float *textMask(const char *text, double sz, int outline, double s, int *
     }
     double padY = ext + ol + 2;
     int W = (int)fmax(1, ceil(hw * 2 + ol * 2 + 4)), H = (int)fmax(1, ceil(lh * (n - 1) + padY * 2));
-    if ((double)W * H > 16e6) { for (int i = 0; i < n; i++) free(ls[i]); free(ls); return NULL; }
+#define LK_FREE() do { if (lk) { for (int i = 0; i < n; i++) { free(lk[i].bc); free(lk[i].bl); for (int q = 0; q < lk[i].nurl; q++) free(lk[i].url[q]); free(lk[i].url); } free(lk); } } while (0)
+    if ((double)W * H > 16e6) { for (int i = 0; i < n; i++) free(ls[i]); free(ls); LK_FREE(); return NULL; }
     float *m = jb_calloc(sizeof(float) * W * H);
+    unsigned *cb = hasLk ? jb_calloc(sizeof(unsigned) * W * H) : NULL;
+    LinkR *out = NULL; int nout = 0, cap = 0;
     double y0 = H / 2.0 - (n - 1) * lh / 2 + bl;
-    for (int i = 0; i < n; i++) drawLineMask(m, W, H, ls[i], px, W / 2.0, y0 + i * lh);
+    for (int i = 0; i < n; i++) {
+        if (lk) { lk[i].cb = cb; lk[i].out = out; lk[i].nout = nout; lk[i].cap = cap; }
+        drawLineMask(m, W, H, ls[i], px, W / 2.0, y0 + i * lh, lk ? &lk[i] : NULL);
+        if (lk) { out = lk[i].out; nout = lk[i].nout; cap = lk[i].cap; }
+    }
+    LK_FREE();
+#undef LK_FREE
+    if (colBuf) *colBuf = cb; else free(cb);
+    if (links) { *links = out; *nlinks = nout; } else { for (int i = 0; i < nout; i++) free(out[i].url); free(out); }
     if (outlineMask) {
         if (ol > 0) { float *o = jb_alloc(sizeof(float) * W * H); memcpy(o, m, sizeof(float) * W * H); dilate(o, W, H, ol / 2); *outlineMask = o; }
         else *outlineMask = NULL;
@@ -358,22 +410,60 @@ static void texDraw(Obj *o, double px, double py, double sw, double sh, double r
     }
     SDL_RenderGeometry(ren, t, v, 4, idx, 6);
 }
+/* 링크 [[…]] 누르기: 그린 자리 (화면 픽셀 가운데 · 배율 · 돌림) 를 기억 → 마우스 · 손가락을 떼면 맞춰 보고 브라우저로 */
+typedef struct { const TextImg *ti; float cx, cy; double f, rot; } LinkHit;
+static LinkHit *LH; static int nLH, capLH;
+static void linkHit(const TextImg *ti, double px, double py, double rot) {
+    if (nLH == capLH) { capLH = capLH ? capLH * 2 : 16; LH = jb_realloc(LH, sizeof(LinkHit) * capLH); }
+    LinkHit *h = &LH[nLH++]; h->ti = ti; w2s(px, py, &h->cx, &h->cy); h->f = TX_z * TX_d; h->rot = rot;
+}
+void rd_open_url(const char *u) {
+    if (getenv("JDH_LINK_LOG")) { printf("[link] %s\n", u); fflush(stdout); return; }   /* 시험용: 열지 않고 찍음 */
+#ifdef _WIN32
+    int n = MultiByteToWideChar(CP_UTF8, 0, u, -1, NULL, 0); if (n <= 0) return;
+    wchar_t *w = jb_alloc(sizeof(wchar_t) * n); MultiByteToWideChar(CP_UTF8, 0, u, -1, w, n);
+    ShellExecuteW(NULL, L"open", w, NULL, NULL, SW_SHOWNORMAL); free(w);
+#else
+    pid_t p = fork();   /* 두 번 갈라 기다릴 필요 없게 (좀비 없음) */
+    if (p == 0) { if (fork() != 0) _exit(0); setsid(); execlp(
+# ifdef __APPLE__
+        "open", "open",
+# else
+        "xdg-open", "xdg-open",
+# endif
+        u, (char *)NULL); _exit(127); }
+    if (p > 0) waitpid(p, NULL, 0);
+#endif
+}
+static int linkClick(double sx, double sy) {   /* 화면 픽셀 (렌더러 출력 단위) */
+    for (int i = nLH - 1; i >= 0; i--) {
+        const LinkHit *h = &LH[i]; const TextImg *t = h->ti; if (!t->nlk || !t->w || !t->h) continue;
+        double dx = (sx - h->cx) / h->f, dy = (h->cy - sy) / h->f, cs = cos(h->rot), sn = sin(h->rot);
+        double lx = dx * cs + dy * sn, ly = -dx * sn + dy * cs;
+        double X = (lx + t->w / 2) * t->W / t->w, Y = (t->h / 2 - ly) * t->H / t->h;
+        for (int k = 0; k < t->nlk; k++) if (X >= t->lk[k].x0 && X <= t->lk[k].x1 && Y >= t->lk[k].y0 && Y <= t->lk[k].y1) { rd_open_url(t->lk[k].url); return 1; }
+    }
+    return 0;
+}
 /* 오브젝트 그리기 캐시 */
 typedef struct { TextImg ti, tov; struct { SDL_Texture *t; char *key; double w, h, ox, oy; } glow; } RC;
 static RC *rcOf(Obj *o) { if (!o->rc) o->rc = jb_calloc(sizeof(RC)); return o->rc; }
-static void textImgMake(TextImg *T, const char *text, double sz, const char *color, int outline, double s) {
+static void textImgMake(TextImg *T, const char *text, double sz, const char *color, int outline, double s, int mono) {   /* mono: 오버레이 (링크 색 없이 한 색) */
     char *key = jb_fmt("%s\x01%.6g\x01%s\x01%d\x01%s\x01%.6g", text, sz, color, outline, userKey, s);
     if (T->tex && T->key && !strcmp(T->key, key)) { free(key); return; }
     if (T->tex) { SDL_DestroyTexture(T->tex); T->tex = NULL; }
     free(T->key); T->key = key;
     int W, H; float *om = NULL; double bw, bh;
-    float *m = textMask(text, sz, outline, s, &W, &H, &om, &bw, &bh);
+    for (int i = 0; i < T->nlk; i++) free(T->lk[i].url); free(T->lk); T->lk = NULL; T->nlk = 0;
+    unsigned *cb = NULL;
+    float *m = textMask(text, sz, outline, s, &W, &H, &om, &bw, &bh, mono ? NULL : &cb, mono ? NULL : &T->lk, &T->nlk);
     if (!m) return;
-    int r, g, b; hexRGB(color, &r, &g, &b);
+    int r, g, b; hexRGB(color, &r, &g, &b); int r0 = r, g0 = g, b0 = b;
     double lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255; int orr = lum > 0.55 ? 0 : 255;
     unsigned char *px = jb_alloc((size_t)W * H * 4);
     for (int i = 0; i < W * H; i++) {
         float fa = m[i], oa = om ? om[i] : 0;
+        if (cb && cb[i]) { r = cb[i] >> 16 & 255; g = cb[i] >> 8 & 255; b = cb[i] & 255; } else if (cb) { r = r0; g = g0; b = b0; }   /* 링크 조각의 색 */
         /* 외곽선 위에 글자 (source-over) */
         float A = fa + oa * (1 - fa);
         float R = A > 0 ? (r * fa + orr * oa * (1 - fa)) / A : 0, G = A > 0 ? (g * fa + orr * oa * (1 - fa)) / A : 0, B = A > 0 ? (b * fa + orr * oa * (1 - fa)) / A : 0;
@@ -382,7 +472,7 @@ static void textImgMake(TextImg *T, const char *text, double sz, const char *col
     T->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, W, H);
     if (T->tex) { SDL_UpdateTexture(T->tex, NULL, px, W * 4); SDL_SetTextureBlendMode(T->tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(T->tex, SDL_ScaleModeLinear); }
     T->W = W; T->H = H; T->w = bw; T->h = bh;
-    free(px); free(m); free(om);
+    free(px); free(m); free(om); free(cb);
 }
 static void drawTexQuad(SDL_Texture *t, double px, double py, double w, double h, double rot, Uint8 a) {
     SDL_SetTextureAlphaMod(t, a); SDL_SetTextureColorMod(t, 255, 255, 255);
@@ -410,7 +500,7 @@ static void glowDraw(Obj *o, double px, double py, double sw, double sh, double 
         rc->glow.t = NULL; free(rc->glow.key); rc->glow.key = key; key = NULL;
         /* 모양의 화면 픽셀 범위 */
         double ex = sw / 2, ey = sh / 2; double textW = 0, textH = 0; float *tm = NULL; int TW = 0, TH = 0;
-        if (o->kind == OK_TEXT) { double bw, bh; tm = textMask(o->text, fabs(o->size), o->outline, sc, &TW, &TH, NULL, &bw, &bh); textW = bw; textH = bh; ex = bw / 2; ey = bh / 2; }
+        if (o->kind == OK_TEXT) { double bw, bh; tm = textMask(o->text, fabs(o->size), o->outline, sc, &TW, &TH, NULL, &bw, &bh, NULL, NULL, NULL); textW = bw; textH = bh; ex = bw / 2; ey = bh / 2; }
         double r = (rot || o->kind == OK_POLY) ? hypot(ex, ey) : 0; if (r) { ex = ey = r; }
         int pad = (int)ceil(sigma * 3) + 2;
         int W = (int)ceil(ex * 2 * sc) + pad * 2, H = (int)ceil(ey * 2 * sc) + pad * 2;
@@ -475,10 +565,11 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
     if (o->hasGlow && o->glowS > 0) glowDraw(o, px, py, sw, sh, rot, al, sc);
     if (o->kind == OK_TEXT) {
         RC *rc = rcOf(o);
-        textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc);
+        textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
         if (!rc->ti.tex) return;
         drawTexQuad(rc->ti.tex, px, py, rc->ti.w, rc->ti.h, rot, (Uint8)(al * 255 + 0.5));
-        if (ov) { textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc); if (rc->tov.tex) drawTexQuad(rc->tov.tex, px, py, rc->tov.w, rc->tov.h, rot, (Uint8)(oa * 255 + 0.5)); }
+        if (rc->ti.nlk) linkHit(&rc->ti, px, py, rot);
+        if (ov) { textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1); if (rc->tov.tex) drawTexQuad(rc->tov.tex, px, py, rc->tov.w, rc->tov.h, rot, (Uint8)(oa * 255 + 0.5)); }
         return;
     }
     if (o->hasTex && o->tex.ref) {
@@ -558,7 +649,7 @@ static void xdraw(XItem *it, double sc) {
             double nx = -dy / L * hw, ny = dx / L * hw, p[4][2] = {{a[0] + nx, a[1] + ny}, {a[2] + nx, a[3] + ny}, {a[2] - nx, a[3] - ny}, {a[0] - nx, a[1] - ny}};
             fillPoly((const double (*)[2])p, 4, c);
         } else if (it->k == XD_TEXT && it->text && *it->text) {
-            textImgMake(&it->ti, it->text, fabs(a[2]), it->color, 0, sc);
+            textImgMake(&it->ti, it->text, fabs(a[2]), it->color, 0, sc, 0);
             if (it->ti.tex) drawTexQuad(it->ti.tex, a[0], a[1], it->ti.w, it->ti.h, 0, 255);
         }
     }
@@ -579,6 +670,7 @@ static int xobjList(void) {
 static double errShown;
 void rd_paint(void) {
     if (!opened || !ren) return;
+    nLH = 0;
     int r, g, b; hexRGB(bgNow, &r, &g, &b);
     SDL_SetRenderDrawColor(ren, (Uint8)r, (Uint8)g, (Uint8)b, 255); SDL_RenderClear(ren);
     DrawList dl; gfx_draw_list(&dl);
@@ -742,7 +834,7 @@ Img *rd_tilemap_layer(TL *t, int li, const char *key) {
 
 /* ---------- 입력 ---------- */
 static long fN;   /* 프레임 번호 (RT_FRAME 과 같음) */
-static int pDown; static long tapF = -9; static double mx, my; static int mIn;
+static int pDown; static long tapF = -9; static double mx, my; static int mIn; static int lkDX, lkDY; static float lkFX, lkFY;
 static Click clickLog[32]; static int nClick;
 static PtrEv ptrLog[256]; static int nPtr; static long pSeq;
 static double ptrs[16][3]; static int nPtrs;
@@ -845,7 +937,8 @@ static void keyScript(void) {
         if (ks[i].done || now < ks[i].t) continue; ks[i].done = 1;
         if (!strncmp(ks[i].key, "click@", 6)) {   /* click@x;y (화면 단위) */
             double x = 0, y = 0; sscanf(ks[i].key + 6, "%lf;%lf", &x, &y);
-            if (ks[i].down) ptrDown(1, x, y); else ptrUp(1, x, y);
+            if (ks[i].down) ptrDown(1, x, y);
+            else { ptrUp(1, x, y); int pw, ph; pixSize(&pw, &ph); double u = unitPx(); linkClick(x * u + pw / 2.0, ph / 2.0 - y * u); }   /* 링크 [[…]] 도 */
             continue;
         }
         int hi = -1; for (int q = 0; q < nHeld; q++) if (held[q].sc == 1000 + i % 500 || (held[q].n && !strcmp(held[q].names[0], ks[i].key))) hi = q;
@@ -876,12 +969,14 @@ void rd_poll(void) {
             else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) { nHeld = 0; nTaps = 0; }
             break;
         case SDL_MOUSEMOTION: { double x, y; toUnits(e.motion.x, e.motion.y, &x, &y); mIn = 1; mx = x; my = y; ptrMove(1, x, y); break; }
-        case SDL_MOUSEBUTTONDOWN: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); ptrDown(1, x, y); } break;
-        case SDL_MOUSEBUTTONUP: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); ptrUp(1, x, y); } break;
+        case SDL_MOUSEBUTTONDOWN: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); ptrDown(1, x, y); lkDX = e.button.x; lkDY = e.button.y; } break;
+        case SDL_MOUSEBUTTONUP: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); ptrUp(1, x, y);
+            if (nLH && abs(e.button.x - lkDX) + abs(e.button.y - lkDY) < 12) { int w = 1, h = 1, pw, ph; if (win) SDL_GetWindowSize(win, &w, &h); pixSize(&pw, &ph); linkClick(e.button.x * (double)pw / (w ? w : 1), e.button.y * (double)ph / (h ? h : 1)); } } break;
         case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP: {
             int pw, ph; pixSize(&pw, &ph); double u = unitPx();
             double x = (e.tfinger.x * pw - pw / 2.0) / u, y = (ph / 2.0 - e.tfinger.y * ph) / u; int id = 2 + (int)(e.tfinger.fingerId & 0xffff);
-            if (e.type == SDL_FINGERDOWN) ptrDown(id, x, y); else if (e.type == SDL_FINGERMOTION) { mx = x; my = y; ptrMove(id, x, y); } else ptrUp(id, x, y);
+            if (e.type == SDL_FINGERDOWN) { ptrDown(id, x, y); lkFX = e.tfinger.x; lkFY = e.tfinger.y; } else if (e.type == SDL_FINGERMOTION) { mx = x; my = y; ptrMove(id, x, y); }
+            else { ptrUp(id, x, y); if (nLH && fabs(e.tfinger.x - lkFX) * pw + fabs(e.tfinger.y - lkFY) * ph < 12) linkClick(e.tfinger.x * pw, e.tfinger.y * ph); }
             break;
         }
         }

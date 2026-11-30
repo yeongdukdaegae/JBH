@@ -1,0 +1,16 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// 하이퍼링크 [[주소]] · [[주소|색]] (따옴표 밖) — 로그 · 글자 오브젝트에서 그 색 · 밑줄 · 누르면 브라우저
+run{
+    print("방문: " [[www.yaju.com]] " 끝");
+    print([[https://example.com/a?b=%20c|#ff0000]]);
+    var string call s = "x" + [[jaw.dev|0f0]];
+    print(s);
+    var compound call l = [[1, 2], [3]];
+    print(l);
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setText([0, 0], "go " [[www.yaju.com|#ff0000]], "lbl", 40, false, "#ffffff");
+    dis.setText([0, -150], [[jaw.dev]], "l2", 30, false, "#ffffff");
+    jaw.wait(1500);
+}

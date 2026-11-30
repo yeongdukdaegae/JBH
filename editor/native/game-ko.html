@@ -241,6 +241,39 @@ const INTRE=new RegExp('^%('+IDRE+'(?:\\.'+IDRE+'){0,2})%','u');
 const IDXRE=new RegExp('^%'+IDRE+'(?:\\.'+IDRE+')?(?=\\[)','u');   // %이름[ … ]% 의 앞부분   // %이름% · %별칭.변수% · %obj.id.속성%
 
 /* ---------- lexer ---------- */
+/* 하이퍼링크 [[주소]] · [[주소|색]] (따옴표 밖) → 문자열 "\x1d주소\x1f#rrggbb\x1e" (C 의 lex.c lexLink 와 같은 규칙)
+   주소꼴이 아니면 링크가 아님 (리스트 안의 리스트 [[1, 2]] 등은 그대로) */
+const LINK_RE=/\x1d([^\x1d\x1e\x1f]*)\x1f(#[0-9a-f]{6})\x1e/g;
+function urlish(u){
+  if(!u)return false;
+  const k=u.indexOf('://');if(k>=0)return k>0;
+  if(u.length>4&&u.startsWith('www.'))return true;
+  const e=u.search(/[\/?#:]|$/),h=u.slice(0,e);
+  return /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[a-z]{2,}$/.test(h);
+}
+function hexCol(c){const m=/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(c);if(!m)return null;let h=m[1].toLowerCase();if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];return '#'+h;}
+function lexLink(src,i,file,line){
+  let j=i+2;const n=src.length;
+  while(j+1<n&&!(src[j]===']'&&src[j+1]===']')){const c=src[j];if(c<=' '||c==='"'||c==='['||c===']'||c===',')return null;j++;}
+  if(j+1>=n)return null;
+  const body=src.slice(i+2,j),b=body.indexOf('|'),u=b<0?body:body.slice(0,b);
+  if(!urlish(u))return null;
+  let col='#ffd166';
+  if(b>=0){col=hexCol(body.slice(b+1));if(!col)throw new JBError(`링크의 색은 헥스코드여야 합니다 (예: [[www.example.com|#ff8800]]) — 받은 값: ${body.slice(b+1)}`,line,file);}
+  return {s:'\x1d'+u+'\x1f'+col+'\x1e',e:j+2};
+}
+// 링크가 든 글자 → 조각 [{t, url?, col?}] (url 은 누를 때 여는 주소 · 글자는 쓴 그대로)
+function linkSegs(s){
+  s=String(s);if(s.indexOf('\x1d')<0)return null;
+  const out=[];let last=0,m;LINK_RE.lastIndex=0;
+  while((m=LINK_RE.exec(s))){if(m.index>last)out.push({t:s.slice(last,m.index)});out.push({t:m[1],url:linkHref(m[1]),col:m[2]});last=LINK_RE.lastIndex;}
+  if(last<s.length)out.push({t:s.slice(last)});
+  return out;
+}
+function linkPlain(s){return String(s).indexOf('\x1d')<0?s:String(s).replace(LINK_RE,'$1');}
+// 여는 주소: 방식이 없으면 https:// · http · https · mailto 만 엶 (file: · javascript: 등은 열지 않음)
+function linkHref(u){if(!/^[A-Za-z][A-Za-z0-9+.-]*:/.test(u))u='https://'+u;return /^(https?:|mailto:)/i.test(u)?u:null;}
+function linkOpen(u){if(!u)return;try{window.open(u,'_blank','noopener');}catch(e){}}
 function lex(src,file){
   const toks=[];let i=0,line=1;const n=src.length;
   const push=(t,v,l,raw)=>toks.push({t,v,line:l,raw});
@@ -277,6 +310,7 @@ function lex(src,file){
       if(j>=n)throw new JBError('문자열이 닫히지 않았습니다 (")',line,file);
       push('str',s,line);i=j+1;continue;
     }
+    if(c==='['&&src[i+1]==='['){const lk=lexLink(src,i,file,line);if(lk){push('str',lk.s,line,'link');i=lk.e;continue;}}
     const two=src.substr(i,2);
     if(['==','!=','<=','>=','&&','||'].includes(two)){push('op',two,line);i+=2;continue;}
     if('+-*/%<>=!()[]{};,.|'.includes(c)){push('op',c,line);i++;continue;}
@@ -303,7 +337,7 @@ function parse(toks,file,kind){
   // "...%이름%..." → "" + 이름 + "..." (%% 는 % 글자)
   function strNode(t){
     const s=t.v;
-    if(!s.includes('%'))return N('str',t.line,{v:s,lit:true});
+    if(!s.includes('%')||t.raw==='link')return N('str',t.line,{v:s,lit:true});   // 링크 [[…]] 의 주소는 %…% 를 읽지 않음
     const parts=[];let lit='',i=0;
     const flush=()=>{if(lit){parts.push(N('str',t.line,{v:lit}));lit='';}};
     while(i<s.length){
@@ -1975,12 +2009,12 @@ class Env{
 //   파일: "JBLX" u32 개수 · (u32 경로 길이 · 경로 · u32 크기 · 내용)…  →  jdl.json (선언) · lib.wasm (C 구현을 웹용으로 컴파일한 것) · native/… (C 소스) · doc/…
 //   라이브러리는 C 로 한 번만 씀: 웹(에디터 · HTML · APK)에서는 lib.wasm 을, EXE 에서는 C 소스를 실행기와 함께 컴파일해서 씀
 //   lib.wasm 은 권한을 뺀 프레임 안의 워커에서 실행 (에디터 페이지 · 저장 공간 · 프로젝트 파일에 닿지 못함) — 엔진과는 메시지로만
-const JBX_PT=new Set(['int','float','string','bit','color','mat12']),JBX_VT=new Set(['int','float','string','bit','compound']);
+const JBX_PT=new Set(['int','float','string','bit','color','mat12','compound']),JBX_VT=new Set(['int','float','string','bit','compound']);
 const JBX_PERMS=new Set(['draw','objects.read','objects.write','files.read','network','server']);
 // 인자 형식 → {k, n, el, var, r, c} (못 쓰는 것이면 null) — jdh 의 ptParse 와 같은 규칙
 //   하나짜리 (int · float · string · bit · color · mat12) · 리스트 "[int, string]" (항목 수가 정해짐 · 8개까지) · "[int, ...]" (몇 개든 · 0개도)
 //   · 행렬 "matrix[2, 3]" (크기 자리에 ... 를 쓰면 아무 크기)
-const JBX_PT_HELP='int · float · string · bit · color · mat12 · [int, float] · [int, ...] · matrix[2, 3] · matrix[..., ...]';
+const JBX_PT_HELP='int · float · string · bit · color · mat12 · compound · [int, float] · [int, ...] · matrix[2, 3] · matrix[..., ...]';
 const JBX_EL=new Set(['int','float','string','bit']);
 function jbxPT(s){
   if(typeof s!=='string')return null;
@@ -1999,6 +2033,7 @@ const jbxMatTxt=t=>`matrix[${t.r||'...'}, ${t.c||'...'}]`;
 const jbxInt=x=>x!==x?0:x>=2147483647?2147483647:x<=-2147483648?-2147483648:Math.trunc(x);   // 소수점 아래는 버림 (실행기의 xint 와 같게)
 // 리스트 · 행렬 인자를 검사해서 워커로 보낼 꼴로 — 실행기(EXE) run.c 의 ext_call 과 같은 검사 · 같은 문구
 function jbxArg(cmd,i,t,v,err){
+  if(t.k==='compound'){if(!v||typeof v!=='object'||!v.items)throw err(`'${cmd}' 의 ${i+1}번째 값은 compound 여야 합니다 (받은 값: ${kindTxt(v)})`);return v;}   // 엔진 1.8 · C 에는 JSON 글자
   if(t.k==='mat12')return v&&v.d?[v.d[0],v.d[1]]:[0,0];
   if(t.k==='list'){
     if(!v||typeof v!=='object'||!v.items)throw err(`'${cmd}' 의 ${i+1}번째 값은 리스트여야 합니다 (받은 값: ${kindTxt(v)})`);
@@ -2078,7 +2113,7 @@ function jbxScan(files){
   return reg;
 }
 // host 함수 → 필요한 권한 ('' = 늘 쓸 수 있음) — jdh 의 HOSTFN 과 같게
-const JBX_HOST={log:'',error:'',draw_clear:'draw',draw_layer:'draw',draw_rect:'draw',draw_circle:'draw',draw_line:'draw',draw_text:'draw',
+const JBX_HOST={log:'',error:'',call:'',draw_clear:'draw',draw_layer:'draw',draw_rect:'draw',draw_circle:'draw',draw_line:'draw',draw_text:'draw',
   obj_exists:'objects.read',obj_pos:'objects.read',obj_scale:'objects.read',obj_vel:'objects.read',obj_color:'objects.read',obj_text:'objects.read',
   obj_set_pos:'objects.write',obj_set_scale:'objects.write',obj_set_vel:'objects.write',obj_set_color:'objects.write',obj_set_text:'objects.write',
   file_size:'files.read',file_read:'files.read',
@@ -2119,6 +2154,12 @@ function jbxInstance(lib,man,files,host,io){
   const netId=()=>L.NET.size>=64?0:++L.seq;
   const HOST={
     log:p=>{(io.log||io.sys)&&(io.log||io.sys)(`[${lib.id}] ${cstr(p)}`);},
+    // JB 함수 부르기 (엔진 1.8 · jdh.h 의 jdh_call) — EXE 의 run.c jdh_call 과 같은 뜻 · JB 가 부른 명령 · 값 안에서만
+    call(fp,ap,o,n){
+      if(!L.cur)throw new Error('jdh_call 은 JB 가 부른 명령 · 값 안에서만 쓸 수 있습니다 (JDH_INIT · JDH_FRAME 에서는 안 됨)');
+      const r=host&&host.callJb?host.callJb(cstr(fp),cstr(ap),L.cur):null;
+      return r==null?-1:outS(r,o,n);
+    },
     error:p=>{throw new Error(cstr(p));},
     draw_clear(){L.layer=[];L.dn=0;drew();},
     draw_layer(k,n){if(k!==0&&k!==1&&k!==2)throw new Error('jdh_draw_layer 의 층은 JDH_LAYER_OWN · JDH_LAYER_OBJECT · JDH_LAYER_UI 중 하나입니다 (받은 값: '+k+')');L.lw=k;L.ln=k===1?n|0:0;},
@@ -2216,7 +2257,7 @@ function jbxInstance(lib,man,files,host,io){
   // 명령어: 인자를 wasm 메모리에 넣고 부름 → 돌려준 값 (returns 가 없으면 undefined)
   L.call=(name,args)=>{
     const sp=lib.cmds[name].spec,f=X['jdh_cmd_'+name];
-    if(X.jdh_scratch)X.jdh_scratch(-1);
+    if(X.jdh_scratch&&!L.depth)X.jdh_scratch(-1);   // jdh_call 로 다시 들어온 호출이면 바깥 인자를 지우지 않음
     const a=[];
     // 리스트 [a, b] → 항목마다 한 칸 · [형식, ...] → 배열 주소 · 개수 · 행렬 → 주소 (행 순서) 뒤에 ... 인 크기
     sp.forEach((t,i)=>{const v=args[i];
@@ -2227,6 +2268,7 @@ function jbxInstance(lib,man,files,host,io){
         if(e==='string'){const ps=v.map(putStr),p=scratch(4*n),d=dv();ps.forEach((x,q)=>d.setUint32(p+4*q,x,true));a.push(p,n);}
         else{const p=scratch((e==='float'?8:4)*n),d=dv();for(let q=0;q<n;q++){if(e==='float')d.setFloat64(p+8*q,+v[q],true);else d.setInt32(p+4*q,v[q]|0,true);}a.push(p,n);}
       }
+      else if(t.k==='compound')a.push(putStr(jbJson(v)));
       else if(t.k==='matrix'){const n=v.d.length,p=scratch(8*n),d=dv();for(let q=0;q<n;q++)d.setFloat64(p+8*q,+v.d[q],true);a.push(p);if(!t.r)a.push(v.r);if(!t.c)a.push(v.c);}
       else put1(a,t.k,v);});
     const r=f.apply(null,a),rt=lib.cmds[name].returns;
@@ -2266,13 +2308,15 @@ const JBEXT={
   lib(id,c){const L=this.live.get(id);if(!L||!L.ok||L.dead)throw new JBError(`라이브러리 '${id}' 이(가) 시작되지 않았습니다`,c.line,c.file);return L;},
   // 명령 호출 (바로 · 돌려준 값이 있으면 그것을 형식에 맞게)
   call(id,name,args,c){
-    const L=this.lib(id,c);let r;
+    const L=this.lib(id,c);let r;const pc=L.cur;L.cur=c;L.depth=(L.depth||0)+1;
     try{r=L.call(name,args);}catch(e){if(e instanceof JBError)throw e;throw new JBError(`라이브러리 '${id}': ${e.message||e}`,c.line,c.file);}
+    finally{L.cur=pc;L.depth--;}
     const rt=L.lib.cmds[name].returns;return rt?this.conv(id,name,rt,r,c):undefined;
   },
   val(id,name,ty,e){
-    const L=this.lib(id,e);let v;
-    try{v=L.val(name);}catch(x){throw new JBError(`라이브러리 '${id}': ${x.message||x}`,e.line,e.file);}
+    const L=this.lib(id,e);let v;const pc=L.cur;L.cur=e;L.depth=(L.depth||0)+1;
+    try{v=L.val(name);}catch(x){if(x instanceof JBError)throw x;throw new JBError(`라이브러리 '${id}': ${x.message||x}`,e.line,e.file);}
+    finally{L.cur=pc;L.depth--;}
     return this.conv(id,name,ty,v,e);
   },
   conv(id,name,ty,v,e){
@@ -2302,7 +2346,7 @@ async function execProgram(prog,io,ctl){
   sndStopAll();
   JBMEM.reset(io.sys?t=>io.sys(t):null);   // 램 한도: 지난 실행의 것은 세지 않음
   /*DEV-START*/const jbxReady=JBEXT.start(prog,io,e=>{if(!halted)halted=e;},{   // 사용자 라이브러리가 엔진에 닿는 곳 (objects.read · objects.write · draw) — 실행기(EXE) 의 gfx.c 와 같은 뜻
-    objs:()=>objOn?objects:null,fit:o=>fitText(o),redraw:()=>{if(io.dis&&io.dis.draw){drawPend=true;hubKick();}},
+    objs:()=>objOn?objects:null,fit:o=>fitText(o),callJb:(fn,args,c)=>jbCallJson(fn,args,c),redraw:()=>{if(io.dis&&io.dis.draw){drawPend=true;hubKick();}},
     set(k,id,a,b){
       const o=objOn?objects.get(id):null;if(!o)throw new Error(`오브젝트 '${id}' 이(가) 없습니다`);
       if(k===10)setMat(o,'pos',{r:1,c:2,d:[a,b]});
@@ -4272,6 +4316,32 @@ async function execProgram(prog,io,ctl){
     dc.n--;
   }
   // 식 안에서 부르는 함수 — 기다리지 않고 끝까지 실행해 값을 돌려줌
+  // C · C++ · .jbx 에서 JB 함수 부르기 (jdh_call) — "라이브러리id.함수" · 인자 JSON 배열 → 돌려준 값 JSON (없는 함수 = null) · EXE 의 run.c 와 같은 문구
+  const dcJ={n:0};
+  function jbCallJson(fn,args,c){
+    const i=fn.lastIndexOf('.');if(i<=0)return null;
+    const f=fns.get(fn);if(!f)return null;
+    let a;try{a=args&&args.trim()?JSON.parse(args):[];}catch(e){throw rt('jdh_call 의 인자는 JSON 배열이어야 합니다 (예: "[1, \\"a\\"]")',c);}
+    if(!Array.isArray(a))a=[a];
+    const ps=f.def.params;
+    if(a.length!==ps.length)throw rt(`'${fn}' 은(는) 값 ${ps.length}개가 필요합니다 (jdh_call 이 넘긴 값: ${a.length}개)`,c);
+    if(dcJ.n>=200)throw rt('함수 호출이 너무 깊습니다 (무한 재귀?)',c);
+    const fenv=new Env(f.env);fenv.dc=dcJ;
+    ps.forEach((p,k)=>{
+      let x;try{x=jsonToJb(a[k]);}catch(e){x=null;}
+      const ty=p.ty,ok=x!==null&&(ty==='string'?typeof x==='string':(ty==='int'||ty==='float'||ty==='bit')?typeof x==='number':(ty==='list'||ty==='compound')?typeof x==='object'&&!!x.items:ty==='data');
+      if(!ok)throw rt(`jdh_call: '${fn}' 의 ${k+1}번째 값 ${JSON.stringify(a[k])} 은(는) ${ty} 형식이 아닙니다`,c);
+      if(ty==='list')x={items:x.items};
+      fenv.def(p.name,ty,dco(x,ty,p.dims,dflt(ty,p.dims)));
+    });
+    const prevSelf=selfNow;dcJ.n++;
+    if(syncDepth++===0){syncNode=c;syncStart=performance.now();}
+    let r=dflt(f.def.retTy,f.def.retDims);
+    try{seq(f.def.body,0,fenv);}
+    catch(e){if(e instanceof JBRet)r=e.v;else if(e instanceof JBGoto)throw new JBError(e.message,e.line,e.file);else throw e;}
+    finally{dcJ.n--;syncDepth--;selfNow=prevSelf;}
+    return f.def.retTy?jbJson(r):'0';
+  }
   function callValue(c,env){
     const f=fns.get(c.target.mod+'.'+c.name);
     const dc=dcOf(env);
@@ -5197,7 +5267,19 @@ const disUI=(()=>{
     if(ptrs.has(e.pointerId))plog(e.pointerId,'u',ptrXY(e));
     pUp();ptrs.delete(e.pointerId);const d=downAt.get(e.pointerId);downAt.delete(e.pointerId);if(!d)return;
     pMove(e);clickLog.push({dx:d[0],dy:d[1],ux:mx,uy:my,t:performance.now(),f:fN,df:d[2]});if(clickLog.length>32)clickLog.shift();
+    if(linkHits.length&&Math.hypot(mx-d[0],my-d[1])<12)linkClick(e);   // 글자 오브젝트의 링크 [[…]] 를 누름 → 브라우저로
   });
+  // 링크 누르기: 그릴 때 기억한 변환으로 캔버스 픽셀 → 글자 그림 픽셀 (돌린 글자도)
+  let linkHits=[];
+  const linkClick=e=>{
+    const g=geom(),R=RES(),P=new DOMPoint((e.clientX-g.l+g.ox)*R,(e.clientY-g.t+g.oy)*R);
+    for(let i=linkHits.length-1;i>=0;i--){
+      const h=linkHits[i],w=h.m.inverse().transformPoint(P);let X,Y;
+      if(h.rot){const dx=w.x-h.px,dy=w.y-h.py,cs=Math.cos(h.rot),sn=Math.sin(h.rot);X=(dx*cs+dy*sn-h.x)*h.s;Y=(h.y-(-dx*sn+dy*cs))*h.s;}
+      else{X=(w.x-h.x)*h.s;Y=(h.y-w.y)*h.s;}
+      for(const l of h.links)if(X>=l.x0&&X<=l.x1&&Y>=l.y0&&Y<=l.y1){linkOpen(l.url);return;}
+    }
+  };
   area.addEventListener('pointercancel',e=>{const q=ptrs.get(e.pointerId);if(q)plog(e.pointerId,'u',q);pUp();ptrs.delete(e.pointerId);downAt.delete(e.pointerId);});
   // jaw.isKeyInput("키"): 누르고 있으면 1 · 짧게 눌러도 1 프레임은 1
   //   화면이 열려 있으면 모든 키 · 화면 없이 실행 중이면 편집기(글 쓰는 칸) 밖에서 누른 키만
@@ -5254,6 +5336,7 @@ const disUI=(()=>{
   let paintedT=-2,paintN=0,rqT=-3;
   function paint(){
     {const ft=frameT();if(ft!==paintedT){paintedT=ft;paintN=0;}}
+    linkHits=[];
     JBMEM.frame();   // 램 한도: 프레임 번호 · 넘쳤으면 오래 안 쓴 것부터 비움
     const g=geom(),u=g.u,c=C2(),w=g.w/u,h=g.h/u,d=RES()*u,k=objs.cam;   // 화면 단위: w · h = 화면 단위 크기 · d = 화면 단위 1 의 실제 픽셀
     const CX=(g.ox+g.w/2)*RES(),CY=(g.oy+g.h/2)*RES();   // 화면 가운데 (캔버스 픽셀) — 캔버스가 패딩까지 덮으므로 영역만큼 옮김
@@ -5283,7 +5366,8 @@ const disUI=(()=>{
       if(o.kind==='text'){
         const tc=textImg(o,o.ui?d:d*(k?k.z:1));if(!tc)return;
         let tv=null;
-        if(ov){const o2=o.__ov||(o.__ov={});o2.text=o.text;o2.size=o.size;o2.color=ov.color;o2.outline=o.outline;tv=textImg(o2,o.ui?d:d*(k?k.z:1));}   // 오버레이 색으로 그린 같은 글자
+        if(ov){const o2=o.__ov||(o.__ov={});o2.text=o.text;o2.size=o.size;o2.color=ov.color;o2.outline=o.outline;o2.mono=1;tv=textImg(o2,o.ui?d:d*(k?k.z:1));}   // 오버레이 색으로 그린 같은 글자
+        if(tc.links)linkHits.push({m:c.getTransform(),x:rot?-tc.w/2:px-tc.w/2,y:rot?tc.h/2:py+tc.h/2,s:tc.cv.width/tc.w,links:tc.links,rot,px,py});   // 링크 [[…]]: 누를 자리
         if(!rot){c.drawImage(tc.cv,px-tc.w/2,py-tc.h/2,tc.w,tc.h);if(tv){setA(oa);c.drawImage(tv.cv,px-tv.w/2,py-tv.h/2,tv.w,tv.h);}return;}   // 돌리지 않은 글자: 변환 없이 바로
         c.save();c.translate(px,py);c.rotate(rot);c.drawImage(tc.cv,-tc.w/2,-tc.h/2,tc.w,tc.h);if(tv){c.globalAlpha=oa;c.drawImage(tv.cv,-tv.w/2,-tv.h/2,tv.w,tv.h);}c.restore();curF=null;curA=-1;
         return;
@@ -5377,7 +5461,8 @@ const disUI=(()=>{
     const x=t.cv.getContext('2d');x.font=TEXT_FONT(px);x.textAlign='center';x.textBaseline='alphabetic';
     // 글자 실제 모양으로 크기를 잼 (글꼴에 따라 기준보다 위 · 아래로 넘침) — 가운데가 그대로 맞게 위아래 · 좌우 같은 여유
     let hw=1,ext=hp/2;
-    for(const l of ls){
+    const lsP=ls.map(linkPlain);   // 링크 [[…]] 는 보이는 글자 (주소) 로 잼
+    for(const l of lsP){
       const m=x.measureText(l);
       hw=Math.max(hw,m.width/2,m.actualBoundingBoxLeft||0,m.actualBoundingBoxRight||0);
       ext=Math.max(ext,(m.actualBoundingBoxAscent||0)-bl,(m.actualBoundingBoxDescent||0)+bl);
@@ -5388,8 +5473,22 @@ const disUI=(()=>{
     x.setTransform(1,0,0,-1,0,H);   // 위아래를 뒤집어 저장 → 화면(위쪽 +)에 그대로 drawImage 하면 바로 섬 (save · restore 없이)
     x.font=TEXT_FONT(px);x.textAlign='center';x.textBaseline='alphabetic';
     const y0=H/2-(n-1)*lh/2+bl;   // 첫 줄 기준선
-    if(ol){x.lineJoin='round';x.lineWidth=ol;x.strokeStyle=lum(o.color)>0.55?'#000':'#fff';ls.forEach((l,i)=>x.strokeText(l,W/2,y0+i*lh));}
-    x.fillStyle=o.color;ls.forEach((l,i)=>x.fillText(l,W/2,y0+i*lh));
+    t.links=null;
+    const sgs=ls.map(linkSegs);
+    if(ol){x.lineJoin='round';x.lineWidth=ol;x.strokeStyle=lum(o.color)>0.55?'#000':'#fff';ls.forEach((l,i)=>{if(!sgs[i]){x.strokeText(l,W/2,y0+i*lh);return;}
+      x.textAlign='left';let cx=W/2-x.measureText(lsP[i]).width/2;for(const g of sgs[i]){x.strokeText(g.t,cx,y0+i*lh);cx+=x.measureText(g.t).width;}x.textAlign='center';});}
+    x.fillStyle=o.color;ls.forEach((l,i)=>{
+      if(!sgs[i]){x.fillText(l,W/2,y0+i*lh);return;}
+      // 링크가 든 줄: 조각마다 그 색 · 링크는 밑줄 · 누를 자리 (글자 그림 픽셀 · 위에서 아래) 를 기억 (paint 가 화면 자리로 바꿔 둠)
+      x.textAlign='left';let cx=W/2-x.measureText(lsP[i]).width/2;const y=y0+i*lh;
+      for(const g of sgs[i]){
+        const gw=x.measureText(g.t).width;
+        x.fillStyle=g.col&&!o.mono?g.col:o.color;x.fillText(g.t,cx,y);
+        if(g.col){x.fillRect(cx,y+hp*0.1,gw,Math.max(1,hp*0.07));if(g.url)(t.links||(t.links=[])).push({x0:cx,x1:cx+gw,y0:y-hp*1.0,y1:y+hp*0.3,url:g.url});}
+        cx+=gw;
+      }
+      x.textAlign='center';x.fillStyle=o.color;
+    });
     t.key=key;t.w=W/s;t.h=H/s;t.m=JBMEM.own(t.m,W*H*4,t,freeTxt);return t;
   }
   // 램 한도: 글자 그림 · 색을 입힌 그림 · 오버레이 그림을 비움 (다시 그릴 때 다시 만듦)

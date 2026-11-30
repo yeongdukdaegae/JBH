@@ -15,6 +15,10 @@ void *jb_calloc(size_t n);
 void *jb_realloc(void *p, size_t n);
 char *jb_strdup(const char *s);
 char *jb_strndup(const char *s, size_t n);
+extern int RT_LINK_VT;   /* run.c · 콘솔에 VT 가 없으면 0 (링크는 주소만) */
+char *jb_link_href(const char *u, size_t n);   /* NULL = 열지 않는 방식 */
+char *jb_link_term(const char *s);
+int jb_hexcol(const char *c, size_t n, char out[8]);   /* lex.c · "#abc" · "aabbcc" → "#aabbcc" */
 char *jb_fmt(const char *fmt, ...);        /* malloc 한 글자 */
 const char *jb_intern(const char *s, size_t n);
 const char *jb_in(const char *s);          /* jb_intern(s, strlen(s)) */

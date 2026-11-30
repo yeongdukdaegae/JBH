@@ -263,6 +263,18 @@ for(const [body,want] of [['var data call d = 1;\n    var int call x = d + 1;',"
   ok(L.some(x=>x.includes(want)),'data error: '+want);
 }
 // ---- data.이름.getPart · setPart · jaw.copyFileData · overWriteFile — EXE (CI) 와 같은 줄 ----
+// 하이퍼링크 [[주소|색]]: 로그는 그 색 · 밑줄 링크 · 글자 오브젝트는 누르면 브라우저로 (window.open 을 가로채 확인)
+await pg.evaluate(()=>{window.__opened=[];window.open=u=>{window.__opened.push(u);return null;};});
+L=await run(fs.readFileSync(ROOT+'/tests/fixtures/link-main.jb','utf8'),300);console.log(L.map(x=>'    | '+x).join('\n'));
+ok(L.includes('방문: www.yaju.com 끝')&&L.includes('https://example.com/a?b=%20c')&&L.includes('xjaw.dev')&&L.includes('[[1, 2], [3]]'),'link: log lines (same text as the EXE without the escape codes)');
+const LA=await pg.evaluate(()=>[...document.querySelectorAll('#log a.jlink')].map(a=>a.getAttribute('href')+' '+a.style.color));
+ok(LA.join('|')==='https://www.yaju.com rgb(255, 209, 102)|https://example.com/a?b=%20c rgb(255, 0, 0)|https://jaw.dev rgb(0, 255, 0)','link: log anchors · default yellow · given color: '+LA.join('|'));
+{const bx=await pg.locator('#disarea').boundingBox(),u=Math.min(bx.width,bx.height)/720,at=(x,y)=>[bx.x+bx.width/2+x*u,bx.y+bx.height/2-y*u];
+ for(const [x,y] of [[40,0],[-200,0],[0,-150]]){const [X,Y]=at(x,y);await pg.mouse.click(X,Y);await pg.waitForTimeout(80);}
+ const op=await pg.evaluate(()=>window.__opened);
+ ok(op.join('|')==='https://www.yaju.com|https://jaw.dev','link: clicking a text object link opens it (not the plain text): '+op.join('|'));}
+await pg.locator('#display canvas').screenshot({path:ROOT+'/tests/out/link-web.png'});
+await pg.waitForTimeout(1300);
 L=await run(fs.readFileSync(ROOT+'/tests/fixtures/datafile-main.jb','utf8'),1500);console.log(L.map(x=>'    | '+x).join('\n'));
 for(const e of ['part=Hello','set=Hello, JB','ins=>Hello, JB!','empty=[]','num=3e406fe000000000006c6c6f2c204a4221','k=255',"cow=Xbc abZ",'file=line2'])ok(L.includes(e),'datafile: '+e);
 ok(await pg.evaluate(()=>files['doc/out.txt'])==='line2','datafile: overWriteFile wrote the project file');

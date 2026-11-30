@@ -341,6 +341,25 @@ jobs:
           $got = Get-Content datafile-out.txt -Encoding utf8; $bad = 0
           foreach ($e in $expect) { if ($got -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
           if ($bad) { exit 1 }
+      - name: 하이퍼링크 시험 ([[주소|색]] — print 는 터미널 링크 (OSC 8 + 색) · 글자 오브젝트를 누르면 연다 (JDH_LINK_LOG = 열지 않고 찍음) — 웹 시험과 같은 main.jb)
+        shell: pwsh
+        run: |
+          $env:JDH_HOME = ''
+          dist\bin\jdh.exe new project LinkGame; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\link-main.jb LinkGame\main.jb -Force
+          dist\bin\jdh.exe build exe LinkGame -o Link.exe; if ($LASTEXITCODE) { exit 1 }
+          $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'; $env:JDH_LINK_LOG = '1'
+          $p = Start-Process .\Link.exe -ArgumentList '--keys', '400:click@40;0:d,450:click@40;0:u,500:click@-200;0:d,550:click@-200;0:u,600:click@0;-150:d,650:click@0;-150:u' -RedirectStandardOutput link-out.txt -RedirectStandardError link-err.txt -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
+          Get-Content link-err.txt -Encoding utf8
+          $raw = Get-Content link-out.txt -Encoding utf8
+          $got = $raw | ForEach-Object { $_ -replace "\x1b\]8;;[^\x1b]*\x1b\\|\x1b\[[0-9;]*m", '' }; $got
+          $expect = @('방문: www.yaju.com 끝', 'https://example.com/a?b=%20c', 'xjaw.dev', '[[1, 2], [3]]', '[link] https://www.yaju.com', '[link] https://jaw.dev')
+          $bad = 0
+          foreach ($e in $expect) { if ($got -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
+          if (($got | Where-Object { $_ -like '`[link`]*' }).Count -ne 2) { Write-Host '✖ 링크가 아닌 곳을 눌러도 열림'; $bad++ }
+          if (-not ($raw | Where-Object { $_.Contains("$([char]27)]8;;https://www.yaju.com$([char]27)\$([char]27)[38;2;255;209;102m") })) { Write-Host '✖ 터미널 링크 꼴이 아님'; $bad++ }
+          if ($bad) { exit 1 }
       - name: run.bat 시험 (jdh new project 가 만든 run.bat → jdh run · 처음엔 컴파일 · 두 번째는 실행기를 다시 씀)
         shell: pwsh
         run: |
@@ -395,6 +414,7 @@ jobs:
           if (-not (Test-Path RunGame\RunGame.apk)) { Write-Host '✖ APK 만들기 결과가 없습니다 (☰ → APK 로 변환)'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] theme=[0-2] ram=[0-9]+ lang=ko' -Quiet -Encoding utf8)) { Write-Host '✖ 설정 창 · APK 창을 그리지 못했습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] tree move ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 탐색기에서 길게 눌러 옮기지 못했습니다'; $bad++ }
+          if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] link ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 로그 칸의 링크 [[…]] 를 읽지 못했습니다'; $bad++ }
           foreach ($f in @('jbdev-shot-set.bmp', 'jbdev-shot-apk.bmp')) { if (-not (Test-Path $f)) { Write-Host "✖ 창 그림이 없습니다: $f"; $bad++ } }
           if ($bad) { exit 1 }
           if (-not (Test-Path jbdev-shot.bmp)) { Write-Error '창 그림이 없습니다'; exit 1 }

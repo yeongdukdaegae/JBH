@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <ctype.h>
 #include <math.h>
 #include <time.h>
 #include <errno.h>
@@ -193,6 +194,38 @@ static Value dcoD(Value v, int ty, const int *dims) { int sk; Value r = dco(v, t
 static const char *EXT_CUR = "";   /* 지금 불리고 있는 라이브러리 (jdh_log · jdh_error 가 누구 것인지) */
 static Node *EXT_NODE = NULL;
 /* 디버그 로그: print 와 같은 곳 (표준 출력) — 내보낸 EXE 는 창 프로그램이라 화면에는 안 보이고,  game.exe > log.txt  처럼 받아야 보임 */
+/* 링크 [[주소|색]] = "\x1d주소\x1f#rrggbb\x1e" (lex.c) — 여는 주소: 방식이 없으면 https:// · http · https · mailto 만 */
+int RT_LINK_VT = 1;
+char *jb_link_href(const char *u, size_t n) {
+    size_t k = 0; while (k < n && (isalnum((unsigned char)u[k]) || u[k] == '+' || u[k] == '.' || u[k] == '-')) k++;
+    int hasScheme = k > 0 && k < n && u[k] == ':' && isalpha((unsigned char)u[0]);
+    if (!hasScheme) return jb_fmt("https://%.*s", (int)n, u);
+    if ((k == 4 && !strncasecmp(u, "http", 4)) || (k == 5 && !strncasecmp(u, "https", 5)) || (k == 6 && !strncasecmp(u, "mailto", 6))) return jb_fmt("%.*s", (int)n, u);
+    return NULL;
+}
+/* 콘솔 · 로그 칸으로: ESC]8;;주소 ESC\ + 24비트 색 + 밑줄 + 글자 + 되돌림 (VT 가 없는 콘솔이면 주소만) */
+char *jb_link_term(const char *s) {
+    size_t cap = strlen(s) * 2 + 64, n = 0; char *o = jb_alloc(cap);
+#define PUT(p_, l_) do { size_t L_ = (l_); while (n + L_ + 1 > cap) { cap *= 2; o = jb_realloc(o, cap); } memcpy(o + n, (p_), L_); n += L_; } while (0)
+    for (const char *p = s; *p;) {
+        const char *a = strchr(p, 0x1d), *b = a ? strchr(a, 0x1f) : NULL, *e = b ? strchr(b, 0x1e) : NULL;
+        if (!e) { PUT(p, strlen(p)); break; }
+        PUT(p, (size_t)(a - p));
+        const char *u = a + 1; size_t un = (size_t)(b - u);
+        if (!RT_LINK_VT) PUT(u, un);
+        else {
+            int r = 0xff, g = 0xd1, bl = 0x66; if (e - b == 8) { long v = strtol(b + 2, NULL, 16); r = v >> 16 & 255; g = v >> 8 & 255; bl = v & 255; }
+            char *h = jb_link_href(u, un); char *x;
+            if (h) { x = jb_fmt("\x1b]8;;%s\x1b\\", h); PUT(x, strlen(x)); free(x); }
+            x = jb_fmt("\x1b[38;2;%d;%d;%dm\x1b[4m", r, g, bl); PUT(x, strlen(x)); free(x);
+            PUT(u, un); PUT("\x1b[24m\x1b[39m", 10);
+            if (h) { PUT("\x1b]8;;\x1b\\", 7); free(h); }
+        }
+        p = e + 1;
+    }
+    o[n] = 0; return o;
+#undef PUT
+}
 void jdh_log(const char *text) { printf("[%s] %s\n", EXT_CUR, text ? text : ""); fflush(stdout); }
 void jdh_error(const char *text) {
     if (EXT_NODE) jb_fail(EXT_NODE->file, EXT_NODE->line, "라이브러리 '%s': %s", EXT_CUR, text ? text : "");
@@ -903,6 +936,7 @@ int jaw_call(Node *c, Env *env) {
         Value *r = ev_ref(c->args.v[0], env); char *s;
         if (r && !c->args.v[0]->chk) s = fmt_val(*r, c->args.v[0]->ty);
         else { Value v = chkd(ev(c->args.v[0], env), c->args.v[0]); s = fmt_val(v, c->args.v[0]->ty); v_free(&v); }
+        if (strchr(s, 0x1d)) { char *t = jb_link_term(s); free(s); s = t; }   /* 링크 [[…]] → 터미널 링크 (OSC 8) + 색 */
         gil_unlock(); fputs(s, stdout); fputc('\n', stdout); fflush(stdout); gil_lock();
         free(s); return S_OK;
     }

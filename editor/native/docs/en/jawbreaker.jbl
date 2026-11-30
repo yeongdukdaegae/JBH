@@ -66,6 +66,9 @@
 //   "Wild %dex[n]% appeared!"   %list[index]% · %matrix[row, col]% · %c[1][2]% too (an expression inside the brackets)
 //   "Wild " dex[n] " appeared!" a value written right before or after a string is joined (= "Wild " + dex[n] + " appeared!")
 //                                · put spaces inside the quotes · e.g. print("Lv." lv "  HP " hp * 2);
+//   [[www.example.com]]          hyperlink — written outside the quotes (joined to strings) · yellow by default · [[address|#ff0000]] for that color
+//                                underlined in print and text objects · clicking opens the browser (https:// when no scheme)
+//                                e.g. print("Visit: " [[www.example.com]]);  dis.setText([0, 0], [[jaw.dev|#4de2b4]], "lnk", 30, false, "#ffffff");
 //   if [condition]{ } else if [condition]{ } else{ }
 //   loop [condition]{ }          repeat while the condition is true (instead of while)
 //   [cond] and [cond]            chain several bracket conditions (if · loop)

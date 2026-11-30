@@ -294,6 +294,10 @@ int main(int argc, char **argv) {
         else target = a;
     }
 #ifdef _WIN32
+    {   /* 콘솔 창이면 VT (색 · 링크) 를 켬 — 켜지 않으면 링크 [[…]] 는 주소만 (파이프 · 파일은 그대로 표시 문자 → JawBreaker Dev. 의 로그 칸이 읽음) */
+        HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE); DWORD md;
+        if (h && h != INVALID_HANDLE_VALUE && GetConsoleMode(h, &md)) RT_LINK_VT = SetConsoleMode(h, md | 0x0004 /* ENABLE_VIRTUAL_TERMINAL_PROCESSING */) ? 1 : 0;
+    }
     timeBeginPeriod(1);   /* 1ms 타이머 (틱 · 프레임 간격) */
 #endif
     char *exe = selfExe();

@@ -66,6 +66,9 @@
 //   "Wild %dex[n]% appeared!"   %리스트[번호]% · %행렬[행, 열]% · %c[1][2]% 도 (대괄호 안은 식)
 //   "Wild " dex[n] " appeared!" 문자열 바로 앞뒤에 값을 붙여 쓰면 이어 붙임 (= "Wild " + dex[n] + " appeared!")
 //                                · 띄어쓰기는 따옴표 안에 · 예: print("Lv." lv "  HP " hp * 2);
+//   [[www.example.com]]          하이퍼링크 — 따옴표 밖에 씀 (문자열과 붙여 씀) · 기본은 노란색 · [[주소|#ff0000]] 이면 그 색
+//                                print · 글자 오브젝트에서 밑줄 · 누르면 브라우저로 엶 (방식이 없으면 https://)
+//                                예: print("방문: " [[www.example.com]]);  dis.setText([0, 0], [[jaw.dev|#4de2b4]], "lnk", 30, false, "#ffffff");
 //   if [조건]{ } else if [조건]{ } else{ }
 //   loop [조건]{ }               조건이 참인 동안 반복 (while 대신)
 //   [조건] and [조건]            대괄호 조건 여러 개를 이어 씀 (if · loop 모두)
