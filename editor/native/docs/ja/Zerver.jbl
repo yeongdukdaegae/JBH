@@ -7,6 +7,7 @@
 //   zer.ask("p", "score", [3, 4]) as ("v");    バックエンドの関数を呼び、答えを v に (10 秒まで待つ)
 //   zer.emit("p", "hit", [10, 20]);            通知を送る · zer.receive("p") as ("e"); 次の通知を待つ → e = [名前, 値]
 //   zer.disconnect("p");   式: zer.peerOn("p") (接続中 1) · zer.peerMsgs("p") (たまった通知の数)
+//   zer.ping("p")   サーバーまでのピン ms (クライアント · connect · spawn · -1 = まだ不明 · 最初に読んだ後 2 秒ごとに測る · jb · node · python · C# ヘルパーすべてが応答)
 //   バックエンド側のヘルパー: JDH インストールフォルダの sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
 // ── サーバー (server.bat) — HTML · APK · EXE ゲームが zer.connect で接続 ──

@@ -47,6 +47,11 @@ public sealed class JdhBridge
         using (doc)
         {
             var m = doc.RootElement; if (m.ValueKind != JsonValueKind.Object || !m.TryGetProperty("t", out var t)) return;
+            if (t.GetString() == "ping")   // 게임의 zer.ping (받은 시각을 그대로)
+            {
+                var pv = m.TryGetProperty("v", out var pvv) && pvv.ValueKind == JsonValueKind.Number ? pvv.GetDouble() : 0;
+                peer.Write(JsonSerializer.Serialize(new Dictionary<string, object> { ["t"] = "pong", ["v"] = pv })); return;
+            }
             if (t.GetString() == "call")
             {
                 var id = m.TryGetProperty("id", out var idv) ? idv.GetInt32() : 0;

@@ -170,7 +170,7 @@ await pg.evaluate(()=>{delete files['lib/Lists.jbx'];});
  await new Promise(r=>{srv.stdout.on('data',d=>{if(String(d).includes('ready'))r();});setTimeout(r,3000);});
  try{
   L=await run(fs.readFileSync(ROOT+'/tests/fixtures/peer-main.jb','utf8'),1500);console.log(L.map(x=>'    | '+x).join('\n'));
-  ok(L.includes('s=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0')&&L.includes('off=0'),'backend: connect · ask · emit · receive · peerOn (same lines as the EXE)');
+  ok(L.includes('s=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0')&&L.includes('off=0')&&L.includes('ping ok=1'),'backend: connect · ask · emit · receive · peerOn · client zer.ping (same lines as the EXE)');
   L=await run(fs.readFileSync(ROOT+'/tests/fixtures/webapi-main.jb','utf8'),1500);console.log(L.map(x=>'    | '+x).join('\n'));
   ok(L.includes('get=hello lee st=200 a=1 h=yes m=POST none=404'),'web API: zer.get · zer.request (same line as the EXE)');
   L=await run(fs.readFileSync(ROOT+'/tests/fixtures/peer2-main.jb','utf8'),1500);console.log(L.map(x=>'    | '+x).join('\n'));

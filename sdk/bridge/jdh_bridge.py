@@ -33,6 +33,8 @@ class Bridge:
         try: m = json.loads(line)
         except ValueError: return
         if not isinstance(m, dict): return
+        if m.get('t') == 'ping':   # 게임의 zer.ping (받은 시각을 그대로)
+            v = m.get('v'); peer.write(json.dumps({'t': 'pong', 'v': v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0}, separators=(',', ':'))); return
         if m.get('t') == 'call':
             f = self.fns.get(m.get('fn'))
             if not f: peer.write(json.dumps({'t': 'err', 'id': m.get('id'), 'msg': "'%s' 함수가 없습니다" % m.get('fn')}, ensure_ascii=False)); return

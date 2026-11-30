@@ -28,6 +28,7 @@ class Bridge {
   async _msg(peer, line) {
     let m; try { m = JSON.parse(line); } catch (e) { return; }
     if (!m || typeof m !== 'object') return;
+    if (m.t === 'ping') { peer.write(JSON.stringify({ t: 'pong', v: typeof m.v === 'number' ? m.v : 0 })); return; }   // 게임의 zer.ping (받은 시각을 그대로)
     if (m.t === 'call') {
       const f = this.fns.get(m.fn);
       if (!f) { peer.write(JSON.stringify({ t: 'err', id: m.id, msg: `'${m.fn}' 함수가 없습니다` })); return; }

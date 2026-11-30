@@ -3031,14 +3031,16 @@ async function execProgram(prog,io,ctl){
   const peers=new Map();
   const peerOf=(nm,c)=>{const P=peers.get(nm);if(!P)throw rt(`'${nm}' 연결이 없습니다 — 먼저 zer.connect("${nm}", "ws://…") 로 접속하십시오`,c);return P;};
   const peerLast=new Map();   // 닫은 연결의 이름 → 주소 (jaw.disconnect 뒤에도 jaw.reconnect 가 됨)
-  function peerClose(nm){const P=peers.get(nm);if(!P)return;peers.delete(nm);if(P.url)peerLast.set(nm,P.url);P.st=2;try{if(P.ws)P.ws.close();}catch(e){}for(const x of P.pend.values())x.rej('연결을 닫았습니다');P.pend.clear();}
+  function peerClose(nm){const P=peers.get(nm);if(!P)return;peers.delete(nm);if(P.pingT)clearInterval(P.pingT);if(P.url)peerLast.set(nm,P.url);P.st=2;try{if(P.ws)P.ws.close();}catch(e){}for(const x of P.pend.values())x.rej('연결을 닫았습니다');P.pend.clear();}
   function peerMsg(P,line){   // {"t":"ret"|"err"|"ev", …} — 값은 JSON 규칙 (true/false → 1/0 · null → 0 · { } → [[이름, 값], …])
     let m;try{m=JSON.parse(line);}catch(e){return;}
     if(!m||typeof m!=='object')return;
     let v=0;try{v=m.v===undefined?0:jsonToJb(objPairs(m.v));}catch(e){v=0;m.bad=1;}   // { } → [[이름, 값], …]
     if(m.t==='ret'||m.t==='err'){const x=P.pend.get(m.id);if(!x)return;P.pend.delete(m.id);if(m.t==='err')x.rej(String(m.msg||'오류'));else if(m.bad)x.rej('답에 { } (객체) 가 있습니다 — [ ] · 숫자 · 문자열 · true/false · null 만 씁니다');else x.res(v);}
     else if(m.t==='ev'&&typeof m.name==='string'&&!m.bad&&P.q.length<10000)P.q.push({name:m.name,v});
+    else if(m.t==='pong'&&typeof m.v==='number'){const d=Math.round(performance.now())-m.v;if(d>=0&&d<600000)P.rtt=d;}   // zer.ping — 보낸 시각을 그대로 돌려받음
   }
+  function peerPing(P){if(P.st===1&&P.send)try{P.send(`{"t":"ping","v":${Math.round(performance.now())}}`);}catch(e){}}
   /* 저장 (Store) — store.c 와 같은 규칙 · 모음마다 브라우저 저장 공간의 한 칸: jawbreaker.store.<프로젝트 이름>.<모음> = [[["키", 값], …], [쌓인 값, …]] (JB 의 JSON 꼴)
    *   값은 JSON 으로 한 번 돌려서 넣음 (행렬 → 목록 · data → 16진수 글자 — EXE 와 같음) */
   const STORE_NS='jawbreaker.store.'+((prog.proj&&prog.proj.name)||'')+'.',storeCache=new Map();
@@ -3125,7 +3127,7 @@ async function execProgram(prog,io,ctl){
         if(e.canKey)return keyOn(ev(e.args[0],env));
         if(e.storeQ){const k=storeCol(String(ev(e.args[0],env)),e);if(e.storeQ==='has')return k.pairs.items.some(p=>p.items[0]===String(ev(e.args[1],env)))?1:0;return e.storeQ==='count'?k.pairs.items.length:k.items.items.length;}
         if(e.peerQ){const P=peers.get(String(ev(e.args[0],env)));const q=e.peerQ;   // 웹에는 서버가 없음: clients 0 · ping -1 · conns [] · stats = 연결 상태만
-          if(q==='peerOn')return P&&P.st===1?1:0;if(q==='peerMsgs')return P?P.q.length:0;if(q==='clients')return 0;if(q==='ping')return -1;
+          if(q==='peerOn')return P&&P.st===1?1:0;if(q==='peerMsgs')return P?P.q.length:0;if(q==='clients')return 0;if(q==='ping'){if(!P)return -1;if(!P.pingT){P.pingT=setInterval(()=>peerPing(P),2000);peerPing(P);}return P.rtt;}   // 클라이언트: 서버까지 (처음 물을 때 재기 시작 · 2초마다)
           const C=a=>({items:a,comp:true});if(q==='conns')return C([]);return C([C(['on',P&&P.st===1?1:0]),C(['queued',P?P.q.length:0])]);}
         if(e.fileEx){   // 프로젝트 기준 (./ ../ 는 이 파일 기준) · 이번 실행에서 genJson 으로 만든 파일도 · 폴더면 안에 파일이 있을 때
           const path=resolveTaskPath(String(ev(e.args[0],env)),e.file);
@@ -3852,9 +3854,9 @@ async function execProgram(prog,io,ctl){
           if(!/^wss?:\/\/[^\s]+$/.test(url))throw rt(`connect 의 주소는 ws:// 나 wss:// 로 시작합니다 (받은 값: "${url}")`,c.args[1]);
           peerClose(nm);
           if(io.askNet&&!(await io.askNet(url)))throw rt(`'${url}' 에 접속하는 것을 허락하지 않았습니다`,c);
-          const P={st:0,q:[],pend:new Map(),seq:0,ws:null,send:null,url};peers.set(nm,P);
+          const P={st:0,q:[],pend:new Map(),seq:0,ws:null,send:null,url,rtt:-1,pingT:0};peers.set(nm,P);
           try{const w=new WebSocket(url);P.ws=w;
-            w.onopen=()=>{P.st=1;};w.onclose=()=>{P.st=2;for(const x of P.pend.values())x.rej(`백엔드 '${nm}' 와의 연결이 끊어졌습니다`);P.pend.clear();};w.onerror=()=>{};
+            w.onopen=()=>{P.st=1;if(P.pingT)peerPing(P);};w.onclose=()=>{P.st=2;if(P.pingT){clearInterval(P.pingT);P.pingT=0;}for(const x of P.pend.values())x.rej(`백엔드 '${nm}' 와의 연결이 끊어졌습니다`);P.pend.clear();};w.onerror=()=>{};
             w.onmessage=m=>{if(typeof m.data==='string')peerMsg(P,m.data);};
             P.send=t=>w.send(t);
           }catch(x){P.st=2;}

@@ -4,6 +4,7 @@ Added
 · Debugger (both editors) — click a line number for a breakpoint · 🐞 Debug · continue F8 · next line F10 · step into F11 · step out Shift+F11 · variables
 · Server examples — chat · scoreboard (JB · Node.js · Python servers + games)
 · Faster function calls (EXE about 30% · web about 2x)
+· zer.ping("name") on clients — ping to the server (EXE · web · HTML · APK)
 Fixed
 · In EXEs, random() gave the same numbers for programs started in the same second
 

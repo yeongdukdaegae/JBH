@@ -7,6 +7,7 @@
 //   zer.ask("p", "score", [3, 4]) as ("v");    调用后端函数, 回答放入 v (最多等 10 秒)
 //   zer.emit("p", "hit", [10, 20]);            发送通知 · zer.receive("p") as ("e"); 等待下一个通知 → e = [名称, 值]
 //   zer.disconnect("p");   表达式: zer.peerOn("p") (已连接为 1) · zer.peerMsgs("p") (积压的通知数)
+//   zer.ping("p")   到服务器的延迟 ms (客户端 · connect · spawn · -1 = 尚未知道 · 首次读取后每 2 秒测量 · jb · node · python · C# 辅助都会应答)
 //   后端辅助: JDH 安装文件夹的 sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
 // ── 服务器 (server.bat) — HTML · APK · EXE 游戏用 zer.connect 连接 ──

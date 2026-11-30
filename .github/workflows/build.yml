@@ -295,6 +295,7 @@ jobs:
           Copy-Item tests\fixtures\peer-main.jb PeerGame\main.jb -Force
           $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
           if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ zer.connect (EXE)'; $bad++ }
+          if ($out -notcontains 'ping ok=1') { Write-Host '✖ 클라이언트 zer.ping (EXE · WebSocket)'; $bad++ }
           Copy-Item tests\fixtures\webapi-main.jb PeerGame\main.jb -Force
           $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
           if (-not ($out | Where-Object { "$_" -eq 'get=hello lee st=200 a=1 h=yes m=POST none=404' })) { Write-Host '✖ 웹 API (zer.get · zer.request · EXE)'; $bad++ }
@@ -305,6 +306,7 @@ jobs:
           Copy-Item tests\fixtures\peer-spawn-main.jb PeerGame\main.jb -Force
           $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
           if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ zer.spawn (EXE)'; $bad++ }
+          if ($out -notcontains 'ping ok=1') { Write-Host '✖ 클라이언트 zer.ping (EXE · 표준 입출력)'; $bad++ }
           if (-not ($out | Where-Object { "$_".Contains("백엔드 'p': 일부러 실패") })) { Write-Host '✖ 백엔드 오류'; $bad++ }
           # C# 하위 언어 (Use cs · EXE 만 · .NET NativeAOT DLL — 러너의 .NET SDK · VS C++ 도구)
           dotnet --version

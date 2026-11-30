@@ -7,6 +7,7 @@
 //   zer.ask("p", "score", [3, 4]) as ("v");    call a backend function, answer into v (waits up to 10 s)
 //   zer.emit("p", "hit", [10, 20]);            send an event · zer.receive("p") as ("e"); wait for the next event → e = [name, value]
 //   zer.disconnect("p");   expressions: zer.peerOn("p") (1 when connected) · zer.peerMsgs("p") (queued events)
+//   zer.ping("p")   ping to the server in ms (client · connect · spawn · -1 = not known yet · measured every 2 s after the first read · jb · node · python · C# helpers all answer)
 //   backend helpers: sdk/bridge in the JDH install folder (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
 // ── Servers (server.bat) — HTML · APK · EXE games connect with zer.connect ──

@@ -7,6 +7,7 @@
 //   zer.ask("p", "score", [3, 4]) as ("v");    백엔드의 함수를 부르고 답을 v 에 (10초까지 기다림)
 //   zer.emit("p", "hit", [10, 20]);            알림을 보냄 · zer.receive("p") as ("e"); 다음 알림을 기다림 → e = [이름, 값]
 //   zer.disconnect("p");   식: zer.peerOn("p") (연결됨 1) · zer.peerMsgs("p") (쌓인 알림 수)
+//   zer.ping("p")   서버까지의 핑 ms (클라이언트 · connect · spawn · -1 = 아직 모름 · 처음 물은 뒤부터 2초마다 잼 · 서버는 jb · node · python · C# 도우미 모두 답함)
 //   백엔드 쪽 도우미: JDH 설치 폴더의 sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
 // ── 서버 (server.bat) — HTML · APK · EXE 게임이 zer.connect 로 접속 ──

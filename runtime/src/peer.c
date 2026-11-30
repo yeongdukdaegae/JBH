@@ -41,6 +41,7 @@ typedef struct Peer {
     struct PTimer { char *name; long long every, next; int repeat; } *tm; int ntm;   /* 서버 타이머 (zer.every · after · stopTimer) → receive 에 ["timer", 0, 이름, 0, 0] */
     int srv, port, tls, maxClients, maxPacket, perSec; long long recvN, sentN, httpN, blockedN, t0, lastPing; int *conns; int nconns; Value *hq; int nhq; struct HPend { int req, ws; char *id; } *pend; int npend;   /* 서버: 연결 · 받은 것 · 답할 ask */
     int ws, st;                    /* st: 0 여는 중 · 1 열림 · 2 닫힘 */
+    int rtt, wantPing; long long cPing;   /* 클라이언트 (connect · spawn) 의 zer.ping: 처음 물은 뒤부터 2초마다 {"t":"ping","v":시각} → {"t":"pong"} 으로 잼 · -1 = 모름 */
     pthread_mutex_t mu; char **lines; int nlines;   /* 프로세스가 보낸 줄 (읽기 스레드가 넣음) */
     PEv *q; int nq; PRet *rets; int nrets; int seq;
 #ifdef _WIN32
@@ -112,6 +113,7 @@ static const char *jpVal(const char *p, JB_ *o) {
 static char *objPairs(const char *s) { if (!s || !strchr(s, '{')) return NULL; JB_ o = {0}; jpVal(s, &o); return o.b; }
 char *jb_obj_pairs(const char *s) { return objPairs(s); }   /* fromJson (builtins · run.c) 도 같은 규칙 */
 static int jparseP(const char *s, Value *v) { char *t = objPairs(s); int r = json_parse(t ? t : s, v); free(t); return r; }
+static long long pmsNow(void);
 static int peerHandle(Peer *P, const char *line) {   /* 한 메시지 → 답 · 알림 */
     char *t = jstr(line, "t"); if (!t) return 0;
     char *vs = jfield(line, "v"); Value v = v_num(0); int bad = 0;
@@ -125,6 +127,9 @@ static int peerHandle(Peer *P, const char *line) {   /* 한 메시지 → 답 ·
             else r->v = v;
             break;
         }
+    } else if (!strcmp(t, "pong")) {   /* zer.ping — 우리가 보낸 시각을 그대로 돌려받음 */
+        if (vs) { long long d = pmsNow() - atoll(vs); if (d >= 0 && d < 600000) { pthread_mutex_lock(&P->mu); P->rtt = (int)d; pthread_mutex_unlock(&P->mu); } }
+        v_free(&v);
     } else if (!strcmp(t, "ev") && !bad && P->nq < 10000) {
         char *nm = jstr(line, "name");
         if (nm) { P->q = jb_realloc(P->q, sizeof(PEv) * (P->nq + 1)); P->q[P->nq].name = nm; P->q[P->nq].v = v; P->nq++; } else v_free(&v);
@@ -133,8 +138,10 @@ static int peerHandle(Peer *P, const char *line) {   /* 한 메시지 → 답 ·
 }
 /* 들어온 것을 모두 처리 */
 static void hostPump(Peer *P);
+static void peerSend(Peer *P, const char *s);
 static void peerPump(Peer *P) {
     if (P->kind == 3) { hostPump(P); return; }
+    if (P->wantPing && P->st == 1) { long long now = pmsNow(); if (now - P->cPing >= 2000) { char m[64]; P->cPing = now; snprintf(m, sizeof m, "{\"t\":\"ping\",\"v\":%lld}", now); peerSend(P, m); } }
     if (P->kind == 1) {
         int s = jdh_ws_state(P->ws); P->st = s == 1 ? 1 : s == 0 ? 0 : 2;
         for (int n; (n = jdh_ws_peek(P->ws)) >= 0; ) { char *b = malloc(n + 1); jdh_ws_recv(P->ws, b, n); b[n] = 0; peerHandle(P, b); free(b); }
@@ -167,6 +174,7 @@ static void *readerThread(void *a) {
         char *s = acc, *e;
         while ((e = memchr(s, '\n', al - (s - acc)))) {
             *e = 0; if (e > s && e[-1] == '\r') e[-1] = 0;
+            if (*s && strstr(s, "\"pong\"") && strlen(s) < 120) { char *v = strstr(s, "\"v\""); v = v ? strchr(v + 3, ':') : NULL; if (v) { long long d = pmsNow() - atoll(v + 1); pthread_mutex_lock(&P->mu); if (d >= 0 && d < 600000) P->rtt = (int)d; pthread_mutex_unlock(&P->mu); s = e + 1; continue; } }   /* zer.ping 의 pong — 받은 자리에서 잼 */
             if (*s) { pthread_mutex_lock(&P->mu); P->lines = realloc(P->lines, sizeof(char*) * (P->nlines + 1)); P->lines[P->nlines++] = jb_strdup(s); pthread_mutex_unlock(&P->mu); }
             s = e + 1;
         }
@@ -199,7 +207,7 @@ static void peerClose(const char *nm) {
 void peer_close_all(void) { while (NPEERS) peerClose(PEERS[0]->name); }
 static Peer *peerNew(const char *nm, int kind) {
     peerClose(nm);
-    Peer *P = jb_calloc(sizeof(Peer)); P->name = jb_strdup(nm); P->kind = kind; pthread_mutex_init(&P->mu, NULL);
+    Peer *P = jb_calloc(sizeof(Peer)); P->name = jb_strdup(nm); P->kind = kind; P->rtt = -1; pthread_mutex_init(&P->mu, NULL);
     PEERS = jb_realloc(PEERS, sizeof(Peer*) * (NPEERS + 1)); PEERS[NPEERS++] = P; return P;
 }
 static Peer *peerOf(const char *nm, Node *c) { Peer *P = peerFind(nm); if (!P) RT(c, "'%s' 연결이 없습니다 — 먼저 zer.connect(\"%s\", \"ws://…\") 로 접속하십시오", nm, nm); return P; }
@@ -248,6 +256,8 @@ static void hostMsg(Peer *P, int ws, const char *line) {
         int req = ++P->seq;
         P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = ws; P->pend[P->npend].id = id ? id : jb_strdup("0"); P->npend++;
         hostPush(P, "call", ws, fn, a, req); free(fn); free(as);
+    } else if (!strcmp(t, "ping")) {   /* 클라이언트의 zer.ping — 받은 시각 (숫자) 을 그대로 돌려줌 · 받은 수에는 넣지 않음 */
+        char *vs = jfield(line, "v"); char *m = jb_fmt("{\"t\":\"pong\",\"v\":%lld}", vs ? atoll(vs) : 0LL); jdh_ws_send(ws, m, (int)strlen(m), 1); free(m); free(vs); P->recvN--;
     } else if (!strcmp(t, "ev")) {
         char *nm = jstr(line, "name"), *vs = jfield(line, "v"); Value v = v_num(0);
         if (nm && (!vs || jparseP(vs, &v) > 0)) hostPush(P, "ev", ws, nm, v, 0);
@@ -604,6 +614,7 @@ Value peer_query(Node *e, Env *env) {
     if (!strcmp(q, "peerMsgs")) return v_num(P ? (P->kind == 3 ? P->nhq : P->nq) : 0);
     if (!strcmp(q, "clients")) return v_num(srv ? P->nconns : 0);
     if (!strcmp(q, "ping")) {   /* ms · -1 = 아직 모름 (서버가 2초마다 핑) */
+        if (P && P->kind != 3) { if (!P->wantPing) { P->wantPing = 1; peerPump(P); } if (P->kind == 1) return v_num(jdh_ws_rtt(P->ws)); pthread_mutex_lock(&P->mu); int r = P->rtt; pthread_mutex_unlock(&P->mu); return v_num(r); }   /* 클라이언트: 서버까지 (처음 물을 때 재기 시작) */
         if (!srv) return v_num(-1);
         if (e->args.n < 2) return v_num(avgPing(P));
         return v_num(jdh_ws_rtt((int)evn(e->args.v[1], env)));

@@ -13,6 +13,12 @@ run{
     var compound call e = [];
     zer.receive("p") as ("e");
     print("s=" + s + " g=" + g + " c=" + c + " on=" + zer.peerOn("p") + " e=" + e + " q=" + zer.peerMsgs("p"));
+    var int call pg = zer.ping("p");
+    var int call w = 0;
+    loop [pg < 0]{ w = w + 1; if [w > 60]{ break(); } jaw.wait(50); pg = zer.ping("p"); }
+    var int call pok = 0;
+    if [pg >= 0]{ pok = 1; }
+    print("ping ok=" + pok);
     zer.ask("p", "fail", []) as ("s");
     zer.disconnect("p");
     print("off=" + zer.peerOn("p"));

@@ -27,6 +27,7 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #endif
 
 #define NET_CLI 64    /* 클라이언트 (http_request · ws_open) */
@@ -56,7 +57,7 @@ typedef struct {
      *   K_SRV: port · K_REQ: method · url (경로) · headers · req (본문) · addr · 답 (done · rst · rhead · rbody) */
     int srv, ready, taken, done, port, rst, rn; unsigned seq; long long sk; char addr[64]; char *rhead; unsigned char *rbody; void *tls, *cred;   /* tls = 받은 연결의 Tls · cred = 서버의 TCred */
     Msg *oh, *ot; int obytes, wexit, wdead;   /* 서버 WebSocket 의 보낼 큐 — 쓰기 스레드가 MU 없이 보냄 (게임 스레드는 큐에 넣기만) */
-    int rtt;   /* 서버 WebSocket: 마지막 ping → pong 의 걸린 시간 (ms · -1 = 아직 모름) — jdh_ws_ping · jdh_ws_rtt (zer.ping) */
+    int rtt;   /* 마지막 핑의 걸린 시간 (ms · -1 = 아직 모름) — 서버 = WebSocket ping → pong (jdh_ws_ping) · 클라이언트 = 규약 {"t":"pong"} (wsPush) · jdh_ws_rtt (zer.ping) */
     int limBytes, limRate;   /* K_SRV: jdh_srv_limit — 본문 · 메시지 최대 바이트 (0 = 16MB) · 초당 횟수 (0 = 제한 없음) */
 #ifdef _WIN32
     HINTERNET h, hc;
@@ -103,7 +104,18 @@ static int grow(unsigned char **b, int *n, int *cap, const unsigned char *p, int
     if (*n + k + 1 > *cap) { *cap = (*n + k + 1) * 2; *b = realloc(*b, *cap); }
     memcpy(*b + *n, p, k); *n += k; (*b)[*n] = 0; return 1;
 }
+static long long pongAt(const unsigned char *b, int n) {   /* {"t":"pong","v":보낸 시각} 이면 그 시각 · 아니면 -1 (zer.ping) */
+    if (n < 14 || n > 120) return -1;
+    char s[128]; memcpy(s, b, n); s[n] = 0;
+    if (!strstr(s, "\"t\"") || !strstr(s, "\"pong\"")) return -1;
+    char *v = strstr(s, "\"v\""); if (!v) return -1; v = strchr(v + 3, ':'); if (!v) return -1;
+    return atoll(v + 1);
+}
 static void wsPush(Conn *c, unsigned char *b, int n) {   /* b 는 넘겨받음 */
+    if (!c->srv) {   /* 클라이언트 (zer.connect): zer.ping 의 pong 은 받은 그 자리에서 잼 (게임이 꺼낼 때까지 기다린 시간이 들지 않게) · 큐에 넣지 않음 */
+        long long ts = pongAt(b, n);
+        if (ts >= 0) { long long d = msNow() - ts; pthread_mutex_lock(&MU); if (d >= 0 && d < 600000) c->rtt = (int)d; pthread_mutex_unlock(&MU); free(b); return; }
+    }
     pthread_mutex_lock(&MU);
     if (c->released || c->qbytes + n > NET_CAP) { free(b); pthread_mutex_unlock(&MU); return; }
     Msg *m = malloc(sizeof *m); m->b = b; m->n = n; m->shut = 0; m->next = NULL;
@@ -200,6 +212,7 @@ static int dial(const char *url, const char *scheme, char *host, size_t hn, char
     if (getaddrinfo(name, port, &hints, &ai) || !ai) return -1;
     int fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
     if (fd >= 0 && connect(fd, ai->ai_addr, ai->ai_addrlen)) { close(fd); fd = -1; }
+    if (fd >= 0) { int one = 1; setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one); }   /* 머리 · 본문을 따로 보내도 Nagle 로 늦지 않게 (zer.ping) */
     freeaddrinfo(ai); return fd;
 }
 static int sendAll(int fd, const void *b, size_t n) { const char *p = b; while (n) { ssize_t k = send(fd, p, n, MSG_NOSIGNAL); if (k <= 0) return 0; p += k; n -= (size_t)k; } return 1; }
@@ -957,7 +970,7 @@ int jdh_ws_open(const char *url) {
     if (!url || !(startsWith(url, "ws://") || startsWith(url, "wss://")) || strlen(url) > 3900) return 0;
     pthread_mutex_lock(&MU);
     Conn *c = slotCount(0) < NET_CLI ? slotNew(K_WS) : NULL; int id = 0;
-    if (c) { c->url = sdup(url); id = c->id; if (!spawn(wsThread, c)) { slotFree(c); id = 0; } }
+    if (c) { c->url = sdup(url); c->rtt = -1; id = c->id; if (!spawn(wsThread, c)) { slotFree(c); id = 0; } }
     pthread_mutex_unlock(&MU);
     return id;
 }
@@ -971,7 +984,7 @@ int jdh_ws_ping(int id) {
     unsigned char b[8]; long long t = msNow(); for (int i = 7; i >= 0; i--) { b[i] = (unsigned char)(t & 255); t >>= 8; }
     pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c && c->srv && c->wstate == 1 && c->sk != -1 && outPush(c, 9, b, 8, 0); pthread_mutex_unlock(&MU); return r;
 }
-int jdh_ws_rtt(int id) { pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c && c->srv ? c->rtt : -1; pthread_mutex_unlock(&MU); return r; }
+int jdh_ws_rtt(int id) { pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c ? c->rtt : -1; pthread_mutex_unlock(&MU); return r; }
 int jdh_ws_peek(int id) { pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c && c->head ? c->head->n : -1; pthread_mutex_unlock(&MU); return r; }
 int jdh_ws_recv(int id, void *buf, int n) {
     pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = -1;
