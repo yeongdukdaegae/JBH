@@ -1,0 +1,37 @@
+Use jawbreaker call jaw;
+Use Zerver call zer;
+Use zerkit call zk;
+Use ServerKit call sk;
+// 서버 — server.bat 을 두 번 누르면 이 파일이 돕니다 (jdh run · 창 없이 이 콘솔에서 · 끝내려면 Ctrl+C)
+//   설정: serverSettings.json (포트 · 이 PC 만 · 패킷 최대 · 초당 · 동시 접속 · 보안 인증서) — zk.start (= zer.start) 가 그대로 엶
+//   게임 파일: www/ 를 http://주소:8080/ 으로 내놓음 (lib/ServerKit.jbx · C) — 내보낸 HTML 게임을 www/index.html 로 두면 휴대폰 브라우저로 바로
+// 게임 (HTML · APK · EXE) 은 같은 코드로 접속합니다 — 주소는 서버를 켜면 이 창에 나옵니다:
+//   Use Zerver call zer;   zer.connect("srv", "ws://192.168.0.5:7000");          (같은 PC 면 ws://127.0.0.1:7000)
+//   var int call n = 0;  zer.ask("srv", "add", [3, 4]) as ("n");     → 7
+//   zer.emit("srv", "chat", "안녕");   var compound call e = [];  zer.receive("srv") as ("e");   → ["chat", "안녕"]
+// 받은 것 m = [종류, 연결번호, 이름, 값, 요청번호]  · 종류: "open" (이름 = 보낸 곳) · "close" · "ev" (알림) · "call" (값 = [인자])
+//   · "http" (브라우저 · curl · 이름 = zer.route 로 정한 경로 · 값 = [방법, 본문, 머리, 경로]) → zk.ok · zk.okData · zk.notFound · zer.respond
+// 일을 파일마다 나누기 (같이 돎): jaw.setup("chat.jb");  그 파일에서는 zer.receiveFor("srv", "chat") as ("m");  (키 = 종류 · 함수 · 알림 이름 · HTTP 경로)
+// 서버가 { } 를 보내면 [["이름", 값], …] 으로 받고 c["이름"] 으로 꺼냄 · 끊기면 클라이언트는 zer.reconnect("srv");
+run{
+    zk.start("srv");
+    sk.serve(8080, "www");
+    zer.route("srv", "GET /api/hello");   // HTTP 는 이 경로만 (나머지는 404) · http://주소:7000/api/hello?name=lee
+    loop [1 == 1]{
+        var compound call m = [];
+        zer.receive("srv") as ("m");
+        if [m[1] == "open"]{ zk.log("접속: " + m[3]); }
+        if [m[1] == "close"]{ zk.log("끊김: " + m[2]); }
+        if [m[1] == "http"]{ zk.ok("srv", m[5], "hello " + zk.query(m, "name")); }
+        if [m[1] == "call"]{
+            if [m[3] == "add"]{ zer.reply("srv", m[5], m[4][1] + m[4][2]); }
+            else if [m[3] == "upper"]{ zer.reply("srv", m[5], upperStr(m[4][1])); }                     // ["abc"] → "ABC"
+            else if [m[3] == "me"]{ var compound call r = [["name", "lee"], ["lv", 3]]; zer.reply("srv", m[5], r); }   // 게임에서 r["name"]
+            else { zer.replyErr("srv", m[5], "모르는 함수: " + m[3]); }
+        }
+        if [m[1] == "ev"]{
+            if [m[3] == "move"]{ var compound call p = [m[4][1] * 2, m[4][2] * 2]; zer.emitTo("srv", m[2], "moved", p); }   // 보낸 게임에만
+            else { zer.emit("srv", m[3], m[4]); }   // 그 밖의 알림은 모두에게 (채팅처럼)
+        }
+    }
+}

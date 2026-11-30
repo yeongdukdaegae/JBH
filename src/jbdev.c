@@ -106,7 +106,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_SRVADD, S_SRVRUN, S_SRVSTART, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -211,9 +211,9 @@ static const wchar_t *TR[S_N][5] = {
     {L"폴더를 그 안으로 옮길 수 없습니다: %ls", L"A folder can't be moved into itself: %ls", L"フォルダをその中には移動できません: %ls", L"不能把文件夹移到它自己里面: %ls", L"不能把資料夾移到它自己裡面: %ls"},
     {L"옮겼습니다: %ls", L"Moved: %ls", L"移動しました: %ls", L"已移动: %ls", L"已移動: %ls"},
     {L"옮길 폴더 위에서 놓으십시오 (빈 곳 = 프로젝트 최상위 · Esc = 취소)", L"Drop on a folder (empty space = project root · Esc = cancel)", L"移動先のフォルダの上で離してください (空白 = プロジェクト最上位 · Esc = キャンセル)", L"在目标文件夹上松开 (空白处 = 项目根目录 · Esc = 取消)", L"在目標資料夾上放開 (空白處 = 專案根目錄 · Esc = 取消)"},
-    {L"서버 넣기 · %ls", L"Add server · %ls", L"サーバーを追加 · %ls", L"添加服务器 · %ls", L"新增伺服器 · %ls"},
-    {L"서버 실행 (server.bat)", L"Run server (server.bat)", L"サーバーを実行 (server.bat)", L"运行服务器 (server.bat)", L"執行伺服器 (server.bat)"},
-    {L"▶ 서버를 새 창에서 띄웠습니다: %ls (그 창에서 Ctrl+C 로 끝냄)", L"▶ Started the server in a new window: %ls (stop it there with Ctrl+C)", L"▶ サーバーを新しいウィンドウで起動しました: %ls (そのウィンドウで Ctrl+C で終了)", L"▶ 已在新窗口中启动服务器: %ls (在该窗口按 Ctrl+C 结束)", L"▶ 已在新視窗中啟動伺服器: %ls (在該視窗按 Ctrl+C 結束)"},
+    {L"새 프로그램", L"New program", L"新規プログラム", L"新建程序", L"新建程式"},
+    {L"새 서버 · %ls", L"New server · %ls", L"新規サーバー · %ls", L"新建服务器 · %ls", L"新建伺服器 · %ls"},
+    {L"새 서버 폴더 (이름을 적으십시오)", L"New server folder (type a name)", L"新しいサーバーフォルダー (名前を入力)", L"新服务器文件夹 (输入名称)", L"新伺服器資料夾 (輸入名稱)"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -230,7 +230,7 @@ static void pickLang(void) {
 enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_N };
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
        ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_IN_EDIT = 400,
-       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_SRVRUN,
+       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY,
        ID_R_FIRST = 700,
        ID_D_FIRST = 600 };
 #define WM_APP_OUT (WM_APP + 1)   /* 자식의 출력 (lParam = wchar_t* · 받은 쪽이 free) */
@@ -1775,28 +1775,12 @@ static void cmdRun(void) {
     if (CFG.askRun && anyDirtyDoc() && !SELFTEST && MessageBoxW(hMain, T(S_ASKRUN), L"JawBreaker Dev.", MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
     if (!prep()) return;
     wchar_t bat[MAX_PATH], cmd[MAX_PATH * 3], cmdexe[MAX_PATH];
-    _snwprintf(bat, MAX_PATH, L"%ls\\run.bat", PROJ); bat[MAX_PATH - 1] = 0;
+    _snwprintf(bat, MAX_PATH, L"%ls\\server.bat", PROJ); bat[MAX_PATH - 1] = 0;   /* 서버로 지정된 프로젝트 = server.bat · 그 밖은 run.bat */
+    if (!fileExists(bat)) { _snwprintf(bat, MAX_PATH, L"%ls\\run.bat", PROJ); bat[MAX_PATH - 1] = 0; }
     if (!fileExists(bat)) { runJdhCmd(L"run", L"jdh run"); return; }
     GetSystemDirectoryW(cmdexe, MAX_PATH); wcscat(cmdexe, L"\\cmd.exe");
     _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" /c \"\"%ls\"\"", cmdexe, bat); cmd[MAX_PATH * 3 - 1] = 0;
-    startChild(cmd, L"run.bat");
-}
-/* 서버 실행: 이 프로젝트의 server.bat 을 새 콘솔 창으로 (게임 ▶ 와 같이 돎 · 끝나면 그 창이 키를 기다림 · 그 창에서 Ctrl+C) */
-static void cmdServer(void) {
-    if (!prep()) return;
-    wchar_t bat[MAX_PATH], cmd[MAX_PATH * 3], cmdexe[MAX_PATH];
-    _snwprintf(bat, MAX_PATH, L"%ls\\server.bat", PROJ); bat[MAX_PATH - 1] = 0;
-    if (!fileExists(bat)) return;
-    GetSystemDirectoryW(cmdexe, MAX_PATH); wcscat(cmdexe, L"\\cmd.exe");
-    _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" /c \"\"%ls\"\"", cmdexe, bat); cmd[MAX_PATH * 3 - 1] = 0;
-    static wchar_t envPath[32768]; static wchar_t old[30000]; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
-    _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);   /* server.bat 이 jdh 를 찾도록 */
-    STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
-    BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, PROJ, &si, &pi);
-    SetEnvironmentVariableW(L"PATH", old);
-    if (!ok) { logLine(T(S_FAILRUN), bat); return; }
-    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-    logLine(T(S_SRVSTART), L"server.bat");
+    startChild(cmd, baseName(bat));
 }
 /* ================= ☰ → 설정 (웹 판과 같은 항목: 언어 · 램 한도 · UI) ================= */
 static void applyLang(void); static void applyTheme(void);
@@ -2033,18 +2017,29 @@ static void cmdStop(void) {
     if (childJob) TerminateJobObject(childJob, 1); else TerminateProcess(childProc, 1);
     logLine(L"%ls", T(S_STOPPED));
 }
-static void cmdNewProject(void) {
-    wchar_t file[MAX_PATH] = L"MyGame"; OPENFILENAMEW o; ZeroMemory(&o, sizeof o);
-    o.lStructSize = sizeof o; o.hwndOwner = hMain; o.lpstrFile = file; o.nMaxFile = MAX_PATH; o.lpstrTitle = T(S_NEWNAME);
+/* 새 프로젝트: kind 0 = 새 프로그램 (jdh new project · run.bat) · 1 ~ 3 = 새 서버 JawBreaker · Node.js · Python (jdh new server · server.bat · serverSettings.json) */
+static void cmdNewProject(int kind) {
+    static const wchar_t *SK[4] = {L"", L"jb", L"node", L"python"};
+    wchar_t file[MAX_PATH]; wcscpy(file, kind ? L"MyServer" : L"MyProgram"); OPENFILENAMEW o; ZeroMemory(&o, sizeof o);
+    o.lStructSize = sizeof o; o.hwndOwner = hMain; o.lpstrFile = file; o.nMaxFile = MAX_PATH; o.lpstrTitle = T(kind ? S_NEWPKIND : S_NEWNAME);
     o.lpstrFilter = L"Jawbreaker\0*.\0\0"; o.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT;
     if (!GetSaveFileNameW(&o)) return;
     if (dirExists(file) || fileExists(file)) { msgf(MB_ICONWARNING, T(S_EXISTS), file); return; }
     wchar_t jdh[MAX_PATH], cmd[MAX_PATH * 3]; if (!jdhPath(jdh)) return;
-    _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" new project \"%ls\"", jdh, file); cmd[MAX_PATH * 3 - 1] = 0;
+    if (kind) _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" new server \"%ls\" %ls", jdh, file, SK[kind & 3]);
+    else _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" new project \"%ls\"", jdh, file);
+    cmd[MAX_PATH * 3 - 1] = 0;
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
     if (!CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) { logLine(T(S_FAILRUN), cmd); return; }
     WaitForSingleObject(pi.hProcess, 30000); CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     openProject(file);
+}
+/* 새 프로젝트 고르기 (마우스 자리에): 새 프로그램 · 새 서버 (JawBreaker · Node.js · Python) */
+static void newProjMenu(void) {
+    HMENU m = menuNew(); static wchar_t sv[3][96]; const wchar_t *kn[3] = {L"JawBreaker", L"Node.js", L"Python"}; int ids[3] = {ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY};
+    menuAdd(m, ID_C_NEWPROG, L"▶", T(S_NEWPROG), NULL, 0); menuSep(m);
+    for (int q = 0; q < 3; q++) { _snwprintf(sv[q], 96, T(S_NEWSRV), kn[q]); sv[q][95] = 0; menuAdd(m, ids[q], L"⇄", sv[q], NULL, 0); }
+    POINT pt; GetCursorPos(&pt); TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, 0, hMain, NULL); DestroyMenu(m);
 }
 /* 로그 칸의 "✖ 파일:줄" 을 두 번 누르면 그 파일 · 그 줄로 */
 static int logJump(int line) {
@@ -2238,15 +2233,6 @@ static void mainMenu(void) {
     menuAdd(m, ID_C_HTML, L"", T(S_M_HTML), NULL, 0);
     menuAdd(m, ID_C_EXE, L"", T(S_M_EXE), NULL, 0);
     menuAdd(m, ID_C_APK, L"", T(S_M_APK), NULL, 0);
-    menuSep(m);
-    {   /* 서버 = 이 프로젝트 폴더의 server.bat (없으면 넣기 — jdh new server <종류> <프로젝트>) */
-        wchar_t bat[MAX_PATH]; _snwprintf(bat, MAX_PATH, L"%ls\\server.bat", PROJ); bat[MAX_PATH - 1] = 0;
-        if (p && fileExists(bat)) menuAdd(m, ID_C_SRVRUN, L"▶", T(S_SRVRUN), NULL, 0);
-        else {
-            static wchar_t sv[3][96]; const wchar_t *kn[3] = {L"JawBreaker", L"Node.js", L"Python"}; int ids[3] = {ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY};
-            for (int q = 0; q < 3; q++) { _snwprintf(sv[q], 96, T(S_SRVADD), kn[q]); sv[q][95] = 0; menuAdd(m, ids[q], L"", sv[q], NULL, 0); if (!p || run) EnableMenuItem(m, ids[q], MF_GRAYED); }
-        }
-    }
     menuSep(m);
     menuAdd(m, ID_C_RUNASK, L"", T(S_RUNASK), NULL, CFG.askRun);
     menuAdd(m, ID_C_SETTINGS, L"⚙", T(S_SETTINGS), NULL, 0);
@@ -2466,7 +2452,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             case B_PROJ: projMenu(); break;
             case B_SET: cmdSettings(); break;
             case B_HIDE: LOGV = 0; layout(); break;
-            case B_WNEW: cmdNewProject(); break;
+            case B_WNEW: newProjMenu(); break;
             case B_WOPEN: cmdOpen(); break;
             }
             SetFocus(hEdit); return 0;
@@ -2474,17 +2460,17 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (id >= ID_R_FIRST && id < ID_R_FIRST + 12) { recentLoad(); int k = id - ID_R_FIRST; if (k < NRECENT) { wchar_t d[MAX_PATH]; wcscpy(d, RECENT[k]); if (!PROJ[0] || _wcsicmp(d, PROJ)) openProject(d); } return 0; }
         switch (id) {
         case ID_C_NEWFILE: MENUPATH[0] = 0; cmdNewFile(0); return 0;
-        case ID_C_NEWP: cmdNewProject(); return 0;
+        case ID_C_NEWP: newProjMenu(); return 0;
         case ID_C_OPEN: cmdOpen(); return 0;
         case ID_C_SAVE: saveAll(); tabsChanged(); return 0;
         case ID_C_CHECK: runJdhCmd(L"check", L"jdh check"); return 0;
         case ID_C_HTML: cmdHtml(); return 0;
         case ID_C_EXE: runJdhCmd(L"build exe", L"jdh build exe"); return 0;
         case ID_C_APK: cmdApk(); return 0;
-        case ID_C_SRVJB: runJdhCmd(L"new server jb", L"jdh new server jb"); return 0;
-        case ID_C_SRVNODE: runJdhCmd(L"new server node", L"jdh new server node"); return 0;
-        case ID_C_SRVPY: runJdhCmd(L"new server python", L"jdh new server python"); return 0;
-        case ID_C_SRVRUN: cmdServer(); return 0;
+        case ID_C_NEWPROG: cmdNewProject(0); return 0;
+        case ID_C_SRVJB: cmdNewProject(1); return 0;
+        case ID_C_SRVNODE: cmdNewProject(2); return 0;
+        case ID_C_SRVPY: cmdNewProject(3); return 0;
         case ID_C_RUNASK: CFG.askRun = !CFG.askRun; cfgSave(); return 0;
         case ID_C_SETTINGS: cmdSettings(); return 0;
         case ID_C_CLOSEP: closeProject(); return 0;

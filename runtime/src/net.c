@@ -56,6 +56,7 @@ typedef struct {
      *   K_SRV: port · K_REQ: method · url (경로) · headers · req (본문) · addr · 답 (done · rst · rhead · rbody) */
     int srv, ready, taken, done, port, rst, rn; unsigned seq; long long sk; char addr[64]; char *rhead; unsigned char *rbody; void *tls, *cred;   /* tls = 받은 연결의 Tls · cred = 서버의 TCred */
     Msg *oh, *ot; int obytes, wexit, wdead;   /* 서버 WebSocket 의 보낼 큐 — 쓰기 스레드가 MU 없이 보냄 (게임 스레드는 큐에 넣기만) */
+    int rtt;   /* 서버 WebSocket: 마지막 ping → pong 의 걸린 시간 (ms · -1 = 아직 모름) — jdh_ws_ping · jdh_ws_rtt (zer.ping) */
     int limBytes, limRate;   /* K_SRV: jdh_srv_limit — 본문 · 메시지 최대 바이트 (0 = 16MB) · 초당 횟수 (0 = 제한 없음) */
 #ifdef _WIN32
     HINTERNET h, hc;
@@ -64,6 +65,13 @@ typedef struct {
 #endif
 } Conn;
 static Conn CN[NET_MAX];
+static long long msNow(void) {   /* 단조 시계 (ms) — 핑 재기 */
+#ifdef _WIN32
+    return (long long)GetTickCount64();
+#else
+    struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+#endif
+}
 static pthread_mutex_t MU = PTHREAD_MUTEX_INITIALIZER;
 static int GEN;
 
@@ -607,7 +615,10 @@ static void srvWsLoop(Conn *c, Io *io, int limBytes, int limRate) {   /* limByte
         for (unsigned long long i = 0; i < len; i++) p[i] ^= mk[i & 3];
         if (op == 8) { pthread_mutex_lock(&MU); outPush(c, 8, p, len >= 2 ? 2 : 0, 0); pthread_mutex_unlock(&MU); free(p); break; }
         if (op == 9) { pthread_mutex_lock(&MU); int ok = outPush(c, 10, p, (int)len, 0); pthread_mutex_unlock(&MU); free(p); if (!ok) break; continue; }
-        if (op == 10) { free(p); continue; }
+        if (op == 10) {   /* pong — 우리가 보낸 핑 (8 바이트 = 보낸 시각) 이면 걸린 시간 */
+            if (len == 8) { long long ts = 0; for (int i = 0; i < 8; i++) ts = ts << 8 | p[i]; long long d = msNow() - ts; pthread_mutex_lock(&MU); if (d >= 0 && d < 600000) c->rtt = (int)d; pthread_mutex_unlock(&MU); }
+            free(p); continue;
+        }
         int okg = grow(&acc, &an, &cap, p, (int)len); free(p); if (!okg) break;
         inMsg = !fin;
         if (fin) { wsPush(c, acc ? acc : calloc(1, 1), an); acc = NULL; an = 0; cap = 0; }
@@ -725,7 +736,7 @@ static void *connBody(Acc x) {
         skTimeout(s, WS_IDLE);   /* 조용하면 ping (srvWsLoop) */
         io->pre = (const unsigned char *)bodyAt; io->pn = have;   /* 악수와 같이 온 첫 틀 */
         WArg wa = {c, io}; pthread_t wt; int wok = ok && pthread_create(&wt, NULL, wsWriter, &wa) == 0;
-        pthread_mutex_lock(&MU); c->wstate = wok ? 1 : 2; c->ready = 1; if (!wok) c->wdead = 1; pthread_mutex_unlock(&MU);
+        pthread_mutex_lock(&MU); c->rtt = -1; c->wstate = wok ? 1 : 2; c->ready = 1; if (!wok) c->wdead = 1; pthread_mutex_unlock(&MU);
         if (wok) {
             pthread_mutex_lock(&MU); int lb = srvLimBytes(x.sid), lr = srvLimRate(x.sid); pthread_mutex_unlock(&MU);
             srvWsLoop(c, io, lb, lr);
@@ -955,6 +966,12 @@ int jdh_ws_send(int id, const void *data, int n, int text) {
     if (n < 0 || n > NET_CAP || (n && !data)) return 0;
     pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c && c->wstate == 1 && (c->srv ? (c->sk != -1 && outPush(c, text ? 1 : 2, data, n, 0)) : wsSendRaw(c, data, n, text)); pthread_mutex_unlock(&MU); return r;   /* 서버 쪽은 큐에 넣기만 (게임 스레드가 막히지 않음) */
 }
+/* 서버 WebSocket 에 핑 (보낸 시각을 실어) · 마지막으로 잰 핑 (ms · -1 = 모름) — peer.c (zer.ping) 만 씀 · 라이브러리 기능 (jdh.h) 은 아님 */
+int jdh_ws_ping(int id) {
+    unsigned char b[8]; long long t = msNow(); for (int i = 7; i >= 0; i--) { b[i] = (unsigned char)(t & 255); t >>= 8; }
+    pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c && c->srv && c->wstate == 1 && c->sk != -1 && outPush(c, 9, b, 8, 0); pthread_mutex_unlock(&MU); return r;
+}
+int jdh_ws_rtt(int id) { pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c && c->srv ? c->rtt : -1; pthread_mutex_unlock(&MU); return r; }
 int jdh_ws_peek(int id) { pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c && c->head ? c->head->n : -1; pthread_mutex_unlock(&MU); return r; }
 int jdh_ws_recv(int id, void *buf, int n) {
     pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = -1;

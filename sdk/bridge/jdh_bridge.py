@@ -11,7 +11,7 @@
 #     b.run()                                         # 끝날 때까지 (표준 입출력이면 게임이 끝날 때 같이 끝남)
 #
 #   규약은 jdh_bridge.js 와 같음 (JSON 한 줄 = 메시지 하나 · call / ret / err / ev)
-import base64, hashlib, json, socket, struct, sys, threading
+import base64, hashlib, json, os, socket, struct, sys, threading, time
 
 
 class Bridge:
@@ -79,6 +79,8 @@ def _http(sock, head, buf, b):
         lines = head.decode('utf-8', 'replace').split('\r\n'); method, target = lines[0].split(' ')[:2]
         hdr = {l.split(':', 1)[0].strip().lower(): l.split(':', 1)[1].strip() for l in lines[1:] if ':' in l}
         n = int(hdr.get('content-length', '0') or 0)
+        if n > b.settings['maxPacket']:   # 패킷 최대 (serverSettings.json maxPacket)
+            sock.sendall(b'HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); return
         while len(buf) < n:
             d = sock.recv(65536)
             if not d: break
@@ -99,7 +101,8 @@ def _http(sock, head, buf, b):
 
 
 def show_urls(port):
-    """서버 주소를 찍음 — 이 PC (127.0.0.1) 와 같은 네트워크의 다른 기기 (휴대폰 등) 가 쓸 주소"""
+    """서버 주소를 찍음 — 이 PC (127.0.0.1) 와 같은 네트워크의 다른 기기 (휴대폰 등) 가 쓸 주소 (show_urls(b) 도 됨)"""
+    if isinstance(port, Bridge): port = port.port
     ip = None
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('8.8.8.8', 80)); ip = s.getsockname()[0]; s.close()   # 보내지는 않음
@@ -108,9 +111,46 @@ def show_urls(port):
     print('  게임에서: zer.connect("srv", "위 주소");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)', flush=True)
 
 
-def serve(port=7000, host='127.0.0.1'):   # host='0.0.0.0' = 다른 PC · 휴대폰도 받음
-    b = Bridge(); srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); srv.bind((host, port)); srv.listen(16)
+_KEYS = ('port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password')
+
+
+def settings(path=None):
+    """서버 설정 serverSettings.json (지금 폴더 · server.bat 이 서버 폴더로 옮겨 둠) — 없으면 None · 틀리면 오류
+    {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}"""
+    path = path or os.path.join(os.getcwd(), 'serverSettings.json')
+    try:
+        with open(path, encoding='utf-8-sig') as f: t = f.read()
+    except FileNotFoundError: return None
+    try: S = json.loads(t)
+    except ValueError as e: raise ValueError('serverSettings.json 을 읽지 못했습니다 — { "port": 7000 } 꼴의 JSON 이어야 합니다 (%s)' % e)
+    if not isinstance(S, dict): raise ValueError('serverSettings.json 은 { } 꼴이어야 합니다')
+    for k in S:
+        if k not in _KEYS: raise ValueError("serverSettings.json 에 모르는 항목 '%s' 이(가) 있습니다 (%s)" % (k, ' · '.join(_KEYS)))
+    for k in ('maxPacket', 'perSec', 'maxClients'):
+        if k in S and not (isinstance(S[k], (int, float)) and S[k] >= 0): raise ValueError('serverSettings.json 의 %s 는 0 이상의 수입니다 (0 = 기본 · 제한 없음)' % k)
+    if 'port' in S and not (isinstance(S['port'], int) and 1 <= S['port'] <= 65535): raise ValueError('serverSettings.json 의 port 는 1 ~ 65535 입니다')
+    return S
+
+
+def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, use_settings=True):
+    """WebSocket + HTTP 서버 — serverSettings.json 이 있으면 그대로 (인자가 이김) · 없으면 127.0.0.1:7000
+    maxPacket = HTTP 본문 · 메시지 최대 바이트 (0 = 16MB · 넘으면 413 · 1009) · perSec = IP 마다 초당 새 접속 · 연결마다 초당 메시지 (넘으면 끊음 · 1008)
+    maxClients = 동시 WebSocket 접속 (넘으면 503) · pfx (https · wss) 는 파이썬 도우미에서 쓰지 않음 (jb · node 서버에서)"""
+    S = settings() if use_settings else None; C = dict(S or {})
+    for k, v in (('port', port), ('host', host), ('maxPacket', maxPacket), ('perSec', perSec), ('maxClients', maxClients)):
+        if v is not None: C[k] = v
+    port = C.get('port') or 7000; host = C.get('host') or ('0.0.0.0' if S else '127.0.0.1')
+    mp = min(int(C.get('maxPacket') or 16777216), 16777216); ps = int(C.get('perSec') or 0); mc = int(C.get('maxClients') or 0)
+    if C.get('pfx'): print('⚠ serverSettings.json 의 pfx (https · wss) 는 파이썬 도우미가 쓰지 않습니다 — jb · node 서버에서 쓰십시오', file=sys.stderr, flush=True)
+    b = Bridge(); b.port = port; b.settings = {'port': port, 'host': host, 'maxPacket': mp, 'perSec': ps, 'maxClients': mc}
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); srv.bind((host, port)); srv.listen(64)
+    if S: print('⇄ serverSettings.json — maxPacket %d · perSec %d · maxClients %d%s' % (mp, ps, mc, ' · 이 PC 만 (127.0.0.1)' if host == '127.0.0.1' else ''), flush=True)
+    rate = {'sec': 0, 'ip': {}}
+
+    def kill(sock, code):
+        try: sock.sendall(bytes([0x88, 2, code >> 8, code & 255]))
+        except OSError: pass
 
     def client(sock):
         buf = b''
@@ -121,9 +161,11 @@ def serve(port=7000, host='127.0.0.1'):   # host='0.0.0.0' = 다른 PC · 휴대
         head, buf = buf.split(b'\r\n\r\n', 1)
         key = [l.split(b':', 1)[1].strip() for l in head.split(b'\r\n') if l.lower().startswith(b'sec-websocket-key:')]
         if not key: _http(sock, head, buf, b); return
+        if mc and len(b.peers) >= mc:   # 동시 접속 (serverSettings.json maxClients)
+            sock.sendall(b'HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); sock.close(); return
         acc = base64.b64encode(hashlib.sha1(key[0] + b'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest())
         sock.sendall(b'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + b'\r\n\r\n')
-        peer = _WsPeer(sock); b.peers.add(peer); frag = b''
+        peer = _WsPeer(sock); b.peers.add(peer); frag = b''; msec = [0, 0]
         try:
             while True:
                 while len(buf) < 2:
@@ -141,6 +183,7 @@ def serve(port=7000, host='127.0.0.1'):   # host='0.0.0.0' = 다른 PC · 휴대
                 if n == 126: n = struct.unpack('>H', buf[2:4])[0]; o = 4
                 elif n == 127: n = struct.unpack('>Q', buf[2:10])[0]; o = 10
                 mask = buf[o:o + 4] if masked else None; o += 4 if masked else 0
+                if n > mp or len(frag) + n > mp: kill(sock, 1009); return   # 패킷 최대
                 while len(buf) < o + n:
                     d = sock.recv(65536)
                     if not d: return
@@ -151,12 +194,24 @@ def serve(port=7000, host='127.0.0.1'):   # host='0.0.0.0' = 다른 PC · 휴대
                 if op == 8: return
                 if op == 9: sock.sendall(bytes([0x8A, len(p)]) + p); continue
                 frag += bytes(p)
-                if fin: s, frag = frag.decode('utf-8', 'replace'), b''; b._msg(peer, s)
+                if fin:
+                    if ps:   # 연결마다 초당 메시지
+                        now = int(time.time())
+                        if now != msec[0]: msec[0], msec[1] = now, 0
+                        msec[1] += 1
+                        if msec[1] > ps: kill(sock, 1008); return
+                    s, frag = frag.decode('utf-8', 'replace'), b''; b._msg(peer, s)
         finally:
             b.peers.discard(peer); sock.close()
 
     def run():
         while True:
-            s, _ = srv.accept(); threading.Thread(target=client, args=(s,), daemon=True).start()
+            s, addr = srv.accept()
+            if ps:   # IP 마다 초당 새 접속
+                now = int(time.time())
+                if now != rate['sec']: rate['sec'], rate['ip'] = now, {}
+                n = rate['ip'].get(addr[0], 0) + 1; rate['ip'][addr[0]] = n
+                if n > ps: s.close(); continue
+            threading.Thread(target=client, args=(s,), daemon=True).start()
     b.run = run
     return b

@@ -66,7 +66,7 @@ static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},
 /* Zerver — 밖의 프로그램 · 서버와 주고받기 · 서버 열기 · 웹 API (예전 jaw.connect 등) */
 static const Spec ZER_FUNCS[] = {{"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"emit",3,{S_,S_,A_}},{"ask",3,{S_,S_,J_}},{"receive",1,{S_}},{"disconnect",1,{S_}},
     {"reconnect",1,{S_}},{"receiveFor",2,{S_,A_}},
-    {"host",2,{S_,I_}},{"hostTls",4,{S_,I_,S_,S_}},{"limit",3,{S_,I_,I_}},{"route",2,{S_,S_}},
+    {"host",2,{S_,I_}},{"start",1,{S_}},{"hostTls",4,{S_,I_,S_,S_}},{"limit",3,{S_,I_,I_}},{"route",2,{S_,S_}},
     {"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"respond",4,{S_,I_,I_,A_}},{"emitTo",4,{S_,I_,S_,A_}},
     {"get",1,{S_}},{"request",4,{S_,S_,A_,S_}},{NULL}};
 static const Spec *spec(const Spec *t, const char *n) { for (; t->name; t++) if (!strcmp(t->name, n)) return t; return NULL; }
@@ -424,11 +424,15 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         int zer = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), ZER_ID);
         if ((!strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs")) && jaw) E(e, "'%s' 은(는) Zerver 로 옮겼습니다 — 파일 위쪽에 'Use Zerver call zer;' 을 쓰고 zer.%s(…) 로 쓰십시오", e->name, e->name);
-        if ((!strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs")) && zer) {   /* zer.peerOn("p") · zer.peerMsgs("p") */
-            if (e->args.n != 1) E(e, "'%s' 은(는) 값 1개가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
+        int zq = !strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs") || !strcmp(e->name, "clients") || !strcmp(e->name, "ping") || !strcmp(e->name, "stats") || !strcmp(e->name, "conns");
+        if (zq && zer) {   /* zer.peerOn("p") · zer.peerMsgs("p") · 서버 데이터 zer.clients · ping("srv"[, 연결번호]) · stats · conns */
+            int ping = !strcmp(e->name, "ping");
+            if (ping && e->args.n != 1 && e->args.n != 2) E(e, "'ping' 은(는) 값 1개 (평균) 나 2개 (\"이름\", 연결번호) 가 필요합니다 (받은 값: %d개)", e->args.n);
+            if (!ping && e->args.n != 1) E(e, "'%s' 은(는) 값 1개가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             int pt = ex(e->args.v[0], sc, ns);
             if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "%s 에는 연결 이름(문자열)을 넣습니다 (예: \"p\") — 받은 형식: %s", e->name, tyTxt(pt, e->args.v[0]));
-            e->peerQ = 1; return e->ty = !strcmp(e->name, "peerOn") ? TY_BIT : TY_INT;
+            if (e->args.n == 2) { int p2 = ex(e->args.v[1], sc, ns); if (!fit(e->args.v[1], p2, TY_INT)) E(e->args.v[1], "ping 의 둘째 값은 연결번호 (int · receive 로 받은 m[2]) 입니다 — 받은 형식: %s", tyTxt(p2, e->args.v[1])); }
+            e->peerQ = 1; return e->ty = !strcmp(e->name, "peerOn") ? TY_BIT : (!strcmp(e->name, "stats") || !strcmp(e->name, "conns")) ? TY_COMPOUND : TY_INT;
         }
         const char *sig; int sr; int sn = strf_n(e->name, &sig, &sr);
         if (sn >= 0 && jaw) {

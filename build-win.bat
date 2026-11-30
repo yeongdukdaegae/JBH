@@ -30,6 +30,8 @@ copy /y sdk\bridge\* dist\sdk\bridge\ >nul || exit /b 1
 if not exist dist\sdk\libs mkdir dist\sdk\libs
 copy /y sdk\libs\*.jbx dist\sdk\libs\ >nul || exit /b 1
 copy /y sdk\libs\*.jbl dist\sdk\libs\ >nul || exit /b 1
+if not exist dist\sdk\templates\server mkdir dist\sdk\templates\server
+copy /y sdk\templates\server\* dist\sdk\templates\server\ >nul || exit /b 1
 xcopy /e /i /q /y runtime\src dist\sdk\runtime\src >nul || exit /b 1
 xcopy /e /i /q /y runtime\vendor dist\sdk\runtime\vendor >nul || exit /b 1
 if not exist dist\sdk\runtime\win mkdir dist\sdk\runtime\win

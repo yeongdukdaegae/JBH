@@ -16,7 +16,7 @@
 //     양쪽         {"t":"ev","name":"hit","v":[10,20]}
 //   값: 숫자 · 문자열 · 배열 (리스트 · compound) · true/false → 1/0 · null → 0 · { } (객체) 는 쓰지 않음
 'use strict';
-const http = require('http'), crypto = require('crypto');
+const http = require('http'), https = require('https'), crypto = require('crypto'), fs = require('fs'), path = require('path');
 
 class Bridge {
   constructor() { this.fns = new Map(); this.evs = new Map(); this.peers = new Set(); this.routes = new Map(); }
@@ -47,26 +47,54 @@ function stdio() {
   return b;
 }
 
-// localhost WebSocket 서버 (zer.connect) — 기본은 127.0.0.1 에서만 받음
+// 서버 설정 serverSettings.json (지금 폴더 · server.bat 이 서버 폴더로 옮겨 둠) — 없으면 null · 틀리면 오류
+//   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}
+function settings(file = path.join(process.cwd(), 'serverSettings.json')) {
+  let t; try { t = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  let S; try { S = JSON.parse(t.replace(/^\uFEFF/, '')); } catch (e) { throw new Error('serverSettings.json 을 읽지 못했습니다 — { "port": 7000 } 꼴의 JSON 이어야 합니다 (' + e.message + ')'); }
+  if (!S || typeof S !== 'object' || Array.isArray(S)) throw new Error('serverSettings.json 은 { } 꼴이어야 합니다');
+  const KEYS = ['port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password'];
+  for (const k of Object.keys(S)) if (!KEYS.includes(k)) throw new Error(`serverSettings.json 에 모르는 항목 '${k}' 이(가) 있습니다 (${KEYS.join(' · ')})`);
+  for (const k of ['maxPacket', 'perSec', 'maxClients']) if (S[k] !== undefined && !(typeof S[k] === 'number' && S[k] >= 0)) throw new Error(`serverSettings.json 의 ${k} 는 0 이상의 수입니다 (0 = 기본 · 제한 없음)`);
+  if (S.port !== undefined && !(Number.isInteger(S.port) && S.port >= 1 && S.port <= 65535)) throw new Error('serverSettings.json 의 port 는 1 ~ 65535 입니다');
+  return S;
+}
+
+// WebSocket + HTTP 서버 (zer.connect) — serverSettings.json 이 있으면 그대로 (opt 가 이김) · 없으면 127.0.0.1:7000
+//   maxPacket = HTTP 본문 · 메시지 최대 바이트 (0 = 16MB · 넘으면 413 · 1009 로 닫음) · perSec = IP 마다 초당 새 접속 · 연결마다 초당 메시지 (넘으면 끊음 · 1008)
+//   maxClients = 동시 WebSocket 접속 (넘으면 503) · pfx (+ password) = https · wss
 function serve(opt = {}) {
-  const b = new Bridge(), port = opt.port || 7000, host = opt.host || '127.0.0.1';
-  const srv = http.createServer((q, r) => {
+  const S = opt.settings === false ? null : settings(), C = Object.assign({}, S || {}, opt);
+  const b = new Bridge(), port = C.port || 7000, host = C.host || (S ? '0.0.0.0' : '127.0.0.1');
+  const maxPacket = Math.min(C.maxPacket || 16777216, 16777216), perSec = C.perSec || 0, maxClients = C.maxClients || 0;
+  b.port = port; b.settings = { port, host, maxPacket, perSec, maxClients, tls: !!C.pfx };
+  const rate = new Map(); let rateSec = 0;   // IP 마다 이번 초의 새 접속 수
+  const handler = (q, r) => {
     const cors = { 'Access-Control-Allow-Origin': '*' };
     if (q.method === 'OPTIONS') { r.writeHead(204, { ...cors, 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': '*' }); r.end(); return; }
     const u = new URL(q.url, 'http://x'), f = b.routes.get(u.pathname) || b.routes.get('*');
     if (!f) { r.writeHead(404, { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': 9 }); r.end('not found'); return; }
-    let body = ''; q.setEncoding('utf8'); q.on('data', d => { body += d; });
+    let body = '', size = 0, over = false; q.setEncoding('utf8');
+    q.on('data', d => { if (over) return; size += Buffer.byteLength(d); if (size > maxPacket) { over = true; r.writeHead(413, { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': 17, Connection: 'close' }); r.end('payload too large'); q.destroy(); return; } body += d; });
     q.on('end', async () => {
+      if (over) return;
       try {
         const v = await f({ method: q.method, path: u.pathname, query: Object.fromEntries(u.searchParams), body, headers: q.headers });
         const txt = typeof v === 'string', out = Buffer.from(txt ? v : JSON.stringify(v === undefined ? null : v), 'utf8');
         r.writeHead(200, { ...cors, 'Content-Type': (txt ? 'text/plain' : 'application/json') + '; charset=utf-8', 'Content-Length': out.length }); r.end(out);
       } catch (e) { const out = Buffer.from(String(e && e.message || e), 'utf8'); r.writeHead(500, { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': out.length }); r.end(out); }
     });
+  };
+  const srv = C.pfx ? https.createServer({ pfx: fs.readFileSync(C.pfx), passphrase: C.password || '' }, handler) : http.createServer(handler);
+  if (perSec) srv.on('connection', sock => {   // IP 마다 초당 새 접속
+    const now = Math.floor(Date.now() / 1000); if (now !== rateSec) { rate.clear(); rateSec = now; }
+    const ip = sock.remoteAddress || '', n = (rate.get(ip) || 0) + 1; rate.set(ip, n);
+    if (n > perSec) sock.destroy();
   });
   srv.on('upgrade', (req, sock) => {
     const key = req.headers['sec-websocket-key'];
     if (!key) { sock.destroy(); return; }
+    if (maxClients && b.peers.size >= maxClients) { sock.end('HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); return; }
     const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
     sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acc}\r\n\r\n`);
     const peer = {
@@ -74,34 +102,42 @@ function serve(opt = {}) {
       close() { try { sock.end(Buffer.from([0x88, 0])); } catch (e) {} }
     };
     b.peers.add(peer); if (opt.onConnect) opt.onConnect(peer);
-    let buf = Buffer.alloc(0), frag = [];
+    let buf = Buffer.alloc(0), frag = [], fragN = 0, msgSec = 0, msgN = 0;
+    const kill = code => { try { sock.end(Buffer.from([0x88, 2, code >> 8, code & 255])); } catch (e) {} sock.destroy(); buf = Buffer.alloc(0); };
     sock.on('data', d => {
+      if (sock.destroyed) return;
       buf = Buffer.concat([buf, d]);
       for (;;) {
         if (buf.length < 2) return;
         const fin = buf[0] & 0x80, op = buf[0] & 15, masked = buf[1] & 0x80; let n = buf[1] & 127, o = 2;
         if (n === 126) { if (buf.length < 4) return; n = buf.readUInt16BE(2); o = 4; } else if (n === 127) { if (buf.length < 10) return; n = Number(buf.readBigUInt64BE(2)); o = 10; }
         const m = masked ? buf.subarray(o, o + 4) : null; o += masked ? 4 : 0;
+        if (n > maxPacket || fragN + n > maxPacket) { kill(1009); return; }   // 패킷 최대 (serverSettings.json maxPacket)
         if (buf.length < o + n) return;
         const p = Buffer.from(buf.subarray(o, o + n)); if (m) for (let i = 0; i < n; i++) p[i] ^= m[i & 3];
         buf = buf.subarray(o + n);
         if (op === 8) { peer.close(); sock.destroy(); return; }
         if (op === 9) { try { sock.write(Buffer.concat([Buffer.from([0x8A, p.length]), p])); } catch (e) {} continue; }
-        if (op === 1 || op === 2 || op === 0) { frag.push(p); if (fin) { const s = Buffer.concat(frag).toString('utf8'); frag = []; b._msg(peer, s); } }
+        if (op === 1 || op === 2 || op === 0) { frag.push(p); fragN += n; if (fin) {
+          fragN = 0;
+          if (perSec) { const now = Math.floor(Date.now() / 1000); if (now !== msgSec) { msgSec = now; msgN = 0; } if (++msgN > perSec) { kill(1008); return; } } const s = Buffer.concat(frag).toString('utf8'); frag = []; b._msg(peer, s); }
+        }
       }
     });
     sock.on('close', () => { b.peers.delete(peer); if (opt.onClose) opt.onClose(peer); });
     sock.on('error', () => {});
   });
   srv.listen(port, host);
+  if (S) console.log(`⇄ serverSettings.json — maxPacket ${maxPacket} · perSec ${perSec} · maxClients ${maxClients}${host === '127.0.0.1' ? ' · 이 PC 만 (127.0.0.1)' : ''}${C.pfx ? ' · https · wss' : ''}`);
   b.server = srv;
   return b;
 }
 // 서버 주소를 찍음 — 이 PC (127.0.0.1) 와 같은 네트워크의 다른 기기 (휴대폰 등) 가 쓸 주소
-function showUrls(port) {
-  const os = require('os'), ips = [];
+function showUrls(port, tls) {   // showUrls(b) 도 됨 (serve 가 돌려준 것 · 포트 · wss 를 앎)
+  if (port && typeof port === 'object') { tls = port.settings && port.settings.tls; port = port.port; }
+  const os = require('os'), ips = [], w = tls ? 'wss' : 'ws';
   for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) ips.push(a.address);
-  console.log(`⇄ 서버 열림 — 이 PC: ws://127.0.0.1:${port}` + (ips.length ? ' · 같은 네트워크 (휴대폰 등): ' + ips.map(ip => `ws://${ip}:${port}`).join(' · ') : ''));
+  console.log(`⇄ 서버 열림 — 이 PC: ${w}://127.0.0.1:${port}` + (ips.length ? ' · 같은 네트워크 (휴대폰 등): ' + ips.map(ip => `${w}://${ip}:${port}`).join(' · ') : ''));
   console.log('  게임에서: zer.connect("srv", "위 주소");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)');
 }
-module.exports = { serve, stdio, Bridge, showUrls };
+module.exports = { serve, stdio, Bridge, showUrls, settings };
