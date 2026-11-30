@@ -106,7 +106,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -224,6 +224,11 @@ static const wchar_t *TR[S_N][5] = {
     {L"↘ 들어가기", L"↘ Step into", L"↘ ステップイン", L"↘ 单步进入", L"↘ 逐步進入"},
     {L"↗ 나가기", L"↗ Step out", L"↗ ステップアウト", L"↗ 单步跳出", L"↗ 跳出"},
     {L"⏸ 멈춤: %ls:%d (F8 계속 · F10 다음 줄 · F11 들어가기 · Shift+F11 나가기)", L"⏸ Paused: %ls:%d (F8 continue · F10 step over · F11 step into · Shift+F11 step out)", L"⏸ 一時停止: %ls:%d (F8 続行 · F10 次の行 · F11 ステップイン · Shift+F11 ステップアウト)", L"⏸ 已暂停: %ls:%d (F8 继续 · F10 下一行 · F11 单步进入 · Shift+F11 单步跳出)", L"⏸ 已暫停: %ls:%d (F8 繼續 · F10 下一行 · F11 逐步進入 · Shift+F11 跳出)"},
+    {L"유형", L"Type", L"種類", L"类型", L"類型"},
+    {L"JawBreaker 라이브러리", L"JawBreaker library", L"JawBreaker ライブラリ", L"JawBreaker 库", L"JawBreaker 函式庫"},
+    {L"C · C++ 헤더", L"C · C++ header", L"C · C++ ヘッダー", L"C · C++ 头文件", L"C · C++ 標頭檔"},
+    {L"텍스트", L"Text", L"テキスト", L"文本", L"文字"},
+    {L"배치 파일", L"Batch file", L"バッチファイル", L"批处理文件", L"批次檔"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -239,7 +244,7 @@ static void pickLang(void) {
 /* 도구 막대 (☰ · 프로젝트 · ▶ · ✓ · ■ · ⚙) · 프로젝트 도구 창 (새 파일 · 새 폴더) · 실행 창 (지우기 · 숨기기) · 시작 창 (새 프로젝트 · 열기) */
 enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_DEBUG, B_DCONT, B_DOVER, B_DINTO, B_DOUT, B_N };   /* B_DEBUG = 🐞 · B_D* = 멈췄을 때 실행 창 머리의 계속 · 다음 줄 · 들어가기 · 나가기 */   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
-       ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_IN_EDIT = 400,
+       ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_IN_EDIT = 400, ID_IN_TYPE,
        ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY,
        ID_R_FIRST = 700,
        ID_D_FIRST = 600 };
@@ -1171,6 +1176,49 @@ static int inputBox(const wchar_t *title, const wchar_t *init, wchar_t *out) {
     inBuf = out; out[0] = 0;
     return dlgRun(d, &c, ed) == IDOK && out[0];
 }
+/* ----- 새 파일 (이름 + 유형) — 유형을 고르면 이름 칸의 확장자가 바뀜 · 확장자 없이 쓰면 고른 유형의 확장자 (웹 판 #extype 과 같은 목록) ----- */
+static const struct { const wchar_t *ext; int tr; const wchar_t *name; } FTYPE[] = {
+    {L".jb", -1, L"JawBreaker"}, {L".jbl", S_FT_LIB, NULL}, {L".c", -1, L"C"}, {L".cpp", -1, L"C++"}, {L".h", S_FT_HDR, NULL}, {L".cs", -1, L"C#"},
+    {L".js", -1, L"JavaScript"}, {L".ts", -1, L"TypeScript"}, {L".py", -1, L"Python"}, {L".json", -1, L"JSON"}, {L".txt", S_FT_TXT, NULL}, {L".md", -1, L"Markdown"}, {L".bat", S_FT_BAT, NULL}};
+#define NFTYPE ((int)(sizeof FTYPE / sizeof *FTYPE))
+static int nfType;
+static void nfSetExt(HWND d) {
+    wchar_t b[MAX_PATH]; GetDlgItemTextW(d, ID_IN_EDIT, b, MAX_PATH);
+    int k = (int)SendDlgItemMessageW(d, ID_IN_TYPE, CB_GETCURSEL, 0, 0); if (k < 0 || k >= NFTYPE) return;
+    wchar_t *dot = wcsrchr(b, L'.'); if (dot && dot != b) *dot = 0;
+    if (!b[0]) wcscpy(b, L"new");
+    if (wcslen(b) + wcslen(FTYPE[k].ext) < MAX_PATH) wcscat(b, FTYPE[k].ext);
+    SetDlgItemTextW(d, ID_IN_EDIT, b);
+    dot = wcsrchr(b, L'.'); SendDlgItemMessageW(d, ID_IN_EDIT, EM_SETSEL, 0, dot ? dot - b : -1);
+}
+static int nfCmd(HWND d, int id, int code) {
+    if (id == ID_IN_TYPE && code == CBN_SELCHANGE) { nfSetExt(d); SetFocus(GetDlgItem(d, ID_IN_EDIT)); return 0; }
+    if (id == IDOK) { GetDlgItemTextW(d, ID_IN_EDIT, inBuf, MAX_PATH); nfType = (int)SendDlgItemMessageW(d, ID_IN_TYPE, CB_GETCURSEL, 0, 0); return 1; }
+    return 0;
+}
+static HWND buildNewFile(DlgCtx *c, int def, HWND *edOut) {
+    int W = SC(440), M = SC(20), LW = SC(64);
+    HWND d = dlgNew(T(S_NEWFILE), W, SC(160), c);
+    wchar_t init[64]; _snwprintf(init, 64, L"new%ls", FTYPE[def].ext); init[63] = 0;
+    dlgLabel(d, M, SC(24), LW, SC(20), T(S_NAME), 0);
+    HWND ed = dlgEdit(d, ID_IN_EDIT, M + LW, SC(18), W - 2 * M - LW, init);
+    dlgLabel(d, M, SC(66), LW, SC(20), T(S_FTYPE), 0);
+    HWND cb = dlgCombo(d, ID_IN_TYPE, M + LW, SC(60), W - 2 * M - LW);
+    for (int i = 0; i < NFTYPE; i++) { wchar_t t[128]; _snwprintf(t, 128, L"%ls (%ls)", FTYPE[i].tr >= 0 ? T(FTYPE[i].tr) : FTYPE[i].name, FTYPE[i].ext); t[127] = 0; SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)t); }
+    SendMessageW(cb, CB_SETCURSEL, def, 0);
+    dlgButton(d, IDCANCEL, W - M - SC(88) * 2 - SC(8), SC(108), SC(88), SC(30), T(S_CANCELB), BS_J_PLAIN);
+    dlgButton(d, IDOK, W - M - SC(88), SC(108), SC(88), SC(30), T(S_OKB), BS_J_PRIMARY);
+    dlgFit(d, SC(108) + SC(30) + SC(16));
+    SendMessageW(ed, EM_SETSEL, 0, 3);
+    if (edOut) *edOut = ed;
+    return d;
+}
+static int newFileBox(int def, wchar_t *out) {
+    DlgCtx c = {0, 0, nfCmd}; HWND ed = NULL;
+    HWND d = buildNewFile(&c, def, &ed);
+    inBuf = out; out[0] = 0; nfType = def;
+    return dlgRun(d, &c, ed) == IDOK && out[0];
+}
 static int okName(const wchar_t *n) { if (!n[0] || !wcscmp(n, L".") || !wcscmp(n, L"..")) return 0; for (const wchar_t *c = n; *c; c++) if (wcschr(L"\\/:*?\"<>|", *c)) return 0; return 1; }
 
 /* ================= 탐색기 메뉴 (새 파일 · 새 폴더 · 이름 바꾸기 · 지우기) ================= */
@@ -1179,14 +1227,21 @@ static void menuDir(wchar_t *dir) { if (!MENUPATH[0]) wcscpy(dir, PROJ); else if
 static void cmdNewFile(int folder) {
     if (!PROJ[0]) return;
     wchar_t dir[MAX_PATH], name[MAX_PATH] = L"", full[MAX_PATH]; menuDir(dir);
-    if (!inputBox(T(folder ? S_NEWDIR : S_NEWFILE), folder ? L"" : L"new.jb", name)) return;
+    if (folder) { if (!inputBox(T(S_NEWDIR), L"", name)) return; }
+    else {
+        size_t dl = wcslen(dir); int inLib = dl >= 4 && !_wcsicmp(dir + dl - 4, L"\\lib");
+        if (!newFileBox(inLib ? 1 : 0, name)) return;
+        if (!wcschr(name, L'.') && nfType >= 0 && nfType < NFTYPE && wcslen(name) + wcslen(FTYPE[nfType].ext) < MAX_PATH) wcscat(name, FTYPE[nfType].ext);   /* 확장자 없이 쓰면 고른 유형 */
+    }
     if (!okName(name)) { msgf(MB_ICONWARNING, T(S_BADNAME), name); return; }
     _snwprintf(full, MAX_PATH, L"%ls\\%ls", dir, name); full[MAX_PATH - 1] = 0;
     if (fileExists(full) || dirExists(full)) { msgf(MB_ICONWARNING, T(S_EXISTS), name); return; }
     int ok;
     if (folder) ok = CreateDirectoryW(full, NULL);
     else { const char *t = ""; const wchar_t *x = wcsrchr(name, L'.');
+        char lt[300] = "";
         if (x && !_wcsicmp(x, L".jb")) t = "Use jawbreaker call jaw;\n\nrun{\n    \n}\n";
+        else if (x && !_wcsicmp(x, L".jbl")) { char b8[200]; int n8 = WideCharToMultiByte(CP_UTF8, 0, name, (int)(x - name), b8, sizeof b8 - 1, NULL, NULL); b8[n8 > 0 ? n8 : 0] = 0; _snprintf(lt, sizeof lt, "Lib id %s;\nUse jawbreaker call jaw;\n\n", b8); t = lt; }   /* 웹 판 templateFor 와 같음 */
         ok = writeFileA(full, t, (DWORD)strlen(t)); }
     if (!ok) { msgf(MB_ICONERROR, T(S_FAILFILE), full); return; }
     treeReload(); if (!folder) openFile(full, 0);
@@ -2543,7 +2598,7 @@ static void selftestNext(void) {
           wchar_t from[MAX_PATH + 2]; ZeroMemory(from, sizeof from); wcscpy(from, d1);
           SHFILEOPSTRUCTW op; ZeroMemory(&op, sizeof op); op.wFunc = FO_DELETE; op.pFrom = from; op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI; SHFileOperationW(&op);
           treeReload(); }
-        { DlgCtx c1 = {0, 0, setCmd}; shotDialog(buildSettings(&c1), L"set"); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); }
+        { DlgCtx c1 = {0, 0, setCmd}; shotDialog(buildSettings(&c1), L"set"); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); }
         { HMENU m = menuNew(); menuAdd(m, 1, L"x", L"x", NULL, 0); DestroyMenu(m); }
         logLine(L"[selftest] theme=%d ram=%d lang=%ls", CFG.mono, CFG.ram, LANGCODE[LANG]);
         _snwprintf(p, MAX_PATH + 8, L"%ls.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);

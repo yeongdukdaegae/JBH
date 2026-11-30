@@ -1,3 +1,7 @@
+0.9.0a
+Added
+· Choose the type when creating a new file (JawBreaker · library · C · C++ · header · C# · JavaScript · TypeScript · Python · JSON · text · Markdown · batch file) — both editors
+
 0.9.0
 Added
 · Error handling — a file started with jaw.deBug("file.jb") save as ("id"); no longer stops everything when it fails · id.bugOn · bugMsg · bugLine · bugFile · running · jaw.termDebug("id"); · throw("message");

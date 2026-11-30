@@ -1,3 +1,7 @@
+0.9.0a
+新增
+· 新建文件时选择类型 (JawBreaker · 库 · C · C++ · 头文件 · C# · JavaScript · TypeScript · Python · JSON · 文本 · Markdown · 批处理文件) — 两个编辑器
+
 0.9.0
 新增
 · 错误处理 — 用 jaw.deBug("文件.jb") save as ("id"); 启动的文件出错时不会让整体停止 · id.bugOn · bugMsg · bugLine · bugFile · running · jaw.termDebug("id"); · throw("消息");

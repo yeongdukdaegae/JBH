@@ -1,3 +1,7 @@
+0.9.0a
+新增
+· 新建檔案時選擇類型 (JawBreaker · 函式庫 · C · C++ · 標頭檔 · C# · JavaScript · TypeScript · Python · JSON · 文字 · Markdown · 批次檔) — 兩個編輯器
+
 0.9.0
 新增
 · 錯誤處理 — 用 jaw.deBug("檔案.jb") save as ("id"); 啟動的檔案出錯時不會讓整體停止 · id.bugOn · bugMsg · bugLine · bugFile · running · jaw.termDebug("id"); · throw("訊息");

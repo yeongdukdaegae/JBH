@@ -1,3 +1,7 @@
+0.9.0a
+추가
+· 새 파일을 만들 때 유형을 고름 (JawBreaker · 라이브러리 · C · C++ · 헤더 · C# · JavaScript · TypeScript · Python · JSON · 텍스트 · Markdown · 배치 파일) — 두 에디터
+
 0.9.0
 추가
 · 오류 처리 — jaw.deBug("파일.jb") save as ("id"); 로 띄운 파일은 오류가 나도 전체가 멈추지 않음 · id.bugOn · bugMsg · bugLine · bugFile · running · jaw.termDebug("id"); · throw("메시지");

@@ -330,6 +330,14 @@ for(const [body,want] of [['jaw.deBug("debug-bad.jb");','save as ("id") 로 이�
   ok(L.some(x=>x.includes(want)),'deBug error: '+want);
 }
 await pg.evaluate(()=>{for(const n of ['debug-bad.jb','debug-idx.jb','debug-loop.jb'])delete files[n];});
+// 새 파일의 유형 (#extype): 확장자 없이 쓰면 고른 유형 · 유형을 바꾸면 쓴 확장자도 바뀜
+{await pg.evaluate(()=>{openExplorer('newfile');});await pg.waitForTimeout(200);
+ const n=await pg.evaluate(()=>document.querySelectorAll('#extype option').length);
+ await pg.fill('#exin','nf_calc');await pg.selectOption('#extype','.cpp');await pg.click('#exok');await pg.waitForTimeout(150);
+ await pg.evaluate(()=>{openExplorer('newfile');});await pg.fill('#exin','nf_tool.js');await pg.selectOption('#extype','.py');const v=await pg.inputValue('#exin');await pg.click('#exok');await pg.waitForTimeout(150);
+ const have=await pg.evaluate(()=>['nf_calc.cpp','nf_tool.py'].every(f=>f in files));
+ ok(n===13&&v==='nf_tool.py'&&have,'new file type: '+n+' types · '+v+' · created='+have);
+ await pg.evaluate(()=>{delete files['nf_calc.cpp'];delete files['nf_tool.py'];cancelForm();closeExplorer();});}
 // 객체지향 (.jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends · dis.cloneObj) — EXE (CI) 와 같은 줄
 {const OO=['oop-hero.jb','oop-enemy.jb','oop-slime.jb','oop-boss.jb'];
  await pg.evaluate(f=>{for(const [k,v] of Object.entries(f))files[k]=v;},Object.fromEntries(OO.map(n=>[n,fs.readFileSync(ROOT+'/tests/fixtures/'+n,'utf8')])));
@@ -431,7 +439,7 @@ await pg.evaluate(()=>{for(const n of ['debug-bad.jb','debug-idx.jb','debug-loop
  ok(R.d===2,'fix: js error line found without running code: '+R.d);}
 {await pg.evaluate(()=>{openSettings();});await pg.waitForTimeout(300);
  const t=await pg.evaluate(()=>{const p=document.querySelector('pre.patch');return p?p.textContent:'';});
- ok(/^\d+\.\d+\.\d+/.test(t)&&t.includes('\n0.8.9\n')&&t.includes('deBug')&&t.includes('Zerver')&&t.includes('Store'),'patch notes at the bottom of the settings: '+t.slice(0,40));
+ ok(/^\d+\.\d+\.\d+/.test(t)&&t.includes("\n0.8.9\n")&&t.includes('deBug')&&t.includes('Zerver')&&t.includes('Store'),'patch notes at the bottom of the settings: '+t.slice(0,40));
  await pg.keyboard.press('Escape');await pg.waitForTimeout(200);}
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();
