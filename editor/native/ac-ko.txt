@@ -37,6 +37,15 @@ jawbreaker	endsWith	func	(s, t) → bit	endsWith($0)	s 가 t 로 끝나면 1
 jawbreaker	toInt	func	(s) → int	toInt($0)	문자열 → int (숫자가 아니면 0)
 jawbreaker	toFloat	func	(s) → float	toFloat($0)	문자열 → float (숫자가 아니면 0)
 jawbreaker	splitStr	func	(s, sep) → list	splitStr($0)	구분자로 나눈 list — 리스트 변수에 바로 넣을 때만
+jawbreaker	joinStr	func	(list, sep) → string	joinStr($0)	리스트 · compound 의 항목을 sep 로 이어 붙임
+jawbreaker	toJson	func	(v) → string	toJson($0)	값을 JSON 글자로 (genJson 과 같은 꼴)
+jawbreaker	fromJson	func	(s) → compound	fromJson($0)	JSON 글자 → compound ({ } → [["이름", 값], …] · 맨 바깥이 배열이 아니면 [값])
+jawbreaker	urlEncode	func	(s) → string	urlEncode($0)	주소에 넣을 수 있게 (%XX)
+jawbreaker	urlDecode	func	(s) → string	urlDecode($0)	%XX · + 를 풂 (틀린 곳은 그대로)
+jawbreaker	base64	func	(s) → string	base64($0)	UTF-8 → base64
+jawbreaker	fromBase64	func	(s) → string	fromBase64($0)	base64 → 글자 (틀리거나 글자가 아니면 "")
+jawbreaker	sha256Str	func	(s) → string	sha256Str($0)	SHA-256 (16진수 64글자)
+jawbreaker	randomToken	func	(n) → string	randomToken($0)	안전한 난수로 만든 16진수 n 글자 (1 ~ 1024)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 지금 연도 (2026 꼴)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 지금 월 (1 ~ 12)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · 오늘 날짜 (1 ~ 31)
@@ -87,6 +96,9 @@ Zerver	start	builtin	("이름")	start("$0");	Zerver · serverSettings.json 대�
 Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx · Windows EXE 만)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · 서버 지키기: 본문 · 메시지 최대 바이트 · 초당 접속 · 메시지 (0 = 기본 · 제한 없음)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · 서버: 받을 HTTP 경로를 정함 (나머지는 404 · "/api/*" = 그 아래 모두)
+Zerver	every	builtin	("이름", "타이머", ms)	every($0);	Zerver · 서버 타이머: ms 마다 receive 에 ["timer", 0, 타이머, 0, 0] (EXE 만)
+Zerver	after	builtin	("이름", "타이머", ms)	after($0);	Zerver · 서버 타이머: ms 뒤에 한 번 (EXE 만)
+Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · 서버 타이머를 멈춤
 Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · 서버: 받은 ask 에 답함
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · 서버: 받은 ask 에 오류로 답함 (그 클라이언트의 그 줄 오류)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · 서버: HTTP 요청에 그 상태로 답함 (글자 = text · 그 밖 = JSON)

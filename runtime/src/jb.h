@@ -52,7 +52,9 @@ char *fmt_float(double x);
 char *fmt_any(Value v);
 char *fmt_val(Value v, int ty);
 char *json_of(Value v);
-int json_parse(const char *s, Value *out);   /* 0 = JSON 아님 · -1 = { } 객체 */
+int json_parse(const char *s, Value *out);
+char *jb_obj_pairs(const char *s);
+char *jb_rand_token(int n);   /* 안전한 난수 16진수 n 글자 (builtins.c) */   /* JSON 의 { } → [["이름", 값], …] (없으면 NULL · peer.c) */   /* 0 = JSON 아님 · -1 = { } 객체 */
 char *kind_txt(Value v);
 Value v_data(const unsigned char *b, size_t n);
 Value v_data_own(unsigned char *b, size_t n);

@@ -66,7 +66,7 @@ static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},
 /* Zerver — 밖의 프로그램 · 서버와 주고받기 · 서버 열기 · 웹 API (예전 jaw.connect 등) */
 static const Spec ZER_FUNCS[] = {{"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"emit",3,{S_,S_,A_}},{"ask",3,{S_,S_,J_}},{"receive",1,{S_}},{"disconnect",1,{S_}},
     {"reconnect",1,{S_}},{"receiveFor",2,{S_,A_}},
-    {"host",2,{S_,I_}},{"start",1,{S_}},{"hostTls",4,{S_,I_,S_,S_}},{"limit",3,{S_,I_,I_}},{"route",2,{S_,S_}},
+    {"host",2,{S_,I_}},{"start",1,{S_}},{"hostTls",4,{S_,I_,S_,S_}},{"limit",3,{S_,I_,I_}},{"route",2,{S_,S_}},{"every",3,{S_,S_,I_}},{"after",3,{S_,S_,I_}},{"stopTimer",2,{S_,S_}},
     {"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"respond",4,{S_,I_,I_,A_}},{"emitTo",4,{S_,I_,S_,A_}},
     {"get",1,{S_}},{"request",4,{S_,S_,A_,S_}},{NULL}};
 static const Spec *spec(const Spec *t, const char *n) { for (; t->name; t++) if (!strcmp(t->name, n)) return t; return NULL; }
@@ -440,6 +440,8 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             for (int i = 0; i < e->args.n; i++) {
                 Node *a = e->args.v[i]; int t = ex(a, sc, ns);
                 if (sig[i] == 's') { if (!fit(a, t, TY_STRING)) E(a, "'%s' 의 %d번째 값은 문자열이어야 합니다 (받은 형식: %s)", e->name, i + 1, tyTxt(t, a)); }
+                else if (sig[i] == 'l') { if (!isL(t)) E(a, "'%s' 의 %d번째 값은 리스트나 compound 여야 합니다 (받은 형식: %s)", e->name, i + 1, tyTxt(t, a)); }
+                else if (sig[i] == 'a') { }
                 else if (!isNumA(a, t, 0)) E(a, "'%s' 의 %d번째 값은 숫자(번호)여야 합니다 (받은 형식: %s)", e->name, i + 1, tyTxt(t, a));
             }
             if (!strcmp(e->name, "splitStr") && !e->splitOK) E(e, "splitStr 은 리스트 변수에 바로 넣을 때만 씁니다 (예: var list call a = splitStr(s, \",\"); 또는 a = splitStr(s, \",\");)");

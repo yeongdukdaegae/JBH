@@ -31,6 +31,8 @@
 //   zer.hostTls("srv", 7443, "cert.pfx", "パスワード");   https · wss で開く (Windows · 証明書 .pfx はプロジェクトファイルかディスク) · それ以外は host と同じ
 //   zer.limit("srv", 1048576, 20);   本文 · メッセージの最大バイト (0 = 既定 16MB) · 送信元ごとの毎秒の新規接続 · 接続ごとの毎秒のメッセージ (0 = 制限なし)
 //   zer.route("srv", "GET /api/score");   受ける HTTP パス (決めると他は 404) · "/api/*" = その下すべて · 受け取ったものの名前 = この文字列 (receiveFor のキー)
+//   zer.every("srv", "tick", 1000);   1 秒ごとに receive に ["timer", 0, "tick", 0, 0] · zer.after("srv", "save", 5000); 5 秒後に 1 回 · zer.stopTimer("srv", "tick");
+//                                · 同じ名前は置き換え · 10ms 以上 · サーバーごとに 256 個 · 遅れても 1 回だけ (まとめて何回も入れない) · 分担: zer.receiveFor("srv", "timer") を使うファイル
 //
 // ── サーバー設定 serverSettings.json · サーバーデータ (モニター) ──
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}

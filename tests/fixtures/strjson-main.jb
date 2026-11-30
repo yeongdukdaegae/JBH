@@ -1,0 +1,18 @@
+Use jawbreaker call jaw;
+// 문자열 · JSON 함수 (웹 · EXE 같은 줄) — joinStr · toJson · fromJson · urlEncode · urlDecode · base64 · fromBase64 · sha256Str · randomToken
+run{
+    var list call l = ["a", 1, 2.5];
+    print("join=" + joinStr(l, "|"));
+    var compound call c = [1, "x", [2, 3]];
+    print("json=" + toJson(c));
+    var compound call j = fromJson("{\"name\": \"lee\", \"lv\": 3, \"ok\": true, \"tags\": [\"a\", \"b\"]}");
+    print("from=" + j + " name=" + j["name"] + " lv=" + j["lv"]);
+    var compound call k = fromJson("5");
+    print("one=" + k);
+    print("url=" + urlEncode("a b&c=한") + " back=" + urlDecode("a+b%%26c%%3D%%ED%%95%%9C") + " bad=" + urlDecode("%%zz%%"));
+    print("b64=" + base64("hi 한글") + " back=" + fromBase64(base64("hi 한글")) + " bad=[" + fromBase64("@@") + "]");
+    print("sha=" + sha256Str("abc"));
+    print("empty=" + sha256Str(""));
+    var string call t = randomToken(16);
+    print("tok=" + strLen(t) + " " + (t == randomToken(16)));
+}

@@ -31,6 +31,8 @@
 //   zer.hostTls("srv", 7443, "cert.pfx", "密碼");   以 https · wss 開啟 (Windows · 憑證 .pfx 來自專案檔案或磁碟) · 其他與 host 相同
 //   zer.limit("srv", 1048576, 20);   本文 · 訊息最大位元組 (0 = 預設 16MB) · 每個來源每秒新連線 · 每個連線每秒訊息 (0 = 不限)
 //   zer.route("srv", "GET /api/score");   要接收的 HTTP 路徑 (設定後其他為 404) · "/api/*" = 其下全部 · 收到內容的名稱 = 此字串 (receiveFor 的鍵)
+//   zer.every("srv", "tick", 1000);   每秒在 receive 中放入 ["timer", 0, "tick", 0, 0] · zer.after("srv", "save", 5000); 5 秒後一次 · zer.stopTimer("srv", "tick");
+//                                · 同名則替換 · 10ms 以上 · 每個伺服器 256 個 · 延遲時只放一次 (不會堆積) · 分擔: 使用 zer.receiveFor("srv", "timer") 的檔案
 //
 // ── 伺服器設定 serverSettings.json · 伺服器資料 (監控) ──
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}

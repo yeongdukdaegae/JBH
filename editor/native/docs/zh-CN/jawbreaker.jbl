@@ -162,6 +162,12 @@
 //   toInt(s) · toFloat(s)           字符串 → 数字 (不是数字则为 0)   toInt(" 42 ") → 42
 //   splitStr(s, 分隔符)              拆分成 list — 只能直接放入列表变量
 //                                   var list call a = splitStr("a,b,c", ",");   (分隔符 "" = 逐个字符)
+//   joinStr(列表, 分隔符)             把项连接成文本   joinStr(["a", 1], "|") → "a|1"
+//   toJson(值) · fromJson("…")        值 → JSON 文本 · JSON 文本 → compound ({ } → [["名称", 值], …] — 用 c["名称"] 取出 · 错误则该行出错)
+//   urlEncode(s) · urlDecode(s)       可放入网址的文本 (%XX) · 还原 (+ → 空格)
+//   base64(s) · fromBase64(s)         UTF-8 → base64 · 还原 (错误则 "")
+//   sha256Str(s)                      SHA-256 (64 个十六进制字符 · 密码不要原样保存, 与 randomToken 混合)
+//   randomToken(n)                    用安全随机数生成 n 个十六进制字符 (1 ~ 1024 · 登录令牌等)
 //   数字 → 字符串用 "" + 值   (例: "分数: " + score)
 //
 // ── 当前时间 (在表达式中 · 值 · 本机时区) ──

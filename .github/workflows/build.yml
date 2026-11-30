@@ -358,6 +358,24 @@ jobs:
           $expect = @('inner x=2', 'inner x2=12', 'outer x=1', 'k=1', 'k=11', 'k=21', 'x after loop=5 i=4', 'n=3', 'fact=3628800 sh=107 sh1=3', 'rep=ababab', 'l=[1, 4, 9, 16] avg=7.5', 'g=7', 's=ab32.55', 'wrap=-2147483648', 'div=3', 'fdiv=3', 'b=1', 'neg=-7', 'f3=1', 'c=[1, "xy", [2, 3]]', 'm=[1, 2 | 10, 4]', 'cmp 1 1 1 2 -2', 't=xxxx', 'acc=10')
           $bad = 0; foreach ($e in $expect) { if ($out -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
           if ($bad) { exit 1 }
+      - name: 문자열 · JSON 함수 · 서버 타이머 시험 (joinStr · toJson · fromJson · urlEncode · urlDecode · base64 · fromBase64 · sha256Str · randomToken — 웹 시험과 같은 줄)
+        shell: pwsh
+        run: |
+          $env:JDH_HOME = ''
+          dist\bin\jdh.exe new project StrJson; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\strjson-main.jb StrJson\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run StrJson < NUL 2>&1"; $out
+          $expect = @('join=a|1|2.5', 'json=[1,"x",[2,3]]', 'from=[["name", "lee"], ["lv", 3], ["ok", 1], ["tags", ["a", "b"]]] name=lee lv=3', 'one=[5]', 'url=a%20b%26c%3D%ED%95%9C back=a b&c=한 bad=%zz%', 'b64=aGkg7ZWc6riA back=hi 한글 bad=[]', 'sha=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', 'empty=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'tok=16 0')
+          $bad = 0; foreach ($e in $expect) { if ($out -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
+          if ($bad) { exit 1 }
+          # 서버 타이머 · 서버 데이터 값 (zer.every · after · stopTimer · stats · clients · ping)
+          dist\bin\jdh.exe new server TimerSrv jb; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\timer-main.jb TimerSrv\server.jb -Force
+          Set-Content TimerSrv\serverSettings.json '{"port": 7091, "host": "127.0.0.1"}' -Encoding utf8
+          $to = cmd /c "dist\bin\jdh.exe run TimerSrv < NUL 2>&1"; $to
+          if (-not ($to | Where-Object { "$_" -match '^ticks=[23] saves=1 after-stop=0$' })) { Write-Host '✖ 타이머 줄이 다릅니다 (tick 2~3번 · save 1번 · 멈춘 뒤 0)'; $bad++ }
+          if ($to -notcontains 'stats port=7091 clients=0 ping=-1') { Write-Host '✖ 서버 데이터 값 줄이 다릅니다'; $bad++ }
+          if ($bad) { exit 1 }
       - name: 서버 시험 (jdh new server jb · node · python → 서버 프로젝트의 server.bat 으로 띄움 → EXE 게임이 zer.connect · ask · emit · receive · replyErr)
         shell: pwsh
         run: |

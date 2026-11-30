@@ -493,6 +493,18 @@ Value ev(Node *e, Env *env) {
             extern int rt_file_exists(const char *path);
             int r = path ? rt_file_exists(path) : 0; free(path); return v_num(r);
         }
+        if (e->isStrf && !strcmp(e->name, "fromJson")) {   /* JSON 글자 → compound ({ } → 짝 · 맨 바깥이 배열이 아니면 [값]) */
+            char *t = evs(e->args.v[0], env); char *o = jb_obj_pairs(t); Value v;
+            int ok = json_parse(o ? o : t, &v) > 0; free(o);
+            if (!ok) { char sh[48]; snprintf(sh, sizeof sh, "%.40s", t); RT(e, "fromJson: JSON 이 아닙니다 (\"%s\")", sh); }
+            free(t);
+            if (v.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, v); v = l; }
+            v.u.l->comp = 1; return v;
+        }
+        if (e->isStrf && !strcmp(e->name, "randomToken")) {
+            double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1024)) RT(e, "randomToken 의 글자 수는 1 ~ 1024 입니다 (받은 값: %d)", (int)n);
+            return v_strown(jb_rand_token((int)n));
+        }
         if (e->isStrf) {
             Value a[3]; for (int i = 0; i < e->args.n; i++) a[i] = chkd(ev(e->args.v[i], env), e->args.v[i]);
             Value r = strf_call(e->name, a);

@@ -38,6 +38,7 @@ typedef struct Peer {
     const char *name; int kind;   /* 1 WebSocket · 2 자식 프로세스 · 3 서버 (zer.host) */
     char *url;   /* zer.connect 의 주소 (zer.reconnect 가 씀) */
     char **routes; int nroutes;   /* zer.route 로 정한 HTTP 경로 (있으면 맞지 않는 요청은 404) */
+    struct PTimer { char *name; long long every, next; int repeat; } *tm; int ntm;   /* 서버 타이머 (zer.every · after · stopTimer) → receive 에 ["timer", 0, 이름, 0, 0] */
     int srv, port, tls, maxClients, maxPacket, perSec; long long recvN, sentN, httpN, blockedN, t0, lastPing; int *conns; int nconns; Value *hq; int nhq; struct HPend { int req, ws; char *id; } *pend; int npend;   /* 서버: 연결 · 받은 것 · 답할 ask */
     int ws, st;                    /* st: 0 여는 중 · 1 열림 · 2 닫힘 */
     pthread_mutex_t mu; char **lines; int nlines;   /* 프로세스가 보낸 줄 (읽기 스레드가 넣음) */
@@ -109,6 +110,7 @@ static const char *jpVal(const char *p, JB_ *o) {
     jbPut(o, p, (size_t)(e - p)); return e;
 }
 static char *objPairs(const char *s) { if (!s || !strchr(s, '{')) return NULL; JB_ o = {0}; jpVal(s, &o); return o.b; }
+char *jb_obj_pairs(const char *s) { return objPairs(s); }   /* fromJson (builtins · run.c) 도 같은 규칙 */
 static int jparseP(const char *s, Value *v) { char *t = objPairs(s); int r = json_parse(t ? t : s, v); free(t); return r; }
 static int peerHandle(Peer *P, const char *line) {   /* 한 메시지 → 답 · 알림 */
     char *t = jstr(line, "t"); if (!t) return 0;
@@ -256,6 +258,12 @@ static void hostMsg(Peer *P, int ws, const char *line) {
 static void hostPump(Peer *P) {
     if (P->srv <= 0) return;
     { long long now = pmsNow(); if (now - P->lastPing >= 2000) { P->lastPing = now; for (int k = 0; k < P->nconns; k++) jdh_ws_ping(P->conns[k]); } }   /* 2초마다 핑 (zer.ping) */
+    { long long now = pmsNow();   /* 타이머: 때가 되면 받을 줄에 ["timer", 0, 이름, 0, 0] (늦어도 한 번만 · 몰아서 여러 번 넣지 않음) */
+      for (int k = 0; k < P->ntm; k++) if (now >= P->tm[k].next) {
+          hostPush(P, "timer", 0, P->tm[k].name, v_num(0), 0);
+          if (P->tm[k].repeat) { P->tm[k].next += P->tm[k].every; if (P->tm[k].next <= now) P->tm[k].next = now + P->tm[k].every; }
+          else { free(P->tm[k].name); P->tm[k--] = P->tm[--P->ntm]; }
+      } }
     for (int r; (r = jdh_srv_next(P->srv)); ) {   /* HTTP: ["http", 0, 경로, [방법, 본문, 머리], 요청번호] → zer.reply · respond · replyErr */
         char meth[24] = "", path[4096] = ""; jdh_req_info(r, 0, meth, sizeof meth); jdh_req_info(r, 1, path, sizeof path);
         if (!strcmp(meth, "OPTIONS")) { jdh_req_respond(r, 204, "Access-Control-Allow-Origin: *\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\nAccess-Control-Allow-Headers: *", "", 0); continue; }   /* 브라우저의 미리 묻기 */
@@ -433,6 +441,18 @@ int peer_stmt(Node *c, Env *env, int *st) {
         int mb = (int)evn(c->args.v[1], env), ps = (int)evn(c->args.v[2], env);
         if (mb < 0 || ps < 0) RT(c, "limit 의 값은 0 이상입니다 (0 = 기본 16MB · 제한 없음)");
         jdh_srv_limit(P->srv, mb, ps); P->maxPacket = mb; P->perSec = ps; free(nm); return 1;
+    }
+    if (!strcmp(n, "every") || !strcmp(n, "after") || !strcmp(n, "stopTimer")) {   /* zer.every("srv", "tick", 1000) · zer.after("srv", "save", 5000) · zer.stopTimer("srv", "tick") */
+        char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); char *tn = evs(c->args.v[1], env);
+        for (int k = 0; k < P->ntm; k++) if (!strcmp(P->tm[k].name, tn)) { free(P->tm[k].name); P->tm[k--] = P->tm[--P->ntm]; }   /* 같은 이름은 바꿈 */
+        if (strcmp(n, "stopTimer")) {
+            double ms = evn(c->args.v[2], env);
+            if (!(ms >= 10)) RT(c->args.v[2], "타이머 간격은 10ms 이상입니다 (받은 값: %g)", ms);
+            if (P->ntm >= 256) RT(c, "타이머는 서버마다 256개까지입니다");
+            P->tm = jb_realloc(P->tm, sizeof(*P->tm) * (P->ntm + 1));
+            P->tm[P->ntm].name = tn; tn = NULL; P->tm[P->ntm].every = (long long)ms; P->tm[P->ntm].next = pmsNow() + (long long)ms; P->tm[P->ntm].repeat = !strcmp(n, "every"); P->ntm++;
+        }
+        free(tn); free(nm); return 1;
     }
     if (!strcmp(n, "route")) {   /* zer.route("이름", "GET /api/score") — 받을 HTTP 경로 (정하면 나머지는 404) · receive 의 이름 = 이 글자 */
         char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); char *rt = evs(c->args.v[1], env);

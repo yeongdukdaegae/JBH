@@ -298,6 +298,15 @@ for(const [body,want] of [['jaw.overWriteFile("x", "main.jb");','overWriteFile �
 }
 await pg.evaluate(()=>{delete files['doc/out.txt'];});
 await pg.evaluate(()=>{delete files['lib/Probe.jbx'];});
+// 문자열 · JSON 함수 (joinStr · toJson · fromJson · urlEncode · urlDecode · base64 · fromBase64 · sha256Str · randomToken) — EXE (CI) 와 같은 줄
+L=await run(fs.readFileSync(ROOT+'/tests/fixtures/strjson-main.jb','utf8'),300);
+{const SJ=['join=a|1|2.5','json=[1,"x",[2,3]]','from=[["name", "lee"], ["lv", 3], ["ok", 1], ["tags", ["a", "b"]]] name=lee lv=3','one=[5]','url=a%20b%26c%3D%ED%95%9C back=a b&c=한 bad=%zz%','b64=aGkg7ZWc6riA back=hi 한글 bad=[]','sha=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad','empty=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855','tok=16 0'];
+ const got=L.filter(x=>SJ.some(e=>x.split('=')[0]===e.split('=')[0]));
+ ok(JSON.stringify(got)===JSON.stringify(SJ),'string · json functions: same lines as the EXE: '+got.filter((x,i)=>x!==SJ[i]).join(' | '));}
+for(const [body,want] of [['var compound call c = fromJson("{bad");','fromJson: JSON 이 아닙니다'],['var string call t = randomToken(0);','randomToken 의 글자 수는 1 ~ 1024 입니다'],['var string call t = joinStr("a", ",");',"'joinStr' 의 1번째 값은 리스트나 compound 여야 합니다"]]){
+  L=await run('Use jawbreaker call jaw;\nrun{\n    '+body+'\n}\n',300);
+  ok(L.some(x=>x.includes(want)),'string · json error: '+want);
+}
 // 다른 언어 파일 (js · Node · C · C++ · C# · Python · 배치): 이름 규칙 · 빈 틀 · 그 언어로 칠함 · 아이콘 · 게임 HTML 에는 서버 쪽 (.js · .py · .bat) 을 넣지 않음
 {const R=await pg.evaluate(()=>{
   const out={};

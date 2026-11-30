@@ -37,6 +37,15 @@ jawbreaker	endsWith	func	(s, t) → bit	endsWith($0)	s が t で終われば 1
 jawbreaker	toInt	func	(s) → int	toInt($0)	文字列 → int (数値でなければ 0)
 jawbreaker	toFloat	func	(s) → float	toFloat($0)	文字列 → float (数値でなければ 0)
 jawbreaker	splitStr	func	(s, sep) → list	splitStr($0)	区切り文字で分けた list — リスト変数に直接入れるときだけ
+jawbreaker	joinStr	func	(list, sep) → string	joinStr($0)	リスト · compound の項目を sep でつなぐ
+jawbreaker	toJson	func	(v) → string	toJson($0)	値を JSON 文字列に (genJson と同じ形)
+jawbreaker	fromJson	func	(s) → compound	fromJson($0)	JSON 文字列 → compound ({ } → [["名前", 値], …] · 外側が配列でなければ [値])
+jawbreaker	urlEncode	func	(s) → string	urlEncode($0)	アドレスに入れられるように (%XX)
+jawbreaker	urlDecode	func	(s) → string	urlDecode($0)	%XX · + を戻す (誤りはそのまま)
+jawbreaker	base64	func	(s) → string	base64($0)	UTF-8 → base64
+jawbreaker	fromBase64	func	(s) → string	fromBase64($0)	base64 → 文字列 (誤りか文字でなければ "")
+jawbreaker	sha256Str	func	(s) → string	sha256Str($0)	SHA-256 (16 進数 64 文字)
+jawbreaker	randomToken	func	(n) → string	randomToken($0)	安全な乱数で作る 16 進数 n 文字 (1 ~ 1024)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 現在の年 (2026 など)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 現在の月 (1 ~ 12)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · 今日の日 (1 ~ 31)
@@ -87,6 +96,9 @@ Zerver	start	builtin	("名前")	start("$0");	Zerver · serverSettings.json の�
 Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 安全なサーバーを開く (https · wss · 証明書 .pfx · Windows EXE のみ)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · サーバー保護: 本文 · メッセージの最大バイト · 毎秒の接続 · メッセージ (0 = 既定 · 制限なし)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · サーバー: 受ける HTTP パスを決める (他は 404 · "/api/*" = その下すべて)
+Zerver	every	builtin	("이름", "타이머", ms)	every($0);	Zerver · サーバータイマー: ms ごとに receive に ["timer", 0, タイマー, 0, 0] (EXE のみ)
+Zerver	after	builtin	("이름", "타이머", ms)	after($0);	Zerver · サーバータイマー: ms 後に 1 回 (EXE のみ)
+Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · サーバータイマーを止める
 Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · サーバー: 受け取った ask に答える
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · サーバー: 受け取った ask にエラーで答える (そのクライアントのその行がエラー)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · サーバー: HTTP 要求にそのステータスで答える (文字列 = text · それ以外 = JSON)

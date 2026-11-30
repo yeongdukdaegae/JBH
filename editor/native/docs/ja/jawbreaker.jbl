@@ -162,6 +162,12 @@
 //   toInt(s) · toFloat(s)           文字列 → 数値 (数値でなければ 0)   toInt(" 42 ") → 42
 //   splitStr(s, 区切り文字)          list に分ける — リスト変数に直接入れるときだけ
 //                                   var list call a = splitStr("a,b,c", ",");   (区切り文字 "" = 1 文字ずつ)
+//   joinStr(リスト, 区切り文字)       項目をつないだ文字列   joinStr(["a", 1], "|") → "a|1"
+//   toJson(値) · fromJson("…")        値 → JSON 文字列 · JSON 文字列 → compound ({ } → [["名前", 値], …] — c["名前"] で取り出す · 誤りならその行がエラー)
+//   urlEncode(s) · urlDecode(s)       アドレスに入れる文字列 (%XX) · 戻す (+ → 空白)
+//   base64(s) · fromBase64(s)         UTF-8 → base64 · 戻す (誤りなら "")
+//   sha256Str(s)                      SHA-256 (16 進数 64 文字 · パスワードはそのまま保存せず randomToken と混ぜる)
+//   randomToken(n)                    安全な乱数で作る 16 進数 n 文字 (1 ~ 1024 · ログイントークンなど)
 //   数値 → 文字列は "" + 値   (例: "スコア: " + score)
 //
 // ── 現在時刻 (式の中で · 値 · このコンピュータのタイムゾーン) ──

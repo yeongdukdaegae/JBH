@@ -162,6 +162,12 @@
 //   toInt(s) · toFloat(s)           string → number (0 if it isn't a number)   toInt(" 42 ") → 42
 //   splitStr(s, sep)                split into a list — only straight into a list variable
 //                                   var list call a = splitStr("a,b,c", ",");   (sep "" = one character each)
+//   joinStr(list, sep)              join the items into text   joinStr(["a", 1], "|") → "a|1"
+//   toJson(v) · fromJson("…")       value → JSON text · JSON text → compound ({ } → [["name", value], …] — read with c["name"] · error on that line if wrong)
+//   urlEncode(s) · urlDecode(s)     text for a URL (%XX) · back (+ → space)
+//   base64(s) · fromBase64(s)       UTF-8 → base64 · back ("" if wrong)
+//   sha256Str(s)                    SHA-256 (64 hex characters · do not store passwords as they are — mix with randomToken)
+//   randomToken(n)                  n hex characters from a secure random source (1 ~ 1024 · login tokens …)
 //   number → string: "" + value   (e.g. "score: " + score)
 //
 // ── Current time (in expressions · values · this computer's time zone) ──

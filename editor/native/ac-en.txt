@@ -37,6 +37,15 @@ jawbreaker	endsWith	func	(s, t) → bit	endsWith($0)	1 if s ends with t
 jawbreaker	toInt	func	(s) → int	toInt($0)	string → int (0 if not a number)
 jawbreaker	toFloat	func	(s) → float	toFloat($0)	string → float (0 if not a number)
 jawbreaker	splitStr	func	(s, sep) → list	splitStr($0)	a list split by sep — only straight into a list variable
+jawbreaker	joinStr	func	(list, sep) → string	joinStr($0)	join list · compound items with sep
+jawbreaker	toJson	func	(v) → string	toJson($0)	value → JSON text (same form as genJson)
+jawbreaker	fromJson	func	(s) → compound	fromJson($0)	JSON text → compound ({ } → [["name", value], …] · [value] if the outside is not an array)
+jawbreaker	urlEncode	func	(s) → string	urlEncode($0)	make it safe for a URL (%XX)
+jawbreaker	urlDecode	func	(s) → string	urlDecode($0)	decode %XX · + (bad parts stay)
+jawbreaker	base64	func	(s) → string	base64($0)	UTF-8 → base64
+jawbreaker	fromBase64	func	(s) → string	fromBase64($0)	base64 → text ("" if wrong or not text)
+jawbreaker	sha256Str	func	(s) → string	sha256Str($0)	SHA-256 (64 hex characters)
+jawbreaker	randomToken	func	(n) → string	randomToken($0)	n hex characters from a secure random source (1 ~ 1024)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · current year (like 2026)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · current month (1 – 12)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · day of the month (1 – 31)
@@ -87,6 +96,9 @@ Zerver	start	builtin	("name")	start("$0");	Zerver · open a server as serverSett
 Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · open a secure server (https · wss · .pfx certificate · Windows EXE only)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · protect a server: max bytes per body · message · connections · messages per second (0 = default · no limit)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · server: set the HTTP paths to accept (others 404 · "/api/*" = everything below)
+Zerver	every	builtin	("이름", "타이머", ms)	every($0);	Zerver · server timer: every ms, ["timer", 0, timer, 0, 0] in receive (EXE only)
+Zerver	after	builtin	("이름", "타이머", ms)	after($0);	Zerver · server timer: once after ms (EXE only)
+Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · stop a server timer
 Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · server: answer a received ask
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · server: answer a received ask with an error (that client's line fails)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · server: answer an HTTP request with that status (text for strings · JSON otherwise)

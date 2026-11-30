@@ -162,6 +162,12 @@
 //   toInt(s) · toFloat(s)           字串 → 數字 (不是數字則為 0)   toInt(" 42 ") → 42
 //   splitStr(s, 分隔符)              拆分成 list — 只能直接放入串列變數
 //                                   var list call a = splitStr("a,b,c", ",");   (分隔符 "" = 逐個字元)
+//   joinStr(串列, 分隔符)             把項連接成文字   joinStr(["a", 1], "|") → "a|1"
+//   toJson(值) · fromJson("…")        值 → JSON 文字 · JSON 文字 → compound ({ } → [["名稱", 值], …] — 用 c["名稱"] 取出 · 錯誤則該行出錯)
+//   urlEncode(s) · urlDecode(s)       可放入網址的文字 (%XX) · 還原 (+ → 空格)
+//   base64(s) · fromBase64(s)         UTF-8 → base64 · 還原 (錯誤則 "")
+//   sha256Str(s)                      SHA-256 (64 個十六進位字元 · 密碼不要原樣儲存, 與 randomToken 混合)
+//   randomToken(n)                    用安全亂數產生 n 個十六進位字元 (1 ~ 1024 · 登入權杖等)
 //   數字 → 字串用 "" + 值     (例: "分數: " + score)
 //
 // ── 目前時間 (在運算式中 · 值 · 本機時區) ──

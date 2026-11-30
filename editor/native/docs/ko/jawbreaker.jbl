@@ -162,6 +162,12 @@
 //   toInt(s) · toFloat(s)           문자열 → 숫자 (숫자가 아니면 0)   toInt(" 42 ") → 42
 //   splitStr(s, 구분자)              list 로 나눔 — 리스트 변수에 바로 넣을 때만
 //                                   var list call a = splitStr("a,b,c", ",");   (구분자 "" = 한 글자씩)
+//   joinStr(리스트, 구분자)           항목을 이어 붙인 글자   joinStr(["a", 1], "|") → "a|1"
+//   toJson(값) · fromJson("…")        값 → JSON 글자 · JSON 글자 → compound ({ } → [["이름", 값], …] — c["이름"] 으로 꺼냄 · 틀리면 그 줄 오류)
+//   urlEncode(s) · urlDecode(s)       주소에 넣을 글자 (%XX) · 되돌림 (+ → 빈칸)
+//   base64(s) · fromBase64(s)         UTF-8 → base64 · 되돌림 (틀리면 "")
+//   sha256Str(s)                      SHA-256 (16진수 64글자 · 비밀번호는 그대로 두지 말고 이것과 randomToken 을 섞어 저장)
+//   randomToken(n)                    안전한 난수로 만든 16진수 n 글자 (1 ~ 1024 · 로그인 토큰 등)
 //   숫자 → 문자열은 "" + 값   (예: "점수: " + score)
 //
 // ── 지금 시각 (식 안에서 · 값 · 이 컴퓨터의 시간대) ──

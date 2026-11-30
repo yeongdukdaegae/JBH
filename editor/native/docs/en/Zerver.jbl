@@ -31,6 +31,8 @@
 //   zer.hostTls("srv", 7443, "cert.pfx", "password");   open over https · wss (Windows · the .pfx certificate from project files or disk) · otherwise like host
 //   zer.limit("srv", 1048576, 20);   max bytes per body · message (0 = default 16MB) · new connections per second per sender · messages per second per connection (0 = no limit)
 //   zer.route("srv", "GET /api/score");   HTTP paths to accept (others get 404 once set) · "/api/*" = everything below · the name of what you receive = this text (key for receiveFor)
+//   zer.every("srv", "tick", 1000);   ["timer", 0, "tick", 0, 0] in receive every second · zer.after("srv", "save", 5000); once after 5 s · zer.stopTimer("srv", "tick");
+//                                · the same name replaces · 10 ms or more · 256 per server · if late, only once (no burst) · split work: a file that uses zer.receiveFor("srv", "timer")
 //
 // ── Server settings serverSettings.json · server data (monitor) ──
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}

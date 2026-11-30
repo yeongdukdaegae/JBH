@@ -1,10 +1,12 @@
 /* 수학 · 문자열 함수 (편집기의 MATH · STRF) · 키 이름 · ease · 기준점 · 파일 종류 */
+#define _CRT_RAND_S   /* rand_s (안전한 난수 · Windows) */
 #include "jb.h"
 #include <math.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <ctype.h>
+#include <stdint.h>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -41,7 +43,10 @@ double math_call(const char *n, double *x) {
 static const struct { const char *n; const char *a; int r; } STRF[] = {
     {"strLen","s",TY_INT},{"subStr","sii",TY_STRING},{"charAt","si",TY_STRING},{"findStr","ss",TY_INT},{"replaceStr","sss",TY_STRING},
     {"upperStr","s",TY_STRING},{"lowerStr","s",TY_STRING},{"trimStr","s",TY_STRING},{"startsWith","ss",TY_BIT},{"endsWith","ss",TY_BIT},
-    {"toInt","s",TY_INT},{"toFloat","s",TY_FLOAT},{"splitStr","ss",TY_LIST},{NULL,NULL,0}};
+    {"toInt","s",TY_INT},{"toFloat","s",TY_FLOAT},{"splitStr","ss",TY_LIST},
+    /* 서버 · 데이터용 (편집기의 STRF 와 같은 규칙) · 13 ~ */
+    {"joinStr","ls",TY_STRING},{"toJson","a",TY_STRING},{"fromJson","s",TY_COMPOUND},{"urlEncode","s",TY_STRING},{"urlDecode","s",TY_STRING},
+    {"base64","s",TY_STRING},{"fromBase64","s",TY_STRING},{"sha256Str","s",TY_STRING},{"randomToken","i",TY_STRING},{NULL,NULL,0}};
 static int si(const char *n) { for (int i = 0; STRF[i].n; i++) if (!strcmp(STRF[i].n, n)) return i; return -1; }
 int strf_n(const char *n, const char **sig, int *rty) { int i = si(n); if (i < 0) return -1; *sig = STRF[i].a; *rty = STRF[i].r; return (int)strlen(STRF[i].a); }
 /* JS 문자열은 UTF-16 — Array.from 은 코드 포인트. 글자 = 코드 포인트 */
@@ -67,6 +72,87 @@ static double strnum(const char *s) {   /* JS Number(trim(s)) — 숫자가 아�
         if (!isfinite(v)) v = 0;
     }
     free(t); return v;
+}
+static int utf8ok(const unsigned char *b, size_t n) {   /* 올바른 UTF-8 · 0 바이트 없음 (웹의 TextDecoder fatal 과 같게) */
+    for (size_t i = 0; i < n;) {
+        unsigned c = b[i]; if (!c) return 0;
+        int k = c < 0x80 ? 0 : (c & 0xE0) == 0xC0 ? 1 : (c & 0xF0) == 0xE0 ? 2 : (c & 0xF8) == 0xF0 ? 3 : -1;
+        if (k < 0 || i + k >= n + (k == 0)) { if (k) return 0; }
+        if (k == 1 && c < 0xC2) return 0;
+        unsigned cp = k == 0 ? c : k == 1 ? c & 31 : k == 2 ? c & 15 : c & 7;
+        for (int j = 1; j <= k; j++) { if (i + j >= n || (b[i + j] & 0xC0) != 0x80) return 0; cp = cp << 6 | (b[i + j] & 63); }
+        if ((k == 2 && (cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF))) || (k == 3 && (cp < 0x10000 || cp > 0x10FFFF))) return 0;
+        i += k + 1;
+    }
+    return 1;
+}
+static char *urlEnc(const char *s) {   /* encodeURIComponent 와 같음 */
+    size_t L = strlen(s); char *o = jb_alloc(L * 3 + 1), *w = o;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if (isalnum(*p) || strchr("-_.!~*'()", *p)) *w++ = (char)*p; else w += sprintf(w, "%%%02X", *p);
+    }
+    *w = 0; return o;
+}
+static char *urlDec(const char *s) {   /* + → 빈칸 · %XX · 틀린 % 는 그대로 · 결과가 UTF-8 이 아니면 원래 글자 */
+    size_t L = strlen(s); char *o = jb_alloc(L + 1); size_t n = 0;
+    for (size_t i = 0; i < L; i++) {
+        if (s[i] == '+') { o[n++] = ' '; continue; }
+        if (s[i] == '%' && isxdigit((unsigned char)s[i + 1]) && isxdigit((unsigned char)s[i + 2])) { char h[3] = {s[i + 1], s[i + 2], 0}; o[n++] = (char)strtol(h, NULL, 16); i += 2; continue; }
+        o[n++] = s[i];
+    }
+    o[n] = 0; if (!utf8ok((unsigned char *)o, n)) { free(o); return jb_strdup(s); }
+    return o;
+}
+static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+static char *b64enc(const unsigned char *b, size_t n) {
+    char *o = jb_alloc((n + 2) / 3 * 4 + 1), *w = o;
+    for (size_t i = 0; i < n; i += 3) {
+        unsigned v = b[i] << 16 | (i + 1 < n ? b[i + 1] << 8 : 0) | (i + 2 < n ? b[i + 2] : 0);
+        *w++ = B64[v >> 18 & 63]; *w++ = B64[v >> 12 & 63]; *w++ = i + 1 < n ? B64[v >> 6 & 63] : '='; *w++ = i + 2 < n ? B64[v & 63] : '=';
+    }
+    *w = 0; return o;
+}
+static char *b64dec(const char *s) {   /* 틀리거나 글자가 아니면 "" (웹의 fromB64 와 같게) */
+    size_t L = strlen(s); char *t = jb_alloc(L + 1); size_t m = 0;
+    for (size_t i = 0; i < L; i++) if (s[i] != '\r' && s[i] != '\n' && s[i] != ' ') t[m++] = s[i];
+    t[m] = 0;
+    size_t pad = 0; while (pad < m && pad < 2 && t[m - 1 - pad] == '=') pad++;
+    for (size_t i = 0; i < m - pad; i++) if (!strchr(B64, t[i]) || !t[i]) { free(t); return jb_strdup(""); }
+    for (size_t i = m - pad; i < m; i++) if (t[i] != '=') { free(t); return jb_strdup(""); }
+    if (m % 4 == 1) { free(t); return jb_strdup(""); }
+    unsigned char *o = jb_alloc(m / 4 * 3 + 4); size_t n = 0; unsigned acc = 0; int bits = 0;
+    for (size_t i = 0; i < m - pad; i++) { acc = acc << 6 | (unsigned)(strchr(B64, t[i]) - B64); bits += 6; if (bits >= 8) { bits -= 8; o[n++] = (unsigned char)(acc >> bits & 255); } }
+    free(t); o[n] = 0;
+    if (!utf8ok(o, n)) { free(o); return jb_strdup(""); }
+    return (char *)o;
+}
+static char *sha256hex(const unsigned char *m, size_t L) {
+    static const uint32_t K[64] = {0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2};
+    uint32_t H[8] = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
+    size_t n = ((L + 9 + 63) / 64) * 64; unsigned char *b = calloc(n, 1); memcpy(b, m, L); b[L] = 0x80;
+    uint64_t bitsL = (uint64_t)L * 8; for (int i = 0; i < 8; i++) b[n - 1 - i] = (unsigned char)(bitsL >> (8 * i));
+    #define ROR(x, k) (((x) >> (k)) | ((x) << (32 - (k))))
+    for (size_t o = 0; o < n; o += 64) {
+        uint32_t w[64];
+        for (int i = 0; i < 16; i++) w[i] = (uint32_t)b[o + i * 4] << 24 | b[o + i * 4 + 1] << 16 | b[o + i * 4 + 2] << 8 | b[o + i * 4 + 3];
+        for (int i = 16; i < 64; i++) { uint32_t s0 = ROR(w[i - 15], 7) ^ ROR(w[i - 15], 18) ^ (w[i - 15] >> 3), s1 = ROR(w[i - 2], 17) ^ ROR(w[i - 2], 19) ^ (w[i - 2] >> 10); w[i] = w[i - 16] + s0 + w[i - 7] + s1; }
+        uint32_t a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+        for (int i = 0; i < 64; i++) { uint32_t t1 = h + (ROR(e, 6) ^ ROR(e, 11) ^ ROR(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i], t2 = (ROR(a, 2) ^ ROR(a, 13) ^ ROR(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c)); h = g; g = f; f = e; e = d + t1; d = c; c = bb; bb = a; a = t1 + t2; }
+        H[0] += a; H[1] += bb; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+    }
+    #undef ROR
+    free(b); char *out = jb_alloc(65); for (int i = 0; i < 8; i++) sprintf(out + i * 8, "%08x", H[i]); return out;
+}
+/* 안전한 난수 (Windows rand_s · 그 밖 /dev/urandom) → 16진수 n 글자 · n 은 run.c 가 1 ~ 1024 로 검사 */
+char *jb_rand_token(int n) {
+    int nb = (n + 1) / 2; unsigned char *b = jb_alloc((size_t)nb + 1); int ok = 0;
+#ifdef _WIN32
+    ok = 1; for (int i = 0; i < nb; i += 4) { unsigned v = 0; if (rand_s(&v)) { ok = 0; break; } for (int k = 0; k < 4 && i + k < nb; k++) b[i + k] = (unsigned char)(v >> (8 * k)); }
+#else
+    FILE *f = fopen("/dev/urandom", "rb"); if (f) { ok = fread(b, 1, (size_t)nb, f) == (size_t)nb; fclose(f); }
+#endif
+    if (!ok) for (int i = 0; i < nb; i++) b[i] = (unsigned char)(rand() & 255);
+    char *o = jb_alloc((size_t)nb * 2 + 1); for (int i = 0; i < nb; i++) sprintf(o + i * 2, "%02x", b[i]); o[n] = 0; free(b); return o;
 }
 static int32_t toi32(double x) { if (!isfinite(x)) return 0; double t = fmod(trunc(x), 4294967296.0); if (t < 0) t += 4294967296.0; return (int32_t)(uint32_t)t; }
 Value strf_call(const char *n, Value *a) {
@@ -97,6 +183,22 @@ Value strf_call(const char *n, Value *a) {
         else { size_t ls = strlen(sep); const char *p = s0; for (;;) { const char *q = strstr(p, sep); if (!q) { list_push(l.u.l, v_str(p)); break; } list_push(l.u.l, v_strown(jb_strndup(p, q - p))); p = q + ls; } }
         return l;
     }
+    case 13: {   /* joinStr(리스트, sep) */
+        Value L = a[0]; size_t cap = 64, len = 0; char *r = jb_alloc(cap); r[0] = 0; const char *sep = a[1].k == V_STR ? a[1].u.s : "";
+        if (L.k == V_LIST) for (int i = 0; i < L.u.l->n; i++) {
+            char *t = fmt_any(L.u.l->items[i]); size_t need = len + strlen(t) + strlen(sep) + 1;
+            if (need > cap) { cap = need * 2; r = jb_realloc(r, cap); }
+            if (i) { strcpy(r + len, sep); len += strlen(sep); }
+            strcpy(r + len, t); len += strlen(t); free(t);
+        }
+        return v_strown(r);
+    }
+    case 14: return v_strown(json_of(a[0]));
+    case 16: return v_strown(urlEnc(s0));
+    case 17: return v_strown(urlDec(s0));
+    case 18: return v_strown(b64enc((const unsigned char *)s0, strlen(s0)));
+    case 19: return v_strown(b64dec(s0));
+    case 20: return v_strown(sha256hex((const unsigned char *)s0, strlen(s0)));
     }
     return v_num(0);
 }

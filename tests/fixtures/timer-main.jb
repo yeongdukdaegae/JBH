@@ -1,0 +1,20 @@
+Use jawbreaker call jaw;
+Use Zerver call zer;
+// 서버 타이머 (EXE · CI): zer.every · zer.after · zer.stopTimer → receive 에 ["timer", 0, 이름, 0, 0] · serverSettings.json 은 CI 가 씀 (포트 7091 · 이 PC 만)
+run{
+    zer.start("srv");
+    zer.every("srv", "tick", 300);
+    zer.after("srv", "save", 1000);
+    var int call n = 0;
+    var int call saves = 0;
+    loop [saves < 1]{
+        var compound call m = [];
+        zer.receive("srv") as ("m");
+        if [m[1] == "timer"]{ if [m[3] == "tick"]{ n = n + 1; } if [m[3] == "save"]{ saves = saves + 1; zer.stopTimer("srv", "tick"); } }
+    }
+    jaw.wait(700);
+    print("ticks=" + n + " saves=" + saves + " after-stop=" + zer.peerMsgs("srv"));
+    var compound call s = zer.stats("srv");
+    print("stats port=" + s["port"] + " clients=" + zer.clients("srv") + " ping=" + zer.ping("srv"));
+    jaw.terminate();
+}
