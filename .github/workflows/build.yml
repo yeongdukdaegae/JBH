@@ -374,7 +374,16 @@ jobs:
           # 서버 EXE = 콘솔 판 (PE 의 Subsystem 3) · node 서버는 EXE 로 만들지 않음
           dist\bin\jdh.exe build exe HostSrv -o HostSrv.exe; if ($LASTEXITCODE) { Write-Host '✖ 서버 EXE 를 만들지 못했습니다'; $bad++ }
           else { $pe = [IO.File]::ReadAllBytes("$PWD\HostSrv.exe"); $o = [BitConverter]::ToInt32($pe, 60); $sub = [BitConverter]::ToUInt16($pe, $o + 92); Write-Host "server exe subsystem: $sub"; if ($sub -ne 3) { Write-Host '✖ 서버 EXE 가 콘솔 판이 아닙니다'; $bad++ } }
-          dist\bin\jdh.exe new server NodeSrv node > $null; dist\bin\jdh.exe build exe NodeSrv -o NodeSrv.exe; if (-not $LASTEXITCODE) { Write-Host '✖ node 서버를 EXE 로 만들었습니다'; $bad++ }
+          # node 서버 EXE (상호 운용): EXE 가 프로젝트를 NodeSrv_data/ 에 풀고 node 로 돌림 · EXE 옆 serverSettings.json 이 먼저 (포트 7071)
+          dist\bin\jdh.exe new server NodeSrv node > $null; dist\bin\jdh.exe build exe NodeSrv -o NodeSrv.exe; if ($LASTEXITCODE) { Write-Host '✖ node 서버 EXE 를 만들지 못했습니다'; $bad++ }
+          else {
+            Set-Content serverSettings.json '{"port": 7071, "host": "127.0.0.1"}' -Encoding utf8
+            $np = Start-Process .\NodeSrv.exe -RedirectStandardOutput nodesrv.txt -RedirectStandardError nodesrv-err.txt -PassThru -WindowStyle Hidden
+            for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7071); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
+            $nh = curl.exe -s "http://127.0.0.1:7071/api/hello?name=exe"; Write-Host "node exe http: $nh"; Get-Content nodesrv.txt -Encoding utf8 | Select-Object -First 3
+            if ($nh -notmatch '"hello": ?"exe"') { Write-Host '✖ node 서버 EXE 가 답하지 않습니다'; Get-Content nodesrv-err.txt; $bad++ }
+            & taskkill /PID $np.Id /T /F > $null 2>&1; Remove-Item serverSettings.json
+          }
           $sp = Start-Process cmd -ArgumentList '/c', 'server.bat' -WorkingDirectory HostSrv -RedirectStandardOutput host-srv.txt -RedirectStandardError host-srv-err.txt -PassThru -WindowStyle Hidden
           for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7020); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
           $h = curl.exe -s -d b "http://127.0.0.1:7020/api/x?y=1"; Write-Host "http: $h"

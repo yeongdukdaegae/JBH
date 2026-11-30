@@ -889,7 +889,9 @@ static char *cstrLit(const char *s) {   /* C 문자열 상수 (따옴표 포함)
 /* 프로젝트 파일을 실행 파일 끝에 붙임: "JBPK" u32 개수 · (u32 경로 길이 · 경로 · u32 크기 · 내용)… · u64 시작 위치 · "JBPAYLD1" */
 typedef struct { char **path; int n; } PList;
 /* 게임에 넣지 않는 파일: 같은 프로젝트의 서버 쪽 (server.js · server.py · 도우미 · .bat) — 게임 (EXE · HTML · APK) 은 JB 만 돌림 */
+static int KEEP_SRV;   /* node · python 서버 EXE: 서버 쪽 파일도 넣음 (실행기가 풀어서 node · python 으로 돌림) */
 static int srvSide(const char *n) {
+    if (KEEP_SRV) return endsWith(n, ".bat") || endsWith(n, ".cmd") || endsWith(n, ".pyc");
     static const char *X[] = {".js", ".mjs", ".cjs", ".ts", ".py", ".pyc", ".bat", ".cmd", NULL};
     for (int i = 0; X[i]; i++) if (endsWith(n, X[i])) return 1;
     return 0;
@@ -2700,7 +2702,7 @@ int main(int argc, char **argv) {
         {   /* 서버 프로젝트 (server.bat): jb 면 콘솔 창 + (dis 를 쓰면) 모니터 창 · node · python 은 EXE 로 만들 수 없음 */
             const char *pd = projDir(pj); char *sb = fmtdup("%s/server.bat", pd); int srv = isFile(sb); free(sb);
             const char *nj = nonJbMain(pd, NULL);
-            if (nj) die("%s 은(는) node · python 서버라 EXE 로 만들 수 없습니다 — server.bat 으로 띄우십시오 (JB 서버는 EXE 가 됨)", nj);
+            if (nj) { KEEP_SRV = 1; srv = 1; printf("  %s 서버 — 콘솔 EXE 가 프로젝트 파일을 <이름>_data/ 에 풀고 그 PC 의 %s 로 돌립니다 (상호 운용 · %s 가 깔려 있어야 함)\n", endsWith(nj, ".py") ? "Python" : "Node.js", endsWith(nj, ".py") ? "python" : "node", endsWith(nj, ".py") ? "Python" : "Node.js"); }
             if (srv) printf("  서버 프로젝트 — 콘솔 창이 있는 EXE 로 만듭니다 (serverSettings.json 은 EXE 옆의 것을 먼저 읽음)\n");
             return cmdBuildExe(pj, out, srv, NULL);
         }

@@ -253,6 +253,51 @@ static void readJbs(const char *pickMain) {
     P.main = proj_file(m)->path;
 }
 
+/* node · python 서버 EXE (jdh build exe 가 서버 프로젝트를 묶은 것): project.jbs 의 main 이 .js · .py 면
+ *   프로젝트 파일을 <EXE 이름>_data/ 에 풀고 (그 폴더에 서버가 만든 다른 파일은 그대로) · EXE 옆 serverSettings.json 이 있으면 그것을 덮어 · 그 폴더에서 node · python 으로 돌림 (이 콘솔 창 그대로)
+ *   돌려줌: 종료 코드 · JB 서버 (게임) 면 -1 */
+static void mkParents(const char *path) { char *d = jb_strdup(path); for (char *q = d + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(d, 0755); *q = '/'; } free(d); }
+static int runOtherServer(const char *exeDir) {
+    const char *jbs = NULL; for (int i = 0; i < P.nfiles; i++) if (endsWith(P.files[i].path, ".jbs") && !strchr(P.files[i].path, '/')) jbs = P.files[i].text;
+    if (!jbs) return -1;
+    const char *m = strstr(jbs, "\nmain"); if (!m) return -1;
+    m = strchr(m, '='); if (!m) return -1; m++; while (*m == ' ' || *m == '\t') m++;
+    size_t ml = strcspn(m, "\r\n"); while (ml && (m[ml - 1] == ' ' || m[ml - 1] == '\t')) ml--;
+    char *mainf = jb_strndup(m, ml);
+    int py = endsWith(mainf, ".py"), js = endsWith(mainf, ".js") || endsWith(mainf, ".mjs") || endsWith(mainf, ".cjs");
+    if (!py && !js) { free(mainf); return -1; }
+    for (int i = 0; i < P.nfiles; i++) {
+        char *fp = jb_fmt("%s/%s", P.root, P.files[i].path); mkParents(fp);
+        FILE *f = fopen(fp, "wb"); if (f) { fwrite(P.files[i].text, 1, P.files[i].len, f); fclose(f); } free(fp);
+    }
+    { char *src = jb_fmt("%s/serverSettings.json", exeDir); size_t L; char *t = readAll(src, &L);   /* EXE 옆 설정이 먼저 */
+      if (t) { char *dst = jb_fmt("%s/serverSettings.json", P.root); FILE *f = fopen(dst, "wb"); if (f) { fwrite(t, 1, L, f); fclose(f); } free(dst); free(t); } free(src); }
+    if (chdir(P.root)) { fprintf(stderr, "폴더를 열 수 없습니다: %s\n", P.root); return 1; }
+#ifdef _WIN32
+    #define HAVE(x) (system("where " x " >nul 2>nul") == 0)
+    const char *tool = js ? (HAVE("node") ? "node" : NULL) : HAVE("py") ? "py -3" : HAVE("python") ? "python" : NULL;
+#else
+    #define HAVE(x) (system("command -v " x " >/dev/null 2>&1") == 0)
+    const char *tool = js ? (HAVE("node") ? "node" : NULL) : HAVE("python3") ? "python3" : HAVE("python") ? "python" : NULL;
+#endif
+    #undef HAVE
+    if (!tool) {
+        fprintf(stderr, "%s 이(가) 없습니다 — 이 서버 EXE 는 그 PC 의 %s 로 돕니다 (%s 에서 설치하십시오)\n", js ? "Node.js" : "Python", js ? "Node.js" : "Python", js ? "https://nodejs.org" : "https://www.python.org");
+#ifdef _WIN32
+        system("pause");
+#endif
+        return 1;
+    }
+    char *cmd = jb_fmt("%s \"%s\"", tool, mainf);
+    printf("▶ %s %s  (%s)\n", tool, mainf, P.root); fflush(stdout);
+    int r = system(cmd);
+#ifndef _WIN32
+    if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
+#else
+    if (r) { printf("\n서버가 끝났습니다 (종료 코드 %d). 아무 키나 누르면 창을 닫습니다.\n", r); fflush(stdout); system("pause >nul"); }
+#endif
+    free(cmd); free(mainf); return r;
+}
 static void usage(const char *a0) {
     fprintf(stderr,
         "Jawbreaker (C 판)\n"
@@ -309,6 +354,7 @@ int main(int argc, char **argv) {
         char *base = sl ? sl + 1 : exe; size_t bl = strlen(base); if (bl > 4 && (!strcmp(base + bl - 4, ".exe") || !strcmp(base + bl - 4, ".EXE"))) bl -= 4;
         P.root = jb_fmt("%s/%.*s_data", dir, (int)bl, base);
         mkdir(P.root, 0755);
+        { int r = runOtherServer(dir); if (r >= 0) return r; }   /* node · python 서버 EXE */
         overlay(P.root, "");
         qsort(P.files, P.nfiles, sizeof(SrcFile), cmpFile);
         readJbs(mainOpt);

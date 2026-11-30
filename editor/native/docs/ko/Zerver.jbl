@@ -12,7 +12,8 @@
 // ── 서버 (server.bat) — HTML · APK · EXE 게임이 zer.connect 로 접속 ──
 //   만들기: 새 프로젝트 → 「새 서버」 (JawBreaker · Node.js · Python) · 명령은 jdh new server 이름 [jb | node | python] (있는 프로젝트 폴더면 그 프로젝트를 서버로 지정)
 //           서버 프로젝트 = main 이 server.jb · server.js · server.py · server.bat 으로 돎 (run.bat 없음 · 두 번 누르거나 Dev. 의 ▶ · 주소가 창에 나옴 · Ctrl+C 로 끝) · 게임은 다른 프로젝트 (「새 프로그램」)
-//           jb 서버는 jdh build exe 로 EXE 하나로도 (콘솔 창 + dis 를 쓰면 모니터 창 · serverSettings.json 은 EXE 옆 파일이 먼저) · node · python 은 server.bat 만
+//           서버 EXE: jdh build exe 로 서버 프로젝트를 EXE 하나로 (server.bat 처럼 콘솔 창 · dis 를 쓰면 모니터 창 · serverSettings.json 은 EXE 옆 파일이 먼저)
+//             node · python 서버도 됨 — EXE 가 프로젝트를 <이름>_data/ 에 풀고 그 PC 의 node · python 으로 돌림 (상호 운용 · 깔려 있어야 함)
 //   jb 서버 (EXE 실행기 · 웹 · HTML · APK 에서는 열 수 없음):
 //   zer.host("srv", 7000);                     서버를 엶 (모든 주소 · 같은 네트워크의 휴대폰도 · 처음이면 방화벽이 물을 수 있음)
 //   zer.receive("srv") as ("m");               다음 것을 기다림 → m = [종류, 연결번호, 이름, 값, 요청번호]
