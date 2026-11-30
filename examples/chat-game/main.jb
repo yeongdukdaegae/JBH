@@ -1,0 +1,43 @@
+Use jawbreaker call jaw;
+Use Zerver call zer;
+Use DisPlayer call dis;
+// 채팅 · 점수판 게임 예제 (클라이언트) — run.bat 을 두 번 누르거나 ▶ · HTML · APK 로 내보내도 같은 코드
+//   먼저 서버를 켜 둡니다: examples/chat-server-jb (또는 -node · -python) 의 server.bat
+//   다른 기기에서 접속하면 아래 주소를 서버 창에 나온 주소 (ws://192.168.…:7000) 로 바꿉니다
+//   하는 일: 들어가서 인사 → 3초마다 점수를 보냄 → 받은 대화를 화면에 (최근 8줄) → 10초마다 점수판을 물어봄
+run{
+    dis.setDisplay();
+    dis.setDisplayColor("#1e1f22");
+    dis.setupObject();
+    dis.setText([0, 300], "채팅 · 점수판 예제", "title", 28, false, "#ffd166");
+    dis.setText([0, 40], "서버에 접속하는 중…", "log", 20, false, "#e9e6f5");
+    dis.setText([0, -260], "", "top", 18, false, "#4de2b4");
+    zer.connect("srv", "ws://127.0.0.1:7000");
+    var int call wait = 0;
+    loop [zer.peerOn("srv") == 0] and [wait < 300]{ dis.waitF(1); wait = wait + 1; }   // 연결될 때까지 (5초까지 · connect 는 기다리지 않음)
+    if [zer.peerOn("srv") == 0]{ obj.log.Text = "서버에 접속하지 못했습니다 — 서버 (server.bat) 를 먼저 켜십시오"; loop [1 == 1]{ dis.waitF(60); } }
+    var string call me = "player-" + randomToken(4);
+    zer.emit("srv", "join", me);
+    zer.emit("srv", "chat", "안녕하세요!");
+    var list call lines = [];
+    var int call tick = 0;
+    loop [1 == 1]{
+        loop [zer.peerMsgs("srv") > 0]{   // 쌓인 알림을 모두 꺼냄 (기다리지 않게 먼저 개수를 봄)
+            var compound call e = [];
+            zer.receive("srv") as ("e");
+            if [e[1] == "chat"]{ lines.add(e[2]); }
+            if [e[1] == "history"]{ var compound call h = e[2]; var int call i = 1; loop [i <= h.length]{ lines.add(h[i]); i = i + 1; } }
+            loop [lines.length > 8]{ lines.remove(1); }
+            obj.log.Text = joinStr(lines, "\n");
+        }
+        if [tick % 180 == 0]{ zer.emit("srv", "score", floor(random(0, 1000))); }          // 약 3초마다 (60fps)
+        if [tick % 600 == 0]{                                                              // 약 10초마다
+            var compound call t = [];
+            zer.ask("srv", "top", []) as ("t");
+            obj.top.Text = "점수판: " + t;
+        }
+        if [zer.peerOn("srv") == 0] and [tick > 120]{ obj.log.Text = "서버와 연결이 끊어졌습니다 — 다시 접속합니다"; zer.reconnect("srv"); zer.emit("srv", "join", me); }
+        tick = tick + 1;
+        dis.waitF(1);
+    }
+}

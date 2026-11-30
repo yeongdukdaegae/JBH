@@ -19,6 +19,14 @@ static const struct { const char *n; int a; const char *r; } MATH[] = {
     {"sinRad",1,"float"},{"cosRad",1,"float"},{"tanRad",1,"float"},{"asinRad",1,"float"},{"acosRad",1,"float"},{"atanRad",1,"float"},{"atan2Rad",2,"float"},
     {"sqrt",1,"float"},{"pow",2,"float"},{"ln",1,"float"},{"log10",1,"float"},{"abs",1,"same"},{"floor",1,"int"},{"ceil",1,"int"},{"round",1,"int"},
     {"min",2,"num"},{"max",2,"num"},{"random",2,"float"},{"pi",0,"float"},{NULL,0,NULL}};
+/* random(a, b) 의 [0, 1) — xorshift64* · 씨는 처음 쓸 때 안전한 난수 (jb_rand_token) 로 (예전: time(NULL) + rand() — 같은 초에 켠 프로그램이 같은 수열 · Windows 는 32768 가지뿐) */
+char *jb_rand_token(int n);
+static double jb_rand01(void) {
+    static unsigned long long st;
+    if (!st) { char *t = jb_rand_token(16); st = strtoull(t, NULL, 16) ^ 0x9E3779B97F4A7C15ULL; free(t); if (!st) st = 88172645463325252ULL; }
+    st ^= st >> 12; st ^= st << 25; st ^= st >> 27;
+    return (double)((st * 2685821657736338717ULL) >> 11) / 9007199254740992.0;
+}
 static int mi(const char *n) { for (int i = 0; MATH[i].n; i++) if (!strcmp(MATH[i].n, n)) return i; return -1; }
 int math_n(const char *n) { int i = mi(n); return i < 0 ? -1 : MATH[i].a; }
 const char *math_r(const char *n) { int i = mi(n); return i < 0 ? "float" : MATH[i].r; }
@@ -33,7 +41,7 @@ double math_call(const char *n, double *x) {
     case 18: return fabs(x[0]); case 19: return floor(x[0]); case 20: return ceil(x[0]); case 21: return js_round(x[0]);
     case 22: return isnan(x[0]) || isnan(x[1]) ? NAN : x[0] < x[1] ? x[0] : x[1];
     case 23: return isnan(x[0]) || isnan(x[1]) ? NAN : x[0] > x[1] ? x[0] : x[1];
-    case 24: return x[0] + (x[1] - x[0]) * ((double)rand() / ((double)RAND_MAX + 1.0));
+    case 24: return x[0] + (x[1] - x[0]) * jb_rand01();
     case 25: return M_PI;
     }
     return 0;

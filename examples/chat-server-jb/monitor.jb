@@ -1,0 +1,19 @@
+Use jawbreaker call jaw;
+Use Zerver call zer;
+Use DisPlayer call dis;
+// 서버 모니터 — server.jb 가 jaw.setup("monitor.jb"); 로 띄움 · 0.5초마다 서버 데이터 값을 읽어 dis 글자로
+run{
+    dis.setDisplay();
+    dis.setDisplayColor("#1e1f22");
+    dis.setupObject();
+    dis.setText([0, 160], "JawBreaker 서버 모니터", "title", 30, false, "#ffd166");
+    dis.setText([0, 0], "준비 중", "info", 24, false, "#e9e6f5");
+    dis.setText([0, -170], "", "who", 18, false, "#4de2b4");
+    loop [1 == 1]{
+        var compound call s = zer.stats("srv");
+        var compound call cs = zer.conns("srv");
+        obj.info.Text = "포트 " + s["port"] + "   접속 " + s["clients"] + " / " + s["maxClients"] + "\n평균 핑 " + s["ping"] + " ms\n받음 " + s["received"] + "   보냄 " + s["sent"] + "   HTTP " + s["http"] + "\n막음 " + s["blocked"] + "   켜진 지 " + floor(s["uptime"]) + " 초";
+        obj.who.Text = "접속 [연결번호, 보낸 곳, 핑]: " + cs;
+        jaw.wait(500);
+    }
+}

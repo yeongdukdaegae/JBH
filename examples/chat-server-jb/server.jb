@@ -1,0 +1,58 @@
+Use jawbreaker call jaw;
+Use Zerver call zer;
+Use Store call db;
+Use top call tp;
+// 채팅 · 점수판 서버 예제 (JB) — server.bat 을 두 번 누르거나 JawBreaker Dev. 의 ▶
+//   설정: serverSettings.json (포트 7000 · 같은 네트워크도 · 패킷 64KB · 초당 30 · 동시 50명)
+//   게임: examples/chat-game (zer.connect("srv", "ws://127.0.0.1:7000"); — 다른 기기면 서버 창에 나온 주소)
+//   받는 알림: "join" (이름) · "chat" (글) · "score" (점수)   보내는 알림: "chat" (모두에게) · "history" (들어온 사람에게 최근 대화)
+//   함수: zer.ask("srv", "top", []) → 점수판 [["이름", 점수], …]
+//   HTTP: http://127.0.0.1:7000/api/top → 점수판 JSON (브라우저로 열어 보기)
+//   저장: Store 의 "scores" (이름 → 최고 점수) · "chat" (대화) — 서버를 껐다 켜도 남음 (data/*.json)
+//   모니터: monitor.jb 가 dis 로 접속 수 · 핑 · 주고받은 수를 그림 (jaw.setup 으로 같이 돎)
+run{
+    zer.start("srv");
+    zer.route("srv", "GET /api/top");
+    zer.every("srv", "save", 30000);   // 30초마다 상태를 기록
+    db.clear("online");                // 지금 들어와 있는 사람 (연결번호 → 이름) · 켤 때마다 비움
+    jaw.setup("monitor.jb");
+    loop [1 == 1]{
+        var compound call m = [];
+        zer.receive("srv") as ("m");
+        var string call who = "";
+        db.get("online", "" + m[2]) as ("who");
+        if [m[1] == "close"]{
+            if [who != ""]{ zer.emit("srv", "chat", "[서버] " + who + " 님이 나갔습니다"); }
+            db.remove("online", "" + m[2]);
+        }
+        if [m[1] == "ev"]{
+            if [m[3] == "join"]{
+                db.set("online", "" + m[2], m[4]);
+                var compound call recent = [];
+                db.items("chat") as ("recent");
+                zer.emitTo("srv", m[2], "history", recent);
+                zer.emit("srv", "chat", "[서버] " + m[4] + " 님이 들어왔습니다");
+            }
+            else if [m[3] == "chat"]{
+                var string call line = who + ": " + m[4];
+                db.append("chat", line);
+                if [db.length("chat") > 200]{ db.clear("chat"); db.append("chat", "[서버] 대화가 200줄을 넘어 비웠습니다"); }
+                zer.emit("srv", "chat", line);
+            }
+            else if [m[3] == "score"]{
+                var int call best = 0;
+                db.get("scores", who) as ("best");
+                if [m[4] > best]{
+                    db.set("scores", who, m[4]);
+                    zer.emit("srv", "chat", "[서버] " + who + " 님의 새 최고 점수: " + m[4]);
+                }
+            }
+        }
+        if [m[1] == "call"]{
+            if [m[3] == "top"]{ zer.reply("srv", m[5], tp.best(5)); }
+            else { zer.replyErr("srv", m[5], "모르는 함수: " + m[3]); }
+        }
+        if [m[1] == "http"]{ zer.reply("srv", m[5], tp.best(10)); }
+        if [m[1] == "timer"]{ print("[상태] 접속 " + zer.clients("srv") + " · 평균 핑 " + zer.ping("srv") + "ms · 점수 " + db.count("scores") + "명 · 대화 " + db.length("chat") + "줄"); }
+    }
+}

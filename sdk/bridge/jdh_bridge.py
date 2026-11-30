@@ -17,6 +17,7 @@ import base64, hashlib, json, os, socket, struct, sys, threading, time
 class Bridge:
     def __init__(self):
         self.fns, self.evs, self.peers, self._lock, self.routes = {}, {}, set(), threading.Lock(), {}
+        self.on_close = None
 
     def expose(self, name, fn): self.fns[name] = fn; return self
     # HTTP: b.http('/api/score', lambda req: 값) — req = {'method', 'path', 'query', 'body', 'headers'} · str 은 text · 그 밖은 JSON · '*' = 나머지 모두 (serve 에서만)
@@ -203,6 +204,9 @@ def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, us
                     s, frag = frag.decode('utf-8', 'replace'), b''; b._msg(peer, s)
         finally:
             b.peers.discard(peer); sock.close()
+            if b.on_close:   # 끊긴 접속 (b.on_close = lambda peer: … · Node 의 onClose 와 같음)
+                try: b.on_close(peer)
+                except Exception as e: print(e, file=sys.stderr)
 
     def run():
         while True:

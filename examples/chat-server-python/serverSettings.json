@@ -1,0 +1,9 @@
+{
+  "port": 7000,
+  "host": "0.0.0.0",
+  "maxPacket": 65536,
+  "perSec": 30,
+  "maxClients": 50,
+  "pfx": "",
+  "password": ""
+}

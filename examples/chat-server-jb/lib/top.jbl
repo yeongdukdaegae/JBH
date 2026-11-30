@@ -1,0 +1,28 @@
+Lib id top;
+Use jawbreaker call jaw;
+Use Store call db;
+// 점수판 — Store 의 "scores" (이름 → 최고 점수) 에서 높은 차례로 n 명 → [["이름", 점수], …]
+func compound best(int n){
+    var compound call names = [];
+    db.keys("scores") as ("names");
+    var compound call out = [];
+    var compound call used = [];
+    var int call k = 0;
+    loop [k < n] and [k < names.length]{
+        var string call pick = "";
+        var int call hi = -1;
+        var int call i = 1;
+        loop [i <= names.length]{
+            var string call nm = names[i];
+            var int call sc = 0;
+            db.get("scores", nm) as ("sc");
+            if [sc > hi] and [used.find(nm) == 0]{ hi = sc; pick = nm; }
+            i = i + 1;
+        }
+        used.add(pick);
+        var compound call row = [pick, hi];
+        out.add(row);
+        k = k + 1;
+    }
+    return(out);
+}
