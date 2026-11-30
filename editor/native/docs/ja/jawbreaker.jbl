@@ -172,28 +172,7 @@
 //   読むたびに新しい値 · 文字列の中でも: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //
-// ── 外部プログラム (バックエンド) とのやり取り — JS · Python · C# など ──
-//   jaw.connect("p", "ws://127.0.0.1:7000");   別に起動したバックエンドに接続 (Web · EXE · 待たない)
-//   jaw.spawn("p", "node", ["back.js"]);       プログラムを起動し標準入出力で接続 (EXE のみ)
-//   jaw.ask("p", "score", [3, 4]) as ("v");    バックエンドの関数を呼び、答えを v に (10 秒まで待つ)
-//   jaw.emit("p", "hit", [10, 20]);            通知を送る · jaw.receive("p") as ("e"); 次の通知を待つ → e = [名前, 値]
-//   jaw.disconnect("p");   式: jaw.peerOn("p") (接続中 1) · jaw.peerMsgs("p") (たまった通知の数)
-//   バックエンド側のヘルパー: JDH インストールフォルダの sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
-//
-// ── サーバー (server.bat) — HTML · APK · EXE ゲームが jaw.connect で接続 ──
-//   作成: jdh new server 名前 [jb | node | python]   → server.bat をダブルクリックで起動 (アドレスが表示される · Ctrl+C で終了)
-//   jb サーバー (EXE 実行環境 · Web · HTML · APK では開けない):
-//   jaw.host("srv", 7000);                     サーバーを開く (すべてのアドレス · 同じネットワークのスマホも · 初回はファイアウォールが尋ねることがある)
-//   jaw.receive("srv") as ("m");               次のものを待つ → m = [種類, 接続番号, 名前, 値, 要求番号]
-//                                · 種類: "open" (名前 = 送信元) · "close" · "ev" (通知 · 値) · "call" (関数 · 値 = [引数] · 要求番号)
-//   jaw.reply("srv", m[5], 値);   jaw.replyErr("srv", m[5], "メッセージ");   ask に答える (エラーならそのクライアントのその行がエラー)
-//   jaw.emit("srv", "通知", 値);  全員に · jaw.emitTo("srv", 接続番号, "通知", 値);  1 人に · jaw.disconnect("srv"); 閉じる
-//   ゲーム (クライアント): jaw.connect("srv", "ws://192.168.0.5:7000"); あとは上の ask · emit · receive のまま
-//   · APK は jaw.connect があればインターネット権限 · ws:// 許可を入れる · https で開いたページは ws:// に接続できない (wss:// が必要)
-//   HTTP: ブラウザ · curl の要求も受ける → m = ["http", 0, パス, [メソッド, 本文, ヘッダー], 要求番号] · jaw.reply = 200 · jaw.respond("srv", m[5], 404, "なし");
-//   分担: jaw.setup("chat.jb"); で起動したファイルで jaw.receiveFor("srv", "chat") as ("m");  そのキーだけ (種類 · 関数 · 通知 · HTTP パス · [キー, …])
-//   jaw.reconnect("srv");   同じアドレスに再接続 (切れた後 · disconnect の後も) · クライアントも jaw.receiveFor("srv", "通知") でその通知だけ
-//   サーバーが送った { } → [["名前", 値], …] — c["名前"] で取り出し c["名前"] = 値; で変更 (なければ追加) · compound のみ
+// ── ネットワーク · サーバー · Web API → Zerver.jbl (Use Zerver call zer;)
 //
 // ── C · C++ 下位言語 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;

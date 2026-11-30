@@ -1,12 +1,13 @@
 Use jawbreaker call jaw;
+Use Zerver call zer;
 // host-main.jb 가 jaw.setup 으로 같이 띄우는 파일 — ask (call) 만 받아 답함 (jaw.receiveFor)
 run{
     loop [1 == 1]{
         var compound call m = [];
-        jaw.receiveFor("srv", "call") as ("m");
-        if [m[3] == "add"]{ jaw.reply("srv", m[5], m[4][1] + m[4][2]); }
-        else if [m[3] == "greet"]{ jaw.reply("srv", m[5], "hi " + m[4][1]); }
-        else if [m[3] == "me"]{ var compound call r = [["name", "lee"], ["lv", 3]]; jaw.reply("srv", m[5], r); }
-        else { jaw.replyErr("srv", m[5], "모르는 함수: " + m[3]); }
+        zer.receiveFor("srv", "call") as ("m");
+        if [m[3] == "add"]{ zer.reply("srv", m[5], m[4][1] + m[4][2]); }
+        else if [m[3] == "greet"]{ zer.reply("srv", m[5], "hi " + m[4][1]); }
+        else if [m[3] == "me"]{ var compound call r = [["name", "lee"], ["lv", 3]]; zer.reply("srv", m[5], r); }
+        else { zer.replyErr("srv", m[5], "모르는 함수: " + m[3]); }
     }
 }

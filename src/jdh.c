@@ -220,7 +220,7 @@ static char *ptProto(const PTy *t, char *b, size_t n) {
 static const char *VT[] = { "int", "float", "string", "bit", "compound", NULL };
 static const char *ctyOf(const char *t);
 static const char *PERMS[] = { "draw", "objects.read", "objects.write", "files.read", "network", "server", NULL };
-static const char *BUILTIN[] = { "jawbreaker", "DisPlayer", "colliders", "Canvas", "Magellan", "soundMaster", "SeongBin", NULL };
+static const char *BUILTIN[] = { "jawbreaker", "Zerver", "DisPlayer", "colliders", "Canvas", "Magellan", "soundMaster", "SeongBin", NULL };
 static const char *HOSTKEYS[] = { "values", NULL };
 /* 이름 규칙: 영문 · 숫자 · _ (첫 글자는 숫자 아님) · UTF-8 글자(한글 등)도 허용 */
 static int okName(const char *s) {
@@ -705,41 +705,50 @@ static int cmdNewProject(const char *name) {
     printf("✔ 프로젝트를 만들었습니다: %s/\n    run.bat  두 번 누르면 main 을 실행 (서버도 이 창에서 · 끝내려면 Ctrl+C)\n", name);
     return 0;
 }
-/* jdh new server <이름> [jb|node|python] — server.bat 을 두 번 누르면 서버가 돎 · 클라이언트 (HTML · APK · EXE 게임) 는 jaw.connect 로 접속
- *   jb = 이 언어로 (jaw.host · EXE 실행기 = jdh run) · node · python = sdk/bridge 의 도우미 (같은 규약) */
+/* jdh new server <이름> [jb|node|python] — server.bat 을 두 번 누르면 서버가 돎 · 클라이언트 (HTML · APK · EXE 게임) 는 zer.connect 로 접속
+ *   jb = 이 언어로 (zer.host · EXE 실행기 = jdh run) · node · python = sdk/bridge 의 도우미 (같은 규약) */
 static const char *TPL_SRV_JB =
 "Use jawbreaker call jaw;\n"
+"Use Zerver call zer;\n"
+"Use zerkit call zk;\n"
+"Use ServerKit call sk;\n"
 "// 서버 — server.bat 을 두 번 누르면 이 파일이 돕니다 (jdh run · 창 없이 이 콘솔에서 · 끝내려면 Ctrl+C)\n"
-"// 클라이언트 (HTML · APK · EXE 게임) 는 같은 코드로 접속합니다 — 주소는 서버를 켜면 이 창에 나옵니다:\n"
-"//   jaw.connect(\"srv\", \"ws://192.168.0.5:7000\");          (같은 PC 면 ws://127.0.0.1:7000)\n"
-"//   var int call n = 0;  jaw.ask(\"srv\", \"add\", [3, 4]) as (\"n\");     → 7\n"
-"//   jaw.emit(\"srv\", \"chat\", \"안녕\");   var compound call e = [];  jaw.receive(\"srv\") as (\"e\");   → [\"chat\", \"안녕\"]\n"
+"//   설정: server-config.json (포트 · 보안 인증서 · 지키기) — lib/zerkit.jbl 이 읽음 (zk.start)\n"
+"//   게임 파일: www/ 를 http://주소:8080/ 으로 내놓음 (lib/ServerKit.jbx · C) — 내보낸 HTML 게임을 www/index.html 로 두면 휴대폰 브라우저로 바로\n"
+"// 게임 (HTML · APK · EXE) 은 같은 코드로 접속합니다 — 주소는 서버를 켜면 이 창에 나옵니다:\n"
+"//   Use Zerver call zer;   zer.connect(\"srv\", \"ws://192.168.0.5:7000\");          (같은 PC 면 ws://127.0.0.1:7000)\n"
+"//   var int call n = 0;  zer.ask(\"srv\", \"add\", [3, 4]) as (\"n\");     → 7\n"
+"//   zer.emit(\"srv\", \"chat\", \"안녕\");   var compound call e = [];  zer.receive(\"srv\") as (\"e\");   → [\"chat\", \"안녕\"]\n"
 "// 받은 것 m = [종류, 연결번호, 이름, 값, 요청번호]  · 종류: \"open\" (이름 = 보낸 곳) · \"close\" · \"ev\" (알림) · \"call\" (값 = [인자])\n"
-"//   · \"http\" (브라우저 · curl 의 HTTP 요청 · 이름 = 경로 · 값 = [방법, 본문, 머리]) → jaw.reply (200) · jaw.respond(\"srv\", 요청번호, 상태, 값)\n"
-"// 일을 파일마다 나누기 (같이 돎): jaw.setup(\"chat.jb\");  그 파일에서는 jaw.receiveFor(\"srv\", \"chat\") as (\"m\");  (키 = 종류 · 함수 · 알림 이름 · HTTP 경로 · [키, …])\n"
-"// 서버가 { } 를 보내면 [[\"이름\", 값], …] 으로 받고 c[\"이름\"] 으로 꺼냄 · 끊기면 클라이언트는 jaw.reconnect(\"srv\");\n"
+"//   · \"http\" (브라우저 · curl · 이름 = zer.route 로 정한 경로 · 값 = [방법, 본문, 머리, 경로]) → zk.ok · zk.okData · zk.notFound · zer.respond\n"
+"// 일을 파일마다 나누기 (같이 돎): jaw.setup(\"chat.jb\");  그 파일에서는 zer.receiveFor(\"srv\", \"chat\") as (\"m\");  (키 = 종류 · 함수 · 알림 이름 · HTTP 경로)\n"
+"// 서버가 { } 를 보내면 [[\"이름\", 값], …] 으로 받고 c[\"이름\"] 으로 꺼냄 · 끊기면 클라이언트는 zer.reconnect(\"srv\");\n"
 "run{\n"
-"    jaw.host(\"srv\", 7000);\n"
+"    zk.start(\"srv\");\n"
+"    sk.serve(8080, \"www\");\n"
+"    zer.route(\"srv\", \"GET /api/hello\");   // HTTP 는 이 경로만 (나머지는 404) · http://주소:7000/api/hello?name=lee\n"
 "    loop [1 == 1]{\n"
 "        var compound call m = [];\n"
-"        jaw.receive(\"srv\") as (\"m\");\n"
-"        if [m[1] == \"open\"]{ print(\"접속: \" + m[3]); }\n"
-"        if [m[1] == \"close\"]{ print(\"끊김: \" + m[2]); }\n"
+"        zer.receive(\"srv\") as (\"m\");\n"
+"        if [m[1] == \"open\"]{ zk.log(\"접속: \" + m[3]); }\n"
+"        if [m[1] == \"close\"]{ zk.log(\"끊김: \" + m[2]); }\n"
+"        if [m[1] == \"http\"]{ zk.ok(\"srv\", m[5], \"hello \" + zk.query(m, \"name\")); }\n"
 "        if [m[1] == \"call\"]{\n"
-"            if [m[3] == \"add\"]{ jaw.reply(\"srv\", m[5], m[4][1] + m[4][2]); }\n""            else if [m[3] == \"stats\"]{ var compound call r = [m[4][1] + m[4][2] + m[4][3], m[4][3]]; jaw.reply(\"srv\", m[5], r); }   // [3, 4, 5] → [12, 5] (합 · 마지막 값)\n"
-"            else { jaw.replyErr(\"srv\", m[5], \"모르는 함수: \" + m[3]); }\n"
+"            if [m[3] == \"add\"]{ zer.reply(\"srv\", m[5], m[4][1] + m[4][2]); }\n"
+"            else if [m[3] == \"upper\"]{ zer.reply(\"srv\", m[5], upperStr(m[4][1])); }                     // [\"abc\"] → \"ABC\"\n"
+"            else if [m[3] == \"me\"]{ var compound call r = [[\"name\", \"lee\"], [\"lv\", 3]]; zer.reply(\"srv\", m[5], r); }   // 게임에서 r[\"name\"]\n"
+"            else { zer.replyErr(\"srv\", m[5], \"모르는 함수: \" + m[3]); }\n"
 "        }\n"
-"        if [m[1] == \"http\"]{ var compound call r = [[\"path\", m[3]], [\"method\", m[4][1]]]; jaw.reply(\"srv\", m[5], r); }   // http://주소:7000/아무거나 → JSON\n"
 "        if [m[1] == \"ev\"]{\n"
-"            if [m[3] == \"move\"]{ var compound call p = [m[4][1] * 2, m[4][2] * 2]; jaw.emitTo(\"srv\", m[2], \"moved\", p); }   // 보낸 게임에만\n"
-"            else { jaw.emit(\"srv\", m[3], m[4]); }   // 그 밖의 알림은 모두에게 (채팅처럼)\n"
+"            if [m[3] == \"move\"]{ var compound call p = [m[4][1] * 2, m[4][2] * 2]; zer.emitTo(\"srv\", m[2], \"moved\", p); }   // 보낸 게임에만\n"
+"            else { zer.emit(\"srv\", m[3], m[4]); }   // 그 밖의 알림은 모두에게 (채팅처럼)\n"
 "        }\n"
 "    }\n"
 "}\n";
 static const char *TPL_SRV_JS =
 "// 서버 — server.bat 을 두 번 누르면 node 로 이 파일이 돕니다 (Node 18+ · 끝내려면 Ctrl+C)\n"
 "// 게임 (HTML · APK · EXE) 은 같은 코드로 접속합니다 — 주소는 서버를 켜면 이 창에 나옵니다:\n"
-"//   jaw.connect(\"srv\", \"ws://192.168.0.5:7000\");\n"
+"//   zer.connect(\"srv\", \"ws://192.168.0.5:7000\");\n"
 "// 값: 게임의 int · float → 숫자 · string → 문자열 · list · compound → 배열 · bit → 1/0\n"
 "//     돌려줄 때 true/false → 1/0 · null → 0 · { } (객체) → [[\"이름\", 값], …] (게임에서 c[\"이름\"]) · 예외 → 게임의 그 줄 오류\n"
 "const jdh = require('./jdh_bridge');\n"
@@ -747,13 +756,13 @@ static const char *TPL_SRV_JS =
 "const b = jdh.serve({ port: PORT, host: '0.0.0.0' });   // 0.0.0.0 = 같은 네트워크의 휴대폰 등도 받음 (이 PC 만이면 '127.0.0.1')\n"
 "jdh.showUrls(PORT);\n"
 "\n"
-"// ① 게임의 jaw.ask(\"srv\", \"함수\", [인자…]) as (\"v\") — return 한 값이 v 에 들어감 (async 도 됨)\n"
-"b.expose('add', (a, c) => a + c);                                         // jaw.ask(\"srv\", \"add\", [3, 4]) → 7\n"
+"// ① 게임의 zer.ask(\"srv\", \"함수\", [인자…]) as (\"v\") — return 한 값이 v 에 들어감 (async 도 됨)\n"
+"b.expose('add', (a, c) => a + c);                                         // zer.ask(\"srv\", \"add\", [3, 4]) → 7\n"
 "b.expose('upper', s => String(s).toUpperCase());                           // [\"abc\"] → \"ABC\"\n"
 "b.expose('stats', (...a) => { const n = a.slice(0, -1), t = n.reduce((x, y) => x + y, 0); return [t, Math.max(...n), +(t / n.length).toFixed(2)]; });   // [3, 4, 5] → [12, 5, 4] (마지막 인자는 늘 peer = 보낸 게임)\n"
 "// b.expose('page', async url => (await (await fetch(url)).text()).slice(0, 200));   // 인터넷에서 가져와 바꿔 주기\n"
 "\n"
-"// ② 게임의 jaw.emit(\"srv\", \"알림\", 값) — 보낸 게임에만 send(이름, 값, peer) · 모두에게 send(이름, 값) → 게임의 jaw.receive\n"
+"// ② 게임의 zer.emit(\"srv\", \"알림\", 값) — 보낸 게임에만 send(이름, 값, peer) · 모두에게 send(이름, 값) → 게임의 zer.receive\n"
 "b.on('move', ([x, y], peer) => b.send('moved', [x * 2, y * 2], peer));    // [10, 20] → 보낸 게임에 [\"moved\", [20, 40]]\n"
 "b.on('chat', v => b.send('chat', '[알림] ' + v));                         // 모두에게\n"
 "\n"
@@ -762,7 +771,7 @@ static const char *TPL_SRV_JS =
 static const char *TPL_SRV_PY =
 "# 서버 — server.bat 을 두 번 누르면 python 으로 이 파일이 돕니다 (Python 3.8+ · 끝내려면 Ctrl+C)\n"
 "# 게임 (HTML · APK · EXE) 은 같은 코드로 접속합니다 — 주소는 서버를 켜면 이 창에 나옵니다:\n"
-"#   jaw.connect(\"srv\", \"ws://192.168.0.5:7000\");\n"
+"#   zer.connect(\"srv\", \"ws://192.168.0.5:7000\");\n"
 "# 값: 게임의 int · float → 숫자 · string → str · list · compound → list · bit → 1/0\n"
 "#     돌려줄 때 True/False → 1/0 · None → 0 · dict → [[\"이름\", 값], …] (게임에서 c[\"이름\"]) · 예외 → 게임의 그 줄 오류\n"
 "import jdh_bridge as jdh\n"
@@ -770,13 +779,13 @@ static const char *TPL_SRV_PY =
 "b = jdh.serve(port=PORT, host='0.0.0.0')   # 0.0.0.0 = 같은 네트워크의 휴대폰 등도 받음 (이 PC 만이면 '127.0.0.1')\n"
 "jdh.show_urls(PORT)\n"
 "\n"
-"# ① 게임의 jaw.ask(\"srv\", \"함수\", [인자…]) as (\"v\") — return 한 값이 v 에 들어감\n"
-"b.expose('add', lambda a, c: a + c)                       # jaw.ask(\"srv\", \"add\", [3, 4]) → 7\n"
+"# ① 게임의 zer.ask(\"srv\", \"함수\", [인자…]) as (\"v\") — return 한 값이 v 에 들어감\n"
+"b.expose('add', lambda a, c: a + c)                       # zer.ask(\"srv\", \"add\", [3, 4]) → 7\n"
 "b.expose('upper', lambda s: str(s).upper())               # [\"abc\"] → \"ABC\"\n"
 "def stats(*n): return [sum(n), max(n), round(sum(n) / len(n), 2)]\n"
 "b.expose('stats', stats)                                  # [3, 4, 5] → [12, 5, 4]\n"
 "\n"
-"# ② 게임의 jaw.emit(\"srv\", \"알림\", 값) — 보낸 게임에만 send(이름, 값, peer) · 모두에게 send(이름, 값) → 게임의 jaw.receive\n"
+"# ② 게임의 zer.emit(\"srv\", \"알림\", 값) — 보낸 게임에만 send(이름, 값, peer) · 모두에게 send(이름, 값) → 게임의 zer.receive\n"
 "def on_move(v, peer):                                     # [10, 20] → 보낸 게임에 [\"moved\", [20, 40]]\n"
 "    x, y = v\n"
 "    b.send('moved', [x * 2, y * 2], peer)\n"
@@ -805,6 +814,19 @@ static int cmdNewServer(const char *name, const char *kind) {
         t = fmtdup("// Jawbreaker 프로젝트 파일 — 이 파일이 있는 폴더가 프로젝트 최상위입니다.\njbs 1\nname = %s\nmain = server.jb\n", baseName(name));
         p = fmtdup("%s/project.jbs", name); writeAll(p, t, strlen(t)); free(p); free(t);
         p = fmtdup("%s/server.jb", name); writeAll(p, TPL_SRV_JB, strlen(TPL_SRV_JB)); free(p);
+        /* 기본 서버 세팅: lib/zerkit.jbl (설정 · 기록 · HTTP 도우미) · lib/ServerKit.jbx (게임 파일을 웹으로 · C) · server-config.json · www/ */
+        char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
+        const char *kit[][2] = {{"libs/zerkit.jbl", "lib/zerkit.jbl"}, {"libs/ServerKit.jbx", "lib/ServerKit.jbx"}};
+        for (int q = 0; q < 2; q++) {
+            char *src = fmtdup("%s/%s", sdk, kit[q][0]); size_t n; unsigned char *b = readAll(src, &n);
+            if (!b) die("기본 서버 세팅 파일이 없습니다: %s — JDH 를 다시 설치해 주세요", src);
+            p = fmtdup("%s/%s", name, kit[q][1]); writeAll(p, b, n); free(p); free(b); free(src);
+        }
+        t = "[[\"port\", 7000], [\"pfx\", \"\"], [\"password\", \"\"], [\"maxBytes\", 0], [\"perSec\", 0]]\n";
+        p = fmtdup("%s/server-config.json", name); writeAll(p, t, strlen(t)); free(p);
+        p = fmtdup("%s/www", name); mkdirs(p); free(p);
+        t = "<!doctype html><meta charset=\"utf-8\"><title>JawBreaker</title><h1>JawBreaker 서버</h1><p>내보낸 HTML 게임을 이 자리 (www/index.html) 에 두면 같은 네트워크의 휴대폰 · PC 브라우저로 바로 엽니다.</p>\n";
+        p = fmtdup("%s/www/index.html", name); writeAll(p, t, strlen(t)); free(p);
     } else {
         int js = !strcmp(kind, "node"); const char *bf = js ? "jdh_bridge.js" : "jdh_bridge.py";
         char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
@@ -814,7 +836,7 @@ static int cmdNewServer(const char *name, const char *kind) {
         p = fmtdup("%s/%s", name, js ? "server.js" : "server.py"); writeAll(p, js ? TPL_SRV_JS : TPL_SRV_PY, strlen(js ? TPL_SRV_JS : TPL_SRV_PY)); free(p);
     }
     t = srvBat(kind); p = fmtdup("%s/server.bat", name); writeAll(p, t, strlen(t)); free(p); free(t);
-    printf("✔ 서버를 만들었습니다 (%s): %s/\n    server.bat  두 번 누르면 서버가 돎 (주소가 창에 나옴 · 끝내려면 Ctrl+C)\n    클라이언트 (HTML · APK · EXE 게임): jaw.connect(\"srv\", \"ws://주소:7000\");\n", kind, name);
+    printf("✔ 서버를 만들었습니다 (%s): %s/\n    server.bat  두 번 누르면 서버가 돎 (주소가 창에 나옴 · 끝내려면 Ctrl+C)\n    클라이언트 (HTML · APK · EXE 게임): zer.connect(\"srv\", \"ws://주소:7000\");\n", kind, name);
     return 0;
 }
 static int cmdLibCheck(const char *dir, Lib **out) {
@@ -1932,7 +1954,7 @@ static Bb axml(AxEl *root) {
     free(data.b); free(pool.b); free(rm.b); free(body.b);
     return out;
 }
-/* 코드 (.jb · .jbl) 가 jaw.connect 를 쓰는지 — 별칭.connect( 꼴을 찾음 (주석까지 보므로 넉넉하게) · 웹 판 apkNet 과 같음 */
+/* 코드 (.jb · .jbl) 가 zer.connect 를 쓰는지 — 별칭.connect( 꼴을 찾음 (주석까지 보므로 넉넉하게) · 웹 판 apkNet 과 같음 */
 static int codeConnects(const char *pd) {
     PList pl = { NULL, 0 }; projScan(pd, "", &pl); int r = 0;
     for (int i = 0; i < pl.n && !r; i++) {
@@ -2201,7 +2223,7 @@ static int cmdBuildApk(const char *projArg, ApkOpt *o) {
         if (iconN < 8 || memcmp(icon, "\x89PNG", 4)) die("아이콘은 PNG 그림만 씁니다: %s", o->icon);
     }
     int nf, net, grant; Sb html = gameHtml(pd, o->lang, o->ram, &nf, &net, &grant);
-    if (!net && codeConnects(pd)) net = 1;   /* jaw.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */
+    if (!net && codeConnects(pd)) net = 1;   /* zer.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */
     Bb man = apkManifest(pkg, (uint32_t)vc, vn, label, orient, net);
     size_t dn, an, in; unsigned char *dex = unb64(tdex, &dn), *arsc = unb64(tarsc, &an), *dicon = unb64(ticon, &in);
     ZEnt e[5] = { {"AndroidManifest.xml", man.b, man.n}, {"classes.dex", dex, dn}, {"resources.arsc", arsc, an},
@@ -2476,7 +2498,7 @@ static void usage(void) {
          "\n"
          "  jdh version                      버전\n"
          "  jdh new project <이름>           빈 프로젝트 폴더 만들기\n"
-         "  jdh new server <이름> [jb|node|python]  서버 폴더 (server.bat 을 두 번 누르면 돎 · 게임은 jaw.connect 로 접속)\n"
+         "  jdh new server <이름> [jb|node|python]  서버 폴더 (server.bat 을 두 번 누르면 돎 · 게임은 zer.connect 로 접속)\n"
          "  jdh new lib <id>                 라이브러리 틀 만들기\n"
          "  jdh lib check [폴더]             선언과 C 구현이 맞는지 검사 (컴파일해 봄)\n"
          "  jdh lib build [폴더] [-o 파일]   라이브러리 폴더를 .jbx 하나로 굽기\n"

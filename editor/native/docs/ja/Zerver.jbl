@@ -1,0 +1,37 @@
+// Zerver — ネットワーク · サーバー · Web API の組み込みライブラリ (読み取り専用リファレンス)
+//   Use Zerver call zer;   (以前の jaw.connect · jaw.host … はすべて zer. に移りました)
+//
+// ── 外部プログラム (バックエンド) とのやり取り — JS · Python · C# など ──
+//   zer.connect("p", "ws://127.0.0.1:7000");   別に起動したバックエンドに接続 (Web · EXE · 待たない)
+//   zer.spawn("p", "node", ["back.js"]);       プログラムを起動し標準入出力で接続 (EXE のみ)
+//   zer.ask("p", "score", [3, 4]) as ("v");    バックエンドの関数を呼び、答えを v に (10 秒まで待つ)
+//   zer.emit("p", "hit", [10, 20]);            通知を送る · zer.receive("p") as ("e"); 次の通知を待つ → e = [名前, 値]
+//   zer.disconnect("p");   式: zer.peerOn("p") (接続中 1) · zer.peerMsgs("p") (たまった通知の数)
+//   バックエンド側のヘルパー: JDH インストールフォルダの sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
+//
+// ── サーバー (server.bat) — HTML · APK · EXE ゲームが zer.connect で接続 ──
+//   作成: jdh new server 名前 [jb | node | python]   → server.bat をダブルクリックで起動 (アドレスが表示される · Ctrl+C で終了)
+//   jb サーバー (EXE 実行環境 · Web · HTML · APK では開けない):
+//   zer.host("srv", 7000);                     サーバーを開く (すべてのアドレス · 同じネットワークのスマホも · 初回はファイアウォールが尋ねることがある)
+//   zer.receive("srv") as ("m");               次のものを待つ → m = [種類, 接続番号, 名前, 値, 要求番号]
+//                                · 種類: "open" (名前 = 送信元) · "close" · "ev" (通知 · 値) · "call" (関数 · 値 = [引数] · 要求番号)
+//   zer.reply("srv", m[5], 値);   zer.replyErr("srv", m[5], "メッセージ");   ask に答える (エラーならそのクライアントのその行がエラー)
+//   zer.emit("srv", "通知", 値);  全員に · zer.emitTo("srv", 接続番号, "通知", 値);  1 人に · zer.disconnect("srv"); 閉じる
+//   ゲーム (クライアント): zer.connect("srv", "ws://192.168.0.5:7000"); あとは上の ask · emit · receive のまま
+//   · APK は zer.connect があればインターネット権限 · ws:// 許可を入れる · https で開いたページは ws:// に接続できない (wss:// が必要)
+//   HTTP: ブラウザ · curl の要求も受ける → m = ["http", 0, パス, [メソッド, 本文, ヘッダー], 要求番号] · zer.reply = 200 · zer.respond("srv", m[5], 404, "なし");
+//   分担: jaw.setup("chat.jb"); で起動したファイルで zer.receiveFor("srv", "chat") as ("m");  そのキーだけ (種類 · 関数 · 通知 · HTTP パス · [キー, …])
+//   zer.reconnect("srv");   同じアドレスに再接続 (切れた後 · disconnect の後も) · クライアントも zer.receiveFor("srv", "通知") でその通知だけ
+//   サーバーが送った { } → [["名前", 値], …] — c["名前"] で取り出し c["名前"] = 値; で変更 (なければ追加) · compound のみ
+//
+// ── 安全なサーバー · 保護 · API パス (EXE) ──
+//   zer.hostTls("srv", 7443, "cert.pfx", "パスワード");   https · wss で開く (Windows · 証明書 .pfx はプロジェクトファイルかディスク) · それ以外は host と同じ
+//   zer.limit("srv", 1048576, 20);   本文 · メッセージの最大バイト (0 = 既定 16MB) · 送信元ごとの毎秒の新規接続 · 接続ごとの毎秒のメッセージ (0 = 制限なし)
+//   zer.route("srv", "GET /api/score");   受ける HTTP パス (決めると他は 404) · "/api/*" = その下すべて · 受け取ったものの名前 = この文字列 (receiveFor のキー)
+//
+// ── Web API を呼ぶ (Web · HTML · APK · EXE) ──
+//   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   本文 (30 秒まで待つ)
+//   var compound call r = [];    zer.request("POST", "https://…", 値, "Authorization: Bearer …") as ("r");   → [ステータス, 本文]
+//                                · 受ける変数: string = 本文 · int = ステータス · compound = [ステータス, 本文 (JSON なら値 · { } → [["名前", 値], …])]
+//                                · 値が文字列でなければ JSON で送る (Content-Type: application/json) · ヘッダーは "名前: 値" を改行で
+//                                · Web · HTML · APK はブラウザの規則: サーバーが CORS を許可する必要 · https ページから http は不可

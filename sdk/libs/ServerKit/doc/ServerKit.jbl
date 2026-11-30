@@ -1,0 +1,14 @@
+// ServerKit — 기본 서버 세팅 (C 라이브러리 · JDH 가 같이 줌 · EXE · server.bat 에서만)
+//   프로젝트 폴더의 파일을 웹으로 내놓는 서버: 내보낸 HTML 게임 · 그림 · 소리를 같은 네트워크의 휴대폰 · 다른 PC 의 브라우저로 엶
+//   넣기: jdh lib add <JDH 설치 폴더>/sdk/libs/ServerKit.jbx   (jdh new server 는 lib/ 에 넣어 줌)
+//
+//   Use ServerKit call sk;
+//   sk.serve(8080, "www");                             http://이 PC 주소:8080/ → 프로젝트의 www/index.html (폴더는 "" = 프로젝트 맨 위)
+//   sk.serveTls(8443, "www", "cert.pfx", "비밀번호");    https (Windows · 인증서 .pfx 는 프로젝트 파일이나 디스크)
+//   sk.limit(1048576, 20);                             요청 본문 최대 바이트 · 보낸 곳마다 초당 새 접속 (0 = 기본 · 제한 없음)
+//   sk.stop();
+//   값: sk.port (연 포트 · 0 = 못 엶) · sk.served (내놓은 파일 수) · sk.last ("GET /경로 상태")
+//
+//   · GET · HEAD 만 (그 밖 405) · ".." · "\" · ":" 가 든 경로는 400 (폴더 밖은 못 봄) · 없는 파일 404 · 끝이 / 면 index.html
+//   · 사용자 라이브러리 (.jbx) 는 내놓지 않음 · 누구나 읽게 (CORS *) · 캐시하지 않게 (no-cache)
+//   · zer.host 와 같이 쓸 수 있음 (포트만 다르게): 게임 파일은 ServerKit · 게임끼리 주고받기는 zer

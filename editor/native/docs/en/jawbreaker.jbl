@@ -172,28 +172,7 @@
 //   read fresh every time · works inside strings too: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   e.g. if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("weekend"); }
 //
-// ── Talking to outside programs (backends) — JS · Python · C# … ──
-//   jaw.connect("p", "ws://127.0.0.1:7000");   connect to a backend you started (web · EXE · does not wait)
-//   jaw.spawn("p", "node", ["back.js"]);       start a program and connect over stdin/stdout (EXE only)
-//   jaw.ask("p", "score", [3, 4]) as ("v");    call a backend function, answer into v (waits up to 10 s)
-//   jaw.emit("p", "hit", [10, 20]);            send an event · jaw.receive("p") as ("e"); wait for the next event → e = [name, value]
-//   jaw.disconnect("p");   expressions: jaw.peerOn("p") (1 when connected) · jaw.peerMsgs("p") (queued events)
-//   backend helpers: sdk/bridge in the JDH install folder (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
-//
-// ── Servers (server.bat) — HTML · APK · EXE games connect with jaw.connect ──
-//   create: jdh new server name [jb | node | python]   → double-click server.bat to run (the address is shown · stop with Ctrl+C)
-//   jb server (EXE runtime · cannot be opened in web · HTML · APK):
-//   jaw.host("srv", 7000);                     open a server (all addresses · phones on the same network too · the firewall may ask the first time)
-//   jaw.receive("srv") as ("m");               wait for the next thing → m = [kind, connection, name, value, request]
-//                                · kind: "open" (name = sender) · "close" · "ev" (event · value) · "call" (function · value = [args] · request number)
-//   jaw.reply("srv", m[5], value);   jaw.replyErr("srv", m[5], "message");   answer an ask (an error fails that line in that client)
-//   jaw.emit("srv", "event", value);  to everyone · jaw.emitTo("srv", connection, "event", value);  to one · jaw.disconnect("srv"); close
-//   game (client): jaw.connect("srv", "ws://192.168.0.5:7000"); then ask · emit · receive as above
-//   · an APK gets the internet permission · ws:// allowed when it uses jaw.connect · a page opened over https cannot use ws:// (wss:// needed)
-//   HTTP: requests from browsers · curl too → m = ["http", 0, path, [method, body, headers], request] · jaw.reply = 200 · jaw.respond("srv", m[5], 404, "none");
-//   split the work: in a file started with jaw.setup("chat.jb"); use jaw.receiveFor("srv", "chat") as ("m");  only that key (kind · function · event · HTTP path · [key, …])
-//   jaw.reconnect("srv");   reconnect to the same address (after a drop · also after disconnect) · clients can also jaw.receiveFor("srv", "event")
-//   a { } from a server → [["name", value], …] — read with c["name"] and change with c["name"] = value; (appended if missing) · compound only
+// ── Network · servers · web APIs → Zerver.jbl (Use Zerver call zer;)
 //
 // ── C · C++ sub-languages (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;

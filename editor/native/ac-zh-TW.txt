@@ -48,8 +48,6 @@ jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 目前毫秒 (0 ~ 999)
 jawbreaker	nowTime	var	float	nowTime	jawbreaker · 自 1970-01-01 UTC 起的秒數 (小數 = 毫秒)
 jawbreaker	isKeyInput	func	("按鍵") → bit	isKeyInput("$0")	jawbreaker · 按住該鍵時為 1 ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · 專案中有該檔案 (資料夾) 時為 1
-jawbreaker	peerOn	func	("이름") → bit	peerOn("$0")	jawbreaker · 連接後端時為 1
-jawbreaker	peerMsgs	func	("이름") → int	peerMsgs("$0")	jawbreaker · 尚未 receive 的通知數
 jawbreaker	log	builtin	(值)	log($0);	jawbreaker · 輸出到除錯日誌
 jawbreaker	print	builtin	(值)	print($0);	jawbreaker · 輸出到除錯日誌
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · 等待 ms 毫秒
@@ -70,19 +68,26 @@ jawbreaker	copyFileData	builtin	("路徑") as ("data 變數")	copyFileData("$0")
 jawbreaker	overWriteFile	builtin	(值, "路徑")	overWriteFile($0);	jawbreaker · 用值的位元組覆寫檔案 (與 genJson 相同的位置)
 jawbreaker	exportFile	builtin	("路徑.json", "檔案名稱")	exportFile($0);	jawbreaker · 把該檔案混淆後下載到裝置
 jawbreaker	openFile	builtin	("路徑.json")	openFile("$0");	jawbreaker · 選擇裝置上的檔案並匯入到該路徑 (等待選擇)
-jawbreaker	connect	builtin	("이름", "ws://…")	connect($0);	jawbreaker · 透過 WebSocket 連接外部程式 (後端)
-jawbreaker	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	jawbreaker · 啟動外部程式並透過標準輸入輸出連接 (僅 EXE)
-jawbreaker	emit	builtin	("이름", "알림", 값)	emit($0);	jawbreaker · 向後端發送通知
-jawbreaker	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	jawbreaker · 呼叫後端函式並等待回答 (最多 10 秒)
-jawbreaker	receive	builtin	("이름") as ("compound 변수")	receive("$0");	jawbreaker · 等待後端發來的下一個通知 → [名稱, 值]
-jawbreaker	disconnect	builtin	("名稱")	disconnect("$0");	jawbreaker · 關閉後端連接
-jawbreaker	host	builtin	("이름", 포트)	host($0);	jawbreaker · 開啟伺服器，接受用戶端的 connect (僅 EXE · 所有位址)
-jawbreaker	reply	builtin	("이름", 요청번호, 값)	reply($0);	jawbreaker · 伺服器: 回答收到的 ask
-jawbreaker	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	jawbreaker · 伺服器: 以錯誤回答收到的 ask (該用戶端的那一行出錯)
-jawbreaker	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	jawbreaker · 伺服器: 只向一個用戶端發送通知
-jawbreaker	reconnect	builtin	("名稱")	reconnect("$0");	jawbreaker · 以相同位址重新連接 (斷開後 · disconnect 後也可)
-jawbreaker	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	jawbreaker · 只等待該鍵 (通知名 · 伺服器上為類型 · 函式 · HTTP 路徑) 的內容 — 多個檔案分擔
-jawbreaker	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	jawbreaker · 伺服器: 以該狀態回答 HTTP 請求 (字串 = text · 其他 = JSON)
+Zerver	peerOn	func	("이름") → bit	peerOn("$0")	Zerver · 連接後端時為 1
+Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · 尚未 receive 的通知數
+Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · 透過 WebSocket 連接外部程式 (後端)
+Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · 啟動外部程式並透過標準輸入輸出連接 (僅 EXE)
+Zerver	emit	builtin	("이름", "알림", 값)	emit($0);	Zerver · 向後端發送通知
+Zerver	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	Zerver · 呼叫後端函式並等待回答 (最多 10 秒)
+Zerver	receive	builtin	("이름") as ("compound 변수")	receive("$0");	Zerver · 等待後端發來的下一個通知 → [名稱, 值]
+Zerver	disconnect	builtin	("名稱")	disconnect("$0");	Zerver · 關閉後端連接
+Zerver	reconnect	builtin	("名稱")	reconnect("$0");	Zerver · 以相同位址重新連接 (斷開後 · disconnect 後也可)
+Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · 只等待該鍵 (通知名 · 伺服器上為類型 · 函式 · HTTP 路徑) 的內容 — 多個檔案分擔
+Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · 開啟伺服器，接受用戶端的 connect (僅 EXE · 所有位址)
+Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 開啟安全伺服器 (https · wss · 憑證 .pfx · 僅 Windows EXE)
+Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · 保護伺服器: 本文 · 訊息最大位元組 · 每秒連線 · 訊息 (0 = 預設 · 不限)
+Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · 伺服器: 設定要接收的 HTTP 路徑 (其他 404 · "/api/*" = 其下全部)
+Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · 伺服器: 回答收到的 ask
+Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · 伺服器: 以錯誤回答收到的 ask (該用戶端的那一行出錯)
+Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · 伺服器: 以該狀態回答 HTTP 請求 (字串 = text · 其他 = JSON)
+Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · 伺服器: 只向一個用戶端發送通知
+Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · 以 GET 呼叫 Web API → string = 本文 · int = 狀態 · compound = [狀態, 本文]
+Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · 呼叫 Web API (方法 · 位址 · 本文 · 標頭) → string = 本文 · int = 狀態 · compound = [狀態, 本文]
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 內 · 把整個檔案綁定到物件 (該物件建立時執行)
 DisPlayer	waitF	func	(int 幀)	waitF($0);	DisPlayer · 等待 n 個畫面幀 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 開啟鋪滿螢幕的顯示畫面 · (0, 0) = 左下
@@ -177,6 +182,7 @@ SeongBin	cam	keyword	攝影機	cam.	seo.cam.名稱.setZoom / moveCamto / follow 
 @stmt	loop{}	snippet		loop{\n    $0\n}	無限重複 (用 break 跳出)
 @stmt	var	snippet		var $0	宣告變數
 @lib	jawbreaker	lib			
+@lib	Zerver	lib			
 @lib	DisPlayer	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			

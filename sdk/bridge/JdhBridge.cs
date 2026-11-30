@@ -1,12 +1,12 @@
 // JdhBridge.cs — JawBreaker 게임과 주고받는 C# 백엔드 도우미 (.NET 6+ · 따로 설치할 것 없음)
 //
-//   게임 쪽:  jaw.connect("p", "ws://127.0.0.1:7000");          (웹 · EXE)
-//             jaw.spawn("p", "back.exe", ["--stdio"]);           (EXE 만 · 표준 입출력)
+//   게임 쪽:  zer.connect("p", "ws://127.0.0.1:7000");          (웹 · EXE)
+//             zer.spawn("p", "back.exe", ["--stdio"]);           (EXE 만 · 표준 입출력)
 //
 //   Program.cs:
 //     var b = args.Contains("--stdio") ? JdhBridge.Stdio() : JdhBridge.Serve(7000);
-//     b.Expose("score", a => a[0].GetInt32() * a[1].GetInt32());     // 게임의 jaw.ask 에 답함 (돌려준 값은 JSON 으로)
-//     b.On("hit", (v, peer) => b.Send("boom", v[0].GetInt32() + v[1].GetInt32(), peer));   // 게임의 jaw.emit
+//     b.Expose("score", a => a[0].GetInt32() * a[1].GetInt32());     // 게임의 zer.ask 에 답함 (돌려준 값은 JSON 으로)
+//     b.On("hit", (v, peer) => b.Send("boom", v[0].GetInt32() + v[1].GetInt32(), peer));   // 게임의 zer.emit
 //     b.Run();                                                          // 끝날 때까지 (표준 입출력이면 게임이 끝날 때 같이 끝남)
 //
 //   규약은 jdh_bridge.js 와 같음 (JSON 한 줄 = 메시지 하나 · call / ret / err / ev)
@@ -71,7 +71,7 @@ public sealed class JdhBridge
         readonly object lk = new();
         public void Write(string line) { lock (lk) { Console.Out.Write(line + "\n"); Console.Out.Flush(); } }
     }
-    // 표준 입출력 (jaw.spawn 으로 띄웠을 때) — 한 줄 = 메시지 하나 · 로그는 Console.Error 로 (stdout 은 규약 전용)
+    // 표준 입출력 (zer.spawn 으로 띄웠을 때) — 한 줄 = 메시지 하나 · 로그는 Console.Error 로 (stdout 은 규약 전용)
     public static JdhBridge Stdio()
     {
         var b = new JdhBridge(); var peer = new StdioPeer(); b.peers[peer] = true;
@@ -90,7 +90,7 @@ public sealed class JdhBridge
             lk.Wait(); try { ws.SendAsync(bytes, WebSocketMessageType.Text, true, CancellationToken.None).Wait(); } catch { } finally { lk.Release(); }
         }
     }
-    // localhost WebSocket 서버 (jaw.connect) — 127.0.0.1 에서만 받음
+    // localhost WebSocket 서버 (zer.connect) — 127.0.0.1 에서만 받음
     public static JdhBridge Serve(int port = 7000)
     {
         var b = new JdhBridge(); var http = new HttpListener();

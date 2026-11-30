@@ -1,21 +1,22 @@
 Use jawbreaker call jaw;
+Use Zerver call zer;
 // jaw.host 서버 시험 (EXE · server.bat) — 클라이언트 둘 (host-client-main.jb: 웹 · HTML · APK · EXE) 이 접속해 ask · emit 하고 끊으면 끝
 // ask (call) 은 다른 파일 (host-math.jb) 이 나눠 받음 (jaw.setup · jaw.receiveFor) · HTTP 도 받음
 run{
-    jaw.host("srv", 7020);
+    zer.host("srv", 7020);
     jaw.setup("host-math.jb");
     var int call served = 0;
     var compound call hi = ["welcome", 1];
     var compound call keys = ["open", "close", "ev", "http"];
     loop [served < 2]{
         var compound call m = [];
-        jaw.receiveFor("srv", keys) as ("m");
-        if [m[1] == "open"]{ print("server open"); jaw.emitTo("srv", m[2], "hello", hi); }
-        if [m[1] == "ev"]{ if [m[3] == "shout"]{ jaw.emit("srv", "echo", m[4]); } }
-        if [m[1] == "http"]{ var compound call r = [["path", m[3]], ["method", m[4][1]], ["body", m[4][2]]]; jaw.reply("srv", m[5], r); }
+        zer.receiveFor("srv", keys) as ("m");
+        if [m[1] == "open"]{ print("server open"); zer.emitTo("srv", m[2], "hello", hi); }
+        if [m[1] == "ev"]{ if [m[3] == "shout"]{ zer.emit("srv", "echo", m[4]); } }
+        if [m[1] == "http"]{ var compound call r = [["path", m[3]], ["method", m[4][1]], ["body", m[4][2]]]; zer.reply("srv", m[5], r); }
         if [m[1] == "close"]{ served = served + 1; print("server close"); }
     }
-    jaw.disconnect("srv");
+    zer.disconnect("srv");
     print("server done");
     jaw.terminate();
 }

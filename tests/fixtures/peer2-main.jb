@@ -1,19 +1,20 @@
 Use jawbreaker call jaw;
+Use Zerver call zer;
 // 백엔드 (tests/peer_back.js) 와: { } → [이름, 값] 짝 · c["이름"] · receiveFor (그 알림만) · disconnect 뒤 reconnect — 웹 · EXE 같은 줄
 run{
-    jaw.connect("p", "ws://127.0.0.1:7010");
+    zer.connect("p", "ws://127.0.0.1:7010");
     var compound call me = [];
-    jaw.ask("p", "me", []) as ("me");
+    zer.ask("p", "me", []) as ("me");
     me["lv"] = me["lv"] + 1;
     me["hp"] = 30;
     print("me=" + me + " name=" + me["name"] + " gold=" + me["bag"]["gold"]);
     var int call five = 5;
-    jaw.emit("p", "ping", five);
+    zer.emit("p", "ping", five);
     var compound call e = [];
-    jaw.receiveFor("p", "pong") as ("e");
-    print("pong=" + e + " left=" + jaw.peerMsgs("p"));
-    jaw.disconnect("p");
-    jaw.reconnect("p");
-    jaw.ask("p", "me", []) as ("me");
-    print("again=" + me["lv"] + " on=" + jaw.peerOn("p"));
+    zer.receiveFor("p", "pong") as ("e");
+    print("pong=" + e + " left=" + zer.peerMsgs("p"));
+    zer.disconnect("p");
+    zer.reconnect("p");
+    zer.ask("p", "me", []) as ("me");
+    print("again=" + me["lv"] + " on=" + zer.peerOn("p"));
 }

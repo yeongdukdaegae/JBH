@@ -1,0 +1,37 @@
+// Zerver — built-in library for networking · servers · web APIs (read-only reference)
+//   Use Zerver call zer;   (the old jaw.connect · jaw.host … all moved to zer.)
+//
+// ── Talking to outside programs (backends) — JS · Python · C# … ──
+//   zer.connect("p", "ws://127.0.0.1:7000");   connect to a backend you started (web · EXE · does not wait)
+//   zer.spawn("p", "node", ["back.js"]);       start a program and connect over stdin/stdout (EXE only)
+//   zer.ask("p", "score", [3, 4]) as ("v");    call a backend function, answer into v (waits up to 10 s)
+//   zer.emit("p", "hit", [10, 20]);            send an event · zer.receive("p") as ("e"); wait for the next event → e = [name, value]
+//   zer.disconnect("p");   expressions: zer.peerOn("p") (1 when connected) · zer.peerMsgs("p") (queued events)
+//   backend helpers: sdk/bridge in the JDH install folder (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
+//
+// ── Servers (server.bat) — HTML · APK · EXE games connect with zer.connect ──
+//   create: jdh new server name [jb | node | python]   → double-click server.bat to run (the address is shown · stop with Ctrl+C)
+//   jb server (EXE runtime · cannot be opened in web · HTML · APK):
+//   zer.host("srv", 7000);                     open a server (all addresses · phones on the same network too · the firewall may ask the first time)
+//   zer.receive("srv") as ("m");               wait for the next thing → m = [kind, connection, name, value, request]
+//                                · kind: "open" (name = sender) · "close" · "ev" (event · value) · "call" (function · value = [args] · request number)
+//   zer.reply("srv", m[5], value);   zer.replyErr("srv", m[5], "message");   answer an ask (an error fails that line in that client)
+//   zer.emit("srv", "event", value);  to everyone · zer.emitTo("srv", connection, "event", value);  to one · zer.disconnect("srv"); close
+//   game (client): zer.connect("srv", "ws://192.168.0.5:7000"); then ask · emit · receive as above
+//   · an APK gets the internet permission · ws:// allowed when it uses zer.connect · a page opened over https cannot use ws:// (wss:// needed)
+//   HTTP: requests from browsers · curl too → m = ["http", 0, path, [method, body, headers], request] · zer.reply = 200 · zer.respond("srv", m[5], 404, "none");
+//   split the work: in a file started with jaw.setup("chat.jb"); use zer.receiveFor("srv", "chat") as ("m");  only that key (kind · function · event · HTTP path · [key, …])
+//   zer.reconnect("srv");   reconnect to the same address (after a drop · also after disconnect) · clients can also zer.receiveFor("srv", "event")
+//   a { } from a server → [["name", value], …] — read with c["name"] and change with c["name"] = value; (appended if missing) · compound only
+//
+// ── Secure servers · protection · API paths (EXE) ──
+//   zer.hostTls("srv", 7443, "cert.pfx", "password");   open over https · wss (Windows · the .pfx certificate from project files or disk) · otherwise like host
+//   zer.limit("srv", 1048576, 20);   max bytes per body · message (0 = default 16MB) · new connections per second per sender · messages per second per connection (0 = no limit)
+//   zer.route("srv", "GET /api/score");   HTTP paths to accept (others get 404 once set) · "/api/*" = everything below · the name of what you receive = this text (key for receiveFor)
+//
+// ── Calling web APIs (web · HTML · APK · EXE) ──
+//   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   the body (waits up to 30 s)
+//   var compound call r = [];    zer.request("POST", "https://…", value, "Authorization: Bearer …") as ("r");   → [status, body]
+//                                · receiving variable: string = body · int = status · compound = [status, body (a value if JSON · { } → [["name", value], …])]
+//                                · a non-string value is sent as JSON (Content-Type: application/json) · headers are "Name: value" lines
+//                                · web · HTML · APK follow browser rules: the server must allow CORS · an https page cannot call http

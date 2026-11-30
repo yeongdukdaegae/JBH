@@ -48,8 +48,6 @@ jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · current millisecond (0 – 99
 jawbreaker	nowTime	var	float	nowTime	jawbreaker · seconds since 1970-01-01 UTC (fraction = milliseconds)
 jawbreaker	isKeyInput	func	("key") → bit	isKeyInput("$0")	jawbreaker · 1 while that key is held ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · 1 if that file (folder) is in the project
-jawbreaker	peerOn	func	("이름") → bit	peerOn("$0")	jawbreaker · 1 while connected to the backend
-jawbreaker	peerMsgs	func	("이름") → int	peerMsgs("$0")	jawbreaker · number of queued events not yet received
 jawbreaker	log	builtin	(value)	log($0);	jawbreaker · print to the debug log
 jawbreaker	print	builtin	(value)	print($0);	jawbreaker · print to the debug log
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · wait ms milliseconds
@@ -70,19 +68,26 @@ jawbreaker	copyFileData	builtin	("path") as ("data var")	copyFileData("$0");	jaw
 jawbreaker	overWriteFile	builtin	(value, "path")	overWriteFile($0);	jawbreaker · overwrite a file with the bytes of the value (same place as genJson)
 jawbreaker	exportFile	builtin	("path.json", "file name")	exportFile($0);	jawbreaker · download that file to the device, obfuscated
 jawbreaker	openFile	builtin	("path.json")	openFile("$0");	jawbreaker · choose a file on the device and bring it to that path (waits until chosen)
-jawbreaker	connect	builtin	("이름", "ws://…")	connect($0);	jawbreaker · connect to an outside program (backend) over WebSocket
-jawbreaker	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	jawbreaker · start an outside program and connect over stdin/stdout (EXE only)
-jawbreaker	emit	builtin	("이름", "알림", 값)	emit($0);	jawbreaker · send an event to the backend
-jawbreaker	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	jawbreaker · call a backend function and wait for the answer (up to 10 s)
-jawbreaker	receive	builtin	("이름") as ("compound 변수")	receive("$0");	jawbreaker · wait for the next event from the backend → [name, value]
-jawbreaker	disconnect	builtin	("name")	disconnect("$0");	jawbreaker · close the backend connection
-jawbreaker	host	builtin	("이름", 포트)	host($0);	jawbreaker · open a server that accepts the clients' connect (EXE only · all addresses)
-jawbreaker	reply	builtin	("이름", 요청번호, 값)	reply($0);	jawbreaker · server: answer a received ask
-jawbreaker	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	jawbreaker · server: answer a received ask with an error (that client's line fails)
-jawbreaker	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	jawbreaker · server: send an event to one client only
-jawbreaker	reconnect	builtin	("name")	reconnect("$0");	jawbreaker · reconnect to the same address (after a drop · also after disconnect)
-jawbreaker	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	jawbreaker · wait only for that key (event name · on a server: kind · function · HTTP path) — several files can share the work
-jawbreaker	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	jawbreaker · server: answer an HTTP request with that status (text for strings · JSON otherwise)
+Zerver	peerOn	func	("이름") → bit	peerOn("$0")	Zerver · 1 while connected to the backend
+Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · number of queued events not yet received
+Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · connect to an outside program (backend) over WebSocket
+Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · start an outside program and connect over stdin/stdout (EXE only)
+Zerver	emit	builtin	("이름", "알림", 값)	emit($0);	Zerver · send an event to the backend
+Zerver	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	Zerver · call a backend function and wait for the answer (up to 10 s)
+Zerver	receive	builtin	("이름") as ("compound 변수")	receive("$0");	Zerver · wait for the next event from the backend → [name, value]
+Zerver	disconnect	builtin	("name")	disconnect("$0");	Zerver · close the backend connection
+Zerver	reconnect	builtin	("name")	reconnect("$0");	Zerver · reconnect to the same address (after a drop · also after disconnect)
+Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · wait only for that key (event name · on a server: kind · function · HTTP path) — several files can share the work
+Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · open a server that accepts the clients' connect (EXE only · all addresses)
+Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · open a secure server (https · wss · .pfx certificate · Windows EXE only)
+Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · protect a server: max bytes per body · message · connections · messages per second (0 = default · no limit)
+Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · server: set the HTTP paths to accept (others 404 · "/api/*" = everything below)
+Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · server: answer a received ask
+Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · server: answer a received ask with an error (that client's line fails)
+Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · server: answer an HTTP request with that status (text for strings · JSON otherwise)
+Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · server: send an event to one client only
+Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · call a web API with GET → string = body · int = status · compound = [status, body]
+Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · call a web API (method · address · body · headers) → string = body · int = status · compound = [status, body]
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · inside run{ } · binds this whole file to an object (runs when the object is created)
 DisPlayer	waitF	func	(int frames)	waitF($0);	DisPlayer · wait n display frames (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · open the full-screen display · (0, 0) = bottom left
@@ -177,6 +182,7 @@ SeongBin	cam	keyword	camera	cam.	seo.cam.name.setZoom / moveCamto / follow / fol
 @stmt	loop{}	snippet		loop{\n    $0\n}	repeat forever (leave with break)
 @stmt	var	snippet		var $0	declare a variable
 @lib	jawbreaker	lib			
+@lib	Zerver	lib			
 @lib	DisPlayer	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			

@@ -1,0 +1,13 @@
+Use jawbreaker call jaw;
+Use Zerver call zer;
+// 웹 API 부르기 (zer.get · zer.request) — 시험용 백엔드 (tests/peer_back.js) 의 HTTP · 웹 · EXE 같은 줄
+run{
+    var string call body = "";
+    zer.get("http://127.0.0.1:7010/api/hello?name=lee") as ("body");
+    var compound call pay = [["a", 1], ["b", "x"]];
+    var compound call r = [];
+    zer.request("POST", "http://127.0.0.1:7010/api/echo", pay, "X-Test: yes") as ("r");
+    var int call st = 0;
+    zer.get("http://127.0.0.1:7010/none") as ("st");
+    print("get=" + body + " st=" + r[1] + " a=" + r[2]["got"][1][2] + " h=" + r[2]["h"] + " m=" + r[2]["m"] + " none=" + st);
+}

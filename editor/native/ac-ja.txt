@@ -48,8 +48,6 @@ jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 現在のミリ秒 (0 ~ 999)
 jawbreaker	nowTime	var	float	nowTime	jawbreaker · 1970-01-01 UTC からの秒 (小数 = ミリ秒)
 jawbreaker	isKeyInput	func	("キー") → bit	isKeyInput("$0")	jawbreaker · そのキーを押している間 1 ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · プロジェクトにそのファイル (フォルダ) があれば 1
-jawbreaker	peerOn	func	("이름") → bit	peerOn("$0")	jawbreaker · バックエンドに接続中なら 1
-jawbreaker	peerMsgs	func	("이름") → int	peerMsgs("$0")	jawbreaker · たまっている (まだ receive していない) 通知の数
 jawbreaker	log	builtin	(値)	log($0);	jawbreaker · デバッグログに出力
 jawbreaker	print	builtin	(値)	print($0);	jawbreaker · デバッグログに出力
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · ms ミリ秒待つ
@@ -70,19 +68,26 @@ jawbreaker	copyFileData	builtin	("パス") as ("data 変数")	copyFileData("$0")
 jawbreaker	overWriteFile	builtin	(値, "パス")	overWriteFile($0);	jawbreaker · 値のバイトでファイルを上書き (genJson と同じ場所)
 jawbreaker	exportFile	builtin	("パス.json", "ファイル名")	exportFile($0);	jawbreaker · そのファイルを難読化して端末にダウンロード
 jawbreaker	openFile	builtin	("パス.json")	openFile("$0");	jawbreaker · 端末のファイルを選んでそのパスに取り込む (選ぶまで待つ)
-jawbreaker	connect	builtin	("이름", "ws://…")	connect($0);	jawbreaker · 外部プログラム (バックエンド) に WebSocket で接続
-jawbreaker	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	jawbreaker · 外部プログラムを起動し標準入出力で接続 (EXE のみ)
-jawbreaker	emit	builtin	("이름", "알림", 값)	emit($0);	jawbreaker · バックエンドに通知を送る
-jawbreaker	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	jawbreaker · バックエンドの関数を呼び、答えを待つ (10 秒まで)
-jawbreaker	receive	builtin	("이름") as ("compound 변수")	receive("$0");	jawbreaker · バックエンドからの次の通知を待つ → [名前, 値]
-jawbreaker	disconnect	builtin	("名前")	disconnect("$0");	jawbreaker · バックエンドとの接続を閉じる
-jawbreaker	host	builtin	("이름", 포트)	host($0);	jawbreaker · サーバーを開いてクライアントの connect を受ける (EXE のみ · すべてのアドレス)
-jawbreaker	reply	builtin	("이름", 요청번호, 값)	reply($0);	jawbreaker · サーバー: 受け取った ask に答える
-jawbreaker	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	jawbreaker · サーバー: 受け取った ask にエラーで答える (そのクライアントのその行がエラー)
-jawbreaker	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	jawbreaker · サーバー: 1 つのクライアントだけに通知を送る
-jawbreaker	reconnect	builtin	("名前")	reconnect("$0");	jawbreaker · 同じアドレスに再接続 (切れた後 · disconnect の後も)
-jawbreaker	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	jawbreaker · そのキー (通知名 · サーバーでは種類 · 関数 · HTTP パス) のものだけ待つ — 複数のファイルで分担
-jawbreaker	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	jawbreaker · サーバー: HTTP 要求にそのステータスで答える (文字列 = text · それ以外 = JSON)
+Zerver	peerOn	func	("이름") → bit	peerOn("$0")	Zerver · バックエンドに接続中なら 1
+Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · たまっている (まだ receive していない) 通知の数
+Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · 外部プログラム (バックエンド) に WebSocket で接続
+Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · 外部プログラムを起動し標準入出力で接続 (EXE のみ)
+Zerver	emit	builtin	("이름", "알림", 값)	emit($0);	Zerver · バックエンドに通知を送る
+Zerver	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	Zerver · バックエンドの関数を呼び、答えを待つ (10 秒まで)
+Zerver	receive	builtin	("이름") as ("compound 변수")	receive("$0");	Zerver · バックエンドからの次の通知を待つ → [名前, 値]
+Zerver	disconnect	builtin	("名前")	disconnect("$0");	Zerver · バックエンドとの接続を閉じる
+Zerver	reconnect	builtin	("名前")	reconnect("$0");	Zerver · 同じアドレスに再接続 (切れた後 · disconnect の後も)
+Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · そのキー (通知名 · サーバーでは種類 · 関数 · HTTP パス) のものだけ待つ — 複数のファイルで分担
+Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · サーバーを開いてクライアントの connect を受ける (EXE のみ · すべてのアドレス)
+Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 安全なサーバーを開く (https · wss · 証明書 .pfx · Windows EXE のみ)
+Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · サーバー保護: 本文 · メッセージの最大バイト · 毎秒の接続 · メッセージ (0 = 既定 · 制限なし)
+Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · サーバー: 受ける HTTP パスを決める (他は 404 · "/api/*" = その下すべて)
+Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · サーバー: 受け取った ask に答える
+Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · サーバー: 受け取った ask にエラーで答える (そのクライアントのその行がエラー)
+Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · サーバー: HTTP 要求にそのステータスで答える (文字列 = text · それ以外 = JSON)
+Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · サーバー: 1 つのクライアントだけに通知を送る
+Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · Web API を GET で呼ぶ → string = 本文 · int = ステータス · compound = [ステータス, 本文]
+Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · Web API を呼ぶ (メソッド · アドレス · 本文 · ヘッダー) → string = 本文 · int = ステータス · compound = [ステータス, 本文]
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } の中 · このファイル全体をオブジェクトにバインド (そのオブジェクトができると実行)
 DisPlayer	waitF	func	(int フレーム)	waitF($0);	DisPlayer · 画面のフレーム n 個分待つ (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 画面いっぱいのディスプレイを開く · (0, 0) = 左下
@@ -177,6 +182,7 @@ SeongBin	cam	keyword	カメラ	cam.	seo.cam.名前.setZoom / moveCamto / follow 
 @stmt	loop{}	snippet		loop{\n    $0\n}	無限ループ (break で抜ける)
 @stmt	var	snippet		var $0	変数宣言
 @lib	jawbreaker	lib			
+@lib	Zerver	lib			
 @lib	DisPlayer	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			

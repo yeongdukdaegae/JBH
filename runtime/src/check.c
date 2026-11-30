@@ -32,6 +32,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define MAG_ID "Magellan"
 #define SND_ID "soundMaster"
 #define CAM_ID "SeongBin"
+#define ZER_ID "Zerver"   /* 네트워크 · 서버 (엔진 1.8 · Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (M_JAW · peer.c) */
 typedef struct { const char *name; int n; int p[6]; } Spec;
 enum { I_ = TY_INT, F_ = TY_FLOAT, S_ = TY_STRING, B_ = TY_BIT, M12 = TY_MAT12, C_ = TY_COLOR, L_ = TY_LIST, A_ = TY_ANY, J_ = TY_JSON };
 static const Spec DIS_FUNCS[] = {
@@ -61,9 +62,13 @@ static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},
     {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
-    {"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"emit",3,{S_,S_,A_}},{"ask",3,{S_,S_,J_}},{"receive",1,{S_}},{"disconnect",1,{S_}},
-    {"host",2,{S_,I_}},{"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"emitTo",4,{S_,I_,S_,A_}},
-    {"reconnect",1,{S_}},{"receiveFor",2,{S_,A_}},{"respond",4,{S_,I_,I_,A_}},{NULL}};
+    {NULL}};
+/* Zerver — 밖의 프로그램 · 서버와 주고받기 · 서버 열기 · 웹 API (예전 jaw.connect 등) */
+static const Spec ZER_FUNCS[] = {{"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"emit",3,{S_,S_,A_}},{"ask",3,{S_,S_,J_}},{"receive",1,{S_}},{"disconnect",1,{S_}},
+    {"reconnect",1,{S_}},{"receiveFor",2,{S_,A_}},
+    {"host",2,{S_,I_}},{"hostTls",4,{S_,I_,S_,S_}},{"limit",3,{S_,I_,I_}},{"route",2,{S_,S_}},
+    {"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"respond",4,{S_,I_,I_,A_}},{"emitTo",4,{S_,I_,S_,A_}},
+    {"get",1,{S_}},{"request",4,{S_,S_,A_,S_}},{NULL}};
 static const Spec *spec(const Spec *t, const char *n) { for (; t->name; t++) if (!strcmp(t->name, n)) return t; return NULL; }
 static char *specList(const Spec *t, const char *pre, int objStyle) {
     size_t cap = 1024, L = 0; char *s = jb_alloc(cap); s[0] = 0;
@@ -80,7 +85,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, DIS_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, DIS_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID);
 }
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
 int mod_uses_lib(Module *m, const char *lib) { for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, lib)) return 1; return 0; }
@@ -417,7 +422,9 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "fileExists 에는 경로(문자열)를 넣습니다 (예: \"save/s.json\") — 받은 형식: %s", tyTxt(pt, e->args.v[0]));
             e->fileEx = 1; return e->ty = TY_BIT;
         }
-        if ((!strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs")) && jaw) {   /* jaw.peerOn("p") · jaw.peerMsgs("p") */
+        int zer = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), ZER_ID);
+        if ((!strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs")) && jaw) E(e, "'%s' 은(는) Zerver 로 옮겼습니다 — 파일 위쪽에 'Use Zerver call zer;' 을 쓰고 zer.%s(…) 로 쓰십시오", e->name, e->name);
+        if ((!strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs")) && zer) {   /* zer.peerOn("p") · zer.peerMsgs("p") */
             if (e->args.n != 1) E(e, "'%s' 은(는) 값 1개가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             int pt = ex(e->args.v[0], sc, ns);
             if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "%s 에는 연결 이름(문자열)을 넣습니다 (예: \"p\") — 받은 형식: %s", e->name, tyTxt(pt, e->args.v[0]));
@@ -645,7 +652,12 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
                 c->objId = 1;
             }
             SETSPEC(sp, M_MAG);
+        } else if (!strcmp(al, ZER_ID)) {
+            sp = spec(ZER_FUNCS, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Zerver 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %speerOn(\"이름\") · %speerMsgs(\"이름\"))", c->name, specList(ZER_FUNCS, pre, 0), pre, pre); }
+            SETSPEC(sp, M_JAW);
         } else if (!strcmp(al, "jawbreaker")) {
+            if (spec(ZER_FUNCS, c->name)) E(c, "'%s' 은(는) Zerver 로 옮겼습니다 — 파일 위쪽에 'Use Zerver call zer;' 을 쓰고 zer.%s(…) 로 쓰십시오", c->name, c->name);
             sp = spec(BUILTINS, c->name);
             if (!sp) E(c, "jawbreaker 라이브러리에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(BUILTINS, "", 0));
             SETSPEC(sp, M_JAW);
@@ -820,10 +832,17 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         if (st != TY_STRING && st != TY_ANY) E(c->saveAs, "save as 다음은 id 문자열입니다 (받은 형식: %s)", tyTxt(st, c->saveAs));
         if (st == TY_ANY) c->saveAs->chk = TY_STRING;
     }
-    int isCopy = IS(M_JAW, "copyFileData"), isPeer = IS(M_JAW, "ask") || IS(M_JAW, "receive") || IS(M_JAW, "receiveFor");
-    if (c->asName && !IS(M_DIS, "getVar") && !isCopy && !isPeer) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) 뒤에서만 쓸 수 있습니다");
+    int isCopy = IS(M_JAW, "copyFileData"), isPeer = IS(M_JAW, "ask") || IS(M_JAW, "receive") || IS(M_JAW, "receiveFor"), isWeb = IS(M_JAW, "get") || IS(M_JAW, "request");
+    if (c->asName && !IS(M_DIS, "getVar") && !isCopy && !isPeer && !isWeb) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
+    if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
+        if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
+        c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
+        if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
+        if (i->ty != TY_STRING && i->ty != TY_INT && i->ty != TY_COMPOUND) EL(c->asLine, "%s 의 답은 string (본문) · int (상태) · compound ([상태, 본문]) 변수에 넣습니다 ('%s' 은(는) %s)", c->name, c->asName, ty_name(i->ty));
+        c->asInfo = i;
+    }
     if (isPeer) {   /* jaw.ask(…) as ("변수") · jaw.receive("이름") as ("compound 변수") — 에디터와 같은 문구 */
-        if (!c->asName || !c->asQ) E(c, "%s 은(는) 받을 변수를 as (\"이름\") 으로 정합니다 (예: jaw.%s as (\"v\");)", c->name, !strcmp(c->name, "ask") ? "ask(\"p\", \"score\", [3, 4])" : "receive(\"p\")");
+        if (!c->asName || !c->asQ) E(c, "%s 은(는) 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.%s as (\"v\");)", c->name, !strcmp(c->name, "ask") ? "ask(\"p\", \"score\", [3, 4])" : "receive(\"p\")");
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
         if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
         if (strcmp(c->name, "ask") && i->ty != TY_COMPOUND) EL(c->asLine, "receive 는 compound 변수에 [이름, 값] 으로 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));

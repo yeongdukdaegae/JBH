@@ -1,0 +1,10 @@
+{"jdl":1,"id":"ServerKit","version":"1.0.0","requires":{"engine":">=1.7"},
+ "permissions":["server","files.read"],
+ "commands":{
+  "serve":{"params":["int","string"]},
+  "serveTls":{"params":["int","string","string","string"]},
+  "limit":{"params":["int","int"]},
+  "stop":{"params":[]}
+ },
+ "values":{"port":"int","served":"int","last":"string"},
+ "native":["native/serverkit.c"]}

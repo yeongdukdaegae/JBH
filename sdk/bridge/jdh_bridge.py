@@ -1,13 +1,13 @@
 # jdh_bridge.py — JawBreaker 게임과 주고받는 Python 백엔드 도우미 (설치할 것 없음 · Python 3.8+)
 #
-#   게임 쪽:  jaw.connect("p", "ws://127.0.0.1:7000");   (웹 · EXE)
-#             jaw.spawn("p", "python", ["back.py", "--stdio"]);   (EXE 만 · 표준 입출력)
+#   게임 쪽:  zer.connect("p", "ws://127.0.0.1:7000");   (웹 · EXE)
+#             zer.spawn("p", "python", ["back.py", "--stdio"]);   (EXE 만 · 표준 입출력)
 #
 #   back.py:
 #     import sys, jdh_bridge as jdh
 #     b = jdh.stdio() if '--stdio' in sys.argv else jdh.serve(port=7000)
-#     b.expose('score', lambda a, c: a * c)          # 게임의 jaw.ask 에 답함
-#     b.on('hit', lambda v, peer: b.send('boom', v[0] + v[1], peer))   # 게임의 jaw.emit 을 받음
+#     b.expose('score', lambda a, c: a * c)          # 게임의 zer.ask 에 답함
+#     b.on('hit', lambda v, peer: b.send('boom', v[0] + v[1], peer))   # 게임의 zer.emit 을 받음
 #     b.run()                                         # 끝날 때까지 (표준 입출력이면 게임이 끝날 때 같이 끝남)
 #
 #   규약은 jdh_bridge.js 와 같음 (JSON 한 줄 = 메시지 하나 · call / ret / err / ev)
@@ -105,7 +105,7 @@ def show_urls(port):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('8.8.8.8', 80)); ip = s.getsockname()[0]; s.close()   # 보내지는 않음
     except OSError: pass
     print('⇄ 서버 열림 — 이 PC: ws://127.0.0.1:%d' % port + (' · 같은 네트워크 (휴대폰 등): ws://%s:%d' % (ip, port) if ip else ''), flush=True)
-    print('  게임에서: jaw.connect("srv", "위 주소");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)', flush=True)
+    print('  게임에서: zer.connect("srv", "위 주소");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)', flush=True)
 
 
 def serve(port=7000, host='127.0.0.1'):   # host='0.0.0.0' = 다른 PC · 휴대폰도 받음

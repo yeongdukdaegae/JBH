@@ -172,28 +172,7 @@
 //   읽을 때마다 새로 읽음 · 문자열 안에서도: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   예: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("주말"); }
 //
-// ── 밖의 프로그램 (백엔드) 과 주고받기 — JS · Python · C# 등 ──
-//   jaw.connect("p", "ws://127.0.0.1:7000");   따로 띄운 백엔드에 연결 (웹 · EXE · 기다리지 않음)
-//   jaw.spawn("p", "node", ["back.js"]);       프로그램을 띄워 표준 입출력으로 연결 (EXE 만)
-//   jaw.ask("p", "score", [3, 4]) as ("v");    백엔드의 함수를 부르고 답을 v 에 (10초까지 기다림)
-//   jaw.emit("p", "hit", [10, 20]);            알림을 보냄 · jaw.receive("p") as ("e"); 다음 알림을 기다림 → e = [이름, 값]
-//   jaw.disconnect("p");   식: jaw.peerOn("p") (연결됨 1) · jaw.peerMsgs("p") (쌓인 알림 수)
-//   백엔드 쪽 도우미: JDH 설치 폴더의 sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
-//
-// ── 서버 (server.bat) — HTML · APK · EXE 게임이 jaw.connect 로 접속 ──
-//   만들기: jdh new server 이름 [jb | node | python]   → server.bat 을 두 번 누르면 돎 (주소가 창에 나옴 · Ctrl+C 로 끝)
-//   jb 서버 (EXE 실행기 · 웹 · HTML · APK 에서는 열 수 없음):
-//   jaw.host("srv", 7000);                     서버를 엶 (모든 주소 · 같은 네트워크의 휴대폰도 · 처음이면 방화벽이 물을 수 있음)
-//   jaw.receive("srv") as ("m");               다음 것을 기다림 → m = [종류, 연결번호, 이름, 값, 요청번호]
-//                                · 종류: "open" (이름 = 보낸 곳) · "close" · "ev" (알림 · 값) · "call" (함수 · 값 = [인자] · 요청번호)
-//   jaw.reply("srv", m[5], 값);   jaw.replyErr("srv", m[5], "메시지");   ask 에 답함 (오류면 그 클라이언트의 그 줄 오류)
-//   jaw.emit("srv", "알림", 값);  모두에게 · jaw.emitTo("srv", 연결번호, "알림", 값);  한 명에게 · jaw.disconnect("srv"); 닫음
-//   게임 (클라이언트): jaw.connect("srv", "ws://192.168.0.5:7000"); 그다음은 위의 ask · emit · receive 그대로
-//   · APK 는 jaw.connect 가 있으면 인터넷 권한 · ws:// 허용을 넣음 · https 로 연 페이지는 ws:// 에 접속하지 못함 (wss:// 필요)
-//   HTTP: 브라우저 · curl 의 요청도 받음 → m = ["http", 0, 경로, [방법, 본문, 머리], 요청번호] · jaw.reply = 200 · jaw.respond("srv", m[5], 404, "없음");
-//   일 나누기: jaw.setup("chat.jb"); 로 띄운 파일에서 jaw.receiveFor("srv", "chat") as ("m");  그 키만 (종류 · 함수 · 알림 · HTTP 경로 · [키, …])
-//   jaw.reconnect("srv");   같은 주소로 다시 (끊긴 뒤 · disconnect 뒤도) · 클라이언트도 jaw.receiveFor("srv", "알림") 으로 그 알림만
-//   서버가 보낸 { } → [["이름", 값], …] — c["이름"] 으로 꺼내고 c["이름"] = 값; 으로 바꿈 (없으면 덧붙임) · compound 에만
+// ── 네트워크 · 서버 · 웹 API → Zerver.jbl (Use Zerver call zer;)
 //
 // ── C · C++ 하위 언어 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;

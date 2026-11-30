@@ -171,12 +171,14 @@ await pg.evaluate(()=>{delete files['lib/Lists.jbx'];});
  try{
   L=await run(fs.readFileSync(ROOT+'/tests/fixtures/peer-main.jb','utf8'),1500);console.log(L.map(x=>'    | '+x).join('\n'));
   ok(L.includes('s=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0')&&L.includes('off=0'),'backend: connect · ask · emit · receive · peerOn (same lines as the EXE)');
+  L=await run(fs.readFileSync(ROOT+'/tests/fixtures/webapi-main.jb','utf8'),1500);console.log(L.map(x=>'    | '+x).join('\n'));
+  ok(L.includes('get=hello lee st=200 a=1 h=yes m=POST none=404'),'web API: zer.get · zer.request (same line as the EXE)');
   L=await run(fs.readFileSync(ROOT+'/tests/fixtures/peer2-main.jb','utf8'),1500);console.log(L.map(x=>'    | '+x).join('\n'));
   ok(L.includes('me=[["name", "lee"], ["lv", 4], ["bag", [["gold", 10]]], ["hp", 30]] name=lee gold=10')&&L.includes('pong=["pong", 5] left=1')&&L.includes('again=3 on=1'),'backend: { } → name pairs · c["name"] · receiveFor · reconnect (same lines as the EXE)');
-  for(const [body,want] of [['jaw.connect("p", "ws://127.0.0.1:7010");\n    var int call s = 0;\n    jaw.ask("p", "fail", []) as ("s");',"백엔드 'p': 일부러 실패"],
-    ['jaw.spawn("p", "node", ["back.js"]);','jaw.spawn (프로그램 띄우기) 은 EXE 에서만 됩니다'],['jaw.host("srv", 7000);','jaw.host (서버 열기) 은 EXE 에서만 됩니다'],['jaw.reply("srv", 1, 2);',"'srv' 서버가 없습니다"],['var int call s = 0;\n    jaw.ask("q", "x", []) as ("s");',"'q' 연결이 없습니다"],
-    ['jaw.connect("p", "ws://127.0.0.1:7010");\n    var int call s = 0;\n    jaw.ask("p", "greet", ["a"]) as ("s");','은(는) 숫자가 아니라 int 변수'],['var int call e = 0;\n    jaw.receive("p") as ("e");','receive 는 compound 변수에'],['jaw.reconnect("zz");',"'zz' 은(는) jaw.connect 로 연 연결이 아닙니다"],['var list call l = [1];\n    print(l["a"]);','이름으로 꺼내기 ("이름") 는 compound 에만']]){
-    L=await run('Use jawbreaker call jaw;\nrun{\n    '+body+'\n}\n',700);
+  for(const [body,want] of [['zer.connect("p", "ws://127.0.0.1:7010");\n    var int call s = 0;\n    zer.ask("p", "fail", []) as ("s");',"백엔드 'p': 일부러 실패"],
+    ['zer.spawn("p", "node", ["back.js"]);','zer.spawn (프로그램 띄우기) 은 EXE 에서만 됩니다'],['zer.host("srv", 7000);','zer.host (서버 열기) 은 EXE 에서만 됩니다'],['zer.reply("srv", 1, 2);',"'srv' 서버가 없습니다"],['var int call s = 0;\n    zer.ask("q", "x", []) as ("s");',"'q' 연결이 없습니다"],
+    ['zer.connect("p", "ws://127.0.0.1:7010");\n    var int call s = 0;\n    zer.ask("p", "greet", ["a"]) as ("s");','은(는) 숫자가 아니라 int 변수'],['var int call e = 0;\n    zer.receive("p") as ("e");','receive 는 compound 변수에'],['zer.reconnect("zz");',"'zz' 은(는) zer.connect 로 연 연결이 아닙니다"],['var list call l = [1];\n    print(l["a"]);','이름으로 꺼내기 ("이름") 는 compound 에만'],['jaw.connect("p", "ws://x");',"'connect' 은(는) Zerver 로 옮겼습니다"],['zer.route("srv", "/a");','zer.route (서버) 은 EXE 에서만 됩니다']]){
+    L=await run('Use jawbreaker call jaw;\nUse Zerver call zer;\nrun{\n    '+body+'\n}\n',700);
     ok(L.some(x=>x.includes(want)),'backend error: '+want);
   }
  }finally{srv.kill();}}

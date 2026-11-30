@@ -288,20 +288,23 @@ jobs:
           if (-not ($out | Where-Object { "$_" -eq 'is=6 fm=1.5 ch=8 tr=5 ec=[1, "x", [2, 3]] mk=[4, "n4", [4, 8]]' })) { Write-Host '✖ Use c 리스트 · 행렬 · compound (EXE)'; $bad++ }
           if (-not ($out | Where-Object { "$_".Contains('hello from C') })) { Write-Host '✖ C 의 jdh_log'; $bad++ }
           dist\bin\jdh.exe build html SubGame -o sub.html; if ($LASTEXITCODE) { Write-Host '✖ build html'; $bad++ }
-          # 밖의 프로그램 (백엔드) — WebSocket (jaw.connect) · 표준 입출력 (jaw.spawn) — 웹 시험과 같은 main.jb · 같은 줄
+          # 밖의 프로그램 (백엔드) — WebSocket (zer.connect) · 표준 입출력 (zer.spawn) — 웹 시험과 같은 main.jb · 같은 줄
           $srv = Start-Process node -ArgumentList 'tests\peer_back.js', '7010' -PassThru -WindowStyle Hidden
           for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7010); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }   # 백엔드가 포트를 열 때까지 (최대 15초)
           dist\bin\jdh.exe new project PeerGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\peer-main.jb PeerGame\main.jb -Force
           $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ jaw.connect (EXE)'; $bad++ }
+          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ zer.connect (EXE)'; $bad++ }
+          Copy-Item tests\fixtures\webapi-main.jb PeerGame\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
+          if (-not ($out | Where-Object { "$_" -eq 'get=hello lee st=200 a=1 h=yes m=POST none=404' })) { Write-Host '✖ 웹 API (zer.get · zer.request · EXE)'; $bad++ }
           Copy-Item tests\fixtures\peer2-main.jb PeerGame\main.jb -Force
           $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
           foreach ($e in @('me=[["name", "lee"], ["lv", 4], ["bag", [["gold", 10]]], ["hp", 30]] name=lee gold=10', 'pong=["pong", 5] left=1', 'again=3 on=1')) { if ($out -notcontains $e) { Write-Host "✖ 없음 (이름 짝 · receiveFor · reconnect): $e"; $bad++ } }
           Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue
           Copy-Item tests\fixtures\peer-spawn-main.jb PeerGame\main.jb -Force
           $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ jaw.spawn (EXE)'; $bad++ }
+          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ zer.spawn (EXE)'; $bad++ }
           if (-not ($out | Where-Object { "$_".Contains("백엔드 'p': 일부러 실패") })) { Write-Host '✖ 백엔드 오류'; $bad++ }
           # C# 하위 언어 (Use cs · EXE 만 · .NET NativeAOT DLL — 러너의 .NET SDK · VS C++ 도구)
           dotnet --version
@@ -355,12 +358,12 @@ jobs:
           $expect = @('inner x=2', 'inner x2=12', 'outer x=1', 'k=1', 'k=11', 'k=21', 'x after loop=5 i=4', 'n=3', 'fact=3628800 sh=107 sh1=3', 'rep=ababab', 'l=[1, 4, 9, 16] avg=7.5', 'g=7', 's=ab32.55', 'wrap=-2147483648', 'div=3', 'fdiv=3', 'b=1', 'neg=-7', 'f3=1', 'c=[1, "xy", [2, 3]]', 'm=[1, 2 | 10, 4]', 'cmp 1 1 1 2 -2', 't=xxxx', 'acc=10')
           $bad = 0; foreach ($e in $expect) { if ($out -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
           if ($bad) { exit 1 }
-      - name: 서버 시험 (jdh new server jb · node · python → server.bat 으로 띄움 → EXE 게임이 jaw.connect · ask · emit · receive · replyErr)
+      - name: 서버 시험 (jdh new server jb · node · python → server.bat 으로 띄움 → EXE 게임이 zer.connect · ask · emit · receive · replyErr)
         shell: pwsh
         run: |
           $env:JDH_HOME = ''; $env:PATH = "$PWD\dist\bin;$env:PATH"; $env:JDH_NOPAUSE = '1'
           $bad = 0
-          # ① jaw.host 서버 (클라이언트 둘이 끝나면 서버도 끝남) — host-main.jb
+          # ① zer.host 서버 (클라이언트 둘이 끝나면 서버도 끝남) — host-main.jb
           dist\bin\jdh.exe new server HostSrv jb; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\host-main.jb HostSrv\server.jb -Force; Copy-Item tests\fixtures\host-math.jb HostSrv\host-math.jb -Force
           dist\bin\jdh.exe new project HostCli; Copy-Item tests\fixtures\host-client-main.jb HostCli\main.jb -Force
@@ -381,15 +384,16 @@ jobs:
           if (-not ($so | Where-Object { "$_".Contains("ws://127.0.0.1:7020") })) { Write-Host '✖ 서버 주소를 찍지 않았습니다'; $bad++ }
           # ② 틀 그대로 (jb · node · python) — 같은 클라이언트로 add · 알림을 모두에게
           dist\bin\jdh.exe new project TplCli
-          Set-Content TplCli\main.jb "Use jawbreaker call jaw;`r`nrun{`r`n    jaw.connect(`"srv`", `"ws://127.0.0.1:7000`");`r`n    var int call n = 0;`r`n    jaw.ask(`"srv`", `"add`", [3, 4]) as (`"n`");`r`n    jaw.emit(`"srv`", `"chat`", `"hi`");`r`n    var compound call e = [];`r`n    jaw.receive(`"srv`") as (`"e`");`r`n    print(`"add=`" + n + `" e=`" + e);`r`n}`r`n" -Encoding utf8
+          Set-Content TplCli\main.jb "Use jawbreaker call jaw;`r`nUse Zerver call zer;`r`nrun{`r`n    zer.connect(`"srv`", `"ws://127.0.0.1:7000`");`r`n    var int call n = 0;`r`n    zer.ask(`"srv`", `"add`", [3, 4]) as (`"n`");`r`n    zer.emit(`"srv`", `"chat`", `"hi`");`r`n    var compound call e = [];`r`n    zer.receive(`"srv`") as (`"e`");`r`n    print(`"add=`" + n + `" e=`" + e);`r`n}`r`n" -Encoding utf8
           cmd /c "dist\bin\jdh.exe run TplCli < NUL > NUL 2>&1"
           foreach ($k in @('jb', 'node', 'python')) {
             dist\bin\jdh.exe new server "Tpl_$k" $k; if ($LASTEXITCODE) { $bad++; continue }
             $sp = Start-Process cmd -ArgumentList '/c', 'server.bat' -WorkingDirectory "Tpl_$k" -RedirectStandardOutput "tpl-$k.txt" -RedirectStandardError "tpl-$k-err.txt" -PassThru -WindowStyle Hidden
             for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7000); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
             $o = cmd /c "dist\bin\jdh.exe run TplCli < NUL 2>&1"
-            $h = if ($k -eq 'jb') { curl.exe -s "http://127.0.0.1:7000/x" } else { curl.exe -s "http://127.0.0.1:7000/api/hello?name=lee" }; Write-Host "[$k] http: $h"
-            if ($k -eq 'jb' -and $h -ne '[["path","/x"],["method","GET"]]') { Write-Host "✖ 서버 틀 $k : HTTP 답이 다릅니다"; $bad++ }
+            $h = curl.exe -s "http://127.0.0.1:7000/api/hello?name=lee"; Write-Host "[$k] http: $h"
+            if ($k -eq 'jb' -and $h -ne 'hello lee') { Write-Host "✖ 서버 틀 $k : HTTP 답이 다릅니다 (zer.route · zerkit)"; $bad++ }
+            if ($k -eq 'jb') { $w = curl.exe -s "http://127.0.0.1:8080/"; if ("$w" -notmatch 'JawBreaker') { Write-Host '✖ 서버 틀 jb : ServerKit (www/) 가 게임 파일을 내놓지 않습니다'; $bad++ }; $nf = curl.exe -s -o NUL -w '%{http_code}' "http://127.0.0.1:7000/x"; if ($nf -ne '404') { Write-Host "✖ zer.route 밖의 경로가 404 가 아닙니다 ($nf)"; $bad++ } }
             if ($k -ne 'jb' -and $h -notmatch '"hello": ?"lee"') { Write-Host "✖ 서버 틀 $k : HTTP 답이 다릅니다"; $bad++ }
             Write-Host "[$k] $o"; Get-Content "tpl-$k.txt" -Encoding utf8 | Select-Object -First 4 | ForEach-Object { Write-Host "  [$k] $_" }
             if (-not ($o | Where-Object { "$_" -match '^add=7 e=\["chat", "(\[알림\] )?hi"\]$' })) { Write-Host "✖ 서버 틀 $k : 클라이언트 줄이 없습니다"; Get-Content "tpl-$k-err.txt"; $bad++ }
@@ -452,15 +456,15 @@ jobs:
           $hex = ($p8[0..25] | ForEach-Object { $_.ToString('x2') }) -join ''
           Write-Host "pkcs8: $hex"
           if ($hex -notmatch '^3082....020100300d06092a864886f70d0101010500') { Write-Host '✖ 서명 키가 PKCS#8 이 아닙니다'; $bad++ }
-          # jaw.connect 를 쓰는 게임 = INTERNET 권한 + ws:// 허용 (usesCleartextTraffic) · 안 쓰는 게임 (ApkGame) 은 없음
+          # zer.connect 를 쓰는 게임 = INTERNET 권한 + ws:// 허용 (usesCleartextTraffic) · 안 쓰는 게임 (ApkGame) 은 없음
           dist\bin\jdh.exe new project ApkNet; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\host-client-main.jb ApkNet\main.jb -Force
           dist\bin\jdh.exe build apk ApkNet -o ApkNet.apk; if ($LASTEXITCODE) { exit 1 }
           $bn = & "$bt\aapt.exe" dump badging ApkNet.apk 2>&1
-          if (-not ($bn | Where-Object { "$_" -match "uses-permission: name='android.permission.INTERNET'" })) { Write-Host '✖ jaw.connect 를 쓰는데 INTERNET 권한이 없습니다'; $bad++ }
+          if (-not ($bn | Where-Object { "$_" -match "uses-permission: name='android.permission.INTERNET'" })) { Write-Host '✖ zer.connect 를 쓰는데 INTERNET 권한이 없습니다'; $bad++ }
           $xt = & "$bt\aapt.exe" dump xmltree ApkNet.apk AndroidManifest.xml 2>&1; $xt | Select-String 'Cleartext' | ForEach-Object { Write-Host "  $_" }
           if (-not ($xt | Where-Object { "$_" -match 'usesCleartextTraffic.*=\(type 0x12\)0xffffffff' })) { Write-Host '✖ usesCleartextTraffic 가 없습니다'; $bad++ }
-          if ($bd | Where-Object { "$_" -match 'android.permission.INTERNET' }) { Write-Host '✖ jaw.connect 를 안 쓰는 게임에 INTERNET 권한이 있습니다'; $bad++ }
+          if ($bd | Where-Object { "$_" -match 'android.permission.INTERNET' }) { Write-Host '✖ zer.connect 를 안 쓰는 게임에 INTERNET 권한이 있습니다'; $bad++ }
           & "$bt\apksigner.bat" verify ApkNet.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkNet 서명 검사 실패'; $bad++ }
           if ($bad) { exit 1 }
       - name: JawBreaker Dev. 시험 (네이티브 에디터 — 프로젝트를 열고 ▶ 실행 (run.bat) · 로그 칸에 출력 · 창 그림)

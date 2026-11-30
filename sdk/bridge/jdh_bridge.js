@@ -1,7 +1,7 @@
 // jdh_bridge.js — JawBreaker 게임과 주고받는 Node 백엔드 도우미 (설치할 것 없음 · Node 18+)
 //
-//   게임 쪽:  jaw.connect("p", "ws://127.0.0.1:7000");   (웹 · EXE)
-//             jaw.spawn("p", "node", ["back.js"]);        (EXE 만 · 표준 입출력으로 연결)
+//   게임 쪽:  zer.connect("p", "ws://127.0.0.1:7000");   (웹 · EXE)
+//             zer.spawn("p", "node", ["back.js"]);        (EXE 만 · 표준 입출력으로 연결)
 //             jaw.call("p", "score", [3, 4]) as ("v");    jaw.send("p", "hit", [10, 20]);   jaw.recv("p") as ("e");
 //
 //   이쪽 (back.js):
@@ -37,7 +37,7 @@ class Bridge {
   }
 }
 
-// 표준 입출력 (jaw.spawn 으로 띄웠을 때) — 한 줄 = 메시지 하나 · 로그는 console.error 로 (stdout 은 규약 전용)
+// 표준 입출력 (zer.spawn 으로 띄웠을 때) — 한 줄 = 메시지 하나 · 로그는 console.error 로 (stdout 은 규약 전용)
 function stdio() {
   const b = new Bridge(), peer = { write: s => process.stdout.write(s + '\n') };
   b.peers.add(peer); let buf = '';
@@ -47,21 +47,21 @@ function stdio() {
   return b;
 }
 
-// localhost WebSocket 서버 (jaw.connect) — 기본은 127.0.0.1 에서만 받음
+// localhost WebSocket 서버 (zer.connect) — 기본은 127.0.0.1 에서만 받음
 function serve(opt = {}) {
   const b = new Bridge(), port = opt.port || 7000, host = opt.host || '127.0.0.1';
   const srv = http.createServer((q, r) => {
     const cors = { 'Access-Control-Allow-Origin': '*' };
     if (q.method === 'OPTIONS') { r.writeHead(204, { ...cors, 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': '*' }); r.end(); return; }
     const u = new URL(q.url, 'http://x'), f = b.routes.get(u.pathname) || b.routes.get('*');
-    if (!f) { r.writeHead(404, { ...cors, 'Content-Type': 'text/plain; charset=utf-8' }); r.end('not found'); return; }
+    if (!f) { r.writeHead(404, { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': 9 }); r.end('not found'); return; }
     let body = ''; q.setEncoding('utf8'); q.on('data', d => { body += d; });
     q.on('end', async () => {
       try {
         const v = await f({ method: q.method, path: u.pathname, query: Object.fromEntries(u.searchParams), body, headers: q.headers });
-        const txt = typeof v === 'string';
-        r.writeHead(200, { ...cors, 'Content-Type': (txt ? 'text/plain' : 'application/json') + '; charset=utf-8' }); r.end(txt ? v : JSON.stringify(v === undefined ? null : v));
-      } catch (e) { r.writeHead(500, { ...cors, 'Content-Type': 'text/plain; charset=utf-8' }); r.end(String(e && e.message || e)); }
+        const txt = typeof v === 'string', out = Buffer.from(txt ? v : JSON.stringify(v === undefined ? null : v), 'utf8');
+        r.writeHead(200, { ...cors, 'Content-Type': (txt ? 'text/plain' : 'application/json') + '; charset=utf-8', 'Content-Length': out.length }); r.end(out);
+      } catch (e) { const out = Buffer.from(String(e && e.message || e), 'utf8'); r.writeHead(500, { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': out.length }); r.end(out); }
     });
   });
   srv.on('upgrade', (req, sock) => {
@@ -102,6 +102,6 @@ function showUrls(port) {
   const os = require('os'), ips = [];
   for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) ips.push(a.address);
   console.log(`⇄ 서버 열림 — 이 PC: ws://127.0.0.1:${port}` + (ips.length ? ' · 같은 네트워크 (휴대폰 등): ' + ips.map(ip => `ws://${ip}:${port}`).join(' · ') : ''));
-  console.log('  게임에서: jaw.connect("srv", "위 주소");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)');
+  console.log('  게임에서: zer.connect("srv", "위 주소");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)');
 }
 module.exports = { serve, stdio, Bridge, showUrls };
