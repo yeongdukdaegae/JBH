@@ -84,9 +84,10 @@ typedef struct Info {
     const char *name; int ty; int dims[2]; int hasDims;
     int kind; const char *mod; int runK; int param;
     const char *file, *clash; int line; int used;
+    int inh;   /* jaw.extends 로 물려받은 파일 변수 (같은 형식으로 다시 선언 가능) */
 } Info;
 /* 명령의 대상 */
-enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT };
+enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH };   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
 /* jaw.now… (지금 시각 · 이 컴퓨터의 시간대): 0 년 1 월 2 일 3 요일 (0 = 일) 4 시 5 분 6 초 7 밀리초 8 Unix 초 */
 #define JAW_NOW_LIST "nowYear, nowMonth, nowDate, nowDay, nowHour, nowMinute, nowSecond, nowMilli, nowTime"
 int jaw_now_key(const char *name);
@@ -139,6 +140,7 @@ struct Node {
     const char **folderNames, **folderPaths; int nfolder;
     Info *jinfo; const char *jname;
     int belongOk; const char *gotoLabel;
+    int extOk, tagCall;   /* jaw.extends 가 run{ } 맨 위 · <태그>.메서드(…) */
     /* 문장 */
     Node *expr;                       /* var init · assign · eassign · oassign 값 · if cond · loop cond */
     Node *ms;
@@ -161,6 +163,7 @@ struct Module {
     struct InfoMap *globals;
     Node **funcs; int nfuncs;
     int bound, sceneBound;
+    Module *ext; int extLine, funcsDone, checked;   /* jaw.extends("부모.jb") 의 부모 · 함수 표 (물려받은 것 포함) · 검사함 */
     struct { int scene; const char *id; } belong[16]; int nbelong;
     struct { const char *name; int line; } labels[512]; int nlabels; int labelsBuilt;
     int *stmtLines; int nstmt; int stmtBuilt;

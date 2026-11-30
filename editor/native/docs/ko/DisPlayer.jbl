@@ -170,6 +170,22 @@
 //        player.jb:  var int call hp = 100;
 //                    run{ dis.BelongObj("hero"); dis.setObject([obj.Xpos, obj.Ypos + 30], "hpbar", [40, 6], "#f44"); obj.Ypos = 50; }
 //
+// ── 객체 (메서드 · 상속 · 복제) ──
+//   귀속된 파일의 func = 그 오브젝트의 메서드 — 다른 파일에서 오브젝트id.함수(…) 로 부름
+//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ return(hp); }
+//     main.jb:    hero.heal(5);   var int call h = hero.getHp();
+//                                · 그 오브젝트의 변수 · obj. (자기 자신) 위에서 실행 · 값을 돌려주는 func 는 식 안에서도
+//                                · .jb 의 func 는 그 파일 안에서는 이름만으로 부름 (heal(5);)
+//   <태그>.함수(…);               그 태그가 붙은 오브젝트마다 각자의 함수 (다형성) — 예) <enemy>.hit(3);
+//                                · 그 함수가 없는 오브젝트 · 꺼진 오브젝트는 건너뜀
+//                                · 같은 이름의 함수는 파일마다 매개변수 · 돌려주는 형식이 같아야 함
+//   jaw.extends("부모.jb");      run{ } 맨 위 (첫 줄) 에 — 부모 파일의 변수 · 함수 · run{ } 을 물려받음 (파일마다 하나)
+//                                · 같은 이름의 func 는 내 것이 이김 · 같은 이름의 var 는 같은 형식으로 다시 쓰면 내 처음 값
+//     slime.jb:   var int call hp = 20;   run{ jaw.extends("enemy.jb"); dis.BelongObj("slime"); }
+//   dis.cloneObj("원본", "새 id"); 오브젝트 복제 — 모양 · 위치 · 크기 · 색 · 글자 · 태그 · 충돌 · 부모를 복사하고
+//                                귀속 코드를 새 오브젝트 기준으로 처음부터 (변수는 처음 값 · 자식 · 움직이는 중인 것은 복사하지 않음)
+//                                · 복제한 오브젝트의 변수도 obj.새id.변수 · 메서드도 새id.함수()
+//
 // ── 변수 (읽기 전용, 별칭에 따라 이름이 바뀜) ──
 //   dis.displayX                 디스플레이 가로 크기 (화면 단위)
 //   dis.displayY                 디스플레이 세로 크기 (화면 단위, 위쪽 여백 제외)

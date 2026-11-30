@@ -15,7 +15,7 @@
 //
 // ── 程式碼檔案 (.jb) ───────────────────
 //   Use jawbreaker call jaw;     用別名使用函式庫 id
-//   var 型別 call 名稱 = 值;     最上層只能寫 Use, var, run
+//   var 型別 call 名稱 = 值;     最上層只能寫 Use, var, func, run
 //   var public 型別 call 名稱;   整個專案 (所有 .jb · .jbl) 共用的變數
 //                                · 宣告時不能賦值 → 在 run 中寫 名稱 = 值;
 //                                · 在其他檔案中寫相同的宣告就是同一個變數 (型別必須相同)

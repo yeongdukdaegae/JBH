@@ -1,0 +1,8 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+var int call hp = 500;
+func hit(int d){ hp = hp - d * 2; }
+run{
+    jaw.extends("oop-enemy.jb");
+    dis.BelongObj("oopBoss");
+}

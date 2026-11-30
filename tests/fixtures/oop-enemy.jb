@@ -1,0 +1,10 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// 부모 파일 (jaw.extends 로 물려받음) — 변수 · 함수 · run{ }
+var int call hp = 10;
+var int call ticks = 0;
+func hit(int d){ hp = hp - d; }
+func string cry(){ return("..."); }
+run{
+    loop{ ticks = ticks + 1; jaw.wait(20); }
+}

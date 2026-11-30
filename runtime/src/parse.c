@@ -420,6 +420,11 @@ static Node *stmt(void) {
         E("여기서는 '%s' 을(를) 쓸 수 없습니다", t->v);
     }
     if (t->t == T_TYPE && !strcmp(t->v, "data") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".")) { Node *n = dataRef(N_DSET, t); semi(); return n; }
+    if (t->t == T_OP && !strcmp(t->v, "<") && TK(1)->t == T_ID && TK(2)->t == T_OP && !strcmp(TK(2)->v, ">") && TK(3)->t == T_OP && !strcmp(TK(3)->v, ".")) {   /* <태그>.메서드(…); — 그 태그가 붙은 오브젝트마다 */
+        Tok *tg = TK(1); S->p += 4; Tok *m = ident("메서드 이름");
+        if (!isOp("(")) EL(m->line, "'<%s>.%s' 다음에는 ( ) 가 필요합니다 (예: <%s>.%s();)", tg->v, m->v, tg->v, m->v);
+        Node *c = callN(t->line, jb_in(jb_fmt("<%s>", tg->v)), m->v); c->args = argsList(); c->tagCall = 1; semi(); return c;
+    }
     if (t->t == T_TYPE) E("변수는 'var %s call 이름;' 형태로 만듭니다", t->v);
     if (t->t == T_ID) {
         Tok *nx = TK(1);
@@ -528,9 +533,9 @@ static Node *top(void) {
         if (!strcmp(t->v, "var")) return varDecl(1);
         if (!strcmp(t->v, "Lib")) { if (!S->isLib) E("Lib 헤더는 라이브러리(.jbl) 파일에서만 쓸 수 있습니다"); return libHeader(); }
         if (!strcmp(t->v, "run")) { if (S->isLib) E("run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다"); S->p++; Node *n = N(N_RUN, t->line); n->body = block(); return n; }
-        if (!strcmp(t->v, "func")) { if (!S->isLib) E("func 는 라이브러리(.jbl) 파일에서만 정의할 수 있습니다"); return funcDef(); }
+        if (!strcmp(t->v, "func")) return funcDef();   /* .jb 의 func = 그 파일 안에서 부름 · 귀속된 오브젝트의 메서드 (hero.iceTea()) */
     }
-    if (!S->isLib) E("코드는 run{ ... } 안에 써야 실행됩니다 (파일 최상위에는 Use, var, run 만 쓸 수 있습니다)");
+    if (!S->isLib) E("코드는 run{ ... } 안에 써야 실행됩니다 (파일 최상위에는 Use, var, func, run 만 쓸 수 있습니다)");
     E("라이브러리 최상위에는 Lib, Use, var, func 만 쓸 수 있습니다");
     return NULL;
 }

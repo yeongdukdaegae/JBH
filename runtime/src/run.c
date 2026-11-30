@@ -394,6 +394,8 @@ char *evs(Node *e, Env *env) {
     char *s = fmt_any(v); v_free(&v); return s;
 }
 static Value callValue(Node *c, Env *env);
+static Env *envRoot(Env *e) { while (e->p) e = e->p; return e; }
+static int methCall(Node *c, Env *env, Value *out);
 /* 복사하지 않고 읽기 — 변수 · 라이브러리 변수 · obj.id.변수 · 리스트 항목 */
 Value *ev_ref(Node *e, Env *env) {
     switch (e->k) {
@@ -809,7 +811,7 @@ int exec(Node *s, Env *env) {
         else if (s->target == M_USER) {
             Node *def = s->tdef; Dc *dc = dcOf(env);
             if (dc->n >= 200) RT(s, "함수 호출이 너무 깊습니다 (무한 재귀?)");
-            Env *fenv = env_new(lib_env(s->tmod->name)); fenv->dc = dc; fenv->tk = env->tk;
+            Env *fenv = env_new(s->tmod->isLib ? lib_env(s->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = env->tk;   /* .jb 의 func 는 그 파일 (그 오브젝트) 의 변수 위에서 */
             for (int i = 0; i < def->nparams; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(chkd(ev(s->args.v[i], env), s->args.v[i]), def->params[i].ty, def->params[i].dims));
             dc->n++;
             r = seq(&def->body, 0, fenv);
@@ -818,6 +820,7 @@ int exec(Node *s, Env *env) {
             if (r == S_GOTO) jb_fail(C.gotoFile, C.gotoAt, "goTo(%d): %d번째 줄의 문장을 찾을 수 없습니다 — 지금 있는 블록이나 그 바깥 블록의 문장으로만 갈 수 있습니다 (안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감)", C.gotoLine, C.gotoLine);
             env_free(fenv);
         }
+        else if (s->target == M_METH) r = methCall(s, env, NULL);
         else if (s->target == M_BELONG) r = gfx_belong(s, env);
         else r = gfx_call(s, env);
         if (r == S_OK && C.sig) { r = C.sig; C.sig = 0; }   /* 값 함수 안의 sendto · 귀속 해제 */
@@ -827,10 +830,39 @@ int exec(Node *s, Env *env) {
     RT(s, "알 수 없는 문장입니다");
     return S_OK;
 }
+/* 오브젝트의 메서드 — hero.iceTea(…) · <태그>.iceTea(…) (태그면 그 메서드가 있는 오브젝트마다 · 없는 것은 건너뜀)
+ *   그 오브젝트의 귀속 파일 (jaw.extends 부모 포함 · 내 것이 먼저) 의 func 를 그 오브젝트의 변수 · obj. (자기 자신) 위에서 · 인자는 한 번만 계산 */
+static int methCall(Node *c, Env *env, Value *out) {
+    Node *d0 = c->tdef; int np = c->args.n;
+    Value *av = jb_alloc(sizeof(Value) * (np + 1));
+    for (int i = 0; i < np; i++) av[i] = chkd(ev(c->args.v[i], env), c->args.v[i]);
+    if (out) *out = dflt(d0->retTy, d0->retDims);
+    const char **ids = NULL; int n = gfx_method_targets(c, env, &ids), r = S_OK;
+    for (int k = 0; k < n; k++) {
+        Node *def = NULL; Env *ie = gfx_method_find(ids[k], c->name, &def);
+        if (!ie) { if (c->tagCall) continue; RT(c, "오브젝트 '%s' 에 귀속된 파일에 메서드 '%s' 이(가) 없습니다", ids[k], c->name); }
+        Dc *dc = dcOf(env); if (dc->n >= 200) RT(c, "함수 호출이 너무 깊습니다 (무한 재귀?)");
+        Env *fenv = env_new(ie); fenv->dc = dc; fenv->tk = out ? NULL : env->tk;
+        for (int i = 0; i < def->nparams; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(v_copy(av[i]), def->params[i].ty, def->params[i].dims));
+        const char *ps = C.selfNow; C.selfNow = ids[k];
+        dc->n++;
+        if (out && C.sync++ == 0) { C.syncNode = c; C.syncStart = perf_now(); }
+        int rr = seq(&def->body, 0, fenv);
+        dc->n--; if (out) C.sync--; C.selfNow = ps;
+        if (rr == S_GOTO) jb_fail(C.gotoFile, C.gotoAt, "goTo(%d): %d번째 줄의 문장을 찾을 수 없습니다 — 지금 있는 블록이나 그 바깥 블록의 문장으로만 갈 수 있습니다 (안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감)", C.gotoLine, C.gotoLine);
+        if (rr == S_RET) { if (out) { v_free(out); *out = C.ret; } else v_free(&C.ret); C.ret = v_num(0); rr = S_OK; }
+        env_free(fenv);
+        if (rr != S_OK) { if (out) { if (rr == S_SEND || rr == S_DEAD) C.sig = rr; } else r = rr; break; }
+    }
+    for (int i = 0; i < np; i++) v_free(&av[i]);
+    free(av); free(ids);
+    return r;
+}
 static Value callValue(Node *c, Env *env) {
     Node *def = c->tdef; Dc *dc = dcOf(env);
     if (dc->n >= 200) RT(c, "함수 호출이 너무 깊습니다 (무한 재귀?)");
-    Env *fenv = env_new(lib_env(c->tmod->name)); fenv->dc = dc; fenv->tk = NULL;
+    if (c->target == M_METH) { Value out; methCall(c, env, &out); return out; }
+    Env *fenv = env_new(c->tmod->isLib ? lib_env(c->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = NULL;
     for (int i = 0; i < def->nparams; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(chkd(ev(c->args.v[i], env), c->args.v[i]), def->params[i].ty, def->params[i].dims));
     const char *prevSelf = C.selfNow;
     dc->n++;
@@ -944,12 +976,17 @@ int rt_run_body_thread(NodeList *body, Env *env) {
     if (r == S_GOTO) jb_fail(C.gotoFile, C.gotoAt, "goTo(%d): %d번째 줄의 문장을 찾을 수 없습니다 — 지금 있는 블록이나 그 바깥 블록의 문장으로만 갈 수 있습니다 (안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감)", C.gotoLine, C.gotoLine);
     return r;
 }
+void rt_module_vars(Module *m, Env *env) {
+    if (m->ext) rt_module_vars(m->ext, env);   /* 부모 먼저 · 내가 같은 이름을 다시 선언하면 같은 자리에 내 값 */
+    for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_VAR) exec(m->ast.v[i], env);
+}
+static void extThread(void *a) { RunArg r = *(RunArg *)a; free(a); C.selfNow = env_self(r.env); rt_run_body_thread(r.body, r.env); }
 static void spawnRun(NodeList *body, Env *env) { RunArg *a = jb_alloc(sizeof *a); a->body = body; a->env = env; rt_spawn_now(runThread, a); }
 /* 파일 최상위 var 를 만들고 run{ } 들을 차례로 시작 (각 run 은 첫 기다림까지 바로 실행 — 편집기와 같음) */
 int rt_run_task_here(const char *path) {
     Module *m = task_by_path(path);
     Env *env = env_new(NULL);
-    for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_VAR) exec(m->ast.v[i], env);
+    rt_module_vars(m, env);
     for (int i = 0; i < m->ast.n; i++) {
         Node *r = m->ast.v[i]; if (r->k != N_RUN) continue;
         Env *renv = env_new(env); env_add_run(env, renv); renv->dc = jb_calloc(sizeof(Dc));
@@ -982,7 +1019,7 @@ static void debugThread(void *a) {   /* 파일 최상위 var 를 만들고 (오�
     Module *m = task_by_path(x.path); Env *env = env_new(NULL); env->tk = x.d->tk;
     jmp_buf jb; JB_CATCH = &jb;
     if (setjmp(jb)) { JB_CATCH = NULL; dbgFail(x.d); x.d->running--; return; }
-    for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_VAR) exec(m->ast.v[i], env);
+    rt_module_vars(m, env);
     JB_CATCH = NULL;
     for (int i = 0; i < m->ast.n; i++) {
         Node *rn = m->ast.v[i]; if (rn->k != N_RUN) continue;
@@ -1276,6 +1313,15 @@ int jaw_call(Node *c, Env *env) {
         return S_OK;
     }
     if (!strcmp(n, "termDebug")) { char *id = evs(c->args.v[0], env); rt_debug_term(jb_in(id)); free(id); return S_OK; }
+    if (!strcmp(n, "extends")) {   /* jaw.extends("부모.jb"); — run{ } 맨 위 · 부모 파일의 run{ } 들도 이 파일 (이 오브젝트) 의 변수 위에서 시작 (변수 · 함수는 검사 · 시작 때 이미 물려받음) */
+        Module *pm = task_by_path(c->taskPath); Env *root = envRoot(env);
+        for (int i = 0; i < pm->ast.n; i++) {
+            Node *rn = pm->ast.v[i]; if (rn->k != N_RUN) continue;
+            Env *renv = env_new(root); env_add_run(root, renv); renv->dc = jb_calloc(sizeof(Dc));
+            RunArg *a = jb_alloc(sizeof *a); a->body = &rn->body; a->env = renv; rt_spawn_now(extThread, a);
+        }
+        return S_OK;
+    }
     if (!strcmp(n, "setup")) {
         if (rt_alive() >= 4096) RT(c, "setup 으로 동시에 실행 중인 파일이 너무 많습니다");
         rt_sys("⇉ setup %s", c->taskPath);

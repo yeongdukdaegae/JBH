@@ -15,7 +15,7 @@
 //
 // ── Code files (.jb) ───────────────────
 //   Use jawbreaker call jaw;     use a library id under an alias
-//   var type call name = value;  the top level allows only Use, var, run
+//   var type call name = value;  the top level allows only Use, var, func, run
 //   var public type call name;   a variable shared by the whole project (every .jb · .jbl)
 //                                · no value at declaration → set it in run with name = value;
 //                                · the same declaration in another file is the same variable (same type)

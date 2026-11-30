@@ -1,0 +1,8 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+var int call hp = 100;
+func iceTea(int n){ hp = hp + n; obj.Xpos = obj.Xpos + 1; }
+func int getHp(){ return(hp); }
+run{
+    dis.BelongObj("oopHero");
+}

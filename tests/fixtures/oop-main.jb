@@ -1,0 +1,28 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// 객체지향 시험 (웹 · EXE 같은 줄): .jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends (덮어쓰기 · 물려받기 · 부모 run) · dis.cloneObj
+func int twice(int a){ return(a * 2); }
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "oopHero", [40, 40], "#ffffff");
+    dis.setObject([100, 0], "oopSlime", [30, 30], "#00ff00");
+    dis.setObject([200, 0], "oopBoss", [60, 60], "#ff0000");
+    dis.tagObj("oopSlime", "oopEnemy");
+    dis.tagObj("oopBoss", "oopEnemy");
+    jaw.wait(100);
+    print("oop twice=" + twice(4));
+    oopHero.iceTea(3);
+    print("oop hero hp=" + obj.oopHero.hp + " get=" + oopHero.getHp() + " x=" + obj.oopHero.Xpos);
+    <oopEnemy>.hit(5);
+    print("oop slime hp=" + obj.oopSlime.hp + " boss hp=" + obj.oopBoss.hp);
+    print("oop boss cry=" + oopBoss.cry() + " slime cry=" + oopSlime.cry());
+    dis.cloneObj("oopSlime", "oopSlime2");
+    jaw.wait(100);
+    var int call tk = 0;
+    if [obj.oopSlime.ticks > 0]{ tk = 1; }
+    print("oop clone hp=" + obj.oopSlime2.hp + " x=" + obj.oopSlime2.Xpos + " ticks=" + tk);
+    <oopEnemy>.hit(1);
+    print("oop after tag: slime=" + obj.oopSlime.hp + " slime2=" + obj.oopSlime2.hp + " boss=" + obj.oopBoss.hp);
+    jaw.terminate();
+}

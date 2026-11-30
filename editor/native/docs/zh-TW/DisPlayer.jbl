@@ -170,6 +170,22 @@
 //        player.jb:  var int call hp = 100;
 //                    run{ dis.BelongObj("hero"); dis.setObject([obj.Xpos, obj.Ypos + 30], "hpbar", [40, 6], "#f44"); obj.Ypos = 50; }
 //
+// ── 物件 (方法 · 繼承 · 複製) ──
+//   歸屬檔案中的 func = 該物件的方法 — 在其他檔案中用 物件id.函式(…) 呼叫
+//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ return(hp); }
+//     main.jb:    hero.heal(5);   var int call h = hero.getHp();
+//                                · 在該物件的變數 · obj. (自身) 上執行 · 回傳值的 func 也可用在運算式中
+//                                · .jb 的 func 在本檔案中只用名稱呼叫 (heal(5);)
+//   <標籤>.函式(…);               帶該標籤的每個物件各自執行自己的函式 (多型) — 例) <enemy>.hit(3);
+//                                · 沒有該函式的物件 · 已停用的物件會跳過
+//                                · 同名函式在各檔案中的參數 · 回傳型別必須相同
+//   jaw.extends("父.jb");        寫在 run{ } 最上面 (第一行) — 繼承父檔案的變數 · 函式 · run{ } (每個檔案一個)
+//                                · 同名 func 以自己的為準 · 同名 var 用相同型別重新宣告時為自己的初始值
+//     slime.jb:   var int call hp = 20;   run{ jaw.extends("enemy.jb"); dis.BelongObj("slime"); }
+//   dis.cloneObj("原物件", "新 id"); 複製物件 — 複製形狀 · 位置 · 大小 · 顏色 · 文字 · 標籤 · 碰撞 · 父物件
+//                                並以新物件為準從頭執行歸屬程式碼 (變數為初始值 · 不複製子物件 · 正在進行的移動)
+//                                · 複製物件的變數也用 obj.新id.變數 · 方法用 新id.函式()
+//
 // ── 變數 (唯讀，名稱隨別名變化) ────────────────
 //   dis.displayX                 顯示畫面寬度 (螢幕單位)
 //   dis.displayY                 顯示畫面高度 (螢幕單位，不含上方留白)

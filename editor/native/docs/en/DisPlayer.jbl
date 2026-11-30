@@ -170,6 +170,22 @@
 //        player.jb:  var int call hp = 100;
 //                    run{ dis.BelongObj("hero"); dis.setObject([obj.Xpos, obj.Ypos + 30], "hpbar", [40, 6], "#f44"); obj.Ypos = 50; }
 //
+// ── Objects (methods · inheritance · cloning) ──
+//   a func in a bound file = a method of that object — call it from other files as objectId.function(…)
+//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ return(hp); }
+//     main.jb:    hero.heal(5);   var int call h = hero.getHp();
+//                                · runs on that object's variables · obj. (itself) · a func that returns a value works in expressions too
+//                                · inside its own .jb file a func is called by name alone (heal(5);)
+//   <tag>.function(…);           each object with that tag runs its own function (polymorphism) — e.g. <enemy>.hit(3);
+//                                · objects without that function · disabled objects are skipped
+//                                · functions with the same name must have the same parameters · return type in every file
+//   jaw.extends("parent.jb");    at the top (first line) of run{ } — inherit the parent file's variables · functions · run{ } (one per file)
+//                                · my func of the same name wins · a var of the same name redeclared with the same type uses my initial value
+//     slime.jb:   var int call hp = 20;   run{ jaw.extends("enemy.jb"); dis.BelongObj("slime"); }
+//   dis.cloneObj("source", "new id"); clone an object — copies shape · position · size · color · text · tags · collider · parent
+//                                and starts its bound code fresh for the new object (variables start at their initial values · children · running moves are not copied)
+//                                · the clone's variables are obj.newId.var · its methods newId.function()
+//
 // ── Variables (read-only; names follow your alias) ──
 //   dis.displayX                 display width (screen units)
 //   dis.displayY                 display height (screen units, without the top margin)

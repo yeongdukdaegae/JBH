@@ -170,6 +170,22 @@
 //        player.jb:  var int call hp = 100;
 //                    run{ dis.BelongObj("hero"); dis.setObject([obj.Xpos, obj.Ypos + 30], "hpbar", [40, 6], "#f44"); obj.Ypos = 50; }
 //
+// ── 对象 (方法 · 继承 · 复制) ──
+//   归属文件中的 func = 该对象的方法 — 在其他文件中用 对象id.函数(…) 调用
+//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ return(hp); }
+//     main.jb:    hero.heal(5);   var int call h = hero.getHp();
+//                                · 在该对象的变量 · obj. (自身) 上运行 · 返回值的 func 也可用在表达式中
+//                                · .jb 的 func 在本文件中只用名称调用 (heal(5);)
+//   <标签>.函数(…);               带该标签的每个对象各自运行自己的函数 (多态) — 例) <enemy>.hit(3);
+//                                · 没有该函数的对象 · 已停用的对象会跳过
+//                                · 同名函数在各文件中的参数 · 返回类型必须相同
+//   jaw.extends("父.jb");        写在 run{ } 最上面 (第一行) — 继承父文件的变量 · 函数 · run{ } (每个文件一个)
+//                                · 同名 func 以自己的为准 · 同名 var 用相同类型重新声明时为自己的初始值
+//     slime.jb:   var int call hp = 20;   run{ jaw.extends("enemy.jb"); dis.BelongObj("slime"); }
+//   dis.cloneObj("原对象", "新 id"); 复制对象 — 复制形状 · 位置 · 大小 · 颜色 · 文字 · 标签 · 碰撞 · 父对象
+//                                并以新对象为准从头运行归属代码 (变量为初始值 · 不复制子对象 · 正在进行的移动)
+//                                · 复制对象的变量也用 obj.新id.变量 · 方法用 新id.函数()
+//
 // ── 变量 (只读，名称随别名变化) ────────────────
 //   dis.displayX                 显示画面宽度 (屏幕单位)
 //   dis.displayY                 显示画面高度 (屏幕单位，不含上方留白)

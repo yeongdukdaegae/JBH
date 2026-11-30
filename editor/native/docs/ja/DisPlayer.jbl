@@ -170,6 +170,22 @@
 //        player.jb:  var int call hp = 100;
 //                    run{ dis.BelongObj("hero"); dis.setObject([obj.Xpos, obj.Ypos + 30], "hpbar", [40, 6], "#f44"); obj.Ypos = 50; }
 //
+// ── オブジェクト (メソッド · 継承 · 複製) ──
+//   帰属したファイルの func = そのオブジェクトのメソッド — 他のファイルから オブジェクトid.関数(…) で呼ぶ
+//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ return(hp); }
+//     main.jb:    hero.heal(5);   var int call h = hero.getHp();
+//                                · そのオブジェクトの変数 · obj. (自分自身) の上で実行 · 値を返す func は式の中でも使える
+//                                · .jb の func はそのファイルの中では名前だけで呼ぶ (heal(5);)
+//   <タグ>.関数(…);               そのタグが付いたオブジェクトごとにそれぞれの関数 (ポリモーフィズム) — 例) <enemy>.hit(3);
+//                                · その関数がないオブジェクト · 無効なオブジェクトは飛ばす
+//                                · 同じ名前の関数はファイルごとに引数 · 返す型が同じである必要がある
+//   jaw.extends("親.jb");        run{ } の先頭 (最初の行) に — 親ファイルの変数 · 関数 · run{ } を受け継ぐ (ファイルごとに 1 つ)
+//                                · 同じ名前の func は自分のものが優先 · 同じ名前の var を同じ型で書き直すと自分の初期値
+//     slime.jb:   var int call hp = 20;   run{ jaw.extends("enemy.jb"); dis.BelongObj("slime"); }
+//   dis.cloneObj("元", "新しい id"); オブジェクトを複製 — 形 · 位置 · 大きさ · 色 · 文字 · タグ · 衝突 · 親をコピーし
+//                                帰属コードを新しいオブジェクト基準で最初から (変数は初期値 · 子 · 動いている途中のものはコピーしない)
+//                                · 複製したオブジェクトの変数も obj.新id.変数 · メソッドも 新id.関数()
+//
 // ── 変数 (読み取り専用、エイリアスによって名前が変わる) ──
 //   dis.displayX                 ディスプレイの幅 (画面単位)
 //   dis.displayY                 ディスプレイの高さ (画面単位、上の余白を除く)

@@ -632,7 +632,7 @@ static Inst *initInst(Obj *o, const char *path) {
     rt_sys("⊕ %s → obj.%s", path, o->id);
     const char *prev = C.selfNow;
     Module *m = task_by_path(path);
-    for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_VAR) { C.selfNow = o->id; exec(m->ast.v[i], in->env); }
+    C.selfNow = o->id; rt_module_vars(m, in->env);   /* jaw.extends 부모의 변수부터 */
     C.selfNow = prev;
     return in;
 }
@@ -674,7 +674,7 @@ static void runSceneCode(const char *name) {
         sceneInsts = jb_realloc(sceneInsts, sizeof(Tk*) * (nSceneInsts + 1)); sceneInsts[nSceneInsts++] = tk;
         rt_sys("⊕ %s → 장면 %s", b->files[i], name);
         const char *prev = C.selfNow;
-        for (int q = 0; q < m->ast.n; q++) if (m->ast.v[q]->k == N_VAR) exec(m->ast.v[q], env);
+        rt_module_vars(m, env);
         for (int q = 0; q < m->ast.n; q++) {
             Node *r = m->ast.v[q]; if (r->k != N_RUN) continue;
             Env *renv = env_new(env);
@@ -724,6 +724,24 @@ Slot *gfx_ovslot(Node *e, Env *env) {
     RT(e, "오브젝트 '%s' 에 변수 '%s' 이(가) 아직 없습니다 (귀속된 파일이 실행되지 않았거나, run{ } 안의 그 var 줄까지 아직 오지 않았습니다)", o->id, e->name);
     return NULL;
 }
+/* ---------- 객체지향: 메서드 (hero.iceTea() · <태그>.iceTea()) ---------- */
+int gfx_method_targets(Node *c, Env *env, const char ***ids) {
+    (void)env;
+    if (!objOn) RT(c, "%s", NOOBJ);
+    if (!c->tagCall) { Obj *o = objOf(c->lib, c); *ids = jb_alloc(sizeof(char*)); (*ids)[0] = o->id; return 1; }
+    const char *tag = jb_intern(c->lib + 1, strlen(c->lib) - 2);
+    *ids = jb_alloc(sizeof(char*) * (NORD + 1)); int n = 0;
+    FOR_OBJ(o) { if (!live(o)) continue; for (int q = 0; q < o->ntags; q++) if (o->tags[q] == tag) { (*ids)[n++] = o->id; break; } }   /* 꺼진 (disableObj · 다른 장면) 오브젝트는 건너뜀 */
+    return n;
+}
+Env *gfx_method_find(const char *id, const char *name, Node **def) {
+    Obj *o = obj_get(id); if (!o) return NULL;
+    for (int i = 0; i < o->ninsts; i++) {
+        Module *m = task_by_path(o->insts[i]->path); int k = 0;
+        for (; m && k < 64; m = m->ext, k++) for (int q = 0; q < m->nfuncs; q++) if (!strcmp(m->funcs[q]->name, name)) { *def = m->funcs[q]; return o->insts[i]->env; }
+    }
+    return NULL;
+}
 int gfx_belong(Node *c, Env *env) {
     if (strcmp(c->name, "BelongObj") || env_self(env)) return S_OK;
     if (!objOn) RT(c, "%s", NOOBJ);
@@ -732,7 +750,7 @@ int gfx_belong(Node *c, Env *env) {
     root->hasSelf = 1; root->self = o->id; C.selfNow = o->id;
     int has = 0; for (int i = 0; i < o->ninsts; i++) if (o->insts[i]->env == root) has = 1;
     if (!has) {
-        Inst *in = jb_calloc(sizeof(Inst)); in->path = c->file; in->env = root; in->tk = jb_calloc(sizeof(Tk));
+        Inst *in = jb_calloc(sizeof(Inst)); in->path = c->file; in->env = root; in->tk = jb_calloc(sizeof(Tk)); in->rt = 1;
         o->insts = jb_realloc(o->insts, sizeof(Inst*) * (o->ninsts + 1)); o->insts[o->ninsts++] = in;
     }
     rt_sys("⊕ %s → obj.%s (실행 중 귀속)", c->file, o->id);
@@ -1541,6 +1559,29 @@ static int gfxCallInner(Node *c, Env *env) {
         const char *it = jb_in(tg); free(tg);
         for (int i = 0; i < o->ntags; i++) if (o->tags[i] == it) return S_OK;
         o->tags = jb_realloc((void *)o->tags, sizeof(char*) * (o->ntags + 1)); o->tags[o->ntags++] = it;
+        return S_OK;
+    }
+    if (IS("cloneObj")) {   /* dis.cloneObj("원본", "새 id"); — 모양 · 위치 · 크기 · 색 · 글자 · 태그 · 충돌 · 부모를 복사하고 귀속 코드를 처음부터 (변수는 처음 값 · 자식 · 움직이는 중인 것은 복사하지 않음) */
+        needObj(c);
+        Obj *s = objOf(idArg(c, 0, env), c); const char *id = idArg(c, 1, env);
+        if (!*id) RT(c->args.v[1], "새 오브젝트 id 가 비어 있습니다");
+        if (isTagId(id)) RT(c->args.v[1], "새 id 에는 태그 (\"<태그>\") 를 쓸 수 없습니다");
+        camName(id, c);
+        if (s->cam || s->spk) RT(c, "카메라 · 스피커는 복제할 수 없습니다 ('%s')", s->id);
+        if (obj_has(id)) RT(c->args.v[1], "'%s' 오브젝트가 이미 있습니다 — 복제는 새 id 로 만듭니다", id);
+        Obj *o = obj_new(id, s->kind); *o = *s; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL;
+        o->insts = NULL; o->ninsts = 0; o->colN = 0; o->colWith = NULL; o->isTrig = 0; o->trigId = "";
+        o->text = s->text ? jb_strdup(s->text) : NULL; o->fitT = NULL; o->fitOk = 0;
+        if (s->npts) { o->pts = jb_alloc(sizeof(double[2]) * s->npts); memcpy(o->pts, s->pts, sizeof(double[2]) * s->npts); }
+        if (s->ntags) { o->tags = jb_alloc(sizeof(char*) * s->ntags); memcpy((void *)o->tags, s->tags, sizeof(char*) * s->ntags); }
+        if (s->nscenes) { o->scenes = jb_alloc(sizeof(int) * s->nscenes); memcpy(o->scenes, s->scenes, sizeof(int) * s->nscenes); }
+        if (o->parent) is_add(setOf(&kids, o->parent, 1), o->id);
+        obj_set(o); redraw();
+        if (o->hasCol) physKick(o);
+        Inst **made = jb_alloc(sizeof(Inst*) * (s->ninsts + 1)); int nm = 0;
+        for (int i = 0; i < s->ninsts; i++) if (!s->insts[i]->rt) { Inst *in = initInst(o, s->insts[i]->path); if (in) made[nm++] = in; }
+        for (int i = 0; i < nm; i++) if (!made[i]->tk->dead) startInst(o, made[i]);
+        free(made);
         return S_OK;
     }
     if (IS("removeObj")) {

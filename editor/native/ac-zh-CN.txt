@@ -67,6 +67,7 @@ jawbreaker	return	builtin	()	return();$0	jawbreaker · 回到最内层 loop 的�
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · 跳到该行的语句 (当前块或外层块 · 例如返回菜单)
 jawbreaker	label	builtin	("名称")	label("$0");	jawbreaker · 给这一行起名 (goTo("名称") 跳到这里)
 jawbreaker	setup	builtin	(string 路径)	setup("$0");	jawbreaker · 同时运行 .jb 文件 (不等待，直接到下一行)
+jawbreaker	extends	builtin	(string 부모.jb)	extends("$0");	jawbreaker · 写在 run{ } 最上面 (第一行) · 继承父文件的变量 · 函数 · run{ } (同名 func 用自己的)
 jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · 同时运行 .jb 文件 · 出错也不停止, 留在 id.bugOn · bugMsg · bugLine · bugFile
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · 停止用 deBug 启动的文件并删除该项
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 故意产生错误 (在 deBug 启动的文件中则留在该 id)
@@ -138,6 +139,7 @@ DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · 隐藏
 DisPlayer	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	DisPlayer · 父对象移动时子对象一起移动 (子对象也可以单独移动)
 DisPlayer	setLink	func	("id1", "id2")	setLink("$0", "");	DisPlayer · 把两个对象绑在一起 — 任意一个移动时都一起移动 ("" = 解除)
 DisPlayer	removeObj	func	("id")	removeObj("$0");	DisPlayer · 删除对象 (子对象保留)
+DisPlayer	cloneObj	func	("원본", "새 id")	cloneObj($0);	DisPlayer · 复制对象 (形状 · 标签 · 碰撞 · 父对象 · 归属代码从头开始)
 DisPlayer	escParent	func	("id")	escParent("$0");	DisPlayer · 解除父级继承 — 脱离父对象
 DisPlayer	splitParent	func	("id")	splitParent("$0");	DisPlayer · 解散父对象的家庭 — 分离所有子对象
 DisPlayer	setObjLayer	func	("id", int 图层)	setObjLayer($0);	DisPlayer · 绘制顺序 — 越大越靠上 (默认 0)

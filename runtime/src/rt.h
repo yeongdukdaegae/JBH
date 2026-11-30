@@ -103,6 +103,9 @@ int gfx_oassign(Node *s, Env *env);
 void gfx_eassign_obj(Node *target, Env *env, int k, double v, double old);
 double *gfx_objmat(Node *e, Env *env, int *r, int *c);   /* obj.id.Position 등 — 그 행렬의 자리 */
 int gfx_belong(Node *c, Env *env);
+void rt_module_vars(Module *m, Env *env);   /* 파일 최상위 var — jaw.extends 부모부터 */
+int gfx_method_targets(Node *c, Env *env, const char ***ids);   /* 메서드를 부를 오브젝트 (hero · <태그>) */
+Env *gfx_method_find(const char *id, const char *name, Node **def);   /* 그 오브젝트의 귀속 파일 (부모 포함) 에서 함수 → 그 실행의 환경 */
 int gfx_seq_gate(Env *env);               /* 귀속 오브젝트가 꺼져 있으면 켜질 때까지 (S_OK · S_DEAD) */
 int key_on(const char *n);
 void gfx_init(void);
@@ -116,7 +119,7 @@ typedef struct Img Img;
 typedef struct { Img *ref; const char *path; const char *tid; double x1, y1, x2, y2; } TexUse;
 typedef struct Anime { const char *id; const char **frames; int nframes; double dur, start; int k; const char *nextId; double nextSp; int hasNext; Node *n; } Anime;
 typedef struct BtnSt { long s; struct { int id; int on; } held[16]; int nheld; double rel[64]; int nrel; } BtnSt;
-typedef struct Inst { const char *path; Env *env; Tk *tk; } Inst;
+typedef struct Inst { const char *path; Env *env; Tk *tk; int rt; } Inst;   /* rt = 실행 중 귀속 (main 의 dis.BelongObj) — 복제하지 않음 */
 typedef struct Obj {
     const char *id;
     int kind;

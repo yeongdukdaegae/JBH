@@ -330,6 +330,26 @@ for(const [body,want] of [['jaw.deBug("debug-bad.jb");','save as ("id") 로 이�
   ok(L.some(x=>x.includes(want)),'deBug error: '+want);
 }
 await pg.evaluate(()=>{for(const n of ['debug-bad.jb','debug-idx.jb','debug-loop.jb'])delete files[n];});
+// 객체지향 (.jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends · dis.cloneObj) — EXE (CI) 와 같은 줄
+{const OO=['oop-hero.jb','oop-enemy.jb','oop-slime.jb','oop-boss.jb'];
+ await pg.evaluate(f=>{for(const [k,v] of Object.entries(f))files[k]=v;},Object.fromEntries(OO.map(n=>[n,fs.readFileSync(ROOT+'/tests/fixtures/'+n,'utf8')])));
+ const src=fs.readFileSync(ROOT+'/tests/fixtures/oop-main.jb','utf8');
+ L=await run(src,1500);
+ const W=['oop twice=8','oop hero hp=103 get=103 x=1','oop slime hp=15 boss hp=490','oop boss cry=... slime cry=puyo','oop clone hp=20 x=100 ticks=1','oop after tag: slime=14 slime2=19 boss=488'];
+ ok(W.every(e=>L.includes(e)),'OOP: methods · <tag> · extends · cloneObj (same lines as the EXE): '+W.filter(e=>!L.includes(e)).join(' | '));
+ for(const [from,to,want] of [['oopHero.iceTea(3);','oopHero.nope(3);',"함수 'nope' 이(가) 있는 오브젝트"],['oopHero.iceTea(3);','oopHero.iceTea("a");',"'iceTea' 의 1번째 값은 int"],
+   ['print("oop twice=" + twice(4));','var int call z = oopHero.iceTea(1);','값을 돌려주지 않아서'],['<oopEnemy>.hit(5);','<oopEnemy>.zzz(5);',"태그 '<oopEnemy>' 로 부를 메서드 'zzz'"],
+   ['dis.cloneObj("oopSlime", "oopSlime2");','dis.cloneObj("oopSlime", "oopBoss");',"'oopBoss' 오브젝트가 이미 있습니다"]]){
+   L=await run(src.replace(from,to),400);ok(L.some(x=>x.includes(want)),'OOP error: '+want);
+ }
+ await pg.evaluate(()=>{files['oop-boss.jb']=files['oop-boss.jb'].replace('func hit(int d)','func hit(float d)');});
+ L=await run(src,400);ok(L.some(x=>x.includes("메서드 'hit' 의 형식이 파일마다 다릅니다")),'OOP error: method signatures must match');
+ await pg.evaluate(()=>{files['oop-boss.jb']=files['oop-boss.jb'].replace('func hit(float d)','func hit(int d)').replace('    jaw.extends("oop-enemy.jb");\n    dis.BelongObj("oopBoss");','    dis.BelongObj("oopBoss");\n    jaw.extends("oop-enemy.jb");');});
+ L=await run(src,400);ok(L.some(x=>x.includes('jaw.extends("부모.jb"); 는 run{ } 맨 위')),'OOP error: jaw.extends must be the first line of run');
+ await pg.evaluate(()=>{files['oop-enemy.jb']=files['oop-enemy.jb'].replace('run{\n    loop','run{\n    jaw.extends("oop-slime.jb");\n    loop');files['oop-boss.jb']=files['oop-boss.jb'].replace('    dis.BelongObj("oopBoss");\n    jaw.extends("oop-enemy.jb");','    jaw.extends("oop-enemy.jb");\n    dis.BelongObj("oopBoss");');});
+ L=await run(src,400);ok(L.some(x=>x.includes('jaw.extends 가 돌고 돕니다')),'OOP error: extends cycle');
+ await pg.evaluate(n=>{for(const k of n)delete files[k];},OO);
+ await run('Use jawbreaker call jaw;\nrun{\n    print("oop done");\n}\n',300);}   // 화면 (dis) 을 닫음
 // 디버거 (웹 판): 줄 번호를 눌러 중단점 → 🐞 디버그 로 실행 → 그 줄에서 멈춤 · 변수 보기 · 다음 줄 (F10) · 들어가기 (F11) · 계속 (F8)
 {const src='Use jawbreaker call jaw;\nrun{\n    var int call a = 1;\n    a = a + 10;\n    print("a=" + a);\n    jaw.wait(10);\n    print("end");\n}\n';
  await pg.evaluate(t=>{files['main.jb']=t;openFile('main.jb');BPS.clear();document.querySelector('#log').replaceChildren();},src);

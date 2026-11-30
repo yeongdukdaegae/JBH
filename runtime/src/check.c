@@ -41,7 +41,7 @@ static const Spec DIS_FUNCS[] = {
     {"setObject",4,{M12,S_,M12,C_}},{"setObjScale",2,{S_,M12}},{"setObjPos",2,{S_,M12}},
     {"getVar",2,{S_,S_}},{"moveObj",1,{S_}},
     {"setText",6,{M12,S_,S_,F_,B_,C_}},{"nudgeObj",4,{S_,M12,F_,F_}},{"setTextNudge",2,{S_,S_}},{"setObjNudge",2,{S_,S_}},
-    {"enableScreenScale",0},{"disableScreenScale",0},{"setParent",0},{"setLink",2,{S_,S_}},{"removeObj",1,{S_}},
+    {"enableScreenScale",0},{"disableScreenScale",0},{"setParent",0},{"setLink",2,{S_,S_}},{"removeObj",1,{S_}},{"cloneObj",2,{S_,S_}},
     {"escParent",1,{S_}},{"splitParent",1,{S_}},{"setObjLayer",2,{S_,I_}},{"ascendObjLayer",2,{S_,I_}},{"setTxtContent",2,{S_,S_}},{"tagObj",2,{S_,S_}},
     {"setObjCyl",4,{M12,S_,F_,C_}},{"setObjPlg",6,{M12,M12,M12,M12,S_,C_}},{"setObjAlpha",2,{S_,I_}},
     {"disableObj",1,{S_}},{"enableObj",1,{S_}},{"setObjColor",2,{S_,C_}},{"setObjOverlay",3,{S_,C_,I_}},{"setGlow",3,{S_,C_,F_}},
@@ -60,7 +60,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
     {"setCollider",5,{M12,M12,S_,F_,B_}},{"setColider",5,{M12,M12,S_,F_,B_}},
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},{NULL}};
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"sendto",1,{S_}},
-    {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"throw",1,{S_}},
+    {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"throw",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
     {NULL}};
@@ -161,6 +161,37 @@ static __thread Module *M;
 static __thread int curLine, objCtx, runK, runN;
 static __thread Node *curFn;
 #define E(n, ...) jb_fail(M->file, (n)->line, __VA_ARGS__)
+/* .jb 의 func — 이 파일 → jaw.extends 부모 → … 차례로 (내 것이 먼저) */
+static int dimsEq(Info *a, int ty, const int *d);
+static Module *taskFunc(Module *m, const char *n, Node **def) {
+    for (int k = 0; m && k < 64; m = m->ext, k++) { Node *f = mod_func(m, n); if (f) { *def = f; return m; } }
+    return NULL;
+}
+static int sigEq(Node *a, Node *b) {
+    if (a->nparams != b->nparams || a->retTy != b->retTy) return 0;
+    if (a->retTy == TY_MATRIX && (a->retDims[0] != b->retDims[0] || a->retDims[1] != b->retDims[1])) return 0;
+    for (int i = 0; i < a->nparams; i++) { Param *x = &a->params[i], *y = &b->params[i]; if (x->ty != y->ty || (x->ty == TY_MATRIX && (x->dims[0] != y->dims[0] || x->dims[1] != y->dims[1]))) return 0; }
+    return 1;
+}
+/* 오브젝트의 메서드 — hero.iceTea() 는 hero 에 귀속된 파일들 (없으면 귀속된 모든 파일 · 복제 · 실행 중 귀속), <태그>.iceTea() 는 귀속된 모든 파일 — 같은 이름은 형식이 같아야 함 */
+static Module *methodFn(Node *c, Node **def) {
+    Belong *b = NULL;
+    if (!c->tagCall) for (int i = 0; i < P.nbelongs; i++) if (!strcmp(P.belongs[i].id, c->lib)) b = &P.belongs[i];
+    Module *first = NULL; Node *fd = NULL;
+    for (int i = 0; i < P.ntasks; i++) {
+        Module *m = P.tasks[i];
+        if (b) { int in = 0; for (int k = 0; k < b->n; k++) if (!strcmp(b->files[k], m->file)) in = 1; if (!in) continue; }
+        else if (!m->bound) continue;
+        Node *d = NULL; Module *o = taskFunc(m, c->name, &d); if (!o) continue;
+        if (!first) { first = o; fd = d; continue; }
+        if (d != fd && !sigEq(d, fd)) E(c, "메서드 '%s' 의 형식이 파일마다 다릅니다 (%s:%d 와 %s:%d) — 같은 이름으로 부르려면 매개변수 · 돌려주는 형식을 같게 씁니다", c->name, fd->file, fd->line, d->file, d->line);
+    }
+    *def = fd; return first;
+}
+static void methErr(Node *c) {
+    if (c->tagCall) E(c, "태그 '%s' 로 부를 메서드 '%s' 이(가) 귀속된 파일 어디에도 없습니다 (귀속된 .jb 파일에 func %s(…){ } 를 씁니다)", c->lib, c->name, c->name);
+    E(c, "'%s' 은(는) 라이브러리 별칭이 아니고, 함수 '%s' 이(가) 있는 오브젝트 (귀속된 파일) 도 아닙니다 — 라이브러리면 파일 위쪽에 'Use 라이브러리id call %s;' · 오브젝트의 메서드면 그 오브젝트에 귀속된 .jb 파일에 func %s(…){ } 를 씁니다", c->lib, c->name, c->lib, c->name);
+}
 #define EL(l, ...) jb_fail(M->file, (l), __VA_ARGS__)
 
 static Info *look(const char *n, InfoMap **sc, int ns) {
@@ -189,7 +220,7 @@ static int fit(Node *e, int t, int to) {
 static Info *listOf(const char *n, InfoMap **sc, int ns) { if (mod_use(M, n)) return NULL; Info *i = look(n, sc, ns); return i && isL(i->ty) ? i : NULL; }
 static Node *lnode(const char *name, Info *info, int line) { Node *n = node_new(N_ID, line, M->file); n->name = name; n->info = info; n->ty = info->ty; return n; }
 static Module *userFn(Node *c, Node **def) {
-    if (!c->lib) return M->isLib ? resolveFunc(M->name, c->name, def) : NULL;
+    if (!c->lib) return M->isLib ? resolveFunc(M->name, c->name, def) : taskFunc(M, c->name, def);
     const char *al = mod_use(M, c->lib);
     if (!al || is_builtin_lib(al)) return NULL;
     return resolveFunc(al, c->name, def);
@@ -356,6 +387,9 @@ static int ex(Node *e, InfoMap **sc, int ns) {
                 char b[1024] = ""; for (int q = 0; q < nv; q++) { if (q) strncat(b, ", ", sizeof b - strlen(b) - 1); strncat(b, vm[q]->name, sizeof b - strlen(b) - 1); }
                 E(e, "오브젝트 '%s' 에 귀속된 파일에 변수 '%s' 이(가) 없습니다 (있는 변수: %s)", e->id, e->name, nv ? b : "없음");
             }
+            Info *pv = parentVarOf(e->name);   /* 귀속 선언이 없는 id (dis.cloneObj 로 만든 것 · 실행 중 귀속) — 귀속된 파일들의 같은 이름 변수 (형식이 하나일 때) */
+            if (pv && !pv->clash) { e->info = pv; if (pv->hasDims) { e->dims[0] = pv->dims[0]; e->dims[1] = pv->dims[1]; e->hasDims = 1; } return e->ty = pv->ty; }
+            if (pv) E(e, "귀속된 파일들에서 변수 '%s' 의 형식이 서로 달라 오브젝트 '%s' 의 것을 정할 수 없습니다 — 그 오브젝트에 귀속 선언 (dis.BelongObj(\"%s\")) 이 있는 파일을 씁니다", e->name, e->id, e->id);
             E(e, "'%s' 은(는) 오브젝트 속성이 아닙니다 (Position, Scale, Velocity, Color, Text, Xpos, Ypos, Xscale, Yscale, Xvel, Yvel, IsTrigged, TriggedId) — 귀속된 파일의 변수라면 dis.BelongObj 로 '%s' 에 파일을 귀속시키세요", e->name, e->id);
         }
         e->info = i; if (i->hasDims) { e->dims[0] = i->dims[0]; e->dims[1] = i->dims[1]; e->hasDims = 1; }
@@ -490,7 +524,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (ufd->retTy == TY_MATRIX) { e->dims[0] = ufd->retDims[0]; e->dims[1] = ufd->retDims[1]; e->hasDims = 1; }
             return e->ty = ufd->retTy;
         }
-        if (e->lib && !mod_use(M, e->lib)) aliasErr(e->lib, e);
+        if (e->lib && !mod_use(M, e->lib)) {   /* 오브젝트의 메서드 — 값을 돌려주는 것: hero.getHp() */
+            Node *d = NULL; Module *o = methodFn(e, &d); if (!o) methErr(e);
+            if (!d->retTy) E(e, "메서드 '%s' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 'func 형식 %s(...)' 로 만들고 return(값); 으로 돌려줍니다", e->name, e->name);
+            fnArgs(e, d, sc, ns);
+            e->target = M_METH; e->tmod = o; e->tdef = d;
+            if (d->retTy == TY_MATRIX) { e->dims[0] = d->retDims[0]; e->dims[1] = d->retDims[1]; e->hasDims = 1; }
+            return e->ty = d->retTy;
+        }
         if (e->lib && ext_find(mod_use(M, e->lib))) {   /* 라이브러리 명령어: "returns" 가 있으면 값을 돌려줌 */
             const JdhLib *xl = ext_find(mod_use(M, e->lib)); const JdhCmd *xc = NULL;
             for (int q = 0; q < xl->ncmds; q++) if (!strcmp(xl->cmds[q].name, e->name)) xc = &xl->cmds[q];
@@ -607,7 +648,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: var int call n = strLen(\"abc\");)", c->name);
 #define SETSPEC(t, mod) do { np = (t)->n; memcpy(params, (t)->p, sizeof(int) * np); c->target = (mod); } while (0)
     if (!c->lib) {
-        Node *def = NULL; Module *f = M->isLib ? resolveFunc(M->name, c->name, &def) : NULL;
+        Node *def = NULL; Module *f = M->isLib ? resolveFunc(M->name, c->name, &def) : taskFunc(M, c->name, &def);
         if (f) { np = def->nparams; for (int i = 0; i < np && i < 64; i++) params[i] = def->params[i].ty; c->target = M_USER; c->tmod = f; c->tdef = def; }
         else if ((sp = spec(BUILTINS, c->name))) SETSPEC(sp, M_JAW);
         else E(c, "함수 '%s' 을(를) 찾을 수 없습니다", c->name);
@@ -629,7 +670,13 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             c->target = M_LIST; c->lnode = lnode(c->lib, li, c->line);
             return;
         }
-        const char *al = mod_use(M, c->lib); if (!al) aliasErr(c->lib, c);
+        if (c->tagCall || !mod_use(M, c->lib)) {   /* 오브젝트의 메서드: hero.iceTea(…) · <태그>.iceTea(…) */
+            Node *d = NULL; Module *o = methodFn(c, &d); if (!o) methErr(c);
+            np = d->nparams; for (int i = 0; i < np && i < 64; i++) params[i] = d->params[i].ty;
+            c->target = M_METH; c->tmod = o; c->tdef = d;
+            goto argCheck;
+        }
+        const char *al = mod_use(M, c->lib);
         if ((!strcmp(al, DIS_ID) && !strcmp(c->name, "BelongObj")) || (!strcmp(al, CAN_ID) && !strcmp(c->name, "BelongScene"))) {
             if (!strcmp(al, CAN_ID)) needDis(c, "Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다");
             if (!c->belongOk) E(c, "%s 은(는) .jb 파일의 run{ } 바로 안에 씁니다 (if · loop · 함수 안은 안 됨) — 그 파일 전체가 귀속됩니다", c->name);
@@ -715,8 +762,10 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             c->target = M_USER; c->tmod = f; c->tdef = def;
         }
     }
+argCheck:;
     int T_ = c->target;
 #define IS(mod, nm) (T_ == (mod) && !strcmp(c->name, nm))
+    if (IS(M_JAW, "extends") && !c->extOk) E(c, "jaw.extends(\"부모.jb\"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다");
     if (IS(M_JAW, "return") && c->args.n == 1) {
         if (!curFn) E(c, "return(값) 은 값을 돌려주는 함수(func 형식 이름(...) { }) 안에서만 씁니다");
         if (!curFn->retTy) E(c, "함수 '%s' 은(는) 값을 돌려주지 않습니다 — 'func 형식 %s(...)' 처럼 돌려줄 형식을 쓰세요", curFn->name, curFn->name);
@@ -984,7 +1033,9 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
     case N_USE: case N_LIB: return;
     case N_VAR: {
         InfoMap *cur = sc[ns - 1];
-        if (im_get(cur, s->name)) E(s, "'%s' 은(는) 이미 같은 범위에 선언되어 있습니다", s->name);
+        Info *old_ = im_get(cur, s->name);
+        if (old_ && !(old_->inh && ns == 1)) E(s, "'%s' 은(는) 이미 같은 범위에 선언되어 있습니다", s->name);
+        if (old_ && !dimsEq(old_, s->ty, s->dims)) E(s, "'%s' 은(는) 부모 파일 (jaw.extends) 에서 %s 형식으로 물려받은 변수입니다 — 다시 선언하려면 같은 형식으로 씁니다", s->name, ty_name(old_->ty));
         if (s->pub) { s->info = publicOf(s->name); im_set(cur, s->info); return; }
         if (s->expr) {
             if (isL(s->ty) && s->expr->k == N_MAT) { s->expr->asList = 1; s->expr->comp = s->ty == TY_COMPOUND; }
@@ -1114,13 +1165,18 @@ void jb_check(Module *mod) {
     int runs = 0;
     for (int i = 0; i < mod->ast.n; i++) {
         Node *s = mod->ast.v[i];
-        if (s->k == N_FUNC) {
+        if (s->k == N_FUNC && !mod->funcsDone) {
             if (mod_func(mod, s->name)) E(s, "함수 '%s' 이(가) 중복 정의되었습니다", s->name);
             mod->funcs = jb_realloc(mod->funcs, sizeof(Node*) * (mod->nfuncs + 1)); mod->funcs[mod->nfuncs++] = s;
         } else if (s->k == N_RUN) runs++;
     }
+    mod->funcsDone = 1;
     if (!mod->isLib && runs == 0 && !mod->bound && !mod->sceneBound) jb_fail(mod->file, 1, "run{ } 블록이 없습니다 — 실행할 코드는 run{ ... } 안에 써야 합니다");
     InfoMap *gs = mod->globals;
+    if (mod->ext && mod->ext->globals) for (int i = 0; i < mod->ext->globals->n; i++) {   /* jaw.extends: 부모 파일의 변수를 물려받음 (내가 같은 형식으로 다시 선언하면 내 값) */
+        Info *pi = mod->ext->globals->v[i]; Info *c = info_new(pi->name, pi->ty, pi->hasDims ? pi->dims : NULL);
+        c->kind = pi->kind; c->mod = pi->mod; c->runK = -1; c->file = pi->file; c->line = pi->line; c->inh = 1; im_set(gs, c);
+    }
     for (int i = 0; i < mod->ast.n; i++) {
         Node *s = mod->ast.v[i];
         if (s->k == N_FUNC) {
@@ -1248,6 +1304,23 @@ static Module *loadTask(const char *path) {
             if (mod->nbelong < 16) { mod->belong[mod->nbelong].scene = scene; mod->belong[mod->nbelong].id = jb_in(id); mod->nbelong++; }
         }
     }
+    for (int i = 0; i < mod->ast.n; i++) {   /* jaw.extends("부모.jb"); — run{ } 맨 위 · 파일마다 하나 (자리가 틀리면 검사에서 알림) */
+        Node *r = mod->ast.v[i]; if (r->k != N_RUN || !r->body.n) continue;
+        for (int q = 1; q < r->body.n; q++) { Node *x = r->body.v[q]; if (x->k == N_CALL && x->lib && !strcmp(x->name, "extends") && mod_use(mod, x->lib) && !strcmp(mod_use(mod, x->lib), "jawbreaker"))
+            jb_fail(path, x->line, "jaw.extends(\"부모.jb\"); 는 run{ } 맨 위 (첫 줄) 에 씁니다"); }
+        Node *c = r->body.v[0];
+        if (c->k != N_CALL || !c->lib || strcmp(c->name, "extends")) continue;
+        const char *al = mod_use(mod, c->lib); if (!al || strcmp(al, "jawbreaker")) continue;
+        if (c->args.n != 1 || c->args.v[0]->k != N_STR) jb_fail(path, c->line, "jaw.extends 의 경로는 따옴표 안의 문자열 상수로 씁니다 (예: jaw.extends(\"enemy.jb\");)");
+        if (mod->ext) jb_fail(path, c->line, "jaw.extends 는 파일마다 한 번만 씁니다 (부모 파일은 하나)");
+        const char *raw = c->args.v[0]->str; char *n = path_resolve(raw, path);
+        if (!n) jb_fail(path, c->line, "경로가 프로젝트 폴더 밖을 가리킵니다: %s", raw);
+        if (!proj_file(n)) jb_fail(path, c->line, "프로젝트에 '%s' 파일이 없습니다", n);
+        size_t L = strlen(n); if (L < 3 || strcmp(n + L - 3, ".jb")) jb_fail(path, c->line, "jaw.extends 는 .jb 코드 파일만 물려받습니다: %s", n);
+        if (!strcmp(proj_file(n)->path, mod->file)) jb_fail(path, c->line, "자기 자신을 jaw.extends 할 수 없습니다");
+        c->extOk = 1; c->taskPath = proj_file(n)->path; mod->extLine = c->line;
+        mod->ext = loadTask(n);
+    }
     Found f = {mod, NULL, 0};
     walkCalls(&mod->ast, findTask, &f);
     for (int i = 0; i < f.n; i++) {
@@ -1308,6 +1381,19 @@ void jb_build(void) {
         if (L < 3 || strcmp(f + L - 3, ".jb") || task_by_path(f)) continue;
         if (hasBelongDecl(P.files[i].text)) loadTask(f);
     }
+    for (int i = 0; i < P.ntasks; i++) {   /* jaw.extends 가 돌고 도는지 */
+        Module *m = P.tasks[i]; int k = 0;
+        for (Module *a = m->ext; a && k < 64; a = a->ext, k++) if (a == m) jb_fail(m->file, m->extLine, "jaw.extends 가 돌고 돕니다 (부모를 따라가면 이 파일 '%s' 로 돌아옴)", m->file);
+    }
+    for (int i = 0; i < P.ntasks; i++) {   /* .jb 의 func — 메서드를 다른 파일에서 찾으므로 검사 전에 모두 모음 */
+        Module *m = P.tasks[i];
+        for (int q = 0; q < m->ast.n; q++) {
+            Node *s = m->ast.v[q]; if (s->k != N_FUNC) continue;
+            if (mod_func(m, s->name)) jb_fail(m->file, s->line, "함수 '%s' 이(가) 중복 정의되었습니다", s->name);
+            m->funcs = jb_realloc(m->funcs, sizeof(Node*) * (m->nfuncs + 1)); m->funcs[m->nfuncs++] = s;
+        }
+        m->funcsDone = 1;
+    }
     /* public 변수 */
     typedef struct { NodeList ast; const char *file; } Decl;
     Decl *ds = NULL; int nd = 0;
@@ -1356,7 +1442,8 @@ void jb_build(void) {
         Module *m = P.tasks[i]; m->bound = bd[i].n > 0;
         /* 파일 최상위 var + run{ } 바로 안의 var */
         typedef struct { Node *s; int runK; } OV; OV *ov = NULL; int nov = 0;
-        for (int q = 0; q < m->ast.n; q++) { Node *s = m->ast.v[q]; if (s->k == N_VAR && !s->pub) { ov = jb_realloc(ov, sizeof(OV) * (nov + 1)); ov[nov].s = s; ov[nov].runK = -1; nov++; } }
+        for (Module *a = m; a; a = a->ext)   /* 내 것 + jaw.extends 로 물려받은 파일 변수 */
+            for (int q = 0; q < a->ast.n; q++) { Node *s = a->ast.v[q]; if (s->k == N_VAR && !s->pub) { ov = jb_realloc(ov, sizeof(OV) * (nov + 1)); ov[nov].s = s; ov[nov].runK = -1; nov++; } }
         int rk = 0;
         for (int q = 0; q < m->ast.n; q++) { Node *r = m->ast.v[q]; if (r->k != N_RUN) continue;
             for (int k = 0; k < r->body.n; k++) { Node *s = r->body.v[k]; if (s->k == N_VAR && !s->pub) { ov = jb_realloc(ov, sizeof(OV) * (nov + 1)); ov[nov].s = s; ov[nov].runK = rk; nov++; } }
@@ -1385,6 +1472,11 @@ void jb_build(void) {
         } else if (!dimsEq(ex_, i->ty, i->dims)) ex_->clash = i->file;
     }
     free(bd);
+    for (int i = 0; i < P.ntasks; i++) if (P.tasks[i]->bound) for (Module *a = P.tasks[i]->ext; a; a = a->ext) a->bound = 1;   /* 귀속된 파일의 부모도 그 오브젝트 기준 (obj.Xpos · "" id) */
     for (int i = 0; i < P.nlibs; i++) jb_check(P.libs[i]);
-    for (int i = 0; i < P.ntasks; i++) jb_check(P.tasks[i]);
+    for (int i = 0; i < P.ntasks; i++) {   /* 부모 (jaw.extends) 를 먼저 — 변수를 물려받으므로 */
+        Module *ch[64]; int n = 0;
+        for (Module *a = P.tasks[i]; a && n < 64 && !a->checked; a = a->ext) ch[n++] = a;
+        while (n--) { ch[n]->checked = 1; jb_check(ch[n]); }
+    }
 }

@@ -1,0 +1,8 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+var int call hp = 20;
+func string cry(){ return("puyo"); }
+run{
+    jaw.extends("oop-enemy.jb");
+    dis.BelongObj("oopSlime");
+}

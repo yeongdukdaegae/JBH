@@ -15,7 +15,7 @@
 //
 // ── 代码文件 (.jb) ─────────────────────
 //   Use jawbreaker call jaw;     用别名使用库 id
-//   var 类型 call 名称 = 值;     顶层只能写 Use, var, run
+//   var 类型 call 名称 = 值;     顶层只能写 Use, var, func, run
 //   var public 类型 call 名称;   整个项目 (所有 .jb · .jbl) 共用的变量
 //                                · 声明时不能赋值 → 在 run 中写 名称 = 值;
 //                                · 在其他文件中写相同的声明就是同一个变量 (类型必须相同)

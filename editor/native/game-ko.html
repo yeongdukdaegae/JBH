@@ -143,7 +143,7 @@ const DIS_FUNCS={waitF:{params:['int']},setDisplay:{params:[]},setDisplayColor:{
   setObject:{params:['mat12','string','mat12','color']},setObjScale:{params:['string','mat12']},setObjPos:{params:['string','mat12']},
   getVar:{params:['string','string']},moveObj:{params:['string']},
   setText:{params:['mat12','string','string','float','bit','color']},nudgeObj:{params:['string','mat12','float','float']},setTextNudge:{params:['string','string']},setObjNudge:{params:['string','string']},
-  enableScreenScale:{params:[]},disableScreenScale:{params:[]},setParent:{params:[]},setLink:{params:['string','string']},removeObj:{params:['string']},
+  enableScreenScale:{params:[]},disableScreenScale:{params:[]},setParent:{params:[]},setLink:{params:['string','string']},removeObj:{params:['string']},cloneObj:{params:['string','string']},
   escParent:{params:['string']},splitParent:{params:['string']},setObjLayer:{params:['string','int']},ascendObjLayer:{params:['string','int']},setTxtContent:{params:['string','string']},tagObj:{params:['string','string']},
   setObjCyl:{params:['mat12','string','float','color']},setObjPlg:{params:['mat12','mat12','mat12','mat12','string','color']},setObjAlpha:{params:['string','int']},
   disableObj:{params:['string']},enableObj:{params:['string']},setObjColor:{params:['string','color']},setObjOverlay:{params:['string','color','int']},setGlow:{params:['string','color','float']},
@@ -643,6 +643,11 @@ function parse(toks,file,kind){
       if(d.f.v!=='setPart')throw E(d.f.v==='getPart'?'getPart 는 값을 돌려주는 식이라 단독으로 쓸 수 없습니다 (예: var data call p = data.이름.getPart(0, 4);)':`data 변수의 명령어는 getPart · setPart 입니다 (받은 이름: ${d.f.v})`,d.f.line);
       semi();return N('dset',t.line,{name:d.a.v,args:d.args});}
     if(t.t==='type')throw E(`변수는 'var ${t.v} call 이름;' 형태로 만듭니다`);
+    if(t.t==='op'&&t.v==='<'&&toks[p+1].t==='id'&&toks[p+2].t==='op'&&toks[p+2].v==='>'&&toks[p+3].t==='op'&&toks[p+3].v==='.'){   // <태그>.메서드(…); — 그 태그가 붙은 오브젝트마다
+      const tg=toks[p+1];p+=4;const m=ident('메서드 이름');
+      if(!isOp('('))throw E(`'<${tg.v}>.${m.v}' 다음에는 ( ) 가 필요합니다 (예: <${tg.v}>.${m.v}();)`,m.line);
+      const c=N('call',t.line,{lib:'<'+tg.v+'>',name:m.v,args:args(),tagCall:true});semi();return c;
+    }
     if(t.t==='id'){
       const n=toks[p+1];
       if(n.t==='op'&&n.v==='='){p+=2;const e=expr();semi();return N('assign',t.line,{name:t.v,expr:e});}
@@ -750,13 +755,11 @@ function parse(toks,file,kind){
         case 'run':
           if(kind!=='jb')throw E('run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다');
           p++;return N('run',t.line,{body:block()});
-        case 'func':
-          if(kind!=='jbl')throw E('func 는 라이브러리(.jbl) 파일에서만 정의할 수 있습니다');
-          return funcDef();
+        case 'func':return funcDef();   // .jb 의 func = 그 파일 안에서 부름 · 귀속된 오브젝트의 메서드 (hero.iceTea())
       }
     }
     throw E(kind==='jb'
-      ?'코드는 run{ ... } 안에 써야 실행됩니다 (파일 최상위에는 Use, var, run 만 쓸 수 있습니다)'
+      ?'코드는 run{ ... } 안에 써야 실행됩니다 (파일 최상위에는 Use, var, func, run 만 쓸 수 있습니다)'
       :'라이브러리 최상위에는 Lib, Use, var, func 만 쓸 수 있습니다');
   }
   while(T().t!=='eof')ast.push(top());
@@ -1005,7 +1008,7 @@ function satHit(A,B,touch){
 const BUILTINS={
   log:{params:['any']},print:{params:['any']},
   wait:{params:['int']},terminate:{params:[]},sendto:{params:['string']},
-  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},throw:{params:['string']},
+  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},extends:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},throw:{params:['string']},
   keyClick:{params:['string']},keyPush:{params:['string']},keyRlse:{params:['string']},   // 키를 누른 것처럼 (isKeyInput 에 보임)
   setJson:{params:['string','json']},genJson:{params:['string','string']},loadJson:{params:['string','string']},   // JSON 으로 담아 두고 · 파일로 저장 · 파일에서 compound 로
   copyFileData:{params:['string']},   // 프로젝트 파일의 바이트를 data 변수로 — jaw.copyFileData("경로") as ("변수");
@@ -1053,14 +1056,17 @@ function resolveVar(prog,id,n){
 function check(mod,prog){
   const isLib=mod.isLib;
   const E=(m,n)=>new JBError(m,n.line,mod.file);
-  const gs=new Map();mod.globals=gs;mod.funcs=new Map();
+  const gs=new Map();mod.globals=gs;if(!mod.funcsDone)mod.funcs=new Map();
   let runs=0;
   for(const s of mod.ast){
-    if(s.k==='func'){
+    if(s.k==='func'&&!mod.funcsDone){
       if(mod.funcs.has(s.name))throw E(`함수 '${s.name}' 이(가) 중복 정의되었습니다`,s);
       mod.funcs.set(s.name,s);
     }else if(s.k==='run')runs++;
   }
+  mod.funcsDone=true;
+  const pm=mod.ext?prog.tasks.get(mod.ext):null;
+  if(pm&&pm.globals)for(const [n,i] of pm.globals)gs.set(n,{...i,inh:true});   // jaw.extends: 부모 파일의 변수를 물려받음 (내가 같은 형식으로 다시 선언하면 내 값)
   if(!isLib&&runs===0&&!mod.bound&&!mod.sceneBound)throw E('run{ } 블록이 없습니다 — 실행할 코드는 run{ ... } 안에 써야 합니다',{line:1});
   let curLine=1;
   const look=(n,sc)=>{
@@ -1084,8 +1090,25 @@ function check(mod,prog){
   const listOf=(n,sc)=>{if(hget(mod.uses,n))return null;const i=look(n,sc);return i&&isL(i.ty)?i:null;};
   const lnode=(name,info,line)=>({k:'id',name,info,line,file:mod.file,ty:info.ty});
   // 식 안에서 부르는 사용자 함수 (lib.함수(...) · 라이브러리 안에서는 함수(...))
+  // .jb 의 func — 이 파일 → jaw.extends 부모 → … 차례로 (내 것이 먼저)
+  const taskFunc=(m,n)=>{for(let k=0;m&&k<64;m=m.ext?prog.tasks.get(m.ext):null,k++){const f=m.funcs&&m.funcs.get(n);if(f)return{mod:m.name,def:f,task:true,file:m.file};}return null;};
+  const sigEq=(a,b)=>a.params.length===b.params.length&&a.retTy===b.retTy&&(a.retTy!=='matrix'||(a.retDims[0]===b.retDims[0]&&a.retDims[1]===b.retDims[1]))
+    &&a.params.every((x,i)=>x.ty===b.params[i].ty&&(x.ty!=='matrix'||(x.dims[0]===b.params[i].dims[0]&&x.dims[1]===b.params[i].dims[1])));
+  // 오브젝트의 메서드 — hero.iceTea() 는 hero 에 귀속된 파일들 (없으면 귀속된 모든 파일 · 복제 · 실행 중 귀속), <태그>.iceTea() 는 귀속된 모든 파일 — 같은 이름은 형식이 같아야 함 (실행기 check.c 와 같은 문구)
+  function methodFn(c){
+    const b=c.tagCall?null:prog.belongs.get(c.lib);let first=null;
+    for(const m of prog.tasks.values()){
+      if(b?!b.includes(m.file):!m.bound)continue;
+      const f=taskFunc(m,c.name);if(!f)continue;
+      if(!first){first=f;continue;}
+      if(f.def!==first.def&&!sigEq(f.def,first.def))throw E(`메서드 '${c.name}' 의 형식이 파일마다 다릅니다 (${first.file}:${first.def.line} 와 ${f.file}:${f.def.line}) — 같은 이름으로 부르려면 매개변수 · 돌려주는 형식을 같게 씁니다`,c);
+    }
+    return first;
+  }
+  const methErr=c=>c.tagCall?E(`태그 '${c.lib}' 로 부를 메서드 '${c.name}' 이(가) 귀속된 파일 어디에도 없습니다 (귀속된 .jb 파일에 func ${c.name}(…){ } 를 씁니다)`,c)
+    :E(`'${c.lib}' 은(는) 라이브러리 별칭이 아니고, 함수 '${c.name}' 이(가) 있는 오브젝트 (귀속된 파일) 도 아닙니다 — 라이브러리면 파일 위쪽에 'Use 라이브러리id call ${c.lib};' · 오브젝트의 메서드면 그 오브젝트에 귀속된 .jb 파일에 func ${c.name}(…){ } 를 씁니다`,c);
   function userFn(c){
-    if(c.lib===null)return isLib?resolveFunc(prog,mod.name,c.name):null;
+    if(c.lib===null)return isLib?resolveFunc(prog,mod.name,c.name):taskFunc(mod,c.name);
     const al=hget(mod.uses,c.lib);
     /*DEV-START*/if(al&&al.startsWith('@ext:'))return null;/*DEV-END*/
     if(!al||al==='jawbreaker'||al===ZER_ID||al===STORE_ID||al===DIS_ID||al===COL_ID||al===CAN_ID||al===MAG_ID||al===SND_ID||al===CAM_ID)return null;
@@ -1207,7 +1230,10 @@ function check(mod,prog){
         if(!objCtx&&!mod.bound)throw E(`obj.${e.name} 은(는) dis.setObjPos / setObjScale / setObject / col.setVelocity 의 값 안이나, dis.BelongObj 로 오브젝트에 귀속된 파일에서만 쓸 수 있습니다`,e);
         return e.ty='float';
       case 'objvar':{   // obj.id.변수 — dis.BelongObj 로 그 오브젝트에 귀속된 파일의 최상위 변수
-        const vm=prog.objVars.get(e.id),i=vm&&vm.get(e.name);
+        const vm=prog.objVars.get(e.id);let i=vm&&vm.get(e.name);
+        if(!i&&!vm){const pv=prog.parentVars.get(e.name);   // 귀속 선언이 없는 id (dis.cloneObj 로 만든 것 · 실행 중 귀속) — 귀속된 파일들의 같은 이름 변수 (형식이 하나일 때)
+          if(pv&&pv.clash)throw E(`귀속된 파일들에서 변수 '${e.name}' 의 형식이 서로 달라 오브젝트 '${e.id}' 의 것을 정할 수 없습니다 — 그 오브젝트에 귀속 선언 (dis.BelongObj("${e.id}")) 이 있는 파일을 씁니다`,e);
+          i=pv;}
         if(!i)throw E(vm?`오브젝트 '${e.id}' 에 귀속된 파일에 변수 '${e.name}' 이(가) 없습니다 (있는 변수: ${[...vm.keys()].join(', ')||'없음'})`
           :`'${e.name}' 은(는) 오브젝트 속성이 아닙니다 (Position, Scale, Velocity, Color, Text, Xpos, Ypos, Xscale, Yscale, Xvel, Yvel, IsTrigged, TriggedId) — 귀속된 파일의 변수라면 dis.BelongObj 로 '${e.id}' 에 파일을 귀속시키세요`,e);
         e.info=i;e.dims=i.dims;return e.ty=i.ty;
@@ -1327,9 +1353,14 @@ function check(mod,prog){
         if(uf){
           if(!uf.def.retTy)throw E(`함수 '${e.name}' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 'func 형식 ${e.name}(...)' 로 만들고 return(값); 으로 돌려주세요`,e);
           fnArgs(e,uf.def,sc);
-          e.target={mod:uf.mod,name:e.name,def:uf.def};if(uf.def.retTy==='matrix')e.dims=uf.def.retDims;return e.ty=uf.def.retTy;
+          e.target={mod:uf.mod,name:e.name,def:uf.def,task:!!uf.task};if(uf.def.retTy==='matrix')e.dims=uf.def.retDims;return e.ty=uf.def.retTy;
         }
-        if(e.lib!==null&&!hget(mod.uses,e.lib))throw aliasErr(e.lib,e);
+        if(e.lib!==null&&!hget(mod.uses,e.lib)){   // 오브젝트의 메서드 — 값을 돌려주는 것: hero.getHp()
+          const f=methodFn(e);if(!f)throw methErr(e);
+          if(!f.def.retTy)throw E(`메서드 '${e.name}' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 'func 형식 ${e.name}(...)' 로 만들고 return(값); 으로 돌려줍니다`,e);
+          fnArgs(e,f.def,sc);
+          e.target={mod:'@meth',name:e.name,def:f.def};if(f.def.retTy==='matrix')e.dims=f.def.retDims;return e.ty=f.def.retTy;
+        }
         /*DEV-START*/if(e.lib!==null&&hget(mod.uses,e.lib).startsWith('@ext:')){   // 라이브러리 명령어: "returns" 가 있으면 값을 돌려줌 (엔진 1.8)
           const xl=prog.exts.get(hget(mod.uses,e.lib).slice(5)),sp=xl.cmds[e.name];
           if(sp&&!sp.returns)throw E(`'${e.lib}.${e.name}(...)' 은(는) 값을 돌려주지 않는 명령어라 식 안에서 쓸 수 없습니다 (돌려주려면 선언에 "returns" 를 적습니다)`,e);
@@ -1417,8 +1448,8 @@ function check(mod,prog){
       params=f.def.params.map(p=>p.ty);target={mod:f.mod,name:c.name,def:f.def};
     };
     if(c.lib===null){
-      const f=isLib?resolveFunc(prog,mod.name,c.name):null;
-      if(f){params=f.def.params.map(p=>p.ty);target={mod:f.mod,name:c.name,def:f.def};}
+      const f=isLib?resolveFunc(prog,mod.name,c.name):taskFunc(mod,c.name);
+      if(f){params=f.def.params.map(p=>p.ty);target={mod:f.mod,name:c.name,def:f.def,task:!!f.task};}
       else if(hget(BUILTINS,c.name))builtin();
       else throw E(`함수 '${c.name}' 을(를) 찾을 수 없습니다`,c);
     }else{
@@ -1439,7 +1470,9 @@ function check(mod,prog){
         c.target={mod:'@list',name:c.name};c.lnode=lnode(c.lib,li,c.line);
         return;
       }
-      const al=hget(mod.uses,c.lib);if(!al)throw aliasErr(c.lib,c);
+      const al=c.tagCall?null:hget(mod.uses,c.lib);
+      if(!al){const f=methodFn(c);if(!f)throw methErr(c);params=f.def.params.map(p=>p.ty);target={mod:'@meth',name:c.name,def:f.def};}   // 오브젝트의 메서드: hero.iceTea(…) · <태그>.iceTea(…)
+      else{
       if((al===DIS_ID&&c.name==='BelongObj')||(al===CAN_ID&&c.name==='BelongScene')){   // 귀속 선언 (불러올 때 이미 처리)
         if(al===CAN_ID&&!Object.values(mod.uses).includes(DIS_ID))throw E(`Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,c);
         if(!c.belongOk)throw E(`${c.name} 은(는) .jb 파일의 run{ } 바로 안에 씁니다 (if · loop · 함수 안은 안 됨) — 그 파일 전체가 귀속됩니다`,c);
@@ -1493,8 +1526,10 @@ function check(mod,prog){
         params=sp.params;target={mod:COL_ID,name:c.name};
       }
       else fromLib(al);
+      }
     }
     c.target=target;
+    if(target.mod==='jawbreaker'&&c.name==='extends'&&!c.extOk)throw E('jaw.extends("부모.jb"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다',c);
     if(target.mod==='jawbreaker'&&target.name==='return'&&c.args.length===1){   // return(값);
       if(!curFn)throw E('return(값) 은 값을 돌려주는 함수(func 형식 이름(...) { }) 안에서만 씁니다',c);
       if(!curFn.retTy)throw E(`함수 '${curFn.name}' 은(는) 값을 돌려주지 않습니다 — 'func 형식 ${curFn.name}(...)' 처럼 돌려줄 형식을 쓰세요`,c);
@@ -1761,7 +1796,9 @@ function check(mod,prog){
       case 'use':case 'lib':return;
       case 'var':{
         const cur=sc[sc.length-1];
-        if(cur.has(s.name))throw E(`'${s.name}' 은(는) 이미 같은 범위에 선언되어 있습니다`,s);
+        const old=cur.get(s.name);
+        if(old&&!(old.inh&&sc.length===1))throw E(`'${s.name}' 은(는) 이미 같은 범위에 선언되어 있습니다`,s);
+        if(old&&(old.ty!==s.ty||(s.ty==='matrix'&&(old.dims[0]!==s.dims[0]||old.dims[1]!==s.dims[1]))))throw E(`'${s.name}' 은(는) 부모 파일 (jaw.extends) 에서 ${old.ty} 형식으로 물려받은 변수입니다 — 다시 선언하려면 같은 형식으로 씁니다`,s);
         if(s.pub){s.info=prog.publics.get(s.name);cur.set(s.name,s.info);return;}
         if(s.init){
           if(isL(s.ty)&&s.init.k==='mat'){s.init.asList=true;s.init.comp=s.ty==='compound';}
@@ -1971,6 +2008,21 @@ function buildProgram(files,mainPath){
         c.belongOk=true;mod.belongDecl.push({scene,id});
       }
     }
+    for(const r of mod.ast){   // jaw.extends("부모.jb"); — run{ } 맨 위 · 파일마다 하나 (실행기 check.c 와 같은 문구)
+      if(r.k!=='run'||!r.body.length)continue;
+      const isExt=c=>c.k==='call'&&c.lib!==null&&c.name==='extends'&&hget(mod.uses,c.lib)==='jawbreaker';
+      for(let q=1;q<r.body.length;q++)if(isExt(r.body[q]))throw new JBError('jaw.extends("부모.jb"); 는 run{ } 맨 위 (첫 줄) 에 씁니다',r.body[q].line,path);
+      const c=r.body[0];if(!isExt(c))continue;
+      if(c.args.length!==1||c.args[0].k!=='str')throw new JBError('jaw.extends 의 경로는 따옴표 안의 문자열 상수로 씁니다 (예: jaw.extends("enemy.jb");)',c.line,path);
+      if(mod.ext)throw new JBError('jaw.extends 는 파일마다 한 번만 씁니다 (부모 파일은 하나)',c.line,path);
+      const raw=c.args[0].v,n=resolveTaskPath(raw,path);
+      if(n===null)throw new JBError(`경로가 프로젝트 폴더 밖을 가리킵니다: ${raw}`,c.line,path);
+      if(!Object.hasOwn(files,n))throw new JBError(`프로젝트에 '${n}' 파일이 없습니다`,c.line,path);
+      if(!/\.jb$/.test(n))throw new JBError(`jaw.extends 는 .jb 코드 파일만 물려받습니다: ${n}`,c.line,path);
+      if(n===path)throw new JBError('자기 자신을 jaw.extends 할 수 없습니다',c.line,path);
+      c.extOk=true;c.taskPath=n;mod.ext=n;mod.extLine=c.line;
+      loadTask(n);
+    }
     const found=[];
     walkCalls(mod.ast,c=>{
       if(c.name!=='sendto'&&c.name!=='setup'&&c.name!=='deBug')return;
@@ -2000,6 +2052,15 @@ function buildProgram(files,mainPath){
   for(const f of Object.keys(files).sort()){
     if(!f.endsWith('.jb')||tasks.has(f))continue;
     if(/\.\s*Belong(?:Obj|Scene)\s*\(/.test(files[f].replace(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g,'')))loadTask(f);
+  }
+  const extOf=m=>m.ext?tasks.get(m.ext):null;
+  for(const m of tasks.values()){   // jaw.extends 가 돌고 도는지
+    let k=0;for(let a=extOf(m);a&&k<64;a=extOf(a),k++)if(a===m)throw new JBError(`jaw.extends 가 돌고 돕니다 (부모를 따라가면 이 파일 '${m.file}' 로 돌아옴)`,m.extLine,m.file);
+  }
+  for(const m of tasks.values()){   // .jb 의 func — 메서드를 다른 파일에서 찾으므로 검사 전에 모두 모음
+    m.funcs=new Map();
+    for(const s of m.ast)if(s.k==='func'){if(m.funcs.has(s.name))throw new JBError(`함수 '${s.name}' 이(가) 중복 정의되었습니다`,s.line,m.file);m.funcs.set(s.name,s);}
+    m.funcsDone=true;
   }
   // var public — 프로젝트 전체가 함께 쓰는 변수 (같은 이름이면 같은 변수, 형식은 같아야 함)
   const publics=new Map();
@@ -2040,7 +2101,7 @@ function buildProgram(files,mainPath){
   for(const m of tasks.values()){
     const ids=idsOf(m.file);m.bound=ids.size>0;m.sceneBound=sceneFiles.has(m.file);
     const ovDecl=[];   // 파일 최상위 var + run{ } 바로 안의 var (runK = 몇 번째 run)
-    for(const s of m.ast)if(s.k==='var'&&!s.pub)ovDecl.push([s,null]);
+    for(let a=m;a;a=extOf(a))for(const s of a.ast)if(s.k==='var'&&!s.pub)ovDecl.push([s,null]);   // 내 것 + jaw.extends 로 물려받은 파일 변수
     let rk=0;for(const r of m.ast)if(r.k==='run'){for(const s of r.body)if(s.k==='var'&&!s.pub)ovDecl.push([s,rk]);rk++;}
     for(const [s,runK] of ovDecl){
       for(const id of ids){
@@ -2059,9 +2120,11 @@ function buildProgram(files,mainPath){
     if(!ex)parentVars.set(n,{name:n,ty:i.ty,dims:i.dims,kind:'pvar',file:i.file});
     else if(ex.ty!==i.ty||(i.ty==='matrix'&&(ex.dims[0]!==i.dims[0]||ex.dims[1]!==i.dims[1])))ex.clash=i.file;
   }
+  for(const m of tasks.values())if(m.bound)for(let a=extOf(m);a;a=extOf(a))a.bound=true;   // 귀속된 파일의 부모도 그 오브젝트 기준 (obj.Xpos · "" id)
   const prog={libs,byId,tasks,mainPath,proj,publics,belongs,objVars,parentVars,sceneBelongs,files};
   /*DEV-START*/prog.exts=usedExt;/*DEV-END*/
-  for(const m of [...libs,...tasks.values()])check(m,prog);
+  for(const m of libs)check(m,prog);
+  for(const m of tasks.values()){const ch=[];for(let a=m;a&&!a.checked;a=extOf(a))ch.push(a);while(ch.length){const a=ch.pop();a.checked=true;check(a,prog);}}   // 부모 (jaw.extends) 를 먼저 — 변수를 물려받으므로
   return prog;
 }
 
@@ -3480,6 +3543,7 @@ async function execProgram(prog,io,ctl){
       for(const i of made)if(!i.tk.dead)startInst(o,i);
     }finally{spawnDepth--;}
   }
+  function modVars(m,env){if(m.ext)modVars(prog.tasks.get(m.ext),env);for(const s of m.ast)if(s.k==='var')exec(s,env);}   // 파일 최상위 var — jaw.extends 부모부터 (내가 같은 이름을 다시 선언하면 같은 자리에 내 값)
   function initInst(o,path){   // 오브젝트에 귀속된 실행 하나: 최상위 var
     if(!o.insts)o.insts=[];
     if(o.insts.some(i=>i.path===path))return null;   // 같은 파일은 한 번만
@@ -3488,7 +3552,7 @@ async function execProgram(prog,io,ctl){
     const inst={path,env,tk,runEnvs:[]};o.insts.push(inst);
     io.sys&&io.sys(`⊕ ${path} → obj.${o.id}`);
     const prev=selfNow;
-    try{for(const s of prog.tasks.get(path).ast)if(s.k==='var')exec(s,env);}
+    try{selfNow=o.id;modVars(prog.tasks.get(path),env);}
     catch(e){if(e!==tk){if(!halted)halted=e;throw e;}}
     finally{selfNow=prev;}
     return inst;
@@ -3523,7 +3587,7 @@ async function execProgram(prog,io,ctl){
       io.sys&&io.sys(`⊕ ${path} → 장면 ${name}`);
       const prev=selfNow;
       try{
-        for(const s of m.ast)if(s.k==='var')exec(s,env);
+        modVars(m,env);
         for(const r of m.ast){
           if(r.k!=='run')continue;
           const pr0=block(r.body,env);
@@ -3732,7 +3796,7 @@ async function execProgram(prog,io,ctl){
   }
   function runDebug(path,d){
     const m=prog.tasks.get(path),env=new Env(null);env.tk=d.tk;env.runEnvs=[];
-    try{for(const s of m.ast)if(s.k==='var')exec(s,env);}catch(e){d.running--;dbgFail(d,e);return;}
+    try{modVars(m,env);}catch(e){d.running--;dbgFail(d,e);return;}
     for(const r of m.ast){
       if(r.k!=='run')continue;
       const renv=new Env(env);env.runEnvs.push(renv);renv.dc={n:0};d.running++;
@@ -3744,7 +3808,7 @@ async function execProgram(prog,io,ctl){
   }
   function runTask(path){
     const m=prog.tasks.get(path),env=new Env(null);env.runEnvs=[];
-    for(const s of m.ast)if(s.k==='var')exec(s,env);
+    modVars(m,env);
     const fail=e=>{if(!halted)halted=e;throw e;};
     const ps=[];
     for(const r of m.ast){
@@ -3804,7 +3868,7 @@ async function execProgram(prog,io,ctl){
       let root=env;while(root.p)root=root.p;
       root.self=o.id;selfNow=o.id;
       if(!o.insts)o.insts=[];
-      if(!o.insts.some(i=>i.env===root))o.insts.push({path:c.file,env:root,tk:{dead:false},runEnvs:root.runEnvs||[]});   // obj.id.변수 · 부모 변수
+      if(!o.insts.some(i=>i.env===root))o.insts.push({path:c.file,env:root,tk:{dead:false},runEnvs:root.runEnvs||[],rt:true});   // rt = 실행 중 귀속 — 복제 (cloneObj) 하지 않음   // obj.id.변수 · 부모 변수
       io.sys&&io.sys(`⊕ ${c.file} → obj.${o.id} (실행 중 귀속)`);
       return;
     }
@@ -3978,6 +4042,16 @@ async function execProgram(prog,io,ctl){
           return;
         }
         case 'termDebug':{const id=String(ev(c.args[0],env)),d=dbgs.get(id);if(d){d.tk.dead=true;dbgs.delete(id);}return;}
+        case 'extends':{   // jaw.extends("부모.jb"); — run{ } 맨 위 · 부모 파일의 run{ } 들도 이 파일 (이 오브젝트) 의 변수 위에서 시작 (변수 · 함수는 검사 · 시작 때 이미 물려받음)
+          const pm=prog.tasks.get(c.taskPath),root=envRoot(env);
+          for(const r of pm.ast){
+            if(r.k!=='run')continue;
+            const renv=new Env(root);if(root.runEnvs)root.runEnvs.push(renv);renv.dc={n:0};
+            const pr=Promise.resolve().then(()=>seq(r.body,0,renv)).catch(e=>e instanceof JBSend?sendLater(e.path):Promise.reject(e)).catch(e=>{if(e!==renv.tk&&!halted)halted=e;});
+            bg.add(pr);pr.finally(()=>bg.delete(pr));
+          }
+          return;
+        }
         case 'setup':{
           if(bg.size>=64)throw rt('setup 으로 동시에 실행 중인 파일이 너무 많습니다 (최대 64개)',c);
           io.sys&&io.sys('⇉ setup '+c.taskPath);
@@ -4431,6 +4505,26 @@ async function execProgram(prog,io,ctl){
           for(const t of objects.values())if(t.trigId===o.id){if(!t.trig.hold)t.isTrig=0;if(!t.trig.hold)t.trigId='';}
           redraw();return;
         }
+        case 'cloneObj':{   // dis.cloneObj("원본", "새 id"); — 모양 · 위치 · 크기 · 색 · 글자 · 태그 · 충돌 · 부모를 복사하고 귀속 코드를 처음부터 (변수는 처음 값 · 자식 · 움직이는 중인 것은 복사하지 않음) — 실행기 gfx.c 와 같음
+          if(!objOn)throw rt(NOOBJ,c);
+          const s0=objOf(idArg(c,0,env),c),id=idArg(c,1,env);
+          if(!id)throw rt('새 오브젝트 id 가 비어 있습니다',c.args[1]);
+          if(/^<.+>$/.test(id))throw rt('새 id 에는 태그 ("<태그>") 를 쓸 수 없습니다',c.args[1]);
+          camName(id,c);
+          if(s0.cam||s0.spk)throw rt(`카메라 · 스피커는 복제할 수 없습니다 ('${s0.id}')`,c);
+          if(objects.has(id))throw rt(`'${id}' 오브젝트가 이미 있습니다 — 복제는 새 id 로 만듭니다`,c.args[1]);
+          const o={...s0,id,pos:matCopy(s0.pos),scale:matCopy(s0.scale),vel:s0.vel?matCopy(s0.vel):{r:1,c:2,d:[0,0]}};
+          for(const k of Object.keys(o))if(k.startsWith('_'))delete o[k];   // 그리기 캐시
+          delete o.insts;delete o.an;delete o.bst;delete o.colN;delete o.colWith;o.isTrig=0;o.trigId='';
+          if(s0.pts)o.pts=s0.pts.map(q=>q.slice());if(s0.tags)o.tags=new Set(s0.tags);if(s0.scenes)o.scenes=new Set(s0.scenes);
+          if(s0.col)o.col={...s0.col};if(s0.trig)o.trig={...s0.trig};
+          objects.set(id,o);
+          if(o.parent){if(!kids.has(o.parent))kids.set(o.parent,new Set());kids.get(o.parent).add(id);}
+          if(o.col)physKick(o);redraw();
+          const made=[];for(const i of s0.insts||[])if(!i.rt){const n=initInst(o,i.path);if(n)made.push(n);}
+          for(const i of made)if(!i.tk.dead)startInst(o,i);
+          return;
+        }
         case 'enableScreenScale':case 'disableScreenScale':if(io.dis&&io.dis.screenScale)io.dis.screenScale(t.name==='enableScreenScale');return;
         case 'setParent':{   // dis.setParent() ("자식") as ("부모");
           const ch=objOf(rid(String(ev(c.relChild,env))),c.relChild),pa=objOf(rid(String(ev(c.relParent,env))),c.relParent);   // "" = 자기 자신
@@ -4549,7 +4643,8 @@ async function execProgram(prog,io,ctl){
         }
       }
     }
-    const f=fns.get(t.mod+'.'+t.name);
+    if(t.mod==='@meth')return methCall(c,env,false);
+    const f=t.task?{def:t.def,env:envRoot(env)}:fns.get(t.mod+'.'+t.name);   // .jb 의 func 는 그 파일 (그 오브젝트) 의 변수 위에서
     const dc=dcOf(env);
     if(dc.n>=200)throw rt('함수 호출이 너무 깊습니다 (무한 재귀?)',c);
     const fenv=new Env(f.env);fenv.dc=dc;
@@ -4588,8 +4683,49 @@ async function execProgram(prog,io,ctl){
     finally{dcJ.n--;syncDepth--;selfNow=prevSelf;}
     return f.def.retTy?jbJson(r):'0';
   }
+  const envRoot=e=>{while(e.p)e=e.p;return e;};
+  // 오브젝트의 메서드 — hero.iceTea(…) · <태그>.iceTea(…) (태그면 그 메서드가 있는 오브젝트마다 · 없는 것 · 꺼진 것은 건너뜀) — 실행기 run.c 의 methCall 과 같음
+  //   그 오브젝트의 귀속 파일 (jaw.extends 부모 포함 · 내 것이 먼저) 의 func 를 그 오브젝트의 변수 · obj. (자기 자신) 위에서 · 인자는 한 번만 계산
+  function methFind(id,name){
+    const o=objects.get(id);if(!o||!o.insts)return null;
+    for(const inst of o.insts)for(let m=prog.tasks.get(inst.path),k=0;m&&k<64;m=m.ext?prog.tasks.get(m.ext):null,k++){const d=m.funcs&&m.funcs.get(name);if(d)return{def:d,env:inst.env};}
+    return null;
+  }
+  function methCall(c,env,val){
+    if(!objOn)throw rt(NOOBJ,c);
+    const args=c.args.map(a=>ev(a,env)),d0=c.target.def;
+    let ids;
+    if(!c.tagCall)ids=[objOf(c.lib,c).id];
+    else{const tag=c.lib.slice(1,-1);ids=[];for(const o of objects.values())if(o.tags&&o.tags.has(tag)&&live(o))ids.push(o.id);}
+    let out=val?dflt(d0.retTy,d0.retDims):undefined;
+    const one=k=>{
+      for(;k<ids.length;k++){
+        const fm=methFind(ids[k],c.name);
+        if(!fm){if(c.tagCall)continue;throw rt(`오브젝트 '${ids[k]}' 에 귀속된 파일에 메서드 '${c.name}' 이(가) 없습니다`,c);}
+        const dc=dcOf(env);if(dc.n>=200)throw rt('함수 호출이 너무 깊습니다 (무한 재귀?)',c);
+        const fenv=new Env(fm.env);fenv.dc=dc;if(!val)fenv.tk=env.tk;
+        fm.def.params.forEach((p,i)=>fenv.def(p.name,p.ty,dco(args[i],p.ty,p.dims,dflt(p.ty,p.dims))));
+        const prevSelf=selfNow;selfNow=ids[k];dc.n++;
+        if(val){
+          if(syncDepth++===0){syncNode=c;syncStart=performance.now();}
+          try{if(seq(fm.def.body,0,fenv)===RETS){out=RETS.v;RETS.v=undefined;}}
+          catch(e){if(e instanceof JBRet)out=e.v;else if(e instanceof JBGoto)throw new JBError(e.message,e.line,e.file);else throw e;}
+          finally{dc.n--;syncDepth--;selfNow=prevSelf;}
+          continue;
+        }
+        let r;
+        try{r=seq(fm.def.body,0,fenv);}catch(e){dc.n--;selfNow=prevSelf;if(e instanceof JBRet)continue;if(e instanceof JBGoto)throw new JBError(e.message,e.line,e.file);throw e;}
+        if(r===RETS){RETS.v=undefined;dc.n--;selfNow=prevSelf;continue;}
+        if(r&&r.then){const kk=k;return r.then(undefined,e=>{if(e instanceof JBGoto)throw new JBError(e.message,e.line,e.file);if(!(e instanceof JBRet))throw e;}).finally(()=>{dc.n--;selfNow=prevSelf;}).then(()=>one(kk+1));}
+        dc.n--;selfNow=prevSelf;
+      }
+      return out;
+    };
+    return one(0);
+  }
   function callValue(c,env){
-    let f;if(c._fns===fns)f=c._fn;else{f=fns.get(c.target.mod+'.'+c.name);c._fns=fns;c._fn=f;}   // 이번 실행의 함수 표에서 한 번만 찾음
+    if(c.target.mod==='@meth')return methCall(c,env,true);
+    let f;if(c.target.task)f={def:c.target.def,env:envRoot(env)};else if(c._fns===fns)f=c._fn;else{f=fns.get(c.target.mod+'.'+c.name);c._fns=fns;c._fn=f;}   // 이번 실행의 함수 표에서 한 번만 찾음
     const dc=dcOf(env);
     if(dc.n>=200)throw rt('함수 호출이 너무 깊습니다 (무한 재귀?)',c);
     const fenv=new Env(f.env);fenv.dc=dc;
@@ -4726,6 +4862,10 @@ const JB_KEY_TERM=[
 '}'];
 function genC(prog){
   {const walk=l=>{for(const x of l||[]){if((x.k==='var'&&x.ty==='data')||(x.k==='func'&&(x.params||[]).some(q=>q.ty==='data')))throw new JBError('C 변환은 아직 data 형식을 지원하지 않습니다 (편집기 · HTML 내보내기 · jdh build exe 에서 실행됨)',x.line,x.file);walk(x.body);walk(x.then);walk(x.else);}};for(const m of [...prog.libs,...prog.tasks.values()])walk(m.ast);}
+  for(const m of prog.tasks.values()){   // 객체지향 (.jb 의 func · 메서드 · jaw.extends · cloneObj) 은 아직 C 변환이 안 됨
+    const f=m.ast.find(x=>x.k==='func');if(f)throw new JBError('C 변환은 아직 .jb 파일의 func (메서드) 를 지원하지 않습니다 (편집기 · HTML · EXE 에서만 실행됨)',f.line,m.file);
+    walkCalls(m.ast,c=>{if(c.target&&(c.target.mod==='@meth'||(c.target.mod==='jawbreaker'&&c.name==='extends')||(c.target.mod===DIS_ID&&c.name==='cloneObj')))throw new JBError(`C 변환은 아직 ${c.target.mod==='@meth'?'오브젝트의 메서드':c.name} 를 지원하지 않습니다 (편집기 · HTML · EXE 에서만 실행됨)`,c.line,c.file||m.file);});
+  }
   /*DEV-START*/if(prog.exts&&prog.exts.size)throw new JBError(`사용자 라이브러리(${[...prog.exts.keys()].join(', ')})를 쓰는 프로젝트의 C 변환은 아직 지원하지 않습니다`,1,prog.mainPath);/*DEV-END*/
   const used={wait:false,cat:false,set:false,ls:false,li:false,lf:false,exit:false,send:false,thread:false,dis:false,ttf:false,img:false};
   const D=()=>{used.dis=true;used.thread=true;used.math=true;};   // 화면 런타임 사용

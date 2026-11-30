@@ -15,7 +15,7 @@
 //
 // ── 코드 파일 (.jb) ────────────────────
 //   Use jawbreaker call jaw;     라이브러리 id 를 별칭으로 사용
-//   var 형식 call 이름 = 값;     최상위에는 Use, var, run 만
+//   var 형식 call 이름 = 값;     최상위에는 Use, var, func, run 만
 //   var public 형식 call 이름;   프로젝트 전체(모든 .jb · .jbl)가 함께 쓰는 변수
 //                                · 선언할 때 값은 못 넣음 → run 안에서 이름 = 값;
 //                                · 다른 파일에서도 같은 선언을 쓰면 같은 변수 (형식은 같아야 함)
