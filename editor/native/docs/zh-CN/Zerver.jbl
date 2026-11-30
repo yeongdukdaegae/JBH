@@ -10,8 +10,9 @@
 //   后端辅助: JDH 安装文件夹的 sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
 // ── 服务器 (server.bat) — HTML · APK · EXE 游戏用 zer.connect 连接 ──
-//   创建: 在游戏的项目文件夹中 jdh new server [jb | node | python]   → 该文件夹中加入 server.bat + 服务器代码 (server.jb · server.js · server.py) — 游戏的 main 和 run.bat 不变
-//         双击 server.bat 运行服务器 (窗口中显示地址 · Ctrl+C 结束) · JawBreaker Dev.: ☰ → 添加服务器 · 运行服务器 · .js · .py · .bat 不会放入游戏 (EXE · HTML · APK)
+//   创建: 新建项目 → 「新建服务器」 (JawBreaker · Node.js · Python) · 命令为 jdh new server 名称 [jb | node | python] (已有的项目文件夹则把该项目指定为服务器)
+//         服务器项目 = main 为 server.jb · server.js · server.py · 用 server.bat 运行 (没有 run.bat · 双击或 Dev. 的 ▶ · 窗口中显示地址 · Ctrl+C 结束) · 游戏是另一个项目 (「新建程序」)
+//         jb 服务器也可用 jdh build exe 做成一个 EXE (控制台窗口 + 使用 dis 时的监控窗口 · 优先读取 EXE 旁边的 serverSettings.json) · node · python 只能用 server.bat
 //   jb 服务器 (EXE 运行器 · 网页 · HTML · APK 中无法打开):
 //   zer.host("srv", 7000);                     打开服务器 (所有地址 · 同一网络的手机也可 · 首次防火墙可能询问)
 //   zer.receive("srv") as ("m");               等待下一个 → m = [类型, 连接号, 名称, 值, 请求号]
@@ -29,6 +30,16 @@
 //   zer.hostTls("srv", 7443, "cert.pfx", "密码");   以 https · wss 打开 (Windows · 证书 .pfx 来自项目文件或磁盘) · 其他与 host 相同
 //   zer.limit("srv", 1048576, 20);   正文 · 消息最大字节 (0 = 默认 16MB) · 每个来源每秒新连接 · 每个连接每秒消息 (0 = 不限)
 //   zer.route("srv", "GET /api/score");   要接收的 HTTP 路径 (设定后其他为 404) · "/api/*" = 其下全部 · 收到内容的名称 = 此字符串 (receiveFor 的键)
+//
+// ── 服务器设置 serverSettings.json · 服务器数据 (监控) ──
+//   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}
+//     host "127.0.0.1" = 仅本机 · maxPacket = 数据包 (HTTP 正文 · 消息) 最大字节 (0 = 16MB) · perSec = 每个来源每秒新连接 · 每个连接每秒消息 · maxClients = 同时连接 · pfx = https · wss
+//     jb · node · python 服务器都会读取 (node · python 为 sdk/bridge 的 serve() · pfx 仅 jb · node)
+//   zer.start("srv");   按 serverSettings.json 打开服务器 (仅 EXE) · zer.host · hostTls 也遵循其中除 port · pfx 外的防护设置
+//   表达式 (用 dis 自己绘制监控时): zer.clients("srv") 连接数 · zer.ping("srv") 平均延迟 ms · zer.ping("srv", 连接号) 该连接 (-1 = 尚未知道 · 每 2 秒测量)
+//     zer.conns("srv") → [[连接号, "来源", 延迟], …] · zer.stats("srv") → [["名称", 值], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (被 maxClients 拒绝) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"]
+//     · 监控: 在用 jaw.setup("monitor.jb"); 启动的文件中每 jaw.wait(500) 读取并用 dis 绘制 (zer.receive 等待时也会运行)
 //
 // ── 调用 Web API (网页 · HTML · APK · EXE) ──
 //   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   正文 (最多等 30 秒)

@@ -70,6 +70,10 @@ jawbreaker	exportFile	builtin	("path.json", "file name")	exportFile($0);	jawbrea
 jawbreaker	openFile	builtin	("path.json")	openFile("$0");	jawbreaker · choose a file on the device and bring it to that path (waits until chosen)
 Zerver	peerOn	func	("이름") → bit	peerOn("$0")	Zerver · 1 while connected to the backend
 Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · number of queued events not yet received
+Zerver	clients	func	("이름") → int	clients("$0")	Zerver · server: connections now
+Zerver	ping	func	("이름"[, 연결번호]) → int	ping("$0")	Zerver · server: ping ms (average · that connection · -1 = unknown)
+Zerver	stats	func	("이름") → compound	stats("$0")	Zerver · server data [["name", value], …] (monitor with dis)
+Zerver	conns	func	("이름") → compound	conns("$0")	Zerver · server: [[connection, "from", ping], …]
 Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · connect to an outside program (backend) over WebSocket
 Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · start an outside program and connect over stdin/stdout (EXE only)
 Zerver	emit	builtin	("이름", "알림", 값)	emit($0);	Zerver · send an event to the backend
@@ -79,6 +83,7 @@ Zerver	disconnect	builtin	("name")	disconnect("$0");	Zerver · close the backend
 Zerver	reconnect	builtin	("name")	reconnect("$0");	Zerver · reconnect to the same address (after a drop · also after disconnect)
 Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · wait only for that key (event name · on a server: kind · function · HTTP path) — several files can share the work
 Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · open a server that accepts the clients' connect (EXE only · all addresses)
+Zerver	start	builtin	("name")	start("$0");	Zerver · open a server as serverSettings.json says (port · this PC only · certificate · max packet · per second · max clients · EXE only)
 Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · open a secure server (https · wss · .pfx certificate · Windows EXE only)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · protect a server: max bytes per body · message · connections · messages per second (0 = default · no limit)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · server: set the HTTP paths to accept (others 404 · "/api/*" = everything below)

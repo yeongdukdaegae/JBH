@@ -70,6 +70,10 @@ jawbreaker	exportFile	builtin	("路径.json", "文件名")	exportFile($0);	jawbr
 jawbreaker	openFile	builtin	("路径.json")	openFile("$0");	jawbreaker · 选择设备上的文件并导入到该路径 (等待选择)
 Zerver	peerOn	func	("이름") → bit	peerOn("$0")	Zerver · 连接后端时为 1
 Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · 尚未 receive 的通知数
+Zerver	clients	func	("이름") → int	clients("$0")	Zerver · 服务器: 当前连接数
+Zerver	ping	func	("이름"[, 연결번호]) → int	ping("$0")	Zerver · 服务器: 延迟 ms (平均 · 该连接 · -1 = 未知)
+Zerver	stats	func	("이름") → compound	stats("$0")	Zerver · 服务器数据 [["名称", 值], …] (用 dis 监控)
+Zerver	conns	func	("이름") → compound	conns("$0")	Zerver · 服务器: [[连接号, "来源", 延迟], …]
 Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · 通过 WebSocket 连接外部程序 (后端)
 Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · 启动外部程序并通过标准输入输出连接 (仅 EXE)
 Zerver	emit	builtin	("이름", "알림", 값)	emit($0);	Zerver · 向后端发送通知
@@ -79,6 +83,7 @@ Zerver	disconnect	builtin	("名称")	disconnect("$0");	Zerver · 关闭后端连
 Zerver	reconnect	builtin	("名称")	reconnect("$0");	Zerver · 以相同地址重新连接 (断开后 · disconnect 后也可)
 Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · 只等待该键 (通知名 · 服务器上为类型 · 函数 · HTTP 路径) 的内容 — 多个文件分担
 Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · 打开服务器，接受客户端的 connect (仅 EXE · 所有地址)
+Zerver	start	builtin	("名称")	start("$0");	Zerver · 按 serverSettings.json 打开服务器 (端口 · 仅本机 · 证书 · 最大数据包 · 每秒 · 同时连接 · 仅 EXE)
 Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 打开安全服务器 (https · wss · 证书 .pfx · 仅 Windows EXE)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · 保护服务器: 正文 · 消息最大字节 · 每秒连接 · 消息 (0 = 默认 · 不限)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · 服务器: 设定要接收的 HTTP 路径 (其他 404 · "/api/*" = 其下全部)

@@ -300,11 +300,16 @@ static void hostPump(Peer *P) {
 typedef struct { int found, port, local, maxPacket, perSec, maxClients; char *pfx, *pw; } SrvSet;
 static void srvSettings(SrvSet *S, Node *c) {
     memset(S, 0, sizeof *S); S->port = 7000;
-    const char *t = proj_text("serverSettings.json"); if (!t) return;
+    /* EXE 옆의 serverSettings.json 이 먼저 (서버 EXE 를 다시 만들지 않고 설정만 고침) · 없으면 프로젝트에 든 것 */
+    char *disk = NULL;
+    { char *fp = jb_fmt("%s/serverSettings.json", JB_EXE_DIR ? JB_EXE_DIR : "."); FILE *f = fopen(fp, "rb"); free(fp);
+      if (f) { fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET); if (n >= 0 && n < (1 << 20)) { disk = jb_alloc((size_t)n + 1); size_t got = fread(disk, 1, (size_t)n, f); disk[got] = 0; } fclose(f); } }
+    const char *t = disk ? disk : proj_text("serverSettings.json"); if (!t) return;
+    if ((unsigned char)t[0] == 0xEF && (unsigned char)t[1] == 0xBB && (unsigned char)t[2] == 0xBF) t += 3;
     S->found = 1;
     Value v; char *o = objPairs(t);
     if (!o || json_parse(o, &v) <= 0 || v.k != V_LIST) { free(o); RT(c, "serverSettings.json 을 읽지 못했습니다 — { \"port\": 7000, \"maxPacket\": 1048576 } 꼴의 JSON 이어야 합니다"); }
-    free(o);
+    free(o); free(disk);
     for (int i = 0; i < v.u.l->n; i++) {
         Value *e = &v.u.l->items[i]; if (e->k != V_LIST || e->u.l->n != 2 || e->u.l->items[0].k != V_STR) continue;
         const char *k = e->u.l->items[0].u.s; Value *x = &e->u.l->items[1];

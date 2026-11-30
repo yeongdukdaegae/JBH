@@ -312,7 +312,13 @@ await pg.evaluate(()=>{delete files['lib/Probe.jbx'];});
   exs.openDirs.add('srvx');renderExplorer();
   out.ic=[...document.querySelectorAll('.tr .ic.code')].map(e=>e.textContent).join(',');
   const g=gameHtml(readProject(files),'main.jb');out.inGame=['srvx/t.js','srvx/s.py','srvx/r.bat','srvx/m.c'].map(k=>k+'='+g.includes(JSON.stringify(k))).join(' ');
+  const lc=(p,t)=>{const r=langCheck(p,t);return r?r.line+':'+r.msg:'ok';};
+  out.lint=[lc('a.js','const a = 1;\nfunction f( {\n'),lc('a.js','const a = 1;\nreturn a;\n'),lc('a.json','{"a": 1,\n"b": }'),lc('a.py','def f(x):\n    return (x\n'),lc('a.py',"s = '''\n(\n'''\n"),lc('a.c','int f(void) {\n  return 1;\n'),lc('a.cs','var s = "x;\n'),lc('a.cpp','/* (\n*/ int g() { return 0; }\n')];
+  files['srvx/q.js']='let x = (1;\n';openFile('srvx/q.js');lintNow();
+  out.lintLog=(([...logQ.map(x=>x.text),$('#log').textContent].join('\n')).match(/✖ srvx\/q\.js:\d+[^\n✖]*/)||[''])[0];out.lintErr=errLine;
   openFile('main.jb');for(const k of Object.keys(files))if(k.startsWith('srvx/'))delete files[k];dirs.delete('srvx');renderExplorer();
+  for(const k of ['jb','node','python']){const p=newServerFiles('S '+k,k);out['srv_'+k]=Object.keys(p.files).sort().join(',')+' main='+(/main = (.*)/.exec(p.files['project.jbs'])||[])[1]+' crlf='+p.files['server.bat'].includes('\r\n')+' dirs='+p.dirs.join('/');}
+  out.srvJbx=newServerFiles('x','jb').files['lib/ServerKit.jbx'].slice(0,40);
   return out;});
  console.log('    | '+JSON.stringify(R));
  ok(R.names.every(x=>x.endsWith('=ok')),'other languages: file names allowed: '+R.names.filter(x=>!x.endsWith('=ok')).join(' | '));
@@ -322,6 +328,14 @@ await pg.evaluate(()=>{delete files['lib/Probe.jbx'];});
  ok(R.py.includes('k:def')&&R.py.includes('c:# hi')&&R.py.includes("s:'''d'''"),'other languages: python colors: '+R.py);
  ok(R.bat.includes('k:@echo')&&R.bat.includes('c:rem note')&&R.bat.includes('n:%~dp0'),'other languages: batch colors: '+R.bat);
  ok(R.ic.split(',').sort().join(',')==='>_,C,JS,PY','other languages: explorer icons: '+R.ic);
+ ok(R.lint[0].startsWith('3:')||R.lint[0].startsWith('2:'),'syntax check: js error line: '+R.lint[0]);
+ ok(R.lint[1]==='ok'&&R.lint[4]==='ok'&&R.lint[7]==='ok','syntax check: valid js · python triple quote · C comment pass: '+[R.lint[1],R.lint[4],R.lint[7]].join(' | '));
+ ok(R.lint[2].startsWith('2:JSON')&&R.lint[3].startsWith('2:')&&R.lint[5].startsWith('1:')&&R.lint[6].startsWith('1:'),'syntax check: json · python · C · C# errors with lines: '+R.lint.join(' | '));
+ await new Promise(r=>setTimeout(r,100));
+ ok(R.lintErr===1&&R.lintLog.includes('✖ srvx/q.js:1'),'syntax check: opening a broken .js logs ✖ file:line and marks the line: '+R.lintLog+' err='+R.lintErr);
+ ok(R.srv_jb==='lib/ServerKit.jbx,lib/zerkit.jbl,project.jbs,server.bat,server.jb,serverSettings.json main=server.jb crlf=true dirs=lib/www','new server (jb): '+R.srv_jb);
+ ok(R.srv_node==='jdh_bridge.js,project.jbs,server.bat,server.js,serverSettings.json main=server.js crlf=true dirs=lib'&&R.srv_python==='jdh_bridge.py,project.jbs,server.bat,server.py,serverSettings.json main=server.py crlf=true dirs=lib','new server (node · python): '+R.srv_node+' | '+R.srv_python);
+ ok(R.srvJbx.startsWith('data:application/octet-stream;base64,'),'new server: ServerKit.jbx as data: '+R.srvJbx);
  ok(R.inGame==='srvx/t.js=false srvx/s.py=false srvx/r.bat=false srvx/m.c=true','other languages: game HTML leaves out server-side files: '+R.inGame);}
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();

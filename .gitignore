@@ -6,3 +6,4 @@ llvm-mingw/
 tests/out/
 editor/out/
 tests/libs/*/*.jbx
+__pycache__/

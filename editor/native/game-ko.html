@@ -973,11 +973,12 @@ const BUILTINS={
   exportFile:{params:['string','string']},openFile:{params:['string']},   // 파일을 난독화해서 내려받기 · 기기의 파일을 골라 그 경로로 (난독화된 것도 풀어서 · 고를 때까지 기다림)
 };
 // Zerver — 밖의 프로그램 · 서버와 주고받기 (JSON Lines · sdk/bridge) · 서버 열기 (EXE) · 웹 API (check.c 의 ZER_FUNCS 와 같음)
+const ZER_Q=new Set(['peerOn','peerMsgs','clients','ping','stats','conns']);   // Zerver 의 값 (식)
 const ZER_FUNCS={
   connect:{params:['string','string']},spawn:{params:['string','string','json']},emit:{params:['string','string','any']},
   ask:{params:['string','string','json']},receive:{params:['string']},disconnect:{params:['string']},
   reconnect:{params:['string']},receiveFor:{params:['string','any']},
-  host:{params:['string','int']},hostTls:{params:['string','int','string','string']},limit:{params:['string','int','int']},route:{params:['string','string']},
+  host:{params:['string','int']},start:{params:['string']},hostTls:{params:['string','int','string','string']},limit:{params:['string','int','int']},route:{params:['string','string']},
   reply:{params:['string','int','any']},replyErr:{params:['string','int','string']},respond:{params:['string','int','int','any']},emitTo:{params:['string','int','string','any']},
   get:{params:['string']},request:{params:['string','string','any','string']}
 };
@@ -1235,11 +1236,14 @@ function check(mod,prog){
           e.fileEx=true;return e.ty='bit';
         }
         if((e.name==='peerOn'||e.name==='peerMsgs')&&(e.lib===null?!uf:hget(mod.uses,e.lib)==='jawbreaker'))throw E(`'${e.name}' 은(는) Zerver 로 옮겼습니다 — 파일 위쪽에 'Use Zerver call zer;' 을 쓰고 zer.${e.name}(…) 로 쓰십시오`,e);
-        if((e.name==='peerOn'||e.name==='peerMsgs')&&e.lib!==null&&hget(mod.uses,e.lib)===ZER_ID){   // zer.peerOn("p") → 연결됨 1 · zer.peerMsgs("p") → 쌓인 알림 수
-          if(e.args.length!==1)throw E(`'${e.name}' 은(는) 값 1개가 필요합니다 (받은 값: ${e.args.length}개)`,e);
+        if(ZER_Q.has(e.name)&&e.lib!==null&&hget(mod.uses,e.lib)===ZER_ID){   // zer.peerOn("p") → 연결됨 1 · zer.peerMsgs("p") → 쌓인 알림 수 · 서버 데이터 clients · ping("srv"[, 연결번호]) · stats · conns
+          const ping=e.name==='ping';
+          if(ping&&e.args.length!==1&&e.args.length!==2)throw E(`'ping' 은(는) 값 1개 (평균) 나 2개 ("이름", 연결번호) 가 필요합니다 (받은 값: ${e.args.length}개)`,e);
+          if(!ping&&e.args.length!==1)throw E(`'${e.name}' 은(는) 값 1개가 필요합니다 (받은 값: ${e.args.length}개)`,e);
           const pt=ex(e.args[0],sc);
           if(!fit(e.args[0],pt,'string'))throw E(`${e.name} 에는 연결 이름(문자열)을 넣습니다 (예: "p") — 받은 형식: ${tyTxt(pt,e.args[0])}`,e.args[0]);
-          e.peerQ=e.name;return e.ty=e.name==='peerOn'?'bit':'int';
+          if(e.args.length===2){const p2=ex(e.args[1],sc);if(!fit(e.args[1],p2,'int'))throw E(`ping 의 둘째 값은 연결번호 (int · receive 로 받은 m[2]) 입니다 — 받은 형식: ${tyTxt(p2,e.args[1])}`,e.args[1]);}
+          e.peerQ=e.name;return e.ty=e.name==='peerOn'?'bit':(e.name==='stats'||e.name==='conns')?'compound':'int';
         }
         const sf=hget(STRF,e.name);
         if(sf&&(e.lib===null?!uf:hget(mod.uses,e.lib)==='jawbreaker')){   // 문자열 함수
@@ -3004,7 +3008,9 @@ async function execProgram(prog,io,ctl){
         /*DEV-START*/if(e.extRet)return callFn(e,env);/*DEV-END*/   // 라이브러리 명령어의 돌려주는 값
         if(e.lfind){const L=ev(e.lnode,env),x=ev(e.args[0],env);return (typeof x==='object'||L.comp?L.items.findIndex(y=>deepEq(y,x)):L.items.indexOf(x))+1;}
         if(e.canKey)return keyOn(ev(e.args[0],env));
-        if(e.peerQ){const P=peers.get(String(ev(e.args[0],env)));return e.peerQ==='peerOn'?(P&&P.st===1?1:0):(P?P.q.length:0);}
+        if(e.peerQ){const P=peers.get(String(ev(e.args[0],env)));const q=e.peerQ;   // 웹에는 서버가 없음: clients 0 · ping -1 · conns [] · stats = 연결 상태만
+          if(q==='peerOn')return P&&P.st===1?1:0;if(q==='peerMsgs')return P?P.q.length:0;if(q==='clients')return 0;if(q==='ping')return -1;
+          const C=a=>({items:a,comp:true});if(q==='conns')return C([]);return C([C(['on',P&&P.st===1?1:0]),C(['queued',P?P.q.length:0])]);}
         if(e.fileEx){   // 프로젝트 기준 (./ ../ 는 이 파일 기준) · 이번 실행에서 genJson 으로 만든 파일도 · 폴더면 안에 파일이 있을 때
           const path=resolveTaskPath(String(ev(e.args[0],env)),e.file);
           if(!path)return 0;
@@ -3757,7 +3763,7 @@ async function execProgram(prog,io,ctl){
           slotOf(c.asInfo,c.asName,env,c).v=out;return;
         })();
         case 'host':throw rt('zer.host (서버 열기) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우고, 여기서는 zer.connect 로 접속하십시오',c);
-        case 'hostTls':case 'limit':case 'route':throw rt(`zer.${t.name} (서버) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우십시오`,c);
+        case 'hostTls':case 'start':case 'limit':case 'route':throw rt(`zer.${t.name} (서버) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우십시오`,c);
         case 'reply':case 'replyErr':case 'emitTo':case 'respond':throw rt(`'${String(ev(c.args[0],env))}' 서버가 없습니다 — zer.${t.name} 은 zer.host 로 연 서버에서 씁니다 (EXE 에서만)`,c);
         case 'copyFileData':{   // jaw.copyFileData("경로") as ("data 변수") — 프로젝트 파일의 바이트를 data 변수로 (이번 실행에서 쓴 것도)
           const raw=String(ev(c.args[0],env)),path=resolveTaskPath(raw,c.file),t=path&&!jbxPathP(path)?(jsonOut.has(path)?jsonOut.get(path):prog.files[path]):undefined;
@@ -4973,7 +4979,7 @@ function genC(prog){
           }
           else if(t.name==='loadJson'){used.json=true;used.list=true;L(`{ jb_list _t = {0}; jb_loadJson(&_t, ${cx(s.args[0])}, ${s.line}); jb_lmove(&${vname(s.jinfo)}, &_t); }`);}
           else if(t.name==='genJson'){used.json=true;used.list=true;L(`jb_genJson(${cx(s.args[0])}, ${cx(s.args[1])}, ${s.line});`);}
-          else if(['exportFile','openFile','overWriteFile','copyFileData','connect','spawn','emit','ask','receive','disconnect','host','reply','replyErr','emitTo','reconnect','receiveFor','respond','hostTls','limit','route','get','request'].includes(t.name))throw new JBError(`C 변환은 아직 jaw.${t.name} 을 지원하지 않습니다 (편집기 · HTML 내보내기에서만 실행됨)`,s.line,s.file);
+          else if(['exportFile','openFile','overWriteFile','copyFileData','connect','spawn','emit','ask','receive','disconnect','host','reply','replyErr','emitTo','reconnect','receiveFor','respond','hostTls','start','limit','route','get','request'].includes(t.name))throw new JBError(`C 변환은 아직 jaw.${t.name} 을 지원하지 않습니다 (편집기 · HTML 내보내기에서만 실행됨)`,s.line,s.file);
           else if(t.name==='terminate'){used.exit=true;L('exit(0);');}
           else if(t.name==='sendto'){used.sendto=true;sendHere=true;L(`{ jb_next_ = ${tname(s.taskPath)}; goto jb_send_end_; }   /* sendto: 이 run 은 끝 → 그 파일로 */`);}
           else if(t.name==='setup')L(`jb_setup(${tidx.get(s.taskPath)});`);

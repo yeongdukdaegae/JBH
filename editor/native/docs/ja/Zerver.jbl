@@ -10,8 +10,9 @@
 //   バックエンド側のヘルパー: JDH インストールフォルダの sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
 // ── サーバー (server.bat) — HTML · APK · EXE ゲームが zer.connect で接続 ──
-//   作成: ゲームのプロジェクトフォルダーで jdh new server [jb | node | python]   → そのフォルダーに server.bat + サーバーコード (server.jb · server.js · server.py) — ゲームの main と run.bat はそのまま
-//         server.bat をダブルクリックでサーバー起動 (アドレスが表示される · Ctrl+C で終了) · JawBreaker Dev. は ☰ → サーバーを追加 · サーバーを実行 · .js · .py · .bat はゲーム (EXE · HTML · APK) に入らない
+//   作成: 新規プロジェクト → 「新規サーバー」 (JawBreaker · Node.js · Python) · コマンドは jdh new server 名前 [jb | node | python] (既存のプロジェクトフォルダーならそのプロジェクトをサーバーに指定)
+//         サーバープロジェクト = main が server.jb · server.js · server.py · server.bat で起動 (run.bat なし · ダブルクリックか Dev. の ▶ · アドレスが表示される · Ctrl+C で終了) · ゲームは別のプロジェクト (「新規プログラム」)
+//         jb サーバーは jdh build exe で EXE 1 つにもなる (コンソールウィンドウ + dis を使えばモニターウィンドウ · serverSettings.json は EXE の隣のファイルが優先) · node · python は server.bat のみ
 //   jb サーバー (EXE 実行環境 · Web · HTML · APK では開けない):
 //   zer.host("srv", 7000);                     サーバーを開く (すべてのアドレス · 同じネットワークのスマホも · 初回はファイアウォールが尋ねることがある)
 //   zer.receive("srv") as ("m");               次のものを待つ → m = [種類, 接続番号, 名前, 値, 要求番号]
@@ -29,6 +30,16 @@
 //   zer.hostTls("srv", 7443, "cert.pfx", "パスワード");   https · wss で開く (Windows · 証明書 .pfx はプロジェクトファイルかディスク) · それ以外は host と同じ
 //   zer.limit("srv", 1048576, 20);   本文 · メッセージの最大バイト (0 = 既定 16MB) · 送信元ごとの毎秒の新規接続 · 接続ごとの毎秒のメッセージ (0 = 制限なし)
 //   zer.route("srv", "GET /api/score");   受ける HTTP パス (決めると他は 404) · "/api/*" = その下すべて · 受け取ったものの名前 = この文字列 (receiveFor のキー)
+//
+// ── サーバー設定 serverSettings.json · サーバーデータ (モニター) ──
+//   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}
+//     host "127.0.0.1" = この PC のみ · maxPacket = パケット (HTTP 本文 · メッセージ) の最大バイト (0 = 16MB) · perSec = 送信元ごとの毎秒の新規接続 · 接続ごとの毎秒のメッセージ · maxClients = 同時接続 · pfx = https · wss
+//     jb · node · python サーバーがすべて読む (node · python は sdk/bridge の serve() · pfx は jb · node のみ)
+//   zer.start("srv");   serverSettings.json のとおりにサーバーを開く (EXE のみ) · zer.host · hostTls も port · pfx 以外の保護設定はこのファイルに従う
+//   式 (dis でモニターを自分で描くとき): zer.clients("srv") 接続数 · zer.ping("srv") 平均ピン ms · zer.ping("srv", 接続番号) その接続 (-1 = まだ不明 · 2 秒ごとに測る)
+//     zer.conns("srv") → [[接続番号, "送信元", ピン], …] · zer.stats("srv") → [["名前", 値], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients で拒否) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"]
+//     · モニター: jaw.setup("monitor.jb"); で起動したファイルで jaw.wait(500) ごとに読み dis で描く (zer.receive が待つ間も動く)
 //
 // ── Web API を呼ぶ (Web · HTML · APK · EXE) ──
 //   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   本文 (30 秒まで待つ)

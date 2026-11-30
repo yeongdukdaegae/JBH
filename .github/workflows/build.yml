@@ -358,26 +358,29 @@ jobs:
           $expect = @('inner x=2', 'inner x2=12', 'outer x=1', 'k=1', 'k=11', 'k=21', 'x after loop=5 i=4', 'n=3', 'fact=3628800 sh=107 sh1=3', 'rep=ababab', 'l=[1, 4, 9, 16] avg=7.5', 'g=7', 's=ab32.55', 'wrap=-2147483648', 'div=3', 'fdiv=3', 'b=1', 'neg=-7', 'f3=1', 'c=[1, "xy", [2, 3]]', 'm=[1, 2 | 10, 4]', 'cmp 1 1 1 2 -2', 't=xxxx', 'acc=10')
           $bad = 0; foreach ($e in $expect) { if ($out -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
           if ($bad) { exit 1 }
-      - name: 서버 시험 (jdh new server jb · node · python → 같은 프로젝트의 server.bat 으로 띄움 → EXE 게임이 zer.connect · ask · emit · receive · replyErr)
+      - name: 서버 시험 (jdh new server jb · node · python → 서버 프로젝트의 server.bat 으로 띄움 → EXE 게임이 zer.connect · ask · emit · receive · replyErr)
         shell: pwsh
         run: |
           $env:JDH_HOME = ''; $env:PATH = "$PWD\dist\bin;$env:PATH"; $env:JDH_NOPAUSE = '1'
           $bad = 0
           # ① zer.host 서버 (클라이언트 둘이 끝나면 서버도 끝남) — host-main.jb
-          #   게임과 서버가 같은 프로젝트 (HostGame): run.bat = 게임 (main.jb) · server.bat = 서버 (jdh run . --main server.jb)
-          dist\bin\jdh.exe new project HostGame; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe new server jb HostGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\host-main.jb HostGame\server.jb -Force; Copy-Item tests\fixtures\host-math.jb HostGame\host-math.jb -Force
-          Copy-Item tests\fixtures\host-client-main.jb HostGame\main.jb -Force
-          if (-not (Select-String -Path HostGame\server.bat -Pattern 'jdh run . --main server.jb' -SimpleMatch -Quiet)) { Write-Host '✖ server.bat 이 server.jb 를 돌리지 않습니다'; $bad++ }
-          dist\bin\jdh.exe new server node HostGame; if (-not $LASTEXITCODE) { Write-Host '✖ 서버가 이미 있는데 또 넣었습니다'; $bad++ }
-          cmd /c "dist\bin\jdh.exe run HostGame < NUL > NUL 2>&1"   # 실행기를 먼저 만들어 둠 (서버가 없어 오류로 끝남)
-          $sp = Start-Process cmd -ArgumentList '/c', 'server.bat' -WorkingDirectory HostGame -RedirectStandardOutput host-srv.txt -RedirectStandardError host-srv-err.txt -PassThru -WindowStyle Hidden
+          #   서버 프로젝트 (HostSrv: main = server.jb · server.bat · serverSettings.json · run.bat 없음) + 게임 프로젝트 (HostCli)
+          dist\bin\jdh.exe new server HostSrv jb; if ($LASTEXITCODE) { exit 1 }
+          if ((Test-Path HostSrv\run.bat) -or -not (Test-Path HostSrv\serverSettings.json) -or -not (Select-String -Path HostSrv\project.jbs -Pattern 'main = server.jb' -SimpleMatch -Quiet)) { Write-Host '✖ 서버 프로젝트의 꼴이 다릅니다 (run.bat 없음 · serverSettings.json · main = server.jb)'; $bad++ }
+          dist\bin\jdh.exe new server HostSrv node; if (-not $LASTEXITCODE) { Write-Host '✖ 이미 서버인 프로젝트를 또 서버로 지정했습니다'; $bad++ }
+          Copy-Item tests\fixtures\host-main.jb HostSrv\server.jb -Force; Copy-Item tests\fixtures\host-math.jb HostSrv\host-math.jb -Force
+          dist\bin\jdh.exe new project HostCli; Copy-Item tests\fixtures\host-client-main.jb HostCli\main.jb -Force
+          cmd /c "dist\bin\jdh.exe run HostCli < NUL > NUL 2>&1"   # 실행기를 먼저 만들어 둠 (서버가 없어 오류로 끝남)
+          # 서버 EXE = 콘솔 판 (PE 의 Subsystem 3) · node 서버는 EXE 로 만들지 않음
+          dist\bin\jdh.exe build exe HostSrv -o HostSrv.exe; if ($LASTEXITCODE) { Write-Host '✖ 서버 EXE 를 만들지 못했습니다'; $bad++ }
+          else { $pe = [IO.File]::ReadAllBytes("$PWD\HostSrv.exe"); $o = [BitConverter]::ToInt32($pe, 60); $sub = [BitConverter]::ToUInt16($pe, $o + 92); Write-Host "server exe subsystem: $sub"; if ($sub -ne 3) { Write-Host '✖ 서버 EXE 가 콘솔 판이 아닙니다'; $bad++ } }
+          dist\bin\jdh.exe new server NodeSrv node > $null; dist\bin\jdh.exe build exe NodeSrv -o NodeSrv.exe; if (-not $LASTEXITCODE) { Write-Host '✖ node 서버를 EXE 로 만들었습니다'; $bad++ }
+          $sp = Start-Process cmd -ArgumentList '/c', 'server.bat' -WorkingDirectory HostSrv -RedirectStandardOutput host-srv.txt -RedirectStandardError host-srv-err.txt -PassThru -WindowStyle Hidden
           for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7020); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
           $h = curl.exe -s -d b "http://127.0.0.1:7020/api/x?y=1"; Write-Host "http: $h"
           if ($h -ne '[["path","/api/x?y=1"],["method","POST"],["body","b"]]') { Write-Host '✖ jb 서버의 HTTP 답이 다릅니다'; $bad++ }
-          $c1 = cmd /c "dist\bin\jdh.exe run HostGame < NUL 2>&1"; $c1
-          $c2 = cmd /c "dist\bin\jdh.exe run HostGame < NUL 2>&1"; $c2
+          $c1 = cmd /c "dist\bin\jdh.exe run HostCli < NUL 2>&1"; $c1
+          $c2 = cmd /c "dist\bin\jdh.exe run HostCli < NUL 2>&1"; $c2
           if (-not $sp.WaitForExit(30000)) { $sp.Kill(); Write-Host '✖ 서버가 끝나지 않았습니다' ; $bad++ }
           $so = Get-Content host-srv.txt -Encoding utf8; $so; Get-Content host-srv-err.txt -Encoding utf8
           foreach ($o in @($c1, $c2)) {
@@ -424,6 +427,25 @@ jobs:
           foreach ($e in $expect) { if ($got -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
           if (($got | Where-Object { $_ -like '`[link`]*' }).Count -ne 2) { Write-Host '✖ 링크가 아닌 곳을 눌러도 열림'; $bad++ }
           if (-not ($raw | Where-Object { $_.Contains("$([char]27)]8;;https://www.yaju.com$([char]27)\$([char]27)[38;2;255;209;102m") })) { Write-Host '✖ 터미널 링크 꼴이 아님'; $bad++ }
+          if ($bad) { exit 1 }
+      - name: 문법 검사 시험 (jdh check — C · C++ = zig · js = node --check · py = python ast · json · C# = 괄호 짝 · 오류는 ✖ 파일:줄)
+        shell: pwsh
+        run: |
+          $env:JDH_HOME = ''
+          dist\bin\jdh.exe new project Lint; if ($LASTEXITCODE) { exit 1 }
+          Set-Content Lint\bad.js "const a = 1;`nfunction f( {`n" -Encoding utf8
+          Set-Content Lint\ok.js "const a = 1;`nmodule.exports = a;`n" -Encoding utf8
+          Set-Content Lint\bad.py "def f(:`n    pass`n" -Encoding utf8
+          Set-Content Lint\lib\bad.c "#include `"jdh.h`"`nint f(void) { return 1 }`n" -Encoding utf8
+          Set-Content Lint\lib\ok.cpp "int g(int x) { return x; }`n" -Encoding utf8
+          Set-Content Lint\bad.json "{`"a`": 1,}`n" -Encoding utf8
+          Set-Content Lint\Bad.cs "class A { void F() { var s = `"x; } }`n" -Encoding utf8
+          $o = cmd /c "dist\bin\jdh.exe check Lint 2>&1"; $code = $LASTEXITCODE; $o
+          $bad = 0
+          foreach ($e in @('✖ bad.js:', '✖ bad.py:1', '✖ lib/bad.c:2', '✖ bad.json:1', '✖ Bad.cs:1')) { if (-not ($o | Where-Object { "$_".StartsWith($e) })) { Write-Host "✖ 검사 줄 없음: $e"; $bad++ } }
+          foreach ($e in @('ok.js', 'ok.cpp')) { if ($o | Where-Object { "$_" -like "✖ *$e*" }) { Write-Host "✖ 맞는 파일 $e 을 틀렸다고 함"; $bad++ } }
+          if ($code -eq 0) { Write-Host '✖ 오류가 있는데 종료 코드가 0'; $bad++ }
+          $one = cmd /c "dist\bin\jdh.exe check Lint ok.js 2>&1"; if ($LASTEXITCODE) { Write-Host "✖ 파일 하나 검사 (ok.js) 가 실패: $one"; $bad++ }
           if ($bad) { exit 1 }
       - name: run.bat 시험 (jdh new project 가 만든 run.bat → jdh run · 처음엔 컴파일 · 두 번째는 실행기를 다시 씀)
         shell: pwsh

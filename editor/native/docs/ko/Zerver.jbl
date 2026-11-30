@@ -10,8 +10,9 @@
 //   백엔드 쪽 도우미: JDH 설치 폴더의 sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
 // ── 서버 (server.bat) — HTML · APK · EXE 게임이 zer.connect 로 접속 ──
-//   만들기: 게임 프로젝트 폴더에서 jdh new server [jb | node | python]   → 그 폴더에 server.bat + 서버 코드 (server.jb · server.js · server.py) — 게임 main 과 run.bat 은 그대로
-//           server.bat 을 두 번 누르면 서버가 돎 (주소가 창에 나옴 · Ctrl+C 로 끝) · JawBreaker Dev. 는 ☰ → 서버 넣기 · 서버 실행 · .js · .py · .bat 은 게임 (EXE · HTML · APK) 에 들어가지 않음
+//   만들기: 새 프로젝트 → 「새 서버」 (JawBreaker · Node.js · Python) · 명령은 jdh new server 이름 [jb | node | python] (있는 프로젝트 폴더면 그 프로젝트를 서버로 지정)
+//           서버 프로젝트 = main 이 server.jb · server.js · server.py · server.bat 으로 돎 (run.bat 없음 · 두 번 누르거나 Dev. 의 ▶ · 주소가 창에 나옴 · Ctrl+C 로 끝) · 게임은 다른 프로젝트 (「새 프로그램」)
+//           jb 서버는 jdh build exe 로 EXE 하나로도 (콘솔 창 + dis 를 쓰면 모니터 창 · serverSettings.json 은 EXE 옆 파일이 먼저) · node · python 은 server.bat 만
 //   jb 서버 (EXE 실행기 · 웹 · HTML · APK 에서는 열 수 없음):
 //   zer.host("srv", 7000);                     서버를 엶 (모든 주소 · 같은 네트워크의 휴대폰도 · 처음이면 방화벽이 물을 수 있음)
 //   zer.receive("srv") as ("m");               다음 것을 기다림 → m = [종류, 연결번호, 이름, 값, 요청번호]
@@ -29,6 +30,16 @@
 //   zer.hostTls("srv", 7443, "cert.pfx", "비밀번호");   https · wss 로 엶 (Windows · 인증서 .pfx 는 프로젝트 파일이나 디스크) · 그 밖은 host 와 같음
 //   zer.limit("srv", 1048576, 20);   본문 · 메시지 최대 바이트 (0 = 기본 16MB) · 보낸 곳마다 초당 새 접속 · 연결마다 초당 메시지 (0 = 제한 없음)
 //   zer.route("srv", "GET /api/score");   받을 HTTP 경로 (정하면 나머지는 404) · "/api/*" = 그 아래 모두 · 받은 것의 이름 = 이 글자 (receiveFor 의 키)
+//
+// ── 서버 설정 serverSettings.json · 서버 데이터 (모니터) ──
+//   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}
+//     host "127.0.0.1" = 이 PC 만 · maxPacket = 패킷 (HTTP 본문 · 메시지) 최대 바이트 (0 = 16MB) · perSec = 보낸 곳마다 초당 새 접속 · 연결마다 초당 메시지 · maxClients = 동시 접속 · pfx = https · wss
+//     jb · node · python 서버가 모두 읽음 (node · python 은 sdk/bridge 의 serve() · pfx 는 jb · node 만)
+//   zer.start("srv");   serverSettings.json 대로 서버를 엶 (EXE 만) · zer.host · hostTls 도 port · pfx 를 뺀 지키기는 이 파일을 따름
+//   식 (dis 로 모니터를 직접 그릴 때): zer.clients("srv") 접속 수 · zer.ping("srv") 평균 핑 ms · zer.ping("srv", 연결번호) 그 접속 (-1 = 아직 모름 · 2초마다 잼)
+//     zer.conns("srv") → [[연결번호, "보낸 곳", 핑], …] · zer.stats("srv") → [["이름", 값], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients 로 막음) · s["queued"] · s["uptime"] (초) · s["port"] · s["tls"]
+//     · 모니터: jaw.setup("monitor.jb"); 로 띄운 파일에서 jaw.wait(500) 마다 읽어 dis 로 그림 (zer.receive 가 기다리는 동안에도 돎)
 //
 // ── 웹 API 부르기 (웹 · HTML · APK · EXE) ──
 //   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   본문 (30초까지 기다림)

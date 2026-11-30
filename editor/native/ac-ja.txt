@@ -70,6 +70,10 @@ jawbreaker	exportFile	builtin	("パス.json", "ファイル名")	exportFile($0);
 jawbreaker	openFile	builtin	("パス.json")	openFile("$0");	jawbreaker · 端末のファイルを選んでそのパスに取り込む (選ぶまで待つ)
 Zerver	peerOn	func	("이름") → bit	peerOn("$0")	Zerver · バックエンドに接続中なら 1
 Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · たまっている (まだ receive していない) 通知の数
+Zerver	clients	func	("이름") → int	clients("$0")	Zerver · サーバー: 現在の接続数
+Zerver	ping	func	("이름"[, 연결번호]) → int	ping("$0")	Zerver · サーバー: ピン ms (平均 · その接続 · -1 = 不明)
+Zerver	stats	func	("이름") → compound	stats("$0")	Zerver · サーバーデータ [["名前", 値], …] (dis でモニター)
+Zerver	conns	func	("이름") → compound	conns("$0")	Zerver · サーバー: [[接続番号, "送信元", ピン], …]
 Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · 外部プログラム (バックエンド) に WebSocket で接続
 Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · 外部プログラムを起動し標準入出力で接続 (EXE のみ)
 Zerver	emit	builtin	("이름", "알림", 값)	emit($0);	Zerver · バックエンドに通知を送る
@@ -79,6 +83,7 @@ Zerver	disconnect	builtin	("名前")	disconnect("$0");	Zerver · バックエン
 Zerver	reconnect	builtin	("名前")	reconnect("$0");	Zerver · 同じアドレスに再接続 (切れた後 · disconnect の後も)
 Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · そのキー (通知名 · サーバーでは種類 · 関数 · HTTP パス) のものだけ待つ — 複数のファイルで分担
 Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · サーバーを開いてクライアントの connect を受ける (EXE のみ · すべてのアドレス)
+Zerver	start	builtin	("名前")	start("$0");	Zerver · serverSettings.json のとおりにサーバーを開く (ポート · この PC のみ · 証明書 · 最大パケット · 毎秒 · 同時接続 · EXE のみ)
 Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 安全なサーバーを開く (https · wss · 証明書 .pfx · Windows EXE のみ)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · サーバー保護: 本文 · メッセージの最大バイト · 毎秒の接続 · メッセージ (0 = 既定 · 制限なし)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · サーバー: 受ける HTTP パスを決める (他は 404 · "/api/*" = その下すべて)

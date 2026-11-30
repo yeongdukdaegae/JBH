@@ -1411,9 +1411,156 @@ static int cmdRun(const char *projArg, const char *mainArg) {
     return r;
 }
 /* jdh check [프로젝트] — 실행하지 않고 검사만 (jdh run 과 같은 실행기 · 오류는 "✖ 파일:줄  메시지") */
-static int cmdCheck(const char *projArg) {
+/* ---- 다른 언어 파일의 문법 검사 (jdh check) — 오류는 "✖ 파일:줄  메시지" (JawBreaker Dev. 가 두 번 누르면 그 줄로)
+ *   C · C++ = JDH 의 zig (cc -fsyntax-only · sdk 의 jdh.h 를 찾음) · js = node --check · py = python 의 ast · json = jdh 의 읽개
+ *   C# · 검사기 (node · python) 가 없을 때 = 괄호 · 따옴표 짝 (brCheck — 웹 판 에디터의 brCheck 와 같은 규칙) */
+static int haveCmd(const char *name) {
+#ifdef _WIN32
+    char *c = fmtdup("where %s >nul 2>nul", name);
+#else
+    char *c = fmtdup("command -v %s >/dev/null 2>&1", name);
+#endif
+    int r = system(c); free(c); return r == 0;
+}
+static char *capture(const char *pd, const char *cmd, int *code) {   /* 명령의 출력 (표준 출력 + 오류) */
+    { char *d = fmtdup("%s/build/jdh", pd); mkdirs(d); free(d); }
+    char *tmp = fmtdup("%s/build/jdh/check-out.txt", pd);
+    char *full = fmtdup("%s > \"%s\" 2>&1", cmd, tmp); int r = run(full); free(full);
+#ifndef _WIN32
+    if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
+#endif
+    size_t n; char *o = (char *)readAll(tmp, &n); remove(tmp); free(tmp); if (code) *code = r; return o ? o : xdup("");
+}
+/* 괄호 ( [ { 와 따옴표의 짝 — lang 'c' = C · C++ · C# · JS (// 와 슬래시-별 주석 · ' " ` 문자열) · 'p' = Python (# 주석 · 세 따옴표) · 돌려줌 = 문제 줄 (0 = 없음) */
+static int brCheck(const char *t, char lang, char *msg, size_t mn) {
+    char st[512]; int sl[512], sp = 0, ln = 1;
+    for (const char *p = t; *p; p++) {
+        if (*p == '\n') { ln++; continue; }
+        if (lang == 'c' && p[0] == '/' && p[1] == '/') { while (p[1] && p[1] != '\n') p++; continue; }
+        if (lang == 'c' && p[0] == '/' && p[1] == '*') { int l0 = ln; p += 2; while (*p && !(p[0] == '*' && p[1] == '/')) { if (*p == '\n') ln++; p++; } if (!*p) { snprintf(msg, mn, "여러 줄 주석이 닫히지 않았습니다"); return l0; } p++; continue; }
+        if (lang == 'p' && *p == '#') { while (p[1] && p[1] != '\n') p++; continue; }
+        if (lang == 'p' && (p[0] == '\'' || p[0] == '"') && p[1] == p[0] && p[2] == p[0]) { char q = *p; int l0 = ln; p += 3; while (*p && !(p[0] == q && p[1] == q && p[2] == q)) { if (*p == '\n') ln++; p++; } if (!*p) { snprintf(msg, mn, "%c%c%c 문자열이 닫히지 않았습니다", q, q, q); return l0; } p += 2; continue; }
+        if (*p == '"' || *p == '\'' || (*p == '`' && lang == 'c')) {
+            char q = *p; int l0 = ln; p++;
+            while (*p && *p != q) { if (*p == '\\' && p[1]) p++; else if (*p == '\n') { if (q != '`') { snprintf(msg, mn, "%c 문자열이 그 줄에서 닫히지 않았습니다", q); return l0; } ln++; } p++; }
+            if (!*p) { snprintf(msg, mn, "%c 문자열이 닫히지 않았습니다", q); return l0; }
+            continue;
+        }
+        if (*p == '(' || *p == '[' || *p == '{') { if (sp < 512) { st[sp] = *p; sl[sp] = ln; } sp++; continue; }
+        if (*p == ')' || *p == ']' || *p == '}') {
+            char want = *p == ')' ? '(' : *p == ']' ? '[' : '{';
+            if (!sp) { snprintf(msg, mn, "'%c' 에 맞는 여는 괄호가 없습니다", *p); return ln; }
+            sp--; if (sp < 512 && st[sp] != want) { snprintf(msg, mn, "'%c' 가 %d 줄의 '%c' 와 짝이 맞지 않습니다", *p, sl[sp], st[sp]); return ln; }
+        }
+    }
+    if (sp) { int k = sp > 512 ? 511 : sp - 1; snprintf(msg, mn, "'%c' 가 닫히지 않았습니다", st[k]); return sl[k]; }
+    return 0;
+}
+static const char *PYCHK =   /* python 검사 (build/jdh/pychk.py) — 문법 오류면 "JBLINE 줄 글" */
+    "import ast, sys\n"
+    "try:\n"
+    "    ast.parse(open(sys.argv[1], encoding='utf-8-sig').read(), sys.argv[1])\n"
+    "except SyntaxError as e:\n"
+    "    print('JBLINE', e.lineno or 1, e.msg); sys.exit(1)\n";
+static int chkOne(const char *pd, const char *rel, const char *sdk, int *skipped) {
+    char *fp = fmtdup("%s/%s", pd, rel); size_t n; char *t = (char *)readAll(fp, &n); if (!t) { free(fp); return 0; }
+    int bad = 0, ln = 0; char msg[512] = "";
+    int isC = endsWith(rel, ".c") || endsWith(rel, ".h"), isCpp = endsWith(rel, ".cpp") || endsWith(rel, ".cc") || endsWith(rel, ".cxx") || endsWith(rel, ".hpp") || endsWith(rel, ".hh");
+    int isJs = endsWith(rel, ".js") || endsWith(rel, ".mjs") || endsWith(rel, ".cjs"), isPy = endsWith(rel, ".py");
+    if (endsWith(rel, ".json")) {
+        const char *err = NULL; JV *j = jparse(t, &err, &ln); if (!j) { snprintf(msg, sizeof msg, "JSON: %s", err); bad = 1; }
+    } else if (isC || isCpp) {
+        char *zig = zigCmd(); int code;
+        const char *xl = endsWith(rel, ".h") ? " -x c" : endsWith(rel, ".hpp") || endsWith(rel, ".hh") ? " -x c++" : "";
+        char *ob = fmtdup("%s/build/jdh/syntax.o", pd); { char *d = fmtdup("%s/build/jdh", pd); mkdirs(d); free(d); }   /* -fsyntax-only 은 zig 가 오류 없이도 실패를 알려서, 목적 파일까지 컴파일함 */
+        char *cmd = fmtdup("%s %s -c -w%s -I\"%s\" -I\"%s/lib\" -o \"%s\" \"%s\"", zig, isCpp ? "c++" : "cc", xl, sdk, pd, ob, fp);
+        char *o = capture(pd, cmd, &code); free(cmd); free(zig); remove(ob); free(ob);
+        if (code) {
+            for (char *l = o; *l && !bad; ) {   /* 경로:줄:열: error: 글 */
+                char *e = strchr(l, '\n'); if (e) *e = 0;
+                char *er = strstr(l, ": error: ");
+                if (er) {
+                    char *q = er - 1; while (q > l && *q != ':') q--;          /* :열 */
+                    char *q2 = q - 1; while (q2 > l && *q2 != ':') q2--;      /* :줄 */
+                    ln = q2 > l ? atoi(q2 + 1) : 0; snprintf(msg, sizeof msg, "%s", er + 9); bad = 1;
+                }
+                if (!e) break; l = e + 1;
+            }
+            if (!bad) { char *f = o; while (*f == '\n' || *f == '\r') f++; snprintf(msg, sizeof msg, "C 컴파일러: %.300s", *f ? f : "알 수 없는 오류 (zig 가 있는지 확인하십시오)"); ln = 1; bad = 1; }
+        }
+        free(o);
+    } else if (isJs || isPy) {
+        const char *tool = NULL;
+        if (isJs) tool = haveCmd("node") ? "node" : NULL;
+#ifdef _WIN32
+        else tool = haveCmd("py") ? "py -3" : haveCmd("python") ? "python" : NULL;
+#else
+        else tool = haveCmd("python3") ? "python3" : haveCmd("python") ? "python" : NULL;
+#endif
+        if (!tool) { (*skipped)++; ln = brCheck(t, isPy ? 'p' : 'c', msg, sizeof msg); bad = ln > 0; }
+        else {
+            char *cmd;
+            if (isJs) cmd = fmtdup("node --check \"%s\"", fp);
+            else { char *sc = fmtdup("%s/build/jdh/pychk.py", pd); { char *d = fmtdup("%s/build/jdh", pd); mkdirs(d); free(d); } writeAll(sc, PYCHK, strlen(PYCHK)); cmd = fmtdup("%s \"%s\" \"%s\"", tool, sc, fp); free(sc); }
+            int code; char *o = capture(pd, cmd, &code); free(cmd);
+            if (code) {
+                bad = 1; ln = 1;
+                if (isPy) {
+                    char *q = strstr(o, "JBLINE ");
+                    if (q) { ln = atoi(q + 7); char *m = strchr(q + 7, ' '); if (m) { char *e = strchr(m, '\n'); if (e) *e = 0; snprintf(msg, sizeof msg, "%s", m + 1); } }
+                    else snprintf(msg, sizeof msg, "python: %.300s", o);
+                } else {   /* node --check: 첫 줄 = 경로:줄 · 아래 SyntaxError: 글 */
+                    char *e = strchr(o, '\n'); if (e) { *e = 0; char *c = strrchr(o, ':'); if (c) ln = atoi(c + 1); *e = '\n'; }
+                    char *se = strstr(o, "SyntaxError: "); if (!se) se = strstr(o, "Error: ");
+                    if (se) { char *e2 = strchr(se, '\n'); if (e2) *e2 = 0; snprintf(msg, sizeof msg, "%s", se); } else snprintf(msg, sizeof msg, "node: %.300s", o);
+                    if (ln <= 0) ln = 1;
+                }
+            }
+            free(o);
+        }
+    } else if (endsWith(rel, ".cs")) {
+        (*skipped)++; ln = brCheck(t, 'c', msg, sizeof msg); bad = ln > 0;
+    }
+    if (bad) { for (char *q = msg; *q; q++) if (*q == '\r' || *q == '\n') *q = ' '; printf("✖ %s:%d  %s\n", rel, ln > 0 ? ln : 1, msg); fflush(stdout); }
+    free(t); free(fp); return bad;
+}
+static void allScan(const char *root, const char *rel, PList *pl) {   /* 검사할 파일 (build · ext · _data · node_modules · __pycache__ · 숨긴 것 빼고) */
+    char *dir = *rel ? fmtdup("%s/%s", root, rel) : xdup(root); DIR *d = opendir(dir); if (!d) { free(dir); return; }
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        char *r2 = *rel ? fmtdup("%s/%s", rel, e->d_name) : xdup(e->d_name), *f2 = fmtdup("%s/%s", root, r2);
+        if (isDir(f2)) {
+            if ((!*rel && (!strcmp(e->d_name, "build") || !strcmp(e->d_name, "ext") || endsWith(e->d_name, "_data"))) || !strcmp(e->d_name, "node_modules") || !strcmp(e->d_name, "__pycache__")) free(r2);
+            else { allScan(root, r2, pl); free(r2); }
+        } else { pl->path = realloc(pl->path, sizeof(char*) * (pl->n + 1)); pl->path[pl->n++] = r2; }
+        free(f2);
+    }
+    closedir(d); free(dir);
+}
+static int chkExt(const char *r) {
+    static const char *X[] = {".json", ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh", ".js", ".mjs", ".cjs", ".py", ".cs", NULL};
+    for (int i = 0; X[i]; i++) if (endsWith(r, X[i])) return 1;
+    return 0;
+}
+static int chkFiles(const char *pd, const char *only) {   /* 돌려줌: 오류가 난 파일 수 */
+    char *sdk = sdkDir(); if (!sdk) sdk = xdup(".");
+    PList pl = {NULL, 0};
+    if (only) { pl.path = malloc(sizeof(char*)); pl.path[0] = xdup(only); pl.n = 1; } else allScan(pd, "", &pl);
+    if (pl.n > 1) qsort(pl.path, pl.n, sizeof(char*), cmpStr);
+    int bad = 0, nchk = 0, skipped = 0;
+    for (int i = 0; i < pl.n; i++) if (chkExt(pl.path[i])) { nchk++; bad += chkOne(pd, pl.path[i], sdk, &skipped); }
+    if (nchk) printf("%s 다른 언어 파일 %d개 검사 · %s%s\n", bad ? "✖" : "✔", nchk, bad ? "오류가 있습니다" : "문제 없음", skipped ? " (C# · 검사기 (node · python) 가 없는 것은 괄호 · 따옴표 짝만)" : "");
+    else if (only) printf("검사할 수 없는 파일입니다: %s\n", only);
+    return bad;
+}
+/* jdh check [프로젝트] [파일] — 실행하지 않고 검사만 (JB = jdh run 과 같은 실행기 · 다른 언어 = 위 검사 · 오류는 "✖ 파일:줄  메시지")
+ *   파일을 주면 그 파일만 (프로젝트 기준 경로 · .jb · .jbl 이면 프로젝트의 JB 검사) */
+static int cmdCheck(const char *projArg, const char *only) {
     const char *pd = projDir(projArg);
-    { const char *nj = nonJbMain(pd, NULL); if (nj) { printf("검사하지 않음: main 이 JB 코드가 아닙니다 (%s · node · python 서버)\n", nj); return 0; } }
+    if (only && !(endsWith(only, ".jb") || endsWith(only, ".jbl") || endsWith(only, ".jbs"))) return chkFiles(pd, only) ? 1 : 0;
+    int fb = only ? 0 : chkFiles(pd, NULL);
+    { const char *nj = nonJbMain(pd, NULL); if (nj) { printf("JB 검사 없음: main 이 JB 코드가 아닙니다 (%s · node · python 서버)\n", nj); return fb ? 1 : 0; } }
     char *bd = fmtdup("%s/build/jdh/run", pd); mkdirs(bd);
     char *base = fmtdup("%s/build/jdh/run-base.exe", pd), *out = fmtdup("%s/%s.exe", bd, projName(pd));
     cmdBuildExe(pd, out, 1, base);
@@ -1426,7 +1573,7 @@ static int cmdCheck(const char *projArg) {
 #ifndef _WIN32
     if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
 #endif
-    return r;
+    return r ? r : fb ? 1 : 0;
 }
 /* jdh build html [프로젝트] [-o 파일] [--lang ko|en|ja|zh-CN|zh-TW] — 브라우저에서 따로 여는 HTML 하나 (웹 판 실행기 · 사용자 라이브러리 포함)
  *   틀: SDK 의 html/game-<언어>.html (editor/gen_native.mjs 가 만듦) — /\*__JB_PROJECT__*\/ 자리에 프로젝트 JSON · __JB_TITLE__ 자리에 이름
@@ -2481,7 +2628,7 @@ static void usage(void) {
          "  jdh lib list [프로젝트]          적용된 라이브러리 보기\n"
          "  jdh lib remove <id> [프로젝트]   프로젝트에서 빼기\n"
          "  jdh build exe [프로젝트] [-o 파일]  Windows 실행 파일 만들기 (라이브러리 포함)\n"
-         "  jdh check [프로젝트]             실행하지 않고 검사만 (오류는 ✖ 파일:줄)\n"
+         "  jdh check [프로젝트] [파일]      실행하지 않고 검사만 — JB · C · C++ · js · py · json · C# (오류는 ✖ 파일:줄 · 파일을 주면 그 파일만)\n"
          "  jdh build html [프로젝트] [-o 파일] [--lang ko] [--ram auto|MB]  브라우저에서 따로 여는 HTML 만들기\n"
          "  jdh build apk [프로젝트] [-o 파일] [--label 앱 이름] [--pkg com.example.game] [--version-code N] [--version-name 1.0]\n"
          "                [--orientation auto|landscape|portrait] [--icon 그림.png] [--lang ko] [--ram auto|MB]  Android 앱 (APK) 만들기\n"
@@ -2525,7 +2672,7 @@ int main(int argc, char **argv) {
         for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "--main")) { if (++i >= argc) die("--main 뒤에 .jb 파일이 필요합니다"); mf = argv[i]; } else if (argv[i][0] == '-') die("알 수 없는 옵션입니다: %s", argv[i]); else pj = argv[i]; }
         return cmdRun(pj, mf);
     }
-    if (!strcmp(a, "check")) return cmdCheck(b);
+    if (!strcmp(a, "check")) return cmdCheck(b, argc > 3 ? argv[3] : NULL);
     if (!strcmp(a, "build") && b && !strcmp(b, "html")) {
         const char *pj = NULL, *out = NULL, *lang = NULL;
         const char *ram = NULL;
@@ -2550,7 +2697,13 @@ int main(int argc, char **argv) {
     if (!strcmp(a, "build") && b && !strcmp(b, "exe")) {
         const char *pj = NULL, *out = NULL;
         for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else pj = argv[i]; }
-        return cmdBuildExe(pj, out, 0, NULL);
+        {   /* 서버 프로젝트 (server.bat): jb 면 콘솔 창 + (dis 를 쓰면) 모니터 창 · node · python 은 EXE 로 만들 수 없음 */
+            const char *pd = projDir(pj); char *sb = fmtdup("%s/server.bat", pd); int srv = isFile(sb); free(sb);
+            const char *nj = nonJbMain(pd, NULL);
+            if (nj) die("%s 은(는) node · python 서버라 EXE 로 만들 수 없습니다 — server.bat 으로 띄우십시오 (JB 서버는 EXE 가 됨)", nj);
+            if (srv) printf("  서버 프로젝트 — 콘솔 창이 있는 EXE 로 만듭니다 (serverSettings.json 은 EXE 옆의 것을 먼저 읽음)\n");
+            return cmdBuildExe(pj, out, srv, NULL);
+        }
     }
     if (!strcmp(a, "lib") && b) {
         if (!strcmp(b, "check")) return cmdLibCheck(argc > 3 ? argv[3] : ".", NULL);

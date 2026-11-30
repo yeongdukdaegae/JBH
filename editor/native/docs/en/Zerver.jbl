@@ -10,8 +10,9 @@
 //   backend helpers: sdk/bridge in the JDH install folder (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
 // ── Servers (server.bat) — HTML · APK · EXE games connect with zer.connect ──
-//   create: in the game's project folder, jdh new server [jb | node | python]   → server.bat + server code (server.jb · server.js · server.py) in that folder — the game's main and run.bat stay
-//           double-click server.bat to run the server (the address is shown · stop with Ctrl+C) · in JawBreaker Dev.: ☰ → Add server · Run server · .js · .py · .bat files are not put into the game (EXE · HTML · APK)
+//   create: New project → "New server" (JawBreaker · Node.js · Python) · command: jdh new server name [jb | node | python] (an existing project folder becomes a server)
+//           a server project = main is server.jb · server.js · server.py · runs with server.bat (no run.bat · double-click or ▶ in Dev. · the address is shown · stop with Ctrl+C) · the game is another project ("New program")
+//           a jb server can also be one EXE with jdh build exe (console window + a monitor window if it uses dis · serverSettings.json next to the EXE wins) · node · python only with server.bat
 //   jb server (EXE runtime · cannot be opened in web · HTML · APK):
 //   zer.host("srv", 7000);                     open a server (all addresses · phones on the same network too · the firewall may ask the first time)
 //   zer.receive("srv") as ("m");               wait for the next thing → m = [kind, connection, name, value, request]
@@ -29,6 +30,16 @@
 //   zer.hostTls("srv", 7443, "cert.pfx", "password");   open over https · wss (Windows · the .pfx certificate from project files or disk) · otherwise like host
 //   zer.limit("srv", 1048576, 20);   max bytes per body · message (0 = default 16MB) · new connections per second per sender · messages per second per connection (0 = no limit)
 //   zer.route("srv", "GET /api/score");   HTTP paths to accept (others get 404 once set) · "/api/*" = everything below · the name of what you receive = this text (key for receiveFor)
+//
+// ── Server settings serverSettings.json · server data (monitor) ──
+//   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}
+//     host "127.0.0.1" = this PC only · maxPacket = max bytes per packet (HTTP body · message · 0 = 16MB) · perSec = new connections per second per sender · messages per second per connection · maxClients = connections at once · pfx = https · wss
+//     read by jb · node · python servers (node · python: serve() in sdk/bridge · pfx only in jb · node)
+//   zer.start("srv");   open the server as serverSettings.json says (EXE only) · zer.host · hostTls also follow its protection settings (not port · pfx)
+//   expressions (to draw your own monitor with dis): zer.clients("srv") connections · zer.ping("srv") average ping ms · zer.ping("srv", connection) that one (-1 = not known yet · measured every 2 s)
+//     zer.conns("srv") → [[connection, "from", ping], …] · zer.stats("srv") → [["name", value], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (stopped by maxClients) · s["queued"] · s["uptime"] (s) · s["port"] · s["tls"]
+//     · monitor: in a file started with jaw.setup("monitor.jb"); read them every jaw.wait(500) and draw with dis (runs while zer.receive waits)
 //
 // ── Calling web APIs (web · HTML · APK · EXE) ──
 //   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   the body (waits up to 30 s)
