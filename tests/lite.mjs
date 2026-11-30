@@ -47,5 +47,12 @@ r=pg.evaluate(()=>doRun());await pg.waitForTimeout(400);
 if(await pg.evaluate(()=>!document.getElementById('modal').hidden)){await pg.click('#m-btns button:nth-child(2)');}
 await r;await pg.waitForTimeout(500);
 ok((await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent))).some(x=>x.includes('ok-run')),'project without the library runs');
+// Lite 에는 온라인 기능이 없음: Use Zerver → 오류 · 새 프로젝트의 「종류」 (서버) 가 안 보임
+await pg.evaluate(()=>{files['main.jb']='Use jawbreaker call jaw;\nUse Zerver call zer;\nrun{\n    print("x");\n}\n';openFile('main.jb');document.querySelector('#log').replaceChildren();});
+r=pg.evaluate(()=>doRun());await pg.waitForTimeout(400);
+if(await pg.evaluate(()=>!document.getElementById('modal').hidden)){await pg.click('#m-btns button:nth-child(2)');}
+await r;await pg.waitForTimeout(300);
+ok((await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent))).some(x=>x.includes('Zerver')&&x.includes('JawBreaker Dev. 에서만')),'Lite: Zerver (online) is Dev.-only');
+ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no server project kind');
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();

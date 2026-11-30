@@ -2413,6 +2413,7 @@ function buildProgram(files,mainPath){
       if(s.k!=='use')continue;
       if(hget(mod.uses,s.alias))throw new JBError(`별칭 '${s.alias}' 이(가) 중복되었습니다`,s.line,mod.file);
       if(s.lib==='jawbreaker'){mod.uses[s.alias]='jawbreaker';continue;}
+      
       if(s.lib===ZER_ID){mod.uses[s.alias]=ZER_ID;continue;}
       if(s.lib===STORE_ID){mod.uses[s.alias]=STORE_ID;continue;}
       if(s.lib===DIS_ID){mod.uses[s.alias]=DIS_ID;continue;}
@@ -11946,6 +11947,7 @@ $('#st-new').onclick=()=>{
   $('#st-btns').hidden=true;$('#st-form').hidden=false;startMsg('');
   $('#st-name').value='';$('#st-ex').checked=false;$('#st-kind').value='prog';$('#st-exl').hidden=false;$('#st-name').focus();
 };
+   // Lite: 새 서버 없음 (온라인 기능 없음)
 $('#st-kind').onchange=()=>{$('#st-exl').hidden=$('#st-kind').value!=='prog';};   // 서버에는 예제 선택이 없음
 $('#st-cancel').onclick=()=>{$('#st-form').hidden=true;$('#st-btns').hidden=false;startMsg('');};
 let making=false;
