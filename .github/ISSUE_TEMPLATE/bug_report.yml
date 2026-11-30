@@ -1,0 +1,90 @@
+name: 버그 제보 / Bug report
+description: JawBreaker · JDH 가 잘못 동작할 때 / Something in JawBreaker or JDH does not work right
+title: "[버그] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        제보해 주셔서 감사합니다. 다시 해 볼 수 있게 적어 주실수록 빨리 고칠 수 있습니다.
+        Thanks for the report. The easier it is to reproduce, the faster it gets fixed.
+        (한국어 · English · 日本語 · 中文 모두 됩니다)
+  - type: input
+    id: version
+    attributes:
+      label: JDH 버전 / Version
+      description: 설정 창 맨 아래 또는 `jdh --version` / bottom of the settings window or `jdh --version`
+      placeholder: "0.9.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: 어디에서 / Where
+      multiple: true
+      options:
+        - JawBreaker Dev. (Windows 에디터 / native editor)
+        - JawBreaker Lite (웹 에디터 / web editor)
+        - EXE 로 만든 게임 / exported EXE
+        - HTML 로 만든 게임 / exported HTML
+        - APK (Android)
+        - 서버 (server.bat · 서버 EXE) / server
+        - jdh 명령 (명령 프롬프트) / jdh command line
+        - 설치 · 업데이트 / install · update
+        - 기타 / other
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: 운영체제 · 기기 / OS · device
+      placeholder: "Windows 11 23H2 · 화면 배율 150% / Android 14 (Galaxy S23) / Chrome 131"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 무슨 일이 있었나요 / What happened
+      description: 실제로 일어난 일 / what actually happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대한 동작 / Expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 다시 해 보는 순서 / Steps to reproduce
+      placeholder: |
+        1. 새 프로젝트를 만듦 / create a new project
+        2. main.jb 에 아래 코드를 넣음 / put the code below in main.jb
+        3. ▶ 실행 / run
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: 코드 (짧을수록 좋음) / Code (the shorter the better)
+      description: 문제가 나는 가장 짧은 코드 · 프로젝트가 크면 zip 을 아래에 끌어다 놓기 / smallest code that shows it · drag a project zip below if large
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: 로그 · 오류 메시지 / Log · error message
+      description: 디버그 로그 칸의 ✖ 줄 · 콘솔 출력 / the ✖ lines in the debug log · console output
+      render: text
+  - type: textarea
+    id: files
+    attributes:
+      label: 그림 · 파일 / Screenshots · files
+      description: 화면 캡처 · 프로젝트 zip 을 여기로 끌어다 놓기 / drag screenshots or a project zip here
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 확인 / Checks
+      options:
+        - label: 최신 버전으로 업데이트한 뒤에도 생깁니다 (`jdh update`) / it still happens after updating
+        - label: 같은 버그가 이미 제보돼 있는지 찾아봤습니다 / I searched existing issues

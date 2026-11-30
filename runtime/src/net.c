@@ -107,7 +107,9 @@ static int grow(unsigned char **b, int *n, int *cap, const unsigned char *p, int
 static long long pongAt(const unsigned char *b, int n) {   /* {"t":"pong","v":보낸 시각} 이면 그 시각 · 아니면 -1 (zer.ping) */
     if (n < 14 || n > 120) return -1;
     char s[128]; memcpy(s, b, n); s[n] = 0;
-    if (!strstr(s, "\"t\"") || !strstr(s, "\"pong\"")) return -1;
+    const char *t = strstr(s, "\"t\""); if (!t) return -1;   /* 종류가 pong 일 때만 ("t":"pong") — 이름이 pong 인 알림 ({"t":"ev","name":"pong"}) 은 그대로 */
+    t += 3; while (*t == ' ') t++; if (*t != ':') return -1; t++; while (*t == ' ') t++;
+    if (strncmp(t, "\"pong\"", 6)) return -1;
     char *v = strstr(s, "\"v\""); if (!v) return -1; v = strchr(v + 3, ':'); if (!v) return -1;
     return atoll(v + 1);
 }

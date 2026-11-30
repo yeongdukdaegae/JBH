@@ -162,6 +162,11 @@ static void peerSend(Peer *P, const char *s) {
     free(b);
 }
 /* 자식 프로세스의 표준 출력 → 줄 */
+static int isPong(const char *s) {   /* {"t":"pong",…} 만 — 이름이 pong 인 알림은 아님 */
+    const char *t = strstr(s, "\"t\""); if (!t) return 0;
+    t += 3; while (*t == ' ') t++; if (*t != ':') return 0; t++; while (*t == ' ') t++;
+    return !strncmp(t, "\"pong\"", 6);
+}
 static void *readerThread(void *a) {
     Peer *P = a; char buf[4096]; char *acc = NULL; size_t al = 0;
     for (;;) {
@@ -174,7 +179,7 @@ static void *readerThread(void *a) {
         char *s = acc, *e;
         while ((e = memchr(s, '\n', al - (s - acc)))) {
             *e = 0; if (e > s && e[-1] == '\r') e[-1] = 0;
-            if (*s && strstr(s, "\"pong\"") && strlen(s) < 120) { char *v = strstr(s, "\"v\""); v = v ? strchr(v + 3, ':') : NULL; if (v) { long long d = pmsNow() - atoll(v + 1); pthread_mutex_lock(&P->mu); if (d >= 0 && d < 600000) P->rtt = (int)d; pthread_mutex_unlock(&P->mu); s = e + 1; continue; } }   /* zer.ping 의 pong — 받은 자리에서 잼 */
+            if (*s && strlen(s) < 120 && isPong(s)) { char *v = strstr(s, "\"v\""); v = v ? strchr(v + 3, ':') : NULL; if (v) { long long d = pmsNow() - atoll(v + 1); pthread_mutex_lock(&P->mu); if (d >= 0 && d < 600000) P->rtt = (int)d; pthread_mutex_unlock(&P->mu); s = e + 1; continue; } }   /* zer.ping 의 pong — 받은 자리에서 잼 */
             if (*s) { pthread_mutex_lock(&P->mu); P->lines = realloc(P->lines, sizeof(char*) * (P->nlines + 1)); P->lines[P->nlines++] = jb_strdup(s); pthread_mutex_unlock(&P->mu); }
             s = e + 1;
         }
