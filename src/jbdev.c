@@ -350,7 +350,8 @@ typedef struct { LONG a, b; wchar_t *url; } LogLk;
 static LogLk *LKS; static int NLK, CAPLK;
 static void logPut(const wchar_t *t, int n, COLORREF c) {
     if (n <= 0) return;
-    int L = GetWindowTextLengthW(hLog); SendMessageW(hLog, EM_SETSEL, L, L);
+    GETTEXTLENGTHEX gl = {GTL_NUMCHARS | GTL_PRECISE, 1200};   /* 글자 자리 (줄바꿈 = 1) — GetWindowTextLength 는 \r\n 을 2 로 셈 */
+    int L = (int)SendMessageW(hLog, EM_GETTEXTLENGTHEX, (WPARAM)&gl, 0); SendMessageW(hLog, EM_SETSEL, L, L);
     CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_COLOR | CFM_FACE | CFM_SIZE | CFM_BOLD | CFM_ITALIC | CFM_LINK | CFM_UNDERLINE; cf.crTextColor = LOGLCON ? LOGLC : c;
     if (LOGURL) cf.dwEffects = CFE_LINK | CFE_UNDERLINE; else if (LOGLCON) cf.dwEffects = CFE_UNDERLINE;
     if (LOGURL && NLK && LKS[NLK - 1].b == L && !wcscmp(LKS[NLK - 1].url, LOGURL)) LKS[NLK - 1].b = L + n;   /* 나뉘어 온 같은 링크는 하나로 */
@@ -395,7 +396,7 @@ static COLORREF logKind(const wchar_t *t) {
     return CR_CODE;
 }
 static void logAppend(const wchar_t *t) {
-    int n = GetWindowTextLengthW(hLog);
+    GETTEXTLENGTHEX gl0 = {GTL_NUMCHARS | GTL_PRECISE, 1200}; int n = (int)SendMessageW(hLog, EM_GETTEXTLENGTHEX, (WPARAM)&gl0, 0);   /* 글자 자리 (링크 범위와 같은 단위) */
     if (n > 400000) { SendMessageW(hLog, EM_SETSEL, 0, n / 2); SendMessageW(hLog, EM_REPLACESEL, FALSE, (LPARAM)L"");
         int k = 0; for (int i = 0; i < NLK; i++) { if (LKS[i].a < n / 2) { free(LKS[i].url); continue; } LKS[i].a -= n / 2; LKS[i].b -= n / 2; LKS[k++] = LKS[i]; } NLK = k; }
     static wchar_t *carry; wchar_t *joined = NULL;   /* 나뉘어 온 ESC 줄: 끝까지 온 뒤에 */
@@ -2236,8 +2237,8 @@ static void selftestNext(void) {
               logAppend(L"[selftest] link \x1b]8;;https://www.yaju.com\x1b\\\x1b[38;2;255;0;0m\x1b[4mwww.ya");
               logAppend(L"ju.com\x1b[24m\x1b[39m\x1b]8;;\x1b\\ end\r\n");
               int okl = NLK == n0 + 1 && !wcscmp(LKS[NLK - 1].url, L"https://www.yaju.com") && LKS[NLK - 1].b - LKS[NLK - 1].a == 12;
-              wchar_t tx[64] = L""; if (okl) { TEXTRANGEW tr; tr.chrg.cpMin = LKS[NLK - 1].a; tr.chrg.cpMax = LKS[NLK - 1].b; tr.lpstrText = tx; SendMessageW(hLog, EM_GETTEXTRANGE, 0, (LPARAM)&tr); okl = !wcscmp(tx, L"www.yaju.com"); }
-              logLine(L"[selftest] link ok=%d (n=%d)", okl, NLK - n0);
+              wchar_t tx[64] = L""; if (NLK > n0 && LKS[NLK - 1].b - LKS[NLK - 1].a < 60) { TEXTRANGEW tr; tr.chrg.cpMin = LKS[NLK - 1].a; tr.chrg.cpMax = LKS[NLK - 1].b; tr.lpstrText = tx; SendMessageW(hLog, EM_GETTEXTRANGE, 0, (LPARAM)&tr); okl = okl && !wcscmp(tx, L"www.yaju.com"); }
+              logLine(L"[selftest] link ok=%d (n=%d len=%d text=%ls)", okl, NLK - n0, NLK > n0 ? (int)(LKS[NLK - 1].b - LKS[NLK - 1].a) : -1, tx);
           }
           wchar_t from[MAX_PATH + 2]; ZeroMemory(from, sizeof from); wcscpy(from, d1);
           SHFILEOPSTRUCTW op; ZeroMemory(&op, sizeof op); op.wFunc = FO_DELETE; op.pFrom = from; op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI; SHFileOperationW(&op);
