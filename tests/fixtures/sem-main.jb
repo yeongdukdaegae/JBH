@@ -1,0 +1,45 @@
+// 실행 규칙 시험 (그늘진 변수 · 반복 안 var · goTo · 재귀 · 문자열 이어 붙이기 · int 넘침) — 웹 · EXE 가 같은 줄 (최적화 전후도 같음)
+Use jawbreaker call jaw;
+Use ux call u;
+run{
+    var int call x = 1;
+    var float call f = 2.5;
+    var bit call b = 7;
+    var string call s = "a";
+    if [x == 1]{ var int call x = 2; print("inner x=%x%"); x = x + 10; print("inner x2=%x%"); }
+    print("outer x=%x%");
+    var int call i = 0;
+    loop [i < 3]{ var int call k = i * 10; k = k + 1; print("k=%k%"); i = i + 1; }
+    i = 0;
+    loop [i < 5]{ i = i + 1; if [i == 2]{ return(); } if [i == 4]{ break(); } x = x + i; }
+    print("x after loop=%x% i=%i%");
+    var int call n = 0;
+    n = n + 1;
+    if [n < 3]{ goTo(17); }
+    print("n=%n%");
+    print("fact=" u.fact(10) " sh=" u.sh(3) " sh1=" u.sh(1));
+    print("rep=" u.rep("ab", 3));
+    var list call l = u.ls(4);
+    print("l=%l% avg=" u.avg(l));
+    u.bump(); u.bump();
+    print("g=%u.g%");
+    s = s + "b"; s = s + 3; s = s + f; s = s + x;
+    print("s=%s%");
+    x = 2147483647; x = x + 1; print("wrap=%x%");
+    x = 7 / 2; print("div=%x%");
+    f = 7 / 2; print("fdiv=%f%");
+    b = 3 + 4; print("b=%b%");
+    x = 0 - 7; print("neg=%x%");
+    f = 1.0 / 3.0; f = f * 3; print("f3=%f%");
+    var compound call c = [1, "x", [2, 3]];
+    c[2] = c[2] + "y"; print("c=%c%");
+    var matrix[2, 2] call m = [1, 2 | 3, 4];
+    m[2, 1] = m[1, 2] * 5; print("m=%m%");
+    print("cmp " (3 < 4) " " (3.5 == 3.5) " " ("a" == "a") " " (5 % 3) " " (-5 % 3));
+    var string call t = "x";
+    t = t + t; t = t + t; print("t=%t%");
+    var int call j = 0;
+    var int call acc = 0;
+    loop [j < 4]{ var int call q = j; loop [q > 0]{ acc = acc + q; q = q - 1; } j = j + 1; }
+    print("acc=%acc%");
+}

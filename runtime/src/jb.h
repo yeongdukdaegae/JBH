@@ -92,12 +92,14 @@ double jaw_now(int k);
 
 typedef struct Module Module;
 typedef struct Node Node;
-typedef struct { Node **v; int n, cap; } NodeList;
+typedef struct { Node **v; int n, cap; int decl; } NodeList;   /* decl: 실행기가 씀 (0 = 아직 · 1 = var 없음 · 2 = var 있음) */
 typedef struct { int ty; int dims[2]; const char *name; Info *info; } Param;
 
 struct Node {
     int k, line;
     const char *file;
+    /* 실행기의 변수 자리 캐시 (run.c slot_of) — 같은 환경 (id) · 같은 변수 수일 때만 씀 */
+    unsigned long cId; int cN; void *cSlot;
     /* 검사 결과 */
     int ty; int dims[2]; int hasDims;
     int chk; int chkDims[2]; int hasChkDims;   /* 리스트 항목(any) 실행 확인 */

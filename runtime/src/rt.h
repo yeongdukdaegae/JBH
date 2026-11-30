@@ -34,6 +34,7 @@ typedef struct Env {
     Tk *tk;
     Dc *dc;
     struct Env **runEnvs; int nrun, caprun;
+    unsigned long id;   /* 만들 때마다 새 번호 — 변수 자리 캐시 (Node.cId) 가 같은 환경인지 */
 } Env;
 Env *env_new(Env *p);
 Slot *env_get(Env *e, const char *n);

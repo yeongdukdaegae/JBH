@@ -1,0 +1,8 @@
+Lib id ux;
+var int call g = 5;
+func int fact(int n){ if [n <= 1]{ return(1); } return(n * fact(n - 1)); }
+func int sh(int g){ var int call x = g * 2; if [x > 3]{ var int call x = 100; g = x + 1; } return(g + x); }
+func string rep(string s, int n){ var string call o = ""; var int call i = 0; loop [i < n]{ o = o + s; i = i + 1; } return(o); }
+func list ls(int n){ var list call l = []; var int call i = 1; loop [i <= n]{ l.add(i * i); i = i + 1; } return(l); }
+func float avg(list l){ var float call t = 0.0; var int call i = 1; loop [i <= l.length]{ t = t + l[i]; i = i + 1; } return(t / l.length); }
+func bump(){ g = g + 1; }

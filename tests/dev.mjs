@@ -263,6 +263,12 @@ for(const [body,want] of [['var data call d = 1;\n    var int call x = d + 1;',"
   ok(L.some(x=>x.includes(want)),'data error: '+want);
 }
 // ---- data.이름.getPart · setPart · jaw.copyFileData · overWriteFile — EXE (CI) 와 같은 줄 ----
+// 실행 규칙 (그늘진 변수 · 반복 안 var · goTo · 재귀 · 문자열 이어 붙이기 · int 넘침) — 최적화 (블록 환경 · 변수 자리 캐시) 뒤에도 EXE 와 같은 줄
+await pg.evaluate(t=>{files['lib/u.jbl']=t;},fs.readFileSync(ROOT+'/tests/fixtures/sem-u.jbl','utf8'));
+L=await run(fs.readFileSync(ROOT+'/tests/fixtures/sem-main.jb','utf8'),300);
+{const SEM=["inner x=2", "inner x2=12", "outer x=1", "k=1", "k=11", "k=21", "x after loop=5 i=4", "n=3", "fact=3628800 sh=107 sh1=3", "rep=ababab", "l=[1, 4, 9, 16] avg=7.5", "g=7", "s=ab32.55", "wrap=-2147483648", "div=3", "fdiv=3", "b=1", "neg=-7", "f3=1", "c=[1, \"xy\", [2, 3]]", "m=[1, 2 | 10, 4]", "cmp 1 1 1 2 -2", "t=xxxx", "acc=10"];const got=L.filter(x=>!/^[▶■]/.test(x));
+ ok(JSON.stringify(got)===JSON.stringify(SEM),'semantics: same lines as the EXE (shadowing · goTo · recursion · append): '+got.filter((x,i)=>x!==SEM[i]).slice(0,3).join(' | '));}
+await pg.evaluate(()=>{delete files['lib/u.jbl'];});
 // 하이퍼링크 [[주소|색]]: 로그는 그 색 · 밑줄 링크 · 글자 오브젝트는 누르면 브라우저로 (window.open 을 가로채 확인)
 await pg.evaluate(()=>{window.__opened=[];window.open=u=>{window.__opened.push(u);return null;};});
 L=await run(fs.readFileSync(ROOT+'/tests/fixtures/link-main.jb','utf8'),300);console.log(L.map(x=>'    | '+x).join('\n'));

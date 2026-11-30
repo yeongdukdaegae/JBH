@@ -2445,12 +2445,13 @@ function deepEq(a,b){
 const kindTxt=v=>typeof v==='string'?`"${v}"`:isData(v)?'data':typeof v!=='object'?fmtAny(v):v.d?dimsTxt([v.r,v.c]):v.comp?'compound':'리스트';
 class Env{
   // self: 귀속된 오브젝트 id — 바깥 환경까지 찾아봄 (실행 중에 귀속되면 같은 파일의 모든 run 에 바로 보임) · tk: 귀속 실행 (지우면 멈춤)
-  constructor(p){this.p=p;this.m=new Map();this._s=undefined;this.tk=p?p.tk:null;}
+  constructor(p){this.p=p;this.m=new Map();this._s=undefined;this.tk=p?p.tk:null;this.id=++Env.N;}   // id: 변수 자리 캐시 (slotOf) 가 같은 환경인지
   get self(){for(let e=this;e;e=e.p)if(e._s!==undefined)return e._s;return null;}
   set self(v){this._s=v;}
   get(n){for(let e=this;e;e=e.p){const s=e.m.get(n);if(s)return s;}return null;}
-  def(n,ty,v){this.m.set(n,{ty,v});}
+  def(n,ty,v){const o=this.m.get(n);if(o){o.ty=ty;o.v=v;}else this.m.set(n,{ty,v});}   // 다시 선언하면 같은 자리 (C 의 env_def 와 같음)
 }
+Env.N=0;
 /*DEV-START*/
 // ---- 사용자 라이브러리 (.jbx · JDH 로 구운 것) — JawBreaker Dev. 전용 ----
 //   파일: "JBLX" u32 개수 · (u32 경로 길이 · 경로 · u32 크기 · 내용)…  →  jdl.json (선언) · lib.wasm (C 구현을 웹용으로 컴파일한 것) · native/… (C 소스) · doc/…
@@ -3317,7 +3318,15 @@ async function execProgram(prog,io,ctl){
   function textOf(o,n){if(o.kind!=='text')throw rt(`'${o.id}' 은(는) 글자 오브젝트가 아니라 Text 가 없습니다 (dis.setText 로 만든 오브젝트만)`,n);return o.text;}
   const bg=new Set();   // setup() 으로 같이 실행 중인 작업
   let disOn=false;
-  const slotOf=(info,name,env,n)=>info&&info.kind==='public'?pub.get(name):info&&info.kind==='pvar'?pslot(name,env,n):env.get(name);
+  // 변수 자리: 같은 환경 (id) · 같은 변수 수면 지난번 자리 (바깥 환경은 안쪽이 도는 동안 멈춰 있어 새 변수가 생기지 않음 — C 의 slot_of 와 같음)
+  const slotOf=(info,name,env,n)=>{
+    if(info&&info.kind==='public')return pub.get(name);
+    if(info&&info.kind==='pvar')return pslot(name,env,n);
+    if(n&&n.cId===env.id&&n.cN===env.m.size&&n.cName===name)return n.cSlot;
+    const sl=env.get(name);
+    if(n&&sl){n.cId=env.id;n.cN=env.m.size;n.cName=name;n.cSlot=sl;}
+    return sl;
+  };
   function pslot(name,env,n){   // 부모 → 그 부모 … 순서로, 귀속된 파일의 최상위 변수를 찾음
     if(env.self===null)throw rt(`부모 변수 '${name}' 은(는) 오브젝트에 귀속되어 실행될 때만 쓸 수 있습니다`,n);
     const me=objects.get(env.self);
@@ -3900,7 +3909,11 @@ async function execProgram(prog,io,ctl){
         return r.then(()=>seq(list,k,env),e=>{const g=gotoIdx(list,e);if(g<0)throw e;return seq(list,g,env);});}
     }
   }
-  const block=(list,env)=>seq(list,0,new Env(env));
+  // 블록: var 가 없으면 새 환경 없이 (반복마다 만들지 않음 — 이 블록에서 새 변수가 생기지 않으므로 같음)
+  const block=(list,env)=>{
+    if(list.decl===undefined)list.decl=list.some(x=>x.k==='var'&&!x.pub);
+    return seq(list,0,list.decl?new Env(env):env);
+  };
   function ifBody(s,env){
     if(ev(s.cond,env)!==0)return block(s.then,env);
     if(s.else)return s.elseIf?exec(s.else[0],env):block(s.else,env);
@@ -3983,7 +3996,13 @@ async function execProgram(prog,io,ctl){
       case 'if':return runIf(s,env);
       case 'loop':return runLoop(s,env);
       case 'run':return block(s.body,env);
-      case 'call':return callFn(s,env);
+      case 'call':
+        if(s.target.mod==='jawbreaker'&&(s.target.name==='return'||s.target.name==='break')){   // 빠른 길: 큰 callFn 에 들어가지 않음 (callFn 의 같은 case 와 같음)
+          selfNow=env.self;
+          if(s.ret)throw new JBRet(co(ev(s.args[0],env),s.retTy));
+          throw new JBJump(s.target.name,s.jump);
+        }
+        return callFn(s,env);
     }
   }
   // 파일 최상위 var 를 먼저 만들고, run{ } 블록들은 동시에 실행 (변수는 공유)

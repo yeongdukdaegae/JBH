@@ -105,7 +105,8 @@ void rt_sleep_ms(double ms) {
 }
 
 /* ---------- 환경 ---------- */
-Env *env_new(Env *p) { Env *e = jb_calloc(sizeof(Env)); e->p = p; e->tk = p ? p->tk : NULL; return e; }
+static unsigned long ENV_ID;
+Env *env_new(Env *p) { Env *e = jb_calloc(sizeof(Env)); e->p = p; e->tk = p ? p->tk : NULL; e->id = ++ENV_ID; return e; }
 static void env_free(Env *e) { for (int i = 0; i < e->n; i++) { v_free(&e->s[i]->v); free(e->s[i]); } free(e->s); free(e->runEnvs); free(e); }
 Slot *env_get(Env *e, const char *n) {
     for (; e; e = e->p) for (int i = e->n - 1; i >= 0; i--) if (e->s[i]->name == n) return e->s[i];
@@ -130,13 +131,19 @@ Env *lib_env(const char *mod) { for (int i = 0; i < NLIB_ENVS; i++) if (LIB_MODS
 Slot *slot_of(Info *info, const char *name, Env *env, Node *n) {
     if (info && info->kind == VK_PUBLIC) return env_get(PUB, name);
     if (info && info->kind == VK_PVAR) return gfx_pslot(name, env, n);
+    /* 캐시: 같은 환경에서 변수 수가 그대로면 같은 자리 (바깥 환경은 안쪽이 도는 동안 멈춰 있어 새 변수가 생기지 않음) */
+    if (n && n->cId == env->id && n->cN == env->n) return (Slot *)n->cSlot;
     Slot *s = env_get(env, name);
     if (!s) RT(n, "변수 '%s' 을(를) 찾을 수 없습니다", name);
+    if (n) { n->cId = env->id; n->cN = env->n; n->cSlot = s; }
     return s;
 }
 
 /* ---------- 값 ---------- */
-static int32_t i32(double x) { if (!isfinite(x)) return 0; double t = fmod(trunc(x), 4294967296.0); if (t < 0) t += 4294967296.0; return (int32_t)(uint32_t)t; }
+static int32_t i32(double x) {
+    if (x > -2147483649.0 && x < 2147483648.0) return (int32_t)x;   /* 범위 안 (대부분): 소수점 아래만 버림 — 아래와 같은 값 */
+    if (!isfinite(x)) return 0; double t = fmod(trunc(x), 4294967296.0); if (t < 0) t += 4294967296.0; return (int32_t)(uint32_t)t;
+}
 Value co(Value v, int ty) {
     switch (ty) {
     case TY_INT: return v_num(v.k == V_NUM ? i32(v.u.n) : 0);
@@ -361,7 +368,20 @@ static int ix(double v, int n, const char *w, Node *node) {
     if (!(v >= 1 && v <= n)) { char *s = fmt_any(v_num(v)); RT(node, "행렬의 %s 번호 %s 이(가) 범위(1~%d)를 벗어났습니다", w, s, n); }
     return (int)v - 1;
 }
-double evn(Node *e, Env *env) { Value v = ev(e, env); double r = v.k == V_NUM ? v.u.n : (v_free(&v), NAN); return r; }
+static inline int numTy(int t) { return t == TY_INT || t == TY_FLOAT || t == TY_BIT; }
+static double binNum(Node *e, double x, double y);
+/* 숫자 식은 값을 만들지 않고 바로 (변수는 복사 없이 읽음) — 결과는 ev 와 같음 */
+double evn(Node *e, Env *env) {
+    switch (e->k) {
+    case N_NUM: return e->num;
+    case N_ID: if (!e->chk) { Slot *s = slot_of(e->info, e->name, env, e); if (s->v.k == V_NUM) return s->v.u.n; } break;
+    case N_BIN:
+        if (e->ty != TY_ANY && e->op != '&' && e->op != '|' && numTy(e->a->ty) && numTy(e->b->ty) && !e->a->chk && !e->b->chk && !e->chk)
+            { double x = evn(e->a, env), y = evn(e->b, env); return binNum(e, x, y); }
+        break;
+    }
+    Value v = ev(e, env); double r = v.k == V_NUM ? v.u.n : (v_free(&v), NAN); return r;
+}
 char *evs(Node *e, Env *env) {
     Value v = ev(e, env);
     if (v.k == V_STR) return v.u.s;
@@ -389,6 +409,20 @@ Value *ev_ref(Node *e, Env *env) {
         return NULL;
     }
     return NULL;
+}
+/* 숫자 두 개의 계산 — ev 의 N_BIN 아래쪽과 같은 규칙 (== · != 는 v_eq 의 숫자 비교와 같음) */
+static double binNum(Node *e, double x, double y) {
+    int isI = e->ty == TY_INT;
+    switch (e->op) {
+    case '+': return isI ? i32(x + y) : x + y;
+    case '-': return isI ? i32(x - y) : x - y;
+    case '*': return isI ? (double)(int32_t)((uint32_t)i32(x) * (uint32_t)i32(y)) : x * y;
+    case '/': if (isI) { if (y == 0) RT(e, "0으로 나눌 수 없습니다"); return i32(trunc(x / y)); } return x / y;
+    case '%': if (y == 0) RT(e, "0으로 나눈 나머지는 구할 수 없습니다"); return fmod(x, y);
+    case '<': return x < y; case '>': return x > y; case 'l': return x <= y; case 'g': return x >= y;
+    case 'e': return x == y; case 'n': return x != y;
+    }
+    return 0;
 }
 Value ev(Node *e, Env *env) {
     switch (e->k) {
@@ -496,6 +530,7 @@ Value ev(Node *e, Env *env) {
         }
         if (op == '&') { double a = evn(e->a, env); if (a == 0) return v_num(0); return v_num(evn(e->b, env) != 0); }
         if (op == '|') { double a = evn(e->a, env); if (a != 0) return v_num(1); return v_num(evn(e->b, env) != 0); }
+        if (numTy(e->a->ty) && numTy(e->b->ty) && !e->a->chk && !e->b->chk) { double x = evn(e->a, env), y = evn(e->b, env); return v_num(binNum(e, x, y)); }   /* 숫자끼리: 복사 없이 */
         Value a = chkd(ev(e->a, env), e->a), b = chkd(ev(e->b, env), e->b);
         int isI = e->ty == TY_INT; Value r;
         if (op == '+' && e->ty == TY_STRING) {
@@ -556,7 +591,12 @@ int seq(NodeList *l, int i, Env *env) {
     }
     return S_OK;
 }
-int block(NodeList *l, Env *env) { Env *b = env_new(env); int r = seq(l, 0, b); env_free(b); return r; }
+/* 블록: var 가 없으면 새 환경 없이 (반복마다 만들고 지우지 않음) — 이 블록에서 새 변수가 생기지 않으므로 같음 */
+int block(NodeList *l, Env *env) {
+    if (!l->decl) { l->decl = 1; for (int i = 0; i < l->n; i++) if (l->v[i]->k == N_VAR && !l->v[i]->pub) { l->decl = 2; break; } }
+    if (l->decl == 1) return seq(l, 0, env);
+    Env *b = env_new(env); int r = seq(l, 0, b); env_free(b); return r;
+}
 static int runIf(Node *s, Env *env) {
     for (;;) {
         int r;
@@ -605,6 +645,21 @@ int exec(Node *s, Env *env) {
     }
     case N_ASSIGN: {
         Slot *sl = slot_of(s->info, s->name, env, s);
+        {   /* s = s + "글자" (· 숫자 · 다른 변수): 그 자리에 이어 붙임 (매번 통째로 복사하지 않음) — 오른쪽이 부작용 없는 것일 때만 */
+            Node *x = s->expr;
+            if (x->k == N_BIN && x->op == '+' && x->ty == TY_STRING && !x->chk && x->a->k == N_ID && x->a->name == s->name && x->a->info == s->info && !x->a->chk
+                && (x->b->k == N_STR || x->b->k == N_NUM || (x->b->k == N_ID && !x->b->chk)) && sl->ty == TY_STRING && sl->v.k == V_STR) {
+                Value b = ev(x->b, env); char *y = fmt_val(b, x->b->ty); v_free(&b);
+                size_t la = strlen(sl->v.u.s), lb = strlen(y);
+                sl->v.u.s = jb_realloc(sl->v.u.s, la + lb + 1); memcpy(sl->v.u.s + la, y, lb + 1); free(y);
+                return S_OK;
+            }
+        }
+        if (numTy(sl->ty) && numTy(s->expr->ty) && !s->expr->chk && sl->v.k == V_NUM) {   /* 숫자 → 숫자 변수: 값을 만들지 않고 (dco · co 와 같은 변환) */
+            double x = evn(s->expr, env);
+            sl = slot_of(s->info, s->name, env, s);
+            sl->v.u.n = sl->ty == TY_INT ? i32(x) : sl->ty == TY_BIT ? (x != 0) : x; return S_OK;
+        }
         int sk; Value v = dco(chkd(ev(s->expr, env), s->expr), sl->ty, sl->dims, &sk);
         if (sk) return S_OK;   /* data 가 이 형식에 맞지 않음 → 그대로 둠 */
         sl = slot_of(s->info, s->name, env, s);
