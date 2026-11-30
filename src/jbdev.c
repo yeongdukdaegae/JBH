@@ -106,7 +106,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -219,6 +219,11 @@ static const wchar_t *TR[S_N][5] = {
     {L"▶ 따로 창에서 실행: %ls (그 창에서 Ctrl+C · ■ 로 끔)", L"▶ Running in its own window: %ls (stop with Ctrl+C there or ■)", L"▶ 別ウィンドウで実行: %ls (そのウィンドウで Ctrl+C か ■ で停止)", L"▶ 在单独窗口中运行: %ls (在该窗口按 Ctrl+C 或 ■ 停止)", L"▶ 在獨立視窗中執行: %ls (在該視窗按 Ctrl+C 或 ■ 停止)"},
     {L"셸 열기", L"Open Shell", L"シェルを開く", L"打开 Shell", L"開啟 Shell"},
     {L"패치 노트", L"Patch notes", L"パッチノート", L"更新说明", L"更新說明"},
+    {L"▶ 계속", L"▶ Continue", L"▶ 続行", L"▶ 继续", L"▶ 繼續"},
+    {L"⤼ 다음 줄", L"⤼ Step over", L"⤼ 次の行", L"⤼ 下一行", L"⤼ 下一行"},
+    {L"↘ 들어가기", L"↘ Step into", L"↘ ステップイン", L"↘ 单步进入", L"↘ 逐步進入"},
+    {L"↗ 나가기", L"↗ Step out", L"↗ ステップアウト", L"↗ 单步跳出", L"↗ 跳出"},
+    {L"⏸ 멈춤: %ls:%d (F8 계속 · F10 다음 줄 · F11 들어가기 · Shift+F11 나가기)", L"⏸ Paused: %ls:%d (F8 continue · F10 step over · F11 step into · Shift+F11 step out)", L"⏸ 一時停止: %ls:%d (F8 続行 · F10 次の行 · F11 ステップイン · Shift+F11 ステップアウト)", L"⏸ 已暂停: %ls:%d (F8 继续 · F10 下一行 · F11 单步进入 · Shift+F11 单步跳出)", L"⏸ 已暫停: %ls:%d (F8 繼續 · F10 下一行 · F11 逐步進入 · Shift+F11 跳出)"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -232,7 +237,7 @@ static void pickLang(void) {
 /* ================= 상태 ================= */
 /* 단추: 머리 줄 (▶ 실행 · ■ · 검사 · ☰) · 탐색기 (＋ 파일 · ＋ 폴더) · 로그 (지우기) — 나머지는 ☰ 메뉴 */
 /* 도구 막대 (☰ · 프로젝트 · ▶ · ✓ · ■ · ⚙) · 프로젝트 도구 창 (새 파일 · 새 폴더) · 실행 창 (지우기 · 숨기기) · 시작 창 (새 프로젝트 · 열기) */
-enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_N };   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
+enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_DEBUG, B_DCONT, B_DOVER, B_DINTO, B_DOUT, B_N };   /* B_DEBUG = 🐞 · B_D* = 멈췄을 때 실행 창 머리의 계속 · 다음 줄 · 들어가기 · 나가기 */   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
        ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_IN_EDIT = 400,
        ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY,
@@ -989,7 +994,7 @@ static int lastProj(wchar_t *out) {
 }
 static void enableButtons(void) {
     int run = childProc != NULL, p = PROJ[0] != 0;
-    EnableWindow(hBtn[B_CHECK], p && !run); EnableWindow(hBtn[B_RUN], p && !run); EnableWindow(hBtn[B_STOP], run); EnableWindow(hBtn[B_SHELL], p);
+    EnableWindow(hBtn[B_CHECK], p && !run); EnableWindow(hBtn[B_RUN], p && !run); EnableWindow(hBtn[B_DEBUG], p && !run); EnableWindow(hBtn[B_STOP], run); EnableWindow(hBtn[B_SHELL], p);
     EnableWindow(hBtn[B_ADDFILE], p); EnableWindow(hBtn[B_ADDDIR], p);
 }
 static int openProject(const wchar_t *dir) {
@@ -1694,6 +1699,9 @@ static LRESULT CALLBACK PathProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 /* 줄 번호 (IntelliJ: 편집기 색 바탕 · 흐린 번호 · 커서 줄 번호는 밝게 · 오류 줄은 빨강) */
 static wchar_t ERRPATH[MAX_PATH]; static int ERRLINE;
+/* 디버거 (아래 「디버거」 부분) — 줄 번호 칸이 쓰는 것을 미리 */
+static int DBGPAUSE, DBGLINE; static wchar_t DBGPATH[MAX_PATH];
+static int bpAt(const wchar_t *path, int line); static void bpToggle(const wchar_t *path, int line); static int prep(void); static int jdhPath(wchar_t *out);
 static LRESULT CALLBACK GutProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_PAINT: {
@@ -1704,11 +1712,14 @@ static LRESULT CALLBACK GutProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             int first = (int)SendMessageW(hEdit, EM_GETFIRSTVISIBLELINE, 0, 0), n = (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0), lh = SC(22);
             CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); int cur = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax);
             int err = ERRLINE > 0 && !_wcsicmp(ERRPATH, DOCS[CURD].path) ? ERRLINE - 1 : -1;
+            int dl = DBGLINE > 0 && !_wcsicmp(DBGPATH, DOCS[CURD].path) ? DBGLINE - 1 : -1;
             for (int i = first; i < n; i++) {
                 int ci = (int)SendMessageW(hEdit, EM_LINEINDEX, i, 0); if (ci < 0) break;
                 POINTL pt; SendMessageW(hEdit, EM_POSFROMCHAR, (WPARAM)&pt, ci); if (pt.y > H) break;
                 wchar_t t[16]; _snwprintf(t, 16, L"%d", i + 1); t[15] = 0;
                 if (i == err) fillRect(dc, 0, pt.y, W, lh, mix(TH.bg, CR_RED, 70));
+                if (i == dl) fillRect(dc, 0, pt.y, W, lh, mix(TH.bg, CR_YELLOW, 90));
+                if (bpAt(DOCS[CURD].path, i + 1) >= 0) { int r = SC(5), cy = pt.y + lh / 2; ellipseLine(dc, SC(4), cy - r, SC(4) + 2 * r, cy + r, CR_RED, 0); HBRUSH rb = CreateSolidBrush(CR_RED); HGDIOBJ ob2 = SelectObject(dc, rb); HGDIOBJ op2 = SelectObject(dc, GetStockObject(NULL_PEN)); Ellipse(dc, SC(4), cy - r, SC(4) + 2 * r, cy + r); SelectObject(dc, ob2); SelectObject(dc, op2); DeleteObject(rb); }
                 textAt(dc, hFontCode, i == err ? CR_RED : i == cur ? mix(TH.bg, TH.text, 170) : mix(TH.bg, TH.text, 80), 0, pt.y, W - SC(12), lh, t, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
             }
         }
@@ -1716,6 +1727,18 @@ static LRESULT CALLBACK GutProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         EndPaint(h, &ps); return 0;
     }
     case WM_ERASEBKGND: return 1;
+    case WM_LBUTTONDOWN: {   /* 줄 번호를 누르면 중단점 (.jb · .jbl 만) */
+        if (CURD < 0 || DOCS[CURD].kind || !(extIs(DOCS[CURD].path, L".jb.jbl"))) return 0;
+        int y = GET_Y_LPARAM(lp), first = (int)SendMessageW(hEdit, EM_GETFIRSTVISIBLELINE, 0, 0), n = (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0), lh = SC(22);
+        for (int i = first; i < n; i++) {
+            int ci = (int)SendMessageW(hEdit, EM_LINEINDEX, i, 0); if (ci < 0) break;
+            POINTL pt; SendMessageW(hEdit, EM_POSFROMCHAR, (WPARAM)&pt, ci);
+            if (y >= pt.y && y < pt.y + lh) { bpToggle(DOCS[CURD].path, i + 1); break; }
+            if (pt.y > y) break;
+        }
+        return 0;
+    }
+    case WM_SETCURSOR: SetCursor(LoadCursor(NULL, IDC_HAND)); return TRUE;
     }
     return DefWindowProcW(h, msg, wp, lp);
 }
@@ -1749,12 +1772,18 @@ static DWORD WINAPI readerThread(LPVOID arg) {
     return 0;
 }
 /* 프로젝트 폴더에서 명령을 띄움 (창 없이 · 출력은 파이프) — 자식까지 같이 끄려고 작업 개체 (Job) 에 넣음 */
-static int startChild(const wchar_t *cmdline, const wchar_t *label) {
+static HANDLE hChildIn;   /* 디버그 실행일 때 자식의 표준 입력 (명령을 씀) */
+static int DBGON;          /* 디버그 실행 중 */
+static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn);
+static int startChild(const wchar_t *cmdline, const wchar_t *label) { return startChildEx(cmdline, label, 0); }
+static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn) {
     if (childProc) { status(L"%ls", T(S_BUSY)); return 0; }
     SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE}; HANDLE rd, wr;
     if (!CreatePipe(&rd, &wr, &sa, 0)) return 0;
     SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
-    HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
+    HANDLE nul = INVALID_HANDLE_VALUE, inR = NULL;
+    if (withIn) { HANDLE inW; if (!CreatePipe(&inR, &inW, &sa, 0)) { CloseHandle(rd); CloseHandle(wr); return 0; } SetHandleInformation(inW, HANDLE_FLAG_INHERIT, 0); hChildIn = inW; nul = inR; }
+    else nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = wr; si.hStdError = wr; si.hStdInput = nul;
     PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
     /* 자식이 jdh 를 찾도록 PATH 앞에 bin 폴더 · 언어 */
@@ -1765,7 +1794,7 @@ static int startChild(const wchar_t *cmdline, const wchar_t *label) {
     BOOL ok = CreateProcessW(NULL, cl, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, PROJ, &si, &pi);
     free(cl); SetEnvironmentVariableW(L"PATH", old); SetEnvironmentVariableW(L"JDH_NOPAUSE", NULL);
     CloseHandle(wr); if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
-    if (!ok) { CloseHandle(rd); logLine(T(S_FAILRUN), cmdline); return 0; }
+    if (!ok) { CloseHandle(rd); if (hChildIn) { CloseHandle(hChildIn); hChildIn = NULL; } logLine(T(S_FAILRUN), cmdline); return 0; }
     childJob = CreateJobObjectW(NULL, NULL);
     if (childJob) { JOBOBJECT_EXTENDED_LIMIT_INFORMATION li; ZeroMemory(&li, sizeof li); li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE; SetInformationJobObject(childJob, JobObjectExtendedLimitInformation, &li, sizeof li); AssignProcessToJobObject(childJob, pi.hProcess); }
     ResumeThread(pi.hThread); CloseHandle(pi.hThread);
@@ -1794,6 +1823,69 @@ static int startConsole(const wchar_t *cmdline, const wchar_t *label) {
     enableButtons();
     HANDLE th = CreateThread(NULL, 0, waitThread, pi.hProcess, 0, NULL); if (th) CloseHandle(th);
     return 1;
+}
+/* ================= 디버거 (실행기 --debug · 웹 판의 디버거와 같은 규칙) =================
+ *   줄 번호 칸을 누르면 중단점 (.jb · .jbl · 빨간 점) · 🐞 = jdh run --debug (표준 입력으로 "bp 파일 줄" … "go") · 멈추면 실행기가 "@@JBDBG pause 파일\t줄" · "var 이름\t형식\t값" · "wait"
+ *   → 그 파일 · 줄로 가서 노란 띠 · 변수는 로그 칸 · 실행 창 머리에 ▶ 계속 (F8) · ⤼ 다음 줄 (F10) · ↘ 들어가기 (F11) · ↗ 나가기 (Shift+F11) · ■ 정지 */
+typedef struct { wchar_t path[MAX_PATH]; int line; } BpN;
+static BpN BPN[256]; static int NBPN;
+static int DBGPAUSE, DBGLINE; static wchar_t DBGPATH[MAX_PATH];
+static void relOf(const wchar_t *full, char *out, int n) {   /* 프로젝트 기준 경로 (/ 로 · UTF-8) */
+    size_t L = wcslen(PROJ); const wchar_t *r = !_wcsnicmp(full, PROJ, L) && full[L] == L'\\' ? full + L + 1 : full;
+    WideCharToMultiByte(CP_UTF8, 0, r, -1, out, n, NULL, NULL); for (char *q = out; *q; q++) if (*q == '\\') *q = '/';
+}
+static void dbgSend(const char *line) { if (!hChildIn) return; DWORD w; WriteFile(hChildIn, line, (DWORD)strlen(line), &w, NULL); WriteFile(hChildIn, "\n", 1, &w, NULL); }
+static void dbgSendBp(const wchar_t *path, int line, int on) { char r[MAX_PATH * 3], b[MAX_PATH * 3 + 32]; relOf(path, r, sizeof r); snprintf(b, sizeof b, "%s %s %d", on ? "bp" : "unbp", r, line); dbgSend(b); }
+static int bpAt(const wchar_t *path, int line) { for (int i = 0; i < NBPN; i++) if (BPN[i].line == line && !_wcsicmp(BPN[i].path, path)) return i; return -1; }
+static void bpToggle(const wchar_t *path, int line) {
+    int k = bpAt(path, line);
+    if (k >= 0) { BPN[k] = BPN[--NBPN]; if (DBGON) dbgSendBp(path, line, 0); }
+    else if (NBPN < 256) { wcsncpy(BPN[NBPN].path, path, MAX_PATH - 1); BPN[NBPN].line = line; NBPN++; if (DBGON) dbgSendBp(path, line, 1); }
+    if (hGut) InvalidateRect(hGut, NULL, FALSE);
+}
+static void dbgButtons(void) { for (int b = B_DCONT; b <= B_DOUT; b++) { ShowWindow(hBtn[b], DBGON && LOGV ? SW_SHOW : SW_HIDE); EnableWindow(hBtn[b], DBGPAUSE); } }
+static void dbgGo(const char *cmd) { if (!DBGON || !DBGPAUSE) return; DBGPAUSE = 0; DBGLINE = 0; dbgButtons(); if (hGut) InvalidateRect(hGut, NULL, FALSE); dbgSend(cmd); }
+static void cmdDebug(void) {
+    if (!prep()) return;
+    wchar_t jdh[MAX_PATH], cmd[MAX_PATH * 3]; if (!jdhPath(jdh)) return;
+    _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" run \"%ls\" --debug", jdh, PROJ); cmd[MAX_PATH * 3 - 1] = 0;
+    DBGPAUSE = 0; DBGLINE = 0;
+    if (!startChildEx(cmd, L"jdh run --debug", 1)) return;
+    DBGON = 1; dbgButtons();
+    for (int i = 0; i < NBPN; i++) dbgSendBp(BPN[i].path, BPN[i].line, 1);
+    dbgSend("go");
+}
+static void gotoLine(int ln);
+/* 실행기가 보낸 한 줄 (@@JBDBG …) */
+static void dbgLine(const wchar_t *l) {
+    if (!wcsncmp(l, L"pause ", 6)) {
+        wchar_t f[MAX_PATH]; const wchar_t *tab = wcschr(l + 6, L'\t'); if (!tab) return;
+        size_t n = tab - (l + 6); if (n >= MAX_PATH - 1) n = MAX_PATH - 2; wcsncpy(f, l + 6, n); f[n] = 0; for (wchar_t *q = f; *q; q++) if (*q == L'/') *q = L'\\';
+        _snwprintf(DBGPATH, MAX_PATH, L"%ls\\%ls", PROJ, f); DBGPATH[MAX_PATH - 1] = 0; DBGLINE = _wtoi(tab + 1);
+        logLine(T(S_PAUSED), f, DBGLINE);
+        if (openFile(DBGPATH, 0) >= 0) gotoLine(DBGLINE);
+        if (hGut) InvalidateRect(hGut, NULL, FALSE);
+    } else if (!wcsncmp(l, L"var ", 4)) {
+        wchar_t nm[256] = L"", ty[64] = L""; const wchar_t *a = l + 4, *t1 = wcschr(a, L'\t'), *t2 = t1 ? wcschr(t1 + 1, L'\t') : NULL; if (!t1 || !t2) return;
+        size_t n1 = t1 - a; if (n1 > 255) n1 = 255; wcsncpy(nm, a, n1); nm[n1] = 0; size_t n2 = t2 - t1 - 1; if (n2 > 63) n2 = 63; wcsncpy(ty, t1 + 1, n2); ty[n2] = 0;
+        logLine(L"    %ls (%ls) = %ls", nm, ty, t2 + 1);
+    } else if (!wcscmp(l, L"wait")) { DBGPAUSE = 1; dbgButtons(); SetForegroundWindow(hMain); }
+}
+/* 디버그 실행의 출력: 줄로 모아 @@JBDBG 줄은 디버거로 · 나머지는 로그 칸으로 (보통 실행은 받은 대로 바로) */
+static wchar_t *DBGCARRY;
+static void dbgOut(wchar_t *w) {
+    size_t cl = DBGCARRY ? wcslen(DBGCARRY) : 0, wl = wcslen(w); wchar_t *all = malloc((cl + wl + 1) * sizeof(wchar_t));
+    if (cl) memcpy(all, DBGCARRY, cl * sizeof(wchar_t)); memcpy(all + cl, w, (wl + 1) * sizeof(wchar_t)); free(DBGCARRY); DBGCARRY = NULL;
+    wchar_t *p = all;
+    for (;;) {
+        wchar_t *e = wcschr(p, L'\n'); if (!e) break;
+        wchar_t keep = e[1]; e[1] = 0;
+        if (!wcsncmp(p, L"@@JBDBG ", 8)) { wchar_t *z = e; while (z > p && (*z == L'\n' || *z == L'\r')) *z-- = 0; dbgLine(p + 8); }
+        else logAppend(p);
+        e[1] = keep; p = e + 1;
+    }
+    if (*p) { if (!wcsncmp(p, L"@@JBDBG", wcslen(p) < 7 ? wcslen(p) : 7)) DBGCARRY = _wcsdup(p); else logAppend(p); }
+    free(all);
 }
 /* 셸 열기: 프로젝트 폴더에서 새 콘솔 창 (cmd) — PATH 앞에 JDH 의 bin (jdh 를 바로 씀) · 창 제목에 프로젝트 이름 · 끝내는 것은 그 창 (■ 와 상관없음) */
 static void cmdShell(void) {
@@ -2079,6 +2171,7 @@ static void cmdApk(void) {
 }
 static void cmdStop(void) {
     if (!childProc) return;
+    if (DBGON) dbgSend("stop");
     if (childJob) TerminateJobObject(childJob, 1); else TerminateProcess(childProc, 1);
     logLine(L"%ls", T(S_STOPPED));
 }
@@ -2218,7 +2311,8 @@ static void layout(void) {
     int bx = W - SC(8);
     const int ord[4] = {B_SET, B_STOP, B_CHECK, B_RUN};
     for (int i = 0; i < 4; i++) { bx -= SC(32); MoveWindow(hBtn[ord[i]], bx, by, SC(32), SC(30), TRUE); bx -= i == 0 ? SC(14) : SC(2); }
-    { HDC dc = GetDC(hMain); wchar_t t[64]; GetWindowTextW(hBtn[B_SHELL], t, 64); int sw = textW(dc, hFontBold, t) + SC(22); ReleaseDC(hMain, dc);   /* ▶ 왼쪽: 셸 열기 */
+    bx -= SC(32); MoveWindow(hBtn[B_DEBUG], bx, by, SC(32), SC(30), TRUE); bx -= SC(2);   /* ▶ 왼쪽: 🐞 디버그 */
+    { HDC dc = GetDC(hMain); wchar_t t[64]; GetWindowTextW(hBtn[B_SHELL], t, 64); int sw = textW(dc, hFontBold, t) + SC(22); ReleaseDC(hMain, dc);   /* 그 왼쪽: 셸 열기 */
       bx -= SC(6) + sw; MoveWindow(hBtn[B_SHELL], bx, by, sw, SC(30), TRUE); }
     ShowWindow(hTree, EXPL ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_ADDFILE], EXPL ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_ADDDIR], EXPL ? SW_SHOW : SW_HIDE);
     int pbot = rt;   /* 프로젝트 창은 실행 창 위까지 */
@@ -2232,10 +2326,12 @@ static void layout(void) {
     MoveWindow(hGut, ex, ey, SC(52), eh, TRUE);
     MoveWindow(hEdit, ex + SC(52), ey, W - ex - SC(52), eh, TRUE);
     MoveWindow(hView, ex, ey, W - ex, eh, TRUE); viewSync();
-    ShowWindow(hLog, LOGV ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_CLEAR], LOGV ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_HIDE], LOGV ? SW_SHOW : SW_HIDE);
+    ShowWindow(hLog, LOGV ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_CLEAR], LOGV ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_HIDE], LOGV ? SW_SHOW : SW_HIDE); dbgButtons();
     if (LOGV) {
         MoveWindow(hBtn[B_HIDE], W - SC(8) - SC(28), rt + SC(2), SC(28), SC(28), TRUE);
         MoveWindow(hBtn[B_CLEAR], W - SC(8) - SC(28) - SC(30), rt + SC(2), SC(28), SC(28), TRUE);
+        { int dx = W - SC(8) - SC(28) - SC(30) - SC(12);   /* 디버거로 멈췄을 때: 계속 · 다음 줄 · 들어가기 · 나가기 */
+          for (int b = B_DOUT; b >= B_DCONT; b--) { HDC dc = GetDC(hMain); wchar_t t[64]; GetWindowTextW(hBtn[b], t, 64); int bw = textW(dc, hFontBold, t) + SC(18); ReleaseDC(hMain, dc); dx -= bw + SC(4); MoveWindow(hBtn[b], dx, rt + SC(2), bw, SC(28), TRUE); } }
         MoveWindow(hLog, STW, H - SBH - lh, W - STW, lh, TRUE);
     }
     MoveWindow(hPath, 0, H - SBH, W, SBH, TRUE);
@@ -2276,7 +2372,7 @@ static void applyTheme(void) {
     RedrawWindow(hMain, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 }
 static void btnTexts(void) {
-    SetWindowTextW(hBtn[B_SHELL], T(S_SHELL)); SetWindowTextW(hBtn[B_RUN], L"▶"); SetWindowTextW(hBtn[B_STOP], L"■"); SetWindowTextW(hBtn[B_CHECK], L"✓"); SetWindowTextW(hBtn[B_MENU], L"☰"); SetWindowTextW(hBtn[B_SET], L"⚙");
+    SetWindowTextW(hBtn[B_SHELL], T(S_SHELL)); SetWindowTextW(hBtn[B_DEBUG], L"🐞"); SetWindowTextW(hBtn[B_DCONT], T(S_DCONT)); SetWindowTextW(hBtn[B_DOVER], T(S_DOVER)); SetWindowTextW(hBtn[B_DINTO], T(S_DINTO)); SetWindowTextW(hBtn[B_DOUT], T(S_DOUT)); SetWindowTextW(hBtn[B_RUN], L"▶"); SetWindowTextW(hBtn[B_STOP], L"■"); SetWindowTextW(hBtn[B_CHECK], L"✓"); SetWindowTextW(hBtn[B_MENU], L"☰"); SetWindowTextW(hBtn[B_SET], L"⚙");
     SetWindowTextW(hBtn[B_ADDFILE], L"+"); SetWindowTextW(hBtn[B_ADDDIR], L"🗀"); SetWindowTextW(hBtn[B_CLEAR], L"⌫"); SetWindowTextW(hBtn[B_HIDE], L"—");
     SetWindowTextW(hBtn[B_PROJ], PROJ[0] ? baseName(PROJ) : T(S_TITLE_NONE));
     SetWindowTextW(hBtn[B_WNEW], T(S_NEWP)); SetWindowTextW(hBtn[B_WOPEN], T(S_OPENBTN));
@@ -2513,6 +2609,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (id >= ID_BTN && id < ID_BTN + B_N) {
             switch (id - ID_BTN) {
             case B_SHELL: cmdShell(); break;
+            case B_DEBUG: cmdDebug(); break;
+            case B_DCONT: dbgGo("run"); break; case B_DOVER: dbgGo("over"); break; case B_DINTO: dbgGo("into"); break; case B_DOUT: dbgGo("out"); break;
             case B_RUN: cmdRun(); break; case B_STOP: cmdStop(); break; case B_CHECK: runJdhCmd(L"check", L"jdh check"); break;
             case B_MENU: mainMenu(); break;
             case B_ADDFILE: MENUPATH[0] = 0; cmdNewFile(0); break; case B_ADDDIR: MENUPATH[0] = 0; cmdNewFile(1); break;
@@ -2582,7 +2680,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_APP_OUT: {
-        wchar_t *w = (wchar_t*)lp; logAppend(w);
+        wchar_t *w = (wchar_t*)lp; if (DBGON) dbgOut(w); else logAppend(w);
         for (wchar_t *q = w; (q = wcsstr(q, L"✖")); q++) { wchar_t full[MAX_PATH]; int ln; if (parseErr(q, full, &ln) && !ERRLINE) { wcscpy(ERRPATH, full); ERRLINE = ln; InvalidateRect(hGut, NULL, FALSE); } }
         free(w); return 0;
     }
@@ -2590,6 +2688,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         logLine(T(S_DONE), (unsigned long)wp, (GetTickCount() - childStart) / 1000.0);
         if (childJob) { CloseHandle(childJob); childJob = NULL; }
         if (childProc) { CloseHandle(childProc); childProc = NULL; }
+        if (hChildIn) { CloseHandle(hChildIn); hChildIn = NULL; }
+        if (DBGON) { DBGON = 0; DBGPAUSE = 0; DBGLINE = 0; free(DBGCARRY); DBGCARRY = NULL; dbgButtons(); if (hGut) InvalidateRect(hGut, NULL, FALSE); }
         enableButtons(); treeReload();
         if (SELFTEST) selftestNext();
         return 0;
@@ -2624,7 +2724,7 @@ static void createUI(HINSTANCE hi) {
     { WNDCLASSEXW wc2; ZeroMemory(&wc2, sizeof wc2); wc2.cbSize = sizeof wc2; wc2.lpfnWndProc = WelProc; wc2.hInstance = hi; wc2.hCursor = LoadCursor(NULL, IDC_ARROW); wc2.lpszClassName = L"JBDevWelcome"; RegisterClassExW(&wc2);
       hWel = CreateWindowExW(0, L"JBDevWelcome", L"", WS_CHILD | WS_CLIPCHILDREN, 0, 0, 10, 10, hMain, NULL, hi, NULL); }
     for (int i = 0; i < B_N; i++) {
-        int st = i == B_PROJ ? BS_J_WIDGET : (i == B_WNEW || i == B_WOPEN) ? (BS_J_PLAIN | BS_J_ONBG) : i == B_SHELL ? BS_J_PLAIN : BS_J_ICON;
+        int st = i == B_PROJ ? BS_J_WIDGET : (i == B_WNEW || i == B_WOPEN) ? (BS_J_PLAIN | BS_J_ONBG) : (i == B_SHELL || (i >= B_DCONT && i <= B_DOUT)) ? BS_J_PLAIN : BS_J_ICON;
         hBtn[i] = mkBtn(i == B_WNEW || i == B_WOPEN ? hWel : hMain, ID_BTN + i, L"", st);
     }
     btnTexts();
@@ -2718,6 +2818,9 @@ static void handleMsg(MSG *m) {
             if (m->wParam == VK_ESCAPE) { acClose(); return; }
         }
         if (m->wParam == VK_F5) { cmdRun(); return; }
+        if (DBGPAUSE && m->wParam == VK_F8) { dbgGo("run"); return; }
+        if (DBGPAUSE && m->wParam == VK_F10) { dbgGo("over"); return; }
+        if (DBGPAUSE && m->wParam == VK_F11) { dbgGo(GetKeyState(VK_SHIFT) < 0 ? "out" : "into"); return; }
         if (m->wParam == VK_F7) { runJdhCmd(L"check", L"jdh check"); return; }
         if (ctrl && m->wParam == 'S') { saveAll(); tabsChanged(); return; }
         if (ctrl && m->wParam == 'O') { cmdOpen(); return; }

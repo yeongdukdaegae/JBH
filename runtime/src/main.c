@@ -334,7 +334,8 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--fullscreen")) RT_OPT.fullscreen = 1;
         else if (!strcmp(a, "--check")) RT_OPT.checkOnly = 1;
         else if (!strcmp(a, "--main") && i + 1 < argc) mainOpt = argv[++i];   /* 프로젝트 안의 다른 .jb 를 main 으로 (jdh run --main server.jb) */
-        else if (!strcmp(a, "--no-box")) noBox = 1;   /* jdh run · check: 오류는 콘솔에만 (메시지 상자 없이) */
+        else if (!strcmp(a, "--no-box")) noBox = 1;
+        else if (!strcmp(a, "--debug")) RT_OPT.debug = 1;   /* 디버거: 표준 입력으로 중단점 · 명령 · 표준 출력에 @@JBDBG 줄 */   /* jdh run · check: 오류는 콘솔에만 (메시지 상자 없이) */
         else if (!strcmp(a, "--mute")) RT_OPT.mute = 1;
         else if (!strcmp(a, "--log")) RT_OPT.sysLog = 1;
         else if (!strcmp(a, "--shot") && i + 1 < argc) RT_OPT.shot = argv[++i];

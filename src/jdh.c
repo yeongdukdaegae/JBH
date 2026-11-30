@@ -1372,6 +1372,7 @@ static const char *nonJbMain(const char *pd, const char *mainArg) {
     const char *m = mainArg ? mainArg : projField(pd, "main");
     return m && (endsWith(m, ".js") || endsWith(m, ".mjs") || endsWith(m, ".cjs") || endsWith(m, ".py")) ? m : NULL;
 }
+static int RUN_DEBUG;
 static int cmdRun(const char *projArg, const char *mainArg) {
     const char *pd = projDir(projArg);
     const char *nj = nonJbMain(pd, mainArg);
@@ -1400,7 +1401,7 @@ static int cmdRun(const char *projArg, const char *mainArg) {
     char *base = fmtdup("%s/build/jdh/run-base.exe", pd), *out = mainArg ? fmtdup("%s/%s-%s.exe", bd, projName(pd), tag) : fmtdup("%s/%s.exe", bd, projName(pd));
     cmdBuildExe(pd, out, 1, base);
     printf("▶ %s%s%s\n", out, mainArg ? "  · " : "", mainArg ? mainArg : "");
-    char *mopt = mainArg ? fmtdup(" --main \"%s\"", mainArg) : xdup("");
+    char *mopt = mainArg ? fmtdup(" --main \"%s\"%s", mainArg, RUN_DEBUG ? " --debug" : "") : xdup(RUN_DEBUG ? " --debug" : "");   /* --debug = 디버거 (JawBreaker Dev. 가 표준 입출력으로 다룸) */
 #ifdef _WIN32
     char *cmd = fmtdup("\"%s\" --no-box%s", out, mopt);   /* 오류는 이 창에만 (메시지 상자 없이) */
 #else
@@ -2635,7 +2636,7 @@ static void usage(void) {
          "  jdh build apk [프로젝트] [-o 파일] [--label 앱 이름] [--pkg com.example.game] [--version-code N] [--version-name 1.0]\n"
          "                [--orientation auto|landscape|portrait] [--icon 그림.png] [--lang ko] [--ram auto|MB]  Android 앱 (APK) 만들기\n"
          "  jdh apk-key [path | export <파일> | import <파일>]  APK 서명 키 (웹 판의 키 파일과 같은 꼴)\n"
-         "  jdh run [프로젝트] [--main 파일.jb]  main (또는 그 파일) 실행 (이 창에 print · 서버는 Ctrl+C 로 끝냄 · run.bat · server.bat 이 부름)\n"
+         "  jdh run [프로젝트] [--main 파일.jb] [--debug]  main (또는 그 파일) 실행 (이 창에 print · 서버는 Ctrl+C 로 끝냄 · run.bat · server.bat 이 부름 · --debug = 디버거)\n"
          "  jdh open                         JawBreaker Dev. 열기\n"
          "  jdh update [--yes] [--repair]    새 버전 확인 · 업데이트 (변경 목록으로 바뀐 파일만 받음 · --repair = 설치된 파일을 모두 검사해 깨진 것도 고침)");
 }
@@ -2671,7 +2672,7 @@ int main(int argc, char **argv) {
     }
     if (!strcmp(a, "run")) {
         const char *pj = NULL, *mf = NULL;
-        for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "--main")) { if (++i >= argc) die("--main 뒤에 .jb 파일이 필요합니다"); mf = argv[i]; } else if (argv[i][0] == '-') die("알 수 없는 옵션입니다: %s", argv[i]); else pj = argv[i]; }
+        for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "--main")) { if (++i >= argc) die("--main 뒤에 .jb 파일이 필요합니다"); mf = argv[i]; } else if (!strcmp(argv[i], "--debug")) RUN_DEBUG = 1; else if (argv[i][0] == '-') die("알 수 없는 옵션입니다: %s", argv[i]); else pj = argv[i]; }
         return cmdRun(pj, mf);
     }
     if (!strcmp(a, "check")) return cmdCheck(b, argc > 3 ? argv[3] : NULL);

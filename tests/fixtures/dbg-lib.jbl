@@ -1,0 +1,6 @@
+Lib id dg;
+Use jawbreaker call jaw;
+func twice(int x){
+    print("in " + x);
+    print("in2");
+}

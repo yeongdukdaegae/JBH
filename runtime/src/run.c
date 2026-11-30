@@ -594,6 +594,71 @@ static void slice(void) {
     if (perf_now() - C.sliceT > 4) gil_yield();
 }
 int rt_frozen_env(Tk *tk, Env *env);
+/* ---- 디버거 (--debug · JawBreaker Dev.) — 웹 판의 makeDbg 와 같은 규칙
+ *   표준 입력: 시작 전에 "bp <파일> <줄>" … 다음 "go" · 멈춘 뒤 "run" · "over" · "into" · "out" · "stop" · 언제든 "bp" · "unbp" · "clear"
+ *   표준 출력: "@@JBDBG pause <파일>\t<줄>" · "@@JBDBG var <이름>\t<형식>\t<값>" (안쪽 환경부터 · 300자) · "@@JBDBG wait" (명령을 기다림)
+ *   멈춘 동안은 GIL 을 놓음 (다른 run · 화면은 계속) · 값을 돌려주는 함수 안 (C.sync) 에서는 멈추지 않음 */
+typedef struct { const char *file; int line; } Bp;
+static Bp *BPS_; static int NBPS_; static int DBG_MODE; static Dc *DBG_DC; static int DBG_DEPTH; static pthread_mutex_t DBG_MU = PTHREAD_MUTEX_INITIALIZER;
+static int dbgReadLine(char *b, int n) { if (!fgets(b, n, stdin)) return 0; size_t L = strlen(b); while (L && (b[L - 1] == '\n' || b[L - 1] == '\r')) b[--L] = 0; return 1; }
+static void dbgBp(const char *ln, int on) {   /* "bp 파일 줄" — 파일은 프로젝트 기준 (공백 없음 · \ 도 /) */
+    char f[512]; int line = 0; if (sscanf(ln, "%511s %d", f, &line) != 2) return;
+    for (char *q = f; *q; q++) if (*q == '\\') *q = '/';
+    const char *in = jb_in(f);
+    for (int i = 0; i < NBPS_; i++) if (BPS_[i].file == in && BPS_[i].line == line) { if (!on) BPS_[i] = BPS_[--NBPS_]; return; }
+    if (on) { BPS_ = jb_realloc(BPS_, sizeof(Bp) * (NBPS_ + 1)); BPS_[NBPS_].file = in; BPS_[NBPS_].line = line; NBPS_++; }
+}
+static int dbgCmd(const char *ln) {   /* 0 = 계속 기다림 · 1 = 이어 감 */
+    if (!strncmp(ln, "bp ", 3)) { dbgBp(ln + 3, 1); return 0; }
+    if (!strncmp(ln, "unbp ", 5)) { dbgBp(ln + 5, 0); return 0; }
+    if (!strcmp(ln, "clear")) { NBPS_ = 0; return 0; }
+    if (!strcmp(ln, "go") || !strcmp(ln, "run")) { DBG_MODE = 0; return 1; }
+    if (!strcmp(ln, "into")) { DBG_MODE = 1; return 1; }
+    if (!strcmp(ln, "over")) { DBG_MODE = 2; return 1; }
+    if (!strcmp(ln, "out")) { DBG_MODE = 3; return 1; }
+    if (!strcmp(ln, "stop")) { fflush(stdout); _exit(0); }
+    return 0;
+}
+void rt_debug_start(void) {   /* 시작 전: 중단점을 받고 "go" 까지 */
+    if (!RT_OPT.debug) return;
+    printf("@@JBDBG ready\n"); fflush(stdout);
+    char b[1024]; while (dbgReadLine(b, sizeof b)) if (dbgCmd(b)) break;
+}
+static Dc *dcFind(Env *env) { for (Env *e = env; e; e = e->p) if (e->dc) return e->dc; return NULL; }
+static int dbgHit(Node *st, Env *env) {
+    if (!st->line || !st->file) return 0;
+    for (int i = 0; i < NBPS_; i++) if (BPS_[i].line == st->line && !strcmp(BPS_[i].file, st->file)) return 1;
+    if (!DBG_MODE) return 0;
+    Dc *dc = dcFind(env); int n = dc ? dc->n : 0;
+    if (DBG_MODE == 1) return 1;
+    if (DBG_MODE == 2) return dc == DBG_DC && n <= DBG_DEPTH;
+    return dc == DBG_DC && n < DBG_DEPTH;
+}
+static void dbgPause(Node *st, Env *env) {
+    /* 1) GIL 을 잡은 채로 알릴 글을 모두 만듦 (변수) 2) GIL 을 놓고 디버그 잠금 (여러 run 이 같이 멈추면 차례로 — GIL 과 잠금이 엇갈려 굳지 않게) 3) 명령을 기다림 */
+    size_t cap = 4096, len = 0; char *out = jb_alloc(cap); out[0] = 0;
+    #define PUT(...) do { int k_ = snprintf(NULL, 0, __VA_ARGS__); if (len + k_ + 1 > cap) { cap = (len + k_ + 1) * 2; out = jb_realloc(out, cap); } snprintf(out + len, cap - len, __VA_ARGS__); len += k_; } while (0)
+    PUT("@@JBDBG pause %s\t%d\n", st->file, st->line);
+    const char *seen[512]; int ns = 0;
+    for (Env *e = env; e; e = e->p) for (int i = e->n - 1; i >= 0; i--) {
+        Slot *sl = e->s[i]; int dup = 0; for (int k = 0; k < ns; k++) if (seen[k] == sl->name) dup = 1;
+        if (dup || ns >= 512) continue; seen[ns++] = sl->name;
+        char *t = fmt_any(sl->v); size_t L = strlen(t); for (size_t q = 0; q < L; q++) if (t[q] == '\n' || t[q] == '\r' || t[q] == '\t') t[q] = ' ';
+        PUT("@@JBDBG var %s\t%s\t%.300s%s\n", sl->name, ty_name(sl->ty), t, L > 300 ? "…" : ""); free(t);
+    }
+    PUT("@@JBDBG wait\n");
+    #undef PUT
+    Dc *dc = dcFind(env);
+    gil_unlock();
+    pthread_mutex_lock(&DBG_MU);
+    fputs(out, stdout); fflush(stdout); free(out);
+    char b[1024]; int go = 0;
+    while (!go && dbgReadLine(b, sizeof b)) go = dbgCmd(b);
+    DBG_DC = dc; DBG_DEPTH = dc ? dc->n : 0;
+    printf("@@JBDBG resume\n"); fflush(stdout);
+    pthread_mutex_unlock(&DBG_MU);
+    gil_lock();
+}
 int seq(NodeList *l, int i, Env *env) {
     for (; i < l->n; i++) {
         if (env->tk && env->tk->dead) return S_DEAD;
@@ -602,6 +667,7 @@ int seq(NodeList *l, int i, Env *env) {
             if (env->tk->dead) return S_DEAD;
         }
         if (C.sync == 0 && env_self(env)) { int g = gfx_seq_gate(env); if (g != S_OK) return g; }
+        if (RT_OPT.debug && C.sync == 0 && dbgHit(l->v[i], env)) dbgPause(l->v[i], env);   /* 디버거 (--debug 일 때만) */
         int r = exec(l->v[i], env);
         if (r == S_GOTO) {
             int g = -1; for (int q = 0; q < l->n; q++) if (l->v[q]->line == C.gotoLine && l->v[q]->file == C.gotoFile) { g = q; break; }
@@ -1215,6 +1281,7 @@ int jaw_call(Node *c, Env *env) {
 /* ---------- 시작 ---------- */
 static void mainTask(void *ud) { (void)ud; rt_run_task_here(P.main); }
 void jb_run(void) {
+    rt_debug_start();
     { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; }
     srand((unsigned)time(NULL));
     gil_lock();

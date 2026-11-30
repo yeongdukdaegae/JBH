@@ -358,7 +358,7 @@ jobs:
           $expect = @('inner x=2', 'inner x2=12', 'outer x=1', 'k=1', 'k=11', 'k=21', 'x after loop=5 i=4', 'n=3', 'fact=3628800 sh=107 sh1=3', 'rep=ababab', 'l=[1, 4, 9, 16] avg=7.5', 'g=7', 's=ab32.55', 'wrap=-2147483648', 'div=3', 'fdiv=3', 'b=1', 'neg=-7', 'f3=1', 'c=[1, "xy", [2, 3]]', 'm=[1, 2 | 10, 4]', 'cmp 1 1 1 2 -2', 't=xxxx', 'acc=10')
           $bad = 0; foreach ($e in $expect) { if ($out -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
           if ($bad) { exit 1 }
-      - name: 문자열 · JSON 함수 · 오류 처리 (deBug) · 저장 (Store) · 서버 타이머 시험 (joinStr · toJson · fromJson · urlEncode · urlDecode · base64 · fromBase64 · sha256Str · randomToken — 웹 시험과 같은 줄)
+      - name: 문자열 · JSON 함수 · 오류 처리 (deBug) · 디버거 (--debug) · 저장 (Store) · 서버 타이머 시험 (joinStr · toJson · fromJson · urlEncode · urlDecode · base64 · fromBase64 · sha256Str · randomToken — 웹 시험과 같은 줄)
         shell: pwsh
         run: |
           $env:JDH_HOME = ''
@@ -373,6 +373,12 @@ jobs:
           Copy-Item tests\fixtures\debug-main.jb DebugGame\main.jb -Force; foreach ($n in @('debug-bad.jb', 'debug-idx.jb', 'debug-loop.jb')) { Copy-Item "tests\fixtures\$n" "DebugGame\$n" -Force }
           $do = cmd /c "dist\bin\jdh.exe run DebugGame < NUL 2>&1"; $do
           foreach ($e in @('bad on=1 line=4 file=debug-bad.jb msg=일부러 낸 오류 running=0', 'idx on=1 line=5', 'loop running=1 on=0', 'after term running=0 on=0 msg=[]', 'main still alive')) { if ($do -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
+          # 디버거 (jdh run --debug): 표준 입력으로 중단점 · 명령 → 멈춘 자리 · 변수 (웹 판 디버거와 같은 차례 — 중단점 → 다음 줄 → 들어가기 → 나가기 → 계속)
+          dist\bin\jdh.exe new project DbgGame; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\dbg-main.jb DbgGame\main.jb -Force; Copy-Item tests\fixtures\dbg-lib.jbl DbgGame\lib\dg.jbl -Force
+          $dg = "bp main.jb 5`ngo`nover`ninto`nout`nrun`n" | & dist\bin\jdh.exe run DbgGame --debug 2>&1; $dg
+          $want = @("@@JBDBG pause main.jb`t5", "@@JBDBG var a`tint`t1", "@@JBDBG pause main.jb`t6", "@@JBDBG var a`tint`t11", "@@JBDBG pause lib/dg.jbl`t4", "@@JBDBG var x`tint`t3", "@@JBDBG pause main.jb`t7", 'a=11')
+          $pos = -1; foreach ($e in $want) { $k = [Array]::IndexOf([string[]]$dg, $e); if ($k -le $pos) { Write-Host "✖ 디버거 줄이 없거나 차례가 다름: $e"; $bad++ } else { $pos = $k } }
           # 저장 (Store): 웹 시험과 같은 줄 · 다음 실행이 data/*.json 에서 읽음
           dist\bin\jdh.exe new project StoreGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\store-main.jb StoreGame\main.jb -Force

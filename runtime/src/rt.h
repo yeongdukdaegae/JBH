@@ -5,7 +5,7 @@
 #include <pthread.h>
 
 /* ---------- 옵션 ---------- */
-typedef struct { int winW, winH, fullscreen, checkOnly, mute, sysLog; const char *shot; double shotAt; const char *keys; int box; } RtOpt;
+typedef struct { int winW, winH, fullscreen, checkOnly, mute, sysLog; const char *shot; double shotAt; const char *keys; int box, debug; } RtOpt;   /* debug = --debug (JawBreaker Dev. 의 디버거 · run.c 의 dbgCheck) */
 extern RtOpt RT_OPT;
 void rt_show_error(const char *file, int line, const char *msg);
 void rt_sys(const char *fmt, ...);   /* 시스템 메시지 (--log 일 때만) */
