@@ -1597,6 +1597,11 @@ static int gfxCallInner(Node *c, Env *env) {
         redraw(); return S_OK;
     }
     if (IS("enableScreenScale") || IS("disableScreenScale")) { rd_screen_scale(IS("enableScreenScale")); return S_OK; }
+    if (IS("setResol")) {   /* dis.setResol(짧은 쪽) — 0 = 화면에 맞춤 (기본) · 웹과 같은 문구 */
+        double v = evn(c->args.v[0], env); int n = (int)v;
+        if (!(n == 0 || (n >= 16 && n <= 100000))) RT(c->args.v[0], "setResol 의 값은 0 (화면에 맞춤) 이나 16 ~ 100000 입니다 (받은 값: %d)", n);
+        rd_set_resol(n); redraw(); return S_OK;
+    }
     if (IS("setParent")) {
         char *a = strArg(c->relChild, env), *b = strArg(c->relParent, env);
         Obj *ch = objOf(rid(a), c->relChild), *pa = objOf(rid(b), c->relParent); free(a); free(b);

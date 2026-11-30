@@ -136,6 +136,7 @@ DisPlayer	setTextNudge	func	("id", "anchor")	setTextNudge("$0", "left");	DisPlay
 DisPlayer	setObjNudge	func	("id", "anchor")	setObjNudge("$0", "left");	DisPlayer · object position anchor (pivot) · with "left" the left end stays put when the size changes (HP bars …)
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · show the [screenX, screenY] corner label (default)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · hide the [screenX, screenY] corner label
+DisPlayer	setResol	func	(int 짧은 쪽)	setResol($0);	DisPlayer · resolution — the short side of the screen becomes that many units · 0 = fit the screen (default)
 DisPlayer	setParent	func	() ("child") as ("parent")	setParent() ("$0") as ("");	DisPlayer · the child moves with its parent (and can still move on its own)
 DisPlayer	setLink	func	("id1", "id2")	setLink("$0", "");	DisPlayer · tie two objects — whichever moves, both move ("" = untie)
 DisPlayer	removeObj	func	("id")	removeObj("$0");	DisPlayer · delete an object (its children stay)
@@ -157,8 +158,8 @@ DisPlayer	setGlow	func	("id", color, strength)	setGlow($0);	DisPlayer · glow �
 DisPlayer	rotateObj	func	("id", angle, ms)	rotateObj("$0", 90, 500);	DisPlayer · rotate by angle (degrees) more from the current angle — counterclockwise + · over ms (0 = at once)
 DisPlayer	setRenderLimit	func	(int radius)	setRenderLimit($0);	DisPlayer · draw only within this radius (screen px) of the main camera · 0 = no limit
 DisPlayer	setTilemap	func	([x, y], "타일맵")	setTilemap($0);	DisPlayer · Place a tilemap (.tl) — the map's [0, 0] point (⌖) goes to [x, y] · colliders automatic (needs colliders)
-DisPlayer	displayX	var	int	displayX	DisPlayer · display width (screen units · the short side = 720)
-DisPlayer	displayY	var	int	displayY	DisPlayer · display height (screen units · the short side = 720)
+DisPlayer	displayX	var	int	displayX	DisPlayer · display width (screen units)
+DisPlayer	displayY	var	int	displayY	DisPlayer · display height (screen units)
 DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 1 in landscape (width ≥ height) · 0 in portrait
 colliders	setVelocity	func	("id", [x, y])	setVelocity("$0", [0, 0]);	colliders · velocity vector (px/s, up is +) · [0, 0] stops
 colliders	setVelocityX	func	("id", 속도)	setVelocityX("$0", 0);	colliders · horizontal velocity only (vertical stays)

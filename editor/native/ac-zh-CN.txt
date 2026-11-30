@@ -136,6 +136,7 @@ DisPlayer	setTextNudge	func	("id", "锚点")	setTextNudge("$0", "left");	DisPlay
 DisPlayer	setObjNudge	func	("id", "锚点")	setObjNudge("$0", "left");	DisPlayer · 对象位置的锚点 (轴心) · 设为 "left" 时改变大小也固定左端 (血条等)
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · 显示角落的 [screenX, screenY] (默认)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · 隐藏角落的 [screenX, screenY]
+DisPlayer	setResol	func	(int 짧은 쪽)	setResol($0);	DisPlayer · 分辨率 — 把屏幕短边设为该单位数 · 0 = 适应屏幕 (默认)
 DisPlayer	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	DisPlayer · 父对象移动时子对象一起移动 (子对象也可以单独移动)
 DisPlayer	setLink	func	("id1", "id2")	setLink("$0", "");	DisPlayer · 把两个对象绑在一起 — 任意一个移动时都一起移动 ("" = 解除)
 DisPlayer	removeObj	func	("id")	removeObj("$0");	DisPlayer · 删除对象 (子对象保留)
@@ -157,8 +158,8 @@ DisPlayer	setGlow	func	("id", 颜色, 强度)	setGlow($0);	DisPlayer · 光晕 �
 DisPlayer	rotateObj	func	("id", 角度, ms)	rotateObj("$0", 90, 500);	DisPlayer · 在当前角度基础上再旋转指定角度 (度) — 逆时针为 + · 用 ms 毫秒逐渐旋转 (0 = 立即)
 DisPlayer	setRenderLimit	func	(int 半径)	setRenderLimit($0);	DisPlayer · 只绘制主摄像机中心半径 (屏幕像素) 以内的内容 · 0 = 无限制
 DisPlayer	setTilemap	func	([x, y], "타일맵")	setTilemap($0);	DisPlayer · 铺设瓦片地图 (.tl) — 地图的 [0, 0] 点 (⌖) 放在 [x, y] · 碰撞体自动生成 (需要 colliders)
-DisPlayer	displayX	var	int	displayX	DisPlayer · 显示画面宽度 (屏幕单位 · 短边 = 720)
-DisPlayer	displayY	var	int	displayY	DisPlayer · 显示画面高度 (屏幕单位 · 短边 = 720)
+DisPlayer	displayX	var	int	displayX	DisPlayer · 显示画面宽度 (屏幕单位)
+DisPlayer	displayY	var	int	displayY	DisPlayer · 显示画面高度 (屏幕单位)
 DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 横屏 (宽 ≥ 高) 时为 1 · 竖屏时为 0
 colliders	setVelocity	func	("id", [x, y])	setVelocity("$0", [0, 0]);	colliders · 速度向量 (px/秒，向上为 +) · [0, 0] 则停止
 colliders	setVelocityX	func	("id", 속도)	setVelocityX("$0", 0);	colliders · 仅水平速度 (垂直不变)

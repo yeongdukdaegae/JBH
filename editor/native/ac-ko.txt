@@ -136,6 +136,7 @@ DisPlayer	setTextNudge	func	("id", "기준점")	setTextNudge("$0", "left");	DisP
 DisPlayer	setObjNudge	func	("id", "기준점")	setObjNudge("$0", "left");	DisPlayer · 오브젝트 위치 기준점(피벗) · "left" 면 크기를 바꿔도 왼쪽 끝 고정 (체력바 등)
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · 구석의 [screenX, screenY] 표시 켜기 (기본)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · 구석의 [screenX, screenY] 표시 끄기
+DisPlayer	setResol	func	(int 짧은 쪽)	setResol($0);	DisPlayer · 해상도 — 화면의 짧은 쪽을 그 단위 수로 · 0 = 화면에 맞춤 (기본)
 DisPlayer	setParent	func	() ("자식") as ("부모")	setParent() ("$0") as ("");	DisPlayer · 부모가 움직이면 자식도 같이 움직임 (자식은 따로도 움직임)
 DisPlayer	setLink	func	("id1", "id2")	setLink("$0", "");	DisPlayer · 두 오브젝트를 묶음 — 어느 쪽이 움직여도 같이 움직임 ("" = 풀기)
 DisPlayer	removeObj	func	("id")	removeObj("$0");	DisPlayer · 오브젝트 지우기 (자식은 남음)
@@ -157,8 +158,8 @@ DisPlayer	setGlow	func	("id", 색, 세기)	setGlow($0);	DisPlayer · 빛 번짐 
 DisPlayer	rotateObj	func	("id", 각도, ms)	rotateObj("$0", 90, 500);	DisPlayer · 지금 각도에서 각도(도)만큼 더 돌림 — 시계 반대 방향 + · ms 동안 서서히 (0 = 바로)
 DisPlayer	setRenderLimit	func	(int 반지름)	setRenderLimit($0);	DisPlayer · 메인 카메라 가운데에서 반지름(화면 픽셀) 안만 그림 · 0 = 제한 없음
 DisPlayer	setTilemap	func	([x, y], "타일맵")	setTilemap($0);	DisPlayer · 타일맵(.tl) 깔기 — 맵의 [0, 0] 지점(⌖)을 [x, y] 에 · 콜라이더 자동 (colliders 필요)
-DisPlayer	displayX	var	int	displayX	DisPlayer · 디스플레이 가로 크기 (화면 단위 · 짧은 쪽 = 720)
-DisPlayer	displayY	var	int	displayY	DisPlayer · 디스플레이 세로 크기 (화면 단위 · 짧은 쪽 = 720)
+DisPlayer	displayX	var	int	displayX	DisPlayer · 디스플레이 가로 크기 (화면 단위)
+DisPlayer	displayY	var	int	displayY	DisPlayer · 디스플레이 세로 크기 (화면 단위)
 DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 가로 모드(가로 ≥ 세로)면 1 · 세로 모드면 0
 colliders	setVelocity	func	("id", [x, y])	setVelocity("$0", [0, 0]);	colliders · 속도 벡터 (px/초, 위쪽 +) · [0, 0] 이면 멈춤
 colliders	setVelocityX	func	("id", 속도)	setVelocityX("$0", 0);	colliders · 가로 속도만 (세로는 그대로)

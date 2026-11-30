@@ -1,3 +1,10 @@
+0.9.1
+바뀜
+· 화면 단위가 화면 크기 그대로 (1 단위 = 화면의 1 픽셀 · 모니터 배율 반영) — 예전에는 늘 짧은 쪽이 720
+추가
+· dis.setResol(짧은 쪽); — 해상도를 정함 (예: dis.setResol(720); = 예전과 같음 · 0 = 화면에 맞춤)
+· Lite 에서는 온라인 기능 (Zerver · 서버 프로젝트) 을 뺌 — JawBreaker Dev. 에서만
+
 0.9.0a
 추가
 · 새 파일을 만들 때 유형을 고름 (JawBreaker · 라이브러리 · C · C++ · 헤더 · C# · JavaScript · TypeScript · Python · JSON · 텍스트 · Markdown · 배치 파일) — 두 에디터

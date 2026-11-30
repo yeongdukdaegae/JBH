@@ -164,7 +164,8 @@ int gfx_dis_on(void);
 int rd_open(void);
 int rd_is_open(void);
 void rd_set_bg(const char *hex);
-void rd_size(double *w, double *h);        /* 화면 단위 (짧은 쪽 720) */
+void rd_size(double *w, double *h);        /* 화면 단위 (기본 = 논리 픽셀 · dis.setResol 이면 짧은 쪽 n) */
+void rd_set_resol(int n);                  /* dis.setResol (0 = 화면에 맞춤) */
 double rd_measure(const char *t, double size);
 int rd_set_font(const char *path);
 Img *rd_image(const char *path, int *w, int *h, int *failed);

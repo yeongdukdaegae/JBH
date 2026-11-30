@@ -136,6 +136,7 @@ DisPlayer	setTextNudge	func	("id", "基準点")	setTextNudge("$0", "left");	DisP
 DisPlayer	setObjNudge	func	("id", "基準点")	setObjNudge("$0", "left");	DisPlayer · オブジェクト位置の基準点 (ピボット) · "left" ならサイズを変えても左端が固定 (HP バーなど)
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · 隅の [screenX, screenY] 表示をオン (デフォルト)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · 隅の [screenX, screenY] 表示をオフ
+DisPlayer	setResol	func	(int 짧은 쪽)	setResol($0);	DisPlayer · 解像度 — 画面の短い辺をその単位数に · 0 = 画面に合わせる (既定)
 DisPlayer	setParent	func	() ("子") as ("親")	setParent() ("$0") as ("");	DisPlayer · 親が動くと子も一緒に動く (子は単独でも動ける)
 DisPlayer	setLink	func	("id1", "id2")	setLink("$0", "");	DisPlayer · 2 つのオブジェクトを結ぶ — どちらが動いても一緒に動く ("" = 解除)
 DisPlayer	removeObj	func	("id")	removeObj("$0");	DisPlayer · オブジェクトを削除 (子は残る)
@@ -157,8 +158,8 @@ DisPlayer	setGlow	func	("id", 色, 強さ)	setGlow($0);	DisPlayer · 光のに�
 DisPlayer	rotateObj	func	("id", 角度, ms)	rotateObj("$0", 90, 500);	DisPlayer · 現在の角度からさらに角度 (度) だけ回す — 反時計回りが + · ms かけて徐々に (0 = すぐに)
 DisPlayer	setRenderLimit	func	(int 半径)	setRenderLimit($0);	DisPlayer · メインカメラの中心から半径 (画面ピクセル) の内側だけ描画 · 0 = 制限なし
 DisPlayer	setTilemap	func	([x, y], "타일맵")	setTilemap($0);	DisPlayer · タイルマップ (.tl) を配置 — マップの [0, 0] 地点 (⌖) を [x, y] に · コライダーは自動 (colliders が必要)
-DisPlayer	displayX	var	int	displayX	DisPlayer · ディスプレイの幅 (画面単位 · 短い辺 = 720)
-DisPlayer	displayY	var	int	displayY	DisPlayer · ディスプレイの高さ (画面単位 · 短い辺 = 720)
+DisPlayer	displayX	var	int	displayX	DisPlayer · ディスプレイの幅 (画面単位)
+DisPlayer	displayY	var	int	displayY	DisPlayer · ディスプレイの高さ (画面単位)
 DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 横向き (幅 ≥ 高さ) なら 1 · 縦向きなら 0
 colliders	setVelocity	func	("id", [x, y])	setVelocity("$0", [0, 0]);	colliders · 速度ベクトル (px/秒、上が +) · [0, 0] なら停止
 colliders	setVelocityX	func	("id", 속도)	setVelocityX("$0", 0);	colliders · 横の速度だけ (縦はそのまま)

@@ -1,0 +1,18 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// 해상도 (0.9.1): 기본 = 화면 크기 그대로 · dis.setResol(n) = 짧은 쪽 n 단위 · 0 = 다시 화면에 맞춤 — 웹 · EXE 같은 줄
+run{
+    dis.setDisplay();
+    jaw.wait(100);
+    var int call fx = dis.displayX;
+    var int call fy = dis.displayY;
+    dis.setResol(360);
+    var int call s = dis.displayY;
+    if [dis.displayX < s]{ s = dis.displayX; }
+    print("resol short=" + s);
+    dis.setResol(0);
+    var int call same = 0;
+    if [dis.displayX == fx && dis.displayY == fy]{ same = 1; }
+    print("resol back=" + same);
+    jaw.terminate();
+}

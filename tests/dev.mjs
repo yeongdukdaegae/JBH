@@ -330,6 +330,11 @@ for(const [body,want] of [['jaw.deBug("debug-bad.jb");','save as ("id") 로 이�
   ok(L.some(x=>x.includes(want)),'deBug error: '+want);
 }
 await pg.evaluate(()=>{for(const n of ['debug-bad.jb','debug-idx.jb','debug-loop.jb'])delete files[n];});
+// 해상도 (0.9.1 · dis.setResol): 기본 = 화면 크기 · setResol(360) = 짧은 쪽 360 · 0 = 원래대로 — EXE (CI) 와 같은 줄
+{L=await run(fs.readFileSync(ROOT+'/tests/fixtures/resol-main.jb','utf8'),900);
+ ok(L.includes('resol short=360')&&L.includes('resol back=1'),'dis.setResol: '+L.filter(x=>x.startsWith('resol')).join(' | '));
+ L=await run('Use jawbreaker call jaw;\nUse DisPlayer call dis;\nrun{\n    dis.setResol(5);\n}\n',300);ok(L.some(x=>x.includes('setResol 의 값은 0')),'dis.setResol range error');
+ await run('Use jawbreaker call jaw;\nrun{\n    print("resol done");\n}\n',300);}
 // 새 파일의 유형 (#extype): 확장자 없이 쓰면 고른 유형 · 유형을 바꾸면 쓴 확장자도 바뀜
 {await pg.evaluate(()=>{openExplorer('newfile');});await pg.waitForTimeout(200);
  const n=await pg.evaluate(()=>document.querySelectorAll('#extype option').length);

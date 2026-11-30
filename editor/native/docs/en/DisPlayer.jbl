@@ -12,6 +12,7 @@
 //                                · a small [screenX, screenY] (screen size) sits in the bottom-left corner
 //   dis.disableScreenScale();    hide the [screenX, screenY] label
 //   dis.enableScreenScale();     show it again (on by default)
+//   dis.setResol(720);          resolution — the short side of the screen becomes that many units (the long side follows the ratio · positions · sizes · mouse · displayX/Y) · 0 = fit the screen (default) · 16 ~ 100000
 //   dis.setDisplayColor("#hex"); set the display color as a hex code ("#000", "#1e90ff")
 //   dis.setFont("path.ttf");     change the font of text objects (dis.setText) — all text uses it (.ttf only)
 //                                · add the font with ☰ Open or drag and drop (tap it in the file list to preview)
@@ -193,7 +194,7 @@
 //   dis.idWidthmode              bit — 1 in landscape (width ≥ height), 0 in portrait (changes when the screen turns)
 //
 // ── Screen units (the same size on any device) ──
-//   the short side of the screen is always 720 — portrait: width 720 · landscape: height 720 (the long side follows the screen's ratio)
+//   screen units: by default the screen's own size (1 unit = 1 screen pixel · follows the monitor scale) — with dis.setResol(n); the short side is n units (the long side follows the screen's ratio · always 720 up to 0.9.0)
 //   · positions · sizes · font sizes · speeds · the mouse (can.MouseX/Y) · displayX/Y · setRenderLimit all use these units
 //   · e.g. a portrait phone 390 × 844 px → 720 × 1558 · a landscape 1280 × 720 window → 1280 × 720 · the corner [screenX, screenY] too
 //   · the short side's edges are always ±360 — [0, 300] is near the top on every device (portrait has more room up and down)

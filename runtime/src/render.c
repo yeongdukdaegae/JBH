@@ -1,5 +1,5 @@
 /* 화면 (SDL2) — 편집기 disUI 의 paint · textImg · texDraw · glowO 와 같은 모양으로 그림 · 입력 (키 · 마우스 · 터치)
- *   좌표: 화면 가운데 (0, 0) · 위쪽 + · 짧은 쪽이 720 단위
+ *   좌표: 화면 가운데 (0, 0) · 위쪽 + · 1 단위 = 화면의 논리 픽셀 (dis.setResol(n) 이면 짧은 쪽이 n 단위)
  */
 #define _GNU_SOURCE
 #include "rt.h"
@@ -316,7 +316,18 @@ static void reallyOpen(void) {
 int rd_is_open(void) { return opened; }
 void rd_set_bg(const char *hex) { snprintf(bgNow, sizeof bgNow, "%s", hex); }
 static void pixSize(int *w, int *h) { if (ren) SDL_GetRendererOutputSize(ren, w, h); else { *w = RT_OPT.winW; *h = RT_OPT.winH; } }
-static double unitPx(void) { int w, h; pixSize(&w, &h); double m = w < h ? w : h; return m > 0 ? m / 720 : 1; }
+/* 화면 단위 (0.9.1): 기본 = 화면의 논리 픽셀 (모니터 배율 반영 — 웹의 CSS px 와 같은 크기) · dis.setResol(n) = 짧은 쪽이 n 단위 (그 전에는 늘 720) */
+static int resol;
+void rd_set_resol(int n) { resol = n; }
+static double dpiScale(void) {
+    static double s = 0; static Uint32 at = 0; Uint32 now = SDL_GetTicks();
+    if (s > 0 && now - at < 1000) return s;   /* 1초마다 다시 잼 (창을 다른 배율의 모니터로 옮길 때) */
+    at = now; s = 1; float d = 0;
+    if (win && SDL_GetDisplayDPI(SDL_GetWindowDisplayIndex(win), &d, NULL, NULL) == 0 && d > 24) s = d / 96.0;
+    { int ow, oh, lw, lh; if (ren && win) { SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_GetWindowSize(win, &lw, &lh); if (lw > 0 && ow > lw) s = (double)ow / lw; } }   /* 창 크기와 그리는 크기가 다르면 (고해상도 창) 그 비율 */
+    return s;
+}
+static double unitPx(void) { int w, h; pixSize(&w, &h); double m = w < h ? w : h; if (resol > 0) return m > 0 ? m / resol : 1; return dpiScale(); }
 void rd_size(double *w, double *h) {
     if (opened) { int pw, ph; pixSize(&pw, &ph); double u = unitPx(); lastSize[0] = floor(pw / u + 0.5); lastSize[1] = floor(ph / u + 0.5); }
     *w = lastSize[0]; *h = lastSize[1];
