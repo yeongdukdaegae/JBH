@@ -1,58 +1,60 @@
-# JDH (JawBreaker Development Helper) 0.7.0 — 소스
+# JDH (JawBreaker Development Helper) — Source
 
-| 경로 | 내용 |
+**English** · [한국어](README.ko.md)
+
+| Path | Contents |
 |---|---|
-| `src/jdh.c` | `jdh` 명령 (라이브러리 틀 · 검사 · 굽기 · 적용) |
-| `sdk/jdh.h` | 라이브러리가 포함하는 헤더 (C 로 한 번만 작성) |
-| `src/jbdev.c` | JawBreaker Dev. 를 전용 창으로 여는 프로그램 |
-| `editor/src/jb.html` · `editor/build.py` | 에디터 소스 (Lite · Dev. 공통) 와 두 벌을 만드는 스크립트 |
-| `editor/jbdev.html` | JawBreaker Dev. 에디터 (빌드 결과 · 창 안에 뜨는 내용) |
-| `runtime/` | C 실행기 소스 (`jdh build exe` 가 라이브러리와 함께 컴파일) |
-| `tests/` | 에디터 시험과 시험용 라이브러리 |
-| `build-win.bat` | Windows 빌드 (llvm-mingw 필요) |
-| `installer/jdh.iss` | 설치 프로그램 (Inno Setup 6) |
-| `.github/workflows/build.yml` | GitHub 에서 자동 빌드 |
+| `src/jdh.c` | The `jdh` command (library templates · checking · building · adding) |
+| `sdk/jdh.h` | The header that libraries include (write it once, in C) |
+| `src/jbdev.c` | JawBreaker Dev. — the native Windows editor |
+| `editor/src/jb.html` · `editor/build.py` | Editor source (shared by Lite and Dev.) and the script that builds both versions |
+| `editor/jbdev.html` | JawBreaker Dev. web editor (build output · also the template for exported HTML games) |
+| `runtime/` | C runtime source (`jdh build exe` compiles it together with your libraries) |
+| `tests/` | Editor tests and test libraries |
+| `build-win.bat` | Windows build (needs llvm-mingw) |
+| `installer/jdh.iss` | Installer (Inno Setup 6) |
+| `.github/workflows/build.yml` | Automatic build on GitHub |
 
-## 빌드 방법 1 — GitHub 에 맡기기 (PC 없이)
+## Build option 1 — let GitHub do it (no PC needed)
 
-1. GitHub 에 새 저장소를 만들고 이 폴더의 내용을 그대로 올립니다.
-2. 저장소의 **Actions** 탭 → **JDH build** → **Run workflow**.
-3. 끝나면 그 실행 화면 아래 **Artifacts** 에서 `JDH-Setup` 을 받습니다. 안에 `JDH-Setup-0.7.0.exe` 가 있습니다.
+1. Create a new repository on GitHub and upload the contents of this folder as they are.
+2. In the repository, open the **Actions** tab → **JDH build** → **Run workflow**.
+3. When it finishes, download `JDH-Setup` from **Artifacts** at the bottom of that run. It contains `JDH-Setup-<version>.exe`.
 
-## 빌드 방법 2 — Windows PC 에서 직접
+## Build option 2 — directly on a Windows PC
 
-1. llvm-mingw 를 받습니다: https://github.com/mstorsjo/llvm-mingw/releases 에서 이름이 `ucrt-x86_64.zip` 으로 끝나는 파일. 풀어서 이 폴더 안에 `llvm-mingw` 라는 이름으로 둡니다.
-2. `build-win.bat` 를 실행합니다. `dist\` 에 `jdh.exe` · `jbdev.exe` · `jbdev.html` 이 나옵니다.
-3. Inno Setup 6 (https://jrsoftware.org/isdl.php) 을 설치하고 `installer\jdh.iss` 를 열어 Compile 을 누릅니다. `installer\out\JDH-Setup-0.7.0.exe` 가 나옵니다.
+1. Download llvm-mingw: from https://github.com/mstorsjo/llvm-mingw/releases take the file whose name ends in `ucrt-x86_64.zip`. Unpack it into this folder under the name `llvm-mingw`.
+2. Run `build-win.bat`. You get `jdh.exe` · `jbdev.exe` · `jbdev.html` in `dist\`.
+3. Install Inno Setup 6 (https://jrsoftware.org/isdl.php), open `installer\jdh.iss` and press Compile. You get `installer\out\JDH-Setup-<version>.exe`.
 
-## 새 버전 게시 · 업데이트
+## Publishing a new version · updates
 
-- 버전 태그 (`v0.6.0` 꼴 · `src/jdh.c` 의 `JDH_VERSION` 과 같아야 함) 를 올리면 GitHub 가 빌드 · 시험한 뒤 릴리스로 게시합니다 (설치 파일 · 업데이트 파일).
-- 설치된 JDH 는 JawBreaker Dev. 를 열 때 새 버전을 확인해 "업데이트하시겠습니까?" 를 묻습니다. 명령 창에서는 `jdh update`.
-- 업데이트는 설치된 파일을 하나씩 검사 (SHA-256) 해 바뀐 파일만 받고, 받은 것을 다시 검사한 뒤 바꿉니다. 같은 버전에서 돌리면 깨진 설치를 고칩니다.
-- 확인을 끄려면 환경 변수 `JDH_NO_UPDATE=1`.
+- Push a version tag (like `v0.6.0` · it must match `JDH_VERSION` in `win/version.h`) and GitHub builds, tests and publishes it as a release (installer · update files).
+- An installed JDH checks for a new version when you open JawBreaker Dev. and asks "Update now?". From the command line: `jdh update`.
+- Updates download only the changed files (using the release's change list), verify them with SHA-256, and then replace them all at once. Running it on the same version (`jdh update --repair`) fixes a broken installation.
+- To turn the check off, set the environment variable `JDH_NO_UPDATE=1`.
 
-## 설치하면
+## After installing
 
-- 시작 메뉴 · 바탕 화면의 **JawBreaker Dev.** 로 에디터가 전용 창으로 열립니다.
-- 명령 창에서 `jdh` 를 쓸 수 있습니다 (새 명령 창부터).
+- **JawBreaker Dev.** in the Start menu · on the desktop opens the editor.
+- You can use `jdh` from the command line (in a new command window).
 
 ```
-jdh new lib Hello          라이브러리 틀 만들기
+jdh new lib Hello          create a library template
 cd Hello
-jdh lib check              검사
-jdh lib build              Hello-0.1.0.jbx 로 굽기
-jdh lib add Hello-0.1.0.jbx <프로젝트 폴더>
+jdh lib check              check it
+jdh lib build              build it into Hello-0.1.0.jbx
+jdh lib add Hello-0.1.0.jbx <project folder>
 ```
 
-구운 `.jbx` 는 JawBreaker Dev. 에서 프로젝트를 연 뒤 불러오기로 넣어도 `lib/` 에 들어갑니다 (`.jbl` 라이브러리와 같은 폴더 · 예전 프로젝트의 `ext/` 도 그대로 읽음).
+A built `.jbx` also goes into `lib/` if you open a project in JawBreaker Dev. and import it (the same folder as `.jbl` libraries · the `ext/` folder of older projects is still read).
 
-## 라이브러리는 C 로 한 번만
+## Write libraries once, in C
 
-`native/Hello.c` 하나가 웹(Dev. 실행 · HTML · APK)에서는 WebAssembly 로, EXE 에서는 실행기와 함께 컴파일되어 쓰입니다.
-`jdh lib build` 가 웹용으로 컴파일하고, 선언(`jdl.json`)과 명령어 · 값 · 인자 형식이 맞는지 확인한 뒤 `.jbx` 에 담습니다.
-컴파일러(zig)는 설치 파일에 들어 있습니다. 직접 빌드할 때는 `dist\toolchain\zig` 에 zig 를 넣거나 환경 변수 `JDH_ZIG` 로 알려 줍니다.
+A single `native/Hello.c` is compiled to WebAssembly for the web (Dev. runs · HTML · APK) and together with the runtime for EXEs.
+`jdh lib build` compiles it for the web, checks that the declaration (`jdl.json`) matches the commands · values · argument types, and packs it into a `.jbx`.
+The compiler (zig) comes with the installer. When you build yourself, put zig in `dist\toolchain\zig` or point to it with the environment variable `JDH_ZIG`.
 
-## 라이선스 / License
+## License
 
-[Apache License 2.0](LICENSE) — 저작권 표시와 사용한 외부 코드는 [NOTICE](NOTICE) 에 있습니다. / Copyright and third-party notices are in [NOTICE](NOTICE).
+[Apache License 2.0](LICENSE) — copyright and third-party notices are in [NOTICE](NOTICE).
