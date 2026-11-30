@@ -80,6 +80,9 @@ jawbreaker	host	builtin	("이름", 포트)	host($0);	jawbreaker · サーバー�
 jawbreaker	reply	builtin	("이름", 요청번호, 값)	reply($0);	jawbreaker · サーバー: 受け取った ask に答える
 jawbreaker	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	jawbreaker · サーバー: 受け取った ask にエラーで答える (そのクライアントのその行がエラー)
 jawbreaker	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	jawbreaker · サーバー: 1 つのクライアントだけに通知を送る
+jawbreaker	reconnect	builtin	("名前")	reconnect("$0");	jawbreaker · 同じアドレスに再接続 (切れた後 · disconnect の後も)
+jawbreaker	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	jawbreaker · そのキー (通知名 · サーバーでは種類 · 関数 · HTTP パス) のものだけ待つ — 複数のファイルで分担
+jawbreaker	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	jawbreaker · サーバー: HTTP 要求にそのステータスで答える (文字列 = text · それ以外 = JSON)
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } の中 · このファイル全体をオブジェクトにバインド (そのオブジェクトができると実行)
 DisPlayer	waitF	func	(int フレーム)	waitF($0);	DisPlayer · 画面のフレーム n 個分待つ (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 画面いっぱいのディスプレイを開く · (0, 0) = 左下

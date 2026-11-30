@@ -973,7 +973,8 @@ const BUILTINS={
   // 밖의 프로그램 (백엔드) 과 주고받기 — JSON Lines 규약 (엔진 1.8 · sdk/bridge 의 도우미)
   connect:{params:['string','string']},spawn:{params:['string','string','json']},emit:{params:['string','string','any']},
   ask:{params:['string','string','json']},receive:{params:['string']},disconnect:{params:['string']},
-  host:{params:['string','int']},reply:{params:['string','int','any']},replyErr:{params:['string','int','string']},emitTo:{params:['string','int','string','any']}
+  host:{params:['string','int']},reply:{params:['string','int','any']},replyErr:{params:['string','int','string']},emitTo:{params:['string','int','string','any']},
+  reconnect:{params:['string']},receiveFor:{params:['string','any']},respond:{params:['string','int','int','any']}
 };
 const isL=t=>t==='list'||t==='compound';
 // 키 이름: 소문자 · 별칭 → 기본 이름 ("Space" " " → "space", "ArrowUp" → "up" …)
@@ -1133,6 +1134,8 @@ function check(mod,prog){
           if(e.j!==null)throw E('리스트 항목은 [번호] 하나로 씁니다 (예: list[2])',e);
           if(t==='any')e.anyBase=true;   // c[3][1] — 실행할 때 리스트 · compound 인지 확인
           const it=ex(e.i,sc);
+          if(it==='string'&&(t==='compound'||t==='any')){e.strKey=true;return e.ty='any';}   // c["이름"] — [이름, 값] 짝
+          if(it==='string')throw E('이름으로 꺼내기 ("이름") 는 compound 에만 씁니다 — list 는 [번호]',e.i);
           if(it==='any')e.i.chk='int';
           else if(it!=='int'&&it!=='bit'&&!(it==='float'&&e.i.anyInt))throw E(`리스트 번호는 int 여야 합니다 (받은 형식: ${tyTxt(it,e.i)})`,e.i);
           return e.ty='any';
@@ -1577,13 +1580,13 @@ function check(mod,prog){
       if(st==='any')c.saveAs.chk='string';
     }
     // dis.getVar("id", "이름") as 변수;
-    const isCopy=target.mod==='jawbreaker'&&c.name==='copyFileData',isPeer=target.mod==='jawbreaker'&&(c.name==='ask'||c.name==='receive');
+    const isCopy=target.mod==='jawbreaker'&&c.name==='copyFileData',isPeer=target.mod==='jawbreaker'&&(c.name==='ask'||c.name==='receive'||c.name==='receiveFor');
     if(c.asName!==undefined&&!(target.mod===DIS_ID&&c.name==='getVar')&&!isCopy&&!isPeer)throw E(`'as' 는 dis.getVar(...) · jaw.copyFileData(...) 뒤에서만 쓸 수 있습니다`,c);
     if(isPeer){   // jaw.ask(…) as ("변수") · jaw.receive("이름") as ("compound 변수")
       if(c.asName===undefined||!c.asQ)throw E(`${c.name} 은(는) 받을 변수를 as ("이름") 으로 정합니다 (예: jaw.${c.name==='ask'?'ask("p", "score", [3, 4])':'receive("p")'} as ("v");)`,c);
       const i=look(c.asName,sc);
       if(!i)throw E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다`,{line:c.asLine});
-      if(c.name==='receive'&&i.ty!=='compound')throw E(`receive 는 compound 변수에 [이름, 값] 으로 넣습니다 ('${c.asName}' 은(는) ${tyTxt(i.ty,i)})`,{line:c.asLine});
+      if(c.name!=='ask'&&i.ty!=='compound')throw E(`receive 는 compound 변수에 [이름, 값] 으로 넣습니다 ('${c.asName}' 은(는) ${tyTxt(i.ty,i)})`,{line:c.asLine});
       if(i.ty==='matrix'||i.ty==='data')throw E(`ask 의 답은 int · float · string · bit · list · compound 변수에 넣습니다 ('${c.asName}' 은(는) ${tyTxt(i.ty,i)})`,{line:c.asLine});
       c.asInfo=i;
     }
@@ -1713,7 +1716,9 @@ function check(mod,prog){
         if(isL(bt)||bt==='any'){
           if(s.j!==null)throw E('리스트 항목은 [번호] 하나로 씁니다 (예: list[2] = 값;)',s);
           const it=ex(s.i,sc);
-          if(it==='any')s.i.chk='int';else if(it!=='int'&&it!=='bit'&&!(it==='float'&&s.i.anyInt))throw E(`리스트 번호는 int 여야 합니다 (받은 형식: ${tyTxt(it,s.i)})`,s.i);
+          if(it==='string'&&(bt==='compound'||bt==='any'))s.strKey=true;   // c["이름"] = 값; — 있으면 바꾸고 없으면 [이름, 값] 을 덧붙임
+          else if(it==='string')throw E('이름으로 넣기 ("이름") 는 compound 에만 씁니다 — list 는 [번호]',s.i);
+          else if(it==='any')s.i.chk='int';else if(it!=='int'&&it!=='bit'&&!(it==='float'&&s.i.anyInt))throw E(`리스트 번호는 int 여야 합니다 (받은 형식: ${tyTxt(it,s.i)})`,s.i);
           if(bt==='compound'||bt==='any')compMark(s.expr,sc);   // party[1] = ["라이츄", 60];
           const vt=ex(s.expr,sc);
           if(bt==='any')s.anyBase=true;   // c[3][1] = 값; — 실행할 때 확인 (리스트면 숫자 · 문자열만)
@@ -1996,6 +2001,10 @@ function deepEq(a,b){
   for(let i=0;i<a.items.length;i++)if(!deepEq(a.items[i],b.items[i]))return false;
   return true;
 }
+// compound["이름"]: 항목 중 [이름, 값] 짝 (첫 칸이 그 글자인 목록) — 서버가 보낸 { } 는 이 꼴로 옴 (C 의 keyOf 와 같음)
+const keyOf=(L,k)=>{for(const it of L.items)if(it&&typeof it==='object'&&it.items&&it.items.length>=2&&it.items[0]===k)return it;return null;};
+// 받은 JSON 의 { } → [["이름", 값], …] (peer.c 의 objPairs 와 같음)
+const objPairs=x=>Array.isArray(x)?x.map(objPairs):x&&typeof x==='object'?Object.entries(x).map(([k,v])=>[k,objPairs(v)]):x;
 const kindTxt=v=>typeof v==='string'?`"${v}"`:isData(v)?'data':typeof v!=='object'?fmtAny(v):v.d?dimsTxt([v.r,v.c]):v.comp?'compound':'리스트';
 class Env{
   // self: 귀속된 오브젝트 id — 바깥 환경까지 찾아봄 (실행 중에 귀속되면 같은 파일의 모든 run 에 바로 보임) · tk: 귀속 실행 (지우면 멈춤)
@@ -2921,11 +2930,12 @@ async function execProgram(prog,io,ctl){
   // ---- 밖의 프로그램 (백엔드) 연결: 이름 → {st: 0 여는 중 · 1 열림 · 2 닫힘, q: 받은 알림, pend: 기다리는 ask} ----
   const peers=new Map();
   const peerOf=(nm,c)=>{const P=peers.get(nm);if(!P)throw rt(`'${nm}' 연결이 없습니다 — 먼저 jaw.connect("${nm}", "ws://…") 로 접속하십시오`,c);return P;};
-  function peerClose(nm){const P=peers.get(nm);if(!P)return;peers.delete(nm);P.st=2;try{if(P.ws)P.ws.close();}catch(e){}for(const x of P.pend.values())x.rej('연결을 닫았습니다');P.pend.clear();}
-  function peerMsg(P,line){   // {"t":"ret"|"err"|"ev", …} — 값은 JSON 규칙 (true/false → 1/0 · null → 0 · { } 는 받지 않음)
+  const peerLast=new Map();   // 닫은 연결의 이름 → 주소 (jaw.disconnect 뒤에도 jaw.reconnect 가 됨)
+  function peerClose(nm){const P=peers.get(nm);if(!P)return;peers.delete(nm);if(P.url)peerLast.set(nm,P.url);P.st=2;try{if(P.ws)P.ws.close();}catch(e){}for(const x of P.pend.values())x.rej('연결을 닫았습니다');P.pend.clear();}
+  function peerMsg(P,line){   // {"t":"ret"|"err"|"ev", …} — 값은 JSON 규칙 (true/false → 1/0 · null → 0 · { } → [[이름, 값], …])
     let m;try{m=JSON.parse(line);}catch(e){return;}
     if(!m||typeof m!=='object')return;
-    let v=0;try{v=m.v===undefined?0:jsonToJb(m.v);}catch(e){v=0;m.bad=1;}
+    let v=0;try{v=m.v===undefined?0:jsonToJb(objPairs(m.v));}catch(e){v=0;m.bad=1;}   // { } → [[이름, 값], …]
     if(m.t==='ret'||m.t==='err'){const x=P.pend.get(m.id);if(!x)return;P.pend.delete(m.id);if(m.t==='err')x.rej(String(m.msg||'오류'));else if(m.bad)x.rej('답에 { } (객체) 가 있습니다 — [ ] · 숫자 · 문자열 · true/false · null 만 씁니다');else x.res(v);}
     else if(m.t==='ev'&&typeof m.name==='string'&&!m.bad&&P.q.length<10000)P.q.push({name:m.name,v});
   }
@@ -2966,6 +2976,7 @@ async function execProgram(prog,io,ctl){
         if(e.j===null){   // 리스트 항목
           const L=ev(e.base,env);
           if(e.anyBase&&(typeof L!=='object'||!L.items))throw rt(`[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: ${kindTxt(L)})`,e);
+          if(e.strKey){const k=String(ev(e.i,env)),p=keyOf(L,k);if(!p)throw rt(`"${k}" 이(가) 없습니다 — compound 에 ["${k}", 값] 짝이 없음`,e);return e.chk?dynChk(p.items[1],e.chk,e):p.items[1];}
           const v=L.items[lix(ev(e.i,env),L,e)];
           return e.chk?dynChk(v,e.chk,e):v;
         }
@@ -3517,6 +3528,7 @@ async function execProgram(prog,io,ctl){
         if(s.isList){
           const L=ev(s.target,env);
           if(s.anyBase&&(typeof L!=='object'||!L.items))throw rt(`[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: ${kindTxt(L)})`,s);
+          if(s.strKey){const k=String(ev(s.i,env)),v=own(ev(s.expr,env)),p=keyOf(L,k);if(p)p.items[1]=v;else L.items.push({items:[k,v],comp:true});return;}   // 있으면 바꾸고 없으면 덧붙임
           const i=ev(s.i,env);
           if(!(i>=1)||!Number.isFinite(i))throw rt(`리스트 번호는 1 이상이어야 합니다 (받은 값: ${i})`,s.i);
           if(i>L.items.length&&i>1e6)throw rt(`리스트 번호 ${i} 이(가) 너무 큽니다 (최대 1000000)`,s.i);
@@ -3664,12 +3676,14 @@ async function execProgram(prog,io,ctl){
           return;
         }
         // ---- 밖의 프로그램 (백엔드) — JSON Lines 규약 · 실행기 (EXE) 의 run.c 와 같은 뜻 ----
-        case 'connect':return (async()=>{   // jaw.connect("이름", "ws://127.0.0.1:7000") — 기다리지 않음 (peerOn 으로 확인 · ask 는 열릴 때까지 기다림)
-          const nm=String(ev(c.args[0],env)),url=String(ev(c.args[1],env));
+        case 'reconnect':case 'connect':return (async()=>{   // jaw.connect("이름", "ws://127.0.0.1:7000") — 기다리지 않음 (peerOn 으로 확인 · ask 는 열릴 때까지 기다림) · jaw.reconnect("이름") = 같은 주소로 다시
+          const nm=String(ev(c.args[0],env));let url;
+          if(t.name==='reconnect'){url=(peers.get(nm)||{}).url||peerLast.get(nm);if(!url)throw rt(`'${nm}' 은(는) jaw.connect 로 연 연결이 아닙니다 — 처음에는 jaw.connect("${nm}", "ws://…") 로 접속하십시오`,c);}
+          else url=String(ev(c.args[1],env));
           if(!/^wss?:\/\/[^\s]+$/.test(url))throw rt(`connect 의 주소는 ws:// 나 wss:// 로 시작합니다 (받은 값: "${url}")`,c.args[1]);
           peerClose(nm);
           if(io.askNet&&!(await io.askNet(url)))throw rt(`'${url}' 에 접속하는 것을 허락하지 않았습니다`,c);
-          const P={st:0,q:[],pend:new Map(),seq:0,ws:null,send:null};peers.set(nm,P);
+          const P={st:0,q:[],pend:new Map(),seq:0,ws:null,send:null,url};peers.set(nm,P);
           try{const w=new WebSocket(url);P.ws=w;
             w.onopen=()=>{P.st=1;};w.onclose=()=>{P.st=2;for(const x of P.pend.values())x.rej(`백엔드 '${nm}' 와의 연결이 끊어졌습니다`);P.pend.clear();};w.onerror=()=>{};
             w.onmessage=m=>{if(typeof m.data==='string')peerMsg(P,m.data);};
@@ -3699,9 +3713,14 @@ async function execProgram(prog,io,ctl){
           while(!P.q.length){if(P.st===2)throw rt(`백엔드 '${nm}' 와의 연결이 끊어졌습니다`,c);await sleep(8,env.tk,env);}
           const m=P.q.shift();slotOf(c.asInfo,c.asName,env,c).v={items:[m.name,m.v],comp:true};return;
         })();
+        case 'receiveFor':return (async()=>{   // jaw.receiveFor("이름", "알림") as ("compound 변수") — 그 이름의 알림만 (나머지는 남겨 둠)
+          const nm=String(ev(c.args[0],env)),kv=ev(c.args[1],env),keys=(typeof kv==='object'&&kv.items?kv.items:[kv]).map(String),P=peerOf(nm,c);let i;   // 키 하나 또는 [키, …]
+          while((i=P.q.findIndex(x=>keys.includes(x.name)))<0){if(P.st===2)throw rt(`백엔드 '${nm}' 와의 연결이 끊어졌습니다`,c);await sleep(8,env.tk,env);}
+          const m=P.q.splice(i,1)[0];slotOf(c.asInfo,c.asName,env,c).v={items:[m.name,m.v],comp:true};return;
+        })();
         case 'disconnect':{peerClose(String(ev(c.args[0],env)));return;}
         case 'host':throw rt('jaw.host (서버 열기) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우고, 여기서는 jaw.connect 로 접속하십시오',c);
-        case 'reply':case 'replyErr':case 'emitTo':throw rt(`'${String(ev(c.args[0],env))}' 서버가 없습니다 — jaw.${t.name} 은 jaw.host 로 연 서버에서 씁니다 (EXE 에서만)`,c);
+        case 'reply':case 'replyErr':case 'emitTo':case 'respond':throw rt(`'${String(ev(c.args[0],env))}' 서버가 없습니다 — jaw.${t.name} 은 jaw.host 로 연 서버에서 씁니다 (EXE 에서만)`,c);
         case 'copyFileData':{   // jaw.copyFileData("경로") as ("data 변수") — 프로젝트 파일의 바이트를 data 변수로 (이번 실행에서 쓴 것도)
           const raw=String(ev(c.args[0],env)),path=resolveTaskPath(raw,c.file),t=path&&!jbxPathP(path)?(jsonOut.has(path)?jsonOut.get(path):prog.files[path]):undefined;
           if(typeof t!=='string')throw rt(`프로젝트에 '${path||raw}' 파일이 없습니다`,c.args[0]);
@@ -4916,7 +4935,7 @@ function genC(prog){
           }
           else if(t.name==='loadJson'){used.json=true;used.list=true;L(`{ jb_list _t = {0}; jb_loadJson(&_t, ${cx(s.args[0])}, ${s.line}); jb_lmove(&${vname(s.jinfo)}, &_t); }`);}
           else if(t.name==='genJson'){used.json=true;used.list=true;L(`jb_genJson(${cx(s.args[0])}, ${cx(s.args[1])}, ${s.line});`);}
-          else if(['exportFile','openFile','overWriteFile','copyFileData','connect','spawn','emit','ask','receive','disconnect','host','reply','replyErr','emitTo'].includes(t.name))throw new JBError(`C 변환은 아직 jaw.${t.name} 을 지원하지 않습니다 (편집기 · HTML 내보내기에서만 실행됨)`,s.line,s.file);
+          else if(['exportFile','openFile','overWriteFile','copyFileData','connect','spawn','emit','ask','receive','disconnect','host','reply','replyErr','emitTo','reconnect','receiveFor','respond'].includes(t.name))throw new JBError(`C 변환은 아직 jaw.${t.name} 을 지원하지 않습니다 (편집기 · HTML 내보내기에서만 실행됨)`,s.line,s.file);
           else if(t.name==='terminate'){used.exit=true;L('exit(0);');}
           else if(t.name==='sendto'){used.sendto=true;sendHere=true;L(`{ jb_next_ = ${tname(s.taskPath)}; goto jb_send_end_; }   /* sendto: 이 run 은 끝 → 그 파일로 */`);}
           else if(t.name==='setup')L(`jb_setup(${tidx.get(s.taskPath)});`);

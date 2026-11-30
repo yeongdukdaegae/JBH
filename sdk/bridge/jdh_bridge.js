@@ -19,7 +19,9 @@
 const http = require('http'), crypto = require('crypto');
 
 class Bridge {
-  constructor() { this.fns = new Map(); this.evs = new Map(); this.peers = new Set(); }
+  constructor() { this.fns = new Map(); this.evs = new Map(); this.peers = new Set(); this.routes = new Map(); }
+  // HTTP: b.http('/api/score', req => 값) — req = { method, path, query, body, headers } · 글자는 text · 그 밖은 JSON · '*' = 나머지 모두 (serve 에서만)
+  http(path, fn) { this.routes.set(path, fn); return this; }
   expose(name, fn) { this.fns.set(name, fn); return this; }
   on(name, fn) { this.evs.set(name, fn); return this; }
   send(name, v, peer) { const m = JSON.stringify({ t: 'ev', name, v: v === undefined ? 0 : v }); for (const p of peer ? [peer] : this.peers) p.write(m); return this; }
@@ -48,7 +50,20 @@ function stdio() {
 // localhost WebSocket 서버 (jaw.connect) — 기본은 127.0.0.1 에서만 받음
 function serve(opt = {}) {
   const b = new Bridge(), port = opt.port || 7000, host = opt.host || '127.0.0.1';
-  const srv = http.createServer((q, r) => { r.writeHead(426); r.end('WebSocket only'); });
+  const srv = http.createServer((q, r) => {
+    const cors = { 'Access-Control-Allow-Origin': '*' };
+    if (q.method === 'OPTIONS') { r.writeHead(204, { ...cors, 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': '*' }); r.end(); return; }
+    const u = new URL(q.url, 'http://x'), f = b.routes.get(u.pathname) || b.routes.get('*');
+    if (!f) { r.writeHead(404, { ...cors, 'Content-Type': 'text/plain; charset=utf-8' }); r.end('not found'); return; }
+    let body = ''; q.setEncoding('utf8'); q.on('data', d => { body += d; });
+    q.on('end', async () => {
+      try {
+        const v = await f({ method: q.method, path: u.pathname, query: Object.fromEntries(u.searchParams), body, headers: q.headers });
+        const txt = typeof v === 'string';
+        r.writeHead(200, { ...cors, 'Content-Type': (txt ? 'text/plain' : 'application/json') + '; charset=utf-8' }); r.end(txt ? v : JSON.stringify(v === undefined ? null : v));
+      } catch (e) { r.writeHead(500, { ...cors, 'Content-Type': 'text/plain; charset=utf-8' }); r.end(String(e && e.message || e)); }
+    });
+  });
   srv.on('upgrade', (req, sock) => {
     const key = req.headers['sec-websocket-key'];
     if (!key) { sock.destroy(); return; }

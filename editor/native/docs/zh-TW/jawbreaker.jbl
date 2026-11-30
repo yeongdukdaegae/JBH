@@ -190,6 +190,10 @@
 //   jaw.emit("srv", "通知", 值);  發給所有人 · jaw.emitTo("srv", 連線號, "通知", 值);  發給一個人 · jaw.disconnect("srv"); 關閉
 //   遊戲 (用戶端): jaw.connect("srv", "ws://192.168.0.5:7000"); 之後照上面的 ask · emit · receive
 //   · APK 中有 jaw.connect 時會加入網路權限 · 允許 ws:// · 用 https 開啟的頁面無法連接 ws:// (需要 wss://)
+//   HTTP: 也接收瀏覽器 · curl 的請求 → m = ["http", 0, 路徑, [方法, 本文, 標頭], 請求號] · jaw.reply = 200 · jaw.respond("srv", m[5], 404, "無");
+//   分擔工作: 在用 jaw.setup("chat.jb"); 啟動的檔案中 jaw.receiveFor("srv", "chat") as ("m");  只接收該鍵 (類型 · 函式 · 通知 · HTTP 路徑 · [鍵, …])
+//   jaw.reconnect("srv");   以相同位址重新連接 (斷開後 · disconnect 後也可) · 用戶端也可用 jaw.receiveFor("srv", "通知") 只接收該通知
+//   伺服器傳來的 { } → [["名稱", 值], …] — 用 c["名稱"] 取出, 用 c["名稱"] = 值; 修改 (沒有則追加) · 僅 compound
 //
 // ── C · C++ 子語言 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;

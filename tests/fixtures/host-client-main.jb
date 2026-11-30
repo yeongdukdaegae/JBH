@@ -12,6 +12,8 @@ run{
     jaw.emit("s", "shout", sh);
     var compound call e2 = [];
     jaw.receive("s") as ("e2");
-    print("client hello=" + e[1] + " add=" + n + " greet=" + g + " echo=" + e2);
+    var compound call me = [];
+    jaw.ask("s", "me", []) as ("me");
+    print("client hello=" + e[1] + " add=" + n + " greet=" + g + " echo=" + e2 + " me=" + me["name"] + "/" + me["lv"]);
     jaw.ask("s", "nope", []) as ("g");
 }

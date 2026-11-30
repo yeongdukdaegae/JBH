@@ -62,7 +62,8 @@ static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
     {"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"emit",3,{S_,S_,A_}},{"ask",3,{S_,S_,J_}},{"receive",1,{S_}},{"disconnect",1,{S_}},
-    {"host",2,{S_,I_}},{"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"emitTo",4,{S_,I_,S_,A_}},{NULL}};
+    {"host",2,{S_,I_}},{"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"emitTo",4,{S_,I_,S_,A_}},
+    {"reconnect",1,{S_}},{"receiveFor",2,{S_,A_}},{"respond",4,{S_,I_,I_,A_}},{NULL}};
 static const Spec *spec(const Spec *t, const char *n) { for (; t->name; t++) if (!strcmp(t->name, n)) return t; return NULL; }
 static char *specList(const Spec *t, const char *pre, int objStyle) {
     size_t cap = 1024, L = 0; char *s = jb_alloc(cap); s[0] = 0;
@@ -312,6 +313,8 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (e->c) E(e, "리스트 항목은 [번호] 하나로 씁니다 (예: list[2])");
             if (t == TY_ANY) e->anyBase = 1;
             int it = ex(e->b, sc, ns);
+            if (it == TY_STRING && (t == TY_COMPOUND || t == TY_ANY)) { e->strKey = 1; return e->ty = TY_ANY; }   /* c["이름"] — [이름, 값] 짝 */
+            if (it == TY_STRING) E(e->b, "이름으로 꺼내기 (\"이름\") 는 compound 에만 씁니다 — list 는 [번호]");
             if (it == TY_ANY) e->b->chk = TY_INT;
             else if (it != TY_INT && it != TY_BIT && !(it == TY_FLOAT && e->b->anyInt)) E(e->b, "리스트 번호는 int 여야 합니다 (받은 형식: %s)", tyTxt(it, e->b));
             return e->ty = TY_ANY;
@@ -817,13 +820,13 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         if (st != TY_STRING && st != TY_ANY) E(c->saveAs, "save as 다음은 id 문자열입니다 (받은 형식: %s)", tyTxt(st, c->saveAs));
         if (st == TY_ANY) c->saveAs->chk = TY_STRING;
     }
-    int isCopy = IS(M_JAW, "copyFileData"), isPeer = IS(M_JAW, "ask") || IS(M_JAW, "receive");
+    int isCopy = IS(M_JAW, "copyFileData"), isPeer = IS(M_JAW, "ask") || IS(M_JAW, "receive") || IS(M_JAW, "receiveFor");
     if (c->asName && !IS(M_DIS, "getVar") && !isCopy && !isPeer) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) 뒤에서만 쓸 수 있습니다");
     if (isPeer) {   /* jaw.ask(…) as ("변수") · jaw.receive("이름") as ("compound 변수") — 에디터와 같은 문구 */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 받을 변수를 as (\"이름\") 으로 정합니다 (예: jaw.%s as (\"v\");)", c->name, !strcmp(c->name, "ask") ? "ask(\"p\", \"score\", [3, 4])" : "receive(\"p\")");
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
         if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
-        if (!strcmp(c->name, "receive") && i->ty != TY_COMPOUND) EL(c->asLine, "receive 는 compound 변수에 [이름, 값] 으로 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        if (strcmp(c->name, "ask") && i->ty != TY_COMPOUND) EL(c->asLine, "receive 는 compound 변수에 [이름, 값] 으로 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         if (i->ty == TY_MATRIX || i->ty == TY_DATA) EL(c->asLine, "ask 의 답은 int · float · string · bit · list · compound 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     }
@@ -965,7 +968,9 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         if (isL(bt) || bt == TY_ANY) {
             if (s->c) E(s, "리스트 항목은 [번호] 하나로 씁니다 (예: list[2] = 값;)");
             int it = ex(s->b, sc, ns);
-            if (it == TY_ANY) s->b->chk = TY_INT;
+            if (it == TY_STRING && (bt == TY_COMPOUND || bt == TY_ANY)) s->strKey = 1;   /* c["이름"] = 값; — 있으면 바꾸고 없으면 [이름, 값] 을 덧붙임 */
+            else if (it == TY_STRING) E(s->b, "이름으로 넣기 (\"이름\") 는 compound 에만 씁니다 — list 는 [번호]");
+            else if (it == TY_ANY) s->b->chk = TY_INT;
             else if (it != TY_INT && it != TY_BIT && !(it == TY_FLOAT && s->b->anyInt)) E(s->b, "리스트 번호는 int 여야 합니다 (받은 형식: %s)", tyTxt(it, s->b));
             if (bt == TY_COMPOUND || bt == TY_ANY) compMark(s->expr, sc, ns);
             int vt = ex(s->expr, sc, ns);

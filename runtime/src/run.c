@@ -358,6 +358,12 @@ static void ext_frame_all(double now) {
 }
 static void ext_stop_all(void) { for (int i = 0; i < JDH_NLIBS; i++) if (JDH_LIBS[i].stop) { EXT_CUR = JDH_LIBS[i].id; JDH_LIBS[i].stop(); } }
 
+/* compound["이름"]: 항목 중 [이름, 값] 짝 (첫 칸이 그 글자인 목록) 의 값 자리 · 없으면 NULL — 서버가 보낸 { } 는 이 꼴로 옴 */
+static Value *keyOf(List *L, const char *k) {
+    for (int i = 0; i < L->n; i++) { Value *it = &L->items[i]; if (it->k == V_LIST && it->u.l->n >= 2 && it->u.l->items[0].k == V_STR && !strcmp(it->u.l->items[0].u.s, k)) return &it->u.l->items[1]; }
+    return NULL;
+}
+static Value *keyNeed(List *L, const char *k, Node *n) { Value *v = keyOf(L, k); if (!v) RT(n, "\"%s\" 이(가) 없습니다 — compound 에 [\"%s\", 값] 짝이 없음", k, k); return v; }
 static int lix(double i, List *L, Node *n, int extra) {
     int len = L->n + extra;
     if (!len) RT(n, "리스트가 비어 있습니다");
@@ -402,6 +408,7 @@ Value *ev_ref(Node *e, Env *env) {
             Value *L = ev_ref(e->a, env); if (!L) return NULL;
             if (e->anyBase && L->k != V_LIST) { char *k = kind_txt(*L); RT(e, "[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: %s)", k); }
             if (e->chk) return NULL;   /* 확인이 필요하면 복사본으로 */
+            if (e->strKey) { char *k = evs(e->b, env); L = ev_ref(e->a, env); Value *r = keyNeed(L->u.l, k, e); free(k); return r; }
             double i = evn(e->b, env);
             L = ev_ref(e->a, env);
             return &L->u.l->items[lix(i, L->u.l, e, 0)];
@@ -445,6 +452,7 @@ Value ev(Node *e, Env *env) {
             Value tmp; int own = 0; Value *L = ev_ref(e->a, env);
             if (!L) { tmp = ev(e->a, env); L = &tmp; own = 1; }
             if (e->anyBase && L->k != V_LIST) { char *k = kind_txt(*L); RT(e, "[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: %s)", k); }
+            if (e->strKey) { char *k = evs(e->b, env); if (!own) L = ev_ref(e->a, env); Value v = v_copy(*keyNeed(L->u.l, k, e)); free(k); if (own) v_free(&tmp); return chkd(v, e); }
             double i = evn(e->b, env);
             if (!own) { L = ev_ref(e->a, env); }
             Value v = v_copy(L->u.l->items[lix(i, L->u.l, e, 0)]);
@@ -670,6 +678,14 @@ int exec(Node *s, Env *env) {
             Value *L = ev_ref(s->a, env); Value tmp; int own = 0;
             if (!L) { tmp = ev(s->a, env); L = &tmp; own = 1; }
             if (s->anyBase && L->k != V_LIST) { char *k = kind_txt(*L); RT(s, "[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: %s)", k); }
+            if (s->strKey) {   /* c["이름"] = 값; — 있으면 바꾸고 없으면 [이름, 값] 을 덧붙임 */
+                char *k = evs(s->b, env); Value v = chkd(ev(s->expr, env), s->expr);
+                if (!own) L = ev_ref(s->a, env);
+                Value *p = keyOf(L->u.l, k);
+                if (p) { v_free(p); *p = v; }
+                else { Value pr = v_list(1); list_push(pr.u.l, v_str(k)); list_push(pr.u.l, v); list_push(L->u.l, pr); }
+                free(k); if (own) v_free(&tmp); return S_OK;
+            }
             double i = chkd(ev(s->b, env), s->b).u.n;
             if (!(i >= 1) || !isfinite(i)) { char *t = fmt_any(v_num(i)); RT(s->b, "리스트 번호는 1 이상이어야 합니다 (받은 값: %s)", t); }
             if (!own) L = ev_ref(s->a, env);

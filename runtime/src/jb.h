@@ -100,6 +100,7 @@ struct Node {
     const char *file;
     /* 실행기의 변수 자리 캐시 (run.c slot_of) — 같은 환경 (id) · 같은 변수 수일 때만 씀 */
     unsigned long cId; int cN; void *cSlot;
+    int strKey;   /* compound["이름"] — [이름, 값] 짝에서 찾음 (check.c 가 정함) */
     /* 검사 결과 */
     int ty; int dims[2]; int hasDims;
     int chk; int chkDims[2]; int hasChkDims;   /* 리스트 항목(any) 실행 확인 */

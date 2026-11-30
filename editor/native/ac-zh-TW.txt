@@ -80,6 +80,9 @@ jawbreaker	host	builtin	("이름", 포트)	host($0);	jawbreaker · 開啟伺服�
 jawbreaker	reply	builtin	("이름", 요청번호, 값)	reply($0);	jawbreaker · 伺服器: 回答收到的 ask
 jawbreaker	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	jawbreaker · 伺服器: 以錯誤回答收到的 ask (該用戶端的那一行出錯)
 jawbreaker	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	jawbreaker · 伺服器: 只向一個用戶端發送通知
+jawbreaker	reconnect	builtin	("名稱")	reconnect("$0");	jawbreaker · 以相同位址重新連接 (斷開後 · disconnect 後也可)
+jawbreaker	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	jawbreaker · 只等待該鍵 (通知名 · 伺服器上為類型 · 函式 · HTTP 路徑) 的內容 — 多個檔案分擔
+jawbreaker	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	jawbreaker · 伺服器: 以該狀態回答 HTTP 請求 (字串 = text · 其他 = JSON)
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 內 · 把整個檔案綁定到物件 (該物件建立時執行)
 DisPlayer	waitF	func	(int 幀)	waitF($0);	DisPlayer · 等待 n 個畫面幀 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 開啟鋪滿螢幕的顯示畫面 · (0, 0) = 左下

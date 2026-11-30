@@ -190,6 +190,10 @@
 //   jaw.emit("srv", "event", value);  to everyone · jaw.emitTo("srv", connection, "event", value);  to one · jaw.disconnect("srv"); close
 //   game (client): jaw.connect("srv", "ws://192.168.0.5:7000"); then ask · emit · receive as above
 //   · an APK gets the internet permission · ws:// allowed when it uses jaw.connect · a page opened over https cannot use ws:// (wss:// needed)
+//   HTTP: requests from browsers · curl too → m = ["http", 0, path, [method, body, headers], request] · jaw.reply = 200 · jaw.respond("srv", m[5], 404, "none");
+//   split the work: in a file started with jaw.setup("chat.jb"); use jaw.receiveFor("srv", "chat") as ("m");  only that key (kind · function · event · HTTP path · [key, …])
+//   jaw.reconnect("srv");   reconnect to the same address (after a drop · also after disconnect) · clients can also jaw.receiveFor("srv", "event")
+//   a { } from a server → [["name", value], …] — read with c["name"] and change with c["name"] = value; (appended if missing) · compound only
 //
 // ── C · C++ sub-languages (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;

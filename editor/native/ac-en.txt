@@ -80,6 +80,9 @@ jawbreaker	host	builtin	("이름", 포트)	host($0);	jawbreaker · open a server
 jawbreaker	reply	builtin	("이름", 요청번호, 값)	reply($0);	jawbreaker · server: answer a received ask
 jawbreaker	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	jawbreaker · server: answer a received ask with an error (that client's line fails)
 jawbreaker	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	jawbreaker · server: send an event to one client only
+jawbreaker	reconnect	builtin	("name")	reconnect("$0");	jawbreaker · reconnect to the same address (after a drop · also after disconnect)
+jawbreaker	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	jawbreaker · wait only for that key (event name · on a server: kind · function · HTTP path) — several files can share the work
+jawbreaker	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	jawbreaker · server: answer an HTTP request with that status (text for strings · JSON otherwise)
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · inside run{ } · binds this whole file to an object (runs when the object is created)
 DisPlayer	waitF	func	(int frames)	waitF($0);	DisPlayer · wait n display frames (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · open the full-screen display · (0, 0) = bottom left

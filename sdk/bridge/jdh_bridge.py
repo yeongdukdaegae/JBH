@@ -16,9 +16,11 @@ import base64, hashlib, json, socket, struct, sys, threading
 
 class Bridge:
     def __init__(self):
-        self.fns, self.evs, self.peers, self._lock = {}, {}, set(), threading.Lock()
+        self.fns, self.evs, self.peers, self._lock, self.routes = {}, {}, set(), threading.Lock(), {}
 
     def expose(self, name, fn): self.fns[name] = fn; return self
+    # HTTP: b.http('/api/score', lambda req: 값) — req = {'method', 'path', 'query', 'body', 'headers'} · str 은 text · 그 밖은 JSON · '*' = 나머지 모두 (serve 에서만)
+    def http(self, path, fn): self.routes[path] = fn; return self
     def on(self, name, fn): self.evs[name] = fn; return self
 
     def send(self, name, v=0, peer=None):
@@ -70,6 +72,32 @@ class _WsPeer:
         except OSError: pass
 
 
+def _http(sock, head, buf, b):
+    """WebSocket 이 아닌 요청 = HTTP → b.http 로 정한 함수 (글자는 text · 그 밖은 JSON · 누구나 읽게 CORS *)"""
+    import urllib.parse
+    try:
+        lines = head.decode('utf-8', 'replace').split('\r\n'); method, target = lines[0].split(' ')[:2]
+        hdr = {l.split(':', 1)[0].strip().lower(): l.split(':', 1)[1].strip() for l in lines[1:] if ':' in l}
+        n = int(hdr.get('content-length', '0') or 0)
+        while len(buf) < n:
+            d = sock.recv(65536)
+            if not d: break
+            buf += d
+        u = urllib.parse.urlsplit(target); cors = 'Access-Control-Allow-Origin: *\r\n'
+        if method == 'OPTIONS':
+            sock.sendall(('HTTP/1.1 204 No Content\r\n' + cors + 'Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n').encode()); return
+        f = b.routes.get(u.path) or b.routes.get('*')
+        if not f: st, ct, out = 404, 'text/plain', b'not found'
+        else:
+            try:
+                v = f({'method': method, 'path': u.path, 'query': dict(urllib.parse.parse_qsl(u.query)), 'body': buf[:n].decode('utf-8', 'replace'), 'headers': hdr})
+                st, ct, out = 200, ('text/plain' if isinstance(v, str) else 'application/json'), (v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)).encode('utf-8')
+            except Exception as e: st, ct, out = 500, 'text/plain', str(e).encode('utf-8')
+        sock.sendall(('HTTP/1.1 %d %s\r\nContent-Type: %s; charset=utf-8\r\n%sContent-Length: %d\r\nConnection: close\r\n\r\n' % (st, {200: 'OK', 404: 'Not Found', 500: 'Internal Server Error'}[st], ct, cors, len(out))).encode() + out)
+    except (OSError, ValueError, IndexError): pass
+    finally: sock.close()
+
+
 def show_urls(port):
     """서버 주소를 찍음 — 이 PC (127.0.0.1) 와 같은 네트워크의 다른 기기 (휴대폰 등) 가 쓸 주소"""
     ip = None
@@ -92,7 +120,7 @@ def serve(port=7000, host='127.0.0.1'):   # host='0.0.0.0' = 다른 PC · 휴대
             buf += d
         head, buf = buf.split(b'\r\n\r\n', 1)
         key = [l.split(b':', 1)[1].strip() for l in head.split(b'\r\n') if l.lower().startswith(b'sec-websocket-key:')]
-        if not key: sock.close(); return
+        if not key: _http(sock, head, buf, b); return
         acc = base64.b64encode(hashlib.sha1(key[0] + b'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest())
         sock.sendall(b'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + b'\r\n\r\n')
         peer = _WsPeer(sock); b.peers.add(peer); frag = b''

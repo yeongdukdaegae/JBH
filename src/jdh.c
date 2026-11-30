@@ -715,6 +715,9 @@ static const char *TPL_SRV_JB =
 "//   var int call n = 0;  jaw.ask(\"srv\", \"add\", [3, 4]) as (\"n\");     → 7\n"
 "//   jaw.emit(\"srv\", \"chat\", \"안녕\");   var compound call e = [];  jaw.receive(\"srv\") as (\"e\");   → [\"chat\", \"안녕\"]\n"
 "// 받은 것 m = [종류, 연결번호, 이름, 값, 요청번호]  · 종류: \"open\" (이름 = 보낸 곳) · \"close\" · \"ev\" (알림) · \"call\" (값 = [인자])\n"
+"//   · \"http\" (브라우저 · curl 의 HTTP 요청 · 이름 = 경로 · 값 = [방법, 본문, 머리]) → jaw.reply (200) · jaw.respond(\"srv\", 요청번호, 상태, 값)\n"
+"// 일을 파일마다 나누기 (같이 돎): jaw.setup(\"chat.jb\");  그 파일에서는 jaw.receiveFor(\"srv\", \"chat\") as (\"m\");  (키 = 종류 · 함수 · 알림 이름 · HTTP 경로 · [키, …])\n"
+"// 서버가 { } 를 보내면 [[\"이름\", 값], …] 으로 받고 c[\"이름\"] 으로 꺼냄 · 끊기면 클라이언트는 jaw.reconnect(\"srv\");\n"
 "run{\n"
 "    jaw.host(\"srv\", 7000);\n"
 "    loop [1 == 1]{\n"
@@ -726,6 +729,7 @@ static const char *TPL_SRV_JB =
 "            if [m[3] == \"add\"]{ jaw.reply(\"srv\", m[5], m[4][1] + m[4][2]); }\n""            else if [m[3] == \"stats\"]{ var compound call r = [m[4][1] + m[4][2] + m[4][3], m[4][3]]; jaw.reply(\"srv\", m[5], r); }   // [3, 4, 5] → [12, 5] (합 · 마지막 값)\n"
 "            else { jaw.replyErr(\"srv\", m[5], \"모르는 함수: \" + m[3]); }\n"
 "        }\n"
+"        if [m[1] == \"http\"]{ var compound call r = [[\"path\", m[3]], [\"method\", m[4][1]]]; jaw.reply(\"srv\", m[5], r); }   // http://주소:7000/아무거나 → JSON\n"
 "        if [m[1] == \"ev\"]{\n"
 "            if [m[3] == \"move\"]{ var compound call p = [m[4][1] * 2, m[4][2] * 2]; jaw.emitTo(\"srv\", m[2], \"moved\", p); }   // 보낸 게임에만\n"
 "            else { jaw.emit(\"srv\", m[3], m[4]); }   // 그 밖의 알림은 모두에게 (채팅처럼)\n"
@@ -737,7 +741,7 @@ static const char *TPL_SRV_JS =
 "// 게임 (HTML · APK · EXE) 은 같은 코드로 접속합니다 — 주소는 서버를 켜면 이 창에 나옵니다:\n"
 "//   jaw.connect(\"srv\", \"ws://192.168.0.5:7000\");\n"
 "// 값: 게임의 int · float → 숫자 · string → 문자열 · list · compound → 배열 · bit → 1/0\n"
-"//     돌려줄 때 true/false → 1/0 · null → 0 · { } (객체) 는 안 됨 (배열로 바꿔서) · 예외 → 게임의 그 줄 오류\n"
+"//     돌려줄 때 true/false → 1/0 · null → 0 · { } (객체) → [[\"이름\", 값], …] (게임에서 c[\"이름\"]) · 예외 → 게임의 그 줄 오류\n"
 "const jdh = require('./jdh_bridge');\n"
 "const PORT = 7000;\n"
 "const b = jdh.serve({ port: PORT, host: '0.0.0.0' });   // 0.0.0.0 = 같은 네트워크의 휴대폰 등도 받음 (이 PC 만이면 '127.0.0.1')\n"
@@ -751,13 +755,16 @@ static const char *TPL_SRV_JS =
 "\n"
 "// ② 게임의 jaw.emit(\"srv\", \"알림\", 값) — 보낸 게임에만 send(이름, 값, peer) · 모두에게 send(이름, 값) → 게임의 jaw.receive\n"
 "b.on('move', ([x, y], peer) => b.send('moved', [x * 2, y * 2], peer));    // [10, 20] → 보낸 게임에 [\"moved\", [20, 40]]\n"
-"b.on('chat', v => b.send('chat', '[알림] ' + v));                         // 모두에게\n";
+"b.on('chat', v => b.send('chat', '[알림] ' + v));                         // 모두에게\n"
+"\n"
+"// ③ HTTP (브라우저 · curl · 다른 프로그램): http://주소:7000/api/hello?name=lee → JSON (글자는 text · 누구나 읽게 CORS *)\n"
+"b.http('/api/hello', req => ({ hello: req.query.name || 'world', method: req.method, body: req.body }));\n";
 static const char *TPL_SRV_PY =
 "# 서버 — server.bat 을 두 번 누르면 python 으로 이 파일이 돕니다 (Python 3.8+ · 끝내려면 Ctrl+C)\n"
 "# 게임 (HTML · APK · EXE) 은 같은 코드로 접속합니다 — 주소는 서버를 켜면 이 창에 나옵니다:\n"
 "#   jaw.connect(\"srv\", \"ws://192.168.0.5:7000\");\n"
 "# 값: 게임의 int · float → 숫자 · string → str · list · compound → list · bit → 1/0\n"
-"#     돌려줄 때 True/False → 1/0 · None → 0 · dict 는 안 됨 (list 로 바꿔서) · 예외 → 게임의 그 줄 오류\n"
+"#     돌려줄 때 True/False → 1/0 · None → 0 · dict → [[\"이름\", 값], …] (게임에서 c[\"이름\"]) · 예외 → 게임의 그 줄 오류\n"
 "import jdh_bridge as jdh\n"
 "PORT = 7000\n"
 "b = jdh.serve(port=PORT, host='0.0.0.0')   # 0.0.0.0 = 같은 네트워크의 휴대폰 등도 받음 (이 PC 만이면 '127.0.0.1')\n"
@@ -775,6 +782,9 @@ static const char *TPL_SRV_PY =
 "    b.send('moved', [x * 2, y * 2], peer)\n"
 "b.on('move', on_move)\n"
 "b.on('chat', lambda v, peer: b.send('chat', '[알림] ' + str(v)))   # 모두에게\n"
+"\n"
+"# ③ HTTP (브라우저 · curl · 다른 프로그램): http://주소:7000/api/hello?name=lee → JSON (str 은 text · 누구나 읽게 CORS *)\n"
+"b.http('/api/hello', lambda req: {'hello': req['query'].get('name', 'world'), 'method': req['method'], 'body': req['body']})\n"
 "b.run()\n";
 /* server.bat — %1 = 실행할 명령 (jdh run . · node server.js · python server.py) · 끝나면 늘 키를 기다림 (JDH_NOPAUSE 면 아님) */
 static char *srvBat(const char *kind) {

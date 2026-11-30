@@ -190,6 +190,10 @@
 //   jaw.emit("srv", "通知", 値);  全員に · jaw.emitTo("srv", 接続番号, "通知", 値);  1 人に · jaw.disconnect("srv"); 閉じる
 //   ゲーム (クライアント): jaw.connect("srv", "ws://192.168.0.5:7000"); あとは上の ask · emit · receive のまま
 //   · APK は jaw.connect があればインターネット権限 · ws:// 許可を入れる · https で開いたページは ws:// に接続できない (wss:// が必要)
+//   HTTP: ブラウザ · curl の要求も受ける → m = ["http", 0, パス, [メソッド, 本文, ヘッダー], 要求番号] · jaw.reply = 200 · jaw.respond("srv", m[5], 404, "なし");
+//   分担: jaw.setup("chat.jb"); で起動したファイルで jaw.receiveFor("srv", "chat") as ("m");  そのキーだけ (種類 · 関数 · 通知 · HTTP パス · [キー, …])
+//   jaw.reconnect("srv");   同じアドレスに再接続 (切れた後 · disconnect の後も) · クライアントも jaw.receiveFor("srv", "通知") でその通知だけ
+//   サーバーが送った { } → [["名前", 値], …] — c["名前"] で取り出し c["名前"] = 値; で変更 (なければ追加) · compound のみ
 //
 // ── C · C++ 下位言語 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;

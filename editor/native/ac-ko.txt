@@ -80,6 +80,9 @@ jawbreaker	host	builtin	("이름", 포트)	host($0);	jawbreaker · 서버를 열
 jawbreaker	reply	builtin	("이름", 요청번호, 값)	reply($0);	jawbreaker · 서버: 받은 ask 에 답함
 jawbreaker	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	jawbreaker · 서버: 받은 ask 에 오류로 답함 (그 클라이언트의 그 줄 오류)
 jawbreaker	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	jawbreaker · 서버: 한 클라이언트에만 알림을 보냄
+jawbreaker	reconnect	builtin	("이름")	reconnect("$0");	jawbreaker · 같은 주소로 다시 연결 (끊긴 뒤 · disconnect 뒤도)
+jawbreaker	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	jawbreaker · 그 키 (알림 이름 · 서버는 종류 · 함수 · HTTP 경로) 의 것만 기다림 — 여러 파일이 나눠 받음
+jawbreaker	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	jawbreaker · 서버: HTTP 요청에 그 상태로 답함 (글자 = text · 그 밖 = JSON)
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)
 DisPlayer	waitF	func	(int 프레임)	waitF($0);	DisPlayer · 화면 프레임 n 개만큼 기다림 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래
