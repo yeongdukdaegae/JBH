@@ -304,6 +304,7 @@ jobs:
           if (-not ($out | Where-Object { "$_".Contains('InvalidOperationException: 일부러 7') })) { Write-Host '✖ C# 예외 → 그 줄 오류'; $bad++ }
           if (-not (Test-Path CsGame\build\jdh\run\src_lib_Calc_cs.dll)) { Write-Host '✖ C# DLL 이 실행 파일 옆에 없음'; $bad++ }
           if ($bad) { exit 1 }
+          exit 0   # 마지막 실행은 일부러 오류 (종료 코드 1) — 위에서 줄로 확인함
       - name: data 형식 시험 (넣기 · 꺼내기 · 안 맞으면 건너뜀 — 웹 시험과 같은 main.jb · 같은 줄)
         shell: pwsh
         run: |
