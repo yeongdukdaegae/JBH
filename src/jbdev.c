@@ -224,7 +224,7 @@ static const wchar_t *TR[S_N][5] = {
     {L"↘ 들어가기", L"↘ Step into", L"↘ ステップイン", L"↘ 单步进入", L"↘ 逐步進入"},
     {L"↗ 나가기", L"↗ Step out", L"↗ ステップアウト", L"↗ 单步跳出", L"↗ 跳出"},
     {L"⏸ 멈춤: %ls:%d (F8 계속 · F10 다음 줄 · F11 들어가기 · Shift+F11 나가기)", L"⏸ Paused: %ls:%d (F8 continue · F10 step over · F11 step into · Shift+F11 step out)", L"⏸ 一時停止: %ls:%d (F8 続行 · F10 次の行 · F11 ステップイン · Shift+F11 ステップアウト)", L"⏸ 已暂停: %ls:%d (F8 继续 · F10 下一行 · F11 单步进入 · Shift+F11 单步跳出)", L"⏸ 已暫停: %ls:%d (F8 繼續 · F10 下一行 · F11 逐步進入 · Shift+F11 跳出)"},
-    {L"유형", L"Type", L"種類", L"类型", L"類型"},
+    {L"유형:", L"Type:", L"種類:", L"类型:", L"類型:"},
     {L"JawBreaker 라이브러리", L"JawBreaker library", L"JawBreaker ライブラリ", L"JawBreaker 库", L"JawBreaker 函式庫"},
     {L"C · C++ 헤더", L"C · C++ header", L"C · C++ ヘッダー", L"C · C++ 头文件", L"C · C++ 標頭檔"},
     {L"텍스트", L"Text", L"テキスト", L"文本", L"文字"},
