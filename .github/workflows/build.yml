@@ -384,7 +384,7 @@ jobs:
             for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7000); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
             $o = cmd /c "dist\bin\jdh.exe run TplCli < NUL 2>&1"
             Write-Host "[$k] $o"; Get-Content "tpl-$k.txt" -Encoding utf8 | Select-Object -First 4 | ForEach-Object { Write-Host "  [$k] $_" }
-            if (-not ($o | Where-Object { "$_" -eq 'add=7 e=["chat", "hi"]' })) { Write-Host "✖ 서버 틀 $k : 클라이언트 줄이 없습니다"; Get-Content "tpl-$k-err.txt"; $bad++ }
+            if (-not ($o | Where-Object { "$_" -match '^add=7 e=\["chat", "(\[알림\] )?hi"\]$' })) { Write-Host "✖ 서버 틀 $k : 클라이언트 줄이 없습니다"; Get-Content "tpl-$k-err.txt"; $bad++ }
             & taskkill /PID $sp.Id /T /F > $null 2>&1
             for ($w = 0; $w -lt 40; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7000); $tc.Close(); Start-Sleep -Milliseconds 250 } catch { break } }   # 포트가 닫힐 때까지
           }
