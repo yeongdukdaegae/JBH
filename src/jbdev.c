@@ -353,7 +353,8 @@ static void logPut(const wchar_t *t, int n, COLORREF c) {
     int L = GetWindowTextLengthW(hLog); SendMessageW(hLog, EM_SETSEL, L, L);
     CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_COLOR | CFM_FACE | CFM_SIZE | CFM_BOLD | CFM_ITALIC | CFM_LINK | CFM_UNDERLINE; cf.crTextColor = LOGLCON ? LOGLC : c;
     if (LOGURL) cf.dwEffects = CFE_LINK | CFE_UNDERLINE; else if (LOGLCON) cf.dwEffects = CFE_UNDERLINE;
-    if (LOGURL) { if (NLK == CAPLK) { CAPLK = CAPLK ? CAPLK * 2 : 16; LKS = realloc(LKS, sizeof(LogLk) * CAPLK); } LKS[NLK].a = L; LKS[NLK].b = L + n; LKS[NLK].url = _wcsdup(LOGURL); NLK++; }
+    if (LOGURL && NLK && LKS[NLK - 1].b == L && !wcscmp(LKS[NLK - 1].url, LOGURL)) LKS[NLK - 1].b = L + n;   /* 나뉘어 온 같은 링크는 하나로 */
+    else if (LOGURL) { if (NLK == CAPLK) { CAPLK = CAPLK ? CAPLK * 2 : 16; LKS = realloc(LKS, sizeof(LogLk) * CAPLK); } LKS[NLK].a = L; LKS[NLK].b = L + n; LKS[NLK].url = _wcsdup(LOGURL); NLK++; }
     wcscpy(cf.szFaceName, L"Consolas"); cf.yHeight = 13 * 15;   /* 줄마다 글꼴 · 크기를 다시 정함 (이모지 뒤에 글꼴이 바뀌지 않게) */
     SendMessageW(hLog, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
     wchar_t *b = malloc((n + 1) * sizeof(wchar_t)); memcpy(b, t, n * sizeof(wchar_t)); b[n] = 0; SendMessageW(hLog, EM_REPLACESEL, FALSE, (LPARAM)b); free(b);
