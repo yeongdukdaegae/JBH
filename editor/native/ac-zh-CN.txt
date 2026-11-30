@@ -76,6 +76,10 @@ jawbreaker	emit	builtin	("이름", "알림", 값)	emit($0);	jawbreaker · 向后
 jawbreaker	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	jawbreaker · 调用后端函数并等待回答 (最多 10 秒)
 jawbreaker	receive	builtin	("이름") as ("compound 변수")	receive("$0");	jawbreaker · 等待后端发来的下一个通知 → [名称, 值]
 jawbreaker	disconnect	builtin	("名称")	disconnect("$0");	jawbreaker · 关闭后端连接
+jawbreaker	host	builtin	("이름", 포트)	host($0);	jawbreaker · 打开服务器，接受客户端的 connect (仅 EXE · 所有地址)
+jawbreaker	reply	builtin	("이름", 요청번호, 값)	reply($0);	jawbreaker · 服务器: 回答收到的 ask
+jawbreaker	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	jawbreaker · 服务器: 以错误回答收到的 ask (该客户端的那一行出错)
+jawbreaker	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	jawbreaker · 服务器: 只向一个客户端发送通知
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
 DisPlayer	waitF	func	(int 帧)	waitF($0);	DisPlayer · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 打开铺满屏幕的显示画面 · (0, 0) = 左下

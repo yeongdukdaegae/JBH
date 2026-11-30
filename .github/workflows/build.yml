@@ -352,6 +352,44 @@ jobs:
           $expect = @('inner x=2', 'inner x2=12', 'outer x=1', 'k=1', 'k=11', 'k=21', 'x after loop=5 i=4', 'n=3', 'fact=3628800 sh=107 sh1=3', 'rep=ababab', 'l=[1, 4, 9, 16] avg=7.5', 'g=7', 's=ab32.55', 'wrap=-2147483648', 'div=3', 'fdiv=3', 'b=1', 'neg=-7', 'f3=1', 'c=[1, "xy", [2, 3]]', 'm=[1, 2 | 10, 4]', 'cmp 1 1 1 2 -2', 't=xxxx', 'acc=10')
           $bad = 0; foreach ($e in $expect) { if ($out -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
           if ($bad) { exit 1 }
+      - name: 서버 시험 (jdh new server jb · node · python → server.bat 으로 띄움 → EXE 게임이 jaw.connect · ask · emit · receive · replyErr)
+        shell: pwsh
+        run: |
+          $env:JDH_HOME = ''; $env:PATH = "$PWD\dist\bin;$env:PATH"; $env:JDH_NOPAUSE = '1'
+          $bad = 0
+          # ① jaw.host 서버 (클라이언트 둘이 끝나면 서버도 끝남) — host-main.jb
+          dist\bin\jdh.exe new server HostSrv jb; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\host-main.jb HostSrv\server.jb -Force
+          dist\bin\jdh.exe new project HostCli; Copy-Item tests\fixtures\host-client-main.jb HostCli\main.jb -Force
+          cmd /c "dist\bin\jdh.exe run HostCli < NUL > NUL 2>&1"   # 실행기를 먼저 만들어 둠 (서버가 없어 오류로 끝남)
+          $sp = Start-Process cmd -ArgumentList '/c', 'server.bat' -WorkingDirectory HostSrv -RedirectStandardOutput host-srv.txt -RedirectStandardError host-srv-err.txt -PassThru -WindowStyle Hidden
+          for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7020); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
+          $c1 = cmd /c "dist\bin\jdh.exe run HostCli < NUL 2>&1"; $c1
+          $c2 = cmd /c "dist\bin\jdh.exe run HostCli < NUL 2>&1"; $c2
+          if (-not $sp.WaitForExit(30000)) { $sp.Kill(); Write-Host '✖ 서버가 끝나지 않았습니다' ; $bad++ }
+          $so = Get-Content host-srv.txt -Encoding utf8; $so; Get-Content host-srv-err.txt -Encoding utf8
+          foreach ($o in @($c1, $c2)) {
+            if (-not ($o | Where-Object { "$_" -eq 'client hello=hello add=7 greet=hi lee echo=["echo", [1, "x"]]' })) { Write-Host '✖ 클라이언트 줄이 없습니다'; $bad++ }
+            if (-not ($o | Where-Object { "$_".Contains("백엔드 's': 모르는 함수: nope") })) { Write-Host '✖ replyErr 가 클라이언트의 그 줄 오류가 아닙니다'; $bad++ }
+          }
+          foreach ($e in @('server open', 'server close', 'server done')) { if ($so -notcontains $e) { Write-Host "✖ 서버 줄 없음: $e"; $bad++ } }
+          if (-not ($so | Where-Object { "$_".Contains("ws://127.0.0.1:7020") })) { Write-Host '✖ 서버 주소를 찍지 않았습니다'; $bad++ }
+          # ② 틀 그대로 (jb · node · python) — 같은 클라이언트로 add · 알림을 모두에게
+          dist\bin\jdh.exe new project TplCli
+          Set-Content TplCli\main.jb "Use jawbreaker call jaw;`r`nrun{`r`n    jaw.connect(`"srv`", `"ws://127.0.0.1:7000`");`r`n    var int call n = 0;`r`n    jaw.ask(`"srv`", `"add`", [3, 4]) as (`"n`");`r`n    jaw.emit(`"srv`", `"chat`", `"hi`");`r`n    var compound call e = [];`r`n    jaw.receive(`"srv`") as (`"e`");`r`n    print(`"add=`" + n + `" e=`" + e);`r`n}`r`n" -Encoding utf8
+          cmd /c "dist\bin\jdh.exe run TplCli < NUL > NUL 2>&1"
+          foreach ($k in @('jb', 'node', 'python')) {
+            dist\bin\jdh.exe new server "Tpl_$k" $k; if ($LASTEXITCODE) { $bad++; continue }
+            $sp = Start-Process cmd -ArgumentList '/c', 'server.bat' -WorkingDirectory "Tpl_$k" -RedirectStandardOutput "tpl-$k.txt" -RedirectStandardError "tpl-$k-err.txt" -PassThru -WindowStyle Hidden
+            for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7000); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
+            $o = cmd /c "dist\bin\jdh.exe run TplCli < NUL 2>&1"
+            Write-Host "[$k] $o"; Get-Content "tpl-$k.txt" -Encoding utf8 | Select-Object -First 4 | ForEach-Object { Write-Host "  [$k] $_" }
+            if (-not ($o | Where-Object { "$_" -eq 'add=7 e=["chat", "hi"]' })) { Write-Host "✖ 서버 틀 $k : 클라이언트 줄이 없습니다"; Get-Content "tpl-$k-err.txt"; $bad++ }
+            & taskkill /PID $sp.Id /T /F > $null 2>&1
+            for ($w = 0; $w -lt 40; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7000); $tc.Close(); Start-Sleep -Milliseconds 250 } catch { break } }   # 포트가 닫힐 때까지
+          }
+          if ($bad) { exit 1 }
+          exit 0
       - name: 하이퍼링크 시험 ([[주소|색]] — print 는 터미널 링크 (OSC 8 + 색) · 글자 오브젝트를 누르면 연다 (JDH_LINK_LOG = 열지 않고 찍음) — 웹 시험과 같은 main.jb)
         shell: pwsh
         run: |
@@ -406,6 +444,16 @@ jobs:
           $hex = ($p8[0..25] | ForEach-Object { $_.ToString('x2') }) -join ''
           Write-Host "pkcs8: $hex"
           if ($hex -notmatch '^3082....020100300d06092a864886f70d0101010500') { Write-Host '✖ 서명 키가 PKCS#8 이 아닙니다'; $bad++ }
+          # jaw.connect 를 쓰는 게임 = INTERNET 권한 + ws:// 허용 (usesCleartextTraffic) · 안 쓰는 게임 (ApkGame) 은 없음
+          dist\bin\jdh.exe new project ApkNet; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\host-client-main.jb ApkNet\main.jb -Force
+          dist\bin\jdh.exe build apk ApkNet -o ApkNet.apk; if ($LASTEXITCODE) { exit 1 }
+          $bn = & "$bt\aapt.exe" dump badging ApkNet.apk 2>&1
+          if (-not ($bn | Where-Object { "$_" -match "uses-permission: name='android.permission.INTERNET'" })) { Write-Host '✖ jaw.connect 를 쓰는데 INTERNET 권한이 없습니다'; $bad++ }
+          $xt = & "$bt\aapt.exe" dump xmltree ApkNet.apk AndroidManifest.xml 2>&1; $xt | Select-String 'Cleartext' | ForEach-Object { Write-Host "  $_" }
+          if (-not ($xt | Where-Object { "$_" -match 'usesCleartextTraffic.*=\(type 0x12\)0xffffffff' })) { Write-Host '✖ usesCleartextTraffic 가 없습니다'; $bad++ }
+          if ($bd | Where-Object { "$_" -match 'android.permission.INTERNET' }) { Write-Host '✖ jaw.connect 를 안 쓰는 게임에 INTERNET 권한이 있습니다'; $bad++ }
+          & "$bt\apksigner.bat" verify ApkNet.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkNet 서명 검사 실패'; $bad++ }
           if ($bad) { exit 1 }
       - name: JawBreaker Dev. 시험 (네이티브 에디터 — 프로젝트를 열고 ▶ 실행 (run.bat) · 로그 칸에 출력 · 창 그림)
         shell: pwsh

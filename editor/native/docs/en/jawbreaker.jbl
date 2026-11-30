@@ -180,6 +180,17 @@
 //   jaw.disconnect("p");   expressions: jaw.peerOn("p") (1 when connected) · jaw.peerMsgs("p") (queued events)
 //   backend helpers: sdk/bridge in the JDH install folder (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
+// ── Servers (server.bat) — HTML · APK · EXE games connect with jaw.connect ──
+//   create: jdh new server name [jb | node | python]   → double-click server.bat to run (the address is shown · stop with Ctrl+C)
+//   jb server (EXE runtime · cannot be opened in web · HTML · APK):
+//   jaw.host("srv", 7000);                     open a server (all addresses · phones on the same network too · the firewall may ask the first time)
+//   jaw.receive("srv") as ("m");               wait for the next thing → m = [kind, connection, name, value, request]
+//                                · kind: "open" (name = sender) · "close" · "ev" (event · value) · "call" (function · value = [args] · request number)
+//   jaw.reply("srv", m[5], value);   jaw.replyErr("srv", m[5], "message");   answer an ask (an error fails that line in that client)
+//   jaw.emit("srv", "event", value);  to everyone · jaw.emitTo("srv", connection, "event", value);  to one · jaw.disconnect("srv"); close
+//   game (client): jaw.connect("srv", "ws://192.168.0.5:7000"); then ask · emit · receive as above
+//   · an APK gets the internet permission · ws:// allowed when it uses jaw.connect · a page opened over https cannot use ws:// (wss:// needed)
+//
 // ── C · C++ sub-languages (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
 //   C side: #include "jdh.h"  JB_EXPORT int add(int a, int b) { return a + b; }   → var int call n = m.add(1, 2);

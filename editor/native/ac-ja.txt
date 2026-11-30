@@ -76,6 +76,10 @@ jawbreaker	emit	builtin	("이름", "알림", 값)	emit($0);	jawbreaker · バッ
 jawbreaker	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	jawbreaker · バックエンドの関数を呼び、答えを待つ (10 秒まで)
 jawbreaker	receive	builtin	("이름") as ("compound 변수")	receive("$0");	jawbreaker · バックエンドからの次の通知を待つ → [名前, 値]
 jawbreaker	disconnect	builtin	("名前")	disconnect("$0");	jawbreaker · バックエンドとの接続を閉じる
+jawbreaker	host	builtin	("이름", 포트)	host($0);	jawbreaker · サーバーを開いてクライアントの connect を受ける (EXE のみ · すべてのアドレス)
+jawbreaker	reply	builtin	("이름", 요청번호, 값)	reply($0);	jawbreaker · サーバー: 受け取った ask に答える
+jawbreaker	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	jawbreaker · サーバー: 受け取った ask にエラーで答える (そのクライアントのその行がエラー)
+jawbreaker	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	jawbreaker · サーバー: 1 つのクライアントだけに通知を送る
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } の中 · このファイル全体をオブジェクトにバインド (そのオブジェクトができると実行)
 DisPlayer	waitF	func	(int フレーム)	waitF($0);	DisPlayer · 画面のフレーム n 個分待つ (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 画面いっぱいのディスプレイを開く · (0, 0) = 左下

@@ -11,20 +11,27 @@
 #include <math.h>
 #include <stdint.h>
 #ifdef _WIN32
+#include <winsock2.h>
 #include <windows.h>
 #else
 #include <unistd.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include <signal.h>
 #include <sys/wait.h>
 #endif
 int jdh_ws_open(const char *url); int jdh_ws_state(int id); int jdh_ws_send(int id, const void *data, int n, int text);
 int jdh_ws_peek(int id); int jdh_ws_recv(int id, void *buf, int n); void jdh_ws_close(int id);
+int jdh_srv_listen(int port, int flags); int jdh_srv_ws(int sid); int jdh_srv_next(int sid); void jdh_srv_close(int sid);
+int jdh_req_info(int id, int what, char *out, int n); int jdh_req_respond(int rid, int status, const char *headers, const void *body, int n);
 
 static int32_t i32(double x) { if (!isfinite(x)) return 0; double t = fmod(trunc(x), 4294967296.0); if (t < 0) t += 4294967296.0; return (int32_t)(uint32_t)t; }
 typedef struct { char *name; Value v; } PEv;
 typedef struct { int id, done, isErr; Value v; char *msg; } PRet;
 typedef struct Peer {
-    const char *name; int kind;   /* 1 WebSocket · 2 자식 프로세스 */
+    const char *name; int kind;   /* 1 WebSocket · 2 자식 프로세스 · 3 서버 (jaw.host) */
+    int srv, port; int *conns; int nconns; Value *hq; int nhq; struct HPend { int req, ws; char *id; } *pend; int npend;   /* 서버: 연결 · 받은 것 · 답할 ask */
     int ws, st;                    /* st: 0 여는 중 · 1 열림 · 2 닫힘 */
     pthread_mutex_t mu; char **lines; int nlines;   /* 프로세스가 보낸 줄 (읽기 스레드가 넣음) */
     PEv *q; int nq; PRet *rets; int nrets; int seq;
@@ -85,7 +92,9 @@ static int peerHandle(Peer *P, const char *line) {   /* 한 메시지 → 답 ·
     free(t); free(vs); return 1;
 }
 /* 들어온 것을 모두 처리 */
+static void hostPump(Peer *P);
 static void peerPump(Peer *P) {
+    if (P->kind == 3) { hostPump(P); return; }
     if (P->kind == 1) {
         int s = jdh_ws_state(P->ws); P->st = s == 1 ? 1 : s == 0 ? 0 : 2;
         for (int n; (n = jdh_ws_peek(P->ws)) >= 0; ) { char *b = malloc(n + 1); jdh_ws_recv(P->ws, b, n); b[n] = 0; peerHandle(P, b); free(b); }
@@ -129,6 +138,7 @@ static void peerClose(const char *nm) {
     for (int i = 0; i < NPEERS; i++) if (!strcmp(PEERS[i]->name, nm)) {
         Peer *P = PEERS[i]; P->st = 2;
         if (P->kind == 1) jdh_ws_close(P->ws);
+        else if (P->kind == 3) { for (int k = 0; k < P->nconns; k++) jdh_ws_close(P->conns[k]); P->nconns = 0; if (P->srv > 0) jdh_srv_close(P->srv); P->srv = 0; }
         else {
 #ifdef _WIN32
             CloseHandle(P->in); TerminateProcess(P->proc, 0); CloseHandle(P->proc);
@@ -163,6 +173,77 @@ static Value peerVal(Value v, Info *info, Node *c) {
     return v;
 }
 static int sleepTick(Env *env, Node *c) { extern int rt_peer_sleep(double ms, Env *env, Node *c); return rt_peer_sleep(8, env, c); }
+
+/* ---- 서버 (jaw.host) — 클라이언트는 jaw.connect (웹 · HTML · APK · EXE) 나 sdk/bridge 의 같은 규약 ----
+ *   받은 것 = [종류, 연결번호, 이름, 값, 요청번호] (compound): "open" (이름 = 보낸 곳) · "close" · "ev" (이름 = 알림) · "call" (이름 = 함수 · 값 = [인자] · 요청번호 → jaw.reply) */
+static void hostPush(Peer *P, const char *kind, int ws, const char *name, Value v, int req) {
+    if (P->nhq >= 10000) { v_free(&v); return; }
+    Value l = v_list(1); list_push(l.u.l, v_str(kind)); list_push(l.u.l, v_num(ws)); list_push(l.u.l, v_str(name ? name : "")); list_push(l.u.l, v); list_push(l.u.l, v_num(req));
+    P->hq = jb_realloc(P->hq, sizeof(Value) * (P->nhq + 1)); P->hq[P->nhq++] = l;
+}
+static void hostSend(int ws, const char *m) { jdh_ws_send(ws, m, (int)strlen(m), 1); }
+static void hostMsg(Peer *P, int ws, const char *line) {
+    char *t = jstr(line, "t"); if (!t) return;
+    if (!strcmp(t, "call")) {
+        char *id = jfield(line, "id"), *fn = jstr(line, "fn"), *as = jfield(line, "args"); Value a = v_list(1); int ok = 1;
+        if (as) { Value x; if (json_parse(as, &x) <= 0) ok = 0; else if (x.k == V_LIST) { v_free(&a); a = x; a.u.l->comp = 1; } else list_push(a.u.l, x); }
+        if (!ok || !fn) {
+            char *m = jb_fmt("{\"t\":\"err\",\"id\":%s,\"msg\":\"인자에 { } (객체) 가 있습니다 — [ ] · 숫자 · 문자열 · true/false · null 만 씁니다\"}", id ? id : "0"); hostSend(ws, m); free(m);
+            v_free(&a); free(id); free(fn); free(as); free(t); return;
+        }
+        int req = ++P->seq;
+        P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = ws; P->pend[P->npend].id = id ? id : jb_strdup("0"); P->npend++;
+        hostPush(P, "call", ws, fn, a, req); free(fn); free(as);
+    } else if (!strcmp(t, "ev")) {
+        char *nm = jstr(line, "name"), *vs = jfield(line, "v"); Value v = v_num(0);
+        if (nm && (!vs || json_parse(vs, &v) > 0)) hostPush(P, "ev", ws, nm, v, 0);
+        free(nm); free(vs);
+    }
+    free(t);
+}
+static void hostPump(Peer *P) {
+    if (P->srv <= 0) return;
+    for (int r; (r = jdh_srv_next(P->srv)); ) { const char *b = "JawBreaker server - connect with WebSocket (jaw.connect)\n"; jdh_req_respond(r, 426, "Content-Type: text/plain; charset=utf-8", b, (int)strlen(b)); }   /* HTTP 는 받지 않음 */
+    for (int w; (w = jdh_srv_ws(P->srv)); ) {
+        char addr[96] = ""; jdh_req_info(w, 3, addr, sizeof addr);
+        P->conns = jb_realloc(P->conns, sizeof(int) * (P->nconns + 1)); P->conns[P->nconns++] = w;
+        hostPush(P, "open", w, addr, v_num(0), 0);
+    }
+    for (int i = 0; i < P->nconns; i++) {
+        int w = P->conns[i];
+        for (int n; (n = jdh_ws_peek(w)) >= 0; ) { char *b = malloc(n + 1); jdh_ws_recv(w, b, n); b[n] = 0; hostMsg(P, w, b); free(b); }
+        if (jdh_ws_state(w) != 1) {
+            jdh_ws_close(w); hostPush(P, "close", w, "", v_num(0), 0);
+            for (int k = 0; k < P->npend; k++) if (P->pend[k].ws == w) { free(P->pend[k].id); P->pend[k--] = P->pend[--P->npend]; }
+            P->conns[i--] = P->conns[--P->nconns];
+        }
+    }
+}
+/* 같은 네트워크의 다른 기기 (휴대폰 등) 가 쓸 이 PC 의 주소 — 바깥으로 UDP 를 "연결" 만 해 보고 고른 주소 (보내지는 않음) */
+static void lanAddr(char *out, int n) {
+    snprintf(out, n, "이 PC 의 주소");
+#ifdef _WIN32
+    SOCKET s = socket(AF_INET, SOCK_DGRAM, 0); if (s == INVALID_SOCKET) return;
+#else
+    int s = socket(AF_INET, SOCK_DGRAM, 0); if (s < 0) return;
+#endif
+    struct sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(80); a.sin_addr.s_addr = htonl(0x08080808);
+    if (connect(s, (struct sockaddr *)&a, sizeof a) == 0) {
+        struct sockaddr_in m;
+#ifdef _WIN32
+        int ml = sizeof m;
+#else
+        socklen_t ml = sizeof m;
+#endif
+        if (getsockname(s, (struct sockaddr *)&m, &ml) == 0 && m.sin_addr.s_addr) { unsigned char *b = (unsigned char *)&m.sin_addr.s_addr; snprintf(out, n, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]); }
+    }
+#ifdef _WIN32
+    closesocket(s);
+#else
+    close(s);
+#endif
+}
+static Peer *hostOf(const char *nm, Node *c) { Peer *P = peerFind(nm); if (!P || P->kind != 3) RT(c, "'%s' 서버가 없습니다 — 먼저 jaw.host(\"%s\", 포트) 로 여십시오", nm, nm); hostPump(P); return P; }
 
 /* 문장 — 처리했으면 1 (*st 에 S_OK 등) */
 int peer_stmt(Node *c, Env *env, int *st) {
@@ -205,16 +286,48 @@ int peer_stmt(Node *c, Env *env, int *st) {
         rt_sys("⇄ %s → %s", nm, cmd);
         v_free(&a); free(nm); return 1;
     }
+    if (!strcmp(n, "host")) {   /* jaw.host("이름", 포트) — 모든 주소로 (같은 네트워크의 휴대폰 등도 · 방화벽이 물을 수 있음) */
+        char *nm = evs(c->args.v[0], env); int port = (int)evn(c->args.v[1], env);
+        if (port < 1 || port > 65535) RT(c->args.v[1], "포트는 1 ~ 65535 입니다 (받은 값: %d)", port);
+        Peer *P = peerNew(nm, 3); P->port = port; P->srv = jdh_srv_listen(port, 0);
+        if (P->srv <= 0) { P->st = 2; RT(c, "포트 %d 을(를) 열지 못했습니다 (다른 프로그램이 쓰는 중이거나 막힘)", port); }
+        P->st = 1; char ip[64]; lanAddr(ip, sizeof ip);
+        /* 주소는 늘 찍음 (server.bat 창에서 보고 게임의 jaw.connect 에 씀) */
+        printf("⇄ 서버 '%s' 열림 — 이 PC: ws://127.0.0.1:%d · 같은 네트워크 (휴대폰 등): ws://%s:%d\n  게임에서: jaw.connect(\"%s\", \"위 주소\");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)\n", nm, port, ip, port, nm); fflush(stdout);
+        free(nm); return 1;
+    }
+    if (!strcmp(n, "reply") || !strcmp(n, "replyErr")) {   /* jaw.reply("이름", 요청번호, 값) · jaw.replyErr("이름", 요청번호, "메시지") */
+        char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); int req = (int)evn(c->args.v[1], env);
+        if (req < 1 || req > P->seq) RT(c->args.v[1], "요청 번호 %d 은(는) 받은 적이 없습니다 (jaw.receive 로 받은 [\"call\", 연결, 함수, 인자, 요청번호] 의 다섯째)", req);
+        Value v = ev(c->args.v[2], env);
+        for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req) {   /* 이미 답했거나 연결이 끊겼으면 아무것도 하지 않음 */
+            char *m;
+            if (!strcmp(n, "reply")) { char *j = json_of(v); m = jb_fmt("{\"t\":\"ret\",\"id\":%s,\"v\":%s}", P->pend[k].id, j); free(j); }
+            else { char *t = v.k == V_STR ? jb_strdup(v.u.s) : fmt_any(v), *j = json_of(v_str(t)); m = jb_fmt("{\"t\":\"err\",\"id\":%s,\"msg\":%s}", P->pend[k].id, j); free(t); free(j); }
+            hostSend(P->pend[k].ws, m); free(m); free(P->pend[k].id); P->pend[k] = P->pend[--P->npend]; break;
+        }
+        v_free(&v); free(nm); return 1;
+    }
+    if (!strcmp(n, "emitTo")) {   /* jaw.emitTo("이름", 연결번호, "알림", 값) — 한 클라이언트에만 (끊겼으면 무시) */
+        char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); int w = (int)evn(c->args.v[1], env);
+        char *en = evs(c->args.v[2], env); Value v = ev(c->args.v[3], env); char *j = json_of(v), *ej = json_of(v_str(en));
+        char *m = jb_fmt("{\"t\":\"ev\",\"name\":%s,\"v\":%s}", ej, j);
+        for (int k = 0; k < P->nconns; k++) if (P->conns[k] == w) hostSend(w, m);
+        free(m); free(j); free(ej); free(en); v_free(&v); free(nm); return 1;
+    }
     if (!strcmp(n, "emit")) {
         char *nm = evs(c->args.v[0], env), *en = evs(c->args.v[1], env); Peer *P = peerOf(nm, c); peerPump(P);
         if (P->st != 1) RT(c, "백엔드 '%s' 에 아직 연결되지 않았습니다 (jaw.peerOn 으로 확인)", nm);
         Value v = ev(c->args.v[2], env); char *j = json_of(v), *ej = json_of(v_str(en));
-        char *m = jb_fmt("{\"t\":\"ev\",\"name\":%s,\"v\":%s}", ej, j); peerSend(P, m);
+        char *m = jb_fmt("{\"t\":\"ev\",\"name\":%s,\"v\":%s}", ej, j);
+        if (P->kind == 3) for (int k = 0; k < P->nconns; k++) hostSend(P->conns[k], m);   /* 서버: 모든 클라이언트에 */
+        else peerSend(P, m);
         free(m); free(j); free(ej); v_free(&v); free(nm); free(en); return 1;
     }
     if (!strcmp(n, "ask")) {
         rt_need_async(c);
         char *nm = evs(c->args.v[0], env), *fn = evs(c->args.v[1], env); Peer *P = peerOf(nm, c);
+        if (P->kind == 3) RT(c, "'%s' 은(는) 이 프로그램이 연 서버라 ask 를 쓸 수 없습니다 — 클라이언트의 ask 는 jaw.receive 로 받아 jaw.reply 로 답합니다", nm);
         Value a = ev(c->args.v[2], env); char *aj = json_of(a), *fj = json_of(v_str(fn));
         double t0 = perf_now();
         for (peerPump(P); P->st == 0 && perf_now() - t0 < 10000; peerPump(P)) { int r = sleepTick(env, c); if (r != S_OK) { *st = r; return 1; } }
@@ -238,6 +351,11 @@ int peer_stmt(Node *c, Env *env, int *st) {
     if (!strcmp(n, "receive")) {
         rt_need_async(c);
         char *nm = evs(c->args.v[0], env); Peer *P = peerOf(nm, c);
+        if (P->kind == 3) {   /* 서버: [종류, 연결번호, 이름, 값, 요청번호] */
+            for (;;) { hostPump(P); if (P->nhq) break; if (P->srv <= 0) RT(c, "서버 '%s' 이(가) 닫혔습니다", nm); int r = sleepTick(env, c); if (r != S_OK) { *st = r; return 1; } }
+            Value l = P->hq[0]; memmove(P->hq, P->hq + 1, sizeof(Value) * (P->nhq - 1)); P->nhq--;
+            Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = l; free(nm); return 1;
+        }
         for (;;) { peerPump(P); if (P->nq) break; if (P->st == 2) RT(c, "백엔드 '%s' 와의 연결이 끊어졌습니다", nm); int r = sleepTick(env, c); if (r != S_OK) { *st = r; return 1; } }
         PEv e = P->q[0]; memmove(P->q, P->q + 1, sizeof(PEv) * (P->nq - 1)); P->nq--;
         Value l = v_list(1); list_push(l.u.l, v_str(e.name)); list_push(l.u.l, e.v); free(e.name);
@@ -251,6 +369,6 @@ int peer_stmt(Node *c, Env *env, int *st) {
 Value peer_query(Node *e, Env *env) {
     char *nm = evs(e->args.v[0], env); Peer *P = peerFind(nm); free(nm);
     if (P) peerPump(P);
-    if (!strcmp(e->name, "peerOn")) return v_num(P && P->st == 1);
-    return v_num(P ? P->nq : 0);
+    if (!strcmp(e->name, "peerOn")) return v_num(P && P->st == 1 && (P->kind != 3 || P->srv > 0));
+    return v_num(P ? (P->kind == 3 ? P->nhq : P->nq) : 0);
 }

@@ -6,7 +6,7 @@
 //
 //   이쪽 (back.js):
 //     const jdh = require('./jdh_bridge');
-//     const b = process.argv.includes('--stdio') ? jdh.stdio() : jdh.serve({ port: 7000 });
+//     const b = process.argv.includes('--stdio') ? jdh.stdio() : jdh.serve({ port: 7000 });   // host: '0.0.0.0' = 다른 PC · 휴대폰도 (기본은 이 PC 만)
 //     b.expose('score', (a, b) => a * b);            // 게임의 jaw.call 에 답함 (async 함수도 됨)
 //     b.on('hit', (v, peer) => b.send('boom', v));    // 게임의 jaw.send 를 받음
 //     b.send('spawn', [1, 2]);                         // 게임에 알림 → jaw.recv 로 [이름, 값]
@@ -82,4 +82,11 @@ function serve(opt = {}) {
   b.server = srv;
   return b;
 }
-module.exports = { serve, stdio, Bridge };
+// 서버 주소를 찍음 — 이 PC (127.0.0.1) 와 같은 네트워크의 다른 기기 (휴대폰 등) 가 쓸 주소
+function showUrls(port) {
+  const os = require('os'), ips = [];
+  for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) ips.push(a.address);
+  console.log(`⇄ 서버 열림 — 이 PC: ws://127.0.0.1:${port}` + (ips.length ? ' · 같은 네트워크 (휴대폰 등): ' + ips.map(ip => `ws://${ip}:${port}`).join(' · ') : ''));
+  console.log('  게임에서: jaw.connect("srv", "위 주소");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)');
+}
+module.exports = { serve, stdio, Bridge, showUrls };

@@ -39,8 +39,9 @@ class Bridge:
             except Exception as e:
                 peer.write(json.dumps({'t': 'err', 'id': m.get('id'), 'msg': str(e)}, ensure_ascii=False))
         elif m.get('t') == 'ev':
-            f = self.evs.get(m.get('name')) or self.evs.get('*')
+            f = self.evs.get(m.get('name'))
             if f: f(m.get('v'), peer)
+            elif self.evs.get('*'): self.evs['*'](m.get('v'), peer, m.get('name'))   # '*' = 모든 알림 (세 번째 = 알림 이름)
 
 
 class _StdioPeer:
@@ -69,7 +70,17 @@ class _WsPeer:
         except OSError: pass
 
 
-def serve(port=7000, host='127.0.0.1'):
+def show_urls(port):
+    """서버 주소를 찍음 — 이 PC (127.0.0.1) 와 같은 네트워크의 다른 기기 (휴대폰 등) 가 쓸 주소"""
+    ip = None
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('8.8.8.8', 80)); ip = s.getsockname()[0]; s.close()   # 보내지는 않음
+    except OSError: pass
+    print('⇄ 서버 열림 — 이 PC: ws://127.0.0.1:%d' % port + (' · 같은 네트워크 (휴대폰 등): ws://%s:%d' % (ip, port) if ip else ''), flush=True)
+    print('  게임에서: jaw.connect("srv", "위 주소");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)', flush=True)
+
+
+def serve(port=7000, host='127.0.0.1'):   # host='0.0.0.0' = 다른 PC · 휴대폰도 받음
     b = Bridge(); srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); srv.bind((host, port)); srv.listen(16)
 

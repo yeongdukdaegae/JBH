@@ -972,7 +972,8 @@ const BUILTINS={
   exportFile:{params:['string','string']},openFile:{params:['string']},   // 파일을 난독화해서 내려받기 · 기기의 파일을 골라 그 경로로 (난독화된 것도 풀어서 · 고를 때까지 기다림)
   // 밖의 프로그램 (백엔드) 과 주고받기 — JSON Lines 규약 (엔진 1.8 · sdk/bridge 의 도우미)
   connect:{params:['string','string']},spawn:{params:['string','string','json']},emit:{params:['string','string','any']},
-  ask:{params:['string','string','json']},receive:{params:['string']},disconnect:{params:['string']}
+  ask:{params:['string','string','json']},receive:{params:['string']},disconnect:{params:['string']},
+  host:{params:['string','int']},reply:{params:['string','int','any']},replyErr:{params:['string','int','string']},emitTo:{params:['string','int','string','any']}
 };
 const isL=t=>t==='list'||t==='compound';
 // 키 이름: 소문자 · 별칭 → 기본 이름 ("Space" " " → "space", "ArrowUp" → "up" …)
@@ -1998,12 +1999,13 @@ function deepEq(a,b){
 const kindTxt=v=>typeof v==='string'?`"${v}"`:isData(v)?'data':typeof v!=='object'?fmtAny(v):v.d?dimsTxt([v.r,v.c]):v.comp?'compound':'리스트';
 class Env{
   // self: 귀속된 오브젝트 id — 바깥 환경까지 찾아봄 (실행 중에 귀속되면 같은 파일의 모든 run 에 바로 보임) · tk: 귀속 실행 (지우면 멈춤)
-  constructor(p){this.p=p;this.m=new Map();this._s=undefined;this.tk=p?p.tk:null;}
+  constructor(p){this.p=p;this.m=new Map();this._s=undefined;this.tk=p?p.tk:null;this.id=++Env.N;}   // id: 변수 자리 캐시 (slotOf) 가 같은 환경인지
   get self(){for(let e=this;e;e=e.p)if(e._s!==undefined)return e._s;return null;}
   set self(v){this._s=v;}
   get(n){for(let e=this;e;e=e.p){const s=e.m.get(n);if(s)return s;}return null;}
-  def(n,ty,v){this.m.set(n,{ty,v});}
+  def(n,ty,v){const o=this.m.get(n);if(o){o.ty=ty;o.v=v;}else this.m.set(n,{ty,v});}   // 다시 선언하면 같은 자리 (C 의 env_def 와 같음)
 }
+Env.N=0;
 /*DEV-START*/
 // ---- 사용자 라이브러리 (.jbx · JDH 로 구운 것) — JawBreaker Dev. 전용 ----
 //   파일: "JBLX" u32 개수 · (u32 경로 길이 · 경로 · u32 크기 · 내용)…  →  jdl.json (선언) · lib.wasm (C 구현을 웹용으로 컴파일한 것) · native/… (C 소스) · doc/…
@@ -2290,7 +2292,7 @@ const JBEXT={
       const man={perms:lib.perms.slice(),host:JBX_HOST,net:lib.perms.includes('network')&&netGrant.has(lib.id)};
       if(lib.perms.includes('files.read')&&!grant.has(lib.id))io.sys&&io.sys(`⧉ 라이브러리 ${lib.id}: 파일 읽기를 허락하지 않아 파일이 없는 것처럼 실행합니다`);
       if(lib.perms.includes('network')&&!netGrant.has(lib.id))io.sys&&io.sys(`⧉ 라이브러리 ${lib.id}: 네트워크를 허락하지 않아 접속하지 않습니다`);
-      if(lib.perms.includes('server'))io.sys&&io.sys(`⧉ 라이브러리 ${lib.id}: 서버 (접속 받기) 는 EXE 에서만 됩니다 — 여기서는 포트를 열지 않습니다`);
+      if(lib.perms.includes('server')&&!lib.id.startsWith('src_'))io.sys&&io.sys(`⧉ 라이브러리 ${lib.id}: 서버 (접속 받기) 는 EXE 에서만 됩니다 — 여기서는 포트를 열지 않습니다`);
       const files=lib.perms.includes('files.read')&&grant.has(lib.id)?jbxFiles(prog.files):null;
       const L=jbxInstance(lib,man,files,this.host,io);L.onErr=onErr;this.live.set(lib.id,L);
       all.push(L.ready.then(()=>{L.ok=true;io.sys&&io.sys(`⧉ 라이브러리 ${lib.id}${lib.version?' '+lib.version:''}`);},
@@ -2870,7 +2872,15 @@ async function execProgram(prog,io,ctl){
   function textOf(o,n){if(o.kind!=='text')throw rt(`'${o.id}' 은(는) 글자 오브젝트가 아니라 Text 가 없습니다 (dis.setText 로 만든 오브젝트만)`,n);return o.text;}
   const bg=new Set();   // setup() 으로 같이 실행 중인 작업
   let disOn=false;
-  const slotOf=(info,name,env,n)=>info&&info.kind==='public'?pub.get(name):info&&info.kind==='pvar'?pslot(name,env,n):env.get(name);
+  // 변수 자리: 같은 환경 (id) · 같은 변수 수면 지난번 자리 (바깥 환경은 안쪽이 도는 동안 멈춰 있어 새 변수가 생기지 않음 — C 의 slot_of 와 같음)
+  const slotOf=(info,name,env,n)=>{
+    if(info&&info.kind==='public')return pub.get(name);
+    if(info&&info.kind==='pvar')return pslot(name,env,n);
+    if(n&&n.cId===env.id&&n.cN===env.m.size&&n.cName===name)return n.cSlot;
+    const sl=env.get(name);
+    if(n&&sl){n.cId=env.id;n.cN=env.m.size;n.cName=name;n.cSlot=sl;}
+    return sl;
+  };
   function pslot(name,env,n){   // 부모 → 그 부모 … 순서로, 귀속된 파일의 최상위 변수를 찾음
     if(env.self===null)throw rt(`부모 변수 '${name}' 은(는) 오브젝트에 귀속되어 실행될 때만 쓸 수 있습니다`,n);
     const me=objects.get(env.self);
@@ -3453,7 +3463,11 @@ async function execProgram(prog,io,ctl){
         return r.then(()=>seq(list,k,env),e=>{const g=gotoIdx(list,e);if(g<0)throw e;return seq(list,g,env);});}
     }
   }
-  const block=(list,env)=>seq(list,0,new Env(env));
+  // 블록: var 가 없으면 새 환경 없이 (반복마다 만들지 않음 — 이 블록에서 새 변수가 생기지 않으므로 같음)
+  const block=(list,env)=>{
+    if(list.decl===undefined)list.decl=list.some(x=>x.k==='var'&&!x.pub);
+    return seq(list,0,list.decl?new Env(env):env);
+  };
   function ifBody(s,env){
     if(ev(s.cond,env)!==0)return block(s.then,env);
     if(s.else)return s.elseIf?exec(s.else[0],env):block(s.else,env);
@@ -3536,7 +3550,13 @@ async function execProgram(prog,io,ctl){
       case 'if':return runIf(s,env);
       case 'loop':return runLoop(s,env);
       case 'run':return block(s.body,env);
-      case 'call':return callFn(s,env);
+      case 'call':
+        if(s.target.mod==='jawbreaker'&&(s.target.name==='return'||s.target.name==='break')){   // 빠른 길: 큰 callFn 에 들어가지 않음 (callFn 의 같은 case 와 같음)
+          selfNow=env.self;
+          if(s.ret)throw new JBRet(co(ev(s.args[0],env),s.retTy));
+          throw new JBJump(s.target.name,s.jump);
+        }
+        return callFn(s,env);
     }
   }
   // 파일 최상위 var 를 먼저 만들고, run{ } 블록들은 동시에 실행 (변수는 공유)
@@ -3680,6 +3700,8 @@ async function execProgram(prog,io,ctl){
           const m=P.q.shift();slotOf(c.asInfo,c.asName,env,c).v={items:[m.name,m.v],comp:true};return;
         })();
         case 'disconnect':{peerClose(String(ev(c.args[0],env)));return;}
+        case 'host':throw rt('jaw.host (서버 열기) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우고, 여기서는 jaw.connect 로 접속하십시오',c);
+        case 'reply':case 'replyErr':case 'emitTo':throw rt(`'${String(ev(c.args[0],env))}' 서버가 없습니다 — jaw.${t.name} 은 jaw.host 로 연 서버에서 씁니다 (EXE 에서만)`,c);
         case 'copyFileData':{   // jaw.copyFileData("경로") as ("data 변수") — 프로젝트 파일의 바이트를 data 변수로 (이번 실행에서 쓴 것도)
           const raw=String(ev(c.args[0],env)),path=resolveTaskPath(raw,c.file),t=path&&!jbxPathP(path)?(jsonOut.has(path)?jsonOut.get(path):prog.files[path]):undefined;
           if(typeof t!=='string')throw rt(`프로젝트에 '${path||raw}' 파일이 없습니다`,c.args[0]);
@@ -4894,7 +4916,7 @@ function genC(prog){
           }
           else if(t.name==='loadJson'){used.json=true;used.list=true;L(`{ jb_list _t = {0}; jb_loadJson(&_t, ${cx(s.args[0])}, ${s.line}); jb_lmove(&${vname(s.jinfo)}, &_t); }`);}
           else if(t.name==='genJson'){used.json=true;used.list=true;L(`jb_genJson(${cx(s.args[0])}, ${cx(s.args[1])}, ${s.line});`);}
-          else if(['exportFile','openFile','overWriteFile','copyFileData','connect','spawn','emit','ask','receive','disconnect'].includes(t.name))throw new JBError(`C 변환은 아직 jaw.${t.name} 을 지원하지 않습니다 (편집기 · HTML 내보내기에서만 실행됨)`,s.line,s.file);
+          else if(['exportFile','openFile','overWriteFile','copyFileData','connect','spawn','emit','ask','receive','disconnect','host','reply','replyErr','emitTo'].includes(t.name))throw new JBError(`C 변환은 아직 jaw.${t.name} 을 지원하지 않습니다 (편집기 · HTML 내보내기에서만 실행됨)`,s.line,s.file);
           else if(t.name==='terminate'){used.exit=true;L('exit(0);');}
           else if(t.name==='sendto'){used.sendto=true;sendHere=true;L(`{ jb_next_ = ${tname(s.taskPath)}; goto jb_send_end_; }   /* sendto: 이 run 은 끝 → 그 파일로 */`);}
           else if(t.name==='setup')L(`jb_setup(${tidx.get(s.taskPath)});`);

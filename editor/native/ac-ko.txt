@@ -76,6 +76,10 @@ jawbreaker	emit	builtin	("이름", "알림", 값)	emit($0);	jawbreaker · 백엔
 jawbreaker	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	jawbreaker · 백엔드의 함수를 부르고 답을 기다림 (10초까지)
 jawbreaker	receive	builtin	("이름") as ("compound 변수")	receive("$0");	jawbreaker · 백엔드가 보낸 다음 알림을 기다림 → [이름, 값]
 jawbreaker	disconnect	builtin	("이름")	disconnect("$0");	jawbreaker · 백엔드 연결을 닫음
+jawbreaker	host	builtin	("이름", 포트)	host($0);	jawbreaker · 서버를 열어 클라이언트의 connect 를 받음 (EXE 만 · 모든 주소)
+jawbreaker	reply	builtin	("이름", 요청번호, 값)	reply($0);	jawbreaker · 서버: 받은 ask 에 답함
+jawbreaker	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	jawbreaker · 서버: 받은 ask 에 오류로 답함 (그 클라이언트의 그 줄 오류)
+jawbreaker	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	jawbreaker · 서버: 한 클라이언트에만 알림을 보냄
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)
 DisPlayer	waitF	func	(int 프레임)	waitF($0);	DisPlayer · 화면 프레임 n 개만큼 기다림 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래

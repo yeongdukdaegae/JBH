@@ -180,6 +180,17 @@
 //   jaw.disconnect("p");   式: jaw.peerOn("p") (接続中 1) · jaw.peerMsgs("p") (たまった通知の数)
 //   バックエンド側のヘルパー: JDH インストールフォルダの sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
+// ── サーバー (server.bat) — HTML · APK · EXE ゲームが jaw.connect で接続 ──
+//   作成: jdh new server 名前 [jb | node | python]   → server.bat をダブルクリックで起動 (アドレスが表示される · Ctrl+C で終了)
+//   jb サーバー (EXE 実行環境 · Web · HTML · APK では開けない):
+//   jaw.host("srv", 7000);                     サーバーを開く (すべてのアドレス · 同じネットワークのスマホも · 初回はファイアウォールが尋ねることがある)
+//   jaw.receive("srv") as ("m");               次のものを待つ → m = [種類, 接続番号, 名前, 値, 要求番号]
+//                                · 種類: "open" (名前 = 送信元) · "close" · "ev" (通知 · 値) · "call" (関数 · 値 = [引数] · 要求番号)
+//   jaw.reply("srv", m[5], 値);   jaw.replyErr("srv", m[5], "メッセージ");   ask に答える (エラーならそのクライアントのその行がエラー)
+//   jaw.emit("srv", "通知", 値);  全員に · jaw.emitTo("srv", 接続番号, "通知", 値);  1 人に · jaw.disconnect("srv"); 閉じる
+//   ゲーム (クライアント): jaw.connect("srv", "ws://192.168.0.5:7000"); あとは上の ask · emit · receive のまま
+//   · APK は jaw.connect があればインターネット権限 · ws:// 許可を入れる · https で開いたページは ws:// に接続できない (wss:// が必要)
+//
 // ── C · C++ 下位言語 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
 //   C 側: #include "jdh.h"  JB_EXPORT int add(int a, int b) { return a + b; }   → var int call n = m.add(1, 2);

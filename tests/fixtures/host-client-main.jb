@@ -1,0 +1,17 @@
+Use jawbreaker call jaw;
+// host-main.jb 서버에 접속하는 클라이언트 (웹 · HTML · APK · EXE 같은 코드) — 마지막 ask 는 일부러 서버가 오류로 답함
+run{
+    jaw.connect("s", "ws://127.0.0.1:7020");
+    var compound call e = [];
+    jaw.receive("s") as ("e");
+    var int call n = 0;
+    jaw.ask("s", "add", [3, 4]) as ("n");
+    var string call g = "";
+    jaw.ask("s", "greet", ["lee"]) as ("g");
+    var compound call sh = [1, "x"];
+    jaw.emit("s", "shout", sh);
+    var compound call e2 = [];
+    jaw.receive("s") as ("e2");
+    print("client hello=" + e[1] + " add=" + n + " greet=" + g + " echo=" + e2);
+    jaw.ask("s", "nope", []) as ("g");
+}

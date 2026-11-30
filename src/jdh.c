@@ -705,6 +705,82 @@ static int cmdNewProject(const char *name) {
     printf("✔ 프로젝트를 만들었습니다: %s/\n    run.bat  두 번 누르면 main 을 실행 (서버도 이 창에서 · 끝내려면 Ctrl+C)\n", name);
     return 0;
 }
+/* jdh new server <이름> [jb|node|python] — server.bat 을 두 번 누르면 서버가 돎 · 클라이언트 (HTML · APK · EXE 게임) 는 jaw.connect 로 접속
+ *   jb = 이 언어로 (jaw.host · EXE 실행기 = jdh run) · node · python = sdk/bridge 의 도우미 (같은 규약) */
+static const char *TPL_SRV_JB =
+"Use jawbreaker call jaw;\n"
+"// 서버 — server.bat 을 두 번 누르면 이 파일이 돕니다 (jdh run · 창 없이 이 콘솔에서 · 끝내려면 Ctrl+C)\n"
+"// 클라이언트 (HTML · APK · EXE 게임) 는 같은 코드로 접속합니다 — 주소는 서버를 켜면 이 창에 나옵니다:\n"
+"//   jaw.connect(\"srv\", \"ws://192.168.0.5:7000\");          (같은 PC 면 ws://127.0.0.1:7000)\n"
+"//   var int call n = 0;  jaw.ask(\"srv\", \"add\", [3, 4]) as (\"n\");     → 7\n"
+"//   jaw.emit(\"srv\", \"chat\", \"안녕\");   var compound call e = [];  jaw.receive(\"srv\") as (\"e\");   → [\"chat\", \"안녕\"]\n"
+"// 받은 것 m = [종류, 연결번호, 이름, 값, 요청번호]  · 종류: \"open\" (이름 = 보낸 곳) · \"close\" · \"ev\" (알림) · \"call\" (값 = [인자])\n"
+"run{\n"
+"    jaw.host(\"srv\", 7000);\n"
+"    loop [1 == 1]{\n"
+"        var compound call m = [];\n"
+"        jaw.receive(\"srv\") as (\"m\");\n"
+"        if [m[1] == \"open\"]{ print(\"접속: \" + m[3]); }\n"
+"        if [m[1] == \"close\"]{ print(\"끊김: \" + m[2]); }\n"
+"        if [m[1] == \"call\"]{\n"
+"            if [m[3] == \"add\"]{ jaw.reply(\"srv\", m[5], m[4][1] + m[4][2]); }\n"
+"            else { jaw.replyErr(\"srv\", m[5], \"모르는 함수: \" + m[3]); }\n"
+"        }\n"
+"        if [m[1] == \"ev\"]{ jaw.emit(\"srv\", m[3], m[4]); }   // 받은 알림을 모두에게 (채팅처럼) · 한 명에게만은 jaw.emitTo(\"srv\", 연결번호, 알림, 값)\n"
+"    }\n"
+"}\n";
+static const char *TPL_SRV_JS =
+"// 서버 — server.bat 을 두 번 누르면 node 로 이 파일이 돕니다 (Node 18+ · 끝내려면 Ctrl+C)\n"
+"// 클라이언트 (HTML · APK · EXE 게임) 는 같은 코드로 접속합니다 — 주소는 서버를 켜면 이 창에 나옵니다:\n"
+"//   jaw.connect(\"srv\", \"ws://192.168.0.5:7000\");   jaw.ask(\"srv\", \"add\", [3, 4]) as (\"n\");   jaw.emit(\"srv\", \"chat\", \"안녕\");   jaw.receive(\"srv\") as (\"e\");\n"
+"const jdh = require('./jdh_bridge');\n"
+"const PORT = 7000;\n"
+"const b = jdh.serve({ port: PORT, host: '0.0.0.0' });   // 0.0.0.0 = 같은 네트워크의 휴대폰 등도 받음 (이 PC 만이면 '127.0.0.1')\n"
+"jdh.showUrls(PORT);\n"
+"b.expose('add', (a, c) => a + c);                     // 게임의 jaw.ask(\"srv\", \"add\", [3, 4]) 에 답함\n"
+"b.on('*', (v, peer, name) => b.send(name, v));        // 받은 알림을 모두에게 (채팅처럼 · 한 명에게만은 b.send(이름, 값, peer))\n";
+static const char *TPL_SRV_PY =
+"# 서버 — server.bat 을 두 번 누르면 python 으로 이 파일이 돕니다 (Python 3.8+ · 끝내려면 Ctrl+C)\n"
+"# 클라이언트 (HTML · APK · EXE 게임) 는 같은 코드로 접속합니다 — 주소는 서버를 켜면 이 창에 나옵니다:\n"
+"#   jaw.connect(\"srv\", \"ws://192.168.0.5:7000\");   jaw.ask(\"srv\", \"add\", [3, 4]) as (\"n\");   jaw.emit(\"srv\", \"chat\", \"안녕\");   jaw.receive(\"srv\") as (\"e\");\n"
+"import jdh_bridge as jdh\n"
+"PORT = 7000\n"
+"b = jdh.serve(port=PORT, host='0.0.0.0')   # 0.0.0.0 = 같은 네트워크의 휴대폰 등도 받음 (이 PC 만이면 '127.0.0.1')\n"
+"jdh.show_urls(PORT)\n"
+"b.expose('add', lambda a, c: a + c)                       # 게임의 jaw.ask(\"srv\", \"add\", [3, 4]) 에 답함\n"
+"b.on('*', lambda v, peer, name: b.send(name, v))          # 받은 알림을 모두에게 (채팅처럼 · 한 명에게만은 b.send(이름, 값, peer))\n"
+"b.run()\n";
+/* server.bat — %1 = 실행할 명령 (jdh run . · node server.js · python server.py) · 끝나면 늘 키를 기다림 (JDH_NOPAUSE 면 아님) */
+static char *srvBat(const char *kind) {
+    const char *chk = !strcmp(kind, "node") ? "where node >nul 2>nul\r\nif errorlevel 1 (\r\n  echo Node.js 가 없습니다 - https://nodejs.org 에서 설치하십시오.\r\n  pause\r\n  exit /b 1\r\n)\r\n"
+        : !strcmp(kind, "python") ? "set JB_PY=\r\nwhere py >nul 2>nul && set \"JB_PY=py -3\"\r\nif not defined JB_PY where python >nul 2>nul && set \"JB_PY=python\"\r\nif not defined JB_PY (\r\n  echo Python 이 없습니다 - https://www.python.org 에서 설치하십시오.\r\n  pause\r\n  exit /b 1\r\n)\r\n"
+        : "where jdh >nul 2>nul\r\nif errorlevel 1 (\r\n  echo jdh 를 찾을 수 없습니다 - JDH 가 설치되어 있는지 확인하십시오.\r\n  pause\r\n  exit /b 1\r\n)\r\n";
+    const char *run = !strcmp(kind, "node") ? "node server.js" : !strcmp(kind, "python") ? "%JB_PY% server.py" : "jdh run .";
+    return fmtdup("@echo off\r\nchcp 65001 >nul\r\nrem Jawbreaker server (%s): double-click to start. Stop with Ctrl+C.\r\ncd /d \"%%~dp0\"\r\n%s%s\r\nset JB_CODE=%%errorlevel%%\r\n"
+        "if not defined JDH_NOPAUSE (\r\n  echo.\r\n  echo 서버가 끝났습니다 ^(종료 코드 %%JB_CODE%%^). 아무 키나 누르면 창을 닫습니다.\r\n  pause >nul\r\n)\r\nexit /b %%JB_CODE%%\r\n", kind, chk, run);
+}
+static int cmdNewServer(const char *name, const char *kind) {
+    if (!kind) kind = "jb";
+    if (strcmp(kind, "jb") && strcmp(kind, "node") && strcmp(kind, "python")) die("서버 종류는 jb · node · python 중 하나입니다: %s", kind);
+    if (isDir(name) || isFile(name)) die("이미 '%s' 이(가) 있습니다", name);
+    char *p, *t; mkdirs(name);
+    if (!strcmp(kind, "jb")) {
+        p = fmtdup("%s/lib", name); mkdirs(p); free(p);
+        t = fmtdup("// Jawbreaker 프로젝트 파일 — 이 파일이 있는 폴더가 프로젝트 최상위입니다.\njbs 1\nname = %s\nmain = server.jb\n", baseName(name));
+        p = fmtdup("%s/project.jbs", name); writeAll(p, t, strlen(t)); free(p); free(t);
+        p = fmtdup("%s/server.jb", name); writeAll(p, TPL_SRV_JB, strlen(TPL_SRV_JB)); free(p);
+    } else {
+        int js = !strcmp(kind, "node"); const char *bf = js ? "jdh_bridge.js" : "jdh_bridge.py";
+        char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
+        char *src = fmtdup("%s/bridge/%s", sdk, bf); size_t n; unsigned char *b = readAll(src, &n);
+        if (!b) die("도우미 파일이 없습니다: %s — JDH 를 다시 설치해 주세요", src);
+        p = fmtdup("%s/%s", name, bf); writeAll(p, b, n); free(p); free(b); free(src);
+        p = fmtdup("%s/%s", name, js ? "server.js" : "server.py"); writeAll(p, js ? TPL_SRV_JS : TPL_SRV_PY, strlen(js ? TPL_SRV_JS : TPL_SRV_PY)); free(p);
+    }
+    t = srvBat(kind); p = fmtdup("%s/server.bat", name); writeAll(p, t, strlen(t)); free(p); free(t);
+    printf("✔ 서버를 만들었습니다 (%s): %s/\n    server.bat  두 번 누르면 서버가 돎 (주소가 창에 나옴 · 끝내려면 Ctrl+C)\n    클라이언트 (HTML · APK · EXE 게임): jaw.connect(\"srv\", \"ws://주소:7000\");\n", kind, name);
+    return 0;
+}
 static int cmdLibCheck(const char *dir, Lib **out) {
     Lib *L = libLoad(dir);
     printf("검사: %s\n", L->dir);
@@ -1820,6 +1896,20 @@ static Bb axml(AxEl *root) {
     free(data.b); free(pool.b); free(rm.b); free(body.b);
     return out;
 }
+/* 코드 (.jb · .jbl) 가 jaw.connect 를 쓰는지 — 별칭.connect( 꼴을 찾음 (주석까지 보므로 넉넉하게) · 웹 판 apkNet 과 같음 */
+static int codeConnects(const char *pd) {
+    PList pl = { NULL, 0 }; projScan(pd, "", &pl); int r = 0;
+    for (int i = 0; i < pl.n && !r; i++) {
+        if (!endsWith(pl.path[i], ".jb") && !endsWith(pl.path[i], ".jbl")) continue;
+        char *fp = fmtdup("%s/%s", pd, pl.path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
+        for (char *q = t; (q = strstr(q, ".connect")); q += 8) {
+            char *e = q + 8; while (*e == ' ' || *e == '\t') e++;
+            if (*e == '(' && q > t && (isalnum((unsigned char)q[-1]) || q[-1] == '_' || (unsigned char)q[-1] >= 0x80)) { r = 1; break; }
+        }
+        free(t);
+    }
+    return r;
+}
 #define AA(n_, id_, t_, s_, v_) (AxAttr){ n_, id_, 1, t_, s_, v_ }
 static Bb apkManifest(const char *pkg, uint32_t vcode, const char *vname, const char *label, int orient, int net) {
     static AxEl man, sdk, perm, app, act, filt, action, cat;
@@ -1832,6 +1922,7 @@ static Bb apkManifest(const char *pkg, uint32_t vcode, const char *vname, const 
     if (net) { perm.name = "uses-permission"; perm.at[0] = AA("name", 0x01010003, 3, "android.permission.INTERNET", 0); perm.nat = 1; man.kid[man.nkid++] = &perm; }
     app.name = "application"; app.at[0] = AA("label", 0x01010001, 3, label, 0); app.at[1] = AA("icon", 0x01010002, 1, NULL, 0x7f010000);
     app.at[2] = AA("hardwareAccelerated", 0x010102d3, 0x12, NULL, 0xffffffffu); app.at[3] = AA("allowBackup", 0x01010280, 0x12, NULL, 0xffffffffu); app.nat = 4;
+    if (net) app.at[app.nat++] = AA("usesCleartextTraffic", 0x010104ec, 0x12, NULL, 0xffffffffu);   /* ws:// · http:// (같은 네트워크의 PC 서버 등) — Android 9 부터는 기본으로 막힘 */
     man.kid[man.nkid++] = &app;
     act.name = "activity"; act.at[0] = AA("theme", 0x01010000, 1, NULL, 0x01030007); act.at[1] = AA("name", 0x01010003, 3, "com.jawbreaker.app.MainActivity", 0);
     act.at[2] = AA("exported", 0x01010010, 0x12, NULL, 0xffffffffu); act.at[3] = AA("screenOrientation", 0x0101001e, 0x10, NULL, (uint32_t)orient);
@@ -2074,6 +2165,7 @@ static int cmdBuildApk(const char *projArg, ApkOpt *o) {
         if (iconN < 8 || memcmp(icon, "\x89PNG", 4)) die("아이콘은 PNG 그림만 씁니다: %s", o->icon);
     }
     int nf, net, grant; Sb html = gameHtml(pd, o->lang, o->ram, &nf, &net, &grant);
+    if (!net && codeConnects(pd)) net = 1;   /* jaw.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */
     Bb man = apkManifest(pkg, (uint32_t)vc, vn, label, orient, net);
     size_t dn, an, in; unsigned char *dex = unb64(tdex, &dn), *arsc = unb64(tarsc, &an), *dicon = unb64(ticon, &in);
     ZEnt e[5] = { {"AndroidManifest.xml", man.b, man.n}, {"classes.dex", dex, dn}, {"resources.arsc", arsc, an},
@@ -2348,6 +2440,7 @@ static void usage(void) {
          "\n"
          "  jdh version                      버전\n"
          "  jdh new project <이름>           빈 프로젝트 폴더 만들기\n"
+         "  jdh new server <이름> [jb|node|python]  서버 폴더 (server.bat 을 두 번 누르면 돎 · 게임은 jaw.connect 로 접속)\n"
          "  jdh new lib <id>                 라이브러리 틀 만들기\n"
          "  jdh lib check [폴더]             선언과 C 구현이 맞는지 검사 (컴파일해 봄)\n"
          "  jdh lib build [폴더] [-o 파일]   라이브러리 폴더를 .jbx 하나로 굽기\n"
@@ -2388,6 +2481,7 @@ int main(int argc, char **argv) {
         if (argc < 4) die("이름이 필요합니다: jdh new %s <이름>", b);
         if (!strcmp(b, "lib")) return cmdNewLib(argv[3]);
         if (!strcmp(b, "project")) return cmdNewProject(argv[3]);
+        if (!strcmp(b, "server")) return cmdNewServer(argv[3], argc > 4 ? argv[4] : NULL);
     }
     if (!strcmp(a, "run")) return cmdRun(b);
     if (!strcmp(a, "check")) return cmdCheck(b);

@@ -180,6 +180,17 @@
 //   jaw.disconnect("p");   식: jaw.peerOn("p") (연결됨 1) · jaw.peerMsgs("p") (쌓인 알림 수)
 //   백엔드 쪽 도우미: JDH 설치 폴더의 sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
 //
+// ── 서버 (server.bat) — HTML · APK · EXE 게임이 jaw.connect 로 접속 ──
+//   만들기: jdh new server 이름 [jb | node | python]   → server.bat 을 두 번 누르면 돎 (주소가 창에 나옴 · Ctrl+C 로 끝)
+//   jb 서버 (EXE 실행기 · 웹 · HTML · APK 에서는 열 수 없음):
+//   jaw.host("srv", 7000);                     서버를 엶 (모든 주소 · 같은 네트워크의 휴대폰도 · 처음이면 방화벽이 물을 수 있음)
+//   jaw.receive("srv") as ("m");               다음 것을 기다림 → m = [종류, 연결번호, 이름, 값, 요청번호]
+//                                · 종류: "open" (이름 = 보낸 곳) · "close" · "ev" (알림 · 값) · "call" (함수 · 값 = [인자] · 요청번호)
+//   jaw.reply("srv", m[5], 값);   jaw.replyErr("srv", m[5], "메시지");   ask 에 답함 (오류면 그 클라이언트의 그 줄 오류)
+//   jaw.emit("srv", "알림", 값);  모두에게 · jaw.emitTo("srv", 연결번호, "알림", 값);  한 명에게 · jaw.disconnect("srv"); 닫음
+//   게임 (클라이언트): jaw.connect("srv", "ws://192.168.0.5:7000"); 그다음은 위의 ask · emit · receive 그대로
+//   · APK 는 jaw.connect 가 있으면 인터넷 권한 · ws:// 허용을 넣음 · https 로 연 페이지는 ws:// 에 접속하지 못함 (wss:// 필요)
+//
 // ── C · C++ 하위 언어 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
 //   C 쪽: #include "jdh.h"  JB_EXPORT int add(int a, int b) { return a + b; }   → var int call n = m.add(1, 2);
