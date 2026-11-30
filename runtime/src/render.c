@@ -919,7 +919,7 @@ static void ptrUp(int id, double x, double y) {
     if (nClick == 32) { memmove(clickLog, clickLog + 1, sizeof(Click) * 31); nClick--; }
     Click *k = &clickLog[nClick++]; k->dx = dx; k->dy = dy; k->ux = x; k->uy = y; k->t = perf_now(); k->f = RT_FRAME; k->df = df;
 }
-/* 테스트용: --keys "ms:키:d|u,…" */
+/* 테스트용: --keys "ms:키:d|u,…" (ms = 창이 열린 때부터) */
 typedef struct { double t; char key[24]; int down; int done; } KS;
 static KS *ks; static int nks, ksParsed;
 static void keyScript(void) {
@@ -932,7 +932,8 @@ static void keyScript(void) {
             k->t = atof(tok); snprintf(k->key, sizeof k->key, "%s", a + 1); k->down = b[1] != 'u'; nks++;
         }
     }
-    double now = perf_now();
+    static double t0; if (!t0) t0 = perf_now();   /* 시각은 창이 열린 뒤 첫 프레임부터 (CI 에서 창이 늦게 열려도 밀린 입력이 한꺼번에 일어나지 않게) */
+    double now = perf_now() - t0;
     for (int i = 0; i < nks; i++) {
         if (ks[i].done || now < ks[i].t) continue; ks[i].done = 1;
         if (!strncmp(ks[i].key, "click@", 6)) {   /* click@x;y (화면 단위) */
