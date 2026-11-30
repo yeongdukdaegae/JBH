@@ -29,6 +29,7 @@ if not exist dist\sdk\bridge mkdir dist\sdk\bridge
 copy /y sdk\bridge\* dist\sdk\bridge\ >nul || exit /b 1
 if not exist dist\sdk\libs mkdir dist\sdk\libs
 copy /y sdk\libs\*.jbx dist\sdk\libs\ >nul || exit /b 1
+copy /y sdk\libs\*.jbl dist\sdk\libs\ >nul || exit /b 1
 xcopy /e /i /q /y runtime\src dist\sdk\runtime\src >nul || exit /b 1
 xcopy /e /i /q /y runtime\vendor dist\sdk\runtime\vendor >nul || exit /b 1
 if not exist dist\sdk\runtime\win mkdir dist\sdk\runtime\win
