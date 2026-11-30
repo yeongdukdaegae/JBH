@@ -203,7 +203,7 @@ jobs:
           Copy-Item tests\fixtures\net-main.jb NetGame\main.jb -Force
           dist\bin\jdh.exe build exe NetGame -o Net.exe; if ($LASTEXITCODE) { exit 1 }
           $srv = Start-Process python -ArgumentList 'tests\net_server.py','8770','8771' -PassThru -WindowStyle Hidden
-          Start-Sleep -Seconds 2
+          foreach ($pt in @(8770, 8771)) { for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', $pt); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } } }   # 시험 서버가 포트를 열 때까지 (최대 15초씩)
           $bad = 0
           try {
             $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
