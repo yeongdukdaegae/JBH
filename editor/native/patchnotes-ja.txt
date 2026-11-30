@@ -1,0 +1,20 @@
+0.8.9
+追加
+· Zerver — ネットワーク · サーバー · Web API を Use Zerver call zer; で (以前の jaw.connect · jaw.host … は zer. に移動)
+· サーバープロジェクト — 新規プロジェクト → 新規サーバー (JawBreaker · Node.js · Python) · server.bat で実行 · serverSettings.json (ポート · この PC のみ · 最大パケット · 毎秒の制限 · 同時接続 · 証明書)
+· サーバー機能 — HTTP · セキュアサーバー (https · wss) · API パス · 再接続 · 複数ファイルで分担 · タイマー (zer.every · after) · サーバーデータの値 (clients · ping · stats · conns)
+· サーバー EXE — JB サーバー · Node.js · Python サーバー (その PC の node · python で)
+· Web API の呼び出し — zer.get · zer.request
+· 保存 — Use Store call db; (set · get · keys · append · items · clear)
+· 文字列 · JSON 関数 — joinStr · toJson · fromJson · urlEncode · urlDecode · base64 · sha256Str · randomToken
+· 基本のサーバー設定ライブラリ — zerkit (設定 · 記録 · HTTP) · ServerKit (ゲームファイルを Web で公開)
+· ハイパーリンク [[アドレス|色]] — ログ · 文字オブジェクト · クリックでブラウザー
+· エディター — js · C · C++ · C# · Python · バッチファイルの編集 · 言語ごとの色分け · 文法チェック (jdh check · F7)
+· JawBreaker Dev. — シェルを開く · 設定「実行コンソールを別ウィンドウで」 · パッチノート
+· 実行が速くなった (EXE · Web)
+修正
+· Web 版で JS ファイルを検査するとき、その中のコードがエディターで実行されることがあった問題
+· 壊れた保存ファイルが空の内容で上書きされることがあった問題
+· ネイティブエディターの自動補完に Store (db.) がなかった問題
+· TypeScript の型注釈を文法エラーとして報告していた問題
+· Web 版で拡張子を書いた新規ファイル (x.c など) の名前の後ろに .jb が付いていた問題

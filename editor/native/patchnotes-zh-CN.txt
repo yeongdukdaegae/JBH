@@ -1,0 +1,20 @@
+0.8.9
+新增
+· Zerver — 用 Use Zerver call zer; 使用网络 · 服务器 · Web API (以前的 jaw.connect · jaw.host … 移到 zer.)
+· 服务器项目 — 新建项目 → 新建服务器 (JawBreaker · Node.js · Python) · 用 server.bat 运行 · serverSettings.json (端口 · 仅本机 · 最大数据包 · 每秒限制 · 同时连接 · 证书)
+· 服务器功能 — HTTP · 安全服务器 (https · wss) · API 路径 · 重新连接 · 多个文件分担 · 定时器 (zer.every · after) · 服务器数据值 (clients · ping · stats · conns)
+· 服务器 EXE — JB 服务器 · Node.js · Python 服务器 (用该电脑的 node · python)
+· 调用 Web API — zer.get · zer.request
+· 存储 — Use Store call db; (set · get · keys · append · items · clear)
+· 字符串 · JSON 函数 — joinStr · toJson · fromJson · urlEncode · urlDecode · base64 · sha256Str · randomToken
+· 基本服务器设置库 — zerkit (设置 · 记录 · HTTP) · ServerKit (在网页上提供游戏文件)
+· 超链接 [[地址|颜色]] — 日志 · 文字对象 · 点击后用浏览器打开
+· 编辑器 — 编辑 js · C · C++ · C# · Python · 批处理文件 · 按语言着色 · 语法检查 (jdh check · F7)
+· JawBreaker Dev. — 打开 Shell · 设置「在单独窗口中显示运行控制台」 · 更新说明
+· 运行更快 (EXE · 网页)
+修复
+· 网页版检查 JS 文件时, 其中的代码可能在编辑器中运行的问题
+· 损坏的存储文件可能被空内容覆盖的问题
+· 原生编辑器的自动补全中没有 Store (db.) 的问题
+· 把 TypeScript 的类型标注报告为语法错误的问题
+· 网页版中写了扩展名的新文件 (x.c 等) 名称后会被加上 .jb 的问题

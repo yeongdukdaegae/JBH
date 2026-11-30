@@ -105,6 +105,16 @@ Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · server: send an event to one client only
 Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · call a web API with GET → string = body · int = status · compound = [status, body]
 Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · call a web API (method · address · body · headers) → string = body · int = status · compound = [status, body]
+Store	has	func	("모음", "키") → bit	has("$0", "")	Store · 1 if the key exists
+Store	count	func	("모음") → int	count("$0")	Store · number of keys
+Store	length	func	("모음") → int	length("$0")	Store · number appended
+Store	set	builtin	("모음", "키", 값)	set($0);	Store · put a value under a key (replaces)
+Store	get	builtin	("모음", "키") as ("변수")	get($0);	Store · read (default if missing)
+Store	remove	builtin	("모음", "키")	remove($0);	Store · delete a key
+Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · list of keys
+Store	append	builtin	("모음", 값)	append($0);	Store · append at the end
+Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · everything appended
+Store	clear	builtin	("모음")	clear("$0");	Store · clear the collection
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · inside run{ } · binds this whole file to an object (runs when the object is created)
 DisPlayer	waitF	func	(int frames)	waitF($0);	DisPlayer · wait n display frames (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · open the full-screen display · (0, 0) = bottom left
@@ -200,6 +210,7 @@ SeongBin	cam	keyword	camera	cam.	seo.cam.name.setZoom / moveCamto / follow / fol
 @stmt	var	snippet		var $0	declare a variable
 @lib	jawbreaker	lib			
 @lib	Zerver	lib			
+@lib	Store	lib			
 @lib	DisPlayer	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			

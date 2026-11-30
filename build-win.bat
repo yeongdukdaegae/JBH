@@ -19,6 +19,7 @@ if not exist build mkdir build
 copy /y editor\jbdev.html dist\editor\jbdev.html >nul || exit /b 1
 xcopy /e /i /q /y editor\native\docs dist\editor\native\docs >nul || exit /b 1
 copy /y editor\native\ac-*.txt dist\editor\native\ >nul || exit /b 1
+copy /y editor\native\patchnotes-*.txt dist\editor\native\ >nul || exit /b 1
 if not exist dist\sdk\html mkdir dist\sdk\html
 copy /y editor\native\game-*.html dist\sdk\html\ >nul || exit /b 1
 if not exist dist\sdk\apk mkdir dist\sdk\apk

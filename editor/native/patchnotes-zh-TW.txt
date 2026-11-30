@@ -1,0 +1,20 @@
+0.8.9
+新增
+· Zerver — 用 Use Zerver call zer; 使用網路 · 伺服器 · Web API (以前的 jaw.connect · jaw.host … 移到 zer.)
+· 伺服器專案 — 新建專案 → 新建伺服器 (JawBreaker · Node.js · Python) · 用 server.bat 執行 · serverSettings.json (連接埠 · 僅本機 · 最大封包 · 每秒限制 · 同時連線 · 憑證)
+· 伺服器功能 — HTTP · 安全伺服器 (https · wss) · API 路徑 · 重新連線 · 多個檔案分擔 · 計時器 (zer.every · after) · 伺服器資料值 (clients · ping · stats · conns)
+· 伺服器 EXE — JB 伺服器 · Node.js · Python 伺服器 (用該電腦的 node · python)
+· 呼叫 Web API — zer.get · zer.request
+· 儲存 — Use Store call db; (set · get · keys · append · items · clear)
+· 字串 · JSON 函式 — joinStr · toJson · fromJson · urlEncode · urlDecode · base64 · sha256Str · randomToken
+· 基本伺服器設定函式庫 — zerkit (設定 · 記錄 · HTTP) · ServerKit (在網頁上提供遊戲檔案)
+· 超連結 [[位址|顏色]] — 日誌 · 文字物件 · 點擊後用瀏覽器開啟
+· 編輯器 — 編輯 js · C · C++ · C# · Python · 批次檔 · 依語言著色 · 語法檢查 (jdh check · F7)
+· JawBreaker Dev. — 開啟 Shell · 設定「在獨立視窗中顯示執行主控台」 · 更新說明
+· 執行更快 (EXE · 網頁)
+修正
+· 網頁版檢查 JS 檔案時, 其中的程式碼可能在編輯器中執行的問題
+· 損壞的儲存檔案可能被空內容覆寫的問題
+· 原生編輯器的自動完成中沒有 Store (db.) 的問題
+· 把 TypeScript 的型別標註回報為語法錯誤的問題
+· 網頁版中寫了副檔名的新檔案 (x.c 等) 名稱後會被加上 .jb 的問題

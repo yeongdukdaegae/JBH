@@ -106,7 +106,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -217,6 +217,8 @@ static const wchar_t *TR[S_N][5] = {
     {L"실행", L"Run", L"実行", L"运行", L"執行"},
     {L"실행 콘솔을 따로 창으로 띄움 (끄면 아래 로그 칸)", L"Show the run console in its own window (off = the log panel below)", L"実行コンソールを別ウィンドウで表示 (オフ = 下のログ欄)", L"在单独窗口中显示运行控制台 (关闭 = 下方日志栏)", L"在獨立視窗中顯示執行主控台 (關閉 = 下方日誌欄)"},
     {L"▶ 따로 창에서 실행: %ls (그 창에서 Ctrl+C · ■ 로 끔)", L"▶ Running in its own window: %ls (stop with Ctrl+C there or ■)", L"▶ 別ウィンドウで実行: %ls (そのウィンドウで Ctrl+C か ■ で停止)", L"▶ 在单独窗口中运行: %ls (在该窗口按 Ctrl+C 或 ■ 停止)", L"▶ 在獨立視窗中執行: %ls (在該視窗按 Ctrl+C 或 ■ 停止)"},
+    {L"셸 열기", L"Open Shell", L"シェルを開く", L"打开 Shell", L"開啟 Shell"},
+    {L"패치 노트", L"Patch notes", L"パッチノート", L"更新说明", L"更新說明"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -230,7 +232,7 @@ static void pickLang(void) {
 /* ================= 상태 ================= */
 /* 단추: 머리 줄 (▶ 실행 · ■ · 검사 · ☰) · 탐색기 (＋ 파일 · ＋ 폴더) · 로그 (지우기) — 나머지는 ☰ 메뉴 */
 /* 도구 막대 (☰ · 프로젝트 · ▶ · ✓ · ■ · ⚙) · 프로젝트 도구 창 (새 파일 · 새 폴더) · 실행 창 (지우기 · 숨기기) · 시작 창 (새 프로젝트 · 열기) */
-enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_N };
+enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_N };   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
        ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_IN_EDIT = 400,
        ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY,
@@ -987,7 +989,7 @@ static int lastProj(wchar_t *out) {
 }
 static void enableButtons(void) {
     int run = childProc != NULL, p = PROJ[0] != 0;
-    EnableWindow(hBtn[B_CHECK], p && !run); EnableWindow(hBtn[B_RUN], p && !run); EnableWindow(hBtn[B_STOP], run);
+    EnableWindow(hBtn[B_CHECK], p && !run); EnableWindow(hBtn[B_RUN], p && !run); EnableWindow(hBtn[B_STOP], run); EnableWindow(hBtn[B_SHELL], p);
     EnableWindow(hBtn[B_ADDFILE], p); EnableWindow(hBtn[B_ADDDIR], p);
 }
 static int openProject(const wchar_t *dir) {
@@ -1793,6 +1795,19 @@ static int startConsole(const wchar_t *cmdline, const wchar_t *label) {
     HANDLE th = CreateThread(NULL, 0, waitThread, pi.hProcess, 0, NULL); if (th) CloseHandle(th);
     return 1;
 }
+/* 셸 열기: 프로젝트 폴더에서 새 콘솔 창 (cmd) — PATH 앞에 JDH 의 bin (jdh 를 바로 씀) · 창 제목에 프로젝트 이름 · 끝내는 것은 그 창 (■ 와 상관없음) */
+static void cmdShell(void) {
+    if (!PROJ[0]) { status(L"%ls", T(S_NOPROJ)); return; }
+    wchar_t cmdexe[MAX_PATH], cmd[MAX_PATH * 2]; GetSystemDirectoryW(cmdexe, MAX_PATH); wcscat(cmdexe, L"\\cmd.exe");
+    _snwprintf(cmd, MAX_PATH * 2, L"\"%ls\" /k \"title JawBreaker Shell - %ls & chcp 65001 >nul\"", cmdexe, baseName(PROJ)); cmd[MAX_PATH * 2 - 1] = 0;
+    static wchar_t envPath[32768]; static wchar_t old[30000]; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
+    _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);
+    STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
+    BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, PROJ, &si, &pi);
+    SetEnvironmentVariableW(L"PATH", old);
+    if (!ok) { logLine(T(S_FAILRUN), L"cmd.exe"); return; }
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+}
 static int anyDirtyDoc(void) { if (CURD >= 0) docStash(); for (int i = 0; i < NDOCS; i++) if (DOCS[i].dirty) return 1; return 0; }
 static int jdhPath(wchar_t *out) { _snwprintf(out, MAX_PATH, L"%ls\\jdh.exe", BINDIR); out[MAX_PATH - 1] = 0; if (!fileExists(out)) { logLine(L"%ls", T(S_NOJDH)); return 0; } return 1; }
 static int prep(void) { if (!PROJ[0]) { status(L"%ls", T(S_NOPROJ)); return 0; } acClose(); return saveAll(); }
@@ -1888,7 +1903,7 @@ static int setCmd(HWND d, int id, int code) {
 }
 static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · 칸은 오른쪽 · 단추는 오른쪽 아래 */
     int W = SC(520), M = SC(20), LW = SC(110), y = SC(20), fw = W - 2 * M - LW;
-    HWND d = dlgNew(T(S_SET_TITLE), W, SC(384), c);
+    HWND d = dlgNew(T(S_SET_TITLE), W, SC(600), c);
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_LANG), 0);
     sLang = dlgCombo(d, ID_D_FIRST, M + LW, y, fw); for (int i = 0; i < 5; i++) SendMessageW(sLang, CB_ADDSTRING, 0, (LPARAM)LANGNAME[i]); SendMessageW(sLang, CB_SETCURSEL, LANG, 0); y += SC(44);
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_UI), 0);
@@ -1914,6 +1929,15 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     y += SC(36);
     { wchar_t h[64]; _snwprintf(h, 64, L"128 MB ~ 8192 MB"); h[63] = 0; dlgLabel(d, M + LW, y, fw, SC(18), h, 1); y += SC(22); }
     dlgLabel(d, M + LW, y, fw, SC(66), T(S_RAM_HINT), 1); y += SC(80);
+    {   /* 패치 노트 (0.8.9 부터) — NATDIR\\patchnotes-<언어>.txt (웹 판 PATCH_NOTES 에서 gen_native 가 뽑음) · 읽기 전용 · 스크롤 */
+        dlgLabel(d, M, y, W - 2 * M, SC(20), T(S_PATCH), 0); y += SC(26);
+        wchar_t pp[MAX_PATH]; _snwprintf(pp, MAX_PATH, L"%ls\\patchnotes-%ls.txt", NATDIR, LANGCODE[LANG]); pp[MAX_PATH - 1] = 0;
+        if (!fileExists(pp)) { _snwprintf(pp, MAX_PATH, L"%ls\\patchnotes-ko.txt", NATDIR); pp[MAX_PATH - 1] = 0; }
+        DWORD n = 0; char *b = NATDIR[0] ? readFileA(pp, &n) : NULL; wchar_t *w = b ? utf8ToEdit(b, (int)n) : _wcsdup(L"-"); free(b);
+        HWND e = CreateWindowExW(0, L"EDIT", w, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, M, y, W - 2 * M, SC(170), d, (HMENU)(INT_PTR)(ID_D_FIRST + 10), GetModuleHandleW(NULL), NULL);
+        SendMessageW(e, WM_SETFONT, (WPARAM)hFontUI, TRUE); SendMessageW(e, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(SC(8), SC(8))); darkScroll(e); free(w);
+        y += SC(170) + SC(16);
+    }
     wchar_t v[96]; _snwprintf(v, 96, T(S_VERSION), L"1.7", JDH_VER_W); v[95] = 0;
     dlgLabel(d, M, y + SC(8), W - 2 * M - SC(100), SC(18), v, 1);
     dlgButton(d, IDOK, W - M - SC(88), y, SC(88), SC(30), T(S_CLOSE), BS_J_PRIMARY); y += SC(30) + SC(16);
@@ -2194,6 +2218,8 @@ static void layout(void) {
     int bx = W - SC(8);
     const int ord[4] = {B_SET, B_STOP, B_CHECK, B_RUN};
     for (int i = 0; i < 4; i++) { bx -= SC(32); MoveWindow(hBtn[ord[i]], bx, by, SC(32), SC(30), TRUE); bx -= i == 0 ? SC(14) : SC(2); }
+    { HDC dc = GetDC(hMain); wchar_t t[64]; GetWindowTextW(hBtn[B_SHELL], t, 64); int sw = textW(dc, hFontBold, t) + SC(22); ReleaseDC(hMain, dc);   /* ▶ 왼쪽: 셸 열기 */
+      bx -= SC(6) + sw; MoveWindow(hBtn[B_SHELL], bx, by, sw, SC(30), TRUE); }
     ShowWindow(hTree, EXPL ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_ADDFILE], EXPL ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_ADDDIR], EXPL ? SW_SHOW : SW_HIDE);
     int pbot = rt;   /* 프로젝트 창은 실행 창 위까지 */
     if (EXPL) {
@@ -2250,7 +2276,7 @@ static void applyTheme(void) {
     RedrawWindow(hMain, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 }
 static void btnTexts(void) {
-    SetWindowTextW(hBtn[B_RUN], L"▶"); SetWindowTextW(hBtn[B_STOP], L"■"); SetWindowTextW(hBtn[B_CHECK], L"✓"); SetWindowTextW(hBtn[B_MENU], L"☰"); SetWindowTextW(hBtn[B_SET], L"⚙");
+    SetWindowTextW(hBtn[B_SHELL], T(S_SHELL)); SetWindowTextW(hBtn[B_RUN], L"▶"); SetWindowTextW(hBtn[B_STOP], L"■"); SetWindowTextW(hBtn[B_CHECK], L"✓"); SetWindowTextW(hBtn[B_MENU], L"☰"); SetWindowTextW(hBtn[B_SET], L"⚙");
     SetWindowTextW(hBtn[B_ADDFILE], L"+"); SetWindowTextW(hBtn[B_ADDDIR], L"🗀"); SetWindowTextW(hBtn[B_CLEAR], L"⌫"); SetWindowTextW(hBtn[B_HIDE], L"—");
     SetWindowTextW(hBtn[B_PROJ], PROJ[0] ? baseName(PROJ) : T(S_TITLE_NONE));
     SetWindowTextW(hBtn[B_WNEW], T(S_NEWP)); SetWindowTextW(hBtn[B_WOPEN], T(S_OPENBTN));
@@ -2486,6 +2512,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         int id = LOWORD(wp);
         if (id >= ID_BTN && id < ID_BTN + B_N) {
             switch (id - ID_BTN) {
+            case B_SHELL: cmdShell(); break;
             case B_RUN: cmdRun(); break; case B_STOP: cmdStop(); break; case B_CHECK: runJdhCmd(L"check", L"jdh check"); break;
             case B_MENU: mainMenu(); break;
             case B_ADDFILE: MENUPATH[0] = 0; cmdNewFile(0); break; case B_ADDDIR: MENUPATH[0] = 0; cmdNewFile(1); break;
@@ -2597,7 +2624,7 @@ static void createUI(HINSTANCE hi) {
     { WNDCLASSEXW wc2; ZeroMemory(&wc2, sizeof wc2); wc2.cbSize = sizeof wc2; wc2.lpfnWndProc = WelProc; wc2.hInstance = hi; wc2.hCursor = LoadCursor(NULL, IDC_ARROW); wc2.lpszClassName = L"JBDevWelcome"; RegisterClassExW(&wc2);
       hWel = CreateWindowExW(0, L"JBDevWelcome", L"", WS_CHILD | WS_CLIPCHILDREN, 0, 0, 10, 10, hMain, NULL, hi, NULL); }
     for (int i = 0; i < B_N; i++) {
-        int st = i == B_PROJ ? BS_J_WIDGET : (i == B_WNEW || i == B_WOPEN) ? (BS_J_PLAIN | BS_J_ONBG) : BS_J_ICON;
+        int st = i == B_PROJ ? BS_J_WIDGET : (i == B_WNEW || i == B_WOPEN) ? (BS_J_PLAIN | BS_J_ONBG) : i == B_SHELL ? BS_J_PLAIN : BS_J_ICON;
         hBtn[i] = mkBtn(i == B_WNEW || i == B_WOPEN ? hWel : hMain, ID_BTN + i, L"", st);
     }
     btnTexts();

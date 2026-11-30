@@ -105,6 +105,16 @@ Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · 伺服器: 只向一個用戶端發送通知
 Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · 以 GET 呼叫 Web API → string = 本文 · int = 狀態 · compound = [狀態, 本文]
 Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · 呼叫 Web API (方法 · 位址 · 本文 · 標頭) → string = 本文 · int = 狀態 · compound = [狀態, 本文]
+Store	has	func	("모음", "키") → bit	has("$0", "")	Store · 有該鍵則為 1
+Store	count	func	("모음") → int	count("$0")	Store · 鍵數
+Store	length	func	("모음") → int	length("$0")	Store · 追加數
+Store	set	builtin	("모음", "키", 값)	set($0);	Store · 把值放入鍵 (已有則替換)
+Store	get	builtin	("모음", "키") as ("변수")	get($0);	Store · 取出 (沒有則為預設值)
+Store	remove	builtin	("모음", "키")	remove($0);	Store · 刪除鍵
+Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · 鍵列表
+Store	append	builtin	("모음", 값)	append($0);	Store · 追加到末尾
+Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · 所有追加的內容
+Store	clear	builtin	("모음")	clear("$0");	Store · 清空集合
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 內 · 把整個檔案綁定到物件 (該物件建立時執行)
 DisPlayer	waitF	func	(int 幀)	waitF($0);	DisPlayer · 等待 n 個畫面幀 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 開啟鋪滿螢幕的顯示畫面 · (0, 0) = 左下
@@ -200,6 +210,7 @@ SeongBin	cam	keyword	攝影機	cam.	seo.cam.名稱.setZoom / moveCamto / follow 
 @stmt	var	snippet		var $0	宣告變數
 @lib	jawbreaker	lib			
 @lib	Zerver	lib			
+@lib	Store	lib			
 @lib	DisPlayer	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			

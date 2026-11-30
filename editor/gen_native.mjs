@@ -20,7 +20,7 @@ for(const L of LANGS){
     LANG=L;try{I18N_EXACT=null;}catch(e){}
     const esc=s=>String(s).replace(/\\/g,'\\\\').replace(/\t/g,'\\t').replace(/\r?\n/g,'\\n');
     const docs={};for(const n of [BUILTIN,ZER_DOC,STORE_DOC,DIS_DOC,COL_DOC,CAN_DOC,MAG_DOC,SND_DOC,CAM_DOC])docs[n]=getContent(n);
-    const libs=['jawbreaker',ZER_ID,DIS_ID,COL_ID,CAN_ID,MAG_ID,SND_ID,CAM_ID];const ac=[];
+    const libs=['jawbreaker',ZER_ID,STORE_ID,DIS_ID,COL_ID,CAN_ID,MAG_ID,SND_ID,CAM_ID];const ac=[];
     for(const lib of libs)for(const it of acMembers(lib,'','jb',null))ac.push([lib,it.label,it.kind,tr(it.detail||''),it.insert,tr(it.doc||'')].map(esc).join('\t'));
     for(const [k,ins,d] of STMT_SNIPS)ac.push(['@stmt',k,'snippet','',ins,tr(d)].map(esc).join('\t'));
     for(const lib of libs)ac.push(['@lib',lib,'lib','','',''].map(esc).join('\t'));
@@ -30,11 +30,12 @@ for(const L of LANGS){
     const i=html.indexOf('const PROJECT='),j=html.indexOf(';\nJBMEM.set(',i);
     if(i<0||j<0)throw new Error('PROJECT 자리를 찾지 못함');
     html=html.slice(0,i)+'const PROJECT=/*__JB_PROJECT__*/'+html.slice(j);
-    return {docs,ac:ac.join('\n')+'\n',html};
+    return {docs,ac:ac.join('\n')+'\n',html,notes:patchNotes()};
   },L);
   fs.mkdirSync(OUT+'/docs/'+L,{recursive:true});
   for(const [n,t] of Object.entries(r.docs))fs.writeFileSync(OUT+'/docs/'+L+'/'+n,t);
   fs.writeFileSync(OUT+'/ac-'+L+'.txt',r.ac);
+  fs.writeFileSync(OUT+'/patchnotes-'+L+'.txt',r.notes);   // 설정 창의 패치 노트 (JawBreaker Dev.)
   fs.writeFileSync(OUT+'/game-'+L+'.html',r.html);
   console.log(L,'docs',Object.keys(r.docs).length,'ac',r.ac.split('\n').length-1,'html',r.html.length);
 }

@@ -25,7 +25,7 @@ static char *colFile(const char *nm, const char *ext) { return jb_fmt("%s/data/%
 static Col *colOf(const char *nm, Node *c) {
     if (!nameOk(nm)) RT(c, "저장 모음 이름은 글자 · 숫자 · _ · - 로 64자까지입니다 (받은 값: \"%s\")", nm);
     for (int i = 0; i < NCOLS; i++) if (!strcmp(COLS[i].name, nm)) return &COLS[i];
-    COLS = jb_realloc(COLS, sizeof(Col) * (NCOLS + 1)); Col *k = &COLS[NCOLS++];
+    Col tmp, *k = &tmp;   /* 읽기에 성공한 뒤에만 목록에 넣음 (깨진 파일을 빈 모음으로 기억했다가 덮어쓰지 않게) */
     k->name = jb_strdup(nm); k->pairs = v_list(1); k->items = v_list(1);
     char *fp = colFile(nm, ""); FILE *f = fopen(fp, "rb");
     if (f) {
@@ -37,7 +37,8 @@ static Col *colOf(const char *nm, Node *c) {
         v_free(&k->pairs); v_free(&k->items); k->pairs = v_copy(v.u.l->items[0]); k->items = v_copy(v.u.l->items[1]); v_free(&v);
         k->pairs.u.l->comp = 1; k->items.u.l->comp = 1;
     }
-    free(fp); return k;
+    free(fp);
+    COLS = jb_realloc(COLS, sizeof(Col) * (NCOLS + 1)); COLS[NCOLS] = tmp; return &COLS[NCOLS++];
 }
 static void colSave(Col *k, Node *c) {
     { char *d = jb_fmt("%s/data", P.root); mkdir(d, 0755); free(d); }

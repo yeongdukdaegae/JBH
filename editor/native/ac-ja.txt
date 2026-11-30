@@ -105,6 +105,16 @@ Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · サーバー: 1 つのクライアントだけに通知を送る
 Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · Web API を GET で呼ぶ → string = 本文 · int = ステータス · compound = [ステータス, 本文]
 Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · Web API を呼ぶ (メソッド · アドレス · 本文 · ヘッダー) → string = 本文 · int = ステータス · compound = [ステータス, 本文]
+Store	has	func	("모음", "키") → bit	has("$0", "")	Store · キーがあれば 1
+Store	count	func	("모음") → int	count("$0")	Store · キーの数
+Store	length	func	("모음") → int	length("$0")	Store · 積んだ数
+Store	set	builtin	("모음", "키", 값)	set($0);	Store · キーに値を入れる (あれば置き換え)
+Store	get	builtin	("모음", "키") as ("변수")	get($0);	Store · 取り出す (なければ既定値)
+Store	remove	builtin	("모음", "키")	remove($0);	Store · キーを削除
+Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · キーの一覧
+Store	append	builtin	("모음", 값)	append($0);	Store · 末尾に積む
+Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · 積んだものすべて
+Store	clear	builtin	("모음")	clear("$0");	Store · コレクションをすべて削除
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } の中 · このファイル全体をオブジェクトにバインド (そのオブジェクトができると実行)
 DisPlayer	waitF	func	(int フレーム)	waitF($0);	DisPlayer · 画面のフレーム n 個分待つ (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 画面いっぱいのディスプレイを開く · (0, 0) = 左下
@@ -200,6 +210,7 @@ SeongBin	cam	keyword	カメラ	cam.	seo.cam.名前.setZoom / moveCamto / follow 
 @stmt	var	snippet		var $0	変数宣言
 @lib	jawbreaker	lib			
 @lib	Zerver	lib			
+@lib	Store	lib			
 @lib	DisPlayer	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			

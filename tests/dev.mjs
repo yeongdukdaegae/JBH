@@ -358,5 +358,16 @@ for(const [body,want] of [['db.set("a b", "k", 1);','저장 모음 이름은 글
  ok(R.srv_node==='jdh_bridge.js,project.jbs,server.bat,server.js,serverSettings.json main=server.js crlf=true dirs=lib'&&R.srv_python==='jdh_bridge.py,project.jbs,server.bat,server.py,serverSettings.json main=server.py crlf=true dirs=lib','new server (node · python): '+R.srv_node+' | '+R.srv_python);
  ok(R.srvJbx.startsWith('data:application/octet-stream;base64,'),'new server: ServerKit.jbx as data: '+R.srvJbx);
  ok(R.inGame==='srvx/t.js=false srvx/s.py=false srvx/r.bat=false srvx/m.c=true','other languages: game HTML leaves out server-side files: '+R.inGame);}
+// 고친 것: JS 문법 검사가 그 코드를 실행하지 않음 · .ts 는 괄호 짝만 · 설정 창 맨 아래 패치 노트
+{const R=await pg.evaluate(()=>{window.__pwned=0;
+  const a=langCheck('x.js','}); window.__pwned = 1; (function(){'),b=langCheck('x.js','window.__pwned = 2;'),c=langCheck('x.ts','let n: number = 1;\nfunction f(a: string): void {}\n'),d=langCheck('x.js','const a = 1;\nconst b = ;\nconst c = 3;\n');
+  return {pw:window.__pwned,a:a&&a.line,b,c,d:d&&d.line};});
+ ok(R.pw===0&&R.a&&R.b===null,'fix: checking a .js file does not run its code (pwned='+R.pw+')');
+ ok(R.c===null,'fix: .ts type annotations are not syntax errors');
+ ok(R.d===2,'fix: js error line found without running code: '+R.d);}
+{await pg.evaluate(()=>{openSettings();});await pg.waitForTimeout(300);
+ const t=await pg.evaluate(()=>{const p=document.querySelector('pre.patch');return p?p.textContent:'';});
+ ok(t.startsWith('0.8.9')&&t.includes('Zerver')&&t.includes('Store'),'patch notes at the bottom of the settings: '+t.slice(0,40));
+ await pg.keyboard.press('Escape');await pg.waitForTimeout(200);}
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();

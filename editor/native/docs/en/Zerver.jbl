@@ -12,7 +12,8 @@
 // ── Servers (server.bat) — HTML · APK · EXE games connect with zer.connect ──
 //   create: New project → "New server" (JawBreaker · Node.js · Python) · command: jdh new server name [jb | node | python] (an existing project folder becomes a server)
 //           a server project = main is server.jb · server.js · server.py · runs with server.bat (no run.bat · double-click or ▶ in Dev. · the address is shown · stop with Ctrl+C) · the game is another project ("New program")
-//           server EXE: jdh build exe makes the server project one EXE (a console window like server.bat · a monitor window if it uses dis · serverSettings.json next to the EXE wins)
+//           usually run server.bat in this project folder (or ▶ in Dev.) — code · setting changes apply right away
+//           server EXE (to hand one file to another PC): jdh build exe makes the server project one EXE (a console window like server.bat · a monitor window if it uses dis · serverSettings.json next to the EXE wins)
 //             node · python servers too — the EXE unpacks the project into <name>_data/ and runs it with that PC's node · python (interop · must be installed)
 //   jb server (EXE runtime · cannot be opened in web · HTML · APK):
 //   zer.host("srv", 7000);                     open a server (all addresses · phones on the same network too · the firewall may ask the first time)

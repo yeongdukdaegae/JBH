@@ -12,7 +12,8 @@
 // ── 伺服器 (server.bat) — HTML · APK · EXE 遊戲用 zer.connect 連接 ──
 //   建立: 新建專案 → 「新建伺服器」 (JawBreaker · Node.js · Python) · 命令為 jdh new server 名稱 [jb | node | python] (已有的專案資料夾則把該專案指定為伺服器)
 //         伺服器專案 = main 為 server.jb · server.js · server.py · 用 server.bat 執行 (沒有 run.bat · 雙擊或 Dev. 的 ▶ · 視窗中顯示位址 · Ctrl+C 結束) · 遊戲是另一個專案 (「新建程式」)
-//         伺服器 EXE: 用 jdh build exe 把伺服器專案做成一個 EXE (與 server.bat 一樣有主控台視窗 · 使用 dis 時有監控視窗 · 優先讀取 EXE 旁邊的 serverSettings.json)
+//         平時在此專案資料夾中用 server.bat (或 Dev. 的 ▶) — 修改的程式碼 · 設定立即生效
+//         伺服器 EXE (要作為一個檔案交給其他電腦時): 用 jdh build exe 把伺服器專案做成一個 EXE (與 server.bat 一樣有主控台視窗 · 使用 dis 時有監控視窗 · 優先讀取 EXE 旁邊的 serverSettings.json)
 //           node · python 伺服器也可以 — EXE 把專案解壓到 <名稱>_data/ 並用該電腦的 node · python 執行 (互通 · 需要已安裝)
 //   jb 伺服器 (EXE 執行器 · 網頁 · HTML · APK 中無法開啟):
 //   zer.host("srv", 7000);                     開啟伺服器 (所有位址 · 同一網路的手機也可 · 首次防火牆可能詢問)

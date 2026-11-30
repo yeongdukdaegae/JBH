@@ -1,0 +1,20 @@
+0.8.9
+추가
+· Zerver — 네트워크 · 서버 · 웹 API 를 Use Zerver call zer; 로 (예전 jaw.connect · jaw.host … 는 zer. 로 옮김)
+· 서버 프로젝트 — 새 프로젝트 → 새 서버 (JawBreaker · Node.js · Python) · server.bat 으로 실행 · serverSettings.json (포트 · 이 PC 만 · 패킷 최대 · 초당 제한 · 동시 접속 · 인증서)
+· 서버 기능 — HTTP · 보안 서버 (https · wss) · API 경로 · 재접속 · 여러 파일로 나눠 받기 · 타이머 (zer.every · after) · 서버 데이터 값 (clients · ping · stats · conns)
+· 서버 EXE — JB 서버 · Node.js · Python 서버 (그 PC 의 node · python 으로)
+· 웹 API 부르기 — zer.get · zer.request
+· 저장 — Use Store call db; (set · get · keys · append · items · clear)
+· 문자열 · JSON 함수 — joinStr · toJson · fromJson · urlEncode · urlDecode · base64 · sha256Str · randomToken
+· 기본 서버 세팅 라이브러리 — zerkit (설정 · 기록 · HTTP) · ServerKit (게임 파일을 웹으로)
+· 하이퍼링크 [[주소|색]] — 로그 · 글자 오브젝트 · 누르면 브라우저
+· 에디터 — js · C · C++ · C# · Python · 배치 파일 편집 · 언어별 색칠 · 문법 검사 (jdh check · F7)
+· JawBreaker Dev. — 셸 열기 · 설정 「실행 콘솔을 따로 창으로」 · 패치 노트
+· 실행이 빨라짐 (EXE · 웹)
+고침
+· 웹 판에서 JS 파일을 검사할 때 그 안의 코드가 에디터에서 실행될 수 있던 문제
+· 깨진 저장 파일을 빈 내용으로 덮어쓸 수 있던 문제
+· 네이티브 에디터의 자동완성에 Store (db.) 가 없던 문제
+· TypeScript 파일의 타입 표기를 문법 오류로 알리던 문제
+· 웹 판에서 확장자를 적은 새 파일 (x.c 등) 이름 뒤에 .jb 가 붙던 문제

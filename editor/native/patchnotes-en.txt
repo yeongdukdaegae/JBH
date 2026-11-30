@@ -1,0 +1,20 @@
+0.8.9
+Added
+· Zerver — networking · servers · web APIs with Use Zerver call zer; (the old jaw.connect · jaw.host … moved to zer.)
+· Server projects — New project → New server (JawBreaker · Node.js · Python) · runs with server.bat · serverSettings.json (port · this PC only · max packet · per-second limit · max clients · certificate)
+· Server features — HTTP · secure servers (https · wss) · API paths · reconnect · splitting work across files · timers (zer.every · after) · server data values (clients · ping · stats · conns)
+· Server EXE — JB servers · Node.js · Python servers (with that PC's node · python)
+· Calling web APIs — zer.get · zer.request
+· Storage — Use Store call db; (set · get · keys · append · items · clear)
+· String · JSON functions — joinStr · toJson · fromJson · urlEncode · urlDecode · base64 · sha256Str · randomToken
+· Base server setup libraries — zerkit (settings · logging · HTTP) · ServerKit (serves game files on the web)
+· Hyperlinks [[address|color]] — log · text objects · click to open in the browser
+· Editor — edit js · C · C++ · C# · Python · batch files · per-language coloring · syntax check (jdh check · F7)
+· JawBreaker Dev. — Open Shell · setting "run console in its own window" · patch notes
+· Faster execution (EXE · web)
+Fixed
+· Checking a JS file in the web editor could run code from that file inside the editor
+· A broken storage file could be overwritten with empty contents
+· Store (db.) was missing from the native editor's autocomplete
+· TypeScript type annotations were reported as syntax errors
+· In the web editor, new files with an extension (x.c …) got .jb added to the name
