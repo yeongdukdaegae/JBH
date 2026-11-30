@@ -330,6 +330,39 @@ for(const [body,want] of [['jaw.deBug("debug-bad.jb");','save as ("id") 로 이�
   ok(L.some(x=>x.includes(want)),'deBug error: '+want);
 }
 await pg.evaluate(()=>{for(const n of ['debug-bad.jb','debug-idx.jb','debug-loop.jb'])delete files[n];});
+// 디버거 (웹 판): 줄 번호를 눌러 중단점 → 🐞 디버그 로 실행 → 그 줄에서 멈춤 · 변수 보기 · 다음 줄 (F10) · 들어가기 (F11) · 계속 (F8)
+{const src='Use jawbreaker call jaw;\nrun{\n    var int call a = 1;\n    a = a + 10;\n    print("a=" + a);\n    jaw.wait(10);\n    print("end");\n}\n';
+ await pg.evaluate(t=>{files['main.jb']=t;openFile('main.jb');BPS.clear();document.querySelector('#log').replaceChildren();},src);
+ await pg.click('#gnums div:nth-child(4)');   // 4번째 줄에 중단점 (줄 번호를 누름)
+ const bp=await pg.evaluate(()=>[...(BPS.get('main.jb')||[])].join(',')+' '+document.querySelector('#gnums div:nth-child(4)').classList.contains('bp'));
+ ok(bp==='4 true','debugger: clicking a line number sets a breakpoint: '+bp);
+ pg.evaluate(()=>{runDebug=true;return doRun();}).catch(()=>{});await pg.waitForTimeout(300);
+ if(await pg.evaluate(()=>!document.getElementById('modal').hidden))await pg.click('#m-btns button:nth-child(2)');
+ await pg.waitForFunction(()=>!document.getElementById('dbgbar').hidden,null,{timeout:5000}).catch(()=>{});
+ const at1=await pg.evaluate(()=>document.getElementById('dbgat').textContent),v1=await pg.evaluate(()=>document.getElementById('dbgvars').textContent);
+ ok(at1.endsWith('main.jb:4')&&v1.includes('a')&&v1.includes('int')&&v1.includes('1'),'debugger: stops at the breakpoint and shows variables: '+at1+' | '+v1);
+ const out1=await pg.evaluate(()=>logs?0:0).catch(()=>0);
+ await pg.keyboard.press('F10');await pg.waitForTimeout(300);
+ const at2=await pg.evaluate(()=>document.getElementById('dbgat').textContent),v2=await pg.evaluate(()=>document.getElementById('dbgvars').textContent);
+ ok(at2.endsWith('main.jb:5')&&v2.includes('11'),'debugger: F10 steps to the next line (a = 11): '+at2+' | '+v2);
+ await pg.keyboard.press('F8');await pg.waitForTimeout(600);
+ const L2=await logs(),hidden=await pg.evaluate(()=>document.getElementById('dbgbar').hidden);
+ ok(L2.includes('a=11')&&L2.includes('end')&&hidden,'debugger: F8 continues to the end: '+L2.join(' | '));
+ // 함수 안으로 들어가기 · 나가기
+ await pg.evaluate(()=>{files['lib/dg.jbl']='Lib id dg;\nUse jawbreaker call jaw;\nfunc twice(int x){\n    print("in " + x);\n    print("in2");\n}\n';});
+ const src2='Use jawbreaker call jaw;\nUse dg call g;\nrun{\n    g.twice(3);\n    print("after");\n}\n';
+ await pg.evaluate(t=>{files['main.jb']=t;openFile('main.jb');BPS.clear();bpToggle('main.jb',4);document.querySelector('#log').replaceChildren();},src2);
+ pg.evaluate(()=>{runDebug=true;return doRun();}).catch(()=>{});await pg.waitForTimeout(300);
+ if(await pg.evaluate(()=>!document.getElementById('modal').hidden))await pg.click('#m-btns button:nth-child(2)');
+ await pg.waitForFunction(()=>!document.getElementById('dbgbar').hidden,null,{timeout:5000}).catch(()=>{});
+ await pg.keyboard.press('F11');await pg.waitForTimeout(300);
+ const at3=await pg.evaluate(()=>document.getElementById('dbgat').textContent);
+ ok(at3.endsWith('lib/dg.jbl:4'),'debugger: F11 steps into the function: '+at3);
+ await pg.keyboard.press('Shift+F11');await pg.waitForTimeout(300);
+ const at4=await pg.evaluate(()=>document.getElementById('dbgat').textContent);
+ ok(at4.endsWith('main.jb:5'),'debugger: Shift+F11 steps out to the caller: '+at4);
+ await pg.keyboard.press('F8');await pg.waitForTimeout(500);
+ await pg.evaluate(()=>{BPS.clear();runDebug=false;delete files['lib/dg.jbl'];});}
 // 다른 언어 파일 (js · Node · C · C++ · C# · Python · 배치): 이름 규칙 · 빈 틀 · 그 언어로 칠함 · 아이콘 · 게임 HTML 에는 서버 쪽 (.js · .py · .bat) 을 넣지 않음
 {const R=await pg.evaluate(()=>{
   const out={};

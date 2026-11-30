@@ -2491,7 +2491,13 @@ async function execProgram(prog,io,ctl){
     if(i<1||i>len)throw rt(`리스트 번호 ${i} 이(가) 범위(1~${len})를 벗어났습니다`,n);
     return i-1;
   }
-  let syncDepth=0,syncNode=null,syncStart=0;   // 값을 돌려주는 함수는 기다리지 않고 한 번에 실행
+  let syncDepth=0,syncNode=null,syncStart=0;
+  const DBG=io.dbg||null;   // 디버거 (에디터만 · 내보낸 게임에는 없음)
+  function dbgVars(env){   // 멈춘 자리에서 보이는 변수 — 안쪽부터 [이름, 형식, 값] · 같은 이름은 안쪽 것만 (지역 · 파일 변수)
+    const out=[],seen=new Set(),fmt=v=>{const t=fmtAny(v);return t.length>300?t.slice(0,300)+'…':t;};
+    for(let e=env;e;e=e.p)for(const [n,sl] of e.m){if(seen.has(n))continue;seen.add(n);out.push([n,sl.ty,fmt(sl.v)]);}
+    return out;
+  }   // 값을 돌려주는 함수는 기다리지 않고 한 번에 실행
   const raf0=typeof requestAnimationFrame==='function'?requestAnimationFrame:(f=>setTimeout(f,1000/60));
   // 화면 주사율은 그리기 · 대기에만: 대기 중인 작업은 한 화면 프레임에서 함께 깨우고, 다 돈 뒤 그 프레임에 한 번만 그림
   let hubQ=[],hubRq=false,drawPend=false,hubT=0,hubDt=16.7;   // hubT: 이번 화면 프레임 시작 · hubDt: 화면 프레임 간격 (어림)
@@ -3595,6 +3601,11 @@ async function execProgram(prog,io,ctl){
       if(env.tk!==null&&env.tk.dead)throw env.tk;   // 귀속된 오브젝트가 지워짐 → 그 코드도 멈춤
       if(env.tk!==null&&env.tk.paused){const k=i,tk=env.tk;return tkWait(tk).then(()=>seq(list,k,env));}   // 팝업 장면 때문에 멈춘 장면 코드
       if(env.self!==null&&(offOn||sceneOn)&&syncDepth===0){const so=objects.get(env.self);if(so&&!live(so)){const k=i;return untilLive(env.self,env.tk).then(()=>seq(list,k,env));}}
+      if(DBG!==null&&syncDepth===0){   // 디버거 (에디터가 io.dbg 를 넘길 때만): 중단점 · 한 줄씩 — 값을 돌려주는 함수 안 (syncDepth) 에서는 멈추지 않음
+        const st=list[i];
+        if(DBG.skip===st)DBG.skip=null;
+        else if(DBG.hit(st,env)){const k=i;return DBG.pause(st,env,dbgVars(env)).then(()=>{if(ctl.stop)throw STOP;DBG.skip=st;return seq(list,k,env);});}
+      }
       let r;
       try{r=exec(list[i],env);}
       catch(e){
