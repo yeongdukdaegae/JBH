@@ -271,6 +271,9 @@ static void ext_invoke(Node *c, Env *env, Value *ret) {
                 a[k++].p = m->d; if (!pt->r) a[k++].i = m->r; if (!pt->c) a[k++].i = m->c;
                 keep[nk++] = v; break;
             }
+            case JDH_T_COMPOUND:   /* compound 인자 (엔진 1.8) — C 에는 JSON 글자 */
+                if (v.k != V_LIST) { char *kt = kind_txt(v); RT(an, "'%s' 의 %d번째 값은 compound 여야 합니다 (받은 값: %s)", c->name, i + 1, kt); }
+                tmp[nt] = json_of(v); a[k++].s = tmp[nt++]; v_free(&v); break;
             default:
                 if (v.k == V_STR) { tmp[nt] = v.u.s; a[k++].s = tmp[nt++]; }
                 else { v_free(&v); a[k++].s = ""; }
@@ -279,11 +282,11 @@ static void ext_invoke(Node *c, Env *env, Value *ret) {
     JdhArg o; memset(&o, 0, sizeof o);
     EXT_CUR = c->extLib; EXT_NODE = c;
     cm->call(a, &o);
+    if (ret) *ret = ext_ret(c, c->extLib, cm->name, cm->rt, o);   /* 인자를 풀기 전에 (받은 글자를 그대로 돌려줄 수 있음) */
     EXT_NODE = NULL;
     for (int i = 0; i < nt; i++) free(tmp[i]);
     for (int i = 0; i < nh; i++) free(heap[i]);
     for (int i = 0; i < nk; i++) v_free(&keep[i]);
-    if (ret) *ret = ext_ret(c, c->extLib, cm->name, cm->rt, o);
 }
 static int ext_call(Node *c, Env *env) { ext_invoke(c, env, NULL); return S_OK; }
 static Value ext_value(Node *e) {
@@ -660,6 +663,42 @@ static Value callValue(Node *c, Env *env) {
     C.ret = v_num(0);
     env_free(fenv);
     return out;
+}
+
+/* C · C++ · .jbx 에서 JB 함수 부르기 (엔진 1.8 · jdh.h 의 jdh_call) — "라이브러리id.함수" · 인자 JSON 배열 → 돌려준 값 JSON
+ *   JB 가 부른 명령 · 값 안에서만 (EXT_NODE · 같은 스레드) · 값 함수처럼 그 안에서는 기다리는 명령을 못 씀 — 에디터의 jbCallJson 과 같은 문구 */
+int jdh_call(const char *fn, const char *args, char *out, int n) {
+    if (!EXT_NODE) jdh_error("jdh_call 은 JB 가 부른 명령 · 값 안에서만 쓸 수 있습니다 (JDH_INIT · JDH_FRAME 에서는 안 됨)");
+    const char *dot = fn ? strrchr(fn, '.') : NULL; if (!dot || dot == fn) return -1;
+    char lib[256]; snprintf(lib, sizeof lib, "%.*s", (int)(dot - fn), fn);
+    Module *m = NULL; for (int i = 0; i < NLIB_ENVS; i++) if (!strcmp(LIB_MODS[i]->name, lib)) m = LIB_MODS[i];
+    Node *def = NULL; if (m) for (int i = 0; i < m->nfuncs; i++) if (!strcmp(m->funcs[i]->name, dot + 1)) def = m->funcs[i];
+    if (!def) return -1;
+    Value a; int ok = args && *args ? json_parse(args, &a) : (a = v_list(1), 1);
+    if (ok <= 0) jdh_error("jdh_call 의 인자는 JSON 배열이어야 합니다 (예: \"[1, \\\"a\\\"]\")");
+    if (a.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, a); a = l; }
+    Node *at = EXT_NODE;
+    if (a.u.l->n != def->nparams) RT(at, "'%s' 은(는) 값 %d개가 필요합니다 (jdh_call 이 넘긴 값: %d개)", fn, def->nparams, a.u.l->n);
+    Dc *dc = &dc0; if (dc->n >= 200) RT(at, "함수 호출이 너무 깊습니다 (무한 재귀?)");
+    Env *fenv = env_new(lib_env(m->name)); fenv->dc = dc; fenv->tk = NULL;
+    for (int i = 0; i < def->nparams; i++) {
+        Value x = v_copy(a.u.l->items[i]); int ty = def->params[i].ty;
+        int okt = ty == TY_STRING ? x.k == V_STR : (ty == TY_INT || ty == TY_FLOAT || ty == TY_BIT) ? x.k == V_NUM : (ty == TY_LIST || ty == TY_COMPOUND) ? x.k == V_LIST : ty == TY_DATA || ty == TY_ANY;
+        if (!okt) { char *j = json_of(x); RT(at, "jdh_call: '%s' 의 %d번째 값 %s 은(는) %s 형식이 아닙니다", fn, i + 1, j, ty_name(ty)); }
+        if (x.k == V_LIST) x.u.l->comp = ty == TY_COMPOUND;
+        env_def(fenv, def->params[i].name, ty, def->params[i].dims, dcoD(x, ty, def->params[i].dims));
+    }
+    v_free(&a);
+    const char *prevSelf = C.selfNow; const char *pc = EXT_CUR;
+    dc->n++;
+    if (C.sync++ == 0) { C.syncNode = at; C.syncStart = perf_now(); }
+    int r = seq(&def->body, 0, fenv);
+    dc->n--; C.sync--; C.selfNow = prevSelf; EXT_CUR = pc; EXT_NODE = at;
+    Value res = r == S_RET ? C.ret : dflt(def->retTy, def->retDims); C.ret = v_num(0);
+    env_free(fenv);
+    char *j = def->retTy ? json_of(res) : jb_strdup("0"); v_free(&res);
+    int L = (int)strlen(j); if (out && n > 0) { int k = L < n - 1 ? L : n - 1; memcpy(out, j, k); out[k] = 0; }
+    free(j); return L;
 }
 
 /* ---------- 실행 (스레드) ---------- */

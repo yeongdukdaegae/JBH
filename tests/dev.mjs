@@ -159,6 +159,11 @@ await pg.evaluate(()=>{delete files['lib/Lists.jbx'];});
    L=await run('Use jawbreaker call jaw;\nUse Ret call r;\nrun{\n    '+body+'\n}\n',300);
    ok(L.some(x=>x.includes(want)),'returns error: '+want);
  }
+  // C 에서 JB 함수 부르기 (jdh_call) — lib/util.jbl 의 func 를 Ret 의 C 코드가 부름
+ await pg.evaluate(t=>{files['lib/util.jbl']=t;},fs.readFileSync(ROOT+'/tests/fixtures/retcall-util.jbl','utf8'));
+ L=await run(fs.readFileSync(ROOT+'/tests/fixtures/retcall-main.jb','utf8'),500);console.log(L.map(x=>'    | '+x).join('\n'));
+ ok(L.includes('via=42 greet="hi lee" missing=-1'),'jdh_call: C calls JB functions (same line as the EXE)');
+ await pg.evaluate(()=>{delete files['lib/util.jbl'];});
  await pg.evaluate(()=>{delete files['lib/Ret.jbx'];});}
 // ---- 밖의 프로그램 (백엔드) 과 주고받기 — sdk/bridge/jdh_bridge.js · tests/peer_back.js · 실행기(EXE) 와 같은 줄 ----
 {const {spawn}=await import('child_process');const srv=spawn('node',[ROOT+'/tests/peer_back.js','7010'],{stdio:['ignore','pipe','inherit']});
@@ -178,7 +183,7 @@ await pg.evaluate(()=>{delete files['lib/Lists.jbx'];});
    [[...fs.readFileSync(ROOT+'/tests/fixtures/dev-src_lib_m_c.jbx')],[...fs.readFileSync(ROOT+'/tests/fixtures/dev-src_lib_v_cpp.jbx')],fs.readFileSync(ROOT+'/tests/fixtures/sub-m.c','utf8'),fs.readFileSync(ROOT+'/tests/fixtures/sub-v.cpp','utf8')]);
  A=await runAsk(fs.readFileSync(ROOT+'/tests/fixtures/sub-main.jb','utf8'),null,800);L=A.L;console.log(L.map(x=>'    | '+x).join('\n'));
  ok(A.title===null,'own C · C++: no trust window');
- ok(L.includes('a=42 h=1.5 t=x#2 o=1 vs=55 r=ababab')&&L.some(x=>x.includes('hello from C')),'Use c · Use cpp: same lines as the EXE');
+ ok(L.includes('is=6 fm=1.5 ch=8 tr=5 ec=[1, "x", [2, 3]] mk=[4, "n4", [4, 8]]')&&L.includes('a=42 h=1.5 t=x#2 o=1 vs=55 r=ababab')&&L.some(x=>x.includes('hello from C')),'Use c · Use cpp: same lines as the EXE');
  await pg.evaluate(()=>{delete files['lib/src_lib_m_c.jbx'];delete files['lib/src_lib_v_cpp.jbx'];});
  for(const [body,want] of [['Use c "lib/m.c" call m;\nrun{ print(m.add(1, 2)); }','C · C++ 소스가 컴파일되지 않았습니다'],['Use c "lib/m.cpp" call m;\nrun{ }','Use c 에는 .c 파일을 적습니다'],['Use cs "lib/X.cs" call m;\nrun{ }','Use cs (C# 하위 언어) 는 EXE 에서만 씁니다']]){
    L=await run('Use jawbreaker call jaw;\n'+body+'\n',300);

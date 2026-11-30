@@ -155,12 +155,13 @@ static void lwarn(Lib *L, const char *fmt, ...) { va_list ap; va_start(ap, fmt);
 static int inSet(const char *s, const char **set) { for (; *set; set++) if (!strcmp(s, *set)) return 1; return 0; }
 /* 인자 형식 — 하나짜리 (int · float · string · bit · color · mat12) · 리스트 "[int, string]" (정해진 개수) · "[int, ...]" (몇 개든 · 0개도)
  *   · 행렬 "matrix[2, 3]" (크기 자리에 ... 를 쓰면 아무 크기) — 에디터의 jbxPT 와 같은 규칙 */
-enum { PK_INT = 1, PK_FLOAT, PK_STRING, PK_BIT, PK_COLOR, PK_MAT12, PK_LIST, PK_MAT };
+enum { PK_INT = 1, PK_FLOAT, PK_STRING, PK_BIT, PK_COLOR, PK_MAT12, PK_LIST, PK_MAT, PK_JSON };   /* PK_JSON = compound 인자 (엔진 1.8 · C 에는 JSON 글자) */
 typedef struct { int k, n, var, el[8], r, c; } PTy;
-#define PT_HELP "int · float · string · bit · color · mat12 · [int, float] (리스트 · 항목은 int · float · string · bit 를 8개까지) · [int, ...] (몇 개든) · matrix[2, 3] (행렬 · 크기 자리에 ... 를 쓰면 아무 크기)"
+#define PT_HELP "int · float · string · bit · color · mat12 · compound (JSON 글자 · 엔진 1.8) · [int, float] (리스트 · 항목은 int · float · string · bit 를 8개까지) · [int, ...] (몇 개든) · matrix[2, 3] (행렬 · 크기 자리에 ... 를 쓰면 아무 크기)"
 static int ptCode(const char *t, size_t n) {
     static const char *nm[] = { "int", "float", "string", "bit", "color", "mat12" };
     for (int i = 0; i < 6; i++) if (strlen(nm[i]) == n && !strncmp(t, nm[i], n)) return i + 1;
+    if (n == 8 && !strncmp(t, "compound", 8)) return PK_JSON;
     return 0;
 }
 static const char *ptSkip(const char *p) { while (*p == ' ' || *p == '\t') p++; return p; }
@@ -206,7 +207,7 @@ static int ptParse(const char *s, PTy *o) {
 }
 /* 이 인자가 C 에서 몇 칸인지 (EXE 의 JdhArg 칸 · wasm 의 인자) */
 static int ptSlots(const PTy *t) { return t->k == PK_MAT12 ? 2 : t->k == PK_LIST ? (t->var ? 2 : t->n) : t->k == PK_MAT ? 1 + !t->r + !t->c : 1; }
-static const char *ptCty(int k) { return k == PK_FLOAT ? "double" : k == PK_STRING || k == PK_COLOR ? "const char *" : "int"; }
+static const char *ptCty(int k) { return k == PK_FLOAT ? "double" : k == PK_STRING || k == PK_COLOR || k == PK_JSON ? "const char *" : "int"; }
 /* C 의 인자 꼴 (안내 문구용) */
 static char *ptProto(const PTy *t, char *b, size_t n) {
     if (t->k == PK_MAT12) snprintf(b, n, "double x, double y");
@@ -334,6 +335,7 @@ static void libCheck(Lib *L) {
             for (int k = 0; k < ps->n; k++) {
                 if (ps->items[k]->k != J_STR || !ptParse(ps->items[k]->str, &pt)) { lerr(L, "명령어 '%s' 의 %d번째 인자 형식 '%s' 은(는) 쓸 수 없습니다 (%s)", name, k + 1, ps->items[k]->k == J_STR ? ps->items[k]->str : "?", PT_HELP); continue; }
                 slots += ptSlots(&pt); if (pt.k == PK_LIST || pt.k == PK_MAT) coll = 1;
+                if (pt.k == PK_JSON && L->needEng < 8) L->needEng = 8;
             }
             if (slots > 64) lerr(L, "명령어 '%s': 인자가 C 에서 너무 많습니다 (리스트 항목을 모두 합쳐 64칸까지 · 받은 것: %d칸)", name, slots);
             if (coll && L->needEng < 3) L->needEng = 3;
@@ -416,7 +418,7 @@ typedef struct { char *name; char *sig; } WExp;
 static char **WIMP; static int NWIMP;   /* 마지막으로 읽은 wasm 이 엔진(jdh)에서 가져다 쓰는 함수 */
 /* host 함수 → 필요한 권한 (NULL = 늘 쓸 수 있음) — 에디터의 JBX_HOST 와 같게 */
 static const char *HOSTFN[][2] = {
-    {"log", NULL}, {"error", NULL},
+    {"log", NULL}, {"error", NULL}, {"call", NULL},
     {"draw_clear", "draw"}, {"draw_layer", "draw"}, {"draw_rect", "draw"}, {"draw_circle", "draw"}, {"draw_line", "draw"}, {"draw_text", "draw"},
     {"obj_exists", "objects.read"}, {"obj_pos", "objects.read"}, {"obj_scale", "objects.read"}, {"obj_vel", "objects.read"}, {"obj_color", "objects.read"}, {"obj_text", "objects.read"},
     {"obj_set_pos", "objects.write"}, {"obj_set_scale", "objects.write"}, {"obj_set_vel", "objects.write"}, {"obj_set_color", "objects.write"}, {"obj_set_text", "objects.write"},
@@ -805,7 +807,7 @@ static int run(const char *cmd) {
 }
 static const char *ctyOf(const char *t) { return !strcmp(t, "float") ? "double" : !strcmp(t, "string") || !strcmp(t, "color") || !strcmp(t, "compound") ? "const char *" : "int"; }
 static int tcode(const char *t) { return !strcmp(t, "int") ? 1 : !strcmp(t, "float") ? 2 : !strcmp(t, "string") ? 3 : !strcmp(t, "bit") ? 4 : !strcmp(t, "color") ? 5 : !strcmp(t, "mat12") ? 6 : !strcmp(t, "compound") ? 9 : 0; }
-static const char *slotOf(int k) { return k == PK_FLOAT ? "d" : k == PK_STRING || k == PK_COLOR ? "s" : "i"; }
+static const char *slotOf(int k) { return k == PK_FLOAT ? "d" : k == PK_STRING || k == PK_COLOR || k == PK_JSON ? "s" : "i"; }
 static char *cstrLit(const char *s) {   /* C 문자열 상수 (따옴표 포함) */
     char *o = xalloc(strlen(s) * 4 + 3), *w = o; *w++ = '"';
     for (; *s; s++) { unsigned char c = (unsigned char)*s; if (c == '"' || c == '\\') { *w++ = '\\'; *w++ = (char)c; } else if (c < 32) { w += sprintf(w, "\\%03o", c); } else *w++ = (char)c; }
@@ -893,6 +895,11 @@ static const char *cType(char *t, int ret) {
     if (!strcmp(t, "bool") || !strcmp(t, "_Bool")) return "bit";
     if (!strcmp(t, "double")) return "float";
     if (!strcmp(t, "const char*") || !strcmp(t, "char const*") || !strcmp(t, "const char *")) return "string";
+    if (!strcmp(t, "jb_json")) return "compound";   /* JSON 글자 ↔ compound (jdh.h) */
+    if (!ret && !strcmp(t, "jb_ints")) return "@int";      /* 뒤에 int 개수 → [int, ...] */
+    if (!ret && !strcmp(t, "jb_floats")) return "@float";
+    if (!ret && !strcmp(t, "jb_strs")) return "@string";
+    if (!ret && !strcmp(t, "jb_matrix")) return "@matrix";   /* 뒤에 int 행 · int 열 → matrix[..., ...] */
     if (ret && !strcmp(t, "void")) return "";
     return NULL;
 }
@@ -953,26 +960,39 @@ static SrcLib *srcLibs(const char *pd, int *count, int allowCs) {
             if (!jr) die("%s:%d  '%s' 의 돌려주는 형식 '%s' 은(는) 쓸 수 없습니다 (int · bool · double · const char * · void)", S->path, line, name, rtc);
             char ps[1024]; size_t pn = rp - lp - 1; if (pn >= sizeof ps) die("%s:%d  '%s' 의 인자가 너무 깁니다", S->path, line, name); memcpy(ps, lp + 1, pn); ps[pn] = 0;
             char pchk[1024]; snprintf(pchk, sizeof pchk, "%s", ps); squash(pchk);
-            char *jp = xdup(""), *wp = xdup(""), *wc = xdup(""); int np = 0;
-            if (*pchk && strcmp(pchk, "void")) for (char *tok = strtok(ps, ","); tok; tok = strtok(NULL, ",")) {
+            char *jp = xdup(""), *wp = xdup(""), *wc = xdup(""); int np = 0, nw = 0;
+            char tys[24][256]; int nty = 0;   /* 인자마다 형식 (이름은 뗌) */
+            if (*pchk && strcmp(pchk, "void")) for (char *tok = strtok(ps, ","); tok && nty < 24; tok = strtok(NULL, ",")) {
                 char pt[256]; snprintf(pt, sizeof pt, "%s", tok); squash(pt);
                 char *pe = pt + strlen(pt), *pb = pe; while (pb > pt && (isalnum((unsigned char)pb[-1]) || pb[-1] == '_')) pb--;
-                char ty[256]; snprintf(ty, sizeof ty, "%s", pt);
-                if (pb > pt && (pb[-1] == ' ' || pb[-1] == '*')) { ty[pb - pt] = 0; }   /* 끝의 이름을 뗌 */
-                char tyc[256]; snprintf(tyc, sizeof tyc, "%s", ty);
-                const char *jt = cType(ty, 0);
-                if (!jt) { squash(tyc); die("%s:%d  '%s' 의 %d번째 인자 형식 '%s' 은(는) 쓸 수 없습니다 (int · bool · double · const char *)", S->path, line, name, np + 1, tyc); }
+                snprintf(tys[nty], sizeof tys[nty], "%s", pt);
+                if (pb > pt && (pb[-1] == ' ' || pb[-1] == '*')) tys[nty][pb - pt] = 0;   /* 끝의 이름을 뗌 */
+                nty++;
+            }
+            for (int q = 0; q < nty; q++) {
+                char tyc[256]; snprintf(tyc, sizeof tyc, "%s", tys[q]); squash(tyc);
+                const char *jt = cType(tys[q], 0);
+                if (!jt) die("%s:%d  '%s' 의 %d번째 인자 형식 '%s' 은(는) 쓸 수 없습니다 (int · bool · double · const char * · jb_ints · jb_floats · jb_strs + int 개수 · jb_matrix + int 행 · int 열 · jb_json)", S->path, line, name, q + 1, tyc);
                 if (np >= 8) die("%s:%d  '%s' 의 인자는 8개까지입니다", S->path, line, name);
-                const char *jc = !strcmp(jt, "float") ? "double" : !strcmp(jt, "string") ? "const char *" : "int";
-                jp = catf(jp, "%s\"%s\"", np ? "," : "", jt);
-                wp = catf(wp, "%s%s a%d", np ? ", " : "", jc, np);
-                wc = catf(wc, "%s%sa%d", np ? ", " : "", !strcmp(jt, "bit") ? "(bool)" : "", np);
-                np++;
+                const char *sep = np ? "," : "", *ws = nw ? ", " : "";
+                if (jt[0] == '@') {   /* 배열 + 개수 · 행렬 + 행 · 열 */
+                    int mat = !strcmp(jt, "@matrix"), need = mat ? 2 : 1;
+                    for (int r = 1; r <= need; r++) { char nx[256]; snprintf(nx, sizeof nx, "%s", q + r < nty ? tys[q + r] : ""); squash(nx); if (strcmp(nx, "int")) die("%s:%d  '%s': %s 뒤에는 %s 가 와야 합니다", S->path, line, name, tyc, mat ? "int 행, int 열" : "int 개수"); }
+                    const char *ct = !strcmp(jt, "@float") || mat ? "const double *" : !strcmp(jt, "@string") ? "const char *const *" : "const int *";
+                    if (mat) { jp = catf(jp, "%s\"matrix[..., ...]\"", sep); wp = catf(wp, "%s%s a%d, int a%d, int a%d", ws, ct, nw, nw + 1, nw + 2); wc = catf(wc, "%sa%d, a%d, a%d", ws, nw, nw + 1, nw + 2); nw += 3; q += 2; }
+                    else { jp = catf(jp, "%s\"[%s, ...]\"", sep, jt + 1); wp = catf(wp, "%s%s a%d, int a%d", ws, ct, nw, nw + 1); wc = catf(wc, "%sa%d, a%d", ws, nw, nw + 1); nw += 2; q += 1; }
+                    np++; continue;
+                }
+                const char *jc = !strcmp(jt, "float") ? "double" : !strcmp(jt, "string") || !strcmp(jt, "compound") ? "const char *" : "int";
+                jp = catf(jp, "%s\"%s\"", sep, jt);
+                wp = catf(wp, "%s%s a%d", ws, jc, nw);
+                wc = catf(wc, "%s%sa%d", ws, !strcmp(jt, "bit") ? "(bool)" : "", nw);
+                nw++; np++;
             }
             /* 원래 함수의 C 선언 (C++ 도 extern "C" 이름이라 C 로 부를 수 있음) */
             char *proto = xdup("");
             { char pp2[1024]; size_t pn2 = rp - lp - 1; memcpy(pp2, lp + 1, pn2); pp2[pn2] = 0; char *pt2 = cStrip(pp2); squash(pt2); proto = catf(proto, "%s %s(%s);\n", rtc, name, *pt2 ? pt2 : "void"); free(pt2); }
-            const char *wr = !strcmp(jr, "float") ? "double" : !strcmp(jr, "string") ? "const char *" : "int";
+            const char *wr = !strcmp(jr, "float") ? "double" : !strcmp(jr, "string") || !strcmp(jr, "compound") ? "const char *" : "int";
             wrap = catf(wrap, "%s", proto);
             if (*jr) wrap = catf(wrap, "JDH_FUNCTION(%s, %s, %s) { return %s%s(%s); }\n", wr, name, np ? wp : "void", !strcmp(jr, "bit") ? "(int)" : "", name, wc);
             else wrap = catf(wrap, "JDH_COMMAND(%s, %s) { %s(%s); }\n", name, np ? wp : "void", name, wc);

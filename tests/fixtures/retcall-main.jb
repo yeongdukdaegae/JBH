@@ -1,0 +1,7 @@
+Use jawbreaker call jaw;
+Use Ret call r;
+Use util call u;   // C 가 jdh_call 로 부를 JB 라이브러리 (Use 로 올린 것만 부를 수 있음)
+
+run{
+    print("via=" + r.viaJb(6, 7) + " greet=" + r.greetJb("lee") + " missing=" + r.missing());
+}

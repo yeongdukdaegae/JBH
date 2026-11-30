@@ -1,0 +1,4 @@
+Lib id util;
+
+func int mul(int a, int b){ return(a * b); }
+func string hello(string n){ return("hi " + n); }

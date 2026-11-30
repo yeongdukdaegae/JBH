@@ -8,5 +8,8 @@ run{
     var float call h = m.mean(1, 2);
     var string call t = m.tag("x", m.add(1, 1));
     var bit call o = m.odd(3);
+    var compound call cc = [1, "x", [2, 3]];
+    var matrix[2, 2] call mm = [1, 2 | 3, 4];
+    print("is=" + m.isum([1, 2, 3]) + " fm=" + m.fmean([1, 2]) + " ch=" + m.chars(["ab", "한글"]) + " tr=" + m.trace(mm) + " ec=" + m.echo(cc) + " mk=" + m.mk(4));
     print("a=" + a + " h=" + h + " t=" + t + " o=" + o + " vs=" + v.vsum(10) + " r=" + v.rep("ab", 3));
 }

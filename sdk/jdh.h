@@ -58,6 +58,11 @@ extern "C" {
 /* 엔진이 주는 것 */
 JDH__IMPORT(log) void jdh_log(const char *text);       /* 디버그 로그에 한 줄 (print 와 같은 곳 · 내보낸 EXE 에서는 화면에 안 보임) */
 JDH__IMPORT(error) void jdh_error(const char *text);   /* 오류로 실행을 멈춤 */
+/* JB 함수 부르기 (엔진 1.8 · Kotlin 이 Java 를 부르듯) — fn = "라이브러리id.함수" (.jbl 의 func) · args = 인자 JSON 배열 ("[1, \"a\", [2, 3]]")
+ *   돌려준 값을 JSON 글자로 out 에 (n 바이트까지 · 끝 0) · 돌려주는 것은 전체 길이 (그 함수가 없으면 -1)
+ *   JB 가 부른 명령 · 값 · 함수 안에서만 (같은 스레드) · 그 JB 함수 안에서는 기다리는 명령 (wait · sendto …) 을 못 씀 (값 함수와 같음)
+ *     double v = jdh_call_num("util.score", "[3, 4]");    char s[64]; jdh_call("util.name", "[]", s, sizeof s);  → s = "\"lee\"" (JSON) */
+JDH__IMPORT(call) int jdh_call(const char *fn, const char *args_json, char *out, int n);
 
 /* ---- 아래는 선언(jdl.json)의 "permissions" 에 적은 것만 쓸 수 있습니다 (안 적고 쓰면 jdh lib check 가 오류) ----
  *   좌표 · 크기는 오브젝트와 같은 화면 단위: (0, 0) = 화면 가운데 · 위쪽이 + · 카메라를 따름
@@ -184,6 +189,18 @@ JDH__IMPORT(req_respond) int jdh_req_respond(int rid, int status, const char *he
 #define JDH_STOP() void JDH__H2(JDH_LIB, stop)(void)
 #endif
 
+#include <stdlib.h>
+/* jdh_call 의 숫자 결과 (int · float · bit) — 없는 함수거나 숫자가 아니면 0 */
+static inline double jdh_call_num(const char *fn, const char *args_json) { char b[64]; if (jdh_call(fn, args_json, b, (int)sizeof b) < 0) return 0; return strtod(b, NULL); }
+/* C · C++ 하위 언어에서 리스트 · 행렬 · compound 를 주고받는 형식 (JB_EXPORT 함수의 인자 · 돌려주는 값)
+ *   jb_ints v, int n      ← [int, ...]  (리스트 · compound 의 숫자)      jb_floats v, int n  ← [float, ...]
+ *   jb_strs v, int n      ← [string, ...]                                jb_matrix m, int rows, int cols  ← 아무 크기 행렬 (행 순서)
+ *   jb_json j             ← compound · list 를 JSON 글자로 · 돌려줄 때도 jb_json (→ compound) */
+typedef const int *jb_ints;
+typedef const double *jb_floats;
+typedef const char *const *jb_strs;
+typedef const double *jb_matrix;
+typedef const char *jb_json;
 #ifdef __wasm__
 #include <stdlib.h>
 /* 엔진이 문자열 · 리스트 · 행렬 인자를 넣어 두는 자리 (명령마다 비움 · 8바이트 맞춤) — 건드리지 않아도 됩니다
