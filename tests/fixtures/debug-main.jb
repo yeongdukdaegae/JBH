@@ -1,0 +1,15 @@
+Use jawbreaker call jaw;
+// 오류 처리 (jaw.deBug · id.bug… · jaw.termDebug · throw) — 웹 · EXE 같은 줄
+run{
+    jaw.deBug("debug-bad.jb") save as ("bad");
+    jaw.deBug("debug-idx.jb") save as ("idx");
+    jaw.deBug("debug-loop.jb") save as ("lp");
+    jaw.wait(400);
+    print("bad on=" + bad.bugOn + " line=" + bad.bugLine + " file=" + bad.bugFile + " msg=" + bad.bugMsg + " running=" + bad.running);
+    print("idx on=" + idx.bugOn + " line=" + idx.bugLine);
+    print("loop running=" + lp.running + " on=" + lp.bugOn);
+    jaw.termDebug("lp");
+    jaw.wait(200);
+    print("after term running=" + lp.running + " on=" + lp.bugOn + " msg=[" + lp.bugMsg + "]");
+    print("main still alive");
+}

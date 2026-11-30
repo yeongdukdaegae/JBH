@@ -67,6 +67,7 @@ Value dflt(int ty, const int *dims);
 Slot *slot_of(Info *info, const char *name, Env *env, Node *n);
 /* 밖의 프로그램 (백엔드) — peer.c */
 int peer_stmt(Node *c, Env *env, int *st);
+void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
 Value peer_query(Node *e, Env *env);

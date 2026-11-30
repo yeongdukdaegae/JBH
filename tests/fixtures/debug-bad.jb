@@ -1,0 +1,6 @@
+Use jawbreaker call jaw;
+run{
+    print("bad start");
+    throw("일부러 낸 오류");
+    print("never");
+}

@@ -319,6 +319,17 @@ for(const [body,want] of [['db.set("a b", "k", 1);','저장 모음 이름은 글
   L=await run('Use jawbreaker call jaw;\nUse Store call db;\nrun{\n    '+body+'\n}\n',300);
   ok(L.some(x=>x.includes(want)),'store error: '+want);
 }
+// 오류 처리 (jaw.deBug · id.bug… · jaw.termDebug · throw) — EXE (CI) 와 같은 줄
+await pg.evaluate(f=>{for(const [k,v] of Object.entries(f))files[k]=v;},Object.fromEntries(['debug-bad.jb','debug-idx.jb','debug-loop.jb'].map(n=>[n,fs.readFileSync(ROOT+'/tests/fixtures/'+n,'utf8')])));
+L=await run(fs.readFileSync(ROOT+'/tests/fixtures/debug-main.jb','utf8'),1200);
+{const DB=['bad on=1 line=4 file=debug-bad.jb msg=일부러 낸 오류 running=0','idx on=1 line=5','loop running=1 on=0','after term running=0 on=0 msg=[]','main still alive'];
+ ok(DB.every(e=>L.includes(e)),'deBug: same lines as the EXE: '+DB.filter(e=>!L.includes(e)).join(' | ')+' :: '+L.slice(0,12).join(' | '));
+ ok(L.some(x=>x.includes("⚠ 디버그 'bad' — debug-bad.jb:4  일부러 낸 오류")),'deBug: the caught error is logged');}
+for(const [body,want] of [['jaw.deBug("debug-bad.jb");','save as ("id") 로 이름을 정합니다'],['print("" + nope.bugLine);',"nope"],['throw("멈춤");','멈춤']]){
+  L=await run('Use jawbreaker call jaw;\nrun{\n    '+body+'\n}\n',300);
+  ok(L.some(x=>x.includes(want)),'deBug error: '+want);
+}
+await pg.evaluate(()=>{for(const n of ['debug-bad.jb','debug-idx.jb','debug-loop.jb'])delete files[n];});
 // 다른 언어 파일 (js · Node · C · C++ · C# · Python · 배치): 이름 규칙 · 빈 틀 · 그 언어로 칠함 · 아이콘 · 게임 HTML 에는 서버 쪽 (.js · .py · .bat) 을 넣지 않음
 {const R=await pg.evaluate(()=>{
   const out={};

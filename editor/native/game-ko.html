@@ -1003,7 +1003,7 @@ function satHit(A,B,touch){
 const BUILTINS={
   log:{params:['any']},print:{params:['any']},
   wait:{params:['int']},terminate:{params:[]},sendto:{params:['string']},
-  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},
+  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},throw:{params:['string']},
   keyClick:{params:['string']},keyPush:{params:['string']},keyRlse:{params:['string']},   // 키를 누른 것처럼 (isKeyInput 에 보임)
   setJson:{params:['string','json']},genJson:{params:['string','string']},loadJson:{params:['string','string']},   // JSON 으로 담아 두고 · 파일로 저장 · 파일에서 compound 로
   copyFileData:{params:['string']},   // 프로젝트 파일의 바이트를 data 변수로 — jaw.copyFileData("경로") as ("변수");
@@ -1227,7 +1227,13 @@ function check(mod,prog){
           if(e.name!=='length')throw E(`리스트 '${e.lib}' 에서 읽을 수 있는 값은 ${e.lib}.length (항목 개수) 와 ${e.lib}.find(값) 입니다`,e);
           e.lnode=lnode(e.lib,li,e.line);return e.ty='int';
         }
-        const al=hget(mod.uses,e.lib);if(!al)throw aliasErr(e.lib,e);
+        const al=hget(mod.uses,e.lib);
+        if(!al&&DBG_IDS.has(e.lib)){   // jaw.deBug(…) save as ("id") 의 값
+          const T={bugOn:'bit',bugMsg:'string',bugLine:'int',bugFile:'string',running:'bit'};
+          if(!Object.hasOwn(T,e.name))throw E(`디버그 '${e.lib}' 의 값은 ${e.lib}.bugOn · bugMsg · bugLine · bugFile · running 입니다 (받은 이름: ${e.name})`,e);
+          e.mod='@dbg';return e.ty=T[e.name];
+        }
+        if(!al)throw aliasErr(e.lib,e);
         if(al==='jawbreaker'){   // jaw.nowYear … (지금 시각)
           if(!JAW_VARS.has(e.name))throw E(`jawbreaker 에 값 '${e.name}' 이(가) 없습니다 (사용 가능: ${[...JAW_VARS.keys()].join(', ')} · 명령어는 ${e.lib}.${e.name}(...) 로 호출)`,e);
           e.mod='jawbreaker';return e.ty=JAW_VARS.get(e.name);
@@ -1599,7 +1605,7 @@ function check(mod,prog){
     }
     // mag.importFile("경로") save as ("id");
     const isImport=target.mod===MAG_ID&&c.name==='importFile';
-    if(c.saveAs!==undefined&&!isImport&&!(target.mod===MAG_ID&&c.name==='setasTexture'))throw E(`'save as' 는 mag.importFile(...) · mag.setasTexture(...) 뒤에서만 쓸 수 있습니다`,c);
+    if(c.saveAs!==undefined&&!isImport&&!(target.mod===MAG_ID&&c.name==='setasTexture')&&!(target.mod==='jawbreaker'&&c.name==='deBug'))throw E(`'save as' 는 mag.importFile(...) · mag.setasTexture(...) · jaw.deBug(...) 뒤에서만 쓸 수 있습니다`,c);
     if(target.mod===MAG_ID&&c.name==='setasTexture'){   // mag.setasTexture("이미지", [x1, y1], [x2, y2]) save as ("텍스쳐 id");
       if(c.saveAs===undefined)throw E(`setasTexture 는 텍스쳐 id 를 'save as' 로 정해야 합니다 (예: ${c.lib}.setasTexture("hero", [0, 0], [32, 32]) save as ("walk1");)`,c);
       const st=ex(c.saveAs,sc);
@@ -1881,6 +1887,7 @@ function walkCalls(list,fn){
     else if(s.k==='if'){walkCalls(s.then,fn);if(s.else)walkCalls(s.else,fn);}
   }
 }
+const DBG_IDS=new Set();   // jaw.deBug(…) save as ("id") 의 id 들 (buildProgram 이 모음 · 검사기의 id.bugLine …)
 function buildProgram(files,mainPath){
   const proj=readProject(files);
   if(!Object.hasOwn(files,mainPath)||!/\.jb$/.test(mainPath))throw new JBError(`실행할 .jb 파일이 없습니다: ${mainPath}`,1,'');
@@ -1964,7 +1971,7 @@ function buildProgram(files,mainPath){
     }
     const found=[];
     walkCalls(mod.ast,c=>{
-      if(c.name!=='sendto'&&c.name!=='setup')return;
+      if(c.name!=='sendto'&&c.name!=='setup'&&c.name!=='deBug')return;
       if(c.lib!==null&&hget(mod.uses,c.lib)!=='jawbreaker')return;
       if(c.args.length!==1)return;
       if(c.args[0].k!=='str')throw new JBError(`${c.name} 경로는 따옴표 안의 문자열 상수여야 합니다 (예: jaw.${c.name}("tools/a.jb");)`,c.line,path);
@@ -1976,10 +1983,16 @@ function buildProgram(files,mainPath){
       if(!Object.hasOwn(files,n))throw new JBError(`프로젝트에 '${n}' 파일이 없습니다`,c.line,path);
       if(!/\.jb$/.test(n))throw new JBError(`${c.name} 는 .jb 코드 파일만 실행할 수 있습니다: ${n}`,c.line,path);
       c.taskPath=n;
+      if(c.name==='deBug'){   // jaw.deBug("파일.jb") save as ("id") — id 는 식 id.bugLine … 에 쓰므로 이름 꼴의 글자 상수
+        if(!c.saveAs||c.saveAs.k!=='str')throw new JBError('deBug 는 save as ("id") 로 이름을 정합니다 (예: jaw.deBug("tools/a.jb") save as ("a");)',c.line,path);
+        if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(c.saveAs.v))throw new JBError(`deBug 의 id 는 영문 · 숫자 · _ 로 된 이름이어야 합니다 (id.bugLine 처럼 씀 · 받은 값: "${c.saveAs.v}")`,c.line,path);
+        DBG_IDS.add(c.saveAs.v);
+      }
       loadTask(n);
     }
     return mod;
   }
+  DBG_IDS.clear();
   loadTask(mainPath);
   // 귀속 선언(BelongObj · BelongScene)이 있는 .jb 파일은 누가 부르지 않아도 모두 불러옴
   for(const f of Object.keys(files).sort()){
@@ -3182,6 +3195,7 @@ async function execProgram(prog,io,ctl){
         if(e.lnode)return ev(e.lnode,env).items.length;
         /*DEV-START*/if(e.mod==='@ext')return JBEXT.val(e.ext,e.name,e.ty,e);/*DEV-END*/
         if(e.mod==='jawbreaker')return jawNow(e.name);
+        if(e.mod==='@dbg'){const d=dbgs.get(e.lib);if(e.name==='bugOn')return d&&d.on?1:0;if(e.name==='bugMsg')return d?d.msg:'';if(e.name==='bugLine')return d?d.line:0;if(e.name==='bugFile')return d?d.file:'';return d&&d.running>0&&!d.tk.dead?1:0;}
         if(e.mod===CAN_ID){   // can.ScreenClicked · can.MouseX · can.MouseY · can.SceneName
           if(e.name==='SceneName')return sceneOn?sceneNameOf.get(curScene)||'':'';
           if(!io.dis)return 0;
@@ -3691,6 +3705,25 @@ async function execProgram(prog,io,ctl){
     }
   }
   // 파일 최상위 var 를 먼저 만들고, run{ } 블록들은 동시에 실행 (변수는 공유)
+  /* jaw.deBug: setup 처럼 띄우되 오류는 그 항목에 (run.c 의 debugThread · debugRun 과 같음) · termDebug = tk.dead */
+  const dbgs=new Map();
+  function dbgFail(d,e){
+    if(!(e instanceof JBError))throw e;
+    if(!d.on){d.on=true;d.msg=String(e.message);d.file=e.file||'';d.line=e.line||0;}
+    io.log&&io.log(`⚠ 디버그 '${d.id}' — ${e.file||''}:${e.line||0}  ${e.message}`);
+  }
+  function runDebug(path,d){
+    const m=prog.tasks.get(path),env=new Env(null);env.tk=d.tk;env.runEnvs=[];
+    try{for(const s of m.ast)if(s.k==='var')exec(s,env);}catch(e){d.running--;dbgFail(d,e);return;}
+    for(const r of m.ast){
+      if(r.k!=='run')continue;
+      const renv=new Env(env);env.runEnvs.push(renv);renv.dc={n:0};d.running++;
+      const end=()=>{d.running--;},bad=e=>{if(e===d.tk)return;if(e===STOP||e===TERM||e instanceof JBSend){if(!halted&&!(e instanceof JBSend))halted=e;return;}try{dbgFail(d,e);}catch(x){if(!halted)halted=x;}};
+      let p;try{p=seq(r.body,0,renv);}catch(e){bad(e);end();continue;}
+      if(p&&p.then)p.then(end,e=>{bad(e);end();});else end();
+    }
+    d.running--;
+  }
   function runTask(path){
     const m=prog.tasks.get(path),env=new Env(null);env.runEnvs=[];
     for(const s of m.ast)if(s.k==='var')exec(s,env);
@@ -3916,6 +3949,17 @@ async function execProgram(prog,io,ctl){
         case 'break':case 'return':
           if(c.ret)throw new JBRet(co(ev(c.args[0],env),c.retTy));   // return(값);
           throw new JBJump(t.name,c.jump);
+        case 'throw':throw rt(String(ev(c.args[0],env)),c);   // throw("메시지"); — 일부러 오류
+        case 'deBug':{
+          if(bg.size>=64)throw rt('setup 으로 동시에 실행 중인 파일이 너무 많습니다 (최대 64개)',c);
+          io.sys&&io.sys('⇉ deBug '+c.taskPath+' ('+c.saveAs.v+')');
+          const old=dbgs.get(c.saveAs.v);if(old)old.tk.dead=true;
+          const d={id:c.saveAs.v,tk:{dead:false,paused:false},running:1,on:false,msg:'',file:'',line:0};dbgs.set(d.id,d);
+          const pr=Promise.resolve().then(()=>runDebug(c.taskPath,d)).catch(e=>{if(!halted)halted=e;});
+          bg.add(pr);pr.finally(()=>bg.delete(pr));
+          return;
+        }
+        case 'termDebug':{const id=String(ev(c.args[0],env)),d=dbgs.get(id);if(d){d.tk.dead=true;dbgs.delete(id);}return;}
         case 'setup':{
           if(bg.size>=64)throw rt('setup 으로 동시에 실행 중인 파일이 너무 많습니다 (최대 64개)',c);
           io.sys&&io.sys('⇉ setup '+c.taskPath);
@@ -5078,7 +5122,7 @@ function genC(prog){
           }
           else if(t.name==='loadJson'){used.json=true;used.list=true;L(`{ jb_list _t = {0}; jb_loadJson(&_t, ${cx(s.args[0])}, ${s.line}); jb_lmove(&${vname(s.jinfo)}, &_t); }`);}
           else if(t.name==='genJson'){used.json=true;used.list=true;L(`jb_genJson(${cx(s.args[0])}, ${cx(s.args[1])}, ${s.line});`);}
-          else if(['exportFile','openFile','overWriteFile','copyFileData','connect','spawn','emit','ask','receive','disconnect','host','reply','replyErr','emitTo','reconnect','receiveFor','respond','hostTls','start','limit','route','every','after','stopTimer','get','request'].includes(t.name))throw new JBError(`C 변환은 아직 jaw.${t.name} 을 지원하지 않습니다 (편집기 · HTML 내보내기에서만 실행됨)`,s.line,s.file);
+          else if(['exportFile','openFile','overWriteFile','copyFileData','connect','spawn','emit','ask','receive','disconnect','host','reply','replyErr','emitTo','reconnect','receiveFor','respond','hostTls','start','limit','route','every','after','stopTimer','get','request','deBug','termDebug','throw'].includes(t.name))throw new JBError(`C 변환은 아직 jaw.${t.name} 을 지원하지 않습니다 (편집기 · HTML 내보내기에서만 실행됨)`,s.line,s.file);
           else if(t.name==='terminate'){used.exit=true;L('exit(0);');}
           else if(t.name==='sendto'){used.sendto=true;sendHere=true;L(`{ jb_next_ = ${tname(s.taskPath)}; goto jb_send_end_; }   /* sendto: 이 run 은 끝 → 그 파일로 */`);}
           else if(t.name==='setup')L(`jb_setup(${tidx.get(s.taskPath)});`);

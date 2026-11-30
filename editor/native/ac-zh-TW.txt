@@ -67,6 +67,9 @@ jawbreaker	return	builtin	()	return();$0	jawbreaker · 回到最內層 loop 的�
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · 跳到該行的陳述式 (目前區塊或外層區塊 · 例如返回選單)
 jawbreaker	label	builtin	("名稱")	label("$0");	jawbreaker · 給這一行命名 (goTo("名稱") 跳到這裡)
 jawbreaker	setup	builtin	(string 路徑)	setup("$0");	jawbreaker · 同時執行 .jb 檔案 (不等待，直接到下一行)
+jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · 同時執行 .jb 檔案 · 出錯也不停止, 留在 id.bugOn · bugMsg · bugLine · bugFile
+jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · 停止用 deBug 啟動的檔案並刪除該項
+jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 故意產生錯誤 (在 deBug 啟動的檔案中則留在該 id)
 jawbreaker	keyClick	builtin	(string 按鍵)	keyClick("$0");	jawbreaker · 如同輕按了一下該鍵 (1 幀)
 jawbreaker	keyPush	builtin	(string 按鍵)	keyPush("$0");	jawbreaker · 如同一直按住該鍵 (直到 keyRlse)
 jawbreaker	keyRlse	builtin	(string 按鍵)	keyRlse("$0");	jawbreaker · 鬆開用 keyPush · keyClick 按下的鍵

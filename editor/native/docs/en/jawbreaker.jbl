@@ -48,6 +48,11 @@
 //                         (relative to the project root; ./ ../ are relative to this file; the path must be a quoted constant)
 //   setup("path")         run a .jb file in the project alongside (continues without waiting)
 //                         · the program ends only after files started by setup finish
+//   deBug("path") save as ("id");   run alongside like setup — an error in that file does not stop the program, only that file ends
+//                         · the error stays in id: id.bugOn (1 if one happened) · id.bugMsg (message) · id.bugLine (line) · id.bugFile (file) · id.running (1 while running)
+//                         · logged as ⚠ debug 'id' — file:line · id is a name of letters · digits · _ · the same id again stops the earlier one
+//   termDebug("id")       stop a file started with deBug and remove its entry (id.… then reads 0 · "")
+//   throw("message")      raise an error on purpose — kept in the id inside a deBug file, otherwise stops like any error
 //   goTo(line)            jump to the statement on that line and continue from there (the number in the editor's gutter)
 //                         · only to a statement in the current block or a block around it (e.g. leave a loop and go back up)
 //                         · not into an inner block · another function · another run · the line must start a statement

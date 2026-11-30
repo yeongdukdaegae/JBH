@@ -67,6 +67,9 @@ jawbreaker	return	builtin	()	return();$0	jawbreaker · 一番内側の loop の�
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · その行の文へジャンプ (現在のブロックか外側のブロック · メニューに戻るときなど)
 jawbreaker	label	builtin	("名前")	label("$0");	jawbreaker · この行に名前を付ける (goTo("名前") でこの行へ)
 jawbreaker	setup	builtin	(string パス)	setup("$0");	jawbreaker · .jb ファイルを同時に実行 (待たずに次の行へ)
+jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · .jb ファイルを同時に実行 · エラーでも止まらず id.bugOn · bugMsg · bugLine · bugFile に残す
+jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · deBug で起動したファイルを止めて項目を消す
+jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · わざとエラーを出す (deBug で起動したファイルならその id に残る)
 jawbreaker	keyClick	builtin	(string キー)	keyClick("$0");	jawbreaker · そのキーを軽く押したように (1 フレーム)
 jawbreaker	keyPush	builtin	(string キー)	keyPush("$0");	jawbreaker · そのキーを押したままにしたように (keyRlse まで)
 jawbreaker	keyRlse	builtin	(string キー)	keyRlse("$0");	jawbreaker · keyPush · keyClick で押したキーを離す

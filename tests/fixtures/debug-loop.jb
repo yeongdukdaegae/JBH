@@ -1,0 +1,5 @@
+Use jawbreaker call jaw;
+run{
+    var int call n = 0;
+    loop [1 == 1]{ n = n + 1; jaw.wait(50); }
+}

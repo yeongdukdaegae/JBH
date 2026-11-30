@@ -60,7 +60,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
     {"setCollider",5,{M12,M12,S_,F_,B_}},{"setColider",5,{M12,M12,S_,F_,B_}},
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},{NULL}};
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"sendto",1,{S_}},
-    {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},
+    {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"throw",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
     {NULL}};
@@ -71,6 +71,10 @@ static const Spec ZER_FUNCS[] = {{"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"
     {"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"respond",4,{S_,I_,I_,A_}},{"emitTo",4,{S_,I_,S_,A_}},
     {"get",1,{S_}},{"request",4,{S_,S_,A_,S_}},{NULL}};
 static const Spec STORE_FUNCS[] = {{"set",3,{S_,S_,A_}},{"get",2,{S_,S_}},{"remove",2,{S_,S_}},{"keys",1,{S_}},{"append",2,{S_,A_}},{"items",1,{S_}},{"clear",1,{S_}},{NULL}};
+/* jaw.deBug(…) save as ("id") 의 id 들 (프로젝트 전체 · 파일을 읽을 때 모음) — 식 id.bugLine … */
+static const char *DBG_IDS[256]; static int NDBG;
+static void dbg_add_id(const char *id) { for (int i = 0; i < NDBG; i++) if (DBG_IDS[i] == id) return; if (NDBG < 256) DBG_IDS[NDBG++] = id; }
+static int dbg_has_id(const char *id) { const char *in = jb_in(id); for (int i = 0; i < NDBG; i++) if (DBG_IDS[i] == in) return 1; return 0; }
 static const Spec *spec(const Spec *t, const char *n) { for (; t->name; t++) if (!strcmp(t->name, n)) return t; return NULL; }
 static char *specList(const Spec *t, const char *pre, int objStyle) {
     size_t cap = 1024, L = 0; char *s = jb_alloc(cap); s[0] = 0;
@@ -370,7 +374,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (strcmp(e->name, "length")) E(e, "리스트 '%s' 에서 읽을 수 있는 값은 %s.length (항목 개수) 와 %s.find(값) 입니다", e->lib, e->lib, e->lib);
             e->lnode = lnode(e->lib, li, e->line); return e->ty = TY_INT;
         }
-        const char *al = mod_use(M, e->lib); if (!al) aliasErr(e->lib, e);
+        const char *al = mod_use(M, e->lib);
+        if (!al && dbg_has_id(e->lib)) {   /* jaw.deBug(…) save as ("id") 의 값: id.bugOn · bugMsg · bugLine · bugFile · running */
+            static const char *DV[] = {"bugOn", "bugMsg", "bugLine", "bugFile", "running"}; int k = -1;
+            for (int q = 0; q < 5; q++) if (!strcmp(e->name, DV[q])) k = q;
+            if (k < 0) E(e, "디버그 '%s' 의 값은 %s.bugOn · bugMsg · bugLine · bugFile · running 입니다 (받은 이름: %s)", e->lib, e->lib, e->name);
+            e->target = M_JAW; e->key = 100 + k; return e->ty = k == 1 || k == 3 ? TY_STRING : k == 2 ? TY_INT : TY_BIT;
+        }
+        if (!al) aliasErr(e->lib, e);
         if (!strcmp(al, "jawbreaker")) {   /* jaw.nowYear … (지금 시각) — 편집기의 JAW_VARS 와 같게 */
             int k = jaw_now_key(e->name);
             if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
@@ -802,7 +813,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         if (c->forExpr) { int ft = ex(c->forExpr, sc, ns); if (ft != TY_INT && ft != TY_BIT) E(c->forExpr, "for 다음은 걸리는 시간 ms(int)입니다 (받은 형식: %s)", tyTxt(ft, c->forExpr)); }
     }
     int isImport = IS(M_MAG, "importFile");
-    if (c->saveAs && !isImport && !IS(M_MAG, "setasTexture")) E(c, "'save as' 는 mag.importFile(...) · mag.setasTexture(...) 뒤에서만 쓸 수 있습니다");
+    if (c->saveAs && !isImport && !IS(M_MAG, "setasTexture") && !IS(M_JAW, "deBug")) E(c, "'save as' 는 mag.importFile(...) · mag.setasTexture(...) · jaw.deBug(...) 뒤에서만 쓸 수 있습니다");
+    if (IS(M_JAW, "deBug") && (!c->saveAs || c->saveAs->k != N_STR)) E(c, "deBug 는 save as (\"id\") 로 이름을 정합니다 (예: jaw.deBug(\"tools/a.jb\") save as (\"a\");)");
     if (IS(M_MAG, "setasTexture")) {
         if (!c->saveAs) E(c, "setasTexture 는 텍스쳐 id 를 'save as' 로 정해야 합니다 (예: %s.setasTexture(\"hero\", [0, 0], [32, 32]) save as (\"walk1\");)", c->lib);
         int st = ex(c->saveAs, sc, ns);
@@ -906,6 +918,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
                 EL(c->asLine, "%s 는 matrix[1, 2] 라서 %s 변수 '%s' 에 넣을 수 없습니다", key == K_POS ? "coord" : "scale", ty_name(info->ty), c->asName);
         }
     }
+    if (IS(M_JAW, "deBug") && !c->taskPath) E(c, "deBug 경로는 따옴표 안의 문자열 상수여야 합니다 (예: jaw.deBug(\"tools/a.jb\") save as (\"a\");)");
     if (IS(M_JAW, "sendto") || IS(M_JAW, "setup")) {
         if (M->isLib) E(c, "%s 는 코드 파일(.jb) 의 run{ } 안에서만 쓸 수 있습니다", c->name);
         if (!c->taskPath) E(c, "%s 경로는 따옴표 안의 문자열 상수여야 합니다 (예: jaw.%s(\"tools/a.jb\");)", c->name, c->name);
@@ -1203,7 +1216,7 @@ static void walkCalls(NodeList *l, void (*fn)(Node *, void *), void *ud) {
 typedef struct { Module *m; Node **v; int n; } Found;
 static void findTask(Node *c, void *ud) {
     Found *f = ud;
-    if (strcmp(c->name, "sendto") && strcmp(c->name, "setup")) return;
+    if (strcmp(c->name, "sendto") && strcmp(c->name, "setup") && strcmp(c->name, "deBug")) return;
     if (c->lib && (!mod_use(f->m, c->lib) || strcmp(mod_use(f->m, c->lib), "jawbreaker"))) return;
     if (c->args.n != 1) return;
     if (c->args.v[0]->k != N_STR) jb_fail(f->m->file, c->line, "%s 경로는 따옴표 안의 문자열 상수여야 합니다 (예: jaw.%s(\"tools/a.jb\");)", c->name, c->name);
@@ -1243,6 +1256,13 @@ static Module *loadTask(const char *path) {
         if (!proj_file(n)) jb_fail(path, c->line, "프로젝트에 '%s' 파일이 없습니다", n);
         size_t L = strlen(n); if (L < 3 || strcmp(n + L - 3, ".jb")) jb_fail(path, c->line, "%s 는 .jb 코드 파일만 실행할 수 있습니다: %s", c->name, n);
         c->taskPath = proj_file(n)->path;
+        if (!strcmp(c->name, "deBug")) {   /* jaw.deBug("파일.jb") save as ("id"); — id 는 식 id.bugLine … 에 쓰므로 이름 꼴의 글자 상수 */
+            if (!c->saveAs || c->saveAs->k != N_STR) jb_fail(path, c->line, "deBug 는 save as (\"id\") 로 이름을 정합니다 (예: jaw.deBug(\"tools/a.jb\") save as (\"a\");)");
+            const char *id = c->saveAs->str; int ok = (id[0] == '_' || (id[0] >= 'A' && id[0] <= 'Z') || (id[0] >= 'a' && id[0] <= 'z'));
+            for (const char *q = id; *q && ok; q++) ok = *q == '_' || (*q >= '0' && *q <= '9') || (*q >= 'A' && *q <= 'Z') || (*q >= 'a' && *q <= 'z');
+            if (!ok) jb_fail(path, c->line, "deBug 의 id 는 영문 · 숫자 · _ 로 된 이름이어야 합니다 (id.bugLine 처럼 씀 · 받은 값: \"%s\")", id);
+            dbg_add_id(jb_in(id));
+        }
         loadTask(n);
     }
     free(f.v);

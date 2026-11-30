@@ -67,6 +67,9 @@ jawbreaker	return	builtin	()	return();$0	jawbreaker · back to the innermost loo
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · jump to the statement on that line (current or outer block · e.g. back to a menu)
 jawbreaker	label	builtin	("name")	label("$0");	jawbreaker · name this line (goTo("name") jumps here)
 jawbreaker	setup	builtin	(string path)	setup("$0");	jawbreaker · run a .jb file alongside (continues without waiting)
+jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · run a .jb file alongside · errors do not stop the program and stay in id.bugOn · bugMsg · bugLine · bugFile
+jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · stop a file started with deBug and remove its entry
+jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · raise an error on purpose (kept in the id inside a deBug file)
 jawbreaker	keyClick	builtin	(string key)	keyClick("$0");	jawbreaker · act as if the key was tapped (1 frame)
 jawbreaker	keyPush	builtin	(string key)	keyPush("$0");	jawbreaker · act as if the key is held (until keyRlse)
 jawbreaker	keyRlse	builtin	(string key)	keyRlse("$0");	jawbreaker · release a key pressed with keyPush · keyClick

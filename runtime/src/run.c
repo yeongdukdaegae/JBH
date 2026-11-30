@@ -528,6 +528,7 @@ Value ev(Node *e, Env *env) {
         if (e->lnode) return v_num(ev_ref(e->lnode, env)->u.l->n);
         if (e->target == M_CAN || e->target == M_DIS) return gfx_value(e, env);
         if (e->target == M_EXT) return ext_value(e);
+        if (e->target == M_JAW && e->key >= 100) return rt_debug_value(jb_in(e->lib), e->key - 100);
         if (e->target == M_JAW) return v_num(jaw_now(e->key));
         if (e->info && e->info->kind == VK_PUBLIC) return v_copy(env_get(PUB, e->name)->v);
         { Env *le = lib_env(e->info->mod); Slot *s = le ? env_own(le, e->name) : NULL; if (!s) RT(e, "라이브러리 변수 '%s' 이(가) 아직 없습니다", e->name); return v_copy(s->v); }
@@ -890,6 +891,58 @@ int rt_run_task_here(const char *path) {
     }
     return S_OK;
 }
+/* ---- jaw.deBug: 디버그 항목 (GIL 아래에서만 고침) ---- */
+#include <setjmp.h>
+extern __thread jmp_buf *JB_CATCH; extern __thread char JB_CATCH_MSG[1024]; extern __thread const char *JB_CATCH_FILE; extern __thread int JB_CATCH_LINE;
+typedef struct Dbg { const char *id; Tk *tk; int running, on, line; char *msg, *file; struct Dbg *next; } Dbg;
+static Dbg *DBGS;
+static Dbg *dbgOf(const char *id) { for (Dbg *d = DBGS; d; d = d->next) if (d->id == id) return d; return NULL; }
+static void dbgFail(Dbg *d) {   /* 이 스레드에서 난 오류를 항목에 (처음 것만) · 로그에도 */
+    if (!d->on) { d->on = 1; d->msg = jb_strdup(JB_CATCH_MSG); d->file = jb_strdup(JB_CATCH_FILE ? JB_CATCH_FILE : ""); d->line = JB_CATCH_LINE; }
+    printf("⚠ 디버그 '%s' — %s:%d  %s\n", d->id, JB_CATCH_FILE ? JB_CATCH_FILE : "", JB_CATCH_LINE, JB_CATCH_MSG); fflush(stdout);
+}
+typedef struct { NodeList *body; Env *env; Dbg *d; } DbgRun;
+static void debugRun(void *a) {   /* deBug 파일의 run{ } 하나 — 오류는 잡아서 항목에 · 멈춤 (termDebug) 은 Tk.dead */
+    DbgRun r = *(DbgRun *)a; free(a);
+    jmp_buf jb; int sync0 = C.sync; Node *sn0 = C.syncNode;
+    JB_CATCH = &jb;
+    if (setjmp(jb)) { C.sync = sync0; C.syncNode = sn0; dbgFail(r.d); }
+    else rt_run_body_thread(r.body, r.env);
+    JB_CATCH = NULL; r.d->running--;
+}
+typedef struct { const char *path; Dbg *d; } DbgArg;
+static void debugThread(void *a) {   /* 파일 최상위 var 를 만들고 (오류도 잡음) run{ } 마다 debugRun */
+    DbgArg x = *(DbgArg *)a; free(a);
+    Module *m = task_by_path(x.path); Env *env = env_new(NULL); env->tk = x.d->tk;
+    jmp_buf jb; JB_CATCH = &jb;
+    if (setjmp(jb)) { JB_CATCH = NULL; dbgFail(x.d); x.d->running--; return; }
+    for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_VAR) exec(m->ast.v[i], env);
+    JB_CATCH = NULL;
+    for (int i = 0; i < m->ast.n; i++) {
+        Node *rn = m->ast.v[i]; if (rn->k != N_RUN) continue;
+        Env *renv = env_new(env); renv->tk = x.d->tk; env_add_run(env, renv); renv->dc = jb_calloc(sizeof(Dc));
+        DbgRun *ra = jb_alloc(sizeof *ra); ra->body = &rn->body; ra->env = renv; ra->d = x.d; x.d->running++;
+        rt_spawn_now(debugRun, ra);
+    }
+    x.d->running--;
+}
+void rt_debug_task(const char *path, const char *id) {
+    Dbg *d = dbgOf(id);
+    if (d) { d->tk->dead = 1; d->id = NULL; }   /* 같은 id 로 다시: 앞의 것은 멈추고 새 항목 */
+    d = jb_calloc(sizeof *d); d->id = id; d->tk = jb_calloc(sizeof(Tk)); d->running = 1; d->next = DBGS; DBGS = d;
+    DbgArg *a = jb_alloc(sizeof *a); a->path = path; a->d = d; rt_spawn(debugThread, a);
+}
+void rt_debug_term(const char *id) { Dbg *d = dbgOf(id); if (d) { d->tk->dead = 1; d->id = NULL; } }   /* 멈추고 항목을 지움 (돌던 스레드는 다음 문장에서 끝남) */
+Value rt_debug_value(const char *id, int k) {   /* id.bugOn · bugMsg · bugLine · bugFile · running (지운 항목 · 없는 항목은 기본값) */
+    Dbg *d = dbgOf(id);
+    switch (k) {
+    case 0: return v_num(d && d->on);
+    case 1: return v_str(d && d->msg ? d->msg : "");
+    case 2: return v_num(d ? d->line : 0);
+    case 3: return v_str(d && d->file ? d->file : "");
+    default: return v_num(d && d->running > 0 && !d->tk->dead);
+    }
+}
 typedef struct { const char *path; } SetupArg;
 static void setupThread(void *a) { const char *p = ((SetupArg *)a)->path; free(a); rt_run_task_here(p); }
 void rt_setup_task(const char *path) { SetupArg *a = jb_alloc(sizeof *a); a->path = path; rt_spawn(setupThread, a); }
@@ -1142,6 +1195,14 @@ int jaw_call(Node *c, Env *env) {
         if (c->ret) { C.ret = dcoD(chkd(ev(c->args.v[0], env), c->args.v[0]), c->retTy, c->retDims); return S_RET; }
         C.jump = c->jump; return !strcmp(n, "break") ? S_BREAK : S_CONT;
     }
+    if (!strcmp(n, "throw")) { char *m = evs(c->args.v[0], env); RT(c, "%s", m); }   /* throw("메시지"); — 일부러 오류 (deBug 로 띄운 파일이면 그 항목에 남음) */
+    if (!strcmp(n, "deBug")) {   /* jaw.deBug("파일.jb") save as ("id"); — setup 처럼 띄우되 오류가 나도 전체를 멈추지 않고 id 에 남김 */
+        if (rt_alive() >= 4096) RT(c, "setup 으로 동시에 실행 중인 파일이 너무 많습니다");
+        rt_sys("⇉ deBug %s (%s)", c->taskPath, c->saveAs->str);
+        rt_debug_task(c->taskPath, jb_in(c->saveAs->str));
+        return S_OK;
+    }
+    if (!strcmp(n, "termDebug")) { char *id = evs(c->args.v[0], env); rt_debug_term(jb_in(id)); free(id); return S_OK; }
     if (!strcmp(n, "setup")) {
         if (rt_alive() >= 4096) RT(c, "setup 으로 동시에 실행 중인 파일이 너무 많습니다");
         rt_sys("⇉ setup %s", c->taskPath);

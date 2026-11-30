@@ -1,0 +1,6 @@
+Use jawbreaker call jaw;
+run{
+    var list call l = [1, 2];
+    var int call k = 9;
+    print("idx " + l[k]);
+}
