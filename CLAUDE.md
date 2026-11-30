@@ -142,6 +142,12 @@ Jawbreaker 는 이 저장소 주인이 만드는 프로그래밍 언어와 게�
 - E1 C → JB 부르기 (된 것): `jdh_call("별칭.함수", "[인자 JSON]", out, n)` (+ `jdh_call_num`) — JB 가 부른 명령어 · 값 안에서만 (EXE `EXT_NODE` · 웹 `L.cur`) · 부를 .jbl 은 어딘가에서 `Use` 해야 함 · 돌려준 값은 JSON 으로 out · 길이 (없는 함수 = -1) · host 함수 `call` (권한 없음). 시험: `tests/libs/Ret` 의 viaJb · greetJb · `tests/fixtures/retcall-*` (웹 · EXE).
 - E2 `Use c` 의 리스트 · 행렬 · compound (된 것): jdh.h 의 typedef `jb_ints` · `jb_floats` · `jb_strs` (+ `int` 개수) · `jb_matrix` (+ `int rows, int cols`) · `jb_json` (compound 를 JSON 글자로 · 돌려주는 형식으로도) → `cType` 이 jdl 의 `[int, ...]` · `matrix[..., ...]` · 새 인자 형식 `compound` (`PK_JSON` · 엔진 1.8) 로. 시험: `sub-m.c` 의 isum · fmean · chars · trace · echo · mk (웹 · EXE).
 
+## 앞으로 계획 (사용자가 정함)
+
+- **Java 와는 호환하지 않는다** (하위 언어 · 백엔드 모두 만들지 않음).
+- **다른 언어는 Python 식으로** — 하위 언어 (같은 프로세스) 가 아니라 따로 도는 백엔드 + `sdk/bridge/` 도우미 (JSON Lines 규약 · `zer.connect` · `zer.spawn`) 로 붙인다.
+- **0.10.0 의 골자 = 유저 간 통신** (자세한 꼴은 정하는 중 — 정하기 전에 묻는다).
+
 ## 남은 일 (순서대로)
 
 1. 창을 띄우는 게임 (DisPlayer) 을 `jdh build exe` 로 만든 EXE 의 실제 화면 확인 (CI 는 dummy 화면에서 실행 · 화면 저장까지만)
