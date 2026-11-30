@@ -377,7 +377,7 @@ static void logSeg(const wchar_t *t, int n) {
                 int r, g, b;
                 if (swscanf(t + i + 2, L"38;2;%d;%d;%d", &r, &g, &b) == 3) { LOGLC = RGB(r, g, b); LOGLCON = 1; }
                 else if (j - i - 2 == 2 && t[i + 2] == L'3' && t[i + 3] == L'9') LOGLCON = 0;
-                else if (j - i - 2 <= 1) { LOGLCON = 0; free(LOGURL); LOGURL = NULL; }
+                else if (j - i - 2 == 0 || (j - i - 2 == 1 && t[i + 2] == L'0')) { LOGLCON = 0; free(LOGURL); LOGURL = NULL; }   /* ESC[m · ESC[0m = 모두 되돌림 (ESC[4m 밑줄 등은 무시) */
             }
             i = j >= n ? n : j + 1;
         } else i++;
