@@ -107,7 +107,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -230,6 +230,8 @@ static const wchar_t *TR[S_N][5] = {
     {L"C · C++ 헤더", L"C · C++ header", L"C · C++ ヘッダー", L"C · C++ 头文件", L"C · C++ 標頭檔"},
     {L"텍스트", L"Text", L"テキスト", L"文本", L"文字"},
     {L"배치 파일", L"Batch file", L"バッチファイル", L"批处理文件", L"批次檔"},
+    {L"폴더 선택", L"Select folder", L"フォルダーの選択", L"选择文件夹", L"選擇資料夾"},
+    {L"폴더:", L"Folder:", L"フォルダー:", L"文件夹:", L"資料夾:"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -1045,6 +1047,7 @@ static int pickFolder(wchar_t *out, int n) {   /* 1 = 골랐음 · 0 = 취소 ·
     d->lpVtbl->GetOptions(d, &fo);
     d->lpVtbl->SetOptions(d, fo | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
     d->lpVtbl->SetTitle(d, T(S_PICKDIR));
+    d->lpVtbl->SetOkButtonLabel(d, T(S_PICKOK)); d->lpVtbl->SetFileNameLabel(d, T(S_PICKLBL));   /* 창 이름 · 단추 · 칸 이름 = JDH 의 언어 (Windows 의 언어가 달라도) */
     if (PROJ[0]) {   /* 지금 프로젝트의 위 폴더에서 시작 */
         wchar_t up[MAX_PATH]; wcsncpy(up, PROJ, MAX_PATH - 1); up[MAX_PATH - 1] = 0;
         wchar_t *sl = wcsrchr(up, L'\\'); if (sl) *sl = 0;
@@ -1070,15 +1073,19 @@ static void CALLBACK pfTimer(HWND h, UINT msg, UINT_PTR id, DWORD t) {
     PF_TICK++;
     if (d) { PF_DLG = d; if (++PF_SEEN == 6) { SetForegroundWindow(d); return; } }
     if (d && PF_SEEN >= 8) {   /* 다 그려질 때까지 4초쯤 기다린 뒤 */
-        wchar_t p[MAX_PATH + 16]; _snwprintf(p, MAX_PATH + 16, L"%ls-open.bmp", SELFOUT); p[MAX_PATH + 15] = 0; saveScreenOf(d, p);
+        wchar_t p[MAX_PATH + 24]; _snwprintf(p, MAX_PATH + 24, L"%ls-open-%ls.bmp", SELFOUT, LANGCODE[LANG]); p[MAX_PATH + 23] = 0; saveScreenOf(d, p);
         KillTimer(NULL, id); PostMessageW(d, WM_COMMAND, IDCANCEL, 0); return;
     }
     if (PF_TICK > 60) { KillTimer(NULL, id); if (PF_DLG) PostMessageW(PF_DLG, WM_COMMAND, IDCANCEL, 0); }
 }
-static void shotPickFolder(void) {
-    PF_TICK = PF_SEEN = 0; PF_DLG = NULL; SetTimer(NULL, 0, 500, pfTimer);
-    wchar_t fp[MAX_PATH]; int k = pickFolder(fp, MAX_PATH);
-    logLine(L"[selftest] open dialog=%d seen=%d", k, PF_SEEN);
+static void shotPickFolder(void) {   /* 5 개 언어 모두 (창 이름 · 단추 · 칸 이름) */
+    int keep = LANG;
+    for (int l = 0; l < 5; l++) {
+        LANG = l; PF_TICK = PF_SEEN = 0; PF_DLG = NULL; SetTimer(NULL, 0, 500, pfTimer);
+        wchar_t fp[MAX_PATH]; int k = pickFolder(fp, MAX_PATH);
+        logLine(L"[selftest] open %ls dialog=%d seen=%d", LANGCODE[l], k, PF_SEEN);
+    }
+    LANG = keep;
 }
 static void cmdOpen(void) {
     wchar_t fp[MAX_PATH]; int k = pickFolder(fp, MAX_PATH);

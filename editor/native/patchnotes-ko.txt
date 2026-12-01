@@ -4,7 +4,7 @@
 · JDH 는 이제 웹 판에 기대지 않음 — 웹 Dev. 에디터 (jbdev.html) 를 설치본에서 뺌 · 웹 판 (Lite) 은 따로 업데이트
 · HTML · APK 게임이 EXE 와 같은 C 엔진 (WebAssembly) 으로 돎 — 같은 출력 · 라이브러리 (.jbx · Use c · cpp) 는 엔진과 같이 컴파일 · 서버 · spawn 은 EXE 에서만 (HTML · APK 는 접속만)
 · 실행 오류는 그 run 만 끝냄 — ✖ 줄 (실패 신호) 만 남기고 다른 run · 화면은 계속 · 검사 오류 · 메모리 부족 등 심각한 오류만 전체 정지 (EXE · HTML · APK)
-· 「폴더 열기」 창이 Windows 11 파일 탐색기 모양 (주소 줄 · 검색 · 즐겨찾기) — 예전의 폴더 트리 창 대신
+· 「폴더 열기」 창이 Windows 11 파일 탐색기 모양 (주소 줄 · 검색 · 즐겨찾기) · 창 이름 · 단추는 설정한 언어로 — 예전의 폴더 트리 창 대신
 추가
 · jaw.timeSetUtc(시간); — jaw.now… 를 UTC+시간 으로 · 값 jaw.nowUtc (지금 쓰는 시차) · HTML · APK 의 jaw.now… 가 브라우저의 시간대를 따름 (전에는 UTC)
 · dis.setResol(짧은 쪽); — 해상도를 정함 (예: dis.setResol(720); = 예전과 같음 · 0 = 화면에 맞춤)
