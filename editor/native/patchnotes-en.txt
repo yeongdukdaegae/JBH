@@ -3,6 +3,7 @@ Changed
 · Screen units now follow the screen itself (1 unit = 1 screen pixel · follows the monitor scale) — the short side used to be always 720
 · JDH no longer depends on the web edition — the web Dev. editor (jbdev.html) is no longer installed · the web edition (Lite) is updated separately
 · HTML · APK games run on the same C engine as EXE (WebAssembly) — same output · libraries (.jbx · Use c · cpp) are compiled into the engine · servers · spawn are EXE only (HTML · APK only connect)
+· A runtime error ends only that run — it leaves a ✖ line (failure signal) and other runs · the screen keep going · only serious errors (check errors · out of memory …) stop everything (EXE · HTML · APK)
 Added
 · dis.setResol(short side); — sets the resolution (e.g. dis.setResol(720); = as before · 0 = fit the screen)
 · Online features (Zerver · server projects) are removed from Lite — JawBreaker Dev. only

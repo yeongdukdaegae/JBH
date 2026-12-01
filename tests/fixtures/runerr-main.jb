@@ -1,0 +1,18 @@
+Use jawbreaker call jaw;
+// 실행 오류 (0.9.1): run{ } 안의 오류는 실패 신호 (✖ 줄) 만 내고 그 run 만 끝남 — 다른 run 은 계속 · 끝날 때 종료 코드 1
+var int call ticks = 0;
+run{
+    var list call l = [1, 2];
+    jaw.wait(50);
+    print("a before");
+    print("a " + l[5]);
+    print("a never");
+}
+run{
+    jaw.wait(150);
+    throw("b 일부러");
+}
+run{
+    loop [ticks < 3]{ jaw.wait(100); ticks = ticks + 1; print("c tick " + ticks); }
+    print("c done");
+}

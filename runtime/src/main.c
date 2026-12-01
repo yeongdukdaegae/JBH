@@ -33,11 +33,20 @@ const char *JB_EXE_DIR = ".";
 /* 오류: 시도 중(jb_try_parse)이면 되돌아감 · 아니면 찍고 끝 */
 static __thread jmp_buf *tryJmp;
 /* jaw.deBug 로 띄운 파일의 스레드: 오류를 여기서 잡아 그 항목에 남기고 그 run 만 끝냄 (run.c 의 debugRun) */
+__thread jmp_buf *RUN_CATCH; int RUN_ERRORS;   /* run 마다 (spawnMain) · 오류가 난 run 수 (끝날 때 종료 코드 1) */
 __thread jmp_buf *JB_CATCH; __thread char JB_CATCH_MSG[1024]; __thread const char *JB_CATCH_FILE; __thread int JB_CATCH_LINE;
 void jb_fail(const char *file, int line, const char *fmt, ...) {
     va_list ap;
     if (JB_CATCH) { va_start(ap, fmt); vsnprintf(JB_CATCH_MSG, sizeof JB_CATCH_MSG, fmt, ap); va_end(ap); JB_CATCH_FILE = file; JB_CATCH_LINE = line; longjmp(*JB_CATCH, 1); }
     if (tryJmp) { longjmp(*tryJmp, 1); }
+    if (RUN_CATCH) {   /* run{ } 안의 실행 오류: 실패 신호 (✖ 줄) 만 내고 그 run 만 끝냄 — 다른 run · 화면은 계속 (run.c 의 spawnMain) */
+        char m[4096]; va_start(ap, fmt); vsnprintf(m, sizeof m, fmt, ap); va_end(ap);
+        fflush(stdout);
+        if (file && *file) fprintf(stderr, "✖ %s:%d  %s\n", file, line, m); else fprintf(stderr, "✖ %s\n", m);
+        fflush(stderr);
+        __atomic_add_fetch(&RUN_ERRORS, 1, __ATOMIC_SEQ_CST);
+        longjmp(*RUN_CATCH, 1);
+    }
     static pthread_mutex_t once = PTHREAD_MUTEX_INITIALIZER;
     pthread_mutex_lock(&once);
     fflush(stdout);
@@ -370,7 +379,7 @@ int main(int argc, char **argv) {
         jb_build();
         if (RT_OPT.checkOnly) { printf("검사 통과: %s\n", P.main); return 0; }
         jb_run();
-        return 0;
+        return RUN_ERRORS ? 1 : 0;
     }
     if (!target) { usage(argv[0]); return 2; }
     char *rp = realpath(target, NULL);
@@ -397,7 +406,7 @@ int main(int argc, char **argv) {
     jb_build();
     if (RT_OPT.checkOnly) { printf("검사 통과: %s (라이브러리 %d · 코드 파일 %d)\n", P.main, P.nlibs, P.ntasks); return 0; }
     jb_run();
-    return 0;
+    return RUN_ERRORS ? 1 : 0;
 }
 #else
 /* wasm 판: JS 가 프로젝트 파일을 넣고 (jbw_file · 내용은 jbw_alloc 으로 받은 자리 · 끝에 0) 검사 (jbw_build) */

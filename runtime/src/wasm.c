@@ -17,7 +17,7 @@
 #define WIMPORT(n) __attribute__((import_module("jbw"), import_name(n)))
 #define WEXPORT(n) __attribute__((export_name(n)))
 WIMPORT("yield") void jbw_yield(void);                 /* Asyncify 로 감싼 유일한 가져오기 */
-WIMPORT("throw") _Noreturn void jbw_throw(int kind);   /* 0 = 전체 멈춤 · 1 = 이 코루틴이 잡음 · 2 = jb_try_parse */
+WIMPORT("throw") _Noreturn void jbw_throw(int kind);   /* 0 = 전체 멈춤 · 1 = 이 코루틴이 잡음 (jaw.deBug) · 2 = jb_try_parse · 3 = run 안의 실행 오류 (그 run 만 끝 · ✖ 줄은 이미 냄) */
 WIMPORT("try_parse") int jbw_try_parse(const char *path, int isLib, NodeList *out);
 
 /* ---------- 오류 ---------- */
@@ -35,7 +35,7 @@ void jb_fail(const char *file, int line, const char *fmt, ...) {
     if (file && *file) fprintf(stderr, "✖ %s:%d  %s\n", file, line, msg);
     else fprintf(stderr, "✖ %s\n", msg);
     fflush(stderr);
-    jbw_throw(0);
+    jbw_throw(CUR ? 3 : 0);   /* run 안 = 실패 신호만 내고 그 run 만 끝 (EXE 의 RUN_CATCH 와 같음) · run 밖 = 전체 멈춤 */
 }
 int jb_try_parse(const char *path, int isLib, NodeList *out) { return jbw_try_parse(path, isLib, out); }
 WEXPORT("jbw_try_parse_impl") void jbw_try_parse_impl(const char *path, int isLib, NodeList *out) {

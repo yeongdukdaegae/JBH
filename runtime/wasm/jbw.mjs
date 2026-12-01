@@ -65,7 +65,7 @@ export async function load(bytes, io = {}) {
   ex._initialize?.();
   ABUF.size = ex.jbw_co_abuf_size();
   const str = s => { const b = te.encode(s + '\0'), p = ex.jbw_alloc(b.length); u8().set(b, p); return p; };
-  let halted = null, exitCode = 0;   // 오류로 멈춤 (✖ 줄은 이미 err 로 나감) · jaw.terminate 등 = 종료 코드
+  let halted = null, exitCode = 0, runErrors = 0;   // 오류로 멈춤 (✖ 줄은 이미 err 로 나감) · jaw.terminate 등 = 종료 코드
   // 한 코루틴을 한 번 돌림 (멈추거나 끝날 때까지)
   function step(id) {
     cur = id;
@@ -76,6 +76,7 @@ export async function load(bytes, io = {}) {
       ex.jbw_run(id);
     } catch (e) {
       state = 0; ex.asyncify_stop_unwind?.();
+      if (e instanceof JbwThrow && e.kind === 3) { runErrors++; finish(id); return; }   // run 안의 실행 오류: 그 run 만 끝 (✖ 줄은 이미 err 로)
       if (e instanceof JbwThrow && e.kind === 1) {   // jaw.deBug: 그 코루틴만 마무리
         ex.__stack_pointer.value = sp0; ex.jbw_caught(id);
         finish(id); return;
@@ -128,7 +129,7 @@ export async function load(bytes, io = {}) {
       }
       try { ex.jbw_end(); } catch (e) { ex.__stack_pointer.value = sp0; }
       G.detach(); N.closeAll();
-      return halted === 'exit' ? exitCode : halted && halted !== 'stop' ? 1 : 0;
+      return halted === 'exit' ? exitCode : halted && halted !== 'stop' ? 1 : runErrors ? 1 : 0;
     },
   };
   return api;

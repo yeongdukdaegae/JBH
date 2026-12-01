@@ -3,6 +3,9 @@
  */
 #define _GNU_SOURCE
 #include "rt.h"
+#ifndef JB_WASM
+#include <setjmp.h>
+#endif
 #ifdef JB_WASM
 #include <malloc.h>
 #endif
@@ -945,7 +948,12 @@ static void *spawnMain(void *a) {
         C.sliceT = perf_now();
     } else gil_lock();
     memset(&C, 0, sizeof C); C.sliceT = perf_now();
-    s.fn(s.ud);
+    {   /* 실행 오류는 이 run 만 끝냄 (main.c 의 jb_fail · RUN_CATCH) */
+        extern __thread jmp_buf *RUN_CATCH;
+        jmp_buf rj; RUN_CATCH = &rj;
+        if (!setjmp(rj)) s.fn(s.ud);
+        RUN_CATCH = NULL;
+    }
     pthread_mutex_lock(&aliveM); alive--; pthread_mutex_unlock(&aliveM);
     gil_unlock();
     return NULL;
