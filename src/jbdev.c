@@ -1061,6 +1061,25 @@ static int pickFolder(wchar_t *out, int n) {   /* 1 = 골랐음 · 0 = 취소 ·
     d->lpVtbl->Release(d);
     return r;
 }
+/* 시험용 (--shots): 폴더 열기 창이 뜨면 화면에서 그림을 떠 「-open」 으로 남기고 취소로 닫음 (창은 모달이라 타이머로) */
+static int PF_TICK, PF_SEEN; static HWND PF_DLG;
+static void saveScreenOf(HWND hw, const wchar_t *path);
+static BOOL CALLBACK pfFind(HWND w, LPARAM lp) { wchar_t c[32]; GetClassNameW(w, c, 32); if (!wcscmp(c, L"#32770") && IsWindowVisible(w)) { *(HWND *)lp = w; return FALSE; } return TRUE; }
+static void CALLBACK pfTimer(HWND h, UINT msg, UINT_PTR id, DWORD t) {
+    (void)h; (void)msg; (void)t; HWND d = NULL; EnumThreadWindows(GetCurrentThreadId(), pfFind, (LPARAM)&d);
+    PF_TICK++;
+    if (d) { PF_DLG = d; if (++PF_SEEN == 6) { SetForegroundWindow(d); return; } }
+    if (d && PF_SEEN >= 8) {   /* 다 그려질 때까지 4초쯤 기다린 뒤 */
+        wchar_t p[MAX_PATH + 16]; _snwprintf(p, MAX_PATH + 16, L"%ls-open.bmp", SELFOUT); p[MAX_PATH + 15] = 0; saveScreenOf(d, p);
+        KillTimer(NULL, id); PostMessageW(d, WM_COMMAND, IDCANCEL, 0); return;
+    }
+    if (PF_TICK > 60) { KillTimer(NULL, id); if (PF_DLG) PostMessageW(PF_DLG, WM_COMMAND, IDCANCEL, 0); }
+}
+static void shotPickFolder(void) {
+    PF_TICK = PF_SEEN = 0; PF_DLG = NULL; SetTimer(NULL, 0, 500, pfTimer);
+    wchar_t fp[MAX_PATH]; int k = pickFolder(fp, MAX_PATH);
+    logLine(L"[selftest] open dialog=%d seen=%d", k, PF_SEEN);
+}
 static void cmdOpen(void) {
     wchar_t fp[MAX_PATH]; int k = pickFolder(fp, MAX_PATH);
     if (k == 1) { openProject(fp); return; }
@@ -2630,6 +2649,7 @@ static void selftestNext(void) {
           SHFILEOPSTRUCTW op; ZeroMemory(&op, sizeof op); op.wFunc = FO_DELETE; op.pFrom = from; op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI; SHFileOperationW(&op);
           treeReload(); }
         { DlgCtx c1 = {0, 0, setCmd}; shotDialog(buildSettings(&c1), L"set"); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); }
+        if (SHOTSONLY) shotPickFolder();
         { HMENU m = menuNew(); menuAdd(m, 1, L"x", L"x", NULL, 0); DestroyMenu(m); }
         logLine(L"[selftest] theme=%d ram=%d lang=%ls", CFG.mono, CFG.ram, LANGCODE[LANG]);
         _snwprintf(p, MAX_PATH + 8, L"%ls.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
