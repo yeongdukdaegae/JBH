@@ -1,0 +1,19 @@
+Use jawbreaker call jaw;
+Use Locmitt call lm;
+// Locmitt 시험 (참가자): 들어가기 · 방장의 sendTo · 내가 보낸 것의 메아리 · 다른 참가자 · 방이 닫힘 ("end")
+run{
+    lm.join("1-6383");   // 시험: 이 PC (JDH_LOCMITT_LOOPBACK=1) · PIN 4095 의 일련번호 — CI 는 방장이 찍은 일련번호로 바꿔 넣음
+    print("guest me=" + lm.me + " on=" + lm.on + " count=" + lm.count);
+    var compound call m = [];
+    lm.receive() as ("m");
+    print("guest got " + m[1] + " from=" + m[2] + " v=" + toJson(m[3]));
+    var compound call d = [1, "two", 3.5]; lm.send(d);
+    var int call n = 0;
+    loop [n < 5]{
+        lm.receive() as ("m");
+        print("guest got " + m[1] + " from=" + m[2] + " v=" + toJson(m[3]));
+        if [m[1] == "end"]{ n = 99; }
+        n = n + 1;
+    }
+    print("guest done on=" + lm.on);
+}

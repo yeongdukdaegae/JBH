@@ -121,6 +121,23 @@ Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · 键列
 Store	append	builtin	("모음", 값)	append($0);	Store · 追加到末尾
 Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · 所有追加的内容
 Store	clear	builtin	("모음")	clear("$0");	Store · 清空集合
+Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · 房主 · 开序列号房间 (EXE · APK)
+Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · 用序列号加入
+Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 房主 · 给参加者的代码
+Locmitt	answer	builtin	("코드") as ("string 변수")	answer($0);	Locmitt · 参加者 · 由代码生成回复代码
+Locmitt	accept	builtin	("답 코드")	accept($0);	Locmitt · 房主 · 输入回复代码连接
+Locmitt	send	builtin	(값)	send($0);	Locmitt · 发给所有人
+Locmitt	sendTo	builtin	(번호, 값)	sendTo($0);	Locmitt · 发给一个人
+Locmitt	receive	builtin	() as ("compound 변수")	receive() as ("$0");	Locmitt · 接收 → [种类, 编号, 值]
+Locmitt	leave	builtin	()	leave();	Locmitt · 离开 (房主 = 关闭房间)
+Locmitt	kick	builtin	(번호)	kick($0);	Locmitt · 房主 · 踢出
+Locmitt	on	var	bit	on	Locmitt · 在房间中为 1
+Locmitt	isHost	var	bit	isHost	Locmitt · 是房主为 1
+Locmitt	me	var	int	me	Locmitt · 我的编号 (房主 = 1)
+Locmitt	count	var	int	count	Locmitt · 房间人数
+Locmitt	msgs	var	int	msgs	Locmitt · 待取数量
+Locmitt	serial	var	string	serial	Locmitt · 序列号 (房主)
+Locmitt	peers	var	compound	peers	Locmitt · 房间中的编号
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
 DisPlayer	waitF	func	(int 帧)	waitF($0);	DisPlayer · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 打开铺满屏幕的显示画面 · (0, 0) = 左下
@@ -219,6 +236,7 @@ SeongBin	cam	keyword	摄像机	cam.	seo.cam.名称.setZoom / moveCamto / follow 
 @lib	jawbreaker	lib			
 @lib	Zerver	lib			
 @lib	Store	lib			
+@lib	Locmitt	lib			
 @lib	DisPlayer	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			

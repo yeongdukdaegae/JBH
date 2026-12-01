@@ -121,6 +121,23 @@ Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · キー
 Store	append	builtin	("모음", 값)	append($0);	Store · 末尾に積む
 Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · 積んだものすべて
 Store	clear	builtin	("모음")	clear("$0");	Store · コレクションをすべて削除
+Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · ホスト · シリアル番号の部屋を開く (EXE · APK)
+Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · シリアル番号で入る
+Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · ホスト · 参加者に送るコード
+Locmitt	answer	builtin	("코드") as ("string 변수")	answer($0);	Locmitt · 参加者 · コードから返事コード
+Locmitt	accept	builtin	("답 코드")	accept($0);	Locmitt · ホスト · 返事コードでつなぐ
+Locmitt	send	builtin	(값)	send($0);	Locmitt · 全員に送る
+Locmitt	sendTo	builtin	(번호, 값)	sendTo($0);	Locmitt · 1 人に送る
+Locmitt	receive	builtin	() as ("compound 변수")	receive() as ("$0");	Locmitt · 受け取る → [種類, 番号, 値]
+Locmitt	leave	builtin	()	leave();	Locmitt · 出る (ホスト = 部屋を閉じる)
+Locmitt	kick	builtin	(번호)	kick($0);	Locmitt · ホスト · 追い出す
+Locmitt	on	var	bit	on	Locmitt · 部屋にいれば 1
+Locmitt	isHost	var	bit	isHost	Locmitt · ホストなら 1
+Locmitt	me	var	int	me	Locmitt · 自分の番号 (ホスト = 1)
+Locmitt	count	var	int	count	Locmitt · 部屋の人数
+Locmitt	msgs	var	int	msgs	Locmitt · たまった数
+Locmitt	serial	var	string	serial	Locmitt · シリアル番号 (ホスト)
+Locmitt	peers	var	compound	peers	Locmitt · 部屋の番号
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } の中 · このファイル全体をオブジェクトにバインド (そのオブジェクトができると実行)
 DisPlayer	waitF	func	(int フレーム)	waitF($0);	DisPlayer · 画面のフレーム n 個分待つ (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 画面いっぱいのディスプレイを開く · (0, 0) = 左下
@@ -219,6 +236,7 @@ SeongBin	cam	keyword	カメラ	cam.	seo.cam.名前.setZoom / moveCamto / follow 
 @lib	jawbreaker	lib			
 @lib	Zerver	lib			
 @lib	Store	lib			
+@lib	Locmitt	lib			
 @lib	DisPlayer	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			

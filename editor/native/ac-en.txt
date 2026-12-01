@@ -121,6 +121,23 @@ Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · list o
 Store	append	builtin	("모음", 값)	append($0);	Store · append at the end
 Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · everything appended
 Store	clear	builtin	("모음")	clear("$0");	Store · clear the collection
+Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · host · open a serial room (EXE · APK)
+Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · join with a serial
+Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · host · a code for a guest
+Locmitt	answer	builtin	("코드") as ("string 변수")	answer($0);	Locmitt · guest · reply code from a code
+Locmitt	accept	builtin	("답 코드")	accept($0);	Locmitt · host · connect with the reply code
+Locmitt	send	builtin	(값)	send($0);	Locmitt · send to everyone
+Locmitt	sendTo	builtin	(번호, 값)	sendTo($0);	Locmitt · send to one person
+Locmitt	receive	builtin	() as ("compound 변수")	receive() as ("$0");	Locmitt · receive → [kind, number, value]
+Locmitt	leave	builtin	()	leave();	Locmitt · leave (host = close the room)
+Locmitt	kick	builtin	(번호)	kick($0);	Locmitt · host · remove someone
+Locmitt	on	var	bit	on	Locmitt · 1 if in a room
+Locmitt	isHost	var	bit	isHost	Locmitt · 1 if the host
+Locmitt	me	var	int	me	Locmitt · my number (host = 1)
+Locmitt	count	var	int	count	Locmitt · people in the room
+Locmitt	msgs	var	int	msgs	Locmitt · queued
+Locmitt	serial	var	string	serial	Locmitt · serial (host)
+Locmitt	peers	var	compound	peers	Locmitt · numbers in the room
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · inside run{ } · binds this whole file to an object (runs when the object is created)
 DisPlayer	waitF	func	(int frames)	waitF($0);	DisPlayer · wait n display frames (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · open the full-screen display · (0, 0) = bottom left
@@ -219,6 +236,7 @@ SeongBin	cam	keyword	camera	cam.	seo.cam.name.setZoom / moveCamto / follow / fol
 @lib	jawbreaker	lib			
 @lib	Zerver	lib			
 @lib	Store	lib			
+@lib	Locmitt	lib			
 @lib	DisPlayer	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			

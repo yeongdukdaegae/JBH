@@ -127,6 +127,7 @@ WEXPORT("jbw_alloc") void *jbw_alloc(int n) { return jb_alloc((size_t)n); }
 WEXPORT("jbw_free") void jbw_free(void *p) { free(p); }
 /* 다음 차례: 기다림이 끝난 것을 줄 끝에 (먼저 들어간 순서) → 줄 앞 · 돌려줌: id · 0 = 지금 돌 것 없음 · −1 = 모두 끝 */
 WEXPORT("jbw_next") int jbw_next(void) {
+    lm_tick();   /* Locmitt: 방장이 받은 것을 전함 (wasm 은 스레드가 없음) */
     double now = perf_now();
     Co *keep = NULL, *done = NULL;
     for (Co *c = WAITQ, *nx; c; c = nx) {   /* WAITQ 는 나중 것이 앞 → 뒤집어 차례대로 */

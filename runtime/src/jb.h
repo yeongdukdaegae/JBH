@@ -128,7 +128,7 @@ struct Node {
     const char *asName; int asLine; Info *asInfo;
     int target; Module *tmod; Node *tdef;   /* 대상 */
     const void *ext; const char *extLib;   /* M_EXT: 사용자 라이브러리 (JDH) 의 명령어 · 값 */
-    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ;   /* store = Use Store 의 명령 · storeQ = 그 값 (has · count · length) */
+    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, lm;   /* lm = Use Locmitt 의 명령 · store = Use Store 의 명령 · storeQ = 그 값 (has · count · length) */
     int notPeer;  /* 실행기: peer_stmt 가 아닌 이름 (캐시) */
     int jawJump;  /* 실행기: 0 = 아직 · 1 = break · 2 = return · 3 = 그 밖 */
     int asQ;      /* as ("이름") — jaw.copyFileData */

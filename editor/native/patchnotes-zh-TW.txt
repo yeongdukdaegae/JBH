@@ -6,6 +6,7 @@
 · 執行錯誤只結束該 run — 留下 ✖ 行 (失敗訊號)，其他 run · 畫面繼續 · 只有檢查錯誤 · 記憶體不足等嚴重錯誤才全部停止 (EXE · HTML · APK)
 · 「開啟資料夾」 視窗改為 Windows 11 檔案總管樣式 (網址列 · 搜尋 · 快速存取) · 視窗標題 · 按鈕使用設定的語言 — 取代以前的資料夾樹
 新增
+· Locmitt (Use Locmitt call lm;) — 擁有同一遊戲的人不需伺服器即可交換資料 · 房主 lm.host · 參加者 lm.join("序號") (同一網路 · EXE 當房主 · EXE · HTML · APK 加入) · send · sendTo · receive
 · jaw.timeSetUtc(小時); — jaw.now… 按 UTC+小時 · 值 jaw.nowUtc (目前時差) · HTML · APK 的 jaw.now… 跟隨瀏覽器時區 (之前為 UTC)
 · dis.setResol(短邊); — 設定解析度 (例: dis.setResol(720); = 與以前相同 · 0 = 適應螢幕)
 · Lite 移除了線上功能 (Zerver · 伺服器專案) — 僅限 JawBreaker Dev.

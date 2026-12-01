@@ -657,3 +657,9 @@ Value peer_query(Node *e, Env *env) {
     }
     return out;
 }
+/* Locmitt (locmitt.c) 가 같이 쓰는 것 — 메시지 읽기 · 이 PC 의 같은 네트워크 주소 · 단조 시계 */
+char *peer_jfield(const char *s, const char *key) { return jfield(s, key); }
+char *peer_jstr(const char *s, const char *key) { return jstr(s, key); }
+int peer_jparse(const char *s, Value *v) { return jparseP(s, v); }
+void peer_lan_addr(char *out, int n) { lanAddr(out, n); }
+long long peer_ms(void) { return pmsNow(); }

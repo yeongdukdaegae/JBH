@@ -61,7 +61,7 @@ export async function load(bytes, io = {}) {
       catch (e) { if (e instanceof JbwThrow && e.kind === 2) { ex.__stack_pointer.value = save; ex.jbw_try_reset(); return 0; } throw e; }
     },
   };
-  const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, jbw, jbwg: G.imports, jbwn: N.imports });
+  const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, jbw, jbwg: G.imports, jbwn: N.imports, jbwl: N.lm });
   ex = instance.exports; mem = ex.memory; sp0 = ex.__stack_pointer.value;
   ex._initialize?.();
   ABUF.size = ex.jbw_co_abuf_size();
@@ -316,7 +316,26 @@ function makeNet(memOf, cstr, now) {
     http_read(id, off, p, n) { const r = http.get(id); if (!r) return -1; const k = Math.max(0, Math.min(n, r.body.length - off)); u8().set(r.body.subarray(off, off + k), p); return k; },
     http_close(id) { const r = http.get(id); if (r) { try { r.ctl?.abort(); } catch (e) {} http.delete(id); } },
   };
-  return { imports, closeAll() { for (const c of ws.values()) try { c.s.close(); } catch (e) {} ws.clear(); for (const r of http.values()) try { r.ctl?.abort(); } catch (e) {} http.clear(); } };
+  // Locmitt 방장 (locmitt.c 의 jbwl) — APK 실행기 (Java) 가 여는 방 · 받은 연결은 위의 ws 와 같은 번호로 (jdh_ws_* 그대로)
+  //   다리: globalThis.JBLocmitt = { listen(port) → 번호 (0 = 실패) · poll() → JSON [{e:"open",s,c,a} · {e:"msg",c,d} · {e:"close",c}] · send(c, 글자) · close(c) · unlisten(s) · lan() → "192.168.…" }
+  //   HTML (브라우저) 에는 다리가 없음 → listen 0 (locmitt.c 가 「HTML 은 일련번호 방장이 될 수 없음」)
+  const lsrv = new Map(), lconn = new Map(); let ltimer = null;
+  const lpoll = () => {
+    const B = globalThis.JBLocmitt; if (!B) return;
+    let evs; try { evs = JSON.parse(B.poll() || '[]'); } catch (e) { return; }
+    for (const v of evs) {
+      if (v.e === 'open') { const id = nid++, c = { q: [], st: 1, rtt: -1, addr: v.a || '', s: { send(t) { B.send(v.c, typeof t === 'string' ? t : td.decode(t)); }, close() { B.close(v.c); } } }; ws.set(id, c); lconn.set(v.c, id); lsrv.get(v.s)?.push(id); }
+      else if (v.e === 'msg') { const c = ws.get(lconn.get(v.c)); if (c) c.q.push(te.encode(v.d)); }
+      else if (v.e === 'close') { const c = ws.get(lconn.get(v.c)); if (c) c.st = 2; lconn.delete(v.c); }
+    }
+  };
+  const lm = {
+    listen(port) { const B = globalThis.JBLocmitt; if (!B) return 0; let s = 0; try { s = B.listen(port) | 0; } catch (e) { return 0; } if (s > 0) { lsrv.set(s, []); if (!ltimer) ltimer = setInterval(lpoll, 10); } return s; },
+    accept(s) { lpoll(); const q = lsrv.get(s); return q && q.length ? q.shift() : 0; },
+    close(s) { const B = globalThis.JBLocmitt; try { B?.unlisten(s); } catch (e) {} lsrv.delete(s); if (!lsrv.size && ltimer) { clearInterval(ltimer); ltimer = null; } },
+    lan(p, n) { const B = globalThis.JBLocmitt; if (!B) return 0; let a = ''; try { a = String(B.lan() || ''); } catch (e) {} const b = te.encode(a); if (!b.length || b.length >= n) return 0; u8().set(b, p); u8()[p + b.length] = 0; return b.length; },
+  };
+  return { imports, lm, closeAll() { for (const k of [...lsrv.keys()]) lm.close(k); for (const c of ws.values()) try { c.s.close(); } catch (e) {} ws.clear(); for (const r of http.values()) try { r.ctl?.abort(); } catch (e) {} http.clear(); } };
 }
 export class JbwThrow extends Error { constructor(kind) { super('jbw throw ' + kind); this.kind = kind; } }
 export class JbwExit extends Error { constructor(code) { super('exit ' + code); this.code = code; } }

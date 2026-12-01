@@ -1,0 +1,35 @@
+// Locmitt — 擁有同一遊戲的人之間交換資料 (唯讀說明書 · 0.10.0) · 不需要伺服器: 房主就是伺服器
+//   Use Locmitt call lm;      用於 EXE · HTML · APK (網頁編輯器 · Lite 中不可用)
+//
+// ── 開房 · 加入 ① 序號 (同一網路 · 路由器 · Wi-Fi) ──
+//   lm.host(4);                          房主: 開一個最多 4 人的房間 (含房主 · 2 ~ 64) → 值 lm.serial = 序號 (例: "914-6364")
+//                                        僅 EXE · APK (HTML (瀏覽器) 無法開啟連接埠 → ② 交換代碼)
+//   lm.join("914-6364");                 參加者: 用序號加入 (全部 · 等到加入為止 · 8 秒)
+//                                        · 序號 = 房主在同一網路中的位址 + 房間號碼 (PIN) — 必須在同一網路
+//                                        · 僅限同一遊戲 (專案名稱相同) · 否則該行出錯 (序號 · 其他遊戲 · 已滿 · 找不到)
+//                                        · 透過 https 開啟的網頁不可用 (瀏覽器阻擋 → ② 交換代碼) · 以檔案開啟的 HTML · APK · EXE 可用
+//
+// ── 開房 · 加入 ② 交換代碼 (網際網路 · 同一網路 · P2P · 三者都可當房主) ──
+//   lm.offer() as ("code");              房主: 給一位參加者的代碼 → 透過通訊軟體等傳送 (每位參加者各一個)
+//   lm.answer(code) as ("reply");        參加者: 用收到的代碼產生回覆代碼 → 傳回給房主
+//   lm.accept(reply);                    房主: 輸入回覆代碼即可連線 (receive 收到 "join")
+//                                        · 使用公共 STUN (只告知位址 · 資料不經過) · 沒有中繼伺服器 → 部分行動網路之間可能無法連線
+//
+// ── 收發 ──
+//   lm.send(值);                         傳給房間裡所有人 (數字 · 文字 · 清單 · compound · 由房主轉發)
+//   lm.sendTo(編號, 值);                 傳給一個人
+//   lm.receive() as ("m");               等到收到為止 → compound m = [種類, 傳送者編號, 值]
+//                                        種類: "join" (加入) · "leave" (離開) · "msg" (值) · "end" (房間關閉 · 與房主斷線)
+//   lm.leave();                          離開 (房主則關閉房間 → 參加者收到 "end")
+//   lm.kick(編號);                       房主: 踢出
+//
+// ── 值 ──
+//   lm.on (bit · 在房間中) · lm.isHost (bit) · lm.me (int · 我的編號 · 房主 = 1) · lm.count (int · 房間人數)
+//   lm.msgs (int · 待取數量) · lm.serial (string · 房主的序號) · lm.peers (compound · [編號, …])
+//
+// 例)  房主                                      參加者
+//   lm.host(4);                              lm.join("914-6364");
+//   print("序號: " + lm.serial);              var compound call m = [];
+//   var compound call m = [];                loop { lm.receive() as ("m"); print(m); }
+//   loop { lm.receive() as ("m");
+//          if [m[1] == "msg"]{ print(m[3]); } }

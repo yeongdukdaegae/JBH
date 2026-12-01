@@ -1,0 +1,35 @@
+// Locmitt — exchange data between people who have the same game (read-only reference · 0.10.0) · no server: the host is the server
+//   Use Locmitt call lm;      in EXE · HTML · APK (not in the web editor · Lite)
+//
+// ── open · join ① serial number (same network · router · Wi-Fi) ──
+//   lm.host(4);                          host: opens a room for up to 4 (host included · 2 ~ 64) → value lm.serial = serial (e.g. "914-6364")
+//                                        EXE · APK only (HTML (a browser) cannot open a port → ② code exchange)
+//   lm.join("914-6364");                 guest: joins with the serial (all · waits until in · 8 s)
+//                                        · serial = the host's address on the same network + room number (PIN) — must be on the same network
+//                                        · same game only (same project name) · otherwise an error on that line (serial · other game · full · not found)
+//                                        · not from a page opened over https (the browser blocks it → ② code exchange) · HTML opened as a file · APK · EXE work
+//
+// ── open · join ② code exchange (internet · same network · P2P · any of the three can host) ──
+//   lm.offer() as ("code");              host: a code for one guest → send it (messenger etc. · a new one per guest)
+//   lm.answer(code) as ("reply");        guest: makes a reply code from it → send it back to the host
+//   lm.accept(reply);                    host: put in the reply code and they connect (receive gets "join")
+//                                        · uses a public STUN (only tells addresses · no data passes) · no relay server → some mobile networks may not connect
+//
+// ── exchange ──
+//   lm.send(value);                      to everyone in the room (numbers · text · list · compound · the host forwards)
+//   lm.sendTo(number, value);            to one person
+//   lm.receive() as ("m");               waits → compound m = [kind, sender number, value]
+//                                        kind: "join" · "leave" · "msg" (a value) · "end" (room closed · lost the host)
+//   lm.leave();                          leave (the host closes the room → guests get "end")
+//   lm.kick(number);                     host: removes someone
+//
+// ── values ──
+//   lm.on (bit · in a room) · lm.isHost (bit) · lm.me (int · my number · host = 1) · lm.count (int · people in the room)
+//   lm.msgs (int · queued) · lm.serial (string · the host's serial) · lm.peers (compound · [number, …])
+//
+// e.g.  host                                     guest
+//   lm.host(4);                              lm.join("914-6364");
+//   print("serial: " + lm.serial);           var compound call m = [];
+//   var compound call m = [];                loop { lm.receive() as ("m"); print(m); }
+//   loop { lm.receive() as ("m");
+//          if [m[1] == "msg"]{ print(m[3]); } }
