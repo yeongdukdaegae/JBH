@@ -5,6 +5,7 @@ Changed
 · HTML · APK games run on the same C engine as EXE (WebAssembly) — same output · libraries (.jbx · Use c · cpp) are compiled into the engine · servers · spawn are EXE only (HTML · APK only connect)
 · A runtime error ends only that run — it leaves a ✖ line (failure signal) and other runs · the screen keep going · only serious errors (check errors · out of memory …) stop everything (EXE · HTML · APK)
 Added
+· jaw.timeSetUtc(hours); — jaw.now… in UTC+hours · value jaw.nowUtc (offset in use) · jaw.now… in HTML · APK follows the browser time zone (was UTC)
 · dis.setResol(short side); — sets the resolution (e.g. dis.setResol(720); = as before · 0 = fit the screen)
 · Online features (Zerver · server projects) are removed from Lite — JawBreaker Dev. only
 

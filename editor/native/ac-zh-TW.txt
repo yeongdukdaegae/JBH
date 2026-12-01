@@ -55,6 +55,7 @@ jawbreaker	nowMinute	var	int	nowMinute	jawbreaker · 目前分鐘 (0 ~ 59)
 jawbreaker	nowSecond	var	int	nowSecond	jawbreaker · 目前秒 (0 ~ 59)
 jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 目前毫秒 (0 ~ 999)
 jawbreaker	nowTime	var	float	nowTime	jawbreaker · 自 1970-01-01 UTC 起的秒數 (小數 = 毫秒)
+jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 目前時差 (小時 · 起初為本機時區)
 jawbreaker	isKeyInput	func	("按鍵") → bit	isKeyInput("$0")	jawbreaker · 按住該鍵時為 1 ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · 專案中有該檔案 (資料夾) 時為 1
 jawbreaker	log	builtin	(值)	log($0);	jawbreaker · 輸出到除錯日誌
@@ -71,6 +72,7 @@ jawbreaker	extends	builtin	(string 부모.jb)	extends("$0");	jawbreaker · 寫�
 jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · 同時執行 .jb 檔案 · 出錯也不停止, 留在 id.bugOn · bugMsg · bugLine · bugFile
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · 停止用 deBug 啟動的檔案並刪除該項
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 故意產生錯誤 (在 deBug 啟動的檔案中則留在該 id)
+jawbreaker	timeSetUtc	builtin	(小時)	timeSetUtc($0);	jawbreaker · jaw.now… 改為 UTC+小時 (-14 ~ 14 · 9 = 韓國)
 jawbreaker	keyClick	builtin	(string 按鍵)	keyClick("$0");	jawbreaker · 如同輕按了一下該鍵 (1 幀)
 jawbreaker	keyPush	builtin	(string 按鍵)	keyPush("$0");	jawbreaker · 如同一直按住該鍵 (直到 keyRlse)
 jawbreaker	keyRlse	builtin	(string 按鍵)	keyRlse("$0");	jawbreaker · 鬆開用 keyPush · keyClick 按下的鍵

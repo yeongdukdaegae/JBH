@@ -14,8 +14,9 @@ mk debug debug-main.jb; for n in debug-bad.jb debug-idx.jb debug-loop.jb; do cp 
 mk store store-main.jb
 mk link link-main.jb
 mk runerr runerr-main.jb
+mk utc utc-main.jb
 fail=0
-for p in data datafile sem strjson debug store link runerr; do
+for p in data datafile sem strjson debug store link runerr utc; do
   rm -rf "$W/$p/data" "$W/$p/_data"
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy JDH_LINK_LOG=1 timeout 60 "$NAT" --no-box "$W/$p" > "$W/$p.nat" 2>&1; echo "exit $?" >> "$W/$p.nat"
   rm -rf "$W/$p/data" "$W/$p/_data"

@@ -5,6 +5,7 @@
 · HTML · APK のゲームが EXE と同じ C エンジン (WebAssembly) で動作 — 同じ出力 · ライブラリ (.jbx · Use c · cpp) はエンジンと一緒にコンパイル · サーバー · spawn は EXE のみ (HTML · APK は接続のみ)
 · 実行エラーはその run だけを終了 — ✖ 行 (失敗の合図) を残し、他の run · 画面は続行 · チェックエラー · メモリ不足など重大なエラーのみ全体停止 (EXE · HTML · APK)
 追加
+· jaw.timeSetUtc(時間); — jaw.now… を UTC+時間 に · 値 jaw.nowUtc (使用中の時差) · HTML · APK の jaw.now… がブラウザーのタイムゾーンに従う (以前は UTC)
 · dis.setResol(短い辺); — 解像度を決める (例: dis.setResol(720); = 以前と同じ · 0 = 画面に合わせる)
 · Lite からオンライン機能 (Zerver · サーバープロジェクト) を外した — JawBreaker Dev. のみ
 

@@ -29,18 +29,41 @@ RtOpt RT_OPT = {1280, 720, 0, 0, 0, 0, NULL, 0, NULL, 0};
 __thread Ctl C;
 double RT_T0;
 double perf_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000.0 + t.tv_nsec / 1e6 - RT_T0; }
-static const char *const JAW_NOW_N[] = { "nowYear", "nowMonth", "nowDate", "nowDay", "nowHour", "nowMinute", "nowSecond", "nowMilli", "nowTime" };
-int jaw_now_key(const char *name) { for (int i = 0; i < 9; i++) if (!strcmp(name, JAW_NOW_N[i])) return i; return -1; }
+static const char *const JAW_NOW_N[] = { "nowYear", "nowMonth", "nowDate", "nowDay", "nowHour", "nowMinute", "nowSecond", "nowMilli", "nowTime", "nowUtc" };
+int jaw_now_key(const char *name) { for (int i = 0; i < 10; i++) if (!strcmp(name, JAW_NOW_N[i])) return i; return -1; }
+/* 시간대 (0.9.1): jaw.timeSetUtc(시간) 를 하면 nowYear ~ nowSecond · nowDay 가 UTC+시간 · 안 하면 이 컴퓨터의 시간대 (jaw.nowUtc = 지금 쓰는 시차) */
+static volatile int UTC_SET; static volatile double UTC_OFF;
+#ifdef JB_WASM
+__attribute__((import_module("jbw"), import_name("tzoff"))) double jbw_tzoff(void);   /* 브라우저의 시간대 (분 · 동쪽 +) — wasi 의 localtime 은 늘 UTC */
+#endif
+static double localOff(time_t t) {   /* 이 컴퓨터의 시차 (시간 · 그때의 서머타임 포함) */
+#ifdef JB_WASM
+    (void)t; return jbw_tzoff() / 60.0;
+#else
+    struct tm lt, gt;
+# ifdef _WIN32
+    { struct tm *q = localtime(&t); if (!q) return 0; lt = *q; q = gmtime(&t); if (!q) return 0; gt = *q; }
+# else
+    if (!localtime_r(&t, &lt) || !gmtime_r(&t, &gt)) return 0;
+# endif
+    gt.tm_isdst = lt.tm_isdst;
+    return difftime(mktime(&lt), mktime(&gt)) / 3600.0;
+#endif
+}
+void jaw_time_set_utc(double h) { UTC_OFF = h; UTC_SET = 1; }
 double jaw_now(int k) {
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
     long ms = ts.tv_nsec / 1000000;
     if (k == 8) return (double)ts.tv_sec + ms / 1000.0;
     if (k == 7) return (double)ms;
     time_t t = ts.tv_sec; struct tm m;
+    if (k == 9) return UTC_SET ? UTC_OFF : localOff(t);
+    double off = UTC_SET ? UTC_OFF : localOff(t);
+    time_t t2 = t + (time_t)llround(off * 3600);   /* UTC + 시차 → gmtime 으로 나눔 */
 #ifdef _WIN32
-    { struct tm *q = localtime(&t); if (!q) return 0; m = *q; }   /* Windows CRT 는 스레드마다 따로 */
+    { struct tm *q = gmtime(&t2); if (!q) return 0; m = *q; }   /* Windows CRT 는 스레드마다 따로 */
 #else
-    if (!localtime_r(&t, &m)) return 0;
+    if (!gmtime_r(&t2, &m)) return 0;
 #endif
     switch (k) { case 0: return m.tm_year + 1900; case 1: return m.tm_mon + 1; case 2: return m.tm_mday; case 3: return m.tm_wday; case 4: return m.tm_hour; case 5: return m.tm_min; default: return m.tm_sec; }
 }
@@ -1360,6 +1383,12 @@ int jaw_call(Node *c, Env *env) {
     if (!strcmp(n, "break") || !strcmp(n, "return")) {
         if (c->ret) { C.ret = dcoD(chkd(ev(c->args.v[0], env), c->args.v[0]), c->retTy, c->retDims); return S_RET; }
         C.jump = c->jump; return !strcmp(n, "break") ? S_BREAK : S_CONT;
+    }
+    if (!strcmp(n, "timeSetUtc")) {   /* jaw.timeSetUtc(시간); — 그 뒤의 jaw.now… 를 UTC+시간 으로 (예: 9 = 한국 · 5.5 = 인도) */
+        extern void jaw_time_set_utc(double h);
+        double h = evn(c->args.v[0], env);
+        if (!isfinite(h) || h < -14 || h > 14) RT(c->args.v[0], "시차는 -14 ~ 14 시간입니다 (받은 값: %g)", h);
+        jaw_time_set_utc(h); return S_OK;
     }
     if (!strcmp(n, "throw")) { char *m = evs(c->args.v[0], env); RT(c, "%s", m); }   /* throw("메시지"); — 일부러 오류 (deBug 로 띄운 파일이면 그 항목에 남음) */
     if (!strcmp(n, "deBug")) {   /* jaw.deBug("파일.jb") save as ("id"); — setup 처럼 띄우되 오류가 나도 전체를 멈추지 않고 id 에 남김 */

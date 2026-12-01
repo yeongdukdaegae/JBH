@@ -180,6 +180,9 @@
 //   jaw.nowDay                      曜日 → int (0 日 · 1 月 · 2 火 · 3 水 · 4 木 · 5 金 · 6 土)
 //   jaw.nowHour · jaw.nowMinute · jaw.nowSecond · jaw.nowMilli   時 (0 ~ 23) · 分 · 秒 · ミリ秒 (0 ~ 999) → int
 //   jaw.nowTime                     1970-01-01 UTC からの秒 → float (小数 = ミリ秒 · 時間の計測に)
+//   jaw.nowUtc                      使っている時差 (時間) → float — 最初はこのコンピューターのタイムゾーン (韓国 = 9 · 書き出した HTML · APK はブラウザーのもの)
+//   jaw.timeSetUtc(時間);           以後の nowYear ~ nowSecond · nowDay を UTC+時間 に (-14 ~ 14 · 9 = 韓国 · 5.5 = インド · nowTime · nowMilli はそのまま)
+//                                   · クライアントの jaw.nowUtc をサーバーに送り、その人の時刻で記録することも可能
 //   読むたびに新しい値 · 文字列の中でも: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //

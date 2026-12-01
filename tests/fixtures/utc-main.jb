@@ -1,0 +1,18 @@
+Use jawbreaker call jaw;
+// 시간대 (0.9.1): jaw.nowUtc = 지금 쓰는 시차 (처음에는 이 컴퓨터의 시간대) · jaw.timeSetUtc(시간); 뒤에는 nowYear ~ nowSecond · nowDay 가 UTC+시간
+func float hourAt(float off){
+    var float call s = jaw.nowTime + off * 3600;
+    var float call h = floor(s / 3600);
+    return(h - floor(h / 24) * 24);
+}
+run{
+    print("local utc=" + jaw.nowUtc + " hour ok=" + (jaw.nowHour == hourAt(jaw.nowUtc)));
+    jaw.timeSetUtc(9);
+    print("set utc=" + jaw.nowUtc + " hour ok=" + (jaw.nowHour == hourAt(9)));
+    jaw.timeSetUtc(-3.5);
+    var int call m = jaw.nowMinute;
+    var float call s = jaw.nowTime - 3.5 * 3600;
+    var float call mm = floor(s / 60);
+    print("half utc=" + jaw.nowUtc + " minute ok=" + (m == mm - floor(mm / 60) * 60) + " hour ok=" + (jaw.nowHour == hourAt(-3.5)));
+    jaw.timeSetUtc(20);
+}

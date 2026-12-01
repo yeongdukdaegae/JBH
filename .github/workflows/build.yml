@@ -400,6 +400,12 @@ jobs:
           foreach ($e in @('a before', '✖ main.jb:8  리스트 번호 5 이(가) 범위(1~2)를 벗어났습니다', '✖ main.jb:13  b 일부러', 'c tick 3', 'c done')) { if ($re -notcontains $e) { Write-Host "✖ 없음 (실행 오류): $e"; $bad++ } }
           if ($re -contains 'a never') { Write-Host '✖ 오류가 난 run 이 계속됨'; $bad++ }
           if ($rec -ne 1) { Write-Host "✖ 실행 오류가 있었는데 종료 코드가 $rec"; $bad++ }
+          # 시간대 (jaw.timeSetUtc · jaw.nowUtc · 0.9.1): 정한 시차의 시 · 분이 nowTime 으로 셈한 것과 같음 · 범위 밖은 오류 (wasm 판도 같은 줄 — runtime/wasm/cmp.sh)
+          dist\bin\jdh.exe new project UtcGame; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\utc-main.jb UtcGame\main.jb -Force
+          $uo = cmd /c "dist\bin\jdh.exe run UtcGame < NUL 2>&1"; $uo
+          foreach ($e in @('set utc=9 hour ok=1', 'half utc=-3.5 minute ok=1 hour ok=1', '✖ main.jb:17  시차는 -14 ~ 14 시간입니다 (받은 값: 20)')) { if ($uo -notcontains $e) { Write-Host "✖ 없음 (시간대): $e"; $bad++ } }
+          if (-not ($uo | Where-Object { "$_" -match '^local utc=.* hour ok=1$' })) { Write-Host '✖ 이 컴퓨터의 시간대 (jaw.nowUtc)'; $bad++ }
           # 해상도 (dis.setResol · 0.9.1): 웹 시험과 같은 main.jb · 같은 줄
           dist\bin\jdh.exe new project ResolGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\resol-main.jb ResolGame\main.jb -Force

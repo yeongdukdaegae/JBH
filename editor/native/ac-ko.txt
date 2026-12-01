@@ -55,6 +55,7 @@ jawbreaker	nowMinute	var	int	nowMinute	jawbreaker · 지금 분 (0 ~ 59)
 jawbreaker	nowSecond	var	int	nowSecond	jawbreaker · 지금 초 (0 ~ 59)
 jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 지금 밀리초 (0 ~ 999)
 jawbreaker	nowTime	var	float	nowTime	jawbreaker · 1970-01-01 UTC 부터의 초 (소수 = 밀리초)
+jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 지금 쓰는 시차 (시간 · 처음엔 이 컴퓨터의 시간대)
 jawbreaker	isKeyInput	func	("키") → bit	isKeyInput("$0")	jawbreaker · 그 키를 누르고 있으면 1 ("a", "space", "up" …)
 jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · 프로젝트에 그 파일(폴더)이 있으면 1
 jawbreaker	log	builtin	(값)	log($0);	jawbreaker · 디버그 로그에 출력
@@ -71,6 +72,7 @@ jawbreaker	extends	builtin	(string 부모.jb)	extends("$0");	jawbreaker · run{ 
 jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · .jb 파일을 같이 실행 · 오류가 나도 멈추지 않고 id.bugOn · bugMsg · bugLine · bugFile 에 남김
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · deBug 로 띄운 파일을 멈추고 항목을 지움
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 일부러 오류를 냄 (deBug 로 띄운 파일이면 그 id 에 남음)
+jawbreaker	timeSetUtc	builtin	(시간)	timeSetUtc($0);	jawbreaker · jaw.now… 를 UTC+시간 으로 (-14 ~ 14 · 9 = 한국)
 jawbreaker	keyClick	builtin	(string 키)	keyClick("$0");	jawbreaker · 그 키를 톡 누른 것처럼 (1 프레임)
 jawbreaker	keyPush	builtin	(string 키)	keyPush("$0");	jawbreaker · 그 키를 누른 채로 둔 것처럼 (keyRlse 까지)
 jawbreaker	keyRlse	builtin	(string 키)	keyRlse("$0");	jawbreaker · keyPush · keyClick 으로 누른 키를 뗌

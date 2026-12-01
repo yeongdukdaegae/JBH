@@ -51,6 +51,7 @@ export async function load(bytes, io = {}) {
       ex.asyncify_start_unwind(a); state = 1;
     },
     throw(kind) { throw new JbwThrow(kind); },
+    tzoff() { return -new Date().getTimezoneOffset() || 0; },   // 브라우저의 시간대 (분 · 동쪽 +) — jaw.now… · nowUtc
     // Store (Use Store call db;) — io.store = {get, set, del} (기본: 이 실행 동안만 · 브라우저 게임은 localStorage)
     store_get(col) { const v = store.get(storeKey(cstr(col))); if (v == null) return 0; return str(v); },
     store_set(col, txt) { try { const k = storeKey(cstr(col)); if (txt) store.set(k, cstr(txt)); else store.del(k); return 1; } catch (e) { return 0; } },

@@ -5,6 +5,7 @@
 · HTML · APK 게임이 EXE 와 같은 C 엔진 (WebAssembly) 으로 돎 — 같은 출력 · 라이브러리 (.jbx · Use c · cpp) 는 엔진과 같이 컴파일 · 서버 · spawn 은 EXE 에서만 (HTML · APK 는 접속만)
 · 실행 오류는 그 run 만 끝냄 — ✖ 줄 (실패 신호) 만 남기고 다른 run · 화면은 계속 · 검사 오류 · 메모리 부족 등 심각한 오류만 전체 정지 (EXE · HTML · APK)
 추가
+· jaw.timeSetUtc(시간); — jaw.now… 를 UTC+시간 으로 · 값 jaw.nowUtc (지금 쓰는 시차) · HTML · APK 의 jaw.now… 가 브라우저의 시간대를 따름 (전에는 UTC)
 · dis.setResol(짧은 쪽); — 해상도를 정함 (예: dis.setResol(720); = 예전과 같음 · 0 = 화면에 맞춤)
 · Lite 에서는 온라인 기능 (Zerver · 서버 프로젝트) 을 뺌 — JawBreaker Dev. 에서만
 

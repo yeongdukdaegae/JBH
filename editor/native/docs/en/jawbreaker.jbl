@@ -180,6 +180,9 @@
 //   jaw.nowDay                      day of the week → int (0 Sun · 1 Mon · 2 Tue · 3 Wed · 4 Thu · 5 Fri · 6 Sat)
 //   jaw.nowHour · jaw.nowMinute · jaw.nowSecond · jaw.nowMilli   hour (0 – 23) · minute · second · millisecond (0 – 999) → int
 //   jaw.nowTime                     seconds since 1970-01-01 UTC → float (fraction = milliseconds · for timing)
+//   jaw.nowUtc                      the UTC offset in use (hours) → float — at first this computer's time zone (Korea = 9 · exported HTML · APK use the browser's)
+//   jaw.timeSetUtc(hours);          from then on nowYear ~ nowSecond · nowDay are UTC+hours (-14 ~ 14 · 9 = Korea · 5.5 = India · nowTime · nowMilli unchanged)
+//                                   · a client can send its jaw.nowUtc to the server so times are stamped in that person's zone
 //   read fresh every time · works inside strings too: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   e.g. if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("weekend"); }
 //
