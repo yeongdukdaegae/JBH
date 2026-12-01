@@ -26,6 +26,11 @@
 // ── values ──
 //   lm.on (bit · in a room) · lm.isHost (bit) · lm.me (int · my number · host = 1) · lm.count (int · people in the room)
 //   lm.msgs (int · queued) · lm.serial (string · the host's serial) · lm.peers (compound · [number, …])
+//   lm.direct (int · guests connected to each other directly)
+//
+// ── how it connects ──
+//   the host connects to everyone (a star) and bridges guests to each other directly over WebRTC — if that fails (15 s) messages keep going through the host
+//   · direct and relayed messages may arrive out of order · when the host leaves the room closes ("end")
 //
 // e.g.  host                                     guest
 //   lm.host(4);                              lm.join("914-6364");

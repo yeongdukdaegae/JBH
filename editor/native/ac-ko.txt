@@ -138,6 +138,7 @@ Locmitt	count	var	int	count	Locmitt · 방의 사람 수
 Locmitt	msgs	var	int	msgs	Locmitt · 쌓인 것
 Locmitt	serial	var	string	serial	Locmitt · 일련번호 (방장)
 Locmitt	peers	var	compound	peers	Locmitt · 방의 번호들
+Locmitt	direct	var	int	direct	Locmitt · 참가자끼리 바로 이어진 수
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)
 DisPlayer	waitF	func	(int 프레임)	waitF($0);	DisPlayer · 화면 프레임 n 개만큼 기다림 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래

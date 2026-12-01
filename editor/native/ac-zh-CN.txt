@@ -138,6 +138,7 @@ Locmitt	count	var	int	count	Locmitt · 房间人数
 Locmitt	msgs	var	int	msgs	Locmitt · 待取数量
 Locmitt	serial	var	string	serial	Locmitt · 序列号 (房主)
 Locmitt	peers	var	compound	peers	Locmitt · 房间中的编号
+Locmitt	direct	var	int	direct	Locmitt · 参加者之间直接连接数
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
 DisPlayer	waitF	func	(int 帧)	waitF($0);	DisPlayer · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 打开铺满屏幕的显示画面 · (0, 0) = 左下

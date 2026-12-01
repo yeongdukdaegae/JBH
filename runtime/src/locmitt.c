@@ -4,11 +4,11 @@
  *   ③ 코드 교환 (WebRTC · P2P · 셋 다 방장 · 참가): 방장 lm.offer() as ("코드") → 참가자 lm.answer("코드") as ("답 코드") → 방장 lm.accept("답 코드");
  *   주고받기: lm.send(값); (모두에게) · lm.sendTo(번호, 값); · lm.receive() as ("m"); → m = [종류, 보낸 번호, 값] — "join" · "leave" · "msg" · "end" (방이 닫힘)
  *      lm.leave(); (나감 · 방장이면 방을 닫음) · lm.kick(번호); (방장)
- *   식: lm.on (방에 있음) · lm.isHost · lm.me (내 번호 · 방장 = 1) · lm.count (방의 사람 수) · lm.msgs (쌓인 것) · lm.serial · lm.peers ([번호, …])
+ *   식: lm.on (방에 있음) · lm.isHost · lm.me (내 번호 · 방장 = 1) · lm.count (방의 사람 수) · lm.msgs (쌓인 것) · lm.serial · lm.peers ([번호, …]) · lm.direct (참가자끼리 바로 이어진 수)
  *   규약 (WebSocket · DataChannel 의 글자 메시지 하나 = JSON 하나):
  *      참가자 → 방장 {"t":"hello","v":1,"pin":N,"game":"…"} → {"t":"welcome","me":n,"max":m,"peers":[…]} 또는 {"t":"deny","why":"pin|game|full"}
  *      {"t":"join","p":n} · {"t":"left","p":n} (방장 → 모두) · 참가자 → 방장 {"t":"msg","to":0|n,"v":값} → 방장이 {"t":"msg","from":n,"v":값} 로 전함
- *   방장이 모두 이어 줌 (별 모양) — 참가자끼리도 방장을 거쳐 전해짐
+ *   방장이 모두 이어 줌 (별 모양) · 참가자끼리는 방장이 다리를 놓아 WebRTC 로 바로 이음 (아래 「참가자끼리 바로」 · 안 되면 방장을 거침)
  *   EXE: 받기 · 전하기는 따로 도는 스레드가 함 (JB 코드가 lm 을 부르지 않아도 방장이 계속 전함) · 그 스레드는 글자만 다룸 (값은 receive 에서 만듦)
  *   wasm (HTML · APK): 스레드가 없어 lm 명령 · 식과 차례 넘김 (jbw_next → lm_tick) 마다 */
 #ifdef _WIN32
@@ -131,12 +131,20 @@ static void hostMsg(LG *g, const char *m) {
         }
         free(pin); free(game);
     } else if (g->hello == 1 && !strcmp(t, "msg")) {
-        char *to = peer_jfield(m, "to"), *v = peer_jfield(m, "v"); int tn = to ? atoi(to) : 0;
+        char *to = peer_jfield(m, "to"), *v = peer_jfield(m, "v"), *sk = peer_jfield(m, "skip"); int tn = to ? atoi(to) : 0;
+        int skip[LM_MAXP], ns = 0;   /* 보낸 사람이 바로 (참가자끼리) 보낸 번호 — 방장은 그들에게 다시 전하지 않음 */
+        if (sk) for (char *p = sk; *p && ns < LM_MAXP; ) { if (*p >= '0' && *p <= '9') skip[ns++] = (int)strtol(p, &p, 10); else p++; }
         if (v) {
             if (tn == 0 || tn == ME) qpush("msg", g->id, v);
-            if (tn != ME) { char *o = fmtS("{\"t\":\"msg\",\"from\":%d,\"v\":%s}", g->id, v); for (int k = 0; k < NG; k++) if (G[k].hello == 1 && G[k].id != g->id && (tn == 0 || G[k].id == tn)) lkSend(G[k].link, o); free(o); }
+            if (tn != ME) { char *o = fmtS("{\"t\":\"msg\",\"from\":%d,\"v\":%s}", g->id, v);
+                for (int k = 0; k < NG; k++) { if (G[k].hello != 1 || G[k].id == g->id || (tn && G[k].id != tn)) continue; int sk2 = 0; for (int q = 0; q < ns; q++) if (skip[q] == G[k].id) sk2 = 1; if (!sk2) lkSend(G[k].link, o); }
+                free(o); }
         }
-        free(to); free(v);
+        free(to); free(v); free(sk);
+    } else if (g->hello == 1 && !strcmp(t, "sig")) {   /* 참가자끼리 바로 이을 때의 코드 — 받을 사람에게 그대로 전함 */
+        char *to = peer_jfield(m, "to"), *k = peer_jfield(m, "k"), *cd = peer_jfield(m, "c"); int tn = to ? atoi(to) : 0;
+        if (k && cd) { char *o = fmtS("{\"t\":\"sig\",\"from\":%d,\"k\":%s,\"c\":%s}", g->id, k, cd); for (int q = 0; q < NG; q++) if (G[q].hello == 1 && G[q].id == tn) lkSend(G[q].link, o); free(o); }
+        free(to); free(k); free(cd);
     } else if (!strcmp(t, "ping")) { char *v = peer_jfield(m, "v"); char *o = fmtS("{\"t\":\"pong\",\"v\":%s}", v ? v : "0"); lkSend(g->link, o); free(o); free(v); }
     free(t);
 }
@@ -159,6 +167,54 @@ static void hostPump(void) {
         G[i--] = G[--NG];
     }
 }
+/* ---- 참가자끼리 바로 (방장이 다리를 놓음 · WebRTC) — 안 되면 (중계 서버 없음 · 15초) 계속 방장을 거침
+ *   번호가 작은 쪽이 먼저 (새로 들어온 사람의 "join" 을 받은 참가자들) · 코드는 방장을 거쳐 {"t":"sig","to":n,"k":"offer|answer","c":"LM…"}
+ *   열린 뒤: 그 사람에게 가는 것은 바로 · 모두에게 보낼 때는 바로 보낸 번호를 방장에게 "skip" 으로 알림 (두 번 받지 않게) · 차례는 바뀔 수 있음 */
+static char *sdpPack(const char *sdp, int kind, int slot); static char *sdpUnpack(const char *code, int *kind, int *slot, uint32_t *game, unsigned *pin);
+typedef struct { int id, rtc, st; long long t0; } DL;   /* st: 1 먼저 (내 코드를 모으는 중) · 2 답 (모으는 중) · 3 열리기를 기다림 · 4 열림 */
+static DL D[LM_MAXP]; static int ND;
+static int dlFind(int id) { for (int i = 0; i < ND; i++) if (D[i].id == id) return i; return -1; }
+static void dlDrop(int i) { lm_rtc_close(D[i].rtc); D[i] = D[--ND]; }
+static void dlClear(void) { while (ND) dlDrop(0); }
+static int dlOff(void) { const char *e = getenv("JDH_LOCMITT_NODIRECT"); return e && *e == '1'; }   /* 시험: 늘 방장을 거침 */
+static void dlStart(int id) {
+    if (dlOff() || id <= ME || id == 1 || dlFind(id) >= 0 || ND >= LM_MAXP) return;
+    int r = lm_rtc_new(1, LM_STUN); if (r <= 0) return;   /* WebRTC 가 없는 판 (EXE 에 라이브러리 없음) 이면 방장을 거침 */
+    D[ND].id = id; D[ND].rtc = r; D[ND].st = 1; D[ND].t0 = peer_ms(); ND++;
+}
+static void dlSig(int from, const char *k, const char *code) {
+    int kind, slot; uint32_t g; unsigned pin; char *sdp = sdpUnpack(code, &kind, &slot, &g, &pin); if (!sdp) return;
+    int i = dlFind(from);
+    if (!strcmp(k, "offer") && !dlOff()) {
+        if (i >= 0) dlDrop(i);
+        int r = lm_rtc_new(0, LM_STUN);
+        if (r > 0 && lm_rtc_remote(r, sdp) && ND < LM_MAXP) { D[ND].id = from; D[ND].rtc = r; D[ND].st = 2; D[ND].t0 = peer_ms(); ND++; }
+        else if (r > 0) lm_rtc_close(r);
+    } else if (!strcmp(k, "answer") && i >= 0 && D[i].st == 3) lm_rtc_remote(D[i].rtc, sdp);
+    free(sdp);
+}
+static void dlPump(void) {
+    long long now = peer_ms();
+    for (int i = 0; i < ND; i++) {
+        DL *d = &D[i];
+        if (d->st == 1 || d->st == 2) {
+            char buf[8192]; int r = lm_rtc_local(d->rtc, buf, sizeof buf);
+            if (r > 0) { buf[r < (int)sizeof buf ? r : (int)sizeof buf - 1] = 0; char *code = sdpPack(buf, d->st == 1 ? 1 : 2, 0);
+                if (code) { char *o = fmtS("{\"t\":\"sig\",\"to\":%d,\"k\":\"%s\",\"c\":\"%s\"}", d->id, d->st == 1 ? "offer" : "answer", code); lkSend(LINK, o); free(o); free(code); d->st = 3; }
+                else { dlDrop(i--); continue; } }
+            else if (r == -2) { dlDrop(i--); continue; }
+        }
+        int s = lm_rtc_state(d->rtc);
+        if (d->st == 3 && s == 1) d->st = 4;
+        if (d->st == 4) for (char *m; (m = lkRecv(-d->rtc)); free(m)) {   /* 바로 온 것 — 보낸 번호는 이 연결의 번호 */
+            char *t = peer_jstr(m, "t"), *v = peer_jfield(m, "v");
+            if (t && v && !strcmp(t, "msg")) qpush("msg", d->id, v);
+            free(t); free(v);
+        }
+        if (s >= 2 || s < 0 || (d->st < 4 && now - d->t0 > 15000)) dlDrop(i--);
+    }
+}
+static int dlOpen(int id) { int i = dlFind(id); return i >= 0 && D[i].st == 4 && lm_rtc_state(D[i].rtc) == 1; }
 /* ---- 참가자 ---- */
 static void guestMsg(const char *m) {
     char *t = peer_jstr(m, "t"); if (!t) return;
@@ -170,7 +226,11 @@ static void guestMsg(const char *m) {
     } else if (!strcmp(t, "deny")) { char *w = peer_jstr(m, "why"); snprintf(DENY, sizeof DENY, "%s", w ? w : "?"); free(w); GST = 3; }
     else if (!strcmp(t, "join") || !strcmp(t, "left")) {
         char *p = peer_jfield(m, "p"); int id = p ? atoi(p) : 0; free(p);
-        if (t[0] == 'j') { memAdd(id); qpush("join", id, "0"); } else { memDel(id); qpush("leave", id, "0"); }
+        if (t[0] == 'j') { memAdd(id); qpush("join", id, "0"); dlStart(id); } else { memDel(id); int i = dlFind(id); if (i >= 0) dlDrop(i); qpush("leave", id, "0"); }
+    } else if (!strcmp(t, "sig")) {
+        char *f = peer_jfield(m, "from"), *k = peer_jstr(m, "k"), *cd = peer_jstr(m, "c");
+        if (f && k && cd) dlSig(atoi(f), k, cd);
+        free(f); free(k); free(cd);
     } else if (!strcmp(t, "msg")) {
         char *f = peer_jfield(m, "from"), *v = peer_jfield(m, "v");
         if (v) qpush("msg", f ? atoi(f) : 0, v);
@@ -183,8 +243,9 @@ static void guestPump(void) {
     int s = lkState(LINK);
     if (s == 1 && !HELLO) { char *h = fmtS("{\"t\":\"hello\",\"v\":1,\"pin\":%u,\"game\":\"%s\"}", PIN, GAME); lkSend(LINK, h); free(h); HELLO = 1; }
     for (char *m; GST < 2 && (m = lkRecv(LINK)); free(m)) guestMsg(m);
+    if (GST == 1) dlPump();
     if (GST < 2 && (s >= 2 || s < 0)) { if (GST == 1) qpush("end", 0, "0"); GST = 2; NMEM = 0; }
-    if (GST >= 2) { lkClose(LINK); LINK = 0; }
+    if (GST >= 2) { lkClose(LINK); LINK = 0; dlClear(); }
 }
 static void pumpL(void) { if (ROLE == 1) hostPump(); else if (ROLE == 2) guestPump(); }
 void lm_tick(void) { if (!ROLE) return; pthread_mutex_lock(&LMU); pumpL(); pthread_mutex_unlock(&LMU); }   /* wasm: 차례마다 (wasm.c 의 jbw_next) */
@@ -209,7 +270,7 @@ static void startPump(void) {
 }
 static void closeAll(void) {
     if (ROLE == 1) { for (int k = 0; k < LM_NOFF; k++) if (OFR[k] > 0) { lm_rtc_close(OFR[k]); OFR[k] = 0; } for (int k = 0; k < NG; k++) lkClose(G[k].link); NG = 0; if (SRV > 0) lmUnlisten(SRV); SRV = 0; }
-    if (ROLE == 2) { lkClose(LINK); LINK = 0; }
+    if (ROLE == 2) { lkClose(LINK); LINK = 0; dlClear(); }
     ROLE = 0; ME = 0; NMEM = 0; SERIAL[0] = 0; GST = 0; HELLO = 0; DENY[0] = 0; qclear();
 }
 void lm_close_all(void) { pthread_mutex_lock(&LMU); closeAll(); pthread_mutex_unlock(&LMU); }
@@ -435,7 +496,12 @@ int lm_stmt(Node *c, Env *env, int *st) {
         int to = isSendTo ? (int)d0 : 0;
         if (!ROLE) LRT(c, "방에 들어가 있지 않습니다 — lm.host · lm.join · lm.offer · lm.answer 로 먼저 들어가십시오");
         if (ROLE == 1) { char *o = fmtS("{\"t\":\"msg\",\"from\":%d,\"v\":%s}", ME, jv); for (int k = 0; k < NG; k++) if (G[k].hello == 1 && (!to || G[k].id == to)) lkSend(G[k].link, o); free(o); }
-        else if (ROLE == 2 && GST == 1 && to != ME) { char *o = fmtS("{\"t\":\"msg\",\"to\":%d,\"v\":%s}", to, jv); lkSend(LINK, o); free(o); }
+        else if (ROLE == 2 && GST == 1 && to != ME) {
+            char *d = fmtS("{\"t\":\"msg\",\"v\":%s}", jv), sk[LM_MAXP * 6 + 4]; int w = 0; sk[0] = 0;
+            for (int i = 0; i < ND; i++) if ((!to || D[i].id == to) && dlOpen(D[i].id) && lkSend(-D[i].rtc, d)) w += snprintf(sk + w, sizeof sk - w, "%s%d", w ? "," : "", D[i].id);   /* 참가자끼리 바로 */
+            free(d);
+            if (!(to && w)) { char *o = fmtS("{\"t\":\"msg\",\"to\":%d,\"skip\":[%s],\"v\":%s}", to, sk, jv); lkSend(LINK, o); free(o); }   /* 나머지는 방장을 거쳐 */
+        }
         free(jv); pthread_mutex_unlock(&LMU); return 1;
     }
     if (!strcmp(n, "receive")) {   /* lm.receive() as ("m"); — 올 때까지 기다림 · m = [종류, 보낸 번호, 값] */
@@ -510,9 +576,9 @@ int lm_stmt(Node *c, Env *env, int *st) {
     }
     free(s0); free(jv); pthread_mutex_unlock(&LMU); return 0;
 }
-/* 식: lm.on · isHost · me · count · msgs · serial · peers (key 0 ~ 6) */
-static const char *const LM_VALS[] = { "on", "isHost", "me", "count", "msgs", "serial", "peers" };
-int lm_value_key(const char *name) { for (int i = 0; i < 7; i++) if (!strcmp(name, LM_VALS[i])) return i; return -1; }
+/* 식: lm.on · isHost · me · count · msgs · serial · peers · direct (key 0 ~ 7) */
+static const char *const LM_VALS[] = { "on", "isHost", "me", "count", "msgs", "serial", "peers", "direct" };
+int lm_value_key(const char *name) { for (int i = 0; i < 8; i++) if (!strcmp(name, LM_VALS[i])) return i; return -1; }
 Value lm_value(int k) {
     pthread_mutex_lock(&LMU); pumpL(); Value r;
     switch (k) {
@@ -522,6 +588,7 @@ Value lm_value(int k) {
     case 3: r = v_num(ROLE ? NMEM : 0); break;
     case 4: r = v_num(NQ); break;
     case 5: r = v_str(ROLE == 1 ? SERIAL : ""); break;
+    case 7: { int n = 0; if (ROLE == 2) for (int i = 0; i < ND; i++) if (dlOpen(D[i].id)) n++; r = v_num(n); break; }   /* 참가자끼리 바로 이어진 수 */
     default: { int ids[LM_MAXP + 1], n = ROLE ? NMEM : 0; memcpy(ids, MEM, sizeof(int) * n); pthread_mutex_unlock(&LMU);
         Value l = v_list(1); for (int i = 0; i < n; i++) list_push(l.u.l, v_num(ids[i])); return l; }
     }

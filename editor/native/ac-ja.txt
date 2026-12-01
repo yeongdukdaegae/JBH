@@ -138,6 +138,7 @@ Locmitt	count	var	int	count	Locmitt · 部屋の人数
 Locmitt	msgs	var	int	msgs	Locmitt · たまった数
 Locmitt	serial	var	string	serial	Locmitt · シリアル番号 (ホスト)
 Locmitt	peers	var	compound	peers	Locmitt · 部屋の番号
+Locmitt	direct	var	int	direct	Locmitt · 参加者どうし直接つながった数
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } の中 · このファイル全体をオブジェクトにバインド (そのオブジェクトができると実行)
 DisPlayer	waitF	func	(int フレーム)	waitF($0);	DisPlayer · 画面のフレーム n 個分待つ (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 画面いっぱいのディスプレイを開く · (0, 0) = 左下

@@ -138,6 +138,7 @@ Locmitt	count	var	int	count	Locmitt · people in the room
 Locmitt	msgs	var	int	msgs	Locmitt · queued
 Locmitt	serial	var	string	serial	Locmitt · serial (host)
 Locmitt	peers	var	compound	peers	Locmitt · numbers in the room
+Locmitt	direct	var	int	direct	Locmitt · guests connected directly
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · inside run{ } · binds this whole file to an object (runs when the object is created)
 DisPlayer	waitF	func	(int frames)	waitF($0);	DisPlayer · wait n display frames (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · open the full-screen display · (0, 0) = bottom left

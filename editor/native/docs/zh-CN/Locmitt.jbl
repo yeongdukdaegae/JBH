@@ -26,6 +26,11 @@
 // ── 值 ──
 //   lm.on (bit · 在房间中) · lm.isHost (bit) · lm.me (int · 我的编号 · 房主 = 1) · lm.count (int · 房间人数)
 //   lm.msgs (int · 待取数量) · lm.serial (string · 房主的序列号) · lm.peers (compound · [编号, …])
+//   lm.direct (int · 参加者之间直接连接的数量)
+//
+// ── 连接方式 ──
+//   房主与所有人连接 (星形), 参加者之间由房主牵线通过 WebRTC 直接连接 — 失败时 (15 秒) 继续经由房主
+//   · 直接收到的与经房主转发的顺序可能不同 · 房主离开则房间关闭 ("end")
 //
 // 例)  房主                                      参加者
 //   lm.host(4);                              lm.join("914-6364");
