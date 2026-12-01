@@ -1,6 +1,7 @@
 0.9.1
 Changed
 · Screen units now follow the screen itself (1 unit = 1 screen pixel · follows the monitor scale) — the short side used to be always 720
+· JDH no longer depends on the web edition — the web Dev. editor (jbdev.html) is no longer installed · the web edition (Lite) is updated separately
 Added
 · dis.setResol(short side); — sets the resolution (e.g. dis.setResol(720); = as before · 0 = fit the screen)
 · Online features (Zerver · server projects) are removed from Lite — JawBreaker Dev. only

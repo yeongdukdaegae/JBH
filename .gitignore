@@ -4,6 +4,6 @@ installer/out/
 llvm-mingw/
 /jdh
 tests/out/
-editor/out/
+lite/out/
 tests/libs/*/*.jbx
 __pycache__/

@@ -1579,7 +1579,7 @@ static int cmdCheck(const char *projArg, const char *only) {
     return r ? r : fb ? 1 : 0;
 }
 /* jdh build html [프로젝트] [-o 파일] [--lang ko|en|ja|zh-CN|zh-TW] — 브라우저에서 따로 여는 HTML 하나 (웹 판 실행기 · 사용자 라이브러리 포함)
- *   틀: SDK 의 html/game-<언어>.html (editor/gen_native.mjs 가 만듦) — /\*__JB_PROJECT__*\/ 자리에 프로젝트 JSON · __JB_TITLE__ 자리에 이름
+ *   틀: SDK 의 html/game-<언어>.html (editor/native/ 에 둔 것 · 나중에 C 엔진 wasm 으로 바꿈) — /\*__JB_PROJECT__*\/ 자리에 프로젝트 JSON · __JB_TITLE__ 자리에 이름
  *   라이브러리의 권한 (files.read · network) 은 선언한 대로 허락해 넣음 (만드는 사람이 그 프로젝트의 주인) */
 typedef struct { char *s; size_t n, cap; } Sb;   /* 이어 붙이는 버퍼 */
 static void sbPut(Sb *b, const char *t, size_t n) {
@@ -1977,7 +1977,7 @@ static void walkAll(const char *root, const char *rel, PList *pl) {
     closedir(d); free(dir);
 }
 /* ---------- APK 변환 (jdh build apk) — 웹 판 에디터의 JBX.apk 와 같은 결과 ----------
- *   WebView 실행기 (classes.dex · resources.arsc · 기본 아이콘 — SDK 의 apk/apk-tpl.json · editor/gen_native.mjs 가 뽑음)
+ *   WebView 실행기 (classes.dex · resources.arsc · 기본 아이콘 — SDK 의 apk/apk-tpl.json · editor/native/ 에 둔 것)
  *   + HTML 만들기와 같은 게임 파일 (assets/index.html) + 여기서 만든 AndroidManifest.xml (바이너리 XML)
  *   zip (모두 압축 없이 · 4 바이트 정렬) → APK 서명 v2 (RSA 2048 · SHA-256)
  *   서명 키: {"pkcs8": base64, "cert": base64, "made": ms} — 웹 판의 「키 내보내기」 파일과 같은 꼴 (서로 가져올 수 있음)

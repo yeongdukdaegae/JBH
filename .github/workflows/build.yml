@@ -119,7 +119,7 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
           if (-not (Select-String -Path gi-out.txt -SimpleMatch 'count=2' -Quiet)) { Write-Host '✖ 줄인 실행 파일이 제대로 실행되지 않았습니다'; Get-Content gi-err.txt; $bad++ }
           if ($bad) { exit 1 }
-      - name: 엔진 기능 시험 (그리기 · 오브젝트 · 파일 — 웹 시험 tests/dev.mjs 와 같은 main.jb · 같은 결과)
+      - name: 엔진 기능 시험 (그리기 · 오브젝트 · 파일 — 웹 시험 lite/tests/dev.mjs 와 같은 main.jb · 같은 결과)
         shell: pwsh
         run: |
           $env:JDH_HOME = ''
@@ -141,7 +141,7 @@ jobs:
           foreach ($e in $expect) { if (-not (Select-String -Path probe-out.txt -SimpleMatch $e -Quiet)) { Write-Host "✖ 없음: $e"; $bad++ } }
           if (-not (Test-Path probe-exe.png)) { Write-Host '✖ 화면을 저장하지 못했습니다 (probe-exe.png)'; $bad++ }
           if ($bad) { exit 1 }
-      - name: 리스트 · 행렬 인자 시험 (웹 시험 tests/dev.mjs 와 같은 main.jb · 같은 줄 · 같은 오류)
+      - name: 리스트 · 행렬 인자 시험 (웹 시험 lite/tests/dev.mjs 와 같은 main.jb · 같은 줄 · 같은 오류)
         shell: pwsh
         run: |
           $env:JDH_HOME = ''
@@ -622,7 +622,7 @@ jobs:
           Copy-Item upd\jdh-manifest.txt dist\jdh-manifest.txt
           robocopy dist inst /e /nfl /ndl /njh /njs /np | Out-Null
           $zf = (Get-ChildItem inst\toolchain\zig\lib -File -Recurse | Select-Object -First 1).FullName
-          $touched = @("$PWD\inst\editor\jbdev.html", "$PWD\inst\bin\jdh.exe", "$PWD\inst\bin\jbdev.exe", $zf)
+          $touched = @("$PWD\inst\sdk\html\game-en.html", "$PWD\inst\bin\jdh.exe", "$PWD\inst\bin\jbdev.exe", $zf)
           foreach ($f in $touched) { Add-Content -Path $f -Value 'x' -NoNewline -Encoding ascii }
           Remove-Item inst\sdk\jdh.h
           $srv = Start-Process python -ArgumentList 'tests\range_server.py','upd99','8765' -PassThru -WindowStyle Hidden

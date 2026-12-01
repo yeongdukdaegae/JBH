@@ -2076,7 +2076,7 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     y += SC(36);
     { wchar_t h[64]; _snwprintf(h, 64, L"128 MB ~ 8192 MB"); h[63] = 0; dlgLabel(d, M + LW, y, fw, SC(18), h, 1); y += SC(22); }
     dlgLabel(d, M + LW, y, fw, SC(66), T(S_RAM_HINT), 1); y += SC(80);
-    {   /* 패치 노트 (0.8.9 부터) — NATDIR\\patchnotes-<언어>.txt (웹 판 PATCH_NOTES 에서 gen_native 가 뽑음) · 읽기 전용 · 스크롤 */
+    {   /* 패치 노트 (0.8.9 부터) — NATDIR\\patchnotes-<언어>.txt (원본 = 이 파일 · 버전마다 맨 위에 덧붙임) · 읽기 전용 · 스크롤 */
         dlgLabel(d, M, y, W - 2 * M, SC(20), T(S_PATCH), 0); y += SC(26);
         wchar_t pp[MAX_PATH]; _snwprintf(pp, MAX_PATH, L"%ls\\patchnotes-%ls.txt", NATDIR, LANGCODE[LANG]); pp[MAX_PATH - 1] = 0;
         if (!fileExists(pp)) { _snwprintf(pp, MAX_PATH, L"%ls\\patchnotes-ko.txt", NATDIR); pp[MAX_PATH - 1] = 0; }

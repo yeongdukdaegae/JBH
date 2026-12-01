@@ -7,8 +7,8 @@
 | `src/jdh.c` | The `jdh` command (library templates · checking · building · adding) |
 | `sdk/jdh.h` | The header that libraries include (write it once, in C) |
 | `src/jbdev.c` | JawBreaker Dev. — the native Windows editor |
-| `editor/src/jb.html` · `editor/build.py` | Editor source (shared by Lite and Dev.) and the script that builds both versions |
-| `editor/jbdev.html` | JawBreaker Dev. web editor (build output · also the template for exported HTML games) |
+| `editor/native/` | Built-in manual · autocomplete lists · patch notes of JawBreaker Dev. · game templates for HTML · APK export |
+| `lite/` | JawBreaker Lite — the web editor (separate product · updated separately) |
 | `runtime/` | C runtime source (`jdh build exe` compiles it together with your libraries) |
 | `tests/` | Editor tests and test libraries |
 | `build-win.bat` | Windows build (needs llvm-mingw) |
@@ -24,7 +24,7 @@
 ## Build option 2 — directly on a Windows PC
 
 1. Download llvm-mingw: from https://github.com/mstorsjo/llvm-mingw/releases take the file whose name ends in `ucrt-x86_64.zip`. Unpack it into this folder under the name `llvm-mingw`.
-2. Run `build-win.bat`. You get `jdh.exe` · `jbdev.exe` · `jbdev.html` in `dist\`.
+2. Run `build-win.bat`. You get `jdh.exe` · `jbdev.exe` in `dist\`.
 3. Install Inno Setup 6 (https://jrsoftware.org/isdl.php), open `installer\jdh.iss` and press Compile. You get `installer\out\JDH-Setup-<version>.exe`.
 
 ## Publishing a new version · updates

@@ -7,8 +7,8 @@
 | `src/jdh.c` | `jdh` 명령 (라이브러리 틀 · 검사 · 굽기 · 적용) |
 | `sdk/jdh.h` | 라이브러리가 포함하는 헤더 (C 로 한 번만 작성) |
 | `src/jbdev.c` | JawBreaker Dev. 를 전용 창으로 여는 프로그램 |
-| `editor/src/jb.html` · `editor/build.py` | 에디터 소스 (Lite · Dev. 공통) 와 두 벌을 만드는 스크립트 |
-| `editor/jbdev.html` | JawBreaker Dev. 에디터 (빌드 결과 · 창 안에 뜨는 내용) |
+| `editor/native/` | JawBreaker Dev. 의 내장 설명서 · 자동완성 목록 · 패치 노트 · HTML · APK 내보내기의 게임 틀 |
+| `lite/` | JawBreaker Lite — 웹 에디터 (따로 업데이트하는 별도 제품) |
 | `runtime/` | C 실행기 소스 (`jdh build exe` 가 라이브러리와 함께 컴파일) |
 | `tests/` | 에디터 시험과 시험용 라이브러리 |
 | `build-win.bat` | Windows 빌드 (llvm-mingw 필요) |
@@ -24,7 +24,7 @@
 ## 빌드 방법 2 — Windows PC 에서 직접
 
 1. llvm-mingw 를 받습니다: https://github.com/mstorsjo/llvm-mingw/releases 에서 이름이 `ucrt-x86_64.zip` 으로 끝나는 파일. 풀어서 이 폴더 안에 `llvm-mingw` 라는 이름으로 둡니다.
-2. `build-win.bat` 를 실행합니다. `dist\` 에 `jdh.exe` · `jbdev.exe` · `jbdev.html` 이 나옵니다.
+2. `build-win.bat` 를 실행합니다. `dist\` 에 `jdh.exe` · `jbdev.exe` 이 나옵니다.
 3. Inno Setup 6 (https://jrsoftware.org/isdl.php) 을 설치하고 `installer\jdh.iss` 를 열어 Compile 을 누릅니다. `installer\out\JDH-Setup-<버전>.exe` 가 나옵니다.
 
 ## 새 버전 게시 · 업데이트

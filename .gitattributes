@@ -1,8 +1,7 @@
 tests/fixtures/probe-data.txt -text
 # GitHub 언어 통계: 빌드 결과 · 남의 라이브러리 · 컴파일된 실행기는 세지 않음
-editor/jbdev.html linguist-generated
-editor/out/** linguist-generated
-editor/native/*.html linguist-generated
-editor/native/** linguist-generated
-editor/src/jbrt-win.b64 linguist-generated -diff
+lite/out/** linguist-generated
+editor/native/game-*.html linguist-generated
+editor/native/apk-tpl.json linguist-generated
+lite/src/jbrt-win.b64 linguist-generated -diff
 runtime/vendor/** linguist-vendored

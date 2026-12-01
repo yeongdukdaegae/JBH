@@ -1,14 +1,14 @@
-// 실행: node tests/…  (Playwright 가 다른 곳에 있으면 PW=…/playwright/index.mjs · 크롬 위치는 CHROME=…)
+// 실행: python3 lite/build.py → node lite/tests/…  (Playwright 가 다른 곳에 있으면 PW=…/playwright/index.mjs · 크롬 위치는 CHROME=…)
 const {chromium}=await import(process.env.PW||'playwright');
 import path from 'path';import {fileURLToPath} from 'url';
-const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..','..');
 import fs from 'fs';
 const b=await chromium.launch({...(process.env.CHROME?{executablePath:process.env.CHROME}:{}),args:['--no-sandbox']});
 const ok=(c,m)=>console.log((c?'PASS ':'FAIL ')+m);
 const ctx=await b.newContext({viewport:{width:1100,height:800},locale:'ko-KR'});
 const pg=await ctx.newPage();const errs=[];
 pg.on('pageerror',e=>errs.push('PAGEERR '+e.message));pg.on('console',m=>{if(m.type()==='error')errs.push('CONSOLE '+m.text());});
-await pg.goto('file://'+ROOT+'/editor/jbdev.html');await pg.waitForTimeout(400);
+await pg.goto('file://'+ROOT+'/lite/out/jbdev.html');await pg.waitForTimeout(400);
 ok(await pg.title()==='JawBreaker Dev.','title: '+await pg.title());
 await pg.evaluate(()=>{localStorage.setItem('secret-key','SIGNING');});
 const zip=fs.readFileSync(ROOT+'/tests/fixtures/dev-proj.zip');
