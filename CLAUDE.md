@@ -154,6 +154,13 @@ Answer the user in Korean, in polite 존댓말 (honorific register), conclusion 
   - LAN: peers find each other with just the serial. Over the internet: **exchange codes twice** (host code → participant · participant's answer code → host — copy · paste via a messenger) to establish a WebRTC connection → data goes P2P.
   - Where: **EXE (bundles a WebRTC C library · e.g. libdatachannel) · exported HTML · APK (browser WebRTC)**. **Not in the web editor (Lite)** (Lite has no online features — code goes in the DEV section · in Lite and web-editor runs it is a 「EXE · HTML · APK 에서만」 (EXE · HTML · APK only) error).
   - A public STUN (only tells addresses · data does not pass through it) is used — without it, connections behind routers almost never work. No TURN (relay server) → symmetric NAT peers (some mobile networks) may fail to connect, and then "연결할 수 없음" (cannot connect) is shown.
+  - **Local communication design (decided by the user · 0.10.0 · not built yet)**:
+    - Constraint: a browser (HTML · the APK's WebView) cannot open a port or discover devices — so **HTML can never be a serial-number host**.
+    - Roles: **serial host = EXE · APK** (APK runner gets Java code: a small WebSocket server + `addJavascriptInterface` bridge → the runner is rebuilt from Java source in the repo with the Android SDK in CI, replacing the frozen web-edition dex in `apk-tpl.json`). **HTML = joins by serial · hosts only via code exchange** (P2P style · WebRTC · same as the internet path · works on LAN too with host candidates). Every platform can join by serial or by code.
+    - Serial = **the host's LAN address in the number** (no broadcast · so HTML can join): private IPv4 (192.168.x.y = 16 bits · 172.16–31 = 20 · 10.x = 24) + port (0 bits when the default) + room PIN (~13 bits) + game check → about 10 digits (12 for 10.x networks) · the host checks PIN and a hash of the game (project) name in the handshake (= "people with the same game").
+    - Data path: LAN = WebSocket to the host, the host relays (EXE = existing `net.c` server · client) · code exchange = WebRTC DataChannel (EXE via libdatachannel · browser RTCPeerConnection · non-trickle: gather candidates then show the code · public STUN · no TURN). Later: the host brokers direct guest↔guest WebRTC over its existing channels (relay stays as the fallback).
+    - HTML opened as a file can reach `ws://LAN-IP` · an https-hosted page cannot (mixed content) → there only codes work.
+    - Phases: ① LAN serial (EXE host · all join) ② APK host (Java runner) ③ code exchange (browser ↔ browser first · then EXE with libdatachannel) ④ direct guest↔guest upgrade.
 
 ## Remaining work (in order)
 
