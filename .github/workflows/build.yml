@@ -27,7 +27,8 @@ jobs:
             mingw
             zigpkg
             sdl
-          key: tools-v1
+            binaryen
+          key: tools-v2
       - name: zig 컴파일 캐시 (실행기 · 라이브러리 — 소스가 같으면 다시 컴파일하지 않음)
         uses: actions/cache@v4
         with:
@@ -54,6 +55,23 @@ jobs:
           if not exist dist\toolchain mkdir dist\toolchain
           xcopy /e /i /q /y zigpkg\ziglang dist\toolchain\zig >nul
           dist\toolchain\zig\zig.exe version
+      - name: 게임 엔진 (wasm) — HTML · APK 가 쓰는 C 엔진 (runtime/wasm/build.sh · zig + binaryen 의 wasm-opt · 설치본에도 wasm-opt 를 넣음)
+        shell: bash
+        run: |
+          set -e
+          if [ ! -f binaryen/bin/wasm-opt.exe ]; then
+            curl -sSL -o binaryen.tgz https://github.com/WebAssembly/binaryen/releases/download/version_124/binaryen-version_124-x86_64-windows.tar.gz
+            mkdir -p binaryen && tar -xzf binaryen.tgz -C binaryen --strip-components=1
+          fi
+          binaryen/bin/wasm-opt.exe --version
+          ZIG="$PWD/dist/toolchain/zig/zig.exe" WASM_OPT="$PWD/binaryen/bin/wasm-opt.exe" bash runtime/wasm/build.sh
+          mkdir -p dist/sdk/wasm dist/sdk/html dist/sdk/runtime/wasm/sdl dist/toolchain/binaryen/bin
+          cp runtime/wasm/out/jbw.wasm dist/sdk/wasm/jbw.wasm
+          cp runtime/wasm/out/game.html dist/sdk/html/game.html
+          cp runtime/wasm/sdl/SDL.h dist/sdk/runtime/wasm/sdl/SDL.h
+          cp binaryen/bin/wasm-opt.exe dist/toolchain/binaryen/bin/
+          if [ -d binaryen/lib ]; then cp -r binaryen/lib dist/toolchain/binaryen/; fi
+          ls -la dist/sdk/wasm dist/sdk/html dist/toolchain/binaryen/bin
       - name: 명령 시험 (틀 만들기 → C 를 컴파일해 굽기 → 프로젝트에 적용)
         shell: cmd
         run: |
@@ -622,7 +640,7 @@ jobs:
           Copy-Item upd\jdh-manifest.txt dist\jdh-manifest.txt
           robocopy dist inst /e /nfl /ndl /njh /njs /np | Out-Null
           $zf = (Get-ChildItem inst\toolchain\zig\lib -File -Recurse | Select-Object -First 1).FullName
-          $touched = @("$PWD\inst\sdk\html\game-en.html", "$PWD\inst\bin\jdh.exe", "$PWD\inst\bin\jbdev.exe", $zf)
+          $touched = @("$PWD\inst\sdk\html\game.html", "$PWD\inst\bin\jdh.exe", "$PWD\inst\bin\jbdev.exe", $zf)
           foreach ($f in $touched) { Add-Content -Path $f -Value 'x' -NoNewline -Encoding ascii }
           Remove-Item inst\sdk\jdh.h
           $srv = Start-Process python -ArgumentList 'tests\range_server.py','upd99','8765' -PassThru -WindowStyle Hidden

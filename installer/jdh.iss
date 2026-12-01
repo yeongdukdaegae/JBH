@@ -33,6 +33,7 @@ Source: "..\dist\bin\jbdev.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "..\dist\editor\native\*"; DestDir: "{app}\editor\native"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\sdk\html\*"; DestDir: "{app}\sdk\html"; Flags: ignoreversion
 Source: "..\dist\sdk\apk\*"; DestDir: "{app}\sdk\apk"; Flags: ignoreversion
+Source: "..\dist\sdk\wasm\*"; DestDir: "{app}\sdk\wasm"; Flags: ignoreversion
 Source: "..\dist\sdk\jdh.h"; DestDir: "{app}\sdk"; Flags: ignoreversion
 Source: "..\dist\sdk\bridge\*"; DestDir: "{app}\sdk\bridge"; Flags: ignoreversion
 Source: "..\dist\sdk\libs\*"; DestDir: "{app}\sdk\libs"; Flags: ignoreversion
@@ -40,6 +41,7 @@ Source: "..\dist\sdk\templates\server\*"; DestDir: "{app}\sdk\templates\server";
 Source: "..\dist\sdk\runtime\*"; DestDir: "{app}\sdk\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\sdk\SDL2\*"; DestDir: "{app}\sdk\SDL2"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\toolchain\zig\*"; DestDir: "{app}\toolchain\zig"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\toolchain\binaryen\*"; DestDir: "{app}\toolchain\binaryen"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; 설치된 파일 목록 (jdh update 가 지난 버전의 파일을 정리할 때 씀 · CI 가 만듦)
 Source: "..\dist\jdh-manifest.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 

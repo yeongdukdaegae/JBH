@@ -18,7 +18,8 @@ ls -la "$H/jbw.wasm"
 # 게임 틀: game.html 의 /*__JBW_JS__*/ 자리에 jbw.mjs (export 를 뺀 일반 스크립트 · JBW.load) → out/game.html
 #   jdh build html · apk 가 /*__JB_PROJECT__*/ (프로젝트) · /*__JBW_WASM__*/ (jbw.wasm base64) 를 채움
 mkdir -p "$H/out"; cp "$H/jbw.wasm" "$H/out/jbw.wasm"
-python3 - "$H" <<'PY'
+PY=$(command -v python3 || command -v python)
+"$PY" - "$H" <<'PY'
 import sys, re
 h = sys.argv[1]
 js = open(h + '/jbw.mjs', encoding='utf-8').read()

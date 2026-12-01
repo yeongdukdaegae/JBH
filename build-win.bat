@@ -20,7 +20,11 @@ xcopy /e /i /q /y editor\native\docs dist\editor\native\docs >nul || exit /b 1
 copy /y editor\native\ac-*.txt dist\editor\native\ >nul || exit /b 1
 copy /y editor\native\patchnotes-*.txt dist\editor\native\ >nul || exit /b 1
 if not exist dist\sdk\html mkdir dist\sdk\html
-copy /y editor\native\game-*.html dist\sdk\html\ >nul || exit /b 1
+rem HTML · APK 의 게임 엔진 (C 엔진 wasm) — runtime\wasm\build.sh 로 만든 것이 있으면 (CI 는 따로 단계에서 넣음)
+if exist runtime\wasm\out\game.html copy /y runtime\wasm\out\game.html dist\sdk\html\game.html >nul
+if exist runtime\wasm\out\jbw.wasm ( if not exist dist\sdk\wasm mkdir dist\sdk\wasm ) & if exist runtime\wasm\out\jbw.wasm copy /y runtime\wasm\out\jbw.wasm dist\sdk\wasm\jbw.wasm >nul
+if not exist dist\sdk\runtime\wasm\sdl mkdir dist\sdk\runtime\wasm\sdl
+copy /y runtime\wasm\sdl\SDL.h dist\sdk\runtime\wasm\sdl\SDL.h >nul || exit /b 1
 if not exist dist\sdk\apk mkdir dist\sdk\apk
 copy /y editor\native\apk-tpl.json dist\sdk\apk\apk-tpl.json >nul || exit /b 1
 if not exist dist\sdk mkdir dist\sdk
