@@ -43,6 +43,7 @@ export async function load(bytes, io = {}) {
   let state = 0;   // 0 보통 · 1 풀는 중 · 2 되감는 중
   let cur = 0;     // 지금 도는 코루틴 id
   const started = new Set();
+  const clip = { st: 0, text: '' };
   const jbw = {
     yield() {
       if (state === 2) { ex.asyncify_stop_rewind(); state = 0; return; }   // 되감기 끝 = 이어 감
@@ -51,7 +52,23 @@ export async function load(bytes, io = {}) {
       ex.asyncify_start_unwind(a); state = 1;
     },
     throw(kind) { throw new JbwThrow(kind); },
-    tzoff() { return -new Date().getTimezoneOffset() || 0; },   // 브라우저의 시간대 (분 · 동쪽 +) — jaw.now… · nowUtc
+    tzoff() { return -new Date().getTimezoneOffset() || 0; },
+    // 클립보드 (clip.c · jaw.copyText · jaw.pasteText) — APK 는 실행기의 JBClip · 브라우저는 navigator.clipboard (읽기는 허락을 물음)
+    clip_set(p) {
+      const t = cstr(p), B = globalThis.JBClip;
+      if (B) { try { B.copy(t); return 1; } catch (e) {} }
+      const old = () => { try { const d = globalThis.document; if (!d) return; const a = d.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; d.body.appendChild(a); a.select(); d.execCommand('copy'); a.remove(); } catch (e) {} };
+      try { const c = globalThis.navigator?.clipboard; if (c?.writeText) c.writeText(t).catch(old); else old(); } catch (e) { old(); }
+      return 1;
+    },
+    clip_req() {
+      clip.st = -1; clip.text = '';
+      const B = globalThis.JBClip;
+      if (B) { try { clip.text = String(B.paste() || ''); clip.st = 1; } catch (e) { clip.st = 0; } return; }
+      try { globalThis.navigator.clipboard.readText().then(t => { clip.text = String(t || ''); clip.st = 1; }, () => { clip.st = 0; }); } catch (e) { clip.st = 0; }
+    },
+    clip_state() { return clip.st; },
+    clip_take() { return str(clip.text); },   // 브라우저의 시간대 (분 · 동쪽 +) — jaw.now… · nowUtc
     // Store (Use Store call db;) — io.store = {get, set, del} (기본: 이 실행 동안만 · 브라우저 게임은 localStorage)
     store_get(col) { const v = store.get(storeKey(cstr(col))); if (v == null) return 0; return str(v); },
     store_set(col, txt) { try { const k = storeKey(cstr(col)); if (txt) store.set(k, cstr(txt)); else store.del(k); return 1; } catch (e) { return 0; } },

@@ -184,6 +184,9 @@
 //   jaw.timeSetUtc(時間);           以後の nowYear ~ nowSecond · nowDay を UTC+時間 に (-14 ~ 14 · 9 = 韓国 · 5.5 = インド · nowTime · nowMilli はそのまま)
 //                                   · クライアントの jaw.nowUtc をサーバーに送り、その人の時刻で記録することも可能
 //   読むたびに新しい値 · 文字列の中でも: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   jaw.copyText("文字");          クリップボードに文字を入れる (EXE · HTML · APK)
+//   jaw.pasteText() as ("s");     クリップボードの文字 → string 変数 (なければ・読めなければ "" · HTML はブラウザーが許可を求める · 10 秒まで待つ)
+//                                   · 例) Locmitt のコードをコピーしてメッセンジャーで送り、受け取ったコードを貼り付ける
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //
 // ── ネットワーク · サーバー · Web API → Zerver.jbl (Use Zerver call zer;)

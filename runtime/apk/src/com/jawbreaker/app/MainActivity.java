@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xff000000);
         lm = new Locmitt();
         web.addJavascriptInterface(lm, "JBLocmitt");
+        web.addJavascriptInterface(new Clip(this), "JBClip");   /* jaw.copyText · jaw.pasteText */
         setContentView(web);
         immersive();
         web.loadUrl("file:///android_asset/index.html");

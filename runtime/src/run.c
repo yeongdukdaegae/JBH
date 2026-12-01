@@ -1386,6 +1386,15 @@ int jaw_call(Node *c, Env *env) {
         if (c->ret) { C.ret = dcoD(chkd(ev(c->args.v[0], env), c->args.v[0]), c->retTy, c->retDims); return S_RET; }
         C.jump = c->jump; return !strcmp(n, "break") ? S_BREAK : S_CONT;
     }
+    if (!strcmp(n, "copyText")) {   /* jaw.copyText("글자"); — 클립보드에 (clip.c · 못 넣어도 멈추지 않음) */
+        char *t = evs(c->args.v[0], env); extern int jb_clip_set(const char *s); jb_clip_set(t); free(t); return S_OK;
+    }
+    if (!strcmp(n, "pasteText")) {   /* jaw.pasteText() as ("s"); — 클립보드의 글자 (없거나 못 읽으면 "" · HTML 은 브라우저가 허락을 물음) */
+        rt_need_async(c);
+        extern char *jb_clip_get(Env *env, Node *c, int *st); int st = S_OK; char *t = jb_clip_get(env, c, &st);
+        if (st != S_OK) { free(t); return st; }
+        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(t); return S_OK;
+    }
     if (!strcmp(n, "timeSetUtc")) {   /* jaw.timeSetUtc(시간); — 그 뒤의 jaw.now… 를 UTC+시간 으로 (예: 9 = 한국 · 5.5 = 인도) */
         extern void jaw_time_set_utc(double h);
         double h = evn(c->args.v[0], env);

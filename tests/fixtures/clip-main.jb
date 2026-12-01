@@ -1,0 +1,12 @@
+Use jawbreaker call jaw;
+// 클립보드 시험 (jaw.copyText · jaw.pasteText) — 넣은 글자를 그대로 다시 읽음 (한글 · 줄바꿈 · 따옴표)
+run{
+    var string call t = "안녕 clip 123 \"q\"";
+    jaw.copyText(t);
+    var string call got = "";
+    jaw.pasteText() as ("got");
+    print("clip same=" + (got == t) + " len=" + strLen(got));
+    jaw.copyText("");
+    jaw.pasteText() as ("got");
+    print("clip empty=" + (got == ""));
+}

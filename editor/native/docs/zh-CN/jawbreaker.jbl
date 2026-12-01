@@ -184,6 +184,9 @@
 //   jaw.timeSetUtc(小时);           之后的 nowYear ~ nowSecond · nowDay 按 UTC+小时 (-14 ~ 14 · 9 = 韩国 · 5.5 = 印度 · nowTime · nowMilli 不变)
 //                                   · 也可把客户端的 jaw.nowUtc 发给服务器，按那个人的时间记录
 //   每次读取都是新值 · 字符串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   jaw.copyText("文字");          把文字放到剪贴板 (EXE · HTML · APK)
+//   jaw.pasteText() as ("s");     剪贴板中的文字 → string 变量 (没有或无法读取时为 "" · HTML 由浏览器请求许可 · 最多等 10 秒)
+//                                   · 例) 复制 Locmitt 的代码用聊天软件发送, 再粘贴收到的代码
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("周末"); }
 //
 // ── 网络 · 服务器 · Web API → Zerver.jbl (Use Zerver call zer;)

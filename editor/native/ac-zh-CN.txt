@@ -73,6 +73,8 @@ jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker 
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · 停止用 deBug 启动的文件并删除该项
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 故意产生错误 (在 deBug 启动的文件中则留在该 id)
 jawbreaker	timeSetUtc	builtin	(小时)	timeSetUtc($0);	jawbreaker · jaw.now… 改为 UTC+小时 (-14 ~ 14 · 9 = 韩国)
+jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · 把文字放到剪贴板
+jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 剪贴板中的文字 (没有则 "")
 jawbreaker	keyClick	builtin	(string 按键)	keyClick("$0");	jawbreaker · 如同轻按了一下该键 (1 帧)
 jawbreaker	keyPush	builtin	(string 按键)	keyPush("$0");	jawbreaker · 如同一直按住该键 (直到 keyRlse)
 jawbreaker	keyRlse	builtin	(string 按键)	keyRlse("$0");	jawbreaker · 松开用 keyPush · keyClick 按下的键
