@@ -241,6 +241,11 @@ static void pickLang(void) {
     if (CFG.lang >= 0) LANG = CFG.lang;
     if (n && n < 16) for (int i = 0; i < 5; i++) if (!wcscmp(e, LANGCODE[i])) LANG = i;
 }
+/* Windows 가 그리는 글자 (파일 창의 취소 · 검색 · 메시지 상자 단추 …) 도 JDH 의 언어로 — 그 언어 팩이 깔려 있을 때만 (없으면 Windows 의 언어) */
+static void uiLangApply(void) {
+    static const wchar_t *const LOC[5] = {L"ko-KR\0", L"en-US\0", L"ja-JP\0", L"zh-CN\0", L"zh-TW\0"};
+    ULONG n = 0; SetThreadPreferredUILanguages(MUI_LANGUAGE_NAME, LOC[LANG], &n);
+}
 
 /* ================= 상태 ================= */
 /* 단추: 머리 줄 (▶ 실행 · ■ · 검사 · ☰) · 탐색기 (＋ 파일 · ＋ 폴더) · 로그 (지우기) — 나머지는 ☰ 메뉴 */
@@ -1042,6 +1047,7 @@ static const GUID JB_IID_IFileOpenDialog = {0xD57C7288, 0xD4AD, 0x4768, {0xBE, 0
 static const GUID JB_IID_IShellItem = {0x43826D1E, 0xE718, 0x42EE, {0xBC, 0x55, 0xA1, 0xE2, 0x61, 0xC3, 0x7B, 0xFE}};
 static int pickFolder(wchar_t *out, int n) {   /* 1 = 골랐음 · 0 = 취소 · -1 = 이 창을 못 씀 */
     IFileOpenDialog *d = NULL;
+    uiLangApply();
     if (FAILED(CoCreateInstance(&JB_CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &JB_IID_IFileOpenDialog, (void **)&d)) || !d) return -1;
     int r = 0; DWORD fo = 0;
     d->lpVtbl->GetOptions(d, &fo);
@@ -2491,6 +2497,7 @@ static void btnTexts(void) {
 }
 static void applyLang(void) {
     if (CFG.lang >= 0) LANG = CFG.lang;
+    uiLangApply();
     btnTexts(); findDocs(); NACI = 0; acLoad(); treeReload(); setTitle(); layout();
     RedrawWindow(hMain, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
@@ -2973,7 +2980,7 @@ static void regSync(void) {
 }
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     (void)hp; (void)cl;
-    cfgLoad(); pickLang();
+    cfgLoad(); pickLang(); uiLangApply();
     wchar_t exe[MAX_PATH]; DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
     if (!n || n >= MAX_PATH) { fail(L"프로그램 위치를 알 수 없습니다."); return 1; }
     wcscpy(BINDIR, exe); { wchar_t *sl = wcsrchr(BINDIR, L'\\'); if (sl) *sl = 0; }
