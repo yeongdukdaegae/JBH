@@ -5,3 +5,4 @@ editor/native/game-*.html linguist-generated
 editor/native/apk-tpl.json linguist-generated
 lite/src/jbrt-win.b64 linguist-generated -diff
 runtime/vendor/** linguist-vendored
+lite/** linguist-vendored
