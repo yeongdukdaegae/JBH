@@ -110,4 +110,28 @@ WEXPORT("jbw_ev_finger") void jbw_ev_finger(int kind, int id, double x, double y
     e.tfinger.fingerId = id; e.tfinger.x = (float)x; e.tfinger.y = (float)y; push(&e);
 }
 WEXPORT("jbw_ev_window") void jbw_ev_window(int ev) { SDL_Event e; memset(&e, 0, sizeof e); e.type = SDL_WINDOWEVENT; e.window.event = (Uint8)ev; push(&e); }
+
+/* ---------- 소리: 장치 = JS 의 WebAudio (48000 Hz · 2 채널 · float) · JS 가 jbw_au_mix 로 샘플을 받아 감 ---------- */
+GI("au_open") int jbwg_au_open(int rate);
+GI("au_pause") void jbwg_au_pause(int on);
+static SDL_AudioCallback AU_CB; static void *AU_UD;
+int SDL_InitSubSystem(Uint32 f) { (void)f; return 0; }
+SDL_AudioDeviceID SDL_OpenAudioDevice(const char *d, int cap, const SDL_AudioSpec *want, SDL_AudioSpec *have, int allowed) {
+    (void)d; (void)cap; (void)allowed;
+    if (!jbwg_au_open(want->freq)) return 0;
+    AU_CB = want->callback; AU_UD = want->userdata; if (have) *have = *want;
+    return 1;
+}
+void SDL_PauseAudioDevice(SDL_AudioDeviceID dev, int on) { (void)dev; jbwg_au_pause(on); }
+void SDL_CloseAudioDevice(SDL_AudioDeviceID dev) { (void)dev; jbwg_au_pause(1); AU_CB = NULL; }
+WEXPORT("jbw_au_mix") void jbw_au_mix(float *out, int frames) { if (AU_CB) AU_CB(AU_UD, (Uint8 *)out, frames * 2 * (int)sizeof(float)); else memset(out, 0, sizeof(float) * 2 * frames); }
+struct SDL_mutex { int d; }; struct SDL_cond { int d; };
+static SDL_mutex MX1; static SDL_cond CD1;
+SDL_mutex *SDL_CreateMutex(void) { return &MX1; }
+int SDL_LockMutex(SDL_mutex *m) { (void)m; return 0; }
+int SDL_UnlockMutex(SDL_mutex *m) { (void)m; return 0; }
+SDL_cond *SDL_CreateCond(void) { return &CD1; }
+int SDL_CondSignal(SDL_cond *c) { (void)c; return 0; }
+int SDL_CondWait(SDL_cond *c, SDL_mutex *m) { (void)c; (void)m; return 0; }
+SDL_Thread *SDL_CreateThread(SDL_ThreadFunction fn, const char *n, void *d) { (void)fn; (void)n; (void)d; return NULL; }
 #endif

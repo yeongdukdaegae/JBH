@@ -141,7 +141,18 @@ void au_init(void) {
     if (!dev) { fprintf(stderr, "⚠ 소리를 낼 수 없습니다: %s\n", SDL_GetError()); return; }
     auOk = 1; SDL_PauseAudioDevice(dev, 0);
 }
+#ifdef JB_WASM   /* wasm 판: 스레드가 없어 JS 가 step 마다 jbw_au_pump 로 하나씩 풂 (decMain 의 한 바퀴) */
+static void startDecoder(void) {}
+__attribute__((export_name("jbw_au_pump"))) int jbw_au_pump(void) {
+    Buf *todo = NULL; double best = -1;
+    for (Buf *b = bufs; b; b = b->next) if (b->state == 0 && b->live >= 0 && b->lastUse > best) { todo = b; best = b->lastUse; }
+    if (!todo) return 0;
+    todo->state = 3; decodeOne(todo); if (todo->state == 1) trimLong(todo);
+    return 1;
+}
+#else
 static void startDecoder(void) { if (!decT) decT = SDL_CreateThread(decMain, "jb-decode", NULL); }
+#endif
 static Buf *bufOf(const char *path) {
     au_init();
     for (Buf *b = bufs; b; b = b->next) if (b->path == path || !strcmp(b->path, path)) { b->lastUse = perf_now(); return b; }

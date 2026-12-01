@@ -148,7 +148,7 @@ function makeGfx(io, memOf, cstr, alloc) {
   const cv = io.canvas || null, doc = typeof document !== 'undefined' ? document : null;
   let gl = null, prog, vb, ib, uRes, uMod, uUse, texs = [null], W = io.size?.[0] || 1280, H = io.size?.[1] || 720, CW = W, CH = H, opened = false, ex = null, offs = [];
   const BV = new Uint8Array(20 * 65536), BI = new Uint16Array(65536 * 3); let nv = 0, ni = 0, bTex = -1, bMod = '';
-  let gctx = null;
+  let gctx = null; const au = { ctx: null, node: null, buf: 0, n: 0, paused: false };
   const glyphCtx = () => { if (gctx) return gctx; const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(8, 8) : doc ? doc.createElement('canvas') : null; gctx = c && c.getContext('2d', { willReadFrequently: true }); return gctx; };
   function glInit() {
     gl = cv.getContext('webgl', { alpha: false, antialias: true, premultipliedAlpha: false, preserveDrawingBuffer: false });
@@ -225,6 +225,26 @@ function makeGfx(io, memOf, cstr, alloc) {
     msg(t, m) { const text = cstr(m); if (io.onMessage) io.onMessage(cstr(t), text); else if (typeof alert !== 'undefined') alert(text); },
     url(u) { const s = cstr(u); if (io.onUrl) io.onUrl(s); else if (typeof window !== 'undefined') try { window.open(s, '_blank', 'noopener'); } catch (e) {} },
     now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); },
+    // 소리: C 의 섞기 (audio.c 의 mix) 를 WebAudio 가 1024 프레임마다 부름 · 브라우저는 사용자가 누르기 전에는 소리를 막으므로 첫 입력에 resume
+    au_open(rate) {
+      const AC = typeof AudioContext !== 'undefined' ? AudioContext : typeof webkitAudioContext !== 'undefined' ? webkitAudioContext : null;
+      if (!AC) return 1;   // node 등: 소리 없이 (장치가 있는 것처럼)
+      try { au.ctx = new AC({ sampleRate: rate }); } catch (e) { try { au.ctx = new AC(); } catch (e2) { return 0; } }
+      au.node = au.ctx.createScriptProcessor(1024, 0, 2);
+      au.node.onaudioprocess = ev => {
+        const n = ev.outputBuffer.length, L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1);
+        if (!ex || au.paused) { L.fill(0); R.fill(0); return; }
+        if (!au.buf || au.n < n) { au.buf = alloc(n * 8); au.n = n; }
+        ex.jbw_au_mix(au.buf, n);
+        const f = new Float32Array(memOf().buffer, au.buf, n * 2);
+        for (let i = 0; i < n; i++) { L[i] = f[i * 2]; R[i] = f[i * 2 + 1]; }
+      };
+      au.node.connect(au.ctx.destination);
+      const wake = () => { if (au.ctx && au.ctx.state === 'suspended') au.ctx.resume(); };
+      if (doc) for (const t of ['keydown', 'mousedown', 'touchstart', 'pointerdown']) on(doc.defaultView, t, wake, true);
+      return 1;
+    },
+    au_pause(p) { au.paused = !!p; },
     glyph_m(cp, op) {   // 1000px 에서: 앞으로 · 잉크 x0 y0 x1 y1 (위쪽 +) · 잉크 있음
       const f = f32(), k = op >> 2, c = glyphCtx(), ch = String.fromCodePoint(cp);
       if (!c) { f.set([600, 50, 0, 550, 700, cp > 32 ? 1 : 0], k); return; }
@@ -247,8 +267,8 @@ function makeGfx(io, memOf, cstr, alloc) {
   };
   return {
     imports,
-    frame(e) { ex = e; if (opened) measure(); },
-    detach() { for (const f of offs) f(); offs = []; },
+    frame(e) { ex = e; if (opened) measure(); try { e.jbw_au_pump?.(); } catch (err) {} },
+    detach() { for (const f of offs) f(); offs = []; if (au.ctx) { try { au.node.disconnect(); au.ctx.close(); } catch (e) {} au.ctx = null; } },
   };
 }
 export class JbwThrow extends Error { constructor(kind) { super('jbw throw ' + kind); this.kind = kind; } }

@@ -83,4 +83,20 @@ void SDL_RenderPresent(SDL_Renderer *r);
 int SDL_RenderReadPixels(SDL_Renderer *r, const SDL_Rect *rect, Uint32 format, void *pixels, int pitch);
 int SDL_PollEvent(SDL_Event *e);
 int SDL_ShowSimpleMessageBox(Uint32 flags, const char *title, const char *msg, SDL_Window *w);
+/* 소리 (audio.c) — 장치는 JS 의 WebAudio · 섞기 (callback) 는 JS 가 jbw_au_mix 로 부름 · 잠금 · 신호는 스레드가 없어 아무것도 안 함 */
+typedef Uint32 SDL_AudioDeviceID; typedef Uint16 SDL_AudioFormat;
+typedef void (*SDL_AudioCallback)(void *userdata, Uint8 *stream, int len);
+typedef struct { int freq; SDL_AudioFormat format; Uint8 channels, silence; Uint16 samples, padding; Uint32 size; SDL_AudioCallback callback; void *userdata; } SDL_AudioSpec;
+#define AUDIO_F32SYS 0x8120
+#define SDL_zero(x) memset(&(x), 0, sizeof(x))
+typedef struct SDL_mutex SDL_mutex; typedef struct SDL_cond SDL_cond; typedef struct SDL_Thread SDL_Thread;
+typedef int (*SDL_ThreadFunction)(void *);
+int SDL_InitSubSystem(Uint32 flags);
+SDL_AudioDeviceID SDL_OpenAudioDevice(const char *device, int iscapture, const SDL_AudioSpec *want, SDL_AudioSpec *have, int allowed);
+void SDL_PauseAudioDevice(SDL_AudioDeviceID dev, int pause_on);
+void SDL_CloseAudioDevice(SDL_AudioDeviceID dev);
+SDL_mutex *SDL_CreateMutex(void); int SDL_LockMutex(SDL_mutex *m); int SDL_UnlockMutex(SDL_mutex *m);
+SDL_cond *SDL_CreateCond(void); int SDL_CondSignal(SDL_cond *c); int SDL_CondWait(SDL_cond *c, SDL_mutex *m);
+SDL_Thread *SDL_CreateThread(SDL_ThreadFunction fn, const char *name, void *data);
+#include <string.h>
 #endif
