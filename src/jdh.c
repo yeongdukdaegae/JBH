@@ -1289,6 +1289,7 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
     *objsrcO = objsrc; *objlibO = objlib; *nobjO = nobj;
     return genp;
 }
+static int codeUsesLocmitt(const char *pd);
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
     char *home = homeDir(), *sdk = sdkDir();
@@ -1304,9 +1305,15 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     for (int li = 0; li < nj; li++) { char *full = fmtdup("%s/%s", pd, jbx[li]); free(jbx[li]); jbx[li] = full; }
     { int ns; SrcLib *sl = srcLibs(pd, &ns, 1);   /* C · C++ · C# 하위 언어 → 구운 .jbx 도 같이 */
       for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
+    /* Locmitt 의 코드 교환 (WebRTC): 프로젝트가 Use Locmitt 을 쓰면 SDK 의 runtime/rtc (libdatachannel · libjuice · usrsctp · mbedTLS) 를 붙임 */
+    int useRtc = 0; char *rtcInc = fmtdup("%s/rtc/include", rt), *rtcLib = fmtdup("%s/rtc/lib", rt);
+    if (codeUsesLocmitt(pd)) {
+        char *probe = fmtdup("%s/libdatachannel.a", rtcLib); useRtc = isFile(probe); free(probe);
+        if (!useRtc) printf("  ⚠ WebRTC 라이브러리가 없어 (%s) 이 EXE 에서는 Locmitt 의 코드 교환 (lm.offer · answer · accept) 을 쓸 수 없습니다 — 일련번호 (lm.host · join) 는 됨\n", rtcLib);
+    }
     char *key = NULL;
-    if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) 가 같으면 */
-        key = fmtdup("jdh %s\nsdk %s\n%s\n", JDH_VERSION, sdk, console ? "console" : "window");
+    if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) · WebRTC 가 같으면 */
+        key = fmtdup("jdh %s\nsdk %s\n%s\nrtc %d\n", JDH_VERSION, sdk, console ? "console" : "window", useRtc);
         for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
         char *kp = fmtdup("%s.key", base); size_t kl = 0;
         unsigned char *kb = isFile(kp) && isFile(base) ? readAll(kp, &kl) : NULL;
@@ -1358,9 +1365,12 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     const char *cout = base ? base : out;   /* 실행기를 둘 곳 (base 면 나중에 다시 씀) */
     if (base) remove(base);
     printf("  실행기를 컴파일합니다 (처음에는 1분쯤 걸릴 수 있습니다)…\n");
-    int anyCpp = 0; for (int q = 0; q < nobj; q++) if (endsWith(objsrc[q], ".cpp")) anyCpp = 1;   /* C++ 가 있으면 libc++ 와 같이 링크 */
-    char *cmd = fmtdup("%s %s %s -O2 -s %s -w -I\"%s/vendor\" -I\"%s/include/SDL2\" -I\"%s\" -I\"%s\" -D_REENTRANT -DSDL_MAIN_HANDLED -o \"%s\"%s \"%s\"%s%s \"%s\" -lm -lpthread -lcomdlg32 -lsetupapi -lcfgmgr32 -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luuid -lshell32 -luser32 -ladvapi32 -lwinhttp -lws2_32 -lsecur32 -lcrypt32 -lncrypt",
-        zig, anyCpp ? "c++" : "cc", tg, console ? "-mconsole" : "-mwindows", rt, sdl, rtsrc, sdk, cout, srcs, genp, objs, rcarg, sdla);
+    int anyCpp = useRtc; for (int q = 0; q < nobj; q++) if (endsWith(objsrc[q], ".cpp")) anyCpp = 1;   /* C++ 가 있으면 libc++ 와 같이 링크 (libdatachannel 도 C++) */
+    char *rtcArg = useRtc ? fmtdup(" -DJB_RTC -I\"%s\"", rtcInc) : xdup("");
+    char *rtcLibs = useRtc ? fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\" -liphlpapi -lbcrypt", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib) : xdup("");
+    if (useRtc) printf("  WebRTC (Locmitt 의 코드 교환) 를 같이 붙입니다\n");
+    char *cmd = fmtdup("%s %s %s -O2 -s %s -w%s -I\"%s/vendor\" -I\"%s/include/SDL2\" -I\"%s\" -I\"%s\" -D_REENTRANT -DSDL_MAIN_HANDLED -o \"%s\"%s \"%s\"%s%s \"%s\"%s -lm -lpthread -lcomdlg32 -lsetupapi -lcfgmgr32 -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luuid -lshell32 -luser32 -ladvapi32 -lwinhttp -lws2_32 -lsecur32 -lcrypt32 -lncrypt",
+        zig, anyCpp ? "c++" : "cc", tg, console ? "-mconsole" : "-mwindows", rtcArg, rt, sdl, rtsrc, sdk, cout, srcs, genp, objs, rcarg, sdla, rtcLibs);
     if (run(cmd) || !isFile(cout)) die("실행 파일을 만들지 못했습니다 (위 메시지를 확인하세요)");
     if (base) { char *kp = fmtdup("%s.key", base); writeAll(kp, key, strlen(key)); free(kp); copyFile(base, out); }
     /* 3. 프로젝트 붙이기 */
@@ -2190,6 +2200,17 @@ static int codeConnects(const char *pd) {
     }
     return r;
 }
+/* 코드 (.jb · .jbl) 가 Use Locmitt 을 쓰는지 — EXE 는 그때만 WebRTC (libdatachannel) 를 붙임 · APK 는 INTERNET 권한 */
+static int codeUsesLocmitt(const char *pd) {
+    PList pl = { NULL, 0 }; projScan(pd, "", &pl); int r = 0;
+    for (int i = 0; i < pl.n && !r; i++) {
+        if (!endsWith(pl.path[i], ".jb") && !endsWith(pl.path[i], ".jbl")) continue;
+        char *fp = fmtdup("%s/%s", pd, pl.path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
+        for (char *q = t; !r && (q = strstr(q, "Use")); q += 3) { char *e = q + 3; if (*e != ' ' && *e != '\t') continue; while (*e == ' ' || *e == '\t') e++; if (!strncmp(e, "Locmitt", 7) && (e[7] == ' ' || e[7] == '\t')) r = 1; }
+        free(t);
+    }
+    return r;
+}
 #define AA(n_, id_, t_, s_, v_) (AxAttr){ n_, id_, 1, t_, s_, v_ }
 static Bb apkManifest(const char *pkg, uint32_t vcode, const char *vname, const char *label, int orient, int net) {
     static AxEl man, sdk, perm, app, act, filt, action, cat;
@@ -2445,7 +2466,7 @@ static int cmdBuildApk(const char *projArg, ApkOpt *o) {
         if (iconN < 8 || memcmp(icon, "\x89PNG", 4)) die("아이콘은 PNG 그림만 씁니다: %s", o->icon);
     }
     int nf, net, grant; Sb html = gameHtml(pd, o->lang, o->ram, &nf, &net, &grant);
-    if (!net && codeConnects(pd)) net = 1;   /* zer.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */
+    if (!net && (codeConnects(pd) || codeUsesLocmitt(pd))) net = 1;   /* zer.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */
     Bb man = apkManifest(pkg, (uint32_t)vc, vn, label, orient, net);
     size_t dn, an, in; unsigned char *dex = unb64(tdex, &dn), *arsc = unb64(tarsc, &an), *dicon = unb64(ticon, &in);
     ZEnt e[5] = { {"AndroidManifest.xml", man.b, man.n}, {"classes.dex", dex, dn}, {"resources.arsc", arsc, an},

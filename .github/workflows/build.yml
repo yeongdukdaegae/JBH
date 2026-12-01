@@ -55,6 +55,28 @@ jobs:
           if not exist dist\toolchain mkdir dist\toolchain
           xcopy /e /i /q /y zigpkg\ziglang dist\toolchain\zig >nul
           dist\toolchain\zig\zig.exe version
+      - name: zig 버전 (WebRTC 라이브러리 캐시의 열쇠)
+        id: zigv
+        shell: bash
+        run: echo "v=$(dist/toolchain/zig/zig.exe version)" >> "$GITHUB_OUTPUT"
+      - name: WebRTC 라이브러리 캐시
+        id: rtc
+        uses: actions/cache@v4
+        with:
+          path: runtime/rtc/out
+          key: rtc-${{ steps.zigv.outputs.v }}-${{ hashFiles('runtime/rtc/build.sh') }}
+      - name: WebRTC 라이브러리 (Locmitt 의 코드 교환 — libdatachannel · libjuice · usrsctp · mbedTLS 를 설치본과 같은 zig 로 · sdk\runtime\rtc)
+        if: steps.rtc.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -e
+          M=$(cygpath -u "$MINGW")
+          ZIG="$PWD/dist/toolchain/zig/zig.exe" AR="$M/bin/llvm-ar.exe" STRIP="$M/bin/llvm-strip.exe" OUT="$PWD/runtime/rtc/out" bash runtime/rtc/build.sh
+      - name: WebRTC 라이브러리를 설치본에
+        shell: bash
+        run: |
+          mkdir -p dist/sdk/runtime/rtc && cp -r runtime/rtc/out/include runtime/rtc/out/lib runtime/rtc/out/VERSION dist/sdk/runtime/rtc/
+          cat dist/sdk/runtime/rtc/VERSION; du -sh dist/sdk/runtime/rtc
       - name: 게임 엔진 (wasm) — HTML · APK 가 쓰는 C 엔진 (runtime/wasm/build.sh · zig + binaryen 의 wasm-opt · 설치본에도 wasm-opt 를 넣음)
         shell: bash
         run: |
@@ -413,7 +435,7 @@ jobs:
           cmd /c "dist\bin\jdh.exe run LmGuest < NUL > NUL 2>&1"   # 실행기를 먼저 만들어 둠 (방이 없어 오류로 끝남)
           $env:JDH_LOCMITT_PIN = '4095'
           $lh = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmHost < NUL' -RedirectStandardOutput lm-host.txt -RedirectStandardError lm-host-err.txt -PassThru -WindowStyle Hidden
-          $ser = $null; for ($w = 0; $w -lt 240 -and -not $ser; $w++) { Start-Sleep -Milliseconds 500; if (Test-Path lm-host.txt) { $l = Get-Content lm-host.txt -Encoding utf8 | Where-Object { "$_" -match '^host serial=([0-9-]+) ' } | Select-Object -First 1; if ($l -and $l -match 'serial=([0-9-]+)') { $ser = $Matches[1] } } }
+          $ser = $null; for ($w = 0; $w -lt 600 -and -not $ser; $w++) { Start-Sleep -Milliseconds 500; if (Test-Path lm-host.txt) { $l = Get-Content lm-host.txt -Encoding utf8 | Where-Object { "$_" -match '^host serial=([0-9-]+) ' } | Select-Object -First 1; if ($l -and $l -match 'serial=([0-9-]+)') { $ser = $Matches[1] } } }
           Write-Host "locmitt serial: $ser"
           if (-not $ser) { Write-Host '✖ Locmitt 방장이 일련번호를 찍지 않았습니다'; Get-Content lm-host.txt, lm-host-err.txt -Encoding utf8; $bad++ }
           else {
@@ -428,6 +450,20 @@ jobs:
             foreach ($e in @('guest me=3 on=1 count=3', 'guest got msg from=1 v="hi 3"', 'guest got msg from=1 v=["echo",[1,"two",3.5]]', 'guest got end from=0 v=0')) { if ($g2 -notcontains $e) { Write-Host "✖ 없음 (Locmitt 참가자 2): $e"; $bad++ } }
           }
           Remove-Item Env:JDH_LOCMITT_PIN
+          # Locmitt 코드 교환 (WebRTC · libdatachannel): EXE 방장 lm.offer → EXE 참가자 lm.answer → lm.accept — 코드는 시험용 상자 (tests/locmitt_box.js) 로 주고받음
+          foreach ($n in @('LmCodeH', 'LmCodeG')) { dist\bin\jdh.exe new project $n > $null; Set-Content "$n\project.jbs" "jbs 1`nname = LmCode`nmain = main.jb`n" -Encoding utf8 }
+          Copy-Item tests\fixtures\lm-code-host-main.jb LmCodeH\main.jb -Force; Copy-Item tests\fixtures\lm-code-guest-main.jb LmCodeG\main.jb -Force
+          $bx = Start-Process node -ArgumentList 'tests\locmitt_box.js', '7099' -PassThru -WindowStyle Hidden; Start-Sleep -Milliseconds 800
+          # 둘 다 처음에는 실행기를 컴파일함 (WebRTC 를 붙임 · 1 ~ 2분) — 참가자는 코드가 올 때까지 상자를 봄
+          $ch = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmCodeH < NUL' -RedirectStandardOutput lm-codeh.txt -RedirectStandardError lm-codeh-err.txt -PassThru -WindowStyle Hidden
+          $cgp = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmCodeG < NUL' -RedirectStandardOutput lm-codeg.txt -RedirectStandardError lm-codeg-err.txt -PassThru -WindowStyle Hidden
+          if (-not $cgp.WaitForExit(400000)) { & taskkill /PID $cgp.Id /T /F > $null 2>&1; Write-Host '✖ Locmitt 코드 교환 참가자가 끝나지 않았습니다'; $bad++ }
+          if (-not $ch.WaitForExit(60000)) { & taskkill /PID $ch.Id /T /F > $null 2>&1; Write-Host '✖ Locmitt 코드 교환 방장이 끝나지 않았습니다'; $bad++ }
+          Stop-Process -Id $bx.Id -Force -ErrorAction SilentlyContinue
+          $cho = Get-Content lm-codeh.txt -Encoding utf8; $cg = Get-Content lm-codeg.txt -Encoding utf8; $cho; Get-Content lm-codeh-err.txt -Encoding utf8; $cg; Get-Content lm-codeg-err.txt -Encoding utf8
+          foreach ($e in @('host got join from=2', 'host got msg from=2 v=["hello",7]', 'host count=2', 'host done')) { if ($cho -notcontains $e) { Write-Host "✖ 없음 (Locmitt 코드 교환 방장): $e"; $bad++ } }
+          foreach ($e in @('guest me=2 count=2', 'guest got msg from=1 v="pong"', 'guest got end')) { if ($cg -notcontains $e) { Write-Host "✖ 없음 (Locmitt 코드 교환 참가자): $e"; $bad++ } }
+          if (-not ($cho | Where-Object { "$_" -match '^host code len=\d+ head=LM isHost=1 serial=\[\]$' })) { Write-Host '✖ Locmitt 코드가 LM… 꼴이 아닙니다'; $bad++ }
           # 해상도 (dis.setResol · 0.9.1): 웹 시험과 같은 main.jb · 같은 줄
           dist\bin\jdh.exe new project ResolGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\resol-main.jb ResolGame\main.jb -Force

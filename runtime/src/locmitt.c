@@ -23,9 +23,16 @@
 #include <pthread.h>
 #include <time.h>
 #ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #else
 #include <unistd.h>
+#ifndef JB_WASM
+#include <ifaddrs.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#endif
 #endif
 int jdh_ws_open(const char *url); int jdh_ws_state(int id); int jdh_ws_send(int id, const void *data, int n, int text);
 int jdh_ws_peek(int id); int jdh_ws_recv(int id, void *buf, int n); void jdh_ws_close(int id);
@@ -54,12 +61,25 @@ static LG G[LM_MAXP + 8]; static int NG;
 static int MEM[LM_MAXP + 1]; static int NMEM;
 static LQ *Q; static int NQ;
 static int THR;
+#define LM_NOFF 16
+static int OFR[LM_NOFF];               /* 방장: 코드를 보낸 DataChannel (열리면 G 로 · 0 = 빈 칸) */
 
-/* ---- 연결 (지금은 WebSocket — 코드 교환은 같은 번호 자리에 DataChannel) ---- */
-static int lkSend(int l, const char *s) { return l ? jdh_ws_send(l, s, (int)strlen(s), 1) : 0; }
-static int lkState(int l) { return l ? jdh_ws_state(l) : 2; }
-static char *lkRecv(int l) { if (!l) return NULL; int n = jdh_ws_peek(l); if (n < 0) return NULL; char *b = malloc((size_t)n + 1); int got = jdh_ws_recv(l, b, n); b[got > 0 ? got : 0] = 0; return b; }
-static void lkClose(int l) { if (l) jdh_ws_close(l); }
+/* ---- WebRTC DataChannel (코드 교환) — wasm = 브라우저 RTCPeerConnection (jbw.mjs 의 jbwr) · EXE = libdatachannel (rtc.c) ----
+ *   new(먼저 = 1 · 답 = 0, STUN) → 번호 · remote(번호, SDP) · local(번호, 글자, n) = 내 SDP (후보를 다 모은 뒤 · 아직이면 -1 · 실패 -2)
+ *   state = 0 이어지는 중 · 1 열림 · 2 닫힘 · send · peek · recv · close 는 WebSocket 과 같은 뜻 */
+int lm_rtc_new(int offerer, const char *stun); int lm_rtc_remote(int id, const char *sdp); int lm_rtc_local(int id, char *out, int n);
+int lm_rtc_state(int id); int lm_rtc_send(int id, const char *s, int n); int lm_rtc_peek(int id); int lm_rtc_recv(int id, char *buf, int n); void lm_rtc_close(int id);
+#define LM_STUN "stun:stun.l.google.com:19302"   /* 공개 STUN — 바깥에서 보이는 내 주소만 알려 줌 (데이터는 지나가지 않음) */
+
+/* ---- 연결: 양수 = WebSocket (일련번호) · 음수 = DataChannel (코드 교환) ---- */
+static int lkSend(int l, const char *s) { return l > 0 ? jdh_ws_send(l, s, (int)strlen(s), 1) : l < 0 ? lm_rtc_send(-l, s, (int)strlen(s)) : 0; }
+static int lkState(int l) { return l > 0 ? jdh_ws_state(l) : l < 0 ? lm_rtc_state(-l) : 2; }
+static char *lkRecv(int l) {
+    if (!l) return NULL;
+    int n = l > 0 ? jdh_ws_peek(l) : lm_rtc_peek(-l); if (n < 0) return NULL;
+    char *b = malloc((size_t)n + 1); int got = l > 0 ? jdh_ws_recv(l, b, n) : lm_rtc_recv(-l, b, n); b[got > 0 ? got : 0] = 0; return b;
+}
+static void lkClose(int l) { if (l > 0) jdh_ws_close(l); else if (l < 0) lm_rtc_close(-l); }
 static int lmListen(int port) {
 #ifdef JB_WASM
     return jbwl_listen(port);
@@ -122,6 +142,11 @@ static void hostMsg(LG *g, const char *m) {
 }
 static void hostPump(void) {
     long long now = peer_ms();
+    for (int k = 0; k < LM_NOFF; k++) if (OFR[k] > 0) {   /* 코드 교환: 열린 DataChannel 은 참가자 연결로 (hello 를 기다림) */
+        int st = lm_rtc_state(OFR[k]);
+        if (st == 1 && NG < LM_MAXP + 8) { G[NG].id = 0; G[NG].link = -OFR[k]; G[NG].hello = 0; G[NG].t0 = now; NG++; OFR[k] = 0; }
+        else if (st >= 2 || st < 0) { lm_rtc_close(OFR[k]); OFR[k] = 0; }
+    }
     for (int w; SRV > 0 && (w = lmAccept(SRV)); ) { if (NG >= LM_MAXP + 8) { lkClose(w); continue; } G[NG].id = 0; G[NG].link = w; G[NG].hello = 0; G[NG].t0 = now; NG++; }
     for (int i = 0; i < NG; i++) {
         LG *g = &G[i];
@@ -183,7 +208,7 @@ static void startPump(void) {
 #endif
 }
 static void closeAll(void) {
-    if (ROLE == 1) { for (int k = 0; k < NG; k++) lkClose(G[k].link); NG = 0; if (SRV > 0) lmUnlisten(SRV); SRV = 0; }
+    if (ROLE == 1) { for (int k = 0; k < LM_NOFF; k++) if (OFR[k] > 0) { lm_rtc_close(OFR[k]); OFR[k] = 0; } for (int k = 0; k < NG; k++) lkClose(G[k].link); NG = 0; if (SRV > 0) lmUnlisten(SRV); SRV = 0; }
     if (ROLE == 2) { lkClose(LINK); LINK = 0; }
     ROLE = 0; ME = 0; NMEM = 0; SERIAL[0] = 0; GST = 0; HELLO = 0; DENY[0] = 0; qclear();
 }
@@ -219,6 +244,27 @@ static int serialRead(const char *s, unsigned *ip, int *port, unsigned *pin) {
     else { if (N >> 24) return 0; *ip = (10u << 24) | (unsigned)N; }
     return 1;
 }
+static unsigned ipParse0(const char *s);
+static int ipPrivate(unsigned a) { return (a >> 16) == 0xc0a8 || (a >> 20) == 0xac1 || (a >> 24) == 10; }
+#ifndef JB_WASM
+/* 이 PC 의 사설 IPv4 (같은 네트워크 · 공유기 · 와이파이) — 먼저 바깥 길로 고른 주소 (peer.c) · 사설이 아니면 기기의 주소들 중에서 (192.168 → 10 → 172.16) */
+static unsigned lanPrivate(char *ip, int n) {
+    peer_lan_addr(ip, n); unsigned a = ipParse0(ip); if (a && ipPrivate(a)) return a;
+    unsigned best = 0; int rank = 9;
+#define CONSIDER(x) do { unsigned v_ = (x); int r_ = (v_ >> 16) == 0xc0a8 ? 0 : (v_ >> 24) == 10 ? 1 : (v_ >> 20) == 0xac1 ? 2 : 9; if (r_ < rank) { rank = r_; best = v_; } } while (0)
+#ifdef _WIN32
+    char hn[256]; struct addrinfo hints, *res = NULL; memset(&hints, 0, sizeof hints); hints.ai_family = AF_INET;
+    if (gethostname(hn, sizeof hn) == 0 && getaddrinfo(hn, NULL, &hints, &res) == 0) { for (struct addrinfo *p = res; p; p = p->ai_next) CONSIDER(ntohl(((struct sockaddr_in *)p->ai_addr)->sin_addr.s_addr)); freeaddrinfo(res); }
+#else
+    struct ifaddrs *ifs = NULL;
+    if (getifaddrs(&ifs) == 0) { for (struct ifaddrs *p = ifs; p; p = p->ifa_next) if (p->ifa_addr && p->ifa_addr->sa_family == AF_INET) CONSIDER(ntohl(((struct sockaddr_in *)p->ifa_addr)->sin_addr.s_addr)); freeifaddrs(ifs); }
+#endif
+#undef CONSIDER
+    if (best) snprintf(ip, n, "%u.%u.%u.%u", best >> 24, (best >> 16) & 255, (best >> 8) & 255, best & 255);
+    return best;
+}
+#endif
+static unsigned ipParse0(const char *s) { unsigned a, b, c, d; if (sscanf(s, "%u.%u.%u.%u", &a, &b, &c, &d) != 4 || a > 255 || b > 255 || c > 255 || d > 255) return 0; return (a << 24) | (b << 16) | (c << 8) | d; }
 static unsigned ipParse(const char *s) { unsigned a, b, c, d; if (sscanf(s, "%u.%u.%u.%u", &a, &b, &c, &d) != 4 || a > 255 || b > 255 || c > 255 || d > 255) return 0; return (a << 24) | (b << 16) | (c << 8) | d; }
 static void gameHash(void) {   /* 같은 게임인지 — 프로젝트 이름의 FNV-1a */
     uint32_t h = 2166136261u; for (const char *p = P.name ? P.name : ""; *p; p++) { h ^= (unsigned char)*p; h *= 16777619u; }
@@ -235,6 +281,98 @@ static unsigned rnd12(void) {
 /* ---- 명령 ---- */
 #define LRT(n, ...) do { pthread_mutex_unlock(&LMU); RT(n, __VA_ARGS__); } while (0)
 static int sleepT(Env *env, Node *c) { extern int rt_peer_sleep(double ms, Env *env, Node *c); pthread_mutex_unlock(&LMU); int r = rt_peer_sleep(8, env, c); pthread_mutex_lock(&LMU); return r; }
+/* ---- 코드: 내 SDP 의 꼭 필요한 것만 (ICE 이름 · 비밀번호 · DTLS 지문 · 후보) 묶어 base64url — 받는 쪽이 같은 꼴의 SDP 로 다시 만듦 (EXE · 브라우저 같은 C 코드)
+ *   "LM" + base64url( 종류 (1 먼저 · 2 답) · 자리 · 게임 4 · PIN 2 · ufrag (길이 · 글자) · pwd · 지문 32 · 후보 수 · (종류 · 주소 4/16 · 포트 2)… )
+ *   후보 종류: 아래 2비트 = host · srflx (STUN 이 알려 준 바깥 주소) · 다음 2비트 = IPv4 · IPv6 · mDNS (브라우저가 숨긴 이름 xxxxxxxx-….local) */
+static const char B64U[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+static char *b64u(const unsigned char *b, int n) {
+    char *o = malloc((size_t)n * 4 / 3 + 8), *w = o;
+    for (int i = 0; i < n; i += 3) {
+        unsigned v = (unsigned)b[i] << 16 | (i + 1 < n ? (unsigned)b[i + 1] << 8 : 0) | (i + 2 < n ? b[i + 2] : 0);
+        *w++ = B64U[v >> 18 & 63]; *w++ = B64U[v >> 12 & 63]; if (i + 1 < n) *w++ = B64U[v >> 6 & 63]; if (i + 2 < n) *w++ = B64U[v & 63];
+    }
+    *w = 0; return o;
+}
+static int unb64u(const char *s, unsigned char *out, int cap) {
+    unsigned v = 0; int bits = 0, n = 0;
+    for (; *s; s++) {
+        const char *q = strchr(B64U, *s); if (*s == '=' || *s == ' ' || *s == '\n' || *s == '\r' || *s == '\t') continue; if (!q) return -1;
+        v = v << 6 | (unsigned)(q - B64U); bits += 6; if (bits >= 8) { bits -= 8; if (n >= cap) return -1; out[n++] = (unsigned char)(v >> bits); }
+    }
+    return n;
+}
+static int hexv(int c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+static const char *sdpAttr(const char *sdp, const char *key, int *len) {   /* "a=key:" 의 값 (줄 끝까지) */
+    size_t kl = strlen(key);
+    for (const char *p = sdp; p && *p; ) {
+        if (!strncmp(p, "a=", 2) && !strncmp(p + 2, key, kl) && p[2 + kl] == ':') { const char *v = p + 3 + kl; *len = (int)strcspn(v, "\r\n"); return v; }
+        p = strchr(p, '\n'); if (p) p++;
+    }
+    return NULL;
+}
+static char *sdpPack(const char *sdp, int kind, int slot) {
+    unsigned char b[512]; int n = 0, L;
+    b[n++] = (unsigned char)kind; b[n++] = (unsigned char)slot;
+    uint32_t g = (uint32_t)strtoul(GAME, NULL, 16); b[n++] = g >> 24; b[n++] = g >> 16; b[n++] = g >> 8; b[n++] = g; b[n++] = PIN >> 8; b[n++] = PIN & 255;
+    const char *u = sdpAttr(sdp, "ice-ufrag", &L); if (!u || L < 1 || L > 255) return NULL; b[n++] = (unsigned char)L; memcpy(b + n, u, L); n += L;
+    const char *pw = sdpAttr(sdp, "ice-pwd", &L); if (!pw || L < 1 || L > 255) return NULL; b[n++] = (unsigned char)L; memcpy(b + n, pw, L); n += L;
+    const char *fp = sdpAttr(sdp, "fingerprint", &L); if (!fp || strncmp(fp, "sha-256 ", 8)) return NULL;
+    { const char *h = fp + 8; for (int i = 0; i < 32; i++) { int a = hexv(h[0]), c = a >= 0 ? hexv(h[1]) : -1; if (a < 0 || c < 0) return NULL; b[n++] = (unsigned char)(a << 4 | c); h += 2; if (*h == ':') h++; } }
+    int ci = n++, nc = 0;
+    for (const char *p = sdp; p && *p && nc < 8; ) {   /* a=candidate:기초 1 udp 우선 주소 포트 typ 종류 … (부품 1 · udp · host / srflx 만) */
+        if (!strncmp(p, "a=candidate:", 12)) {
+            char fd[64], tr[16], ad[80], ty[16]; unsigned comp, prio, port;
+            if (sscanf(p + 12, "%63s %u %15s %u %79s %u typ %15s", fd, &comp, tr, &prio, ad, &port, ty) == 7 && comp == 1 && (!strcmp(tr, "udp") || !strcmp(tr, "UDP")) && port < 65536) {
+                int t = !strcmp(ty, "host") ? 0 : !strcmp(ty, "srflx") ? 1 : -1; unsigned char ab[16]; int at = -1;
+                unsigned a1, a2, a3, a4;
+                if (t >= 0 && sscanf(ad, "%u.%u.%u.%u", &a1, &a2, &a3, &a4) == 4 && !strchr(ad, ':') && strlen(ad) <= 15) { at = 0; ab[0] = a1; ab[1] = a2; ab[2] = a3; ab[3] = a4; }
+                else if (t >= 0 && strlen(ad) == 42 && !strcmp(ad + 36, ".local")) {   /* mDNS: 8-4-4-4-12 hex */
+                    int k = 0, ok = 1; for (int i = 0; i < 36 && ok; i++) { if (i == 8 || i == 13 || i == 18 || i == 23) { ok = ad[i] == '-'; continue; } int h1 = hexv(ad[i]), h2 = hexv(ad[i + 1]); if (h1 < 0 || h2 < 0) ok = 0; else { ab[k++] = (unsigned char)(h1 << 4 | h2); i++; } }
+                    if (ok && k == 16) at = 2;
+                }
+                if (at >= 0 && n + 19 < (int)sizeof b) { b[n++] = (unsigned char)(t | at << 2); memcpy(b + n, ab, at ? 16 : 4); n += at ? 16 : 4; b[n++] = port >> 8; b[n++] = port & 255; nc++; }
+            }
+        }
+        p = strchr(p, '\n'); if (p) p++;
+    }
+    b[ci] = (unsigned char)nc;
+    char *e = b64u(b, n), *o = fmtS("LM%s", e); free(e); return o;
+}
+static char *sdpUnpack(const char *code, int *kind, int *slot, uint32_t *game, unsigned *pin) {
+    while (*code == ' ' || *code == '\n' || *code == '\r' || *code == '\t') code++;
+    if (code[0] != 'L' || code[1] != 'M') return NULL;
+    unsigned char b[512]; int n = unb64u(code + 2, b, sizeof b), i = 0; if (n < 8 + 2 + 32 + 1) return NULL;
+    *kind = b[i++]; *slot = b[i++]; *game = (uint32_t)b[i] << 24 | (uint32_t)b[i + 1] << 16 | (uint32_t)b[i + 2] << 8 | b[i + 3]; i += 4; *pin = (unsigned)b[i] << 8 | b[i + 1]; i += 2;
+    char uf[256], pw[256], fp[100]; int L = b[i++]; if (i + L > n) return NULL; memcpy(uf, b + i, L); uf[L] = 0; i += L;
+    L = b[i++]; if (i + L > n) return NULL; memcpy(pw, b + i, L); pw[L] = 0; i += L;
+    if (i + 33 > n) return NULL; { char *w = fp; for (int k = 0; k < 32; k++) w += sprintf(w, "%s%02X", k ? ":" : "", b[i + k]); } i += 32;
+    int nc = b[i++];
+    char *sdp = fmtS("v=0\r\no=- %u 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=msid-semantic: WMS\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\n"
+        "a=ice-ufrag:%s\r\na=ice-pwd:%s\r\na=ice-options:trickle\r\na=fingerprint:sha-256 %s\r\na=setup:%s\r\na=mid:0\r\na=sctp-port:5000\r\na=max-message-size:262144\r\n",
+        (unsigned)(peer_ms() & 0x7fffffff), uf, pw, fp, *kind == 1 ? "actpass" : "active");
+    for (int k = 0; k < nc; k++) {
+        if (i + 1 > n) { free(sdp); return NULL; }
+        int f = b[i++], t = f & 3, at = f >> 2 & 3, al = at ? 16 : 4; if (i + al + 2 > n) { free(sdp); return NULL; }
+        char ad[64];
+        if (at == 0) snprintf(ad, sizeof ad, "%u.%u.%u.%u", b[i], b[i + 1], b[i + 2], b[i + 3]);
+        else if (at == 2) { char *w = ad; for (int q = 0; q < 16; q++) { if (q == 4 || q == 6 || q == 8 || q == 10) *w++ = '-'; w += sprintf(w, "%02x", b[i + q]); } strcpy(w, ".local"); }
+        else { char *w = ad; for (int q = 0; q < 16; q += 2) w += sprintf(w, "%s%x", q ? ":" : "", b[i + q] << 8 | b[i + q + 1]); }
+        i += al; unsigned port = (unsigned)b[i] << 8 | b[i + 1]; i += 2;
+        char *c2 = fmtS("%sa=candidate:%d 1 udp %u %s %u typ %s%s\r\n", sdp, k + 1, t ? 1686052607u : 2122260223u, ad, port, t ? "srflx raddr 0.0.0.0 rport 0" : "host", ""); free(sdp); sdp = c2;
+    }
+    char *c3 = fmtS("%sa=end-of-candidates\r\n", sdp); free(sdp); return c3;
+}
+/* 내 SDP 가 다 모이기를 기다림 (후보 모으기 · 3초 넘으면 모인 만큼) — 잠금을 풀고 기다림 */
+static char *rtcLocal(int id, Env *env, Node *c, int *st) {
+    double t0 = perf_now(); char buf[8192];
+    for (;;) {
+        int r = lm_rtc_local(id, buf, sizeof buf);
+        if (r > 0) { buf[r < (int)sizeof buf ? r : (int)sizeof buf - 1] = 0; return strdup(buf); }
+        if (r == -2 || perf_now() - t0 > 6000) return NULL;
+        int k = sleepT(env, c); if (k != S_OK) { *st = k; return NULL; }
+    }
+}
+
 int lm_stmt(Node *c, Env *env, int *st) {
     const char *n = c->name; *st = S_OK;
     /* 값은 잠그기 전에 셈 (셈 오류가 잠근 채로 나가지 않게) */
@@ -248,18 +386,23 @@ int lm_stmt(Node *c, Env *env, int *st) {
         if (ROLE) LRT(c, "이미 방에 있습니다 — 먼저 lm.leave(); 로 나가십시오");
         int mx = (int)d0;
         if (mx < 2 || mx > LM_MAXP) LRT(c->args.v[0], "최대 인원은 2 ~ %d 명입니다 (방장 포함 · 받은 값: %d)", LM_MAXP, mx);
+        int s = 0, port = 0;   /* 먼저 엶 (Windows 는 소켓을 쓰기 전에 WSAStartup — net.c 가 함) */
+        for (int p = LM_PORT; p < LM_PORT + 10 && s <= 0; p++) { s = lmListen(p); port = p; }
+        if (s <= 0) {
+#ifdef JB_WASM
+            if (!getenv("JDH_LOCMITT_LOOPBACK")) LRT(c, "HTML (브라우저) 게임은 일련번호 방장이 될 수 없습니다 (브라우저는 포트를 열 수 없음) — lm.offer() as (\"코드\") 로 코드를 만들어 참가자에게 보내십시오 (EXE · APK 는 lm.host)");
+#endif
+            LRT(c, "방을 열지 못했습니다 (포트 %d ~ %d 을(를) 모두 쓰는 중이거나 막힘)", LM_PORT, LM_PORT + 9);
+        }
         char ip[64] = ""; unsigned a = 0;
         { const char *lb = getenv("JDH_LOCMITT_LOOPBACK"); if (lb && *lb == '1') a = 0x7f000001u; }   /* 시험: 이 PC 안에서만 */
 #ifdef JB_WASM
-        if (!a) { if (jbwl_lan(ip, sizeof ip) > 0) a = ipParse(ip); else LRT(c, "HTML (브라우저) 게임은 일련번호 방장이 될 수 없습니다 (브라우저는 포트를 열 수 없음) — lm.offer() as (\"코드\") 로 코드를 만들어 참가자에게 보내십시오 (EXE · APK 는 lm.host)"); }
+        if (!a && jbwl_lan(ip, sizeof ip) > 0) a = ipParse(ip);
 #else
-        if (!a) { peer_lan_addr(ip, sizeof ip); a = ipParse(ip); }
+        if (!a) a = lanPrivate(ip, sizeof ip);
 #endif
         char sb[40];
-        if (!a || !serialMake(a, LM_PORT, 0, sb, sizeof sb)) LRT(c, "같은 네트워크 (공유기 · 와이파이) 주소가 없습니다 (받은 주소: %s) — 와이파이 · 랜에 연결한 뒤 다시 하십시오", ip[0] ? ip : "없음");
-        int s = 0, port = 0;
-        for (int p = LM_PORT; p < LM_PORT + 10 && s <= 0; p++) { s = lmListen(p); port = p; }
-        if (s <= 0) LRT(c, "방을 열지 못했습니다 (포트 %d ~ %d 을(를) 모두 쓰는 중이거나 막힘)", LM_PORT, LM_PORT + 9);
+        if (!a || !serialMake(a, LM_PORT, 0, sb, sizeof sb)) { lmUnlisten(s); LRT(c, "같은 네트워크 (공유기 · 와이파이) 주소가 없습니다 (받은 주소: %s) — 와이파이 · 랜에 연결한 뒤 다시 하십시오", ip[0] ? ip : "없음"); }
         { const char *fp = getenv("JDH_LOCMITT_PIN"); PIN = fp && *fp ? (unsigned)atoi(fp) & 4095 : rnd12(); }   /* 시험: 늘 같은 일련번호 */
         serialMake(a, port, PIN, SERIAL, sizeof SERIAL);
         gameHash(); SRV = s; PORT = port; MAXP = mx; NEXTID = 1; ME = 1; NMEM = 0; memAdd(1); NG = 0; qclear(); ROLE = 1;
@@ -319,7 +462,52 @@ int lm_stmt(Node *c, Env *env, int *st) {
         for (int k = 0; k < NG; k++) if (G[k].hello == 1 && G[k].id == id) { lkClose(G[k].link); }
         pumpL(); pthread_mutex_unlock(&LMU); return 1;
     }
-    if (!strcmp(n, "offer") || !strcmp(n, "answer") || !strcmp(n, "accept")) LRT(c, "lm.%s (코드 교환) 은 아직 만드는 중입니다", n);
+    if (!strcmp(n, "offer")) {   /* lm.offer() as ("코드"); — 방장: 참가자 한 명에게 보낼 코드 (방이 없으면 코드 교환 방을 엶 · 일련번호 방에도 더할 수 있음) */
+        rt_need_async(c);
+        if (ROLE == 2) LRT(c, "참가자는 코드를 만들 수 없습니다 — 코드는 방장이 lm.offer 로 만들고, 참가자는 lm.answer 로 답합니다");
+        if (!ROLE) {
+            gameHash(); { const char *fp = getenv("JDH_LOCMITT_PIN"); PIN = fp && *fp ? (unsigned)atoi(fp) & 4095 : rnd12(); }
+            SRV = 0; SERIAL[0] = 0; MAXP = LM_MAXP; NEXTID = 1; ME = 1; NMEM = 0; memAdd(1); NG = 0; qclear(); ROLE = 1; startPump();
+        }
+        int slot = -1; for (int k = 0; k < LM_NOFF && slot < 0; k++) if (!OFR[k]) slot = k;
+        if (slot < 0) { slot = 0; lm_rtc_close(OFR[0]); OFR[0] = 0; }   /* 16개가 다 기다리는 중이면 가장 앞의 것을 버림 */
+        int id = lm_rtc_new(1, LM_STUN);
+        if (id <= 0) { if (!SRV && !NG) closeAll(); LRT(c, "이 판에서는 코드 교환 (WebRTC) 을 쓸 수 없습니다"); }
+        OFR[slot] = id;
+        char *sdp = rtcLocal(id, env, c, st); if (*st != S_OK) { pthread_mutex_unlock(&LMU); return 1; }
+        char *code = sdp ? sdpPack(sdp, 1, slot) : NULL; free(sdp);
+        if (!code) { lm_rtc_close(id); OFR[slot] = 0; LRT(c, "코드를 만들지 못했습니다 (WebRTC 가 연결 정보를 내지 않음)"); }
+        pthread_mutex_unlock(&LMU);
+        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(code); return 1;
+    }
+    if (!strcmp(n, "answer")) {   /* lm.answer("코드") as ("답 코드"); — 참가자: 방장의 코드로 답 코드를 만듦 (방장이 lm.accept 하면 이어짐 · lm.on · receive 로 확인) */
+        rt_need_async(c);
+        if (ROLE) LRT(c, "이미 방에 있습니다 — 먼저 lm.leave(); 로 나가십시오");
+        int kind, slot; uint32_t g; unsigned pin; char *sdp = sdpUnpack(s0, &kind, &slot, &g, &pin); free(s0);
+        if (!sdp) LRT(c->args.v[0], "Locmitt 코드가 아닙니다 — 방장이 lm.offer 로 만든 코드 (LM… ) 를 그대로 넣으십시오");
+        if (kind != 1) { free(sdp); LRT(c->args.v[0], "방장이 만든 코드가 아닙니다 (답 코드는 방장이 lm.accept 에 넣습니다)"); }
+        gameHash(); if (g != (uint32_t)strtoul(GAME, NULL, 16)) { free(sdp); LRT(c->args.v[0], "다른 게임의 코드입니다 — 같은 게임끼리만 들어갈 수 있습니다"); }
+        int id = lm_rtc_new(0, LM_STUN);
+        if (id <= 0) { free(sdp); LRT(c, "이 판에서는 코드 교환 (WebRTC) 을 쓸 수 없습니다"); }
+        if (!lm_rtc_remote(id, sdp)) { free(sdp); lm_rtc_close(id); LRT(c->args.v[0], "코드를 읽지 못했습니다 (WebRTC 가 받지 않음)"); }
+        free(sdp);
+        PIN = pin; SERIAL[0] = 0; LINK = -id; GST = 0; HELLO = 0; DENY[0] = 0; ME = 0; NMEM = 0; qclear(); ROLE = 2; startPump();
+        char *mine = rtcLocal(id, env, c, st); if (*st != S_OK) { closeAll(); pthread_mutex_unlock(&LMU); return 1; }
+        char *code = mine ? sdpPack(mine, 2, slot) : NULL; free(mine);
+        if (!code) { closeAll(); LRT(c, "답 코드를 만들지 못했습니다 (WebRTC 가 연결 정보를 내지 않음)"); }
+        pthread_mutex_unlock(&LMU);
+        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(code); return 1;
+    }
+    if (!strcmp(n, "accept")) {   /* lm.accept("답 코드"); — 방장: 이어짐 (열리면 receive 에 "join") */
+        if (ROLE != 1) LRT(c, "lm.accept 는 lm.offer 로 코드를 만든 방장이 씁니다");
+        int kind, slot; uint32_t g; unsigned pin; char *sdp = sdpUnpack(s0, &kind, &slot, &g, &pin); free(s0);
+        if (!sdp) LRT(c->args.v[0], "Locmitt 답 코드가 아닙니다 — 참가자가 lm.answer 로 만든 코드 (LM… ) 를 그대로 넣으십시오");
+        if (kind != 2) { free(sdp); LRT(c->args.v[0], "답 코드가 아닙니다 (이것은 방장의 코드 — 참가자가 lm.answer 에 넣습니다)"); }
+        if (g != (uint32_t)strtoul(GAME, NULL, 16)) { free(sdp); LRT(c->args.v[0], "다른 게임의 답 코드입니다"); }
+        if (slot < 0 || slot >= LM_NOFF || !OFR[slot]) { free(sdp); LRT(c->args.v[0], "이 답 코드에 맞는 코드가 없습니다 (이미 썼거나 · 방을 다시 열었거나 · 코드를 16개 넘게 만듦)"); }
+        if (!lm_rtc_remote(OFR[slot], sdp)) { free(sdp); LRT(c->args.v[0], "답 코드를 읽지 못했습니다 (WebRTC 가 받지 않음)"); }
+        free(sdp); pthread_mutex_unlock(&LMU); return 1;
+    }
     free(s0); free(jv); pthread_mutex_unlock(&LMU); return 0;
 }
 /* 식: lm.on · isHost · me · count · msgs · serial · peers (key 0 ~ 6) */
@@ -339,3 +527,22 @@ Value lm_value(int k) {
     }
     pthread_mutex_unlock(&LMU); return r;
 }
+#ifdef JB_WASM
+/* 브라우저의 RTCPeerConnection (jbw.mjs 의 jbwr) */
+__attribute__((import_module("jbwr"), import_name("new"))) int jbwr_new(int offerer, const char *stun);
+__attribute__((import_module("jbwr"), import_name("remote"))) int jbwr_remote(int id, const char *sdp);
+__attribute__((import_module("jbwr"), import_name("local"))) int jbwr_local(int id, char *out, int n);
+__attribute__((import_module("jbwr"), import_name("state"))) int jbwr_state(int id);
+__attribute__((import_module("jbwr"), import_name("send"))) int jbwr_send(int id, const char *s, int n);
+__attribute__((import_module("jbwr"), import_name("peek"))) int jbwr_peek(int id);
+__attribute__((import_module("jbwr"), import_name("recv"))) int jbwr_recv(int id, char *buf, int n);
+__attribute__((import_module("jbwr"), import_name("close"))) void jbwr_close(int id);
+int lm_rtc_new(int offerer, const char *stun) { return jbwr_new(offerer, stun); }
+int lm_rtc_remote(int id, const char *sdp) { return jbwr_remote(id, sdp); }
+int lm_rtc_local(int id, char *out, int n) { return jbwr_local(id, out, n); }
+int lm_rtc_state(int id) { return jbwr_state(id); }
+int lm_rtc_send(int id, const char *s, int n) { return jbwr_send(id, s, n); }
+int lm_rtc_peek(int id) { return jbwr_peek(id); }
+int lm_rtc_recv(int id, char *buf, int n) { return jbwr_recv(id, buf, n); }
+void lm_rtc_close(int id) { jbwr_close(id); }
+#endif

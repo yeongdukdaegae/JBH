@@ -61,7 +61,7 @@ export async function load(bytes, io = {}) {
       catch (e) { if (e instanceof JbwThrow && e.kind === 2) { ex.__stack_pointer.value = save; ex.jbw_try_reset(); return 0; } throw e; }
     },
   };
-  const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, jbw, jbwg: G.imports, jbwn: N.imports, jbwl: N.lm });
+  const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, jbw, jbwg: G.imports, jbwn: N.imports, jbwl: N.lm, jbwr: N.rtc });
   ex = instance.exports; mem = ex.memory; sp0 = ex.__stack_pointer.value;
   ex._initialize?.();
   ABUF.size = ex.jbw_co_abuf_size();
@@ -335,7 +335,38 @@ function makeNet(memOf, cstr, now) {
     close(s) { const B = globalThis.JBLocmitt; try { B?.unlisten(s); } catch (e) {} lsrv.delete(s); if (!lsrv.size && ltimer) { clearInterval(ltimer); ltimer = null; } },
     lan(p, n) { const B = globalThis.JBLocmitt; if (!B) return 0; let a = ''; try { a = String(B.lan() || ''); } catch (e) {} const b = te.encode(a); if (!b.length || b.length >= n) return 0; u8().set(b, p); u8()[p + b.length] = 0; return b.length; },
   };
-  return { imports, lm, closeAll() { for (const k of [...lsrv.keys()]) lm.close(k); for (const c of ws.values()) try { c.s.close(); } catch (e) {} ws.clear(); for (const r of http.values()) try { r.ctl?.abort(); } catch (e) {} http.clear(); } };
+  // WebRTC DataChannel (locmitt.c 의 jbwr · Locmitt 코드 교환) — 후보를 다 모은 SDP 를 한 번에 (코드 하나로 주고받음)
+  const rtcs = new Map();
+  const rtc = {
+    new(offerer, stunp) {
+      const PC = globalThis.RTCPeerConnection; if (!PC) return 0;
+      const id = nid++, r = { pc: null, dc: null, q: [], st: 0, local: null, failed: false };
+      try { r.pc = new PC({ iceServers: [{ urls: cstr(stunp) }] }); } catch (e) { return 0; }
+      const hook = dc => { r.dc = dc; dc.binaryType = 'arraybuffer'; dc.onopen = () => { r.st = 1; }; dc.onclose = () => { r.st = 2; }; dc.onerror = () => { r.st = 2; };
+        dc.onmessage = e => { const b = typeof e.data === 'string' ? te.encode(e.data) : new Uint8Array(e.data); let tot = 0; for (const x of r.q) tot += x.length; if (tot + b.length <= 16 * 1024 * 1024) r.q.push(b); }; };
+      r.pc.onconnectionstatechange = () => { const s = r.pc.connectionState; if (s === 'failed' || s === 'closed') r.st = 2; };
+      const done = () => { if (r.local == null && r.pc.localDescription) r.local = r.pc.localDescription.sdp; };
+      r.pc.onicegatheringstatechange = () => { if (r.pc.iceGatheringState === 'complete') done(); };
+      r.pc.onicecandidate = e => { if (!e.candidate) done(); };
+      r.gather = () => setTimeout(done, 3000);   // 3초 넘게 걸리면 모인 만큼
+      if (offerer) { hook(r.pc.createDataChannel('lm', { ordered: true })); r.pc.createOffer().then(o => r.pc.setLocalDescription(o)).then(r.gather).catch(() => { r.failed = true; }); }
+      else r.pc.ondatachannel = e => hook(e.channel);
+      rtcs.set(id, r); return id;
+    },
+    remote(id, sp) {
+      const r = rtcs.get(id); if (!r) return 0; const sdp = cstr(sp);
+      if (r.pc.signalingState === 'have-local-offer') r.pc.setRemoteDescription({ type: 'answer', sdp }).catch(() => { r.st = 2; });
+      else r.pc.setRemoteDescription({ type: 'offer', sdp }).then(() => r.pc.createAnswer()).then(a => r.pc.setLocalDescription(a)).then(r.gather).catch(() => { r.failed = true; });
+      return 1;
+    },
+    local(id, p, n) { const r = rtcs.get(id); if (!r) return -2; if (r.failed) return -2; if (r.local == null) return -1; const b = te.encode(r.local); if (b.length >= n) return -2; u8().set(b, p); u8()[p + b.length] = 0; return b.length; },
+    state(id) { const r = rtcs.get(id); return r ? r.st : 2; },
+    send(id, p, n) { const r = rtcs.get(id); if (!r || r.st !== 1 || !r.dc) return 0; try { r.dc.send(td.decode(u8().slice(p, p + n))); return 1; } catch (e) { return 0; } },
+    peek(id) { const r = rtcs.get(id); return r && r.q.length ? r.q[0].length : -1; },
+    recv(id, p, n) { const r = rtcs.get(id); if (!r || !r.q.length) return -1; const b = r.q.shift(), k = Math.min(n, b.length); u8().set(b.subarray(0, k), p); return k; },
+    close(id) { const r = rtcs.get(id); if (!r) return; try { r.dc?.close(); r.pc.close(); } catch (e) {} rtcs.delete(id); },
+  };
+  return { imports, lm, rtc, closeAll() { for (const k of [...rtcs.keys()]) rtc.close(k); for (const k of [...lsrv.keys()]) lm.close(k); for (const c of ws.values()) try { c.s.close(); } catch (e) {} ws.clear(); for (const r of http.values()) try { r.ctl?.abort(); } catch (e) {} http.clear(); } };
 }
 export class JbwThrow extends Error { constructor(kind) { super('jbw throw ' + kind); this.kind = kind; } }
 export class JbwExit extends Error { constructor(code) { super('exit ' + code); this.code = code; } }
