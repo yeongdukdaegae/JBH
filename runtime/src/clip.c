@@ -3,10 +3,11 @@
  *   wasm (HTML · APK): jbw.mjs 의 clip_* — APK 는 실행기 (Java) 의 JBClip (ClipboardManager) · 브라우저는 navigator.clipboard
  *     (읽기는 브라우저가 허락을 물음 · 기다림 10초 · 못 읽으면 "") · 쓰기가 막히면 execCommand("copy")
  *   그 밖의 판 (리눅스 시험 빌드): 이 프로그램 안에서만 (시험용) */
+#include "rt.h"
 #ifdef _WIN32
 #include <windows.h>
+#undef S_OK   /* winerror.h 의 S_OK 가 실행 신호 (rt.h) 를 가리지 않게 */
 #endif
-#include "rt.h"
 #include <stdlib.h>
 #include <string.h>
 #ifdef JB_WASM
