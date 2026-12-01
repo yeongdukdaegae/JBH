@@ -4,6 +4,7 @@
 · JDH 不再依赖网页版 — 安装包不再包含网页 Dev. 编辑器 (jbdev.html) · 网页版 (Lite) 单独更新
 · HTML · APK 游戏使用与 EXE 相同的 C 引擎 (WebAssembly) 运行 — 输出相同 · 库 (.jbx · Use c · cpp) 与引擎一起编译 · 服务器 · spawn 仅限 EXE (HTML · APK 只能连接)
 · 运行错误只结束该 run — 留下 ✖ 行 (失败信号)，其他 run · 画面继续 · 只有检查错误 · 内存不足等严重错误才全部停止 (EXE · HTML · APK)
+· 「打开文件夹」 窗口改为 Windows 11 文件资源管理器样式 (地址栏 · 搜索 · 快速访问) — 取代以前的文件夹树
 新增
 · jaw.timeSetUtc(小时); — jaw.now… 按 UTC+小时 · 值 jaw.nowUtc (当前时差) · HTML · APK 的 jaw.now… 跟随浏览器时区 (之前为 UTC)
 · dis.setResol(短边); — 设置分辨率 (例: dis.setResol(720); = 与以前相同 · 0 = 适应屏幕)

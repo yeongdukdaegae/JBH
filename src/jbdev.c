@@ -17,6 +17,7 @@
 #include <commdlg.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <shobjidl.h>
 #include <richedit.h>
 #include <richole.h>
 #include <tom.h>
@@ -1033,7 +1034,37 @@ static void closeProject(void) {
     if (!PROJ[0] || !askSaveAll()) return;
     closeAll(); PROJ[0] = 0; treeReload(); btnTexts(); setTitle(); enableButtons(); showWelcome(1);
 }
+/* 폴더 고르기 = Windows 11 파일 탐색기 모양 (IFileOpenDialog · FOS_PICKFOLDERS) · 안 되면 예전 트리 창 */
+static const GUID JB_CLSID_FileOpenDialog = {0xDC1C5A9C, 0xE88A, 0x4DDE, {0xA5, 0xA1, 0x60, 0xF8, 0x2A, 0x20, 0xAE, 0xF7}};
+static const GUID JB_IID_IFileOpenDialog = {0xD57C7288, 0xD4AD, 0x4768, {0xBE, 0x02, 0x9D, 0x96, 0x95, 0x32, 0xD9, 0x60}};
+static const GUID JB_IID_IShellItem = {0x43826D1E, 0xE718, 0x42EE, {0xBC, 0x55, 0xA1, 0xE2, 0x61, 0xC3, 0x7B, 0xFE}};
+static int pickFolder(wchar_t *out, int n) {   /* 1 = 골랐음 · 0 = 취소 · -1 = 이 창을 못 씀 */
+    IFileOpenDialog *d = NULL;
+    if (FAILED(CoCreateInstance(&JB_CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &JB_IID_IFileOpenDialog, (void **)&d)) || !d) return -1;
+    int r = 0; DWORD fo = 0;
+    d->lpVtbl->GetOptions(d, &fo);
+    d->lpVtbl->SetOptions(d, fo | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
+    d->lpVtbl->SetTitle(d, T(S_PICKDIR));
+    if (PROJ[0]) {   /* 지금 프로젝트의 위 폴더에서 시작 */
+        wchar_t up[MAX_PATH]; wcsncpy(up, PROJ, MAX_PATH - 1); up[MAX_PATH - 1] = 0;
+        wchar_t *sl = wcsrchr(up, L'\\'); if (sl) *sl = 0;
+        IShellItem *si = NULL; if (SUCCEEDED(SHCreateItemFromParsingName(up, NULL, &JB_IID_IShellItem, (void **)&si)) && si) { d->lpVtbl->SetFolder(d, si); si->lpVtbl->Release(si); }
+    }
+    if (SUCCEEDED(d->lpVtbl->Show(d, hMain))) {
+        IShellItem *it = NULL;
+        if (SUCCEEDED(d->lpVtbl->GetResult(d, &it)) && it) {
+            PWSTR p = NULL;
+            if (SUCCEEDED(it->lpVtbl->GetDisplayName(it, SIGDN_FILESYSPATH, &p)) && p) { wcsncpy(out, p, n - 1); out[n - 1] = 0; r = 1; CoTaskMemFree(p); }
+            it->lpVtbl->Release(it);
+        }
+    }
+    d->lpVtbl->Release(d);
+    return r;
+}
 static void cmdOpen(void) {
+    wchar_t fp[MAX_PATH]; int k = pickFolder(fp, MAX_PATH);
+    if (k == 1) { openProject(fp); return; }
+    if (k == 0) return;
     BROWSEINFOW bi; ZeroMemory(&bi, sizeof bi); bi.hwndOwner = hMain; bi.lpszTitle = T(S_PICKDIR); bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
     PIDLIST_ABSOLUTE pl = SHBrowseForFolderW(&bi); if (!pl) return;
     wchar_t p[MAX_PATH]; if (SHGetPathFromIDListW(pl, p)) openProject(p);
