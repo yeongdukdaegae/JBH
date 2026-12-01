@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>__JB_TITLE__</title>
+<!-- JawBreaker 게임 (jdh build html · apk) — EXE 와 같은 C 엔진을 WebAssembly 로 (runtime/wasm) -->
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh;outline:none}
+#err{position:fixed;left:0;right:0;bottom:0;max-height:45%;overflow:auto;margin:0;padding:10px 14px;background:rgba(20,10,14,.92);color:#ff6b6b;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;display:none;z-index:2}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#6f6a8a;font:14px system-ui,sans-serif}
+</style>
+</head>
+<body>
+<canvas id="cv" tabindex="0" hidden></canvas>
+<div id="load">…</div>
+<pre id="err"></pre>
+<script>
+const PROJECT = /*__JB_PROJECT__*/;
+const JBMEM = { mb: 0, set(v) { this.mb = v === 'auto' ? 0 : +v || 0; } };
+JBMEM.set("auto");
+const JBW_WASM = "/*__JBW_WASM__*/";
+/*__JBW_JS__*/
+(async () => {
+  const errBox = document.getElementById('err'), cv = document.getElementById('cv'), loadBox = document.getElementById('load');
+  const showErr = s => { errBox.style.display = 'block'; errBox.textContent += s; };
+  try {
+    const bin = atob(JBW_WASM), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem(k, v), del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
+    let line = '';
+    const e = await JBW.load(bytes, {
+      out: s => { line += s; let i; while ((i = line.indexOf('\n')) >= 0) { console.log(line.slice(0, i)); line = line.slice(i + 1); } },
+      err: s => { console.error(s); showErr(s); },
+      canvas: cv, project: PROJECT.name || '', store,
+      onOpen: () => { loadBox.remove(); cv.focus(); },
+      onMessage: (t, m) => {},   // 오류 상자: 아래쪽 칸에 이미 나옴
+    });
+    const dec = d => { const b = atob(d.slice(d.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+    for (const [p, v] of Object.entries(PROJECT.files || {})) e.file(p, typeof v === 'string' && /^data:[^,]*;base64,/.test(v) ? dec(v) : v);
+    if (!e.build()) { loadBox.remove(); return; }
+    const code = await e.run({ frame: () => new Promise(r => requestAnimationFrame(r)), memLimitMB: JBMEM.mb });
+    if (!cv.hidden) return; loadBox.remove();
+    if (code) showErr('');
+  } catch (x) { loadBox.remove(); showErr('✖ ' + (x && x.message || x) + '\n'); }
+})();
+</script>
+</body>
+</html>
