@@ -58,6 +58,7 @@ typedef struct {
     int srv, ready, taken, done, port, rst, rn; unsigned seq; long long sk; char addr[64]; char *rhead; unsigned char *rbody; void *tls, *cred;   /* tls = 받은 연결의 Tls · cred = 서버의 TCred */
     Msg *oh, *ot; int obytes, wexit, wdead;   /* 서버 WebSocket 의 보낼 큐 — 쓰기 스레드가 MU 없이 보냄 (게임 스레드는 큐에 넣기만) */
     int rtt;   /* 마지막 핑의 걸린 시간 (ms · -1 = 아직 모름) — 서버 = WebSocket ping → pong (jdh_ws_ping) · 클라이언트 = 규약 {"t":"pong"} (wsPush) · jdh_ws_rtt (zer.ping) */
+    char *proto;   /* 클라이언트 WebSocket 의 하위 프로토콜 (Sec-WebSocket-Protocol · Locmitt 의 MQTT 중계 = "mqtt") — jdh_ws_open_proto */
     int limBytes, limRate;   /* K_SRV: jdh_srv_limit — 본문 · 메시지 최대 바이트 (0 = 16MB) · 초당 횟수 (0 = 제한 없음) */
 #ifdef _WIN32
     HINTERNET h, hc;
@@ -95,7 +96,7 @@ static Conn *slotNew(int kind) {   /* MU 를 잡은 채로 */
 static Conn *slotOf(int id, int kind) { if (id <= 0) return NULL; Conn *c = &CN[(id - 1) % NET_MAX]; return c->kind == kind && c->id == id && !c->released ? c : NULL; }
 static void msgFree(Msg *m) { while (m) { Msg *n = m->next; free(m->b); free(m); m = n; } }
 static void slotFree(Conn *c) {   /* MU 를 잡은 채로 */
-    free(c->body); free(c->method); free(c->url); free(c->headers); free(c->req); free(c->rhead); free(c->rbody);
+    free(c->proto); c->proto = NULL; free(c->body); free(c->method); free(c->url); free(c->headers); free(c->req); free(c->rhead); free(c->rbody);
     msgFree(c->head); msgFree(c->oh);
     memset(c, 0, sizeof *c);
 }
@@ -177,7 +178,8 @@ static void httpRun(Conn *c, int *status, unsigned char **body, int *blen) {
 static int wsConnect(Conn *c) {
     HINTERNET hc, r = openReq(c->url, "GET", &hc); if (!r) return 0;
     HINTERNET ws = NULL;
-    if (WinHttpSetOption(r, WINHTTP_OPTION_UPGRADE_TO_WEB_SOCKET, NULL, 0) && WinHttpSendRequest(r, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) && WinHttpReceiveResponse(r, NULL))
+    wchar_t ph[160] = L""; if (c->proto && *c->proto) { _snwprintf(ph, 159, L"Sec-WebSocket-Protocol: %hs", c->proto); ph[159] = 0; }
+    if (WinHttpSetOption(r, WINHTTP_OPTION_UPGRADE_TO_WEB_SOCKET, NULL, 0) && WinHttpSendRequest(r, ph[0] ? ph : WINHTTP_NO_ADDITIONAL_HEADERS, ph[0] ? (DWORD)-1L : 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) && WinHttpReceiveResponse(r, NULL))
         ws = WinHttpWebSocketCompleteUpgrade(r, 0);
     WinHttpCloseHandle(r);
     if (!ws) { WinHttpCloseHandle(hc); return 0; }
@@ -240,7 +242,8 @@ static void httpRun(Conn *c, int *status, unsigned char **body, int *blen) {
 }
 static int wsConnect(Conn *c) {
     char host[256], path[2048]; int fd = dial(c->url, "ws://", host, sizeof host, path, sizeof path); if (fd < 0) return 0;
-    char req[3000]; int n = snprintf(req, sizeof req, "GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n", path, host);
+    char req[3200]; int n = snprintf(req, sizeof req, "GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n%s%s%s\r\n", path, host,
+        c->proto && *c->proto ? "Sec-WebSocket-Protocol: " : "", c->proto && *c->proto ? c->proto : "", c->proto && *c->proto ? "\r\n" : "");
     char resp[4096]; int rn = 0, ok = sendAll(fd, req, (size_t)n);
     while (ok && rn < (int)sizeof resp - 1) { if (!recvN(fd, resp + rn, 1)) { ok = 0; break; } rn++; resp[rn] = 0; if (rn >= 4 && !strcmp(resp + rn - 4, "\r\n\r\n")) break; }
     if (!ok || !strstr(resp, " 101 ")) { close(fd); return 0; }
@@ -968,14 +971,15 @@ void jdh_http_close(int id) {
     if (c) { if (c->running) c->released = 1; else slotFree(c); }
     pthread_mutex_unlock(&MU);
 }
-int jdh_ws_open(const char *url) {
-    if (!url || !(startsWith(url, "ws://") || startsWith(url, "wss://")) || strlen(url) > 3900) return 0;
+int jdh_ws_open_proto(const char *url, const char *proto) {   /* 하위 프로토콜을 붙여 (Locmitt 의 MQTT 중계) — 라이브러리 기능 (jdh.h) 은 아님 */
+    if (!url || !(startsWith(url, "ws://") || startsWith(url, "wss://")) || strlen(url) > 3900 || (proto && strlen(proto) > 100)) return 0;
     pthread_mutex_lock(&MU);
     Conn *c = slotCount(0) < NET_CLI ? slotNew(K_WS) : NULL; int id = 0;
-    if (c) { c->url = sdup(url); c->rtt = -1; id = c->id; if (!spawn(wsThread, c)) { slotFree(c); id = 0; } }
+    if (c) { c->url = sdup(url); c->proto = proto && *proto ? sdup(proto) : NULL; c->rtt = -1; id = c->id; if (!spawn(wsThread, c)) { slotFree(c); id = 0; } }
     pthread_mutex_unlock(&MU);
     return id;
 }
+int jdh_ws_open(const char *url) { return jdh_ws_open_proto(url, NULL); }
 int jdh_ws_state(int id) { pthread_mutex_lock(&MU); Conn *c = slotOf(id, K_WS); int r = c ? c->wstate : -1; pthread_mutex_unlock(&MU); return r; }
 int jdh_ws_send(int id, const void *data, int n, int text) {
     if (n < 0 || n > NET_CAP || (n && !data)) return 0;

@@ -457,20 +457,28 @@ jobs:
             foreach ($e in @('guest me=3 on=1 count=3', 'guest got msg from=1 v="hi 3"', 'guest got msg from=1 v=["echo",[1,"two",3.5]]', 'guest got end from=0 v=0')) { if ($g2 -notcontains $e) { Write-Host "✖ 없음 (Locmitt 참가자 2): $e"; $bad++ } }
           }
           Remove-Item Env:JDH_LOCMITT_PIN
-          # Locmitt 코드 교환 (WebRTC · libdatachannel): EXE 방장 lm.offer → EXE 참가자 lm.answer → lm.accept — 코드는 시험용 상자 (tests/locmitt_box.js) 로 주고받음
+          # Locmitt 짧은 코드 (공개 중계 대신 시험용 MQTT 중계 tests/locmitt_relay.js · WebRTC = libdatachannel): 방장 lm.offer → 참가자 lm.answer (답신) → 방장 lm.accept — 코드 · 답신은 시험용 상자 (tests/locmitt_box.js) 로
           foreach ($n in @('LmCodeH', 'LmCodeG')) { dist\bin\jdh.exe new project $n > $null; Set-Content "$n\project.jbs" "jbs 1`nname = LmCode`nmain = main.jb`n" -Encoding utf8 }
           Copy-Item tests\fixtures\lm-code-host-main.jb LmCodeH\main.jb -Force; Copy-Item tests\fixtures\lm-code-guest-main.jb LmCodeG\main.jb -Force
+          $rl = Start-Process node -ArgumentList 'tests\locmitt_relay.js', '7098' -PassThru -WindowStyle Hidden; $env:JDH_LOCMITT_RELAY = 'ws://127.0.0.1:7098/mqtt'
           $bx = Start-Process node -ArgumentList 'tests\locmitt_box.js', '7099' -PassThru -WindowStyle Hidden; Start-Sleep -Milliseconds 800
           # 둘 다 처음에는 실행기를 컴파일함 (WebRTC 를 붙임 · 1 ~ 2분) — 참가자는 코드가 올 때까지 상자를 봄
           $ch = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmCodeH < NUL' -RedirectStandardOutput lm-codeh.txt -RedirectStandardError lm-codeh-err.txt -PassThru -WindowStyle Hidden
           $cgp = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmCodeG < NUL' -RedirectStandardOutput lm-codeg.txt -RedirectStandardError lm-codeg-err.txt -PassThru -WindowStyle Hidden
           if (-not $cgp.WaitForExit(400000)) { & taskkill /PID $cgp.Id /T /F > $null 2>&1; Write-Host '✖ Locmitt 코드 교환 참가자가 끝나지 않았습니다'; $bad++ }
           if (-not $ch.WaitForExit(60000)) { & taskkill /PID $ch.Id /T /F > $null 2>&1; Write-Host '✖ Locmitt 코드 교환 방장이 끝나지 않았습니다'; $bad++ }
-          Stop-Process -Id $bx.Id -Force -ErrorAction SilentlyContinue
+          Stop-Process -Id $bx.Id -Force -ErrorAction SilentlyContinue; Stop-Process -Id $rl.Id -Force -ErrorAction SilentlyContinue; Remove-Item Env:JDH_LOCMITT_RELAY
           $cho = Get-Content lm-codeh.txt -Encoding utf8; $cg = Get-Content lm-codeg.txt -Encoding utf8; $cho; Get-Content lm-codeh-err.txt -Encoding utf8; $cg; Get-Content lm-codeg-err.txt -Encoding utf8
-          foreach ($e in @('host got join from=2', 'host got msg from=2 v=["hello",7]', 'host count=2', 'host done')) { if ($cho -notcontains $e) { Write-Host "✖ 없음 (Locmitt 코드 교환 방장): $e"; $bad++ } }
-          foreach ($e in @('guest me=2 count=2', 'guest got msg from=1 v="pong"', 'guest got end')) { if ($cg -notcontains $e) { Write-Host "✖ 없음 (Locmitt 코드 교환 참가자): $e"; $bad++ } }
-          if (-not ($cho | Where-Object { "$_" -match '^host code len=\d+ head=LM isHost=1 serial=\[\]$' })) { Write-Host '✖ Locmitt 코드가 LM… 꼴이 아닙니다'; $bad++ }
+          foreach ($e in @('host code len=12 same=1 isHost=1 serial=[]', 'host got knock len=7', 'host reply same=1', 'host got join from=2', 'host got msg from=2 v=["hello",7]', 'host count=2', 'host done')) { if ($cho -notcontains $e) { Write-Host "✖ 없음 (Locmitt 짧은 코드 방장): $e"; $bad++ } }
+          foreach ($e in @('guest reply len=7 on=0', 'guest me=2 count=2 on=1', 'guest got msg from=1 v="pong"', 'guest got end')) { if ($cg -notcontains $e) { Write-Host "✖ 없음 (Locmitt 짧은 코드 참가자): $e"; $bad++ } }
+          # 진짜 공개 중계 (broker.emqx.io · hivemq · mosquitto) 로도 한 번 — 남의 서버라 실패해도 CI 를 멈추지 않고 ⚠ 만
+          $bx = Start-Process node -ArgumentList 'tests\locmitt_box.js', '7099' -PassThru -WindowStyle Hidden; Start-Sleep -Milliseconds 800
+          $ch = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmCodeH < NUL' -RedirectStandardOutput lm-codeh2.txt -RedirectStandardError lm-codeh2-err.txt -PassThru -WindowStyle Hidden
+          $cgp = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmCodeG < NUL' -RedirectStandardOutput lm-codeg2.txt -RedirectStandardError lm-codeg2-err.txt -PassThru -WindowStyle Hidden
+          if (-not $cgp.WaitForExit(90000)) { & taskkill /PID $cgp.Id /T /F > $null 2>&1 }; if (-not $ch.WaitForExit(20000)) { & taskkill /PID $ch.Id /T /F > $null 2>&1 }
+          Stop-Process -Id $bx.Id -Force -ErrorAction SilentlyContinue
+          $p1 = Get-Content lm-codeh2.txt -Encoding utf8; $p2 = Get-Content lm-codeg2.txt -Encoding utf8; $p1; $p2; Get-Content lm-codeg2-err.txt, lm-codeh2-err.txt -Encoding utf8
+          if (($p1 -contains 'host got join from=2') -and ($p2 -contains 'guest got msg from=1 v="pong"')) { Write-Host 'locmitt public relay: ok' } else { Write-Host '⚠ 공개 중계로는 이어지지 않았습니다 (남의 서버 · CI 는 계속)' }
           # 해상도 (dis.setResol · 0.9.1): 웹 시험과 같은 main.jb · 같은 줄
           dist\bin\jdh.exe new project ResolGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\resol-main.jb ResolGame\main.jb -Force

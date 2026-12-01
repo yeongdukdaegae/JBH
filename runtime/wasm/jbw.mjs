@@ -12,6 +12,7 @@ export async function load(bytes, io = {}) {
   // ---- WASI (아주 조금) ----
   const lineBuf = { 1: '', 2: '' };
   const EBADF = 8, ENOSYS = 52, ENOENT = 44;
+  const envList = () => { const o = Object.assign({}, globalThis.process?.env || {}, globalThis.JDH_ENV || {}); return Object.keys(o).filter(k => k.startsWith('JDH_')).map(k => k + '=' + o[k]); };
   const wasi = {
     fd_write(fd, iovs, n, nw) {
       const d = dv(); let tot = 0, s = '';
@@ -23,7 +24,9 @@ export async function load(bytes, io = {}) {
     fd_fdstat_get(fd, p) { const d = dv(); d.setUint8(p, fd <= 2 ? 2 : 0); d.setUint16(p + 2, 0, true); d.setBigUint64(p + 8, 0n, true); d.setBigUint64(p + 16, 0n, true); return fd <= 2 ? 0 : EBADF; },
     fd_fdstat_set_flags: () => 0, fd_prestat_get: () => EBADF, fd_prestat_dir_name: () => EBADF,
     path_open: () => ENOENT, path_create_directory: () => ENOSYS, path_remove_directory: () => ENOSYS, path_rename: () => ENOSYS, path_unlink_file: () => ENOSYS,
-    environ_get: () => 0, environ_sizes_get(c, s) { const d = dv(); d.setUint32(c, 0, true); d.setUint32(s, 0, true); return 0; },
+    // 환경 변수 (시험용 · JDH_ 로 시작하는 것만): node = process.env · 브라우저 = globalThis.JDH_ENV (예: JDH_LOCMITT_RELAY)
+    environ_get(pp, bp) { const d = dv(), u = u8(); let b = bp; envList().forEach((e, i) => { d.setUint32(pp + i * 4, b, true); const x = te.encode(e + '\0'); u.set(x, b); b += x.length; }); return 0; },
+    environ_sizes_get(c, s) { const d = dv(), L = envList(); d.setUint32(c, L.length, true); d.setUint32(s, L.reduce((n, e) => n + te.encode(e).length + 1, 0), true); return 0; },
     args_get: () => 0, args_sizes_get(c, s) { const d = dv(); d.setUint32(c, 0, true); d.setUint32(s, 0, true); return 0; },
     clock_time_get(id, prec, p) {
       const ns = id === 0 ? BigInt(Date.now()) * 1000000n : BigInt(Math.round(t0.now() * 1e6));
@@ -298,10 +301,11 @@ function makeNet(memOf, cstr, now) {
   const ws = new Map(), http = new Map(); let nid = 1;
   const pongAt = s => { if (s.length < 14 || s.length > 120) return -1; const m = /"t"\s*:\s*"pong"/.test(s) && /"v"\s*:\s*(-?\d+)/.exec(s); return m ? +m[1] : -1; };
   const imports = {
-    ws_open(up) {
+    ws_open(up) { return imports.ws_open2(up, 0); },
+    ws_open2(up, pp) {   // pp = 하위 프로토콜 (Locmitt 의 MQTT 중계 = "mqtt") · 0 = 없음
       const W = globalThis.WebSocket; if (!W) return 0;
       const id = nid++, c = { q: [], st: 0, rtt: -1, s: null };
-      try { c.s = new W(cstr(up)); } catch (e) { return 0; }
+      try { c.s = pp ? new W(cstr(up), cstr(pp)) : new W(cstr(up)); } catch (e) { return 0; }
       c.s.binaryType = 'arraybuffer';
       c.s.onopen = () => { c.st = 1; }; c.s.onclose = () => { c.st = 2; }; c.s.onerror = () => { c.st = 2; };
       c.s.onmessage = e => {

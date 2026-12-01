@@ -6,7 +6,7 @@
 · 실행 오류는 그 run 만 끝냄 — ✖ 줄 (실패 신호) 만 남기고 다른 run · 화면은 계속 · 검사 오류 · 메모리 부족 등 심각한 오류만 전체 정지 (EXE · HTML · APK)
 · 「폴더 열기」 창이 Windows 11 파일 탐색기 모양 (주소 줄 · 검색 · 즐겨찾기) · 창 이름 · 단추는 설정한 언어로 — 예전의 폴더 트리 창 대신
 추가
-· Locmitt (Use Locmitt call lm;) — 같은 게임을 가진 사람끼리 서버 없이 주고받기 · 방장 lm.host · 참가자 lm.join("일련번호") (같은 네트워크 · EXE · APK 방장) · 코드 교환 lm.offer · answer · accept (인터넷 · WebRTC · 셋 다 방장) · 참가자끼리 바로 이음 · send · sendTo · receive
+· Locmitt (Use Locmitt call lm;) — 같은 게임을 가진 사람끼리 서버 없이 주고받기 · 방장 lm.host · 참가자 lm.join("일련번호") (같은 네트워크 · EXE · APK 방장) · 짧은 코드 lm.offer (방 코드 10자) · answer (답신 6자) · accept (인터넷 · 공개 중계 + WebRTC · 셋 다 방장) · 참가자끼리 바로 이음 · send · sendTo · receive
 · 클립보드 — jaw.copyText("글자"); · jaw.pasteText() as ("s"); (EXE · HTML · APK)
 · jaw.timeSetUtc(시간); — jaw.now… 를 UTC+시간 으로 · 값 jaw.nowUtc (지금 쓰는 시차) · HTML · APK 의 jaw.now… 가 브라우저의 시간대를 따름 (전에는 UTC)
 · dis.setResol(짧은 쪽); — 해상도를 정함 (예: dis.setResol(720); = 예전과 같음 · 0 = 화면에 맞춤)

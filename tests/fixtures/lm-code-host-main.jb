@@ -1,18 +1,23 @@
 Use jawbreaker call jaw;
 Use Locmitt call lm;
 Use Zerver call zer;
-// Locmitt 코드 교환 시험 (방장): 코드를 시험용 상자 (tests/locmitt_box.js · 7099) 에 넣고 · 답 코드를 꺼내 lm.accept — 실제로는 메신저 등으로 주고받음
+// Locmitt 짧은 코드 시험 (방장): 코드를 시험용 상자 (tests/locmitt_box.js · 7099) 에 넣고 · 참가자의 답신 코드를 꺼내 lm.accept — 실제로는 메신저 등으로 주고받음
+//   중계: JDH_LOCMITT_RELAY (시험용 tests/locmitt_relay.js) · 없으면 공개 중계
 run{
     zer.connect("box", "ws://127.0.0.1:7099");
     var string call code = "";
     lm.offer() as ("code");
-    print("host code len=" + strLen(code) + " head=" + subStr(code, 1, 2) + " isHost=" + lm.isHost + " serial=[" + lm.serial + "]");
+    print("host code len=" + strLen(code) + " same=" + (code == lm.code) + " isHost=" + lm.isHost + " serial=[" + lm.serial + "]");
     var int call ok = 0;
+    loop [zer.peerOn("box") == 0]{ jaw.wait(50); }
     zer.ask("box", "put", ["offer", code]) as ("ok");
-    var string call ans = "";
-    loop [ans == ""]{ zer.ask("box", "get", ["answer"]) as ("ans"); jaw.wait(100); }
-    lm.accept(ans);
     var compound call m = [];
+    lm.receive() as ("m");
+    print("host got " + m[1] + " len=" + strLen(m[3]));
+    var string call rep = "";
+    loop [rep == ""]{ zer.ask("box", "get", ["reply"]) as ("rep"); jaw.wait(100); }
+    print("host reply same=" + (rep == m[3]));
+    lm.accept(rep);
     lm.receive() as ("m");
     print("host got " + m[1] + " from=" + m[2]);
     lm.receive() as ("m");

@@ -6,7 +6,7 @@ Changed
 · A runtime error ends only that run — it leaves a ✖ line (failure signal) and other runs · the screen keep going · only serious errors (check errors · out of memory …) stop everything (EXE · HTML · APK)
 · The 「Open folder」 dialog now looks like the Windows 11 File Explorer (address bar · search · Quick access) · title · button follow the chosen language — instead of the old folder tree
 Added
-· Locmitt (Use Locmitt call lm;) — people with the same game exchange data without a server · host lm.host · guests lm.join("serial") (same network · EXE · APK host) · code exchange lm.offer · answer · accept (internet · WebRTC · any can host) · guests connect directly · send · sendTo · receive
+· Locmitt (Use Locmitt call lm;) — people with the same game exchange data without a server · host lm.host · guests lm.join("serial") (same network · EXE · APK host) · short codes lm.offer (10-char room code) · answer (6-char reply) · accept (internet · public relays + WebRTC · any can host) · guests connect directly · send · sendTo · receive
 · Clipboard — jaw.copyText("text"); · jaw.pasteText() as ("s"); (EXE · HTML · APK)
 · jaw.timeSetUtc(hours); — jaw.now… in UTC+hours · value jaw.nowUtc (offset in use) · jaw.now… in HTML · APK follows the browser time zone (was UTC)
 · dis.setResol(short side); — sets the resolution (e.g. dis.setResol(720); = as before · 0 = fit the screen)

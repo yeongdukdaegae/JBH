@@ -9,23 +9,27 @@
 //                                        · same game only (same project name) · otherwise an error on that line (serial · other game · full · not found)
 //                                        · not from a page opened over https (the browser blocks it → ② code exchange) · HTML opened as a file · APK · EXE work
 //
-// ── open · join ② code exchange (internet · same network · P2P · any of the three can host) ──
-//   lm.offer() as ("code");              host: a code for one guest → send it (messenger etc. · a new one per guest)
-//   lm.answer(code) as ("reply");        guest: makes a reply code from it → send it back to the host
-//   lm.accept(reply);                    host: put in the reply code and they connect (receive gets "join")
-//                                        · uses a public STUN (only tells addresses · no data passes) · no relay server → some mobile networks may not connect
+// ── open · join ② short codes (internet · same network · P2P · any of the three can host) ──
+//   lm.offer() as ("code");              host: a room code (10 chars · e.g. K7QM-2XAP-9F) → tell people by messenger etc. (one code for many · calling again gives the same · value lm.code)
+//   lm.answer(code) as ("reply");        guest: asks to join with the host's code → a reply code (6 chars · e.g. 7KQ-2MX) to send to the host
+//                                        · once the host accepts, you are in (lm.on becomes 1 · receive gets "join") · lm.on stays 0 while waiting
+//   lm.accept(reply);                    host: lets that reply code's person in (a request shows up in the host's receive as ["knock", 0, "reply code"])
+//                                        · only the connection info goes through public MQTT relays (other people's public servers) — encrypted with the code · then data goes direct (P2P)
+//                                        · a public STUN (only tells addresses) · no data relay → some mobile networks may not connect
+//                                        · if all those public relays stop, codes do not work (serial numbers still do)
+//                                        · copy · paste codes with jaw.copyText · jaw.pasteText
 //
 // ── exchange ──
 //   lm.send(value);                      to everyone in the room (numbers · text · list · compound · the host forwards)
 //   lm.sendTo(number, value);            to one person
 //   lm.receive() as ("m");               waits → compound m = [kind, sender number, value]
-//                                        kind: "join" · "leave" · "msg" (a value) · "end" (room closed · lost the host)
+//                                        kind: "join" · "leave" · "msg" (a value) · "end" (room closed · lost the host) · "knock" (host: someone asks to join by code · value = reply code)
 //   lm.leave();                          leave (the host closes the room → guests get "end")
 //   lm.kick(number);                     host: removes someone
 //
 // ── values ──
 //   lm.on (bit · in a room) · lm.isHost (bit) · lm.me (int · my number · host = 1) · lm.count (int · people in the room)
-//   lm.msgs (int · queued) · lm.serial (string · the host's serial) · lm.peers (compound · [number, …])
+//   lm.msgs (int · queued) · lm.code (string · the host's room code) · lm.serial (string · the host's serial) · lm.peers (compound · [number, …])
 //   lm.direct (int · guests connected to each other directly)
 //
 // ── how it connects ──

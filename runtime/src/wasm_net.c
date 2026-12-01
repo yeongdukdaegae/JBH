@@ -6,6 +6,7 @@
 #ifdef JB_WASM
 #define NI(n) __attribute__((import_module("jbwn"), import_name(n)))
 NI("ws_open") int jbwn_ws_open(const char *url);
+NI("ws_open2") int jbwn_ws_open2(const char *url, const char *proto);
 NI("ws_state") int jbwn_ws_state(int id);
 NI("ws_send") int jbwn_ws_send(int id, const void *data, int n, int text);
 NI("ws_peek") int jbwn_ws_peek(int id);
@@ -19,6 +20,7 @@ NI("http_read") int jbwn_http_read(int id, int offset, void *buf, int n);
 NI("http_close") void jbwn_http_close(int id);
 
 int jdh_ws_open(const char *url) { return jbwn_ws_open(url); }
+int jdh_ws_open_proto(const char *url, const char *proto) { return jbwn_ws_open2(url, proto); }   /* Locmitt 의 MQTT 중계 */
 int jdh_ws_state(int id) { return jbwn_ws_state(id); }
 int jdh_ws_send(int id, const void *data, int n, int text) { return jbwn_ws_send(id, data, n, text); }
 int jdh_ws_peek(int id) { return jbwn_ws_peek(id); }

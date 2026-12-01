@@ -1,10 +1,11 @@
 /* Locmitt — 같은 게임을 가진 사람끼리 주고받기 (0.10.0 · EXE · HTML · APK · 서버 없음 · Use Locmitt call lm;)
  *   ① 일련번호 (같은 네트워크): 방장 lm.host(최대 인원);  (EXE · APK — 브라우저 (HTML) 는 포트를 열 수 없음) → 식 lm.serial
  *      참가자 lm.join("일련번호");  (모두) — 일련번호 = 방장의 같은 네트워크 주소 · 포트 · 방 PIN (네트워크에 알리는 방송 없이 HTML 도 참가)
- *   ③ 코드 교환 (WebRTC · P2P · 셋 다 방장 · 참가): 방장 lm.offer() as ("코드") → 참가자 lm.answer("코드") as ("답 코드") → 방장 lm.accept("답 코드");
+ *   ③ 짧은 코드 (인터넷 · 셋 다 방장 · 참가): 방장 lm.offer() as ("코드") (10자) → 참가자 lm.answer("코드") as ("답신") (6자) → 방장 lm.accept("답신");
+ *      공개 중계로 연결 정보만 · 이어진 뒤는 WebRTC (P2P) · 방장에게는 receive 에 ["knock", 0, "답신"] (누가 들어오려 함)
  *   주고받기: lm.send(값); (모두에게) · lm.sendTo(번호, 값); · lm.receive() as ("m"); → m = [종류, 보낸 번호, 값] — "join" · "leave" · "msg" · "end" (방이 닫힘)
  *      lm.leave(); (나감 · 방장이면 방을 닫음) · lm.kick(번호); (방장)
- *   식: lm.on (방에 있음) · lm.isHost · lm.me (내 번호 · 방장 = 1) · lm.count (방의 사람 수) · lm.msgs (쌓인 것) · lm.serial · lm.peers ([번호, …]) · lm.direct (참가자끼리 바로 이어진 수)
+ *   식: lm.on (방에 있음) · lm.isHost · lm.me (내 번호 · 방장 = 1) · lm.count (방의 사람 수) · lm.msgs (쌓인 것) · lm.serial · lm.code (방장의 짧은 코드) · lm.peers ([번호, …]) · lm.direct (참가자끼리 바로 이어진 수)
  *   규약 (WebSocket · DataChannel 의 글자 메시지 하나 = JSON 하나):
  *      참가자 → 방장 {"t":"hello","v":1,"pin":N,"game":"…"} → {"t":"welcome","me":n,"max":m,"peers":[…]} 또는 {"t":"deny","why":"pin|game|full"}
  *      {"t":"join","p":n} · {"t":"left","p":n} (방장 → 모두) · 참가자 → 방장 {"t":"msg","to":0|n,"v":값} → 방장이 {"t":"msg","from":n,"v":값} 로 전함
@@ -61,8 +62,9 @@ static LG G[LM_MAXP + 8]; static int NG;
 static int MEM[LM_MAXP + 1]; static int NMEM;
 static LQ *Q; static int NQ;
 static int THR;
-#define LM_NOFF 16
-static int OFR[LM_NOFF];               /* 방장: 코드를 보낸 DataChannel (열리면 G 로 · 0 = 빈 칸) */
+/* 짧은 코드 (공개 MQTT 중계 · 아래 「짧은 코드」) */
+static char CODE[16];                  /* 방장: 방 코드 10자 ("" = 없음) */
+static void rlCloseAll(void); static void hpPump(void); static void gcPump(void);
 
 /* ---- WebRTC DataChannel (코드 교환) — wasm = 브라우저 RTCPeerConnection (jbw.mjs 의 jbwr) · EXE = libdatachannel (rtc.c) ----
  *   new(먼저 = 1 · 답 = 0, STUN) → 번호 · remote(번호, SDP) · local(번호, 글자, n) = 내 SDP (후보를 다 모은 뒤 · 아직이면 -1 · 실패 -2)
@@ -150,11 +152,7 @@ static void hostMsg(LG *g, const char *m) {
 }
 static void hostPump(void) {
     long long now = peer_ms();
-    for (int k = 0; k < LM_NOFF; k++) if (OFR[k] > 0) {   /* 코드 교환: 열린 DataChannel 은 참가자 연결로 (hello 를 기다림) */
-        int st = lm_rtc_state(OFR[k]);
-        if (st == 1 && NG < LM_MAXP + 8) { G[NG].id = 0; G[NG].link = -OFR[k]; G[NG].hello = 0; G[NG].t0 = now; NG++; OFR[k] = 0; }
-        else if (st >= 2 || st < 0) { lm_rtc_close(OFR[k]); OFR[k] = 0; }
-    }
+    hpPump();   /* 짧은 코드: 중계로 온 참가자 */
     for (int w; SRV > 0 && (w = lmAccept(SRV)); ) { if (NG >= LM_MAXP + 8) { lkClose(w); continue; } G[NG].id = 0; G[NG].link = w; G[NG].hello = 0; G[NG].t0 = now; NG++; }
     for (int i = 0; i < NG; i++) {
         LG *g = &G[i];
@@ -239,6 +237,7 @@ static void guestMsg(const char *m) {
     free(t);
 }
 static void guestPump(void) {
+    gcPump();   /* 짧은 코드: 중계로 방장과 연결 정보를 주고받음 */
     if (GST >= 2) return;
     int s = lkState(LINK);
     if (s == 1 && !HELLO) { char *h = fmtS("{\"t\":\"hello\",\"v\":1,\"pin\":%u,\"game\":\"%s\"}", PIN, GAME); lkSend(LINK, h); free(h); HELLO = 1; }
@@ -269,7 +268,8 @@ static void startPump(void) {
 #endif
 }
 static void closeAll(void) {
-    if (ROLE == 1) { for (int k = 0; k < LM_NOFF; k++) if (OFR[k] > 0) { lm_rtc_close(OFR[k]); OFR[k] = 0; } for (int k = 0; k < NG; k++) lkClose(G[k].link); NG = 0; if (SRV > 0) lmUnlisten(SRV); SRV = 0; }
+    rlCloseAll();
+    if (ROLE == 1) { for (int k = 0; k < NG; k++) lkClose(G[k].link); NG = 0; if (SRV > 0) lmUnlisten(SRV); SRV = 0; }
     if (ROLE == 2) { lkClose(LINK); LINK = 0; dlClear(); }
     ROLE = 0; ME = 0; NMEM = 0; SERIAL[0] = 0; GST = 0; HELLO = 0; DENY[0] = 0; qclear();
 }
@@ -434,6 +434,185 @@ static char *rtcLocal(int id, Env *env, Node *c, int *st) {
     }
 }
 
+/* ---- 짧은 코드 (공개 MQTT 중계 · 0.9.1 · 사용자가 고름) ----
+ *   방장 lm.offer() → 코드 10자 (Crockford base32 · 50비트 · 「XXXX-XXXX-XX」) · 참가자 lm.answer("코드") → 답신 6자 (「XXX-XXX」 · 주제의 끝) → 방장 lm.accept · 한 코드로 여러 명
+ *   공개 MQTT 중계 (wss · 여러 곳에 동시에) 로 WebRTC 연결 정보 (sdpPack) 만 주고받음 → 이어진 뒤 데이터는 바로 (P2P) · 중계에는 남지 않음
+ *   주제 = "locmitt1/" + sha256("locmitt-topic:" + 코드) 앞 12바이트 · 방장 = 주제/h · 참가자 = 주제/g/<무작위>
+ *   내용은 코드에서 만든 열쇠로 감춤 · 위조 막기 (sha256 흐름 암호 + HMAC-SHA256 16바이트) — 코드를 모르면 읽거나 끼어들 수 없음
+ *   {"t":"o","g":참가자,"s":"LM…"} (참가자 → 방장 · 답이 올 때까지 3초마다) · {"t":"a","s":"LM…"} · {"t":"d","why":"game|full"} (방장 → 참가자)
+ *   중계: JDH_LOCMITT_RELAY (쉼표로 · 시험) · 없으면 아래 공개 중계 셋 — 그 서버들이 멈추면 코드는 안 됨 (일련번호는 그대로) */
+void jb_sha256(const void *m, size_t n, unsigned char out[32]); char *jb_rand_token(int n);
+int jdh_ws_open_proto(const char *url, const char *proto);
+static const char *RELAYS_DEF = "wss://broker.emqx.io:8084/mqtt,wss://broker.hivemq.com:8884/mqtt,wss://test.mosquitto.org:8081/mqtt";
+static const char C32[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+typedef struct { int ws, st; unsigned char *buf; int bn; long long t0, ping; } RL;   /* st: 0 여는 중 · 1 CONNECT 보냄 · 2 구독함 · 3 끊김 */
+static RL RLS[4]; static int NRL;
+static char TOPIC[64], SUBT[96]; static unsigned char KEY[32];
+static char GID[24]; static int GRTC, GANS; static unsigned char *GOFFER; static int GOFN; static long long GSENT;   /* 참가자 */
+typedef struct { char gid[24]; int rtc, ok; unsigned char *ans; int an; long long t0; } HP;   /* 방장: 중계로 들어오려는 참가자 (gid = 답신 코드 6자 · ok = 방장이 lm.accept 로 허락함) */
+static HP HPS[16]; static int NHP;
+static void randBytes(unsigned char *b, int n) {
+    char *h = jb_rand_token(n * 2); for (int i = 0; i < n; i++) { unsigned v = 0; sscanf(h + i * 2, "%2x", &v); b[i] = (unsigned char)v; } free(h);
+}
+static void codeMake(char *out) { unsigned char r[10]; randBytes(r, 10); for (int i = 0; i < 10; i++) out[i] = C32[r[i] & 31]; out[10] = 0; }
+static void codeShow(const char *c, char *o) { snprintf(o, 20, "%.4s-%.4s-%.2s", c, c + 4, c + 8); }
+static int codeNorm(const char *in, char *out, int want) {   /* 소문자 · - · 빈칸 · O→0 · I/L→1 · U→V 를 받아 줌 */
+    int n = 0;
+    for (const char *p = in; *p; p++) {
+        char ch = *p; if (ch == '-' || ch == ' ' || ch == '\t') continue;
+        if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 32);
+        if (ch == 'O') ch = '0'; if (ch == 'I' || ch == 'L') ch = '1'; if (ch == 'U') ch = 'V';
+        if (!strchr(C32, ch) || n >= want) return 0; out[n++] = ch;
+    }
+    out[n] = 0; return n == want;
+}
+static void codeDerive(const char *code) {
+    char b[64]; unsigned char h[32];
+    snprintf(b, sizeof b, "locmitt-topic:%s", code); jb_sha256(b, strlen(b), h);
+    int w = snprintf(TOPIC, sizeof TOPIC, "locmitt1/"); for (int i = 0; i < 12; i++) w += snprintf(TOPIC + w, sizeof TOPIC - w, "%02x", h[i]);
+    snprintf(b, sizeof b, "locmitt-key:%s", code); jb_sha256(b, strlen(b), KEY);
+}
+static void hmac16(const unsigned char *m, int n, unsigned char out[16]) {
+    unsigned char k[64], ih[32], *t = malloc((size_t)n + 64);
+    memset(k, 0, 64); memcpy(k, KEY, 32);
+    for (int i = 0; i < 64; i++) t[i] = k[i] ^ 0x36; memcpy(t + 64, m, (size_t)n); jb_sha256(t, (size_t)n + 64, ih);
+    unsigned char o[96]; for (int i = 0; i < 64; i++) o[i] = k[i] ^ 0x5c; memcpy(o + 64, ih, 32); unsigned char f[32]; jb_sha256(o, 96, f);
+    memcpy(out, f, 16); free(t);
+}
+static void xorStream(const unsigned char *nonce, unsigned char *d, int n) {
+    unsigned char blk[48], ks[32]; memcpy(blk, KEY, 32); memcpy(blk + 32, nonce, 12);
+    for (int i = 0; i < n; i += 32) { unsigned c = (unsigned)(i / 32); blk[44] = (unsigned char)(c >> 24); blk[45] = (unsigned char)(c >> 16); blk[46] = (unsigned char)(c >> 8); blk[47] = (unsigned char)c; jb_sha256(blk, 48, ks); for (int k = 0; k < 32 && i + k < n; k++) d[i + k] ^= ks[k]; }
+}
+static unsigned char *seal(const char *plain, int *outn) {   /* 12 nonce · 감춘 글자 · 16 HMAC */
+    int n = (int)strlen(plain); unsigned char *o = malloc((size_t)n + 28);
+    randBytes(o, 12); memcpy(o + 12, plain, (size_t)n); xorStream(o, o + 12, n); hmac16(o, n + 12, o + 12 + n);
+    *outn = n + 28; return o;
+}
+static char *unseal(const unsigned char *b, int n) {
+    if (n < 29 || n > 65536) return NULL;
+    unsigned char t[16]; hmac16(b, n - 16, t); int bad = 0; for (int i = 0; i < 16; i++) bad |= t[i] ^ b[n - 16 + i]; if (bad) return NULL;
+    char *o = malloc((size_t)n - 27); memcpy(o, b + 12, (size_t)n - 28); xorStream(b, (unsigned char *)o, n - 28); o[n - 28] = 0; return o;
+}
+/* MQTT 3.1.1 (QoS 0 만) — WebSocket 의 바이너리 틀 하나 = 패킷 (모아서 나눔) */
+static void mqPacket(RL *r, int type, const unsigned char *body, int n) {
+    unsigned char *f = malloc((size_t)n + 5); int k = 0; f[k++] = (unsigned char)type;
+    int x = n; do { unsigned char d = x % 128; x /= 128; if (x) d |= 128; f[k++] = d; } while (x);
+    memcpy(f + k, body, (size_t)n); jdh_ws_send(r->ws, f, k + n, 0); free(f);
+}
+static int putStr(unsigned char *b, const char *s) { int n = (int)strlen(s); b[0] = (unsigned char)(n >> 8); b[1] = (unsigned char)n; memcpy(b + 2, s, (size_t)n); return n + 2; }
+static void mqConnect(RL *r) {
+    unsigned char b[128]; int k = 0; k += putStr(b, "MQTT"); b[k++] = 4; b[k++] = 2; b[k++] = 0; b[k++] = 60;
+    char cid[24]; char *h = jb_rand_token(16); snprintf(cid, sizeof cid, "lm%s", h); free(h); k += putStr(b + k, cid);
+    mqPacket(r, 0x10, b, k);
+}
+static void mqSubscribe(RL *r, const char *topic) { unsigned char b[160]; int k = 0; b[k++] = 0; b[k++] = 1; k += putStr(b + k, topic); b[k++] = 0; mqPacket(r, 0x82, b, k); }
+static void rlPublish(const char *topic, const unsigned char *d, int n) {
+    unsigned char *b = malloc((size_t)n + 200); int k = putStr(b, topic); memcpy(b + k, d, (size_t)n);
+    for (int i = 0; i < NRL; i++) if (RLS[i].st == 2) mqPacket(&RLS[i], 0x30, b, k + n);
+    free(b);
+}
+static int rlReady(void) { for (int i = 0; i < NRL; i++) if (RLS[i].st == 2) return 1; return 0; }
+static void rlDrop(void) { for (int i = 0; i < NRL; i++) { if (RLS[i].ws > 0) jdh_ws_close(RLS[i].ws); free(RLS[i].buf); } NRL = 0; }   /* 중계 연결만 닫음 */
+static void rlOpenAll(void) {
+    rlDrop();
+    const char *e = getenv("JDH_LOCMITT_RELAY"); char *list = strdup(e && *e ? e : RELAYS_DEF), *save = NULL;
+    for (char *u = strtok_r(list, ",", &save); u && NRL < 4; u = strtok_r(NULL, ",", &save)) {
+        int ws = jdh_ws_open_proto(u, "mqtt"); if (ws <= 0) continue;
+        memset(&RLS[NRL], 0, sizeof(RL)); RLS[NRL].ws = ws; RLS[NRL].t0 = peer_ms(); NRL++;
+    }
+    free(list);
+}
+static void rlCloseAll(void) {
+    rlDrop();
+    for (int i = 0; i < NHP; i++) { if (HPS[i].rtc > 0) lm_rtc_close(HPS[i].rtc); free(HPS[i].ans); } NHP = 0;
+    free(GOFFER); GOFFER = NULL; GOFN = 0; GRTC = 0; GANS = 0; CODE[0] = 0; TOPIC[0] = 0; SUBT[0] = 0;
+}
+static void relayMsg(const char *topic, const unsigned char *pl, int pn);
+static void rlPump(void) {
+    long long now = peer_ms();
+    for (int i = 0; i < NRL; i++) {
+        RL *r = &RLS[i]; if (r->st == 3) continue;
+        int s = jdh_ws_state(r->ws);
+        if (s >= 2 || s < 0 || (r->st < 2 && now - r->t0 > 15000)) { jdh_ws_close(r->ws); r->ws = 0; r->st = 3; continue; }
+        if (s == 1 && r->st == 0) { mqConnect(r); r->st = 1; r->ping = now; }
+        for (int n; (n = jdh_ws_peek(r->ws)) >= 0; ) {
+            r->buf = realloc(r->buf, (size_t)r->bn + (size_t)n + 1); jdh_ws_recv(r->ws, r->buf + r->bn, n); r->bn += n;
+            for (;;) {   /* 다 온 패킷마다 */
+                if (r->bn < 2) break;
+                int len = 0, mul = 1, k = 1; unsigned char d;
+                do { if (k >= r->bn) { len = -1; break; } d = r->buf[k++]; len += (d & 127) * mul; mul *= 128; } while ((d & 128) && k < 5);
+                if (len < 0 || k + len > r->bn) break;
+                int type = r->buf[0] >> 4; unsigned char *body = r->buf + k;
+                if (type == 2 && r->st == 1) { r->st = 2; if (SUBT[0]) mqSubscribe(r, SUBT); }   /* CONNACK */
+                else if (type == 3 && len >= 2) {   /* PUBLISH */
+                    int tl = body[0] << 8 | body[1], q = (r->buf[0] >> 1) & 3, off = 2 + tl + (q ? 2 : 0);
+                    if (off <= len) { char tp[128]; int cl = tl < 127 ? tl : 127; memcpy(tp, body + 2, (size_t)cl); tp[cl] = 0; relayMsg(tp, body + off, len - off); }
+                }
+                memmove(r->buf, r->buf + k + len, (size_t)(r->bn - k - len)); r->bn -= k + len;
+            }
+        }
+        if (r->st == 2 && now - r->ping > 25000) { mqPacket(r, 0xC0, NULL, 0); r->ping = now; }
+    }
+}
+static void relaySend(const char *topic, const char *json) { int n; unsigned char *b = seal(json, &n); rlPublish(topic, b, n); free(b); }
+static void relayMsg(const char *topic, const unsigned char *pl, int pn) {
+    char *m = unseal(pl, pn); if (!m) return;   /* 코드를 모르는 쪽이 보낸 것 · 깨진 것은 버림 */
+    char *t = peer_jstr(m, "t");
+    if (t && ROLE == 1 && !strcmp(t, "o")) {   /* 방장: 참가자의 연결 정보 → 답 */
+        char *g = peer_jstr(m, "g"), *cs = peer_jstr(m, "s");
+        if (g && cs && strlen(g) < 24) {
+            int hi = -1; for (int i = 0; i < NHP; i++) if (!strcmp(HPS[i].gid, g)) hi = i;
+            char gt[128]; snprintf(gt, sizeof gt, "%s/g/%s", TOPIC, g);
+            if (hi >= 0) { if (HPS[hi].ans) rlPublish(gt, HPS[hi].ans, HPS[hi].an); }   /* 같은 것을 또 보냄 = 답을 못 받음 → 다시 */
+            else {
+                int kind, slot; uint32_t gm; unsigned pn2; char *sdp = sdpUnpack(cs, &kind, &slot, &gm, &pn2);
+                const char *why = !sdp ? NULL : gm != (uint32_t)strtoul(GAME, NULL, 16) ? "game" : NMEM + NHP >= MAXP ? "full" : NULL;
+                if (sdp && why) { char *d = fmtS("{\"t\":\"d\",\"why\":\"%s\"}", why); relaySend(gt, d); free(d); }
+                else if (sdp && NHP < 16) {
+                    int r = lm_rtc_new(0, LM_STUN);
+                    if (r > 0 && lm_rtc_remote(r, sdp)) { memset(&HPS[NHP], 0, sizeof(HP)); snprintf(HPS[NHP].gid, 24, "%s", g); HPS[NHP].rtc = r; HPS[NHP].t0 = peer_ms(); NHP++;
+                        char ks[24], kj[32]; snprintf(ks, sizeof ks, "%.3s-%.3s", g, g + 3); snprintf(kj, sizeof kj, "\"%s\"", ks); qpush("knock", 0, kj); }   /* 누가 들어오려 함 → receive 에 ["knock", 0, "답신 코드"] · lm.accept 로 허락 */
+                    else if (r > 0) lm_rtc_close(r);
+                }
+                free(sdp);
+            }
+        }
+        free(g); free(cs);
+    } else if (t && ROLE == 2 && GRTC && !strcmp(t, "a") && !GANS) {   /* 참가자: 방장의 답 */
+        char *cs = peer_jstr(m, "s"); int kind, slot; uint32_t gm; unsigned pn2; char *sdp = cs ? sdpUnpack(cs, &kind, &slot, &gm, &pn2) : NULL;
+        if (sdp && lm_rtc_remote(GRTC, sdp)) { GANS = 1; PIN = pn2; }
+        free(sdp); free(cs);
+    } else if (t && ROLE == 2 && !strcmp(t, "d")) { char *w = peer_jstr(m, "why"); snprintf(DENY, sizeof DENY, "%s", w ? w : "?"); free(w); GST = 3; }
+    free(t); free(m);
+}
+static void hpPump(void) {   /* 방장: 중계로 온 참가자의 답을 보내고 · 열리면 참가자 연결로 */
+    if (!NRL && !NHP) return;
+    rlPump();
+    long long now = peer_ms();
+    for (int i = 0; i < NHP; i++) {
+        HP *h = &HPS[i];
+        if (!h->ans && h->ok) {   /* 방장이 허락한 뒤에만 답함 */
+            char buf[8192]; int r = lm_rtc_local(h->rtc, buf, sizeof buf);
+            if (r > 0) { buf[r < (int)sizeof buf ? r : (int)sizeof buf - 1] = 0; char *code = sdpPack(buf, 2, 0);
+                if (code) { char *j = fmtS("{\"t\":\"a\",\"s\":\"%s\"}", code); h->ans = seal(j, &h->an); free(j); free(code); char gt[128]; snprintf(gt, sizeof gt, "%s/g/%s", TOPIC, h->gid); rlPublish(gt, h->ans, h->an); } }
+        }
+        int s = lm_rtc_state(h->rtc);
+        if (s == 1 && NG < LM_MAXP + 8) { G[NG].id = 0; G[NG].link = -h->rtc; G[NG].hello = 0; G[NG].t0 = now; NG++; free(h->ans); HPS[i--] = HPS[--NHP]; continue; }
+        if (s >= 2 || s < 0 || now - h->t0 > (h->ok ? 60000 : 300000)) { lm_rtc_close(h->rtc); free(h->ans); HPS[i--] = HPS[--NHP]; }   /* 허락을 5분 · 이어지기를 1분 기다림 */
+    }
+}
+static void gcPump(void) {   /* 참가자 (코드): 내 연결 정보를 방장 주제에 (답이 올 때까지 3초마다) · 이어지면 중계를 닫음 */
+    if (!GRTC) return;
+    if (GST >= 1) { rlDrop(); return; }
+    rlPump();
+    if (!GOFFER) {
+        char buf[8192]; int r = lm_rtc_local(GRTC, buf, sizeof buf);
+        if (r > 0) { buf[r < (int)sizeof buf ? r : (int)sizeof buf - 1] = 0; char *code = sdpPack(buf, 1, 0); if (code) { char *j = fmtS("{\"t\":\"o\",\"g\":\"%s\",\"s\":\"%s\"}", GID, code); GOFFER = seal(j, &GOFN); free(j); free(code); } }
+    }
+    long long now = peer_ms();
+    if (GOFFER && !GANS && rlReady() && now - GSENT > 3000) { char ht[96]; snprintf(ht, sizeof ht, "%s/h", TOPIC); rlPublish(ht, GOFFER, GOFN); GSENT = now; }
+}
+
 int lm_stmt(Node *c, Env *env, int *st) {
     const char *n = c->name; *st = S_OK;
     /* 값은 잠그기 전에 셈 (셈 오류가 잠근 채로 나가지 않게) */
@@ -528,57 +707,68 @@ int lm_stmt(Node *c, Env *env, int *st) {
         for (int k = 0; k < NG; k++) if (G[k].hello == 1 && G[k].id == id) { lkClose(G[k].link); }
         pumpL(); pthread_mutex_unlock(&LMU); return 1;
     }
-    if (!strcmp(n, "offer")) {   /* lm.offer() as ("코드"); — 방장: 참가자 한 명에게 보낼 코드 (방이 없으면 코드 교환 방을 엶 · 일련번호 방에도 더할 수 있음) */
+    if (!strcmp(n, "offer")) {   /* lm.offer() as ("코드"); — 방장: 짧은 코드 방 (공개 중계 · 인터넷 · 셋 다) · 일련번호 방에도 더할 수 있음 · 다시 부르면 같은 코드 */
         rt_need_async(c);
-        if (ROLE == 2) LRT(c, "참가자는 코드를 만들 수 없습니다 — 코드는 방장이 lm.offer 로 만들고, 참가자는 lm.answer 로 답합니다");
+        if (ROLE == 2) LRT(c, "참가자는 방 코드를 만들 수 없습니다 — 코드는 방장이 lm.offer 로 만들고, 참가자는 lm.answer(\"코드\") 로 들어갑니다");
+        int fresh = !ROLE;
         if (!ROLE) {
             gameHash(); { const char *fp = getenv("JDH_LOCMITT_PIN"); PIN = fp && *fp ? (unsigned)atoi(fp) & 4095 : rnd12(); }
             SRV = 0; SERIAL[0] = 0; MAXP = LM_MAXP; NEXTID = 1; ME = 1; NMEM = 0; memAdd(1); NG = 0; qclear(); ROLE = 1; startPump();
         }
-        int slot = -1; for (int k = 0; k < LM_NOFF && slot < 0; k++) if (!OFR[k]) slot = k;
-        if (slot < 0) { slot = 0; lm_rtc_close(OFR[0]); OFR[0] = 0; }   /* 16개가 다 기다리는 중이면 가장 앞의 것을 버림 */
-        int id = lm_rtc_new(1, LM_STUN);
-        if (id <= 0) { if (!SRV && !NG) closeAll(); LRT(c, "이 판에서는 코드 교환 (WebRTC) 을 쓸 수 없습니다"); }
-        OFR[slot] = id;
-        char *sdp = rtcLocal(id, env, c, st); if (*st != S_OK) { pthread_mutex_unlock(&LMU); return 1; }
-        char *code = sdp ? sdpPack(sdp, 1, slot) : NULL; free(sdp);
-        if (!code) { lm_rtc_close(id); OFR[slot] = 0; LRT(c, "코드를 만들지 못했습니다 (WebRTC 가 연결 정보를 내지 않음)"); }
+        if (!CODE[0]) {
+            codeMake(CODE); codeDerive(CODE); rlOpenAll(); snprintf(SUBT, sizeof SUBT, "%s/h", TOPIC);
+            double t0 = perf_now();
+            while (!rlReady() && perf_now() - t0 < 12000) { int r = sleepT(env, c); if (r != S_OK) { *st = r; pthread_mutex_unlock(&LMU); return 1; } }
+            if (!rlReady()) { rlCloseAll(); CODE[0] = 0; if (fresh) closeAll(); LRT(c, "중계 (공개 서버) 에 연결하지 못했습니다 — 인터넷 연결을 확인하십시오 (같은 와이파이라면 lm.host 의 일련번호는 중계 없이 됨)"); }
+        }
+        char shown[20]; codeShow(CODE, shown);
         pthread_mutex_unlock(&LMU);
-        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(code); return 1;
+        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_str(shown); return 1;
     }
-    if (!strcmp(n, "answer")) {   /* lm.answer("코드") as ("답 코드"); — 참가자: 방장의 코드로 답 코드를 만듦 (방장이 lm.accept 하면 이어짐 · lm.on · receive 로 확인) */
+    if (!strcmp(n, "answer")) {   /* lm.answer("코드") as ("답신"); — 참가자: 방장의 코드로 들어가기를 청함 → 답신 코드 (6자) 를 방장에게 · 방장이 lm.accept 하면 이어짐 (lm.on · receive) */
         rt_need_async(c);
         if (ROLE) LRT(c, "이미 방에 있습니다 — 먼저 lm.leave(); 로 나가십시오");
-        int kind, slot; uint32_t g; unsigned pin; char *sdp = sdpUnpack(s0, &kind, &slot, &g, &pin); free(s0);
-        if (!sdp) LRT(c->args.v[0], "Locmitt 코드가 아닙니다 — 방장이 lm.offer 로 만든 코드 (LM… ) 를 그대로 넣으십시오");
-        if (kind != 1) { free(sdp); LRT(c->args.v[0], "방장이 만든 코드가 아닙니다 (답 코드는 방장이 lm.accept 에 넣습니다)"); }
-        gameHash(); if (g != (uint32_t)strtoul(GAME, NULL, 16)) { free(sdp); LRT(c->args.v[0], "다른 게임의 코드입니다 — 같은 게임끼리만 들어갈 수 있습니다"); }
-        int id = lm_rtc_new(0, LM_STUN);
-        if (id <= 0) { free(sdp); LRT(c, "이 판에서는 코드 교환 (WebRTC) 을 쓸 수 없습니다"); }
-        if (!lm_rtc_remote(id, sdp)) { free(sdp); lm_rtc_close(id); LRT(c->args.v[0], "코드를 읽지 못했습니다 (WebRTC 가 받지 않음)"); }
-        free(sdp);
-        PIN = pin; SERIAL[0] = 0; LINK = -id; GST = 0; HELLO = 0; DENY[0] = 0; ME = 0; NMEM = 0; qclear(); ROLE = 2; startPump();
-        char *mine = rtcLocal(id, env, c, st); if (*st != S_OK) { closeAll(); pthread_mutex_unlock(&LMU); return 1; }
-        char *code = mine ? sdpPack(mine, 2, slot) : NULL; free(mine);
-        if (!code) { closeAll(); LRT(c, "답 코드를 만들지 못했습니다 (WebRTC 가 연결 정보를 내지 않음)"); }
+        char cd[16]; int ok = codeNorm(s0, cd, 10); char got[64]; snprintf(got, sizeof got, "%s", s0); free(s0);
+        if (!ok) LRT(c->args.v[0], "방 코드가 아닙니다 (받은 값: \"%s\") — 방장의 코드 (예: K7QM-2XAP-9F · 10자) 를 그대로 넣으십시오", got);
+        int id = lm_rtc_new(1, LM_STUN);
+        if (id <= 0) LRT(c, "이 판에서는 코드 (WebRTC) 를 쓸 수 없습니다");
+        gameHash(); codeDerive(cd); { unsigned char rb[6]; randBytes(rb, 6); for (int q = 0; q < 6; q++) GID[q] = C32[rb[q] & 31]; GID[6] = 0; }   /* 답신 코드 6자 */
+        snprintf(SUBT, sizeof SUBT, "%s/g/%s", TOPIC, GID);
+        GRTC = id; GANS = 0; free(GOFFER); GOFFER = NULL; GSENT = 0;
+        SERIAL[0] = 0; LINK = -id; GST = 0; HELLO = 0; DENY[0] = 0; ME = 0; NMEM = 0; qclear(); ROLE = 2;
+        rlOpenAll(); startPump();
+        double t0 = perf_now();
+        while (!GSENT && GST == 0 && perf_now() - t0 < 12000) { int r = sleepT(env, c); if (r != S_OK) { closeAll(); pthread_mutex_unlock(&LMU); *st = r; return 1; } }
+        if (!GSENT || GST == 3) {
+            char why[16]; snprintf(why, sizeof why, "%s", DENY); int g = GST; closeAll();
+            if (g == 3 && !strcmp(why, "game")) LRT(c, "다른 게임의 방입니다 — 같은 게임끼리만 들어갈 수 있습니다");
+            if (g == 3 && !strcmp(why, "full")) LRT(c, "방이 꽉 찼습니다");
+            LRT(c, "중계 (공개 서버) 에 연결하지 못했습니다 — 인터넷 연결을 확인하십시오");
+        }
+        char rc[12]; snprintf(rc, sizeof rc, "%.3s-%.3s", GID, GID + 3);
+        rt_sys("⇄ Locmitt 들어가기를 청했습니다 — 답신 코드 %s 를 방장에게", rc);
         pthread_mutex_unlock(&LMU);
-        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(code); return 1;
+        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_str(rc); return 1;
     }
-    if (!strcmp(n, "accept")) {   /* lm.accept("답 코드"); — 방장: 이어짐 (열리면 receive 에 "join") */
-        if (ROLE != 1) LRT(c, "lm.accept 는 lm.offer 로 코드를 만든 방장이 씁니다");
-        int kind, slot; uint32_t g; unsigned pin; char *sdp = sdpUnpack(s0, &kind, &slot, &g, &pin); free(s0);
-        if (!sdp) LRT(c->args.v[0], "Locmitt 답 코드가 아닙니다 — 참가자가 lm.answer 로 만든 코드 (LM… ) 를 그대로 넣으십시오");
-        if (kind != 2) { free(sdp); LRT(c->args.v[0], "답 코드가 아닙니다 (이것은 방장의 코드 — 참가자가 lm.answer 에 넣습니다)"); }
-        if (g != (uint32_t)strtoul(GAME, NULL, 16)) { free(sdp); LRT(c->args.v[0], "다른 게임의 답 코드입니다"); }
-        if (slot < 0 || slot >= LM_NOFF || !OFR[slot]) { free(sdp); LRT(c->args.v[0], "이 답 코드에 맞는 코드가 없습니다 (이미 썼거나 · 방을 다시 열었거나 · 코드를 16개 넘게 만듦)"); }
-        if (!lm_rtc_remote(OFR[slot], sdp)) { free(sdp); LRT(c->args.v[0], "답 코드를 읽지 못했습니다 (WebRTC 가 받지 않음)"); }
-        free(sdp); pthread_mutex_unlock(&LMU); return 1;
+    if (!strcmp(n, "accept")) {   /* lm.accept("답신 코드"); — 방장: 그 참가자를 들임 (청함이 아직 안 왔으면 10초 기다림) · 열리면 receive 에 "join" */
+        rt_need_async(c);
+        if (ROLE != 1 || !CODE[0]) LRT(c, "lm.accept 는 lm.offer 로 코드 방을 연 방장이 씁니다");
+        char rc[12]; int ok = codeNorm(s0, rc, 6); char got[64]; snprintf(got, sizeof got, "%s", s0); free(s0);
+        if (!ok) LRT(c->args.v[0], "답신 코드가 아닙니다 (받은 값: \"%s\") — 참가자의 답신 코드 (예: 7KQ-2MX · 6자) 를 그대로 넣으십시오", got);
+        double t0 = perf_now(); int hit = 0;
+        for (;;) {
+            for (int q = 0; q < NHP; q++) if (!strcmp(HPS[q].gid, rc)) { HPS[q].ok = 1; HPS[q].t0 = peer_ms(); hit = 1; }
+            if (hit || perf_now() - t0 > 10000) break;
+            int r = sleepT(env, c); if (r != S_OK) { pthread_mutex_unlock(&LMU); *st = r; return 1; }
+        }
+        if (!hit) LRT(c->args.v[0], "이 답신 코드로 들어오려는 사람이 없습니다 (%s) — 참가자가 lm.answer 로 코드를 넣었는지 확인하십시오", got);
+        pthread_mutex_unlock(&LMU); return 1;
     }
     free(s0); free(jv); pthread_mutex_unlock(&LMU); return 0;
 }
 /* 식: lm.on · isHost · me · count · msgs · serial · peers · direct (key 0 ~ 7) */
-static const char *const LM_VALS[] = { "on", "isHost", "me", "count", "msgs", "serial", "peers", "direct" };
-int lm_value_key(const char *name) { for (int i = 0; i < 8; i++) if (!strcmp(name, LM_VALS[i])) return i; return -1; }
+static const char *const LM_VALS[] = { "on", "isHost", "me", "count", "msgs", "serial", "peers", "direct", "code" };
+int lm_value_key(const char *name) { for (int i = 0; i < 9; i++) if (!strcmp(name, LM_VALS[i])) return i; return -1; }
 Value lm_value(int k) {
     pthread_mutex_lock(&LMU); pumpL(); Value r;
     switch (k) {
@@ -588,6 +778,7 @@ Value lm_value(int k) {
     case 3: r = v_num(ROLE ? NMEM : 0); break;
     case 4: r = v_num(NQ); break;
     case 5: r = v_str(ROLE == 1 ? SERIAL : ""); break;
+    case 8: { char sh[20] = ""; if (ROLE == 1 && CODE[0]) codeShow(CODE, sh); r = v_str(sh); break; }   /* 방장의 짧은 코드 */
     case 7: { int n = 0; if (ROLE == 2) for (int i = 0; i < ND; i++) if (dlOpen(D[i].id)) n++; r = v_num(n); break; }   /* 참가자끼리 바로 이어진 수 */
     default: { int ids[LM_MAXP + 1], n = ROLE ? NMEM : 0; memcpy(ids, MEM, sizeof(int) * n); pthread_mutex_unlock(&LMU);
         Value l = v_list(1); for (int i = 0; i < n; i++) list_push(l.u.l, v_num(ids[i])); return l; }

@@ -1,18 +1,19 @@
 Use jawbreaker call jaw;
 Use Locmitt call lm;
 Use Zerver call zer;
-// Locmitt 코드 교환 시험 (참가자): 상자에서 코드를 꺼내 lm.answer · 답 코드를 상자에 넣음
+// Locmitt 짧은 코드 시험 (참가자): 상자에서 방장의 코드를 꺼내 lm.answer → 답신 코드를 상자에 넣고 · 방장이 허락하면 들어감
 run{
     zer.connect("box", "ws://127.0.0.1:7099");
     var string call code = "";
+    loop [zer.peerOn("box") == 0]{ jaw.wait(50); }
     loop [code == ""]{ zer.ask("box", "get", ["offer"]) as ("code"); jaw.wait(100); }
-    var string call ans = "";
-    lm.answer(code) as ("ans");
-    print("guest answer len=" + strLen(ans) + " on=" + lm.on);
+    var string call rep = "";
+    lm.answer(code) as ("rep");
+    print("guest reply len=" + strLen(rep) + " on=" + lm.on);
     var int call ok = 0;
-    zer.ask("box", "put", ["answer", ans]) as ("ok");
+    zer.ask("box", "put", ["reply", rep]) as ("ok");
     loop [lm.on == 0]{ jaw.wait(50); }
-    print("guest me=" + lm.me + " count=" + lm.count);
+    print("guest me=" + lm.me + " count=" + lm.count + " on=" + lm.on);
     var compound call d = ["hello", 7];
     lm.send(d);
     var compound call m = [];

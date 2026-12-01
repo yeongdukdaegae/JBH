@@ -125,9 +125,9 @@ Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · 쌓�
 Store	clear	builtin	("모음")	clear("$0");	Store · 모음을 모두 지움
 Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · 방장 · 일련번호 방을 엶 (EXE · APK)
 Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · 일련번호로 들어감
-Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 방장 · 참가자에게 보낼 코드
-Locmitt	answer	builtin	("코드") as ("string 변수")	answer($0);	Locmitt · 참가자 · 받은 코드로 답 코드
-Locmitt	accept	builtin	("답 코드")	accept($0);	Locmitt · 방장 · 답 코드를 넣어 이음
+Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 방장 · 방 코드 (10자)
+Locmitt	answer	builtin	("코드") as ("string 변수")	answer($0);	Locmitt · 참가자 · 코드로 청함 → 답신 코드
+Locmitt	accept	builtin	("답신 코드")	accept($0);	Locmitt · 방장 · 답신 코드의 사람을 들임
 Locmitt	send	builtin	(값)	send($0);	Locmitt · 모두에게 보냄
 Locmitt	sendTo	builtin	(번호, 값)	sendTo($0);	Locmitt · 한 사람에게 보냄
 Locmitt	receive	builtin	() as ("compound 변수")	receive() as ("$0");	Locmitt · 받기 → [종류, 번호, 값]
@@ -139,6 +139,7 @@ Locmitt	me	var	int	me	Locmitt · 내 번호 (방장 = 1)
 Locmitt	count	var	int	count	Locmitt · 방의 사람 수
 Locmitt	msgs	var	int	msgs	Locmitt · 쌓인 것
 Locmitt	serial	var	string	serial	Locmitt · 일련번호 (방장)
+Locmitt	code	var	string	code	Locmitt · 방장의 방 코드
 Locmitt	peers	var	compound	peers	Locmitt · 방의 번호들
 Locmitt	direct	var	int	direct	Locmitt · 참가자끼리 바로 이어진 수
 DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)

@@ -6,7 +6,7 @@
 · 运行错误只结束该 run — 留下 ✖ 行 (失败信号)，其他 run · 画面继续 · 只有检查错误 · 内存不足等严重错误才全部停止 (EXE · HTML · APK)
 · 「打开文件夹」 窗口改为 Windows 11 文件资源管理器样式 (地址栏 · 搜索 · 快速访问) · 窗口标题 · 按钮使用设置的语言 — 取代以前的文件夹树
 新增
-· Locmitt (Use Locmitt call lm;) — 拥有同一游戏的人无需服务器即可交换数据 · 房主 lm.host · 参加者 lm.join("序列号") (同一网络 · EXE · APK 当房主) · 交换代码 lm.offer · answer · accept (互联网 · WebRTC · 都可当房主) · 参加者之间直接连接 · send · sendTo · receive
+· Locmitt (Use Locmitt call lm;) — 拥有同一游戏的人无需服务器即可交换数据 · 房主 lm.host · 参加者 lm.join("序列号") (同一网络 · EXE · APK 当房主) · 短代码 lm.offer (10 字符房间代码) · answer (6 字符回复) · accept (互联网 · 公共中继 + WebRTC · 都可当房主) · 参加者之间直接连接 · send · sendTo · receive
 · 剪贴板 — jaw.copyText("文字"); · jaw.pasteText() as ("s"); (EXE · HTML · APK)
 · jaw.timeSetUtc(小时); — jaw.now… 按 UTC+小时 · 值 jaw.nowUtc (当前时差) · HTML · APK 的 jaw.now… 跟随浏览器时区 (之前为 UTC)
 · dis.setResol(短边); — 设置分辨率 (例: dis.setResol(720); = 与以前相同 · 0 = 适应屏幕)
