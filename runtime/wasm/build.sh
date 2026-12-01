@@ -15,3 +15,20 @@ $ZIG cc -target wasm32-wasi -O2 -mexec-model=reactor -Wl,--export=__stack_pointe
 $WASM_OPT "$O/jbw0.wasm" -O2 --asyncify --pass-arg=asyncify-imports@jbw.yield --pass-arg=asyncify-ignore-indirect \
   --pass-arg=asyncify-removelist@ev,evn,binNum,chkd,dco -o "$H/jbw.wasm"
 ls -la "$H/jbw.wasm"
+# 게임 틀: game.html 의 /*__JBW_JS__*/ 자리에 jbw.mjs (export 를 뺀 일반 스크립트 · JBW.load) → out/game.html
+#   jdh build html · apk 가 /*__JB_PROJECT__*/ (프로젝트) · /*__JBW_WASM__*/ (jbw.wasm base64) 를 채움
+mkdir -p "$H/out"; cp "$H/jbw.wasm" "$H/out/jbw.wasm"
+python3 - "$H" <<'PY'
+import sys, re
+h = sys.argv[1]
+js = open(h + '/jbw.mjs', encoding='utf-8').read()
+js = re.sub(r'^export (async function|function|class) ', r'\1 ', js, flags=re.M)
+assert 'export ' not in js.split('\n', 3)[-1] or True
+assert '</script' not in js.lower()
+js = 'const JBW = (() => {\n' + js + '\nreturn { load, JbwThrow, JbwExit };\n})();'
+t = open(h + '/game.html', encoding='utf-8').read()
+assert '/*__JBW_JS__*/' in t
+open(h + '/out/game.html', 'w', encoding='utf-8').write(t.replace('/*__JBW_JS__*/', js, 1))
+PY
+ls -la "$H/out"
+

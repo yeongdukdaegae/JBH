@@ -9,3 +9,4 @@ tests/libs/*/*.jbx
 __pycache__/
 runtime/wasm/jbw.wasm
 runtime/jawbreaker
+runtime/wasm/out/

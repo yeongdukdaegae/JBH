@@ -47,7 +47,8 @@
 extern "C" {
 #endif
 
-#ifdef __wasm__
+/* JDH_IN_ENGINE: jdh build html · apk 가 라이브러리를 게임 엔진 (wasm) 안에 같이 컴파일할 때 — wasm 이라도 EXE 와 같은 꼴 (이름 앞에 JDH_LIB · 엔진 함수를 바로 부름) */
+#if defined(__wasm__) && !defined(JDH_IN_ENGINE)
 #define JDH__EXPORT(n) __attribute__((export_name(#n)))
 #define JDH__IMPORT(n) __attribute__((import_module("jdh"), import_name(#n)))
 #else
@@ -165,7 +166,7 @@ JDH__IMPORT(req_read) int jdh_req_read(int rid, int offset, void *buf, int n);  
 /* 답함: status (200 · 404 …) · headers 는 "이름: 값\n…" (없으면 NULL · Content-Type 이 없으면 text/plain; charset=utf-8) · body n 바이트 — 1 = 보냄 */
 JDH__IMPORT(req_respond) int jdh_req_respond(int rid, int status, const char *headers, const void *body, int n);
 
-#ifdef __wasm__
+#if defined(__wasm__) && !defined(JDH_IN_ENGINE)
 #define JDH_COMMAND(name, ...) JDH__EXPORT(jdh_cmd_##name) void jdh_cmd_##name(__VA_ARGS__)
 #define JDH_VALUE(type, name) JDH__EXPORT(jdh_val_##name) type jdh_val_##name(void)
 #define JDH_FUNCTION(type, name, ...) JDH__EXPORT(jdh_cmd_##name) type jdh_cmd_##name(__VA_ARGS__)
@@ -201,7 +202,7 @@ typedef const double *jb_floats;
 typedef const char *const *jb_strs;
 typedef const double *jb_matrix;
 typedef const char *jb_json;
-#ifdef __wasm__
+#if defined(__wasm__) && !defined(JDH_IN_ENGINE)
 #include <stdlib.h>
 /* 엔진이 문자열 · 리스트 · 행렬 인자를 넣어 두는 자리 (명령마다 비움 · 8바이트 맞춤) — 건드리지 않아도 됩니다
  *   64KB 를 넘는 것은 malloc 으로 따로 잡았다가 다음 명령 때 돌려줌 */

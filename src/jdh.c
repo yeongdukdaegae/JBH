@@ -1209,36 +1209,8 @@ static void csCopyDlls(const char *exeOut) {   /* C# DLL 을 실행 파일 옆�
     for (int i = 0; i < NCSDLL; i++) { const char *bn = strrchr(CSDLL[i], '/') ? strrchr(CSDLL[i], '/') + 1 : CSDLL[i]; char *to = fmtdup("%s/%s", d, bn); copyFile(CSDLL[i], to); printf("  C# DLL: %s\n", to); free(to); }
     free(d);
 }
-static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
-    const char *pd = projDir(projArg);
-    char *home = homeDir(), *sdk = sdkDir();
-    if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
-    const char *rte = getenv("JDH_RUNTIME"), *sdle = getenv("JDH_SDL");
-    char *rt = rte && *rte ? xdup(rte) : fmtdup("%s/runtime", sdk), *sdl = sdle && *sdle ? xdup(sdle) : fmtdup("%s/SDL2", sdk);
-    char *rtsrc = fmtdup("%s/src", rt);
-    if (!isDir(rtsrc)) die("실행기 소스가 없습니다: %s — JDH 를 다시 설치해 주세요", rtsrc);
-    (void)home;
-    char *bd = fmtdup("%s/build/jdh", pd); mkdirs(bd);
-    /* 1. 라이브러리 풀기 · 잇는 표 만들기 */
-    int nj; char **jbx = jbxFind(pd, &nj);
-    for (int li = 0; li < nj; li++) { char *full = fmtdup("%s/%s", pd, jbx[li]); free(jbx[li]); jbx[li] = full; }
-    { int ns; SrcLib *sl = srcLibs(pd, &ns, 1);   /* C · C++ · C# 하위 언어 → 구운 .jbx 도 같이 */
-      for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
-    char *key = NULL;
-    if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) 가 같으면 */
-        key = fmtdup("jdh %s\nsdk %s\n%s\n", JDH_VERSION, sdk, console ? "console" : "window");
-        for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
-        char *kp = fmtdup("%s.key", base); size_t kl = 0;
-        unsigned char *kb = isFile(kp) && isFile(base) ? readAll(kp, &kl) : NULL;
-        if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) {
-            char *out = outArg ? xdup(outArg) : fmtdup("%s/%s.exe", pd, projName(pd));
-            remove(out); copyFile(base, out); appendPayload(out, pd);
-            printf("✔ 실행기는 그대로 · 프로젝트 파일만 새로 붙였습니다: %s\n", out);
-            csCopyDlls(out);
-            free(kb); free(kp); return 0;
-        }
-        free(kb); free(kp);
-    }
+/* 사용자 라이브러리 (.jbx) → 실행기에 잇는 표 (bd/jdh_ext_gen.c) · 라이브러리 C 소스를 bd/x<번호>/ 에 풂 — EXE · wasm (HTML · APK) 이 같이 씀 */
+static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, int **objlibO, int *nobjO) {
     char *gen = xdup("/* jdh build exe 가 만든 파일 — 사용자 라이브러리를 실행기에 잇는 표 */\n#include \"jdh_native.h\"\n");
     char *tbl = xdup("");
     char **objsrc = NULL; int *objlib = NULL; int nobj = 0;
@@ -1314,6 +1286,41 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     }
     gen = catf(gen, "const JdhLib JDH_LIBS[] = {\n%s    {0}\n};\nconst int JDH_NLIBS = %d;\n", tbl, nj);
     char *genp = fmtdup("%s/jdh_ext_gen.c", bd); writeAll(genp, gen, strlen(gen));
+    *objsrcO = objsrc; *objlibO = objlib; *nobjO = nobj;
+    return genp;
+}
+static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
+    const char *pd = projDir(projArg);
+    char *home = homeDir(), *sdk = sdkDir();
+    if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
+    const char *rte = getenv("JDH_RUNTIME"), *sdle = getenv("JDH_SDL");
+    char *rt = rte && *rte ? xdup(rte) : fmtdup("%s/runtime", sdk), *sdl = sdle && *sdle ? xdup(sdle) : fmtdup("%s/SDL2", sdk);
+    char *rtsrc = fmtdup("%s/src", rt);
+    if (!isDir(rtsrc)) die("실행기 소스가 없습니다: %s — JDH 를 다시 설치해 주세요", rtsrc);
+    (void)home;
+    char *bd = fmtdup("%s/build/jdh", pd); mkdirs(bd);
+    /* 1. 라이브러리 풀기 · 잇는 표 만들기 */
+    int nj; char **jbx = jbxFind(pd, &nj);
+    for (int li = 0; li < nj; li++) { char *full = fmtdup("%s/%s", pd, jbx[li]); free(jbx[li]); jbx[li] = full; }
+    { int ns; SrcLib *sl = srcLibs(pd, &ns, 1);   /* C · C++ · C# 하위 언어 → 구운 .jbx 도 같이 */
+      for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
+    char *key = NULL;
+    if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) 가 같으면 */
+        key = fmtdup("jdh %s\nsdk %s\n%s\n", JDH_VERSION, sdk, console ? "console" : "window");
+        for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
+        char *kp = fmtdup("%s.key", base); size_t kl = 0;
+        unsigned char *kb = isFile(kp) && isFile(base) ? readAll(kp, &kl) : NULL;
+        if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) {
+            char *out = outArg ? xdup(outArg) : fmtdup("%s/%s.exe", pd, projName(pd));
+            remove(out); copyFile(base, out); appendPayload(out, pd);
+            printf("✔ 실행기는 그대로 · 프로젝트 파일만 새로 붙였습니다: %s\n", out);
+            csCopyDlls(out);
+            free(kb); free(kp); return 0;
+        }
+        free(kb); free(kp);
+    }
+    char **objsrc = NULL; int *objlib = NULL; int nobj = 0;
+    char *genp = genExtTable(bd, jbx, nj, &objsrc, &objlib, &nobj);
     if (getenv("JDH_GEN_ONLY")) { printf("✔ 표를 만들었습니다: %s\n", genp); return 0; }
     /* 2. 컴파일: 라이브러리 C (라이브러리마다 이름을 구분) → 실행기 + 표 + 라이브러리 */
     char *zig = zigCmd(); const char *tg = "-target x86_64-windows-gnu";
@@ -1646,19 +1653,86 @@ static const char *uiLang(void) {
 #endif
 }
 /* 게임 HTML 한 파일 (HTML 만들기 · APK 의 assets/index.html) — ram: 램 한도 ("auto" · MB · "0" = 무제한 · NULL = 틀 그대로) */
+/* HTML · APK 의 엔진 (C 엔진 wasm · runtime/wasm) — 라이브러리 (.jbx · Use c · cpp) 가 없으면 미리 만든 SDK 의 wasm/jbw.wasm,
+ *   있으면 EXE 처럼 엔진 소스 + 라이브러리 C + 표를 wasm32-wasi 로 같이 컴파일하고 wasm-opt --asyncify (runtime/wasm/build.sh 와 같은 설정)
+ *   돌려줌: wasm 파일 경로 · 같은 라이브러리면 다시 컴파일하지 않음 (build/jdh/wasm/game.wasm.key) */
+static const char *WASM_SRC[] = { "lex", "parse", "check", "value", "builtins", "store", "run", "main", "gfx", "peer", "render", "audio", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+static char *wasmOptCmd(void) {
+    const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
+    char *h = homeDir();
+    if (h) {
+#ifdef _WIN32
+        char *p = fmtdup("%s\\toolchain\\binaryen\\bin\\wasm-opt.exe", h);
+#else
+        char *p = fmtdup("%s/toolchain/binaryen/bin/wasm-opt", h);
+#endif
+        if (isFile(p)) { char *q = fmtdup("\"%s\"", p); free(p); return q; }
+        free(p);
+    }
+    return xdup("wasm-opt");
+}
+static char *gameWasm(const char *pd) {
+    char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
+    int nj; char **jbx = jbxFind(pd, &nj);
+    for (int li = 0; li < nj; li++) { char *full = fmtdup("%s/%s", pd, jbx[li]); free(jbx[li]); jbx[li] = full; }
+    { int ns; SrcLib *sl = srcLibs(pd, &ns, 0);   /* C · C++ 하위 언어 (C# 은 EXE 에서만 — srcLibs 가 거부) */
+      for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
+    if (!nj) {   /* 라이브러리 없음: 미리 만든 엔진 */
+        const char *e = getenv("JDH_WASM"); char *w = e && *e ? xdup(e) : fmtdup("%s/wasm/jbw.wasm", sdk);
+        if (!isFile(w)) die("게임 엔진 (wasm) 이 없습니다: %s — JDH 를 다시 설치해 주세요", w);
+        return w;
+    }
+    const char *rte = getenv("JDH_RUNTIME"); char *rt = rte && *rte ? xdup(rte) : fmtdup("%s/runtime", sdk), *rtsrc = fmtdup("%s/src", rt), *sdlw = fmtdup("%s/wasm/sdl", rt);
+    if (!isDir(rtsrc) || !isDir(sdlw)) die("실행기 소스가 없습니다: %s — JDH 를 다시 설치해 주세요", isDir(rtsrc) ? sdlw : rtsrc);
+    char *bd = fmtdup("%s/build/jdh/wasm", pd); mkdirs(bd);
+    char *out = fmtdup("%s/game.wasm", bd), *kp = fmtdup("%s.key", out);
+    char *key = fmtdup("jdh %s\nsdk %s\nwasm\n", JDH_VERSION, sdk);
+    for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
+    { size_t kl = 0; unsigned char *kb = isFile(kp) && isFile(out) ? readAll(kp, &kl) : NULL;
+      if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) { free(kb); printf("  게임 엔진 (wasm): 라이브러리가 그대로라 다시 컴파일하지 않음\n"); return out; } free(kb); }
+    char **objsrc; int *objlib, nobj; char *genp = genExtTable(bd, jbx, nj, &objsrc, &objlib, &nobj);
+    char *zig = zigCmd(), *opt = wasmOptCmd(); const char *tg = "-target wasm32-wasi";
+    printf("  게임 엔진 (wasm) 을 라이브러리와 같이 컴파일합니다 (처음에는 1분쯤 걸릴 수 있습니다)…\n");
+    char *objs = xdup(""); int anyCpp = 0;
+    for (int q = 0; q < nobj; q++) {
+        int cpp = endsWith(objsrc[q], ".cpp"); anyCpp |= cpp;
+        char *o = fmtdup("%s/x%d_%d.o", bd, objlib[q], q);
+        char *cmd = fmtdup("%s %s %s -O2 -c -w%s -DJDH_IN_ENGINE -DJDH_LIB=x%d -I\"%s\" -o \"%s\" \"%s\"", zig, cpp ? "c++" : "cc", tg, cpp ? " -fno-exceptions" : "", objlib[q], sdk, o, objsrc[q]);
+        if (run(cmd)) die("라이브러리의 C 구현을 컴파일하지 못했습니다: %s", objsrc[q]);
+        objs = catf(objs, " \"%s\"", o); free(cmd); free(o);
+    }
+    for (int q = 0; WASM_SRC[q]; q++) {
+        char *o = fmtdup("%s/rt_%s.o", bd, WASM_SRC[q]);
+        char *cmd = fmtdup("%s cc %s -O2 -c -w -DJB_WASM -I\"%s\" -I\"%s/vendor\" -I\"%s\" -I\"%s\" -o \"%s\" \"%s/%s.c\"", zig, tg, sdlw, rt, rtsrc, sdk, o, rtsrc, WASM_SRC[q]);
+        if (run(cmd)) die("게임 엔진 소스를 컴파일하지 못했습니다: %s.c", WASM_SRC[q]);
+        objs = catf(objs, " \"%s\"", o); free(cmd); free(o);
+    }
+    { char *o = fmtdup("%s/ext_gen.o", bd), *cmd = fmtdup("%s cc %s -O2 -c -w -I\"%s\" -I\"%s\" -o \"%s\" \"%s\"", zig, tg, rtsrc, sdk, o, genp);
+      if (run(cmd)) die("라이브러리 표를 컴파일하지 못했습니다"); objs = catf(objs, " \"%s\"", o); free(cmd); free(o); }
+    char *raw = fmtdup("%s/game0.wasm", bd);
+    char *cmd = fmtdup("%s %s %s -O2 -mexec-model=reactor -Wl,--export=__stack_pointer -o \"%s\"%s", zig, anyCpp ? "c++" : "cc", tg, raw, objs);
+    if (run(cmd)) die("게임 엔진 (wasm) 을 링크하지 못했습니다");
+    free(cmd);
+    cmd = fmtdup("%s \"%s\" -O2 --asyncify --pass-arg=asyncify-imports@jbw.yield --pass-arg=asyncify-ignore-indirect --pass-arg=asyncify-removelist@ev,evn,binNum,chkd,dco -o \"%s\"", opt, raw, out);
+    if (run(cmd) || !isFile(out)) die("wasm-opt 를 돌리지 못했습니다 (%s) — JDH 를 다시 설치하거나 JDH_WASM_OPT 를 확인하십시오", opt);
+    writeAll(kp, key, strlen(key));
+    return out;
+}
 static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut, int *netOut, int *grantOut) {
     char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
     if (!lang) lang = uiLang();
     const char *te = getenv("JDH_HTML_TEMPLATE");   /* 시험용: 틀 파일 */
-    char *tp = te && *te ? xdup(te) : fmtdup("%s/html/game-%s.html", sdk, lang);
+    char *tp = te && *te ? xdup(te) : fmtdup("%s/html/game.html", sdk);   /* C 엔진 wasm 의 틀 (runtime/wasm/game.html) */
+    if (!isFile(tp)) { free(tp); tp = fmtdup("%s/html/game-%s.html", sdk, lang); }   /* 예전 틀 (웹 엔진) */
     if (!isFile(tp)) { free(tp); tp = fmtdup("%s/html/game-ko.html", sdk); }
     size_t tl; unsigned char *tpl = readAll(tp, &tl);
     if (!tpl) die("HTML 틀이 없습니다: %s — JDH 를 다시 설치해 주세요", tp);
+    int cw = strstr((char *)tpl, "/*__JBW_WASM__*/") != NULL;   /* C 엔진 틀: 라이브러리는 엔진에 같이 컴파일 (.jbx 를 파일로 넣지 않음 · EXE 와 같음) */
     /* 파일들 */
     PList pl = { NULL, 0 }; projScan(pd, "", &pl);
     Sb grant = {0}, net = {0}; int nj; char **jl = jbxFind(pd, &nj);
     { int ns; SrcLib *sl = srcLibs(pd, &ns, 0);   /* C · C++ 하위 언어: 구운 것을 lib/<id>.jbx 자리로 (웹이 같은 스레드의 wasm 으로 돌림) */
-      for (int k = 0; k < ns; k++) {
+      for (int k = 0; k < ns && !cw; k++) {
           unsigned char *raw; size_t rl; JV *j = jbxManifest(sl[k].jbx, &raw, &rl); (void)j;
           char *rel = fmtdup("lib/%s.jbx", sl[k].id), *dst = fmtdup("%s/build/jdh/src/%s.jbx", pd, sl[k].id); (void)dst;
           pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = rel;
@@ -1668,7 +1742,7 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
           SRCMAP = realloc(SRCMAP, sizeof(char*) * 2 * (NSRCMAP + 1)); SRCMAP[2 * NSRCMAP] = xdup(rel); SRCMAP[2 * NSRCMAP + 1] = xdup(sl[k].jbx); NSRCMAP++;
       } }
     for (int q0 = 0; q0 < nj; q0++) {
-        pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = xdup(jl[q0]);
+        if (!cw) { pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = xdup(jl[q0]); }
         char *jp = fmtdup("%s/%s", pd, jl[q0]); unsigned char *raw; size_t rl; JV *j = jbxManifest(jp, &raw, &rl);
         const char *id = jgets(j, "id"); JV *pm = jget(j, "permissions");
         if (id && pm && pm->k == J_ARR) for (int q = 0; q < pm->n; q++) if (pm->items[q]->k == J_STR) {
@@ -1685,6 +1759,7 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
     int nf = 0;
     for (int i = 0; i < pl.n; i++) {
         if (endsWith(pl.path[i], ".bat") || endsWith(pl.path[i], ".html")) continue;   /* run.bat · 만든 HTML 등은 넣지 않음 */
+        if (cw && (endsWith(pl.path[i], ".jbx") || !strncmp(pl.path[i], "build/", 6))) continue;   /* C 엔진: 라이브러리는 엔진 안에 */
         char *fp = fmtdup("%s/%s", pd, pl.path[i]);
         for (int k = 0; k < NSRCMAP; k++) if (!strcmp(SRCMAP[2 * k], pl.path[i])) { free(fp); fp = xdup(SRCMAP[2 * k + 1]); }   /* C · C++ 하위 언어를 구운 것 */
         size_t len; unsigned char *b = readAll(fp, &len); free(fp);
@@ -1717,6 +1792,13 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
         if (!ok) die("--ram 은 auto 또는 MB 수 (0 = 무제한) 입니다: %s", ram);
         *ra = 0; sbStr(&html, rest); sbStr(&html, "JBMEM.set("); sbStr(&html, strcmp(ram, "auto") ? ram : "\"auto\""); sbStr(&html, ");"); sbStr(&html, ra + strlen(rm));
     } else sbStr(&html, rest);
+    if (cw) {   /* 엔진 (wasm) 을 base64 로 */
+        char *wp = gameWasm(pd); size_t wl; unsigned char *wb = readAll(wp, &wl); if (!wb) die("게임 엔진 (wasm) 을 읽을 수 없습니다: %s", wp);
+        char *w64 = b64(wb, wl); free(wb);
+        char *at2 = strstr(html.s, "/*__JBW_WASM__*/");
+        if (at2) { Sb h2 = {0}; *at2 = 0; sbStr(&h2, html.s); sbStr(&h2, w64); sbStr(&h2, at2 + strlen("/*__JBW_WASM__*/")); free(html.s); html = h2; }
+        free(w64);
+    }
     if (nfOut) *nfOut = nf;
     if (netOut) *netOut = net.n > 0;
     if (grantOut) *grantOut = grant.n > 0;

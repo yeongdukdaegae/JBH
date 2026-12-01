@@ -39,9 +39,8 @@ const JBW_WASM = "/*__JBW_WASM__*/";
     const dec = d => { const b = atob(d.slice(d.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
     for (const [p, v] of Object.entries(PROJECT.files || {})) e.file(p, typeof v === 'string' && /^data:[^,]*;base64,/.test(v) ? dec(v) : v);
     if (!e.build()) { loadBox.remove(); return; }
-    const code = await e.run({ frame: () => new Promise(r => requestAnimationFrame(r)), memLimitMB: JBMEM.mb });
-    if (!cv.hidden) return; loadBox.remove();
-    if (code) showErr('');
+    await e.run({ frame: () => new Promise(r => requestAnimationFrame(r)), memLimitMB: JBMEM.mb });
+    if (loadBox.isConnected) loadBox.remove();
   } catch (x) { loadBox.remove(); showErr('✖ ' + (x && x.message || x) + '\n'); }
 })();
 </script>

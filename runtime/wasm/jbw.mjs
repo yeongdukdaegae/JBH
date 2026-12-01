@@ -108,6 +108,7 @@ export async function load(bytes, io = {}) {
       const frame = opt.frame || (() => sleep(0));
       for (;;) {
         if (halted) break;
+        if (opt.memLimitMB > 0 && mem.buffer.byteLength > opt.memLimitMB * 1048576) { err('✖ 메모리 한도 (' + opt.memLimitMB + 'MB) 를 넘었습니다 — 설정의 램 한도를 늘리십시오\n'); halted = 'error'; break; }
         G.frame(ex);
         let done;
         try { done = ex.jbw_step(); } catch (e) { ex.__stack_pointer.value = sp0; if (e instanceof JbwThrow) { halted = 'error'; break; } throw e; }
