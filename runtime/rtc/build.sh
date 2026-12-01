@@ -23,9 +23,9 @@ set(CMAKE_CXX_COMPILER "$ZP" c++ -target x86_64-windows-gnu)
 set(CMAKE_AR "$AP")
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 T
-cmake -S mbedtls -B mb -G Ninja -DCMAKE_TOOLCHAIN_FILE="$WP/tc.cmake" -DCMAKE_BUILD_TYPE=Release -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DMBEDTLS_FATAL_WARNINGS=OFF -DCMAKE_INSTALL_PREFIX="$WP/pre" > mb.log 2>&1 || { tail -30 mb.log; exit 1; }
+cmake -S mbedtls -B mb -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_TOOLCHAIN_FILE="$WP/tc.cmake" -DCMAKE_BUILD_TYPE=Release -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DMBEDTLS_FATAL_WARNINGS=OFF -DCMAKE_INSTALL_PREFIX="$WP/pre" > mb.log 2>&1 || { tail -30 mb.log; exit 1; }
 cmake --build mb --target install > mbb.log 2>&1 || { tail -30 mbb.log; exit 1; }
-cmake -S ldc -B lb -G Ninja -DCMAKE_TOOLCHAIN_FILE="$WP/tc.cmake" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DUSE_MBEDTLS=ON -DCMAKE_PREFIX_PATH="$WP/pre" -DNO_WEBSOCKET=ON -DNO_MEDIA=ON -DNO_EXAMPLES=ON -DNO_TESTS=ON > lb.log 2>&1 || { tail -30 lb.log; exit 1; }
+cmake -S ldc -B lb -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_TOOLCHAIN_FILE="$WP/tc.cmake" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DUSE_MBEDTLS=ON -DCMAKE_PREFIX_PATH="$WP/pre" -DNO_WEBSOCKET=ON -DNO_MEDIA=ON -DNO_EXAMPLES=ON -DNO_TESTS=ON > lb.log 2>&1 || { tail -30 lb.log; exit 1; }
 cmake --build lb > lbb.log 2>&1 || { tail -30 lbb.log; exit 1; }
 mkdir -p "$OUT/include/rtc" "$OUT/lib"
 cp ldc/include/rtc/*.h "$OUT/include/rtc/"
