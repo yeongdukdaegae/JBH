@@ -1327,7 +1327,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     char *name = projName(pd);
     char *out = outArg ? xdup(outArg) : fmtdup("%s/%s.exe", pd, name);
     char *srcs = xdup(""); DIR *sd = opendir(rtsrc); struct dirent *se; int nrt = 0;
-    while (sd && (se = readdir(sd))) if (endsWith(se->d_name, ".c") && strcmp(se->d_name, "ext_none.c")) { srcs = catf(srcs, " \"%s/%s\"", rtsrc, se->d_name); nrt++; }
+    while (sd && (se = readdir(sd))) if (endsWith(se->d_name, ".c") && strcmp(se->d_name, "ext_none.c") && strncmp(se->d_name, "wasm", 4))   /* wasm*.c = HTML · APK 판 (runtime/wasm) */ { srcs = catf(srcs, " \"%s/%s\"", rtsrc, se->d_name); nrt++; }
     if (sd) closedir(sd);
     if (!nrt) die("실행기 소스가 비어 있습니다: %s", rtsrc);
     char *sdla = fmtdup("%s/lib/libSDL2.a", sdl);

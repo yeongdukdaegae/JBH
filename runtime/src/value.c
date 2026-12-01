@@ -30,9 +30,16 @@ Value v_copy(Value v) {
     return v;
 }
 Value v_own(Value v) { return v_copy(v); }
+#ifdef JB_WASM   /* run.c 의 s = s + "글자": 마지막으로 이어 붙인 문자열의 길이 (wasm 의 strlen 은 느림) — 그 문자열을 해제하면 지움 */
+const char *JB_SLEN_P; size_t JB_SLEN_N;
+#endif
 void v_free(Value *v) {
     switch (v->k) {
+#ifdef JB_WASM
+    case V_STR: if (v->u.s == JB_SLEN_P) JB_SLEN_P = NULL; free(v->u.s); break;
+#else
     case V_STR: free(v->u.s); break;
+#endif
     case V_DATA: if (--v->u.dt->rc <= 0) { free(v->u.dt->b); free(v->u.dt); } break;
     case V_MAT: free(v->u.m->d); free(v->u.m); break;
     case V_LIST: for (int i = 0; i < v->u.l->n; i++) v_free(&v->u.l->items[i]); free(v->u.l->items); free(v->u.l); break;

@@ -19,8 +19,10 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#ifndef JB_WASM
 #include <signal.h>
 #include <sys/wait.h>
+#endif
 #endif
 int jdh_ws_open(const char *url); int jdh_ws_state(int id); int jdh_ws_send(int id, const void *data, int n, int text);
 int jdh_ws_peek(int id); int jdh_ws_recv(int id, void *buf, int n); void jdh_ws_close(int id); int jdh_ws_ping(int id); int jdh_ws_rtt(int id);
@@ -112,6 +114,7 @@ static const char *jpVal(const char *p, JB_ *o) {
 }
 static char *objPairs(const char *s) { if (!s || !strchr(s, '{')) return NULL; JB_ o = {0}; jpVal(s, &o); return o.b; }
 char *jb_obj_pairs(const char *s) { return objPairs(s); }   /* fromJson (builtins · run.c) 도 같은 규칙 */
+#ifndef JB_WASM   /* wasm 판은 위의 JSON 도우미만 (네트워크는 JS 쪽 · 만드는 중) */
 static int jparseP(const char *s, Value *v) { char *t = objPairs(s); int r = json_parse(t ? t : s, v); free(t); return r; }
 static long long pmsNow(void);
 static int peerHandle(Peer *P, const char *line) {   /* 한 메시지 → 답 · 알림 */
@@ -644,3 +647,4 @@ Value peer_query(Node *e, Env *env) {
     }
     return out;
 }
+#endif

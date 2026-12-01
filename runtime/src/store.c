@@ -21,16 +21,26 @@ static int nameOk(const char *n) {
     for (const char *p = n; *p; p++) { unsigned char c = (unsigned char)*p; if (!(c == '_' || c == '-' || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))) return 0; }
     return 1;
 }
+#ifdef JB_WASM   /* wasm 판 (HTML · APK): 브라우저 저장 공간 (localStorage jawbreaker.store.<프로젝트>.<모음>) — 내용은 EXE 의 파일과 같음 */
+__attribute__((import_module("jbw"), import_name("store_get"))) char *jbw_store_get(const char *col);   /* 없으면 0 · 있으면 jbw_alloc 으로 받은 글자 */
+__attribute__((import_module("jbw"), import_name("store_set"))) int jbw_store_set(const char *col, const char *txt);   /* txt 0 = 지움 */
+#endif
 static char *colFile(const char *nm, const char *ext) { return jb_fmt("%s/data/%s.json%s", P.root, nm, ext); }
 static Col *colOf(const char *nm, Node *c) {
     if (!nameOk(nm)) RT(c, "저장 모음 이름은 글자 · 숫자 · _ · - 로 64자까지입니다 (받은 값: \"%s\")", nm);
     for (int i = 0; i < NCOLS; i++) if (!strcmp(COLS[i].name, nm)) return &COLS[i];
     Col tmp, *k = &tmp;   /* 읽기에 성공한 뒤에만 목록에 넣음 (깨진 파일을 빈 모음으로 기억했다가 덮어쓰지 않게) */
     k->name = jb_strdup(nm); k->pairs = v_list(1); k->items = v_list(1);
-    char *fp = colFile(nm, ""); FILE *f = fopen(fp, "rb");
+    char *fp = colFile(nm, "");
+#ifdef JB_WASM
+    char *t = jbw_store_get(nm);
+    if (t) {
+#else
+    FILE *f = fopen(fp, "rb");
     if (f) {
         fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
         char *t = jb_alloc((size_t)(n > 0 ? n : 0) + 1); size_t got = n > 0 ? fread(t, 1, (size_t)n, f) : 0; t[got] = 0; fclose(f);
+#endif
         Value v; int ok = json_parse(t, &v) > 0 && v.k == V_LIST && v.u.l->n == 2 && v.u.l->items[0].k == V_LIST && v.u.l->items[1].k == V_LIST;
         free(t);
         if (!ok) RT(c, "저장 파일이 깨졌습니다: data/%s.json — 고치거나 지운 뒤 다시 하십시오", nm);
@@ -41,6 +51,12 @@ static Col *colOf(const char *nm, Node *c) {
     COLS = jb_realloc(COLS, sizeof(Col) * (NCOLS + 1)); COLS[NCOLS] = tmp; return &COLS[NCOLS++];
 }
 static void colSave(Col *k, Node *c) {
+#ifdef JB_WASM
+    { Value all = v_list(1); list_push(all.u.l, v_copy(k->pairs)); list_push(all.u.l, v_copy(k->items));
+      char *txt = json_of(all); v_free(&all); int ok = jbw_store_set(k->name, txt); free(txt);
+      if (!ok) RT(c, "저장하지 못했습니다: data/%s.json (쓸 수 없는 폴더이거나 디스크가 가득 참)", k->name);
+      return; }
+#endif
     { char *d = jb_fmt("%s/data", P.root); mkdir(d, 0755); free(d); }
     Value all = v_list(1); list_push(all.u.l, v_copy(k->pairs)); list_push(all.u.l, v_copy(k->items));
     char *txt = json_of(all); v_free(&all);
@@ -108,7 +124,11 @@ int store_stmt(Node *c, Env *env, int *st) {
     if (!strcmp(n, "items")) { putAs(c, env, v_copy(k->items)); return 1; }
     if (!strcmp(n, "clear")) {
         v_free(&k->pairs); v_free(&k->items); k->pairs = v_list(1); k->items = v_list(1);
+#ifdef JB_WASM
+        jbw_store_set(k->name, NULL); return 1;
+#else
         char *fp = colFile(k->name, ""); remove(fp); free(fp); return 1;
+#endif
     }
     return 0;
 }

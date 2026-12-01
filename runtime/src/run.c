@@ -3,6 +3,9 @@
  */
 #define _GNU_SOURCE
 #include "rt.h"
+#ifdef JB_WASM
+#include <malloc.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,6 +57,7 @@ static void dRange(Node *c, Env *env, size_t n, size_t *s, size_t *e) {
     if (a < 0) a = 0; if (a > (double)n) a = (double)n; if (b > (double)n) b = (double)n; if (b < a) b = a;
     *s = (size_t)a; *e = (size_t)b;
 }
+#ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 /* ---------- 차례 (FIFO) ---------- */
 static pthread_mutex_t Gm = PTHREAD_MUTEX_INITIALIZER;
 typedef struct GW { pthread_cond_t c; struct GW *next; int go; int init; } GW;
@@ -104,6 +108,7 @@ void rt_sleep_ms(double ms) {
     gil_lock();
 }
 
+#endif
 /* ---------- 환경 ---------- */
 static unsigned long ENV_ID;
 Env *env_new(Env *p) { Env *e = jb_calloc(sizeof(Env)); e->p = p; e->tk = p ? p->tk : NULL; e->id = ++ENV_ID; return e; }
@@ -740,8 +745,16 @@ int exec(Node *s, Env *env) {
             if (x->k == N_BIN && x->op == '+' && x->ty == TY_STRING && !x->chk && x->a->k == N_ID && x->a->name == s->name && x->a->info == s->info && !x->a->chk
                 && (x->b->k == N_STR || x->b->k == N_NUM || (x->b->k == N_ID && !x->b->chk)) && sl->ty == TY_STRING && sl->v.k == V_STR) {
                 Value b = ev(x->b, env); char *y = fmt_val(b, x->b->ty); v_free(&b);
+#ifdef JB_WASM   /* wasm: strlen 이 느려서 길이를 기억 (value.c 의 JB_SLEN_*) · realloc 은 제자리로 못 늘리면 통째로 복사 → 칸을 1.5배씩 */
+                extern const char *JB_SLEN_P; extern size_t JB_SLEN_N;
+                size_t la = sl->v.u.s == JB_SLEN_P ? JB_SLEN_N : strlen(sl->v.u.s), lb = strlen(y);
+                if (la + lb + 1 > malloc_usable_size(sl->v.u.s)) sl->v.u.s = jb_realloc(sl->v.u.s, (la + lb + 1) * 3 / 2 + 16);
+                JB_SLEN_P = sl->v.u.s; JB_SLEN_N = la + lb;
+#else
                 size_t la = strlen(sl->v.u.s), lb = strlen(y);
-                sl->v.u.s = jb_realloc(sl->v.u.s, la + lb + 1); memcpy(sl->v.u.s + la, y, lb + 1); free(y);
+                sl->v.u.s = jb_realloc(sl->v.u.s, la + lb + 1);
+#endif
+                memcpy(sl->v.u.s + la, y, lb + 1); free(y);
                 return S_OK;
             }
         }
@@ -917,6 +930,7 @@ int jdh_call(const char *fn, const char *args, char *out, int n) {
     free(j); return L;
 }
 
+#ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 /* ---------- 실행 (스레드) ---------- */
 static pthread_mutex_t aliveM = PTHREAD_MUTEX_INITIALIZER;
 static volatile int alive;
@@ -959,6 +973,7 @@ static void spawnT(void (*fn)(void *), void *ud, int now) {
     if (pthread_create(&t, &at, spawnMain, s)) { fprintf(stderr, "실행(스레드)을 시작할 수 없습니다\n"); _exit(1); }
     pthread_attr_destroy(&at);
 }
+#endif
 typedef struct { NodeList *body; Env *env; } RunArg;
 static void runThread(void *a) {
     RunArg r = *(RunArg *)a; free(a);
@@ -995,8 +1010,12 @@ int rt_run_task_here(const char *path) {
     return S_OK;
 }
 /* ---- jaw.deBug: 디버그 항목 (GIL 아래에서만 고침) ---- */
+#ifndef JB_WASM
 #include <setjmp.h>
 extern __thread jmp_buf *JB_CATCH; extern __thread char JB_CATCH_MSG[1024]; extern __thread const char *JB_CATCH_FILE; extern __thread int JB_CATCH_LINE;
+#else
+extern char JB_CATCH_MSG[1024]; extern const char *JB_CATCH_FILE; extern int JB_CATCH_LINE;
+#endif
 typedef struct Dbg { const char *id; Tk *tk; int running, on, line; char *msg, *file; struct Dbg *next; } Dbg;
 static Dbg *DBGS;
 static Dbg *dbgOf(const char *id) { for (Dbg *d = DBGS; d; d = d->next) if (d->id == id) return d; return NULL; }
@@ -1005,6 +1024,7 @@ static void dbgFail(Dbg *d) {   /* 이 스레드에서 난 오류를 항목에 (
     printf("⚠ 디버그 '%s' — %s:%d  %s\n", d->id, JB_CATCH_FILE ? JB_CATCH_FILE : "", JB_CATCH_LINE, JB_CATCH_MSG); fflush(stdout);
 }
 typedef struct { NodeList *body; Env *env; Dbg *d; } DbgRun;
+#ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 static void debugRun(void *a) {   /* deBug 파일의 run{ } 하나 — 오류는 잡아서 항목에 · 멈춤 (termDebug) 은 Tk.dead */
     DbgRun r = *(DbgRun *)a; free(a);
     jmp_buf jb; int sync0 = C.sync; Node *sn0 = C.syncNode;
@@ -1029,6 +1049,32 @@ static void debugThread(void *a) {   /* 파일 최상위 var 를 만들고 (오�
     }
     x.d->running--;
 }
+#else
+void co_catch(void (*fn)(void *), void *ud);   /* wasm.c: 이 코루틴에서 난 오류를 잡음 (fn 이 마무리 · 그 뒤 코루틴 끝) */
+static void debugRunCatch(void *a) { DbgRun *r = a; dbgFail(r->d); r->d->running--; free(r); }
+static void debugRun(void *a) {
+    DbgRun *r = a;
+    co_catch(debugRunCatch, r);
+    rt_run_body_thread(r->body, r->env);
+    co_catch(NULL, NULL); r->d->running--; free(r);
+}
+typedef struct { const char *path; Dbg *d; } DbgArg;
+static void debugThreadCatch(void *a) { DbgArg *x = a; dbgFail(x->d); x->d->running--; free(x); }
+static void debugThread(void *a) {
+    DbgArg *x = a;
+    Module *m = task_by_path(x->path); Env *env = env_new(NULL); env->tk = x->d->tk;
+    co_catch(debugThreadCatch, x);
+    rt_module_vars(m, env);
+    co_catch(NULL, NULL);
+    for (int i = 0; i < m->ast.n; i++) {
+        Node *rn = m->ast.v[i]; if (rn->k != N_RUN) continue;
+        Env *renv = env_new(env); renv->tk = x->d->tk; env_add_run(env, renv); renv->dc = jb_calloc(sizeof(Dc));
+        DbgRun *ra = jb_alloc(sizeof *ra); ra->body = &rn->body; ra->env = renv; ra->d = x->d; x->d->running++;
+        rt_spawn_now(debugRun, ra);
+    }
+    x->d->running--; free(x);
+}
+#endif
 void rt_debug_task(const char *path, const char *id) {
     Dbg *d = dbgOf(id);
     if (d) { d->tk->dead = 1; d->id = NULL; }   /* 같은 id 로 다시: 앞의 것은 멈추고 새 항목 */
@@ -1333,6 +1379,7 @@ int jaw_call(Node *c, Env *env) {
 
 /* ---------- 시작 ---------- */
 static void mainTask(void *ud) { (void)ud; rt_run_task_here(P.main); }
+#ifndef JB_WASM
 void jb_run(void) {
     rt_debug_start();
     { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; }
@@ -1379,3 +1426,57 @@ void jb_run(void) {
     au_quit();
     rd_quit();
 }
+#else
+/* wasm 판: JS 가 jbw_start 뒤 jbw_step 을 되풀이 (그 사이 코루틴을 돌림) · 끝나면 jbw_end */
+static double STEP_LAST, STEP_NEXT;
+__attribute__((export_name("jbw_start"))) void jbw_start(void) {
+    rt_debug_start();
+    { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; }
+    srand((unsigned)time(NULL));
+    memset(&C, 0, sizeof C);
+    PUB = env_new(NULL);
+    for (int i = 0; i < P.npublics; i++) env_def(PUB, P.publics[i]->name, P.publics[i]->ty, P.publics[i]->hasDims ? P.publics[i]->dims : NULL, dflt(P.publics[i]->ty, P.publics[i]->dims));
+    NLIB_ENVS = P.nlibs; LIB_ENVS = jb_calloc(sizeof(Env*) * (P.nlibs + 1)); LIB_MODS = jb_calloc(sizeof(Module*) * (P.nlibs + 1));
+    for (int i = 0; i < P.nlibs; i++) {
+        Module *m = P.libs[i]; LIB_MODS[i] = m;
+        LIB_ENVS[i] = env_new(m->parentId ? lib_env(m->parentId) : NULL);
+    }
+    gfx_init();
+    ext_init_all();
+    for (int i = 0; i < P.nlibs; i++) for (int q = 0; q < P.libs[i]->ast.n; q++) if (P.libs[i]->ast.v[q]->k == N_VAR) exec(P.libs[i]->ast.v[q], LIB_ENVS[i]);
+    rt_spawn(mainTask, NULL);
+    STEP_LAST = STEP_NEXT = perf_now();
+}
+/* 한 번: 입력 · 틱 · (때가 되면) 화면 — 돌려줌: 1 = 끝 (실행이 모두 끝났고 화면도 닫힘) */
+__attribute__((export_name("jbw_step"))) int jbw_step(void) {
+    double now = perf_now();
+    rd_poll();
+    gfx_tick_loop(now - STEP_LAST); STEP_LAST = now;
+    rt_tick_signal();
+    if (now >= STEP_NEXT) {
+        ext_frame_all(now);
+        if (rd_is_open()) { rd_paint(); rd_present(); }
+        STEP_NEXT += 1000.0 / 60; if (STEP_NEXT < now) STEP_NEXT = now + 1000.0 / 60;
+        rt_frame_signal();
+    }
+    return rt_alive() == 0 && !rd_is_open();
+}
+/* 코루틴 시작 함수: 함수 포인터로 부르지 않고 직접 (Asyncify 는 포인터 호출을 멈추지 않는 것으로 봄 — build.sh 의 asyncify-ignore-indirect) */
+int gfx_co_entry(void (*fn)(void *), void *ud);
+void rt_co_entry(void (*fn)(void *), void *ud) {
+    if (fn == runThread) runThread(ud);
+    else if (fn == extThread) extThread(ud);
+    else if (fn == debugRun) debugRun(ud);
+    else if (fn == debugThread) debugThread(ud);
+    else if (fn == setupThread) setupThread(ud);
+    else if (fn == mainTask) mainTask(ud);
+    else if (!gfx_co_entry(fn, ud)) { fprintf(stderr, "✖ 알 수 없는 실행 시작 함수 (wasm)\n"); fn(ud); }
+}
+__attribute__((export_name("jbw_end"))) void jbw_end(void) {
+    ext_stop_all();
+    gfx_end();
+    fflush(stdout);
+    au_quit();
+    rd_quit();
+}
+#endif

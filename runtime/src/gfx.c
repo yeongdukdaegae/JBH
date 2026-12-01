@@ -1748,3 +1748,6 @@ void jdh__redraw(void) { redraw(); }
 
 void gfx_init(void) { ID_CAM_DEFAULT = jb_in("cam.default"); }
 void gfx_end(void) { au_stop_all(); }
+#ifdef JB_WASM
+int gfx_co_entry(void (*fn)(void *), void *ud) { if (fn == instRun) { instRun(ud); return 1; } return 0; }   /* run.c 의 rt_co_entry */
+#endif

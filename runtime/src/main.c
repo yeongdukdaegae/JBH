@@ -11,7 +11,9 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <pthread.h>
+#ifndef JB_WASM
 #include <setjmp.h>
+#endif
 #include <unistd.h>
 #include <limits.h>
 #ifdef _WIN32   /* MinGW-w64 — 파일 이름은 UTF-8 (실행 파일의 manifest 가 UTF-8 코드 페이지를 켬) */
@@ -27,6 +29,7 @@
 Project P;
 const char *JB_EXE_DIR = ".";
 
+#ifndef JB_WASM   /* wasm 판은 wasm.c (setjmp 대신 JS 예외 · 코루틴마다 잡음) */
 /* 오류: 시도 중(jb_try_parse)이면 되돌아감 · 아니면 찍고 끝 */
 static __thread jmp_buf *tryJmp;
 /* jaw.deBug 로 띄운 파일의 스레드: 오류를 여기서 잡아 그 항목에 남기고 그 run 만 끝냄 (run.c 의 debugRun) */
@@ -53,6 +56,7 @@ int jb_try_parse(const char *path, int isLib, NodeList *out) {
     *out = jb_parse(t, nt, f->path, isLib);
     tryJmp = prev; return 1;
 }
+#endif
 void *jb_alloc(size_t n) { void *p = malloc(n ? n : 1); if (!p) { fputs("메모리가 부족합니다\n", stderr); _exit(1); } return p; }
 void *jb_calloc(size_t n) { void *p = calloc(1, n ? n : 1); if (!p) { fputs("메모리가 부족합니다\n", stderr); _exit(1); } return p; }
 void *jb_realloc(void *p, size_t n) { p = realloc(p, n ? n : 1); if (!p) { fputs("메모리가 부족합니다\n", stderr); _exit(1); } return p; }
@@ -256,6 +260,7 @@ static void readJbs(const char *pickMain) {
     P.main = proj_file(m)->path;
 }
 
+#ifndef JB_WASM
 /* node · python 서버 EXE (jdh build exe 가 서버 프로젝트를 묶은 것): project.jbs 의 main 이 .js · .py 면
  *   프로젝트 파일을 <EXE 이름>_data/ 에 풀고 (그 폴더에 서버가 만든 다른 파일은 그대로) · EXE 옆 serverSettings.json 이 있으면 그것을 덮어 · 그 폴더에서 node · python 으로 돌림 (이 콘솔 창 그대로)
  *   돌려줌: 종료 코드 · JB 서버 (게임) 면 -1 */
@@ -394,3 +399,17 @@ int main(int argc, char **argv) {
     jb_run();
     return 0;
 }
+#else
+/* wasm 판: JS 가 프로젝트 파일을 넣고 (jbw_file · 내용은 jbw_alloc 으로 받은 자리 · 끝에 0) 검사 (jbw_build) */
+__attribute__((export_name("jbw_file"))) void jbw_file(const char *path, char *data, int len) {
+    P.files = jb_realloc(P.files, sizeof(SrcFile) * (P.nfiles + 1));
+    SrcFile *sf = &P.files[P.nfiles++]; sf->path = jb_strdup(path); sf->text = data; sf->len = (size_t)len;
+    if (isText(path) && !endsWith(path, ".tl")) { char *w = data; for (char *q = data; q < data + len; q++) if (!(*q == '\r' && q[1] == '\n')) *w++ = *q; *w = 0; sf->len = w - data; }
+}
+__attribute__((export_name("jbw_build"))) void jbw_build(const char *pick) {
+    P.root = "";
+    qsort(P.files, P.nfiles, sizeof(SrcFile), cmpFile);
+    readJbs(pick && *pick ? pick : NULL);
+    jb_build();
+}
+#endif
