@@ -4,7 +4,7 @@
 # 값: 게임의 int · float → 숫자 · string → str · list · compound → list · bit → 1/0
 #     돌려줄 때 True/False → 1/0 · None → 0 · dict → [["이름", 값], …] (게임에서 c["이름"]) · 예외 → 게임의 그 줄 오류
 import jdh_bridge as jdh
-b = jdh.serve()   # serverSettings.json 대로 (port · host · maxPacket · perSec · maxClients · pfx 는 node 만)
+b = jdh.serve()   # serverSettings.json 대로 (port · host · maxPacket · perSec · maxClients · pfx 는 node 만 · upnp = 공유기 포트 자동 열기)
 jdh.show_urls(b)
 
 # ① 게임의 zer.ask("srv", "함수", [인자…]) as ("v") — return 한 값이 v 에 들어감

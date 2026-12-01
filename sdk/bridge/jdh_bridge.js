@@ -49,14 +49,16 @@ function stdio() {
 }
 
 // 서버 설정 serverSettings.json (지금 폴더 · server.bat 이 서버 폴더로 옮겨 둠) — 없으면 null · 틀리면 오류
-//   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}
+//   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
+//   upnp = true: PortBreaker — 켤 때 공유기에 포트를 엶 (jdh port open … --hold 를 같이 띄움 · 이 서버가 끝나면 그쪽이 닫음 · JDH 가 깔린 PC 에서)
 function settings(file = path.join(process.cwd(), 'serverSettings.json')) {
   let t; try { t = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
   let S; try { S = JSON.parse(t.replace(/^\uFEFF/, '')); } catch (e) { throw new Error('serverSettings.json 을 읽지 못했습니다 — { "port": 7000 } 꼴의 JSON 이어야 합니다 (' + e.message + ')'); }
   if (!S || typeof S !== 'object' || Array.isArray(S)) throw new Error('serverSettings.json 은 { } 꼴이어야 합니다');
-  const KEYS = ['port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password'];
+  const KEYS = ['port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password', 'upnp'];
   for (const k of Object.keys(S)) if (!KEYS.includes(k)) throw new Error(`serverSettings.json 에 모르는 항목 '${k}' 이(가) 있습니다 (${KEYS.join(' · ')})`);
   for (const k of ['maxPacket', 'perSec', 'maxClients']) if (S[k] !== undefined && !(typeof S[k] === 'number' && S[k] >= 0)) throw new Error(`serverSettings.json 의 ${k} 는 0 이상의 수입니다 (0 = 기본 · 제한 없음)`);
+  if (S.upnp !== undefined && typeof S.upnp !== 'boolean') throw new Error('serverSettings.json 의 upnp 는 true 또는 false 입니다');
   if (S.port !== undefined && !(Number.isInteger(S.port) && S.port >= 1 && S.port <= 65535)) throw new Error('serverSettings.json 의 port 는 1 ~ 65535 입니다');
   return S;
 }
@@ -131,7 +133,18 @@ function serve(opt = {}) {
   srv.listen(port, host);
   if (S) console.log(`⇄ serverSettings.json — maxPacket ${maxPacket} · perSec ${perSec} · maxClients ${maxClients}${host === '127.0.0.1' ? ' · 이 PC 만 (127.0.0.1)' : ''}${C.pfx ? ' · https · wss' : ''}`);
   b.server = srv;
+  if (C.upnp) b.upnp = portBreaker(port, host);
   return b;
+}
+// PortBreaker: jdh port open <포트> --hold 를 자식으로 — 표준 입력 파이프가 닫히면 (이 서버가 끝나면) 공유기의 포트를 닫고 끝남
+function portBreaker(port, host) {
+  if (host === '127.0.0.1' || host === 'localhost') { console.log('⚠ PortBreaker — serverSettings.json 의 host 가 이 PC 만 (127.0.0.1) 이라 공유기 포트를 열지 않습니다'); return null; }
+  let name = 'server';
+  try { const m = /^\s*name\s*=\s*(.+?)\s*$/m.exec(fs.readFileSync(path.join(process.cwd(), 'project.jbs'), 'utf8')); if (m) name = m[1].replace(/["<>&']/g, '_'); } catch (e) {}
+  const cp = require('child_process').spawn(process.env.JDH_EXE || 'jdh', ['port', 'open', String(port), '--hold', '--desc', 'JawBreaker:' + name], { stdio: ['pipe', 'inherit', 'inherit'] });
+  cp.on('error', () => console.log('⚠ PortBreaker — jdh 를 찾지 못해 공유기 포트를 열지 않았습니다 (JDH 가 깔린 PC 에서 · 또는 jdh port open ' + port + ' 를 따로 실행)'));
+  cp.stdin.on('error', () => {});
+  return cp;
 }
 // 서버 주소를 찍음 — 이 PC (127.0.0.1) 와 같은 네트워크의 다른 기기 (휴대폰 등) 가 쓸 주소
 function showUrls(port, tls) {   // showUrls(b) 도 됨 (serve 가 돌려준 것 · 포트 · wss 를 앎)

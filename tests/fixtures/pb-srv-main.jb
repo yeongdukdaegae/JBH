@@ -1,0 +1,14 @@
+Use jawbreaker call jaw;
+Use Zerver call zer;
+// PortBreaker 시험 (EXE · CI) — serverSettings.json 의 "upnp": true → zer.start 가 가짜 공유기 (tests/upnp_fake.js) 에 포트를 엶
+//   zer.disconnect 로 닫으면 지움 · 다시 열고 프로그램이 끝나면 또 지움
+run{
+    zer.start("srv");
+    jaw.wait(1500);
+    print("pb open1");
+    zer.disconnect("srv");
+    jaw.wait(300);
+    zer.start("srv");
+    jaw.wait(1500);
+    print("pb end");
+}

@@ -114,12 +114,13 @@ def show_urls(port):
     print('  게임에서: zer.connect("srv", "위 주소");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)', flush=True)
 
 
-_KEYS = ('port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password')
+_KEYS = ('port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password', 'upnp')
 
 
 def settings(path=None):
     """서버 설정 serverSettings.json (지금 폴더 · server.bat 이 서버 폴더로 옮겨 둠) — 없으면 None · 틀리면 오류
-    {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}"""
+    {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
+    upnp = true: PortBreaker — 켤 때 공유기에 포트를 엶 (jdh port open … --hold 를 같이 띄움 · 이 서버가 끝나면 그쪽이 닫음 · JDH 가 깔린 PC 에서)"""
     path = path or os.path.join(os.getcwd(), 'serverSettings.json')
     try:
         with open(path, encoding='utf-8-sig') as f: t = f.read()
@@ -131,8 +132,24 @@ def settings(path=None):
         if k not in _KEYS: raise ValueError("serverSettings.json 에 모르는 항목 '%s' 이(가) 있습니다 (%s)" % (k, ' · '.join(_KEYS)))
     for k in ('maxPacket', 'perSec', 'maxClients'):
         if k in S and not (isinstance(S[k], (int, float)) and S[k] >= 0): raise ValueError('serverSettings.json 의 %s 는 0 이상의 수입니다 (0 = 기본 · 제한 없음)' % k)
+    if 'upnp' in S and not isinstance(S['upnp'], bool): raise ValueError('serverSettings.json 의 upnp 는 true 또는 false 입니다')
     if 'port' in S and not (isinstance(S['port'], int) and 1 <= S['port'] <= 65535): raise ValueError('serverSettings.json 의 port 는 1 ~ 65535 입니다')
     return S
+
+
+def _port_breaker(port, host):
+    """PortBreaker: jdh port open <포트> --hold 를 자식으로 — 표준 입력 파이프가 닫히면 (이 서버가 끝나면) 공유기의 포트를 닫고 끝남"""
+    import re, subprocess
+    if host in ('127.0.0.1', 'localhost'):
+        print('⚠ PortBreaker — serverSettings.json 의 host 가 이 PC 만 (127.0.0.1) 이라 공유기 포트를 열지 않습니다', flush=True); return None
+    name = 'server'
+    try:
+        with open(os.path.join(os.getcwd(), 'project.jbs'), encoding='utf-8-sig') as f: m = re.search(r'^\s*name\s*=\s*(.+?)\s*$', f.read(), re.M)
+        if m: name = re.sub(r'["<>&\']', '_', m.group(1))
+    except OSError: pass
+    try: return subprocess.Popen([os.environ.get('JDH_EXE') or 'jdh', 'port', 'open', str(port), '--hold', '--desc', 'JawBreaker:' + name], stdin=subprocess.PIPE)
+    except OSError:
+        print('⚠ PortBreaker — jdh 를 찾지 못해 공유기 포트를 열지 않았습니다 (JDH 가 깔린 PC 에서 · 또는 jdh port open %d 를 따로 실행)' % port, flush=True); return None
 
 
 def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, use_settings=True):
@@ -149,6 +166,7 @@ def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, us
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); srv.bind((host, port)); srv.listen(64)
     if S: print('⇄ serverSettings.json — maxPacket %d · perSec %d · maxClients %d%s' % (mp, ps, mc, ' · 이 PC 만 (127.0.0.1)' if host == '127.0.0.1' else ''), flush=True)
+    if C.get('upnp'): b.upnp = _port_breaker(port, host)
     rate = {'sec': 0, 'ip': {}}
 
     def kill(sock, code):

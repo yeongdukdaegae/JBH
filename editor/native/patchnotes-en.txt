@@ -1,3 +1,9 @@
+0.9.2
+Added
+· PortBreaker — router port forwarding (UPnP): jdh port (diagnose · open · close · list · firewall · router) · ☰ 「Open Port (PortBreaker)」 window
+· Diagnosis compares this PC · the router · its outside address · the public address (public STUN) and says when carrier NAT or a double router means forwarding cannot work · adds a Windows Firewall rule (administrator)
+· Servers open it automatically — with "upnp": true in serverSettings.json the router port opens when the server starts and closes when it ends (JawBreaker · Node.js · Python servers)
+
 0.9.1a
 Added
 · Locmitt — across networks: connects over IPv6 too (mobile networks) · several public STUN servers · an EXE host opens the router port (UPnP) for an internet serial lm.netSerial

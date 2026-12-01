@@ -195,11 +195,19 @@ static void lastSet(const char *nm, const char *url) {
     LASTN = jb_realloc(LASTN, sizeof(char *) * (NLAST + 1)); LASTU = jb_realloc(LASTU, sizeof(char *) * (NLAST + 1)); LASTN[NLAST] = jb_strdup(nm); LASTU[NLAST++] = jb_strdup(url);
 }
 static const char *lastGet(const char *nm) { for (int i = 0; i < NLAST; i++) if (!strcmp(LASTN[i], nm)) return LASTU[i]; return NULL; }
+#ifndef JB_WASM
+static void pbClose(int port);
+#endif
 static void peerClose(const char *nm) {
     for (int i = 0; i < NPEERS; i++) if (!strcmp(PEERS[i]->name, nm)) {
         Peer *P = PEERS[i]; P->st = 2;
         if (P->kind == 1) { jdh_ws_close(P->ws); if (P->url) lastSet(P->name, P->url); }
-        else if (P->kind == 3) { for (int k = 0; k < P->nconns; k++) jdh_ws_close(P->conns[k]); P->nconns = 0; if (P->srv > 0) jdh_srv_close(P->srv); P->srv = 0; }
+        else if (P->kind == 3) {
+            for (int k = 0; k < P->nconns; k++) jdh_ws_close(P->conns[k]); P->nconns = 0; if (P->srv > 0) jdh_srv_close(P->srv); P->srv = 0;
+#ifndef JB_WASM
+            pbClose(P->port);
+#endif
+        }
         else {
 #ifdef _WIN32
             CloseHandle(P->in); TerminateProcess(P->proc, 0); CloseHandle(P->proc);
@@ -321,8 +329,9 @@ static void hostPump(Peer *P) {
 }
 /* 서버 설정 파일 serverSettings.json (프로젝트 최상위 · { } 꼴 · 없으면 기본값) — zer.start 는 모두 · zer.host · hostTls 는 port · pfx 를 뺀 나머지
  *   {"port": 7000, "host": "0.0.0.0", "pfx": "", "password": "", "maxPacket": 0, "perSec": 0, "maxClients": 0}
+ *   "upnp": true = PortBreaker — 켤 때 공유기에 포트를 열고 (UPnP · TCP · 2시간 · 켜진 동안 다시) 끌 때 닫음 (EXE 만 · 기본 false)
  *   host = "0.0.0.0" (같은 네트워크도) · "127.0.0.1" / "localhost" (이 PC 만) · maxPacket = HTTP 본문 · 메시지 최대 바이트 (0 = 16MB) · perSec = 초당 새 접속 (IP 마다) · 메시지 (연결마다) · maxClients = 동시 접속 (0 = 제한 없음) */
-typedef struct { int found, port, local, maxPacket, perSec, maxClients; char *pfx, *pw; } SrvSet;
+typedef struct { int found, port, local, maxPacket, perSec, maxClients, upnp; char *pfx, *pw; } SrvSet;
 static void srvSettings(SrvSet *S, Node *c) {
     memset(S, 0, sizeof *S); S->port = 7000;
     /* EXE 옆의 serverSettings.json 이 먼저 (서버 EXE 를 다시 만들지 않고 설정만 고침) · 없으면 프로젝트에 든 것 */
@@ -343,15 +352,89 @@ static void srvSettings(SrvSet *S, Node *c) {
         else if (!strcmp(k, "host")) { if (!str) RT(c, "serverSettings.json 의 host 는 \"0.0.0.0\" (같은 네트워크도) 또는 \"127.0.0.1\" (이 PC 만) 입니다"); S->local = !strcmp(str, "127.0.0.1") || !strcmp(str, "localhost"); }
         else if (!strcmp(k, "pfx")) { if (str && *str) S->pfx = jb_strdup(str); }
         else if (!strcmp(k, "password")) { if (str) S->pw = jb_strdup(str); }
+        else if (!strcmp(k, "upnp")) { if (!num || (d != 0 && d != 1)) RT(c, "serverSettings.json 의 upnp 는 true 또는 false 입니다"); S->upnp = (int)d; }
         else if (!strcmp(k, "maxPacket") || !strcmp(k, "perSec") || !strcmp(k, "maxClients")) {
             if (!num || d < 0) RT(c, "serverSettings.json 의 %s 는 0 이상의 수입니다 (0 = 기본 · 제한 없음)", k);
             if (!strcmp(k, "maxPacket")) { if (d > 16777216) RT(c, "serverSettings.json 의 maxPacket 은 16777216 (16MB) 까지입니다"); S->maxPacket = (int)d; }
             else if (!strcmp(k, "perSec")) S->perSec = (int)d; else S->maxClients = (int)d;
         }
-        else RT(c, "serverSettings.json 에 모르는 항목 '%s' 이(가) 있습니다 (port · host · pfx · password · maxPacket · perSec · maxClients)", k);
+        else RT(c, "serverSettings.json 에 모르는 항목 '%s' 이(가) 있습니다 (port · host · pfx · password · maxPacket · perSec · maxClients · upnp)", k);
     }
     v_free(&v);
 }
+/* ---- PortBreaker: serverSettings.json 의 "upnp": true (EXE 만 · upnp.c) — 서버를 열면 뒤에서 공유기에 포트를 열고 · 50분마다 다시 · 닫거나 끝날 때 지움 ---- */
+#ifndef JB_WASM
+#include "upnp.h"
+#define NPBM 8
+static struct { int port, on, gen; PbGw g; } PBM[NPBM];
+static pthread_mutex_t PBMU = PTHREAD_MUTEX_INITIALIZER; static int PBGEN, PBHOOK;
+static void pbUnmapAll(void) {
+    pthread_mutex_lock(&PBMU);
+    for (int i = 0; i < NPBM; i++) if (PBM[i].on == 2) { PBM[i].on = 0; pb_del(&PBM[i].g, "TCP", PBM[i].port); }
+    for (int i = 0; i < NPBM; i++) PBM[i].on = 0;
+    pthread_mutex_unlock(&PBMU);
+}
+#ifdef _WIN32
+static BOOL WINAPI pbCtrl(DWORD t) { (void)t; pbUnmapAll(); return FALSE; }   /* Ctrl+C · 창 닫기: 지우고 원래대로 끝남 */
+#endif
+static void pbName(char *out, int n) {   /* 공유기 목록에 보일 이름 = JawBreaker:<project.jbs 의 name> */
+    const char *t = proj_text("project.jbs"), *q = t ? strstr(t, "name") : NULL; char nm[80] = "server";
+    if (q) { q = strchr(q, '='); if (q) { q++; while (*q == ' ' || *q == '\t' || *q == '"') q++; int L = 0; while (q[L] && q[L] != '\r' && q[L] != '\n' && q[L] != '"' && L < 79) L++; while (L && q[L - 1] == ' ') L--; if (L) { memcpy(nm, q, (size_t)L); nm[L] = 0; } } }
+    snprintf(out, (size_t)n, "JawBreaker:%s", nm); for (char *c = out; *c; c++) if (strchr("<>&\"'", *c)) *c = '_';
+}
+static void *pbThread(void *a) {
+    int slot = (int)(intptr_t)a; PbGw g; char why[200], desc[128], ext[64] = "", pub[64] = ""; int used = 0;
+    pthread_mutex_lock(&PBMU); int port = PBM[slot].port, gen = PBM[slot].gen; pthread_mutex_unlock(&PBMU);
+    pbName(desc, sizeof desc);
+    int ok = pb_find(&g, why, sizeof why) && g.lan[0] && pb_add(&g, "TCP", port, g.lan, desc, 7200, &used, why, sizeof why);
+    if (ok) { pb_extip(&g, ext, sizeof ext); pb_stun(PB_STUN, pub, sizeof pub); }
+    pthread_mutex_lock(&PBMU);
+    int live = PBM[slot].on == 1 && PBM[slot].gen == gen;
+    if (ok && live) { PBM[slot].g = g; PBM[slot].on = 2; }
+    pthread_mutex_unlock(&PBMU);
+    if (ok && !live) { pb_del(&g, "TCP", port); return NULL; }   /* 그 사이 서버를 닫음 */
+    if (!ok) { if (!g.lan[0] && !why[0]) snprintf(why, sizeof why, "이 PC 의 주소를 모름"); printf("⚠ PortBreaker — 공유기에 포트 %d 을(를) 열지 못했습니다: %s (같은 네트워크에서는 그대로 됨 · jdh port 로 진단)\n", port, why); fflush(stdout); return NULL; }
+    int ek = pb_ip_kind(ext);
+    printf("⇄ PortBreaker — 공유기 (%s) 에 포트 %d 을(를) 열었습니다 → %s:%d · 인터넷 주소 ws://%s:%d\n", g.gw, port, g.lan, port, ext[0] ? ext : pub, port);
+    if (ek == 2 || pb_ip_kind(pub) == 2) printf("⚠ PortBreaker — 통신사 NAT (100.64.x.x) 라 인터넷에서는 들어올 수 없습니다 (jdh port 로 진단)\n");
+    else if (ek == 1) printf("⚠ PortBreaker — 공유기의 바깥 주소 %s 이(가) 사설 주소입니다 (이중 공유기) — 앞쪽 공유기에서도 포워딩해야 합니다\n", ext);
+    else if (ext[0] && pub[0] && strcmp(ext, pub)) printf("⚠ PortBreaker — 공유기의 바깥 주소 (%s) 와 공인 주소 (%s) 가 다릅니다 — 공유기 바깥에 또 NAT 가 있어 못 들어올 수 있습니다\n", ext, pub);
+    else printf("  들어오는지는 다른 네트워크 (휴대폰 데이터 등) 에서 접속해 확인하십시오\n");
+    fflush(stdout);
+    for (long t = 0; used; t++) {   /* 임대 2시간 → 50분마다 다시 (영구로 열었으면 그대로) */
+        for (int k = 0; k < 3000 * 2; k++) {
+            pthread_mutex_lock(&PBMU); int still = PBM[slot].on == 2 && PBM[slot].gen == gen; pthread_mutex_unlock(&PBMU);
+            if (!still) return NULL;
+#ifdef _WIN32
+            Sleep(500);
+#else
+            usleep(500000);
+#endif
+        }
+        if (!pb_add(&g, "TCP", port, g.lan, desc, 7200, &used, why, sizeof why)) { printf("⚠ PortBreaker — 포트 %d 을(를) 다시 열지 못했습니다: %s\n", port, why); fflush(stdout); }
+    }
+    return NULL;
+}
+static void pbOpen(int port) {
+    pthread_mutex_lock(&PBMU);
+    if (!PBHOOK) { PBHOOK = 1; atexit(pbUnmapAll);
+#ifdef _WIN32
+        SetConsoleCtrlHandler(pbCtrl, TRUE);
+#endif
+    }
+    int slot = -1; for (int i = 0; i < NPBM; i++) if (!PBM[i].on) { slot = i; break; }
+    if (slot >= 0) { PBM[slot].port = port; PBM[slot].on = 1; PBM[slot].gen = ++PBGEN; }
+    pthread_mutex_unlock(&PBMU);
+    if (slot < 0) return;
+    printf("  PortBreaker — 공유기에 포트 %d 을(를) 여는 중…\n", port); fflush(stdout);
+    pthread_t th; if (pthread_create(&th, NULL, pbThread, (void *)(intptr_t)slot) == 0) pthread_detach(th); else { pthread_mutex_lock(&PBMU); PBM[slot].on = 0; pthread_mutex_unlock(&PBMU); }
+}
+static void pbClose(int port) {   /* 서버를 닫음 (zer.disconnect) → 그 포트를 지움 */
+    pthread_mutex_lock(&PBMU);
+    for (int i = 0; i < NPBM; i++) if (PBM[i].on && PBM[i].port == port) { if (PBM[i].on == 2) pb_del(&PBM[i].g, "TCP", port); PBM[i].on = 0; }
+    pthread_mutex_unlock(&PBMU);
+}
+#endif
 /* 같은 네트워크의 다른 기기 (휴대폰 등) 가 쓸 이 PC 의 주소 — 바깥으로 UDP 를 "연결" 만 해 보고 고른 주소 (보내지는 않음) */
 static void lanAddr(char *out, int n) {
     snprintf(out, n, "이 PC 의 주소");
@@ -457,6 +540,9 @@ int peer_stmt(Node *c, Env *env, int *st) {
             P->maxClients = S.maxClients; P->maxPacket = S.maxPacket; P->perSec = S.perSec;
             printf("⇄ serverSettings.json — maxPacket %d · perSec %d · maxClients %d%s\n", S.maxPacket, S.perSec, S.maxClients, S.local ? " · 이 PC 만 (127.0.0.1)" : ""); fflush(stdout);
         }
+#ifndef JB_WASM
+        if (S.upnp) { if (S.local) { printf("⚠ PortBreaker — serverSettings.json 의 host 가 이 PC 만 (127.0.0.1) 이라 공유기 포트를 열지 않습니다\n"); fflush(stdout); } else pbOpen(port); }
+#endif
         free(S.pfx); free(S.pw); P->t0 = pmsNow();
         if (S.local) snprintf(ip, sizeof ip, "127.0.0.1");
         /* 주소는 늘 찍음 (server.bat 창에서 보고 게임의 zer.connect 에 씀) */

@@ -3,7 +3,7 @@ Use Zerver call zer;
 Use zerkit call zk;
 Use ServerKit call sk;
 // 서버 — server.bat 을 두 번 누르면 이 파일이 돕니다 (jdh run · 창 없이 이 콘솔에서 · 끝내려면 Ctrl+C)
-//   설정: serverSettings.json (포트 · 이 PC 만 · 패킷 최대 · 초당 · 동시 접속 · 보안 인증서) — zk.start (= zer.start) 가 그대로 엶
+//   설정: serverSettings.json (포트 · 이 PC 만 · 패킷 최대 · 초당 · 동시 접속 · 보안 인증서 · upnp = 공유기 포트 자동 열기) — zk.start (= zer.start) 가 그대로 엶
 //   게임 파일: www/ 를 http://주소:8080/ 으로 내놓음 (lib/ServerKit.jbx · C) — 내보낸 HTML 게임을 www/index.html 로 두면 휴대폰 브라우저로 바로
 // 게임 (HTML · APK · EXE) 은 같은 코드로 접속합니다 — 주소는 서버를 켜면 이 창에 나옵니다:
 //   Use Zerver call zer;   zer.connect("srv", "ws://192.168.0.5:7000");          (같은 PC 면 ws://127.0.0.1:7000)

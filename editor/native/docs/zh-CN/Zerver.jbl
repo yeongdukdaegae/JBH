@@ -37,8 +37,9 @@
 //                                · 同名则替换 · 10ms 以上 · 每个服务器 256 个 · 延迟时只放一次 (不会堆积) · 分担: 使用 zer.receiveFor("srv", "timer") 的文件
 //
 // ── 服务器设置 serverSettings.json · 服务器数据 (监控) ──
-//   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}
+//   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
 //     host "127.0.0.1" = 仅本机 · maxPacket = 数据包 (HTTP 正文 · 消息) 最大字节 (0 = 16MB) · perSec = 每个来源每秒新连接 · 每个连接每秒消息 · maxClients = 同时连接 · pfx = https · wss
+//     upnp = true: PortBreaker — 启动时开放路由器端口 (UPnP · 2 小时 · 运行中续期) 结束时关闭 (仅 EXE · 运营商 NAT · 双重路由器下无效 · 诊断 = jdh port · Dev. ☰ 「开放端口」)
 //     jb · node · python 服务器都会读取 (node · python 为 sdk/bridge 的 serve() · pfx 仅 jb · node)
 //   zer.start("srv");   按 serverSettings.json 打开服务器 (仅 EXE) · zer.host · hostTls 也遵循其中除 port · pfx 外的防护设置
 //   表达式 (用 dis 自己绘制监控时): zer.clients("srv") 连接数 · zer.ping("srv") 平均延迟 ms · zer.ping("srv", 连接号) 该连接 (-1 = 尚未知道 · 每 2 秒测量)

@@ -107,7 +107,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_PB_MENU, S_PB_TITLE, S_PB_PORT, S_PB_KEEP, S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER, S_PB_HELD, S_PB_NONE, S_PB_BUSY, S_PB_HINT, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -232,6 +232,20 @@ static const wchar_t *TR[S_N][5] = {
     {L"배치 파일", L"Batch file", L"バッチファイル", L"批处理文件", L"批次檔"},
     {L"폴더 선택", L"Select folder", L"フォルダーの選択", L"选择文件夹", L"選擇資料夾"},
     {L"폴더:", L"Folder:", L"フォルダー:", L"文件夹:", L"資料夾:"},
+    {L"포트 열기 (PortBreaker)", L"Open Port (PortBreaker)", L"ポート開放 (PortBreaker)", L"开放端口 (PortBreaker)", L"開放連接埠 (PortBreaker)"},
+    {L"PortBreaker — 공유기 포트 열기", L"PortBreaker — Router Port Forwarding", L"PortBreaker — ルーターのポート開放", L"PortBreaker — 路由器端口转发", L"PortBreaker — 路由器連接埠轉送"},
+    {L"포트:", L"Port:", L"ポート:", L"端口:", L"連接埠:"},
+    {L"영구 (Dev. 를 닫아도 유지)", L"Permanent (stays after closing Dev.)", L"永続 (Dev. を閉じても維持)", L"永久 (关闭 Dev. 后仍保留)", L"永久 (關閉 Dev. 後仍保留)"},
+    {L"진단", L"Diagnose", L"診断", L"诊断", L"診斷"},
+    {L"포트 열기", L"Open", L"開く", L"开放", L"開放"},
+    {L"포트 닫기", L"Close", L"閉じる", L"关闭", L"關閉"},
+    {L"목록", L"List", L"一覧", L"列表", L"清單"},
+    {L"방화벽 허용", L"Firewall", L"ファイアウォール", L"防火墙", L"防火牆"},
+    {L"공유기 페이지", L"Router page", L"ルーター設定", L"路由器页面", L"路由器頁面"},
+    {L"열어 둔 포트: %ls — Dev. 를 닫으면 닫습니다", L"Open ports: %ls — closed when Dev. closes", L"開いているポート: %ls — Dev. を閉じると閉じます", L"已开放端口: %ls — 关闭 Dev. 时关闭", L"已開放連接埠: %ls — 關閉 Dev. 時關閉"},
+    {L"Dev. 가 열어 둔 포트 없음", L"No ports held open by Dev.", L"Dev. が開いているポートはありません", L"Dev. 未开放端口", L"Dev. 未開放連接埠"},
+    {L"확인하는 중…", L"Checking…", L"確認中…", L"正在检查…", L"正在檢查…"},
+    {L"진단 · 포트 열기 · 닫기 · 목록 · 방화벽 규칙 · 공유기 관리 페이지\r\n서버마다 자동으로 열려면 serverSettings.json 에 \"upnp\": true 를 넣으십시오.", L"Diagnose · open · close · list · firewall rule · router admin page\r\nTo open it automatically for a server, add \"upnp\": true to serverSettings.json.", L"診断 · 開く · 閉じる · 一覧 · ファイアウォール規則 · ルーター管理ページ\r\nサーバーで自動的に開くには serverSettings.json に \"upnp\": true を追加してください。", L"诊断 · 开放 · 关闭 · 列表 · 防火墙规则 · 路由器管理页面\r\n要为服务器自动开放，请在 serverSettings.json 中加入 \"upnp\": true。", L"診斷 · 開放 · 關閉 · 清單 · 防火牆規則 · 路由器管理頁面\r\n要為伺服器自動開放，請在 serverSettings.json 中加入 \"upnp\": true。"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -253,7 +267,7 @@ static void uiLangApply(void) {
 enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_DEBUG, B_DCONT, B_DOVER, B_DINTO, B_DOUT, B_N };   /* B_DEBUG = 🐞 · B_D* = 멈췄을 때 실행 창 머리의 계속 · 다음 줄 · 들어가기 · 나가기 */   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
        ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_IN_EDIT = 400, ID_IN_TYPE,
-       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY,
+       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_PORT,
        ID_R_FIRST = 700,
        ID_D_FIRST = 600 };
 #define WM_APP_OUT (WM_APP + 1)   /* 자식의 출력 (lParam = wchar_t* · 받은 쪽이 free) */
@@ -2156,6 +2170,129 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
 static void cmdSettings(void) {
     do { sReopen = 0; DlgCtx c = {0, 0, setCmd}; HWND d = buildSettings(&c); dlgRun(d, &c, NULL); } while (sReopen);
 }
+/* ================= ☰ → 포트 열기 (PortBreaker · jdh port) =================
+ *   진단 · 목록 · 방화벽 · 공유기 페이지 = jdh port … 를 창 없이 돌려 결과를 칸에 (뒤 스레드 → ID_PB_DONE)
+ *   포트 열기 = jdh port open <포트> --hold 를 자식으로 둠 (표준 입력 파이프) — 포트 닫기 · Dev. 를 닫으면 파이프가 닫혀 공유기에서 지움
+ *   영구 = --forever (Dev. 를 닫아도 남음 · 포트 닫기로 지움) */
+enum { ID_PB_PORT = 650, ID_PB_PROTO, ID_PB_KEEP, ID_PB_CHECK, ID_PB_OPEN, ID_PB_CLOSE, ID_PB_LIST, ID_PB_FW, ID_PB_ROUTER, ID_PB_OUT, ID_PB_DONE, ID_PB_HELD };
+typedef struct { HANDLE proc, in; int port, udp; } PbHold;
+static PbHold PBH[8];
+static HWND pbDlg, pbOut, pbHeldL, pbKeepB; static int pbKeep, pbBusy, pbOp;   /* pbOp: 1 = 공유기 페이지 (끝나면 브라우저로) */
+static wchar_t *pbText;   /* 뒤 스레드가 만든 결과 (ID_PB_DONE 에서 칸으로 · 받은 쪽이 free) */
+static CRITICAL_SECTION pbCs; static int pbCsInit;
+typedef struct { wchar_t cmd[MAX_PATH * 2]; int hold, slot; } PbJob;
+static void pbPost(char *buf, DWORD n) {
+    wchar_t *w = utf8ToEdit(buf ? buf : "", buf ? (int)n : 0);
+    EnterCriticalSection(&pbCs); free(pbText); pbText = w; LeaveCriticalSection(&pbCs);
+    if (pbDlg) PostMessageW(pbDlg, WM_COMMAND, ID_PB_DONE, 0);
+}
+static DWORD WINAPI pbThread(LPVOID a) {
+    PbJob *j = a; SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE}; HANDLE rd, wr, inR = NULL, inW = NULL;
+    if (!CreatePipe(&rd, &wr, &sa, 0)) { if (j->hold) PBH[j->slot].proc = NULL; free(j); pbPost(NULL, 0); return 0; }
+    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+    if (j->hold && CreatePipe(&inR, &inW, &sa, 0)) SetHandleInformation(inW, HANDLE_FLAG_INHERIT, 0);
+    HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
+    STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = wr; si.hStdError = wr; si.hStdInput = inR ? inR : nul;
+    PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
+    BOOL ok = CreateProcessW(NULL, j->cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, PROJ[0] ? PROJ : NULL, &si, &pi);
+    CloseHandle(wr); if (inR) CloseHandle(inR); if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
+    if (!ok) { static char e[] = "✖ jdh.exe 를 띄우지 못했습니다"; CloseHandle(rd); if (inW) CloseHandle(inW); if (j->hold) PBH[j->slot].proc = NULL; free(j); pbPost(e, (DWORD)strlen(e)); return 0; }
+    CloseHandle(pi.hThread);
+    if (j->hold) { PBH[j->slot].proc = pi.hProcess; PBH[j->slot].in = inW; }
+    size_t cap = 4096, len = 0; char *buf = malloc(cap); int posted = 0; DWORD got;
+    while (ReadFile(rd, buf + len, (DWORD)(cap - len - 1), &got, NULL) && got) {
+        len += got; buf[len] = 0; if (cap - len < 1024 && cap < (1u << 20)) { cap *= 2; buf = realloc(buf, cap); }
+        if (j->hold && !posted && strstr(buf, "\xec\x97\xb4\xec\x96\xb4 \xeb\x91\x90\xeb\x8a\x94 \xec\xa4\x91")) { posted = 1; pbPost(buf, (DWORD)len); }   /* "열어 두는 중" = 열림 */
+        if (cap - len < 2) len = 0;   /* 너무 길면 버림 (열어 둔 동안) */
+    }
+    buf[len] = 0; CloseHandle(rd);
+    if (!j->hold) { WaitForSingleObject(pi.hProcess, 5000); CloseHandle(pi.hProcess); pbPost(buf, (DWORD)len); }
+    else {   /* 끝남 (포트 닫기 · 실패) — 자리를 비움 */
+        EnterCriticalSection(&pbCs); if (PBH[j->slot].proc == pi.hProcess) { if (PBH[j->slot].in) CloseHandle(PBH[j->slot].in); PBH[j->slot].proc = PBH[j->slot].in = NULL; } LeaveCriticalSection(&pbCs);
+        CloseHandle(pi.hProcess); pbPost(buf, (DWORD)len);
+    }
+    free(buf); free(j); return 0;
+}
+static int pbPortOf(int *udp) {
+    wchar_t b[16]; GetDlgItemTextW(pbDlg, ID_PB_PORT, b, 16); int p = _wtoi(b);
+    *udp = (int)SendDlgItemMessageW(pbDlg, ID_PB_PROTO, CB_GETCURSEL, 0, 0) == 1;
+    return p >= 1 && p <= 65535 ? p : 0;
+}
+static void pbHeldShow(void) {
+    wchar_t t[256] = L""; int n = 0;
+    for (int i = 0; i < 8; i++) if (PBH[i].proc) { size_t L = wcslen(t); _snwprintf(t + L, 256 - L, L"%ls%ls %d", n++ ? L" · " : L"", PBH[i].udp ? L"UDP" : L"TCP", PBH[i].port); t[255] = 0; }
+    wchar_t m[400]; if (n) _snwprintf(m, 400, T(S_PB_HELD), t); else wcscpy(m, T(S_PB_NONE)); m[399] = 0;
+    if (pbHeldL) SetWindowTextW(pbHeldL, m);
+}
+static void pbRun(const wchar_t *args, int hold, int port, int udp) {
+    if (pbBusy) return;
+    wchar_t jdh[MAX_PATH]; if (!jdhPath(jdh)) return;
+    PbJob *j = calloc(1, sizeof *j); _snwprintf(j->cmd, MAX_PATH * 2, L"\"%ls\" port %ls", jdh, args); j->cmd[MAX_PATH * 2 - 1] = 0; j->hold = hold;
+    if (hold) { j->slot = -1; for (int i = 0; i < 8; i++) if (!PBH[i].proc) { j->slot = i; break; } if (j->slot < 0) { free(j); return; } PBH[j->slot].port = port; PBH[j->slot].udp = udp; PBH[j->slot].proc = INVALID_HANDLE_VALUE; }
+    pbBusy = 1; SetWindowTextW(pbOut, T(S_PB_BUSY));
+    HANDLE th = CreateThread(NULL, 0, pbThread, j, 0, NULL); if (th) CloseHandle(th); else { if (hold) PBH[j->slot].proc = NULL; pbBusy = 0; free(j); }
+}
+static int pbCmd(HWND d, int id, int code) {
+    (void)code; int udp = 0, port = pbPortOf(&udp); wchar_t a[96];
+    const wchar_t *pr = udp ? L" udp" : L"";
+    if (id == ID_PB_DONE) {
+        EnterCriticalSection(&pbCs); wchar_t *w = pbText; pbText = NULL; LeaveCriticalSection(&pbCs);
+        pbBusy = 0; if (w) { SetWindowTextW(pbOut, w); if (pbOp == 1) { wchar_t *u = wcsstr(w, L"http://"); if (u) { wchar_t url[128]; int k = 0; while (u[k] && u[k] > L' ' && k < 127) { url[k] = u[k]; k++; } url[k] = 0; ShellExecuteW(hMain, L"open", url, NULL, NULL, SW_SHOWNORMAL); } } free(w); }
+        pbOp = 0; pbHeldShow(); return 0;
+    }
+    if (id == ID_PB_KEEP) { pbKeep = !pbKeep; SetWindowLongPtrW(pbKeepB, GWLP_USERDATA, pbKeep ? BS_J_CHKON : BS_J_CHKOFF); InvalidateRect(pbKeepB, NULL, FALSE); return 0; }
+    if (id >= ID_PB_CHECK && id <= ID_PB_FW && id != ID_PB_LIST && !port) { SetWindowTextW(pbOut, L"✖ 1 ~ 65535"); return 0; }
+    if (id == ID_PB_CHECK) { _snwprintf(a, 96, L"%d%ls", port, pr); pbRun(a, 0, 0, 0); }
+    else if (id == ID_PB_LIST) pbRun(L"list", 0, 0, 0);
+    else if (id == ID_PB_FW) { _snwprintf(a, 96, L"firewall %d%ls", port, pr); pbRun(a, 0, 0, 0); }
+    else if (id == ID_PB_ROUTER) { pbOp = 1; pbRun(L"router", 0, 0, 0); }
+    else if (id == ID_PB_OPEN) {
+        for (int i = 0; i < 8; i++) if (PBH[i].proc && PBH[i].port == port && PBH[i].udp == udp) return 0;   /* 이미 열어 둠 */
+        _snwprintf(a, 96, L"open %d%ls %ls", port, pr, pbKeep ? L"--forever" : L"--hold"); pbRun(a, !pbKeep, port, udp);
+    }
+    else if (id == ID_PB_CLOSE) {
+        for (int i = 0; i < 8; i++) if (PBH[i].proc && PBH[i].proc != INVALID_HANDLE_VALUE && PBH[i].port == port && PBH[i].udp == udp) {   /* 열어 둔 것: 파이프를 닫으면 jdh 가 지우고 끝남 → 스레드가 결과를 보냄 */
+            EnterCriticalSection(&pbCs); if (PBH[i].in) { CloseHandle(PBH[i].in); PBH[i].in = NULL; } LeaveCriticalSection(&pbCs);
+            pbBusy = 1; SetWindowTextW(pbOut, T(S_PB_BUSY)); return 0;
+        }
+        _snwprintf(a, 96, L"close %d%ls", port, pr); pbRun(a, 0, 0, 0);
+    }
+    (void)d; return 0;
+}
+static int pbDefPort(void) {   /* 프로젝트의 serverSettings.json 의 "port" (없으면 7000) */
+    int port = 7000; if (!PROJ[0]) return port;
+    wchar_t f[MAX_PATH]; _snwprintf(f, MAX_PATH, L"%ls\\serverSettings.json", PROJ); f[MAX_PATH - 1] = 0;
+    DWORD n = 0; char *b = readFileA(f, &n); if (!b) return port;
+    char *q = strstr(b, "\"port\""); if (q) { q = strchr(q, ':'); if (q) { int p = atoi(q + 1); if (p >= 1 && p <= 65535) port = p; } }
+    free(b); return port;
+}
+static HWND buildPort(DlgCtx *c) {
+    if (!pbCsInit) { InitializeCriticalSection(&pbCs); pbCsInit = 1; }
+    int W = SC(640), M = SC(20), y = SC(18);
+    HWND d = dlgNew(T(S_PB_TITLE), W, SC(560), c); pbDlg = d;
+    dlgLabel(d, M, y + SC(6), SC(56), SC(20), T(S_PB_PORT), 0);
+    wchar_t ps[16]; _snwprintf(ps, 16, L"%d", pbDefPort()); dlgEdit(d, ID_PB_PORT, M + SC(56), y, SC(96), ps);
+    HWND cb = dlgCombo(d, ID_PB_PROTO, M + SC(164), y, SC(88)); SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)L"TCP"); SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)L"UDP"); SendMessageW(cb, CB_SETCURSEL, 0, 0);
+    pbKeepB = dlgButton(d, ID_PB_KEEP, M + SC(266), y, W - 2 * M - SC(266), SC(30), T(S_PB_KEEP), pbKeep ? BS_J_CHKON : BS_J_CHKOFF); y += SC(44);
+    {   static const int ids[6] = {ID_PB_CHECK, ID_PB_OPEN, ID_PB_CLOSE, ID_PB_LIST, ID_PB_FW, ID_PB_ROUTER}, tr[6] = {S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER};
+        int bw = (W - 2 * M - SC(6) * 5) / 6;
+        for (int i = 0; i < 6; i++) dlgButton(d, ids[i], M + i * (bw + SC(6)), y, bw, SC(30), T(tr[i]), i == 1 ? BS_J_PRIMARY : BS_J_PLAIN);
+    }
+    y += SC(42);
+    pbHeldL = dlgLabel(d, M, y, W - 2 * M, SC(20), L"", 3); pbHeldShow(); y += SC(26);
+    pbOut = CreateWindowExW(0, L"EDIT", T(S_PB_HINT), WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL, M, y, W - 2 * M, SC(330), d, (HMENU)(INT_PTR)ID_PB_OUT, GetModuleHandleW(NULL), NULL);
+    SendMessageW(pbOut, WM_SETFONT, (WPARAM)hFontLog, TRUE); SendMessageW(pbOut, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(SC(8), SC(8))); darkScroll(pbOut);
+    y += SC(330) + SC(14);
+    dlgLabel(d, M, y + SC(6), W - 2 * M - SC(110), SC(20), L"serverSettings.json: \"upnp\": true", 1);
+    dlgButton(d, IDOK, W - M - SC(88), y, SC(88), SC(30), T(S_CLOSE), BS_J_PLAIN); y += SC(30) + SC(16);
+    dlgFit(d, y); return d;
+}
+static int pbDlgCmd(HWND d, int id, int code) { if (id == IDOK) return 1; return pbCmd(d, id, code); }
+static void cmdPort(void) {
+    DlgCtx c = {0, 0, pbDlgCmd}; HWND d = buildPort(&c);
+    PostMessageW(d, WM_COMMAND, ID_PB_CHECK, 0);   /* 열자마자 진단 */
+    dlgRun(d, &c, NULL); pbDlg = pbOut = pbHeldL = pbKeepB = NULL;
+}
 static const wchar_t *ramArg(void) { static wchar_t a[24]; if (!CFG.ram) return L""; _snwprintf(a, 24, L" --ram %d", CFG.ram); a[23] = 0; return a; }
 static void cmdHtml(void) { wchar_t a[96]; _snwprintf(a, 96, L"build html --lang %ls%ls", LANGCODE[LANG], ramArg()); a[95] = 0; runJdhCmd(a, L"jdh build html"); }
 
@@ -2517,6 +2654,7 @@ static void mainMenu(void) {
     menuAdd(m, ID_C_APK, L"", T(S_M_APK), NULL, 0);
     menuSep(m);
     menuAdd(m, ID_C_RUNASK, L"", T(S_RUNASK), NULL, CFG.askRun);
+    menuAdd(m, ID_C_PORT, L"", T(S_PB_MENU), NULL, 0);
     menuAdd(m, ID_C_SETTINGS, L"⚙", T(S_SETTINGS), NULL, 0);
     menuAdd(m, ID_C_EXPLORE, L"", T(S_EXPLORE), NULL, 0);
     if (!p) { EnableMenuItem(m, ID_C_NEWFILE, MF_GRAYED); EnableMenuItem(m, ID_C_SAVE, MF_GRAYED); EnableMenuItem(m, ID_C_EXPLORE, MF_GRAYED); EnableMenuItem(m, ID_C_CLOSEP, MF_GRAYED); }
@@ -2662,7 +2800,7 @@ static void selftestNext(void) {
           wchar_t from[MAX_PATH + 2]; ZeroMemory(from, sizeof from); wcscpy(from, d1);
           SHFILEOPSTRUCTW op; ZeroMemory(&op, sizeof op); op.wFunc = FO_DELETE; op.pFrom = from; op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI; SHFileOperationW(&op);
           treeReload(); }
-        { DlgCtx c1 = {0, 0, setCmd}; shotDialog(buildSettings(&c1), L"set"); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); }
+        { DlgCtx c1 = {0, 0, setCmd}; shotDialog(buildSettings(&c1), L"set"); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); DlgCtx c4 = {0, 0, pbDlgCmd}; shotDialog(buildPort(&c4), L"port"); pbDlg = NULL; }
         if (SHOTSONLY) shotPickFolder();
         { HMENU m = menuNew(); menuAdd(m, 1, L"x", L"x", NULL, 0); DestroyMenu(m); }
         logLine(L"[selftest] theme=%d ram=%d lang=%ls", CFG.mono, CFG.ram, LANGCODE[LANG]);
@@ -2759,6 +2897,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_C_SRVPY: cmdNewProject(3); return 0;
         case ID_C_RUNASK: CFG.askRun = !CFG.askRun; cfgSave(); return 0;
         case ID_C_SETTINGS: cmdSettings(); return 0;
+        case ID_C_PORT: cmdPort(); return 0;
         case ID_C_CLOSEP: closeProject(); return 0;
         case ID_C_EXPLORE: MENUPATH[0] = 0; /* 프로젝트 폴더 */
         case ID_M_EXPLORE: { wchar_t d[MAX_PATH]; menuDir(d); ShellExecuteW(hMain, L"explore", d, NULL, NULL, SW_SHOWNORMAL); return 0; }

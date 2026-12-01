@@ -4,7 +4,7 @@
 // 값: 게임의 int · float → 숫자 · string → 문자열 · list · compound → 배열 · bit → 1/0
 //     돌려줄 때 true/false → 1/0 · null → 0 · { } (객체) → [["이름", 값], …] (게임에서 c["이름"]) · 예외 → 게임의 그 줄 오류
 const jdh = require('./jdh_bridge');
-const b = jdh.serve();   // serverSettings.json 대로 (port · host · maxPacket · perSec · maxClients · pfx = https · wss)
+const b = jdh.serve();   // serverSettings.json 대로 (port · host · maxPacket · perSec · maxClients · pfx = https · wss · upnp = 공유기 포트 자동 열기)
 jdh.showUrls(b);
 
 // ① 게임의 zer.ask("srv", "함수", [인자…]) as ("v") — return 한 값이 v 에 들어감 (async 도 됨)

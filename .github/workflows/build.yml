@@ -474,6 +474,37 @@ jobs:
           if ($uo -notcontains 'net after leave=[]') { Write-Host '✖ 방을 닫은 뒤에도 인터넷용 일련번호가 남았습니다'; $bad++ }
           if (-not ($fo | Where-Object { "$_" -match '^soap AddPortMapping TCP 7350 -> \d+\.\d+\.\d+\.\d+:7350' })) { Write-Host '✖ 공유기에 포트를 열지 않았습니다'; $bad++ }
           if (-not ($fo | Where-Object { "$_" -match '^soap DeletePortMapping 7350' })) { Write-Host '✖ 공유기의 포트를 닫지 않았습니다'; $bad++ }
+          # PortBreaker (0.9.2): jdh port 진단 · 열기 · 목록 · 닫기 · --hold (띄운 쪽이 끝나면 닫음) — 가짜 공유기 (upnp_fake.js) + 가짜 STUN (stun_fake.js)
+          #   서버 자동 열기: serverSettings.json "upnp": true → zer.start 가 열고 zer.disconnect · 끝날 때 닫음 (jb) · node 도우미는 jdh port open --hold 를 띄움
+          $fk = Start-Process node -ArgumentList 'tests\upnp_fake.js', '7096', '198.51.100.7' -RedirectStandardOutput pb-fake.txt -PassThru -WindowStyle Hidden
+          $sf = Start-Process node -ArgumentList 'tests\stun_fake.js', '3479', '198.51.100.7' -PassThru -WindowStyle Hidden; Start-Sleep -Milliseconds 800
+          $env:JDH_UPNP = 'http://127.0.0.1:7096/desc.xml'; $env:JDH_PORT_STUN = '127.0.0.1:3479'
+          $pc = cmd /c "dist\bin\jdh.exe port 7400 2>&1"; $pc
+          if (-not ($pc | Where-Object { "$_" -match 'STUN\)\s+198\.51\.100\.7' })) { Write-Host '✖ PortBreaker 진단: 공인 주소 (STUN) 가 없습니다'; $bad++ }
+          if (-not ($pc | Where-Object { "$_" -like '*jdh port open 7400*' })) { Write-Host '✖ PortBreaker 진단: 포워딩할 수 있다는 결론이 없습니다'; $bad++ }
+          $po = cmd /c "dist\bin\jdh.exe port open 7400 2>&1"; $po
+          $pl = cmd /c "dist\bin\jdh.exe port list 2>&1"; $pl
+          if (-not ($pl | Where-Object { "$_" -match '★ TCP\s+7400 → ' })) { Write-Host '✖ PortBreaker 목록에 연 포트 (★ TCP 7400) 가 없습니다'; $bad++ }
+          if (-not ($pl | Where-Object { "$_" -match 'UDP\s+3074 → 192\.168\.0\.77:3074' })) { Write-Host '✖ PortBreaker 목록에 다른 기기의 포트가 없습니다'; $bad++ }
+          $pc2 = cmd /c "dist\bin\jdh.exe port 7400 2>&1"; if (-not ($pc2 | Where-Object { "$_" -like '*ws://198.51.100.7:7400*' })) { $pc2; Write-Host '✖ PortBreaker 진단: 열린 포트를 알아보지 못했습니다'; $bad++ }
+          $pz = cmd /c "dist\bin\jdh.exe port close 7400 2>&1"; $pz
+          $env:JDH_EXE = "$PWD\dist\bin\jdh.exe"
+          node -e "const c=require('child_process').spawn(process.env.JDH_EXE,['port','open','7401','--hold'],{stdio:['pipe','inherit','inherit']});setTimeout(()=>c.stdin.end(),2000);c.on('exit',k=>process.exit(k))"
+          dist\bin\jdh.exe new project PbSrv > $null; Copy-Item tests\fixtures\pb-srv-main.jb PbSrv\main.jb -Force
+          Set-Content PbSrv\serverSettings.json '{"port": 7402, "host": "0.0.0.0", "upnp": true}' -Encoding utf8
+          $ps = cmd /c "dist\bin\jdh.exe run PbSrv < NUL 2>&1"; $ps
+          if (-not ($ps | Where-Object { "$_" -like '*PortBreaker*7402*ws://198.51.100.7:7402*' })) { Write-Host '✖ 서버 "upnp": true 가 공유기에 포트를 열지 않았습니다'; $bad++ }
+          if ($ps -notcontains 'pb end') { Write-Host '✖ PortBreaker 서버 시험이 끝까지 돌지 않았습니다'; $bad++ }
+          New-Item -ItemType Directory PbNode > $null; Copy-Item sdk\bridge\jdh_bridge.js PbNode\; Set-Content PbNode\project.jbs "jbs 1`nname = PbNode`nmain = server.js`n" -Encoding utf8
+          Set-Content PbNode\serverSettings.json '{"port": 7403, "host": "0.0.0.0", "upnp": true}' -Encoding utf8
+          Push-Location PbNode; node -e "require('./jdh_bridge').serve(); setTimeout(() => process.exit(0), 3000)"; Pop-Location; Start-Sleep -Milliseconds 1500
+          Remove-Item Env:JDH_UPNP, Env:JDH_PORT_STUN, Env:JDH_EXE; Stop-Process -Id $fk.Id, $sf.Id -Force -ErrorAction SilentlyContinue
+          $pf = Get-Content pb-fake.txt -Encoding utf8; $pf
+          foreach ($e in @(@('7400', 1, 1), @('7401', 1, 1), @('7402', 2, 2), @('7403', 1, 1))) {
+            $na = @($pf | Where-Object { "$_" -match "^soap AddPortMapping TCP $($e[0]) -> " }).Count; $nd = @($pf | Where-Object { "$_" -match "^soap DeletePortMapping $($e[0]) " }).Count
+            if ($na -ne $e[1] -or $nd -ne $e[2]) { Write-Host "✖ PortBreaker 포트 $($e[0]): 열기 $na 번 · 닫기 $nd 번 (바란 것 $($e[1]) · $($e[2]))"; $bad++ }
+          }
+          if (-not ($pf | Where-Object { "$_" -like '*TCP 7402 -> *desc=JawBreaker:PbSrv' })) { Write-Host '✖ 서버가 연 포트의 이름 (JawBreaker:프로젝트) 이 다릅니다'; $bad++ }
           # Locmitt 짧은 코드 (공개 중계 대신 시험용 MQTT 중계 tests/locmitt_relay.js · WebRTC = libdatachannel): 방장 lm.offer → 참가자 lm.answer (답신) → 방장 lm.accept — 코드 · 답신은 시험용 상자 (tests/locmitt_box.js) 로
           foreach ($n in @('LmCodeH', 'LmCodeG')) { dist\bin\jdh.exe new project $n > $null; Set-Content "$n\project.jbs" "jbs 1`nname = LmCode`nmain = main.jb`n" -Encoding utf8 }
           Copy-Item tests\fixtures\lm-code-host-main.jb LmCodeH\main.jb -Force; Copy-Item tests\fixtures\lm-code-guest-main.jb LmCodeG\main.jb -Force
@@ -827,7 +858,7 @@ jobs:
         run: |
           if (Test-Path jbdev-shot.log) { Get-Content jbdev-shot.log -Encoding utf8 | Select-Object -Last 30 }
           Add-Type -AssemblyName System.Drawing
-          foreach ($n in @('jbdev-shot-welcome', 'jbdev-shot', 'jbdev-shot-ac', 'jbdev-shot-img', 'jbdev-shot-aud', 'jbdev-shot-set', 'jbdev-shot-apk', 'jbdev-shot-newfile', 'jbdev-shot-dark', 'jbdev-shot-light', 'jbdev-shot-set-light', 'jbdev-shot-tree')) {
+          foreach ($n in @('jbdev-shot-welcome', 'jbdev-shot', 'jbdev-shot-ac', 'jbdev-shot-img', 'jbdev-shot-aud', 'jbdev-shot-set', 'jbdev-shot-apk', 'jbdev-shot-newfile', 'jbdev-shot-port', 'jbdev-shot-dark', 'jbdev-shot-light', 'jbdev-shot-set-light', 'jbdev-shot-tree')) {
             if (-not (Test-Path "$n.bmp")) { continue }
             $img = [System.Drawing.Image]::FromFile("$PWD\$n.bmp"); $img.Save("$PWD\$n.png", [System.Drawing.Imaging.ImageFormat]::Png); $img.Dispose()
             $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$n.png")); Write-Host "SHOT $n $($s.Length)"

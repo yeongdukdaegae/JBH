@@ -37,8 +37,9 @@
 //                                · the same name replaces · 10 ms or more · 256 per server · if late, only once (no burst) · split work: a file that uses zer.receiveFor("srv", "timer")
 //
 // ── Server settings serverSettings.json · server data (monitor) ──
-//   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": ""}
+//   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
 //     host "127.0.0.1" = this PC only · maxPacket = max bytes per packet (HTTP body · message · 0 = 16MB) · perSec = new connections per second per sender · messages per second per connection · maxClients = connections at once · pfx = https · wss
+//     upnp = true: PortBreaker — opens the router port when the server starts (UPnP · 2 hours · renewed while running) and closes it at the end (EXE only · not behind carrier NAT or a double router · diagnose with jdh port · Dev. ☰ 「Open Port」)
 //     read by jb · node · python servers (node · python: serve() in sdk/bridge · pfx only in jb · node)
 //   zer.start("srv");   open the server as serverSettings.json says (EXE only) · zer.host · hostTls also follow its protection settings (not port · pfx)
 //   expressions (to draw your own monitor with dis): zer.clients("srv") connections · zer.ping("srv") average ping ms · zer.ping("srv", connection) that one (-1 = not known yet · measured every 2 s)

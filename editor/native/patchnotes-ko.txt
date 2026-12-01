@@ -1,3 +1,9 @@
+0.9.2
+추가
+· PortBreaker — 공유기 포트 포워딩 (UPnP): jdh port (진단 · open · close · list · firewall · router) · ☰ 「포트 열기 (PortBreaker)」 창
+· 진단: 이 PC · 공유기 · 바깥 주소 · 공인 주소 (공개 STUN) 를 비교해 통신사 NAT · 이중 공유기면 「포워딩해도 못 들어옴」 이라고 알려 줌 · Windows 방화벽 규칙 추가 (관리자 권한)
+· 서버 자동 열기 — serverSettings.json 에 "upnp": true 면 켤 때 공유기에 포트를 열고 끌 때 닫음 (JawBreaker · Node.js · Python 서버)
+
 0.9.1a
 추가
 · Locmitt — 다른 네트워크끼리: IPv6 로도 이음 (휴대폰 통신망) · 공개 STUN 여러 곳 · EXE 방장은 공유기에 포트를 열어 (UPnP) 인터넷용 일련번호 lm.netSerial

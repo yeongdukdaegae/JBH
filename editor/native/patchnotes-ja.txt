@@ -1,3 +1,9 @@
+0.9.2
+追加
+· PortBreaker — ルーターのポート開放 (UPnP): jdh port (診断 · open · close · list · firewall · router) · ☰ 「ポート開放 (PortBreaker)」 ウィンドウ
+· 診断: この PC · ルーター · 外側のアドレス · 公開アドレス (公開 STUN) を比べ、キャリア NAT · 二重ルーターなら「開放しても入れない」と知らせる · Windows ファイアウォール規則の追加 (管理者権限)
+· サーバーで自動 — serverSettings.json に "upnp": true があれば起動時にルーターのポートを開き、終了時に閉じる (JawBreaker · Node.js · Python サーバー)
+
 0.9.1a
 追加
 · Locmitt — 別のネットワークどうし: IPv6 でもつなぐ (モバイル回線) · 公開 STUN を複数 · EXE ホストはルーターのポートを開けて (UPnP) インターネット用シリアル番号 lm.netSerial
