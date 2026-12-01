@@ -219,12 +219,14 @@ static char *linkLine(const char *t, LineLk *L) {
         const char *a = strchr(p, 0x1d), *b = a ? strchr(a, 0x1f) : NULL, *e = b ? strchr(b, 0x1e) : NULL;
         if (!e) { size_t l = strlen(p); memcpy(o + k, p, l); k += l; break; }
         memcpy(o + k, p, (size_t)(a - p)); k += (size_t)(a - p);
-        unsigned c = 0xffd166; if (e - b == 8) c = (unsigned)strtoul(b + 2, NULL, 16);
-        size_t un = (size_t)(b - a - 1);
-        L->url = jb_realloc(L->url, sizeof(char *) * (L->nurl + 1)); L->url[L->nurl] = jb_link_href(a + 1, un);
-        for (size_t q = 0; q < un; q++) { L->bc[k + q] = c | 0x1000000u; L->bl[k + q] = L->nurl; }
+        /* 밑줄만 (0.9.1): 첫 글자가 \x1c 이면 주소 없음 (누를 수 없음) · 색 칸이 비면 글자 색 그대로 — 입력 줄의 조합 중 글자 등 */
+        int uo = a[1] == 0x1c; const char *ts = a + 1 + uo;
+        unsigned c = uo ? 0 : 0xffd166; if (e - b == 8) c = (unsigned)strtoul(b + 2, NULL, 16);
+        size_t un = (size_t)(b - ts);
+        L->url = jb_realloc(L->url, sizeof(char *) * (L->nurl + 1)); L->url[L->nurl] = uo ? NULL : jb_link_href(ts, un);
+        for (size_t q = 0; q < un; q++) { L->bc[k + q] = c ? (c | 0x1000000u) : 0; L->bl[k + q] = L->nurl; }
         L->nurl++;
-        memcpy(o + k, a + 1, un); k += un; p = e + 1;
+        memcpy(o + k, ts, un); k += un; p = e + 1;
     }
     o[k] = 0; return o;
 }

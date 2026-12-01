@@ -226,11 +226,13 @@ char *jb_link_term(const char *s) {
         const char *a = strchr(p, 0x1d), *b = a ? strchr(a, 0x1f) : NULL, *e = b ? strchr(b, 0x1e) : NULL;
         if (!e) { PUT(p, strlen(p)); break; }
         PUT(p, (size_t)(a - p));
-        const char *u = a + 1; size_t un = (size_t)(b - u);
+        int uo = a[1] == 0x1c;   /* 밑줄만 (주소 없음 · render.c 의 linkLine 과 같음) */
+        const char *u = a + 1 + uo; size_t un = (size_t)(b - u);
         if (!RT_LINK_VT) PUT(u, un);
+        else if (uo && e - b != 8) { PUT("\x1b[4m", 4); PUT(u, un); PUT("\x1b[24m", 5); }
         else {
             int r = 0xff, g = 0xd1, bl = 0x66; if (e - b == 8) { long v = strtol(b + 2, NULL, 16); r = v >> 16 & 255; g = v >> 8 & 255; bl = v & 255; }
-            char *h = jb_link_href(u, un); char *x;
+            char *h = uo ? NULL : jb_link_href(u, un); char *x;
             if (h) { x = jb_fmt("\x1b]8;;%s\x1b\\", h); PUT(x, strlen(x)); free(x); }
             x = jb_fmt("\x1b[38;2;%d;%d;%dm\x1b[4m", r, g, bl); PUT(x, strlen(x)); free(x);
             PUT(u, un); PUT("\x1b[24m\x1b[39m", 10);
