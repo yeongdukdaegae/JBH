@@ -1,4 +1,4 @@
-0.9.2
+0.9.1a
 新增
 · Locmitt — 跨網路: 也可透過 IPv6 連線 (行動網路) · 多個公共 STUN · EXE 房主請求路由器開放連接埠 (UPnP) 得到網際網路用序號 lm.netSerial
 · 文字輸入 — jaw.textInput(1); · 值 jaw.inputText · jaw.inputDone · jaw.setInput(""); — 直接使用裝置的輸入法 (韓文等) · 手機 (HTML · APK) 點螢幕即跳出鍵盤

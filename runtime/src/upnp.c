@@ -1,4 +1,4 @@
-/* Locmitt 의 UPnP (EXE 만 · 0.9.2) — 방장이 공유기에 포트를 열어 달라고 요청 → 인터넷에서도 일련번호로 들어옴 (lm.netSerial)
+/* Locmitt 의 UPnP (EXE 만 · 0.9.1a) — 방장이 공유기에 포트를 열어 달라고 요청 → 인터넷에서도 일련번호로 들어옴 (lm.netSerial)
  *   SSDP (239.255.255.250:1900) 로 공유기 (InternetGatewayDevice) 를 찾고 · 설명 XML 의 WANIPConnection / WANPPPConnection 에
  *   SOAP AddPortMapping (TCP · 같은 포트 · 2시간 · 안 되면 영구) → GetExternalIPAddress · 방을 닫으면 DeletePortMapping
  *   공유기가 UPnP 를 꺼 두었거나 · 바깥 주소가 사설 (공유기 뒤에 또 공유기 · 통신사 NAT) 이면 0 (일련번호는 같은 네트워크 전용 그대로)
