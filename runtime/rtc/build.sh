@@ -9,10 +9,12 @@ AR=${AR:-$(command -v llvm-ar || command -v ar)}; STRIP=${STRIP:-$(command -v ll
 PY=$(command -v python3 || command -v python)
 LDC_TAG=v0.22.6; MBED_TAG=v3.6.2
 cd "$W"
+export GIT_CONFIG_PARAMETERS="'advice.detachedHead=false'"
 [ -d ldc ] || { git clone -q --depth 1 --branch $LDC_TAG https://github.com/paullouisageneau/libdatachannel.git ldc; (cd ldc && git submodule update -q --init --depth 1 deps/libjuice deps/usrsctp deps/plog); }
 [ -d mbedtls ] || { git clone -q --depth 1 --branch $MBED_TAG https://github.com/Mbed-TLS/mbedtls.git mbedtls; (cd mbedtls && git submodule update -q --init --depth 1 framework); }
 "$PY" mbedtls/scripts/config.py -f mbedtls/include/mbedtls/mbedtls_config.h set MBEDTLS_SSL_DTLS_SRTP   # libdatachannel 이 씀
-ZP=$(echo "$ZIG" | sed 's|\\|/|g'); AP=$(echo "$AR" | sed 's|\\|/|g'); WP=$(pwd -W 2>/dev/null || pwd)
+if command -v cygpath > /dev/null; then ZP=$(cygpath -m "$ZIG"); AP=$(cygpath -m "$AR"); else ZP=$ZIG; AP=$AR; fi   # Windows 의 CMake 는 D:/… 꼴의 경로
+WP=$(pwd -W 2>/dev/null || pwd)
 cat > tc.cmake <<T
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)

@@ -614,6 +614,14 @@ jobs:
         run: |
           $env:JDH_HOME = ''; $env:JDH_APK_KEY = "$PWD\apk-key-test.json"
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          # APK 실행기를 소스 (runtime/apk/src · Java) 에서 다시 만듦 — javac + d8 → SDK 의 apk/apk-tpl.json (저장소의 editor/native/apk-tpl.json 도 이 dex 로 맞춤: 아래 DEXL 줄)
+          $plat = (Get-ChildItem "$env:ANDROID_HOME\platforms" -Directory | Where-Object { Test-Path "$($_.FullName)\android.jar" } | Sort-Object { [int]($_.Name -replace '[^0-9]', '') } | Select-Object -Last 1).FullName
+          $bt0 = (Get-ChildItem "$env:ANDROID_HOME\build-tools" -Directory | Sort-Object { [version]($_.Name -replace '[^0-9.]', '') } | Select-Object -Last 1).FullName
+          if ($env:JAVA_HOME_17_X64) { $env:JAVA_HOME = $env:JAVA_HOME_17_X64; $env:PATH = "$env:JAVA_HOME\bin;$env:PATH" }   # d8 은 Java 11 이상
+          Write-Host "android.jar: $plat · d8: $bt0 · java: $env:JAVA_HOME"
+          python runtime\apk\build.py "$plat\android.jar" "$bt0\d8.bat" editor\native\apk-tpl.json dist\sdk\apk\apk-tpl.json; if ($LASTEXITCODE) { Write-Host '✖ APK 실행기를 만들지 못했습니다'; exit 1 }
+          $dx = (Get-Content dist\sdk\apk\apk-tpl.json -Raw | ConvertFrom-Json).dex
+          for ($i = 0; $i -lt $dx.Length; $i += 8000) { Write-Host ("DEXL " + $dx.Substring($i, [Math]::Min(8000, $dx.Length - $i))) }
           dist\bin\jdh.exe new project ApkGame; if ($LASTEXITCODE) { exit 1 }
           dist\bin\jdh.exe build apk ApkGame -o ApkGame.apk --label '시험 게임' --pkg com.jawbreaker.citest --version-code 5 --version-name 1.5 --orientation landscape; if ($LASTEXITCODE) { exit 1 }
           dist\bin\jdh.exe build apk ApkGame -o ApkGame2.apk; if ($LASTEXITCODE) { exit 1 }
@@ -641,6 +649,17 @@ jobs:
           if (-not ($xt | Where-Object { "$_" -match 'usesCleartextTraffic.*=\(type 0x12\)0xffffffff' })) { Write-Host '✖ usesCleartextTraffic 가 없습니다'; $bad++ }
           if ($bd | Where-Object { "$_" -match 'android.permission.INTERNET' }) { Write-Host '✖ zer.connect 를 안 쓰는 게임에 INTERNET 권한이 있습니다'; $bad++ }
           & "$bt\apksigner.bat" verify ApkNet.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkNet 서명 검사 실패'; $bad++ }
+          # Locmitt 을 쓰는 게임 = INTERNET 권한 · 실행기에 일련번호 방장 (JBLocmitt · Java WebSocket 서버) 이 들어 있음
+          dist\bin\jdh.exe new project ApkLm; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\lm-host-main.jb ApkLm\main.jb -Force
+          dist\bin\jdh.exe build apk ApkLm -o ApkLm.apk; if ($LASTEXITCODE) { exit 1 }
+          $bl = & "$bt\aapt.exe" dump badging ApkLm.apk 2>&1
+          if (-not ($bl | Where-Object { "$_" -match "uses-permission: name='android.permission.INTERNET'" })) { Write-Host '✖ Locmitt 을 쓰는데 INTERNET 권한이 없습니다'; $bad++ }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z = [IO.Compression.ZipFile]::OpenRead("$PWD\ApkLm.apk"); $de = $z.GetEntry('classes.dex'); $ms = New-Object IO.MemoryStream; $st = $de.Open(); $st.CopyTo($ms); $st.Close(); $z.Dispose()
+          $dt = [Text.Encoding]::ASCII.GetString($ms.ToArray())
+          foreach ($e in @('JBLocmitt', 'Lcom/jawbreaker/app/Locmitt;', 'JavascriptInterface')) { if (-not $dt.Contains($e)) { Write-Host "✖ APK 실행기에 없음: $e"; $bad++ } }
+          & "$bt\apksigner.bat" verify ApkLm.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkLm 서명 검사 실패'; $bad++ }
           if ($bad) { exit 1 }
       - name: JawBreaker Dev. 시험 (네이티브 에디터 — 프로젝트를 열고 ▶ 실행 (run.bat) · 로그 칸에 출력 · 창 그림)
         shell: pwsh
@@ -653,7 +672,7 @@ jobs:
           Get-Content jbdev-shot.log -Encoding utf8
           $bad = 0
           foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=9 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
+          if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=10 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac items=[1-9][0-9]* first=' -Quiet -Encoding utf8)) { Write-Host '✖ jaw. 자동완성 목록이 뜨지 않았습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern 'doc jawbreaker.jbl lines=[1-9][0-9]+ ro=1' -Quiet -Encoding utf8)) { Write-Host '✖ 내장 설명서를 읽기 전용으로 열지 못했습니다'; $bad++ }
           if (-not (Test-Path RunGame\RunGame.html)) { Write-Host '✖ HTML 만들기 결과가 없습니다'; $bad++ } elseif (-not (Select-String -Path RunGame\RunGame.html -SimpleMatch 'run ok 2' -Quiet -Encoding utf8)) { Write-Host '✖ HTML 에 프로젝트가 들어가지 않았습니다'; $bad++ }
