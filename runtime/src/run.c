@@ -565,6 +565,8 @@ Value ev(Node *e, Env *env) {
         if (e->target == M_EXT) return ext_value(e);
         if (e->target == M_JAW && e->key >= 200) return lm_value(e->key - 200);   /* lm.on … (locmitt.c) */
         if (e->target == M_JAW && e->key >= 100) return rt_debug_value(jb_in(e->lib), e->key - 100);
+        if (e->target == M_JAW && e->key == 10) return v_strown(ti_text());   /* jaw.inputText */
+        if (e->target == M_JAW && e->key == 11) return v_num(ti_done());     /* jaw.inputDone */
         if (e->target == M_JAW) return v_num(jaw_now(e->key));
         if (e->info && e->info->kind == VK_PUBLIC) return v_copy(env_get(PUB, e->name)->v);
         { Env *le = lib_env(e->info->mod); Slot *s = le ? env_own(le, e->name) : NULL; if (!s) RT(e, "라이브러리 변수 '%s' 이(가) 아직 없습니다", e->name); return v_copy(s->v); }
@@ -1386,6 +1388,8 @@ int jaw_call(Node *c, Env *env) {
         if (c->ret) { C.ret = dcoD(chkd(ev(c->args.v[0], env), c->args.v[0]), c->retTy, c->retDims); return S_RET; }
         C.jump = c->jump; return !strcmp(n, "break") ? S_BREAK : S_CONT;
     }
+    if (!strcmp(n, "textInput")) { ti_enable(evn(c->args.v[0], env) != 0); return S_OK; }   /* jaw.textInput(1); — 글자 입력 켜기 (휴대폰 = 화면 키보드) */
+    if (!strcmp(n, "setInput")) { char *t = evs(c->args.v[0], env); ti_set(t); free(t); return S_OK; }   /* jaw.setInput("글자"); — 입력 줄을 바꿈 · inputDone 을 0 으로 */
     if (!strcmp(n, "copyText")) {   /* jaw.copyText("글자"); — 클립보드에 (clip.c · 못 넣어도 멈추지 않음) */
         char *t = evs(c->args.v[0], env); extern int jb_clip_set(const char *s); jb_clip_set(t); free(t); return S_OK;
     }

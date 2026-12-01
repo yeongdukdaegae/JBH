@@ -187,6 +187,10 @@
 //   jaw.copyText("text");          puts text on the clipboard (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     the clipboard text → a string variable (empty or unreadable → "" · HTML: the browser asks for permission · waits up to 10 s)
 //                                   · e.g. copy a Locmitt code to send it by messenger, then paste the code you got back
+//   jaw.textInput(1);              turns text input on (0 = off) — uses the device's own input method (Korean etc.) · on phones (HTML · APK) tapping the screen opens the keyboard
+//   jaw.inputText                  the typed text → string (incl. text being composed) · jaw.inputDone → bit (1 after Enter)
+//   jaw.setInput("");              replaces the input line (usually "" to clear) · resets inputDone — after Enter nothing more is taken until this is called
+//                                   · Ctrl+V paste · Ctrl+C copy the line · e.g. if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
 //   e.g. if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("weekend"); }
 //
 // ── Network · servers · web APIs → Zerver.jbl (Use Zerver call zer;)

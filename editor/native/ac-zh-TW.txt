@@ -75,6 +75,10 @@ jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 故意產生�
 jawbreaker	timeSetUtc	builtin	(小時)	timeSetUtc($0);	jawbreaker · jaw.now… 改為 UTC+小時 (-14 ~ 14 · 9 = 韓國)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · 把文字放到剪貼簿
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 剪貼簿中的文字 (沒有則 "")
+jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 開啟文字輸入 (手機 = 螢幕鍵盤)
+jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · 取代輸入行 · inputDone 歸 0
+jawbreaker	inputText	var	string	inputText	jawbreaker · 輸入的文字 (含組字中)
+jawbreaker	inputDone	var	bit	inputDone	jawbreaker · 按 Enter 後為 1
 jawbreaker	keyClick	builtin	(string 按鍵)	keyClick("$0");	jawbreaker · 如同輕按了一下該鍵 (1 幀)
 jawbreaker	keyPush	builtin	(string 按鍵)	keyPush("$0");	jawbreaker · 如同一直按住該鍵 (直到 keyRlse)
 jawbreaker	keyRlse	builtin	(string 按鍵)	keyRlse("$0");	jawbreaker · 鬆開用 keyPush · keyClick 按下的鍵

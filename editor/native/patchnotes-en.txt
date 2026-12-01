@@ -1,3 +1,7 @@
+0.9.2
+Added
+· Text input — jaw.textInput(1); · values jaw.inputText · jaw.inputDone · jaw.setInput(""); — the device's own input method (Korean etc.) · on phones (HTML · APK) tapping the screen opens the keyboard
+
 0.9.1
 Changed
 · Screen units now follow the screen itself (1 unit = 1 screen pixel · follows the monitor scale) — the short side used to be always 720

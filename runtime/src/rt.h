@@ -81,6 +81,8 @@ int lm_stmt(Node *c, Env *env, int *st);   /* Use Locmitt call lm; (locmitt.c) *
 Value lm_value(int k);
 void lm_tick(void);
 void lm_close_all(void);
+int ti_on(void); void ti_enable(int on); void ti_set(const char *s); char *ti_text(void); int ti_done(void);   /* jaw.textInput (textin.c) */
+void ti_append(const char *s); void ti_compose(const char *s); void ti_backspace(void); void ti_enter(void);
 int rt_need_async(Node *c);
 void rt_spawn(void (*fn)(void *), void *ud);   /* 새 실행 (스레드) — 차례 맨 뒤 */
 void rt_spawn_now(void (*fn)(void *), void *ud);   /* 새 실행을 바로 시작 (첫 기다림까지) 한 뒤 돌아옴 — 편집기의 동기 시작 */

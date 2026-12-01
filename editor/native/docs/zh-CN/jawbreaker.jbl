@@ -187,6 +187,10 @@
 //   jaw.copyText("文字");          把文字放到剪贴板 (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     剪贴板中的文字 → string 变量 (没有或无法读取时为 "" · HTML 由浏览器请求许可 · 最多等 10 秒)
 //                                   · 例) 复制 Locmitt 的代码用聊天软件发送, 再粘贴收到的代码
+//   jaw.textInput(1);              打开文字输入 (0 = 关闭) — 直接使用设备的输入法 (韩文等) · 手机 (HTML · APK) 点屏幕即弹出键盘
+//   jaw.inputText                  输入的文字 → string (含正在组合的文字) · jaw.inputDone → bit (按 Enter 后为 1)
+//   jaw.setInput("");              替换输入行 (通常用 "" 清空) · inputDone 归 0 — 按 Enter 后直到调用此命令前不再接收
+//                                   · Ctrl+V 粘贴 · Ctrl+C 复制输入行 · 例) if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("周末"); }
 //
 // ── 网络 · 服务器 · Web API → Zerver.jbl (Use Zerver call zer;)

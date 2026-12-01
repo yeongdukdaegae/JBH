@@ -1,0 +1,14 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// 글자 입력 시험 (jaw.textInput · inputText · inputDone · setInput) — EXE 는 --keys "…:text@글자:d" · Enter 로
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    jaw.textInput(1);
+    var int call w = 0;
+    loop [jaw.inputDone == 0 && w < 300]{ dis.waitF(1); w = w + 1; }
+    print("input done=" + jaw.inputDone + " text=" + jaw.inputText);
+    jaw.setInput("");
+    print("input cleared=[" + jaw.inputText + "] done=" + jaw.inputDone);
+    jaw.terminate();
+}

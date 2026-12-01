@@ -71,6 +71,7 @@ export async function load(bytes, io = {}) {
       try { globalThis.navigator.clipboard.readText().then(t => { clip.text = String(t || ''); clip.st = 1; }, () => { clip.st = 0; }); } catch (e) { clip.st = 0; }
     },
     clip_state() { return clip.st; },
+    ti_set(on, p) { G.ti(on, p ? cstr(p) : null); },   // jaw.textInput · jaw.setInput (textin.c)
     clip_take() { return str(clip.text); },   // 브라우저의 시간대 (분 · 동쪽 +) — jaw.now… · nowUtc
     // Store (Use Store call db;) — io.store = {get, set, del} (기본: 이 실행 동안만 · 브라우저 게임은 localStorage)
     store_get(col) { const v = store.get(storeKey(cstr(col))); if (v == null) return 0; return str(v); },
@@ -213,7 +214,7 @@ function makeGfx(io, memOf, cstr, alloc) {
   function attach() {
     if (!cv || !doc) return;
     const win = doc.defaultView;
-    on(win, 'keydown', e => { const s = keySym(e.code); if (!s) return; ex.jbw_ev_key(1, s, codeId(e.code), e.repeat ? 1 : 0); if (/^(Arrow|Space|Tab|Backspace)/.test(e.code)) e.preventDefault(); });
+    on(win, 'keydown', e => { const s = keySym(e.code); if (!s) return; ex.jbw_ev_key(1, s, codeId(e.code), e.repeat ? 1 : 0); if (e.target !== ti.el && /^(Arrow|Space|Tab|Backspace)/.test(e.code)) e.preventDefault(); });
     on(win, 'keyup', e => { const s = keySym(e.code); if (s) ex.jbw_ev_key(0, s, codeId(e.code), 0); });
     on(win, 'blur', () => ex.jbw_ev_window(13));
     const xy = e => { const r = cv.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
@@ -224,6 +225,25 @@ function makeGfx(io, memOf, cstr, alloc) {
     const tf = k => e => { e.preventDefault(); const r = cv.getBoundingClientRect(); for (const t of e.changedTouches) ex.jbw_ev_finger(k, t.identifier & 0xffff, (t.clientX - r.left) / r.width, (t.clientY - r.top) / r.height); };
     on(cv, 'touchstart', tf(1), { passive: false }); on(cv, 'touchmove', tf(0), { passive: false }); on(cv, 'touchend', tf(2), { passive: false }); on(cv, 'touchcancel', tf(2), { passive: false });
     on(cv, 'contextmenu', e => e.preventDefault());
+    const tiFocus = () => { if (ti.on && ti.el) ti.el.focus({ preventScroll: true }); };   // jaw.textInput — 누를 때 글자 칸에 (휴대폰은 이때 화면 키보드가 뜸)
+    on(cv, 'mousedown', tiFocus); on(cv, 'touchend', tiFocus);
+  }
+  // 글자 입력 (textin.c · jaw.textInput) — 보이지 않는 글자 칸: 기기의 입력기 (한글 · 화면 키보드) 를 그대로 · 내용 = jaw.inputText · Enter = inputDone
+  const ti = { on: false, el: null, lock: false };   // lock = Enter 뒤 jaw.setInput 까지 (그 줄이 꺼내지기 전에 다음 글자가 붙지 않게)
+  const tiSend = () => { if (!ex || !ti.el) return; const b = new TextEncoder().encode(ti.el.value + '\0'), p = alloc(b.length); u8().set(b, p); ex.jbw_ti_text(p); ex.jbw_free?.(p); };
+  function tiMake() {
+    if (ti.el || !doc || !doc.body) return;
+    const a = doc.createElement('textarea'); ti.el = a;
+    a.setAttribute('autocomplete', 'off'); a.setAttribute('autocorrect', 'off'); a.setAttribute('autocapitalize', 'off'); a.spellcheck = false; a.setAttribute('enterkeyhint', 'send');
+    a.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;border:0;padding:0;margin:0;resize:none;font-size:16px;z-index:-1;';   // 16px = 휴대폰이 확대하지 않음
+    doc.body.appendChild(a); offs.push(() => { a.remove(); ti.el = null; });
+    a.addEventListener('beforeinput', e => { if (ti.lock) e.preventDefault(); });
+    a.addEventListener('input', tiSend); a.addEventListener('compositionupdate', () => setTimeout(tiSend, 0)); a.addEventListener('compositionend', () => setTimeout(tiSend, 0));
+    a.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!ti.lock) { tiSend(); ti.lock = true; ex?.jbw_ti_enter(); } }
+      else if (ti.lock && e.key === 'Backspace') e.preventDefault();
+      else if ((e.ctrlKey || e.metaKey) && e.key === 'c' && a.selectionStart === a.selectionEnd) { try { navigator.clipboard?.writeText(a.value); } catch (err) {} }   // 고른 것이 없으면 입력 줄 모두
+    });
   }
   const codes = new Map(); const codeId = c => { if (!codes.has(c)) codes.set(c, codes.size + 1); return codes.get(c); };
   const f32 = () => new Float32Array(memOf().buffer), i32 = () => new Int32Array(memOf().buffer), u8 = () => new Uint8Array(memOf().buffer);
@@ -291,6 +311,11 @@ function makeGfx(io, memOf, cstr, alloc) {
   };
   return {
     imports,
+    ti(on, text) {   // jbw.ti_set
+      ti.on = !!on; tiMake(); if (!ti.el) return;
+      if (text != null) { ti.lock = false; ti.el.value = text; tiSend(); }
+      if (ti.on) { try { ti.el.focus({ preventScroll: true }); } catch (e) {} } else ti.el.blur();
+    },
     frame(e) { ex = e; if (opened) measure(); try { e.jbw_au_pump?.(); } catch (err) {} },
     detach() { for (const f of offs) f(); offs = []; if (au.ctx) { try { au.node.disconnect(); au.ctx.close(); } catch (e) {} au.ctx = null; } },
   };

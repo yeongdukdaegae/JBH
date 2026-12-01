@@ -967,7 +967,7 @@ static void ptrUp(int id, double x, double y) {
     Click *k = &clickLog[nClick++]; k->dx = dx; k->dy = dy; k->ux = x; k->uy = y; k->t = perf_now(); k->f = RT_FRAME; k->df = df;
 }
 /* 테스트용: --keys "ms:키:d|u,…" (ms = 창이 열린 때부터) */
-typedef struct { double t; char key[24]; int down; int done; } KS;
+typedef struct { double t; char key[96]; int down; int done; } KS;
 static KS *ks; static int nks, ksParsed;
 static void keyScript(void) {
     if (!RT_OPT.keys) return;
@@ -983,6 +983,8 @@ static void keyScript(void) {
     double now = perf_now() - t0;
     for (int i = 0; i < nks; i++) {
         if (ks[i].done || now < ks[i].t) continue; ks[i].done = 1;
+        if (!strncmp(ks[i].key, "text@", 5)) { if (ks[i].down) ti_append(ks[i].key + 5); continue; }   /* text@글자 — jaw.textInput 의 시험 (입력기 대신) */
+        if (!strcmp(ks[i].key, "enter") && ks[i].down) ti_enter();
         if (!strncmp(ks[i].key, "click@", 6)) {   /* click@x;y (화면 단위) */
             double x = 0, y = 0; sscanf(ks[i].key + 6, "%lf;%lf", &x, &y);
             if (ks[i].down) ptrDown(1, x, y);
@@ -1009,7 +1011,21 @@ void rd_poll(void) {
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
         case SDL_QUIT: fflush(stdout); au_stop_all(); _exit(0);
-        case SDL_KEYDOWN: keyDown(e.key.keysym, e.key.repeat); break;
+        case SDL_KEYDOWN: keyDown(e.key.keysym, e.key.repeat);
+#ifndef JB_WASM   /* wasm 은 jbw.mjs 의 글자 칸이 맡음 */
+            if (ti_on()) {   /* jaw.textInput — Backspace · Enter · Ctrl+V · Ctrl+C (textin.c) */
+                SDL_Keycode k = e.key.keysym.sym; int ctl = (e.key.keysym.mod & KMOD_CTRL) != 0;
+                if (k == SDLK_BACKSPACE) ti_backspace();
+                else if ((k == SDLK_RETURN || k == SDLK_KP_ENTER) && !e.key.repeat) ti_enter();
+                else if (ctl && k == SDLK_v) { extern char *jb_clip_get(Env *env, Node *c, int *st); int st; char *t = jb_clip_get(NULL, NULL, &st); for (char *q = t; *q; q++) if (*q == '\n' || *q == '\r' || *q == '\t') *q = ' '; ti_append(t); free(t); }
+                else if (ctl && k == SDLK_c) { extern int jb_clip_set(const char *s); char *t = ti_text(); jb_clip_set(t); free(t); }
+            }
+#endif
+            break;
+#ifndef JB_WASM
+        case SDL_TEXTINPUT: if (ti_on() && !(SDL_GetModState() & KMOD_CTRL)) ti_append(e.text.text); break;
+        case SDL_TEXTEDITING: ti_compose(e.edit.text); break;
+#endif
         case SDL_KEYUP: keyUp(e.key.keysym); break;
         case SDL_WINDOWEVENT:
             if (e.window.event == SDL_WINDOWEVENT_LEAVE) mIn = 0;

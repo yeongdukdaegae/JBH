@@ -187,6 +187,10 @@
 //   jaw.copyText("文字");          クリップボードに文字を入れる (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     クリップボードの文字 → string 変数 (なければ・読めなければ "" · HTML はブラウザーが許可を求める · 10 秒まで待つ)
 //                                   · 例) Locmitt のコードをコピーしてメッセンジャーで送り、受け取ったコードを貼り付ける
+//   jaw.textInput(1);              文字入力をオン (0 = オフ) — 端末の入力方式そのまま (韓国語など) · スマホ (HTML · APK) は画面を押すとキーボードが出る
+//   jaw.inputText                  打った文字 → string (変換中の文字を含む) · jaw.inputDone → bit (Enter で 1)
+//   jaw.setInput("");              入力行を置き換える (ふつうは "" で空に) · inputDone を 0 に — Enter の後はこれを呼ぶまで受け付けない
+//                                   · Ctrl+V 貼り付け · Ctrl+C 入力行のコピー · 例) if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //
 // ── ネットワーク · サーバー · Web API → Zerver.jbl (Use Zerver call zer;)
