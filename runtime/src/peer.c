@@ -114,7 +114,6 @@ static const char *jpVal(const char *p, JB_ *o) {
 }
 static char *objPairs(const char *s) { if (!s || !strchr(s, '{')) return NULL; JB_ o = {0}; jpVal(s, &o); return o.b; }
 char *jb_obj_pairs(const char *s) { return objPairs(s); }   /* fromJson (builtins · run.c) 도 같은 규칙 */
-#ifndef JB_WASM   /* wasm 판은 위의 JSON 도우미만 (네트워크는 JS 쪽 · 만드는 중) */
 static int jparseP(const char *s, Value *v) { char *t = objPairs(s); int r = json_parse(t ? t : s, v); free(t); return r; }
 static long long pmsNow(void);
 static int peerHandle(Peer *P, const char *line) {   /* 한 메시지 → 답 · 알림 */
@@ -204,7 +203,7 @@ static void peerClose(const char *nm) {
         else {
 #ifdef _WIN32
             CloseHandle(P->in); TerminateProcess(P->proc, 0); CloseHandle(P->proc);
-#else
+#elif !defined(JB_WASM)
             close(P->in); kill(P->pid, SIGTERM); waitpid(P->pid, NULL, WNOHANG);
 #endif
         }
@@ -356,6 +355,9 @@ static void srvSettings(SrvSet *S, Node *c) {
 /* 같은 네트워크의 다른 기기 (휴대폰 등) 가 쓸 이 PC 의 주소 — 바깥으로 UDP 를 "연결" 만 해 보고 고른 주소 (보내지는 않음) */
 static void lanAddr(char *out, int n) {
     snprintf(out, n, "이 PC 의 주소");
+#ifdef JB_WASM
+    return;   /* wasm 판에는 서버가 없음 */
+#else
 #ifdef _WIN32
     SOCKET s = socket(AF_INET, SOCK_DGRAM, 0); if (s == INVALID_SOCKET) return;
 #else
@@ -375,6 +377,7 @@ static void lanAddr(char *out, int n) {
     closesocket(s);
 #else
     close(s);
+#endif
 #endif
 }
 static Peer *hostOf(const char *nm, Node *c) { Peer *P = peerFind(nm); if (!P || P->kind != 3) RT(c, "'%s' 서버가 없습니다 — 먼저 zer.host(\"%s\", 포트) 로 여십시오", nm, nm); hostPump(P); return P; }
@@ -397,6 +400,9 @@ int peer_stmt(Node *c, Env *env, int *st) {
         rt_sys("⇄ %s → %s (다시)", nm, url); free(nm); return 1;
     }
     if (!strcmp(n, "spawn")) {   /* zer.spawn("이름", "명령", ["인자", …]) — 표준 입출력으로 (EXE 만) */
+#ifdef JB_WASM   /* HTML · APK: 웹 판과 같은 문구 */
+        RT(c, "zer.spawn (프로그램 띄우기) 은 EXE 에서만 됩니다 — 웹에서는 zer.connect 로 따로 띄운 백엔드에 접속하십시오");
+#endif
         char *nm = evs(c->args.v[0], env), *cmd = evs(c->args.v[1], env); Value a = ev(c->args.v[2], env);
         int na = a.k == V_LIST ? a.u.l->n : 1; char **av = jb_alloc(sizeof(char*) * (na + 2)); av[0] = cmd;
         for (int i = 0; i < na; i++) { Value x = a.k == V_LIST ? a.u.l->items[i] : a; av[i + 1] = x.k == V_STR ? jb_strdup(x.u.s) : fmt_any(x); }
@@ -415,7 +421,7 @@ int peer_stmt(Node *c, Env *env, int *st) {
             CloseHandle(inR); CloseHandle(outW); if (!ok) { CloseHandle(inW); CloseHandle(outR); }
             free(line); free(wline);
         }
-#else
+#elif !defined(JB_WASM)
         int pin[2], pout[2];
         if (!pipe(pin) && !pipe(pout)) {
             pid_t pid = fork();
@@ -428,6 +434,10 @@ int peer_stmt(Node *c, Env *env, int *st) {
         rt_sys("⇄ %s → %s", nm, cmd);
         v_free(&a); free(nm); return 1;
     }
+#ifdef JB_WASM
+    if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) RT(c, "zer.host (서버 열기) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우고, 여기서는 zer.connect 로 접속하십시오");
+    if (!strcmp(n, "every") || !strcmp(n, "after") || !strcmp(n, "stopTimer")) RT(c, "zer.%s (서버) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우십시오", n);
+#endif
     if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) {   /* zer.host("이름", 포트) · zer.hostTls("이름", 포트, "인증서.pfx", "비밀번호") · zer.start("이름") = serverSettings.json 대로 — 모든 주소로 (같은 네트워크의 휴대폰 등도 · 방화벽이 물을 수 있음) */
         SrvSet S; srvSettings(&S, c);
         int st = !strcmp(n, "start"), tls = !strcmp(n, "hostTls") || (st && S.pfx);
@@ -647,4 +657,3 @@ Value peer_query(Node *e, Env *env) {
     }
     return out;
 }
-#endif

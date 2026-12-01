@@ -6,7 +6,7 @@ set -eu
 H=$(cd "$(dirname "$0")" && pwd); S=$H/../src
 ZIG=${ZIG:-zig}; WASM_OPT=${WASM_OPT:-wasm-opt}
 O=$(mktemp -d); trap 'rm -rf "$O"' EXIT
-SRC="lex parse check value builtins store run main gfx peer render audio vendor_impl ext_none wasm wasm_sdl wasm_stub"
+SRC="lex parse check value builtins store run main gfx peer render audio vendor_impl ext_none wasm wasm_sdl wasm_net"
 for f in $SRC; do $ZIG cc -target wasm32-wasi -O2 -DJB_WASM -I"$H/sdl" -I"$S/../vendor" -c "$S/$f.c" -o "$O/$f.o" & done; wait
 $ZIG cc -target wasm32-wasi -O2 -mexec-model=reactor -Wl,--export=__stack_pointer -o "$O/jbw0.wasm" "$O"/*.o
 # 멈추는 곳은 jbw.yield 하나 (코루틴 차례 넘김) — 거기에 닿는 함수만 Asyncify 로 바뀜

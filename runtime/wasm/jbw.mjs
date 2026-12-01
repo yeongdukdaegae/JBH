@@ -37,6 +37,7 @@ export async function load(bytes, io = {}) {
   const storeKey = col => 'jawbreaker.store.' + (io.project || '') + '.' + col;
   // ---- 화면 (wasm_sdl.c 의 jbwg) — 브라우저: io.canvas 에 WebGL · node: 그리지 않음 (크기 io.size) ----
   const G = makeGfx(io, () => mem, p => cstr(p), n => ex.jbw_alloc(n));
+  const N = makeNet(() => mem, p => cstr(p), () => t0.now());
   // ---- 코루틴 ----
   const ABUF = { size: 0 };
   let state = 0;   // 0 보통 · 1 풀는 중 · 2 되감는 중
@@ -59,7 +60,7 @@ export async function load(bytes, io = {}) {
       catch (e) { if (e instanceof JbwThrow && e.kind === 2) { ex.__stack_pointer.value = save; ex.jbw_try_reset(); return 0; } throw e; }
     },
   };
-  const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, jbw, jbwg: G.imports });
+  const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, jbw, jbwg: G.imports, jbwn: N.imports });
   ex = instance.exports; mem = ex.memory; sp0 = ex.__stack_pointer.value;
   ex._initialize?.();
   ABUF.size = ex.jbw_co_abuf_size();
@@ -125,7 +126,7 @@ export async function load(bytes, io = {}) {
         await (idle > 4 && idle < 1e8 ? sleep(Math.min(idle, 16) - 1) : frame());
       }
       try { ex.jbw_end(); } catch (e) { ex.__stack_pointer.value = sp0; }
-      G.detach();
+      G.detach(); N.closeAll();
       return halted === 'exit' ? exitCode : halted && halted !== 'stop' ? 1 : 0;
     },
   };
@@ -270,6 +271,49 @@ function makeGfx(io, memOf, cstr, alloc) {
     frame(e) { ex = e; if (opened) measure(); try { e.jbw_au_pump?.(); } catch (err) {} },
     detach() { for (const f of offs) f(); offs = []; if (au.ctx) { try { au.node.disconnect(); au.ctx.close(); } catch (e) {} au.ctx = null; } },
   };
+}
+// ---------- 네트워크 (wasm_net.c 의 jbwn) — net.c 와 같은 뜻 · 브라우저 WebSocket · fetch ----------
+function makeNet(memOf, cstr, now) {
+  const u8 = () => new Uint8Array(memOf().buffer), td = new TextDecoder(), te = new TextEncoder();
+  const ws = new Map(), http = new Map(); let nid = 1;
+  const pongAt = s => { if (s.length < 14 || s.length > 120) return -1; const m = /"t"\s*:\s*"pong"/.test(s) && /"v"\s*:\s*(-?\d+)/.exec(s); return m ? +m[1] : -1; };
+  const imports = {
+    ws_open(up) {
+      const W = globalThis.WebSocket; if (!W) return 0;
+      const id = nid++, c = { q: [], st: 0, rtt: -1, s: null };
+      try { c.s = new W(cstr(up)); } catch (e) { return 0; }
+      c.s.binaryType = 'arraybuffer';
+      c.s.onopen = () => { c.st = 1; }; c.s.onclose = () => { c.st = 2; }; c.s.onerror = () => { c.st = 2; };
+      c.s.onmessage = e => {
+        let b;
+        if (typeof e.data === 'string') { const ts = pongAt(e.data); if (ts >= 0) { const d = Math.round(now() - ts); if (d >= 0 && d < 600000) c.rtt = d; return; } b = te.encode(e.data); }
+        else b = new Uint8Array(e.data);
+        let tot = 0; for (const x of c.q) tot += x.length; if (tot + b.length > 16 * 1024 * 1024) return;   // 쌓인 메시지 16MB 까지 (net.c 와 같음)
+        c.q.push(b);
+      };
+      ws.set(id, c); return id;
+    },
+    ws_state(id) { const c = ws.get(id); return c ? c.st : 2; },
+    ws_send(id, p, n, text) { const c = ws.get(id); if (!c || c.st !== 1) return 0; const b = u8().slice(p, p + n); try { c.s.send(text ? td.decode(b) : b); return 1; } catch (e) { return 0; } },
+    ws_peek(id) { const c = ws.get(id); return c && c.q.length ? c.q[0].length : -1; },
+    ws_recv(id, p, n) { const c = ws.get(id); if (!c || !c.q.length) return -1; const b = c.q.shift(), k = Math.min(n, b.length); u8().set(b.subarray(0, k), p); return k; },
+    ws_close(id) { const c = ws.get(id); if (!c) return; try { c.s.close(); } catch (e) {} ws.delete(id); },
+    ws_rtt(id) { const c = ws.get(id); return c ? c.rtt : -1; },
+    http_request(mp, up, hp, bp, n) {
+      const id = nid++, r = { st: -1, body: new Uint8Array(0), ctl: typeof AbortController !== 'undefined' ? new AbortController() : null };
+      const headers = {}; if (hp) for (const ln of cstr(hp).split(/\r?\n/)) { const i = ln.indexOf(':'); if (i > 0) headers[ln.slice(0, i).trim()] = ln.slice(i + 1).trim(); }
+      const method = cstr(mp), opt = { method, headers, signal: r.ctl?.signal };
+      if (bp && n > 0 && method !== 'GET' && method !== 'HEAD') opt.body = u8().slice(bp, bp + n);
+      http.set(id, r);
+      fetch(cstr(up), opt).then(async res => { r.body = new Uint8Array(await res.arrayBuffer()); r.st = res.status; }).catch(() => { r.st = 0; });
+      return id;
+    },
+    http_status(id) { const r = http.get(id); return r ? r.st : 0; },
+    http_size(id) { const r = http.get(id); return r ? r.body.length : 0; },
+    http_read(id, off, p, n) { const r = http.get(id); if (!r) return -1; const k = Math.max(0, Math.min(n, r.body.length - off)); u8().set(r.body.subarray(off, off + k), p); return k; },
+    http_close(id) { const r = http.get(id); if (r) { try { r.ctl?.abort(); } catch (e) {} http.delete(id); } },
+  };
+  return { imports, closeAll() { for (const c of ws.values()) try { c.s.close(); } catch (e) {} ws.clear(); for (const r of http.values()) try { r.ctl?.abort(); } catch (e) {} http.clear(); } };
 }
 export class JbwThrow extends Error { constructor(kind) { super('jbw throw ' + kind); this.kind = kind; } }
 export class JbwExit extends Error { constructor(code) { super('exit ' + code); this.code = code; } }
