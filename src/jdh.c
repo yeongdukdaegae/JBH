@@ -1671,6 +1671,21 @@ static char *wasmOptCmd(void) {
     }
     return xdup("wasm-opt");
 }
+/* wasm 의 디버그 정보 (.debug_* 사용자 정의 부분) 를 잘라 냄 — 이름 (name) 은 남김 · Windows 의 wasm-opt 는 zig libc 의 DWARF 5 를 읽다 멈춤 */
+static void wasmStripDebug(const char *path) {
+    size_t n; unsigned char *b = readAll(path, &n); if (!b || n < 8) { free(b); return; }
+    unsigned char *o = xalloc(n); size_t on = 8, i = 8; memcpy(o, b, 8);
+    #define LEB(v_, p_) do { uint32_t r_ = 0; int s_ = 0; unsigned char c_; do { if ((p_) >= n) goto bad; c_ = b[(p_)++]; r_ |= (uint32_t)(c_ & 0x7f) << s_; s_ += 7; } while (c_ & 0x80); (v_) = r_; } while (0)
+    while (i < n) {
+        size_t st = i; unsigned char sid = b[i++]; uint32_t len; LEB(len, i); size_t end = i + len; if (end > n) goto bad;
+        if (sid == 0) { size_t k = i; uint32_t nl; LEB(nl, k); if (k + nl <= end && nl >= 6 && !memcmp(b + k, ".debug", 6)) { i = end; continue; } }
+        memcpy(o + on, b + st, end - st); on += end - st; i = end;
+    }
+    #undef LEB
+    writeAll(path, o, on);
+bad:
+    free(b); free(o);
+}
 static char *gameWasm(const char *pd) {
     char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
     int nj; char **jbx = jbxFind(pd, &nj);
@@ -1697,23 +1712,23 @@ static char *gameWasm(const char *pd) {
     for (int q = 0; q < nobj; q++) {
         int cpp = endsWith(objsrc[q], ".cpp"); anyCpp |= cpp;
         char *o = fmtdup("%s/x%d_%d.o", bd, objlib[q], q);
-        char *cmd = fmtdup("%s %s %s -O2 -c -w%s -DJDH_IN_ENGINE -DJDH_LIB=x%d -I\"%s\" -o \"%s\" \"%s\"", zig, cpp ? "c++" : "cc", tg, cpp ? " -fno-exceptions" : "", objlib[q], sdk, o, objsrc[q]);
+        char *cmd = fmtdup("%s %s %s -O2 -g0 -c -w%s -DJDH_IN_ENGINE -DJDH_LIB=x%d -I\"%s\" -o \"%s\" \"%s\"", zig, cpp ? "c++" : "cc", tg, cpp ? " -fno-exceptions" : "", objlib[q], sdk, o, objsrc[q]);
         if (run(cmd)) die("라이브러리의 C 구현을 컴파일하지 못했습니다: %s", objsrc[q]);
         objs = catf(objs, " \"%s\"", o); free(cmd); free(o);
     }
     for (int q = 0; WASM_SRC[q]; q++) {
         char *o = fmtdup("%s/rt_%s.o", bd, WASM_SRC[q]);
-        char *cmd = fmtdup("%s cc %s -O2 -c -w -DJB_WASM -I\"%s\" -I\"%s/vendor\" -I\"%s\" -I\"%s\" -o \"%s\" \"%s/%s.c\"", zig, tg, sdlw, rt, rtsrc, sdk, o, rtsrc, WASM_SRC[q]);
+        char *cmd = fmtdup("%s cc %s -O2 -g0 -c -w -DJB_WASM -I\"%s\" -I\"%s/vendor\" -I\"%s\" -I\"%s\" -o \"%s\" \"%s/%s.c\"", zig, tg, sdlw, rt, rtsrc, sdk, o, rtsrc, WASM_SRC[q]);
         if (run(cmd)) die("게임 엔진 소스를 컴파일하지 못했습니다: %s.c", WASM_SRC[q]);
         objs = catf(objs, " \"%s\"", o); free(cmd); free(o);
     }
-    { char *o = fmtdup("%s/ext_gen.o", bd), *cmd = fmtdup("%s cc %s -O2 -c -w -I\"%s\" -I\"%s\" -o \"%s\" \"%s\"", zig, tg, rtsrc, sdk, o, genp);
+    { char *o = fmtdup("%s/ext_gen.o", bd), *cmd = fmtdup("%s cc %s -O2 -g0 -c -w -I\"%s\" -I\"%s\" -o \"%s\" \"%s\"", zig, tg, rtsrc, sdk, o, genp);
       if (run(cmd)) die("라이브러리 표를 컴파일하지 못했습니다"); objs = catf(objs, " \"%s\"", o); free(cmd); free(o); }
     char *raw = fmtdup("%s/game0.wasm", bd);
     char *cmd = fmtdup("%s %s %s -O2 -mexec-model=reactor -Wl,--export=__stack_pointer -o \"%s\"%s", zig, anyCpp ? "c++" : "cc", tg, raw, objs);
     if (run(cmd)) die("게임 엔진 (wasm) 을 링크하지 못했습니다");
-    free(cmd);
-    cmd = fmtdup("%s \"%s\" -O2 --asyncify --pass-arg=asyncify-imports@jbw.yield --pass-arg=asyncify-ignore-indirect --pass-arg=asyncify-removelist@ev,evn,binNum,chkd,dco -o \"%s\"", opt, raw, out);
+    free(cmd); wasmStripDebug(raw);
+    cmd = fmtdup("%s \"%s\" -O2 --enable-bulk-memory --enable-bulk-memory-opt --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int --enable-multivalue --enable-reference-types --asyncify --pass-arg=asyncify-imports@jbw.yield --pass-arg=asyncify-ignore-indirect --pass-arg=asyncify-removelist@ev,evn,binNum,chkd,dco -o \"%s\"", opt, raw, out);
     if (run(cmd) || !isFile(out)) die("wasm-opt 를 돌리지 못했습니다 (%s) — JDH 를 다시 설치하거나 JDH_WASM_OPT 를 확인하십시오", opt);
     writeAll(kp, key, strlen(key));
     return out;

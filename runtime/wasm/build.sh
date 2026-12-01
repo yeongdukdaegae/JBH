@@ -7,12 +7,30 @@ H=$(cd "$(dirname "$0")" && pwd); S=$H/../src
 ZIG=${ZIG:-zig}; WASM_OPT=${WASM_OPT:-wasm-opt}
 O=$(mktemp -d); trap 'rm -rf "$O"' EXIT
 SRC="lex parse check value builtins store run main gfx peer render audio vendor_impl ext_none wasm wasm_sdl wasm_net"
-for f in $SRC; do $ZIG cc -target wasm32-wasi -O2 -DJB_WASM -I"$H/sdl" -I"$S/../vendor" -c "$S/$f.c" -o "$O/$f.o" & done; wait
+for f in $SRC; do $ZIG cc -target wasm32-wasi -O2 -g0 -DJB_WASM -I"$H/sdl" -I"$S/../vendor" -c "$S/$f.c" -o "$O/$f.o" & done; wait
 $ZIG cc -target wasm32-wasi -O2 -mexec-model=reactor -Wl,--export=__stack_pointer -o "$O/jbw0.wasm" "$O"/*.o
+# 디버그 정보 (.debug_* · zig 의 libc 가 넣음) 를 잘라 냄 — 이름 (name) 은 남김 (removelist 가 함수 이름으로 찾음) · Windows 의 wasm-opt 는 DWARF 5 를 읽다 멈춤
+PYS=$(command -v python3 || command -v python)
+"$PYS" - "$O/jbw0.wasm" <<'PY'
+import sys
+p = sys.argv[1]; b = open(p, 'rb').read(); o = bytearray(b[:8]); i = 8
+def leb(i):
+    r = s = 0
+    while True:
+        c = b[i]; i += 1; r |= (c & 0x7f) << s; s += 7
+        if c < 0x80: return r, i
+while i < len(b):
+    st = i; sid = b[i]; n, j = leb(i + 1); end = j + n
+    if sid == 0:
+        ln, k = leb(j)
+        if b[k:k + ln].startswith(b'.debug'): i = end; continue
+    o += b[st:end]; i = end
+open(p, 'wb').write(o)
+PY
 # 멈추는 곳은 jbw.yield 하나 (코루틴 차례 넘김) — 거기에 닿는 함수만 Asyncify 로 바뀜
 #   ignore-indirect: 함수 포인터 호출은 멈추지 않음 (코루틴 시작은 rt_co_entry 가 직접 부름)
 #   removelist: 식 계산 — 값을 돌려주는 함수 안에서는 기다림이 금지 (run.c 의 "값을 돌려주는 함수 안에서는 기다리는 명령 …") 라 멈추지 않음
-$WASM_OPT "$O/jbw0.wasm" -O2 --asyncify --pass-arg=asyncify-imports@jbw.yield --pass-arg=asyncify-ignore-indirect \
+$WASM_OPT "$O/jbw0.wasm" -O2 --enable-bulk-memory --enable-bulk-memory-opt --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int --enable-multivalue --enable-reference-types --asyncify --pass-arg=asyncify-imports@jbw.yield --pass-arg=asyncify-ignore-indirect \
   --pass-arg=asyncify-removelist@ev,evn,binNum,chkd,dco -o "$H/jbw.wasm"
 ls -la "$H/jbw.wasm"
 # 게임 틀: game.html 의 /*__JBW_JS__*/ 자리에 jbw.mjs (export 를 뺀 일반 스크립트 · JBW.load) → out/game.html
