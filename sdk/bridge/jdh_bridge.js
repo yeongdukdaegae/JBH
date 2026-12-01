@@ -141,7 +141,7 @@ function portBreaker(port, host) {
   if (host === '127.0.0.1' || host === 'localhost') { console.log('⚠ PortBreaker — serverSettings.json 의 host 가 이 PC 만 (127.0.0.1) 이라 공유기 포트를 열지 않습니다'); return null; }
   let name = 'server';
   try { const m = /^\s*name\s*=\s*(.+?)\s*$/m.exec(fs.readFileSync(path.join(process.cwd(), 'project.jbs'), 'utf8')); if (m) name = m[1].replace(/["<>&']/g, '_'); } catch (e) {}
-  const cp = require('child_process').spawn(process.env.JDH_EXE || 'jdh', ['port', 'open', String(port), '--hold', '--desc', 'JawBreaker:' + name], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const cp = require('child_process').spawn(process.env.JDH_EXE || 'jdh', ['port', 'open', String(port), '--hold', '--desc', 'JawBreaker:' + name], { stdio: ['pipe', 'inherit', 'inherit'], detached: true, windowsHide: true });   // detached: Windows 에서 node 가 끝날 때 자식을 같이 죽이지 않게 (libuv 의 job) — 파이프가 닫혀 jdh 가 스스로 닫고 끝남
   cp.on('error', () => console.log('⚠ PortBreaker — jdh 를 찾지 못해 공유기 포트를 열지 않았습니다 (JDH 가 깔린 PC 에서 · 또는 jdh port open ' + port + ' 를 따로 실행)'));
   cp.stdin.on('error', () => {});
   return cp;
