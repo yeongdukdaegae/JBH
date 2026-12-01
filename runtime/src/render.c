@@ -16,7 +16,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
-#else
+#elif !defined(JB_WASM)
 #include <sys/wait.h>
 #endif
 #include "stb_image.h"
@@ -52,7 +52,35 @@ Img *rd_image(const char *path, int *w, int *h, int *failed) {
 }
 
 /* ---------- 글꼴 ---------- */
-typedef struct { stbtt_fontinfo info; unsigned char *data; int ok; int synthBold; } Font;
+typedef struct { stbtt_fontinfo info; unsigned char *data; int ok; int synthBold; int web; } Font;   /* web: wasm 판의 기본 글꼴 (브라우저 글꼴 · 글자 모양은 JS 가 그림) */
+/* 글꼴 함수 — EXE 는 stb_truetype 그대로 · wasm 판의 기본 글꼴 (web) 은 JS (jbwg.glyph_m · glyph) 로: 1000 단위 = 글꼴 크기 (em) */
+#ifdef JB_WASM
+__attribute__((import_module("jbwg"), import_name("glyph_m"))) void jbwg_glyph_m(int cp, float *out6);   /* 앞으로 · 잉크 x0 y0 x1 y1 (위쪽 +) · 잉크 있음 */
+__attribute__((import_module("jbwg"), import_name("glyph"))) unsigned char *jbwg_glyph(int cp, double px, double fx, int *out4);   /* 알파 · w h xo yo */
+typedef struct { int cp; float m[6]; } GM;
+static GM GMC[4096];
+static const float *webM(int cp) {
+    unsigned h = (unsigned)cp * 2654435761u >> 20;
+    for (int i = 0; i < 4096; i++) { GM *g = &GMC[(h + i) & 4095]; if (g->cp == cp + 1) return g->m; if (!g->cp) { g->cp = cp + 1; jbwg_glyph_m(cp, g->m); return g->m; } }
+    static float z[6]; jbwg_glyph_m(cp, z); return z;
+}
+#define WEBF(f) ((f)->web)
+#else
+#define WEBF(f) 0
+static const float *webM(int cp) { (void)cp; static float z[6]; return z; }
+static unsigned char *jbwg_glyph(int cp, double px, double fx, int *o) { (void)cp; (void)px; (void)fx; (void)o; return NULL; }
+#endif
+static int fFind(Font *f, int cp) { return WEBF(f) ? 1 : stbtt_FindGlyphIndex(&f->info, cp); }
+static int fKern(Font *f, int a, int b) { return WEBF(f) ? 0 : stbtt_GetCodepointKernAdvance(&f->info, a, b); }
+static void fHM(Font *f, int cp, int *adv, int *lsb) { if (WEBF(f)) { const float *m = webM(cp); *adv = (int)(m[0] + 0.5f); *lsb = (int)m[1]; } else stbtt_GetCodepointHMetrics(&f->info, cp, adv, lsb); }
+static int fBox(Font *f, int cp, int *x0, int *y0, int *x1, int *y1) {
+    if (WEBF(f)) { const float *m = webM(cp); if (!m[5]) return 0; *x0 = (int)floorf(m[1]); *y0 = (int)floorf(m[2]); *x1 = (int)ceilf(m[3]); *y1 = (int)ceilf(m[4]); return 1; }
+    return stbtt_GetCodepointBox(&f->info, cp, x0, y0, x1, y1);
+}
+static unsigned char *fBitmap(Font *f, float sc, float fx, int cp, int *w, int *h, int *xo, int *yo) {
+    if (WEBF(f)) { int o[4] = {0}; unsigned char *b = jbwg_glyph(cp, sc * 1000.0, fx, o); *w = o[0]; *h = o[1]; *xo = o[2]; *yo = o[3]; return b; }
+    return stbtt_GetCodepointBitmapSubpixel(&f->info, sc, sc, fx, 0, cp, w, h, xo, yo);
+}
 static Font userF, defF; static int defTried; static char userKey[512];
 static int fontFromBytes(Font *f, const unsigned char *b, size_t len, int idx, int own) {
     (void)len;
@@ -79,6 +107,9 @@ static int ttcPickKR(unsigned char *d) {
 }
 static void loadDefault(void) {
     if (defTried) return; defTried = 1;
+#ifdef JB_WASM
+    defF.ok = 1; defF.web = 1; return;   /* 브라우저 글꼴 (웹 판과 같은 600 굵기 · system-ui … Noto Sans KR) */
+#endif
     const char *envp = getenv("JB_FONT");
     char exe[1024]; snprintf(exe, sizeof exe, "%s/fonts/default.ttf", JB_EXE_DIR);
     const char *cands[] = {envp, exe,
@@ -113,8 +144,8 @@ int rd_set_font(const char *path) {
 }
 static Font *fontFor(int cp) {
     loadDefault();
-    if (userF.ok && stbtt_FindGlyphIndex(&userF.info, cp)) return &userF;
-    if (defF.ok && stbtt_FindGlyphIndex(&defF.info, cp)) return &defF;
+    if (userF.ok && fFind(&userF, cp)) return &userF;
+    if (defF.ok && fFind(&defF, cp)) return &defF;
     return userF.ok ? &userF : defF.ok ? &defF : NULL;
 }
 static int u8next(const char **s) {
@@ -126,7 +157,7 @@ static int u8next(const char **s) {
 }
 /* 한 줄의 폭 · 잉크 범위 (px 크기 = CSS font-size px) */
 typedef struct { double width, inkL, inkR, asc, desc; } LineM;
-static double emScale(Font *f, double px) { return stbtt_ScaleForMappingEmToPixels(&f->info, (float)px); }
+static double emScale(Font *f, double px) { return WEBF(f) ? px / 1000.0 : stbtt_ScaleForMappingEmToPixels(&f->info, (float)px); }
 static double boldExtra(Font *f, double px) {   /* 가짜 굵게 (Chrome · FreeType): 굵기 = 글꼴 크기 / 24 */
     if (!f->synthBold) return 0;
     return px / 24;
@@ -136,10 +167,10 @@ static LineM lineMeasure(const char *t, double px) {
     for (const char *s = t; *s;) {
         int cp = u8next(&s); Font *f = fontFor(cp); if (!f) continue;
         double sc = emScale(f, px);
-        if (pf == f && prev) x += stbtt_GetCodepointKernAdvance(&f->info, prev, cp) * sc;
-        int adv, lsb; stbtt_GetCodepointHMetrics(&f->info, cp, &adv, &lsb);
+        if (pf == f && prev) x += fKern(f, prev, cp) * sc;
+        int adv, lsb; fHM(f, cp, &adv, &lsb);
         int x0, y0, x1, y1;
-        if (stbtt_GetCodepointBox(&f->info, cp, &x0, &y0, &x1, &y1)) {
+        if (fBox(f, cp, &x0, &y0, &x1, &y1)) {
             double eb = boldExtra(f, px) / 2;
             m.inkL = fmin(m.inkL, x + x0 * sc - eb); m.inkR = fmax(m.inkR, x + x1 * sc + eb);
             m.asc = fmax(m.asc, y1 * sc + eb); m.desc = fmax(m.desc, -y0 * sc + eb);
@@ -212,10 +243,10 @@ static void drawLineMask(float *m, int W, int H, const char *t, double px, doubl
         if (L && L->bl[off] != cur) { LK_END(); if (L->bl[off] >= 0) { cur = L->bl[off]; lx0 = lx1 = x; lc = bc; } }
         int cp = u8next(&s); Font *f = fontFor(cp); if (!f) continue;
         double sc = emScale(f, px);
-        if (pf == f && prev) x += stbtt_GetCodepointKernAdvance(&f->info, prev, cp) * sc;
-        int adv, lsb; stbtt_GetCodepointHMetrics(&f->info, cp, &adv, &lsb);
+        if (pf == f && prev) x += fKern(f, prev, cp) * sc;
+        int adv, lsb; fHM(f, cp, &adv, &lsb);
         int bw, bh, xo, yo; float fx = (float)(x - floor(x));
-        unsigned char *bm = stbtt_GetCodepointBitmapSubpixel(&f->info, (float)sc, (float)sc, fx, 0, cp, &bw, &bh, &xo, &yo);
+        unsigned char *bm = fBitmap(f, (float)sc, fx, cp, &bw, &bh, &xo, &yo);
         if (bm) {
             int gx = (int)floor(x) + xo, gy = (int)floor(baseline + 0.5) + yo;
             double eb = boldExtra(f, px) / 2;
@@ -231,7 +262,7 @@ static void drawLineMask(float *m, int W, int H, const char *t, double px, doubl
                 float v = bm[yy * bw + xx] / 255.0f; float *d = &m[Y * W + X]; *d = *d + v - *d * v;
                 if (bc && v > 0) L->cb[Y * W + X] = bc;
             }
-            stbtt_FreeBitmap(bm, NULL);
+            free(bm);   /* stbtt_FreeBitmap 과 같음 (STBTT_free = free) */
         }
         x += adv * sc; prev = cp; pf = f; if (cur >= 0) lx1 = x;
     }
@@ -430,7 +461,10 @@ static void linkHit(const TextImg *ti, double px, double py, double rot) {
 }
 void rd_open_url(const char *u) {
     if (getenv("JDH_LINK_LOG")) { printf("[link] %s\n", u); fflush(stdout); return; }   /* 시험용: 열지 않고 찍음 */
-#ifdef _WIN32
+#ifdef JB_WASM
+    extern __attribute__((import_module("jbwg"), import_name("url"))) void jbwg_url(const char *u);
+    jbwg_url(u);
+#elif defined(_WIN32)
     int n = MultiByteToWideChar(CP_UTF8, 0, u, -1, NULL, 0); if (n <= 0) return;
     wchar_t *w = jb_alloc(sizeof(wchar_t) * n); MultiByteToWideChar(CP_UTF8, 0, u, -1, w, n);
     ShellExecuteW(NULL, L"open", w, NULL, NULL, SW_SHOWNORMAL); free(w);

@@ -35,6 +35,8 @@ export async function load(bytes, io = {}) {
   const ESPIPE = 70;
   const mapStore = new Map(), store = io.store || { get: k => mapStore.has(k) ? mapStore.get(k) : null, set: (k, v) => mapStore.set(k, v), del: k => mapStore.delete(k) };
   const storeKey = col => 'jawbreaker.store.' + (io.project || '') + '.' + col;
+  // ---- 화면 (wasm_sdl.c 의 jbwg) — 브라우저: io.canvas 에 WebGL · node: 그리지 않음 (크기 io.size) ----
+  const G = makeGfx(io, () => mem, p => cstr(p), n => ex.jbw_alloc(n));
   // ---- 코루틴 ----
   const ABUF = { size: 0 };
   let state = 0;   // 0 보통 · 1 풀는 중 · 2 되감는 중
@@ -57,7 +59,7 @@ export async function load(bytes, io = {}) {
       catch (e) { if (e instanceof JbwThrow && e.kind === 2) { ex.__stack_pointer.value = save; ex.jbw_try_reset(); return 0; } throw e; }
     },
   };
-  const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, jbw });
+  const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi, jbw, jbwg: G.imports });
   ex = instance.exports; mem = ex.memory; sp0 = ex.__stack_pointer.value;
   ex._initialize?.();
   ABUF.size = ex.jbw_co_abuf_size();
@@ -105,6 +107,7 @@ export async function load(bytes, io = {}) {
       const frame = opt.frame || (() => sleep(0));
       for (;;) {
         if (halted) break;
+        G.frame(ex);
         let done;
         try { done = ex.jbw_step(); } catch (e) { ex.__stack_pointer.value = sp0; if (e instanceof JbwThrow) { halted = 'error'; break; } throw e; }
         ex.jbw_turn();
@@ -122,10 +125,131 @@ export async function load(bytes, io = {}) {
         await (idle > 4 && idle < 1e8 ? sleep(Math.min(idle, 16) - 1) : frame());
       }
       try { ex.jbw_end(); } catch (e) { ex.__stack_pointer.value = sp0; }
+      G.detach();
       return halted === 'exit' ? exitCode : halted && halted !== 'stop' ? 1 : 0;
     },
   };
   return api;
+}
+// ---------- 화면 · 입력 · 글자 모양 ----------
+const FONT = px => `600 ${px}px system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif`;   // 웹 판 TEXT_FONT 와 같음
+const KEYS = { Space: 32, Enter: 13, NumpadEnter: (1 << 30) | 88, Escape: 27, Backspace: 8, Tab: 9, Delete: 127, CapsLock: (1 << 30) | 57, Insert: (1 << 30) | 73, Home: (1 << 30) | 74,
+  PageUp: (1 << 30) | 75, End: (1 << 30) | 77, PageDown: (1 << 30) | 78, ArrowRight: (1 << 30) | 79, ArrowLeft: (1 << 30) | 80, ArrowDown: (1 << 30) | 81, ArrowUp: (1 << 30) | 82,
+  ControlLeft: (1 << 30) | 224, ShiftLeft: (1 << 30) | 225, AltLeft: (1 << 30) | 226, MetaLeft: (1 << 30) | 227, ControlRight: (1 << 30) | 228, ShiftRight: (1 << 30) | 229, AltRight: (1 << 30) | 230, MetaRight: (1 << 30) | 231,
+  Comma: 44, Period: 46, Slash: 47, Semicolon: 59, Quote: 39, BracketLeft: 91, BracketRight: 93, Backslash: 92, Minus: 45, Equal: 61, Backquote: 96 };
+function keySym(code) {
+  if (code in KEYS) return KEYS[code];
+  let m = /^Key([A-Z])$/.exec(code); if (m) return m[1].toLowerCase().charCodeAt(0);
+  m = /^(?:Digit|Numpad)([0-9])$/.exec(code); if (m) return 48 + +m[1];
+  m = /^F([0-9]+)$/.exec(code); if (m && +m[1] >= 1 && +m[1] <= 12) return (1 << 30) | (57 + +m[1]);
+  return 0;
+}
+function makeGfx(io, memOf, cstr, alloc) {
+  const cv = io.canvas || null, doc = typeof document !== 'undefined' ? document : null;
+  let gl = null, prog, vb, ib, uRes, uMod, uUse, texs = [null], W = io.size?.[0] || 1280, H = io.size?.[1] || 720, CW = W, CH = H, opened = false, ex = null, offs = [];
+  const BV = new Uint8Array(20 * 65536), BI = new Uint16Array(65536 * 3); let nv = 0, ni = 0, bTex = -1, bMod = '';
+  let gctx = null;
+  const glyphCtx = () => { if (gctx) return gctx; const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(8, 8) : doc ? doc.createElement('canvas') : null; gctx = c && c.getContext('2d', { willReadFrequently: true }); return gctx; };
+  function glInit() {
+    gl = cv.getContext('webgl', { alpha: false, antialias: true, premultipliedAlpha: false, preserveDrawingBuffer: false });
+    if (!gl) throw new Error('WebGL 을 쓸 수 없습니다');
+    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p;attribute vec4 c;attribute vec2 t;uniform vec2 res;varying vec4 vc;varying vec2 vt;void main(){gl_Position=vec4(p.x/res.x*2.0-1.0,1.0-p.y/res.y*2.0,0.0,1.0);vc=c;vt=t;}'));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D tex;uniform float use;uniform vec4 md;varying vec4 vc;varying vec2 vt;void main(){vec4 k=vc*md;if(use>0.5)k*=texture2D(tex,vt);gl_FragColor=k;}'));
+    gl.linkProgram(prog); gl.useProgram(prog);
+    vb = gl.createBuffer(); ib = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    const ap = gl.getAttribLocation(prog, 'p'), ac = gl.getAttribLocation(prog, 'c'), at = gl.getAttribLocation(prog, 't');
+    gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(ac); gl.vertexAttribPointer(ac, 4, gl.UNSIGNED_BYTE, true, 20, 8);
+    gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 20, 12);
+    uRes = gl.getUniformLocation(prog, 'res'); uMod = gl.getUniformLocation(prog, 'md'); uUse = gl.getUniformLocation(prog, 'use');
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  }
+  function flush() {
+    if (!gl || !ni) { nv = ni = 0; return; }
+    gl.viewport(0, 0, W, H); gl.uniform2f(uRes, W, H);
+    const m = bMod.split(',').map(Number); gl.uniform4f(uMod, m[0] / 255, m[1] / 255, m[2] / 255, m[3] / 255);
+    gl.uniform1f(uUse, bTex > 0 ? 1 : 0); if (bTex > 0) gl.bindTexture(gl.TEXTURE_2D, texs[bTex]);
+    gl.bufferData(gl.ARRAY_BUFFER, BV.subarray(0, nv * 20), gl.STREAM_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, BI.subarray(0, ni), gl.STREAM_DRAW);
+    gl.drawElements(gl.TRIANGLES, ni, gl.UNSIGNED_SHORT, 0);
+    nv = ni = 0;
+  }
+  function measure() {   // 그리는 픽셀 · 창 (CSS) 크기 — 프레임 사이에만 바꿈 (바꾸면 그림이 지워지므로)
+    if (!cv) return;
+    const r = cv.getBoundingClientRect(), dpr = (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1;
+    CW = Math.max(1, Math.round(r.width)); CH = Math.max(1, Math.round(r.height));
+    const pw = Math.max(1, Math.round(r.width * dpr)), ph = Math.max(1, Math.round(r.height * dpr));
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    W = pw; H = ph;
+  }
+  const on = (t, ev, f, o) => { t.addEventListener(ev, f, o); offs.push(() => t.removeEventListener(ev, f, o)); };
+  function attach() {
+    if (!cv || !doc) return;
+    const win = doc.defaultView;
+    on(win, 'keydown', e => { const s = keySym(e.code); if (!s) return; ex.jbw_ev_key(1, s, codeId(e.code), e.repeat ? 1 : 0); if (/^(Arrow|Space|Tab|Backspace)/.test(e.code)) e.preventDefault(); });
+    on(win, 'keyup', e => { const s = keySym(e.code); if (s) ex.jbw_ev_key(0, s, codeId(e.code), 0); });
+    on(win, 'blur', () => ex.jbw_ev_window(13));
+    const xy = e => { const r = cv.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
+    on(cv, 'mousemove', e => { const [x, y] = xy(e); ex.jbw_ev_mouse(0, 0, x, y); });
+    on(cv, 'mousedown', e => { const [x, y] = xy(e); ex.jbw_ev_mouse(1, e.button === 0 ? 1 : 3, x, y); });
+    on(win, 'mouseup', e => { const [x, y] = xy(e); ex.jbw_ev_mouse(2, e.button === 0 ? 1 : 3, x, y); });
+    on(cv, 'mouseenter', () => ex.jbw_ev_window(10)); on(cv, 'mouseleave', () => ex.jbw_ev_window(11));
+    const tf = k => e => { e.preventDefault(); const r = cv.getBoundingClientRect(); for (const t of e.changedTouches) ex.jbw_ev_finger(k, t.identifier & 0xffff, (t.clientX - r.left) / r.width, (t.clientY - r.top) / r.height); };
+    on(cv, 'touchstart', tf(1), { passive: false }); on(cv, 'touchmove', tf(0), { passive: false }); on(cv, 'touchend', tf(2), { passive: false }); on(cv, 'touchcancel', tf(2), { passive: false });
+    on(cv, 'contextmenu', e => e.preventDefault());
+  }
+  const codes = new Map(); const codeId = c => { if (!codes.has(c)) codes.set(c, codes.size + 1); return codes.get(c); };
+  const f32 = () => new Float32Array(memOf().buffer), i32 = () => new Int32Array(memOf().buffer), u8 = () => new Uint8Array(memOf().buffer);
+  const imports = {
+    open(title) { opened = true; if (doc) doc.title = cstr(title); if (cv) { cv.hidden = false; io.onOpen?.(); measure(); if (!gl) glInit(); attach(); } },
+    size(p) { const a = i32(), k = p >> 2; a[k] = W; a[k + 1] = H; a[k + 2] = cv ? CW : W; a[k + 3] = cv ? CH : H; },
+    tex_new(w, h) { if (!gl) return 0; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      let id = texs.indexOf(null, 1); if (id < 0) id = texs.length; texs[id] = t; return id; },
+    tex_up(id, p, w, h) { if (!gl || !texs[id]) return; flush(); gl.bindTexture(gl.TEXTURE_2D, texs[id]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, u8().subarray(p, p + w * h * 4)); },
+    tex_scale(id, lin) { if (!gl || !texs[id]) return; flush(); gl.bindTexture(gl.TEXTURE_2D, texs[id]); const f = lin ? gl.LINEAR : gl.NEAREST; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); },
+    tex_del(id) { if (!gl || !texs[id]) return; flush(); gl.deleteTexture(texs[id]); texs[id] = null; },
+    clear(r, g, b, a) { if (!gl) return; nv = ni = 0; gl.viewport(0, 0, W, H); gl.clearColor(r / 255, g / 255, b / 255, a / 255); gl.clear(gl.COLOR_BUFFER_BIT); },
+    geom(tex, vp, n, ip, k, mr, mg, mb, ma) {
+      if (!gl) return;
+      const mod = mr + ',' + mg + ',' + mb + ',' + ma;
+      if (tex !== bTex || mod !== bMod || nv + n > 65535 || ni + k > BI.length) { flush(); bTex = tex; bMod = mod; }
+      BV.set(u8().subarray(vp, vp + n * 20), nv * 20);
+      const ia = i32(), b = ip >> 2; for (let i = 0; i < k; i++) BI[ni + i] = nv + ia[b + i];
+      nv += n; ni += k;
+    },
+    present() { flush(); },
+    msg(t, m) { const text = cstr(m); if (io.onMessage) io.onMessage(cstr(t), text); else if (typeof alert !== 'undefined') alert(text); },
+    url(u) { const s = cstr(u); if (io.onUrl) io.onUrl(s); else if (typeof window !== 'undefined') try { window.open(s, '_blank', 'noopener'); } catch (e) {} },
+    now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); },
+    glyph_m(cp, op) {   // 1000px 에서: 앞으로 · 잉크 x0 y0 x1 y1 (위쪽 +) · 잉크 있음
+      const f = f32(), k = op >> 2, c = glyphCtx(), ch = String.fromCodePoint(cp);
+      if (!c) { f.set([600, 50, 0, 550, 700, cp > 32 ? 1 : 0], k); return; }
+      c.font = FONT(1000); const m = c.measureText(ch);
+      const x0 = -m.actualBoundingBoxLeft, x1 = m.actualBoundingBoxRight, y1 = m.actualBoundingBoxAscent, y0 = -m.actualBoundingBoxDescent;
+      f.set([m.width, x0, y0, x1, y1, (x1 > x0 && y1 > y0 && /\S/.test(ch)) ? 1 : 0], k);
+    },
+    glyph(cp, px, fx, op) {   // 그 크기 · 그 소수 자리에서 글자 하나의 알파 (위에서 아래) — w h xo yo
+      const a = i32(), k = op >> 2, c = glyphCtx(); a[k] = a[k + 1] = 0; if (!c || px <= 0) return 0;
+      const ch = String.fromCodePoint(cp); c.font = FONT(px); const m = c.measureText(ch);
+      const L = Math.ceil(m.actualBoundingBoxLeft) + 1, A = Math.ceil(m.actualBoundingBoxAscent) + 1;
+      const w = Math.max(1, Math.ceil(m.actualBoundingBoxLeft + m.actualBoundingBoxRight + fx) + 3), h = Math.max(1, Math.ceil(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) + 3);
+      if (w * h > 4e6) return 0;
+      const cvs = c.canvas; if (cvs.width < w || cvs.height < h) { cvs.width = Math.max(cvs.width, w); cvs.height = Math.max(cvs.height, h); }
+      c.clearRect(0, 0, w, h); c.font = FONT(px); c.fillStyle = '#fff'; c.textBaseline = 'alphabetic'; c.fillText(ch, L + fx, A);
+      const d = c.getImageData(0, 0, w, h).data, p = alloc(w * h), mm = u8();
+      for (let i = 0; i < w * h; i++) mm[p + i] = d[i * 4 + 3];
+      a[k] = w; a[k + 1] = h; a[k + 2] = -L; a[k + 3] = -A; return p;
+    },
+  };
+  return {
+    imports,
+    frame(e) { ex = e; if (opened) measure(); },
+    detach() { for (const f of offs) f(); offs = []; },
+  };
 }
 export class JbwThrow extends Error { constructor(kind) { super('jbw throw ' + kind); this.kind = kind; } }
 export class JbwExit extends Error { constructor(code) { super('exit ' + code); this.code = code; } }
