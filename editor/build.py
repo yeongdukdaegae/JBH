@@ -13,6 +13,8 @@ for d, names in (('sdk/templates/server', None), ('sdk/bridge', ['jdh_bridge.js'
     for n in (names or sorted(os.listdir(os.path.join(root, d)))):
         tpl[n] = open(os.path.join(root, d, n), encoding='utf-8', newline='').read()
 tpl['ServerKit.jbx.b64'] = base64.b64encode(open(os.path.join(root, 'sdk/libs/ServerKit.jbx'), 'rb').read()).decode()
+# 미리 만든 Windows 실행기 (EXE 로 내보내기 · C 를 빌드한 결과물 base64) 는 따로 둔 파일에서
+s = s.replace('__JBRT_WIN__', open(os.path.join(here, 'src', 'jbrt-win.b64'), encoding='ascii').read(), 1)
 s = s.replace('/*__SRV_TPL__*/{}', json.dumps(tpl, ensure_ascii=False).replace('</', '<\\/'))
 lite = re.sub(r'/\*DEV-START\*/[\s\S]*?/\*DEV-END\*/', '', s).replace('/*LITE-START*/', '').replace('/*LITE-END*/', '')
 dev = re.sub(r'/\*LITE-START\*/[\s\S]*?/\*LITE-END\*/', '', s).replace('JawBreaker Lite', 'JawBreaker Dev.')
