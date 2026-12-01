@@ -143,6 +143,7 @@ Locmitt	me	var	int	me	Locmitt · 我的编号 (房主 = 1)
 Locmitt	count	var	int	count	Locmitt · 房间人数
 Locmitt	msgs	var	int	msgs	Locmitt · 待取数量
 Locmitt	serial	var	string	serial	Locmitt · 序列号 (房主)
+Locmitt	netSerial	var	string	netSerial	Locmitt · 互联网用序列号 (UPnP · EXE)
 Locmitt	code	var	string	code	Locmitt · 房主的房间代码
 Locmitt	peers	var	compound	peers	Locmitt · 房间中的编号
 Locmitt	direct	var	int	direct	Locmitt · 参加者之间直接连接数

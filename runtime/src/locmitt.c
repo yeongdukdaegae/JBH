@@ -64,6 +64,11 @@ static LQ *Q; static int NQ;
 static int THR;
 /* 짧은 코드 (공개 MQTT 중계 · 아래 「짧은 코드」) */
 static char CODE[16];                  /* 방장: 방 코드 10자 ("" = 없음) */
+#ifndef JB_WASM
+static void *unmapThread(void *a);
+#endif
+static char NETSERIAL[40];             /* 방장: 인터넷용 일련번호 (UPnP 로 공유기에 포트를 열었을 때 · "" = 없음) */
+static int UPNP_GEN;                   /* 방을 다시 열면 늘어남 (늦게 끝난 UPnP 를 버림) */
 static void rlCloseAll(void); static void hpPump(void); static void gcPump(void);
 
 /* ---- WebRTC DataChannel (코드 교환) — wasm = 브라우저 RTCPeerConnection (jbw.mjs 의 jbwr) · EXE = libdatachannel (rtc.c) ----
@@ -71,7 +76,7 @@ static void rlCloseAll(void); static void hpPump(void); static void gcPump(void)
  *   state = 0 이어지는 중 · 1 열림 · 2 닫힘 · send · peek · recv · close 는 WebSocket 과 같은 뜻 */
 int lm_rtc_new(int offerer, const char *stun); int lm_rtc_remote(int id, const char *sdp); int lm_rtc_local(int id, char *out, int n);
 int lm_rtc_state(int id); int lm_rtc_send(int id, const char *s, int n); int lm_rtc_peek(int id); int lm_rtc_recv(int id, char *buf, int n); void lm_rtc_close(int id);
-#define LM_STUN "stun:stun.l.google.com:19302"   /* 공개 STUN — 바깥에서 보이는 내 주소만 알려 줌 (데이터는 지나가지 않음) */
+#define LM_STUN "stun:stun.l.google.com:19302,stun:stun.cloudflare.com:3478,stun:stun1.l.google.com:19302"   /* 공개 STUN 여러 곳 (쉼표) — 바깥에서 보이는 내 주소만 알려 줌 (데이터는 지나가지 않음) · 한 곳이 막혀도 됨 */
 
 /* ---- 연결: 양수 = WebSocket (일련번호) · 음수 = DataChannel (코드 교환) ---- */
 static int lkSend(int l, const char *s) { return l > 0 ? jdh_ws_send(l, s, (int)strlen(s), 1) : l < 0 ? lm_rtc_send(-l, s, (int)strlen(s)) : 0; }
@@ -269,21 +274,43 @@ static void startPump(void) {
 }
 static void closeAll(void) {
     rlCloseAll();
+    UPNP_GEN++;
+#ifndef JB_WASM
+    if (NETSERIAL[0]) { pthread_t th; if (pthread_create(&th, NULL, unmapThread, NULL) == 0) pthread_detach(th); }   /* 공유기의 포트를 닫음 (기다리지 않음) */
+#endif
+    NETSERIAL[0] = 0;
     if (ROLE == 1) { for (int k = 0; k < NG; k++) lkClose(G[k].link); NG = 0; if (SRV > 0) lmUnlisten(SRV); SRV = 0; }
     if (ROLE == 2) { lkClose(LINK); LINK = 0; dlClear(); }
     ROLE = 0; ME = 0; NMEM = 0; SERIAL[0] = 0; GST = 0; HELLO = 0; DENY[0] = 0; qclear();
 }
 void lm_close_all(void) { pthread_mutex_lock(&LMU); closeAll(); pthread_mutex_unlock(&LMU); }
 
+/* ---- UPnP (EXE 만 · upnp.c): 공유기에 방의 포트를 열어 인터넷에서도 일련번호로 (lm.netSerial) — 뒤에서 (방 열기는 기다리지 않음) ---- */
+#ifndef JB_WASM
+unsigned upnp_map(int port, const char *lan, char *why, int wn); void upnp_unmap(void);
+static int serialMake(unsigned ip, int port, unsigned pin, char *out, int n);
+typedef struct { int port, gen; char lan[64]; } UpArg;
+static void *upnpThread(void *a) {
+    UpArg *u = a; char why[160]; unsigned pub = upnp_map(u->port, u->lan, why, sizeof why);
+    pthread_mutex_lock(&LMU);
+    if (u->gen == UPNP_GEN && ROLE == 1 && SRV > 0) {
+        if (pub && serialMake(pub, u->port, PIN, NETSERIAL, sizeof NETSERIAL)) rt_sys("⇄ Locmitt 공유기에 포트 %d 을(를) 열었습니다 — 인터넷용 일련번호 %s (%u.%u.%u.%u)", u->port, NETSERIAL, pub >> 24, (pub >> 16) & 255, (pub >> 8) & 255, pub & 255);
+        else rt_sys("⇄ Locmitt 인터넷용 일련번호를 만들지 못했습니다 — %s (같은 네트워크 일련번호 · 짧은 코드는 그대로)", why);
+    } else if (pub) upnp_unmap();
+    pthread_mutex_unlock(&LMU); free(u); return NULL;
+}
+static void *unmapThread(void *a) { (void)a; upnp_unmap(); return NULL; }
+#endif
 /* ---- 일련번호: 방장의 같은 네트워크 주소 (사설 IPv4) · 포트 · 방 PIN 을 수 하나로 ----
- *   끝 2비트 = 주소 종류 (0 = 192.168.c.d · 1 = 172.16~31.x.y · 2 = 10.x.y.z · 3 = 127.0.0.1 (이 PC · 시험)) · 다음 12비트 = PIN
+ *   끝 2비트 = 주소 종류 (0 = 192.168.c.d · 1 = 172.16~31.x.y · 2 = 10.x.y.z · 3 = 공인 주소 32비트 (UPnP · lm.netSerial) · 0 이면 127.0.0.1 (이 PC · 시험)) · 다음 12비트 = PIN
  *   다음 1비트 = 기본 포트 (7350) 가 아님 → 4비트 (7350 + 0 ~ 15) · 나머지 = 주소 (16 · 20 · 24비트) → 192.168 = 10자리 이하 · 172.16 = 11 · 10.x = 12 */
 static int serialMake(unsigned ip, int port, unsigned pin, char *out, int n) {
     unsigned a = ip >> 24, b = (ip >> 16) & 255, c = (ip >> 8) & 255, d = ip & 255; uint64_t N; int type;
-    if (ip == 0x7f000001u) { type = 3; N = 0; }
+    if (ip == 0x7f000001u) { type = 3; N = 0; }   /* 이 PC (시험) */
     else if (a == 192 && b == 168) { type = 0; N = (c << 8) | d; }
     else if (a == 172 && (b & 0xf0) == 16) { type = 1; N = ((uint64_t)(b & 15) << 16) | (c << 8) | d; }
     else if (a == 10) { type = 2; N = ((uint64_t)b << 16) | (c << 8) | d; }
+    else if (a && a < 224) { type = 3; N = ip; }   /* 공인 주소 (UPnP 로 공유기에 포트를 연 방장 · lm.netSerial · 16자리 이하) */
     else return 0;
     if (port < LM_PORT || port > LM_PORT + 15) return 0;
     if (port != LM_PORT) N = (((N << 4) | (unsigned)(port - LM_PORT)) << 1) | 1; else N <<= 1;
@@ -299,7 +326,7 @@ static int serialRead(const char *s, unsigned *ip, int *port, unsigned *pin) {
     if (nd < 1) return 0;
     int type = (int)(N & 3); N >>= 2; *pin = (unsigned)(N & 4095); N >>= 12;
     int pf = (int)(N & 1); N >>= 1; *port = LM_PORT; if (pf) { *port = LM_PORT + (int)(N & 15); N >>= 4; }
-    if (type == 3) { if (N) return 0; *ip = 0x7f000001u; }
+    if (type == 3) { if (N >> 32) return 0; *ip = N ? (unsigned)N : 0x7f000001u; }
     else if (type == 0) { if (N >> 16) return 0; *ip = (192u << 24) | (168u << 16) | (unsigned)N; }
     else if (type == 1) { if (N >> 20) return 0; *ip = (172u << 24) | ((16u | (unsigned)(N >> 16)) << 16) | (unsigned)(N & 0xffff); }
     else { if (N >> 24) return 0; *ip = (10u << 24) | (unsigned)N; }
@@ -371,6 +398,22 @@ static const char *sdpAttr(const char *sdp, const char *key, int *len) {   /* "a
     }
     return NULL;
 }
+static int ip6Parse(const char *s, unsigned char o[16]) {   /* "2001:db8::1" → 16바이트 (IPv4 꼬리 · 범위 (%) 는 받지 않음) */
+    unsigned short w[8]; int n = 0, gap = -1; const char *p = s;
+    if (p[0] == ':' && p[1] == ':') { gap = 0; p += 2; }
+    while (*p && n < 8) {
+        unsigned v = 0; int d = 0; while (hexv(*p) >= 0 && d < 4) { v = v << 4 | (unsigned)hexv(*p); p++; d++; }
+        if (!d) return 0; w[n++] = (unsigned short)v;
+        if (*p == ':' && p[1] == ':') { if (gap >= 0) return 0; gap = n; p += 2; }
+        else if (*p == ':') { p++; if (!*p) return 0; }
+        else if (*p) return 0;
+    }
+    if (*p || (gap < 0 && n != 8) || (gap >= 0 && n > 7)) return 0;
+    unsigned short f[8] = {0}; int z = gap < 0 ? 0 : 8 - n;
+    for (int i = 0, k = 0; i < 8; i++) { if (gap >= 0 && i == gap) { i += z - 1; continue; } f[i] = w[k++]; }
+    for (int i = 0; i < 8; i++) { o[i * 2] = (unsigned char)(f[i] >> 8); o[i * 2 + 1] = (unsigned char)f[i]; }
+    return 1;
+}
 static char *sdpPack(const char *sdp, int kind, int slot) {
     unsigned char b[512]; int n = 0, L;
     b[n++] = (unsigned char)kind; b[n++] = (unsigned char)slot;
@@ -380,13 +423,14 @@ static char *sdpPack(const char *sdp, int kind, int slot) {
     const char *fp = sdpAttr(sdp, "fingerprint", &L); if (!fp || strncmp(fp, "sha-256 ", 8)) return NULL;
     { const char *h = fp + 8; for (int i = 0; i < 32; i++) { int a = hexv(h[0]), c = a >= 0 ? hexv(h[1]) : -1; if (a < 0 || c < 0) return NULL; b[n++] = (unsigned char)(a << 4 | c); h += 2; if (*h == ':') h++; } }
     int ci = n++, nc = 0;
-    for (const char *p = sdp; p && *p && nc < 8; ) {   /* a=candidate:기초 1 udp 우선 주소 포트 typ 종류 … (부품 1 · udp · host / srflx 만) */
+    for (const char *p = sdp; p && *p && nc < 10; ) {   /* a=candidate:기초 1 udp 우선 주소 포트 typ 종류 … (부품 1 · udp · host / srflx 만 · IPv4 · IPv6 (휴대폰 통신망은 IPv6 끼리면 NAT 없이 바로) · mDNS) */
         if (!strncmp(p, "a=candidate:", 12)) {
             char fd[64], tr[16], ad[80], ty[16]; unsigned comp, prio, port;
             if (sscanf(p + 12, "%63s %u %15s %u %79s %u typ %15s", fd, &comp, tr, &prio, ad, &port, ty) == 7 && comp == 1 && (!strcmp(tr, "udp") || !strcmp(tr, "UDP")) && port < 65536) {
                 int t = !strcmp(ty, "host") ? 0 : !strcmp(ty, "srflx") ? 1 : -1; unsigned char ab[16]; int at = -1;
                 unsigned a1, a2, a3, a4;
                 if (t >= 0 && sscanf(ad, "%u.%u.%u.%u", &a1, &a2, &a3, &a4) == 4 && !strchr(ad, ':') && strlen(ad) <= 15) { at = 0; ab[0] = a1; ab[1] = a2; ab[2] = a3; ab[3] = a4; }
+                else if (t >= 0 && strchr(ad, ':') && ip6Parse(ad, ab) && !(ab[0] == 0xfe && (ab[1] & 0xc0) == 0x80)) at = 1;   /* IPv6 (fe80 링크 로컬은 뺌) */
                 else if (t >= 0 && strlen(ad) == 42 && !strcmp(ad + 36, ".local")) {   /* mDNS: 8-4-4-4-12 hex */
                     int k = 0, ok = 1; for (int i = 0; i < 36 && ok; i++) { if (i == 8 || i == 13 || i == 18 || i == 23) { ok = ad[i] == '-'; continue; } int h1 = hexv(ad[i]), h2 = hexv(ad[i + 1]); if (h1 < 0 || h2 < 0) ok = 0; else { ab[k++] = (unsigned char)(h1 << 4 | h2); i++; } }
                     if (ok && k == 16) at = 2;
@@ -639,6 +683,7 @@ int lm_stmt(Node *c, Env *env, int *st) {
 #ifdef JB_WASM
         if (!a && jbwl_lan(ip, sizeof ip) > 0) a = ipParse(ip);
 #else
+        { const char *fl = getenv("JDH_LOCMITT_LAN"); if (!a && fl && *fl) { snprintf(ip, sizeof ip, "%s", fl); a = ipParse(ip); } }   /* 시험: 같은 네트워크 주소를 정함 */
         if (!a) a = lanPrivate(ip, sizeof ip);
 #endif
         char sb[40];
@@ -647,6 +692,10 @@ int lm_stmt(Node *c, Env *env, int *st) {
         serialMake(a, port, PIN, SERIAL, sizeof SERIAL);
         gameHash(); SRV = s; PORT = port; MAXP = mx; NEXTID = 1; ME = 1; NMEM = 0; memAdd(1); NG = 0; qclear(); ROLE = 1;
         startPump();
+        NETSERIAL[0] = 0; UPNP_GEN++;
+#ifndef JB_WASM
+        if (a != 0x7f000001u && !getenv("JDH_LOCMITT_NOUPNP")) { UpArg *u = malloc(sizeof *u); u->port = port; u->gen = UPNP_GEN; snprintf(u->lan, sizeof u->lan, "%s", ip); pthread_t th; if (pthread_create(&th, NULL, upnpThread, u) == 0) pthread_detach(th); else free(u); }
+#endif
         rt_sys("⇄ Locmitt 방을 열었습니다 — 일련번호 %s (%s:%d · 최대 %d명)", SERIAL, a == 0x7f000001u ? "127.0.0.1" : ip, port, mx);
         pthread_mutex_unlock(&LMU); return 1;
     }
@@ -666,7 +715,7 @@ int lm_stmt(Node *c, Env *env, int *st) {
             if (g == 3 && !strcmp(why, "pin")) LRT(c, "일련번호가 맞지 않습니다 — 방장의 lm.serial 을 다시 확인하십시오");
             if (g == 3 && !strcmp(why, "game")) LRT(c, "다른 게임의 방입니다 — 같은 게임끼리만 들어갈 수 있습니다");
             if (g == 3 && !strcmp(why, "full")) LRT(c, "방이 꽉 찼습니다");
-            LRT(c, "방을 찾지 못했습니다 (%s) — 같은 네트워크 (공유기 · 와이파이) 인지 · 일련번호가 맞는지 확인하십시오 (https 로 연 웹 페이지에서는 일련번호로 들어갈 수 없음 — 코드 교환을 쓰십시오)", url);
+            LRT(c, "방을 찾지 못했습니다 (%s) — 일련번호가 맞는지 · 방장이 방을 열어 두었는지 확인하십시오 (보통 일련번호는 같은 와이파이 · 공유기에서만 · 인터넷은 방장의 lm.netSerial 이나 짧은 코드 · https 로 연 웹 페이지에서는 일련번호로 들어갈 수 없음)", url);
         }
         rt_sys("⇄ Locmitt 방에 들어갔습니다 — 내 번호 %d (%d명)", ME, NMEM);
         pthread_mutex_unlock(&LMU); return 1;
@@ -767,8 +816,8 @@ int lm_stmt(Node *c, Env *env, int *st) {
     free(s0); free(jv); pthread_mutex_unlock(&LMU); return 0;
 }
 /* 식: lm.on · isHost · me · count · msgs · serial · peers · direct (key 0 ~ 7) */
-static const char *const LM_VALS[] = { "on", "isHost", "me", "count", "msgs", "serial", "peers", "direct", "code" };
-int lm_value_key(const char *name) { for (int i = 0; i < 9; i++) if (!strcmp(name, LM_VALS[i])) return i; return -1; }
+static const char *const LM_VALS[] = { "on", "isHost", "me", "count", "msgs", "serial", "peers", "direct", "code", "netSerial" };
+int lm_value_key(const char *name) { for (int i = 0; i < 10; i++) if (!strcmp(name, LM_VALS[i])) return i; return -1; }
 Value lm_value(int k) {
     pthread_mutex_lock(&LMU); pumpL(); Value r;
     switch (k) {
@@ -778,6 +827,7 @@ Value lm_value(int k) {
     case 3: r = v_num(ROLE ? NMEM : 0); break;
     case 4: r = v_num(NQ); break;
     case 5: r = v_str(ROLE == 1 ? SERIAL : ""); break;
+    case 9: r = v_str(ROLE == 1 ? NETSERIAL : ""); break;   /* 인터넷용 일련번호 (UPnP) */
     case 8: { char sh[20] = ""; if (ROLE == 1 && CODE[0]) codeShow(CODE, sh); r = v_str(sh); break; }   /* 방장의 짧은 코드 */
     case 7: { int n = 0; if (ROLE == 2) for (int i = 0; i < ND; i++) if (dlOpen(D[i].id)) n++; r = v_num(n); break; }   /* 참가자끼리 바로 이어진 수 */
     default: { int ids[LM_MAXP + 1], n = ROLE ? NMEM : 0; memcpy(ids, MEM, sizeof(int) * n); pthread_mutex_unlock(&LMU);

@@ -1,5 +1,6 @@
 0.9.2
 추가
+· Locmitt — 다른 네트워크끼리: IPv6 로도 이음 (휴대폰 통신망) · 공개 STUN 여러 곳 · EXE 방장은 공유기에 포트를 열어 (UPnP) 인터넷용 일련번호 lm.netSerial
 · 글자 입력 — jaw.textInput(1); · 값 jaw.inputText · jaw.inputDone · jaw.setInput(""); — 기기의 입력기 그대로 (한글 등) · 휴대폰 (HTML · APK) 은 화면을 누르면 키보드가 뜸
 
 0.9.1

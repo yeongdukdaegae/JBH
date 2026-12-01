@@ -6,6 +6,7 @@
 #ifndef JB_WASM
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 #ifndef JB_RTC
 int lm_rtc_new(int offerer, const char *stun) { (void)offerer; (void)stun; return 0; }
 int lm_rtc_remote(int id, const char *sdp) { (void)id; (void)sdp; return 0; }
@@ -55,7 +56,9 @@ int lm_rtc_new(int offerer, const char *stun) {
     R *r = &RS[id]; memset(r, 0, sizeof *r); r->used = 1; r->pc = -1; r->dc = -1;
     pthread_mutex_unlock(&MU);
     rtcConfiguration cfg; memset(&cfg, 0, sizeof cfg);
-    const char *servers[1] = { stun }; cfg.iceServers = servers; cfg.iceServersCount = stun && *stun ? 1 : 0;
+    char sl[512]; snprintf(sl, sizeof sl, "%s", stun ? stun : ""); const char *servers[8]; int ns = 0;   /* 쉼표로 여럿 */
+    for (char *q = sl, *e; *q && ns < 8; q = e) { e = strchr(q, ','); if (e) *e++ = 0; else e = q + strlen(q); if (*q) servers[ns++] = q; }
+    cfg.iceServers = servers; cfg.iceServersCount = ns;
     int pc = rtcCreatePeerConnection(&cfg);
     if (pc < 0) { r->used = 0; return 0; }
     pthread_mutex_lock(&MU); r->pc = pc; pthread_mutex_unlock(&MU);

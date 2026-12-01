@@ -143,6 +143,7 @@ Locmitt	me	var	int	me	Locmitt · 自分の番号 (ホスト = 1)
 Locmitt	count	var	int	count	Locmitt · 部屋の人数
 Locmitt	msgs	var	int	msgs	Locmitt · たまった数
 Locmitt	serial	var	string	serial	Locmitt · シリアル番号 (ホスト)
+Locmitt	netSerial	var	string	netSerial	Locmitt · インターネット用シリアル番号 (UPnP · EXE)
 Locmitt	code	var	string	code	Locmitt · ホストの部屋コード
 Locmitt	peers	var	compound	peers	Locmitt · 部屋の番号
 Locmitt	direct	var	int	direct	Locmitt · 参加者どうし直接つながった数

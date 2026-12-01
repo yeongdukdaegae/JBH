@@ -4,6 +4,9 @@
 // ── open · join ① serial number (same network · router · Wi-Fi) ──
 //   lm.host(4);                          host: opens a room for up to 4 (host included · 2 ~ 64) → value lm.serial = serial (e.g. "914-6364")
 //                                        EXE · APK only (HTML (a browser) cannot open a port → ② code exchange)
+//   lm.netSerial (EXE host)              an internet serial (up to 16 digits) — appears when the host EXE gets the router to open the port (UPnP)
+//                                        · "" if the router has UPnP off · or sits behind another router / carrier NAT (then use short codes ②)
+//                                        · Windows firewall may ask the first time (allow) · the router port closes when the room closes
 //   lm.join("914-6364");                 guest: joins with the serial (all · waits until in · 8 s)
 //                                        · serial = the host's address on the same network + room number (PIN) — must be on the same network
 //                                        · same game only (same project name) · otherwise an error on that line (serial · other game · full · not found)

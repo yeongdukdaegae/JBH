@@ -463,6 +463,17 @@ jobs:
             foreach ($e in @('guest me=3 on=1 count=3', 'guest got msg from=1 v="hi 3"', 'guest got msg from=1 v=["echo",[1,"two",3.5]]', 'guest got end from=0 v=0')) { if ($g2 -notcontains $e) { Write-Host "✖ 없음 (Locmitt 참가자 2): $e"; $bad++ } }
           }
           Remove-Item Env:JDH_LOCMITT_PIN
+          # Locmitt UPnP (EXE · 0.9.2): 가짜 공유기 (tests/upnp_fake.js) 에 포트 열기 → 인터넷용 일련번호 lm.netSerial · 방을 닫으면 포트 닫기
+          dist\bin\jdh.exe new project UpGame > $null; Copy-Item tests\fixtures\lm-upnp-main.jb UpGame\main.jb -Force
+          $fk = Start-Process node -ArgumentList 'tests\upnp_fake.js', '7097', '198.51.100.7' -RedirectStandardOutput upnp-fake.txt -PassThru -WindowStyle Hidden; Start-Sleep -Milliseconds 800
+          $env:JDH_LOCMITT_UPNP = 'http://127.0.0.1:7097/desc.xml'
+          $uo = cmd /c "dist\bin\jdh.exe run UpGame < NUL 2>&1"; $uo
+          Remove-Item Env:JDH_LOCMITT_UPNP; Start-Sleep -Milliseconds 500; Stop-Process -Id $fk.Id -Force -ErrorAction SilentlyContinue
+          $fo = Get-Content upnp-fake.txt -Encoding utf8; $fo
+          if (-not ($uo | Where-Object { "$_" -match '^net serial=\d[\d-]{12,19}$' })) { Write-Host '✖ Locmitt 인터넷용 일련번호 (UPnP) 가 없습니다'; $bad++ }
+          if ($uo -notcontains 'net after leave=[]') { Write-Host '✖ 방을 닫은 뒤에도 인터넷용 일련번호가 남았습니다'; $bad++ }
+          if (-not ($fo | Where-Object { "$_" -match '^soap AddPortMapping TCP 7350 -> \d+\.\d+\.\d+\.\d+:7350' })) { Write-Host '✖ 공유기에 포트를 열지 않았습니다'; $bad++ }
+          if (-not ($fo | Where-Object { "$_" -match '^soap DeletePortMapping 7350' })) { Write-Host '✖ 공유기의 포트를 닫지 않았습니다'; $bad++ }
           # Locmitt 짧은 코드 (공개 중계 대신 시험용 MQTT 중계 tests/locmitt_relay.js · WebRTC = libdatachannel): 방장 lm.offer → 참가자 lm.answer (답신) → 방장 lm.accept — 코드 · 답신은 시험용 상자 (tests/locmitt_box.js) 로
           foreach ($n in @('LmCodeH', 'LmCodeG')) { dist\bin\jdh.exe new project $n > $null; Set-Content "$n\project.jbs" "jbs 1`nname = LmCode`nmain = main.jb`n" -Encoding utf8 }
           Copy-Item tests\fixtures\lm-code-host-main.jb LmCodeH\main.jb -Force; Copy-Item tests\fixtures\lm-code-guest-main.jb LmCodeG\main.jb -Force

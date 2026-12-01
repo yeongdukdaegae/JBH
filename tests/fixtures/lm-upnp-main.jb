@@ -1,0 +1,13 @@
+Use jawbreaker call jaw;
+Use Locmitt call lm;
+// UPnP 시험 (방장): 방을 열고 인터넷용 일련번호 (lm.netSerial) 가 생기기를 기다림
+run{
+    lm.host(4);
+    print("lan serial len=" + strLen(lm.serial));
+    var int call w = 0;
+    loop [lm.netSerial == "" && w < 100]{ jaw.wait(50); w = w + 1; }
+    print("net serial=" + lm.netSerial);
+    lm.leave();
+    jaw.wait(500);
+    print("net after leave=[" + lm.netSerial + "]");
+}

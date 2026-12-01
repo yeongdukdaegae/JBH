@@ -1,5 +1,6 @@
 0.9.2
 新增
+· Locmitt — 跨网络: 也可通过 IPv6 连接 (移动网络) · 多个公共 STUN · EXE 房主请求路由器开放端口 (UPnP) 得到互联网用序列号 lm.netSerial
 · 文字输入 — jaw.textInput(1); · 值 jaw.inputText · jaw.inputDone · jaw.setInput(""); — 直接使用设备的输入法 (韩文等) · 手机 (HTML · APK) 点屏幕即弹出键盘
 
 0.9.1

@@ -143,6 +143,7 @@ Locmitt	me	var	int	me	Locmitt · 내 번호 (방장 = 1)
 Locmitt	count	var	int	count	Locmitt · 방의 사람 수
 Locmitt	msgs	var	int	msgs	Locmitt · 쌓인 것
 Locmitt	serial	var	string	serial	Locmitt · 일련번호 (방장)
+Locmitt	netSerial	var	string	netSerial	Locmitt · 인터넷용 일련번호 (UPnP · EXE)
 Locmitt	code	var	string	code	Locmitt · 방장의 방 코드
 Locmitt	peers	var	compound	peers	Locmitt · 방의 번호들
 Locmitt	direct	var	int	direct	Locmitt · 참가자끼리 바로 이어진 수

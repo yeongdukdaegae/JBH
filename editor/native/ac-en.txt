@@ -143,6 +143,7 @@ Locmitt	me	var	int	me	Locmitt · my number (host = 1)
 Locmitt	count	var	int	count	Locmitt · people in the room
 Locmitt	msgs	var	int	msgs	Locmitt · queued
 Locmitt	serial	var	string	serial	Locmitt · serial (host)
+Locmitt	netSerial	var	string	netSerial	Locmitt · internet serial (UPnP · EXE)
 Locmitt	code	var	string	code	Locmitt · the host's room code
 Locmitt	peers	var	compound	peers	Locmitt · numbers in the room
 Locmitt	direct	var	int	direct	Locmitt · guests connected directly

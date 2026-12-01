@@ -387,7 +387,7 @@ function makeNet(memOf, cstr, now) {
     new(offerer, stunp) {
       const PC = globalThis.RTCPeerConnection; if (!PC) return 0;
       const id = nid++, r = { pc: null, dc: null, q: [], st: 0, local: null, failed: false };
-      try { r.pc = new PC({ iceServers: [{ urls: cstr(stunp) }] }); } catch (e) { return 0; }
+      try { r.pc = new PC({ iceServers: [{ urls: cstr(stunp).split(',').filter(Boolean) }] }); } catch (e) { return 0; }   // STUN 여러 곳 (쉼표)
       const hook = dc => { r.dc = dc; dc.binaryType = 'arraybuffer'; dc.onopen = () => { r.st = 1; }; dc.onclose = () => { r.st = 2; }; dc.onerror = () => { r.st = 2; };
         dc.onmessage = e => { const b = typeof e.data === 'string' ? te.encode(e.data) : new Uint8Array(e.data); let tot = 0; for (const x of r.q) tot += x.length; if (tot + b.length <= 16 * 1024 * 1024) r.q.push(b); }; };
       r.pc.onconnectionstatechange = () => { const s = r.pc.connectionState; if (s === 'failed' || s === 'closed') r.st = 2; };
