@@ -124,9 +124,11 @@ enum { OK_RECT, OK_TEXT, OK_CIRCLE, OK_POLY, OK_NONE, OK_M3D, OK_F3D };   /* M3D
 /* obJector (3D · 0.9.2): 모델 = 꼭짓점 + 부분 (부분마다 삼각형 · UV · 기본 색) — 부분 k 는 오브젝트 "id_k" (색 · 투명도 · 텍스쳐) */
 typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; } Part3;
 typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; } Model3;   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
-typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf; } M3;
+typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
+    int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass; const char *btrigId, *bcolWith; } M3;   /* body = boxes 몸 (0 없음 · 1 상자 · 2 공) */
 typedef struct { double eye[3], at[3], fov, light[3], amb; int orbit, drag; double yaw, pitch, dist, zoom, roll; } Cam3;   /* zoom = YunMint 카메라의 배율 · roll = 기울임 (도) */
 extern Cam3 CAM3;
+extern int BOX_VIS;   /* box.setBoxVisible */
 extern int OJE_RMODE; extern double OJE_RDIST;   /* oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음) */
 int gfx_oje(void);
 struct Obj *gfx_obj(const char *id);

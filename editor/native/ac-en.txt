@@ -300,6 +300,18 @@ YunMint	setUpCam	func	()	setUpCam();$0	YunMint · turn 3D cameras on
 YunMint	setCam	func	("name")	setCam("$0");	YunMint · make a 3D camera
 YunMint	setMainCamas	func	("name")	setMainCamas("$0");	YunMint · main camera
 YunMint	cam	keyword	camera	cam.	yun.cam.name.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
+boxes	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	boxes · 3D box body (attach · else a wall)
+boxes	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	boxes · ball body
+boxes	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	boxes · trigger (no collision)
+boxes	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	boxes · velocity
+boxes	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	boxes · x velocity
+boxes	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	boxes · y velocity
+boxes	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	boxes · z velocity
+boxes	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	boxes · impulse (velocity += impulse / mass)
+boxes	setMass	func	("id", m)	setMass("$0", 1);	boxes · mass
+boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · anchor
+boxes	setGravity	func	(f)	setGravity($0);	boxes · gravity scale
+boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · show body outlines
 @stmt	if	snippet		if [$0]{\n    \n}	condition
 @stmt	else	snippet		else{\n    $0\n}	otherwise
 @stmt	else if	snippet		else if [$0]{\n    \n}	another condition
@@ -318,3 +330,4 @@ YunMint	cam	keyword	camera	cam.	yun.cam.name.setZoom / moveCamto / rotateCam / l
 @lib	soundMaster	lib			
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
+@lib	boxes	lib			

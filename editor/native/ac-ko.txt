@@ -300,6 +300,18 @@ YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 3D 카메라 기능 켜기
 YunMint	setCam	func	("이름")	setCam("$0");	YunMint · 3D 카메라 만들기
 YunMint	setMainCamas	func	("이름")	setMainCamas("$0");	YunMint · 메인 카메라
 YunMint	cam	keyword	카메라	cam.	yun.cam.이름.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
+boxes	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	boxes · 3D 상자 몸 (붙이기 · 없으면 벽)
+boxes	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	boxes · 공 몸
+boxes	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	boxes · 트리거 (부딪히지 않음)
+boxes	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	boxes · 속도
+boxes	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	boxes · 가로 속도
+boxes	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	boxes · 세로 속도
+boxes	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	boxes · 깊이 속도
+boxes	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	boxes · 충격량 (속도 += 충격량 / 질량)
+boxes	setMass	func	("id", m)	setMass("$0", 1);	boxes · 질량
+boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · 묶어두기
+boxes	setGravity	func	(f)	setGravity($0);	boxes · 중력 배율
+boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · 몸 테두리 보이기
 @stmt	if	snippet		if [$0]{\n    \n}	조건문
 @stmt	else	snippet		else{\n    $0\n}	그 밖의 경우
 @stmt	else if	snippet		else if [$0]{\n    \n}	다른 조건
@@ -318,3 +330,4 @@ YunMint	cam	keyword	카메라	cam.	yun.cam.이름.setZoom / moveCamto / rotateCa
 @lib	soundMaster	lib			
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
+@lib	boxes	lib			

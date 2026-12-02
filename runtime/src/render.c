@@ -1032,6 +1032,32 @@ static void render3d(DrawList *dl) {
         i = j;
     }
 }
+/* boxes 몸 테두리 (box.setBoxVisible) — 상자 = 모서리 12 개 · 공 = 큰 원 3 개 · 트리거는 노랑 · 그 밖은 초록 (render3d 의 카메라 그대로) */
+static int w3s(const double *p, float *x, float *y) {
+    double d[3] = {p[0] - C3E[0], p[1] - C3E[1], p[2] - C3E[2]}, c[3] = {dot3(d, C3R), dot3(d, C3U), dot3(d, C3F)};
+    if (c[2] < NEAR3) return 0; *x = (float)(C3W / 2 + C3f * c[0] / c[2]); *y = (float)(C3H / 2 - C3f * c[1] / c[2]); return 1;
+}
+static void wline(const double *a, const double *b) { SDL_FPoint p[2]; if (w3s(a, &p[0].x, &p[0].y) && w3s(b, &p[1].x, &p[1].y)) SDL_RenderDrawLinesF(ren, p, 2); }   /* 작은 SDL (wasm) 은 DrawLinesF 만 */
+static void boxWire(DrawList *dl) {
+    for (int i = 0; i < dl->n; i++) {
+        Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->body) continue;
+        M3 *m = o->m3; double c[3] = {o->pos[0] + m->boff[0], o->pos[1] + m->boff[1], m->z + m->boff[2]};
+        if (m->btrig) SDL_SetRenderDrawColor(ren, 255, 214, 0, 255); else SDL_SetRenderDrawColor(ren, 77, 226, 120, 255);
+        if (m->body == 1) {
+            double h[3] = {m->bsize[0] / 2, m->bsize[1] / 2, m->bsize[2] / 2}, P[8][3];
+            for (int k = 0; k < 8; k++) { P[k][0] = c[0] + (k & 1 ? h[0] : -h[0]); P[k][1] = c[1] + (k & 2 ? h[1] : -h[1]); P[k][2] = c[2] + (k & 4 ? h[2] : -h[2]); }
+            for (int k = 0; k < 8; k++) for (int b = 1; b < 8; b <<= 1) if (!(k & b)) wline(P[k], P[k | b]);
+        } else {
+            for (int ax = 0; ax < 3; ax++) for (int k = 0; k < 32; k++) {
+                double a0 = k * 2 * M_PI / 32, a1 = (k + 1) * 2 * M_PI / 32, p0[3], p1[3];
+                for (int q = 0; q < 3; q++) { p0[q] = c[q]; p1[q] = c[q]; }
+                int u = (ax + 1) % 3, v = (ax + 2) % 3;
+                p0[u] += m->brad * cos(a0); p0[v] += m->brad * sin(a0); p1[u] += m->brad * cos(a1); p1[v] += m->brad * sin(a1);
+                wline(p0, p1);
+            }
+        }
+    }
+}
 static double errShown;
 void rd_paint(void) {
     if (!opened || !ren) return;
@@ -1046,6 +1072,7 @@ void rd_paint(void) {
     /* 사용자 라이브러리의 오브젝트 층: 레이어 번호가 n 인 것은 번호가 n 이하인 오브젝트를 다 그린 뒤에 */
     int xn = XN[XW_OBJ] ? xobjList() : 0, xi = 0;
     render3d(&dl);   /* obJector: 3D 장면 (2D 는 모두 UI 라 그 위에) */
+    if (BOX_VIS && gfx_oje()) boxWire(&dl);   /* box.setBoxVisible(true): boxes 몸의 테두리 */
     for (int i = 0; i < dl.n; i++) {
         if (dl.v[i]->ui) { anyUi = 1; continue; }
         while (xi < xn && XO[xi]->ln < dl.v[i]->layer) xdraw(XO[xi++], TX_d * TX_z);

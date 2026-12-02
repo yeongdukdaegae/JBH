@@ -300,6 +300,18 @@ YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 开启 3D 相机功能
 YunMint	setCam	func	("名称")	setCam("$0");	YunMint · 创建 3D 相机
 YunMint	setMainCamas	func	("名称")	setMainCamas("$0");	YunMint · 主相机
 YunMint	cam	keyword	相机	cam.	yun.cam.名称.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
+boxes	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	boxes · 3D 盒子物体 (附加 · 否则为墙)
+boxes	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	boxes · 球物体
+boxes	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	boxes · 触发器 (不碰撞)
+boxes	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	boxes · 速度
+boxes	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	boxes · x 速度
+boxes	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	boxes · y 速度
+boxes	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	boxes · z 速度
+boxes	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	boxes · 冲量 (速度 += 冲量 / 质量)
+boxes	setMass	func	("id", m)	setMass("$0", 1);	boxes · 质量
+boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · 固定
+boxes	setGravity	func	(f)	setGravity($0);	boxes · 重力倍率
+boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · 显示物体边框
 @stmt	if	snippet		if [$0]{\n    \n}	条件语句
 @stmt	else	snippet		else{\n    $0\n}	其他情况
 @stmt	else if	snippet		else if [$0]{\n    \n}	另一个条件
@@ -318,3 +330,4 @@ YunMint	cam	keyword	相机	cam.	yun.cam.名称.setZoom / moveCamto / rotateCam /
 @lib	soundMaster	lib			
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
+@lib	boxes	lib			

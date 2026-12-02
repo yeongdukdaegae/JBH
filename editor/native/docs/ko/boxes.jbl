@@ -1,0 +1,51 @@
+// boxes — obJector 의 3D 충돌 (읽기 전용 설명서 · 0.9.2)
+// colliders 의 3D 판입니다 (colliders 는 DisPlayer 전용). 같은 파일에 Use obJector 가 있어야 합니다.
+// 뉴턴 역학: 질량 · 속도 · 충격량 · 탄성 충돌 · 중력. 좌표는 obJector 와 같이 Y 가 위 · 단위는 3D 단위 (속도 = 단위/초).
+//
+// ── 사용 ───────────────────────────────
+//   Use obJector call oje;
+//   Use boxes call box;
+//
+// ── 몸 (충돌 모양) ─────────────────────
+//   box.setBox([x, y, z], [가로, 높이, 깊이], "id", 탄성계수, 중력);
+//                                    상자 (축에 맞춤 · 모델을 돌려도 상자는 그대로) · [x, y, z] = 상자 가운데
+//                                    · id 가 3D 모델 (면 id 면 그 모델) 이면 거기에 붙음 — 지금 간격대로 모델과 같이 움직임
+//                                    · 없으면 보이지 않는 상자 (벽 · 바닥) 를 만듦 — 움직이지 않음 (질량 무한)
+//                                    · 탄성계수 0 ~ 1 (0 = 튀지 않음 · 1 = 그대로 튐) · 두 몸 중 큰 값 · 중력 true = 아래 (-Y) 로 빨라짐
+//   box.setBall([x, y, z], 반지름, "id", 탄성계수, 중력);
+//                                    공 — 나머지는 setBox 와 같음
+//   box.setTrigger([x, y, z], [가로, 높이, 깊이], "id", hold);
+//                                    부딪히지 않는 판정 상자 — 다른 몸이 겹치면 obj.id.IsTrigged = 1 · obj.id.TriggedId = 그 id
+//                                    · hold false = 겹친 동안만 1 · true = obj.id.IsTrigged = 0; 으로 풀 때까지 1
+//
+// ── 움직임 ─────────────────────────────
+//   box.setVelocity("id", [x, y, z]); 속도 · box.setVelocityX / Y / Z("id", 값) 은 한 축만
+//   box.push("id", [x, y, z]);       충격량 (질량 × 속도) — 속도가 충격량 / 질량 만큼 바뀜 (무거우면 덜 움직임)
+//   box.setMass("id", 질량);         질량 (처음 = 부피 · 상자 가로 × 높이 × 깊이 · 공 4/3 π r³)
+//   box.setAnchor("id", true);       묶어두기 — 움직이지 않고 질량 무한 (벽처럼) · false = 풀기
+//   box.setGravity(배율);            중력 배율 — 1 = 9.8 단위/초² (처음) · 0 = 무중력 · 음수 = 위로
+//   box.setBoxVisible(true);         몸 테두리 보이기 (초록 · 트리거는 노랑)
+//
+// ── 값 ─────────────────────────────────
+//   obj.id.Xvel · obj.id.Yvel · obj.id.Zvel   속도 (읽기 · 넣기)
+//   obj.id.isCollided                 bit — 지난 프레임에 다른 몸과 닿았으면 1
+//   obj.id.collidedObj                마지막으로 닿은 몸의 id
+//   obj.id.IsTrigged · obj.id.TriggedId     트리거
+//
+// ── 부딪힘 ─────────────────────────────
+//   · 겹치면 질량의 역수 비율로 밀어 떼어 놓고, 다가오던 속도에 충격량 (1 + 탄성계수) 을 줌 — 운동량은 그대로
+//   · 같은 질량 · 탄성 1 이면 속도를 주고받음 · 아주 느리게 닿으면 (놓여 있음) 튀지 않음
+//   · 마찰은 없습니다 · 화면 프레임마다 1/240 초 단위로 나눠 계산 (빠른 몸이 얇은 벽을 뚫지 않게)
+//
+// ── 예 ─────────────────────────────────
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       box.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0, false);
+//       oje.setSphere([0, 5, 0], [1, 1, 1], "ball", "#b69cff");
+//       box.setBall([0, 5, 0], 0.5, "ball", 0.6, true);
+//       loop{
+//           if [jaw.isKeyInput("space") && obj.ball.isCollided]{ box.push("ball", [0, 3, 0]); }
+//           oje.waitF(1);
+//       }
+//   }

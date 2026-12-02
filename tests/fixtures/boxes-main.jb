@@ -1,0 +1,31 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use boxes call box;
+// boxes (0.9.2 · obJector 의 3D 충돌 · 뉴턴 역학) 시험 — CI · 로컬 같은 줄
+//   ① 공이 떨어져 바닥 (보이지 않는 상자) 에 섬 · ② 같은 질량 상자끼리 탄성 1 로 부딪히면 속도를 주고받음 · ③ 트리거 · ④ push = 충격량 / 질량
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.orbitCamera(20, 25, 16);
+    box.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0, false);
+    oje.setSphere([-4, 4, 0], [1, 1, 1], "ball", "#b69cff");
+    box.setBall([-4, 4, 0], 0.5, "ball", 0.3, true);
+    oje.setCube([0, 0.5, 4], [1, 1, 1], "a", "#ff5d8f");
+    oje.setCube([3, 0.5, 4], [1, 1, 1], "b", "#4de2b4");
+    box.setBox([0, 0.5, 4], [1, 1, 1], "a", 1, false);
+    box.setBox([3, 0.5, 4], [1, 1, 1], "b", 1, false);
+    box.setTrigger([6, 1.25, 4], [1, 1.5, 2], "gate", true);
+    oje.setCube([0, 0.5, -4], [1, 1, 1], "heavy", "#ffd166");
+    box.setBox([0, 0.5, -4], [1, 1, 1], "heavy", 0, false);
+    box.setMass("heavy", 10);
+    box.push("heavy", [10, 0, 0]);
+    box.setVelocity("a", [4, 0, 0]);
+    box.setBoxVisible(true);
+    var int call n = 0;
+    loop [n < 150]{ oje.waitF(1); n = n + 1; }
+    print("boxes ball y=" + round(obj.ball.Ypos * 10) / 10.0 + " vy=" + round(obj.ball.Yvel) + " hit=" + obj.ball.collidedObj);
+    print("boxes a vx=" + round(obj.a.Xvel * 10) / 10.0 + " b vx=" + round(obj.b.Xvel * 10) / 10.0);
+    print("boxes gate=" + obj.gate.IsTrigged + " by=" + obj.gate.TriggedId);
+    print("boxes heavy vx=" + round(obj.heavy.Xvel * 10) / 10.0 + " vz=" + obj.heavy.Zvel);
+}

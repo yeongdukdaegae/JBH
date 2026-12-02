@@ -9,8 +9,10 @@
 · YunMint (Use YunMint call yun;) — obJector の 3D カメラ (SeongBin の代わり · 同じ名前) · setCam · setMainCamas · cam.名前.moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · follow · setZoom · setFov · orbit — SeongBin は obJector と一緒に使えない
 · oje.rotateObj("id", [x, y, z], ms); — 3D モデルを x · y · z 軸ごとに回す (UI は角度 1 つのまま)
 · oje.setRenderMode("all" · "range" · "watchable") · oje.setRenderDistance(距離) — 距離内 · 画面に見えるポリゴンだけ描画 (広いマップ · 無限マップを速く)
+· boxes (Use boxes call box;) — obJector の 3D 衝突 (colliders の 3D 版 · ニュートン力学): setBox · setBall · setTrigger · setVelocity · push (力積) · setMass · setAnchor · setGravity · setBoxVisible · 値 Xvel · Yvel · Zvel · isCollided · collidedObj
 · Lite (Web 版) にも多角形テクスチャ · mag.rotateTexture — Lite に 3D (obJector · YunMint) はない (JawBreaker Dev. のみ)
 修正
+· 平らな床に接した物体の下の部分が床に隠れていた問題 (3D)
 · HTML · APK の 3D で三角形がとても多いと (大きなメッシュ · 近くで見た球 · 高解像度の画面) 「offset is out of bounds」 で止まっていた問題
 · 回転した四角形 · 円に貼ったテクスチャで色効果 (setObjColor) · 透明度が消えていたのを修正 (EXE) · 回転した文字の透明度も
 
