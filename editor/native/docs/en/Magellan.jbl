@@ -24,6 +24,9 @@
 //                                · the object's color becomes #ffffff — changing the color tints it (multiply)
 //                                  (dis.setObjColor("id", "#ff8080"); for red · gradually with for ms too)
 //                                · circles map the rectangle with its four corners cut off
+//                                · polygons (dis.setObjPlg) — 4 corners: the image is warped to that shape (1st corner = image top-left · 2nd = top-right · 3rd = bottom-right · 4th = bottom-left)
+//                                  convex = perspective (a plane seen at an angle, like a 3D face) · concave = an even bend · re-setting the corners every frame keeps the texture
+//                                  3 corners: the image is spread over the box around the corners and cut to the triangle (for now)
 //                                · x2 < x1 flips left-right · y2 < y1 flips upside down
 //                                · opacity · layers · size · tags ("<tag>") all still work · image name "" removes the texture
 //                                · sprite sheets: animate by changing the cell on the same image (textures · animations below are easier)

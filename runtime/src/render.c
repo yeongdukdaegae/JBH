@@ -418,6 +418,59 @@ static SDL_Texture *imgSil(Img *im) {   /* 모양 (불투명한 곳) 만 흰색 
     if (im->sil) { SDL_UpdateTexture(im->sil, NULL, p, im->w * 4); SDL_SetTextureBlendMode(im->sil, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(im->sil, SDL_ScaleModeNearest); }
     free(p); return im->sil;
 }
+/* 텍스쳐를 삼각형으로 그림 — 색 효과 · 투명도는 정점 색으로 (SDL 2 의 RenderGeometry 는 텍스쳐의 ColorMod · AlphaMod 를 쓰지 않음 · wasm 판은 씀 → 텍스쳐 쪽은 흰색으로 두어 둘 다 한 번만 곱함) */
+static void geomTex(SDL_Texture *t, SDL_Vertex *v, int nv, const int *idx, int ni, SDL_Color mod) {
+    for (int i = 0; i < nv; i++) v[i].color = mod;
+    SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255);
+    SDL_RenderGeometry(ren, t, v, nv, idx, ni);
+    SDL_SetTextureColorMod(t, mod.r, mod.g, mod.b); SDL_SetTextureAlphaMod(t, mod.a);
+}
+/* 다각형의 텍스쳐 (0.9.2)
+ *   꼭짓점 4개 = 그 모양으로 찌그러뜨림 — 1번째 꼭짓점 = 이미지 왼쪽 위 · 2번째 = 오른쪽 위 · 3번째 = 오른쪽 아래 · 4번째 = 왼쪽 아래
+ *     볼록하면 원근 (네 점을 지나는 사영 변환 · 평면 사각형을 비스듬히 본 모양 = 3D 면) · 오목 · 꼬임이면 쌍선형 — 칸으로 나눠 삼각형으로 (SDL_RenderGeometry)
+ *   꼭짓점 3개 = 그 모양으로 자름 (임시) — 이미지를 꼭짓점을 감싸는 사각형에 펴고 삼각형 밖은 버림 */
+static void polyTex(Obj *o, double px, double py, double rot, SDL_Texture *t, double sx, double sy, double rw, double rh, int fx, int fy, int iw, int ih, SDL_Color mod) {
+    double kx = o->scale[0] / o->pbase[0], ky = o->scale[1] / o->pbase[1], P[4][2];
+    int n = o->npts > 4 ? 4 : o->npts;
+    for (int i = 0; i < n; i++) { double x = px + o->pts[i][0] * kx, y = py + o->pts[i][1] * ky; if (rot) rotPt(px, py, rot, x, y, &x, &y); P[i][0] = x; P[i][1] = y; }
+    #define TUV(vx, u, v) do { double tu_ = (u), tv_ = (v); if (fx) tu_ = 1 - tu_; if (fy) tv_ = 1 - tv_; (vx).tex_coord.x = (float)((sx + tu_ * rw) / iw); (vx).tex_coord.y = (float)((sy + tv_ * rh) / ih); (vx).color.r = (vx).color.g = (vx).color.b = (vx).color.a = 255; } while (0)
+    if (n == 3) {
+        SDL_Vertex v[3]; int idx[3] = {0, 1, 2};
+        for (int i = 0; i < 3; i++) { w2s(P[i][0], P[i][1], &v[i].position.x, &v[i].position.y); TUV(v[i], o->pts[i][0] / o->pbase[0] + 0.5, 0.5 - o->pts[i][1] / o->pbase[1]); }
+        geomTex(t, v, 3, idx, 3, mod); return;
+    }
+    /* 화면 좌표에서 계산 (원근은 보이는 모양대로) */
+    float S[4][2]; for (int i = 0; i < 4; i++) w2s(P[i][0], P[i][1], &S[i][0], &S[i][1]);
+    /* 볼록한지: 네 모서리의 외적 부호가 모두 같음 */
+    int pos = 0, neg = 0;
+    for (int i = 0; i < 4; i++) { const float *a = S[i], *b = S[(i + 1) & 3], *c = S[(i + 2) & 3]; double z = (double)(b[0] - a[0]) * (c[1] - b[1]) - (double)(b[1] - a[1]) * (c[0] - b[0]); if (z > 1e-9) pos++; else if (z < -1e-9) neg++; }
+    int convex = !(pos && neg) && (pos + neg) >= 3;
+    /* 단위 사각형 → 사각형 사영 변환 (Heckbert): (0,0)→S0 (1,0)→S1 (1,1)→S2 (0,1)→S3 */
+    double x0 = S[0][0], y0 = S[0][1], x1 = S[1][0], y1 = S[1][1], x2 = S[2][0], y2 = S[2][1], x3 = S[3][0], y3 = S[3][1];
+    double A = 0, B = 0, Cc = x0, D = 0, E = 0, F = y0, G = 0, H = 0;
+    if (convex) {
+        double dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1;
+        if (fabs(dx3) < 1e-9 && fabs(dy3) < 1e-9) { A = x1 - x0; B = x2 - x1; D = y1 - y0; E = y2 - y1; }
+        else if (fabs(den) > 1e-12) {
+            G = (dx3 * dy2 - dx2 * dy3) / den; H = (dx1 * dy3 - dx3 * dy1) / den;
+            A = x1 - x0 + G * x1; B = x3 - x0 + H * x3; D = y1 - y0 + G * y1; E = y3 - y0 + H * y3;
+        } else convex = 0;
+        if (convex && (1 + G <= 1e-6 || 1 + H <= 1e-6 || 1 + G + H <= 1e-6)) convex = 0;
+    }
+    /* 칸 수: 화면에서 가장 긴 변 32 픽셀마다 하나 (4 ~ 24) */
+    double L = 0; for (int i = 0; i < 4; i++) L = fmax(L, hypot(S[(i + 1) & 3][0] - S[i][0], S[(i + 1) & 3][1] - S[i][1]));
+    int N = (int)fmin(24, fmax(4, L / 32));
+    SDL_Vertex *v = jb_alloc(sizeof(SDL_Vertex) * (N + 1) * (N + 1)); int *idx = jb_alloc(sizeof(int) * N * N * 6), k = 0;
+    for (int j = 0; j <= N; j++) for (int i = 0; i <= N; i++) {
+        double u = (double)i / N, w = (double)j / N, X, Y;
+        if (convex) { double q = G * u + H * w + 1; X = (A * u + B * w + Cc) / q; Y = (D * u + E * w + F) / q; }
+        else { X = (1 - w) * ((1 - u) * x0 + u * x1) + w * ((1 - u) * x3 + u * x2); Y = (1 - w) * ((1 - u) * y0 + u * y1) + w * ((1 - u) * y3 + u * y2); }
+        SDL_Vertex *e = &v[j * (N + 1) + i]; e->position.x = (float)X; e->position.y = (float)Y; TUV(*e, u, w);
+    }
+    for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) { int a = j * (N + 1) + i; idx[k++] = a; idx[k++] = a + 1; idx[k++] = a + N + 2; idx[k++] = a; idx[k++] = a + N + 2; idx[k++] = a + N + 1; }
+    geomTex(t, v, (N + 1) * (N + 1), idx, k, mod); free(v); free(idx);
+    #undef TUV
+}
 /* 텍스쳐: 이미지의 [x1, y1]~[x2, y2] 를 오브젝트 크기로 (뒤집기 · 원은 타원으로 자름) */
 static void texDraw(Obj *o, double px, double py, double sw, double sh, double rot, SDL_Texture *t, Img *im, SDL_Color mod) {
     double sx = fmin(o->tex.x1, o->tex.x2), sy = fmin(o->tex.y1, o->tex.y2), rw = fabs(o->tex.x2 - o->tex.x1), rh = fabs(o->tex.y2 - o->tex.y1);
@@ -436,8 +489,9 @@ static void texDraw(Obj *o, double px, double py, double sw, double sh, double r
             v[i].tex_coord.x = (float)((sx + tu * rw) / iw); v[i].tex_coord.y = (float)((sy + tv * rh) / ih);
         }
         for (int i = 0; i < seg; i++) { idx[i * 3] = seg; idx[i * 3 + 1] = i; idx[i * 3 + 2] = (i + 1) % seg; }
-        SDL_RenderGeometry(ren, t, v, seg + 1, idx, seg * 3); free(v); free(idx); return;
+        geomTex(t, v, seg + 1, idx, seg * 3, mod); free(v); free(idx); return;
     }
+    if (o->kind == OK_POLY && o->npts >= 3) { polyTex(o, px, py, rot, t, sx, sy, rw, rh, fx, fy, iw, ih, mod); return; }
     double cs[4][2] = {{-1, 1}, {1, 1}, {1, -1}, {-1, -1}};   /* 왼쪽 위 → 시계 방향 */
     double uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
     SDL_Vertex v[4]; int idx[6] = {0, 1, 2, 0, 2, 3};
@@ -452,7 +506,7 @@ static void texDraw(Obj *o, double px, double py, double sw, double sh, double r
         SDL_Rect src = {(int)sx, (int)sy, (int)ceil(rw), (int)ceil(rh)};
         if (src.x == sx && src.y == sy && src.w == rw && src.h == rh) { SDL_RenderCopyF(ren, t, &src, &dst); return; }
     }
-    SDL_RenderGeometry(ren, t, v, 4, idx, 6);
+    geomTex(t, v, 4, idx, 6, mod);
 }
 /* 링크 [[…]] 누르기: 그린 자리 (화면 픽셀 가운데 · 배율 · 돌림) 를 기억 → 마우스 · 손가락을 떼면 맞춰 보고 브라우저로 */
 typedef struct { const TextImg *ti; float cx, cy; double f, rot; } LinkHit;
@@ -526,8 +580,8 @@ static void drawTexQuad(SDL_Texture *t, double px, double py, double w, double h
     if (!rot) { float x0, y0, x1, y1; w2s(px - w / 2, py + h / 2, &x0, &y0); w2s(px + w / 2, py - h / 2, &x1, &y1); SDL_FRect d = {x0, y0, x1 - x0, y1 - y0}; SDL_RenderCopyF(ren, t, NULL, &d); return; }
     double cs[4][2] = {{-1, 1}, {1, 1}, {1, -1}, {-1, -1}}, uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
     SDL_Vertex v[4]; int idx[6] = {0, 1, 2, 0, 2, 3};
-    for (int i = 0; i < 4; i++) { double wx, wy; rotPt(px, py, rot, px + cs[i][0] * w / 2, py + cs[i][1] * h / 2, &wx, &wy); w2s(wx, wy, &v[i].position.x, &v[i].position.y); v[i].color.r = v[i].color.g = v[i].color.b = v[i].color.a = 255; v[i].tex_coord.x = (float)uv[i][0]; v[i].tex_coord.y = (float)uv[i][1]; }
-    SDL_RenderGeometry(ren, t, v, 4, idx, 6);
+    for (int i = 0; i < 4; i++) { double wx, wy; rotPt(px, py, rot, px + cs[i][0] * w / 2, py + cs[i][1] * h / 2, &wx, &wy); w2s(wx, wy, &v[i].position.x, &v[i].position.y); v[i].tex_coord.x = (float)uv[i][0]; v[i].tex_coord.y = (float)uv[i][1]; }
+    SDL_Color m = {255, 255, 255, a}; geomTex(t, v, 4, idx, 6, m);
 }
 /* 빛 번짐: 모양의 가림을 화면 픽셀로 만들어 흐리게 (σ = B / 2) 하고 그 색으로 두 번 */
 static void boxBlur(float *a, float *tmp, int W, int H, int r) {

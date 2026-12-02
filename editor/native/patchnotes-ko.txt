@@ -3,6 +3,9 @@
 · PortBreaker — 공유기 포트 포워딩 (UPnP): jdh port (진단 · open · close · list · firewall · router) · ☰ 「포트 열기 (PortBreaker)」 창
 · 진단: 이 PC · 공유기 · 바깥 주소 · 공인 주소 (공개 STUN) 를 비교해 통신사 NAT · 이중 공유기면 「포워딩해도 못 들어옴」 이라고 알려 줌 · Windows 방화벽 규칙 추가 (관리자 권한)
 · 서버 자동 열기 — serverSettings.json 에 "upnp": true 면 켤 때 공유기에 포트를 열고 끌 때 닫음 (JawBreaker · Node.js · Python 서버)
+· 다각형 텍스쳐 — 꼭짓점 4개는 이미지를 그 모양으로 찌그러뜨려 입힘 (볼록 = 원근 · 오목 = 고르게 휨) · 3개는 그 모양으로 자름 (임시) · mag.setObjTexture · wearTexture · 애니메이션 모두
+수정
+· 돌린 사각형 · 원에 입힌 텍스쳐에 색 효과 (setObjColor) · 투명도가 빠지던 것 (EXE) · 돌린 글자의 투명도도
 
 0.9.1a
 추가

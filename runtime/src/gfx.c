@@ -1192,8 +1192,8 @@ static int gfxCallInner(Node *c, Env *env) {
             hm_put(&animes, jb_in(id), A); v_free(&L); free(id); return S_OK;
         }
         Obj *o = objOf(idArg(c, 0, env), c);
-        if (o->kind == OK_TEXT || o->kind == OK_NONE || o->kind == OK_POLY)
-            RT(c, "'%s' 은(는) %s 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원만)", o->id, o->kind == OK_TEXT ? "글자" : o->kind == OK_POLY ? "다각형" : "보이지 않는");
+        if (o->kind == OK_TEXT || o->kind == OK_NONE)
+            RT(c, "'%s' 은(는) %s 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원 · 다각형만)", o->id, o->kind == OK_TEXT ? "글자" : "보이지 않는");
         if (IS("breakAnime")) { animeStop(o); return S_OK; }
         if (IS("wearTexture")) {
             animeStop(o); char *tid = strArg(c->args.v[1], env);

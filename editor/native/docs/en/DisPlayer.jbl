@@ -37,7 +37,7 @@
 //                                · dis.setObjPlg([0, 0], [100, 0], [50, 80], "tri", "#ffffff");   ← 3 corners
 //                                · position = center of the box around the corners · Scale = that box (changing it stretches the shape)
 //                                · moving · rotating · opacity · layers · parents · children · UI work like other objects
-//                                · mouse tests (isMouseTouched · buttons) follow the polygon's shape · colliders are separate (boxes) · no textures
+//                                · mouse tests (isMouseTouched · buttons) follow the polygon's shape · colliders are separate (boxes) · textures work (mag.setObjTexture · wearTexture — see the Magellan manual)
 //   dis.setObjAlpha("id", 0 ~ 255);
 //                                opacity — 0 = invisible · 255 = opaque (default) · values outside are clamped to 0 · 255
 //   dis.setObjColor("id", color); change the color (same as obj.id.Color = color;)

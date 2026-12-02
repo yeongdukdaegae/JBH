@@ -1,0 +1,33 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Magellan call mag;
+// 다각형 텍스쳐 (0.9.2): 꼭짓점 4개 = 그 모양으로 찌그러짐 (볼록 = 원근 · 오목 = 쌍선형) · 3개 = 그 모양으로 자름
+//   1번째 꼭짓점 = 이미지 왼쪽 위 · 2번째 = 오른쪽 위 · 3번째 = 오른쪽 아래 · 4번째 = 왼쪽 아래
+run{
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    mag.importFile("grid.png") save as ("grid");   // CI: tests/fixtures/plgtex-grid.png 을 grid.png 로
+    dis.setObject([-480, 150], "rect", [200, 200], "#ffffff");
+    mag.setObjTexture("rect", "grid", [0, 0], [128, 128]);
+    dis.setObjPlg([-230, 230], [-70, 230], [-20, 60], [-280, 60], "trap", "#ffffff");
+    mag.setObjTexture("trap", "grid", [0, 0], [128, 128]);
+    dis.setObjPlg([40, 250], [260, 200], [230, 70], [60, 40], "skew", "#ffffff");
+    mag.setObjTexture("skew", "grid", [0, 0], [128, 128]);
+    dis.setObjPlg([330, 250], [560, 250], [420, 160], [330, 50], "dent", "#ffffff");
+    mag.setObjTexture("dent", "grid", [0, 0], [128, 128]);
+    dis.setObjPlg([-560, -60], [-380, -60], [-470, -250], "tri", "#ffffff");
+    mag.setObjTexture("tri", "grid", [0, 0], [128, 128]);
+    mag.setasTexture("grid", [128, 0], [0, 128]) save as ("flip");
+    dis.setObjPlg([-300, -60], [-100, -80], [-120, -250], [-280, -230], "flipq", "#ffffff");
+    mag.wearTexture("flipq", "flip");
+    dis.setObjPlg([0, -60], [200, -60], [200, -250], [0, -250], "tint", "#ff8080");
+    mag.setObjTexture("tint", "grid", [0, 0], [128, 128]);
+    dis.setObjColor("tint", "#ff8080");
+    dis.setObjPlg([300, -100], [500, -100], [500, -250], [300, -250], "spin", "#ffffff");
+    mag.setObjTexture("spin", "grid", [0, 0], [128, 128]);
+    dis.rotateObj("spin", 30, 0);
+    dis.waitF(2);
+    dis.setObjPlg([0, -60], [220, -40], [200, -250], [0, -250], "tint", "#ff8080");
+    print("plgtex ok tint=" + obj.tint.Color);
+}

@@ -533,6 +533,22 @@ jobs:
           $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
           $ro = cmd /c "dist\bin\jdh.exe run ResolGame < NUL 2>&1"; $ro
           foreach ($e in @('resol short=360', 'resol back=1')) { if ($ro -notcontains $e) { Write-Host "✖ 없음 (해상도): $e"; $bad++ } }
+          # 다각형 텍스쳐 (0.9.2): 꼭짓점 4개 = 그 모양으로 찌그러짐 · 3개 = 그 모양으로 자름 — EXE 화면을 떠서 픽셀로 (가운데 = 화면 가운데 · 1 단위 = 짧은 쪽 / 720)
+          dist\bin\jdh.exe new project PlgTex > $null; Copy-Item tests\fixtures\plgtex-main.jb PlgTex\main.jb -Force; Copy-Item tests\fixtures\plgtex-grid.png PlgTex\grid.png -Force
+          dist\bin\jdh.exe build exe PlgTex -o PlgTex.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ 다각형 텍스쳐 EXE 를 만들지 못했습니다'; $bad++ }
+          $p = Start-Process .\PlgTex.exe -ArgumentList '--shot', 'plgtex.png', '--shot-at', '3000' -RedirectStandardOutput plgtex-out.txt -RedirectStandardError plgtex-err.txt -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill() }
+          $po = Get-Content plgtex-out.txt -Encoding utf8; $po; Get-Content plgtex-err.txt -Encoding utf8
+          if ($po -notcontains 'plgtex ok tint=#ff8080') { Write-Host '✖ 없음 (다각형 텍스쳐): plgtex ok tint=#ff8080'; $bad++ }
+          if (Test-Path plgtex.png) {
+            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\plgtex.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
+            function PX($x, $y) { $bm.GetPixel([int]($bm.Width / 2 + $x * $u), [int]($bm.Height / 2 - $y * $u)) }
+            $a = PX -150 145; $b = PX -470 -140; $c = PX -545 -230; $d = PX -480 150
+            "trap=$a tri=$b triOut=$c rect=$d"
+            foreach ($q in @(@('사다리꼴 (꼭짓점 4개)', $a), @('삼각형 안 (꼭짓점 3개)', $b))) { $k = $q[1]; if (($k.R -gt 245 -and $k.G -gt 245 -and $k.B -gt 245) -or ($k.R + $k.G + $k.B -lt 30)) { Write-Host "✖ 다각형 텍스쳐가 입혀지지 않았습니다: $($q[0]) = $k"; $bad++ } }
+            if ($c.R + $c.G + $c.B -gt 30) { Write-Host "✖ 삼각형 밖까지 그렸습니다 (자르기): $c"; $bad++ }
+            $bm.Dispose()
+          } else { Write-Host '✖ 다각형 텍스쳐 화면을 저장하지 못했습니다 (plgtex.png)'; $bad++ }
           # 객체지향 (.jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends · dis.cloneObj) — 웹 시험과 같은 main.jb · 같은 줄
           dist\bin\jdh.exe new project OopGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\oop-main.jb OopGame\main.jb -Force; foreach ($n in @('oop-hero.jb', 'oop-enemy.jb', 'oop-slime.jb', 'oop-boss.jb')) { Copy-Item "tests\fixtures\$n" "OopGame\$n" -Force }

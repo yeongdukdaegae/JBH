@@ -37,7 +37,7 @@
 //                                · dis.setObjPlg([0, 0], [100, 0], [50, 80], "tri", "#ffffff");   ← 3 個頂點
 //                                · 位置 = 包圍頂點的矩形的中心 · Scale = 該矩形的大小 (改變後形狀按該比例拉伸)
 //                                · 移動 · 旋轉 · 不透明度 · 圖層 · 父 · 子 · UI 與其他物件相同
-//                                · 滑鼠判定 (isMouseTouched · 按鈕) 按多邊形的形狀 · 碰撞體另算 (矩形) · 不能貼紋理
+//                                · 滑鼠判定 (isMouseTouched · 按鈕) 按多邊形的形狀 · 碰撞體另算 (矩形) · 可貼紋理 (mag.setObjTexture · wearTexture — 見 Magellan 說明)
 //   dis.setObjAlpha("id", 0 ~ 255);
 //                                不透明度 — 0 = 不可見 · 255 = 不透明 (預設) · 超出範圍則按 0 · 255 處理
 //   dis.setObjColor("id", 顏色);  改變顏色 (與 obj.id.Color = 顏色; 相同)

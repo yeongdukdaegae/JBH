@@ -3,6 +3,9 @@
 · PortBreaker — 路由器端口转发 (UPnP): jdh port (诊断 · open · close · list · firewall · router) · ☰ 「开放端口 (PortBreaker)」 窗口
 · 诊断: 比较本机 · 路由器 · 外部地址 · 公网地址 (公共 STUN)，若是运营商 NAT · 双重路由器则提示「转发也无法进入」 · 添加 Windows 防火墙规则 (管理员权限)
 · 服务器自动开放 — serverSettings.json 中有 "upnp": true 时启动即开放路由器端口，结束时关闭 (JawBreaker · Node.js · Python 服务器)
+· 多边形纹理 — 4 个顶点时图片按该形状变形贴上 (凸 = 透视 · 凹 = 均匀弯曲) · 3 个顶点时切成该形状 (临时) · mag.setObjTexture · wearTexture · 动画均可
+修复
+· 旋转的矩形 · 圆形贴纹理后颜色效果 (setObjColor) · 透明度丢失的问题 (EXE) · 旋转文字的透明度也一并修复
 
 0.9.1a
 新增

@@ -3,6 +3,9 @@
 · PortBreaker — ルーターのポート開放 (UPnP): jdh port (診断 · open · close · list · firewall · router) · ☰ 「ポート開放 (PortBreaker)」 ウィンドウ
 · 診断: この PC · ルーター · 外側のアドレス · 公開アドレス (公開 STUN) を比べ、キャリア NAT · 二重ルーターなら「開放しても入れない」と知らせる · Windows ファイアウォール規則の追加 (管理者権限)
 · サーバーで自動 — serverSettings.json に "upnp": true があれば起動時にルーターのポートを開き、終了時に閉じる (JawBreaker · Node.js · Python サーバー)
+· 多角形のテクスチャ — 頂点 4 つは画像をその形にゆがめて貼る (凸 = 遠近 · 凹 = 均等に曲げる) · 3 つはその形に切り取る (暫定) · mag.setObjTexture · wearTexture · アニメーションすべて
+修正
+· 回転した四角形 · 円に貼ったテクスチャで色効果 (setObjColor) · 透明度が消えていたのを修正 (EXE) · 回転した文字の透明度も
 
 0.9.1a
 追加
