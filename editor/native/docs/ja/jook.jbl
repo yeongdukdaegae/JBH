@@ -1,0 +1,63 @@
+// jook — obJector の 3D 衝突 (読み取り専用リファレンス · 0.9.2)
+// colliders の 3D 版です (colliders は DisPlayer 専用)。同じファイルに Use obJector が必要です。
+// ニュートン力学: 質量 · 速度 · 力積 · 弾性衝突 · 重力。obJector と同じく Y が上 · 単位は 3D 単位 (速度 = 単位/秒)。
+//
+// ── 使い方 ─────────────────────────────
+//   Use obJector call oje;
+//   Use jook call jook;
+//
+// ── 体 (衝突の形) ──────────────────────
+//   jook.setBox([x, y, z], [幅, 高さ, 奥行き], "id", 反発係数, 重力);
+//                                    箱 (軸に沿う · jook.enableColRot(true) ならモデルの回転に従う) · [x, y, z] = 箱の中心
+//                                    · id が 3D モデル (面 id ならそのモデル) ならそこに付き、今の間隔でモデルと一緒に動く
+//                                    · なければ見えない箱 (壁 · 床) を作る — 動かない (質量無限)
+//                                    · 反発係数 0 ~ 1 (0 = 跳ねない · 1 = そのまま跳ねる) · 2 つのうち大きい値 · 重力 true = 下 (-Y) へ加速
+//   jook.setBall([x, y, z], 半径, "id", 反発係数, 重力);
+//                                    球 — ほかは setBox と同じ
+//   jook.setTrigger([x, y, z], [幅, 高さ, 奥行き], "id", hold);
+//                                    ぶつからない判定箱 — ほかの体が重なると obj.id.IsTrigged = 1 · obj.id.TriggedId = その id
+//                                    · hold false = 重なっている間だけ 1 · true = obj.id.IsTrigged = 0; で解くまで 1
+//
+// ── 動き ───────────────────────────────
+//   jook.setVelocity("id", [x, y, z]); 速度 · jook.setVelocityX / Y / Z("id", 値) は 1 軸だけ
+//   jook.push("id", [x, y, z]);       力積 (質量 × 速度) — 速度が 力積 / 質量 だけ変わる (重いと動きにくい)
+//   jook.setMass("id", 質量);         質量 (最初 = 体積 · 箱 幅 × 高さ × 奥行き · 球 4/3 π r³)
+//   jook.setFriction("id", 摩擦係数);  摩擦 (最初 0.5 · 0 = 氷のように滑る) · 2 つの値は幾何平均 √(a × b)
+//   jook.setAnchor("id", true);       固定 — 動かず質量無限 (壁のように) · false = 解除
+//   jook.setGravity(倍率);            重力倍率 — 1 = 9.8 単位/秒² (最初) · 0 = 無重力 · 負 = 上へ
+//   jook.setBoxVisible(true);         体の枠を表示 (緑 · トリガーは黄)
+//
+// ── マテリアル · 重心 (回転物理) ──
+//   jook.enableColRot(true);         回転物理をオン (すべての体 · 最初 false = 回らない) · 値 jook.isColRotEnabled (bit)
+//                                    · オンなら箱がモデルの回転に従い、当たると回り、重心が支えの外なら倒れる
+//   jook.setMaterial("マテリアル", 摩擦, 密度, 反発係数);   colliders と同じ表 (同じ名前なら置き換え)
+//   jook.obj.id.setObjMaterialAs("マテリアル");
+//                                    摩擦 · 密度 · 反発係数 (= 弾性係数) を写す · 質量 = 密度 × 体積 · id が変数なら jook.setObjMaterialAs(id, "マテリアル");
+//   jook.setCenter("id", [x, y, z]); 重心 (体の中心から · モデルを回す前の座標 · 最初 [0, 0, 0] = 中心)
+//   jook.setSpin("id", [x, y, z]);   角速度 (度/秒 · 世界の軸) · [0, 0, 0] = 止める
+//   jook.obj.id.angle.X · Y · Z      回転角 (度 · 最初 0 · 読み書き — jook.obj.c1.angle.Y = 45; · Z → X → Y の順 · 帰属したファイルでは jook.obj.angle.X)
+//   · 回転する体どうし: 箱 = 面を切り取って接点を求める (辺どうしだけの接触は近似) · 球 = 最も近い点 · 1 ステップの接点をまとめて何度も解くので積んだ箱も立つ
+//
+// ── 値 ─────────────────────────────────
+//   obj.id.Xvel · obj.id.Yvel · obj.id.Zvel   速度 (読み · 書き)
+//   obj.id.isCollided                 bit — 前のフレームでほかの体に触れたら 1
+//   obj.id.collidedObj                最後に触れた体の id
+//   obj.id.IsTrigged · obj.id.TriggedId     トリガー
+//
+// ── 衝突 ───────────────────────────────
+//   · 重なると質量の逆数の比で押し離し、近づく速度に力積 (1 + 反発係数) を与える — 運動量は保存
+//   · 同じ質量 · 反発 1 なら速度を交換 · とても遅い接触 (置かれている) は跳ねない
+//   · 摩擦 (クーロン): 接した面に沿って滑る速度を減らす (摩擦係数 × 押す力まで) · jook.enableColRot(true) なら回ります · 画面フレームごとに 1/240 秒単位で計算 (速い体が薄い壁を抜けないように)
+//
+// ── 例 ─────────────────────────────────
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       jook.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0, false);
+//       oje.setSphere([0, 5, 0], [1, 1, 1], "ball", "#b69cff");
+//       jook.setBall([0, 5, 0], 0.5, "ball", 0.6, true);
+//       loop{
+//           if [jaw.isKeyInput("space") && obj.ball.isCollided]{ jook.push("ball", [0, 3, 0]); }
+//           oje.waitF(1);
+//       }
+//   }

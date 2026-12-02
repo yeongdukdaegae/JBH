@@ -32,7 +32,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define MAG_ID "Magellan"
 #define SND_ID "soundMaster"
 #define CAM_ID "SeongBin"
-#define BOX_ID "boxes"      /* obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) */
+#define BOX_ID "jook"      /* obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) */
 #define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (0.9.2 · SeongBin 대신 · 같은 이름 + 3D) */
 #define OJE_ID "obJector"   /* 3D (0.9.2 · DisPlayer 의 형제 · 둘은 같이 못 씀 · 2D 는 UI 로만) */
 #define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
@@ -69,7 +69,7 @@ static const Spec YUN_FUNCS[] = {{"setUpCam",0},{"setCam",1,{S_}},{"setMainCamas
     {"cam.rotateCam",2,{S_,M13}},{"cam.lookAt",2,{S_,A_}},{"cam.setFov",2,{S_,F_}},{"cam.orbit",4,{S_,F_,F_,F_}},{NULL}};
 static const Spec BOX_FUNCS[] = {{"setVelocity",2,{S_,M13}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setVelocityZ",2,{S_,F_}},{"setAnchor",2,{S_,B_}},
     {"setBox",5,{M13,M13,S_,F_,B_}},{"setBall",5,{M13,F_,S_,F_,B_}},{"setTrigger",4,{M13,M13,S_,B_}},{"setGravity",1,{F_}},{"setMass",2,{S_,F_}},{"setFriction",2,{S_,F_}},{"push",2,{S_,M13}},{"setBoxVisible",1,{B_}},
-    {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M13}},{"setSpin",2,{S_,M13}},{NULL}};
+    {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M13}},{"setSpin",2,{S_,M13}},{"enableColRot",1,{B_}},{NULL}};
 static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setAnchor",2,{S_,B_}},
     {"setCollider",5,{M12,M12,S_,F_,B_}},{"setColider",5,{M12,M12,S_,F_,B_}},
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
@@ -388,7 +388,8 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (e->colLib) {
             const char *al = mod_use(M, e->colLib); if (!al) aliasErr(e->colLib, e);
             if (e->key == K_ANIFR) { if (strcmp(al, MAG_ID)) E(e, "'%s.obj.….%s' 는 Magellan 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al); }
-            else if (strcmp(al, COL_ID)) E(e, "'%s.obj.….%s' 는 colliders 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al);
+            else if (e->key >= K_ROTX) { if (strcmp(al, BOX_ID)) E(e, "'%s.obj.….%s' 는 jook 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al); }
+            else if (strcmp(al, COL_ID) && strcmp(al, BOX_ID)) E(e, "'%s.obj.….%s' 는 colliders · jook 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al);
         }
         if (!e->id && !M->bound) E(e, "obj.%s 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 obj.id.%s)", e->prop, e->prop);
         if (STR_KEY(e->key)) return e->ty = TY_STRING;
@@ -450,6 +451,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         if (!strcmp(al, COL_ID)) E(e, "colliders 라이브러리에는 변수가 없습니다 (명령어는 %s.%s(...) 로 호출)", e->lib, e->name);
         if (!strcmp(al, MAG_ID)) E(e, "Magellan 라이브러리에는 변수가 없습니다 (명령어는 %s.%s(...) 로 호출)", e->lib, e->name);
+        if (!strcmp(al, BOX_ID) && !strcmp(e->name, "isColRotEnabled")) { e->target = M_JAW; e->key = 12; return e->ty = TY_BIT; }   /* jook 회전 물리가 켜졌는지 */
         if (!strcmp(al, SND_ID) || !strcmp(al, CAM_ID) || !strcmp(al, YUN_ID) || !strcmp(al, BOX_ID)) E(e, "라이브러리 '%s' (부모 포함) 에 변수 '%s' 이(가) 없습니다", al, e->name);
         if (!strcmp(al, CAN_ID)) {
             needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
@@ -752,10 +754,10 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             }
             SETSPEC(sp, M_YUN);
         } else if (!strcmp(al, BOX_ID)) {
-            if (!mod_uses_lib(M, OJE_ID)) E(c, "boxes 는 obJector 의 3D 충돌이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
+            if (!mod_uses_lib(M, OJE_ID)) E(c, "jook 은 obJector 의 3D 충돌이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);
             sp = spec(BOX_FUNCS, key);
-            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "boxes 에 '%s%s' 명령어가 없습니다 (사용 가능: %s · 값: obj.id.Xvel · Yvel · Zvel · isCollided · collidedObj · IsTrigged · TriggedId)", c->canObj ? "obj." : "", c->name, specList(BOX_FUNCS, pre, 1)); }
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "jook 에 '%s%s' 명령어가 없습니다 (사용 가능: %s · 값: obj.id.Xvel · Yvel · Zvel · isCollided · collidedObj · IsTrigged · TriggedId)", c->canObj ? "obj." : "", c->name, specList(BOX_FUNCS, pre, 1)); }
             if (c->canObj && !c->objId) {
                 if (!M->bound) E(c, "%s.obj.%s(…) 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.%s(…))", c->lib, c->name, c->lib, c->name);
                 Node *s0 = node_new(N_STR, c->line, c->file); s0->str = jb_strdup("");
@@ -1195,8 +1197,8 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         ex(tg, sc, ns);
         int t = ex(s->expr, sc, ns);
         char on[160]; if (tg->id) snprintf(on, sizeof on, "obj.%s.%s", tg->id, tg->prop); else snprintf(on, sizeof on, "obj.%s", tg->prop);
-        if (tg->key == K_TRIGID || tg->key == K_ISCOL || tg->key == K_COLID || tg->key >= K_ANGLE) E(s, "%s 은(는) 읽기 전용입니다", on);
-        if (tg->key == K_ZPOS || tg->key == K_ZSCALE || tg->key == K_ZVEL) { if (!fit(s->expr, t, TY_FLOAT)) E(s->expr, "%s 에는 수를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); return; }
+        if (tg->key == K_TRIGID || tg->key == K_ISCOL || tg->key == K_COLID || tg->key == K_ANGLE) E(s, "%s 은(는) 읽기 전용입니다", on);
+        if (tg->key == K_ZPOS || tg->key == K_ZSCALE || tg->key == K_ZVEL || tg->key >= K_ROTX) { if (!fit(s->expr, t, TY_FLOAT)) E(s->expr, "%s 에는 수를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); return; }
         if (tg->key == K_ISTRIG) { if (!fit(s->expr, t, TY_BIT)) E(s->expr, "%s 에는 bit(0 · 1)를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); }
         else if (tg->key == K_COLOR) colorCheck(s->expr, t, on);
         else if (tg->key == K_TEXT) { if (!fit(s->expr, t, TY_STRING)) E(s->expr, "%s 에는 문자열이 필요합니다 (숫자는 \"\" + 값 으로)", on); }

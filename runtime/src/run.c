@@ -567,6 +567,7 @@ Value ev(Node *e, Env *env) {
         if (e->target == M_JAW && e->key >= 100) return rt_debug_value(jb_in(e->lib), e->key - 100);
         if (e->target == M_JAW && e->key == 10) return v_strown(ti_text());   /* jaw.inputText */
         if (e->target == M_JAW && e->key == 11) return v_num(ti_done());     /* jaw.inputDone */
+        if (e->target == M_JAW && e->key == 12) { extern int gfx_jook_rot(void); return v_num(gfx_jook_rot()); }   /* jook.isColRotEnabled */
         if (e->target == M_JAW) return v_num(jaw_now(e->key));
         if (e->info && e->info->kind == VK_PUBLIC) return v_copy(env_get(PUB, e->name)->v);
         { Env *le = lib_env(e->info->mod); Slot *s = le ? env_own(le, e->name) : NULL; if (!s) RT(e, "라이브러리 변수 '%s' 이(가) 아직 없습니다", e->name); return v_copy(s->v); }

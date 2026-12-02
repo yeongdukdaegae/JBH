@@ -47,7 +47,7 @@ static int strieq(const char *a, const char *b) { for (; *a && *b; a++, b++) if 
 int obj_prop_key(const char *p) {
     static const struct { const char *n; int k; } T_[] = {
         {"position",K_POS},{"pos",K_POS},{"coord",K_POS},{"scale",K_SCALE},{"color",K_COLOR},{"text",K_TEXT},{"velocity",K_VEL},{"vel",K_VEL},
-        {"istrigged",K_ISTRIG},{"istriggered",K_ISTRIG},{"triggedid",K_TRIGID},{"triggeredid",K_TRIGID},{"iscollided",K_ISCOL},{"collidedobj",K_COLID},{"zpos",K_ZPOS},{"zvel",K_ZVEL},{"zscale",K_ZSCALE},{"angle",K_ANGLE},{"xrot",K_ROTX},{"yrot",K_ROTY},{"zrot",K_ROTZ},{NULL,0}};
+        {"istrigged",K_ISTRIG},{"istriggered",K_ISTRIG},{"triggedid",K_TRIGID},{"triggeredid",K_TRIGID},{"iscollided",K_ISCOL},{"collidedobj",K_COLID},{"zpos",K_ZPOS},{"zvel",K_ZVEL},{"zscale",K_ZSCALE},{"angle",K_ANGLE},{NULL,0}};
     for (int i = 0; T_[i].n; i++) if (strieq(T_[i].n, p)) return T_[i].k;
     return 0;
 }
@@ -247,6 +247,12 @@ static Node *primary(void) {
                     else { nl_push(&c->args, idn); for (int q = 0; q < as.n; q++) nl_push(&c->args, as.v[q]); }
                     return c;
                 }
+                {   /* jook.obj.id.angle.X · Y · Z (3D 모델 회전 · 도) · 귀속된 파일에서는 jook.obj.angle.X */
+                    int ax = -1; const char *aid = id;
+                    if (id && strieq(prop, "angle") && isOp(".")) { S->p++; const char *w = ident("X · Y · Z")->v; ax = strieq(w, "x") ? 0 : strieq(w, "y") ? 1 : strieq(w, "z") ? 2 : -2; if (ax == -2) EL(a->line, "'%s.obj.%s.angle.' 다음에는 X · Y · Z 를 씁니다 (받은 이름: %s)", t->v, id, w); }
+                    else if (id && !strcmp(id, "angle") && (strieq(prop, "x") || strieq(prop, "y") || strieq(prop, "z"))) { ax = strieq(prop, "x") ? 0 : strieq(prop, "y") ? 1 : 2; aid = NULL; }
+                    if (ax >= 0) { Node *x = N(N_OBJPROP, t->line); x->id = aid; x->prop = ax == 0 ? "angle.X" : ax == 1 ? "angle.Y" : "angle.Z"; x->key = K_ROTX + ax; x->colLib = t->v; return x; }
+                }
                 if (strieq(prop, "iscollided") || strieq(prop, "collidedobj")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = prop; x->key = strieq(prop, "iscollided") ? K_ISCOL : K_COLID; x->colLib = t->v; return x; }
                 if (strieq(prop, "animeframe")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = prop; x->key = K_ANIFR; x->colLib = t->v; return x; }
                 if (strieq(prop, "isbuttonpushed") || strieq(prop, "isbuttonrelease") || strieq(prop, "isbuttonreleased")) {
@@ -437,6 +443,7 @@ static Node *stmt(void) {
         }
         if (nx->t == T_OP && (!strcmp(nx->v, "(") || !strcmp(nx->v, "."))) {
             Node *c = primary();
+            if (c->k == N_OBJPROP && c->key >= K_ROTX && isOp("=")) { S->p++; Node *e = expr(); semi(); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X = 각도; */
             if (c->k != N_CALL) EL(t->line, "값만 단독으로 쓸 수 없습니다 — 명령어 호출이어야 합니다 (예: jaw.log(\"hi\");)");
             if (!strcmp(c->name, "setParent") && isOp("(")) {
                 S->p++; Node *ch = expr(); opx(")");

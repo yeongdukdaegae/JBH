@@ -306,23 +306,25 @@ YunMint	setUpCam	func	()	setUpCam();$0	YunMint · turn 3D cameras on
 YunMint	setCam	func	("name")	setCam("$0");	YunMint · make a 3D camera
 YunMint	setMainCamas	func	("name")	setMainCamas("$0");	YunMint · main camera
 YunMint	cam	keyword	camera	cam.	yun.cam.name.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
-boxes	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	boxes · 3D box body (attach · else a wall)
-boxes	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	boxes · ball body
-boxes	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	boxes · trigger (no collision)
-boxes	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	boxes · velocity
-boxes	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	boxes · x velocity
-boxes	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	boxes · y velocity
-boxes	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	boxes · z velocity
-boxes	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	boxes · impulse (velocity += impulse / mass)
-boxes	setMass	func	("id", m)	setMass("$0", 1);	boxes · mass
-boxes	setFriction	func	("id", f)	setFriction("$0", 0.5);	boxes · friction (0.5 · 0 = slippery)
-boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · anchor
-boxes	setGravity	func	(f)	setGravity($0);	boxes · gravity scale
-boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · show body outlines
-boxes	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	boxes · material (friction · density · restitution)
-boxes	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	boxes · apply a material (this form when id is a variable)
-boxes	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	boxes · center of mass (turns on rotation physics)
-boxes	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	boxes · angular velocity (deg/s)
+jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D box body (attach · else a wall)
+jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · ball body
+jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · trigger (no collision)
+jook	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	jook · velocity
+jook	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	jook · x velocity
+jook	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	jook · y velocity
+jook	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	jook · z velocity
+jook	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	jook · impulse (velocity += impulse / mass)
+jook	setMass	func	("id", m)	setMass("$0", 1);	jook · mass
+jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · friction (0.5 · 0 = slippery)
+jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · anchor
+jook	setGravity	func	(f)	setGravity($0);	jook · gravity scale
+jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · show body outlines
+jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · material (friction · density · restitution)
+jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · apply a material (this form when id is a variable)
+jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · center of mass
+jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · rotation physics on/off (all bodies · off by default)
+jook	isColRotEnabled	var	bit	isColRotEnabled	jook · whether rotation physics is on (bit)
+jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · angular velocity (deg/s)
 @stmt	if	snippet		if [$0]{\n    \n}	condition
 @stmt	else	snippet		else{\n    $0\n}	otherwise
 @stmt	else if	snippet		else if [$0]{\n    \n}	another condition
@@ -341,4 +343,4 @@ boxes	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	boxes · angular 
 @lib	soundMaster	lib			
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
-@lib	boxes	lib			
+@lib	jook	lib			

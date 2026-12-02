@@ -306,23 +306,25 @@ YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 3D 카메라 기능 켜기
 YunMint	setCam	func	("이름")	setCam("$0");	YunMint · 3D 카메라 만들기
 YunMint	setMainCamas	func	("이름")	setMainCamas("$0");	YunMint · 메인 카메라
 YunMint	cam	keyword	카메라	cam.	yun.cam.이름.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
-boxes	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	boxes · 3D 상자 몸 (붙이기 · 없으면 벽)
-boxes	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	boxes · 공 몸
-boxes	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	boxes · 트리거 (부딪히지 않음)
-boxes	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	boxes · 속도
-boxes	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	boxes · 가로 속도
-boxes	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	boxes · 세로 속도
-boxes	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	boxes · 깊이 속도
-boxes	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	boxes · 충격량 (속도 += 충격량 / 질량)
-boxes	setMass	func	("id", m)	setMass("$0", 1);	boxes · 질량
-boxes	setFriction	func	("id", f)	setFriction("$0", 0.5);	boxes · 마찰 (0.5 · 0 = 미끄러움)
-boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · 묶어두기
-boxes	setGravity	func	(f)	setGravity($0);	boxes · 중력 배율
-boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · 몸 테두리 보이기
-boxes	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	boxes · 머티리얼 (마찰 · 밀도 · 반발계수)
-boxes	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	boxes · 머티리얼 입히기 (id 가 변수면 이 꼴)
-boxes	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	boxes · 무게 중심 (정하면 회전 물리가 켜짐)
-boxes	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	boxes · 각속도 (도/초)
+jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 상자 몸 (붙이기 · 없으면 벽)
+jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 공 몸
+jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 트리거 (부딪히지 않음)
+jook	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	jook · 속도
+jook	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	jook · 가로 속도
+jook	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	jook · 세로 속도
+jook	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	jook · 깊이 속도
+jook	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	jook · 충격량 (속도 += 충격량 / 질량)
+jook	setMass	func	("id", m)	setMass("$0", 1);	jook · 질량
+jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · 마찰 (0.5 · 0 = 미끄러움)
+jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · 묶어두기
+jook	setGravity	func	(f)	setGravity($0);	jook · 중력 배율
+jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 몸 테두리 보이기
+jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · 머티리얼 (마찰 · 밀도 · 반발계수)
+jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · 머티리얼 입히기 (id 가 변수면 이 꼴)
+jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · 무게 중심
+jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 회전 물리 켜기 · 끄기 (모든 몸 · 처음 끔)
+jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 회전 물리가 켜졌는지 (bit)
+jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 각속도 (도/초)
 @stmt	if	snippet		if [$0]{\n    \n}	조건문
 @stmt	else	snippet		else{\n    $0\n}	그 밖의 경우
 @stmt	else if	snippet		else if [$0]{\n    \n}	다른 조건
@@ -341,4 +343,4 @@ boxes	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	boxes · 각속�
 @lib	soundMaster	lib			
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
-@lib	boxes	lib			
+@lib	jook	lib			

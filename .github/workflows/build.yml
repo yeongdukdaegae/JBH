@@ -593,20 +593,20 @@ jobs:
             if ($g.R + $g.G + $g.B -gt 40) { Write-Host "✖ setRenderDistance(15) 밖의 상자를 그렸습니다: $g"; $bad++ }
             $bm.Dispose()
           } else { Write-Host '✖ 그리기 범위 화면을 저장하지 못했습니다 (rm.png)'; $bad++ }
-          # boxes (obJector 의 3D 충돌 · 뉴턴 역학): 공이 바닥에 섬 · 같은 질량 탄성 충돌 = 속도 주고받음 · 트리거 · push (충격량 / 질량)
-          dist\bin\jdh.exe new project BoxGame > $null; Copy-Item tests\fixtures\boxes-main.jb BoxGame\main.jb -Force
-          dist\bin\jdh.exe build exe BoxGame -o BoxGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ boxes EXE 를 만들지 못했습니다'; $bad++ }
+          # jook (obJector 의 3D 충돌 · 뉴턴 역학): 공이 바닥에 섬 · 같은 질량 탄성 충돌 = 속도 주고받음 · 트리거 · push (충격량 / 질량)
+          dist\bin\jdh.exe new project BoxGame > $null; Copy-Item tests\fixtures\jook-main.jb BoxGame\main.jb -Force
+          dist\bin\jdh.exe build exe BoxGame -o BoxGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ jook EXE 를 만들지 못했습니다'; $bad++ }
           $p = Start-Process .\BoxGame.exe -ArgumentList '--shot', 'box.png', '--shot-at', '9000' -RedirectStandardOutput box-out.txt -RedirectStandardError box-err.txt -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill() }
           $bo = Get-Content box-out.txt -Encoding utf8; $bo; Get-Content box-err.txt -Encoding utf8
-          foreach ($e in @('boxes ball y=0.5 vy=0 hit=ground', 'boxes a vx=0 b vx=4', 'boxes gate=1 by=b', 'boxes friction slide vx=0 ice vx=5', 'boxes heavy vx=1 vz=0')) { if ($bo -notcontains $e) { Write-Host "✖ 없음 (boxes): $e"; $bad++ } }
-          # 머티리얼 · 무게 중심 (회전 물리): boxes (3D) · colliders (2D) — 로컬 리눅스 빌드와 같은 줄
-          dist\bin\jdh.exe new project BoxRot > $null; Copy-Item tests\fixtures\boxrot-main.jb BoxRot\main.jb -Force
-          dist\bin\jdh.exe build exe BoxRot -o BoxRot.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ boxrot EXE 를 만들지 못했습니다'; $bad++ }
-          $p = Start-Process .\BoxRot.exe -ArgumentList '--shot', 'boxrot.png', '--shot-at', '9000' -RedirectStandardOutput boxrot-out.txt -RedirectStandardError boxrot-err.txt -PassThru
+          foreach ($e in @('jook ball y=0.5 vy=0 hit=ground', 'jook a vx=0 b vx=4', 'jook gate=1 by=b', 'jook friction slide vx=0 ice vx=5', 'jook heavy vx=1 vz=0')) { if ($bo -notcontains $e) { Write-Host "✖ 없음 (jook): $e"; $bad++ } }
+          # 머티리얼 · 무게 중심 (회전 물리): jook (3D) · colliders (2D) — 로컬 리눅스 빌드와 같은 줄
+          dist\bin\jdh.exe new project JookRot > $null; Copy-Item tests\fixtures\jookrot-main.jb JookRot\main.jb -Force
+          dist\bin\jdh.exe build exe JookRot -o JookRot.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ jookrot EXE 를 만들지 못했습니다'; $bad++ }
+          $p = Start-Process .\JookRot.exe -ArgumentList '--shot', 'jookrot.png', '--shot-at', '9000' -RedirectStandardOutput jookrot-out.txt -RedirectStandardError jookrot-err.txt -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill() }
-          $bro = Get-Content boxrot-out.txt -Encoding utf8; $bro; Get-Content boxrot-err.txt -Encoding utf8
-          foreach ($e in @('boxrot h vx=2.4 l vx=6.4', 'boxrot tip fell=1 stay upright=1', 'boxrot fall flat=1 y=0.5')) { if ($bro -notcontains $e) { Write-Host "✖ 없음 (boxes 회전): $e"; $bad++ } }
+          $bro = Get-Content jookrot-out.txt -Encoding utf8; $bro; Get-Content jookrot-err.txt -Encoding utf8
+          foreach ($e in @('jookrot rot before=0', 'jookrot rot=1 angle0=0', 'jookrot h vx=2.4 l vx=6.4', 'jookrot tip fell=1 stay upright=1', 'jookrot fall flat=1 y=0.5')) { if ($bro -notcontains $e) { Write-Host "✖ 없음 (jook 회전): $e"; $bad++ } }
           dist\bin\jdh.exe new project ColMat > $null; Copy-Item tests\fixtures\colmat-main.jb ColMat\main.jb -Force
           dist\bin\jdh.exe build exe ColMat -o ColMat.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ colmat EXE 를 만들지 못했습니다'; $bad++ }
           $p = Start-Process .\ColMat.exe -ArgumentList '--shot', 'colmat.png', '--shot-at', '9000' -RedirectStandardOutput colmat-out.txt -RedirectStandardError colmat-err.txt -PassThru
@@ -618,7 +618,7 @@ jobs:
           # 예제 examples/octahedron (orbit3d.jbl · 정팔면체를 끌어 돌림): 검사
           $oc = cmd /c "dist\bin\jdh.exe check examples\octahedron 2>&1"; $oc; if ($LASTEXITCODE) { Write-Host '✖ examples/octahedron 검사 실패'; $bad++ }
           $ym = cmd /c "dist\bin\jdh.exe check examples\yunmint 2>&1"; $ym; if ($LASTEXITCODE) { Write-Host '✖ examples/yunmint 검사 실패'; $bad++ }
-          $bxe = cmd /c "dist\bin\jdh.exe check examples\boxes 2>&1"; $bxe; if ($LASTEXITCODE) { Write-Host '✖ examples/boxes 검사 실패'; $bad++ }
+          $bxe = cmd /c "dist\bin\jdh.exe check examples\jook 2>&1"; $bxe; if ($LASTEXITCODE) { Write-Host '✖ examples/jook 검사 실패'; $bad++ }
           # 객체지향 (.jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends · dis.cloneObj) — 웹 시험과 같은 main.jb · 같은 줄
           dist\bin\jdh.exe new project OopGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\oop-main.jb OopGame\main.jb -Force; foreach ($n in @('oop-hero.jb', 'oop-enemy.jb', 'oop-slime.jb', 'oop-boss.jb')) { Copy-Item "tests\fixtures\$n" "OopGame\$n" -Force }

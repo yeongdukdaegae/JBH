@@ -85,8 +85,8 @@ static Obj *obj_new(const char *id, int kind) {
 /* ---------- 상태 ---------- */
 static int objOn, layerOn, offOn, sceneOn, curScene, sceneN, colOn, trigOn, camOn, disOn;
 static double gravScale = 1, renderLim = 0;
-static int boxN; static void boxStep(void);   /* boxes (아래 obJector 부분) */
-/* 머티리얼 (colliders · boxes 같이 씀): setMaterial("id", 마찰, 밀도, 반발계수) → obj.id.setObjMaterialAs("id") 가 그 몸에 값을 옮김 */
+static int boxN; static void boxStep(void);   /* jook (아래 obJector 부분) */
+/* 머티리얼 (colliders · jook 같이 씀): setMaterial("id", 마찰, 밀도, 반발계수) → obj.id.setObjMaterialAs("id") 가 그 몸에 값을 옮김 */
 typedef struct { const char *id; double f, d, e; } PhysMat;
 static PhysMat *PMATS; static int nPMats;
 static void matSet(Node *c, Env *env);
@@ -968,7 +968,7 @@ static Obj *selfObj(Env *env, Node *n) {
 static Obj *objT(Node *tg, Env *env) { return tg->id ? objOf(tg->id, tg) : selfObj(env, tg); }
 static const char *textOf(Obj *o, Node *n) { if (o->kind != OK_TEXT) RT(n, "'%s' 은(는) 글자 오브젝트가 아니라 Text 가 없습니다 (dis.setText 로 만든 오브젝트만)", o->id); return o->text; }
 static Value matv(const double *d) { Value m = v_mat(1, 2); m.u.m->d[0] = d[0]; m.u.m->d[1] = d[1]; return m; }
-static double *propMat(Obj *o, int key) { return key == K_POS ? o->pos : key == K_SCALE ? o->scale : o->kind == OK_M3D && o->m3 ? o->m3->bvel : o->vel; }   /* 3D 모델의 속도 = boxes 몸의 속도 (x · y) */
+static double *propMat(Obj *o, int key) { return key == K_POS ? o->pos : key == K_SCALE ? o->scale : o->kind == OK_M3D && o->m3 ? o->m3->bvel : o->vel; }   /* 3D 모델의 속도 = jook 몸의 속도 (x · y) */
 double *gfx_objmat(Node *e, Env *env, int *r, int *c) {
     Obj *o = objT(e, env); if (o->kind == OK_TEXT) fitText(o);
     *r = 1; *c = 2;
@@ -989,7 +989,7 @@ Value gfx_value(Node *e, Env *env) {
         case K_TRIGID: if (o->kind == OK_M3D && o->m3 && o->m3->btrig) return v_str(o->m3->btrigId ? o->m3->btrigId : ""); return v_str(trigOf(o, e)->trigId ? o->trigId : "");
         case K_ZVEL: return v_num(o->m3 && o->kind == OK_M3D ? o->m3->bvel[2] : 0);
         case K_ANGLE: return v_num(o->angle);   /* 2D 각도 (도 · 반시계 +) */
-        case K_ROTX: case K_ROTY: case K_ROTZ: return v_num(o->m3 && o->kind == OK_M3D ? o->m3->rot[e->key - K_ROTX] : 0);   /* 3D 모델 회전 (도) */
+        case K_ROTX: case K_ROTY: case K_ROTZ: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(o->m3 && o->kind == OK_M3D ? o->m3->rot[e->key - K_ROTX] : 0); }   /* jook.obj.id.angle.X · Y · Z (3D 모델 회전 · 도 · 처음 0) */
         case K_ANIFR: return v_num(o->an ? o->an->k + 1 : -1);
         case K_ISCOL: if (o->kind == OK_M3D && o->m3) return v_num(o->m3->body && o->m3->bcolN == boxN ? 1 : 0); return v_num(o->hasCol && o->colN == physN ? 1 : 0);
         case K_COLID: if (o->kind == OK_M3D && o->m3) return v_str(o->m3->body && o->m3->bcolWith ? o->m3->bcolWith : ""); return v_str(o->hasCol && o->colWith ? o->colWith : "");
@@ -1065,6 +1065,11 @@ int gfx_oassign(Node *s, Env *env) {
     if (tg->key == K_ZPOS || tg->key == K_ZSCALE) {
         if (o->kind != OK_M3D) RT(s, "'%s' 은(는) 3D 모델이 아니라 %s 이(가) 없습니다 (oje.setCube 등으로 만든 것만)", o->id, tg->key == K_ZPOS ? "Zpos" : "Zscale");
         double d = v.k == V_NUM ? v.u.n : 0; v_free(&v); if (tg->key == K_ZPOS) o->m3->z = d; else o->m3->sz = d; redraw(); return S_OK;
+    }
+    if (tg->key >= K_ROTX && tg->key <= K_ROTZ) {   /* jook.obj.id.angle.X = 각도; — 그 축의 회전을 바꿈 (도) */
+        if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, s);
+        if (o->kind != OK_M3D) RT(s, "'%s' 은(는) 3D 모델이 아니라 angle.X · Y · Z 가 없습니다 (oje.setCube 등으로 만든 것만)", o->id);
+        double d = v.k == V_NUM ? v.u.n : 0; v_free(&v); if (!isfinite(d)) RT(s, "각도가 수가 아닙니다"); o->m3->rot[tg->key - K_ROTX] = d; redraw(); return S_OK;
     }
     if (tg->key == K_ZVEL) { if (o->kind != OK_M3D) RT(s, "'%s' 은(는) 3D 모델이 아니라 Zvel 이 없습니다", o->id); o->m3->bvel[2] = v.k == V_NUM ? v.u.n : 0; v_free(&v); return S_OK; }
     if (tg->key == K_ISTRIG && o->kind == OK_M3D && o->m3 && o->m3->btrig) { o->m3->bisTrig = v.u.n != 0; if (!o->m3->bisTrig) o->m3->btrigId = ""; v_free(&v); return S_OK; }
@@ -1435,7 +1440,7 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
     Obj *no = obj_new(id, OK_M3D); no->m3 = jb_calloc(sizeof(M3)); no->m3->model = md;
     no->pos[0] = pos[0]; no->pos[1] = pos[1]; no->m3->z = pos[2]; no->scale[0] = size[0]; no->scale[1] = size[1]; no->m3->sz = size[2];
     strcpy(no->color, color);
-    if (old && old->m3) {   /* 같은 id 로 다시 만들어도 돌림 · boxes 몸은 그대로 */
+    if (old && old->m3) {   /* 같은 id 로 다시 만들어도 돌림 · jook 몸은 그대로 */
         M3 *a = no->m3, *b = old->m3; memcpy(a->rot, b->rot, sizeof a->rot);
         a->body = b->body; a->btrig = b->btrig; a->bhold = b->bhold; a->bisTrig = b->bisTrig; a->bgrav = b->bgrav; a->banch = b->banch; a->bcolN = b->bcolN;
         memcpy(a->bvel, b->bvel, sizeof a->bvel); memcpy(a->boff, b->boff, sizeof a->boff); memcpy(a->bsize, b->bsize, sizeof a->bsize);
@@ -1460,7 +1465,7 @@ static Obj *modelOf(Node *c, Env *env) {
     if (o->kind != OK_M3D) RT(c, "'%s' 은(는) 3D 모델이 아닙니다 (oje.setCube 등으로 만든 것만)", o->id);
     return o;
 }
-/* ---------- boxes — obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) ----------
+/* ---------- jook — obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) ----------
  *   몸 (body) = 3D 모델에 붙은 상자 (축에 맞춘 · 돌림 무시) 또는 공 · 모델이 없으면 보이지 않는 벽 (움직이지 않음)
  *   질량 = 부피 (setMass 로 바꿈) · 묶어둔 몸 · 보이지 않는 몸 = 질량 무한 · 부딪히면 충격량 (탄성계수 = 두 몸 중 큰 값) · 중력 9.8 단위/초² × setGravity */
 static void matSet(Node *c, Env *env) {
@@ -1479,6 +1484,7 @@ static PhysMat *matOf(Node *c, Env *env, int k) {
     RT(c->args.v[k], "머티리얼 '%s' 이(가) 없습니다 (setMaterial(\"%s\", 마찰, 밀도, 반발계수); 로 먼저 만드십시오)", id, id);
     return NULL;
 }
+static int JOOK_ROT; int gfx_jook_rot(void) { return JOOK_ROT; }
 int BOX_VIS; static int boxOn; static double boxGrav = 1, boxLast;
 #define BOX_G 9.8
 /* 돌림 행렬 (render.c 와 같은 차례: 크기 → Z → X → Y) · 세계 = R × 모델 · R[행 * 3 + 열] */
@@ -1557,7 +1563,7 @@ static void bodyResolve(Obj *a, Obj *b, double h) {
         if (tl > 1e-9) { double jt = fmin(tl / s, mu * j); for (int q = 0; q < 3; q++) { double d = t[q] / tl * jt; va[q] += d * ia; vb[q] -= d * ib; } }
     }
 }
-/* ---- 회전 물리 (setCenter 로 켠 몸) ----
+/* ---- 회전 물리 (jook.enableColRot(true) 일 때 모든 몸) ----
  *   관성 = 고른 상자 m(h² + d²)/12 … · 공 2/5 m r² + 무게 중심이 벗어난 만큼 m|c|² (각 축에 똑같이 · 근사) · 세계 관성의 역 = R · diag(1/I) · Rᵀ
  *   접점: 상자 · 상자 = 분리축 15 개로 겹침이 가장 작은 축 (법선) + 서로의 안에 들어간 꼭짓점들 (모서리끼리만 닿으면 두 상자에서 가장 가까운 점의 가운데 하나 — 근사)
  *         공 · 상자 = 상자 좌표에서 가장 가까운 점 · 공 · 공 = 가운데를 잇는 선 */
@@ -1717,6 +1723,12 @@ static void boxStep(void) {
     Obj **B = NULL; int nb = 0, cap = 0;
     static BCt *CT; static int capC;
     FOR_OBJ(o) if (o->kind == OK_M3D && o->m3 && o->m3->body && live(o)) { if (nb == cap) { cap = cap ? cap * 2 : 32; B = jb_realloc(B, sizeof(Obj *) * cap); } B[nb++] = o; }
+    for (int i = 0; i < nb; i++) {   /* 회전 물리 (jook.enableColRot) 를 켜고 끈 것을 몸마다 맞춤: 켜면 상자가 모델의 돌림을 따름 (붙은 간격도 모델 좌표로) */
+        M3 *m = B[i]->m3; if (m->brot == JOOK_ROT) continue;
+        double R[9], l[3]; rotMat(m->rot, R);
+        if (JOOK_ROT) mvRT(R, m->boff, l); else { mvR(R, m->boff, l); m->bw[0] = m->bw[1] = m->bw[2] = 0; }
+        memcpy(m->boff, l, sizeof l); m->brot = JOOK_ROT;
+    }
     int sub = (int)ceil(dt * 240); if (sub < 1) sub = 1; if (sub > 12) sub = 12; double h = dt / sub; int moved = 0;
     boxN++;
     for (int s = 0; s < sub; s++) {
@@ -1748,13 +1760,13 @@ static void boxStep(void) {
 }
 static Obj *bodyOf(Node *c, Env *env) {
     Obj *o = objOf(idArg(c, 0, env), c); if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
-    if (o->kind != OK_M3D || !o->m3 || !o->m3->body) RT(c, "'%s' 에 boxes 몸이 없습니다 (box.setBox · setBall 로 먼저 붙이십시오)", o->id);
+    if (o->kind != OK_M3D || !o->m3 || !o->m3->body) RT(c, "'%s' 에 jook 몸이 없습니다 (jook.setBox · setBall 로 먼저 붙이십시오)", o->id);
     return o;
 }
 static Obj *bodyPut(Node *c, Env *env, const char *id, const double *ctr) {
     if (!*id) RT(c, "id 가 비어 있습니다");
     Obj *o = obj_get(id); if (o && o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
-    if (o && o->kind != OK_M3D) RT(c, "'%s' 은(는) 3D 모델이 아닙니다 (boxes 는 obJector 의 3D 모델에 붙음)", id);
+    if (o && o->kind != OK_M3D) RT(c, "'%s' 은(는) 3D 모델이 아닙니다 (jook 는 obJector 의 3D 모델에 붙음)", id);
     if (!o) { camName(id, c); o = obj_new(jb_in(id), OK_M3D); o->m3 = jb_calloc(sizeof(M3)); o->pos[0] = ctr[0]; o->pos[1] = ctr[1]; o->m3->z = ctr[2]; o->scale[0] = o->scale[1] = 1; o->m3->sz = 1; obj_set(o); born(o, c); }
     M3 *m = o->m3; m->boff[0] = ctr[0] - o->pos[0]; m->boff[1] = ctr[1] - o->pos[1]; m->boff[2] = ctr[2] - m->z;
     if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
@@ -1762,6 +1774,7 @@ static Obj *bodyPut(Node *c, Env *env, const char *id, const double *ctr) {
 }
 static int boxCall(Node *c, Env *env, const char *n) {
     if (IS("setGravity")) { boxGrav = numArg(c->args.v[0], env); return S_OK; }
+    if (IS("enableColRot")) { JOOK_ROT = evn(c->args.v[0], env) != 0; return S_OK; }   /* 모든 jook 몸의 회전 물리 켜기 · 끄기 (처음 끔) */
     if (IS("setBoxVisible")) { BOX_VIS = evn(c->args.v[0], env) != 0; redraw(); return S_OK; }
     needObj(c);
     if (IS("setBox") || IS("setTrigger")) {
@@ -1782,9 +1795,8 @@ static int boxCall(Node *c, Env *env, const char *n) {
     if (IS("setMaterial")) { matSet(c, env); return S_OK; }
     Obj *o = bodyOf(c, env); M3 *m = o->m3;
     if (IS("setObjMaterialAs")) { PhysMat *t = matOf(c, env, 1); m->bfric = t->f; m->bfricSet = 1; m->bdens = t->d; m->bmass = 0; m->be = t->e; return S_OK; }
-    if (IS("setCenter")) {   /* 무게 중심 (몸 가운데 기준 · 모델을 돌리기 전 좌표) — 정하면 회전 물리가 켜짐 (상자는 모델의 돌림을 따름) */
+    if (IS("setCenter")) {   /* 무게 중심 (몸 가운데 기준 · 모델을 돌리기 전 좌표) — 회전 물리는 jook.enableColRot(true) 로 켬 */
         double v[3]; mat13(c->args.v[1], env, v);
-        if (!m->brot) { double R[9], l[3]; rotMat(m->rot, R); mvRT(R, m->boff, l); memcpy(m->boff, l, sizeof l); m->brot = 1; }
         memcpy(m->bcom, v, sizeof v); return S_OK;
     }
     if (IS("setVelocity")) { mat13(c->args.v[1], env, m->bvel); return S_OK; }

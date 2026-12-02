@@ -9,9 +9,9 @@
 · YunMint (Use YunMint call yun;) — obJector 的 3D 相机 (代替 SeongBin · 同样的名字) · setCam · setMainCamas · cam.名称.moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · follow · setZoom · setFov · orbit — SeongBin 不能与 obJector 一起用
 · oje.rotateObj("id", [x, y, z], ms); — 按 x · y · z 轴旋转 3D 模型 (UI 仍取一个角度)
 · oje.setRenderMode("all" · "range" · "watchable") · oje.setRenderDistance(距离) — 只画距离内 · 屏幕上看得到的多边形 (大地图 · 无限地图更快)
-· boxes (Use boxes call box;) — obJector 的 3D 碰撞 (colliders 的 3D 版 · 牛顿力学): setBox · setBall · setTrigger · setVelocity · push (冲量) · setMass · setFriction · setAnchor · setGravity · setBoxVisible · 值 Xvel · Yvel · Zvel · isCollided · collidedObj
+· jook (Use jook call jook;) — obJector 的 3D 碰撞 (colliders 的 3D 版 · 牛顿力学): setBox · setBall · setTrigger · setVelocity · push (冲量) · setMass · setFriction · setAnchor · setGravity · setBoxVisible · 值 Xvel · Yvel · Zvel · isCollided · collidedObj
 · 插件 — 修改 JawBreaker Dev. 的 C DLL (%APPDATA%\JDH\plugins · sdk/jdh_plugin.h): ☰ 菜单 · 快捷键命令 · 正在编辑的文本 · 自动补全 · 参考文档 · 工具窗口 · 事件 · 窗口句柄 · jdh plugin new · build · install · list · 在设置窗口 「重要设置」 中启用 (按住 Shift 打开则不加载) · 「修复安装」 (删除所有插件并重新安装)
-· 重心 · 旋转物理 · 材质 (colliders · boxes) — setMaterial("名称", 摩擦, 密度, 恢复系数) · obj.id.setObjMaterialAs("名称") · setCenter (重心 → 被撞会转 · 离开支撑会倒) · setSpin · 值 obj.id.Angle (2D) · Xrot · Yrot · Zrot (3D)
+· 重心 · 旋转物理 · 材质 (colliders · jook) — setMaterial("名称", 摩擦, 密度, 恢复系数) · obj.id.setObjMaterialAs("名称") · setCenter (重心) · setSpin · jook.enableColRot(true) (旋转物理 · 被撞会转 · 离开支撑会倒) · 值 jook.isColRotEnabled · jook.obj.id.angle.X · Y · Z (可读可写) · 2D 用 setCenter 开启 · obj.id.Angle
 · colliders 也改为牛顿力学 — 按质量 (密度 × 面积) 比例碰撞 (动量守恒) · col.push (冲量) · col.setMass · 材质摩擦 (同样大小且没有材质时与以前相同)
 · Lite (网页版) 也有多边形纹理 · mag.rotateTexture — Lite 没有 3D (obJector · YunMint 仅限 JawBreaker Dev.)
 修复

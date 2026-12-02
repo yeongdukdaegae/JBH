@@ -1,0 +1,46 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+// jook 머티리얼 · 무게 중심 (회전 물리) 시험 — CI · 로컬 같은 줄
+//   ① 밀도 4 와 1 (같은 크기 · 반발 1) → 운동량 보존 (4 → 2.4 · 6.4) · ② 무게 중심이 받침 밖이면 넘어짐 · 안이면 바로 섬
+//   ⓪ jook.enableColRot(true) 로 회전 물리를 켬 (처음 끔) · ③ jook.obj.fall.angle.Z = 35; 로 돌린 상자 (35°) 를 바닥에 떨어뜨리면 면으로 눕힘
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.orbitCamera(30, 25, 18);
+    print("jookrot rot before=" + jook.isColRotEnabled);
+    jook.enableColRot(true);
+    jook.setMaterial("steel", 0, 4, 1);
+    jook.setMaterial("wood", 0, 1, 1);
+    jook.setBox([0, -0.5, 0], [40, 1, 40], "ground", 0, false);
+    oje.setCube([-6, 3, 6], [1, 1, 1], "h", "#ff5d8f");
+    oje.setCube([-4, 3, 6], [1, 1, 1], "l", "#4de2b4");
+    jook.setBox([-6, 3, 6], [1, 1, 1], "h", 1, false);
+    jook.setBox([-4, 3, 6], [1, 1, 1], "l", 1, false);
+    jook.obj.h.setObjMaterialAs("steel");
+    jook.obj.l.setObjMaterialAs("wood");
+    jook.setVelocity("h", [4, 0, 0]);
+    jook.setBox([2, 1, 0], [4, 2, 4], "ledge", 0, false);
+    oje.setCube([3.7, 2.5, 0], [1, 1, 1], "tip", "#ff9f5d");
+    jook.setBox([3.7, 2.5, 0], [1, 1, 1], "tip", 0, true);
+    jook.setCenter("tip", [0.45, 0, 0]);
+    oje.setCube([1.5, 2.5, 0], [1, 1, 1], "stay", "#9fe870");
+    jook.setBox([1.5, 2.5, 0], [1, 1, 1], "stay", 0, true);
+    jook.setCenter("stay", [0, 0, 0]);
+    oje.setCube([-4, 3, -4], [1, 1, 1], "fall", "#6fb7ff");
+    jook.obj.fall.angle.Z = 35;
+    jook.setBox([-4, 3, -4], [1, 1, 1], "fall", 0.2, true);
+    jook.setCenter("fall", [0, 0, 0]);
+    jook.setBoxVisible(true);
+    var int call n = 0;
+    loop [n < 240]{ oje.waitF(1); n = n + 1; }
+    print("jookrot rot=" + jook.isColRotEnabled + " angle0=" + jook.obj.h.angle.Y);
+    print("jookrot h vx=" + round(obj.h.Xvel * 10) / 10.0 + " l vx=" + round(obj.l.Xvel * 10) / 10.0);
+    var float call tz = abs(jook.obj.tip.angle.Z);
+    var float call sz = abs(jook.obj.stay.angle.Z) + abs(jook.obj.stay.angle.X);
+    print("jookrot tip fell=" + (tz > 45) + " stay upright=" + (sz < 1));
+    var float call fz = abs(jook.obj.fall.angle.Z);
+    var float call fm = fz - round(fz / 90) * 90.0;
+    print("jookrot fall flat=" + (abs(fm) < 2) + " y=" + round(obj.fall.Ypos * 10) / 10.0);
+}

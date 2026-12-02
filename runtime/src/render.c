@@ -1067,7 +1067,7 @@ static void render3d(DrawList *dl) {
         i = j;
     }
 }
-/* boxes 몸 테두리 (box.setBoxVisible) — 상자 = 모서리 12 개 · 공 = 큰 원 3 개 · 트리거는 노랑 · 그 밖은 초록 (render3d 의 카메라 그대로) */
+/* jook 몸 테두리 (jook.setBoxVisible) — 상자 = 모서리 12 개 · 공 = 큰 원 3 개 · 트리거는 노랑 · 그 밖은 초록 (render3d 의 카메라 그대로) */
 static int w3s(const double *p, float *x, float *y) {
     double d[3] = {p[0] - C3E[0], p[1] - C3E[1], p[2] - C3E[2]}, c[3] = {dot3(d, C3R), dot3(d, C3U), dot3(d, C3F)};
     if (c[2] < NEAR3) return 0; *x = (float)(C3W / 2 + C3f * c[0] / c[2]); *y = (float)(C3H / 2 - C3f * c[1] / c[2]); return 1;
@@ -1107,7 +1107,7 @@ void rd_paint(void) {
     /* 사용자 라이브러리의 오브젝트 층: 레이어 번호가 n 인 것은 번호가 n 이하인 오브젝트를 다 그린 뒤에 */
     int xn = XN[XW_OBJ] ? xobjList() : 0, xi = 0;
     render3d(&dl);   /* obJector: 3D 장면 (2D 는 모두 UI 라 그 위에) */
-    if (BOX_VIS && gfx_oje()) boxWire(&dl);   /* box.setBoxVisible(true): boxes 몸의 테두리 */
+    if (BOX_VIS && gfx_oje()) boxWire(&dl);   /* jook.setBoxVisible(true): jook 몸의 테두리 */
     for (int i = 0; i < dl.n; i++) {
         if (dl.v[i]->ui) { anyUi = 1; continue; }
         while (xi < xn && XO[xi]->ln < dl.v[i]->layer) xdraw(XO[xi++], TX_d * TX_z);

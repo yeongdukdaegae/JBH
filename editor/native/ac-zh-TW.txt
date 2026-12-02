@@ -306,23 +306,25 @@ YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 開啟 3D 相機功能
 YunMint	setCam	func	("名稱")	setCam("$0");	YunMint · 建立 3D 相機
 YunMint	setMainCamas	func	("名稱")	setMainCamas("$0");	YunMint · 主相機
 YunMint	cam	keyword	相機	cam.	yun.cam.名稱.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
-boxes	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	boxes · 3D 盒子物體 (附加 · 否則為牆)
-boxes	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	boxes · 球物體
-boxes	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	boxes · 觸發器 (不碰撞)
-boxes	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	boxes · 速度
-boxes	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	boxes · x 速度
-boxes	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	boxes · y 速度
-boxes	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	boxes · z 速度
-boxes	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	boxes · 衝量 (速度 += 衝量 / 質量)
-boxes	setMass	func	("id", m)	setMass("$0", 1);	boxes · 質量
-boxes	setFriction	func	("id", f)	setFriction("$0", 0.5);	boxes · 摩擦 (0.5 · 0 = 滑)
-boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · 固定
-boxes	setGravity	func	(f)	setGravity($0);	boxes · 重力倍率
-boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · 顯示物體邊框
-boxes	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	boxes · 材質 (摩擦 · 密度 · 恢復係數)
-boxes	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	boxes · 套用材質 (id 是變數時用這種寫法)
-boxes	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	boxes · 重心 (設定後開啟旋轉物理)
-boxes	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	boxes · 角速度 (度/秒)
+jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 盒子物體 (附加 · 否則為牆)
+jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球物體
+jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 觸發器 (不碰撞)
+jook	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	jook · 速度
+jook	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	jook · x 速度
+jook	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	jook · y 速度
+jook	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	jook · z 速度
+jook	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	jook · 衝量 (速度 += 衝量 / 質量)
+jook	setMass	func	("id", m)	setMass("$0", 1);	jook · 質量
+jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · 摩擦 (0.5 · 0 = 滑)
+jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · 固定
+jook	setGravity	func	(f)	setGravity($0);	jook · 重力倍率
+jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 顯示物體邊框
+jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · 材質 (摩擦 · 密度 · 恢復係數)
+jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · 套用材質 (id 是變數時用這種寫法)
+jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · 重心
+jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 開啟 · 關閉旋轉物理 (所有物體 · 預設關閉)
+jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 旋轉物理是否開啟 (bit)
+jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
 @stmt	if	snippet		if [$0]{\n    \n}	條件陳述式
 @stmt	else	snippet		else{\n    $0\n}	其他情況
 @stmt	else if	snippet		else if [$0]{\n    \n}	另一個條件
@@ -341,4 +343,4 @@ boxes	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	boxes · 角速�
 @lib	soundMaster	lib			
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
-@lib	boxes	lib			
+@lib	jook	lib			
