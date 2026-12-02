@@ -15,6 +15,7 @@ Added
 · colliders also use Newtonian mechanics — collisions by mass (density × area, momentum conserved) · col.push (impulse) · col.setMass · material friction (same-size bodies without materials behave as before)
 · Lite (web edition) also gets polygon textures · mag.rotateTexture — Lite has no 3D (obJector · YunMint are JawBreaker Dev. only)
 Fixed
+· 3D picking (isMouseTouched · buttons) could pick a flat floor instead of the object standing on it — now follows the drawing layer order
 · 3D frame rate dropped sharply depending on the view direction — off-screen parts are no longer subdivided (the triangle count stays even)
 · Textured 3D faces (floors etc.) looked bent (broken) near the camera — now split by perspective and drawn crisp, with only the edges smoothed (no blur)
 · The bottom of objects standing on a flat floor was hidden by the floor (3D)

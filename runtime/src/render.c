@@ -835,7 +835,7 @@ Model3 *m3_cube(void) {
 }
 typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay; } Tri3;   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
 /* 누르기 (can.obj.id.isMouseTouched · 버튼): 그린 앞면 삼각형 (화면 픽셀) 과 그 면 · 모델 */
-typedef struct { struct Obj *face, *model; float x[3], y[3], depth; } Hit3;
+typedef struct { struct Obj *face, *model; float x[3], y[3], depth, ymax; int lay; } Hit3;   /* lay = 그리는 층 (바닥은 그 위의 것보다 먼저 그리므로 누르기도 위의 것이 이김) */
 static Hit3 *H3; static int nH3, capH3;
 struct Obj *rd_pick3d(double ux, double uy, struct Obj **model) {   /* 화면 단위 (가운데 0 · 위 +) → 가장 앞의 면 */
     int w, h; pixSize(&w, &h); double u = unitPx(), px = w / 2.0 + ux * u, py = h / 2.0 - uy * u; Hit3 *best = NULL;
@@ -843,7 +843,7 @@ struct Obj *rd_pick3d(double ux, double uy, struct Obj **model) {   /* 화면 �
         Hit3 *t = &H3[i]; double d1 = (px - t->x[1]) * (t->y[0] - t->y[1]) - (t->x[0] - t->x[1]) * (py - t->y[1]), d2 = (px - t->x[2]) * (t->y[1] - t->y[2]) - (t->x[1] - t->x[2]) * (py - t->y[2]), d3 = (px - t->x[0]) * (t->y[2] - t->y[0]) - (t->x[2] - t->x[0]) * (py - t->y[0]);
         int neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
         if (neg && pos) continue;
-        if (!best || t->depth < best->depth) best = t;
+        if (!best || t->lay > best->lay || (t->lay == best->lay && t->depth < best->depth)) best = t;
     }
     if (model) *model = best ? best->model : NULL;
     return best ? best->face : NULL;
@@ -1027,7 +1027,7 @@ static void render3d(DrawList *dl) {
                     if (nH3 == capH3) { capH3 = capH3 ? capH3 * 2 : 256; H3 = jb_realloc(H3, sizeof(Hit3) * capH3); }
                     Hit3 *ht = &H3[nH3++]; ht->face = fo; ht->model = o; int ix[3] = {ia, ib, ic};
                     for (int q = 0; q < 3; q++) { ht->x[q] = (float)(C3W / 2 + C3f * Cm[ix[q]][0] / Cm[ix[q]][2]); ht->y[q] = (float)(C3H / 2 - C3f * Cm[ix[q]][1] / Cm[ix[q]][2]); }
-                    ht->depth = (float)((Cm[ia][2] + Cm[ib][2] + Cm[ic][2]) / 3);
+                    ht->depth = (float)((Cm[ia][2] + Cm[ib][2] + Cm[ic][2]) / 3); ht->lay = T3_GROUND; ht->ymax = (float)fmax(W[ia][1], fmax(W[ib][1], W[ic][1]));
                 }
                 CV A, B, Cv; memcpy(A.c, Cm[ia], sizeof A.c); memcpy(B.c, Cm[ib], sizeof B.c); memcpy(Cv.c, Cm[ic], sizeof Cv.c);
                 const float *uv = pt->uv ? pt->uv[ti] : NULL;
@@ -1054,7 +1054,13 @@ static void render3d(DrawList *dl) {
             int n = 0; for (int k = 0; k < nG3; k++) if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
             T->lay = 2 * n;
         }
-    } else for (int i = 0; i < nT3B; i++) T3B[i].lay = 0;
+        for (int i = 0; i < nH3; i++) {   /* 누르기도 같은 층 */
+            Hit3 *T = &H3[i];
+            if (T->lay >= 0) { T->lay = 2 * rank[T->lay] + 1; continue; }
+            int n = 0; for (int k = 0; k < nG3; k++) if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
+            T->lay = 2 * n;
+        }
+    } else { for (int i = 0; i < nT3B; i++) T3B[i].lay = 0; for (int i = 0; i < nH3; i++) H3[i].lay = 0; }
     if (getenv("JDH_3D_STATS")) fprintf(stderr, "3D %d\n", nT3B);
     qsort(T3B, nT3B, sizeof(Tri3), triCmp);
     static SDL_Vertex *VB; static int *IB; static int capVB;

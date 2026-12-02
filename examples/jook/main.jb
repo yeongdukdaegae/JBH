@@ -2,7 +2,9 @@ Use jawbreaker call jaw;
 Use obJector call oje;
 Use Magellan call mag;
 Use jook call jook;
+Use Canvas call can;
 // jook 예제 — 공 던지기 (뉴턴 역학: 질량 · 충격량 · 탄성 · 마찰 · 중력 · 회전 물리 · 머티리얼 · 무게 중심)
+//   휴대폰: 공을 눌러 끌었다 놓으면 던짐 (오른쪽 = 탑 쪽 · 위 = 높이 · 길게 끌수록 세게) · 아래 버튼 = 아래 키와 같음 · 가로 / 세로 모두 (돌리면 다시 배치)
 //   Space = 무거운 공을 탑으로 던짐 · M = 공 재질 바꾸기 (쇠 · 나무 · 고무) · T = 회전 물리 켜기 / 끄기
 //   P = 두 기둥을 똑같이 40° 기울여 놓기 · B = 튀는 고무공 떨어뜨리기 · R = 다시 세우기 · V = 몸 테두리 · 끌기 = 돌려 보기
 //   뒤쪽 두 기둥은 모양 · 무게가 같고 무게 중심만 다름 — 왼쪽 (흰색) 은 무게 중심을 바닥 가까이 내려 (setMassCenter) 기울여도 다시 서고, 오른쪽 (회색) 은 넘어짐
@@ -30,9 +32,52 @@ func stack(){   // 상자 3 × 3 탑 (아래부터) + 두 기둥을 처음 자�
     jook.setSpin("plain", [0, 0, 0]);
 }
 func ball(){   // 무거운 공을 처음 자리로
-    oje.setModelPos("heavy", [-9, 1, 0]);
+    oje.setModelPos("heavy", [-7, 1, 0]);
     jook.setVelocity("heavy", [0, 0, 0]);
     jook.setSpin("heavy", [0, 0, 0]);
+}
+func layout(){   // 화면 크기 · 방향에 맞춰 버튼 · 글자 · 카메라를 배치 (가로 = 버튼 한 줄 · 세로 = 두 줄 + 카메라를 멀리)
+    var float call w = oje.displayX;
+    var float call h = oje.displayY;
+    var bit call wide = oje.idWidthmode;
+    var int call per = 6;
+    if [!wide]{ per = 3; }
+    var float call gap = 10;
+    var float call bw = (w - 40 - gap * (per - 1)) / per;
+    if [bw > 170]{ bw = 170; }
+    var float call bh = 64;
+    var string call ids = "bThrowbMat  bRot  bTilt bBall bReset";
+    var int call k = 0;
+    loop [k < 6]{
+        var string call id = jaw.trimStr(jaw.subStr(ids, k * 6 + 1, 6));
+        var int call row = 0;
+        var int call col = k;
+        if [!wide]{ row = 1 - (k - k % 3) / 3; col = k % 3; }
+        var float call x = (col - (per - 1) / 2.0) * (bw + gap);
+        var float call y = -h / 2 + 24 + bh / 2 + row * (bh + gap);
+        oje.setObjPos(id, [x, y]);
+        oje.setObjScale(id, [bw, bh]);
+        oje.setObjPos(id + "T", [x, y]);
+        k = k + 1;
+    }
+    var float call top = -h / 2 + 24 + bh + 16;
+    if [!wide]{ top = top + bh + gap; }
+    oje.setObjPos("info", [-w / 2 + 24, top]);
+    oje.setObjPos("help", [-w / 2 + 24, h / 2 - 16]);
+    if [wide]{
+        obj.help.Text = "공을 끌어 던지기 · Space 던지기 · M 재질 · T 회전 물리 · P 기둥 · B 고무공 · R 다시 · V 테두리 · 빈 곳 끌기 = 돌려 보기";
+        oje.setCamera([0, 5, 15], [-2.5, 1, -1]);   // 바라보는 곳 = 공과 탑 사이 (orbitCamera 는 이 점을 돎)
+        oje.orbitCamera(-30, 18, 17);
+    } else {
+        obj.help.Text = "공을 끌어 던지기 · 빈 곳 끌기 = 돌려 보기";
+        oje.setCamera([0, 5, 15], [-2.5, 1, -1.5]);
+        oje.orbitCamera(-30, 30, 31);   // 세로 화면은 좁으니 멀리 · 위에서
+    }
+}
+func button(string id, string label, string key){   // 화면 버튼 (누르는 동안 그 키를 누른 것으로)
+    oje.setObject([0, 0], id, [100, 60], "#3a3f4b");
+    oje.setText([0, 0], label, id + "T", 22, false, "#e9e6f5");
+    can.bindInput(id) to (key);
 }
 run{
     oje.setDisplay();
@@ -68,16 +113,28 @@ run{
     oje.setCube([2, 1.5, -5], [0.8, 3, 0.8], "plain", "#8a8f99");
     jook.setBox([2, 1.5, -5], [0.8, 3, 0.8], "plain", 0.1, true);
     jook.obj.plain.setObjMaterialAs("wood");   // 무게 중심 = 가운데 (처음 값)
-    oje.setSphere([-9, 1, 0], [1.6, 1.6, 1.6], "heavy", "#d0d4dc");
-    jook.setBall([-9, 1, 0], 0.8, "heavy", 0.2, true);
+    oje.setSphere([-7, 1, 0], [1.6, 1.6, 1.6], "heavy", "#d0d4dc");
+    jook.setBall([-7, 1, 0], 0.8, "heavy", 0.2, true);
     jook.obj.heavy.setObjMaterialAs("steel");
     stack();
-    oje.setText([0, 0], "Space 공 던지기 · M 공 재질 · T 회전 물리 · P 기둥 기울이기 · B 고무공 · R 다시 세우기 · V 테두리 · 끌기 = 돌려 보기", "help", 18, false, "#c8c8c8");
+    oje.setText([0, 0], "", "help", 18, false, "#c8c8c8");
     oje.setTextNudge("help", "top left");
-    oje.nudgeObj("help", [true, true], 24, 16);
     oje.setText([0, 0], "", "info", 18, false, "#ffd166");
     oje.setTextNudge("info", "bottom left");
-    oje.nudgeObj("info", [true, false], 24, 16);
+    button("bThrow", "던지기", "space");
+    button("bMat", "재질", "m");
+    button("bRot", "회전", "t");
+    button("bTilt", "기둥", "p");
+    button("bBall", "고무공", "b");
+    button("bReset", "다시", "r");
+    layout();
+    var float call lw = oje.displayX;
+    var float call lh = oje.displayY;
+    var bit call grab = false;      // 공을 잡고 끄는 중
+    var bit call was = false;       // 지난 프레임에 누르고 있었는지
+    var float call gx = 0;
+    var float call gy = 0;
+    var float call pw = 0;
     var int call nb = 0;
     var int call cool = 0;
     var int call mat = 0;
@@ -85,6 +142,29 @@ run{
     var bit call vis = false;
     loop{
         if [cool > 0]{ cool = cool - 1; }
+        if [oje.displayX != lw || oje.displayY != lh]{ lw = oje.displayX; lh = oje.displayY; layout(); }   // 화면을 돌리거나 크기가 바뀜
+        // 공 끌어 던지기: 공 위에서 누르기 시작 → 끄는 동안 카메라는 멈춤 → 놓으면 끈 방향 · 길이만큼 던짐
+        if [can.ScreenClicked && !was && can.obj.heavy.isMouseTouched]{ grab = true; gx = can.MouseX; gy = can.MouseY; oje.orbitDrag(0); }
+        if [grab]{
+            var float call dx = can.MouseX - gx;
+            var float call dy = can.MouseY - gy;
+            pw = jaw.sqrt(dx * dx + dy * dy);
+            if [!can.ScreenClicked]{
+                grab = false; oje.orbitDrag(1);
+                if [pw > 20]{
+                    var float call vx = dx / 15.0;
+                    var float call vy = dy / 25.0 + 2;
+                    if [vx < 2]{ vx = 2; }
+                    if [vx > 24]{ vx = 24; }
+                    if [vy < 1]{ vy = 1; }
+                    if [vy > 12]{ vy = 12; }
+                    ball();
+                    jook.setVelocity("heavy", [vx, vy, 0]);
+                }
+                pw = 0;
+            }
+        }
+        was = can.ScreenClicked;
         if [cool == 0 && jaw.isKeyInput("space")]{
             ball();
             jook.setVelocity("heavy", [14, 3, 0]);   // 속도로 던짐 (재질이 달라도 같은 빠르기 · 무거우면 더 세게 부딪힘)
@@ -117,7 +197,13 @@ run{
         if [jook.isColRotEnabled]{ rot = "켬"; }
         var float call tl = abs(jook.obj.low.angle.X) + abs(jook.obj.low.angle.Z);
         var float call tp = abs(jook.obj.plain.angle.X) + abs(jook.obj.plain.angle.Z);
-        obj.info.Text = "회전 물리 " + rot + " · 공 " + matName + " (속도 " + round(obj.heavy.Xvel * 10) / 10.0 + ") · 맨 위 상자 높이 " + round(obj.c7.Ypos * 10) / 10.0 + " · 각도 " + round(jook.obj.c7.angle.Z) + "° · 기둥 기울기 " + round(tl) + "° / " + round(tp) + "° · 고무공 " + nb + "개";
+        var string call aim = "";
+        if [grab]{ aim = "힘 " + round(pw) + " · "; }
+        if [oje.idWidthmode]{
+            obj.info.Text = aim + "회전 물리 " + rot + " · 공 " + matName + " (속도 " + round(obj.heavy.Xvel * 10) / 10.0 + ") · 맨 위 상자 높이 " + round(obj.c7.Ypos * 10) / 10.0 + " · 각도 " + round(jook.obj.c7.angle.Z) + "° · 기둥 기울기 " + round(tl) + "° / " + round(tp) + "° · 고무공 " + nb + "개";
+        } else {   // 세로: 좁으니 짧게
+            obj.info.Text = aim + "회전 " + rot + " · 공 " + matName + " · 탑 " + round(obj.c7.Ypos * 10) / 10.0 + " · 기둥 " + round(tl) + "° / " + round(tp) + "°";
+        }
         oje.waitF(1);
     }
 }
