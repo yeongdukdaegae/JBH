@@ -146,7 +146,7 @@ typedef struct Obj {
     const char **tags; int ntags;
     int off;
     int *scenes; int nscenes; int hasScenes;   /* -1 = '*' */
-    int hasTex; TexUse tex;
+    int hasTex; TexUse tex; double texRot;   /* texRot = mag.rotateTexture 로 돌린 각도 (도 · 시계 반대 +) */
     Anime *an;
     int ui;
     int hasNud; int nud[2];

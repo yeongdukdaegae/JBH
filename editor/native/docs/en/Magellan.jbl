@@ -38,6 +38,11 @@
 //   mag.wearTexture("object id", "texture id");
 //                                put a texture on an object · "" = remove · "<tag>" works
 //                                · the first texture turns the color #ffffff (change it to tint) · a playing animation stops
+//   mag.rotateTexture("object id", angle);
+//                                rotate only the texture by that angle (degrees) more — counterclockwise + · negative = clockwise · immediate (no easing)
+//                                · the object · its shape · mouse tests stay · corners that leave the box are cut and empty corners are transparent · multiples of 90 rotate cleanly
+//                                · rectangles · circles · polygons · the angle stays when another texture is worn (undo with the opposite angle) · "<tag>" works
+//                                · the region is redrawn whenever the angle changes, so spinning a big image every frame can be slow
 //
 // ── Animations ─────────────────────────
 //   mag.setasAnime(["texture id", …], ms, "anime id");

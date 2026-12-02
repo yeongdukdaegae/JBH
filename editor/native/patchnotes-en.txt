@@ -4,6 +4,7 @@ Added
 · Diagnosis compares this PC · the router · its outside address · the public address (public STUN) and says when carrier NAT or a double router means forwarding cannot work · adds a Windows Firewall rule (administrator)
 · Servers open it automatically — with "upnp": true in serverSettings.json the router port opens when the server starts and closes when it ends (JawBreaker · Node.js · Python servers)
 · Polygon textures — 4 corners warp the image to that shape (convex = perspective · concave = an even bend) · 3 corners cut it to the triangle (for now) · mag.setObjTexture · wearTexture · animations
+· mag.rotateTexture("id", angle); — rotate only the texture (the object stays · counterclockwise +)
 Fixed
 · Rotated rectangles and circles with a texture lost their color effect (setObjColor) and transparency (EXE) · rotated text lost its transparency too
 

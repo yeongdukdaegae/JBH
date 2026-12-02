@@ -543,12 +543,15 @@ jobs:
           if (Test-Path plgtex.png) {
             Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\plgtex.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
             function PX($x, $y) { $bm.GetPixel([int]($bm.Width / 2 + $x * $u), [int]($bm.Height / 2 - $y * $u)) }
-            $a = PX -150 145; $b = PX -470 -140; $c = PX -545 -230; $d = PX -480 150
-            "trap=$a tri=$b triOut=$c rect=$d"
+            $a = PX -150 145; $b = PX -470 -140; $c = PX -545 -230; $d = PX -565 235
+            "trap=$a tri=$b triOut=$c rectTopLeft=$d"
+            if ($d.R -lt 150) { Write-Host "✖ mag.rotateTexture (90) 가 돌지 않았습니다: 왼쪽 위 = $d"; $bad++ }
             foreach ($q in @(@('사다리꼴 (꼭짓점 4개)', $a), @('삼각형 안 (꼭짓점 3개)', $b))) { $k = $q[1]; if (($k.R -gt 245 -and $k.G -gt 245 -and $k.B -gt 245) -or ($k.R + $k.G + $k.B -lt 30)) { Write-Host "✖ 다각형 텍스쳐가 입혀지지 않았습니다: $($q[0]) = $k"; $bad++ } }
             if ($c.R + $c.G + $c.B -gt 30) { Write-Host "✖ 삼각형 밖까지 그렸습니다 (자르기): $c"; $bad++ }
             $bm.Dispose()
           } else { Write-Host '✖ 다각형 텍스쳐 화면을 저장하지 못했습니다 (plgtex.png)'; $bad++ }
+          # 예제 examples/octahedron (orbit3d.jbl · 정팔면체를 끌어 돌림): 검사
+          $oc = cmd /c "dist\bin\jdh.exe check examples\octahedron 2>&1"; $oc; if ($LASTEXITCODE) { Write-Host '✖ examples/octahedron 검사 실패'; $bad++ }
           # 객체지향 (.jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends · dis.cloneObj) — 웹 시험과 같은 main.jb · 같은 줄
           dist\bin\jdh.exe new project OopGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\oop-main.jb OopGame\main.jb -Force; foreach ($n in @('oop-hero.jb', 'oop-enemy.jb', 'oop-slime.jb', 'oop-boss.jb')) { Copy-Item "tests\fixtures\$n" "OopGame\$n" -Force }

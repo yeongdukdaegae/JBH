@@ -593,7 +593,7 @@ static Obj *keepRel(Obj *old, Obj *o) {
         o->isTrig = old->isTrig; o->trigId = old->trigId; o->insts = old->insts; o->ninsts = old->ninsts; o->layer = old->layer; o->hasLayer = old->hasLayer;
         o->tags = old->tags; o->ntags = old->ntags; o->alpha = old->alpha; o->hasOv = old->hasOv; memcpy(o->ovColor, old->ovColor, 8); o->ovA = old->ovA;
         o->hasGlow = old->hasGlow; memcpy(o->glowColor, old->glowColor, 8); o->glowS = old->glowS; o->off = old->off;
-        o->scenes = old->scenes; o->nscenes = old->nscenes; o->hasScenes = old->hasScenes; o->hasTex = old->hasTex; o->tex = old->tex; o->angle = old->angle;
+        o->scenes = old->scenes; o->nscenes = old->nscenes; o->hasScenes = old->hasScenes; o->hasTex = old->hasTex; o->tex = old->tex; o->texRot = old->texRot; o->angle = old->angle;
         o->colN = old->colN; o->colWith = old->colWith; o->an = old->an; if (o->an) { animObjDel(old); animObjAdd(o); } old->an = NULL;
         o->ui = old->ui; o->hasNud = old->hasNud; o->nud[0] = old->nud[0]; o->nud[1] = old->nud[1]; o->btn = old->btn; o->btnSeen = old->btnSeen; o->relSeen = old->relSeen; o->bst = old->bst;
         o->cam = old->cam; o->zoom = old->zoom; o->follow = old->follow; o->spk = old->spk;
@@ -1061,7 +1061,7 @@ static const char *sndPath(const char *fid, Node *n) {
 /* ---------- id 인자 ("<태그>" · "" = 자기 자신) ---------- */
 static int tagArg(const char *name) {   /* TAG_ARG — id 가 몇 번째 값인지 (-1 = 없음) */
     static const struct { const char *n; int k; } T_[] = {{"setTextNudge",0},{"setObjNudge",0},{"setObject",1},{"setText",2},{"setObjScale",0},{"setObjPos",0},{"moveObj",0},{"nudgeObj",0},{"removeObj",0},{"escParent",0},{"splitParent",0},
-        {"setObjLayer",0},{"ascendObjLayer",0},{"tagObj",0},{"getVar",0},{"setObjCyl",1},{"setObjAlpha",0},{"setObjColor",0},{"setObjOverlay",0},{"setGlow",0},{"rotateObj",0},{"setObjTexture",0},{"wearTexture",0},{"applyAnime",0},{"runAnime",0},{"breakAnime",0},
+        {"setObjLayer",0},{"ascendObjLayer",0},{"tagObj",0},{"getVar",0},{"setObjCyl",1},{"setObjAlpha",0},{"setObjColor",0},{"setObjOverlay",0},{"setGlow",0},{"rotateObj",0},{"setObjTexture",0},{"wearTexture",0},{"rotateTexture",0},{"applyAnime",0},{"runAnime",0},{"breakAnime",0},
         {"setTxtContent",0},{"disableObj",0},{"enableObj",0},{"setExistableScene",1},{"setasButton",0},{"setUi",0},{"bindInput",0},{"setLink",0},{"setVelocity",0},{"setVelocityX",0},{"setVelocityY",0},{"setAnchor",0},{"setCollider",2},{"setColider",2},{"setTrigger",2},{NULL,0}};
     for (int i = 0; T_[i].n; i++) if (!strcmp(T_[i].n, name)) return T_[i].k;
     return -1;
@@ -1195,6 +1195,12 @@ static int gfxCallInner(Node *c, Env *env) {
         if (o->kind == OK_TEXT || o->kind == OK_NONE)
             RT(c, "'%s' 은(는) %s 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원 · 다각형만)", o->id, o->kind == OK_TEXT ? "글자" : "보이지 않는");
         if (IS("breakAnime")) { animeStop(o); return S_OK; }
+        if (IS("rotateTexture")) {   /* mag.rotateTexture("id", 각도); — 텍스쳐만 그 각도만큼 더 돌림 (오브젝트 · 모양은 그대로 · 밖으로 나간 모서리는 잘림 · 빈 곳은 투명) */
+            double a = numArg(c->args.v[1], env); if (!isfinite(a)) RT(c->args.v[1], "각도가 수가 아닙니다");
+            double r = fmod(o->texRot + a, 360); if (r < 0) r += 360; if (fabs(r) < 1e-9 || fabs(r - 360) < 1e-9) r = 0;
+            if (r != o->texRot) { o->texRot = r; redraw(); }
+            return S_OK;
+        }
         if (IS("wearTexture")) {
             animeStop(o); char *tid = strArg(c->args.v[1], env);
             if (!*tid) { if (o->hasTex) { o->hasTex = 0; redraw(); } free(tid); return S_OK; }

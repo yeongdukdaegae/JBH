@@ -547,8 +547,9 @@ static int linkClick(double sx, double sy) {   /* 화면 픽셀 (렌더러 출�
     return 0;
 }
 /* 오브젝트 그리기 캐시 */
-typedef struct { TextImg ti, tov; struct { SDL_Texture *t; char *key; double w, h, ox, oy; } glow; } RC;
+typedef struct { TextImg ti, tov; struct { SDL_Texture *t; char *key; double w, h, ox, oy; } glow; Img rot; struct { Img *src; double x1, y1, x2, y2, ang; } rk; } RC;
 static RC *rcOf(Obj *o) { if (!o->rc) o->rc = jb_calloc(sizeof(RC)); return o->rc; }
+static Img *rotImg(Obj *o, Img *im);
 static void textImgMake(TextImg *T, const char *text, double sz, const char *color, int outline, double s, int mono) {   /* mono: 오버레이 (링크 색 없이 한 색) */
     char *key = jb_fmt("%s\x01%.6g\x01%s\x01%d\x01%s\x01%.6g", text, sz, color, outline, userKey, s);
     if (T->tex && T->key && !strcmp(T->key, key)) { free(key); return; }
@@ -674,11 +675,16 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
         return;
     }
     if (o->hasTex && o->tex.ref) {
-        Img *im = o->tex.ref; SDL_Texture *t = imgTex(im);
+        Img *im = o->tex.ref; TexUse keep = o->tex;
+        if (o->texRot != 0 && imgLoad(im)) {   /* 돌린 텍스쳐: 돌린 그림 전체를 칸으로 */
+            Img *R = rotImg(o, im); if (R) { im = R; o->tex.x1 = 0; o->tex.y1 = 0; o->tex.x2 = R->w; o->tex.y2 = R->h; }
+        }
+        SDL_Texture *t = imgTex(im);
         if (t) {
             SDL_Color m = col(o->color, al); texDraw(o, px, py, sw, sh, rot, t, im, m);
             if (ov) { SDL_Texture *s = imgSil(im); if (s) { SDL_Color m2 = col(o->ovColor, oa); texDraw(o, px, py, sw, sh, rot, s, im, m2); } }
         }
+        o->tex = keep;
         return;
     }
     for (int pv = 0; pv < (ov ? 2 : 1); pv++) {
@@ -691,6 +697,28 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
             fillPoly((const double (*)[2])p, o->npts, c); free(p);
         } else fillRectW(px, py, sw, sh, rot, c);
     }
+}
+/* mag.rotateTexture: 텍스쳐 칸 ([x1, y1] ~ [x2, y2] · 반전 포함) 을 그 각도만큼 돌린 그림 (같은 크기 · 가운데 기준 · 밖으로 나간 모서리는 잘림 · 빈 곳은 투명)
+ *   오브젝트마다 하나 기억 (원본 · 칸 · 각도가 같으면 다시 만들지 않음) · 그 뒤로는 칸 = 그림 전체로 보통처럼 그림 */
+static Img *rotImg(Obj *o, Img *im) {
+    RC *rc = rcOf(o); Img *R = &rc->rot;
+    if (R->px && rc->rk.src == im && rc->rk.x1 == o->tex.x1 && rc->rk.y1 == o->tex.y1 && rc->rk.x2 == o->tex.x2 && rc->rk.y2 == o->tex.y2 && rc->rk.ang == o->texRot) return R;
+    if (R->tex) SDL_DestroyTexture(R->tex); if (R->sil) SDL_DestroyTexture(R->sil); free(R->px); memset(R, 0, sizeof *R);
+    double sx = fmin(o->tex.x1, o->tex.x2), sy = fmin(o->tex.y1, o->tex.y2), rw = fabs(o->tex.x2 - o->tex.x1), rh = fabs(o->tex.y2 - o->tex.y1);
+    int fx = o->tex.x2 < o->tex.x1, fy = o->tex.y2 < o->tex.y1;
+    int W = (int)ceil(rw), H = (int)ceil(rh); if (W < 1 || H < 1 || W > 8192 || H > 8192) return NULL;
+    R->px = jb_calloc((size_t)W * H * 4); R->w = W; R->h = H; R->loaded = 1; R->path = im->path;
+    double a = o->texRot * D2R, c = cos(a), sn = sin(a), cx = W / 2.0, cy = H / 2.0;
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+        /* 화면은 위가 + 인데 그림은 아래가 + → 시계 반대 방향으로 보이게 거꾸로 돌려 원본 자리를 찾음 */
+        double dx = x + 0.5 - cx, dy = y + 0.5 - cy, ux = dx * c - dy * sn, uy = dx * sn + dy * c;
+        double u = ux + cx, v = uy + cy; if (u < 0 || v < 0 || u >= rw || v >= rh) continue;
+        if (fx) u = rw - u; if (fy) v = rh - v;
+        int ix = (int)floor(sx + u), iy = (int)floor(sy + v); if (ix < 0 || iy < 0 || ix >= im->w || iy >= im->h) continue;
+        memcpy(R->px + ((size_t)y * W + x) * 4, im->px + ((size_t)iy * im->w + ix) * 4, 4);
+    }
+    rc->rk.src = im; rc->rk.x1 = o->tex.x1; rc->rk.y1 = o->tex.y1; rc->rk.x2 = o->tex.x2; rc->rk.y2 = o->tex.y2; rc->rk.ang = o->texRot;
+    return R;
 }
 static void strokeBox(Obj *o, const double *off, const double *size, SDL_Color c) {
     double w = fabs(size[0]), h = fabs(size[1]), r = o->angle * D2R;

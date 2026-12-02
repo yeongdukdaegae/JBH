@@ -218,6 +218,7 @@ Magellan	importFolder	func	("경로")	importFolder("$0");	Magellan · 폴더 안
 Magellan	importFile	func	("경로") save as ("id")	importFile("$0") save as ("");	Magellan · 경로에 짧은 이름 붙이기 (프로그램 전체 공유 · 복사하지 않음)
 Magellan	setasTexture	func	("이미지 이름", [x1, y1], [x2, y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · 이미지의 그 부분을 텍스쳐로 (텍스쳐 id)
 Magellan	wearTexture	func	("오브젝트 id", "텍스쳐 id")	wearTexture("$0", "");	Magellan · 오브젝트에 텍스쳐 입히기 ("" = 벗기기)
+Magellan	rotateTexture	func	("오브젝트 id", 각도)	rotateTexture("$0", 90);	Magellan · 텍스쳐만 그 각도만큼 더 돌림 (시계 반대 +)
 Magellan	setasAnime	func	(["텍스쳐", …], ms, "id")	setasAnime(["$0"], 100, "");	Magellan · 텍스쳐들을 ms 간격으로 이어 애니메이션
 Magellan	obj	keyword	오브젝트	obj.	mag.obj.id.runAnime("애니", 배속) · applyAnime · breakAnime · animeFrame
 Magellan	setObjTexture	func	("id", "이미지 이름", [x1, y1], [x2, y2])	setObjTexture("$0", "", [0, 0], [32, 32]);	Magellan · 오브젝트에 이미지의 그 부분을 바로 입힘 (예전 방식)

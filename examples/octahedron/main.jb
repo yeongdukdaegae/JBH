@@ -1,0 +1,36 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+Use orbit3d call orb;
+// 정팔면체 — 화면을 누른 채 끌면 돌아감 (블렌더식 턴테이블)
+//   ↑ ↓ = 가까이 · 멀리 · 1 = 앞 · 3 = 오른쪽 · 7 = 위 (블렌더의 숫자 패드처럼) · R = 처음대로
+run{
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    dis.setDisplayColor("#3d3d3d");
+    dis.disableScreenScale();
+    dis.setText([0, 0], "끌기 = 돌리기 · ↑↓ = 가까이 / 멀리 · 1 앞 · 3 오른쪽 · 7 위 · R 처음대로", "help", 20, false, "#c8c8c8");
+    dis.setTextNudge("help", "top left");
+    dis.nudgeObj("help", [true, true], 16, 16);
+    dis.setText([0, 0], "", "info", 18, false, "#8a8a8a");
+    dis.setTextNudge("info", "bottom left");
+    dis.nudgeObj("info", [true, false], 16, 16);
+    // 꼭짓점 6개 (±X · ±Y · ±Z) · 면 8개 (밖에서 볼 때 시계 반대 방향)
+    var compound call v = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    var compound call f = [[1, 3, 5], [3, 2, 5], [2, 4, 5], [4, 1, 5], [3, 1, 6], [2, 3, 6], [4, 2, 6], [1, 4, 6]];
+    var compound call c = [[230, 120, 70], [240, 200, 90], [110, 200, 120], [90, 160, 230], [200, 110, 220], [240, 120, 150], [120, 220, 220], [230, 230, 230]];
+    orb.view(35, 25, 4);
+    loop{
+        orb.drag();
+        if [jaw.isKeyInput("up")]{ orb.zoom(0.97); }
+        if [jaw.isKeyInput("down")]{ orb.zoom(1.03); }
+        if [jaw.isKeyInput("1")]{ orb.view(0, 0, orb.dist); }
+        if [jaw.isKeyInput("3")]{ orb.view(90, 0, orb.dist); }
+        if [jaw.isKeyInput("7")]{ orb.view(0, 89, orb.dist); }
+        if [jaw.isKeyInput("r")]{ orb.view(35, 25, 4); }
+        orb.draw(v, f, c, "oct", 260);
+        obj.info.Text = "방위 " + round(orb.yaw) + "°  고도 " + round(orb.pitch) + "°  거리 " + round(orb.dist * 10) / 10;
+        dis.waitF(1);
+    }
+}

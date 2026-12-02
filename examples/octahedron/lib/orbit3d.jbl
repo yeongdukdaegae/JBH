@@ -1,0 +1,112 @@
+Lib id orbit3d;
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+// orbit3d — 다각형 오브젝트로 그리는 작은 3D 보기 (블렌더식 턴테이블 카메라 · 마우스로 끌어 돌림)
+//   좌표: 블렌더처럼 Z 가 위 · X 오른쪽 · Y 안쪽 (카메라는 물체 가운데 [0, 0, 0] 을 봄)
+//   Use orbit3d call orb;
+//   orb.view(방위각, 고도, 거리);       카메라 — 방위각 = Z 축으로 돈 각도 · 고도 = 위에서 내려다보는 각도 (-89 ~ 89) · 거리 = 가운데에서 떨어진 거리
+//   orb.orbit(가로 각도, 세로 각도);    카메라를 그만큼 더 돌림
+//   orb.zoom(배율);                    거리에 곱함 (0.9 = 가까이 · 1.1 = 멀리)
+//   orb.drag();                        매 프레임 부름 — 화면을 누른 채 끌면 돌림 (블렌더의 가운데 버튼 끌기와 같음 · 물체가 마우스를 따라 돎)
+//   orb.draw(꼭짓점, 면, 색, "이름", 크기);
+//                                      꼭짓점 = [[x, y, z], …] · 면 = [[꼭짓점 번호 셋], …] (밖에서 볼 때 시계 반대 방향 · 번호는 1 부터)
+//                                      색 = [[r, g, b], …] (면마다 · 0 ~ 255) · 면 오브젝트 id = 이름 + 번호 ("oct1" …) · 크기 = 거리 1 에서 길이 1 이 몇 단위인지
+//                                      · 뒤를 보는 면은 감춤 (투명도 0) · 가까운 면을 위에 (레이어) · 빛에 따라 밝기 (면 방향 · 평면 음영)
+//   orb.yaw · orb.pitch · orb.dist     지금 카메라 (읽기)
+//   한계: 면은 삼각형 · 사각형 하나 = 오브젝트 하나 (면이 많으면 느림) · 깊이 버퍼가 없어 오목한 물체는 겹칠 수 있음 · 원근 투영
+
+var float call yaw = 35;
+var float call pitch = 25;
+var float call dist = 4;
+var float call lastX = 0;
+var float call lastY = 0;
+var int call held = 0;
+
+func view(float y, float p, float d){
+    yaw = y; pitch = max(-89, min(89, p)); dist = max(1.2, d);
+}
+func orbit(float dy, float dp){
+    yaw = yaw + dy;
+    if [yaw >= 360]{ yaw = yaw - 360; }
+    if [yaw < 0]{ yaw = yaw + 360; }
+    pitch = max(-89, min(89, pitch + dp));
+}
+func zoom(float f){ dist = max(1.2, min(50, dist * f)); }
+func drag(){
+    if [can.ScreenClicked]{
+        if [held == 1]{ orbit((can.MouseX - lastX) * 0.4, (lastY - can.MouseY) * 0.4); }
+        held = 1; lastX = can.MouseX; lastY = can.MouseY;
+    } else { held = 0; }
+}
+func string hex2(int v){
+    var string call d = "0123456789abcdef";
+    var int call n = max(0, min(255, v));
+    return(charAt(d, floor(n / 16) + 1) + charAt(d, n - floor(n / 16) * 16 + 1));
+}
+func string shade(compound c, int i, float k){
+    return("#" + hex2(round(c[i][1, 1] * k)) + hex2(round(c[i][1, 2] * k)) + hex2(round(c[i][1, 3] * k)));
+}
+func draw(compound verts, compound faces, compound cols, string pre, float size){
+    // 꼭짓점을 카메라 공간으로: Z 축으로 방위각 → X 축으로 고도 · 카메라는 -Y 쪽 dist 에서 +Y 를 봄
+    var float call cy = cos(yaw);
+    var float call sy = sin(yaw);
+    var float call cp = cos(pitch);
+    var float call sp = sin(pitch);
+    var compound call pv = [];
+    var int call i = 1;
+    loop [i <= verts.length]{
+        var float call x = verts[i][1, 1];
+        var float call y = verts[i][1, 2];
+        var float call z = verts[i][1, 3];
+        var float call x1 = x * cy - y * sy;
+        var float call y1 = x * sy + y * cy;
+        var float call y2 = y1 * cp - z * sp;
+        var float call z2 = y1 * sp + z * cp;
+        pv.add([x1, y2 + dist, z2]);
+        i = i + 1;
+    }
+    var float call f = size * dist;
+    var int call k = 1;
+    loop [k <= faces.length]{
+        var int call ia = floor(faces[k][1, 1]);
+        var int call ib = floor(faces[k][1, 2]);
+        var int call ic = floor(faces[k][1, 3]);
+        var float call ax = pv[ia][1, 1];
+        var float call ay = pv[ia][1, 2];
+        var float call az = pv[ia][1, 3];
+        var float call bx = pv[ib][1, 1];
+        var float call by = pv[ib][1, 2];
+        var float call bz = pv[ib][1, 3];
+        var float call qx = pv[ic][1, 1];
+        var float call qy = pv[ic][1, 2];
+        var float call qz = pv[ic][1, 3];
+        // 화면 위치 (원근)
+        var float call pax = f * ax / ay;
+        var float call pay = f * az / ay;
+        var float call pbx = f * bx / by;
+        var float call pby = f * bz / by;
+        var float call pcx = f * qx / qy;
+        var float call pcy = f * qz / qy;
+        var string call id = pre + k;
+        // 화면에서 시계 반대 방향이면 앞면
+        var float call area = (pbx - pax) * (pcy - pay) - (pby - pay) * (pcx - pax);
+        // 면 방향 (카메라 공간) → 밝기 · 빛은 카메라 쪽 왼쪽 위에서
+        var float call ux = bx - ax;
+        var float call uy = by - ay;
+        var float call uz = bz - az;
+        var float call vx = qx - ax;
+        var float call vy = qy - ay;
+        var float call vz = qz - az;
+        var float call nx = uy * vz - uz * vy;
+        var float call ny = uz * vx - ux * vz;
+        var float call nz = ux * vy - uy * vx;
+        var float call nl = sqrt(nx * nx + ny * ny + nz * nz);
+        var float call lit = 0.3;
+        if [nl > 0]{ lit = 0.3 + 0.7 * max(0, (nx * -0.37 + ny * -0.79 + nz * 0.49) / nl); }
+        dis.setObjPlg([pax, pay], [pbx, pby], [pcx, pcy], id, shade(cols, k, lit));
+        if [area > 0]{ dis.setObjAlpha(id, 255); } else { dis.setObjAlpha(id, 0); }
+        dis.setObjLayer(id, 10000 - round((ay + by + qy) * 300));
+        k = k + 1;
+    }
+}

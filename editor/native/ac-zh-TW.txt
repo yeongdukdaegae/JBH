@@ -218,6 +218,7 @@ Magellan	importFolder	func	("경로")	importFolder("$0");	Magellan · 給資料�
 Magellan	importFile	func	("路徑") save as ("id")	importFile("$0") save as ("");	Magellan · 給路徑起一個短名稱 (整個程式共享 · 不復制檔案)
 Magellan	setasTexture	func	("圖片名稱", [x1, y1], [x2, y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · 把圖片的那一部分做成紋理 (紋理 id)
 Magellan	wearTexture	func	("物件 id", "紋理 id")	wearTexture("$0", "");	Magellan · 給物件貼紋理 ("" = 取下)
+Magellan	rotateTexture	func	("物件 id", 角度)	rotateTexture("$0", 90);	Magellan · 只把紋理再轉該角度 (逆時針 +)
 Magellan	setasAnime	func	(["紋理", …], ms, "id")	setasAnime(["$0"], 100, "");	Magellan · 把多個紋理按 ms 間隔連成動畫
 Magellan	obj	keyword	物件	obj.	mag.obj.id.runAnime("動畫", 倍速) · applyAnime · breakAnime · animeFrame
 Magellan	setObjTexture	func	("id", "圖片名稱", [x1, y1], [x2, y2])	setObjTexture("$0", "", [0, 0], [32, 32]);	Magellan · 把圖片的那一部分直接貼到物件上 (舊方式)

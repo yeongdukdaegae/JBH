@@ -10,6 +10,8 @@ run{
     mag.importFile("grid.png") save as ("grid");   // CI: tests/fixtures/plgtex-grid.png 을 grid.png 로
     dis.setObject([-480, 150], "rect", [200, 200], "#ffffff");
     mag.setObjTexture("rect", "grid", [0, 0], [128, 128]);
+    mag.rotateTexture("rect", 45);
+    mag.rotateTexture("rect", 45);   // 합쳐 90 — 왼쪽 위에 원래 오른쪽 위 칸 (붉은색)
     dis.setObjPlg([-230, 230], [-70, 230], [-20, 60], [-280, 60], "trap", "#ffffff");
     mag.setObjTexture("trap", "grid", [0, 0], [128, 128]);
     dis.setObjPlg([40, 250], [260, 200], [230, 70], [60, 40], "skew", "#ffffff");

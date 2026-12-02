@@ -218,6 +218,7 @@ Magellan	importFolder	func	("경로")	importFolder("$0");	Magellan · フォル�
 Magellan	importFile	func	("パス") save as ("id")	importFile("$0") save as ("");	Magellan · パスに短い名前を付ける (プログラム全体で共有 · コピーはしません)
 Magellan	setasTexture	func	("画像の名前", [x1, y1], [x2, y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · 画像のその部分をテクスチャにする (テクスチャ id)
 Magellan	wearTexture	func	("オブジェクト id", "テクスチャ id")	wearTexture("$0", "");	Magellan · オブジェクトにテクスチャを貼る ("" = はがす)
+Magellan	rotateTexture	func	("オブジェクト id", 角度)	rotateTexture("$0", 90);	Magellan · テクスチャだけをその角度だけ回す (反時計回り +)
 Magellan	setasAnime	func	(["テクスチャ", …], ms, "id")	setasAnime(["$0"], 100, "");	Magellan · テクスチャを ms 間隔でつなげてアニメーションにする
 Magellan	obj	keyword	オブジェクト	obj.	mag.obj.id.runAnime("アニメ", 倍速) · applyAnime · breakAnime · animeFrame
 Magellan	setObjTexture	func	("id", "画像の名前", [x1, y1], [x2, y2])	setObjTexture("$0", "", [0, 0], [32, 32]);	Magellan · オブジェクトに画像のその部分を直接貼る (以前の方式)

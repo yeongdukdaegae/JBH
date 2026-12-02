@@ -4,6 +4,7 @@
 · 診斷: 比較本機 · 路由器 · 外部位址 · 公網位址 (公共 STUN)，若是電信業者 NAT · 雙重路由器則提示「轉送也無法進入」 · 新增 Windows 防火牆規則 (系統管理員權限)
 · 伺服器自動開放 — serverSettings.json 中有 "upnp": true 時啟動即開放路由器連接埠，結束時關閉 (JawBreaker · Node.js · Python 伺服器)
 · 多邊形紋理 — 4 個頂點時圖片按該形狀變形貼上 (凸 = 透視 · 凹 = 均勻彎曲) · 3 個頂點時切成該形狀 (暫定) · mag.setObjTexture · wearTexture · 動畫皆可
+· mag.rotateTexture("id", 角度); — 只旋轉紋理 (物件不變 · 逆時針 +)
 修正
 · 旋轉的矩形 · 圓形貼紋理後顏色效果 (setObjColor) · 透明度遺失的問題 (EXE) · 旋轉文字的透明度也一併修正
 

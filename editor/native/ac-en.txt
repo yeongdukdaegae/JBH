@@ -218,6 +218,7 @@ Magellan	importFolder	func	("경로")	importFolder("$0");	Magellan · name every
 Magellan	importFile	func	("path") save as ("id")	importFile("$0") save as ("");	Magellan · give a path a short name (shared by the whole program · nothing is copied)
 Magellan	setasTexture	func	("image name", [x1, y1], [x2, y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · make that part of an image a texture (texture id)
 Magellan	wearTexture	func	("object id", "texture id")	wearTexture("$0", "");	Magellan · put a texture on an object ("" = remove)
+Magellan	rotateTexture	func	("object id", angle)	rotateTexture("$0", 90);	Magellan · rotate only the texture by that angle (counterclockwise +)
 Magellan	setasAnime	func	(["texture", …], ms, "id")	setasAnime(["$0"], 100, "");	Magellan · chain textures every ms into an animation
 Magellan	obj	keyword	object	obj.	mag.obj.id.runAnime("anime", speed) · applyAnime · breakAnime · animeFrame
 Magellan	setObjTexture	func	("id", "image name", [x1, y1], [x2, y2])	setObjTexture("$0", "", [0, 0], [32, 32]);	Magellan · put that part of an image straight on an object (older way)
