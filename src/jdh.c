@@ -2727,6 +2727,11 @@ static int cmdUpdate(int check, int yes, int repair) {
  *   코어는 runtime/src/upnp.c (서버 자동 열기 "upnp": true · Locmitt 와 같은 코드)
  *   jdh port [check] [포트] [tcp|udp]  진단 · open · close · list · firewall · router */
 #include "../runtime/src/upnp.h"
+#ifdef PB_STANDALONE
+#define PBC "PortBreaker"   /* 따로 받는 PortBreaker.exe (jdh 없이 · 마인크래프트 서버 등) */
+#else
+#define PBC "jdh port"
+#endif
 static volatile int PB_STOP;
 #ifdef _WIN32
 static BOOL WINAPI pbCtrl(DWORD t) { (void)t; PB_STOP = 1; return TRUE; }
@@ -2766,7 +2771,7 @@ static int cmdPortCheck(int port, const char *proto) {
     if (found) printf("  공유기의 바깥 주소     %s\n", ext[0] ? ext : "(공유기가 알려 주지 않음)");
     printf("  공인 주소 (STUN)       %s\n", stun ? pub : "(알 수 없음 — 인터넷에 연결되지 않았거나 STUN 이 막힘)");
     int fw = pbFirewallHas(proto, port);
-    if (fw >= 0) printf("  방화벽 규칙            %s\n", fw ? "있음 (PortBreaker 규칙)" : "없음 — 서버를 처음 열 때 Windows 가 묻거나 막을 수 있음 · jdh port firewall 로 추가");
+    if (fw >= 0) printf("  방화벽 규칙            %s\n", fw ? "있음 (PortBreaker 규칙)" : "없음 — 서버를 처음 열 때 Windows 가 묻거나 막을 수 있음 · " PBC " firewall 로 추가");
     if (found) { if (have) printf("  공유기에 열린 포트     있음 → %s:%d%s%s (%s)\n", e.client, e.in, e.lease ? "" : " · 영구", e.enabled ? "" : " · 꺼짐", e.desc); else printf("  공유기에 열린 포트     없음\n"); }
     printf("\n");
     int ek = pb_ip_kind(ext), pk = pb_ip_kind(pub), lk = pb_ip_kind(lan);
@@ -2778,21 +2783,21 @@ static int cmdPortCheck(int port, const char *proto) {
     if (stun && pk == 2) { printf("✖ 통신사 NAT (CGNAT) — 공인 주소가 100.64.x.x 입니다. 포워딩으로는 들어올 수 없습니다.\n"); return 1; }
     if (found && have && lan[0] && !strcmp(e.client, lan)) { printf("✔ 열려 있습니다 — 인터넷 주소: ws://%s:%d\n   정말 들어오는지는 다른 네트워크 (휴대폰 데이터 등) 에서 접속해 확인하십시오 (자기 자신으로는 확인할 수 없음).\n", ext[0] ? ext : pub, port); return 0; }
     if (found && have) { printf("⚠ 그 포트는 이미 다른 기기 (%s) 로 열려 있습니다 — 다른 포트를 쓰거나 공유기 관리 페이지 (http://%s/) 에서 정리하십시오\n", e.client, gw); return 1; }
-    if (found) { printf("✔ 포워딩할 수 있습니다 — jdh port open %d%s   (서버는 serverSettings.json 에 \"upnp\": true 로 켤 때마다 자동)\n", port, strcmp(proto, "TCP") ? " udp" : ""); return 0; }
+    if (found) { printf("✔ 포워딩할 수 있습니다 — " PBC " open %d%s   (서버는 serverSettings.json 에 \"upnp\": true 로 켤 때마다 자동)\n", port, strcmp(proto, "TCP") ? " udp" : ""); return 0; }
     printf("⚠ UPnP 로 열 수 없습니다 — 공유기 관리 페이지에서 직접 포워딩하십시오:\n   주소 http://%s/  ·  내부 주소 %s  ·  포트 %d  ·  %s\n", gw[0] ? gw : "공유기 주소", lan[0] ? lan : "이 PC", port, proto);
     return 1;
 }
 static int cmdPortOpen(int port, const char *proto, int mode, const char *descArg) {   /* mode 0 = 2시간 · 1 = --hold · 2 = --forever */
-    PbGw g; if (!pbFind(&g, 0)) { char gw[64] = ""; pb_gateway(gw, sizeof gw); fprintf(stderr, "  공유기 관리 페이지 (http://%s/) 에서 직접 포워딩하십시오 — jdh port 로 진단\n", gw[0] ? gw : "공유기 주소"); return 1; }
+    PbGw g; if (!pbFind(&g, 0)) { char gw[64] = ""; pb_gateway(gw, sizeof gw); fprintf(stderr, "  공유기 관리 페이지 (http://%s/) 에서 직접 포워딩하십시오 — " PBC " 로 진단\n", gw[0] ? gw : "공유기 주소"); return 1; }
     if (!g.lan[0]) { fprintf(stderr, "✖ 이 PC 의 같은 네트워크 주소를 모릅니다\n"); return 1; }
     char desc[128], why[200]; if (descArg) { snprintf(desc, sizeof desc, "%s", descArg); for (char *q = desc; *q; q++) if (strchr("<>&\"'", *q)) *q = '_'; } else pbDesc(desc, sizeof desc);
     int used = 0;
     if (!pb_add(&g, proto, port, g.lan, desc, mode == 2 ? 0 : 7200, &used, why, sizeof why)) { fprintf(stderr, "✖ %s\n", why); return 1; }
     char ext[64] = ""; pb_extip(&g, ext, sizeof ext);
     printf("✔ 공유기 (%s) 에 포트 %d (%s) 을(를) 열었습니다 → %s:%d  [%s]\n", g.gw, port, proto, g.lan, port, desc);
-    if (ext[0]) printf("  인터넷 주소: %s:%d%s\n", ext, port, pb_ip_kind(ext) ? "  ⚠ 사설 · 통신사 주소 — 밖에서는 못 들어올 수 있음 (jdh port 로 진단)" : "");
-    if (mode == 2 || !used) printf("  영구로 열었습니다 — 다 쓰면 jdh port close %d%s\n", port, strcmp(proto, "TCP") ? " udp" : "");
-    else if (mode == 0) printf("  2시간 뒤 저절로 닫힙니다 (계속 열어 두기 = --hold · 영구 = --forever · 지금 닫기 = jdh port close %d)\n", port);
+    if (ext[0]) printf("  인터넷 주소: %s:%d%s\n", ext, port, pb_ip_kind(ext) ? "  ⚠ 사설 · 통신사 주소 — 밖에서는 못 들어올 수 있음 (" PBC " 로 진단)" : "");
+    if (mode == 2 || !used) printf("  영구로 열었습니다 — 다 쓰면 " PBC " close %d%s\n", port, strcmp(proto, "TCP") ? " udp" : "");
+    else if (mode == 0) printf("  2시간 뒤 저절로 닫힙니다 (계속 열어 두기 = --hold · 영구 = --forever · 지금 닫기 = " PBC " close %d)\n", port);
     fflush(stdout);
     if (mode != 1) return 0;
 #ifdef _WIN32
@@ -2819,7 +2824,7 @@ static int cmdPortOpen(int port, const char *proto, int mode, const char *descAr
     }
     (void)pipeIn;
     int ok = pb_del(&g, proto, port) || pb_del(&g, proto, port);
-    if (ok) printf("✔ 포트 %d (%s) 을(를) 닫았습니다\n", port, proto); else fprintf(stderr, "⚠ 포트 %d (%s) 을(를) 닫지 못했습니다 — %s 뒤 저절로 닫힙니다 (지금 닫기 = jdh port close %d)\n", port, proto, used ? "2시간" : "공유기를 다시 켜면", port);
+    if (ok) printf("✔ 포트 %d (%s) 을(를) 닫았습니다\n", port, proto); else fprintf(stderr, "⚠ 포트 %d (%s) 을(를) 닫지 못했습니다 — %s 뒤 저절로 닫힙니다 (지금 닫기 = " PBC " close %d)\n", port, proto, used ? "2시간" : "공유기를 다시 켜면", port);
     fflush(stdout); return ok ? 0 : 1;
 }
 static int cmdPortClose(int port, const char *proto) {
@@ -2868,7 +2873,7 @@ static int cmdPort(int argc, char **argv) {
         else if (!strcmp(x, "--hold")) mode = 1; else if (!strcmp(x, "--forever")) mode = 2; else if (!strcmp(x, "--remove")) remove = 1;
         else if (!strcmp(x, "--desc")) { if (++i >= argc) die("--desc 뒤에 글이 필요합니다"); desc = argv[i]; }
         else if (isdigit((unsigned char)x[0])) { port = atoi(x); if (port < 1 || port > 65535) die("포트는 1 ~ 65535 입니다: %s", x); }
-        else die("알 수 없는 것입니다: %s (jdh port help)", x);
+        else die("알 수 없는 것입니다: %s (" PBC " help)", x);
     }
     if (!port) port = pbDefPort();
     if (!strcmp(sub, "check")) return cmdPortCheck(port, proto);
@@ -2878,13 +2883,12 @@ static int cmdPort(int argc, char **argv) {
     if (!strcmp(sub, "firewall")) return cmdPortFirewall(port, proto, remove);
     if (!strcmp(sub, "router")) { PbGw g; char gw[64] = ""; if (pb_find(&g, gw, sizeof gw)) snprintf(gw, sizeof gw, "%s", g.gw); else pb_gateway(gw, sizeof gw); if (!gw[0]) { fprintf(stderr, "✖ 공유기 주소를 모릅니다\n"); return 1; } printf("http://%s/\n", gw); return 0; }
     puts("PortBreaker — 공유기 포트 포워딩 (UPnP)\n"
-         "  jdh plugin new <이름> · build <폴더> · install <파일.dll> · list   JawBreaker Dev. 플러그인 (C 로 만든 DLL · sdk/jdh_plugin.h · 설정 창 「중요 설정」 에서 켬)\n"
-         "  jdh port [포트] [tcp|udp]                 진단 (이 PC · 공유기 · 바깥 주소 · 공인 주소 · 통신사 NAT · 이중 공유기 · 방화벽) · 포트 기본 = serverSettings.json 의 port (없으면 7000)\n"
-         "  jdh port open <포트> [tcp|udp] [--hold | --forever] [--desc 이름]  공유기에 포트 열기 (2시간 · --hold = 끝낼 때까지 열어 두고 닫음 · --forever = 영구)\n"
-         "  jdh port close <포트> [tcp|udp]           닫기\n"
-         "  jdh port list                             공유기에 열린 포워딩 (★ = JawBreaker 가 연 것)\n"
-         "  jdh port firewall <포트> [tcp|udp] [--remove]  Windows 방화벽 규칙 (관리자 권한)\n"
-         "  jdh port router                           공유기 관리 페이지 주소\n"
+         "  " PBC " [포트] [tcp|udp]                 진단 (이 PC · 공유기 · 바깥 주소 · 공인 주소 · 통신사 NAT · 이중 공유기 · 방화벽) · 포트 기본 = serverSettings.json 의 port (없으면 7000)\n"
+         "  " PBC " open <포트> [tcp|udp] [--hold | --forever] [--desc 이름]  공유기에 포트 열기 (2시간 · --hold = 끝낼 때까지 열어 두고 닫음 · --forever = 영구)\n"
+         "  " PBC " close <포트> [tcp|udp]           닫기\n"
+         "  " PBC " list                             공유기에 열린 포워딩 (★ = JawBreaker 가 연 것)\n"
+         "  " PBC " firewall <포트> [tcp|udp] [--remove]  Windows 방화벽 규칙 (관리자 권한)\n"
+         "  " PBC " router                           공유기 관리 페이지 주소\n"
          "  서버: serverSettings.json 에 \"upnp\": true 면 켤 때 열고 끌 때 닫음");
     return strcmp(sub, "help") ? 2 : 0;
 }
@@ -2991,6 +2995,65 @@ static void usage(void) {
          "  jdh open                         JawBreaker Dev. 열기\n"
          "  jdh update [--yes] [--repair]    새 버전 확인 · 업데이트 (변경 목록으로 바뀐 파일만 받음 · --repair = 설치된 파일을 모두 검사해 깨진 것도 고침)");
 }
+#ifdef PB_STANDALONE
+/* ---------- PortBreaker.exe — jdh 없이 따로 받는 포트 포워딩 도구 (마인크래프트 서버 등 · 0.9.2) ----------
+ *   PortBreaker [포트] · open · close · list · firewall · router  = jdh port 와 같음
+ *   인자 없이 (더블클릭) = 메뉴: 포트 · TCP/UDP 를 고르고 진단 · 열기 · 닫기 … (창이 바로 닫히지 않게) */
+static int pbAsk(const char *q, char *buf, int n) {
+    printf("%s", q); fflush(stdout);
+    if (!fgets(buf, n, stdin)) return 0;
+    buf[strcspn(buf, "\r\n")] = 0; return 1;
+}
+static int pbMenu(void) {
+    char b[64]; int port = 0; const char *proto = "TCP";
+    puts("PortBreaker " JDH_VERSION " — 공유기 포트 포워딩 (UPnP)\n"
+         "  게임 · 마인크래프트 서버처럼 밖에서 들어와야 하는 포트를 공유기에 엽니다.\n"
+         "  예) 마인크래프트 자바판 25565 TCP · 베드락판 19132 UDP\n");
+    for (;;) {
+        if (!pbAsk("포트 번호 (1 ~ 65535): ", b, sizeof b)) return 0;
+        port = atoi(b); if (port >= 1 && port <= 65535) break;
+        puts("  1 ~ 65535 사이의 수를 넣으십시오.");
+    }
+    if (!pbAsk("1 = TCP (기본) · 2 = UDP: ", b, sizeof b)) return 0;
+    if (b[0] == '2' || !strcasecmp(b, "udp")) proto = "UDP";
+    for (;;) {
+        printf("\n[포트 %d %s]\n  1 진단   2 열기 (이 창을 닫으면 닫힘)   3 영구로 열기   4 닫기\n  5 목록   6 방화벽 허용 (관리자)   7 공유기 관리 페이지   8 포트 바꾸기   0 끝\n", port, proto);
+        if (!pbAsk("> ", b, sizeof b)) return 0;
+        switch (b[0]) {
+        case '1': cmdPortCheck(port, proto); break;
+        case '2': puts("열어 둔 동안 이 창을 닫지 마십시오 — Ctrl+C 를 누르거나 창을 닫으면 포트를 닫습니다."); PB_STOP = 0; cmdPortOpen(port, proto, 1, NULL); PB_STOP = 0; break;
+        case '3': cmdPortOpen(port, proto, 2, NULL); break;
+        case '4': cmdPortClose(port, proto); break;
+        case '5': cmdPortList(); break;
+        case '6': cmdPortFirewall(port, proto, 0); break;
+        case '7': {
+            PbGw g; char gw[64] = ""; if (pb_find(&g, gw, sizeof gw)) snprintf(gw, sizeof gw, "%s", g.gw); else { gw[0] = 0; pb_gateway(gw, sizeof gw); }
+            if (!gw[0]) { puts("✖ 공유기 주소를 모릅니다"); break; }
+            char url[96]; snprintf(url, sizeof url, "http://%s/", gw); printf("%s\n", url);
+#ifdef _WIN32
+            ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL);
+#endif
+            break; }
+        case '8': for (;;) { if (!pbAsk("포트 번호: ", b, sizeof b)) return 0; int p2 = atoi(b); if (p2 >= 1 && p2 <= 65535) { port = p2; break; } }
+                  if (!pbAsk("1 = TCP · 2 = UDP: ", b, sizeof b)) return 0; proto = b[0] == '2' || !strcasecmp(b, "udp") ? "UDP" : "TCP"; break;
+        case '0': case 'q': case 'Q': return 0;
+        default: break;
+        }
+    }
+}
+int main(int argc, char **argv) {
+#ifdef _WIN32
+    SetConsoleOutputCP(65001); SetConsoleCP(65001);
+    { char me[MAX_PATH]; DWORD mn = GetModuleFileNameA(NULL, me, MAX_PATH); if (mn && mn < MAX_PATH) { char *sl = strrchr(me, '\\'); if (sl) { *sl = 0; EXEDIR = xdup(me); } } }
+#endif
+    if (argc < 2) return pbMenu();
+    if (!strcmp(argv[1], "version") || !strcmp(argv[1], "--version")) { puts("PortBreaker " JDH_VERSION); return 0; }
+    char **av = malloc(sizeof(char *) * (size_t)(argc + 2)); av[0] = argv[0]; av[1] = "port";
+    for (int i = 1; i < argc; i++) av[i + 1] = !strcmp(argv[i], "-h") || !strcmp(argv[i], "--help") ? "help" : argv[i];
+    av[argc + 1] = NULL; return cmdPort(argc + 1, av);
+}
+#define main jdh_main_unused
+#endif
 int main(int argc, char **argv) {
 #ifdef _WIN32
     SetConsoleOutputCP(65001);

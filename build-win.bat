@@ -15,6 +15,8 @@ if not exist dist\editor mkdir dist\editor
 if not exist build mkdir build
 %RC% win\app.rc -O coff -o build\app.res.o || exit /b 1
 %CC% -O2 -static -Wall -o dist\bin\jdh.exe src\jdh.c runtime\src\upnp.c build\app.res.o -lshell32 -lwinhttp -lncrypt -lws2_32 || exit /b 1
+rem PortBreaker.exe — jdh 없이 따로 받는 포트 포워딩 도구 (jdh port 와 같은 코드 · 인자 없이 열면 메뉴)
+%CC% -O2 -static -Wall -DPB_STANDALONE -o dist\bin\PortBreaker.exe src\jdh.c runtime\src\upnp.c build\app.res.o -lshell32 -lwinhttp -lncrypt -lws2_32 || exit /b 1
 %CC% -O2 -static -Wall -mwindows -o dist\bin\jbdev.exe src\jbdev.c build\app.res.o -lcomctl32 -lcomdlg32 -lshell32 -lole32 -lgdi32 -luser32 -ladvapi32 -lwinmm || exit /b 1
 xcopy /e /i /q /y editor\native\docs dist\editor\native\docs >nul || exit /b 1
 copy /y editor\native\ac-*.txt dist\editor\native\ >nul || exit /b 1
