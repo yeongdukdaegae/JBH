@@ -8,6 +8,7 @@ Added
 · mag.rotateTexture("id", angle); — rotate only the texture (the object stays · counterclockwise +)
 · YunMint (Use YunMint call yun;) — obJector's 3D camera (instead of SeongBin · same names) · setCam · setMainCamas · cam.name.moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · follow · setZoom · setFov · orbit — SeongBin cannot be used with obJector
 · oje.rotateObj("id", [x, y, z], ms); — turn a 3D model per x · y · z axis (UI still takes one angle)
+· oje.setRenderMode("all" · "range" · "watchable") · oje.setRenderDistance(distance) — draw only polygons within the distance · on screen (fast wide and endless maps)
 · Lite (web edition) also gets polygon textures · mag.rotateTexture · YunMint
 Fixed
 · 3D in HTML · APK stopped with 「offset is out of bounds」 when there were very many triangles (big meshes · a ball seen up close · high-resolution screens)

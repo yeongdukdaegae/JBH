@@ -1171,6 +1171,7 @@ int gfx_call(Node *c, Env *env) {
  *   그리기는 render.c 의 render3d (투영 · 뒷면 감추기 · 깊이 정렬 · 빛) · 2D 는 UI 로만 (born) */
 Cam3 CAM3 = {{0, 2, 6}, {0, 0, 0}, 50, {-0.4, 1, 0.6}, 0.35, 1, 0, 30, 20, 6.5, 1};
 int gfx_oje(void) { return P.oje; }
+int OJE_RMODE = 0; double OJE_RDIST = 100;   /* 그리기 범위 (oje.setRenderMode · setRenderDistance) */
 Obj *gfx_obj(const char *id) { return obj_get(id); }
 static void mat13(Node *a, Env *env, double *out) {
     Value v = ev(a, env);
@@ -1417,6 +1418,12 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (L < 1e-9) RT(c->args.v[0], "빛의 방향이 [0, 0, 0] 입니다"); for (int q = 0; q < 3; q++) CAM3.light[q] = d[q] / L;
         double k = numArg(c->args.v[1], env); (void)k; redraw(); return S_OK;
     }
+    if (IS("setRenderMode")) {   /* "all" = 전부 (처음) · "range" = 눈에서 setRenderDistance 안의 폴리곤만 · "watchable" = 화면에 보이는 폴리곤만 (거리도 함께) */
+        char *m = strArg(c->args.v[0], env); int k = !strcmp(m, "all") ? 0 : !strcmp(m, "range") ? 1 : (!strcmp(m, "watchable") || !strcmp(m, "wathable")) ? 2 : -1;
+        if (k < 0) RT(c->args.v[0], "그리기 모드는 \"all\" · \"range\" · \"watchable\" 입니다 (받은 값: \"%s\")", m);
+        free(m); if (k != OJE_RMODE) { OJE_RMODE = k; redraw(); } return S_OK;
+    }
+    if (IS("setRenderDistance")) { double d = numArg(c->args.v[0], env); if (!(d >= 0)) RT(c->args.v[0], "그리기 거리는 0 이상입니다 (0 = 끝 없음)"); if (d != OJE_RDIST) { OJE_RDIST = d; redraw(); } return S_OK; }
     if (IS("setAmbient")) { double a = numArg(c->args.v[0], env); if (!(a >= 0 && a <= 1)) RT(c->args.v[0], "주변광은 0 ~ 1 입니다"); CAM3.amb = a; redraw(); return S_OK; }
     if (IS("setModelPos")) { Obj *o = modelOf(c, env); double p[3]; mat13(c->args.v[1], env, p); t3Add(o, 0, p, 0); return S_OK; }
     if (IS("moveModel")) { Obj *o = modelOf(c, env); double p[3]; mat13(c->args.v[1], env, p); double ms = numArg(c->args.v[2], env); if (ms < 0) RT(c->args.v[2], "시간은 0 이상입니다"); t3Add(o, 0, p, ms); return S_OK; }

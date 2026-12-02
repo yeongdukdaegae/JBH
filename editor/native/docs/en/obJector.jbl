@@ -50,6 +50,8 @@
 //   oje.setFov(degrees);                        vertical field of view (default 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 direction the light comes from (default [-0.4, 1, 0.6] = upper left front)
 //   oje.setAmbient(0.35);                       ambient light (0 ~ 1) — brightness of faces turned away from the light
+//   oje.setRenderMode("range");                what to draw — "all" = everything (default) · "range" = only polygons within setRenderDistance of the eye · "watchable" = only polygons on screen (distance too)
+//   oje.setRenderDistance(100);                 draw distance (units · starts at 100 · 0 = no limit) — skip far things in wide or endless maps
 //   YunMint: yun.cam.name.follow("model id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (see the YunMint manual) — SeongBin cannot be used with obJector
 //
 // ── Clicking ────────────────────────────

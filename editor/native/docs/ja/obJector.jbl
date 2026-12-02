@@ -50,6 +50,8 @@
 //   oje.setFov(度);                             縦の視野角 (既定 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 光が来る方向 (既定 [-0.4, 1, 0.6] = 左上手前)
 //   oje.setAmbient(0.35);                       環境光 (0 ~ 1) — 光に背を向けた面の明るさ
+//   oje.setRenderMode("range");                描画範囲 — "all" = すべて (最初) · "range" = 目から setRenderDistance 以内のポリゴンだけ · "watchable" = 画面に見えるポリゴンだけ (距離も)
+//   oje.setRenderDistance(100);                 描画距離 (単位 · 最初は 100 · 0 = 無制限) — 広いマップ · 無限マップで遠いものを省いて速く
 //   YunMint: yun.cam.名前.follow("モデル id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (YunMint の説明書) — SeongBin は obJector と使えない
 //
 // ── クリック ───────────────────────────

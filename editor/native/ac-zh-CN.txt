@@ -205,6 +205,8 @@ obJector	setCamera	func	([eye], [look-at])	setCamera([0, 2, 6], [0, 0, 0]);$0	ob
 obJector	setFov	func	(deg)	setFov($0);	obJector · 垂直视场角 (默认 50)
 obJector	setLight	func	([x, y, z], 1)	setLight([-0.4, 1, 0.6], 1);$0	obJector · 光照方向
 obJector	setAmbient	func	(0 ~ 1)	setAmbient($0);	obJector · 环境光
+obJector	setRenderMode	func	("all" | "range" | "watchable")	setRenderMode("$0");	obJector · 绘制范围 (all · range · watchable)
+obJector	setRenderDistance	func	(n)	setRenderDistance($0);	obJector · 绘制距离 (0 = 无限)
 obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
 obJector	waitF	func	(int 帧)	waitF($0);	obJector · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 打开铺满屏幕的显示画面 · (0, 0) = 左下

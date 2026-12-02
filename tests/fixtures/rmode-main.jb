@@ -1,0 +1,20 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+// oje.setRenderMode · setRenderDistance (0.9.2) — 카메라는 [0, 0, 6] 에서 -Z 쪽을 봄 · 빨강 상자 (거리 6) · 초록 상자 (거리 26)
+//   CI: 화면 왼쪽 (빨강) 은 보이고 · 오른쪽 (초록 · 거리 밖) 은 배경 · watchable 은 보이는 것 그대로
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#000000");
+    oje.setAmbient(1);
+    oje.setCamera([0, 0, 6], [0, 0, 0]);
+    oje.setCube([-1.2, 0, 0], [1.6, 1.6, 1.6], "near", "#ff4040");
+    oje.setCube([6, 0, -20], [6, 6, 6], "far", "#40ff40");
+    oje.setCube([0, 0, 12], [2, 2, 2], "behind", "#4040ff");
+    oje.setRenderMode("range");
+    oje.setRenderDistance(15);
+    oje.waitF(5);
+    oje.setRenderMode("watchable");
+    print("rmode ok");
+}

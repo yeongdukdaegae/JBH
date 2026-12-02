@@ -891,6 +891,32 @@ static SDL_Texture *faceTex(Obj *fo, double *uvm) {
     uvm[0] = fmin(T.x1, T.x2); uvm[1] = fmin(T.y1, T.y2); uvm[2] = fabs(T.x2 - T.x1); uvm[3] = fabs(T.y2 - T.y1); uvm[4] = T.x2 < T.x1; uvm[5] = T.y2 < T.y1; uvm[6] = im->w; uvm[7] = im->h;
     return t;
 }
+/* 점 p 에서 삼각형 abc 까지 거리의 제곱 (Ericson · 가장 가까운 점) — oje.setRenderMode("range") */
+static double triDist2(const double *p, const double *a, const double *b, const double *c) {
+    double ab[3], ac[3], ap[3], q[3]; for (int i = 0; i < 3; i++) { ab[i] = b[i] - a[i]; ac[i] = c[i] - a[i]; ap[i] = p[i] - a[i]; }
+    double d1 = dot3(ab, ap), d2 = dot3(ac, ap);
+    if (d1 <= 0 && d2 <= 0) { memcpy(q, a, sizeof q); goto out; }
+    double bp[3]; for (int i = 0; i < 3; i++) bp[i] = p[i] - b[i];
+    double d3 = dot3(ab, bp), d4 = dot3(ac, bp);
+    if (d3 >= 0 && d4 <= d3) { memcpy(q, b, sizeof q); goto out; }
+    double vc = d1 * d4 - d3 * d2;
+    if (vc <= 0 && d1 >= 0 && d3 <= 0) { double v = d1 / (d1 - d3); for (int i = 0; i < 3; i++) q[i] = a[i] + v * ab[i]; goto out; }
+    double cp[3]; for (int i = 0; i < 3; i++) cp[i] = p[i] - c[i];
+    double d5 = dot3(ab, cp), d6 = dot3(ac, cp);
+    if (d6 >= 0 && d5 <= d6) { memcpy(q, c, sizeof q); goto out; }
+    double vb = d5 * d2 - d1 * d6;
+    if (vb <= 0 && d2 >= 0 && d6 <= 0) { double w = d2 / (d2 - d6); for (int i = 0; i < 3; i++) q[i] = a[i] + w * ac[i]; goto out; }
+    double va = d3 * d6 - d5 * d4;
+    if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) { double w = (d4 - d3) / ((d4 - d3) + (d5 - d6)); for (int i = 0; i < 3; i++) q[i] = b[i] + w * (c[i] - b[i]); goto out; }
+    { double den = 1 / (va + vb + vc), v = vb * den, w = vc * den; for (int i = 0; i < 3; i++) q[i] = a[i] + ab[i] * v + ac[i] * w; }
+out:
+    { double d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}; return dot3(d, d); }
+}
+/* 화면 (시야) 의 네 면: 카메라 공간 점이 그 안쪽이면 ≥ 0 — oje.setRenderMode("watchable") */
+static inline double frPlane(int k, const double *v) {
+    double hw = C3W / 2, hh = C3H / 2;
+    return k == 0 ? v[0] * C3f + v[2] * hw : k == 1 ? -v[0] * C3f + v[2] * hw : k == 2 ? v[1] * C3f + v[2] * hh : -v[1] * C3f + v[2] * hh;
+}
 static void render3d(DrawList *dl) {
     if (!gfx_oje()) return;
     int w, h; pixSize(&w, &h); C3W = w; C3H = h;
@@ -905,6 +931,16 @@ static void render3d(DrawList *dl) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
         Model3 *md = o->m3->model; M3 *m = o->m3;
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z};
+        if (OJE_RMODE) {   /* 그리기 범위: 모델 전체가 밖이면 건너뜀 (둘레 구) */
+            if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
+            double R = md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))), d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]};
+            if (OJE_RDIST > 0 && sqrt(dot3(d, d)) - R > OJE_RDIST) continue;
+            if (OJE_RMODE == 2) {
+                double cc[3] = {dot3(d, C3R), dot3(d, C3U), dot3(d, C3F)}; int out = cc[2] < NEAR3 - R;
+                for (int k = 0; k < 4 && !out; k++) { double nl = k < 2 ? hypot(C3f, C3W / 2) : hypot(C3f, C3H / 2); if (frPlane(k, cc) < -R * nl) out = 1; }
+                if (out) continue;
+            }
+        }
         double rx = m->rot[0] * D2R, ry = m->rot[1] * D2R, rz = m->rot[2] * D2R, cx = cos(rx), sx_ = sin(rx), cy = cos(ry), sy_ = sin(ry), cz = cos(rz), sz_ = sin(rz);
         double (*W)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1)), (*Cm)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1));
         for (int k = 0; k < md->nv; k++) {   /* 크기 → Z → X → Y 로 돌림 → 위치 */
@@ -931,6 +967,14 @@ static void render3d(DrawList *dl) {
                 cross3(e1, e2, nn); norm3(nn);
                 double toE[3] = {C3E[0] - W[ia][0], C3E[1] - W[ia][1], C3E[2] - W[ia][2]};
                 if (dot3(nn, toE) <= 0) continue;   /* 뒷면 */
+                if (OJE_RMODE) {   /* range: 눈에서 거리 안의 폴리곤만 · watchable: 화면 (시야) 안에 걸친 폴리곤만 (+ 거리) */
+                    if (OJE_RDIST > 0 && triDist2(C3E, W[ia], W[ib], W[ic]) > OJE_RDIST * OJE_RDIST) continue;
+                    if (OJE_RMODE == 2) {
+                        int out = Cm[ia][2] < NEAR3 && Cm[ib][2] < NEAR3 && Cm[ic][2] < NEAR3;
+                        for (int k = 0; k < 4 && !out; k++) out = frPlane(k, Cm[ia]) < 0 && frPlane(k, Cm[ib]) < 0 && frPlane(k, Cm[ic]) < 0;
+                        if (out) continue;
+                    }
+                }
                 double lit = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light));
                 SDL_Color col = {(Uint8)fmin(255, r * lit), (Uint8)fmin(255, g * lit), (Uint8)fmin(255, b * lit), (Uint8)al};
                 if (Cm[ia][2] > NEAR3 && Cm[ib][2] > NEAR3 && Cm[ic][2] > NEAR3) {

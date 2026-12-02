@@ -110,6 +110,10 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   await pg.waitForTimeout(300);
   const g=await PX(100,-100);ok(g[1]>g[0]*2&&g[1]>g[2]*2,'Lite YunMint + rotateObj [x,y,z]: z+ face green '+g);
   await pg.screenshot({path:(process.env.SHOT_DIR||'/tmp')+'/lite-yun.png'});
+  lg=await runMain('Rmode',fs.readFileSync(ROOT+'/tests/fixtures/rmode-main.jb','utf8'),{});
+  ok(lg.includes('rmode ok'),'Lite setRenderMode: rmode ok');
+  await pg.waitForTimeout(300);
+  {const r=await PX(-170,0),gq=await PX(190,0);ok(r[0]>200&&r[1]<120,'Lite setRenderMode: near cube drawn '+r);ok(gq[0]+gq[1]+gq[2]<40,'Lite setRenderDistance(15): far cube not drawn '+gq);}
   lg=await runMain('SeoBad','Use obJector call oje;\nUse Canvas call can;\nUse SeongBin call seo;\nrun{ oje.setDisplay(); seo.setUpCam(); }\n',{});
   ok(lg.some(x=>x.includes('YunMint')),'Lite: SeongBin not with obJector');
 }

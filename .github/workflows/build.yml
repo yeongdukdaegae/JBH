@@ -579,6 +579,20 @@ jobs:
             if (-not ($k.G -gt $k.R * 2 -and $k.G -gt $k.B * 2)) { Write-Host "✖ YunMint 카메라 · rotateObj 로 z+ 면 (초록) 이 보이지 않습니다: $k"; $bad++ }
             $bm.Dispose()
           } else { Write-Host '✖ YunMint 화면을 저장하지 못했습니다 (yun.png)'; $bad++ }
+          # oje.setRenderMode · setRenderDistance: 거리 15 밖의 초록 상자는 그리지 않음 · 가까운 빨강은 그림 (watchable 로 바꾼 뒤에도)
+          dist\bin\jdh.exe new project RmGame > $null; Copy-Item tests\fixtures\rmode-main.jb RmGame\main.jb -Force
+          dist\bin\jdh.exe build exe RmGame -o RmGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ 그리기 범위 EXE 를 만들지 못했습니다'; $bad++ }
+          $p = Start-Process .\RmGame.exe -ArgumentList '--shot', 'rm.png', '--shot-at', '2000' -RedirectStandardOutput rm-out.txt -RedirectStandardError rm-err.txt -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill() }
+          $ro = Get-Content rm-out.txt -Encoding utf8; $ro; Get-Content rm-err.txt -Encoding utf8
+          if ($ro -notcontains 'rmode ok') { Write-Host '✖ 없음 (그리기 범위): rmode ok'; $bad++ }
+          if (Test-Path rm.png) {
+            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\rm.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
+            $r = $bm.GetPixel([int]($bm.Width / 2 - 170 * $u), [int]($bm.Height / 2)); $g = $bm.GetPixel([int]($bm.Width / 2 + 190 * $u), [int]($bm.Height / 2)); "rmode near=$r far=$g"
+            if ($r.R -lt 200) { Write-Host "✖ 가까운 상자가 그려지지 않았습니다: $r"; $bad++ }
+            if ($g.R + $g.G + $g.B -gt 40) { Write-Host "✖ setRenderDistance(15) 밖의 상자를 그렸습니다: $g"; $bad++ }
+            $bm.Dispose()
+          } else { Write-Host '✖ 그리기 범위 화면을 저장하지 못했습니다 (rm.png)'; $bad++ }
           dist\bin\jdh.exe new project SeoBad > $null; Set-Content SeoBad\main.jb "Use obJector call oje;`nUse Canvas call can;`nUse SeongBin call seo;`nrun{ oje.setDisplay(); seo.setUpCam(); }`n" -Encoding utf8
           $sb = cmd /c "dist\bin\jdh.exe check SeoBad 2>&1"; if ($LASTEXITCODE -eq 0 -or -not ($sb | Where-Object { "$_" -like '*YunMint*' })) { $sb; Write-Host '✖ SeongBin 과 obJector 를 같이 써도 검사를 통과했습니다'; $bad++ }
           # 예제 examples/octahedron (orbit3d.jbl · 정팔면체를 끌어 돌림): 검사

@@ -50,6 +50,8 @@
 //   oje.setFov(도);                             세로 시야각 (기본 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 빛이 오는 방향 (기본 [-0.4, 1, 0.6] = 왼쪽 위 앞)
 //   oje.setAmbient(0.35);                       주변광 (0 ~ 1) — 빛을 등진 면의 밝기
+//   oje.setRenderMode("range");                그리기 범위 — "all" = 전부 (처음) · "range" = 눈에서 setRenderDistance 안의 폴리곤만 · "watchable" = 화면에 보이는 폴리곤만 (거리도 함께)
+//   oje.setRenderDistance(100);                 그리기 거리 (단위 · 처음 100 · 0 = 끝 없음) — 넓은 맵 · 끝없는 맵에서 먼 것을 빼 빠르게
 //   YunMint: yun.cam.이름.follow("모델 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (YunMint 설명서) — SeongBin 은 obJector 와 쓸 수 없음
 //
 // ── 누르기 ─────────────────────────────
