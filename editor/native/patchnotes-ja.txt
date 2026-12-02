@@ -1,3 +1,7 @@
+0.9.2a
+追加
+· PortBreaker.exe — ルーターのポート開放ツールだけを単体で (インストール不要 · リリースから入手 · マインクラフトサーバーなど) · ダブルクリック = メニュー (ポート · TCP/UDP → 診断 · 開く · 永続 · 閉じる · 一覧 · ファイアウォール · ルーター画面) · コマンドラインは jdh port と同じ (PortBreaker open 25565 --hold)
+
 0.9.2
 追加
 · obJector (Use obJector call oje;) — 3D の内蔵ライブラリ · DisPlayer の兄弟 (一緒には使えない · 2D は UI のみ) · setCube (面 id_1 ~ 6) · setSphere · setPlane · setMesh · setModel (.obj · .mtl) · カメラ (orbitCamera · orbitDrag · setCamera) · 光 · 3D のクリック · soundMaster と連携

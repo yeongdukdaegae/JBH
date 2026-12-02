@@ -1,3 +1,7 @@
+0.9.2a
+Added
+· PortBreaker.exe — the router port tool on its own (no install · from the release · e.g. Minecraft servers) · double-click = menu (port · TCP/UDP → diagnose · open · permanent · close · list · firewall · router page) · command line same as jdh port (PortBreaker open 25565 --hold)
+
 0.9.2
 Added
 · obJector (Use obJector call oje;) — built-in 3D library · DisPlayer's brother (not together · 2D only as UI) · setCube (faces id_1 ~ 6) · setSphere · setPlane · setMesh · setModel (.obj · .mtl) · camera (orbitCamera · orbitDrag · setCamera) · light · clicking 3D · works with soundMaster

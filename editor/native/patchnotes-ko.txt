@@ -1,3 +1,7 @@
+0.9.2a
+추가
+· PortBreaker.exe — 공유기 포트 열기 도구만 따로 (설치 없이 · 릴리스에서 받음 · 마인크래프트 서버 등) · 더블클릭 = 메뉴 (포트 · TCP/UDP → 진단 · 열기 · 영구 · 닫기 · 목록 · 방화벽 · 공유기 페이지) · 명령줄은 jdh port 와 같음 (PortBreaker open 25565 --hold)
+
 0.9.2
 추가
 · obJector (Use obJector call oje;) — 3D 내장 라이브러리 · DisPlayer 의 형제 (같이 못 씀 · 2D 는 UI 로만) · setCube (면 id_1 ~ 6) · setSphere · setPlane · setMesh · setModel (.obj · .mtl) · 카메라 (orbitCamera · orbitDrag · setCamera) · 빛 · 3D 누르기 · soundMaster 와 같이

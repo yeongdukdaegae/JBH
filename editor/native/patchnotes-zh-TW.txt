@@ -1,3 +1,7 @@
+0.9.2a
+新增
+· PortBreaker.exe — 單獨的路由器連接埠開放工具 (免安裝 · 從發布頁下載 · 例如 Minecraft 伺服器) · 雙擊 = 選單 (連接埠 · TCP/UDP → 診斷 · 開啟 · 永久 · 關閉 · 列表 · 防火牆 · 路由器頁面) · 命令列與 jdh port 相同 (PortBreaker open 25565 --hold)
+
 0.9.2
 新增
 · obJector (Use obJector call oje;) — 3D 內建函式庫 · DisPlayer 的兄弟 (不能同時使用 · 2D 只作 UI) · setCube (面 id_1 ~ 6) · setSphere · setPlane · setMesh · setModel (.obj · .mtl) · 相機 (orbitCamera · orbitDrag · setCamera) · 光照 · 點擊 3D · 可搭配 soundMaster
