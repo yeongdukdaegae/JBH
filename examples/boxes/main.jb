@@ -1,0 +1,73 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Magellan call mag;
+Use boxes call box;
+// boxes 예제 — 상자 탑 · 무거운 공 · 튀는 공 (뉴턴 역학: 질량 · 충격량 · 탄성 · 중력)
+//   Space = 무거운 공을 탑으로 던짐 · B = 튀는 공 떨어뜨리기 · R = 탑 다시 쌓기 · V = 몸 테두리 보이기 · 끌기 = 돌려 보기
+func stack(){   // 상자 3 × 3 탑 (아래부터)
+    var int call k = 0;
+    loop [k < 9]{
+        var string call id = "c" + k;
+        var float call x = (k % 3 - 1) * 1.05;
+        var float call y = 0.5 + (k - k % 3) / 3 * 1.0;
+        oje.setModelPos(id, [x, y, 0]);
+        oje.setRotation(id, [0, 0, 0]);
+        box.setVelocity(id, [0, 0, 0]);
+        k = k + 1;
+    }
+}
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#20242c");
+    oje.setLight([-0.5, 1, 0.4], 1);
+    oje.setAmbient(0.45);
+    oje.orbitCamera(-35, 18, 15);
+    oje.orbitDrag(1);
+    mag.importFile("floor.png") save as ("tiles");
+    oje.setPlane([0, 0, 0], [30, 1, 30], "floor", "#ffffff");
+    mag.setObjTexture("floor_1", "tiles", [0, 0], [256, 256]);
+    box.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0.2, false);   // 보이지 않는 바닥 (움직이지 않음)
+    var string call cols = "#ff5d8f#4de2b4#ffd166#b69cff#6fb7ff#ff9f5d#9be27a#e27ad8#7ae2e2";
+    var int call k = 0;
+    loop [k < 9]{
+        var string call id = "c" + k;
+        oje.setCube([0, 0, 0], [1, 1, 1], id, jaw.subStr(cols, k * 7 + 1, 7));
+        box.setBox([0, 0, 0], [1, 1, 1], id, 0.1, true);
+        box.setMass(id, 1);
+        k = k + 1;
+    }
+    stack();
+    oje.setSphere([-9, 1, 0], [1.6, 1.6, 1.6], "heavy", "#d0d4dc");
+    box.setBall([-9, 1, 0], 0.8, "heavy", 0.2, true);
+    box.setMass("heavy", 6);
+    oje.setText([0, 0], "Space 공 던지기 · B 튀는 공 · R 다시 쌓기 · V 테두리 · 끌기 = 돌려 보기", "help", 18, false, "#c8c8c8");
+    oje.setTextNudge("help", "top left");
+    oje.nudgeObj("help", [true, true], 24, 16);
+    oje.setText([0, 0], "", "info", 18, false, "#ffd166");
+    oje.setTextNudge("info", "bottom left");
+    oje.nudgeObj("info", [true, false], 24, 16);
+    var int call nb = 0;
+    var int call cool = 0;
+    var bit call vis = false;
+    loop{
+        if [cool > 0]{ cool = cool - 1; }
+        if [cool == 0 && jaw.isKeyInput("space")]{
+            oje.setModelPos("heavy", [-9, 1, 0]);
+            box.setVelocity("heavy", [0, 0, 0]);
+            box.push("heavy", [6 * 14, 6 * 3, 0]);   // 충격량 = 질량 × 속도 (14 단위/초 · 위로 3)
+            cool = 20;
+        }
+        if [cool == 0 && jaw.isKeyInput("b") && nb < 12]{
+            var string call bid = "ball" + nb;
+            oje.setSphere([(nb % 4 - 1.5) * 1.2, 7, 2], [0.6, 0.6, 0.6], bid, "#ff9f5d");
+            box.setBall([(nb % 4 - 1.5) * 1.2, 7, 2], 0.3, bid, 0.8, true);
+            nb = nb + 1; cool = 12;
+        }
+        if [cool == 0 && jaw.isKeyInput("r")]{ stack(); oje.setModelPos("heavy", [-9, 1, 0]); box.setVelocity("heavy", [0, 0, 0]); cool = 20; }
+        if [cool == 0 && jaw.isKeyInput("v")]{ vis = !vis; box.setBoxVisible(vis); cool = 15; }
+        obj.info.Text = "공 속도 " + round(obj.heavy.Xvel * 10) / 10.0 + " · 튀는 공 " + nb + "개 · 맨 위 상자 높이 " + round(obj.c7.Ypos * 10) / 10.0;
+        oje.waitF(1);
+    }
+}
