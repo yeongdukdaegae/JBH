@@ -189,6 +189,63 @@ DisPlayer	setTilemap	func	([x, y], "타일맵")	setTilemap($0);	DisPlayer · Pla
 DisPlayer	displayX	var	int	displayX	DisPlayer · display width (screen units)
 DisPlayer	displayY	var	int	displayY	DisPlayer · display height (screen units)
 DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 1 in landscape (width ≥ height) · 0 in portrait
+obJector	setCube	func	([x, y, z], [w, h, d], "id", color)	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · a box (faces id_1 ~ 6 · 1 = top · 2 = x+ · sides counterclockwise · 6 = bottom)
+obJector	setSphere	func	([x, y, z], [diameter], "id", color)	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · a sphere (face id_1)
+obJector	setPlane	func	([x, y, z], [w, 0, d], "id", color)	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · a floor plate (faces up · face id_1)
+obJector	setMesh	func	([x, y, z], [size], "id", vertices, faces, color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · a shape from compounds (id_k per face)
+obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · an .obj model (face id_k per material)
+obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · model position
+obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · move over ms
+obJector	setRotation	func	("id", [x, y, z])	setRotation("$0", [0, 0, 0]);	obJector · rotation (degrees · Z → X → Y)
+obJector	rotateModel	func	("id", [x, y, z], ms)	rotateModel("$0", [0, 90, 0], 500);	obJector · rotate more from the current angle
+obJector	setModelScale	func	("id", [x, y, z])	setModelScale("$0", [1, 1, 1]);	obJector · model size
+obJector	orbitCamera	func	(azimuth, elevation, distance)	orbitCamera(35, 25, $0);	obJector · a camera around the look-at point
+obJector	orbitDrag	func	(bit)	orbitDrag(1);$0	obJector · drag to orbit the camera (Blender-style)
+obJector	setCamera	func	([eye], [look-at])	setCamera([0, 2, 6], [0, 0, 0]);$0	obJector · camera position · look-at point
+obJector	setFov	func	(deg)	setFov($0);	obJector · vertical field of view (default 50)
+obJector	setLight	func	([x, y, z], 1)	setLight([-0.4, 1, 0.6], 1);$0	obJector · direction light comes from
+obJector	setAmbient	func	(0 ~ 1)	setAmbient($0);	obJector · ambient light
+obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · inside run{ } · binds this whole file to an object (runs when the object is created)
+obJector	waitF	func	(int frames)	waitF($0);	obJector · wait n display frames (60fps ≈ 16.7ms)
+obJector	setDisplay	func	()	setDisplay();$0	obJector · open the full-screen display · (0, 0) = bottom left
+obJector	setDisplayColor	func	(string hex)	setDisplayColor("#$0");	obJector · set the display color (e.g. "#1e90ff")
+obJector	setFont	func	("path.ttf")	setFont("$0");	obJector · font of text objects (.ttf · a Magellan file name works too)
+obJector	setupObject	func	()	setupObject();$0	obJector · enable objects in this project
+obJector	setObject	func	([x, y], "id", [width, height], color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · create or replace an object · position is its center
+obJector	setObjScale	func	("id", [width, height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · resize · obj.Xscale / obj.Yscale = current values
+obJector	setObjPos	func	("id", [x, y])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · move · obj.Xpos / obj.Ypos = current values
+obJector	getVar	func	("id", "name") as variable	getVar("$0", "coord") as ;	obJector · read coord · scale · color · "scale[1, 2]" into a variable
+obJector	moveObj	func	("id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · move to [x, y] over ms (waits until done · without for it jumps)
+obJector	setText	func	([x, y], "text", "id", size, outline, color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · text object · change the text with obj.id.Text · outline is true/false
+obJector	nudgeObj	func	("id", [left, up], x gap, y gap)	nudgeObj("$0", [true, true], 16, 16);	obJector · snap to a screen edge · [true, true] = top left, [false, false] = bottom right
+obJector	setTextNudge	func	("id", "anchor")	setTextNudge("$0", "left");	obJector · text position anchor · "center" · "left" · "right" · "top" · "bottom" · "top left" …
+obJector	setObjNudge	func	("id", "anchor")	setObjNudge("$0", "left");	obJector · object position anchor (pivot) · with "left" the left end stays put when the size changes (HP bars …)
+obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · show the [screenX, screenY] corner label (default)
+obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · hide the [screenX, screenY] corner label
+obJector	setResol	func	(int 짧은 쪽)	setResol($0);	obJector · resolution — the short side of the screen becomes that many units · 0 = fit the screen (default)
+obJector	setParent	func	() ("child") as ("parent")	setParent() ("$0") as ("");	obJector · the child moves with its parent (and can still move on its own)
+obJector	setLink	func	("id1", "id2")	setLink("$0", "");	obJector · tie two objects — whichever moves, both move ("" = untie)
+obJector	removeObj	func	("id")	removeObj("$0");	obJector · delete an object (its children stay)
+obJector	cloneObj	func	("원본", "새 id")	cloneObj($0);	obJector · clone an object (shape · tags · collider · parent · its bound code starts fresh)
+obJector	escParent	func	("id")	escParent("$0");	obJector · leave the parent — detach from it
+obJector	splitParent	func	("id")	splitParent("$0");	obJector · break up the family — detach all children
+obJector	setObjLayer	func	("id", int layer)	setObjLayer($0);	obJector · drawing order — higher is on top (default 0)
+obJector	ascendObjLayer	func	("id", int n)	ascendObjLayer("$0", 1);	obJector · raise the layer of the object and its children by n (negative = lower)
+obJector	setTxtContent	func	("id", "content")	setTxtContent("$0", "");	obJector · change a text object's content (same as obj.id.Text = "content";)
+obJector	tagObj	func	("id", "tag")	tagObj($0);	obJector · add a tag → "<tag>" in an id field calls them all
+obJector	setObjCyl	func	([x, y], "id", radius, color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	obJector · create or replace a circle object · position is the center
+obJector	setObjPlg	func	([x, y], [x, y], [x, y], [x, y], "id", 색)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · a polygon object from 3 or 4 corners (leave out the 4th for 3)
+obJector	setObjAlpha	func	("id", 0 ~ 255)	setObjAlpha("$0", 128);	obJector · opacity — 0 invisible · 255 opaque
+obJector	disableObj	func	("id")	disableObj("$0");	obJector · disable — not drawn · doesn't move (children too)
+obJector	enableObj	func	("id")	enableObj("$0");	obJector · enable again
+obJector	setObjColor	func	("id", color)	setObjColor("$0", "#ffffff");	obJector · change the color · gradually with for ms
+obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setGlow	func	("id", color, strength)	setGlow($0);	obJector · glow — that color spreads around the shape (strength = distance · 0 = off)
+obJector	rotateObj	func	("id", angle, ms)	rotateObj("$0", 90, 500);	obJector · rotate by angle (degrees) more from the current angle — counterclockwise + · over ms (0 = at once)
+obJector	setRenderLimit	func	(int radius)	setRenderLimit($0);	obJector · draw only within this radius (screen px) of the main camera · 0 = no limit
+obJector	displayX	var	int	displayX	obJector · display width (screen units)
+obJector	displayY	var	int	displayY	obJector · display height (screen units)
+obJector	idWidthmode	var	bit	idWidthmode	obJector · 1 in landscape (width ≥ height) · 0 in portrait
 colliders	setVelocity	func	("id", [x, y])	setVelocity("$0", [0, 0]);	colliders · velocity vector (px/s, up is +) · [0, 0] stops
 colliders	setVelocityX	func	("id", 속도)	setVelocityX("$0", 0);	colliders · horizontal velocity only (vertical stays)
 colliders	setVelocityY	func	("id", 속도)	setVelocityY("$0", 0);	colliders · vertical velocity only (horizontal stays · up is +)

@@ -1,0 +1,72 @@
+// obJector — 3D の内蔵ライブラリ (読み取り専用の説明書 · 0.9.2) · DisPlayer の兄弟
+//   Use obJector call oje;
+//   · DisPlayer とは一緒に使えません (兄弟げんか — プログラム全体でどちらか一方) · colliders も使えません
+//   · 2D は UI としてのみ: oje.setText · setObject · setObjCyl · setObjPlg で作った 2D オブジェクトは画面に固定 (3D の上に描く)
+//   · DisPlayer と同じ名前の命令はそのまま使える (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
+//   · 下位ライブラリ: Canvas (3D のクリック · ボタン) · Magellan (面のテクスチャ · .obj の名前付け) · SeongBin (3D カメラの追従 · 倍率) · soundMaster (3D 位置の音)
+//   · EXE · HTML · APK · Web 版 (Lite) すべて
+//
+// ── 座標 ───────────────────────────────
+//   Y が上 (多くの .obj ファイルと同じ) · X 右 · Z 手前 (画面の外) · 単位は自由 (大きさ · カメラ距離と合わせる)
+//   回転 [x, y, z] (度) — 適用順 Z → X → Y
+//
+// ── 始め ───────────────────────────────
+//   oje.setDisplay();  oje.setupObject();         DisPlayer と同じく画面 · オブジェクト機能をオン
+//
+// ── モデルを作る ────────────────────────
+//   oje.setCube([x, y, z], [幅, 高さ, 奥行き], "id", 色);
+//                                直方体 (箱) — 面ごとにオブジェクト "id_1" ~ "id_6" (色 · 透明度 · テクスチャを別々に)
+//                                · 最初に作ったとき 1 = 上面 · 2 = x+ 側 · 側面は上から見て反時計回りに 3 (z-) · 4 (x-) · 5 (z+) · 6 = 底面
+//                                · 面はモデルと一緒に回る (1 がいつも上とは限らない) · 同じ id でもう一度呼ぶと位置 · 大きさを変える
+//                                  (色が前と同じなら面ごとの色 · テクスチャはそのまま · 違えば全部の面がその色)
+//                                · テクスチャ: mag.setObjTexture("id_1", "画像", [0, 0], [64, 64]); — 側面は画像の上が上 · 上面は z- 側 · 底面は z+ 側
+//   oje.setSphere([x, y, z], [直径 x, y, z], "id", 色);      球 (面ひとつ = "id_1" · テクスチャは経緯度で巻く)
+//   oje.setPlane([x, y, z], [幅, 0, 奥行き], "id", 色);       床板 (上向き · 面 "id_1")
+//   oje.setMesh([x, y, z], [大きさ x, y, z], "id", 頂点, 面, 色);
+//                                自作の形 — 頂点 = [[x, y, z], …] · 面 = [[番号 3 つか 4 つ], …] (外から見て反時計回り · 番号は 1 から)
+//                                · 面ごとに "id_k" · 例) 正八面体
+//                                  var compound call v = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+//                                  var compound call f = [[1, 3, 5], [3, 2, 5], [2, 4, 5], [4, 1, 5], [3, 1, 6], [2, 3, 6], [4, 2, 6], [1, 4, 6]];
+//                                  oje.setMesh([0, 0, 0], [1, 1, 1], "oct", v, f, "#ffd166");
+//   oje.setModel([x, y, z], [大きさ x, y, z], "id", "モデル");
+//                                .obj ファイル — "モデル" = mag.importFile("ship.obj") save as ("ship"); の名前またはプロジェクト内のパス ("models/ship.obj")
+//                                · .mtl の材質ごとに面 "id_1" … (Kd = 色 · map_Kd = テクスチャ · 画像もプロジェクトに入れる) · 材質がなければ "id_1" ひとつ
+//                                · v · vt · f (多角形は三角形に) · 負の番号 · vn は読まない (面ごとのフラットシェーディング) · 大きさ 1 = ファイルの大きさそのまま
+//
+// ── 動かす ─────────────────────────────
+//   oje.setModelPos("id", [x, y, z]);           すぐにその位置へ
+//   oje.moveModel("id", [x, y, z], ms);         ms かけてまっすぐ (待たない)
+//   oje.setRotation("id", [x, y, z]);           回転をその角度に
+//   oje.rotateModel("id", [x, y, z], ms);       今の角度からさらに回す (ms かけて · 0 = すぐ · 回転中にまた呼ぶとその目標からさらに)
+//   oje.setModelScale("id", [x, y, z]);         大きさ
+//   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     位置 (読み · 書き) · obj.id.Xscale · Yscale · Zscale 大きさ · obj.id.Color
+//   · タグ · removeObj · cloneObj (面も一緒に) · disableObj · BelongObj (帰属コード) · メソッドはすべて 2D オブジェクトと同じ · 面だけを消したり複製したりはできない
+//   · dis.rotateObj は 2D 用 — 3D モデルは rotateModel
+//
+// ── カメラ · 光 ─────────────────────────
+//   oje.orbitCamera(方位角, 高度, 距離);        注視点 (既定 [0, 0, 0]) を回るカメラ — 方位角 = 上から見た回転 · 高度 = 見下ろす角度 (-89 ~ 89)
+//   oje.orbitDrag(1);                           画面を押したままドラッグするとカメラが回る (Blender 風ターンテーブル · 物体がマウスに付いて回る) · 0 = オフ
+//   oje.setCamera([目 x, y, z], [注視点 x, y, z]);   カメラの位置と注視点を直接
+//   oje.setFov(度);                             縦の視野角 (既定 50 · 5 ~ 170)
+//   oje.setLight([x, y, z], 1);                 光が来る方向 (既定 [-0.4, 1, 0.6] = 左上手前)
+//   oje.setAmbient(0.35);                       環境光 (0 ~ 1) — 光に背を向けた面の明るさ
+//   SeongBin: seo.cam.名前.follow("モデル id") = 3D カメラがそのモデルを中央にして追う · setZoom(2) = 2 倍近く
+//
+// ── クリック ───────────────────────────
+//   can.obj.id.isMouseTouched · can.setasButton("id") · IsButtonClicked … — モデル id でも面 id ("box_2") でも · いちばん手前に見える面で判定
+//
+// ── 制限 ───────────────────────────────
+//   · 深度バッファがないため三角形ごとに奥から描く — 互いに突き抜ける面は前後が違うことがある
+//   · テクスチャは三角形を細かく分けて遠近を近似 · 繰り返し UV (1 を超える) は三角形ごとに 1 マスの中へ移す
+//   · 影 · 反射 · なめらかな陰影 (法線) はない · とても多くの三角形 (数万) は遅い
+//
+// ── 例) ドラッグで回す箱 ────────────────
+//   Use obJector call oje;  Use Magellan call mag;
+//   run{
+//       oje.setDisplay(); oje.setupObject(); oje.setDisplayColor("#3d3d3d");
+//       oje.setCube([0, 0, 0], [2, 2, 2], "box", "#e08040");
+//       oje.setObjColor("box_2", "#4080e0");
+//       oje.orbitCamera(35, 25, 7);  oje.orbitDrag(1);
+//       oje.setText([0, 0], "ドラッグで回す", "help", 24, false, "#ffffff");  oje.nudgeObj("help", [true, true], 16, 16);
+//       loop{ oje.rotateModel("box", [0, 1, 0], 0); oje.waitF(1); }
+//   }

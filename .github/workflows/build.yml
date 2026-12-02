@@ -550,6 +550,22 @@ jobs:
             if ($c.R + $c.G + $c.B -gt 30) { Write-Host "✖ 삼각형 밖까지 그렸습니다 (자르기): $c"; $bad++ }
             $bm.Dispose()
           } else { Write-Host '✖ 다각형 텍스쳐 화면을 저장하지 못했습니다 (plgtex.png)'; $bad++ }
+          # obJector (3D · 0.9.2): 큐브 면 · .obj (재질 · map_Kd) · 메쉬 · 복제 · Zpos · 3D 누르기 (--keys) — EXE 화면을 떠서 픽셀로 · DisPlayer 와 같이 쓰면 검사 오류
+          dist\bin\jdh.exe new project OjeGame > $null; Copy-Item tests\fixtures\oje-main.jb OjeGame\main.jb -Force
+          Copy-Item tests\fixtures\oje-torus.obj, tests\fixtures\oje-torus.mtl OjeGame\ -Force; Copy-Item tests\fixtures\plgtex-grid.png OjeGame\oje-grid.png -Force
+          dist\bin\jdh.exe build exe OjeGame -o OjeGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ obJector EXE 를 만들지 못했습니다'; $bad++ }
+          $p = Start-Process .\OjeGame.exe -ArgumentList '--keys', '700:click@70;-70:d,800:click@70;-70:u', '--shot', 'oje.png', '--shot-at', '3500' -RedirectStandardOutput oje-out.txt -RedirectStandardError oje-err.txt -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill() }
+          $oo = Get-Content oje-out.txt -Encoding utf8; $oo; Get-Content oje-err.txt -Encoding utf8
+          foreach ($e in @('oje faces #ffffff #4080e0 #e08040 torus #ffffff #e63333', 'oje clone #4080e0 x=3 z=-2.5', 'oje button box_2=1')) { if ($oo -notcontains $e) { Write-Host "✖ 없음 (obJector): $e"; $bad++ } }
+          if (Test-Path oje.png) {
+            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\oje.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
+            $k = $bm.GetPixel([int]($bm.Width / 2 + 70 * $u), [int]($bm.Height / 2 + 70 * $u)); "box_2 pixel=$k"
+            if (-not ($k.B -gt $k.R -and $k.B -gt 80)) { Write-Host "✖ obJector 큐브의 x+ 면 (파랑) 이 그려지지 않았습니다: $k"; $bad++ }
+            $bm.Dispose()
+          } else { Write-Host '✖ obJector 화면을 저장하지 못했습니다 (oje.png)'; $bad++ }
+          dist\bin\jdh.exe new project OjeBad > $null; Set-Content OjeBad\main.jb "Use obJector call oje;`nUse DisPlayer call dis;`nrun{ oje.setDisplay(); }`n" -Encoding utf8
+          $ob = cmd /c "dist\bin\jdh.exe check OjeBad 2>&1"; if ($LASTEXITCODE -eq 0 -or -not ($ob | Where-Object { "$_" -like '*DisPlayer*obJector*' })) { $ob; Write-Host '✖ DisPlayer 와 obJector 를 같이 써도 검사를 통과했습니다'; $bad++ }
           # 예제 examples/octahedron (orbit3d.jbl · 정팔면체를 끌어 돌림): 검사
           $oc = cmd /c "dist\bin\jdh.exe check examples\octahedron 2>&1"; $oc; if ($LASTEXITCODE) { Write-Host '✖ examples/octahedron 검사 실패'; $bad++ }
           # 객체지향 (.jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends · dis.cloneObj) — 웹 시험과 같은 main.jb · 같은 줄
@@ -754,7 +770,7 @@ jobs:
           Get-Content jbdev-shot.log -Encoding utf8
           $bad = 0
           foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=10 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
+          if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=11 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac items=[1-9][0-9]* first=' -Quiet -Encoding utf8)) { Write-Host '✖ jaw. 자동완성 목록이 뜨지 않았습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern 'doc jawbreaker.jbl lines=[1-9][0-9]+ ro=1' -Quiet -Encoding utf8)) { Write-Host '✖ 내장 설명서를 읽기 전용으로 열지 못했습니다'; $bad++ }
           if (-not (Test-Path RunGame\RunGame.html)) { Write-Host '✖ HTML 만들기 결과가 없습니다'; $bad++ } elseif (-not (Select-String -Path RunGame\RunGame.html -SimpleMatch 'run ok 2' -Quiet -Encoding utf8)) { Write-Host '✖ HTML 에 프로젝트가 들어가지 않았습니다'; $bad++ }

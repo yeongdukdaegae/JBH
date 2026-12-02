@@ -189,6 +189,63 @@ DisPlayer	setTilemap	func	([x, y], "타일맵")	setTilemap($0);	DisPlayer · 타
 DisPlayer	displayX	var	int	displayX	DisPlayer · 디스플레이 가로 크기 (화면 단위)
 DisPlayer	displayY	var	int	displayY	DisPlayer · 디스플레이 세로 크기 (화면 단위)
 DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 가로 모드(가로 ≥ 세로)면 1 · 세로 모드면 0
+obJector	setCube	func	([x, y, z], [가로, 높이, 깊이], "id", 색)	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 상자 (면 id_1 ~ 6 · 1 = 위 · 2 = x+ · 옆면은 시계 반대 · 6 = 아래)
+obJector	setSphere	func	([x, y, z], [지름], "id", 색)	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 구 (면 id_1)
+obJector	setPlane	func	([x, y, z], [가로, 0, 깊이], "id", 색)	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · 바닥판 (위를 봄 · 면 id_1)
+obJector	setMesh	func	([x, y, z], [크기], "id", 꼭짓점, 면, 색)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · compound 로 만든 모양 (면마다 id_k)
+obJector	setModel	func	([x, y, z], [크기], "id", "모델")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · .obj 모델 (재질마다 면 id_k)
+obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · 모델 위치
+obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · ms 동안 이동
+obJector	setRotation	func	("id", [x, y, z])	setRotation("$0", [0, 0, 0]);	obJector · 돌림 각도 (도 · Z → X → Y)
+obJector	rotateModel	func	("id", [x, y, z], ms)	rotateModel("$0", [0, 90, 0], 500);	obJector · 지금 각도에서 더 돌림
+obJector	setModelScale	func	("id", [x, y, z])	setModelScale("$0", [1, 1, 1]);	obJector · 모델 크기
+obJector	orbitCamera	func	(방위각, 고도, 거리)	orbitCamera(35, 25, $0);	obJector · 보는 곳을 둘러싼 카메라
+obJector	orbitDrag	func	(bit)	orbitDrag(1);$0	obJector · 끌어서 카메라 돌리기 (블렌더식)
+obJector	setCamera	func	([눈], [보는 곳])	setCamera([0, 2, 6], [0, 0, 0]);$0	obJector · 카메라 자리 · 보는 곳
+obJector	setFov	func	(도)	setFov($0);	obJector · 세로 시야각 (기본 50)
+obJector	setLight	func	([x, y, z], 1)	setLight([-0.4, 1, 0.6], 1);$0	obJector · 빛이 오는 방향
+obJector	setAmbient	func	(0 ~ 1)	setAmbient($0);	obJector · 주변광
+obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)
+obJector	waitF	func	(int 프레임)	waitF($0);	obJector · 화면 프레임 n 개만큼 기다림 (60fps ≈ 16.7ms)
+obJector	setDisplay	func	()	setDisplay();$0	obJector · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래
+obJector	setDisplayColor	func	(string 헥스)	setDisplayColor("#$0");	obJector · 디스플레이 색 설정 (예: "#1e90ff")
+obJector	setFont	func	("경로.ttf")	setFont("$0");	obJector · 글자 오브젝트의 글꼴 (.ttf · Magellan 이 있으면 파일 이름도)
+obJector	setupObject	func	()	setupObject();$0	obJector · 이 프로젝트에서 오브젝트 기능을 켬
+obJector	setObject	func	([x, y], "id", [가로, 세로], 색)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 오브젝트를 만들거나 덮어씀 · 위치는 가운데
+obJector	setObjScale	func	("id", [가로, 세로])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · 크기 바꾸기 · obj.Xscale / obj.Yscale = 지금 값
+obJector	setObjPos	func	("id", [x, y])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · 위치 바꾸기 · obj.Xpos / obj.Ypos = 지금 값
+obJector	getVar	func	("id", "이름") as 변수	getVar("$0", "coord") as ;	obJector · coord · scale · color · "scale[1, 2]" 를 변수로 가져옴
+obJector	moveObj	func	("id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · ms 동안 [x, y] 로 이동 (끝날 때까지 기다림 · for 를 빼면 바로)
+obJector	setText	func	([x, y], "글자 내용", "id", 크기, 테두리, 색)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · 글자 오브젝트 · 내용은 obj.id.Text 로 바꿈 · 테두리는 true/false
+obJector	nudgeObj	func	("id", [왼쪽, 위], x간격, y간격)	nudgeObj("$0", [true, true], 16, 16);	obJector · 화면 가장자리에 붙임 · [true, true] = 왼쪽 위, [false, false] = 오른쪽 아래
+obJector	setTextNudge	func	("id", "기준점")	setTextNudge("$0", "left");	obJector · 글자 위치 기준점 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
+obJector	setObjNudge	func	("id", "기준점")	setObjNudge("$0", "left");	obJector · 오브젝트 위치 기준점(피벗) · "left" 면 크기를 바꿔도 왼쪽 끝 고정 (체력바 등)
+obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · 구석의 [screenX, screenY] 표시 켜기 (기본)
+obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · 구석의 [screenX, screenY] 표시 끄기
+obJector	setResol	func	(int 짧은 쪽)	setResol($0);	obJector · 해상도 — 화면의 짧은 쪽을 그 단위 수로 · 0 = 화면에 맞춤 (기본)
+obJector	setParent	func	() ("자식") as ("부모")	setParent() ("$0") as ("");	obJector · 부모가 움직이면 자식도 같이 움직임 (자식은 따로도 움직임)
+obJector	setLink	func	("id1", "id2")	setLink("$0", "");	obJector · 두 오브젝트를 묶음 — 어느 쪽이 움직여도 같이 움직임 ("" = 풀기)
+obJector	removeObj	func	("id")	removeObj("$0");	obJector · 오브젝트 지우기 (자식은 남음)
+obJector	cloneObj	func	("원본", "새 id")	cloneObj($0);	obJector · 오브젝트를 복제 (모양 · 태그 · 충돌 · 부모 · 귀속 코드는 처음부터)
+obJector	escParent	func	("id")	escParent("$0");	obJector · 부모 상속 해제 — 부모에게서 떨어짐
+obJector	splitParent	func	("id")	splitParent("$0");	obJector · 부모의 가정해체 — 자식을 모두 떼어냄
+obJector	setObjLayer	func	("id", int 레이어)	setObjLayer($0);	obJector · 그리는 순서 — 클수록 위 (기본 0)
+obJector	ascendObjLayer	func	("id", int n)	ascendObjLayer("$0", 1);	obJector · 오브젝트와 자식들의 레이어를 n 만큼 올림 (음수 = 내림)
+obJector	setTxtContent	func	("id", "내용")	setTxtContent("$0", "");	obJector · 글자 오브젝트의 내용을 바꿈 (obj.id.Text = "내용"; 과 같음)
+obJector	tagObj	func	("id", "태그")	tagObj($0);	obJector · 태그 붙이기 → id 란에 "<태그>" 로 모두 부름
+obJector	setObjCyl	func	([x, y], "id", 반지름, 색)	setObjCyl([$0, 0], "id", 50, "#ffffff");	obJector · 원 오브젝트를 만들거나 덮어씀 · 위치는 가운데
+obJector	setObjPlg	func	([x, y], [x, y], [x, y], [x, y], "id", 색)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · 꼭짓점 3 · 4개로 다각형 오브젝트 (3개면 4번째를 빼고 씀)
+obJector	setObjAlpha	func	("id", 0 ~ 255)	setObjAlpha("$0", 128);	obJector · 투명도 — 0 안 보임 · 255 불투명
+obJector	disableObj	func	("id")	disableObj("$0");	obJector · 비활성화 — 안 그리고 · 안 움직임 (자식도)
+obJector	enableObj	func	("id")	enableObj("$0");	obJector · 다시 활성화
+obJector	setObjColor	func	("id", 색)	setObjColor("$0", "#ffffff");	obJector · 색 바꾸기 · for ms 면 서서히
+obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setGlow	func	("id", 색, 세기)	setGlow($0);	obJector · 빛 번짐 — 모양 둘레로 그 색이 번짐 (세기 = 번지는 거리 · 0 = 없앰)
+obJector	rotateObj	func	("id", 각도, ms)	rotateObj("$0", 90, 500);	obJector · 지금 각도에서 각도(도)만큼 더 돌림 — 시계 반대 방향 + · ms 동안 서서히 (0 = 바로)
+obJector	setRenderLimit	func	(int 반지름)	setRenderLimit($0);	obJector · 메인 카메라 가운데에서 반지름(화면 픽셀) 안만 그림 · 0 = 제한 없음
+obJector	displayX	var	int	displayX	obJector · 디스플레이 가로 크기 (화면 단위)
+obJector	displayY	var	int	displayY	obJector · 디스플레이 세로 크기 (화면 단위)
+obJector	idWidthmode	var	bit	idWidthmode	obJector · 가로 모드(가로 ≥ 세로)면 1 · 세로 모드면 0
 colliders	setVelocity	func	("id", [x, y])	setVelocity("$0", [0, 0]);	colliders · 속도 벡터 (px/초, 위쪽 +) · [0, 0] 이면 멈춤
 colliders	setVelocityX	func	("id", 속도)	setVelocityX("$0", 0);	colliders · 가로 속도만 (세로는 그대로)
 colliders	setVelocityY	func	("id", 속도)	setVelocityY("$0", 0);	colliders · 세로 속도만 (가로는 그대로 · 위쪽 +)

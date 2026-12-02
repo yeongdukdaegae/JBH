@@ -189,6 +189,63 @@ DisPlayer	setTilemap	func	([x, y], "타일맵")	setTilemap($0);	DisPlayer · 铺
 DisPlayer	displayX	var	int	displayX	DisPlayer · 显示画面宽度 (屏幕单位)
 DisPlayer	displayY	var	int	displayY	DisPlayer · 显示画面高度 (屏幕单位)
 DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 横屏 (宽 ≥ 高) 时为 1 · 竖屏时为 0
+obJector	setCube	func	([x, y, z], [w, h, d], "id", color)	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 箱子 (面 id_1 ~ 6 · 1 = 顶 · 2 = x+ · 侧面逆时针 · 6 = 底)
+obJector	setSphere	func	([x, y, z], [diameter], "id", color)	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 球 (面 id_1)
+obJector	setPlane	func	([x, y, z], [w, 0, d], "id", color)	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · 地板 (朝上 · 面 id_1)
+obJector	setMesh	func	([x, y, z], [size], "id", vertices, faces, color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 用 compound 创建的形状 (每面 id_k)
+obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · .obj 模型 (每种材质一个面 id_k)
+obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · 模型位置
+obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · 在 ms 内移动
+obJector	setRotation	func	("id", [x, y, z])	setRotation("$0", [0, 0, 0]);	obJector · 旋转角度 (度 · Z → X → Y)
+obJector	rotateModel	func	("id", [x, y, z], ms)	rotateModel("$0", [0, 90, 0], 500);	obJector · 从当前角度再旋转
+obJector	setModelScale	func	("id", [x, y, z])	setModelScale("$0", [1, 1, 1]);	obJector · 模型尺寸
+obJector	orbitCamera	func	(azimuth, elevation, distance)	orbitCamera(35, 25, $0);	obJector · 围绕注视点的相机
+obJector	orbitDrag	func	(bit)	orbitDrag(1);$0	obJector · 拖动旋转相机 (Blender 式)
+obJector	setCamera	func	([eye], [look-at])	setCamera([0, 2, 6], [0, 0, 0]);$0	obJector · 相机位置 · 注视点
+obJector	setFov	func	(deg)	setFov($0);	obJector · 垂直视场角 (默认 50)
+obJector	setLight	func	([x, y, z], 1)	setLight([-0.4, 1, 0.6], 1);$0	obJector · 光照方向
+obJector	setAmbient	func	(0 ~ 1)	setAmbient($0);	obJector · 环境光
+obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
+obJector	waitF	func	(int 帧)	waitF($0);	obJector · 等待 n 个画面帧 (60fps ≈ 16.7ms)
+obJector	setDisplay	func	()	setDisplay();$0	obJector · 打开铺满屏幕的显示画面 · (0, 0) = 左下
+obJector	setDisplayColor	func	(string 十六进制)	setDisplayColor("#$0");	obJector · 设置显示画面颜色 (例: "#1e90ff")
+obJector	setFont	func	("路径.ttf")	setFont("$0");	obJector · 文本对象的字体 (.ttf · 有 Magellan 时也可以写文件名称)
+obJector	setupObject	func	()	setupObject();$0	obJector · 在此项目中启用对象功能
+obJector	setObject	func	([x, y], "id", [宽, 高], 颜色)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 创建或覆盖对象 · 位置为中心
+obJector	setObjScale	func	("id", [宽, 高])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · 改变大小 · obj.Xscale / obj.Yscale = 当前值
+obJector	setObjPos	func	("id", [x, y])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · 改变位置 · obj.Xpos / obj.Ypos = 当前值
+obJector	getVar	func	("id", "名称") as 变量	getVar("$0", "coord") as ;	obJector · 把 coord · scale · color · "scale[1, 2]" 读到变量中
+obJector	moveObj	func	("id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · 用 ms 毫秒移动到 [x, y] (等到结束 · 去掉 for 则立即到位)
+obJector	setText	func	([x, y], "文本内容", "id", 大小, 描边, 颜色)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · 文本对象 · 内容用 obj.id.Text 修改 · 描边为 true/false
+obJector	nudgeObj	func	("id", [左, 上], x 间距, y 间距)	nudgeObj("$0", [true, true], 16, 16);	obJector · 贴到屏幕边缘 · [true, true] = 左上，[false, false] = 右下
+obJector	setTextNudge	func	("id", "锚点")	setTextNudge("$0", "left");	obJector · 文字位置的锚点 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
+obJector	setObjNudge	func	("id", "锚点")	setObjNudge("$0", "left");	obJector · 对象位置的锚点 (轴心) · 设为 "left" 时改变大小也固定左端 (血条等)
+obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · 显示角落的 [screenX, screenY] (默认)
+obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · 隐藏角落的 [screenX, screenY]
+obJector	setResol	func	(int 짧은 쪽)	setResol($0);	obJector · 分辨率 — 把屏幕短边设为该单位数 · 0 = 适应屏幕 (默认)
+obJector	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	obJector · 父对象移动时子对象一起移动 (子对象也可以单独移动)
+obJector	setLink	func	("id1", "id2")	setLink("$0", "");	obJector · 把两个对象绑在一起 — 任意一个移动时都一起移动 ("" = 解除)
+obJector	removeObj	func	("id")	removeObj("$0");	obJector · 删除对象 (子对象保留)
+obJector	cloneObj	func	("원본", "새 id")	cloneObj($0);	obJector · 复制对象 (形状 · 标签 · 碰撞 · 父对象 · 归属代码从头开始)
+obJector	escParent	func	("id")	escParent("$0");	obJector · 解除父级继承 — 脱离父对象
+obJector	splitParent	func	("id")	splitParent("$0");	obJector · 解散父对象的家庭 — 分离所有子对象
+obJector	setObjLayer	func	("id", int 图层)	setObjLayer($0);	obJector · 绘制顺序 — 越大越靠上 (默认 0)
+obJector	ascendObjLayer	func	("id", int n)	ascendObjLayer("$0", 1);	obJector · 把对象及其子对象的图层上移 n (负数 = 下移)
+obJector	setTxtContent	func	("id", "内容")	setTxtContent("$0", "");	obJector · 更改文本对象的内容 (与 obj.id.Text = "内容"; 相同)
+obJector	tagObj	func	("id", "标签")	tagObj($0);	obJector · 添加标签 → 在 id 栏写 "<标签>" 即可全部调用
+obJector	setObjCyl	func	([x, y], "id", 半径, 颜色)	setObjCyl([$0, 0], "id", 50, "#ffffff");	obJector · 创建或覆盖圆形对象 · 位置为中心
+obJector	setObjPlg	func	([x, y], [x, y], [x, y], [x, y], "id", 색)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · 用 3 · 4 个顶点创建多边形对象 (3 个时省略第 4 个)
+obJector	setObjAlpha	func	("id", 0 ~ 255)	setObjAlpha("$0", 128);	obJector · 不透明度 — 0 不可见 · 255 不透明
+obJector	disableObj	func	("id")	disableObj("$0");	obJector · 停用 — 不绘制 · 不移动 (子对象也是)
+obJector	enableObj	func	("id")	enableObj("$0");	obJector · 重新启用
+obJector	setObjColor	func	("id", 颜色)	setObjColor("$0", "#ffffff");	obJector · 改变颜色 · 加 for ms 则逐渐变化
+obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setGlow	func	("id", 颜色, 强度)	setGlow($0);	obJector · 光晕 — 该颜色在形状周围扩散 (强度 = 扩散距离 · 0 = 关闭)
+obJector	rotateObj	func	("id", 角度, ms)	rotateObj("$0", 90, 500);	obJector · 在当前角度基础上再旋转指定角度 (度) — 逆时针为 + · 用 ms 毫秒逐渐旋转 (0 = 立即)
+obJector	setRenderLimit	func	(int 半径)	setRenderLimit($0);	obJector · 只绘制主摄像机中心半径 (屏幕像素) 以内的内容 · 0 = 无限制
+obJector	displayX	var	int	displayX	obJector · 显示画面宽度 (屏幕单位)
+obJector	displayY	var	int	displayY	obJector · 显示画面高度 (屏幕单位)
+obJector	idWidthmode	var	bit	idWidthmode	obJector · 横屏 (宽 ≥ 高) 时为 1 · 竖屏时为 0
 colliders	setVelocity	func	("id", [x, y])	setVelocity("$0", [0, 0]);	colliders · 速度向量 (px/秒，向上为 +) · [0, 0] 则停止
 colliders	setVelocityX	func	("id", 속도)	setVelocityX("$0", 0);	colliders · 仅水平速度 (垂直不变)
 colliders	setVelocityY	func	("id", 속도)	setVelocityY("$0", 0);	colliders · 仅垂直速度 (水平不变 · 向上为 +)

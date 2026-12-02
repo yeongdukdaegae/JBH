@@ -1,0 +1,72 @@
+// obJector — 3D 内置库 (只读说明 · 0.9.2) · DisPlayer 的兄弟
+//   Use obJector call oje;
+//   · 不能与 DisPlayer 同时使用 (兄弟会打架 — 整个程序只能用其中一个) · 也不能用 colliders
+//   · 2D 只能作为 UI: 用 oje.setText · setObject · setObjCyl · setObjPlg 创建的 2D 对象固定在屏幕上 (画在 3D 之上)
+//   · 与 DisPlayer 同名的命令照常使用 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
+//   · 下级库: Canvas (点击 3D · 按钮) · Magellan (面纹理 · 给 .obj 起名) · SeongBin (3D 相机跟随 · 缩放) · soundMaster (3D 位置声音)
+//   · EXE · HTML · APK · 网页版 (Lite) 均可
+//
+// ── 坐标 ───────────────────────────────
+//   Y 向上 (与多数 .obj 文件相同) · X 向右 · Z 朝向你 (屏幕外) · 单位自由 (与尺寸 · 相机距离一致即可)
+//   旋转 [x, y, z] (度) — 应用顺序 Z → X → Y
+//
+// ── 开始 ───────────────────────────────
+//   oje.setDisplay();  oje.setupObject();         与 DisPlayer 一样打开画面 · 对象功能
+//
+// ── 创建模型 ───────────────────────────
+//   oje.setCube([x, y, z], [宽, 高, 深], "id", 颜色);
+//                                长方体 (箱子) — 每个面是对象 "id_1" ~ "id_6" (颜色 · 透明度 · 纹理各自独立)
+//                                · 首次创建时 1 = 顶面 · 2 = x+ 侧 · 侧面从上方看按逆时针为 3 (z-) · 4 (x-) · 5 (z+) · 6 = 底面
+//                                · 面随模型一起旋转 (1 不一定总在上) · 用同一 id 再调用会改变位置 · 尺寸
+//                                  (颜色与之前相同则保留各面的颜色 · 纹理 · 不同则所有面变为该颜色)
+//                                · 纹理: mag.setObjTexture("id_1", "图片", [0, 0], [64, 64]); — 侧面图片上方朝上 · 顶面朝 z- · 底面朝 z+
+//   oje.setSphere([x, y, z], [直径 x, y, z], "id", 颜色);      球 (一个面 = "id_1" · 纹理按经纬度包裹)
+//   oje.setPlane([x, y, z], [宽, 0, 深], "id", 颜色);          地板 (朝上 · 面 "id_1")
+//   oje.setMesh([x, y, z], [尺寸 x, y, z], "id", 顶点, 面, 颜色);
+//                                自定义形状 — 顶点 = [[x, y, z], …] · 面 = [[三个或四个编号], …] (从外面看逆时针 · 编号从 1 开始)
+//                                · 每个面一个 "id_k" · 例) 正八面体
+//                                  var compound call v = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+//                                  var compound call f = [[1, 3, 5], [3, 2, 5], [2, 4, 5], [4, 1, 5], [3, 1, 6], [2, 3, 6], [4, 2, 6], [1, 4, 6]];
+//                                  oje.setMesh([0, 0, 0], [1, 1, 1], "oct", v, f, "#ffd166");
+//   oje.setModel([x, y, z], [尺寸 x, y, z], "id", "模型");
+//                                .obj 文件 — "模型" = mag.importFile("ship.obj") save as ("ship"); 起的名字或项目内路径 ("models/ship.obj")
+//                                · .mtl 的每种材质一个面 "id_1" … (Kd = 颜色 · map_Kd = 纹理 · 图片也放进项目) · 没有材质则只有 "id_1"
+//                                · v · vt · f (多边形分成三角形) · 负数编号 · 不读 vn (每个面平面着色) · 尺寸 1 = 文件原本大小
+//
+// ── 移动 ───────────────────────────────
+//   oje.setModelPos("id", [x, y, z]);           立即移到该位置
+//   oje.moveModel("id", [x, y, z], ms);         在 ms 内直线移动 (不等待)
+//   oje.setRotation("id", [x, y, z]);           设定旋转角度
+//   oje.rotateModel("id", [x, y, z], ms);       从当前角度再旋转 (ms 内 · 0 = 立即 · 旋转中再次调用则从目标继续)
+//   oje.setModelScale("id", [x, y, z]);         尺寸
+//   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     位置 (读 · 写) · obj.id.Xscale · Yscale · Zscale 尺寸 · obj.id.Color
+//   · 标签 · removeObj · cloneObj (连同各面) · disableObj · BelongObj (归属代码) · 方法都与 2D 对象相同 · 不能单独删除或复制某个面
+//   · dis.rotateObj 用于 2D — 3D 模型用 rotateModel
+//
+// ── 相机 · 光 ──────────────────────────
+//   oje.orbitCamera(方位角, 高度角, 距离);      围绕注视点 (默认 [0, 0, 0]) 的相机 — 方位角 = 从上方看的转角 · 高度角 = 俯视角 (-89 ~ 89)
+//   oje.orbitDrag(1);                           在屏幕上按住拖动即可旋转相机 (Blender 式转台 · 物体跟随鼠标) · 0 = 关闭
+//   oje.setCamera([眼 x, y, z], [注视点 x, y, z]);   直接设定相机位置与注视点
+//   oje.setFov(度);                             垂直视场角 (默认 50 · 5 ~ 170)
+//   oje.setLight([x, y, z], 1);                 光照来的方向 (默认 [-0.4, 1, 0.6] = 左上前方)
+//   oje.setAmbient(0.35);                       环境光 (0 ~ 1) — 背光面的亮度
+//   SeongBin: seo.cam.名称.follow("模型 id") = 3D 相机把该模型放在中央跟随 · setZoom(2) = 拉近两倍
+//
+// ── 点击 ───────────────────────────────
+//   can.obj.id.isMouseTouched · can.setasButton("id") · IsButtonClicked … — 模型 id 与面 id ("box_2") 都可以 · 以最前面可见的面判定
+//
+// ── 限制 ───────────────────────────────
+//   · 没有深度缓冲, 按三角形深度顺序绘制 — 互相穿插的面前后可能出错
+//   · 纹理通过细分三角形模拟透视 · 重复的 UV (超过 1) 每个三角形移入一格之内
+//   · 没有阴影 · 反射 · 平滑着色 (法线) · 极多的三角形 (数万个) 会变慢
+//
+// ── 例) 拖动旋转的箱子 ─────────────────
+//   Use obJector call oje;  Use Magellan call mag;
+//   run{
+//       oje.setDisplay(); oje.setupObject(); oje.setDisplayColor("#3d3d3d");
+//       oje.setCube([0, 0, 0], [2, 2, 2], "box", "#e08040");
+//       oje.setObjColor("box_2", "#4080e0");
+//       oje.orbitCamera(35, 25, 7);  oje.orbitDrag(1);
+//       oje.setText([0, 0], "拖动旋转", "help", 24, false, "#ffffff");  oje.nudgeObj("help", [true, true], 16, 16);
+//       loop{ oje.rotateModel("box", [0, 1, 0], 0); oje.waitF(1); }
+//   }

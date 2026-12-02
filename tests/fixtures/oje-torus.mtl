@@ -1,0 +1,5 @@
+newmtl grid
+Kd 1 1 1
+map_Kd oje-grid.png
+newmtl red
+Kd 0.9 0.2 0.2
