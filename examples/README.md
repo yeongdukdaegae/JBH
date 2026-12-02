@@ -21,7 +21,7 @@
 |---|---|---|
 | `octahedron/` | 정팔면체를 화면을 누른 채 끌어 돌려 봄 (블렌더식 턴테이블) — `lib/orbit3d.jbl` 이 원근 투영 · 뒷면 감추기 · 깊이 순서 · 평면 음영을 맡음 | `▶` · `jdh run examples/octahedron` · HTML · APK 로 내보내도 됨 |
 | `yunmint/` | 3D 마당 — obJector (상자 · 공 · 기둥 · 텍스쳐 바닥) + YunMint 카메라 셋 (따라가기 · 위 · 옆 기울임) · `oje.rotateObj([x, y, z])` | `▶` · `jdh run examples/yunmint` · HTML · APK 로 내보내도 됨 |
-| `jook/` | jook (3D 충돌 · 뉴턴 역학) — 상자 3 × 3 탑 (나무 머티리얼 · 무게 중심 = 회전 물리 → 맞으면 돌며 넘어짐) · 무거운 공 (질량 6) 을 던져 무너뜨림 · 튀는 공 (탄성 0.8) · 끌어서 돌려 보기 | `▶` · `jdh run examples/jook` · HTML · APK 로 내보내도 됨 |
+| `jook/` | jook (3D 충돌 · 뉴턴 역학) 공 던지기 — 상자 3 × 3 탑 (나무 머티리얼 · 회전 물리 → 맞으면 돌며 넘어짐) · 무거운 공 재질 바꾸기 M (쇠 · 나무 · 고무) · 회전 물리 켜기 / 끄기 T · 무게 중심만 다른 두 기둥 P (낮은 쪽은 다시 섬 · setMassCenter) · 튀는 고무공 B · 끌어서 돌려 보기 | `▶` · `jdh run examples/jook` · HTML · APK 로 내보내도 됨 |
 
 - 조작: 끌기 = 돌리기 · ↑ ↓ = 가까이 / 멀리 · 1 앞 · 3 오른쪽 · 7 위 (블렌더 숫자 패드처럼) · R = 처음대로.
 - 다른 물체도 됩니다: `main.jb` 의 꼭짓점 `v` · 면 `f` (밖에서 볼 때 시계 반대 방향) · 색 `c` 만 바꾸면 `orb.draw` 가 그립니다.
