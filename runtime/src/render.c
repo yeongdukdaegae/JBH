@@ -30,7 +30,7 @@
 extern const unsigned char *proj_bytes(const char *path, size_t *len);
 
 /* ---------- 이미지 ---------- */
-struct Img { const char *path; unsigned char *px; int w, h; int loaded, failed; SDL_Texture *tex, *sil; const unsigned char *src; size_t srcLen; int owned; };
+struct Img { const char *path; unsigned char *px; int w, h; int loaded, failed; SDL_Texture *tex, *sil, *up; const unsigned char *src; size_t srcLen; int owned; };
 static int imgLoad(Img *im) {
     if (im->loaded) return !im->failed;
     im->loaded = 1;
@@ -409,6 +409,19 @@ static SDL_Texture *imgTex(Img *im) {
     SDL_SetTextureScaleMode(im->tex, SDL_ScaleModeNearest);
     return im->tex;
 }
+/* 3D 면용 텍스쳐: 픽셀을 정수 배 (가장 긴 변 2048 까지 · 최대 8 배) 로 그대로 키운 뒤 부드럽게 (선형) 그림 —
+ *   칸 (텍셀) 은 선명하게 · 칸 경계만 1/배 텍셀 폭으로 매끈하게 (가장 가까운 픽셀 = 계단 · 그냥 선형 = 흐림 · 둘 다 피함) */
+static SDL_Texture *imgTexUp(Img *im) {
+    if (im->up) return im->up;
+    if (!imgLoad(im)) return NULL;
+    int M = im->w > im->h ? im->w : im->h, k = M > 0 ? 2048 / M : 1; if (k > 8) k = 8;
+    if (k <= 1) { SDL_Texture *t = imgTex(im); if (t) SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); return t; }
+    int W = im->w * k, H = im->h * k; uint32_t *p = jb_alloc((size_t)W * H * 4); const uint32_t *s0 = (const uint32_t *)im->px;
+    for (int y = 0; y < H; y++) { const uint32_t *row = s0 + (size_t)(y / k) * im->w; uint32_t *d = p + (size_t)y * W; for (int x = 0; x < W; x++) d[x] = row[x / k]; }
+    im->up = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, W, H);
+    if (im->up) { SDL_UpdateTexture(im->up, NULL, p, W * 4); SDL_SetTextureBlendMode(im->up, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(im->up, SDL_ScaleModeLinear); }
+    free(p); return im->up;
+}
 static SDL_Texture *imgSil(Img *im) {   /* 모양 (불투명한 곳) 만 흰색 — 오버레이 · 빛 번짐 */
     if (im->sil) return im->sil;
     if (!imgLoad(im)) return NULL;
@@ -703,7 +716,7 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
 static Img *rotImg(Obj *o, Img *im) {
     RC *rc = rcOf(o); Img *R = &rc->rot;
     if (R->px && rc->rk.src == im && rc->rk.x1 == o->tex.x1 && rc->rk.y1 == o->tex.y1 && rc->rk.x2 == o->tex.x2 && rc->rk.y2 == o->tex.y2 && rc->rk.ang == o->texRot) return R;
-    if (R->tex) SDL_DestroyTexture(R->tex); if (R->sil) SDL_DestroyTexture(R->sil); free(R->px); memset(R, 0, sizeof *R);
+    if (R->tex) SDL_DestroyTexture(R->tex); if (R->sil) SDL_DestroyTexture(R->sil); if (R->up) SDL_DestroyTexture(R->up); free(R->px); memset(R, 0, sizeof *R);
     double sx = fmin(o->tex.x1, o->tex.x2), sy = fmin(o->tex.y1, o->tex.y2), rw = fabs(o->tex.x2 - o->tex.x1), rh = fabs(o->tex.y2 - o->tex.y1);
     int fx = o->tex.x2 < o->tex.x1, fy = o->tex.y2 < o->tex.y1;
     int W = (int)ceil(rw), H = (int)ceil(rh); if (W < 1 || H < 1 || W > 8192 || H > 8192) return NULL;
@@ -909,7 +922,7 @@ static SDL_Texture *faceTex(Obj *fo, double *uvm) {
     if (!fo || !fo->hasTex || !fo->tex.ref) return NULL;
     Img *im = fo->tex.ref; TexUse T = fo->tex;
     if (fo->texRot != 0 && imgLoad(im)) { Img *R = rotImg(fo, im); if (R) { im = R; T.x1 = 0; T.y1 = 0; T.x2 = R->w; T.y2 = R->h; } }
-    SDL_Texture *t = imgTex(im); if (!t) return NULL;
+    SDL_Texture *t = imgTexUp(im); if (!t) return NULL;
     uvm[0] = fmin(T.x1, T.x2); uvm[1] = fmin(T.y1, T.y2); uvm[2] = fabs(T.x2 - T.x1); uvm[3] = fabs(T.y2 - T.y1); uvm[4] = T.x2 < T.x1; uvm[5] = T.y2 < T.y1; uvm[6] = im->w; uvm[7] = im->h;
     return t;
 }
@@ -1049,9 +1062,8 @@ static void render3d(DrawList *dl) {
     for (int i = 0; i < nT3B; ) {   /* 같은 텍스쳐가 이어지는 동안 한 번에 */
         SDL_Texture *t = T3B[i].t; int j = i, n = 0;
         while (j < nT3B && T3B[j].t == t) { memcpy(&VB[n], T3B[j].v, sizeof(SDL_Vertex) * 3); n += 3; j++; }
-        if (t) { SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); }   /* 3D 면은 부드럽게 (가까이서 크게 늘어난 텍스쳐의 계단 없앰) — 2D 는 그대로 픽셀 */
+        if (t) { SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); }   /* 3D 면 텍스쳐 = imgTexUp (키운 그림 + 선형) */
         SDL_RenderGeometry(ren, t, VB, n, IB, n);
-        if (t) SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest);
         i = j;
     }
 }

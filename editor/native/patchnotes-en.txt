@@ -14,7 +14,7 @@ Added
 · Lite (web edition) also gets polygon textures · mag.rotateTexture — Lite has no 3D (obJector · YunMint are JawBreaker Dev. only)
 Fixed
 · 3D frame rate dropped sharply depending on the view direction — off-screen parts are no longer subdivided (the triangle count stays even)
-· Textured 3D faces (floors etc.) looked bent (broken) near the camera — now split by perspective and drawn smoothly
+· Textured 3D faces (floors etc.) looked bent (broken) near the camera — now split by perspective and drawn crisp, with only the edges smoothed (no blur)
 · The bottom of objects standing on a flat floor was hidden by the floor (3D)
 · 3D in HTML · APK stopped with 「offset is out of bounds」 when there were very many triangles (big meshes · a ball seen up close · high-resolution screens)
 · Rotated rectangles and circles with a texture lost their color effect (setObjColor) and transparency (EXE) · rotated text lost its transparency too
