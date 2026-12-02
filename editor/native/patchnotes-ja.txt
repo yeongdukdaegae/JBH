@@ -13,6 +13,7 @@
 · プラグイン — JawBreaker Dev. を変える C DLL (%APPDATA%\JDH\plugins · sdk/jdh_plugin.h): ☰ メニュー · ショートカットコマンド · 編集中のテキスト · 自動補完 · リファレンス · ツールウィンドウ · イベント · ウィンドウハンドル · jdh plugin new · build · install · list · 設定画面 「重要な設定」 でオン (Shift を押しながら開くと読み込まない) · 「修復インストール」 (プラグインをすべて削除して再インストール)
 · Lite (Web 版) にも多角形テクスチャ · mag.rotateTexture — Lite に 3D (obJector · YunMint) はない (JawBreaker Dev. のみ)
 修正
+· 3D の床などテクスチャ面がカメラの近くで折れて (崩れて) 見えていた問題 — 遠近に合わせて細かく分け、なめらかに描画
 · 平らな床に接した物体の下の部分が床に隠れていた問題 (3D)
 · HTML · APK の 3D で三角形がとても多いと (大きなメッシュ · 近くで見た球 · 高解像度の画面) 「offset is out of bounds」 で止まっていた問題
 · 回転した四角形 · 円に貼ったテクスチャで色効果 (setObjColor) · 透明度が消えていたのを修正 (EXE) · 回転した文字の透明度も

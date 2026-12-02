@@ -13,6 +13,7 @@
 · 外掛程式 — 修改 JawBreaker Dev. 的 C DLL (%APPDATA%\JDH\plugins · sdk/jdh_plugin.h): ☰ 選單 · 快速鍵命令 · 正在編輯的文字 · 自動完成 · 參考文件 · 工具視窗 · 事件 · 視窗控制代碼 · jdh plugin new · build · install · list · 在設定視窗 「重要設定」 中啟用 (按住 Shift 開啟則不載入) · 「修復安裝」 (刪除所有外掛程式並重新安裝)
 · Lite (網頁版) 也有多邊形紋理 · mag.rotateTexture — Lite 沒有 3D (obJector · YunMint 僅限 JawBreaker Dev.)
 修正
+· 3D 地面等紋理面在相機附近看起來彎折 (破碎) 的問題 — 依透視細分並平滑繪製
 · 站在平坦地面上的物體底部被地面遮擋的問題 (3D)
 · HTML · APK 的 3D 中三角形非常多時 (大網格 · 近看的球 · 高解析度螢幕) 因 「offset is out of bounds」 停止的問題
 · 旋轉的矩形 · 圓形貼紋理後顏色效果 (setObjColor) · 透明度遺失的問題 (EXE) · 旋轉文字的透明度也一併修正

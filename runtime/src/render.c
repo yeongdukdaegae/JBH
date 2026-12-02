@@ -856,6 +856,27 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
 }
 static CV cvLerp(const CV *a, const CV *b, double k) { CV r; for (int q = 0; q < 3; q++) r.c[q] = a->c[q] + (b->c[q] - a->c[q]) * k; r.u = a->u + (b->u - a->u) * k; r.v = a->v + (b->v - a->v) * k; return r; }
 /* 삼각형 하나 (카메라 공간): 가까운 면 (z = NEAR3) 으로 자르고 · 텍스쳐면 화면 크기만큼 잘게 나눠 (원근을 흉내) 넣음 */
+/* 잘게 나눔 (0.9.2 · 원근 기준): SDL_RenderGeometry 는 삼각형 안의 텍스쳐를 평면 그대로 펴므로 (원근 보정 없음) 가까운 쪽 · 먼 쪽 거리가 많이 다른 변을 반으로 나눔
+ *   변마다 「진짜 가운데 (3D 가운데를 투영)」 와 「화면에서 두 끝의 가운데」 가 몇 픽셀 어긋나는지 (= 텍스쳐가 휘는 정도) 를 재서 1 픽셀이 넘으면 나눔 —
+ *   변의 두 끝만으로 정하므로 이웃 삼각형도 같은 변을 똑같이 나눔 (틈 없음) · 색만 있는 삼각형은 깊이 순서를 위해 화면에서 90 픽셀 넘는 변도 나눔 · 깊이 14 · 프레임당 삼각형 한도 */
+static int T3_BUDGET;
+static double edgeNeed(const CV *p, const CV *q, int tex) {
+    double px = C3f * p->c[0] / p->c[2], py = C3f * p->c[1] / p->c[2], qx = C3f * q->c[0] / q->c[2], qy = C3f * q->c[1] / q->c[2];
+    double L = hypot(qx - px, qy - py), need = L / (tex ? 240.0 : 90.0);
+    if (tex) {
+        double mz = (p->c[2] + q->c[2]) / 2, mx = C3f * (p->c[0] + q->c[0]) / 2 / mz, my = C3f * (p->c[1] + q->c[1]) / 2 / mz;
+        double err = hypot(mx - (px + qx) / 2, my - (py + qy) / 2); if (err > need) need = err;   /* 허용 1 픽셀 */
+    }
+    return need;
+}
+static void triSub(const CV *A, const CV *B, const CV *C, SDL_Color col, SDL_Texture *t, const double *uvm, int depth) {
+    double nab = edgeNeed(A, B, t != NULL), nbc = edgeNeed(B, C, t != NULL), nca = edgeNeed(C, A, t != NULL);
+    double m = fmax(nab, fmax(nbc, nca));
+    if (m <= 1 || depth >= 14 || T3_BUDGET > 100000) { projPush(A, B, C, col, t, uvm); T3_BUDGET++; return; }
+    if (m == nab) { CV M = cvLerp(A, B, 0.5); triSub(A, &M, C, col, t, uvm, depth + 1); triSub(&M, B, C, col, t, uvm, depth + 1); }
+    else if (m == nbc) { CV M = cvLerp(B, C, 0.5); triSub(A, B, &M, col, t, uvm, depth + 1); triSub(A, &M, C, col, t, uvm, depth + 1); }
+    else { CV M = cvLerp(C, A, 0.5); triSub(A, B, &M, col, t, uvm, depth + 1); triSub(&M, B, C, col, t, uvm, depth + 1); }
+}
 static void triEmit(CV a, CV b, CV c, SDL_Color col, SDL_Texture *t, const double *uvm) {
     CV in[3] = {a, b, c}, out[4]; int n = 0;
     for (int i = 0; i < 3; i++) {
@@ -864,24 +885,7 @@ static void triEmit(CV a, CV b, CV c, SDL_Color col, SDL_Texture *t, const doubl
         if (pi != qi) out[n++] = cvLerp(p, q, (NEAR3 - p->c[2]) / (q->c[2] - p->c[2]));
     }
     if (n < 3) return;
-    for (int k = 1; k + 1 < n; k++) {
-        const CV *A = &out[0], *B = &out[k], *Cc = &out[k + 1];
-        int N = 1;
-        {   /* 잘게 나눔 — 텍스쳐는 원근을 흉내 내려고 (화면에서 가장 긴 변 40 픽셀마다) · 색만 있는 큰 삼각형도 깊이 순서가 맞게 (90 픽셀마다) · 1 ~ 12 */
-            double sx[3], sy[3]; const CV *s[3] = {A, B, Cc};
-            for (int i = 0; i < 3; i++) { sx[i] = C3f * s[i]->c[0] / s[i]->c[2]; sy[i] = C3f * s[i]->c[1] / s[i]->c[2]; }
-            double L = fmax(hypot(sx[1] - sx[0], sy[1] - sy[0]), fmax(hypot(sx[2] - sx[1], sy[2] - sy[1]), hypot(sx[0] - sx[2], sy[0] - sy[2])));
-            N = (int)fmin(12, fmax(1, ceil(L / (t ? 40 : 90))));
-        }
-        if (N == 1) { projPush(A, B, Cc, col, t, uvm); continue; }
-        for (int i = 0; i < N; i++) for (int j = 0; j < N - i; j++) {   /* 무게 중심 좌표 격자 */
-            #define BARY(ii, jj) ({ double wb_ = (double)(ii) / N, wc_ = (double)(jj) / N, wa_ = 1 - wb_ - wc_; CV r_; for (int q_ = 0; q_ < 3; q_++) r_.c[q_] = A->c[q_] * wa_ + B->c[q_] * wb_ + Cc->c[q_] * wc_; r_.u = A->u * wa_ + B->u * wb_ + Cc->u * wc_; r_.v = A->v * wa_ + B->v * wb_ + Cc->v * wc_; r_; })
-            CV p0 = BARY(i, j), p1 = BARY(i + 1, j), p2 = BARY(i, j + 1);
-            projPush(&p0, &p1, &p2, col, t, uvm);
-            if (j + i + 1 < N) { CV p3 = BARY(i + 1, j + 1); projPush(&p1, &p3, &p2, col, t, uvm); }
-            #undef BARY
-        }
-    }
+    for (int k = 1; k + 1 < n; k++) triSub(&out[0], &out[k], &out[k + 1], col, t, uvm, 0);
 }
 /* 면 오브젝트의 텍스쳐 (돌린 텍스쳐 포함) · uvm = [sx, sy, rw, rh, 좌우반전, 위아래반전, 그림 폭, 그림 높이] */
 static SDL_Texture *faceTex(Obj *fo, double *uvm) {
@@ -928,7 +932,7 @@ static void render3d(DrawList *dl) {
     cross3(C3F, up, C3R); if (dot3(C3R, C3R) < 1e-12) { double z[3] = {0, 0, -1}; cross3(C3F, z, C3R); } norm3(C3R); cross3(C3R, C3F, C3U);
     if (CAM3.roll != 0) { double r = CAM3.roll * D2R, cr = cos(r), sr = sin(r); for (int q = 0; q < 3; q++) { double R = C3R[q], U = C3U[q]; C3R[q] = R * cr + U * sr; C3U[q] = U * cr - R * sr; } }   /* YunMint rotateCam 의 z */
     C3f = (h / 2.0) / tan(CAM3.fov * D2R / 2);
-    nT3B = 0; nH3 = 0; nG3 = 0;
+    nT3B = 0; nH3 = 0; nG3 = 0; T3_BUDGET = 0;
     for (int i = 0; i < dl->n; i++) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
         Model3 *md = o->m3->model; M3 *m = o->m3;
@@ -1027,8 +1031,9 @@ static void render3d(DrawList *dl) {
     for (int i = 0; i < nT3B; ) {   /* 같은 텍스쳐가 이어지는 동안 한 번에 */
         SDL_Texture *t = T3B[i].t; int j = i, n = 0;
         while (j < nT3B && T3B[j].t == t) { memcpy(&VB[n], T3B[j].v, sizeof(SDL_Vertex) * 3); n += 3; j++; }
-        if (t) { SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); }
+        if (t) { SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); }   /* 3D 면은 부드럽게 (가까이서 크게 늘어난 텍스쳐의 계단 없앰) — 2D 는 그대로 픽셀 */
         SDL_RenderGeometry(ren, t, VB, n, IB, n);
+        if (t) SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest);
         i = j;
     }
 }
