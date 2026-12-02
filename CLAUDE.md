@@ -151,6 +151,8 @@ Answer the user in Korean, in polite 존댓말 (honorific register), conclusion 
 ## Future plans (decided by the user)
 
 - **No compatibility with Java** (neither sub-language nor backend will be built).
+- **Modules · packages stay small on purpose** (base minimalism · decided by the user): no package manager or registry — users are encouraged to share `.jbl` · `.jbx` files with each other instead. Do not propose a package system as a missing feature.
+- **Test tools come in 0.9.2** (planned by the user · design not settled yet — ask before building).
 - **Other languages the Python way** — attached not as sub-languages (same process) but as separately running backends + `sdk/bridge/` helpers (JSON Lines protocol · `zer.connect` · `zer.spawn`).
 - **Core of 0.10.0 = user-to-user communication** (form decided by the user): a new built-in library (name to be decided later) · **people who have the same game exchange data** · much easier than an online server · **no server** — whoever opens (the host) automatically becomes the server and participants join with a **serial number** · connections over the same network (LAN) · direct (P2P) · relay (through the host) all built in.
   - LAN: peers find each other with just the serial. Over the internet: **exchange codes twice** (host code → participant · participant's answer code → host — copy · paste via a messenger) to establish a WebRTC connection → data goes P2P.
