@@ -260,6 +260,15 @@ function makeGfx(io, memOf, cstr, alloc) {
     geom(tex, vp, n, ip, k, mr, mg, mb, ma) {
       if (!gl) return;
       const mod = mr + ',' + mg + ',' + mb + ',' + ma;
+      if (n > 65535 || k > BI.length) {   // 한 번에 너무 많으면 (3D 의 큰 묶음 · 꼭짓점 65536 개 넘음) 삼각형마다 꼭짓점을 펼쳐 나눠 그림 — 예전에는 "offset is out of bounds"
+        const m = u8(), ia = i32(), b = ip >> 2;
+        for (let i = 0; i + 2 < k; i += 3) {
+          if (tex !== bTex || mod !== bMod || nv + 3 > 65535 || ni + 3 > BI.length) { flush(); bTex = tex; bMod = mod; }
+          for (let q = 0; q < 3; q++) { const s = vp + ia[b + i + q] * 20; BV.set(m.subarray(s, s + 20), (nv + q) * 20); BI[ni + q] = nv + q; }
+          nv += 3; ni += 3;
+        }
+        return;
+      }
       if (tex !== bTex || mod !== bMod || nv + n > 65535 || ni + k > BI.length) { flush(); bTex = tex; bMod = mod; }
       BV.set(u8().subarray(vp, vp + n * 20), nv * 20);
       const ia = i32(), b = ip >> 2; for (let i = 0; i < k; i++) BI[ni + i] = nv + ia[b + i];

@@ -10,6 +10,7 @@
 · oje.rotateObj("id", [x, y, z], ms); — 3D モデルを x · y · z 軸ごとに回す (UI は角度 1 つのまま)
 · Lite (Web 版) にも多角形テクスチャ · mag.rotateTexture · YunMint
 修正
+· HTML · APK の 3D で三角形がとても多いと (大きなメッシュ · 近くで見た球 · 高解像度の画面) 「offset is out of bounds」 で止まっていた問題
 · 回転した四角形 · 円に貼ったテクスチャで色効果 (setObjColor) · 透明度が消えていたのを修正 (EXE) · 回転した文字の透明度も
 
 0.9.1a

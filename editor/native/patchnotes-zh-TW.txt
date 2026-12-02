@@ -10,6 +10,7 @@
 · oje.rotateObj("id", [x, y, z], ms); — 按 x · y · z 軸旋轉 3D 模型 (UI 仍取一個角度)
 · Lite (網頁版) 也有多邊形紋理 · mag.rotateTexture · YunMint
 修正
+· HTML · APK 的 3D 中三角形非常多時 (大網格 · 近看的球 · 高解析度螢幕) 因 「offset is out of bounds」 停止的問題
 · 旋轉的矩形 · 圓形貼紋理後顏色效果 (setObjColor) · 透明度遺失的問題 (EXE) · 旋轉文字的透明度也一併修正
 
 0.9.1a

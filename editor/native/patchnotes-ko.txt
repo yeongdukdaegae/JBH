@@ -10,6 +10,7 @@
 · oje.rotateObj("id", [x, y, z], ms); — 3D 모델을 x · y · z 축마다 돌림 (UI 는 각도 그대로)
 · Lite (웹 판) 에도 다각형 텍스쳐 · mag.rotateTexture · YunMint
 수정
+· HTML · APK 의 3D 에서 삼각형이 아주 많으면 (큰 메쉬 · 가까이 본 공 · 고해상도 화면) 「offset is out of bounds」 로 멈추던 것
 · 돌린 사각형 · 원에 입힌 텍스쳐에 색 효과 (setObjColor) · 투명도가 빠지던 것 (EXE) · 돌린 글자의 투명도도
 
 0.9.1a

@@ -2,9 +2,11 @@ Use jawbreaker call jaw;
 Use obJector call oje;
 Use Magellan call mag;
 Use YunMint call yun;
-// 3D 마당 — obJector (3D) + YunMint (3D 카메라) 예제
+// 3D 마당 (끝없는 맵) — obJector (3D) + YunMint (3D 카메라) 예제
 //   ←↑→↓ = 상자 움직이기 · Space = 상자를 Y 축으로 90 도 (oje.rotateObj [x, y, z])
 //   1 = 따라가는 카메라 · 2 = 위에서 · 3 = 옆에서 (rotateCam 으로 기울임) · Z / X = 가까이 · 멀리 · 끌기 = 돌려 보기
+//   끝없는 맵: 바닥 9 장 (3 × 3) 이 상자를 따라 16 단위씩 옮겨 깔리고 · 기둥 · 공은 24 단위마다 되풀이됨 — 어디로 가도 땅이 끝나지 않음
+func float wrap(float base, float hero, float span){ return(base + span * round((hero - base) / span)); }   // hero 에 가장 가까운 base + span × 정수
 run{
     oje.setDisplay();
     oje.setResol(720);
@@ -13,10 +15,13 @@ run{
     oje.setLight([-0.5, 1, 0.4], 1);
     oje.setAmbient(0.4);
     mag.importFile("floor.png") save as ("tiles");
-    // 바닥 (텍스쳐) · 주인공 상자 · 공 · 기둥
-    // 바닥은 물체 아래로 조금 띄워 둠 (깊이 버퍼 없이 먼 것부터 그리므로 바닥에 딱 붙으면 아랫부분이 가려질 수 있음)
-    oje.setPlane([0, -1.1, 0], [16, 1, 16], "floor", "#ffffff");
-    mag.setObjTexture("floor_1", "tiles", [0, 0], [256, 256]);
+    // 바닥 3 × 3 장 (한 장 16 × 16 · 무늬 한 칸 2) — 물체 아래로 조금 띄워 둠 (깊이 버퍼 없이 먼 것부터 그리므로 바닥에 딱 붙으면 아랫부분이 가려질 수 있음)
+    var int call i = 0;
+    loop [i < 9]{
+        oje.setPlane([0, -1.1, 0], [16, 1, 16], "floor" + i, "#ffffff");
+        mag.setObjTexture("floor" + i + "_1", "tiles", [0, 0], [256, 256]);
+        i = i + 1;
+    }
     oje.setCube([0, 0, 0], [1.4, 1.4, 1.4], "hero", "#e08040");
     oje.setObjColor("hero_1", "#ffd166");
     oje.setObjColor("hero_2", "#4080e0");
@@ -24,6 +29,7 @@ run{
     oje.setSphere([4, -0.1, -3], [1.2, 1.2, 1.2], "ball", "#b69cff");
     oje.setCube([-4, 1.3, -4], [1, 4, 1], "pillar", "#4de2b4");
     oje.setCube([-5, 0.8, 3], [1, 3, 1], "pillar2", "#ff5d8f");
+    oje.setCube([7, 0.3, 8], [2, 2, 2], "crate", "#c8a060");
     oje.orbitDrag(1);
     // 카메라 셋: 따라가기 (메인) · 위 · 옆
     yun.setUpCam();
@@ -37,16 +43,17 @@ run{
     yun.setCam("side");
     yun.cam.side.orbit(90, 8, 14);
     yun.cam.side.setFov(35);
-    yun.cam.side.lookAt("hero");
+    yun.cam.side.follow("hero");
     yun.cam.side.rotateCam([0, 0, 12]);
     yun.setMainCamas("chase");
     // UI (2D) — obJector 에서 2D 는 모두 화면에 붙음
     oje.setText([0, 0], "←↑→↓ 움직이기 · Space 돌리기 · 1 따라가기 · 2 위 · 3 옆 · Z / X 가까이 · 멀리 · 끌기 = 돌려 보기", "help", 18, false, "#c8c8c8");
     oje.setTextNudge("help", "top left");
-    oje.nudgeObj("help", [true, true], 16, 16);
-    oje.setText([0, 0], "카메라: chase", "info", 20, false, "#ffd166");
+    oje.nudgeObj("help", [true, true], 24, 16);
+    oje.setText([0, 0], "", "info", 20, false, "#ffd166");
     oje.setTextNudge("info", "bottom left");
-    oje.nudgeObj("info", [true, false], 16, 16);
+    oje.nudgeObj("info", [true, false], 24, 16);
+    var string call camName = "chase (따라가기)";
     var float call zoom = 1;
     var int call cool = 0;
     loop{
@@ -56,12 +63,27 @@ run{
         if [jaw.isKeyInput("down")]{ obj.hero.Zpos = obj.hero.Zpos + 0.12; }
         if [cool > 0]{ cool = cool - 1; }
         if [jaw.isKeyInput("space") && cool == 0]{ oje.rotateObj("hero", [0, 90, 0], 300); cool = 20; }
-        if [jaw.isKeyInput("1")]{ yun.setMainCamas("chase"); obj.info.Text = "카메라: chase (따라가기)"; }
-        if [jaw.isKeyInput("2")]{ yun.setMainCamas("top"); obj.info.Text = "카메라: top (위에서)"; }
-        if [jaw.isKeyInput("3")]{ yun.setMainCamas("side"); obj.info.Text = "카메라: side (옆에서 · 기울임)"; }
+        if [jaw.isKeyInput("1")]{ yun.setMainCamas("chase"); camName = "chase (따라가기)"; }
+        if [jaw.isKeyInput("2")]{ yun.setMainCamas("top"); camName = "top (위에서)"; }
+        if [jaw.isKeyInput("3")]{ yun.setMainCamas("side"); camName = "side (옆에서 · 기울임)"; }
         if [jaw.isKeyInput("z")]{ zoom = zoom * 1.02; yun.cam.chase.setZoom(zoom); }
         if [jaw.isKeyInput("x")]{ zoom = zoom / 1.02; yun.cam.chase.setZoom(zoom); }
+        // 끝없는 맵: 바닥 9 장을 상자가 있는 칸 둘레로 · 물체는 24 단위마다 되풀이
+        var float call hx = obj.hero.Xpos;
+        var float call hz = obj.hero.Zpos;
+        var float call cx = round(hx / 16) * 16;
+        var float call cz = round(hz / 16) * 16;
+        i = 0;
+        loop [i < 9]{
+            oje.setModelPos("floor" + i, [cx + (i % 3 - 1) * 16, -1.1, cz + ((i - i % 3) / 3 - 1) * 16]);
+            i = i + 1;
+        }
+        oje.setModelPos("ball", [wrap(4, hx, 24), -0.1, wrap(-3, hz, 24)]);
+        oje.setModelPos("pillar", [wrap(-4, hx, 24), 1.3, wrap(-4, hz, 24)]);
+        oje.setModelPos("pillar2", [wrap(-5, hx, 24), 0.8, wrap(3, hz, 24)]);
+        oje.setModelPos("crate", [wrap(7, hx, 24), 0.3, wrap(8, hz, 24)]);
         oje.rotateObj("ball", [0, 2, 0], 0);
+        obj.info.Text = "카메라: " + camName + "  ·  위치 x " + round(hx) + "  z " + round(hz);
         oje.waitF(1);
     }
 }

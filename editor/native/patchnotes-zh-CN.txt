@@ -10,6 +10,7 @@
 · oje.rotateObj("id", [x, y, z], ms); — 按 x · y · z 轴旋转 3D 模型 (UI 仍取一个角度)
 · Lite (网页版) 也有多边形纹理 · mag.rotateTexture · YunMint
 修复
+· HTML · APK 的 3D 中三角形非常多时 (大网格 · 近看的球 · 高分辨率屏幕) 因 「offset is out of bounds」 停止的问题
 · 旋转的矩形 · 圆形贴纹理后颜色效果 (setObjColor) · 透明度丢失的问题 (EXE) · 旋转文字的透明度也一并修复
 
 0.9.1a
