@@ -9,7 +9,7 @@
 · YunMint (Use YunMint call yun;) — obJector 的 3D 相機 (代替 SeongBin · 同樣的名字) · setCam · setMainCamas · cam.名稱.moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · follow · setZoom · setFov · orbit — SeongBin 不能與 obJector 一起用
 · oje.rotateObj("id", [x, y, z], ms); — 按 x · y · z 軸旋轉 3D 模型 (UI 仍取一個角度)
 · oje.setRenderMode("all" · "range" · "watchable") · oje.setRenderDistance(距離) — 只畫距離內 · 畫面上看得到的多邊形 (大地圖 · 無限地圖更快)
-· Lite (網頁版) 也有多邊形紋理 · mag.rotateTexture · YunMint
+· Lite (網頁版) 也有多邊形紋理 · mag.rotateTexture — Lite 沒有 3D (obJector · YunMint 僅限 JawBreaker Dev.)
 修正
 · HTML · APK 的 3D 中三角形非常多時 (大網格 · 近看的球 · 高解析度螢幕) 因 「offset is out of bounds」 停止的問題
 · 旋轉的矩形 · 圓形貼紋理後顏色效果 (setObjColor) · 透明度遺失的問題 (EXE) · 旋轉文字的透明度也一併修正

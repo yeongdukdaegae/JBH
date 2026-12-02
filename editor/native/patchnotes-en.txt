@@ -9,7 +9,7 @@ Added
 · YunMint (Use YunMint call yun;) — obJector's 3D camera (instead of SeongBin · same names) · setCam · setMainCamas · cam.name.moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · follow · setZoom · setFov · orbit — SeongBin cannot be used with obJector
 · oje.rotateObj("id", [x, y, z], ms); — turn a 3D model per x · y · z axis (UI still takes one angle)
 · oje.setRenderMode("all" · "range" · "watchable") · oje.setRenderDistance(distance) — draw only polygons within the distance · on screen (fast wide and endless maps)
-· Lite (web edition) also gets polygon textures · mag.rotateTexture · YunMint
+· Lite (web edition) also gets polygon textures · mag.rotateTexture — Lite has no 3D (obJector · YunMint are JawBreaker Dev. only)
 Fixed
 · 3D in HTML · APK stopped with 「offset is out of bounds」 when there were very many triangles (big meshes · a ball seen up close · high-resolution screens)
 · Rotated rectangles and circles with a texture lost their color effect (setObjColor) and transparency (EXE) · rotated text lost its transparency too

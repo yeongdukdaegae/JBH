@@ -2444,6 +2444,7 @@ function buildProgram(files,mainPath){
       if(s.lib==='jawbreaker'){mod.uses[s.alias]='jawbreaker';continue;}
       /*LITE-START*/if(s.lib===ZER_ID)throw new JBError('Zerver (네트워크 · 서버 · 웹 API) 는 JawBreaker Dev. 에서만 쓸 수 있습니다 (JawBreaker Lite 에는 온라인 기능이 없습니다)',s.line,mod.file);/*LITE-END*/
       /*LITE-START*/if(s.lib==='Locmitt')throw new JBError('Locmitt (같은 게임끼리 주고받기) 는 JawBreaker Dev. 로 만든 EXE · HTML · APK 에서만 쓸 수 있습니다 (JawBreaker Lite 에는 온라인 기능이 없습니다)',s.line,mod.file);/*LITE-END*/
+      /*LITE-START*/if(s.lib===OJE_ID||s.lib===YUN_ID)throw new JBError(`${s.lib} (3D) 는 JawBreaker Dev. 에서만 쓸 수 있습니다 (JawBreaker Lite 에는 3D 기능이 없습니다)`,s.line,mod.file);/*LITE-END*/
       if(s.lib===ZER_ID){mod.uses[s.alias]=ZER_ID;continue;}
       if(s.lib===STORE_ID){mod.uses[s.alias]=STORE_ID;continue;}
       if(s.lib===DIS_ID){mod.uses[s.alias]=DIS_ID;continue;}
