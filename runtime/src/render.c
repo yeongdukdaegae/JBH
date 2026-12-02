@@ -820,7 +820,7 @@ Model3 *m3_cube(void) {
     }
     return &M;
 }
-typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; } Tri3;
+typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay; } Tri3;   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
 /* 누르기 (can.obj.id.isMouseTouched · 버튼): 그린 앞면 삼각형 (화면 픽셀) 과 그 면 · 모델 */
 typedef struct { struct Obj *face, *model; float x[3], y[3], depth; } Hit3;
 static Hit3 *H3; static int nH3, capH3;
@@ -837,7 +837,8 @@ struct Obj *rd_pick3d(double ux, double uy, struct Obj **model) {   /* 화면 �
 }
 static Tri3 *T3B; static int nT3B, capT3B;
 static Tri3 *triPush(void) { if (nT3B == capT3B) { capT3B = capT3B ? capT3B * 2 : 1024; T3B = jb_realloc(T3B, sizeof(Tri3) * capT3B); } return &T3B[nT3B++]; }
-static int triCmp(const void *a, const void *b) { float x = ((const Tri3 *)a)->depth, y = ((const Tri3 *)b)->depth; return x < y ? 1 : x > y ? -1 : 0; }
+static int triCmp(const void *a, const void *b) { const Tri3 *A = a, *B = b; if (A->lay != B->lay) return A->lay - B->lay; float x = A->depth, y = B->depth; return x < y ? 1 : x > y ? -1 : 0; }
+static float T3_YMAX; static int T3_GROUND;   /* 지금 넣는 삼각형의 ymax · 바닥이면 -1 이 아닌 바닥 번호 */
 static double C3R[3], C3U[3], C3F[3], C3E[3], C3f, C3W, C3H;
 static inline double dot3(const double *a, const double *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 static inline void cross3(const double *a, const double *b, double *o) { o[0] = a[1] * b[2] - a[2] * b[1]; o[1] = a[2] * b[0] - a[0] * b[2]; o[2] = a[0] * b[1] - a[1] * b[0]; }
@@ -845,7 +846,7 @@ static inline void norm3(double *a) { double L = sqrt(dot3(a, a)); if (L > 1e-12
 typedef struct { double c[3]; double u, v; } CV;   /* 카메라 공간 꼭짓점 + UV */
 #define NEAR3 0.05
 static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_Texture *t, const double *uvm) {
-    Tri3 *T = triPush(); const CV *s[3] = {a, b, c}; T->t = t; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3);
+    Tri3 *T = triPush(); const CV *s[3] = {a, b, c}; T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3);
     for (int i = 0; i < 3; i++) {
         T->v[i].position.x = (float)(C3W / 2 + C3f * s[i]->c[0] / s[i]->c[2]); T->v[i].position.y = (float)(C3H / 2 - C3f * s[i]->c[1] / s[i]->c[2]);
         T->v[i].color = col;
@@ -917,6 +918,7 @@ static inline double frPlane(int k, const double *v) {
     double hw = C3W / 2, hh = C3H / 2;
     return k == 0 ? v[0] * C3f + v[2] * hw : k == 1 ? -v[0] * C3f + v[2] * hw : k == 2 ? v[1] * C3f + v[2] * hh : -v[1] * C3f + v[2] * hh;
 }
+static double G3[64]; static int nG3;   /* 이 프레임의 바닥 높이들 */
 static void render3d(DrawList *dl) {
     if (!gfx_oje()) return;
     int w, h; pixSize(&w, &h); C3W = w; C3H = h;
@@ -926,7 +928,7 @@ static void render3d(DrawList *dl) {
     cross3(C3F, up, C3R); if (dot3(C3R, C3R) < 1e-12) { double z[3] = {0, 0, -1}; cross3(C3F, z, C3R); } norm3(C3R); cross3(C3R, C3F, C3U);
     if (CAM3.roll != 0) { double r = CAM3.roll * D2R, cr = cos(r), sr = sin(r); for (int q = 0; q < 3; q++) { double R = C3R[q], U = C3U[q]; C3R[q] = R * cr + U * sr; C3U[q] = U * cr - R * sr; } }   /* YunMint rotateCam 의 z */
     C3f = (h / 2.0) / tan(CAM3.fov * D2R / 2);
-    nT3B = 0; nH3 = 0;
+    nT3B = 0; nH3 = 0; nG3 = 0;
     for (int i = 0; i < dl->n; i++) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
         Model3 *md = o->m3->model; M3 *m = o->m3;
@@ -953,6 +955,16 @@ static void render3d(DrawList *dl) {
             Cm[k][0] = dot3(d, C3R); Cm[k][1] = dot3(d, C3U); Cm[k][2] = dot3(d, C3F);
         }
         int mirror = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);   /* 크기가 음수인 축이 홀수면 앞뒤가 뒤집힘 */
+        /* 바닥: 꼭짓점이 모두 같은 높이인 모델 (setPlane · 평평한 메쉬) 을 눈이 위에서 볼 때 — 깊이 버퍼가 없으므로 바닥은 그 위의 것보다 먼저 그림 (닿은 물체 아랫부분이 가려지지 않게) */
+        T3_GROUND = -1;
+        if (md->nv >= 3) {
+            double y0 = W[0][1], y1 = y0; for (int k = 1; k < md->nv; k++) { y0 = fmin(y0, W[k][1]); y1 = fmax(y1, W[k][1]); }
+            if (y1 - y0 <= 1e-4 * (1 + fabs(y0)) && C3E[1] > y1) {
+                int g = -1; for (int k = 0; k < nG3; k++) if (fabs(G3[k] - y1) <= 1e-4 * (1 + fabs(y1))) g = k;
+                if (g < 0 && nG3 < 64) { G3[nG3] = y1; g = nG3++; }
+                T3_GROUND = g;
+            }
+        }
         for (int pi = 0; pi < md->np; pi++) {
             Part3 *pt = &md->p[pi]; Obj *fo = pi < m->nf ? gfx_obj(m->fids[pi]) : NULL;
             if (fo && (fo->off || fo->alpha == 0)) continue;
@@ -991,12 +1003,24 @@ static void render3d(DrawList *dl) {
                     double ku = floor(fmin(A.u, fmin(B.u, Cv.u)) + 1e-6), kv = floor(fmin(A.v, fmin(B.v, Cv.v)) + 1e-6);
                     CV *z3[3] = {&A, &B, &Cv}; for (int q = 0; q < 3; q++) { z3[q]->u = fmax(0, fmin(1, z3[q]->u - ku)); z3[q]->v = fmax(0, fmin(1, z3[q]->v - kv)); }
                 }
+                T3_YMAX = (float)fmax(W[ia][1], fmax(W[ib][1], W[ic][1]));
                 triEmit(A, B, Cv, col, tex && uv ? tex : NULL, tex && uv ? uvm : NULL);
             }
         }
         free(W); free(Cm);
     }
     if (!nT3B) return;
+    if (nG3) {   /* 층: 바닥 높이를 낮은 것부터 h1 < h2 … — 바닥 k 는 2k + 1 · 그 밖의 삼각형은 2 × (꼭대기가 위에 있는 바닥 수) — 같은 층 안에서만 먼 것부터 */
+        int ord[64]; for (int k = 0; k < nG3; k++) ord[k] = k;
+        for (int a = 1; a < nG3; a++) for (int b = a; b > 0 && G3[ord[b - 1]] > G3[ord[b]]; b--) { int q = ord[b]; ord[b] = ord[b - 1]; ord[b - 1] = q; }
+        int rank[64]; for (int k = 0; k < nG3; k++) rank[ord[k]] = k;
+        for (int i = 0; i < nT3B; i++) {
+            Tri3 *T = &T3B[i];
+            if (T->lay >= 0) { T->lay = 2 * rank[T->lay] + 1; continue; }
+            int n = 0; for (int k = 0; k < nG3; k++) if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
+            T->lay = 2 * n;
+        }
+    } else for (int i = 0; i < nT3B; i++) T3B[i].lay = 0;
     qsort(T3B, nT3B, sizeof(Tri3), triCmp);
     static SDL_Vertex *VB; static int *IB; static int capVB;
     if (capVB < nT3B * 3) { capVB = nT3B * 3 + 256; VB = jb_realloc(VB, sizeof(SDL_Vertex) * capVB); IB = jb_realloc(IB, sizeof(int) * capVB); for (int i = 0; i < capVB; i++) IB[i] = i; }
