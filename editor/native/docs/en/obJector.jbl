@@ -38,6 +38,8 @@
 // ── Moving ──────────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           jump there
 //   oje.moveModel("id", [x, y, z], ms);         straight over ms (does not wait)
+//   oje.moveEase("id", [x, y, z], type) for ms; move with a chosen speed curve (does not wait · no for = 1000ms)
+//                                types 1 ~ 6 as in dis.moveEase · UI (2D) objects use [x, y] only and wait until done
 //   oje.setRotation("id", [x, y, z]);           set the rotation
 //   oje.rotateModel("id", [x, y, z], ms);       rotate more from the current angle (over ms · 0 = at once · calling again while turning adds to the target)
 //   oje.setModelScale("id", [x, y, z]);         size

@@ -158,6 +158,7 @@ DisPlayer	setObjScale	func	("id", [寬, 高])	setObjScale("$0", [obj.Xscale, obj
 DisPlayer	setObjPos	func	("id", [x, y])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · 改變位置 · obj.Xpos / obj.Ypos = 目前值
 DisPlayer	getVar	func	("id", "名稱") as 變數	getVar("$0", "coord") as ;	DisPlayer · 把 coord · scale · color · "scale[1, 2]" 讀到變數中
 DisPlayer	moveObj	func	("id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · 用 ms 毫秒移動到 [x, y] (等到結束 · 去掉 for 則立即到位)
+DisPlayer	moveEase	func	("id", [x, y], type) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · 選擇曲線移動到 [x, y] (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · 等待)
 DisPlayer	setText	func	([x, y], "文字內容", "id", 大小, 描邊, 顏色)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · 文字物件 · 內容用 obj.id.Text 修改 · 描邊為 true/false
 DisPlayer	nudgeObj	func	("id", [左, 上], x 間距, y 間距)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · 貼到螢幕邊緣 · [true, true] = 左上，[false, false] = 右下
 DisPlayer	setTextNudge	func	("id", "錨點")	setTextNudge("$0", "left");	DisPlayer · 文字位置的錨點 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
@@ -198,6 +199,7 @@ obJector	setMesh	func	([x, y, z], [size], "id", vertices, faces, color)	setMesh(
 obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · .obj 模型 (每種材質一個面 id_k)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · 模型位置
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · 在 ms 內移動
+obJector	moveEase	func	("id", [x, y, z], type) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 選擇曲線移動 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
 obJector	setRotation	func	("id", [x, y, z])	setRotation("$0", [0, 0, 0]);	obJector · 旋轉角度 (度 · Z → X → Y)
 obJector	rotateModel	func	("id", [x, y, z], ms)	rotateModel("$0", [0, 90, 0], 500);	obJector · 從目前角度再旋轉
 obJector	setModelScale	func	("id", [x, y, z])	setModelScale("$0", [1, 1, 1]);	obJector · 模型尺寸

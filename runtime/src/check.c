@@ -43,7 +43,7 @@ enum { I_ = TY_INT, F_ = TY_FLOAT, S_ = TY_STRING, B_ = TY_BIT, M12 = TY_MAT12, 
 static const Spec DIS_FUNCS[] = {
     {"waitF",1,{I_}},{"setDisplay",0},{"setDisplayColor",1,{S_}},{"setFont",1,{S_}},{"setupObject",0},
     {"setObject",4,{M12,S_,M12,C_}},{"setObjScale",2,{S_,M12}},{"setObjPos",2,{S_,M12}},
-    {"getVar",2,{S_,S_}},{"moveObj",1,{S_}},
+    {"getVar",2,{S_,S_}},{"moveObj",1,{S_}},{"moveEase",3,{S_,M12,I_}},
     {"setText",6,{M12,S_,S_,F_,B_,C_}},{"nudgeObj",4,{S_,M12,F_,F_}},{"setTextNudge",2,{S_,S_}},{"setObjNudge",2,{S_,S_}},
     {"enableScreenScale",0},{"disableScreenScale",0},{"setResol",1,{I_}},{"setParent",0},{"setLink",2,{S_,S_}},{"removeObj",1,{S_}},{"cloneObj",2,{S_,S_}},
     {"escParent",1,{S_}},{"splitParent",1,{S_}},{"setObjLayer",2,{S_,I_}},{"ascendObjLayer",2,{S_,I_}},{"setTxtContent",2,{S_,S_}},{"tagObj",2,{S_,S_}},
@@ -54,7 +54,7 @@ static const Spec CAN_FUNCS[] = {{"setUi",1,{S_}},{"setasButton",1,{S_}},{"bindI
     {"sendtoScene",1,{S_}},{"popupScene",1,{S_}},{"closeScene",0},{"obj.setExistableScene",2,{S_,S_}},{NULL}};
 /* obJector 의 3D 명령 (나머지 이름은 DisPlayer 와 같은 명령 — 만든 2D 오브젝트는 모두 UI) · 실행은 M_DIS 와 같은 길 (gfx.c) */
 static const Spec OJE_FUNCS[] = {{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
-    {"setLight",2,{M13,F_}},{"setAmbient",1,{F_}},{"setModelPos",2,{S_,M13}},{"moveModel",3,{S_,M13,I_}},{"rotateModel",3,{S_,M13,I_}},{"setRotation",2,{S_,M13}},
+    {"setLight",2,{M13,F_}},{"setAmbient",1,{F_}},{"setModelPos",2,{S_,M13}},{"moveModel",3,{S_,M13,I_}},{"moveEase",3,{S_,M13,I_}},{"rotateModel",3,{S_,M13,I_}},{"setRotation",2,{S_,M13}},
     {"setModelScale",2,{S_,M13}},{"setModel",4,{M13,M13,S_,S_}},{"setSphere",4,{M13,M13,S_,C_}},{"setPlane",4,{M13,M13,S_,C_}},{"setMesh",6,{M13,M13,S_,CP,CP,C_}},{"setRenderMode",1,{S_}},{"setRenderDistance",1,{I_}},
     {"setPanel",4,{M12,M12,S_,C_}},{"setPolyPanel",6,{M12,M12,M12,M12,S_,C_}},{NULL}};
 static const Spec MAG_FUNCS[] = {{"importFile",1,{S_}},{"importFolder",1,{S_}},{"setObjTexture",4,{S_,S_,M12,M12}},
@@ -872,7 +872,7 @@ argCheck:;
         c->args.v[0] = nn;
     }
     if (c->args.n != np) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, np, c->args.n);
-    int isObjSet = (T_ == M_DIS || T_ == M_COL) && (!strcmp(c->name,"setObject")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"moveObj")||
+    int isObjSet = (T_ == M_DIS || T_ == M_COL) && (!strcmp(c->name,"setObject")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"moveObj")||!strcmp(c->name,"moveEase")||
         !strcmp(c->name,"setText")||!strcmp(c->name,"setVelocity")||!strcmp(c->name,"setVelocityX")||!strcmp(c->name,"setVelocityY")||!strcmp(c->name,"setObjCyl")||!strcmp(c->name,"setObjPlg"));
     for (int i = 0; i < c->args.n; i++) {
         Node *a = c->args.v[i]; int pt = params[i];
@@ -908,6 +908,11 @@ argCheck:;
     if (T_ == M_COL && (!strcmp(c->name, "setCollider") || !strcmp(c->name, "setColider")) && c->args.v[3]->k == N_NUM && (c->args.v[3]->num < 0 || c->args.v[3]->num > 1))
         E(c->args.v[3], "탄성계수는 0 ~ 1 사이입니다 (받은 값: %s)", c->args.v[3]->raw);
     int isMove = IS(M_DIS, "moveObj");
+    if (IS(M_DIS, "moveEase")) {
+        Node *e = c->args.v[2];
+        if (e->k == N_NUM && !(e->num >= 1 && e->num <= 6 && e->num == (int)e->num)) E(e, "moveEase 의 이징 종류는 1 ~ 6 입니다 (1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", e->raw);
+        if (c->toExpr) E(c->toExpr, "moveEase 뒤에는 to 를 쓸 수 없습니다 — %s.moveEase(\"id\", [x, y], 종류) for ms; 로 씁니다", c->lib);
+    }
     if (IS(M_CAN, "bindInput")) {
         if (!c->toExpr) E(c, "bindInput 은 %s.bindInput(\"버튼 id\") to (\"키\"); 로 씁니다", c->lib);
         if (c->forExpr) E(c->forExpr, "bindInput 뒤에는 for 를 쓸 수 없습니다");
@@ -915,8 +920,8 @@ argCheck:;
         if (!fit(c->toExpr, kt, TY_STRING)) E(c->toExpr, "bindInput 의 to 에는 키 이름(문자열)을 넣습니다 (예: to (\"space\")) — 받은 형식: %s", tyTxt(kt, c->toExpr));
     } else if (c->toExpr && !isMove) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
     if (c->forExpr && !isMove) {
-        int tw = T_ == M_DIS && (!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay"));
-        if (!tw && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
+        int tw = T_ == M_DIS && (!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay"));
+        if (!tw && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
         int ft = ex(c->forExpr, sc, ns);
         if (ft == TY_ANY) c->forExpr->chk = TY_INT;
         else if (ft != TY_INT && ft != TY_BIT) E(c->forExpr, "for 다음은 걸리는 시간 ms(int)입니다 (받은 형식: %s)", tyTxt(ft, c->forExpr));

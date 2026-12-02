@@ -98,6 +98,8 @@
 //                                [true, false] 左下 · [false, false] 右下
 //                                间距 = 离边缘的 px (要在 dis.setDisplay() 之后)
 //   dis.moveObj("id") to [x, y] for ms;     用 ms 毫秒直线移动到 [x, y]
+//   dis.moveEase("id", [x, y], 类型) for ms;  选择速度曲线移动到 [x, y] (等到结束 · 不写 for = 1000ms)
+//                                类型 1 ease in-out · 2 ease in · 3 ease out (三次) · 4 sin in-out · 5 sin in · 6 sin out
 //   dis.moveObj("id") to [x, y] for ms ease ("sinleft");
 //                                移动的速度曲线 — 也可以写 dis.setObjPos(…) for ms ease (…)
 //                                "linear" 匀速 (默认) · "sin" 正弦 0° ~ 90° (结尾变慢)

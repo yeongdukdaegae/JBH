@@ -1,0 +1,25 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+// oje.moveEase (0.9.3): 3D 모델 [x, y, z] · 기다리지 않음 (moveModel 처럼) · UI (2D) 는 [x, y] 로 DisPlayer 처럼
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.orbitCamera(20, 15, 9);
+    oje.setCube([0, 0, 0], [1, 1, 1], "a", "#ffffff");
+    oje.setCube([0, 2, 0], [1, 1, 1], "b", "#ffffff");
+    oje.moveEase("a", [4, 0, -2], 5) for 1000;
+    oje.moveEase("b_1", [4, 2, -2], 6) for 1000;
+    jaw.wait(250);
+    var int call inSlow = 0;
+    var int call outFast = 0;
+    if [obj.a.Xpos < 0.8]{ inSlow = 1; }
+    if [obj.b.Xpos > 1.2]{ outFast = 1; }
+    print("ease3d mid sin in slow=" + inSlow + " sin out fast=" + outFast);
+    jaw.wait(1000);
+    print("ease3d end a=" + obj.a.Xpos + "," + obj.a.Ypos + "," + obj.a.Zpos + " b=" + obj.b.Xpos + "," + obj.b.Zpos);
+    oje.setText([0, 0], "hi", "t", 20, false, "#ffffff");
+    oje.moveEase("t", [50, 60, 0], 1) for 0;
+    print("ease3d ui x=" + obj.t.Xpos + " y=" + obj.t.Ypos);
+    jaw.terminate();
+}

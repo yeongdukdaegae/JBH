@@ -38,6 +38,8 @@
 // ── 움직이기 ───────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           바로 그 자리로
 //   oje.moveModel("id", [x, y, z], ms);         ms 동안 곧게 (기다리지 않음)
+//   oje.moveEase("id", [x, y, z], 종류) for ms; 빠르기 곡선을 골라 이동 (기다리지 않음 · for 를 빼면 1000ms)
+//                                종류 1 ~ 6 은 dis.moveEase 와 같음 · UI (2D) 오브젝트는 [x, y] 만 쓰고 끝날 때까지 기다림
 //   oje.setRotation("id", [x, y, z]);           돌림을 그 각도로
 //   oje.rotateModel("id", [x, y, z], ms);       지금 각도에서 더 돌림 (ms 동안 · 0 = 바로 · 도는 중에 또 부르면 그 목표에서 더)
 //   oje.setModelScale("id", [x, y, z]);         크기

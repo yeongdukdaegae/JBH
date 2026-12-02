@@ -158,6 +158,7 @@ DisPlayer	setObjScale	func	("id", [width, height])	setObjScale("$0", [obj.Xscale
 DisPlayer	setObjPos	func	("id", [x, y])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · move · obj.Xpos / obj.Ypos = current values
 DisPlayer	getVar	func	("id", "name") as variable	getVar("$0", "coord") as ;	DisPlayer · read coord · scale · color · "scale[1, 2]" into a variable
 DisPlayer	moveObj	func	("id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · move to [x, y] over ms (waits until done · without for it jumps)
+DisPlayer	moveEase	func	("id", [x, y], type) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · move to [x, y] with a curve (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · waits)
 DisPlayer	setText	func	([x, y], "text", "id", size, outline, color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · text object · change the text with obj.id.Text · outline is true/false
 DisPlayer	nudgeObj	func	("id", [left, up], x gap, y gap)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · snap to a screen edge · [true, true] = top left, [false, false] = bottom right
 DisPlayer	setTextNudge	func	("id", "anchor")	setTextNudge("$0", "left");	DisPlayer · text position anchor · "center" · "left" · "right" · "top" · "bottom" · "top left" …
@@ -198,6 +199,7 @@ obJector	setMesh	func	([x, y, z], [size], "id", vertices, faces, color)	setMesh(
 obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · an .obj model (face id_k per material)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · model position
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · move over ms
+obJector	moveEase	func	("id", [x, y, z], type) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · move with a curve (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
 obJector	setRotation	func	("id", [x, y, z])	setRotation("$0", [0, 0, 0]);	obJector · rotation (degrees · Z → X → Y)
 obJector	rotateModel	func	("id", [x, y, z], ms)	rotateModel("$0", [0, 90, 0], 500);	obJector · rotate more from the current angle
 obJector	setModelScale	func	("id", [x, y, z])	setModelScale("$0", [1, 1, 1]);	obJector · model size

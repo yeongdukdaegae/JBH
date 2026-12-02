@@ -98,6 +98,8 @@
 //                                [true, false] bottom left · [false, false] bottom right
 //                                gap = px away from the edge (after dis.setDisplay())
 //   dis.moveObj("id") to [x, y] for ms;     move in a straight line to [x, y] over ms
+//   dis.moveEase("id", [x, y], type) for ms;  move to [x, y] with a chosen speed curve (waits until done · no for = 1000ms)
+//                                type 1 ease in-out · 2 ease in · 3 ease out (cubic) · 4 sin in-out · 5 sin in · 6 sin out
 //   dis.moveObj("id") to [x, y] for ms ease ("sinleft");
 //                                the speed curve of the move — dis.setObjPos(…) for ms ease (…) works too
 //                                "linear" steady (default) · "sin" sine 0° to 90° (slows at the end)

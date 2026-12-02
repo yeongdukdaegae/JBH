@@ -98,6 +98,8 @@
 //                                [true, false] 左下 · [false, false] 右下
 //                                間隔 = 端から離す px (dis.setDisplay() の後に)
 //   dis.moveObj("id") to [x, y] for ms;     ms かけて [x, y] へまっすぐ移動
+//   dis.moveEase("id", [x, y], 種類) for ms;  速さの曲線を選んで [x, y] へ移動 (終わるまで待つ · for を省くと 1000ms)
+//                                種類 1 ease in-out · 2 ease in · 3 ease out (3 乗) · 4 sin in-out · 5 sin in · 6 sin out
 //   dis.moveObj("id") to [x, y] for ms ease ("sinleft");
 //                                移動の速さのカーブ — dis.setObjPos(…) for ms ease (…) も可
 //                                "linear" 一定 (デフォルト) · "sin" サイン 0° ~ 90° (終わりで遅くなる)

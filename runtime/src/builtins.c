@@ -237,6 +237,13 @@ double jb_ease(int id, double k) {
     case 1: return sin(k * M_PI / 2);
     case 2: return sin(k * M_PI / 4) / S45;
     case 3: return (sin(M_PI / 4 + k * M_PI / 4) - S45) / (1 - S45);
+    /* moveEase 종류 1 ~ 6 (+10) */
+    case 11: return k < 0.5 ? 4 * k * k * k : 1 - pow(-2 * k + 2, 3) / 2;   /* ease in-out (cubic) */
+    case 12: return k * k * k;                                              /* ease in */
+    case 13: return 1 - pow(1 - k, 3);                                      /* ease out */
+    case 14: return (1 - cos(k * M_PI)) / 2;                                /* sin in-out */
+    case 15: return 1 - cos(k * M_PI / 2);                                  /* sin in */
+    case 16: return sin(k * M_PI / 2);                                      /* sin out */
     }
     return k;
 }

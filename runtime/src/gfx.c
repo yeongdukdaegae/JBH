@@ -1184,7 +1184,7 @@ static const char *sndPath(const char *fid, Node *n) {
 
 /* ---------- id 인자 ("<태그>" · "" = 자기 자신) ---------- */
 static int tagArg(const char *name) {   /* TAG_ARG — id 가 몇 번째 값인지 (-1 = 없음) */
-    static const struct { const char *n; int k; } T_[] = {{"setTextNudge",0},{"setObjNudge",0},{"setObject",1},{"setText",2},{"setObjScale",0},{"setObjPos",0},{"moveObj",0},{"nudgeObj",0},{"removeObj",0},{"escParent",0},{"splitParent",0},
+    static const struct { const char *n; int k; } T_[] = {{"setTextNudge",0},{"setObjNudge",0},{"setObject",1},{"setText",2},{"setObjScale",0},{"setObjPos",0},{"moveObj",0},{"moveEase",0},{"nudgeObj",0},{"removeObj",0},{"escParent",0},{"splitParent",0},
         {"setObjLayer",0},{"ascendObjLayer",0},{"tagObj",0},{"getVar",0},{"setObjCyl",1},{"setObjAlpha",0},{"setObjColor",0},{"setObjOverlay",0},{"setGlow",0},{"rotateObj",0},{"setObjTexture",0},{"wearTexture",0},{"rotateTexture",0},{"setModelPos",0},{"moveModel",0},{"rotateModel",0},{"setRotation",0},{"setModelScale",0},{"applyAnime",0},{"runAnime",0},{"breakAnime",0},
         {"setTxtContent",0},{"disableObj",0},{"enableObj",0},{"setExistableScene",1},{"setasButton",0},{"setUi",0},{"bindInput",0},{"setLink",0},{"setVelocity",0},{"setVelocityX",0},{"setVelocityY",0},{"setAnchor",0},{"setCollider",2},{"setColider",2},{"setTrigger",2},{"setObjMaterialAs",0},{"setCenter",0},{"setMassCenter",0},{"setMass",0},{"push",0},{"setSpin",0},{NULL,0}};
     for (int i = 0; T_[i].n; i++) if (!strcmp(T_[i].n, name)) return T_[i].k;
@@ -1224,6 +1224,16 @@ static void mat12(Node *a, Env *env, double *out) {
 static double numArg(Node *a, Env *env) { Value v = ev(a, env); if (a->chk && v.k != V_NUM) { char *k = kind_txt(v); RT(a, "리스트 항목이 숫자가 아닙니다 (값: %s)", k); } double r = v.k == V_NUM ? v.u.n : NAN; if (a->chk == TY_INT) r = trunc(r); v_free(&v); return r; }
 static char *strArg(Node *a, Env *env) { return evs(a, env); }
 static double tweenMs(Node *c, Env *env) { if (!c->forExpr) return 0; double ms = numArg(c->forExpr, env); if (ms < 0) { char *s = fmt_any(v_num(ms)); RT(c->forExpr, "바뀌는 시간은 0 이상이어야 합니다 (받은 값: %s)", s); } return ms; }
+static int easeTypeArg(Node *c, Env *env) {   /* moveEase 종류 1 ~ 6 → jb_ease 11 ~ 16 */
+    double e = numArg(c->args.v[2], env);
+    if (!(e >= 1 && e <= 6 && e == (int)e)) { char *s = fmt_any(v_num(e)); RT(c->args.v[2], "moveEase 의 이징 종류는 1 ~ 6 입니다 (받은 값: %s)", s); }
+    return 10 + (int)e;
+}
+static double easeMs(Node *c, Env *env) {
+    double ms = c->forExpr ? numArg(c->forExpr, env) : 1000;
+    if (ms < 0) { char *s = fmt_any(v_num(ms)); RT(c->forExpr, "이동 시간은 0 이상이어야 합니다 (받은 값: %s)", s); }
+    return ms;
+}
 static int easeOf(Node *c, Env *env) {
     if (!c->easeExpr) return 0;
     char *v = strArg(c->easeExpr, env); int id = jb_ease_id(v);
@@ -1293,14 +1303,14 @@ static void camFromEyeK(Cam3 *k) {
 static void camOrbitApply(void) { camOrbitK(&CAM3); }
 static void camFromEye(void) { camFromEyeK(&CAM3); }
 /* 이동 · 돌림 트윈 (ms) */
-typedef struct { const char *id; int prop; double from[3], to[3], start, ms; } T3;   /* prop 0 = 위치 · 1 = 돌림 */
+typedef struct { const char *id; int prop, ease; double from[3], to[3], start, ms; } T3;   /* prop 0 = 위치 · 1 = 돌림 */
 static T3 *T3S; static int nT3, capT3;
 static void m3Set(Obj *o, int prop, const double *v) { if (prop == 0) { o->pos[0] = v[0]; o->pos[1] = v[1]; o->m3->z = v[2]; } else memcpy(o->m3->rot, v, sizeof(double) * 3); }
 static void t3Add(Obj *o, int prop, const double *to, double ms) {
     for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == prop) T3S[i--] = T3S[--nT3];
     if (ms <= 0) { m3Set(o, prop, to); redraw(); return; }
     if (nT3 == capT3) { capT3 = capT3 ? capT3 * 2 : 16; T3S = jb_realloc(T3S, sizeof(T3) * capT3); }
-    T3 *t = &T3S[nT3++]; t->id = o->id; t->prop = prop; t->start = perf_now(); t->ms = ms; memcpy(t->to, to, sizeof t->to);
+    T3 *t = &T3S[nT3++]; t->id = o->id; t->prop = prop; t->ease = 0; t->start = perf_now(); t->ms = ms; memcpy(t->to, to, sizeof t->to);
     if (prop == 0) { t->from[0] = o->pos[0]; t->from[1] = o->pos[1]; t->from[2] = o->m3->z; } else memcpy(t->from, o->m3->rot, sizeof t->from);
 }
 static void t3Step(void) {
@@ -1308,6 +1318,7 @@ static void t3Step(void) {
     for (int i = 0; i < nT3; i++) {
         T3 *t = &T3S[i]; Obj *o = obj_get(t->id); if (!o || o->kind != OK_M3D) { T3S[i--] = T3S[--nT3]; continue; }
         double k = (now - t->start) / t->ms; if (k > 1) k = 1;
+        if (t->ease && k < 1) k = jb_ease(t->ease, k);
         double v[3]; for (int q = 0; q < 3; q++) v[q] = t->from[q] + (t->to[q] - t->from[q]) * k;
         m3Set(o, t->prop, v); redraw();
         if (k >= 1) T3S[i--] = T3S[--nT3];
@@ -1894,6 +1905,18 @@ static int ojeCall(Node *c, Env *env, const char *n) {
     if (IS("setAmbient")) { double a = numArg(c->args.v[0], env); if (!(a >= 0 && a <= 1)) RT(c->args.v[0], "주변광은 0 ~ 1 입니다"); CAM3.amb = a; redraw(); return S_OK; }
     if (IS("setModelPos")) { Obj *o = modelOf(c, env); double p[3]; mat13(c->args.v[1], env, p); t3Add(o, 0, p, 0); return S_OK; }
     if (IS("moveModel")) { Obj *o = modelOf(c, env); double p[3]; mat13(c->args.v[1], env, p); double ms = numArg(c->args.v[2], env); if (ms < 0) RT(c->args.v[2], "시간은 0 이상입니다"); t3Add(o, 0, p, ms); return S_OK; }
+    if (IS("moveEase")) {   /* 3D 모델 (면이면 그 모델) = [x, y, z] · UI (2D) 는 [x, y] 만 쓰고 DisPlayer 처럼 */
+        Obj *o = objOf(idArg(c, 0, env), c); if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
+        double p[3]; mat13(c->args.v[1], env, p); int ez = easeTypeArg(c, env); double ms = easeMs(c, env);
+        if (o->kind != OK_M3D) {
+            double to[2] = {p[0], p[1]};
+            if (ms == 0) { if (!pathBlocked(o, to)) setPos(o, to); return S_OK; }
+            return moveAnim(o, to, ms, 0, ez, env, c);
+        }
+        t3Add(o, 0, p, ms);
+        if (ms > 0) for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == 0) T3S[i].ease = ez;
+        return S_OK;
+    }
     if (IS("setRotation")) { Obj *o = modelOf(c, env); double r[3]; mat13(c->args.v[1], env, r); t3Add(o, 1, r, 0); return S_OK; }
     if (IS("rotateModel") || IS("rotateObj")) {
         Obj *o;
@@ -2495,6 +2518,13 @@ static int gfxCallInner(Node *c, Env *env) {
         if (ms < 0) { char *s = fmt_any(v_num(ms)); RT(c->forExpr, "이동 시간은 0 이상이어야 합니다 (받은 값: %s)", s); }
         if (ms == 0) { if (!pathBlocked(o, to)) setPos(o, to); return S_OK; }
         return moveAnim(o, to, ms, 0, easeOf(c, env), env, c);
+    }
+    if (IS("moveEase")) {
+        Obj *o = objOf(idArg(c, 0, env), c); double to[2];
+        C.curObj = o; mat12(c->args.v[1], env, to); C.curObj = NULL;
+        int ez = easeTypeArg(c, env); double ms = easeMs(c, env);
+        if (ms == 0) { if (!pathBlocked(o, to)) setPos(o, to); return S_OK; }
+        return moveAnim(o, to, ms, 0, ez, env, c);
     }
     if (IS("getVar")) {
         Obj *o = objOf(idArg(c, 0, env), c); char *nm = strArg(c->args.v[1], env); int key, idx[2];

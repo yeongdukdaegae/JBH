@@ -38,6 +38,8 @@
 // ── 動かす ─────────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           すぐにその位置へ
 //   oje.moveModel("id", [x, y, z], ms);         ms かけてまっすぐ (待たない)
+//   oje.moveEase("id", [x, y, z], 種類) for ms; 速さの曲線を選んで移動 (待たない · for を省くと 1000ms)
+//                                種類 1 ~ 6 は dis.moveEase と同じ · UI (2D) オブジェクトは [x, y] だけ使い終わるまで待つ
 //   oje.setRotation("id", [x, y, z]);           回転をその角度に
 //   oje.rotateModel("id", [x, y, z], ms);       今の角度からさらに回す (ms かけて · 0 = すぐ · 回転中にまた呼ぶとその目標からさらに)
 //   oje.setModelScale("id", [x, y, z]);         大きさ

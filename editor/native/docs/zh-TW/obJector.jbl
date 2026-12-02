@@ -38,6 +38,8 @@
 // ── 移動 ───────────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           立即移到該位置
 //   oje.moveModel("id", [x, y, z], ms);         在 ms 內直線移動 (不等待)
+//   oje.moveEase("id", [x, y, z], 類型) for ms; 選擇速度曲線移動 (不等待 · 不寫 for = 1000ms)
+//                                類型 1 ~ 6 與 dis.moveEase 相同 · UI (2D) 物件只用 [x, y] 並等到結束
 //   oje.setRotation("id", [x, y, z]);           設定旋轉角度
 //   oje.rotateModel("id", [x, y, z], ms);       從目前角度再旋轉 (ms 內 · 0 = 立即 · 旋轉中再次调用則從目標继续)
 //   oje.setModelScale("id", [x, y, z]);         尺寸
