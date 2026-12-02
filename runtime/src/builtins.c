@@ -275,4 +275,5 @@ static int extIn(const char *p, const char *const *ex) {
 int jb_is_img(const char *p) { static const char *const X[] = {"png","jpg","jpeg","gif","webp","bmp",NULL}; return extIn(p, X); }
 int jb_is_aud(const char *p) { static const char *const X[] = {"wav","mp3","ogg","m4a",NULL}; return extIn(p, X); }
 int jb_is_ttf(const char *p) { static const char *const X[] = {"ttf","otf",NULL}; return extIn(p, X); }
+int jb_is_obj(const char *p) { static const char *const X[] = {"obj",NULL}; return extIn(p, X); }
 int jb_is_tl(const char *p) { static const char *const X[] = {"tl",NULL}; return extIn(p, X); }

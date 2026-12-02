@@ -120,7 +120,19 @@ int gfx_alive_ticker(void);
 void gfx_end(void);
 
 /* ---------- 오브젝트 ---------- */
-enum { OK_RECT, OK_TEXT, OK_CIRCLE, OK_POLY, OK_NONE };
+enum { OK_RECT, OK_TEXT, OK_CIRCLE, OK_POLY, OK_NONE, OK_M3D, OK_F3D };   /* M3D = obJector 의 3D 모델 · F3D = 그 면 (id_1 …) */
+/* obJector (3D · 0.9.2): 모델 = 꼭짓점 + 부분 (부분마다 삼각형 · UV · 기본 색) — 부분 k 는 오브젝트 "id_k" (색 · 투명도 · 텍스쳐) */
+typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; } Part3;
+typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; } Model3;
+typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf; } M3;
+typedef struct { double eye[3], at[3], fov, light[3], amb; int orbit, drag; double yaw, pitch, dist, zoom; } Cam3;   /* zoom = SeongBin 메인 카메라의 배율 */
+extern Cam3 CAM3;
+int gfx_oje(void);
+struct Obj *gfx_obj(const char *id);
+Model3 *m3_cube(void);
+Model3 *m3_sphere(int seg);
+Model3 *m3_plane(void);
+Model3 *m3_load_obj(const char *path, char *err, int en);
 typedef struct Img Img;
 typedef struct { Img *ref; const char *path; const char *tid; double x1, y1, x2, y2; } TexUse;
 typedef struct Anime { const char *id; const char **frames; int nframes; double dur, start; int k; const char *nextId; double nextSp; int hasNext; Node *n; } Anime;
@@ -157,6 +169,7 @@ typedef struct Obj {
     long colN; const char *colWith;
     int dead;                  /* 지워졌거나 같은 id 로 다시 만들어짐 */
     void *rc;                  /* 그리기 캐시 (render.c) */
+    M3 *m3;                    /* obJector: 3D 모델 (M3D) · 면 (F3D) */
 } Obj;
 /* 그리기 목록 */
 typedef struct { Obj **v; int n; int hasCam; double camX, camY, camZ; } DrawList;

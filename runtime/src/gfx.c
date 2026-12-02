@@ -565,8 +565,10 @@ static int physTick(double dt) {
     return active;
 }
 #define TICK_MS 4.0
+void gfx_oje_tick(void);
 void gfx_tick_loop(double dtms) {
     (void)dtms;
+    gfx_oje_tick();
     if (needRedraw) {
         needRedraw = 0; checkTriggers();
         for (int i = 0; i < NORD; i++) if (ORD[i] && ORD[i]->kind == OK_TEXT) fitText(ORD[i]);
@@ -652,6 +654,7 @@ static void startInst(Obj *o, Inst *in) {
 }
 static int spawnDepth;
 static void born(Obj *o, Node *n) {
+    if (P.oje && o->kind < OK_M3D) o->ui = 1;   /* obJector: 2D 는 UI 로만 */
     if (sceneOn && !o->hasScenes) scenesSet1(o, curScene);
     adopt(o);
     Belong *b = NULL; for (int i = 0; i < P.nbelongs; i++) if (!strcmp(P.belongs[i].id, o->id)) b = &P.belongs[i];
@@ -813,12 +816,14 @@ int key_on(const char *n0) {
     }
     return 0;
 }
+struct Obj *rd_pick3d(double ux, double uy, struct Obj **model);
 static int inObj(Obj *o, double x, double y) {
     if (o->ui) { double cx, cy, cz; if (camNow(&cx, &cy, &cz)) { x = (x - cx) * cz; y = (y - cy) * cz; } }
     double dx = x - o->pos[0], dy = y - o->pos[1], hw = fabs(o->scale[0]) / 2, hh = (o->kind == OK_TEXT ? textH(o) : fabs(o->scale[1])) / 2;
     dx -= nudX(o); dy -= nudY(o);
     if (o->angle) { double r = o->angle * D2R, c = cos(r), s = sin(r), rx = dx * c + dy * s; dy = -dx * s + dy * c; dx = rx; }
     if (o->kind == OK_CIRCLE) return hw > 0 && hh > 0 && (dx * dx) / (hw * hw) + (dy * dy) / (hh * hh) <= 1;
+    if (o->kind == OK_M3D || o->kind == OK_F3D) { Obj *m = NULL, *f = rd_pick3d(x, y, &m); return f == o || m == o; }   /* 3D: 가장 앞의 면 (그린 삼각형) */
     if (o->kind == OK_POLY) {
         double fx = o->scale[0] / o->pbase[0], fy = o->scale[1] / o->pbase[1]; int inn = 0;
         for (int i = 0, j = o->npts - 1; i < o->npts; j = i++) {
@@ -892,6 +897,8 @@ Value gfx_value(Node *e, Env *env) {
         case K_COLID: return v_str(o->hasCol && o->colWith ? o->colWith : "");
         case K_COLOR: return v_str(o->color);
         case K_TEXT: return v_str(textOf(o, e));
+        case K_ZPOS: return v_num(o->m3 && o->kind == OK_M3D ? o->m3->z : 0);
+        case K_ZSCALE: return v_num(o->m3 && o->kind == OK_M3D ? o->m3->sz : 0);
         default: return matv(propMat(o, e->key));
         }
     }
@@ -957,6 +964,10 @@ int gfx_oassign(Node *s, Env *env) {
     Node *tg = s->a;
     if (tg->k == N_OBJVAR) { Slot *sl = gfx_ovslot(tg, env); Value v = co(ev(s->expr, env), sl->ty); sl = gfx_ovslot(tg, env); v_free(&sl->v); sl->v = v; return S_OK; }
     Obj *o = objT(tg, env); Value v = ev(s->expr, env);
+    if (tg->key == K_ZPOS || tg->key == K_ZSCALE) {
+        if (o->kind != OK_M3D) RT(s, "'%s' 은(는) 3D 모델이 아니라 %s 이(가) 없습니다 (oje.setCube 등으로 만든 것만)", o->id, tg->key == K_ZPOS ? "Zpos" : "Zscale");
+        double d = v.k == V_NUM ? v.u.n : 0; v_free(&v); if (tg->key == K_ZPOS) o->m3->z = d; else o->m3->sz = d; redraw(); return S_OK;
+    }
     if (tg->key == K_ISTRIG) { trigOf(o, s); o->isTrig = v.u.n != 0 ? 1 : 0; if (!o->isTrig) o->trigId = ""; return S_OK; }
     if (tg->key == K_COLOR) { char cl[8]; parseColor(v, s->expr, cl); v_free(&v); if (!strcmp(cl, o->color)) return S_OK; strcpy(o->color, cl); }
     else if (tg->key == K_TEXT) { textOf(o, s); char *t = v.k == V_STR ? v.u.s : fmt_any(v); if (!strcmp(o->text, t)) { if (t != v.u.s) free(t); v_free(&v); return S_OK; } free(o->text); o->text = jb_strdup(t); if (t != v.u.s) free(t); v_free(&v); }
@@ -1047,6 +1058,13 @@ static void spatial(void) {
         SpkE *s = spkList[i]; double g = 1, pn = 0;
         Obj *so = obj_get(s->oid);
         if (!so || !live(so) || (s->obj && !obj_has(s->obj))) g = 0;
+        else if (s->obj && P.oje) {   /* obJector: 3D — 듣는 곳 = 3D 카메라 · 거리 (단위 4 마다 반) · 좌우 = 카메라 오른쪽 방향 */
+            Obj *t = obj_get(s->obj); if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner);
+            double z = t && t->kind == OK_M3D && t->m3 ? t->m3->z : 0, px = t ? t->pos[0] : so->pos[0], py = t ? t->pos[1] : so->pos[1];
+            double d[3] = {px - CAM3.eye[0], py - CAM3.eye[1], z - CAM3.eye[2]}, f[3] = {CAM3.at[0] - CAM3.eye[0], CAM3.at[1] - CAM3.eye[1], CAM3.at[2] - CAM3.eye[2]};
+            double r[3] = {-f[2], 0, f[0]}, rl = hypot(r[0], r[2]), dl = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            double D = dl / 4; g = 1 / (1 + D * D); pn = rl > 1e-9 && dl > 1e-9 ? fmax(-1, fmin(1, (d[0] * r[0] + d[2] * r[2]) / rl / dl)) : 0;
+        }
         else if (s->obj) { double dx = so->pos[0] - cx, dy = so->pos[1] - cy, d = hypot(dx, dy) / hw; g = 1 / (1 + d * d); pn = fmax(-1, fmin(1, dx / hw)); }
         au_spatial(s->k, g, pn);
     }
@@ -1061,7 +1079,7 @@ static const char *sndPath(const char *fid, Node *n) {
 /* ---------- id 인자 ("<태그>" · "" = 자기 자신) ---------- */
 static int tagArg(const char *name) {   /* TAG_ARG — id 가 몇 번째 값인지 (-1 = 없음) */
     static const struct { const char *n; int k; } T_[] = {{"setTextNudge",0},{"setObjNudge",0},{"setObject",1},{"setText",2},{"setObjScale",0},{"setObjPos",0},{"moveObj",0},{"nudgeObj",0},{"removeObj",0},{"escParent",0},{"splitParent",0},
-        {"setObjLayer",0},{"ascendObjLayer",0},{"tagObj",0},{"getVar",0},{"setObjCyl",1},{"setObjAlpha",0},{"setObjColor",0},{"setObjOverlay",0},{"setGlow",0},{"rotateObj",0},{"setObjTexture",0},{"wearTexture",0},{"rotateTexture",0},{"applyAnime",0},{"runAnime",0},{"breakAnime",0},
+        {"setObjLayer",0},{"ascendObjLayer",0},{"tagObj",0},{"getVar",0},{"setObjCyl",1},{"setObjAlpha",0},{"setObjColor",0},{"setObjOverlay",0},{"setGlow",0},{"rotateObj",0},{"setObjTexture",0},{"wearTexture",0},{"rotateTexture",0},{"setModelPos",0},{"moveModel",0},{"rotateModel",0},{"setRotation",0},{"setModelScale",0},{"applyAnime",0},{"runAnime",0},{"breakAnime",0},
         {"setTxtContent",0},{"disableObj",0},{"enableObj",0},{"setExistableScene",1},{"setasButton",0},{"setUi",0},{"bindInput",0},{"setLink",0},{"setVelocity",0},{"setVelocityX",0},{"setVelocityY",0},{"setAnchor",0},{"setCollider",2},{"setColider",2},{"setTrigger",2},{NULL,0}};
     for (int i = 0; T_[i].n; i++) if (!strcmp(T_[i].n, name)) return T_[i].k;
     return -1;
@@ -1144,8 +1162,191 @@ int gfx_call(Node *c, Env *env) {
     return gfxCallInner(c, env);
 }
 #define IS(nm) (!strcmp(n, nm))
+
+/* ---------- obJector (3D · 0.9.2) — DisPlayer 의 형제 (같이 못 씀) · 오브젝트 표는 같이 씀 (태그 · 귀속 코드 · cloneObj · removeObj · obj.id.…)
+ *   모델 = OK_M3D (위치 = pos[0..1] + m3->z · 크기 = scale[0..1] + m3->sz · 돌림 m3->rot (도 · Z → X → Y 차례)) · 면 = OK_F3D 오브젝트 "id_k" (색 · 투명도 · 텍스쳐)
+ *   그리기는 render.c 의 render3d (투영 · 뒷면 감추기 · 깊이 정렬 · 빛) · 2D 는 UI 로만 (born) */
+Cam3 CAM3 = {{0, 2, 6}, {0, 0, 0}, 50, {-0.4, 1, 0.6}, 0.35, 1, 0, 30, 20, 6.5, 1};
+int gfx_oje(void) { return P.oje; }
+Obj *gfx_obj(const char *id) { return obj_get(id); }
+static void mat13(Node *a, Env *env, double *out) {
+    Value v = ev(a, env);
+    if (v.k != V_MAT || v.u.m->r != 1 || v.u.m->c != 3) { char *k = kind_txt(v); RT(a, "matrix[1, 3] 행렬 ([x, y, z]) 이 필요합니다 (받은 값: %s)", k); }
+    out[0] = v.u.m->d[0]; out[1] = v.u.m->d[1]; out[2] = v.u.m->d[2]; v_free(&v);
+}
+static void camOrbitApply(void) {
+    double y = CAM3.yaw * D2R, p = CAM3.pitch * D2R;
+    CAM3.eye[0] = CAM3.at[0] + CAM3.dist * cos(p) * sin(y); CAM3.eye[1] = CAM3.at[1] + CAM3.dist * sin(p); CAM3.eye[2] = CAM3.at[2] + CAM3.dist * cos(p) * cos(y);
+}
+static void camFromEye(void) {
+    double dx = CAM3.eye[0] - CAM3.at[0], dy = CAM3.eye[1] - CAM3.at[1], dz = CAM3.eye[2] - CAM3.at[2], d = sqrt(dx * dx + dy * dy + dz * dz);
+    if (d < 1e-9) d = 1e-9;
+    CAM3.dist = d; CAM3.pitch = asin(fmax(-1, fmin(1, dy / d))) / D2R; CAM3.yaw = atan2(dx, dz) / D2R;
+}
+/* 이동 · 돌림 트윈 (ms) */
+typedef struct { const char *id; int prop; double from[3], to[3], start, ms; } T3;   /* prop 0 = 위치 · 1 = 돌림 */
+static T3 *T3S; static int nT3, capT3;
+static void m3Set(Obj *o, int prop, const double *v) { if (prop == 0) { o->pos[0] = v[0]; o->pos[1] = v[1]; o->m3->z = v[2]; } else memcpy(o->m3->rot, v, sizeof(double) * 3); }
+static void t3Add(Obj *o, int prop, const double *to, double ms) {
+    for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == prop) T3S[i--] = T3S[--nT3];
+    if (ms <= 0) { m3Set(o, prop, to); redraw(); return; }
+    if (nT3 == capT3) { capT3 = capT3 ? capT3 * 2 : 16; T3S = jb_realloc(T3S, sizeof(T3) * capT3); }
+    T3 *t = &T3S[nT3++]; t->id = o->id; t->prop = prop; t->start = perf_now(); t->ms = ms; memcpy(t->to, to, sizeof t->to);
+    if (prop == 0) { t->from[0] = o->pos[0]; t->from[1] = o->pos[1]; t->from[2] = o->m3->z; } else memcpy(t->from, o->m3->rot, sizeof t->from);
+}
+static void t3Step(void) {
+    double now = perf_now();
+    for (int i = 0; i < nT3; i++) {
+        T3 *t = &T3S[i]; Obj *o = obj_get(t->id); if (!o || o->kind != OK_M3D) { T3S[i--] = T3S[--nT3]; continue; }
+        double k = (now - t->start) / t->ms; if (k > 1) k = 1;
+        double v[3]; for (int q = 0; q < 3; q++) v[q] = t->from[q] + (t->to[q] - t->from[q]) * k;
+        m3Set(o, t->prop, v); redraw();
+        if (k >= 1) T3S[i--] = T3S[--nT3];
+    }
+}
+/* 화면을 누른 채 끌면 카메라가 가운데 (보는 곳) 를 돎 — 블렌더식 턴테이블 · 물체가 마우스를 따라 돎 */
+static void ojeDrag(void) {
+    static int held; static double lx, ly;
+    if (!CAM3.drag || !rd_is_open()) { held = 0; return; }
+    if (!in_clicked()) { held = 0; return; }
+    double mx, my; in_mouse(&mx, &my);
+    if (held && (mx != lx || my != ly)) {
+        CAM3.yaw -= (mx - lx) * 0.4; CAM3.pitch = fmax(-89, fmin(89, CAM3.pitch - (my - ly) * 0.4));
+        CAM3.orbit = 1; camOrbitApply(); redraw();
+    }
+    held = 1; lx = mx; ly = my;
+}
+/* SeongBin 의 메인 카메라: follow = 3D 카메라가 그 모델을 가운데에 두고 따라감 · setZoom = 거리를 그만큼 줄임 */
+static void ojeSeo(void) {
+    if (!camOn) { CAM3.zoom = 1; return; }
+    Obj *o = obj_get(hm_get(&camMainByScene, (void *)(intptr_t)((sceneOn ? curScene : 0) + 1)));
+    if (!o || !live(o)) o = obj_get(ID_CAM_DEFAULT);
+    if (!o) return;
+    double z = o->zoom > 0 ? o->zoom : 1; if (z != CAM3.zoom) { CAM3.zoom = z; redraw(); }
+    Obj *t = o->follow ? obj_get(o->follow) : NULL; if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner);
+    if (!t || t->kind != OK_M3D || !t->m3) return;
+    double at[3] = {t->pos[0], t->pos[1], t->m3->z};
+    if (at[0] == CAM3.at[0] && at[1] == CAM3.at[1] && at[2] == CAM3.at[2]) return;
+    for (int q = 0; q < 3; q++) { CAM3.eye[q] += at[q] - CAM3.at[q]; CAM3.at[q] = at[q]; }
+    redraw();
+}
+void gfx_oje_tick(void) { if (!P.oje) return; t3Step(); ojeDrag(); ojeSeo(); }
+/* 모델의 면 오브젝트 (부분마다 "id_k") */
+static Obj *faceNew(Obj *m, int k, const char *color, Obj *old) {
+    const char *fid = m->m3->fids[k];
+    Obj *f = obj_new(fid, OK_F3D); f->m3 = jb_calloc(sizeof(M3)); f->m3->owner = m->id; f->m3->part = k; f->m3->model = m->m3->model;
+    strcpy(f->color, color);
+    if (old && old->kind == OK_F3D) { f->hasTex = old->hasTex; f->tex = old->tex; f->texRot = old->texRot; f->alpha = old->alpha; f->tags = old->tags; f->ntags = old->ntags; f->btn = old->btn; f->bst = old->bst; f->an = old->an; if (f->an) { animObjDel(old); animObjAdd(f); } old->an = NULL; }
+    f->parent = m->id; is_add(setOf(&kids, m->id, 1), fid);
+    obj_set(f); return f;
+}
+static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double *size, const char *color, Node *c) {
+    if (!*id) RT(c, "오브젝트 id 가 비어 있습니다");
+    if (strchr(id, '<') || strchr(id, '>')) RT(c, "모델 id 에 < > 는 쓸 수 없습니다 (태그는 dis.tagObj · oje.tagObj 로)");
+    camName(id, c);
+    Obj *old = obj_get(id);
+    if (old && old->kind != OK_M3D) RT(c, "'%s' 은(는) 이미 3D 모델이 아닌 오브젝트입니다", id);
+    Obj *no = obj_new(id, OK_M3D); no->m3 = jb_calloc(sizeof(M3)); no->m3->model = md;
+    no->pos[0] = pos[0]; no->pos[1] = pos[1]; no->m3->z = pos[2]; no->scale[0] = size[0]; no->scale[1] = size[1]; no->m3->sz = size[2];
+    strcpy(no->color, color);
+    if (old && old->m3) memcpy(no->m3->rot, old->m3->rot, sizeof no->m3->rot);
+    no->m3->nf = md->np; no->m3->fids = jb_alloc(sizeof(char *) * (md->np ? md->np : 1));
+    for (int k = 0; k < md->np; k++) { char *t = jb_fmt("%s_%d", id, k + 1); no->m3->fids[k] = jb_in(t); free(t); }
+    int keepCol = old && !strcmp(old->color, color);
+    keepRel(old, no); obj_set(no);
+    for (int k = 0; k < md->np; k++) {
+        Obj *of = obj_get(no->m3->fids[k]);
+        const char *fc = keepCol && of && of->kind == OK_F3D ? of->color : (md->p[k].color[0] && !old && !strcmp(color, "#ffffff") ? md->p[k].color : color);
+        char fcb[8]; strcpy(fcb, fc);
+        faceNew(no, k, fcb, of);
+    }
+    redraw(); if (!old) born(no, c);
+    return no;
+}
+static Obj *modelOf(Node *c, Env *env) {
+    Obj *o = objOf(idArg(c, 0, env), c);
+    if (o->kind != OK_M3D) RT(c, "'%s' 은(는) 3D 모델이 아닙니다 (oje.setCube 등으로 만든 것만)", o->id);
+    return o;
+}
+static int ojeCall(Node *c, Env *env, const char *n) {
+    if (IS("setCube")) {
+        needObj(c);
+        double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
+        const char *id = idArg(c, 2, env); char color[8]; colorArg(c->args.v[3], env, color);
+        modelPut(id, m3_cube(), pos, size, color, c); return S_OK;
+    }
+    if (IS("setSphere") || IS("setPlane")) {
+        needObj(c);
+        double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
+        const char *id = idArg(c, 2, env); char color[8]; colorArg(c->args.v[3], env, color);
+        static Model3 *sph; if (!sph) sph = m3_sphere(16);
+        if (IS("setPlane")) size[1] = 1;
+        modelPut(id, IS("setSphere") ? sph : m3_plane(), pos, size, color, c); return S_OK;
+    }
+    if (IS("setMesh")) {   /* oje.setMesh([위치], [크기], "id", 꼭짓점, 면, 색) — 면마다 부분 (id_k) */
+        needObj(c);
+        double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
+        const char *id = idArg(c, 2, env); Value vv = ev(c->args.v[3], env), ff = ev(c->args.v[4], env); char color[8]; colorArg(c->args.v[5], env, color);
+        Obj *old = obj_get(id); char err[200];
+        extern Model3 *m3_mesh(Value verts, Value faces, char *err, int en);
+        Model3 *md = m3_mesh(vv, ff, err, sizeof err); v_free(&vv); v_free(&ff);
+        if (!md) RT(c, "setMesh: %s", err);
+        (void)old; modelPut(id, md, pos, size, color, c); return S_OK;
+    }
+    if (IS("setModel")) {   /* oje.setModel([위치], [크기], "id", "모델") — 모델 = mag.importFile 로 붙인 이름 또는 프로젝트의 .obj 경로 */
+        needObj(c);
+        double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
+        const char *id = idArg(c, 2, env); char *nm = strArg(c->args.v[3], env);
+        const char *path = hm_get(&imgAlias, jb_in(nm)); if (!path) { const char *q = nm; while (q[0] == '.' && q[1] == '/') q += 2; path = jb_in(q); }
+        extern int jb_is_obj(const char *);
+        if (!jb_is_obj(path)) RT(c->args.v[3], "'%s' 은(는) 3D 모델 (.obj) 이 아닙니다 — mag.importFile(\"모델.obj\") save as (\"%s\"); 로 이름을 붙이거나 .obj 경로를 씁니다", nm, nm);
+        static HM models; Model3 *md = hm_get(&models, path);
+        if (!md) {
+            char err[300]; md = m3_load_obj(path, err, sizeof err);
+            if (!md) RT(c->args.v[3], "%s", err);
+            hm_put(&models, path, md);
+            int nt = 0; for (int k = 0; k < md->np; k++) nt += md->p[k].ntri;
+            rt_sys("🧊 모델 '%s' — 꼭짓점 %d · 삼각형 %d · 부분 %d", path, md->nv, nt, md->np);
+        }
+        free(nm);
+        Obj *no = modelPut(id, md, pos, size, "#ffffff", c);
+        for (int k = 0; k < md->np && k < no->m3->nf; k++) if (md->p[k].texPath) {   /* .mtl 의 map_Kd — 처음 만들 때만 (뒤에 바꾼 텍스쳐는 그대로) */
+            Obj *f = obj_get(no->m3->fids[k]); if (!f || f->hasTex) continue;
+            if (!proj_file(md->p[k].texPath)) { rt_sys("⚠ 모델 '%s' 의 텍스쳐 '%s' 이(가) 프로젝트에 없습니다", path, md->p[k].texPath); continue; }
+            ImgE *e = imgOf(md->p[k].texPath, c);
+            f->hasTex = 1; f->tex.ref = e->img; f->tex.path = md->p[k].texPath; f->tex.tid = NULL; f->tex.x1 = 0; f->tex.y1 = 0; f->tex.x2 = e->w; f->tex.y2 = e->h;
+        }
+        return S_OK;
+    }
+    if (IS("setCamera")) { mat13(c->args.v[0], env, CAM3.eye); mat13(c->args.v[1], env, CAM3.at); camFromEye(); CAM3.orbit = 0; redraw(); return S_OK; }
+    if (IS("setFov")) { double f = numArg(c->args.v[0], env); if (!(f >= 5 && f <= 170)) RT(c->args.v[0], "시야각은 5 ~ 170 도입니다"); CAM3.fov = f; redraw(); return S_OK; }
+    if (IS("orbitCamera")) {
+        CAM3.yaw = numArg(c->args.v[0], env); CAM3.pitch = fmax(-89, fmin(89, numArg(c->args.v[1], env))); double d = numArg(c->args.v[2], env);
+        if (!(d > 0)) RT(c->args.v[2], "거리는 0 보다 커야 합니다"); CAM3.dist = d; CAM3.orbit = 1; camOrbitApply(); redraw(); return S_OK;
+    }
+    if (IS("orbitDrag")) { CAM3.drag = evn(c->args.v[0], env) != 0; if (CAM3.drag && !CAM3.orbit) { camFromEye(); CAM3.orbit = 1; } return S_OK; }
+    if (IS("setLight")) {
+        double d[3]; mat13(c->args.v[0], env, d); double L = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        if (L < 1e-9) RT(c->args.v[0], "빛의 방향이 [0, 0, 0] 입니다"); for (int q = 0; q < 3; q++) CAM3.light[q] = d[q] / L;
+        double k = numArg(c->args.v[1], env); (void)k; redraw(); return S_OK;
+    }
+    if (IS("setAmbient")) { double a = numArg(c->args.v[0], env); if (!(a >= 0 && a <= 1)) RT(c->args.v[0], "주변광은 0 ~ 1 입니다"); CAM3.amb = a; redraw(); return S_OK; }
+    if (IS("setModelPos")) { Obj *o = modelOf(c, env); double p[3]; mat13(c->args.v[1], env, p); t3Add(o, 0, p, 0); return S_OK; }
+    if (IS("moveModel")) { Obj *o = modelOf(c, env); double p[3]; mat13(c->args.v[1], env, p); double ms = numArg(c->args.v[2], env); if (ms < 0) RT(c->args.v[2], "시간은 0 이상입니다"); t3Add(o, 0, p, ms); return S_OK; }
+    if (IS("setRotation")) { Obj *o = modelOf(c, env); double r[3]; mat13(c->args.v[1], env, r); t3Add(o, 1, r, 0); return S_OK; }
+    if (IS("rotateModel")) {
+        Obj *o = modelOf(c, env); double r[3]; mat13(c->args.v[1], env, r); double ms = numArg(c->args.v[2], env); if (ms < 0) RT(c->args.v[2], "시간은 0 이상입니다");
+        double base[3]; memcpy(base, o->m3->rot, sizeof base);
+        for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == 1) memcpy(base, T3S[i].to, sizeof base);   /* 도는 중이면 그 목표에서 더 */
+        double to[3] = {base[0] + r[0], base[1] + r[1], base[2] + r[2]}; t3Add(o, 1, to, ms); return S_OK;
+    }
+    if (IS("setModelScale")) { Obj *o = modelOf(c, env); double s[3]; mat13(c->args.v[1], env, s); o->scale[0] = s[0]; o->scale[1] = s[1]; o->m3->sz = s[2]; redraw(); return S_OK; }
+    if (IS("rotateObj")) { Obj *o = objOf(idArg(c, 0, env), c); if (o->kind == OK_M3D || o->kind == OK_F3D) RT(c, "3D 모델은 oje.rotateModel(\"%s\", [x, y, z], ms); 로 돌립니다", o->kind == OK_F3D && o->m3 ? o->m3->owner : o->id); }
+    return -999;
+}
 static int gfxCallInner(Node *c, Env *env) {
     const char *n = c->name; int T_ = c->target;
+    if (c->oje) { int r = ojeCall(c, env, n); if (r != -999) return r; }
     if (T_ == M_MAG) {
         if (IS("importFolder")) {
             for (int i = 0; i < c->nfolder; i++) {
@@ -1581,8 +1782,18 @@ static int gfxCallInner(Node *c, Env *env) {
         if (s->npts) { o->pts = jb_alloc(sizeof(double[2]) * s->npts); memcpy(o->pts, s->pts, sizeof(double[2]) * s->npts); }
         if (s->ntags) { o->tags = jb_alloc(sizeof(char*) * s->ntags); memcpy((void *)o->tags, s->tags, sizeof(char*) * s->ntags); }
         if (s->nscenes) { o->scenes = jb_alloc(sizeof(int) * s->nscenes); memcpy(o->scenes, s->scenes, sizeof(int) * s->nscenes); }
+        if (s->kind == OK_F3D) RT(c, "'%s' 은(는) 3D 모델의 면이라 복제할 수 없습니다 — 모델 ('%s') 을 복제하십시오", s->id, s->m3 ? s->m3->owner : "?");
         if (o->parent) is_add(setOf(&kids, o->parent, 1), o->id);
-        obj_set(o); redraw();
+        obj_set(o);
+        if (s->kind == OK_M3D && s->m3) {   /* 3D 모델: 면 (id_k) 도 새 id 로 (색 · 투명도 · 텍스쳐 그대로) */
+            o->m3 = jb_alloc(sizeof(M3)); *o->m3 = *s->m3; o->m3->fids = jb_alloc(sizeof(char *) * (s->m3->nf ? s->m3->nf : 1));
+            for (int k = 0; k < s->m3->nf; k++) {
+                char *t = jb_fmt("%s_%d", id, k + 1); o->m3->fids[k] = jb_in(t); free(t);
+                Obj *sf = obj_get(s->m3->fids[k]); Obj *f = faceNew(o, k, sf ? sf->color : s->color, NULL);
+                if (sf) { f->hasTex = sf->hasTex; f->tex = sf->tex; f->texRot = sf->texRot; f->alpha = sf->alpha; if (sf->ntags) { f->tags = jb_alloc(sizeof(char*) * sf->ntags); f->ntags = sf->ntags; memcpy((void *)f->tags, sf->tags, sizeof(char*) * sf->ntags); } }
+            }
+        }
+        redraw();
         if (o->hasCol) physKick(o);
         Inst **made = jb_alloc(sizeof(Inst*) * (s->ninsts + 1)); int nm = 0;
         for (int i = 0; i < s->ninsts; i++) if (!s->insts[i]->rt) { Inst *in = initInst(o, s->insts[i]->path); if (in) made[nm++] = in; }
@@ -1592,6 +1803,8 @@ static int gfxCallInner(Node *c, Env *env) {
     }
     if (IS("removeObj")) {
         Obj *o = objOf(idArg(c, 0, env), c);
+        if (o->kind == OK_M3D && o->m3) for (int k = 0; k < o->m3->nf; k++) { Obj *f = obj_get(o->m3->fids[k]); if (f && f->kind == OK_F3D) { IdSet *fk = setOf(&kids, o->id, 0); if (fk) is_del(fk, f->id); obj_delete(f->id); } }
+        if (o->kind == OK_F3D) RT(c, "'%s' 은(는) 3D 모델의 면이라 따로 지울 수 없습니다 — 모델 ('%s') 을 지우거나 투명도를 0 으로", o->id, o->m3 ? o->m3->owner : "?");
         An *a = animOf(o->id); if (a) animEnd(a);
         for (int i = 0; i < nTw; i++) if (tweens[i]->active && tweens[i]->o == o) twEnd(tweens[i]);
         if (o->parent) { IdSet *ks = setOf(&kids, o->parent, 0); if (ks) is_del(ks, o->id); }

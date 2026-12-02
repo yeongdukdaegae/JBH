@@ -32,11 +32,12 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define MAG_ID "Magellan"
 #define SND_ID "soundMaster"
 #define CAM_ID "SeongBin"
+#define OJE_ID "obJector"   /* 3D (0.9.2 · DisPlayer 의 형제 · 둘은 같이 못 씀 · 2D 는 UI 로만) */
 #define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
 #define LM_ID "Locmitt"   /* 같은 게임끼리 주고받기 (0.10.0 · Use Locmitt call lm; · locmitt.c · EXE · HTML · APK) */
 #define ZER_ID "Zerver"   /* 네트워크 · 서버 (엔진 1.8 · Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (M_JAW · peer.c) */
 typedef struct { const char *name; int n; int p[6]; } Spec;
-enum { I_ = TY_INT, F_ = TY_FLOAT, S_ = TY_STRING, B_ = TY_BIT, M12 = TY_MAT12, C_ = TY_COLOR, L_ = TY_LIST, A_ = TY_ANY, J_ = TY_JSON };
+enum { I_ = TY_INT, F_ = TY_FLOAT, S_ = TY_STRING, B_ = TY_BIT, M12 = TY_MAT12, M13 = TY_MAT13, CP = TY_COMPOUND, C_ = TY_COLOR, L_ = TY_LIST, A_ = TY_ANY, J_ = TY_JSON };
 static const Spec DIS_FUNCS[] = {
     {"waitF",1,{I_}},{"setDisplay",0},{"setDisplayColor",1,{S_}},{"setFont",1,{S_}},{"setupObject",0},
     {"setObject",4,{M12,S_,M12,C_}},{"setObjScale",2,{S_,M12}},{"setObjPos",2,{S_,M12}},
@@ -49,6 +50,10 @@ static const Spec DIS_FUNCS[] = {
     {"rotateObj",3,{S_,F_,I_}},{"setRenderLimit",1,{I_}},{"setTilemap",2,{M12,S_}},{NULL}};
 static const Spec CAN_FUNCS[] = {{"setUi",1,{S_}},{"setasButton",1,{S_}},{"bindInput",1,{S_}},{"setUpScene",0},{"nameScene",1,{S_}},{"setScene",1,{S_}},
     {"sendtoScene",1,{S_}},{"popupScene",1,{S_}},{"closeScene",0},{"obj.setExistableScene",2,{S_,S_}},{NULL}};
+/* obJector 의 3D 명령 (나머지 이름은 DisPlayer 와 같은 명령 — 만든 2D 오브젝트는 모두 UI) · 실행은 M_DIS 와 같은 길 (gfx.c) */
+static const Spec OJE_FUNCS[] = {{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
+    {"setLight",2,{M13,F_}},{"setAmbient",1,{F_}},{"setModelPos",2,{S_,M13}},{"moveModel",3,{S_,M13,I_}},{"rotateModel",3,{S_,M13,I_}},{"setRotation",2,{S_,M13}},
+    {"setModelScale",2,{S_,M13}},{"setModel",4,{M13,M13,S_,S_}},{"setSphere",4,{M13,M13,S_,C_}},{"setPlane",4,{M13,M13,S_,C_}},{"setMesh",6,{M13,M13,S_,CP,CP,C_}},{NULL}};
 static const Spec MAG_FUNCS[] = {{"importFile",1,{S_}},{"importFolder",1,{S_}},{"setObjTexture",4,{S_,S_,M12,M12}},
     {"setasTexture",3,{S_,M12,M12}},{"wearTexture",2,{S_,S_}},{"setasAnime",3,{L_,I_,S_}},
     {"obj.applyAnime",2,{S_,S_}},{"obj.runAnime",3,{S_,S_,F_}},{"obj.breakAnime",1,{S_}},{"rotateTexture",2,{S_,F_}},{NULL}};
@@ -95,7 +100,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID);
 }
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
 int mod_uses_lib(Module *m, const char *lib) { for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, lib)) return 1; return 0; }
@@ -313,7 +318,8 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
     }
 }
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
-static void needDis(Node *e, const char *what) { if (!mod_uses_lib(M, DIS_ID)) E(e, "%s", what); }
+static int usesDisp(Module *m) { return mod_uses_lib(m, DIS_ID) || mod_uses_lib(m, OJE_ID); }   /* DisPlayer 또는 obJector (형제) */
+static void needDis(Node *e, const char *what) { if (!usesDisp(M)) E(e, "%s", what); }
 
 static int ex(Node *e, InfoMap **sc, int ns) {
     switch (e->k) {
@@ -379,6 +385,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (STR_KEY(e->key)) return e->ty = TY_STRING;
         if (e->key == K_ISTRIG || e->key == K_ISCOL) return e->ty = TY_BIT;
         if (e->key == K_ANIFR) return e->ty = TY_INT;
+        if (e->key == K_ZPOS || e->key == K_ZSCALE) return e->ty = TY_FLOAT;   /* obJector 의 3D 모델 */
         e->dims[0] = 1; e->dims[1] = 2; e->hasDims = 1; return e->ty = TY_MATRIX;
     case N_OBJKEEP:
         if (!objCtx && !M->bound) E(e, "obj.%s 은(는) dis.setObjPos / setObjScale / setObject / col.setVelocity 의 값 안이나, dis.BelongObj 로 오브젝트에 귀속된 파일에서만 쓸 수 있습니다", e->name);
@@ -402,7 +409,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     case N_CANOBJ: {
         const char *al = mod_use(M, e->lib); if (!al) aliasErr(e->lib, e);
         if (strcmp(al, CAN_ID)) E(e, "'%s.obj.….isMouseTouched' 는 Canvas 라이브러리 값입니다 ('%s' 은(는) %s)", e->lib, e->lib, al);
-        needDis(e, "Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다");
+        needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
         if (!e->id && !M->bound) E(e, "%s.obj.isMouseTouched 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.isMouseTouched)", e->lib, e->lib);
         return e->ty = TY_BIT;
     }
@@ -436,12 +443,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (!strcmp(al, MAG_ID)) E(e, "Magellan 라이브러리에는 변수가 없습니다 (명령어는 %s.%s(...) 로 호출)", e->lib, e->name);
         if (!strcmp(al, SND_ID) || !strcmp(al, CAM_ID)) E(e, "라이브러리 '%s' (부모 포함) 에 변수 '%s' 이(가) 없습니다", al, e->name);
         if (!strcmp(al, CAN_ID)) {
-            needDis(e, "Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다");
+            needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             int t = !strcmp(e->name, "ScreenClicked") ? TY_BIT : !strcmp(e->name, "MouseX") || !strcmp(e->name, "MouseY") ? TY_FLOAT : !strcmp(e->name, "SceneName") ? TY_STRING : 0;
             if (!t) E(e, "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, SceneName)", e->name);
             e->target = M_CAN; return e->ty = t;
         }
-        if (!strcmp(al, DIS_ID)) {
+        if (!strcmp(al, DIS_ID) || !strcmp(al, OJE_ID)) {
             if (strcmp(e->name, "displayX") && strcmp(e->name, "displayY") && strcmp(e->name, "idWidthmode")) E(e, "DisPlayer 에 변수 '%s' 이(가) 없습니다 (사용 가능: displayX, displayY, idWidthmode)", e->name);
             e->target = M_DIS; return e->ty = !strcmp(e->name, "idWidthmode") ? TY_BIT : TY_INT;
         }
@@ -688,13 +695,13 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             goto argCheck;
         }
         const char *al = mod_use(M, c->lib);
-        if ((!strcmp(al, DIS_ID) && !strcmp(c->name, "BelongObj")) || (!strcmp(al, CAN_ID) && !strcmp(c->name, "BelongScene"))) {
-            if (!strcmp(al, CAN_ID)) needDis(c, "Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다");
+        if (((!strcmp(al, DIS_ID) || !strcmp(al, OJE_ID)) && !strcmp(c->name, "BelongObj")) || (!strcmp(al, CAN_ID) && !strcmp(c->name, "BelongScene"))) {
+            if (!strcmp(al, CAN_ID)) needDis(c, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             if (!c->belongOk) E(c, "%s 은(는) .jb 파일의 run{ } 바로 안에 씁니다 (if · loop · 함수 안은 안 됨) — 그 파일 전체가 귀속됩니다", c->name);
             c->target = M_BELONG; return;
         }
         if (!strcmp(al, CAN_ID)) {
-            needDis(c, "Canvas 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다");
+            needDis(c, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);
             sp = spec(CAN_FUNCS, key);
             if (!sp) {
@@ -704,7 +711,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             }
             SETSPEC(sp, M_CAN);
         } else if (!strcmp(al, SND_ID)) {
-            if (!mod_uses_lib(M, MAG_ID) || !mod_uses_lib(M, DIS_ID)) E(c, "soundMaster 는 Magellan(DisPlayer 하위)의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 과 'Use Magellan call 별칭;' 도 필요합니다");
+            if (!mod_uses_lib(M, MAG_ID) || !usesDisp(M)) E(c, "soundMaster 는 Magellan(DisPlayer · obJector 하위)의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' (또는 obJector) 과 'Use Magellan call 별칭;' 도 필요합니다");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->sub && !strcmp(c->sub, "spk") ? "spk." : "", c->name);
             sp = spec(SND_FUNCS, key);
             if (!sp) {
@@ -714,7 +721,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             }
             SETSPEC(sp, M_SND);
         } else if (!strcmp(al, CAM_ID)) {
-            if (!mod_uses_lib(M, CAN_ID) || !mod_uses_lib(M, DIS_ID)) E(c, "SeongBin 은 Canvas(DisPlayer 하위)의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 과 'Use Canvas call 별칭;' 도 필요합니다");
+            if (!mod_uses_lib(M, CAN_ID) || !usesDisp(M)) E(c, "SeongBin 은 Canvas(DisPlayer · obJector 하위)의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' (또는 obJector) 과 'Use Canvas call 별칭;' 도 필요합니다");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->sub && !strcmp(c->sub, "cam") ? "cam." : "", c->name);
             sp = spec(CAM_FUNCS, key);
             if (!sp) {
@@ -725,7 +732,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             }
             SETSPEC(sp, M_CAM);
         } else if (!strcmp(al, MAG_ID)) {
-            needDis(c, "Magellan 은 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다");
+            needDis(c, "Magellan 은 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);
             sp = spec(MAG_FUNCS, key);
             if (!sp) E(c, "Magellan 에 '%s%s' 명령어가 없습니다 (사용 가능: %s)", c->canObj ? "obj." : "", c->name, specList(MAG_FUNCS, "", 1));
@@ -753,11 +760,17 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             sp = spec(BUILTINS, c->name);
             if (!sp) E(c, "jawbreaker 라이브러리에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(BUILTINS, "", 0));
             SETSPEC(sp, M_JAW);
+        } else if (!strcmp(al, OJE_ID)) {   /* obJector: 3D 명령 + DisPlayer 와 같은 이름의 명령 (2D 는 UI) */
+            sp = spec(OJE_FUNCS, c->name); if (!sp) sp = spec(DIS_FUNCS, c->name);
+            if (sp && !strcmp(c->name, "setTilemap")) sp = NULL;
+            if (!sp) E(c, "obJector 에 '%s' 명령어가 없습니다 (3D: %s · 그 밖에 DisPlayer 와 같은 명령)", c->name, specList(OJE_FUNCS, "", 0));
+            SETSPEC(sp, M_DIS); c->oje = 1;
         } else if (!strcmp(al, DIS_ID)) {
             sp = spec(DIS_FUNCS, c->name);
             if (!sp) E(c, "DisPlayer 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(DIS_FUNCS, "", 0));
             SETSPEC(sp, M_DIS);
         } else if (!strcmp(al, COL_ID)) {
+            if (mod_uses_lib(M, OJE_ID)) E(c, "colliders 는 DisPlayer 전용입니다 — obJector (3D) 와는 쓸 수 없습니다");
             needDis(c, "colliders 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다");
             if (!strcmp(c->name, "setColliderof")) E(c, "setColliderof 는 setLink 로 바뀌었습니다 — dis.setLink(\"id1\", \"id2\"); (둘이 묶여 같이 움직임)");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);
@@ -828,6 +841,7 @@ argCheck:;
         if (pt == TY_JSON) continue;
         if (T_ == M_EXT && (pt == TY_LIST || pt == TY_MATRIX)) { ext_arg(c, i, a, t, &((const JdhCmd *)c->ext)->p[i]); continue; }
         if (pt == TY_MAT12) { int d[2] = {1, 2}; needMat(a, t, d, w); continue; }
+        if (pt == TY_MAT13) { int d[2] = {1, 3}; needMat(a, t, d, w); continue; }
         if (pt == TY_MATRIX && c->tdef) { needMat(a, t, c->tdef->params[i].dims, w); continue; }
         if (c->tdef && (pt == TY_DATA || t == TY_DATA)) continue;   /* 함수의 data 매개변수 ↔ 무엇이든 */
         if (pt == TY_COLOR) { char w2[180]; snprintf(w2, sizeof w2, "%s(색)", w); colorCheck(a, t, w2); continue; }
@@ -899,11 +913,11 @@ argCheck:;
         char *pre = *n ? jb_fmt("%s/", n) : jb_strdup("");
         size_t pl = strlen(pre);
         int cap = 16; c->folderNames = jb_alloc(sizeof(char*) * cap); c->folderPaths = jb_alloc(sizeof(char*) * cap);
-        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *);
+        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *);
         for (int i = 0; i < P.nfiles; i++) {   /* P.files 는 경로 순으로 정렬돼 있음 */
             const char *f = P.files[i].path;
             if (strncmp(f, pre, pl)) continue;
-            if (!jb_is_img(f) && !jb_is_aud(f) && !jb_is_ttf(f) && !jb_is_tl(f)) continue;
+            if (!jb_is_img(f) && !jb_is_aud(f) && !jb_is_ttf(f) && !jb_is_tl(f) && !jb_is_obj(f)) continue;
             const char *b = strrchr(f, '/'); b = b ? b + 1 : f;
             const char *dot = strrchr(b, '.'); char *nm = jb_strndup(b, dot ? (size_t)(dot - b) : strlen(b));
             for (int q = 0; q < c->nfolder; q++) if (!strcmp(c->folderNames[q], nm))
@@ -920,8 +934,8 @@ argCheck:;
         char *n = path_resolve(a->str, M->file);
         if (!n) E(a, "경로가 프로젝트 폴더 밖을 가리킵니다: %s", a->str);
         if (!proj_file(n)) E(a, "프로젝트에 '%s' 파일이 없습니다 (이미지는 불러오기 · 끌어다 놓기로 프로젝트에 넣으세요)", n);
-        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *);
-        if (!jb_is_img(n) && !jb_is_aud(n) && !jb_is_ttf(n) && !jb_is_tl(n)) E(a, "importFile 은 이미지(.png · .jpg · .gif · .webp · .bmp) · 소리(.wav · .mp3 · .ogg · .m4a) · 글꼴(.ttf · .otf) · 타일맵(.tl) 파일만 불러옵니다: %s", n);
+        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *);
+        if (!jb_is_img(n) && !jb_is_aud(n) && !jb_is_ttf(n) && !jb_is_tl(n) && !jb_is_obj(n)) E(a, "importFile 은 이미지(.png · .jpg · .gif · .webp · .bmp) · 소리(.wav · .mp3 · .ogg · .m4a) · 글꼴(.ttf · .otf) · 타일맵(.tl) · 3D 모델(.obj) 파일만 불러옵니다: %s", n);
         c->imgPath = n;
         int st = ex(c->saveAs, sc, ns);
         if (st != TY_STRING && st != TY_ANY) E(c->saveAs, "save as 다음은 id 문자열입니다 (받은 형식: %s)", tyTxt(st, c->saveAs));
@@ -1143,6 +1157,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         int t = ex(s->expr, sc, ns);
         char on[160]; if (tg->id) snprintf(on, sizeof on, "obj.%s.%s", tg->id, tg->prop); else snprintf(on, sizeof on, "obj.%s", tg->prop);
         if (tg->key == K_TRIGID || tg->key == K_ISCOL || tg->key == K_COLID) E(s, "%s 은(는) 읽기 전용입니다", on);
+        if (tg->key == K_ZPOS || tg->key == K_ZSCALE) { if (!fit(s->expr, t, TY_FLOAT)) E(s->expr, "%s 에는 수를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); return; }
         if (tg->key == K_ISTRIG) { if (!fit(s->expr, t, TY_BIT)) E(s->expr, "%s 에는 bit(0 · 1)를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); }
         else if (tg->key == K_COLOR) colorCheck(s->expr, t, on);
         else if (tg->key == K_TEXT) { if (!fit(s->expr, t, TY_STRING)) E(s->expr, "%s 에는 문자열이 필요합니다 (숫자는 \"\" + 값 으로)", on); }
@@ -1324,7 +1339,7 @@ static Module *loadTask(const char *path) {
             int scene = !strcmp(c->name, "BelongScene");
             const char *al = mod_use(mod, c->lib);
             if (!al) jb_fail(path, c->line, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use %s call %s;' 이 필요합니다)", c->lib, scene ? "Canvas" : "DisPlayer", c->lib);
-            if (strcmp(al, scene ? CAN_ID : DIS_ID)) continue;
+            if (scene ? strcmp(al, CAN_ID) : (strcmp(al, DIS_ID) && strcmp(al, OJE_ID))) continue;
             char ex_[128]; snprintf(ex_, sizeof ex_, "%s.%s(\"%s\");", c->lib, c->name, scene ? "title" : "player");
             if (c->args.n != 1 || c->args.v[0]->k != N_STR) jb_fail(path, c->line, "%s 에는 %s을(를) 따옴표 안의 문자열 하나로 씁니다 (예: %s)", c->name, scene ? "장면 이름" : "오브젝트 id", ex_);
             const char *id = c->args.v[0]->str;
@@ -1505,6 +1520,14 @@ void jb_build(void) {
     }
     free(bd);
     for (int i = 0; i < P.ntasks; i++) if (P.tasks[i]->bound) for (Module *a = P.tasks[i]->ext; a; a = a->ext) a->bound = 1;   /* 귀속된 파일의 부모도 그 오브젝트 기준 (obj.Xpos · "" id) */
+    {   /* DisPlayer 와 obJector 는 형제라 같이 쓸 수 없음 (프로그램 전체) */
+        Module *d = NULL, *o = NULL;
+        for (int i = 0; i < P.ntasks; i++) { if (!d && mod_uses_lib(P.tasks[i], DIS_ID)) d = P.tasks[i]; if (!o && mod_uses_lib(P.tasks[i], OJE_ID)) o = P.tasks[i]; }
+        for (int i = 0; i < P.nlibs; i++) { if (!d && mod_uses_lib(P.libs[i], DIS_ID)) d = P.libs[i]; if (!o && mod_uses_lib(P.libs[i], OJE_ID)) o = P.libs[i]; }
+        if (d && o) jb_fail(o->file, 1, "DisPlayer 와 obJector 는 같이 쓸 수 없습니다 (형제가 싸웁니다) — '%s' 은(는) DisPlayer · '%s' 은(는) obJector 를 씁니다. obJector 에서는 2D 를 UI 로만 씁니다 (oje.setText · setObject 등은 UI 로 만들어짐)", d->file, o->file);
+        P.oje = o != NULL;
+        if (o) for (int i = 0; i < P.ntasks + P.nlibs; i++) { Module *m = i < P.ntasks ? P.tasks[i] : P.libs[i - P.ntasks]; if (mod_uses_lib(m, COL_ID)) jb_fail(m->file, 1, "colliders 는 DisPlayer 전용입니다 — obJector (3D) 와는 쓸 수 없습니다"); }
+    }
     for (int i = 0; i < P.nlibs; i++) jb_check(P.libs[i]);
     for (int i = 0; i < P.ntasks; i++) {   /* 부모 (jaw.extends) 를 먼저 — 변수를 물려받으므로 */
         Module *ch[64]; int n = 0;

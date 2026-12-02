@@ -208,8 +208,8 @@ char *kind_txt(Value v) {
     return jb_strdup(v.u.l->comp ? "compound" : "리스트");
 }
 const char *ty_name(int ty) {
-    static const char *N[] = {"?","int","float","string","bit","matrix","list","compound","any","matrix[1, 2]","색","json","data"};
-    return ty >= 0 && ty <= TY_DATA ? N[ty] : "?";
+    static const char *N[] = {"?","int","float","string","bit","matrix","list","compound","any","matrix[1, 2]","색","json","data","matrix[1, 3]"};
+    return ty >= 0 && ty <= TY_MAT13 ? N[ty] : "?";
 }
 
 /* ---------- JSON ---------- */

@@ -64,7 +64,7 @@ unsigned char *data_bytes(Value v, size_t *n, int *own);
 
 /* ---------- 형식 ---------- */
 enum { TY_NONE, TY_INT, TY_FLOAT, TY_STRING, TY_BIT, TY_MATRIX, TY_LIST, TY_COMPOUND, TY_ANY,
-       TY_MAT12, TY_COLOR, TY_JSON, TY_DATA };   /* 뒤의 셋은 명령 매개변수 전용 */
+       TY_MAT12, TY_COLOR, TY_JSON, TY_DATA, TY_MAT13 };   /* 뒤의 셋은 명령 매개변수 전용 */
 const char *ty_name(int ty);
 static inline int isL(int t) { return t == TY_LIST || t == TY_COMPOUND; }
 
@@ -77,7 +77,7 @@ enum {
 };
 /* 연산자: '+','-','*','/','%','<','>','l'(<=),'g'(>=),'e'(==),'n'(!=),'&'(&&),'|'(||),'!' */
 /* 오브젝트 속성 키 */
-enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR };
+enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR, K_ZPOS, K_ZSCALE };
 /* 변수 정보 (검사기) */
 enum { VK_PUBLIC = 1, VK_PVAR, VK_GLOBAL, VK_TVAR, VK_RVAR, VK_LOCAL };
 typedef struct Info {
@@ -140,6 +140,7 @@ struct Node {
     const char **folderNames, **folderPaths; int nfolder;
     Info *jinfo; const char *jname;
     int belongOk; const char *gotoLabel;
+    int oje;                          /* obJector 별칭으로 부른 명령 (만든 2D 오브젝트는 UI) */
     int extOk, tagCall;   /* jaw.extends 가 run{ } 맨 위 · <태그>.메서드(…) */
     /* 문장 */
     Node *expr;                       /* var init · assign · eassign · oassign 값 · if cond · loop cond */
@@ -183,6 +184,7 @@ typedef struct {
     char *name, *main;
     SrcFile *files; int nfiles;
     Module **libs; int nlibs;
+    int oje;                          /* obJector 를 쓰는 프로그램 (3D · 2D 는 UI 로만) */
     Module **tasks; int ntasks;
     Info **publics; int npublics;
     Belong *belongs; int nbelongs;            /* 오브젝트 id → 귀속 파일 */
