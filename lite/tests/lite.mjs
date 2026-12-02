@@ -59,5 +59,25 @@ if(await pg.evaluate(()=>!document.getElementById('modal').hidden)){await pg.cli
 await r;await pg.waitForTimeout(300);
 ok((await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent))).some(x=>x.includes('Locmitt')&&x.includes('JawBreaker Dev.')),'Lite: Locmitt is not in Lite');
 ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no server project kind');
+// obJector (3D · 0.9.2): EXE 와 같은 main.jb (tests/fixtures/oje-main.jb) · 같은 줄 · 면 box_2 누르기 · DisPlayer 와 같이 쓰면 오류
+{
+  const fs=await import('fs');
+  const main=fs.readFileSync(ROOT+'/tests/fixtures/oje-main.jb','utf8'),obj=fs.readFileSync(ROOT+'/tests/fixtures/oje-torus.obj','utf8'),mtl=fs.readFileSync(ROOT+'/tests/fixtures/oje-torus.mtl','utf8');
+  const png='data:image/png;base64,'+fs.readFileSync(ROOT+'/tests/fixtures/plgtex-grid.png').toString('base64');
+  await pg.evaluate(([main,obj,mtl,png])=>{files['project.jbs']='jbs 1\nname = OjeGame\nmain = main.jb\n';files['main.jb']=main;files['oje-torus.obj']=obj;files['oje-torus.mtl']=mtl;files['oje-grid.png']=png;openFile('main.jb');document.querySelector('#log').replaceChildren();},[main,obj,mtl,png]);
+  r=pg.evaluate(()=>doRun());await pg.waitForTimeout(500);
+  if(await pg.evaluate(()=>!document.getElementById('modal').hidden)){await pg.click('#m-btns button:nth-child(2)');}
+  await pg.waitForTimeout(300);
+  const vp=pg.viewportSize(),top=await pg.evaluate(()=>{const e=document.getElementById('dis')||document.querySelector('.dis');return e?e.getBoundingClientRect().top:46;}),H=vp.height-top,u=Math.min(vp.width,H)/720;
+  await pg.mouse.move(vp.width/2+70*u,top+H/2+70*u);await pg.mouse.down();await pg.waitForTimeout(80);await pg.mouse.up();
+  await r;await pg.waitForTimeout(400);
+  const lg=await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent));
+  for(const e of ['oje faces #ffffff #4080e0 #e08040 torus #ffffff #e63333','oje clone #4080e0 x=3 z=-2.5','oje button box_2=1'])ok(lg.includes(e),'obJector: '+e);
+  await pg.evaluate(()=>{files['main.jb']='Use obJector call oje;\nUse DisPlayer call dis;\nrun{ oje.setDisplay(); }\n';openFile('main.jb');document.querySelector('#log').replaceChildren();});
+  r=pg.evaluate(()=>doRun());await pg.waitForTimeout(400);
+  if(await pg.evaluate(()=>!document.getElementById('modal').hidden)){await pg.click('#m-btns button:nth-child(2)');}
+  await r;await pg.waitForTimeout(300);
+  ok((await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent))).some(x=>x.includes('DisPlayer')&&x.includes('obJector')),'obJector: not together with DisPlayer');
+}
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();

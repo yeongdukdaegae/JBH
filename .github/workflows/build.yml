@@ -561,7 +561,7 @@ jobs:
           if (Test-Path oje.png) {
             Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\oje.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
             $k = $bm.GetPixel([int]($bm.Width / 2 + 70 * $u), [int]($bm.Height / 2 + 70 * $u)); "box_2 pixel=$k"
-            if (-not ($k.B -gt $k.R -and $k.B -gt 80)) { Write-Host "✖ obJector 큐브의 x+ 면 (파랑) 이 그려지지 않았습니다: $k"; $bad++ }
+            if (-not ($k.B -gt $k.R * 2 -and $k.B -gt 50)) { Write-Host "✖ obJector 큐브의 x+ 면 (파랑) 이 그려지지 않았습니다: $k"; $bad++ }
             $bm.Dispose()
           } else { Write-Host '✖ obJector 화면을 저장하지 못했습니다 (oje.png)'; $bad++ }
           dist\bin\jdh.exe new project OjeBad > $null; Set-Content OjeBad\main.jb "Use obJector call oje;`nUse DisPlayer call dis;`nrun{ oje.setDisplay(); }`n" -Encoding utf8

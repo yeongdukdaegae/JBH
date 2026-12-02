@@ -818,12 +818,15 @@ int key_on(const char *n0) {
 }
 struct Obj *rd_pick3d(double ux, double uy, struct Obj **model);
 static int inObj(Obj *o, double x, double y) {
+    if (o->kind == OK_M3D || o->kind == OK_F3D) {   /* 3D: 화면 좌표로 되돌려 가장 앞의 면 (그린 삼각형) — SeongBin 카메라는 3D 카메라를 움직이므로 */
+        double cx, cy, cz; if (camNow(&cx, &cy, &cz)) { x = (x - cx) * cz; y = (y - cy) * cz; }
+        Obj *m = NULL, *f = rd_pick3d(x, y, &m); return f == o || m == o;
+    }
     if (o->ui) { double cx, cy, cz; if (camNow(&cx, &cy, &cz)) { x = (x - cx) * cz; y = (y - cy) * cz; } }
     double dx = x - o->pos[0], dy = y - o->pos[1], hw = fabs(o->scale[0]) / 2, hh = (o->kind == OK_TEXT ? textH(o) : fabs(o->scale[1])) / 2;
     dx -= nudX(o); dy -= nudY(o);
     if (o->angle) { double r = o->angle * D2R, c = cos(r), s = sin(r), rx = dx * c + dy * s; dy = -dx * s + dy * c; dx = rx; }
     if (o->kind == OK_CIRCLE) return hw > 0 && hh > 0 && (dx * dx) / (hw * hw) + (dy * dy) / (hh * hh) <= 1;
-    if (o->kind == OK_M3D || o->kind == OK_F3D) { Obj *m = NULL, *f = rd_pick3d(x, y, &m); return f == o || m == o; }   /* 3D: 가장 앞의 면 (그린 삼각형) */
     if (o->kind == OK_POLY) {
         double fx = o->scale[0] / o->pbase[0], fy = o->scale[1] / o->pbase[1]; int inn = 0;
         for (int i = 0, j = o->npts - 1; i < o->npts; j = i++) {
