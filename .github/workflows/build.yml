@@ -800,6 +800,10 @@ jobs:
         shell: pwsh
         run: |
           $env:JDH_HOME = ''; $env:JDH_LANG = 'ko'
+          # 플러그인 (C DLL): jdh plugin build · install → plugins.txt 로 켬 → selftest 가 불러온 수 · 명령 · 도구 창을 남김
+          dist\bin\jdh.exe plugin build sdk\plugins\hello; if ($LASTEXITCODE) { Write-Host '✖ 예제 플러그인을 빌드하지 못했습니다'; exit 1 }
+          dist\bin\jdh.exe plugin install sdk\plugins\hello\hello.dll; if ($LASTEXITCODE) { Write-Host '✖ 플러그인을 넣지 못했습니다'; exit 1 }
+          Set-Content "$env:APPDATA\JDH\plugins.txt" "hello.dll" -Encoding ascii
           $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--selftest', "$PWD\RunGame", "$PWD\jbdev-shot" -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Error '3분 안에 끝나지 않았습니다'; exit 1 }
           Write-Host "종료 코드: $($p.ExitCode)"
@@ -816,6 +820,9 @@ jobs:
           if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] tree move ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 탐색기에서 길게 눌러 옮기지 못했습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] link ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 로그 칸의 링크 [[…]] 를 읽지 못했습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] lang ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ js · C 파일을 그 언어로 칠하지 못했습니다'; $bad++ }
+          if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] plugins loaded=1 cmds=1 panels=1' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인 (hello.dll) 을 불러오지 못했습니다'; $bad++ }
+          if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[hello] 플러그인을 불러왔습니다' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인의 로그 줄이 없습니다'; $bad++ }
+          Remove-Item "$env:APPDATA\JDH\plugins.txt" -ErrorAction SilentlyContinue
           foreach ($f in @('jbdev-shot-set.bmp', 'jbdev-shot-apk.bmp')) { if (-not (Test-Path $f)) { Write-Host "✖ 창 그림이 없습니다: $f"; $bad++ } }
           if ($bad) { exit 1 }
           if (-not (Test-Path jbdev-shot.bmp)) { Write-Error '창 그림이 없습니다'; exit 1 }

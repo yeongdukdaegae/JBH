@@ -27,6 +27,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "../sdk/jdh_plugin.h"   /* 플러그인 (C DLL) 이 받는 JdhHost */
 #include "../win/version.h"   /* JDH_VERSION · JDH_PRODUCT (jdh.c · 설치 프로그램 · exe 버전 정보와 한 곳) */
 #define JDH_WIDEN2(x) L##x
 #define JDH_WIDEN(x) JDH_WIDEN2(x)
@@ -107,7 +108,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_PB_MENU, S_PB_TITLE, S_PB_PORT, S_PB_KEEP, S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER, S_PB_HELD, S_PB_NONE, S_PB_BUSY, S_PB_HINT, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_PB_MENU, S_PB_TITLE, S_PB_PORT, S_PB_KEEP, S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER, S_PB_HELD, S_PB_NONE, S_PB_BUSY, S_PB_HINT, S_IMPORTANT, S_PL, S_PL_NONE, S_PL_DIR, S_REPAIR, S_PL_WARN, S_PL_RESTART, S_REPAIR_WARN, S_REPAIR_MSG, S_BUGREP, S_REPAIR_GO, S_PL_LOADED, S_PL_FAIL, S_PL_SAFE, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -246,6 +247,20 @@ static const wchar_t *TR[S_N][5] = {
     {L"Dev. 가 열어 둔 포트 없음", L"No ports held open by Dev.", L"Dev. が開いているポートはありません", L"Dev. 未开放端口", L"Dev. 未開放連接埠"},
     {L"확인하는 중…", L"Checking…", L"確認中…", L"正在检查…", L"正在檢查…"},
     {L"진단 · 포트 열기 · 닫기 · 목록 · 방화벽 규칙 · 공유기 관리 페이지\r\n서버마다 자동으로 열려면 serverSettings.json 에 \"upnp\": true 를 넣으십시오.", L"Diagnose · open · close · list · firewall rule · router admin page\r\nTo open it automatically for a server, add \"upnp\": true to serverSettings.json.", L"診断 · 開く · 閉じる · 一覧 · ファイアウォール規則 · ルーター管理ページ\r\nサーバーで自動的に開くには serverSettings.json に \"upnp\": true を追加してください。", L"诊断 · 开放 · 关闭 · 列表 · 防火墙规则 · 路由器管理页面\r\n要为服务器自动开放，请在 serverSettings.json 中加入 \"upnp\": true。", L"診斷 · 開放 · 關閉 · 清單 · 防火牆規則 · 路由器管理頁面\r\n要為伺服器自動開放，請在 serverSettings.json 中加入 \"upnp\": true。"},
+    {L"중요 설정", L"Important", L"重要な設定", L"重要设置", L"重要設定"},
+    {L"플러그인", L"Plugins", L"プラグイン", L"插件", L"外掛程式"},
+    {L"설치된 플러그인이 없습니다 — %APPDATA%\\JDH\\plugins 에 .dll 을 넣으십시오 (jdh plugin install)", L"No plugins installed — put .dll files in %APPDATA%\\JDH\\plugins (jdh plugin install)", L"プラグインがありません — %APPDATA%\\JDH\\plugins に .dll を入れてください (jdh plugin install)", L"没有安装插件 — 请把 .dll 放入 %APPDATA%\\JDH\\plugins (jdh plugin install)", L"沒有安裝外掛程式 — 請把 .dll 放入 %APPDATA%\\JDH\\plugins (jdh plugin install)"},
+    {L"플러그인 폴더", L"Plugin folder", L"プラグインフォルダー", L"插件文件夹", L"外掛程式資料夾"},
+    {L"복구 설치", L"Repair install", L"修復インストール", L"修复安装", L"修復安裝"},
+    {L"'%ls' 을(를) 켜겠습니까?\n\n플러그인은 격리 없이 JawBreaker Dev. 와 같은 권한으로 돌며 에디터 자체를 고칠 수 있습니다. 믿을 수 있는 것만 켜십시오.\n(문제가 생기면 Shift 를 누른 채 Dev. 를 열면 플러그인을 불러오지 않습니다)", L"Turn on '%ls'?\n\nPlugins run without isolation, with the same rights as JawBreaker Dev., and can change the editor itself. Turn on only ones you trust.\n(If something breaks, hold Shift while opening Dev. to skip plugins)", L"'%ls' をオンにしますか?\n\nプラグインは分離されず JawBreaker Dev. と同じ権限で動き、エディター自体を変更できます。信頼できるものだけをオンにしてください。\n(問題が起きたら Shift を押しながら Dev. を開くとプラグインを読み込みません)", L"要启用 '%ls' 吗?\n\n插件没有隔离，与 JawBreaker Dev. 拥有相同权限，可以修改编辑器本身。请只启用可信的插件。\n(出问题时按住 Shift 打开 Dev. 即不加载插件)", L"要啟用 '%ls' 嗎?\n\n外掛程式沒有隔離，與 JawBreaker Dev. 擁有相同權限，可以修改編輯器本身。請只啟用可信的外掛程式。\n(出問題時按住 Shift 開啟 Dev. 即不載入外掛程式)"},
+    {L"다시 열면 적용됩니다", L"Applies the next time Dev. opens", L"次に開いたときに反映されます", L"下次打开时生效", L"下次開啟時生效"},
+    {L"주의!", L"Warning!", L"注意!", L"注意!", L"注意!"},
+    {L"이 작업은 여러분이 설치해 놓은 모든 플러그인을 삭제하고 프로그램을 재설치합니다. 에디터에 심각한 문제가 발생하였을 때 진행하십시오. 에디터 내의 버그라 판단된다면 일단 버그를 제보해주십시오.", L"This removes every plugin you have installed and reinstalls the program. Do this only when the editor has a serious problem. If you think it is a bug in the editor, please report the bug first.", L"この操作はインストールしたすべてのプラグインを削除し、プログラムを再インストールします。エディターに深刻な問題が起きたときに行ってください。エディター内のバグだと思われる場合は、まずバグを報告してください。", L"此操作会删除您安装的所有插件并重新安装程序。请在编辑器出现严重问题时进行。如果您认为是编辑器内的错误，请先报告错误。", L"此操作會刪除您安裝的所有外掛程式並重新安裝程式。請在編輯器出現嚴重問題時進行。如果您認為是編輯器內的錯誤，請先回報錯誤。"},
+    {L"버그 제보", L"Report a bug", L"バグを報告", L"报告错误", L"回報錯誤"},
+    {L"복구 설치 진행", L"Repair now", L"修復インストールを実行", L"开始修复安装", L"開始修復安裝"},
+    {L"🧩 플러그인을 불러왔습니다: %ls", L"🧩 Plugin loaded: %ls", L"🧩 プラグインを読み込みました: %ls", L"🧩 已加载插件: %ls", L"🧩 已載入外掛程式: %ls"},
+    {L"✖ 플러그인 '%ls' 을(를) 불러오지 못했습니다 (%ls)", L"✖ Could not load plugin '%ls' (%ls)", L"✖ プラグイン '%ls' を読み込めませんでした (%ls)", L"✖ 无法加载插件 '%ls' (%ls)", L"✖ 無法載入外掛程式 '%ls' (%ls)"},
+    {L"플러그인을 불러오지 않았습니다 (Shift · --no-plugins)", L"Plugins were not loaded (Shift · --no-plugins)", L"プラグインを読み込みませんでした (Shift · --no-plugins)", L"未加载插件 (Shift · --no-plugins)", L"未載入外掛程式 (Shift · --no-plugins)"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -286,7 +301,7 @@ static int COLORING;
 /* 탐색기 항목: lParam >= 0 → TPATHS · < 0 → 내장 설명서 DOCP[-lParam-1] · LP_DOCROOT = 설명서 묶음 */
 #define LP_DOCROOT (-100000)
 static wchar_t **TPATHS; static int NTP; static char *TISDIR;   /* TISDIR[k] = 폴더 */
-static wchar_t DOCP[16][MAX_PATH]; static int NDOC;
+static wchar_t DOCP[32][MAX_PATH]; static int NDOC;
 static HANDLE childProc, childJob;
 static DWORD childStart;
 static int SELFTEST, SHOTSONLY; static wchar_t SELFOUT[MAX_PATH];   /* SHOTSONLY = --shots: jdh 없이 창 그림만 */
@@ -296,6 +311,13 @@ static UINT WM_FINDMSG;
 typedef struct { wchar_t path[MAX_PATH]; wchar_t *text; int dirty, ro, kind; CHARRANGE sel; POINT scroll; } Doc;   /* kind: 0 = 글자 · 1 = 그림 · 2 = 소리 (읽기 전용 보기) */
 #define MAXDOC 48
 static Doc DOCS[MAXDOC]; static int NDOCS, CURD = -1;
+static void plAcAppend(void); static void plDocsAdd(void); static void plFire(int ev, const wchar_t *arg); static void acLoad(void);
+static int PANON = -1;   /* 보이는 플러그인 도구 창 (-1 = 없음) */
+typedef struct { wchar_t title[64], icon[8]; HWND h; } PlPanel;   /* 플러그인 도구 창 (host->panel) */
+static PlPanel PLP[8]; static int NPLP;
+typedef struct { wchar_t name[64], path[MAX_PATH]; int on; HMODULE mod; void (*stop)(void); } Plug;   /* %APPDATA%\JDH\plugins\*.dll */
+static Plug PLG[32]; static int NPLG, NPLOAD;
+static void plScan(void); static void plSaveList(void); static int cmdRepair(void); static void plDir(wchar_t *o);
 static void recentAdd(const wchar_t *dir); static void btnTexts(void); static void showWelcome(int on); static void layout(void);
 
 /* ================= 모양 — 웹 판 에디터와 같은 색 (컬러 · 흑백) ================= */
@@ -895,7 +917,7 @@ static int saveDoc(int i) {
     if (i < 0 || DOCS[i].ro || !DOCS[i].dirty) return 1;
     if (i == CURD) docStash();
     DWORD n; char *b = wideToUtf8(DOCS[i].text, &n); int ok = writeFileA(DOCS[i].path, b, n); free(b);
-    if (ok) { DOCS[i].dirty = 0; tabLabel(i); status(T(S_SAVED), baseName(DOCS[i].path)); }
+    if (ok) { DOCS[i].dirty = 0; tabLabel(i); status(T(S_SAVED), baseName(DOCS[i].path)); plFire(JDH_EV_SAVE, DOCS[i].path); }
     else msgf(MB_ICONERROR, T(S_FAILFILE), DOCS[i].path);
     return ok;
 }
@@ -921,7 +943,9 @@ static void closeDoc(int i) {
 }
 static void closeAll(void) { for (int i = 0; i < NDOCS; i++) free(DOCS[i].text); NDOCS = 0; CURD = -1; docShow(-1); }
 static int findDoc(const wchar_t *p) { for (int i = 0; i < NDOCS; i++) if (!_wcsicmp(DOCS[i].path, p)) return i; return -1; }
-static int openFile(const wchar_t *p, int ro) {
+static int openFile0(const wchar_t *p, int ro);
+static int openFile(const wchar_t *p, int ro) { int n0 = NDOCS; int k = openFile0(p, ro); if (k >= 0 && NDOCS > n0) plFire(JDH_EV_OPEN, p); return k; }   /* 새 탭이면 플러그인에 알림 */
+static int openFile0(const wchar_t *p, int ro) {
     int k = findDoc(p); if (k >= 0) { if (k != CURD) { docStash(); docShow(k); } return k; }
     int kind = mediaKind(p);
     if (!kind && !isTextName(p)) { wchar_t m[MAX_PATH + 64]; _snwprintf(m, MAX_PATH + 64, T(S_BINARY), baseName(p)); m[MAX_PATH + 63] = 0; status(L"%ls", m); return -1; }
@@ -988,7 +1012,8 @@ static void findDocs(void) {   /* 내장 설명서: NATDIR\docs\<언어>\*.jbl (
     _snwprintf(dir, MAX_PATH, L"%ls\\docs\\%ls", NATDIR, LANGCODE[LANG]); dir[MAX_PATH - 1] = 0;
     if (!dirExists(dir)) { _snwprintf(dir, MAX_PATH, L"%ls\\docs\\ko", NATDIR); dir[MAX_PATH - 1] = 0; }
     static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"boxes.jbl", NULL};
-    for (int i = 0; ORDER[i] && NDOC < 16; i++) { _snwprintf(pat, MAX_PATH, L"%ls\\%ls", dir, ORDER[i]); pat[MAX_PATH - 1] = 0; if (fileExists(pat)) wcscpy(DOCP[NDOC++], pat); }
+    for (int i = 0; ORDER[i] && NDOC < 32; i++) { _snwprintf(pat, MAX_PATH, L"%ls\\%ls", dir, ORDER[i]); pat[MAX_PATH - 1] = 0; if (fileExists(pat)) wcscpy(DOCP[NDOC++], pat); }
+    plDocsAdd();   /* 플러그인이 넣은 쪽 */
 }
 static void treeReload(void) {
     SendMessageW(hTree, WM_SETREDRAW, FALSE, 0);
@@ -1048,6 +1073,7 @@ static int openProject(const wchar_t *dir) {
         free(b);
     }
     if (fileExists(mainp)) openFile(mainp, 0);
+    plFire(JDH_EV_PROJECT, PROJ);
     setTitle(); enableButtons();
     return 1;
 }
@@ -1443,7 +1469,7 @@ static wchar_t *acField(wchar_t **p) {   /* \t 로 나뉜 칸 하나 (\\n · \\t
     while (*r && *r != L'\t' && *r != L'\n') { if (*r == L'\\' && r[1]) { r++; *o++ = *r == L'n' ? L'\n' : *r == L't' ? L'\t' : *r; r++; } else *o++ = *r++; }
     wchar_t end = *r; *o = 0; *p = end ? r + 1 : r; if (end == L'\n') *p = r; return s;
 }
-static void acLoad(void) {
+static void acLoad0(void) {
     wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH, L"%ls\\ac-%ls.txt", NATDIR, LANGCODE[LANG]); p[MAX_PATH - 1] = 0;
     if (!fileExists(p)) { _snwprintf(p, MAX_PATH, L"%ls\\ac-ko.txt", NATDIR); p[MAX_PATH - 1] = 0; }
     DWORD n; char *b = readFileA(p, &n); if (!b) return;
@@ -2044,6 +2070,7 @@ static void runJdhCmd(const wchar_t *args, const wchar_t *label) {
 static void cmdRun(void) {
     if (CFG.askRun && anyDirtyDoc() && !SELFTEST && MessageBoxW(hMain, T(S_ASKRUN), L"JawBreaker Dev.", MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
     if (!prep()) return;
+    plFire(JDH_EV_RUN, PROJ);
     wchar_t bat[MAX_PATH], cmd[MAX_PATH * 3], cmdexe[MAX_PATH];
     _snwprintf(bat, MAX_PATH, L"%ls\\server.bat", PROJ); bat[MAX_PATH - 1] = 0;   /* 서버로 지정된 프로젝트 = server.bat · 그 밖은 run.bat */
     if (!fileExists(bat)) { _snwprintf(bat, MAX_PATH, L"%ls\\run.bat", PROJ); bat[MAX_PATH - 1] = 0; }
@@ -2060,7 +2087,7 @@ static void cmdRun(void) {
 }
 /* ================= ☰ → 설정 (웹 판과 같은 항목: 언어 · 램 한도 · UI) ================= */
 static void applyLang(void); static void applyTheme(void);
-static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal, sSepCon; static int sReopen, sRamTyping;
+static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal, sSepCon, sPl[8]; static int sReopen, sRamTyping, sRestart;
 /* 슬라이더 (직접 그림): 값 = 1 ~ 64 (× 128 MB) · 끌거나 ← → 로 · 바뀌면 부모에 WM_COMMAND (코드 1) */
 static int slVal(HWND h) { return (int)GetWindowLongPtrW(h, GWLP_USERDATA); }
 static void slSet(HWND h, int v, int notify) {
@@ -2122,6 +2149,13 @@ static int setCmd(HWND d, int id, int code) {
     if (id == ID_D_FIRST + 7 && code == 1) { CFG.ram = slVal(sRamSl) * 128; cfgSave(); ramShow(); return 0; }
     if (id == ID_D_FIRST + 8 && !sRamTyping) { if (code == EN_CHANGE) { sRamTyping = 1; ramTyped(0); sRamTyping = 0; } else if (code == EN_KILLFOCUS) ramTyped(1); return 0; }
     if (id == ID_D_FIRST + 9) { CFG.sepCon = !CFG.sepCon; cfgSave(); SetWindowLongPtrW(sSepCon, GWLP_USERDATA, CFG.sepCon ? BS_J_CHKON : BS_J_CHKOFF); InvalidateRect(sSepCon, NULL, FALSE); return 0; }
+    if (id >= ID_D_FIRST + 20 && id < ID_D_FIRST + 28) {   /* 플러그인 켜기 · 끄기 (다음에 열 때부터) */
+        int k = id - ID_D_FIRST - 20; if (k >= NPLG) return 0;
+        if (!PLG[k].on) { wchar_t m[1024]; _snwprintf(m, 1024, T(S_PL_WARN), PLG[k].name); m[1023] = 0; if (MessageBoxW(d, m, L"JawBreaker Dev.", MB_OKCANCEL | MB_ICONWARNING) != IDOK) return 0; }
+        PLG[k].on = !PLG[k].on; plSaveList(); SetWindowLongPtrW(sPl[k], GWLP_USERDATA, PLG[k].on ? BS_J_CHKON : BS_J_CHKOFF); InvalidateRect(sPl[k], NULL, FALSE); status(L"%ls", T(S_PL_RESTART)); return 0;
+    }
+    if (id == ID_D_FIRST + 30) { wchar_t dir[MAX_PATH]; plDir(dir); if (dir[0]) { wchar_t up[MAX_PATH]; wcscpy(up, dir); wchar_t *sl = wcsrchr(up, L'\\'); if (sl) { *sl = 0; CreateDirectoryW(up, NULL); } CreateDirectoryW(dir, NULL); ShellExecuteW(NULL, L"explore", dir, NULL, NULL, SW_SHOWNORMAL); } return 0; }
+    if (id == ID_D_FIRST + 31) { if (cmdRepair()) { sRestart = 1; return 1; } return 0; }
     if (id == IDOK) ramTyped(1);
     return id == IDOK;
 }
@@ -2153,6 +2187,15 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     y += SC(36);
     { wchar_t h[64]; _snwprintf(h, 64, L"128 MB ~ 8192 MB"); h[63] = 0; dlgLabel(d, M + LW, y, fw, SC(18), h, 1); y += SC(22); }
     dlgLabel(d, M + LW, y, fw, SC(66), T(S_RAM_HINT), 1); y += SC(80);
+    {   /* 중요 설정 — 플러그인 (켜기 · 끄기 · 폴더) · 복구 설치 */
+        dlgLabel(d, M, y, W - 2 * M, SC(20), T(S_IMPORTANT), 0); y += SC(28);
+        plScan();
+        dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PL), 0);
+        if (!NPLG) { dlgLabel(d, M + LW, y + SC(2), fw, SC(40), T(S_PL_NONE), 1); y += SC(44); }
+        for (int i = 0; i < NPLG && i < 8; i++) { sPl[i] = dlgButton(d, ID_D_FIRST + 20 + i, M + LW, y, fw, SC(28), PLG[i].name, PLG[i].on ? BS_J_CHKON : BS_J_CHKOFF); y += SC(32); }
+        dlgButton(d, ID_D_FIRST + 30, M + LW, y, SC(150), SC(30), T(S_PL_DIR), BS_J_PLAIN);
+        dlgButton(d, ID_D_FIRST + 31, M + LW + SC(158), y, SC(150), SC(30), T(S_REPAIR), BS_J_PLAIN); y += SC(30) + SC(20);
+    }
     {   /* 패치 노트 (0.8.9 부터) — NATDIR\\patchnotes-<언어>.txt (원본 = 이 파일 · 버전마다 맨 위에 덧붙임) · 읽기 전용 · 스크롤 */
         dlgLabel(d, M, y, W - 2 * M, SC(20), T(S_PATCH), 0); y += SC(26);
         wchar_t pp[MAX_PATH]; _snwprintf(pp, MAX_PATH, L"%ls\\patchnotes-%ls.txt", NATDIR, LANGCODE[LANG]); pp[MAX_PATH - 1] = 0;
@@ -2168,7 +2211,14 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     dlgFit(d, y); return d;
 }
 static void cmdSettings(void) {
-    do { sReopen = 0; DlgCtx c = {0, 0, setCmd}; HWND d = buildSettings(&c); dlgRun(d, &c, NULL); } while (sReopen);
+    sRestart = 0;
+    do { sReopen = 0; DlgCtx c = {0, 0, setCmd}; HWND d = buildSettings(&c); dlgRun(d, &c, NULL); } while (sReopen && !sRestart);
+    if (sRestart) {   /* 복구 설치 뒤: 새 jbdev.exe 로 다시 엶 */
+        wchar_t exe[MAX_PATH]; static wchar_t again[MAX_PATH + 32]; GetModuleFileNameW(NULL, exe, MAX_PATH);
+        _snwprintf(again, MAX_PATH + 32, L"\"%ls\" --no-update", exe); again[MAX_PATH + 31] = 0;
+        STARTUPINFOW s2; PROCESS_INFORMATION p2; ZeroMemory(&s2, sizeof s2); s2.cb = sizeof s2; ZeroMemory(&p2, sizeof p2);
+        if (askSaveAll() && CreateProcessW(exe, again, NULL, NULL, FALSE, 0, NULL, NULL, &s2, &p2)) { CloseHandle(p2.hThread); CloseHandle(p2.hProcess); DestroyWindow(hMain); }
+    }
 }
 /* ================= ☰ → 포트 열기 (PortBreaker · jdh port) =================
  *   진단 · 목록 · 방화벽 · 공유기 페이지 = jdh port … 를 창 없이 돌려 결과를 칸에 (뒤 스레드 → ID_PB_DONE)
@@ -2470,7 +2520,7 @@ static int logJump(int line) {
 #define STW SC(40)
 #define TABH SC(36)
 #define PHEAD SC(32)
-#define PWID (EXPL ? SC(260) : 0)
+#define PWID ((EXPL || PANON >= 0) ? SC(260) : 0)
 static int logH(int H) { if (!LOGV) return 0; int lh = SC(LOGH); int mx = H - TBH - SBH - TABH - PHEAD - SC(80); if (lh > mx) lh = mx; if (lh < SC(60)) lh = SC(60); return lh; }
 static int runTop(int H) { return LOGV ? H - SBH - logH(H) - PHEAD : H - SBH; }
 static void editMargins(void) { RECT r; GetClientRect(hEdit, &r); r.left += SC(8); r.top += SC(4); SendMessageW(hEdit, EM_SETRECT, 0, (LPARAM)&r); RECT q; GetClientRect(hLog, &q); q.left += SC(10); q.top += SC(4); SendMessageW(hLog, EM_SETRECT, 0, (LPARAM)&q); }
@@ -2575,6 +2625,7 @@ static void layout(void) {
         MoveWindow(hBtn[B_ADDDIR], STW + pw - SC(34), TBH + SC(4), SC(28), SC(28), TRUE); MoveWindow(hBtn[B_ADDFILE], STW + pw - SC(64), TBH + SC(4), SC(28), SC(28), TRUE);
         MoveWindow(hTree, STW, TBH + SC(36), pw - 1, pbot - TBH - SC(36), TRUE);
     }
+    for (int k = 0; k < NPLP; k++) { ShowWindow(PLP[k].h, PANON == k ? SW_SHOW : SW_HIDE); if (PANON == k) MoveWindow(PLP[k].h, STW, TBH + SC(36), pw - 1, pbot - TBH - SC(36), TRUE); }   /* 플러그인 도구 창 */
     int ex = STW + pw;
     MoveWindow(hTabs, ex, TBH, W - ex, TABH, TRUE);
     int ey = TBH + TABH, eh = rt - ey;
@@ -2594,7 +2645,7 @@ static void layout(void) {
     InvalidateRect(hMain, NULL, FALSE);
 }
 /* 왼쪽 도구 창 줄의 아이콘 자리 */
-static RECT stripeIcon(int which, int H) { RECT r; r.left = SC(4); r.right = STW - SC(4); if (which == 0) { r.top = TBH + SC(6); } else { r.top = H - SBH - SC(38); } r.bottom = r.top + SC(32); return r; }
+static RECT stripeIcon(int which, int H) { RECT r; r.left = SC(4); r.right = STW - SC(4); if (which == 0) { r.top = TBH + SC(6); } else if (which == 1) { r.top = H - SBH - SC(38); } else { r.top = TBH + SC(6) + (which - 1) * SC(36); } r.bottom = r.top + SC(32); return r; }   /* 0 = 프로젝트 · 1 = 실행 창 · 2 + k = 플러그인 도구 창 k */
 static void paintMain(HDC dc) {
     RECT r; GetClientRect(hMain, &r); int W = r.right, H = r.bottom, pw = PWID, rt = runTop(H);
     /* 도구 막대 */
@@ -2604,10 +2655,16 @@ static void paintMain(HDC dc) {
     for (int k = 0; k < 2; k++) { RECT ic = stripeIcon(k, H); int on = k == 0 ? EXPL : LOGV;
         if (on) roundRect(dc, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, SC(6), TH.accent2, TH.accent2);
         textAt(dc, k == 0 ? hFontEmoji : hFontIcon, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, k == 0 ? L"🗀" : L"▶", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
+    for (int k = 0; k < NPLP; k++) { RECT ic = stripeIcon(2 + k, H); int on = PANON == k;   /* 플러그인 도구 창 */
+        if (on) roundRect(dc, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, SC(6), TH.accent2, TH.accent2);
+        textAt(dc, hFontEmoji, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, PLP[k].icon, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
     /* 프로젝트 도구 창 머리 */
     if (EXPL) {
         fillRect(dc, STW, TBH, pw, rt - TBH, TH.panel); fillRect(dc, STW + pw - 1, TBH, 1, rt - TBH, TH.line);
         textAt(dc, hFontBold, TH.text, STW + SC(12), TBH, pw, SC(36), T(S_PROJECT), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    } else if (PANON >= 0) {   /* 플러그인 도구 창 머리 */
+        fillRect(dc, STW, TBH, pw, rt - TBH, TH.panel); fillRect(dc, STW + pw - 1, TBH, 1, rt - TBH, TH.line);
+        textAt(dc, hFontBold, TH.text, STW + SC(12), TBH, pw, SC(36), PLP[PANON].title, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     }
     /* 실행 창 머리 */
     if (LOGV) {
@@ -2623,6 +2680,7 @@ static void editColors(void) {
 }
 static void applyTheme(void) {
     themeSet(CFG.mono); editColors(); recolor();
+    { wchar_t t[4] = {(wchar_t)(L'0' + CFG.mono), 0}; plFire(JDH_EV_THEME, t); }
     darkTitle(hMain); darkScroll(hEdit); darkScroll(hLog); darkScroll(hAc); darkScroll(hTree);
     RedrawWindow(hMain, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 }
@@ -2638,6 +2696,178 @@ static void applyLang(void) {
     btnTexts(); findDocs(); NACI = 0; acLoad(); treeReload(); setTitle(); layout();
     RedrawWindow(hMain, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
+/* ================= 플러그인 (0.9.2 · C 로 만든 DLL · %APPDATA%\JDH\plugins\*.dll) =================
+ *   켜진 목록 = %APPDATA%\JDH\plugins.txt (한 줄에 DLL 이름) · 설정 창 「중요 설정」 에서 켬 · 다음에 열 때부터 불러옴
+ *   격리 없음 (Dev. 와 같은 프로세스 · 권한) · Shift 를 누른 채 열거나 --no-plugins = 불러오지 않음 · 헤더 = sdk/jdh_plugin.h */
+static int NOPLUG;
+typedef struct { wchar_t *menu, *keys; UINT vk; int mods; JdhCmdFn fn; void *ud; } PlCmd;
+static PlCmd PLC[64]; static int NPLC;
+typedef struct { JdhEvFn fn; void *ud; } PlEv;
+static PlEv PLE[64]; static int NPLE;
+static void plDir(wchar_t *o) { wchar_t a[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); o[0] = 0; if (!n || n >= MAX_PATH - 40) return; _snwprintf(o, MAX_PATH, L"%ls\\JDH\\plugins", a); o[MAX_PATH - 1] = 0; }
+static void plListPath(wchar_t *o) { wchar_t a[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); o[0] = 0; if (!n || n >= MAX_PATH - 40) return; _snwprintf(o, MAX_PATH, L"%ls\\JDH\\plugins.txt", a); o[MAX_PATH - 1] = 0; }
+static void plScan(void) {
+    NPLG = 0; wchar_t d[MAX_PATH], pat[MAX_PATH], lp[MAX_PATH]; plDir(d); if (!d[0]) return;
+    char *list = NULL; DWORD ln = 0; plListPath(lp); if (lp[0]) list = readFileA(lp, &ln);
+    _snwprintf(pat, MAX_PATH, L"%ls\\*.dll", d); pat[MAX_PATH - 1] = 0;
+    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(pat, &f);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (NPLG >= 32 || (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+            Plug *p = &PLG[NPLG]; ZeroMemory(p, sizeof *p);
+            wcsncpy(p->name, f.cFileName, 63); _snwprintf(p->path, MAX_PATH, L"%ls\\%ls", d, f.cFileName); p->path[MAX_PATH - 1] = 0;
+            if (list) { char nm[200]; WideCharToMultiByte(CP_UTF8, 0, p->name, -1, nm, 200, NULL, NULL); size_t L = strlen(nm);
+                for (char *q = list; (q = strstr(q, nm)); q += L) if ((q == list || q[-1] == '\n') && (q[L] == '\r' || q[L] == '\n' || !q[L])) { p->on = 1; break; } }
+            NPLG++;
+        } while (FindNextFileW(h, &f));
+        FindClose(h);
+    }
+    free(list);
+}
+static void plSaveList(void) {
+    wchar_t lp[MAX_PATH]; plListPath(lp); if (!lp[0]) return;
+    char *b = calloc(1, 32 * 200 + 1); size_t L = 0;
+    for (int i = 0; i < NPLG; i++) if (PLG[i].on) { char nm[200]; WideCharToMultiByte(CP_UTF8, 0, PLG[i].name, -1, nm, 200, NULL, NULL); L += sprintf(b + L, "%s\n", nm); }
+    writeFileA(lp, b, (DWORD)L); free(b);
+}
+static void plFire(int ev, const wchar_t *arg) { for (int i = 0; i < NPLE; i++) PLE[i].fn(ev, arg ? arg : L"", PLE[i].ud); }
+/* 단축키 글자 → 가상 키 + Ctrl(1) · Shift(2) · Alt(4) */
+static int plKeys(const wchar_t *k, UINT *vk, int *mods) {
+    *vk = 0; *mods = 0; if (!k || !*k) return 0;
+    wchar_t b[64]; wcsncpy(b, k, 63); b[63] = 0;
+    for (wchar_t *t = b, *nx; t && *t; t = nx) {
+        nx = wcschr(t, L'+'); if (nx) *nx++ = 0;
+        while (*t == L' ') t++;
+        if (!_wcsicmp(t, L"Ctrl")) *mods |= 1; else if (!_wcsicmp(t, L"Shift")) *mods |= 2; else if (!_wcsicmp(t, L"Alt")) *mods |= 4;
+        else if ((t[0] == L'F' || t[0] == L'f') && t[1] >= L'1' && t[1] <= L'9') { int n = _wtoi(t + 1); if (n >= 1 && n <= 24) *vk = VK_F1 + n - 1; }
+        else if (!t[1] && ((t[0] >= L'A' && t[0] <= L'Z') || (t[0] >= L'0' && t[0] <= L'9'))) *vk = t[0];
+        else if (!t[1] && t[0] >= L'a' && t[0] <= L'z') *vk = t[0] - 32;
+        else return 0;
+    }
+    return *vk != 0;
+}
+static int plKeyMsg(MSG *m) {   /* handleMsg 에서: 플러그인 단축키면 1 */
+    if (!NPLC || (m->message != WM_KEYDOWN && m->message != WM_SYSKEYDOWN)) return 0;
+    int mods = (GetKeyState(VK_CONTROL) < 0 ? 1 : 0) | (GetKeyState(VK_SHIFT) < 0 ? 2 : 0) | (GetKeyState(VK_MENU) < 0 ? 4 : 0);
+    for (int i = 0; i < NPLC; i++) if (PLC[i].vk && PLC[i].vk == (UINT)m->wParam && PLC[i].mods == mods) { PLC[i].fn(PLC[i].ud); return 1; }
+    return 0;
+}
+/* 도구 창: 왼쪽 도구 창 줄의 아이콘 · 누르면 프로젝트 창 자리에 */
+static LRESULT CALLBACK PanelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_ERASEBKGND) { RECT r; GetClientRect(h, &r); HBRUSH b = CreateSolidBrush(TH.panel); FillRect((HDC)wp, &r, b); DeleteObject(b); return 1; }
+    if (msg == WM_CTLCOLORSTATIC) { SetTextColor((HDC)wp, TH.text); SetBkColor((HDC)wp, TH.panel); static HBRUSH pb; if (pb) DeleteObject(pb); pb = CreateSolidBrush(TH.panel); return (LRESULT)pb; }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+/* JdhHost 의 함수들 */
+static void phLog(const wchar_t *t) { logLine(L"%ls", t ? t : L""); }
+static void phStatus(const wchar_t *t) { status(L"%ls", t ? t : L""); }
+static int phCommand(const wchar_t *menu, const wchar_t *keys, JdhCmdFn fn, void *ud) {
+    if (NPLC >= 64 || !menu || !fn) return 0;
+    PlCmd *c = &PLC[NPLC]; c->menu = _wcsdup(menu); c->keys = keys && *keys ? _wcsdup(keys) : NULL; c->fn = fn; c->ud = ud;
+    if (keys && *keys && !plKeys(keys, &c->vk, &c->mods)) logLine(L"⚠ 플러그인 명령 '%ls' 의 단축키 '%ls' 을(를) 읽지 못했습니다", menu, keys);
+    return ++NPLC;
+}
+static wchar_t *phText(void) { if (CURD < 0 || DOCS[CURD].kind) return NULL; int L; return editTextRE(&L); }
+static void phSetText(const wchar_t *t) { if (CURD < 0 || DOCS[CURD].ro || DOCS[CURD].kind) return; CHARRANGE a = {0, -1}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&a); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)(t ? t : L"")); }
+static void phSel(int *a, int *b) { CHARRANGE cr = {0, 0}; if (CURD >= 0) SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); if (a) *a = cr.cpMin; if (b) *b = cr.cpMax; }
+static void phSelect(int a, int b) { if (CURD < 0) return; CHARRANGE cr = {a, b}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&cr); SendMessageW(hEdit, EM_SCROLLCARET, 0, 0); }
+static void phReplace(const wchar_t *t) { if (CURD < 0 || DOCS[CURD].ro || DOCS[CURD].kind) return; SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)(t ? t : L"")); }
+static const wchar_t *phFile(void) { return CURD >= 0 ? DOCS[CURD].path : L""; }
+static const wchar_t *phProject(void) { return PROJ; }
+static int phOpen(const wchar_t *p) { return p && openFile(p, 0) >= 0; }
+static AcItem *PLAC; static int NPLAC;
+static wchar_t *wdup0(const wchar_t *s) { return _wcsdup(s ? s : L""); }
+static void phComplete(const wchar_t *lib, const wchar_t *label, const wchar_t *detail, const wchar_t *ins, const wchar_t *doc) {
+    if (!label || !*label) return;
+    AcItem it; it.lib = wdup0(lib && *lib ? lib : L"jawbreaker"); it.label = wdup0(label); it.kind = wdup0(L"func"); it.detail = wdup0(detail); it.ins = wdup0(ins && *ins ? ins : label); it.doc = wdup0(doc);
+    PLAC = realloc(PLAC, sizeof(AcItem) * (NPLAC + 1)); PLAC[NPLAC++] = it;
+    ACI = realloc(ACI, sizeof(AcItem) * (NACI + 1)); ACI[NACI++] = it;
+}
+static void plAcAppend(void) { if (!NPLAC) return; ACI = realloc(ACI, sizeof(AcItem) * (NACI + NPLAC)); memcpy(ACI + NACI, PLAC, sizeof(AcItem) * NPLAC); NACI += NPLAC; }
+static int PLDOCS;
+static void phDoc(const wchar_t *title, const wchar_t *text) {
+    if (!title || !*title) return;
+    wchar_t d[MAX_PATH], p[MAX_PATH]; plDir(d); if (!d[0]) return;
+    _snwprintf(p, MAX_PATH, L"%ls\\_docs", d); p[MAX_PATH - 1] = 0; CreateDirectoryW(d, NULL); CreateDirectoryW(p, NULL);
+    wchar_t nm[64]; int k = 0; for (const wchar_t *s = title; *s && k < 60; s++) nm[k++] = wcschr(L"\\/:*?\"<>|", *s) ? L'_' : *s; nm[k] = 0;
+    _snwprintf(p, MAX_PATH, L"%ls\\_docs\\%ls.jbl", d, nm); p[MAX_PATH - 1] = 0;
+    DWORD n; char *b = wideToUtf8(text ? text : L"", &n); writeFileA(p, b, n); free(b); PLDOCS = 1;
+}
+static void plDocsAdd(void) {   /* findDocs 에서: 플러그인이 넣은 설명서 쪽 */
+    wchar_t d[MAX_PATH], pat[MAX_PATH]; plDir(d); if (!d[0] || !NPLOAD) return;
+    _snwprintf(pat, MAX_PATH, L"%ls\\_docs\\*.jbl", d); pat[MAX_PATH - 1] = 0;
+    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(pat, &f); if (h == INVALID_HANDLE_VALUE) return;
+    do { if (NDOC < 32) { _snwprintf(DOCP[NDOC], MAX_PATH, L"%ls\\_docs\\%ls", d, f.cFileName); DOCP[NDOC][MAX_PATH - 1] = 0; NDOC++; } } while (FindNextFileW(h, &f));
+    FindClose(h);
+}
+static HWND phPanel(const wchar_t *title, const wchar_t *icon) {
+    if (NPLP >= 8) return NULL;
+    static int reg; HINSTANCE hi = GetModuleHandleW(NULL);
+    if (!reg) { WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = PanelProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = L"JBDevPanel"; RegisterClassExW(&wc); reg = 1; }
+    PlPanel *p = &PLP[NPLP]; wcsncpy(p->title, title ? title : L"", 63); p->title[63] = 0; wcsncpy(p->icon, icon && *icon ? icon : L"◆", 7); p->icon[7] = 0;
+    p->h = CreateWindowExW(0, L"JBDevPanel", p->title, WS_CHILD | WS_CLIPCHILDREN, 0, 0, 10, 10, hMain, NULL, hi, NULL);
+    NPLP++; return p->h;
+}
+static void phOn(JdhEvFn fn, void *ud) { if (fn && NPLE < 64) { PLE[NPLE].fn = fn; PLE[NPLE].ud = ud; NPLE++; } }
+static void phFree(void *p) { free(p); }
+static unsigned long phColor(int w) { return w == JDH_C_BG ? TH.bg : w == JDH_C_PANEL ? TH.panel : w == JDH_C_TEXT ? TH.text : w == JDH_C_DIM ? TH.dim : w == JDH_C_ACCENT ? TH.accent : TH.line; }
+static JdhHost HOST;
+static void plLoadAll(void) {
+    plScan();
+    int any = 0; for (int i = 0; i < NPLG; i++) any |= PLG[i].on;
+    if (!any) return;
+    if (NOPLUG || GetKeyState(VK_SHIFT) < 0) { logLine(L"%ls", T(S_PL_SAFE)); return; }
+    HOST.api = JDH_PLUGIN_API; HOST.version = JDH_VER_W; HOST.main = hMain; HOST.edit = hEdit; HOST.logView = hLog; HOST.tree = hTree;
+    HOST.log = phLog; HOST.status = phStatus; HOST.command = phCommand; HOST.text = phText; HOST.setText = phSetText; HOST.selection = phSel; HOST.select = phSelect; HOST.replace = phReplace;
+    HOST.file = phFile; HOST.project = phProject; HOST.open = phOpen; HOST.complete = phComplete; HOST.doc = phDoc; HOST.panel = phPanel; HOST.on = phOn; HOST.free = phFree; HOST.color = phColor;
+    for (int i = 0; i < NPLG; i++) {
+        Plug *p = &PLG[i]; if (!p->on) continue;
+        p->mod = LoadLibraryW(p->path);
+        if (!p->mod) { logLine(T(S_PL_FAIL), p->name, L"LoadLibrary"); continue; }
+        int (*init)(const JdhHost *) = (int (*)(const JdhHost *))(void *)GetProcAddress(p->mod, "jdh_plugin_init");
+        if (!init) { logLine(T(S_PL_FAIL), p->name, L"jdh_plugin_init"); FreeLibrary(p->mod); p->mod = NULL; continue; }
+        if (!init(&HOST)) { logLine(T(S_PL_FAIL), p->name, L"init = 0"); FreeLibrary(p->mod); p->mod = NULL; continue; }
+        p->stop = (void (*)(void))(void *)GetProcAddress(p->mod, "jdh_plugin_stop");
+        NPLOAD++; logLine(T(S_PL_LOADED), p->name);
+    }
+    if (PLDOCS) { findDocs(); treeReload(); }
+}
+static void plStopAll(void) { plFire(JDH_EV_CLOSE, L""); for (int i = 0; i < NPLG; i++) if (PLG[i].mod && PLG[i].stop) PLG[i].stop(); }
+/* 복구 설치: 플러그인을 모두 지우고 jdh update --repair 로 프로그램을 다시 깔고 Dev. 를 다시 엶 */
+static int rpCmd(HWND d, int id, int code) {
+    (void)d; (void)code;
+    if (id == ID_D_FIRST + 40) { ShellExecuteW(NULL, L"open", L"https://github.com/yeongdukdaegae/jbh/issues", NULL, NULL, SW_SHOWNORMAL); return 0; }
+    return id == IDOK || id == IDCANCEL;
+}
+static void plDelTree(const wchar_t *dir) {
+    wchar_t pat[MAX_PATH]; _snwprintf(pat, MAX_PATH, L"%ls\\*", dir); pat[MAX_PATH - 1] = 0;
+    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(pat, &f); if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (!wcscmp(f.cFileName, L".") || !wcscmp(f.cFileName, L"..")) continue;
+        wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH, L"%ls\\%ls", dir, f.cFileName); p[MAX_PATH - 1] = 0;
+        if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { plDelTree(p); RemoveDirectoryW(p); } else { SetFileAttributesW(p, FILE_ATTRIBUTE_NORMAL); DeleteFileW(p); }
+    } while (FindNextFileW(h, &f));
+    FindClose(h);
+}
+static int cmdRepair(void) {   /* 설정 창에서: 1 = Dev. 를 닫고 다시 엶 */
+    DlgCtx c = {0, 0, rpCmd}; int W = SC(520), M = SC(20);
+    HWND d = dlgNew(T(S_REPAIR), W, SC(260), &c);
+    dlgLabel(d, M, SC(18), W - 2 * M, SC(26), T(S_REPAIR_WARN), 0);
+    dlgLabel(d, M, SC(50), W - 2 * M, SC(110), T(S_REPAIR_MSG), 1);
+    dlgButton(d, ID_D_FIRST + 40, M, SC(170), SC(120), SC(30), T(S_BUGREP), BS_J_PLAIN);
+    dlgButton(d, IDCANCEL, W - M - SC(120) - SC(8) - SC(88), SC(170), SC(88), SC(30), T(S_CANCELB), BS_J_PLAIN);
+    dlgButton(d, IDOK, W - M - SC(120), SC(170), SC(120), SC(30), T(S_REPAIR_GO), BS_J_PRIMARY);
+    dlgFit(d, SC(170) + SC(30) + SC(16));
+    if (dlgRun(d, &c, NULL) != IDOK) return 0;
+    wchar_t dir[MAX_PATH], lp[MAX_PATH]; plDir(dir); plListPath(lp);
+    if (dir[0]) plDelTree(dir); if (lp[0]) DeleteFileW(lp);
+    DWORD code = 1;
+    if (!runJdh(BINDIR, L"update --repair --yes --pause", 1, INFINITE, NULL, 0, &code)) { msgf(MB_ICONERROR, L"%ls", T(S_NOJDH)); return 0; }
+    return 1;
+}
+
+static void acLoad(void) { acLoad0(); plAcAppend(); }
+#define ID_PL_FIRST 800   /* ☰ 메뉴의 플러그인 명령 (800 ~ 863) */
 /* ☰ 메뉴 */
 static void mainMenu(void) {
     RECT br; GetWindowRect(hBtn[B_MENU], &br);
@@ -2657,6 +2887,7 @@ static void mainMenu(void) {
     menuAdd(m, ID_C_PORT, L"", T(S_PB_MENU), NULL, 0);
     menuAdd(m, ID_C_SETTINGS, L"⚙", T(S_SETTINGS), NULL, 0);
     menuAdd(m, ID_C_EXPLORE, L"", T(S_EXPLORE), NULL, 0);
+    if (NPLC) { menuSep(m); for (int i = 0; i < NPLC; i++) menuAdd(m, ID_PL_FIRST + i, L"🧩", PLC[i].menu, PLC[i].keys, 0); }   /* 플러그인 명령 */
     if (!p) { EnableMenuItem(m, ID_C_NEWFILE, MF_GRAYED); EnableMenuItem(m, ID_C_SAVE, MF_GRAYED); EnableMenuItem(m, ID_C_EXPLORE, MF_GRAYED); EnableMenuItem(m, ID_C_CLOSEP, MF_GRAYED); }
     if (!p || run) { EnableMenuItem(m, ID_C_CHECK, MF_GRAYED); EnableMenuItem(m, ID_C_HTML, MF_GRAYED); EnableMenuItem(m, ID_C_EXE, MF_GRAYED); EnableMenuItem(m, ID_C_APK, MF_GRAYED); }
     TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN, br.left, br.bottom + SC(4), 0, hMain, NULL); DestroyMenu(m);
@@ -2856,7 +3087,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if ((HWND)wp == h && LOGV && pt.x >= STW && pt.y >= py - SC(3) && pt.y < py + SC(4)) { SetCursor(LoadCursor(NULL, IDC_SIZENS)); return TRUE; } break; }
     case WM_LBUTTONDOWN: { RECT r; GetClientRect(h, &r); int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp), py = runTop(r.bottom);
         if (x < STW) {   /* 도구 창 줄: 프로젝트 · 실행 창 보이기 / 숨기기 */
-            for (int k = 0; k < 2; k++) { RECT ic = stripeIcon(k, r.bottom); if (y >= ic.top && y < ic.bottom) { if (k == 0) EXPL = !EXPL; else LOGV = !LOGV; layout(); InvalidateRect(h, NULL, FALSE); } }
+            for (int k = 0; k < 2; k++) { RECT ic = stripeIcon(k, r.bottom); if (y >= ic.top && y < ic.bottom) { if (k == 0) { EXPL = !EXPL; if (EXPL) PANON = -1; } else LOGV = !LOGV; layout(); InvalidateRect(h, NULL, FALSE); } }
+            for (int k = 0; k < NPLP; k++) { RECT ic = stripeIcon(2 + k, r.bottom); if (y >= ic.top && y < ic.bottom) { PANON = PANON == k ? -1 : k; if (PANON >= 0) EXPL = 0; layout(); InvalidateRect(h, NULL, FALSE); } }
             return 0;
         }
         if (LOGV && x >= STW && y >= py - SC(3) && y < py + SC(4)) { DRAG = 1; DRAGY0 = y; DRAGH0 = LOGH; SetCapture(h); } return 0; }
@@ -2864,6 +3096,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONUP: if (DRAG) { DRAG = 0; ReleaseCapture(); } return 0;
     case WM_COMMAND: {
         int id = LOWORD(wp);
+        if (id >= ID_PL_FIRST && id < ID_PL_FIRST + NPLC) { PLC[id - ID_PL_FIRST].fn(PLC[id - ID_PL_FIRST].ud); return 0; }
         if (id >= ID_BTN && id < ID_BTN + B_N) {
             switch (id - ID_BTN) {
             case B_SHELL: cmdShell(); break;
@@ -2945,6 +3178,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_APP_END: {
         logLine(T(S_DONE), (unsigned long)wp, (GetTickCount() - childStart) / 1000.0);
+        { wchar_t ec[16]; _snwprintf(ec, 16, L"%lu", (unsigned long)wp); ec[15] = 0; plFire(JDH_EV_RUNEND, ec); }
         if (childJob) { CloseHandle(childJob); childJob = NULL; }
         if (childProc) { CloseHandle(childProc); childProc = NULL; }
         if (hChildIn) { CloseHandle(hChildIn); hChildIn = NULL; }
@@ -3067,6 +3301,7 @@ static int autoDedent(void) {
 /* 메시지 하나 처리 (메인 루프 · 시험의 키 입력이 같은 길을 탐) */
 static void handleMsg(MSG *m) {
     if (hFind && IsDialogMessageW(hFind, m)) return;
+    if (plKeyMsg(m)) return;   /* 플러그인 단축키 */
     if (m->message == WM_KEYDOWN) {
         int ctrl = GetKeyState(VK_CONTROL) < 0;
         if (acOpen() && m->hwnd == hEdit) {
@@ -3128,6 +3363,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     const wchar_t *openArg = NULL; int noUpdate = 0;
     for (int i = 1; i < argc; i++) {
         if (!wcscmp(argv[i], L"--no-update")) noUpdate = 1;
+        else if (!wcscmp(argv[i], L"--no-plugins")) NOPLUG = 1;
         else if (!wcscmp(argv[i], L"--shots") && i + 2 < argc) { SELFTEST = SHOTSONLY = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }
         else if (!wcscmp(argv[i], L"--selftest") && i + 2 < argc) { SELFTEST = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }
         else openArg = argv[i];
@@ -3143,6 +3379,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     createUI(hi);
     ShowWindow(hMain, SELFTEST ? SW_SHOWNORMAL : show); UpdateWindow(hMain);
     treeReload();
+    plLoadAll();   /* 플러그인 (설정 창에서 켠 것) */
     wchar_t last[MAX_PATH];
     if (SELFTEST && openArg) {   /* 시험: 시작 창 그림 (최근 목록에 이 프로젝트) */
         wchar_t full[MAX_PATH]; if (GetFullPathNameW(openArg, MAX_PATH, full, NULL)) recentAdd(full);
@@ -3152,9 +3389,10 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     if (openArg) openProject(openArg);
     else if (lastProj(last) && dirExists(last)) openProject(last);
     if (!PROJ[0]) showWelcome(1);
-    if (SELFTEST) { if (!PROJ[0]) { DestroyWindow(hMain); return 2; } logLine(L"[selftest] natdir=%ls docs=%d ac=%d", NATDIR, NDOC, NACI); selftestNext(); }
+    if (SELFTEST) { if (!PROJ[0]) { DestroyWindow(hMain); return 2; } logLine(L"[selftest] natdir=%ls docs=%d ac=%d", NATDIR, NDOC, NACI); logLine(L"[selftest] plugins loaded=%d cmds=%d panels=%d", NPLOAD, NPLC, NPLP); selftestNext(); }
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0)) handleMsg(&m);
+    plStopAll();
     LocalFree(argv);
     return 0;
 }

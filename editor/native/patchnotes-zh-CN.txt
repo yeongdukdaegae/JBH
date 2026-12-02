@@ -10,6 +10,7 @@
 · oje.rotateObj("id", [x, y, z], ms); — 按 x · y · z 轴旋转 3D 模型 (UI 仍取一个角度)
 · oje.setRenderMode("all" · "range" · "watchable") · oje.setRenderDistance(距离) — 只画距离内 · 屏幕上看得到的多边形 (大地图 · 无限地图更快)
 · boxes (Use boxes call box;) — obJector 的 3D 碰撞 (colliders 的 3D 版 · 牛顿力学): setBox · setBall · setTrigger · setVelocity · push (冲量) · setMass · setAnchor · setGravity · setBoxVisible · 值 Xvel · Yvel · Zvel · isCollided · collidedObj
+· 插件 — 修改 JawBreaker Dev. 的 C DLL (%APPDATA%\JDH\plugins · sdk/jdh_plugin.h): ☰ 菜单 · 快捷键命令 · 正在编辑的文本 · 自动补全 · 参考文档 · 工具窗口 · 事件 · 窗口句柄 · jdh plugin new · build · install · list · 在设置窗口 「重要设置」 中启用 (按住 Shift 打开则不加载) · 「修复安装」 (删除所有插件并重新安装)
 · Lite (网页版) 也有多边形纹理 · mag.rotateTexture — Lite 没有 3D (obJector · YunMint 仅限 JawBreaker Dev.)
 修复
 · 站在平坦地面上的物体底部被地面遮挡的问题 (3D)

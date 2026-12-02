@@ -2878,6 +2878,7 @@ static int cmdPort(int argc, char **argv) {
     if (!strcmp(sub, "firewall")) return cmdPortFirewall(port, proto, remove);
     if (!strcmp(sub, "router")) { PbGw g; char gw[64] = ""; if (pb_find(&g, gw, sizeof gw)) snprintf(gw, sizeof gw, "%s", g.gw); else pb_gateway(gw, sizeof gw); if (!gw[0]) { fprintf(stderr, "✖ 공유기 주소를 모릅니다\n"); return 1; } printf("http://%s/\n", gw); return 0; }
     puts("PortBreaker — 공유기 포트 포워딩 (UPnP)\n"
+         "  jdh plugin new <이름> · build <폴더> · install <파일.dll> · list   JawBreaker Dev. 플러그인 (C 로 만든 DLL · sdk/jdh_plugin.h · 설정 창 「중요 설정」 에서 켬)\n"
          "  jdh port [포트] [tcp|udp]                 진단 (이 PC · 공유기 · 바깥 주소 · 공인 주소 · 통신사 NAT · 이중 공유기 · 방화벽) · 포트 기본 = serverSettings.json 의 port (없으면 7000)\n"
          "  jdh port open <포트> [tcp|udp] [--hold | --forever] [--desc 이름]  공유기에 포트 열기 (2시간 · --hold = 끝낼 때까지 열어 두고 닫음 · --forever = 영구)\n"
          "  jdh port close <포트> [tcp|udp]           닫기\n"
@@ -2899,6 +2900,73 @@ static int cmdOpen(void) {
 #else
     die("jdh open 은 Windows 에서만 됩니다"); return 1;
 #endif
+}
+
+/* ================= jdh plugin — JawBreaker Dev. 플러그인 (C 로 만든 DLL · sdk/jdh_plugin.h) =================
+ *   new <이름> = 이름/이름.c · build <폴더> = 폴더/<폴더 이름>.dll (zig · x86_64-windows-gnu · -shared) · install <dll> = %APPDATA%\JDH\plugins 에 복사 · list */
+static char *plugDir(void) {
+#ifdef _WIN32
+    const char *a = getenv("APPDATA"); return fmtdup("%s\\JDH\\plugins", a && *a ? a : ".");
+#else
+    const char *h = getenv("HOME"); return fmtdup("%s/.config/jdh/plugins", h && *h ? h : ".");
+#endif
+}
+static int cmdPlugin(int argc, char **argv) {
+    const char *b = argc > 2 ? argv[2] : NULL;
+    if (b && !strcmp(b, "new")) {
+        if (argc < 4) die("이름이 필요합니다: jdh plugin new <이름>");
+        const char *nm = argv[3]; for (const char *q = nm; *q; q++) if (!isalnum((unsigned char)*q) && *q != '_' && *q != '-') die("플러그인 이름은 영문 · 숫자 · _ · - 만 씁니다: %s", nm);
+        if (isDir(nm)) die("이미 있는 폴더입니다: %s", nm);
+        mkdirs(nm); char *c = fmtdup("%s/%s.c", nm, nm);
+        char *src = fmtdup("/* %s — JawBreaker Dev. 플러그인 (jdh plugin build %s → %s/%s.dll · jdh plugin install %s/%s.dll · 설정 창 「중요 설정」 에서 켬)\n"
+            " *   헤더 jdh_plugin.h = JDH 설치 폴더의 sdk (jdh plugin build 가 찾아 줌) */\n"
+            "#include \"jdh_plugin.h\"\n"
+            "static const JdhHost *H;\n"
+            "static void hello(void *ud) { (void)ud; H->replace(L\"print(\\\"%s\\\");\"); }\n"
+            "JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {\n"
+            "    if (h->api < JDH_PLUGIN_API) return 0;\n"
+            "    H = h;\n"
+            "    h->command(L\"%s: 인사 넣기\", L\"Ctrl+Alt+H\", hello, NULL);\n"
+            "    h->log(L\"[%s] 불러왔습니다\");\n"
+            "    return 1;\n"
+            "}\n"
+            "JDH_PLUGIN void jdh_plugin_stop(void) {}\n", nm, nm, nm, nm, nm, nm, nm, nm, nm);
+        writeAll(c, (unsigned char *)src, strlen(src)); printf("✔ 만들었습니다: %s\n  다음: jdh plugin build %s\n", c, nm); free(src); free(c); return 0;
+    }
+    if (b && !strcmp(b, "build")) {
+        const char *dir = argc > 3 ? argv[3] : ".";
+        if (!isDir(dir)) die("폴더가 없습니다: %s", dir);
+        char full[4096]; const char *d = dir;
+#ifdef _WIN32
+        if (_fullpath(full, dir, sizeof full)) d = full;
+#else
+        if (realpath(dir, full)) d = full;
+#endif
+        const char *nm = baseName(d); if (!*nm) die("폴더 이름을 알 수 없습니다: %s", dir);
+        char *sdk = sdkDir(), *zig = zigCmd(), *out = fmtdup("%s/%s.dll", d, nm);
+        char *cmd = fmtdup("%s cc -target x86_64-windows-gnu -shared -O2 -I \"%s\" -o \"%s\"", zig, sdk, out);
+        int nc = 0; DIR *dd = opendir(d); struct dirent *e;
+        if (dd) { while ((e = readdir(dd))) { size_t L = strlen(e->d_name); if (L > 2 && (!strcmp(e->d_name + L - 2, ".c") || (L > 4 && !strcmp(e->d_name + L - 4, ".cpp")))) { cmd = catf(cmd, " \"%s/%s\"", d, e->d_name); nc++; } } closedir(dd); }
+        if (!nc) die("%s 에 .c 파일이 없습니다", dir);
+        cmd = catf(cmd, " -luser32 -lgdi32 -lcomctl32 -lshell32 -lole32");
+        printf("  플러그인 빌드: %s (C 파일 %d개)\n", nm, nc);
+        if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
+        printf("✔ 만들었습니다: %s\n  다음: jdh plugin install \"%s\"\n", out, out); free(cmd); free(out); free(sdk); free(zig); return 0;
+    }
+    if (b && !strcmp(b, "install")) {
+        if (argc < 4) die(".dll 파일이 필요합니다: jdh plugin install <파일.dll>");
+        const char *f = argv[3]; size_t L = strlen(f);
+        if (L < 5 || strcmp(f + L - 4, ".dll") || !isFile(f)) die(".dll 파일이 아닙니다: %s", f);
+        char *pd = plugDir(); mkdirs(pd); char *to = fmtdup("%s/%s", pd, baseName(f)); copyFile(f, to);
+        printf("✔ 넣었습니다: %s\n  JawBreaker Dev. 의 설정 창 「중요 설정」 에서 켜면 다음에 열 때부터 불러옵니다 (격리 없음 — 믿을 수 있는 것만)\n", to); free(to); free(pd); return 0;
+    }
+    if (b && !strcmp(b, "list")) {
+        char *pd = plugDir(); printf("플러그인 폴더: %s\n", pd); int n = 0; DIR *dd = opendir(pd); struct dirent *e;
+        if (dd) { while ((e = readdir(dd))) { size_t L = strlen(e->d_name); if (L > 4 && !strcmp(e->d_name + L - 4, ".dll")) { printf("  %s\n", e->d_name); n++; } } closedir(dd); }
+        if (!n) printf("  (없음)\n"); free(pd); return 0;
+    }
+    die("jdh plugin new <이름> · build <폴더> · install <파일.dll> · list");
+    return 2;
 }
 static void usage(void) {
     puts("jdh " JDH_VERSION " — JawBreaker Development Helper\n"
@@ -2935,6 +3003,7 @@ int main(int argc, char **argv) {
     if (!strcmp(a, "version")) { puts("jdh " JDH_VERSION); return 0; }
     if (!strcmp(a, "open")) return cmdOpen();
     if (!strcmp(a, "port")) return cmdPort(argc, argv);
+    if (!strcmp(a, "plugin")) return cmdPlugin(argc, argv);
     if (!strcmp(a, "update")) {
         int check = 0, yes = 0, repair = 0;
         for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "--check")) check = 1; else if (!strcmp(argv[i], "--yes") || !strcmp(argv[i], "-y")) yes = 1; else if (!strcmp(argv[i], "--repair")) repair = 1; else if (!strcmp(argv[i], "--pause")) DIE_PAUSE = 1; else die("알 수 없는 옵션입니다: %s (jdh update [--check | --yes | --repair])", argv[i]); }
