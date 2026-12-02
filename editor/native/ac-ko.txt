@@ -309,6 +309,7 @@ boxes	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	boxes · 세로 속도
 boxes	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	boxes · 깊이 속도
 boxes	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	boxes · 충격량 (속도 += 충격량 / 질량)
 boxes	setMass	func	("id", m)	setMass("$0", 1);	boxes · 질량
+boxes	setFriction	func	("id", f)	setFriction("$0", 0.5);	boxes · 마찰 (0.5 · 0 = 미끄러움)
 boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · 묶어두기
 boxes	setGravity	func	(f)	setGravity($0);	boxes · 중력 배율
 boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · 몸 테두리 보이기

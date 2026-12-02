@@ -309,6 +309,7 @@ boxes	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	boxes · y 速度
 boxes	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	boxes · z 速度
 boxes	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	boxes · 力積 (速度 += 力積 / 質量)
 boxes	setMass	func	("id", m)	setMass("$0", 1);	boxes · 質量
+boxes	setFriction	func	("id", f)	setFriction("$0", 0.5);	boxes · 摩擦 (0.5 · 0 = 滑る)
 boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · 固定
 boxes	setGravity	func	(f)	setGravity($0);	boxes · 重力倍率
 boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · 体の枠を表示

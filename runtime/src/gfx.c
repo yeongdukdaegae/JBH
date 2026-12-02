@@ -1346,7 +1346,7 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
         M3 *a = no->m3, *b = old->m3; memcpy(a->rot, b->rot, sizeof a->rot);
         a->body = b->body; a->btrig = b->btrig; a->bhold = b->bhold; a->bisTrig = b->bisTrig; a->bgrav = b->bgrav; a->banch = b->banch; a->bcolN = b->bcolN;
         memcpy(a->bvel, b->bvel, sizeof a->bvel); memcpy(a->boff, b->boff, sizeof a->boff); memcpy(a->bsize, b->bsize, sizeof a->bsize);
-        a->brad = b->brad; a->be = b->be; a->bmass = b->bmass; a->btrigId = b->btrigId; a->bcolWith = b->bcolWith;
+        a->brad = b->brad; a->be = b->be; a->bmass = b->bmass; a->bfric = b->bfric; a->bfricSet = b->bfricSet; a->btrigId = b->btrigId; a->bcolWith = b->bcolWith;
     }
     no->m3->nf = md->np; no->m3->fids = jb_alloc(sizeof(char *) * (md->np ? md->np : 1));
     for (int k = 0; k < md->np; k++) { char *t = jb_fmt("%s_%d", id, k + 1); no->m3->fids[k] = jb_in(t); free(t); }
@@ -1418,6 +1418,13 @@ static void bodyResolve(Obj *a, Obj *b, double h) {
     if (vn >= 0) return;
     double e = fmax(a->m3->be, b->m3->be); if (-vn < BOX_G * fabs(boxGrav) * h * 4 + 0.05) e = 0;   /* 아주 느린 부딪힘 (놓여 있음) 은 튀지 않음 */
     double j = -(1 + e) * vn / s; for (int q = 0; q < 3; q++) { va[q] -= j * ia * n[q]; vb[q] += j * ib * n[q]; }
+    /* 마찰 (쿨롱): 미끄러지는 방향 (접선) 의 속도를 줄이는 충격량 · 크기는 마찰계수 × 수직 충격량까지 · 두 몸의 마찰계수는 기하 평균 */
+    double fa = a->m3->bfricSet ? a->m3->bfric : 0.5, fb = b->m3->bfricSet ? b->m3->bfric : 0.5, mu = sqrt(fa * fb);
+    if (mu > 0) {
+        double rv[3] = {vb[0] - va[0], vb[1] - va[1], vb[2] - va[2]}, rn = rv[0] * n[0] + rv[1] * n[1] + rv[2] * n[2], t[3] = {rv[0] - rn * n[0], rv[1] - rn * n[1], rv[2] - rn * n[2]};
+        double tl = sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]);
+        if (tl > 1e-9) { double jt = fmin(tl / s, mu * j); for (int q = 0; q < 3; q++) { double d = t[q] / tl * jt; va[q] += d * ia; vb[q] -= d * ib; } }
+    }
 }
 static int bodyOverlapAABB(Obj *a, Obj *b) {   /* 트리거 판정 (둘레 상자끼리) */
     double ca[3], cb[3]; bodyC(a, ca); bodyC(b, cb);
@@ -1487,6 +1494,7 @@ static int boxCall(Node *c, Env *env, const char *n) {
     if (IS("setVelocity")) { mat13(c->args.v[1], env, m->bvel); return S_OK; }
     if (IS("setVelocityX") || IS("setVelocityY") || IS("setVelocityZ")) { double v = numArg(c->args.v[1], env); if (!isfinite(v)) RT(c->args.v[1], "속도가 수가 아닙니다"); m->bvel[n[11] - 'X'] = v; return S_OK; }
     if (IS("push")) { double J[3]; mat13(c->args.v[1], env, J); double im = bodyInvM(o); for (int q = 0; q < 3; q++) m->bvel[q] += J[q] * im; return S_OK; }   /* 충격량 (질량 × 속도) — 무거우면 덜 움직임 */
+    if (IS("setFriction")) { double f = numArg(c->args.v[1], env); if (!(f >= 0)) RT(c->args.v[1], "마찰계수는 0 이상입니다 (0 = 미끄러움)"); m->bfric = f; m->bfricSet = 1; return S_OK; }
     if (IS("setMass")) { double ms = numArg(c->args.v[1], env); if (!(ms > 0)) RT(c->args.v[1], "질량은 0 보다 커야 합니다"); m->bmass = ms; return S_OK; }
     if (IS("setAnchor")) { m->banch = evn(c->args.v[1], env) != 0; if (m->banch) m->bvel[0] = m->bvel[1] = m->bvel[2] = 0; return S_OK; }
     return S_OK;

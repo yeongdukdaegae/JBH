@@ -309,6 +309,7 @@ boxes	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	boxes · y velocity
 boxes	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	boxes · z velocity
 boxes	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	boxes · impulse (velocity += impulse / mass)
 boxes	setMass	func	("id", m)	setMass("$0", 1);	boxes · mass
+boxes	setFriction	func	("id", f)	setFriction("$0", 0.5);	boxes · friction (0.5 · 0 = slippery)
 boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · anchor
 boxes	setGravity	func	(f)	setGravity($0);	boxes · gravity scale
 boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · show body outlines

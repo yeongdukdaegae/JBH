@@ -599,7 +599,7 @@ jobs:
           $p = Start-Process .\BoxGame.exe -ArgumentList '--shot', 'box.png', '--shot-at', '9000' -RedirectStandardOutput box-out.txt -RedirectStandardError box-err.txt -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill() }
           $bo = Get-Content box-out.txt -Encoding utf8; $bo; Get-Content box-err.txt -Encoding utf8
-          foreach ($e in @('boxes ball y=0.5 vy=0 hit=ground', 'boxes a vx=0 b vx=4', 'boxes gate=1 by=b', 'boxes heavy vx=1 vz=0')) { if ($bo -notcontains $e) { Write-Host "✖ 없음 (boxes): $e"; $bad++ } }
+          foreach ($e in @('boxes ball y=0.5 vy=0 hit=ground', 'boxes a vx=0 b vx=4', 'boxes gate=1 by=b', 'boxes friction slide vx=0 ice vx=5', 'boxes heavy vx=1 vz=0')) { if ($bo -notcontains $e) { Write-Host "✖ 없음 (boxes): $e"; $bad++ } }
           dist\bin\jdh.exe new project SeoBad > $null; Set-Content SeoBad\main.jb "Use obJector call oje;`nUse Canvas call can;`nUse SeongBin call seo;`nrun{ oje.setDisplay(); seo.setUpCam(); }`n" -Encoding utf8
           $sb = cmd /c "dist\bin\jdh.exe check SeoBad 2>&1"; if ($LASTEXITCODE -eq 0 -or -not ($sb | Where-Object { "$_" -like '*YunMint*' })) { $sb; Write-Host '✖ SeongBin 과 obJector 를 같이 써도 검사를 통과했습니다'; $bad++ }
           # 예제 examples/octahedron (orbit3d.jbl · 정팔면체를 끌어 돌림): 검사

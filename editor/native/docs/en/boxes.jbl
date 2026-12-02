@@ -22,6 +22,7 @@
 //   box.setVelocity("id", [x, y, z]); velocity · box.setVelocityX / Y / Z("id", value) for one axis
 //   box.push("id", [x, y, z]);       impulse (mass × velocity) — velocity changes by impulse / mass (heavy bodies move less)
 //   box.setMass("id", mass);         mass (default = volume · box width × height × depth · ball 4/3 π r³)
+//   box.setFriction("id", friction); friction (default 0.5 · 0 = slippery like ice) · two bodies use the geometric mean √(a × b)
 //   box.setAnchor("id", true);       anchor — does not move and has infinite mass (like a wall) · false = release
 //   box.setGravity(scale);           gravity scale — 1 = 9.8 units/s² (default) · 0 = none · negative = upward
 //   box.setBoxVisible(true);         show body outlines (green · triggers yellow)
@@ -35,7 +36,7 @@
 // ── Collisions ─────────────────────────
 //   · overlapping bodies are pushed apart in inverse-mass ratio and the approaching velocity gets an impulse (1 + elasticity) — momentum is conserved
 //   · equal masses with elasticity 1 swap velocities · very slow contacts (resting) do not bounce
-//   · no friction · each screen frame is split into 1/240 s steps (so fast bodies do not pass through thin walls)
+//   · friction (Coulomb): slows sliding along the touching surface (up to friction × pressing force) · bodies do not spin (no rotation) · each screen frame is split into 1/240 s steps (so fast bodies do not pass through thin walls)
 //
 // ── Example ────────────────────────────
 //   run{
