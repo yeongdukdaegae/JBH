@@ -257,6 +257,12 @@ colliders	setTrigger	func	([x, y], [가로, 세로], "id", hold)	setTrigger([0, 
 colliders	setGravity	func	(f)	setGravity($0);	colliders · gravity scale (1 = 980 px/s², 0 = none, negative = upward)
 colliders	setColliderVisible	func	(bit)	setColliderVisible(true$0);	colliders · show collider outlines (hidden by default)
 colliders	setLink	func	("id1", "id2")	setLink("$0", "");	colliders · tie two objects (same as dis.setLink) — they move together
+colliders	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	colliders · material (friction · density · restitution)
+colliders	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	colliders · apply a material (this form when id is a variable)
+colliders	setCenter	func	("id", [x, y])	setCenter("$0", [0, 0]);	colliders · center of mass (turns on rotation physics)
+colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · angular velocity (deg/s)
+colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · mass (default = density × area ÷ 10000)
+colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · impulse (velocity += impulse / mass)
 colliders	obj	keyword	object	obj.	col.obj.id.isCollided · collidedObj — collision info
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 1 while the screen is pressed
 Canvas	setUi	func	("id")	setUi("$0");	Canvas · fix an object to the camera (UI · position = screen coordinate)
@@ -313,6 +319,10 @@ boxes	setFriction	func	("id", f)	setFriction("$0", 0.5);	boxes · friction (0.5 
 boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · anchor
 boxes	setGravity	func	(f)	setGravity($0);	boxes · gravity scale
 boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · show body outlines
+boxes	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	boxes · material (friction · density · restitution)
+boxes	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	boxes · apply a material (this form when id is a variable)
+boxes	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	boxes · center of mass (turns on rotation physics)
+boxes	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	boxes · angular velocity (deg/s)
 @stmt	if	snippet		if [$0]{\n    \n}	condition
 @stmt	else	snippet		else{\n    $0\n}	otherwise
 @stmt	else if	snippet		else if [$0]{\n    \n}	another condition

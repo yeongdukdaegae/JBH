@@ -257,6 +257,12 @@ colliders	setTrigger	func	([x, y], [가로, 세로], "id", hold)	setTrigger([0, 
 colliders	setGravity	func	(f)	setGravity($0);	colliders · 重力の倍率 (1 = 980 px/秒²、0 = 無重力、負 = 上向き)
 colliders	setColliderVisible	func	(bit)	setColliderVisible(true$0);	colliders · コライダーの枠を表示 (デフォルト: 非表示)
 colliders	setLink	func	("id1", "id2")	setLink("$0", "");	colliders · 2 つのオブジェクトを結ぶ (dis.setLink と同じ) — 一緒に動く
+colliders	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	colliders · マテリアル (摩擦 · 密度 · 反発係数)
+colliders	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	colliders · マテリアルを適用 (id が変数ならこの形)
+colliders	setCenter	func	("id", [x, y])	setCenter("$0", [0, 0]);	colliders · 重心 (決めると回転物理がオン)
+colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · 角速度 (度/秒)
+colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · 質量 (最初 = 密度 × 面積 ÷ 10000)
+colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · 力積 (速度 += 力積 / 質量)
 colliders	obj	keyword	オブジェクト	obj.	col.obj.id.isCollided · collidedObj — 衝突の通知
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 画面を押している間 1
 Canvas	setUi	func	("id")	setUi("$0");	Canvas · オブジェクトをカメラに固定 (UI · 位置 = 画面座標)
@@ -313,6 +319,10 @@ boxes	setFriction	func	("id", f)	setFriction("$0", 0.5);	boxes · 摩擦 (0.5 ·
 boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · 固定
 boxes	setGravity	func	(f)	setGravity($0);	boxes · 重力倍率
 boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · 体の枠を表示
+boxes	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	boxes · マテリアル (摩擦 · 密度 · 反発係数)
+boxes	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	boxes · マテリアルを適用 (id が変数ならこの形)
+boxes	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	boxes · 重心 (決めると回転物理がオン)
+boxes	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	boxes · 角速度 (度/秒)
 @stmt	if	snippet		if [$0]{\n    \n}	条件文
 @stmt	else	snippet		else{\n    $0\n}	それ以外の場合
 @stmt	else if	snippet		else if [$0]{\n    \n}	別の条件

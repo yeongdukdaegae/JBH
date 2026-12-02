@@ -257,6 +257,12 @@ colliders	setTrigger	func	([x, y], [가로, 세로], "id", hold)	setTrigger([0, 
 colliders	setGravity	func	(f)	setGravity($0);	colliders · 重力倍率 (1 = 980 px/秒²，0 = 無重力，負數 = 向上)
 colliders	setColliderVisible	func	(bit)	setColliderVisible(true$0);	colliders · 顯示碰撞體邊框 (預設: 不顯示)
 colliders	setLink	func	("id1", "id2")	setLink("$0", "");	colliders · 把兩個物件綁在一起 (與 dis.setLink 相同) — 一起移動
+colliders	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	colliders · 材質 (摩擦 · 密度 · 恢復係數)
+colliders	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	colliders · 套用材質 (id 是變數時用這種寫法)
+colliders	setCenter	func	("id", [x, y])	setCenter("$0", [0, 0]);	colliders · 重心 (設定後開啟旋轉物理)
+colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · 角速度 (度/秒)
+colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · 質量 (預設 = 密度 × 面積 ÷ 10000)
+colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · 衝量 (速度 += 衝量 / 質量)
 colliders	obj	keyword	物件	obj.	col.obj.id.isCollided · collidedObj — 碰撞通知
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住螢幕時為 1
 Canvas	setUi	func	("id")	setUi("$0");	Canvas · 把物件固定在攝影機上 (UI · 位置 = 螢幕座標)
@@ -313,6 +319,10 @@ boxes	setFriction	func	("id", f)	setFriction("$0", 0.5);	boxes · 摩擦 (0.5 ·
 boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · 固定
 boxes	setGravity	func	(f)	setGravity($0);	boxes · 重力倍率
 boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · 顯示物體邊框
+boxes	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	boxes · 材質 (摩擦 · 密度 · 恢復係數)
+boxes	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	boxes · 套用材質 (id 是變數時用這種寫法)
+boxes	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	boxes · 重心 (設定後開啟旋轉物理)
+boxes	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	boxes · 角速度 (度/秒)
 @stmt	if	snippet		if [$0]{\n    \n}	條件陳述式
 @stmt	else	snippet		else{\n    $0\n}	其他情況
 @stmt	else if	snippet		else if [$0]{\n    \n}	另一個條件

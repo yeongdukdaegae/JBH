@@ -11,6 +11,8 @@ Added
 · oje.setRenderMode("all" · "range" · "watchable") · oje.setRenderDistance(distance) — draw only polygons within the distance · on screen (fast wide and endless maps)
 · boxes (Use boxes call box;) — obJector's 3D collisions (3D colliders · Newtonian mechanics): setBox · setBall · setTrigger · setVelocity · push (impulse) · setMass · setFriction · setAnchor · setGravity · setBoxVisible · values Xvel · Yvel · Zvel · isCollided · collidedObj
 · Plugins — C DLLs that change JawBreaker Dev. (%APPDATA%\JDH\plugins · sdk/jdh_plugin.h): ☰ menu · shortcut commands · the text being edited · completion · docs · tool windows · events · window handles · jdh plugin new · build · install · list · turned on in the settings window 「Important」 (hold Shift while opening to skip them) · 「Repair install」 (removes all plugins and reinstalls)
+· Center of mass · rotation physics · materials (colliders · boxes) — setMaterial("name", friction, density, restitution) · obj.id.setObjMaterialAs("name") · setCenter (center of mass → spins when hit · tips over off its support) · setSpin · values obj.id.Angle (2D) · Xrot · Yrot · Zrot (3D)
+· colliders also use Newtonian mechanics — collisions by mass (density × area, momentum conserved) · col.push (impulse) · col.setMass · material friction (same-size bodies without materials behave as before)
 · Lite (web edition) also gets polygon textures · mag.rotateTexture — Lite has no 3D (obJector · YunMint are JawBreaker Dev. only)
 Fixed
 · 3D frame rate dropped sharply depending on the view direction — off-screen parts are no longer subdivided (the triangle count stays even)

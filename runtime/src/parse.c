@@ -47,7 +47,7 @@ static int strieq(const char *a, const char *b) { for (; *a && *b; a++, b++) if 
 int obj_prop_key(const char *p) {
     static const struct { const char *n; int k; } T_[] = {
         {"position",K_POS},{"pos",K_POS},{"coord",K_POS},{"scale",K_SCALE},{"color",K_COLOR},{"text",K_TEXT},{"velocity",K_VEL},{"vel",K_VEL},
-        {"istrigged",K_ISTRIG},{"istriggered",K_ISTRIG},{"triggedid",K_TRIGID},{"triggeredid",K_TRIGID},{"iscollided",K_ISCOL},{"collidedobj",K_COLID},{"zpos",K_ZPOS},{"zvel",K_ZVEL},{"zscale",K_ZSCALE},{NULL,0}};
+        {"istrigged",K_ISTRIG},{"istriggered",K_ISTRIG},{"triggedid",K_TRIGID},{"triggeredid",K_TRIGID},{"iscollided",K_ISCOL},{"collidedobj",K_COLID},{"zpos",K_ZPOS},{"zvel",K_ZVEL},{"zscale",K_ZSCALE},{"angle",K_ANGLE},{"xrot",K_ROTX},{"yrot",K_ROTY},{"zrot",K_ROTZ},{NULL,0}};
     for (int i = 0; T_[i].n; i++) if (strieq(T_[i].n, p)) return T_[i].k;
     return 0;
 }

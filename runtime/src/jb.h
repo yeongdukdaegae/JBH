@@ -77,7 +77,7 @@ enum {
 };
 /* 연산자: '+','-','*','/','%','<','>','l'(<=),'g'(>=),'e'(==),'n'(!=),'&'(&&),'|'(||),'!' */
 /* 오브젝트 속성 키 */
-enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR, K_ZPOS, K_ZSCALE, K_ZVEL };
+enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR, K_ZPOS, K_ZSCALE, K_ZVEL, K_ANGLE, K_ROTX, K_ROTY, K_ROTZ };
 /* 변수 정보 (검사기) */
 enum { VK_PUBLIC = 1, VK_PVAR, VK_GLOBAL, VK_TVAR, VK_RVAR, VK_LOCAL };
 typedef struct Info {

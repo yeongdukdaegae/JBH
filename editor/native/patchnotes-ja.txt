@@ -11,6 +11,8 @@
 · oje.setRenderMode("all" · "range" · "watchable") · oje.setRenderDistance(距離) — 距離内 · 画面に見えるポリゴンだけ描画 (広いマップ · 無限マップを速く)
 · boxes (Use boxes call box;) — obJector の 3D 衝突 (colliders の 3D 版 · ニュートン力学): setBox · setBall · setTrigger · setVelocity · push (力積) · setMass · setFriction · setAnchor · setGravity · setBoxVisible · 値 Xvel · Yvel · Zvel · isCollided · collidedObj
 · プラグイン — JawBreaker Dev. を変える C DLL (%APPDATA%\JDH\plugins · sdk/jdh_plugin.h): ☰ メニュー · ショートカットコマンド · 編集中のテキスト · 自動補完 · リファレンス · ツールウィンドウ · イベント · ウィンドウハンドル · jdh plugin new · build · install · list · 設定画面 「重要な設定」 でオン (Shift を押しながら開くと読み込まない) · 「修復インストール」 (プラグインをすべて削除して再インストール)
+· 重心 · 回転物理 · マテリアル (colliders · boxes) — setMaterial("名前", 摩擦, 密度, 反発係数) · obj.id.setObjMaterialAs("名前") · setCenter (重心 → 当たると回り、支えの外なら倒れる) · setSpin · 値 obj.id.Angle (2D) · Xrot · Yrot · Zrot (3D)
+· colliders もニュートン力学 — 質量 (密度 × 面積) の比で衝突 (運動量保存) · col.push (力積) · col.setMass · マテリアルの摩擦 (同じ大きさでマテリアルなしなら以前と同じ)
 · Lite (Web 版) にも多角形テクスチャ · mag.rotateTexture — Lite に 3D (obJector · YunMint) はない (JawBreaker Dev. のみ)
 修正
 · 3D で見る向きによってフレームが大きく落ちていた問題 — 画面外の部分は分割しない (三角形の数が向きに関係なく一定)

@@ -257,6 +257,12 @@ colliders	setTrigger	func	([x, y], [가로, 세로], "id", hold)	setTrigger([0, 
 colliders	setGravity	func	(f)	setGravity($0);	colliders · 중력 배율 (1 = 980 px/초², 0 = 무중력, 음수 = 위쪽)
 colliders	setColliderVisible	func	(bit)	setColliderVisible(true$0);	colliders · 콜라이더 테두리 보이기 (기본: 안 보임)
 colliders	setLink	func	("id1", "id2")	setLink("$0", "");	colliders · 두 오브젝트를 묶음 (dis.setLink 와 같음) — 같이 움직임
+colliders	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	colliders · 머티리얼 (마찰 · 밀도 · 반발계수)
+colliders	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	colliders · 머티리얼 입히기 (id 가 변수면 이 꼴)
+colliders	setCenter	func	("id", [x, y])	setCenter("$0", [0, 0]);	colliders · 무게 중심 (정하면 회전 물리가 켜짐)
+colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · 각속도 (도/초)
+colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · 질량 (처음 = 밀도 × 넓이 ÷ 10000)
+colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · 충격량 (속도 += 충격량 / 질량)
 colliders	obj	keyword	오브젝트	obj.	col.obj.id.isCollided · collidedObj — 부딪힘 알림
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 화면을 누르고 있으면 1
 Canvas	setUi	func	("id")	setUi("$0");	Canvas · 오브젝트를 카메라에 고정 (UI · 위치 = 화면 좌표)
@@ -313,6 +319,10 @@ boxes	setFriction	func	("id", f)	setFriction("$0", 0.5);	boxes · 마찰 (0.5 ·
 boxes	setAnchor	func	("id", bit)	setAnchor("$0", true);	boxes · 묶어두기
 boxes	setGravity	func	(f)	setGravity($0);	boxes · 중력 배율
 boxes	setBoxVisible	func	(bit)	setBoxVisible($0);	boxes · 몸 테두리 보이기
+boxes	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	boxes · 머티리얼 (마찰 · 밀도 · 반발계수)
+boxes	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	boxes · 머티리얼 입히기 (id 가 변수면 이 꼴)
+boxes	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	boxes · 무게 중심 (정하면 회전 물리가 켜짐)
+boxes	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	boxes · 각속도 (도/초)
 @stmt	if	snippet		if [$0]{\n    \n}	조건문
 @stmt	else	snippet		else{\n    $0\n}	그 밖의 경우
 @stmt	else if	snippet		else if [$0]{\n    \n}	다른 조건

@@ -600,6 +600,19 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill() }
           $bo = Get-Content box-out.txt -Encoding utf8; $bo; Get-Content box-err.txt -Encoding utf8
           foreach ($e in @('boxes ball y=0.5 vy=0 hit=ground', 'boxes a vx=0 b vx=4', 'boxes gate=1 by=b', 'boxes friction slide vx=0 ice vx=5', 'boxes heavy vx=1 vz=0')) { if ($bo -notcontains $e) { Write-Host "✖ 없음 (boxes): $e"; $bad++ } }
+          # 머티리얼 · 무게 중심 (회전 물리): boxes (3D) · colliders (2D) — 로컬 리눅스 빌드와 같은 줄
+          dist\bin\jdh.exe new project BoxRot > $null; Copy-Item tests\fixtures\boxrot-main.jb BoxRot\main.jb -Force
+          dist\bin\jdh.exe build exe BoxRot -o BoxRot.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ boxrot EXE 를 만들지 못했습니다'; $bad++ }
+          $p = Start-Process .\BoxRot.exe -ArgumentList '--shot', 'boxrot.png', '--shot-at', '9000' -RedirectStandardOutput boxrot-out.txt -RedirectStandardError boxrot-err.txt -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill() }
+          $bro = Get-Content boxrot-out.txt -Encoding utf8; $bro; Get-Content boxrot-err.txt -Encoding utf8
+          foreach ($e in @('boxrot h vx=2.4 l vx=6.4', 'boxrot tip fell=1 stay upright=1', 'boxrot fall flat=1 y=0.5')) { if ($bro -notcontains $e) { Write-Host "✖ 없음 (boxes 회전): $e"; $bad++ } }
+          dist\bin\jdh.exe new project ColMat > $null; Copy-Item tests\fixtures\colmat-main.jb ColMat\main.jb -Force
+          dist\bin\jdh.exe build exe ColMat -o ColMat.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ colmat EXE 를 만들지 못했습니다'; $bad++ }
+          $p = Start-Process .\ColMat.exe -ArgumentList '--shot', 'colmat.png', '--shot-at', '9000' -RedirectStandardOutput colmat-out.txt -RedirectStandardError colmat-err.txt -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill() }
+          $cmo = Get-Content colmat-out.txt -Encoding utf8; $cmo; Get-Content colmat-err.txt -Encoding utf8
+          foreach ($e in @('colmat h vx=30 l vx=80', 'colmat push vx=5', 'colmat friction rubber vx=0 plain vx=300', 'colmat tip fell=1 stay upright=1', 'colmat old y=-280 angle=0')) { if ($cmo -notcontains $e) { Write-Host "✖ 없음 (colliders 질량 · 회전): $e"; $bad++ } }
           dist\bin\jdh.exe new project SeoBad > $null; Set-Content SeoBad\main.jb "Use obJector call oje;`nUse Canvas call can;`nUse SeongBin call seo;`nrun{ oje.setDisplay(); seo.setUpCam(); }`n" -Encoding utf8
           $sb = cmd /c "dist\bin\jdh.exe check SeoBad 2>&1"; if ($LASTEXITCODE -eq 0 -or -not ($sb | Where-Object { "$_" -like '*YunMint*' })) { $sb; Write-Host '✖ SeongBin 과 obJector 를 같이 써도 검사를 통과했습니다'; $bad++ }
           # 예제 examples/octahedron (orbit3d.jbl · 정팔면체를 끌어 돌림): 검사

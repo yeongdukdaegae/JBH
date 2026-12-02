@@ -68,10 +68,12 @@ static const Spec YUN_FUNCS[] = {{"setUpCam",0},{"setCam",1,{S_}},{"setMainCamas
     {"cam.setZoom",2,{S_,F_}},{"cam.moveCamto",2,{S_,M13}},{"cam.follow",2,{S_,S_}},{"cam.followOut",1,{S_}},
     {"cam.rotateCam",2,{S_,M13}},{"cam.lookAt",2,{S_,A_}},{"cam.setFov",2,{S_,F_}},{"cam.orbit",4,{S_,F_,F_,F_}},{NULL}};
 static const Spec BOX_FUNCS[] = {{"setVelocity",2,{S_,M13}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setVelocityZ",2,{S_,F_}},{"setAnchor",2,{S_,B_}},
-    {"setBox",5,{M13,M13,S_,F_,B_}},{"setBall",5,{M13,F_,S_,F_,B_}},{"setTrigger",4,{M13,M13,S_,B_}},{"setGravity",1,{F_}},{"setMass",2,{S_,F_}},{"setFriction",2,{S_,F_}},{"push",2,{S_,M13}},{"setBoxVisible",1,{B_}},{NULL}};
+    {"setBox",5,{M13,M13,S_,F_,B_}},{"setBall",5,{M13,F_,S_,F_,B_}},{"setTrigger",4,{M13,M13,S_,B_}},{"setGravity",1,{F_}},{"setMass",2,{S_,F_}},{"setFriction",2,{S_,F_}},{"push",2,{S_,M13}},{"setBoxVisible",1,{B_}},
+    {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M13}},{"setSpin",2,{S_,M13}},{NULL}};
 static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setAnchor",2,{S_,B_}},
     {"setCollider",5,{M12,M12,S_,F_,B_}},{"setColider",5,{M12,M12,S_,F_,B_}},
-    {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},{NULL}};
+    {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
+    {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M12}},{"setMass",2,{S_,F_}},{"push",2,{S_,M12}},{"setSpin",2,{S_,F_}},{NULL}};
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"sendto",1,{S_}},
     {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
@@ -392,7 +394,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (STR_KEY(e->key)) return e->ty = TY_STRING;
         if (e->key == K_ISTRIG || e->key == K_ISCOL) return e->ty = TY_BIT;
         if (e->key == K_ANIFR) return e->ty = TY_INT;
-        if (e->key == K_ZPOS || e->key == K_ZSCALE || e->key == K_ZVEL) return e->ty = TY_FLOAT;   /* obJector 의 3D 모델 */
+        if (e->key == K_ZPOS || e->key == K_ZSCALE || e->key == K_ZVEL || e->key >= K_ANGLE) return e->ty = TY_FLOAT;   /* obJector 의 3D 모델 · 돌아간 각도 (읽기 전용) */
         e->dims[0] = 1; e->dims[1] = 2; e->hasDims = 1; return e->ty = TY_MATRIX;
     case N_OBJKEEP:
         if (!objCtx && !M->bound) E(e, "obj.%s 은(는) dis.setObjPos / setObjScale / setObject / col.setVelocity 의 값 안이나, dis.BelongObj 로 오브젝트에 귀속된 파일에서만 쓸 수 있습니다", e->name);
@@ -751,8 +753,15 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             SETSPEC(sp, M_YUN);
         } else if (!strcmp(al, BOX_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "boxes 는 obJector 의 3D 충돌이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
-            sp = spec(BOX_FUNCS, c->name);
-            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "boxes 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: obj.id.Xvel · Yvel · Zvel · isCollided · collidedObj · IsTrigged · TriggedId)", c->name, specList(BOX_FUNCS, pre, 0)); }
+            char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);
+            sp = spec(BOX_FUNCS, key);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "boxes 에 '%s%s' 명령어가 없습니다 (사용 가능: %s · 값: obj.id.Xvel · Yvel · Zvel · isCollided · collidedObj · IsTrigged · TriggedId)", c->canObj ? "obj." : "", c->name, specList(BOX_FUNCS, pre, 1)); }
+            if (c->canObj && !c->objId) {
+                if (!M->bound) E(c, "%s.obj.%s(…) 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.%s(…))", c->lib, c->name, c->lib, c->name);
+                Node *s0 = node_new(N_STR, c->line, c->file); s0->str = jb_strdup("");
+                nl_push(&c->args, NULL); memmove(&c->args.v[1], &c->args.v[0], sizeof(Node*) * (c->args.n - 1)); c->args.v[0] = s0;
+                c->objId = 1;
+            }
             SETSPEC(sp, M_BOX);
         } else if (!strcmp(al, MAG_ID)) {
             needDis(c, "Magellan 은 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
@@ -800,6 +809,12 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);
             sp = spec(COL_FUNCS, key);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "colliders 에 '%s%s' 명령어가 없습니다 (사용 가능: %s)", c->canObj ? "obj." : "", c->name, specList(COL_FUNCS, pre, 1)); }
+            if (c->canObj && !c->objId) {
+                if (!M->bound) E(c, "%s.obj.%s(…) 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.%s(…))", c->lib, c->name, c->lib, c->name);
+                Node *s0 = node_new(N_STR, c->line, c->file); s0->str = jb_strdup("");
+                nl_push(&c->args, NULL); memmove(&c->args.v[1], &c->args.v[0], sizeof(Node*) * (c->args.n - 1)); c->args.v[0] = s0;
+                c->objId = 1;
+            }
             SETSPEC(sp, M_COL);
         } else if (ext_find(al)) {
             const JdhLib *xl = ext_find(al); const JdhCmd *xc = NULL;
@@ -1180,7 +1195,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         ex(tg, sc, ns);
         int t = ex(s->expr, sc, ns);
         char on[160]; if (tg->id) snprintf(on, sizeof on, "obj.%s.%s", tg->id, tg->prop); else snprintf(on, sizeof on, "obj.%s", tg->prop);
-        if (tg->key == K_TRIGID || tg->key == K_ISCOL || tg->key == K_COLID) E(s, "%s 은(는) 읽기 전용입니다", on);
+        if (tg->key == K_TRIGID || tg->key == K_ISCOL || tg->key == K_COLID || tg->key >= K_ANGLE) E(s, "%s 은(는) 읽기 전용입니다", on);
         if (tg->key == K_ZPOS || tg->key == K_ZSCALE || tg->key == K_ZVEL) { if (!fit(s->expr, t, TY_FLOAT)) E(s->expr, "%s 에는 수를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); return; }
         if (tg->key == K_ISTRIG) { if (!fit(s->expr, t, TY_BIT)) E(s->expr, "%s 에는 bit(0 · 1)를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); }
         else if (tg->key == K_COLOR) colorCheck(s->expr, t, on);

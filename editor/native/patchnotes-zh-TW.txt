@@ -11,6 +11,8 @@
 · oje.setRenderMode("all" · "range" · "watchable") · oje.setRenderDistance(距離) — 只畫距離內 · 畫面上看得到的多邊形 (大地圖 · 無限地圖更快)
 · boxes (Use boxes call box;) — obJector 的 3D 碰撞 (colliders 的 3D 版 · 牛頓力學): setBox · setBall · setTrigger · setVelocity · push (衝量) · setMass · setFriction · setAnchor · setGravity · setBoxVisible · 值 Xvel · Yvel · Zvel · isCollided · collidedObj
 · 外掛程式 — 修改 JawBreaker Dev. 的 C DLL (%APPDATA%\JDH\plugins · sdk/jdh_plugin.h): ☰ 選單 · 快速鍵命令 · 正在編輯的文字 · 自動完成 · 參考文件 · 工具視窗 · 事件 · 視窗控制代碼 · jdh plugin new · build · install · list · 在設定視窗 「重要設定」 中啟用 (按住 Shift 開啟則不載入) · 「修復安裝」 (刪除所有外掛程式並重新安裝)
+· 重心 · 旋轉物理 · 材質 (colliders · boxes) — setMaterial("名稱", 摩擦, 密度, 恢復係數) · obj.id.setObjMaterialAs("名稱") · setCenter (重心 → 被撞會轉 · 離開支撐會倒) · setSpin · 值 obj.id.Angle (2D) · Xrot · Yrot · Zrot (3D)
+· colliders 也改為牛頓力學 — 按質量 (密度 × 面積) 比例碰撞 (動量守恆) · col.push (衝量) · col.setMass · 材質摩擦 (同樣大小且沒有材質時與以前相同)
 · Lite (網頁版) 也有多邊形紋理 · mag.rotateTexture — Lite 沒有 3D (obJector · YunMint 僅限 JawBreaker Dev.)
 修正
 · 3D 中視角方向不同幀率大幅下降的問題 — 畫面外部分不再細分 (三角形數量與方向無關)

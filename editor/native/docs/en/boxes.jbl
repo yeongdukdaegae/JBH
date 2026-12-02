@@ -8,7 +8,7 @@
 //
 // ── Bodies (collision shapes) ──────────
 //   box.setBox([x, y, z], [width, height, depth], "id", elasticity, gravity);
-//                                    a box (axis-aligned · it stays aligned even if the model turns) · [x, y, z] = box center
+//                                    a box (axis-aligned · with rotation physics on (setCenter) it follows the model's rotation) · [x, y, z] = box center
 //                                    · if id is a 3D model (a face id = its model) it is attached and moves with the model at the current offset
 //                                    · otherwise an invisible box (wall · floor) is made — it never moves (infinite mass)
 //                                    · elasticity 0 ~ 1 (0 = no bounce · 1 = full bounce) · the larger of the two is used · gravity true = speeds up downward (-Y)
@@ -27,6 +27,16 @@
 //   box.setGravity(scale);           gravity scale — 1 = 9.8 units/s² (default) · 0 = none · negative = upward
 //   box.setBoxVisible(true);         show body outlines (green · triggers yellow)
 //
+// ── Materials · center of mass (rotation physics) ──
+//   box.setMaterial("material", friction, density, restitution);   the same table as colliders (same name = replace)
+//   box.obj.id.setObjMaterialAs("material");
+//                                    copies friction · density · restitution (= elasticity) · mass = density × volume · when id is a variable: box.setObjMaterialAs(id, "material");
+//   box.setCenter("id", [x, y, z]);  center of mass (from the body center · unrotated model coordinates) — turns on rotation physics
+//                                    · the box follows the model's rotation, spins when hit, tips over when its center of mass leaves its support · [0, 0, 0] = center
+//   box.setSpin("id", [x, y, z]);    angular velocity (deg/s · world axes) · [0, 0, 0] = stop
+//   obj.id.Xrot · Yrot · Zrot        model rotation (deg · read-only · order Z → X → Y)
+//   · rotating bodies: boxes find contacts by clipping faces (edge-only contacts are approximate) · balls use the closest point · all contacts of a step are solved together several times so stacks stand
+//
 // ── Values ─────────────────────────────
 //   obj.id.Xvel · obj.id.Yvel · obj.id.Zvel   velocity (read · write)
 //   obj.id.isCollided                 bit — 1 if it touched another body last frame
@@ -36,7 +46,7 @@
 // ── Collisions ─────────────────────────
 //   · overlapping bodies are pushed apart in inverse-mass ratio and the approaching velocity gets an impulse (1 + elasticity) — momentum is conserved
 //   · equal masses with elasticity 1 swap velocities · very slow contacts (resting) do not bounce
-//   · friction (Coulomb): slows sliding along the touching surface (up to friction × pressing force) · bodies do not spin (no rotation) · each screen frame is split into 1/240 s steps (so fast bodies do not pass through thin walls)
+//   · friction (Coulomb): slows sliding along the touching surface (up to friction × pressing force) · only bodies with rotation physics (setCenter) spin · each screen frame is split into 1/240 s steps (so fast bodies do not pass through thin walls)
 //
 // ── Example ────────────────────────────
 //   run{
