@@ -608,14 +608,17 @@ jobs:
           # 머티리얼 · 무게 중심 (회전 물리): jook (3D) · colliders (2D) — 로컬 리눅스 빌드와 같은 줄 · 세 EXE 를 한꺼번에 띄워 기다림 (차례로 9 초씩 기다리지 않게)
           dist\bin\jdh.exe new project JookRot > $null; Copy-Item tests\fixtures\jookrot-main.jb JookRot\main.jb -Force
           dist\bin\jdh.exe new project ColMat > $null; Copy-Item tests\fixtures\colmat-main.jb ColMat\main.jb -Force
-          foreach ($g in @('BoxGame', 'JookRot', 'ColMat')) { dist\bin\jdh.exe build exe $g -o "$g.exe" > $null; if ($LASTEXITCODE) { Write-Host "✖ $g EXE 를 만들지 못했습니다"; $bad++ } }
-          $ps3 = foreach ($g in @('BoxGame', 'JookRot', 'ColMat')) { Start-Process ".\$g.exe" -ArgumentList '--shot', "$g.png", '--shot-at', '9000' -RedirectStandardOutput "$g-out.txt" -RedirectStandardError "$g-err.txt" -PassThru }
+          dist\bin\jdh.exe new project PanelGame > $null; Copy-Item tests\fixtures\panel-main.jb PanelGame\main.jb -Force
+          foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame')) { dist\bin\jdh.exe build exe $g -o "$g.exe" > $null; if ($LASTEXITCODE) { Write-Host "✖ $g EXE 를 만들지 못했습니다"; $bad++ } }
+          $ps3 = foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame')) { Start-Process ".\$g.exe" -ArgumentList '--shot', "$g.png", '--shot-at', '9000' -RedirectStandardOutput "$g-out.txt" -RedirectStandardError "$g-err.txt" -PassThru }
           foreach ($p in $ps3) { if (-not $p.WaitForExit(60000)) { $p.Kill() } }
           $bo = Get-Content BoxGame-out.txt -Encoding utf8; $bo; Get-Content BoxGame-err.txt -Encoding utf8
           foreach ($e in @('jook ball y=0.5 vy=0 hit=ground', 'jook a vx=0 b vx=4', 'jook gate=1 by=b', 'jook friction slide vx=0 ice vx=5', 'jook heavy vx=1 vz=0')) { if ($bo -notcontains $e) { Write-Host "✖ 없음 (jook): $e"; $bad++ } }
           $bro = Get-Content JookRot-out.txt -Encoding utf8; $bro; Get-Content JookRot-err.txt -Encoding utf8
           foreach ($e in @('jookrot rot before=0', 'jookrot rot=1 angle0=0', 'jookrot h vx=2.4 l vx=6.4', 'jookrot tip fell=1 stay upright=1', 'jookrot fall flat=1 y=0.5')) { if ($bro -notcontains $e) { Write-Host "✖ 없음 (jook 회전): $e"; $bad++ } }
           $cmo = Get-Content ColMat-out.txt -Encoding utf8; $cmo; Get-Content ColMat-err.txt -Encoding utf8
+          $pno = Get-Content PanelGame-out.txt -Encoding utf8; $pno; Get-Content PanelGame-err.txt -Encoding utf8
+          foreach ($e in @('panel p=-2,1 size=2x2 tri=2x2 quad z=-1', 'panel faces front=#ffffff back=#ffd166')) { if ($pno -notcontains $e) { Write-Host "✖ 없음 (oje.setPanel · setPolyPanel): $e"; $bad++ } }
           foreach ($e in @('colmat h vx=30 l vx=80', 'colmat push vx=5', 'colmat friction rubber vx=0 plain vx=300', 'colmat tip fell=1 stay upright=1', 'colmat old y=-280 angle=0')) { if ($cmo -notcontains $e) { Write-Host "✖ 없음 (colliders 질량 · 회전): $e"; $bad++ } }
           dist\bin\jdh.exe new project SeoBad > $null; Set-Content SeoBad\main.jb "Use obJector call oje;`nUse Canvas call can;`nUse SeongBin call seo;`nrun{ oje.setDisplay(); seo.setUpCam(); }`n" -Encoding utf8
           $sb = cmd /c "dist\bin\jdh.exe check SeoBad 2>&1"; if ($LASTEXITCODE -eq 0 -or -not ($sb | Where-Object { "$_" -like '*YunMint*' })) { $sb; Write-Host '✖ SeongBin 과 obJector 를 같이 써도 검사를 통과했습니다'; $bad++ }

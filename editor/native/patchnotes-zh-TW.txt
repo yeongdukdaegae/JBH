@@ -1,3 +1,7 @@
+0.9.3
+新增
+· oje.setPanel([x, y], [x, y], "id", 顏色) — 3D 空間中豎立的矩形板 (兩點 = 對角 · 雙面 · 面 id_1 正 · id_2 背) · oje.setPolyPanel — 3 · 4 個頂點的板 (與 dis.setObjPlg 相同寫法)
+
 0.9.2a
 新增
 · PortBreaker.exe — 單獨的路由器連接埠開放工具 (免安裝 · 從發布頁下載 · 例如 Minecraft 伺服器) · 雙擊 = 選單 (連接埠 · TCP/UDP → 診斷 · 開啟 · 永久 · 關閉 · 列表 · 防火牆 · 路由器頁面) · 命令列與 jdh port 相同 (PortBreaker open 25565 --hold)

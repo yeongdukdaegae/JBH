@@ -1,3 +1,7 @@
+0.9.3
+추가
+· oje.setPanel([x, y], [x, y], "id", 색) — 3D 공간에 선 직사각형 판 (두 점 = 대각선 모서리 · 양면 · 면 id_1 앞 · id_2 뒤) · oje.setPolyPanel — 꼭짓점 3 · 4 개 판 (dis.setObjPlg 와 같은 꼴)
+
 0.9.2a
 추가
 · PortBreaker.exe — 공유기 포트 열기 도구만 따로 (설치 없이 · 릴리스에서 받음 · 마인크래프트 서버 등) · 더블클릭 = 메뉴 (포트 · TCP/UDP → 진단 · 열기 · 영구 · 닫기 · 목록 · 방화벽 · 공유기 페이지) · 명령줄은 jdh port 와 같음 (PortBreaker open 25565 --hold)

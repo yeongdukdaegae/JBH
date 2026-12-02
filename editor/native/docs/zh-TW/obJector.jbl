@@ -22,6 +22,8 @@
 //                                · 紋理: mag.setObjTexture("id_1", "圖片", [0, 0], [64, 64]); — 側面圖片上方朝上 · 頂面朝 z- · 底面朝 z+
 //   oje.setSphere([x, y, z], [直径 x, y, z], "id", 顏色);      球 (一個面 = "id_1" · 紋理按經緯度包覆)
 //   oje.setPlane([x, y, z], [宽, 0, 深], "id", 顏色);          地板 (朝上 · 面 "id_1")
+//   oje.setPanel([x, y], [x, y], "id", 顏色);            豎立的板 (在 XY 上 · 兩點 = 對角兩個角 · 正面 = +Z · 雙面 — 面 "id_1" 正 · "id_2" 背) · 高度 Z 為 0 (用 obj.id.Zpos 移動)
+//   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", 顏色);   3 · 4 個頂點的豎立板 (與 dis.setObjPlg 相同寫法 · 在 XY 上 · 雙面)
 //   oje.setMesh([x, y, z], [尺寸 x, y, z], "id", 頂點, 面, 顏色);
 //                                自訂形狀 — 頂點 = [[x, y, z], …] · 面 = [[三個或四個編號], …] (從外面看逆時針 · 编号從 1 開始)
 //                                · 每個面一個 "id_k" · 例) 正八面體

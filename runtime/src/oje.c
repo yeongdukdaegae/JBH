@@ -43,6 +43,26 @@ Model3 *m3_sphere(int seg) {
     }
     return m;
 }
+/* 패널 — XY 위에 선 얇은 판 (앞 = +Z · 뒤 = -Z · 양쪽 다 보임) · 한 변 1 · 부분 1 앞면 · 2 뒷면 · 그림은 어느 쪽에서 봐도 바로 (위 = +Y)
+ *   pts = 단위 정사각형 안의 꼭짓점 (x, y · -0.5 ~ 0.5) n 개 · NULL = 정사각형 (oje.setPanel) · 다각형은 부채꼴로 나눔 (볼록 · 단순 다각형) */
+Model3 *m3_panel(const double (*pts)[2], int n) {
+    static Model3 *SQ; if (!pts && SQ) return SQ;
+    static const double sq[4][2] = {{-.5, .5}, {-.5, -.5}, {.5, -.5}, {.5, .5}};
+    if (!pts) { pts = sq; n = 4; }
+    MB b; Model3 *m = mbNew("panel", &b); int F = mbPart(&b, NULL), B = mbPart(&b, NULL), v[8];
+    double area = 0; for (int i = 0; i < n; i++) { const double *p = pts[i], *q = pts[(i + 1) % n]; area += p[0] * q[1] - q[0] * p[1]; }
+    for (int i = 0; i < n; i++) { int k = area >= 0 ? i : n - 1 - i; v[i] = mbV(&b, pts[k][0], pts[k][1], 0); }   /* 반시계 (앞에서 볼 때) 로 맞춤 */
+    for (int i = 1; i + 1 < n; i++) {
+        int ix[3] = {v[0], v[i], v[i + 1]}; float uf[6], ub[6];
+        for (int q = 0; q < 3; q++) { double x = m->v[ix[q]][0], y = m->v[ix[q]][1]; uf[q * 2] = (float)(x + .5); uf[q * 2 + 1] = (float)(.5 - y); }
+        mbTri(&b, F, ix[0], ix[1], ix[2], uf);
+        int jx[3] = {ix[0], ix[2], ix[1]};   /* 뒷면 = 반대 차례 · 그림은 뒤에서 봐도 바로 (가로 뒤집음) */
+        for (int q = 0; q < 3; q++) { double x = m->v[jx[q]][0], y = m->v[jx[q]][1]; ub[q * 2] = (float)(.5 - x); ub[q * 2 + 1] = (float)(.5 - y); }
+        mbTri(&b, B, jx[0], jx[1], jx[2], ub);
+    }
+    if (pts == sq) SQ = m;
+    return m;
+}
 /* 평면 — XZ 위 (위를 봄) · 한 변 1 · 그림 위쪽 = -Z (큐브의 윗면과 같음) */
 Model3 *m3_plane(void) {
     static Model3 *M; if (M) return M;

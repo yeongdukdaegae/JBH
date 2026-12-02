@@ -1823,6 +1823,21 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (IS("setPlane")) size[1] = 1;
         modelPut(id, IS("setSphere") ? sph : m3_plane(), pos, size, color, c); return S_OK;
     }
+    if (IS("setPanel") || IS("setPolyPanel")) {   /* 3D 공간에 선 얇은 판 (XY · 앞 +Z · 양면) — setPanel = 두 점이 대각선 모서리 · setPolyPanel = 꼭짓점 3 · 4 개 (dis.setObjPlg 처럼) · 높이 Z 는 0 (같은 id 를 다시 만들면 지금 Z 그대로) */
+        needObj(c);
+        int nv = IS("setPanel") ? 2 : c->args.n - 2; double vs[4][2] = {{0}};
+        for (int i = 0; i < nv; i++) mat12(c->args.v[i], env, vs[i]);
+        const char *id = idArg(c, nv, env); char color[8]; colorArg(c->args.v[nv + 1], env, color);
+        double x0 = vs[0][0], x1 = x0, y0 = vs[0][1], y1 = y0;
+        for (int i = 1; i < nv; i++) { x0 = fmin(x0, vs[i][0]); x1 = fmax(x1, vs[i][0]); y0 = fmin(y0, vs[i][1]); y1 = fmax(y1, vs[i][1]); }
+        double w = x1 - x0, h = y1 - y0;
+        if (!(w > 0) || !(h > 0)) RT(c, "패널의 가로 · 세로가 0 입니다 (꼭짓점이 한 줄 위에 있음)");
+        Obj *old = obj_get(id); double pos[3] = {(x0 + x1) / 2, (y0 + y1) / 2, old && old->kind == OK_M3D && old->m3 ? old->m3->z : 0}, size[3] = {w, h, 1};
+        Model3 *md;
+        if (nv == 2) md = m3_panel(NULL, 0);
+        else { double p[4][2]; for (int i = 0; i < nv; i++) { p[i][0] = (vs[i][0] - pos[0]) / w; p[i][1] = (vs[i][1] - pos[1]) / h; } md = m3_panel((const double (*)[2])p, nv); }
+        modelPut(id, md, pos, size, color, c); return S_OK;
+    }
     if (IS("setMesh")) {   /* oje.setMesh([위치], [크기], "id", 꼭짓점, 면, 색) — 면마다 부분 (id_k) */
         needObj(c);
         double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);

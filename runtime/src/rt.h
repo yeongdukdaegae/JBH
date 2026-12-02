@@ -135,6 +135,7 @@ struct Obj *gfx_obj(const char *id);
 Model3 *m3_cube(void);
 Model3 *m3_sphere(int seg);
 Model3 *m3_plane(void);
+Model3 *m3_panel(const double (*pts)[2], int n);
 Model3 *m3_load_obj(const char *path, char *err, int en);
 typedef struct Img Img;
 typedef struct { Img *ref; const char *path; const char *tid; double x1, y1, x2, y2; } TexUse;

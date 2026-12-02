@@ -192,6 +192,8 @@ DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 가로 모드(가로 ≥ 
 obJector	setCube	func	([x, y, z], [가로, 높이, 깊이], "id", 색)	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 상자 (면 id_1 ~ 6 · 1 = 위 · 2 = x+ · 옆면은 시계 반대 · 6 = 아래)
 obJector	setSphere	func	([x, y, z], [지름], "id", 색)	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 구 (면 id_1)
 obJector	setPlane	func	([x, y, z], [가로, 0, 깊이], "id", 색)	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · 바닥판 (위를 봄 · 면 id_1)
+obJector	setPanel	func	([x, y], [x, y], "id", color)	setPanel([0, 0], [2, 2], "$0", "#ffffff");	obJector · 선 판 (XY · 대각선 두 점 · 양면 id_1 앞 · id_2 뒤)
+obJector	setPolyPanel	func	([x, y], [x, y], [x, y], "id", color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 꼭짓점 3 · 4 개 선 판 (dis.setObjPlg 처럼)
 obJector	setMesh	func	([x, y, z], [크기], "id", 꼭짓점, 면, 색)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · compound 로 만든 모양 (면마다 id_k)
 obJector	setModel	func	([x, y, z], [크기], "id", "모델")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · .obj 모델 (재질마다 면 id_k)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · 모델 위치

@@ -55,7 +55,8 @@ static const Spec CAN_FUNCS[] = {{"setUi",1,{S_}},{"setasButton",1,{S_}},{"bindI
 /* obJector 의 3D 명령 (나머지 이름은 DisPlayer 와 같은 명령 — 만든 2D 오브젝트는 모두 UI) · 실행은 M_DIS 와 같은 길 (gfx.c) */
 static const Spec OJE_FUNCS[] = {{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
     {"setLight",2,{M13,F_}},{"setAmbient",1,{F_}},{"setModelPos",2,{S_,M13}},{"moveModel",3,{S_,M13,I_}},{"rotateModel",3,{S_,M13,I_}},{"setRotation",2,{S_,M13}},
-    {"setModelScale",2,{S_,M13}},{"setModel",4,{M13,M13,S_,S_}},{"setSphere",4,{M13,M13,S_,C_}},{"setPlane",4,{M13,M13,S_,C_}},{"setMesh",6,{M13,M13,S_,CP,CP,C_}},{"setRenderMode",1,{S_}},{"setRenderDistance",1,{I_}},{NULL}};
+    {"setModelScale",2,{S_,M13}},{"setModel",4,{M13,M13,S_,S_}},{"setSphere",4,{M13,M13,S_,C_}},{"setPlane",4,{M13,M13,S_,C_}},{"setMesh",6,{M13,M13,S_,CP,CP,C_}},{"setRenderMode",1,{S_}},{"setRenderDistance",1,{I_}},
+    {"setPanel",4,{M12,M12,S_,C_}},{"setPolyPanel",6,{M12,M12,M12,M12,S_,C_}},{NULL}};
 static const Spec MAG_FUNCS[] = {{"importFile",1,{S_}},{"importFolder",1,{S_}},{"setObjTexture",4,{S_,S_,M12,M12}},
     {"setasTexture",3,{S_,M12,M12}},{"wearTexture",2,{S_,S_}},{"setasAnime",3,{L_,I_,S_}},
     {"obj.applyAnime",2,{S_,S_}},{"obj.runAnime",3,{S_,S_,F_}},{"obj.breakAnime",1,{S_}},{"rotateTexture",2,{S_,F_}},{NULL}};
@@ -847,6 +848,8 @@ argCheck:;
     }
     if (IS(M_SND, "break") && c->args.n == 2) { np = 2; params[0] = TY_STRING; params[1] = TY_BIT; }
     if (IS(M_SND, "break") && c->args.n > 2) E(c, "sou.break 는 (\"스피커\") 또는 (\"스피커\", 페이드 무시 bit) 입니다 (받은 값: %d개)", c->args.n);
+    if (IS(M_DIS, "setPolyPanel") && c->args.n == 5) { np = 5; params[0] = params[1] = params[2] = TY_MAT12; params[3] = TY_STRING; params[4] = TY_COLOR; }
+    if (IS(M_DIS, "setPolyPanel") && c->args.n != 5 && c->args.n != 6) E(c, "setPolyPanel 은 꼭짓점 3개 또는 4개 ([x, y]) 다음에 \"id\" · 색을 씁니다 (예: oje.setPolyPanel([0, 0], [2, 0], [1, 2], \"tri\", \"#ffffff\");)");
     if (IS(M_DIS, "setObjPlg") && c->args.n == 5) { np = 5; params[0] = params[1] = params[2] = TY_MAT12; params[3] = TY_STRING; params[4] = TY_COLOR; }
     if (IS(M_DIS, "setObjPlg") && c->args.n != 5 && c->args.n != 6) E(c, "setObjPlg 는 꼭짓점 3개 또는 4개 다음에 \"id\" · 색을 씁니다 (예: dis.setObjPlg([0, 0], [100, 0], [50, 80], \"tri\", \"#ffffff\");)");
     if (IS(M_JAW, "label") && c->args.n == 1) {

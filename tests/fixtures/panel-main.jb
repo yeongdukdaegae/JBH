@@ -1,0 +1,17 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+// oje.setPanel · setPolyPanel (3D 공간에 선 얇은 판 · 앞 +Z · 양면 · 부분 1 앞 · 2 뒤) 시험 — CI · 로컬 같은 줄
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.orbitCamera(20, 15, 9);
+    oje.setPanel([-3, 0], [-1, 2], "p", "#ffffff");
+    oje.setPolyPanel([0, 0], [2, 0], [1, 2], "tri", "#ff5d8f");
+    oje.setPolyPanel([2.5, 0], [4, 0.5], [3.8, 2], [2.6, 1.6], "quad", "#4de2b4");
+    obj.quad.Zpos = -1;
+    oje.setPolyPanel([2.5, 0], [4, 0.5], [3.8, 2], [2.6, 1.6], "quad", "#4de2b4");
+    print("panel p=" + obj.p.Xpos + "," + obj.p.Ypos + " size=" + obj.p.Xscale + "x" + obj.p.Yscale + " tri=" + obj.tri.Xscale + "x" + obj.tri.Yscale + " quad z=" + obj.quad.Zpos);
+    obj.p_2.Color = "#ffd166";
+    print("panel faces front=" + obj.p_1.Color + " back=" + obj.p_2.Color);
+}

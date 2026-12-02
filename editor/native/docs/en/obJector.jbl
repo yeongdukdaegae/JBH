@@ -22,6 +22,8 @@
 //                                · textures: mag.setObjTexture("id_1", "image", [0, 0], [64, 64]); — sides: image top is up · top face: toward z- · bottom face: toward z+
 //   oje.setSphere([x, y, z], [diameter x, y, z], "id", color);   a sphere (one face "id_1" · textures wrap by latitude/longitude)
 //   oje.setPlane([x, y, z], [width, 0, depth], "id", color);     a floor plate (faces up · face "id_1")
+//   oje.setPanel([x, y], [x, y], "id", color);           a standing panel (on XY · the two points = opposite corners · front = +Z · two-sided — face "id_1" front · "id_2" back) · Z is 0 (move with obj.id.Zpos)
+//   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", color);   a standing panel with 3 or 4 corners (same form as dis.setObjPlg · on XY · two-sided)
 //   oje.setMesh([x, y, z], [size x, y, z], "id", vertices, faces, color);
 //                                your own shape — vertices = [[x, y, z], …] · faces = [[three or four numbers], …] (counterclockwise seen from outside · numbers from 1)
 //                                · one "id_k" per face · e.g. an octahedron

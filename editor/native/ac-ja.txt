@@ -192,6 +192,8 @@ DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 横向き (幅 ≥ 高さ
 obJector	setCube	func	([x, y, z], [w, h, d], "id", color)	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 箱 (面 id_1 ~ 6 · 1 = 上 · 2 = x+ · 側面は反時計回り · 6 = 下)
 obJector	setSphere	func	([x, y, z], [diameter], "id", color)	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 球 (面 id_1)
 obJector	setPlane	func	([x, y, z], [w, 0, d], "id", color)	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · 床板 (上向き · 面 id_1)
+obJector	setPanel	func	([x, y], [x, y], "id", color)	setPanel([0, 0], [2, 2], "$0", "#ffffff");	obJector · 立てた板 (XY · 対角 2 点 · 両面 id_1 表 · id_2 裏)
+obJector	setPolyPanel	func	([x, y], [x, y], [x, y], "id", color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 頂点 3 · 4 個の立てた板 (dis.setObjPlg と同じ)
 obJector	setMesh	func	([x, y, z], [size], "id", vertices, faces, color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · compound で作る形 (面ごとに id_k)
 obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · .obj モデル (材質ごとに面 id_k)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · モデルの位置
