@@ -885,6 +885,23 @@ static void triEmit(CV a, CV b, CV c, SDL_Color col, SDL_Texture *t, const doubl
         if (pi != qi) out[n++] = cvLerp(p, q, (NEAR3 - p->c[2]) / (q->c[2] - p->c[2]));
     }
     if (n < 3) return;
+    /* 화면 (시야) 의 네 면으로도 자름 — 화면 밖으로 크게 뻗은 바닥 조각을 화면 밖까지 잘게 나누지 않게 (바라보는 방향에 따라 삼각형 수가 크게 달라지던 것) · 여유 2% */
+    { CV buf[2][12]; int m = n; for (int i = 0; i < n; i++) buf[0][i] = out[i]; int cur = 0;
+      double hw = C3W / 2 * 1.02, hh = C3H / 2 * 1.02;
+      for (int k = 0; k < 4 && m >= 3; k++) {
+          CV *src = buf[cur], *dst = buf[cur ^ 1]; int dn = 0;
+          for (int i = 0; i < m && dn < 11; i++) {
+              const CV *p = &src[i], *q = &src[(i + 1) % m];
+              double dp = k == 0 ? p->c[0] * C3f + p->c[2] * hw : k == 1 ? -p->c[0] * C3f + p->c[2] * hw : k == 2 ? p->c[1] * C3f + p->c[2] * hh : -p->c[1] * C3f + p->c[2] * hh;
+              double dq = k == 0 ? q->c[0] * C3f + q->c[2] * hw : k == 1 ? -q->c[0] * C3f + q->c[2] * hw : k == 2 ? q->c[1] * C3f + q->c[2] * hh : -q->c[1] * C3f + q->c[2] * hh;
+              if (dp >= 0) dst[dn++] = *p;
+              if ((dp >= 0) != (dq >= 0) && dn < 12) dst[dn++] = cvLerp(p, q, dp / (dp - dq));
+          }
+          m = dn; cur ^= 1;
+      }
+      if (m < 3) return;
+      for (int k = 1; k + 1 < m; k++) triSub(&buf[cur][0], &buf[cur][k], &buf[cur][k + 1], col, t, uvm, 0);
+      return; }
     for (int k = 1; k + 1 < n; k++) triSub(&out[0], &out[k], &out[k + 1], col, t, uvm, 0);
 }
 /* 면 오브젝트의 텍스쳐 (돌린 텍스쳐 포함) · uvm = [sx, sy, rw, rh, 좌우반전, 위아래반전, 그림 폭, 그림 높이] */
@@ -1025,6 +1042,7 @@ static void render3d(DrawList *dl) {
             T->lay = 2 * n;
         }
     } else for (int i = 0; i < nT3B; i++) T3B[i].lay = 0;
+    if (getenv("JDH_3D_STATS")) fprintf(stderr, "3D %d\n", nT3B);
     qsort(T3B, nT3B, sizeof(Tri3), triCmp);
     static SDL_Vertex *VB; static int *IB; static int capVB;
     if (capVB < nT3B * 3) { capVB = nT3B * 3 + 256; VB = jb_realloc(VB, sizeof(SDL_Vertex) * capVB); IB = jb_realloc(IB, sizeof(int) * capVB); for (int i = 0; i < capVB; i++) IB[i] = i; }
