@@ -1,0 +1,45 @@
+// YunMint — obJector の 3D カメラ (読み取り専用リファレンス · 0.9.2)
+// obJector では SeongBin の代わりに使います (SeongBin は DisPlayer 専用 — obJector と一緒に使うとチェックエラー)。同じファイルに Use obJector が必要です。
+// コマンド名は SeongBin と同じで、3D 用が少し増えます。座標は obJector と同じく Y が上。
+//
+// ── 使い方 ─────────────────────────────
+//   Use obJector call oje;
+//   Use YunMint call yun;
+//
+// ── コマンド ───────────────────────────
+//   yun.setUpCam();                     カメラ機能を有効化 — 今のカメラ (oje.setCamera · orbitCamera で置いたもの) が既定カメラ default になる
+//   yun.setCam("名前");                 カメラを作る — 今のメインカメラと同じ位置 · 向き · 視野角 (倍率 1)
+//   yun.setMainCamas("名前");           画面に映るメインカメラを変える ("default" = 最初のカメラ)
+//                                       · oje.setCamera · orbitCamera · orbitDrag は常にメインカメラを動かす · 光 · 環境光 · ドラッグはカメラを変えてもそのまま
+//   yun.cam.名前.setZoom(倍率);         倍率 (1 = そのまま · 2 = 2 倍近く · 0 より大きい)
+//   yun.cam.名前.moveCamto([x, y, z]) for ms;
+//                                       ms かけてカメラ (目) を [x, y, z] へ — 向きはそのまま · 待たない · for がなければすぐ · 追従は解除
+//   yun.cam.名前.rotateCam([x, y, z]) for ms;
+//                                       その場でさらに回す (度 · 一人称) — x + = 上を見る · y + = 左へ向く · z + = 左へ傾く (上下は ±89.9 まで)
+//                                       · 回転中にまた呼ぶとその目標からさらに
+//   yun.cam.名前.lookAt("モデル id");   そのモデル (または [x, y, z]) を見る — 目はそのまま · 追従は解除
+//   yun.cam.名前.follow("モデル id");   そのモデルを追う — 毎フレーム中央に置き同じ距離 · 同じ向き (面 id ならそのモデル · UI は不可)
+//   yun.cam.名前.followOut();           追従をやめる
+//   yun.cam.名前.setFov(度);            視野角 (5 ~ 170 · 最初は 50)
+//   yun.cam.名前.orbit(左右, 上下, 距離);
+//                                       見ている点を中心に周りを回る (oje.orbitCamera と同じ意味 · そのカメラに)
+//
+// ── 例 ─────────────────────────────────
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       oje.setCube([0, 0, 0], [2, 2, 2], "box", "#e08040");
+//       yun.setUpCam();
+//       yun.setCam("side");
+//       yun.cam.side.orbit(90, 20, 8);
+//       yun.cam.side.follow("box");
+//       yun.setMainCamas("side");
+//       loop{
+//           if [jaw.isKeyInput("left")]{ yun.cam.side.rotateCam([0, 2, 0]); }
+//           if [jaw.isKeyInput("up")]{ oje.moveModel("box", [0, 0, -6], 2000); }
+//           oje.waitF(1);
+//       }
+//   }
+//
+// · カメラはオブジェクトではありません (SeongBin と違う · cam.名前.Xpos のような値はない)。
+// · C 変換: obJector と一緒に使えない。

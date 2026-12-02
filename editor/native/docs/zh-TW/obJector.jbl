@@ -3,7 +3,7 @@
 //   · 不能與 DisPlayer 同時使用 (兄弟會打架 — 整個程式只能用其中一個) · 也不能用 colliders
 //   · 2D 只能作為 UI: 用 oje.setText · setObject · setObjCyl · setObjPlg 建立的 2D 物件固定在螢幕上 (畫在 3D 之上)
 //   · 與 DisPlayer 同名的指令照常使用 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
-//   · 下級函式庫: Canvas (點擊 3D · 按鈕) · Magellan (面紋理 · 給 .obj 命名) · SeongBin (3D 相機跟隨 · 縮放) · soundMaster (3D 位置聲音)
+//   · 下級函式庫: Canvas (點擊 3D · 按鈕) · Magellan (面紋理 · 給 .obj 命名) · YunMint (3D 相機 · 代替 SeongBin) · soundMaster (3D 位置聲音)
 //   · EXE · HTML · APK · 網頁版 (Lite) 皆可
 //
 // ── 座標 ───────────────────────────────
@@ -41,7 +41,7 @@
 //   oje.setModelScale("id", [x, y, z]);         尺寸
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     位置 (讀 · 寫) · obj.id.Xscale · Yscale · Zscale 尺寸 · obj.id.Color
 //   · 標籤 · removeObj · cloneObj (連同各面) · disableObj · BelongObj (歸屬程式碼) · 方法都與 2D 物件相同 · 不能單獨刪除或複製某個面
-//   · dis.rotateObj 用於 2D — 3D 模型用 rotateModel
+//   oje.rotateObj("id", [x, y, z], ms);         3D 模型 (面則為其模型) 與 rotateModel 相同 — 按 x · y · z 軸 · UI (2D) 與 dis 一樣只取一個角度
 //
 // ── 相機 · 光 ──────────────────────────
 //   oje.orbitCamera(方位角, 高度角, 距離);      圍繞注視點 (預設 [0, 0, 0]) 的相機 — 方位角 = 從上方看的轉角 · 高度角 = 俯視角 (-89 ~ 89)
@@ -50,7 +50,7 @@
 //   oje.setFov(度);                             垂直視野角 (預設 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 光照來的方向 (預設 [-0.4, 1, 0.6] = 左上前方)
 //   oje.setAmbient(0.35);                       環境光 (0 ~ 1) — 背光面的亮度
-//   SeongBin: seo.cam.名稱.follow("模型 id") = 3D 相機把該模型放在中央跟隨 · setZoom(2) = 拉近兩倍
+//   YunMint: yun.cam.名稱.follow("模型 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (見 YunMint 說明書) — SeongBin 不能與 obJector 一起用
 //
 // ── 點擊 ───────────────────────────────
 //   can.obj.id.isMouseTouched · can.setasButton("id") · IsButtonClicked … — 模型 id 與面 id ("box_2") 都可以 · 以最前面可見的面判定

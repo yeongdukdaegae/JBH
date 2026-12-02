@@ -627,7 +627,7 @@ const DIS_FUNCS={waitF:{params:['int']},setDisplay:{params:[]},setDisplayColor:{
 const TWEEN_SET=new Set(['setObjPos','setObjScale','setObjAlpha','setObjColor','setObjOverlay']);
 // id 란에 "<태그>" 를 쓸 수 있는 명령: 명령 → id 가 몇 번째 값인지
 const TAG_ARG={setTextNudge:0,setObjNudge:0,setObject:1,setText:2,setObjScale:0,setObjPos:0,moveObj:0,nudgeObj:0,removeObj:0,escParent:0,splitParent:0,
-  setObjLayer:0,ascendObjLayer:0,tagObj:0,getVar:0,setObjCyl:1,setObjAlpha:0,setObjColor:0,setObjOverlay:0,setGlow:0,rotateObj:0,setObjTexture:0,wearTexture:0,applyAnime:0,runAnime:0,breakAnime:0,setTxtContent:0,disableObj:0,enableObj:0,setExistableScene:1,setasButton:0,setUi:0,bindInput:0,setLink:0,setVelocity:0,setVelocityX:0,setVelocityY:0,setAnchor:0,setCollider:2,setColider:2,setTrigger:2};
+  setObjLayer:0,ascendObjLayer:0,tagObj:0,getVar:0,setObjCyl:1,setObjAlpha:0,setObjColor:0,setObjOverlay:0,setGlow:0,rotateObj:0,setObjTexture:0,wearTexture:0,rotateTexture:0,applyAnime:0,runAnime:0,breakAnime:0,setTxtContent:0,disableObj:0,enableObj:0,setExistableScene:1,setasButton:0,setUi:0,bindInput:0,setLink:0,setVelocity:0,setVelocityX:0,setVelocityY:0,setAnchor:0,setCollider:2,setColider:2,setTrigger:2};
 const hget=(o,k)=>Object.hasOwn(o,k)?o[k]:undefined;   // 이름표 객체 조회 — 'constructor' 같은 이름이 기본 속성으로 잡히지 않게
 const isTagId=v=>typeof v==='string'&&v.length>2&&v[0]==='<'&&v[v.length-1]==='>';
 // Canvas — DisPlayer 의 하위 내장 라이브러리 (입력)
@@ -645,7 +645,7 @@ const NOSCENE='장면 기능이 꺼져 있습니다 — 먼저 can.setUpScene();
 const MAG_ID='Magellan';
 const MAG_FUNCS={importFile:{params:['string']},importFolder:{params:['string']},setObjTexture:{params:['string','string','mat12','mat12']},
   setasTexture:{params:['string','mat12','mat12']},wearTexture:{params:['string','string']},setasAnime:{params:['list','int','string']},
-  'obj.applyAnime':{params:['string','string']},'obj.runAnime':{params:['string','string','float']},'obj.breakAnime':{params:['string']}};   // mag.obj.id.runAnime(…)
+  'obj.applyAnime':{params:['string','string']},'obj.runAnime':{params:['string','string','float']},'obj.breakAnime':{params:['string']},rotateTexture:{params:['string','float']}};   // mag.obj.id.runAnime(…)
 const IMG_RE=/\.(png|jpe?g|gif|webp|bmp)$/i;
 const AUD_RE=/\.(wav|mp3|ogg|m4a)$/i;   // 소리 파일 (soundMaster)
 // dis.setTextNudge 기준점: "center" · "left" · "right" · "top" · "bottom" · "top left" (= "topleft" · "left-top" …)
@@ -681,6 +681,11 @@ const STORE_ID='Store';   // 저장 (Use Store call db;) — 실행은 target.mo
 const ZER_ID='Zerver';   // 네트워크 · 서버 · 웹 API (Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (target.mod 'jawbreaker')
 const CAM_FUNCS={setUpCam:{params:[]},setCam:{params:['string']},setMainCamas:{params:['string']},
   'cam.setZoom':{params:['string','float']},'cam.moveCamto':{params:['string','mat12']},'cam.follow':{params:['string','string']},'cam.followOut':{params:['string']}};
+// YunMint — obJector 의 3D 카메라 (0.9.2 · SeongBin 대신 · 같은 이름 + rotateCam · lookAt · setFov · orbit) — 실행기 check.c 의 YUN_FUNCS 와 같음
+const YUN_ID='YunMint';
+const YUN_FUNCS={setUpCam:{params:[]},setCam:{params:['string']},setMainCamas:{params:['string']},
+  'cam.setZoom':{params:['string','float']},'cam.moveCamto':{params:['string','mat13']},'cam.follow':{params:['string','string']},'cam.followOut':{params:['string']},
+  'cam.rotateCam':{params:['string','mat13']},'cam.lookAt':{params:['string','any']},'cam.setFov':{params:['string','float']},'cam.orbit':{params:['string','float','float','float']}};
 const COL_FUNCS={setVelocity:{params:['string','mat12']},setVelocityX:{params:['string','float']},setVelocityY:{params:['string','float']},setAnchor:{params:['string','bit']},
   setCollider:{params:['mat12','mat12','string','float','bit']},setColider:{params:['mat12','mat12','string','float','bit']},   // setColider = 같은 명령
   setColliderVisible:{params:['bit']},setGravity:{params:['float']},setTrigger:{params:['mat12','mat12','string','bit']},
@@ -1586,7 +1591,7 @@ function check(mod,prog){
     if(c.lib===null)return isLib?resolveFunc(prog,mod.name,c.name):taskFunc(mod,c.name);
     const al=hget(mod.uses,c.lib);
     /*DEV-START*/if(al&&al.startsWith('@ext:'))return null;/*DEV-END*/
-    if(!al||al==='jawbreaker'||al===ZER_ID||al===STORE_ID||al===DIS_ID||al===OJE_ID||al===COL_ID||al===CAN_ID||al===MAG_ID||al===SND_ID||al===CAM_ID)return null;
+    if(!al||al==='jawbreaker'||al===ZER_ID||al===STORE_ID||al===DIS_ID||al===OJE_ID||al===COL_ID||al===CAN_ID||al===MAG_ID||al===SND_ID||al===CAM_ID||al===YUN_ID)return null;
     return resolveFunc(prog,al,c.name);
   }
   function fnArgs(c,def,sc){
@@ -1913,7 +1918,7 @@ function check(mod,prog){
       params=sp.params;target={mod:DIS_ID,name:c.name};
     };
     const ojeFn=()=>{   // obJector: 3D 명령 + DisPlayer 와 같은 이름의 명령 (만든 2D 는 UI) — 실행은 DisPlayer 와 같은 길 (c.oje)
-      const sp=hget(OJE_FUNCS,c.name)||(c.name!=='setTilemap'?hget(DIS_FUNCS,c.name):null);
+      const sp=hget(OJE_FUNCS,c.name)||(c.name==='rotateObj'?{params:['string','any','int']}:null)||(c.name!=='setTilemap'?hget(DIS_FUNCS,c.name):null);   // rotateObj: 3D 모델은 [x, y, z] · UI 는 각도 (실행 때 가름)
       if(!sp)throw E(`obJector 에 '${c.name}' 명령어가 없습니다 (3D: ${Object.keys(OJE_FUNCS).join(', ')} · 그 밖에 DisPlayer 와 같은 명령)`,c);
       params=sp.params;target={mod:DIS_ID,name:c.name};c.oje=true;
     };
@@ -1985,6 +1990,13 @@ function check(mod,prog){
         if(!sp)throw E(!c.sub&&hget(CAM_FUNCS,'cam.'+c.name)?`${c.name} 은(는) 카메라마다 씁니다 — ${c.lib}.cam.카메라id.${c.name}(…);`
           :`SeongBin 에 '${c.sub?c.sub+'.id.':''}${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(CAM_FUNCS).map(n=>c.lib+'.'+(n.startsWith('cam.')?'cam.id.'+n.slice(4):n)).join(', ')})`,c);
         params=sp.params;target={mod:CAM_ID,name:c.name};
+      }
+      else if(al===YUN_ID){
+        if(!Object.values(mod.uses).includes(OJE_ID))throw E(`YunMint 는 obJector 의 3D 카메라라 이 파일에 'Use obJector call 별칭;' 도 필요합니다`,c);
+        const key=c.sub==='cam'?'cam.'+c.name:c.name,sp=hget(YUN_FUNCS,key);
+        if(!sp)throw E(!c.sub&&hget(YUN_FUNCS,'cam.'+c.name)?`${c.name} 은(는) 카메라마다 씁니다 — ${c.lib}.cam.카메라id.${c.name}(…);`
+          :`YunMint 에 '${c.sub?c.sub+'.id.':''}${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(YUN_FUNCS).map(n=>c.lib+'.'+(n.startsWith('cam.')?'cam.id.'+n.slice(4):n)).join(', ')})`,c);
+        params=sp.params;target={mod:YUN_ID,name:c.name};
       }
       else if(al===MAG_ID){
         if(!usesDisp(mod))throw E(`Magellan 은 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다`,c);
@@ -2102,7 +2114,7 @@ function check(mod,prog){
     }
     else if(c.toExpr!==undefined&&!isMove)throw E(`'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다`,c);
     if(c.forExpr&&!isMove){
-      if(!(target.mod===DIS_ID&&TWEEN_SET.has(c.name))&&!(target.mod===CAM_ID&&c.name==='moveCamto'))throw E(`'for' 는 moveObj · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha("id", 0) for 500;)`,c.forExpr);
+      if(!(target.mod===DIS_ID&&TWEEN_SET.has(c.name))&&!(target.mod===CAM_ID&&c.name==='moveCamto')&&!(target.mod===YUN_ID&&(c.name==='moveCamto'||c.name==='rotateCam')))throw E(`'for' 는 moveObj · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha("id", 0) for 500;)`,c.forExpr);
       const ft=ex(c.forExpr,sc);
       if(ft==='any')c.forExpr.chk='int';
       else if(ft!=='int'&&ft!=='bit')throw E(`for 다음은 걸리는 시간 ms(int)입니다 (받은 형식: ${tyTxt(ft,c.forExpr)})`,c.forExpr);
@@ -2441,6 +2453,7 @@ function buildProgram(files,mainPath){
       if(s.lib===MAG_ID){mod.uses[s.alias]=MAG_ID;continue;}
       if(s.lib===SND_ID){mod.uses[s.alias]=SND_ID;continue;}
       if(s.lib===CAM_ID){mod.uses[s.alias]=CAM_ID;continue;}
+      if(s.lib===YUN_ID){mod.uses[s.alias]=YUN_ID;continue;}
       /*DEV-START*/if(exts.has(s.lib)&&!reg.has(s.lib)){mod.uses[s.alias]='@ext:'+s.lib;usedExt.set(s.lib,exts.get(s.lib));continue;}/*DEV-END*/
       loadLib(s.lib,mod.file,s.line);
       mod.uses[s.alias]=s.lib;
@@ -2613,6 +2626,7 @@ function buildProgram(files,mainPath){
   {   // DisPlayer 와 obJector 는 형제라 같이 쓸 수 없음 (프로그램 전체) · obJector 면 colliders 도 안 됨 — 실행기 check.c 와 같은 문구
     const all=[...libs,...tasks.values()],has=(m,l)=>Object.values(m.uses).includes(l),d=all.find(m=>has(m,DIS_ID)),o=all.find(m=>has(m,OJE_ID));
     if(d&&o)throw new JBError(`DisPlayer 와 obJector 는 같이 쓸 수 없습니다 (형제가 싸웁니다) — '${d.file}' 은(는) DisPlayer · '${o.file}' 은(는) obJector 를 씁니다. obJector 에서는 2D 를 UI 로만 씁니다 (oje.setText · setObject 등은 UI 로 만들어짐)`,1,o.file);
+    if(o){const sm=all.find(m=>has(m,CAM_ID));if(sm)throw new JBError("SeongBin 은 DisPlayer 전용입니다 — obJector (3D) 에서는 3D 카메라 YunMint 를 씁니다 ('Use YunMint call yun;')",1,sm.file);}
     if(o){const cm=all.find(m=>has(m,COL_ID));if(cm)throw new JBError('colliders 는 DisPlayer 전용입니다 — obJector (3D) 와는 쓸 수 없습니다',1,cm.file);}
     prog.oje=!!o;
   }
@@ -3145,9 +3159,10 @@ async function execProgram(prog,io,ctl){
   // ---- obJector (3D · 0.9.2) — 실행기 gfx.c (ojeCall) · oje.c (모델) 와 같은 뜻 · 그리기는 화면 쪽 paint 의 render3d
   //   모델 = kind 'm3d' (pos.d[0..1] + m3.z · scale.d[0..1] + m3.sz · m3.rot 도 · Z → X → Y) · 면 = kind 'f3d' 오브젝트 "id_k" (색 · 투명도 · 텍스쳐)
   const ojeOn=!!(prog&&prog.oje),ojeGen=++OJE_GEN;
-  const CAM3={eye:[0,2,6],at:[0,0,0],fov:50,light:[-0.4,1,0.6],amb:0.35,orbit:true,drag:false,yaw:30,pitch:20,dist:6.5,zoom:1};
-  const camOrbit=()=>{const y=CAM3.yaw*D2R,p=CAM3.pitch*D2R,a=CAM3.at;CAM3.eye=[a[0]+CAM3.dist*Math.cos(p)*Math.sin(y),a[1]+CAM3.dist*Math.sin(p),a[2]+CAM3.dist*Math.cos(p)*Math.cos(y)];};
-  const camFromEye=()=>{const dx=CAM3.eye[0]-CAM3.at[0],dy=CAM3.eye[1]-CAM3.at[1],dz=CAM3.eye[2]-CAM3.at[2],d=Math.max(1e-9,Math.hypot(dx,dy,dz));CAM3.dist=d;CAM3.pitch=Math.asin(Math.max(-1,Math.min(1,dy/d)))*R2D;CAM3.yaw=Math.atan2(dx,dz)*R2D;};
+  let CAM3={eye:[0,2,6],at:[0,0,0],fov:50,light:[-0.4,1,0.6],amb:0.35,orbit:true,drag:false,yaw:30,pitch:20,dist:6.5,zoom:1,roll:0};
+  const camOrbitK=K=>{const y=K.yaw*D2R,p=K.pitch*D2R,a=K.at;K.eye=[a[0]+K.dist*Math.cos(p)*Math.sin(y),a[1]+K.dist*Math.sin(p),a[2]+K.dist*Math.cos(p)*Math.cos(y)];};
+  const camFromEyeK=K=>{const dx=K.eye[0]-K.at[0],dy=K.eye[1]-K.at[1],dz=K.eye[2]-K.at[2],d=Math.max(1e-9,Math.hypot(dx,dy,dz));K.dist=d;K.pitch=Math.asin(Math.max(-1,Math.min(1,dy/d)))*R2D;K.yaw=Math.atan2(dx,dz)*R2D;};
+  const camOrbit=()=>camOrbitK(CAM3),camFromEye=()=>camFromEyeK(CAM3);
   const m3Cache=new Map();
   const mbNew=name=>({name,v:[],p:[]});
   const mbPart=(m,color)=>{m.p.push({t:[],uv:[],color:color||'',tex:null});return m.p.length-1;};
@@ -3252,16 +3267,61 @@ async function execProgram(prog,io,ctl){
       else dragHeld=false;
       more=true;
     }
-    if(camOn){   // SeongBin 의 메인 카메라: follow = 3D 카메라가 그 모델을 가운데에 · setZoom = 거리를 그만큼 줄임
-      let co=objects.get(camMain.get(sceneKey()));if(!co||!live(co))co=objects.get('cam.default');
-      if(co){const z=co.zoom>0?co.zoom:1;if(z!==CAM3.zoom){CAM3.zoom=z;redraw();}
-        let tg=co.follow?objects.get(co.follow):null;if(tg&&tg.kind==='f3d')tg=objects.get(tg.m3.owner);
-        if(tg&&tg.kind==='m3d'){const at=[tg.pos.d[0],tg.pos.d[1],tg.m3.z];if(at.some((v,i)=>v!==CAM3.at[i])){for(let i=0;i<3;i++){CAM3.eye[i]+=at[i]-CAM3.at[i];CAM3.at[i]=at[i];}redraw();}}}
-      more=true;
-    }
+    if(yunOn&&yunStep(now))more=true;
     if(more&&!ojeStop)ojeRq=raf0(ojeStep);
   }
   let ojeStop=false;
+  // YunMint — 3D 카메라 (메인 카메라 = CAM3 그 자체 · oje.setCamera · orbitCamera · orbitDrag 도 메인에 · 다른 카메라는 사본 · 빛 · 끌기는 카메라와 따로) — 실행기 gfx.c 의 yunCall 과 같음
+  let yunOn=false,yunMain=-1;const YUN=[];
+  const ycam=i=>i===yunMain?CAM3:YUN[i].c;
+  const camClone=K=>({...K,eye:K.eye.slice(),at:K.at.slice(),light:K.light.slice()});
+  const lookAngles=K=>{const f=[K.at[0]-K.eye[0],K.at[1]-K.eye[1],K.at[2]-K.eye[2]],L=Math.max(1e-9,Math.hypot(...f));return[Math.asin(Math.max(-1,Math.min(1,f[1]/L)))*R2D,Math.atan2(f[0],f[2])*R2D,K.roll||0];};
+  const lookSet=(K,a)=>{const f=[K.at[0]-K.eye[0],K.at[1]-K.eye[1],K.at[2]-K.eye[2]],L=Math.hypot(...f)||1,p=Math.max(-89.9,Math.min(89.9,a[0]))*D2R,y=a[1]*D2R;
+    K.at=[K.eye[0]+L*Math.cos(p)*Math.sin(y),K.eye[1]+L*Math.sin(p),K.eye[2]+L*Math.cos(p)*Math.cos(y)];K.roll=a[2];camFromEyeK(K);};
+  const yunMoveTo=(K,e)=>{for(let q=0;q<3;q++){K.at[q]+=e[q]-K.eye[q];K.eye[q]=e[q];}};
+  function yunStep(now){   // 돌거나 움직이거나 따라가는 카메라가 있으면 true
+    let more=false;
+    YUN.forEach((y,i)=>{const K=ycam(i);let ch=false;
+      if(y.mv){const t=Math.min(1,(now-y.mv.s)/y.mv.ms);yunMoveTo(K,y.mv.f.map((v,q)=>v+(y.mv.t[q]-v)*t));camFromEyeK(K);ch=true;if(t>=1)y.mv=null;else more=true;}
+      if(y.rv){const t=Math.min(1,(now-y.rv.s)/y.rv.ms);lookSet(K,y.rv.f.map((v,q)=>v+(y.rv.t[q]-v)*t));ch=true;if(t>=1)y.rv=null;else more=true;}
+      if(y.follow){more=true;let tg=objects.get(y.follow);if(tg&&tg.kind==='f3d')tg=objects.get(tg.m3.owner);
+        if(tg&&tg.kind==='m3d'){const at=[tg.pos.d[0],tg.pos.d[1],tg.m3.z];if(at.some((v,q)=>v!==K.at[q])){for(let q=0;q<3;q++){K.eye[q]+=at[q]-K.at[q];K.at[q]=at[q];}ch=true;}}}
+      if(ch&&i===yunMain)redraw();});
+    return more;
+  }
+  function yunCall(c,env,n){
+    const A=c.args;
+    if(n==='setUpCam'){if(!yunOn){yunOn=true;YUN.length=0;YUN.push({name:'default',c:camClone(CAM3)});yunMain=0;io.sys&&io.sys('YunMint: 3D 카메라 기능 활성화 (cam.default)');}return;}
+    if(!yunOn)throw rt(`카메라 기능이 꺼져 있습니다 — 먼저 ${c.lib}.setUpCam(); 을 실행하십시오`,c);
+    const nm=String(ev(A[0],env));
+    if(!nm||/[<>.]/.test(nm))throw rt(`카메라 이름이 올바르지 않습니다 (비어 있거나 < > . 이 들어감): "${nm}"`,A[0]);
+    const i=YUN.findIndex(y=>y.name===nm);
+    if(n==='setCam'){if(i>=0)throw rt(`카메라 '${nm}' 이(가) 이미 있습니다`,A[0]);const k=camClone(CAM3);k.zoom=1;YUN.push({name:nm,c:k});return;}
+    if(i<0)throw rt(`카메라 '${nm}' 이(가) 없습니다 (${c.lib}.setCam("${nm}"); 으로 먼저 만드십시오)`,A[0]);
+    const y=YUN[i],K=ycam(i),rd=()=>{if(i===yunMain)redraw();};
+    if(n==='setMainCamas'){
+      if(i!==yunMain){const g=CAM3;YUN[yunMain].c=CAM3;const nc=y.c;nc.light=g.light.slice();nc.amb=g.amb;nc.drag=g.drag;CAM3=nc;yunMain=i;redraw();}   // 빛 · 끌기는 카메라와 따로
+      return;
+    }
+    if(n==='setZoom'){const z=+ev(A[1],env);if(!(z>0))throw rt(`배율은 0 보다 커야 합니다 (받은 값: ${fmtAny(z)})`,A[1]);K.zoom=z;rd();return;}
+    const msOf=what=>{const ms=c.forExpr?+ev(c.forExpr,env):0;if(!(ms>=0))throw rt(`${what} 시간은 0 이상이어야 합니다 (받은 값: ${fmtAny(ms)})`,c.forExpr);return ms;};
+    if(n==='moveCamto'){const to=mat3(ev(A[1],env),A[1]),ms=msOf('이동');y.follow=null;
+      if(!ms){y.mv=null;yunMoveTo(K,to);camFromEyeK(K);rd();return;}
+      y.mv={f:K.eye.slice(),t:to,s:performance.now(),ms};ojeKick();return;}
+    if(n==='rotateCam'){const d=mat3(ev(A[1],env),A[1]),ms=msOf('돌리는');const a=y.rv?y.rv.t.slice():lookAngles(K),to=[Math.max(-89.9,Math.min(89.9,a[0]+d[0])),a[1]+d[1],a[2]+d[2]];   // 도는 중이면 그 목표에서 더
+      if(!ms){y.rv=null;lookSet(K,to);rd();return;}
+      y.rv={f:lookAngles(K),t:to,s:performance.now(),ms};ojeKick();return;}
+    if(n==='follow'){const g=objOf(String(ev(A[1],env)),A[1]);if(g.kind!=='m3d'&&g.kind!=='f3d')throw rt(`YunMint 카메라는 3D 모델만 따라갑니다 ('${g.id}' 은(는) UI)`,A[1]);y.follow=g.id;ojeKick();return;}
+    if(n==='followOut'){y.follow=null;return;}
+    if(n==='lookAt'){const v=ev(A[1],env);let t;
+      if(typeof v==='string'){let g=objOf(v,A[1]);if(g.kind==='f3d')g=objOf(g.m3.owner,A[1]);if(g.kind!=='m3d')throw rt(`'${g.id}' 은(는) 3D 모델이 아닙니다`,A[1]);t=[g.pos.d[0],g.pos.d[1],g.m3.z];}
+      else if(v&&v.r===1&&v.c===3)t=v.d.slice();
+      else throw rt(`lookAt 에는 모델 id (문자열) 나 [x, y, z] 를 넣습니다 (받은 값: ${fmtAny(v)})`,A[1]);
+      y.follow=null;y.rv=null;K.at=t;camFromEyeK(K);rd();return;}
+    if(n==='setFov'){const f=+ev(A[1],env);if(!(f>=5&&f<=170))throw rt('시야각은 5 ~ 170 도입니다',A[1]);K.fov=f;rd();return;}
+    if(n==='orbit'){const yw=+ev(A[1],env),p=+ev(A[2],env),d=+ev(A[3],env);if(!(d>0))throw rt('거리는 0 보다 커야 합니다',A[3]);
+      y.mv=y.rv=null;K.yaw=yw;K.pitch=Math.max(-89,Math.min(89,p));K.dist=d;K.orbit=true;camOrbitK(K);rd();return;}
+  }
   const ojeKick=()=>{if(!ojeRq&&!ojeStop)ojeRq=raf0(ojeStep);};
   const OJE_NO={};
   function ojeCall(c,env,n){
@@ -3292,9 +3352,13 @@ async function execProgram(prog,io,ctl){
     if(n==='setModelPos'){const o=modelOf(c,env);t3Add(o,0,mat3(ev(A[1],env),A[1]),0);return;}
     if(n==='moveModel'){const o=modelOf(c,env),p=mat3(ev(A[1],env),A[1]),ms=+ev(A[2],env);if(ms<0)throw rt('시간은 0 이상입니다',A[2]);t3Add(o,0,p,ms);return;}
     if(n==='setRotation'){const o=modelOf(c,env);t3Add(o,1,mat3(ev(A[1],env),A[1]),0);return;}
-    if(n==='rotateModel'){const o=modelOf(c,env),r=mat3(ev(A[1],env),A[1]),ms=+ev(A[2],env);if(ms<0)throw rt('시간은 0 이상입니다',A[2]);const t=t3.get(o.id+'|1'),base=t?t.to:o.m3.rot;t3Add(o,1,base.map((v,i)=>v+r[i]),ms);return;}
+    if(n==='rotateModel'||n==='rotateObj'){
+      let o;
+      if(n==='rotateObj'){o=objOf(idArg(c,0,env),c);if(o.kind==='f3d')o=objOf(o.m3.owner,c);if(o.kind!=='m3d')return OJE_NO;}   // 3D 모델 (면이면 그 모델) = [x, y, z] · UI (2D) 는 DisPlayer 와 같이 각도
+      else o=modelOf(c,env);
+      const r=mat3(ev(A[1],env),A[1]),ms=+ev(A[2],env);if(ms<0)throw rt('시간은 0 이상입니다',A[2]);const t=t3.get(o.id+'|1'),base=t?t.to:o.m3.rot;t3Add(o,1,base.map((v,i)=>v+r[i]),ms);return;
+    }
     if(n==='setModelScale'){const o=modelOf(c,env),sc=mat3(ev(A[1],env),A[1]);o.scale.d[0]=sc[0];o.scale.d[1]=sc[1];o.m3.sz=sc[2];redraw();return;}
-    if(n==='rotateObj'){const o=objOf(idArg(c,0,env),c);if(o.kind==='m3d'||o.kind==='f3d')throw rt(`3D 모델은 oje.rotateModel("${o.kind==='f3d'?o.m3.owner:o.id}", [x, y, z], ms); 로 돌립니다`,c);}
     return OJE_NO;
   }
   function imgLoad(e,path,n){   // 읽기 (처음 쓰일 때 · 램 한도로 비운 뒤 다시 쓰일 때)
@@ -3673,7 +3737,7 @@ async function execProgram(prog,io,ctl){
   }
   function keepRel(old,o){   // 같은 id 로 다시 만들 때: 부모 · 콜라이더 · 묶음 유지, 자식은 같이 이동
     if(old){
-      o.parent=old.parent;o.col=old.col;o.anchored=old.anchored;o.trig=old.trig;o.isTrig=old.isTrig;o.trigId=old.trigId;o.insts=old.insts;o.layer=old.layer;o.tags=old.tags;o.alpha=old.alpha;o.ov=old.ov;o.glow=old.glow;o.off=old.off;o.scenes=old.scenes;o.texture=old.texture;o.angle=old.angle;o.colN=old.colN;o.colWith=old.colWith;o.an=old.an;if(o.an)animObjs.add(o);o.ui=old.ui;o.nud=old.nud;o.btn=old.btn;o.btnSeen=old.btnSeen;o.relSeen=old.relSeen;o.bst=old.bst;   // 버튼도 그대로
+      o.parent=old.parent;o.col=old.col;o.anchored=old.anchored;o.trig=old.trig;o.isTrig=old.isTrig;o.trigId=old.trigId;o.insts=old.insts;o.layer=old.layer;o.tags=old.tags;o.alpha=old.alpha;o.ov=old.ov;o.glow=old.glow;o.off=old.off;o.scenes=old.scenes;o.texture=old.texture;o.texRot=old.texRot;o.angle=old.angle;o.colN=old.colN;o.colWith=old.colWith;o.an=old.an;if(o.an)animObjs.add(o);o.ui=old.ui;o.nud=old.nud;o.btn=old.btn;o.btnSeen=old.btnSeen;o.relSeen=old.relSeen;o.bst=old.bst;   // 버튼도 그대로
       shiftKids(o.id,o.pos.d[0]-old.pos.d[0],o.pos.d[1]-old.pos.d[1]);
     }
     if(o.col)physKick(o);
@@ -4520,6 +4584,7 @@ async function execProgram(prog,io,ctl){
     const t=c.target;selfNow=env.self;
     /*DEV-START*/if(t.mod==='@ext'){const r=JBEXT.call(t.lib,t.name,c.args.map((x,i)=>jbxArg(t.name,i,t.spec[i],ev(x,env),m=>rt(m,x))),c);return c.extRet?r:undefined;}/*DEV-END*/   // 식 안이면 돌려준 값 · 문장이면 버림
     if(t.mod==='store')return storeCall(t.name,c,env);   // Use Store call db;
+    if(t.mod===YUN_ID)return yunCall(c,env,t.name);   // YunMint (obJector 의 3D 카메라)
     if(t.mod==='@belong'){   // dis.BelongObj("id"): 아직 귀속되지 않은 실행이면 지금부터 이 파일 전체가 그 오브젝트에 귀속
       if(t.name!=='BelongObj'||env.self!==null)return;   // 이미 귀속된 실행 (오브젝트가 생길 때 시작된 것 등)
       if(!objOn)throw rt(NOOBJ,c);
@@ -4775,9 +4840,17 @@ async function execProgram(prog,io,ctl){
         }
         animes.set(id,{frames:L.items.slice(),ms});return;
       }
+      if(t.name==='rotateTexture'){   // mag.rotateTexture("id", 각도); — 텍스쳐만 그 각도만큼 더 돌림 (시계 반대 방향 + · 오브젝트 · 모양은 그대로 · 밖으로 나간 모서리는 잘림 · 빈 곳은 투명)
+        const o=objOf(idArg(c,0,env),c);
+        if(o.kind==='text'||o.kind==='none')throw rt(`'${o.id}' 은(는) ${o.kind==='text'?'글자':'보이지 않는'} 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원 · 다각형만)`,c);
+        const a=+ev(c.args[1],env);if(!isFinite(a))throw rt('각도가 수가 아닙니다',c.args[1]);
+        let r=((o.texRot||0)+a)%360;if(r<0)r+=360;if(Math.abs(r)<1e-9||Math.abs(r-360)<1e-9)r=0;
+        if(r!==(o.texRot||0)){o.texRot=r;redraw();}
+        return;
+      }
       if(t.name==='wearTexture'||t.name==='applyAnime'||t.name==='runAnime'||t.name==='breakAnime'){
         const o=objOf(idArg(c,0,env),c);
-        if(o.kind==='text'||o.kind==='none'||o.kind==='poly')throw rt(`'${o.id}' 은(는) ${o.kind==='text'?'글자':o.kind==='poly'?'다각형':'보이지 않는'} 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원만)`,c);
+        if(o.kind==='text'||o.kind==='none')throw rt(`'${o.id}' 은(는) ${o.kind==='text'?'글자':'보이지 않는'} 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원 · 다각형만)`,c);
         if(t.name==='breakAnime'){animeStop(o);return;}   // 지금 프레임에서 멈춤 (그 텍스쳐 그대로)
         if(t.name==='wearTexture'){   // 텍스쳐 입히기 (애니메이션은 멈춤) · "" = 벗기기
           animeStop(o);const tid=String(ev(c.args[1],env));
@@ -4794,7 +4867,7 @@ async function execProgram(prog,io,ctl){
       }
       // setObjTexture("id", "파일id", [x1, y1], [x2, y2]) — 이미지의 그 부분을 오브젝트에 입힘 (색은 #ffffff → 색 효과)
       const o=objOf(idArg(c,0,env),c),tid=String(ev(c.args[1],env)),a=ev(c.args[2],env),b=ev(c.args[3],env);
-      if(o.kind==='text'||o.kind==='none'||o.kind==='poly')throw rt(`'${o.id}' 은(는) ${o.kind==='text'?'글자':o.kind==='poly'?'다각형':'보이지 않는'} 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원만)`,c);
+      if(o.kind==='text'||o.kind==='none')throw rt(`'${o.id}' 은(는) ${o.kind==='text'?'글자':'보이지 않는'} 오브젝트라 텍스쳐를 입힐 수 없습니다 (사각형 · 원 · 다각형만)`,c);
       if(!tid){if(o.texture){texOff(o);delete o.texture;redraw();}return;}   // "" = 텍스쳐 벗기기
       const path=imgAlias.get(tid);
       if(!path||!IMG_RE.test(path))throw rt(`'${tid}' 은(는) 이미지 이름이 아닙니다 (mag.importFile("경로") save as ("${tid}"); 로 먼저 이름을 붙이세요)`,c.args[1]);
@@ -5184,7 +5257,7 @@ async function execProgram(prog,io,ctl){
           objects.set(id,o);
           if(o.parent){if(!kids.has(o.parent))kids.set(o.parent,new Set());kids.get(o.parent).add(id);}
           if(s0.kind==='m3d'){o.m3={...s0.m3,rot:s0.m3.rot.slice(),fids:s0.m3.fids.map((_,k)=>`${id}_${k+1}`)};   // 3D 모델: 면도 새 id 로 (색 · 투명도 · 텍스쳐 그대로)
-            o.m3.fids.forEach((_,k)=>{const sf=objects.get(s0.m3.fids[k]);const f=faceNew(o,k,sf?sf.color:s0.color,null);if(sf){f.texture=sf.texture;f.alpha=sf.alpha;if(sf.tags)f.tags=new Set(sf.tags);}});}
+            o.m3.fids.forEach((_,k)=>{const sf=objects.get(s0.m3.fids[k]);const f=faceNew(o,k,sf?sf.color:s0.color,null);if(sf){f.texture=sf.texture;f.texRot=sf.texRot;f.alpha=sf.alpha;if(sf.tags)f.tags=new Set(sf.tags);}});}
           if(o.col)physKick(o);redraw();
           const made=[];for(const i of s0.insts||[])if(!i.rt){const n=initInst(o,i.path);if(n)made.push(n);}
           for(const i of made)if(!i.tk.dead)startInst(o,i);
@@ -9217,7 +9290,8 @@ const disUI=(()=>{
     const C=list.c3;H3=[];H3d=dpx;H3cx=CX;H3cy=CY;
     const faces=new Map();for(const o of list)if(o.kind==='f3d')faces.set(o.id,o);
     let E=C.eye.slice();if(C.zoom>0&&C.zoom!==1)E=C.at.map((a,i)=>a+(C.eye[i]-a)/C.zoom);
-    const F=v3norm(v3sub(C.at,E));let R=v3cross(F,[0,1,0]);if(v3dot(R,R)<1e-12)R=v3cross(F,[0,0,-1]);R=v3norm(R);const U=v3cross(R,F);
+    const F=v3norm(v3sub(C.at,E));let R=v3cross(F,[0,1,0]);if(v3dot(R,R)<1e-12)R=v3cross(F,[0,0,-1]);R=v3norm(R);let U=v3cross(R,F);
+    if(C.roll){const r=C.roll*D2R,cr=Math.cos(r),sr=Math.sin(r),R0=R,U0=U;R=R0.map((v,q)=>v*cr+U0[q]*sr);U=U0.map((v,q)=>v*cr-R0[q]*sr);}   // YunMint rotateCam 의 z (기울임)
     const fo=(Hpx/2)/Math.tan(C.fov*D2R/2),NEAR=0.05,tris=[];
     const proj=q=>[CX+fo*q[0]/q[2],CY-fo*q[1]/q[2]];
     const push=(a,b,cc,col,tex)=>{const A=proj(a.c),B=proj(b.c),Cq=proj(cc.c);tris.push({p:[A,B,Cq],uv:tex?[a.u,a.v,b.u,b.v,cc.u,cc.v]:null,d:(a.c[2]+b.c[2]+cc.c[2])/3,col,tex});};
@@ -9250,7 +9324,12 @@ const disUI=(()=>{
         const fc=faces.get(m.fids[pi]);if(fc&&(fc.off||fc.alpha===0))return;
         let al=fc&&fc.alpha!=null?fc.alpha:255;if(o.alpha!=null)al=al*o.alpha/255;
         const [r,g,b]=hexRgb(fc?fc.color:pt.color||o.color);
-        const T=fc&&fc.texture&&fc.texture.ref&&fc.texture.ref.img?fc.texture:null;
+        let T=fc&&fc.texture&&fc.texture.ref&&fc.texture.ref.img?fc.texture:null;
+        if(T&&fc.texRot){   // mag.rotateTexture: 면의 텍스쳐를 돌린 그림으로
+          const im=T.ref.img,full=T.full||T.x2<0,W=im.width||im.naturalWidth,Hh=im.height||im.naturalHeight;
+          const cv=rotSrc(fc,im,full?0:Math.min(T.x1,T.x2),full?0:Math.min(T.y1,T.y2),full?W:Math.abs(T.x2-T.x1),full?Hh:Math.abs(T.y2-T.y1),!full&&T.x2<T.x1,!full&&T.y2<T.y1,'p'+T.path,'__rot');
+          if(cv)T={ref:{img:cv,mem:T.ref.mem},full:true,x1:0,y1:0,x2:-1,y2:-1,path:T.path};
+        }
         if(T&&T.ref.mem)T.ref.mem.t=JBMEM.n;
         pt.t.forEach((tr,ti)=>{
           let ia=tr[0],ib=tr[1],ic=tr[2];if(mirror){const q=ib;ib=ic;ic=q;}
@@ -9315,11 +9394,62 @@ const disUI=(()=>{
       else if(t.cm)t.cm.t=JBMEM.n;
       src=t.cache;ssx=0;ssy=0;
     }
-    c.save();c.translate(o.pos.d[0],o.pos.d[1]);c.scale(t.x2<t.x1?-1:1,t.y2<t.y1?1:-1);   // 화면은 위쪽이 + 라서 한 번 뒤집어야 이미지가 바로 섬
-    if(o.kind==='circle'){c.beginPath();c.ellipse(0,0,sw/2,sh/2,0,0,Math.PI*2);c.clip();}
+    let fx=t.x2<t.x1,fy=t.y2<t.y1;
+    if(o.texRot){const R=rotSrc(o,src,ssx,ssy,rw,rh,fx,fy,ovCol?'o'+t.ovKey:src===img?'p'+t.path:'c'+t.cacheKey,ovCol?'__rotOv':'__rot');if(R){src=R;ssx=0;ssy=0;fx=fy=false;}}   // mag.rotateTexture
+    const px=o.pos.d[0],py=o.pos.d[1];
     c.imageSmoothingEnabled=false;   // 성능 우선: 늘 픽셀 그대로
+    if(o.kind==='poly'&&o.pts&&o.pts.length>=3){polyTex(c,o,src,ssx,ssy,rw,rh,fx,fy,px,py,sw,sh);return;}
+    c.save();c.translate(px,py);c.scale(fx?-1:1,fy?1:-1);   // 화면은 위쪽이 + 라서 한 번 뒤집어야 이미지가 바로 섬
+    if(o.kind==='circle'){c.beginPath();c.ellipse(0,0,sw/2,sh/2,0,0,Math.PI*2);c.clip();}
     c.drawImage(src,ssx,ssy,rw,rh,-sw/2,-sh/2,sw,sh);
     c.restore();
+  }
+  // mag.rotateTexture: 그 부분을 (뒤집기 먼저) 가운데를 축으로 돌린 같은 크기의 그림 (밖으로 나간 모서리는 잘림 · 빈 곳은 투명 · 픽셀 그대로) — 실행기 render.c 의 rotImg 와 같음
+  function rotSrc(o,src,sx,sy,rw,rh,fx,fy,key,slot){
+    const k=key+'|'+sx+'|'+sy+'|'+rw+'|'+rh+'|'+fx+'|'+fy+'|'+o.texRot,R=o[slot];
+    if(R&&R.k===k)return R.cv;
+    const W=Math.max(1,Math.ceil(rw)),H=Math.max(1,Math.ceil(rh));if(W>8192||H>8192)return null;
+    const cv=R?R.cv:document.createElement('canvas');cv.width=W;cv.height=H;
+    const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,W,H);
+    x.translate(W/2,H/2);x.rotate(-o.texRot*D2R);x.scale(fx?-1:1,fy?-1:1);x.drawImage(src,sx,sy,rw,rh,-rw/2,-rh/2,rw,rh);
+    o[slot]={k,cv};return cv;
+  }
+  // 다각형 텍스쳐 (0.9.2): 꼭짓점 4개 = 그 모양으로 찌그러뜨림 (1번 = 그림 왼쪽 위 · 2번 오른쪽 위 · 3번 오른쪽 아래 · 4번 왼쪽 아래 · 볼록 = 원근 (사영) · 오목 · 꼬임 = 쌍선형) · 3개 = 그 모양으로 자름 (그림은 둘레 사각형에)
+  //   실행기 render.c 의 polyTex 와 같음 — 칸 N×N (화면에서 가장 긴 변 32 픽셀마다 · 4 ~ 24) 의 삼각형마다 아핀으로
+  function polyTex(c,o,src,sx,sy,rw,rh,fx,fy,px,py,sw,sh){
+    const kx=o.scale.d[0]/o.pbase[0],ky=o.scale.d[1]/o.pbase[1],P=o.pts.slice(0,4).map(q=>[px+q[0]*kx,py+q[1]*ky]);
+    if(P.length===3){
+      c.save();c.beginPath();P.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath();c.clip();
+      c.translate(px,py);c.scale(fx?-1:1,fy?1:-1);c.drawImage(src,sx,sy,rw,rh,-sw/2,-sh/2,sw,sh);c.restore();return;
+    }
+    let pos=0,neg=0;
+    for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)&3],q=P[(i+2)&3],z=(b[0]-a[0])*(q[1]-b[1])-(b[1]-a[1])*(q[0]-b[0]);if(z>1e-12)pos++;else if(z<-1e-12)neg++;}
+    let convex=!(pos&&neg)&&pos+neg>=3;
+    const [x0,y0]=P[0],[x1,y1]=P[1],[x2,y2]=P[2],[x3,y3]=P[3];
+    let A=0,B=0,Cc=x0,D=0,E=0,F=y0,G=0,H=0;
+    if(convex){   // 단위 사각형 → 사각형 사영 변환 (Heckbert)
+      const dx1=x1-x2,dx2=x3-x2,dx3=x0-x1+x2-x3,dy1=y1-y2,dy2=y3-y2,dy3=y0-y1+y2-y3,den=dx1*dy2-dx2*dy1;
+      if(Math.abs(dx3)<1e-9&&Math.abs(dy3)<1e-9){A=x1-x0;B=x2-x1;D=y1-y0;E=y2-y1;}
+      else if(Math.abs(den)>1e-12){G=(dx3*dy2-dx2*dy3)/den;H=(dx1*dy3-dx3*dy1)/den;A=x1-x0+G*x1;B=x3-x0+H*x3;D=y1-y0+G*y1;E=y3-y0+H*y3;}
+      else convex=false;
+      if(convex&&(1+G<=1e-6||1+H<=1e-6||1+G+H<=1e-6))convex=false;
+    }
+    const m=c.getTransform(),sc=Math.hypot(m.a,m.b)||1;
+    let L=0;for(let i=0;i<4;i++)L=Math.max(L,Math.hypot(P[(i+1)&3][0]-P[i][0],P[(i+1)&3][1]-P[i][1])*sc);
+    const N=Math.floor(Math.min(24,Math.max(4,L/32))),grid=[],ex=0.6/sc;
+    for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const u=i/N,w=j/N;
+      if(convex){const q=G*u+H*w+1;grid.push([(A*u+B*w+Cc)/q,(D*u+E*w+F)/q,u,w]);}
+      else grid.push([(1-w)*((1-u)*x0+u*x1)+w*((1-u)*x3+u*x2),(1-w)*((1-u)*y0+u*y1)+w*((1-u)*y3+u*y2),u,w]);}
+    const S=q=>[sx+(fx?1-q[2]:q[2])*rw,sy+(fy?1-q[3]:q[3])*rh];
+    const tri=(Pa,Pb,Pc)=>{
+      const [u0,v0]=S(Pa),[u1,v1]=S(Pb),[u2,v2]=S(Pc),den=(u1-u0)*(v2-v0)-(u2-u0)*(v1-v0);if(Math.abs(den)<1e-12)return;
+      const a=((Pb[0]-Pa[0])*(v2-v0)-(Pc[0]-Pa[0])*(v1-v0))/den,cc=((Pc[0]-Pa[0])*(u1-u0)-(Pb[0]-Pa[0])*(u2-u0))/den,b=((Pb[1]-Pa[1])*(v2-v0)-(Pc[1]-Pa[1])*(v1-v0))/den,dd=((Pc[1]-Pa[1])*(u1-u0)-(Pb[1]-Pa[1])*(u2-u0))/den;
+      const ox=(Pa[0]+Pb[0]+Pc[0])/3,oy=(Pa[1]+Pb[1]+Pc[1])/3,gr=q=>{const dx=q[0]-ox,dy=q[1]-oy,l=Math.hypot(dx,dy)||1;return[q[0]+dx/l*ex,q[1]+dy/l*ex];};   // 이음매가 보이지 않게 조금 넓혀 자름
+      const GA=gr(Pa),GB=gr(Pb),GC=gr(Pc);
+      c.save();c.beginPath();c.moveTo(GA[0],GA[1]);c.lineTo(GB[0],GB[1]);c.lineTo(GC[0],GC[1]);c.closePath();c.clip();
+      c.transform(a,b,cc,dd,Pa[0]-a*u0-cc*v0,Pa[1]-b*u0-dd*v0);c.drawImage(src,0,0);c.restore();
+    };
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*(N+1)+i;tri(grid[k],grid[k+1],grid[k+N+2]);tri(grid[k],grid[k+N+2],grid[k+N+1]);}
   }
   function fitCanvas(){
     geo=null;   // 크기가 바뀜 → 다시 잼

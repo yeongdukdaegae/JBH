@@ -1,11 +1,14 @@
 0.9.2
 新增
-· obJector (Use obJector call oje;) — 3D 内置库 · DisPlayer 的兄弟 (不能同时使用 · 2D 只作 UI) · setCube (面 id_1 ~ 6) · setSphere · setPlane · setMesh · setModel (.obj · .mtl) · 相机 (orbitCamera · orbitDrag · setCamera) · 光照 · 点击 3D · 可配合 SeongBin · soundMaster
+· obJector (Use obJector call oje;) — 3D 内置库 · DisPlayer 的兄弟 (不能同时使用 · 2D 只作 UI) · setCube (面 id_1 ~ 6) · setSphere · setPlane · setMesh · setModel (.obj · .mtl) · 相机 (orbitCamera · orbitDrag · setCamera) · 光照 · 点击 3D · 可配合 soundMaster
 · PortBreaker — 路由器端口转发 (UPnP): jdh port (诊断 · open · close · list · firewall · router) · ☰ 「开放端口 (PortBreaker)」 窗口
 · 诊断: 比较本机 · 路由器 · 外部地址 · 公网地址 (公共 STUN)，若是运营商 NAT · 双重路由器则提示「转发也无法进入」 · 添加 Windows 防火墙规则 (管理员权限)
 · 服务器自动开放 — serverSettings.json 中有 "upnp": true 时启动即开放路由器端口，结束时关闭 (JawBreaker · Node.js · Python 服务器)
 · 多边形纹理 — 4 个顶点时图片按该形状变形贴上 (凸 = 透视 · 凹 = 均匀弯曲) · 3 个顶点时切成该形状 (临时) · mag.setObjTexture · wearTexture · 动画均可
 · mag.rotateTexture("id", 角度); — 只旋转纹理 (对象不变 · 逆时针 +)
+· YunMint (Use YunMint call yun;) — obJector 的 3D 相机 (代替 SeongBin · 同样的名字) · setCam · setMainCamas · cam.名称.moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · follow · setZoom · setFov · orbit — SeongBin 不能与 obJector 一起用
+· oje.rotateObj("id", [x, y, z], ms); — 按 x · y · z 轴旋转 3D 模型 (UI 仍取一个角度)
+· Lite (网页版) 也有多边形纹理 · mag.rotateTexture · YunMint
 修复
 · 旋转的矩形 · 圆形贴纹理后颜色效果 (setObjColor) · 透明度丢失的问题 (EXE) · 旋转文字的透明度也一并修复
 

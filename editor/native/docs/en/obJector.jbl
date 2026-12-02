@@ -3,7 +3,7 @@
 //   · It cannot be used together with DisPlayer (the brothers fight — only one of them per program) · colliders cannot be used either
 //   · 2D exists only as UI: 2D objects made with oje.setText · setObject · setObjCyl · setObjPlg are fixed to the screen (drawn over the 3D scene)
 //   · Commands with the same names as DisPlayer work as they are (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
-//   · Sub-libraries: Canvas (clicking 3D · buttons) · Magellan (face textures · naming .obj files) · SeongBin (3D camera follow · zoom) · soundMaster (3D positioned sound)
+//   · Sub-libraries: Canvas (clicking 3D · buttons) · Magellan (face textures · naming .obj files) · YunMint (3D camera · instead of SeongBin) · soundMaster (3D positioned sound)
 //   · EXE · HTML · APK · web edition (Lite)
 //
 // ── Coordinates ─────────────────────────
@@ -41,7 +41,7 @@
 //   oje.setModelScale("id", [x, y, z]);         size
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     position (read · write) · obj.id.Xscale · Yscale · Zscale size · obj.id.Color
 //   · tags · removeObj · cloneObj (faces too) · disableObj · BelongObj (attached code) · methods all work like 2D objects · a face alone cannot be removed or cloned
-//   · dis.rotateObj is for 2D — use rotateModel for 3D models
+//   oje.rotateObj("id", [x, y, z], ms);         for a 3D model (a face = its model) the same as rotateModel — per x · y · z axis · UI (2D) takes one angle like dis
 //
 // ── Camera · light ──────────────────────
 //   oje.orbitCamera(azimuth, elevation, distance);   a camera around the look-at point (default [0, 0, 0]) — azimuth = turn seen from above · elevation = looking down (-89 ~ 89)
@@ -50,7 +50,7 @@
 //   oje.setFov(degrees);                        vertical field of view (default 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 direction the light comes from (default [-0.4, 1, 0.6] = upper left front)
 //   oje.setAmbient(0.35);                       ambient light (0 ~ 1) — brightness of faces turned away from the light
-//   SeongBin: seo.cam.name.follow("model id") = the 3D camera keeps that model in the center · setZoom(2) = twice as close
+//   YunMint: yun.cam.name.follow("model id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (see the YunMint manual) — SeongBin cannot be used with obJector
 //
 // ── Clicking ────────────────────────────
 //   can.obj.id.isMouseTouched · can.setasButton("id") · IsButtonClicked … — model ids and face ids ("box_2") alike · decided by the frontmost visible face

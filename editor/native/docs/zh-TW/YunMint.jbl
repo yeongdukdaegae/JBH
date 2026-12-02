@@ -1,0 +1,45 @@
+// YunMint — obJector 的 3D 相機 (唯讀參考文件 · 0.9.2)
+// 在 obJector 中代替 SeongBin 使用 (SeongBin 僅限 DisPlayer — 與 obJector 一起用會檢查報錯)。同一檔案中必須有 Use obJector。
+// 命令名與 SeongBin 相同，另有幾個 3D 命令。座標與 obJector 一樣 Y 朝上。
+//
+// ── 使用 ───────────────────────────────
+//   Use obJector call oje;
+//   Use YunMint call yun;
+//
+// ── 命令 ───────────────────────────────
+//   yun.setUpCam();                     開啟相機功能 — 目前相機 (用 oje.setCamera · orbitCamera 放置的) 成為預設相機 default
+//   yun.setCam("名稱");                 建立相機 — 與目前主相機相同的位置 · 方向 · 視野角 (縮放 1)
+//   yun.setMainCamas("名稱");           切換畫面上顯示的主相機 ("default" = 最初的相機)
+//                                       · oje.setCamera · orbitCamera · orbitDrag 總是移動主相機 · 光 · 環境光 · 拖曳在切換相機後保持不變
+//   yun.cam.名稱.setZoom(倍率);         縮放 (1 = 原樣 · 2 = 拉近兩倍 · 必須大於 0)
+//   yun.cam.名稱.moveCamto([x, y, z]) for ms;
+//                                       在 ms 內把相機 (眼睛) 移到 [x, y, z] — 方向不變 · 不等待 · 沒有 for 則立即 · 取消跟隨
+//   yun.cam.名稱.rotateCam([x, y, z]) for ms;
+//                                       原地再轉動 (度 · 第一人稱) — x + = 向上看 · y + = 向左轉 · z + = 向左傾斜 (上下最多 ±89.9)
+//                                       · 轉動中再次呼叫則從該目標繼續累加
+//   yun.cam.名稱.lookAt("模型 id");     看向該模型 (或 [x, y, z]) — 眼睛不動 · 取消跟隨
+//   yun.cam.名稱.follow("模型 id");     跟隨該模型 — 每幀把它放在中央，保持相同距離 · 方向 (面 id 則為其模型 · UI 不行)
+//   yun.cam.名稱.followOut();           停止跟隨
+//   yun.cam.名稱.setFov(度);            視野角 (5 ~ 170 · 初始 50)
+//   yun.cam.名稱.orbit(左右, 上下, 距離);
+//                                       以注視點為中心環繞 (與 oje.orbitCamera 意義相同 · 作用於該相機)
+//
+// ── 範例 ───────────────────────────────
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       oje.setCube([0, 0, 0], [2, 2, 2], "box", "#e08040");
+//       yun.setUpCam();
+//       yun.setCam("side");
+//       yun.cam.side.orbit(90, 20, 8);
+//       yun.cam.side.follow("box");
+//       yun.setMainCamas("side");
+//       loop{
+//           if [jaw.isKeyInput("left")]{ yun.cam.side.rotateCam([0, 2, 0]); }
+//           if [jaw.isKeyInput("up")]{ oje.moveModel("box", [0, 0, -6], 2000); }
+//           oje.waitF(1);
+//       }
+//   }
+//
+// · 相機不是物件 (與 SeongBin 不同 · 沒有 cam.名稱.Xpos 之類的值)。
+// · C 轉換: 不能與 obJector 一起用。

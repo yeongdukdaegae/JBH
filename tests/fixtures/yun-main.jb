@@ -1,0 +1,31 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use YunMint call yun;
+// YunMint (obJector 의 3D 카메라 · 0.9.2) + oje.rotateObj [x, y, z] 시험 — CI: 화면 가운데 픽셀이 초록 (z+ 면) 이어야 함
+//   카메라 right = +X 쪽에서 가운데를 봄 → 큐브를 Y 축으로 90 도 돌리면 z+ 면 (5 · 초록) 이 +X 쪽으로 옴
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#000000");
+    oje.setAmbient(1);
+    oje.setCube([0, 0, 0], [2, 2, 2], "box", "#e08040");
+    oje.setObjColor("box_2", "#4080e0");
+    oje.setObjColor("box_5", "#40e040");
+    yun.setUpCam();
+    yun.setCam("right");
+    yun.cam.right.orbit(90, 0, 6);
+    yun.cam.right.setFov(40);
+    yun.setMainCamas("right");
+    yun.cam.right.rotateCam([0, 30, 0]);
+    yun.cam.right.lookAt("box");
+    yun.cam.right.setZoom(1.2);
+    yun.setCam("far");
+    yun.cam.far.moveCamto([0, 5, 20]) for 100;
+    yun.cam.far.follow("box");
+    oje.rotateObj("box", [0, 90, 0], 0);
+    oje.setText([0, 0], "UI", "ui", 20, false, "#ffffff");
+    oje.rotateObj("ui", 15, 0);
+    oje.waitF(10);
+    print("yun ok");
+}

@@ -895,9 +895,10 @@ static void render3d(DrawList *dl) {
     if (!gfx_oje()) return;
     int w, h; pixSize(&w, &h); C3W = w; C3H = h;
     memcpy(C3E, CAM3.eye, sizeof C3E);
-    if (CAM3.zoom > 0 && CAM3.zoom != 1) for (int q = 0; q < 3; q++) C3E[q] = CAM3.at[q] + (CAM3.eye[q] - CAM3.at[q]) / CAM3.zoom;   /* SeongBin setZoom */
+    if (CAM3.zoom > 0 && CAM3.zoom != 1) for (int q = 0; q < 3; q++) C3E[q] = CAM3.at[q] + (CAM3.eye[q] - CAM3.at[q]) / CAM3.zoom;   /* YunMint setZoom */
     double up[3] = {0, 1, 0}; for (int q = 0; q < 3; q++) C3F[q] = CAM3.at[q] - CAM3.eye[q]; norm3(C3F);
     cross3(C3F, up, C3R); if (dot3(C3R, C3R) < 1e-12) { double z[3] = {0, 0, -1}; cross3(C3F, z, C3R); } norm3(C3R); cross3(C3R, C3F, C3U);
+    if (CAM3.roll != 0) { double r = CAM3.roll * D2R, cr = cos(r), sr = sin(r); for (int q = 0; q < 3; q++) { double R = C3R[q], U = C3U[q]; C3R[q] = R * cr + U * sr; C3U[q] = U * cr - R * sr; } }   /* YunMint rotateCam 의 z */
     C3f = (h / 2.0) / tan(CAM3.fov * D2R / 2);
     nT3B = 0; nH3 = 0;
     for (int i = 0; i < dl->n; i++) {

@@ -1,5 +1,6 @@
 // SeongBin — Canvas 的内置子库 · 摄像机 (相机) (只读参考文档)
 // 从属于 Canvas (DisPlayer 的子库): 同一个文件中必须有 Use DisPlayer 和 Use Canvas。
+// 不能与 obJector (3D) 一起用 — 3D 相机是 YunMint。
 //
 // ── 使用 ───────────────────────────────
 //   Use DisPlayer call dis;

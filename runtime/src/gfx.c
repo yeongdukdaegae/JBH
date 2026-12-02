@@ -1177,15 +1177,17 @@ static void mat13(Node *a, Env *env, double *out) {
     if (v.k != V_MAT || v.u.m->r != 1 || v.u.m->c != 3) { char *k = kind_txt(v); RT(a, "matrix[1, 3] 행렬 ([x, y, z]) 이 필요합니다 (받은 값: %s)", k); }
     out[0] = v.u.m->d[0]; out[1] = v.u.m->d[1]; out[2] = v.u.m->d[2]; v_free(&v);
 }
-static void camOrbitApply(void) {
-    double y = CAM3.yaw * D2R, p = CAM3.pitch * D2R;
-    CAM3.eye[0] = CAM3.at[0] + CAM3.dist * cos(p) * sin(y); CAM3.eye[1] = CAM3.at[1] + CAM3.dist * sin(p); CAM3.eye[2] = CAM3.at[2] + CAM3.dist * cos(p) * cos(y);
+static void camOrbitK(Cam3 *k) {
+    double y = k->yaw * D2R, p = k->pitch * D2R;
+    k->eye[0] = k->at[0] + k->dist * cos(p) * sin(y); k->eye[1] = k->at[1] + k->dist * sin(p); k->eye[2] = k->at[2] + k->dist * cos(p) * cos(y);
 }
-static void camFromEye(void) {
-    double dx = CAM3.eye[0] - CAM3.at[0], dy = CAM3.eye[1] - CAM3.at[1], dz = CAM3.eye[2] - CAM3.at[2], d = sqrt(dx * dx + dy * dy + dz * dz);
+static void camFromEyeK(Cam3 *k) {
+    double dx = k->eye[0] - k->at[0], dy = k->eye[1] - k->at[1], dz = k->eye[2] - k->at[2], d = sqrt(dx * dx + dy * dy + dz * dz);
     if (d < 1e-9) d = 1e-9;
-    CAM3.dist = d; CAM3.pitch = asin(fmax(-1, fmin(1, dy / d))) / D2R; CAM3.yaw = atan2(dx, dz) / D2R;
+    k->dist = d; k->pitch = asin(fmax(-1, fmin(1, dy / d))) / D2R; k->yaw = atan2(dx, dz) / D2R;
 }
+static void camOrbitApply(void) { camOrbitK(&CAM3); }
+static void camFromEye(void) { camFromEyeK(&CAM3); }
 /* 이동 · 돌림 트윈 (ms) */
 typedef struct { const char *id; int prop; double from[3], to[3], start, ms; } T3;   /* prop 0 = 위치 · 1 = 돌림 */
 static T3 *T3S; static int nT3, capT3;
@@ -1219,21 +1221,103 @@ static void ojeDrag(void) {
     }
     held = 1; lx = mx; ly = my;
 }
-/* SeongBin 의 메인 카메라: follow = 3D 카메라가 그 모델을 가운데에 두고 따라감 · setZoom = 거리를 그만큼 줄임 */
-static void ojeSeo(void) {
-    if (!camOn) { CAM3.zoom = 1; return; }
-    Obj *o = obj_get(hm_get(&camMainByScene, (void *)(intptr_t)((sceneOn ? curScene : 0) + 1)));
-    if (!o || !live(o)) o = obj_get(ID_CAM_DEFAULT);
-    if (!o) return;
-    double z = o->zoom > 0 ? o->zoom : 1; if (z != CAM3.zoom) { CAM3.zoom = z; redraw(); }
-    Obj *t = o->follow ? obj_get(o->follow) : NULL; if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner);
-    if (!t || t->kind != OK_M3D || !t->m3) return;
-    double at[3] = {t->pos[0], t->pos[1], t->m3->z};
-    if (at[0] == CAM3.at[0] && at[1] == CAM3.at[1] && at[2] == CAM3.at[2]) return;
-    for (int q = 0; q < 3; q++) { CAM3.eye[q] += at[q] - CAM3.at[q]; CAM3.at[q] = at[q]; }
-    redraw();
+/* YunMint — obJector 의 3D 카메라 (SeongBin 과 같은 이름 + rotateCam · lookAt · setFov · orbit)
+ *   메인 카메라 = CAM3 그 자체 (oje.setCamera · orbitCamera · orbitDrag 도 메인 카메라에) · 다른 카메라는 사본 · 빛 · 주변광 · 끌기는 카메라와 따로 (바꿔도 그대로) */
+typedef struct { const char *name; Cam3 c; const char *follow; double mf[3], mt[3], ms0, mms; int mv; double rf[3], rt[3], rs0, rms; int rv; } Yun;
+static Yun *YUN; static int nYun, capYun, yunMain = -1, yunOn;
+static Cam3 *ycam(int i) { return i == yunMain ? &CAM3 : &YUN[i].c; }
+static void lookAngles(Cam3 *k, double *a) {   /* 보는 방향의 [위아래, 좌우, 기울임] (도) */
+    double f[3] = {k->at[0] - k->eye[0], k->at[1] - k->eye[1], k->at[2] - k->eye[2]}, L = sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]); if (L < 1e-9) L = 1e-9;
+    a[0] = asin(fmax(-1, fmin(1, f[1] / L))) / D2R; a[1] = atan2(f[0], f[2]) / D2R; a[2] = k->roll;
 }
-void gfx_oje_tick(void) { if (!P.oje) return; t3Step(); ojeDrag(); ojeSeo(); }
+static void lookSet(Cam3 *k, const double *a) {
+    double f[3] = {k->at[0] - k->eye[0], k->at[1] - k->eye[1], k->at[2] - k->eye[2]}, L = sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]); if (L < 1e-9) L = 1;
+    double p = fmax(-89.9, fmin(89.9, a[0])) * D2R, y = a[1] * D2R;
+    k->at[0] = k->eye[0] + L * cos(p) * sin(y); k->at[1] = k->eye[1] + L * sin(p); k->at[2] = k->eye[2] + L * cos(p) * cos(y); k->roll = a[2];
+    camFromEyeK(k);
+}
+static void yunMoveTo(Cam3 *k, const double *e) { for (int q = 0; q < 3; q++) { k->at[q] += e[q] - k->eye[q]; k->eye[q] = e[q]; } }
+static void yunStep(void) {
+    if (!yunOn) return;
+    double now = perf_now();
+    for (int i = 0; i < nYun; i++) {
+        Yun *y = &YUN[i]; Cam3 *k = ycam(i); int ch = 0;
+        if (y->mv) { double t = (now - y->ms0) / y->mms; if (t > 1) t = 1; double e[3]; for (int q = 0; q < 3; q++) e[q] = y->mf[q] + (y->mt[q] - y->mf[q]) * t; yunMoveTo(k, e); camFromEyeK(k); ch = 1; if (t >= 1) y->mv = 0; }
+        if (y->rv) { double t = (now - y->rs0) / y->rms; if (t > 1) t = 1; double a[3]; for (int q = 0; q < 3; q++) a[q] = y->rf[q] + (y->rt[q] - y->rf[q]) * t; lookSet(k, a); ch = 1; if (t >= 1) y->rv = 0; }
+        if (y->follow) {   /* 따라가기: 보는 곳 = 그 모델 · 눈은 같은 만큼 움직임 */
+            Obj *t = obj_get(y->follow); if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner);
+            if (t && t->kind == OK_M3D && t->m3) {
+                double at[3] = {t->pos[0], t->pos[1], t->m3->z};
+                if (at[0] != k->at[0] || at[1] != k->at[1] || at[2] != k->at[2]) { for (int q = 0; q < 3; q++) { k->eye[q] += at[q] - k->at[q]; k->at[q] = at[q]; } ch = 1; }
+            }
+        }
+        if (ch && i == yunMain) redraw();
+    }
+}
+static void yunTarget(Node *a, Env *env, double *out) {   /* "모델 id" 또는 [x, y, z] */
+    Value v = ev(a, env);
+    if (v.k == V_STR) { Obj *t = objOf(v.u.s, a); if (t->kind == OK_F3D && t->m3) t = objOf(t->m3->owner, a); if (t->kind != OK_M3D || !t->m3) RT(a, "'%s' 은(는) 3D 모델이 아닙니다", t->id); out[0] = t->pos[0]; out[1] = t->pos[1]; out[2] = t->m3->z; v_free(&v); return; }
+    if (v.k == V_MAT && v.u.m->r == 1 && v.u.m->c == 3) { memcpy(out, v.u.m->d, sizeof(double) * 3); v_free(&v); return; }
+    char *k = kind_txt(v); RT(a, "lookAt 에는 모델 id (문자열) 나 [x, y, z] 를 넣습니다 (받은 값: %s)", k);
+}
+static int yunCall(Node *c, Env *env, const char *n) {
+    if (IS("setUpCam")) {
+        if (!yunOn) { yunOn = 1; capYun = 8; YUN = jb_calloc(sizeof(Yun) * capYun); YUN[0].name = jb_in("default"); YUN[0].c = CAM3; nYun = 1; yunMain = 0; rt_sys("YunMint: 3D 카메라 기능 활성화 (cam.default)"); }
+        return S_OK;
+    }
+    if (!yunOn) RT(c, "카메라 기능이 꺼져 있습니다 — 먼저 %s.setUpCam(); 을 실행하십시오", c->lib);
+    char *nm = strArg(c->args.v[0], env);
+    if (!*nm || strpbrk(nm, "<>.")) RT(c->args.v[0], "카메라 이름이 올바르지 않습니다 (비어 있거나 < > . 이 들어감): \"%s\"", nm);
+    const char *id = jb_in(nm); free(nm);
+    int i = -1; for (int q = 0; q < nYun; q++) if (YUN[q].name == id) i = q;
+    if (IS("setCam")) {
+        if (i >= 0) RT(c->args.v[0], "카메라 '%s' 이(가) 이미 있습니다", id);
+        if (nYun == capYun) { capYun *= 2; YUN = jb_realloc(YUN, sizeof(Yun) * capYun); }
+        memset(&YUN[nYun], 0, sizeof(Yun)); YUN[nYun].name = id; YUN[nYun].c = CAM3; YUN[nYun].c.zoom = 1; nYun++;
+        return S_OK;
+    }
+    if (i < 0) RT(c->args.v[0], "카메라 '%s' 이(가) 없습니다 (%s.setCam(\"%s\"); 으로 먼저 만드십시오)", id, c->lib, id);
+    Yun *y = &YUN[i]; Cam3 *k = ycam(i);
+    if (IS("setMainCamas")) {
+        if (i != yunMain) {
+            Cam3 g = CAM3; YUN[yunMain].c = CAM3; CAM3 = y->c; yunMain = i;
+            memcpy(CAM3.light, g.light, sizeof g.light); CAM3.amb = g.amb; CAM3.drag = g.drag;   /* 빛 · 끌기는 카메라와 따로 */
+            redraw();
+        }
+        return S_OK;
+    }
+    if (IS("setZoom")) { double z = numArg(c->args.v[1], env); if (!(z > 0)) { char *s = fmt_any(v_num(z)); RT(c->args.v[1], "배율은 0 보다 커야 합니다 (받은 값: %s)", s); } k->zoom = z; if (i == yunMain) redraw(); return S_OK; }
+    if (IS("moveCamto")) {
+        double to[3]; mat13(c->args.v[1], env, to); double ms = c->forExpr ? numArg(c->forExpr, env) : 0;
+        if (!(ms >= 0)) { char *s = fmt_any(v_num(ms)); RT(c->forExpr, "이동 시간은 0 이상이어야 합니다 (받은 값: %s)", s); }
+        y->follow = NULL;
+        if (ms == 0) { y->mv = 0; yunMoveTo(k, to); camFromEyeK(k); if (i == yunMain) redraw(); return S_OK; }
+        memcpy(y->mf, k->eye, sizeof y->mf); memcpy(y->mt, to, sizeof y->mt); y->ms0 = perf_now(); y->mms = ms; y->mv = 1; return S_OK;
+    }
+    if (IS("rotateCam")) {
+        double d[3]; mat13(c->args.v[1], env, d); double ms = c->forExpr ? numArg(c->forExpr, env) : 0;
+        if (!(ms >= 0)) { char *s = fmt_any(v_num(ms)); RT(c->forExpr, "돌리는 시간은 0 이상이어야 합니다 (받은 값: %s)", s); }
+        double a[3]; if (y->rv) memcpy(a, y->rt, sizeof a); else lookAngles(k, a);   /* 도는 중이면 그 목표에서 더 */
+        double to[3] = {fmax(-89.9, fmin(89.9, a[0] + d[0])), a[1] + d[1], a[2] + d[2]};
+        if (ms == 0) { y->rv = 0; lookSet(k, to); if (i == yunMain) redraw(); return S_OK; }
+        lookAngles(k, y->rf); memcpy(y->rt, to, sizeof y->rt); y->rs0 = perf_now(); y->rms = ms; y->rv = 1; return S_OK;
+    }
+    if (IS("follow")) {
+        char *tid = strArg(c->args.v[1], env); Obj *g = objOf(tid, c->args.v[1]); free(tid);
+        if (g->kind != OK_M3D && g->kind != OK_F3D) RT(c->args.v[1], "YunMint 카메라는 3D 모델만 따라갑니다 ('%s' 은(는) UI)", g->id);
+        y->follow = g->id; return S_OK;
+    }
+    if (IS("followOut")) { y->follow = NULL; return S_OK; }
+    if (IS("lookAt")) { double t[3]; yunTarget(c->args.v[1], env, t); y->follow = NULL; y->rv = 0; memcpy(k->at, t, sizeof t); camFromEyeK(k); if (i == yunMain) redraw(); return S_OK; }
+    if (IS("setFov")) { double f = numArg(c->args.v[1], env); if (!(f >= 5 && f <= 170)) RT(c->args.v[1], "시야각은 5 ~ 170 도입니다"); k->fov = f; if (i == yunMain) redraw(); return S_OK; }
+    if (IS("orbit")) {
+        double yw = numArg(c->args.v[1], env), p = numArg(c->args.v[2], env), d = numArg(c->args.v[3], env);
+        if (!(d > 0)) RT(c->args.v[3], "거리는 0 보다 커야 합니다");
+        y->mv = y->rv = 0; k->yaw = yw; k->pitch = fmax(-89, fmin(89, p)); k->dist = d; k->orbit = 1; camOrbitK(k); if (i == yunMain) redraw(); return S_OK;
+    }
+    return S_OK;
+}
+void gfx_oje_tick(void) { if (!P.oje) return; t3Step(); ojeDrag(); yunStep(); }
 /* 모델의 면 오브젝트 (부분마다 "id_k") */
 static Obj *faceNew(Obj *m, int k, const char *color, Obj *old) {
     const char *fid = m->m3->fids[k];
@@ -1337,14 +1421,18 @@ static int ojeCall(Node *c, Env *env, const char *n) {
     if (IS("setModelPos")) { Obj *o = modelOf(c, env); double p[3]; mat13(c->args.v[1], env, p); t3Add(o, 0, p, 0); return S_OK; }
     if (IS("moveModel")) { Obj *o = modelOf(c, env); double p[3]; mat13(c->args.v[1], env, p); double ms = numArg(c->args.v[2], env); if (ms < 0) RT(c->args.v[2], "시간은 0 이상입니다"); t3Add(o, 0, p, ms); return S_OK; }
     if (IS("setRotation")) { Obj *o = modelOf(c, env); double r[3]; mat13(c->args.v[1], env, r); t3Add(o, 1, r, 0); return S_OK; }
-    if (IS("rotateModel")) {
-        Obj *o = modelOf(c, env); double r[3]; mat13(c->args.v[1], env, r); double ms = numArg(c->args.v[2], env); if (ms < 0) RT(c->args.v[2], "시간은 0 이상입니다");
+    if (IS("rotateModel") || IS("rotateObj")) {
+        Obj *o;
+        if (IS("rotateObj")) {   /* 3D 모델 (면이면 그 모델) = [x, y, z] · UI (2D) 는 DisPlayer 와 같이 각도 */
+            o = objOf(idArg(c, 0, env), c); if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
+            if (o->kind != OK_M3D) return -999;
+        } else o = modelOf(c, env);
+        double r[3]; mat13(c->args.v[1], env, r); double ms = numArg(c->args.v[2], env); if (ms < 0) RT(c->args.v[2], "시간은 0 이상입니다");
         double base[3]; memcpy(base, o->m3->rot, sizeof base);
         for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == 1) memcpy(base, T3S[i].to, sizeof base);   /* 도는 중이면 그 목표에서 더 */
         double to[3] = {base[0] + r[0], base[1] + r[1], base[2] + r[2]}; t3Add(o, 1, to, ms); return S_OK;
     }
     if (IS("setModelScale")) { Obj *o = modelOf(c, env); double s[3]; mat13(c->args.v[1], env, s); o->scale[0] = s[0]; o->scale[1] = s[1]; o->m3->sz = s[2]; redraw(); return S_OK; }
-    if (IS("rotateObj")) { Obj *o = objOf(idArg(c, 0, env), c); if (o->kind == OK_M3D || o->kind == OK_F3D) RT(c, "3D 모델은 oje.rotateModel(\"%s\", [x, y, z], ms); 로 돌립니다", o->kind == OK_F3D && o->m3 ? o->m3->owner : o->id); }
     return -999;
 }
 static int gfxCallInner(Node *c, Env *env) {
@@ -1558,6 +1646,7 @@ static int gfxCallInner(Node *c, Env *env) {
         }
         return S_OK;
     }
+    if (T_ == M_YUN) return yunCall(c, env, n);
     if (T_ == M_CAM) {
         if (IS("setUpCam")) { if (!camOn) { camOn = 1; camDefault(); rt_sys("SeongBin: 카메라 기능 활성화 (cam.default)"); redraw(); } return S_OK; }
         if (!camOn) RT(c, "카메라 기능이 꺼져 있습니다 — 먼저 seo.setUpCam(); 을 실행하세요");

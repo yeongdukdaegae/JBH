@@ -1,0 +1,45 @@
+// YunMint — obJector's 3D camera (read-only reference · 0.9.2)
+// Used with obJector instead of SeongBin (SeongBin is DisPlayer-only — using it with obJector is a check error). The same file must have Use obJector.
+// The command names are the same as SeongBin, plus a few 3D ones. Coordinates are Y-up like obJector.
+//
+// ── Use ────────────────────────────────
+//   Use obJector call oje;
+//   Use YunMint call yun;
+//
+// ── Commands ───────────────────────────
+//   yun.setUpCam();                     turn cameras on — the current camera (set by oje.setCamera · orbitCamera) becomes the default camera
+//   yun.setCam("name");                 make a camera — same position · direction · field of view as the current main camera (zoom 1)
+//   yun.setMainCamas("name");           change the main camera shown on screen ("default" = the first camera)
+//                                       · oje.setCamera · orbitCamera · orbitDrag always move the main camera · light · ambient · drag stay when the camera changes
+//   yun.cam.name.setZoom(zoom);         zoom (1 = as is · 2 = twice as close · must be above 0)
+//   yun.cam.name.moveCamto([x, y, z]) for ms;
+//                                       move the camera (eye) to [x, y, z] over ms — keeps its direction · does not wait · without for = at once · stops following
+//   yun.cam.name.rotateCam([x, y, z]) for ms;
+//                                       turn further in place (degrees · first person) — x + = look up · y + = turn left · z + = tilt left (up/down up to ±89.9)
+//                                       · calling it again while turning adds to that target
+//   yun.cam.name.lookAt("model id");    look at that model (or [x, y, z]) — the eye stays · stops following
+//   yun.cam.name.follow("model id");    follow that model — every frame it stays in the center at the same distance · direction (a face id = its model · not UI)
+//   yun.cam.name.followOut();           stop following
+//   yun.cam.name.setFov(degrees);       field of view (5 ~ 170 · starts at 50)
+//   yun.cam.name.orbit(yaw, pitch, distance);
+//                                       orbit around the point it looks at (same meaning as oje.orbitCamera · for that camera)
+//
+// ── Example ────────────────────────────
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       oje.setCube([0, 0, 0], [2, 2, 2], "box", "#e08040");
+//       yun.setUpCam();
+//       yun.setCam("side");
+//       yun.cam.side.orbit(90, 20, 8);
+//       yun.cam.side.follow("box");
+//       yun.setMainCamas("side");
+//       loop{
+//           if [jaw.isKeyInput("left")]{ yun.cam.side.rotateCam([0, 2, 0]); }
+//           if [jaw.isKeyInput("up")]{ oje.moveModel("box", [0, 0, -6], 2000); }
+//           oje.waitF(1);
+//       }
+//   }
+//
+// · Cameras are not objects (unlike SeongBin · no values like cam.name.Xpos).
+// · C conversion: cannot be used with obJector.

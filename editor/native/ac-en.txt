@@ -241,7 +241,7 @@ obJector	enableObj	func	("id")	enableObj("$0");	obJector · enable again
 obJector	setObjColor	func	("id", color)	setObjColor("$0", "#ffffff");	obJector · change the color · gradually with for ms
 obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
 obJector	setGlow	func	("id", color, strength)	setGlow($0);	obJector · glow — that color spreads around the shape (strength = distance · 0 = off)
-obJector	rotateObj	func	("id", angle, ms)	rotateObj("$0", 90, 500);	obJector · rotate by angle (degrees) more from the current angle — counterclockwise + · over ms (0 = at once)
+obJector	rotateObj	func	("id", [x, y, z], ms)	rotateObj("$0", [0, 90, 0], 500);	obJector · turn a 3D model further per x · y · z axis (same as rotateModel) · UI takes one angle
 obJector	setRenderLimit	func	(int radius)	setRenderLimit($0);	obJector · draw only within this radius (screen px) of the main camera · 0 = no limit
 obJector	displayX	var	int	displayX	obJector · display width (screen units)
 obJector	displayY	var	int	displayY	obJector · display height (screen units)
@@ -294,6 +294,10 @@ SeongBin	setUpCam	func	()	setUpCam();$0	SeongBin · turn cameras on
 SeongBin	setCam	func	("name")	setCam("$0");	SeongBin · make a camera (id "cam.name")
 SeongBin	setMainCamas	func	("name")	setMainCamas("$0");	SeongBin · main camera of the current scene
 SeongBin	cam	keyword	camera	cam.	seo.cam.name.setZoom / moveCamto / follow / followOut
+YunMint	setUpCam	func	()	setUpCam();$0	YunMint · turn 3D cameras on
+YunMint	setCam	func	("name")	setCam("$0");	YunMint · make a 3D camera
+YunMint	setMainCamas	func	("name")	setMainCamas("$0");	YunMint · main camera
+YunMint	cam	keyword	camera	cam.	yun.cam.name.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
 @stmt	if	snippet		if [$0]{\n    \n}	condition
 @stmt	else	snippet		else{\n    $0\n}	otherwise
 @stmt	else if	snippet		else if [$0]{\n    \n}	another condition
@@ -305,8 +309,10 @@ SeongBin	cam	keyword	camera	cam.	seo.cam.name.setZoom / moveCamto / follow / fol
 @lib	Store	lib			
 @lib	Locmitt	lib			
 @lib	DisPlayer	lib			
+@lib	obJector	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			
 @lib	Magellan	lib			
 @lib	soundMaster	lib			
 @lib	SeongBin	lib			
+@lib	YunMint	lib			

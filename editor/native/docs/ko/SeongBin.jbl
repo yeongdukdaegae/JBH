@@ -1,5 +1,6 @@
 // SeongBin — Canvas 의 하위 내장 라이브러리 · 카메라 (읽기 전용 설명서)
 // Canvas(DisPlayer 하위)에 종속됩니다: 같은 파일에 Use DisPlayer 와 Use Canvas 가 있어야 합니다.
+// obJector (3D) 와는 쓸 수 없습니다 — 3D 카메라는 YunMint.
 //
 // ── 사용 ───────────────────────────────
 //   Use DisPlayer call dis;

@@ -3,7 +3,7 @@
 //   · DisPlayer 와는 같이 쓸 수 없습니다 (형제가 싸웁니다 — 프로그램 전체에서 한쪽만) · colliders 도 안 됨
 //   · 2D 는 UI 로만: oje.setText · setObject · setObjCyl · setObjPlg 로 만든 2D 오브젝트는 화면에 고정 (3D 위에 그림)
 //   · DisPlayer 와 같은 이름의 명령은 그대로 씀 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
-//   · 하위 라이브러리: Canvas (3D 누르기 · 버튼) · Magellan (면 텍스쳐 · .obj 이름 붙이기) · SeongBin (3D 카메라 따라가기 · 배율) · soundMaster (3D 위치 소리)
+//   · 하위 라이브러리: Canvas (3D 누르기 · 버튼) · Magellan (면 텍스쳐 · .obj 이름 붙이기) · YunMint (3D 카메라 · SeongBin 대신) · soundMaster (3D 위치 소리)
 //   · EXE · HTML · APK · 웹 판 (Lite) 모두
 //
 // ── 좌표 ───────────────────────────────
@@ -41,7 +41,7 @@
 //   oje.setModelScale("id", [x, y, z]);         크기
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     위치 (읽기 · 넣기) · obj.id.Xscale · Yscale · Zscale 크기 · obj.id.Color
 //   · 태그 · removeObj · cloneObj (면도 같이) · disableObj · BelongObj (귀속 코드) · 메서드 모두 2D 오브젝트처럼 · 면만 지우거나 복제할 수는 없음
-//   · dis.rotateObj 는 2D 용 — 3D 모델은 rotateModel
+//   oje.rotateObj("id", [x, y, z], ms);         3D 모델 (면이면 그 모델) 은 rotateModel 과 같음 — x · y · z 축마다 · UI (2D) 는 dis 처럼 각도 하나
 //
 // ── 카메라 · 빛 ─────────────────────────
 //   oje.orbitCamera(방위각, 고도, 거리);        보는 곳 (기본 [0, 0, 0]) 을 둘러싼 카메라 — 방위각 = 위에서 볼 때 돈 각도 · 고도 = 내려다보는 각도 (-89 ~ 89)
@@ -50,7 +50,7 @@
 //   oje.setFov(도);                             세로 시야각 (기본 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 빛이 오는 방향 (기본 [-0.4, 1, 0.6] = 왼쪽 위 앞)
 //   oje.setAmbient(0.35);                       주변광 (0 ~ 1) — 빛을 등진 면의 밝기
-//   SeongBin: seo.cam.이름.follow("모델 id") = 3D 카메라가 그 모델을 가운데에 두고 따라감 · setZoom(2) = 두 배 가까이
+//   YunMint: yun.cam.이름.follow("모델 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (YunMint 설명서) — SeongBin 은 obJector 와 쓸 수 없음
 //
 // ── 누르기 ─────────────────────────────
 //   can.obj.id.isMouseTouched · can.setasButton("id") · IsButtonClicked … — 모델 id 나 면 id ("box_2") 모두 · 가장 앞에 보이는 면으로 판정

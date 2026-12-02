@@ -566,6 +566,21 @@ jobs:
           } else { Write-Host '✖ obJector 화면을 저장하지 못했습니다 (oje.png)'; $bad++ }
           dist\bin\jdh.exe new project OjeBad > $null; Set-Content OjeBad\main.jb "Use obJector call oje;`nUse DisPlayer call dis;`nrun{ oje.setDisplay(); }`n" -Encoding utf8
           $ob = cmd /c "dist\bin\jdh.exe check OjeBad 2>&1"; if ($LASTEXITCODE -eq 0 -or -not ($ob | Where-Object { "$_" -like '*DisPlayer*obJector*' })) { $ob; Write-Host '✖ DisPlayer 와 obJector 를 같이 써도 검사를 통과했습니다'; $bad++ }
+          # YunMint (obJector 의 3D 카메라) + oje.rotateObj [x, y, z]: +X 쪽 카메라에서 Y 축으로 90 도 돌린 큐브 → z+ 면 (초록) · SeongBin + obJector 는 검사 오류
+          dist\bin\jdh.exe new project YunGame > $null; Copy-Item tests\fixtures\yun-main.jb YunGame\main.jb -Force
+          dist\bin\jdh.exe build exe YunGame -o YunGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ YunMint EXE 를 만들지 못했습니다'; $bad++ }
+          $p = Start-Process .\YunGame.exe -ArgumentList '--shot', 'yun.png', '--shot-at', '2500' -RedirectStandardOutput yun-out.txt -RedirectStandardError yun-err.txt -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill() }
+          $yo = Get-Content yun-out.txt -Encoding utf8; $yo; Get-Content yun-err.txt -Encoding utf8
+          if ($yo -notcontains 'yun ok') { Write-Host '✖ 없음 (YunMint): yun ok'; $bad++ }
+          if (Test-Path yun.png) {
+            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\yun.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
+            $k = $bm.GetPixel([int]($bm.Width / 2 + 100 * $u), [int]($bm.Height / 2 + 100 * $u)); "yun pixel=$k"
+            if (-not ($k.G -gt $k.R * 2 -and $k.G -gt $k.B * 2)) { Write-Host "✖ YunMint 카메라 · rotateObj 로 z+ 면 (초록) 이 보이지 않습니다: $k"; $bad++ }
+            $bm.Dispose()
+          } else { Write-Host '✖ YunMint 화면을 저장하지 못했습니다 (yun.png)'; $bad++ }
+          dist\bin\jdh.exe new project SeoBad > $null; Set-Content SeoBad\main.jb "Use obJector call oje;`nUse Canvas call can;`nUse SeongBin call seo;`nrun{ oje.setDisplay(); seo.setUpCam(); }`n" -Encoding utf8
+          $sb = cmd /c "dist\bin\jdh.exe check SeoBad 2>&1"; if ($LASTEXITCODE -eq 0 -or -not ($sb | Where-Object { "$_" -like '*YunMint*' })) { $sb; Write-Host '✖ SeongBin 과 obJector 를 같이 써도 검사를 통과했습니다'; $bad++ }
           # 예제 examples/octahedron (orbit3d.jbl · 정팔면체를 끌어 돌림): 검사
           $oc = cmd /c "dist\bin\jdh.exe check examples\octahedron 2>&1"; $oc; if ($LASTEXITCODE) { Write-Host '✖ examples/octahedron 검사 실패'; $bad++ }
           # 객체지향 (.jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends · dis.cloneObj) — 웹 시험과 같은 main.jb · 같은 줄
@@ -770,7 +785,7 @@ jobs:
           Get-Content jbdev-shot.log -Encoding utf8
           $bad = 0
           foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=11 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
+          if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=12 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac items=[1-9][0-9]* first=' -Quiet -Encoding utf8)) { Write-Host '✖ jaw. 자동완성 목록이 뜨지 않았습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern 'doc jawbreaker.jbl lines=[1-9][0-9]+ ro=1' -Quiet -Encoding utf8)) { Write-Host '✖ 내장 설명서를 읽기 전용으로 열지 못했습니다'; $bad++ }
           if (-not (Test-Path RunGame\RunGame.html)) { Write-Host '✖ HTML 만들기 결과가 없습니다'; $bad++ } elseif (-not (Select-String -Path RunGame\RunGame.html -SimpleMatch 'run ok 2' -Quiet -Encoding utf8)) { Write-Host '✖ HTML 에 프로젝트가 들어가지 않았습니다'; $bad++ }

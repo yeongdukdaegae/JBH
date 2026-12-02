@@ -241,7 +241,7 @@ obJector	enableObj	func	("id")	enableObj("$0");	obJector · 重新啟用
 obJector	setObjColor	func	("id", 顏色)	setObjColor("$0", "#ffffff");	obJector · 改變顏色 · 加 for ms 則逐漸變化
 obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
 obJector	setGlow	func	("id", 顏色, 強度)	setGlow($0);	obJector · 光暈 — 該顏色在形狀周圍擴散 (強度 = 擴散距離 · 0 = 關閉)
-obJector	rotateObj	func	("id", 角度, ms)	rotateObj("$0", 90, 500);	obJector · 在目前角度基礎上再旋轉指定角度 (度) — 逆時針為 + · 用 ms 毫秒逐漸旋轉 (0 = 立即)
+obJector	rotateObj	func	("id", [x, y, z], ms)	rotateObj("$0", [0, 90, 0], 500);	obJector · 按 x · y · z 軸再旋轉 3D 模型 (與 rotateModel 相同) · UI 取一個角度
 obJector	setRenderLimit	func	(int 半徑)	setRenderLimit($0);	obJector · 只繪製主攝影機中心半徑 (螢幕像素) 以內的內容 · 0 = 無限制
 obJector	displayX	var	int	displayX	obJector · 顯示畫面寬度 (螢幕單位)
 obJector	displayY	var	int	displayY	obJector · 顯示畫面高度 (螢幕單位)
@@ -294,6 +294,10 @@ SeongBin	setUpCam	func	()	setUpCam();$0	SeongBin · 開啟攝影機功能
 SeongBin	setCam	func	("名稱")	setCam("$0");	SeongBin · 建立攝影機 (id "cam.名稱")
 SeongBin	setMainCamas	func	("名稱")	setMainCamas("$0");	SeongBin · 目前場景的主攝影機
 SeongBin	cam	keyword	攝影機	cam.	seo.cam.名稱.setZoom / moveCamto / follow / followOut
+YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 開啟 3D 相機功能
+YunMint	setCam	func	("名稱")	setCam("$0");	YunMint · 建立 3D 相機
+YunMint	setMainCamas	func	("名稱")	setMainCamas("$0");	YunMint · 主相機
+YunMint	cam	keyword	相機	cam.	yun.cam.名稱.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
 @stmt	if	snippet		if [$0]{\n    \n}	條件陳述式
 @stmt	else	snippet		else{\n    $0\n}	其他情況
 @stmt	else if	snippet		else if [$0]{\n    \n}	另一個條件
@@ -305,8 +309,10 @@ SeongBin	cam	keyword	攝影機	cam.	seo.cam.名稱.setZoom / moveCamto / follow 
 @lib	Store	lib			
 @lib	Locmitt	lib			
 @lib	DisPlayer	lib			
+@lib	obJector	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			
 @lib	Magellan	lib			
 @lib	soundMaster	lib			
 @lib	SeongBin	lib			
+@lib	YunMint	lib			

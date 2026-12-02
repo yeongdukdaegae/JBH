@@ -3,7 +3,7 @@
 //   · DisPlayer とは一緒に使えません (兄弟げんか — プログラム全体でどちらか一方) · colliders も使えません
 //   · 2D は UI としてのみ: oje.setText · setObject · setObjCyl · setObjPlg で作った 2D オブジェクトは画面に固定 (3D の上に描く)
 //   · DisPlayer と同じ名前の命令はそのまま使える (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
-//   · 下位ライブラリ: Canvas (3D のクリック · ボタン) · Magellan (面のテクスチャ · .obj の名前付け) · SeongBin (3D カメラの追従 · 倍率) · soundMaster (3D 位置の音)
+//   · 下位ライブラリ: Canvas (3D のクリック · ボタン) · Magellan (面のテクスチャ · .obj の名前付け) · YunMint (3D カメラ · SeongBin の代わり) · soundMaster (3D 位置の音)
 //   · EXE · HTML · APK · Web 版 (Lite) すべて
 //
 // ── 座標 ───────────────────────────────
@@ -41,7 +41,7 @@
 //   oje.setModelScale("id", [x, y, z]);         大きさ
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     位置 (読み · 書き) · obj.id.Xscale · Yscale · Zscale 大きさ · obj.id.Color
 //   · タグ · removeObj · cloneObj (面も一緒に) · disableObj · BelongObj (帰属コード) · メソッドはすべて 2D オブジェクトと同じ · 面だけを消したり複製したりはできない
-//   · dis.rotateObj は 2D 用 — 3D モデルは rotateModel
+//   oje.rotateObj("id", [x, y, z], ms);         3D モデル (面ならそのモデル) は rotateModel と同じ — x · y · z 軸ごと · UI (2D) は dis と同じく角度 1 つ
 //
 // ── カメラ · 光 ─────────────────────────
 //   oje.orbitCamera(方位角, 高度, 距離);        注視点 (既定 [0, 0, 0]) を回るカメラ — 方位角 = 上から見た回転 · 高度 = 見下ろす角度 (-89 ~ 89)
@@ -50,7 +50,7 @@
 //   oje.setFov(度);                             縦の視野角 (既定 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 光が来る方向 (既定 [-0.4, 1, 0.6] = 左上手前)
 //   oje.setAmbient(0.35);                       環境光 (0 ~ 1) — 光に背を向けた面の明るさ
-//   SeongBin: seo.cam.名前.follow("モデル id") = 3D カメラがそのモデルを中央にして追う · setZoom(2) = 2 倍近く
+//   YunMint: yun.cam.名前.follow("モデル id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (YunMint の説明書) — SeongBin は obJector と使えない
 //
 // ── クリック ───────────────────────────
 //   can.obj.id.isMouseTouched · can.setasButton("id") · IsButtonClicked … — モデル id でも面 id ("box_2") でも · いちばん手前に見える面で判定

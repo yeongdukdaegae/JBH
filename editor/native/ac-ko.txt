@@ -241,7 +241,7 @@ obJector	enableObj	func	("id")	enableObj("$0");	obJector · 다시 활성화
 obJector	setObjColor	func	("id", 색)	setObjColor("$0", "#ffffff");	obJector · 색 바꾸기 · for ms 면 서서히
 obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
 obJector	setGlow	func	("id", 색, 세기)	setGlow($0);	obJector · 빛 번짐 — 모양 둘레로 그 색이 번짐 (세기 = 번지는 거리 · 0 = 없앰)
-obJector	rotateObj	func	("id", 각도, ms)	rotateObj("$0", 90, 500);	obJector · 지금 각도에서 각도(도)만큼 더 돌림 — 시계 반대 방향 + · ms 동안 서서히 (0 = 바로)
+obJector	rotateObj	func	("id", [x, y, z], ms)	rotateObj("$0", [0, 90, 0], 500);	obJector · 3D 모델을 x · y · z 축마다 더 돌림 (rotateModel 과 같음) · UI 는 각도 하나
 obJector	setRenderLimit	func	(int 반지름)	setRenderLimit($0);	obJector · 메인 카메라 가운데에서 반지름(화면 픽셀) 안만 그림 · 0 = 제한 없음
 obJector	displayX	var	int	displayX	obJector · 디스플레이 가로 크기 (화면 단위)
 obJector	displayY	var	int	displayY	obJector · 디스플레이 세로 크기 (화면 단위)
@@ -294,6 +294,10 @@ SeongBin	setUpCam	func	()	setUpCam();$0	SeongBin · 카메라 기능 켜기
 SeongBin	setCam	func	("이름")	setCam("$0");	SeongBin · 카메라 만들기 (id "cam.이름")
 SeongBin	setMainCamas	func	("이름")	setMainCamas("$0");	SeongBin · 지금 장면의 메인 카메라
 SeongBin	cam	keyword	카메라	cam.	seo.cam.이름.setZoom / moveCamto / follow / followOut
+YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 3D 카메라 기능 켜기
+YunMint	setCam	func	("이름")	setCam("$0");	YunMint · 3D 카메라 만들기
+YunMint	setMainCamas	func	("이름")	setMainCamas("$0");	YunMint · 메인 카메라
+YunMint	cam	keyword	카메라	cam.	yun.cam.이름.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
 @stmt	if	snippet		if [$0]{\n    \n}	조건문
 @stmt	else	snippet		else{\n    $0\n}	그 밖의 경우
 @stmt	else if	snippet		else if [$0]{\n    \n}	다른 조건
@@ -305,8 +309,10 @@ SeongBin	cam	keyword	카메라	cam.	seo.cam.이름.setZoom / moveCamto / follow 
 @lib	Store	lib			
 @lib	Locmitt	lib			
 @lib	DisPlayer	lib			
+@lib	obJector	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			
 @lib	Magellan	lib			
 @lib	soundMaster	lib			
 @lib	SeongBin	lib			
+@lib	YunMint	lib			

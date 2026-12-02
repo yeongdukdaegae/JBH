@@ -79,5 +79,39 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   await r;await pg.waitForTimeout(300);
   ok((await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent))).some(x=>x.includes('DisPlayer')&&x.includes('obJector')),'obJector: not together with DisPlayer');
 }
+// 다각형 텍스쳐 · mag.rotateTexture (0.9.2 · EXE 와 같은 plgtex-main.jb · CI 와 같은 픽셀) · YunMint + oje.rotateObj [x, y, z] (yun-main.jb) · SeongBin + obJector 는 오류
+{
+  const fs=await import('fs');
+  const png='data:image/png;base64,'+fs.readFileSync(ROOT+'/tests/fixtures/plgtex-grid.png').toString('base64');
+  const runMain=async(name,main,extra)=>{
+    await pg.evaluate(([name,main,extra])=>{for(const k of Object.keys(files))if(k!=='project.jbs'&&!k.startsWith('lib/'))delete files[k];files['project.jbs']=`jbs 1\nname = ${name}\nmain = main.jb\n`;files['main.jb']=main;Object.assign(files,extra);openFile('main.jb');document.querySelector('#log').replaceChildren();},[name,main,extra]);
+    const r=pg.evaluate(()=>doRun());await pg.waitForTimeout(500);
+    if(await pg.evaluate(()=>!document.getElementById('modal').hidden)){await pg.click('#m-btns button:nth-child(2)');}
+    await r;await pg.waitForTimeout(600);
+    return pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent));
+  };
+  const PX=(x,y)=>pg.evaluate(([x,y])=>{   // 화면 단위 (가운데 = 0 · 위 = +) 의 픽셀 [r, g, b]
+    const e=document.getElementById('disarea'),cv=document.getElementById('discv'),R=e.getBoundingClientRect(),H=R.height,W=R.width,u=Math.min(W,H)/720;
+    const cx=R.left+W/2+x*u,cy=R.top+H/2-y*u,C=cv.getBoundingClientRect(),k=cv.width/C.width;
+    return [...cv.getContext('2d').getImageData(Math.round((cx-C.left)*k),Math.round((cy-C.top)*k),1,1).data].slice(0,3);
+  },[x,y]);
+  await pg.setViewportSize({width:1400,height:800});   // 화면 단위 ±600 이 다 보이게 (CI 의 EXE 와 같은 자리)
+  let lg=await runMain('PlgTex',fs.readFileSync(ROOT+'/tests/fixtures/plgtex-main.jb','utf8'),{'grid.png':png});
+  ok(lg.includes('plgtex ok tint=#ff8080'),'Lite polygon texture: plgtex ok');
+  await pg.waitForTimeout(300);
+  const a=await PX(-150,145),b=await PX(-470,-140),c=await PX(-545,-230),d=await PX(-565,235);
+  const blank=k=>(k[0]>245&&k[1]>245&&k[2]>245)||k[0]+k[1]+k[2]<30;
+  ok(!blank(a),'Lite polygon texture: 4-corner warp '+a);ok(!blank(b),'Lite polygon texture: triangle inside '+b);
+  ok(c[0]+c[1]+c[2]<=30,'Lite polygon texture: outside triangle clipped '+c);ok(d[0]>=150,'Lite rotateTexture 90: top-left '+d);
+  await pg.screenshot({path:(process.env.SHOT_DIR||'/tmp')+'/lite-plgtex.png'});
+  await pg.setViewportSize({width:1100,height:800});
+  lg=await runMain('Yun',fs.readFileSync(ROOT+'/tests/fixtures/yun-main.jb','utf8'),{});
+  ok(lg.includes('yun ok'),'Lite YunMint: yun ok');
+  await pg.waitForTimeout(300);
+  const g=await PX(100,-100);ok(g[1]>g[0]*2&&g[1]>g[2]*2,'Lite YunMint + rotateObj [x,y,z]: z+ face green '+g);
+  await pg.screenshot({path:(process.env.SHOT_DIR||'/tmp')+'/lite-yun.png'});
+  lg=await runMain('SeoBad','Use obJector call oje;\nUse Canvas call can;\nUse SeongBin call seo;\nrun{ oje.setDisplay(); seo.setUpCam(); }\n',{});
+  ok(lg.some(x=>x.includes('YunMint')),'Lite: SeongBin not with obJector');
+}
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();

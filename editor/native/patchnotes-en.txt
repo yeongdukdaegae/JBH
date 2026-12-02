@@ -1,11 +1,14 @@
 0.9.2
 Added
-· obJector (Use obJector call oje;) — built-in 3D library · DisPlayer's brother (not together · 2D only as UI) · setCube (faces id_1 ~ 6) · setSphere · setPlane · setMesh · setModel (.obj · .mtl) · camera (orbitCamera · orbitDrag · setCamera) · light · clicking 3D · works with SeongBin · soundMaster
+· obJector (Use obJector call oje;) — built-in 3D library · DisPlayer's brother (not together · 2D only as UI) · setCube (faces id_1 ~ 6) · setSphere · setPlane · setMesh · setModel (.obj · .mtl) · camera (orbitCamera · orbitDrag · setCamera) · light · clicking 3D · works with soundMaster
 · PortBreaker — router port forwarding (UPnP): jdh port (diagnose · open · close · list · firewall · router) · ☰ 「Open Port (PortBreaker)」 window
 · Diagnosis compares this PC · the router · its outside address · the public address (public STUN) and says when carrier NAT or a double router means forwarding cannot work · adds a Windows Firewall rule (administrator)
 · Servers open it automatically — with "upnp": true in serverSettings.json the router port opens when the server starts and closes when it ends (JawBreaker · Node.js · Python servers)
 · Polygon textures — 4 corners warp the image to that shape (convex = perspective · concave = an even bend) · 3 corners cut it to the triangle (for now) · mag.setObjTexture · wearTexture · animations
 · mag.rotateTexture("id", angle); — rotate only the texture (the object stays · counterclockwise +)
+· YunMint (Use YunMint call yun;) — obJector's 3D camera (instead of SeongBin · same names) · setCam · setMainCamas · cam.name.moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · follow · setZoom · setFov · orbit — SeongBin cannot be used with obJector
+· oje.rotateObj("id", [x, y, z], ms); — turn a 3D model per x · y · z axis (UI still takes one angle)
+· Lite (web edition) also gets polygon textures · mag.rotateTexture · YunMint
 Fixed
 · Rotated rectangles and circles with a texture lost their color effect (setObjColor) and transparency (EXE) · rotated text lost its transparency too
 

@@ -1,5 +1,6 @@
 // SeongBin — built-in sub-library of Canvas · cameras (read-only reference)
 // It depends on Canvas (under DisPlayer): the same file needs Use DisPlayer and Use Canvas.
+// Cannot be used with obJector (3D) — the 3D camera is YunMint.
 //
 // ── Use ────────────────────────────────
 //   Use DisPlayer call dis;
