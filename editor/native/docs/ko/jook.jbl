@@ -34,6 +34,7 @@
 //   jook.obj.id.setObjMaterialAs("머티리얼");
 //                                    마찰 · 밀도 · 반발계수 (= 탄성계수) 를 옮김 · 질량 = 밀도 × 부피 · id 가 변수면 jook.setObjMaterialAs(id, "머티리얼");
 //   jook.setCenter("id", [x, y, z]); 무게 중심 (몸 가운데 기준 · 모델을 돌리기 전 좌표 · 처음 [0, 0, 0] = 가운데)
+//                                    · setMassCenter 도 같은 명령
 //   jook.setSpin("id", [x, y, z]);   각속도 (도/초 · 세계 축) · [0, 0, 0] = 멈춤
 //   jook.obj.id.angle.X · Y · Z      회전 각도 (도 · 처음 0 · 읽기 · 넣기 — jook.obj.c1.angle.Y = 45; · Z → X → Y 차례 · 귀속된 파일에서는 jook.obj.angle.X)
 //   · 회전하는 몸끼리: 상자 = 면을 잘라 접점을 찾음 (모서리끼리만 닿을 때는 근사) · 공 = 가장 가까운 점 · 한 단계의 접점을 모아 여러 번 풀어 쌓인 상자도 섬

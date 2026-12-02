@@ -260,6 +260,7 @@ colliders	setLink	func	("id1", "id2")	setLink("$0", "");	colliders · tie two ob
 colliders	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	colliders · material (friction · density · restitution)
 colliders	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	colliders · apply a material (this form when id is a variable)
 colliders	setCenter	func	("id", [x, y])	setCenter("$0", [0, 0]);	colliders · center of mass (turns on rotation physics)
+colliders	setMassCenter	func	("id", [x, y])	setMassCenter("$0", [0, 0]);	colliders · center of mass (turns on rotation physics)
 colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · angular velocity (deg/s)
 colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · mass (default = density × area ÷ 10000)
 colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · impulse (velocity += impulse / mass)
@@ -322,6 +323,7 @@ jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · show body outlines
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · material (friction · density · restitution)
 jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · apply a material (this form when id is a variable)
 jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · center of mass
+jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook · center of mass
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · rotation physics on/off (all bodies · off by default)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · whether rotation physics is on (bit)
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · angular velocity (deg/s)

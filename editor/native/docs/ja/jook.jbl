@@ -34,6 +34,7 @@
 //   jook.obj.id.setObjMaterialAs("マテリアル");
 //                                    摩擦 · 密度 · 反発係数 (= 弾性係数) を写す · 質量 = 密度 × 体積 · id が変数なら jook.setObjMaterialAs(id, "マテリアル");
 //   jook.setCenter("id", [x, y, z]); 重心 (体の中心から · モデルを回す前の座標 · 最初 [0, 0, 0] = 中心)
+//                                    · setMassCenter も同じコマンド
 //   jook.setSpin("id", [x, y, z]);   角速度 (度/秒 · 世界の軸) · [0, 0, 0] = 止める
 //   jook.obj.id.angle.X · Y · Z      回転角 (度 · 最初 0 · 読み書き — jook.obj.c1.angle.Y = 45; · Z → X → Y の順 · 帰属したファイルでは jook.obj.angle.X)
 //   · 回転する体どうし: 箱 = 面を切り取って接点を求める (辺どうしだけの接触は近似) · 球 = 最も近い点 · 1 ステップの接点をまとめて何度も解くので積んだ箱も立つ

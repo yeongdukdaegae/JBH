@@ -34,6 +34,7 @@
 //   jook.obj.id.setObjMaterialAs("material");
 //                                    copies friction · density · restitution (= elasticity) · mass = density × volume · when id is a variable: jook.setObjMaterialAs(id, "material");
 //   jook.setCenter("id", [x, y, z]); center of mass (from the body center · unrotated model coordinates · default [0, 0, 0] = center)
+//                                    · setMassCenter is the same command
 //   jook.setSpin("id", [x, y, z]);   angular velocity (deg/s · world axes) · [0, 0, 0] = stop
 //   jook.obj.id.angle.X · Y · Z      rotation angle (deg · default 0 · read and write — jook.obj.c1.angle.Y = 45; · order Z → X → Y · in a bound file jook.obj.angle.X)
 //   · rotating bodies: boxes find contacts by clipping faces (edge-only contacts are approximate) · balls use the closest point · all contacts of a step are solved together several times so stacks stand

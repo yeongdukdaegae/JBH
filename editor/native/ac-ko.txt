@@ -260,6 +260,7 @@ colliders	setLink	func	("id1", "id2")	setLink("$0", "");	colliders · 두 오브
 colliders	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	colliders · 머티리얼 (마찰 · 밀도 · 반발계수)
 colliders	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	colliders · 머티리얼 입히기 (id 가 변수면 이 꼴)
 colliders	setCenter	func	("id", [x, y])	setCenter("$0", [0, 0]);	colliders · 무게 중심 (정하면 회전 물리가 켜짐)
+colliders	setMassCenter	func	("id", [x, y])	setMassCenter("$0", [0, 0]);	colliders · 무게 중심 (정하면 회전 물리가 켜짐)
 colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · 각속도 (도/초)
 colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · 질량 (처음 = 밀도 × 넓이 ÷ 10000)
 colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · 충격량 (속도 += 충격량 / 질량)
@@ -322,6 +323,7 @@ jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 몸 테두리 보이기
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · 머티리얼 (마찰 · 밀도 · 반발계수)
 jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · 머티리얼 입히기 (id 가 변수면 이 꼴)
 jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · 무게 중심
+jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook · 무게 중심
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 회전 물리 켜기 · 끄기 (모든 몸 · 처음 끔)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 회전 물리가 켜졌는지 (bit)
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 각속도 (도/초)

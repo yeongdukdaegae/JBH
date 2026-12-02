@@ -34,6 +34,7 @@
 //   jook.obj.id.setObjMaterialAs("材质");
 //                                    复制摩擦 · 密度 · 恢复系数 (= 弹性系数) · 质量 = 密度 × 体积 · id 是变量时用 jook.setObjMaterialAs(id, "材质");
 //   jook.setCenter("id", [x, y, z]); 重心 (相对物体中心 · 模型旋转前的坐标 · 默认 [0, 0, 0] = 中心)
+//                                    · setMassCenter 是同一个命令
 //   jook.setSpin("id", [x, y, z]);   角速度 (度/秒 · 世界坐标轴) · [0, 0, 0] = 停止
 //   jook.obj.id.angle.X · Y · Z      旋转角度 (度 · 默认 0 · 可读可写 — jook.obj.c1.angle.Y = 45; · Z → X → Y 顺序 · 归属文件中为 jook.obj.angle.X)
 //   · 旋转的物体之间: 盒子 = 裁剪面求接触点 (只有边与边接触时为近似) · 球 = 最近点 · 每一步的接触点一起反复求解, 叠起来的盒子也能立住

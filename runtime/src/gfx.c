@@ -1186,7 +1186,7 @@ static const char *sndPath(const char *fid, Node *n) {
 static int tagArg(const char *name) {   /* TAG_ARG — id 가 몇 번째 값인지 (-1 = 없음) */
     static const struct { const char *n; int k; } T_[] = {{"setTextNudge",0},{"setObjNudge",0},{"setObject",1},{"setText",2},{"setObjScale",0},{"setObjPos",0},{"moveObj",0},{"nudgeObj",0},{"removeObj",0},{"escParent",0},{"splitParent",0},
         {"setObjLayer",0},{"ascendObjLayer",0},{"tagObj",0},{"getVar",0},{"setObjCyl",1},{"setObjAlpha",0},{"setObjColor",0},{"setObjOverlay",0},{"setGlow",0},{"rotateObj",0},{"setObjTexture",0},{"wearTexture",0},{"rotateTexture",0},{"setModelPos",0},{"moveModel",0},{"rotateModel",0},{"setRotation",0},{"setModelScale",0},{"applyAnime",0},{"runAnime",0},{"breakAnime",0},
-        {"setTxtContent",0},{"disableObj",0},{"enableObj",0},{"setExistableScene",1},{"setasButton",0},{"setUi",0},{"bindInput",0},{"setLink",0},{"setVelocity",0},{"setVelocityX",0},{"setVelocityY",0},{"setAnchor",0},{"setCollider",2},{"setColider",2},{"setTrigger",2},{"setObjMaterialAs",0},{"setCenter",0},{"setMass",0},{"push",0},{"setSpin",0},{NULL,0}};
+        {"setTxtContent",0},{"disableObj",0},{"enableObj",0},{"setExistableScene",1},{"setasButton",0},{"setUi",0},{"bindInput",0},{"setLink",0},{"setVelocity",0},{"setVelocityX",0},{"setVelocityY",0},{"setAnchor",0},{"setCollider",2},{"setColider",2},{"setTrigger",2},{"setObjMaterialAs",0},{"setCenter",0},{"setMassCenter",0},{"setMass",0},{"push",0},{"setSpin",0},{NULL,0}};
     for (int i = 0; T_[i].n; i++) if (!strcmp(T_[i].n, name)) return T_[i].k;
     return -1;
 }
@@ -1795,7 +1795,7 @@ static int boxCall(Node *c, Env *env, const char *n) {
     if (IS("setMaterial")) { matSet(c, env); return S_OK; }
     Obj *o = bodyOf(c, env); M3 *m = o->m3;
     if (IS("setObjMaterialAs")) { PhysMat *t = matOf(c, env, 1); m->bfric = t->f; m->bfricSet = 1; m->bdens = t->d; m->bmass = 0; m->be = t->e; return S_OK; }
-    if (IS("setCenter")) {   /* 무게 중심 (몸 가운데 기준 · 모델을 돌리기 전 좌표) — 회전 물리는 jook.enableColRot(true) 로 켬 */
+    if (IS("setCenter") || IS("setMassCenter")) {   /* 무게 중심 (몸 가운데 기준 · 모델을 돌리기 전 좌표) — 회전 물리는 jook.enableColRot(true) 로 켬 */
         double v[3]; mat13(c->args.v[1], env, v);
         memcpy(m->bcom, v, sizeof v); return S_OK;
     }
@@ -2152,7 +2152,7 @@ static int gfxCallInner(Node *c, Env *env) {
             Obj *o = objOf(idArg(c, 0, env), c); PhysMat *m = matOf(c, env, 1);
             o->cFric = m->f; o->cFricSet = 1; o->cDens = m->d; o->cMassSet = 0; o->colE = m->e; return S_OK;
         }
-        if (IS("setCenter")) {   /* 무게 중심 (콜라이더 가운데 기준 · 오브젝트를 돌리기 전 좌표) — 정하면 회전 물리가 켜짐 */
+        if (IS("setCenter") || IS("setMassCenter")) {   /* 무게 중심 (콜라이더 가운데 기준 · 오브젝트를 돌리기 전 좌표) — 정하면 회전 물리가 켜짐 */
             Obj *o = objOf(idArg(c, 0, env), c); double v[2]; C.curObj = o; mat12(c->args.v[1], env, v); C.curObj = NULL;
             if (!o->hasCol) RT(c, "'%s' 에 콜라이더가 없습니다 (col.setCollider 로 먼저 붙이십시오)", o->id);
             o->cCom[0] = v[0]; o->cCom[1] = v[1]; o->cRot = 1; physKick(o); return S_OK;

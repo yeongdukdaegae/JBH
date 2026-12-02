@@ -24,7 +24,7 @@ run{
     jook.setBox([2, 1, 0], [4, 2, 4], "ledge", 0, false);
     oje.setCube([3.7, 2.5, 0], [1, 1, 1], "tip", "#ff9f5d");
     jook.setBox([3.7, 2.5, 0], [1, 1, 1], "tip", 0, true);
-    jook.setCenter("tip", [0.45, 0, 0]);
+    jook.setMassCenter("tip", [0.45, 0, 0]);
     oje.setCube([1.5, 2.5, 0], [1, 1, 1], "stay", "#9fe870");
     jook.setBox([1.5, 2.5, 0], [1, 1, 1], "stay", 0, true);
     jook.setCenter("stay", [0, 0, 0]);

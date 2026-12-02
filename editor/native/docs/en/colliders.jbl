@@ -46,6 +46,7 @@
 //   col.setMass("id", mass);         mass (default = density × width × height ÷ 10000 — 100 × 100 with density 1 = mass 1 · density defaults to 1)
 //   col.push("id", [x, y]);          impulse (mass × velocity) — velocity changes by impulse / mass (heavy things move less)
 //   col.setCenter("id", [x, y]);     center of mass (from the collider center · unrotated coordinates) — turns on rotation physics for that object
+//                                    · setMassCenter is the same command
 //                                    · it spins when hit on a corner and tips over when its center of mass leaves its support · [0, 0] = center (uniform body)
 //   col.setSpin("id", degrees);      angular velocity (deg/s · counterclockwise +) — only objects with rotation physics turn
 //   obj.id.Angle                     rotation angle (deg · counterclockwise + · read-only)

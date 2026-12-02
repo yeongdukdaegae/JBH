@@ -260,6 +260,7 @@ colliders	setLink	func	("id1", "id2")	setLink("$0", "");	colliders · 把两个�
 colliders	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	colliders · 材质 (摩擦 · 密度 · 恢复系数)
 colliders	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	colliders · 套用材质 (id 是变量时用这种写法)
 colliders	setCenter	func	("id", [x, y])	setCenter("$0", [0, 0]);	colliders · 重心 (设置后开启旋转物理)
+colliders	setMassCenter	func	("id", [x, y])	setMassCenter("$0", [0, 0]);	colliders · 重心 (设置后开启旋转物理)
 colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · 角速度 (度/秒)
 colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · 质量 (默认 = 密度 × 面积 ÷ 10000)
 colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · 冲量 (速度 += 冲量 / 质量)
@@ -322,6 +323,7 @@ jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 显示物体边框
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · 材质 (摩擦 · 密度 · 恢复系数)
 jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · 套用材质 (id 是变量时用这种写法)
 jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · 重心
+jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook · 重心
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 开启 · 关闭旋转物理 (所有物体 · 默认关闭)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 旋转物理是否开启 (bit)
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)

@@ -36,7 +36,7 @@ run{
     col.setCollider([200, -100], [200, 20], "ledge", 0, false);
     dis.setObject([280, -50], "tip", [80, 80], "#ff9f5d");
     col.setCollider([280, -50], [80, 80], "tip", 0, true);
-    col.setCenter("tip", [30, 0]);
+    col.setMassCenter("tip", [30, 0]);
     dis.setObject([150, -50], "stay", [80, 80], "#9fe870");
     col.setCollider([150, -50], [80, 80], "stay", 0, true);
     col.setCenter("stay", [0, 0]);

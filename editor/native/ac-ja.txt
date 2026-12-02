@@ -260,6 +260,7 @@ colliders	setLink	func	("id1", "id2")	setLink("$0", "");	colliders · 2 つの�
 colliders	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	colliders · マテリアル (摩擦 · 密度 · 反発係数)
 colliders	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	colliders · マテリアルを適用 (id が変数ならこの形)
 colliders	setCenter	func	("id", [x, y])	setCenter("$0", [0, 0]);	colliders · 重心 (決めると回転物理がオン)
+colliders	setMassCenter	func	("id", [x, y])	setMassCenter("$0", [0, 0]);	colliders · 重心 (決めると回転物理がオン)
 colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · 角速度 (度/秒)
 colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · 質量 (最初 = 密度 × 面積 ÷ 10000)
 colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · 力積 (速度 += 力積 / 質量)
@@ -322,6 +323,7 @@ jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 体の枠を表示
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · マテリアル (摩擦 · 密度 · 反発係数)
 jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · マテリアルを適用 (id が変数ならこの形)
 jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · 重心
+jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook · 重心
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 回転物理のオン · オフ (すべての体 · 最初はオフ)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 回転物理がオンか (bit)
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
