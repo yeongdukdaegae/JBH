@@ -28,6 +28,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "../sdk/jdh_plugin.h"   /* 플러그인 (C DLL) 이 받는 JdhHost */
+#include "jbp.h"                 /* .jbp 묶음 (zip) · plugin.json */
 #include "../win/version.h"   /* JDH_VERSION · JDH_PRODUCT (jdh.c · 설치 프로그램 · exe 버전 정보와 한 곳) */
 #define JDH_WIDEN2(x) L##x
 #define JDH_WIDEN(x) JDH_WIDEN2(x)
@@ -328,7 +329,7 @@ static void plAcAppend(void); static void plDocsAdd(void); static void plFire(in
 static int PANON = -1;   /* 보이는 플러그인 도구 창 (-1 = 없음) */
 typedef struct { wchar_t title[64], icon[8]; HWND h; } PlPanel;   /* 플러그인 도구 창 (host->panel) */
 static PlPanel PLP[8]; static int NPLP;
-typedef struct { wchar_t name[64], path[MAX_PATH]; int on; HMODULE mod; void (*stop)(void); } Plug;   /* %APPDATA%\JDH\plugins\*.dll */
+typedef struct { wchar_t name[64], title[128], path[MAX_PATH], dir[MAX_PATH]; int on; HMODULE mod; void (*stop)(void); } Plug;   /* %APPDATA%\JDH\plugins\*.dll (dir 없음) · plugins\<id>\ (.jbp · plugin.json · name = id · title = 이름) */
 static Plug PLG[32]; static int NPLG, NPLOAD;
 static int SAFE; static int plTrash(const wchar_t *path); static void plListPath(wchar_t *o); static void cmdImportant(HWND owner);
 static void plScan(void); static void plSaveList(void); static int cmdRepair(void); static void plDir(wchar_t *o); static void cmdPlApply(HWND owner);
@@ -2107,11 +2108,17 @@ static PaItem PAI[64]; static int NPAI, paSel = -1, paTop;   /* paTop = 위로 �
 static void paScan(void) {
     NPAI = 0; wcscpy(PAI[0].name, L"hello"); PAI[0].basic = 1; NPAI = 1;
     wchar_t dir[MAX_PATH], pat[MAX_PATH]; plDir(dir); if (!dir[0]) return;   /* PLG (불러온 것) 은 건드리지 않음 */
-    _snwprintf(pat, MAX_PATH, L"%ls\\*.dll", dir); pat[MAX_PATH - 1] = 0;
+    _snwprintf(pat, MAX_PATH, L"%ls\\*", dir); pat[MAX_PATH - 1] = 0;
     WIN32_FIND_DATAW f; HANDLE fh = FindFirstFileW(pat, &f); if (fh == INVALID_HANDLE_VALUE) return;
     do {
-        if (NPAI >= 64 || (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
-        wchar_t n[64]; wcsncpy(n, f.cFileName, 63); n[63] = 0; wchar_t *dot = wcsrchr(n, L'.'); if (dot) *dot = 0;
+        if (NPAI >= 64 || f.cFileName[0] == L'.' || f.cFileName[0] == L'_') continue;
+        wchar_t n[64]; wcsncpy(n, f.cFileName, 63); n[63] = 0;
+        if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {   /* .jbp 폴더 = plugin.json 의 이름 */
+            wchar_t jp[MAX_PATH]; _snwprintf(jp, MAX_PATH, L"%ls\\%ls\\plugin.json", dir, f.cFileName); jp[MAX_PATH - 1] = 0;
+            DWORD jn = 0; char *js = readFileA(jp, &jn); if (!js) continue;
+            JbpInfo in; char err[200]; int bad = jbpInfoParse(js, &in, err, sizeof err); free(js); if (bad) continue;
+            MultiByteToWideChar(CP_UTF8, 0, in.name, -1, n, 64); n[63] = 0;
+        } else { size_t L = wcslen(n); if (L < 5 || _wcsicmp(n + L - 4, L".dll")) continue; n[L - 4] = 0; }
         if (!_wcsicmp(n, L"hello")) continue;
         wcscpy(PAI[NPAI].name, n); PAI[NPAI].basic = 0; NPAI++;
     } while (FindNextFileW(fh, &f));
@@ -2272,7 +2279,7 @@ static int setCmd(HWND d, int id, int code) {
     if (id == ID_D_FIRST + 9) { CFG.sepCon = !CFG.sepCon; cfgSave(); SetWindowLongPtrW(sSepCon, GWLP_USERDATA, CFG.sepCon ? BS_J_CHKON : BS_J_CHKOFF); InvalidateRect(sSepCon, NULL, FALSE); return 0; }
     if (id >= ID_D_FIRST + 20 && id < ID_D_FIRST + 28) {   /* 플러그인 켜기 · 끄기 (다음에 열 때부터) */
         int k = id - ID_D_FIRST - 20; if (k >= NPLG) return 0;
-        if (!PLG[k].on) { wchar_t m[1024]; _snwprintf(m, 1024, T(S_PL_WARN), PLG[k].name); m[1023] = 0; if (MessageBoxW(d, m, L"JawBreaker Dev.", MB_OKCANCEL | MB_ICONWARNING) != IDOK) return 0; }
+        if (!PLG[k].on) { wchar_t m[1024]; _snwprintf(m, 1024, T(S_PL_WARN), PLG[k].title); m[1023] = 0; if (MessageBoxW(d, m, L"JawBreaker Dev.", MB_OKCANCEL | MB_ICONWARNING) != IDOK) return 0; }
         PLG[k].on = !PLG[k].on; plSaveList(); SetWindowLongPtrW(sPl[k], GWLP_USERDATA, PLG[k].on ? BS_J_CHKON : BS_J_CHKOFF); InvalidateRect(sPl[k], NULL, FALSE); status(L"%ls", T(S_PL_RESTART)); return 0;
     }
     if (id == ID_D_FIRST + 30) { wchar_t dir[MAX_PATH]; plDir(dir); if (dir[0]) { wchar_t up[MAX_PATH]; wcscpy(up, dir); wchar_t *sl = wcsrchr(up, L'\\'); if (sl) { *sl = 0; CreateDirectoryW(up, NULL); } CreateDirectoryW(dir, NULL); ShellExecuteW(NULL, L"explore", dir, NULL, NULL, SW_SHOWNORMAL); } return 0; }
@@ -2281,9 +2288,9 @@ static int setCmd(HWND d, int id, int code) {
     if (id == ID_D_FIRST + 37) { cmdImportant(d); return sRestart; }
     if (SAFE && id >= ID_D_FIRST + 50 && id < ID_D_FIRST + 58) {   /* 안전 모드: 플러그인 하나 지우기 (휴지통) */
         int k = id - ID_D_FIRST - 50; if (k >= NPLG) return 0;
-        wchar_t m[512]; _snwprintf(m, 512, T(S_PL_DEL_ASK), PLG[k].name); m[511] = 0;
+        wchar_t m[512]; _snwprintf(m, 512, T(S_PL_DEL_ASK), PLG[k].title); m[511] = 0;
         if (MessageBoxW(d, m, L"JawBreaker Dev.", MB_OKCANCEL | MB_ICONWARNING) != IDOK) return 0;
-        if (!plTrash(PLG[k].path)) { _snwprintf(m, 512, T(S_PL_DEL_FAIL), PLG[k].name); m[511] = 0; MessageBoxW(d, m, L"JawBreaker Dev.", MB_ICONERROR); return 0; }
+        if (!plTrash(PLG[k].dir[0] ? PLG[k].dir : PLG[k].path)) { _snwprintf(m, 512, T(S_PL_DEL_FAIL), PLG[k].title); m[511] = 0; MessageBoxW(d, m, L"JawBreaker Dev.", MB_ICONERROR); return 0; }
         PLG[k].on = 0; plSaveList(); sReopen = 1; return 1;   /* 목록을 다시 그림 */
     }
     if (SAFE && id == ID_D_FIRST + 36) {   /* 안전 모드: 전부 초기화 */
@@ -2311,7 +2318,7 @@ static HWND buildImportant(DlgCtx *c) {
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PL), 0);
     if (!NPLG) { dlgLabel(d, M + LW, y + SC(2), fw, SC(40), T(S_PL_NONE), 1); y += SC(44); }
     for (int i = 0; i < NPLG && i < 8; i++) { int dw = SAFE ? SC(84) : 0;   /* 안전 모드: 불러오지 않았으니 지울 수 있음 */
-        sPl[i] = dlgButton(d, ID_D_FIRST + 20 + i, M + LW, y, fw - dw, SC(28), PLG[i].name, PLG[i].on ? BS_J_CHKON : BS_J_CHKOFF);
+        sPl[i] = dlgButton(d, ID_D_FIRST + 20 + i, M + LW, y, fw - dw, SC(28), PLG[i].title, PLG[i].on ? BS_J_CHKON : BS_J_CHKOFF);
         if (SAFE) dlgButton(d, ID_D_FIRST + 50 + i, M + LW + fw - dw + SC(6), y, dw - SC(6), SC(28), T(S_PL_DEL), BS_J_PLAIN);
         y += SC(32); }
     y += SC(8);
@@ -2896,13 +2903,24 @@ static void plListPath(wchar_t *o) { wchar_t a[MAX_PATH]; DWORD n = GetEnvironme
 static void plScan(void) {
     NPLG = 0; wchar_t d[MAX_PATH], pat[MAX_PATH], lp[MAX_PATH]; plDir(d); if (!d[0]) return;
     char *list = NULL; DWORD ln = 0; plListPath(lp); if (lp[0]) list = readFileA(lp, &ln);
-    _snwprintf(pat, MAX_PATH, L"%ls\\*.dll", d); pat[MAX_PATH - 1] = 0;
+    _snwprintf(pat, MAX_PATH, L"%ls\\*", d); pat[MAX_PATH - 1] = 0;
     WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(pat, &f);
     if (h != INVALID_HANDLE_VALUE) {
         do {
-            if (NPLG >= 32 || (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+            if (NPLG >= 32 || f.cFileName[0] == L'.' || f.cFileName[0] == L'_') continue;
             Plug *p = &PLG[NPLG]; ZeroMemory(p, sizeof *p);
-            wcsncpy(p->name, f.cFileName, 63); _snwprintf(p->path, MAX_PATH, L"%ls\\%ls", d, f.cFileName); p->path[MAX_PATH - 1] = 0;
+            if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {   /* .jbp 로 설치한 폴더: plugin.json 의 id · name · dll */
+                wchar_t jp[MAX_PATH]; _snwprintf(jp, MAX_PATH, L"%ls\\%ls\\plugin.json", d, f.cFileName); jp[MAX_PATH - 1] = 0;
+                DWORD jn = 0; char *js = readFileA(jp, &jn); if (!js) continue;
+                JbpInfo in; char err[200]; int bad = jbpInfoParse(js, &in, err, sizeof err); free(js); if (bad) continue;
+                wchar_t dll[256]; MultiByteToWideChar(CP_UTF8, 0, in.dll, -1, dll, 256); for (wchar_t *q = dll; *q; q++) if (*q == L'/') *q = L'\\';
+                wcsncpy(p->name, f.cFileName, 63); MultiByteToWideChar(CP_UTF8, 0, in.name, -1, p->title, 128); p->title[127] = 0;
+                _snwprintf(p->dir, MAX_PATH, L"%ls\\%ls", d, f.cFileName); p->dir[MAX_PATH - 1] = 0;
+                _snwprintf(p->path, MAX_PATH, L"%ls\\%ls", p->dir, dll); p->path[MAX_PATH - 1] = 0;
+            } else {
+                size_t L = wcslen(f.cFileName); if (L < 5 || _wcsicmp(f.cFileName + L - 4, L".dll")) continue;
+                wcsncpy(p->name, f.cFileName, 63); wcsncpy(p->title, f.cFileName, 127); _snwprintf(p->path, MAX_PATH, L"%ls\\%ls", d, f.cFileName); p->path[MAX_PATH - 1] = 0;
+            }
             if (list) { char nm[200]; WideCharToMultiByte(CP_UTF8, 0, p->name, -1, nm, 200, NULL, NULL); size_t L = strlen(nm);
                 for (char *q = list; (q = strstr(q, nm)); q += L) if ((q == list || q[-1] == '\n') && (q[L] == '\r' || q[L] == '\n' || !q[L])) { p->on = 1; break; } }
             NPLG++;
@@ -3009,7 +3027,7 @@ static void plLoadAll(void) {
     HOST.file = phFile; HOST.project = phProject; HOST.open = phOpen; HOST.complete = phComplete; HOST.doc = phDoc; HOST.panel = phPanel; HOST.on = phOn; HOST.free = phFree; HOST.color = phColor;
     for (int i = 0; i < NPLG; i++) {
         Plug *p = &PLG[i]; if (!p->on) continue;
-        p->mod = LoadLibraryW(p->path);
+        p->mod = LoadLibraryExW(p->path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);   /* 플러그인 폴더의 다른 DLL 도 찾음 */
         if (!p->mod) { logLine(T(S_PL_FAIL), p->name, L"LoadLibrary"); continue; }
         int (*init)(const JdhHost *) = (int (*)(const JdhHost *))(void *)GetProcAddress(p->mod, "jdh_plugin_init");
         if (!init) { logLine(T(S_PL_FAIL), p->name, L"jdh_plugin_init"); FreeLibrary(p->mod); p->mod = NULL; continue; }

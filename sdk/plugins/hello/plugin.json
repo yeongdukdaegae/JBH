@@ -1,0 +1,9 @@
+{
+    "id": "hello",
+    "name": "hello",
+    "version": "1.0",
+    "author": "JawBreaker",
+    "description": "예제 플러그인 — 메뉴 · 단축키 Ctrl+Shift+H · 자동완성 · 설명서 쪽 · 도구 창 · 저장 알림",
+    "api": 1,
+    "dll": "hello.dll"
+}
