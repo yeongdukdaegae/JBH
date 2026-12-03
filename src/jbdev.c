@@ -2575,7 +2575,7 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     }
     tabMark(d, 2); if (y > yEnd) yEnd = y; y = y0;   /* ── 버그 제보 ── */
     {
-        dlgLabel(d, M, y, W - 2 * M, SC(84), T(S_BUG_HINT), 1); y += SC(96);
+        dlgLabel(d, M, y, W - 2 * M, SC(60), T(S_BUG_HINT), 1); y += SC(72);
         dlgLabel(d, M, y, W - 2 * M, SC(20), T(S_BUG_INFO), 0); y += SC(26);
         wchar_t info[1200]; bugInfo(info, 1200);
         HWND e = CreateWindowExW(0, L"EDIT", info, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, M, y, W - 2 * M, SC(110), d, (HMENU)(INT_PTR)(ID_D_FIRST + 44), GetModuleHandleW(NULL), NULL);
