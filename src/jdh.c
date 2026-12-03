@@ -2972,6 +2972,79 @@ static int cmdPlugin(int argc, char **argv) {
     die("jdh plugin new <이름> · build <폴더> · install <파일.dll> · list");
     return 2;
 }
+/* ================= jdh safe — 플러그인 안전 모드 (플러그인끼리 충돌해 Dev. 가 안 열릴 때) =================
+ *   콘솔 메뉴: 목록 (켜짐 · 꺼짐) · 번호 = 켜기 / 끄기 · d 번호 = 지우기 · r = 전부 초기화 · e = 안전 모드로 Dev. 열기 (--safe = 플러그인 없이) · q = 끝
+ *   jdh safe open = 메뉴 없이 바로 안전 모드로 Dev. · 항목 = 플러그인 폴더의 *.dll · 하위 폴더 (.jbp 로 설치한 것) */
+typedef struct { char name[256]; int dir, on; } SafeItem;
+static char *plugList(void) { char *pd = plugDir(); char *sl = strrchr(pd, '\\'); char *s2 = strrchr(pd, '/'); if (s2 > sl) sl = s2; if (sl) *sl = 0; char *r = fmtdup("%s/plugins.txt", pd); free(pd); return r; }
+static int safeScan(SafeItem *it, int max) {
+    char *pd = plugDir(), *lp = plugList(); size_t ln = 0; unsigned char *lb = isFile(lp) ? readAll(lp, &ln) : NULL; char *list = lb ? (char *)lb : NULL;
+    int n = 0; DIR *dd = opendir(pd); struct dirent *e;
+    if (dd) {
+        while ((e = readdir(dd)) && n < max) {
+            if (e->d_name[0] == '.' || e->d_name[0] == '_') continue;
+            char *p = fmtdup("%s/%s", pd, e->d_name); int isd = isDir(p); size_t L = strlen(e->d_name); free(p);
+            if (!isd && (L < 5 || strcmp(e->d_name + L - 4, ".dll"))) continue;
+            SafeItem *s = &it[n]; snprintf(s->name, sizeof s->name, "%s", e->d_name); s->dir = isd; s->on = 0;
+            if (list) for (char *q = list; (q = strstr(q, s->name)); q += L) if ((q == list || q[-1] == '\n') && (q[L] == '\r' || q[L] == '\n' || !q[L])) { s->on = 1; break; }
+            n++;
+        }
+        closedir(dd);
+    }
+    for (int i = 1; i < n; i++) for (int j = i; j > 0 && strcmp(it[j - 1].name, it[j].name) > 0; j--) { SafeItem t = it[j]; it[j] = it[j - 1]; it[j - 1] = t; }
+    free(lb); free(pd); free(lp); return n;
+}
+static void safeSave(SafeItem *it, int n) {
+    char *lp = plugList(), *b = xdup(""); for (int i = 0; i < n; i++) if (it[i].on) b = catf(b, "%s\n", it[i].name);
+    writeAll(lp, (unsigned char *)b, strlen(b)); free(b); free(lp);
+}
+static int safeOpenDev(void) {
+#ifdef _WIN32
+    char exe[MAX_PATH]; DWORD n = GetModuleFileNameA(NULL, exe, MAX_PATH);
+    if (!n || n >= MAX_PATH) die("jdh 의 위치를 알 수 없습니다");
+    char *sl = strrchr(exe, '\\'); if (sl) *sl = 0;
+    char *dev = fmtdup("%s\\jbdev.exe", exe);
+    if (!isFile(dev)) die("jbdev.exe 가 없습니다: %s", dev);
+    if ((INT_PTR)ShellExecuteA(NULL, "open", dev, "--safe", NULL, SW_SHOWNORMAL) <= 32) die("JawBreaker Dev. 를 열 수 없습니다");
+    printf("✔ 안전 모드로 JawBreaker Dev. 를 열었습니다 (플러그인을 불러오지 않음)\n"); free(dev); return 0;
+#else
+    printf("(Windows 가 아니라 Dev. 는 열지 않습니다 · 안전 모드 = jbdev.exe --safe)\n"); return 0;
+#endif
+}
+static int safeYes(const char *q) { char b[32]; printf("%s (y/n) ", q); fflush(stdout); if (!fgets(b, sizeof b, stdin)) return 0; return b[0] == 'y' || b[0] == 'Y'; }
+static int cmdSafe(int argc, char **argv) {
+    if (argc > 2 && !strcmp(argv[2], "open")) return safeOpenDev();
+    char *pd = plugDir(); SafeItem it[128];
+    printf("JawBreaker Dev. 안전 모드\n  플러그인끼리 충돌해 Dev. 가 열리지 않거나 이상할 때 씁니다. 여기서 끄거나 지운 뒤 Dev. 를 엽니다.\n  플러그인 폴더: %s\n  (먼저 JawBreaker Dev. 를 모두 닫으십시오 — 열린 동안에는 DLL 을 지울 수 없습니다)\n", pd);
+    for (;;) {
+        int n = safeScan(it, 128);
+        printf("\n");
+        if (!n) printf("  (설치된 플러그인이 없습니다)\n");
+        for (int i = 0; i < n; i++) printf("  %2d. [%s] %s%s\n", i + 1, it[i].on ? "켜짐" : "꺼짐", it[i].name, it[i].dir ? "/" : "");
+        printf("\n  번호 = 켜기 / 끄기 · a = 모두 끄기 · d 번호 = 지우기 · r = 전부 초기화 (모두 지움) · e = 안전 모드로 Dev. 열기 · q = 끝\n> "); fflush(stdout);
+        char b[64]; if (!fgets(b, sizeof b, stdin)) break;
+        char *c = b; while (*c == ' ') c++; size_t L = strlen(c); while (L && (c[L - 1] == '\n' || c[L - 1] == '\r' || c[L - 1] == ' ')) c[--L] = 0;
+        if (!*c) continue;
+        if (!strcmp(c, "q")) break;
+        if (!strcmp(c, "e")) { free(pd); return safeOpenDev(); }
+        if (!strcmp(c, "a")) { for (int i = 0; i < n; i++) it[i].on = 0; safeSave(it, n); printf("✔ 모두 껐습니다\n"); continue; }
+        if (!strcmp(c, "r")) {
+            if (!safeYes("설치한 플러그인을 모두 지우고 켜진 목록도 비웁니다. 되돌릴 수 없습니다. 진행하겠습니까?")) continue;
+            int bad = 0; for (int i = 0; i < n; i++) { char *p = fmtdup("%s/%s", pd, it[i].name); if (it[i].dir) rmTree(p); else remove(p); if (isFile(p) || isDir(p)) { printf("✖ 지우지 못했습니다 (Dev. 가 열려 있습니까?): %s\n", it[i].name); bad = 1; } free(p); }
+            { char *dd = fmtdup("%s/_docs", pd); rmTree(dd); free(dd); }
+            safeSave(it, 0); printf(bad ? "✖ 일부를 지우지 못했습니다\n" : "✔ 전부 초기화했습니다\n"); continue;
+        }
+        if (c[0] == 'd') { int k = atoi(c + 1); if (k < 1 || k > n) { printf("✖ 번호가 없습니다\n"); continue; }
+            char q[400]; snprintf(q, sizeof q, "'%s' 을(를) 지우겠습니까?", it[k - 1].name); if (!safeYes(q)) continue;
+            char *p = fmtdup("%s/%s", pd, it[k - 1].name); if (it[k - 1].dir) rmTree(p); else remove(p);
+            if (isFile(p) || isDir(p)) printf("✖ 지우지 못했습니다 (Dev. 가 열려 있습니까?): %s\n", it[k - 1].name);
+            else { it[k - 1].on = 0; safeSave(it, n); printf("✔ 지웠습니다: %s\n", it[k - 1].name); }
+            free(p); continue; }
+        { int k = atoi(c); if (k < 1 || k > n) { printf("✖ 알 수 없는 입력입니다: %s\n", c); continue; }
+          it[k - 1].on = !it[k - 1].on; safeSave(it, n); printf("✔ %s: %s\n", it[k - 1].name, it[k - 1].on ? "켰습니다" : "껐습니다"); }
+    }
+    free(pd); return 0;
+}
 static void usage(void) {
     puts("jdh " JDH_VERSION " — JawBreaker Development Helper\n"
          "\n"
@@ -3065,6 +3138,7 @@ int main(int argc, char **argv) {
     const char *a = argv[1], *b = argc > 2 ? argv[2] : NULL;
     if (!strcmp(a, "version")) { puts("jdh " JDH_VERSION); return 0; }
     if (!strcmp(a, "open")) return cmdOpen();
+    if (!strcmp(a, "safe")) return cmdSafe(argc, argv);
     if (!strcmp(a, "port")) return cmdPort(argc, argv);
     if (!strcmp(a, "plugin")) return cmdPlugin(argc, argv);
     if (!strcmp(a, "update")) {
