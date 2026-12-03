@@ -194,5 +194,5 @@ static const wchar_t *TR[S_N][5] = {
     /* S_OVERWRITE */ {L"'%ls' 이(가) 이미 있습니다. 덮어쓰겠습니까?", L"'%ls' already exists. Overwrite it?", L"'%ls' は既にあります。上書きしますか?", L"'%ls' 已存在。要覆盖吗?", L"'%ls' 已存在。要覆寫嗎?"},
     /* S_ZIPFAIL */ {L"zip 을 만들지 못했습니다: %ls", L"Couldn't make the zip: %ls", L"zip を作成できませんでした: %ls", L"无法生成 zip: %ls", L"無法產生 zip: %ls"},
     /* S_ZIPPART */ {L"zip 으로 내보냈습니다 (읽지 못한 파일은 빠짐 · 256 MB 넘는 파일 등): %ls", L"Exported as zip (files that couldn't be read were left out · over 256 MB etc.): %ls", L"zip でエクスポートしました (読めなかったファイルは除外 · 256 MB 超など): %ls", L"已导出为 zip (无法读取的文件已略过 · 超过 256 MB 等): %ls", L"已匯出為 zip (無法讀取的檔案已略過 · 超過 256 MB 等): %ls"},
-    /* S_JBXDOC */ {L"// %ls — 사용자 라이브러리 설명서 (읽기 전용)", L"// %ls — user library manual (read-only)", L"// %ls — ユーザーライブラリの説明書 (読み取り専用)", L"// %ls — 用户库说明 (只读)", L"// %ls — 使用者函式庫說明 (唯讀)"},
+    /* S_JBXDOC */ {L"> %ls — 사용자 라이브러리 설명서 (읽기 전용)", L"> %ls — user library manual (read-only)", L"> %ls — ユーザーライブラリの説明書 (読み取り専用)", L"> %ls — 用户库说明 (只读)", L"> %ls — 使用者函式庫說明 (唯讀)"},
 };

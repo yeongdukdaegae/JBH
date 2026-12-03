@@ -1,7 +1,8 @@
 0.9.3b
 新增
 · 用户库说明 lore.md — 在库文件夹放一个 lore.md，jdh lib build 会放进 .jbx，打开 .jbx 即可看到 (jdh new lib 也生成 lore.md)
-· Dev. 打开 .jbx 时显示只读说明标签页 (声明 + lore.md + doc/)
+· .jbx 说明标签页为 Markdown — lore.md 在最前 · doc/ 其他页 · 最后是声明 (jdl.json) · .md 文件着色 (标题 · 代码 · 列表 · 粗体)
+· jdh build exe · html · apk: 只打包代码中 Use 过的 lib/ .jbx (未使用的仅提示 · // 注释和引号内的 Use 不算)
 · 界面文字拆分为按语言的 JSON 文件 (editor/native/lang)
 · 项目窗口顶部加入网页版 (Lite) 的资源管理器按钮 — ＋ 文件 · ＋ 文件夹 (在所选文件夹内) · ✎ 重命名·移动 · 🗑 删除 (所选项目) · ⋯ (导入 · 导出为 zip · HTML · EXE · APK · 在资源管理器中打开) · 按钮提示
 · jaw.terminateThis(); — 只结束这个 run{ } (在函数中调用也会结束该 run · 其他 run · 画面继续 · jaw.terminate 结束全部)

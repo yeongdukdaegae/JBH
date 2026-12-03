@@ -10667,16 +10667,18 @@ async function jbxImport(name,dataUrl){
   return true;
 }
 // lib/*.jbx 를 열면: 선언 (명령어 · 값 · 권한) 과 doc/ 의 설명서 (읽기 전용)
-function jbxDocText(n){
-  let lib;try{lib=jbxRead(files[n],n);}catch(e){return '// '+(e.message||e)+'\n';}
-  const al=tr('별칭'),o=[`// ${lib.id} ${lib.version} — ${tr('사용자 라이브러리 설명서 (읽기 전용)')}`,'//',`//   Use ${lib.id} call ${al};`,'//',`// ── ${tr('명령어')} ──`];
-  for(const [k,c] of Object.entries(lib.cmds)){const d=jbxDocOf(c.doc);o.push(`//   ${al}.${k}(${c.params.join(', ')});${d?'   '+d:''}`);}
-  if(!Object.keys(lib.cmds).length)o.push('//   '+tr('없음'));
-  o.push('//',`// ── ${tr('값')} ──`);
-  for(const [k,ty] of Object.entries(lib.vals))o.push(`//   ${al}.${k}   ${ty}`);
-  if(!Object.keys(lib.vals).length)o.push('//   '+tr('없음'));
-  o.push('//',`// ── ${tr('엔진 기능 (권한)')} ──`,...(lib.perms.length?lib.perms.map(p=>'//   '+tr(JBX_PERM_TXT[p]||p)):['//   '+tr('없음')]));
-  for(const d of [...lib.docs].sort((a,b)=>(b.name==='lore.md')-(a.name==='lore.md')))o.push('','// ── '+(d.name==='lore.md'?'lore.md':'doc/'+d.name)+' ──',d.text.replace(/\r\n/g,'\n').replace(/\n$/,''));   // lore.md (jdh lib build 가 폴더의 lore.md 를 doc/lore.md 로 넣음) 가 맨 앞
+function jbxDocText(n){   // 마크다운: lore.md (설명서 본문 · jdh lib build 가 폴더의 lore.md 를 doc/lore.md 로 넣음) → doc/ 의 다른 장 → 명령어 · 값 · 권한 요약 (Dev. 의 .jbx 탭과 같은 꼴)
+  let lib;try{lib=jbxRead(files[n],n);}catch(e){return '> '+(e.message||e)+'\n';}
+  const al=tr('별칭'),nl=t=>t.replace(/\r\n/g,'\n').replace(/\n$/,''),o=[`> ${n.split('/').pop()} — ${tr('사용자 라이브러리 설명서 (읽기 전용)')}`,''];
+  const lore=lib.docs.find(d=>d.name==='lore.md');
+  o.push(lore?nl(lore.text):`# ${lib.id} ${lib.version}`);
+  for(const d of lib.docs)if(d!==lore){const md=/\.md$/i.test(d.name);o.push('','---','',`## doc/${d.name}`,'',...(md?[nl(d.text)]:['```',nl(d.text),'```']));}
+  o.push('','---','',`## ${tr('명령어')}`,'','```',`Use ${lib.id} call ${al};`);
+  for(const [k,c] of Object.entries(lib.cmds)){const d=jbxDocOf(c.doc);o.push(`${al}.${k}(${c.params.join(', ')});${d?'   // '+d:''}`);}
+  o.push('```','',`## ${tr('값')}`,'');
+  for(const [k,ty] of Object.entries(lib.vals))o.push(`- \`${al}.${k}\` ${ty}`);
+  if(!Object.keys(lib.vals).length)o.push(tr('없음'));
+  o.push('',`## ${tr('엔진 기능 (권한)')}`,'',...(lib.perms.length?lib.perms.map(p=>'- '+tr(JBX_PERM_TXT[p]||p).replace(/^·\s*/,'')):[tr('없음')]));
   return o.join('\n')+'\n';
 }
 // 자동완성: 프로젝트의 lib/*.jbx
