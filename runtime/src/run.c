@@ -742,6 +742,7 @@ int seq(NodeList *l, int i, Env *env) {
         if (C.sync == 0 && env_self(env)) { int g = gfx_seq_gate(env); if (g != S_OK) return g; }
         if (RT_OPT.debug && C.sync == 0 && dbgHit(l->v[i], env)) dbgPause(l->v[i], env);   /* 디버거 (--debug 일 때만) */
         int r = exec(l->v[i], env);
+        if (r == S_OK && C.sig) { r = C.sig; C.sig = 0; }   /* 식 안에서 부른 값 함수의 sendto · terminateThis · 귀속 해제 (문장 끝에서) */
         if (r == S_GOTO) {
             int g = -1; for (int q = 0; q < l->n; q++) if (l->v[q]->line == C.gotoLine && l->v[q]->file == C.gotoFile) { g = q; break; }
             if (g < 0) return r;
@@ -1416,6 +1417,7 @@ int jaw_call(Node *c, Env *env) {
         free(raw); free(path); return S_OK;
     }
     if (!strcmp(n, "terminate")) { fflush(stdout); au_stop_all(); _exit(0); }
+    if (!strcmp(n, "terminateThis")) return S_DEAD;   /* 이 run{ } 하나만 끝 (0.9.3b · 함수 안이면 C.sig 로 run 까지 올라감 · 다른 run · 화면은 계속) */
     if (!strcmp(n, "sendto")) { C.send = c->taskPath; return S_SEND; }
     if (!strcmp(n, "goTo")) { C.gotoLine = i32(evn(c->args.v[0], env)); C.gotoFile = c->file; C.gotoAt = c->line; return S_GOTO; }
     if (!strcmp(n, "label")) return S_OK;
