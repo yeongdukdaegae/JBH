@@ -18,7 +18,8 @@ run{
     // 칩 패널 (가로 282 · 세로 233 그림 → 2.42 × 2) · 가운데 [0, 0, 0] · 앞 (id_1) 은 +Z 쪽에서 1점이 왼아래 · 2점이 오른위
     oje.setPanel([-1.21, -1, 0], [1.21, 1, 0], "chip", "#ffffff");
     mag.setObjTexture("chip_1", "chip", [0, 0], [282, 233]);
-    mag.setObjTexture("chip_2", "chip", [0, 0], [282, 233]);
+    // 뒷면 (id_2) 은 좌우를 뒤집어 붙임 — 얇은 칩을 뒤에서 본 모습 (그대로 붙이면 어느 쪽에서 봐도 앞모습이라 도는 게 덜 보임)
+    mag.setObjTexture("chip_2", "chip", [282, 0], [0, 233]);
     // 카메라: 처음 카메라 default 를 [0, 0, 0] 둘레로
     var float call yaw = 35;
     var float call pitch = 20;
