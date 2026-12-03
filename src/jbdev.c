@@ -3456,6 +3456,14 @@ static void selftestNext(void) {
             if (k >= 0) closeDoc(k);
             break;
         }
+        /* 사용자 라이브러리 .jbx → 읽기 전용 설명서 탭 (선언 + lore.md + doc/) */
+        for (int i = 0; i < NTP; i++) if (extIs(TPATHS[i], L".jbx")) {
+            int k = openFile(TPATHS[i], 0); stPump(200);
+            logLine(L"[selftest] jbx %ls tab=%d ro=%d lines=%d", baseName(TPATHS[i]), k, k >= 0 ? DOCS[k].ro : -1, (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0));
+            _snwprintf(p, MAX_PATH + 8, L"%ls-jbx.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+            if (k >= 0) closeDoc(k);
+            break;
+        }
         /* 탐색기: 길게 눌러 끌어 옮기기 (실제 마우스 메시지) · ㄴ · 아이콘 그림 — _mv\sub\t.jb 를 _mv 로 */
         { wchar_t d1[MAX_PATH], d2[MAX_PATH], f1[MAX_PATH], f2[MAX_PATH];
           _snwprintf(d1, MAX_PATH, L"%ls\\_mv", PROJ); _snwprintf(d2, MAX_PATH, L"%ls\\sub", d1); _snwprintf(f1, MAX_PATH, L"%ls\\t.jb", d2); _snwprintf(f2, MAX_PATH, L"%ls\\t.jb", d1);
