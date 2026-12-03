@@ -1,3 +1,8 @@
+0.9.3a
+Added
+· 「Bug report」 tab in Settings — how to report · environment info (JDH · engine version · Windows build · language · theme · scale · enabled plugins · no paths or project names) · 「Report on GitHub」 (opens a new issue with the info filled in) · 「Copy info」
+· Wider Settings window (bigger patch notes field)
+
 0.9.3
 Added
 · oje.setPanel([x, y], [x, y], "id", color) — a standing rectangular panel in 3D (two points = opposite corners · two-sided · face id_1 front · id_2 back) · oje.setPolyPanel — a panel with 3 or 4 corners (same form as dis.setObjPlg)
