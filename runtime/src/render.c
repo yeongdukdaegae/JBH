@@ -574,6 +574,15 @@ static int linkClick(double sx, double sy) {   /* 화면 픽셀 (렌더러 출�
 typedef struct { TextImg ti, tov; struct { SDL_Texture *t; char *key; double w, h, ox, oy; } glow; Img rot; struct { Img *src; double x1, y1, x2, y2, ang; } rk; } RC;
 static RC *rcOf(Obj *o) { if (!o->rc) o->rc = jb_calloc(sizeof(RC)); return o->rc; }
 static Img *rotImg(Obj *o, Img *im);
+/* gfx.c 의 gfx_reap 이 죽은 오브젝트를 놓을 때: 그리기 캐시 (글자 그림 · 빛 번짐 · 돌린 텍스쳐) 를 놓음 */
+static void tiFree(TextImg *T) { if (T->tex) SDL_DestroyTexture(T->tex); free(T->key); for (int i = 0; i < T->nlk; i++) free(T->lk[i].url); free(T->lk); memset(T, 0, sizeof *T); }
+void rd_obj_gone(Obj *o) {
+    RC *rc = o->rc; if (!rc) return;
+    tiFree(&rc->ti); tiFree(&rc->tov);
+    if (rc->glow.t) SDL_DestroyTexture(rc->glow.t); free(rc->glow.key);
+    Img *R = &rc->rot; if (R->tex) SDL_DestroyTexture(R->tex); if (R->sil) SDL_DestroyTexture(R->sil); if (R->up) SDL_DestroyTexture(R->up); free(R->px);
+    free(rc); o->rc = NULL;
+}
 static void textImgMake(TextImg *T, const char *text, double sz, const char *color, int outline, double s, int mono) {   /* mono: 오버레이 (링크 색 없이 한 색) */
     char *key = jb_fmt("%s\x01%.6g\x01%s\x01%d\x01%s\x01%.6g", text, sz, color, outline, userKey, s);
     if (T->tex && T->key && !strcmp(T->key, key)) { free(key); return; }
@@ -848,6 +857,7 @@ typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int l
 /* 누르기 (can.obj.id.isMouseTouched · 버튼): 그린 앞면 삼각형 (화면 픽셀) 과 그 면 · 모델 */
 typedef struct { struct Obj *face, *model; float x[3], y[3], depth, ymax; int lay; } Hit3;   /* lay = 그리는 층 (바닥은 그 위의 것보다 먼저 그리므로 누르기도 위의 것이 이김) */
 static Hit3 *H3; static int nH3, capH3;
+void rd_drop_hits(void) { nLH = 0; nH3 = 0; }   /* 죽은 오브젝트를 놓기 전에: 지난 프레임의 링크 · 3D 누르기 기록이 그것을 가리키지 않게 */
 struct Obj *rd_pick3d(double ux, double uy, struct Obj **model) {   /* 화면 단위 (가운데 0 · 위 +) → 가장 앞의 면 */
     int w, h; pixSize(&w, &h); double u = unitPx(), px = w / 2.0 + ux * u, py = h / 2.0 - uy * u; Hit3 *best = NULL;
     for (int i = 0; i < nH3; i++) {

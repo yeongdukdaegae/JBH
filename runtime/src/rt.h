@@ -63,6 +63,7 @@ int exec(Node *s, Env *env);
 int seq(NodeList *l, int i, Env *env);
 int block(NodeList *l, Env *env);
 Value co(Value v, int ty);
+Value co_move(Value v, int ty);   /* co 와 같지만 v 를 가져감 (복사 없음) */
 Value dflt(int ty, const int *dims);
 Slot *slot_of_slow(Info *info, const char *name, Env *env, Node *n);
 /* 빠른 길: 노드의 자리 캐시 (공용 · pvar 는 캐시를 채우지 않으므로 cId 가 0 = 맞지 않음 · 환경 id 는 1 부터) */
@@ -138,6 +139,7 @@ int gfx_seq_gate(Env *env);               /* 귀속 오브젝트가 꺼져 있�
 int key_on(const char *n);
 void gfx_init(void);
 void gfx_tick_loop(double dt);            /* 메인 스레드: 밀린 시간만큼 내부 틱 */
+void gfx_reap(void);                     /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) */
 int gfx_alive_ticker(void);
 void gfx_end(void);
 

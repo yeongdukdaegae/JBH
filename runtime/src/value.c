@@ -29,7 +29,7 @@ Value v_copy(Value v) {
     }
     return v;
 }
-Value v_own(Value v) { return v_copy(v); }
+Value v_own(Value v) { return v; }   /* ev 가 만든 값을 그대로 가짐 (전에는 복사만 하고 원래 값을 놓지 않아 리스트 [ … ] · add 마다 새었음) */
 #ifdef JB_WASM   /* run.c 의 s = s + "글자": 마지막으로 이어 붙인 문자열의 길이 (wasm 의 strlen 은 느림) — 그 문자열을 해제하면 지움 */
 const char *JB_SLEN_P; size_t JB_SLEN_N;
 #endif

@@ -215,6 +215,15 @@ Value co(Value v, int ty) {
     }
     return v_copy(v);
 }
+/* co 와 같은 변환이지만 v 를 가져감 (ev 가 만든 값) — 복사 없이 넘기고, 숫자로 바꿀 때는 원래 값을 놓음.
+ *   전에는 dco 가 co(v) (= 복사) 만 하고 v 를 놓지 않아, 문자열 · 리스트 · 행렬 대입 · 선언 · 매개변수마다 값 하나씩 새었음 */
+Value co_move(Value v, int ty) {
+    switch (ty) {
+    case TY_INT: case TY_BIT: { Value r = co(v, ty); v_free(&v); return r; }
+    case TY_LIST: if (v.k == V_LIST) v.u.l->comp = 0; return v;
+    }
+    return v;
+}
 Value dflt(int ty, const int *dims) {
     switch (ty) {
     case TY_DATA: return v_data(NULL, 0);
@@ -250,9 +259,9 @@ static Value dco(Value v, int ty, const int *dims, int *skip) {
         Value r; int ok = from_data(v, ty, dims, &r); v_free(&v);
         if (!ok) { *skip = 1; return v_num(0); }
         if (ty == TY_MATRIX) return r;
-        Value o = co(r, ty); v_free(&r); return o;
+        return co_move(r, ty);
     }
-    return co(v, ty);
+    return co_move(v, ty);
 }
 /* 변수 · 매개변수 · 돌려줄 값: 안 맞으면 기본값 */
 static Value dcoD(Value v, int ty, const int *dims) { int sk; Value r = dco(v, ty, dims, &sk); return sk ? dflt(ty, dims) : r; }
@@ -1497,6 +1506,7 @@ void jb_run(void) {
         rt_tick_signal();
         if (now >= nextFrame) {
             ext_frame_all(now);
+            gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) */
             if (rd_is_open()) rd_paint();
             nextFrame += 1000.0 / 60; if (nextFrame < now) nextFrame = now + 1000.0 / 60;
             gil_unlock();
@@ -1546,6 +1556,7 @@ __attribute__((export_name("jbw_step"))) int jbw_step(void) {
     rt_tick_signal();
     if (now >= STEP_NEXT) {
         ext_frame_all(now);
+        gfx_reap();
         if (rd_is_open()) { rd_paint(); rd_present(); }
         STEP_NEXT += 1000.0 / 60; if (STEP_NEXT < now) STEP_NEXT = now + 1000.0 / 60;
         rt_frame_signal();

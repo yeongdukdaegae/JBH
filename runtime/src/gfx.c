@@ -64,15 +64,24 @@ static void obj_compact(void) {
     NORD = w; HOLES = 0; free(OIDX.t); memset(&OIDX, 0, sizeof OIDX);
     for (int i = 0; i < NORD; i++) hm_put(&OIDX, ORD[i]->id, (void *)(intptr_t)(i + 1));
 }
+/* 죽은 오브젝트 (지움 · 같은 id 로 다시 만듦) 는 바로 놓지 않고 무덤에 두었다가 gfx_reap 이 화면 그리기 직전 (GIL 안) 에 놓음.
+ *   전에는 영영 놓지 않아, 매 프레임 setText · setObject 를 다시 부르는 게임이 오브젝트 (+ 글자 그림) 만큼 계속 커졌음 */
+static Obj **GRAVE; static int nGrave, capGrave;
+static void bury(Obj *o) {
+    if (!o) return;
+    o->dead = 1;
+    if (nGrave == capGrave) { capGrave = capGrave ? capGrave * 2 : 64; GRAVE = jb_realloc(GRAVE, sizeof(Obj*) * capGrave); }
+    GRAVE[nGrave++] = o;
+}
 static void obj_set(Obj *o) {
     intptr_t i = (intptr_t)hm_get(&OIDX, o->id);
-    if (i) { Obj *old = ORD[i - 1]; if (old && old != o) old->dead = 1; ORD[i - 1] = o; return; }
+    if (i) { Obj *old = ORD[i - 1]; if (old && old != o) bury(old); ORD[i - 1] = o; return; }
     if (NORD == CAPORD) { CAPORD = CAPORD ? CAPORD * 2 : 256; ORD = jb_realloc(ORD, sizeof(Obj*) * CAPORD); }
     ORD[NORD++] = o; hm_put(&OIDX, o->id, (void *)(intptr_t)NORD);
 }
 static void obj_delete(const char *id) {
     intptr_t i = (intptr_t)hm_get(&OIDX, id); if (!i) return;
-    if (ORD[i - 1]) ORD[i - 1]->dead = 1;
+    if (ORD[i - 1]) bury(ORD[i - 1]);
     ORD[i - 1] = NULL; hm_del(&OIDX, id); HOLES++;
     if (HOLES > 64 && HOLES * 2 > NORD) obj_compact();
 }
@@ -283,6 +292,29 @@ static void animEnd(An *a) { a->active = 0; a->started = 1; a->done = 1; }
 static void animBlock(Obj *o) { An *a = animOf(o->id); if (a && a->o == o) animEnd(a); else if (a) animEnd(a); }
 static Tw *twOf(Obj *o, int prop) { for (int i = 0; i < nTw; i++) if (tweens[i]->active && tweens[i]->o->id == o->id && tweens[i]->prop == prop) return tweens[i]; return NULL; }
 static void twEnd(Tw *w) { w->active = 0; w->started = 1; w->done = 1; }
+/* 무덤의 오브젝트를 놓음 — run.c 의 주 반복이 화면 그리기 직전에 (GIL 안 · 그리기 · 누르기 기록은 그 프레임에 새로 만듦).
+ *   tween · 이동 · 애니메이션 목록이 아직 가리키면 다음 번으로 미룸 (그 목록이 다음 틱에 스스로 뺌).
+ *   그 오브젝트만의 것만 놓음: 그리기 캐시 · 글자 · 꼭짓점 · 맞춤 글자 — 태그 · 장면 · 귀속 · 버튼 상태 · 3D 는 다시 만든 오브젝트가 이어받아 같이 쓸 수 있어 그대로 */
+void rd_obj_gone(Obj *o);
+void rd_drop_hits(void);
+void gfx_reap(void) {
+    if (!nGrave) return;
+    int w_ = 0, freed = 0;
+    for (int i = 0; i < nGrave; i++) {
+        Obj *o = GRAVE[i]; int busy = 0;
+        for (int q = 0; q < nTw && !busy; q++) if (tweens[q]->o == o) busy = 1;
+        for (int q = 0; q < nAn && !busy; q++) if (anims[q]->o == o) busy = 1;
+        for (int q = 0; q < nAnimObjs && !busy; q++) if (animObjs[q] == o) busy = 1;
+        for (int q = 0; q < NORD && !busy; q++) if (ORD[q] == o) busy = 1;   /* 다시 들어갔으면 (드묾) 놓지 않음 */
+        if (busy) { GRAVE[w_++] = o; continue; }
+        if (!freed) { rd_drop_hits(); freed = 1; }
+        rd_obj_gone(o);
+        free(o->text); free(o->fitT); free(o->pts);
+        if (o->an) free(o->an);
+        free(o);
+    }
+    nGrave = w_;
+}
 static void hexRgb(const char *h, double *rgb) {
     const char *x = h[0] == '#' ? h + 1 : h; char b[7];
     if (strlen(x) == 3) { b[0] = b[1] = x[0]; b[2] = b[3] = x[1]; b[4] = b[5] = x[2]; b[6] = 0; } else { snprintf(b, sizeof b, "%s", x); }
@@ -1066,7 +1098,7 @@ Value gfx_value(Node *e, Env *env) {
 }
 int gfx_oassign(Node *s, Env *env) {
     Node *tg = s->a;
-    if (tg->k == N_OBJVAR) { Slot *sl = gfx_ovslot(tg, env); Value v = co(ev(s->expr, env), sl->ty); sl = gfx_ovslot(tg, env); v_free(&sl->v); sl->v = v; return S_OK; }
+    if (tg->k == N_OBJVAR) { Slot *sl = gfx_ovslot(tg, env); Value v = co_move(ev(s->expr, env), sl->ty); sl = gfx_ovslot(tg, env); v_free(&sl->v); sl->v = v; return S_OK; }
     Obj *o = objT(tg, env); Value v = ev(s->expr, env);
     if (tg->key == K_ZPOS || tg->key == K_ZSCALE) {
         if (o->kind != OK_M3D) RT(s, "'%s' 은(는) 3D 모델이 아니라 %s 이(가) 없습니다 (oje.setCube 등으로 만든 것만)", o->id, tg->key == K_ZPOS ? "Zpos" : "Zscale");
