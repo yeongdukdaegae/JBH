@@ -6,12 +6,13 @@ Use YunMint call yun;
 Use Canvas call can;
 Use pinchzoom call pz;
 // 감자칩 — 음악에 맞춰 칩 패널이 빙글빙글 (돌며 위아래로 출렁) · YunMint 카메라로 [0, 0, 0] 둘레를 돌려 봄
-//   끌기 = 돌려 보기 · ←→↑↓ = 돌리기 · 두 손가락 오므림 · 벌림 / 휠 / Z · X = 확대 · 축소 (0.25 ~ 4 배) · Space = 칩 멈춤 / 다시 · M = 음악 끄기 / 켜기
+//   끌기 = 돌려 보기 · ←→↑↓ = 돌리기 · 두 손가락 오므림 · 벌림 / 휠 / Z · X = 확대 · 축소 (0.25 ~ 4 배) · Space = 칩 멈춤 / 다시 · M = 음악 끄기 / 켜기 · L = 전구 끄기 / 켜기
+//   전구 (작은 공) 가 칩 둘레를 돌며 oje.setObjLight 로 칩을 노랗게 비춤 · oje.setLight("bulb", …) 로 전구 자체도 빛남
 run{
     oje.setDisplay();
     oje.setupObject();
     oje.setDisplayColor("#000000");
-    oje.setAmbient(0.75);
+    oje.setAmbient(0.45);
     mag.importFile("chip.png") save as ("chip");
     mag.importFile("chip.ogg") save as ("song");
     // 칩 패널 (가로 282 · 세로 233 그림 → 2.42 × 2) · 가운데 [0, 0, 0] · 앞 (id_1) 은 +Z 쪽에서 1점이 왼아래 · 2점이 오른위
@@ -26,12 +27,18 @@ run{
     oje.setCamera([0, 0, 6], [0, 0, 0]);
     yun.setUpCam();
     yun.cam.default.orbit(yaw, pitch, dist);
-    // 빛은 카메라 쪽에서 (머리 등) — 보는 면이 늘 밝게 · 빛이 한 곳에 고정이면 반대편으로 돌아가 봤을 때 보는 면이 어두워짐
-    oje.setLight([cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw)], 1);
+    // 해 (방향 빛) 는 바로 위에서 — 선 칩에는 거의 닿지 않아 주변광 0.45 만큼 · 칩을 밝히는 것은 둘레를 도는 전구
+    oje.setLight([0, 1, 0], 1);
+    // 전구: 작은 공 · 자체 발광 (setLight 3 인자) + 광원 (setObjLight — 4 단위 떨어지면 절반)
+    oje.setSphere([2.2, 0, 0], [0.18, 0.18, 0.18], "bulb", "#ffd166");
+    oje.setLight("bulb", 1, "#ffd166");
+    oje.setObjLight("bulb", 2.5, "#ffc860");
+    var int call lamp = 1;
+    var float call u = 0;
     // 음악 (한 바퀴 4분 7초를 끝없이 되풀이)
     sou.setSpeaker("bgm");
     sou.repeatingPlay("bgm", "song", 0);
-    oje.setText([0, 0], "끌기 = 돌려 보기 · ←→↑↓ 돌리기 · 두 손가락 / 휠 / Z · X = 확대 · 축소 · Space 칩 멈춤 · M 음악", "help", 16, false, "#8f8a80");
+    oje.setText([0, 0], "끌기 = 돌려 보기 · ←→↑↓ 돌리기 · 두 손가락 / 휠 / Z · X = 확대 · 축소 · Space 칩 멈춤 · M 음악 · L 전구", "help", 16, false, "#8f8a80");
     oje.setTextNudge("help", "top left");
     oje.nudgeObj("help", [true, true], 20, 14);
     var int call spin = 1;
@@ -48,6 +55,9 @@ run{
             oje.setRotation("chip", [12 * sin(t * 0.05), t * 3.75, 6 * sin(t * 0.031)]);
             oje.setModelPos("chip", [0, 0.25 * sin(t * 3.75), 0]);
         }
+        // 전구: 칩 둘레를 반지름 2.2 로 돌며 (한 바퀴 6초) 위아래로 조금
+        u = u + 1;
+        oje.setModelPos("bulb", [2.2 * cos(u), 0.6 * sin(u * 2), 2.2 * sin(u)]);
         // 카메라: 끌기 · 화살표 · Z / X
         var int call moved = 0;
         // 확대 · 축소: 두 손가락 · 휠 (pinchzoom.jbl) · Z / X — 0.25 ~ 4 배
@@ -75,13 +85,23 @@ run{
         if [pitch < -89]{ pitch = -89; }
         if [moved == 1]{
             yun.cam.default.orbit(yaw, pitch, dist / pz.scale);
-            oje.setLight([cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw)], 1);
         }
         if [cool > 0]{ cool = cool - 1; }
         if [jaw.isKeyInput("space") && cool == 0]{ spin = 1 - spin; cool = 15; }
         if [jaw.isKeyInput("m") && cool == 0]{
             music = 1 - music;
             if [music == 1]{ sou.setVol("bgm", 255); } else { sou.setVol("bgm", 0); }
+            cool = 15;
+        }
+        if [jaw.isKeyInput("l") && cool == 0]{
+            lamp = 1 - lamp;
+            if [lamp == 1]{
+                oje.setObjLight("bulb", 2.5, "#ffc860");
+                oje.setLight("bulb", 1, "#ffd166");
+            } else {
+                oje.setObjLight("bulb", 0, "#ffc860");
+                oje.setLight("bulb", 0, "#ffd166");
+            }
             cool = 15;
         }
         oje.waitF(1);

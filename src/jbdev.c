@@ -108,7 +108,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_PB_MENU, S_PB_TITLE, S_PB_PORT, S_PB_KEEP, S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER, S_PB_HELD, S_PB_NONE, S_PB_BUSY, S_PB_HINT, S_IMPORTANT, S_PL, S_PL_NONE, S_PL_DIR, S_REPAIR, S_PL_WARN, S_PL_RESTART, S_REPAIR_WARN, S_REPAIR_MSG, S_BUGREP, S_REPAIR_GO, S_PL_LOADED, S_PL_FAIL, S_PL_SAFE, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_PB_MENU, S_PB_TITLE, S_PB_PORT, S_PB_KEEP, S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER, S_PB_HELD, S_PB_NONE, S_PB_BUSY, S_PB_HINT, S_IMPORTANT, S_PL, S_PL_NONE, S_PL_DIR, S_REPAIR, S_PL_WARN, S_PL_RESTART, S_REPAIR_WARN, S_REPAIR_MSG, S_BUGREP, S_REPAIR_GO, S_PL_LOADED, S_PL_FAIL, S_PL_SAFE, S_PLAPPLY, S_PLAPPLY_GO, S_PL_BASIC, S_PLAPPLY_HINT, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -261,6 +261,10 @@ static const wchar_t *TR[S_N][5] = {
     {L"🧩 플러그인을 불러왔습니다: %ls", L"🧩 Plugin loaded: %ls", L"🧩 プラグインを読み込みました: %ls", L"🧩 已加载插件: %ls", L"🧩 已載入外掛程式: %ls"},
     {L"✖ 플러그인 '%ls' 을(를) 불러오지 못했습니다 (%ls)", L"✖ Could not load plugin '%ls' (%ls)", L"✖ プラグイン '%ls' を読み込めませんでした (%ls)", L"✖ 无法加载插件 '%ls' (%ls)", L"✖ 無法載入外掛程式 '%ls' (%ls)"},
     {L"플러그인을 불러오지 않았습니다 (Shift · --no-plugins)", L"Plugins were not loaded (Shift · --no-plugins)", L"プラグインを読み込みませんでした (Shift · --no-plugins)", L"未加载插件 (Shift · --no-plugins)", L"未載入外掛程式 (Shift · --no-plugins)"},
+    {L"플러그인 적용", L"Apply plugins", L"プラグインの適用", L"应用插件", L"套用外掛程式"},
+    {L"열기 ›", L"Open ›", L"開く ›", L"打开 ›", L"開啟 ›"},
+    {L"기본", L"Built-in", L"標準", L"内置", L"內建"},
+    {L"플러그인을 골라 적용하는 곳입니다 (적용 기능은 아직 없습니다).", L"Choose plugins to apply here (applying is not available yet).", L"ここでプラグインを選んで適用します (適用機能はまだありません)。", L"在此选择要应用的插件 (应用功能尚未提供)。", L"在此選擇要套用的外掛程式 (套用功能尚未提供)。"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -317,7 +321,7 @@ typedef struct { wchar_t title[64], icon[8]; HWND h; } PlPanel;   /* 플러그�
 static PlPanel PLP[8]; static int NPLP;
 typedef struct { wchar_t name[64], path[MAX_PATH]; int on; HMODULE mod; void (*stop)(void); } Plug;   /* %APPDATA%\JDH\plugins\*.dll */
 static Plug PLG[32]; static int NPLG, NPLOAD;
-static void plScan(void); static void plSaveList(void); static int cmdRepair(void); static void plDir(wchar_t *o);
+static void plScan(void); static void plSaveList(void); static int cmdRepair(void); static void plDir(wchar_t *o); static void cmdPlApply(HWND owner);
 static void recentAdd(const wchar_t *dir); static void btnTexts(void); static void showWelcome(int on); static void layout(void);
 
 /* ================= 모양 — 웹 판 에디터와 같은 색 (컬러 · 흑백) ================= */
@@ -2085,6 +2089,104 @@ static void cmdRun(void) {
     _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" /c \"\"%ls\"\"", cmdexe, bat); cmd[MAX_PATH * 3 - 1] = 0;
     if (CFG.sepCon && !SELFTEST) startConsole(cmd, baseName(bat)); else startChild(cmd, baseName(bat));
 }
+/* ================= 설정 → 「플러그인 적용」 (0.9.3a · 사용자: 아이콘 4 × 4 격자 · 스크롤 · 아직 적용 기능은 없음) =================
+ *   칸 = 기본 플러그인 (지금은 SDK 의 예제 hello 하나) + 플러그인 폴더의 DLL · 누르면 고름 표시만 (적용은 나중에) */
+typedef struct { wchar_t name[64]; int basic; } PaItem;
+static PaItem PAI[64]; static int NPAI, paSel = -1, paTop;   /* paTop = 위로 넘긴 픽셀 */
+static void paScan(void) {
+    NPAI = 0; wcscpy(PAI[0].name, L"hello"); PAI[0].basic = 1; NPAI = 1;
+    wchar_t dir[MAX_PATH], pat[MAX_PATH]; plDir(dir); if (!dir[0]) return;   /* PLG (불러온 것) 은 건드리지 않음 */
+    _snwprintf(pat, MAX_PATH, L"%ls\\*.dll", dir); pat[MAX_PATH - 1] = 0;
+    WIN32_FIND_DATAW f; HANDLE fh = FindFirstFileW(pat, &f); if (fh == INVALID_HANDLE_VALUE) return;
+    do {
+        if (NPAI >= 64 || (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+        wchar_t n[64]; wcsncpy(n, f.cFileName, 63); n[63] = 0; wchar_t *dot = wcsrchr(n, L'.'); if (dot) *dot = 0;
+        if (!_wcsicmp(n, L"hello")) continue;
+        wcscpy(PAI[NPAI].name, n); PAI[NPAI].basic = 0; NPAI++;
+    } while (FindNextFileW(fh, &f));
+    FindClose(fh);
+}
+static int paCell(HWND h) { RECT r; GetClientRect(h, &r); return r.right / 4; }
+static void paScroll(HWND h, int top) {
+    RECT r; GetClientRect(h, &r); int cell = paCell(h), rows = (NPAI + 3) / 4, total = rows * cell, max = total - r.bottom; if (max < 0) max = 0;
+    if (top < 0) top = 0; if (top > max) top = max; paTop = top;
+    SCROLLINFO si = {sizeof si, SIF_RANGE | SIF_PAGE | SIF_POS | SIF_DISABLENOSCROLL, 0, total > 0 ? total - 1 : 0, (UINT)r.bottom, paTop, 0}; SetScrollInfo(h, SB_VERT, &si, TRUE);
+    InvalidateRect(h, NULL, FALSE);
+}
+static void paIcon(HDC dc, int cx, int cy, int s, COLORREF c) {   /* 퍼즐 조각 (선 그림 · 다른 아이콘처럼 한 색) */
+    HPEN pn = CreatePen(PS_SOLID, SC(2), c); HGDIOBJ op = SelectObject(dc, pn), ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
+    int h = s / 2, k = s / 6;
+    MoveToEx(dc, cx - h, cy - h, NULL); LineTo(dc, cx - k, cy - h); Arc(dc, cx - k, cy - h - k, cx + k, cy - h + k, cx + k, cy - h, cx - k, cy - h);
+    MoveToEx(dc, cx + k, cy - h, NULL); LineTo(dc, cx + h, cy - h); LineTo(dc, cx + h, cy - k); Arc(dc, cx + h - k, cy - k, cx + h + k, cy + k, cx + h, cy + k, cx + h, cy - k);
+    MoveToEx(dc, cx + h, cy + k, NULL); LineTo(dc, cx + h, cy + h); LineTo(dc, cx - h, cy + h); LineTo(dc, cx - h, cy - h);
+    SelectObject(dc, op); SelectObject(dc, ob); DeleteObject(pn);
+}
+static LRESULT CALLBACK PaGridProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_PAINT: {
+        PAINTSTRUCT ps; HDC wdc = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r);
+        HDC dc = CreateCompatibleDC(wdc); HBITMAP bm = CreateCompatibleBitmap(wdc, r.right, r.bottom); HGDIOBJ ob = SelectObject(dc, bm);
+        fillRect(dc, 0, 0, r.right, r.bottom, TH.bg);
+        int cell = paCell(h), pad = SC(6);
+        for (int i = 0; i < NPAI; i++) {
+            int x = (i % 4) * cell, y = (i / 4) * cell - paTop; if (y + cell < 0 || y > r.bottom) continue;
+            int sel = i == paSel;
+            roundRect(dc, x + pad, y + pad, cell - 2 * pad, cell - 2 * pad, SC(8), sel ? TH.panel2 : TH.panel, sel ? TH.text : TH.line);
+            paIcon(dc, x + cell / 2, y + cell / 2 - SC(12), cell / 3, sel ? TH.text : TH.dim);
+            textAt(dc, hFontUI, TH.text, x + pad + SC(4), y + cell - pad - SC(44), cell - 2 * pad - SC(8), SC(20), PAI[i].name, DT_CENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            if (PAI[i].basic) textAt(dc, hFontSmall, TH.dim, x + pad, y + cell - pad - SC(24), cell - 2 * pad, SC(18), T(S_PL_BASIC), DT_CENTER | DT_SINGLELINE);
+        }
+        BitBlt(wdc, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
+        EndPaint(h, &ps); return 0;
+    }
+    case WM_ERASEBKGND: return 1;
+    case WM_SIZE: paScroll(h, paTop); return 0;
+    case WM_VSCROLL: {
+        RECT r; GetClientRect(h, &r); int cell = paCell(h), t = paTop; SCROLLINFO si = {sizeof si, SIF_TRACKPOS}; GetScrollInfo(h, SB_VERT, &si);
+        switch (LOWORD(wp)) { case SB_LINEUP: t -= cell / 4; break; case SB_LINEDOWN: t += cell / 4; break; case SB_PAGEUP: t -= r.bottom; break; case SB_PAGEDOWN: t += r.bottom; break;
+            case SB_THUMBTRACK: case SB_THUMBPOSITION: t = si.nTrackPos; break; case SB_TOP: t = 0; break; case SB_BOTTOM: t = 1 << 28; break; }
+        paScroll(h, t); return 0;
+    }
+    case WM_MOUSEWHEEL: paScroll(h, paTop - GET_WHEEL_DELTA_WPARAM(wp) * paCell(h) / 2 / WHEEL_DELTA); return 0;
+    case WM_LBUTTONDOWN: {
+        SetFocus(h); int cell = paCell(h), x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp) + paTop, k = (y / cell) * 4 + x / cell;
+        paSel = x / cell < 4 && k >= 0 && k < NPAI ? k : -1; InvalidateRect(h, NULL, FALSE); return 0;   /* 아직 고름 표시만 */
+    }
+    case WM_GETDLGCODE: return DLGC_WANTARROWS;
+    case WM_KEYDOWN: {
+        int k = paSel < 0 ? 0 : paSel;
+        if (wp == VK_LEFT) k--; else if (wp == VK_RIGHT) k++; else if (wp == VK_UP) k -= 4; else if (wp == VK_DOWN) k += 4; else return 0;
+        if (k < 0 || k >= NPAI) return 0; paSel = k;
+        { RECT r; GetClientRect(h, &r); int cell = paCell(h), y = (k / 4) * cell; if (y < paTop) paScroll(h, y); else if (y + cell > paTop + r.bottom) paScroll(h, y + cell - r.bottom); }
+        InvalidateRect(h, NULL, FALSE); return 0;
+    }
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+static int paCmd(HWND d, int id, int code) { (void)d; (void)code; return id == IDOK; }
+static HWND buildPlApply(DlgCtx *c) {
+    int W = SC(480), M = SC(20), y = SC(16), gw = W - 2 * M, sb = GetSystemMetrics(SM_CXVSCROLL);
+    HWND d = dlgNew(T(S_PLAPPLY), W, SC(600), c);
+    dlgLabel(d, M, y, gw, SC(36), T(S_PLAPPLY_HINT), 1); y += SC(40);
+    paScan(); paSel = -1; paTop = 0;
+    static int reg; HINSTANCE hi = GetModuleHandleW(NULL);
+    if (!reg) { WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = PaGridProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_HAND); wc.lpszClassName = L"JBDevPlGrid"; RegisterClassExW(&wc); reg = 1; }
+    int cell = (gw - sb) / 4, gh = cell * 4;   /* 한 화면 = 4 × 4 · 넘치면 스크롤 */
+    HWND g = CreateWindowExW(0, L"JBDevPlGrid", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | WS_BORDER, M, y, gw, gh + 2, d, (HMENU)(INT_PTR)(ID_D_FIRST + 40), hi, NULL);
+    darkScroll(g); paScroll(g, 0); y += gh + 2 + SC(16);
+    dlgButton(d, IDOK, W - M - SC(88), y, SC(88), SC(30), T(S_CLOSE), BS_J_PRIMARY); y += SC(30) + SC(16);
+    dlgFit(d, y); return d;
+}
+static void cmdPlApply(HWND owner) {   /* 설정 창 위에 띄움 · 닫으면 설정 창으로 돌아감 */
+    DlgCtx c = {0, 0, paCmd}; HWND d = buildPlApply(&c);
+    EnableWindow(owner, FALSE); ShowWindow(d, SW_SHOW); SetFocus(GetDlgItem(d, ID_D_FIRST + 40));
+    MSG m;
+    while (!c.done && GetMessageW(&m, NULL, 0, 0)) {
+        if (m.message == WM_KEYDOWN && m.wParam == VK_ESCAPE) break;
+        if (!IsDialogMessageW(d, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
+    }
+    EnableWindow(owner, TRUE); DestroyWindow(d); SetForegroundWindow(owner);
+}
 /* ================= ☰ → 설정 (웹 판과 같은 항목: 언어 · 램 한도 · UI) ================= */
 static void applyLang(void); static void applyTheme(void);
 static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal, sSepCon, sPl[8]; static int sReopen, sRamTyping, sRestart;
@@ -2156,6 +2258,7 @@ static int setCmd(HWND d, int id, int code) {
     }
     if (id == ID_D_FIRST + 30) { wchar_t dir[MAX_PATH]; plDir(dir); if (dir[0]) { wchar_t up[MAX_PATH]; wcscpy(up, dir); wchar_t *sl = wcsrchr(up, L'\\'); if (sl) { *sl = 0; CreateDirectoryW(up, NULL); } CreateDirectoryW(dir, NULL); ShellExecuteW(NULL, L"explore", dir, NULL, NULL, SW_SHOWNORMAL); } return 0; }
     if (id == ID_D_FIRST + 31) { if (cmdRepair()) { sRestart = 1; return 1; } return 0; }
+    if (id == ID_D_FIRST + 32) { cmdPlApply(d); return 0; }
     if (id == IDOK) ramTyped(1);
     return id == IDOK;
 }
@@ -2193,6 +2296,8 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
         dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PL), 0);
         if (!NPLG) { dlgLabel(d, M + LW, y + SC(2), fw, SC(40), T(S_PL_NONE), 1); y += SC(44); }
         for (int i = 0; i < NPLG && i < 8; i++) { sPl[i] = dlgButton(d, ID_D_FIRST + 20 + i, M + LW, y, fw, SC(28), PLG[i].name, PLG[i].on ? BS_J_CHKON : BS_J_CHKOFF); y += SC(32); }
+        dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PLAPPLY), 0);
+        dlgButton(d, ID_D_FIRST + 32, M + LW, y, SC(150), SC(30), T(S_PLAPPLY_GO), BS_J_PLAIN); y += SC(38);
         dlgButton(d, ID_D_FIRST + 30, M + LW, y, SC(150), SC(30), T(S_PL_DIR), BS_J_PLAIN);
         dlgButton(d, ID_D_FIRST + 31, M + LW + SC(158), y, SC(150), SC(30), T(S_REPAIR), BS_J_PLAIN); y += SC(30) + SC(20);
     }
@@ -3031,7 +3136,7 @@ static void selftestNext(void) {
           wchar_t from[MAX_PATH + 2]; ZeroMemory(from, sizeof from); wcscpy(from, d1);
           SHFILEOPSTRUCTW op; ZeroMemory(&op, sizeof op); op.wFunc = FO_DELETE; op.pFrom = from; op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI; SHFileOperationW(&op);
           treeReload(); }
-        { DlgCtx c1 = {0, 0, setCmd}; shotDialog(buildSettings(&c1), L"set"); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); DlgCtx c4 = {0, 0, pbDlgCmd}; shotDialog(buildPort(&c4), L"port"); pbDlg = NULL; }
+        { DlgCtx c1 = {0, 0, setCmd}; shotDialog(buildSettings(&c1), L"set"); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); DlgCtx c4 = {0, 0, pbDlgCmd}; shotDialog(buildPort(&c4), L"port"); pbDlg = NULL; DlgCtx c5 = {0, 0, paCmd}; shotDialog(buildPlApply(&c5), L"plapply"); }
         if (SHOTSONLY) shotPickFolder();
         { HMENU m = menuNew(); menuAdd(m, 1, L"x", L"x", NULL, 0); DestroyMenu(m); }
         logLine(L"[selftest] theme=%d ram=%d lang=%ls", CFG.mono, CFG.ram, LANGCODE[LANG]);

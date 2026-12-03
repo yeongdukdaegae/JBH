@@ -5,6 +5,7 @@
 · oje.rotateObj("id", "軸", 角度, 類型) for ms — 繞一個軸緩動旋轉 3D 模型 (類型 = 與 moveEase 相同的 0 ~ 6 · 不等待) · oje.setPanel 改為兩個 [x, y, z] 角 (正面 id_1 = 第 1 點左下 · 第 2 點右上)
 · can.Wheel · can.TouchCount · can.Touch1X · Touch1Y · Touch2X · Touch2Y — 滑鼠滾輪 · 觸控板 (含雙指捏合) 的累計值與觸碰螢幕的前兩根手指位置 (可做捏合縮放 · 例 examples/chip 的 lib/pinchzoom.jbl)
 · oje.setLight("id", 強度, 顏色) — 物件 (模型 · 面) 自身發光 · oje.setObjLight("id", 強度, 顏色) — 該物件成為光源 (該顏色的點光源 · 4 單位處減半) · oje.setPoint("id", [x, y, z]) — 看不見的點標記
+· 設定 「重要設定」 → 「套用外掛程式」 視窗 (開啟 › 按鈕) — 外掛程式圖示排成 4 × 4 格狀 (更多時可捲動) · 目前只有內建外掛程式 (hello) 與外掛程式資料夾中的 DLL · 套用功能尚未提供
 修正
 · HTML · APK 遊戲: 旋轉視角時 3D 面的紋理可能糊掉 — 繪製著色器改為高精度 (highp) (手機 · 部分 Mac GPU)
 
