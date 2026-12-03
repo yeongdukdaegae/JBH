@@ -9,6 +9,7 @@ Added
 Fixed
 · Dev. update check: a version with a trailing letter (0.9.3a) was read as 0.9.3, so it was treated as an already-skipped 0.9.3 and never offered · check time 5 → 15 s · the prompt also shows the current version
 · sendto inside a value function called in an expression (x = f(); …) waited until the next function-call statement — now it takes effect right after that statement
+· Runner (EXE · HTML · APK) memory leaks — values leaked when passed on (lists · strings · type conversion) · removed objects and objects re-created with the same id (including their text images) were never freed (memory kept growing with frequent setText · setObject)
 
 0.9.3a
 Added

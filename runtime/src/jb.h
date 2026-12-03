@@ -44,7 +44,7 @@ Value v_strown(char *s);
 Value v_list(int comp);
 Value v_mat(int r, int c);
 Value v_copy(Value v);          /* 안쪽까지 복사 (JS deepCopy) */
-Value v_own(Value v);           /* 리스트에 넣을 때 (객체면 복사) */
+Value v_own(Value v);           /* 리스트에 넣을 때: ev 가 만든 값을 그대로 가짐 (복사 없음) */
 void v_free(Value *v);
 int v_eq(Value a, Value b);     /* JS: a===b || deepEq */
 void list_push(List *l, Value v);
