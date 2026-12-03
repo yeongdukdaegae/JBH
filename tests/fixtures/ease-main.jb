@@ -25,10 +25,13 @@ run{
     jaw.terminate();
 }
 run{
-    jaw.wait(300);
+    // b 가 움직이기 시작한 뒤 200ms 를 잼 (CI 에서 EXE 여럿을 한꺼번에 띄우면 시작이 늦어짐)
+    var int call w = 0;
+    loop [obj.b.Xpos <= 0 && w < 400]{ jaw.wait(5); w = w + 1; }
+    jaw.wait(200);
     var int call inSlow = 0;
     var int call outFast = 0;
     if [obj.a.Xpos < 60]{ inSlow = 1; }
-    if [obj.b.Xpos > 180]{ outFast = 1; }
+    if [obj.b.Xpos > 150]{ outFast = 1; }
     print("ease mid in slow=" + inSlow + " out fast=" + outFast);
 }
