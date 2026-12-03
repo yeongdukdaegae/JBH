@@ -38,6 +38,26 @@ static int fileExists(const wchar_t *p) { DWORD a = GetFileAttributesW(p); retur
 static int dirExists(const wchar_t *p) { DWORD a = GetFileAttributesW(p); return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY); }
 static void fail(const wchar_t *msg) { MessageBoxW(NULL, msg, L"JawBreaker Dev.", MB_OK | MB_ICONERROR); }
 
+/* 컴파일러 보호 (0.9.3a · 사용자: 「api2는 컴파일러는 바꾸지 못함」): 플러그인 API 에는 검사 · 실행 · 빌드 (jdh · 실행기 · zig · SDK) 에 닿는 함수가 없음
+ *   + 같은 프로세스의 플러그인이 컴파일러를 바꾸는 환경 변수 (JDH_ZIG · JDH_SDK · JDH_RUNTIME …) 를 고쳐도 자식 (jdh · run.bat …) 을 띄우기 직전에
+ *   Dev. 가 처음 열렸을 때의 값으로 되돌림 (envSnap = 플러그인을 불러오기 전 · envGuard = CreateProcess 직전) */
+static const wchar_t *const ENVKEEP[] = {L"JDH_ZIG", L"JDH_SDK", L"JDH_RUNTIME", L"JDH_SDL", L"JDH_HTML_TEMPLATE", L"JDH_APK_TEMPLATE", L"JDH_WASM", L"JDH_WASM_OPT", L"JDH_GEN_ONLY", L"JDH_HOME", L"JDH_APK_KEY", L"JDH_UPDATE_URL"};
+#define NENVKEEP ((int)(sizeof ENVKEEP / sizeof ENVKEEP[0]))
+static wchar_t *ENVSNAP[NENVKEEP]; static int ENVSNAPPED; static wchar_t ENVBAD[64];
+static void envSnap(void) {
+    for (int i = 0; i < NENVKEEP; i++) { wchar_t b[2048]; DWORD n = GetEnvironmentVariableW(ENVKEEP[i], b, 2048); ENVSNAP[i] = n && n < 2048 ? _wcsdup(b) : NULL; }
+    ENVSNAPPED = 1;
+}
+static int envGuard(void) {   /* 되돌린 개수 (ENVBAD = 마지막 이름) */
+    if (!ENVSNAPPED) return 0;
+    int fixed = 0;
+    for (int i = 0; i < NENVKEEP; i++) {
+        wchar_t b[2048]; DWORD n = GetEnvironmentVariableW(ENVKEEP[i], b, 2048); int has = n && n < 2048;
+        if (has != (ENVSNAP[i] != NULL) || (has && wcscmp(b, ENVSNAP[i]))) { SetEnvironmentVariableW(ENVKEEP[i], ENVSNAP[i]); wcsncpy(ENVBAD, ENVKEEP[i], 63); ENVBAD[63] = 0; fixed++; }
+    }
+    return fixed;
+}
+
 /* bin\jdh.exe 를 실행 — show = 0: 창 없이 (출력을 out 에) · 1: 새 명령 창. 끝나면 1 (종료 코드는 code 에), 못 띄웠거나 시간이 넘으면 0 */
 static int runJdh(const wchar_t *dir, const wchar_t *args, int show, DWORD waitMs, char *out, DWORD outn, DWORD *code) {
     wchar_t exe[MAX_PATH]; static wchar_t cmd[MAX_PATH + 128];
@@ -53,7 +73,7 @@ static int runJdh(const wchar_t *dir, const wchar_t *args, int show, DWORD waitM
         nul = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
         si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = wr; si.hStdError = nul; si.hStdInput = nul;
     }
-    BOOL ok = CreateProcessW(exe, cmd, NULL, NULL, show ? FALSE : TRUE, show ? CREATE_NEW_CONSOLE : CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+    envGuard(); BOOL ok = CreateProcessW(exe, cmd, NULL, NULL, show ? FALSE : TRUE, show ? CREATE_NEW_CONSOLE : CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
     if (wr) CloseHandle(wr);
     if (nul && nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     if (!ok) { if (rd) CloseHandle(rd); return 0; }
@@ -2000,7 +2020,7 @@ static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn
     _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);
     SetEnvironmentVariableW(L"JDH_NOPAUSE", L"1");   /* run.bat 이 끝에 키를 기다리지 않게 (두 번 눌러 연 창에서만 기다림) */
     wchar_t *cl = _wcsdup(cmdline);
-    BOOL ok = CreateProcessW(NULL, cl, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, PROJ, &si, &pi);
+    envGuard(); BOOL ok = CreateProcessW(NULL, cl, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, PROJ, &si, &pi);
     free(cl); SetEnvironmentVariableW(L"PATH", old); SetEnvironmentVariableW(L"JDH_NOPAUSE", NULL);
     CloseHandle(wr); if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     if (!ok) { CloseHandle(rd); if (hChildIn) { CloseHandle(hChildIn); hChildIn = NULL; } logLine(T(S_FAILRUN), cmdline); return 0; }
@@ -2021,7 +2041,7 @@ static int startConsole(const wchar_t *cmdline, const wchar_t *label) {
     _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
     wchar_t *cl = _wcsdup(cmdline);
-    BOOL ok = CreateProcessW(NULL, cl, NULL, NULL, FALSE, CREATE_NEW_CONSOLE | CREATE_SUSPENDED, NULL, PROJ, &si, &pi);
+    envGuard(); BOOL ok = CreateProcessW(NULL, cl, NULL, NULL, FALSE, CREATE_NEW_CONSOLE | CREATE_SUSPENDED, NULL, PROJ, &si, &pi);
     free(cl); SetEnvironmentVariableW(L"PATH", old);
     if (!ok) { logLine(T(S_FAILRUN), cmdline); return 0; }
     childJob = CreateJobObjectW(NULL, NULL);
@@ -2104,7 +2124,7 @@ static void cmdShell(void) {
     static wchar_t envPath[32768]; static wchar_t old[30000]; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
     _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
-    BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, PROJ, &si, &pi);
+    envGuard(); BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, PROJ, &si, &pi);
     SetEnvironmentVariableW(L"PATH", old);
     if (!ok) { logLine(T(S_FAILRUN), L"cmd.exe"); return; }
     CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
@@ -2533,7 +2553,7 @@ static DWORD WINAPI pbThread(LPVOID a) {
     HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = wr; si.hStdError = wr; si.hStdInput = inR ? inR : nul;
     PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
-    BOOL ok = CreateProcessW(NULL, j->cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, PROJ[0] ? PROJ : NULL, &si, &pi);
+    envGuard(); BOOL ok = CreateProcessW(NULL, j->cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, PROJ[0] ? PROJ : NULL, &si, &pi);
     CloseHandle(wr); if (inR) CloseHandle(inR); if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     if (!ok) { static char e[] = "✖ jdh.exe 를 띄우지 못했습니다"; CloseHandle(rd); if (inW) CloseHandle(inW); if (j->hold) PBH[j->slot].proc = NULL; free(j); pbPost(e, (DWORD)strlen(e)); return 0; }
     CloseHandle(pi.hThread);
@@ -2782,7 +2802,7 @@ static void cmdNewProject(int kind) {
     else _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" new project \"%ls\"", jdh, file);
     cmd[MAX_PATH * 3 - 1] = 0;
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
-    if (!CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) { logLine(T(S_FAILRUN), cmd); return; }
+    envGuard(); if (!CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) { logLine(T(S_FAILRUN), cmd); return; }
     WaitForSingleObject(pi.hProcess, 30000); CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     openProject(file);
 }
@@ -3784,7 +3804,9 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     createUI(hi);
     ShowWindow(hMain, SELFTEST ? SW_SHOWNORMAL : show); UpdateWindow(hMain);
     treeReload();
+    envSnap();     /* 컴파일러 환경 변수 (플러그인이 바꿔도 자식을 띄울 때 되돌림) */
     plLoadAll();   /* 플러그인 (설정 창에서 켠 것) */
+    if (envGuard()) logLine(L"⚠ 플러그인이 컴파일러 설정 (%ls) 을 바꾸려 해 되돌렸습니다", ENVBAD);
     wchar_t last[MAX_PATH];
     if (SELFTEST && openArg) {   /* 시험: 시작 창 그림 (최근 목록에 이 프로젝트) */
         wchar_t full[MAX_PATH]; if (GetFullPathNameW(openArg, MAX_PATH, full, NULL)) recentAdd(full);

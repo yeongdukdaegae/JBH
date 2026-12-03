@@ -12,6 +12,7 @@ Added
 · Install .jbp in Dev.: 「Install plugin (.jbp)」 in 「Important」 · drop a .jbp on the window → name · version · author · description + long warning (editor mod · no isolation · jdh safe if they clash) → 「Install anyway」 · a plugin loaded right now is not replaced
 · Plugin API 2 (mods): theme (adds a theme to the Display tab · remembered as ptheme · falls back when the plugin is off or in safe mode) · view (replace the code view per file kind) · hide (toolbar · tool strip · project · tabs · line numbers · log · status bar) · button (toolbar button) · menuHide (hide ☰ items) · key · paint hooks · more colors (panel2 · syntax) · example mod sdk\plugins\forest (「숲」 theme)
 · 「Save and restart」 button in 「Important」 — plugin on / off / install only apply after a restart, so it saves your files and reopens Dev. (also leaves safe mode)
+· Plugins cannot change the compiler — the API has nothing that reaches check · run · build, and compiler env vars (JDH_ZIG · JDH_SDK · JDH_RUNTIME …) are restored right before jdh starts
 Fixed
 · HTML · APK games: 3D face textures could smear while turning the view — the drawing shader now uses high precision (highp) (phones · some Mac GPUs)
 
