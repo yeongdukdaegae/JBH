@@ -11,7 +11,6 @@ run{
     oje.setDisplay();
     oje.setupObject();
     oje.setDisplayColor("#000000");
-    oje.setLight([0.3, 0.6, 1], 1);
     oje.setAmbient(0.75);
     mag.importFile("chip.png") save as ("chip");
     mag.importFile("chip.ogg") save as ("song");
@@ -27,6 +26,8 @@ run{
     oje.setCamera([0, 0, 6], [0, 0, 0]);
     yun.setUpCam();
     yun.cam.default.orbit(yaw, pitch, dist);
+    // 빛은 카메라 쪽에서 (머리 등) — 보는 면이 늘 밝게 · 빛이 한 곳에 고정이면 반대편으로 돌아가 봤을 때 보는 면이 어두워짐
+    oje.setLight([cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw)], 1);
     // 음악 (한 바퀴 4분 7초를 끝없이 되풀이)
     sou.setSpeaker("bgm");
     sou.repeatingPlay("bgm", "song", 0);
@@ -72,7 +73,10 @@ run{
         if [jaw.isKeyInput("down")]{ pitch = pitch - 2; moved = 1; }
         if [pitch > 89]{ pitch = 89; }
         if [pitch < -89]{ pitch = -89; }
-        if [moved == 1]{ yun.cam.default.orbit(yaw, pitch, dist / pz.scale); }
+        if [moved == 1]{
+            yun.cam.default.orbit(yaw, pitch, dist / pz.scale);
+            oje.setLight([cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw)], 1);
+        }
         if [cool > 0]{ cool = cool - 1; }
         if [jaw.isKeyInput("space") && cool == 0]{ spin = 1 - spin; cool = 15; }
         if [jaw.isKeyInput("m") && cool == 0]{
