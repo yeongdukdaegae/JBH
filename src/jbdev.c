@@ -129,7 +129,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_PB_MENU, S_PB_TITLE, S_PB_PORT, S_PB_KEEP, S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER, S_PB_HELD, S_PB_NONE, S_PB_BUSY, S_PB_HINT, S_IMPORTANT, S_PL, S_PL_NONE, S_PL_DIR, S_REPAIR, S_PL_WARN, S_PL_RESTART, S_REPAIR_WARN, S_REPAIR_MSG, S_BUGREP, S_REPAIR_GO, S_PL_LOADED, S_PL_FAIL, S_PL_SAFE, S_PLAPPLY, S_PLAPPLY_GO, S_PL_BASIC, S_PLAPPLY_HINT, S_TAB_VIEW, S_TAB_FUNC, S_SAFE_BADGE, S_SAFE_HINT, S_PL_DEL, S_PL_RESET, S_PL_RESET_ASK, S_PL_DEL_ASK, S_PL_DEL_FAIL, S_JBP_INSTALL, S_JBP_TITLE, S_JBP_WARN_H, S_JBP_WARN, S_JBP_GO, S_JBP_BAD, S_JBP_DONE, S_JBP_BUSY, S_JBP_BY, S_PL_SAVERESTART, S_PL_RESTARTED, S_PL_NOPARENT, S_PL_ORPHAN, S_PL_WITHPARENT, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_PB_MENU, S_PB_TITLE, S_PB_PORT, S_PB_KEEP, S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER, S_PB_HELD, S_PB_NONE, S_PB_BUSY, S_PB_HINT, S_IMPORTANT, S_PL, S_PL_NONE, S_PL_DIR, S_REPAIR, S_PL_WARN, S_PL_RESTART, S_REPAIR_WARN, S_REPAIR_MSG, S_BUGREP, S_REPAIR_GO, S_PL_LOADED, S_PL_FAIL, S_PL_SAFE, S_PLAPPLY, S_PLAPPLY_GO, S_PL_BASIC, S_PLAPPLY_HINT, S_TAB_VIEW, S_TAB_FUNC, S_SAFE_BADGE, S_SAFE_HINT, S_PL_DEL, S_PL_RESET, S_PL_RESET_ASK, S_PL_DEL_ASK, S_PL_DEL_FAIL, S_JBP_INSTALL, S_JBP_TITLE, S_JBP_WARN_H, S_JBP_WARN, S_JBP_GO, S_JBP_BAD, S_JBP_DONE, S_JBP_BUSY, S_JBP_BY, S_PL_SAVERESTART, S_PL_RESTARTED, S_PL_NOPARENT, S_PL_ORPHAN, S_PL_WITHPARENT, S_TAB_BUG, S_BUG_HINT, S_BUG_INFO, S_BUG_OPEN, S_BUG_COPY, S_BUG_COPIED, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -313,6 +313,16 @@ static const wchar_t *TR[S_N][5] = {
     {L"⚠ '%ls' 은(는) 부모 플러그인 '%ls' 이(가) 불러와지지 않아 불러오지 않았습니다", L"⚠ '%ls' was not loaded because its parent plugin '%ls' is not loaded", L"⚠ '%ls' は親プラグイン '%ls' が読み込まれていないため読み込みませんでした", L"⚠ '%ls' 未加载，因为父插件 '%ls' 未加载", L"⚠ '%ls' 未載入，因為父外掛 '%ls' 未載入"},
     {L"부모 %ls 없음", L"parent %ls missing", L"親 %ls なし", L"缺少父插件 %ls", L"缺少父外掛 %ls"},
     {L"부모 플러그인 '%ls' 도 함께 켭니다.", L"Its parent plugin '%ls' will be enabled too.", L"親プラグイン '%ls' も有効にします。", L"父插件 '%ls' 也将一起启用。", L"父外掛 '%ls' 也將一起啟用。"},
+    {L"버그 제보", L"Bug report", L"バグ報告", L"报告问题", L"回報問題"},
+    {L"문제를 찾으셨다면 GitHub 이슈로 알려 주십시오. 무엇을 했는지 · 무엇을 기대했는지 · 실제로 무엇이 일어났는지 적고, 아래 환경 정보를 함께 붙여 주시면 빨리 고칠 수 있습니다. 「GitHub 에 제보」 를 누르면 이 정보가 들어간 새 이슈 창이 열립니다.",
+     L"Found a problem? Please tell us in a GitHub issue. Write what you did, what you expected and what actually happened, and include the environment info below so it can be fixed quickly. 「Report on GitHub」 opens a new issue with this info filled in.",
+     L"問題を見つけたら GitHub の Issue でお知らせください。何をしたか · 何を期待したか · 実際に何が起きたかを書き、下の環境情報も貼っていただくと早く直せます。「GitHub で報告」 を押すと、この情報が入った新しい Issue が開きます。",
+     L"发现问题时，请通过 GitHub Issue 告诉我们。写下你做了什么、期望什么、实际发生了什么，并附上下面的环境信息，这样能更快修复。点击「在 GitHub 上报告」会打开已填好这些信息的新 Issue。",
+     L"發現問題時，請透過 GitHub Issue 告訴我們。寫下你做了什麼、期望什麼、實際發生了什麼，並附上下面的環境資訊，這樣能更快修正。點擊「在 GitHub 上回報」會開啟已填好這些資訊的新 Issue。"},
+    {L"환경 정보", L"Environment", L"環境情報", L"环境信息", L"環境資訊"},
+    {L"GitHub 에 제보", L"Report on GitHub", L"GitHub で報告", L"在 GitHub 上报告", L"在 GitHub 上回報"},
+    {L"정보 복사", L"Copy info", L"情報をコピー", L"复制信息", L"複製資訊"},
+    {L"환경 정보를 복사했습니다.", L"Copied the environment info.", L"環境情報をコピーしました。", L"已复制环境信息。", L"已複製環境資訊。"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -2275,7 +2285,7 @@ static void cmdPlApply(HWND owner) {   /* 설정 창 위에 띄움 · 닫으면 
 }
 /* ================= ☰ → 설정 (웹 판과 같은 항목: 언어 · 램 한도 · UI) ================= */
 static void applyLang(void); static void applyTheme(void);
-static int sTab; static HWND sTabB[3];
+static int sTab; static HWND sTabB[4];
 static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal, sSepCon, sPl[8]; static int sReopen, sRamTyping, sRestart;
 /* 슬라이더 (직접 그림): 값 = 1 ~ 64 (× 128 MB) · 끌거나 ← → 로 · 바뀌면 부모에 WM_COMMAND (코드 1) */
 static int slVal(HWND h) { return (int)GetWindowLongPtrW(h, GWLP_USERDATA); }
@@ -2333,7 +2343,32 @@ static void tabMark(HWND d, int t) { for (HWND k = GetWindow(d, GW_CHILD); k; k 
 static void setTab(HWND d, int t) {
     sTab = t;
     for (HWND k = GetWindow(d, GW_CHILD); k; k = GetWindow(k, GW_HWNDNEXT)) { int m = (int)(INT_PTR)GetPropW(k, L"jbtab"); if (m > 0 && m < 9) ShowWindow(k, m == t + 1 ? SW_SHOWNA : SW_HIDE); }
-    for (int i = 0; i < 3; i++) if (sTabB[i]) { SetWindowLongPtrW(sTabB[i], GWLP_USERDATA, i == t ? BS_J_SEGON : BS_J_SEGOFF); InvalidateRect(sTabB[i], NULL, FALSE); }
+    for (int i = 0; i < 4; i++) if (sTabB[i]) { SetWindowLongPtrW(sTabB[i], GWLP_USERDATA, i == t ? BS_J_SEGON : BS_J_SEGOFF); InvalidateRect(sTabB[i], NULL, FALSE); }
+}
+/* 버그 제보 탭: 환경 정보 (판 · Windows · 언어 · 테마 · 배율 · 플러그인) — 경로 · 프로젝트 이름은 넣지 않음 */
+static void bugInfo(wchar_t *o, int n) {
+    DWORD ma = 0, mi = 0, bu = 0; { typedef LONG (WINAPI *RGV)(OSVERSIONINFOW *); HMODULE nt = GetModuleHandleW(L"ntdll.dll"); RGV f = nt ? (RGV)(void *)GetProcAddress(nt, "RtlGetVersion") : NULL;
+      OSVERSIONINFOW vi; ZeroMemory(&vi, sizeof vi); vi.dwOSVersionInfoSize = sizeof vi; if (f && !f(&vi)) { ma = vi.dwMajorVersion; mi = vi.dwMinorVersion; bu = vi.dwBuildNumber; } }
+    static const wchar_t *tn[3] = {L"default", L"dark", L"light"}; int th = themeNow();
+    wchar_t pl[600] = L""; for (int i = 0; i < NPLG; i++) if (PLG[i].on) { if (pl[0]) wcsncat(pl, L", ", 599 - wcslen(pl)); wcsncat(pl, PLG[i].name, 599 - wcslen(pl)); if (!PLG[i].mod) wcsncat(pl, L" (not loaded)", 599 - wcslen(pl)); }
+    _snwprintf(o, n, L"JawBreaker Dev. %ls (JDH %ls · engine 1.9.1)\r\nWindows %lu.%lu.%lu (%ls)\r\nUI: %ls · theme %ls · scale %d%%\r\nplugins: %ls%ls",
+        JDH_VER_W, JDH_VER_W, ma, mi, bu, sizeof(void *) == 8 ? L"x64" : L"x86", LANGCODE[LANG], th < 3 ? tn[th] : PTSEL, DPI * 100 / 96, pl[0] ? pl : L"-", SAFE ? L" · safe mode" : L"");
+    o[n - 1] = 0;
+}
+static void bugCopy(HWND d) {
+    wchar_t t[1200]; bugInfo(t, 1200); size_t b = (wcslen(t) + 1) * sizeof(wchar_t);
+    if (!OpenClipboard(d)) return; EmptyClipboard();
+    HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, b); if (g) { memcpy(GlobalLock(g), t, b); GlobalUnlock(g); if (!SetClipboardData(CF_UNICODETEXT, g)) GlobalFree(g); }
+    CloseClipboard(); status(L"%ls", T(S_BUG_COPIED));
+}
+static void bugOpen(void) {   /* 새 이슈 창: 본문 = 적을 칸 + 환경 정보 (UTF-8 퍼센트 인코딩) */
+    wchar_t t[1200], body[1600]; bugInfo(t, 1200);
+    _snwprintf(body, 1600, L"### 무엇을 했나요 / What I did\n\n\n### 기대한 것 / Expected\n\n\n### 실제로 일어난 것 / What happened\n\n\n### 환경 / Environment\n```\n%ls\n```\n", t); body[1599] = 0;
+    for (wchar_t *q = body; *q; q++) if (*q == L'\r') *q = L' ';
+    char u8[6000]; WideCharToMultiByte(CP_UTF8, 0, body, -1, u8, sizeof u8, NULL, NULL); u8[sizeof u8 - 1] = 0;
+    static char url[20000]; int k = snprintf(url, sizeof url, "https://github.com/yeongdukdaegae/jbh/issues/new?body=");
+    for (unsigned char *c = (unsigned char *)u8; *c && k < (int)sizeof url - 4; c++) { if (isalnum(*c) || strchr("-_.~", *c)) url[k++] = (char)*c; else k += snprintf(url + k, 4, "%%%02X", *c); }
+    url[k] = 0; ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL);
 }
 static int setCmd(HWND d, int id, int code) {
     if (id == ID_D_FIRST && code == CBN_SELCHANGE) { int k = (int)SendMessageW(sLang, CB_GETCURSEL, 0, 0); if (k >= 0 && k < 5 && k != LANG) { CFG.lang = k; cfgSave(); applyLang(); sReopen = 1; return 1; } return 0; }
@@ -2380,6 +2415,9 @@ static int setCmd(HWND d, int id, int code) {
         sReopen = 1; return 1;
     }
     if (id >= ID_D_FIRST + 33 && id <= ID_D_FIRST + 35) { setTab(d, id - ID_D_FIRST - 33); return 0; }
+    if (id == ID_D_FIRST + 41) { setTab(d, 3); return 0; }   /* 버그 제보 탭 */
+    if (id == ID_D_FIRST + 42) { bugOpen(); return 0; }
+    if (id == ID_D_FIRST + 43) { bugCopy(d); return 0; }
     if (id == IDOK) ramTyped(1);
     return id == IDOK;
 }
@@ -2486,11 +2524,11 @@ static void cmdImportant(HWND owner) {   /* 설정 창 위에 띄움 */
     } while (impReopen && !sRestart);
 }
 static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · 칸은 오른쪽 · 단추는 오른쪽 아래 */
-    int W = SC(520), M = SC(20), LW = SC(110), y = SC(20), fw = W - 2 * M - LW;
-    HWND d = dlgNew(T(S_SET_TITLE), W, SC(600), c);
-    {   /* 탭: 표시 · 기능 · 패치 노트 */
-        const int tn[3] = {S_TAB_VIEW, S_TAB_FUNC, S_PATCH}; int bw = SC(110);
-        for (int i = 0; i < 3; i++) { sTabB[i] = dlgButton(d, ID_D_FIRST + 33 + i, M + i * (bw + SC(4)), y, bw, SC(30), T(tn[i]), BS_J_SEGOFF); SetPropW(sTabB[i], L"jbtab", (HANDLE)(INT_PTR)9); }
+    int W = SC(760), M = SC(24), LW = SC(140), y = SC(20), fw = W - 2 * M - LW;   /* 0.9.3: 520 → 760 (사용자 요청 · 창 키움) */
+    HWND d = dlgNew(T(S_SET_TITLE), W, SC(680), c);
+    {   /* 탭: 표시 · 기능 · 패치 노트 · 버그 제보 */
+        const int tn[4] = {S_TAB_VIEW, S_TAB_FUNC, S_PATCH, S_TAB_BUG}, ti[4] = {33, 34, 35, 41}; int bw = SC(124);
+        for (int i = 0; i < 4; i++) { sTabB[i] = dlgButton(d, ID_D_FIRST + ti[i], M + i * (bw + SC(4)), y, bw, SC(30), T(tn[i]), BS_J_SEGOFF); SetPropW(sTabB[i], L"jbtab", (HANDLE)(INT_PTR)9); }
         y += SC(30) + SC(22);
     }
     int y0 = y, yEnd;
@@ -2527,7 +2565,7 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     dlgButton(d, ID_D_FIRST + 37, M + LW, y, SC(150), SC(30), T(S_PLAPPLY_GO), BS_J_PLAIN); y += SC(30) + SC(20);
     tabMark(d, 1); if (y > yEnd) yEnd = y; y = y0;   /* ── 패치 노트 ── */
     {   /* 패치 노트 (0.8.9 부터) — NATDIR\\patchnotes-<언어>.txt (원본 = 이 파일 · 버전마다 맨 위에 덧붙임) · 읽기 전용 · 스크롤 */
-        int ph = yEnd - SC(20) - y0; if (ph < SC(300)) ph = SC(300);
+        int ph = yEnd - SC(20) - y0; if (ph < SC(460)) ph = SC(460);
         wchar_t pp[MAX_PATH]; _snwprintf(pp, MAX_PATH, L"%ls\\patchnotes-%ls.txt", NATDIR, LANGCODE[LANG]); pp[MAX_PATH - 1] = 0;
         if (!fileExists(pp)) { _snwprintf(pp, MAX_PATH, L"%ls\\patchnotes-ko.txt", NATDIR); pp[MAX_PATH - 1] = 0; }
         DWORD n = 0; char *b = NATDIR[0] ? readFileA(pp, &n) : NULL; wchar_t *w = b ? utf8ToEdit(b, (int)n) : _wcsdup(L"-"); free(b);
@@ -2535,7 +2573,17 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
         SendMessageW(e, WM_SETFONT, (WPARAM)hFontUI, TRUE); SendMessageW(e, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(SC(8), SC(8))); darkScroll(e); free(w);
         y += ph + SC(20);
     }
-    tabMark(d, 2); if (y > yEnd) yEnd = y; y = yEnd;
+    tabMark(d, 2); if (y > yEnd) yEnd = y; y = y0;   /* ── 버그 제보 ── */
+    {
+        dlgLabel(d, M, y, W - 2 * M, SC(84), T(S_BUG_HINT), 1); y += SC(96);
+        dlgLabel(d, M, y, W - 2 * M, SC(20), T(S_BUG_INFO), 0); y += SC(26);
+        wchar_t info[1200]; bugInfo(info, 1200);
+        HWND e = CreateWindowExW(0, L"EDIT", info, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, M, y, W - 2 * M, SC(110), d, (HMENU)(INT_PTR)(ID_D_FIRST + 44), GetModuleHandleW(NULL), NULL);
+        SendMessageW(e, WM_SETFONT, (WPARAM)hFontUI, TRUE); SendMessageW(e, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(SC(8), SC(8))); y += SC(110) + SC(16);
+        dlgButton(d, ID_D_FIRST + 42, M, y, SC(190), SC(30), T(S_BUG_OPEN), BS_J_PRIMARY);
+        dlgButton(d, ID_D_FIRST + 43, M + SC(198), y, SC(150), SC(30), T(S_BUG_COPY), BS_J_PLAIN); y += SC(30) + SC(20);
+    }
+    tabMark(d, 3); if (y > yEnd) yEnd = y; y = yEnd;
     wchar_t v[96]; _snwprintf(v, 96, T(S_VERSION), L"1.7", JDH_VER_W); v[95] = 0;
     dlgLabel(d, M, y + SC(8), W - 2 * M - SC(100), SC(18), v, 1);
     dlgButton(d, IDOK, W - M - SC(88), y, SC(88), SC(30), T(S_CLOSE), BS_J_PRIMARY); y += SC(30) + SC(16);
@@ -3536,7 +3584,7 @@ static void selftestNext(void) {
           wchar_t from[MAX_PATH + 2]; ZeroMemory(from, sizeof from); wcscpy(from, d1);
           SHFILEOPSTRUCTW op; ZeroMemory(&op, sizeof op); op.wFunc = FO_DELETE; op.pFrom = from; op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI; SHFileOperationW(&op);
           treeReload(); }
-        { DlgCtx c1 = {0, 0, setCmd}; sTab = 0; shotDialog(buildSettings(&c1), L"set"); sTab = 1; shotDialog(buildSettings(&c1), L"set-func"); sTab = 2; shotDialog(buildSettings(&c1), L"set-patch"); sTab = 0; { DlgCtx ci = {0, 0, impCmd}; shotDialog(buildImportant(&ci), L"imp"); } { JbpInfo ji; char je[100]; jbpInfoParse("{\"id\":\"blocks\",\"name\":\"블록 편집기\",\"version\":\"1.0\",\"author\":\"JawBreaker\",\"description\":\"코드 칸을 스크래치처럼 블록으로 바꿉니다 (예시)\",\"dll\":\"blocks.dll\"}", &ji, je, sizeof je); DlgCtx cj = {0, 0, jbpDlgCmd}; shotDialog(buildJbpInstall(&cj, &ji), L"jbp"); } SAFE = 1; { DlgCtx ci = {0, 0, impCmd}; shotDialog(buildImportant(&ci), L"imp-safe"); } setTitle(); InvalidateRect(hMain, NULL, FALSE); stPump(300); { wchar_t sp[MAX_PATH + 16]; _snwprintf(sp, MAX_PATH + 16, L"%ls-safe.bmp", SELFOUT); sp[MAX_PATH + 15] = 0; saveShot(sp); } SAFE = 0; sTab = 0; setTitle(); InvalidateRect(hMain, NULL, FALSE); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); DlgCtx c4 = {0, 0, pbDlgCmd}; shotDialog(buildPort(&c4), L"port"); pbDlg = NULL; DlgCtx c5 = {0, 0, paCmd}; shotDialog(buildPlApply(&c5), L"plapply"); }
+        { DlgCtx c1 = {0, 0, setCmd}; sTab = 0; shotDialog(buildSettings(&c1), L"set"); sTab = 1; shotDialog(buildSettings(&c1), L"set-func"); sTab = 2; shotDialog(buildSettings(&c1), L"set-patch"); sTab = 3; shotDialog(buildSettings(&c1), L"set-bug"); sTab = 0; { DlgCtx ci = {0, 0, impCmd}; shotDialog(buildImportant(&ci), L"imp"); } { JbpInfo ji; char je[100]; jbpInfoParse("{\"id\":\"blocks\",\"name\":\"블록 편집기\",\"version\":\"1.0\",\"author\":\"JawBreaker\",\"description\":\"코드 칸을 스크래치처럼 블록으로 바꿉니다 (예시)\",\"dll\":\"blocks.dll\"}", &ji, je, sizeof je); DlgCtx cj = {0, 0, jbpDlgCmd}; shotDialog(buildJbpInstall(&cj, &ji), L"jbp"); } SAFE = 1; { DlgCtx ci = {0, 0, impCmd}; shotDialog(buildImportant(&ci), L"imp-safe"); } setTitle(); InvalidateRect(hMain, NULL, FALSE); stPump(300); { wchar_t sp[MAX_PATH + 16]; _snwprintf(sp, MAX_PATH + 16, L"%ls-safe.bmp", SELFOUT); sp[MAX_PATH + 15] = 0; saveShot(sp); } SAFE = 0; sTab = 0; setTitle(); InvalidateRect(hMain, NULL, FALSE); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); DlgCtx c4 = {0, 0, pbDlgCmd}; shotDialog(buildPort(&c4), L"port"); pbDlg = NULL; DlgCtx c5 = {0, 0, paCmd}; shotDialog(buildPlApply(&c5), L"plapply"); }
         if (SHOTSONLY) shotPickFolder();
         { HMENU m = menuNew(); menuAdd(m, 1, L"x", L"x", NULL, 0); DestroyMenu(m); }
         logLine(L"[selftest] theme=%d ram=%d lang=%ls", CFG.mono, CFG.ram, LANGCODE[LANG]);
