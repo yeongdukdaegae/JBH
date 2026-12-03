@@ -2,7 +2,7 @@ Use jawbreaker call jaw;
 Use DisPlayer call dis;
 Use colliders call col;
 // colliders 질량 · 머티리얼 · 무게 중심 (회전 물리) 시험 — CI · 로컬 같은 줄
-//   ① 머티리얼 밀도 4 와 1 (같은 크기) 이 반발 1 로 부딪힘 → 운동량 보존 (50 → 30 · 80)
+//   ① 머티리얼 밀도 4 와 1 (같은 크기) 이 반발 1 로 부딪힘 → 운동량 보존 (50 → 30 · 80) · 틈 15 = 0.3 초 (CI 에서 EXE 7개를 함께 돌려 느려도 2.5 초 안에 닿게)
 //   ② push = 충격량 / 질량 · ③ 마찰 있는 머티리얼은 미끄러지다 섬 · 마찰 없음 (기본) 은 계속
 //   ④ 무게 중심이 받침 밖이면 넘어짐 · 안이면 바로 섬 · ⑤ 회전 물리 없는 상자는 예전처럼 착지
 run{
@@ -13,9 +13,9 @@ run{
     col.setMaterial("steel", 0, 4, 1);
     col.setMaterial("wood", 0, 1, 1);
     col.setMaterial("rubber", 0.8, 1, 0);
-    dis.setObject([-300, 300], "h", [40, 40], "#ff5d8f");
+    dis.setObject([-255, 300], "h", [40, 40], "#ff5d8f");
     dis.setObject([-200, 300], "l", [40, 40], "#4de2b4");
-    col.setCollider([-300, 300], [40, 40], "h", 1, false);
+    col.setCollider([-255, 300], [40, 40], "h", 1, false);
     col.setCollider([-200, 300], [40, 40], "l", 1, false);
     col.obj.h.setObjMaterialAs("steel");
     col.obj.l.setObjMaterialAs("wood");
