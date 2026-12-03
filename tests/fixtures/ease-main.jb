@@ -35,5 +35,6 @@ run{
     var int call outFast = 0;
     if [obj.a.Xpos < 400 * el * 0.6 || el > 0.75]{ inSlow = 1; }   // ease in = 지난 시간의 직선보다 한참 아래 (너무 늦게 재면 판단하지 않음)
     if [obj.b.Xpos > 100]{ outFast = 1; }   // b 는 50ms 늦게 출발 · ease out = 처음에 빠름 (150ms 에 직선 60 · ease out 154)
+    print("ease dbg a=" + obj.a.Xpos + " b=" + obj.b.Xpos + " el=" + el + " w=" + w);
     print("ease mid in slow=" + inSlow + " out fast=" + outFast);
 }
