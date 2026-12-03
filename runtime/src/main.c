@@ -253,6 +253,7 @@ static void readJbs(const char *pickMain) {
                 char *v = eq + 1; while (*v == ' ' || *v == '\t') v++;
                 if (kl == 4 && !strncmp(k, "name", 4)) P.name = jb_strdup(v);
                 else if (kl == 4 && !strncmp(k, "main", 4)) P.main = jb_strdup(v);
+                else if (kl == 2 && !strncmp(k, "id", 2)) {}   /* 프로젝트 일련번호 (Emulator 의 매크로 · 지점 자리 · 0.9.3a) — 실행에는 안 씀 */
                 else { k[kl] = 0; jb_fail(jbs, ln, "알 수 없는 항목 '%s' (사용 가능: name, main)", k); }
             }
         }
@@ -366,13 +367,16 @@ int main(int argc, char **argv) {
     }
     timeBeginPeriod(1);   /* 1ms 타이머 (틱 · 프레임 간격) */
 #endif
+    emu_init();   /* Emulator (JDH_RUN_* · 없으면 아무것도 안 함) */
     char *exe = selfExe();
     if (!target && exe && loadPayload(exe)) {   /* 편집기에서 EXE 로 변환한 게임 */
         RT_OPT.box = !noBox;
         char *dir = jb_strdup(exe); char *sl = strrchr(dir, '/'); if (sl) *sl = 0; JB_EXE_DIR = dir;
         char *base = sl ? sl + 1 : exe; size_t bl = strlen(base); if (bl > 4 && (!strcmp(base + bl - 4, ".exe") || !strcmp(base + bl - 4, ".EXE"))) bl -= 4;
         P.root = jb_fmt("%s/%.*s_data", dir, (int)bl, base);
+        if (emu_data_dir()) { P.root = jb_strdup(emu_data_dir()); for (char *q = P.root; *q; q++) if (*q == '\\') *q = '/'; }   /* Emulator 지점마다 따로 */
         mkdir(P.root, 0755);
+        { const char *sn = getenv("JDH_RUN_SNAP"); if (sn && *sn) emu_copy_tree(P.root, sn); }   /* 지점의 처음 파일 상태 */
         { int r = runOtherServer(dir); if (r >= 0) return r; }   /* node · python 서버 EXE */
         overlay(P.root, "");
         qsort(P.files, P.nfiles, sizeof(SrcFile), cmpFile);

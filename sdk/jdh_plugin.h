@@ -114,7 +114,16 @@ typedef struct JdhHost {
     void (*relayout)(void);                    /* 배치를 다시 (플러그인이 창을 옮긴 뒤 · hide 는 스스로 함) */
     HWND (*tabView)(const wchar_t *title);     /* 플러그인 탭: 파일이 아닌 탭 (title = 탭 이름 · 읽기 전용) — 그 탭이 보이면 코드 칸 자리에 돌려준 창 · 닫을 수 있음 (✕) */
     void (*tabOpen)(HWND view, int show);      /* 그 탭을 탭 줄에 엶 (없으면 맨 앞에 넣음 · show = 1 이면 그 탭으로 · 0 = 넣기만) — JDH_EV_PROJECT 에서 부르면 「늘 있는 탭」 */
+    /* ---- 실행 · 위계 (0.9.3a · API II 에 덧붙임 · 이 칸이 NULL 이 아닐 때만) ---- */
+    void (*runEnv)(const wchar_t *name, const wchar_t *value);   /* ▶ · 🐞 실행에만 넘길 환경 변수 — 이름은 JDH_RUN_ 로 시작해야 함 (그 밖은 무시 · 컴파일러 설정은 못 바꿈) · value NULL · "" = 지움
+                                                  · JDH_EV_RUN 안에서 바꾸면 그 실행에 들어감 · 실행기가 읽는 이름: EMBED · CTRL · REC · PLAY · PLAYTO · SEED · DATA · SNAP (runtime/src/emu.c) */
+    int (*run)(void);                          /* ▶ 와 같음 (저장 → 실행 · 1 = 시작함) */
+    void (*stop)(void);                        /* ■ 와 같음 */
+    int (*running)(void);                      /* 실행 중이면 1 */
+    HMODULE (*plugin)(const wchar_t *id);      /* 불러온 다른 플러그인 (부모 등) 의 DLL → GetProcAddress 로 그 플러그인이 내보낸 함수 · 없으면 NULL */
 } JdhHost;
+/* 위계 (0.9.3a): plugin.json 의 "parent": "부모 id" — 부모가 켜져 있고 먼저 불러와져야 자식을 불러옴 (부모 init 이 0 이면 자식도 안 불러옴)
+ *   「중요 설정」 에서 자식을 켜면 부모도 켜지고 · 부모를 끄면 자식도 꺼짐 · 목록은 부모 밑에 ㄴ 로 · 자식은 h->plugin(L"부모 id") 로 부모의 함수를 부름 */
 
 #ifdef __cplusplus
 }

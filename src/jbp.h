@@ -181,7 +181,7 @@ static uint8_t *jbpEnd(JbpOut *o, size_t *len) {
 }
 
 /* ---------- plugin.json (작은 읽기: 맨 바깥 { } 의 "키": "글" / 숫자) ---------- */
-typedef struct { char id[64], name[128], version[32], author[128], desc[512], dll[256], icon[256]; int api; } JbpInfo;
+typedef struct { char id[64], name[128], version[32], author[128], desc[512], dll[256], icon[256], parent[64]; int api; } JbpInfo;   /* parent = 부모 플러그인 id (위계 · 0.9.3a · 없으면 "") */
 static const char *jbpKey(const char *js, const char *key) {   /* "key" 다음 : 뒤 첫 글자 */
     size_t L = strlen(key);
     for (const char *q = js; (q = strchr(q, '"'));) {
@@ -216,6 +216,9 @@ static int jbpInfoParse(const char *js, JbpInfo *in, char *err, int en) {
     if (!in->dll[0]) { snprintf(err, en, "plugin.json 에 \"dll\" 이 없습니다"); return 1; }
     if (!jbpSafeName(in->dll)) { snprintf(err, en, "dll 경로가 잘못되었습니다: %s", in->dll); return 1; }
     if (in->icon[0] && !jbpSafeName(in->icon)) in->icon[0] = 0;
+    jbpStr(js, "parent", in->parent, sizeof in->parent);
+    for (const char *q = in->parent; *q; q++) if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') || (*q >= '0' && *q <= '9') || *q == '_' || *q == '-')) { snprintf(err, en, "parent 는 플러그인 id (영문 · 숫자 · _ · -) 여야 합니다: %s", in->parent); return 1; }
+    if (in->parent[0] && !strcmp(in->parent, in->id)) { snprintf(err, en, "parent 가 자기 자신입니다: %s", in->id); return 1; }
     if (!in->name[0]) snprintf(in->name, sizeof in->name, "%s", in->id);
     return 0;
 }

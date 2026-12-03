@@ -1666,7 +1666,7 @@ static const char *uiLang(void) {
 /* HTML · APK 의 엔진 (C 엔진 wasm · runtime/wasm) — 라이브러리 (.jbx · Use c · cpp) 가 없으면 미리 만든 SDK 의 wasm/jbw.wasm,
  *   있으면 EXE 처럼 엔진 소스 + 라이브러리 C + 표를 wasm32-wasi 로 같이 컴파일하고 wasm-opt --asyncify (runtime/wasm/build.sh 와 같은 설정)
  *   돌려줌: wasm 파일 경로 · 같은 라이브러리면 다시 컴파일하지 않음 (build/jdh/wasm/game.wasm.key) */
-static const char *WASM_SRC[] = { "lex", "parse", "check", "value", "builtins", "store", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "oje", "render", "audio", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+static const char *WASM_SRC[] = { "lex", "parse", "check", "value", "builtins", "store", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
     char *h = homeDir();
@@ -3030,7 +3030,7 @@ static int cmdPlugin(int argc, char **argv) {
 /* ================= jdh safe — 플러그인 안전 모드 (플러그인끼리 충돌해 Dev. 가 안 열릴 때) =================
  *   콘솔 메뉴: 목록 (켜짐 · 꺼짐) · 번호 = 켜기 / 끄기 · d 번호 = 지우기 · r = 전부 초기화 · e = 안전 모드로 Dev. 열기 (--safe = 플러그인 없이) · q = 끝
  *   jdh safe open = 메뉴 없이 바로 안전 모드로 Dev. · 항목 = 플러그인 폴더의 *.dll · 하위 폴더 (.jbp 로 설치한 것) */
-typedef struct { char name[256]; int dir, on; } SafeItem;
+typedef struct { char name[256], parent[64]; int dir, on; } SafeItem;   /* parent = plugin.json 의 부모 id (위계) */
 static char *plugList(void) { char *pd = plugDir(); char *sl = strrchr(pd, '\\'); char *s2 = strrchr(pd, '/'); if (s2 > sl) sl = s2; if (sl) *sl = 0; char *r = fmtdup("%s/plugins.txt", pd); free(pd); return r; }
 static int safeScan(SafeItem *it, int max) {
     char *pd = plugDir(), *lp = plugList(); size_t ln = 0; unsigned char *lb = isFile(lp) ? readAll(lp, &ln) : NULL; char *list = lb ? (char *)lb : NULL;
@@ -3040,7 +3040,9 @@ static int safeScan(SafeItem *it, int max) {
             if (e->d_name[0] == '.' || e->d_name[0] == '_') continue;
             char *p = fmtdup("%s/%s", pd, e->d_name); int isd = isDir(p); size_t L = strlen(e->d_name); free(p);
             if (!isd && (L < 5 || strcmp(e->d_name + L - 4, ".dll"))) continue;
-            SafeItem *s = &it[n]; snprintf(s->name, sizeof s->name, "%s", e->d_name); s->dir = isd; s->on = 0;
+            SafeItem *s = &it[n]; snprintf(s->name, sizeof s->name, "%s", e->d_name); s->dir = isd; s->on = 0; s->parent[0] = 0;
+            if (isd) { char *jp = fmtdup("%s/%s/plugin.json", pd, e->d_name); size_t jn = 0; unsigned char *js = isFile(jp) ? readAll(jp, &jn) : NULL; JbpInfo in; char er[200];
+                if (js && !jbpInfoParse((const char *)js, &in, er, sizeof er)) snprintf(s->parent, sizeof s->parent, "%s", in.parent); free(js); free(jp); }
             if (list) for (char *q = list; (q = strstr(q, s->name)); q += L) if ((q == list || q[-1] == '\n') && (q[L] == '\r' || q[L] == '\n' || !q[L])) { s->on = 1; break; }
             n++;
         }
@@ -3075,7 +3077,7 @@ static int cmdSafe(int argc, char **argv) {
         int n = safeScan(it, 128);
         printf("\n");
         if (!n) printf("  (설치된 플러그인이 없습니다)\n");
-        for (int i = 0; i < n; i++) printf("  %2d. [%s] %s%s\n", i + 1, it[i].on ? "켜짐" : "꺼짐", it[i].name, it[i].dir ? "/" : "");
+        for (int i = 0; i < n; i++) printf("  %2d. [%s] %s%s%s%s%s\n", i + 1, it[i].on ? "켜짐" : "꺼짐", it[i].name, it[i].dir ? "/" : "", it[i].parent[0] ? "  (부모 " : "", it[i].parent, it[i].parent[0] ? ")" : "");
         printf("\n  번호 = 켜기 / 끄기 · a = 모두 끄기 · d 번호 = 지우기 · r = 전부 초기화 (모두 지움) · e = 안전 모드로 Dev. 열기 · q = 끝\n> "); fflush(stdout);
         char b[64]; if (!fgets(b, sizeof b, stdin)) break;
         char *c = b; while (*c == ' ') c++; size_t L = strlen(c); while (L && (c[L - 1] == '\n' || c[L - 1] == '\r' || c[L - 1] == ' ')) c[--L] = 0;
@@ -3096,7 +3098,11 @@ static int cmdSafe(int argc, char **argv) {
             else { it[k - 1].on = 0; safeSave(it, n); printf("✔ 지웠습니다: %s\n", it[k - 1].name); }
             free(p); continue; }
         { int k = atoi(c); if (k < 1 || k > n) { printf("✖ 알 수 없는 입력입니다: %s\n", c); continue; }
-          it[k - 1].on = !it[k - 1].on; safeSave(it, n); printf("✔ %s: %s\n", it[k - 1].name, it[k - 1].on ? "켰습니다" : "껐습니다"); }
+          it[k - 1].on = !it[k - 1].on;
+          for (int g = 0; g < 8; g++) for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (it[i].parent[0] && !strcmp(it[i].parent, it[j].name)) {   /* 위계: 자식을 켜면 부모도 · 부모를 끄면 자식도 */
+              if (it[k - 1].on && it[i].on && !it[j].on) { it[j].on = 1; printf("  부모 '%s' 도 켰습니다\n", it[j].name); }
+              if (!it[j].on && it[i].on) { it[i].on = 0; printf("  자식 '%s' 도 껐습니다\n", it[i].name); } }
+          safeSave(it, n); printf("✔ %s: %s\n", it[k - 1].name, it[k - 1].on ? "켰습니다" : "껐습니다"); }
     }
     free(pd); return 0;
 }

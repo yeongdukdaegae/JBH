@@ -28,7 +28,17 @@
 RtOpt RT_OPT = {1280, 720, 0, 0, 0, 0, NULL, 0, NULL, 0};
 __thread Ctl C;
 double RT_T0;
-double perf_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000.0 + t.tv_nsec / 1e6 - RT_T0; }
+static double monoMs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000.0 + t.tv_nsec / 1e6 - RT_T0; }
+/* 일시 정지 (Emulator · 0.9.3a): 게임 시계 = 실제 시각 − 멈춘 시간의 합 · 멈춘 동안은 멈춘 순간의 값 (frozen) — 쓰는 순서: 멈춤 = frozen 먼저 · 풂 = 합 먼저 */
+volatile int RT_PAUSE; static volatile double pauseFrozen, pauseSum;
+double perf_now(void) { if (__atomic_load_n(&RT_PAUSE, __ATOMIC_SEQ_CST)) return pauseFrozen; return monoMs() - pauseSum; }
+void rt_pause(int on) {
+    on = on ? 1 : 0; if (on == RT_PAUSE) return;
+    double m = monoMs();
+    if (on) { pauseFrozen = m - pauseSum; __atomic_store_n(&RT_PAUSE, 1, __ATOMIC_SEQ_CST); }
+    else { pauseSum = m - pauseFrozen; __atomic_store_n(&RT_PAUSE, 0, __ATOMIC_SEQ_CST); }
+    au_pause(on);
+}
 static const char *const JAW_NOW_N[] = { "nowYear", "nowMonth", "nowDate", "nowDay", "nowHour", "nowMinute", "nowSecond", "nowMilli", "nowTime", "nowUtc" };
 int jaw_now_key(const char *name) { for (int i = 0; i < 10; i++) if (!strcmp(name, JAW_NOW_N[i])) return i; return -1; }
 /* 시간대 (0.9.1): jaw.timeSetUtc(시간) 를 하면 nowYear ~ nowSecond · nowDay 가 UTC+시간 · 안 하면 이 컴퓨터의 시간대 (jaw.nowUtc = 지금 쓰는 시차) */
@@ -704,6 +714,10 @@ int seq(NodeList *l, int i, Env *env) {
         if (env->tk && env->tk->paused) {
             while (env->tk->paused && !env->tk->dead) rt_wait_frame();
             if (env->tk->dead) return S_DEAD;
+        }
+        if (RT_PAUSE && C.sync == 0) {   /* 일시 정지 — 다른 run · 화면은 그대로 (GIL 을 놓고 기다림) */
+            while (RT_PAUSE && !(env->tk && env->tk->dead)) rt_wait_frame();
+            if (env->tk && env->tk->dead) return S_DEAD;
         }
         if (C.sync == 0 && env_self(env)) { int g = gfx_seq_gate(env); if (g != S_OK) return g; }
         if (RT_OPT.debug && C.sync == 0 && dbgHit(l->v[i], env)) dbgPause(l->v[i], env);   /* 디버거 (--debug 일 때만) */

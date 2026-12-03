@@ -17,6 +17,12 @@
 · 官方插件 Emulator (sdk\plugins\emulator): 选项卡栏常驻「초기 실행 예시」(启动预览) 选项卡 — 隐藏窗口运行项目并显示启动 1.5 秒后的画面 (每次保存时更新 · 「다시 찍기」 · Ctrl+Shift+E · 需要 DisPlayer 或 obJector)
 · jdh run … --shot 文件 --shot-at ms --size WxH --hide --mute (预览 · <名称>-preview.exe) · 运行器 --hide · --shot 支持 .bmp
 · Emulator: 用工具栏「打开终端」左侧的 ▣ 按钮打开 · 选项卡中有「매크로 생성」(创建宏) 按钮 (功能下一版)
+· Emulator: ▶ 运行的画面显示在「初始运行示例」标签页中 (无单独窗口) · 运行中的「暂停」按钮 · Alt+Space 切换暂停 (游戏时间 · 声音 · 代码停止)
+· Emulator: 「保存节点」 · 「载入节点」 (最多 9 个) — 保存到该节点为止的输入 · 随机种子 · 开始时的项目文件 · 载入后重放相同输入并停在该节点，可继续尝试 · 运行中的保存 (Store · overWriteFile …) 只写入该节点的文件夹
+· Emulator: 「创建宏」窗口 — 每个项目 5 个宏 (文件夹外 %APPDATA%\JDH\emulator\<id> · 按 project.jbs 的 id 识别) · 点击运行 / 停止 · 录制示例运行中输入的开始 ~ 结束区间 · 用 JB 或 Python 行代码编写 (仅 key · keyDown · keyUp · click · move · wheel · text · wait · repeat / for · 只能输入)
+· 插件层级 (父 - 子): plugin.json 的 parent — 子插件仅在父插件已载入时载入 · 启用子插件会启用父插件 · 停用父插件会停用子插件 · 在「重要设置」 · jdh safe 中缩进显示
+· 插件 API II: runEnv (为 ▶ 运行设置 JDH_RUN_ 环境变量) · run · stop · running · plugin (其他插件的模块)
+· 运行器: 暂停 (虚拟时钟) · 输入录制 · 重放 · 窗口嵌入 (JDH_RUN_* · 供 Emulator) · project.jbs 中的 id 行 (Emulator 使用 · 不影响运行)
 修正
 · HTML · APK 游戏: 旋转视角时 3D 面的纹理可能糊掉 — 绘制着色器改为高精度 (highp) (手机 · 部分 Mac GPU)
 

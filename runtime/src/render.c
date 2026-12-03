@@ -334,16 +334,27 @@ static void sdlStart(void) {
 /* 창은 메인 스레드에서만 만들고 그림 (OpenGL 등은 스레드에 묶임) — rd_open 은 표시만 하고 다음 rd_poll 에서 만듦 */
 static volatile int wantOpen;
 int rd_open(void) { if (!opened) { opened = 1; wantOpen = 1; } return 1; }
+#ifndef JB_WASM
+int emu_embedded(void);
+#define EMU_EMBED() emu_embedded()
+#define EMU(x) x
+#else
+#define EMU_EMBED() 0
+#define EMU(x)
+#endif
 static void reallyOpen(void) {
     wantOpen = 0;
     sdlStart();
-    Uint32 fl = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (RT_OPT.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) | (RT_OPT.hide ? SDL_WINDOW_HIDDEN : 0);
+    Uint32 fl = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (RT_OPT.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) | (RT_OPT.hide || EMU_EMBED() ? SDL_WINDOW_HIDDEN : 0);   /* Emulator 탭에 끼울 창은 숨긴 채 만들어 끼운 뒤 보임 */
     win = SDL_CreateWindow(P.name && *P.name ? P.name : "Jawbreaker", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, RT_OPT.winW, RT_OPT.winH, fl);
     if (!win) { fprintf(stderr, "창을 만들 수 없습니다: %s\n", SDL_GetError()); _exit(1); }
     ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
     if (!ren) { fprintf(stderr, "그리기를 시작할 수 없습니다: %s\n", SDL_GetError()); _exit(1); }
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+#ifndef JB_WASM
+    emu_window(win);
+#endif
     everOpened = 1;
 }
 int rd_is_open(void) { return opened; }
@@ -1386,6 +1397,40 @@ static void ptrUp(int id, double x, double y) {
     if (nClick == 32) { memmove(clickLog, clickLog + 1, sizeof(Click) * 31); nClick--; }
     Click *k = &clickLog[nClick++]; k->dx = dx; k->dy = dy; k->ux = x; k->uy = y; k->t = perf_now(); k->f = RT_FRAME; k->df = df;
 }
+/* 입력 하나를 넣음 (--keys · Emulator 의 재생 · 매크로) — key = 키 이름 · click@x;y · move@x;y · wheel@n · text@글자 · touch@ · tmove@ */
+static const char *codeAlias(const char *k) {   /* 한 글자 키의 다른 이름 (keyNames 의 CODE 와 같음) */
+    static const char *const A[][2] = {{",", "comma"},{".", "period"},{"/", "slash"},{";", "semicolon"},{"'", "quote"},{"[", "bracketleft"},{"]", "bracketright"},{"-", "minus"},{"=", "equal"},{NULL, NULL}};
+    for (int i = 0; A[i][0]; i++) if (!strcmp(A[i][0], k)) return A[i][1];
+    return NULL;
+}
+void rd_inject(const char *key, int down) {
+    if (!strncmp(key, "move@", 5)) { double x = 0, y = 0; sscanf(key + 5, "%lf;%lf", &x, &y); mIn = 1; mx = x; my = y; ptrMove(1, x, y); return; }
+    if (!strncmp(key, "text@", 5)) { if (down) ti_append(key + 5); return; }   /* text@글자 — jaw.textInput 의 시험 (입력기 대신) */
+    if (!strcmp(key, "enter") && down) ti_enter();
+    if (!strncmp(key, "wheel@", 6)) { if (down) wheelSum += atof(key + 6); return; }   /* wheel@칸 — can.Wheel 의 시험 */
+    if (!strncmp(key, "touch@", 6) || !strncmp(key, "tmove@", 6)) {   /* touch@번호;x;y (:d 닿음 · :u 뗌) · tmove@번호;x;y — 손가락 시험 (화면 단위) */
+        int fid = 0; double x = 0, y = 0; sscanf(key + 6, "%d;%lf;%lf", &fid, &x, &y); fid += 2;
+        int kind = key[0] == 't' && key[1] == 'm' ? 0 : down ? 1 : 2;
+        fingSet(fid, x, y, kind);
+        if (kind == 1) ptrDown(fid, x, y); else if (kind == 0) { mx = x; my = y; ptrMove(fid, x, y); } else ptrUp(fid, x, y);
+        return;
+    }
+    if (!strncmp(key, "click@", 6)) {   /* click@x;y (화면 단위) */
+        double x = 0, y = 0; sscanf(key + 6, "%lf;%lf", &x, &y);
+        if (down) ptrDown(1, x, y);
+        else { ptrUp(1, x, y); int pw, ph; pixSize(&pw, &ph); double u = unitPx(); linkClick(x * u + pw / 2.0, ph / 2.0 - y * u); }   /* 링크 [[…]] 도 */
+        return;
+    }
+    int hi = -1; for (int q = 0; q < nHeld; q++) if ((held[q].n && !strcmp(held[q].names[0], key))) hi = q;
+    if (down) {
+        if (hi < 0 && nHeld < 64) hi = nHeld++;
+        if (hi >= 0) { held[hi].sc = 100000 + hi; held[hi].n = 1; snprintf(held[hi].names[0], 24, "%s", key); const char *al = codeAlias(key); if (al) { snprintf(held[hi].names[1], 24, "%s", al); held[hi].n = 2; } }
+        int ti = -1; for (int q = 0; q < nTaps; q++) if (!strcmp(taps[q].name, key)) ti = q;
+        if (ti < 0 && nTaps < 64) ti = nTaps++;
+        if (ti >= 0) { snprintf(taps[ti].name, 24, "%s", key); taps[ti].f = RT_FRAME; }
+    } else if (hi >= 0) held[hi] = held[--nHeld];
+
+}
 /* 테스트용: --keys "ms:키:d|u,…" (ms = 창이 열린 때부터) */
 typedef struct { double t; char key[96]; int down; int done; } KS;
 static KS *ks; static int nks, ksParsed;
@@ -1403,30 +1448,7 @@ static void keyScript(void) {
     double now = perf_now() - t0;
     for (int i = 0; i < nks; i++) {
         if (ks[i].done || now < ks[i].t) continue; ks[i].done = 1;
-        if (!strncmp(ks[i].key, "text@", 5)) { if (ks[i].down) ti_append(ks[i].key + 5); continue; }   /* text@글자 — jaw.textInput 의 시험 (입력기 대신) */
-        if (!strcmp(ks[i].key, "enter") && ks[i].down) ti_enter();
-        if (!strncmp(ks[i].key, "wheel@", 6)) { if (ks[i].down) wheelSum += atof(ks[i].key + 6); continue; }   /* wheel@칸 — can.Wheel 의 시험 */
-        if (!strncmp(ks[i].key, "touch@", 6) || !strncmp(ks[i].key, "tmove@", 6)) {   /* touch@번호;x;y (:d 닿음 · :u 뗌) · tmove@번호;x;y — 손가락 시험 (화면 단위) */
-            int fid = 0; double x = 0, y = 0; sscanf(ks[i].key + 6, "%d;%lf;%lf", &fid, &x, &y); fid += 2;
-            int kind = ks[i].key[0] == 't' && ks[i].key[1] == 'm' ? 0 : ks[i].down ? 1 : 2;
-            fingSet(fid, x, y, kind);
-            if (kind == 1) ptrDown(fid, x, y); else if (kind == 0) { mx = x; my = y; ptrMove(fid, x, y); } else ptrUp(fid, x, y);
-            continue;
-        }
-        if (!strncmp(ks[i].key, "click@", 6)) {   /* click@x;y (화면 단위) */
-            double x = 0, y = 0; sscanf(ks[i].key + 6, "%lf;%lf", &x, &y);
-            if (ks[i].down) ptrDown(1, x, y);
-            else { ptrUp(1, x, y); int pw, ph; pixSize(&pw, &ph); double u = unitPx(); linkClick(x * u + pw / 2.0, ph / 2.0 - y * u); }   /* 링크 [[…]] 도 */
-            continue;
-        }
-        int hi = -1; for (int q = 0; q < nHeld; q++) if (held[q].sc == 1000 + i % 500 || (held[q].n && !strcmp(held[q].names[0], ks[i].key))) hi = q;
-        if (ks[i].down) {
-            if (hi < 0 && nHeld < 64) hi = nHeld++;
-            if (hi >= 0) { held[hi].sc = 100000 + hi; held[hi].n = 1; snprintf(held[hi].names[0], 24, "%s", ks[i].key); }
-            int ti = -1; for (int q = 0; q < nTaps; q++) if (!strcmp(taps[q].name, ks[i].key)) ti = q;
-            if (ti < 0 && nTaps < 64) ti = nTaps++;
-            if (ti >= 0) { snprintf(taps[ti].name, 24, "%s", ks[i].key); taps[ti].f = RT_FRAME; }
-        } else if (hi >= 0) held[hi] = held[--nHeld];
+        rd_inject(ks[i].key, ks[i].down);
     }
 }
 static int shotDone;
@@ -1435,8 +1457,15 @@ void rd_poll(void) {
     if (!opened) return;
     if (wantOpen) reallyOpen();
     keyScript();
+    EMU(emu_poll());
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+#ifndef JB_WASM
+        if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_SPACE && (e.key.keysym.mod & KMOD_ALT)) { if (!e.key.repeat) { void emu_toggle_pause(void); emu_toggle_pause(); } continue; }   /* Alt+Space = 일시 정지 (게임에는 안 넘김) */
+        if (!emu_live_input() && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP || e.type == SDL_TEXTINPUT || e.type == SDL_TEXTEDITING || e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || e.type == SDL_MOUSEWHEEL || e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP)) continue;   /* 지점까지 재생하는 동안은 실제 입력을 받지 않음 */
+        if ((e.type == SDL_KEYDOWN && !e.key.repeat) || e.type == SDL_KEYUP) { char nm[4][24]; int n; keyNames(e.key.keysym, nm, &n); if (n) emu_key(nm[0], e.type == SDL_KEYDOWN); }   /* Emulator 입력 기록 (JDH_RUN_REC) */
+        if (e.type == SDL_TEXTINPUT && ti_on() && !(SDL_GetModState() & KMOD_CTRL)) emu_text(e.text.text);
+#endif
         switch (e.type) {
         case SDL_QUIT: fflush(stdout); au_stop_all(); _exit(0);
         case SDL_KEYDOWN: keyDown(e.key.keysym, e.key.repeat);
@@ -1460,9 +1489,9 @@ void rd_poll(void) {
             else if (e.window.event == SDL_WINDOWEVENT_ENTER) mIn = 1;
             else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) { nHeld = 0; nTaps = 0; }
             break;
-        case SDL_MOUSEMOTION: { double x, y; toUnits(e.motion.x, e.motion.y, &x, &y); mIn = 1; mx = x; my = y; ptrMove(1, x, y); break; }
-        case SDL_MOUSEBUTTONDOWN: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); ptrDown(1, x, y); lkDX = e.button.x; lkDY = e.button.y; } break;
-        case SDL_MOUSEBUTTONUP: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); ptrUp(1, x, y);
+        case SDL_MOUSEMOTION: { double x, y; toUnits(e.motion.x, e.motion.y, &x, &y); EMU(emu_ptr(0, x, y)); mIn = 1; mx = x; my = y; ptrMove(1, x, y); break; }
+        case SDL_MOUSEBUTTONDOWN: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); EMU(emu_ptr(1, x, y)); ptrDown(1, x, y); lkDX = e.button.x; lkDY = e.button.y; } break;
+        case SDL_MOUSEBUTTONUP: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); EMU(emu_ptr(2, x, y)); ptrUp(1, x, y);
             if (nLH && abs(e.button.x - lkDX) + abs(e.button.y - lkDY) < 12) { int w = 1, h = 1, pw, ph; if (win) SDL_GetWindowSize(win, &w, &h); pixSize(&pw, &ph); linkClick(e.button.x * (double)pw / (w ? w : 1), e.button.y * (double)ph / (h ? h : 1)); } } break;
         case SDL_MOUSEWHEEL: {   /* 1 = 휠 한 칸 위 (터치패드는 소수 · 뒤집힌 설정이면 되돌림) */
 #ifdef JB_WASM
@@ -1470,7 +1499,7 @@ void rd_poll(void) {
 #else
             double d = e.wheel.preciseY; if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) d = -d;
 #endif
-            wheelSum += d; break;
+            EMU(emu_wheel(d)); wheelSum += d; break;
         }
         case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP: {
             int pw, ph; pixSize(&pw, &ph); double u = unitPx();

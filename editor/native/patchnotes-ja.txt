@@ -17,6 +17,12 @@
 · 公式プラグイン Emulator (sdk\plugins\emulator): タブ列に常に 「초기 실행 예시」 (起動プレビュー) タブ — ウィンドウを隠したままプロジェクトを実行し、開始 1.5 秒後の画面を表示 (保存のたびに更新 · 「다시 찍기」 · Ctrl+Shift+E · DisPlayer か obJector が必要)
 · jdh run … --shot ファイル --shot-at ms --size WxH --hide --mute (プレビュー · <名前>-preview.exe) · ランナー --hide · --shot の .bmp
 · Emulator: ツールバー 「シェルを開く」 の左の ▣ ボタンで開く · タブに 「매크로 생성」 (マクロ作成) ボタン (機能は次の版)
+· Emulator: ▶ 実行の画面が「初期実行の例」タブの中に出る (別ウィンドウなし) · 実行中の「一時停止」ボタン · Alt+Space で一時停止 / 再開 (ゲーム時間 · 音 · コードが止まる)
+· Emulator: 「地点を保存」 · 「地点を読み込む」 (9 個まで) — その地点までの入力 · 乱数の種 · 開始時のプロジェクトファイルを保存 · 読み込むと同じ入力を再生してその地点で止まり、続けて試せる · 実行中の保存 (Store · overWriteFile …) はその地点のフォルダーだけに書く
+· Emulator: 「マクロ作成」ウィンドウ — マクロ 5 個 (プロジェクトごと · フォルダーの外 %APPDATA%\JDH\emulator\<id> · project.jbs の id で識別) · クリックで実行 / 停止 · 例の実行で行った入力の開始 ~ 終了を録画 · JB か Python の行コードで書く (key · keyDown · keyUp · click · move · wheel · text · wait · repeat / for のみ · 入力以外は使えない)
+· プラグインの階層 (親 - 子): plugin.json の parent — 子は親が読み込まれたときだけ · 子を有効にすると親も有効 · 親を無効にすると子も無効 · 「重要な設定」 · jdh safe でインデントして表示
+· プラグイン API II: runEnv (▶ 実行に JDH_RUN_ 環境変数) · run · stop · running · plugin (他のプラグインのモジュール)
+· 実行器: 一時停止 (仮想時計) · 入力の記録 · 再生 · ウィンドウの埋め込み (JDH_RUN_* · Emulator 用) · project.jbs に id 行 (Emulator が使う · 実行には影響なし)
 修正
 · HTML · APK ゲーム: 画面を回すと 3D 面のテクスチャがつぶれることがあった問題 — 描画シェーダーを高精度 (highp) に (スマホ · 一部の Mac GPU)
 

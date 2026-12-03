@@ -1,0 +1,20 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// Emulator 탭 캡처용 (CI · jbdev --emushot): 화면을 열고 색 상자 · 글자를 그린 채 계속 돎
+run{
+    dis.setDisplay();
+    dis.setDisplayColor("#101820");
+    dis.setResol(360);
+    dis.setupObject();
+    dis.setObject([-120, 40], "red", [80, 80], "#ff5d8f");
+    dis.setObject([0, 40], "mint", [80, 80], "#4de2b4");
+    dis.setObject([120, 40], "gold", [80, 80], "#ffd166");
+    dis.setText([0, -80], "DisPlayer 실행 예시", "title", 28, false, "#e9e6f5");
+    var int call t = 0;
+    loop{
+        dis.rotateObj("mint", 2, 0);
+        t = t + 1;
+        dis.setTxtContent("title", "DisPlayer 실행 예시 " + t);
+        jaw.wait(50);
+    }
+}

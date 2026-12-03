@@ -17,6 +17,12 @@
 · 공식 플러그인 Emulator (sdk\plugins\emulator): 탭 줄에 늘 「초기 실행 예시」 탭 — 프로젝트를 창을 숨긴 채 실행해 시작 1.5초 뒤 화면을 보여 줌 (저장할 때마다 다시 · 「다시 찍기」 · Ctrl+Shift+E · DisPlayer 나 obJector 필요)
 · jdh run … --shot 그림 --shot-at ms --size WxH --hide --mute (미리보기 · <이름>-preview.exe) · 실행기 --hide · --shot 의 .bmp
 · Emulator: 도구 막대 「셸 열기」 왼쪽 ▣ 단추로 엶 · 탭에 「매크로 생성」 단추 (기능은 다음 판)
+· Emulator: ▶ 실행 화면이 「초기 실행 예시」 탭 안에 뜸 (따로 창 없이) · 실행 중 「일시 정지」 단추 · Alt+Space 로 일시 정지 / 다시 (게임 시간 · 소리 · 코드가 멈춤)
+· Emulator: 「지점 저장」 · 「지점 불러오기」 (9 개까지) — 그 지점까지의 입력 · 무작위 씨앗 · 시작 때 프로젝트 파일을 저장 · 불러오면 같은 입력을 다시 돌려 그 지점에서 멈추고 이어서 해 볼 수 있음 · 실행 중 저장 (Store · overWriteFile …) 은 그 지점의 폴더에만 씀
+· Emulator: 「매크로 생성」 창 — 매크로 5 개 (프로젝트마다 · 폴더 밖 %APPDATA%\JDH\emulator\<id> · project.jbs 의 id 로 알아봄) · 눌러서 실행 / 중지 · 예시 실행에서 한 입력의 시작 ~ 끝 지점을 녹화 · JB 나 파이썬 줄코드로 작성 (key · keyDown · keyUp · click · move · wheel · text · wait · repeat / for 만 · 입력 말고는 쓸 수 없음)
+· 플러그인 위계 (부모 - 자식): plugin.json 의 parent — 자식은 부모가 불러와졌을 때만 · 자식을 켜면 부모도 켜짐 · 부모를 끄면 자식도 꺼짐 · 「중요 설정」 · jdh safe 에 들여 써서 보여 줌
+· 플러그인 API II: runEnv (▶ 실행에 JDH_RUN_ 환경 변수) · run · stop · running · plugin (다른 플러그인의 모듈)
+· 실행기: 일시 정지 (가상 시계) · 입력 기록 · 재생 · 창 끼우기 (JDH_RUN_* · Emulator 용) · project.jbs 에 id 줄 (Emulator 가 씀 · 실행에는 영향 없음)
 수정
 · HTML · APK 게임: 3D 면의 텍스쳐가 화면을 돌릴 때 뭉개질 수 있던 것 — 그림 셰이더를 높은 정밀도 (highp) 로 (휴대폰 · 일부 Mac GPU)
 

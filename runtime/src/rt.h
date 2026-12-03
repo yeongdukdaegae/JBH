@@ -96,7 +96,27 @@ int rt_frozen_env(Tk *tk, Env *env);
 extern Env **LIB_ENVS; extern Module **LIB_MODS; extern int NLIB_ENVS;
 Env *lib_env(const char *mod);
 extern Env *PUB;
-double perf_now(void);                     /* ms */
+double perf_now(void);                     /* ms — 게임 시계 (일시 정지 동안은 멈춤 · rt_pause) */
+extern volatile int RT_PAUSE;              /* 일시 정지 (Emulator · Alt+Space) — 문장 · 물리 · 움직임 · 기다림 · 소리가 멈추고 화면 · 입력만 돎 */
+void rt_pause(int on);
+void au_pause(int on);
+/* Emulator (emu.c · 네이티브만): JDH_RUN_* 환경 변수 — 창 끼우기 · 제어 파일 · 입력 기록 / 재생 · 데이터 폴더 · 난수 씨 */
+void emu_init(void);
+void emu_window(void *sdlWindow);
+void emu_poll(void);
+void emu_key(const char *name, int down);
+void emu_ptr(int kind, double x, double y);
+void emu_text(const char *t);
+void emu_wheel(double d);
+int emu_live_input(void);
+unsigned long long emu_seed(void);
+const char *emu_data_dir(void);
+int emu_keys_add(const char *script, double base, int macro);
+void emu_macro_stop(void);
+int emu_embedded(void);
+void emu_toggle_pause(void);
+void emu_copy_tree(const char *src, const char *dst);
+void rd_inject(const char *key, int down);   /* render.c — 입력 하나 (키 이름 · click@ · move@ · wheel@ · text@) */
 extern double RT_T0;
 
 /* jaw 명령 (run.c) · 그래픽 명령 (gfx.c) */

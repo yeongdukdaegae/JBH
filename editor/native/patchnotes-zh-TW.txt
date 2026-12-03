@@ -17,6 +17,12 @@
 · 官方外掛 Emulator (sdk\plugins\emulator): 分頁列常駐「초기 실행 예시」(啟動預覽) 分頁 — 隱藏視窗執行專案並顯示啟動 1.5 秒後的畫面 (每次儲存時更新 · 「다시 찍기」 · Ctrl+Shift+E · 需要 DisPlayer 或 obJector)
 · jdh run … --shot 檔案 --shot-at ms --size WxH --hide --mute (預覽 · <名稱>-preview.exe) · 執行器 --hide · --shot 支援 .bmp
 · Emulator: 用工具列「開啟殼層」左側的 ▣ 按鈕開啟 · 分頁中有「매크로 생성」(建立巨集) 按鈕 (功能下一版)
+· Emulator: ▶ 執行的畫面顯示在「初始執行範例」分頁中 (無獨立視窗) · 執行中的「暫停」按鈕 · Alt+Space 切換暫停 (遊戲時間 · 聲音 · 程式碼停止)
+· Emulator: 「儲存節點」 · 「載入節點」 (最多 9 個) — 儲存到該節點為止的輸入 · 亂數種子 · 開始時的專案檔案 · 載入後重播相同輸入並停在該節點，可繼續嘗試 · 執行中的儲存 (Store · overWriteFile …) 只寫入該節點的資料夾
+· Emulator: 「建立巨集」視窗 — 每個專案 5 個巨集 (資料夾外 %APPDATA%\JDH\emulator\<id> · 依 project.jbs 的 id 辨識) · 點擊執行 / 停止 · 錄製範例執行中輸入的開始 ~ 結束區間 · 用 JB 或 Python 行程式碼撰寫 (僅 key · keyDown · keyUp · click · move · wheel · text · wait · repeat / for · 只能輸入)
+· 外掛層級 (父 - 子): plugin.json 的 parent — 子外掛僅在父外掛已載入時載入 · 啟用子外掛會啟用父外掛 · 停用父外掛會停用子外掛 · 在「重要設定」 · jdh safe 中縮排顯示
+· 外掛 API II: runEnv (為 ▶ 執行設定 JDH_RUN_ 環境變數) · run · stop · running · plugin (其他外掛的模組)
+· 執行器: 暫停 (虛擬時鐘) · 輸入錄製 · 重播 · 視窗嵌入 (JDH_RUN_* · 供 Emulator) · project.jbs 中的 id 行 (Emulator 使用 · 不影響執行)
 修正
 · HTML · APK 遊戲: 旋轉視角時 3D 面的紋理可能糊掉 — 繪製著色器改為高精度 (highp) (手機 · 部分 Mac GPU)
 

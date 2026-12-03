@@ -1,0 +1,241 @@
+/* Emulator 연결 (0.9.3a · JawBreaker Dev. 의 공식 플러그인 Emulator 가 씀 · 네이티브만)
+ *   환경 변수 (Dev. 가 ▶ 실행 때 플러그인의 runEnv 로 넘김 · 없으면 아무것도 안 함):
+ *     JDH_RUN_EMBED  = 부모 창 HWND (10진수) — 게임 창을 그 창 안에 끼움 (Windows) · 부모 크기를 따라감
+ *     JDH_RUN_CTRL   = 제어 파일 (8 KB · 메모리에 펼쳐 공유) — 일시 정지 · 매크로 실행 / 중지 · 게임 시각
+ *     JDH_RUN_REC    = 입력 기록 파일 (덧붙여 씀) — 한 줄 = "ms d|u 키" (ms = 첫 프레임부터의 게임 시각)
+ *     JDH_RUN_PLAY   = 재생할 입력 (같은 형식) · JDH_RUN_PLAYTO = 그 시각에 재생을 끝내고 일시 정지 (지점 불러오기)
+ *                      재생하는 동안은 실제 입력을 받지 않음 · 재생한 입력은 다시 기록하지 않음 (기록 파일에 이미 있음)
+ *     JDH_RUN_SEED   = random 의 씨 (지점 재생이 같은 수열을 쓰게)
+ *     JDH_RUN_DATA   = 쓰는 파일 (Store · genJson · overWriteFile) 의 폴더 (main.c · 지점마다 따로)
+ *     JDH_RUN_SNAP   = 시작할 때 데이터 폴더를 이 폴더로 복사 (지점의 처음 파일 상태 · main.c)
+ *   키 이름 = render.c 의 이름 (a · space · left …) · click@x;y · move@x;y · wheel@n · text@글자 (화면 단위)
+ *   Alt+Space = 일시 정지 켬 / 끔 (게임에는 넘기지 않음 · render.c) */
+#ifndef JB_WASM
+#include "rt.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <dirent.h>
+#ifdef _WIN32
+#include <windows.h>
+#include <SDL_syswm.h>
+#include <direct.h>
+#define mkdir(p, m) _mkdir(p)
+#else
+#include <sys/mman.h>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+
+typedef struct {   /* 제어 파일 (Emulator 의 emulator.c 와 같은 배치) */
+    int magic;              /* 'JBEC' */
+    volatile int pause;     /* 원하는 상태 (플러그인 · Alt+Space 둘 다 씀) */
+    volatile int paused;    /* 실제 상태 (실행기) */
+    volatile int macroSeq;  /* 플러그인이 1 늘리면 macro[] 를 지금부터 실행 */
+    volatile int macroStop; /* 1 늘리면 매크로 중지 (누른 키는 뗌) */
+    volatile int macroRun;  /* 실행기: 매크로가 남아 있음 */
+    volatile double vt;     /* 실행기: 게임 시각 (ms · 첫 프레임부터) */
+    volatile int replaying; /* 실행기: 지점까지 재생 중 */
+    volatile int pid;
+    volatile int frames;
+    int pad;
+    char macro[8192];       /* "ms d|u 키" 줄 (ms = 실행 순간부터) */
+} EmuCtl;
+static EmuCtl *CT; static int lastSeq, lastStop;
+typedef struct { double t; int down, macro; char key[120]; } Ev;
+static Ev *Q; static int nQ, capQ;
+static FILE *REC; static double T0 = -1, PLAYTO = -1; static int REPLAY;
+static unsigned long long SEED;
+static char *DATA;
+#ifdef _WIN32
+static HWND PARENT, CHILD; static int lastW = -1, lastH = -1;
+#endif
+static char macroHeld[32][120]; static int nMacroHeld;
+
+static void qAdd(double t, int down, const char *key, int macro) {
+    if (nQ == capQ) { capQ = capQ ? capQ * 2 : 256; Q = jb_realloc(Q, sizeof(Ev) * capQ); }
+    int i = nQ++; while (i > 0 && Q[i - 1].t > t) { Q[i] = Q[i - 1]; i--; }   /* 시각 차례 (같으면 넣은 차례) */
+    Q[i].t = t; Q[i].down = down; Q[i].macro = macro; snprintf(Q[i].key, sizeof Q[i].key, "%s", key);
+}
+/* "ms d 키" 줄들 → 대기열 (base = 더할 시각) · 돌려줌 = 넣은 개수 */
+int emu_keys_add(const char *script, double base, int macro) {
+    int n = 0; const char *p = script;
+    while (p && *p) {
+        const char *e = strchr(p, '\n'); size_t L = e ? (size_t)(e - p) : strlen(p);
+        char line[200]; if (L >= sizeof line) L = sizeof line - 1; memcpy(line, p, L); line[L] = 0;
+        if (L && line[L - 1] == '\r') line[--L] = 0;
+        char *a = line; while (*a == ' ') a++;
+        if (*a && *a != '#') {
+            char *b = strchr(a, ' '); if (b) { *b++ = 0; while (*b == ' ') b++; char *k = strchr(b, ' ');
+                if (k) { *k++ = 0; if (*k) { qAdd(base + atof(a), *b != 'u', k, macro); n++; } } }
+        }
+        p = e ? e + 1 : NULL;
+    }
+    return n;
+}
+static char *readFile(const char *path) {
+    FILE *f = fopen(path, "rb"); if (!f) return NULL;
+    fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET); if (n < 0) { fclose(f); return NULL; }
+    char *b = jb_alloc((size_t)n + 1); size_t r = fread(b, 1, (size_t)n, f); b[r] = 0; fclose(f); return b;
+}
+static void ctlOpen(const char *path) {
+#ifdef _WIN32
+    wchar_t w[1024]; MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 1024);
+    HANDLE f = CreateFileW(w, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    HANDLE m = CreateFileMappingW(f, NULL, PAGE_READWRITE, 0, sizeof(EmuCtl), NULL); CloseHandle(f); if (!m) return;
+    CT = (EmuCtl *)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(EmuCtl));
+#else
+    int fd = open(path, O_RDWR | O_CREAT, 0644); if (fd < 0) return;
+    if (ftruncate(fd, sizeof(EmuCtl)) == 0) { void *p = mmap(NULL, sizeof(EmuCtl), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0); if (p != MAP_FAILED) CT = p; }
+    close(fd);
+#endif
+    if (!CT) return;
+    CT->magic = 0x4345424A; CT->paused = 0; CT->macroRun = 0; CT->vt = 0; CT->frames = 0;
+#ifdef _WIN32
+    CT->pid = (int)GetCurrentProcessId();
+#else
+    CT->pid = (int)getpid();
+#endif
+    lastSeq = CT->macroSeq; lastStop = CT->macroStop;
+}
+void emu_init(void) {
+    const char *v;
+    if ((v = getenv("JDH_RUN_SEED")) && *v) SEED = strtoull(v, NULL, 10);
+    if ((v = getenv("JDH_RUN_DATA")) && *v) DATA = jb_strdup(v);
+    if ((v = getenv("JDH_RUN_CTRL")) && *v) ctlOpen(v);
+    if ((v = getenv("JDH_RUN_PLAY")) && *v) { char *s = readFile(v); if (s) { emu_keys_add(s, 0, 0); free(s); } }
+    if ((v = getenv("JDH_RUN_PLAYTO")) && *v) { PLAYTO = atof(v); REPLAY = PLAYTO > 0; }
+    if ((v = getenv("JDH_RUN_REC")) && *v) REC = fopen(v, "ab");
+#ifdef _WIN32
+    if ((v = getenv("JDH_RUN_EMBED")) && *v) PARENT = (HWND)(uintptr_t)strtoull(v, NULL, 10);
+    if (PARENT && !IsWindow(PARENT)) PARENT = NULL;
+#endif
+    if (CT) CT->replaying = REPLAY;
+    if (CT && CT->pause) rt_pause(1);
+}
+int emu_embedded(void) {
+#ifdef _WIN32
+    return PARENT != NULL;
+#else
+    return 0;
+#endif
+}
+unsigned long long emu_seed(void) { return SEED; }
+const char *emu_data_dir(void) { return DATA; }
+int emu_live_input(void) { return !REPLAY; }
+static double vt(void) { return T0 < 0 ? 0 : perf_now() - T0; }
+static void rec(int down, const char *key) {
+    if (!REC || REPLAY) return;
+    fprintf(REC, "%.1f %c %s\n", vt(), down ? 'd' : 'u', key); fflush(REC);
+}
+void emu_key(const char *name, int down) { rec(down, name); }
+void emu_text(const char *t) { char k[120]; snprintf(k, sizeof k, "text@%s", t); for (char *q = k; *q; q++) if (*q == '\n' || *q == '\r') *q = ' '; rec(1, k); }
+void emu_wheel(double d) { char k[64]; snprintf(k, sizeof k, "wheel@%g", d); rec(1, k); }
+void emu_ptr(int kind, double x, double y) {   /* kind 0 움직임 · 1 누름 · 2 뗌 */
+    char k[96]; snprintf(k, sizeof k, "%s@%.1f;%.1f", kind ? "click" : "move", x, y); rec(kind != 2, k);
+#ifdef _WIN32
+    if (kind == 1 && CHILD) SetFocus(CHILD);   /* 끼운 창 — 누르면 키보드도 게임으로 */
+#endif
+}
+void emu_window(void *sdlWindow) {
+#ifdef _WIN32
+    if (!PARENT || !sdlWindow) return;
+    SDL_SysWMinfo wi; SDL_VERSION(&wi.version);
+    if (!SDL_GetWindowWMInfo((SDL_Window *)sdlWindow, &wi)) return;
+    CHILD = wi.info.win.window;
+    LONG_PTR st = GetWindowLongPtrW(CHILD, GWL_STYLE);
+    st &= ~(LONG_PTR)(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+    SetWindowLongPtrW(CHILD, GWL_STYLE, st | WS_CHILD | WS_CLIPSIBLINGS);
+    SetParent(CHILD, PARENT);
+    RECT r; GetClientRect(PARENT, &r); lastW = r.right; lastH = r.bottom;
+    SetWindowPos(CHILD, HWND_TOP, 0, 0, r.right, r.bottom, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    SDL_ShowWindow((SDL_Window *)sdlWindow);
+#else
+    (void)sdlWindow;
+#endif
+}
+void emu_macro_stop(void) {
+    int w = 0; for (int i = 0; i < nQ; i++) if (!Q[i].macro) Q[w++] = Q[i]; nQ = w;
+    for (int i = 0; i < nMacroHeld; i++) { rd_inject(macroHeld[i], 0); rec(0, macroHeld[i]); }
+    nMacroHeld = 0;
+}
+static void macroTrack(const char *key, int down) {
+    if (strchr(key, '@') && strncmp(key, "click@", 6)) return;   /* 누르고 떼는 것만 (키 · click) */
+    int hi = -1; for (int i = 0; i < nMacroHeld; i++) if (!strcmp(macroHeld[i], key) || (!strncmp(key, "click@", 6) && !strncmp(macroHeld[i], "click@", 6))) hi = i;
+    if (down && hi < 0 && nMacroHeld < 32) snprintf(macroHeld[nMacroHeld++], 120, "%s", key);
+    else if (!down && hi >= 0) { memmove(macroHeld[hi], macroHeld[nMacroHeld - 1], 120); nMacroHeld--; }
+}
+void emu_poll(void) {
+    if (T0 < 0) T0 = perf_now();
+    if (CT) {
+        if (CT->pause != RT_PAUSE) rt_pause(CT->pause);
+        CT->paused = RT_PAUSE; CT->vt = vt(); CT->frames++;
+        if (CT->macroStop != lastStop) { lastStop = CT->macroStop; emu_macro_stop(); }
+        if (CT->macroSeq != lastSeq) {
+            lastSeq = CT->macroSeq; __sync_synchronize();
+            char *s = jb_alloc(sizeof CT->macro + 1); memcpy(s, CT->macro, sizeof CT->macro); s[sizeof CT->macro] = 0;
+            emu_macro_stop(); emu_keys_add(s, vt(), 1); free(s);
+        }
+    }
+    double now = vt(); int i = 0;
+    while (i < nQ && Q[i].t <= now && (!REPLAY || Q[i].t <= PLAYTO || Q[i].macro)) {
+        Ev e = Q[i++];
+        rd_inject(e.key, e.down);
+        if (e.macro) { macroTrack(e.key, e.down); rec(e.down, e.key); }   /* 매크로가 한 입력도 기록 (지점 재생에 들어가게) */
+    }
+    if (i) { memmove(Q, Q + i, sizeof(Ev) * (nQ - i)); nQ -= i; }
+    if (REPLAY && now >= PLAYTO) {   /* 지점에 도착 — 남은 (기록 뒤의) 입력은 버리고 멈춤 */
+        REPLAY = 0; int w = 0; for (int k = 0; k < nQ; k++) if (Q[k].macro) Q[w++] = Q[k]; nQ = w;
+        if (CT) { CT->replaying = 0; CT->pause = 1; } rt_pause(1);
+        printf("⏸ 지점에 도착했습니다 (%.1f초) — Alt+Space 로 이어서 실행합니다\n", PLAYTO / 1000); fflush(stdout);
+    }
+    if (CT) { int any = 0; for (int k = 0; k < nQ; k++) if (Q[k].macro) any = 1; CT->macroRun = any || nMacroHeld > 0; if (!any && nMacroHeld) emu_macro_stop(); }
+#ifdef _WIN32
+    if (PARENT && CHILD) {
+        if (!IsWindow(PARENT)) { fflush(stdout); _exit(0); }   /* 탭 (부모 창) 이 닫힘 */
+        RECT r; GetClientRect(PARENT, &r);
+        if (r.right != lastW || r.bottom != lastH) { lastW = r.right; lastH = r.bottom; SetWindowPos(CHILD, NULL, 0, 0, r.right, r.bottom, SWP_NOZORDER | SWP_NOACTIVATE); }
+    }
+#endif
+}
+/* 일시 정지 켬 / 끔 (Alt+Space) — 제어 파일에도 (플러그인 단추가 같은 상태를 보게) */
+void emu_toggle_pause(void) {
+    int on = !RT_PAUSE; rt_pause(on); if (CT) CT->pause = on;
+    printf(on ? "⏸ 일시 정지 (Alt+Space 로 계속)\n" : "▶ 계속\n"); fflush(stdout);
+}
+/* 폴더 통째 복사 (JDH_RUN_SNAP) — 하위 폴더 포함 · 덮어씀 */
+void emu_copy_tree(const char *src, const char *dst) {
+    mkdir(dst, 0755);
+    DIR *d = opendir(src); if (!d) return; struct dirent *e;
+    while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char *s = jb_fmt("%s/%s", src, e->d_name), *t = jb_fmt("%s/%s", dst, e->d_name); struct stat st;
+        if (!stat(s, &st)) {
+            if (S_ISDIR(st.st_mode)) emu_copy_tree(s, t);
+            else { FILE *a = fopen(s, "rb"), *b = a ? fopen(t, "wb") : NULL; char buf[65536]; size_t n;
+                if (a && b) while ((n = fread(buf, 1, sizeof buf, a)) > 0) fwrite(buf, 1, n, b);
+                if (a) fclose(a); if (b) fclose(b); }
+        }
+        free(s); free(t);
+    }
+    closedir(d);
+}
+#else
+/* wasm (HTML · APK): Emulator 없음 — render.c · main.c · builtins.c 가 부르는 것만 빈 것으로 */
+#include <stddef.h>
+void emu_init(void) {}
+int emu_embedded(void) { return 0; }
+unsigned long long emu_seed(void) { return 0; }
+const char *emu_data_dir(void) { return NULL; }
+int emu_live_input(void) { return 1; }
+void emu_key(const char *name, int down) { (void)name; (void)down; }
+void emu_text(const char *t) { (void)t; }
+void emu_wheel(double d) { (void)d; }
+void emu_ptr(int kind, double x, double y) { (void)kind; (void)x; (void)y; }
+void emu_window(void *w) { (void)w; }
+void emu_poll(void) {}
+void emu_toggle_pause(void) {}
+void emu_copy_tree(const char *src, const char *dst) { (void)src; (void)dst; }
+#endif

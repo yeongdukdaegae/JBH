@@ -17,6 +17,12 @@ Added
 · Official plugin Emulator (sdk\plugins\emulator): an always-present 「초기 실행 예시」 (initial run preview) tab — runs the project with a hidden window and shows the screen 1.5 s after start (again on every save · 「다시 찍기」 · Ctrl+Shift+E · needs DisPlayer or obJector)
 · jdh run … --shot file --shot-at ms --size WxH --hide --mute (preview · <name>-preview.exe) · runner --hide · .bmp for --shot
 · Emulator: opened by the ▣ toolbar button left of 「Open Shell」 · 「매크로 생성」 (create macro) button in the tab (function comes later)
+· Emulator: ▶ Run now shows the game inside the 「Startup preview」 tab (no separate window) · a Pause button while running · Alt+Space toggles pause (game time · sound · code stop)
+· Emulator: Save point · Load point (up to 9) — stores the inputs up to that point · the random seed · the project files at start · loading replays the same inputs, stops at that point and lets you continue · saves during the run (Store · overWriteFile …) go only to that point's folder
+· Emulator: Create macro window — 5 macros per project (outside the folder in %APPDATA%\JDH\emulator\<id> · recognised by the id in project.jbs) · click to run / stop · record a start ~ end range of what you did in the preview run · written as JB or Python line code (key · keyDown · keyUp · click · move · wheel · text · wait · repeat / for only · nothing but input)
+· Plugin hierarchy (parent - child): parent in plugin.json — a child loads only when its parent is loaded · enabling a child enables its parent · disabling a parent disables its children · shown indented in Important settings · jdh safe
+· Plugin API II: runEnv (JDH_RUN_ environment variables for ▶ Run) · run · stop · running · plugin (another plugin's module)
+· Runner: pause (virtual clock) · input recording · replay · window embedding (JDH_RUN_* · for Emulator) · an id line in project.jbs (used by Emulator · no effect on running)
 Fixed
 · HTML · APK games: 3D face textures could smear while turning the view — the drawing shader now uses high precision (highp) (phones · some Mac GPUs)
 

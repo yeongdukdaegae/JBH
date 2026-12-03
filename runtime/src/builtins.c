@@ -23,6 +23,9 @@ static const struct { const char *n; int a; const char *r; } MATH[] = {
 char *jb_rand_token(int n);
 static double jb_rand01(void) {
     static unsigned long long st;
+#ifndef JB_WASM
+    if (!st) { unsigned long long emu_seed(void); st = emu_seed(); }   /* Emulator 지점 재생 = 같은 씨 (JDH_RUN_SEED) */
+#endif
     if (!st) { char *t = jb_rand_token(16); st = strtoull(t, NULL, 16) ^ 0x9E3779B97F4A7C15ULL; free(t); if (!st) st = 88172645463325252ULL; }
     st ^= st >> 12; st ^= st << 25; st ^= st >> 27;
     return (double)((st * 2685821657736338717ULL) >> 11) / 9007199254740992.0;
