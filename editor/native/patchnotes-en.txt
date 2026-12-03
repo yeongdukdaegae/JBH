@@ -1,4 +1,8 @@
 0.9.3c
+Added
+· oje.setExRender(distance); — 3D beyond that distance gradually fades into fog (background colour) with blurred textures · nothing is drawn beyond twice the distance (0 = off)
+· oje.setAntiAliasing(true); — smooths jagged 3D edges (EXE = draws at 2× size and shrinks · in HTML · APK the browser always does it)
+· 2D objects: staying more than 1 s outside an area twice the screen (around its centre) drops their draw caches (text images etc.) and waits (saves memory · position · movement · collisions unchanged) · off-screen but inside the 2× area = prepared in advance · dis.setObjRenderable("id"); = always ready · dis.setObjRenderableOut("id"); = undo
 Improved
 · Runner (EXE · HTML · APK) 2D drawing: plain rectangle objects of the same size on a grid (tile floors etc.) are drawn merged into big same-color rectangles (drawing only · objects and collisions unchanged · groups that change every frame are drawn one by one for a while) — a 16,000-tile screen 3.3 → 1.3 ms
 · .tl tilemaps: a layer is split into 1024 px pieces instead of one huge image, and only visible pieces are made and drawn (4800 × 3200 map memory 431 → 260 MB · no more single image exceeding the GPU texture limit)

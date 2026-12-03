@@ -180,6 +180,8 @@ DisPlayer	tagObj	func	("id", "tag")	tagObj($0);	DisPlayer · add a tag → "<tag
 DisPlayer	setObjCyl	func	([x, y], "id", radius, color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · create or replace a circle object · position is the center
 DisPlayer	setObjPlg	func	([x, y], [x, y], [x, y], [x, y], "id", 색)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · a polygon object from 3 or 4 corners (leave out the 4th for 3)
 DisPlayer	setObjAlpha	func	("id", 0 ~ 255)	setObjAlpha("$0", 128);	DisPlayer · opacity — 0 invisible · 255 opaque
+DisPlayer	setObjRenderable	func	("id")	setObjRenderable("$0");	DisPlayer · renderable anywhere (ready outside the 2× area)
+DisPlayer	setObjRenderableOut	func	("id")	setObjRenderableOut("$0");	DisPlayer · undo setObjRenderable
 DisPlayer	disableObj	func	("id")	disableObj("$0");	DisPlayer · disable — not drawn · doesn't move (children too)
 DisPlayer	enableObj	func	("id")	enableObj("$0");	DisPlayer · enable again
 DisPlayer	setObjColor	func	("id", color)	setObjColor("$0", "#ffffff");	DisPlayer · change the color · gradually with for ms
@@ -215,6 +217,8 @@ obJector	setObjLight	func	("id", strength, color)	setObjLight("$0", 1, "#ffffff"
 obJector	setPoint	func	("id", [x, y, z])	setPoint("$0", [0, 0, 0]);	obJector · point marker
 obJector	setRenderMode	func	("all" | "range" | "watchable")	setRenderMode("$0");	obJector · what to draw (all · range · watchable)
 obJector	setRenderDistance	func	(n)	setRenderDistance($0);	obJector · draw distance (0 = no limit)
+obJector	setExRender	func	(n)	setExRender($0);	obJector · fade distance — fog · blurred textures beyond it
+obJector	setAntiAliasing	func	(bit)	setAntiAliasing($0);	obJector · anti-aliasing (3D edges)
 obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · inside run{ } · binds this whole file to an object (runs when the object is created)
 obJector	waitF	func	(int frames)	waitF($0);	obJector · wait n display frames (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · open the full-screen display · (0, 0) = bottom left

@@ -122,6 +122,8 @@
 //   dis.escParent("id");         leave the parent — this object detaches from its parent (stays in place · no parent = nothing happens)
 //   dis.splitParent("id");       break up the family — detaches all of this object's children (they stay in place)
 //   dis.removeObj("id");         delete an object (its children stay, without a parent)
+//   dis.setObjRenderable("id");  renderable anywhere — 2D objects that stay outside an area twice the screen (same ratio, around the screen centre) drop their draw caches (text images · rotated textures …) and wait (position · size kept · movement · collisions unchanged) · this object always keeps them ready
+//   dis.setObjRenderableOut("id"); undo setObjRenderable (back to the 2× area rule)
 //   dis.disableObj("id");        disable an object — not drawn · doesn't move · no collisions · triggers · mouse hits
 //                                (not deleted · values can still be read and changed · children are disabled too · bound code pauses)
 //   dis.enableObj("id");         enable it again (velocity and code continue from where they stopped)

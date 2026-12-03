@@ -63,6 +63,8 @@
 //   oje.setPoint("id", [x, y, z]);             보이지 않는 점 마커 — 다시 쓰면 옮김 · setModelPos · moveModel · YunMint follow · lookAt · setObjLight 에 씀
 //   oje.setRenderMode("range");                그리기 범위 — "all" = 전부 (처음) · "range" = 눈에서 setRenderDistance 안의 폴리곤만 · "watchable" = 화면에 보이는 폴리곤만 (거리도 함께)
 //   oje.setRenderDistance(100);                 그리기 거리 (단위 · 처음 100 · 0 = 끝 없음) — 넓은 맵 · 끝없는 맵에서 먼 것을 빼 빠르게
+//   oje.setExRender(12);                       흐리게 그리기 (3D) — 12 단위 밖부터 점점 안개 (배경색) 로 흐려지고 텍스쳐는 뭉개짐 · 24 (2배) 밖은 안 보임 (그리지 않음) · 0 = 끔 (처음)
+//   oje.setAntiAliasing(true);                 안티에일리어싱 (3D) — 모서리 계단을 부드럽게 (EXE = 2배 판에 그려 줄임 · HTML · APK 는 늘 켜짐) · false = 끔 (처음)
 //   YunMint: yun.cam.이름.follow("모델 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (YunMint 설명서) — SeongBin 은 obJector 와 쓸 수 없음
 //
 // ── 누르기 ─────────────────────────────

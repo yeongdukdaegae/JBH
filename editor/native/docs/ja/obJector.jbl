@@ -63,6 +63,8 @@
 //   oje.setPoint("id", [x, y, z]);             見えない点マーカー — もう一度呼ぶと移動 · setModelPos · moveModel · YunMint follow · lookAt · setObjLight に使える
 //   oje.setRenderMode("range");                描画範囲 — "all" = すべて (最初) · "range" = 目から setRenderDistance 以内のポリゴンだけ · "watchable" = 画面に見えるポリゴンだけ (距離も)
 //   oje.setRenderDistance(100);                 描画距離 (単位 · 最初は 100 · 0 = 無制限) — 広いマップ · 無限マップで遠いものを省いて速く
+//   oje.setExRender(12);                       ぼかし描画 (3D) — 12 単位より遠いものは霧 (背景色) にだんだん溶け、テクスチャはぼやける · 24 (2倍) より遠いものは描かない · 0 = オフ (最初)
+//   oje.setAntiAliasing(true);                 アンチエイリアス (3D) — 角のギザギザをなめらかに (EXE = 2倍で描いて縮小 · HTML · APK は常にオン) · false = オフ (最初)
 //   YunMint: yun.cam.名前.follow("モデル id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (YunMint の説明書) — SeongBin は obJector と使えない
 //
 // ── クリック ───────────────────────────

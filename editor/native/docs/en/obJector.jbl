@@ -63,6 +63,8 @@
 //   oje.setPoint("id", [x, y, z]);             an invisible point marker — call again to move it · works with setModelPos · moveModel · YunMint follow · lookAt · setObjLight
 //   oje.setRenderMode("range");                what to draw — "all" = everything (default) · "range" = only polygons within setRenderDistance of the eye · "watchable" = only polygons on screen (distance too)
 //   oje.setRenderDistance(100);                 draw distance (units · starts at 100 · 0 = no limit) — skip far things in wide or endless maps
+//   oje.setExRender(12);                       fade distance (3D) — beyond 12 units things fade into fog (background colour) and textures blur · beyond 24 (2×) nothing is drawn · 0 = off (default)
+//   oje.setAntiAliasing(true);                 anti-aliasing (3D) — smooths jagged edges (EXE = draws at 2× and shrinks · HTML · APK always on) · false = off (default)
 //   YunMint: yun.cam.name.follow("model id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (see the YunMint manual) — SeongBin cannot be used with obJector
 //
 // ── Clicking ────────────────────────────

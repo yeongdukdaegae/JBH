@@ -154,7 +154,7 @@ typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int 
 typedef struct { double eye[3], at[3], fov, light[3], amb; int orbit, drag; double yaw, pitch, dist, zoom, roll; } Cam3;   /* zoom = YunMint 카메라의 배율 · roll = 기울임 (도) */
 extern Cam3 CAM3;
 extern int BOX_VIS;   /* jook.setBoxVisible */
-extern int OJE_RMODE; extern double OJE_RDIST;   /* oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음) */
+extern int OJE_RMODE; extern double OJE_RDIST; extern double OJE_EXR; extern int OJE_AA;   /* oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음) · setExRender (흐리게 시작하는 거리 · 0 = 끔) · setAntiAliasing */
 int gfx_oje(void);
 struct Obj *gfx_obj(const char *id);
 Model3 *m3_cube(void);
@@ -200,6 +200,8 @@ typedef struct Obj {
     int dead;                  /* 지워졌거나 같은 id 로 다시 만들어짐 */
     void *rc;                  /* 그리기 캐시 (render.c) */
     M3 *m3;                    /* obJector: 3D 모델 (M3D) · 면 (F3D) */
+    int rAny;                  /* dis.setObjRenderable: 어디서나 그림 · 그리기 준비를 늘 해 둠 (화면 2배 범위 밖에서도 얼리지 않음) */
+    int frz;                   /* render.c: 화면 2배 범위 밖에 있은 프레임 수 (얼림 — 그리기 캐시를 놓음) */
 } Obj;
 /* 그리기 목록 */
 typedef struct { Obj **v; int n; int hasCam; double camX, camY, camZ; } DrawList;
