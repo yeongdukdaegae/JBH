@@ -25,16 +25,17 @@ run{
     jaw.terminate();
 }
 run{
-    // a 가 움직이기 시작한 순간부터 실제로 지난 시간으로 잼 (CI 에서 EXE 여럿을 한꺼번에 띄우면 run · wait 가 늦어짐)
+    // ease in = 점점 빨라짐: 같은 길이의 두 구간에서 뒤 구간을 더 많이 감 (run 이 늦게 시작해도 맞음 · Windows CI 에서는 다른 run 이 ~350ms 늦게 시작)
     var int call w = 0;
     loop [obj.a.Xpos <= 0 && w < 400]{ jaw.wait(5); w = w + 1; }
-    var float call t0 = jaw.nowTime;
-    jaw.wait(200);
-    var float call el = jaw.nowTime - t0 + 0.02;
+    var float call a0 = obj.a.Xpos;
+    jaw.wait(120);
+    var float call a1 = obj.a.Xpos;
+    jaw.wait(120);
+    var float call a2 = obj.a.Xpos;
     var int call inSlow = 0;
     var int call outFast = 0;
-    if [obj.a.Xpos < 400 * el * 0.6 || el > 0.75]{ inSlow = 1; }   // ease in = 지난 시간의 직선보다 한참 아래 (너무 늦게 재면 판단하지 않음)
-    if [obj.b.Xpos > 100]{ outFast = 1; }   // b 는 50ms 늦게 출발 · ease out = 처음에 빠름 (150ms 에 직선 60 · ease out 154)
-    print("ease dbg a=" + obj.a.Xpos + " b=" + obj.b.Xpos + " el=" + el + " w=" + w);
+    if [a2 - a1 > a1 - a0 || a2 >= 400]{ inSlow = 1; }   // 이미 끝났으면 판단하지 않음
+    if [obj.b.Xpos > 100]{ outFast = 1; }   // b = ease out (처음에 빠름)
     print("ease mid in slow=" + inSlow + " out fast=" + outFast);
 }
