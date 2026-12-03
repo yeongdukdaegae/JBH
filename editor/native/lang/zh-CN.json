@@ -192,5 +192,5 @@
   "S_OVERWRITE": "'%ls' 已存在。要覆盖吗?",
   "S_ZIPFAIL": "无法生成 zip: %ls",
   "S_ZIPPART": "已导出为 zip (无法读取的文件已略过 · 超过 256 MB 等): %ls",
-  "S_JBXDOC": "// %ls — 用户库说明 (只读)"
+  "S_JBXDOC": "> %ls — 用户库说明 (只读)"
 }

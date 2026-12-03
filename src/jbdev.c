@@ -427,7 +427,7 @@ static wchar_t *editTextRE(int *len) {   /* RichEdit 위치와 같은 글자 (\r
 }
 /* ---- 다른 언어 (js · Node · C · C++ · C# · Python · 배치 · JSON) 의 색칠: 같은 색 (키워드 분홍 · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석) ----
  *   여러 줄 주석 (슬래시 별 … 별 슬래시) 만 줄을 넘음 → 칠할 범위 앞의 글자를 훑어 시작 상태를 앎 (blockBefore) · 그 밖 (문자열 · 파이썬 세 따옴표) 은 줄 안에서 */
-enum { LG_JB, LG_C, LG_CPP, LG_CS, LG_JS, LG_PY, LG_BAT, LG_JSON, LG_PLAIN };
+enum { LG_JB, LG_C, LG_CPP, LG_CS, LG_JS, LG_PY, LG_BAT, LG_JSON, LG_PLAIN, LG_MD };
 static int extIs(const wchar_t *p, const wchar_t *list);
 static int langOf(const wchar_t *p) {
     if (extIs(p, L".jb.jbl.jbs")) return LG_JB;
@@ -438,7 +438,8 @@ static int langOf(const wchar_t *p) {
     if (extIs(p, L".py")) return LG_PY;
     if (extIs(p, L".bat.cmd")) return LG_BAT;
     if (extIs(p, L".json.csproj")) return LG_JSON;
-    if (extIs(p, L".txt.md.csv.tl.html.css.xml.yml.yaml.ini.cfg")) return LG_PLAIN;
+    if (extIs(p, L".md.jbx")) return LG_MD;   /* .jbx = 사용자 라이브러리 설명서 (마크다운으로 보여 줌 · jbxDocA) */
+    if (extIs(p, L".txt.csv.tl.html.css.xml.yml.yaml.ini.cfg")) return LG_PLAIN;
     return LG_JB;   /* 내장 설명서 등 */
 }
 static const wchar_t *KW_C[] = {L"if", L"else", L"for", L"while", L"do", L"switch", L"case", L"default", L"break", L"continue", L"return", L"goto", L"sizeof", L"typedef", L"struct", L"union", L"enum", L"static", L"extern", L"const", L"volatile", L"inline", L"register", L"restrict", L"NULL", L"true", L"false", NULL};
@@ -470,6 +471,26 @@ static int blockBefore(LONG ca, int lg) {
 }
 /* 줄들 w[0..L) (ca 부터) 을 lg 규칙으로 칠함 — PAINT(시작, 끝, 색) */
 #define CPAINT(x, y, c) paintFn(ca + (x), ca + (y), (c))
+/* 마크다운 (.md · .jbx 설명서): 줄마다 — # 제목 = 분홍 · ``` 울타리 · > 인용 = 주석색 · 목록 표시 = 보라 · `코드` = 노랑 · **굵게** = 민트 (울타리 안 여러 줄은 색 없이 · 줄 안에서 끝남) */
+static void mdColor(const wchar_t *w, int L, LONG ca, void (*paintFn)(long, long, int)) {
+    for (int i = 0; i < L;) {
+        int e = i; while (e < L && w[e] != L'\r' && w[e] != L'\n') e++;
+        int b = i; while (b < e && (w[b] == L' ' || w[b] == L'\t')) b++;
+        if (b < e && w[b] == L'#') CPAINT(b, e, C_KW);
+        else if (b + 2 < e + 1 && e - b >= 3 && w[b] == L'`' && w[b + 1] == L'`' && w[b + 2] == L'`') CPAINT(b, e, C_COM);
+        else if (b < e && w[b] == L'>') CPAINT(b, e, C_COM);
+        else {
+            int k = b;
+            if (k + 1 < e && (w[k] == L'-' || w[k] == L'*' || w[k] == L'+') && w[k + 1] == L' ') CPAINT(k, k + 1, C_NUM);
+            else { int d = k; while (d < e && iswdigit(w[d])) d++; if (d > k && d + 1 < e && w[d] == L'.' && w[d + 1] == L' ') CPAINT(k, d + 1, C_NUM); }
+            for (int j = b; j < e; j++) {
+                if (w[j] == L'`') { int q = j + 1; while (q < e && w[q] != L'`') q++; if (q < e) { CPAINT(j, q + 1, C_STR); j = q; } }
+                else if (w[j] == L'*' && j + 1 < e && w[j + 1] == L'*') { int q = j + 2; while (q + 1 < e && !(w[q] == L'*' && w[q + 1] == L'*')) q++; if (q + 1 < e) { CPAINT(j, q + 2, C_TYPE); j = q + 1; } }
+            }
+        }
+        i = e; while (i < L && (w[i] == L'\r' || w[i] == L'\n')) i++;
+    }
+}
 static void codeColor(const wchar_t *w, int L, LONG ca, int lg, int inB, void (*paintFn)(long, long, int)) {
     const wchar_t **kw = lg == LG_C ? KW_C : lg == LG_CPP ? KW_CPP : lg == LG_CS ? KW_CS : lg == LG_JS ? KW_JS : lg == LG_PY ? KW_PY : lg == LG_BAT ? KW_BAT : KW_JSON;
     const wchar_t **ty = lg == LG_C || lg == LG_CPP ? TY_C : lg == LG_CS ? TY_CS : lg == LG_JS ? TY_JS : lg == LG_PY ? TY_PY : NULL;
@@ -559,7 +580,8 @@ static void colorLines(int la, int lb) {
     #define PAINT(x, y, c) (TDOC ? tomPaint(ca + (x), ca + (y), (c)) : paintRange(ca + (x), ca + (y), (c)))
     PAINT(0, L, C_TEXT);
     int lg = langOf(DOCS[CURD].path);
-    if (lg != LG_JB) { if (lg != LG_PLAIN) codeColor(w, L, ca, lg, blockBefore(ca, lg), TDOC ? tomPaintL : paintRangeL); L = 0; }   /* JB 가 아닌 파일 (js · C · … · 글자만은 색 없이) */
+    if (lg == LG_MD) { mdColor(w, L, ca, TDOC ? tomPaintL : paintRangeL); L = 0; }
+    else if (lg != LG_JB) { if (lg != LG_PLAIN) codeColor(w, L, ca, lg, blockBefore(ca, lg), TDOC ? tomPaintL : paintRangeL); L = 0; }   /* JB 가 아닌 파일 (js · C · … · 글자만은 색 없이) */
     for (int i = 0; i < L;) {
         wchar_t c = w[i];
         if (c == L'/' && i + 1 < L && w[i + 1] == L'/') { int j = i; while (j < L && w[j] != L'\r' && w[j] != L'\n') j++; PAINT(i, j, C_COM); i = j; continue; }
@@ -837,7 +859,8 @@ static void closeDoc(int i) {
 static void closeAll(void) { for (int i = 0; i < NDOCS; i++) free(DOCS[i].text); NDOCS = 0; CURD = -1; docShow(-1); }
 static int findDoc(const wchar_t *p) { for (int i = 0; i < NDOCS; i++) if (!_wcsicmp(DOCS[i].path, p)) return i; return -1; }
 static int openFile0(const wchar_t *p, int ro);
-/* .jbx (사용자 라이브러리 묶음 "JBLX") → 읽기 전용 설명서 글: 선언 jdl.json + doc/… (lore.md 가 맨 앞 · jdh lib build 가 폴더의 lore.md 를 doc/lore.md 로 넣음) */
+/* .jbx (사용자 라이브러리 묶음 "JBLX") → 읽기 전용 설명서 (마크다운): 안내 한 줄 → lore.md (설명서 본문 · jdh lib build 가 폴더의 lore.md 를 doc/lore.md 로 넣음)
+   → doc/ 의 다른 장 (.md 는 그대로 · 그 밖은 ``` 안에) → 맨 끝에 선언 jdl.json (```json) */
 static void jbxCat(char **o, size_t *n, size_t *cap, const char *s, size_t k) {
     if (*n + k + 1 > *cap) { *cap = (*n + k + 1) * 2; *o = realloc(*o, *cap); }
     memcpy(*o + *n, s, k); *n += k; (*o)[*n] = 0;
@@ -846,12 +869,13 @@ static char *jbxDocA(const wchar_t *path, const char *b, DWORD len) {
     const unsigned char *u = (const unsigned char *)b;
     if (len < 8 || memcmp(b, "JBLX", 4)) return NULL;
     #define JBX32(q) ((DWORD)(q)[0] | ((DWORD)(q)[1] << 8) | ((DWORD)(q)[2] << 16) | ((DWORD)(q)[3] << 24))
-    DWORD cnt = JBX32(u + 4), o = 8; if (cnt > 4096) return NULL;
-    char *out = NULL; size_t on = 0, cap = 0; char h[MAX_PATH * 3 + 128];
+    #define CATS(s_) jbxCat(&out, &on, &cap, (s_), strlen(s_))
+    DWORD cnt = JBX32(u + 4); if (cnt > 4096) return NULL;
+    char *out = NULL; size_t on = 0, cap = 0; char h[MAX_PATH * 3 + 128]; int lore = 0;
     wchar_t hw[MAX_PATH + 96]; _snwprintf(hw, MAX_PATH + 96, T(S_JBXDOC), baseName(path)); hw[MAX_PATH + 95] = 0;
-    WideCharToMultiByte(CP_UTF8, 0, hw, -1, h, sizeof h, NULL, NULL); jbxCat(&out, &on, &cap, h, strlen(h)); jbxCat(&out, &on, &cap, "\n", 1);
-    for (int pass = 0; pass < 3; pass++) {   /* 0 = jdl.json · 1 = doc/lore.md · 2 = 나머지 doc/ */
-        DWORD q = o;
+    WideCharToMultiByte(CP_UTF8, 0, hw, -1, h, sizeof h, NULL, NULL); CATS(h); CATS("\n");
+    for (int pass = 0; pass < 3; pass++) {   /* 0 = doc/lore.md · 1 = 나머지 doc/ · 2 = jdl.json */
+        DWORD q = 8;
         for (DWORD i = 0; i < cnt; i++) {
             if (q + 4 > len) return free(out), NULL;
             DWORD nl = JBX32(u + q); if (nl > 1024 || q + 4 + nl + 4 > len) return free(out), NULL;
@@ -859,12 +883,19 @@ static char *jbxDocA(const wchar_t *path, const char *b, DWORD len) {
             if (sz > len - (q + 8 + nl)) return free(out), NULL;
             q += 8 + nl + sz;
             int isJdl = nl == 8 && !memcmp(nm, "jdl.json", 8), isLore = nl == 11 && !memcmp(nm, "doc/lore.md", 11), isDoc = nl > 4 && !memcmp(nm, "doc/", 4);
-            if (!(pass == 0 ? isJdl : pass == 1 ? isLore : isDoc && !isLore)) continue;
-            int sl = _snprintf(h, sizeof h, "\n// \xe2\x94\x80\xe2\x94\x80 %.*s \xe2\x94\x80\xe2\x94\x80\n", (int)(isLore ? 7 : nl), isLore ? "lore.md" : nm);
-            if (sl > 0) jbxCat(&out, &on, &cap, h, (size_t)sl);
-            jbxCat(&out, &on, &cap, d, sz); if (sz && d[sz - 1] != '\n') jbxCat(&out, &on, &cap, "\n", 1);
+            if (!(pass == 0 ? isLore : pass == 1 ? isDoc && !isLore : isJdl)) continue;
+            int md = nl > 3 && !memcmp(nm + nl - 3, ".md", 3);
+            if (pass == 0) { lore = 1; CATS("\n"); }
+            else {
+                int sl = _snprintf(h, sizeof h, "\n---\n\n## %.*s\n\n", (int)nl, nm); if (sl > 0) jbxCat(&out, &on, &cap, h, (size_t)sl);
+                if (!md) CATS(isJdl ? "```json\n" : "```\n");
+            }
+            jbxCat(&out, &on, &cap, d, sz); if (sz && d[sz - 1] != '\n') CATS("\n");
+            if (pass > 0 && !md) CATS("```\n");
         }
+        if (pass == 0 && !lore) CATS("\n_(lore.md 없음)_\n");
     }
+    #undef CATS
     #undef JBX32
     return out;
 }

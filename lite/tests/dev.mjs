@@ -124,7 +124,7 @@ ok(await pg.evaluate(()=>!!files['lib/Probe.jbx']),'import as a file → lib/Pro
 // 설명서: lib/Probe.jbx 를 열면 읽기 전용 설명
 const doc=await pg.evaluate(()=>{openFile('lib/Probe.jbx');return {v:ta.value,ro:ta.readOnly,img:!document.getElementById('imgview').hidden};});
 console.log(doc.v.split('\n').slice(0,6).map(x=>'    | '+x).join('\n'));
-ok(doc.ro&&!doc.img&&/Probe 0\.1\.0/.test(doc.v)&&/별칭\.move\(string, mat12\);/.test(doc.v)&&/별칭\.px   float/.test(doc.v)&&/objects\.write/.test(doc.v),'opening lib/Probe.jbx shows its documentation (read only)');
+ok(doc.ro&&!doc.img&&/Probe 0\.1\.0/.test(doc.v)&&/별칭\.move\(string, mat12\);/.test(doc.v)&&/`별칭\.px` float/.test(doc.v)&&/^> Probe\.jbx/.test(doc.v)&&/objects\.write/.test(doc.v),'opening lib/Probe.jbx shows its documentation (read only)');
 // 자동완성
 const ac=await pg.evaluate(()=>{
   const at=src=>{files['main.jb']=src;openFile('main.jb');ta.value=src;ta.selectionStart=ta.selectionEnd=src.length;const r=acCompute();return r?r.items.map(i=>i.label+'|'+(i.detail||'')):[];};

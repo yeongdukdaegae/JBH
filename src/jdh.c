@@ -1301,6 +1301,41 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
     return genp;
 }
 static int codeUsesLocmitt(const char *pd);
+/* 코드 (.jb · .jbl) 에 `Use <이름>` 이 있는지 — 줄의 // 뒤 · 따옴표 안은 셈하지 않음 (어느 파일이든 하나라도 있으면 씀 · 넉넉하게) */
+static int codeUsesId(const char *pd, const char *id) {
+    PList pl = { NULL, 0 }; projScan(pd, "", &pl); int r = 0; size_t il = strlen(id);
+    for (int i = 0; i < pl.n && !r; i++) {
+        if (!endsWith(pl.path[i], ".jb") && !endsWith(pl.path[i], ".jbl")) continue;
+        char *fp = fmtdup("%s/%s", pd, pl.path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
+        int inStr = 0, inCom = 0;
+        for (char *q = t; *q && !r; q++) {
+            if (*q == '\n') { inStr = 0; inCom = 0; continue; }
+            if (inCom) continue;
+            if (*q == '"') { inStr = !inStr; continue; }
+            if (inStr) continue;
+            if (q[0] == '/' && q[1] == '/') { inCom = 1; continue; }
+            if (strncmp(q, "Use", 3) || (q > t && (isalnum((unsigned char)q[-1]) || q[-1] == '_'))) continue;
+            char *e = q + 3; if (*e != ' ' && *e != '\t') continue;
+            while (*e == ' ' || *e == '\t') e++;
+            if (!strncmp(e, id, il) && !isalnum((unsigned char)e[il]) && e[il] != '_') r = 1;
+        }
+        free(t);
+    }
+    for (int i = 0; i < pl.n; i++) free(pl.path[i]);
+    free(pl.path);
+    return r;
+}
+/* 넣을 사용자 라이브러리: lib/*.jbx 가운데 코드가 Use 하는 것만 (선언의 id 로 · 0.9.3b) — requires.libs 는 내장 라이브러리만이라 따라 넣을 것 없음 */
+static char **jbxUsed(const char *pd, int *count) {
+    int n; char **v = jbxFind(pd, &n), **o = NULL; int m = 0;
+    for (int i = 0; i < n; i++) {
+        char *full = fmtdup("%s/%s", pd, v[i]); JV *j = jbxManifest(full, NULL, NULL); free(full);
+        const char *id = jgets(j, "id");
+        if (id && codeUsesId(pd, id)) { o = realloc(o, sizeof(char*) * (m + 1)); o[m++] = v[i]; }
+        else { printf("  · %s — 코드에 Use %s 가 없어 넣지 않습니다\n", v[i], id ? id : "?"); free(v[i]); }
+    }
+    free(v); *count = m; return o;
+}
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
     char *home = homeDir(), *sdk = sdkDir();
@@ -1312,7 +1347,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     (void)home;
     char *bd = fmtdup("%s/build/jdh", pd); mkdirs(bd);
     /* 1. 라이브러리 풀기 · 잇는 표 만들기 */
-    int nj; char **jbx = jbxFind(pd, &nj);
+    int nj; char **jbx = jbxUsed(pd, &nj);
     for (int li = 0; li < nj; li++) { char *full = fmtdup("%s/%s", pd, jbx[li]); free(jbx[li]); jbx[li] = full; }
     { int ns; SrcLib *sl = srcLibs(pd, &ns, 1);   /* C · C++ · C# 하위 언어 → 구운 .jbx 도 같이 */
       for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
@@ -1709,7 +1744,7 @@ bad:
 }
 static char *gameWasm(const char *pd) {
     char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
-    int nj; char **jbx = jbxFind(pd, &nj);
+    int nj; char **jbx = jbxUsed(pd, &nj);
     for (int li = 0; li < nj; li++) { char *full = fmtdup("%s/%s", pd, jbx[li]); free(jbx[li]); jbx[li] = full; }
     { int ns; SrcLib *sl = srcLibs(pd, &ns, 0);   /* C · C++ 하위 언어 (C# 은 EXE 에서만 — srcLibs 가 거부) */
       for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
@@ -1766,7 +1801,7 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
     int cw = strstr((char *)tpl, "/*__JBW_WASM__*/") != NULL;   /* C 엔진 틀: 라이브러리는 엔진에 같이 컴파일 (.jbx 를 파일로 넣지 않음 · EXE 와 같음) */
     /* 파일들 */
     PList pl = { NULL, 0 }; projScan(pd, "", &pl);
-    Sb grant = {0}, net = {0}; int nj; char **jl = jbxFind(pd, &nj);
+    Sb grant = {0}, net = {0}; int nj; char **jl = jbxUsed(pd, &nj);
     { int ns; SrcLib *sl = srcLibs(pd, &ns, 0);   /* C · C++ 하위 언어: 구운 것을 lib/<id>.jbx 자리로 (웹이 같은 스레드의 wasm 으로 돌림) */
       for (int k = 0; k < ns && !cw; k++) {
           unsigned char *raw; size_t rl; JV *j = jbxManifest(sl[k].jbx, &raw, &rl); (void)j;
