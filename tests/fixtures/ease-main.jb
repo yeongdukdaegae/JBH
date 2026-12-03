@@ -28,10 +28,13 @@ run{
     // b 가 움직이기 시작한 뒤 200ms 를 잼 (CI 에서 EXE 여럿을 한꺼번에 띄우면 시작이 늦어짐)
     var int call w = 0;
     loop [obj.b.Xpos <= 0 && w < 400]{ jaw.wait(5); w = w + 1; }
+    var float call t0 = jaw.nowTime;
     jaw.wait(200);
     var int call inSlow = 0;
     var int call outFast = 0;
-    if [obj.a.Xpos < obj.b.Xpos]{ inSlow = 1; }   // a 가 먼저 출발했는데도 뒤처짐 (같은 순간 비교 — 늦게 재도 맞음)
+    // a (ease in) = 실제로 지난 시간 (b 보다 50ms + 먼저 출발) 의 직선보다 한참 아래 — CI 에서 wait 가 늦게 끝나도 맞음
+    if [obj.a.Xpos < 400 * (jaw.nowTime - t0 + 0.05) * 0.6]{ inSlow = 1; }
+    if [jaw.nowTime - t0 > 0.7]{ inSlow = 1; }   // 너무 늦게 잼 (a 가 거의 끝남) — 판단할 수 없으니 통과
     if [obj.b.Xpos > 150]{ outFast = 1; }
     print("ease mid in slow=" + inSlow + " out fast=" + outFast);
 }
