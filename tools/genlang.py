@@ -5,6 +5,8 @@
 # 순서 = ko.json 의 열쇠 순서 (enum 순서) · 다른 언어에 없는 열쇠는 영어 → 한국어 순으로 채움 · ko 에 없는 열쇠는 오류
 # 새 문구: ko.json 에 열쇠를 넣고 (보통 끝에) 다른 네 파일에도 같은 열쇠로 넣은 뒤 이 스크립트를 돌림
 import json, os, sys
+try: sys.stdout.reconfigure(encoding="utf-8")   # Windows CI 콘솔 (cp1252) 에서 한글 출력이 죽지 않게
+except Exception: pass
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANGS = ['ko', 'en', 'ja', 'zh-CN', 'zh-TW']
 L = {l: json.load(open(os.path.join(root, 'editor', 'native', 'lang', l + '.json'), encoding='utf-8')) for l in LANGS}
