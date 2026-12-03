@@ -94,18 +94,18 @@
 //   print(m);  "value %m%"              → [1, 1, 4 | 5, 1, 4]
 //
 // ── Lists ──────────────────────────────
-//   var list call anthropic;            an empty list (items are numbers or strings · mixing is fine)
+//   var list call myList;            an empty list (items are numbers or strings · mixing is fine)
 //   var list call b = [1, 2, "three"];  start with items
-//   anthropic[a]                        the a-th item (indexes start at 1) — change it: anthropic[2] = "x";
+//   myList[a]                        the a-th item (indexes start at 1) — change it: myList[2] = "x";
 //                                       assigning past the end grows the list to that index · the gap items are 0
 //                                       (b = [1, 2]; b[5] = 9; → [1, 2, 0, 0, 9] · reading must stay in range)
-//   anthropic.add(value);               add at the end
-//   anthropic.insert(index, value);     insert at that position (later items shift back)
-//   anthropic.remove(index);            remove that item
-//   anthropic.clear();                  remove everything
-//   anthropic.length                    number of items (int)
-//   anthropic.find(value)               index of the first match (0 if none)
-//   print(anthropic);  "%anthropic%"    → [1, 2, "three"]
+//   myList.add(value);               add at the end
+//   myList.insert(index, value);     insert at that position (later items shift back)
+//   myList.remove(index);            remove that item
+//   myList.clear();                  remove everything
+//   myList.length                    number of items (int)
+//   myList.find(value)               index of the first match (0 if none)
+//   print(myList);  "%myList%"    → [1, 2, "three"]
 //   · an item used where a number is expected must be a number, where a string is expected a string
 //     (checked when it runs: var int call x = b[1] + 1;   var string call s = b[3];)
 //   · item + item joins text if either is a string, otherwise adds · - * / calculate as floats
