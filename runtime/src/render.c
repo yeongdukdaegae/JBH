@@ -30,8 +30,10 @@
 extern const unsigned char *proj_bytes(const char *path, size_t *len);
 
 /* ---------- 이미지 ---------- */
-struct Img { const char *path; unsigned char *px; int w, h; int loaded, failed; SDL_Texture *tex, *sil, *up; const unsigned char *src; size_t srcLen; int owned; };
+struct TLC;
+struct Img { const char *path; unsigned char *px; int w, h; int loaded, failed; SDL_Texture *tex, *sil, *up; const unsigned char *src; size_t srcLen; int owned; struct TLC *tlc; };   /* tlc = 타일맵 레이어 (픽셀은 조각마다 따로 · 아래) */
 static int imgLoad(Img *im) {
+    if (im->tlc) return 0;   /* 타일맵 레이어는 한 장의 픽셀이 없음 (tlDraw 가 조각으로 그림) */
     if (im->loaded) return !im->failed;
     im->loaded = 1;
     if (!im->px) {
@@ -442,6 +444,7 @@ static SDL_Texture *imgSil(Img *im) {   /* 모양 (불투명한 곳) 만 흰색 
     if (im->sil) { SDL_UpdateTexture(im->sil, NULL, p, im->w * 4); SDL_SetTextureBlendMode(im->sil, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(im->sil, SDL_ScaleModeNearest); }
     free(p); return im->sil;
 }
+static void tlDraw(Obj *o, Img *im, double px, double py, double sw, double sh, double rot, double al, int ov, double oa, double vx, double vy, double vw, double vh);
 /* 텍스쳐를 삼각형으로 그림 — 색 효과 · 투명도는 정점 색으로 (SDL 2 의 RenderGeometry 는 텍스쳐의 ColorMod · AlphaMod 를 쓰지 않음 · wasm 판은 씀 → 텍스쳐 쪽은 흰색으로 두어 둘 다 한 번만 곱함) */
 static void geomTex(SDL_Texture *t, SDL_Vertex *v, int nv, const int *idx, int ni, SDL_Color mod) {
     for (int i = 0; i < nv; i++) v[i].color = mod;
@@ -707,6 +710,7 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
         if (ov) { textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1); if (rc->tov.tex) drawTexQuad(rc->tov.tex, px, py, rc->tov.w, rc->tov.h, rot, (Uint8)(oa * 255 + 0.5)); }
         return;
     }
+    if (o->hasTex && o->tex.ref && o->tex.ref->tlc) { tlDraw(o, o->tex.ref, px, py, sw, sh, rot, al, ov, oa, vx, vy, vw, vh); return; }
     if (o->hasTex && o->tex.ref) {
         Img *im = o->tex.ref; TexUse keep = o->tex;
         if (o->texRot != 0 && imgLoad(im)) {   /* 돌린 텍스쳐: 돌린 그림 전체를 칸으로 */
@@ -1137,9 +1141,92 @@ static void boxWire(DrawList *dl) {
     }
 }
 static double errShown;
+/* ---------- 격자 타일 합치기 (그릴 때만 · 0.9.3c) ----------
+ *   그리기 목록에서 이어진 '평범한 사각형' (텍스쳐 · 회전 · 빛 번짐 · 덧칠 · 넛지 없음) 이 같은 레이어 · 같은 크기 · 같은 격자 (크기 간격) 에
+ *   칸이 겹치지 않게 놓여 있으면 (오브젝트로 만든 타일맵) 서로 겹치지 않으므로 그리는 차례를 바꿔도 화면이 같음 →
+ *   같은 색 · 투명도끼리 직사각형으로 합쳐 큰 사각형 하나로 그림. 합친 결과는 (첫 오브젝트 · 개수 · 칸 · 색의 해시) 로 기억해 바뀌지 않으면 다시 셈하지 않음 */
+static int plainTile(Obj *o) {
+    return o->kind == OK_RECT && !o->ui && !(o->hasTex && o->tex.ref) && o->angle == 0 && !(o->hasGlow && o->glowS > 0) && !(o->hasOv && o->ovA > 0) && !o->hasNud && o->alpha != 0 && o->scale[0] != 0 && o->scale[1] != 0;
+}
+typedef struct { uint32_t c; int x, y, w, h; } TRect;
+typedef struct { uint32_t c; int x, y; } TCell;
+typedef struct { Obj *o; double x, y, w, h; char color[8]; int alpha, layer; } TSnap;   /* 합칠 때 본 그 오브젝트의 모습 */
+typedef struct { Obj *first; int n; TSnap *snap; TRect *r; int nr; unsigned age; int miss; long missF; long offUntil; } TCache;
+static int tileOff = -1;   /* JDH_NO_TILE_MERGE=1 = 합치지 않음 (비교 시험용) */
+static TCache TC[16]; static unsigned tcAge; static long tcFrame;
+static TCell *tCell; static int capCell; static uint64_t *tSet; static int capSet;
+static uint64_t mix64(uint64_t z) { z += 0x9e3779b97f4a7c15ULL; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL; z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL; return z ^ (z >> 31); }
+static int cellCmp(const void *a, const void *b) { const TCell *p = a, *q = b; if (p->c != q->c) return p->c < q->c ? -1 : 1; if (p->y != q->y) return p->y < q->y ? -1 : 1; return (p->x > q->x) - (p->x < q->x); }
+static int spanCmp(const void *a, const void *b) { const TRect *p = a, *q = b; if (p->c != q->c) return p->c < q->c ? -1 : 1; if (p->x != q->x) return p->x < q->x ? -1 : 1; if (p->w != q->w) return p->w < q->w ? -1 : 1; return (p->y > q->y) - (p->y < q->y); }
+static int snapSame(const TSnap *q, Obj *o) { return q->o == o && plainTile(o) && o->pos[0] == q->x && o->pos[1] == q->y && o->scale[0] == q->w && o->scale[1] == q->h && o->alpha == q->alpha && o->layer == q->layer && !memcmp(o->color, q->color, 8); }
+static void tileDraw(TCache *E, double vx, double vy, double vw, double vh) {
+    TSnap *f = &E->snap[0]; double w = fabs(f->w), h = fabs(f->h), ox = f->x, oy = f->y;
+    for (int k = 0; k < E->nr; k++) {
+        TRect *r = &E->r[k]; double W = r->w * w, H = r->h * h, cx = ox + (r->x + (r->w - 1) / 2.0) * w, cy = oy + (r->y + (r->h - 1) / 2.0) * h;
+        if (fabs(cx - vx) - W / 2 > vw || fabs(cy - vy) - H / 2 > vh) continue;
+        SDL_Color c = {(Uint8)(r->c >> 24), (Uint8)(r->c >> 16), (Uint8)(r->c >> 8), (Uint8)r->c};
+        fillRectW(cx, cy, W, H, 0, c);
+    }
+}
+/* 돌려줌 = 이 묶음의 끝 (i 면 묶음 아님) · *drawn = 합쳐서 그렸는지 (0 이면 부른 쪽이 i..끝-1 을 하나씩 그림 — 다음 오브젝트에서 다시 셈하지 않도록) */
+static int tileRun(Obj **v, int i, int n, double vx, double vy, double vw, double vh, int *drawn) {
+    Obj *f = v[i]; *drawn = 0;
+    if (i + 16 > n) return i;
+    /* ① 지난번 합친 것이 그대로면 (같은 오브젝트 · 같은 자리 · 크기 · 색) 그 결과로 그림 — 칸 모양을 다시 셈하지 않음 */
+    TCache *E = NULL;
+    for (int k = 0; k < 16; k++) if (TC[k].first == f && (TC[k].r || TC[k].offUntil)) { E = &TC[k]; break; }
+    if (E && E->offUntil > tcFrame) return i + E->n <= n ? i + E->n : n;   /* 매 프레임 바뀌는 (움직이는) 묶음은 잠시 합치지 않음 — 지난번 길이만큼 그냥 그림 */
+    if (E && E->r && i + E->n <= n) {
+        int ok = 1; for (int k = 0; k < E->n; k++) if (!snapSame(&E->snap[k], v[i + k])) { ok = 0; break; }
+        if (ok) { E->age = ++tcAge; E->miss = 0; tileDraw(E, vx, vy, vw, vh); *drawn = 1; return i + E->n; }
+    }
+    /* ② 새로 셈: 이어진 평범한 사각형 중 같은 레이어 · 크기 · 격자이고 칸이 겹치지 않는 데까지 */
+    double w = fabs(f->scale[0]), h = fabs(f->scale[1]), ox = f->pos[0], oy = f->pos[1]; int layer = f->layer;
+    int lim = n - i; if (capCell < lim) { capCell = lim + 256; tCell = jb_realloc(tCell, sizeof(TCell) * capCell); }
+    int ss = 64; while (ss < lim * 2) ss <<= 1;
+    if (capSet < ss) { capSet = ss; tSet = jb_realloc(tSet, sizeof(uint64_t) * capSet); }
+    memset(tSet, 0, sizeof(uint64_t) * ss);
+    int j = i, nc = 0;
+    for (; j < n; j++) {
+        Obj *o = v[j];
+        if (!plainTile(o) || o->layer != layer || fabs(o->scale[0]) != w || fabs(o->scale[1]) != h) break;
+        double fx = (o->pos[0] - ox) / w, fy = (o->pos[1] - oy) / h;
+        if (fabs(fx) > 1e8 || fabs(fy) > 1e8) break;
+        double rx = floor(fx + 0.5), ry = floor(fy + 0.5);
+        if (fabs(fx - rx) > 1e-6 || fabs(fy - ry) > 1e-6) break;
+        int ix = (int)rx, iy = (int)ry;
+        uint64_t key = ((uint64_t)(uint32_t)ix << 32 | (uint32_t)iy) + 1;
+        int slot = (int)(mix64(key) & (uint64_t)(ss - 1)), dup = 0;
+        while (tSet[slot]) { if (tSet[slot] == key) { dup = 1; break; } slot = (slot + 1) & (ss - 1); }
+        if (dup) break;   /* 같은 칸에 둘 = 겹침 → 차례가 중요하므로 여기서 끊음 */
+        tSet[slot] = key;
+        SDL_Color c = col(o->color, o->alpha < 0 ? 1 : o->alpha / 255.0);
+        tCell[nc].c = (uint32_t)c.r << 24 | (uint32_t)c.g << 16 | (uint32_t)c.b << 8 | c.a; tCell[nc].x = ix; tCell[nc].y = iy; nc++;
+    }
+    if (nc < 16) return i;
+    int miss = 0; long missF = 0;
+    if (E) { miss = E->missF == tcFrame - 1 ? E->miss + 1 : 1; missF = tcFrame; }
+    if (!E) for (int k = 0; k < 16; k++) if (!E || TC[k].age < E->age) E = &TC[k];
+    free(E->r); free(E->snap); memset(E, 0, sizeof *E);
+    E->first = f; E->miss = miss; E->missF = missF ? missF : tcFrame; E->age = ++tcAge;
+    if (miss >= 4) { E->offUntil = tcFrame + 120; E->n = nc; return j; }   /* 4 프레임 연속 바뀜 → 2 초 동안 그냥 그림 */
+    E->n = nc; E->snap = jb_alloc(sizeof(TSnap) * nc);
+    for (int k = 0; k < nc; k++) { Obj *o = v[i + k]; TSnap *q = &E->snap[k]; q->o = o; q->x = o->pos[0]; q->y = o->pos[1]; q->w = o->scale[0]; q->h = o->scale[1]; memcpy(q->color, o->color, 8); q->alpha = o->alpha; q->layer = o->layer; }
+    qsort(tCell, nc, sizeof(TCell), cellCmp);
+    TRect *sp = jb_alloc(sizeof(TRect) * nc); int ns = 0;   /* 가로로 이어진 칸 */
+    for (int k = 0; k < nc;) { int e = k + 1; while (e < nc && tCell[e].c == tCell[k].c && tCell[e].y == tCell[k].y && tCell[e].x == tCell[e - 1].x + 1) e++; sp[ns].c = tCell[k].c; sp[ns].x = tCell[k].x; sp[ns].y = tCell[k].y; sp[ns].w = e - k; sp[ns].h = 1; ns++; k = e; }
+    qsort(sp, ns, sizeof(TRect), spanCmp);   /* 같은 (색 · x · 폭) 이 세로로 이어지면 합침 */
+    int nr = 0;
+    for (int k = 0; k < ns; k++) { if (nr && sp[nr - 1].c == sp[k].c && sp[nr - 1].x == sp[k].x && sp[nr - 1].w == sp[k].w && sp[nr - 1].y + sp[nr - 1].h == sp[k].y) sp[nr - 1].h++; else sp[nr++] = sp[k]; }
+    E->r = sp; E->nr = nr;
+    tileDraw(E, vx, vy, vw, vh); *drawn = 1;
+    return j;
+}
 void rd_paint(void) {
     if (!opened || !ren) return;
     nLH = 0;
+    if (tileOff < 0) tileOff = getenv("JDH_NO_TILE_MERGE") != NULL;
+    tcFrame++;
     int r, g, b; hexRGB(bgNow, &r, &g, &b);
     SDL_SetRenderDrawColor(ren, (Uint8)r, (Uint8)g, (Uint8)b, 255); SDL_RenderClear(ren);
     DrawList dl; gfx_draw_list(&dl);
@@ -1151,9 +1238,15 @@ void rd_paint(void) {
     int xn = XN[XW_OBJ] ? xobjList() : 0, xi = 0;
     render3d(&dl);   /* obJector: 3D 장면 (2D 는 모두 UI 라 그 위에) */
     if (BOX_VIS && gfx_oje()) boxWire(&dl);   /* jook.setBoxVisible(true): jook 몸의 테두리 */
+    int plainTo = 0;   /* 합치지 않기로 한 묶음의 끝 — 그 안은 다시 셈하지 않고 하나씩 그림 */
     for (int i = 0; i < dl.n; i++) {
         if (dl.v[i]->ui) { anyUi = 1; continue; }
         while (xi < xn && XO[xi]->ln < dl.v[i]->layer) xdraw(XO[xi++], TX_d * TX_z);
+        if (i >= plainTo && !tileOff && plainTile(dl.v[i])) {
+            int drawn, e = tileRun(dl.v, i, dl.n, vx, vy, vw, vh, &drawn);
+            if (drawn) { i = e - 1; continue; }
+            plainTo = e;
+        }
         drawO(dl.v[i], vx, vy, vw, vh, 0);
     }
     while (xi < xn) xdraw(XO[xi++], TX_d * TX_z);
@@ -1240,7 +1333,7 @@ static unsigned char *b64dec(const char *s, size_t *len) {
     for (size_t i = 0; i < L; i++) { int v = T[(unsigned char)s[i]]; if (v < 0) continue; acc = acc << 6 | (uint32_t)v; bits += 6; if (bits >= 8) { bits -= 8; o[n++] = (unsigned char)(acc >> bits & 255); } }
     *len = n; return o;
 }
-typedef struct { int w, h; double ts; int ntex; char **texData; int *texCol, *texClimb; char **texName; int nl; int *lvis; int **ltiles; int hasZero, zero[2]; Img **layerImg; } TL;
+typedef struct { int w, h; double ts; int ntex; char **texData; int *texCol, *texClimb; char **texName; int nl; int *lvis; int **ltiles; int hasZero, zero[2]; Img **layerImg; unsigned char **texPx; int *texW, *texH; } TL;
 TL *tl_parse(const char *path, const char *text, char *err, size_t en) {
     jp = text; J *j = jv();
     if (!j) { snprintf(err, en, "'%s' 은(는) 올바른 타일맵 파일이 아닙니다 (JSON 이 아님)", path); return NULL; }
@@ -1275,37 +1368,82 @@ TL *tl_parse(const char *path, const char *text, char *err, size_t en) {
     }
     return t;
 }
+/* 타일맵 레이어 (0.9.3c): 전에는 레이어 하나를 (칸 수 × 타일 크기) 픽셀의 그림 한 장으로 미리 그려, 큰 맵은 메모리를 크게 쓰고
+ *   GPU 그림 크기 한도 (흔히 4096 ~ 16384) 를 넘으면 맵이 안 보였음 → TL_CHUNK 픽셀 조각으로 나눠, 화면에 처음 보일 때 그 조각만 만들고 보이는 조각만 그림 (빈 조각은 건너뜀) */
+#define TL_CHUNK 1024
+typedef struct TLC { TL *t; int li, nx, ny; Img **ck; unsigned char *st; } TLC;   /* st: 0 아직 · 1 만듦 · 2 비어 있음 */
+static void tlDecode(TL *t) {
+    if (t->texPx) return;
+    t->texPx = jb_calloc(sizeof(unsigned char*) * (t->ntex + 1)); t->texW = jb_calloc(sizeof(int) * (t->ntex + 1)); t->texH = jb_calloc(sizeof(int) * (t->ntex + 1));
+    for (int i = 0; i < t->ntex; i++) {
+        const char *d = t->texData[i]; if (!d) continue;
+        const char *comma = strchr(d, ','); if (!comma) continue;
+        size_t len; unsigned char *b = b64dec(comma + 1, &len); int n;
+        t->texPx[i] = stbi_load_from_memory(b, (int)len, &t->texW[i], &t->texH[i], &n, 4); free(b);
+    }
+}
+static Img *tlChunk(TLC *k, int cx, int cy, int W, int H) {   /* 조각 (cx, cy) 의 그림 — 픽셀은 예전 한 장 그림의 같은 자리와 똑같음 */
+    int ci = cy * k->nx + cx;
+    if (k->st[ci]) return k->ck[ci];
+    TL *t = k->t; tlDecode(t);
+    int X0 = cx * TL_CHUNK, Y0 = cy * TL_CHUNK, cw = W - X0 < TL_CHUNK ? W - X0 : TL_CHUNK, ch = H - Y0 < TL_CHUNK ? H - Y0 : TL_CHUNK;
+    unsigned char *px = jb_calloc((size_t)cw * ch * 4); int any = 0;
+    int tx0 = (int)floor(X0 / t->ts) - 1, tx1 = (int)ceil((X0 + cw) / t->ts) + 1, ty0 = (int)floor(Y0 / t->ts) - 1, ty1 = (int)ceil((Y0 + ch) / t->ts) + 1;
+    if (tx0 < 0) tx0 = 0; if (ty0 < 0) ty0 = 0; if (tx1 > t->w) tx1 = t->w; if (ty1 > t->h) ty1 = t->h;
+    for (int ty = ty0; ty < ty1; ty++) for (int tx = tx0; tx < tx1; tx++) {
+        int v = t->ltiles[k->li][ty * t->w + tx]; if (v < 0 || !t->texPx[v]) continue;
+        const unsigned char *tp = t->texPx[v]; int tw = t->texW[v], th = t->texH[v];
+        double x0 = tx * t->ts, y0 = ty * t->ts;
+        int A0 = (int)floor(x0 + 0.5), B0 = (int)floor(y0 + 0.5), A1 = (int)floor(x0 + t->ts + 0.5), B1 = (int)floor(y0 + t->ts + 0.5);
+        if (A0 < X0) A0 = X0; if (B0 < Y0) B0 = Y0; if (A1 > X0 + cw) A1 = X0 + cw; if (B1 > Y0 + ch) B1 = Y0 + ch;
+        for (int y = B0; y < B1; y++) for (int x = A0; x < A1; x++) {
+            int sx = (int)((x - x0 + 0.5) / t->ts * tw), sy = (int)((y - y0 + 0.5) / t->ts * th);
+            if (sx >= tw) sx = tw - 1; if (sy >= th) sy = th - 1; if (sx < 0) sx = 0; if (sy < 0) sy = 0;
+            const unsigned char *sp = tp + (sy * tw + sx) * 4; unsigned char *d = px + ((size_t)(y - Y0) * cw + (x - X0)) * 4;
+            float a = sp[3] / 255.0f, da = d[3] / 255.0f, oa = a + da * (1 - a);
+            if (oa <= 0) continue;
+            for (int q = 0; q < 3; q++) d[q] = (unsigned char)((sp[q] * a + d[q] * da * (1 - a)) / oa + 0.5f);
+            d[3] = (unsigned char)(oa * 255 + 0.5f); any = 1;
+        }
+    }
+    if (!any) { free(px); k->st[ci] = 2; return NULL; }
+    Img *im = jb_calloc(sizeof(Img)); im->path = "tilemap-chunk"; im->px = px; im->w = cw; im->h = ch; im->loaded = 1;
+    k->ck[ci] = im; k->st[ci] = 1; return im;
+}
 Img *rd_tilemap_layer(TL *t, int li, const char *key) {
     if (t->layerImg[li]) return t->layerImg[li];
-    static unsigned char **texPx; static int *texW, *texH; static TL *texFor;
-    if (texFor != t) {
-        texPx = jb_calloc(sizeof(unsigned char*) * (t->ntex + 1)); texW = jb_calloc(sizeof(int) * (t->ntex + 1)); texH = jb_calloc(sizeof(int) * (t->ntex + 1)); texFor = t;
-        for (int i = 0; i < t->ntex; i++) {
-            const char *d = t->texData[i]; if (!d) continue;
-            const char *comma = strchr(d, ','); if (!comma) continue;
-            size_t len; unsigned char *b = b64dec(comma + 1, &len); int n;
-            texPx[i] = stbi_load_from_memory(b, (int)len, &texW[i], &texH[i], &n, 4); free(b);
-        }
-    }
     int W = (int)fmax(1, floor(t->w * t->ts + 0.5)), H = (int)fmax(1, floor(t->h * t->ts + 0.5));
-    unsigned char *px = jb_calloc((size_t)W * H * 4);
-    for (int i = 0; i < t->w * t->h; i++) {
-        int v = t->ltiles[li][i]; if (v < 0 || !texPx[v]) continue;
-        double x0 = (i % t->w) * t->ts, y0 = (i / t->w) * t->ts;
-        int X0 = (int)floor(x0 + 0.5), Y0 = (int)floor(y0 + 0.5), X1 = (int)floor(x0 + t->ts + 0.5), Y1 = (int)floor(y0 + t->ts + 0.5);
-        for (int y = Y0; y < Y1 && y < H; y++) for (int x = X0; x < X1 && x < W; x++) {
-            int sx = (int)((x - x0 + 0.5) / t->ts * texW[v]), sy = (int)((y - y0 + 0.5) / t->ts * texH[v]);
-            if (sx >= texW[v]) sx = texW[v] - 1; if (sy >= texH[v]) sy = texH[v] - 1; if (sx < 0) sx = 0; if (sy < 0) sy = 0;
-            unsigned char *s = texPx[v] + (sy * texW[v] + sx) * 4, *d = px + ((size_t)y * W + x) * 4;
-            float a = s[3] / 255.0f, da = d[3] / 255.0f, oa = a + da * (1 - a);
-            if (oa <= 0) continue;
-            for (int k = 0; k < 3; k++) d[k] = (unsigned char)((s[k] * a + d[k] * da * (1 - a)) / oa + 0.5f);
-            d[3] = (unsigned char)(oa * 255 + 0.5f);
-        }
-    }
-    Img *im = jb_calloc(sizeof(Img)); im->path = jb_in(key); im->px = px; im->w = W; im->h = H; im->loaded = 1;
+    TLC *k = jb_calloc(sizeof(TLC)); k->t = t; k->li = li; k->nx = (W + TL_CHUNK - 1) / TL_CHUNK; k->ny = (H + TL_CHUNK - 1) / TL_CHUNK;
+    k->ck = jb_calloc(sizeof(Img*) * k->nx * k->ny); k->st = jb_calloc((size_t)k->nx * k->ny);
+    Img *im = jb_calloc(sizeof(Img)); im->path = jb_in(key); im->w = W; im->h = H; im->loaded = 1; im->tlc = k;
     t->layerImg[li] = im;
     return im;
+}
+
+/* 타일맵 레이어 그리기: 조각마다 그 자리에 texDraw (회전 · 뒤집기 · 색 · 투명도 · 덧칠 그대로) · 돌리지 않았으면 화면 밖 조각은 만들지도 그리지도 않음 */
+static void tlDraw(Obj *o, Img *im, double px, double py, double sw, double sh, double rot, double al, int ov, double oa, double vx, double vy, double vw, double vh) {
+    TLC *k = im->tlc;
+    double sx = fmin(o->tex.x1, o->tex.x2), sy = fmin(o->tex.y1, o->tex.y2), rw = fabs(o->tex.x2 - o->tex.x1), rh = fabs(o->tex.y2 - o->tex.y1);
+    int fx = o->tex.x2 < o->tex.x1, fy = o->tex.y2 < o->tex.y1;
+    if (rw <= 0 || rh <= 0) return;
+    double L = o->pos[0] - sw / 2, T = o->pos[1] + sh / 2;   /* 그림의 왼쪽 위 (세계) */
+    for (int cy = 0; cy < k->ny; cy++) for (int cx = 0; cx < k->nx; cx++) {
+        double X0 = cx * TL_CHUNK, Y0 = cy * TL_CHUNK, X1 = fmin(im->w, X0 + TL_CHUNK), Y1 = fmin(im->h, Y0 + TL_CHUNK);
+        double a0 = fmax(X0, sx), a1 = fmin(X1, sx + rw), b0 = fmax(Y0, sy), b1 = fmin(Y1, sy + rh);   /* 텍스쳐 칸과 겹치는 부분 */
+        if (a1 <= a0 || b1 <= b0) continue;
+        double u0 = (a0 - sx) / rw, u1 = (a1 - sx) / rw, v0 = (b0 - sy) / rh, v1 = (b1 - sy) / rh;
+        if (fx) { double t_ = 1 - u1; u1 = 1 - u0; u0 = t_; }
+        if (fy) { double t_ = 1 - v1; v1 = 1 - v0; v0 = t_; }
+        double wx0 = L + u0 * sw, wx1 = L + u1 * sw, wy0 = T - v0 * sh, wy1 = T - v1 * sh;
+        double ccx = (wx0 + wx1) / 2, ccy = (wy0 + wy1) / 2, cw = wx1 - wx0, chh = wy0 - wy1;
+        if (!rot && (fabs(ccx - vx) - cw / 2 > vw || fabs(ccy - vy) - chh / 2 > vh)) continue;
+        Img *ci = tlChunk(k, cx, cy, im->w, im->h); if (!ci) continue;
+        Obj q = *o; q.pos[0] = ccx; q.pos[1] = ccy; q.kind = OK_RECT;
+        q.tex.ref = ci; q.tex.x1 = fx ? a1 - X0 : a0 - X0; q.tex.x2 = fx ? a0 - X0 : a1 - X0; q.tex.y1 = fy ? b1 - Y0 : b0 - Y0; q.tex.y2 = fy ? b0 - Y0 : b1 - Y0;
+        SDL_Texture *t = imgTex(ci); if (!t) continue;
+        texDraw(&q, px, py, cw, chh, rot, t, ci, col(o->color, al));
+        if (ov) { SDL_Texture *s2 = imgSil(ci); if (s2) texDraw(&q, px, py, cw, chh, rot, s2, ci, col(o->ovColor, oa)); }
+    }
 }
 
 /* ---------- 입력 ---------- */

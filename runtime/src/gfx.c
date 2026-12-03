@@ -67,14 +67,19 @@ static void obj_compact(void) {
 /* 죽은 오브젝트 (지움 · 같은 id 로 다시 만듦) 는 바로 놓지 않고 무덤에 두었다가 gfx_reap 이 화면 그리기 직전 (GIL 안) 에 놓음.
  *   전에는 영영 놓지 않아, 매 프레임 setText · setObject 를 다시 부르는 게임이 오브젝트 (+ 글자 그림) 만큼 계속 커졌음 */
 static Obj **GRAVE; static int nGrave, capGrave;
+static int nTextObj;    /* 살아 있는 글자 오브젝트 수 — 0 이면 매 틱 fitText 를 위해 모두 훑지 않음 */
+static int actDirty = 1; /* 움직일 수 있는 오브젝트가 새로 생겼을 수 있음 → 다음 물리 틱에서 다시 훑음 */
 static void bury(Obj *o) {
     if (!o) return;
+    if (o->kind == OK_TEXT && !o->dead) nTextObj--;
     o->dead = 1;
     if (nGrave == capGrave) { capGrave = capGrave ? capGrave * 2 : 64; GRAVE = jb_realloc(GRAVE, sizeof(Obj*) * capGrave); }
     GRAVE[nGrave++] = o;
 }
 static void obj_set(Obj *o) {
     intptr_t i = (intptr_t)hm_get(&OIDX, o->id);
+    actDirty = 1;
+    if (o->kind == OK_TEXT && (!i || ORD[i - 1] != o)) nTextObj++;
     if (i) { Obj *old = ORD[i - 1]; if (old && old != o) bury(old); ORD[i - 1] = o; return; }
     if (NORD == CAPORD) { CAPORD = CAPORD ? CAPORD * 2 : 256; ORD = jb_realloc(ORD, sizeof(Obj*) * CAPORD); }
     ORD[NORD++] = o; hm_put(&OIDX, o->id, (void *)(intptr_t)NORD);
@@ -178,8 +183,22 @@ void gfx_draw_list(DrawList *dl) {
         if (o->kind == OK_TEXT) fitText(o);
         buf[n++] = o;
     }
-    if (layerOn) {   /* 안정 정렬 (같은 레이어는 만든 순서) */
-        for (int i = 1; i < n; i++) { Obj *x = buf[i]; int j = i - 1; while (j >= 0 && buf[j]->layer > x->layer) { buf[j + 1] = buf[j]; j--; } buf[j + 1] = x; }
+    if (layerOn) {   /* 안정 정렬 (같은 레이어는 만든 순서) — 거의 정렬된 흔한 경우는 삽입 정렬, 많이 옮겨야 하면 병합 정렬 (전에는 늘 삽입 = 최악 n²) */
+        long budget = 8L * n + 64, moves = 0; int i = 1;
+        for (; i < n && moves <= budget; i++) { Obj *x = buf[i]; int j = i - 1; while (j >= 0 && buf[j]->layer > x->layer) { buf[j + 1] = buf[j]; j--; moves++; } buf[j + 1] = x; }
+        if (i < n) {
+            static Obj **tmp; static int capT; if (capT < n) { capT = n + 64; tmp = jb_realloc(tmp, sizeof(Obj*) * capT); }
+            for (int w = 1; w < n; w *= 2) {
+                for (int lo = 0; lo < n - w; lo += 2 * w) {
+                    int mid = lo + w, hi = lo + 2 * w < n ? lo + 2 * w : n, a = lo, b = mid, k = lo;
+                    if (buf[mid - 1]->layer <= buf[mid]->layer) continue;
+                    while (a < mid && b < hi) tmp[k++] = buf[b]->layer < buf[a]->layer ? buf[b++] : buf[a++];
+                    while (a < mid) tmp[k++] = buf[a++];
+                    while (b < hi) tmp[k++] = buf[b++];
+                    memcpy(buf + lo, tmp + lo, sizeof(Obj*) * (hi - lo));
+                }
+            }
+        }
     }
     dl->v = buf; dl->n = n; dl->hasCam = k; dl->camX = cx; dl->camY = cy; dl->camZ = cz;
 }
@@ -558,9 +577,12 @@ static void collide(Obj **cs, int n) {
     }
     /* 같은 x 면 원래 순서 (안정 정렬) */
     for (int i = 1; i < n; i++) { CB x = L[i]; int j = i - 1; while (j >= 0 && L[j].x0 > x.x0) { L[j + 1] = L[j]; j--; } L[j + 1] = x; }
+    /* nd[k] = k 이후 첫 '움직이는 몸' — 서 있는 A 는 움직이는 B 와만 짝을 보면 되므로 서 있는 것 (타일 바닥 등) 을 건너뜀 · 짝을 보는 순서는 그대로 */
+    int *nd = jb_alloc(sizeof(int) * (n + 1)); nd[n] = n;
+    for (int k = n - 1; k >= 0; k--) nd[k] = L[k].d ? k : nd[k + 1];
     for (int i = 0; i < n; i++) {
         CB *A = &L[i]; Obj *a = A->o;
-        for (int k = i + 1; k < n; k++) {
+        for (int k = A->d ? i + 1 : nd[i + 1]; k < n; k = A->d ? k + 1 : nd[k + 1]) {
             CB *B = &L[k]; if (B->x0 > A->x1) break;
             if (!A->d && !B->d) continue;
             Obj *b = B->o;
@@ -583,7 +605,7 @@ static void collide(Obj **cs, int n) {
         }
     }
     for (int it = 0; it < 12 && nCCS; it++) for (int k = 0; k < nCCS; k++) colSolve(&CCS[k]);
-    free(L);
+    free(L); free(nd);
 }
 static int boxOf(Obj *o, double *b) {
     if (o->hasCol) { b[0] = o->pos[0] + o->colOff[0]; b[1] = o->pos[1] + o->colOff[1]; b[2] = fabs(o->colSize[0]) / 2; b[3] = fabs(o->colSize[1]) / 2; return 1; }
@@ -618,8 +640,9 @@ static void checkTriggers(void) {
 static Obj *trigOf(Obj *o, Node *n) { if (!o->hasTrig) RT(n, "'%s' 은(는) 트리거가 아닙니다 (col.setTrigger 로 만든 오브젝트만)", o->id); checkTriggers(); return o; }
 static int isActive(Obj *o) { return !o->anchored && (o->vel[0] != 0 || o->vel[1] != 0 || (o->hasCol && o->colGrav) || (o->cRot && o->angVel != 0)); }
 static int physOn; static double physLast, tickAcc;
-static void physStart(void) { if (physOn) return; physOn = 1; physLast = perf_now(); tickAcc = 0; }
-static void physKick(Obj *o) { if (isActive(o)) physStart(); }
+static void physStart(void) { actDirty = 1; if (physOn) return; physOn = 1; physLast = perf_now(); tickAcc = 0; }
+static void physKick(Obj *o) { actDirty = 1; if (isActive(o)) physStart(); }
+static void fitAllText(void) { if (nTextObj > 0) for (int i = 0; i < NORD; i++) if (ORD[i] && ORD[i]->kind == OK_TEXT) fitText(ORD[i]); }
 static void spatial(void);
 static double spatT;
 static int camFollow(void) {
@@ -635,7 +658,7 @@ static int physTick(double dt) {
     physN++;
     double now = perf_now(); int any = nTw > 0 || nAnimObjs > 0, active = nAn > 0 || nTw > 0 || nAnimObjs > 0;
     if (nAnimObjs) animeStep(now);
-    if (nTw) { tweenStep(now); for (int i = 0; i < NORD; i++) if (ORD[i] && ORD[i]->kind == OK_TEXT) fitText(ORD[i]); }
+    if (nTw) { tweenStep(now); fitAllText(); }
     if (nAn) {
         int w_ = 0;
         for (int i = 0; i < nAn; i++) {
@@ -659,17 +682,30 @@ static int physTick(double dt) {
         if (!a) a = INFINITY; if (!b) b = INFINITY;
         minH = fmin(minH, fmin(a, b));
     }
-    FOR_OBJ(o) if (isActive(o)) {
-        double g = o->hasCol && o->colGrav ? fabs(GRAVITY * gravScale) * dt : 0;
-        maxV = fmax(maxV, fabs(o->vel[0]) + fabs(o->vel[1]) + g + (o->cRot ? fabs(o->angVel) * hypot(o->colSize[0], o->colSize[1]) / 2 : 0));
+    /* 움직이는 오브젝트 목록 (만든 순서) — 카메라 따라가기만 있어도 매 틱 (250 번/초) 모든 오브젝트를 두 번씩 훑던 것을 한 번으로,
+     *   지난 틱에 하나도 없었고 그 뒤로 새로 생기거나 속도를 준 것이 없으면 (actDirty) 아예 훑지 않음 */
+    static Obj **act; static int capAct, nActLast;
+    if (capAct < NORD + 1) { capAct = NORD + 64; act = jb_realloc(act, sizeof(Obj*) * capAct); }
+    int nact = 0;
+    if (actDirty || nActLast > 0 || ncs) {
+        FOR_OBJ(o) if (isActive(o)) {
+            act[nact++] = o;
+            double g = o->hasCol && o->colGrav ? fabs(GRAVITY * gravScale) * dt : 0;
+            maxV = fmax(maxV, fabs(o->vel[0]) + fabs(o->vel[1]) + g + (o->cRot ? fabs(o->angVel) * hypot(o->colSize[0], o->colSize[1]) / 2 : 0));
+        }
+        actDirty = 0;
     }
+    nActLast = nact;
     int steps = 1;
     if (ncs && minH < INFINITY) { steps = (int)ceil(maxV * dt / fmax(1, minH)); if (steps < 1) steps = 1; if (steps > 16) steps = 16; }
     double h = dt / steps;
     for (int st = 0; st < steps; st++) {
         int moved = 0;
-        FOR_OBJ(o) {
-            if (animOf(o->id) || !isActive(o) || !live(o)) continue;
+        /* 첫 걸음은 위 목록 · 나눈 걸음 (충돌로 새로 움직이게 된 것이 있을 수 있음) 은 전처럼 모두 */
+        int nst = st == 0 ? nact : NORD;
+        for (int _k = 0; _k < nst; _k++) {
+            Obj *o = st == 0 ? act[_k] : ORD[_k]; if (!o) continue;
+            if (!isActive(o) || animOf(o->id) || !live(o)) continue;
             active = 1;
             double *v = o->vel;
             if (o->hasCol && o->colGrav) v[1] -= GRAVITY * gravScale * h;
@@ -695,7 +731,7 @@ void gfx_tick_loop(double dtms) {
     gfx_oje_tick();
     if (needRedraw) {
         needRedraw = 0; checkTriggers();
-        for (int i = 0; i < NORD; i++) if (ORD[i] && ORD[i]->kind == OK_TEXT) fitText(ORD[i]);
+        fitAllText();
     }
     if (perf_now() - spatT >= 33) { spatT = perf_now(); spatial(); }
     if (!physOn) return;
@@ -1121,7 +1157,7 @@ int gfx_oassign(Node *s, Env *env) {
 }
 
 /* ---------- 타일맵 (.tl) ---------- */
-typedef struct { int w, h; double ts; int ntex; char **texData; int *texCol, *texClimb; char **texName; int nl; int *lvis; int **ltiles; int hasZero, zero[2]; Img **layerImg; } TL;
+typedef struct { int w, h; double ts; int ntex; char **texData; int *texCol, *texClimb; char **texName; int nl; int *lvis; int **ltiles; int hasZero, zero[2]; Img **layerImg; unsigned char **texPx; int *texW, *texH; } TL;
 static HM tlCache, tlPlaced;   /* 경로 → TL · 타일맵 id → IdSet */
 extern TL *tl_parse(const char *path, const char *text, char *err, size_t en);
 extern Img *rd_tilemap_layer(TL *t, int li, const char *key);

@@ -1499,20 +1499,31 @@ void jb_run(void) {
     rt_spawn(mainTask, NULL);
     /* 메인 스레드: 입력 · 내부 틱 (250 tps) · 화면 (60 fps) */
     double last = perf_now(), nextFrame = perf_now();
+    /* JDH_FRAME_STATS=1: 2 초마다 프레임 수 · 틱 · 그리기 (GIL 안) · 내보내기 평균 ms 를 stderr 로 (성능 재기용) */
+    int fst = getenv("JDH_FRAME_STATS") != NULL; double fsT = perf_now(), fsTick = 0, fsPaint = 0, fsPres = 0; int fsN = 0;
     for (;;) {
         double now = perf_now();
         rd_poll();
         gfx_tick_loop(now - last); last = now;
+        if (fst) fsTick += perf_now() - now;
         rt_tick_signal();
         if (now >= nextFrame) {
+            double p0 = fst ? perf_now() : 0;
             ext_frame_all(now);
             gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) */
             if (rd_is_open()) rd_paint();
             nextFrame += 1000.0 / 60; if (nextFrame < now) nextFrame = now + 1000.0 / 60;
+            double p1 = fst ? perf_now() : 0;
             gil_unlock();
             if (rd_is_open()) rd_present();
+            if (fst) { fsPaint += p1 - p0; fsPres += perf_now() - p1; fsN++; }
             rt_frame_signal();
             gil_lock();
+        }
+        if (fst && perf_now() - fsT >= 2000) {
+            double el = perf_now() - fsT; int nn = fsN ? fsN : 1;
+            fprintf(stderr, "[frame] %.1f fps · 틱 %.2f ms/s · 그리기 %.2f ms · 내보내기 %.2f ms\n", fsN * 1000.0 / el, fsTick * 1000.0 / el, fsPaint / nn, fsPres / nn);
+            fsT = perf_now(); fsTick = fsPaint = fsPres = 0; fsN = 0;
         }
         int done = rt_alive() == 0;
         if (done && !rd_is_open()) break;

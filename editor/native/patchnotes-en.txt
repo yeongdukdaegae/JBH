@@ -1,3 +1,9 @@
+0.9.3c
+Improved
+· Runner (EXE · HTML · APK) 2D drawing: plain rectangle objects of the same size on a grid (tile floors etc.) are drawn merged into big same-color rectangles (drawing only · objects and collisions unchanged · groups that change every frame are drawn one by one for a while) — a 16,000-tile screen 3.3 → 1.3 ms
+· .tl tilemaps: a layer is split into 1024 px pieces instead of one huge image, and only visible pieces are made and drawn (4800 × 3200 map memory 431 → 260 MB · no more single image exceeding the GPU texture limit)
+· SeongBin camera follow · physics: only moving bodies are stepped and resting bodies are not paired with each other (16,000 tiles + following camera tick 126 → 1.2 ms/s) · the layer sort no longer slows down when heavily mixed · text fitting is skipped when there are no text objects
+
 0.9.3b
 Added
 · User library manual lore.md — put one lore.md in the library folder; jdh lib build packs it and opening the .jbx shows it (jdh new lib now creates lore.md)
