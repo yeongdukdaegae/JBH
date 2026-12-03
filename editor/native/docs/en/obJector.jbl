@@ -22,7 +22,9 @@
 //                                · textures: mag.setObjTexture("id_1", "image", [0, 0], [64, 64]); — sides: image top is up · top face: toward z- · bottom face: toward z+
 //   oje.setSphere([x, y, z], [diameter x, y, z], "id", color);   a sphere (one face "id_1" · textures wrap by latitude/longitude)
 //   oje.setPlane([x, y, z], [width, 0, depth], "id", color);     a floor plate (faces up · face "id_1")
-//   oje.setPanel([x, y], [x, y], "id", color);           a standing panel (on XY · the two points = opposite corners · front = +Z · two-sided — face "id_1" front · "id_2" back) · Z is 0 (move with obj.id.Zpos)
+//   oje.setPanel([x, y, z], [x, y, z], "id", color);     a panel (the two points = opposite corners of a rectangle · two-sided — face "id_1" front · "id_2" back)
+//                                · front (id_1) = the side from which point 1 is bottom-left and point 2 top-right · textures sit upright on that side (upside down if point 1 is higher)
+//                                · different y = a standing panel (width = (x1, z1) → (x2, z2)) · same y = a lying panel · two [x, y] = the old form (on XY · Z is 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", color);   a standing panel with 3 or 4 corners (same form as dis.setObjPlg · on XY · two-sided)
 //   oje.setMesh([x, y, z], [size x, y, z], "id", vertices, faces, color);
 //                                your own shape — vertices = [[x, y, z], …] · faces = [[three or four numbers], …] (counterclockwise seen from outside · numbers from 1)
@@ -46,6 +48,8 @@
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     position (read · write) · obj.id.Xscale · Yscale · Zscale size · obj.id.Color
 //   · tags · removeObj · cloneObj (faces too) · disableObj · BelongObj (attached code) · methods all work like 2D objects · a face alone cannot be removed or cloned
 //   oje.rotateObj("id", [x, y, z], ms);         for a 3D model (a face = its model) the same as rotateModel — per x · y · z axis · UI (2D) takes one angle like dis
+//   oje.rotateObj("id", "axis", angle, ease) for ms;   turn a 3D model further around one axis "x" · "y" · "z" · ease = 1 ~ 6 like moveEase · without for = 1000ms
+//                                · does not wait (the next line runs while it turns)
 //
 // ── Camera · light ──────────────────────
 //   oje.orbitCamera(azimuth, elevation, distance);   a camera around the look-at point (default [0, 0, 0]) — azimuth = turn seen from above · elevation = looking down (-89 ~ 89)

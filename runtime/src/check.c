@@ -56,7 +56,7 @@ static const Spec CAN_FUNCS[] = {{"setUi",1,{S_}},{"setasButton",1,{S_}},{"bindI
 static const Spec OJE_FUNCS[] = {{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
     {"setLight",2,{M13,F_}},{"setAmbient",1,{F_}},{"setModelPos",2,{S_,M13}},{"moveModel",3,{S_,M13,I_}},{"moveEase",3,{S_,M13,I_}},{"rotateModel",3,{S_,M13,I_}},{"setRotation",2,{S_,M13}},
     {"setModelScale",2,{S_,M13}},{"setModel",4,{M13,M13,S_,S_}},{"setSphere",4,{M13,M13,S_,C_}},{"setPlane",4,{M13,M13,S_,C_}},{"setMesh",6,{M13,M13,S_,CP,CP,C_}},{"setRenderMode",1,{S_}},{"setRenderDistance",1,{I_}},
-    {"setPanel",4,{M12,M12,S_,C_}},{"setPolyPanel",6,{M12,M12,M12,M12,S_,C_}},{NULL}};
+    {"setPanel",4,{A_,A_,S_,C_}},{"setPolyPanel",6,{M12,M12,M12,M12,S_,C_}},{NULL}};
 static const Spec MAG_FUNCS[] = {{"importFile",1,{S_}},{"importFolder",1,{S_}},{"setObjTexture",4,{S_,S_,M12,M12}},
     {"setasTexture",3,{S_,M12,M12}},{"wearTexture",2,{S_,S_}},{"setasAnime",3,{L_,I_,S_}},
     {"obj.applyAnime",2,{S_,S_}},{"obj.runAnime",3,{S_,S_,F_}},{"obj.breakAnime",1,{S_}},{"rotateTexture",2,{S_,F_}},{NULL}};
@@ -797,7 +797,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             SETSPEC(sp, M_JAW);
         } else if (!strcmp(al, OJE_ID)) {   /* obJector: 3D 명령 + DisPlayer 와 같은 이름의 명령 (2D 는 UI) */
             static const Spec OJE_ROT = {"rotateObj",3,{S_,A_,I_}};   /* 3D 모델: [x, y, z] 축마다 (rotateModel 과 같은 뜻) · UI (2D) 는 각도 — 실행 때 오브젝트로 가름 */
-            sp = spec(OJE_FUNCS, c->name); if (!sp && !strcmp(c->name, "rotateObj")) sp = &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
+            static const Spec OJE_ROT4 = {"rotateObj",4,{S_,S_,F_,I_}};   /* (0.9.3) oje.rotateObj("id", "축", 각도, 이징) for ms; — 3D 모델 · 축 하나 · 이징 1 ~ 6 (moveEase 와 같음) */
+            sp = spec(OJE_FUNCS, c->name); if (!sp && !strcmp(c->name, "rotateObj")) sp = c->args.n == 4 ? &OJE_ROT4 : &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
             if (sp && !strcmp(c->name, "setTilemap")) sp = NULL;
             if (!sp) E(c, "obJector 에 '%s' 명령어가 없습니다 (3D: %s · 그 밖에 DisPlayer 와 같은 명령)", c->name, specList(OJE_FUNCS, "", 0));
             SETSPEC(sp, M_DIS); c->oje = 1;
@@ -883,6 +884,11 @@ argCheck:;
         objCtx = 0;
         char w[160]; snprintf(w, sizeof w, "'%s' 의 %d번째 값", c->name, i + 1);
         if (pt == TY_JSON) continue;
+        if (c->oje && i < 2 && !strcmp(c->name, "setPanel")) {   /* [x, y] (XY 판 · Z 는 0) 또는 [x, y, z] (두 점이 마주 보는 꼭짓점인 직사각형) */
+            if (t == TY_ANY) continue;
+            if (t != TY_MATRIX || (a->hasDims && !(a->dims[0] == 1 && (a->dims[1] == 2 || a->dims[1] == 3)))) E(a, "setPanel 의 %d번째 값은 꼭짓점 [x, y, z] (또는 [x, y]) 입니다 (받은 값: %s)", i + 1, tyTxt(t, a));
+            continue;
+        }
         if (T_ == M_EXT && (pt == TY_LIST || pt == TY_MATRIX)) { ext_arg(c, i, a, t, &((const JdhCmd *)c->ext)->p[i]); continue; }
         if (pt == TY_MAT12) { int d[2] = {1, 2}; needMat(a, t, d, w); continue; }
         if (pt == TY_MAT13) { int d[2] = {1, 3}; needMat(a, t, d, w); continue; }
@@ -908,6 +914,12 @@ argCheck:;
     if (T_ == M_COL && (!strcmp(c->name, "setCollider") || !strcmp(c->name, "setColider")) && c->args.v[3]->k == N_NUM && (c->args.v[3]->num < 0 || c->args.v[3]->num > 1))
         E(c->args.v[3], "탄성계수는 0 ~ 1 사이입니다 (받은 값: %s)", c->args.v[3]->raw);
     int isMove = IS(M_DIS, "moveObj");
+    if (c->oje && IS(M_DIS, "rotateObj") && c->args.n == 4) {
+        Node *ax = c->args.v[1], *e = c->args.v[3];
+        if (ax->k == N_STR && !(strlen(ax->str) == 1 && strchr("xyzXYZ", ax->str[0]))) E(ax, "rotateObj 의 축은 \"x\" · \"y\" · \"z\" 입니다 (받은 값: \"%s\")", ax->str);
+        if (e->k == N_NUM && !(e->num >= 1 && e->num <= 6 && e->num == (int)e->num)) E(e, "rotateObj 의 이징 종류는 1 ~ 6 입니다 (1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", e->raw);
+        if (c->toExpr) E(c->toExpr, "rotateObj 뒤에는 to 를 쓸 수 없습니다 — %s.rotateObj(\"id\", \"y\", 90, 종류) for ms; 로 씁니다", c->lib);
+    }
     if (IS(M_DIS, "moveEase")) {
         Node *e = c->args.v[2];
         if (e->k == N_NUM && !(e->num >= 1 && e->num <= 6 && e->num == (int)e->num)) E(e, "moveEase 의 이징 종류는 1 ~ 6 입니다 (1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", e->raw);
@@ -920,7 +932,7 @@ argCheck:;
         if (!fit(c->toExpr, kt, TY_STRING)) E(c->toExpr, "bindInput 의 to 에는 키 이름(문자열)을 넣습니다 (예: to (\"space\")) — 받은 형식: %s", tyTxt(kt, c->toExpr));
     } else if (c->toExpr && !isMove) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
     if (c->forExpr && !isMove) {
-        int tw = T_ == M_DIS && (!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay"));
+        int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay"));
         if (!tw && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
         int ft = ex(c->forExpr, sc, ns);
         if (ft == TY_ANY) c->forExpr->chk = TY_INT;

@@ -22,7 +22,9 @@
 //                                · 紋理: mag.setObjTexture("id_1", "圖片", [0, 0], [64, 64]); — 側面圖片上方朝上 · 頂面朝 z- · 底面朝 z+
 //   oje.setSphere([x, y, z], [直径 x, y, z], "id", 顏色);      球 (一個面 = "id_1" · 紋理按經緯度包覆)
 //   oje.setPlane([x, y, z], [宽, 0, 深], "id", 顏色);          地板 (朝上 · 面 "id_1")
-//   oje.setPanel([x, y], [x, y], "id", 顏色);            豎立的板 (在 XY 上 · 兩點 = 對角兩個角 · 正面 = +Z · 雙面 — 面 "id_1" 正 · "id_2" 背) · 高度 Z 為 0 (用 obj.id.Zpos 移動)
+//   oje.setPanel([x, y, z], [x, y, z], "id", 顏色);      板 (兩點 = 相對兩角的長方形 · 雙面 — 面 "id_1" 正 · "id_2" 背)
+//                                · 正面 (id_1) = 第 1 點在左下 · 第 2 點在右上的那一側 · 紋理在該側擺正 (第 1 點較高則倒置)
+//                                · y 不同 = 豎立的板 (寬 = (x1, z1) → (x2, z2)) · y 相同 = 平放的板 · 兩個 [x, y] = 舊形式 (在 XY 上 · Z 為 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", 顏色);   3 · 4 個頂點的豎立板 (與 dis.setObjPlg 相同寫法 · 在 XY 上 · 雙面)
 //   oje.setMesh([x, y, z], [尺寸 x, y, z], "id", 頂點, 面, 顏色);
 //                                自訂形狀 — 頂點 = [[x, y, z], …] · 面 = [[三個或四個編號], …] (從外面看逆時針 · 编号從 1 開始)
@@ -46,6 +48,8 @@
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     位置 (讀 · 寫) · obj.id.Xscale · Yscale · Zscale 尺寸 · obj.id.Color
 //   · 標籤 · removeObj · cloneObj (連同各面) · disableObj · BelongObj (歸屬程式碼) · 方法都與 2D 物件相同 · 不能單獨刪除或複製某個面
 //   oje.rotateObj("id", [x, y, z], ms);         3D 模型 (面則為其模型) 與 rotateModel 相同 — 按 x · y · z 軸 · UI (2D) 與 dis 一樣只取一個角度
+//   oje.rotateObj("id", "軸", 角度, 類型) for ms;   繞 "x" · "y" · "z" 中一個軸再旋轉 3D 模型 · 類型 = 與 moveEase 相同的 1 ~ 6 · 省略 for = 1000ms
+//                                · 不等待 (旋轉期間下一行立即執行)
 //
 // ── 相機 · 光 ──────────────────────────
 //   oje.orbitCamera(方位角, 高度角, 距離);      圍繞注視點 (預設 [0, 0, 0]) 的相機 — 方位角 = 從上方看的轉角 · 高度角 = 俯視角 (-89 ~ 89)

@@ -22,7 +22,9 @@
 //                                · テクスチャ: mag.setObjTexture("id_1", "画像", [0, 0], [64, 64]); — 側面は画像の上が上 · 上面は z- 側 · 底面は z+ 側
 //   oje.setSphere([x, y, z], [直径 x, y, z], "id", 色);      球 (面ひとつ = "id_1" · テクスチャは経緯度で巻く)
 //   oje.setPlane([x, y, z], [幅, 0, 奥行き], "id", 色);       床板 (上向き · 面 "id_1")
-//   oje.setPanel([x, y], [x, y], "id", 色);              立てた板 (XY 上 · 2 点 = 対角の角 · 表 = +Z · 両面 — 面 "id_1" 表 · "id_2" 裏) · 高さ Z は 0 (obj.id.Zpos で動かす)
+//   oje.setPanel([x, y, z], [x, y, z], "id", 色);        板 (2 点 = 向かい合う角の長方形 · 両面 — 面 "id_1" 表 · "id_2" 裏)
+//                                · 表 (id_1) = 1 点目が左下 · 2 点目が右上に見える側 · テクスチャはその側から正しい向き (1 点目が上なら逆さ)
+//                                · y が違えば立てた板 (横 = (x1, z1) → (x2, z2)) · y が同じなら寝かせた板 · [x, y] 2 つ = 以前の形 (XY 上 · Z は 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", 色);   頂点 3 · 4 個の立てた板 (dis.setObjPlg と同じ形 · XY 上 · 両面)
 //   oje.setMesh([x, y, z], [大きさ x, y, z], "id", 頂点, 面, 色);
 //                                自作の形 — 頂点 = [[x, y, z], …] · 面 = [[番号 3 つか 4 つ], …] (外から見て反時計回り · 番号は 1 から)
@@ -46,6 +48,8 @@
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     位置 (読み · 書き) · obj.id.Xscale · Yscale · Zscale 大きさ · obj.id.Color
 //   · タグ · removeObj · cloneObj (面も一緒に) · disableObj · BelongObj (帰属コード) · メソッドはすべて 2D オブジェクトと同じ · 面だけを消したり複製したりはできない
 //   oje.rotateObj("id", [x, y, z], ms);         3D モデル (面ならそのモデル) は rotateModel と同じ — x · y · z 軸ごと · UI (2D) は dis と同じく角度 1 つ
+//   oje.rotateObj("id", "軸", 角度, 種類) for ms;   3D モデルを "x" · "y" · "z" の 1 軸でさらに回す · 種類 = moveEase と同じ 1 ~ 6 · for なし = 1000ms
+//                                · 待たない (回っている間に次の行が実行される)
 //
 // ── カメラ · 光 ─────────────────────────
 //   oje.orbitCamera(方位角, 高度, 距離);        注視点 (既定 [0, 0, 0]) を回るカメラ — 方位角 = 上から見た回転 · 高度 = 見下ろす角度 (-89 ~ 89)

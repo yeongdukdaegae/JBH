@@ -193,7 +193,7 @@ DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 가로 모드(가로 ≥ 
 obJector	setCube	func	([x, y, z], [가로, 높이, 깊이], "id", 색)	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 상자 (면 id_1 ~ 6 · 1 = 위 · 2 = x+ · 옆면은 시계 반대 · 6 = 아래)
 obJector	setSphere	func	([x, y, z], [지름], "id", 색)	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 구 (면 id_1)
 obJector	setPlane	func	([x, y, z], [가로, 0, 깊이], "id", 색)	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · 바닥판 (위를 봄 · 면 id_1)
-obJector	setPanel	func	([x, y], [x, y], "id", color)	setPanel([0, 0], [2, 2], "$0", "#ffffff");	obJector · 선 판 (XY · 대각선 두 점 · 양면 id_1 앞 · id_2 뒤)
+obJector	setPanel	func	([x, y, z], [x, y, z], "id", color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · 판 (마주 보는 꼭짓점 둘 · 앞 id_1 = 1점 왼아래 · 2점 오른위로 보이는 쪽 · 뒤 id_2)
 obJector	setPolyPanel	func	([x, y], [x, y], [x, y], "id", color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 꼭짓점 3 · 4 개 선 판 (dis.setObjPlg 처럼)
 obJector	setMesh	func	([x, y, z], [크기], "id", 꼭짓점, 면, 색)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · compound 로 만든 모양 (면마다 id_k)
 obJector	setModel	func	([x, y, z], [크기], "id", "모델")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · .obj 모델 (재질마다 면 id_k)
@@ -248,6 +248,7 @@ obJector	setObjColor	func	("id", 색)	setObjColor("$0", "#ffffff");	obJector · 
 obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
 obJector	setGlow	func	("id", 색, 세기)	setGlow($0);	obJector · 빛 번짐 — 모양 둘레로 그 색이 번짐 (세기 = 번지는 거리 · 0 = 없앰)
 obJector	rotateObj	func	("id", [x, y, z], ms)	rotateObj("$0", [0, 90, 0], 500);	obJector · 3D 모델을 x · y · z 축마다 더 돌림 (rotateModel 과 같음) · UI 는 각도 하나
+obJector	rotateObj	func	("id", "축", 각도, 종류) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 3D 모델을 한 축 (x · y · z) 으로 이징 (1 ~ 6) 하며 더 돌림 · 기다리지 않음
 obJector	setRenderLimit	func	(int 반지름)	setRenderLimit($0);	obJector · 메인 카메라 가운데에서 반지름(화면 픽셀) 안만 그림 · 0 = 제한 없음
 obJector	displayX	var	int	displayX	obJector · 디스플레이 가로 크기 (화면 단위)
 obJector	displayY	var	int	displayY	obJector · 디스플레이 세로 크기 (화면 단위)

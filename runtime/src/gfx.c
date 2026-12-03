@@ -1224,11 +1224,12 @@ static void mat12(Node *a, Env *env, double *out) {
 static double numArg(Node *a, Env *env) { Value v = ev(a, env); if (a->chk && v.k != V_NUM) { char *k = kind_txt(v); RT(a, "리스트 항목이 숫자가 아닙니다 (값: %s)", k); } double r = v.k == V_NUM ? v.u.n : NAN; if (a->chk == TY_INT) r = trunc(r); v_free(&v); return r; }
 static char *strArg(Node *a, Env *env) { return evs(a, env); }
 static double tweenMs(Node *c, Env *env) { if (!c->forExpr) return 0; double ms = numArg(c->forExpr, env); if (ms < 0) { char *s = fmt_any(v_num(ms)); RT(c->forExpr, "바뀌는 시간은 0 이상이어야 합니다 (받은 값: %s)", s); } return ms; }
-static int easeTypeArg(Node *c, Env *env) {   /* moveEase 종류 1 ~ 6 → jb_ease 11 ~ 16 */
-    double e = numArg(c->args.v[2], env);
-    if (!(e >= 1 && e <= 6 && e == (int)e)) { char *s = fmt_any(v_num(e)); RT(c->args.v[2], "moveEase 의 이징 종류는 1 ~ 6 입니다 (받은 값: %s)", s); }
+static int easeTypeAt(Node *c, Env *env, int k) {   /* moveEase · oje.rotateObj 의 이징 종류 1 ~ 6 → jb_ease 11 ~ 16 */
+    double e = numArg(c->args.v[k], env);
+    if (!(e >= 1 && e <= 6 && e == (int)e)) { char *s = fmt_any(v_num(e)); RT(c->args.v[k], "%s 의 이징 종류는 1 ~ 6 입니다 (받은 값: %s)", c->name, s); }
     return 10 + (int)e;
 }
+static int easeTypeArg(Node *c, Env *env) { return easeTypeAt(c, env, 2); }
 static double easeMs(Node *c, Env *env) {
     double ms = c->forExpr ? numArg(c->forExpr, env) : 1000;
     if (ms < 0) { char *s = fmt_any(v_num(ms)); RT(c->forExpr, "이동 시간은 0 이상이어야 합니다 (받은 값: %s)", s); }
@@ -1834,9 +1835,40 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (IS("setPlane")) size[1] = 1;
         modelPut(id, IS("setSphere") ? sph : m3_plane(), pos, size, color, c); return S_OK;
     }
-    if (IS("setPanel") || IS("setPolyPanel")) {   /* 3D 공간에 선 얇은 판 (XY · 앞 +Z · 양면) — setPanel = 두 점이 대각선 모서리 · setPolyPanel = 꼭짓점 3 · 4 개 (dis.setObjPlg 처럼) · 높이 Z 는 0 (같은 id 를 다시 만들면 지금 Z 그대로) */
+    if (IS("setPanel")) {   /* 판 (양면 · 부분 1 앞 · 2 뒤) — 두 점이 마주 보는 꼭짓점인 직사각형
+                                 · 앞 (id_1) = 1점이 왼아래 · 2점이 오른위로 보이는 쪽 · 그림은 그 쪽에서 바로 (위 = 1점 → 2점 쪽)
+                                 · [x, y, z] 둘: y 가 다르면 선 판 (가로 = 아랫변 (x1, z1) → (x2, z2) · 높이 y1 ~ y2 · 1점이 위면 판이 뒤집힘) · y 가 같으면 누운 판 (가로 = x · 세로 = z)
+                                 · [x, y] 둘 (예전 꼴): Z 가 같은 [x, y, z] 둘과 같음 · Z 는 0 (같은 id 를 다시 만들면 지금 Z 그대로) */
         needObj(c);
-        int nv = IS("setPanel") ? 2 : c->args.n - 2; double vs[4][2] = {{0}};
+        double a[3] = {0}, b[3] = {0}; int dim[2];
+        for (int i = 0; i < 2; i++) {
+            Value v = ev(c->args.v[i], env); double *o = i ? b : a;
+            if (v.k != V_MAT || v.u.m->r != 1 || (v.u.m->c != 2 && v.u.m->c != 3)) { char *k = kind_txt(v); RT(c->args.v[i], "setPanel 의 %d번째 값은 꼭짓점 [x, y, z] (또는 [x, y]) 입니다 (받은 값: %s)", i + 1, k); }
+            dim[i] = v.u.m->c; for (int q = 0; q < dim[i]; q++) o[q] = v.u.m->d[q]; v_free(&v);
+        }
+        if (dim[0] != dim[1]) RT(c->args.v[1], "setPanel 의 두 꼭짓점은 같은 꼴 ([x, y, z] 둘 또는 [x, y] 둘) 이어야 합니다");
+        const char *id = idArg(c, 2, env); char color[8]; colorArg(c->args.v[3], env, color);
+        if (dim[0] == 2) { Obj *old = obj_get(id); a[2] = b[2] = old && old->kind == OK_M3D && old->m3 ? old->m3->z : 0; }
+        double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], pos[3] = {(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2}, size[3] = {1, 1, 1};
+        double r[3], u[3];   /* 판의 오른쪽 · 위 (앞에서 볼 때) — 2점 - 1점 = 가로 · r + 세로 · u (둘 다 양수) */
+        if (fabs(dy) > 1e-12) {
+            double w = sqrt(dx * dx + dz * dz);
+            if (!(w > 1e-12)) RT(c, "패널의 가로가 0 입니다 (두 꼭짓점의 x · z 가 같음 — 선 판은 x 나 z 가 달라야 합니다)");
+            r[0] = dx / w; r[1] = 0; r[2] = dz / w; u[0] = 0; u[1] = dy > 0 ? 1 : -1; u[2] = 0; size[0] = w; size[1] = fabs(dy);
+        } else {
+            if (!(fabs(dx) > 1e-12) || !(fabs(dz) > 1e-12)) RT(c, dim[0] == 2 ? "패널의 가로 · 세로가 0 입니다 (꼭짓점이 한 줄 위에 있음)" : "패널의 가로 · 세로가 0 입니다 (두 꼭짓점의 y 가 같으면 x 와 z 가 모두 달라야 합니다)");
+            r[0] = dx > 0 ? 1 : -1; r[1] = 0; r[2] = 0; u[0] = 0; u[1] = 0; u[2] = dz > 0 ? 1 : -1; size[0] = fabs(dx); size[1] = fabs(dz);
+        }
+        double n[3] = {r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]}, R[9], rot[3];   /* 앞 = 오른쪽 × 위 (보는 사람 쪽) */
+        for (int q = 0; q < 3; q++) { R[q * 3] = r[q]; R[q * 3 + 1] = u[q]; R[q * 3 + 2] = n[q]; }
+        rotEul(R, rot); for (int q = 0; q < 3; q++) if (fabs(rot[q]) < 1e-9) rot[q] = 0;
+        modelPut(id, m3_panel(NULL, 0), pos, size, color, c);
+        Obj *o = obj_get(id); if (o && o->kind == OK_M3D && o->m3) { memcpy(o->m3->rot, rot, sizeof rot); for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == 1) T3S[i--] = T3S[--nT3]; redraw(); }
+        return S_OK;
+    }
+    if (IS("setPolyPanel")) {   /* 꼭짓점 3 · 4 개 (dis.setObjPlg 처럼 · XY · 앞 +Z · 양면) · 높이 Z 는 0 (같은 id 를 다시 만들면 지금 Z 그대로) */
+        needObj(c);
+        int nv = c->args.n - 2; double vs[4][2] = {{0}};
         for (int i = 0; i < nv; i++) mat12(c->args.v[i], env, vs[i]);
         const char *id = idArg(c, nv, env); char color[8]; colorArg(c->args.v[nv + 1], env, color);
         double x0 = vs[0][0], x1 = x0, y0 = vs[0][1], y1 = y0;
@@ -1844,10 +1876,8 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         double w = x1 - x0, h = y1 - y0;
         if (!(w > 0) || !(h > 0)) RT(c, "패널의 가로 · 세로가 0 입니다 (꼭짓점이 한 줄 위에 있음)");
         Obj *old = obj_get(id); double pos[3] = {(x0 + x1) / 2, (y0 + y1) / 2, old && old->kind == OK_M3D && old->m3 ? old->m3->z : 0}, size[3] = {w, h, 1};
-        Model3 *md;
-        if (nv == 2) md = m3_panel(NULL, 0);
-        else { double p[4][2]; for (int i = 0; i < nv; i++) { p[i][0] = (vs[i][0] - pos[0]) / w; p[i][1] = (vs[i][1] - pos[1]) / h; } md = m3_panel((const double (*)[2])p, nv); }
-        modelPut(id, md, pos, size, color, c); return S_OK;
+        double p[4][2]; for (int i = 0; i < nv; i++) { p[i][0] = (vs[i][0] - pos[0]) / w; p[i][1] = (vs[i][1] - pos[1]) / h; }
+        modelPut(id, m3_panel((const double (*)[2])p, nv), pos, size, color, c); return S_OK;
     }
     if (IS("setMesh")) {   /* oje.setMesh([위치], [크기], "id", 꼭짓점, 면, 색) — 면마다 부분 (id_k) */
         needObj(c);
@@ -1918,6 +1948,18 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         return S_OK;
     }
     if (IS("setRotation")) { Obj *o = modelOf(c, env); double r[3]; mat13(c->args.v[1], env, r); t3Add(o, 1, r, 0); return S_OK; }
+    if (IS("rotateObj") && c->args.n == 4) {   /* (0.9.3) oje.rotateObj("id", "축", 각도, 이징) for ms; — 지금 각도 (도는 중이면 그 목표) 에서 그 축으로 더 돌림 · 기다리지 않음 */
+        Obj *o = objOf(idArg(c, 0, env), c); if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
+        if (o->kind != OK_M3D) RT(c, "축 · 이징으로 돌리기는 3D 모델 (면이면 그 모델) 에만 씁니다 — UI 오브젝트는 %s.rotateObj(\"id\", 각도, ms);", c->lib);
+        char *ax = strArg(c->args.v[1], env); int k = strlen(ax) == 1 ? (ax[0] | 32) - 'x' : -1; free(ax);
+        if (k < 0 || k > 2) RT(c->args.v[1], "rotateObj 의 축은 \"x\" · \"y\" · \"z\" 입니다");
+        double ang = numArg(c->args.v[2], env); int ez = easeTypeAt(c, env, 3); double ms = easeMs(c, env);
+        double base[3]; memcpy(base, o->m3->rot, sizeof base);
+        for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == 1) memcpy(base, T3S[i].to, sizeof base);
+        base[k] += ang; t3Add(o, 1, base, ms);
+        if (ms > 0) for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == 1) T3S[i].ease = ez;
+        return S_OK;
+    }
     if (IS("rotateModel") || IS("rotateObj")) {
         Obj *o;
         if (IS("rotateObj")) {   /* 3D 모델 (면이면 그 모델) = [x, y, z] · UI (2D) 는 DisPlayer 와 같이 각도 */

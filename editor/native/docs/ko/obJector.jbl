@@ -22,7 +22,9 @@
 //                                · 텍스쳐: mag.setObjTexture("id_1", "그림", [0, 0], [64, 64]); — 옆면은 그림 위쪽이 위 · 윗면은 z- 쪽 · 밑면은 z+ 쪽
 //   oje.setSphere([x, y, z], [지름 x, y, z], "id", 색);      구 (면 하나 = "id_1" · 텍스쳐는 경위도로 감음)
 //   oje.setPlane([x, y, z], [가로, 0, 깊이], "id", 색);       바닥판 (위를 봄 · 면 "id_1")
-//   oje.setPanel([x, y], [x, y], "id", 색);              선 판 (XY 위 · 두 점 = 대각선 두 모서리 · 앞 = +Z · 양면 — 면 "id_1" 앞 · "id_2" 뒤) · 높이 Z 는 0 (obj.id.Zpos 로 옮김)
+//   oje.setPanel([x, y, z], [x, y, z], "id", 색);        판 (두 꼭짓점 = 마주 보는 꼭짓점인 직사각형 · 양면 — 면 "id_1" 앞 · "id_2" 뒤)
+//                                · 앞 (id_1) = 1점이 왼아래 · 2점이 오른위로 보이는 쪽 · 텍스쳐는 그 쪽에서 바로 놓임 (1점이 위면 뒤집힘)
+//                                · y 가 다르면 선 판 (가로 = (x1, z1) → (x2, z2)) · y 가 같으면 누운 판 · [x, y] 둘 = 예전 꼴 (XY 위 · Z 는 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", 색);   꼭짓점 3 · 4 개의 선 판 (dis.setObjPlg 와 같은 꼴 · XY 위 · 양면)
 //   oje.setMesh([x, y, z], [크기 x, y, z], "id", 꼭짓점, 면, 색);
 //                                직접 만든 모양 — 꼭짓점 = [[x, y, z], …] · 면 = [[번호 셋이나 넷], …] (밖에서 볼 때 시계 반대 · 번호는 1 부터)
@@ -46,6 +48,8 @@
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     위치 (읽기 · 넣기) · obj.id.Xscale · Yscale · Zscale 크기 · obj.id.Color
 //   · 태그 · removeObj · cloneObj (면도 같이) · disableObj · BelongObj (귀속 코드) · 메서드 모두 2D 오브젝트처럼 · 면만 지우거나 복제할 수는 없음
 //   oje.rotateObj("id", [x, y, z], ms);         3D 모델 (면이면 그 모델) 은 rotateModel 과 같음 — x · y · z 축마다 · UI (2D) 는 dis 처럼 각도 하나
+//   oje.rotateObj("id", "축", 각도, 종류) for ms;   3D 모델을 "x" · "y" · "z" 한 축으로 더 돌림 · 종류 = moveEase 와 같은 1 ~ 6 · for 를 빼면 1000ms
+//                                · 기다리지 않음 (도는 동안 다음 줄이 바로 실행)
 //
 // ── 카메라 · 빛 ─────────────────────────
 //   oje.orbitCamera(방위각, 고도, 거리);        보는 곳 (기본 [0, 0, 0]) 을 둘러싼 카메라 — 방위각 = 위에서 볼 때 돈 각도 · 고도 = 내려다보는 각도 (-89 ~ 89)

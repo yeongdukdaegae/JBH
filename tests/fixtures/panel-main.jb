@@ -1,5 +1,6 @@
 Use jawbreaker call jaw;
 Use obJector call oje;
+Use jook call jook;
 // oje.setPanel · setPolyPanel (3D 공간에 선 얇은 판 · 앞 +Z · 양면 · 부분 1 앞 · 2 뒤) 시험 — CI · 로컬 같은 줄
 run{
     oje.setDisplay();
@@ -14,4 +15,19 @@ run{
     print("panel p=" + obj.p.Xpos + "," + obj.p.Ypos + " size=" + obj.p.Xscale + "x" + obj.p.Yscale + " tri=" + obj.tri.Xscale + "x" + obj.tri.Yscale + " quad z=" + obj.quad.Zpos);
     obj.p_2.Color = "#ffd166";
     print("panel faces front=" + obj.p_1.Color + " back=" + obj.p_2.Color);
+    // (0.9.3) 꼭짓점 [x, y, z] 둘 = 마주 보는 꼭짓점인 직사각형 · 앞 (id_1) = 1점이 왼아래 · 2점이 오른위로 보이는 쪽 — 선 판 s 는 +X 를 봄 · 누운 판 f 는 아래를 봄
+    oje.setPanel([0, 0, 0], [0, 2, -2], "s", "#b69cff");
+    print("panel stand pos=" + obj.s.Xpos + "," + obj.s.Ypos + "," + obj.s.Zpos + " size=" + obj.s.Xscale + "x" + obj.s.Yscale + " yaw=" + jook.obj.s.angle.Y);
+    oje.setPanel([-1, -1, -1], [1, -1, 2], "f", "#6f6a8a");
+    print("panel floor pos=" + obj.f.Xpos + "," + obj.f.Ypos + "," + obj.f.Zpos + " size=" + obj.f.Xscale + "x" + obj.f.Yscale + " pitch=" + jook.obj.f.angle.X);
+    // oje.rotateObj("id", "축", 각도, 이징) for ms; — 기다리지 않음 · 이징 2 = ease in (처음엔 느림)
+    oje.setCube([0, 3, 0], [0.5, 0.5, 0.5], "r", "#ffffff");
+    oje.rotateObj("r", "y", 90, 3) for 0;
+    oje.rotateObj("r", "x", 90, 2) for 1000;
+    var float call x0 = jook.obj.r.angle.X;
+    jaw.wait(300);
+    var int call slow = 0;
+    if [jook.obj.r.angle.X > 0 && jook.obj.r.angle.X < 20]{ slow = 1; }
+    jaw.wait(1000);
+    print("rot axis y=" + jook.obj.r.angle.Y + " nowait x0=" + x0 + " slow=" + slow + " end x=" + jook.obj.r.angle.X);
 }
