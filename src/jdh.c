@@ -2,7 +2,7 @@
  *   라이브러리 틀 만들기 · 검사 · 굽기(.jbx) · 프로젝트에 적용
  *   라이브러리는 C 로 한 번만 씀 — jdh lib build 가 웹용(WebAssembly)으로 컴파일해 C 소스와 함께 .jbx 에 담음
  *   .jbx: "JBLX" u32 개수 · (u32 경로 길이 · 경로 · u32 크기 · 내용)…   (모두 little-endian)
- *         jdl.json (선언) · lib.wasm (웹용) · native/… (C 소스 · EXE 용) · doc/… (설명서)
+ *         jdl.json (선언) · lib.wasm (웹용) · native/… (C 소스 · EXE 용) · doc/… (설명서 · 폴더의 lore.md 는 doc/lore.md 로)
  */
 #include "../win/version.h"   /* JDH_VERSION ("0.8.7a" 꼴 · 끝 글자 = 같은 번호의 고친 판) · 설치 프로그램 · exe 버전 정보도 여기서 */
 #define JDH_ENGINE_MAJOR 1
@@ -565,7 +565,14 @@ static void libPrepare(Lib *L) {
         if (b) addEnt(L, L->csrc[i], b, len);
         free(fp);
     }
-    addFolder(L, "doc");
+    {   /* lore.md (라이브러리 폴더 바로 아래) = 설명서 한 장 → doc/lore.md 로 맨 앞에 · doc/ 폴더도 그대로 (doc/lore.md 도 있으면 폴더의 lore.md 가 이김) */
+        char *lp = fmtdup("%s/lore.md", L->dir); size_t len; unsigned char *b = isFile(lp) ? readAll(lp, &len) : NULL;
+        if (b) addEnt(L, "doc/lore.md", b, len);
+        free(lp);
+        int n0 = L->nents; addFolder(L, "doc");
+        for (int i = n0; b && i < L->nents; i++) if (!strcmp(L->ents[i].name, "doc/lore.md")) {
+            free(L->ents[i].name); free(L->ents[i].data); memmove(&L->ents[i], &L->ents[i + 1], sizeof(Ent) * (L->nents - i - 1)); L->nents--; break; }
+    }
     free(out); free(bd);
 }
 
@@ -653,25 +660,28 @@ static const char *TPL_JDL =
 "  \"native\": [\"native/%s.c\"]\n"
 "}\n";
 static const char *TPL_DOC =
-"// %s — 설명서 (읽기 전용으로 열림)\n"
-"//\n"
-"//   Use %s call 별칭;\n"
-"//\n"
-"//   별칭.hello(\"이름\");     인사를 디버그 로그에 찍음\n"
-"//   별칭.reset();            횟수를 0 으로\n"
-"//   별칭.count               지금까지 hello 를 부른 횟수 (int)\n";
+"# %s\n"
+"\n"
+"이 파일 (lore.md) 이 라이브러리 설명서입니다. jdh lib build 가 .jbx 에 넣고, 편집기에서 .jbx 를 열면 보입니다.\n"
+"\n"
+"```\n"
+"Use %s call 별칭;\n"
+"\n"
+"별칭.hello(\"이름\");     // 인사를 디버그 로그에 찍음\n"
+"별칭.reset();            // 횟수를 0 으로\n"
+"별칭.count               // 지금까지 hello 를 부른 횟수 (int)\n"
+"```\n";
 static int cmdNewLib(const char *id) {
     if (!okName(id)) die("라이브러리 이름 '%s' 은(는) 쓸 수 없습니다 — 글자 · 숫자 · _ 만, 숫자로 시작하지 않게", id);
     if (inSet(id, BUILTIN)) die("'%s' 은(는) 내장 라이브러리 이름이라 쓸 수 없습니다", id);
     if (isDir(id) || isFile(id)) die("이미 '%s' 이(가) 있습니다", id);
     char *p;
     p = fmtdup("%s/native", id); mkdirs(p); free(p);
-    p = fmtdup("%s/doc", id); mkdirs(p); free(p);
     char *t;
     p = fmtdup("%s/jdl.json", id); t = fmtdup(TPL_JDL, id, id); writeAll(p, t, strlen(t)); free(p); free(t);
     p = fmtdup("%s/native/%s.c", id, id); t = fmtdup(TPL_C, id); writeAll(p, t, strlen(t)); free(p); free(t);
-    p = fmtdup("%s/doc/%s.jbl", id, id); t = fmtdup(TPL_DOC, id, id); writeAll(p, t, strlen(t)); free(p); free(t);
-    printf("✔ 라이브러리 틀을 만들었습니다: %s/\n    jdl.json        선언 (명령어 · 값 · 권한)\n    native/%s.c  C 구현\n    doc/%s.jbl  설명서\n  다음: cd %s → jdh lib check → jdh lib build\n", id, id, id, id);
+    p = fmtdup("%s/lore.md", id); t = fmtdup(TPL_DOC, id, id); writeAll(p, t, strlen(t)); free(p); free(t);
+    printf("✔ 라이브러리 틀을 만들었습니다: %s/\n    jdl.json        선언 (명령어 · 값 · 권한)\n    native/%s.c  C 구현\n    lore.md         설명서 (doc/ 폴더에 여러 장을 둬도 됨)\n  다음: cd %s → jdh lib check → jdh lib build\n", id, id, id);
     return 0;
 }
 /* 프로젝트의 run.bat — main 을 실행 (jdh run) · 줄 끝은 CRLF (cmd.exe) */

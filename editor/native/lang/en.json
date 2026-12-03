@@ -191,5 +191,6 @@
   "S_ZIPPED": "Exported as zip: %ls",
   "S_OVERWRITE": "'%ls' already exists. Overwrite it?",
   "S_ZIPFAIL": "Couldn't make the zip: %ls",
-  "S_ZIPPART": "Exported as zip (files that couldn't be read were left out · over 256 MB etc.): %ls"
+  "S_ZIPPART": "Exported as zip (files that couldn't be read were left out · over 256 MB etc.): %ls",
+  "S_JBXDOC": "// %ls — user library manual (read-only)"
 }

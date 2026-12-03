@@ -1,5 +1,8 @@
 0.9.3b
 Added
+· User library manual lore.md — put one lore.md in the library folder; jdh lib build packs it and opening the .jbx shows it (jdh new lib now creates lore.md)
+· Dev. opens .jbx files as a read-only manual tab (declaration + lore.md + doc/)
+· UI text moved into per-language JSON files (editor/native/lang)
 · Project window header gets the web edition's (Lite) explorer buttons — ＋ File · ＋ Folder (inside the selected folder) · ✎ Rename/move · 🗑 Delete (selected item) · ⋯ (Import files · Export as zip · HTML · EXE · APK · Open in Explorer) · tooltips on the buttons
 · jaw.terminateThis(); — ends only this run{ } block (also when called inside a function · other runs · the screen keep going · jaw.terminate ends everything)
 Fixed

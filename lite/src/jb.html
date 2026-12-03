@@ -10676,7 +10676,7 @@ function jbxDocText(n){
   for(const [k,ty] of Object.entries(lib.vals))o.push(`//   ${al}.${k}   ${ty}`);
   if(!Object.keys(lib.vals).length)o.push('//   '+tr('없음'));
   o.push('//',`// ── ${tr('엔진 기능 (권한)')} ──`,...(lib.perms.length?lib.perms.map(p=>'//   '+tr(JBX_PERM_TXT[p]||p)):['//   '+tr('없음')]));
-  for(const d of lib.docs)o.push('','// ── doc/'+d.name+' ──',d.text.replace(/\r\n/g,'\n').replace(/\n$/,''));
+  for(const d of [...lib.docs].sort((a,b)=>(b.name==='lore.md')-(a.name==='lore.md')))o.push('','// ── '+(d.name==='lore.md'?'lore.md':'doc/'+d.name)+' ──',d.text.replace(/\r\n/g,'\n').replace(/\n$/,''));   // lore.md (jdh lib build 가 폴더의 lore.md 를 doc/lore.md 로 넣음) 가 맨 앞
   return o.join('\n')+'\n';
 }
 // 자동완성: 프로젝트의 lib/*.jbx

@@ -191,5 +191,6 @@
   "S_ZIPPED": "已匯出為 zip: %ls",
   "S_OVERWRITE": "'%ls' 已存在。要覆寫嗎?",
   "S_ZIPFAIL": "無法產生 zip: %ls",
-  "S_ZIPPART": "已匯出為 zip (無法讀取的檔案已略過 · 超過 256 MB 等): %ls"
+  "S_ZIPPART": "已匯出為 zip (無法讀取的檔案已略過 · 超過 256 MB 等): %ls",
+  "S_JBXDOC": "// %ls — 使用者函式庫說明 (唯讀)"
 }
