@@ -106,5 +106,13 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
     want(lg,'textInput',['input done=1 text=안녕 ab','input cleared=[] done=0']);
   }
 }
+// 자동완성 (run{ } 안 · 새 jaw 명령에 설명이 없어 통째로 멈추던 것) · 여러 줄 /* */ 주석 색칠
+const acr=await pg.evaluate(()=>{files['main.jb']='Use jawbreaker call jaw;\nrun{\n    \n}\n';openFile('main.jb');const out=[];
+  for(const w of ['jaw.w','pr','jaw.copy']){ta.value=files['main.jb'].replace('    \n','    '+w+'\n');const p=ta.value.indexOf(w)+w.length;ta.setSelectionRange(p,p);acUpdate(false);out.push(w+'='+(AC.open?AC.items.slice(0,3).map(i=>i.label).join('/'):'closed'));acClose();}
+  ta.value='/* a\nrun{ var int call x = 1; }\n*/ var';files['main.jb']=ta.value;render();
+  const ch=document.querySelector('#hl .hlc');out.push('cm='+ch.querySelectorAll('span:not(.c)').length+'/'+ch.querySelectorAll('span.k').length);return out.join(' ');});
+console.log('  ac:',acr);
+ok(/jaw\.w=wait/.test(acr)&&/pr=print/.test(acr)&&/jaw\.copy=\S*copyText/.test(acr),'autocomplete inside run{ }');
+ok(/cm=1\/1/.test(acr),'multi-line /* */ comment colored across lines');
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();
