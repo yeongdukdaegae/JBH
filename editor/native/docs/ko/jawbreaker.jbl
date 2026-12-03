@@ -94,18 +94,18 @@
 //   print(m);  "값 %m%"                 → [1, 1, 4 | 5, 1, 4]
 //
 // ── 리스트 (list) ──────────────────────
-//   var list call anthropic;            빈 리스트 (항목은 숫자나 문자열 · 섞어도 됨)
+//   var list call myList;            빈 리스트 (항목은 숫자나 문자열 · 섞어도 됨)
 //   var list call b = [1, 2, "셋"];     처음 항목을 넣어 만들기
-//   anthropic[a]                        a번째 항목 (번호는 1 부터) — 바꾸기: anthropic[2] = "x";
+//   myList[a]                        a번째 항목 (번호는 1 부터) — 바꾸기: myList[2] = "x";
 //                                       범위 밖 번호에 넣으면 거기까지 늘어남 · 사이의 빈 항목은 0
 //                                       (b = [1, 2]; b[5] = 9; → [1, 2, 0, 0, 9] · 읽기는 범위 안만)
-//   anthropic.add(값);                  맨 뒤에 추가
-//   anthropic.insert(번호, 값);         그 자리에 끼워 넣기 (뒤 항목은 한 칸씩 밀림)
-//   anthropic.remove(번호);             그 항목 빼기
-//   anthropic.clear();                  모두 비우기
-//   anthropic.length                    항목 개수 (int)
-//   anthropic.find(값)                  값이 처음 나오는 번호 (없으면 0)
-//   print(anthropic);  "%anthropic%"    → [1, 2, "셋"]
+//   myList.add(값);                  맨 뒤에 추가
+//   myList.insert(번호, 값);         그 자리에 끼워 넣기 (뒤 항목은 한 칸씩 밀림)
+//   myList.remove(번호);             그 항목 빼기
+//   myList.clear();                  모두 비우기
+//   myList.length                    항목 개수 (int)
+//   myList.find(값)                  값이 처음 나오는 번호 (없으면 0)
+//   print(myList);  "%myList%"    → [1, 2, "셋"]
 //   · 항목을 숫자 자리에 쓰면 숫자인지, 문자열 자리에 쓰면 문자열인지 실행할 때 확인
 //     (var int call x = b[1] + 1;   var string call s = b[3];)
 //   · 항목끼리 + 는 둘 중 문자열이 있으면 이어 붙이고 아니면 더함 · - * / 는 실수 계산

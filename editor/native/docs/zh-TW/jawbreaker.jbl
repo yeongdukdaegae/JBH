@@ -94,18 +94,18 @@
 //   print(m);  "值 %m%"                 → [1, 1, 4 | 5, 1, 4]
 //
 // ── 串列 (list) ────────────────────────
-//   var list call anthropic;            空串列 (串列元素為數字或字串 · 可以混用)
+//   var list call myList;            空串列 (串列元素為數字或字串 · 可以混用)
 //   var list call b = [1, 2, "三"];     建立時放入初始元素
-//   anthropic[a]                        第 a 個元素 (索引從 1 開始) — 修改: anthropic[2] = "x";
+//   myList[a]                        第 a 個元素 (索引從 1 開始) — 修改: myList[2] = "x";
 //                                       放到範圍之外的索引時會延長到那裡 · 中間的空元素為 0
 //                                       (b = [1, 2]; b[5] = 9; → [1, 2, 0, 0, 9] · 讀取只能在範圍內)
-//   anthropic.add(值);                  新增到末尾
-//   anthropic.insert(索引, 值);         插入到該位置 (後面的元素各後移一格)
-//   anthropic.remove(索引);             移除該元素
-//   anthropic.clear();                  全部清空
-//   anthropic.length                    元素個數 (int)
-//   anthropic.find(值)                  值第一次出現的索引 (沒有則為 0)
-//   print(anthropic);  "%anthropic%"    → [1, 2, "三"]
+//   myList.add(值);                  新增到末尾
+//   myList.insert(索引, 值);         插入到該位置 (後面的元素各後移一格)
+//   myList.remove(索引);             移除該元素
+//   myList.clear();                  全部清空
+//   myList.length                    元素個數 (int)
+//   myList.find(值)                  值第一次出現的索引 (沒有則為 0)
+//   print(myList);  "%myList%"    → [1, 2, "三"]
 //   · 把串列元素寫在數字的位置時檢查它是不是數字，寫在字串的位置時檢查它是不是字串 (執行時檢查)
 //     (var int call x = b[1] + 1;   var string call s = b[3];)
 //   · 串列元素之間的 + : 其中有字串則連線，否則相加 · - * / 按浮點數計算

@@ -94,18 +94,18 @@
 //   print(m);  "値 %m%"                 → [1, 1, 4 | 5, 1, 4]
 //
 // ── リスト (list) ──────────────────────
-//   var list call anthropic;            空のリスト (要素は数値か文字列 · 混ぜてもよい)
+//   var list call myList;            空のリスト (要素は数値か文字列 · 混ぜてもよい)
 //   var list call b = [1, 2, "三"];     最初の要素を入れて作る
-//   anthropic[a]                        a 番目の要素 (インデックスは 1 から) — 変更: anthropic[2] = "x";
+//   myList[a]                        a 番目の要素 (インデックスは 1 から) — 変更: myList[2] = "x";
 //                                       範囲外のインデックスに入れるとそこまで伸びる · 間の空き要素は 0
 //                                       (b = [1, 2]; b[5] = 9; → [1, 2, 0, 0, 9] · 読み取りは範囲内だけ)
-//   anthropic.add(値);                  末尾に追加
-//   anthropic.insert(インデックス, 値);  その位置に挿入 (後ろの要素は 1 つずつずれる)
-//   anthropic.remove(インデックス);     その要素を取り除く
-//   anthropic.clear();                  すべて空にする
-//   anthropic.length                    要素数 (int)
-//   anthropic.find(値)                  値が最初に出てくるインデックス (なければ 0)
-//   print(anthropic);  "%anthropic%"    → [1, 2, "三"]
+//   myList.add(値);                  末尾に追加
+//   myList.insert(インデックス, 値);  その位置に挿入 (後ろの要素は 1 つずつずれる)
+//   myList.remove(インデックス);     その要素を取り除く
+//   myList.clear();                  すべて空にする
+//   myList.length                    要素数 (int)
+//   myList.find(値)                  値が最初に出てくるインデックス (なければ 0)
+//   print(myList);  "%myList%"    → [1, 2, "三"]
 //   · 要素を数値の場所に書けば数値か、文字列の場所に書けば文字列かを実行時に確認
 //     (var int call x = b[1] + 1;   var string call s = b[3];)
 //   · 要素同士の + は、どちらかが文字列なら連結し、そうでなければ足す · - * / は浮動小数点の計算

@@ -94,18 +94,18 @@
 //   print(m);  "值 %m%"                 → [1, 1, 4 | 5, 1, 4]
 //
 // ── 列表 (list) ────────────────────────
-//   var list call anthropic;            空列表 (列表元素为数字或字符串 · 可以混用)
+//   var list call myList;            空列表 (列表元素为数字或字符串 · 可以混用)
 //   var list call b = [1, 2, "三"];     创建时放入初始元素
-//   anthropic[a]                        第 a 个元素 (索引从 1 开始) — 修改: anthropic[2] = "x";
+//   myList[a]                        第 a 个元素 (索引从 1 开始) — 修改: myList[2] = "x";
 //                                       放到范围之外的索引时会延长到那里 · 中间的空元素为 0
 //                                       (b = [1, 2]; b[5] = 9; → [1, 2, 0, 0, 9] · 读取只能在范围内)
-//   anthropic.add(值);                  添加到末尾
-//   anthropic.insert(索引, 值);         插入到该位置 (后面的元素各后移一格)
-//   anthropic.remove(索引);             移除该元素
-//   anthropic.clear();                  全部清空
-//   anthropic.length                    元素个数 (int)
-//   anthropic.find(值)                  值第一次出现的索引 (没有则为 0)
-//   print(anthropic);  "%anthropic%"    → [1, 2, "三"]
+//   myList.add(值);                  添加到末尾
+//   myList.insert(索引, 值);         插入到该位置 (后面的元素各后移一格)
+//   myList.remove(索引);             移除该元素
+//   myList.clear();                  全部清空
+//   myList.length                    元素个数 (int)
+//   myList.find(值)                  值第一次出现的索引 (没有则为 0)
+//   print(myList);  "%myList%"    → [1, 2, "三"]
 //   · 把列表元素写在数字的位置时检查它是不是数字，写在字符串的位置时检查它是不是字符串 (运行时检查)
 //     (var int call x = b[1] + 1;   var string call s = b[3];)
 //   · 列表元素之间的 + : 其中有字符串则连接，否则相加 · - * / 按浮点数计算
