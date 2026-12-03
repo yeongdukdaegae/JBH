@@ -16,6 +16,7 @@ Added
 · Standard plugin API = API II (jdh plugin new also uses API II) · plugin tabs tabView / tabOpen (tabs that are not files)
 · Official plugin Emulator (sdk\plugins\emulator): an always-present 「초기 실행 예시」 (initial run preview) tab — runs the project with a hidden window and shows the screen 1.5 s after start (again on every save · 「다시 찍기」 · Ctrl+Shift+E · needs DisPlayer or obJector)
 · jdh run … --shot file --shot-at ms --size WxH --hide --mute (preview · <name>-preview.exe) · runner --hide · .bmp for --shot
+· Emulator: opened by the ▣ toolbar button left of 「Open Shell」 · 「매크로 생성」 (create macro) button in the tab (function comes later)
 Fixed
 · HTML · APK games: 3D face textures could smear while turning the view — the drawing shader now uses high precision (highp) (phones · some Mac GPUs)
 

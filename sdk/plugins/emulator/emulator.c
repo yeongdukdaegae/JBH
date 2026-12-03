@@ -1,4 +1,5 @@
 /* Emulator — JawBreaker Dev. 공식 플러그인 (표준 API = API II · 0.9.3a)
+ *   도구 막대 「셸 열기」 왼쪽의 ▣ 단추 · ☰ · Ctrl+Shift+E 로 엶 · 「매크로 생성」 단추 (기능은 다음에)
  *   탭 줄에 늘 「초기 실행 예시」 탭 (프로젝트를 열면 맨 앞에 생김 · 닫아도 ☰ 「초기 실행 예시 (Emulator)」 · Ctrl+Shift+E 로 다시)
  *   = 그 프로젝트를 창을 숨긴 채 실행해 시작 직후의 화면을 찍어 보여 줌 (jdh run … --shot --hide · 실행 파일은 <이름>-preview.exe 라 ▶ 실행과 안 부딪침)
  *   DisPlayer 나 obJector 가 필요 (화면을 여는 프로젝트만 · dis.setDisplay(); 등) · 저장할 때마다 다시 찍음 · 「다시 찍기」 단추
@@ -11,8 +12,9 @@
 
 #define WM_EMU_DONE (WM_APP + 71)
 #define ID_EMU_AGAIN 7101
+#define ID_EMU_MACRO 7102
 static const JdhHost *H;
-static HWND VIEW, BTN;
+static HWND VIEW, BTN, BMAC;
 static WNDPROC OLDPROC;
 static HBITMAP SHOT; static int SW, SH;
 static wchar_t MSGT[2048];          /* 그림 대신 보일 글 (없으면 "") */
@@ -106,9 +108,9 @@ static void paint(HWND h, HDC dc) {
     HBRUSH bg = CreateSolidBrush(H->color(JDH_C_BG)); FillRect(dc, &r, bg); DeleteObject(bg);
     SetBkMode(dc, TRANSPARENT);
     HGDIOBJ of = SelectObject(dc, FONTB); SetTextColor(dc, H->color(JDH_C_TEXT));
-    RECT tr = {12, 12, r.right - 140, 40}; DrawTextW(dc, L"초기 실행 예시", -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    RECT tr = {12, 12, r.right - 260, 40}; DrawTextW(dc, L"초기 실행 예시", -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     SelectObject(dc, FONT); SetTextColor(dc, H->color(JDH_C_DIM));
-    RECT wr = {140, 12, r.right - 140, 40}; DrawTextW(dc, WHEN, -1, &wr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    RECT wr = {140, 12, r.right - 260, 40}; DrawTextW(dc, WHEN, -1, &wr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     RECT area = {12, 52, r.right - 12, r.bottom - 12};
     if (SHOT && !MSGT[0]) {
         int aw = area.right - area.left, ah = area.bottom - area.top; double k = (double)aw / SW; if ((double)ah / SH < k) k = (double)ah / SH; if (k > 1) k = 1;
@@ -128,8 +130,10 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         HDC dc = CreateCompatibleDC(wdc); HBITMAP bm = CreateCompatibleBitmap(wdc, r.right, r.bottom); HGDIOBJ ob = SelectObject(dc, bm);
         paint(h, dc); BitBlt(wdc, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc); EndPaint(h, &ps); return 0; }
     case WM_ERASEBKGND: return 1;
-    case WM_SIZE: if (BTN) MoveWindow(BTN, LOWORD(lp) - 124, 10, 112, 30, TRUE); InvalidateRect(h, NULL, FALSE); return 0;
-    case WM_COMMAND: if (LOWORD(wp) == ID_EMU_AGAIN) { capture(); return 0; } break;
+    case WM_SIZE: if (BTN) MoveWindow(BTN, LOWORD(lp) - 124, 10, 112, 30, TRUE); if (BMAC) MoveWindow(BMAC, LOWORD(lp) - 244, 10, 112, 30, TRUE); InvalidateRect(h, NULL, FALSE); return 0;
+    case WM_COMMAND: if (LOWORD(wp) == ID_EMU_AGAIN) { capture(); return 0; }
+        if (LOWORD(wp) == ID_EMU_MACRO) { H->status(L"매크로 생성은 아직 준비 중입니다"); return 0; }   /* 기능은 다음에 (사용자가 정함) */
+        break;
     case WM_EMU_DONE: {
         if (wp) { HBITMAP b = (HBITMAP)LoadImageW(NULL, BMP, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION);
             if (b) { if (SHOT) DeleteObject(SHOT); SHOT = b; BITMAP bi; GetObjectW(b, sizeof bi, &bi); SW = bi.bmWidth; SH = bi.bmHeight; MSGT[0] = 0;
@@ -158,8 +162,11 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     OLDPROC = (WNDPROC)SetWindowLongPtrW(VIEW, GWLP_WNDPROC, (LONG_PTR)ViewProc);
     BTN = CreateWindowExW(0, L"BUTTON", L"다시 찍기", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 10, 112, 30, VIEW, (HMENU)(INT_PTR)ID_EMU_AGAIN, NULL, NULL);
     SendMessageW(BTN, WM_SETFONT, (WPARAM)FONT, TRUE);
-    { RECT r; GetClientRect(VIEW, &r); MoveWindow(BTN, r.right - 124, 10, 112, 30, TRUE); }   /* 창은 이미 크기가 정해져 있음 (WM_SIZE 가 다시 오지 않을 수 있음) */
+    BMAC = CreateWindowExW(0, L"BUTTON", L"매크로 생성", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 10, 112, 30, VIEW, (HMENU)(INT_PTR)ID_EMU_MACRO, NULL, NULL);
+    SendMessageW(BMAC, WM_SETFONT, (WPARAM)FONT, TRUE);
+    { RECT r; GetClientRect(VIEW, &r); MoveWindow(BTN, r.right - 124, 10, 112, 30, TRUE); MoveWindow(BMAC, r.right - 244, 10, 112, 30, TRUE); }   /* 창은 이미 크기가 정해져 있음 (WM_SIZE 가 다시 오지 않을 수 있음) */
     h->command(L"초기 실행 예시 (Emulator)", L"Ctrl+Shift+E", openTab, NULL);
+    h->button(L"▣", L"에뮬레이터 (초기 실행 예시)", openTab, NULL);   /* 도구 막대 「셸 열기」 왼쪽 */
     h->on(onEvent, NULL);
     if (h->project()[0]) { h->tabOpen(VIEW, 0); capture(); }   /* 이미 프로젝트가 열려 있으면 */
     h->log(L"[Emulator] 초기 실행 예시 탭을 켰습니다");

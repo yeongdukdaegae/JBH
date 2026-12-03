@@ -16,6 +16,7 @@
 · 표준 플러그인 개발 API = API II (jdh plugin new 의 틀도 API II) · 플러그인 탭 tabView / tabOpen (파일이 아닌 탭)
 · 공식 플러그인 Emulator (sdk\plugins\emulator): 탭 줄에 늘 「초기 실행 예시」 탭 — 프로젝트를 창을 숨긴 채 실행해 시작 1.5초 뒤 화면을 보여 줌 (저장할 때마다 다시 · 「다시 찍기」 · Ctrl+Shift+E · DisPlayer 나 obJector 필요)
 · jdh run … --shot 그림 --shot-at ms --size WxH --hide --mute (미리보기 · <이름>-preview.exe) · 실행기 --hide · --shot 의 .bmp
+· Emulator: 도구 막대 「셸 열기」 왼쪽 ▣ 단추로 엶 · 탭에 「매크로 생성」 단추 (기능은 다음 판)
 수정
 · HTML · APK 게임: 3D 면의 텍스쳐가 화면을 돌릴 때 뭉개질 수 있던 것 — 그림 셰이더를 높은 정밀도 (highp) 로 (휴대폰 · 일부 Mac GPU)
 
