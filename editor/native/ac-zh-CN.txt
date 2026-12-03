@@ -180,6 +180,8 @@ DisPlayer	tagObj	func	("id", "标签")	tagObj($0);	DisPlayer · 添加标签 →
 DisPlayer	setObjCyl	func	([x, y], "id", 半径, 颜色)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · 创建或覆盖圆形对象 · 位置为中心
 DisPlayer	setObjPlg	func	([x, y], [x, y], [x, y], [x, y], "id", 색)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · 用 3 · 4 个顶点创建多边形对象 (3 个时省略第 4 个)
 DisPlayer	setObjAlpha	func	("id", 0 ~ 255)	setObjAlpha("$0", 128);	DisPlayer · 不透明度 — 0 不可见 · 255 不透明
+DisPlayer	setObjRenderable	func	("id")	setObjRenderable("$0");	DisPlayer · 随处绘制 (2倍范围外也准备)
+DisPlayer	setObjRenderableOut	func	("id")	setObjRenderableOut("$0");	DisPlayer · 取消 setObjRenderable
 DisPlayer	disableObj	func	("id")	disableObj("$0");	DisPlayer · 停用 — 不绘制 · 不移动 (子对象也是)
 DisPlayer	enableObj	func	("id")	enableObj("$0");	DisPlayer · 重新启用
 DisPlayer	setObjColor	func	("id", 颜色)	setObjColor("$0", "#ffffff");	DisPlayer · 改变颜色 · 加 for ms 则逐渐变化
@@ -215,6 +217,8 @@ obJector	setObjLight	func	("id", 强度, 颜色)	setObjLight("$0", 1, "#ffffff")
 obJector	setPoint	func	("id", [x, y, z])	setPoint("$0", [0, 0, 0]);	obJector · 点标记
 obJector	setRenderMode	func	("all" | "range" | "watchable")	setRenderMode("$0");	obJector · 绘制范围 (all · range · watchable)
 obJector	setRenderDistance	func	(n)	setRenderDistance($0);	obJector · 绘制距离 (0 = 无限)
+obJector	setExRender	func	(n)	setExRender($0);	obJector · 模糊绘制 — 距离外为雾 · 模糊纹理
+obJector	setAntiAliasing	func	(bit)	setAntiAliasing($0);	obJector · 抗锯齿 (3D 边缘)
 obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
 obJector	waitF	func	(int 帧)	waitF($0);	obJector · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 打开铺满屏幕的显示画面 · (0, 0) = 左下

@@ -63,6 +63,8 @@
 //   oje.setPoint("id", [x, y, z]);             看不見的點標記 — 再次呼叫即移動 · 可用於 setModelPos · moveModel · YunMint follow · lookAt · setObjLight
 //   oje.setRenderMode("range");                繪製範圍 — "all" = 全部 (預設) · "range" = 只畫離眼睛 setRenderDistance 以內的多邊形 · "watchable" = 只畫畫面上看得到的多邊形 (也看距離)
 //   oje.setRenderDistance(100);                 繪製距離 (單位 · 初始 100 · 0 = 無限) — 大地圖 · 無限地圖中省去遠處的東西以加快速度
+//   oje.setExRender(12);                       模糊繪製 (3D) — 超過 12 單位的東西逐漸融入霧 (背景色)，紋理變模糊 · 超過 24 (2倍) 不繪製 · 0 = 關閉 (預設)
+//   oje.setAntiAliasing(true);                 抗鋸齒 (3D) — 讓邊緣的鋸齒變平滑 (EXE = 以2倍繪製後縮小 · HTML · APK 始終開啟) · false = 關閉 (預設)
 //   YunMint: yun.cam.名稱.follow("模型 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (見 YunMint 說明書) — SeongBin 不能與 obJector 一起用
 //
 // ── 點擊 ───────────────────────────────

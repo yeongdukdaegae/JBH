@@ -758,7 +758,7 @@ static Obj *keepRel(Obj *old, Obj *o) {
         o->scenes = old->scenes; o->nscenes = old->nscenes; o->hasScenes = old->hasScenes; o->hasTex = old->hasTex; o->tex = old->tex; o->texRot = old->texRot; o->angle = old->angle;
         o->colN = old->colN; o->colWith = old->colWith; o->an = old->an; if (o->an) { animObjDel(old); animObjAdd(o); } old->an = NULL;
         o->ui = old->ui; o->hasNud = old->hasNud; o->nud[0] = old->nud[0]; o->nud[1] = old->nud[1]; o->btn = old->btn; o->btnSeen = old->btnSeen; o->relSeen = old->relSeen; o->bst = old->bst;
-        o->cam = old->cam; o->zoom = old->zoom; o->follow = old->follow; o->spk = old->spk;
+        o->cam = old->cam; o->zoom = old->zoom; o->follow = old->follow; o->spk = old->spk; o->rAny = old->rAny;
         shiftKids(o->id, o->pos[0] - old->pos[0], o->pos[1] - old->pos[1], NULL);
     }
     if (o->hasCol) physKick(o);
@@ -1260,7 +1260,7 @@ static const char *sndPath(const char *fid, Node *n) {
 static int tagArg(const char *name) {   /* TAG_ARG — id 가 몇 번째 값인지 (-1 = 없음) */
     static const struct { const char *n; int k; } T_[] = {{"setTextNudge",0},{"setObjNudge",0},{"setObject",1},{"setText",2},{"setObjScale",0},{"setObjPos",0},{"moveObj",0},{"moveEase",0},{"nudgeObj",0},{"removeObj",0},{"escParent",0},{"splitParent",0},
         {"setObjLayer",0},{"ascendObjLayer",0},{"tagObj",0},{"getVar",0},{"setObjCyl",1},{"setObjAlpha",0},{"setObjColor",0},{"setObjOverlay",0},{"setGlow",0},{"rotateObj",0},{"setObjTexture",0},{"wearTexture",0},{"rotateTexture",0},{"setModelPos",0},{"moveModel",0},{"rotateModel",0},{"setRotation",0},{"setModelScale",0},{"applyAnime",0},{"runAnime",0},{"breakAnime",0},
-        {"setTxtContent",0},{"disableObj",0},{"enableObj",0},{"setExistableScene",1},{"setasButton",0},{"setUi",0},{"bindInput",0},{"setLink",0},{"setVelocity",0},{"setVelocityX",0},{"setVelocityY",0},{"setAnchor",0},{"setCollider",2},{"setColider",2},{"setTrigger",2},{"setObjMaterialAs",0},{"setCenter",0},{"setMassCenter",0},{"setMass",0},{"push",0},{"setSpin",0},{NULL,0}};
+        {"setTxtContent",0},{"disableObj",0},{"enableObj",0},{"setObjRenderable",0},{"setObjRenderableOut",0},{"setExistableScene",1},{"setasButton",0},{"setUi",0},{"bindInput",0},{"setLink",0},{"setVelocity",0},{"setVelocityX",0},{"setVelocityY",0},{"setAnchor",0},{"setCollider",2},{"setColider",2},{"setTrigger",2},{"setObjMaterialAs",0},{"setCenter",0},{"setMassCenter",0},{"setMass",0},{"push",0},{"setSpin",0},{NULL,0}};
     for (int i = 0; T_[i].n; i++) if (!strcmp(T_[i].n, name)) return T_[i].k;
     return -1;
 }
@@ -1359,7 +1359,7 @@ int gfx_call(Node *c, Env *env) {
  *   그리기는 render.c 의 render3d (투영 · 뒷면 감추기 · 깊이 정렬 · 빛) · 2D 는 UI 로만 (born) */
 Cam3 CAM3 = {{0, 2, 6}, {0, 0, 0}, 50, {-0.4, 1, 0.6}, 0.35, 1, 0, 30, 20, 6.5, 1};
 int gfx_oje(void) { return P.oje; }
-int OJE_RMODE = 0; double OJE_RDIST = 100;   /* 그리기 범위 (oje.setRenderMode · setRenderDistance) */
+int OJE_RMODE = 0; double OJE_RDIST = 100; double OJE_EXR = 0; int OJE_AA = 0;   /* 그리기 범위 (oje.setRenderMode · setRenderDistance) · setExRender = 흐리게 시작하는 거리 (0 = 끔) */
 Obj *gfx_obj(const char *id) { return obj_get(id); }
 static void mat13(Node *a, Env *env, double *out) {
     Value v = ev(a, env);
@@ -2028,6 +2028,8 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (k < 0) RT(c->args.v[0], "그리기 모드는 \"all\" · \"range\" · \"watchable\" 입니다 (받은 값: \"%s\")", m);
         free(m); if (k != OJE_RMODE) { OJE_RMODE = k; redraw(); } return S_OK;
     }
+    if (IS("setAntiAliasing")) { int on = evn(c->args.v[0], env) != 0; if (on != OJE_AA) { OJE_AA = on; redraw(); } return S_OK; }
+    if (IS("setExRender")) { double d = numArg(c->args.v[0], env); if (!(d >= 0)) RT(c->args.v[0], "흐리게 그리기 시작 거리는 0 이상입니다 (0 = 끔)"); if (d != OJE_EXR) { OJE_EXR = d; redraw(); } return S_OK; }
     if (IS("setRenderDistance")) { double d = numArg(c->args.v[0], env); if (!(d >= 0)) RT(c->args.v[0], "그리기 거리는 0 이상입니다 (0 = 끝 없음)"); if (d != OJE_RDIST) { OJE_RDIST = d; redraw(); } return S_OK; }
     if (IS("setAmbient")) { double a = numArg(c->args.v[0], env); if (!(a >= 0 && a <= 1)) RT(c->args.v[0], "주변광은 0 ~ 1 입니다"); CAM3.amb = a; redraw(); return S_OK; }
     if (IS("setModelPos")) { Obj *o = modelOf(c, env); double p[3]; mat13(c->args.v[1], env, p); t3Add(o, 0, p, 0); return S_OK; }
@@ -2474,6 +2476,11 @@ static int gfxCallInner(Node *c, Env *env) {
         double r = numArg(c->args.v[0], env);
         if (!(r >= 0)) { char *s = fmt_any(v_num(r)); RT(c->args.v[0], "그리기 반지름은 0 이상이어야 합니다 (받은 값: %s) — 0 = 제한 없음", s); }
         renderLim = r; redraw(); return S_OK;
+    }
+    if (IS("setObjRenderable") || IS("setObjRenderableOut")) {   /* 화면 2배 범위 밖에서도 얼리지 않음 (어디서나 그리기 준비) · Out = 되돌림 */
+        Obj *o = objOf(idArg(c, 0, env), c); int on = IS("setObjRenderable");
+        if (o->rAny != on) { o->rAny = on; o->frz = 0; redraw(); }
+        return S_OK;
     }
     if (IS("disableObj") || IS("enableObj")) {
         Obj *o = objOf(idArg(c, 0, env), c); int off = IS("disableObj");

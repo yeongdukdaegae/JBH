@@ -180,6 +180,8 @@ DisPlayer	tagObj	func	("id", "태그")	tagObj($0);	DisPlayer · 태그 붙이기
 DisPlayer	setObjCyl	func	([x, y], "id", 반지름, 색)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · 원 오브젝트를 만들거나 덮어씀 · 위치는 가운데
 DisPlayer	setObjPlg	func	([x, y], [x, y], [x, y], [x, y], "id", 색)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · 꼭짓점 3 · 4개로 다각형 오브젝트 (3개면 4번째를 빼고 씀)
 DisPlayer	setObjAlpha	func	("id", 0 ~ 255)	setObjAlpha("$0", 128);	DisPlayer · 투명도 — 0 안 보임 · 255 불투명
+DisPlayer	setObjRenderable	func	("id")	setObjRenderable("$0");	DisPlayer · 어디서나 그림 (화면 2배 밖에서도 준비)
+DisPlayer	setObjRenderableOut	func	("id")	setObjRenderableOut("$0");	DisPlayer · setObjRenderable 거둠
 DisPlayer	disableObj	func	("id")	disableObj("$0");	DisPlayer · 비활성화 — 안 그리고 · 안 움직임 (자식도)
 DisPlayer	enableObj	func	("id")	enableObj("$0");	DisPlayer · 다시 활성화
 DisPlayer	setObjColor	func	("id", 색)	setObjColor("$0", "#ffffff");	DisPlayer · 색 바꾸기 · for ms 면 서서히
@@ -215,6 +217,8 @@ obJector	setObjLight	func	("id", 세기, 색)	setObjLight("$0", 1, "#ffffff");	o
 obJector	setPoint	func	("id", [x, y, z])	setPoint("$0", [0, 0, 0]);	obJector · 점 마커
 obJector	setRenderMode	func	("all" | "range" | "watchable")	setRenderMode("$0");	obJector · 그리기 범위 (all · range · watchable)
 obJector	setRenderDistance	func	(거리)	setRenderDistance($0);	obJector · 그리기 거리 (0 = 끝 없음)
+obJector	setExRender	func	(n)	setExRender($0);	obJector · 흐리게 그리기 — 거리 밖은 안개 · 흐린 텍스쳐
+obJector	setAntiAliasing	func	(bit)	setAntiAliasing($0);	obJector · 안티에일리어싱 (3D 모서리)
 obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)
 obJector	waitF	func	(int 프레임)	waitF($0);	obJector · 화면 프레임 n 개만큼 기다림 (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래

@@ -180,6 +180,8 @@ DisPlayer	tagObj	func	("id", "タグ")	tagObj($0);	DisPlayer · タグを付け�
 DisPlayer	setObjCyl	func	([x, y], "id", 半径, 色)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · 円オブジェクトを作成または上書き · 位置は中心
 DisPlayer	setObjPlg	func	([x, y], [x, y], [x, y], [x, y], "id", 색)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · 頂点 3 · 4 個で多角形オブジェクト (3 個なら 4 番目を省く)
 DisPlayer	setObjAlpha	func	("id", 0 ~ 255)	setObjAlpha("$0", 128);	DisPlayer · 不透明度 — 0 見えない · 255 不透明
+DisPlayer	setObjRenderable	func	("id")	setObjRenderable("$0");	DisPlayer · どこでも描画 (2倍範囲の外でも準備)
+DisPlayer	setObjRenderableOut	func	("id")	setObjRenderableOut("$0");	DisPlayer · setObjRenderable を取り消す
 DisPlayer	disableObj	func	("id")	disableObj("$0");	DisPlayer · 無効化 — 描画せず · 動かない (子も)
 DisPlayer	enableObj	func	("id")	enableObj("$0");	DisPlayer · 再び有効化
 DisPlayer	setObjColor	func	("id", 色)	setObjColor("$0", "#ffffff");	DisPlayer · 色を変える · for ms なら徐々に
@@ -215,6 +217,8 @@ obJector	setObjLight	func	("id", 強さ, 色)	setObjLight("$0", 1, "#ffffff");	o
 obJector	setPoint	func	("id", [x, y, z])	setPoint("$0", [0, 0, 0]);	obJector · 点マーカー
 obJector	setRenderMode	func	("all" | "range" | "watchable")	setRenderMode("$0");	obJector · 描画範囲 (all · range · watchable)
 obJector	setRenderDistance	func	(n)	setRenderDistance($0);	obJector · 描画距離 (0 = 無制限)
+obJector	setExRender	func	(n)	setExRender($0);	obJector · ぼかし描画 — 距離の外は霧 · ぼやけたテクスチャ
+obJector	setAntiAliasing	func	(bit)	setAntiAliasing($0);	obJector · アンチエイリアス (3D の角)
 obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · run{ } の中 · このファイル全体をオブジェクトにバインド (そのオブジェクトができると実行)
 obJector	waitF	func	(int フレーム)	waitF($0);	obJector · 画面のフレーム n 個分待つ (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 画面いっぱいのディスプレイを開く · (0, 0) = 左下

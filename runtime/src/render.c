@@ -31,7 +31,7 @@ extern const unsigned char *proj_bytes(const char *path, size_t *len);
 
 /* ---------- 이미지 ---------- */
 struct TLC;
-struct Img { const char *path; unsigned char *px; int w, h; int loaded, failed; SDL_Texture *tex, *sil, *up; const unsigned char *src; size_t srcLen; int owned; struct TLC *tlc; };   /* tlc = 타일맵 레이어 (픽셀은 조각마다 따로 · 아래) */
+struct Img { const char *path; unsigned char *px; int w, h; int loaded, failed; SDL_Texture *tex, *sil, *up; const unsigned char *src; size_t srcLen; int owned; struct TLC *tlc; SDL_Texture *lod[4]; };   /* tlc = 타일맵 레이어 (픽셀은 조각마다 따로 · 아래) */
 static int imgLoad(Img *im) {
     if (im->tlc) return 0;   /* 타일맵 레이어는 한 장의 픽셀이 없음 (tlDraw 가 조각으로 그림) */
     if (im->loaded) return !im->failed;
@@ -361,7 +361,8 @@ static void reallyOpen(void) {
 }
 int rd_is_open(void) { return opened; }
 void rd_set_bg(const char *hex) { snprintf(bgNow, sizeof bgNow, "%s", hex); }
-static void pixSize(int *w, int *h) { if (ren) SDL_GetRendererOutputSize(ren, w, h); else { *w = RT_OPT.winW; *h = RT_OPT.winH; } }
+static int AAOV[2];   /* oje.setAntiAliasing: 2 배 판에 그리는 동안 화면 크기는 원래대로 */
+static void pixSize(int *w, int *h) { if (AAOV[0]) { *w = AAOV[0]; *h = AAOV[1]; return; } if (ren) SDL_GetRendererOutputSize(ren, w, h); else { *w = RT_OPT.winW; *h = RT_OPT.winH; } }
 /* 화면 단위 (0.9.1): 기본 = 화면의 논리 픽셀 (모니터 배율 반영 — 웹의 CSS px 와 같은 크기) · dis.setResol(n) = 짧은 쪽이 n 단위 (그 전에는 늘 720) */
 static int resol;
 void rd_set_resol(int n) { resol = n; }
@@ -435,6 +436,42 @@ static SDL_Texture *imgTexUp(Img *im) {
     if (im->up) { SDL_UpdateTexture(im->up, NULL, p, W * 4); SDL_SetTextureBlendMode(im->up, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(im->up, SDL_ScaleModeLinear); }
     free(p); return im->up;
 }
+/* oje.setExRender: 멀리 있는 면의 흐린 텍스쳐 — 단계 L (1 ~ 4) = 가로세로 1/2^L 로 평균내어 줄인 뒤 쌍선형으로 다시 키운 그림 (뭉개짐)
+ *   작은 그림을 그대로 쓰면 렌더러에 따라 (선형 필터를 안 쓰는 소프트웨어 렌더러 등) 줄무늬가 생기므로 늘 보통 크기 (긴 변 ≤ 512) 로 만듦 */
+static SDL_Texture *imgTexLod(Img *im, int L) {
+    if (L < 1) return imgTexUp(im); if (L > 4) L = 4;
+    if (im->lod[L - 1]) return im->lod[L - 1];
+    if (!imgLoad(im) || !im->px) return imgTexUp(im);
+    int k = 1 << L, w = (im->w + k - 1) / k, h = (im->h + k - 1) / k; if (w < 1) w = 1; if (h < 1) h = 1;
+    float *q = jb_alloc((size_t)w * h * 4 * sizeof(float));   /* 줄인 그림 (색은 알파를 곱해 둠) */
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+        double s4[4] = {0, 0, 0, 0}; int n = 0;
+        for (int yy = y * k; yy < y * k + k && yy < im->h; yy++) for (int xx = x * k; xx < x * k + k && xx < im->w; xx++) {
+            const unsigned char *c = im->px + ((size_t)yy * im->w + xx) * 4; double a = c[3] / 255.0;
+            s4[0] += c[0] * a; s4[1] += c[1] * a; s4[2] += c[2] * a; s4[3] += c[3]; n++;
+        }
+        float *d = q + ((size_t)y * w + x) * 4; for (int c = 0; c < 4; c++) d[c] = (float)(n ? s4[c] / n : 0);
+    }
+    int M = im->w > im->h ? im->w : im->h, W = im->w, H = im->h;
+    if (M > 512) { W = (int)((double)im->w * 512 / M + 0.5); H = (int)((double)im->h * 512 / M + 0.5); if (W < 1) W = 1; if (H < 1) H = 1; }
+    unsigned char *p = jb_alloc((size_t)W * H * 4);
+    for (int y = 0; y < H; y++) {
+        double fy = (y + 0.5) * h / H - 0.5; if (fy < 0) fy = 0; int y0 = (int)fy, y1 = y0 + 1 < h ? y0 + 1 : y0; double ty = fy - y0;
+        for (int x = 0; x < W; x++) {
+            double fx = (x + 0.5) * w / W - 0.5; if (fx < 0) fx = 0; int x0 = (int)fx, x1 = x0 + 1 < w ? x0 + 1 : x0; double tx = fx - x0;
+            const float *A = q + ((size_t)y0 * w + x0) * 4, *B = q + ((size_t)y0 * w + x1) * 4, *C = q + ((size_t)y1 * w + x0) * 4, *D = q + ((size_t)y1 * w + x1) * 4;
+            double v[4]; for (int c = 0; c < 4; c++) v[c] = (A[c] * (1 - tx) + B[c] * tx) * (1 - ty) + (C[c] * (1 - tx) + D[c] * tx) * ty;
+            unsigned char *o = p + ((size_t)y * W + x) * 4; double a = v[3] / 255.0;
+            for (int c = 0; c < 3; c++) { double z = a > 1e-6 ? v[c] / a : 0; o[c] = (unsigned char)(z > 255 ? 255 : z + 0.5); }
+            o[3] = (unsigned char)(v[3] > 255 ? 255 : v[3] + 0.5);
+        }
+    }
+    free(q);
+    SDL_Texture *t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, W, H);
+    if (t) { SDL_UpdateTexture(t, NULL, p, W * 4); SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); }
+    free(p); im->lod[L - 1] = t; return t ? t : imgTexUp(im);
+}
+static void imgLodFree(Img *im) { for (int i = 0; i < 4; i++) if (im->lod[i]) { SDL_DestroyTexture(im->lod[i]); im->lod[i] = NULL; } }
 static SDL_Texture *imgSil(Img *im) {   /* 모양 (불투명한 곳) 만 흰색 — 오버레이 · 빛 번짐 */
     if (im->sil) return im->sil;
     if (!imgLoad(im)) return NULL;
@@ -583,7 +620,7 @@ void rd_obj_gone(Obj *o) {
     RC *rc = o->rc; if (!rc) return;
     tiFree(&rc->ti); tiFree(&rc->tov);
     if (rc->glow.t) SDL_DestroyTexture(rc->glow.t); free(rc->glow.key);
-    Img *R = &rc->rot; if (R->tex) SDL_DestroyTexture(R->tex); if (R->sil) SDL_DestroyTexture(R->sil); if (R->up) SDL_DestroyTexture(R->up); free(R->px);
+    Img *R = &rc->rot; if (R->tex) SDL_DestroyTexture(R->tex); if (R->sil) SDL_DestroyTexture(R->sil); if (R->up) SDL_DestroyTexture(R->up); imgLodFree(R); free(R->px);
     free(rc); o->rc = NULL;
 }
 static void textImgMake(TextImg *T, const char *text, double sz, const char *color, int outline, double s, int mono) {   /* mono: 오버레이 (링크 색 없이 한 색) */
@@ -685,6 +722,20 @@ static void glowDraw(Obj *o, double px, double py, double sw, double sh, double 
     double cx = o->kind == OK_TEXT ? px : o->hasTex ? o->pos[0] : px, cy = o->kind == OK_TEXT ? py : o->hasTex ? o->pos[1] : py;
     for (int k = 0; k < 2; k++) drawTexQuad(rc->glow.t, cx, cy, rc->glow.w, rc->glow.h, 0, (Uint8)fmax(0, fmin(255, al * 255 + 0.5)));
 }
+/* 화면 밖 · 2배 범위 안의 오브젝트: 그리기에 쓸 것만 미리 만들어 둠 (글자 그림 · 텍스쳐 · 돌린 텍스쳐) */
+static void drawPrep(Obj *o, double sc) {
+    if (o->kind == OK_TEXT) {
+        if (!o->text || !*o->text) return;
+        RC *rc = rcOf(o); textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
+        if (o->hasOv && o->ovA > 0) textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1);
+        return;
+    }
+    if (o->hasTex && o->tex.ref && !o->tex.ref->tlc) {
+        Img *im = o->tex.ref;
+        if (o->texRot != 0 && imgLoad(im)) { Img *R = rotImg(o, im); if (R) im = R; }
+        imgTex(im);
+    }
+}
 static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
     if (o->kind == OK_NONE || o->kind == OK_M3D || o->kind == OK_F3D || o->alpha == 0) return;
     double px = o->pos[0], py = o->pos[1], sw = fabs(o->scale[0]), sh = fabs(o->scale[1]);
@@ -694,8 +745,15 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
         double ex = sw / 2, ey = (o->kind == OK_TEXT ? (fabs(o->size) ? fabs(o->size) : sh) * (1 + 1.2 * (lines - 1)) : sh) / 2;
         if (o->kind == OK_TEXT) { ex += fabs(o->size) * 0.4; ey += fabs(o->size) * 0.4; }
         if (o->angle || o->kind == OK_POLY) { double r = hypot(ex, ey); ex = r; ey = r; }
-        if (fabs(px - vx) - ex > vw || fabs(py - vy) - ey > vh) return;
+        if (fabs(px - vx) - ex > vw || fabs(py - vy) - ey > vh) {   /* 화면 밖 */
+            /* (0.9.3c) 화면 가운데 기준 가로 · 세로 2배 범위 안 (또는 dis.setObjRenderable) = 그리지는 않고 준비만 (글자 그림 · 텍스쳐) — 들어올 때 끊기지 않게
+             *          그 밖 = 얼림: 1 초 (60 프레임) 넘게 밖에 있으면 이 오브젝트의 그리기 캐시를 놓고 위치 · 크기 같은 데이터만 남김 (다시 들어오면 새로 만듦) */
+            if (o->rAny || !(fabs(px - vx) - ex > 2 * vw || fabs(py - vy) - ey > 2 * vh)) { o->frz = 0; drawPrep(o, TX_d * (ui ? 1 : TX_z)); }
+            else if (o->rc && ++o->frz >= 60) { rd_obj_gone(o); o->frz = 0; }
+            return;
+        }
     }
+    o->frz = 0;
     double al = o->alpha < 0 ? 1 : o->alpha / 255.0;
     double rot = o->angle ? o->angle * D2R : 0;
     int ov = o->hasOv && o->ovA > 0; double oa = ov ? al * o->ovA / 255.0 : 0;
@@ -740,7 +798,7 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
 static Img *rotImg(Obj *o, Img *im) {
     RC *rc = rcOf(o); Img *R = &rc->rot;
     if (R->px && rc->rk.src == im && rc->rk.x1 == o->tex.x1 && rc->rk.y1 == o->tex.y1 && rc->rk.x2 == o->tex.x2 && rc->rk.y2 == o->tex.y2 && rc->rk.ang == o->texRot) return R;
-    if (R->tex) SDL_DestroyTexture(R->tex); if (R->sil) SDL_DestroyTexture(R->sil); if (R->up) SDL_DestroyTexture(R->up); free(R->px); memset(R, 0, sizeof *R);
+    if (R->tex) SDL_DestroyTexture(R->tex); if (R->sil) SDL_DestroyTexture(R->sil); if (R->up) SDL_DestroyTexture(R->up); imgLodFree(R); free(R->px); memset(R, 0, sizeof *R);
     double sx = fmin(o->tex.x1, o->tex.x2), sy = fmin(o->tex.y1, o->tex.y2), rw = fabs(o->tex.x2 - o->tex.x1), rh = fabs(o->tex.y2 - o->tex.y1);
     int fx = o->tex.x2 < o->tex.x1, fy = o->tex.y2 < o->tex.y1;
     int W = (int)ceil(rw), H = (int)ceil(rh); if (W < 1 || H < 1 || W > 8192 || H > 8192) return NULL;
@@ -857,7 +915,7 @@ Model3 *m3_cube(void) {
     }
     return &M;
 }
-typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay; } Tri3;   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
+typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay, seq; } Tri3;   /* seq = 넣은 차례 (깊이가 같으면 먼저 넣은 것부터 — 안개 덧칠이 제 면 바로 뒤에) */   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
 /* 누르기 (can.obj.id.isMouseTouched · 버튼): 그린 앞면 삼각형 (화면 픽셀) 과 그 면 · 모델 */
 typedef struct { struct Obj *face, *model; float x[3], y[3], depth, ymax; int lay; } Hit3;   /* lay = 그리는 층 (바닥은 그 위의 것보다 먼저 그리므로 누르기도 위의 것이 이김) */
 static Hit3 *H3; static int nH3, capH3;
@@ -874,8 +932,8 @@ struct Obj *rd_pick3d(double ux, double uy, struct Obj **model) {   /* 화면 �
     return best ? best->face : NULL;
 }
 static Tri3 *T3B; static int nT3B, capT3B;
-static Tri3 *triPush(void) { if (nT3B == capT3B) { capT3B = capT3B ? capT3B * 2 : 1024; T3B = jb_realloc(T3B, sizeof(Tri3) * capT3B); } return &T3B[nT3B++]; }
-static int triCmp(const void *a, const void *b) { const Tri3 *A = a, *B = b; if (A->lay != B->lay) return A->lay - B->lay; float x = A->depth, y = B->depth; return x < y ? 1 : x > y ? -1 : 0; }
+static Tri3 *triPush(void) { if (nT3B == capT3B) { capT3B = capT3B ? capT3B * 2 : 1024; T3B = jb_realloc(T3B, sizeof(Tri3) * capT3B); } T3B[nT3B].seq = nT3B; return &T3B[nT3B++]; }
+static int triCmp(const void *a, const void *b) { const Tri3 *A = a, *B = b; if (A->lay != B->lay) return A->lay - B->lay; float x = A->depth, y = B->depth; if (x != y) return x < y ? 1 : -1; return A->seq - B->seq; }
 static float T3_YMAX; static int T3_GROUND;   /* 지금 넣는 삼각형의 ymax · 바닥이면 -1 이 아닌 바닥 번호 */
 static double C3R[3], C3U[3], C3F[3], C3E[3], C3f, C3W, C3H;
 static inline double dot3(const double *a, const double *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -883,13 +941,34 @@ static inline void cross3(const double *a, const double *b, double *o) { o[0] = 
 static inline void norm3(double *a) { double L = sqrt(dot3(a, a)); if (L > 1e-12) { a[0] /= L; a[1] /= L; a[2] /= L; } }
 typedef struct { double c[3]; double u, v; } CV;   /* 카메라 공간 꼭짓점 + UV */
 #define NEAR3 0.05
+/* oje.setExRender (0.9.3c): 눈에서 EXR 넘게 떨어진 곳부터 배경색 안개가 점점 짙어짐 (3 × EXR 에서 가장 짙음 · 80%) · 텍스쳐는 거리에 따라 흐린 단계 (imgTexLod) · 덜 잘게 나눔 */
+static Img *T3_IMG; static double T3_ND;   /* T3_ND = 지금 모델의 가장 가까운 거리 (흐림 단계는 모델마다 하나 · 삼각형마다 바꾸면 이음매가 자글자글함) */            /* 지금 넣는 면의 텍스쳐 그림 (흐린 단계를 고를 때) */
+static int EXF[3];             /* 안개 색 = 배경색 */
+static double exFog(double dist) { double d = OJE_EXR; if (d <= 0 || dist <= d) return 0; double f = (dist - d) / d; return f > 1 ? 1 : f; }   /* d ~ 2d: 점점 흐려짐 · 2d 밖 = 배경색 (안 보임) */
 static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_Texture *t, const double *uvm) {
-    Tri3 *T = triPush(); const CV *s[3] = {a, b, c}; T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3);
+    const CV *s[3] = {a, b, c}; double fg[3] = {0, 0, 0}; int fog = 0;
+    if (OJE_EXR > 0) {
+        for (int i = 0; i < 3; i++) { fg[i] = exFog(sqrt(dot3(s[i]->c, s[i]->c))); if (fg[i] > 0) fog = 1; }
+        if (t && T3_IMG) {   /* 흐린 단계: 모델의 가장 가까운 거리 / EXR 이 2 배가 될 때마다 한 단계 */
+            if (T3_ND > OJE_EXR) { int L = 1 + (int)floor(log2(T3_ND / OJE_EXR)); t = imgTexLod(T3_IMG, L); }
+        }
+    }
+    Tri3 *T = triPush(); T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3);
     for (int i = 0; i < 3; i++) {
         T->v[i].position.x = (float)(C3W / 2 + C3f * s[i]->c[0] / s[i]->c[2]); T->v[i].position.y = (float)(C3H / 2 - C3f * s[i]->c[1] / s[i]->c[2]);
-        T->v[i].color = col;
+        SDL_Color cc = col;
+        if (fog) {   /* 색만 있으면 안개색으로 섞음 · 텍스쳐면 어둡게 한 뒤 안개색 삼각형을 덧칠 (SDL 의 곱하기만으로는 밝은 안개를 못 냄) */
+            double f = fg[i];
+            if (!t) { cc.r = (Uint8)(col.r * (1 - f) + EXF[0] * f + 0.5); cc.g = (Uint8)(col.g * (1 - f) + EXF[1] * f + 0.5); cc.b = (Uint8)(col.b * (1 - f) + EXF[2] * f + 0.5); }
+            else { cc.r = (Uint8)(col.r * (1 - f) + 0.5); cc.g = (Uint8)(col.g * (1 - f) + 0.5); cc.b = (Uint8)(col.b * (1 - f) + 0.5); }
+        }
+        T->v[i].color = cc;
         double u = s[i]->u, v = s[i]->v; if (uvm) { if (uvm[4]) u = 1 - u; if (uvm[5]) v = 1 - v; u = (uvm[0] + u * uvm[2]) / uvm[6]; v = (uvm[1] + v * uvm[3]) / uvm[7]; }
         T->v[i].tex_coord.x = (float)u; T->v[i].tex_coord.y = (float)v;
+    }
+    if (fog && t) {
+        Tri3 base = *T, *O = triPush(); int sq = O->seq; *O = base; O->seq = sq; O->t = NULL;
+        for (int i = 0; i < 3; i++) { O->v[i].color.r = (Uint8)EXF[0]; O->v[i].color.g = (Uint8)EXF[1]; O->v[i].color.b = (Uint8)EXF[2]; O->v[i].color.a = (Uint8)(fg[i] * col.a + 0.5); }
     }
 }
 static CV cvLerp(const CV *a, const CV *b, double k) { CV r; for (int q = 0; q < 3; q++) r.c[q] = a->c[q] + (b->c[q] - a->c[q]) * k; r.u = a->u + (b->u - a->u) * k; r.v = a->v + (b->v - a->v) * k; return r; }
@@ -948,6 +1027,7 @@ static SDL_Texture *faceTex(Obj *fo, double *uvm) {
     Img *im = fo->tex.ref; TexUse T = fo->tex;
     if (fo->texRot != 0 && imgLoad(im)) { Img *R = rotImg(fo, im); if (R) { im = R; T.x1 = 0; T.y1 = 0; T.x2 = R->w; T.y2 = R->h; } }
     SDL_Texture *t = imgTexUp(im); if (!t) return NULL;
+    T3_IMG = im;
     uvm[0] = fmin(T.x1, T.x2); uvm[1] = fmin(T.y1, T.y2); uvm[2] = fabs(T.x2 - T.x1); uvm[3] = fabs(T.y2 - T.y1); uvm[4] = T.x2 < T.x1; uvm[5] = T.y2 < T.y1; uvm[6] = im->w; uvm[7] = im->h;
     return t;
 }
@@ -978,7 +1058,7 @@ static inline double frPlane(int k, const double *v) {
     return k == 0 ? v[0] * C3f + v[2] * hw : k == 1 ? -v[0] * C3f + v[2] * hw : k == 2 ? v[1] * C3f + v[2] * hh : -v[1] * C3f + v[2] * hh;
 }
 static double G3[64]; static int nG3;   /* 이 프레임의 바닥 높이들 */
-static void render3d(DrawList *dl) {
+static void render3dIn(DrawList *dl) {
     if (!gfx_oje()) return;
     int w, h; pixSize(&w, &h); C3W = w; C3H = h;
     memcpy(C3E, CAM3.eye, sizeof C3E);
@@ -988,6 +1068,7 @@ static void render3d(DrawList *dl) {
     if (CAM3.roll != 0) { double r = CAM3.roll * D2R, cr = cos(r), sr = sin(r); for (int q = 0; q < 3; q++) { double R = C3R[q], U = C3U[q]; C3R[q] = R * cr + U * sr; C3U[q] = U * cr - R * sr; } }   /* YunMint rotateCam 의 z */
     C3f = (h / 2.0) / tan(CAM3.fov * D2R / 2);
     nT3B = 0; nH3 = 0; nG3 = 0; T3_BUDGET = 0;
+    hexRGB(bgNow, &EXF[0], &EXF[1], &EXF[2]);
     /* (0.9.3) 광원 오브젝트 (oje.setObjLight) — 점광 · 세기 × 색 × max(0, n·l) / (1 + (d/4)²) · 자기 자신은 비추지 않음 */
     Obj *LO[16]; int nLO = 0;
     for (int i = 0; i < dl->n && nLO < 16; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->lightK > 0 && !o->off) LO[nLO++] = o; }
@@ -995,10 +1076,12 @@ static void render3d(DrawList *dl) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
         Model3 *md = o->m3->model; M3 *m = o->m3;
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z};
-        if (OJE_RMODE) {   /* 그리기 범위: 모델 전체가 밖이면 건너뜀 (둘레 구) */
+        if (OJE_RMODE || OJE_EXR > 0) {   /* 그리기 범위 · setExRender 2배 거리: 모델 전체가 밖이면 건너뜀 (둘레 구) */
             if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
             double R = md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))), d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]};
-            if (OJE_RDIST > 0 && sqrt(dot3(d, d)) - R > OJE_RDIST) continue;
+            T3_ND = sqrt(dot3(d, d)) - R;
+            if (OJE_EXR > 0 && T3_ND > 2 * OJE_EXR) continue;
+            if (OJE_RMODE && OJE_RDIST > 0 && sqrt(dot3(d, d)) - R > OJE_RDIST) continue;
             if (OJE_RMODE == 2) {
                 double cc[3] = {dot3(d, C3R), dot3(d, C3U), dot3(d, C3F)}; int out = cc[2] < NEAR3 - R;
                 for (int k = 0; k < 4 && !out; k++) { double nl = k < 2 ? hypot(C3f, C3W / 2) : hypot(C3f, C3H / 2); if (frPlane(k, cc) < -R * nl) out = 1; }
@@ -1043,6 +1126,7 @@ static void render3d(DrawList *dl) {
                 cross3(e1, e2, nn); norm3(nn);
                 double toE[3] = {C3E[0] - W[ia][0], C3E[1] - W[ia][1], C3E[2] - W[ia][2]};
                 if (dot3(nn, toE) <= 0) continue;   /* 뒷면 */
+                if (OJE_EXR > 0 && triDist2(C3E, W[ia], W[ib], W[ic]) > 4 * OJE_EXR * OJE_EXR) continue;   /* 흐림 거리 2배 밖 = 안 보임 */
                 if (OJE_RMODE) {   /* range: 눈에서 거리 안의 폴리곤만 · watchable: 화면 (시야) 안에 걸친 폴리곤만 (+ 거리) */
                     if (OJE_RDIST > 0 && triDist2(C3E, W[ia], W[ib], W[ic]) > OJE_RDIST * OJE_RDIST) continue;
                     if (OJE_RMODE == 2) {
@@ -1113,6 +1197,30 @@ static void render3d(DrawList *dl) {
         SDL_RenderGeometry(ren, t, VB, n, IB, n);
         i = j;
     }
+}
+static SDL_Texture *AAT; static int AAW, AAH;
+static void render3d(DrawList *dl) {   /* oje.setAntiAliasing(true): 3D 를 가로 · 세로 2 배 판에 그린 뒤 줄여서 (선형 = 2×2 평균) 화면에 — 모서리 계단이 부드러워짐 */
+#ifndef JB_WASM   /* HTML · APK 는 WebGL 이 이미 안티에일리어싱 (antialias: true) */
+    if (OJE_AA && gfx_oje() && SDL_RenderTargetSupported(ren)) {
+        int w, h; pixSize(&w, &h);
+        if (!AAT || AAW != w * 2 || AAH != h * 2) {
+            if (AAT) SDL_DestroyTexture(AAT);
+            AAT = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w * 2, h * 2); AAW = w * 2; AAH = h * 2;
+            if (AAT) { SDL_SetTextureScaleMode(AAT, SDL_ScaleModeLinear); SDL_SetTextureBlendMode(AAT, SDL_BLENDMODE_NONE); }
+        }
+        if (AAT && SDL_SetRenderTarget(ren, AAT) == 0) {
+            int r, g, b; hexRGB(bgNow, &r, &g, &b);
+            SDL_SetRenderDrawColor(ren, (Uint8)r, (Uint8)g, (Uint8)b, 255); SDL_RenderClear(ren);
+            SDL_RenderSetScale(ren, 2, 2); AAOV[0] = w; AAOV[1] = h;
+            render3dIn(dl);
+            AAOV[0] = AAOV[1] = 0; SDL_RenderSetScale(ren, 1, 1);
+            SDL_SetRenderTarget(ren, NULL);
+            SDL_RenderCopy(ren, AAT, NULL, NULL);
+            return;
+        }
+    }
+#endif
+    render3dIn(dl);
 }
 /* jook 몸 테두리 (jook.setBoxVisible) — 상자 = 모서리 12 개 · 공 = 큰 원 3 개 · 트리거는 노랑 · 그 밖은 초록 (render3d 의 카메라 그대로) */
 static int w3s(const double *p, float *x, float *y) {
