@@ -11,7 +11,7 @@ static void onEvent(int ev, const wchar_t *arg, void *ud) {
     if (ev == JDH_EV_PROJECT) { wsprintfW(b, L"[hello] 프로젝트: %s", arg); H->log(b); }
 }
 JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
-    if (h->api < JDH_PLUGIN_API) return 0;
+    if (h->api < 1) return 0;   /* API 1 기능만 씀 */
     H = h;
     h->command(L"인사 넣기 (hello)", L"Ctrl+Shift+H", sayHello, NULL);
     h->complete(L"jawbreaker", L"helloWorld", L"(예제)", L"print(\"hello world\");$0", L"hello 플러그인이 넣은 자동완성");

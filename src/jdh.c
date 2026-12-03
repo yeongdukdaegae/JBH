@@ -2909,7 +2909,7 @@ static int cmdOpen(void) {
 /* ================= jdh plugin — JawBreaker Dev. 플러그인 (C 로 만든 DLL · sdk/jdh_plugin.h) =================
  *   new <이름> = 이름/이름.c · build <폴더> = 폴더/<폴더 이름>.dll (zig · x86_64-windows-gnu · -shared) · install <dll> = %APPDATA%\JDH\plugins 에 복사 · list */
 #include "jbp.h"
-#define JDH_PLUGIN_API_NOW 1   /* = sdk/jdh_plugin.h 의 JDH_PLUGIN_API */
+#define JDH_PLUGIN_API_NOW 2   /* = sdk/jdh_plugin.h 의 JDH_PLUGIN_API */
 static int jbpPutDisk(void *ud, const char *rel, const uint8_t *d, size_t len) {
     char *p = fmtdup("%s/%s", (const char *)ud, rel);
     if (!d) { mkdirs(p); free(p); return 0; }
@@ -2948,7 +2948,7 @@ static int cmdPlugin(int argc, char **argv) {
             "static const JdhHost *H;\n"
             "static void hello(void *ud) { (void)ud; H->replace(L\"print(\\\"%s\\\");\"); }\n"
             "JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {\n"
-            "    if (h->api < JDH_PLUGIN_API) return 0;\n"
+            "    if (h->api < 1) return 0;\n"
             "    H = h;\n"
             "    h->command(L\"%s: 인사 넣기\", L\"Ctrl+Alt+H\", hello, NULL);\n"
             "    h->log(L\"[%s] 불러왔습니다\");\n"

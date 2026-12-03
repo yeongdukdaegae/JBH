@@ -10,6 +10,8 @@
 · 外掛程式安全模式: `jdh safe` (主控台選單 — 編號 = 開 / 關 · a 全部關閉 · d 編號 刪除 · r 全部重設 · e 以安全模式開啟 Dev.) · `jdh safe open` · Dev. `--safe` = 不載入外掛程式開啟, 工具列顯示紅色 「安全模式」 · 「重要設定」 視窗中每個外掛程式 「刪除」 · 「全部重設」 (移到資源回收筒)
 · 外掛程式套件 `.jbp` (zip · 最上層 plugin.json = id · name · version · author · description · api · dll · icon + DLL + 資料夾): `jdh plugin pack <資料夾>` (不含 .c · .h 原始碼) · `jdh plugin install x.jbp` (資訊 + 長警告 → y/n · `--yes`) = 解壓到 `plugins\<id>\` (相同 id 換成新版) · `jdh plugin new` 也會產生 plugin.json · Dev. 「重要設定」 · 「套用外掛程式」 · `jdh safe` 也顯示資料夾外掛程式
 · 在 Dev. 中安裝 .jbp: 「重要設定」 的 「安裝外掛程式 (.jbp)」 · 把 .jbp 拖到視窗上 → 名稱 · 版本 · 作者 · 說明 + 長警告 (編輯器模組 · 無隔離 · 衝突時用 jdh safe) → 「了解風險並安裝」 · 不替換目前已載入的外掛程式
+· 外掛程式 API 2 (模組): theme (在「顯示」分頁加入主題 · 以 ptheme 記住 · 外掛關閉或安全模式時回到原主題) · view (依檔案類型取代程式碼畫面) · hide (隱藏工具列 · 工具視窗列 · 專案 · 分頁 · 行號 · 記錄 · 狀態列) · button (工具列按鈕) · menuHide (隱藏 ☰ 項目) · key · paint 掛鉤 · 更多顏色 (panel2 · 語法色) · 範例模組 sdk\plugins\forest (「숲」主題)
+· 「重要設定」新增「儲存並重新啟動」按鈕 — 外掛程式的開關與安裝需重新啟動才會生效，因此儲存檔案並重新開啟 Dev. (同時離開安全模式)
 修正
 · HTML · APK 遊戲: 旋轉視角時 3D 面的紋理可能糊掉 — 繪製著色器改為高精度 (highp) (手機 · 部分 Mac GPU)
 

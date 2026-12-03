@@ -35,6 +35,9 @@ copy /y sdk\jdh_plugin.h dist\sdk\jdh_plugin.h >nul || exit /b 1
 if not exist dist\sdk\plugins\hello mkdir dist\sdk\plugins\hello
 copy /y sdk\plugins\hello\hello.c dist\sdk\plugins\hello\hello.c >nul || exit /b 1
 copy /y sdk\plugins\hello\plugin.json dist\sdk\plugins\hello\plugin.json >nul || exit /b 1
+if not exist dist\sdk\plugins\forest mkdir dist\sdk\plugins\forest
+copy /y sdk\plugins\forest\forest.c dist\sdk\plugins\forest\forest.c >nul || exit /b 1
+copy /y sdk\plugins\forest\plugin.json dist\sdk\plugins\forest\plugin.json >nul || exit /b 1
 if not exist dist\sdk\bridge mkdir dist\sdk\bridge
 copy /y sdk\bridge\* dist\sdk\bridge\ >nul || exit /b 1
 if not exist dist\sdk\libs mkdir dist\sdk\libs

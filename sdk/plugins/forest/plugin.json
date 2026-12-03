@@ -1,0 +1,9 @@
+{
+    "id": "forest",
+    "name": "숲 테마",
+    "version": "1.0",
+    "author": "JawBreaker",
+    "description": "테마 모드 예제 (API 2) — 설정 창 「표시」 탭에 「숲」 테마를 넣습니다",
+    "api": 2,
+    "dll": "forest.dll"
+}

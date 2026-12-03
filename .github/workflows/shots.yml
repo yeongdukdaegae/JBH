@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]          # 작업 브랜치에서 화면 코드를 고쳐 올리면 자동으로
-    paths: ['src/jbdev.c', '.github/workflows/shots.yml']
+    paths: ['src/jbdev.c', 'sdk/jdh_plugin.h', 'sdk/plugins/**', '.github/workflows/shots.yml']
 jobs:
   shots:
     runs-on: windows-latest
@@ -42,11 +42,16 @@ jobs:
           $bw.Flush(); [IO.File]::WriteAllBytes("$PWD\P\beep.wav", $ms.ToArray())
           $env:JDH_LANG = 'ko'; $env:JDH_NO_UPDATE = '1'
           $pd = "$env:APPDATA\JDH\plugins"; New-Item -ItemType Directory -Force $pd | Out-Null; foreach ($f in 'blocks.dll', 'theme-neon.dll') { Set-Content "$pd\$f" 'x' }   # 켜지 않은 가짜 플러그인 (목록 · 안전 모드 지우기 단추 그림용 · 불러오지 않음)
+          # 테마 모드 예제 (API 2): forest.dll 을 빌드해 plugins\forest\ 에 두고 켬 → 설정 창에 「숲」 · ptheme 그림
+          New-Item -ItemType Directory -Force "$pd\forest" | Out-Null
+          & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -shared -I sdk -o "$pd\forest\forest.dll" sdk\plugins\forest\forest.c; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item sdk\plugins\forest\plugin.json "$pd\forest\plugin.json"
+          [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`n")
           $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--shots', "$PWD\P", "$PWD\shot" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error '2분 안에 끝나지 않았습니다'; exit 1 }
           if (Test-Path shot.log) { Get-Content shot.log -Encoding utf8 }
           Add-Type -AssemblyName System.Drawing
-          foreach ($n in @('shot-welcome', 'shot', 'shot-ac', 'shot-img', 'shot-aud', 'shot-set', 'shot-set-func', 'shot-set-patch', 'shot-imp', 'shot-jbp', 'shot-imp-safe', 'shot-safe', 'shot-apk', 'shot-newfile', 'shot-port', 'shot-plapply', 'shot-dark', 'shot-light', 'shot-set-light', 'shot-tree', 'shot-open-ko', 'shot-open-en', 'shot-open-ja', 'shot-open-zh-CN', 'shot-open-zh-TW')) {
+          foreach ($n in @('shot-welcome', 'shot', 'shot-ac', 'shot-img', 'shot-aud', 'shot-set', 'shot-set-func', 'shot-set-patch', 'shot-imp', 'shot-jbp', 'shot-imp-safe', 'shot-safe', 'shot-apk', 'shot-newfile', 'shot-port', 'shot-plapply', 'shot-ptheme', 'shot-set-ptheme', 'shot-dark', 'shot-light', 'shot-set-light', 'shot-tree', 'shot-open-ko', 'shot-open-en', 'shot-open-ja', 'shot-open-zh-CN', 'shot-open-zh-TW')) {
             if (-not (Test-Path "$n.bmp")) { Write-Host "없음: $n"; continue }
             $img = [System.Drawing.Image]::FromFile("$PWD\$n.bmp"); $img.Save("$PWD\$n.png", [System.Drawing.Imaging.ImageFormat]::Png); $img.Dispose()
             $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$n.png")); Write-Host "SHOT $n $($s.Length)"

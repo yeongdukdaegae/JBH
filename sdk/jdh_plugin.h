@@ -1,4 +1,4 @@
-/* jdh_plugin.h — JawBreaker Dev. 플러그인 (0.9.2 · C 로 만든 DLL · Windows)
+/* jdh_plugin.h — JawBreaker Dev. 플러그인 (0.9.2 · C 로 만든 DLL · Windows · API 2 = 0.9.3a)
  *
  *   플러그인 = %APPDATA%\JDH\plugins\<이름>.dll — Dev. 의 설정 창 「중요 설정」 에서 켜면 다음에 열 때부터 불러옵니다.
  *   격리가 없습니다: 플러그인은 Dev. 와 같은 프로세스 · 같은 권한으로 돕니다 (창 핸들을 받아 에디터 자체를 고칠 수도 있음).
@@ -12,6 +12,10 @@
  *     JDH_PLUGIN int  jdh_plugin_init(const JdhHost *h);   반드시 · 0 을 돌려주면 불러오지 않음 (h 는 Dev. 가 끝날 때까지 유효)
  *     JDH_PLUGIN void jdh_plugin_stop(void);               있으면 · Dev. 가 닫힐 때
  *
+ *   플러그인 = 에디터 모드: API 2 (0.9.3a) 부터 테마 · 코드 화면 교체 · 칸 숨기기 · 도구 막대 단추 · ☰ 메뉴 숨기기 · 키 · 그리기 훅으로
+ *   에디터 모양을 통째로 바꿀 수 있습니다. 서로 부딪쳐 Dev. 가 망가지면 콘솔에서 jdh safe (안전 모드) 로 끄거나 지웁니다.
+ *   API 2 의 칸은 JdhHost 끝에 붙었으므로 h->api >= 2 일 때만 씁니다 (API 1 Dev. 에서는 없음).
+ *
  *   글자는 모두 UTF-16 (wchar_t) · Dev. 가 돌려준 문자열 중 text() 의 것만 h->free 로 풉니다 · 나머지는 Dev. 의 것 (다음 부름까지 유효).
  *   모든 함수는 Dev. 의 UI 스레드에서만 부릅니다 (명령 · 사건 · 창 메시지 안에서).
  */
@@ -22,7 +26,7 @@
 extern "C" {
 #endif
 
-#define JDH_PLUGIN_API 1
+#define JDH_PLUGIN_API 2
 #define JDH_PLUGIN __declspec(dllexport)
 
 /* 사건 (on 으로 받음) — arg 는 그 파일 · 프로젝트 경로 (없으면 L"") */
@@ -31,13 +35,39 @@ enum { JDH_EV_PROJECT = 1,   /* 프로젝트를 엶 (arg = 폴더) */
        JDH_EV_SAVE,          /* 파일을 저장함 (arg = 경로) */
        JDH_EV_RUN,           /* ▶ 실행을 시작함 (arg = 프로젝트) */
        JDH_EV_RUNEND,        /* 실행이 끝남 (arg = 종료 코드 글자) */
-       JDH_EV_THEME,         /* 테마를 바꿈 (arg = L"0" 기본 · L"1" 다크 · L"2" 라이트) */
-       JDH_EV_CLOSE };       /* Dev. 를 닫음 */
-/* 색 (color 로 받음 · COLORREF) */
-enum { JDH_C_BG, JDH_C_PANEL, JDH_C_TEXT, JDH_C_DIM, JDH_C_ACCENT, JDH_C_LINE };
+       JDH_EV_THEME,         /* 테마를 바꿈 (arg = L"0" 기본 · L"1" 다크 · L"2" 라이트 · L"3" 부터 = theme() 로 넣은 테마) */
+       JDH_EV_CLOSE,         /* Dev. 를 닫음 */
+       JDH_EV_TAB };         /* (API 2) 보이는 탭이 바뀜 (arg = 경로 · 탭 없음 = L"") — view() 의 창은 이때 h->text() 로 다시 읽음 */
+/* 색 (color 로 받음 · COLORREF) — PANEL2 부터 API 2 */
+enum { JDH_C_BG, JDH_C_PANEL, JDH_C_TEXT, JDH_C_DIM, JDH_C_ACCENT, JDH_C_LINE,
+       JDH_C_PANEL2, JDH_C_DEEP, JDH_C_ACCENT2,
+       JDH_C_KEYWORD, JDH_C_TYPE, JDH_C_STRING, JDH_C_NUMBER, JDH_C_COMMENT, JDH_C_CODE, JDH_C_ERROR };
+
+/* (API 2) 테마 — theme() 로 넣으면 설정 창 「표시」 탭의 테마 단추 줄에 나옴 · 고른 것은 dev-settings.txt 의 ptheme= (이름) 에 기억
+   (그 플러그인이 꺼졌거나 안전 모드면 원래 테마로) · 색 = COLORREF (RGB(r, g, b)) · JDH_NOCOLOR = 바탕 테마 (light 면 라이트 · 아니면 기본) 의 색 */
+#define JDH_NOCOLOR 0xFFFFFFFFUL
+typedef struct JdhTheme {
+    const wchar_t *name;     /* 단추 이름 (짧게) */
+    int light;               /* 1 = 밝은 테마 (창 제목 줄 · 스크롤 막대 · 파일 대화 상자가 밝게) */
+    unsigned long ui[9];     /* 화면: 0 편집기 바탕 · 1 도구 창 · 막대 · 2 칸 · 강조 · 3 나눔 줄 · 4 글자 · 5 흐린 글자 · 6 강조 글자 · 7 테두리 · 주 단추 · 8 고른 줄 */
+    unsigned long syn[10];   /* 글자: 0 형식 (민트) · 1 오류 (빨강) · 2 키워드 (분홍) · 3 문자열 (노랑) · 4 숫자 (보라) · 5 파랑 · 6 주황 · 7 로그 시각 · 8 주석 · 9 보통 코드 글자 */
+} JdhTheme;
+/* (API 2) 숨길 수 있는 칸 (hide) */
+enum { JDH_PANE_TOOLBAR = 1,  /* 맨 위 도구 막대 (☰ · 프로젝트 · ▶ ✓ ■ ⚙ — 숨기면 단축키 · 플러그인 명령으로만) */
+       JDH_PANE_STRIP,        /* 왼쪽 도구 창 줄 */
+       JDH_PANE_PROJECT,      /* 프로젝트 도구 창 (+ 플러그인 도구 창) */
+       JDH_PANE_TABS,         /* 탭 줄 */
+       JDH_PANE_GUTTER,       /* 줄 번호 */
+       JDH_PANE_LOG,          /* 아래 디버그 로그 */
+       JDH_PANE_STATUS };     /* 맨 아래 상태 줄 */
+/* (API 2) ☰ 메뉴의 Dev. 항목 (menuHide) */
+enum { JDH_M_NEWFILE = 1, JDH_M_NEWPROJECT, JDH_M_OPEN, JDH_M_SAVE, JDH_M_CLOSEPROJECT, JDH_M_CHECK, JDH_M_HTML, JDH_M_EXE, JDH_M_APK,
+       JDH_M_RUNASK, JDH_M_PORT, JDH_M_SETTINGS, JDH_M_EXPLORE };
 
 typedef void (*JdhCmdFn)(void *ud);
 typedef void (*JdhEvFn)(int ev, const wchar_t *arg, void *ud);
+typedef int  (*JdhKeyFn)(UINT msg, WPARAM wp, LPARAM lp, HWND to, void *ud);   /* (API 2) 1 = 먹음 (Dev. 는 그 키를 처리하지 않음) */
+typedef void (*JdhPaintFn)(HDC dc, const RECT *client, void *ud);              /* (API 2) 주 창 바탕 (도구 막대 · 도구 창 줄 · 머리) 을 Dev. 가 그린 뒤 */
 
 typedef struct JdhHost {
     int api;                       /* JDH_PLUGIN_API */
@@ -68,6 +98,17 @@ typedef struct JdhHost {
     void (*on)(JdhEvFn fn, void *ud);
     void (*free)(void *p);
     unsigned long (*color)(int which);         /* JDH_C_* — 지금 테마의 색 */
+    /* ---- API 2 (0.9.3a) · h->api >= 2 일 때만 ---- */
+    int (*theme)(const JdhTheme *t);           /* 테마를 넣음 → 번호 (3 부터 · 0 = 실패 · 최대 16) · init 안에서 부르면 Dev. 가 바로 그 테마로 열 수 있음 */
+    HWND (*view)(const wchar_t *exts);         /* 코드 화면 교체: exts = L".jb;.jbl" 같은 확장자 목록 · 그 파일 탭이 보이면 코드 칸 (+ 줄 번호) 대신 돌려준 창이 같은 자리에
+                                                  · 글은 그대로 코드 칸에 있음 (숨겨짐) → h->text() 로 읽고 h->setText() 로 바꾸면 저장 표시 · 되돌리기 · Ctrl+S 가 평소처럼 됨 · JDH_EV_TAB 에서 다시 읽음 */
+    void (*viewOn)(HWND view, int on);         /* view() 창을 켜고 끔 (0 = 평소 코드 칸으로 · 「코드로 보기」 단추 등) */
+    void (*hide)(int pane, int hidden);        /* JDH_PANE_* 를 숨김 (1) · 다시 보임 (0) */
+    int (*button)(const wchar_t *icon, const wchar_t *tip, JdhCmdFn fn, void *ud);   /* 도구 막대 「셸 열기」 왼쪽에 단추 (icon = 글자 하나 · 그림 문자 · tip = 마우스를 올리면 상태 줄에) · 번호 (0 = 실패 · 최대 8) */
+    void (*menuHide)(int item, int hidden);    /* ☰ 메뉴의 Dev. 항목 JDH_M_* 를 숨김 (단축키는 그대로) */
+    void (*key)(JdhKeyFn fn, void *ud);        /* 키 훅: WM_KEYDOWN · WM_SYSKEYDOWN · WM_CHAR 를 Dev. 보다 먼저 (to = 받을 창) */
+    void (*paint)(JdhPaintFn fn, void *ud);    /* 그리기 훅 (주 창) */
+    void (*relayout)(void);                    /* 배치를 다시 (플러그인이 창을 옮긴 뒤 · hide 는 스스로 함) */
 } JdhHost;
 
 #ifdef __cplusplus

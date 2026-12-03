@@ -10,6 +10,8 @@
 · 插件安全模式: `jdh safe` (控制台菜单 — 编号 = 开 / 关 · a 全部关闭 · d 编号 删除 · r 全部重置 · e 以安全模式打开 Dev.) · `jdh safe open` · Dev. `--safe` = 不加载插件打开, 工具栏显示红色 「安全模式」 · 「重要设置」 窗口中每个插件 「删除」 · 「全部重置」 (移到回收站)
 · 插件包 `.jbp` (zip · 顶层 plugin.json = id · name · version · author · description · api · dll · icon + DLL + 文件夹): `jdh plugin pack <文件夹>` (不含 .c · .h 源码) · `jdh plugin install x.jbp` (信息 + 长警告 → y/n · `--yes`) = 解压到 `plugins\<id>\` (相同 id 替换为新版) · `jdh plugin new` 也会生成 plugin.json · Dev. 「重要设置」 · 「应用插件」 · `jdh safe` 也显示文件夹插件
 · 在 Dev. 中安装 .jbp: 「重要设置」 的 「安装插件 (.jbp)」 · 把 .jbp 拖到窗口上 → 名称 · 版本 · 作者 · 说明 + 长警告 (编辑器模组 · 无隔离 · 冲突时用 jdh safe) → 「了解风险并安装」 · 不替换当前已加载的插件
+· 插件 API 2 (模组): theme (在「显示」选项卡添加主题 · 以 ptheme 记住 · 插件关闭或安全模式时回到原主题) · view (按文件类型替换代码视图) · hide (隐藏工具栏 · 工具窗口栏 · 项目 · 选项卡 · 行号 · 日志 · 状态栏) · button (工具栏按钮) · menuHide (隐藏 ☰ 项目) · key · paint 钩子 · 更多颜色 (panel2 · 语法色) · 示例模组 sdk\plugins\forest (「숲」主题)
+· 「重要设置」中新增「保存并重启」按钮 — 插件的开关与安装需重启才生效，因此保存文件并重新打开 Dev. (同时退出安全模式)
 修正
 · HTML · APK 游戏: 旋转视角时 3D 面的纹理可能糊掉 — 绘制着色器改为高精度 (highp) (手机 · 部分 Mac GPU)
 
