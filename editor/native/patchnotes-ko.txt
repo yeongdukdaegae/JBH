@@ -23,6 +23,7 @@
 · 플러그인 위계 (부모 - 자식): plugin.json 의 parent — 자식은 부모가 불러와졌을 때만 · 자식을 켜면 부모도 켜짐 · 부모를 끄면 자식도 꺼짐 · 「중요 설정」 · jdh safe 에 들여 써서 보여 줌
 · 플러그인 API II: runEnv (▶ 실행에 JDH_RUN_ 환경 변수) · run · stop · running · plugin (다른 플러그인의 모듈)
 · 실행기: 일시 정지 (가상 시계) · 입력 기록 · 재생 · 창 끼우기 (JDH_RUN_* · Emulator 용) · project.jbs 에 id 줄 (Emulator 가 씀 · 실행에는 영향 없음)
+· 엔진 버전 1.9.1 (라이브러리 선언 requires.engine 의 세 번째 자리도 비교)
 수정
 · HTML · APK 게임: 3D 면의 텍스쳐가 화면을 돌릴 때 뭉개질 수 있던 것 — 그림 셰이더를 높은 정밀도 (highp) 로 (휴대폰 · 일부 Mac GPU)
 

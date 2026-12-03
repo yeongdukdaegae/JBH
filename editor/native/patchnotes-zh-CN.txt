@@ -23,6 +23,7 @@
 · 插件层级 (父 - 子): plugin.json 的 parent — 子插件仅在父插件已载入时载入 · 启用子插件会启用父插件 · 停用父插件会停用子插件 · 在「重要设置」 · jdh safe 中缩进显示
 · 插件 API II: runEnv (为 ▶ 运行设置 JDH_RUN_ 环境变量) · run · stop · running · plugin (其他插件的模块)
 · 运行器: 暂停 (虚拟时钟) · 输入录制 · 重放 · 窗口嵌入 (JDH_RUN_* · 供 Emulator) · project.jbs 中的 id 行 (Emulator 使用 · 不影响运行)
+· 引擎版本 1.9.1 (库声明中 requires.engine 的第三位也会比较)
 修正
 · HTML · APK 游戏: 旋转视角时 3D 面的纹理可能糊掉 — 绘制着色器改为高精度 (highp) (手机 · 部分 Mac GPU)
 

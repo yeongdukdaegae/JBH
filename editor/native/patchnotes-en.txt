@@ -23,6 +23,7 @@ Added
 · Plugin hierarchy (parent - child): parent in plugin.json — a child loads only when its parent is loaded · enabling a child enables its parent · disabling a parent disables its children · shown indented in Important settings · jdh safe
 · Plugin API II: runEnv (JDH_RUN_ environment variables for ▶ Run) · run · stop · running · plugin (another plugin's module)
 · Runner: pause (virtual clock) · input recording · replay · window embedding (JDH_RUN_* · for Emulator) · an id line in project.jbs (used by Emulator · no effect on running)
+· Engine version 1.9.1 (the third digit of requires.engine in library declarations is compared too)
 Fixed
 · HTML · APK games: 3D face textures could smear while turning the view — the drawing shader now uses high precision (highp) (phones · some Mac GPUs)
 

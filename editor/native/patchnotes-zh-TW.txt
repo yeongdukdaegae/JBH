@@ -23,6 +23,7 @@
 · 外掛層級 (父 - 子): plugin.json 的 parent — 子外掛僅在父外掛已載入時載入 · 啟用子外掛會啟用父外掛 · 停用父外掛會停用子外掛 · 在「重要設定」 · jdh safe 中縮排顯示
 · 外掛 API II: runEnv (為 ▶ 執行設定 JDH_RUN_ 環境變數) · run · stop · running · plugin (其他外掛的模組)
 · 執行器: 暫停 (虛擬時鐘) · 輸入錄製 · 重播 · 視窗嵌入 (JDH_RUN_* · 供 Emulator) · project.jbs 中的 id 行 (Emulator 使用 · 不影響執行)
+· 引擎版本 1.9.1 (函式庫宣告中 requires.engine 的第三位也會比較)
 修正
 · HTML · APK 遊戲: 旋轉視角時 3D 面的紋理可能糊掉 — 繪製著色器改為高精度 (highp) (手機 · 部分 Mac GPU)
 

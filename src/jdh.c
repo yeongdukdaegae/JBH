@@ -6,7 +6,8 @@
  */
 #include "../win/version.h"   /* JDH_VERSION ("0.8.7a" 꼴 · 끝 글자 = 같은 번호의 고친 판) · 설치 프로그램 · exe 버전 정보도 여기서 */
 #define JDH_ENGINE_MAJOR 1
-#define JDH_ENGINE_MINOR 8   /* 이 JDH 와 짝인 엔진 버전 (에디터의 JB_VER) */
+#define JDH_ENGINE_MINOR 9   /* 이 JDH 와 짝인 엔진 버전 (에디터의 JB_VER = 주.부.수) */
+#define JDH_ENGINE_PATCH 1
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -287,18 +288,18 @@ static void libCheck(Lib *L) {
       if (enj && !en) lerr(L, "requires.engine 은 \">=1.2\" 꼴의 문자열이어야 합니다");
       if (en) {
           /* 에디터와 같은 규칙: 앞뒤 빈칸 · ">=" · 빈칸 · 주.부[.수] 만 */
-          int ma = -1, mi = -1, okf = 0; const char *q = en; while (*q == ' ' || *q == '\t') q++;
+          int ma = -1, mi = -1, pa = 0, okf = 0; const char *q = en; while (*q == ' ' || *q == '\t') q++;
           if (!strncmp(q, ">=", 2)) {
               q += 2; while (*q == ' ' || *q == '\t') q++;
               if (isdigit((unsigned char)*q)) { ma = (int)strtol(q, (char **)&q, 10);
                   if (*q == '.' && isdigit((unsigned char)q[1])) { mi = (int)strtol(q + 1, (char **)&q, 10);
-                      if (*q == '.' && isdigit((unsigned char)q[1])) { q++; while (isdigit((unsigned char)*q)) q++; }
+                      if (*q == '.' && isdigit((unsigned char)q[1])) pa = (int)strtol(q + 1, (char **)&q, 10);
                       while (*q == ' ' || *q == '\t') q++;
                       okf = !*q; } }
           }
           if (okf) { L->reqMa = ma; L->reqMi = mi; }
           if (!okf) lerr(L, "requires.engine 은 \">=1.2\" 꼴로 씁니다 (받은 값: %s)", en);
-          else if (ma > JDH_ENGINE_MAJOR || (ma == JDH_ENGINE_MAJOR && mi > JDH_ENGINE_MINOR)) lerr(L, "requires.engine 이 이 JDH 의 엔진(%d.%d)보다 높습니다: %s", JDH_ENGINE_MAJOR, JDH_ENGINE_MINOR, en);
+          else if (ma > JDH_ENGINE_MAJOR || (ma == JDH_ENGINE_MAJOR && (mi > JDH_ENGINE_MINOR || (mi == JDH_ENGINE_MINOR && pa > JDH_ENGINE_PATCH)))) lerr(L, "requires.engine 이 이 JDH 의 엔진(%d.%d.%d)보다 높습니다: %s", JDH_ENGINE_MAJOR, JDH_ENGINE_MINOR, JDH_ENGINE_PATCH, en);
       } }
     /* 필요한 내장 라이브러리 */
     JV *rq = jget(jget(j, "requires"), "libs");

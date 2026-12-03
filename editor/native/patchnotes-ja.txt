@@ -23,6 +23,7 @@
 · プラグインの階層 (親 - 子): plugin.json の parent — 子は親が読み込まれたときだけ · 子を有効にすると親も有効 · 親を無効にすると子も無効 · 「重要な設定」 · jdh safe でインデントして表示
 · プラグイン API II: runEnv (▶ 実行に JDH_RUN_ 環境変数) · run · stop · running · plugin (他のプラグインのモジュール)
 · 実行器: 一時停止 (仮想時計) · 入力の記録 · 再生 · ウィンドウの埋め込み (JDH_RUN_* · Emulator 用) · project.jbs に id 行 (Emulator が使う · 実行には影響なし)
+· エンジンのバージョン 1.9.1 (ライブラリ宣言の requires.engine の 3 桁目も比較)
 修正
 · HTML · APK ゲーム: 画面を回すと 3D 面のテクスチャがつぶれることがあった問題 — 描画シェーダーを高精度 (highp) に (スマホ · 一部の Mac GPU)
 
