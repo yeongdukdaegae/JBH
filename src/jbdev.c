@@ -268,7 +268,7 @@ static const wchar_t *TR[S_N][5] = {
     {L"표시", L"Display", L"表示", L"显示", L"顯示"},
     {L"기능", L"Features", L"機能", L"功能", L"功能"},
     {L"안전 모드", L"Safe mode", L"セーフモード", L"安全模式", L"安全模式"},
-    {L"안전 모드입니다 — 플러그인을 불러오지 않았습니다. 설정 → 기능 에서 플러그인을 끄거나 지우거나 전부 초기화할 수 있습니다.", L"Safe mode — plugins were not loaded. In Settings → Features you can turn plugins off, delete them or reset them all.", L"セーフモードです — プラグインを読み込んでいません。設定 → 機能 でプラグインをオフ · 削除 · すべて初期化できます。", L"安全模式 — 未加载插件。可在 设置 → 功能 中关闭、删除插件或全部重置。", L"安全模式 — 未載入外掛程式。可在 設定 → 功能 中關閉、刪除外掛程式或全部重設。"},
+    {L"안전 모드입니다 — 플러그인을 불러오지 않았습니다. 설정 → 기능 → 「중요 설정」 에서 플러그인을 끄거나 지우거나 전부 초기화할 수 있습니다.", L"Safe mode — plugins were not loaded. In Settings → Features → 「Important」 you can turn plugins off, delete them or reset them all.", L"セーフモードです — プラグインを読み込んでいません。設定 → 機能 → 「重要な設定」 でプラグインをオフ · 削除 · すべて初期化できます。", L"安全模式 — 未加载插件。可在 设置 → 功能 → 「重要设置」 中关闭、删除插件或全部重置。", L"安全模式 — 未載入外掛程式。可在 設定 → 功能 → 「重要設定」 中關閉、刪除外掛程式或全部重設。"},
     {L"지우기", L"Delete", L"削除", L"删除", L"刪除"},
     {L"전부 초기화", L"Reset all", L"すべて初期化", L"全部重置", L"全部重設"},
     {L"설치한 플러그인을 모두 지우고 켜진 목록도 비웁니다 (휴지통으로). 진행하겠습니까?", L"Delete all installed plugins and clear the enabled list (to the Recycle Bin)?", L"インストールしたプラグインをすべて削除し、有効リストも空にします (ごみ箱へ)。続行しますか?", L"将删除所有已安装的插件并清空启用列表 (移到回收站)。是否继续?", L"將刪除所有已安裝的外掛程式並清空啟用清單 (移到資源回收筒)。是否繼續?"},
@@ -330,7 +330,7 @@ typedef struct { wchar_t title[64], icon[8]; HWND h; } PlPanel;   /* 플러그�
 static PlPanel PLP[8]; static int NPLP;
 typedef struct { wchar_t name[64], path[MAX_PATH]; int on; HMODULE mod; void (*stop)(void); } Plug;   /* %APPDATA%\JDH\plugins\*.dll */
 static Plug PLG[32]; static int NPLG, NPLOAD;
-static int SAFE; static int plTrash(const wchar_t *path); static void plListPath(wchar_t *o);
+static int SAFE; static int plTrash(const wchar_t *path); static void plListPath(wchar_t *o); static void cmdImportant(HWND owner);
 static void plScan(void); static void plSaveList(void); static int cmdRepair(void); static void plDir(wchar_t *o); static void cmdPlApply(HWND owner);
 static void recentAdd(const wchar_t *dir); static void btnTexts(void); static void showWelcome(int on); static void layout(void);
 
@@ -2278,6 +2278,7 @@ static int setCmd(HWND d, int id, int code) {
     if (id == ID_D_FIRST + 30) { wchar_t dir[MAX_PATH]; plDir(dir); if (dir[0]) { wchar_t up[MAX_PATH]; wcscpy(up, dir); wchar_t *sl = wcsrchr(up, L'\\'); if (sl) { *sl = 0; CreateDirectoryW(up, NULL); } CreateDirectoryW(dir, NULL); ShellExecuteW(NULL, L"explore", dir, NULL, NULL, SW_SHOWNORMAL); } return 0; }
     if (id == ID_D_FIRST + 31) { if (cmdRepair()) { sRestart = 1; return 1; } return 0; }
     if (id == ID_D_FIRST + 32) { cmdPlApply(d); return 0; }
+    if (id == ID_D_FIRST + 37) { cmdImportant(d); return sRestart; }
     if (SAFE && id >= ID_D_FIRST + 50 && id < ID_D_FIRST + 58) {   /* 안전 모드: 플러그인 하나 지우기 (휴지통) */
         int k = id - ID_D_FIRST - 50; if (k >= NPLG) return 0;
         wchar_t m[512]; _snwprintf(m, 512, T(S_PL_DEL_ASK), PLG[k].name); m[511] = 0;
@@ -2294,6 +2295,46 @@ static int setCmd(HWND d, int id, int code) {
     if (id >= ID_D_FIRST + 33 && id <= ID_D_FIRST + 35) { setTab(d, id - ID_D_FIRST - 33); return 0; }
     if (id == IDOK) ramTyped(1);
     return id == IDOK;
+}
+/* 중요 설정 (설정 → 기능 → 「중요 설정」 단추): 플러그인 켜기 · 끄기 · 적용 · 폴더 · 복구 설치 · 안전 모드면 지우기 · 전부 초기화 */
+static int impReopen;
+static int impCmd(HWND d, int id, int code) {
+    if (id == IDOK) return 1;
+    sReopen = 0; int r = setCmd(d, id, code);
+    if (r && sReopen) { impReopen = 1; sReopen = 0; return 1; }   /* 지우기 · 초기화 뒤: 목록을 다시 그림 */
+    return r && sRestart;
+}
+static HWND buildImportant(DlgCtx *c) {
+    int W = SC(520), M = SC(20), LW = SC(110), y = SC(20), fw = W - 2 * M - LW;
+    HWND d = dlgNew(T(S_IMPORTANT), W, SC(400), c);
+    plScan();
+    dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PL), 0);
+    if (!NPLG) { dlgLabel(d, M + LW, y + SC(2), fw, SC(40), T(S_PL_NONE), 1); y += SC(44); }
+    for (int i = 0; i < NPLG && i < 8; i++) { int dw = SAFE ? SC(84) : 0;   /* 안전 모드: 불러오지 않았으니 지울 수 있음 */
+        sPl[i] = dlgButton(d, ID_D_FIRST + 20 + i, M + LW, y, fw - dw, SC(28), PLG[i].name, PLG[i].on ? BS_J_CHKON : BS_J_CHKOFF);
+        if (SAFE) dlgButton(d, ID_D_FIRST + 50 + i, M + LW + fw - dw + SC(6), y, dw - SC(6), SC(28), T(S_PL_DEL), BS_J_PLAIN);
+        y += SC(32); }
+    y += SC(8);
+    dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PLAPPLY), 0);
+    dlgButton(d, ID_D_FIRST + 32, M + LW, y, SC(150), SC(30), T(S_PLAPPLY_GO), BS_J_PLAIN); y += SC(38);
+    dlgButton(d, ID_D_FIRST + 30, M + LW, y, SC(150), SC(30), T(S_PL_DIR), BS_J_PLAIN);
+    dlgButton(d, ID_D_FIRST + 31, M + LW + SC(158), y, SC(150), SC(30), T(S_REPAIR), BS_J_PLAIN); y += SC(30) + SC(8);
+    if (SAFE) { dlgButton(d, ID_D_FIRST + 36, M + LW, y, SC(150), SC(30), T(S_PL_RESET), BS_J_PLAIN); y += SC(30) + SC(8); }
+    y += SC(16);
+    dlgButton(d, IDOK, W - M - SC(88), y, SC(88), SC(30), T(S_CLOSE), BS_J_PRIMARY); y += SC(30) + SC(16);
+    dlgFit(d, y); return d;
+}
+static void cmdImportant(HWND owner) {   /* 설정 창 위에 띄움 */
+    do {
+        impReopen = 0; DlgCtx c = {0, 0, impCmd}; HWND d = buildImportant(&c);
+        EnableWindow(owner, FALSE); ShowWindow(d, SW_SHOW);
+        MSG m;
+        while (!c.done && GetMessageW(&m, NULL, 0, 0)) {
+            if (m.message == WM_KEYDOWN && m.wParam == VK_ESCAPE) break;
+            if (!IsDialogMessageW(d, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
+        }
+        EnableWindow(owner, TRUE); DestroyWindow(d); SetForegroundWindow(owner);
+    } while (impReopen && !sRestart);
 }
 static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · 칸은 오른쪽 · 단추는 오른쪽 아래 */
     int W = SC(520), M = SC(20), LW = SC(110), y = SC(20), fw = W - 2 * M - LW;
@@ -2330,22 +2371,8 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     y += SC(36);
     { wchar_t h[64]; _snwprintf(h, 64, L"128 MB ~ 8192 MB"); h[63] = 0; dlgLabel(d, M + LW, y, fw, SC(18), h, 1); y += SC(22); }
     dlgLabel(d, M + LW, y, fw, SC(66), T(S_RAM_HINT), 1); y += SC(80);
-    {   /* 중요 설정 — 플러그인 (켜기 · 끄기 · 폴더) · 복구 설치 */
-        dlgLabel(d, M, y, W - 2 * M, SC(20), T(S_IMPORTANT), 0); y += SC(28);
-        plScan();
-        dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PL), 0);
-        if (!NPLG) { dlgLabel(d, M + LW, y + SC(2), fw, SC(40), T(S_PL_NONE), 1); y += SC(44); }
-        for (int i = 0; i < NPLG && i < 8; i++) { int dw = SAFE ? SC(84) : 0;   /* 안전 모드: 불러오지 않았으니 지울 수 있음 */
-            sPl[i] = dlgButton(d, ID_D_FIRST + 20 + i, M + LW, y, fw - dw, SC(28), PLG[i].name, PLG[i].on ? BS_J_CHKON : BS_J_CHKOFF);
-            if (SAFE) dlgButton(d, ID_D_FIRST + 50 + i, M + LW + fw - dw + SC(6), y, dw - SC(6), SC(28), T(S_PL_DEL), BS_J_PLAIN);
-            y += SC(32); }
-        dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PLAPPLY), 0);
-        dlgButton(d, ID_D_FIRST + 32, M + LW, y, SC(150), SC(30), T(S_PLAPPLY_GO), BS_J_PLAIN); y += SC(38);
-        dlgButton(d, ID_D_FIRST + 30, M + LW, y, SC(150), SC(30), T(S_PL_DIR), BS_J_PLAIN);
-        dlgButton(d, ID_D_FIRST + 31, M + LW + SC(158), y, SC(150), SC(30), T(S_REPAIR), BS_J_PLAIN); y += SC(30) + SC(8);
-        if (SAFE) { dlgButton(d, ID_D_FIRST + 36, M + LW, y, SC(150), SC(30), T(S_PL_RESET), BS_J_PLAIN); y += SC(30) + SC(8); }
-        y += SC(12);
-    }
+    dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_IMPORTANT), 0);   /* 중요 설정 = 따로 창 (단추로 들어감) */
+    dlgButton(d, ID_D_FIRST + 37, M + LW, y, SC(150), SC(30), T(S_PLAPPLY_GO), BS_J_PLAIN); y += SC(30) + SC(20);
     tabMark(d, 1); if (y > yEnd) yEnd = y; y = y0;   /* ── 패치 노트 ── */
     {   /* 패치 노트 (0.8.9 부터) — NATDIR\\patchnotes-<언어>.txt (원본 = 이 파일 · 버전마다 맨 위에 덧붙임) · 읽기 전용 · 스크롤 */
         int ph = yEnd - SC(20) - y0; if (ph < SC(300)) ph = SC(300);
@@ -3191,7 +3218,7 @@ static void selftestNext(void) {
           wchar_t from[MAX_PATH + 2]; ZeroMemory(from, sizeof from); wcscpy(from, d1);
           SHFILEOPSTRUCTW op; ZeroMemory(&op, sizeof op); op.wFunc = FO_DELETE; op.pFrom = from; op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI; SHFileOperationW(&op);
           treeReload(); }
-        { DlgCtx c1 = {0, 0, setCmd}; sTab = 0; shotDialog(buildSettings(&c1), L"set"); sTab = 1; shotDialog(buildSettings(&c1), L"set-func"); sTab = 2; shotDialog(buildSettings(&c1), L"set-patch"); sTab = 0; SAFE = 1; sTab = 1; shotDialog(buildSettings(&c1), L"set-safe"); setTitle(); InvalidateRect(hMain, NULL, FALSE); stPump(300); { wchar_t sp[MAX_PATH + 16]; _snwprintf(sp, MAX_PATH + 16, L"%ls-safe.bmp", SELFOUT); sp[MAX_PATH + 15] = 0; saveShot(sp); } SAFE = 0; sTab = 0; setTitle(); InvalidateRect(hMain, NULL, FALSE); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); DlgCtx c4 = {0, 0, pbDlgCmd}; shotDialog(buildPort(&c4), L"port"); pbDlg = NULL; DlgCtx c5 = {0, 0, paCmd}; shotDialog(buildPlApply(&c5), L"plapply"); }
+        { DlgCtx c1 = {0, 0, setCmd}; sTab = 0; shotDialog(buildSettings(&c1), L"set"); sTab = 1; shotDialog(buildSettings(&c1), L"set-func"); sTab = 2; shotDialog(buildSettings(&c1), L"set-patch"); sTab = 0; { DlgCtx ci = {0, 0, impCmd}; shotDialog(buildImportant(&ci), L"imp"); } SAFE = 1; { DlgCtx ci = {0, 0, impCmd}; shotDialog(buildImportant(&ci), L"imp-safe"); } setTitle(); InvalidateRect(hMain, NULL, FALSE); stPump(300); { wchar_t sp[MAX_PATH + 16]; _snwprintf(sp, MAX_PATH + 16, L"%ls-safe.bmp", SELFOUT); sp[MAX_PATH + 15] = 0; saveShot(sp); } SAFE = 0; sTab = 0; setTitle(); InvalidateRect(hMain, NULL, FALSE); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); DlgCtx c4 = {0, 0, pbDlgCmd}; shotDialog(buildPort(&c4), L"port"); pbDlg = NULL; DlgCtx c5 = {0, 0, paCmd}; shotDialog(buildPlApply(&c5), L"plapply"); }
         if (SHOTSONLY) shotPickFolder();
         { HMENU m = menuNew(); menuAdd(m, 1, L"x", L"x", NULL, 0); DestroyMenu(m); }
         logLine(L"[selftest] theme=%d ram=%d lang=%ls", CFG.mono, CFG.ram, LANGCODE[LANG]);
