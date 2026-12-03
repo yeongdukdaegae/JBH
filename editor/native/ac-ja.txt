@@ -62,6 +62,7 @@ jawbreaker	log	builtin	(値)	log($0);	jawbreaker · デバッグログに出力
 jawbreaker	print	builtin	(値)	print($0);	jawbreaker · デバッグログに出力
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · ms ミリ秒待つ
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · 実行中の処理をすべて終了
+jawbreaker	terminateThis	builtin	()	terminateThis();$0	jawbreaker · この run{ } だけを終了
 jawbreaker	sendto	builtin	(string パス)	sendto("$0");	jawbreaker · その .jb ファイルへ移る — 現在の run は終了 (戻りません)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 一番内側の loop を抜ける (loop の外なら if を抜ける)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 一番内側の loop の先頭 (条件判定) へ

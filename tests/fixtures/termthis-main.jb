@@ -1,0 +1,21 @@
+Use jawbreaker call jaw;
+// jaw.terminateThis() — 이 run{ } 하나만 끝냄 (함수 · 값 함수 안에서 불러도) · 다른 run 은 계속 · 종료 코드 0
+var int call n = 0;
+func stopIf(int k){ if [k >= 3]{ jaw.terminateThis(); } }
+func int val(int k){ if [k >= 2]{ terminateThis(); } return(k); }
+run{
+    loop{ n = n + 1; print("a " n); stopIf(n); jaw.wait(10); }
+    print("a never");
+}
+run{
+    jaw.wait(200);
+    print("b n=%n%");
+    var int call v = val(1);
+    print("b v=%v%");
+    v = val(5);
+    print("b never");
+}
+run{
+    jaw.wait(400);
+    print("c alive");
+}

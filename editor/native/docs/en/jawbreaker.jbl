@@ -42,6 +42,7 @@
 //   keyPush("key")        act as if the key is held down (1 until keyRlse)
 //   keyRlse("key")        release a key pressed with keyPush · keyClick (a real key is 0 once you let go)
 //   terminate()           end everything that is running (every run block too)
+//   terminateThis()       end only this run{ } block (also from inside a function · other runs · the screen keep going)
 //   sendto("path")        move on to a .jb file in the project — this run ends here (it doesn't come back)
 //                         · the next line doesn't run · other run{ } blocks of the same file go on · the display · objects · sound stay
 //                         · files may keep sending to each other (menu → game → menu …, no limit)
