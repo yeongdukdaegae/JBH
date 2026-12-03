@@ -18,6 +18,7 @@
 · jdh run … --shot 文件 --shot-at ms --size WxH --hide --mute (预览 · <名称>-preview.exe) · 运行器 --hide · --shot 支持 .bmp
 · Emulator: 用工具栏「打开终端」左侧的 ▣ 按钮打开 · 选项卡中有「매크로 생성」(创建宏) 按钮 (功能下一版)
 · Emulator: ▶ 运行的画面显示在「初始运行示例」标签页中 (无单独窗口) · 运行中的「暂停」按钮 · Alt+Space 切换暂停 (游戏时间 · 声音 · 代码停止)
+· Emulator: 「倍速」按钮 — 播放速度 0.25× ~ 8× (游戏时钟 · 移动 · 物理 · wait · 定时器按该速度 · 声音不变 · 运行中也可更改 · 重放到节点也更快)
 · Emulator: 「保存节点」 · 「载入节点」 (最多 9 个) — 保存到该节点为止的输入 · 随机种子 · 开始时的项目文件 · 载入后重放相同输入并停在该节点，可继续尝试 · 运行中的保存 (Store · overWriteFile …) 只写入该节点的文件夹
 · Emulator: 「创建宏」窗口 — 每个项目 5 个宏 (文件夹外 %APPDATA%\JDH\emulator\<id> · 按 project.jbs 的 id 识别) · 点击运行 / 停止 · 录制示例运行中输入的开始 ~ 结束区间 · 用 JB 或 Python 行代码编写 (仅 key · keyDown · keyUp · click · move · wheel · text · wait · repeat / for · 只能输入)
 · 插件层级 (父 - 子): plugin.json 的 parent — 子插件仅在父插件已载入时载入 · 启用子插件会启用父插件 · 停用父插件会停用子插件 · 在「重要设置」 · jdh safe 中缩进显示

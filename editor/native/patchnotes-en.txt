@@ -18,6 +18,7 @@ Added
 · jdh run … --shot file --shot-at ms --size WxH --hide --mute (preview · <name>-preview.exe) · runner --hide · .bmp for --shot
 · Emulator: opened by the ▣ toolbar button left of 「Open Shell」 · 「매크로 생성」 (create macro) button in the tab (function comes later)
 · Emulator: ▶ Run now shows the game inside the 「Startup preview」 tab (no separate window) · a Pause button while running · Alt+Space toggles pause (game time · sound · code stop)
+· Emulator: Speed button — playback speed 0.25× ~ 8× (game clock · movement · physics · wait · timers follow it · sound unchanged · can change while running · replaying to a point goes faster too)
 · Emulator: Save point · Load point (up to 9) — stores the inputs up to that point · the random seed · the project files at start · loading replays the same inputs, stops at that point and lets you continue · saves during the run (Store · overWriteFile …) go only to that point's folder
 · Emulator: Create macro window — 5 macros per project (outside the folder in %APPDATA%\JDH\emulator\<id> · recognised by the id in project.jbs) · click to run / stop · record a start ~ end range of what you did in the preview run · written as JB or Python line code (key · keyDown · keyUp · click · move · wheel · text · wait · repeat / for only · nothing but input)
 · Plugin hierarchy (parent - child): parent in plugin.json — a child loads only when its parent is loaded · enabling a child enables its parent · disabling a parent disables its children · shown indented in Important settings · jdh safe

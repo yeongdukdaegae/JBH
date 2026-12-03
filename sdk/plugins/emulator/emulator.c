@@ -4,6 +4,7 @@
  *      DisPlayer 나 obJector 가 필요 (화면을 여는 프로젝트만 · dis.setDisplay(); 등) · 저장할 때마다 다시 찍음 · 「다시 찍기」
  *   ② ▶ 실행 (🐞 도) = 게임 창이 이 탭 안에 끼워져 돎 (runEnv → 실행기의 JDH_RUN_EMBED · runtime/src/emu.c)
  *      「일시 정지」 · Alt+Space = 게임 시계째 멈춤 / 계속 (문장 · 물리 · 움직임 · 소리)
+ *      「배속」 = 재생 배속 0.25× ~ 8× (게임 시계의 빠르기 · 움직임 · 물리 · wait · 타이머 · 소리는 그대로 · 지점까지 재생도 이 빠르기로)
  *   ③ 「지점 저장」 = 이 실행의 처음부터 지금까지의 입력 + 처음 파일 상태 + 난수 씨 (게임 시각까지) · 9개까지
  *      「지점 불러오기」 = 처음 파일 상태에서 같은 입력을 같은 시각에 다시 넣어 그 지점까지 간 뒤 멈춤 (실제 시간만큼 걸림 · 그동안 입력은 막힘)
  *      그 뒤의 저장 (Store · genJson · overWriteFile) 은 그 지점의 폴더에만 (points\N\work) · 진짜 데이터는 그대로
@@ -21,8 +22,8 @@
 #include <ctype.h>
 
 #define WM_EMU_DONE (WM_APP + 71)
-enum { ID_EMU_AGAIN = 7101, ID_EMU_MACRO, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EMU_PAUSE, ID_PT_FIRST = 7200, ID_PT_DEL = 7220, ID_PT_DELALL = 7240 };
-#define NBTN 5
+enum { ID_EMU_AGAIN = 7101, ID_EMU_MACRO, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EMU_PAUSE, ID_EMU_SPEED, ID_SPD_FIRST = 7150, ID_PT_FIRST = 7200, ID_PT_DEL = 7220, ID_PT_DELALL = 7240 };
+#define NBTN 6
 #define MAXPT 9
 static const JdhHost *H;
 static HWND VIEW, SCREEN, BT[NBTN];
@@ -34,10 +35,11 @@ static volatile LONG BUSY, AGAIN;   /* 찍는 중 · 끝나면 한 번 더 */
 static wchar_t BMP[MAX_PATH];
 static HFONT FONT, FONTB;
 static wchar_t ROOT[MAX_PATH];      /* %APPDATA%\JDH\emulator\<id> */
+static int SPEED = 100;            /* 재생 배속 × 100 (사용자: 「재생 배속 조절」) — 다음 실행에도 그대로 */
 static int RUNNING, LOADPT;         /* 실행 중 · 다음 실행 = 지점 N 불러오기 */
 
 /* ---- 제어 파일 (runtime/src/emu.c 의 EmuCtl 과 같은 배치) ---- */
-typedef struct { int magic; volatile int pause, paused, macroSeq, macroStop, macroRun; volatile double vt; volatile int replaying, pid, frames, pad; char macro[8192]; } EmuCtl;
+typedef struct { int magic; volatile int pause, paused, macroSeq, macroStop, macroRun; volatile double vt; volatile int replaying, pid, frames, speed; char macro[8192]; } EmuCtl;   /* speed = 배속 × 100 */
 static EmuCtl *CT; static wchar_t CTLF[MAX_PATH];
 static void ctlMap(void) {
     if (CT) return;
@@ -182,6 +184,19 @@ static void togglePause(void) {
     if (!live()) { H->status(L"실행 중이 아닙니다 (▶ 로 실행하면 이 탭 안에서 돕니다)"); return; }
     CT->pause = !CT->pause; H->status(CT->pause ? L"⏸ 일시 정지 (Alt+Space 로 계속)" : L"▶ 계속");
 }
+static const int SPDS[] = { 25, 50, 100, 150, 200, 400, 800 };
+static void spdLabel(void) { wchar_t t[32]; if (SPEED % 100 == 0) _snwprintf(t, 32, L"배속 %d×", SPEED / 100); else _snwprintf(t, 32, L"배속 %g×", SPEED / 100.0); if (BT[5]) SetWindowTextW(BT[5], t); }
+static void setSpeed(int k) {
+    SPEED = k; if (CT) CT->speed = k; spdLabel();
+    wchar_t t[64]; _snwprintf(t, 64, L"재생 배속 %g× — 게임 시계 · 움직임 · 물리 · 기다림이 이 빠르기로 (소리는 그대로)", k / 100.0); H->status(t);
+}
+static void speedMenu(void) {   /* 「배속」 단추 → 고르기 */
+    HMENU m = CreatePopupMenu();
+    for (int i = 0; i < (int)(sizeof SPDS / sizeof *SPDS); i++) { wchar_t t[32]; _snwprintf(t, 32, L"%g×%ls", SPDS[i] / 100.0, SPDS[i] == 100 ? L"  (보통)" : L""); AppendMenuW(m, MF_STRING | (SPDS[i] == SPEED ? MF_CHECKED : 0), ID_SPD_FIRST + i, t); }
+    RECT r; GetWindowRect(BT[5], &r);
+    int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, r.left, r.bottom, 0, VIEW, NULL); DestroyMenu(m);
+    if (c >= ID_SPD_FIRST && c < ID_SPD_FIRST + (int)(sizeof SPDS / sizeof *SPDS)) setSpeed(SPDS[c - ID_SPD_FIRST]);
+}
 static void ptPath(wchar_t *o, int k, const wchar_t *rest) { rp(o, L"points\\%d%ls%ls", k, rest[0] ? L"\\" : L"", rest); }
 static int ptInfo(int k, double *at, wchar_t *when, int wn) {   /* 0 = 없음 */
     wchar_t p[MAX_PATH]; ptPath(p, k, L"at.txt"); char *s = readA(p, NULL); if (!s) return 0;
@@ -239,7 +254,7 @@ static void onRun(void) {
     H->tabOpen(VIEW, 1);
     wchar_t v[64], p[MAX_PATH], q[MAX_PATH];
     _snwprintf(v, 64, L"%llu", (unsigned long long)(UINT_PTR)SCREEN); H->runEnv(L"JDH_RUN_EMBED", v);
-    if (CT) { CT->pause = 0; CT->replaying = 0; CT->frames = 0; CT->magic = 0; }
+    if (CT) { CT->pause = 0; CT->replaying = 0; CT->frames = 0; CT->magic = 0; CT->speed = SPEED; }
     H->runEnv(L"JDH_RUN_CTRL", CTLF);
     rp(p, L"session"); mkdirs(p);
     rp(p, L"session\\rec.txt"); H->runEnv(L"JDH_RUN_REC", p);
@@ -461,10 +476,10 @@ static void macWindow(void) {
 }
 
 /* ---- 탭 창 ---- */
-static const wchar_t *BTXT[NBTN] = { L"다시 찍기", L"지점 저장", L"지점 불러오기", L"매크로 생성", L"일시 정지" };
-static const int BID[NBTN] = { ID_EMU_AGAIN, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EMU_MACRO, ID_EMU_PAUSE };
+static const wchar_t *BTXT[NBTN] = { L"다시 찍기", L"지점 저장", L"지점 불러오기", L"매크로 생성", L"일시 정지", L"배속 1×" };
+static const int BID[NBTN] = { ID_EMU_AGAIN, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EMU_MACRO, ID_EMU_PAUSE, ID_EMU_SPEED };
 static void layoutBtns(int w) {   /* 오른쪽부터: 다시 찍기 · 지점 불러오기 · 지점 저장 · 매크로 생성 · 일시 정지 (사용자: 매크로 생성 옆에 지점 저장 · 지점 불러오기) */
-    static const int ord[NBTN] = { 0, 2, 1, 3, 4 }; int x = w - 12;
+    static const int ord[NBTN] = { 0, 2, 1, 3, 4, 5 }; int x = w - 12;   /* 배속 = 일시 정지 왼쪽 */
     for (int i = 0; i < NBTN; i++) { int k = ord[i], bw = k == 2 ? 108 : 92; x -= bw; if (BT[k]) MoveWindow(BT[k], x, 10, bw, 30, TRUE); x -= 6; }
     if (SCREEN) { RECT r; GetClientRect(VIEW, &r); MoveWindow(SCREEN, 12, 52, r.right - 24 > 10 ? r.right - 24 : 10, r.bottom - 64 > 10 ? r.bottom - 64 : 10, TRUE); }
 }
@@ -473,7 +488,7 @@ static void paint(HWND h, HDC dc) {
     HBRUSH bg = CreateSolidBrush(H->color(JDH_C_BG)); FillRect(dc, &r, bg); DeleteObject(bg);
     SetBkMode(dc, TRANSPARENT);
     HGDIOBJ of = SelectObject(dc, FONTB); SetTextColor(dc, H->color(JDH_C_TEXT));
-    int bx = r.right - 12 - (92 * 4 + 108 + 6 * 5) - 8;
+    int bx = r.right - 12 - (92 * 5 + 108 + 6 * 6) - 8;
     RECT tr = {12, 12, bx, 40}; DrawTextW(dc, L"초기 실행 예시", -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     SelectObject(dc, FONT); SetTextColor(dc, RUNNING ? H->color(JDH_C_ACCENT) : H->color(JDH_C_DIM));
     RECT wr = {130, 12, bx, 40}; DrawTextW(dc, WHEN, -1, &wr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -500,6 +515,7 @@ static void tick(void) {   /* 0.2초마다: 실행 상태 → 글 · 단추 */
     wchar_t w[96];
     if (CT->replaying) _snwprintf(w, 96, L"지점까지 재생 중… 게임 %.1f초", CT->vt / 1000);
     else _snwprintf(w, 96, L"%ls · 게임 %.1f초%ls", CT->paused ? L"⏸ 일시 정지" : L"▶ 실행 중", CT->vt / 1000, CT->macroRun ? L" · 매크로" : L"");
+    if (SPEED != 100) { size_t n = wcslen(w); _snwprintf(w + n, 96 - n, L" · %g×", SPEED / 100.0); }
     w[95] = 0; if (wcscmp(w, WHEN)) { wcscpy(WHEN, w); RECT r = {130, 0, 2000, 50}; InvalidateRect(VIEW, &r, FALSE); }
     SetWindowTextW(BT[4], CT->pause ? L"계속" : L"일시 정지");
 }
@@ -518,6 +534,7 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_EMU_SAVEPT: if (projRoot()) savePoint(); return 0;
         case ID_EMU_LOADPT: pointMenu(); return 0;
         case ID_EMU_PAUSE: togglePause(); tick(); return 0;
+        case ID_EMU_SPEED: speedMenu(); tick(); return 0;
         }
         break;
     case WM_EMU_DONE: {
@@ -563,6 +580,7 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     SetWindowLongPtrW(VIEW, GWL_STYLE, GetWindowLongPtrW(VIEW, GWL_STYLE) | WS_CLIPCHILDREN);
     SCREEN = CreateWindowExW(0, L"STATIC", NULL, WS_CHILD | SS_BLACKRECT | WS_CLIPCHILDREN, 12, 52, 100, 100, VIEW, NULL, NULL, NULL);   /* 게임 창이 끼워질 자리 (▶ 실행 중) */
     for (int i = 0; i < NBTN; i++) { BT[i] = CreateWindowExW(0, L"BUTTON", BTXT[i], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 10, 92, 30, VIEW, (HMENU)(INT_PTR)BID[i], NULL, NULL); SendMessageW(BT[i], WM_SETFONT, (WPARAM)FONT, TRUE); }
+    spdLabel();
     { RECT r; GetClientRect(VIEW, &r); layoutBtns(r.right); }   /* 창은 이미 크기가 정해져 있음 (WM_SIZE 가 다시 오지 않을 수 있음) */
     SetTimer(VIEW, 1, 200, NULL);
     h->command(L"초기 실행 예시 (Emulator)", L"Ctrl+Shift+E", openTab, NULL);

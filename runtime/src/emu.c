@@ -1,7 +1,7 @@
 /* Emulator 연결 (0.9.3a · JawBreaker Dev. 의 공식 플러그인 Emulator 가 씀 · 네이티브만)
  *   환경 변수 (Dev. 가 ▶ 실행 때 플러그인의 runEnv 로 넘김 · 없으면 아무것도 안 함):
  *     JDH_RUN_EMBED  = 부모 창 HWND (10진수) — 게임 창을 그 창 안에 끼움 (Windows) · 부모 크기를 따라감
- *     JDH_RUN_CTRL   = 제어 파일 (8 KB · 메모리에 펼쳐 공유) — 일시 정지 · 매크로 실행 / 중지 · 게임 시각
+ *     JDH_RUN_CTRL   = 제어 파일 (8 KB · 메모리에 펼쳐 공유) — 일시 정지 · 재생 배속 · 매크로 실행 / 중지 · 게임 시각
  *     JDH_RUN_REC    = 입력 기록 파일 (덧붙여 씀) — 한 줄 = "ms d|u 키" (ms = 첫 프레임부터의 게임 시각)
  *     JDH_RUN_PLAY   = 재생할 입력 (같은 형식) · JDH_RUN_PLAYTO = 그 시각에 재생을 끝내고 일시 정지 (지점 불러오기)
  *                      재생하는 동안은 실제 입력을 받지 않음 · 재생한 입력은 다시 기록하지 않음 (기록 파일에 이미 있음)
@@ -39,7 +39,7 @@ typedef struct {   /* 제어 파일 (Emulator 의 emulator.c 와 같은 배치) 
     volatile int replaying; /* 실행기: 지점까지 재생 중 */
     volatile int pid;
     volatile int frames;
-    int pad;
+    volatile int speed;     /* 재생 배속 × 100 (0 = 100 · 10 ~ 1600) — 플러그인이 씀 */
     char macro[8192];       /* "ms d|u 키" 줄 (ms = 실행 순간부터) */
 } EmuCtl;
 static EmuCtl *CT; static int lastSeq, lastStop;
@@ -113,6 +113,7 @@ void emu_init(void) {
     if (PARENT && !IsWindow(PARENT)) PARENT = NULL;
 #endif
     if (CT) CT->replaying = REPLAY;
+    if (CT && CT->speed) rt_speed(CT->speed / 100.0);
     if (CT && CT->pause) rt_pause(1);
 }
 int emu_embedded(void) {
@@ -171,6 +172,7 @@ void emu_poll(void) {
     if (T0 < 0) T0 = perf_now();
     if (CT) {
         if (CT->pause != RT_PAUSE) rt_pause(CT->pause);
+        { int sp = CT->speed > 0 ? CT->speed : 100; if (sp != (int)(rt_speed_now() * 100 + 0.5)) rt_speed(sp / 100.0); }   /* 재생 배속 */
         CT->paused = RT_PAUSE; CT->vt = vt(); CT->frames++;
         if (CT->macroStop != lastStop) { lastStop = CT->macroStop; emu_macro_stop(); }
         if (CT->macroSeq != lastSeq) {

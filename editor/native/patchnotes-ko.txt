@@ -18,6 +18,7 @@
 · jdh run … --shot 그림 --shot-at ms --size WxH --hide --mute (미리보기 · <이름>-preview.exe) · 실행기 --hide · --shot 의 .bmp
 · Emulator: 도구 막대 「셸 열기」 왼쪽 ▣ 단추로 엶 · 탭에 「매크로 생성」 단추 (기능은 다음 판)
 · Emulator: ▶ 실행 화면이 「초기 실행 예시」 탭 안에 뜸 (따로 창 없이) · 실행 중 「일시 정지」 단추 · Alt+Space 로 일시 정지 / 다시 (게임 시간 · 소리 · 코드가 멈춤)
+· Emulator: 「배속」 단추 — 재생 배속 0.25× ~ 8× (게임 시계 · 움직임 · 물리 · wait · 타이머가 그 빠르기로 · 소리는 그대로 · 실행 중에도 바꿈 · 지점까지 재생도 빨리)
 · Emulator: 「지점 저장」 · 「지점 불러오기」 (9 개까지) — 그 지점까지의 입력 · 무작위 씨앗 · 시작 때 프로젝트 파일을 저장 · 불러오면 같은 입력을 다시 돌려 그 지점에서 멈추고 이어서 해 볼 수 있음 · 실행 중 저장 (Store · overWriteFile …) 은 그 지점의 폴더에만 씀
 · Emulator: 「매크로 생성」 창 — 매크로 5 개 (프로젝트마다 · 폴더 밖 %APPDATA%\JDH\emulator\<id> · project.jbs 의 id 로 알아봄) · 눌러서 실행 / 중지 · 예시 실행에서 한 입력의 시작 ~ 끝 지점을 녹화 · JB 나 파이썬 줄코드로 작성 (key · keyDown · keyUp · click · move · wheel · text · wait · repeat / for 만 · 입력 말고는 쓸 수 없음)
 · 플러그인 위계 (부모 - 자식): plugin.json 의 parent — 자식은 부모가 불러와졌을 때만 · 자식을 켜면 부모도 켜짐 · 부모를 끄면 자식도 꺼짐 · 「중요 설정」 · jdh safe 에 들여 써서 보여 줌

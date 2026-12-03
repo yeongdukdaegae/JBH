@@ -99,6 +99,8 @@ extern Env *PUB;
 double perf_now(void);                     /* ms — 게임 시계 (일시 정지 동안은 멈춤 · rt_pause) */
 extern volatile int RT_PAUSE;              /* 일시 정지 (Emulator · Alt+Space) — 문장 · 물리 · 움직임 · 기다림 · 소리가 멈추고 화면 · 입력만 돎 */
 void rt_pause(int on);
+void rt_speed(double k);                  /* 게임 시계 배속 (Emulator) */
+double rt_speed_now(void);
 void au_pause(int on);
 /* Emulator (emu.c · 네이티브만): JDH_RUN_* 환경 변수 — 창 끼우기 · 제어 파일 · 입력 기록 / 재생 · 데이터 폴더 · 난수 씨 */
 void emu_init(void);

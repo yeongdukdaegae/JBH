@@ -29,16 +29,36 @@ RtOpt RT_OPT = {1280, 720, 0, 0, 0, 0, NULL, 0, NULL, 0};
 __thread Ctl C;
 double RT_T0;
 static double monoMs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000.0 + t.tv_nsec / 1e6 - RT_T0; }
-/* 일시 정지 (Emulator · 0.9.3a): 게임 시계 = 실제 시각 − 멈춘 시간의 합 · 멈춘 동안은 멈춘 순간의 값 (frozen) — 쓰는 순서: 멈춤 = frozen 먼저 · 풂 = 합 먼저 */
-volatile int RT_PAUSE; static volatile double pauseFrozen, pauseSum;
-double perf_now(void) { if (__atomic_load_n(&RT_PAUSE, __ATOMIC_SEQ_CST)) return pauseFrozen; return monoMs() - pauseSum; }
-void rt_pause(int on) {
-    on = on ? 1 : 0; if (on == RT_PAUSE) return;
-    double m = monoMs();
-    if (on) { pauseFrozen = m - pauseSum; __atomic_store_n(&RT_PAUSE, 1, __ATOMIC_SEQ_CST); }
-    else { pauseSum = m - pauseFrozen; __atomic_store_n(&RT_PAUSE, 0, __ATOMIC_SEQ_CST); }
-    au_pause(on);
+/* 게임 시계 (Emulator · 0.9.3a): 일시 정지 · 재생 배속 — 게임 시각 = 기준 게임 시각 + (지금 실제 − 기준 실제) × 배속 · 멈춘 동안은 멈춘 순간의 값
+ *   배속 · 멈춤을 바꿀 때마다 기준을 지금으로 옮김 (끊김 없이) · 읽기는 순번 잠금 (seqlock — 쓰는 쪽은 Emulator 제어 · Alt+Space 뿐이라 드묾) */
+volatile int RT_PAUSE; static volatile double gBase, mBase, gSpeed = 1, gFrozen; static volatile unsigned gSeq;
+#ifndef JB_WASM
+static pthread_mutex_t gClkMu = PTHREAD_MUTEX_INITIALIZER;
+#define CLK_LOCK() pthread_mutex_lock(&gClkMu)
+#define CLK_UNLOCK() pthread_mutex_unlock(&gClkMu)
+#else
+#define CLK_LOCK() ((void)0)
+#define CLK_UNLOCK() ((void)0)
+#endif
+static double clkRaw(double m) { return RT_PAUSE ? gFrozen : gBase + (m - mBase) * gSpeed; }
+double perf_now(void) {
+    for (;;) {
+        unsigned s0 = __atomic_load_n(&gSeq, __ATOMIC_ACQUIRE); if (s0 & 1) continue;
+        double v = clkRaw(monoMs());
+        if (__atomic_load_n(&gSeq, __ATOMIC_ACQUIRE) == s0) return v;
+    }
 }
+static void clkSet(int pause, double speed) {   /* 기준을 지금으로 옮기고 바꿈 */
+    CLK_LOCK();
+    __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL);
+    double m = monoMs(), g = clkRaw(m);
+    gBase = g; mBase = m; gFrozen = g; gSpeed = speed; RT_PAUSE = pause;
+    __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL);
+    CLK_UNLOCK();
+}
+void rt_pause(int on) { on = on ? 1 : 0; if (on == RT_PAUSE) return; clkSet(on, gSpeed); au_pause(on); }
+void rt_speed(double k) { if (k < 0.05) k = 0.05; if (k > 16) k = 16; if (k == gSpeed) return; clkSet(RT_PAUSE, k); }   /* 재생 배속 (1 = 그대로) */
+double rt_speed_now(void) { return gSpeed; }
 static const char *const JAW_NOW_N[] = { "nowYear", "nowMonth", "nowDate", "nowDay", "nowHour", "nowMinute", "nowSecond", "nowMilli", "nowTime", "nowUtc" };
 int jaw_now_key(const char *name) { for (int i = 0; i < 10; i++) if (!strcmp(name, JAW_NOW_N[i])) return i; return -1; }
 /* 시간대 (0.9.1): jaw.timeSetUtc(시간) 를 하면 nowYear ~ nowSecond · nowDay 가 UTC+시간 · 안 하면 이 컴퓨터의 시간대 (jaw.nowUtc = 지금 쓰는 시차) */
