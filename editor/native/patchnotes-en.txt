@@ -6,6 +6,7 @@ Added
 · can.Wheel · can.TouchCount · can.Touch1X · Touch1Y · Touch2X · Touch2Y — running total of the mouse wheel · touchpad (incl. two-finger pinch) and the positions of the first two fingers on the screen (for pinch zoom · see lib/pinchzoom.jbl in examples/chip)
 · oje.setLight("id", strength, color) — the object's (model · face) own glow · oje.setObjLight("id", strength, color) — the object becomes a light source (point light in that color · half at 4 units) · oje.setPoint("id", [x, y, z]) — an invisible point marker
 · Settings 「Important」 → 「Apply plugins」 window (Open › button) — plugin icons in a 4 × 4 grid (scrolls when there are more) · for now only the built-in plugin (hello) and DLLs in the plugins folder · applying is not available yet
+· Settings window split into tabs: Display (language · theme) · Features (run · RAM limit · important) · Patch notes
 Fixed
 · HTML · APK games: 3D face textures could smear while turning the view — the drawing shader now uses high precision (highp) (phones · some Mac GPUs)
 
