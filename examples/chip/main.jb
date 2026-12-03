@@ -4,7 +4,7 @@ Use Magellan call mag;
 Use soundMaster call sou;
 Use YunMint call yun;
 Use Canvas call can;
-// 감자칩 — 음악에 맞춰 칩 패널이 빙글빙글 · YunMint 카메라로 [0, 0, 0] 둘레를 돌려 봄
+// 감자칩 — 음악에 맞춰 칩 패널이 빙글빙글 (돌며 위아래로 출렁) · x y z 축 · YunMint 카메라로 [0, 0, 0] 둘레를 돌려 봄
 //   끌기 = 돌려 보기 · ←→↑↓ = 돌리기 · Z / X = 가까이 · 멀리 · Space = 칩 멈춤 / 다시 · M = 음악 끄기 / 켜기
 run{
     oje.setDisplay();
@@ -18,10 +18,17 @@ run{
     oje.setPanel([-1.21, -1, 0], [1.21, 1, 0], "chip", "#ffffff");
     mag.setObjTexture("chip_1", "chip", [0, 0], [282, 233]);
     mag.setObjTexture("chip_2", "chip", [0, 0], [282, 233]);
+    // x y z 축 (가운데 [0, 0, 0] · 길이 6 · X 빨강 · Y 초록 · Z 파랑 · + 쪽 끝에 작은 상자)
+    oje.setCube([0, 0, 0], [6, 0.03, 0.03], "axisX", "#e04848");
+    oje.setCube([0, 0, 0], [0.03, 6, 0.03], "axisY", "#3aa856");
+    oje.setCube([0, 0, 0], [0.03, 0.03, 6], "axisZ", "#3c6fe0");
+    oje.setCube([3, 0, 0], [0.14, 0.14, 0.14], "tipX", "#e04848");
+    oje.setCube([0, 3, 0], [0.14, 0.14, 0.14], "tipY", "#3aa856");
+    oje.setCube([0, 0, 3], [0.14, 0.14, 0.14], "tipZ", "#3c6fe0");
     // 카메라: 처음 카메라 default 를 [0, 0, 0] 둘레로
-    var float call yaw = 0;
-    var float call pitch = 8;
-    var float call dist = 6;
+    var float call yaw = 35;
+    var float call pitch = 20;
+    var float call dist = 8;
     oje.setCamera([0, 0, 6], [0, 0, 0]);
     yun.setUpCam();
     yun.cam.default.orbit(yaw, pitch, dist);
@@ -39,10 +46,11 @@ run{
     var float call my = 0;
     var float call t = 0;
     loop{
-        // 칩: Y 축으로 돌며 (한 바퀴 2.4초) 살짝 끄덕임
+        // 칩: Y 축으로 돌며 (한 바퀴 96 프레임 = 1.6초) 살짝 끄덕임 · 같은 주기로 위아래 sin
         if [spin == 1]{
             t = t + 1;
-            oje.setRotation("chip", [12 * sin(t * 0.05), t * 2.5, 6 * sin(t * 0.031)]);
+            oje.setRotation("chip", [12 * sin(t * 0.05), t * 3.75, 6 * sin(t * 0.031)]);
+            oje.setModelPos("chip", [0, 0.25 * sin(t * 3.75), 0]);
         }
         // 카메라: 끌기 · 화살표 · Z / X
         var int call moved = 0;
