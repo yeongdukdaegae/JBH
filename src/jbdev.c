@@ -129,7 +129,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_PB_MENU, S_PB_TITLE, S_PB_PORT, S_PB_KEEP, S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER, S_PB_HELD, S_PB_NONE, S_PB_BUSY, S_PB_HINT, S_IMPORTANT, S_PL, S_PL_NONE, S_PL_DIR, S_REPAIR, S_PL_WARN, S_PL_RESTART, S_REPAIR_WARN, S_REPAIR_MSG, S_BUGREP, S_REPAIR_GO, S_PL_LOADED, S_PL_FAIL, S_PL_SAFE, S_PLAPPLY, S_PLAPPLY_GO, S_PL_BASIC, S_PLAPPLY_HINT, S_TAB_VIEW, S_TAB_FUNC, S_SAFE_BADGE, S_SAFE_HINT, S_PL_DEL, S_PL_RESET, S_PL_RESET_ASK, S_PL_DEL_ASK, S_PL_DEL_FAIL, S_JBP_INSTALL, S_JBP_TITLE, S_JBP_WARN_H, S_JBP_WARN, S_JBP_GO, S_JBP_BAD, S_JBP_DONE, S_JBP_BUSY, S_JBP_BY, S_PL_SAVERESTART, S_PL_RESTARTED, S_PL_NOPARENT, S_PL_ORPHAN, S_PL_WITHPARENT, S_TAB_BUG, S_BUG_HINT, S_BUG_INFO, S_BUG_OPEN, S_BUG_COPY, S_BUG_COPIED, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_PB_MENU, S_PB_TITLE, S_PB_PORT, S_PB_KEEP, S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER, S_PB_HELD, S_PB_NONE, S_PB_BUSY, S_PB_HINT, S_IMPORTANT, S_PL, S_PL_NONE, S_PL_DIR, S_REPAIR, S_PL_WARN, S_PL_RESTART, S_REPAIR_WARN, S_REPAIR_MSG, S_BUGREP, S_REPAIR_GO, S_PL_LOADED, S_PL_FAIL, S_PL_SAFE, S_PLAPPLY, S_PLAPPLY_GO, S_PL_BASIC, S_PLAPPLY_HINT, S_TAB_VIEW, S_TAB_FUNC, S_SAFE_BADGE, S_SAFE_HINT, S_PL_DEL, S_PL_RESET, S_PL_RESET_ASK, S_PL_DEL_ASK, S_PL_DEL_FAIL, S_JBP_INSTALL, S_JBP_TITLE, S_JBP_WARN_H, S_JBP_WARN, S_JBP_GO, S_JBP_BAD, S_JBP_DONE, S_JBP_BUSY, S_JBP_BY, S_PL_SAVERESTART, S_PL_RESTARTED, S_PL_NOPARENT, S_PL_ORPHAN, S_PL_WITHPARENT, S_TAB_BUG, S_BUG_HINT, S_BUG_INFO, S_BUG_OPEN, S_BUG_COPY, S_BUG_COPIED, S_IMPORT, S_ZIP, S_MORE, S_PICKFIRST, S_IMPORTED, S_ZIPPED, S_OVERWRITE, S_ZIPFAIL, S_ZIPPART, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -323,6 +323,15 @@ static const wchar_t *TR[S_N][5] = {
     {L"GitHub 에 제보", L"Report on GitHub", L"GitHub で報告", L"在 GitHub 上报告", L"在 GitHub 上回報"},
     {L"정보 복사", L"Copy info", L"情報をコピー", L"复制信息", L"複製資訊"},
     {L"환경 정보를 복사했습니다.", L"Copied the environment info.", L"環境情報をコピーしました。", L"已复制环境信息。", L"已複製環境資訊。"},
+    {L"불러오기", L"Import files", L"インポート", L"导入", L"匯入"},
+    {L"zip 내보내기", L"Export as zip", L"zip でエクスポート", L"导出为 zip", L"匯出為 zip"},
+    {L"더 보기", L"More", L"その他", L"更多", L"更多"},
+    {L"먼저 왼쪽 목록에서 파일이나 폴더를 고르십시오.", L"Select a file or folder in the list first.", L"先に一覧からファイルかフォルダーを選択してください。", L"请先在列表中选择文件或文件夹。", L"請先在清單中選擇檔案或資料夾。"},
+    {L"%d개를 불러왔습니다", L"Imported %d file(s)", L"%d 個をインポートしました", L"已导入 %d 个", L"已匯入 %d 個"},
+    {L"zip 으로 내보냈습니다: %ls", L"Exported as zip: %ls", L"zip でエクスポートしました: %ls", L"已导出为 zip: %ls", L"已匯出為 zip: %ls"},
+    {L"'%ls' 이(가) 이미 있습니다. 덮어쓰겠습니까?", L"'%ls' already exists. Overwrite it?", L"'%ls' は既にあります。上書きしますか?", L"'%ls' 已存在。要覆盖吗?", L"'%ls' 已存在。要覆寫嗎?"},
+    {L"zip 을 만들지 못했습니다: %ls", L"Couldn't make the zip: %ls", L"zip を作成できませんでした: %ls", L"无法生成 zip: %ls", L"無法產生 zip: %ls"},
+    {L"zip 으로 내보냈습니다 (읽지 못한 파일은 빠짐 · 256 MB 넘는 파일 등): %ls", L"Exported as zip (files that couldn't be read were left out · over 256 MB etc.): %ls", L"zip でエクスポートしました (読めなかったファイルは除外 · 256 MB 超など): %ls", L"已导出为 zip (无法读取的文件已略过 · 超过 256 MB 等): %ls", L"已匯出為 zip (無法讀取的檔案已略過 · 超過 256 MB 等): %ls"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -341,9 +350,9 @@ static void uiLangApply(void) {
 /* ================= 상태 ================= */
 /* 단추: 머리 줄 (▶ 실행 · ■ · 검사 · ☰) · 탐색기 (＋ 파일 · ＋ 폴더) · 로그 (지우기) — 나머지는 ☰ 메뉴 */
 /* 도구 막대 (☰ · 프로젝트 · ▶ · ✓ · ■ · ⚙) · 프로젝트 도구 창 (새 파일 · 새 폴더) · 실행 창 (지우기 · 숨기기) · 시작 창 (새 프로젝트 · 열기) */
-enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_DEBUG, B_DCONT, B_DOVER, B_DINTO, B_DOUT, B_N };   /* B_DEBUG = 🐞 · B_D* = 멈췄을 때 실행 창 머리의 계속 · 다음 줄 · 들어가기 · 나가기 */   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
+enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_DEBUG, B_DCONT, B_DOVER, B_DINTO, B_DOUT, B_RENAMEB, B_DELB, B_MOREB, B_N };   /* B_DEBUG = 🐞 · B_D* = 멈췄을 때 실행 창 머리의 계속 · 다음 줄 · 들어가기 · 나가기 */   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
-       ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_IN_EDIT = 400, ID_IN_TYPE,
+       ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_M_IMPORT, ID_M_ZIP, ID_IN_EDIT = 400, ID_IN_TYPE,
        ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_PORT,
        ID_R_FIRST = 700,
        ID_D_FIRST = 600 };
@@ -351,6 +360,7 @@ enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, I
 #define WM_APP_END (WM_APP + 2)   /* 자식이 끝남 (wParam = 종료 코드) */
 #define TIMER_COLOR 1
 #define TIMER_BGCOLOR 2   /* 화면 밖 줄을 조금씩 색칠 */
+static void projTips(void);
 static HWND hMain, hTree, hEdit, hLog, hTabs, hPath, hGut, hAc, hFind, hBtn[B_N];
 static HFONT hFontUI, hFontCode, hFontBold, hFontBrand, hFontSmall, hFontLog, hFontPath, hFontEmoji, hFontIcon, hFontTitle;
 static wchar_t STATUS[512];                          /* 경로 줄 오른쪽의 알림 */
@@ -1136,7 +1146,7 @@ static int lastProj(wchar_t *out) {
 static void enableButtons(void) {
     int run = childProc != NULL, p = PROJ[0] != 0;
     EnableWindow(hBtn[B_CHECK], p && !run); EnableWindow(hBtn[B_RUN], p && !run); EnableWindow(hBtn[B_DEBUG], p && !run); EnableWindow(hBtn[B_STOP], run); EnableWindow(hBtn[B_SHELL], p);
-    EnableWindow(hBtn[B_ADDFILE], p); EnableWindow(hBtn[B_ADDDIR], p);
+    EnableWindow(hBtn[B_ADDFILE], p); EnableWindow(hBtn[B_ADDDIR], p); EnableWindow(hBtn[B_RENAMEB], p); EnableWindow(hBtn[B_DELB], p); EnableWindow(hBtn[B_MOREB], p);
 }
 static int openProject(const wchar_t *dir) {
     wchar_t full[MAX_PATH], jbs[MAX_PATH];
@@ -1506,6 +1516,86 @@ static void treeMenu(void) {
     if (MENUPATH[0]) { menuSep(m); menuAdd(m, ID_M_RENAME, L"✎", T(S_RENAME), NULL, 0); menuAdd(m, ID_M_DELETE, L"🗑", T(S_DELETE), NULL, 0); }
     menuSep(m); menuAdd(m, ID_M_EXPLORE, L"🔎", T(S_EXPLORE), NULL, 0);
     TrackPopupMenu(m, TPM_RIGHTBUTTON, pt.x, pt.y, 0, hMain, NULL); DestroyMenu(m);
+}
+
+/* 프로젝트 창 머리 단추 (웹 판 탐색기 단추와 같은 일 · 0.9.3a): 고른 항목 = 목록에서 선택된 줄 */
+static int selPath(void) {   /* MENUPATH = 선택된 파일 · 폴더 (없으면 "" · 0) */
+    MENUPATH[0] = 0;
+    HTREEITEM it = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_CARET, 0); if (!it) return 0;
+    TVITEMW tv; tv.mask = TVIF_PARAM; tv.hItem = it; SendMessageW(hTree, TVM_GETITEMW, 0, (LPARAM)&tv);
+    if (tv.lParam < 0 || tv.lParam >= NTP) return 0;
+    wcscpy(MENUPATH, TPATHS[tv.lParam]); return 1;
+}
+static void selDir(void) { if (!selPath() || !dirExists(MENUPATH)) MENUPATH[0] = 0; }   /* 새 파일 · 불러오기: 선택된 폴더 안 (파일이 선택돼 있으면 최상위 · 웹 판 importDir 와 같음) */
+/* 불러오기: 고른 파일들을 선택된 폴더 (없으면 최상위) 에 복사 · .jbx 는 lib/ 로 */
+static void cmdImport(void) {
+    if (!PROJ[0]) return;
+    selDir(); wchar_t dir[MAX_PATH]; menuDir(dir);
+    static wchar_t buf[32768]; buf[0] = 0;
+    OPENFILENAMEW o; ZeroMemory(&o, sizeof o); o.lStructSize = sizeof o; o.hwndOwner = hMain; o.lpstrFile = buf; o.nMaxFile = 32768;
+    o.lpstrFilter = L"*.*\0*.*\0\0"; o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_ALLOWMULTISELECT | OFN_EXPLORER;
+    if (!GetOpenFileNameW(&o)) return;
+    const wchar_t *first = buf, *p = buf + wcslen(buf) + 1; int multi = *p != 0, n = 0;
+    for (const wchar_t *f = multi ? p : first; *f; f += wcslen(f) + 1) {
+        wchar_t src[MAX_PATH], dst[MAX_PATH], to[MAX_PATH];
+        if (multi) _snwprintf(src, MAX_PATH, L"%ls\\%ls", first, f); else wcsncpy(src, f, MAX_PATH); src[MAX_PATH - 1] = 0;
+        const wchar_t *nm = baseName(src), *x = wcsrchr(nm, L'.');
+        if (x && !_wcsicmp(x, L".jbx")) { _snwprintf(to, MAX_PATH, L"%ls\\lib", PROJ); to[MAX_PATH - 1] = 0; CreateDirectoryW(to, NULL); } else wcscpy(to, dir);
+        _snwprintf(dst, MAX_PATH, L"%ls\\%ls", to, nm); dst[MAX_PATH - 1] = 0;
+        if (!_wcsicmp(src, dst)) continue;
+        if (fileExists(dst)) { wchar_t m[MAX_PATH + 80]; _snwprintf(m, MAX_PATH + 80, T(S_OVERWRITE), nm); m[MAX_PATH + 79] = 0;
+            if (MessageBoxW(hMain, m, L"JawBreaker Dev.", MB_YESNO | MB_ICONQUESTION) != IDYES) continue; }
+        if (CopyFileW(src, dst, FALSE)) { n++; treeOpenAlso(to); } else msgf(MB_ICONERROR, T(S_FAILFILE), src);
+        if (!multi) break;
+    }
+    treeReload(); if (n) status(T(S_IMPORTED), n);
+}
+/* zip 내보내기: 프로젝트 폴더 전체 (최상위 build · 점으로 시작하는 이름 빼고) · 압축 없음 · 이름 UTF-8 */
+static int zipWalk(JbpOut *z, const wchar_t *dir, const wchar_t *rel, int depth) {
+    if (depth > 32) return 1;
+    wchar_t pat[MAX_PATH]; _snwprintf(pat, MAX_PATH, L"%ls\\*", dir); pat[MAX_PATH - 1] = 0;
+    WIN32_FIND_DATAW fd; HANDLE h = FindFirstFileW(pat, &fd); if (h == INVALID_HANDLE_VALUE) return 1;
+    int ok = 1;
+    do {
+        if (fd.cFileName[0] == L'.') continue;
+        if (!rel[0] && !_wcsicmp(fd.cFileName, L"build")) continue;
+        wchar_t full[MAX_PATH], r2[MAX_PATH];
+        _snwprintf(full, MAX_PATH, L"%ls\\%ls", dir, fd.cFileName); full[MAX_PATH - 1] = 0;
+        if (rel[0]) _snwprintf(r2, MAX_PATH, L"%ls/%ls", rel, fd.cFileName); else wcsncpy(r2, fd.cFileName, MAX_PATH); r2[MAX_PATH - 1] = 0;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) ok &= zipWalk(z, full, r2, depth + 1); continue; }
+        if (fd.nFileSizeHigh || fd.nFileSizeLow > 256u * 1024 * 1024) { ok = 0; continue; }
+        DWORD n; char *b = readFileA(full, &n); if (!b) { ok = 0; continue; }
+        char nm[1024]; int k = WideCharToMultiByte(CP_UTF8, 0, r2, -1, nm, sizeof nm, NULL, NULL);
+        if (k > 0) jbpAdd(z, nm, (const uint8_t *)b, n); else ok = 0;
+        free(b);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h); return ok;
+}
+static void cmdZip(void) {
+    if (!PROJ[0]) return;
+    if (!askSaveAll()) return;
+    wchar_t f[MAX_PATH]; _snwprintf(f, MAX_PATH, L"%ls.zip", baseName(PROJ)); f[MAX_PATH - 1] = 0;
+    OPENFILENAMEW o; ZeroMemory(&o, sizeof o); o.lStructSize = sizeof o; o.hwndOwner = hMain; o.lpstrFile = f; o.nMaxFile = MAX_PATH;
+    o.lpstrFilter = L"zip (*.zip)\0*.zip\0\0"; o.lpstrDefExt = L"zip"; o.Flags = OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR;
+    if (!GetSaveFileNameW(&o)) return;
+    JbpOut z; ZeroMemory(&z, sizeof z);
+    int ok = zipWalk(&z, PROJ, L"", 0);
+    size_t len; uint8_t *b = jbpEnd(&z, &len);
+    if (len > 0xFFFFFFF0u || !writeFileA(f, (const char *)b, (DWORD)len)) { free(b); msgf(MB_ICONERROR, T(S_ZIPFAIL), f); return; }
+    free(b); status(T(ok ? S_ZIPPED : S_ZIPPART), f);
+}
+/* ⋯ : 불러오기 · zip · HTML · EXE · APK · 탐색기에서 열기 (웹 판 탐색기 단추 줄) */
+static void moreMenu(void) {
+    if (!PROJ[0]) return;
+    RECT r; GetWindowRect(hBtn[B_MOREB], &r);
+    int run = childProc != NULL;
+    HMENU m = menuNew();
+    menuAdd(m, ID_M_IMPORT, L"⤓", T(S_IMPORT), NULL, 0); menuAdd(m, ID_M_ZIP, L"⇪", T(S_ZIP), NULL, 0);
+    menuSep(m);
+    menuAdd(m, ID_C_HTML, L"", T(S_M_HTML), NULL, 0); menuAdd(m, ID_C_EXE, L"", T(S_M_EXE), NULL, 0); menuAdd(m, ID_C_APK, L"", T(S_M_APK), NULL, 0);
+    menuSep(m); menuAdd(m, ID_C_EXPLORE, L"🔎", T(S_EXPLORE), NULL, 0);
+    if (run) { EnableMenuItem(m, ID_C_HTML, MF_GRAYED); EnableMenuItem(m, ID_C_EXE, MF_GRAYED); EnableMenuItem(m, ID_C_APK, MF_GRAYED); }
+    TrackPopupMenu(m, TPM_RIGHTALIGN, r.right, r.bottom, 0, hMain, NULL); DestroyMenu(m);
 }
 
 /* ================= 찾기 · 바꾸기 (Ctrl+F · Ctrl+H) ================= */
@@ -3004,10 +3094,12 @@ static void layout(void) {
       bx -= SC(6) + sw; MoveWindow(hBtn[B_SHELL], bx, by, sw, SC(30), TRUE); }
     for (int i = 0; i < NPLB; i++) { bx -= SC(4) + SC(32); MoveWindow(PLB[i].h, bx, by, SC(32), SC(30), TRUE); }   /* 플러그인 단추 (API 2) */
     int ex0 = EXPL && !HIDEP[JDH_PANE_PROJECT];
-    ShowWindow(hTree, ex0 ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_ADDFILE], ex0 ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_ADDDIR], ex0 ? SW_SHOW : SW_HIDE);
+    ShowWindow(hTree, ex0 ? SW_SHOW : SW_HIDE);
+    { const int pb[5] = {B_MOREB, B_DELB, B_RENAMEB, B_ADDDIR, B_ADDFILE}; for (int i = 0; i < 5; i++) ShowWindow(hBtn[pb[i]], ex0 ? SW_SHOW : SW_HIDE); }
     int pbot = rt;   /* 프로젝트 창은 실행 창 위까지 */
     if (ex0) {
-        MoveWindow(hBtn[B_ADDDIR], STW + pw - SC(34), TBH + SC(4), SC(28), SC(28), TRUE); MoveWindow(hBtn[B_ADDFILE], STW + pw - SC(64), TBH + SC(4), SC(28), SC(28), TRUE);
+        { const int pb[5] = {B_MOREB, B_DELB, B_RENAMEB, B_ADDDIR, B_ADDFILE};   /* 오른쪽부터: ⋯ · 🗑 · ✎ · 🗀 · + (웹 판 탐색기 단추 줄) */
+          int x = STW + pw - SC(6); for (int i = 0; i < 5; i++) { x -= SC(28); MoveWindow(hBtn[pb[i]], x, TBH + SC(4), SC(28), SC(28), TRUE); x -= i == 0 || i == 2 ? SC(6) : SC(2); } }
         MoveWindow(hTree, STW, TBH + SC(36), pw - 1, pbot - TBH - SC(36), TRUE);
     }
     for (int k = 0; k < NPLP; k++) { int on = PANON == k && !HIDEP[JDH_PANE_PROJECT]; ShowWindow(PLP[k].h, on ? SW_SHOW : SW_HIDE); if (on) MoveWindow(PLP[k].h, STW, TBH + SC(36), pw - 1, pbot - TBH - SC(36), TRUE); }   /* 플러그인 도구 창 */
@@ -3079,7 +3171,7 @@ static void applyTheme(void) {
 }
 static void btnTexts(void) {
     SetWindowTextW(hBtn[B_SHELL], T(S_SHELL)); SetWindowTextW(hBtn[B_DEBUG], L"🐞"); SetWindowTextW(hBtn[B_DCONT], T(S_DCONT)); SetWindowTextW(hBtn[B_DOVER], T(S_DOVER)); SetWindowTextW(hBtn[B_DINTO], T(S_DINTO)); SetWindowTextW(hBtn[B_DOUT], T(S_DOUT)); SetWindowTextW(hBtn[B_RUN], L"▶"); SetWindowTextW(hBtn[B_STOP], L"■"); SetWindowTextW(hBtn[B_CHECK], L"✓"); SetWindowTextW(hBtn[B_MENU], L"☰"); SetWindowTextW(hBtn[B_SET], L"⚙");
-    SetWindowTextW(hBtn[B_ADDFILE], L"+"); SetWindowTextW(hBtn[B_ADDDIR], L"🗀"); SetWindowTextW(hBtn[B_CLEAR], L"⌫"); SetWindowTextW(hBtn[B_HIDE], L"—");
+    SetWindowTextW(hBtn[B_ADDFILE], L"+"); SetWindowTextW(hBtn[B_ADDDIR], L"🗀"); SetWindowTextW(hBtn[B_RENAMEB], L"✎"); SetWindowTextW(hBtn[B_DELB], L"🗑"); SetWindowTextW(hBtn[B_MOREB], L"⋯"); projTips(); SetWindowTextW(hBtn[B_CLEAR], L"⌫"); SetWindowTextW(hBtn[B_HIDE], L"—");
     SetWindowTextW(hBtn[B_PROJ], PROJ[0] ? baseName(PROJ) : T(S_TITLE_NONE));
     SetWindowTextW(hBtn[B_WNEW], T(S_NEWP)); SetWindowTextW(hBtn[B_WOPEN], T(S_OPENBTN));
 }
@@ -3320,6 +3412,12 @@ static int phButton(const wchar_t *icon, const wchar_t *tip, JdhCmdFn fn, void *
         TOOLINFOW ti; ZeroMemory(&ti, sizeof ti); ti.cbSize = sizeof ti; ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS; ti.hwnd = hMain; ti.uId = (UINT_PTR)b->h; ti.lpszText = b->tip;
         SendMessageW(hTip, TTM_ADDTOOLW, 0, (LPARAM)&ti); }
     NPLB++; layout(); return NPLB;
+}
+static void projTips(void) {   /* 프로젝트 창 머리 단추의 풍선 도움말 (언어가 바뀌면 다시) */
+    if (!hTip) hTip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, hMain, NULL, GetModuleHandleW(NULL), NULL);
+    const int b[5] = {B_ADDFILE, B_ADDDIR, B_RENAMEB, B_DELB, B_MOREB}; const int t[5] = {S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_MORE};
+    for (int i = 0; i < 5; i++) { TOOLINFOW ti; ZeroMemory(&ti, sizeof ti); ti.cbSize = sizeof ti; ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS; ti.hwnd = hMain; ti.uId = (UINT_PTR)hBtn[b[i]]; ti.lpszText = (wchar_t *)T(t[i]);
+        SendMessageW(hTip, TTM_DELTOOLW, 0, (LPARAM)&ti); SendMessageW(hTip, TTM_ADDTOOLW, 0, (LPARAM)&ti); }
 }
 static void phMenuHide(int item, int hidden) { if (item >= 1 && item < 16) MHIDE[item] = hidden != 0; }
 typedef struct { JdhKeyFn fn; void *ud; } PlKey; static PlKey PLK[16]; static int NPLK;
@@ -3673,7 +3771,10 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             case B_DCONT: dbgGo("run"); break; case B_DOVER: dbgGo("over"); break; case B_DINTO: dbgGo("into"); break; case B_DOUT: dbgGo("out"); break;
             case B_RUN: cmdRun(); break; case B_STOP: cmdStop(); break; case B_CHECK: runJdhCmd(L"check", L"jdh check"); break;
             case B_MENU: mainMenu(); break;
-            case B_ADDFILE: MENUPATH[0] = 0; cmdNewFile(0); break; case B_ADDDIR: MENUPATH[0] = 0; cmdNewFile(1); break;
+            case B_ADDFILE: selDir(); cmdNewFile(0); break; case B_ADDDIR: selDir(); cmdNewFile(1); break;   /* 선택된 폴더 안에 (웹 판처럼) */
+            case B_RENAMEB: if (selPath()) cmdRename(); else status(L"%ls", T(S_PICKFIRST)); break;
+            case B_DELB: if (selPath()) cmdDelete(); else status(L"%ls", T(S_PICKFIRST)); break;
+            case B_MOREB: moreMenu(); break;
             case B_CLEAR: SetWindowTextW(hLog, L""); LOGBOL = 1; for (int i = 0; i < NLK; i++) free(LKS[i].url); NLK = 0; break;
             case B_PROJ: projMenu(); break;
             case B_SET: cmdSettings(); break;
@@ -3702,6 +3803,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_C_PORT: cmdPort(); return 0;
         case ID_C_CLOSEP: closeProject(); return 0;
         case ID_C_EXPLORE: MENUPATH[0] = 0; /* 프로젝트 폴더 */
+        case ID_M_IMPORT: cmdImport(); return 0;
+        case ID_M_ZIP: cmdZip(); return 0;
         case ID_M_EXPLORE: { wchar_t d[MAX_PATH]; menuDir(d); ShellExecuteW(hMain, L"explore", d, NULL, NULL, SW_SHOWNORMAL); return 0; }
         case ID_M_NEWFILE: cmdNewFile(0); return 0;
         case ID_M_NEWDIR: cmdNewFile(1); return 0;
