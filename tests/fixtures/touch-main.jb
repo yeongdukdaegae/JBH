@@ -1,7 +1,7 @@
 Use jawbreaker call jaw;
 Use DisPlayer call dis;
 Use Canvas call can;
-// 휠 · 손가락 시험 (can.Wheel · can.TouchCount · can.Touch1X/Y · Touch2X/Y · 0.9.3a)
+// 휠 · 손가락 시험 (can.Wheel · can.TouchCount · can.Touch1X/Y · Touch2X/Y · 0.9.3)
 //   EXE: --keys "300:wheel@2.5:d,500:touch@1;-50;0:d,550:touch@2;50;20:d,800:tmove@1;-100;0:d,1000:touch@1;-100;0:u,1200:touch@2;50;20:u"
 //   Lite: 휠 deltaY -250 · pointerType touch 포인터 이벤트 (같은 자리)
 run{

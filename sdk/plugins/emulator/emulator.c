@@ -1,4 +1,4 @@
-/* Emulator — JawBreaker Dev. 공식 플러그인 (표준 API = API II · 0.9.3a)
+/* Emulator — JawBreaker Dev. 공식 플러그인 (표준 API = API II · 0.9.3)
  *   도구 막대 「셸 열기」 왼쪽의 ▣ 단추 · ☰ · Ctrl+Shift+E 로 엶 · 탭 줄에 늘 「초기 실행 예시」 탭 (프로젝트를 열면 맨 앞에)
  *   ① 실행 전: 그 프로젝트를 창을 숨긴 채 실행해 시작 직후의 화면을 찍어 보여 줌 (jdh run … --shot --hide · <이름>-preview.exe)
  *      DisPlayer 나 obJector 가 필요 (화면을 여는 프로젝트만 · dis.setDisplay(); 등) · 저장할 때마다 다시 찍음 · 「다시 찍기」

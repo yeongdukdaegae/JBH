@@ -11,7 +11,7 @@ Use Canvas call can;
 //   pz.setStep(k);              휠 한 칸에 곱하는 배율 (처음 1.25 · 터치패드 오므림도 같은 단위)
 //   pz.setScale(s);             배율을 바로 정함 (한계 안으로)
 //   카메라에 쓰기: 거리 = 처음 거리 / pz.scale  (YunMint: yun.cam.default.orbit(yaw, pitch, 8 / pz.scale);)
-//   필요: Canvas 의 can.Wheel · can.TouchCount · can.Touch1X … (엔진 0.9.3a 부터)
+//   필요: Canvas 의 can.Wheel · can.TouchCount · can.Touch1X … (엔진 0.9.3 부터)
 //   obJector 대신 DisPlayer 를 쓰면 위의 'Use obJector' 를 'Use DisPlayer call dis;' 로 바꾸십시오 (Canvas 는 둘 중 하나가 필요)
 
 var float call scale = 1;

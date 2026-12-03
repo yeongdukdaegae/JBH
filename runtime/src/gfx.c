@@ -1927,20 +1927,20 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (!(d > 0)) RT(c->args.v[2], "거리는 0 보다 커야 합니다"); CAM3.dist = d; CAM3.orbit = 1; camOrbitApply(); redraw(); return S_OK;
     }
     if (IS("orbitDrag")) { CAM3.drag = evn(c->args.v[0], env) != 0; if (CAM3.drag && !CAM3.orbit) { camFromEye(); CAM3.orbit = 1; } return S_OK; }
-    if (IS("setLight") && c->args.n == 3) {   /* (0.9.3a) oje.setLight("id", 세기, 색) = 그 오브젝트 (모델 · 면) 자체의 발광 · 0 = 끔 */
+    if (IS("setLight") && c->args.n == 3) {   /* (0.9.3) oje.setLight("id", 세기, 색) = 그 오브젝트 (모델 · 면) 자체의 발광 · 0 = 끔 */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o->m3 || (o->kind != OK_M3D && o->kind != OK_F3D)) RT(c, "'%s' 은(는) 3D 오브젝트가 아닙니다 (setLight 의 발광은 3D 모델 · 면만)", o->id);
         double k = numArg(c->args.v[1], env); if (!(k >= 0)) RT(c->args.v[1], "발광 세기는 0 이상입니다 (0 = 끔)");
         char cc[8]; colorArg(c->args.v[2], env, cc); double r, g, b, q[3]; hexRgb(cc, q); r = q[0]; g = q[1]; b = q[2];
         o->m3->glow = k; o->m3->glowC[0] = r / 255.0; o->m3->glowC[1] = g / 255.0; o->m3->glowC[2] = b / 255.0; redraw(); return S_OK;
     }
-    if (IS("setObjLight")) {   /* (0.9.3a) oje.setObjLight("id", 세기, 색) = 그 오브젝트가 광원 (점광 · 따라 움직임 · 4 단위에서 절반 · 0 = 끔) — 면이면 그 모델 */
+    if (IS("setObjLight")) {   /* (0.9.3) oje.setObjLight("id", 세기, 색) = 그 오브젝트가 광원 (점광 · 따라 움직임 · 4 단위에서 절반 · 0 = 끔) — 면이면 그 모델 */
         Obj *o = objOf(idArg(c, 0, env), c); if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
         if (o->kind != OK_M3D || !o->m3) RT(c, "'%s' 은(는) 3D 오브젝트가 아닙니다 (광원은 3D 모델 · setPoint 마커만)", o->id);
         double k = numArg(c->args.v[1], env); if (!(k >= 0)) RT(c->args.v[1], "빛의 세기는 0 이상입니다 (0 = 끔)");
         char cc[8]; colorArg(c->args.v[2], env, cc); double r, g, b, q[3]; hexRgb(cc, q); r = q[0]; g = q[1]; b = q[2];
         o->m3->lightK = k; o->m3->lightC[0] = r / 255.0; o->m3->lightC[1] = g / 255.0; o->m3->lightC[2] = b / 255.0; redraw(); return S_OK;
     }
-    if (IS("setPoint")) {   /* (0.9.3a) oje.setPoint("id", [x, y, z]) = 보이지 않는 점 마커 (위치만 · 다시 쓰면 옮김 · follow · lookAt · setObjLight 에 씀) */
+    if (IS("setPoint")) {   /* (0.9.3) oje.setPoint("id", [x, y, z]) = 보이지 않는 점 마커 (위치만 · 다시 쓰면 옮김 · follow · lookAt · setObjLight 에 씀) */
         const char *id = idArg(c, 0, env); double p[3]; mat13(c->args.v[1], env, p);
         if (!*id) RT(c, "오브젝트 id 가 비어 있습니다");
         if (strchr(id, '<') || strchr(id, '>')) RT(c, "id 에 < > 는 쓸 수 없습니다 (태그는 oje.tagObj 로)");

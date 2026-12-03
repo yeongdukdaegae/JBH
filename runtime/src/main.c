@@ -253,7 +253,7 @@ static void readJbs(const char *pickMain) {
                 char *v = eq + 1; while (*v == ' ' || *v == '\t') v++;
                 if (kl == 4 && !strncmp(k, "name", 4)) P.name = jb_strdup(v);
                 else if (kl == 4 && !strncmp(k, "main", 4)) P.main = jb_strdup(v);
-                else if (kl == 2 && !strncmp(k, "id", 2)) {}   /* 프로젝트 일련번호 (Emulator 의 매크로 · 지점 자리 · 0.9.3a) — 실행에는 안 씀 */
+                else if (kl == 2 && !strncmp(k, "id", 2)) {}   /* 프로젝트 일련번호 (Emulator 의 매크로 · 지점 자리 · 0.9.3) — 실행에는 안 씀 */
                 else { k[kl] = 0; jb_fail(jbs, ln, "알 수 없는 항목 '%s' (사용 가능: name, main)", k); }
             }
         }

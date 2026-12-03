@@ -2953,7 +2953,7 @@ static int cmdPlugin(int argc, char **argv) {
             "%s"
             "static void hello(void *ud) { (void)ud; H->replace(L\"print(\\\"%s\\\");\"); }\n"
             "JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {\n"
-            "    if (h->api < 2) return 0;   /* API II (0.9.3a) */\n"
+            "    if (h->api < 2) return 0;   /* API II (0.9.3) */\n"
             "    H = h;\n"
             "    h->command(L\"%s: 인사 넣기\", L\"Ctrl+Alt+H\", hello, NULL);\n"
             "    h->button(L\"✦\", L\"인사 넣기\", hello, NULL);   /* 도구 막대 단추 (API II) */\n"

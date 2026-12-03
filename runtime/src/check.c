@@ -799,7 +799,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         } else if (!strcmp(al, OJE_ID)) {   /* obJector: 3D 명령 + DisPlayer 와 같은 이름의 명령 (2D 는 UI) */
             static const Spec OJE_ROT = {"rotateObj",3,{S_,A_,I_}};   /* 3D 모델: [x, y, z] 축마다 (rotateModel 과 같은 뜻) · UI (2D) 는 각도 — 실행 때 오브젝트로 가름 */
             static const Spec OJE_ROT4 = {"rotateObj",4,{S_,S_,F_,I_}};   /* (0.9.3) oje.rotateObj("id", "축", 각도, 이징) for ms; — 3D 모델 · 축 하나 · 이징 0 ~ 6 (moveEase 와 같음 · 0 = 없음) */
-            static const Spec OJE_GLOW = {"setLight",3,{S_,F_,C_}};   /* (0.9.3a) oje.setLight("id", 세기, 색) = 자체 발광 (2 인자는 빛 방향) */
+            static const Spec OJE_GLOW = {"setLight",3,{S_,F_,C_}};   /* (0.9.3) oje.setLight("id", 세기, 색) = 자체 발광 (2 인자는 빛 방향) */
             sp = spec(OJE_FUNCS, c->name); if (sp && !strcmp(c->name, "setLight") && c->args.n == 3) sp = &OJE_GLOW; if (!sp && !strcmp(c->name, "rotateObj")) sp = c->args.n == 4 ? &OJE_ROT4 : &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
             if (sp && !strcmp(c->name, "setTilemap")) sp = NULL;
             if (!sp) E(c, "obJector 에 '%s' 명령어가 없습니다 (3D: %s · 그 밖에 DisPlayer 와 같은 명령)", c->name, specList(OJE_FUNCS, "", 0));

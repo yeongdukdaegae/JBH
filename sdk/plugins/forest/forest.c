@@ -4,7 +4,7 @@
  */
 #include "jdh_plugin.h"
 JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
-    if (h->api < 2) return 0;   /* theme() 는 API 2 (0.9.3a) 부터 */
+    if (h->api < 2) return 0;   /* theme() 는 API 2 (0.9.3) 부터 */
     JdhTheme t = {
         L"숲", 0,
         /* 화면: 편집기 바탕 · 도구 창 · 칸 · 나눔 줄 · 글자 · 흐린 글자 · 강조 글자 · 테두리 · 고른 줄 */

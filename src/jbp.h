@@ -181,7 +181,7 @@ static uint8_t *jbpEnd(JbpOut *o, size_t *len) {
 }
 
 /* ---------- plugin.json (작은 읽기: 맨 바깥 { } 의 "키": "글" / 숫자) ---------- */
-typedef struct { char id[64], name[128], version[32], author[128], desc[512], dll[256], icon[256], parent[64]; int api; } JbpInfo;   /* parent = 부모 플러그인 id (위계 · 0.9.3a · 없으면 "") */
+typedef struct { char id[64], name[128], version[32], author[128], desc[512], dll[256], icon[256], parent[64]; int api; } JbpInfo;   /* parent = 부모 플러그인 id (위계 · 0.9.3 · 없으면 "") */
 static const char *jbpKey(const char *js, const char *key) {   /* "key" 다음 : 뒤 첫 글자 */
     size_t L = strlen(key);
     for (const char *q = js; (q = strchr(q, '"'));) {

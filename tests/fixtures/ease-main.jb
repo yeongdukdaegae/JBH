@@ -1,6 +1,6 @@
 Use jawbreaker call jaw;
 Use DisPlayer call dis;
-// dis.moveEase (0.9.3 · 0 = 이징 없음 0.9.3a): 종류 1 ease in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · for ms (없으면 1000) — 중간 위치로 곡선을 봄
+// dis.moveEase (0.9.3 · 0 = 이징 없음 0.9.3): 종류 1 ease in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · for ms (없으면 1000) — 중간 위치로 곡선을 봄
 run{
     dis.setDisplay();
     dis.setResol(720);

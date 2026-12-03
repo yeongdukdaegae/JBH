@@ -38,7 +38,7 @@ static int fileExists(const wchar_t *p) { DWORD a = GetFileAttributesW(p); retur
 static int dirExists(const wchar_t *p) { DWORD a = GetFileAttributesW(p); return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY); }
 static void fail(const wchar_t *msg) { MessageBoxW(NULL, msg, L"JawBreaker Dev.", MB_OK | MB_ICONERROR); }
 
-/* 컴파일러 보호 (0.9.3a · 사용자: 「api2는 컴파일러는 바꾸지 못함」): 플러그인 API 에는 검사 · 실행 · 빌드 (jdh · 실행기 · zig · SDK) 에 닿는 함수가 없음
+/* 컴파일러 보호 (0.9.3 · 사용자: 「api2는 컴파일러는 바꾸지 못함」): 플러그인 API 에는 검사 · 실행 · 빌드 (jdh · 실행기 · zig · SDK) 에 닿는 함수가 없음
  *   + 같은 프로세스의 플러그인이 컴파일러를 바꾸는 환경 변수 (JDH_ZIG · JDH_SDK · JDH_RUNTIME …) 를 고쳐도 자식 (jdh · run.bat …) 을 띄우기 직전에
  *   Dev. 가 처음 열렸을 때의 값으로 되돌림 (envSnap = 플러그인을 불러오기 전 · envGuard = CreateProcess 직전) */
 static const wchar_t *const ENVKEEP[] = {L"JDH_ZIG", L"JDH_SDK", L"JDH_RUNTIME", L"JDH_SDL", L"JDH_HTML_TEMPLATE", L"JDH_APK_TEMPLATE", L"JDH_WASM", L"JDH_WASM_OPT", L"JDH_GEN_ONLY", L"JDH_HOME", L"JDH_APK_KEY", L"JDH_UPDATE_URL"};
@@ -2169,7 +2169,7 @@ static void cmdRun0(void) {
     _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" /c \"\"%ls\"\"", cmdexe, bat); cmd[MAX_PATH * 3 - 1] = 0;
     if (CFG.sepCon && !SELFTEST) startConsole(cmd, baseName(bat)); else startChild(cmd, baseName(bat));
 }
-/* ================= 설정 → 「플러그인 적용」 (0.9.3a · 사용자: 아이콘 4 × 4 격자 · 스크롤 · 아직 적용 기능은 없음) =================
+/* ================= 설정 → 「플러그인 적용」 (0.9.3 · 사용자: 아이콘 4 × 4 격자 · 스크롤 · 아직 적용 기능은 없음) =================
  *   칸 = 기본 플러그인 (지금은 SDK 의 예제 hello 하나) + 플러그인 폴더의 DLL · 누르면 고름 표시만 (적용은 나중에) */
 typedef struct { wchar_t name[64]; int basic; } PaItem;
 static PaItem PAI[64]; static int NPAI, paSel = -1, paTop;   /* paTop = 위로 넘긴 픽셀 */
@@ -3056,7 +3056,7 @@ static int plTrash(const wchar_t *path) {   /* 휴지통으로 (파일 · 폴더
     SHFileOperationW(&op); return GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES;
 }
 static void plListPath(wchar_t *o) { wchar_t a[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); o[0] = 0; if (!n || n >= MAX_PATH - 40) return; _snwprintf(o, MAX_PATH, L"%ls\\JDH\\plugins.txt", a); o[MAX_PATH - 1] = 0; }
-/* 위계 (0.9.3a): 부모 밑에 자식 (깊이 우선) — 불러오는 차례 · 「중요 설정」 목록 차례 · 부모가 없는 자식 = orphan (맨 위 · 불러오지 않음) */
+/* 위계 (0.9.3): 부모 밑에 자식 (깊이 우선) — 불러오는 차례 · 「중요 설정」 목록 차례 · 부모가 없는 자식 = orphan (맨 위 · 불러오지 않음) */
 static void plOrderAt(Plug *out, int *n, char *used, int k, int depth) {
     if (used[k] || depth > 8) return; used[k] = 1; PLG[k].depth = depth; out[(*n)++] = PLG[k];
     for (int i = 0; i < NPLG; i++) if (!used[i] && PLG[i].parent[0] && !_wcsicmp(PLG[i].parent, PLG[k].name)) plOrderAt(out, n, used, i, depth + 1);
@@ -3192,7 +3192,7 @@ static unsigned long phColor(int w) {
     case JDH_C_KEYWORD: return SY.pink; case JDH_C_TYPE: return SY.mint; case JDH_C_STRING: return SY.yellow; case JDH_C_NUMBER: return SY.violet; case JDH_C_COMMENT: return SY.com; case JDH_C_CODE: return SY.code; case JDH_C_ERROR: return SY.red;
     default: return TH.line; }
 }
-/* ---- API 2 (0.9.3a) ---- */
+/* ---- API 2 (0.9.3) ---- */
 static int phTheme(const JdhTheme *t) {
     if (!t || !t->name || !*t->name || NPTH >= 16) return 0;
     PlTheme *p = &PTH[NPTH]; wcsncpy(p->name, t->name, 31); p->name[31] = 0; p->light = t->light != 0;
@@ -3241,7 +3241,7 @@ static void phTabOpen(HWND h, int show) {
     tabsChanged();
     if (show || CURD < 0) { docStash(); docShow(0); }
 }
-/* 실행 · 위계 (0.9.3a) — runEnv = ▶ · 🐞 실행에만 들어가는 JDH_RUN_* 환경 변수 (runEnvApply 가 그 순간에만 넣었다 뺌) */
+/* 실행 · 위계 (0.9.3) — runEnv = ▶ · 🐞 실행에만 들어가는 JDH_RUN_* 환경 변수 (runEnvApply 가 그 순간에만 넣었다 뺌) */
 static void cmdStop(void); static int childRunning(void) { return childProc != NULL; }
 static void phRunEnv(const wchar_t *name, const wchar_t *value) {
     if (!name || wcsncmp(name, L"JDH_RUN_", 8) || wcslen(name) >= 64) return;   /* 컴파일러 설정 (ENVKEEP) 은 못 건드림 */
@@ -3295,7 +3295,7 @@ static void plLoadAll(void) {
     HOST.log = phLog; HOST.status = phStatus; HOST.command = phCommand; HOST.text = phText; HOST.setText = phSetText; HOST.selection = phSel; HOST.select = phSelect; HOST.replace = phReplace;
     HOST.file = phFile; HOST.project = phProject; HOST.open = phOpen; HOST.complete = phComplete; HOST.doc = phDoc; HOST.panel = phPanel; HOST.on = phOn; HOST.free = phFree; HOST.color = phColor;
     HOST.theme = phTheme; HOST.view = phView; HOST.viewOn = phViewOn; HOST.hide = phHide; HOST.button = phButton; HOST.menuHide = phMenuHide; HOST.key = phKey; HOST.paint = phPaint; HOST.relayout = phRelayout; HOST.tabView = phTabView; HOST.tabOpen = phTabOpen;   /* API 2 */
-    HOST.runEnv = phRunEnv; HOST.run = phRun; HOST.stop = phStop; HOST.running = phRunning; HOST.plugin = phPlugin;   /* 실행 · 위계 (0.9.3a) */
+    HOST.runEnv = phRunEnv; HOST.run = phRun; HOST.stop = phStop; HOST.running = phRunning; HOST.plugin = phPlugin;   /* 실행 · 위계 (0.9.3) */
     for (int i = 0; i < NPLG; i++) {
         Plug *p = &PLG[i]; if (!p->on) continue;
         if (p->parent[0]) { int q = plFind(p->parent); if (q < 0 || !PLG[q].mod) { logLine(T(S_PL_NOPARENT), p->name, p->parent); continue; } }   /* 위계: 부모가 먼저 (plOrder 차례) 불러와져야 */

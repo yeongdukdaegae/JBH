@@ -29,7 +29,7 @@ RtOpt RT_OPT = {1280, 720, 0, 0, 0, 0, NULL, 0, NULL, 0};
 __thread Ctl C;
 double RT_T0;
 static double monoMs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000.0 + t.tv_nsec / 1e6 - RT_T0; }
-/* 게임 시계 (Emulator · 0.9.3a): 일시 정지 · 재생 배속 — 게임 시각 = 기준 게임 시각 + (지금 실제 − 기준 실제) × 배속 · 멈춘 동안은 멈춘 순간의 값
+/* 게임 시계 (Emulator · 0.9.3): 일시 정지 · 재생 배속 — 게임 시각 = 기준 게임 시각 + (지금 실제 − 기준 실제) × 배속 · 멈춘 동안은 멈춘 순간의 값
  *   배속 · 멈춤을 바꿀 때마다 기준을 지금으로 옮김 (끊김 없이) · 읽기는 순번 잠금 (seqlock — 쓰는 쪽은 Emulator 제어 · Alt+Space 뿐이라 드묾) */
 volatile int RT_PAUSE; static volatile double gBase, mBase, gSpeed = 1, gFrozen; static volatile unsigned gSeq;
 #ifndef JB_WASM

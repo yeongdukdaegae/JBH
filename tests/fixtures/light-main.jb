@@ -1,6 +1,6 @@
 Use jawbreaker call jaw;
 Use obJector call oje;
-// (0.9.3a) oje.setLight("id", 세기, 색) = 자체 발광 · oje.setObjLight("id", 세기, 색) = 광원 · oje.setPoint("id", [x, y, z]) = 점 마커
+// (0.9.3) oje.setLight("id", 세기, 색) = 자체 발광 · oje.setObjLight("id", 세기, 색) = 광원 · oje.setPoint("id", [x, y, z]) = 점 마커
 //   주변광 0 · 빛 방향은 판의 뒤쪽 → 아무것도 받지 않은 판은 검정
 //   CI: 왼쪽 판 (발광 빨강) = 빨강 · 가운데 판 = 검정 · 오른쪽 판 (점 "p" 의 초록 빛) = 초록
 run{

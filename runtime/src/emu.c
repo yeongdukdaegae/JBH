@@ -1,4 +1,4 @@
-/* Emulator 연결 (0.9.3a · JawBreaker Dev. 의 공식 플러그인 Emulator 가 씀 · 네이티브만)
+/* Emulator 연결 (0.9.3 · JawBreaker Dev. 의 공식 플러그인 Emulator 가 씀 · 네이티브만)
  *   환경 변수 (Dev. 가 ▶ 실행 때 플러그인의 runEnv 로 넘김 · 없으면 아무것도 안 함):
  *     JDH_RUN_EMBED  = 부모 창 HWND (10진수) — 게임 창을 그 창 안에 끼움 (Windows) · 부모 크기를 따라감
  *     JDH_RUN_CTRL   = 제어 파일 (8 KB · 메모리에 펼쳐 공유) — 일시 정지 · 재생 배속 · 매크로 실행 / 중지 · 게임 시각

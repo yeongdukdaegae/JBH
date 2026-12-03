@@ -1,4 +1,4 @@
-/* jdh_plugin.h — JawBreaker Dev. 플러그인 (0.9.2 · C 로 만든 DLL · Windows · API 2 = 0.9.3a)
+/* jdh_plugin.h — JawBreaker Dev. 플러그인 (0.9.2 · C 로 만든 DLL · Windows · API 2 = 0.9.3)
  *
  *   플러그인 = %APPDATA%\JDH\plugins\<이름>.dll — Dev. 의 설정 창 「중요 설정」 에서 켜면 다음에 열 때부터 불러옵니다.
  *   격리가 없습니다: 플러그인은 Dev. 와 같은 프로세스 · 같은 권한으로 돕니다 (창 핸들을 받아 에디터 자체를 고칠 수도 있음).
@@ -15,8 +15,8 @@
  *     JDH_PLUGIN int  jdh_plugin_init(const JdhHost *h);   반드시 · 0 을 돌려주면 불러오지 않음 (h 는 Dev. 가 끝날 때까지 유효)
  *     JDH_PLUGIN void jdh_plugin_stop(void);               있으면 · Dev. 가 닫힐 때
  *
- *   ★ 표준 플러그인 개발 API = API II (JDH_PLUGIN_API 2 · 0.9.3a) — 새 플러그인은 이것으로 만듭니다 (jdh plugin new 의 틀도 API II · 공식 플러그인 Emulator 도).
- *   플러그인 = 에디터 모드: API 2 (0.9.3a) 부터 테마 · 코드 화면 교체 · 칸 숨기기 · 도구 막대 단추 · ☰ 메뉴 숨기기 · 키 · 그리기 훅으로
+ *   ★ 표준 플러그인 개발 API = API II (JDH_PLUGIN_API 2 · 0.9.3) — 새 플러그인은 이것으로 만듭니다 (jdh plugin new 의 틀도 API II · 공식 플러그인 Emulator 도).
+ *   플러그인 = 에디터 모드: API 2 (0.9.3) 부터 테마 · 코드 화면 교체 · 칸 숨기기 · 도구 막대 단추 · ☰ 메뉴 숨기기 · 키 · 그리기 훅으로
  *   에디터 모양을 통째로 바꿀 수 있습니다. 서로 부딪쳐 Dev. 가 망가지면 콘솔에서 jdh safe (안전 모드) 로 끄거나 지웁니다.
  *   단, 컴파일러는 바꾸지 못합니다: 검사 · 실행 · 빌드 (jdh · 실행기 · zig · SDK) 에 닿는 함수는 API 에 없고, 컴파일러 환경 변수 (JDH_ZIG · JDH_SDK · JDH_RUNTIME …) 를
  *   고쳐도 Dev. 가 jdh · run.bat 를 띄우기 직전에 처음 값으로 되돌립니다. 플러그인이 바꾸는 것은 에디터뿐입니다.
@@ -108,7 +108,7 @@ typedef struct JdhHost {
     void (*on)(JdhEvFn fn, void *ud);
     void (*free)(void *p);
     unsigned long (*color)(int which);         /* JDH_C_* — 지금 테마의 색 */
-    /* ---- API 2 (0.9.3a) · h->api >= 2 일 때만 ---- */
+    /* ---- API 2 (0.9.3) · h->api >= 2 일 때만 ---- */
     int (*theme)(const JdhTheme *t);           /* 테마를 넣음 → 번호 (3 부터 · 0 = 실패 · 최대 16) · init 안에서 부르면 Dev. 가 바로 그 테마로 열 수 있음 */
     HWND (*view)(const wchar_t *exts);         /* 코드 화면 교체: exts = L".jb;.jbl" 같은 확장자 목록 · 그 파일 탭이 보이면 코드 칸 (+ 줄 번호) 대신 돌려준 창이 같은 자리에
                                                   · 글은 그대로 코드 칸에 있음 (숨겨짐) → h->text() 로 읽고 h->setText() 로 바꾸면 저장 표시 · 되돌리기 · Ctrl+S 가 평소처럼 됨 · JDH_EV_TAB 에서 다시 읽음 */
@@ -121,7 +121,7 @@ typedef struct JdhHost {
     void (*relayout)(void);                    /* 배치를 다시 (플러그인이 창을 옮긴 뒤 · hide 는 스스로 함) */
     HWND (*tabView)(const wchar_t *title);     /* 플러그인 탭: 파일이 아닌 탭 (title = 탭 이름 · 읽기 전용) — 그 탭이 보이면 코드 칸 자리에 돌려준 창 · 닫을 수 있음 (✕) */
     void (*tabOpen)(HWND view, int show);      /* 그 탭을 탭 줄에 엶 (없으면 맨 앞에 넣음 · show = 1 이면 그 탭으로 · 0 = 넣기만) — JDH_EV_PROJECT 에서 부르면 「늘 있는 탭」 */
-    /* ---- 실행 · 위계 (0.9.3a · API II 에 덧붙임 · 이 칸이 NULL 이 아닐 때만) ---- */
+    /* ---- 실행 · 위계 (0.9.3 · API II 에 덧붙임 · 이 칸이 NULL 이 아닐 때만) ---- */
     void (*runEnv)(const wchar_t *name, const wchar_t *value);   /* ▶ · 🐞 실행에만 넘길 환경 변수 — 이름은 JDH_RUN_ 로 시작해야 함 (그 밖은 무시 · 컴파일러 설정은 못 바꿈) · value NULL · "" = 지움
                                                   · JDH_EV_RUN 안에서 바꾸면 그 실행에 들어감 · 실행기가 읽는 이름: EMBED · CTRL · REC · PLAY · PLAYTO · SEED · DATA · SNAP (runtime/src/emu.c) */
     int (*run)(void);                          /* ▶ 와 같음 (저장 → 실행 · 1 = 시작함) */
@@ -131,7 +131,7 @@ typedef struct JdhHost {
 } JdhHost;
 JDH_PLUGIN int  jdh_plugin_init(const JdhHost *h);
 JDH_PLUGIN void jdh_plugin_stop(void);
-/* 위계 (0.9.3a): plugin.json 의 "parent": "부모 id" — 부모가 켜져 있고 먼저 불러와져야 자식을 불러옴 (부모 init 이 0 이면 자식도 안 불러옴)
+/* 위계 (0.9.3): plugin.json 의 "parent": "부모 id" — 부모가 켜져 있고 먼저 불러와져야 자식을 불러옴 (부모 init 이 0 이면 자식도 안 불러옴)
  *   「중요 설정」 에서 자식을 켜면 부모도 켜지고 · 부모를 끄면 자식도 꺼짐 · 목록은 부모 밑에 ㄴ 로 · 자식은 h->plugin(L"부모 id") 로 부모의 함수를 부름 */
 
 #ifdef __cplusplus

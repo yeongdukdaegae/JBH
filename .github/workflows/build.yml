@@ -446,7 +446,7 @@ jobs:
           $env:SDL_VIDEODRIVER = 'dummy'; cmd /c "dist\bin\jdh.exe run TextIn < NUL > NUL 2>&1"
           $ti = cmd /c "TextIn\build\jdh\run\TextIn.exe --no-box --keys `"300:text@hello:d,600:enter:d,650:enter:u,700:text@late:d`" 2>&1"; $ti
           foreach ($e in @('input done=1 text=hello', 'input cleared=[] done=0')) { if ($ti -notcontains $e) { Write-Host "✖ 없음 (글자 입력): $e"; $bad++ } }
-          # 휠 · 손가락 (can.Wheel · TouchCount · Touch1X … · 0.9.3a): --keys 의 wheel@ · touch@ · tmove@
+          # 휠 · 손가락 (can.Wheel · TouchCount · Touch1X … · 0.9.3): --keys 의 wheel@ · touch@ · tmove@
           dist\bin\jdh.exe new project TouchGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\touch-main.jb TouchGame\main.jb -Force
           cmd /c "dist\bin\jdh.exe run TouchGame < NUL > NUL 2>&1"
@@ -631,7 +631,7 @@ jobs:
           $eso = (Get-Content EaseGame-out.txt -Encoding utf8) + (Get-Content Ease3D-out.txt -Encoding utf8); $eso; Get-Content EaseGame-err.txt, Ease3D-err.txt -Encoding utf8
           foreach ($e in @('ease mid in slow=1 out fast=1', 'ease a end x=400', 'ease b end x=400', 'ease type 0 x=100', 'ease type 6 x=100', 'ease3d mid sin in slow=1 sin out fast=1', 'ease3d end a=4,0,-2 b=4,-2', 'ease3d ui x=50 y=60')) { if ($eso -notcontains $e) { Write-Host "✖ 없음 (moveEase): $e"; $bad++ } }
           foreach ($e in @('colmat h vx=30 l vx=80', 'colmat push vx=5', 'colmat friction rubber vx=0 plain vx=300', 'colmat tip fell=1 stay upright=1', 'colmat old y=-280 angle=0')) { if ($cmo -notcontains $e) { Write-Host "✖ 없음 (colliders 질량 · 회전): $e"; $bad++ } }
-          # (0.9.3a) oje.setLight("id", 세기, 색) 발광 · setObjLight 광원 · setPoint 마커 — 왼쪽 판 빨강 (발광) · 가운데 어두움 · 오른쪽 초록 (점 p 의 빛)
+          # (0.9.3) oje.setLight("id", 세기, 색) 발광 · setObjLight 광원 · setPoint 마커 — 왼쪽 판 빨강 (발광) · 가운데 어두움 · 오른쪽 초록 (점 p 의 빛)
           $lgo = Get-Content LightGame-out.txt -Encoding utf8; $lgo; Get-Content LightGame-err.txt -Encoding utf8
           foreach ($e in @('light p=1.8,0,0.6', 'light ok')) { if ($lgo -notcontains $e) { Write-Host "✖ 없음 (빛): $e"; $bad++ } }
           if (Test-Path LightGame.png) {

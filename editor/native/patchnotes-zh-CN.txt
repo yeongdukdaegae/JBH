@@ -1,4 +1,4 @@
-0.9.3a
+0.9.3
 新增
 · oje.setPanel([x, y], [x, y], "id", 颜色) — 3D 空间中竖立的矩形板 (两点 = 对角 · 双面 · 面 id_1 正 · id_2 背) · oje.setPolyPanel — 3 · 4 个顶点的板 (与 dis.setObjPlg 相同写法)
 · dis.moveEase("id", [x, y], 类型) for ms · oje.moveEase("id", [x, y, z], 类型) for ms — 选择速度曲线移动 (0 无 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out · 不写 for = 1000ms)
