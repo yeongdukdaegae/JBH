@@ -58,6 +58,9 @@
 //   oje.setFov(度);                             垂直視野角 (預設 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 光照來的方向 (預設 [-0.4, 1, 0.6] = 左上前方)
 //   oje.setAmbient(0.35);                       環境光 (0 ~ 1) — 背光面的亮度
+//   oje.setLight("id", 1, "#ffd166");         該物件 (模型 · 面 id_k) 自身發光 — 不受光也以該顏色發亮 (強度 0 = 關閉 · 紋理面最多到原亮度)
+//   oje.setObjLight("id", 1, "#ffffff");      該物件成為光源 — 以該顏色照亮周圍的 3D 面 (點光源 · 跟著移動 · 4 單位處減半 · 不照自己 · 強度 0 = 關閉 · 最多 16 個)
+//   oje.setPoint("id", [x, y, z]);             看不見的點標記 — 再次呼叫即移動 · 可用於 setModelPos · moveModel · YunMint follow · lookAt · setObjLight
 //   oje.setRenderMode("range");                繪製範圍 — "all" = 全部 (預設) · "range" = 只畫離眼睛 setRenderDistance 以內的多邊形 · "watchable" = 只畫畫面上看得到的多邊形 (也看距離)
 //   oje.setRenderDistance(100);                 繪製距離 (單位 · 初始 100 · 0 = 無限) — 大地圖 · 無限地圖中省去遠處的東西以加快速度
 //   YunMint: yun.cam.名稱.follow("模型 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (見 YunMint 說明書) — SeongBin 不能與 obJector 一起用

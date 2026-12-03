@@ -4,6 +4,9 @@ Added
 · dis.moveEase("id", [x, y], type) for ms · oje.moveEase("id", [x, y, z], type) for ms — move with a chosen speed curve (0 none · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out · no for = 1000ms)
 · oje.rotateObj("id", "axis", angle, ease) for ms — turn a 3D model around one axis with easing (ease = 0 ~ 6 like moveEase · does not wait) · oje.setPanel now takes [x, y, z] corners (front id_1 = point 1 bottom-left · point 2 top-right)
 · can.Wheel · can.TouchCount · can.Touch1X · Touch1Y · Touch2X · Touch2Y — running total of the mouse wheel · touchpad (incl. two-finger pinch) and the positions of the first two fingers on the screen (for pinch zoom · see lib/pinchzoom.jbl in examples/chip)
+· oje.setLight("id", strength, color) — the object's (model · face) own glow · oje.setObjLight("id", strength, color) — the object becomes a light source (point light in that color · half at 4 units) · oje.setPoint("id", [x, y, z]) — an invisible point marker
+Fixed
+· HTML · APK games: 3D face textures could smear while turning the view — the drawing shader now uses high precision (highp) (phones · some Mac GPUs)
 
 0.9.2a
 Added

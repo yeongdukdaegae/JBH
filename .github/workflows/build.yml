@@ -617,8 +617,9 @@ jobs:
           dist\bin\jdh.exe new project PanelGame > $null; Copy-Item tests\fixtures\panel-main.jb PanelGame\main.jb -Force
           dist\bin\jdh.exe new project EaseGame > $null; Copy-Item tests\fixtures\ease-main.jb EaseGame\main.jb -Force
           dist\bin\jdh.exe new project Ease3D > $null; Copy-Item tests\fixtures\ease3d-main.jb Ease3D\main.jb -Force
-          foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame', 'EaseGame', 'Ease3D')) { dist\bin\jdh.exe build exe $g -o "$g.exe" > $null; if ($LASTEXITCODE) { Write-Host "✖ $g EXE 를 만들지 못했습니다"; $bad++ } }
-          $ps3 = foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame', 'EaseGame', 'Ease3D')) { Start-Process ".\$g.exe" -ArgumentList '--shot', "$g.png", '--shot-at', '9000' -RedirectStandardOutput "$g-out.txt" -RedirectStandardError "$g-err.txt" -PassThru }
+          dist\bin\jdh.exe new project LightGame > $null; Copy-Item tests\fixtures\light-main.jb LightGame\main.jb -Force
+          foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame', 'EaseGame', 'Ease3D', 'LightGame')) { dist\bin\jdh.exe build exe $g -o "$g.exe" > $null; if ($LASTEXITCODE) { Write-Host "✖ $g EXE 를 만들지 못했습니다"; $bad++ } }
+          $ps3 = foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame', 'EaseGame', 'Ease3D', 'LightGame')) { Start-Process ".\$g.exe" -ArgumentList '--shot', "$g.png", '--shot-at', '9000' -RedirectStandardOutput "$g-out.txt" -RedirectStandardError "$g-err.txt" -PassThru }
           foreach ($p in $ps3) { if (-not $p.WaitForExit(60000)) { $p.Kill() } }
           $bo = Get-Content BoxGame-out.txt -Encoding utf8; $bo; Get-Content BoxGame-err.txt -Encoding utf8
           foreach ($e in @('jook ball y=0.5 vy=0 hit=ground', 'jook a vx=0 b vx=4', 'jook gate=1 by=b', 'jook friction slide vx=0 ice vx=5', 'jook heavy vx=1 vz=0')) { if ($bo -notcontains $e) { Write-Host "✖ 없음 (jook): $e"; $bad++ } }
@@ -630,6 +631,17 @@ jobs:
           $eso = (Get-Content EaseGame-out.txt -Encoding utf8) + (Get-Content Ease3D-out.txt -Encoding utf8); $eso; Get-Content EaseGame-err.txt, Ease3D-err.txt -Encoding utf8
           foreach ($e in @('ease mid in slow=1 out fast=1', 'ease a end x=400', 'ease b end x=400', 'ease type 0 x=100', 'ease type 6 x=100', 'ease3d mid sin in slow=1 sin out fast=1', 'ease3d end a=4,0,-2 b=4,-2', 'ease3d ui x=50 y=60')) { if ($eso -notcontains $e) { Write-Host "✖ 없음 (moveEase): $e"; $bad++ } }
           foreach ($e in @('colmat h vx=30 l vx=80', 'colmat push vx=5', 'colmat friction rubber vx=0 plain vx=300', 'colmat tip fell=1 stay upright=1', 'colmat old y=-280 angle=0')) { if ($cmo -notcontains $e) { Write-Host "✖ 없음 (colliders 질량 · 회전): $e"; $bad++ } }
+          # (0.9.3a) oje.setLight("id", 세기, 색) 발광 · setObjLight 광원 · setPoint 마커 — 왼쪽 판 빨강 (발광) · 가운데 어두움 · 오른쪽 초록 (점 p 의 빛)
+          $lgo = Get-Content LightGame-out.txt -Encoding utf8; $lgo; Get-Content LightGame-err.txt -Encoding utf8
+          foreach ($e in @('light p=1.8,0,0.6', 'light ok')) { if ($lgo -notcontains $e) { Write-Host "✖ 없음 (빛): $e"; $bad++ } }
+          if (Test-Path LightGame.png) {
+            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\LightGame.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
+            $la = $bm.GetPixel([int]($bm.Width / 2 - 205 * $u), [int]($bm.Height / 2)); $lb = $bm.GetPixel([int]($bm.Width / 2), [int]($bm.Height / 2)); $lc = $bm.GetPixel([int]($bm.Width / 2 + 205 * $u), [int]($bm.Height / 2)); "light glow=$la dark=$lb lit=$lc"
+            if ($la.R -lt 200 -or $la.G -gt 120) { Write-Host "✖ setLight 발광 (빨강) 이 아닙니다: $la"; $bad++ }
+            if ($lb.G -gt 120) { Write-Host "✖ 빛을 받지 않은 판이 밝습니다: $lb"; $bad++ }
+            if ($lc.G -lt 180 -or $lc.R -gt 80) { Write-Host "✖ setObjLight (초록) 빛이 아닙니다: $lc"; $bad++ }
+            $bm.Dispose()
+          } else { Write-Host '✖ 빛 화면을 저장하지 못했습니다 (LightGame.png)'; $bad++ }
           dist\bin\jdh.exe new project SeoBad > $null; Set-Content SeoBad\main.jb "Use obJector call oje;`nUse Canvas call can;`nUse SeongBin call seo;`nrun{ oje.setDisplay(); seo.setUpCam(); }`n" -Encoding utf8
           $sb = cmd /c "dist\bin\jdh.exe check SeoBad 2>&1"; if ($LASTEXITCODE -eq 0 -or -not ($sb | Where-Object { "$_" -like '*YunMint*' })) { $sb; Write-Host '✖ SeongBin 과 obJector 를 같이 써도 검사를 통과했습니다'; $bad++ }
           # 예제 examples/octahedron (orbit3d.jbl · 정팔면체를 끌어 돌림): 검사

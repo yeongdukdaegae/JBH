@@ -54,7 +54,7 @@ static const Spec CAN_FUNCS[] = {{"setUi",1,{S_}},{"setasButton",1,{S_}},{"bindI
     {"sendtoScene",1,{S_}},{"popupScene",1,{S_}},{"closeScene",0},{"obj.setExistableScene",2,{S_,S_}},{NULL}};
 /* obJector 의 3D 명령 (나머지 이름은 DisPlayer 와 같은 명령 — 만든 2D 오브젝트는 모두 UI) · 실행은 M_DIS 와 같은 길 (gfx.c) */
 static const Spec OJE_FUNCS[] = {{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
-    {"setLight",2,{M13,F_}},{"setAmbient",1,{F_}},{"setModelPos",2,{S_,M13}},{"moveModel",3,{S_,M13,I_}},{"moveEase",3,{S_,M13,I_}},{"rotateModel",3,{S_,M13,I_}},{"setRotation",2,{S_,M13}},
+    {"setLight",2,{M13,F_}},{"setAmbient",1,{F_}},{"setObjLight",3,{S_,F_,C_}},{"setPoint",2,{S_,M13}},{"setModelPos",2,{S_,M13}},{"moveModel",3,{S_,M13,I_}},{"moveEase",3,{S_,M13,I_}},{"rotateModel",3,{S_,M13,I_}},{"setRotation",2,{S_,M13}},
     {"setModelScale",2,{S_,M13}},{"setModel",4,{M13,M13,S_,S_}},{"setSphere",4,{M13,M13,S_,C_}},{"setPlane",4,{M13,M13,S_,C_}},{"setMesh",6,{M13,M13,S_,CP,CP,C_}},{"setRenderMode",1,{S_}},{"setRenderDistance",1,{I_}},
     {"setPanel",4,{A_,A_,S_,C_}},{"setPolyPanel",6,{M12,M12,M12,M12,S_,C_}},{NULL}};
 static const Spec MAG_FUNCS[] = {{"importFile",1,{S_}},{"importFolder",1,{S_}},{"setObjTexture",4,{S_,S_,M12,M12}},
@@ -799,7 +799,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         } else if (!strcmp(al, OJE_ID)) {   /* obJector: 3D 명령 + DisPlayer 와 같은 이름의 명령 (2D 는 UI) */
             static const Spec OJE_ROT = {"rotateObj",3,{S_,A_,I_}};   /* 3D 모델: [x, y, z] 축마다 (rotateModel 과 같은 뜻) · UI (2D) 는 각도 — 실행 때 오브젝트로 가름 */
             static const Spec OJE_ROT4 = {"rotateObj",4,{S_,S_,F_,I_}};   /* (0.9.3) oje.rotateObj("id", "축", 각도, 이징) for ms; — 3D 모델 · 축 하나 · 이징 0 ~ 6 (moveEase 와 같음 · 0 = 없음) */
-            sp = spec(OJE_FUNCS, c->name); if (!sp && !strcmp(c->name, "rotateObj")) sp = c->args.n == 4 ? &OJE_ROT4 : &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
+            static const Spec OJE_GLOW = {"setLight",3,{S_,F_,C_}};   /* (0.9.3a) oje.setLight("id", 세기, 색) = 자체 발광 (2 인자는 빛 방향) */
+            sp = spec(OJE_FUNCS, c->name); if (sp && !strcmp(c->name, "setLight") && c->args.n == 3) sp = &OJE_GLOW; if (!sp && !strcmp(c->name, "rotateObj")) sp = c->args.n == 4 ? &OJE_ROT4 : &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
             if (sp && !strcmp(c->name, "setTilemap")) sp = NULL;
             if (!sp) E(c, "obJector 에 '%s' 명령어가 없습니다 (3D: %s · 그 밖에 DisPlayer 와 같은 명령)", c->name, specList(OJE_FUNCS, "", 0));
             SETSPEC(sp, M_DIS); c->oje = 1;

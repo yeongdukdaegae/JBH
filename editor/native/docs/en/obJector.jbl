@@ -58,6 +58,9 @@
 //   oje.setFov(degrees);                        vertical field of view (default 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 direction the light comes from (default [-0.4, 1, 0.6] = upper left front)
 //   oje.setAmbient(0.35);                       ambient light (0 ~ 1) — brightness of faces turned away from the light
+//   oje.setLight("id", 1, "#ffd166");         the object's own glow (model · face id_k) — bright in that color even without light (strength 0 = off · textured faces up to their original brightness)
+//   oje.setObjLight("id", 1, "#ffffff");      the object becomes a light source — lights nearby 3D faces in that color (point light · follows it · half at 4 units · does not light itself · strength 0 = off · up to 16)
+//   oje.setPoint("id", [x, y, z]);             an invisible point marker — call again to move it · works with setModelPos · moveModel · YunMint follow · lookAt · setObjLight
 //   oje.setRenderMode("range");                what to draw — "all" = everything (default) · "range" = only polygons within setRenderDistance of the eye · "watchable" = only polygons on screen (distance too)
 //   oje.setRenderDistance(100);                 draw distance (units · starts at 100 · 0 = no limit) — skip far things in wide or endless maps
 //   YunMint: yun.cam.name.follow("model id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (see the YunMint manual) — SeongBin cannot be used with obJector

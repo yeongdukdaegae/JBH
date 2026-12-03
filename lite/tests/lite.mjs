@@ -93,6 +93,8 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   want(lg,'obJector',['oje faces #ffffff #4080e0 #e08040 torus #ffffff #e63333','oje clone #4080e0 x=3 z=-2.5']);
   lg=await runWait('Yun',fx('yun-main.jb'),{},2000);want(lg,'YunMint',['yun ok']);
   lg=await runWait('Rm',fx('rmode-main.jb'),{},2000);want(lg,'setRenderMode',['rmode ok']);
+  lg=await runWait('Light',fx('light-main.jb'),{},2000);want(lg,'setLight glow · setObjLight · setPoint',['light p=1.8,0,0.6','light ok']);
+  {const a=await PX(-205,0),b=await PX(0,0),c=await PX(205,0);ok(a[0]>200&&a[1]<120,'Lite setLight glow red '+a);ok(b[1]<120,'Lite unlit panel dark '+b);ok(c[1]>180&&c[0]<80,'Lite setObjLight green '+c);}
   lg=await runWait('Panel',fx('panel-main.jb'),{},3000);want(lg,'setPanel',['panel p=-2,1 size=2x2 tri=2x2 quad z=-1','panel faces front=#ffffff back=#ffd166','panel stand pos=0,1,-1 size=2x2 yaw=90','panel floor pos=0,-1,0.5 size=2x3 pitch=90','rot axis y=90 nowait x0=0 slow=1 end x=90']);
   lg=await runWait('Jook',fx('jook-main.jb'),{},6000);want(lg,'jook',['jook ball y=0.5 vy=0 hit=ground','jook a vx=0 b vx=4','jook gate=1 by=b','jook friction slide vx=0 ice vx=5','jook heavy vx=1 vz=0']);
   lg=await runWait('JookRot',fx('jookrot-main.jb'),{},8000);want(lg,'jook rotation',['jookrot rot before=0','jookrot rot=1 angle0=0','jookrot h vx=2.4 l vx=6.4','jookrot tip fell=1 stay upright=1','jookrot fall flat=1 y=0.5']);

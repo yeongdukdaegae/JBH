@@ -58,6 +58,9 @@
 //   oje.setFov(度);                             縦の視野角 (既定 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 光が来る方向 (既定 [-0.4, 1, 0.6] = 左上手前)
 //   oje.setAmbient(0.35);                       環境光 (0 ~ 1) — 光に背を向けた面の明るさ
+//   oje.setLight("id", 1, "#ffd166");         そのオブジェクト (モデル · 面 id_k) 自体の発光 — 光を受けなくてもその色で明るい (強さ 0 = オフ · テクスチャ面は元の明るさまで)
+//   oje.setObjLight("id", 1, "#ffffff");      そのオブジェクトが光源 — 周りの 3D 面をその色で照らす (点光源 · 一緒に動く · 4 単位で半分 · 自分は照らさない · 強さ 0 = オフ · 最大 16)
+//   oje.setPoint("id", [x, y, z]);             見えない点マーカー — もう一度呼ぶと移動 · setModelPos · moveModel · YunMint follow · lookAt · setObjLight に使える
 //   oje.setRenderMode("range");                描画範囲 — "all" = すべて (最初) · "range" = 目から setRenderDistance 以内のポリゴンだけ · "watchable" = 画面に見えるポリゴンだけ (距離も)
 //   oje.setRenderDistance(100);                 描画距離 (単位 · 最初は 100 · 0 = 無制限) — 広いマップ · 無限マップで遠いものを省いて速く
 //   YunMint: yun.cam.名前.follow("モデル id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (YunMint の説明書) — SeongBin は obJector と使えない

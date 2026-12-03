@@ -1463,7 +1463,7 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
         a->body = b->body; a->btrig = b->btrig; a->bhold = b->bhold; a->bisTrig = b->bisTrig; a->bgrav = b->bgrav; a->banch = b->banch; a->bcolN = b->bcolN;
         memcpy(a->bvel, b->bvel, sizeof a->bvel); memcpy(a->boff, b->boff, sizeof a->boff); memcpy(a->bsize, b->bsize, sizeof a->bsize);
         a->brad = b->brad; a->be = b->be; a->bmass = b->bmass; a->bfric = b->bfric; a->bfricSet = b->bfricSet; a->btrigId = b->btrigId; a->bcolWith = b->bcolWith;
-        a->bdens = b->bdens; a->brot = b->brot; memcpy(a->bcom, b->bcom, sizeof a->bcom); memcpy(a->bw, b->bw, sizeof a->bw);
+        a->bdens = b->bdens; a->brot = b->brot; a->glow = b->glow; a->lightK = b->lightK; memcpy(a->glowC, b->glowC, sizeof a->glowC); memcpy(a->lightC, b->lightC, sizeof a->lightC); memcpy(a->bcom, b->bcom, sizeof a->bcom); memcpy(a->bw, b->bw, sizeof a->bw);
     }
     no->m3->nf = md->np; no->m3->fids = jb_alloc(sizeof(char *) * (md->np ? md->np : 1));
     for (int k = 0; k < md->np; k++) { char *t = jb_fmt("%s_%d", id, k + 1); no->m3->fids[k] = jb_in(t); free(t); }
@@ -1927,6 +1927,29 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (!(d > 0)) RT(c->args.v[2], "거리는 0 보다 커야 합니다"); CAM3.dist = d; CAM3.orbit = 1; camOrbitApply(); redraw(); return S_OK;
     }
     if (IS("orbitDrag")) { CAM3.drag = evn(c->args.v[0], env) != 0; if (CAM3.drag && !CAM3.orbit) { camFromEye(); CAM3.orbit = 1; } return S_OK; }
+    if (IS("setLight") && c->args.n == 3) {   /* (0.9.3a) oje.setLight("id", 세기, 색) = 그 오브젝트 (모델 · 면) 자체의 발광 · 0 = 끔 */
+        Obj *o = objOf(idArg(c, 0, env), c); if (!o->m3 || (o->kind != OK_M3D && o->kind != OK_F3D)) RT(c, "'%s' 은(는) 3D 오브젝트가 아닙니다 (setLight 의 발광은 3D 모델 · 면만)", o->id);
+        double k = numArg(c->args.v[1], env); if (!(k >= 0)) RT(c->args.v[1], "발광 세기는 0 이상입니다 (0 = 끔)");
+        char cc[8]; colorArg(c->args.v[2], env, cc); double r, g, b, q[3]; hexRgb(cc, q); r = q[0]; g = q[1]; b = q[2];
+        o->m3->glow = k; o->m3->glowC[0] = r / 255.0; o->m3->glowC[1] = g / 255.0; o->m3->glowC[2] = b / 255.0; redraw(); return S_OK;
+    }
+    if (IS("setObjLight")) {   /* (0.9.3a) oje.setObjLight("id", 세기, 색) = 그 오브젝트가 광원 (점광 · 따라 움직임 · 4 단위에서 절반 · 0 = 끔) — 면이면 그 모델 */
+        Obj *o = objOf(idArg(c, 0, env), c); if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
+        if (o->kind != OK_M3D || !o->m3) RT(c, "'%s' 은(는) 3D 오브젝트가 아닙니다 (광원은 3D 모델 · setPoint 마커만)", o->id);
+        double k = numArg(c->args.v[1], env); if (!(k >= 0)) RT(c->args.v[1], "빛의 세기는 0 이상입니다 (0 = 끔)");
+        char cc[8]; colorArg(c->args.v[2], env, cc); double r, g, b, q[3]; hexRgb(cc, q); r = q[0]; g = q[1]; b = q[2];
+        o->m3->lightK = k; o->m3->lightC[0] = r / 255.0; o->m3->lightC[1] = g / 255.0; o->m3->lightC[2] = b / 255.0; redraw(); return S_OK;
+    }
+    if (IS("setPoint")) {   /* (0.9.3a) oje.setPoint("id", [x, y, z]) = 보이지 않는 점 마커 (위치만 · 다시 쓰면 옮김 · follow · lookAt · setObjLight 에 씀) */
+        const char *id = idArg(c, 0, env); double p[3]; mat13(c->args.v[1], env, p);
+        if (!*id) RT(c, "오브젝트 id 가 비어 있습니다");
+        if (strchr(id, '<') || strchr(id, '>')) RT(c, "id 에 < > 는 쓸 수 없습니다 (태그는 oje.tagObj 로)");
+        Obj *o = obj_get(id);
+        if (o && !(o->kind == OK_M3D && o->m3 && o->m3->point)) RT(c, "'%s' 은(는) 이미 포인트가 아닌 오브젝트입니다", id);
+        if (!o) { camName(id, c); o = obj_new(jb_in(id), OK_M3D); o->m3 = jb_calloc(sizeof(M3)); o->m3->point = 1; o->scale[0] = o->scale[1] = 1; o->m3->sz = 1; o->pos[0] = p[0]; o->pos[1] = p[1]; o->m3->z = p[2]; obj_set(o); born(o, c); }
+        else { o->pos[0] = p[0]; o->pos[1] = p[1]; o->m3->z = p[2]; }
+        redraw(); return S_OK;
+    }
     if (IS("setLight")) {
         double d[3]; mat13(c->args.v[0], env, d); double L = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
         if (L < 1e-9) RT(c->args.v[0], "빛의 방향이 [0, 0, 0] 입니다"); for (int q = 0; q < 3; q++) CAM3.light[q] = d[q] / L;

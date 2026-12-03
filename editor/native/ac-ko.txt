@@ -209,6 +209,9 @@ obJector	setCamera	func	([눈], [보는 곳])	setCamera([0, 2, 6], [0, 0, 0]);$0
 obJector	setFov	func	(도)	setFov($0);	obJector · 세로 시야각 (기본 50)
 obJector	setLight	func	([x, y, z], 1)	setLight([-0.4, 1, 0.6], 1);$0	obJector · 빛이 오는 방향
 obJector	setAmbient	func	(0 ~ 1)	setAmbient($0);	obJector · 주변광
+obJector	setLight	func	("id", 세기, 색)	setLight("$0", 1, "#ffd166");	obJector · 오브젝트 자체 발광
+obJector	setObjLight	func	("id", 세기, 색)	setObjLight("$0", 1, "#ffffff");	obJector · 그 오브젝트가 광원
+obJector	setPoint	func	("id", [x, y, z])	setPoint("$0", [0, 0, 0]);	obJector · 점 마커
 obJector	setRenderMode	func	("all" | "range" | "watchable")	setRenderMode("$0");	obJector · 그리기 범위 (all · range · watchable)
 obJector	setRenderDistance	func	(거리)	setRenderDistance($0);	obJector · 그리기 거리 (0 = 끝 없음)
 obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)

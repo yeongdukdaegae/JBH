@@ -181,7 +181,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
     prog = gl.createProgram();
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p;attribute vec4 c;attribute vec2 t;uniform vec2 res;varying vec4 vc;varying vec2 vt;void main(){gl_Position=vec4(p.x/res.x*2.0-1.0,1.0-p.y/res.y*2.0,0.0,1.0);vc=c;vt=t;}'));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D tex;uniform float use;uniform vec4 md;varying vec4 vc;varying vec2 vt;void main(){vec4 k=vc*md;if(use>0.5)k*=texture2D(tex,vt);gl_FragColor=k;}'));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nuniform sampler2D tex;uniform float use;uniform vec4 md;varying vec4 vc;varying vec2 vt;void main(){vec4 k=vc*md;if(use>0.5)k*=texture2D(tex,vt);gl_FragColor=k;}'));
     gl.linkProgram(prog); gl.useProgram(prog);
     vb = gl.createBuffer(); ib = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);

@@ -209,6 +209,9 @@ obJector	setCamera	func	([eye], [look-at])	setCamera([0, 2, 6], [0, 0, 0]);$0	ob
 obJector	setFov	func	(deg)	setFov($0);	obJector · 垂直视场角 (默认 50)
 obJector	setLight	func	([x, y, z], 1)	setLight([-0.4, 1, 0.6], 1);$0	obJector · 光照方向
 obJector	setAmbient	func	(0 ~ 1)	setAmbient($0);	obJector · 环境光
+obJector	setLight	func	("id", 强度, 颜色)	setLight("$0", 1, "#ffd166");	obJector · 对象自身发光
+obJector	setObjLight	func	("id", 强度, 颜色)	setObjLight("$0", 1, "#ffffff");	obJector · 对象成为光源
+obJector	setPoint	func	("id", [x, y, z])	setPoint("$0", [0, 0, 0]);	obJector · 点标记
 obJector	setRenderMode	func	("all" | "range" | "watchable")	setRenderMode("$0");	obJector · 绘制范围 (all · range · watchable)
 obJector	setRenderDistance	func	(n)	setRenderDistance($0);	obJector · 绘制距离 (0 = 无限)
 obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)

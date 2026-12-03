@@ -963,6 +963,9 @@ static void render3d(DrawList *dl) {
     if (CAM3.roll != 0) { double r = CAM3.roll * D2R, cr = cos(r), sr = sin(r); for (int q = 0; q < 3; q++) { double R = C3R[q], U = C3U[q]; C3R[q] = R * cr + U * sr; C3U[q] = U * cr - R * sr; } }   /* YunMint rotateCam 의 z */
     C3f = (h / 2.0) / tan(CAM3.fov * D2R / 2);
     nT3B = 0; nH3 = 0; nG3 = 0; T3_BUDGET = 0;
+    /* (0.9.3a) 광원 오브젝트 (oje.setObjLight) — 점광 · 세기 × 색 × max(0, n·l) / (1 + (d/4)²) · 자기 자신은 비추지 않음 */
+    Obj *LO[16]; int nLO = 0;
+    for (int i = 0; i < dl->n && nLO < 16; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->lightK > 0 && !o->off) LO[nLO++] = o; }
     for (int i = 0; i < dl->n; i++) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
         Model3 *md = o->m3->model; M3 *m = o->m3;
@@ -1006,6 +1009,8 @@ static void render3d(DrawList *dl) {
             int al = fo && fo->alpha >= 0 ? fo->alpha : 255; if (o->alpha >= 0) al = al * o->alpha / 255;
             int r, g, b; hexRGB(hex, &r, &g, &b);
             double uvm[8]; SDL_Texture *tex = faceTex(fo, uvm);
+            double pc[3] = {0, 0, 0};   /* 광원은 면 (부분) 가운데에서 잼 — 삼각형마다 재면 같은 면에 금이 보임 */
+            if (nLO && pt->ntri) { for (int ti = 0; ti < pt->ntri; ti++) for (int q = 0; q < 3; q++) for (int a = 0; a < 3; a++) pc[a] += W[pt->t[ti][q]][a]; for (int a = 0; a < 3; a++) pc[a] /= 3.0 * pt->ntri; }
             for (int ti = 0; ti < pt->ntri; ti++) {
                 int ia = pt->t[ti][0], ib = pt->t[ti][1], ic = pt->t[ti][2];
                 if (mirror) { int q = ib; ib = ic; ic = q; }
@@ -1021,8 +1026,19 @@ static void render3d(DrawList *dl) {
                         if (out) continue;
                     }
                 }
-                double lit = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light));
-                SDL_Color col = {(Uint8)fmin(255, r * lit), (Uint8)fmin(255, g * lit), (Uint8)fmin(255, b * lit), (Uint8)al};
+                double lit = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)), lc[3] = {lit, lit, lit};
+                if (nLO) {
+                    const double *ctr = pc;
+                    for (int L = 0; L < nLO; L++) {
+                        Obj *lo = LO[L]; if (lo == o) continue;
+                        double d[3] = {lo->pos[0] - ctr[0], lo->pos[1] - ctr[1], lo->m3->z - ctr[2]}, dd = dot3(d, d), dl_ = sqrt(dd);
+                        double f = dl_ < 1e-9 ? 1 : fmax(0, dot3(nn, d) / dl_); f *= lo->m3->lightK / (1 + dd / 16);
+                        for (int q = 0; q < 3; q++) lc[q] += f * lo->m3->lightC[q];
+                    }
+                }
+                double gk = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glow : m->glow; const double *gc = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glowC : m->glowC;
+                double cr = r * lc[0] + 255 * gk * gc[0], cg = g * lc[1] + 255 * gk * gc[1], cb = b * lc[2] + 255 * gk * gc[2];
+                SDL_Color col = {(Uint8)fmin(255, cr), (Uint8)fmin(255, cg), (Uint8)fmin(255, cb), (Uint8)al};
                 if (Cm[ia][2] > NEAR3 && Cm[ib][2] > NEAR3 && Cm[ic][2] > NEAR3) {
                     if (nH3 == capH3) { capH3 = capH3 ? capH3 * 2 : 256; H3 = jb_realloc(H3, sizeof(Hit3) * capH3); }
                     Hit3 *ht = &H3[nH3++]; ht->face = fo; ht->model = o; int ix[3] = {ia, ib, ic};
