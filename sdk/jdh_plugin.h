@@ -4,8 +4,11 @@
  *   격리가 없습니다: 플러그인은 Dev. 와 같은 프로세스 · 같은 권한으로 돕니다 (창 핸들을 받아 에디터 자체를 고칠 수도 있음).
  *   잘못된 플러그인 때문에 Dev. 가 열리지 않으면 Shift 를 누른 채 열거나 jbdev.exe --no-plugins 로 엽니다 (플러그인을 불러오지 않음).
  *
- *   만들기:  jdh plugin new 이름        → 이름/이름.c (이 헤더를 씀)
- *            jdh plugin build 이름      → 이름/이름.dll (zig · x86_64-windows-gnu)
+ *   만들기:  jdh plugin new 이름 [--cpp] → 이름/이름.c (C++ 는 이름.cpp · 이 헤더를 씀)
+ *            jdh plugin build 이름      → 이름/이름.dll (zig · x86_64-windows-gnu · .cpp · .cc · .cxx 가 있으면 zig c++ 로 링크)
+ *
+ *   C · C++ 공용: 이 헤더는 C 와 C++ 에서 똑같이 씁니다 (JDH_PLUGIN = C++ 에서는 extern "C" · 아래 init · stop 선언도 extern "C").
+ *   C++ 예외는 Dev. 로 넘기지 마십시오 (명령 · 사건 · 창 프로시저 안에서 try / catch) — 넘어가면 Dev. 가 꺼집니다.
  *            jdh plugin install 이름/이름.dll   → %APPDATA%\JDH\plugins 에 복사 (켜기는 설정 창에서)
  *
  *   플러그인이 내보내는 함수:
@@ -30,7 +33,11 @@ extern "C" {
 #endif
 
 #define JDH_PLUGIN_API 2
+#ifdef __cplusplus
+#define JDH_PLUGIN extern "C" __declspec(dllexport)   /* C++ 에서도 이름이 바뀌지 않게 (GetProcAddress 가 찾음) */
+#else
 #define JDH_PLUGIN __declspec(dllexport)
+#endif
 
 /* 사건 (on 으로 받음) — arg 는 그 파일 · 프로젝트 경로 (없으면 L"") */
 enum { JDH_EV_PROJECT = 1,   /* 프로젝트를 엶 (arg = 폴더) */
@@ -122,6 +129,8 @@ typedef struct JdhHost {
     int (*running)(void);                      /* 실행 중이면 1 */
     HMODULE (*plugin)(const wchar_t *id);      /* 불러온 다른 플러그인 (부모 등) 의 DLL → GetProcAddress 로 그 플러그인이 내보낸 함수 · 없으면 NULL */
 } JdhHost;
+JDH_PLUGIN int  jdh_plugin_init(const JdhHost *h);
+JDH_PLUGIN void jdh_plugin_stop(void);
 /* 위계 (0.9.3a): plugin.json 의 "parent": "부모 id" — 부모가 켜져 있고 먼저 불러와져야 자식을 불러옴 (부모 init 이 0 이면 자식도 안 불러옴)
  *   「중요 설정」 에서 자식을 켜면 부모도 켜지고 · 부모를 끄면 자식도 꺼짐 · 목록은 부모 밑에 ㄴ 로 · 자식은 h->plugin(L"부모 id") 로 부모의 함수를 부름 */
 

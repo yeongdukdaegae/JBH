@@ -14,6 +14,7 @@
 · 「중요 설정」 에 「저장 및 재시작」 단추 — 플러그인 켜기 · 끄기 · 설치는 다시 열어야 적용되므로 파일을 저장하고 Dev. 를 다시 엶 (안전 모드도 풀림)
 · 플러그인은 컴파일러를 바꾸지 못함 — API 에 검사 · 실행 · 빌드에 닿는 함수가 없고, 컴파일러 환경 변수 (JDH_ZIG · JDH_SDK · JDH_RUNTIME …) 를 고쳐도 jdh 를 띄우기 직전에 되돌림
 · 표준 플러그인 개발 API = API II (jdh plugin new 의 틀도 API II) · 플러그인 탭 tabView / tabOpen (파일이 아닌 탭)
+· 플러그인을 C 와 C++ 공용으로: `jdh plugin new 이름 --cpp` (C++ 틀) · `jdh plugin build` 가 .cpp · .cc · .cxx 를 zig c++ 로 (C 파일과 섞어도 됨 · libc++ 는 DLL 안에) · jdh_plugin.h 는 C++ 에서 extern "C" (내보내는 이름이 바뀌지 않음)
 · 공식 플러그인 Emulator (sdk\plugins\emulator): 탭 줄에 늘 「초기 실행 예시」 탭 — 프로젝트를 창을 숨긴 채 실행해 시작 1.5초 뒤 화면을 보여 줌 (저장할 때마다 다시 · 「다시 찍기」 · Ctrl+Shift+E · DisPlayer 나 obJector 필요)
 · jdh run … --shot 그림 --shot-at ms --size WxH --hide --mute (미리보기 · <이름>-preview.exe) · 실행기 --hide · --shot 의 .bmp
 · Emulator: 도구 막대 「셸 열기」 왼쪽 ▣ 단추로 엶 · 탭에 「매크로 생성」 단추 (기능은 다음 판)

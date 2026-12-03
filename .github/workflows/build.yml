@@ -845,6 +845,11 @@ jobs:
           $env:JDH_HOME = ''; $env:JDH_LANG = 'ko'
           # 플러그인 (C DLL): jdh plugin build · pack (.jbp) · install → plugins\hello\ · plugins.txt 로 켬 → selftest 가 불러온 수 · 명령 · 도구 창을 남김
           dist\bin\jdh.exe plugin build sdk\plugins\hello; if ($LASTEXITCODE) { Write-Host '✖ 예제 플러그인을 빌드하지 못했습니다'; exit 1 }
+          # C++ 플러그인 (C · C++ 공용): --cpp 틀 + C 파일을 섞어 빌드 → DLL 이 생기는지
+          dist\bin\jdh.exe plugin new CppPl --cpp; Set-Content -Encoding utf8 CppPl\extra.c 'int cpl_c(int x) { void *p = 0; int *q = p; (void)q; return x + 1; }'
+          Add-Content -Encoding utf8 CppPl\CppPl.cpp "#include <string>`nextern `"C`" int cpl_c(int);`nJDH_PLUGIN int cpl_use(void) { std::wstring s = L`"ab`"; try { throw 1; } catch (int) {} return cpl_c((int)s.size()); }"
+          dist\bin\jdh.exe plugin build CppPl; if ($LASTEXITCODE -or -not (Test-Path CppPl\CppPl.dll)) { Write-Host '✖ C++ 플러그인을 빌드하지 못했습니다'; exit 1 }
+          Write-Host '[cpp-plugin] ok'
           dist\bin\jdh.exe plugin pack sdk\plugins\hello -o hello.jbp; if ($LASTEXITCODE) { Write-Host '✖ .jbp 로 묶지 못했습니다'; exit 1 }
           dist\bin\jdh.exe plugin install hello.jbp --yes; if ($LASTEXITCODE) { Write-Host '✖ .jbp 를 설치하지 못했습니다'; exit 1 }
           if (-not (Test-Path "$env:APPDATA\JDH\plugins\hello\hello.dll")) { Write-Host '✖ plugins\hello\hello.dll 이 없습니다'; exit 1 }

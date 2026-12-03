@@ -14,6 +14,7 @@
 · 「重要な設定」 に 「保存して再起動」 ボタン — プラグインのオン · オフ · インストールは再起動で反映されるため、ファイルを保存して Dev. を開き直す (セーフモードも解除)
 · プラグインはコンパイラを変更できない — API に検査 · 実行 · ビルドに触れる関数はなく、コンパイラの環境変数 (JDH_ZIG · JDH_SDK · JDH_RUNTIME …) を変えても jdh 起動直前に元に戻す
 · 標準プラグイン API = API II (jdh plugin new のひな形も API II) · プラグインタブ tabView / tabOpen (ファイルではないタブ)
+· プラグインを C と C++ 共用に: `jdh plugin new 名前 --cpp` (C++ ひな形) · `jdh plugin build` が .cpp · .cc · .cxx を zig c++ で (C ファイルと混在可 · libc++ は DLL 内) · jdh_plugin.h は C++ では extern "C" (エクスポート名が変わらない)
 · 公式プラグイン Emulator (sdk\plugins\emulator): タブ列に常に 「초기 실행 예시」 (起動プレビュー) タブ — ウィンドウを隠したままプロジェクトを実行し、開始 1.5 秒後の画面を表示 (保存のたびに更新 · 「다시 찍기」 · Ctrl+Shift+E · DisPlayer か obJector が必要)
 · jdh run … --shot ファイル --shot-at ms --size WxH --hide --mute (プレビュー · <名前>-preview.exe) · ランナー --hide · --shot の .bmp
 · Emulator: ツールバー 「シェルを開く」 の左の ▣ ボタンで開く · タブに 「매크로 생성」 (マクロ作成) ボタン (機能は次の版)

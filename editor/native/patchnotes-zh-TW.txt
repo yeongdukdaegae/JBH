@@ -14,6 +14,7 @@
 · 「重要設定」新增「儲存並重新啟動」按鈕 — 外掛程式的開關與安裝需重新啟動才會生效，因此儲存檔案並重新開啟 Dev. (同時離開安全模式)
 · 外掛程式無法變更編譯器 — API 中沒有涉及檢查 · 執行 · 建置的函式，編譯器環境變數 (JDH_ZIG · JDH_SDK · JDH_RUNTIME …) 被修改也會在啟動 jdh 前還原
 · 標準外掛程式 API = API II (jdh plugin new 範本也用 API II) · 外掛分頁 tabView / tabOpen (非檔案分頁)
+· 外掛程式可用 C 和 C++: `jdh plugin new 名稱 --cpp` (C++ 範本) · `jdh plugin build` 用 zig c++ 編譯 .cpp · .cc · .cxx (可與 C 檔案混用 · libc++ 在 DLL 內) · jdh_plugin.h 在 C++ 中為 extern "C" (匯出名稱不變)
 · 官方外掛 Emulator (sdk\plugins\emulator): 分頁列常駐「초기 실행 예시」(啟動預覽) 分頁 — 隱藏視窗執行專案並顯示啟動 1.5 秒後的畫面 (每次儲存時更新 · 「다시 찍기」 · Ctrl+Shift+E · 需要 DisPlayer 或 obJector)
 · jdh run … --shot 檔案 --shot-at ms --size WxH --hide --mute (預覽 · <名稱>-preview.exe) · 執行器 --hide · --shot 支援 .bmp
 · Emulator: 用工具列「開啟殼層」左側的 ▣ 按鈕開啟 · 分頁中有「매크로 생성」(建立巨集) 按鈕 (功能下一版)

@@ -2939,15 +2939,18 @@ static char *plugDir(void) {
 static int cmdPlugin(int argc, char **argv) {
     const char *b = argc > 2 ? argv[2] : NULL;
     if (b && !strcmp(b, "new")) {
-        if (argc < 4) die("이름이 필요합니다: jdh plugin new <이름>");
-        const char *nm = argv[3]; for (const char *q = nm; *q; q++) if (!isalnum((unsigned char)*q) && *q != '_' && *q != '-') die("플러그인 이름은 영문 · 숫자 · _ · - 만 씁니다: %s", nm);
+        if (argc < 4) die("이름이 필요합니다: jdh plugin new <이름> [--cpp]");
+        int cpp = 0; const char *nm = NULL;
+        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "--cpp")) cpp = 1; else if (!nm) nm = argv[i]; }
+        if (!nm) die("이름이 필요합니다: jdh plugin new <이름> [--cpp]"); for (const char *q = nm; *q; q++) if (!isalnum((unsigned char)*q) && *q != '_' && *q != '-') die("플러그인 이름은 영문 · 숫자 · _ · - 만 씁니다: %s", nm);
         if (isDir(nm)) die("이미 있는 폴더입니다: %s", nm);
-        mkdirs(nm); char *c = fmtdup("%s/%s.c", nm, nm);
+        mkdirs(nm); char *c = fmtdup("%s/%s.%s", nm, nm, cpp ? "cpp" : "c");
         char *src = fmtdup("/* %s — JawBreaker Dev. 플러그인 · 표준 API = API II (JDH_PLUGIN_API 2)\n"
             " *   jdh plugin build %s → %s/%s.dll · jdh plugin pack %s → .jbp (배포) · jdh plugin install %s.jbp · 설정 「중요 설정」 에서 켜고 「저장 및 재시작」\n"
             " *   헤더 jdh_plugin.h = JDH 설치 폴더의 sdk (jdh plugin build 가 찾아 줌) — 에디터는 바꿀 수 있지만 컴파일러는 바꾸지 못함 */\n"
             "#include \"jdh_plugin.h\"\n"
             "static const JdhHost *H;\n"
+            "%s"
             "static void hello(void *ud) { (void)ud; H->replace(L\"print(\\\"%s\\\");\"); }\n"
             "JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {\n"
             "    if (h->api < 2) return 0;   /* API II (0.9.3a) */\n"
@@ -2957,7 +2960,9 @@ static int cmdPlugin(int argc, char **argv) {
             "    h->log(L\"[%s] 불러왔습니다\");\n"
             "    return 1;\n"
             "}\n"
-            "JDH_PLUGIN void jdh_plugin_stop(void) {}\n", nm, nm, nm, nm, nm, nm, nm, nm, nm);
+            "JDH_PLUGIN void jdh_plugin_stop(void) {}\n", nm, nm, nm, nm, nm, nm,
+            cpp ? "/* C++: 같은 헤더 (JDH_PLUGIN = extern \"C\") · zig c++ 로 링크 · 예외는 Dev. 로 넘기지 말 것 (콜백 안에서 try / catch) */\n" : "",
+            nm, nm, nm);
         writeAll(c, (unsigned char *)src, strlen(src));
         char *jp = fmtdup("%s/plugin.json", nm), *js = fmtdup("{\n    \"id\": \"%s\",\n    \"name\": \"%s\",\n    \"version\": \"1.0\",\n    \"author\": \"\",\n    \"description\": \"\",\n    \"api\": %d,\n    \"dll\": \"%s.dll\"\n}\n", nm, nm, JDH_PLUGIN_API_NOW, nm);
         writeAll(jp, (unsigned char *)js, strlen(js));
@@ -2974,12 +2979,15 @@ static int cmdPlugin(int argc, char **argv) {
 #endif
         const char *nm = baseName(d); if (!*nm) die("폴더 이름을 알 수 없습니다: %s", dir);
         char *sdk = sdkDir(), *zig = zigCmd(), *out = fmtdup("%s/%s.dll", d, nm);
-        char *cmd = fmtdup("%s cc -target x86_64-windows-gnu -shared -O2 -I \"%s\" -o \"%s\"", zig, sdk, out);
-        int nc = 0; DIR *dd = opendir(d); struct dirent *e;
-        if (dd) { while ((e = readdir(dd))) { size_t L = strlen(e->d_name); if (L > 2 && (!strcmp(e->d_name + L - 2, ".c") || (L > 4 && !strcmp(e->d_name + L - 4, ".cpp")))) { cmd = catf(cmd, " \"%s/%s\"", d, e->d_name); nc++; } } closedir(dd); }
-        if (!nc) die("%s 에 .c 파일이 없습니다", dir);
+        char *srcs = strdup(""); int nc = 0, ncpp = 0; DIR *dd = opendir(d); struct dirent *e;
+        if (dd) { while ((e = readdir(dd))) { const char *x = strrchr(e->d_name, '.'); if (!x || x == e->d_name) continue;
+            int isC = !strcmp(x, ".c"), isCpp = !strcmp(x, ".cpp") || !strcmp(x, ".cc") || !strcmp(x, ".cxx");
+            if (isC || isCpp) { srcs = catf(srcs, " -x %s \"%s/%s\"", isC ? "c" : "c++", d, e->d_name); nc++; ncpp += isCpp; } } closedir(dd); }
+        if (!nc) die("%s 에 .c · .cpp 파일이 없습니다", dir);
+        /* C · C++ 공용: C++ 파일이 하나라도 있으면 zig c++ 로 링크 (libc++ 를 DLL 안에) · 파일마다 -x c / -x c++ 라 .c 는 C 로 컴파일됨 */
+        char *cmd = fmtdup("%s %s -target x86_64-windows-gnu -shared -O2 -I \"%s\" -o \"%s\"%s", zig, ncpp ? "c++" : "cc", sdk, out, srcs); cmd = catf(cmd, " -x none"); free(srcs);
         cmd = catf(cmd, " -luser32 -lgdi32 -lcomctl32 -lshell32 -lole32");
-        printf("  플러그인 빌드: %s (C 파일 %d개)\n", nm, nc);
+        printf("  플러그인 빌드: %s (소스 %d개%s)\n", nm, nc, ncpp ? " · C++" : "");
         if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
         printf("✔ 만들었습니다: %s\n  다음: jdh plugin install \"%s\"\n", out, out); free(cmd); free(out); free(sdk); free(zig); return 0;
     }

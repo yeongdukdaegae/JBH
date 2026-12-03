@@ -14,6 +14,7 @@
 · 「重要设置」中新增「保存并重启」按钮 — 插件的开关与安装需重启才生效，因此保存文件并重新打开 Dev. (同时退出安全模式)
 · 插件无法更改编译器 — API 中没有涉及检查 · 运行 · 构建的函数，编译器环境变量 (JDH_ZIG · JDH_SDK · JDH_RUNTIME …) 被修改也会在启动 jdh 前恢复
 · 标准插件 API = API II (jdh plugin new 模板也用 API II) · 插件选项卡 tabView / tabOpen (非文件选项卡)
+· 插件可用 C 和 C++: `jdh plugin new 名称 --cpp` (C++ 模板) · `jdh plugin build` 用 zig c++ 编译 .cpp · .cc · .cxx (可与 C 文件混用 · libc++ 在 DLL 内) · jdh_plugin.h 在 C++ 中为 extern "C" (导出名不变)
 · 官方插件 Emulator (sdk\plugins\emulator): 选项卡栏常驻「초기 실행 예시」(启动预览) 选项卡 — 隐藏窗口运行项目并显示启动 1.5 秒后的画面 (每次保存时更新 · 「다시 찍기」 · Ctrl+Shift+E · 需要 DisPlayer 或 obJector)
 · jdh run … --shot 文件 --shot-at ms --size WxH --hide --mute (预览 · <名称>-preview.exe) · 运行器 --hide · --shot 支持 .bmp
 · Emulator: 用工具栏「打开终端」左侧的 ▣ 按钮打开 · 选项卡中有「매크로 생성」(创建宏) 按钮 (功能下一版)
