@@ -41,14 +41,14 @@
 //   oje.setModelPos("id", [x, y, z]);           立即移到該位置
 //   oje.moveModel("id", [x, y, z], ms);         在 ms 內直線移動 (不等待)
 //   oje.moveEase("id", [x, y, z], 類型) for ms; 選擇速度曲線移動 (不等待 · 不寫 for = 1000ms)
-//                                類型 1 ~ 6 與 dis.moveEase 相同 · UI (2D) 物件只用 [x, y] 並等到結束
+//                                類型 0 ~ 6 與 dis.moveEase 相同 · UI (2D) 物件只用 [x, y] 並等到結束
 //   oje.setRotation("id", [x, y, z]);           設定旋轉角度
 //   oje.rotateModel("id", [x, y, z], ms);       從目前角度再旋轉 (ms 內 · 0 = 立即 · 旋轉中再次调用則從目標继续)
 //   oje.setModelScale("id", [x, y, z]);         尺寸
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     位置 (讀 · 寫) · obj.id.Xscale · Yscale · Zscale 尺寸 · obj.id.Color
 //   · 標籤 · removeObj · cloneObj (連同各面) · disableObj · BelongObj (歸屬程式碼) · 方法都與 2D 物件相同 · 不能單獨刪除或複製某個面
 //   oje.rotateObj("id", [x, y, z], ms);         3D 模型 (面則為其模型) 與 rotateModel 相同 — 按 x · y · z 軸 · UI (2D) 與 dis 一樣只取一個角度
-//   oje.rotateObj("id", "軸", 角度, 類型) for ms;   繞 "x" · "y" · "z" 中一個軸再旋轉 3D 模型 · 類型 = 與 moveEase 相同的 1 ~ 6 · 省略 for = 1000ms
+//   oje.rotateObj("id", "軸", 角度, 類型) for ms;   繞 "x" · "y" · "z" 中一個軸再旋轉 3D 模型 · 類型 = 與 moveEase 相同的 0 ~ 6 · 省略 for = 1000ms
 //                                · 不等待 (旋轉期間下一行立即執行)
 //
 // ── 相機 · 光 ──────────────────────────

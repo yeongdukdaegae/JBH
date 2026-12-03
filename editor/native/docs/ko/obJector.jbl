@@ -41,14 +41,14 @@
 //   oje.setModelPos("id", [x, y, z]);           바로 그 자리로
 //   oje.moveModel("id", [x, y, z], ms);         ms 동안 곧게 (기다리지 않음)
 //   oje.moveEase("id", [x, y, z], 종류) for ms; 빠르기 곡선을 골라 이동 (기다리지 않음 · for 를 빼면 1000ms)
-//                                종류 1 ~ 6 은 dis.moveEase 와 같음 · UI (2D) 오브젝트는 [x, y] 만 쓰고 끝날 때까지 기다림
+//                                종류 0 ~ 6 은 dis.moveEase 와 같음 · UI (2D) 오브젝트는 [x, y] 만 쓰고 끝날 때까지 기다림
 //   oje.setRotation("id", [x, y, z]);           돌림을 그 각도로
 //   oje.rotateModel("id", [x, y, z], ms);       지금 각도에서 더 돌림 (ms 동안 · 0 = 바로 · 도는 중에 또 부르면 그 목표에서 더)
 //   oje.setModelScale("id", [x, y, z]);         크기
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     위치 (읽기 · 넣기) · obj.id.Xscale · Yscale · Zscale 크기 · obj.id.Color
 //   · 태그 · removeObj · cloneObj (면도 같이) · disableObj · BelongObj (귀속 코드) · 메서드 모두 2D 오브젝트처럼 · 면만 지우거나 복제할 수는 없음
 //   oje.rotateObj("id", [x, y, z], ms);         3D 모델 (면이면 그 모델) 은 rotateModel 과 같음 — x · y · z 축마다 · UI (2D) 는 dis 처럼 각도 하나
-//   oje.rotateObj("id", "축", 각도, 종류) for ms;   3D 모델을 "x" · "y" · "z" 한 축으로 더 돌림 · 종류 = moveEase 와 같은 1 ~ 6 · for 를 빼면 1000ms
+//   oje.rotateObj("id", "축", 각도, 종류) for ms;   3D 모델을 "x" · "y" · "z" 한 축으로 더 돌림 · 종류 = moveEase 와 같은 0 ~ 6 · for 를 빼면 1000ms
 //                                · 기다리지 않음 (도는 동안 다음 줄이 바로 실행)
 //
 // ── 카메라 · 빛 ─────────────────────────

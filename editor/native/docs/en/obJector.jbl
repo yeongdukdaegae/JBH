@@ -41,14 +41,14 @@
 //   oje.setModelPos("id", [x, y, z]);           jump there
 //   oje.moveModel("id", [x, y, z], ms);         straight over ms (does not wait)
 //   oje.moveEase("id", [x, y, z], type) for ms; move with a chosen speed curve (does not wait · no for = 1000ms)
-//                                types 1 ~ 6 as in dis.moveEase · UI (2D) objects use [x, y] only and wait until done
+//                                types 0 ~ 6 as in dis.moveEase · UI (2D) objects use [x, y] only and wait until done
 //   oje.setRotation("id", [x, y, z]);           set the rotation
 //   oje.rotateModel("id", [x, y, z], ms);       rotate more from the current angle (over ms · 0 = at once · calling again while turning adds to the target)
 //   oje.setModelScale("id", [x, y, z]);         size
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     position (read · write) · obj.id.Xscale · Yscale · Zscale size · obj.id.Color
 //   · tags · removeObj · cloneObj (faces too) · disableObj · BelongObj (attached code) · methods all work like 2D objects · a face alone cannot be removed or cloned
 //   oje.rotateObj("id", [x, y, z], ms);         for a 3D model (a face = its model) the same as rotateModel — per x · y · z axis · UI (2D) takes one angle like dis
-//   oje.rotateObj("id", "axis", angle, ease) for ms;   turn a 3D model further around one axis "x" · "y" · "z" · ease = 1 ~ 6 like moveEase · without for = 1000ms
+//   oje.rotateObj("id", "axis", angle, ease) for ms;   turn a 3D model further around one axis "x" · "y" · "z" · ease = 0 ~ 6 like moveEase · without for = 1000ms
 //                                · does not wait (the next line runs while it turns)
 //
 // ── Camera · light ──────────────────────

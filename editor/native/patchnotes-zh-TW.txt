@@ -1,8 +1,8 @@
-0.9.3
+0.9.3a
 新增
 · oje.setPanel([x, y], [x, y], "id", 顏色) — 3D 空間中豎立的矩形板 (兩點 = 對角 · 雙面 · 面 id_1 正 · id_2 背) · oje.setPolyPanel — 3 · 4 個頂點的板 (與 dis.setObjPlg 相同寫法)
-· dis.moveEase("id", [x, y], 類型) for ms · oje.moveEase("id", [x, y, z], 類型) for ms — 選擇速度曲線移動 (1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out · 不寫 for = 1000ms)
-· oje.rotateObj("id", "軸", 角度, 類型) for ms — 繞一個軸緩動旋轉 3D 模型 (類型 = 與 moveEase 相同的 1 ~ 6 · 不等待) · oje.setPanel 改為兩個 [x, y, z] 角 (正面 id_1 = 第 1 點左下 · 第 2 點右上)
+· dis.moveEase("id", [x, y], 類型) for ms · oje.moveEase("id", [x, y, z], 類型) for ms — 選擇速度曲線移動 (0 無 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out · 不寫 for = 1000ms)
+· oje.rotateObj("id", "軸", 角度, 類型) for ms — 繞一個軸緩動旋轉 3D 模型 (類型 = 與 moveEase 相同的 0 ~ 6 · 不等待) · oje.setPanel 改為兩個 [x, y, z] 角 (正面 id_1 = 第 1 點左下 · 第 2 點右上)
 
 0.9.2a
 新增

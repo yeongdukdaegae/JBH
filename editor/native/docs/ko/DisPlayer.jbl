@@ -99,7 +99,7 @@
 //                                간격 = 가장자리에서 띄울 px (dis.setDisplay() 뒤에)
 //   dis.moveObj("id") to [x, y] for ms;     ms 동안 [x, y] 로 곧게 이동
 //   dis.moveEase("id", [x, y], 종류) for ms;  빠르기 곡선을 골라 [x, y] 로 이동 (끝날 때까지 기다림 · for 를 빼면 1000ms)
-//                                종류 1 ease in-out · 2 ease in · 3 ease out (세제곱) · 4 sin in-out · 5 sin in · 6 sin out
+//                                종류 0 이징 없음 · 1 ease in-out · 2 ease in · 3 ease out (세제곱) · 4 sin in-out · 5 sin in · 6 sin out
 //   dis.moveObj("id") to [x, y] for ms ease ("sinleft");
 //                                이동의 빠르기 곡선 — dis.setObjPos(…) for ms ease (…) 도 됨
 //                                "linear" 한결같이 (기본) · "sin" 사인 0° ~ 90° (끝에서 느려짐)

@@ -248,7 +248,7 @@ obJector	setObjColor	func	("id", 色)	setObjColor("$0", "#ffffff");	obJector · 
 obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
 obJector	setGlow	func	("id", 色, 強さ)	setGlow($0);	obJector · 光のにじみ — 形のまわりにその色がにじむ (強さ = にじむ距離 · 0 = なし)
 obJector	rotateObj	func	("id", [x, y, z], ms)	rotateObj("$0", [0, 90, 0], 500);	obJector · 3D モデルを x · y · z 軸ごとにさらに回す (rotateModel と同じ) · UI は角度 1 つ
-obJector	rotateObj	func	("id", "軸", 角度, 種類) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 3D モデルを 1 軸 (x · y · z) でイージング (1 ~ 6) しながら回す · 待たない
+obJector	rotateObj	func	("id", "軸", 角度, 種類) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 3D モデルを 1 軸 (x · y · z) でイージング (0 ~ 6) しながら回す · 待たない
 obJector	setRenderLimit	func	(int 半径)	setRenderLimit($0);	obJector · メインカメラの中心から半径 (画面ピクセル) の内側だけ描画 · 0 = 制限なし
 obJector	displayX	var	int	displayX	obJector · ディスプレイの幅 (画面単位)
 obJector	displayY	var	int	displayY	obJector · ディスプレイの高さ (画面単位)

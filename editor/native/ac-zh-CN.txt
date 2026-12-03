@@ -248,7 +248,7 @@ obJector	setObjColor	func	("id", 颜色)	setObjColor("$0", "#ffffff");	obJector 
 obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
 obJector	setGlow	func	("id", 颜色, 强度)	setGlow($0);	obJector · 光晕 — 该颜色在形状周围扩散 (强度 = 扩散距离 · 0 = 关闭)
 obJector	rotateObj	func	("id", [x, y, z], ms)	rotateObj("$0", [0, 90, 0], 500);	obJector · 按 x · y · z 轴再旋转 3D 模型 (与 rotateModel 相同) · UI 取一个角度
-obJector	rotateObj	func	("id", "轴", 角度, 类型) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 绕一个轴 (x · y · z) 缓动 (1 ~ 6) 旋转 3D 模型 · 不等待
+obJector	rotateObj	func	("id", "轴", 角度, 类型) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 绕一个轴 (x · y · z) 缓动 (0 ~ 6) 旋转 3D 模型 · 不等待
 obJector	setRenderLimit	func	(int 半径)	setRenderLimit($0);	obJector · 只绘制主摄像机中心半径 (屏幕像素) 以内的内容 · 0 = 无限制
 obJector	displayX	var	int	displayX	obJector · 显示画面宽度 (屏幕单位)
 obJector	displayY	var	int	displayY	obJector · 显示画面高度 (屏幕单位)

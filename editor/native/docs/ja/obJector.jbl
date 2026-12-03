@@ -41,14 +41,14 @@
 //   oje.setModelPos("id", [x, y, z]);           すぐにその位置へ
 //   oje.moveModel("id", [x, y, z], ms);         ms かけてまっすぐ (待たない)
 //   oje.moveEase("id", [x, y, z], 種類) for ms; 速さの曲線を選んで移動 (待たない · for を省くと 1000ms)
-//                                種類 1 ~ 6 は dis.moveEase と同じ · UI (2D) オブジェクトは [x, y] だけ使い終わるまで待つ
+//                                種類 0 ~ 6 は dis.moveEase と同じ · UI (2D) オブジェクトは [x, y] だけ使い終わるまで待つ
 //   oje.setRotation("id", [x, y, z]);           回転をその角度に
 //   oje.rotateModel("id", [x, y, z], ms);       今の角度からさらに回す (ms かけて · 0 = すぐ · 回転中にまた呼ぶとその目標からさらに)
 //   oje.setModelScale("id", [x, y, z]);         大きさ
 //   obj.id.Xpos · obj.id.Ypos · obj.id.Zpos     位置 (読み · 書き) · obj.id.Xscale · Yscale · Zscale 大きさ · obj.id.Color
 //   · タグ · removeObj · cloneObj (面も一緒に) · disableObj · BelongObj (帰属コード) · メソッドはすべて 2D オブジェクトと同じ · 面だけを消したり複製したりはできない
 //   oje.rotateObj("id", [x, y, z], ms);         3D モデル (面ならそのモデル) は rotateModel と同じ — x · y · z 軸ごと · UI (2D) は dis と同じく角度 1 つ
-//   oje.rotateObj("id", "軸", 角度, 種類) for ms;   3D モデルを "x" · "y" · "z" の 1 軸でさらに回す · 種類 = moveEase と同じ 1 ~ 6 · for なし = 1000ms
+//   oje.rotateObj("id", "軸", 角度, 種類) for ms;   3D モデルを "x" · "y" · "z" の 1 軸でさらに回す · 種類 = moveEase と同じ 0 ~ 6 · for なし = 1000ms
 //                                · 待たない (回っている間に次の行が実行される)
 //
 // ── カメラ · 光 ─────────────────────────

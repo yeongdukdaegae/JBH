@@ -97,7 +97,7 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   lg=await runWait('Jook',fx('jook-main.jb'),{},6000);want(lg,'jook',['jook ball y=0.5 vy=0 hit=ground','jook a vx=0 b vx=4','jook gate=1 by=b','jook friction slide vx=0 ice vx=5','jook heavy vx=1 vz=0']);
   lg=await runWait('JookRot',fx('jookrot-main.jb'),{},8000);want(lg,'jook rotation',['jookrot rot before=0','jookrot rot=1 angle0=0','jookrot h vx=2.4 l vx=6.4','jookrot tip fell=1 stay upright=1','jookrot fall flat=1 y=0.5']);
   lg=await runWait('ColMat',fx('colmat-main.jb'),{},6000);want(lg,'colliders mass · rotation',['colmat h vx=30 l vx=80','colmat push vx=5','colmat friction rubber vx=0 plain vx=300','colmat tip fell=1 stay upright=1','colmat old y=-280 angle=0']);
-  lg=await runWait('Ease',fx('ease-main.jb'),{},5000);want(lg,'moveEase',['ease mid in slow=1 out fast=1','ease a end x=400','ease b end x=400','ease type 6 x=100']);
+  lg=await runWait('Ease',fx('ease-main.jb'),{},5000);want(lg,'moveEase',['ease mid in slow=1 out fast=1','ease a end x=400','ease b end x=400','ease type 0 x=100','ease type 6 x=100']);
   lg=await runWait('Ease3D',fx('ease3d-main.jb'),{},5000);want(lg,'moveEase 3D',['ease3d mid sin in slow=1 sin out fast=1','ease3d end a=4,0,-2 b=4,-2','ease3d ui x=50 y=60']);
   {   // 글자 입력: 화면을 누르면 숨은 글 상자에 초점 → 친 글자 · Enter
     const r0=runMain('TextIn',fx('textin-main.jb'),{});await pg.waitForTimeout(400);

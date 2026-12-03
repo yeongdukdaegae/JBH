@@ -248,7 +248,7 @@ obJector	setObjColor	func	("id", color)	setObjColor("$0", "#ffffff");	obJector �
 obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
 obJector	setGlow	func	("id", color, strength)	setGlow($0);	obJector · glow — that color spreads around the shape (strength = distance · 0 = off)
 obJector	rotateObj	func	("id", [x, y, z], ms)	rotateObj("$0", [0, 90, 0], 500);	obJector · turn a 3D model further per x · y · z axis (same as rotateModel) · UI takes one angle
-obJector	rotateObj	func	("id", "axis", angle, ease) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · turn a 3D model around one axis (x · y · z) with easing (1 ~ 6) · does not wait
+obJector	rotateObj	func	("id", "axis", angle, ease) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · turn a 3D model around one axis (x · y · z) with easing (0 ~ 6) · does not wait
 obJector	setRenderLimit	func	(int radius)	setRenderLimit($0);	obJector · draw only within this radius (screen px) of the main camera · 0 = no limit
 obJector	displayX	var	int	displayX	obJector · display width (screen units)
 obJector	displayY	var	int	displayY	obJector · display height (screen units)

@@ -1,8 +1,8 @@
-0.9.3
+0.9.3a
 추가
 · oje.setPanel([x, y, z], [x, y, z], "id", 색) — 3D 공간의 직사각형 판 (두 점 = 마주 보는 꼭짓점 · 양면 · 앞 id_1 = 1점이 왼아래 · 2점이 오른위로 보이는 쪽 · 뒤 id_2 · y 가 같으면 누운 판) · oje.setPolyPanel — 꼭짓점 3 · 4 개 판 (dis.setObjPlg 와 같은 꼴)
-· dis.moveEase("id", [x, y], 종류) for ms · oje.moveEase("id", [x, y, z], 종류) for ms — 빠르기 곡선을 골라 이동 (1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out · for 를 빼면 1000ms)
-· oje.rotateObj("id", "축", 각도, 종류) for ms — 3D 모델을 한 축으로 이징하며 돌림 (종류 = moveEase 와 같은 1 ~ 6 · 기다리지 않음)
+· dis.moveEase("id", [x, y], 종류) for ms · oje.moveEase("id", [x, y, z], 종류) for ms — 빠르기 곡선을 골라 이동 (0 이징 없음 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out · for 를 빼면 1000ms)
+· oje.rotateObj("id", "축", 각도, 종류) for ms — 3D 모델을 한 축으로 이징하며 돌림 (종류 = moveEase 와 같은 0 ~ 6 · 기다리지 않음)
 
 0.9.2a
 추가

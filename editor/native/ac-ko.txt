@@ -248,7 +248,7 @@ obJector	setObjColor	func	("id", 색)	setObjColor("$0", "#ffffff");	obJector · 
 obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
 obJector	setGlow	func	("id", 색, 세기)	setGlow($0);	obJector · 빛 번짐 — 모양 둘레로 그 색이 번짐 (세기 = 번지는 거리 · 0 = 없앰)
 obJector	rotateObj	func	("id", [x, y, z], ms)	rotateObj("$0", [0, 90, 0], 500);	obJector · 3D 모델을 x · y · z 축마다 더 돌림 (rotateModel 과 같음) · UI 는 각도 하나
-obJector	rotateObj	func	("id", "축", 각도, 종류) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 3D 모델을 한 축 (x · y · z) 으로 이징 (1 ~ 6) 하며 더 돌림 · 기다리지 않음
+obJector	rotateObj	func	("id", "축", 각도, 종류) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 3D 모델을 한 축 (x · y · z) 으로 이징 (0 ~ 6) 하며 더 돌림 · 기다리지 않음
 obJector	setRenderLimit	func	(int 반지름)	setRenderLimit($0);	obJector · 메인 카메라 가운데에서 반지름(화면 픽셀) 안만 그림 · 0 = 제한 없음
 obJector	displayX	var	int	displayX	obJector · 디스플레이 가로 크기 (화면 단위)
 obJector	displayY	var	int	displayY	obJector · 디스플레이 세로 크기 (화면 단위)

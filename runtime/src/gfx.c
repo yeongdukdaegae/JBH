@@ -1224,10 +1224,10 @@ static void mat12(Node *a, Env *env, double *out) {
 static double numArg(Node *a, Env *env) { Value v = ev(a, env); if (a->chk && v.k != V_NUM) { char *k = kind_txt(v); RT(a, "리스트 항목이 숫자가 아닙니다 (값: %s)", k); } double r = v.k == V_NUM ? v.u.n : NAN; if (a->chk == TY_INT) r = trunc(r); v_free(&v); return r; }
 static char *strArg(Node *a, Env *env) { return evs(a, env); }
 static double tweenMs(Node *c, Env *env) { if (!c->forExpr) return 0; double ms = numArg(c->forExpr, env); if (ms < 0) { char *s = fmt_any(v_num(ms)); RT(c->forExpr, "바뀌는 시간은 0 이상이어야 합니다 (받은 값: %s)", s); } return ms; }
-static int easeTypeAt(Node *c, Env *env, int k) {   /* moveEase · oje.rotateObj 의 이징 종류 1 ~ 6 → jb_ease 11 ~ 16 */
+static int easeTypeAt(Node *c, Env *env, int k) {   /* moveEase · oje.rotateObj 의 이징 종류 0 ~ 6 → 0 (이징 없음 · 고른 빠르기) · jb_ease 11 ~ 16 */
     double e = numArg(c->args.v[k], env);
-    if (!(e >= 1 && e <= 6 && e == (int)e)) { char *s = fmt_any(v_num(e)); RT(c->args.v[k], "%s 의 이징 종류는 1 ~ 6 입니다 (받은 값: %s)", c->name, s); }
-    return 10 + (int)e;
+    if (!(e >= 0 && e <= 6 && e == (int)e)) { char *s = fmt_any(v_num(e)); RT(c->args.v[k], "%s 의 이징 종류는 0 ~ 6 입니다 (0 = 이징 없음 · 받은 값: %s)", c->name, s); }
+    return e == 0 ? 0 : 10 + (int)e;
 }
 static int easeTypeArg(Node *c, Env *env) { return easeTypeAt(c, env, 2); }
 static double easeMs(Node *c, Env *env) {

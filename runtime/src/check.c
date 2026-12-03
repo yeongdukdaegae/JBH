@@ -797,7 +797,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             SETSPEC(sp, M_JAW);
         } else if (!strcmp(al, OJE_ID)) {   /* obJector: 3D 명령 + DisPlayer 와 같은 이름의 명령 (2D 는 UI) */
             static const Spec OJE_ROT = {"rotateObj",3,{S_,A_,I_}};   /* 3D 모델: [x, y, z] 축마다 (rotateModel 과 같은 뜻) · UI (2D) 는 각도 — 실행 때 오브젝트로 가름 */
-            static const Spec OJE_ROT4 = {"rotateObj",4,{S_,S_,F_,I_}};   /* (0.9.3) oje.rotateObj("id", "축", 각도, 이징) for ms; — 3D 모델 · 축 하나 · 이징 1 ~ 6 (moveEase 와 같음) */
+            static const Spec OJE_ROT4 = {"rotateObj",4,{S_,S_,F_,I_}};   /* (0.9.3) oje.rotateObj("id", "축", 각도, 이징) for ms; — 3D 모델 · 축 하나 · 이징 0 ~ 6 (moveEase 와 같음 · 0 = 없음) */
             sp = spec(OJE_FUNCS, c->name); if (!sp && !strcmp(c->name, "rotateObj")) sp = c->args.n == 4 ? &OJE_ROT4 : &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
             if (sp && !strcmp(c->name, "setTilemap")) sp = NULL;
             if (!sp) E(c, "obJector 에 '%s' 명령어가 없습니다 (3D: %s · 그 밖에 DisPlayer 와 같은 명령)", c->name, specList(OJE_FUNCS, "", 0));
@@ -917,12 +917,12 @@ argCheck:;
     if (c->oje && IS(M_DIS, "rotateObj") && c->args.n == 4) {
         Node *ax = c->args.v[1], *e = c->args.v[3];
         if (ax->k == N_STR && !(strlen(ax->str) == 1 && strchr("xyzXYZ", ax->str[0]))) E(ax, "rotateObj 의 축은 \"x\" · \"y\" · \"z\" 입니다 (받은 값: \"%s\")", ax->str);
-        if (e->k == N_NUM && !(e->num >= 1 && e->num <= 6 && e->num == (int)e->num)) E(e, "rotateObj 의 이징 종류는 1 ~ 6 입니다 (1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", e->raw);
+        if (e->k == N_NUM && !(e->num >= 0 && e->num <= 6 && e->num == (int)e->num)) E(e, "rotateObj 의 이징 종류는 0 ~ 6 입니다 (0 이징 없음 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", e->raw);
         if (c->toExpr) E(c->toExpr, "rotateObj 뒤에는 to 를 쓸 수 없습니다 — %s.rotateObj(\"id\", \"y\", 90, 종류) for ms; 로 씁니다", c->lib);
     }
     if (IS(M_DIS, "moveEase")) {
         Node *e = c->args.v[2];
-        if (e->k == N_NUM && !(e->num >= 1 && e->num <= 6 && e->num == (int)e->num)) E(e, "moveEase 의 이징 종류는 1 ~ 6 입니다 (1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", e->raw);
+        if (e->k == N_NUM && !(e->num >= 0 && e->num <= 6 && e->num == (int)e->num)) E(e, "moveEase 의 이징 종류는 0 ~ 6 입니다 (0 이징 없음 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", e->raw);
         if (c->toExpr) E(c->toExpr, "moveEase 뒤에는 to 를 쓸 수 없습니다 — %s.moveEase(\"id\", [x, y], 종류) for ms; 로 씁니다", c->lib);
     }
     if (IS(M_CAN, "bindInput")) {
