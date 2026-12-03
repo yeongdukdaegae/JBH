@@ -8,12 +8,13 @@ run{
     oje.orbitCamera(20, 15, 9);
     oje.setCube([0, 0, 0], [1, 1, 1], "a", "#ffffff");
     oje.setCube([0, 2, 0], [1, 1, 1], "b", "#ffffff");
+    var float call t0 = jaw.nowTime;
     oje.moveEase("a", [4, 0, -2], 5) for 1000;
     oje.moveEase("b_1", [4, 2, -2], 6) for 1000;
     jaw.wait(250);
     var int call inSlow = 0;
     var int call outFast = 0;
-    if [obj.a.Xpos < 0.8]{ inSlow = 1; }
+    if [obj.a.Xpos < 4 * (jaw.nowTime - t0) * 0.8]{ inSlow = 1; }   // 실제로 지난 시간의 직선보다 아래
     if [obj.b.Xpos > 1.2]{ outFast = 1; }
     print("ease3d mid sin in slow=" + inSlow + " sin out fast=" + outFast);
     jaw.wait(1000);

@@ -31,7 +31,7 @@ run{
     jaw.wait(200);
     var int call inSlow = 0;
     var int call outFast = 0;
-    if [obj.a.Xpos < 60]{ inSlow = 1; }
+    if [obj.a.Xpos < obj.b.Xpos]{ inSlow = 1; }   // a 가 먼저 출발했는데도 뒤처짐 (같은 순간 비교 — 늦게 재도 맞음)
     if [obj.b.Xpos > 150]{ outFast = 1; }
     print("ease mid in slow=" + inSlow + " out fast=" + outFast);
 }

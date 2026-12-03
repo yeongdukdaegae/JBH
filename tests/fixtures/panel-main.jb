@@ -23,11 +23,14 @@ run{
     // oje.rotateObj("id", "축", 각도, 이징) for ms; — 기다리지 않음 · 이징 2 = ease in (처음엔 느림)
     oje.setCube([0, 3, 0], [0.5, 0.5, 0.5], "r", "#ffffff");
     oje.rotateObj("r", "y", 90, 3) for 0;
+    var float call t0 = jaw.nowTime;
     oje.rotateObj("r", "x", 90, 2) for 1000;
     var float call x0 = jook.obj.r.angle.X;
     jaw.wait(300);
+    // 느림 = 실제로 지난 시간의 직선 (90 × 지난 ms / 1000) 보다 한참 아래 (CI 에서 EXE 여럿이면 wait 가 늦게 끝날 수 있음)
+    var float call lin = 90 * (jaw.nowTime - t0);
     var int call slow = 0;
-    if [jook.obj.r.angle.X > 0 && jook.obj.r.angle.X < 20]{ slow = 1; }
+    if [jook.obj.r.angle.X < lin * 0.6]{ slow = 1; }
     jaw.wait(1000);
     print("rot axis y=" + jook.obj.r.angle.Y + " nowait x0=" + x0 + " slow=" + slow + " end x=" + jook.obj.r.angle.X);
 }
