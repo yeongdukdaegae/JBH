@@ -59,7 +59,7 @@ if(await pg.evaluate(()=>!document.getElementById('modal').hidden)){await pg.cli
 await r;await pg.waitForTimeout(300);
 ok((await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent))).some(x=>x.includes('Locmitt')&&x.includes('JawBreaker Dev.')),'Lite: Locmitt is not in Lite');
 ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no server project kind');
-// 다각형 텍스쳐 · mag.rotateTexture (0.9.2 · EXE 와 같은 plgtex-main.jb · CI 와 같은 픽셀) · Lite 에는 3D (obJector · YunMint) 가 없음 = 「JawBreaker Dev. 에서만」 오류 (사용자가 정함)
+// 다각형 텍스쳐 · mag.rotateTexture (0.9.2 · EXE 와 같은 plgtex-main.jb · CI 와 같은 픽셀) · Lite 에도 3D 가 있음 (0.9.3)
 {
   const fs=await import('fs');
   const png='data:image/png;base64,'+fs.readFileSync(ROOT+'/tests/fixtures/plgtex-grid.png').toString('base64');
@@ -85,12 +85,26 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   ok(c[0]+c[1]+c[2]<=30,'Lite polygon texture: outside triangle clipped '+c);ok(d[0]>=150,'Lite rotateTexture 90: top-left '+d);
   await pg.screenshot({path:(process.env.SHOT_DIR||'/tmp')+'/lite-plgtex.png'});
   await pg.setViewportSize({width:1100,height:800});
-  for(const [nm,f] of [['obJector','oje-main.jb'],['obJector','yun-main.jb'],['obJector','rmode-main.jb']]){
-    lg=await runMain('No3D',fs.readFileSync(ROOT+'/tests/fixtures/'+f,'utf8'),{});
-    ok(lg.some(x=>x.includes(nm)&&x.includes('JawBreaker Dev. 에서만')),'Lite: no 3D — '+f+' → '+nm+' Dev. only');
+  // 3D (obJector · YunMint · jook) · 회전 물리 · 머티리얼 · moveEase · setPanel · 시간대 · 글자 입력 — Lite 에도 있음 (0.9.3 · 사용자가 정함) · EXE (CI) 와 같은 줄
+  const fx=f=>fs.readFileSync(ROOT+'/tests/fixtures/'+f,'utf8');
+  const want=(lg,name,lines)=>{for(const l of lines)ok(lg.includes(l),`Lite ${name}: ${l}`+(lg.includes(l)?'':' — 받은 줄: '+lg.slice(-6).join(' | ')));};
+  const runWait=async(name,main,extra,ms)=>{lg=await runMain(name,main,extra);for(let t=0;t<ms&&!lg.some(x=>/^■/.test(x));t+=300){await pg.waitForTimeout(300);lg=await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent));}return lg;};
+  lg=await runWait('Oje',fx('oje-main.jb'),{'oje-torus.obj':fx('oje-torus.obj'),'oje-torus.mtl':fx('oje-torus.mtl'),'oje-grid.png':png},3000);
+  want(lg,'obJector',['oje faces #ffffff #4080e0 #e08040 torus #ffffff #e63333','oje clone #4080e0 x=3 z=-2.5']);
+  lg=await runWait('Yun',fx('yun-main.jb'),{},2000);want(lg,'YunMint',['yun ok']);
+  lg=await runWait('Rm',fx('rmode-main.jb'),{},2000);want(lg,'setRenderMode',['rmode ok']);
+  lg=await runWait('Panel',fx('panel-main.jb'),{},3000);want(lg,'setPanel',['panel p=-2,1 size=2x2 tri=2x2 quad z=-1','panel faces front=#ffffff back=#ffd166']);
+  lg=await runWait('Jook',fx('jook-main.jb'),{},6000);want(lg,'jook',['jook ball y=0.5 vy=0 hit=ground','jook a vx=0 b vx=4','jook gate=1 by=b','jook friction slide vx=0 ice vx=5','jook heavy vx=1 vz=0']);
+  lg=await runWait('JookRot',fx('jookrot-main.jb'),{},8000);want(lg,'jook rotation',['jookrot rot before=0','jookrot rot=1 angle0=0','jookrot h vx=2.4 l vx=6.4','jookrot tip fell=1 stay upright=1','jookrot fall flat=1 y=0.5']);
+  lg=await runWait('ColMat',fx('colmat-main.jb'),{},6000);want(lg,'colliders mass · rotation',['colmat h vx=30 l vx=80','colmat push vx=5','colmat friction rubber vx=0 plain vx=300','colmat tip fell=1 stay upright=1','colmat old y=-280 angle=0']);
+  lg=await runWait('Ease',fx('ease-main.jb'),{},5000);want(lg,'moveEase',['ease mid in slow=1 out fast=1','ease a end x=400','ease b end x=400','ease type 6 x=100']);
+  lg=await runWait('Ease3D',fx('ease3d-main.jb'),{},5000);want(lg,'moveEase 3D',['ease3d mid sin in slow=1 sin out fast=1','ease3d end a=4,0,-2 b=4,-2','ease3d ui x=50 y=60']);
+  {   // 글자 입력: 화면을 누르면 숨은 글 상자에 초점 → 친 글자 · Enter
+    const r0=runMain('TextIn',fx('textin-main.jb'),{});await pg.waitForTimeout(400);
+    await pg.click('#discv');await pg.keyboard.insertText('안녕 ab');await pg.keyboard.press('Enter');
+    lg=await r0;for(let t=0;t<3000&&!lg.some(x=>/^■/.test(x));t+=300){await pg.waitForTimeout(300);lg=await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent));}
+    want(lg,'textInput',['input done=1 text=안녕 ab','input cleared=[] done=0']);
   }
-  lg=await runMain('No3D','Use jawbreaker call jaw;\nUse YunMint call yun;\nrun{ yun.setUpCam(); }\n',{});
-  ok(lg.some(x=>x.includes('YunMint')&&x.includes('JawBreaker Dev. 에서만')),'Lite: no 3D — YunMint Dev. only');
 }
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();
