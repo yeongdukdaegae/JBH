@@ -93,9 +93,9 @@ static int checkUpdate(const wchar_t *dir) {
     wchar_t no[8]; DWORD nn = GetEnvironmentVariableW(L"JDH_NO_UPDATE", no, 8);
     if (nn && nn < 8 && wcscmp(no, L"0")) return 0;
     char out[64]; DWORD code = 0;
-    if (!runJdh(dir, L"update --check", 0, 5000, out, sizeof out, &code) || code != 10) return 0;
+    if (!runJdh(dir, L"update --check", 0, 15000, out, sizeof out, &code) || code != 10) return 0;
     char ver[24]; int n = 0;
-    for (; n < 23 && ((out[n] >= '0' && out[n] <= '9') || out[n] == '.'); n++) ver[n] = out[n];
+    for (; n < 23 && ((out[n] >= '0' && out[n] <= '9') || out[n] == '.' || (out[n] >= 'a' && out[n] <= 'z')); n++) ver[n] = out[n];   /* 0.9.3a 처럼 끝 글자까지 (전에는 a 를 버려 0.9.3 으로 보이고 건너뛴 0.9.3 과 섞였음) */
     ver[n] = 0; if (!n) return 0;
     /* "아니요" 로 건너뛴 버전: %APPDATA%\JDH\update-skip.txt */
     wchar_t app[MAX_PATH], skip[MAX_PATH]; skip[0] = 0;
@@ -107,7 +107,7 @@ static int checkUpdate(const wchar_t *dir) {
         if (f != INVALID_HANDLE_VALUE) { char old[24]; DWORD got = 0; ReadFile(f, old, 23, &got, NULL); old[got] = 0; CloseHandle(f); if (!strcmp(old, ver)) return 0; }
     }
     wchar_t wver[24], msg[512]; for (int i = 0; i <= n; i++) wver[i] = (wchar_t)ver[i];
-    _snwprintf(msg, 512, L"새 버전 %ls 이(가) 나왔습니다. 업데이트하시겠습니까?\n\n예: 지금 업데이트 — 바뀐 파일만 받아 검사한 뒤 바꿉니다\n아니요: 이 버전은 다시 묻지 않음\n취소: 다음에 다시 물음", wver); msg[511] = 0;
+    _snwprintf(msg, 512, L"새 버전 %ls 이(가) 나왔습니다 (지금 " JDH_VER_W L"). 업데이트하시겠습니까?\n\n예: 지금 업데이트 — 바뀐 파일만 받아 검사한 뒤 바꿉니다\n아니요: 이 버전은 다시 묻지 않음\n취소: 다음에 다시 물음", wver); msg[511] = 0;
     int r = MessageBoxW(NULL, msg, L"JawBreaker Dev. 업데이트", MB_YESNOCANCEL | MB_ICONQUESTION);
     if (r == IDNO && skip[0]) {
         HANDLE f = CreateFileW(skip, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
