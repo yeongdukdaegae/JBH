@@ -1,0 +1,28 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+// 휠 · 손가락 시험 (can.Wheel · can.TouchCount · can.Touch1X/Y · Touch2X/Y · 0.9.3a)
+//   EXE: --keys "300:wheel@2.5:d,500:touch@1;-50;0:d,550:touch@2;50;20:d,800:tmove@1;-100;0:d,1000:touch@1;-100;0:u,1200:touch@2;50;20:u"
+//   Lite: 휠 deltaY -250 · pointerType touch 포인터 이벤트 (같은 자리)
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    print("start wheel=" + can.Wheel + " n=" + can.TouchCount + " t1=" + can.Touch1X);
+    var int call w = 0;
+    loop [can.Wheel == 0 && w < 600]{ dis.waitF(1); w = w + 1; }
+    dis.waitF(2);
+    print("wheel=" + can.Wheel);
+    w = 0;
+    loop [can.TouchCount < 2 && w < 600]{ dis.waitF(1); w = w + 1; }
+    print("touch n=" + can.TouchCount + " a=" + can.Touch1X + "," + can.Touch1Y + " b=" + can.Touch2X + "," + can.Touch2Y);
+    w = 0;
+    loop [can.Touch1X > -90 && w < 600]{ dis.waitF(1); w = w + 1; }
+    print("touch move a=" + can.Touch1X + " gap=" + round(sqrt((can.Touch2X - can.Touch1X) * (can.Touch2X - can.Touch1X) + (can.Touch2Y - can.Touch1Y) * (can.Touch2Y - can.Touch1Y))));
+    w = 0;
+    loop [can.TouchCount > 1 && w < 600]{ dis.waitF(1); w = w + 1; }
+    print("touch up n=" + can.TouchCount + " first=" + can.Touch1X + "," + can.Touch1Y + " second=" + can.Touch2X);
+    w = 0;
+    loop [can.TouchCount > 0 && w < 600]{ dis.waitF(1); w = w + 1; }
+    print("touch end n=" + can.TouchCount);
+    jaw.terminate();
+}

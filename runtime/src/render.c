@@ -1272,6 +1272,8 @@ static int pDown; static long tapF = -9; static double mx, my; static int mIn; s
 static Click clickLog[32]; static int nClick;
 static PtrEv ptrLog[256]; static int nPtr; static long pSeq;
 static double ptrs[16][3]; static int nPtrs;
+static double fing[16][3]; static int nFing;   /* 화면에 닿은 손가락 (id · x · y) — 닿은 차례 · can.TouchCount · Touch1X … */
+static double wheelSum;                        /* can.Wheel — 휠 · 터치패드 두 손가락 누적 (위 / 오므림 반대 = +) */
 static struct { int sc; char names[4][24]; int n; } held[64]; static int nHeld;
 static struct { char name[24]; long f; } taps[64]; static int nTaps;
 static double downAt[16][4]; static int nDown;   /* id, x, y, f */
@@ -1318,6 +1320,20 @@ void in_mouse(double *x, double *y) { *x = mx; *y = my; }
 int in_clicks(Click **out) { *out = clickLog; return opened ? nClick : 0; }
 int in_ptrlog(PtrEv **out) { *out = ptrLog; return opened ? nPtr : 0; }
 int in_pointers(double (**xy)[3]) { *xy = ptrs; return opened ? nPtrs : 0; }
+double in_wheel(void) { return wheelSum; }
+int in_touch(int i, double *x, double *y) {
+    if (!opened) return 0;
+    if (i < 0) return nFing;
+    if (i >= nFing) return 0;
+    *x = fing[i][1]; *y = fing[i][2]; return 1;
+}
+static void fingSet(int id, double x, double y, int kind) {   /* kind 0 움직임 · 1 닿음 · 2 뗌 */
+    int fi = -1; for (int i = 0; i < nFing; i++) if ((int)fing[i][0] == id) fi = i;
+    if (kind == 2) { if (fi >= 0) { memmove(fing[fi], fing[fi + 1], sizeof fing[0] * (nFing - fi - 1)); nFing--; } return; }
+    if (fi < 0) { if (kind == 0 || nFing >= 16) return; fi = nFing++; }
+    fing[fi][0] = id; fing[fi][1] = x; fing[fi][2] = y;
+}
+void in_wheel_add(double d) { wheelSum += d; }
 static void keyDown(SDL_Keysym ks, int repeat) {
     char nm[4][24]; int n; keyNames(ks, nm, &n);
     int hi = -1; for (int i = 0; i < nHeld; i++) if (held[i].sc == ks.scancode) hi = i;
@@ -1372,6 +1388,14 @@ static void keyScript(void) {
         if (ks[i].done || now < ks[i].t) continue; ks[i].done = 1;
         if (!strncmp(ks[i].key, "text@", 5)) { if (ks[i].down) ti_append(ks[i].key + 5); continue; }   /* text@글자 — jaw.textInput 의 시험 (입력기 대신) */
         if (!strcmp(ks[i].key, "enter") && ks[i].down) ti_enter();
+        if (!strncmp(ks[i].key, "wheel@", 6)) { if (ks[i].down) wheelSum += atof(ks[i].key + 6); continue; }   /* wheel@칸 — can.Wheel 의 시험 */
+        if (!strncmp(ks[i].key, "touch@", 6) || !strncmp(ks[i].key, "tmove@", 6)) {   /* touch@번호;x;y (:d 닿음 · :u 뗌) · tmove@번호;x;y — 손가락 시험 (화면 단위) */
+            int fid = 0; double x = 0, y = 0; sscanf(ks[i].key + 6, "%d;%lf;%lf", &fid, &x, &y); fid += 2;
+            int kind = ks[i].key[0] == 't' && ks[i].key[1] == 'm' ? 0 : ks[i].down ? 1 : 2;
+            fingSet(fid, x, y, kind);
+            if (kind == 1) ptrDown(fid, x, y); else if (kind == 0) { mx = x; my = y; ptrMove(fid, x, y); } else ptrUp(fid, x, y);
+            continue;
+        }
         if (!strncmp(ks[i].key, "click@", 6)) {   /* click@x;y (화면 단위) */
             double x = 0, y = 0; sscanf(ks[i].key + 6, "%lf;%lf", &x, &y);
             if (ks[i].down) ptrDown(1, x, y);
@@ -1423,9 +1447,18 @@ void rd_poll(void) {
         case SDL_MOUSEBUTTONDOWN: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); ptrDown(1, x, y); lkDX = e.button.x; lkDY = e.button.y; } break;
         case SDL_MOUSEBUTTONUP: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); ptrUp(1, x, y);
             if (nLH && abs(e.button.x - lkDX) + abs(e.button.y - lkDY) < 12) { int w = 1, h = 1, pw, ph; if (win) SDL_GetWindowSize(win, &w, &h); pixSize(&pw, &ph); linkClick(e.button.x * (double)pw / (w ? w : 1), e.button.y * (double)ph / (h ? h : 1)); } } break;
+        case SDL_MOUSEWHEEL: {   /* 1 = 휠 한 칸 위 (터치패드는 소수 · 뒤집힌 설정이면 되돌림) */
+#ifdef JB_WASM
+            double d = e.wheel.preciseY;
+#else
+            double d = e.wheel.preciseY; if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) d = -d;
+#endif
+            wheelSum += d; break;
+        }
         case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP: {
             int pw, ph; pixSize(&pw, &ph); double u = unitPx();
             double x = (e.tfinger.x * pw - pw / 2.0) / u, y = (ph / 2.0 - e.tfinger.y * ph) / u; int id = 2 + (int)(e.tfinger.fingerId & 0xffff);
+            fingSet(id, x, y, e.type == SDL_FINGERDOWN ? 1 : e.type == SDL_FINGERUP ? 2 : 0);
             if (e.type == SDL_FINGERDOWN) { ptrDown(id, x, y); lkFX = e.tfinger.x; lkFY = e.tfinger.y; } else if (e.type == SDL_FINGERMOTION) { mx = x; my = y; ptrMove(id, x, y); }
             else { ptrUp(id, x, y); if (nLH && fabs(e.tfinger.x - lkFX) * pw + fabs(e.tfinger.y - lkFY) * ph < 12) linkClick(e.tfinger.x * pw, e.tfinger.y * ph); }
             break;

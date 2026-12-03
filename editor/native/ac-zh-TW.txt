@@ -285,6 +285,12 @@ Canvas	BelongScene	func	("場景")	BelongScene("$0");	Canvas · run{ } 內 · �
 Canvas	obj	keyword	物件	obj.	can.obj.id.isMouseTouched — 滑鼠在物件上時為 1
 Canvas	MouseX	var	float	MouseX	Canvas · 滑鼠 (觸控) 的 x 位置 — 中央 0，向右為 +
 Canvas	MouseY	var	float	MouseY	Canvas · 滑鼠 (觸控) 的 y 位置 — 中央 0，向上為 +
+Canvas	Wheel	var	float	Wheel	Canvas · 滾輪 · 觸控板累計值 (向上一格 +1)
+Canvas	TouchCount	var	int	TouchCount	Canvas · 觸碰螢幕的手指數
+Canvas	Touch1X	var	float	Touch1X	Canvas · 第一根手指 x
+Canvas	Touch1Y	var	float	Touch1Y	Canvas · 第一根手指 y
+Canvas	Touch2X	var	float	Touch2X	Canvas · 第二根手指 x
+Canvas	Touch2Y	var	float	Touch2Y	Canvas · 第二根手指 y
 Magellan	importFolder	func	("경로")	importFolder("$0");	Magellan · 給資料夾內所有檔案命名 (名稱 = 去掉副檔名的檔名)
 Magellan	importFile	func	("路徑") save as ("id")	importFile("$0") save as ("");	Magellan · 給路徑起一個短名稱 (整個程式共享 · 不復制檔案)
 Magellan	setasTexture	func	("圖片名稱", [x1, y1], [x2, y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · 把圖片的那一部分做成紋理 (紋理 id)

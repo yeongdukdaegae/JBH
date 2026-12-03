@@ -285,6 +285,12 @@ Canvas	BelongScene	func	("シーン")	BelongScene("$0");	Canvas · run{ } の中
 Canvas	obj	keyword	オブジェクト	obj.	can.obj.id.isMouseTouched — マウスがオブジェクトの上にあれば 1
 Canvas	MouseX	var	float	MouseX	Canvas · マウス (タッチ) の x 位置 — 中央 0、右が +
 Canvas	MouseY	var	float	MouseY	Canvas · マウス (タッチ) の y 位置 — 中央 0、上が +
+Canvas	Wheel	var	float	Wheel	Canvas · ホイール · タッチパッドの累積値 (1 段上 +1)
+Canvas	TouchCount	var	int	TouchCount	Canvas · 画面に触れている指の数
+Canvas	Touch1X	var	float	Touch1X	Canvas · 1 本目の指の x
+Canvas	Touch1Y	var	float	Touch1Y	Canvas · 1 本目の指の y
+Canvas	Touch2X	var	float	Touch2X	Canvas · 2 本目の指の x
+Canvas	Touch2Y	var	float	Touch2Y	Canvas · 2 本目の指の y
 Magellan	importFolder	func	("경로")	importFolder("$0");	Magellan · フォルダ内のファイルすべてに名前を付ける (名前 = 拡張子を除いたファイル名)
 Magellan	importFile	func	("パス") save as ("id")	importFile("$0") save as ("");	Magellan · パスに短い名前を付ける (プログラム全体で共有 · コピーはしません)
 Magellan	setasTexture	func	("画像の名前", [x1, y1], [x2, y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · 画像のその部分をテクスチャにする (テクスチャ id)

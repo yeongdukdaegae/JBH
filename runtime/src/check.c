@@ -456,8 +456,9 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (!strcmp(al, SND_ID) || !strcmp(al, CAM_ID) || !strcmp(al, YUN_ID) || !strcmp(al, BOX_ID)) E(e, "라이브러리 '%s' (부모 포함) 에 변수 '%s' 이(가) 없습니다", al, e->name);
         if (!strcmp(al, CAN_ID)) {
             needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
-            int t = !strcmp(e->name, "ScreenClicked") ? TY_BIT : !strcmp(e->name, "MouseX") || !strcmp(e->name, "MouseY") ? TY_FLOAT : !strcmp(e->name, "SceneName") ? TY_STRING : 0;
-            if (!t) E(e, "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, SceneName)", e->name);
+            const char *n = e->name;
+            int t = !strcmp(n, "ScreenClicked") ? TY_BIT : !strcmp(n, "MouseX") || !strcmp(n, "MouseY") || !strcmp(n, "Wheel") || !strcmp(n, "Touch1X") || !strcmp(n, "Touch1Y") || !strcmp(n, "Touch2X") || !strcmp(n, "Touch2Y") ? TY_FLOAT : !strcmp(n, "TouchCount") ? TY_INT : !strcmp(n, "SceneName") ? TY_STRING : 0;
+            if (!t) E(e, "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName)", e->name);
             e->target = M_CAN; return e->ty = t;
         }
         if (!strcmp(al, DIS_ID) || !strcmp(al, OJE_ID)) {
@@ -719,7 +720,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!sp) {
                 if (!strcmp(c->name, "setExistableScene")) E(c, "setExistableScene 은 %s.obj.setExistableScene(\"장면\", \"id\"); 로 씁니다", c->lib);
                 char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib);
-                E(c, "Canvas 에 '%s%s' 명령어가 없습니다 (사용 가능: %s · 값: ScreenClicked, MouseX, MouseY, SceneName)", c->canObj ? "obj." : "", c->name, specList(CAN_FUNCS, pre, 0));
+                E(c, "Canvas 에 '%s%s' 명령어가 없습니다 (사용 가능: %s · 값: ScreenClicked, MouseX, MouseY, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName)", c->canObj ? "obj." : "", c->name, specList(CAN_FUNCS, pre, 0));
             }
             SETSPEC(sp, M_CAN);
         } else if (!strcmp(al, SND_ID)) {

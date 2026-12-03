@@ -209,6 +209,8 @@ int in_clicks(Click **out);
 typedef struct { long s; int id; char k; double x, y, t; } PtrEv;
 int in_ptrlog(PtrEv **out);
 int in_pointers(double (**xy)[3]);          /* [id, x, y] */
+double in_wheel(void);                       /* can.Wheel */
+int in_touch(int i, double *x, double *y);   /* i < 0 = 손가락 수 · 아니면 i 번째 (0 부터) 위치 */
 
 /* ---------- 소리 (audio.c) ---------- */
 typedef struct Spk Spk;

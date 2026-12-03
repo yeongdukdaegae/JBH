@@ -1,0 +1,54 @@
+Lib id pinchzoom;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Canvas call can;
+// pinchzoom — 애플식 확대 · 축소 (두 손가락 오므림 · 벌림 + 마우스 휠 · 터치패드)
+//   Use pinchzoom call pz;
+//   pz.update();               매 프레임 부름 — 휠 · 두 손가락을 읽어 배율을 고침
+//   pz.scale                   지금 배율 (float · 1 = 처음 · 벌리면 / 휠 위로 커짐)
+//   pz.pinching                두 손가락이 닿아 있으면 1 (int · 이때는 한 손가락 끌기를 쉬게 하면 좋음)
+//   pz.setRange(최소, 최대);    배율 한계 (처음 0.25 ~ 4)
+//   pz.setStep(k);              휠 한 칸에 곱하는 배율 (처음 1.25 · 터치패드 오므림도 같은 단위)
+//   pz.setScale(s);             배율을 바로 정함 (한계 안으로)
+//   카메라에 쓰기: 거리 = 처음 거리 / pz.scale  (YunMint: yun.cam.default.orbit(yaw, pitch, 8 / pz.scale);)
+//   필요: Canvas 의 can.Wheel · can.TouchCount · can.Touch1X … (엔진 0.9.3a 부터)
+//   obJector 대신 DisPlayer 를 쓰면 위의 'Use obJector' 를 'Use DisPlayer call dis;' 로 바꾸십시오 (Canvas 는 둘 중 하나가 필요)
+
+var float call scale = 1;
+var int call pinching = 0;
+var float call lo = 0.25;
+var float call hi = 4;
+var float call step = 1.25;
+var float call lastWheel = 0;
+var float call lastGap = 0;
+var int call started = 0;
+
+func setRange(float a, float b){
+    lo = min(a, b); hi = max(a, b);
+    scale = max(lo, min(hi, scale));
+}
+func setStep(float k){ if [k > 1]{ step = k; } }
+func setScale(float s){ scale = max(lo, min(hi, s)); }
+func update(){
+    // 휠 · 터치패드: can.Wheel 은 누적값이라 지난 프레임과의 차이만 씀
+    var float call w = can.Wheel;
+    if [started == 0]{ lastWheel = w; started = 1; }
+    if [w != lastWheel]{
+        scale = max(lo, min(hi, scale * pow(step, w - lastWheel)));
+        lastWheel = w;
+    }
+    // 두 손가락: 사이 거리가 늘어난 만큼 배율도 (벌리면 커짐)
+    if [can.TouchCount >= 2]{
+        var float call dx = can.Touch2X - can.Touch1X;
+        var float call dy = can.Touch2Y - can.Touch1Y;
+        var float call gap = sqrt(dx * dx + dy * dy);
+        if [pinching == 1 && lastGap > 1 && gap > 1]{
+            scale = max(lo, min(hi, scale * gap / lastGap));
+        }
+        lastGap = gap;
+        pinching = 1;
+    } else {
+        pinching = 0;
+        lastGap = 0;
+    }
+}

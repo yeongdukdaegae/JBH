@@ -1046,6 +1046,12 @@ Value gfx_value(Node *e, Env *env) {
         if (e->target == M_CAN) {
             if (!strcmp(e->name, "SceneName")) { if (!sceneOn) return v_str(""); return v_str(curScene < nSceneNames && sceneNames[curScene] ? sceneNames[curScene] : ""); }
             if (!strcmp(e->name, "ScreenClicked")) return v_num(in_clicked());
+            if (!strcmp(e->name, "Wheel")) return v_num(in_wheel());
+            if (!strcmp(e->name, "TouchCount")) return v_num(in_touch(-1, NULL, NULL));
+            if (!strncmp(e->name, "Touch", 5)) {   /* Touch1X · Touch1Y · Touch2X · Touch2Y — 닿은 차례로 첫째 · 둘째 손가락 (없으면 0) */
+                double tx, ty, wx, wy; if (!in_touch(e->name[5] - '1', &tx, &ty)) return v_num(0);
+                toW(tx, ty, &wx, &wy); return v_num(e->name[6] == 'X' ? wx : wy);
+            }
             double mx, my, wx, wy; in_mouse(&mx, &my); toW(mx, my, &wx, &wy);
             return v_num(!strcmp(e->name, "MouseX") ? wx : wy);
         }

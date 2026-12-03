@@ -11,6 +11,11 @@
 //                                · even a quick tap stays 1 for at least 1 frame (checking every frame won't miss it)
 //                                · 0 while the display is closed
 //   can.MouseX · can.MouseY      mouse (touch) position (float) — same coordinates as objects
+//   can.Wheel                    mouse wheel · touchpad running total (float) — one notch up = +1 · down = -1 (touchpads give fractions)
+//                                · touchpad two-finger pinch counts too (spread = + · about 1.25× = 1 notch) · zoom with the change since the last frame
+//   can.TouchCount               number of fingers on the screen (int · the mouse is not counted)
+//   can.Touch1X · can.Touch1Y    first finger position (float · in touch order) · can.Touch2X · can.Touch2Y = second — 0 if none
+//                                · pinch zoom = the distance between two fingers (e.g. lib/pinchzoom.jbl in examples/chip)
 //   can.setUi("id");             fix the object to the camera (UI) — from then on its position is a screen coordinate ([0, 0] = screen center · up +)
 //                                · it stays put at the same size whatever the camera does · drawn above world objects (UI among itself by layer)
 //                                · buttons · isMouseTouched use screen coordinates · it never hits colliders · triggers · setRenderLimit doesn't apply

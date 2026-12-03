@@ -105,6 +105,16 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
     lg=await r0;for(let t=0;t<3000&&!lg.some(x=>/^■/.test(x));t+=300){await pg.waitForTimeout(300);lg=await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent));}
     want(lg,'textInput',['input done=1 text=안녕 ab','input cleared=[] done=0']);
   }
+  {   // 휠 · 손가락 (can.Wheel · TouchCount · Touch1X …): 휠 deltaY -250 = 2.5 칸 · pointerType touch 포인터 이벤트 (EXE 의 --keys 와 같은 자리)
+    const r0=runMain('Touch',fx('touch-main.jb'),{});await pg.waitForFunction(()=>document.querySelector('#disarea').getBoundingClientRect().width>0&&[...document.querySelectorAll('#log .ln .tx')].some(x=>x.textContent.startsWith('start wheel')));
+    const bx=await pg.evaluate(()=>{const r=document.querySelector('#disarea').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2];});
+    await pg.mouse.move(bx[0],bx[1]);await pg.mouse.wheel(0,-250);await pg.waitForTimeout(300);
+    const pe=(t,id,x,y)=>pg.evaluate(([t,id,x,y])=>{const r=document.querySelector('#disarea').getBoundingClientRect();document.querySelector('#disarea').dispatchEvent(new PointerEvent(t,{pointerId:id,pointerType:'touch',isPrimary:id===11,clientX:r.left+r.width/2+x,clientY:r.top+r.height/2-y,bubbles:true}));},[t,id,x,y]);
+    await pe('pointerdown',11,-50,0);await pe('pointerdown',12,50,20);await pg.waitForTimeout(300);
+    await pe('pointermove',11,-100,0);await pg.waitForTimeout(300);await pe('pointerup',11,-100,0);await pg.waitForTimeout(300);await pe('pointerup',12,50,20);
+    lg=await r0;for(let t=0;t<3000&&!lg.some(x=>/^■/.test(x));t+=300){await pg.waitForTimeout(300);lg=await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent));}
+    want(lg,'wheel · touch',['wheel=2.5','touch n=2 a=-50,0 b=50,20','touch move a=-100 gap=151','touch up n=1 first=50,20 second=0','touch end n=0']);
+  }
 }
 // 자동완성 (run{ } 안 · 새 jaw 명령에 설명이 없어 통째로 멈추던 것) · 여러 줄 /* */ 주석 색칠
 const acr=await pg.evaluate(()=>{files['main.jb']='Use jawbreaker call jaw;\nrun{\n    \n}\n';openFile('main.jb');const out=[];

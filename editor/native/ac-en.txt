@@ -285,6 +285,12 @@ Canvas	BelongScene	func	("scene")	BelongScene("$0");	Canvas · inside run{ } · 
 Canvas	obj	keyword	object	obj.	can.obj.id.isMouseTouched — 1 while the mouse is over the object
 Canvas	MouseX	var	float	MouseX	Canvas · mouse (touch) x — center 0, right +
 Canvas	MouseY	var	float	MouseY	Canvas · mouse (touch) y — center 0, up +
+Canvas	Wheel	var	float	Wheel	Canvas · wheel · touchpad total (one notch up +1)
+Canvas	TouchCount	var	int	TouchCount	Canvas · fingers on the screen
+Canvas	Touch1X	var	float	Touch1X	Canvas · first finger x
+Canvas	Touch1Y	var	float	Touch1Y	Canvas · first finger y
+Canvas	Touch2X	var	float	Touch2X	Canvas · second finger x
+Canvas	Touch2Y	var	float	Touch2Y	Canvas · second finger y
 Magellan	importFolder	func	("경로")	importFolder("$0");	Magellan · name every file in a folder (name = file name without extension)
 Magellan	importFile	func	("path") save as ("id")	importFile("$0") save as ("");	Magellan · give a path a short name (shared by the whole program · nothing is copied)
 Magellan	setasTexture	func	("image name", [x1, y1], [x2, y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · make that part of an image a texture (texture id)

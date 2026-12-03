@@ -22,9 +22,10 @@ typedef struct { Uint32 type; Uint8 event; } SDL_WindowEvent;
 typedef struct { Uint32 type; Sint32 x, y; } SDL_MouseMotionEvent;
 typedef struct { Uint32 type; Uint8 button; Sint32 x, y; } SDL_MouseButtonEvent;
 typedef struct { Uint32 type; SDL_FingerID fingerId; float x, y; } SDL_TouchFingerEvent;
-typedef union { Uint32 type; SDL_KeyboardEvent key; SDL_WindowEvent window; SDL_MouseMotionEvent motion; SDL_MouseButtonEvent button; SDL_TouchFingerEvent tfinger; Uint8 pad[56]; } SDL_Event;
+typedef struct { Uint32 type; float preciseY; } SDL_MouseWheelEvent;
+typedef union { Uint32 type; SDL_KeyboardEvent key; SDL_WindowEvent window; SDL_MouseMotionEvent motion; SDL_MouseButtonEvent button; SDL_TouchFingerEvent tfinger; SDL_MouseWheelEvent wheel; Uint8 pad[56]; } SDL_Event;
 
-enum { SDL_QUIT = 0x100, SDL_WINDOWEVENT = 0x200, SDL_KEYDOWN = 0x300, SDL_KEYUP = 0x301, SDL_MOUSEMOTION = 0x400, SDL_MOUSEBUTTONDOWN = 0x401, SDL_MOUSEBUTTONUP = 0x402,
+enum { SDL_QUIT = 0x100, SDL_WINDOWEVENT = 0x200, SDL_KEYDOWN = 0x300, SDL_KEYUP = 0x301, SDL_MOUSEMOTION = 0x400, SDL_MOUSEBUTTONDOWN = 0x401, SDL_MOUSEBUTTONUP = 0x402, SDL_MOUSEWHEEL = 0x403,
        SDL_FINGERDOWN = 0x700, SDL_FINGERUP = 0x701, SDL_FINGERMOTION = 0x702 };
 enum { SDL_WINDOWEVENT_ENTER = 10, SDL_WINDOWEVENT_LEAVE = 11, SDL_WINDOWEVENT_FOCUS_LOST = 13 };
 #define SDL_BUTTON_LEFT 1

@@ -4,12 +4,13 @@ Use Magellan call mag;
 Use soundMaster call sou;
 Use YunMint call yun;
 Use Canvas call can;
-// 감자칩 — 음악에 맞춰 칩 패널이 빙글빙글 (돌며 위아래로 출렁) · x y z 축 · YunMint 카메라로 [0, 0, 0] 둘레를 돌려 봄
-//   끌기 = 돌려 보기 · ←→↑↓ = 돌리기 · Z / X = 가까이 · 멀리 · Space = 칩 멈춤 / 다시 · M = 음악 끄기 / 켜기
+Use pinchzoom call pz;
+// 감자칩 — 음악에 맞춰 칩 패널이 빙글빙글 (돌며 위아래로 출렁) · YunMint 카메라로 [0, 0, 0] 둘레를 돌려 봄
+//   끌기 = 돌려 보기 · ←→↑↓ = 돌리기 · 두 손가락 오므림 · 벌림 / 휠 / Z · X = 확대 · 축소 (0.25 ~ 4 배) · Space = 칩 멈춤 / 다시 · M = 음악 끄기 / 켜기
 run{
     oje.setDisplay();
     oje.setupObject();
-    oje.setDisplayColor("#fbfbf8");
+    oje.setDisplayColor("#000000");
     oje.setLight([0.3, 0.6, 1], 1);
     oje.setAmbient(0.75);
     mag.importFile("chip.png") save as ("chip");
@@ -18,13 +19,6 @@ run{
     oje.setPanel([-1.21, -1, 0], [1.21, 1, 0], "chip", "#ffffff");
     mag.setObjTexture("chip_1", "chip", [0, 0], [282, 233]);
     mag.setObjTexture("chip_2", "chip", [0, 0], [282, 233]);
-    // x y z 축 (가운데 [0, 0, 0] · 길이 6 · X 빨강 · Y 초록 · Z 파랑 · + 쪽 끝에 작은 상자)
-    oje.setCube([0, 0, 0], [6, 0.03, 0.03], "axisX", "#e04848");
-    oje.setCube([0, 0, 0], [0.03, 6, 0.03], "axisY", "#3aa856");
-    oje.setCube([0, 0, 0], [0.03, 0.03, 6], "axisZ", "#3c6fe0");
-    oje.setCube([3, 0, 0], [0.14, 0.14, 0.14], "tipX", "#e04848");
-    oje.setCube([0, 3, 0], [0.14, 0.14, 0.14], "tipY", "#3aa856");
-    oje.setCube([0, 0, 3], [0.14, 0.14, 0.14], "tipZ", "#3c6fe0");
     // 카메라: 처음 카메라 default 를 [0, 0, 0] 둘레로
     var float call yaw = 35;
     var float call pitch = 20;
@@ -35,7 +29,7 @@ run{
     // 음악 (한 바퀴 4분 7초를 끝없이 되풀이)
     sou.setSpeaker("bgm");
     sou.repeatingPlay("bgm", "song", 0);
-    oje.setText([0, 0], "끌기 = 돌려 보기 · ←→↑↓ 돌리기 · Z / X 가까이 · 멀리 · Space 칩 멈춤 · M 음악", "help", 16, false, "#8a8070");
+    oje.setText([0, 0], "끌기 = 돌려 보기 · ←→↑↓ 돌리기 · 두 손가락 / 휠 / Z · X = 확대 · 축소 · Space 칩 멈춤 · M 음악", "help", 16, false, "#8f8a80");
     oje.setTextNudge("help", "top left");
     oje.nudgeObj("help", [true, true], 20, 14);
     var int call spin = 1;
@@ -54,7 +48,14 @@ run{
         }
         // 카메라: 끌기 · 화살표 · Z / X
         var int call moved = 0;
-        if [can.ScreenClicked]{
+        // 확대 · 축소: 두 손가락 · 휠 (pinchzoom.jbl) · Z / X — 0.25 ~ 4 배
+        var float call z0 = pz.scale;
+        pz.update();
+        if [jaw.isKeyInput("z")]{ pz.setScale(pz.scale * 1.02); }
+        if [jaw.isKeyInput("x")]{ pz.setScale(pz.scale / 1.02); }
+        if [pz.scale != z0]{ moved = 1; }
+        if [pz.pinching == 1]{ held = 0; }
+        if [can.ScreenClicked && pz.pinching == 0]{
             if [held == 1]{
                 yaw = yaw - (can.MouseX - mx) * 0.4;
                 pitch = pitch + (can.MouseY - my) * 0.4;
@@ -68,13 +69,9 @@ run{
         if [jaw.isKeyInput("right")]{ yaw = yaw + 2; moved = 1; }
         if [jaw.isKeyInput("up")]{ pitch = pitch + 2; moved = 1; }
         if [jaw.isKeyInput("down")]{ pitch = pitch - 2; moved = 1; }
-        if [jaw.isKeyInput("z")]{ dist = dist / 1.02; moved = 1; }
-        if [jaw.isKeyInput("x")]{ dist = dist * 1.02; moved = 1; }
         if [pitch > 89]{ pitch = 89; }
         if [pitch < -89]{ pitch = -89; }
-        if [dist < 2]{ dist = 2; }
-        if [dist > 30]{ dist = 30; }
-        if [moved == 1]{ yun.cam.default.orbit(yaw, pitch, dist); }
+        if [moved == 1]{ yun.cam.default.orbit(yaw, pitch, dist / pz.scale); }
         if [cool > 0]{ cool = cool - 1; }
         if [jaw.isKeyInput("space") && cool == 0]{ spin = 1 - spin; cool = 15; }
         if [jaw.isKeyInput("m") && cool == 0]{

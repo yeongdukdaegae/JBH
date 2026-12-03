@@ -109,6 +109,9 @@ WEXPORT("jbw_ev_finger") void jbw_ev_finger(int kind, int id, double x, double y
     SDL_Event e; memset(&e, 0, sizeof e); e.type = kind == 0 ? SDL_FINGERMOTION : kind == 1 ? SDL_FINGERDOWN : SDL_FINGERUP;
     e.tfinger.fingerId = id; e.tfinger.x = (float)x; e.tfinger.y = (float)y; push(&e);
 }
+WEXPORT("jbw_ev_wheel") void jbw_ev_wheel(double d) {   /* d = 휠 칸 (위 = +) · 터치패드 오므림 · 벌림도 (jbw.mjs 가 바꿔 줌) */
+    SDL_Event e; memset(&e, 0, sizeof e); e.type = SDL_MOUSEWHEEL; e.wheel.preciseY = (float)d; push(&e);
+}
 WEXPORT("jbw_ev_window") void jbw_ev_window(int ev) { SDL_Event e; memset(&e, 0, sizeof e); e.type = SDL_WINDOWEVENT; e.window.event = (Uint8)ev; push(&e); }
 
 /* ---------- 소리: 장치 = JS 의 WebAudio (48000 Hz · 2 채널 · float) · JS 가 jbw_au_mix 로 샘플을 받아 감 ---------- */

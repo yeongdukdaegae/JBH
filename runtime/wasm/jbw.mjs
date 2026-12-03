@@ -224,6 +224,14 @@ function makeGfx(io, memOf, cstr, alloc) {
     on(cv, 'mouseenter', () => ex.jbw_ev_window(10)); on(cv, 'mouseleave', () => ex.jbw_ev_window(11));
     const tf = k => e => { e.preventDefault(); const r = cv.getBoundingClientRect(); for (const t of e.changedTouches) ex.jbw_ev_finger(k, t.identifier & 0xffff, (t.clientX - r.left) / r.width, (t.clientY - r.top) / r.height); };
     on(cv, 'touchstart', tf(1), { passive: false }); on(cv, 'touchmove', tf(0), { passive: false }); on(cv, 'touchend', tf(2), { passive: false }); on(cv, 'touchcancel', tf(2), { passive: false });
+    let gs = 1, gOn = 0;
+    // can.Wheel — 휠 한 칸 = 1 (위 = +) · 터치패드 두 손가락 오므림 · 벌림 (브라우저는 Ctrl + 휠 · Safari 는 gesture) = 1.25 배당 1 칸
+    on(cv, 'wheel', e => { e.preventDefault(); let d;
+      if (e.ctrlKey && gOn) return;   // Safari 는 gesture 로 받음 (두 번 세지 않게)
+      if (e.ctrlKey) d = -e.deltaY / 100 / Math.log(1.25);
+      else d = -e.deltaY / (e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 0.1 : 100);
+      if (d) ex.jbw_ev_wheel(d); }, { passive: false });
+    on(cv, 'gesturestart', e => { e.preventDefault(); gs = 1; gOn = 1; }); on(cv, 'gestureend', () => { gOn = 0; }); on(cv, 'gesturechange', e => { e.preventDefault(); if (e.scale > 0) { ex.jbw_ev_wheel(Math.log(e.scale / gs) / Math.log(1.25)); gs = e.scale; } });
     on(cv, 'contextmenu', e => e.preventDefault());
     const tiFocus = () => { if (ti.on && ti.el) ti.el.focus({ preventScroll: true }); };   // jaw.textInput — 누를 때 글자 칸에 (휴대폰은 이때 화면 키보드가 뜸)
     on(cv, 'mousedown', tiFocus); on(cv, 'touchend', tiFocus);
