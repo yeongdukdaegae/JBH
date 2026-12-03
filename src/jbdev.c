@@ -388,7 +388,7 @@ static int writeFileA(const wchar_t *p, const char *b, DWORD n) {
 }
 static int isTextName(const wchar_t *p) {
     const wchar_t *x = wcsrchr(p, L'.'); if (!x) return 0;
-    static const wchar_t *E[] = {L".jb", L".jbl", L".jbs", L".json", L".txt", L".md", L".bat", L".cmd", L".tl", L".csv",
+    static const wchar_t *E[] = {L".jb", L".jbl", L".jbx", L".jbs", L".json", L".txt", L".md", L".bat", L".cmd", L".tl", L".csv",
         L".js", L".mjs", L".cjs", L".ts", L".c", L".h", L".cpp", L".hpp", L".cc", L".cxx", L".hh", L".cs", L".py", L".html", L".css", L".xml", L".csproj", L".yml", L".yaml", L".ini", L".cfg", NULL};
     for (int i = 0; E[i]; i++) if (!_wcsicmp(x, E[i])) return 1;
     return 0;
@@ -837,6 +837,37 @@ static void closeDoc(int i) {
 static void closeAll(void) { for (int i = 0; i < NDOCS; i++) free(DOCS[i].text); NDOCS = 0; CURD = -1; docShow(-1); }
 static int findDoc(const wchar_t *p) { for (int i = 0; i < NDOCS; i++) if (!_wcsicmp(DOCS[i].path, p)) return i; return -1; }
 static int openFile0(const wchar_t *p, int ro);
+/* .jbx (사용자 라이브러리 묶음 "JBLX") → 읽기 전용 설명서 글: 선언 jdl.json + doc/… (lore.md 가 맨 앞 · jdh lib build 가 폴더의 lore.md 를 doc/lore.md 로 넣음) */
+static void jbxCat(char **o, size_t *n, size_t *cap, const char *s, size_t k) {
+    if (*n + k + 1 > *cap) { *cap = (*n + k + 1) * 2; *o = realloc(*o, *cap); }
+    memcpy(*o + *n, s, k); *n += k; (*o)[*n] = 0;
+}
+static char *jbxDocA(const wchar_t *path, const char *b, DWORD len) {
+    const unsigned char *u = (const unsigned char *)b;
+    if (len < 8 || memcmp(b, "JBLX", 4)) return NULL;
+    #define JBX32(q) ((DWORD)(q)[0] | ((DWORD)(q)[1] << 8) | ((DWORD)(q)[2] << 16) | ((DWORD)(q)[3] << 24))
+    DWORD cnt = JBX32(u + 4), o = 8; if (cnt > 4096) return NULL;
+    char *out = NULL; size_t on = 0, cap = 0; char h[MAX_PATH * 3 + 128];
+    wchar_t hw[MAX_PATH + 96]; _snwprintf(hw, MAX_PATH + 96, T(S_JBXDOC), baseName(path)); hw[MAX_PATH + 95] = 0;
+    WideCharToMultiByte(CP_UTF8, 0, hw, -1, h, sizeof h, NULL, NULL); jbxCat(&out, &on, &cap, h, strlen(h)); jbxCat(&out, &on, &cap, "\n", 1);
+    for (int pass = 0; pass < 3; pass++) {   /* 0 = jdl.json · 1 = doc/lore.md · 2 = 나머지 doc/ */
+        DWORD q = o;
+        for (DWORD i = 0; i < cnt; i++) {
+            if (q + 4 > len) return free(out), NULL;
+            DWORD nl = JBX32(u + q); if (nl > 1024 || q + 4 + nl + 4 > len) return free(out), NULL;
+            const char *nm = b + q + 4; DWORD sz = JBX32(u + q + 4 + nl); const char *d = b + q + 8 + nl;
+            if (sz > len - (q + 8 + nl)) return free(out), NULL;
+            q += 8 + nl + sz;
+            int isJdl = nl == 8 && !memcmp(nm, "jdl.json", 8), isLore = nl == 11 && !memcmp(nm, "doc/lore.md", 11), isDoc = nl > 4 && !memcmp(nm, "doc/", 4);
+            if (!(pass == 0 ? isJdl : pass == 1 ? isLore : isDoc && !isLore)) continue;
+            int sl = _snprintf(h, sizeof h, "\n// \xe2\x94\x80\xe2\x94\x80 %.*s \xe2\x94\x80\xe2\x94\x80\n", (int)(isLore ? 7 : nl), isLore ? "lore.md" : nm);
+            if (sl > 0) jbxCat(&out, &on, &cap, h, (size_t)sl);
+            jbxCat(&out, &on, &cap, d, sz); if (sz && d[sz - 1] != '\n') jbxCat(&out, &on, &cap, "\n", 1);
+        }
+    }
+    #undef JBX32
+    return out;
+}
 static int openFile(const wchar_t *p, int ro) { int n0 = NDOCS; int k = openFile0(p, ro); if (k >= 0 && NDOCS > n0) plFire(JDH_EV_OPEN, p); return k; }   /* 새 탭이면 플러그인에 알림 */
 static int openFile0(const wchar_t *p, int ro) {
     int k = findDoc(p); if (k >= 0) { if (k != CURD) { docStash(); docShow(k); } return k; }
@@ -851,6 +882,7 @@ static int openFile0(const wchar_t *p, int ro) {
         return NDOCS - 1;
     }
     DWORD n; char *b = readFileA(p, &n); if (!b) { msgf(MB_ICONERROR, T(S_FAILFILE), p); return -1; }
+    if (extIs(p, L".jbx")) { char *t = jbxDocA(p, b, n); free(b); if (!t) { msgf(MB_ICONERROR, T(S_FAILFILE), p); return -1; } b = t; n = (DWORD)strlen(t); ro = 1; }
     docStash();
     Doc *d = &DOCS[NDOCS]; ZeroMemory(d, sizeof *d);
     wcsncpy(d->path, p, MAX_PATH - 1); d->text = utf8ToEdit(b, (int)n); d->ro = ro; free(b);

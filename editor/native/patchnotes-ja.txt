@@ -1,5 +1,8 @@
 0.9.3b
 追加
+· ユーザーライブラリの説明書 lore.md — ライブラリフォルダに lore.md を一つ置くと jdh lib build が .jbx に入れ、.jbx を開くと表示 (jdh new lib も lore.md を作成)
+· Dev. で .jbx を開くと読み取り専用の説明書タブ (宣言 + lore.md + doc/)
+· 画面の文言を言語別の JSON ファイルに分離 (editor/native/lang)
 · プロジェクトウィンドウの上部に Web 版 (Lite) のエクスプローラーボタン — ＋ ファイル · ＋ フォルダ (選択したフォルダ内) · ✎ 名前変更・移動 · 🗑 削除 (選択した項目) · ⋯ (インポート · zip でエクスポート · HTML · EXE · APK · エクスプローラーで開く) · ボタンにツールチップ
 · jaw.terminateThis(); — この run{ } だけを終了 (関数の中から呼んでもその run が終わる · 他の run · 画面は続く · jaw.terminate はすべて終了)
 修正
