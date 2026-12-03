@@ -46,12 +46,16 @@ jobs:
           New-Item -ItemType Directory -Force "$pd\forest" | Out-Null
           & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -shared -I sdk -o "$pd\forest\forest.dll" sdk\plugins\forest\forest.c; if ($LASTEXITCODE) { exit 1 }
           Copy-Item sdk\plugins\forest\plugin.json "$pd\forest\plugin.json"
-          [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`n")
+          # 공식 플러그인 Emulator (API II tabView): 「초기 실행 예시」 탭 (여기엔 jdh.exe 가 없어 찍기는 실패 문구 — 탭 모양만)
+          New-Item -ItemType Directory -Force "$pd\emulator" | Out-Null
+          & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -shared -I sdk -o "$pd\emulator\emulator.dll" sdk\plugins\emulator\emulator.c -luser32 -lgdi32; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item sdk\plugins\emulator\plugin.json "$pd\emulator\plugin.json"
+          [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`nemulator`n")
           $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--shots', "$PWD\P", "$PWD\shot" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error '2분 안에 끝나지 않았습니다'; exit 1 }
           if (Test-Path shot.log) { Get-Content shot.log -Encoding utf8 }
           Add-Type -AssemblyName System.Drawing
-          foreach ($n in @('shot-welcome', 'shot', 'shot-ac', 'shot-img', 'shot-aud', 'shot-set', 'shot-set-func', 'shot-set-patch', 'shot-imp', 'shot-jbp', 'shot-imp-safe', 'shot-safe', 'shot-apk', 'shot-newfile', 'shot-port', 'shot-plapply', 'shot-ptheme', 'shot-set-ptheme', 'shot-dark', 'shot-light', 'shot-set-light', 'shot-tree', 'shot-open-ko', 'shot-open-en', 'shot-open-ja', 'shot-open-zh-CN', 'shot-open-zh-TW')) {
+          foreach ($n in @('shot-welcome', 'shot', 'shot-ac', 'shot-img', 'shot-aud', 'shot-set', 'shot-set-func', 'shot-set-patch', 'shot-imp', 'shot-jbp', 'shot-imp-safe', 'shot-safe', 'shot-apk', 'shot-newfile', 'shot-port', 'shot-plapply', 'shot-ptheme', 'shot-emu', 'shot-set-ptheme', 'shot-dark', 'shot-light', 'shot-set-light', 'shot-tree', 'shot-open-ko', 'shot-open-en', 'shot-open-ja', 'shot-open-zh-CN', 'shot-open-zh-TW')) {
             if (-not (Test-Path "$n.bmp")) { Write-Host "없음: $n"; continue }
             $img = [System.Drawing.Image]::FromFile("$PWD\$n.bmp"); $img.Save("$PWD\$n.png", [System.Drawing.Imaging.ImageFormat]::Png); $img.Dispose()
             $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$n.png")); Write-Host "SHOT $n $($s.Length)"

@@ -13,6 +13,9 @@ Added
 · Plugin API 2 (mods): theme (adds a theme to the Display tab · remembered as ptheme · falls back when the plugin is off or in safe mode) · view (replace the code view per file kind) · hide (toolbar · tool strip · project · tabs · line numbers · log · status bar) · button (toolbar button) · menuHide (hide ☰ items) · key · paint hooks · more colors (panel2 · syntax) · example mod sdk\plugins\forest (「숲」 theme)
 · 「Save and restart」 button in 「Important」 — plugin on / off / install only apply after a restart, so it saves your files and reopens Dev. (also leaves safe mode)
 · Plugins cannot change the compiler — the API has nothing that reaches check · run · build, and compiler env vars (JDH_ZIG · JDH_SDK · JDH_RUNTIME …) are restored right before jdh starts
+· Standard plugin API = API II (jdh plugin new also uses API II) · plugin tabs tabView / tabOpen (tabs that are not files)
+· Official plugin Emulator (sdk\plugins\emulator): an always-present 「초기 실행 예시」 (initial run preview) tab — runs the project with a hidden window and shows the screen 1.5 s after start (again on every save · 「다시 찍기」 · Ctrl+Shift+E · needs DisPlayer or obJector)
+· jdh run … --shot file --shot-at ms --size WxH --hide --mute (preview · <name>-preview.exe) · runner --hide · .bmp for --shot
 Fixed
 · HTML · APK games: 3D face textures could smear while turning the view — the drawing shader now uses high precision (highp) (phones · some Mac GPUs)
 

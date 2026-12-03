@@ -12,6 +12,7 @@
  *     JDH_PLUGIN int  jdh_plugin_init(const JdhHost *h);   반드시 · 0 을 돌려주면 불러오지 않음 (h 는 Dev. 가 끝날 때까지 유효)
  *     JDH_PLUGIN void jdh_plugin_stop(void);               있으면 · Dev. 가 닫힐 때
  *
+ *   ★ 표준 플러그인 개발 API = API II (JDH_PLUGIN_API 2 · 0.9.3a) — 새 플러그인은 이것으로 만듭니다 (jdh plugin new 의 틀도 API II · 공식 플러그인 Emulator 도).
  *   플러그인 = 에디터 모드: API 2 (0.9.3a) 부터 테마 · 코드 화면 교체 · 칸 숨기기 · 도구 막대 단추 · ☰ 메뉴 숨기기 · 키 · 그리기 훅으로
  *   에디터 모양을 통째로 바꿀 수 있습니다. 서로 부딪쳐 Dev. 가 망가지면 콘솔에서 jdh safe (안전 모드) 로 끄거나 지웁니다.
  *   단, 컴파일러는 바꾸지 못합니다: 검사 · 실행 · 빌드 (jdh · 실행기 · zig · SDK) 에 닿는 함수는 API 에 없고, 컴파일러 환경 변수 (JDH_ZIG · JDH_SDK · JDH_RUNTIME …) 를
@@ -111,6 +112,8 @@ typedef struct JdhHost {
     void (*key)(JdhKeyFn fn, void *ud);        /* 키 훅: WM_KEYDOWN · WM_SYSKEYDOWN · WM_CHAR 를 Dev. 보다 먼저 (to = 받을 창) */
     void (*paint)(JdhPaintFn fn, void *ud);    /* 그리기 훅 (주 창) */
     void (*relayout)(void);                    /* 배치를 다시 (플러그인이 창을 옮긴 뒤 · hide 는 스스로 함) */
+    HWND (*tabView)(const wchar_t *title);     /* 플러그인 탭: 파일이 아닌 탭 (title = 탭 이름 · 읽기 전용) — 그 탭이 보이면 코드 칸 자리에 돌려준 창 · 닫을 수 있음 (✕) */
+    void (*tabOpen)(HWND view, int show);      /* 그 탭을 탭 줄에 엶 (없으면 맨 앞에 넣음 · show = 1 이면 그 탭으로 · 0 = 넣기만) — JDH_EV_PROJECT 에서 부르면 「늘 있는 탭」 */
 } JdhHost;
 
 #ifdef __cplusplus

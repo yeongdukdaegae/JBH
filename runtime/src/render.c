@@ -337,7 +337,7 @@ int rd_open(void) { if (!opened) { opened = 1; wantOpen = 1; } return 1; }
 static void reallyOpen(void) {
     wantOpen = 0;
     sdlStart();
-    Uint32 fl = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (RT_OPT.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    Uint32 fl = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (RT_OPT.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) | (RT_OPT.hide ? SDL_WINDOW_HIDDEN : 0);
     win = SDL_CreateWindow(P.name && *P.name ? P.name : "Jawbreaker", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, RT_OPT.winW, RT_OPT.winH, fl);
     if (!win) { fprintf(stderr, "창을 만들 수 없습니다: %s\n", SDL_GetError()); _exit(1); }
     ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
@@ -1155,7 +1155,8 @@ int rd_shot(const char *png) {
     int w, h; pixSize(&w, &h);
     unsigned char *px = jb_alloc((size_t)w * h * 4);
     if (SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_ABGR8888, px, w * 4)) { free(px); return 0; }
-    int ok = stbi_write_png(png, w, h, 4, px, w * 4); free(px); return ok;
+    size_t L = strlen(png); int bmp = L > 4 && (!strcmp(png + L - 4, ".bmp") || !strcmp(png + L - 4, ".BMP"));   /* .bmp = BMP (Emulator 플러그인이 LoadImage 로 읽음) */
+    int ok = bmp ? stbi_write_bmp(png, w, h, 4, px) : stbi_write_png(png, w, h, 4, px, w * 4); free(px); return ok;
 }
 void rd_quit(void) { if (sdlInit) SDL_Quit(); }
 /* 오류: 창이 있거나 묶은 게임(EXE)이면 메시지 상자로도 보여 줌 */

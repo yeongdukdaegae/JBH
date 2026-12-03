@@ -38,6 +38,9 @@ copy /y sdk\plugins\hello\plugin.json dist\sdk\plugins\hello\plugin.json >nul ||
 if not exist dist\sdk\plugins\forest mkdir dist\sdk\plugins\forest
 copy /y sdk\plugins\forest\forest.c dist\sdk\plugins\forest\forest.c >nul || exit /b 1
 copy /y sdk\plugins\forest\plugin.json dist\sdk\plugins\forest\plugin.json >nul || exit /b 1
+if not exist dist\sdk\plugins\emulator mkdir dist\sdk\plugins\emulator
+copy /y sdk\plugins\emulator\emulator.c dist\sdk\plugins\emulator\emulator.c >nul || exit /b 1
+copy /y sdk\plugins\emulator\plugin.json dist\sdk\plugins\emulator\plugin.json >nul || exit /b 1
 if not exist dist\sdk\bridge mkdir dist\sdk\bridge
 copy /y sdk\bridge\* dist\sdk\bridge\ >nul || exit /b 1
 if not exist dist\sdk\libs mkdir dist\sdk\libs

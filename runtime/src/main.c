@@ -355,6 +355,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--shot") && i + 1 < argc) RT_OPT.shot = argv[++i];
         else if (!strcmp(a, "--shot-at") && i + 1 < argc) RT_OPT.shotAt = atof(argv[++i]);
         else if (!strcmp(a, "--keys") && i + 1 < argc) RT_OPT.keys = argv[++i];
+        else if (!strcmp(a, "--hide")) RT_OPT.hide = 1;   /* 창을 숨긴 채 (--shot 과 함께 · Dev. 의 Emulator 플러그인 미리보기) */
         else if (a[0] == '-') { usage(argv[0]); return 2; }
         else target = a;
     }

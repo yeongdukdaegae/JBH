@@ -357,7 +357,8 @@ static int SELFTEST, SHOTSONLY; static wchar_t SELFOUT[MAX_PATH];   /* SHOTSONLY
 static UINT WM_FINDMSG;
 
 /* 열린 파일 (탭) */
-typedef struct { wchar_t path[MAX_PATH]; wchar_t *text; int dirty, ro, kind; CHARRANGE sel; POINT scroll; } Doc;   /* kind: 0 = 글자 · 1 = 그림 · 2 = 소리 (읽기 전용 보기) */
+typedef struct { wchar_t path[MAX_PATH]; wchar_t *text; int dirty, ro, kind, pv; CHARRANGE sel; POINT scroll; } Doc;   /* kind: 0 = 글자 · 1 = 그림 · 2 = 소리 (읽기 전용 보기) · 3 = 플러그인 탭 (API II tabView · path = 탭 이름 · pv = PLV 번호 + 1) */
+#define ISMEDIA(d) ((d).kind == 1 || (d).kind == 2)
 #define MAXDOC 48
 static Doc DOCS[MAXDOC]; static int NDOCS, CURD = -1;
 static void plAcAppend(void); static void plDocsAdd(void); static void plFire(int ev, const wchar_t *arg); static void acLoad(void);
@@ -368,7 +369,7 @@ static wchar_t PTSEL[32]; /* 고른 플러그인 테마 이름 (dev-settings pth
 typedef struct { wchar_t icon[8], tip[128]; JdhCmdFn fn; void *ud; HWND h; } PlBtn;   /* API 2 button */
 static PlBtn PLB[8]; static int NPLB;
 #define ID_PLB_FIRST 880
-typedef struct { wchar_t exts[128]; HWND h; int on; } PlView;   /* API 2 view */
+typedef struct { wchar_t exts[128]; HWND h; int on, tab; } PlView;   /* API 2 view · tab = tabView (플러그인 탭) */
 static PlView PLV[8]; static int NPLV;
 static int plViewFor(int d);
 typedef struct { wchar_t title[64], icon[8]; HWND h; } PlPanel;   /* 플러그인 도구 창 (host->panel) */
@@ -939,7 +940,7 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 /* 지금 탭이 그림 · 소리면 보기 · 아니면 코드 칸 */
 static int plViewFor(int d);
 static void viewSync(void) {
-    int media = CURD >= 0 && DOCS[CURD].kind, pv = plViewFor(CURD);   /* pv = 이 탭을 맡은 플러그인 화면 (API 2 view · -1 = 없음) */
+    int media = CURD >= 0 && ISMEDIA(DOCS[CURD]), pv = plViewFor(CURD);   /* pv = 이 탭을 맡은 플러그인 화면 (API 2 view · -1 = 없음) */
     if (hWel && IsWindowVisible(hWel)) return;
     if (hView) ShowWindow(hView, media ? SW_SHOW : SW_HIDE);
     if (hEdit) ShowWindow(hEdit, media || pv >= 0 ? SW_HIDE : SW_SHOW);
@@ -966,8 +967,9 @@ static void docStash(void) {
 static void docShow(int i) {
     CURD = i; tabsChanged();
     plFire(JDH_EV_TAB, i >= 0 ? DOCS[i].path : L"");   /* API 2: view() 창이 다시 읽음 */
-    if (i < 0 || !DOCS[i].kind) mediaClose();
+    if (i < 0 || !ISMEDIA(DOCS[i])) mediaClose();
     viewSync();
+    if (i >= 0 && DOCS[i].kind == 3) { setTitle(); status(L""); if (DOCS[i].pv > 0) SetFocus(PLV[DOCS[i].pv - 1].h); return; }   /* 플러그인 탭 */
     if (i >= 0 && DOCS[i].kind) {   /* 그림 · 소리 */
         if (_wcsicmp(MV.path, DOCS[i].path)) mediaOpen(DOCS[i].path, DOCS[i].kind);
         setTitle(); status(L""); SetFocus(hView); return;
@@ -3111,7 +3113,7 @@ static void phSetText(const wchar_t *t) { if (CURD < 0 || DOCS[CURD].ro || DOCS[
 static void phSel(int *a, int *b) { CHARRANGE cr = {0, 0}; if (CURD >= 0) SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); if (a) *a = cr.cpMin; if (b) *b = cr.cpMax; }
 static void phSelect(int a, int b) { if (CURD < 0) return; CHARRANGE cr = {a, b}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&cr); SendMessageW(hEdit, EM_SCROLLCARET, 0, 0); }
 static void phReplace(const wchar_t *t) { if (CURD < 0 || DOCS[CURD].ro || DOCS[CURD].kind) return; SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)(t ? t : L"")); }
-static const wchar_t *phFile(void) { return CURD >= 0 ? DOCS[CURD].path : L""; }
+static const wchar_t *phFile(void) { return CURD >= 0 && DOCS[CURD].kind != 3 ? DOCS[CURD].path : L""; }
 static const wchar_t *phProject(void) { return PROJ; }
 static int phOpen(const wchar_t *p) { return p && openFile(p, 0) >= 0; }
 static AcItem *PLAC; static int NPLAC;
@@ -3171,10 +3173,12 @@ static LRESULT CALLBACK PlViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(h, msg, wp, lp);
 }
 static int plViewFor(int d) {   /* 그 탭의 확장자를 맡은 켜진 view (없으면 -1) */
-    if (d < 0 || d >= NDOCS || DOCS[d].kind || !NPLV) return -1;
+    if (d < 0 || d >= NDOCS || !NPLV) return -1;
+    if (DOCS[d].kind == 3) return DOCS[d].pv > 0 ? DOCS[d].pv - 1 : -1;   /* 플러그인 탭 */
+    if (DOCS[d].kind) return -1;
     const wchar_t *dot = wcsrchr(DOCS[d].path, L'.'), *sl = wcsrchr(DOCS[d].path, L'\\'); if (!dot || (sl && dot < sl)) return -1;
     size_t L = wcslen(dot);
-    for (int k = 0; k < NPLV; k++) { if (!PLV[k].on) continue;
+    for (int k = 0; k < NPLV; k++) { if (!PLV[k].on || PLV[k].tab) continue;
         for (const wchar_t *e = PLV[k].exts; (e = wcsstr(e, dot)); e += L) {   /* L".jb;.jbl" — 정확히 그 항목만 (대소문자는 그대로) */
             if ((e == PLV[k].exts || e[-1] == L';' || e[-1] == L' ') && (!e[L] || e[L] == L';' || e[L] == L' ')) return k; } }
     return -1;
@@ -3186,6 +3190,21 @@ static HWND phView(const wchar_t *exts) {
     PlView *v = &PLV[NPLV]; wcsncpy(v->exts, exts, 127); v->exts[127] = 0; v->on = 1;
     v->h = CreateWindowExW(0, L"JBDevPlView", L"", WS_CHILD | WS_CLIPCHILDREN, 0, 0, 10, 10, hMain, NULL, hi, NULL);
     NPLV++; layout(); return v->h;
+}
+static HWND phTabView(const wchar_t *title) {   /* 플러그인 탭 (API II) — 창은 view 와 같은 JBDevPlView */
+    if (!title || !*title) return NULL;
+    HWND h = phView(L"\x01"); if (!h) return NULL;   /* 확장자 목록 대신 표시 (tab = 1 이라 파일에는 안 맞음) */
+    PlView *v = &PLV[NPLV - 1]; v->tab = 1; wcsncpy(v->exts, title, 63); v->exts[63] = 0; for (wchar_t *q = v->exts; *q; q++) if (*q == L'\\') *q = L'/';
+    return h;
+}
+static void phTabOpen(HWND h, int show) {
+    int k = -1; for (int i = 0; i < NPLV; i++) if (PLV[i].h == h && PLV[i].tab) k = i; if (k < 0) return;
+    for (int i = 0; i < NDOCS; i++) if (DOCS[i].kind == 3 && DOCS[i].pv == k + 1) { if (show && i != CURD) { docStash(); docShow(i); } return; }
+    if (NDOCS >= MAXDOC) return;
+    memmove(DOCS + 1, DOCS, sizeof(Doc) * NDOCS); NDOCS++; if (CURD >= 0) CURD++;   /* 맨 앞에 */
+    Doc *d = &DOCS[0]; ZeroMemory(d, sizeof *d); wcsncpy(d->path, PLV[k].exts, MAX_PATH - 1); d->ro = 1; d->kind = 3; d->pv = k + 1;
+    tabsChanged();
+    if (show || CURD < 0) { docStash(); docShow(0); }
 }
 static void phViewOn(HWND h, int on) { for (int k = 0; k < NPLV; k++) if (PLV[k].h == h) { PLV[k].on = on != 0; viewSync(); if (!on && CURD >= 0) SetFocus(hEdit); } }
 static void phHide(int pane, int hidden) {
@@ -3227,7 +3246,7 @@ static void plLoadAll(void) {
     HOST.api = JDH_PLUGIN_API; HOST.version = JDH_VER_W; HOST.main = hMain; HOST.edit = hEdit; HOST.logView = hLog; HOST.tree = hTree;
     HOST.log = phLog; HOST.status = phStatus; HOST.command = phCommand; HOST.text = phText; HOST.setText = phSetText; HOST.selection = phSel; HOST.select = phSelect; HOST.replace = phReplace;
     HOST.file = phFile; HOST.project = phProject; HOST.open = phOpen; HOST.complete = phComplete; HOST.doc = phDoc; HOST.panel = phPanel; HOST.on = phOn; HOST.free = phFree; HOST.color = phColor;
-    HOST.theme = phTheme; HOST.view = phView; HOST.viewOn = phViewOn; HOST.hide = phHide; HOST.button = phButton; HOST.menuHide = phMenuHide; HOST.key = phKey; HOST.paint = phPaint; HOST.relayout = phRelayout;   /* API 2 */
+    HOST.theme = phTheme; HOST.view = phView; HOST.viewOn = phViewOn; HOST.hide = phHide; HOST.button = phButton; HOST.menuHide = phMenuHide; HOST.key = phKey; HOST.paint = phPaint; HOST.relayout = phRelayout; HOST.tabView = phTabView; HOST.tabOpen = phTabOpen;   /* API 2 */
     for (int i = 0; i < NPLG; i++) {
         Plug *p = &PLG[i]; if (!p->on) continue;
         p->mod = LoadLibraryExW(p->path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);   /* 플러그인 폴더의 다른 DLL 도 찾음 */
@@ -3447,6 +3466,11 @@ static void selftestNext(void) {
         { HMENU m = menuNew(); menuAdd(m, 1, L"x", L"x", NULL, 0); DestroyMenu(m); }
         logLine(L"[selftest] theme=%d ram=%d lang=%ls", CFG.mono, CFG.ram, LANGCODE[LANG]);
         _snwprintf(p, MAX_PATH + 8, L"%ls.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+        for (int i = 0; i < NDOCS; i++) if (DOCS[i].kind == 3) {   /* 플러그인 탭 (API II tabView · shots.yml 이 Emulator 를 켬) */
+            int keep = CURD; docStash(); docShow(i); stPump(1500);
+            _snwprintf(p, MAX_PATH + 8, L"%ls-emu.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+            logLine(L"[selftest] plugin tab %ls", DOCS[i].path);
+            if (keep >= 0 && keep < NDOCS) { docStash(); docShow(keep); } break; }
         if (NPTH) {   /* 플러그인 테마 (API 2 · shots.yml 이 forest 예제를 켬) — 주 창 + 설정 「표시」 탭 */
             wcscpy(PTSEL, PTH[0].name); applyTheme(); stPump(300);
             _snwprintf(p, MAX_PATH + 8, L"%ls-ptheme.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);

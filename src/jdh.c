@@ -1389,7 +1389,7 @@ static const char *nonJbMain(const char *pd, const char *mainArg) {
     const char *m = mainArg ? mainArg : projField(pd, "main");
     return m && (endsWith(m, ".js") || endsWith(m, ".mjs") || endsWith(m, ".cjs") || endsWith(m, ".py")) ? m : NULL;
 }
-static int RUN_DEBUG;
+static int RUN_DEBUG; static char RUN_PASS[1200]; static int RUN_PREVIEW;   /* 미리보기 (--shot · --hide …) = 실행기에 그대로 · 실행 파일은 <이름>-preview.exe (▶ 실행과 안 부딪침) */
 static int cmdRun(const char *projArg, const char *mainArg) {
     const char *pd = projDir(projArg);
     const char *nj = nonJbMain(pd, mainArg);
@@ -1415,14 +1415,14 @@ static int cmdRun(const char *projArg, const char *mainArg) {
         free(mp);
     }
     char *tag = xdup(mainArg ? baseName(mainArg) : ""); { size_t tl = strlen(tag); if (tl > 3) tag[tl - 3] = 0; for (char *q = tag; *q; q++) if (*q == ' ') *q = '_'; }
-    char *base = fmtdup("%s/build/jdh/run-base.exe", pd), *out = mainArg ? fmtdup("%s/%s-%s.exe", bd, projName(pd), tag) : fmtdup("%s/%s.exe", bd, projName(pd));
+    char *base = fmtdup("%s/build/jdh/run-base.exe", pd), *out = mainArg ? fmtdup("%s/%s-%s.exe", bd, projName(pd), tag) : fmtdup("%s/%s%s.exe", bd, projName(pd), RUN_PREVIEW ? "-preview" : "");
     cmdBuildExe(pd, out, 1, base);
     printf("▶ %s%s%s\n", out, mainArg ? "  · " : "", mainArg ? mainArg : "");
     char *mopt = mainArg ? fmtdup(" --main \"%s\"%s", mainArg, RUN_DEBUG ? " --debug" : "") : xdup(RUN_DEBUG ? " --debug" : "");   /* --debug = 디버거 (JawBreaker Dev. 가 표준 입출력으로 다룸) */
 #ifdef _WIN32
-    char *cmd = fmtdup("\"%s\" --no-box%s", out, mopt);   /* 오류는 이 창에만 (메시지 상자 없이) */
+    char *cmd = fmtdup("\"%s\" --no-box%s%s", out, mopt, RUN_PASS);   /* 오류는 이 창에만 (메시지 상자 없이) */
 #else
-    char *cmd = fmtdup("wine \"%s\" --no-box%s", out, mopt);   /* Windows 가 아니면 wine 으로 (시험용) */
+    char *cmd = fmtdup("wine \"%s\" --no-box%s%s", out, mopt, RUN_PASS);   /* Windows 가 아니면 wine 으로 (시험용) */
 #endif
     int r = run(cmd);
 #ifndef _WIN32
@@ -2942,15 +2942,17 @@ static int cmdPlugin(int argc, char **argv) {
         const char *nm = argv[3]; for (const char *q = nm; *q; q++) if (!isalnum((unsigned char)*q) && *q != '_' && *q != '-') die("플러그인 이름은 영문 · 숫자 · _ · - 만 씁니다: %s", nm);
         if (isDir(nm)) die("이미 있는 폴더입니다: %s", nm);
         mkdirs(nm); char *c = fmtdup("%s/%s.c", nm, nm);
-        char *src = fmtdup("/* %s — JawBreaker Dev. 플러그인 (jdh plugin build %s → %s/%s.dll · jdh plugin install %s/%s.dll · 설정 창 「중요 설정」 에서 켬)\n"
-            " *   헤더 jdh_plugin.h = JDH 설치 폴더의 sdk (jdh plugin build 가 찾아 줌) */\n"
+        char *src = fmtdup("/* %s — JawBreaker Dev. 플러그인 · 표준 API = API II (JDH_PLUGIN_API 2)\n"
+            " *   jdh plugin build %s → %s/%s.dll · jdh plugin pack %s → .jbp (배포) · jdh plugin install %s.jbp · 설정 「중요 설정」 에서 켜고 「저장 및 재시작」\n"
+            " *   헤더 jdh_plugin.h = JDH 설치 폴더의 sdk (jdh plugin build 가 찾아 줌) — 에디터는 바꿀 수 있지만 컴파일러는 바꾸지 못함 */\n"
             "#include \"jdh_plugin.h\"\n"
             "static const JdhHost *H;\n"
             "static void hello(void *ud) { (void)ud; H->replace(L\"print(\\\"%s\\\");\"); }\n"
             "JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {\n"
-            "    if (h->api < 1) return 0;\n"
+            "    if (h->api < 2) return 0;   /* API II (0.9.3a) */\n"
             "    H = h;\n"
             "    h->command(L\"%s: 인사 넣기\", L\"Ctrl+Alt+H\", hello, NULL);\n"
+            "    h->button(L\"✦\", L\"인사 넣기\", hello, NULL);   /* 도구 막대 단추 (API II) */\n"
             "    h->log(L\"[%s] 불러왔습니다\");\n"
             "    return 1;\n"
             "}\n"
@@ -3116,7 +3118,7 @@ static void usage(void) {
          "  jdh build apk [프로젝트] [-o 파일] [--label 앱 이름] [--pkg com.example.game] [--version-code N] [--version-name 1.0]\n"
          "                [--orientation auto|landscape|portrait] [--icon 그림.png] [--lang ko] [--ram auto|MB]  Android 앱 (APK) 만들기\n"
          "  jdh apk-key [path | export <파일> | import <파일>]  APK 서명 키 (웹 판의 키 파일과 같은 꼴)\n"
-         "  jdh run [프로젝트] [--main 파일.jb] [--debug]  main (또는 그 파일) 실행 (이 창에 print · 서버는 Ctrl+C 로 끝냄 · run.bat · server.bat 이 부름 · --debug = 디버거)\n"
+         "  jdh run [프로젝트] [--main 파일.jb] [--debug] [--shot 그림.png|.bmp --shot-at ms --size WxH --hide --mute]  main (또는 그 파일) 실행 (이 창에 print · 서버는 Ctrl+C 로 끝냄 · run.bat · server.bat 이 부름 · --debug = 디버거 · --shot … = 미리보기 그림만 찍고 끝냄 · <이름>-preview.exe)\n"
          "  jdh port [open|close|list|firewall|router] [포트]  PortBreaker — 공유기 포트 포워딩 (UPnP) · 진단 (jdh port help)\n"
          "  jdh open                         JawBreaker Dev. 열기\n"
          "  jdh update [--yes] [--repair]    새 버전 확인 · 업데이트 (변경 목록으로 바뀐 파일만 받음 · --repair = 설치된 파일을 모두 검사해 깨진 것도 고침)");
@@ -3215,7 +3217,10 @@ int main(int argc, char **argv) {
     }
     if (!strcmp(a, "run")) {
         const char *pj = NULL, *mf = NULL;
-        for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "--main")) { if (++i >= argc) die("--main 뒤에 .jb 파일이 필요합니다"); mf = argv[i]; } else if (!strcmp(argv[i], "--debug")) RUN_DEBUG = 1; else if (argv[i][0] == '-') die("알 수 없는 옵션입니다: %s", argv[i]); else pj = argv[i]; }
+        for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "--main")) { if (++i >= argc) die("--main 뒤에 .jb 파일이 필요합니다"); mf = argv[i]; } else if (!strcmp(argv[i], "--debug")) RUN_DEBUG = 1;
+            else if ((!strcmp(argv[i], "--shot") || !strcmp(argv[i], "--shot-at") || !strcmp(argv[i], "--size")) && i + 1 < argc) { size_t L = strlen(RUN_PASS); snprintf(RUN_PASS + L, sizeof RUN_PASS - L, " %s \"%s\"", argv[i], argv[i + 1]); i++; RUN_PREVIEW = 1; }   /* 미리보기 (Emulator 플러그인) */
+            else if (!strcmp(argv[i], "--hide") || !strcmp(argv[i], "--mute")) { size_t L = strlen(RUN_PASS); snprintf(RUN_PASS + L, sizeof RUN_PASS - L, " %s", argv[i]); RUN_PREVIEW = 1; }
+            else if (argv[i][0] == '-') die("알 수 없는 옵션입니다: %s", argv[i]); else pj = argv[i]; }
         return cmdRun(pj, mf);
     }
     if (!strcmp(a, "check")) return cmdCheck(b, argc > 3 ? argv[3] : NULL);

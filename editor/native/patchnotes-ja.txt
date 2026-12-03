@@ -13,6 +13,9 @@
 · プラグイン API 2 (MOD): theme (「表示」 タブにテーマを追加 · ptheme で記憶 · オフ · セーフモードでは元のテーマ) · view (ファイルの種類ごとにコード画面を置き換え) · hide (ツールバー · ツールウィンドウ列 · プロジェクト · タブ · 行番号 · ログ · ステータスバーを隠す) · button (ツールバーのボタン) · menuHide (☰ 項目を隠す) · key · paint フック · 色の追加 (panel2 · 構文色) · 例 sdk\plugins\forest (「숲」 テーマ)
 · 「重要な設定」 に 「保存して再起動」 ボタン — プラグインのオン · オフ · インストールは再起動で反映されるため、ファイルを保存して Dev. を開き直す (セーフモードも解除)
 · プラグインはコンパイラを変更できない — API に検査 · 実行 · ビルドに触れる関数はなく、コンパイラの環境変数 (JDH_ZIG · JDH_SDK · JDH_RUNTIME …) を変えても jdh 起動直前に元に戻す
+· 標準プラグイン API = API II (jdh plugin new のひな形も API II) · プラグインタブ tabView / tabOpen (ファイルではないタブ)
+· 公式プラグイン Emulator (sdk\plugins\emulator): タブ列に常に 「초기 실행 예시」 (起動プレビュー) タブ — ウィンドウを隠したままプロジェクトを実行し、開始 1.5 秒後の画面を表示 (保存のたびに更新 · 「다시 찍기」 · Ctrl+Shift+E · DisPlayer か obJector が必要)
+· jdh run … --shot ファイル --shot-at ms --size WxH --hide --mute (プレビュー · <名前>-preview.exe) · ランナー --hide · --shot の .bmp
 修正
 · HTML · APK ゲーム: 画面を回すと 3D 面のテクスチャがつぶれることがあった問題 — 描画シェーダーを高精度 (highp) に (スマホ · 一部の Mac GPU)
 
