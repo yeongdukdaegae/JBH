@@ -62,9 +62,9 @@ static DWORD WINAPI shotThread(LPVOID arg) {
     HANDLE job = CreateJobObjectW(NULL, NULL);   /* jdh 가 띄운 게임까지 한꺼번에 끝냄 */
     { JOBOBJECT_EXTENDED_LIMIT_INFORMATION li; ZeroMemory(&li, sizeof li); li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE; SetInformationJobObject(job, JobObjectExtendedLimitInformation, &li, sizeof li); }
     char *out = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 65536); DWORD on = 0;
-    int ok = 0, timedOut = 0; DWORD code = 1;
+    int ok = 0, timedOut = 0, started = 0; DWORD code = 1;
     if (CreateProcessW(NULL, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, j->proj, &si, &pi)) {
-        AssignProcessToJobObject(job, pi.hProcess); ResumeThread(pi.hThread); CloseHandle(wr); wr = NULL;
+        started = 1; AssignProcessToJobObject(job, pi.hProcess); ResumeThread(pi.hThread); CloseHandle(wr); wr = NULL;
         DWORD t0 = GetTickCount();
         for (;;) {   /* 출력 모으기 (처음 한 번은 실행기 빌드로 오래 걸림 · 최대 3분) */
             DWORD avail = 0;
@@ -81,6 +81,7 @@ static DWORD WINAPI shotThread(LPVOID arg) {
         wchar_t m[2048]; m[0] = 0;
         if (timedOut) wcscpy(m, L"시간이 다 되었습니다 (3분) — 화면을 열지 않는 프로젝트일 수 있습니다.\r\n");
         for (wchar_t *ln = w, *nx; ln && *ln; ln = nx) { nx = wcschr(ln, L'\n'); if (nx) *nx++ = 0; if (wcsstr(ln, L"✖") && wcslen(m) + wcslen(ln) < 1900) { wcscat(m, ln); wcscat(m, L"\r\n"); } }
+        if (!started) _snwprintf(m, 2048, L"jdh.exe 를 실행하지 못했습니다: %ls", jdh);
         if (!m[0]) _snwprintf(m, 2048, L"화면을 찍지 못했습니다 (종료 코드 %lu) — dis.setDisplay(); 처럼 화면을 여는지 확인하십시오.", code);
         setMsg(m); HeapFree(GetProcessHeap(), 0, w);
     }
@@ -157,6 +158,7 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     OLDPROC = (WNDPROC)SetWindowLongPtrW(VIEW, GWLP_WNDPROC, (LONG_PTR)ViewProc);
     BTN = CreateWindowExW(0, L"BUTTON", L"다시 찍기", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 10, 112, 30, VIEW, (HMENU)(INT_PTR)ID_EMU_AGAIN, NULL, NULL);
     SendMessageW(BTN, WM_SETFONT, (WPARAM)FONT, TRUE);
+    { RECT r; GetClientRect(VIEW, &r); MoveWindow(BTN, r.right - 124, 10, 112, 30, TRUE); }   /* 창은 이미 크기가 정해져 있음 (WM_SIZE 가 다시 오지 않을 수 있음) */
     h->command(L"초기 실행 예시 (Emulator)", L"Ctrl+Shift+E", openTab, NULL);
     h->on(onEvent, NULL);
     if (h->project()[0]) { h->tabOpen(VIEW, 0); capture(); }   /* 이미 프로젝트가 열려 있으면 */
