@@ -1167,7 +1167,11 @@ int rd_shot(const char *png) {
     unsigned char *px = jb_alloc((size_t)w * h * 4);
     if (SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_ABGR8888, px, w * 4)) { free(px); return 0; }
     size_t L = strlen(png); int bmp = L > 4 && (!strcmp(png + L - 4, ".bmp") || !strcmp(png + L - 4, ".BMP"));   /* .bmp = BMP (Emulator 플러그인이 LoadImage 로 읽음) */
-    int ok = bmp ? stbi_write_bmp(png, w, h, 4, px) : stbi_write_png(png, w, h, 4, px, w * 4); free(px); return ok;
+    if (bmp) {   /* 24비트 (stb 의 32비트 BMP 는 V4 머리라 Windows LoadImage 가 못 읽음) */
+        for (int i = 0, n = w * h; i < n; i++) { px[i * 3] = px[i * 4]; px[i * 3 + 1] = px[i * 4 + 1]; px[i * 3 + 2] = px[i * 4 + 2]; }
+        int ok = stbi_write_bmp(png, w, h, 3, px); free(px); return ok;
+    }
+    int ok = stbi_write_png(png, w, h, 4, px, w * 4); free(px); return ok;
 }
 void rd_quit(void) { if (sdlInit) SDL_Quit(); }
 /* 오류: 창이 있거나 묶은 게임(EXE)이면 메시지 상자로도 보여 줌 */
