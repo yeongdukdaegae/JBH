@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main]          # 작업 브랜치에서 화면 코드를 고쳐 올리면 자동으로
-    paths: ['src/jbdev.c', 'sdk/jdh_plugin.h', 'sdk/plugins/**', '.github/workflows/shots.yml']
+    paths: ['src/jbdev.c', 'src/jbdev_lang.h', 'sdk/jdh_plugin.h', 'sdk/plugins/**', '.github/workflows/shots.yml']
 jobs:
   shots:
     runs-on: windows-latest

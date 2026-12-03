@@ -17,6 +17,22 @@ tpl['ServerKit.jbx.b64'] = base64.b64encode(open(os.path.join(root, 'sdk/libs/Se
 # 미리 만든 Windows 실행기 (EXE 로 내보내기 · C 를 빌드한 결과물 base64) 는 따로 둔 파일에서
 s = s.replace('__JBRT_WIN__', open(os.path.join(here, 'src', 'jbrt-win.b64'), encoding='ascii').read(), 1)
 s = s.replace('/*__SRV_TPL__*/{}', json.dumps(tpl, ensure_ascii=False).replace('</', '<\\/'))
+# 화면 문구 번역: lite/src/lang/<언어>.json (공통) · lang/dev/<언어>.json (Dev. 만) — 열쇠 = 한국어 문장 · 값 = 번역 (없거나 빈 칸 = 영어)
+#   → 실행 시 모양 그대로 I18N_EN = [[한국어, 영어], …] · I18N_X[언어] = 같은 순서의 번역 배열
+def langPart(sub):
+    d = os.path.join(here, 'src', 'lang', sub)
+    o = {l: json.load(open(os.path.join(d, l + '.json'), encoding='utf-8')) for l in ('en', 'ja', 'zh-CN', 'zh-TW')}
+    for l in ('ja', 'zh-CN', 'zh-TW'):
+        extra = set(o[l]) - set(o['en'])
+        assert not extra, 'lang/%s%s.json 에만 있는 문장: %s' % (sub, l, sorted(extra)[:3])
+    return o
+def js(v): return json.dumps(v, ensure_ascii=False).replace('</', '<\\/')[1:-1]
+LC, LD = langPart(''), langPart('dev')
+def pairs(o): return js([[k, v] for k, v in o['en'].items()])
+def xs(o, l): return js([o[l].get(k, '') for k in o['en']])
+def glue(a, b): return a + ('/*DEV-START*/' + (',' if a and b else '') + b + '/*DEV-END*/' if b else '')
+s = s.replace('/*__I18N_EN__*/[]', '[' + glue(pairs(LC), pairs(LD)) + ']', 1)
+s = s.replace('/*__I18N_X__*/{}', '{' + ','.join('"%s":[%s]' % (l, glue(xs(LC, l), xs(LD, l))) for l in ('ja', 'zh-CN', 'zh-TW')) + '}', 1)
 lite = re.sub(r'/\*DEV-START\*/[\s\S]*?/\*DEV-END\*/', '', s).replace('/*LITE-START*/', '').replace('/*LITE-END*/', '')
 dev = re.sub(r'/\*LITE-START\*/[\s\S]*?/\*LITE-END\*/', '', s).replace('JawBreaker Lite', 'JawBreaker Dev.')
 assert 'JBEXT' not in lite and 'jbxScan' not in lite and 'DEV-START' not in lite, 'Lite 에 Dev. 코드가 남았습니다'
