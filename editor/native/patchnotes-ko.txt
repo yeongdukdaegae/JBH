@@ -9,6 +9,7 @@
 · 설정 창을 탭으로 나눔: 표시 (언어 · 테마) · 기능 (실행 · 램 한도 · 「중요 설정」 단추 → 따로 창) · 패치 노트
 · 플러그인 안전 모드: `jdh safe` (콘솔 메뉴 — 번호 = 켜기 / 끄기 · a 모두 끄기 · d 번호 지우기 · r 전부 초기화 · e 안전 모드로 Dev. 열기) · `jdh safe open` · Dev. `--safe` = 플러그인 없이 열고 도구 막대에 빨간 「안전 모드」 · 「중요 설정」 창에서 플러그인마다 「지우기」 · 「전부 초기화」 (휴지통으로)
 · 플러그인 묶음 `.jbp` (zip · 맨 위 plugin.json = id · name · version · author · description · api · dll · icon + DLL + 폴더들): `jdh plugin pack <폴더>` (소스 .c · .h 는 뺌) · `jdh plugin install x.jbp` (정보 + 긴 경고 → y/n · `--yes`) = `plugins\<id>\` 에 풂 (같은 id 는 새 판으로 바꿈) · `jdh plugin new` 가 plugin.json 도 만듦 · Dev. 「중요 설정」 · 「플러그인 적용」 · `jdh safe` 가 폴더 플러그인도 보여 줌
+· Dev. 에서 .jbp 설치: 「중요 설정」 의 「플러그인 설치 (.jbp)」 · 창에 .jbp 끌어다 놓기 → 이름 · 버전 · 만든 사람 · 설명 + 긴 경고 (에디터 모드 · 격리 없음 · 충돌하면 jdh safe) → 「위험을 알고 설치」 · 지금 불러온 플러그인은 바꾸지 않음
 수정
 · HTML · APK 게임: 3D 면의 텍스쳐가 화면을 돌릴 때 뭉개질 수 있던 것 — 그림 셰이더를 높은 정밀도 (highp) 로 (휴대폰 · 일부 Mac GPU)
 

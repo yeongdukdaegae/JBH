@@ -109,7 +109,7 @@ static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 �
 enum { S_NEWP, S_OPEN, S_SAVE, S_CHECK, S_RUN, S_STOP, S_EXE, S_HTML, S_NOPROJ, S_NOTPROJ, S_ASKSAVE, S_BINARY, S_RUNNING, S_DONE, S_FAILRUN, S_PICKDIR,
        S_NEWNAME, S_SAVED, S_STOPPED, S_BUSY, S_NOJDH, S_EXISTS, S_TITLE_NONE, S_DOCS, S_NEWFILE, S_NEWDIR, S_RENAME, S_DELETE, S_EXPLORE,
        S_ASKDEL, S_NAME, S_OKB, S_CANCELB, S_NOTFOUND, S_REPLACED, S_READONLY, S_BADNAME, S_FAILFILE,
-       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_PB_MENU, S_PB_TITLE, S_PB_PORT, S_PB_KEEP, S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER, S_PB_HELD, S_PB_NONE, S_PB_BUSY, S_PB_HINT, S_IMPORTANT, S_PL, S_PL_NONE, S_PL_DIR, S_REPAIR, S_PL_WARN, S_PL_RESTART, S_REPAIR_WARN, S_REPAIR_MSG, S_BUGREP, S_REPAIR_GO, S_PL_LOADED, S_PL_FAIL, S_PL_SAFE, S_PLAPPLY, S_PLAPPLY_GO, S_PL_BASIC, S_PLAPPLY_HINT, S_TAB_VIEW, S_TAB_FUNC, S_SAFE_BADGE, S_SAFE_HINT, S_PL_DEL, S_PL_RESET, S_PL_RESET_ASK, S_PL_DEL_ASK, S_PL_DEL_FAIL, S_N };
+       S_M_HTML, S_M_EXE, S_M_APK, S_RUNASK, S_SETTINGS, S_SET_TITLE, S_SET_LANG, S_SET_RAM, S_RAM_AUTO, S_RAM_UNL, S_RAM_HINT, S_SET_UI, S_UI_COLOR, S_UI_MONO, S_CLOSE, S_APK_TITLE, S_APK_DESC, S_APK_LABEL, S_APK_PKG, S_APK_VCODE, S_APK_VNAME, S_APK_ORI, S_ORI_AUTO, S_ORI_LAND, S_ORI_PORT, S_APK_ICON, S_ICON_DEF, S_KEY_HAVE, S_KEY_NONE, S_KEY_EXPORT, S_KEY_IMPORT, S_APK_BUILD, S_APK_BADPKG, S_APK_BADVC, S_KEY_DONE, S_KEY_FAIL, S_KEY_SAVED, S_LOG, S_CLEAR, S_PROJECT, S_ADDFILE, S_ADDDIR, S_UNDO, S_REDO, S_SAVETIP, S_FILESTIP, S_MENUTIP, S_ASKRUN, S_VERSION, S_RECENT_NONE, S_PROJECTS, S_OPENBTN, S_FORGET, S_LNCOL, S_HIDE, S_OKAPK, S_CLOSEPROJ, S_NOIMG, S_NOAUDIO, S_UI_LIGHT, S_RAM_SET, S_MOVEOUT, S_MOVEIN, S_MOVED, S_DRAGHINT, S_NEWPROG, S_NEWSRV, S_NEWPKIND, S_SET_RUN, S_SEPCON, S_CONSOLE, S_SHELL, S_PATCH, S_DCONT, S_DOVER, S_DINTO, S_DOUT, S_PAUSED, S_FTYPE, S_FT_LIB, S_FT_HDR, S_FT_TXT, S_FT_BAT, S_PICKOK, S_PICKLBL, S_PB_MENU, S_PB_TITLE, S_PB_PORT, S_PB_KEEP, S_PB_CHECK, S_PB_OPEN, S_PB_CLOSE, S_PB_LIST, S_PB_FW, S_PB_ROUTER, S_PB_HELD, S_PB_NONE, S_PB_BUSY, S_PB_HINT, S_IMPORTANT, S_PL, S_PL_NONE, S_PL_DIR, S_REPAIR, S_PL_WARN, S_PL_RESTART, S_REPAIR_WARN, S_REPAIR_MSG, S_BUGREP, S_REPAIR_GO, S_PL_LOADED, S_PL_FAIL, S_PL_SAFE, S_PLAPPLY, S_PLAPPLY_GO, S_PL_BASIC, S_PLAPPLY_HINT, S_TAB_VIEW, S_TAB_FUNC, S_SAFE_BADGE, S_SAFE_HINT, S_PL_DEL, S_PL_RESET, S_PL_RESET_ASK, S_PL_DEL_ASK, S_PL_DEL_FAIL, S_JBP_INSTALL, S_JBP_TITLE, S_JBP_WARN_H, S_JBP_WARN, S_JBP_GO, S_JBP_BAD, S_JBP_DONE, S_JBP_BUSY, S_JBP_BY, S_N };
 static const wchar_t *TR[S_N][5] = {
     {L"새 프로젝트", L"New project", L"新規プロジェクト", L"新建项目", L"新建專案"},
     {L"폴더 열기", L"Open folder", L"フォルダを開く", L"打开文件夹", L"開啟資料夾"},
@@ -275,6 +275,19 @@ static const wchar_t *TR[S_N][5] = {
     {L"설치한 플러그인을 모두 지우고 켜진 목록도 비웁니다 (휴지통으로). 진행하겠습니까?", L"Delete all installed plugins and clear the enabled list (to the Recycle Bin)?", L"インストールしたプラグインをすべて削除し、有効リストも空にします (ごみ箱へ)。続行しますか?", L"将删除所有已安装的插件并清空启用列表 (移到回收站)。是否继续?", L"將刪除所有已安裝的外掛程式並清空啟用清單 (移到資源回收筒)。是否繼續?"},
     {L"'%ls' 을(를) 지우겠습니까? (휴지통으로)", L"Delete '%ls'? (to the Recycle Bin)", L"'%ls' を削除しますか? (ごみ箱へ)", L"删除 '%ls'? (移到回收站)", L"刪除 '%ls'? (移到資源回收筒)"},
     {L"지우지 못했습니다: %ls", L"Could not delete: %ls", L"削除できませんでした: %ls", L"无法删除: %ls", L"無法刪除: %ls"},
+    {L"플러그인 설치 (.jbp)", L"Install plugin (.jbp)", L"プラグインをインストール (.jbp)", L"安装插件 (.jbp)", L"安裝外掛程式 (.jbp)"},
+    {L"플러그인 설치", L"Install plugin", L"プラグインのインストール", L"安装插件", L"安裝外掛程式"},
+    {L"⚠ 플러그인은 에디터 「모드」 입니다 — 꼭 읽으십시오", L"⚠ Plugins are editor \"mods\" — please read this", L"⚠ プラグインはエディターの「MOD」です — 必ずお読みください", L"⚠ 插件是编辑器的「模组」— 请务必阅读", L"⚠ 外掛程式是編輯器的「模組」— 請務必閱讀"},
+    {L"· JawBreaker Dev. 의 화면 · 메뉴 · 코드 칸 · 편집 방식을 통째로 바꿀 수 있습니다 (예: 코드를 블록으로 짜는 편집기).\n· 격리가 없습니다. Dev. 와 같은 프로세스 · 같은 권한으로 돌아서, 내 컴퓨터의 파일을 읽고 · 쓰고 · 지우고 · 인터넷으로 보낼 수 있습니다.\n· 플러그인끼리 부딪히면 Dev. 가 열리지 않거나 이상하게 움직일 수 있습니다. 그때는 콘솔에서 jdh safe 로 안전 모드를 켜고, 플러그인을 끄거나 지우거나 전부 초기화하십시오.\n· 만든 사람을 믿을 수 있을 때만 설치하십시오. 설치한 뒤에도 「중요 설정」 에서 켜야 다음에 열 때부터 돕니다.",
+     L"· It can replace JawBreaker Dev.'s screens, menus, code pane and the way you edit entirely (for example, an editor where code is built from blocks).\n· There is no isolation. It runs in the same process with the same rights as Dev., so it can read, write and delete files on your computer and send them over the internet.\n· Plugins that clash can keep Dev. from opening or make it misbehave. Then run jdh safe in a console to enter safe mode and turn plugins off, delete them or reset them all.\n· Install only if you trust the author. After installing, turn it on in 「Important」; it runs from the next start.",
+     L"· JawBreaker Dev. の画面 · メニュー · コード欄 · 編集方法をまるごと変えられます (例: ブロックでコードを組むエディター)。\n· 分離はありません。Dev. と同じプロセス · 同じ権限で動くため、コンピューターのファイルを読み · 書き · 削除し · インターネットへ送ることができます。\n· プラグイン同士がぶつかると Dev. が開かない · おかしく動くことがあります。そのときはコンソールで jdh safe を実行してセーフモードにし、プラグインをオフ · 削除 · すべて初期化してください。\n· 作者を信頼できる場合のみインストールしてください。インストール後も 「重要な設定」 でオンにすると次の起動から動きます。",
+     L"· 它可以整体替换 JawBreaker Dev. 的界面、菜单、代码区和编辑方式 (例如用积木拼代码的编辑器)。\n· 没有隔离。它与 Dev. 在同一进程、以相同权限运行，可以读取、写入、删除你电脑上的文件并发送到互联网。\n· 插件之间冲突时 Dev. 可能无法打开或运行异常。此时请在控制台运行 jdh safe 进入安全模式，关闭、删除插件或全部重置。\n· 只有信任作者时才安装。安装后还需在 「重要设置」 中开启，下次启动时生效。",
+     L"· 它可以整體替換 JawBreaker Dev. 的畫面、選單、程式碼區與編輯方式 (例如用積木拼程式碼的編輯器)。\n· 沒有隔離。它與 Dev. 在同一處理程序、以相同權限執行，可以讀取、寫入、刪除你電腦上的檔案並傳送到網際網路。\n· 外掛程式之間衝突時 Dev. 可能無法開啟或運作異常。此時請在主控台執行 jdh safe 進入安全模式，關閉、刪除外掛程式或全部重設。\n· 只有信任作者時才安裝。安裝後還需在 「重要設定」 中開啟，下次啟動時生效。"},
+    {L"위험을 알고 설치", L"Install anyway", L"危険を理解してインストール", L"了解风险并安装", L"了解風險並安裝"},
+    {L"설치할 수 없는 .jbp 입니다:\n%ls", L"This .jbp cannot be installed:\n%ls", L"インストールできない .jbp です:\n%ls", L"无法安装此 .jbp:\n%ls", L"無法安裝此 .jbp:\n%ls"},
+    {L"설치했습니다: %ls — 「중요 설정」 에서 켜면 다음에 열 때부터 불러옵니다.", L"Installed: %ls — turn it on in 「Important」; it loads from the next start.", L"インストールしました: %ls — 「重要な設定」 でオンにすると次の起動から読み込みます。", L"已安装: %ls — 在 「重要设置」 中开启后，下次启动时加载。", L"已安裝: %ls — 在 「重要設定」 中開啟後，下次啟動時載入。"},
+    {L"'%ls' 은(는) 지금 불러온 상태라 바꿀 수 없습니다. jdh safe 로 안전 모드를 연 뒤 설치하십시오.", L"'%ls' is loaded right now and cannot be replaced. Open safe mode with jdh safe and install it there.", L"'%ls' は読み込み中のため置き換えられません。jdh safe でセーフモードを開いてからインストールしてください。", L"'%ls' 当前已加载，无法替换。请用 jdh safe 打开安全模式后再安装。", L"'%ls' 目前已載入，無法替換。請用 jdh safe 開啟安全模式後再安裝。"},
+    {L"만든 사람", L"Author", L"作者", L"作者", L"作者"},
 };
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -2303,10 +2316,67 @@ static int setCmd(HWND d, int id, int code) {
     if (id == IDOK) ramTyped(1);
     return id == IDOK;
 }
+/* .jbp 설치 (중요 설정의 단추 · 창에 끌어다 놓기): 확인 → 정보 + 긴 경고 창 → plugins\<id>\ 에 풂 · 1 = 설치함 */
+static int dlgRunOver(HWND owner, HWND d, DlgCtx *c) {   /* 다른 창 위에 띄우는 dlgRun */
+    EnableWindow(owner, FALSE); ShowWindow(d, SW_SHOW);
+    MSG m;
+    while (!c->done && GetMessageW(&m, NULL, 0, 0)) {
+        if (m.message == WM_KEYDOWN && m.wParam == VK_ESCAPE) { c->result = IDCANCEL; break; }
+        if (!IsDialogMessageW(d, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
+    }
+    EnableWindow(owner, TRUE); DestroyWindow(d); SetForegroundWindow(owner); return c->result;
+}
+static int jbpDlgCmd(HWND d, int id, int code) { (void)d; (void)code; return id == IDOK || id == IDCANCEL; }
+static HWND buildJbpInstall(DlgCtx *c, const JbpInfo *in) {
+    int W = SC(560), M = SC(20), y = SC(18), fw = W - 2 * M; wchar_t t[1200], a[600];
+    HWND d = dlgNew(T(S_JBP_TITLE), W, SC(500), c);
+    MultiByteToWideChar(CP_UTF8, 0, in->name, -1, a, 300); _snwprintf(t, 1200, L"%ls   %hs", a, in->version); t[1199] = 0;
+    { HWND h = dlgLabel(d, M, y, fw, SC(24), t, 0); SendMessageW(h, WM_SETFONT, (WPARAM)hFontBold, TRUE); } y += SC(28);
+    { wchar_t au[200] = L""; MultiByteToWideChar(CP_UTF8, 0, in->author, -1, au, 200); _snwprintf(t, 1200, L"id %hs%ls%ls%ls", in->id, au[0] ? L"  ·  " : L"", au[0] ? T(S_JBP_BY) : L"", au[0] ? L" " : L""); t[1199] = 0; wcsncat(t, au, 1199 - wcslen(t)); dlgLabel(d, M, y, fw, SC(20), t, 1); y += SC(24); }
+    if (in->desc[0]) { MultiByteToWideChar(CP_UTF8, 0, in->desc, -1, a, 600); a[599] = 0; dlgLabel(d, M, y, fw, SC(40), a, 0); y += SC(46); }
+    y += SC(6); dlgLabel(d, M, y, fw, SC(22), T(S_JBP_WARN_H), 2); y += SC(28);
+    dlgLabel(d, M, y, fw, SC(190), T(S_JBP_WARN), 0); y += SC(196);
+    dlgButton(d, IDCANCEL, W - M - SC(170) - SC(8) - SC(88), y, SC(88), SC(30), T(S_CANCELB), BS_J_PLAIN);
+    dlgButton(d, IDOK, W - M - SC(170), y, SC(170), SC(30), T(S_JBP_GO), BS_J_PRIMARY); y += SC(30) + SC(16);
+    dlgFit(d, y); return d;
+}
+typedef struct { wchar_t dir[MAX_PATH]; } JbpDst;
+static int jbpPutWin(void *ud, const char *rel, const uint8_t *data, size_t len) {
+    JbpDst *ds = ud; wchar_t r[MAX_PATH], p[MAX_PATH]; MultiByteToWideChar(CP_UTF8, 0, rel, -1, r, MAX_PATH); r[MAX_PATH - 1] = 0;
+    _snwprintf(p, MAX_PATH, L"%ls\\%ls", ds->dir, r); p[MAX_PATH - 1] = 0;
+    for (wchar_t *q = p + wcslen(ds->dir) + 1; *q; q++) if (*q == L'/') { *q = 0; CreateDirectoryW(p, NULL); *q = L'\\'; }   /* 중간 폴더 */
+    if (!data) { CreateDirectoryW(p, NULL); return 0; }
+    return !writeFileA(p, (const char *)data, (DWORD)len);
+}
+static void plDelTree(const wchar_t *dir);
+static int plInstallJbp(HWND owner, const wchar_t *file) {
+    DWORD n = 0; char *z = readFileA(file, &n); char err[400]; wchar_t m[800];
+    JbpInfo in;
+    if (!z || jbpCheck((const uint8_t *)z, n, &in, JDH_PLUGIN_API, err, sizeof err)) {
+        if (!z) snprintf(err, sizeof err, "%s", "-"); wchar_t we[400]; MultiByteToWideChar(CP_UTF8, 0, err, -1, we, 400); we[399] = 0;
+        _snwprintf(m, 800, T(S_JBP_BAD), we); m[799] = 0; MessageBoxW(owner, m, L"JawBreaker Dev.", MB_ICONERROR); free(z); return 0;
+    }
+    wchar_t wid[64]; MultiByteToWideChar(CP_UTF8, 0, in.id, -1, wid, 64); wid[63] = 0;
+    plScan(); for (int i = 0; i < NPLG; i++) if (PLG[i].mod && !_wcsicmp(PLG[i].name, wid)) { _snwprintf(m, 800, T(S_JBP_BUSY), PLG[i].title); m[799] = 0; MessageBoxW(owner, m, L"JawBreaker Dev.", MB_ICONWARNING); free(z); return 0; }
+    DlgCtx c = {0, 0, jbpDlgCmd}; if (dlgRunOver(owner, buildJbpInstall(&c, &in), &c) != IDOK) { free(z); return 0; }
+    JbpDst ds; wchar_t pd[MAX_PATH]; plDir(pd); if (!pd[0]) { free(z); return 0; }
+    { wchar_t up[MAX_PATH]; wcscpy(up, pd); wchar_t *sl = wcsrchr(up, L'\\'); if (sl) { *sl = 0; CreateDirectoryW(up, NULL); } CreateDirectoryW(pd, NULL); }
+    _snwprintf(ds.dir, MAX_PATH, L"%ls\\%ls", pd, wid); ds.dir[MAX_PATH - 1] = 0;
+    if (GetFileAttributesW(ds.dir) != INVALID_FILE_ATTRIBUTES) { plDelTree(ds.dir); RemoveDirectoryW(ds.dir); }   /* 같은 id = 새 판으로 */
+    CreateDirectoryW(ds.dir, NULL);
+    if (jbpExtract((const uint8_t *)z, n, jbpPutWin, &ds, err, sizeof err)) { wchar_t we[400]; MultiByteToWideChar(CP_UTF8, 0, err, -1, we, 400); we[399] = 0; _snwprintf(m, 800, T(S_JBP_BAD), we); m[799] = 0; MessageBoxW(owner, m, L"JawBreaker Dev.", MB_ICONERROR); free(z); return 0; }
+    free(z); wchar_t wn[128]; MultiByteToWideChar(CP_UTF8, 0, in.name, -1, wn, 128); wn[127] = 0;
+    _snwprintf(m, 800, T(S_JBP_DONE), wn); m[799] = 0; MessageBoxW(owner, m, L"JawBreaker Dev.", MB_ICONINFORMATION); status(L"%ls", m); return 1;
+}
+static int jbpPick(HWND owner, wchar_t *f) {   /* .jbp 파일 고르기 */
+    OPENFILENAMEW o; ZeroMemory(&o, sizeof o); f[0] = 0; o.lStructSize = sizeof o; o.hwndOwner = owner; o.lpstrFile = f; o.nMaxFile = MAX_PATH;
+    o.lpstrFilter = L"JawBreaker plugin (*.jbp)\0*.jbp\0\0"; o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR; return GetOpenFileNameW(&o);
+}
 /* 중요 설정 (설정 → 기능 → 「중요 설정」 단추): 플러그인 켜기 · 끄기 · 적용 · 폴더 · 복구 설치 · 안전 모드면 지우기 · 전부 초기화 */
 static int impReopen;
 static int impCmd(HWND d, int id, int code) {
     if (id == IDOK) return 1;
+    if (id == ID_D_FIRST + 38) { wchar_t f[MAX_PATH]; if (jbpPick(d, f) && plInstallJbp(d, f)) { impReopen = 1; return 1; } return 0; }
     sReopen = 0; int r = setCmd(d, id, code);
     if (r && sReopen) { impReopen = 1; sReopen = 0; return 1; }   /* 지우기 · 초기화 뒤: 목록을 다시 그림 */
     return r && sRestart;
@@ -2321,7 +2391,7 @@ static HWND buildImportant(DlgCtx *c) {
         sPl[i] = dlgButton(d, ID_D_FIRST + 20 + i, M + LW, y, fw - dw, SC(28), PLG[i].title, PLG[i].on ? BS_J_CHKON : BS_J_CHKOFF);
         if (SAFE) dlgButton(d, ID_D_FIRST + 50 + i, M + LW + fw - dw + SC(6), y, dw - SC(6), SC(28), T(S_PL_DEL), BS_J_PLAIN);
         y += SC(32); }
-    y += SC(8);
+    dlgButton(d, ID_D_FIRST + 38, M + LW, y + SC(4), SC(200), SC(30), T(S_JBP_INSTALL), BS_J_PLAIN); y += SC(46);
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PLAPPLY), 0);
     dlgButton(d, ID_D_FIRST + 32, M + LW, y, SC(150), SC(30), T(S_PLAPPLY_GO), BS_J_PLAIN); y += SC(38);
     dlgButton(d, ID_D_FIRST + 30, M + LW, y, SC(150), SC(30), T(S_PL_DIR), BS_J_PLAIN);
@@ -3236,7 +3306,7 @@ static void selftestNext(void) {
           wchar_t from[MAX_PATH + 2]; ZeroMemory(from, sizeof from); wcscpy(from, d1);
           SHFILEOPSTRUCTW op; ZeroMemory(&op, sizeof op); op.wFunc = FO_DELETE; op.pFrom = from; op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI; SHFileOperationW(&op);
           treeReload(); }
-        { DlgCtx c1 = {0, 0, setCmd}; sTab = 0; shotDialog(buildSettings(&c1), L"set"); sTab = 1; shotDialog(buildSettings(&c1), L"set-func"); sTab = 2; shotDialog(buildSettings(&c1), L"set-patch"); sTab = 0; { DlgCtx ci = {0, 0, impCmd}; shotDialog(buildImportant(&ci), L"imp"); } SAFE = 1; { DlgCtx ci = {0, 0, impCmd}; shotDialog(buildImportant(&ci), L"imp-safe"); } setTitle(); InvalidateRect(hMain, NULL, FALSE); stPump(300); { wchar_t sp[MAX_PATH + 16]; _snwprintf(sp, MAX_PATH + 16, L"%ls-safe.bmp", SELFOUT); sp[MAX_PATH + 15] = 0; saveShot(sp); } SAFE = 0; sTab = 0; setTitle(); InvalidateRect(hMain, NULL, FALSE); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); DlgCtx c4 = {0, 0, pbDlgCmd}; shotDialog(buildPort(&c4), L"port"); pbDlg = NULL; DlgCtx c5 = {0, 0, paCmd}; shotDialog(buildPlApply(&c5), L"plapply"); }
+        { DlgCtx c1 = {0, 0, setCmd}; sTab = 0; shotDialog(buildSettings(&c1), L"set"); sTab = 1; shotDialog(buildSettings(&c1), L"set-func"); sTab = 2; shotDialog(buildSettings(&c1), L"set-patch"); sTab = 0; { DlgCtx ci = {0, 0, impCmd}; shotDialog(buildImportant(&ci), L"imp"); } { JbpInfo ji; char je[100]; jbpInfoParse("{\"id\":\"blocks\",\"name\":\"블록 편집기\",\"version\":\"1.0\",\"author\":\"JawBreaker\",\"description\":\"코드 칸을 스크래치처럼 블록으로 바꿉니다 (예시)\",\"dll\":\"blocks.dll\"}", &ji, je, sizeof je); DlgCtx cj = {0, 0, jbpDlgCmd}; shotDialog(buildJbpInstall(&cj, &ji), L"jbp"); } SAFE = 1; { DlgCtx ci = {0, 0, impCmd}; shotDialog(buildImportant(&ci), L"imp-safe"); } setTitle(); InvalidateRect(hMain, NULL, FALSE); stPump(300); { wchar_t sp[MAX_PATH + 16]; _snwprintf(sp, MAX_PATH + 16, L"%ls-safe.bmp", SELFOUT); sp[MAX_PATH + 15] = 0; saveShot(sp); } SAFE = 0; sTab = 0; setTitle(); InvalidateRect(hMain, NULL, FALSE); DlgCtx c2 = {0, 0, apkCmd}; shotDialog(buildApk(&c2), L"apk"); DlgCtx c3 = {0, 0, nfCmd}; shotDialog(buildNewFile(&c3, 0, NULL), L"newfile"); DlgCtx c4 = {0, 0, pbDlgCmd}; shotDialog(buildPort(&c4), L"port"); pbDlg = NULL; DlgCtx c5 = {0, 0, paCmd}; shotDialog(buildPlApply(&c5), L"plapply"); }
         if (SHOTSONLY) shotPickFolder();
         { HMENU m = menuNew(); menuAdd(m, 1, L"x", L"x", NULL, 0); DestroyMenu(m); }
         logLine(L"[selftest] theme=%d ram=%d lang=%ls", CFG.mono, CFG.ram, LANGCODE[LANG]);
@@ -3257,6 +3327,11 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_FINDMSG && WM_FINDMSG) { onFindMsg((FINDREPLACEW*)lp); return 0; }
     switch (msg) {
     case WM_SIZE: layout(); return 0;
+    case WM_DROPFILES: {   /* .jbp 를 끌어다 놓으면 설치 */
+        HDROP hd = (HDROP)wp; UINT cnt = DragQueryFileW(hd, 0xFFFFFFFF, NULL, 0);
+        for (UINT i = 0; i < cnt; i++) { wchar_t f[MAX_PATH]; DragQueryFileW(hd, i, f, MAX_PATH); size_t L = wcslen(f); if (L > 4 && !_wcsicmp(f + L - 4, L".jbp")) plInstallJbp(h, f); }
+        DragFinish(hd); return 0;
+    }
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: {
         PAINTSTRUCT ps; HDC wdc = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r);
@@ -3413,6 +3488,7 @@ static void createUI(HINSTANCE hi) {
     wc.hbrBackground = NULL; wc.lpszClassName = L"JawBreakerDev"; wc.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1));
     RegisterClassExW(&wc);
     hMain = CreateWindowExW(0, L"JawBreakerDev", L"JawBreaker Dev.", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, SC(1280), SC(820), NULL, NULL, hi, NULL);
+    DragAcceptFiles(hMain, TRUE);   /* .jbp 끌어다 놓기 = 플러그인 설치 */
     darkTitle(hMain);
     /* 글꼴: 화면 글자 = Segoe UI (한글은 맑은 고딕으로 이어짐) · 코드 = Consolas (웹 판 --fs 14px · 줄 22px) */
     hFontUI = mkFont(13, FW_NORMAL, L"Segoe UI"); hFontBold = mkFont(13, FW_SEMIBOLD, L"Segoe UI"); hFontBrand = mkFont(17, FW_BOLD, L"Segoe UI");

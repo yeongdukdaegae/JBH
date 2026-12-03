@@ -9,6 +9,7 @@
 · 設定視窗分為分頁: 顯示 (語言 · 主題) · 功能 (執行 · 記憶體上限 · 「重要設定」 按鈕 → 獨立視窗) · 修補說明
 · 外掛程式安全模式: `jdh safe` (主控台選單 — 編號 = 開 / 關 · a 全部關閉 · d 編號 刪除 · r 全部重設 · e 以安全模式開啟 Dev.) · `jdh safe open` · Dev. `--safe` = 不載入外掛程式開啟, 工具列顯示紅色 「安全模式」 · 「重要設定」 視窗中每個外掛程式 「刪除」 · 「全部重設」 (移到資源回收筒)
 · 外掛程式套件 `.jbp` (zip · 最上層 plugin.json = id · name · version · author · description · api · dll · icon + DLL + 資料夾): `jdh plugin pack <資料夾>` (不含 .c · .h 原始碼) · `jdh plugin install x.jbp` (資訊 + 長警告 → y/n · `--yes`) = 解壓到 `plugins\<id>\` (相同 id 換成新版) · `jdh plugin new` 也會產生 plugin.json · Dev. 「重要設定」 · 「套用外掛程式」 · `jdh safe` 也顯示資料夾外掛程式
+· 在 Dev. 中安裝 .jbp: 「重要設定」 的 「安裝外掛程式 (.jbp)」 · 把 .jbp 拖到視窗上 → 名稱 · 版本 · 作者 · 說明 + 長警告 (編輯器模組 · 無隔離 · 衝突時用 jdh safe) → 「了解風險並安裝」 · 不替換目前已載入的外掛程式
 修正
 · HTML · APK 遊戲: 旋轉視角時 3D 面的紋理可能糊掉 — 繪製著色器改為高精度 (highp) (手機 · 部分 Mac GPU)
 
