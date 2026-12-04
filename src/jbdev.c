@@ -3605,7 +3605,8 @@ static void selftestNext(void) {
             logLine(L"[selftest] plugin tab %ls", DOCS[i].path);
             if (keep >= 0 && keep < NDOCS) { docStash(); docShow(keep); } break; }
         if (NPLS) {   /* 오른쪽 사이드바 (shots.yml 이 Styler 를 켬) — 펼친 그림 · 「프로젝트」 로 바꾼 그림 */
-            int keepS = SIDEON; SIDEON = 0; layout(); stPump(800);
+            int keepS = SIDEON; { wchar_t mp[MAX_PATH]; _snwprintf(mp, MAX_PATH, L"%ls\\main.jb", PROJ); mp[MAX_PATH - 1] = 0; phOpen(mp); }   /* 코드 도식은 JB 파일로 */
+            SIDEON = 0; layout(); stPump(800);
             _snwprintf(p, MAX_PATH + 8, L"%ls-styler.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
             HWND kid = GetWindow(PLS[0].h, GW_CHILD);
             if (kid) { LPARAM at = MAKELPARAM(SC(10) + SC(76) + SC(30), SC(20)); SendMessageW(kid, WM_LBUTTONDOWN, MK_LBUTTON, at); SendMessageW(kid, WM_LBUTTONUP, 0, at); stPump(800);

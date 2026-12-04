@@ -321,6 +321,10 @@ static void buildProject(void) {
         for (int i = 0; i < NN; i++) if (N[i].depth < 0 && !N[i].nin && N[i].nout) { N[i].depth = 0; Q[qt++] = i; }
     }
     for (int i = 0; i < NN; i++) if (N[i].depth < 0 && (N[i].nin || N[i].nout)) N[i].depth = 0;   /* 서로만 도는 고리 */
+    /* 가장 긴 길로 다시: 부르는 파일보다 늘 한 단계 아래 (main → a → b 와 main → b 가 같이 있으면 b 는 a 밑) · 고리는 30 단계에서 멈춤 */
+    for (int it = 0; it < NN; it++) { int ch = 0;
+        for (int e = 0; e < NE; e++) { int a = E[e].a, b = E[e].b; if (N[a].depth < 0 || b == mainN || N[a].depth + 1 > 30) continue; if (N[b].depth < N[a].depth + 1) { N[b].depth = N[a].depth + 1; ch = 1; } }
+        if (!ch) break; }
     N[0].lane = mainN;   /* (그리기에서 main 표시) */
     int lone = 0; for (int i = 0; i < NN; i++) if (N[i].depth < 0) lone++;
     { const wchar_t *b = wcsrchr(ROOT, L'\\'); _snwprintf(HEAD, 160, L"%ls  ·  파일 %d · 연결 %d%ls", b ? b + 1 : ROOT, NN, NE, lone ? L"" : L""); }
@@ -454,6 +458,11 @@ static void drawProject(HDC dc, int W) {
         if (E[e].kind == 0 && !rel) c = mixC(bg, C(JDH_C_TYPE), 55);
         int st = E[e].kind == 1 ? PS_DASH : E[e].kind == 2 ? PS_DOT : PS_SOLID;
         if (b->y > a->y) { int x1 = a->x + a->w / 2, y1 = a->y + a->h + y0, x2 = b->x + b->w / 2, y2 = b->y + y0 - S(1); curve(dc, x1, y1, x2, y2 - S(5), c, st, wd); arrowHead(dc, x2, y2, 0, c); }
+        else if (b->y == a->y && abs(b->x - a->x) <= a->w + S(16)) {   /* 같은 줄 바로 옆: 곧게 */
+            int y1 = a->y + a->h / 2 + y0, x1 = b->x > a->x ? a->x + a->w : a->x, x2 = b->x > a->x ? b->x - S(1) : b->x + b->w + S(1);
+            line(dc, x1, y1, x2 + (b->x > a->x ? -S(5) : S(5)), y1, c, st, wd); { POINT p[3]; int s = S(4), d = b->x > a->x ? -1 : 1; p[0].x = x2 + d * (s + 1); p[0].y = y1 - s; p[1].x = x2 + d * (s + 1); p[1].y = y1 + s; p[2].x = x2; p[2].y = y1;
+              HBRUSH br = CreateSolidBrush(c); HPEN pn2 = CreatePen(PS_SOLID, 1, c); HGDIOBJ ob = SelectObject(dc, br), op = SelectObject(dc, pn2); Polygon(dc, p, 3); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(br); DeleteObject(pn2); }
+        }
         else {   /* 같은 줄 · 위로 되돌아감: 오른쪽 가장자리로 */
             int rx = W - S(14) + (e % 3) * S(3), y1 = a->y + a->h / 2 + y0, y2 = b->y + b->h / 2 + y0;
             line(dc, a->x + a->w, y1, rx, y1, c, st, wd); line(dc, rx, y1, rx, y2, c, st, wd); line(dc, rx, y2, b->x + b->w + S(5), y2, c, st, wd); arrowHead(dc, b->x + b->w + 1, y2, 1, c);
