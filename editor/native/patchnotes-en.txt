@@ -8,6 +8,9 @@ Added
 · oje.setExRender(distance); — 3D beyond that distance gradually fades into fog (background colour) with blurred textures · nothing is drawn beyond twice the distance (0 = off)
 · oje.setAntiAliasing(true); — smooths jagged 3D edges (EXE = draws at 2× size and shrinks · in HTML · APK the browser always does it)
 · 2D objects: staying more than 1 s outside an area twice the screen (around its centre) drops their draw caches (text images etc.) and waits (saves memory · position · movement · collisions unchanged) · off-screen but inside the 2× area = prepared in advance · dis.setObjRenderable("id"); = always ready · dis.setObjRenderableOut("id"); = undo
+· wakppuBall: broken bodies draw the inner fracture faces (open cracks · visible ones only) · pieces of one body collide with each other and pile up · bodies with elasticity < 1 harden as they deform (work hardening) and keep their volume, so a rim rises around a dent (donut shape)
+· Settings 「Features」 — 「Only major (0.x) updates」 (when on, minor updates like 0.9.3 → 0.9.4 are not offered)
+· Example examples/slingshot — shoot a wooden board (splits) · clay (dents) · stone (the glass marble shatters) with a slingshot
 Changed
 · 2D / 3D per scene — every scene calls setDisplay · setupObject itself, which decides whether it is 2D (DisPlayer) or 3D (obJector) (background colour per scene too) · one project may use both DisPlayer and obJector · mixing them in the same scene stops that line with a Brothers Burst error (before: a check error for the whole program)
 Improved
