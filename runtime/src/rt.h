@@ -77,6 +77,7 @@ void rt_debug_task(const char *path, const char *id); void rt_debug_term(const c
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
 Value wak_query(Node *e, Env *env);   /* wak.getVunerable([x, y, z], "id") */
+Value flu_query(Node *e, Env *env);   /* fl.count("id") (Fluwery) */
 Value peer_query(Node *e, Env *env);
 void peer_close_all(void);
 int lm_stmt(Node *c, Env *env, int *st);   /* Use Locmitt call lm; (locmitt.c) */
@@ -161,6 +162,7 @@ struct Obj *gfx_obj(const char *id);
 Model3 *m3_cube(void);
 Model3 *m3_sphere(int seg);
 Model3 *m3_plane(void);
+int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org, double cs, double (*out)[3], int maxTri);   /* Fluwery 액체 표면 (marching tetrahedra) */
 Model3 *m3_grid(int nx, int nz, double dx, double dz);
 Model3 *m3_panel(const double (*pts)[2], int n);
 Model3 *m3_load_obj(const char *path, char *err, int en);
