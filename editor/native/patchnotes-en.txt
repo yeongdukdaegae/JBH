@@ -1,8 +1,8 @@
-0.9.3c
+0.9.4
 Added
 · Fluwery (Use Fluwery call fl; · under obJector · 3D liquids): fl.setLiquid([x, y, z], [w, h, d], "id", color); = a box filled with particles (PBF · smooth surface model) · fl.pour / stopPour = a tap · fl.setFluidMate("mat", viscosity, tension); · density from the jook material (floating · sinking) · fl.setSpacing · value fl.count("id") · example examples/fluwery (water · honey · mercury)
 · wakppuBall: wak.setSelfResist("id", 0); = an invariant rigid body (never tears or deforms · a membrane stiffens into a plate)
-· Styler: variable borrowing (obj.id.var · jaw.extends) drawn as yellow arrows · libraries sit in a bottom 「Libraries」 section without arrows (click a Use chip in the code view to open it) · clicking centres that line in the editor · scrollbar (click to jump · drag) · choose what to show in the Display settings tab · □ in the sidebar header = fullscreen (covers the editor and debug log)
+· Styler: variable borrowing (obj.id.var · jaw.extends) drawn as yellow arrows · libraries sit in a bottom 「Libraries」 section without arrows (click a Use chip in the code view to open it) · clicking centres that line in the editor · scrollbar (click to jump · drag) · choose what to show in the Display settings tab · □ in the sidebar header = fullscreen (covers the editor · tabs; the debug log stays visible)
 · Right sidebar: plugins can add a collapsible pane on the right of the editor (icon on the right strip · fold with — in its header · drag the left edge for width · remembered) · plugin API II gains side · sideOn · sideShown
 · Official plugin Styler: in the right sidebar, "Code" = the current file's run · func blocks (functions · classes for C · JS · Python) with their branches and calls · "Project" = links between files (Use · setup · deBug · extends · #include · import) · click to jump to the line / open the file · Ctrl+Shift+Y
 · 3D drawing · slingshot speed-ups: triangles that need no clipping go straight in · sort by index only · fewer soft-body vertex lookups (drawing ≈ 20% faster · soft–soft collisions via a cell hash: physics ≈ 35% faster)

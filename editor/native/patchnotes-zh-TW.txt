@@ -1,8 +1,8 @@
-0.9.3c
+0.9.4
 新增
 · Fluwery (Use Fluwery call fl; · obJector 下屬 · 3D 液體): fl.setLiquid([x, y, z], [w, h, d], "id", 顏色); = 用粒子填滿盒子的液體 (PBF · 表面為平滑模型) · fl.pour / stopPour = 水龍頭 · fl.setFluidMate("mat", 黏性, 表面張力); · 密度來自 jook 材質 (浮起 · 下沉) · fl.setSpacing · 值 fl.count("id") · 範例 examples/fluwery (水 · 蜂蜜 · 水銀)
 · wakppuBall: wak.setSelfResist("id", 0); = 不變剛體 (不撕裂也不變形 · 橡膠膜像板一樣變硬)
-· Styler: 借用變數的連接 (obj.id.變數 · jaw.extends) 顯示為黃色箭頭 · 程式庫不畫箭頭, 放在下方「程式庫」欄 (程式碼檢視中點 Use 標籤開啟該檔案) · 點擊後該行移到編輯器中央 · 捲軸 (點擊跳轉 · 拖曳) · 在設定「顯示」頁選擇顯示內容 · 側欄標題的 □ = 全螢幕 (覆蓋編輯器和除錯記錄)
+· Styler: 借用變數的連接 (obj.id.變數 · jaw.extends) 顯示為黃色箭頭 · 程式庫不畫箭頭, 放在下方「程式庫」欄 (程式碼檢視中點 Use 標籤開啟該檔案) · 點擊後該行移到編輯器中央 · 捲軸 (點擊跳轉 · 拖曳) · 在設定「顯示」頁選擇顯示內容 · 側欄標題的 □ = 全螢幕 (覆蓋編輯器和分頁 · 不遮住除錯記錄)
 · 右側邊欄: 外掛可在編輯器右側放置可摺疊的面板 (右側欄圖示 · 標題中的 — 摺疊 · 拖曳左邊緣調整寬度 · 下次保持) · 外掛 API II 新增 side · sideOn · sideShown
 · 官方外掛 Styler: 右側邊欄中「程式碼」= 目前檔案的 run · func (C · JS · Python 為函式 · 類別) 及其分支 · 呼叫 ·「專案」= 檔案之間的連結 (Use · setup · deBug · extends · #include · import) · 點擊跳到該行 / 開啟該檔案 · Ctrl+Shift+Y
 · 3D 繪製 · 彈弓範例最佳化: 不需裁切的三角形直接加入 · 排序只排序號 · 減少軟體頂點計算 (繪製約快 20% · 軟體之間碰撞改用網格雜湊, 物理約快 35%)

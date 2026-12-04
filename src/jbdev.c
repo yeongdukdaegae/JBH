@@ -197,7 +197,7 @@ static PlView PLV[8]; static int NPLV;
 static int plViewFor(int d);
 typedef struct { wchar_t title[64], icon[8]; HWND h; } PlPanel;   /* 플러그인 도구 창 (host->panel) */
 static PlPanel PLP[8]; static int NPLP;
-static PlPanel PLS[8]; static int NPLS, SIDEON = -1, SIDEW = 360, SIDEMAX;   /* SIDEMAX = 사이드바 전체화면 (편집기 · 탭 · 로그 자리를 다 덮음 · 0.9.3c) */   /* 오른쪽 사이드바 (host->side) · 보이는 것 · 폭 (배율 전) */
+static PlPanel PLS[8]; static int NPLS, SIDEON = -1, SIDEW = 360, SIDEMAX;   /* SIDEMAX = 사이드바 전체화면 (편집기 · 탭 자리를 덮음 · 디버그 로그는 그대로 · 0.9.4) */   /* 오른쪽 사이드바 (host->side) · 보이는 것 · 폭 (배율 전) */
 typedef struct { wchar_t key[48], label[96]; int val, reg; } PlOpt;   /* 플러그인 표시 설정 (host->option · dev-settings 의 popt=키:값) */
 static PlOpt POPT[32]; static int NPOPT;
 static PlOpt *poptFind(const wchar_t *k, int add) { for (int i = 0; i < NPOPT; i++) if (!wcscmp(POPT[i].key, k)) return &POPT[i]; if (!add || NPOPT >= 32 || !*k) return NULL; PlOpt *o = &POPT[NPOPT++]; memset(o, 0, sizeof *o); wcsncpy(o->key, k, 47); o->val = -1; return o; }
@@ -2997,7 +2997,7 @@ static void layout(void) {
     }
     for (int k = 0; k < NPLP; k++) { int on = PANON == k && !HIDEP[JDH_PANE_PROJECT]; ShowWindow(PLP[k].h, on ? SW_SHOW : SW_HIDE); if (on) MoveWindow(PLP[k].h, STW, TBH + SC(36), pw - 1, pbot - TBH - SC(36), TRUE); }   /* 플러그인 도구 창 */
     int ex = STW + pw, sw = sideW(W), rsx = W - RSTW, ER = rsx - sw;   /* ER = 편집기 오른쪽 끝 (사이드바 · 오른쪽 줄 왼쪽) */
-    for (int k = 0; k < NPLS; k++) { int on = SIDEON == k && sw; ShowWindow(PLS[k].h, on ? SW_SHOW : SW_HIDE); if (on) MoveWindow(PLS[k].h, ER + 1, TBH + SC(36), sw - 1, (SMAX ? H - SBH : rt) - TBH - SC(36), TRUE); }
+    for (int k = 0; k < NPLS; k++) { int on = SIDEON == k && sw; ShowWindow(PLS[k].h, on ? SW_SHOW : SW_HIDE); if (on) MoveWindow(PLS[k].h, ER + 1, TBH + SC(36), sw - 1, rt - TBH - SC(36), TRUE); }
     ShowWindow(hTabs, TABH && !SMAX ? SW_SHOW : SW_HIDE); MoveWindow(hTabs, ex, TBH, ER - ex, TABH, TRUE);
     int ey = TBH + TABH, eh = rt - ey;
     MoveWindow(hGut, ex, ey, GUTW, eh, TRUE);
@@ -3005,7 +3005,7 @@ static void layout(void) {
     MoveWindow(hView, ex, ey, ER - ex, eh, TRUE);
     for (int k = 0; k < NPLV; k++) MoveWindow(PLV[k].h, ex, ey, ER - ex, eh, TRUE);   /* 코드 화면 교체 (API 2) */
     viewSync();
-    ShowWindow(hLog, LOGV && !SMAX ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_CLEAR], LOGV && !SMAX ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_HIDE], LOGV && !SMAX ? SW_SHOW : SW_HIDE); dbgButtons(); if (SMAX) for (int b = B_DCONT; b <= B_DOUT; b++) ShowWindow(hBtn[b], SW_HIDE);
+    ShowWindow(hLog, LOGV ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_CLEAR], LOGV ? SW_SHOW : SW_HIDE); ShowWindow(hBtn[B_HIDE], LOGV ? SW_SHOW : SW_HIDE); dbgButtons();
     if (LOGV) {
         MoveWindow(hBtn[B_HIDE], rsx - SC(8) - SC(28), rt + SC(2), SC(28), SC(28), TRUE);
         MoveWindow(hBtn[B_CLEAR], rsx - SC(8) - SC(28) - SC(30), rt + SC(2), SC(28), SC(28), TRUE);
@@ -3055,7 +3055,7 @@ static void paintMain0(HDC dc) {
         for (int k = 0; k < NPLS; k++) { RECT ic = sideIcon(k, W); int on = SIDEON == k;
             if (on) roundRect(dc, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, SC(6), TH.accent2, TH.accent2);
             textAt(dc, hFontIcon, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, PLS[k].icon, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
-        if (sw) { int x0 = rsx - sw, sb = SMAX ? H - SBH : rt;
+        if (sw) { int x0 = rsx - sw, sb = rt;   /* 전체화면도 디버그 로그는 가리지 않음 */
             fillRect(dc, x0, TBH, sw, sb - TBH, TH.panel); fillRect(dc, x0, TBH, 1, sb - TBH, TH.line); fillRect(dc, x0, TBH + SC(36) - 1, sw, 1, TH.line);
             textAt(dc, hFontBold, TH.text, x0 + SC(12), TBH, sw - SC(78), SC(36), PLS[SIDEON].title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
             { RECT m = sideMaxR(W); int cx = (m.left + m.right) / 2, cy = (m.top + m.bottom) / 2, a = SC(5);   /* □ = 전체화면 · 겹친 □ = 되돌리기 (선으로 그림) */
@@ -3066,7 +3066,7 @@ static void paintMain0(HDC dc) {
             RECT f = sideFold(W); textAt(dc, hFontIcon, TH.dim, f.left, f.top, f.right - f.left, f.bottom - f.top, L"\u2014", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }   /* — = 접기 (IntelliJ 의 Hide 와 같은 자리) */
     }
     /* 실행 창 머리 */
-    if (LOGV && !SMAX) {
+    if (LOGV) {
         fillRect(dc, STW, rt, W - RSTW - STW, PHEAD, TH.panel); fillRect(dc, STW, rt, W - RSTW - STW, 1, TH.line);
         textAt(dc, hFontBold, TH.text, STW + SC(12), rt, W, PHEAD, T(S_LOG), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     }
@@ -3642,7 +3642,7 @@ static void selftestNext(void) {
             HWND kid = GetWindow(PLS[0].h, GW_CHILD);
             if (kid) { LPARAM at = MAKELPARAM(SC(10) + SC(76) + SC(30), SC(20)); SendMessageW(kid, WM_LBUTTONDOWN, MK_LBUTTON, at); SendMessageW(kid, WM_LBUTTONUP, 0, at); stPump(800);
                        _snwprintf(p, MAX_PATH + 8, L"%ls-styler-proj.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p); }
-            SIDEMAX = 1; layout(); viewSync(); stPump(600);   /* 사이드바 전체화면 (편집기 · 로그 자리까지) */
+            SIDEMAX = 1; layout(); viewSync(); stPump(600);   /* 사이드바 전체화면 (편집기 · 탭 자리 · 로그는 그대로) */
             _snwprintf(p, MAX_PATH + 8, L"%ls-styler-max.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
             SIDEMAX = 0; layout(); viewSync();
             logLine(L"[selftest] side panels=%d", NPLS);
