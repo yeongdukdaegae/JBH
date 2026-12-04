@@ -47,6 +47,7 @@ export async function load(bytes, io = {}) {
   let cur = 0;     // 지금 도는 코루틴 id
   const started = new Set();
   const clip = { st: 0, text: '' };
+  let pyFn = null;
   const jbw = {
     yield() {
       if (state === 2) { ex.asyncify_stop_rewind(); state = 0; return; }   // 되감기 끝 = 이어 감
@@ -76,6 +77,27 @@ export async function load(bytes, io = {}) {
     // Store (Use Store call db;) — io.store = {get, set, del} (기본: 이 실행 동안만 · 브라우저 게임은 localStorage)
     store_get(col) { const v = store.get(storeKey(cstr(col))); if (v == null) return 0; return str(v); },
     store_set(col, txt) { try { const k = storeKey(cstr(col)); if (txt) store.set(k, cstr(txt)); else store.del(k); return 1; } catch (e) { return 0; } },
+    // Python (py.c · Use python) — io.py = 미리 띄운 Pyodide (HTML · APK: 게임 틀의 JBPY · node 시험: run.mjs 가 JDH_PYODIDE 로)
+    py_boot(hp) {
+      const P = io.py; if (!P) return 0;
+      P.setStdout({ batched: s => out(s + '\n') }); P.setStderr({ batched: s => err(s + '\n') });
+      P.runPython(cstr(hp));
+      P.globals.set('_host', (op, a) => {
+        if (op === 'read') {   // jb.read_bytes · read_text — 프로젝트 파일 (없으면 '')
+          const lp = ex.jbw_alloc(4), pa = str(a), pp = ex.jbw_py_read(pa, lp), n = dv().getInt32(lp, true); ex.jbw_free(lp); ex.jbw_free(pa);
+          return n < 0 ? '' : u8().slice(pp, pp + n);
+        }
+        if (op === 'call') {   // jb.call("별칭.함수", …) — JB 오류는 kind 4 로 던져짐 → 되돌리고 "e글"
+          const i = a.indexOf('\0'), fn = str(i < 0 ? a : a.slice(0, i)), js = str(i < 0 ? '[]' : a.slice(i + 1)), save = ex.__stack_pointer.value;
+          let r; try { r = ex.jbw_py_call(fn, js); } catch (e) { if (!(e instanceof JbwThrow && e.kind === 4)) throw e; ex.__stack_pointer.value = save; r = ex.jbw_py_fail(); }
+          ex.jbw_free(fn); ex.jbw_free(js); const t = cstr(r); ex.jbw_free(r); return t;
+        }
+        return 'e모르는 일: ' + op;
+      });
+      pyFn = P.globals.get('_jb'); return 1;
+    },
+    py_op(op, a, b, c) { return str(String(pyFn(cstr(op), cstr(a), cstr(b), cstr(c)))); },
+    py_put(p, b, n) { const P = io.py, f = cstr(p); P.FS.mkdirTree(f.replace(/\/[^/]*$/, '')); P.FS.writeFile(f, u8().slice(b, b + n)); },
     try_parse(path, isLib, outp) {
       const save = ex.__stack_pointer.value;
       try { ex.jbw_try_parse_impl(path, isLib, outp); return 1; }

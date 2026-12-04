@@ -1,0 +1,9 @@
+// import jb (read_text · read_bytes · log · call) · lib/site (sys.path 폴더)
+Use python "lib/pj.py" call pj;
+Use util call util;
+run {
+    print("pyjb text=" + pj.text() + " bytes=" + pj.nbytes() + " miss=" + pj.missing());
+    print("pyjb call=" + pj.twice(21) + " site=" + pj.site());
+    pj.log();
+    print("pyjb err=" + pj.bad());
+}

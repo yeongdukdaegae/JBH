@@ -203,7 +203,7 @@
 //   types: int · bool (bit) · double (float) · const char * (string) · void — jdh compiles them when running · exporting
 //   Use cs "lib/X.cs" call k;   C# [JbExport] public static methods (int · bool · double · string) — EXE only · needs the .NET SDK
 //
-// ── Python sub-language (EXE only · early support) ──
+// ── Python sub-language (EXE · HTML · APK · early support) ──
 //   Use python "lib/calc.py" call calc;   top-level defs of the file become commands (names starting with _ are hidden)
 //       def add(a: int, b: int) -> int: return a + b      → var int call n = calc.add(1, 2);
 //       type hints: int · float · str (string) · bool (bit) = checked · others / none = any value · -> None = no value (statement only)
@@ -213,7 +213,9 @@
 //   · a Python exception = an error on that JB line (ValueError: … (lib/calc.py:12)) · print goes to the log · CPython inside the runner (same process)
 //   · jdh run uses JDH's Python (sdk\python) · build exe puts Python into the EXE and unpacks it to <name>_data\python on first run (about +11 MB)
 //   · Only modules go into the game (the Used files + project .py they import · package __init__.py) — server-side .py (server.py etc.) and unused .py stay out · names decided at run time (importlib · __import__) are not found
-//   · not yet in HTML · APK · Lite (check · export error) · no pip packages yet (standard library only)
+//   · HTML · APK = Pyodide (CPython 3.13 for browsers) embedded in the game HTML (+about 7 MB · works offline · a few seconds of 「Python …」 at start) · not in Lite (check error)
+//   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(path) (project files · missing = FileNotFoundError) · jb.log(…) (log) · jb.call("alias.func", args…) (calls a func of a Used .jbl · its error = Python RuntimeError)
+//   · pip packages = the lib/site/ folder (sys.path · pip install --target lib/site package) — goes into the game whole · pure-Python packages work everywhere · C extensions (numpy etc.) only in EXE (Windows wheels)
 //
 // ── Saving JSON ────────────────────────
 //   jaw.setJson("id", value);        keep a value under id (a copy at that moment) — number · string · matrix · list · compound

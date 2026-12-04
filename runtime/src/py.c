@@ -1,5 +1,8 @@
-/* Python 하위 언어 (조기 지원 · EXE 만) — Use python call py;  ·  Use python "lib/x.py" call al;
- *   CPython 을 실행 파일과 같은 프로세스 안에서 돌림 (DLL 을 동적으로 불러옴 · 헤더 · 가져오기 라이브러리 없이 함수 몇 개만)
+/* Python 하위 언어 (조기 지원) — Use python call py;  ·  Use python "lib/x.py" call al;
+ *   EXE = CPython 을 실행 파일과 같은 프로세스 안에서 돌림 (DLL 을 동적으로 불러옴 · 헤더 · 가져오기 라이브러리 없이 함수 몇 개만)
+ *   HTML · APK (wasm) = HTML 안에 넣은 Pyodide (jbw.mjs 의 py_boot · py_op · py_put) — 도우미 코드 · 꼬리표는 같음
+ *   · import jb = read_text · read_bytes (프로젝트 파일) · log · call ("별칭.함수" = Use 한 .jbl 의 함수)
+ *   · lib/site/ = sys.path 폴더 (pip install --target lib/site · EXE = <이름>_data/site 에 풂 · wasm = Pyodide 의 /jb/site)
  *   · .py 파일 맨 위 단계의 def (이름이 _ 로 시작하지 않는 것) = 명령어 → 사용자 라이브러리 표 (JdhLib) 를 그때 만들어 검사 · 호출이 같은 길을 탐
  *   · 형식 힌트: 매개변수 int · float · str · bool = 그 형식 (검사) · 그 밖 / 없음 = 아무 값 (실행 때 JSON 으로)
  *                돌려주는 값 -> int · float · str · bool · list / dict / tuple (compound) · None (값 없음) · 없음 / 그 밖 = 아무 값
@@ -135,9 +138,6 @@ static void scanDefs(PyMod *m, const char *src) {
 extern const char *proj_text(const char *path); extern const unsigned char *proj_bytes(const char *path, size_t *len);
 const JdhLib *py_lib_find(const char *id) {
     if (strcmp(id, "python") && strncmp(id, "py:", 3)) return NULL;
-#ifdef JB_WASM
-    jb_fail("", 0, "Use python 은 EXE 에서만 쓸 수 있습니다 (HTML · APK 에서는 아직 파이썬을 돌리지 못합니다)");
-#endif
     USED = 1;
     if (!strcmp(id, "python")) {
         if (!INL.id) {
@@ -160,29 +160,6 @@ const JdhLib *py_lib_find(const char *id) {
     MODS = jb_realloc(MODS, sizeof(PyMod *) * (NMODS + 1)); MODS[NMODS++] = m;
     return &m->lib;
 }
-
-#ifdef JB_WASM
-static void pyCall(const JdhArg *a, JdhArg *o) { (void)a; (void)o; }
-static void pyInline(const JdhArg *a, JdhArg *o) { (void)a; (void)o; }
-void py_start(void) {}
-#else
-
-/* ── 파이썬 DLL ── */
-#ifdef _WIN32
-#include <windows.h>
-#define DLSYM(h, n) (void *)GetProcAddress((HMODULE)(h), n)
-#else
-#include <dlfcn.h>
-#include <dirent.h>
-#define DLSYM(h, n) dlsym(h, n)
-#endif
-typedef void *PyO;
-static void (*pInit)(int); static void *(*pSave)(void); static int (*pEnsure)(void); static void (*pRelease)(int);
-static PyO (*pAddMod)(const char *); static PyO (*pModDict)(PyO); static PyO (*pRun)(const char *, int, PyO, PyO, void *);
-static PyO (*pGet)(PyO, const char *); static PyO (*pCallO)(PyO, PyO); static PyO (*pTupNew)(ptrdiff_t); static int (*pTupSet)(PyO, ptrdiff_t, PyO);
-static PyO (*pStr)(const char *, ptrdiff_t); static const char *(*pUtf8)(PyO, ptrdiff_t *);   /* Py_ssize_t = 포인터 크기 (Windows 의 long 은 32비트) */ static void (*pDec)(PyO); static void (*pErrPrint)(void);
-static PyO FN;   /* 도우미 _jb(op, a, b, c) */
-static int READY;
 
 static const char *HELPER =
 "import sys, os, json, types, importlib, importlib.abc, importlib.util\n"
@@ -254,6 +231,21 @@ static const char *HELPER =
 "            if n.endswith('.__init__'): n = n[:-9]\n"
 "            if all(x.isidentifier() for x in n.split('.')) and _where(n) == p: return n\n"
 "    return None\n"
+"_host = None\n"
+"_jbm = types.ModuleType('jb')\n"
+"_jbm.__doc__ = 'JawBreaker 와 주고받기 (read_text · read_bytes · log · call)'\n"
+"def _read(path):\n"
+"    r = _host('read', str(path))\n"
+"    if isinstance(r, str): raise FileNotFoundError('프로젝트에 그 파일이 없습니다: ' + str(path))\n"
+"    return r if isinstance(r, bytes) else bytes(r.to_py())\n"
+"def _read_text(path, encoding='utf-8'): return _read(path).decode(encoding)\n"
+"def _log(*a, sep=' ', end='\\n'): print(*a, sep=sep, end=end, flush=True)\n"
+"def _call(name, *args):\n"
+"    r = _host('call', str(name) + '\\x00' + json.dumps([_j(x) for x in args], ensure_ascii=False))\n"
+"    if r[:1] == 'e': raise RuntimeError(r[1:])\n"
+"    return _dec(r[1:])\n"
+"_jbm.read_text = _read_text; _jbm.read_bytes = _read; _jbm.log = _log; _jbm.call = _call\n"
+"sys.modules['jb'] = _jbm\n"
 "def _jb(op, a, b, c):\n"
 "    try:\n"
 "        if op == 'src': _SRC[a] = b.replace('\\r\\n', '\\n'); return 'n'\n"
@@ -272,6 +264,9 @@ static const char *HELPER =
 "            f = getattr(_MODS[a], b, None)\n"
 "            if not callable(f): return 'e' + b + ' 은(는) ' + a + ' 에서 부를 수 있는 함수가 아닙니다'\n"
 "            return _enc(f(*_dec(c)))\n"
+"        if op == 'path':\n"
+"            if a not in sys.path: sys.path.insert(0, a)\n"
+"            importlib.invalidate_caches(); return 'n'\n"
 "        if op == 'exec': exec(compile(a, '<py.exec>', 'exec'), _NS); return 'n'\n"
 "        if op == 'eval': return _enc(eval(compile(a, '<py.eval>', 'eval'), _NS))\n"
 "        if op == 'set': _NS[a] = _dec(b)[0]; return 'n'\n"
@@ -284,6 +279,50 @@ static const char *HELPER =
 "    finally:\n"
 "        try: sys.stdout.flush(); sys.stderr.flush()\n"
 "        except Exception: pass\n";
+
+#ifdef JB_WASM
+/* ── HTML · APK: HTML 안의 Pyodide (jbw.mjs) ── */
+#define PYIMPORT(n) __attribute__((import_module("jbw"), import_name(n)))
+PYIMPORT("py_boot") int jbw_py_boot(const char *helper);   /* 0 = 이 HTML 에 Pyodide 가 없음 */
+PYIMPORT("py_op") char *jbw_py_op(const char *op, const char *a, const char *b, const char *c);   /* → jbw_alloc 한 꼬리표 글자 */
+PYIMPORT("py_put") void jbw_py_put(const char *path, const unsigned char *b, int n);   /* Pyodide 의 파일 (lib/site) */
+static char *pyOp(const char *op, const char *a, const char *b, const char *c) { return jbw_py_op(op, a ? a : "", b ? b : "", c ? c : ""); }
+static void pyFail(const char *t) { jb_fail("", 0, "Python: %s", t); }
+static int backendBoot(char **why) {
+    if (jbw_py_boot(HELPER)) return 1;
+    *why = jb_strdup("이 HTML 에는 파이썬 (Pyodide) 이 들어 있지 않습니다 — jdh build html (또는 apk) 로 다시 만듭니다"); return 0;
+}
+static char *siteDir(void) {
+    int any = 0;
+    for (int i = 0; i < P.nfiles; i++) {
+        const char *p = P.files[i].path; if (strncmp(p, "lib/site/", 9)) continue;
+        size_t n; const unsigned char *b = proj_bytes(p, &n); if (!b) continue;
+        char *f = jb_fmt("/jb/site/%s", p + 9); jbw_py_put(f, b, (int)n); free(f); any = 1;
+    }
+    return any ? jb_strdup("/jb/site") : NULL;
+}
+/* jb.read_bytes (jbw.mjs 의 _host) — 프로젝트 파일 · 없으면 *len = -1 */
+__attribute__((export_name("jbw_py_read"))) const unsigned char *jbw_py_read(const char *path, int *len) { size_t n = 0; const unsigned char *b = proj_bytes(path, &n); *len = b ? (int)n : -1; return b; }
+#else
+
+/* ── 파이썬 DLL ── */
+#ifdef _WIN32
+#include <windows.h>
+#define DLSYM(h, n) (void *)GetProcAddress((HMODULE)(h), n)
+#else
+#include <dlfcn.h>
+#include <dirent.h>
+#define DLSYM(h, n) dlsym(h, n)
+#endif
+typedef void *PyO;
+static void (*pInit)(int); static void *(*pSave)(void); static int (*pEnsure)(void); static void (*pRelease)(int);
+static PyO (*pAddMod)(const char *); static PyO (*pModDict)(PyO); static PyO (*pRun)(const char *, int, PyO, PyO, void *);
+static PyO (*pGet)(PyO, const char *); static PyO (*pCallO)(PyO, PyO); static PyO (*pTupNew)(ptrdiff_t); static int (*pTupSet)(PyO, ptrdiff_t, PyO);
+static PyO (*pStr)(const char *, ptrdiff_t); static const char *(*pUtf8)(PyO, ptrdiff_t *);   /* Py_ssize_t = 포인터 크기 (Windows 의 long 은 32비트) */ static void (*pDec)(PyO); static void (*pErrPrint)(void);
+static PyO (*pTupGet)(PyO, ptrdiff_t); static PyO (*pBytes)(const char *, ptrdiff_t); static int (*pDictSet)(PyO, const char *, PyO);
+typedef struct { const char *name; void *meth; int flags; const char *doc; } PyMDef;
+static PyO (*pCFunc)(PyMDef *, PyO, PyO);
+static PyO FN;   /* 도우미 _jb(op, a, b, c) */
 
 static char *pyOp(const char *op, const char *a, const char *b, const char *c) {   /* → malloc 한 꼬리표 글자 */
     const char *v[4] = {op, a ? a : "", b ? b : "", c ? c : ""};
@@ -300,20 +339,24 @@ static char *pyOp(const char *op, const char *a, const char *b, const char *c) {
 }
 
 static char *HOME;
-#ifdef _WIN32
+#ifndef _WIN32
+#include <sys/stat.h>
+static int fileSize(const char *p, long long *sz) { struct stat st; if (stat(p, &st) || !S_ISREG(st.st_mode)) return 0; if (sz) *sz = st.st_size; return 1; }
+static void mkdirs(const char *p) { char *d = jb_strdup(p); for (char *q = d + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(d, 0755); *q = '/'; } mkdir(d, 0755); free(d); }
+static FILE *fopenU(const char *p, const char *m) { return fopen(p, m); }
+#else
 static wchar_t *W(const char *s) { int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0); wchar_t *w = jb_alloc(sizeof(wchar_t) * (n + 1)); MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n); return w; }
 static int fileSize(const char *p, long long *sz) { wchar_t *w = W(p); WIN32_FILE_ATTRIBUTE_DATA a; int ok = GetFileAttributesExW(w, GetFileExInfoStandard, &a); free(w); if (ok && sz) *sz = ((long long)a.nFileSizeHigh << 32) | a.nFileSizeLow; return ok && !(a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY); }
 static void mkdirs(const char *p) { char *d = jb_strdup(p); for (char *q = d + 1; *q; q++) if (*q == '/' || *q == '\\') { char c = *q; *q = 0; wchar_t *w = W(d); CreateDirectoryW(w, NULL); free(w); *q = c; } wchar_t *w = W(d); CreateDirectoryW(w, NULL); free(w); free(d); }
 static FILE *fopenU(const char *p, const char *m) { wchar_t *w = W(p), *wm = W(m); FILE *f = _wfopen(w, wm); free(w); free(wm); return f; }
 #endif
-/* EXE 안에 묶인 파이썬 (프로젝트 파일 중 "__python/…") → <EXE 이름>_data/python/ (크기가 다른 것만 다시 씀) */
-static char *unpackBundled(void) {
-#ifdef _WIN32
-    int any = 0; char *dst = jb_fmt("%s/python", P.root);
+/* 프로젝트 파일 중 pre 로 시작하는 것 → dst/ (크기가 다른 것만 다시 씀) · 하나라도 있으면 1 */
+static int unpackTo(const char *pre, const char *dst) {
+    int any = 0; size_t pl = strlen(pre);
     for (int i = 0; i < P.nfiles; i++) {
-        const char *p = P.files[i].path; if (strncmp(p, "__python/", 9)) continue;
+        const char *p = P.files[i].path; if (strncmp(p, pre, pl)) continue;
         if (!any) { mkdirs(dst); any = 1; }
-        char *f = jb_fmt("%s/%s", dst, p + 9); long long sz = -1;
+        char *f = jb_fmt("%s/%s", dst, p + pl); long long sz = -1;
         if (!fileSize(f, &sz) || sz != (long long)P.files[i].len) {
             size_t n; const unsigned char *b = proj_bytes(p, &n);
             char *dir = jb_strdup(f); char *sl = strrchr(dir, '/'); if (sl) { *sl = 0; mkdirs(dir); } free(dir);
@@ -321,11 +364,38 @@ static char *unpackBundled(void) {
         }
         free(f);
     }
-    if (any) return dst;
+    return any;
+}
+/* EXE 안에 묶인 파이썬 ("__python/…") → <EXE 이름>_data/python/ */
+static char *unpackBundled(void) {
+#ifdef _WIN32
+    char *dst = jb_fmt("%s/python", P.root);
+    if (unpackTo("__python/", dst)) return dst;
     free(dst);
 #endif
     return NULL;
 }
+/* lib/site/ (pip install --target lib/site) → <EXE 이름>_data/site/ = sys.path */
+static char *siteDir(void) {
+    char *own = jb_fmt("%s/lib/site", P.root); long long z;   /* 폴더째 돌릴 때 (묶음 없이) = 그 폴더 그대로 */
+    { char *probe = NULL; for (int i = 0; i < P.nfiles && !probe; i++) if (!strncmp(P.files[i].path, "lib/site/", 9)) probe = jb_fmt("%s/%s", P.root, P.files[i].path);
+      if (probe) { int on = fileSize(probe, &z); free(probe); if (on) return own; } }
+    free(own);
+    char *dst = jb_fmt("%s/site", P.root);
+    if (unpackTo("lib/site/", dst)) return dst;
+    free(dst); return NULL;
+}
+/* jb 모듈이 부르는 엔진 쪽: _host("read", 경로) → bytes ("" = 없음) · _host("call", "이름\0[JSON]") → "j…" / "e…" */
+extern char *jdh__call_safe(const char *fn, const char *args);
+static PyO hostFn(PyO self, PyO args) {
+    (void)self;
+    ptrdiff_t on = 0, an = 0; const char *op = pUtf8(pTupGet(args, 0), &on), *a = pUtf8(pTupGet(args, 1), &an);
+    if (!op || !a) return pStr("", 0);
+    if (!strcmp(op, "read")) { size_t n = 0; const unsigned char *b = proj_bytes(a, &n); return b ? pBytes((const char *)b, (ptrdiff_t)n) : pStr("", 0); }
+    const char *js = a + strlen(a) + 1; if (js > a + an) js = "[]";
+    char *r = jdh__call_safe(a, js); PyO o = pStr(r, (ptrdiff_t)strlen(r)); free(r); return o;
+}
+static PyMDef HOSTDEF = {"_host", (void *)hostFn, 1 /* METH_VARARGS */, NULL};
 static void *openLib(char **why) {
     const char *h = getenv("JDH_PYHOME");
     if (h && *h) HOME = jb_strdup(h);
@@ -358,15 +428,15 @@ static void *openLib(char **why) {
 #endif
 }
 static void pyFail(const char *t) { jb_fail("", 0, "Python: %s", t); }
-static void pyEnsure(void) {
-    if (READY) return;
-    char *why = NULL; void *m = openLib(&why);
-    if (!m) pyFail(why);
+static int backendBoot(char **why) {
+    void *m = openLib(why);
+    if (!m) return 0;
 #define S(v, n) do { *(void **)&v = DLSYM(m, n); if (!v) pyFail("파이썬 함수 " n " 이(가) 없습니다 (3.8 이상이 필요합니다)"); } while (0)
     S(pInit, "Py_InitializeEx"); S(pSave, "PyEval_SaveThread"); S(pEnsure, "PyGILState_Ensure"); S(pRelease, "PyGILState_Release");
     S(pAddMod, "PyImport_AddModule"); S(pModDict, "PyModule_GetDict"); S(pRun, "PyRun_StringFlags"); S(pGet, "PyDict_GetItemString");
     S(pCallO, "PyObject_CallObject"); S(pTupNew, "PyTuple_New"); S(pTupSet, "PyTuple_SetItem"); S(pStr, "PyUnicode_FromStringAndSize");
     S(pUtf8, "PyUnicode_AsUTF8AndSize"); S(pDec, "Py_DecRef"); S(pErrPrint, "PyErr_Print");
+    S(pTupGet, "PyTuple_GetItem"); S(pBytes, "PyBytes_FromStringAndSize"); S(pDictSet, "PyDict_SetItemString"); S(pCFunc, "PyCFunction_NewEx");
 #undef S
 #ifndef _WIN32
     setenv("PYTHONUTF8", "1", 1); setenv("PYTHONIOENCODING", "utf-8", 1); setenv("PYTHONDONTWRITEBYTECODE", "1", 1);
@@ -377,16 +447,27 @@ static void pyEnsure(void) {
     if (!r) { pErrPrint(); pyFail("도우미 코드를 돌리지 못했습니다 (표준 라이브러리가 없을 수 있습니다)"); }
     pDec(r);
     FN = pGet(d, "_jb");   /* 빌린 참조 — __main__ 이 살아 있는 동안 */
+    { PyO h = pCFunc(&HOSTDEF, NULL, NULL); if (h) { pDictSet(d, "_host", h); pDec(h); } }
     pSave();   /* 파이썬 GIL 을 놓음 (부를 때마다 PyGILState_Ensure) */
+    return 1;
+}
+#endif
+
+static int READY;
+static void pyEnsure(void) {
+    if (READY) return;
+    char *why = NULL;
+    if (!backendBoot(&why)) pyFail(why);
     READY = 1;
     /* 프로젝트의 .py 전부 (import 용) */
     for (int i = 0; i < P.nfiles; i++) {
         const char *p = P.files[i].path; size_t L = strlen(p);
-        if (L < 3 || strcmp(p + L - 3, ".py") || !strncmp(p, "__python/", 9)) continue;
+        if (L < 3 || strcmp(p + L - 3, ".py") || !strncmp(p, "__python/", 9) || !strncmp(p, "lib/site/", 9)) continue;
         const char *t = proj_text(p); if (!t) continue;
         free(pyOp("src", p, t, ""));
     }
     for (int i = 0; i < NMODS; i++) { const char *p = MODS[i]->path, *s = strrchr(p, '/'); char *dir = s ? jb_fmt("%.*s", (int)(s - p + 1), p) : jb_strdup(""); free(pyOp("root", dir, "", "")); free(dir); }
+    char *sd = siteDir(); if (sd) { free(pyOp("path", sd, "", "")); free(sd); }
 }
 /* 실행이 시작될 때: 쓰는 .py 를 미리 불러 문법 오류 · 맨 위 코드 오류를 바로 알림 */
 void py_start(void) {
@@ -402,6 +483,7 @@ void py_start(void) {
         free(r);
     }
 }
+
 
 /* ── 인자 → JSON · 돌려받은 꼬리표 → JdhArg ── */
 static void jstr(char **b, size_t *n, size_t *cap, const char *s) {
@@ -468,4 +550,3 @@ static void pyInline(const JdhArg *a, JdhArg *o) {
     else r = pyOp(cm->name, a[0].s, "", "");
     toOut(cm, r, o);
 }
-#endif

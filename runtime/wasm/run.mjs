@@ -1,6 +1,6 @@
 // node 에서 wasm 판 엔진으로 프로젝트를 돌림 (시험용) — node runtime/wasm/run.mjs [--check] <프로젝트 폴더> [--main 파일.jb]
 //   EXE (jdh run) 와 같은 줄이 나오는지 보는 데 씀 · 화면 · 소리 · 네트워크는 아직 (M1)
-import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 import { load } from './jbw.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2); let check = false, dir = null, pick = '', wasm = path.join(here, 'jbw.wasm');
@@ -8,7 +8,10 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === '--check') check = true; else if (args[i] === '--main') pick = args[++i]; else if (args[i] === '--wasm') wasm = args[++i]; else dir = args[i];
 }
 if (!dir) { console.error('사용법: node run.mjs [--check] <프로젝트 폴더> [--main 파일.jb]'); process.exit(2); }
-const e = await load(fs.readFileSync(wasm));
+// Use python: JDH_PYODIDE = pyodide 꾸러미 폴더 (npm 의 pyodide) — 있으면 미리 띄워 넘김
+let py = null;
+if (process.env.JDH_PYODIDE) { const { loadPyodide } = await import(pathToFileURL(path.join(process.env.JDH_PYODIDE, 'pyodide.mjs')).href); py = await loadPyodide({ indexURL: path.resolve(process.env.JDH_PYODIDE) + path.sep }); }
+const e = await load(fs.readFileSync(wasm), { py });
 const walk = (d, rel = '') => { for (const n of fs.readdirSync(d)) { if (n.startsWith('.')) continue; const f = path.join(d, n), r = rel ? rel + '/' + n : n; if (fs.statSync(f).isDirectory()) { if (!(rel === '' && (n === 'build' || n.endsWith('_data')))) walk(f, r); } else e.file(r, fs.readFileSync(f)); } };
 walk(dir);
 if (!e.build(pick)) process.exit(1);

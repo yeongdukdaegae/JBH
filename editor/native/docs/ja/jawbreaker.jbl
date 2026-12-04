@@ -203,7 +203,7 @@
 //   型: int · bool (bit) · double (float) · const char * (string) · void — 実行 · 書き出し時に jdh が一緒にコンパイル
 //   Use cs "lib/X.cs" call k;   C# の [JbExport] public static メソッド (int · bool · double · string) — EXE のみ · .NET SDK が必要
 //
-// ── Python 下位言語 (EXE のみ · 早期対応) ──
+// ── Python 下位言語 (EXE · HTML · APK · 早期対応) ──
 //   Use python "lib/calc.py" call calc;   ファイルの最上位の def がコマンドに (_ で始まる名前は隠れる)
 //       def add(a: int, b: int) -> int: return a + b      → var int call n = calc.add(1, 2);
 //       型ヒント: int · float · str (string) · bool (bit) = チェック · その他 / なし = 任意の値 · -> None = 値なし (文のみ)
@@ -213,7 +213,9 @@
 //   · Python の例外 = その JB 行のエラー (ValueError: … (lib/calc.py:12)) · print はログへ · 実行器内の CPython (同じプロセス)
 //   · jdh run は JDH の Python (sdk\python) · build exe は Python を EXE に入れ、初回実行時に <名前>_data\python へ展開 (約 +11 MB)
 //   · ゲームに入る .py = モジュールだけ (Use したファイル + それが import するプロジェクトの .py · パッケージの __init__.py) — サーバー側の .py (server.py など) · 使わない .py は入れない · importlib · __import__ のように実行時に決まる名前は見つけられない
-//   · HTML · APK · Lite ではまだ不可 (チェック · 書き出しエラー) · pip パッケージはまだ不可 (標準ライブラリのみ)
+//   · HTML · APK = Pyodide (ブラウザ用 CPython 3.13) をゲーム HTML にそのまま入れる (+約 7 MB · オフライン · 最初の数秒 「Python …」) · Lite では不可 (チェックエラー)
+//   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(パス) (プロジェクトのファイル · 無ければ FileNotFoundError) · jb.log(…) (ログ) · jb.call("別名.関数", 引数…) (Use した .jbl の func を呼ぶ · その関数のエラー = Python の RuntimeError)
+//   · pip パッケージ = lib/site/ フォルダ (sys.path · pip install --target lib/site パッケージ) — 丸ごとゲームに入る · 純 Python パッケージはどこでも · C 拡張 (numpy など) は EXE (Windows 用ホイール) のみ
 //
 // ── JSON の保存 ────────────────────────
 //   jaw.setJson("id", 値);           値を id で保持 (その時点のコピー) — 数値 · 文字列 · 行列 · リスト · compound

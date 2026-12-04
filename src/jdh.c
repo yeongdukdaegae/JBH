@@ -907,6 +907,7 @@ static PList PY_MODS;   /* Use python 의 모듈 (Use 한 .py + 그 파일들이
 static int pyIsMod(const char *rel) { for (int i = 0; i < PY_MODS.n; i++) if (!strcmp(PY_MODS.path[i], rel)) return 1; return 0; }
 static int srvSide(const char *n, const char *rel) {
     if (KEEP_SRV) return endsWith(n, ".bat") || endsWith(n, ".cmd") || endsWith(n, ".pyc");
+    if (KEEP_PY && !strncmp(rel, "lib/site/", 9)) return endsWith(n, ".pyc");   /* lib/site/ = pip 꾸러미 (sys.path) · 통째로 */
     if (KEEP_PY && endsWith(n, ".py")) return !pyIsMod(rel);
     static const char *X[] = {".js", ".mjs", ".cjs", ".ts", ".py", ".pyc", ".bat", ".cmd", NULL};
     for (int i = 0; X[i]; i++) if (endsWith(n, X[i])) return 1;
@@ -1830,7 +1831,17 @@ static char *gameWasm(const char *pd) {
 }
 static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut, int *netOut, int *grantOut) {
     char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
-    if (codeUsesPython(pd)) die("Use python 은 EXE 에서만 쓸 수 있습니다 (HTML · APK 에서는 아직 파이썬을 돌리지 못합니다) — jdh build exe 를 쓰십시오");
+    /* Use python: 모듈 (Use 한 .py + import 하는 것) · lib/site/ 만 넣고 Pyodide (sdk/html/jbpy.js · 오프라인) 를 틀에 같이 */
+    char *pyjs = NULL; size_t pyl = 0;
+    if (codeUsesPython(pd)) {
+        pyModules(pd, &PY_MODS); KEEP_PY = 1;
+        const char *pe = getenv("JDH_PYODIDE_JS"); char *pp = pe && *pe ? xdup(pe) : fmtdup("%s/html/jbpy.js", sdk);
+        pyjs = (char *)readAll(pp, &pyl);
+        if (!pyjs) die("Use python — HTML · APK 용 파이썬 (Pyodide) 이 없습니다: %s — JDH 를 다시 설치해 주세요", pp);
+        printf("  Use python — 모듈 %d 개 + Pyodide (파이썬 %.1f MB) 를 넣습니다 · C 확장 꾸러미는 EXE 에서만\n", PY_MODS.n, pyl / 1048576.0);
+        for (int i = 0; i < PY_MODS.n; i++) printf("    · %s\n", PY_MODS.path[i]);
+        free(pp);
+    }
     if (!lang) lang = uiLang();
     const char *te = getenv("JDH_HTML_TEMPLATE");   /* 시험용: 틀 파일 */
     char *tp = te && *te ? xdup(te) : fmtdup("%s/html/game.html", sdk);   /* C 엔진 wasm 의 틀 (runtime/wasm/game.html) */
@@ -1909,6 +1920,11 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
         char *at2 = strstr(html.s, "/*__JBW_WASM__*/");
         if (at2) { Sb h2 = {0}; *at2 = 0; sbStr(&h2, html.s); sbStr(&h2, w64); sbStr(&h2, at2 + strlen("/*__JBW_WASM__*/")); free(html.s); html = h2; }
         free(w64);
+    }
+    if (pyjs) {
+        char *at3 = strstr(html.s, "/*__JB_PY__*/");
+        if (!at3 || !cw) die("HTML 틀에 파이썬 자리가 없습니다 (%s) — JDH 를 다시 설치해 주세요", tp);
+        Sb h3 = {0}; *at3 = 0; sbStr(&h3, html.s); sbPut(&h3, pyjs, pyl); sbStr(&h3, at3 + strlen("/*__JB_PY__*/")); free(html.s); html = h3; free(pyjs);
     }
     if (nfOut) *nfOut = nf;
     if (netOut) *netOut = net.n > 0;

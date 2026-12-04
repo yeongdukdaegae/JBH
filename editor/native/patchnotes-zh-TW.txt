@@ -2,6 +2,7 @@
 新增
 · Python 子語言 (僅 EXE · 早期支援): Use python "lib/calc.py" call calc; = 檔案的 def 成為命令 (型別提示 int · float · str · bool 會檢查 · list · dict ↔ compound · bytes ↔ data) · Use python call py; = py.exec · py.eval · py.set · py.get · Python 例外是該行的錯誤 · 執行器內的 CPython (jdh run = JDH 的 Python · build exe = 打包進 EXE)
 · Python 模組分類: 遊戲 (jdh run · build exe) 只放 Use 的 .py 和它們 import 的專案 .py — 伺服器端 .py (server.py 等) 單獨保留
+· Python: import jb (read_text · read_bytes · log · call = 呼叫 .jbl 的 func) · pip 套件資料夾 lib/site/ · HTML · APK 也能執行 (Pyodide 放進遊戲 HTML · 離線 · +約 7 MB · C 擴充套件僅 EXE)
 · jaw.collectGarbage(); — 立即清理記憶體 (已刪除的物件 · 畫面外物件的繪製快取 · 軟體繪製副本 · 多餘記憶體還給系統)
 · 物理最佳化: 不動的矩形碰撞體 (2D) · jook 箱子 (3D) 中材質相同且緊貼的 (圖塊地圖等) 在物理中算作一個大塊 — 配對檢查減少 (3D 圖塊 900 個 + 球 40 個: 物理 476 → 32 ms/秒) 且不會卡在圖塊接縫 · collidedObj 為最近的原圖塊
 · wakppuBall: setAdvMate 的密度按軸分別劃分 (薄板厚度方向疏 · 寬的方向密 · 節點 ≤ 6000) · 超過一半連接斷開的節點會脫落 (被打中的地方出現洞) · 與剛體碰撞時分離速度 ≤ 恢復係數 × 接近速度

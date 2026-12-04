@@ -2,6 +2,7 @@
 추가
 · Python 하위 언어 (EXE 만 · 조기 지원): Use python "lib/calc.py" call calc; = 파일의 def 를 명령어로 (형식 힌트 int · float · str · bool 은 검사 · list · dict ↔ compound · bytes ↔ data) · Use python call py; = py.exec · py.eval · py.set · py.get · 파이썬 오류는 그 줄의 오류 · 실행기 안의 CPython (jdh run = JDH 의 파이썬 · build exe = EXE 에 같이 넣음)
 · Python 모듈 분류: 게임 (jdh run · build exe) 에는 Use 한 .py 와 그 파일들이 import 하는 프로젝트 .py 만 들어감 — 서버 쪽 .py (server.py 등) 는 따로 남음
+· Python: import jb (read_text · read_bytes · log · call = .jbl 의 func 부르기) · pip 꾸러미 폴더 lib/site/ · HTML · APK 에서도 돌아감 (Pyodide 를 게임 HTML 에 넣음 · 인터넷 없이 · +약 7 MB · C 확장 꾸러미는 EXE 에서만)
 · jaw.collectGarbage(); — 지금 메모리 정리 (지워진 오브젝트 · 화면 밖 오브젝트의 그리기 캐시 · 말랑한 몸 그리기 사본을 놓고 남는 메모리를 OS 에 돌려줌)
 · 물리 최적화: 움직이지 않는 사각 콜라이더 (2D) · jook 상자 (3D) 중 머티리얼이 같고 딱 붙은 것 (타일맵 등) 을 물리에서 큰 덩어리 하나로 셈 — 짝 검사가 줄고 (3D 타일 900개 + 공 40개: 물리 476 → 32 ms/초) 타일 이음매에 걸리지 않음 · collidedObj 는 가장 가까운 원래 타일
 · wakppuBall: setAdvMate 촘촘함이 축마다 따로 칸을 나눔 (얇은 판자는 두께 쪽 성기게 · 넓은 쪽 촘촘히 · 마디 ≤ 6000) · 연결부가 반 넘게 끊긴 마디는 떨어져 나감 (맞은 자리에 구멍) · 단단한 몸과 부딪힐 때 떨어지는 빠르기 ≤ 반발계수 × 다가온 빠르기

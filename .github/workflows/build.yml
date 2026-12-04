@@ -97,6 +97,9 @@ jobs:
           mkdir -p dist/sdk/wasm dist/sdk/html dist/sdk/runtime/wasm/sdl dist/toolchain/binaryen/bin
           cp runtime/wasm/out/jbw.wasm dist/sdk/wasm/jbw.wasm
           cp runtime/wasm/out/game.html dist/sdk/html/game.html
+          # Use python 의 HTML · APK = Pyodide (npm 의 pyodide · gzip + base64 로 jbpy.js 에 · 게임 HTML 에 그대로 들어감 · 인터넷 없이)
+          if [ ! -f pyodide/package/pyodide.asm.wasm ]; then rm -rf pyodide; mkdir -p pyodide; (cd pyodide && npm pack pyodide@0.29.5 >/dev/null && tar -xzf pyodide-0.29.5.tgz); fi
+          python runtime/wasm/pyodide_pack.py pyodide/package dist/sdk/html/jbpy.js
           cp runtime/wasm/sdl/SDL.h dist/sdk/runtime/wasm/sdl/SDL.h
           cp binaryen/bin/wasm-opt.exe dist/toolchain/binaryen/bin/
           if [ -d binaryen/lib ]; then cp -r binaryen/lib dist/toolchain/binaryen/; fi
@@ -362,7 +365,21 @@ jobs:
           $env:JDH_PYHOME = ''; $out = cmd /c "pygame.exe --no-box < NUL 2>&1"; $out; Write-Host "pygame.exe exit=$LASTEXITCODE"
           if ($out -notcontains 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3') { Write-Host '✖ Use python (EXE 에 묶은 파이썬)'; $bad++ }
           if (-not (Test-Path pygame_data\python\python313.dll)) { Write-Host '✖ pygame_data\python 에 풀리지 않음'; $bad++ }
-          dist\bin\jdh.exe build html PyGame -o pyx.html 2>&1 | Out-Null; if (-not $LASTEXITCODE) { Write-Host '✖ build html 이 Use python 을 막지 않음'; $bad++ }
+          $ho = dist\bin\jdh.exe build html PyGame -o pyx.html 2>&1; $hc = $LASTEXITCODE; $ho; if ($hc) { Write-Host '✖ build html (Use python · Pyodide)'; $bad++ }
+          $hx = Get-Content pyx.html -Raw -Encoding UTF8
+          if (-not $hx.Contains('JBPY_FILES') -or -not $hx.Contains('"lib/calc.py"') -or $hx.Contains('"server.py"') -or $hx.Contains('"lib/unused.py"')) { Write-Host '✖ HTML 에 Pyodide · 모듈만'; $bad++ }
+          # jb 모듈 (read_text · read_bytes · log · call) · lib/site (pip 꾸러미 폴더) — EXE 와 wasm 엔진 + Pyodide (node) 가 같은 줄
+          dist\bin\jdh.exe new project PyJb; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\pyjb-main.jb PyJb\main.jb -Force; Copy-Item tests\fixtures\pyjb-pj.py PyJb\lib\pj.py; Copy-Item tests\fixtures\pyjb-util.jbl PyJb\lib\util.jbl
+          New-Item -ItemType Directory -Force PyJb\data, PyJb\lib\site\sitepkg | Out-Null
+          [IO.File]::WriteAllText("$PWD\PyJb\data\hello.txt", "안녕 jb`n"); [IO.File]::WriteAllText("$PWD\PyJb\lib\site\sitepkg\__init__.py", "def hello():`n    return 'site ok'`n")
+          $pjx = @('pyjb text=안녕 jb bytes=10 miss=yes', 'pyjb call=42 site=site ok', 'pyjb log 1 2', 'pyjb err=caught 리스트 번호 6 이(가) 범위(1~1)를 벗어났습니다 (lib/util.jbl:6)')
+          $out = cmd /c "dist\bin\jdh.exe run PyJb < NUL 2>&1"; $out
+          foreach ($e in $pjx) { if ($out -notcontains $e) { Write-Host "✖ jb 모듈 (EXE): $e"; $bad++ } }
+          dist\bin\jdh.exe build exe PyJb -o pyjb.exe | Out-Null; $env:JDH_PYHOME = ''; $out = cmd /c "pyjb.exe --no-box < NUL 2>&1"; $out
+          foreach ($e in $pjx) { if ($out -notcontains $e) { Write-Host "✖ jb 모듈 (build exe · lib/site 풀기): $e"; $bad++ } }
+          $env:JDH_PYODIDE = "$PWD\pyodide\package"; $out = cmd /c "node runtime\wasm\run.mjs --wasm dist\sdk\wasm\jbw.wasm PyJb 2>&1"; $out; Remove-Item Env:JDH_PYODIDE
+          foreach ($e in $pjx) { if ($out -notcontains $e) { Write-Host "✖ jb 모듈 (wasm + Pyodide): $e"; $bad++ } }
           # 밖의 프로그램 (백엔드) — WebSocket (zer.connect) · 표준 입출력 (zer.spawn) — 웹 시험과 같은 main.jb · 같은 줄
           $srv = Start-Process node -ArgumentList 'tests\peer_back.js', '7010' -PassThru -WindowStyle Hidden
           for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7010); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }   # 백엔드가 포트를 열 때까지 (최대 15초)

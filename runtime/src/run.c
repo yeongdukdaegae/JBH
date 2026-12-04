@@ -1007,13 +1007,13 @@ static Value callValue(Node *c, Env *env) {
 
 /* C · C++ · .jbx 에서 JB 함수 부르기 (엔진 1.8 · jdh.h 의 jdh_call) — "라이브러리id.함수" · 인자 JSON 배열 → 돌려준 값 JSON
  *   JB 가 부른 명령 · 값 안에서만 (EXT_NODE · 같은 스레드) · 값 함수처럼 그 안에서는 기다리는 명령을 못 씀 — 에디터의 jbCallJson 과 같은 문구 */
-int jdh_call(const char *fn, const char *args, char *out, int n) {
+static char *callDup(const char *fn, const char *args) {   /* → malloc 한 JSON · 없는 함수 = NULL */
     if (!EXT_NODE) jdh_error("jdh_call 은 JB 가 부른 명령 · 값 안에서만 쓸 수 있습니다 (JDH_INIT · JDH_FRAME 에서는 안 됨)");
-    const char *dot = fn ? strrchr(fn, '.') : NULL; if (!dot || dot == fn) return -1;
+    const char *dot = fn ? strrchr(fn, '.') : NULL; if (!dot || dot == fn) return NULL;
     char lib[256]; snprintf(lib, sizeof lib, "%.*s", (int)(dot - fn), fn);
     Module *m = NULL; for (int i = 0; i < NLIB_ENVS; i++) if (!strcmp(LIB_MODS[i]->name, lib)) m = LIB_MODS[i];
     Node *def = NULL; if (m) for (int i = 0; i < m->nfuncs; i++) if (!strcmp(m->funcs[i]->name, dot + 1)) def = m->funcs[i];
-    if (!def) return -1;
+    if (!def) return NULL;
     Value a; int ok = args && *args ? json_parse(args, &a) : (a = v_list(1), 1);
     if (ok <= 0) jdh_error("jdh_call 의 인자는 JSON 배열이어야 합니다 (예: \"[1, \\\"a\\\"]\")");
     if (a.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, a); a = l; }
@@ -1037,9 +1037,48 @@ int jdh_call(const char *fn, const char *args, char *out, int n) {
     Value res = r == S_RET ? C.ret : dflt(def->retTy, def->retDims); C.ret = v_num(0);
     env_free(fenv);
     char *j = def->retTy ? json_of(res) : jb_strdup("0"); v_free(&res);
+    return j;
+}
+int jdh_call(const char *fn, const char *args, char *out, int n) {
+    char *j = callDup(fn, args); if (!j) return -1;
     int L = (int)strlen(j); if (out && n > 0) { int k = L < n - 1 ? L : n - 1; memcpy(out, j, k); out[k] = 0; }
     free(j); return L;
 }
+/* 파이썬 jb.call (py.c) — 오류가 나도 파이썬 안에서 멈추지 않게 잡아 "e글" 로 돌려줌 · 성공 = "j" + JSON */
+typedef struct { int dcn, sync; const char *self, *cur; Node *node; } CallSave;
+static CallSave CSV;
+static void callSave(void) { CSV.dcn = dc0.n; CSV.sync = C.sync; CSV.self = C.selfNow; CSV.cur = EXT_CUR; CSV.node = EXT_NODE; }
+static void callRestore(void) { dc0.n = CSV.dcn; C.sync = CSV.sync; C.selfNow = CSV.self; EXT_CUR = CSV.cur; EXT_NODE = CSV.node; }
+static char *callRes(const char *fn, char *j) {
+    if (!j) return jb_fmt("eJB 함수 '%s' 이(가) 없습니다 (Use 한 .jbl 의 '별칭.함수' 꼴로 적습니다)", fn ? fn : "");
+    char *r = jb_fmt("j%s", j); free(j); return r;
+}
+#ifndef JB_WASM
+#include <setjmp.h>
+extern __thread jmp_buf *JB_CATCH; extern __thread char JB_CATCH_MSG[1024]; extern __thread const char *JB_CATCH_FILE; extern __thread int JB_CATCH_LINE;
+#else
+extern char JB_CATCH_MSG[1024]; extern const char *JB_CATCH_FILE; extern int JB_CATCH_LINE;
+#endif
+static char *callErr(void) {
+    if (JB_CATCH_FILE && *JB_CATCH_FILE) return jb_fmt("e%s (%s:%d)", JB_CATCH_MSG, JB_CATCH_FILE, JB_CATCH_LINE);
+    return jb_fmt("e%s", JB_CATCH_MSG);
+}
+#ifndef JB_WASM
+char *jdh__call_safe(const char *fn, const char *args) {
+    callSave(); jmp_buf jb; jmp_buf *prev = JB_CATCH; JB_CATCH = &jb;
+    if (setjmp(jb)) { JB_CATCH = prev; callRestore(); return callErr(); }
+    char *j = callDup(fn, args); JB_CATCH = prev;
+    return callRes(fn, j);
+}
+#else
+int PY_TRY;   /* wasm.c 의 jb_fail: 켜져 있으면 글을 남기고 jbw_throw(4) → jbw.mjs 가 잡아 jbw_py_fail */
+__attribute__((export_name("jbw_py_call"))) char *jbw_py_call(const char *fn, const char *args) {
+    callSave(); PY_TRY = 1;
+    char *j = callDup(fn, args); PY_TRY = 0;
+    return callRes(fn, j);
+}
+__attribute__((export_name("jbw_py_fail"))) char *jbw_py_fail(void) { PY_TRY = 0; callRestore(); return callErr(); }
+#endif
 
 #ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 /* ---------- 실행 (스레드) ---------- */
