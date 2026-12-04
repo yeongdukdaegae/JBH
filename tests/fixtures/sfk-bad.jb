@@ -1,0 +1,5 @@
+Use DisPlayer call dis;
+Use SteamFunk call sf;
+run{
+    sf.setCell(100);
+}

@@ -1,3 +1,9 @@
+0.9.5
+新增
+· SteamFunk (Use SteamFunk call sf; · DisPlayer (2D) · obJector (3D) 下屬 · 格子氣體): sf.setGas(位置, 大小, "id", 顏色); = 煙流動的盒子 (stable fluids · 熱煙上升、打旋、消散) · sf.emit / stopEmit = 煙囪 · sf.puff = 一次爆開 (推開周圍身體) · sf.setGasFlow (浮力 · 消散 · 渦旋 · 負浮力 = 下沉的氣體) · setWind · setHotColor · setPush · setOpacity · setCell · 2D 的 colliders、3D 的 jook 身體擋住煙並互相推動 · 值 sf.density("id", 位置) · sf.total("id") · 範例 examples/steamfunk (煙 · 蒸汽 · 重氣體)
+· PHP 後端 (JS 方式): sdk/bridge/jdh_bridge.php (JSON Lines · zer.connect · zer.spawn) · jdh new server php · Dev. 「新伺服器」中加入 PHP · PHP 語法著色
+· Emulator: 暫停 · 繼續時在日誌中記錄遊戲時間
+
 0.9.4
 新增
 · Fluwery (Use Fluwery call fl; · obJector 下屬 · 3D 液體): fl.setLiquid([x, y, z], [w, h, d], "id", 顏色); = 用粒子填滿盒子的液體 (PBF · 表面為平滑模型) · fl.pour / stopPour = 水龍頭 · fl.setFluidMate("mat", 黏性, 表面張力); · 密度來自 jook 材質 (浮起 · 下沉) · fl.setSpacing · 值 fl.count("id") · 範例 examples/fluwery (水 · 蜂蜜 · 水銀)

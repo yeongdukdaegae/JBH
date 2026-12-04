@@ -1,0 +1,50 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+Use SteamFunk call sf;
+// SteamFunk (기체 · 격자) 2D 시험 — CI · 로컬 같은 줄
+//   ① 연기가 위로 올라가 뚜껑 밑에 모임 (뚜껑 안은 0) · ② 터뜨림이 가벼운 상자는 밀고 무거운 상자는 거의 못 밂 · ③ 멈추고 빨리 흩어지면 줄어듦 · ④ 틀린 값 = 그 줄 오류
+run{
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    sf.setCell(8);
+    sf.setGas([0, 0], [640, 480], "smoke", "#bbbbbb");
+    sf.setHotColor("smoke", "#ff8a3d");
+    dis.setObject([0, 120], "lid", [160, 20], "#55606e");
+    col.setCollider([0, 120], [160, 20], "lid", 0, false);
+    col.setAnchor("lid", true);
+    sf.emit("smoke", [0, -200], [0, 120], 6, 0.5);
+    jaw.wait(2500);
+    var float call up = 0;
+    var float call low = 0;
+    var int call k = 0;
+    loop [k < 21]{
+        up = up + sf.density("smoke", [k * 8 - 80, 40]) + sf.density("smoke", [k * 8 - 80, 90]);
+        low = low + sf.density("smoke", [k * 8 - 300, -200]);
+        k = k + 1;
+    }
+    print("sfk rise " + (up > 0.2) + " lid " + (sf.density("smoke", [0, 120]) == 0) + " side " + (low < up));
+    dis.setObject([220, -150], "bx", [30, 30], "#ffd166");
+    col.setCollider([220, -150], [30, 30], "bx", 0, false);
+    dis.setObject([-220, -150], "hv", [30, 30], "#ff5d8f");
+    col.setCollider([-220, -150], [30, 30], "hv", 0, false);
+    col.setMass("hv", 20);
+    jaw.wait(100);
+    sf.puff("smoke", [170, -150], 5, 30);
+    sf.puff("smoke", [-170, -150], 5, 30);
+    jaw.wait(400);
+    print("sfk push " + (obj.bx.Xvel > 20) + " heavy " + (obj.hv.Xvel > -10 && obj.hv.Xvel < 0));
+    var float call t1 = sf.total("smoke");
+    sf.stopEmit("smoke");
+    sf.setGasFlow("smoke", 0.3, 1, 0.4);
+    jaw.wait(1500);
+    print("sfk fade " + (sf.total("smoke") < t1 * 0.5) + " none " + sf.total("nothing"));
+    jaw.deBug("sfk-bad.jb") save as ("e1");
+    jaw.deBug("sfk-bad2.jb") save as ("e2");
+    jaw.wait(100);
+    print("sfk bad " + e1.bugOn + e2.bugOn);
+    print(e1.bugMsg); print(e2.bugMsg);
+    print("sfk ok");
+    jaw.terminate();
+}

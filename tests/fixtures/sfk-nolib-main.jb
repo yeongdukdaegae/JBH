@@ -1,0 +1,4 @@
+Use SteamFunk call sf;
+run{
+    sf.setCell(8);
+}

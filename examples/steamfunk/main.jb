@@ -1,0 +1,150 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use SteamFunk call sf;
+Use Canvas call can;
+// 굴뚝 (SteamFunk 예제) — 격자 기체: 뜨거운 연기가 올라가 소용돌이치고, 처마 밑에 모였다가 옆으로 흘러 나감
+//   Space = 펑 (둘레의 상자를 밀어냄) · W = 바람 켜기 / 끄기 · 1 연기 · 2 김 (빨리 사라짐) · 3 무거운 가스 (가라앉음)
+//   E = 굴뚝 켜기 / 끄기 · R = 처음대로 · 빈 곳 끌기 = 돌려 보기 · 휴대폰은 아래 버튼
+func string gname(int k){
+    if [k == 1]{ return("연기"); }
+    if [k == 2]{ return("김"); }
+    return("무거운 가스");
+}
+func gas(int k){   // 기체를 다시 만듦 (같은 id 로 다시 = 비우고 처음부터) · 상자 아래를 바닥 속까지 (상자 끝은 열려 있어 바닥이 막아야 가스가 안 빠짐)
+    if [k == 1]{
+        sf.setGas([0, 1.5, 0], [4.4, 3.4, 2.8], "smoke", "#8f959e");
+        sf.setHotColor("smoke", "#ff9a3d");
+        sf.setGasFlow("smoke", 0.25, 0.08, 0.6);
+        sf.setOpacity("smoke", 2.5);
+    }
+    if [k == 2]{
+        sf.setGas([0, 1.5, 0], [4.4, 3.4, 2.8], "smoke", "#e8eef5");
+        sf.setHotColor("smoke", "#ffffff");
+        sf.setGasFlow("smoke", 0.5, 0.45, 0.3);
+    }
+    if [k == 3]{
+        sf.setGas([0, 1.5, 0], [4.4, 3.4, 2.8], "smoke", "#9bd36a");
+        sf.setHotColor("smoke", "#d9ff8a");
+        sf.setGasFlow("smoke", -0.6, 0.05, 0.4);
+        sf.setOpacity("smoke", 3);
+    }
+}
+func chimney(int k, bit on){
+    if [!on]{ sf.stopEmit("smoke"); }
+    if [on && k == 3]{ sf.emit("smoke", [-1.2, 0.62, 0], [0.6, 0, 0], 25, 0); }   // 무거운 가스는 옆으로 흘려 바닥을 기게
+    if [on && k != 3]{ sf.emit("smoke", [-1.2, 0.62, 0], [0, 1.4, 0], 8, 0.8); }
+}
+func crates(bit again){   // 가벼운 상자 셋 (스티로폼 · 펑에 날아감)
+    var int call k = 0;
+    loop [k < 3]{
+        var string call id = "c" + k;
+        if [again]{ oje.removeObj(id); }
+        oje.setCube([0.4 + k * 0.45, 0.15, -0.3 + k * 0.3], [0.3, 0.3, 0.3], id, "#ffd166");
+        jook.setBox([0.4 + k * 0.45, 0.15, -0.3 + k * 0.3], [0.3, 0.3, 0.3], id, 0.2, true);
+        jook.setObjMaterialAs(id, "foam");
+        k = k + 1;
+    }
+}
+func button(string id, string label, string key){   // 화면 버튼 (누르는 동안 그 키를 누른 것으로)
+    oje.setObject([0, 0], id, [100, 56], "#3a3f4b");
+    oje.setText([0, 0], label, id + "T", 20, false, "#e9e6f5");
+    can.bindInput(id) to (key);
+}
+func layout(){   // 화면 크기 · 방향에 맞춰 버튼 배치 (가로 = 한 줄 · 세로 = 두 줄 + 카메라를 멀리)
+    var float call w = oje.displayX;
+    var float call h = oje.displayY;
+    var bit call wide = oje.idWidthmode;
+    var int call per = 6;
+    if [!wide]{ per = 3; }
+    var float call gap = 8;
+    var float call bw = (w - 32 - gap * (per - 1)) / per;
+    if [bw > 120]{ bw = 120; }
+    var float call bh = 56;
+    var string call ids = "bPuffbWindbEmitbG1  bG2  bG3  ";
+    var int call k = 0;
+    loop [k < 6]{
+        var string call id = jaw.trimStr(jaw.subStr(ids, k * 5 + 1, 5));
+        var int call row = 0;
+        var int call col = k;
+        if [!wide]{ row = 1 - (k - k % 3) / 3; col = k % 3; }
+        var float call x = (col - (per - 1) / 2.0) * (bw + gap);
+        var float call y = -h / 2 + 20 + bh / 2 + row * (bh + gap);
+        oje.setObjPos(id, [x, y]);
+        oje.setObjScale(id, [bw, bh]);
+        oje.setObjPos(id + "T", [x, y]);
+        k = k + 1;
+    }
+    oje.setObjPos("help", [-w / 2 + 20, h / 2 - 14]);
+    oje.setObjPos("info", [-w / 2 + 20, h / 2 - 44]);
+    if [wide]{
+        obj.help.Text = "Space 펑 · W 바람 · E 굴뚝 · 1 연기 · 2 김 · 3 무거운 가스 · R 처음대로 · 빈 곳 끌기 = 돌려 보기";
+        oje.orbitCamera(-15, 18, 6.5);
+    } else {
+        obj.help.Text = "버튼으로 펑 · 바람 · 굴뚝 · 빈 곳 끌기 = 돌려 보기";
+        oje.orbitCamera(-15, 22, 9.5);
+    }
+}
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#14161c");
+    oje.setLight([-0.4, 1, 0.6], 1);
+    oje.setAmbient(0.45);
+    oje.setCamera([0, 2, 6], [0, 1.2, 0]);
+    oje.orbitDrag(1);
+    jook.setMaterial("foam", 0.5, 0.15, 0.1);
+    oje.setPlane([0, 0, 0], [30, 1, 30], "floor", "#2c313b");
+    jook.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0.1, false);
+    jook.setAnchor("ground", true);
+    oje.setCube([-1.2, 0.25, 0], [0.4, 0.5, 0.4], "stack", "#8a4b3a");   // 굴뚝 (연기를 막는 몸)
+    jook.setBox([-1.2, 0.25, 0], [0.4, 0.5, 0.4], "stack", 0.1, false);
+    jook.setAnchor("stack", true);
+    oje.setCube([-0.4, 2.5, 0], [2.2, 0.12, 1.6], "eave", "#55606e");   // 처마 (연기가 밑에 모였다가 옆으로)
+    jook.setBox([-0.4, 2.5, 0], [2.2, 0.12, 1.6], "eave", 0.1, false);
+    jook.setAnchor("eave", true);
+    oje.setText([0, 0], "", "help", 18, false, "#c8c8c8");
+    oje.setTextNudge("help", "top left");
+    oje.setText([0, 0], "", "info", 18, false, "#ffd166");
+    oje.setTextNudge("info", "top left");
+    button("bPuff", "펑", "space");
+    button("bWind", "바람", "w");
+    button("bEmit", "굴뚝", "e");
+    button("bG1", "연기", "1");
+    button("bG2", "김", "2");
+    button("bG3", "가스", "3");
+    layout();
+    sf.setCell(0.14);   // 칸 크기 (작을수록 곱지만 무거움 · 처음 0.25)
+    var int call kind = 1;
+    var bit call on = true;
+    var bit call wind = false;
+    gas(kind);
+    chimney(kind, on);
+    crates(false);
+    var float call lw = oje.displayX;
+    var float call lh = oje.displayY;
+    var int call cool = 0;
+    loop{
+        if [cool > 0]{ cool = cool - 1; }
+        if [oje.displayX != lw || oje.displayY != lh]{ lw = oje.displayX; lh = oje.displayY; layout(); }
+        if [cool == 0 && jaw.isKeyInput("space")]{ sf.puff("smoke", [0.2, 0.3, 0], 6, 5); cool = 20; }
+        if [cool == 0 && jaw.isKeyInput("w")]{
+            wind = !wind; cool = 15;
+            if [wind]{ sf.setWind("smoke", [1.2, 0, 0]); } else { sf.setWind("smoke", [0, 0, 0]); }
+        }
+        if [cool == 0 && jaw.isKeyInput("e")]{ on = !on; chimney(kind, on); cool = 15; }
+        var int call pick = 0;
+        if [jaw.isKeyInput("1")]{ pick = 1; }
+        if [jaw.isKeyInput("2")]{ pick = 2; }
+        if [jaw.isKeyInput("3")]{ pick = 3; }
+        if [cool == 0 && pick > 0]{ kind = pick; gas(kind); on = true; chimney(kind, on); wind = false; cool = 15; }
+        if [cool == 0 && jaw.isKeyInput("r")]{ gas(kind); on = true; chimney(kind, on); wind = false; crates(true); cool = 15; }
+        var string call t = "꺼짐";
+        if [on]{ t = "켜짐"; }
+        var string call b = "없음";
+        if [wind]{ b = "→"; }
+        obj.info.Text = gname(kind) + " · 굴뚝 " + t + " · 바람 " + b + " · 양 " + jaw.round(sf.total("smoke") * 100) / 100.0;
+        oje.waitF(1);
+    }
+}

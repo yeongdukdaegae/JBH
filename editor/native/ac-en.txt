@@ -375,6 +375,18 @@ Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · stop pouring
 Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · liquid properties for a material (viscosity · tension 0 ~ 1)
 Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · particle spacing for later liquids (default 0.12)
 Fluwery	count	func	("id") → int	count("$0")	Fluwery · number of particles
+SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · box the smoke lives in (2D [x, y] · 3D [x, y, z] · same id = again)
+SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · cell size for later gases (2D default 8 px · 3D 0.25)
+SteamFunk	emit	func	("id", pos, vel, amount, heat)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · chimney — keeps blowing (amount 0 – 100 · heat 0 – 1)
+SteamFunk	stopEmit	func	("id")	stopEmit("$0");	SteamFunk · stop blowing
+SteamFunk	puff	func	("id", pos, amount, power)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · one burst — spreads and pushes nearby bodies (amount · power)
+SteamFunk	setGasFlow	func	("id", buoy, fade, swirl)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · buoyancy · fade · swirl
+SteamFunk	setWind	func	("id", [vx, vy, vz])	setWind("$0", [1, 0, 0]);	SteamFunk · wind
+SteamFunk	setHotColor	func	("id", color)	setHotColor("$0", "#ff9a3d");	SteamFunk · colour of hot smoke
+SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · how strongly smoke pushes bodies (0 – 10)
+SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · visible thickness (0 – 10)
+SteamFunk	density	func	("id", pos) → float	density("$0", [0, 0, 0])	SteamFunk · smoke density at that spot
+SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · total amount of smoke
 @stmt	if	snippet		if [$0]{\n    \n}	condition
 @stmt	else	snippet		else{\n    $0\n}	otherwise
 @stmt	else if	snippet		else if [$0]{\n    \n}	another condition
@@ -397,6 +409,7 @@ Fluwery	count	func	("id") → int	count("$0")	Fluwery · number of particles
 @lib	jook	lib			
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
+@lib	SteamFunk	lib			
 python	exec	func	("code")	exec("$0");	python · run Python code (read variables with py.get)
 python	eval	func	("expr")	eval("$0")	python · value of a Python expression
 python	set	func	("name", v)	set("$0", 0);	python · set a Python variable

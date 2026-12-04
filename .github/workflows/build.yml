@@ -698,6 +698,17 @@ jobs:
           dist\bin\jdh.exe new project FluNoLib > $null; Copy-Item tests\fixtures\flu-nolib-main.jb FluNoLib\main.jb -Force
           $fn = cmd /c "dist\bin\jdh.exe check FluNoLib 2>&1"; $fn
           if (-not $LASTEXITCODE -or -not ($fn -match 'Fluwery 는 지금은 obJector')) { Write-Host '✖ obJector 없이 Fluwery 가 검사 오류가 아닙니다'; $bad++ }
+          # SteamFunk (기체 · 격자 연기): 2D 연기가 올라가 뚜껑 밑에 모임 · 터뜨림이 가벼운 상자만 밂 · 흩어짐 · 3D 같은 것 · 틀린 칸 / 없는 기체 = 그 줄 오류 · DisPlayer/obJector 없이 = 검사 오류
+          dist\bin\jdh.exe new project SfkGame > $null; Copy-Item tests\fixtures\sfk-main.jb SfkGame\main.jb -Force; Copy-Item tests\fixtures\sfk-bad.jb, tests\fixtures\sfk-bad2.jb SfkGame\ -Force
+          $so = cmd /c "dist\bin\jdh.exe run SfkGame < NUL 2>&1"; $so
+          foreach ($e in @('sfk rise 1 lid 1 side 1', 'sfk push 1 heavy 1', 'sfk fade 1 none 0', 'sfk bad 11', 'sfk ok')) { if ($so -notcontains $e) { Write-Host "✖ 없음 (SteamFunk 2D): $e"; $bad++ } }
+          if (@($so | Where-Object { "$_" -like '2D 칸 크기는 2 ~ 64*' }).Count -lt 1 -or @($so | Where-Object { "$_" -like "기체 'nope'*" }).Count -lt 1) { Write-Host '✖ SteamFunk 오류 줄이 없습니다'; $bad++ }
+          dist\bin\jdh.exe new project Sfk3Game > $null; Copy-Item tests\fixtures\sfk3-main.jb Sfk3Game\main.jb -Force
+          $s3 = cmd /c "dist\bin\jdh.exe run Sfk3Game < NUL 2>&1"; $s3
+          foreach ($e in @('sfk3 rise 1 total 1', 'sfk3 push 1', 'sfk3 ok')) { if ($s3 -notcontains $e) { Write-Host "✖ 없음 (SteamFunk 3D): $e"; $bad++ } }
+          dist\bin\jdh.exe new project SfkNoLib > $null; Copy-Item tests\fixtures\sfk-nolib-main.jb SfkNoLib\main.jb -Force
+          $sn = cmd /c "dist\bin\jdh.exe check SfkNoLib 2>&1"; $sn
+          if (-not $LASTEXITCODE -or -not ($sn -match 'SteamFunk 는 DisPlayer')) { Write-Host '✖ DisPlayer 없이 SteamFunk 가 검사 오류가 아닙니다'; $bad++ }
           # YunMint (obJector 의 3D 카메라) + oje.rotateObj [x, y, z]: +X 쪽 카메라에서 Y 축으로 90 도 돌린 큐브 → z+ 면 (초록)
           dist\bin\jdh.exe new project YunGame > $null; Copy-Item tests\fixtures\yun-main.jb YunGame\main.jb -Force
           dist\bin\jdh.exe build exe YunGame -o YunGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ YunMint EXE 를 만들지 못했습니다'; $bad++ }
@@ -1035,6 +1046,19 @@ jobs:
           if (Test-Path jbdev-shot-emu.log) { Get-Content jbdev-shot-emu.log -Encoding utf8 }
           if (-not (Test-Path jbdev-shot-emu-preview.bmp)) { Write-Host '✖ Emulator 탭 그림이 없습니다'; exit 1 }
           if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[Emulator] 게임 화면' -Quiet -Encoding utf8)) { Write-Host '::warning::▶ 실행 화면을 탭에 끼우지 못했습니다 (로그 참고)' }
+          # 일시 정지 · 지점 저장: 멈춘 동안 저장한 지점 1 = 일시 정지 시각 · 계속한 뒤 지점 2 = 더 늦음 · 지점 파일 (at.txt · inputs.txt)
+          if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[Emulator] 게임 화면' -Quiet -Encoding utf8)) { Write-Host '::warning::게임이 탭에 끼워지지 않아 일시 정지 · 지점 시험을 건너뜁니다'; exit 0 }
+          $lg = Get-Content jbdev-shot-emu.log -Encoding utf8
+          $tp = $lg | Select-String '\[Emulator\] 일시 정지 \(게임 시각 ([\d.]+)초\)' | Select-Object -First 1
+          $t1 = $lg | Select-String '\[Emulator\] 지점 1 을\(를\) 저장했습니다 \(게임 시각 ([\d.]+)초\)' | Select-Object -First 1
+          $t2 = $lg | Select-String '\[Emulator\] 지점 2 을\(를\) 저장했습니다 \(게임 시각 ([\d.]+)초\)' | Select-Object -First 1
+          if (-not $tp -or -not $t1 -or -not $t2) { Write-Host '✖ Emulator 일시 정지 · 지점 저장 로그가 없습니다'; exit 1 }
+          $a = [double]$tp.Matches[0].Groups[1].Value; $b = [double]$t1.Matches[0].Groups[1].Value; $c = [double]$t2.Matches[0].Groups[1].Value
+          Write-Host "일시 정지 $a 초 · 지점 1 $b 초 · 지점 2 $c 초"
+          if ([math]::Abs($b - $a) -gt 0.25) { Write-Host '✖ 일시 정지 중에 게임 시각이 흘렀습니다'; exit 1 }
+          if ($c - $b -lt 0.7) { Write-Host '✖ 계속한 뒤 게임 시각이 늘지 않았습니다'; exit 1 }
+          $pt = Get-ChildItem "$env:APPDATA\JDH\emulator" -Recurse -Filter at.txt -ErrorAction SilentlyContinue
+          if (@($pt).Count -lt 2) { Write-Host '✖ 지점 파일 (points\N\at.txt) 이 2개가 아닙니다'; exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

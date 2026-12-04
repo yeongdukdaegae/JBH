@@ -795,7 +795,31 @@ static void softDrawO(Obj *o, double px, double py, double sw, double sh, double
     softDraw2(o, px, py, px, py, sw, sh, rot, NULL, NULL, col(o->color, al));
     if (ov) softDraw2(o, px, py, px, py, sw, sh, rot, NULL, NULL, col(o->ovColor, oa));
 }
+/* SteamFunk 2D 기체: 칸 하나 = 화소 하나인 텍스쳐 (투명도 = 1 − e^(−밀도 × 짙기) · 색 = 기본색 ↔ 뜨거운 색 (온도)) 를 상자 크기로 늘려 (선형) 그림 */
+static void gasPix(Gas *g, int r0, int g0, int b0, int r1, int g1, int b1, int i, int j, unsigned char *q) {
+    int c = i + g->N[0] * j; double d = g->d[c], T = g->T[c], a = 1 - exp(-d * g->opac), h = g->hasHot ? fmin(1, T * 1.2) : 0;
+    q[0] = (unsigned char)(r0 + (r1 - r0) * h); q[1] = (unsigned char)(g0 + (g1 - g0) * h); q[2] = (unsigned char)(b0 + (b1 - b0) * h);
+    if (g->hasHot && T > 0.05) a = fmin(1, a + 0.35 * fmin(1, T));   /* 뜨거운 곳은 연기가 옅어도 보임 (불꽃) */
+    q[3] = (unsigned char)(fmax(0, fmin(1, a)) * 255 + 0.5);
+}
+static void gasDraw2(Obj *o, double al) {
+    Gas *g = o->gas; int W = g->N[0], H = g->N[1];
+    if (!g->px) { g->px = jb_alloc((size_t)W * H * 4); g->dirty = 1; }
+    if (!g->tex) {
+        SDL_Texture *t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, W, H); if (!t) return;
+        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); g->tex = t; g->dirty = 1;
+    }
+    if (g->dirty) {
+        int r0, g0, b0, r1, g1, b1; hexRGB(g->color, &r0, &g0, &b0); if (g->hasHot) hexRGB(g->hot, &r1, &g1, &b1); else { r1 = r0; g1 = g0; b1 = b0; }
+        for (int j = 0; j < H; j++) for (int i = 0; i < W; i++) gasPix(g, r0, g0, b0, r1, g1, b1, i, j, g->px + ((size_t)(H - 1 - j) * W + i) * 4);   /* 세계 y 는 위로 · 텍스쳐 줄 0 = 위 */
+        SDL_UpdateTexture((SDL_Texture *)g->tex, NULL, g->px, W * 4); g->dirty = 0;
+    }
+    double ew = W * g->cs, eh = H * g->cs;
+    drawTexQuad((SDL_Texture *)g->tex, g->lo[0] + ew / 2, g->lo[1] + eh / 2, ew, eh, 0, (Uint8)(al * 255 + 0.5));
+}
+void rd_gas_gone(Gas *g) { if (g->tex) SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; }
 static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
+    if (o->gas && o->gas->dim == 2 && o->kind == OK_NONE) { if (o->alpha != 0 && !o->off) gasDraw2(o, o->alpha < 0 ? 1 : o->alpha / 255.0); return; }
     if (o->kind == OK_NONE || o->kind == OK_M3D || o->kind == OK_F3D || o->alpha == 0) return;
     double px = o->pos[0], py = o->pos[1], sw = fabs(o->scale[0]), sh = fabs(o->scale[1]);
     int lines = 1; if (o->kind == OK_TEXT) for (const char *p = o->text; *p; p++) if (*p == '\n') lines++;
@@ -1026,6 +1050,7 @@ typedef struct { double c[3]; double u, v; } CV;   /* 카메라 공간 꼭짓점
 static Img *T3_IMG; static double T3_ND;   /* T3_ND = 지금 모델의 가장 가까운 거리 (흐림 단계는 모델마다 하나 · 삼각형마다 바꾸면 이음매가 자글자글함) */            /* 지금 넣는 면의 텍스쳐 그림 (흐린 단계를 고를 때) */
 static int EXF[3];             /* 안개 색 = 배경색 */
 static double exFog(double dist) { double d = OJE_EXR; if (d <= 0 || dist <= d) return 0; double f = (dist - d) / d; return f > 1 ? 1 : f; }   /* d ~ 2d: 점점 흐려짐 · 2d 밖 = 배경색 (안 보임) */
+static int T3_GASV; static int T3_GC[6];   /* SteamFunk 층을 넣는 동안: 꼭짓점마다 투명도 · 색 (CV 의 u · v) */
 static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_Texture *t, const double *uvm) {
     const CV *s[3] = {a, b, c}; double fg[3] = {0, 0, 0}; int fog = 0;
     if (OJE_EXR > 0) {
@@ -1042,6 +1067,12 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
             double f = fg[i];
             if (!t) { cc.r = (Uint8)(col.r * (1 - f) + EXF[0] * f + 0.5); cc.g = (Uint8)(col.g * (1 - f) + EXF[1] * f + 0.5); cc.b = (Uint8)(col.b * (1 - f) + EXF[2] * f + 0.5); }
             else { cc.r = (Uint8)(col.r * (1 - f) + 0.5); cc.g = (Uint8)(col.g * (1 - f) + 0.5); cc.b = (Uint8)(col.b * (1 - f) + 0.5); }
+        }
+        if (T3_GASV) {   /* SteamFunk 층: u = 투명도 (0 ~ 1) · v = 뜨거움 (0 ~ 1) — 기본색 ↔ 뜨거운 색 */
+            double h = fmax(0, fmin(1, s[i]->v)), a = fmax(0, fmin(1, s[i]->u));
+            cc.r = (Uint8)(T3_GC[0] + (T3_GC[3] - T3_GC[0]) * h); cc.g = (Uint8)(T3_GC[1] + (T3_GC[4] - T3_GC[1]) * h); cc.b = (Uint8)(T3_GC[2] + (T3_GC[5] - T3_GC[2]) * h);
+            if (fog) { double f = fg[i]; cc.r = (Uint8)(cc.r * (1 - f) + EXF[0] * f); cc.g = (Uint8)(cc.g * (1 - f) + EXF[1] * f); cc.b = (Uint8)(cc.b * (1 - f) + EXF[2] * f); }
+            cc.a = (Uint8)(a * col.a + 0.5);
         }
         T->v[i].color = cc;
         double u = s[i]->u, v = s[i]->v; if (uvm) { if (uvm[4]) u = 1 - u; if (uvm[5]) v = 1 - v; u = (uvm[0] + u * uvm[2]) / uvm[6]; v = (uvm[1] + v * uvm[3]) / uvm[7]; }
@@ -1298,6 +1329,43 @@ static void fracFaces(Obj *o, const Soft *sf, const XF3 *xf, int ground, int nLO
         }
     }
 }
+/* SteamFunk 3D 기체: 보는 방향에 가장 가까운 축으로 칸 가운데마다 자른 층 — 층 안의 사각형 (이웃 칸 가운데 넷) 을 꼭짓점마다 투명도로 넣음 (먼 것부터는 3D 정렬이 함)
+ *   층 하나의 투명도 = 1 − e^(−밀도 × 짙기 × 2 / 층 수) (상자를 꿰뚫어 보면 2D 와 비슷한 짙기 · 칸 크기와 상관없음) · 거의 빈 사각형은 건너뜀 */
+static void gasDraw3(Obj *o) {
+    Gas *g = o->gas; int ax = 0; for (int a = 1; a < 3; a++) if (fabs(C3F[a]) > fabs(C3F[ax])) ax = a;
+    int b = (ax + 1) % 3, c = (ax + 2) % 3, N[3] = {g->N[0], g->N[1], g->N[2]}, st[3] = {1, g->N[0], g->N[0] * g->N[1]};
+    if (N[b] < 2 || N[c] < 2) return;
+    int r0, g0, b0, r1, g1, b1; hexRGB(g->color, &r0, &g0, &b0); if (g->hasHot) hexRGB(g->hot, &r1, &g1, &b1); else { r1 = r0; g1 = g0; b1 = b0; }
+    T3_GC[0] = r0; T3_GC[1] = g0; T3_GC[2] = b0; T3_GC[3] = r1; T3_GC[4] = g1; T3_GC[5] = b1;
+    int al = o->alpha >= 0 ? o->alpha : 255; SDL_Color col = {255, 255, 255, (Uint8)al};
+    double kk = g->opac * 2.0 / N[ax];
+    static float *A, *Hh; static int cap; int nbc = N[b] * N[c]; if (nbc > cap) { cap = nbc; A = jb_realloc(A, sizeof(float) * cap); Hh = jb_realloc(Hh, sizeof(float) * cap); }
+    T3_GASV = 1; T3_GROUND = -1;
+    for (int k = 0; k < N[ax]; k++) {
+        int any = 0;
+        for (int j = 0; j < N[c]; j++) for (int i = 0; i < N[b]; i++) {
+            int id = k * st[ax] + i * st[b] + j * st[c]; double d = g->d[id], T = g->T[id];
+            double a = 1 - exp(-d * kk); if (g->hasHot && T > 0.05) a = fmin(1, a + 0.35 * fmin(1, T) * 2.0 / N[ax] * 4);
+            A[i + N[b] * j] = (float)a; Hh[i + N[b] * j] = g->hasHot ? (float)fmin(1, T * 1.2) : 0; if (a > 0.008) any = 1;
+        }
+        if (!any) continue;
+        for (int j = 0; j + 1 < N[c]; j++) for (int i = 0; i + 1 < N[b]; i++) {
+            int q[4][2] = {{i, j}, {i + 1, j}, {i + 1, j + 1}, {i, j + 1}}; float mx = 0;
+            for (int e = 0; e < 4; e++) mx = fmaxf(mx, A[q[e][0] + N[b] * q[e][1]]);
+            if (mx < 0.008f) continue;
+            CV v[4]; double ymax = -1e30;
+            for (int e = 0; e < 4; e++) {
+                double W[3]; W[ax] = g->lo[ax] + (k + 0.5) * g->cs; W[b] = g->lo[b] + (q[e][0] + 0.5) * g->cs; W[c] = g->lo[c] + (q[e][1] + 0.5) * g->cs;
+                double d[3] = {W[0] - C3E[0], W[1] - C3E[1], W[2] - C3E[2]};
+                v[e].c[0] = dot3(d, C3R); v[e].c[1] = dot3(d, C3U); v[e].c[2] = dot3(d, C3F);
+                v[e].u = A[q[e][0] + N[b] * q[e][1]]; v[e].v = Hh[q[e][0] + N[b] * q[e][1]]; if (W[1] > ymax) ymax = W[1];
+            }
+            T3_YMAX = (float)ymax;
+            triEmit(v[0], v[1], v[2], col, NULL, NULL); triEmit(v[0], v[2], v[3], col, NULL, NULL);
+        }
+    }
+    T3_GASV = 0;
+}
 static void render3dIn(DrawList *dl) {
     if (!gfx_oje()) return;
     int w, h; pixSize(&w, &h); C3W = w; C3H = h;
@@ -1314,6 +1382,7 @@ static void render3dIn(DrawList *dl) {
     for (int i = 0; i < dl->n && nLO < 16; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->lightK > 0 && !o->off) LO[nLO++] = o; }
     for (int i = 0; i < dl->n; i++) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
+        if (o->gas) { if (o->gas->dim == 3 && !o->off) gasDraw3(o); continue; }   /* SteamFunk 기체 */
         Model3 *md = o->m3->model; M3 *m = o->m3; const Soft *sf = o->soft && o->soft->dim == 3 && (!o->soft->idle || o->soft->shaped) && o->soft->model == md ? o->soft : NULL;
         if (sf) md = softMesh(md, sf);
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z};
