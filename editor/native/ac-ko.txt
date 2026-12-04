@@ -116,6 +116,13 @@ Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · 서버: 
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · 서버: 받은 ask 에 오류로 답함 (그 클라이언트의 그 줄 오류)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · 서버: HTTP 요청에 그 상태로 답함 (글자 = text · 그 밖 = JSON)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · 서버: 한 클라이언트에만 알림을 보냄
+Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · 서버: 연결에 id 를 붙임 (/list · /kick · /banid · 밴된 id 면 끊음)
+Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · 서버: 강퇴
+Zerver	banIp	builtin	("이름", "IP" 또는 연결번호)	banIp($0);	Zerver · 서버: IP 밴 (data/bans.json)
+Zerver	banId	builtin	("이름", "id" 또는 연결번호)	banId($0);	Zerver · 서버: id 밴 (data/bans.json)
+Zerver	unban	builtin	("이름", "IP 또는 id")	unban($0);	Zerver · 서버: 밴 풀기
+Zerver	idOf	func	("이름", 연결번호) → string	idOf($0)	Zerver · 서버: setId 로 붙인 id
+Zerver	bans	func	("이름") → compound	bans("$0")	Zerver · 서버: 밴 목록 [["ip" 또는 "id", 값], …]
 Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · 웹 API 를 GET 으로 부름 → string = 본문 · int = 상태 · compound = [상태, 본문]
 Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · 웹 API 를 부름 (방법 · 주소 · 본문 · 머리) → string = 본문 · int = 상태 · compound = [상태, 본문]
 Store	has	func	("모음", "키") → bit	has("$0", "")	Store · 키가 있으면 1

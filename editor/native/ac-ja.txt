@@ -116,6 +116,13 @@ Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · サー�
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · サーバー: 受け取った ask にエラーで答える (そのクライアントのその行がエラー)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · サーバー: HTTP 要求にそのステータスで答える (文字列 = text · それ以外 = JSON)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · サーバー: 1 つのクライアントだけに通知を送る
+Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · サーバー: 接続に id を付ける (/list · /kick · /banid · BAN 済みなら切断)
+Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · サーバー: キック
+Zerver	banIp	builtin	("이름", "IP" 또는 연결번호)	banIp($0);	Zerver · サーバー: IP BAN (data/bans.json)
+Zerver	banId	builtin	("이름", "id" 또는 연결번호)	banId($0);	Zerver · サーバー: id BAN (data/bans.json)
+Zerver	unban	builtin	("이름", "IP 또는 id")	unban($0);	Zerver · サーバー: BAN を解除
+Zerver	idOf	func	("이름", 연결번호) → string	idOf($0)	Zerver · サーバー: setId で付けた id
+Zerver	bans	func	("이름") → compound	bans("$0")	Zerver · サーバー: BAN リスト [["ip" または "id", 値], …]
 Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · Web API を GET で呼ぶ → string = 本文 · int = ステータス · compound = [ステータス, 本文]
 Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · Web API を呼ぶ (メソッド · アドレス · 本文 · ヘッダー) → string = 本文 · int = ステータス · compound = [ステータス, 本文]
 Store	has	func	("모음", "키") → bit	has("$0", "")	Store · キーがあれば 1

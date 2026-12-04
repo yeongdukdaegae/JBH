@@ -116,6 +116,13 @@ Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · 服务�
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · 服务器: 以错误回答收到的 ask (该客户端的那一行出错)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · 服务器: 以该状态回答 HTTP 请求 (字符串 = text · 其他 = JSON)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · 服务器: 只向一个客户端发送通知
+Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · 服务器: 给连接加 id (/list · /kick · /banid · 已封则断开)
+Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · 服务器: 踢出
+Zerver	banIp	builtin	("이름", "IP" 또는 연결번호)	banIp($0);	Zerver · 服务器: 封禁 IP (data/bans.json)
+Zerver	banId	builtin	("이름", "id" 또는 연결번호)	banId($0);	Zerver · 服务器: 封禁 id (data/bans.json)
+Zerver	unban	builtin	("이름", "IP 또는 id")	unban($0);	Zerver · 服务器: 解除封禁
+Zerver	idOf	func	("이름", 연결번호) → string	idOf($0)	Zerver · 服务器: setId 设置的 id
+Zerver	bans	func	("이름") → compound	bans("$0")	Zerver · 服务器: 封禁列表 [["ip" 或 "id", 值], …]
 Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · 以 GET 调用 Web API → string = 正文 · int = 状态 · compound = [状态, 正文]
 Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · 调用 Web API (方法 · 地址 · 正文 · 头) → string = 正文 · int = 状态 · compound = [状态, 正文]
 Store	has	func	("모음", "키") → bit	has("$0", "")	Store · 有该键则为 1

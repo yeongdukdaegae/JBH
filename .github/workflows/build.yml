@@ -760,6 +760,19 @@ jobs:
           }
           if ($bad) { exit 1 }
           exit 0
+      - name: 서버 콘솔 시험 (표준 입력의 /kick · /banip · /banid · /unban · 그 밖의 줄 = zer.receive "console" — jb · node · python)
+        shell: pwsh
+        run: |
+          $env:JDH_HOME = ''; $env:PATH = "$PWD\dist\bin;$env:PATH"; $env:JDH_NOPAUSE = '1'
+          $bad = 0
+          dist\bin\jdh.exe new project ConsoleSrv
+          Copy-Item tests\fixtures\console-main.jb ConsoleSrv\main.jb -Force
+          foreach ($c in @(@('dist\bin\jdh.exe', 'run', 'ConsoleSrv'), @('node', 'tests\console_back.js'), @('python', 'tests\console_back.py'))) {
+            $o = node --experimental-websocket tests\console_test.js @c 2>&1
+            $o | ForEach-Object { Write-Host "  [$($c[0])] $_" }
+            if (-not ($o | Where-Object { "$_" -eq 'console test ok' })) { Write-Host "✖ 서버 콘솔 시험 실패: $($c -join ' ')"; $bad++ }
+          }
+          if ($bad) { exit 1 }
       - name: 하이퍼링크 시험 ([[주소|색]] — print 는 터미널 링크 (OSC 8 + 색) · 글자 오브젝트를 누르면 연다 (JDH_LINK_LOG = 열지 않고 찍음) — 웹 시험과 같은 main.jb)
         shell: pwsh
         run: |

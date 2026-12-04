@@ -3,6 +3,7 @@
 · wakppuBall (Use wakppuBall call wak; · DisPlayer · obJector 子库) — 柔软: 在使用它的文件中 setMaterial 接受第五项 [分割, 混合, 刚度, 阻尼] → 用 setObjMaterialAs 赋予后对象被分成晶格部件，碰撞时压扁、鼓出并晃动着恢复 (2D colliders · 3D jook · 仅绘制 · 碰撞形状不变) · wak.poke("id", [x, y], 力); 按压一点
 · wakppuBall 第 3 阶段 (3D) — wak.setSoftBody("id", true); = 柔软的 jook 物体变成真正的软体 (粒子 + 形状匹配 · 碰撞形状也变形 · 像果冻一样弹跳堆积) · wak.setMembrane([x, y, z], [w, d], "id", 刚度, 颜色); = 四边固定的橡胶膜 (落下的球会陷下并弹回) · 示例 examples/rubberDrop (往橡胶膜上丢球 · 6 种地面)
 · 修复软体被用力压扁后一直凹着不恢复 (相邻约束也保持原方向 · 在地面上不停弹跳也会衰减) · wak.setSquashable("id", bit); = 故意保持凹坑 (躲避球) · 值 wak.obj.id.softBody · wak.obj.id.squashable (可读写)
+· 服务器控制台命令 (EXE · server.bat 窗口 · node · python 助手) — /list · /kick · /banip · /banid · /unban · /bans · /help · 其他行进入 zer.receive: ["console", 0, 行, 0, 0] · zer.setId · zer.kick · zer.banIp · zer.banId · zer.unban · 表达式 zer.idOf · zer.bans · 封禁列表 data/bans.json (重启后仍保留)
 · oje.setExRender(距离); — 超过该距离的 3D 逐渐融入雾 (背景色)，纹理变模糊 · 超过2倍距离不绘制 (0 = 关闭)
 · oje.setAntiAliasing(true); — 让 3D 边缘锯齿变平滑 (EXE = 以2倍大小绘制后缩小 · HTML · APK 由浏览器始终处理)
 · 2D 对象: 在以屏幕中心为准、屏幕2倍范围之外停留超过1秒，会释放绘制准备 (文字图像等) 并等待 (节省内存 · 位置 · 移动 · 碰撞不变) · 屏幕外但在2倍范围内则提前准备 · dis.setObjRenderable("id"); = 始终准备 · dis.setObjRenderableOut("id"); = 取消

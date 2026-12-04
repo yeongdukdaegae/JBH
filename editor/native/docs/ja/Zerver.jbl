@@ -43,9 +43,19 @@
 //     jb · node · python サーバーがすべて読む (node · python は sdk/bridge の serve() · pfx は jb · node のみ)
 //   zer.start("srv");   serverSettings.json のとおりにサーバーを開く (EXE のみ) · zer.host · hostTls も port · pfx 以外の保護設定はこのファイルに従う
 //   式 (dis でモニターを自分で描くとき): zer.clients("srv") 接続数 · zer.ping("srv") 平均ピン ms · zer.ping("srv", 接続番号) その接続 (-1 = まだ不明 · 2 秒ごとに測る)
-//     zer.conns("srv") → [[接続番号, "送信元", ピン], …] · zer.stats("srv") → [["名前", 値], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
+//     zer.conns("srv") → [[接続番号, "送信元", ピン, "id"], …] · zer.stats("srv") → [["名前", 値], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
 //       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients で拒否) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"]
 //     · モニター: jaw.setup("monitor.jb"); で起動したファイルで jaw.wait(500) ごとに読み dis で描く (zer.receive が待つ間も動く)
+//
+// ── サーバーコンソール · キック · BAN (EXE · server.bat のウィンドウ · node · python ヘルパーも) ──
+//   サーバーのウィンドウに入力: /help · /list (接続番号 · アドレス · id · ピン) · /kick 番号|id · /banip IP|番号 · /banid id|番号 · /unban IP|id · /bans
+//   それ以外の行は zer.receive に ["console", 0, "行", 0, 0] (receiveFor のキー "console") — /give などの独自コマンドはここで
+//   zer.setId("srv", 接続番号, "id");   その接続に名前を付ける (ログイン時の名前など) — /list · /kick · /banid で使う · BAN された id ならすぐ切断
+//   zer.kick("srv", 接続番号);   キック · zer.banIp("srv", "IP" または接続番号); · zer.banId("srv", "id" または接続番号); · zer.unban("srv", "IP または id");
+//   式: zer.idOf("srv", 接続番号) → 付けた id ("" = なし) · zer.bans("srv") → [["ip", "1.2.3.4"], ["id", "bob"], …] · zer.conns の 4 番目 = id
+//   · BAN リストは data/bans.json ({"ip": [...], "id": [...]}) に残り、再起動してもそのまま · BAN された IP は接続 (WebSocket · HTTP 403) から拒否
+//   · JawBreaker Dev. の ▶ ログ欄では入力できません — server.bat · 設定「実行コンソールを別ウィンドウで開く」のウィンドウで
+//   · node: b.console(line => …) · b.setId(peer, "id") · b.kick · b.banIp · b.banId · b.unban · b.bans()  · python: b.console · b.set_id · b.kick · b.ban_ip · b.ban_id · b.unban · b.bans()
 //
 // ── Web API を呼ぶ (Web · HTML · APK · EXE) ──
 //   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   本文 (30 秒まで待つ)

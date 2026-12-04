@@ -116,6 +116,13 @@ Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · server: 
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · server: answer a received ask with an error (that client's line fails)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · server: answer an HTTP request with that status (text for strings · JSON otherwise)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · server: send an event to one client only
+Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · server: connection gets an id (/list · /kick · /banid · banned ids are dropped)
+Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · server: kick
+Zerver	banIp	builtin	("이름", "IP" 또는 연결번호)	banIp($0);	Zerver · server: IP ban (data/bans.json)
+Zerver	banId	builtin	("이름", "id" 또는 연결번호)	banId($0);	Zerver · server: id ban (data/bans.json)
+Zerver	unban	builtin	("이름", "IP 또는 id")	unban($0);	Zerver · server: lift a ban
+Zerver	idOf	func	("이름", 연결번호) → string	idOf($0)	Zerver · server: the id set by setId
+Zerver	bans	func	("이름") → compound	bans("$0")	Zerver · server: ban list [["ip" or "id", value], …]
 Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · call a web API with GET → string = body · int = status · compound = [status, body]
 Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · call a web API (method · address · body · headers) → string = body · int = status · compound = [status, body]
 Store	has	func	("모음", "키") → bit	has("$0", "")	Store · 1 if the key exists
