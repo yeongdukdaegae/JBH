@@ -270,6 +270,10 @@ static Value dcoD(Value v, int ty, const int *dims) { int sk; Value r = dco(v, t
 #include "jdh_native.h"
 static const char *EXT_CUR = "";   /* 지금 불리고 있는 라이브러리 (jdh_log · jdh_error 가 누구 것인지) */
 static Node *EXT_NODE = NULL;
+static const JdhCmd *EXT_CMD; static int EXT_NA;   /* py.c 가 어떤 def 인지 · 인자 몇 개인지 알 때 */
+const JdhCmd *jdh__cmd(void) { return EXT_CMD; }
+int jdh__nargs(void) { return EXT_NA; }
+void jdh__raw_fail(const char *text) { if (EXT_NODE) jb_fail(EXT_NODE->file, EXT_NODE->line, "%s", text); jb_fail("", 0, "%s", text); }
 /* 디버그 로그: print 와 같은 곳 (표준 출력) — 내보낸 EXE 는 창 프로그램이라 화면에는 안 보이고,  game.exe > log.txt  처럼 받아야 보임 */
 /* 링크 [[주소|색]] = "\x1d주소\x1f#rrggbb\x1e" (lex.c) — 여는 주소: 방식이 없으면 https:// · http · https · mailto 만 */
 int RT_LINK_VT = 1;
@@ -347,12 +351,24 @@ static void xitem(Node *n, const char *cmd, int ai, int ii, int t, Value it, Jdh
 /* 사용자 라이브러리 명령 부르기 — ret 이 있으면 돌려준 값을 넣음 */
 static Value ext_ret(Node *c, const char *lib, const char *name, int ty, JdhArg o);
 static void ext_invoke(Node *c, Env *env, Value *ret) {
-    const JdhCmd *cm = c->ext; JdhArg a[JDH_MAXSLOT + 8]; Value keep[8]; int nk = 0; void *heap[8]; int nh = 0; char *tmp[8]; int nt = 0, k = 0;
+    const JdhCmd *cm = c->ext; JdhArg a[JDH_MAXSLOT + 8]; Value keep[8]; int nk = 0; void *heap[8]; int nh = 0; char *tmp[JDH_MAXSLOT + 8]; int nt = 0, k = 0;
+    static const JdhPT ANYPT = {JDH_T_ANY};
+    int na = cm->py ? c->args.n : cm->np;   /* 파이썬: 기본값 · *args 때문에 받은 개수만큼 */
     a[0].i = 0;
-    for (int i = 0; i < cm->np; i++) {
-        const JdhPT *pt = &cm->p[i]; Node *an = c->args.v[i];
+    for (int i = 0; i < na; i++) {
+        const JdhPT *pt = i < cm->np ? &cm->p[i] : &ANYPT; Node *an = c->args.v[i];
         Value v = chkd(ev(an, env), an);
         switch (pt->t) {
+            case JDH_T_ANY: {   /* 파이썬의 아무 값 — JSON (int / float 는 검사 형식으로 · data = {"\u0001d": 16진수}) */
+                char *j;
+                if (v.k == V_NUM) { int ty = an->chk ? an->chk : an->ty; double d = v.u.n;
+                    if (ty == TY_BIT) j = jb_strdup(d != 0 ? "true" : "false");
+                    else if (ty == TY_FLOAT || d != d || d - floor(d) != 0 || fabs(d) > 9e15) { j = isfinite(d) ? jb_fmt("%.17g", d) : jb_strdup(d != d ? "NaN" : d > 0 ? "Infinity" : "-Infinity"); if (isfinite(d) && !strpbrk(j, ".eE")) { char *x = jb_fmt("%s.0", j); free(j); j = x; } }
+                    else j = jb_fmt("%.0f", d); }
+                else if (v.k == V_DATA) { char *h = data_hex_all(v); j = jb_fmt("{\"\\u0001d\":\"%s\"}", h); free(h); }
+                else j = json_of(v);
+                v_free(&v); tmp[nt] = j; a[k++].s = tmp[nt++]; break;
+            }
             case JDH_T_INT: a[k++].i = v.k == V_NUM ? (int)v.u.n : 0; v_free(&v); break;
             case JDH_T_BIT: a[k++].i = v.k == V_NUM && v.u.n != 0; v_free(&v); break;
             case JDH_T_FLOAT: a[k++].d = v.k == V_NUM ? v.u.n : 0; v_free(&v); break;
@@ -392,7 +408,7 @@ static void ext_invoke(Node *c, Env *env, Value *ret) {
         }
     }
     JdhArg o; memset(&o, 0, sizeof o);
-    EXT_CUR = c->extLib; EXT_NODE = c;
+    EXT_CUR = c->extLib; EXT_NODE = c; EXT_CMD = cm; EXT_NA = na;
     cm->call(a, &o);
     if (ret) *ret = ext_ret(c, c->extLib, cm->name, cm->rt, o);   /* 인자를 풀기 전에 (받은 글자를 그대로 돌려줄 수 있음) */
     EXT_NODE = NULL;
@@ -410,6 +426,22 @@ static Value ext_value(Node *e) {
 }
 /* 라이브러리가 돌려준 값 (값 · 명령어의 returns) → 엔진 값 */
 static Value ext_ret(Node *e, const char *lib, const char *name, int ty, JdhArg o) {
+    if (ty == JDH_T_ANY) {   /* 파이썬이 돌려준 꼬리표 글자 (py.c) → 값 · 받는 쪽 형식은 chkd 가 봄 */
+        const char *s = o.s ? o.s : "n", *v = s + 1; int w = e->chk;
+        if (w && s[0] != 'n') {   /* 받는 형식과 안 맞으면 파이썬 쪽 문구로 */
+            int num = s[0] == 'i' || s[0] == 'f' || s[0] == 'b';
+            int ok = w == TY_STRING ? s[0] == 's' : (w == TY_INT || w == TY_FLOAT || w == TY_BIT) ? num : (w == TY_LIST || w == TY_COMPOUND) ? 1 : w == TY_DATA ? s[0] == 'd' : 1;
+            if (!ok) RT(e, "파이썬 '%s' 이(가) %s 을(를) 돌려주어 %s 에 넣을 수 없습니다", name, s[0] == 's' ? "str" : num ? "숫자" : s[0] == 'd' ? "bytes" : "list / dict", ty_name(w));
+        }
+        switch (s[0]) {
+        case 'i': case 'f': return v_num(strtod(v, NULL));
+        case 'b': return v_num(v[0] == '1');
+        case 's': return v_str(v);
+        case 'd': { size_t n = strlen(v) / 2; unsigned char *b = jb_alloc(n ? n : 1); for (size_t q = 0; q < n; q++) { unsigned x = 0; sscanf(v + q * 2, "%2x", &x); b[q] = (unsigned char)x; } return v_data_own(b, n); }
+        case 'j': { Value r; int ok = json_parse(v, &r); if (ok <= 0) RT(e, "파이썬 '%s' 이(가) 돌려준 값을 읽지 못했습니다", name); if (r.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, r); r = l; } return r; }
+        default: return dflt(e->chk ? e->chk : TY_INT, e->hasChkDims ? e->chkDims : NULL);   /* None = 받는 형식의 기본값 */
+        }
+    }
     if (ty == JDH_T_STRING) return v_str(o.s ? o.s : "");
     if (ty == JDH_T_COMPOUND) {   /* JSON → compound (jaw.loadJson 과 같은 규칙 · 빈 글자 = []) — 에디터의 JBEXT.val 과 같은 문구 */
         const char *s = o.s ? o.s : ""; const char *p = s; while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
@@ -423,7 +455,8 @@ static Value ext_ret(Node *e, const char *lib, const char *name, int ty, JdhArg 
     if (ty == JDH_T_FLOAT) return v_num(o.d);
     return v_num(ty == JDH_T_BIT ? (o.i != 0) : o.i);
 }
-static void ext_init_all(void) { for (int i = 0; i < JDH_NLIBS; i++) if (JDH_LIBS[i].init) { EXT_CUR = JDH_LIBS[i].id; JDH_LIBS[i].init(); } }
+void py_start(void);
+static void ext_init_all(void) { py_start(); for (int i = 0; i < JDH_NLIBS; i++) if (JDH_LIBS[i].init) { EXT_CUR = JDH_LIBS[i].id; JDH_LIBS[i].init(); } }
 static void ext_frame_all(double now) {
     static double last = -1; double dt = last < 0 ? 0 : now - last; last = now;
     for (int i = 0; i < JDH_NLIBS; i++) if (JDH_LIBS[i].frame) { EXT_CUR = JDH_LIBS[i].id; JDH_LIBS[i].frame(dt); }
@@ -563,6 +596,8 @@ Value ev(Node *e, Env *env) {
         if (e->canKey) { char *k = evs(e->args.v[0], env); int r = key_on(k); free(k); return v_num(r); }
         if (e->storeQ) return store_query(e, env);
         if (e->peerQ) return peer_query(e, env);
+        if (e->wakQ) return wak_query(e, env);
+        if (e->flQ) return flu_query(e, env);
         if (e->fileEx) {
             char *raw = evs(e->args.v[0], env); char *path = path_resolve(raw, e->file); free(raw);
             extern int rt_file_exists(const char *path);
@@ -972,13 +1007,13 @@ static Value callValue(Node *c, Env *env) {
 
 /* C · C++ · .jbx 에서 JB 함수 부르기 (엔진 1.8 · jdh.h 의 jdh_call) — "라이브러리id.함수" · 인자 JSON 배열 → 돌려준 값 JSON
  *   JB 가 부른 명령 · 값 안에서만 (EXT_NODE · 같은 스레드) · 값 함수처럼 그 안에서는 기다리는 명령을 못 씀 — 에디터의 jbCallJson 과 같은 문구 */
-int jdh_call(const char *fn, const char *args, char *out, int n) {
+static char *callDup(const char *fn, const char *args) {   /* → malloc 한 JSON · 없는 함수 = NULL */
     if (!EXT_NODE) jdh_error("jdh_call 은 JB 가 부른 명령 · 값 안에서만 쓸 수 있습니다 (JDH_INIT · JDH_FRAME 에서는 안 됨)");
-    const char *dot = fn ? strrchr(fn, '.') : NULL; if (!dot || dot == fn) return -1;
+    const char *dot = fn ? strrchr(fn, '.') : NULL; if (!dot || dot == fn) return NULL;
     char lib[256]; snprintf(lib, sizeof lib, "%.*s", (int)(dot - fn), fn);
     Module *m = NULL; for (int i = 0; i < NLIB_ENVS; i++) if (!strcmp(LIB_MODS[i]->name, lib)) m = LIB_MODS[i];
     Node *def = NULL; if (m) for (int i = 0; i < m->nfuncs; i++) if (!strcmp(m->funcs[i]->name, dot + 1)) def = m->funcs[i];
-    if (!def) return -1;
+    if (!def) return NULL;
     Value a; int ok = args && *args ? json_parse(args, &a) : (a = v_list(1), 1);
     if (ok <= 0) jdh_error("jdh_call 의 인자는 JSON 배열이어야 합니다 (예: \"[1, \\\"a\\\"]\")");
     if (a.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, a); a = l; }
@@ -1002,9 +1037,48 @@ int jdh_call(const char *fn, const char *args, char *out, int n) {
     Value res = r == S_RET ? C.ret : dflt(def->retTy, def->retDims); C.ret = v_num(0);
     env_free(fenv);
     char *j = def->retTy ? json_of(res) : jb_strdup("0"); v_free(&res);
+    return j;
+}
+int jdh_call(const char *fn, const char *args, char *out, int n) {
+    char *j = callDup(fn, args); if (!j) return -1;
     int L = (int)strlen(j); if (out && n > 0) { int k = L < n - 1 ? L : n - 1; memcpy(out, j, k); out[k] = 0; }
     free(j); return L;
 }
+/* 파이썬 jb.call (py.c) — 오류가 나도 파이썬 안에서 멈추지 않게 잡아 "e글" 로 돌려줌 · 성공 = "j" + JSON */
+typedef struct { int dcn, sync; const char *self, *cur; Node *node; } CallSave;
+static CallSave CSV;
+static void callSave(void) { CSV.dcn = dc0.n; CSV.sync = C.sync; CSV.self = C.selfNow; CSV.cur = EXT_CUR; CSV.node = EXT_NODE; }
+static void callRestore(void) { dc0.n = CSV.dcn; C.sync = CSV.sync; C.selfNow = CSV.self; EXT_CUR = CSV.cur; EXT_NODE = CSV.node; }
+static char *callRes(const char *fn, char *j) {
+    if (!j) return jb_fmt("eJB 함수 '%s' 이(가) 없습니다 (Use 한 .jbl 의 '별칭.함수' 꼴로 적습니다)", fn ? fn : "");
+    char *r = jb_fmt("j%s", j); free(j); return r;
+}
+#ifndef JB_WASM
+#include <setjmp.h>
+extern __thread jmp_buf *JB_CATCH; extern __thread char JB_CATCH_MSG[1024]; extern __thread const char *JB_CATCH_FILE; extern __thread int JB_CATCH_LINE;
+#else
+extern char JB_CATCH_MSG[1024]; extern const char *JB_CATCH_FILE; extern int JB_CATCH_LINE;
+#endif
+static char *callErr(void) {
+    if (JB_CATCH_FILE && *JB_CATCH_FILE) return jb_fmt("e%s (%s:%d)", JB_CATCH_MSG, JB_CATCH_FILE, JB_CATCH_LINE);
+    return jb_fmt("e%s", JB_CATCH_MSG);
+}
+#ifndef JB_WASM
+char *jdh__call_safe(const char *fn, const char *args) {
+    callSave(); jmp_buf jb; jmp_buf *prev = JB_CATCH; JB_CATCH = &jb;
+    if (setjmp(jb)) { JB_CATCH = prev; callRestore(); return callErr(); }
+    char *j = callDup(fn, args); JB_CATCH = prev;
+    return callRes(fn, j);
+}
+#else
+int PY_TRY;   /* wasm.c 의 jb_fail: 켜져 있으면 글을 남기고 jbw_throw(4) → jbw.mjs 가 잡아 jbw_py_fail */
+__attribute__((export_name("jbw_py_call"))) char *jbw_py_call(const char *fn, const char *args) {
+    callSave(); PY_TRY = 1;
+    char *j = callDup(fn, args); PY_TRY = 0;
+    return callRes(fn, j);
+}
+__attribute__((export_name("jbw_py_fail"))) char *jbw_py_fail(void) { PY_TRY = 0; callRestore(); return callErr(); }
+#endif
 
 #ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 /* ---------- 실행 (스레드) ---------- */
@@ -1426,6 +1500,7 @@ int jaw_call(Node *c, Env *env) {
         free(raw); free(path); return S_OK;
     }
     if (!strcmp(n, "terminate")) { fflush(stdout); au_stop_all(); _exit(0); }
+    if (!strcmp(n, "collectGarbage")) { RT_GC_REQ = 1; return S_OK; }   /* 다음 그리기 직전에 정리 (그리는 스레드에서 · 텍스쳐는 그 스레드만 지울 수 있음) */
     if (!strcmp(n, "terminateThis")) return S_DEAD;   /* 이 run{ } 하나만 끝 (0.9.3b · 함수 안이면 C.sig 로 run 까지 올라감 · 다른 run · 화면은 계속) */
     if (!strcmp(n, "sendto")) { C.send = c->taskPath; return S_SEND; }
     if (!strcmp(n, "goTo")) { C.gotoLine = i32(evn(c->args.v[0], env)); C.gotoFile = c->file; C.gotoAt = c->line; return S_GOTO; }
@@ -1510,7 +1585,7 @@ void jb_run(void) {
         if (now >= nextFrame) {
             double p0 = fst ? perf_now() : 0;
             ext_frame_all(now);
-            gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) */
+            if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) · jaw.collectGarbage 면 캐시까지 */
             if (rd_is_open()) rd_paint();
             nextFrame += 1000.0 / 60; if (nextFrame < now) nextFrame = now + 1000.0 / 60;
             double p1 = fst ? perf_now() : 0;
@@ -1567,7 +1642,7 @@ __attribute__((export_name("jbw_step"))) int jbw_step(void) {
     rt_tick_signal();
     if (now >= STEP_NEXT) {
         ext_frame_all(now);
-        gfx_reap();
+        if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();
         if (rd_is_open()) { rd_paint(); rd_present(); }
         STEP_NEXT += 1000.0 / 60; if (STEP_NEXT < now) STEP_NEXT = now + 1000.0 / 60;
         rt_frame_signal();

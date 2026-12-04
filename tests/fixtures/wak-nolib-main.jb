@@ -1,0 +1,5 @@
+Use DisPlayer call dis;
+Use colliders call col;
+run{
+    col.setMaterial("x", 0, 1, 0, [4, 1, 0.5, 0.5]);
+}

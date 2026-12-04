@@ -31,6 +31,7 @@
 //   jook.enableColRot(true);         회전 물리 켜기 (모든 몸 · 처음 false = 돌지 않음) · 값 jook.isColRotEnabled (bit)
 //                                    · 켜면 상자가 모델의 돌림을 따르고, 맞으면 돌고, 무게 중심이 받침 밖이면 넘어짐
 //   jook.setMaterial("머티리얼", 마찰, 밀도, 반발계수);   colliders 와 같은 표 (같은 이름이면 바꿈)
+//                                    · 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] = 말랑함 (Use wakppuBall 이 있는 파일에서만 · wakppuBall 설명서)
 //   jook.obj.id.setObjMaterialAs("머티리얼");
 //                                    마찰 · 밀도 · 반발계수 (= 탄성계수) 를 옮김 · 질량 = 밀도 × 부피 · id 가 변수면 jook.setObjMaterialAs(id, "머티리얼");
 //   jook.setCenter("id", [x, y, z]); 무게 중심 (몸 가운데 기준 · 모델을 돌리기 전 좌표 · 처음 [0, 0, 0] = 가운데)

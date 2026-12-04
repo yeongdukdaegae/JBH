@@ -97,10 +97,28 @@ jobs:
           mkdir -p dist/sdk/wasm dist/sdk/html dist/sdk/runtime/wasm/sdl dist/toolchain/binaryen/bin
           cp runtime/wasm/out/jbw.wasm dist/sdk/wasm/jbw.wasm
           cp runtime/wasm/out/game.html dist/sdk/html/game.html
+          # Use python 의 HTML · APK = Pyodide (npm 의 pyodide · gzip + base64 로 jbpy.js 에 · 게임 HTML 에 그대로 들어감 · 인터넷 없이)
+          if [ ! -f pyodide/package/pyodide.asm.wasm ]; then rm -rf pyodide; mkdir -p pyodide; (cd pyodide && npm pack pyodide@0.29.5 >/dev/null && tar -xzf pyodide-0.29.5.tgz); fi
+          python runtime/wasm/pyodide_pack.py pyodide/package dist/sdk/html/jbpy.js
           cp runtime/wasm/sdl/SDL.h dist/sdk/runtime/wasm/sdl/SDL.h
           cp binaryen/bin/wasm-opt.exe dist/toolchain/binaryen/bin/
           if [ -d binaryen/lib ]; then cp -r binaryen/lib dist/toolchain/binaryen/; fi
           ls -la dist/sdk/wasm dist/sdk/html dist/toolchain/binaryen/bin
+      - name: 파이썬 캐시 (Use python — Windows embeddable CPython)
+        id: pyemb
+        uses: actions/cache@v4
+        with:
+          path: pyembed
+          key: pyembed-3.13.1
+      - name: 파이썬 넣기 (sdk\python · Use python 이 실행기 안에서 돌리는 CPython)
+        shell: bash
+        run: |
+          if [ ! -f pyembed/python313.dll ]; then
+            curl -sSL -o pyembed.zip https://www.python.org/ftp/python/3.13.1/python-3.13.1-embed-amd64.zip
+            mkdir -p pyembed && unzip -q -o pyembed.zip -d pyembed
+          fi
+          mkdir -p dist/sdk/python && cp -r pyembed/. dist/sdk/python/
+          ls dist/sdk/python; du -sh dist/sdk/python
       - name: 명령 시험 (틀 만들기 → C 를 컴파일해 굽기 → 프로젝트에 적용)
         shell: cmd
         run: |
@@ -335,6 +353,33 @@ jobs:
           if (-not ($out | Where-Object { "$_" -eq 'is=6 fm=1.5 ch=8 tr=5 ec=[1, "x", [2, 3]] mk=[4, "n4", [4, 8]]' })) { Write-Host '✖ Use c 리스트 · 행렬 · compound (EXE)'; $bad++ }
           if (-not ($out | Where-Object { "$_".Contains('hello from C') })) { Write-Host '✖ C 의 jdh_log'; $bad++ }
           dist\bin\jdh.exe build html SubGame -o sub.html; if ($LASTEXITCODE) { Write-Host '✖ build html'; $bad++ }
+          # Python 하위 언어 (Use python · EXE 안의 CPython · sdk\python)
+          dist\bin\jdh.exe new project PyGame; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\py-calc.py PyGame\lib\calc.py; Copy-Item tests\fixtures\py-helper.py PyGame\lib\helper.py; Copy-Item tests\fixtures\py-main.jb PyGame\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run PyGame < NUL 2>&1"; $out; Write-Host "PyGame exit=$LASTEXITCODE"
+          foreach ($e in @('py add=5 hyp=5 hyp2=13 greet=안녕 세계1x', 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3', 'py print 7', 'py any=7 문자 c=[1, "a", 2.5] d=030201', 'py eval=[0, 1, 4, 9, 16] k=42 f=41 v3=1')) { if ($out -notcontains $e) { Write-Host "✖ Use python (jdh run): $e"; $bad++ } }
+          if (-not ($out | Where-Object { "$_".Contains('main.jb:20  Python: ValueError: 일부러 낸 오류 (lib/calc.py:27)') })) { Write-Host '✖ Use python 오류 줄'; $bad++ }
+          Set-Content PyGame\server.py 'print(1)'; Set-Content PyGame\lib\unused.py 'x = 1'   # 모듈 아님 = 넣지 않음
+          $bo = dist\bin\jdh.exe build exe PyGame -o pygame.exe; $bc = $LASTEXITCODE; $bo; if ($bc) { Write-Host '✖ build exe (Use python)'; $bad++ }
+          if (-not ($bo -match '모듈 2 개') -or ($bo -match 'server\.py|unused\.py')) { Write-Host '✖ 파이썬 모듈 분류 (calc · helper 만이어야 함)'; $bad++ }
+          $env:JDH_PYHOME = ''; $out = cmd /c "pygame.exe --no-box < NUL 2>&1"; $out; Write-Host "pygame.exe exit=$LASTEXITCODE"
+          if ($out -notcontains 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3') { Write-Host '✖ Use python (EXE 에 묶은 파이썬)'; $bad++ }
+          if (-not (Test-Path pygame_data\python\python313.dll)) { Write-Host '✖ pygame_data\python 에 풀리지 않음'; $bad++ }
+          $ho = dist\bin\jdh.exe build html PyGame -o pyx.html 2>&1; $hc = $LASTEXITCODE; $ho; if ($hc) { Write-Host '✖ build html (Use python · Pyodide)'; $bad++ }
+          $hx = Get-Content pyx.html -Raw -Encoding UTF8
+          if (-not $hx.Contains('JBPY_FILES') -or -not $hx.Contains('"lib/calc.py"') -or $hx.Contains('"server.py"') -or $hx.Contains('"lib/unused.py"')) { Write-Host '✖ HTML 에 Pyodide · 모듈만'; $bad++ }
+          # jb 모듈 (read_text · read_bytes · log · call) · lib/site (pip 꾸러미 폴더) — EXE 와 wasm 엔진 + Pyodide (node) 가 같은 줄
+          dist\bin\jdh.exe new project PyJb; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\pyjb-main.jb PyJb\main.jb -Force; Copy-Item tests\fixtures\pyjb-pj.py PyJb\lib\pj.py; Copy-Item tests\fixtures\pyjb-util.jbl PyJb\lib\util.jbl
+          New-Item -ItemType Directory -Force PyJb\data, PyJb\lib\site\sitepkg | Out-Null
+          [IO.File]::WriteAllText("$PWD\PyJb\data\hello.txt", "안녕 jb`n"); [IO.File]::WriteAllText("$PWD\PyJb\lib\site\sitepkg\__init__.py", "def hello():`n    return 'site ok'`n")
+          $pjx = @('pyjb text=안녕 jb bytes=10 miss=yes', 'pyjb call=42 site=site ok', 'pyjb log 1 2', 'pyjb err=caught 리스트 번호 6 이(가) 범위(1~1)를 벗어났습니다 (lib/util.jbl:6)')
+          $out = cmd /c "dist\bin\jdh.exe run PyJb < NUL 2>&1"; $out
+          foreach ($e in $pjx) { if ($out -notcontains $e) { Write-Host "✖ jb 모듈 (EXE): $e"; $bad++ } }
+          dist\bin\jdh.exe build exe PyJb -o pyjb.exe | Out-Null; $env:JDH_PYHOME = ''; $out = cmd /c "pyjb.exe --no-box < NUL 2>&1"; $out
+          foreach ($e in $pjx) { if ($out -notcontains $e) { Write-Host "✖ jb 모듈 (build exe · lib/site 풀기): $e"; $bad++ } }
+          $env:JDH_PYODIDE = "$PWD\pyodide\package"; $out = cmd /c "node runtime\wasm\run.mjs --wasm dist\sdk\wasm\jbw.wasm PyJb 2>&1"; $out; Remove-Item Env:JDH_PYODIDE
+          foreach ($e in $pjx) { if ($out -notcontains $e) { Write-Host "✖ jb 모듈 (wasm + Pyodide): $e"; $bad++ } }
           # 밖의 프로그램 (백엔드) — WebSocket (zer.connect) · 표준 입출력 (zer.spawn) — 웹 시험과 같은 main.jb · 같은 줄
           $srv = Start-Process node -ArgumentList 'tests\peer_back.js', '7010' -PassThru -WindowStyle Hidden
           for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7010); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }   # 백엔드가 포트를 열 때까지 (최대 15초)
@@ -594,6 +639,34 @@ jobs:
           $so = cmd /c "dist\bin\jdh.exe run Scene23 < NUL 2>&1"; $so
           foreach ($e in @('scene23 2d ok', 'scene23 3d ok', 'scene23 burst 1 1', 'scene23 now three', 'scene23 back menu 100')) { if ($so -notcontains $e) { Write-Host "✖ 없음 (장면 2D/3D): $e"; $bad++ } }
           if (@($so | Where-Object { "$_" -like 'Brothers Burst*dis.setObject*' }).Count -ne 1 -or @($so | Where-Object { "$_" -like 'Brothers Burst*seo.setUpCam*' }).Count -ne 1) { Write-Host '✖ 3D 장면에서 dis · SeongBin 이 Brothers Burst 로 멈추지 않았습니다'; $bad++ }
+          # wakppuBall (말랑함): 머티리얼 다섯째 칸 · 떨어져 부딪힘 · poke · 말랑하지 않은 것에 poke · 분할 9 = 그 줄 오류 · Use wakppuBall 없이 다섯째 칸 = 검사 오류
+          dist\bin\jdh.exe new project WakGame > $null; Copy-Item tests\fixtures\wak-main.jb WakGame\main.jb -Force; Copy-Item tests\fixtures\wak-bad.jb, tests\fixtures\wak-bad2.jb WakGame\ -Force
+          $wo = cmd /c "dist\bin\jdh.exe run WakGame < NUL 2>&1"; $wo
+          foreach ($e in @('wak bad 1', 'wak ok')) { if ($wo -notcontains $e) { Write-Host "✖ 없음 (wakppuBall): $e"; $bad++ } }
+          if (@($wo | Where-Object { "$_" -like "*'hard'*말랑하지 않습니다*" }).Count -lt 1 -or @($wo | Where-Object { "$_" -like '분할은 1 ~ 8*' }).Count -lt 1) { Write-Host '✖ wakppuBall 오류 줄이 없습니다'; $bad++ }
+          dist\bin\jdh.exe new project WakNoLib > $null; Copy-Item tests\fixtures\wak-nolib-main.jb WakNoLib\main.jb -Force
+          $wn = cmd /c "dist\bin\jdh.exe check WakNoLib 2>&1"; $wn
+          if (-not $LASTEXITCODE -or -not ($wn -match 'wakppuBall 이 있어야')) { Write-Host '✖ Use wakppuBall 없이 다섯째 칸이 검사 오류가 아닙니다'; $bad++ }
+          # wakppuBall 3단계 (진짜 소프트바디 · 고무막): 고무막에 떨어진 공이 막을 눌러 그 위에 멈춤 · 젤리공 · 젤리 상자 · 말랑하지 않은 몸에 setSoftBody = 그 줄 오류
+          dist\bin\jdh.exe new project Wak3Game > $null; Copy-Item tests\fixtures\wak3-main.jb Wak3Game\main.jb -Force; Copy-Item tests\fixtures\wak3-bad.jb Wak3Game\ -Force
+          $w3 = cmd /c "dist\bin\jdh.exe run Wak3Game < NUL 2>&1"; $w3
+          foreach ($e in @('wak3 ball on membrane 1', 'wak3 membrane sags 1', 'wak3 jelly rests 1', 'wak3 cube above 1', 'wak3 collided 1', 'wak3 values 10', 'wak3 squash 11', 'wak3 unsquash 0', 'wak3 bad 1', 'wak3 rigid again 1 0', 'wak3 soft again 1', 'wak3 ok')) { if ($w3 -notcontains $e) { Write-Host "✖ 없음 (wakppuBall 3단계): $e"; $bad++ } }
+          # wakppuBall 장력 · 파열 (setAdvMate · setVunerable · getVunerable): 파열이 켜진 고무막만 찢어져 공이 빠짐 · 연결부 수 6 · 26 말랑한 몸 · 틀린 값 = 그 줄 오류
+          dist\bin\jdh.exe new project Wak4Game > $null; Copy-Item tests\fixtures\wak4-main.jb Wak4Game\main.jb -Force; Copy-Item tests\fixtures\wak4-bad*.jb Wak4Game\ -Force
+          $w4 = cmd /c "dist\bin\jdh.exe run Wak4Game < NUL 2>&1"; $w4
+          foreach ($e in @('wak4 vul 7.5 0', 'wak4 soft vul 2.5', 'wak4 self torn 1 resist holds 1', 'wak4 paper torn 1', 'wak4 rubber holds 1', 'wak4 soft rest 11', 'wak4 shatter 1 whole 1 plain 0', 'wak4 debris gone 1', 'wak4 invariant 1 1 1', 'wak4 bad 111', 'wak4 ok')) { if ($w4 -notcontains $e) { Write-Host "✖ 없음 (wakppuBall 파열): $e"; $bad++ } }
+          # wakppuBall 변형 경향성 · 탄성 · 변형 마찰 (다섯째 칸 5 ~ 7번째): 예전 4칸은 돌아옴 · 점토는 움푹이가 남음 · 마찰 0 은 퍼짐 · 경향성 0 = 강체
+          dist\bin\jdh.exe new project Wak5Game > $null; Copy-Item tests\fixtures\wak5-main.jb Wak5Game\main.jb -Force; Copy-Item tests\fixtures\wak5-bad.jb Wak5Game\ -Force
+          $w5 = cmd /c "dist\bin\jdh.exe run Wak5Game < NUL 2>&1"; $w5
+          foreach ($e in @('wak5 old back 1 clay dent 1 goo flat 1', 'wak5 rock 1 sb 1 pieces 1', 'wak5 deform 1 rigid 1', 'wak5 deform off 1 sb 1', 'wak5 bad 1', 'wak5 ok')) { if ($w5 -notcontains $e) { Write-Host "✖ 없음 (wakppuBall 변형): $e"; $bad++ } }
+          # Fluwery (3D 액체 · PBF 입자): 물 1280 입자 · 나무 상자는 뜨고 쇠공은 가라앉음 · 붓기 · 멈춤 · 틀린 간격 / 없는 액체 = 그 줄 오류 · obJector 없이 = 검사 오류
+          dist\bin\jdh.exe new project FluGame > $null; Copy-Item tests\fixtures\flu-main.jb FluGame\main.jb -Force; Copy-Item tests\fixtures\flu-bad.jb, tests\fixtures\flu-bad2.jb FluGame\ -Force
+          $fo = cmd /c "dist\bin\jdh.exe run FluGame < NUL 2>&1"; $fo
+          foreach ($e in @('flu count 1280', 'flu float 1 sink 1', 'flu pour 1 stop 1 none 0', 'flu bad 11', 'flu ok')) { if ($fo -notcontains $e) { Write-Host "✖ 없음 (Fluwery): $e"; $bad++ } }
+          if (@($fo | Where-Object { "$_" -like '입자 간격은 0.03 ~ 1*' }).Count -lt 1 -or @($fo | Where-Object { "$_" -like "액체 'nope'*" }).Count -lt 1) { Write-Host '✖ Fluwery 오류 줄이 없습니다'; $bad++ }
+          dist\bin\jdh.exe new project FluNoLib > $null; Copy-Item tests\fixtures\flu-nolib-main.jb FluNoLib\main.jb -Force
+          $fn = cmd /c "dist\bin\jdh.exe check FluNoLib 2>&1"; $fn
+          if (-not $LASTEXITCODE -or -not ($fn -match 'Fluwery 는 지금은 obJector')) { Write-Host '✖ obJector 없이 Fluwery 가 검사 오류가 아닙니다'; $bad++ }
           # YunMint (obJector 의 3D 카메라) + oje.rotateObj [x, y, z]: +X 쪽 카메라에서 Y 축으로 90 도 돌린 큐브 → z+ 면 (초록)
           dist\bin\jdh.exe new project YunGame > $null; Copy-Item tests\fixtures\yun-main.jb YunGame\main.jb -Force
           dist\bin\jdh.exe build exe YunGame -o YunGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ YunMint EXE 를 만들지 못했습니다'; $bad++ }
@@ -658,6 +731,10 @@ jobs:
           $oc = cmd /c "dist\bin\jdh.exe check examples\octahedron 2>&1"; $oc; if ($LASTEXITCODE) { Write-Host '✖ examples/octahedron 검사 실패'; $bad++ }
           $ym = cmd /c "dist\bin\jdh.exe check examples\yunmint 2>&1"; $ym; if ($LASTEXITCODE) { Write-Host '✖ examples/yunmint 검사 실패'; $bad++ }
           $bxe = cmd /c "dist\bin\jdh.exe check examples\jook 2>&1"; $bxe; if ($LASTEXITCODE) { Write-Host '✖ examples/jook 검사 실패'; $bad++ }
+          $wke = cmd /c "dist\bin\jdh.exe check examples\wakppuBall 2>&1"; $wke; if ($LASTEXITCODE) { Write-Host '✖ examples/wakppuBall 검사 실패'; $bad++ }
+          $rde = cmd /c "dist\bin\jdh.exe check examples\rubberDrop 2>&1"; $rde; if ($LASTEXITCODE) { Write-Host '✖ examples/rubberDrop 검사 실패'; $bad++ }
+          $fle = cmd /c "dist\bin\jdh.exe check examples\fluwery 2>&1"; $fle; if ($LASTEXITCODE) { Write-Host '✖ examples/fluwery 검사 실패'; $bad++ }
+          $sse = cmd /c "dist\bin\jdh.exe check examples\slingshot 2>&1"; $sse; if ($LASTEXITCODE) { Write-Host '✖ examples/slingshot 검사 실패'; $bad++ }
           # 객체지향 (.jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends · dis.cloneObj) — 웹 시험과 같은 main.jb · 같은 줄
           dist\bin\jdh.exe new project OopGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\oop-main.jb OopGame\main.jb -Force; foreach ($n in @('oop-hero.jb', 'oop-enemy.jb', 'oop-slime.jb', 'oop-boss.jb')) { Copy-Item "tests\fixtures\$n" "OopGame\$n" -Force }
@@ -746,6 +823,19 @@ jobs:
           }
           if ($bad) { exit 1 }
           exit 0
+      - name: 서버 콘솔 시험 (표준 입력의 /kick · /banip · /banid · /unban · 그 밖의 줄 = zer.receive "console" — jb · node · python)
+        shell: pwsh
+        run: |
+          $env:JDH_HOME = ''; $env:PATH = "$PWD\dist\bin;$env:PATH"; $env:JDH_NOPAUSE = '1'
+          $bad = 0
+          dist\bin\jdh.exe new project ConsoleSrv
+          Copy-Item tests\fixtures\console-main.jb ConsoleSrv\main.jb -Force
+          foreach ($c in @(@('dist\bin\jdh.exe', 'run', 'ConsoleSrv'), @('node', 'tests\console_back.js'), @('python', 'tests\console_back.py'))) {
+            $o = node --experimental-websocket tests\console_test.js @c 2>&1
+            $o | ForEach-Object { Write-Host "  [$($c[0])] $_" }
+            if (-not ($o | Where-Object { "$_" -eq 'console test ok' })) { Write-Host "✖ 서버 콘솔 시험 실패: $($c -join ' ')"; $bad++ }
+          }
+          if ($bad) { exit 1 }
       - name: 하이퍼링크 시험 ([[주소|색]] — print 는 터미널 링크 (OSC 8 + 색) · 글자 오브젝트를 누르면 연다 (JDH_LINK_LOG = 열지 않고 찍음) — 웹 시험과 같은 main.jb)
         shell: pwsh
         run: |
@@ -871,7 +961,7 @@ jobs:
           Get-Content jbdev-shot.log -Encoding utf8
           $bad = 0
           foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=14 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
+          if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=16 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac items=[1-9][0-9]* first=' -Quiet -Encoding utf8)) { Write-Host '✖ jaw. 자동완성 목록이 뜨지 않았습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern 'doc jawbreaker.jbl lines=[1-9][0-9]+ ro=1' -Quiet -Encoding utf8)) { Write-Host '✖ 내장 설명서를 읽기 전용으로 열지 못했습니다'; $bad++ }
           if (-not (Test-Path RunGame\RunGame.html)) { Write-Host '✖ HTML 만들기 결과가 없습니다'; $bad++ } elseif (-not (Select-String -Path RunGame\RunGame.html -SimpleMatch 'run ok 2' -Quiet -Encoding utf8)) { Write-Host '✖ HTML 에 프로젝트가 들어가지 않았습니다'; $bad++ }

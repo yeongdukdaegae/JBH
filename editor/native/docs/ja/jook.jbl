@@ -31,6 +31,7 @@
 //   jook.enableColRot(true);         回転物理をオン (すべての体 · 最初 false = 回らない) · 値 jook.isColRotEnabled (bit)
 //                                    · オンなら箱がモデルの回転に従い、当たると回り、重心が支えの外なら倒れる
 //   jook.setMaterial("マテリアル", 摩擦, 密度, 反発係数);   colliders と同じ表 (同じ名前なら置き換え)
+//                                    · 5 番目の枠 [分割, ブレンド, 剛性, 減衰] = やわらかさ (Use wakppuBall があるファイルだけ · wakppuBall のマニュアル)
 //   jook.obj.id.setObjMaterialAs("マテリアル");
 //                                    摩擦 · 密度 · 反発係数 (= 弾性係数) を写す · 質量 = 密度 × 体積 · id が変数なら jook.setObjMaterialAs(id, "マテリアル");
 //   jook.setCenter("id", [x, y, z]); 重心 (体の中心から · モデルを回す前の座標 · 最初 [0, 0, 0] = 中心)

@@ -1,0 +1,22 @@
+// Python 하위 언어 (Use python · EXE) — lib/calc.py (+ helper.py 를 import) · 안쪽 py.exec / eval / set / get
+Use python "lib/calc.py" call calc;
+Use python call py;
+run {
+    print("py add=" + calc.add(2, 3) + " hyp=" + calc.hyp(3.0) + " hyp2=" + calc.hyp(5.0, 12.0) + " greet=" + calc.greet("세계", 1, "x"));
+    var compound call s = calc.stats([1, 2, 3]);
+    print("py stats=" + s + " n=" + s["n"]);
+    calc.nothing(7);
+    var int call a = calc.anything(7);
+    var string call b = calc.anything("문자");
+    var compound call c = calc.anything([1, "a", 2.5]);
+    var data call d = calc.blob([1, 2, 3]);
+    print("py any=" + a + " " + b + " c=" + c + " d=" + d);
+    py.exec("import sys\nz = [i*i for i in range(5)]");
+    var compound call z = py.eval("z");
+    py.set("k", 41);
+    var int call k = py.eval("k + 1");
+    var float call f = py.get("k");
+    print("py eval=" + z + " k=" + k + " f=" + f + " v3=" + py.eval("sys.version_info[0] == 3"));
+    calc.boom();
+    print("never");
+}

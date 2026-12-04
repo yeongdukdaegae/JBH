@@ -63,6 +63,7 @@ jawbreaker	print	builtin	(value)	print($0);	jawbreaker · print to the debug log
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · wait ms milliseconds
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · end everything that is running
 jawbreaker	terminateThis	builtin	()	terminateThis();$0	jawbreaker · end only this run{ } block
+jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · free memory now (drops caches)
 jawbreaker	sendto	builtin	(string path)	sendto("$0");	jawbreaker · move on to that .jb file — this run ends (no coming back)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · leave the innermost loop (or the if, outside loops)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · back to the innermost loop's condition check
@@ -116,6 +117,13 @@ Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · server: 
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · server: answer a received ask with an error (that client's line fails)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · server: answer an HTTP request with that status (text for strings · JSON otherwise)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · server: send an event to one client only
+Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · server: connection gets an id (/list · /kick · /banid · banned ids are dropped)
+Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · server: kick
+Zerver	banIp	builtin	("이름", "IP" 또는 연결번호)	banIp($0);	Zerver · server: IP ban (data/bans.json)
+Zerver	banId	builtin	("이름", "id" 또는 연결번호)	banId($0);	Zerver · server: id ban (data/bans.json)
+Zerver	unban	builtin	("이름", "IP 또는 id")	unban($0);	Zerver · server: lift a ban
+Zerver	idOf	func	("이름", 연결번호) → string	idOf($0)	Zerver · server: the id set by setId
+Zerver	bans	func	("이름") → compound	bans("$0")	Zerver · server: ban list [["ip" or "id", value], …]
 Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · call a web API with GET → string = body · int = status · compound = [status, body]
 Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · call a web API (method · address · body · headers) → string = body · int = status · compound = [status, body]
 Store	has	func	("모음", "키") → bit	has("$0", "")	Store · 1 if the key exists
@@ -346,6 +354,27 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · rotation physics on/off (all bodies · off by default)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · whether rotation physics is on (bit)
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · angular velocity (deg/s)
+wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · press that point (soft object)
+wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · real soft body (3D · the collision shape deforms too) · 0 = rigid again
+wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · a deep dent stays (dodgeball) · 0 = pops back out
+wakppuBall	setDeformable	func	("id", bit)	setDeformable("$0", true);	wakppuBall · deformable body (rigging · rigid collisions · dents stay) · 0 = original shape
+wakppuBall	addBone	func	("id", [x, y, z], r)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · add a bone (vertices within the radius follow it)
+wakppuBall	moveBone	func	("id", n, [dx, dy, dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · move that bone (follows by spring)
+wakppuBall	clearBones	func	("id")	clearBones("$0");	wakppuBall · remove all added bones
+wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · links break past the tension limit [limit, density, connections]
+wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · weak point: Force limit at that point
+wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · Force limit of a lattice point (float)
+wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · number of pieces a soft body broke into (read-only)
+wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · Force limit of the whole object (too small = tears under its own weight)
+wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · time until broken-off pieces vanish (0 = never)
+wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · whether broken-off pieces collide (default 1)
+wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · rubber membrane pinned on four edges (3D · bounces dropped balls)
+Fluwery	setLiquid	func	([x, y, z], [w, h, d], "id", color)	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · liquid filling a box (3D particles · same id = refill)
+Fluwery	pour	func	("id", [x, y, z], [vx, vy, vz], n)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · tap — pours particles per second
+Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · stop pouring
+Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · liquid properties for a material (viscosity · tension 0 ~ 1)
+Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · particle spacing for later liquids (default 0.12)
+Fluwery	count	func	("id") → int	count("$0")	Fluwery · number of particles
 @stmt	if	snippet		if [$0]{\n    \n}	condition
 @stmt	else	snippet		else{\n    $0\n}	otherwise
 @stmt	else if	snippet		else if [$0]{\n    \n}	another condition
@@ -356,6 +385,7 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · angular ve
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Locmitt	lib			
+@lib	python	lib			
 @lib	DisPlayer	lib			
 @lib	obJector	lib			
 @lib	colliders	lib			
@@ -365,3 +395,9 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · angular ve
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
 @lib	jook	lib			
+@lib	wakppuBall	lib			
+@lib	Fluwery	lib			
+python	exec	func	("code")	exec("$0");	python · run Python code (read variables with py.get)
+python	eval	func	("expr")	eval("$0")	python · value of a Python expression
+python	set	func	("name", v)	set("$0", 0);	python · set a Python variable
+python	get	func	("name")	get("$0")	python · value of a Python variable

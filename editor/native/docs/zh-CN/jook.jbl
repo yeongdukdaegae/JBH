@@ -31,6 +31,7 @@
 //   jook.enableColRot(true);         开启旋转物理 (所有物体 · 默认 false = 不旋转) · 值 jook.isColRotEnabled (bit)
 //                                    · 开启后盒子跟随模型的旋转, 被撞会转动, 重心离开支撑面会倒下
 //   jook.setMaterial("材质", 摩擦, 密度, 恢复系数);   与 colliders 同一张表 (同名则替换)
+//                                    · 第五项 [分割, 混合, 刚度, 阻尼] = 柔软 (仅限有 Use wakppuBall 的文件 · 见 wakppuBall 手册)
 //   jook.obj.id.setObjMaterialAs("材质");
 //                                    复制摩擦 · 密度 · 恢复系数 (= 弹性系数) · 质量 = 密度 × 体积 · id 是变量时用 jook.setObjMaterialAs(id, "材质");
 //   jook.setCenter("id", [x, y, z]); 重心 (相对物体中心 · 模型旋转前的坐标 · 默认 [0, 0, 0] = 中心)

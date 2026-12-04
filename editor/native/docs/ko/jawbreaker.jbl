@@ -43,6 +43,7 @@
 //   keyRlse("키")         keyPush · keyClick 으로 누른 키를 뗌 (실제 키는 손을 떼야 0)
 //   terminate()           진행 중인 작업 전체 종료 (동시 실행 중인 run 도 모두)
 //   terminateThis()       이 run{ } 하나만 끝냄 (함수 안에서 불러도 · 다른 run · 화면은 계속)
+//   collectGarbage()      지금 정리: 지워진 오브젝트 · 화면 밖 오브젝트의 그리기 캐시 · 말랑한 몸 그리기 사본을 놓고 남는 메모리를 OS 에 돌려줌 (다음 그림 직전 · 다시 필요하면 그때 만듦)
 //   sendto("경로")        프로젝트 안의 .jb 파일로 넘어감 — 지금 run 은 여기서 끝 (돌아오지 않음)
 //                         · 다음 줄은 실행되지 않음 · 같은 파일의 다른 run{ } 은 그대로 · 화면 · 오브젝트 · 소리는 유지
 //                         · 서로 계속 넘어가도 됨 (메뉴 → 게임 → 메뉴 …, 횟수 제한 없음)
@@ -201,6 +202,20 @@
 //   C 쪽: #include "jdh.h"  JB_EXPORT int add(int a, int b) { return a + b; }   → var int call n = m.add(1, 2);
 //   형식: int · bool (bit) · double (float) · const char * (string) · void — jdh 가 실행 · 내보낼 때 같이 컴파일
 //   Use cs "lib/X.cs" call k;   C# 의 [JbExport] public static 메서드 (int · bool · double · string) — EXE 만 · .NET SDK 필요
+//
+// ── Python 하위 언어 (EXE · HTML · APK · 조기 지원) ──
+//   Use python "lib/calc.py" call calc;   파일의 맨 위 단계 def 를 명령어로 (이름이 _ 로 시작하면 숨김)
+//       def add(a: int, b: int) -> int: return a + b      → var int call n = calc.add(1, 2);
+//       형식 힌트: int · float · str (string) · bool (bit) = 검사 · 그 밖 / 없음 = 아무 값 · -> None = 값 없음 (문장으로만)
+//       list · tuple · dict ↔ compound (dict → [["이름", 값], …]) · bytes ↔ data · None → 받는 형식의 기본값
+//       기본값이 있는 매개변수는 빼도 됨 · *args = 뒤로 몇 개든 · 프로젝트의 다른 .py 는 import 로
+//   Use python call py;   py.exec("코드");   py.eval("식") → 값   py.set("이름", 값);   py.get("이름") → 값
+//   · 파이썬 오류 = 그 JB 줄의 오류 (ValueError: … (lib/calc.py:12)) · print 는 로그로 · 실행기 안의 CPython (같은 프로세스)
+//   · jdh run 은 JDH 의 파이썬 (sdk\python) · build exe 는 파이썬을 EXE 에 넣고 처음 실행 때 <이름>_data\python 에 풂 (약 +11 MB)
+//   · 게임에 들어가는 .py = 모듈만 (Use 한 파일 + 그 파일들이 import 하는 프로젝트 .py · 꾸러미 __init__.py) — 서버 쪽 .py (server.py 등) · 쓰지 않는 .py 는 넣지 않음 · importlib · __import__ 처럼 실행 때 정해지는 이름은 못 찾음
+//   · HTML · APK = Pyodide (브라우저용 CPython 3.13) 를 게임 HTML 에 그대로 넣음 (+약 7 MB · 인터넷 없이 · 처음 몇 초 「Python …」) · Lite 에서는 안 됨 (검사 오류)
+//   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(경로) (프로젝트 파일 · 없으면 FileNotFoundError) · jb.log(…) (로그) · jb.call("별칭.함수", 인자…) (Use 한 .jbl 의 func 를 부름 · 그 함수의 오류 = 파이썬 RuntimeError)
+//   · pip 꾸러미 = lib/site/ 폴더 (sys.path · pip install --target lib/site 꾸러미) — 통째로 게임에 들어감 · 순수 파이썬 꾸러미만 어디서나 · C 확장 (numpy 등) 은 EXE (Windows 용 휠) 에서만
 //
 // ── JSON 저장 ──────────────────────────
 //   jaw.setJson("id", 값);           값을 id 로 담아 둠 (그때의 복사본) — 숫자 · 문자열 · 행렬 · 리스트 · compound

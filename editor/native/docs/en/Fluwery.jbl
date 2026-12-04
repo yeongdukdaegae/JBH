@@ -1,0 +1,39 @@
+// Fluwery — liquids for obJector (read-only manual · 0.9.3c)
+// Particles (PBF = position-based fluids) push each other and slosh; the surface is drawn as a smooth 3D model.
+// 3D only for now — the same file needs Use obJector. Walls · floors · objects are jook bodies and push against the liquid.
+//
+// ── Use ────────────────────────────────
+//   Use obJector call oje;
+//   Use jook call jook;
+//   Use Fluwery call fl;
+//
+// ── Liquid ─────────────────────────────
+//   fl.setLiquid([x, y, z], [width, height, depth], "id", color);
+//                                    a box filled with particles · [x, y, z] = box centre · same id again = refill from the start
+//                                    · particles = box volume ÷ spacing³ (up to 16000 per liquid · more is an error on that line)
+//   fl.pour("id", [x, y, z], [vx, vy, vz], perSecond);
+//                                    a tap — adds that many particles per second at that spot with that velocity (the liquid id must exist)
+//   fl.stopPour("id");               stop pouring
+//   fl.setSpacing(spacing);          particle spacing for later setLiquid calls (0.03 ~ 1 · default 0.12) — smaller = finer but heavier
+//   fl.count("id")                   value · number of particles (int · 0 if none)
+//   oje.removeObj("id");             remove the liquid
+//
+// ── Materials ──────────────────────────
+//   fl.setFluidMate("mat", viscosity, tension);
+//                                    adds liquid properties to a material made with jook.setMaterial (both 0 ~ 1)
+//                                    · viscosity 0 = water · 1 = sticky like honey · high surface tension pulls it into drops (mercury)
+//   jook.setObjMaterialAs("id", "mat"); puts it on the liquid — density = that material's density (water 1)
+//                                    · jook bodies lighter than the liquid float, heavier ones sink (buoyancy = submerged volume × liquid density)
+//
+// ── Notes ──────────────────────────────
+//   · Gravity follows jook.setGravity. Steps are 1/60 s (results stay close even on a slow screen).
+//   · Anchor walls with jook.setBox + jook.setAnchor(id, true) — otherwise the water pushes them away.
+//   · The liquid is an object (obj.id.Xpos …) but single particles are not objects.
+//
+// ── Example ────────────────────────────
+//   jook.setMaterial("water", 0.1, 1, 0);
+//   fl.setFluidMate("water", 0.1, 0.3);
+//   fl.setLiquid([0, 0.3, 0], [2, 0.5, 2], "pool", "#3a8cff");
+//   jook.setObjMaterialAs("pool", "water");
+//   fl.pour("pool", [0, 2, 0], [0, -1, 0], 150);
+//   Example project: examples/fluwery

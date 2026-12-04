@@ -1,0 +1,81 @@
+// wakppuBall — softness (read-only reference · 0.9.3c)
+// A sub-library of DisPlayer · obJector. The same file must have Use DisPlayer (2D · colliders bodies) or Use obJector (3D · jook bodies).
+// Softness goes into materials — setMaterial takes a fifth slot only in files that Use this library (otherwise a check error).
+//
+// ── Use ────────────────────────────────
+//   Use DisPlayer call dis;   (or Use obJector call oje;)
+//   Use colliders call col;   (3D: Use jook call jook;)
+//   Use wakppuBall call wak;
+//
+// ── Material fifth slot ────────────────
+//   col.setMaterial("jelly", friction, density, restitution, [parts, blend, stiffness, damping]);   (3D: jook.setMaterial)
+//   col.obj.id.setObjMaterialAs("jelly");     makes that object soft (3D: jook.obj.id.setObjMaterialAs · a face id means its model)
+//     parts      integer 1 ~ 8 — like a Blender lattice, splits the object into parts × parts (3D: × parts) cells · 1 = not soft
+//     blend      0 ~ 1 — 0 = each point follows only the nearest part (blocky chunks) · 1 = neighbouring parts are blended smoothly
+//     stiffness  0 ~ 1 — strength of the springs between parts and back to the original shape (0 = slow, big wobble · 1 = fast, small)
+//     damping    0 ~ 1 — how fast the wobble dies (1 = returns without wobbling)
+//   · On impact it squashes along the contact by the approach speed, spreads sideways (as if keeping its volume) and springs back with a wobble · deeper around the contact point
+//   · Drawing only — the collision shape stays a rigid box · ball · slow resting contacts do not squash (stage 3 setSoftBody deforms the collision shape too)
+//   · 2D: rectangles · circles · polygons (with textures · the texture is stretched over the object's box) · text is never soft · 3D: every model (low-poly ones like boxes are subdivided for drawing)
+//
+// ── Commands ───────────────────────────
+//   wak.poke("id", [x, y], force);           presses that point (toward the object's centre · force = units/s · 3D: [x, y, z]) · error if the object is not soft
+//
+// ── Stage 3: real soft bodies · rubber membranes (3D · obJector + jook) ──
+//   wak.setSoftBody("id", bit);             turns a soft jook body (setBox · setBall + a fifth-slot material) into a real soft body · 0 = rigid again
+//     · a soft body is a rigid body that deforms — tune it by extending the fifth slot: [split, blending, stiffness, damping, deform tendency, elasticity, deform friction] (the last three are optional · without them nothing changes · with them stiffness is replaced by 1 − tendency)
+//       deform tendency 0 ~ 1 — how easily it deforms (0 = just a rigid body · never squashes · setSoftBody keeps it rigid · 1 = very squishy)
+//       elasticity      0 ~ 1 — how well it remembers its shape (1 = always springs back (default) · 0 = stays squashed · in between = sets slowly while pressed)
+//       deform friction 0 ~ 1 — deformation up to this much springs back even at elasticity 0 (elasticity 0 + friction = clay · elasticity 0 + friction 0 = slumps flat under its own weight)
+//     · bodies with elasticity < 1 behave like real material: the more they deform, the harder they get (work hardening) · volume is kept — pressed material is pushed sideways and up, so a rim rises around the spot where something heavy landed (donut shape) · compression limit defaults to 0.5
+//     · one particle per lattice node — they keep returning to the original shape (stiffness = same frequency as stage 2) and each particle collides with the ground · other bodies · membranes · other soft bodies → the collision shape really deforms
+//     · position · rotation · velocity (obj.id.Xpos · Xvel · jook.obj.id.angle.X …) follow the particles · setModelPos · setVelocity · push work · so do isCollided · collidedObj
+//     · more divisions = more particles = slower (3 = 64 · 4 = 125 recommended)
+//   wak.setSquashable("id", bit);          1 = a deep dent stays (like an old dodgeball) · 0 = it pops back out (default 0)
+//   values wak.obj.id.softBody · wak.obj.id.squashable (bit · read and write — wak.obj.id.squashable = true; equals setSquashable · in an attached file wak.obj.squashable)
+//
+// ── Deformable bodies (rigging · 2D · 3D) ──
+//   wak.setDeformable("id", bit);          turns an object wearing a soft material into a deformable body — collisions · motion stay those of the rigid body (jook · colliders) while the polygons (vertices) follow a rig
+//     · rig = an automatic lattice skeleton (as many nodes as the material's split) + bones added with wak.addBone
+//     · on a hit the rig dents in the push direction and the same volume is pushed aside and up around it (clay)
+//     · deform tendency = how deep · elasticity 1 = wobbles back · 0 = stays dented · deform friction = weaker touches below it spring back
+//     · not used together with setSoftBody (turning one on turns the other off) · 0 = back to the original shape
+//   wak.addBone("id", [x, y, z], radius);   one bone at that place from the centre (before rotation) (32 per object · numbered 1, 2, … in order) — vertices within the radius follow it (more when closer)
+//   wak.moveBone("id", number, [dx, dy, dz]); moves that bone this far from its original place (units · follows by spring · animation · faces …)
+//   wak.clearBones("id");                  removes all added bones (the lattice stays)
+//   value wak.obj.id.deformable (bit · read · write)   · 2D uses [x, y]
+//   wak.setMembrane([x, y, z], [w, d], "id", stiffness, color);   rubber membrane pinned on all four edges (lying sheet · centre [x, y, z] · size w × d · stiffness 0 ~ 1 = very stretchy ~ taut)
+//     · rigid balls · boxes · soft bodies dropped on it sink in and get bounced back · calling it again with the same id flattens it · remove with oje.removeObj · face id_1 = top · id_2 = bottom
+//   wak.poke("id", [x, y, z], force);       also pokes soft bodies · membranes (a membrane is pushed down around that point)
+//   · with stage 3, jook steps every 1/480 s (only while a membrane or soft body exists) · 2D (colliders) is still stage 2 (drawing only)
+//
+// ── Tension · rupture (wak.setAdvMate · 3D membranes · soft bodies) ──
+//   wak.setAdvMate("material", rupture, [tension limit, density, connections]);   on a material (made first with jook.setMaterial) → applied when jook.setObjMaterialAs("membrane or body", "material") puts it on
+//     · rupture (bit) = 1: a link breaks the moment it stretches past the tension limit (times its rest length · above 1 · e.g. 1.1) → a membrane tears there (holes · flaps) · 0 = never breaks
+//     · density = lattice points per unit length (0 = default · membranes 2 ~ 64 cells · soft bodies use it instead of the split, 2 ~ 8) — denser tears look smoother but run slower
+//     · connections = links from one point to its neighbours (0 = default) — membranes 4 (across · along) · 6 (+ one diagonal) · 8 (+ both diagonals · default) · soft bodies 6 (axes) · 18 (+ face diagonals · default) · 26 (+ body diagonals)
+//     · call setAdvMate before putting the material on (calling setObjMaterialAs again applies changes · a membrane becomes flat again)
+//     · optional fourth slot, compression limit (0 ~ below 1): [tension limit, density, connections, compression limit] — soft-body links never get shorter than this fraction of their rest length (it has density, so it cannot be crushed flat · points at the limit brace the whole piece, so even heavy things are pushed back) · omitted = from the material density (0.8 × density ÷ (density + 1) · density 1 = 0.4)
+//     · soft bodies (setSoftBody) with rupture 1 also split into pieces where links break — each piece keeps its own shape and moves on its own · drawing splits the same way (the inner fracture faces of open cracks are drawn — only visible ones · pieces of one body collide with each other and pile up · position · velocity = the biggest piece)
+//   Force = a push from a point along [x, y, z] (unlike velocity it grows with mass) — a link takes Force as it stretches · more when something heavy presses or a rigid body shoves harder
+//   wak.setVunerable([x, y, z], Force, "id");   weak point — the Force limit of the links at that lattice point (an unusually small limit · past it they break there · 0 = not weak · coordinates = the bottom-left point at creation is [0, 0, 0] · membranes use [x, 0, z])
+//   wak.setSelfResist("id", Force);          the Force limit of the whole object (thickness · toughness · 0 = none) — too small and it cannot hold its own weight (its own Force) and tears by itself
+//     · weak points and setSelfResist also need rupture 1 · putting the material on again (setObjMaterialAs) clears them, so call them afterwards
+//   wak.setDebrisLife("id", ms);           how long a broken-off piece lasts before it disappears (from when it broke off · 0 = never · default 0) · the biggest piece stays
+//   wak.setDebrisCollide("id", bit);        whether broken-off pieces collide (default 1 · 0 = they pass through the floor and other bodies and vanish 30 below the biggest piece)
+//     · the value wak.obj.id.pieces does not count vanished pieces · both settings survive putting the material on again
+//   value wak.getVunerable([x, y, z], "id")    (float · 0 where there is no weak point)
+//   value wak.obj.id.pieces    (int · read-only · number of pieces — 0 if not soft · 1 if whole)
+//
+// ── Example ────────────────────────────
+//   run{
+//       dis.setDisplay();
+//       dis.setupObject();
+//       col.setGravity(1);
+//       col.setMaterial("jelly", 0.5, 1, 0.3, [4, 1, 0.3, 0.15]);
+//       dis.setObject([0, -320], "ground", [2000, 40], "#888888");
+//       col.setCollider([0, -320], [2000, 40], "ground", 0, false);
+//       dis.setObject([0, 100], "j", [160, 160], "#ff5d8f");
+//       col.setCollider([0, 100], [160, 160], "j", 0.3, true);
+//       col.obj.j.setObjMaterialAs("jelly");
+//   }

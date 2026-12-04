@@ -43,9 +43,19 @@
 //     read by jb · node · python servers (node · python: serve() in sdk/bridge · pfx only in jb · node)
 //   zer.start("srv");   open the server as serverSettings.json says (EXE only) · zer.host · hostTls also follow its protection settings (not port · pfx)
 //   expressions (to draw your own monitor with dis): zer.clients("srv") connections · zer.ping("srv") average ping ms · zer.ping("srv", connection) that one (-1 = not known yet · measured every 2 s)
-//     zer.conns("srv") → [[connection, "from", ping], …] · zer.stats("srv") → [["name", value], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
+//     zer.conns("srv") → [[connection, "from", ping, "id"], …] · zer.stats("srv") → [["name", value], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
 //       · s["received"] · s["sent"] · s["http"] · s["blocked"] (stopped by maxClients) · s["queued"] · s["uptime"] (s) · s["port"] · s["tls"]
 //     · monitor: in a file started with jaw.setup("monitor.jb"); read them every jaw.wait(500) and draw with dis (runs while zer.receive waits)
+//
+// ── Server console · kick · ban (EXE · the server.bat window · node · python helpers too) ──
+//   type commands into the server window: /help · /list (connection number · address · id · ping) · /kick number|id · /banip IP|number · /banid id|number · /unban IP|id · /bans
+//   any other line arrives in zer.receive as ["console", 0, "line", 0, 0] (receiveFor key "console") — your own commands like /give go here
+//   zer.setId("srv", connection, "id");   names that connection (e.g. the name sent at login) — used by /list · /kick · /banid · a banned id is dropped at once
+//   zer.kick("srv", connection);   kick · zer.banIp("srv", "IP" or connection); · zer.banId("srv", "id" or connection); · zer.unban("srv", "IP or id");
+//   expressions: zer.idOf("srv", connection) → its id ("" = none) · zer.bans("srv") → [["ip", "1.2.3.4"], ["id", "bob"], …] · the 4th item of zer.conns = id
+//   · the ban list stays in data/bans.json ({"ip": [...], "id": [...]}) across restarts · a banned IP is refused at connect (WebSocket · HTTP 403)
+//   · not in the JawBreaker Dev. ▶ log pane — use server.bat or the separate console window (settings: run console in a separate window)
+//   · node: b.console(line => …) · b.setId(peer, "id") · b.kick · b.banIp · b.banId · b.unban · b.bans()  · python: b.console · b.set_id · b.kick · b.ban_ip · b.ban_id · b.unban · b.bans()
 //
 // ── Calling web APIs (web · HTML · APK · EXE) ──
 //   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   the body (waits up to 30 s)

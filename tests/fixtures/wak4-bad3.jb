@@ -1,0 +1,6 @@
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+run{
+    wak.setVunerable([9, 0, 0], 1, "sa");
+}

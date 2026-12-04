@@ -1,0 +1,5 @@
+Use DisPlayer call dis;
+Use wakppuBall call wak;
+run{
+    wak.poke("hard", [0, 0], 100);
+}

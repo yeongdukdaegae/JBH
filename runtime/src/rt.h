@@ -76,6 +76,8 @@ int peer_stmt(Node *c, Env *env, int *st);
 void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
+Value wak_query(Node *e, Env *env);   /* wak.getVunerable([x, y, z], "id") */
+Value flu_query(Node *e, Env *env);   /* fl.count("id") (Fluwery) */
 Value peer_query(Node *e, Env *env);
 void peer_close_all(void);
 int lm_stmt(Node *c, Env *env, int *st);   /* Use Locmitt call lm; (locmitt.c) */
@@ -139,7 +141,10 @@ int gfx_seq_gate(Env *env);               /* 귀속 오브젝트가 꺼져 있�
 int key_on(const char *n);
 void gfx_init(void);
 void gfx_tick_loop(double dt);            /* 메인 스레드: 밀린 시간만큼 내부 틱 */
-void gfx_reap(void);                     /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) */
+void gfx_reap(void);
+extern volatile int RT_GC_REQ;              /* jaw.collectGarbage(); — 다음 그리기 직전 (그리는 스레드 · GIL 안) 에 gfx_gc */
+void gfx_gc(void);                       /* 죽은 오브젝트 · 화면 밖 오브젝트의 그리기 캐시 · 말랑한 몸 그리기 사본을 놓고 남는 힙을 OS 에 돌려줌 */
+void rd_gc_caches(void);                     /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) */
 int gfx_alive_ticker(void);
 void gfx_end(void);
 
@@ -160,6 +165,8 @@ struct Obj *gfx_obj(const char *id);
 Model3 *m3_cube(void);
 Model3 *m3_sphere(int seg);
 Model3 *m3_plane(void);
+int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org, double cs, double (*out)[3], int maxTri);   /* Fluwery 액체 표면 (marching tetrahedra) */
+Model3 *m3_grid(int nx, int nz, double dx, double dz);
 Model3 *m3_panel(const double (*pts)[2], int n);
 Model3 *m3_load_obj(const char *path, char *err, int en);
 typedef struct Img Img;
@@ -202,7 +209,16 @@ typedef struct Obj {
     M3 *m3;                    /* obJector: 3D 모델 (M3D) · 면 (F3D) */
     int rAny;                  /* dis.setObjRenderable: 어디서나 그림 · 그리기 준비를 늘 해 둠 (화면 2배 범위 밖에서도 얼리지 않음) */
     int frz;                   /* render.c: 화면 2배 범위 밖에 있은 프레임 수 (얼림 — 그리기 캐시를 놓음) */
+    struct Soft *soft;         /* wakppuBall: 말랑함 (머티리얼 다섯째 칸) — 3D 는 모델 오브젝트에만 */
 } Obj;
+/* wakppuBall (0.9.3c): 오브젝트를 격자 파츠로 나눔 — 마디 (n+1)^dim 개 · 마디마다 원래 자리에서 벗어난 양 u · 속도 v (정규화 단위: 오브젝트 크기 = 1)
+ *   lo · ext = 3D 모델 꼭짓점의 상자 (모델 단위) · 2D 는 -0.5 · 1 */
+#define SOFT_BONES 32
+typedef struct Soft { int n, dim, nn, idle, na[3]; double blend, k, damp; float *u, *v; Model3 *model; double lo[3], ext[3]; struct SB *sb; int squash; int conn, rup; double lim, *vul, selfRes, cmin; int *comp, ncomp; int rigid, want; double el, yf; int ball; int deform, shaped, nb; float *r; double bq[SOFT_BONES][3], brad[SOFT_BONES][3]; float bu[SOFT_BONES][3], bvb[SOFT_BONES][3], brr[SOFT_BONES][3]; double dlife; int dnocol; unsigned char *cgone; int inv, mrig; } Soft;   /* inv = setSelfResist 0 (불변 강체 · 찢어지지도 찌그러지지도 않음) · mrig = 머티리얼이 정한 강체 (경향성 0) */   /* dlife = 떨어져 나온 조각이 사라지기까지 초 (wak.setDebrisLife · 0 = 남음) · dnocol = 조각에 콜라이더 없음 (wak.setDebrisCollide 0) · cgone = 조각마다 사라졌는지 (SB 가 가짐 · 그리기에서 뺌) */   /* deform = 가변체 (wak.setDeformable · 리깅: 격자 마디 = 자동 뼈대 · 충돌은 jook 강체 그대로 · 눌린 모양이 남음 r = 소성으로 옮겨 간 쉬는 자리 · shaped = r 또는 뼈가 0 이 아님 (쉬고 있어도 그림) · 뼈 bq = 상자 안 자리 (0 ~ 1) · brad = 축마다 반지름 (상자 단위) · bu = 지금 벗어난 양 · brr = 쉬는 자리 (moveBone · 소성)) */   /* rigid = 변형 경향성 0 (그냥 jook 강체) · want = setSoftBody 를 켬 · el = 탄성 (1 = 원래 모양으로 돌아옴 · 0 = 찌그러진 채 남음) · yf = 변형 마찰 (이만큼까지는 돌아옴 · 점토) */   /* comp = 조각 번호 (마디마다 · 갈라졌을 때만 · SB 가 가짐) · cmin = 압축 한계 */   /* sb = 3단계 소프트바디 (wak.setSoftBody · 입자 · 충돌 모양도 바뀜) · squash = 찌그러지면 그대로 남음 (wak.setSquashable · 피구공) */
+static inline int softN(const Soft *s, int a) { return a < s->dim ? s->na[a] + 1 : 1; }   /* 축마다 마디 수 (na = 칸 수 · 얇은 판은 두께 쪽이 성김) */
+void soft_at(const Soft *s, const double *q, double *d);
+int soft_comp(const Soft *s, const double *q);
+void soft_at_c(const Soft *s, const double *q, int want, double *d);   /* 그 조각 (want) 의 마디만 섞음 · 그 칸에 없으면 가장 가까운 그 조각의 마디 */   /* 그 자리가 속한 조각 (갈라지지 않았으면 0) */   /* q = 상자 안 자리 (0 ~ 1) → d = 벗어난 양 (정규화 단위) */
 /* 그리기 목록 */
 typedef struct { Obj **v; int n; int hasCam; double camX, camY, camZ; } DrawList;
 void gfx_draw_list(DrawList *dl);

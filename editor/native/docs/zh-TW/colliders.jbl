@@ -40,6 +40,7 @@
 // ── 質量 · 材質 · 重心 (旋轉物理 · 0.9.2) ──
 //   col.setMaterial("材質", 摩擦, 密度, 恢復係數);
 //                                    建立材質 (同名則取代) · 摩擦 ≥ 0 · 密度 > 0 · 恢復係數 0 ~ 1
+//                                    · 第五項 [分割, 混合, 剛度, 阻尼] = 柔軟 (僅限有 Use wakppuBall 的檔案 · 見 wakppuBall 手冊)
 //   col.obj.id.setObjMaterialAs("材質");
 //                                    套用到該碰撞體 — 複製摩擦 · 密度 · 恢復係數 (= setCollider 的彈性係數)
 //                                    · id 是變數或標籤時用 col.setObjMaterialAs(id, "材質"); · 再次呼叫 setCollider 會改變彈性係數, 所以在它之後套用

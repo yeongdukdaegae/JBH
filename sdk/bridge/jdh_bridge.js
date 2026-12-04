@@ -15,11 +15,42 @@
 //     게임 → 여기  {"t":"call","id":1,"fn":"score","args":[3,4]}   → 답  {"t":"ret","id":1,"v":12}  (실패 {"t":"err","id":1,"msg":"…"})
 //     양쪽         {"t":"ev","name":"hit","v":[10,20]}
 //   값: 숫자 · 문자열 · 배열 (리스트 · compound) · true/false → 1/0 · null → 0 · { } (객체) 는 쓰지 않음
+//
+//   서버 콘솔 (serve · server.bat 창에 명령을 쳐 넣음): /help · /list · /kick 번호|id · /banip IP|번호 · /banid id|번호 · /unban IP|id · /bans
+//     그 밖의 줄 = b.console(line => …) · 코드에서 b.setId(peer, 'id') · b.kick(peer|번호|id) · b.banIp(…) · b.banId(…) · b.unban(…) · b.bans()
+//     밴 목록 = data/bans.json ({"ip": [...], "id": [...]} · 다시 켜도 그대로) · peer.num = 연결번호 · peer.ip · peer.id
 'use strict';
 const http = require('http'), https = require('https'), crypto = require('crypto'), fs = require('fs'), path = require('path');
 
 class Bridge {
-  constructor() { this.fns = new Map(); this.evs = new Map(); this.peers = new Set(); this.routes = new Map(); }
+  constructor() { this.fns = new Map(); this.evs = new Map(); this.peers = new Set(); this.routes = new Map(); this.consoleFn = null; this.banIps = new Set(); this.banIds = new Set(); this.seq = 0; }
+  // ---- 서버 콘솔 · 강퇴 · 밴 ----
+  console(fn) { this.consoleFn = fn; return this; }
+  _find(x) { if (x && typeof x === 'object') return x; const s = String(x); for (const p of this.peers) if (String(p.num) === s || (p.id && p.id === s)) return p; return null; }
+  _drop(p, why) { console.log(`⛔ 연결 ${p.num} (${p.ip}${p.id ? ' · ' + p.id : ''}) — ${why}`); p.close(); if (p.destroy) p.destroy(); }
+  _bansLoad() { try { const j = JSON.parse(fs.readFileSync(this.banFile, 'utf8')); for (const x of j.ip || []) this.banIps.add(String(x)); for (const x of j.id || []) this.banIds.add(String(x)); } catch (e) { if (e.code !== 'ENOENT') console.log('⚠ data/bans.json 을 읽지 못했습니다 — 밴 목록 없이 시작합니다'); } }
+  _bansSave() { try { fs.mkdirSync(path.dirname(this.banFile), { recursive: true }); fs.writeFileSync(this.banFile + '.tmp', JSON.stringify({ ip: [...this.banIps], id: [...this.banIds] }) + '\n'); fs.renameSync(this.banFile + '.tmp', this.banFile); } catch (e) { console.log('⚠ data/bans.json 에 저장하지 못했습니다 (밴은 이번 실행 동안만)'); } }
+  _sweep() { for (const p of [...this.peers]) { if (this.banIps.has(p.ip)) this._drop(p, 'IP 밴'); else if (p.id && this.banIds.has(p.id)) this._drop(p, 'id 밴'); } }
+  setId(peer, id) { const p = this._find(peer); if (!p) return this; p.id = String(id || ''); if (p.id && this.banIds.has(p.id)) this._drop(p, 'id 밴'); return this; }
+  kick(x) { const p = this._find(x); if (!p) return false; this._drop(p, '강퇴'); return true; }
+  banIp(x) { const p = this._find(x); const ip = p ? p.ip : String(x); if (!/[.:]/.test(ip)) throw new Error(`'${x}' 은(는) IP 도 연결번호도 아닙니다`); this.banIps.add(ip); this._bansSave(); console.log('⛔ IP 밴: ' + ip); this._sweep(); return this; }
+  banId(x) { const p = this._find(x); const id = p && p.id ? p.id : String(x); if (!id) throw new Error('id 가 비었습니다'); this.banIds.add(id); this._bansSave(); console.log('⛔ id 밴: ' + id); this._sweep(); return this; }
+  unban(x) { const s = String(x), had = this.banIps.delete(s) | this.banIds.delete(s); if (had) { this._bansSave(); console.log('✔ 밴 풀림: ' + s); } return !!had; }
+  bans() { return [...[...this.banIps].map(v => ['ip', v]), ...[...this.banIds].map(v => ['id', v])]; }
+  _consoleLine(line) {
+    const m = /^\/(help|list|kick|banip|banid|unban|bans)(?:\s+(.*?))?\s*$/.exec(line);
+    if (!m) { if (line.trim() && this.consoleFn) { try { this.consoleFn(line); } catch (e) { console.error(e); } } return; }
+    const [, c, a = ''] = m;
+    try {
+      if (c === 'help') console.log('  /list = 접속 목록 · /kick 번호|id = 강퇴 · /banip IP|번호 = IP 밴 · /banid id|번호 = id 밴 · /unban IP|id = 밴 풀기 · /bans = 밴 목록\n  그 밖의 줄은 b.console(line => …) 로 받음');
+      else if (c === 'list') { console.log(`  접속 ${this.peers.size}`); for (const p of this.peers) console.log(`    ${p.num}  ${p.ip}  ${p.id || '-'}`); }
+      else if (c === 'bans') { console.log(`  IP 밴 ${this.banIps.size} · id 밴 ${this.banIds.size}`); for (const v of this.banIps) console.log('    ip  ' + v); for (const v of this.banIds) console.log('    id  ' + v); }
+      else if (!a) console.log(`✖ /${c} 다음에 대상을 씁니다 (/help)`);
+      else if (c === 'kick') { if (!this.kick(a)) console.log(`✖ 연결 '${a}' 이(가) 없습니다 (/list 로 번호 · id 확인)`); }
+      else if (c === 'banip') this.banIp(a); else if (c === 'banid') this.banId(a);
+      else if (!this.unban(a)) console.log(`✖ '${a}' 은(는) 밴 목록에 없습니다 (/bans)`);
+    } catch (e) { console.log('✖ ' + e.message); }
+  }
   // HTTP: b.http('/api/score', req => 값) — req = { method, path, query, body, headers } · 글자는 text · 그 밖은 JSON · '*' = 나머지 모두 (serve 에서만)
   http(path, fn) { this.routes.set(path, fn); return this; }
   expose(name, fn) { this.fns.set(name, fn); return this; }
@@ -71,9 +102,12 @@ function serve(opt = {}) {
   const b = new Bridge(), port = C.port || 7000, host = C.host || (S ? '0.0.0.0' : '127.0.0.1');
   const maxPacket = Math.min(C.maxPacket || 16777216, 16777216), perSec = C.perSec || 0, maxClients = C.maxClients || 0;
   b.port = port; b.settings = { port, host, maxPacket, perSec, maxClients, tls: !!C.pfx };
+  b.banFile = path.join(process.cwd(), 'data', 'bans.json'); b._bansLoad();
+  const ipOf = sock => String(sock.remoteAddress || '').replace(/^::ffff:/, '');
   const rate = new Map(); let rateSec = 0;   // IP 마다 이번 초의 새 접속 수
   const handler = (q, r) => {
     const cors = { 'Access-Control-Allow-Origin': '*' };
+    if (b.banIps.has(ipOf(q.socket))) { r.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': 6 }); r.end('banned'); return; }   // IP 밴
     if (q.method === 'OPTIONS') { r.writeHead(204, { ...cors, 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': '*' }); r.end(); return; }
     const u = new URL(q.url, 'http://x'), f = b.routes.get(u.pathname) || b.routes.get('*');
     if (!f) { r.writeHead(404, { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': 9 }); r.end('not found'); return; }
@@ -97,12 +131,15 @@ function serve(opt = {}) {
   srv.on('upgrade', (req, sock) => {
     const key = req.headers['sec-websocket-key'];
     if (!key) { sock.destroy(); return; }
+    if (b.banIps.has(ipOf(sock))) { console.log('⛔ 밴된 IP ' + ipOf(sock) + ' 의 접속을 막았습니다'); sock.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); setTimeout(() => sock.destroy(), 100); return; }
     if (maxClients && b.peers.size >= maxClients) { sock.end('HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); return; }
     const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
     sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acc}\r\n\r\n`);
     const peer = {
       write(s) { const p = Buffer.from(s, 'utf8'), n = p.length, h = n < 126 ? Buffer.from([0x81, n]) : n < 65536 ? Buffer.from([0x81, 126, n >> 8, n & 255]) : Buffer.concat([Buffer.from([0x81, 127, 0, 0, 0, 0]), Buffer.from([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255])]); try { sock.write(Buffer.concat([h, p])); } catch (e) {} },
-      close() { try { sock.end(Buffer.from([0x88, 0])); } catch (e) {} }
+      close() { try { sock.end(Buffer.from([0x88, 0])); } catch (e) {} },
+      destroy() { setTimeout(() => sock.destroy(), 200); },
+      num: ++b.seq, ip: ipOf(sock), id: ''
     };
     b.peers.add(peer); if (opt.onConnect) opt.onConnect(peer);
     let buf = Buffer.alloc(0), frag = [], fragN = 0, msgSec = 0, msgN = 0;
@@ -133,6 +170,12 @@ function serve(opt = {}) {
   srv.listen(port, host);
   if (S) console.log(`⇄ serverSettings.json — maxPacket ${maxPacket} · perSec ${perSec} · maxClients ${maxClients}${host === '127.0.0.1' ? ' · 이 PC 만 (127.0.0.1)' : ''}${C.pfx ? ' · https · wss' : ''}`);
   b.server = srv;
+  if (opt.console !== false && process.stdin) {   // 서버 콘솔 (server.bat 창) — 표준 입력 한 줄씩
+    let cb = ''; process.stdin.setEncoding('utf8');
+    process.stdin.on('data', d => { cb += d; let i; while ((i = cb.indexOf('\n')) >= 0) { const ln = cb.slice(0, i).replace(/\r$/, ''); cb = cb.slice(i + 1); b._consoleLine(ln); } });
+    process.stdin.on('error', () => {});
+    console.log('  콘솔 명령: /help · /list · /kick · /banip · /banid · /unban · /bans (그 밖의 줄은 b.console(line => …))');
+  }
   if (C.upnp) b.upnp = portBreaker(port, host);
   return b;
 }

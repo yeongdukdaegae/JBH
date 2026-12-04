@@ -141,7 +141,7 @@ static char *data_hex_n(Value v, int all) {   /* 16진수 — all 이 아니면 
     return o;
 }
 static char *data_hex(Value v) { return data_hex_n(v, 0); }
-static char *data_hex_all(Value v) { return data_hex_n(v, 1); }
+char *data_hex_all(Value v) { return data_hex_n(v, 1); }
 
 /* ---------- 출력 ---------- */
 static void strip0(char *s) {

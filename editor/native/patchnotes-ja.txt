@@ -1,8 +1,34 @@
-0.9.3c
+0.9.4
 追加
+· Fluwery (Use Fluwery call fl; · obJector の下 · 3D 液体): fl.setLiquid([x, y, z], [w, h, d], "id", 色); = 箱を粒子で満たした液体 (PBF · 表面はなめらかなモデル) · fl.pour / stopPour = 蛇口 · fl.setFluidMate("mat", 粘性, 表面張力); · 密度は jook のマテリアル (浮く · 沈む) · fl.setSpacing · 値 fl.count("id") · 例 examples/fluwery (水 · はちみつ · 水銀)
+· wakppuBall: wak.setSelfResist("id", 0); = 不変の剛体 (破れず変形もしない · ゴム膜は板のように固まる)
+· Styler: 変数を借りる接続 (obj.id.変数 · jaw.extends) は黄色の矢印 · ライブラリは矢印なしで下の 「ライブラリ」 欄 (コード表示の Use 札を押すとそのファイル) · 押すとその行がエディタの中央に · スクロールバー (押した位置へ · ドラッグ) · 設定の 「表示」 タブで表示項目を選ぶ · サイドバー見出しの □ = 全画面 (エディタ · タブの場所 · デバッグログは隠さない)
+· 右サイドバー: プラグインがエディタ右側に折りたためる欄を置けます (右の列のアイコン · 見出しの — で折りたたむ · 左端をドラッグして幅 · 次回も同じ) · プラグイン API II に side · sideOn · sideShown
+· 公式プラグイン Styler: 右サイドバーに「コード」= 今のファイルの run · func (C · JS · Python は関数 · クラス) と中の分岐 · 呼び出し ·「プロジェクト」= ファイル間のつながり (Use · setup · deBug · extends · #include · import) · クリックでその行 / そのファイルへ · Ctrl+Shift+Y
+· 3D 描画 · スリングショットの最適化: クリップ不要な三角形はそのまま · 並べ替えは番号だけ · ソフトボディ頂点計算を削減 (描画 約 20% · ソフト同士の衝突をセルハッシュで物理 約 35% 短縮)
+· Python 下位言語 (EXE のみ · 早期対応): Use python "lib/calc.py" call calc; = ファイルの def がコマンドに (型ヒント int · float · str · bool はチェック · list · dict ↔ compound · bytes ↔ data) · Use python call py; = py.exec · py.eval · py.set · py.get · Python の例外はその行のエラー · 実行器内の CPython (jdh run = JDH の Python · build exe = EXE に同梱)
+· Python モジュール分類: ゲーム (jdh run · build exe) には Use した .py とそれが import するプロジェクトの .py だけが入る — サーバー側の .py (server.py など) は別に残る
+· Python: import jb (read_text · read_bytes · log · call = .jbl の func を呼ぶ) · pip パッケージフォルダ lib/site/ · HTML · APK でも動く (Pyodide をゲーム HTML に入れる · オフライン · +約 7 MB · C 拡張パッケージは EXE のみ)
+· jaw.collectGarbage(); — 今すぐメモリ整理 (消したオブジェクト · 画面外オブジェクトの描画キャッシュ · ソフトボディの描画コピーを解放し、余ったメモリを OS に返す)
+· 物理の最適化: 動かない四角コライダー (2D) · jook の箱 (3D) のうちマテリアルが同じでぴったり接するもの (タイルマップなど) を物理では一つの大きな塊として扱う — ペア判定が減り (3D タイル 900 個 + 球 40 個: 物理 476 → 32 ms/秒) タイルの継ぎ目に引っかからない · collidedObj は最も近い元のタイル
+· wakppuBall: setAdvMate の細かさが軸ごとに分割 (薄い板は厚み方向を粗く · 広い方向を細かく · 節点 ≤ 6000) · 結びの半分以上が切れた節点は外れる (当たった所に穴) · 剛体とぶつかるときの離れる速さ ≤ 反発係数 × 近づく速さ
+· wakppuBall 修正: 速く硬い球が粘土に当たると球 · 粘土がとても速く飛んでいくのを修正 (重なりの深さを速度にしていた · 摩擦の反作用がなかった — 運動量が生まれていた)
+· 剛体の粘性 (摩擦): jook の体がソフトボディ (粘土など) の中を通るとねっとり遅くなる (摩擦係数に比例 · 運動量保存) · 接している間は滑り · 転がりが粘性で減る · 床の摩擦はソフトボディ全体の重さで (当たった粘土の滑りが 14 → 7)
+· より滑らかに: 3D 三角形の並べ替えを基数ソートに · 小さく見える球は粗いモデル · ソフトボディの描画は格子の数だけ分割 (パチンコの例 三角形 15.9k → 3.5k · 描画 7 → 1.5 ms · ブラウザ 23 → 45 fps)
+· wakppuBall 修正: 粘土がまだ跳ね上がっていた — ソフトボディ同士 (ガラス片 ↔ 粘土) の重なりの深さが速度になっていた (粘土が後ろに飛び、破片が床を抜けた)
+· wakppuBall 可変体 (リギング): wak.setDeformable("id", bit); — 衝突 · 動きは剛体のままでポリゴンがリグ (自動の格子骨格 + wak.addBone("id", [x, y, z], 半径) の骨) に従って動く · 当たるとへこみ、その体積だけ周りが横 · 外へ押されて盛り上がる · wak.moveBone · wak.clearBones · 値 wak.obj.id.deformable · 2D · 3D · パチンコの例の粘土は可変体に
+· wakppuBall 破片の後始末: wak.setDebrisLife("id", ms); = 欠けた破片がその時間のあと消える (0 = 消えない) · wak.setDebrisCollide("id", bit); = その破片がぶつかるか (0 = すり抜けて落ちる) · pieces は残った破片だけを数える
+· wakppuBall (Use wakppuBall call wak; · DisPlayer · obJector の下) — やわらかさ: このライブラリがあるファイルでは setMaterial が 5 番目の枠 [分割, ブレンド, 剛性, 減衰] を受け取る → setObjMaterialAs で付けるとオブジェクトがラティスのパーツに分かれ、ぶつかるとつぶれて広がり、揺れながら戻る (2D colliders · 3D jook · 描画だけ · 衝突の形はそのまま) · wak.poke("id", [x, y], 力); で押す
+· wakppuBall 3 段階 (3D) — wak.setSoftBody("id", true); = 柔らかい jook の体が本物のソフトボディに (粒子 + 形状マッチング · 当たり判定も潰れる · ゼリーのように跳ねて積もる) · wak.setMembrane([x, y, z], [w, d], "id", 剛性, 色); = 四辺を固定したゴム膜 (球を落とすと揺れて跳ね返す) · 例 examples/rubberDrop (ゴム膜に球を落とす · 床 6 種類)
+· 強くつぶれたソフトボディがへこんだまま残るのを修正 (隣どうしの結びが元の向きも保つ · 床でずっと跳ね続けるのも減衰) · wak.setSquashable("id", bit); = わざと残す (ドッジボール) · 値 wak.obj.id.softBody · wak.obj.id.squashable (読み書き)
+· wakppuBall 張力 · 破裂: wak.setAdvMate("マテリアル", 破裂, [張力の限界, 細かさ, 連結数]); (ゴム膜は破れて穴 · 切れ端ができる) · wak.setVunerable([x, y, z], Force, "id"); · 値 wak.getVunerable([x, y, z], "id") · Force (質量とともに大きくなる力): setVunerable の値 = 弱点の Force の限界 (float) · wak.setSelfResist("id", Force); = 物体全体の Force の限界 (小さいと自重で破れる) · ソフトボディも欠片に割れる (値 wak.obj.id.pieces) · setAdvMate の四つ目 = 圧縮の限界 (密度 · 省略時はマテリアルの密度から) · ソフトボディ = 変形する剛体: 五つ目の欄に変形しやすさ · 弾性 · 変形摩擦を続けて書く (しやすさ 0 = 剛体 · 弾性 0 + 変形摩擦 = 粘土 · 省けば以前どおり)
+· サーバーコンソールコマンド (EXE · server.bat のウィンドウ · node · python ヘルパー) — /list · /kick · /banip · /banid · /unban · /bans · /help · それ以外の行は zer.receive に ["console", 0, 行, 0, 0] · zer.setId · zer.kick · zer.banIp · zer.banId · zer.unban · 式 zer.idOf · zer.bans · BAN リスト data/bans.json (再起動しても残る)
 · oje.setExRender(距離); — その距離より遠い 3D はだんだん霧 (背景色) に溶け、テクスチャはぼやける · 2倍の距離より遠いものは描かない (0 = オフ)
 · oje.setAntiAliasing(true); — 3D の角のギザギザをなめらかに (EXE = 2倍の大きさで描いて縮小 · HTML · APK はブラウザが常に行う)
 · 2D オブジェクト: 画面中心から画面2倍の範囲の外に1秒以上いると描画の準備 (文字画像など) を捨てて待つ (メモリ節約 · 位置 · 動き · 衝突はそのまま) · 画面外でも2倍の範囲内なら前もって準備 · dis.setObjRenderable("id"); = 常に準備 · dis.setObjRenderableOut("id"); = 取り消し
+· wakppuBall: 欠片に割れた体の内側の割れ面を描く (開いた割れ目 · 見えるものだけ) · 同じ体の欠片どうしもぶつかって積み重なる · 弾性 < 1 の体は変形するほど硬くなり (加工硬化) 体積を保つので, へこみの周りが盛り上がる (ドーナツ形)
+· 設定 「機能」 — 「大きな版 (0.x) のアップデートだけ受け取る」 (オンにすると 0.9.3 → 0.9.4 のような小さな版は聞かない)
+· 例 examples/slingshot — パチンコで木の板 (割れる) · 粘土 (へこむ) · 石 (ガラス玉が割れる) を撃つ
 変更
 · シーンごとに 2D / 3D — シーンごとに setDisplay · setupObject を呼び、そのときそのシーンが 2D (DisPlayer) か 3D (obJector) かが決まる (背景色もシーンごと) · 一つのプロジェクトで DisPlayer と obJector の両方を使える · 同じシーンで混ぜるとその行で Brothers Burst エラー (以前はプログラム全体がチェックエラー)
 改善

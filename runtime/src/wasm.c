@@ -17,7 +17,7 @@
 #define WIMPORT(n) __attribute__((import_module("jbw"), import_name(n)))
 #define WEXPORT(n) __attribute__((export_name(n)))
 WIMPORT("yield") void jbw_yield(void);                 /* Asyncify 로 감싼 유일한 가져오기 */
-WIMPORT("throw") _Noreturn void jbw_throw(int kind);   /* 0 = 전체 멈춤 · 1 = 이 코루틴이 잡음 (jaw.deBug) · 2 = jb_try_parse · 3 = run 안의 실행 오류 (그 run 만 끝 · ✖ 줄은 이미 냄) */
+WIMPORT("throw") _Noreturn void jbw_throw(int kind);   /* 0 = 전체 멈춤 · 1 = 이 코루틴이 잡음 (jaw.deBug) · 2 = jb_try_parse · 3 = run 안의 실행 오류 (그 run 만 끝 · ✖ 줄은 이미 냄) · 4 = 파이썬 jb.call 안 */
 WIMPORT("try_parse") int jbw_try_parse(const char *path, int isLib, NodeList *out);
 
 /* ---------- 오류 ---------- */
@@ -29,6 +29,8 @@ static int co_has_catch(void);
 void jb_fail(const char *file, int line, const char *fmt, ...) {
     va_list ap;
     if (TRY) jbw_throw(2);
+    extern int PY_TRY;
+    if (PY_TRY) { va_start(ap, fmt); vsnprintf(JB_CATCH_MSG, sizeof JB_CATCH_MSG, fmt, ap); va_end(ap); JB_CATCH_FILE = file; JB_CATCH_LINE = line; jbw_throw(4); }   /* 파이썬 jb.call 안 (run.c · jbw.mjs 가 잡음) */
     if (co_has_catch()) { va_start(ap, fmt); vsnprintf(JB_CATCH_MSG, sizeof JB_CATCH_MSG, fmt, ap); va_end(ap); JB_CATCH_FILE = file; JB_CATCH_LINE = line; jbw_throw(1); }
     fflush(stdout);
     char msg[4096]; va_start(ap, fmt); vsnprintf(msg, sizeof msg, fmt, ap); va_end(ap);

@@ -1,0 +1,54 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+// wakppuBall 3단계 (0.9.3c · 진짜 소프트바디 · 고무막) 시험 — CI · 로컬 같은 줄
+//   ① 고무막에 떨어진 단단한 공이 막을 눌러 내려가 막 위 (막 높이보다 낮게) 에 멈춤 · ② 젤리공 (setSoftBody) 이 바닥에서 조금 눌린 채 멈춤
+//   ③ 젤리 상자가 고무막 위 다른 공과 함께 섬 · ④ 말랑하지 않은 몸에 setSoftBody = 그 줄 오류 · ⑤ setSoftBody 0 = 다시 단단한 몸
+//   ⑥ wak.obj.id.squashable · softBody (읽기 · 쓰기) · wak.setSquashable
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 4, 10], [0, 1, 0]);
+    jook.setMaterial("jelly", 0.6, 1, 0.2, [3, 1, 0.4, 0.12]);
+    jook.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0, false);
+    wak.setMembrane([-3, 2, 0], [5, 5], "mem", 0.45, "#eeeeee");
+    oje.setSphere([-3, 5, 0], [0.8, 0.8, 0.8], "rb", "#ff5d8f");
+    jook.setBall([-3, 5, 0], 0.4, "rb", 0.2, true);
+    oje.setSphere([3, 3, 0], [1, 1, 1], "sb", "#4de2b4");
+    jook.setBall([3, 3, 0], 0.5, "sb", 0.2, true);
+    jook.setObjMaterialAs("sb", "jelly");
+    wak.setSoftBody("sb", true);
+    oje.setCube([-3, 6.5, 0.2], [0.8, 0.8, 0.8], "sq", "#ffd166");
+    jook.setBox([-3, 6.5, 0.2], [0.8, 0.8, 0.8], "sq", 0.2, true);
+    jook.setObjMaterialAs("sq", "jelly");
+    wak.setSoftBody("sq", true);
+    oje.setCube([6, 0.5, 0], [1, 1, 1], "hard", "#888888");
+    jook.setBox([6, 0.5, 0], [1, 1, 1], "hard", 0.2, true);
+    jaw.wait(5000);
+    var float call ry = obj.rb.Ypos;
+    var float call sy = obj.sb.Ypos;
+    var float call qy = obj.sq.Ypos;
+    print("wak3 ball on membrane " + (ry > 1.0 && ry < 2.35));
+    print("wak3 membrane sags " + (ry < 2.38));
+    print("wak3 jelly rests " + (sy > 0.3 && sy < 0.55));
+    print("wak3 cube above " + (qy > ry - 0.6 && qy < 3.5));
+    print("wak3 collided " + jook.obj.sb.isCollided);
+    print("wak3 values " + wak.obj.sb.softBody + wak.obj.sb.squashable);
+    wak.setSquashable("sb", true);
+    wak.obj.sq.squashable = true;
+    print("wak3 squash " + wak.obj.sb.squashable + wak.obj.sq.squashable);
+    wak.obj.sq.squashable = false;
+    print("wak3 unsquash " + wak.obj.sq.squashable);
+    jaw.deBug("wak3-bad.jb") save as ("wb");
+    jaw.wait(100);
+    print("wak3 bad " + wb.bugOn);
+    print(wb.bugMsg);
+    wak.setSoftBody("sb", false);
+    jaw.wait(500);
+    print("wak3 rigid again " + (obj.sb.Ypos > 0.4 && obj.sb.Ypos < 0.6) + " " + wak.obj.sb.softBody);
+    wak.obj.sb.softBody = true;
+    print("wak3 soft again " + wak.obj.sb.softBody);
+    print("wak3 ok");
+    jaw.terminate();
+}

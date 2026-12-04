@@ -24,6 +24,8 @@ copy /y editor\native\patchnotes-*.txt dist\editor\native\ >nul || exit /b 1
 if not exist dist\sdk\html mkdir dist\sdk\html
 rem HTML · APK 의 게임 엔진 (C 엔진 wasm) — runtime\wasm\build.sh 로 만든 것이 있으면 (CI 는 따로 단계에서 넣음)
 if exist runtime\wasm\out\game.html copy /y runtime\wasm\out\game.html dist\sdk\html\game.html >nul
+rem Use python 의 HTML · APK (Pyodide) — runtime\wasm\pyodide_pack.py 로 만든 것이 있으면
+if exist runtime\wasm\out\jbpy.js copy /y runtime\wasm\out\jbpy.js dist\sdk\html\jbpy.js >nul
 if exist runtime\wasm\out\jbw.wasm ( if not exist dist\sdk\wasm mkdir dist\sdk\wasm ) & if exist runtime\wasm\out\jbw.wasm copy /y runtime\wasm\out\jbw.wasm dist\sdk\wasm\jbw.wasm >nul
 if not exist dist\sdk\runtime\wasm\sdl mkdir dist\sdk\runtime\wasm\sdl
 copy /y runtime\wasm\sdl\SDL.h dist\sdk\runtime\wasm\sdl\SDL.h >nul || exit /b 1
@@ -41,6 +43,9 @@ copy /y sdk\plugins\forest\plugin.json dist\sdk\plugins\forest\plugin.json >nul 
 if not exist dist\sdk\plugins\emulator mkdir dist\sdk\plugins\emulator
 copy /y sdk\plugins\emulator\emulator.c dist\sdk\plugins\emulator\emulator.c >nul || exit /b 1
 copy /y sdk\plugins\emulator\plugin.json dist\sdk\plugins\emulator\plugin.json >nul || exit /b 1
+if not exist dist\sdk\plugins\styler mkdir dist\sdk\plugins\styler
+copy /y sdk\plugins\styler\styler.c dist\sdk\plugins\styler\styler.c >nul || exit /b 1
+copy /y sdk\plugins\styler\plugin.json dist\sdk\plugins\styler\plugin.json >nul || exit /b 1
 if not exist dist\sdk\bridge mkdir dist\sdk\bridge
 copy /y sdk\bridge\* dist\sdk\bridge\ >nul || exit /b 1
 if not exist dist\sdk\libs mkdir dist\sdk\libs

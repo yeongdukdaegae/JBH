@@ -1,0 +1,221 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+Use Canvas call can;
+// 고무막 위에 공 떨구기 (wakppuBall 3단계 예제) — 진짜 소프트바디 (wak.setSoftBody) · 고무막 (wak.setMembrane) · 여러 모양의 바닥
+//   Space = 공 하나 떨굼 (고무공 · 젤리공 · 젤리 상자 · 쇠공 · 푸딩 차례) · A = 비처럼 계속 떨굼 켜기 / 끄기 · P = 고무막 가운데를 꾹 (위에 있는 것이 튀어 오름)
+//   1 고무막 · 2 평평 · 3 비탈 · 4 V 골짜기 · 5 계단 · 6 울퉁불퉁 · R = 공 모두 치우기 · 빈 곳 끌기 = 돌려 보기 · 휴대폰은 아래 버튼
+func string fname(int f){
+    if [f == 1]{ return("고무막"); }
+    if [f == 2]{ return("평평"); }
+    if [f == 3]{ return("비탈"); }
+    if [f == 4]{ return("V 골짜기"); }
+    if [f == 5]{ return("계단"); }
+    return("울퉁불퉁");
+}
+func floorOff(int f){   // 지금 바닥의 조각을 지움
+    if [f == 1]{
+        oje.removeObj("mem");
+        var int call k = 0;
+        loop [k < 8]{ oje.removeObj("fr" + k); k = k + 1; }
+    }
+    if [f == 3]{ oje.removeObj("slope"); }
+    if [f == 4]{ oje.removeObj("vl"); oje.removeObj("vr"); }
+    if [f == 5]{
+        var int call k = 0;
+        loop [k < 5]{ oje.removeObj("st" + k); k = k + 1; }
+    }
+    if [f == 6]{
+        var int call k = 0;
+        loop [k < 7]{ oje.removeObj("bm" + k); k = k + 1; }
+    }
+}
+func plank(string id, float x, float y, float z, float w, float h, float d, float rz, string color){   // 움직이지 않는 상자 (보이는 모델 + jook 몸 · Z 축으로 rz 도 돌림)
+    oje.setCube([x, y, z], [w, h, d], id, color);
+    jook.setBox([x, y, z], [w, h, d], id, 0.2, false);
+    jook.setAnchor(id, true);
+    oje.setRotation(id, [0, 0, rz]);
+}
+func bump(int k, float x, float z){
+    oje.setSphere([x, 0, z], [1.8, 1.8, 1.8], "bm" + k, "#ffb35d");
+    jook.setBall([x, 0, z], 0.9, "bm" + k, 0.2, false);
+    jook.setAnchor("bm" + k, true);
+}
+func floorOn(int f){
+    if [f == 1]{   // 고무막: 네 변을 틀에 고정 · 강성 0.45 (출렁출렁)
+        wak.setMembrane([0, 2, 0], [6, 6], "mem", 0.45, "#f4f1ea");
+        plank("fr0", 0, 2.1, -3.2, 6.8, 0.3, 0.4, 0, "#c0563b");
+        plank("fr1", 0, 2.1, 3.2, 6.8, 0.3, 0.4, 0, "#c0563b");
+        plank("fr2", -3.2, 2.1, 0, 0.4, 0.3, 6, 0, "#c0563b");
+        plank("fr3", 3.2, 2.1, 0, 0.4, 0.3, 6, 0, "#c0563b");
+        var int call k = 0;
+        loop [k < 4]{
+            var float call x = -3.2;
+            var float call z = -3.2;
+            if [k % 2 == 1]{ x = 3.2; }
+            if [k >= 2]{ z = 3.2; }
+            plank("fr" + (k + 4), x, 0.95, z, 0.3, 1.9, 0.3, 0, "#8c3d2a");
+            k = k + 1;
+        }
+    }
+    if [f == 3]{ plank("slope", 0, 1.6, 0, 10, 0.4, 5, -18, "#6fb7ff"); }
+    if [f == 4]{
+        plank("vl", -2.4, 1.3, 0, 5.4, 0.4, 5, -26, "#9be27a");
+        plank("vr", 2.4, 1.3, 0, 5.4, 0.4, 5, 26, "#9be27a");
+    }
+    if [f == 5]{
+        var int call k = 0;
+        loop [k < 5]{
+            var float call h = (k + 1) * 0.45;
+            plank("st" + k, -3 + k * 1.4, h / 2, 0, 1.4, h, 5, 0, jaw.subStr("#b69cff#a48af0#9278e0#8066d0#6e54c0", k * 7 + 1, 7));
+            k = k + 1;
+        }
+    }
+    if [f == 6]{   // 반쯤 묻힌 공 일곱 개
+        bump(0, -2.5, -1.8); bump(1, 0, -2.2); bump(2, 2.5, -1); bump(3, -1.2, 1.4); bump(4, 1.3, 1.6); bump(5, -2.8, 1.2); bump(6, 2.9, 2.2);
+    }
+}
+func drop(int n, float cx){   // n 번째 공 (16 개를 돌려 씀 · 같은 칸의 옛 공은 지움)
+    var string call id = "b" + (n % 16);
+    if [n >= 16]{ oje.removeObj(id); }
+    var int call kind = n % 5;
+    var float call x = cx + random(-1.6, 1.6);
+    var float call z = random(-1.6, 1.6);
+    if [kind == 0]{   // 단단한 고무공 (튐)
+        oje.setSphere([x, 8, z], [0.7, 0.7, 0.7], id, "#ff5d8f");
+        jook.setBall([x, 8, z], 0.35, id, 0.75, true);
+    }
+    if [kind == 1]{   // 젤리공 (소프트바디)
+        oje.setSphere([x, 8, z], [1, 1, 1], id, "#4de2b4");
+        jook.setBall([x, 8, z], 0.5, id, 0.2, true);
+        jook.setObjMaterialAs(id, "jelly");
+        wak.setSoftBody(id, true);
+    }
+    if [kind == 2]{   // 젤리 상자 (소프트바디)
+        oje.setCube([x, 8, z], [0.9, 0.9, 0.9], id, "#ffd166");
+        jook.setBox([x, 8, z], [0.9, 0.9, 0.9], id, 0.2, true);
+        jook.setObjMaterialAs(id, "jelly");
+        wak.setSoftBody(id, true);
+    }
+    if [kind == 3]{   // 무거운 쇠공
+        oje.setSphere([x, 8, z], [0.8, 0.8, 0.8], id, "#c8ccd4");
+        jook.setBall([x, 8, z], 0.4, id, 0.1, true);
+        jook.setObjMaterialAs(id, "steel");
+    }
+    if [kind == 4]{   // 푸딩 (아주 말랑한 소프트바디)
+        oje.setSphere([x, 8, z], [1.2, 1.2, 1.2], id, "#b69cff");
+        jook.setBall([x, 8, z], 0.6, id, 0.1, true);
+        jook.setObjMaterialAs(id, "pudding");
+        wak.setSoftBody(id, true);
+    }
+    jook.setVelocity(id, [0, -2, 0]);
+}
+func button(string id, string label, string key){   // 화면 버튼 (누르는 동안 그 키를 누른 것으로)
+    oje.setObject([0, 0], id, [100, 56], "#3a3f4b");
+    oje.setText([0, 0], label, id + "T", 20, false, "#e9e6f5");
+    can.bindInput(id) to (key);
+}
+func layout(){   // 화면 크기 · 방향에 맞춰 버튼 배치 (가로 = 한 줄 · 세로 = 두 줄 + 카메라를 멀리)
+    var float call w = oje.displayX;
+    var float call h = oje.displayY;
+    var bit call wide = oje.idWidthmode;
+    var int call per = 10;
+    if [!wide]{ per = 5; }
+    var float call gap = 8;
+    var float call bw = (w - 32 - gap * (per - 1)) / per;
+    if [bw > 120]{ bw = 120; }
+    var float call bh = 56;
+    var string call ids = "bDropbRainbPokebRes bF1  bF2  bF3  bF4  bF5  bF6  ";
+    var int call k = 0;
+    loop [k < 10]{
+        var string call id = jaw.trimStr(jaw.subStr(ids, k * 5 + 1, 5));
+        var int call row = 0;
+        var int call col = k;
+        if [!wide]{ row = 1 - (k - k % 5) / 5; col = k % 5; }
+        var float call x = (col - (per - 1) / 2.0) * (bw + gap);
+        var float call y = -h / 2 + 20 + bh / 2 + row * (bh + gap);
+        oje.setObjPos(id, [x, y]);
+        oje.setObjScale(id, [bw, bh]);
+        oje.setObjPos(id + "T", [x, y]);
+        k = k + 1;
+    }
+    oje.setObjPos("help", [-w / 2 + 20, h / 2 - 14]);
+    oje.setObjPos("info", [-w / 2 + 20, h / 2 - 44]);
+    if [wide]{
+        obj.help.Text = "Space 떨구기 · A 비 · P 꾹 누르기 · 1~6 바닥 · R 치우기 · 빈 곳 끌기 = 돌려 보기";
+        oje.orbitCamera(-25, 24, 15);
+    } else {
+        obj.help.Text = "버튼으로 떨구기 · 빈 곳 끌기 = 돌려 보기";
+        oje.orbitCamera(-25, 30, 24);
+    }
+}
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#1b1e25");
+    oje.setLight([-0.4, 1, 0.5], 1);
+    oje.setAmbient(0.45);
+    oje.setCamera([0, 6, 14], [0, 1.5, 0]);
+    oje.orbitDrag(1);
+    jook.enableColRot(true);   // 비탈 · V 골짜기처럼 돌린 판도 기울어진 채로 부딪힘 (단단한 상자 · 공도 돎)
+    // 머티리얼: 이름 · 마찰 · 밀도 · 반발 · [분할, 블렌딩, 강성, 감쇠] (다섯째 칸 = wakppuBall 말랑함 → setSoftBody 로 진짜 소프트바디)
+    jook.setMaterial("jelly", 0.6, 1, 0.2, [3, 1, 0.4, 0.12]);
+    jook.setMaterial("pudding", 0.7, 1, 0.1, [3, 1, 0.18, 0.08]);
+    jook.setMaterial("steel", 0.3, 2.2, 0.1);
+    oje.setPlane([0, 0, 0], [40, 1, 40], "floor", "#2c313b");
+    jook.setBox([0, -0.5, 0], [40, 1, 40], "ground", 0.2, false);
+    oje.setText([0, 0], "", "help", 18, false, "#c8c8c8");
+    oje.setTextNudge("help", "top left");
+    oje.setText([0, 0], "", "info", 18, false, "#ffd166");
+    oje.setTextNudge("info", "top left");
+    button("bDrop", "떨구기", "space");
+    button("bRain", "비", "a");
+    button("bPoke", "꾹", "p");
+    button("bRes", "치우기", "r");
+    button("bF1", "고무막", "1");
+    button("bF2", "평평", "2");
+    button("bF3", "비탈", "3");
+    button("bF4", "V", "4");
+    button("bF5", "계단", "5");
+    button("bF6", "울퉁", "6");
+    layout();
+    var int call floor = 1;
+    floorOn(1);
+    var float call lw = oje.displayX;
+    var float call lh = oje.displayY;
+    var int call n = 0;
+    var int call cool = 0;
+    var int call rainT = 0;
+    var bit call rain = false;
+    loop [n < 5]{ drop(n, 0); n = n + 1; oje.waitF(8); }
+    loop{
+        if [cool > 0]{ cool = cool - 1; }
+        if [oje.displayX != lw || oje.displayY != lh]{ lw = oje.displayX; lh = oje.displayY; layout(); }
+        var float call cx = 0;
+        if [floor == 3]{ cx = 2.5; }
+        if [floor == 5]{ cx = 2.2; }
+        if [cool == 0 && jaw.isKeyInput("space")]{ drop(n, cx); n = n + 1; cool = 10; }
+        if [cool == 0 && jaw.isKeyInput("a")]{ rain = !rain; cool = 15; }
+        if [rain]{
+            rainT = rainT + 1;
+            if [rainT >= 24]{ drop(n, cx); n = n + 1; rainT = 0; }
+        }
+        if [cool == 0 && jaw.isKeyInput("p") && floor == 1]{ wak.poke("mem", [0, 2, 0], 900); cool = 15; }
+        if [cool == 0 && jaw.isKeyInput("r")]{
+            var int call k = 0;
+            loop [k < 16 && k < n]{ oje.removeObj("b" + k); k = k + 1; }
+            n = 0; cool = 15;
+        }
+        var int call f = 1;
+        loop [f <= 6]{
+            if [cool == 0 && f != floor && jaw.isKeyInput(f + "")]{ floorOff(floor); floor = f; floorOn(f); cool = 15; }
+            f = f + 1;
+        }
+        var string call r = "끔";
+        if [rain]{ r = "켬"; }
+        obj.info.Text = "바닥 " + fname(floor) + " · 공 " + n + " 개 떨굼 · 비 " + r;
+        oje.waitF(1);
+    }
+}

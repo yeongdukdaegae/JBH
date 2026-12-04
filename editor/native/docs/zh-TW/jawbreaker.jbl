@@ -43,6 +43,7 @@
 //   keyRlse("按鍵")       鬆開用 keyPush · keyClick 按下的鍵 (實際按鍵要鬆手才為 0)
 //   terminate()           結束所有正在進行的任務 (同時執行的 run 也全部結束)
 //   terminateThis()       只結束這個 run{ } (在函式中呼叫也一樣 · 其他 run · 畫面繼續)
+//   collectGarbage()      立即清理: 釋放已刪除的物件 · 畫面外物件的繪製快取 · 軟體繪製副本，並把多餘記憶體還給系統 (下一幀繪製之前 · 需要時再重建)
 //   sendto("路徑")        轉到專案內的 .jb 檔案 — 目前 run 到此結束 (不再返回)
 //                         · 下一行不會執行 · 同一檔案的其他 run{ } 不受影響 · 畫面 · 物件 · 聲音保持不變
 //                         · 可以互相反覆跳轉 (選單 → 遊戲 → 選單 …，次數不限)
@@ -201,6 +202,20 @@
 //   C 側: #include "jdh.h"  JB_EXPORT int add(int a, int b) { return a + b; }   → var int call n = m.add(1, 2);
 //   型別: int · bool (bit) · double (float) · const char * (string) · void — 執行 · 匯出時 jdh 一起編譯
 //   Use cs "lib/X.cs" call k;   C# 的 [JbExport] public static 方法 (int · bool · double · string) — 僅 EXE · 需要 .NET SDK
+//
+// ── Python 子語言 (EXE · HTML · APK · 早期支援) ──
+//   Use python "lib/calc.py" call calc;   檔案頂層的 def 成為命令 (以 _ 開頭的名字隱藏)
+//       def add(a: int, b: int) -> int: return a + b      → var int call n = calc.add(1, 2);
+//       型別提示: int · float · str (string) · bool (bit) = 檢查 · 其他 / 無 = 任意值 · -> None = 無回傳值 (僅陳述式)
+//       list · tuple · dict ↔ compound (dict → [["名字", 值], …]) · bytes ↔ data · None → 接收型別的預設值
+//       有預設值的參數可省略 · *args = 後面任意個 · 專案裡其他 .py 用 import
+//   Use python call py;   py.exec("程式碼");   py.eval("運算式") → 值   py.set("名字", 值);   py.get("名字") → 值
+//   · Python 例外 = 該 JB 行的錯誤 (ValueError: … (lib/calc.py:12)) · print 輸出到日誌 · 執行器內的 CPython (同一行程)
+//   · jdh run 用 JDH 的 Python (sdk\python) · build exe 把 Python 放進 EXE，首次執行時解壓到 <名字>_data\python (約 +11 MB)
+//   · 放進遊戲的 .py = 只有模組 (Use 的檔案 + 它們 import 的專案 .py · 套件的 __init__.py) — 伺服器端 .py (server.py 等) · 沒用到的 .py 不放 · importlib · __import__ 這類執行時才決定的名字找不到
+//   · HTML · APK = 把 Pyodide (瀏覽器用 CPython 3.13) 直接放進遊戲 HTML (+約 7 MB · 離線 · 開頭幾秒 「Python …」) · Lite 不支援 (檢查錯誤)
+//   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(路徑) (專案檔案 · 不存在 = FileNotFoundError) · jb.log(…) (日誌) · jb.call("別名.函式", 參數…) (呼叫 Use 的 .jbl 的 func · 該函式的錯誤 = Python RuntimeError)
+//   · pip 套件 = lib/site/ 資料夾 (sys.path · pip install --target lib/site 套件) — 整個放進遊戲 · 純 Python 套件到處可用 · C 擴充 (numpy 等) 僅 EXE (Windows wheel)
 //
 // ── 儲存 JSON ──────────────────────────
 //   jaw.setJson("id", 值);           把值以 id 存起來 (當時的副本) — 數字 · 字串 · 矩陣 · 串列 · compound

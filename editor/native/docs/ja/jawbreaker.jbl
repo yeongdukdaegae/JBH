@@ -43,6 +43,7 @@
 //   keyRlse("キー")       keyPush · keyClick で押したキーを離す (実際のキーは指を離さないと 0 にならない)
 //   terminate()           実行中の処理をすべて終了 (同時に実行中の run もすべて)
 //   terminateThis()       この run{ } だけを終了 (関数の中から呼んでも · 他の run · 画面は続く)
+//   collectGarbage()      今すぐ整理: 消したオブジェクト · 画面外オブジェクトの描画キャッシュ · ソフトボディの描画コピーを解放し、余ったメモリを OS に返す (次の描画の直前 · 必要ならその時また作る)
 //   sendto("パス")        プロジェクト内の .jb ファイルへ移る — 現在の run はここで終了 (戻らない)
 //                         · 次の行は実行されない · 同じファイルの他の run{ } はそのまま · 画面 · オブジェクト · 音は維持
 //                         · 互いに何度移ってもよい (メニュー → ゲーム → メニュー …、回数制限なし)
@@ -201,6 +202,20 @@
 //   C 側: #include "jdh.h"  JB_EXPORT int add(int a, int b) { return a + b; }   → var int call n = m.add(1, 2);
 //   型: int · bool (bit) · double (float) · const char * (string) · void — 実行 · 書き出し時に jdh が一緒にコンパイル
 //   Use cs "lib/X.cs" call k;   C# の [JbExport] public static メソッド (int · bool · double · string) — EXE のみ · .NET SDK が必要
+//
+// ── Python 下位言語 (EXE · HTML · APK · 早期対応) ──
+//   Use python "lib/calc.py" call calc;   ファイルの最上位の def がコマンドに (_ で始まる名前は隠れる)
+//       def add(a: int, b: int) -> int: return a + b      → var int call n = calc.add(1, 2);
+//       型ヒント: int · float · str (string) · bool (bit) = チェック · その他 / なし = 任意の値 · -> None = 値なし (文のみ)
+//       list · tuple · dict ↔ compound (dict → [["名前", 値], …]) · bytes ↔ data · None → 受け取る型の既定値
+//       既定値のある引数は省略可 · *args = 後ろにいくつでも · プロジェクトの他の .py は import で
+//   Use python call py;   py.exec("コード");   py.eval("式") → 値   py.set("名前", 値);   py.get("名前") → 値
+//   · Python の例外 = その JB 行のエラー (ValueError: … (lib/calc.py:12)) · print はログへ · 実行器内の CPython (同じプロセス)
+//   · jdh run は JDH の Python (sdk\python) · build exe は Python を EXE に入れ、初回実行時に <名前>_data\python へ展開 (約 +11 MB)
+//   · ゲームに入る .py = モジュールだけ (Use したファイル + それが import するプロジェクトの .py · パッケージの __init__.py) — サーバー側の .py (server.py など) · 使わない .py は入れない · importlib · __import__ のように実行時に決まる名前は見つけられない
+//   · HTML · APK = Pyodide (ブラウザ用 CPython 3.13) をゲーム HTML にそのまま入れる (+約 7 MB · オフライン · 最初の数秒 「Python …」) · Lite では不可 (チェックエラー)
+//   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(パス) (プロジェクトのファイル · 無ければ FileNotFoundError) · jb.log(…) (ログ) · jb.call("別名.関数", 引数…) (Use した .jbl の func を呼ぶ · その関数のエラー = Python の RuntimeError)
+//   · pip パッケージ = lib/site/ フォルダ (sys.path · pip install --target lib/site パッケージ) — 丸ごとゲームに入る · 純 Python パッケージはどこでも · C 拡張 (numpy など) は EXE (Windows 用ホイール) のみ
 //
 // ── JSON の保存 ────────────────────────
 //   jaw.setJson("id", 値);           値を id で保持 (その時点のコピー) — 数値 · 文字列 · 行列 · リスト · compound

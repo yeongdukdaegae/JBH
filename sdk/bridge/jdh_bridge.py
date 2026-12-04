@@ -11,13 +11,111 @@
 #     b.run()                                         # 끝날 때까지 (표준 입출력이면 게임이 끝날 때 같이 끝남)
 #
 #   규약은 jdh_bridge.js 와 같음 (JSON 한 줄 = 메시지 하나 · call / ret / err / ev)
+#
+#   서버 콘솔 (serve · server.bat 창에 명령을 쳐 넣음): /help · /list · /kick 번호|id · /banip IP|번호 · /banid id|번호 · /unban IP|id · /bans
+#     그 밖의 줄 = b.console(lambda line: …) · 코드에서 b.set_id(peer, 'id') · b.kick(peer|번호|id) · b.ban_ip(…) · b.ban_id(…) · b.unban(…) · b.bans()
+#     밴 목록 = data/bans.json ({"ip": [...], "id": [...]} · 다시 켜도 그대로) · peer.num = 연결번호 · peer.ip · peer.id
 import base64, hashlib, json, os, socket, struct, sys, threading, time
+for _st in (sys.stdout, sys.stderr, sys.stdin):   # Windows 에서 파이프 · 리디렉트면 cp1252 라 한글을 찍거나 읽다가 멈춤 → UTF-8
+    try:
+        if _st and (_st.encoding or '').lower().replace('-', '') != 'utf8': _st.reconfigure(encoding='utf-8', errors='replace')
+    except Exception: pass
 
 
 class Bridge:
     def __init__(self):
         self.fns, self.evs, self.peers, self._lock, self.routes = {}, {}, set(), threading.Lock(), {}
         self.on_close = None
+        self.console_fn, self.ban_ips, self.ban_ids, self.seq, self.ban_file = None, set(), set(), 0, None
+
+    # ---- 서버 콘솔 · 강퇴 · 밴 ----
+    def console(self, fn): self.console_fn = fn; return self
+
+    def _find(self, x):
+        if isinstance(x, _WsPeer): return x
+        s = str(x)
+        for p in list(self.peers):
+            if str(getattr(p, 'num', '')) == s or (getattr(p, 'id', '') and p.id == s): return p
+        return None
+
+    def _drop(self, p, why):
+        print('⛔ 연결 %s (%s%s) — %s' % (p.num, p.ip, ' · ' + p.id if p.id else '', why), flush=True); p.close()
+
+    def _bans_load(self):
+        try:
+            with open(self.ban_file, encoding='utf-8') as f: j = json.load(f)
+            self.ban_ips.update(str(x) for x in j.get('ip', [])); self.ban_ids.update(str(x) for x in j.get('id', []))
+        except FileNotFoundError: pass
+        except (OSError, ValueError, AttributeError): print('⚠ data/bans.json 을 읽지 못했습니다 — 밴 목록 없이 시작합니다', flush=True)
+
+    def _bans_save(self):
+        try:
+            os.makedirs(os.path.dirname(self.ban_file), exist_ok=True)
+            with open(self.ban_file + '.tmp', 'w', encoding='utf-8') as f: json.dump({'ip': sorted(self.ban_ips), 'id': sorted(self.ban_ids)}, f, ensure_ascii=False); f.write('\n')
+            os.replace(self.ban_file + '.tmp', self.ban_file)
+        except OSError: print('⚠ data/bans.json 에 저장하지 못했습니다 (밴은 이번 실행 동안만)', flush=True)
+
+    def _sweep(self):
+        for p in list(self.peers):
+            if p.ip in self.ban_ips: self._drop(p, 'IP 밴')
+            elif p.id and p.id in self.ban_ids: self._drop(p, 'id 밴')
+
+    def set_id(self, peer, id):
+        p = self._find(peer)
+        if p:
+            p.id = str(id or '')
+            if p.id and p.id in self.ban_ids: self._drop(p, 'id 밴')
+        return self
+
+    def kick(self, x):
+        p = self._find(x)
+        if not p: return False
+        self._drop(p, '강퇴'); return True
+
+    def ban_ip(self, x):
+        p = self._find(x); ip = p.ip if p else str(x)
+        if '.' not in ip and ':' not in ip: raise ValueError("'%s' 은(는) IP 도 연결번호도 아닙니다" % x)
+        self.ban_ips.add(ip); self._bans_save(); print('⛔ IP 밴: ' + ip, flush=True); self._sweep(); return self
+
+    def ban_id(self, x):
+        p = self._find(x); id = p.id if p and p.id else str(x)
+        if not id: raise ValueError('id 가 비었습니다')
+        self.ban_ids.add(id); self._bans_save(); print('⛔ id 밴: ' + id, flush=True); self._sweep(); return self
+
+    def unban(self, x):
+        s = str(x); had = s in self.ban_ips or s in self.ban_ids
+        self.ban_ips.discard(s); self.ban_ids.discard(s)
+        if had: self._bans_save(); print('✔ 밴 풀림: ' + s, flush=True)
+        return had
+
+    def bans(self): return [['ip', v] for v in sorted(self.ban_ips)] + [['id', v] for v in sorted(self.ban_ids)]
+
+    def _console_line(self, line):
+        import re
+        m = re.match(r'^/(help|list|kick|banip|banid|unban|bans)(?:\s+(.*?))?\s*$', line)
+        if not m:
+            if line.strip() and self.console_fn:
+                try: self.console_fn(line)
+                except Exception as e: print(e, file=sys.stderr)
+            return
+        c, a = m.group(1), (m.group(2) or '')
+        try:
+            if c == 'help': print('  /list = 접속 목록 · /kick 번호|id = 강퇴 · /banip IP|번호 = IP 밴 · /banid id|번호 = id 밴 · /unban IP|id = 밴 풀기 · /bans = 밴 목록\n  그 밖의 줄은 b.console(lambda line: …) 로 받음')
+            elif c == 'list':
+                print('  접속 %d' % len(self.peers))
+                for p in list(self.peers): print('    %s  %s  %s' % (p.num, p.ip, p.id or '-'))
+            elif c == 'bans':
+                print('  IP 밴 %d · id 밴 %d' % (len(self.ban_ips), len(self.ban_ids)))
+                for v in sorted(self.ban_ips): print('    ip  ' + v)
+                for v in sorted(self.ban_ids): print('    id  ' + v)
+            elif not a: print('✖ /%s 다음에 대상을 씁니다 (/help)' % c)
+            elif c == 'kick':
+                if not self.kick(a): print("✖ 연결 '%s' 이(가) 없습니다 (/list 로 번호 · id 확인)" % a)
+            elif c == 'banip': self.ban_ip(a)
+            elif c == 'banid': self.ban_id(a)
+            elif not self.unban(a): print("✖ '%s' 은(는) 밴 목록에 없습니다 (/bans)" % a)
+        except ValueError as e: print('✖ %s' % e)
+        sys.stdout.flush()
 
     def expose(self, name, fn): self.fns[name] = fn; return self
     # HTTP: b.http('/api/score', lambda req: 값) — req = {'method', 'path', 'query', 'body', 'headers'} · str 은 text · 그 밖은 JSON · '*' = 나머지 모두 (serve 에서만)
@@ -66,7 +164,13 @@ def stdio():
 
 
 class _WsPeer:
-    def __init__(self, sock): self.sock, self.lock = sock, threading.Lock()
+    def __init__(self, sock, num=0, ip=''): self.sock, self.lock, self.num, self.ip, self.id = sock, threading.Lock(), num, ip, ''
+    def close(self):
+        try:
+            with self.lock: self.sock.sendall(bytes([0x88, 0]))
+        except OSError: pass
+        try: self.sock.shutdown(socket.SHUT_RDWR)
+        except OSError: pass
     def write(self, s):
         p = s.encode('utf-8'); n = len(p)
         h = bytes([0x81, n]) if n < 126 else bytes([0x81, 126]) + struct.pack('>H', n) if n < 65536 else bytes([0x81, 127]) + struct.pack('>Q', n)
@@ -152,7 +256,7 @@ def _port_breaker(port, host):
         print('⚠ PortBreaker — jdh 를 찾지 못해 공유기 포트를 열지 않았습니다 (JDH 가 깔린 PC 에서 · 또는 jdh port open %d 를 따로 실행)' % port, flush=True); return None
 
 
-def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, use_settings=True):
+def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, use_settings=True, use_console=True):
     """WebSocket + HTTP 서버 — serverSettings.json 이 있으면 그대로 (인자가 이김) · 없으면 127.0.0.1:7000
     maxPacket = HTTP 본문 · 메시지 최대 바이트 (0 = 16MB · 넘으면 413 · 1009) · perSec = IP 마다 초당 새 접속 · 연결마다 초당 메시지 (넘으면 끊음 · 1008)
     maxClients = 동시 WebSocket 접속 (넘으면 503) · pfx (https · wss) 는 파이썬 도우미에서 쓰지 않음 (jb · node 서버에서)"""
@@ -163,6 +267,7 @@ def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, us
     mp = min(int(C.get('maxPacket') or 16777216), 16777216); ps = int(C.get('perSec') or 0); mc = int(C.get('maxClients') or 0)
     if C.get('pfx'): print('⚠ serverSettings.json 의 pfx (https · wss) 는 파이썬 도우미가 쓰지 않습니다 — jb · node 서버에서 쓰십시오', file=sys.stderr, flush=True)
     b = Bridge(); b.port = port; b.settings = {'port': port, 'host': host, 'maxPacket': mp, 'perSec': ps, 'maxClients': mc}
+    b.ban_file = os.path.join(os.getcwd(), 'data', 'bans.json'); b._bans_load()
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); srv.bind((host, port)); srv.listen(64)
     if S: print('⇄ serverSettings.json — maxPacket %d · perSec %d · maxClients %d%s' % (mp, ps, mc, ' · 이 PC 만 (127.0.0.1)' if host == '127.0.0.1' else ''), flush=True)
@@ -173,7 +278,7 @@ def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, us
         try: sock.sendall(bytes([0x88, 2, code >> 8, code & 255]))
         except OSError: pass
 
-    def client(sock):
+    def client(sock, ip):
         buf = b''
         while b'\r\n\r\n' not in buf:
             d = sock.recv(4096)
@@ -181,12 +286,15 @@ def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, us
             buf += d
         head, buf = buf.split(b'\r\n\r\n', 1)
         key = [l.split(b':', 1)[1].strip() for l in head.split(b'\r\n') if l.lower().startswith(b'sec-websocket-key:')]
+        if ip in b.ban_ips:   # IP 밴
+            if key: print('⛔ 밴된 IP %s 의 접속을 막았습니다' % ip, flush=True)
+            sock.sendall(b'HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 6\r\nConnection: close\r\n\r\nbanned'); sock.close(); return
         if not key: _http(sock, head, buf, b); return
         if mc and len(b.peers) >= mc:   # 동시 접속 (serverSettings.json maxClients)
             sock.sendall(b'HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); sock.close(); return
         acc = base64.b64encode(hashlib.sha1(key[0] + b'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest())
         sock.sendall(b'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + b'\r\n\r\n')
-        peer = _WsPeer(sock); b.peers.add(peer); frag = b''; msec = [0, 0]
+        b.seq += 1; peer = _WsPeer(sock, b.seq, ip); b.peers.add(peer); frag = b''; msec = [0, 0]
         try:
             while True:
                 while len(buf) < 2:
@@ -236,6 +344,13 @@ def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, us
                 if now != rate['sec']: rate['sec'], rate['ip'] = now, {}
                 n = rate['ip'].get(addr[0], 0) + 1; rate['ip'][addr[0]] = n
                 if n > ps: s.close(); continue
-            threading.Thread(target=client, args=(s,), daemon=True).start()
+            threading.Thread(target=client, args=(s, addr[0]), daemon=True).start()
     b.run = run
+    if use_console:   # 서버 콘솔 (server.bat 창) — 표준 입력 한 줄씩
+        def con():
+            try:
+                for line in sys.stdin: b._console_line(line.rstrip('\r\n'))
+            except (OSError, ValueError): pass
+        threading.Thread(target=con, daemon=True).start()
+        print('  콘솔 명령: /help · /list · /kick · /banip · /banid · /unban · /bans (그 밖의 줄은 b.console(lambda line: …))', flush=True)
     return b

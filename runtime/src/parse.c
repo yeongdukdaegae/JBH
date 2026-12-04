@@ -253,6 +253,9 @@ static Node *primary(void) {
                     else if (id && !strcmp(id, "angle") && (strieq(prop, "x") || strieq(prop, "y") || strieq(prop, "z"))) { ax = strieq(prop, "x") ? 0 : strieq(prop, "y") ? 1 : 2; aid = NULL; }
                     if (ax >= 0) { Node *x = N(N_OBJPROP, t->line); x->id = aid; x->prop = ax == 0 ? "angle.X" : ax == 1 ? "angle.Y" : "angle.Z"; x->key = K_ROTX + ax; x->colLib = t->v; return x; }
                 }
+                if (strieq(prop, "squashable") || strieq(prop, "softbody")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = strieq(prop, "squashable") ? "squashable" : "softBody"; x->key = strieq(prop, "squashable") ? K_WSQ : K_WSB; x->colLib = t->v; return x; }   /* wak.obj.id.squashable · softBody (bit · 읽고 쓰기) */
+                if (strieq(prop, "deformable")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = "deformable"; x->key = K_WDF; x->colLib = t->v; return x; }   /* wak.obj.id.deformable (bit · 읽고 쓰기 · 가변체) */
+                if (strieq(prop, "pieces")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = "pieces"; x->key = K_WPC; x->colLib = t->v; return x; }   /* wak.obj.id.pieces (int · 읽기 전용 · 갈라진 조각 수) */
                 if (strieq(prop, "iscollided") || strieq(prop, "collidedobj")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = prop; x->key = strieq(prop, "iscollided") ? K_ISCOL : K_COLID; x->colLib = t->v; return x; }
                 if (strieq(prop, "animeframe")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = prop; x->key = K_ANIFR; x->colLib = t->v; return x; }
                 if (strieq(prop, "isbuttonpushed") || strieq(prop, "isbuttonrelease") || strieq(prop, "isbuttonreleased")) {
@@ -443,7 +446,7 @@ static Node *stmt(void) {
         }
         if (nx->t == T_OP && (!strcmp(nx->v, "(") || !strcmp(nx->v, "."))) {
             Node *c = primary();
-            if (c->k == N_OBJPROP && c->key >= K_ROTX && isOp("=")) { S->p++; Node *e = expr(); semi(); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X = 각도; */
+            if (c->k == N_OBJPROP && c->key >= K_ROTX && isOp("=")) { S->p++; Node *e = expr(); semi(); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X = 각도; · wak.obj.id.squashable = bit; */
             if (c->k != N_CALL) EL(t->line, "값만 단독으로 쓸 수 없습니다 — 명령어 호출이어야 합니다 (예: jaw.log(\"hi\");)");
             if (!strcmp(c->name, "setParent") && isOp("(")) {
                 S->p++; Node *ch = expr(); opx(")");
@@ -493,6 +496,11 @@ static Node *useStmt(void) {
         int cpp = !strcmp(lib->v, "cpp"), cs = !strcmp(lib->v, "cs");
         if (cs ? !(L > 3 && !strcmp(x + L - 3, ".cs")) : cpp ? !(L > 4 && !strcmp(x + L - 4, ".cpp")) : !(L > 2 && !strcmp(x + L - 2, ".c"))) E("Use %s 에는 %s 파일을 적습니다 (받은 것: \"%s\")", lib->v, cs ? ".cs" : cpp ? ".cpp" : ".c", x);
         libId = srcLibId(x);
+    } else if (!strcmp(lib->v, "python") && T()->t == T_STR) {   /* Use python "lib/x.py" call al; — 파이썬 파일의 def 를 명령어로 (py.c) */
+        Tok *ps = &S->toks[S->p++]; const char *x = ps->v; size_t L = strlen(x);
+        if (!(L > 3 && !strcmp(x + L - 3, ".py"))) E("Use python 에는 .py 파일을 적습니다 (받은 것: \"%s\")", x);
+        while (x[0] == '.' && x[1] == '/') x += 2;
+        char *id = jb_fmt("py:%s", x); libId = jb_in(id); free(id);
     }
     if (!isKw("call")) E("'call' 이(가) 필요합니다 (예: Use %s call 이름)", lib->v);
     S->p++; Tok *al = ident("별칭 이름");

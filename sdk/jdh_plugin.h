@@ -47,7 +47,8 @@ enum { JDH_EV_PROJECT = 1,   /* 프로젝트를 엶 (arg = 폴더) */
        JDH_EV_RUNEND,        /* 실행이 끝남 (arg = 종료 코드 글자) */
        JDH_EV_THEME,         /* 테마를 바꿈 (arg = L"0" 기본 · L"1" 다크 · L"2" 라이트 · L"3" 부터 = theme() 로 넣은 테마) */
        JDH_EV_CLOSE,         /* Dev. 를 닫음 */
-       JDH_EV_TAB };         /* (API 2) 보이는 탭이 바뀜 (arg = 경로 · 탭 없음 = L"") — view() 의 창은 이때 h->text() 로 다시 읽음 */
+       JDH_EV_TAB,           /* (API 2) 보이는 탭이 바뀜 (arg = 경로 · 탭 없음 = L"") — view() 의 창은 이때 h->text() 로 다시 읽음 */
+       JDH_EV_OPTION };      /* (0.9.3c) 설정 「표시」 탭에서 option() 체크 상자를 바꿈 (arg = 키) */
 /* 색 (color 로 받음 · COLORREF) — PANEL2 부터 API 2 */
 enum { JDH_C_BG, JDH_C_PANEL, JDH_C_TEXT, JDH_C_DIM, JDH_C_ACCENT, JDH_C_LINE,
        JDH_C_PANEL2, JDH_C_DEEP, JDH_C_ACCENT2,
@@ -69,7 +70,8 @@ enum { JDH_PANE_TOOLBAR = 1,  /* 맨 위 도구 막대 (☰ · 프로젝트 · �
        JDH_PANE_TABS,         /* 탭 줄 */
        JDH_PANE_GUTTER,       /* 줄 번호 */
        JDH_PANE_LOG,          /* 아래 디버그 로그 */
-       JDH_PANE_STATUS };     /* 맨 아래 상태 줄 */
+       JDH_PANE_STATUS,       /* 맨 아래 상태 줄 */
+       JDH_PANE_RIGHT };      /* (0.9.3c) 오른쪽 도구 창 줄 + 사이드바 (side) */
 /* (API 2) ☰ 메뉴의 Dev. 항목 (menuHide) */
 enum { JDH_M_NEWFILE = 1, JDH_M_NEWPROJECT, JDH_M_OPEN, JDH_M_SAVE, JDH_M_CLOSEPROJECT, JDH_M_CHECK, JDH_M_HTML, JDH_M_EXE, JDH_M_APK,
        JDH_M_RUNASK, JDH_M_PORT, JDH_M_SETTINGS, JDH_M_EXPLORE };
@@ -128,6 +130,16 @@ typedef struct JdhHost {
     void (*stop)(void);                        /* ■ 와 같음 */
     int (*running)(void);                      /* 실행 중이면 1 */
     HMODULE (*plugin)(const wchar_t *id);      /* 불러온 다른 플러그인 (부모 등) 의 DLL → GetProcAddress 로 그 플러그인이 내보낸 함수 · 없으면 NULL */
+    /* ---- 오른쪽 사이드바 (0.9.3c · API II 에 덧붙임 · 이 칸이 NULL 이 아닐 때만) ---- */
+    HWND (*side)(const wchar_t *title, const wchar_t *icon);   /* 오른쪽 도구 창 줄에 아이콘 · 누르면 편집기 오른쪽에 펼침 / 다시 누르거나 머리의 — 로 접음 · 폭은 왼쪽 가장자리를 끌어 바꿈
+                                                  (폭 · 펼쳐 둔 것은 dev-settings 에 기억) · 돌려준 HWND 안에 자식 창을 만들어 씀 (크기가 바뀌면 WM_SIZE) */
+    void (*sideOn)(HWND side, int on);         /* 펼침 (1) · 접음 (0) */
+    int (*sideShown)(HWND side);               /* 펼쳐져 있으면 1 */
+    /* ---- 표시 설정 · 사이드바 전체화면 (0.9.3c · API II 에 덧붙임 · 이 칸이 NULL 이 아닐 때만) ---- */
+    int (*option)(const wchar_t *key, const wchar_t *label, int def);   /* 설정 창 「표시」 탭의 「플러그인」 줄에 체크 상자 (label = 보일 글) · 지금 값 (처음 = def · dev-settings 에 기억)
+                                                  · key 는 "플러그인id.이름" 꼴 권장 · 바꾸면 JDH_EV_OPTION (arg = key) · init 안에서 부름 */
+    int (*optGet)(const wchar_t *key);         /* 지금 값 (없으면 0) */
+    void (*sideMax)(HWND side, int on);        /* 사이드바 전체화면 (편집기 · 탭 자리를 덮음 · 디버그 로그는 가리지 않음) · 0 = 되돌림 — 사용자는 머리의 □ 단추로도 */
 } JdhHost;
 JDH_PLUGIN int  jdh_plugin_init(const JdhHost *h);
 JDH_PLUGIN void jdh_plugin_stop(void);

@@ -1,8 +1,34 @@
-0.9.3c
+0.9.4
 추가
+· Fluwery (Use Fluwery call fl; · obJector 하위 · 3D 액체): fl.setLiquid([x, y, z], [w, h, d], "id", 색); = 상자를 입자로 채운 액체 (PBF · 표면은 매끈한 모델) · fl.pour / stopPour = 수도꼭지 · fl.setFluidMate("mat", 점성, 표면장력); · 밀도는 jook 머티리얼 (뜨고 가라앉음) · fl.setSpacing · 값 fl.count("id") · 예제 examples/fluwery (물 · 꿀 · 수은)
+· wakppuBall: wak.setSelfResist("id", 0); = 불변 강체 (찢어지지도 · 찌그러지지도 않음 · 고무막은 판처럼 굳음)
+· Styler: 변수를 퍼오는 연결 (obj.id.변수 · jaw.extends) 은 노란 화살표 · 라이브러리는 화살표 없이 아래 「라이브러리」 칸 (코드 보기의 Use 이름표를 누르면 그 파일) · 누르면 그 줄이 편집기 가운데로 · 스크롤 막대 (누른 자리로 · 끌기) · 설정 「표시」 탭에서 보일 것을 고름 · 사이드바 머리의 □ = 전체화면 (편집기 · 탭 자리 · 디버그 로그는 가리지 않음)
+· 오른쪽 사이드바: 플러그인이 편집기 오른쪽에 접을 수 있는 칸을 둘 수 있음 (오른쪽 줄의 아이콘 · 머리의 — 로 접기 · 왼쪽 가장자리를 끌어 폭 · 다음에 열 때도 그대로) · 플러그인 API II 에 side · sideOn · sideShown
+· 공식 플러그인 Styler: 오른쪽 사이드바에 「코드」 = 지금 파일의 run · func (C · JS · Python 은 함수 · 클래스) 와 안의 갈래 · 서로 부르는 것 · 「프로젝트」 = 파일 사이의 연결 (Use · setup · deBug · extends · #include · import) · 누르면 그 줄 / 그 파일로 · Ctrl+Shift+Y
+· 3D 그리기 · 새총 최적화: 자를 것 없는 삼각형은 바로 넣음 · 정렬은 번호만 · 말랑한 몸 꼭짓점 계산 줄임 (그리기 약 20% · 물렁 몸끼리 부딪힘 칸 해시로 물리 약 35% 줄임)
+· Python 하위 언어 (EXE 만 · 조기 지원): Use python "lib/calc.py" call calc; = 파일의 def 를 명령어로 (형식 힌트 int · float · str · bool 은 검사 · list · dict ↔ compound · bytes ↔ data) · Use python call py; = py.exec · py.eval · py.set · py.get · 파이썬 오류는 그 줄의 오류 · 실행기 안의 CPython (jdh run = JDH 의 파이썬 · build exe = EXE 에 같이 넣음)
+· Python 모듈 분류: 게임 (jdh run · build exe) 에는 Use 한 .py 와 그 파일들이 import 하는 프로젝트 .py 만 들어감 — 서버 쪽 .py (server.py 등) 는 따로 남음
+· Python: import jb (read_text · read_bytes · log · call = .jbl 의 func 부르기) · pip 꾸러미 폴더 lib/site/ · HTML · APK 에서도 돌아감 (Pyodide 를 게임 HTML 에 넣음 · 인터넷 없이 · +약 7 MB · C 확장 꾸러미는 EXE 에서만)
+· jaw.collectGarbage(); — 지금 메모리 정리 (지워진 오브젝트 · 화면 밖 오브젝트의 그리기 캐시 · 말랑한 몸 그리기 사본을 놓고 남는 메모리를 OS 에 돌려줌)
+· 물리 최적화: 움직이지 않는 사각 콜라이더 (2D) · jook 상자 (3D) 중 머티리얼이 같고 딱 붙은 것 (타일맵 등) 을 물리에서 큰 덩어리 하나로 셈 — 짝 검사가 줄고 (3D 타일 900개 + 공 40개: 물리 476 → 32 ms/초) 타일 이음매에 걸리지 않음 · collidedObj 는 가장 가까운 원래 타일
+· wakppuBall: setAdvMate 촘촘함이 축마다 따로 칸을 나눔 (얇은 판자는 두께 쪽 성기게 · 넓은 쪽 촘촘히 · 마디 ≤ 6000) · 연결부가 반 넘게 끊긴 마디는 떨어져 나감 (맞은 자리에 구멍) · 단단한 몸과 부딪힐 때 떨어지는 빠르기 ≤ 반발계수 × 다가온 빠르기
+· wakppuBall 고침: 빠르고 단단한 공이 점토에 박히면 공 · 점토가 아주 빠르게 튀어 나가던 것 (겹친 깊이를 속도로 주던 것 · 마찰 반작용이 없던 것 — 운동량이 생겼음)
+· 강체 점성 (마찰): jook 몸이 말랑한 몸 (점토 등) 안을 지나면 끈적하게 느려짐 (마찰 계수에 비례 · 운동량 보존) · 닿은 동안 미끄러짐 · 구름이 점성으로 줄어듦 · 말랑한 몸 전체 무게로 바닥 마찰 (맞은 점토가 14 → 7 칸만 미끄러짐)
+· 더 부드럽게: 3D 삼각형 정렬을 기수 정렬로 · 작게 보이는 공은 거친 모형 · 말랑한 몸 그리기를 격자 칸 수만큼만 나눔 (새총 예제 삼각형 15.9k → 3.5k · 그리기 7 → 1.5 ms · 브라우저 23 → 45 fps)
+· wakppuBall 고침: 점토가 아직 튀어 오르던 것 — 말랑한 몸끼리 (유리 조각 ↔ 점토) 겹친 깊이가 속도가 되던 것 (점토가 뒤로 날아가고 조각이 바닥을 뚫었음)
+· wakppuBall 가변체 (리깅): wak.setDeformable("id", bit); — 충돌 · 움직임은 단단한 몸 그대로이고 폴리곤이 리그 (자동 격자 뼈대 + wak.addBone("id", [x, y, z], 반지름) 뼈) 를 따라 움직임 · 맞으면 움푹 들어가고 그 부피만큼 둘레가 옆 · 바깥으로 밀려 솟음 · wak.moveBone · wak.clearBones · 값 wak.obj.id.deformable · 2D · 3D · 새총 예제의 점토는 이제 가변체
+· wakppuBall 조각 정리: wak.setDebrisLife("id", ms); = 떨어져 나간 조각이 그 시간 뒤 사라짐 (0 = 그대로) · wak.setDebrisCollide("id", bit); = 그 조각이 부딪히는지 (0 = 그냥 지나 떨어짐) · pieces 는 남은 조각만 셈
+· wakppuBall (Use wakppuBall call wak; · DisPlayer · obJector 하위) — 말랑함: 이 라이브러리가 있는 파일에서 setMaterial 이 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] 을 받음 → setObjMaterialAs 로 입히면 오브젝트가 격자 파츠로 나뉘어 부딪힐 때 눌리고 퍼졌다가 출렁이며 돌아옴 (2D colliders · 3D jook · 그리기만 · 충돌 모양은 그대로) · wak.poke("id", [x, y], 힘); 으로 꾹 누름
+· wakppuBall 3단계 (3D) — wak.setSoftBody("id", true); = 말랑한 jook 몸이 진짜 소프트바디가 됨 (입자 + 모양 맞추기 · 충돌 모양도 찌그러짐 · 젤리처럼 튀고 쌓임) · wak.setMembrane([x, y, z], [w, d], "id", 강성, 색); = 네 변이 고정된 고무막 (공을 떨어뜨리면 출렁이며 튕겨 냄) · 예제 examples/rubberDrop (고무막 위에 공 떨구기 · 바닥 6 가지)
+· 소프트바디가 세게 찌그러진 뒤 움푹 들어간 채 남던 것 고침 (이웃 묶음이 원래 방향도 지킴 · 바닥에서 계속 통통 뛰던 것도 감쇠) · wak.setSquashable("id", bit); = 일부러 그대로 남게 (피구공) · 값 wak.obj.id.softBody · wak.obj.id.squashable (읽기 · 쓰기)
+· wakppuBall 장력 · 파열: wak.setAdvMate("머티리얼", 파열, [장력 한계, 촘촘함, 연결부 수]); (고무막은 찢어져 구멍 · 조각이 생김) · wak.setVunerable([x, y, z], Force, "id"); · 값 wak.getVunerable([x, y, z], "id") · Force (질량과 함께 커지는 힘): setVunerable 의 값 = 취약점의 Force 한계 (float) · wak.setSelfResist("id", Force); = 물체 전체의 Force 한계 (작으면 제 무게에 찢어짐) · 말랑한 몸도 조각으로 갈라짐 (값 wak.obj.id.pieces) · setAdvMate 넷째 칸 = 압축 한계 (밀도 · 없으면 머티리얼 밀도로) · 소프트바디 = 변형되는 강체: 다섯째 칸에 변형 경향성 · 탄성 · 변형 마찰을 이어 붙임 (0 경향성 = 강체 · 탄성 0 + 변형 마찰 = 점토 · 빼면 예전 그대로)
+· 서버 콘솔 명령 (EXE · server.bat 창 · node · python 도우미) — /list · /kick · /banip · /banid · /unban · /bans · /help · 그 밖의 줄은 zer.receive 에 ["console", 0, 줄, 0, 0] · zer.setId · zer.kick · zer.banIp · zer.banId · zer.unban · 식 zer.idOf · zer.bans · 밴 목록 data/bans.json (다시 켜도 그대로)
 · oje.setExRender(거리); — 3D 를 그 거리 밖부터 점점 안개 (배경색) 로 흐리게 · 텍스쳐는 뭉개서 그림 · 2배 거리 밖은 그리지 않음 (0 = 끔)
 · oje.setAntiAliasing(true); — 3D 모서리 계단을 부드럽게 (EXE = 2배 크기로 그려 줄임 · HTML · APK 는 브라우저가 늘 함)
 · 2D 오브젝트: 화면 가운데에서 화면 2배 넓이 밖에 1 초 넘게 있으면 그리기 준비 (글자 그림 등) 를 놓고 기다림 (메모리 절약 · 위치 · 움직임 · 충돌은 그대로) · 화면 밖이지만 2배 안이면 미리 준비 · dis.setObjRenderable("id"); = 어디서나 준비해 둠 · dis.setObjRenderableOut("id"); = 거둠
+· wakppuBall: 조각난 몸의 깨진 안쪽 면을 그림 (벌어진 틈 · 보이는 것만) · 같은 몸의 조각끼리도 부딪혀 무더기로 쌓임 · 탄성 < 1 인 몸은 변형될수록 단단해지고 (가공 경화) 부피를 지켜 눌린 자리 둘레가 솟음 (도넛 꼴)
+· 설정 「기능」 — 「큰 판 (0.x) 업데이트만 받음」 (켜면 0.9.3 → 0.9.4 같은 작은 판은 묻지 않음)
+· 예제 examples/slingshot — 새총으로 나무 판자 (쪼개짐) · 점토 (움푹) · 돌 (유리구슬이 부서짐) 쏘기
 변경
 · 장면마다 2D / 3D — 장면마다 setDisplay · setupObject 를 따로 부르고, 그때 그 장면이 2D (DisPlayer) 인지 3D (obJector) 인지 정해짐 (배경색도 장면마다) · 한 프로젝트에 DisPlayer 와 obJector 를 같이 써도 됨 · 같은 장면에서 섞으면 그 줄에서 Brothers Burst 오류 (전에는 프로그램 전체가 검사 오류)
 개선

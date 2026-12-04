@@ -1,3 +1,6 @@
+#if defined(__linux__) || defined(_WIN32)
+#include <malloc.h>
+#endif
 /* 화면 (SDL2) — 편집기 disUI 의 paint · textImg · texDraw · glowO 와 같은 모양으로 그림 · 입력 (키 · 마우스 · 터치)
  *   좌표: 화면 가운데 (0, 0) · 위쪽 + · 1 단위 = 화면의 논리 픽셀 (dis.setResol(n) 이면 짧은 쪽이 n 단위)
  */
@@ -736,6 +739,62 @@ static void drawPrep(Obj *o, double sc) {
         imgTex(im);
     }
 }
+/* wakppuBall (2D): 사각형 · 원 · 다각형을 잘게 나눈 삼각형으로 — 꼭짓점마다 격자 마디의 벗어난 양을 더해 그림 (텍스쳐는 오브젝트 상자에 폄) */
+static void softDraw2(Obj *o, double cx, double cy, double px, double py, double sw, double sh, double rot, SDL_Texture *t, Img *im, SDL_Color mod) {
+    const Soft *sf = o->soft; int G = sf->n * 4; if (G < 8) G = 8; if (G > 32) G = 32;
+    int cap = 0, nv = 0, ni = 0; double (*L)[2] = NULL; int *idx = NULL;
+    #define PUSHV(x_, y_) do { if (nv == cap) { cap = cap ? cap * 2 : 256; L = jb_realloc(L, sizeof(double) * 2 * cap); } L[nv][0] = (x_); L[nv][1] = (y_); nv++; } while (0)
+    #define PUSHI(a_, b_, c_) do { idx = jb_realloc(idx, sizeof(int) * (ni + 3)); idx[ni++] = (a_); idx[ni++] = (b_); idx[ni++] = (c_); } while (0)
+    if (o->kind == OK_CIRCLE) {   /* 정사각 격자를 원으로 폄 (가운데에 아주 작은 삼각형이 몰리지 않게 · 정수 픽셀에 맞춰도 구멍이 안 남) */
+        for (int j = 0; j <= G; j++) for (int i = 0; i <= G; i++) { double x = 2.0 * i / G - 1, y = 1 - 2.0 * j / G; PUSHV(0.5 * x * sqrt(1 - y * y / 2), 0.5 * y * sqrt(1 - x * x / 2)); }
+        for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) { int a = j * (G + 1) + i; PUSHI(a, a + 1, a + G + 2); PUSHI(a, a + G + 2, a + G + 1); }
+    } else if (o->kind == OK_POLY && o->npts >= 3) {
+        int k = sf->n * 2; if (k < 2) k = 2;
+        for (int f = 1; f + 1 < o->npts; f++) {   /* fillPoly 처럼 첫 꼭짓점에서 부채꼴 · 삼각형마다 k × k 로 */
+            double A[2] = {o->pts[0][0] / o->pbase[0], o->pts[0][1] / o->pbase[1]}, B[2] = {o->pts[f][0] / o->pbase[0], o->pts[f][1] / o->pbase[1]}, C[2] = {o->pts[f + 1][0] / o->pbase[0], o->pts[f + 1][1] / o->pbase[1]};
+            if (o->scale[0] < 0) { A[0] = -A[0]; B[0] = -B[0]; C[0] = -C[0]; }
+            if (o->scale[1] < 0) { A[1] = -A[1]; B[1] = -B[1]; C[1] = -C[1]; }
+            int base = nv;
+            for (int i = 0; i <= k; i++) for (int j = 0; j <= k - i; j++) { double a = (double)i / k, b = (double)j / k; PUSHV(A[0] + (B[0] - A[0]) * a + (C[0] - A[0]) * b, A[1] + (B[1] - A[1]) * a + (C[1] - A[1]) * b); }
+            #define SIX(i, j) (base + (i) * (k + 1) - (i) * ((i) - 1) / 2 + (j))
+            for (int i = 0; i < k; i++) for (int j = 0; j < k - i; j++) { PUSHI(SIX(i, j), SIX(i + 1, j), SIX(i, j + 1)); if (j < k - 1 - i) PUSHI(SIX(i + 1, j), SIX(i + 1, j + 1), SIX(i, j + 1)); }
+            #undef SIX
+        }
+    } else {
+        for (int j = 0; j <= G; j++) for (int i = 0; i <= G; i++) PUSHV((double)i / G - 0.5, 0.5 - (double)j / G);
+        for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) { int a = j * (G + 1) + i; PUSHI(a, a + 1, a + G + 2); PUSHI(a, a + G + 2, a + G + 1); }
+    }
+    #undef PUSHV
+    #undef PUSHI
+    double sx = 0, sy = 0, rw = 1, rh = 1; int fx = 0, fy = 0;
+    if (t) { sx = fmin(o->tex.x1, o->tex.x2); sy = fmin(o->tex.y1, o->tex.y2); rw = fabs(o->tex.x2 - o->tex.x1); rh = fabs(o->tex.y2 - o->tex.y1); fx = o->tex.x2 < o->tex.x1; fy = o->tex.y2 < o->tex.y1; }
+    SDL_Vertex *v = jb_alloc(sizeof(SDL_Vertex) * (nv ? nv : 1));
+    for (int i = 0; i < nv; i++) {
+        double q[3] = {L[i][0] + 0.5, L[i][1] + 0.5, 0}, d[3]; soft_at(sf, q, d);
+        double x = cx + (L[i][0] + d[0]) * sw, y = cy + (L[i][1] + d[1]) * sh;
+        if (rot) rotPt(px, py, rot, x, y, &x, &y);
+        w2s(x, y, &v[i].position.x, &v[i].position.y); v[i].color = mod;
+        v[i].position.x = roundf(v[i].position.x); v[i].position.y = roundf(v[i].position.y);   /* 정수 픽셀에 맞춤 — 잘게 나눈 삼각형 사이에 금 (틈) 이 생기지 않게 (SDL 소프트웨어 렌더러는 소수 좌표의 이웃 삼각형 사이를 비움) */
+        double tu = q[0], tv = 1 - q[1]; if (fx) tu = 1 - tu; if (fy) tv = 1 - tv;
+        v[i].tex_coord.x = t ? (float)((sx + tu * rw) / im->w) : 0; v[i].tex_coord.y = t ? (float)((sy + tv * rh) / im->h) : 0;
+    }
+    if (t) geomTex(t, v, nv, idx, ni, mod); else SDL_RenderGeometry(ren, NULL, v, nv, idx, ni);
+    free(v); free(L); free(idx);
+}
+static void softDrawO(Obj *o, double px, double py, double sw, double sh, double rot, double al, int ov, double oa) {
+    if (o->hasTex && o->tex.ref) {
+        Img *im = o->tex.ref; TexUse keep = o->tex;
+        if (o->texRot != 0 && imgLoad(im)) { Img *R = rotImg(o, im); if (R) { im = R; o->tex.x1 = 0; o->tex.y1 = 0; o->tex.x2 = R->w; o->tex.y2 = R->h; } }
+        SDL_Texture *t = imgTex(im);
+        if (t) {
+            softDraw2(o, o->pos[0], o->pos[1], px, py, sw, sh, rot, t, im, col(o->color, al));
+            if (ov) { SDL_Texture *s2 = imgSil(im); if (s2) softDraw2(o, o->pos[0], o->pos[1], px, py, sw, sh, rot, s2, im, col(o->ovColor, oa)); }
+        }
+        o->tex = keep; return;
+    }
+    softDraw2(o, px, py, px, py, sw, sh, rot, NULL, NULL, col(o->color, al));
+    if (ov) softDraw2(o, px, py, px, py, sw, sh, rot, NULL, NULL, col(o->ovColor, oa));
+}
 static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
     if (o->kind == OK_NONE || o->kind == OK_M3D || o->kind == OK_F3D || o->alpha == 0) return;
     double px = o->pos[0], py = o->pos[1], sw = fabs(o->scale[0]), sh = fabs(o->scale[1]);
@@ -759,6 +818,7 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
     int ov = o->hasOv && o->ovA > 0; double oa = ov ? al * o->ovA / 255.0 : 0;
     double sc = TX_d * (ui ? 1 : TX_z);
     if (o->hasGlow && o->glowS > 0) glowDraw(o, px, py, sw, sh, rot, al, sc);
+    if (o->soft && o->soft->dim == 2 && (!o->soft->idle || o->soft->shaped) && o->kind != OK_TEXT && !(o->hasTex && o->tex.ref && o->tex.ref->tlc)) { softDrawO(o, px, py, sw, sh, rot, al, ov, oa); return; }
     if (o->kind == OK_TEXT) {
         RC *rc = rcOf(o);
         textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
@@ -933,7 +993,28 @@ struct Obj *rd_pick3d(double ux, double uy, struct Obj **model) {   /* 화면 �
 }
 static Tri3 *T3B; static int nT3B, capT3B;
 static Tri3 *triPush(void) { if (nT3B == capT3B) { capT3B = capT3B ? capT3B * 2 : 1024; T3B = jb_realloc(T3B, sizeof(Tri3) * capT3B); } T3B[nT3B].seq = nT3B; return &T3B[nT3B++]; }
-static int triCmp(const void *a, const void *b) { const Tri3 *A = a, *B = b; if (A->lay != B->lay) return A->lay - B->lay; float x = A->depth, y = B->depth; if (x != y) return x < y ? 1 : -1; return A->seq - B->seq; }
+static __attribute__((unused)) int triCmp(const void *a, const void *b) { const Tri3 *A = a, *B = b; if (A->lay != B->lay) return A->lay - B->lay; float x = A->depth, y = B->depth; if (x != y) return x < y ? 1 : -1; return A->seq - B->seq; }
+static int *T3O;   /* 정렬한 차례 (triSort) — 88 바이트 구조체를 두 번 옮기지 않고 번호만 */
+static void triSort(void) {
+    static unsigned long long *K, *K2; static int *I, *I2, *P, capK;
+    int n = nT3B; if (n > capK) { capK = n + 1024; K = jb_realloc(K, 8 * capK); K2 = jb_realloc(K2, 8 * capK); I = jb_realloc(I, sizeof(int) * capK); I2 = jb_realloc(I2, sizeof(int) * capK); P = jb_realloc(P, sizeof(int) * capK); }
+    T3O = I; if (n < 2) { if (n == 1) I[0] = 0; return; }
+    if (n > capK) { capK = n + 1024; K = jb_realloc(K, 8 * capK); K2 = jb_realloc(K2, 8 * capK); I = jb_realloc(I, sizeof(int) * capK); I2 = jb_realloc(I2, sizeof(int) * capK); P = jb_realloc(P, sizeof(int) * capK); }
+    for (int i = 0; i < n; i++) {   /* 키 = 층 (위 32 비트) · 깊이를 거꾸로 (아래 32 비트) — 같으면 기수 정렬이 안정적이라 넣은 차례 그대로 */
+        unsigned u; float f = T3B[i].depth; memcpy(&u, &f, 4); u = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
+        K[i] = ((unsigned long long)(unsigned)(T3B[i].lay + 0x40000000) << 32) | (unsigned)~u; I[i] = i;
+    }
+    int cnt[256];
+    for (int sh = 0; sh < 64; sh += 8) {
+        unsigned long long a0 = K[0] >> sh & 255; int same = 1; for (int i = 1; i < n && same; i++) if ((K[i] >> sh & 255) != a0) same = 0;
+        if (same) continue;
+        memset(cnt, 0, sizeof cnt); for (int i = 0; i < n; i++) cnt[K[i] >> sh & 255]++;
+        for (int b = 0, t = 0; b < 256; b++) { int c = cnt[b]; cnt[b] = t; t += c; }
+        for (int i = 0; i < n; i++) { int d = cnt[K[i] >> sh & 255]++; K2[d] = K[i]; I2[d] = I[i]; }
+        unsigned long long *tk = K; K = K2; K2 = tk; int *ti = I; I = I2; I2 = ti;
+    }
+    T3O = I; (void)P;
+}
 static float T3_YMAX; static int T3_GROUND;   /* 지금 넣는 삼각형의 ymax · 바닥이면 -1 이 아닌 바닥 번호 */
 static double C3R[3], C3U[3], C3F[3], C3E[3], C3f, C3W, C3H;
 static inline double dot3(const double *a, const double *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -994,7 +1075,13 @@ static void triSub(const CV *A, const CV *B, const CV *C, SDL_Color col, SDL_Tex
     else if (m == nbc) { CV M = cvLerp(B, C, 0.5); triSub(A, B, &M, col, t, uvm, depth + 1); triSub(A, &M, C, col, t, uvm, depth + 1); }
     else { CV M = cvLerp(C, A, 0.5); triSub(A, B, &M, col, t, uvm, depth + 1); triSub(&M, B, C, col, t, uvm, depth + 1); }
 }
+static inline int cvInside(const CV *p, double hw, double hh) {   /* 가까운 면 · 시야 네 면 안쪽 (자를 것 없음) */
+    double z = p->c[2], x = p->c[0] * C3f, y = p->c[1] * C3f;
+    return z >= NEAR3 && x + z * hw >= 0 && -x + z * hw >= 0 && y + z * hh >= 0 && -y + z * hh >= 0;
+}
 static void triEmit(CV a, CV b, CV c, SDL_Color col, SDL_Texture *t, const double *uvm) {
+    { double hw = C3W / 2 * 1.02, hh = C3H / 2 * 1.02;   /* 대부분의 삼각형은 통째로 안쪽 — 자르기 (복사 · 다섯 번 돌기) 없이 바로 */
+      if (cvInside(&a, hw, hh) && cvInside(&b, hw, hh) && cvInside(&c, hw, hh)) { triSub(&a, &b, &c, col, t, uvm, 0); return; } }
     CV in[3] = {a, b, c}, out[4]; int n = 0;
     for (int i = 0; i < 3; i++) {
         const CV *p = &in[i], *q = &in[(i + 1) % 3]; int pi = p->c[2] >= NEAR3, qi = q->c[2] >= NEAR3;
@@ -1058,6 +1145,159 @@ static inline double frPlane(int k, const double *v) {
     return k == 0 ? v[0] * C3f + v[2] * hw : k == 1 ? -v[0] * C3f + v[2] * hw : k == 2 ? v[1] * C3f + v[2] * hh : -v[1] * C3f + v[2] * hh;
 }
 static double G3[64]; static int nG3;   /* 이 프레임의 바닥 높이들 */
+/* wakppuBall: 말랑한 3D 모델은 삼각형을 잘게 나눈 사본으로 그림 (꼭짓점이 적은 상자도 격자대로 휘게) — 모델 · 분할마다 하나 기억 */
+typedef struct { Model3 *src; int n; Model3 *m; } SoftMC;
+static SoftMC *SMC; static int nSMC;
+static Model3 *softMesh(Model3 *md, const Soft *sf) {
+    int key = sf->n * 1000000 + sf->na[0] * 10000 + sf->na[1] * 100 + sf->na[2];
+    for (int i = 0; i < nSMC; i++) if (SMC[i].src == md && SMC[i].n == key) return SMC[i].m;
+    int tot = 0; for (int pi = 0; pi < md->np; pi++) tot += md->p[pi].ntri;
+    /* 삼각형마다 나눔 수 = 그 삼각형이 걸친 격자 칸 수 (축마다 따로: 얇은 판의 두께 쪽은 적게) — 예전엔 모든 삼각형을 가장 촘촘한 축의 2 배로 나눠 판자 하나가 삼각형 2만 개였음 */
+    int *KT = jb_alloc(sizeof(int) * (tot ? tot : 1)), q0 = 0; long sum = 0; double fac = 1;
+    for (int pass = 0; pass < 8; pass++) {
+        q0 = 0; sum = 0;
+        for (int pi = 0; pi < md->np; pi++) for (int ti = 0; ti < md->p[pi].ntri; ti++) {
+            double c = 1;
+            for (int e = 0; e < 3; e++) { const double *A = md->v[md->p[pi].t[ti][e]], *B = md->v[md->p[pi].t[ti][(e + 1) % 3]]; double d = 0; for (int a = 0; a < 3; a++) { double na = a < sf->dim ? (sf->na[a] > 0 ? sf->na[a] : sf->n) : 1, x = fabs(A[a] - B[a]) / sf->ext[a] * na; d = fmax(d, x); } c = fmax(c, d); }
+            int k = (int)ceil(c * fac - 1e-9); if (k < 1) k = 1; if (k > 64) k = 64; KT[q0++] = k; sum += (long)k * k;
+        }
+        if (sum <= 40000) break; fac *= sqrt(40000.0 / sum) * 0.95;
+    }
+    Model3 *m = md;
+    if (sum > tot && tot) {
+        m = jb_calloc(sizeof(Model3)); m->name = md->name; m->np = md->np; m->p = jb_calloc(sizeof(Part3) * (md->np ? md->np : 1));
+        long nvTot = 0; for (int i = 0; i < tot; i++) nvTot += (long)(KT[i] + 1) * (KT[i] + 2) / 2;
+        m->v = jb_alloc(sizeof(double) * 3 * (size_t)nvTot);
+        float (*uvv)[2] = jb_alloc(sizeof(float) * 2 * (65 * 66 / 2));
+        int qi = 0;
+        for (int pi = 0; pi < md->np; pi++) {
+            Part3 *s0 = &md->p[pi], *d0 = &m->p[pi]; *d0 = *s0; long nt0 = 0; for (int ti = 0; ti < s0->ntri; ti++) nt0 += (long)KT[qi + ti] * KT[qi + ti];
+            d0->t = jb_alloc(sizeof(int) * 3 * (nt0 ? nt0 : 1)); d0->uv = s0->uv ? jb_alloc(sizeof(float) * 6 * (nt0 ? nt0 : 1)) : NULL;
+            int nt = 0;
+            for (int ti = 0; ti < s0->ntri; ti++) {
+                int k = KT[qi++];
+                const double *A = md->v[s0->t[ti][0]], *B = md->v[s0->t[ti][1]], *C = md->v[s0->t[ti][2]]; int base = m->nv;
+                for (int i = 0; i <= k; i++) for (int j = 0; j <= k - i; j++) {
+                    double a = (double)i / k, b = (double)j / k; double *V = m->v[m->nv++];
+                    for (int q = 0; q < 3; q++) V[q] = A[q] + (B[q] - A[q]) * a + (C[q] - A[q]) * b;
+                    if (s0->uv) { const float *u = s0->uv[ti]; int o = m->nv - 1 - base; uvv[o][0] = (float)(u[0] + (u[2] - u[0]) * a + (u[4] - u[0]) * b); uvv[o][1] = (float)(u[1] + (u[3] - u[1]) * a + (u[5] - u[1]) * b); }
+                }
+                #define SIX(i, j) ((i) * (k + 1) - (i) * ((i) - 1) / 2 + (j))
+                for (int i = 0; i < k; i++) for (int j = 0; j < k - i; j++) {
+                    int tri[2][3] = {{SIX(i, j), SIX(i + 1, j), SIX(i, j + 1)}, {SIX(i + 1, j), SIX(i + 1, j + 1), SIX(i, j + 1)}};
+                    for (int h = 0; h < (j < k - 1 - i ? 2 : 1); h++) {
+                        for (int q = 0; q < 3; q++) { d0->t[nt][q] = base + tri[h][q]; if (d0->uv) { d0->uv[nt][q * 2] = uvv[tri[h][q]][0]; d0->uv[nt][q * 2 + 1] = uvv[tri[h][q]][1]; } }
+                        nt++;
+                    }
+                }
+                #undef SIX
+            }
+            d0->ntri = nt;
+        }
+        free(uvv);
+    }
+    free(KT);
+    SMC = jb_realloc(SMC, sizeof(SoftMC) * (nSMC + 1)); SMC[nSMC].src = md; SMC[nSMC].n = key; SMC[nSMC].m = m; nSMC++;
+    return m;
+}
+void rd_gc_caches(void) {   /* jaw.collectGarbage — 말랑한 몸 그리기 사본 (필요하면 다음 그림에서 다시 만듦) · 남는 힙을 OS 에 */
+    for (int i = 0; i < nSMC; i++) {
+        Model3 *m = SMC[i].m; if (m == SMC[i].src) continue;
+        for (int p = 0; p < m->np; p++) { free(m->p[p].t); free(m->p[p].uv); }
+        free(m->p); free(m->v); free(m);
+    }
+    free(SMC); SMC = NULL; nSMC = 0;
+#if defined(__GLIBC__)
+    malloc_trim(0);
+#elif defined(_WIN32)
+    _heapmin();
+#endif
+}
+/* 모델 자리 (x, y, z) → 크기 → Z → X → Y 돌림 → 위치 (W) · 카메라 공간 (Cm) */
+typedef struct { double s[3], P[3], cx, sx, cy, sy, cz, sz; } XF3;
+static void xf3(const XF3 *f, double x, double y, double z, double *W, double *Cm) {
+    double t; x *= f->s[0]; y *= f->s[1]; z *= f->s[2];
+    t = x * f->cz - y * f->sz; y = x * f->sz + y * f->cz; x = t;
+    t = y * f->cx - z * f->sx; z = y * f->sx + z * f->cx; y = t;
+    t = x * f->cy + z * f->sy; z = -x * f->sy + z * f->cy; x = t;
+    W[0] = x + f->P[0]; W[1] = y + f->P[1]; W[2] = z + f->P[2];
+    double d[3] = {W[0] - C3E[0], W[1] - C3E[1], W[2] - C3E[2]}; Cm[0] = dot3(d, C3R); Cm[1] = dot3(d, C3U); Cm[2] = dot3(d, C3F);
+}
+/* 말랑한 몸의 격자 자리 q (0 ~ 1) → 모델 자리 (공 몸이면 정육면체를 공으로 폄 · sbOn 과 같은 식) + 그 조각의 변형 */
+static void softLatP(const Soft *sf, const double *q, int comp, double *x) {
+    double g[3] = {2 * q[0] - 1, 2 * q[1] - 1, 2 * q[2] - 1}, d[3];
+    if (sf->ball) { double x2 = g[0] * g[0], y2 = g[1] * g[1], z2 = g[2] * g[2]; double h[3] = {g[0] * sqrt(fmax(0, 1 - y2 / 2 - z2 / 2 + y2 * z2 / 3)), g[1] * sqrt(fmax(0, 1 - z2 / 2 - x2 / 2 + z2 * x2 / 3)), g[2] * sqrt(fmax(0, 1 - x2 / 2 - y2 / 2 + x2 * y2 / 3))}; memcpy(g, h, sizeof g); }
+    soft_at_c(sf, q, comp, d);
+    for (int a = 0; a < 3; a++) x[a] = sf->lo[a] + (g[a] + 1) / 2 * sf->ext[a] + d[a] * sf->ext[a];
+}
+/* 깨진 안쪽 면: 서로 다른 조각에 속한 이웃 마디 (i, j) 사이 — 두 마디 가운데의 평면에 조각마다 하나씩 (i 쪽은 j 를 향함 · j 쪽은 i 를 향함)
+   보이는 것만: 뒷면 · 아직 붙어 있어 서로 가리는 면 (두 쪽 꼭짓점이 거의 같은 자리) · 그리기 범위 밖은 넣지 않음 · 색 = 오브젝트 색을 조금 어둡게 (속살) */
+static void fracFaces(Obj *o, const Soft *sf, const XF3 *xf, int ground, int nLO, Obj **LO) {
+    int N0 = softN(sf, 0), N1 = softN(sf, 1), st[3] = {1, N0, N0 * N1}; const int *na = sf->na; int r, g, b; hexRGB(o->color, &r, &g, &b);
+    int al = o->alpha >= 0 ? o->alpha : 255;
+    for (int i = 0; i < sf->nn; i++) {
+        int k[3] = {i % N0, (i / N0) % N1, i / (N0 * N1)};
+        for (int ax = 0; ax < 3; ax++) {
+            if (k[ax] >= na[ax]) continue; int j = i + st[ax], ci = sf->comp[i], cj = sf->comp[j]; if (ci == cj) continue;
+            if (sf->cgone && (sf->cgone[ci] || sf->cgone[cj])) continue;   /* 사라진 조각의 안쪽 면도 뺌 (남은 쪽에 틈은 보이지 않게) */
+            int b1 = (ax + 1) % 3, b2 = (ax + 2) % 3; double q[4][3];
+            static const int SG[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+            for (int c = 0; c < 4; c++) {
+                q[c][ax] = (k[ax] + 0.5) / na[ax];
+                q[c][b1] = fmin(1, fmax(0, (k[b1] + 0.5 * SG[c][0]) / na[b1])); q[c][b2] = fmin(1, fmax(0, (k[b2] + 0.5 * SG[c][1]) / na[b2]));
+            }
+            double WA[4][3], CA[4][3], WB[4][3], CB[4][3], x[3], gap = 0;
+            for (int c = 0; c < 4; c++) {
+                softLatP(sf, q[c], ci, x); xf3(xf, x[0], x[1], x[2], WA[c], CA[c]);
+                softLatP(sf, q[c], cj, x); xf3(xf, x[0], x[1], x[2], WB[c], CB[c]);
+                double d[3] = {WA[c][0] - WB[c][0], WA[c][1] - WB[c][1], WA[c][2] - WB[c][2]}; gap = fmax(gap, dot3(d, d));
+            }
+            double cell = fabs(xf->s[ax]) * sf->ext[ax] / na[ax];
+            if (gap < (0.04 * cell) * (0.04 * cell)) continue;   /* 아직 붙어 있음 = 다른 조각이 가림 */
+            for (int side = 0; side < 2; side++) {
+                double (*Wq)[3] = side ? WB : WA, (*Cq)[3] = side ? CB : CA, np_[3], Wn[3], Cn[3], qn[3];
+                int node = side ? j : i, cc = side ? cj : ci; for (int a = 0; a < 3; a++) qn[a] = (double)((node / st[a]) % softN(sf, a)) / na[a];
+                softLatP(sf, qn, cc, np_); xf3(xf, np_[0], np_[1], np_[2], Wn, Cn);
+                double ctr[3] = {0, 0, 0}; for (int c = 0; c < 4; c++) for (int a = 0; a < 3; a++) ctr[a] += Wq[c][a] / 4;
+                double out[3] = {ctr[0] - Wn[0], ctr[1] - Wn[1], ctr[2] - Wn[2]};   /* 바깥 = 마디에서 면 쪽 */
+                for (int t = 0; t < 2; t++) {
+                    int ia = 0, ib = t ? 2 : 1, ic = t ? 3 : 2;
+                    double e1[3], e2[3], nn[3]; for (int a = 0; a < 3; a++) { e1[a] = Wq[ib][a] - Wq[ia][a]; e2[a] = Wq[ic][a] - Wq[ia][a]; }
+                    cross3(e1, e2, nn); if (dot3(nn, nn) < 1e-24) continue; norm3(nn);
+                    if (dot3(nn, out) < 0) { int s_ = ib; ib = ic; ic = s_; for (int a = 0; a < 3; a++) nn[a] = -nn[a]; }
+                    double toE[3] = {C3E[0] - Wq[ia][0], C3E[1] - Wq[ia][1], C3E[2] - Wq[ia][2]};
+                    if (dot3(nn, toE) <= 0) continue;   /* 뒷면 */
+                    if (OJE_EXR > 0 && triDist2(C3E, Wq[ia], Wq[ib], Wq[ic]) > 4 * OJE_EXR * OJE_EXR) continue;
+                    if (OJE_RMODE) {
+                        if (OJE_RDIST > 0 && triDist2(C3E, Wq[ia], Wq[ib], Wq[ic]) > OJE_RDIST * OJE_RDIST) continue;
+                        if (OJE_RMODE == 2) {
+                            int ou = Cq[ia][2] < NEAR3 && Cq[ib][2] < NEAR3 && Cq[ic][2] < NEAR3;
+                            for (int kk = 0; kk < 4 && !ou; kk++) ou = frPlane(kk, Cq[ia]) < 0 && frPlane(kk, Cq[ib]) < 0 && frPlane(kk, Cq[ic]) < 0;
+                            if (ou) continue;
+                        }
+                    }
+                    double lit = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)), lc[3] = {lit, lit, lit};
+                    for (int L = 0; L < nLO; L++) {
+                        Obj *lo = LO[L]; if (lo == o) continue;
+                        double d[3] = {lo->pos[0] - ctr[0], lo->pos[1] - ctr[1], lo->m3->z - ctr[2]}, dd = dot3(d, d), dl_ = sqrt(dd);
+                        double f = dl_ < 1e-9 ? 1 : fmax(0, dot3(nn, d) / dl_); f *= lo->m3->lightK / (1 + dd / 16);
+                        for (int qq = 0; qq < 3; qq++) lc[qq] += f * lo->m3->lightC[qq];
+                    }
+                    SDL_Color col = {(Uint8)fmin(255, r * 0.8 * lc[0]), (Uint8)fmin(255, g * 0.8 * lc[1]), (Uint8)fmin(255, b * 0.8 * lc[2]), (Uint8)al};
+                    if (Cq[ia][2] > NEAR3 && Cq[ib][2] > NEAR3 && Cq[ic][2] > NEAR3) {
+                        if (nH3 == capH3) { capH3 = capH3 ? capH3 * 2 : 256; H3 = jb_realloc(H3, sizeof(Hit3) * capH3); }
+                        Hit3 *ht = &H3[nH3++]; ht->face = NULL; ht->model = o; int ix[3] = {ia, ib, ic};
+                        for (int qq = 0; qq < 3; qq++) { ht->x[qq] = (float)(C3W / 2 + C3f * Cq[ix[qq]][0] / Cq[ix[qq]][2]); ht->y[qq] = (float)(C3H / 2 - C3f * Cq[ix[qq]][1] / Cq[ix[qq]][2]); }
+                        ht->depth = (float)((Cq[ia][2] + Cq[ib][2] + Cq[ic][2]) / 3); ht->lay = ground; ht->ymax = (float)fmax(Wq[ia][1], fmax(Wq[ib][1], Wq[ic][1]));
+                    }
+                    CV A, B, Cv; memcpy(A.c, Cq[ia], sizeof A.c); memcpy(B.c, Cq[ib], sizeof B.c); memcpy(Cv.c, Cq[ic], sizeof Cv.c); A.u = A.v = B.u = B.v = Cv.u = Cv.v = 0;
+                    T3_YMAX = (float)fmax(Wq[ia][1], fmax(Wq[ib][1], Wq[ic][1])); T3_GROUND = ground;
+                    triEmit(A, B, Cv, col, NULL, NULL);
+                }
+            }
+        }
+    }
+}
 static void render3dIn(DrawList *dl) {
     if (!gfx_oje()) return;
     int w, h; pixSize(&w, &h); C3W = w; C3H = h;
@@ -1074,8 +1314,16 @@ static void render3dIn(DrawList *dl) {
     for (int i = 0; i < dl->n && nLO < 16; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->lightK > 0 && !o->off) LO[nLO++] = o; }
     for (int i = 0; i < dl->n; i++) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
-        Model3 *md = o->m3->model; M3 *m = o->m3;
+        Model3 *md = o->m3->model; M3 *m = o->m3; const Soft *sf = o->soft && o->soft->dim == 3 && (!o->soft->idle || o->soft->shaped) && o->soft->model == md ? o->soft : NULL;
+        if (sf) md = softMesh(md, sf);
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z};
+        if (!sf && md->np == 1 && md->name && !strcmp(md->name, "sphere") && md->nv > 7 * 13) {   /* 작게 보이는 공은 낮은 해상도 공으로 (LOD) — 작은 공 20개가 매 프레임 삼각형 2만 개였음 */
+            static Model3 *LODS[3]; static const int SEG[3] = {6, 8, 11};
+            double d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}, z = dot3(d, C3F), R = 0.5 * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])));
+            double px = z > NEAR3 ? R * C3f / z : 1e9;   /* 화면 반지름 (화소) */
+            int L = px < 8 ? 0 : px < 20 ? 1 : px < 45 ? 2 : -1;
+            if (L >= 0) { if (!LODS[L]) LODS[L] = m3_sphere(SEG[L]); if (LODS[L]->nv < md->nv) md = LODS[L]; }
+        }
         if (OJE_RMODE || OJE_EXR > 0) {   /* 그리기 범위 · setExRender 2배 거리: 모델 전체가 밖이면 건너뜀 (둘레 구) */
             if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
             double R = md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))), d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]};
@@ -1089,9 +1337,16 @@ static void render3dIn(DrawList *dl) {
             }
         }
         double rx = m->rot[0] * D2R, ry = m->rot[1] * D2R, rz = m->rot[2] * D2R, cx = cos(rx), sx_ = sin(rx), cy = cos(ry), sy_ = sin(ry), cz = cos(rz), sz_ = sin(rz);
-        double (*W)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1)), (*Cm)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1));
+        static double (*WB)[3], (*CB)[3]; static int *VCB, capWB;   /* 모델마다 malloc 하지 않고 다시 씀 */
+        if (md->nv > capWB) { capWB = md->nv + 256; WB = jb_realloc(WB, sizeof(double) * 3 * capWB); CB = jb_realloc(CB, sizeof(double) * 3 * capWB); VCB = jb_realloc(VCB, sizeof(int) * capWB); }
+        double (*W0)[3] = WB, (*Cm0)[3] = CB, (*W)[3] = W0, (*Cm)[3] = Cm0;
+        int *VC = sf && sf->comp ? VCB : NULL;   /* 갈라진 소프트바디: 꼭짓점마다 조각 → 두 조각에 걸친 삼각형은 그 가운데의 조각으로 꼭짓점을 다시 셈 (금이 생기지 않게) */
+        XF3 xf = {{s[0], s[1], s[2]}, {P_[0], P_[1], P_[2]}, cos(m->rot[0] * D2R), sin(m->rot[0] * D2R), cos(m->rot[1] * D2R), sin(m->rot[1] * D2R), cos(m->rot[2] * D2R), sin(m->rot[2] * D2R)};
+        double Wx[3][3], Cx[3][3];
         for (int k = 0; k < md->nv; k++) {   /* 크기 → Z → X → Y 로 돌림 → 위치 */
-            double x = md->v[k][0] * s[0], y = md->v[k][1] * s[1], z = md->v[k][2] * s[2], t;
+            double x = md->v[k][0], y = md->v[k][1], z = md->v[k][2], t;
+            if (sf) { double q[3] = {(x - sf->lo[0]) / sf->ext[0], (y - sf->lo[1]) / sf->ext[1], (z - sf->lo[2]) / sf->ext[2]}, d[3]; if (VC) { VC[k] = soft_comp(sf, q); soft_at_c(sf, q, VC[k], d); } else soft_at(sf, q, d); x += d[0] * sf->ext[0]; y += d[1] * sf->ext[1]; z += d[2] * sf->ext[2]; }
+            x *= s[0]; y *= s[1]; z *= s[2];
             t = x * cz - y * sz_; y = x * sz_ + y * cz; x = t;
             t = y * cx - z * sx_; z = y * sx_ + z * cx; y = t;
             t = x * cy + z * sy_; z = -x * sy_ + z * cy; x = t;
@@ -1121,11 +1376,23 @@ static void render3dIn(DrawList *dl) {
             if (nLO && pt->ntri) { for (int ti = 0; ti < pt->ntri; ti++) for (int q = 0; q < 3; q++) for (int a = 0; a < 3; a++) pc[a] += W[pt->t[ti][q]][a]; for (int a = 0; a < 3; a++) pc[a] /= 3.0 * pt->ntri; }
             for (int ti = 0; ti < pt->ntri; ti++) {
                 int ia = pt->t[ti][0], ib = pt->t[ti][1], ic = pt->t[ti][2];
+                double (*W)[3] = W0, (*Cm)[3] = Cm0;
+                if (VC && sf->cgone && VC[ia] == VC[ib] && VC[ia] == VC[ic] && sf->cgone[VC[ia]]) continue;   /* 사라진 조각 (setDebrisLife) */
+                if (VC && (VC[ia] != VC[ib] || VC[ia] != VC[ic])) {   /* 두 조각에 걸친 삼각형: 가운데 자리의 조각 하나로 세 꼭짓점을 다시 셈 */
+                    double q[3]; for (int a = 0; a < 3; a++) q[a] = ((md->v[ia][a] + md->v[ib][a] + md->v[ic][a]) / 3 - sf->lo[a]) / sf->ext[a];
+                    int cc = soft_comp(sf, q), ix[3] = {ia, ib, ic}; if (sf->cgone && sf->cgone[cc]) continue;
+                    for (int e = 0; e < 3; e++) {
+                        const double *v = md->v[ix[e]]; double qq[3], d[3]; for (int a = 0; a < 3; a++) qq[a] = (v[a] - sf->lo[a]) / sf->ext[a];
+                        soft_at_c(sf, qq, cc, d); xf3(&xf, v[0] + d[0] * sf->ext[0], v[1] + d[1] * sf->ext[1], v[2] + d[2] * sf->ext[2], Wx[e], Cx[e]);
+                    }
+                    W = Wx; Cm = Cx; ia = 0; ib = 1; ic = 2;
+                }
                 if (mirror) { int q = ib; ib = ic; ic = q; }
                 double e1[3] = {W[ib][0] - W[ia][0], W[ib][1] - W[ia][1], W[ib][2] - W[ia][2]}, e2[3] = {W[ic][0] - W[ia][0], W[ic][1] - W[ia][1], W[ic][2] - W[ia][2]}, nn[3];
-                cross3(e1, e2, nn); norm3(nn);
+                cross3(e1, e2, nn);
                 double toE[3] = {C3E[0] - W[ia][0], C3E[1] - W[ia][1], C3E[2] - W[ia][2]};
-                if (dot3(nn, toE) <= 0) continue;   /* 뒷면 */
+                if (dot3(nn, toE) <= 0) continue;   /* 뒷면 (정규화 전에 — 방향만 봄) */
+                norm3(nn);
                 if (OJE_EXR > 0 && triDist2(C3E, W[ia], W[ib], W[ic]) > 4 * OJE_EXR * OJE_EXR) continue;   /* 흐림 거리 2배 밖 = 안 보임 */
                 if (OJE_RMODE) {   /* range: 눈에서 거리 안의 폴리곤만 · watchable: 화면 (시야) 안에 걸친 폴리곤만 (+ 거리) */
                     if (OJE_RDIST > 0 && triDist2(C3E, W[ia], W[ib], W[ic]) > OJE_RDIST * OJE_RDIST) continue;
@@ -1166,7 +1433,7 @@ static void render3dIn(DrawList *dl) {
                 triEmit(A, B, Cv, col, tex && uv ? tex : NULL, tex && uv ? uvm : NULL);
             }
         }
-        free(W); free(Cm);
+        if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
     }
     if (!nT3B) return;
     if (nG3) {   /* 층: 바닥 높이를 낮은 것부터 h1 < h2 … — 바닥 k 는 2k + 1 · 그 밖의 삼각형은 2 × (꼭대기가 위에 있는 바닥 수) — 같은 층 안에서만 먼 것부터 */
@@ -1187,12 +1454,12 @@ static void render3dIn(DrawList *dl) {
         }
     } else { for (int i = 0; i < nT3B; i++) T3B[i].lay = 0; for (int i = 0; i < nH3; i++) H3[i].lay = 0; }
     if (getenv("JDH_3D_STATS")) fprintf(stderr, "3D %d\n", nT3B);
-    qsort(T3B, nT3B, sizeof(Tri3), triCmp);
+    triSort();   /* 층 → 깊이 (먼 것 먼저) → 넣은 차례 · 기수 정렬 (88 바이트 구조체 qsort 가 그리기의 절반이었음) */
     static SDL_Vertex *VB; static int *IB; static int capVB;
     if (capVB < nT3B * 3) { capVB = nT3B * 3 + 256; VB = jb_realloc(VB, sizeof(SDL_Vertex) * capVB); IB = jb_realloc(IB, sizeof(int) * capVB); for (int i = 0; i < capVB; i++) IB[i] = i; }
     for (int i = 0; i < nT3B; ) {   /* 같은 텍스쳐가 이어지는 동안 한 번에 */
-        SDL_Texture *t = T3B[i].t; int j = i, n = 0;
-        while (j < nT3B && T3B[j].t == t) { memcpy(&VB[n], T3B[j].v, sizeof(SDL_Vertex) * 3); n += 3; j++; }
+        SDL_Texture *t = T3B[T3O[i]].t; int j = i, n = 0;
+        while (j < nT3B && T3B[T3O[j]].t == t) { memcpy(&VB[n], T3B[T3O[j]].v, sizeof(SDL_Vertex) * 3); n += 3; j++; }
         if (t) { SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); }   /* 3D 면 텍스쳐 = imgTexUp (키운 그림 + 선형) */
         SDL_RenderGeometry(ren, t, VB, n, IB, n);
         i = j;
@@ -1254,7 +1521,7 @@ static double errShown;
  *   칸이 겹치지 않게 놓여 있으면 (오브젝트로 만든 타일맵) 서로 겹치지 않으므로 그리는 차례를 바꿔도 화면이 같음 →
  *   같은 색 · 투명도끼리 직사각형으로 합쳐 큰 사각형 하나로 그림. 합친 결과는 (첫 오브젝트 · 개수 · 칸 · 색의 해시) 로 기억해 바뀌지 않으면 다시 셈하지 않음 */
 static int plainTile(Obj *o) {
-    return o->kind == OK_RECT && !o->ui && !(o->hasTex && o->tex.ref) && o->angle == 0 && !(o->hasGlow && o->glowS > 0) && !(o->hasOv && o->ovA > 0) && !o->hasNud && o->alpha != 0 && o->scale[0] != 0 && o->scale[1] != 0;
+    return o->kind == OK_RECT && !o->ui && !o->soft && !(o->hasTex && o->tex.ref) && o->angle == 0 && !(o->hasGlow && o->glowS > 0) && !(o->hasOv && o->ovA > 0) && !o->hasNud && o->alpha != 0 && o->scale[0] != 0 && o->scale[1] != 0;
 }
 typedef struct { uint32_t c; int x, y, w, h; } TRect;
 typedef struct { uint32_t c; int x, y; } TCell;

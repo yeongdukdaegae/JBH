@@ -99,6 +99,20 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   lg=await runWait('Jook',fx('jook-main.jb'),{},6000);want(lg,'jook',['jook ball y=0.5 vy=0 hit=ground','jook a vx=0 b vx=4','jook gate=1 by=b','jook friction slide vx=0 ice vx=5','jook heavy vx=1 vz=0']);
   lg=await runWait('JookRot',fx('jookrot-main.jb'),{},8000);want(lg,'jook rotation',['jookrot rot before=0','jookrot rot=1 angle0=0','jookrot h vx=2.4 l vx=6.4','jookrot tip fell=1 stay upright=1','jookrot fall flat=1 y=0.5']);
   lg=await runWait('ColMat',fx('colmat-main.jb'),{},6000);want(lg,'colliders mass · rotation',['colmat h vx=30 l vx=80','colmat push vx=5','colmat friction rubber vx=0 plain vx=300','colmat tip fell=1 stay upright=1','colmat old y=-280 angle=0']);
+  // wakppuBall (0.9.3c · 말랑함 · 소프트바디 · 고무막 · 파열 · 소성) — CI 의 Wak · Wak3 · Wak4 · Wak5 와 같은 줄
+  lg=await runWait('Wak',fx('wak-main.jb'),{'wak-bad.jb':fx('wak-bad.jb'),'wak-bad2.jb':fx('wak-bad2.jb')},5000);
+  want(lg,'wakppuBall',['wak bad 1','wak ok']);ok(lg.some(x=>x.includes("'hard'")&&x.includes('말랑하지 않습니다')),'Lite wakppuBall: poke on a hard object');ok(lg.some(x=>x.includes('분할은 1 ~ 8')),'Lite wakppuBall: split 9');
+  lg=await runMain('WakNoLib',fx('wak-nolib-main.jb'),{});ok(lg.some(x=>x.includes('wakppuBall 이 있어야')),'Lite wakppuBall: fifth slot without Use wakppuBall');
+  lg=await runWait('Wak3',fx('wak3-main.jb'),{'wak3-bad.jb':fx('wak3-bad.jb')},12000);
+  want(lg,'wakppuBall stage 3',['wak3 ball on membrane 1','wak3 membrane sags 1','wak3 jelly rests 1','wak3 cube above 1','wak3 collided 1','wak3 values 10','wak3 squash 11','wak3 unsquash 0','wak3 bad 1','wak3 rigid again 1 0','wak3 soft again 1','wak3 ok']);
+  lg=await runWait('Wak4',fx('wak4-main.jb'),{'wak4-bad1.jb':fx('wak4-bad1.jb'),'wak4-bad2.jb':fx('wak4-bad2.jb'),'wak4-bad3.jb':fx('wak4-bad3.jb')},10000);
+  want(lg,'wakppuBall rupture',['wak4 vul 7.5 0','wak4 soft vul 2.5','wak4 self torn 1 resist holds 1','wak4 paper torn 1','wak4 rubber holds 1','wak4 soft rest 11','wak4 shatter 1 whole 1 plain 0','wak4 bad 111','wak4 ok']);
+  lg=await runWait('Wak5',fx('wak5-main.jb'),{'wak5-bad.jb':fx('wak5-bad.jb')},10000);
+  want(lg,'wakppuBall plasticity',['wak5 old back 1 clay dent 1 goo flat 1','wak5 rock 1 sb 1 pieces 1','wak5 bad 1','wak5 ok']);
+  // Fluwery (0.9.4 · 액체) — CI 의 FluGame · FluNoLib 와 같은 줄
+  lg=await runWait('Flu',fx('flu-main.jb'),{'flu-bad.jb':fx('flu-bad.jb'),'flu-bad2.jb':fx('flu-bad2.jb')},15000);
+  want(lg,'Fluwery',['flu count 1280','flu float 1 sink 1','flu pour 1 stop 1 none 0','flu bad 11','flu ok']);ok(lg.some(x=>x.includes('입자 간격은 0.03 ~ 1')),'Lite Fluwery: spacing 2');ok(lg.some(x=>x.includes("액체 'nope'")),'Lite Fluwery: pour on a missing liquid');
+  lg=await runMain('FluNoLib',fx('flu-nolib-main.jb'),{});ok(lg.some(x=>x.includes('Fluwery 는 지금은 obJector')),'Lite Fluwery: without obJector');
   lg=await runWait('TermThis',fx('termthis-main.jb'),{},4000);want(lg,'terminateThis',['a 3','b n=3','b v=1','c alive']);ok(!lg.some(x=>/^(a 4|a never|b never)$/.test(x)),'Lite terminateThis: 끝난 run 은 더 안 찍음');
   lg=await runWait('Ease',fx('ease-main.jb'),{},5000);want(lg,'moveEase',['ease mid in slow=1 out fast=1','ease a end x=400','ease b end x=400','ease type 0 x=100','ease type 6 x=100']);
   lg=await runWait('Ease3D',fx('ease3d-main.jb'),{},5000);want(lg,'moveEase 3D',['ease3d mid sin in slow=1 sin out fast=1','ease3d end a=4,0,-2 b=4,-2','ease3d ui x=50 y=60']);

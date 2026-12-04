@@ -63,6 +63,7 @@ jawbreaker	print	builtin	(値)	print($0);	jawbreaker · デバッグログに出
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · ms ミリ秒待つ
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · 実行中の処理をすべて終了
 jawbreaker	terminateThis	builtin	()	terminateThis();$0	jawbreaker · この run{ } だけを終了
+jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · 今すぐメモリ整理 (キャッシュ解放)
 jawbreaker	sendto	builtin	(string パス)	sendto("$0");	jawbreaker · その .jb ファイルへ移る — 現在の run は終了 (戻りません)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 一番内側の loop を抜ける (loop の外なら if を抜ける)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 一番内側の loop の先頭 (条件判定) へ
@@ -116,6 +117,13 @@ Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · サー�
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · サーバー: 受け取った ask にエラーで答える (そのクライアントのその行がエラー)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · サーバー: HTTP 要求にそのステータスで答える (文字列 = text · それ以外 = JSON)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · サーバー: 1 つのクライアントだけに通知を送る
+Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · サーバー: 接続に id を付ける (/list · /kick · /banid · BAN 済みなら切断)
+Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · サーバー: キック
+Zerver	banIp	builtin	("이름", "IP" 또는 연결번호)	banIp($0);	Zerver · サーバー: IP BAN (data/bans.json)
+Zerver	banId	builtin	("이름", "id" 또는 연결번호)	banId($0);	Zerver · サーバー: id BAN (data/bans.json)
+Zerver	unban	builtin	("이름", "IP 또는 id")	unban($0);	Zerver · サーバー: BAN を解除
+Zerver	idOf	func	("이름", 연결번호) → string	idOf($0)	Zerver · サーバー: setId で付けた id
+Zerver	bans	func	("이름") → compound	bans("$0")	Zerver · サーバー: BAN リスト [["ip" または "id", 値], …]
 Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · Web API を GET で呼ぶ → string = 本文 · int = ステータス · compound = [ステータス, 本文]
 Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · Web API を呼ぶ (メソッド · アドレス · 本文 · ヘッダー) → string = 本文 · int = ステータス · compound = [ステータス, 本文]
 Store	has	func	("모음", "키") → bit	has("$0", "")	Store · キーがあれば 1
@@ -346,6 +354,27 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 回転物理のオン · オフ (すべての体 · 最初はオフ)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 回転物理がオンか (bit)
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
+wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · その点を押す (やわらかいオブジェクト)
+wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 本物のソフトボディに (3D · 当たり判定も潰れる) · 0 = 硬い体に戻す
+wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · へこむとそのまま残る (ドッジボール) · 0 = 元に戻る
+wakppuBall	setDeformable	func	("id", bit)	setDeformable("$0", true);	wakppuBall · 可変体に (リギング · 衝突は剛体 · へこみが残る) · 0 = 元の形
+wakppuBall	addBone	func	("id", [x, y, z], r)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · 骨を一つ (半径内の頂点が従う)
+wakppuBall	moveBone	func	("id", n, [dx, dy, dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · その骨を動かす (ばねで追従)
+wakppuBall	clearBones	func	("id")	clearBones("$0");	wakppuBall · 入れた骨をすべて消す
+wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 張力の限界を超えると切れる [限界, 細かさ, 連結数]
+wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · 弱点: その点の Force の限界
+wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 格子点の Force の限界 (float)
+wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · ソフトボディが割れた欠片の数 (読み取り専用)
+wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · 物体全体の Force の限界 (小さいと自重で破れる)
+wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · 欠けた破片が消えるまで (0 = 消えない)
+wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · 欠けた破片がぶつかるか (既定 1)
+wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四辺を固定したゴム膜 (3D · 落ちた球を跳ね返す)
+Fluwery	setLiquid	func	([x, y, z], [w, h, d], "id", color)	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · 箱を満たす液体 (3D 粒子 · 同じ id = 満たし直す)
+Fluwery	pour	func	("id", [x, y, z], [vx, vy, vz], n)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · 蛇口 — 毎秒粒子を注ぐ
+Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · 注ぐのを止める
+Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · マテリアルに液体の性質 (粘性 · 表面張力 0 ~ 1)
+Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 以後の液体の粒子間隔 (初期 0.12)
+Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子数
 @stmt	if	snippet		if [$0]{\n    \n}	条件文
 @stmt	else	snippet		else{\n    $0\n}	それ以外の場合
 @stmt	else if	snippet		else if [$0]{\n    \n}	別の条件
@@ -356,6 +385,7 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Locmitt	lib			
+@lib	python	lib			
 @lib	DisPlayer	lib			
 @lib	obJector	lib			
 @lib	colliders	lib			
@@ -365,3 +395,9 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
 @lib	jook	lib			
+@lib	wakppuBall	lib			
+@lib	Fluwery	lib			
+python	exec	func	("코드")	exec("$0");	python · Python コードを実行 (変数は py.get で)
+python	eval	func	("식")	eval("$0")	python · Python 式の値
+python	set	func	("이름", 값)	set("$0", 0);	python · Python 変数に入れる
+python	get	func	("이름")	get("$0")	python · Python 変数の値

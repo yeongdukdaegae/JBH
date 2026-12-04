@@ -24,8 +24,9 @@ static Info *info_new(const char *name, int ty, const int *dims) {
 /* ---------- 내장 라이브러리 명령 ---------- */
 #include "jdh_native.h"
 /* 사용자 라이브러리 (JDH): 실행기와 함께 컴파일된 것 */
-static const JdhLib *ext_find(const char *id) { for (int i = 0; i < JDH_NLIBS; i++) if (!strcmp(JDH_LIBS[i].id, id)) return &JDH_LIBS[i]; return NULL; }
-static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? TY_FLOAT : t == JDH_T_BIT ? TY_BIT : t == JDH_T_COLOR ? TY_COLOR : t == JDH_T_MAT12 ? TY_MAT12 : t == JDH_T_LIST ? TY_LIST : t == JDH_T_MAT ? TY_MATRIX : t == JDH_T_COMPOUND ? TY_COMPOUND : TY_STRING; }
+const JdhLib *py_lib_find(const char *id);   /* py.c — Use python (안쪽 "python" · 파일 "py:경로") */
+static const JdhLib *ext_find(const char *id) { for (int i = 0; i < JDH_NLIBS; i++) if (!strcmp(JDH_LIBS[i].id, id)) return &JDH_LIBS[i]; return id ? py_lib_find(id) : NULL; }
+static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? TY_FLOAT : t == JDH_T_BIT ? TY_BIT : t == JDH_T_COLOR ? TY_COLOR : t == JDH_T_MAT12 ? TY_MAT12 : t == JDH_T_LIST ? TY_LIST : t == JDH_T_MAT ? TY_MATRIX : t == JDH_T_COMPOUND ? TY_COMPOUND : t == JDH_T_ANY ? TY_ANY : TY_STRING; }
 #define DIS_ID "DisPlayer"
 #define COL_ID "colliders"
 #define CAN_ID "Canvas"
@@ -33,6 +34,8 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define SND_ID "soundMaster"
 #define CAM_ID "SeongBin"
 #define BOX_ID "jook"      /* obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) */
+#define FLW_ID "Fluwery"     /* 액체 (0.9.3c · obJector 하위 · PBF 입자 · 이름은 사용자) */
+#define WAK_ID "wakppuBall"  /* 말랑함 (0.9.3c · DisPlayer · obJector 하위 · 머티리얼 다섯째 칸을 받게 함) */
 #define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (0.9.2 · SeongBin 대신 · 같은 이름 + 3D) */
 #define OJE_ID "obJector"   /* 3D (0.9.2 · DisPlayer 의 형제 · 둘은 같이 못 씀 · 2D 는 UI 로만) */
 #define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
@@ -75,7 +78,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
     {"setCollider",5,{M12,M12,S_,F_,B_}},{"setColider",5,{M12,M12,S_,F_,B_}},
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M12}},{"setMassCenter",2,{S_,M12}},{"setMass",2,{S_,F_}},{"push",2,{S_,M12}},{"setSpin",2,{S_,F_}},{NULL}};
-static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"sendto",1,{S_}},
+static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
     {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
@@ -84,7 +87,7 @@ static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},
 static const Spec ZER_FUNCS[] = {{"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"emit",3,{S_,S_,A_}},{"ask",3,{S_,S_,J_}},{"receive",1,{S_}},{"disconnect",1,{S_}},
     {"reconnect",1,{S_}},{"receiveFor",2,{S_,A_}},
     {"host",2,{S_,I_}},{"start",1,{S_}},{"hostTls",4,{S_,I_,S_,S_}},{"limit",3,{S_,I_,I_}},{"route",2,{S_,S_}},{"every",3,{S_,S_,I_}},{"after",3,{S_,S_,I_}},{"stopTimer",2,{S_,S_}},
-    {"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"respond",4,{S_,I_,I_,A_}},{"emitTo",4,{S_,I_,S_,A_}},
+    {"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"respond",4,{S_,I_,I_,A_}},{"emitTo",4,{S_,I_,S_,A_}},{"setId",3,{S_,I_,S_}},{"kick",2,{S_,I_}},{"banIp",2,{S_,A_}},{"banId",2,{S_,A_}},{"unban",2,{S_,S_}},
     {"get",1,{S_}},{"request",4,{S_,S_,A_,S_}},{NULL}};
 static const Spec LM_FUNCS[] = {{"host",1,{I_}},{"join",1,{S_}},{"offer",0},{"answer",1,{S_}},{"accept",1,{S_}},{"send",1,{A_}},{"sendTo",2,{I_,A_}},{"receive",0},{"leave",0},{"kick",1,{I_}},{NULL}};
 #define LM_VAL_LIST "on, isHost, me, count, msgs, serial, netSerial, peers, direct, code"
@@ -110,7 +113,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID);
 }
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
 int mod_uses_lib(Module *m, const char *lib) { for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, lib)) return 1; return 0; }
@@ -328,8 +331,17 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
     }
 }
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
+static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
+static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{NULL}};   /* Fluwery (3D 만) */
+static const Spec WAK_FUNCS2[] = {{"poke",3,{S_,M12,F_}},{"setDeformable",2,{S_,B_}},{"addBone",3,{S_,M12,F_}},{"moveBone",3,{S_,I_,M12}},{"clearBones",1,{S_}},{NULL}};   /* 가변체 (리깅) 는 2D · 3D 모두 */
+static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{"setDeformable",2,{S_,B_}},{"addBone",3,{S_,M13,F_}},{"moveBone",3,{S_,I_,M13}},{"clearBones",1,{S_}},{"setSoftBody",2,{S_,B_}},{"setSquashable",2,{S_,B_}},{"setMembrane",5,{M13,M12,S_,F_,C_}},{"setAdvMate",3,{S_,B_,L_}},{"setVunerable",3,{M13,F_,S_}},{"setVulnerable",3,{M13,F_,S_}},{"setSelfResist",2,{S_,F_}},{"setDebrisLife",2,{S_,F_}},{"setDebrisCollide",2,{S_,B_}},{NULL}};   /* 3단계 (소프트바디 · 고무막) 는 3D 만 */
 static int usesDisp(Module *m) { return mod_uses_lib(m, DIS_ID) || mod_uses_lib(m, OJE_ID); }   /* DisPlayer 또는 obJector (형제) */
 static void needDis(Node *e, const char *what) { if (!usesDisp(M)) E(e, "%s", what); }
+static const Spec *matSpec(Node *c, const Spec *sp) {
+    if (!sp || strcmp(c->name, "setMaterial") || c->args.n != 5) return sp;
+    if (!mod_uses_lib(M, WAK_ID)) E(c, "setMaterial 의 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] 은 wakppuBall 이 있어야 씁니다 — 이 파일 위쪽에 'Use wakppuBall call wak;' 을 쓰십시오");
+    return &MAT5;
+}
 
 static int ex(Node *e, InfoMap **sc, int ns) {
     switch (e->k) {
@@ -389,14 +401,15 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (e->colLib) {
             const char *al = mod_use(M, e->colLib); if (!al) aliasErr(e->colLib, e);
             if (e->key == K_ANIFR) { if (strcmp(al, MAG_ID)) E(e, "'%s.obj.….%s' 는 Magellan 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al); }
+            else if (e->key == K_WSQ || e->key == K_WSB || e->key == K_WPC || e->key == K_WDF) { if (strcmp(al, WAK_ID)) E(e, "'%s.obj.….%s' 는 wakppuBall 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al); }
             else if (e->key >= K_ROTX) { if (strcmp(al, BOX_ID)) E(e, "'%s.obj.….%s' 는 jook 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al); }
             else if (strcmp(al, COL_ID) && strcmp(al, BOX_ID)) E(e, "'%s.obj.….%s' 는 colliders · jook 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al);
         }
         if (!e->id && !M->bound) E(e, "obj.%s 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 obj.id.%s)", e->prop, e->prop);
         if (STR_KEY(e->key)) return e->ty = TY_STRING;
-        if (e->key == K_ISTRIG || e->key == K_ISCOL) return e->ty = TY_BIT;
-        if (e->key == K_ANIFR) return e->ty = TY_INT;
-        if (e->key == K_ZPOS || e->key == K_ZSCALE || e->key == K_ZVEL || e->key >= K_ANGLE) return e->ty = TY_FLOAT;   /* obJector 의 3D 모델 · 돌아간 각도 (읽기 전용) */
+        if (e->key == K_ISTRIG || e->key == K_ISCOL || e->key == K_WSQ || e->key == K_WSB || e->key == K_WDF) return e->ty = TY_BIT;
+        if (e->key == K_ANIFR || e->key == K_WPC) return e->ty = TY_INT;
+        if (e->key == K_ZPOS || e->key == K_ZSCALE || e->key == K_ZVEL || (e->key >= K_ANGLE && e->key <= K_ROTZ)) return e->ty = TY_FLOAT;   /* obJector 의 3D 모델 · 돌아간 각도 (읽기 전용) */
         e->dims[0] = 1; e->dims[1] = 2; e->hasDims = 1; return e->ty = TY_MATRIX;
     case N_OBJKEEP:
         if (!objCtx && !M->bound) E(e, "obj.%s 은(는) dis.setObjPos / setObjScale / setObject / col.setVelocity 의 값 안이나, dis.BelongObj 로 오브젝트에 귀속된 파일에서만 쓸 수 있습니다", e->name);
@@ -509,15 +522,32 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             for (int i = 0; i < want; i++) { int pt = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], pt, TY_STRING)) E(e->args.v[i], "%s 의 %d번째 값은 문자열 (모음 · 키 이름) 입니다 — 받은 형식: %s", e->name, i + 1, tyTxt(pt, e->args.v[i])); }
             e->storeQ = 1; return e->ty = !strcmp(e->name, "has") ? TY_BIT : TY_INT;
         }
-        int zq = !strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs") || !strcmp(e->name, "clients") || !strcmp(e->name, "ping") || !strcmp(e->name, "stats") || !strcmp(e->name, "conns");
+        int wakv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), WAK_ID);
+        if (wakv && (!strcmp(e->name, "getVunerable") || !strcmp(e->name, "getVulnerable"))) {   /* wak.getVunerable([x, y, z], "id") → int */
+            if (!mod_uses_lib(M, OJE_ID)) E(e, "getVunerable 은 3D (obJector) 에서만 씁니다");
+            if (e->args.n != 2) E(e, "'%s' 은(는) 값 2개 ([x, y, z], \"id\") 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
+            int p0 = ex(e->args.v[0], sc, ns), p1 = ex(e->args.v[1], sc, ns);
+            if (p0 != TY_ANY && p0 != TY_MAT13 && p0 != TY_MATRIX) E(e->args.v[0], "%s 의 첫째 값은 격자 점 [x, y, z] 입니다 — 받은 형식: %s", e->name, tyTxt(p0, e->args.v[0]));
+            if (!fit(e->args.v[1], p1, TY_STRING)) E(e->args.v[1], "%s 의 둘째 값은 id (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(p1, e->args.v[1]));
+            e->wakQ = 1; return e->ty = TY_FLOAT;
+        }
+        int flv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), FLW_ID);
+        if (flv && !strcmp(e->name, "count")) {   /* fl.count("id") → int (액체 입자 수) */
+            if (e->args.n != 1) E(e, "'count' 은(는) 값 1개 (\"id\") 가 필요합니다 (받은 값: %d개)", e->args.n);
+            int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "count 의 값은 액체 id (문자열) 입니다 — 받은 형식: %s", tyTxt(p0, e->args.v[0]));
+            e->flQ = 1; return e->ty = TY_INT;
+        }
+        int zq = !strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs") || !strcmp(e->name, "clients") || !strcmp(e->name, "ping") || !strcmp(e->name, "stats") || !strcmp(e->name, "conns") || !strcmp(e->name, "bans") || !strcmp(e->name, "idOf");
         if (zq && zer) {   /* zer.peerOn("p") · zer.peerMsgs("p") · 서버 데이터 zer.clients · ping("srv"[, 연결번호]) · stats · conns */
             int ping = !strcmp(e->name, "ping");
             if (ping && e->args.n != 1 && e->args.n != 2) E(e, "'ping' 은(는) 값 1개 (평균) 나 2개 (\"이름\", 연결번호) 가 필요합니다 (받은 값: %d개)", e->args.n);
-            if (!ping && e->args.n != 1) E(e, "'%s' 은(는) 값 1개가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
+            int idq = !strcmp(e->name, "idOf");
+            if (idq && e->args.n != 2) E(e, "'idOf' 은(는) 값 2개 (\"서버 이름\", 연결번호) 가 필요합니다 (받은 값: %d개)", e->args.n);
+            if (!ping && !idq && e->args.n != 1) E(e, "'%s' 은(는) 값 1개가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             int pt = ex(e->args.v[0], sc, ns);
             if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "%s 에는 연결 이름(문자열)을 넣습니다 (예: \"p\") — 받은 형식: %s", e->name, tyTxt(pt, e->args.v[0]));
-            if (e->args.n == 2) { int p2 = ex(e->args.v[1], sc, ns); if (!fit(e->args.v[1], p2, TY_INT)) E(e->args.v[1], "ping 의 둘째 값은 연결번호 (int · receive 로 받은 m[2]) 입니다 — 받은 형식: %s", tyTxt(p2, e->args.v[1])); }
-            e->peerQ = 1; return e->ty = !strcmp(e->name, "peerOn") ? TY_BIT : (!strcmp(e->name, "stats") || !strcmp(e->name, "conns")) ? TY_COMPOUND : TY_INT;
+            if (e->args.n == 2) { int p2 = ex(e->args.v[1], sc, ns); if (!fit(e->args.v[1], p2, TY_INT)) E(e->args.v[1], "%s 의 둘째 값은 연결번호 (int · receive 로 받은 m[2]) 입니다 — 받은 형식: %s", e->name, tyTxt(p2, e->args.v[1])); }
+            e->peerQ = 1; return e->ty = !strcmp(e->name, "peerOn") ? TY_BIT : idq ? TY_STRING : (!strcmp(e->name, "stats") || !strcmp(e->name, "conns") || !strcmp(e->name, "bans")) ? TY_COMPOUND : TY_INT;
         }
         const char *sig; int sr; int sn = strf_n(e->name, &sig, &sr);
         if (sn >= 0 && jaw) {
@@ -566,6 +596,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (e->lib && ext_find(mod_use(M, e->lib))) {   /* 라이브러리 명령어: "returns" 가 있으면 값을 돌려줌 */
             const JdhLib *xl = ext_find(mod_use(M, e->lib)); const JdhCmd *xc = NULL;
             for (int q = 0; q < xl->ncmds; q++) if (!strcmp(xl->cmds[q].name, e->name)) xc = &xl->cmds[q];
+            if (xc && !xc->rt && xc->py) E(e, "'%s.%s(...)' 은(는) 파이썬에서 -> None 이라 값을 돌려주지 않습니다 (식 안에서 쓰려면 돌려주는 형식을 적거나 지웁니다)", e->lib, e->name);
             if (xc && !xc->rt) E(e, "'%s.%s(...)' 은(는) 값을 돌려주지 않는 명령어라 식 안에서 쓸 수 없습니다 (돌려주려면 선언에 \"returns\" 를 적습니다)", e->lib, e->name);
             call(e, sc, ns, NULL, 0);
             return e->ty = ext_ty(xc->rt);
@@ -744,6 +775,17 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
                 E(c, "SeongBin 에 '%s%s%s' 명령어가 없습니다 (사용 가능: %s)", c->sub ? c->sub : "", c->sub ? ".id." : "", c->name, specList(CAM_FUNCS, pre, 3));
             }
             SETSPEC(sp, M_CAM);
+        } else if (!strcmp(al, WAK_ID)) {
+            needDis(c, "wakppuBall 은 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
+            const Spec *T = mod_uses_lib(M, OJE_ID) ? WAK_FUNCS3 : WAK_FUNCS2;
+            sp = spec(T, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "wakppuBall 에 '%s' 명령어가 없습니다 (사용 가능: %s · 말랑함은 머티리얼 다섯째 칸으로: setMaterial(\"id\", 마찰, 밀도, 반발, [분할, 블렌딩, 강성, 감쇠]))", c->name, specList(T, pre, 0)); }
+            SETSPEC(sp, M_WAK);
+        } else if (!strcmp(al, FLW_ID)) {
+            if (!mod_uses_lib(M, OJE_ID)) E(c, "Fluwery 는 지금은 obJector (3D) 의 액체라 이 파일에 'Use obJector call 별칭;' 도 필요합니다 (2D 는 나중에)");
+            sp = spec(FLW_FUNCS, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Fluwery 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %scount(\"id\"))", c->name, specList(FLW_FUNCS, pre, 0), pre); }
+            SETSPEC(sp, M_FLW);
         } else if (!strcmp(al, YUN_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "YunMint 는 obJector 의 3D 카메라라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->sub && !strcmp(c->sub, "cam") ? "cam." : "", c->name);
@@ -758,7 +800,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         } else if (!strcmp(al, BOX_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "jook 은 obJector 의 3D 충돌이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);
-            sp = spec(BOX_FUNCS, key);
+            sp = matSpec(c, spec(BOX_FUNCS, key));
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "jook 에 '%s%s' 명령어가 없습니다 (사용 가능: %s · 값: obj.id.Xvel · Yvel · Zvel · isCollided · collidedObj · IsTrigged · TriggedId)", c->canObj ? "obj." : "", c->name, specList(BOX_FUNCS, pre, 1)); }
             if (c->canObj && !c->objId) {
                 if (!M->bound) E(c, "%s.obj.%s(…) 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.%s(…))", c->lib, c->name, c->lib, c->name);
@@ -813,7 +855,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             needDis(c, "colliders 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다");
             if (!strcmp(c->name, "setColliderof")) E(c, "setColliderof 는 setLink 로 바뀌었습니다 — dis.setLink(\"id1\", \"id2\"); (둘이 묶여 같이 움직임)");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);
-            sp = spec(COL_FUNCS, key);
+            sp = matSpec(c, spec(COL_FUNCS, key));
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "colliders 에 '%s%s' 명령어가 없습니다 (사용 가능: %s)", c->canObj ? "obj." : "", c->name, specList(COL_FUNCS, pre, 1)); }
             if (c->canObj && !c->objId) {
                 if (!M->bound) E(c, "%s.obj.%s(…) 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.%s(…))", c->lib, c->name, c->lib, c->name);
@@ -825,8 +867,17 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         } else if (ext_find(al)) {
             const JdhLib *xl = ext_find(al); const JdhCmd *xc = NULL;
             for (int q = 0; q < xl->ncmds; q++) if (!strcmp(xl->cmds[q].name, c->name)) xc = &xl->cmds[q];
+            if (!xc && !strncmp(xl->id, "py:", 3)) E(c, "%s 에 맨 위 단계의 def %s(...) 이(가) 없습니다 (이름이 _ 로 시작하면 부를 수 없음)", xl->id + 3, c->name);
             if (!xc) E(c, "라이브러리 '%s' 에 '%s' 명령어가 없습니다", xl->id, c->name);
             np = xc->np; for (int i = 0; i < np; i++) params[i] = ext_ty(xc->p[i].t);
+            if (xc->py) {   /* 기본값이 있는 매개변수 · *args — 받은 개수만큼 (넘는 것은 아무 값) */
+                int n = c->args.n;
+                if (n < xc->npmin || (!xc->varg && n > np)) {
+                    if (xc->varg) E(c, "'%s' 은(는) 값 %d개 이상이 필요합니다 (받은 값: %d개)", c->name, xc->npmin, n);
+                    if (xc->npmin != np) E(c, "'%s' 은(는) 값 %d ~ %d개가 필요합니다 (받은 값: %d개)", c->name, xc->npmin, np, n);
+                }
+                else { if (n > 64) E(c, "'%s' 에 값이 너무 많습니다 (64개까지)", c->name); for (int i = np; i < n; i++) params[i] = TY_ANY; np = n; }
+            }
             c->target = M_EXT; c->ext = xc; c->extLib = xl->id;
         } else {
             Node *def = NULL; Module *f = resolveFunc(al, c->name, &def);
@@ -882,6 +933,7 @@ argCheck:;
         objCtx = isObjSet;
         if (pt == TY_JSON && a->k == N_MAT) { a->asList = 1; a->comp = 1; }
         if (isL(pt) && a->k == N_MAT) { a->asList = 1; a->comp = pt == TY_COMPOUND; }
+        if (pt == TY_ANY && T_ == M_EXT && a->k == N_MAT) { a->asList = 1; a->comp = 1; }   /* 파이썬의 아무 값: [ ] = 리스트 */
         int t = ex(a, sc, ns);
         objCtx = 0;
         char w[160]; snprintf(w, sizeof w, "'%s' 의 %d번째 값", c->name, i + 1);
@@ -1219,9 +1271,9 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         ex(tg, sc, ns);
         int t = ex(s->expr, sc, ns);
         char on[160]; if (tg->id) snprintf(on, sizeof on, "obj.%s.%s", tg->id, tg->prop); else snprintf(on, sizeof on, "obj.%s", tg->prop);
-        if (tg->key == K_TRIGID || tg->key == K_ISCOL || tg->key == K_COLID || tg->key == K_ANGLE) E(s, "%s 은(는) 읽기 전용입니다", on);
-        if (tg->key == K_ZPOS || tg->key == K_ZSCALE || tg->key == K_ZVEL || tg->key >= K_ROTX) { if (!fit(s->expr, t, TY_FLOAT)) E(s->expr, "%s 에는 수를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); return; }
-        if (tg->key == K_ISTRIG) { if (!fit(s->expr, t, TY_BIT)) E(s->expr, "%s 에는 bit(0 · 1)를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); }
+        if (tg->key == K_TRIGID || tg->key == K_ISCOL || tg->key == K_COLID || tg->key == K_ANGLE || tg->key == K_WPC) E(s, "%s 은(는) 읽기 전용입니다", on);
+        if (tg->key == K_ZPOS || tg->key == K_ZSCALE || tg->key == K_ZVEL || (tg->key >= K_ROTX && tg->key <= K_ROTZ)) { if (!fit(s->expr, t, TY_FLOAT)) E(s->expr, "%s 에는 수를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); return; }
+        if (tg->key == K_ISTRIG || tg->key == K_WSQ || tg->key == K_WSB || tg->key == K_WDF) { if (!fit(s->expr, t, TY_BIT)) E(s->expr, "%s 에는 bit(0 · 1)를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); }
         else if (tg->key == K_COLOR) colorCheck(s->expr, t, on);
         else if (tg->key == K_TEXT) { if (!fit(s->expr, t, TY_STRING)) E(s->expr, "%s 에는 문자열이 필요합니다 (숫자는 \"\" + 값 으로)", on); }
         else { int d[2] = {1, 2}; needMat(s->expr, t, d, on); }

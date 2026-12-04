@@ -1,0 +1,7 @@
+Lib id util;
+func int double(int n) { return(n * 2); }
+func int add(int a, int b) { return(a + b); }
+func int oops(int n) {
+    var list call l = [1];
+    return(l[n + 5]);
+}

@@ -1,0 +1,165 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Fluwery call fl;
+Use Canvas call can;
+// 물통 (Fluwery 예제) — 액체 입자 (PBF) 가 서로 밀어내며 출렁이고, jook 몸은 밀도대로 뜨거나 가라앉음
+//   Space = 물건 하나 떨굼 (나무 상자 · 코르크 공 · 쇠공 · 고무공 차례) · F = 수도꼭지 켜기 / 끄기 · 1 물 · 2 꿀 · 3 수은 (액체 머티리얼)
+//   R = 물을 처음대로 · 물건 치우기 · 빈 곳 끌기 = 돌려 보기 · 휴대폰은 아래 버튼
+func wall(string id, float x, float y, float z, float w, float h, float d){   // 움직이지 않는 벽 (보이는 모델 + jook 몸)
+    oje.setCube([x, y, z], [w, h, d], id, "#55606e");
+    jook.setBox([x, y, z], [w, h, d], id, 0.1, false);
+    jook.setAnchor(id, true);
+}
+func string lname(int k){
+    if [k == 1]{ return("물"); }
+    if [k == 2]{ return("꿀"); }
+    return("수은");
+}
+func fill(int k){   // 물통을 다시 채움 (같은 id 로 다시 = 처음부터)
+    var string call color = "#3a8cff";
+    if [k == 2]{ color = "#e0a030"; }
+    if [k == 3]{ color = "#c8ccd4"; }
+    fl.setLiquid([0, 0.3, 0], [2.3, 0.5, 2.3], "pool", color);
+    if [k == 1]{ jook.setObjMaterialAs("pool", "water"); }
+    if [k == 2]{ jook.setObjMaterialAs("pool", "honey"); }
+    if [k == 3]{ jook.setObjMaterialAs("pool", "mercury"); }
+}
+func drop(int n){   // n 번째 물건 (8 개를 돌려 씀 · 같은 칸의 옛 물건은 지움)
+    var string call id = "t" + (n % 8);
+    if [n >= 8]{ oje.removeObj(id); }
+    var int call kind = n % 4;
+    var float call x = random(-0.7, 0.7);
+    var float call z = random(-0.7, 0.7);
+    if [kind == 0]{   // 나무 상자 (밀도 0.5 = 반쯤 잠겨 뜸)
+        oje.setCube([x, 2.2, z], [0.4, 0.4, 0.4], id, "#d9a35b");
+        jook.setBox([x, 2.2, z], [0.4, 0.4, 0.4], id, 0.1, true);
+        jook.setObjMaterialAs(id, "wood");
+    }
+    if [kind == 1]{   // 코르크 공 (밀도 0.2 = 거의 떠 있음)
+        oje.setSphere([x, 2.2, z], [0.36, 0.36, 0.36], id, "#f0d9a8");
+        jook.setBall([x, 2.2, z], 0.18, id, 0.2, true);
+        jook.setObjMaterialAs(id, "cork");
+    }
+    if [kind == 2]{   // 쇠공 (밀도 7.8 = 가라앉음 · 수은에서는 뜸)
+        oje.setSphere([x, 2.2, z], [0.3, 0.3, 0.3], id, "#9aa0aa");
+        jook.setBall([x, 2.2, z], 0.15, id, 0.1, true);
+        jook.setObjMaterialAs(id, "iron");
+    }
+    if [kind == 3]{   // 고무공 (밀도 1.1 = 천천히 가라앉음)
+        oje.setSphere([x, 2.2, z], [0.32, 0.32, 0.32], id, "#ff5d8f");
+        jook.setBall([x, 2.2, z], 0.16, id, 0.6, true);
+        jook.setObjMaterialAs(id, "rubber");
+    }
+}
+func button(string id, string label, string key){   // 화면 버튼 (누르는 동안 그 키를 누른 것으로)
+    oje.setObject([0, 0], id, [100, 56], "#3a3f4b");
+    oje.setText([0, 0], label, id + "T", 20, false, "#e9e6f5");
+    can.bindInput(id) to (key);
+}
+func layout(){   // 화면 크기 · 방향에 맞춰 버튼 배치 (가로 = 한 줄 · 세로 = 두 줄 + 카메라를 멀리)
+    var float call w = oje.displayX;
+    var float call h = oje.displayY;
+    var bit call wide = oje.idWidthmode;
+    var int call per = 6;
+    if [!wide]{ per = 3; }
+    var float call gap = 8;
+    var float call bw = (w - 32 - gap * (per - 1)) / per;
+    if [bw > 120]{ bw = 120; }
+    var float call bh = 56;
+    var string call ids = "bDropbTap bRes bL1  bL2  bL3  ";
+    var int call k = 0;
+    loop [k < 6]{
+        var string call id = jaw.trimStr(jaw.subStr(ids, k * 5 + 1, 5));
+        var int call row = 0;
+        var int call col = k;
+        if [!wide]{ row = 1 - (k - k % 3) / 3; col = k % 3; }
+        var float call x = (col - (per - 1) / 2.0) * (bw + gap);
+        var float call y = -h / 2 + 20 + bh / 2 + row * (bh + gap);
+        oje.setObjPos(id, [x, y]);
+        oje.setObjScale(id, [bw, bh]);
+        oje.setObjPos(id + "T", [x, y]);
+        k = k + 1;
+    }
+    oje.setObjPos("help", [-w / 2 + 20, h / 2 - 14]);
+    oje.setObjPos("info", [-w / 2 + 20, h / 2 - 44]);
+    if [wide]{
+        obj.help.Text = "Space 떨구기 · F 수도꼭지 · 1 물 · 2 꿀 · 3 수은 · R 처음대로 · 빈 곳 끌기 = 돌려 보기";
+        oje.orbitCamera(-20, 32, 5.2);
+    } else {
+        obj.help.Text = "버튼으로 떨구기 · 빈 곳 끌기 = 돌려 보기";
+        oje.orbitCamera(-20, 38, 8);
+    }
+}
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#1b1e25");
+    oje.setLight([-0.4, 1, 0.6], 1);
+    oje.setAmbient(0.45);
+    oje.setCamera([0, 2.5, 4.5], [0, 0.4, 0]);
+    oje.orbitDrag(1);
+    // 액체 머티리얼: 밀도 = jook.setMaterial 의 밀도 · 점성 · 표면장력 = fl.setFluidMate (0 ~ 1)
+    jook.setMaterial("water", 0, 1, 0);
+    fl.setFluidMate("water", 0.1, 0.3);
+    jook.setMaterial("honey", 0, 1.4, 0);
+    fl.setFluidMate("honey", 0.9, 0.5);
+    jook.setMaterial("mercury", 0, 13.6, 0);
+    fl.setFluidMate("mercury", 0.05, 0.9);
+    jook.setMaterial("wood", 0.5, 0.5, 0.1);
+    jook.setMaterial("cork", 0.5, 0.2, 0.2);
+    jook.setMaterial("iron", 0.5, 7.8, 0.1);
+    jook.setMaterial("rubber", 0.8, 1.1, 0.6);
+    oje.setPlane([0, 0, 0], [30, 1, 30], "floor", "#2c313b");
+    jook.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0.1, false);
+    wall("wl", -1.3, 0.55, 0, 0.2, 1.1, 2.8);
+    wall("wr", 1.3, 0.55, 0, 0.2, 1.1, 2.8);
+    wall("wb", 0, 0.55, -1.3, 2.4, 1.1, 0.2);
+    wall("wf", 0, 0.55, 1.3, 2.4, 1.1, 0.2);
+    oje.setObjAlpha("wf", 60);   // 앞 벽은 유리처럼
+    oje.setCube([0, 2.15, 0.6], [0.12, 0.12, 0.3], "tap", "#c8ccd4");   // 수도꼭지
+    oje.setText([0, 0], "", "help", 18, false, "#c8c8c8");
+    oje.setTextNudge("help", "top left");
+    oje.setText([0, 0], "", "info", 18, false, "#ffd166");
+    oje.setTextNudge("info", "top left");
+    button("bDrop", "떨구기", "space");
+    button("bTap", "수도꼭지", "f");
+    button("bRes", "처음대로", "r");
+    button("bL1", "물", "1");
+    button("bL2", "꿀", "2");
+    button("bL3", "수은", "3");
+    layout();
+    var int call kind = 1;
+    fill(1);
+    var float call lw = oje.displayX;
+    var float call lh = oje.displayY;
+    var int call n = 0;
+    var int call cool = 0;
+    var bit call tap = false;
+    loop{
+        if [cool > 0]{ cool = cool - 1; }
+        if [oje.displayX != lw || oje.displayY != lh]{ lw = oje.displayX; lh = oje.displayY; layout(); }
+        if [cool == 0 && jaw.isKeyInput("space")]{ drop(n); n = n + 1; cool = 12; }
+        if [cool == 0 && jaw.isKeyInput("f")]{
+            tap = !tap; cool = 15;
+            if [tap]{ fl.pour("pool", [0, 2.05, 0.6], [0, -1.5, 0], 150); } else { fl.stopPour("pool"); }
+        }
+        if [tap && fl.count("pool") > 3200]{ tap = false; fl.stopPour("pool"); }   // 넘치기 전에 잠금
+        var int call pick = 0;
+        if [jaw.isKeyInput("1")]{ pick = 1; }
+        if [jaw.isKeyInput("2")]{ pick = 2; }
+        if [jaw.isKeyInput("3")]{ pick = 3; }
+        if [cool == 0 && pick > 0]{ kind = pick; tap = false; fill(kind); cool = 15; }
+        if [cool == 0 && jaw.isKeyInput("r")]{
+            tap = false; fill(kind); cool = 15;
+            var int call k = 0;
+            loop [k < 8 && k < n]{ oje.removeObj("t" + k); k = k + 1; }
+            n = 0;
+        }
+        var string call t = "꺼짐";
+        if [tap]{ t = "켜짐"; }
+        obj.info.Text = lname(kind) + " · 입자 " + fl.count("pool") + " · 수도꼭지 " + t;
+        oje.waitF(1);
+    }
+}

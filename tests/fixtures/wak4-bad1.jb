@@ -1,0 +1,7 @@
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+run{
+    wak.setMembrane([0, 30, 0], [2, 2], "mm", 0.5, "#ffffff");
+    jook.setObjMaterialAs("mm", "j26");
+}

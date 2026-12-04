@@ -43,9 +43,19 @@
 //     jb · node · python 伺服器都會讀取 (node · python 為 sdk/bridge 的 serve() · pfx 僅 jb · node)
 //   zer.start("srv");   依 serverSettings.json 開啟伺服器 (僅 EXE) · zer.host · hostTls 也遵循其中除 port · pfx 外的防護設定
 //   運算式 (用 dis 自己繪製監控時): zer.clients("srv") 連線數 · zer.ping("srv") 平均延遲 ms · zer.ping("srv", 連線號) 該連線 (-1 = 尚未知道 · 每 2 秒測量)
-//     zer.conns("srv") → [[連線號, "來源", 延遲], …] · zer.stats("srv") → [["名稱", 值], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
+//     zer.conns("srv") → [[連線號, "來源", 延遲, "id"], …] · zer.stats("srv") → [["名稱", 值], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
 //       · s["received"] · s["sent"] · s["http"] · s["blocked"] (被 maxClients 拒絕) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"]
 //     · 監控: 在用 jaw.setup("monitor.jb"); 啟動的檔案中每 jaw.wait(500) 讀取並用 dis 繪製 (zer.receive 等待時也會執行)
+//
+// ── 伺服器主控台 · 踢出 · 封鎖 (EXE · server.bat 視窗 · node · python 助手也支援) ──
+//   在伺服器視窗輸入: /help · /list (連線號 · 位址 · id · 延遲) · /kick 連線號|id · /banip IP|連線號 · /banid id|連線號 · /unban IP|id · /bans
+//   其他行進入 zer.receive: ["console", 0, "行", 0, 0] (receiveFor 鍵 "console") — /give 等自訂命令在這裡處理
+//   zer.setId("srv", 連線號, "id");   給該連線命名 (如登入時的名字) — 供 /list · /kick · /banid 使用 · 若 id 已被封鎖則立即斷開
+//   zer.kick("srv", 連線號);   踢出 · zer.banIp("srv", "IP" 或連線號); · zer.banId("srv", "id" 或連線號); · zer.unban("srv", "IP 或 id");
+//   運算式: zer.idOf("srv", 連線號) → 其 id ("" = 無) · zer.bans("srv") → [["ip", "1.2.3.4"], ["id", "bob"], …] · zer.conns 的第 4 項 = id
+//   · 封鎖清單保存在 data/bans.json ({"ip": [...], "id": [...]}) · 重新啟動後仍有效 · 被封 IP 在連線時 (WebSocket · HTTP 403) 即被拒絕
+//   · JawBreaker Dev. 的 ▶ 記錄面板無法輸入 — 請在 server.bat 或設定中「在單獨視窗開啟執行主控台」的視窗中輸入
+//   · node: b.console(line => …) · b.setId(peer, "id") · b.kick · b.banIp · b.banId · b.unban · b.bans()  · python: b.console · b.set_id · b.kick · b.ban_ip · b.ban_id · b.unban · b.bans()
 //
 // ── 呼叫 Web API (網頁 · HTML · APK · EXE) ──
 //   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   本文 (最多等 30 秒)

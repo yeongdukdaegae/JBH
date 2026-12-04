@@ -1,0 +1,5 @@
+Use obJector call oje;
+Use wakppuBall call wak;
+run{
+    wak.setSoftBody("hard", true);
+}

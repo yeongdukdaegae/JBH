@@ -63,6 +63,7 @@ jawbreaker	print	builtin	(값)	print($0);	jawbreaker · 디버그 로그에 출�
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · ms 밀리초 대기
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · 진행 중인 작업 전체 종료
 jawbreaker	terminateThis	builtin	()	terminateThis();$0	jawbreaker · 이 run{ } 하나만 끝냄
+jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · 지금 메모리 정리 (캐시를 놓음)
 jawbreaker	sendto	builtin	(string 경로)	sendto("$0");	jawbreaker · 그 .jb 파일로 넘어감 — 지금 run 은 끝 (돌아오지 않음)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 가장 안쪽 loop 탈출 (loop 밖이면 if 탈출)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 가장 안쪽 loop 의 처음(조건 검사)으로
@@ -116,6 +117,13 @@ Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · 서버: 
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · 서버: 받은 ask 에 오류로 답함 (그 클라이언트의 그 줄 오류)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · 서버: HTTP 요청에 그 상태로 답함 (글자 = text · 그 밖 = JSON)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · 서버: 한 클라이언트에만 알림을 보냄
+Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · 서버: 연결에 id 를 붙임 (/list · /kick · /banid · 밴된 id 면 끊음)
+Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · 서버: 강퇴
+Zerver	banIp	builtin	("이름", "IP" 또는 연결번호)	banIp($0);	Zerver · 서버: IP 밴 (data/bans.json)
+Zerver	banId	builtin	("이름", "id" 또는 연결번호)	banId($0);	Zerver · 서버: id 밴 (data/bans.json)
+Zerver	unban	builtin	("이름", "IP 또는 id")	unban($0);	Zerver · 서버: 밴 풀기
+Zerver	idOf	func	("이름", 연결번호) → string	idOf($0)	Zerver · 서버: setId 로 붙인 id
+Zerver	bans	func	("이름") → compound	bans("$0")	Zerver · 서버: 밴 목록 [["ip" 또는 "id", 값], …]
 Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · 웹 API 를 GET 으로 부름 → string = 본문 · int = 상태 · compound = [상태, 본문]
 Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · 웹 API 를 부름 (방법 · 주소 · 본문 · 머리) → string = 본문 · int = 상태 · compound = [상태, 본문]
 Store	has	func	("모음", "키") → bit	has("$0", "")	Store · 키가 있으면 1
@@ -346,6 +354,27 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 회전 물리 켜기 · 끄기 (모든 몸 · 처음 끔)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 회전 물리가 켜졌는지 (bit)
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 각속도 (도/초)
+wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · 그 자리를 꾹 누름 (말랑한 오브젝트)
+wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 진짜 소프트바디로 (3D · 충돌 모양도 찌그러짐) · 0 = 다시 단단한 몸
+wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · 세게 눌려 움푹 들어가면 그대로 남음 (피구공) · 0 = 다시 펴짐
+wakppuBall	setDeformable	func	("id", bit)	setDeformable("$0", true);	wakppuBall · 가변체로 (리깅 · 충돌은 단단한 몸 · 눌린 모양이 남음) · 0 = 원래 모양
+wakppuBall	addBone	func	("id", [x, y, z], r)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · 뼈 하나 (반지름 안 꼭짓점이 따라감)
+wakppuBall	moveBone	func	("id", n, [dx, dy, dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · 그 뼈를 옮김 (용수철로 따라감)
+wakppuBall	clearBones	func	("id")	clearBones("$0");	wakppuBall · 넣은 뼈를 모두 지움
+wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 장력 한계를 넘으면 끊어짐 [장력 한계, 촘촘함, 연결부 수]
+wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · 취약점: 그 점의 Force 한계
+wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 격자 점의 Force 한계 (float)
+wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · 말랑한 몸이 갈라진 조각 수 (읽기 전용)
+wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · 물체 전체의 Force 한계 (작으면 제 무게에 찢어짐)
+wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · 떨어져 나간 조각이 사라지기까지 (0 = 그대로)
+wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · 떨어져 나간 조각이 부딪히는지 (기본 1)
+wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 네 변이 고정된 고무막 (3D · 공이 떨어지면 출렁이며 튕겨 냄)
+Fluwery	setLiquid	func	([x, y, z], [w, h, d], "id", color)	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · 상자를 채운 액체 (3D 입자 · 같은 id = 다시 채움)
+Fluwery	pour	func	("id", [x, y, z], [vx, vy, vz], n)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · 수도꼭지 — 초당 입자를 부음
+Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · 붓기 멈춤
+Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 머티리얼에 액체 성질 (점성 · 표면장력 0 ~ 1)
+Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 이후 액체의 입자 간격 (처음 0.12)
+Fluwery	count	func	("id") → int	count("$0")	Fluwery · 입자 수
 @stmt	if	snippet		if [$0]{\n    \n}	조건문
 @stmt	else	snippet		else{\n    $0\n}	그 밖의 경우
 @stmt	else if	snippet		else if [$0]{\n    \n}	다른 조건
@@ -356,6 +385,7 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 각속도 
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Locmitt	lib			
+@lib	python	lib			
 @lib	DisPlayer	lib			
 @lib	obJector	lib			
 @lib	colliders	lib			
@@ -365,3 +395,9 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 각속도 
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
 @lib	jook	lib			
+@lib	wakppuBall	lib			
+@lib	Fluwery	lib			
+python	exec	func	("코드")	exec("$0");	python · 파이썬 코드를 실행 (변수는 py.get 으로)
+python	eval	func	("식")	eval("$0")	python · 파이썬 식의 값
+python	set	func	("이름", 값)	set("$0", 0);	python · 파이썬 변수에 넣음
+python	get	func	("이름")	get("$0")	python · 파이썬 변수의 값

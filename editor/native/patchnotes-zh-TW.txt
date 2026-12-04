@@ -1,8 +1,34 @@
-0.9.3c
+0.9.4
 新增
+· Fluwery (Use Fluwery call fl; · obJector 下屬 · 3D 液體): fl.setLiquid([x, y, z], [w, h, d], "id", 顏色); = 用粒子填滿盒子的液體 (PBF · 表面為平滑模型) · fl.pour / stopPour = 水龍頭 · fl.setFluidMate("mat", 黏性, 表面張力); · 密度來自 jook 材質 (浮起 · 下沉) · fl.setSpacing · 值 fl.count("id") · 範例 examples/fluwery (水 · 蜂蜜 · 水銀)
+· wakppuBall: wak.setSelfResist("id", 0); = 不變剛體 (不撕裂也不變形 · 橡膠膜像板一樣變硬)
+· Styler: 借用變數的連接 (obj.id.變數 · jaw.extends) 顯示為黃色箭頭 · 程式庫不畫箭頭, 放在下方「程式庫」欄 (程式碼檢視中點 Use 標籤開啟該檔案) · 點擊後該行移到編輯器中央 · 捲軸 (點擊跳轉 · 拖曳) · 在設定「顯示」頁選擇顯示內容 · 側欄標題的 □ = 全螢幕 (覆蓋編輯器和分頁 · 不遮住除錯記錄)
+· 右側邊欄: 外掛可在編輯器右側放置可摺疊的面板 (右側欄圖示 · 標題中的 — 摺疊 · 拖曳左邊緣調整寬度 · 下次保持) · 外掛 API II 新增 side · sideOn · sideShown
+· 官方外掛 Styler: 右側邊欄中「程式碼」= 目前檔案的 run · func (C · JS · Python 為函式 · 類別) 及其分支 · 呼叫 ·「專案」= 檔案之間的連結 (Use · setup · deBug · extends · #include · import) · 點擊跳到該行 / 開啟該檔案 · Ctrl+Shift+Y
+· 3D 繪製 · 彈弓範例最佳化: 不需裁切的三角形直接加入 · 排序只排序號 · 減少軟體頂點計算 (繪製約快 20% · 軟體之間碰撞改用網格雜湊, 物理約快 35%)
+· Python 子語言 (僅 EXE · 早期支援): Use python "lib/calc.py" call calc; = 檔案的 def 成為命令 (型別提示 int · float · str · bool 會檢查 · list · dict ↔ compound · bytes ↔ data) · Use python call py; = py.exec · py.eval · py.set · py.get · Python 例外是該行的錯誤 · 執行器內的 CPython (jdh run = JDH 的 Python · build exe = 打包進 EXE)
+· Python 模組分類: 遊戲 (jdh run · build exe) 只放 Use 的 .py 和它們 import 的專案 .py — 伺服器端 .py (server.py 等) 單獨保留
+· Python: import jb (read_text · read_bytes · log · call = 呼叫 .jbl 的 func) · pip 套件資料夾 lib/site/ · HTML · APK 也能執行 (Pyodide 放進遊戲 HTML · 離線 · +約 7 MB · C 擴充套件僅 EXE)
+· jaw.collectGarbage(); — 立即清理記憶體 (已刪除的物件 · 畫面外物件的繪製快取 · 軟體繪製副本 · 多餘記憶體還給系統)
+· 物理最佳化: 不動的矩形碰撞體 (2D) · jook 箱子 (3D) 中材質相同且緊貼的 (圖塊地圖等) 在物理中算作一個大塊 — 配對檢查減少 (3D 圖塊 900 個 + 球 40 個: 物理 476 → 32 ms/秒) 且不會卡在圖塊接縫 · collidedObj 為最近的原圖塊
+· wakppuBall: setAdvMate 的密度按軸分別劃分 (薄板厚度方向疏 · 寬的方向密 · 節點 ≤ 6000) · 超過一半連接斷開的節點會脫落 (被打中的地方出現洞) · 與剛體碰撞時分離速度 ≤ 恢復係數 × 接近速度
+· wakppuBall 修正: 快速堅硬的球打到黏土時球 · 黏土以極快速度飛出 (把重疊深度當成速度 · 摩擦沒有反作用 — 產生了動量)
+· 剛體黏性 (摩擦): jook 物體穿過軟體 (黏土等) 時會黏滯變慢 (與摩擦係數成正比 · 動量守恆) · 接觸時滑動 · 滾動被黏性衰減 · 地面摩擦按整個軟體重量 (被打中的黏土滑動 14 → 7)
+· 更流暢: 3D 三角形排序改用基數排序 · 看起來小的球用粗模型 · 軟體繪製只按格子數細分 (彈弓範例三角形 15.9k → 3.5k · 繪製 7 → 1.5 ms · 瀏覽器 23 → 45 fps)
+· wakppuBall 修正: 黏土仍會彈起 — 軟體之間 (玻璃碎片 ↔ 黏土) 重疊深度變成速度 (黏土向後飛 · 碎片穿過地面)
+· wakppuBall 可變體 (骨骼綁定): wak.setDeformable("id", bit); — 碰撞 · 運動仍為剛體，多邊形跟隨骨架 (自動格子骨架 + wak.addBone("id", [x, y, z], 半徑) 的骨骼) 移動 · 被擊中會凹陷，同樣體積被擠向四周隆起 · wak.moveBone · wak.clearBones · 值 wak.obj.id.deformable · 2D · 3D · 彈弓範例的黏土改為可變體
+· wakppuBall 碎塊清理: wak.setDebrisLife("id", ms); = 脫落碎塊在該時間後消失 (0 = 不消失) · wak.setDebrisCollide("id", bit); = 這些碎塊是否碰撞 (0 = 穿過落下) · pieces 只計剩餘碎塊
+· wakppuBall (Use wakppuBall call wak; · DisPlayer · obJector 子函式庫) — 柔軟: 在使用它的檔案中 setMaterial 接受第五項 [分割, 混合, 剛度, 阻尼] → 用 setObjMaterialAs 賦予後物件被分成晶格部件，碰撞時壓扁、鼓出並晃動著恢復 (2D colliders · 3D jook · 僅繪製 · 碰撞形狀不變) · wak.poke("id", [x, y], 力); 按壓一點
+· wakppuBall 第 3 階段 (3D) — wak.setSoftBody("id", true); = 柔軟的 jook 物體變成真正的軟體 (粒子 + 形狀匹配 · 碰撞形狀也變形 · 像果凍一樣彈跳堆積) · wak.setMembrane([x, y, z], [w, d], "id", 剛度, 顏色); = 四邊固定的橡膠膜 (落下的球會陷下並彈回) · 範例 examples/rubberDrop (往橡膠膜上丟球 · 6 種地面)
+· 修正軟體被用力壓扁後一直凹著不恢復 (相鄰約束也保持原方向 · 在地面上不停彈跳也會衰減) · wak.setSquashable("id", bit); = 故意保持凹坑 (躲避球) · 值 wak.obj.id.softBody · wak.obj.id.squashable (可讀寫)
+· wakppuBall 張力 · 破裂: wak.setAdvMate("材質", 破裂, [張力極限, 密度, 連接數]); (橡膠膜會撕出破洞 · 碎片) · wak.setVunerable([x, y, z], Force, "id"); · 值 wak.getVunerable([x, y, z], "id") · Force (隨質量增大的力): setVunerable 的值 = 弱點的 Force 極限 (float) · wak.setSelfResist("id", Force); = 整個物體的 Force 極限 (太小會被自重撕裂) · 軟體也會裂成碎片 (值 wak.obj.id.pieces) · setAdvMate 第四項 = 壓縮極限 (密度 · 省略時按材質密度) · 軟體 = 會變形的剛體: 在第五項後接變形傾向 · 彈性 · 變形摩擦 (傾向 0 = 剛體 · 彈性 0 + 變形摩擦 = 黏土 · 省略 = 與以前相同)
+· 伺服器主控台命令 (EXE · server.bat 視窗 · node · python 助手) — /list · /kick · /banip · /banid · /unban · /bans · /help · 其他行進入 zer.receive: ["console", 0, 行, 0, 0] · zer.setId · zer.kick · zer.banIp · zer.banId · zer.unban · 運算式 zer.idOf · zer.bans · 封鎖清單 data/bans.json (重新啟動後仍保留)
 · oje.setExRender(距離); — 超過該距離的 3D 逐漸融入霧 (背景色)，紋理變模糊 · 超過2倍距離不繪製 (0 = 關閉)
 · oje.setAntiAliasing(true); — 讓 3D 邊緣鋸齒變平滑 (EXE = 以2倍大小繪製後縮小 · HTML · APK 由瀏覽器始終處理)
 · 2D 物件: 在以畫面中心為準、畫面2倍範圍之外停留超過1秒，會釋放繪製準備 (文字圖像等) 並等待 (節省記憶體 · 位置 · 移動 · 碰撞不變) · 畫面外但在2倍範圍內則提前準備 · dis.setObjRenderable("id"); = 始終準備 · dis.setObjRenderableOut("id"); = 取消
+· wakppuBall: 碎裂物體會畫出內部斷面 (張開的裂縫 · 只畫看得見的) · 同一物體的碎片之間也會碰撞並堆起來 · 彈性 < 1 的物體變形越多越硬 (加工硬化) 並保持體積, 凹坑周圍會隆起 (甜甜圈形)
+· 設定 「功能」 — 「只接收大版本 (0.x) 更新」 (開啟後不詢問 0.9.3 → 0.9.4 這樣的小版本)
+· 範例 examples/slingshot — 用彈弓射木板 (裂開) · 黏土 (凹陷) · 石頭 (玻璃珠碎掉)
 變更
 · 依場景區分 2D / 3D — 每個場景自己呼叫 setDisplay · setupObject，由此決定該場景是 2D (DisPlayer) 還是 3D (obJector) (背景色也依場景) · 同一專案可以同時使用 DisPlayer 和 obJector · 在同一場景中混用會在該行出現 Brothers Burst 錯誤 (以前整個程式檢查報錯)
 改進

@@ -40,6 +40,7 @@
 // ── 질량 · 머티리얼 · 무게 중심 (회전 물리 · 0.9.2) ──
 //   col.setMaterial("머티리얼", 마찰, 밀도, 반발계수);
 //                                    머티리얼 만들기 (같은 이름이면 바꿈) · 마찰 0 이상 · 밀도 0 보다 큼 · 반발계수 0 ~ 1
+//                                    · 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] = 말랑함 (Use wakppuBall 이 있는 파일에서만 · wakppuBall 설명서)
 //   col.obj.id.setObjMaterialAs("머티리얼");
 //                                    그 콜라이더에 입힘 — 마찰 · 밀도 · 반발계수 (= setCollider 의 탄성계수) 를 옮김
 //                                    · id 가 변수 · 태그면 col.setObjMaterialAs(id, "머티리얼"); · setCollider 를 다시 부르면 탄성계수가 바뀌므로 그 뒤에 입힙니다

@@ -11,6 +11,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <time.h>
+#include <sys/stat.h>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <windows.h>
@@ -258,6 +259,155 @@ static long long pmsNow(void) {   /* 단조 시계 (ms) — 켜진 시간 · 핑
     struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 #endif
 }
+/* ---- 서버 콘솔 · 강퇴 · 밴 (EXE · server.bat 창에 명령을 쳐 넣음) ----
+ *   콘솔 줄: /help · /list · /kick 번호|id · /banip IP|번호 · /banid id|번호 · /unban IP|id · /bans 는 엔진이 처리 · 그 밖의 줄은 zer.receive 에 ["console", 0, 줄, 0, 0]
+ *   밴 목록 = <실행 폴더>/data/bans.json ({"ip": [...], "id": [...]} · 서버를 다시 켜도 그대로) · id = zer.setId("srv", 연결번호, "id") 로 서버 코드가 붙인 이름 */
+static const char *projRoot(void) { return P.root ? P.root : "."; }
+static char **BIP, **BID; static int NBIP, NBID, BLOADED;
+static struct CId { int ws; char *id; } *CIDS; static int NCIDS;
+static pthread_mutex_t CMU = PTHREAD_MUTEX_INITIALIZER; static char **CLINES; static int NCLINES, CSTART;
+static void ipOnly(const char *addr, char *ip, int n) { snprintf(ip, (size_t)n, "%s", addr); char *c = strrchr(ip, ':'); if (c && strchr(ip, '.')) *c = 0; }
+static const char *cidOf(int ws) { for (int i = 0; i < NCIDS; i++) if (CIDS[i].ws == ws) return CIDS[i].id; return NULL; }
+static void cidDrop(int ws) { for (int i = 0; i < NCIDS; i++) if (CIDS[i].ws == ws) { free(CIDS[i].id); CIDS[i] = CIDS[--NCIDS]; return; } }
+static int inList(char **L, int n, const char *x) { for (int i = 0; i < n; i++) if (!strcmp(L[i], x)) return i; return -1; }
+static void bansLoad(void) {
+    if (BLOADED) return; BLOADED = 1;
+    char *fp = jb_fmt("%s/data/bans.json", projRoot()); FILE *f = fopen(fp, "rb"); free(fp); if (!f) return;
+    fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET); if (n <= 0 || n > (8 << 20)) { fclose(f); return; }
+    char *t = jb_alloc((size_t)n + 1); size_t got = fread(t, 1, (size_t)n, f); t[got] = 0; fclose(f);
+    char *o = objPairs(t); Value v; free(t);
+    if (!o || json_parse(o, &v) <= 0 || v.k != V_LIST) { free(o); printf("⚠ data/bans.json 을 읽지 못했습니다 — 밴 목록 없이 시작합니다\n"); fflush(stdout); return; }
+    free(o);
+    for (int i = 0; i < v.u.l->n; i++) {
+        Value *e = &v.u.l->items[i]; if (e->k != V_LIST || e->u.l->n != 2 || e->u.l->items[0].k != V_STR || e->u.l->items[1].k != V_LIST) continue;
+        int isIp = !strcmp(e->u.l->items[0].u.s, "ip"); List *l = e->u.l->items[1].u.l;
+        for (int k = 0; k < l->n; k++) if (l->items[k].k == V_STR) {
+            if (isIp) { BIP = jb_realloc(BIP, sizeof(char*) * (NBIP + 1)); BIP[NBIP++] = jb_strdup(l->items[k].u.s); }
+            else { BID = jb_realloc(BID, sizeof(char*) * (NBID + 1)); BID[NBID++] = jb_strdup(l->items[k].u.s); }
+        }
+    }
+    v_free(&v);
+}
+static void bansSave(void) {
+    char *d = jb_fmt("%s/data", projRoot());
+#ifdef _WIN32
+    CreateDirectoryA(d, NULL);
+#elif !defined(JB_WASM)
+    mkdir(d, 0755);
+#endif
+    free(d);
+    char *t = jb_strdup("{\"ip\": [");
+    for (int i = 0; i < NBIP; i++) { char *j = json_of(v_str(BIP[i])), *q = jb_fmt("%s%s%s", t, i ? ", " : "", j); free(j); free(t); t = q; }
+    { char *q = jb_fmt("%s], \"id\": [", t); free(t); t = q; }
+    for (int i = 0; i < NBID; i++) { char *j = json_of(v_str(BID[i])), *q = jb_fmt("%s%s%s", t, i ? ", " : "", j); free(j); free(t); t = q; }
+    { char *q = jb_fmt("%s]}\n", t); free(t); t = q; }
+    char *fp = jb_fmt("%s/data/bans.json", projRoot()), *tmp = jb_fmt("%s/data/bans.json.tmp", projRoot());
+    FILE *f = fopen(tmp, "wb"); int ok = f && fwrite(t, 1, strlen(t), f) == strlen(t); if (f) ok &= fclose(f) == 0;
+    if (ok && rename(tmp, fp) != 0) { remove(fp); ok = rename(tmp, fp) == 0; }
+    if (!ok) { remove(tmp); printf("⚠ data/bans.json 에 저장하지 못했습니다 (밴은 이번 실행 동안만)\n"); fflush(stdout); }
+    free(t); free(fp); free(tmp);
+}
+static int ipBanned(const char *addr) { char ip[96]; ipOnly(addr, ip, sizeof ip); bansLoad(); return inList(BIP, NBIP, ip) >= 0; }
+static int idBanned(const char *id) { bansLoad(); return id && inList(BID, NBID, id) >= 0; }
+static void hostDrop(Peer *S, int i, const char *why) {   /* 연결 i 를 끊음 (강퇴 · 밴) — 서버 코드는 "close" 를 받음 */
+    int w = S->conns[i]; char addr[96] = ""; jdh_req_info(w, 3, addr, sizeof addr); const char *id = cidOf(w);
+    printf("⛔ '%s' 연결 %d (%s%s%s) — %s\n", S->name, w, addr, id ? " · " : "", id ? id : "", why); fflush(stdout);
+    jdh_ws_close(w); hostPush(S, "close", w, "", v_num(0), 0); cidDrop(w);
+    for (int k = 0; k < S->npend; k++) if (S->pend[k].ws == w) { free(S->pend[k].id); S->pend[k--] = S->pend[--S->npend]; }
+    S->conns[i] = S->conns[--S->nconns];
+}
+static void banSweep(void) {   /* 밴된 IP · id 의 연결을 모든 서버에서 끊음 */
+    for (int q = 0; q < NPEERS; q++) { Peer *S = PEERS[q]; if (S->kind != 3 || S->srv <= 0) continue;
+        for (int i = 0; i < S->nconns; i++) { char addr[96] = ""; jdh_req_info(S->conns[i], 3, addr, sizeof addr);
+            if (ipBanned(addr)) { hostDrop(S, i--, "IP 밴"); S->blockedN++; }
+            else if (idBanned(cidOf(S->conns[i]))) { hostDrop(S, i--, "id 밴"); S->blockedN++; } } }
+}
+static int connFind(Peer *S, const char *who, Peer **sp) {   /* "번호" 나 id → 연결 (S 가 없으면 모든 서버) · 없으면 0 */
+    char *e; long n = strtol(who, &e, 10); int isNum = *who && !*e;
+    for (int q = 0; q < NPEERS; q++) { Peer *T = PEERS[q]; if (T->kind != 3 || T->srv <= 0 || (S && T != S)) continue;
+        for (int i = 0; i < T->nconns; i++) { const char *id = cidOf(T->conns[i]); if ((isNum && T->conns[i] == n) || (id && !strcmp(id, who))) { if (sp) *sp = T; return T->conns[i]; } } }
+    return 0;
+}
+/* 밴 · 풀기 · 강퇴 — what: 'i' IP · 'd' id · 'k' 강퇴 · 'u' 풀기 · 돌려줌: 알림 글 (콘솔 · 오류 문구에 씀) */
+static char *banDo(Peer *S, int what, const char *who) {
+    bansLoad(); Peer *T = NULL; int w = *who ? connFind(S, who, &T) : 0;
+    if (what == 'k') { if (!w) return jb_fmt("✖ 연결 '%s' 이(가) 없습니다 (/list 로 번호 · id 확인)", who); for (int i = 0; i < T->nconns; i++) if (T->conns[i] == w) hostDrop(T, i, "강퇴"); return NULL; }
+    if (what == 'u') {
+        int a = inList(BIP, NBIP, who), b = inList(BID, NBID, who); if (a < 0 && b < 0) return jb_fmt("✖ '%s' 은(는) 밴 목록에 없습니다 (/bans)", who);
+        if (a >= 0) { free(BIP[a]); BIP[a] = BIP[--NBIP]; } if (b >= 0) { free(BID[b]); BID[b] = BID[--NBID]; }
+        bansSave(); printf("✔ 밴 풀림: %s\n", who); fflush(stdout); return NULL;
+    }
+    char val[96];
+    if (what == 'i') { if (w) { char addr[96] = ""; jdh_req_info(w, 3, addr, sizeof addr); ipOnly(addr, val, sizeof val); } else snprintf(val, sizeof val, "%s", who);
+        if (!val[0] || (!strchr(val, '.') && !strchr(val, ':'))) return jb_fmt("✖ '%s' 은(는) IP 도 연결번호도 아닙니다 (예: /banip 192.168.0.12 · /banip 3)", who); }
+    else { const char *id = w ? cidOf(w) : NULL; snprintf(val, sizeof val, "%s", id ? id : who); if (!val[0]) return jb_fmt("✖ id 가 비었습니다"); }
+    char ***L = what == 'i' ? &BIP : &BID; int *N = what == 'i' ? &NBIP : &NBID;
+    if (inList(*L, *N, val) < 0) { *L = jb_realloc(*L, sizeof(char*) * (*N + 1)); (*L)[(*N)++] = jb_strdup(val); bansSave(); }
+    printf("⛔ %s 밴: %s\n", what == 'i' ? "IP" : "id", val); fflush(stdout); banSweep(); return NULL;
+}
+#ifndef JB_WASM
+static void *consoleThread(void *a) {   /* 표준 입력 한 줄씩 → CLINES (창이 없거나 NUL 이면 바로 끝남) */
+    (void)a;
+#ifdef _WIN32
+    HANDLE h = GetStdHandle(STD_INPUT_HANDLE); DWORD md;
+    if (h && h != INVALID_HANDLE_VALUE && GetConsoleMode(h, &md)) {   /* 콘솔 창: 한글이 깨지지 않게 UTF-16 으로 읽음 */
+        wchar_t wb[1024]; char *acc = jb_strdup("");
+        for (;;) { DWORD got = 0; if (!ReadConsoleW(h, wb, 1023, &got, NULL) || !got) break; wb[got] = 0;
+            int n = WideCharToMultiByte(CP_UTF8, 0, wb, -1, NULL, 0, NULL, NULL); char *u = jb_alloc((size_t)n + 1); WideCharToMultiByte(CP_UTF8, 0, wb, -1, u, n, NULL, NULL);
+            char *q = jb_fmt("%s%s", acc, u); free(acc); free(u); acc = q;
+            for (char *nl; (nl = strchr(acc, '\n')); ) { *nl = 0; size_t L = strlen(acc); if (L && acc[L - 1] == '\r') acc[L - 1] = 0;
+                pthread_mutex_lock(&CMU); CLINES = jb_realloc(CLINES, sizeof(char*) * (NCLINES + 1)); CLINES[NCLINES++] = jb_strdup(acc); pthread_mutex_unlock(&CMU);
+                char *r = jb_strdup(nl + 1); free(acc); acc = r; } }
+        free(acc); return NULL;
+    }
+#endif
+    char buf[4096];
+    while (fgets(buf, sizeof buf, stdin)) { size_t L = strlen(buf); while (L && (buf[L - 1] == '\n' || buf[L - 1] == '\r')) buf[--L] = 0;
+        pthread_mutex_lock(&CMU); CLINES = jb_realloc(CLINES, sizeof(char*) * (NCLINES + 1)); CLINES[NCLINES++] = jb_strdup(buf); pthread_mutex_unlock(&CMU); }
+    return NULL;
+}
+#endif
+static void consoleStart(void) {
+#ifndef JB_WASM
+    if (CSTART || RT_OPT.debug) return; CSTART = 1;   /* --debug 는 표준 입력을 디버거가 씀 */
+    pthread_t th; pthread_create(&th, NULL, consoleThread, NULL); pthread_detach(th);
+    printf("  콘솔 명령: /help · /list · /kick · /banip · /banid · /unban · /bans (그 밖의 줄은 zer.receive 에 [\"console\", 0, 줄, 0, 0])\n"); fflush(stdout);
+#endif
+}
+static void consoleCmd(const char *line) {
+    char cmd[32] = ""; const char *a = line + 1; int L = 0; while (*a && *a != ' ' && L < 31) cmd[L++] = *a++; cmd[L] = 0; while (*a == ' ') a++;
+    char arg[256]; snprintf(arg, sizeof arg, "%s", a); { size_t n = strlen(arg); while (n && arg[n - 1] == ' ') arg[--n] = 0; }
+    char *msg = NULL;
+    if (!strcmp(cmd, "help")) printf("  /list = 접속 목록 · /kick 번호|id = 강퇴 · /banip IP|번호 = IP 밴 · /banid id|번호 = id 밴 · /unban IP|id = 밴 풀기 · /bans = 밴 목록\n  그 밖의 줄은 서버 코드가 zer.receive 로 받음 ([\"console\", 0, 줄, 0, 0])\n");
+    else if (!strcmp(cmd, "list")) {
+        int any = 0;
+        for (int q = 0; q < NPEERS; q++) { Peer *S = PEERS[q]; if (S->kind != 3 || S->srv <= 0) continue;
+            printf("  서버 '%s' — 접속 %d\n", S->name, S->nconns);
+            for (int i = 0; i < S->nconns; i++) { char addr[96] = ""; jdh_req_info(S->conns[i], 3, addr, sizeof addr); const char *id = cidOf(S->conns[i]); printf("    %d  %s  %s  %dms\n", S->conns[i], addr, id ? id : "-", jdh_ws_rtt(S->conns[i])); any = 1; } }
+        if (!any) printf("  접속한 클라이언트가 없습니다\n");
+    }
+    else if (!strcmp(cmd, "bans")) { bansLoad(); printf("  IP 밴 %d · id 밴 %d\n", NBIP, NBID); for (int i = 0; i < NBIP; i++) printf("    ip  %s\n", BIP[i]); for (int i = 0; i < NBID; i++) printf("    id  %s\n", BID[i]); }
+    else if (!arg[0]) printf("✖ /%s 다음에 대상을 씁니다 (/help)\n", cmd);
+    else msg = banDo(NULL, !strcmp(cmd, "kick") ? 'k' : !strcmp(cmd, "banip") ? 'i' : !strcmp(cmd, "banid") ? 'd' : 'u', arg);
+    if (msg) { printf("%s\n", msg); free(msg); }
+    fflush(stdout);
+}
+static int isBuiltinCmd(const char *line) {
+    static const char *B[] = {"help", "list", "kick", "banip", "banid", "unban", "bans", NULL};
+    if (line[0] != '/') return 0;
+    for (int i = 0; B[i]; i++) { size_t n = strlen(B[i]); if (!strncmp(line + 1, B[i], n) && (line[1 + n] == 0 || line[1 + n] == ' ')) return 1; }
+    return 0;
+}
+static void consolePump(void) {   /* 콘솔 줄 → 내장 명령 또는 첫 서버의 받을 줄 */
+    if (!NCLINES) return;
+    pthread_mutex_lock(&CMU); char **ls = CLINES; int n = NCLINES; CLINES = NULL; NCLINES = 0; pthread_mutex_unlock(&CMU);
+    for (int i = 0; i < n; i++) {
+        if (isBuiltinCmd(ls[i])) consoleCmd(ls[i]);
+        else if (ls[i][0]) { for (int q = 0; q < NPEERS; q++) if (PEERS[q]->kind == 3 && PEERS[q]->srv > 0) { hostPush(PEERS[q], "console", 0, ls[i], v_num(0), 0); break; } }
+        free(ls[i]);
+    }
+    free(ls);
+}
 static void hostMsg(Peer *P, int ws, const char *line) {
     P->recvN++;
     char *t = jstr(line, "t"); if (!t) return;
@@ -282,6 +432,7 @@ static void hostMsg(Peer *P, int ws, const char *line) {
 }
 static void hostPump(Peer *P) {
     if (P->srv <= 0) return;
+    consolePump();
     { long long now = pmsNow(); if (now - P->lastPing >= 2000) { P->lastPing = now; for (int k = 0; k < P->nconns; k++) jdh_ws_ping(P->conns[k]); } }   /* 2초마다 핑 (zer.ping) */
     { long long now = pmsNow();   /* 타이머: 때가 되면 받을 줄에 ["timer", 0, 이름, 0, 0] (늦어도 한 번만 · 몰아서 여러 번 넣지 않음) */
       for (int k = 0; k < P->ntm; k++) if (now >= P->tm[k].next) {
@@ -291,6 +442,7 @@ static void hostPump(Peer *P) {
       } }
     for (int r; (r = jdh_srv_next(P->srv)); ) {   /* HTTP: ["http", 0, 경로, [방법, 본문, 머리], 요청번호] → zer.reply · respond · replyErr */
         char meth[24] = "", path[4096] = ""; jdh_req_info(r, 0, meth, sizeof meth); jdh_req_info(r, 1, path, sizeof path);
+        { char ra[96] = ""; jdh_req_info(r, 3, ra, sizeof ra); if (ipBanned(ra)) { const char *b = "banned"; jdh_req_respond(r, 403, "Content-Type: text/plain; charset=utf-8", b, (int)strlen(b)); P->blockedN++; continue; } }   /* IP 밴 */
         if (!strcmp(meth, "OPTIONS")) { jdh_req_respond(r, 204, "Access-Control-Allow-Origin: *\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\nAccess-Control-Allow-Headers: *", "", 0); continue; }   /* 브라우저의 미리 묻기 */
         int hn = jdh_req_info(r, 2, NULL, 0); char *hd = malloc(hn > 0 ? hn + 1 : 1); hd[0] = 0; if (hn > 0) jdh_req_info(r, 2, hd, hn + 1);
         int bn = jdh_req_size(r); char *bd = malloc(bn + 1); int got = bn > 0 ? jdh_req_read(r, 0, bd, bn) : 0; bd[got > 0 ? got : 0] = 0;
@@ -312,7 +464,8 @@ static void hostPump(Peer *P) {
     }
     for (int w; (w = jdh_srv_ws(P->srv)); ) {
         char addr[96] = ""; jdh_req_info(w, 3, addr, sizeof addr);
-        if (P->maxClients > 0 && P->nconns >= P->maxClients) { jdh_ws_close(w); P->blockedN++; continue; }   /* serverSettings.json 의 maxClients — 넘으면 받자마자 닫음 */
+        if (P->maxClients > 0 && P->nconns >= P->maxClients) { jdh_ws_close(w); P->blockedN++; continue; }
+        if (ipBanned(addr)) { jdh_ws_close(w); P->blockedN++; printf("⛔ '%s' — 밴된 IP %s 의 접속을 막았습니다\n", P->name, addr); fflush(stdout); continue; }   /* serverSettings.json 의 maxClients — 넘으면 받자마자 닫음 */
         P->conns = jb_realloc(P->conns, sizeof(int) * (P->nconns + 1)); P->conns[P->nconns++] = w;
         jdh_ws_ping(w);   /* 접속하자마자 한 번 (zer.ping 이 빨리 값을 가짐) */
         hostPush(P, "open", w, addr, v_num(0), 0);
@@ -321,7 +474,7 @@ static void hostPump(Peer *P) {
         int w = P->conns[i];
         for (int n; (n = jdh_ws_peek(w)) >= 0; ) { char *b = malloc(n + 1); jdh_ws_recv(w, b, n); b[n] = 0; hostMsg(P, w, b); free(b); }
         if (jdh_ws_state(w) != 1) {
-            jdh_ws_close(w); hostPush(P, "close", w, "", v_num(0), 0);
+            jdh_ws_close(w); hostPush(P, "close", w, "", v_num(0), 0); cidDrop(w);
             for (int k = 0; k < P->npend; k++) if (P->pend[k].ws == w) { free(P->pend[k].id); P->pend[k--] = P->pend[--P->npend]; }
             P->conns[i--] = P->conns[--P->nconns];
         }
@@ -543,12 +696,29 @@ int peer_stmt(Node *c, Env *env, int *st) {
 #ifndef JB_WASM
         if (S.upnp) { if (S.local) { printf("⚠ PortBreaker — serverSettings.json 의 host 가 이 PC 만 (127.0.0.1) 이라 공유기 포트를 열지 않습니다\n"); fflush(stdout); } else pbOpen(port); }
 #endif
-        free(S.pfx); free(S.pw); P->t0 = pmsNow();
+        free(S.pfx); free(S.pw); P->t0 = pmsNow(); bansLoad();
         if (S.local) snprintf(ip, sizeof ip, "127.0.0.1");
         /* 주소는 늘 찍음 (server.bat 창에서 보고 게임의 zer.connect 에 씀) */
         printf("⇄ %s서버 '%s' 열림 — 이 PC: %s://127.0.0.1:%d · 같은 네트워크 (휴대폰 등): %s://%s:%d · HTTP: %s://%s:%d/\n  게임에서: zer.connect(\"%s\", \"위 주소\");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)\n",
             tls ? "보안 " : "", nm, ws, port, ws, ip, port, ht, ip, port, nm); fflush(stdout);
-        free(pfx); free(pw); free(nm); return 1;
+        consoleStart(); free(pfx); free(pw); free(nm); return 1;
+    }
+    if (!strcmp(n, "setId")) {   /* zer.setId("srv", 연결번호, "id") — 그 연결에 이름을 붙임 (/list · /kick id · /banid) · 밴된 id 면 바로 끊음 */
+        char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); int w = (int)evn(c->args.v[1], env); char *id = evs(c->args.v[2], env);
+        for (int i = 0; i < P->nconns; i++) if (P->conns[i] == w) {
+            cidDrop(w); if (*id) { NCIDS++; CIDS = jb_realloc(CIDS, sizeof(struct CId) * NCIDS); CIDS[NCIDS - 1].ws = w; CIDS[NCIDS - 1].id = jb_strdup(id); }
+            if (idBanned(id)) { hostDrop(P, i, "id 밴"); P->blockedN++; }
+            break;
+        }
+        free(id); free(nm); return 1;
+    }
+    if (!strcmp(n, "kick") || !strcmp(n, "banIp") || !strcmp(n, "banId") || !strcmp(n, "unban")) {   /* zer.kick("srv", 연결번호) · banIp("srv", "IP" 또는 연결번호) · banId("srv", "id" 또는 연결번호) · unban("srv", "IP 또는 id") */
+        char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); Value v = ev(c->args.v[1], env);
+        char *who = v.k == V_STR ? jb_strdup(v.u.s) : jb_fmt("%d", (int)(v.k == V_NUM ? v.u.n : 0)); v_free(&v);
+        char *msg = banDo(P, n[0] == 'k' ? 'k' : n[0] == 'u' ? 'u' : n[4] == 'p' ? 'i' : 'd', who);
+        free(who); free(nm);
+        if (msg) { if (n[0] == 'k' || n[0] == 'u') free(msg); else { char *m2 = jb_strdup(msg + 4); free(msg); RT(c->args.v[1], "%s", m2); } }   /* 강퇴 · 풀기: 없으면 조용히 */
+        return 1;
     }
     if (!strcmp(n, "limit")) {   /* zer.limit("이름", 최대 바이트, 초당 접속) — 디도스 막기 (jdh_srv_limit · 0 = 기본 / 제한 없음) */
         char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c);
@@ -723,11 +893,17 @@ Value peer_query(Node *e, Env *env) {
         if (e->args.n < 2) return v_num(avgPing(P));
         return v_num(jdh_ws_rtt((int)evn(e->args.v[1], env)));
     }
-    if (!strcmp(q, "conns")) {   /* [[연결번호, "보낸 곳", 핑], …] */
+    if (!strcmp(q, "conns")) {   /* [[연결번호, "보낸 곳", 핑, "id"], …] (id = zer.setId · 없으면 "") */
         Value out = v_list(1); out.u.l->comp = 1;
-        if (srv) for (int k = 0; k < P->nconns; k++) { char addr[96] = ""; jdh_req_info(P->conns[k], 3, addr, sizeof addr); Value r = v_list(1); r.u.l->comp = 1; list_push(r.u.l, v_num(P->conns[k])); list_push(r.u.l, v_str(addr)); list_push(r.u.l, v_num(jdh_ws_rtt(P->conns[k]))); list_push(out.u.l, r); }
+        if (srv) for (int k = 0; k < P->nconns; k++) { char addr[96] = ""; jdh_req_info(P->conns[k], 3, addr, sizeof addr); Value r = v_list(1); r.u.l->comp = 1; list_push(r.u.l, v_num(P->conns[k])); list_push(r.u.l, v_str(addr)); list_push(r.u.l, v_num(jdh_ws_rtt(P->conns[k]))); { const char *id = cidOf(P->conns[k]); list_push(r.u.l, v_str(id ? id : "")); } list_push(out.u.l, r); }
         return out;
     }
+    if (!strcmp(q, "bans")) {   /* [["ip", "1.2.3.4"], ["id", "bob"], …] */
+        Value out = v_list(1); out.u.l->comp = 1; bansLoad();
+        for (int i = 0; i < NBIP; i++) list_push(out.u.l, pair("ip", v_str(BIP[i]))); for (int i = 0; i < NBID; i++) list_push(out.u.l, pair("id", v_str(BID[i])));
+        return out;
+    }
+    if (!strcmp(q, "idOf")) { const char *id = srv ? cidOf((int)evn(e->args.v[1], env)) : NULL; return v_str(id ? id : ""); }   /* zer.idOf("srv", 연결번호) — setId 로 붙인 이름 (없으면 "") */
     /* stats: [["이름", 값], …] — s["clients"] 처럼 꺼냄 */
     Value out = v_list(1); out.u.l->comp = 1;
     if (srv) {

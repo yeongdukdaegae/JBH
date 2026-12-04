@@ -1,0 +1,27 @@
+Use jawbreaker call jaw;
+Use Zerver call zer;
+// 서버 콘솔 · 강퇴 · 밴 시험 (EXE) — tests/console_test.js 가 이 서버를 띄워 표준 입력에 /list · /kick · /banid · /banip · /unban 등을 쳐 넣고, 클라이언트 (WebSocket) 로 접속해 봄
+// 클라이언트는 접속 뒤 "login" 알림으로 이름을 보냄 → zer.setId 로 연결에 붙임 · "quit" 콘솔 줄 = 끝
+run{
+    zer.host("srv", 7470);
+    var bit call going = true;
+    loop [going]{
+        var compound call m = [];
+        zer.receive("srv") as ("m");
+        if [m[1] == "ev"]{
+            if [m[3] == "login"]{ zer.setId("srv", m[2], m[4]); print("login " + m[4] + " id " + zer.idOf("srv", m[2])); zer.emitTo("srv", m[2], "welcome", m[4]); }
+            if [m[3] == "kickme"]{ zer.kick("srv", m[2]); }
+        }
+        if [m[1] == "close"]{ print("close"); }
+        if [m[1] == "console"]{
+            print("console " + m[3]);
+            if [m[3] == "code ban carl"]{ zer.banId("srv", "carl"); }
+            if [m[3] == "code unban carl"]{ zer.unban("srv", "carl"); }
+            if [m[3] == "count"]{ print("bans " + zer.bans("srv")); print("clients " + zer.clients("srv")); }
+            if [m[3] == "quit"]{ going = false; }
+        }
+    }
+    zer.disconnect("srv");
+    print("console done");
+    jaw.terminate();
+}

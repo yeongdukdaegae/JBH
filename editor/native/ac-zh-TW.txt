@@ -63,6 +63,7 @@ jawbreaker	print	builtin	(值)	print($0);	jawbreaker · 輸出到除錯日誌
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · 等待 ms 毫秒
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · 結束所有正在進行的任務
 jawbreaker	terminateThis	builtin	()	terminateThis();$0	jawbreaker · 只結束這個 run{ }
+jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · 立即清理記憶體 (釋放快取)
 jawbreaker	sendto	builtin	(string 路徑)	sendto("$0");	jawbreaker · 轉到該 .jb 檔案 — 目前 run 結束 (不再返回)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 跳出最內層 loop (在 loop 外則跳出 if)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 回到最內層 loop 的開頭 (條件檢查)
@@ -116,6 +117,13 @@ Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · 伺服�
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · 伺服器: 以錯誤回答收到的 ask (該用戶端的那一行出錯)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · 伺服器: 以該狀態回答 HTTP 請求 (字串 = text · 其他 = JSON)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · 伺服器: 只向一個用戶端發送通知
+Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · 伺服器: 給連線加 id (/list · /kick · /banid · 已封則斷開)
+Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · 伺服器: 踢出
+Zerver	banIp	builtin	("이름", "IP" 또는 연결번호)	banIp($0);	Zerver · 伺服器: 封鎖 IP (data/bans.json)
+Zerver	banId	builtin	("이름", "id" 또는 연결번호)	banId($0);	Zerver · 伺服器: 封鎖 id (data/bans.json)
+Zerver	unban	builtin	("이름", "IP 또는 id")	unban($0);	Zerver · 伺服器: 解除封鎖
+Zerver	idOf	func	("이름", 연결번호) → string	idOf($0)	Zerver · 伺服器: setId 設定的 id
+Zerver	bans	func	("이름") → compound	bans("$0")	Zerver · 伺服器: 封鎖清單 [["ip" 或 "id", 值], …]
 Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · 以 GET 呼叫 Web API → string = 本文 · int = 狀態 · compound = [狀態, 本文]
 Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · 呼叫 Web API (方法 · 位址 · 本文 · 標頭) → string = 本文 · int = 狀態 · compound = [狀態, 本文]
 Store	has	func	("모음", "키") → bit	has("$0", "")	Store · 有該鍵則為 1
@@ -346,6 +354,27 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 開啟 · 關閉旋轉物理 (所有物體 · 預設關閉)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 旋轉物理是否開啟 (bit)
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
+wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · 按壓該點 (柔軟物件)
+wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 變成真正的軟體 (3D · 碰撞形狀也變形) · 0 = 恢復剛體
+wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · 壓出凹坑後保持 (躲避球) · 0 = 彈回
+wakppuBall	setDeformable	func	("id", bit)	setDeformable("$0", true);	wakppuBall · 變成可變體 (骨骼 · 碰撞為剛體 · 凹陷保留) · 0 = 原形
+wakppuBall	addBone	func	("id", [x, y, z], r)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · 加一根骨骼 (半徑內頂點跟隨)
+wakppuBall	moveBone	func	("id", n, [dx, dy, dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · 移動該骨骼 (彈簧跟隨)
+wakppuBall	clearBones	func	("id")	clearBones("$0");	wakppuBall · 刪除所有加入的骨骼
+wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 超過張力極限即斷開 [極限, 密度, 連接數]
+wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · 弱點: 該點的 Force 極限
+wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 格點的 Force 極限 (float)
+wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · 軟體裂成的碎片數 (唯讀)
+wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · 整個物體的 Force 極限 (太小會被自重撕裂)
+wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · 脫落碎塊消失前的時間 (0 = 不消失)
+wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · 脫落碎塊是否碰撞 (預設 1)
+wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四邊固定的橡膠膜 (3D · 把落下的球彈回)
+Fluwery	setLiquid	func	([x, y, z], [w, h, d], "id", color)	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · 填滿盒子的液體 (3D 粒子 · 同一 id = 重新填滿)
+Fluwery	pour	func	("id", [x, y, z], [vx, vy, vz], n)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · 水龍頭 — 每秒倒入粒子
+Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · 停止倒入
+Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 給材質加上液體性質 (黏性 · 表面張力 0 ~ 1)
+Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 之後液體的粒子間距 (預設 0.12)
+Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子數
 @stmt	if	snippet		if [$0]{\n    \n}	條件陳述式
 @stmt	else	snippet		else{\n    $0\n}	其他情況
 @stmt	else if	snippet		else if [$0]{\n    \n}	另一個條件
@@ -356,6 +385,7 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Locmitt	lib			
+@lib	python	lib			
 @lib	DisPlayer	lib			
 @lib	obJector	lib			
 @lib	colliders	lib			
@@ -365,3 +395,9 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
 @lib	jook	lib			
+@lib	wakppuBall	lib			
+@lib	Fluwery	lib			
+python	exec	func	("코드")	exec("$0");	python · 執行 Python 程式碼 (變數用 py.get 讀)
+python	eval	func	("식")	eval("$0")	python · Python 運算式的值
+python	set	func	("이름", 값)	set("$0", 0);	python · 設定 Python 變數
+python	get	func	("이름")	get("$0")	python · Python 變數的值

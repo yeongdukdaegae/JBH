@@ -72,6 +72,19 @@ Model3 *m3_plane(void) {
     mbTri(&b, P, a, e, d, t1); mbTri(&b, P, a, d, c, t2);
     return M;
 }
+/* 격자 판 (wakppuBall 고무막 · 0.9.3c) — XZ 위 (nx × nz 칸 · 한 칸 dx × dz · 가운데 0) · 부분 1 = 윗면 · 2 = 아랫면 · 꼭짓점 (i, j) = i + j × (nx + 1) */
+Model3 *m3_grid(int nx, int nz, double dx, double dz) {
+    MB b; Model3 *m = mbNew("membrane", &b); int P = mbPart(&b, NULL), Q = mbPart(&b, NULL);
+    for (int j = 0; j <= nz; j++) for (int i = 0; i <= nx; i++) mbV(&b, (i - nx / 2.0) * dx, 0, (j - nz / 2.0) * dz);
+    for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) {
+        int a = i + j * (nx + 1), e = a + nx + 1, d = e + 1, c = a + 1;
+        float u0 = (float)i / nx, u1 = (float)(i + 1) / nx, v0 = (float)j / nz, v1 = (float)(j + 1) / nz;
+        float t1[6] = {u0, v0, u0, v1, u1, v1}, t2[6] = {u0, v0, u1, v1, u1, v0}, b1[6] = {u0, v0, u1, v1, u0, v1}, b2[6] = {u0, v0, u1, v0, u1, v1};
+        mbTri(&b, P, a, e, d, t1); mbTri(&b, P, a, d, c, t2);
+        mbTri(&b, Q, a, d, e, b1); mbTri(&b, Q, a, c, d, b2);
+    }
+    return m;
+}
 /* compound 로 만든 메쉬 — 꼭짓점 [[x, y, z], …] · 면 [[번호 3 · 4 개], …] (밖에서 볼 때 시계 반대 · 번호 1 부터) · 면마다 부분 하나 (id_k)
  *   면의 UV: 삼각형 = 감싸는 정사각형에 · 사각형 = 1 왼위 · 2 왼아래 · 3 오른아래 · 4 오른위 (밖에서 볼 때 시계 반대 차례) — 틀리면 err */
 Model3 *m3_mesh(Value verts, Value faces, char *err, int en) {
@@ -189,4 +202,47 @@ Model3 *m3_load_obj(const char *path, char *err, int en) {
     free(vt); for (int i = 0; i < nmt; i++) free(mt[i].tex); free(mt); free(pname);
     if (!m->nv || !m->np) { snprintf(err, en, "'%s' 에 면이 없습니다 (v · f 줄이 필요합니다)", path); return NULL; }
     return m;
+}
+/* 등치면 (Fluwery 액체 표면 · 0.9.3c) — 격자 f (nx × ny × nz 점 · x 가 가장 빠름 · 점 사이 cs · 첫 점 org) 에서 iso 보다 큰 쪽이 안
+ *   칸마다 0–7 대각선을 같이 쓰는 사면체 6 개로 나눠 (marching tetrahedra · 표가 필요 없고 이웃 칸과 틈이 없음) 삼각형을 out 에 (꼭짓점 셋씩 · 밖에서 볼 때 시계 반대)
+ *   돌려주는 값 = 삼각형 수 (maxTri 에서 멈춤) */
+static void isoV(const double *p, const double *q, double a, double b, double iso, double *o) { double t = fabs(b - a) > 1e-12 ? (iso - a) / (b - a) : 0.5; if (t < 0) t = 0; if (t > 1) t = 1; for (int k = 0; k < 3; k++) o[k] = p[k] + (q[k] - p[k]) * t; }
+static int isoTri(double (*out)[3], int n, int maxTri, const double *a, const double *b, const double *c, const double *in) {
+    if (n >= maxTri) return n;
+    double u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]}, nr[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+    double d[3] = {in[0] - (a[0] + b[0] + c[0]) / 3, in[1] - (a[1] + b[1] + c[1]) / 3, in[2] - (a[2] + b[2] + c[2]) / 3};
+    if (nr[0] * nr[0] + nr[1] * nr[1] + nr[2] * nr[2] < 1e-24) return n;
+    int flip = nr[0] * d[0] + nr[1] * d[1] + nr[2] * d[2] > 0;   /* 법선이 안쪽을 보면 뒤집음 */
+    memcpy(out[n * 3], a, sizeof(double) * 3); memcpy(out[n * 3 + 1], flip ? c : b, sizeof(double) * 3); memcpy(out[n * 3 + 2], flip ? b : c, sizeof(double) * 3);
+    return n + 1;
+}
+int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org, double cs, double (*out)[3], int maxTri) {
+    static const int TET[6][4] = {{0, 1, 3, 7}, {0, 3, 2, 7}, {0, 2, 6, 7}, {0, 6, 4, 7}, {0, 4, 5, 7}, {0, 5, 1, 7}};
+    int n = 0;
+    for (int z = 0; z + 1 < nz; z++) for (int y = 0; y + 1 < ny; y++) for (int x = 0; x + 1 < nx; x++) {
+        const float *f0 = f + x + (long)nx * (y + (long)ny * z); long sy = nx, sz = (long)nx * ny;
+        float fv[8] = {f0[0], f0[1], f0[sy], f0[sy + 1], f0[sz], f0[sz + 1], f0[sz + sy], f0[sz + sy + 1]}; int in8 = 0;
+        for (int c = 0; c < 8; c++) in8 += fv[c] > iso;
+        if (in8 == 0 || in8 == 8) continue;   /* 빈 칸 · 꽉 찬 칸은 꼭짓점 자리도 셈하지 않음 (대부분의 칸) */
+        double val[8], P[8][3];
+        for (int c = 0; c < 8; c++) { val[c] = fv[c]; P[c][0] = org[0] + (x + (c & 1)) * cs; P[c][1] = org[1] + (y + ((c >> 1) & 1)) * cs; P[c][2] = org[2] + (z + ((c >> 2) & 1)) * cs; }
+        for (int t = 0; t < 6; t++) {
+            int id[4], ni = 0, no = 0, I[4], O[4];
+            for (int k = 0; k < 4; k++) { id[k] = TET[t][k]; if (val[id[k]] > iso) I[ni++] = id[k]; else O[no++] = id[k]; }
+            if (ni == 0 || ni == 4) continue;
+            double in[3] = {0, 0, 0}; for (int k = 0; k < ni; k++) for (int q = 0; q < 3; q++) in[q] += P[I[k]][q] / ni;
+            if (ni == 1 || ni == 3) {   /* 한 꼭짓점만 안 (또는 밖) = 삼각형 하나 */
+                int s = ni == 1 ? I[0] : O[0]; const int *R = ni == 1 ? O : I; double e[3][3];
+                for (int k = 0; k < 3; k++) isoV(P[s], P[R[k]], val[s], val[R[k]], iso, e[k]);
+                n = isoTri(out, n, maxTri, e[0], e[1], e[2], in);
+            } else {   /* 둘 안 · 둘 밖 = 사각형 (삼각형 둘) */
+                double e0[3], e1[3], e2[3], e3[3];
+                isoV(P[I[0]], P[O[0]], val[I[0]], val[O[0]], iso, e0); isoV(P[I[0]], P[O[1]], val[I[0]], val[O[1]], iso, e1);
+                isoV(P[I[1]], P[O[1]], val[I[1]], val[O[1]], iso, e2); isoV(P[I[1]], P[O[0]], val[I[1]], val[O[0]], iso, e3);
+                n = isoTri(out, n, maxTri, e0, e1, e2, in); n = isoTri(out, n, maxTri, e0, e2, e3, in);
+            }
+            if (n >= maxTri) return n;
+        }
+    }
+    return n;
 }

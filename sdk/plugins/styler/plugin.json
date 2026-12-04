@@ -1,0 +1,9 @@
+{
+    "id": "styler",
+    "name": "Styler",
+    "version": "1.0",
+    "author": "JawBreaker",
+    "description": "오른쪽 사이드바에 지금 파일의 구조 (run · func · 갈래) 와 프로젝트 파일 사이의 연결을 그림으로 보여 줍니다",
+    "api": 2,
+    "dll": "styler.dll"
+}
