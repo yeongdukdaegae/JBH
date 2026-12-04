@@ -1,0 +1,35 @@
+// wakppuBall — softness (read-only reference · 0.9.3c)
+// A sub-library of DisPlayer · obJector. The same file must have Use DisPlayer (2D · colliders bodies) or Use obJector (3D · jook bodies).
+// Softness goes into materials — setMaterial takes a fifth slot only in files that Use this library (otherwise a check error).
+//
+// ── Use ────────────────────────────────
+//   Use DisPlayer call dis;   (or Use obJector call oje;)
+//   Use colliders call col;   (3D: Use jook call jook;)
+//   Use wakppuBall call wak;
+//
+// ── Material fifth slot ────────────────
+//   col.setMaterial("jelly", friction, density, restitution, [parts, blend, stiffness, damping]);   (3D: jook.setMaterial)
+//   col.obj.id.setObjMaterialAs("jelly");     makes that object soft (3D: jook.obj.id.setObjMaterialAs · a face id means its model)
+//     parts      integer 1 ~ 8 — like a Blender lattice, splits the object into parts × parts (3D: × parts) cells · 1 = not soft
+//     blend      0 ~ 1 — 0 = each point follows only the nearest part (blocky chunks) · 1 = neighbouring parts are blended smoothly
+//     stiffness  0 ~ 1 — strength of the springs between parts and back to the original shape (0 = slow, big wobble · 1 = fast, small)
+//     damping    0 ~ 1 — how fast the wobble dies (1 = returns without wobbling)
+//   · On impact it squashes along the contact by the approach speed, spreads sideways (as if keeping its volume) and springs back with a wobble · deeper around the contact point
+//   · Drawing only — the collision shape stays a rigid box · ball · slow resting contacts do not squash
+//   · 2D: rectangles · circles · polygons (with textures · the texture is stretched over the object's box) · text is never soft · 3D: every model (low-poly ones like boxes are subdivided for drawing)
+//
+// ── Commands ───────────────────────────
+//   wak.poke("id", [x, y], force);           presses that point (toward the object's centre · force = units/s · 3D: [x, y, z]) · error if the object is not soft
+//
+// ── Example ────────────────────────────
+//   run{
+//       dis.setDisplay();
+//       dis.setupObject();
+//       col.setGravity(1);
+//       col.setMaterial("jelly", 0.5, 1, 0.3, [4, 1, 0.3, 0.15]);
+//       dis.setObject([0, -320], "ground", [2000, 40], "#888888");
+//       col.setCollider([0, -320], [2000, 40], "ground", 0, false);
+//       dis.setObject([0, 100], "j", [160, 160], "#ff5d8f");
+//       col.setCollider([0, 100], [160, 160], "j", 0.3, true);
+//       col.obj.j.setObjMaterialAs("jelly");
+//   }

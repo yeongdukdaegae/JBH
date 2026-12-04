@@ -346,6 +346,7 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 회전 물리 켜기 · 끄기 (모든 몸 · 처음 끔)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 회전 물리가 켜졌는지 (bit)
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 각속도 (도/초)
+wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · 그 자리를 꾹 누름 (말랑한 오브젝트)
 @stmt	if	snippet		if [$0]{\n    \n}	조건문
 @stmt	else	snippet		else{\n    $0\n}	그 밖의 경우
 @stmt	else if	snippet		else if [$0]{\n    \n}	다른 조건
@@ -365,3 +366,4 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 각속도 
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
 @lib	jook	lib			
+@lib	wakppuBall	lib			

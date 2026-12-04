@@ -1,5 +1,6 @@
 0.9.3c
 Added
+· wakppuBall (Use wakppuBall call wak; · under DisPlayer · obJector) — softness: in files that use it, setMaterial takes a fifth slot [parts, blend, stiffness, damping] → setObjMaterialAs splits the object into lattice parts that squash, spread and wobble back on impact (2D colliders · 3D jook · drawing only · the collision shape is unchanged) · wak.poke("id", [x, y], force); presses a point
 · oje.setExRender(distance); — 3D beyond that distance gradually fades into fog (background colour) with blurred textures · nothing is drawn beyond twice the distance (0 = off)
 · oje.setAntiAliasing(true); — smooths jagged 3D edges (EXE = draws at 2× size and shrinks · in HTML · APK the browser always does it)
 · 2D objects: staying more than 1 s outside an area twice the screen (around its centre) drops their draw caches (text images etc.) and waits (saves memory · position · movement · collisions unchanged) · off-screen but inside the 2× area = prepared in advance · dis.setObjRenderable("id"); = always ready · dis.setObjRenderableOut("id"); = undo

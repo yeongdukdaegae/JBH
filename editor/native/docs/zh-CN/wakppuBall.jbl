@@ -1,0 +1,35 @@
+// wakppuBall — 柔软 (只读手册 · 0.9.3c)
+// DisPlayer · obJector 的子库。同一文件中需要 Use DisPlayer (2D · colliders 物体) 或 Use obJector (3D · jook 物体)。
+// 柔软写在材质里 — 只有 Use 了本库的文件，setMaterial 才接受第五项 (否则为检查错误)。
+//
+// ── 使用 ───────────────────────────────
+//   Use DisPlayer call dis;   (或 Use obJector call oje;)
+//   Use colliders call col;   (3D 用 Use jook call jook;)
+//   Use wakppuBall call wak;
+//
+// ── 材质第五项 ─────────────────────────
+//   col.setMaterial("果冻", 摩擦, 密度, 弹性系数, [分割, 混合, 刚度, 阻尼]);   (3D 用 jook.setMaterial)
+//   col.obj.id.setObjMaterialAs("果冻");      该对象变软 (3D 用 jook.obj.id.setObjMaterialAs · 面 id 则为其模型)
+//     分割  1 ~ 8 的整数 — 像 Blender 晶格一样把对象分成 分割 × 分割 (3D 再 × 分割) 个部件 · 1 = 不柔软
+//     混合  0 ~ 1 — 0 = 每个点只跟随最近的部件 (方块状) · 1 = 平滑混合相邻部件
+//     刚度  0 ~ 1 — 部件之间 · 部件与原形之间弹簧的强度 (0 = 慢而大地晃动 · 1 = 快而小)
+//     阻尼  0 ~ 1 — 晃动停止的快慢 (1 = 不晃动直接恢复)
+//   · 碰撞时按接近速度沿接触方向压扁、向两侧鼓出 (像保持体积一样)，再像弹簧一样晃动着恢复原形 · 接触点周围凹得更深
+//   · 仅影响绘制 — 碰撞形状仍是坚硬的盒子 · 球 · 静置的缓慢接触不会压扁
+//   · 2D: 矩形 · 圆 · 多边形 (含纹理 · 纹理铺满对象的包围盒) · 文字不会变软 · 3D: 所有模型 (像盒子这样顶点少的会细分后绘制)
+//
+// ── 命令 ───────────────────────────────
+//   wak.poke("id", [x, y], 力);              按压该点 (朝对象中心 · 力 = 单位/秒 · 3D 用 [x, y, z]) · 对象不柔软时报错
+//
+// ── 例 ─────────────────────────────────
+//   run{
+//       dis.setDisplay();
+//       dis.setupObject();
+//       col.setGravity(1);
+//       col.setMaterial("果冻", 0.5, 1, 0.3, [4, 1, 0.3, 0.15]);
+//       dis.setObject([0, -320], "地面", [2000, 40], "#888888");
+//       col.setCollider([0, -320], [2000, 40], "地面", 0, false);
+//       dis.setObject([0, 100], "j", [160, 160], "#ff5d8f");
+//       col.setCollider([0, 100], [160, 160], "j", 0.3, true);
+//       col.obj.j.setObjMaterialAs("果冻");
+//   }

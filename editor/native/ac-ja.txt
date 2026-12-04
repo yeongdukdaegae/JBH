@@ -346,6 +346,7 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 回転物理のオン · オフ (すべての体 · 最初はオフ)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 回転物理がオンか (bit)
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
+wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · その点を押す (やわらかいオブジェクト)
 @stmt	if	snippet		if [$0]{\n    \n}	条件文
 @stmt	else	snippet		else{\n    $0\n}	それ以外の場合
 @stmt	else if	snippet		else if [$0]{\n    \n}	別の条件
@@ -365,3 +366,4 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
 @lib	jook	lib			
+@lib	wakppuBall	lib			

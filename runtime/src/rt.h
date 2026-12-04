@@ -202,7 +202,12 @@ typedef struct Obj {
     M3 *m3;                    /* obJector: 3D 모델 (M3D) · 면 (F3D) */
     int rAny;                  /* dis.setObjRenderable: 어디서나 그림 · 그리기 준비를 늘 해 둠 (화면 2배 범위 밖에서도 얼리지 않음) */
     int frz;                   /* render.c: 화면 2배 범위 밖에 있은 프레임 수 (얼림 — 그리기 캐시를 놓음) */
+    struct Soft *soft;         /* wakppuBall: 말랑함 (머티리얼 다섯째 칸) — 3D 는 모델 오브젝트에만 */
 } Obj;
+/* wakppuBall (0.9.3c): 오브젝트를 격자 파츠로 나눔 — 마디 (n+1)^dim 개 · 마디마다 원래 자리에서 벗어난 양 u · 속도 v (정규화 단위: 오브젝트 크기 = 1)
+ *   lo · ext = 3D 모델 꼭짓점의 상자 (모델 단위) · 2D 는 -0.5 · 1 */
+typedef struct Soft { int n, dim, nn, idle; double blend, k, damp; float *u, *v; Model3 *model; double lo[3], ext[3]; } Soft;
+void soft_at(const Soft *s, const double *q, double *d);   /* q = 상자 안 자리 (0 ~ 1) → d = 벗어난 양 (정규화 단위) */
 /* 그리기 목록 */
 typedef struct { Obj **v; int n; int hasCam; double camX, camY, camZ; } DrawList;
 void gfx_draw_list(DrawList *dl);

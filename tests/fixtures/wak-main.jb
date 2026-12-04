@@ -1,0 +1,31 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+Use wakppuBall call wak;
+// wakppuBall (0.9.3c · 말랑함) 시험 — CI · 로컬 같은 줄
+//   ① 머티리얼 다섯째 칸으로 말랑해진 오브젝트가 떨어져 부딪히고 · poke 로 눌림 (그리기만 · 충돌은 그대로 = 땅 위에 섬)
+//   ② 말랑하지 않은 오브젝트에 poke = 그 줄 오류 · ③ 분할 9 = 그 줄 오류
+run{
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    col.setGravity(1);
+    col.setMaterial("jelly", 0.5, 1, 0.3, [4, 1, 0.3, 0.15]);
+    dis.setObject([0, -320], "ground", [2000, 40], "#888888");
+    col.setCollider([0, -320], [2000, 40], "ground", 0, false);
+    dis.setObject([0, 0], "j", [160, 160], "#ff5d8f");
+    col.setCollider([0, 0], [160, 160], "j", 0.3, true);
+    col.obj.j.setObjMaterialAs("jelly");
+    dis.setObject([-400, 0], "hard", [100, 100], "#ffd166");
+    jaw.wait(1500);
+    wak.poke("j", [0, -140], 800);
+    jaw.deBug("wak-bad.jb") save as ("wb");
+    jaw.wait(100);
+    print("wak bad " + wb.bugOn);
+    print(wb.bugMsg);
+    jaw.deBug("wak-bad2.jb") save as ("wb2");
+    jaw.wait(100);
+    print(wb2.bugMsg);
+    print("wak ok");
+    jaw.terminate();
+}

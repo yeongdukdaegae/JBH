@@ -31,6 +31,7 @@
 //   jook.enableColRot(true);         turns rotation physics on (all bodies · default false = no rotation) · value jook.isColRotEnabled (bit)
 //                                    · when on, boxes follow the model's rotation, spin when hit and tip over when the center of mass leaves the support
 //   jook.setMaterial("material", friction, density, restitution);   the same table as colliders (same name = replace)
+//                                    · fifth slot [parts, blend, stiffness, damping] = softness (only in files with Use wakppuBall · see the wakppuBall page)
 //   jook.obj.id.setObjMaterialAs("material");
 //                                    copies friction · density · restitution (= elasticity) · mass = density × volume · when id is a variable: jook.setObjMaterialAs(id, "material");
 //   jook.setCenter("id", [x, y, z]); center of mass (from the body center · unrotated model coordinates · default [0, 0, 0] = center)

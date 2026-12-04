@@ -33,6 +33,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define SND_ID "soundMaster"
 #define CAM_ID "SeongBin"
 #define BOX_ID "jook"      /* obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) */
+#define WAK_ID "wakppuBall"  /* 말랑함 (0.9.3c · DisPlayer · obJector 하위 · 머티리얼 다섯째 칸을 받게 함) */
 #define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (0.9.2 · SeongBin 대신 · 같은 이름 + 3D) */
 #define OJE_ID "obJector"   /* 3D (0.9.2 · DisPlayer 의 형제 · 둘은 같이 못 씀 · 2D 는 UI 로만) */
 #define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
@@ -110,7 +111,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID);
 }
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
 int mod_uses_lib(Module *m, const char *lib) { for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, lib)) return 1; return 0; }
@@ -328,8 +329,16 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
     }
 }
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
+static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
+static const Spec WAK_FUNCS2[] = {{"poke",3,{S_,M12,F_}},{NULL}};
+static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{NULL}};
 static int usesDisp(Module *m) { return mod_uses_lib(m, DIS_ID) || mod_uses_lib(m, OJE_ID); }   /* DisPlayer 또는 obJector (형제) */
 static void needDis(Node *e, const char *what) { if (!usesDisp(M)) E(e, "%s", what); }
+static const Spec *matSpec(Node *c, const Spec *sp) {
+    if (!sp || strcmp(c->name, "setMaterial") || c->args.n != 5) return sp;
+    if (!mod_uses_lib(M, WAK_ID)) E(c, "setMaterial 의 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] 은 wakppuBall 이 있어야 씁니다 — 이 파일 위쪽에 'Use wakppuBall call wak;' 을 쓰십시오");
+    return &MAT5;
+}
 
 static int ex(Node *e, InfoMap **sc, int ns) {
     switch (e->k) {
@@ -744,6 +753,12 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
                 E(c, "SeongBin 에 '%s%s%s' 명령어가 없습니다 (사용 가능: %s)", c->sub ? c->sub : "", c->sub ? ".id." : "", c->name, specList(CAM_FUNCS, pre, 3));
             }
             SETSPEC(sp, M_CAM);
+        } else if (!strcmp(al, WAK_ID)) {
+            needDis(c, "wakppuBall 은 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
+            const Spec *T = mod_uses_lib(M, OJE_ID) ? WAK_FUNCS3 : WAK_FUNCS2;
+            sp = spec(T, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "wakppuBall 에 '%s' 명령어가 없습니다 (사용 가능: %s · 말랑함은 머티리얼 다섯째 칸으로: setMaterial(\"id\", 마찰, 밀도, 반발, [분할, 블렌딩, 강성, 감쇠]))", c->name, specList(T, pre, 0)); }
+            SETSPEC(sp, M_WAK);
         } else if (!strcmp(al, YUN_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "YunMint 는 obJector 의 3D 카메라라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->sub && !strcmp(c->sub, "cam") ? "cam." : "", c->name);
@@ -758,7 +773,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         } else if (!strcmp(al, BOX_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "jook 은 obJector 의 3D 충돌이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);
-            sp = spec(BOX_FUNCS, key);
+            sp = matSpec(c, spec(BOX_FUNCS, key));
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "jook 에 '%s%s' 명령어가 없습니다 (사용 가능: %s · 값: obj.id.Xvel · Yvel · Zvel · isCollided · collidedObj · IsTrigged · TriggedId)", c->canObj ? "obj." : "", c->name, specList(BOX_FUNCS, pre, 1)); }
             if (c->canObj && !c->objId) {
                 if (!M->bound) E(c, "%s.obj.%s(…) 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.%s(…))", c->lib, c->name, c->lib, c->name);
@@ -813,7 +828,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             needDis(c, "colliders 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다");
             if (!strcmp(c->name, "setColliderof")) E(c, "setColliderof 는 setLink 로 바뀌었습니다 — dis.setLink(\"id1\", \"id2\"); (둘이 묶여 같이 움직임)");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);
-            sp = spec(COL_FUNCS, key);
+            sp = matSpec(c, spec(COL_FUNCS, key));
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "colliders 에 '%s%s' 명령어가 없습니다 (사용 가능: %s)", c->canObj ? "obj." : "", c->name, specList(COL_FUNCS, pre, 1)); }
             if (c->canObj && !c->objId) {
                 if (!M->bound) E(c, "%s.obj.%s(…) 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.%s(…))", c->lib, c->name, c->lib, c->name);
