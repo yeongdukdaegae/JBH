@@ -1391,9 +1391,9 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
         else if (!base) { PY_BUNDLE = pyd; printf("  Use python — SDK 의 파이썬을 EXE 에 같이 넣습니다\n"); }
         else {
 #ifdef _WIN32
-            if (!getenv("JDH_PYHOME")) { char *e = fmtdup("JDH_PYHOME=%s", pyd); _putenv(e); }
+            { const char *ph = getenv("JDH_PYHOME"); if (!ph || !*ph) { char *e = fmtdup("JDH_PYHOME=%s", pyd); _putenv(e); } }   /* 빈 값 = 없음 */
 #else
-            setenv("JDH_PYHOME", pyd, 0);
+            { const char *ph = getenv("JDH_PYHOME"); if (!ph || !*ph) setenv("JDH_PYHOME", pyd, 1); }
 #endif
         }
     }
