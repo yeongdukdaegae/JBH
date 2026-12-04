@@ -97,7 +97,13 @@ static Obj *obj_new(const char *id, int kind) {
 }
 
 /* ---------- 상태 ---------- */
-static int objOn, layerOn, offOn, sceneOn, curScene, sceneN, colOn, trigOn, camOn, disOn;
+static int layerOn, offOn, sceneOn, curScene, sceneN, colOn, trigOn, camOn;
+/* 장면마다 (장면 기능이 꺼져 있으면 0 번 하나): 1 = setDisplay · 2 = setupObject · 4 = 2D (DisPlayer) 장면 · 8 = 3D (obJector) 장면 — 2D · 3D 는 setDisplay / setupObject 를 처음 부른 쪽으로 정해지고, 같은 장면에서 다른 쪽을 부르면 Brothers Burst */
+static unsigned char *SKF; static char (*BGS)[8]; static int nSKF, anyOje;   /* BGS = 장면마다 배경색 (setDisplayColor · 없으면 검정) */
+static unsigned char *skf(int s) { if (s >= nSKF) { SKF = jb_realloc(SKF, (size_t)s + 8); BGS = jb_realloc(BGS, sizeof *BGS * ((size_t)s + 8)); memset(SKF + nSKF, 0, (size_t)(s + 8 - nSKF)); memset(BGS + nSKF, 0, sizeof *BGS * (size_t)(s + 8 - nSKF)); nSKF = s + 8; } return &SKF[s]; }
+#define SCN (sceneOn ? curScene : 0)
+#define objOn (*skf(SCN) & 2)
+#define disOn (*skf(SCN) & 1)
 static double gravScale = 1, renderLim = 0;
 static int boxN; static void boxStep(void);   /* jook (아래 obJector 부분) */
 /* 머티리얼 (colliders · jook 같이 씀): setMaterial("id", 마찰, 밀도, 반발계수) → obj.id.setObjMaterialAs("id") 가 그 몸에 값을 옮김 */
@@ -120,7 +126,8 @@ static HM keyBinds;              /* 키 → IdSet */
 int GFX_SHOW_COL;
 static char bgColor[8] = "#000";
 const char *gfx_bg_color(void) { return bgColor; }
-int gfx_dis_on(void) { return disOn; }
+static void sceneBg(void) { skf(SCN); snprintf(bgColor, sizeof bgColor, "%s", BGS[SCN][0] ? BGS[SCN] : "#000"); rd_set_bg(bgColor); }   /* 장면이 바뀌면 그 장면의 배경색 */
+int gfx_dis_on(void) { return disOn != 0; }
 static const char *ID_CAM_DEFAULT;
 
 /* 장면 코드 · 팝업 */
@@ -814,7 +821,7 @@ static void startInst(Obj *o, Inst *in) {
 }
 static int spawnDepth;
 static void born(Obj *o, Node *n) {
-    if (P.oje && o->kind < OK_M3D) o->ui = 1;   /* obJector: 2D 는 UI 로만 */
+    if ((*skf(SCN) & 8) && o->kind < OK_M3D) o->ui = 1;   /* obJector (3D) 장면: 2D 는 UI 로만 */
     if (sceneOn && !o->hasScenes) scenesSet1(o, curScene);
     adopt(o);
     Belong *b = NULL; for (int i = 0; i < P.nbelongs; i++) if (!strcmp(P.belongs[i].id, o->id)) b = &P.belongs[i];
@@ -934,7 +941,7 @@ static Pop *popOpen(int k, const char *nm) {
     Pop *f = jb_calloc(sizeof(Pop)); f->scene = curScene; f->insts = sceneInsts; f->n = nSceneInsts; f->at = perf_now(); camSave(f);
     for (int i = 0; i < f->n; i++) f->insts[i]->paused = 1;
     popStack = jb_realloc(popStack, sizeof(Pop*) * (nPop + 1)); popStack[nPop++] = f;
-    sceneInsts = NULL; nSceneInsts = 0; curScene = k; camDefault();
+    sceneInsts = NULL; nSceneInsts = 0; curScene = k; camDefault(); sceneBg();
     rt_sys("⧉ 팝업 장면 %s", nm);
     redraw(); physStart(); runSceneCode(nm);
     return f;
@@ -945,7 +952,7 @@ static void popClose(Pop *f, int toScene) {
     for (int i = 0; i < nAn; i++) if (anims[i]->active) { Obj *o = obj_get(anims[i]->id); if (o && !live(o)) anims[i]->start += dur; }
     for (int i = 0; i < nTw; i++) if (tweens[i]->active && !live(tweens[i]->o)) tweens[i]->start += dur;
     for (int i = 0; i < nAnimObjs; i++) if (animObjs[i]->an && !live(animObjs[i])) animObjs[i]->an->start += dur;
-    if (toScene) { curScene = f->scene; sceneInsts = f->insts; nSceneInsts = f->n; camLoad(f); }
+    if (toScene) { curScene = f->scene; sceneInsts = f->insts; nSceneInsts = f->n; camLoad(f); sceneBg(); }
     for (int i = 0; i < f->n; i++) { f->insts[i]->paused = 0; if (!toScene) f->insts[i]->dead = 1; }
     f->closed = 1;
 }
@@ -1238,7 +1245,7 @@ static void spatial(void) {
         SpkE *s = spkList[i]; double g = 1, pn = 0;
         Obj *so = obj_get(s->oid);
         if (!so || !live(so) || (s->obj && !obj_has(s->obj))) g = 0;
-        else if (s->obj && P.oje) {   /* obJector: 3D — 듣는 곳 = 3D 카메라 · 거리 (단위 4 마다 반) · 좌우 = 카메라 오른쪽 방향 */
+        else if (s->obj && (*skf(SCN) & 8)) {   /* obJector: 3D — 듣는 곳 = 3D 카메라 · 거리 (단위 4 마다 반) · 좌우 = 카메라 오른쪽 방향 */
             Obj *t = obj_get(s->obj); if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner);
             double z = t && t->kind == OK_M3D && t->m3 ? t->m3->z : 0, px = t ? t->pos[0] : so->pos[0], py = t ? t->pos[1] : so->pos[1];
             double d[3] = {px - CAM3.eye[0], py - CAM3.eye[1], z - CAM3.eye[2]}, f[3] = {CAM3.at[0] - CAM3.eye[0], CAM3.at[1] - CAM3.eye[1], CAM3.at[2] - CAM3.eye[2]};
@@ -1358,7 +1365,7 @@ int gfx_call(Node *c, Env *env) {
  *   모델 = OK_M3D (위치 = pos[0..1] + m3->z · 크기 = scale[0..1] + m3->sz · 돌림 m3->rot (도 · Z → X → Y 차례)) · 면 = OK_F3D 오브젝트 "id_k" (색 · 투명도 · 텍스쳐)
  *   그리기는 render.c 의 render3d (투영 · 뒷면 감추기 · 깊이 정렬 · 빛) · 2D 는 UI 로만 (born) */
 Cam3 CAM3 = {{0, 2, 6}, {0, 0, 0}, 50, {-0.4, 1, 0.6}, 0.35, 1, 0, 30, 20, 6.5, 1};
-int gfx_oje(void) { return P.oje; }
+int gfx_oje(void) { return (*skf(SCN) & 8) != 0; }   /* 지금 장면이 3D (obJector) 장면인지 */
 int OJE_RMODE = 0; double OJE_RDIST = 100; double OJE_EXR = 0; int OJE_AA = 0;   /* 그리기 범위 (oje.setRenderMode · setRenderDistance) · setExRender = 흐리게 시작하는 거리 (0 = 끔) */
 Obj *gfx_obj(const char *id) { return obj_get(id); }
 static void mat13(Node *a, Env *env, double *out) {
@@ -1507,7 +1514,7 @@ static int yunCall(Node *c, Env *env, const char *n) {
     }
     return S_OK;
 }
-void gfx_oje_tick(void) { if (!P.oje) return; t3Step(); ojeDrag(); yunStep(); boxStep(); }
+void gfx_oje_tick(void) { if (!anyOje) return; t3Step(); ojeDrag(); yunStep(); boxStep(); }
 /* 모델의 면 오브젝트 (부분마다 "id_k") */
 static Obj *faceNew(Obj *m, int k, const char *color, Obj *old) {
     const char *fid = m->m3->fids[k];
@@ -2073,8 +2080,20 @@ static int ojeCall(Node *c, Env *env, const char *n) {
     if (IS("setModelScale")) { Obj *o = modelOf(c, env); double s[3]; mat13(c->args.v[1], env, s); o->scale[0] = s[0]; o->scale[1] = s[1]; o->m3->sz = s[2]; redraw(); return S_OK; }
     return -999;
 }
+/* Brothers Burst: 한 장면은 2D (DisPlayer · colliders · SeongBin) 아니면 3D (obJector · jook · YunMint) — 다른 장면은 상관없음 */
+static const char *sceneNm(void) { return !sceneOn ? "처음 장면" : curScene < nSceneNames && sceneNames[curScene] && *sceneNames[curScene] ? sceneNames[curScene] : "처음 장면"; }
+static void sceneKind(Node *c, int want) {
+    unsigned char *f = skf(SCN); int k = *f & 12;
+    if (k && k != want) RT(c, "Brothers Burst — 장면 '%s' 은(는) %s 장면입니다. '%s.%s' 은(는) %s 명령이라 같은 장면에서 쓸 수 없습니다 (DisPlayer 와 obJector 는 형제라 한 장면에 하나만 · 다른 장면에서 쓰세요: can.setScene · can.sendtoScene)",
+        sceneNm(), k == 4 ? "2D (DisPlayer)" : "3D (obJector)", c->lib ? c->lib : "", c->name, want == 4 ? "2D" : "3D");
+    if (!k) { *f |= (unsigned char)want; if (want == 8) anyOje = 1; }
+}
 static int gfxCallInner(Node *c, Env *env) {
     const char *n = c->name; int T_ = c->target;
+    {   /* 장면 종류 검사 (정해진 뒤에만 · 정하는 것은 setDisplay · setupObject) */
+        int want = T_ == M_DIS ? (c->oje ? 8 : 4) : (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN) ? 8 : 0;
+        if (want && (*skf(SCN) & 12) && (*skf(SCN) & 12) != want) sceneKind(c, want);
+    }
     if (c->oje) { int r = ojeCall(c, env, n); if (r != -999) return r; }
     if (T_ == M_MAG) {
         if (IS("importFolder")) {
@@ -2215,7 +2234,7 @@ static int gfxCallInner(Node *c, Env *env) {
             intptr_t k = (intptr_t)hm_get(&sceneByName, inm);
             if (!k) RT(c->args.v[0], "장면 '%s' 이(가) 없습니다 (can.setScene 으로 먼저 만들거나 can.nameScene 으로 이름을 붙이세요)", nm);
             if (k - 1 == curScene) return S_OK;
-            popAll(); leaveScene(); curScene = (int)k - 1; camDefault();
+            popAll(); leaveScene(); curScene = (int)k - 1; camDefault(); sceneBg();
             rt_sys("→ 장면 %s", nm);
             redraw(); physStart(); runSceneCode(inm); return S_OK;
         }
@@ -2391,7 +2410,7 @@ static int gfxCallInner(Node *c, Env *env) {
         return S_OK;
     }
     /* ---------- DisPlayer ---------- */
-    if (IS("setDisplay")) { disOn = 1; rd_open(); return S_OK; }
+    if (IS("setDisplay")) { sceneKind(c, c->oje ? 8 : 4); *skf(SCN) |= 1; rd_open(); return S_OK; }
     if (IS("waitF")) return waitFrames(numArg(c->args.v[0], env), env, c);
     if (IS("setLink")) { setLink(c, env); return S_OK; }
     if (IS("escParent")) { Obj *o = objOf(idArg(c, 0, env), c); if (o->parent) { IdSet *ks = setOf(&kids, o->parent, 0); if (ks) is_del(ks, o->id); o->parent = NULL; } return S_OK; }
@@ -2600,10 +2619,10 @@ static int gfxCallInner(Node *c, Env *env) {
     if (IS("setDisplayColor")) {
         char *h = strArg(c->args.v[0], env);
         if (!jb_hex_ok(h)) RT(c, "색은 헥스코드여야 합니다 (예: \"#1e90ff\") — 받은 값: \"%s\"", h);
-        snprintf(bgColor, sizeof bgColor, "#%s", h[0] == '#' ? h + 1 : h); rd_set_bg(bgColor); free(h);
+        snprintf(bgColor, sizeof bgColor, "#%s", h[0] == '#' ? h + 1 : h); skf(SCN); memcpy(BGS[SCN], bgColor, 8); rd_set_bg(bgColor); free(h);
         return S_OK;
     }
-    if (IS("setupObject")) { objOn = 1; rt_sys("DisPlayer: 오브젝트 기능 활성화"); return S_OK; }
+    if (IS("setupObject")) { sceneKind(c, c->oje ? 8 : 4); *skf(SCN) |= 2; rt_sys(c->oje ? "obJector: 오브젝트 기능 활성화" : "DisPlayer: 오브젝트 기능 활성화"); return S_OK; }
     if (IS("setObject")) {
         needObj(c);
         const char *id = idArg(c, 1, env);

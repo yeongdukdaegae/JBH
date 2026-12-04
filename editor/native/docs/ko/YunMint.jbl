@@ -1,5 +1,5 @@
 // YunMint — obJector 의 3D 카메라 (읽기 전용 설명서 · 0.9.2)
-// obJector 에서 SeongBin 대신 씁니다 (SeongBin 은 DisPlayer 전용 — obJector 와 같이 쓰면 검사 오류). 같은 파일에 Use obJector 가 있어야 합니다.
+// obJector 에서 SeongBin 대신 씁니다 (SeongBin 은 2D 장면 전용 — 3D 장면에서 부르면 Brothers Burst 오류). 같은 파일에 Use obJector 가 있어야 합니다.
 // 명령 이름은 SeongBin 과 같고, 3D 용이 더 있습니다. 좌표는 obJector 와 같이 Y 가 위.
 //
 // ── 사용 ───────────────────────────────

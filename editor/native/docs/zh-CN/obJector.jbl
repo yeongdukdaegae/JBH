@@ -1,6 +1,6 @@
 // obJector — 3D 内置库 (只读说明 · 0.9.2) · DisPlayer 的兄弟
 //   Use obJector call oje;
-//   · 不能与 DisPlayer 同时使用 (兄弟会打架 — 整个程序只能用其中一个) · 也不能用 colliders
+//   · 同一场景中不能与 DisPlayer 同时使用 (Brothers Burst — 每个场景只能是 2D 或 3D · 不同场景可以在同一项目中分别使用 · 见 Canvas 场景) · 3D 场景中也不能用 colliders · SeongBin
 //   · 2D 只能作为 UI: 用 oje.setText · setObject · setObjCyl · setObjPlg 创建的 2D 对象固定在屏幕上 (画在 3D 之上)
 //   · 与 DisPlayer 同名的命令照常使用 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
 //   · 下级库: Canvas (点击 3D · 按钮) · Magellan (面纹理 · 给 .obj 起名) · YunMint (3D 相机 · 代替 SeongBin) · soundMaster (3D 位置声音)
@@ -65,7 +65,7 @@
 //   oje.setRenderDistance(100);                 绘制距离 (单位 · 初始 100 · 0 = 无限) — 大地图 · 无限地图中省去远处的东西以加快速度
 //   oje.setExRender(12);                       模糊绘制 (3D) — 超过 12 单位的东西逐渐融入雾 (背景色)，纹理变模糊 · 超过 24 (2倍) 不绘制 · 0 = 关闭 (默认)
 //   oje.setAntiAliasing(true);                 抗锯齿 (3D) — 让边缘的锯齿变平滑 (EXE = 以2倍绘制后缩小 · HTML · APK 始终开启) · false = 关闭 (默认)
-//   YunMint: yun.cam.名称.follow("模型 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (见 YunMint 说明书) — SeongBin 不能与 obJector 一起用
+//   YunMint: yun.cam.名称.follow("模型 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (见 YunMint 说明书) — SeongBin 不能在 3D 场景中使用
 //
 // ── 点击 ───────────────────────────────
 //   can.obj.id.isMouseTouched · can.setasButton("id") · IsButtonClicked … — 模型 id 与面 id ("box_2") 都可以 · 以最前面可见的面判定

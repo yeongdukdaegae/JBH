@@ -1,0 +1,6 @@
+Use DisPlayer call dis;
+Use Canvas call can;
+Use SeongBin call seo;
+run{
+    seo.setUpCam();
+}

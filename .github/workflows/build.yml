@@ -589,9 +589,12 @@ jobs:
             if (-not ($k.B -gt $k.R * 2 -and $k.B -gt 50)) { Write-Host "✖ obJector 큐브의 x+ 면 (파랑) 이 그려지지 않았습니다: $k"; $bad++ }
             $bm.Dispose()
           } else { Write-Host '✖ obJector 화면을 저장하지 못했습니다 (oje.png)'; $bad++ }
-          dist\bin\jdh.exe new project OjeBad > $null; Set-Content OjeBad\main.jb "Use obJector call oje;`nUse DisPlayer call dis;`nrun{ oje.setDisplay(); }`n" -Encoding utf8
-          $ob = cmd /c "dist\bin\jdh.exe check OjeBad 2>&1"; if ($LASTEXITCODE -eq 0 -or -not ($ob | Where-Object { "$_" -like '*DisPlayer*obJector*' })) { $ob; Write-Host '✖ DisPlayer 와 obJector 를 같이 써도 검사를 통과했습니다'; $bad++ }
-          # YunMint (obJector 의 3D 카메라) + oje.rotateObj [x, y, z]: +X 쪽 카메라에서 Y 축으로 90 도 돌린 큐브 → z+ 면 (초록) · SeongBin + obJector 는 검사 오류
+          # 장면마다 2D / 3D (Brothers Burst): 2D 장면 → 3D 장면 → 2D 로 돌아옴 · 3D 장면에서 dis · SeongBin 은 그 줄 오류 (jaw.deBug 로 잡음)
+          dist\bin\jdh.exe new project Scene23 > $null; Copy-Item tests\fixtures\scene23-main.jb Scene23\main.jb -Force; Copy-Item tests\fixtures\scene23-three.jb, tests\fixtures\scene23-bad.jb, tests\fixtures\scene23-seo.jb Scene23\ -Force
+          $so = cmd /c "dist\bin\jdh.exe run Scene23 < NUL 2>&1"; $so
+          foreach ($e in @('scene23 2d ok', 'scene23 3d ok', 'scene23 burst 1 1', 'scene23 now three', 'scene23 back menu 100')) { if ($so -notcontains $e) { Write-Host "✖ 없음 (장면 2D/3D): $e"; $bad++ } }
+          if (@($so | Where-Object { "$_" -like 'Brothers Burst*dis.setObject*' }).Count -ne 1 -or @($so | Where-Object { "$_" -like 'Brothers Burst*seo.setUpCam*' }).Count -ne 1) { Write-Host '✖ 3D 장면에서 dis · SeongBin 이 Brothers Burst 로 멈추지 않았습니다'; $bad++ }
+          # YunMint (obJector 의 3D 카메라) + oje.rotateObj [x, y, z]: +X 쪽 카메라에서 Y 축으로 90 도 돌린 큐브 → z+ 면 (초록)
           dist\bin\jdh.exe new project YunGame > $null; Copy-Item tests\fixtures\yun-main.jb YunGame\main.jb -Force
           dist\bin\jdh.exe build exe YunGame -o YunGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ YunMint EXE 를 만들지 못했습니다'; $bad++ }
           $p = Start-Process .\YunGame.exe -ArgumentList '--shot', 'yun.png', '--shot-at', '2500' -RedirectStandardOutput yun-out.txt -RedirectStandardError yun-err.txt -PassThru
@@ -651,8 +654,6 @@ jobs:
             if ($lc.G -lt 180 -or $lc.R -gt 80) { Write-Host "✖ setObjLight (초록) 빛이 아닙니다: $lc"; $bad++ }
             $bm.Dispose()
           } else { Write-Host '✖ 빛 화면을 저장하지 못했습니다 (LightGame.png)'; $bad++ }
-          dist\bin\jdh.exe new project SeoBad > $null; Set-Content SeoBad\main.jb "Use obJector call oje;`nUse Canvas call can;`nUse SeongBin call seo;`nrun{ oje.setDisplay(); seo.setUpCam(); }`n" -Encoding utf8
-          $sb = cmd /c "dist\bin\jdh.exe check SeoBad 2>&1"; if ($LASTEXITCODE -eq 0 -or -not ($sb | Where-Object { "$_" -like '*YunMint*' })) { $sb; Write-Host '✖ SeongBin 과 obJector 를 같이 써도 검사를 통과했습니다'; $bad++ }
           # 예제 examples/octahedron (orbit3d.jbl · 정팔면체를 끌어 돌림): 검사
           $oc = cmd /c "dist\bin\jdh.exe check examples\octahedron 2>&1"; $oc; if ($LASTEXITCODE) { Write-Host '✖ examples/octahedron 검사 실패'; $bad++ }
           $ym = cmd /c "dist\bin\jdh.exe check examples\yunmint 2>&1"; $ym; if ($LASTEXITCODE) { Write-Host '✖ examples/yunmint 검사 실패'; $bad++ }

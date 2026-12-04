@@ -51,6 +51,8 @@
 // ── シーン (scene) ─────────────────────
 //   can.setUpScene();            シーン機能をオン (シーンのコマンドより先に!) — 現在の画面が最初のシーン (名前なし)
 //                                · すでにあるオブジェクトはすべて最初のシーンに属する
+//                                · シーンごとに dis.setDisplay(); (または oje.setDisplay();) と setupObject(); を呼ぶ必要があります — そのときそのシーンが 2D (DisPlayer) か 3D (obJector) かが決まる · 背景色 (setDisplayColor) もシーンごと
+//                                · 同じシーンで DisPlayer と obJector を混ぜるとその行で Brothers Burst エラー (3D シーンの colliders · SeongBin · 2D シーンの jook · YunMint も) · 別のシーンは関係なし
 //   can.nameScene("名前");       現在のシーンに名前を付ける
 //   can.setScene("名前");        新しいシーンを作成 (移動はしない)
 //   can.sendtoScene("名前");     そのシーンへ移動

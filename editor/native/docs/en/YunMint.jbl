@@ -1,5 +1,5 @@
 // YunMint — obJector's 3D camera (read-only reference · 0.9.2)
-// Used with obJector instead of SeongBin (SeongBin is DisPlayer-only — using it with obJector is a check error). The same file must have Use obJector.
+// Used with obJector instead of SeongBin (SeongBin is for 2D scenes only — calling it in a 3D scene is a Brothers Burst error). The same file must have Use obJector.
 // The command names are the same as SeongBin, plus a few 3D ones. Coordinates are Y-up like obJector.
 //
 // ── Use ────────────────────────────────

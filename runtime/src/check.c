@@ -1583,13 +1583,10 @@ void jb_build(void) {
     }
     free(bd);
     for (int i = 0; i < P.ntasks; i++) if (P.tasks[i]->bound) for (Module *a = P.tasks[i]->ext; a; a = a->ext) a->bound = 1;   /* 귀속된 파일의 부모도 그 오브젝트 기준 (obj.Xpos · "" id) */
-    {   /* DisPlayer 와 obJector 는 형제라 같이 쓸 수 없음 (프로그램 전체) */
-        Module *d = NULL, *o = NULL;
-        for (int i = 0; i < P.ntasks; i++) { if (!d && mod_uses_lib(P.tasks[i], DIS_ID)) d = P.tasks[i]; if (!o && mod_uses_lib(P.tasks[i], OJE_ID)) o = P.tasks[i]; }
-        for (int i = 0; i < P.nlibs; i++) { if (!d && mod_uses_lib(P.libs[i], DIS_ID)) d = P.libs[i]; if (!o && mod_uses_lib(P.libs[i], OJE_ID)) o = P.libs[i]; }
-        if (d && o) jb_fail(o->file, 1, "DisPlayer 와 obJector 는 같이 쓸 수 없습니다 (형제가 싸웁니다) — '%s' 은(는) DisPlayer · '%s' 은(는) obJector 를 씁니다. obJector 에서는 2D 를 UI 로만 씁니다 (oje.setText · setObject 등은 UI 로 만들어짐)", d->file, o->file);
-        P.oje = o != NULL;
-        if (o) for (int i = 0; i < P.ntasks + P.nlibs; i++) { Module *m = i < P.ntasks ? P.tasks[i] : P.libs[i - P.ntasks]; if (mod_uses_lib(m, CAM_ID)) jb_fail(m->file, 1, "SeongBin 은 DisPlayer 전용입니다 — obJector (3D) 에서는 3D 카메라 YunMint 를 씁니다 ('Use YunMint call yun;')"); if (mod_uses_lib(m, COL_ID)) jb_fail(m->file, 1, "colliders 는 DisPlayer 전용입니다 — obJector (3D) 와는 쓸 수 없습니다"); }
+    {   /* DisPlayer 와 obJector: 같은 장면에서만 못 씀 (실행 중 Brothers Burst · gfx.c sceneKind) — 다른 장면이면 한 프로젝트에 같이 있어도 됨 */
+        int o = 0;
+        for (int i = 0; i < P.ntasks + P.nlibs && !o; i++) o = mod_uses_lib(i < P.ntasks ? P.tasks[i] : P.libs[i - P.ntasks], OJE_ID);
+        P.oje = o;
     }
     for (int i = 0; i < P.nlibs; i++) jb_check(P.libs[i]);
     for (int i = 0; i < P.ntasks; i++) {   /* 부모 (jaw.extends) 를 먼저 — 변수를 물려받으므로 */

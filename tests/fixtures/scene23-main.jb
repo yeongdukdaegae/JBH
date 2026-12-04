@@ -1,0 +1,21 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+// 장면마다 2D / 3D (Brothers Burst) — 처음 장면 "menu" 는 2D (DisPlayer) · "three" 장면은 3D (obJector · scene23-three.jb)
+run{
+    can.setUpScene();
+    can.nameScene("menu");
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setDisplayColor("#202020");
+    dis.setObject([0, 0], "box2", [100, 100], "#ff0000");
+    print("scene23 2d ok");
+    can.setScene("three");
+    can.sendtoScene("three");
+    jaw.wait(800);
+    print("scene23 now " + can.SceneName);
+    can.sendtoScene("menu");
+    print("scene23 back " + can.SceneName + " " + obj.box2.Xscale);
+    jaw.wait(300);
+    terminate();
+}
