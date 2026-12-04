@@ -88,6 +88,11 @@ static int runJdh(const wchar_t *dir, const wchar_t *args, int show, DWORD waitM
     CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     return done;
 }
+/* 큰 판 (0.x) 만 받기 (설정 「기능」 · dev-settings majoronly=1): 두 버전의 앞 두 수 (0.9 · 0.10) 가 같으면 묻지 않음 */
+static int UPD_MAJOR;
+static int verMajorSame(const char *a, const char *b) {
+    int a0 = 0, a1 = 0, b0 = 0, b1 = 0; sscanf(a, "%d.%d", &a0, &a1); sscanf(b, "%d.%d", &b0, &b1); return a0 == b0 && a1 == b1;
+}
 /* 새 버전이 있으면 묻고 업데이트 — 업데이트했으면 1 (새 jbdev.exe 로 다시 시작해야 함) */
 static int checkUpdate(const wchar_t *dir) {
     wchar_t no[8]; DWORD nn = GetEnvironmentVariableW(L"JDH_NO_UPDATE", no, 8);
@@ -97,6 +102,7 @@ static int checkUpdate(const wchar_t *dir) {
     char ver[24]; int n = 0;
     for (; n < 23 && ((out[n] >= '0' && out[n] <= '9') || out[n] == '.' || (out[n] >= 'a' && out[n] <= 'z')); n++) ver[n] = out[n];   /* 0.9.3a 처럼 끝 글자까지 (전에는 a 를 버려 0.9.3 으로 보이고 건너뛴 0.9.3 과 섞였음) */
     ver[n] = 0; if (!n) return 0;
+    if (UPD_MAJOR && verMajorSame(ver, JDH_VERSION)) return 0;   /* 작은 판 (0.9.3 → 0.9.4 · 0.9.3a) 은 건너뜀 */
     /* "아니요" 로 건너뛴 버전: %APPDATA%\JDH\update-skip.txt */
     wchar_t app[MAX_PATH], skip[MAX_PATH]; skip[0] = 0;
     DWORD an = GetEnvironmentVariableW(L"APPDATA", app, MAX_PATH);
@@ -250,6 +256,7 @@ static void cfgLoad(void) {
         else if (!strcmp(ln, "theme")) { int v = atoi(eq); CFG.mono = v >= 0 && v <= 2 ? v : 0; }
         else if (!strcmp(ln, "runask")) CFG.askRun = atoi(eq) != 0;
         else if (!strcmp(ln, "sepcon")) CFG.sepCon = atoi(eq) != 0;
+        else if (!strcmp(ln, "majoronly")) UPD_MAJOR = atoi(eq) != 0;
         else if (!strcmp(ln, "ptheme")) { MultiByteToWideChar(CP_UTF8, 0, eq, -1, PTSEL, 32); PTSEL[31] = 0; }
     }
 }
@@ -257,7 +264,7 @@ static void cfgSave(void) {
     wchar_t p[MAX_PATH]; if (!appPath(L"dev-settings.txt", p)) return;
     char b[400], lc[8] = "", rv[16], pt[100] = ""; WideCharToMultiByte(CP_UTF8, 0, PTSEL, -1, pt, 100, NULL, NULL); if (CFG.lang >= 0) WideCharToMultiByte(CP_UTF8, 0, LANGCODE[CFG.lang], -1, lc, 8, NULL, NULL);
     if (CFG.ram) snprintf(rv, sizeof rv, "%d", CFG.ram); else strcpy(rv, "auto");
-    int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\nsepcon=%d\r\nptheme=%s\r\n", lc, rv, CFG.askRun, CFG.mono, CFG.sepCon, pt);
+    int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\nsepcon=%d\r\nmajoronly=%d\r\nptheme=%s\r\n", lc, rv, CFG.askRun, CFG.mono, CFG.sepCon, UPD_MAJOR, pt);
     HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) return;
     DWORD w; WriteFile(f, b, (DWORD)n, &w, NULL); CloseHandle(f);
 }
@@ -2233,7 +2240,7 @@ static void cmdPlApply(HWND owner) {   /* 설정 창 위에 띄움 · 닫으면 
 /* ================= ☰ → 설정 (웹 판과 같은 항목: 언어 · 램 한도 · UI) ================= */
 static void applyLang(void); static void applyTheme(void);
 static int sTab; static HWND sTabB[4];
-static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal, sSepCon, sPl[8]; static int sReopen, sRamTyping, sRestart;
+static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal, sSepCon, sMajor, sPl[8]; static int sReopen, sRamTyping, sRestart;
 /* 슬라이더 (직접 그림): 값 = 1 ~ 64 (× 128 MB) · 끌거나 ← → 로 · 바뀌면 부모에 WM_COMMAND (코드 1) */
 static int slVal(HWND h) { return (int)GetWindowLongPtrW(h, GWLP_USERDATA); }
 static void slSet(HWND h, int v, int notify) {
@@ -2330,6 +2337,7 @@ static int setCmd(HWND d, int id, int code) {
     if (id == ID_D_FIRST + 5 || id == ID_D_FIRST + 6) { CFG.ram = id == ID_D_FIRST + 5 ? 0 : slVal(sRamSl) * 128; cfgSave(); ramShow(); return 0; }
     if (id == ID_D_FIRST + 7 && code == 1) { CFG.ram = slVal(sRamSl) * 128; cfgSave(); ramShow(); return 0; }
     if (id == ID_D_FIRST + 8 && !sRamTyping) { if (code == EN_CHANGE) { sRamTyping = 1; ramTyped(0); sRamTyping = 0; } else if (code == EN_KILLFOCUS) ramTyped(1); return 0; }
+    if (id == ID_D_FIRST + 45) { UPD_MAJOR = !UPD_MAJOR; cfgSave(); SetWindowLongPtrW(sMajor, GWLP_USERDATA, UPD_MAJOR ? BS_J_CHKON : BS_J_CHKOFF); InvalidateRect(sMajor, NULL, FALSE); return 0; }
     if (id == ID_D_FIRST + 9) { CFG.sepCon = !CFG.sepCon; cfgSave(); SetWindowLongPtrW(sSepCon, GWLP_USERDATA, CFG.sepCon ? BS_J_CHKON : BS_J_CHKOFF); InvalidateRect(sSepCon, NULL, FALSE); return 0; }
     if (id >= ID_D_FIRST + 20 && id < ID_D_FIRST + 28) {   /* 플러그인 켜기 · 끄기 (다음에 열 때부터) */
         int k = id - ID_D_FIRST - 20; if (k >= NPLG) return 0;
@@ -2491,6 +2499,9 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     tabMark(d, 0); yEnd = y; y = y0;   /* ── 기능 ── */
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_RUN), 0);
     sSepCon = dlgButton(d, ID_D_FIRST + 9, M + LW, y, fw, SC(30), T(S_SEPCON), CFG.sepCon ? BS_J_CHKON : BS_J_CHKOFF);
+    y += SC(44);
+    dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_UPD), 0);
+    sMajor = dlgButton(d, ID_D_FIRST + 45, M + LW, y, fw, SC(30), T(S_MAJORUPD), UPD_MAJOR ? BS_J_CHKON : BS_J_CHKOFF);
     y += SC(44);
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_RAM), 0);
     { int bw = SC(150);

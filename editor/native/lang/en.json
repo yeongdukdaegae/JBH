@@ -107,6 +107,8 @@
   "S_NEWPKIND": "New server folder (type a name)",
   "S_SET_RUN": "Run",
   "S_SEPCON": "Show the run console in its own window (off = the log panel below)",
+  "S_SET_UPD": "Updates",
+  "S_MAJORUPD": "Only major (0.x) updates (skip minor ones like 0.9.3 → 0.9.4)",
   "S_CONSOLE": "▶ Running in its own window: %ls (stop with Ctrl+C there or ■)",
   "S_SHELL": "Open Shell",
   "S_PATCH": "Patch notes",
