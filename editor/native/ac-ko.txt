@@ -375,6 +375,18 @@ Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · 붓기 멈춤
 Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 머티리얼에 액체 성질 (점성 · 표면장력 0 ~ 1)
 Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 이후 액체의 입자 간격 (처음 0.12)
 Fluwery	count	func	("id") → int	count("$0")	Fluwery · 입자 수
+SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 연기가 돌 상자 (2D [x, y] · 3D [x, y, z] · 같은 id = 다시)
+SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · 이후 기체의 칸 크기 (2D 처음 8 화소 · 3D 0.25)
+SteamFunk	emit	func	("id", pos, vel, amount, heat)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · 굴뚝 — 계속 뿜음 (양 0 ~ 100 · 열 0 ~ 1)
+SteamFunk	stopEmit	func	("id")	stopEmit("$0");	SteamFunk · 뿜기 멈춤
+SteamFunk	puff	func	("id", pos, amount, power)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · 한 번 터뜨림 — 퍼지며 둘레 몸을 밂 (양 · 힘)
+SteamFunk	setGasFlow	func	("id", buoy, fade, swirl)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · 부력 · 흩어짐 · 소용돌이
+SteamFunk	setWind	func	("id", [vx, vy, vz])	setWind("$0", [1, 0, 0]);	SteamFunk · 바람
+SteamFunk	setHotColor	func	("id", color)	setHotColor("$0", "#ff9a3d");	SteamFunk · 뜨거운 연기의 색
+SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · 연기가 몸을 미는 세기 (0 ~ 10)
+SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · 보이는 짙기 (0 ~ 10)
+SteamFunk	density	func	("id", pos) → float	density("$0", [0, 0, 0])	SteamFunk · 그 자리의 연기 짙기
+SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · 연기 전체 양
 @stmt	if	snippet		if [$0]{\n    \n}	조건문
 @stmt	else	snippet		else{\n    $0\n}	그 밖의 경우
 @stmt	else if	snippet		else if [$0]{\n    \n}	다른 조건
@@ -397,6 +409,7 @@ Fluwery	count	func	("id") → int	count("$0")	Fluwery · 입자 수
 @lib	jook	lib			
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
+@lib	SteamFunk	lib			
 python	exec	func	("코드")	exec("$0");	python · 파이썬 코드를 실행 (변수는 py.get 으로)
 python	eval	func	("식")	eval("$0")	python · 파이썬 식의 값
 python	set	func	("이름", 값)	set("$0", 0);	python · 파이썬 변수에 넣음

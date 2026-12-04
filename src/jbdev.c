@@ -153,7 +153,7 @@ static void uiLangApply(void) {
 enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_DEBUG, B_DCONT, B_DOVER, B_DINTO, B_DOUT, B_RENAMEB, B_DELB, B_MOREB, B_N };   /* B_DEBUG = 🐞 · B_D* = 멈췄을 때 실행 창 머리의 계속 · 다음 줄 · 들어가기 · 나가기 */   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
        ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_M_IMPORT, ID_M_ZIP, ID_IN_EDIT = 400, ID_IN_TYPE,
-       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_PORT,
+       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_PORT, ID_C_SRVPHP,
        ID_R_FIRST = 700,
        ID_D_FIRST = 600 };
 #define WM_APP_OUT (WM_APP + 1)   /* 자식의 출력 (lParam = wchar_t* · 받은 쪽이 free) */
@@ -406,7 +406,7 @@ static int writeFileA(const wchar_t *p, const char *b, DWORD n) {
 static int isTextName(const wchar_t *p) {
     const wchar_t *x = wcsrchr(p, L'.'); if (!x) return 0;
     static const wchar_t *E[] = {L".jb", L".jbl", L".jbx", L".jbs", L".json", L".txt", L".md", L".bat", L".cmd", L".tl", L".csv",
-        L".js", L".mjs", L".cjs", L".ts", L".c", L".h", L".cpp", L".hpp", L".cc", L".cxx", L".hh", L".cs", L".py", L".html", L".css", L".xml", L".csproj", L".yml", L".yaml", L".ini", L".cfg", NULL};
+        L".js", L".mjs", L".cjs", L".ts", L".c", L".h", L".cpp", L".hpp", L".cc", L".cxx", L".hh", L".cs", L".py", L".php", L".html", L".css", L".xml", L".csproj", L".yml", L".yaml", L".ini", L".cfg", NULL};
     for (int i = 0; E[i]; i++) if (!_wcsicmp(x, E[i])) return 1;
     return 0;
 }
@@ -451,7 +451,7 @@ static int langOf(const wchar_t *p) {
     if (extIs(p, L".c.h")) return LG_C;
     if (extIs(p, L".cpp.hpp.cc.cxx.hh")) return LG_CPP;
     if (extIs(p, L".cs")) return LG_CS;
-    if (extIs(p, L".js.mjs.cjs.ts")) return LG_JS;
+    if (extIs(p, L".js.mjs.cjs.ts.php")) return LG_JS;   /* PHP 도 JS 색칠 (// 와 블록 주석 · 문자열 · 거의 같은 키워드) */
     if (extIs(p, L".py")) return LG_PY;
     if (extIs(p, L".bat.cmd")) return LG_BAT;
     if (extIs(p, L".json.csproj")) return LG_JSON;
@@ -985,7 +985,7 @@ static void findDocs(void) {   /* 내장 설명서: NATDIR\docs\<언어>\*.jbl (
     NDOC = 0; wchar_t dir[MAX_PATH], pat[MAX_PATH];
     _snwprintf(dir, MAX_PATH, L"%ls\\docs\\%ls", NATDIR, LANGCODE[LANG]); dir[MAX_PATH - 1] = 0;
     if (!dirExists(dir)) { _snwprintf(dir, MAX_PATH, L"%ls\\docs\\ko", NATDIR); dir[MAX_PATH - 1] = 0; }
-    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", NULL};
+    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", L"SteamFunk.jbl", NULL};
     for (int i = 0; ORDER[i] && NDOC < 32; i++) { _snwprintf(pat, MAX_PATH, L"%ls\\%ls", dir, ORDER[i]); pat[MAX_PATH - 1] = 0; if (fileExists(pat)) wcscpy(DOCP[NDOC++], pat); }
     plDocsAdd();   /* 플러그인이 넣은 쪽 */
 }
@@ -1256,7 +1256,7 @@ static int inputBox(const wchar_t *title, const wchar_t *init, wchar_t *out) {
 /* ----- 새 파일 (이름 + 유형) — 유형을 고르면 이름 칸의 확장자가 바뀜 · 확장자 없이 쓰면 고른 유형의 확장자 (웹 판 #extype 과 같은 목록) ----- */
 static const struct { const wchar_t *ext; int tr; const wchar_t *name; } FTYPE[] = {
     {L".jb", -1, L"JawBreaker"}, {L".jbl", S_FT_LIB, NULL}, {L".c", -1, L"C"}, {L".cpp", -1, L"C++"}, {L".h", S_FT_HDR, NULL}, {L".cs", -1, L"C#"},
-    {L".js", -1, L"JavaScript"}, {L".ts", -1, L"TypeScript"}, {L".py", -1, L"Python"}, {L".json", -1, L"JSON"}, {L".txt", S_FT_TXT, NULL}, {L".md", -1, L"Markdown"}, {L".bat", S_FT_BAT, NULL}};
+    {L".js", -1, L"JavaScript"}, {L".ts", -1, L"TypeScript"}, {L".py", -1, L"Python"}, {L".php", -1, L"PHP"}, {L".json", -1, L"JSON"}, {L".txt", S_FT_TXT, NULL}, {L".md", -1, L"Markdown"}, {L".bat", S_FT_BAT, NULL}};
 #define NFTYPE ((int)(sizeof FTYPE / sizeof *FTYPE))
 static int nfType;
 static void nfSetExt(HWND d) {
@@ -1730,8 +1730,8 @@ static void iconFile(HDC dc, int x, int y, int sz, const wchar_t *p) {
     } else if (extIs(p, L".json")) {   /* JSON: { } */
         POINT l[] = {{x + s * 2 / 5, y + m}, {x + s / 4, y + m * 2}, {x + s / 4, y + s / 2 - m}, {x + m, y + s / 2}, {x + s / 4, y + s / 2 + m}, {x + s / 4, y + s - m * 2}, {x + s * 2 / 5, y + s - m}}; polyLine(dc, l, 7, c);
         POINT r[] = {{x + s * 3 / 5, y + m}, {x + s * 3 / 4, y + m * 2}, {x + s * 3 / 4, y + s / 2 - m}, {x + s - m, y + s / 2}, {x + s * 3 / 4, y + s / 2 + m}, {x + s * 3 / 4, y + s - m * 2}, {x + s * 3 / 5, y + s - m}}; polyLine(dc, r, 7, c);
-    } else if (extIs(p, L".js.mjs.cjs.ts.c.h.cpp.hpp.cc.cxx.hh.cs.py.bat.cmd")) {   /* 다른 언어: 테두리 + 짧은 이름 (JS · TS · C · H · C++ · C# · PY · BAT) */
-        const wchar_t *lb = extIs(p, L".js.mjs.cjs") ? L"JS" : extIs(p, L".ts") ? L"TS" : extIs(p, L".c") ? L"C" : extIs(p, L".h.hh.hpp") ? L"H" : extIs(p, L".cs") ? L"C#" : extIs(p, L".py") ? L"PY" : extIs(p, L".bat.cmd") ? L">_" : L"C++";
+    } else if (extIs(p, L".js.mjs.cjs.ts.c.h.cpp.hpp.cc.cxx.hh.cs.py.php.bat.cmd")) {   /* 다른 언어: 테두리 + 짧은 이름 (JS · TS · C · H · C++ · C# · PY · PHP · BAT) */
+        const wchar_t *lb = extIs(p, L".js.mjs.cjs") ? L"JS" : extIs(p, L".ts") ? L"TS" : extIs(p, L".c") ? L"C" : extIs(p, L".h.hh.hpp") ? L"H" : extIs(p, L".cs") ? L"C#" : extIs(p, L".py") ? L"PY" : extIs(p, L".php") ? L"PHP" : extIs(p, L".bat.cmd") ? L">_" : L"C++";
         static HFONT fIco[2]; static int fSz; if (!fIco[0] || fSz != sz) { for (int q = 0; q < 2; q++) { if (fIco[q]) DeleteObject(fIco[q]); fIco[q] = CreateFontW(-(sz * (q ? 6 : 9) / 16), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI"); } fSz = sz; }
         POINT b[] = {{x + m / 2, y + m * 2}, {x + s - m / 2, y + m * 2}, {x + s - m / 2, y + s - m * 2}, {x + m / 2, y + s - m * 2}, {x + m / 2, y + m * 2}}; polyLine(dc, b, 5, c);
         textAt(dc, fIco[wcslen(lb) > 2], c, x, y + m * 2, s + 1, s - m * 4 + 1, lb, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -2839,16 +2839,16 @@ static void cmdStop(void) {
     if (childJob) TerminateJobObject(childJob, 1); else TerminateProcess(childProc, 1);
     logLine(L"%ls", T(S_STOPPED));
 }
-/* 새 프로젝트: kind 0 = 새 프로그램 (jdh new project · run.bat) · 1 ~ 3 = 새 서버 JawBreaker · Node.js · Python (jdh new server · server.bat · serverSettings.json) */
+/* 새 프로젝트: kind 0 = 새 프로그램 (jdh new project · run.bat) · 1 ~ 4 = 새 서버 JawBreaker · Node.js · Python · PHP (jdh new server · server.bat · serverSettings.json) */
 static void cmdNewProject(int kind) {
-    static const wchar_t *SK[4] = {L"", L"jb", L"node", L"python"};
+    static const wchar_t *SK[5] = {L"", L"jb", L"node", L"python", L"php"}; if (kind < 0 || kind > 4) kind = 0;
     wchar_t file[MAX_PATH]; wcscpy(file, kind ? L"MyServer" : L"MyProgram"); OPENFILENAMEW o; ZeroMemory(&o, sizeof o);
     o.lStructSize = sizeof o; o.hwndOwner = hMain; o.lpstrFile = file; o.nMaxFile = MAX_PATH; o.lpstrTitle = T(kind ? S_NEWPKIND : S_NEWNAME);
     o.lpstrFilter = L"Jawbreaker\0*.\0\0"; o.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT;
     if (!GetSaveFileNameW(&o)) return;
     if (dirExists(file) || fileExists(file)) { msgf(MB_ICONWARNING, T(S_EXISTS), file); return; }
     wchar_t jdh[MAX_PATH], cmd[MAX_PATH * 3]; if (!jdhPath(jdh)) return;
-    if (kind) _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" new server \"%ls\" %ls", jdh, file, SK[kind & 3]);
+    if (kind) _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" new server \"%ls\" %ls", jdh, file, SK[kind]);
     else _snwprintf(cmd, MAX_PATH * 3, L"\"%ls\" new project \"%ls\"", jdh, file);
     cmd[MAX_PATH * 3 - 1] = 0;
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
@@ -2856,11 +2856,11 @@ static void cmdNewProject(int kind) {
     WaitForSingleObject(pi.hProcess, 30000); CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     openProject(file);
 }
-/* 새 프로젝트 고르기 (마우스 자리에): 새 프로그램 · 새 서버 (JawBreaker · Node.js · Python) */
+/* 새 프로젝트 고르기 (마우스 자리에): 새 프로그램 · 새 서버 (JawBreaker · Node.js · Python · PHP) */
 static void newProjMenu(void) {
-    HMENU m = menuNew(); static wchar_t sv[3][96]; const wchar_t *kn[3] = {L"JawBreaker", L"Node.js", L"Python"}; int ids[3] = {ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY};
+    HMENU m = menuNew(); static wchar_t sv[4][96]; const wchar_t *kn[4] = {L"JawBreaker", L"Node.js", L"Python", L"PHP"}; int ids[4] = {ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_SRVPHP};
     menuAdd(m, ID_C_NEWPROG, L"▶", T(S_NEWPROG), NULL, 0); menuSep(m);
-    for (int q = 0; q < 3; q++) { _snwprintf(sv[q], 96, T(S_NEWSRV), kn[q]); sv[q][95] = 0; menuAdd(m, ids[q], L"⇄", sv[q], NULL, 0); }
+    for (int q = 0; q < 4; q++) { _snwprintf(sv[q], 96, T(S_NEWSRV), kn[q]); sv[q][95] = 0; menuAdd(m, ids[q], L"⇄", sv[q], NULL, 0); }
     POINT pt; GetCursorPos(&pt); TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, 0, hMain, NULL); DestroyMenu(m);
 }
 /* 로그 칸의 "✖ 파일:줄" 을 두 번 누르면 그 파일 · 그 줄로 */
@@ -3505,6 +3505,15 @@ static void emuShotSave(const wchar_t *nm) {
     _snwprintf(p, MAX_PATH + 24, L"%ls-%ls.bmp", SELFOUT, nm); p[MAX_PATH + 23] = 0; saveScreenOf(hMain, p);   /* 화면에서 (다른 프로세스의 게임 창까지) */
     _snwprintf(p, MAX_PATH + 24, L"%ls-%ls-pw.bmp", SELFOUT, nm); p[MAX_PATH + 23] = 0; saveShot(p);
 }
+static BOOL CALLBACK emuFindBtn(HWND h, LPARAM lp) {
+    wchar_t c[16], t[64]; GetClassNameW(h, c, 16); GetWindowTextW(h, t, 64);
+    if (!_wcsicmp(c, L"BUTTON") && !wcscmp(t, ((const wchar_t **)lp)[0]) && IsWindowVisible(h)) { ((HWND *)lp)[1] = h; return FALSE; }
+    return TRUE;
+}
+static int emuClick(const wchar_t *text) {   /* 플러그인 탭의 단추를 글로 찾아 누름 (BM_CLICK) */
+    void *a[2] = {(void *)text, NULL}; EnumChildWindows(hMain, emuFindBtn, (LPARAM)a);
+    if (!a[1]) return 0; SendMessageW((HWND)a[1], BM_CLICK, 0, 0); return 1;
+}
 static void emuShot(void) {
     logLine(L"[emushot] plugins loaded=%d", NPLOAD);
     ShowWindow(hMain, SW_SHOWNORMAL); SetForegroundWindow(hMain);
@@ -3517,6 +3526,10 @@ static void emuShot(void) {
     stPump(2500); emuShotSave(L"run");
     { MSG m; ZeroMemory(&m, sizeof m); m.hwnd = hMain; m.message = WM_SYSKEYDOWN; m.wParam = VK_SPACE; m.lParam = 0x20000001; handleMsg(&m); }   /* Alt+Space (Dev. 쪽 포커스 · 플러그인 키 훅) */
     stPump(1500); emuShotSave(L"pause");
+    /* 지점 저장 (멈춘 채 · 시각이 일시 정지 때와 같아야) → 계속 → 1.5초 뒤 지점 저장 (시각이 늘어야) — CI 가 로그의 시각을 비교 */
+    logLine(L"[emushot] savept1=%d", emuClick(L"지점 저장")); stPump(800);
+    { MSG m; ZeroMemory(&m, sizeof m); m.hwnd = hMain; m.message = WM_SYSKEYDOWN; m.wParam = VK_SPACE; m.lParam = 0x20000001; handleMsg(&m); }
+    stPump(1500); logLine(L"[emushot] savept2=%d", emuClick(L"지점 저장")); stPump(800);
     cmdStop(); stPump(1500);
     wchar_t p[MAX_PATH + 8]; int Lg = GetWindowTextLengthW(hLog); wchar_t *w = malloc((Lg + 1) * sizeof(wchar_t)); GetWindowTextW(hLog, w, Lg + 1);
     DWORD m; char *b = wideToUtf8(w, &m); _snwprintf(p, MAX_PATH + 8, L"%ls.log", SELFOUT); p[MAX_PATH + 7] = 0; writeFileA(p, b, m); free(w); free(b);
@@ -3764,6 +3777,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_C_SRVJB: cmdNewProject(1); return 0;
         case ID_C_SRVNODE: cmdNewProject(2); return 0;
         case ID_C_SRVPY: cmdNewProject(3); return 0;
+        case ID_C_SRVPHP: cmdNewProject(4); return 0;
         case ID_C_RUNASK: CFG.askRun = !CFG.askRun; cfgSave(); return 0;
         case ID_C_SETTINGS: cmdSettings(); return 0;
         case ID_C_PORT: cmdPort(); return 0;

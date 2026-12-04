@@ -34,6 +34,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define SND_ID "soundMaster"
 #define CAM_ID "SeongBin"
 #define BOX_ID "jook"      /* obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) */
+#define SFK_ID "SteamFunk"   /* 기체 (연기 · 증기 · 불꽃 · 격자 · DisPlayer · obJector 하위 · 이름은 사용자) */
 #define FLW_ID "Fluwery"     /* 액체 (0.9.3c · obJector 하위 · PBF 입자 · 이름은 사용자) */
 #define WAK_ID "wakppuBall"  /* 말랑함 (0.9.3c · DisPlayer · obJector 하위 · 머티리얼 다섯째 칸을 받게 함) */
 #define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (0.9.2 · SeongBin 대신 · 같은 이름 + 3D) */
@@ -113,7 +114,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID);
 }
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
 int mod_uses_lib(Module *m, const char *lib) { for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, lib)) return 1; return 0; }
@@ -333,6 +334,8 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
 static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{NULL}};   /* Fluwery (3D 만) */
+static const Spec SFK_FUNCS2[] = {{"setGas",4,{M12,M12,S_,C_}},{"setCell",1,{F_}},{"emit",5,{S_,M12,M12,F_,F_}},{"stopEmit",1,{S_}},{"puff",4,{S_,M12,F_,F_}},{"setGasFlow",4,{S_,F_,F_,F_}},{"setWind",2,{S_,M12}},{"setHotColor",2,{S_,C_}},{"setPush",2,{S_,F_}},{"setOpacity",2,{S_,F_}},{NULL}};
+static const Spec SFK_FUNCS3[] = {{"setGas",4,{M13,M13,S_,C_}},{"setCell",1,{F_}},{"emit",5,{S_,M13,M13,F_,F_}},{"stopEmit",1,{S_}},{"puff",4,{S_,M13,F_,F_}},{"setGasFlow",4,{S_,F_,F_,F_}},{"setWind",2,{S_,M13}},{"setHotColor",2,{S_,C_}},{"setPush",2,{S_,F_}},{"setOpacity",2,{S_,F_}},{NULL}};   /* SteamFunk: 2D (DisPlayer · [x, y] 화소) · 3D (obJector · [x, y, z]) */
 static const Spec WAK_FUNCS2[] = {{"poke",3,{S_,M12,F_}},{"setDeformable",2,{S_,B_}},{"addBone",3,{S_,M12,F_}},{"moveBone",3,{S_,I_,M12}},{"clearBones",1,{S_}},{NULL}};   /* 가변체 (리깅) 는 2D · 3D 모두 */
 static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{"setDeformable",2,{S_,B_}},{"addBone",3,{S_,M13,F_}},{"moveBone",3,{S_,I_,M13}},{"clearBones",1,{S_}},{"setSoftBody",2,{S_,B_}},{"setSquashable",2,{S_,B_}},{"setMembrane",5,{M13,M12,S_,F_,C_}},{"setAdvMate",3,{S_,B_,L_}},{"setVunerable",3,{M13,F_,S_}},{"setVulnerable",3,{M13,F_,S_}},{"setSelfResist",2,{S_,F_}},{"setDebrisLife",2,{S_,F_}},{"setDebrisCollide",2,{S_,B_}},{NULL}};   /* 3단계 (소프트바디 · 고무막) 는 3D 만 */
 static int usesDisp(Module *m) { return mod_uses_lib(m, DIS_ID) || mod_uses_lib(m, OJE_ID); }   /* DisPlayer 또는 obJector (형제) */
@@ -530,6 +533,15 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (p0 != TY_ANY && p0 != TY_MAT13 && p0 != TY_MATRIX) E(e->args.v[0], "%s 의 첫째 값은 격자 점 [x, y, z] 입니다 — 받은 형식: %s", e->name, tyTxt(p0, e->args.v[0]));
             if (!fit(e->args.v[1], p1, TY_STRING)) E(e->args.v[1], "%s 의 둘째 값은 id (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(p1, e->args.v[1]));
             e->wakQ = 1; return e->ty = TY_FLOAT;
+        }
+        int sfv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), SFK_ID);
+        if (sfv && (!strcmp(e->name, "density") || !strcmp(e->name, "total"))) {   /* sf.density("id", 자리) → float · sf.total("id") → float */
+            int den = !strcmp(e->name, "density"), want = den ? 2 : 1;
+            if (e->args.n != want) E(e, den ? "'density' 은(는) 값 2개 (\"id\", 자리) 가 필요합니다 (받은 값: %d개)" : "'total' 은(는) 값 1개 (\"id\") 가 필요합니다 (받은 값: %d개)", e->args.n);
+            int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "%s 의 첫째 값은 기체 id (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(p0, e->args.v[0]));
+            if (den) { int o3 = mod_uses_lib(M, OJE_ID), p1 = ex(e->args.v[1], sc, ns), w = o3 ? TY_MAT13 : TY_MAT12;
+                if (p1 != TY_ANY && p1 != w && p1 != TY_MATRIX) E(e->args.v[1], "density 의 둘째 값은 자리 %s 입니다 — 받은 형식: %s", o3 ? "[x, y, z]" : "[x, y]", tyTxt(p1, e->args.v[1])); }
+            e->sfQ = 1; return e->ty = TY_FLOAT;
         }
         int flv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), FLW_ID);
         if (flv && !strcmp(e->name, "count")) {   /* fl.count("id") → int (액체 입자 수) */
@@ -781,6 +793,12 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             sp = spec(T, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "wakppuBall 에 '%s' 명령어가 없습니다 (사용 가능: %s · 말랑함은 머티리얼 다섯째 칸으로: setMaterial(\"id\", 마찰, 밀도, 반발, [분할, 블렌딩, 강성, 감쇠]))", c->name, specList(T, pre, 0)); }
             SETSPEC(sp, M_WAK);
+        } else if (!strcmp(al, SFK_ID)) {
+            needDis(c, "SteamFunk 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
+            const Spec *T = mod_uses_lib(M, OJE_ID) ? SFK_FUNCS3 : SFK_FUNCS2;
+            sp = spec(T, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "SteamFunk 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %sdensity(\"id\", 자리) · %stotal(\"id\"))", c->name, specList(T, pre, 0), pre, pre); }
+            SETSPEC(sp, M_SFK);
         } else if (!strcmp(al, FLW_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "Fluwery 는 지금은 obJector (3D) 의 액체라 이 파일에 'Use obJector call 별칭;' 도 필요합니다 (2D 는 나중에)");
             sp = spec(FLW_FUNCS, c->name);

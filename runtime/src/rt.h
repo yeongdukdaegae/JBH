@@ -78,6 +78,10 @@ int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
 Value wak_query(Node *e, Env *env);   /* wak.getVunerable([x, y, z], "id") */
 Value flu_query(Node *e, Env *env);   /* fl.count("id") (Fluwery) */
+Value sfk_query(Node *e, Env *env);   /* sf.density("id", 자리) · sf.total("id") (SteamFunk) */
+/* SteamFunk (기체 · 격자): render.c 가 읽는 부분 — 칸 가운데 i 의 세계 자리 = lo + (i + 0.5) × cs · 2D 는 N[2] = 1 */
+typedef struct Gas { const char *id; struct Obj *o; int dim, N[3]; double cs, lo[3], opac; float *d, *T; char color[8], hot[8]; int hasHot; void *tex; unsigned char *px; int dirty; } Gas;
+void rd_gas_gone(struct Gas *g);   /* render.c: 기체 텍스쳐를 놓음 */
 Value peer_query(Node *e, Env *env);
 void peer_close_all(void);
 int lm_stmt(Node *c, Env *env, int *st);   /* Use Locmitt call lm; (locmitt.c) */
@@ -209,6 +213,7 @@ typedef struct Obj {
     M3 *m3;                    /* obJector: 3D 모델 (M3D) · 면 (F3D) */
     int rAny;                  /* dis.setObjRenderable: 어디서나 그림 · 그리기 준비를 늘 해 둠 (화면 2배 범위 밖에서도 얼리지 않음) */
     int frz;                   /* render.c: 화면 2배 범위 밖에 있은 프레임 수 (얼림 — 그리기 캐시를 놓음) */
+    struct Gas *gas;           /* SteamFunk: 이 오브젝트가 기체 (2D = OK_NONE 오브젝트를 render.c 가 텍스쳐로 · 3D = 빈 모델을 층으로) */
     struct Soft *soft;         /* wakppuBall: 말랑함 (머티리얼 다섯째 칸) — 3D 는 모델 오브젝트에만 */
 } Obj;
 /* wakppuBall (0.9.3c): 오브젝트를 격자 파츠로 나눔 — 마디 (n+1)^dim 개 · 마디마다 원래 자리에서 벗어난 양 u · 속도 v (정규화 단위: 오브젝트 크기 = 1)

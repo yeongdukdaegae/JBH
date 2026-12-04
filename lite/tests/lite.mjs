@@ -116,6 +116,18 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   lg=await runWait('Flu',fx('flu-main.jb'),{'flu-bad.jb':fx('flu-bad.jb'),'flu-bad2.jb':fx('flu-bad2.jb')},15000);
   want(lg,'Fluwery',['flu count 1280','flu float 1 sink 1','flu pour 1 stop 1 none 0','flu bad 11','flu ok']);ok(lg.some(x=>x.includes('입자 간격은 0.03 ~ 1')),'Lite Fluwery: spacing 2');ok(lg.some(x=>x.includes("액체 'nope'")),'Lite Fluwery: pour on a missing liquid');
   lg=await runMain('FluNoLib',fx('flu-nolib-main.jb'),{});ok(lg.some(x=>x.includes('Fluwery 는 지금은 obJector')),'Lite Fluwery: without obJector');
+  // SteamFunk (0.9.4 Lite · 기체 · 격자) — CI 의 SfkGame · Sfk3Game · SfkNoLib 와 같은 줄
+  lg=await runWait('Sfk',fx('sfk-main.jb'),{'sfk-bad.jb':fx('sfk-bad.jb'),'sfk-bad2.jb':fx('sfk-bad2.jb')},12000);
+  want(lg,'SteamFunk 2D',['sfk rise 1 lid 1 side 1','sfk push 1 heavy 1','sfk fade 1 none 0','sfk bad 11','sfk ok']);ok(lg.some(x=>x.includes("기체 'nope' 이(가) 없습니다")),'Lite SteamFunk: emit on a missing gas');
+  lg=await runWait('Sfk3',fx('sfk3-main.jb'),{},10000);want(lg,'SteamFunk 3D',['sfk3 rise 1 total 1','sfk3 push 1','sfk3 ok']);
+  lg=await runMain('SfkNoLib',fx('sfk-nolib-main.jb'),{});ok(lg.some(x=>x.includes('SteamFunk 는 DisPlayer · obJector 의 하위 라이브러리라')),'Lite SteamFunk: without DisPlayer / obJector');
+  {   // 칸 크기 범위 · 2D 그림 (연기 화소가 보임)
+    lg=await runWait('SfkCell','Use DisPlayer call dis;\nUse SteamFunk call sf;\nrun{\n    dis.setDisplay();\n    dis.setupObject();\n    sf.setCell(100);\n}\n',{},3000);ok(lg.some(x=>x.includes('2D 칸 크기는 2 ~ 64 (화소) 입니다 (받은 값: 100)')),'Lite SteamFunk: 2D cell 100');
+    lg=await runWait('SfkDraw','Use jawbreaker call jaw;\nUse DisPlayer call dis;\nUse SteamFunk call sf;\nrun{\n    dis.setDisplay();\n    dis.setDisplayColor("#000000");\n    dis.setupObject();\n    sf.setGas([0, 0], [400, 400], "s", "#ffffff");\n    sf.emit("s", [0, -120], [0, 100], 30, 0);\n    jaw.wait(1500);\n    print("sfkdraw " + (sf.density("s", [0, -100]) > 0));\n}\n',{},4000);
+    want(lg,'SteamFunk 2D draw',['sfkdraw 1']);{const a=await PX(0,-100),b=await PX(-190,170);ok(a[0]>60&&a[0]===a[2],'Lite SteamFunk 2D smoke drawn '+a+' / empty corner '+b);ok(b[0]<20,'Lite SteamFunk 2D empty corner dark '+b);}
+    lg=await runWait('Sfk3Draw','Use jawbreaker call jaw;\nUse obJector call oje;\nUse SteamFunk call sf;\nrun{\n    oje.setDisplay();\n    oje.setDisplayColor("#000000");\n    oje.setupObject();\n    oje.setCamera([0, 0, 6], [0, 0, 0]);\n    sf.setGas([0, 0, 0], [3, 3, 2], "s", "#ffffff");\n    sf.emit("s", [0, -1, 0], [0, 1, 0], 30, 0);\n    jaw.wait(1500);\n    print("sfk3draw " + (sf.density("s", [0, -0.8, 0]) > 0));\n}\n',{},4000);
+    want(lg,'SteamFunk 3D draw',['sfk3draw 1']);{const a=await PX(0,-60),b=await PX(-300,250);ok(a[0]>40,'Lite SteamFunk 3D smoke drawn '+a);ok(b[0]<20,'Lite SteamFunk 3D empty corner dark '+b);}
+  }
   lg=await runWait('TermThis',fx('termthis-main.jb'),{},4000);want(lg,'terminateThis',['a 3','b n=3','b v=1','c alive']);ok(!lg.some(x=>/^(a 4|a never|b never)$/.test(x)),'Lite terminateThis: 끝난 run 은 더 안 찍음');
   lg=await runWait('Ease',fx('ease-main.jb'),{},5000);want(lg,'moveEase',['ease mid in slow=1 out fast=1','ease a end x=400','ease b end x=400','ease type 0 x=100','ease type 6 x=100']);
   lg=await runWait('Ease3D',fx('ease3d-main.jb'),{},5000);want(lg,'moveEase 3D',['ease3d mid sin in slow=1 sin out fast=1','ease3d end a=4,0,-2 b=4,-2','ease3d ui x=50 y=60']);

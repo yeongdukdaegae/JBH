@@ -1,0 +1,44 @@
+// SteamFunk — gas · smoke (read-only manual · 0.9.5)
+// Space is split into cells (a grid) and the smoke's density · temperature · wind are computed (stable fluids). Hot smoke rises, swirls, flows around objects and fades.
+// Works with both DisPlayer (2D) and obJector (3D) — the same file needs Use DisPlayer or Use obJector.
+// colliders (2D) and jook bodies (3D) block the smoke (it flows around them) · moving bodies push the smoke · smoke (wind · puffs) pushes bodies too.
+//
+// ── Use ────────────────────────────────
+//   Use DisPlayer call dis;   (or Use obJector call oje;)
+//   Use SteamFunk call sf;
+//
+// ── Gas ────────────────────────────────
+//   sf.setGas([x, y], [width, height], "id", color);           2D · the box the smoke lives in (screen units · centre)
+//   sf.setGas([x, y, z], [width, height, depth], "id", color); 3D · same id again = cleared and made again
+//                                    · smoke leaving the box disappears (open space) · cells = size ÷ cell size (up to 256² in 2D · 48³ in 3D)
+//   sf.setCell(size);                cell size for later setGas (2D 2 – 64 px · default 8 / 3D 0.02 – 4 · default 0.25) — smaller is finer but heavier
+//   sf.emit("id", pos, vel, amount, heat);  chimney — keeps blowing from that spot at that velocity (amount 0 – 100 = density per second · heat 0 – 1 = hotter rises faster, hot colour)
+//   sf.stopEmit("id");               stop blowing
+//   sf.puff("id", pos, amount, power);  one burst — a cloud bursts outward and pushes nearby bodies away (amount 0 – 100 · power 0 – 1000)
+//
+// ── Behaviour ──────────────────────────
+//   sf.setGasFlow("id", buoyancy, fade, swirl);
+//                                    buoyancy −1 – 1 (default 0.3 · negative = heavy gas sinks) · fade 0 – 1 (default 0.15 · larger thins out faster)
+//                                    · swirl 0 – 1 (default 0.4 · larger curls finer)
+//   sf.setWind("id", [vx, vy(, vz)]);  wind — the smoke slowly follows this velocity
+//   sf.setHotColor("id", color);     colour of hot smoke (fades to the setGas colour as it cools)
+//   sf.setPush("id", strength);      how strongly smoke pushes bodies (0 – 10 · default 1 · 0 = no push · bodies still block smoke)
+//   sf.setOpacity("id", thickness);  visible thickness (0 – 10 · default 1.5)
+//
+// ── Values ─────────────────────────────
+//   sf.density("id", pos)            smoke density at that spot (float · 0 = none · 0 outside the box)
+//   sf.total("id")                   total amount of smoke (float · 0 if none)
+//   oje.removeObj("id") / dis.removeObj("id");   remove the gas
+//
+// ── Good to know ───────────────────────
+//   · The box edges are open and smoke leaves through them — let floors · walls overlap the box (so heavy gas does not drain through the floor).
+//   · Computed in 1/60 s steps (up to 3 per frame · if the screen is very slow only the smoke slows down).
+//   · Lighter bodies (material density · col.setMass) are pushed more by the smoke.
+//   · The gas is an object (obj.id.Xpos etc.) but its cells are not objects. In 3D it is drawn as stacked translucent slices.
+//
+// ── Example ────────────────────────────
+//   sf.setGas([0, 1.5, 0], [4, 3, 3], "smoke", "#9aa0a8");
+//   sf.setHotColor("smoke", "#ff9a3d");
+//   sf.emit("smoke", [0, 0.2, 0], [0, 1.5, 0], 8, 0.8);
+//   sf.puff("smoke", [1, 0.3, 0], 5, 4);
+//   Example: examples/steamfunk

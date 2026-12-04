@@ -7,15 +7,15 @@
 //   zer.ask("p", "score", [3, 4]) as ("v");    调用后端函数, 回答放入 v (最多等 10 秒)
 //   zer.emit("p", "hit", [10, 20]);            发送通知 · zer.receive("p") as ("e"); 等待下一个通知 → e = [名称, 值]
 //   zer.disconnect("p");   表达式: zer.peerOn("p") (已连接为 1) · zer.peerMsgs("p") (积压的通知数)
-//   zer.ping("p")   到服务器的延迟 ms (客户端 · connect · spawn · -1 = 尚未知道 · 首次读取后每 2 秒测量 · jb · node · python · C# 辅助都会应答)
-//   后端辅助: JDH 安装文件夹的 sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
+//   zer.ping("p")   到服务器的延迟 ms (客户端 · connect · spawn · -1 = 尚未知道 · 首次读取后每 2 秒测量 · jb · node · python · php · C# 辅助都会应答)
+//   后端辅助: JDH 安装文件夹的 sdk/bridge (jdh_bridge.js · jdh_bridge.py · jdh_bridge.php · JdhBridge.cs)
 //
 // ── 服务器 (server.bat) — HTML · APK · EXE 游戏用 zer.connect 连接 ──
-//   创建: 新建项目 → 「新建服务器」 (JawBreaker · Node.js · Python) · 命令为 jdh new server 名称 [jb | node | python] (已有的项目文件夹则把该项目指定为服务器)
+//   创建: 新建项目 → 「新建服务器」 (JawBreaker · Node.js · Python · PHP) · 命令为 jdh new server 名称 [jb | node | python | php] (已有的项目文件夹则把该项目指定为服务器)
 //         服务器项目 = main 为 server.jb · server.js · server.py · 用 server.bat 运行 (没有 run.bat · 双击或 Dev. 的 ▶ · 窗口中显示地址 · Ctrl+C 结束) · 游戏是另一个项目 (「新建程序」)
 //         平时在此项目文件夹中用 server.bat (或 Dev. 的 ▶) — 修改的代码 · 设置立即生效
 //         服务器 EXE (要作为一个文件交给其他电脑时): 用 jdh build exe 把服务器项目做成一个 EXE (与 server.bat 一样有控制台窗口 · 使用 dis 时有监控窗口 · 优先读取 EXE 旁边的 serverSettings.json)
-//           node · python 服务器也可以 — EXE 把项目解压到 <名称>_data/ 并用该电脑的 node · python 运行 (互操作 · 需要已安装)
+//           node · python · php 服务器也可以 — EXE 把项目解压到 <名称>_data/ 并用该电脑的 node · python · php 运行 (互操作 · 需要已安装)
 //   jb 服务器 (EXE 运行器 · 网页 · HTML · APK 中无法打开):
 //   zer.host("srv", 7000);                     打开服务器 (所有地址 · 同一网络的手机也可 · 首次防火墙可能询问)
 //   zer.receive("srv") as ("m");               等待下一个 → m = [类型, 连接号, 名称, 值, 请求号]
@@ -40,14 +40,14 @@
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
 //     host "127.0.0.1" = 仅本机 · maxPacket = 数据包 (HTTP 正文 · 消息) 最大字节 (0 = 16MB) · perSec = 每个来源每秒新连接 · 每个连接每秒消息 · maxClients = 同时连接 · pfx = https · wss
 //     upnp = true: PortBreaker — 启动时开放路由器端口 (UPnP · 2 小时 · 运行中续期) 结束时关闭 (仅 EXE · 运营商 NAT · 双重路由器下无效 · 诊断 = jdh port · Dev. ☰ 「开放端口」)
-//     jb · node · python 服务器都会读取 (node · python 为 sdk/bridge 的 serve() · pfx 仅 jb · node)
+//     jb · node · python · php 服务器都会读取 (node · python · php 为 sdk/bridge 的 serve() · pfx 仅 jb · node)
 //   zer.start("srv");   按 serverSettings.json 打开服务器 (仅 EXE) · zer.host · hostTls 也遵循其中除 port · pfx 外的防护设置
 //   表达式 (用 dis 自己绘制监控时): zer.clients("srv") 连接数 · zer.ping("srv") 平均延迟 ms · zer.ping("srv", 连接号) 该连接 (-1 = 尚未知道 · 每 2 秒测量)
 //     zer.conns("srv") → [[连接号, "来源", 延迟, "id"], …] · zer.stats("srv") → [["名称", 值], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
 //       · s["received"] · s["sent"] · s["http"] · s["blocked"] (被 maxClients 拒绝) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"]
 //     · 监控: 在用 jaw.setup("monitor.jb"); 启动的文件中每 jaw.wait(500) 读取并用 dis 绘制 (zer.receive 等待时也会运行)
 //
-// ── 服务器控制台 · 踢出 · 封禁 (EXE · server.bat 窗口 · node · python 助手也支持) ──
+// ── 服务器控制台 · 踢出 · 封禁 (EXE · server.bat 窗口 · node · python · php 助手也支持) ──
 //   在服务器窗口输入: /help · /list (连接号 · 地址 · id · 延迟) · /kick 连接号|id · /banip IP|连接号 · /banid id|连接号 · /unban IP|id · /bans
 //   其他行进入 zer.receive: ["console", 0, "行", 0, 0] (receiveFor 键 "console") — /give 等自定义命令在这里处理
 //   zer.setId("srv", 连接号, "id");   给该连接命名 (如登录时的名字) — 供 /list · /kick · /banid 使用 · 若 id 已被封禁则立即断开
@@ -55,7 +55,7 @@
 //   表达式: zer.idOf("srv", 连接号) → 其 id ("" = 无) · zer.bans("srv") → [["ip", "1.2.3.4"], ["id", "bob"], …] · zer.conns 的第 4 项 = id
 //   · 封禁列表保存在 data/bans.json ({"ip": [...], "id": [...]}) · 重启后仍有效 · 被封 IP 在连接时 (WebSocket · HTTP 403) 即被拒绝
 //   · JawBreaker Dev. 的 ▶ 日志面板无法输入 — 请在 server.bat 或设置中「在单独窗口打开运行控制台」的窗口中输入
-//   · node: b.console(line => …) · b.setId(peer, "id") · b.kick · b.banIp · b.banId · b.unban · b.bans()  · python: b.console · b.set_id · b.kick · b.ban_ip · b.ban_id · b.unban · b.bans()
+//   · node: b.console(line => …) · b.setId(peer, "id") · b.kick · b.banIp · b.banId · b.unban · b.bans()  · python: b.console · b.set_id · b.kick · b.ban_ip · b.ban_id · b.unban · b.bans()  · php: $b->console(fn($line) => …) · $b->setId($peer, "id") · $b->kick · $b->banIp · $b->banId · $b->unban · $b->bans()
 //
 // ── 调用 Web API (网页 · HTML · APK · EXE) ──
 //   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   正文 (最多等 30 秒)

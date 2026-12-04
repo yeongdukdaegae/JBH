@@ -183,6 +183,7 @@ static int live(void) { return RUNNING && CT && CT->magic == 0x4345424A; }
 static void togglePause(void) {
     if (!live()) { H->status(L"실행 중이 아닙니다 (▶ 로 실행하면 이 탭 안에서 돕니다)"); return; }
     CT->pause = !CT->pause; H->status(CT->pause ? L"⏸ 일시 정지 (Alt+Space 로 계속)" : L"▶ 계속");
+    wchar_t lg[120]; _snwprintf(lg, 120, L"[Emulator] %ls (게임 시각 %.1f초)", CT->pause ? L"일시 정지" : L"계속", CT->vt / 1000); lg[119] = 0; H->log(lg);
 }
 static const int SPDS[] = { 25, 50, 100, 150, 200, 400, 800 };
 static void spdLabel(void) { wchar_t t[32]; if (SPEED % 100 == 0) _snwprintf(t, 32, L"배속 %d×", SPEED / 100); else _snwprintf(t, 32, L"배속 %g×", SPEED / 100.0); if (BT[5]) SetWindowTextW(BT[5], t); }

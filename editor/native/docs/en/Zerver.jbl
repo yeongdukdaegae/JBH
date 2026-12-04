@@ -7,15 +7,15 @@
 //   zer.ask("p", "score", [3, 4]) as ("v");    call a backend function, answer into v (waits up to 10 s)
 //   zer.emit("p", "hit", [10, 20]);            send an event · zer.receive("p") as ("e"); wait for the next event → e = [name, value]
 //   zer.disconnect("p");   expressions: zer.peerOn("p") (1 when connected) · zer.peerMsgs("p") (queued events)
-//   zer.ping("p")   ping to the server in ms (client · connect · spawn · -1 = not known yet · measured every 2 s after the first read · jb · node · python · C# helpers all answer)
-//   backend helpers: sdk/bridge in the JDH install folder (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
+//   zer.ping("p")   ping to the server in ms (client · connect · spawn · -1 = not known yet · measured every 2 s after the first read · jb · node · python · php · C# helpers all answer)
+//   backend helpers: sdk/bridge in the JDH install folder (jdh_bridge.js · jdh_bridge.py · jdh_bridge.php · JdhBridge.cs)
 //
 // ── Servers (server.bat) — HTML · APK · EXE games connect with zer.connect ──
-//   create: New project → "New server" (JawBreaker · Node.js · Python) · command: jdh new server name [jb | node | python] (an existing project folder becomes a server)
+//   create: New project → "New server" (JawBreaker · Node.js · Python · PHP) · command: jdh new server name [jb | node | python | php] (an existing project folder becomes a server)
 //           a server project = main is server.jb · server.js · server.py · runs with server.bat (no run.bat · double-click or ▶ in Dev. · the address is shown · stop with Ctrl+C) · the game is another project ("New program")
 //           usually run server.bat in this project folder (or ▶ in Dev.) — code · setting changes apply right away
 //           server EXE (to hand one file to another PC): jdh build exe makes the server project one EXE (a console window like server.bat · a monitor window if it uses dis · serverSettings.json next to the EXE wins)
-//             node · python servers too — the EXE unpacks the project into <name>_data/ and runs it with that PC's node · python (interop · must be installed)
+//             node · python · php servers too — the EXE unpacks the project into <name>_data/ and runs it with that PC's node · python · php (interop · must be installed)
 //   jb server (EXE runtime · cannot be opened in web · HTML · APK):
 //   zer.host("srv", 7000);                     open a server (all addresses · phones on the same network too · the firewall may ask the first time)
 //   zer.receive("srv") as ("m");               wait for the next thing → m = [kind, connection, name, value, request]
@@ -40,14 +40,14 @@
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
 //     host "127.0.0.1" = this PC only · maxPacket = max bytes per packet (HTTP body · message · 0 = 16MB) · perSec = new connections per second per sender · messages per second per connection · maxClients = connections at once · pfx = https · wss
 //     upnp = true: PortBreaker — opens the router port when the server starts (UPnP · 2 hours · renewed while running) and closes it at the end (EXE only · not behind carrier NAT or a double router · diagnose with jdh port · Dev. ☰ 「Open Port」)
-//     read by jb · node · python servers (node · python: serve() in sdk/bridge · pfx only in jb · node)
+//     read by jb · node · python · php servers (node · python · php: serve() in sdk/bridge · pfx only in jb · node)
 //   zer.start("srv");   open the server as serverSettings.json says (EXE only) · zer.host · hostTls also follow its protection settings (not port · pfx)
 //   expressions (to draw your own monitor with dis): zer.clients("srv") connections · zer.ping("srv") average ping ms · zer.ping("srv", connection) that one (-1 = not known yet · measured every 2 s)
 //     zer.conns("srv") → [[connection, "from", ping, "id"], …] · zer.stats("srv") → [["name", value], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
 //       · s["received"] · s["sent"] · s["http"] · s["blocked"] (stopped by maxClients) · s["queued"] · s["uptime"] (s) · s["port"] · s["tls"]
 //     · monitor: in a file started with jaw.setup("monitor.jb"); read them every jaw.wait(500) and draw with dis (runs while zer.receive waits)
 //
-// ── Server console · kick · ban (EXE · the server.bat window · node · python helpers too) ──
+// ── Server console · kick · ban (EXE · the server.bat window · node · python · php helpers too) ──
 //   type commands into the server window: /help · /list (connection number · address · id · ping) · /kick number|id · /banip IP|number · /banid id|number · /unban IP|id · /bans
 //   any other line arrives in zer.receive as ["console", 0, "line", 0, 0] (receiveFor key "console") — your own commands like /give go here
 //   zer.setId("srv", connection, "id");   names that connection (e.g. the name sent at login) — used by /list · /kick · /banid · a banned id is dropped at once
@@ -55,7 +55,7 @@
 //   expressions: zer.idOf("srv", connection) → its id ("" = none) · zer.bans("srv") → [["ip", "1.2.3.4"], ["id", "bob"], …] · the 4th item of zer.conns = id
 //   · the ban list stays in data/bans.json ({"ip": [...], "id": [...]}) across restarts · a banned IP is refused at connect (WebSocket · HTTP 403)
 //   · not in the JawBreaker Dev. ▶ log pane — use server.bat or the separate console window (settings: run console in a separate window)
-//   · node: b.console(line => …) · b.setId(peer, "id") · b.kick · b.banIp · b.banId · b.unban · b.bans()  · python: b.console · b.set_id · b.kick · b.ban_ip · b.ban_id · b.unban · b.bans()
+//   · node: b.console(line => …) · b.setId(peer, "id") · b.kick · b.banIp · b.banId · b.unban · b.bans()  · python: b.console · b.set_id · b.kick · b.ban_ip · b.ban_id · b.unban · b.bans()  · php: $b->console(fn($line) => …) · $b->setId($peer, "id") · $b->kick · $b->banIp · $b->banId · $b->unban · $b->bans()
 //
 // ── Calling web APIs (web · HTML · APK · EXE) ──
 //   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   the body (waits up to 30 s)

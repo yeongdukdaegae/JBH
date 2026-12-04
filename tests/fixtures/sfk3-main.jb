@@ -1,0 +1,33 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use SteamFunk call sf;
+// SteamFunk 3D 시험: 연기가 올라가 뚜껑 밑에 모임 · 터뜨림이 가벼운 상자를 밂 · 밀도 / 총량 값
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 2.2, 6], [0, 1.4, 0]);
+    oje.setCube([0, -0.5, 0], [8, 1, 8], "ground", "#3b4a3f");
+    jook.setBox([0, -0.5, 0], [8, 1, 8], "ground", 0.1, false);
+    jook.setAnchor("ground", true);
+    oje.setCube([0.4, 2.4, 0], [1.4, 0.15, 1.2], "lid", "#55606e");
+    jook.setBox([0.4, 2.4, 0], [1.4, 0.15, 1.2], "lid", 0.1, false);
+    jook.setAnchor("lid", true);
+    sf.setCell(0.12);
+    sf.setGas([0, 1.6, 0], [4, 3.2, 2.4], "smoke", "#9aa0a8");
+    sf.setHotColor("smoke", "#ff9a3d");
+    sf.setGasFlow("smoke", 0.2, 0.08, 0.6);
+    sf.emit("smoke", [0, 0.3, 0], [0, 1.5, 0], 8, 0.8);
+    jaw.wait(2000);
+    print("sfk3 rise " + (sf.density("smoke", [0, 1.2, 0]) > 0.1) + " total " + (sf.total("smoke") > 0.05));
+    oje.setCube([1.3, 0.2, 0], [0.3, 0.3, 0.3], "bx", "#ffd166");
+    jook.setBox([1.3, 0.2, 0], [0.3, 0.3, 0.3], "bx", 0.1, true);
+    jook.setMaterial("foam", 0.5, 0.2, 0.1);
+    jook.setObjMaterialAs("bx", "foam");
+    jaw.wait(300);
+    sf.puff("smoke", [0.9, 0.25, 0], 4, 4);
+    jaw.wait(300);
+    print("sfk3 push " + (obj.bx.Xvel > 0.05));
+    print("sfk3 ok");
+    jaw.terminate();
+}

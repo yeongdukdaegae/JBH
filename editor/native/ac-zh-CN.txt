@@ -375,6 +375,18 @@ Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · 停止倒入
 Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 给材质加上液体性质 (粘性 · 表面张力 0 ~ 1)
 Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 之后液体的粒子间距 (默认 0.12)
 Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子数
+SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 烟所在的盒子 (2D [x, y] · 3D [x, y, z] · 同一 id = 重建)
+SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · 之后气体的格子大小 (2D 默认 8 像素 · 3D 0.25)
+SteamFunk	emit	func	("id", pos, vel, amount, heat)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · 烟囱 — 持续喷出 (量 0 ~ 100 · 热 0 ~ 1)
+SteamFunk	stopEmit	func	("id")	stopEmit("$0");	SteamFunk · 停止喷出
+SteamFunk	puff	func	("id", pos, amount, power)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · 一次爆开 — 散开并推开周围身体 (量 · 力)
+SteamFunk	setGasFlow	func	("id", buoy, fade, swirl)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · 浮力 · 消散 · 涡旋
+SteamFunk	setWind	func	("id", [vx, vy, vz])	setWind("$0", [1, 0, 0]);	SteamFunk · 风
+SteamFunk	setHotColor	func	("id", color)	setHotColor("$0", "#ff9a3d");	SteamFunk · 热烟的颜色
+SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · 烟推动身体的强度 (0 ~ 10)
+SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · 可见浓度 (0 ~ 10)
+SteamFunk	density	func	("id", pos) → float	density("$0", [0, 0, 0])	SteamFunk · 该位置的烟浓度
+SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · 烟的总量
 @stmt	if	snippet		if [$0]{\n    \n}	条件语句
 @stmt	else	snippet		else{\n    $0\n}	其他情况
 @stmt	else if	snippet		else if [$0]{\n    \n}	另一个条件
@@ -397,6 +409,7 @@ Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子数
 @lib	jook	lib			
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
+@lib	SteamFunk	lib			
 python	exec	func	("코드")	exec("$0");	python · 运行 Python 代码 (变量用 py.get 读)
 python	eval	func	("식")	eval("$0")	python · Python 表达式的值
 python	set	func	("이름", 값)	set("$0", 0);	python · 设置 Python 变量

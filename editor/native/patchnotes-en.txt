@@ -1,3 +1,9 @@
+0.9.5
+Added
+· SteamFunk (Use SteamFunk call sf; · under DisPlayer (2D) · obJector (3D) · grid gas): sf.setGas(pos, size, "id", color); = a box smoke moves in (stable fluids · hot smoke rises, swirls and fades) · sf.emit / stopEmit = chimney · sf.puff = one burst (pushes nearby bodies) · sf.setGasFlow (buoyancy · fade · swirl · negative buoyancy = sinking gas) · setWind · setHotColor · setPush · setOpacity · setCell · colliders (2D) and jook bodies (3D) block the smoke and push each other · values sf.density("id", pos) · sf.total("id") · example examples/steamfunk (smoke · steam · heavy gas)
+· PHP backend (the JS way): sdk/bridge/jdh_bridge.php (JSON Lines · zer.connect · zer.spawn) · jdh new server php · PHP in Dev.'s "New server" · PHP syntax colouring
+· Emulator: pause · resume are logged with the game time
+
 0.9.4
 Added
 · Fluwery (Use Fluwery call fl; · under obJector · 3D liquids): fl.setLiquid([x, y, z], [w, h, d], "id", color); = a box filled with particles (PBF · smooth surface model) · fl.pour / stopPour = a tap · fl.setFluidMate("mat", viscosity, tension); · density from the jook material (floating · sinking) · fl.setSpacing · value fl.count("id") · example examples/fluwery (water · honey · mercury)
