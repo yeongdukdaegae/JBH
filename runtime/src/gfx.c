@@ -2397,13 +2397,31 @@ static void pbPush(double *x, double *xp, double ip, BCache *k, const double *n,
     for (int a = 0; a < 3; a++) x[a] += n[a] * dep * ip / w;
     if (ip > 0) {   /* 입자도 다가오던 것보다 빠르게 떨어져 나가지 않음 (밀어낸 깊이 / h 가 속도가 되면 맞은 점토가 날아감 · 운동량이 생김) */
         double vpn = 0, vbn = 0; for (int a = 0; a < 3; a++) { vpn += (x[a] - xp[a]) / h * n[a]; vbn += bv[a] * n[a]; }
-        double cap = vbn + fmax(fmax(0, -vin), fmin(dep / h, 0.5));   /* 얕은 겹침은 예전처럼 조금 밀어냄 (놓여 있는 몸이 흔들려 넘어지지 않게) */ if (vpn > cap) for (int a = 0; a < 3; a++) xp[a] += n[a] * (vpn - cap) * h;   /* 다가오던 빠르기까지만 (그보다 빠르게 튀면 에너지가 생김 · 반발계수는 sbRestit) */
+        const double FL = 0.5;
+        double cap = vbn + fmax(fmax(0, -vin), fmin(dep / h, FL));   /* 얕은 겹침은 예전처럼 조금 밀어냄 (놓여 있는 몸이 흔들려 넘어지지 않게) */ if (vpn > cap) for (int a = 0; a < 3; a++) xp[a] += n[a] * (vpn - cap) * h;   /* 다가오던 빠르기까지만 (그보다 빠르게 튀면 에너지가 생김 · 반발계수는 sbRestit) */
     }
     if (ip <= 0 || mu <= 0) return;
+    {   /* 점성 (말랑한 몸의 닿은 입자): 몸에 대해 미끄러지는 빠르기가 10 × 마찰 (1/초) 로 줆 · 반작용은 몸에 — 점토가 맞고 끝없이 구르거나 미끄러지지 않음 */
+        double vr[3], vn = 0; for (int a = 0; a < 3; a++) { vr[a] = (x[a] - xp[a]) / h - bv[a]; vn += vr[a] * n[a]; }
+        double kk = 1 - exp(-10 * mu * h);
+        for (int a = 0; a < 3; a++) { double J = (vr[a] - vn * n[a]) * kk / w; xp[a] += J * ip * h; if (ib > 0) bv[a] += J * ib; }
+    }
     double dx[3]; for (int a = 0; a < 3; a++) dx[a] = x[a] - xp[a] - bv[a] * h;
     double dn = dot3g(dx, n), t[3]; for (int a = 0; a < 3; a++) t[a] = dx[a] - dn * n[a];
     double tl = sqrt(dot3g(t, t)), lim = mu * dep, kf = tl <= lim ? 1 : lim / tl;
     for (int a = 0; a < 3; a++) { x[a] -= t[a] * kf * ip / w; if (ib > 0) bv[a] += t[a] / h * kf * ib / w; }   /* 마찰의 반작용도 몸에 (없으면 입자만 몸 쪽으로 끌려 운동량이 생김) */
+}
+/* 입자끼리 (속도 제한): 겹친 만큼 밀어내되, 떨어지는 상대 빠르기는 다가오던 빠르기 (+ 얕은 겹침의 작은 밀어냄) 까지만 — 깊이 / h 가 속도가 되면 에너지가 생김 (유리 조각이 점토를 뒤로 날리고 바닥을 뚫고 감) */
+static int ppHitX(double *a, double *ap, double ia, double *b, double *bp, double ib, double rr, double h) {
+    double d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, L2 = dot3g(d, d), w = ia + ib;
+    if (L2 >= rr * rr || L2 < 1e-18 || w <= 0) return 0;
+    double L = sqrt(L2), n[3] = {d[0] / L, d[1] / L, d[2] / L}, dep = rr - L, vin = 0;   /* n = a → b */
+    for (int q = 0; q < 3; q++) vin += ((b[q] - bp[q]) - (a[q] - ap[q])) / h * n[q];
+    for (int q = 0; q < 3; q++) { a[q] -= n[q] * dep * ia / w; b[q] += n[q] * dep * ib / w; }
+    double vout = 0; for (int q = 0; q < 3; q++) vout += ((b[q] - bp[q]) - (a[q] - ap[q])) / h * n[q];
+    double cap = fmax(fmax(0, -vin), fmin(dep / h, 0.5));
+    if (vout > cap) { double ex = (vout - cap) * h; for (int q = 0; q < 3; q++) { ap[q] -= n[q] * ex * ia / w; bp[q] += n[q] * ex * ib / w; } }
+    return 1;
 }
 static int ppHit(double *a, double ia, double *b, double ib, double rr) {
     double d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, L2 = dot3g(d, d), w = ia + ib;
@@ -2447,6 +2465,29 @@ static int sbEmb(SB *e, const double *p, double rin, double ip, double *mv, doub
     }
     return 1;
 }
+static void sbCapV(double *y, double *yp, const double *mv, const double *v0, const double *vb, double h) {   /* 밀린 입자: mv 방향 빠르기를 (몸에 대해) 다가오던 만큼까지만 */
+    double L = sqrt(dot3g(mv, mv)); if (L < 1e-12) return; double m[3] = {mv[0] / L, mv[1] / L, mv[2] / L}, vin = 0, vo = 0;
+    for (int a = 0; a < 3; a++) { vin += (v0[a] - vb[a]) * m[a]; vo += ((y[a] - yp[a]) / h - vb[a]) * m[a]; }
+    double cap = fmax(fmax(0, -vin), fmin(L / h, 0.5)); if (vo > cap) for (int a = 0; a < 3; a++) yp[a] += m[a] * (vo - cap) * h;
+}
+/* 점성 (박힌 단단한 몸): 몸 틀 상자 안에 가운데가 들어간 몸의 속도를 둘레 마디 속도 쪽으로 끌어 맞춤 — 반대 충격은 그 마디들에 (운동량 보존)
+ *   빠르기 차이가 c (1/초) 의 빠르기로 줄어듦 · c = 50 × 마찰 (점토 0.8 → 40/초 = 24 m/s 공이 ≈ 0.6 만큼 파고듦) · 박힌 공이 점토 안에서 가라앉으며 점토를 밀어 올리던 것 막음 */
+static void sbVisc(SB *e, const double *p, double ib, double *bv, double h) {
+    if (ib <= 0 || e->im <= 0 || e->mu <= 0 || e->split || e->nl < 1) return;
+    double d[3] = {p[0] - e->c[0], p[1] - e->c[1], p[2] - e->c[2]}, l[3]; mvRT(e->R, d, l);
+    for (int a = 0; a < 3; a++) if (fabs(l[a]) > e->hn[a]) return;
+    int N0 = e->nla[0] + 1, N1 = e->nla[1] + 1, i0[3]; double tt[3];
+    for (int a = 0; a < 3; a++) { int n = e->nla[a]; double hn = e->hn[a] > 1e-9 ? e->hn[a] : 1e-9, f = (l[a] + hn) / (2 * hn) * n; i0[a] = (int)floor(f); if (i0[a] > n - 1) i0[a] = n - 1; if (i0[a] < 0) i0[a] = 0; tt[a] = f - i0[a]; }
+    double w[8], s2 = 0, vl[3] = {0, 0, 0}; int id[8];
+    for (int k = 0; k < 8; k++) { int dx = k & 1, dy = (k >> 1) & 1, dz = k >> 2; w[k] = (dx ? tt[0] : 1 - tt[0]) * (dy ? tt[1] : 1 - tt[1]) * (dz ? tt[2] : 1 - tt[2]); id[k] = (i0[0] + dx) + (i0[1] + dy) * N0 + (i0[2] + dz) * N0 * N1; s2 += w[k] * w[k];
+        for (int a = 0; a < 3; a++) vl[a] += w[k] * (e->x[id[k] * 3 + a] - e->xp[id[k] * 3 + a]) / h; }
+    double W = ib + e->im * s2, kk = 1 - exp(-50 * e->mu * h); if (W <= 0) return;
+    for (int a = 0; a < 3; a++) {
+        double J = (vl[a] - bv[a]) * kk / W;   /* 충격 (질량 × 속도) */
+        bv[a] += J * ib;
+        for (int k = 0; k < 8; k++) if (w[k] > 0) e->xp[id[k] * 3 + a] += J * e->im * w[k] * h;   /* 마디 속도 -= J·im·w */
+    }
+}
 /* 반발계수 (단단한 몸과 부딪힐 때): 떨어지는 상대 빠르기 ≤ e × 다가온 빠르기 — 그보다 빠르면 남는 만큼 두 몸에서 덜어냄 (질량 비 · 덜어낸 에너지는 변형 · 열로 사라짐)
    말랑한 몸은 입자 탄성으로 저절로 튀므로 e 를 넘으면 에너지가 생긴 것처럼 보임 (점토가 돌에 맞고 크게 튕김) */
 static void sbRestit(SB *b, Obj *o, double h) {
@@ -2455,6 +2496,15 @@ static void sbRestit(SB *b, Obj *o, double h) {
         if (L > 1e-9 && r && r->m3) {
             double N[3] = {b->rn[0] / L, b->rn[1] / L, b->rn[2] / L}, vm[3] = {0, 0, 0}; for (int p = 0; p < b->np; p++) for (int a = 0; a < 3; a++) vm[a] += b->v[p * 3 + a] / b->np;
             double vr = 0; for (int a = 0; a < 3; a++) vr += (vm[a] - r->m3->bvel[a]) * N[a];
+            if (N[1] > 0 && b->im > 0 && b->mu > 0) {   /* 몸 전체 마찰 (쿨롱): 얹힌 무게 전체로 — 입자 하나하나는 제 무게만 알아 점토가 맞고 한참 미끄러졌음 */
+                double mu = sqrt(b->mu * (r->m3->bfricSet ? r->m3->bfric : 0.5)), t[3], tl = 0;
+                for (int a = 0; a < 3; a++) { t[a] = vm[a] - r->m3->bvel[a] - vr * N[a]; tl += t[a] * t[a]; } tl = sqrt(tl);
+                if (tl > 1e-9) {
+                    double dv = fmin(tl, mu * BOX_G * boxGrav * N[1] * h), ir = sbOf(r) ? 0 : bodyInvM(r), Ms = b->np / b->im;
+                    for (int p = 0; p < b->np; p++) for (int a = 0; a < 3; a++) b->v[p * 3 + a] -= t[a] / tl * dv;
+                    for (int a = 0; a < 3; a++) { b->vc[a] -= t[a] / tl * dv; r->m3->bvel[a] += t[a] / tl * dv * Ms * ir; }
+                }
+            }
             if (b->rId != b->rIdNow || b->rt > 0.1) b->vin = 0;
             if (vr < 0 && -vr > b->vin) { b->vin = -vr; memcpy(b->rN, N, sizeof N); }
             if (b->vin <= 0) memcpy(b->rN, N, sizeof N);
@@ -2552,6 +2602,7 @@ static void wakSub(Obj **B, int nb, double h) {
         int nm = 0; for (int k = 0; k < nMBS; k++) { Memb *M = MBS[k]; if (bc[0] + br < M->x0 - M->dx || bc[0] - br > M->x0 + M->w + M->dx || bc[2] + br < M->z0 - M->dz || bc[2] - br > M->z0 + M->d + M->dz || bc[1] - br > M->y0 + 0.5 * fmax(M->w, M->d)) continue; nm++; }
         for (int q = 0; q < nn; q++) {   /* 틈이 넓은 상자: 단단한 몸을 몸 틀의 상자 겉과 */
             BCache *k = &BCC[near[q]]; if (!k->ball) continue; double rin = k->rad, mv[3];   /* 공만 (큰 바닥 상자를 공으로 치면 말랑한 몸이 퍼지지 못함) */
+            sbVisc(b, k->c, k->im, k->o->m3->bvel, h);   /* 박혔으면 점성으로 함께 움직임 */
             if (!sbEmbOk(b, rin)) continue;
             double ib = k->im, fr = 0; if (!sbEmb(b, k->c, rin, ib, mv, &fr, k->o->m3->bvel, h)) continue;
             if (ib > 0) {   /* 자리만 옮기고 속도는 다가오던 만큼만 없앰 (mv / h 를 속도로 주면 박힌 공이 아주 빠르게 튕겨 나감) */
@@ -2564,7 +2615,7 @@ static void wakSub(Obj **B, int nb, double h) {
         for (int j = 0; j < nb; j++) {   /* 틈이 넓은 상자: 다른 말랑한 몸의 겉 입자를 몸 틀의 상자 겉과 */
             SB *e = sbOf(B[j]); if (!e || j == i || !sbEmbOk(b, e->split ? e->pr : e->rad)) continue;   /* 틈이 들어오는 몸 전체보다 넓을 때만 (입자 하나는 이웃에 묶여 있어 틈으로 못 빠짐) */
             { double dd[3] = {bc[0] - e->c[0], bc[1] - e->c[1], bc[2] - e->c[2]}, R2 = br + (e->split ? 1e30 : e->rad * 1.6 + e->pr); if (dot3g(dd, dd) > R2 * R2) continue; }
-            for (int q = 0; q < e->np; q++) { if (!e->surf[q]) continue; double mv[3], *y = &e->x[q * 3]; if (sbEmb(b, y, e->pr, e->im, mv, NULL, NULL, h)) { for (int a = 0; a < 3; a++) y[a] += mv[a]; b->hit = e->hit = 1; b->hitId = B[j]->id; e->hitId = oi->id; } }
+            for (int q = 0; q < e->np; q++) { if (!e->surf[q]) continue; double mv[3], *y = &e->x[q * 3], *yp = &e->xp[q * 3], yv[3]; for (int a = 0; a < 3; a++) yv[a] = (y[a] - yp[a]) / h; if (sbEmb(b, y, e->pr, e->im, mv, NULL, yv, h)) { for (int a = 0; a < 3; a++) y[a] += mv[a]; sbCapV(y, yp, mv, yv, bvc, h); b->hit = e->hit = 1; b->hitId = B[j]->id; e->hitId = oi->id; } }
         }
         for (int p = 0; p < b->np; p++) {
             double *x = &b->x[p * 3], *xp = &b->xp[p * 3];
@@ -2585,7 +2636,7 @@ static void wakSub(Obj **B, int nb, double h) {
                 SB *e = sbOf(B[j]); if (!e) continue; double rr = b->pr + e->pr, rad = e->split ? 1e30 : e->rad * 1.6 + rr;
                 { double dd[3] = {bc[0] - e->c[0], bc[1] - e->c[1], bc[2] - e->c[2]}, R2 = br + rad; if (dot3g(dd, dd) > R2 * R2) continue; }
                 double dc[3] = {x[0] - e->c[0], x[1] - e->c[1], x[2] - e->c[2]}; if (dot3g(dc, dc) > rad * rad) continue;
-                for (int q = 0; q < e->np; q++) if (e->surf[q] && ppHit(x, b->im, &e->x[q * 3], e->im, rr)) { b->hit = e->hit = 1; b->hitId = B[j]->id; e->hitId = oi->id; }
+                for (int q = 0; q < e->np; q++) if (e->surf[q] && ppHitX(x, xp, b->im, &e->x[q * 3], &e->xp[q * 3], e->im, rr, h)) { b->hit = e->hit = 1; b->hitId = B[j]->id; e->hitId = oi->id; }
             }
         }
         if (b->split && b->ncomp > 1) {   /* 같은 몸의 다른 조각끼리 (겉 입자 · 칸 = 입자 지름 해시) */
@@ -2600,7 +2651,7 @@ static void wakSub(Obj **B, int nb, double h) {
                 if (!b->surf[p]) continue; int c[3]; for (int a = 0; a < 3; a++) c[a] = (int)floor(b->x[p * 3 + a] / cs);
                 for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++)
                     for (int q = head[HK(c[0] + dx, c[1] + dy, c[2] + dz) & (T - 1)]; q >= 0; q = nxt[q])
-                        if (q > p && b->comp[q] != b->comp[p]) ppHit(&b->x[p * 3], b->im, &b->x[q * 3], b->im, rr);
+                        if (q > p && b->comp[q] != b->comp[p]) ppHitX(&b->x[p * 3], &b->xp[p * 3], b->im, &b->x[q * 3], &b->xp[q * 3], b->im, rr, h);
             }
             #undef HK
         }
@@ -3216,6 +3267,7 @@ static void boxStep(void) {
         for (int i = 0; i < nb; i++) {   /* 거의 멈춘 채 닿아 있는 몸: 남은 아주 작은 돌림을 없앰 (천천히 미끄러지며 도는 것 막음) */
             M3 *m = B[i]->m3; if (!m->brot || m->bcolN != boxN) continue;
             if (dot3g(m->bw, m->bw) < 0.02 * 0.02 && dot3g(m->bvel, m->bvel) < 0.03 * 0.03 && 0) m->bw[0] = m->bw[1] = m->bw[2] = 0;
+            { double mu = m->bfricSet ? m->bfric : 0.5, k = exp(-4 * mu * h); for (int a = 0; a < 3; a++) m->bw[a] *= k; }   /* 점성 (구름 저항): 닿아 있으면 돌림이 마찰만큼 서서히 줆 (공 · 상자가 끝없이 구르지 않음) */
         }
     }
     if (wk) wakSync(B, nb);

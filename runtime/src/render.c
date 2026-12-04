@@ -993,7 +993,28 @@ struct Obj *rd_pick3d(double ux, double uy, struct Obj **model) {   /* 화면 �
 }
 static Tri3 *T3B; static int nT3B, capT3B;
 static Tri3 *triPush(void) { if (nT3B == capT3B) { capT3B = capT3B ? capT3B * 2 : 1024; T3B = jb_realloc(T3B, sizeof(Tri3) * capT3B); } T3B[nT3B].seq = nT3B; return &T3B[nT3B++]; }
-static int triCmp(const void *a, const void *b) { const Tri3 *A = a, *B = b; if (A->lay != B->lay) return A->lay - B->lay; float x = A->depth, y = B->depth; if (x != y) return x < y ? 1 : -1; return A->seq - B->seq; }
+static __attribute__((unused)) int triCmp(const void *a, const void *b) { const Tri3 *A = a, *B = b; if (A->lay != B->lay) return A->lay - B->lay; float x = A->depth, y = B->depth; if (x != y) return x < y ? 1 : -1; return A->seq - B->seq; }
+static void triSort(void) {
+    static unsigned long long *K, *K2; static int *I, *I2, *P, capK; static Tri3 *T2; static int capT2;
+    int n = nT3B; if (n < 2) return;
+    if (n > capK) { capK = n + 1024; K = jb_realloc(K, 8 * capK); K2 = jb_realloc(K2, 8 * capK); I = jb_realloc(I, sizeof(int) * capK); I2 = jb_realloc(I2, sizeof(int) * capK); P = jb_realloc(P, sizeof(int) * capK); }
+    for (int i = 0; i < n; i++) {   /* 키 = 층 (위 32 비트) · 깊이를 거꾸로 (아래 32 비트) — 같으면 기수 정렬이 안정적이라 넣은 차례 그대로 */
+        unsigned u; float f = T3B[i].depth; memcpy(&u, &f, 4); u = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
+        K[i] = ((unsigned long long)(unsigned)(T3B[i].lay + 0x40000000) << 32) | (unsigned)~u; I[i] = i;
+    }
+    int cnt[256];
+    for (int sh = 0; sh < 64; sh += 8) {
+        unsigned long long a0 = K[0] >> sh & 255; int same = 1; for (int i = 1; i < n && same; i++) if ((K[i] >> sh & 255) != a0) same = 0;
+        if (same) continue;
+        memset(cnt, 0, sizeof cnt); for (int i = 0; i < n; i++) cnt[K[i] >> sh & 255]++;
+        for (int b = 0, t = 0; b < 256; b++) { int c = cnt[b]; cnt[b] = t; t += c; }
+        for (int i = 0; i < n; i++) { int d = cnt[K[i] >> sh & 255]++; K2[d] = K[i]; I2[d] = I[i]; }
+        unsigned long long *tk = K; K = K2; K2 = tk; int *ti = I; I = I2; I2 = ti;
+    }
+    if (n > capT2) { capT2 = n + 1024; T2 = jb_realloc(T2, sizeof(Tri3) * capT2); }
+    for (int i = 0; i < n; i++) T2[i] = T3B[I[i]];
+    memcpy(T3B, T2, sizeof(Tri3) * n); (void)P;
+}
 static float T3_YMAX; static int T3_GROUND;   /* 지금 넣는 삼각형의 ymax · 바닥이면 -1 이 아닌 바닥 번호 */
 static double C3R[3], C3U[3], C3F[3], C3E[3], C3f, C3W, C3H;
 static inline double dot3(const double *a, const double *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -1122,24 +1143,33 @@ static double G3[64]; static int nG3;   /* 이 프레임의 바닥 높이들 */
 typedef struct { Model3 *src; int n; Model3 *m; } SoftMC;
 static SoftMC *SMC; static int nSMC;
 static Model3 *softMesh(Model3 *md, const Soft *sf) {
-    for (int i = 0; i < nSMC; i++) if (SMC[i].src == md && SMC[i].n == sf->n) return SMC[i].m;
+    int key = sf->n * 1000000 + sf->na[0] * 10000 + sf->na[1] * 100 + sf->na[2];
+    for (int i = 0; i < nSMC; i++) if (SMC[i].src == md && SMC[i].n == key) return SMC[i].m;
     int tot = 0; for (int pi = 0; pi < md->np; pi++) tot += md->p[pi].ntri;
-    double L = 0;   /* 가장 긴 변 (모델 상자에 맞춘 단위) */
-    for (int pi = 0; pi < md->np; pi++) for (int ti = 0; ti < md->p[pi].ntri; ti++) for (int e = 0; e < 3; e++) {
-        const double *A = md->v[md->p[pi].t[ti][e]], *B = md->v[md->p[pi].t[ti][(e + 1) % 3]]; double d = 0;
-        for (int a = 0; a < 3; a++) { double x = (A[a] - B[a]) / sf->ext[a]; d += x * x; } L = fmax(L, sqrt(d));
+    /* 삼각형마다 나눔 수 = 그 삼각형이 걸친 격자 칸 수 (축마다 따로: 얇은 판의 두께 쪽은 적게) — 예전엔 모든 삼각형을 가장 촘촘한 축의 2 배로 나눠 판자 하나가 삼각형 2만 개였음 */
+    int *KT = jb_alloc(sizeof(int) * (tot ? tot : 1)), q0 = 0; long sum = 0; double fac = 1;
+    for (int pass = 0; pass < 8; pass++) {
+        q0 = 0; sum = 0;
+        for (int pi = 0; pi < md->np; pi++) for (int ti = 0; ti < md->p[pi].ntri; ti++) {
+            double c = 1;
+            for (int e = 0; e < 3; e++) { const double *A = md->v[md->p[pi].t[ti][e]], *B = md->v[md->p[pi].t[ti][(e + 1) % 3]]; double d = 0; for (int a = 0; a < 3; a++) { double na = a < sf->dim ? (sf->na[a] > 0 ? sf->na[a] : sf->n) : 1, x = fabs(A[a] - B[a]) / sf->ext[a] * na; d = fmax(d, x); } c = fmax(c, d); }
+            int k = (int)ceil(c * fac - 1e-9); if (k < 1) k = 1; if (k > 64) k = 64; KT[q0++] = k; sum += (long)k * k;
+        }
+        if (sum <= 40000) break; fac *= sqrt(40000.0 / sum) * 0.95;
     }
-    int k = (int)ceil(L * 2 * sf->n); if (k > 2 * sf->n) k = 2 * sf->n; while (k > 1 && (double)tot * k * k > 60000) k--;
     Model3 *m = md;
-    if (k > 1 && tot) {
+    if (sum > tot && tot) {
         m = jb_calloc(sizeof(Model3)); m->name = md->name; m->np = md->np; m->p = jb_calloc(sizeof(Part3) * (md->np ? md->np : 1));
-        int per = (k + 1) * (k + 2) / 2; m->v = jb_alloc(sizeof(double) * 3 * (size_t)tot * per);
-        float (*uvv)[2] = jb_alloc(sizeof(float) * 2 * per);
+        long nvTot = 0; for (int i = 0; i < tot; i++) nvTot += (long)(KT[i] + 1) * (KT[i] + 2) / 2;
+        m->v = jb_alloc(sizeof(double) * 3 * (size_t)nvTot);
+        float (*uvv)[2] = jb_alloc(sizeof(float) * 2 * (65 * 66 / 2));
+        int qi = 0;
         for (int pi = 0; pi < md->np; pi++) {
-            Part3 *s0 = &md->p[pi], *d0 = &m->p[pi]; *d0 = *s0; d0->ntri = s0->ntri * k * k;
-            d0->t = jb_alloc(sizeof(int) * 3 * (d0->ntri ? d0->ntri : 1)); d0->uv = s0->uv ? jb_alloc(sizeof(float) * 6 * (d0->ntri ? d0->ntri : 1)) : NULL;
+            Part3 *s0 = &md->p[pi], *d0 = &m->p[pi]; *d0 = *s0; long nt0 = 0; for (int ti = 0; ti < s0->ntri; ti++) nt0 += (long)KT[qi + ti] * KT[qi + ti];
+            d0->t = jb_alloc(sizeof(int) * 3 * (nt0 ? nt0 : 1)); d0->uv = s0->uv ? jb_alloc(sizeof(float) * 6 * (nt0 ? nt0 : 1)) : NULL;
             int nt = 0;
             for (int ti = 0; ti < s0->ntri; ti++) {
+                int k = KT[qi++];
                 const double *A = md->v[s0->t[ti][0]], *B = md->v[s0->t[ti][1]], *C = md->v[s0->t[ti][2]]; int base = m->nv;
                 for (int i = 0; i <= k; i++) for (int j = 0; j <= k - i; j++) {
                     double a = (double)i / k, b = (double)j / k; double *V = m->v[m->nv++];
@@ -1160,7 +1190,8 @@ static Model3 *softMesh(Model3 *md, const Soft *sf) {
         }
         free(uvv);
     }
-    SMC = jb_realloc(SMC, sizeof(SoftMC) * (nSMC + 1)); SMC[nSMC].src = md; SMC[nSMC].n = sf->n; SMC[nSMC].m = m; nSMC++;
+    free(KT);
+    SMC = jb_realloc(SMC, sizeof(SoftMC) * (nSMC + 1)); SMC[nSMC].src = md; SMC[nSMC].n = key; SMC[nSMC].m = m; nSMC++;
     return m;
 }
 void rd_gc_caches(void) {   /* jaw.collectGarbage — 말랑한 몸 그리기 사본 (필요하면 다음 그림에서 다시 만듦) · 남는 힙을 OS 에 */
@@ -1279,6 +1310,13 @@ static void render3dIn(DrawList *dl) {
         Model3 *md = o->m3->model; M3 *m = o->m3; const Soft *sf = o->soft && o->soft->dim == 3 && !o->soft->idle && o->soft->model == md ? o->soft : NULL;
         if (sf) md = softMesh(md, sf);
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z};
+        if (!sf && md->np == 1 && md->name && !strcmp(md->name, "sphere") && md->nv > 7 * 13) {   /* 작게 보이는 공은 낮은 해상도 공으로 (LOD) — 작은 공 20개가 매 프레임 삼각형 2만 개였음 */
+            static Model3 *LODS[3]; static const int SEG[3] = {6, 8, 11};
+            double d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}, z = dot3(d, C3F), R = 0.5 * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])));
+            double px = z > NEAR3 ? R * C3f / z : 1e9;   /* 화면 반지름 (화소) */
+            int L = px < 8 ? 0 : px < 20 ? 1 : px < 45 ? 2 : -1;
+            if (L >= 0) { if (!LODS[L]) LODS[L] = m3_sphere(SEG[L]); if (LODS[L]->nv < md->nv) md = LODS[L]; }
+        }
         if (OJE_RMODE || OJE_EXR > 0) {   /* 그리기 범위 · setExRender 2배 거리: 모델 전체가 밖이면 건너뜀 (둘레 구) */
             if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
             double R = md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))), d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]};
@@ -1406,7 +1444,7 @@ static void render3dIn(DrawList *dl) {
         }
     } else { for (int i = 0; i < nT3B; i++) T3B[i].lay = 0; for (int i = 0; i < nH3; i++) H3[i].lay = 0; }
     if (getenv("JDH_3D_STATS")) fprintf(stderr, "3D %d\n", nT3B);
-    qsort(T3B, nT3B, sizeof(Tri3), triCmp);
+    triSort();   /* 층 → 깊이 (먼 것 먼저) → 넣은 차례 · 기수 정렬 (88 바이트 구조체 qsort 가 그리기의 절반이었음) */
     static SDL_Vertex *VB; static int *IB; static int capVB;
     if (capVB < nT3B * 3) { capVB = nT3B * 3 + 256; VB = jb_realloc(VB, sizeof(SDL_Vertex) * capVB); IB = jb_realloc(IB, sizeof(int) * capVB); for (int i = 0; i < capVB; i++) IB[i] = i; }
     for (int i = 0; i < nT3B; ) {   /* 같은 텍스쳐가 이어지는 동안 한 번에 */
