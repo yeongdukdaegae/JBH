@@ -26,6 +26,8 @@
 //     · 마디마다 입자 — 원래 모양을 찾아가며 (강성 = 2단계와 같은 진동수) 입자 하나하나가 바닥 · 다른 몸 · 고무막 · 다른 소프트바디에 부딪힘 → 충돌 모양도 실제로 찌그러짐
 //     · 자리 · 돌림 · 속도 (obj.id.Xpos · Xvel · jook.obj.id.angle.X …) 는 입자를 따라감 · setModelPos · setVelocity · push 도 됨 · isCollided · collidedObj 도 됨
 //     · 분할이 클수록 입자가 많아 느려짐 (분할 3 = 64 개 · 4 = 125 개 추천)
+//   wak.setSquashable("id", bit);          1 = 세게 눌려 움푹 들어가면 그대로 남음 (옛날 피구공처럼) · 0 = 다시 펴짐 (처음 0)
+//   값 wak.obj.id.softBody · wak.obj.id.squashable (bit · 읽기 · 쓰기 — wak.obj.id.squashable = true; 는 setSquashable 과 같음 · 귀속된 파일은 wak.obj.squashable)
 //   wak.setMembrane([x, y, z], [w, d], "id", 강성, 색);   네 변이 고정된 고무막 (누운 판 · 가운데 [x, y, z] · 크기 w × d · 강성 0 ~ 1 = 아주 늘어남 ~ 팽팽함)
 //     · 단단한 공 · 상자 · 소프트바디가 떨어지면 눌려 내려갔다가 튕겨 냄 · 같은 id 로 다시 부르면 평평하게 되돌림 · oje.removeObj 로 지움 · 면 id_1 = 윗면 · id_2 = 아랫면
 //   wak.poke("id", [x, y, z], 힘);          소프트바디 · 고무막도 누름 (고무막은 그 자리 둘레를 아래로)

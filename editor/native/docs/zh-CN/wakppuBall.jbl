@@ -26,6 +26,8 @@
 //     · 每个格点一个粒子 — 一边回到原形 (刚度 = 与第 2 阶段相同的频率), 每个粒子都与地面 · 其他物体 · 橡胶膜 · 其他软体碰撞 → 碰撞形状也真正变形
 //     · 位置 · 旋转 · 速度 (obj.id.Xpos · Xvel · jook.obj.id.angle.X …) 跟随粒子 · 可用 setModelPos · setVelocity · push · isCollided · collidedObj
 //     · 分割越大粒子越多越慢 (推荐 3 = 64 个 · 4 = 125 个)
+//   wak.setSquashable("id", bit);          1 = 被用力压出凹坑后保持原样 (像旧躲避球) · 0 = 会弹回 (默认 0)
+//   值 wak.obj.id.softBody · wak.obj.id.squashable (bit · 可读写 — wak.obj.id.squashable = true; 等同 setSquashable · 绑定文件中写 wak.obj.squashable)
 //   wak.setMembrane([x, y, z], [w, d], "id", 刚度, 颜色);   四边固定的橡胶膜 (平放 · 中心 [x, y, z] · 大小 w × d · 刚度 0 ~ 1 = 很有弹性 ~ 绷紧)
 //     · 刚体球 · 箱子 · 软体落上去会陷下再弹回 · 用同一 id 再调用则恢复平整 · 用 oje.removeObj 删除 · 面 id_1 = 上面 · id_2 = 下面
 //   wak.poke("id", [x, y, z], 力);          也可按压软体 · 橡胶膜 (橡胶膜在该点周围向下)

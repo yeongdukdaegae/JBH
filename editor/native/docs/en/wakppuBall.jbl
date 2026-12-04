@@ -26,6 +26,8 @@
 //     · one particle per lattice node — they keep returning to the original shape (stiffness = same frequency as stage 2) and each particle collides with the ground · other bodies · membranes · other soft bodies → the collision shape really deforms
 //     · position · rotation · velocity (obj.id.Xpos · Xvel · jook.obj.id.angle.X …) follow the particles · setModelPos · setVelocity · push work · so do isCollided · collidedObj
 //     · more divisions = more particles = slower (3 = 64 · 4 = 125 recommended)
+//   wak.setSquashable("id", bit);          1 = a deep dent stays (like an old dodgeball) · 0 = it pops back out (default 0)
+//   values wak.obj.id.softBody · wak.obj.id.squashable (bit · read and write — wak.obj.id.squashable = true; equals setSquashable · in an attached file wak.obj.squashable)
 //   wak.setMembrane([x, y, z], [w, d], "id", stiffness, color);   rubber membrane pinned on all four edges (lying sheet · centre [x, y, z] · size w × d · stiffness 0 ~ 1 = very stretchy ~ taut)
 //     · rigid balls · boxes · soft bodies dropped on it sink in and get bounced back · calling it again with the same id flattens it · remove with oje.removeObj · face id_1 = top · id_2 = bottom
 //   wak.poke("id", [x, y, z], force);       also pokes soft bodies · membranes (a membrane is pushed down around that point)

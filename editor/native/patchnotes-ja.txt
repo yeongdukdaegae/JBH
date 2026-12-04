@@ -2,6 +2,7 @@
 追加
 · wakppuBall (Use wakppuBall call wak; · DisPlayer · obJector の下) — やわらかさ: このライブラリがあるファイルでは setMaterial が 5 番目の枠 [分割, ブレンド, 剛性, 減衰] を受け取る → setObjMaterialAs で付けるとオブジェクトがラティスのパーツに分かれ、ぶつかるとつぶれて広がり、揺れながら戻る (2D colliders · 3D jook · 描画だけ · 衝突の形はそのまま) · wak.poke("id", [x, y], 力); で押す
 · wakppuBall 3 段階 (3D) — wak.setSoftBody("id", true); = 柔らかい jook の体が本物のソフトボディに (粒子 + 形状マッチング · 当たり判定も潰れる · ゼリーのように跳ねて積もる) · wak.setMembrane([x, y, z], [w, d], "id", 剛性, 色); = 四辺を固定したゴム膜 (球を落とすと揺れて跳ね返す) · 例 examples/rubberDrop (ゴム膜に球を落とす · 床 6 種類)
+· 強くつぶれたソフトボディがへこんだまま残るのを修正 (隣どうしの結びが元の向きも保つ · 床でずっと跳ね続けるのも減衰) · wak.setSquashable("id", bit); = わざと残す (ドッジボール) · 値 wak.obj.id.softBody · wak.obj.id.squashable (読み書き)
 · oje.setExRender(距離); — その距離より遠い 3D はだんだん霧 (背景色) に溶け、テクスチャはぼやける · 2倍の距離より遠いものは描かない (0 = オフ)
 · oje.setAntiAliasing(true); — 3D の角のギザギザをなめらかに (EXE = 2倍の大きさで描いて縮小 · HTML · APK はブラウザが常に行う)
 · 2D オブジェクト: 画面中心から画面2倍の範囲の外に1秒以上いると描画の準備 (文字画像など) を捨てて待つ (メモリ節約 · 位置 · 動き · 衝突はそのまま) · 画面外でも2倍の範囲内なら前もって準備 · dis.setObjRenderable("id"); = 常に準備 · dis.setObjRenderableOut("id"); = 取り消し

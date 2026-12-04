@@ -348,6 +348,7 @@ jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 旋轉物理是否開啟 (b
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · 按壓該點 (柔軟物件)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 變成真正的軟體 (3D · 碰撞形狀也變形) · 0 = 恢復剛體
+wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · 壓出凹坑後保持 (躲避球) · 0 = 彈回
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四邊固定的橡膠膜 (3D · 把落下的球彈回)
 @stmt	if	snippet		if [$0]{\n    \n}	條件陳述式
 @stmt	else	snippet		else{\n    $0\n}	其他情況

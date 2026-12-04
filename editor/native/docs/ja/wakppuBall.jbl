@@ -26,6 +26,8 @@
 //     · 格子の節ごとに粒子 — 元の形に戻ろうとしながら (剛性 = 2 段階と同じ振動数) 粒子一つ一つが床 · 他の体 · ゴム膜 · 他のソフトボディにぶつかる → 当たり判定の形も実際に潰れる
 //     · 位置 · 回転 · 速度 (obj.id.Xpos · Xvel · jook.obj.id.angle.X …) は粒子に従う · setModelPos · setVelocity · push も使える · isCollided · collidedObj も
 //     · 分割が大きいほど粒子が多く遅くなる (3 = 64 個 · 4 = 125 個 推奨)
+//   wak.setSquashable("id", bit);          1 = 強く押されてへこむとそのまま残る (昔のドッジボールのように) · 0 = 元に戻る (最初は 0)
+//   値 wak.obj.id.softBody · wak.obj.id.squashable (bit · 読み書き — wak.obj.id.squashable = true; は setSquashable と同じ · 付属ファイルでは wak.obj.squashable)
 //   wak.setMembrane([x, y, z], [w, d], "id", 剛性, 色);   四辺を固定したゴム膜 (寝かせた板 · 中心 [x, y, z] · 大きさ w × d · 剛性 0 ~ 1 = よく伸びる ~ ぴんと張る)
 //     · 硬い球 · 箱 · ソフトボディを落とすと沈んでから跳ね返す · 同じ id でもう一度呼ぶと平らに戻る · oje.removeObj で消す · 面 id_1 = 上面 · id_2 = 下面
 //   wak.poke("id", [x, y, z], 力);          ソフトボディ · ゴム膜も押せる (ゴム膜はその周りを下へ)

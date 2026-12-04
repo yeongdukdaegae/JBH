@@ -253,6 +253,7 @@ static Node *primary(void) {
                     else if (id && !strcmp(id, "angle") && (strieq(prop, "x") || strieq(prop, "y") || strieq(prop, "z"))) { ax = strieq(prop, "x") ? 0 : strieq(prop, "y") ? 1 : 2; aid = NULL; }
                     if (ax >= 0) { Node *x = N(N_OBJPROP, t->line); x->id = aid; x->prop = ax == 0 ? "angle.X" : ax == 1 ? "angle.Y" : "angle.Z"; x->key = K_ROTX + ax; x->colLib = t->v; return x; }
                 }
+                if (strieq(prop, "squashable") || strieq(prop, "softbody")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = strieq(prop, "squashable") ? "squashable" : "softBody"; x->key = strieq(prop, "squashable") ? K_WSQ : K_WSB; x->colLib = t->v; return x; }   /* wak.obj.id.squashable · softBody (bit · 읽고 쓰기) */
                 if (strieq(prop, "iscollided") || strieq(prop, "collidedobj")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = prop; x->key = strieq(prop, "iscollided") ? K_ISCOL : K_COLID; x->colLib = t->v; return x; }
                 if (strieq(prop, "animeframe")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = prop; x->key = K_ANIFR; x->colLib = t->v; return x; }
                 if (strieq(prop, "isbuttonpushed") || strieq(prop, "isbuttonrelease") || strieq(prop, "isbuttonreleased")) {
@@ -443,7 +444,7 @@ static Node *stmt(void) {
         }
         if (nx->t == T_OP && (!strcmp(nx->v, "(") || !strcmp(nx->v, "."))) {
             Node *c = primary();
-            if (c->k == N_OBJPROP && c->key >= K_ROTX && isOp("=")) { S->p++; Node *e = expr(); semi(); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X = 각도; */
+            if (c->k == N_OBJPROP && c->key >= K_ROTX && isOp("=")) { S->p++; Node *e = expr(); semi(); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X = 각도; · wak.obj.id.squashable = bit; */
             if (c->k != N_CALL) EL(t->line, "값만 단독으로 쓸 수 없습니다 — 명령어 호출이어야 합니다 (예: jaw.log(\"hi\");)");
             if (!strcmp(c->name, "setParent") && isOp("(")) {
                 S->p++; Node *ch = expr(); opx(")");
