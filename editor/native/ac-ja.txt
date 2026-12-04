@@ -356,6 +356,9 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · その点を押す (やわらかいオブジェクト)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 本物のソフトボディに (3D · 当たり判定も潰れる) · 0 = 硬い体に戻す
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · へこむとそのまま残る (ドッジボール) · 0 = 元に戻る
+wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 張力の限界を超えると切れる [限界, 細かさ, 連結数]
+wakppuBall	setVunerable	func	([x, y, z], int, "id")	setVunerable([$0], 1, "");	wakppuBall · 格子点に値 (意味は Force とともに)
+wakppuBall	getVunerable	func	([x, y, z], "id") → int	getVunerable([$0], "")	wakppuBall · 格子点の値 (int)
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四辺を固定したゴム膜 (3D · 落ちた球を跳ね返す)
 @stmt	if	snippet		if [$0]{\n    \n}	条件文
 @stmt	else	snippet		else{\n    $0\n}	それ以外の場合

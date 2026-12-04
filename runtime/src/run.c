@@ -563,6 +563,7 @@ Value ev(Node *e, Env *env) {
         if (e->canKey) { char *k = evs(e->args.v[0], env); int r = key_on(k); free(k); return v_num(r); }
         if (e->storeQ) return store_query(e, env);
         if (e->peerQ) return peer_query(e, env);
+        if (e->wakQ) return wak_query(e, env);
         if (e->fileEx) {
             char *raw = evs(e->args.v[0], env); char *path = path_resolve(raw, e->file); free(raw);
             extern int rt_file_exists(const char *path);

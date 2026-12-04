@@ -33,6 +33,15 @@
 //   wak.poke("id", [x, y, z], force);       also pokes soft bodies · membranes (a membrane is pushed down around that point)
 //   · with stage 3, jook steps every 1/480 s (only while a membrane or soft body exists) · 2D (colliders) is still stage 2 (drawing only)
 //
+// ── Tension · rupture (wak.setAdvMate · 3D membranes · soft bodies) ──
+//   wak.setAdvMate("material", rupture, [tension limit, density, connections]);   on a material (made first with jook.setMaterial) → applied when jook.setObjMaterialAs("membrane or body", "material") puts it on
+//     · rupture (bit) = 1: a link breaks the moment it stretches past the tension limit (times its rest length · above 1 · e.g. 1.1) → a membrane tears there (holes · flaps) · 0 = never breaks
+//     · density = lattice points per unit length (0 = default · membranes 2 ~ 64 cells · soft bodies use it instead of the split, 2 ~ 8) — denser tears look smoother but run slower
+//     · connections = links from one point to its neighbours (0 = default) — membranes 4 (across · along) · 6 (+ one diagonal) · 8 (+ both diagonals · default) · soft bodies 6 (axes) · 18 (+ face diagonals · default) · 26 (+ body diagonals)
+//     · call setAdvMate before putting the material on (calling setObjMaterialAs again applies changes · a membrane becomes flat again)
+//   wak.setVunerable([x, y, z], int, "id");   gives that lattice point a value (coordinates = the bottom-left point at creation is [0, 0, 0] · membranes use [x, 0, z]) · its meaning comes with Force (stored · readable for now)
+//   value wak.getVunerable([x, y, z], "id")    (int · 0 for points never set)
+//
 // ── Example ────────────────────────────
 //   run{
 //       dis.setDisplay();

@@ -76,6 +76,7 @@ int peer_stmt(Node *c, Env *env, int *st);
 void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
+Value wak_query(Node *e, Env *env);   /* wak.getVunerable([x, y, z], "id") */
 Value peer_query(Node *e, Env *env);
 void peer_close_all(void);
 int lm_stmt(Node *c, Env *env, int *st);   /* Use Locmitt call lm; (locmitt.c) */
@@ -207,7 +208,7 @@ typedef struct Obj {
 } Obj;
 /* wakppuBall (0.9.3c): 오브젝트를 격자 파츠로 나눔 — 마디 (n+1)^dim 개 · 마디마다 원래 자리에서 벗어난 양 u · 속도 v (정규화 단위: 오브젝트 크기 = 1)
  *   lo · ext = 3D 모델 꼭짓점의 상자 (모델 단위) · 2D 는 -0.5 · 1 */
-typedef struct Soft { int n, dim, nn, idle; double blend, k, damp; float *u, *v; Model3 *model; double lo[3], ext[3]; struct SB *sb; int squash; } Soft;   /* sb = 3단계 소프트바디 (wak.setSoftBody · 입자 · 충돌 모양도 바뀜) · squash = 찌그러지면 그대로 남음 (wak.setSquashable · 피구공) */
+typedef struct Soft { int n, dim, nn, idle; double blend, k, damp; float *u, *v; Model3 *model; double lo[3], ext[3]; struct SB *sb; int squash; int conn, rup; double lim; int *vul; } Soft;   /* sb = 3단계 소프트바디 (wak.setSoftBody · 입자 · 충돌 모양도 바뀜) · squash = 찌그러지면 그대로 남음 (wak.setSquashable · 피구공) */
 void soft_at(const Soft *s, const double *q, double *d);   /* q = 상자 안 자리 (0 ~ 1) → d = 벗어난 양 (정규화 단위) */
 /* 그리기 목록 */
 typedef struct { Obj **v; int n; int hasCam; double camX, camY, camZ; } DrawList;

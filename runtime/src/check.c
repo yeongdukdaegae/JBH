@@ -331,7 +331,7 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
 static const Spec WAK_FUNCS2[] = {{"poke",3,{S_,M12,F_}},{NULL}};
-static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{"setSoftBody",2,{S_,B_}},{"setSquashable",2,{S_,B_}},{"setMembrane",5,{M13,M12,S_,F_,C_}},{NULL}};   /* 3단계 (소프트바디 · 고무막) 는 3D 만 */
+static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{"setSoftBody",2,{S_,B_}},{"setSquashable",2,{S_,B_}},{"setMembrane",5,{M13,M12,S_,F_,C_}},{"setAdvMate",3,{S_,B_,L_}},{"setVunerable",3,{M13,I_,S_}},{"setVulnerable",3,{M13,I_,S_}},{NULL}};   /* 3단계 (소프트바디 · 고무막) 는 3D 만 */
 static int usesDisp(Module *m) { return mod_uses_lib(m, DIS_ID) || mod_uses_lib(m, OJE_ID); }   /* DisPlayer 또는 obJector (형제) */
 static void needDis(Node *e, const char *what) { if (!usesDisp(M)) E(e, "%s", what); }
 static const Spec *matSpec(Node *c, const Spec *sp) {
@@ -518,6 +518,15 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (e->args.n != want) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, want, e->args.n);
             for (int i = 0; i < want; i++) { int pt = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], pt, TY_STRING)) E(e->args.v[i], "%s 의 %d번째 값은 문자열 (모음 · 키 이름) 입니다 — 받은 형식: %s", e->name, i + 1, tyTxt(pt, e->args.v[i])); }
             e->storeQ = 1; return e->ty = !strcmp(e->name, "has") ? TY_BIT : TY_INT;
+        }
+        int wakv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), WAK_ID);
+        if (wakv && (!strcmp(e->name, "getVunerable") || !strcmp(e->name, "getVulnerable"))) {   /* wak.getVunerable([x, y, z], "id") → int */
+            if (!mod_uses_lib(M, OJE_ID)) E(e, "getVunerable 은 3D (obJector) 에서만 씁니다");
+            if (e->args.n != 2) E(e, "'%s' 은(는) 값 2개 ([x, y, z], \"id\") 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
+            int p0 = ex(e->args.v[0], sc, ns), p1 = ex(e->args.v[1], sc, ns);
+            if (p0 != TY_ANY && p0 != TY_MAT13 && p0 != TY_MATRIX) E(e->args.v[0], "%s 의 첫째 값은 격자 점 [x, y, z] 입니다 — 받은 형식: %s", e->name, tyTxt(p0, e->args.v[0]));
+            if (!fit(e->args.v[1], p1, TY_STRING)) E(e->args.v[1], "%s 의 둘째 값은 id (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(p1, e->args.v[1]));
+            e->wakQ = 1; return e->ty = TY_INT;
         }
         int zq = !strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs") || !strcmp(e->name, "clients") || !strcmp(e->name, "ping") || !strcmp(e->name, "stats") || !strcmp(e->name, "conns") || !strcmp(e->name, "bans") || !strcmp(e->name, "idOf");
         if (zq && zer) {   /* zer.peerOn("p") · zer.peerMsgs("p") · 서버 데이터 zer.clients · ping("srv"[, 연결번호]) · stats · conns */

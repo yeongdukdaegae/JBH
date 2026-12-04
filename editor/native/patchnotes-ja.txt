@@ -3,6 +3,7 @@
 · wakppuBall (Use wakppuBall call wak; · DisPlayer · obJector の下) — やわらかさ: このライブラリがあるファイルでは setMaterial が 5 番目の枠 [分割, ブレンド, 剛性, 減衰] を受け取る → setObjMaterialAs で付けるとオブジェクトがラティスのパーツに分かれ、ぶつかるとつぶれて広がり、揺れながら戻る (2D colliders · 3D jook · 描画だけ · 衝突の形はそのまま) · wak.poke("id", [x, y], 力); で押す
 · wakppuBall 3 段階 (3D) — wak.setSoftBody("id", true); = 柔らかい jook の体が本物のソフトボディに (粒子 + 形状マッチング · 当たり判定も潰れる · ゼリーのように跳ねて積もる) · wak.setMembrane([x, y, z], [w, d], "id", 剛性, 色); = 四辺を固定したゴム膜 (球を落とすと揺れて跳ね返す) · 例 examples/rubberDrop (ゴム膜に球を落とす · 床 6 種類)
 · 強くつぶれたソフトボディがへこんだまま残るのを修正 (隣どうしの結びが元の向きも保つ · 床でずっと跳ね続けるのも減衰) · wak.setSquashable("id", bit); = わざと残す (ドッジボール) · 値 wak.obj.id.softBody · wak.obj.id.squashable (読み書き)
+· wakppuBall 張力 · 破裂: wak.setAdvMate("マテリアル", 破裂, [張力の限界, 細かさ, 連結数]); (ゴム膜は破れて穴 · 切れ端ができる) · wak.setVunerable([x, y, z], int, "id"); · 値 wak.getVunerable([x, y, z], "id")
 · サーバーコンソールコマンド (EXE · server.bat のウィンドウ · node · python ヘルパー) — /list · /kick · /banip · /banid · /unban · /bans · /help · それ以外の行は zer.receive に ["console", 0, 行, 0, 0] · zer.setId · zer.kick · zer.banIp · zer.banId · zer.unban · 式 zer.idOf · zer.bans · BAN リスト data/bans.json (再起動しても残る)
 · oje.setExRender(距離); — その距離より遠い 3D はだんだん霧 (背景色) に溶け、テクスチャはぼやける · 2倍の距離より遠いものは描かない (0 = オフ)
 · oje.setAntiAliasing(true); — 3D の角のギザギザをなめらかに (EXE = 2倍の大きさで描いて縮小 · HTML · APK はブラウザが常に行う)
