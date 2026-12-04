@@ -1180,17 +1180,17 @@ static void softLatP(const Soft *sf, const double *q, int comp, double *x) {
 /* 깨진 안쪽 면: 서로 다른 조각에 속한 이웃 마디 (i, j) 사이 — 두 마디 가운데의 평면에 조각마다 하나씩 (i 쪽은 j 를 향함 · j 쪽은 i 를 향함)
    보이는 것만: 뒷면 · 아직 붙어 있어 서로 가리는 면 (두 쪽 꼭짓점이 거의 같은 자리) · 그리기 범위 밖은 넣지 않음 · 색 = 오브젝트 색을 조금 어둡게 (속살) */
 static void fracFaces(Obj *o, const Soft *sf, const XF3 *xf, int ground, int nLO, Obj **LO) {
-    int n = sf->n, N = n + 1, st[3] = {1, N, N * N}; int r, g, b; hexRGB(o->color, &r, &g, &b);
+    int N0 = softN(sf, 0), N1 = softN(sf, 1), st[3] = {1, N0, N0 * N1}; const int *na = sf->na; int r, g, b; hexRGB(o->color, &r, &g, &b);
     int al = o->alpha >= 0 ? o->alpha : 255;
     for (int i = 0; i < sf->nn; i++) {
-        int k[3] = {i % N, (i / N) % N, i / (N * N)};
+        int k[3] = {i % N0, (i / N0) % N1, i / (N0 * N1)};
         for (int ax = 0; ax < 3; ax++) {
-            if (k[ax] >= n) continue; int j = i + st[ax], ci = sf->comp[i], cj = sf->comp[j]; if (ci == cj) continue;
+            if (k[ax] >= na[ax]) continue; int j = i + st[ax], ci = sf->comp[i], cj = sf->comp[j]; if (ci == cj) continue;
             int b1 = (ax + 1) % 3, b2 = (ax + 2) % 3; double q[4][3];
             static const int SG[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
             for (int c = 0; c < 4; c++) {
-                q[c][ax] = (k[ax] + 0.5) / n;
-                q[c][b1] = fmin(1, fmax(0, (k[b1] + 0.5 * SG[c][0]) / n)); q[c][b2] = fmin(1, fmax(0, (k[b2] + 0.5 * SG[c][1]) / n));
+                q[c][ax] = (k[ax] + 0.5) / na[ax];
+                q[c][b1] = fmin(1, fmax(0, (k[b1] + 0.5 * SG[c][0]) / na[b1])); q[c][b2] = fmin(1, fmax(0, (k[b2] + 0.5 * SG[c][1]) / na[b2]));
             }
             double WA[4][3], CA[4][3], WB[4][3], CB[4][3], x[3], gap = 0;
             for (int c = 0; c < 4; c++) {
@@ -1198,11 +1198,11 @@ static void fracFaces(Obj *o, const Soft *sf, const XF3 *xf, int ground, int nLO
                 softLatP(sf, q[c], cj, x); xf3(xf, x[0], x[1], x[2], WB[c], CB[c]);
                 double d[3] = {WA[c][0] - WB[c][0], WA[c][1] - WB[c][1], WA[c][2] - WB[c][2]}; gap = fmax(gap, dot3(d, d));
             }
-            double cell = fabs(xf->s[ax]) * sf->ext[ax] / n;
+            double cell = fabs(xf->s[ax]) * sf->ext[ax] / na[ax];
             if (gap < (0.04 * cell) * (0.04 * cell)) continue;   /* 아직 붙어 있음 = 다른 조각이 가림 */
             for (int side = 0; side < 2; side++) {
                 double (*Wq)[3] = side ? WB : WA, (*Cq)[3] = side ? CB : CA, np_[3], Wn[3], Cn[3], qn[3];
-                int node = side ? j : i, cc = side ? cj : ci; for (int a = 0; a < 3; a++) qn[a] = (double)((node / (a == 0 ? 1 : a == 1 ? N : N * N)) % N) / n;
+                int node = side ? j : i, cc = side ? cj : ci; for (int a = 0; a < 3; a++) qn[a] = (double)((node / st[a]) % softN(sf, a)) / na[a];
                 softLatP(sf, qn, cc, np_); xf3(xf, np_[0], np_[1], np_[2], Wn, Cn);
                 double ctr[3] = {0, 0, 0}; for (int c = 0; c < 4; c++) for (int a = 0; a < 3; a++) ctr[a] += Wq[c][a] / 4;
                 double out[3] = {ctr[0] - Wn[0], ctr[1] - Wn[1], ctr[2] - Wn[2]};   /* 바깥 = 마디에서 면 쪽 */
