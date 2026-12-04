@@ -15,11 +15,21 @@
 //     stiffness  0 ~ 1 — strength of the springs between parts and back to the original shape (0 = slow, big wobble · 1 = fast, small)
 //     damping    0 ~ 1 — how fast the wobble dies (1 = returns without wobbling)
 //   · On impact it squashes along the contact by the approach speed, spreads sideways (as if keeping its volume) and springs back with a wobble · deeper around the contact point
-//   · Drawing only — the collision shape stays a rigid box · ball · slow resting contacts do not squash
+//   · Drawing only — the collision shape stays a rigid box · ball · slow resting contacts do not squash (stage 3 setSoftBody deforms the collision shape too)
 //   · 2D: rectangles · circles · polygons (with textures · the texture is stretched over the object's box) · text is never soft · 3D: every model (low-poly ones like boxes are subdivided for drawing)
 //
 // ── Commands ───────────────────────────
 //   wak.poke("id", [x, y], force);           presses that point (toward the object's centre · force = units/s · 3D: [x, y, z]) · error if the object is not soft
+//
+// ── Stage 3: real soft bodies · rubber membranes (3D · obJector + jook) ──
+//   wak.setSoftBody("id", bit);             turns a soft jook body (setBox · setBall + a fifth-slot material) into a real soft body · 0 = rigid again
+//     · one particle per lattice node — they keep returning to the original shape (stiffness = same frequency as stage 2) and each particle collides with the ground · other bodies · membranes · other soft bodies → the collision shape really deforms
+//     · position · rotation · velocity (obj.id.Xpos · Xvel · jook.obj.id.angle.X …) follow the particles · setModelPos · setVelocity · push work · so do isCollided · collidedObj
+//     · more divisions = more particles = slower (3 = 64 · 4 = 125 recommended)
+//   wak.setMembrane([x, y, z], [w, d], "id", stiffness, color);   rubber membrane pinned on all four edges (lying sheet · centre [x, y, z] · size w × d · stiffness 0 ~ 1 = very stretchy ~ taut)
+//     · rigid balls · boxes · soft bodies dropped on it sink in and get bounced back · calling it again with the same id flattens it · remove with oje.removeObj · face id_1 = top · id_2 = bottom
+//   wak.poke("id", [x, y, z], force);       also pokes soft bodies · membranes (a membrane is pushed down around that point)
+//   · with stage 3, jook steps every 1/480 s (only while a membrane or soft body exists) · 2D (colliders) is still stage 2 (drawing only)
 //
 // ── Example ────────────────────────────
 //   run{

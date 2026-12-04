@@ -331,7 +331,7 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
 static const Spec WAK_FUNCS2[] = {{"poke",3,{S_,M12,F_}},{NULL}};
-static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{NULL}};
+static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{"setSoftBody",2,{S_,B_}},{"setMembrane",5,{M13,M12,S_,F_,C_}},{NULL}};   /* 3단계 (소프트바디 · 고무막) 는 3D 만 */
 static int usesDisp(Module *m) { return mod_uses_lib(m, DIS_ID) || mod_uses_lib(m, OJE_ID); }   /* DisPlayer 또는 obJector (형제) */
 static void needDis(Node *e, const char *what) { if (!usesDisp(M)) E(e, "%s", what); }
 static const Spec *matSpec(Node *c, const Spec *sp) {

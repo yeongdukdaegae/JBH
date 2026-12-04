@@ -602,6 +602,10 @@ jobs:
           dist\bin\jdh.exe new project WakNoLib > $null; Copy-Item tests\fixtures\wak-nolib-main.jb WakNoLib\main.jb -Force
           $wn = cmd /c "dist\bin\jdh.exe check WakNoLib 2>&1"; $wn
           if (-not $LASTEXITCODE -or -not ($wn -match 'wakppuBall 이 있어야')) { Write-Host '✖ Use wakppuBall 없이 다섯째 칸이 검사 오류가 아닙니다'; $bad++ }
+          # wakppuBall 3단계 (진짜 소프트바디 · 고무막): 고무막에 떨어진 공이 막을 눌러 그 위에 멈춤 · 젤리공 · 젤리 상자 · 말랑하지 않은 몸에 setSoftBody = 그 줄 오류
+          dist\bin\jdh.exe new project Wak3Game > $null; Copy-Item tests\fixtures\wak3-main.jb Wak3Game\main.jb -Force; Copy-Item tests\fixtures\wak3-bad.jb Wak3Game\ -Force
+          $w3 = cmd /c "dist\bin\jdh.exe run Wak3Game < NUL 2>&1"; $w3
+          foreach ($e in @('wak3 ball on membrane 1', 'wak3 membrane sags 1', 'wak3 jelly rests 1', 'wak3 cube above 1', 'wak3 collided 1', 'wak3 bad 1', 'wak3 rigid again 1', 'wak3 ok')) { if ($w3 -notcontains $e) { Write-Host "✖ 없음 (wakppuBall 3단계): $e"; $bad++ } }
           # YunMint (obJector 의 3D 카메라) + oje.rotateObj [x, y, z]: +X 쪽 카메라에서 Y 축으로 90 도 돌린 큐브 → z+ 면 (초록)
           dist\bin\jdh.exe new project YunGame > $null; Copy-Item tests\fixtures\yun-main.jb YunGame\main.jb -Force
           dist\bin\jdh.exe build exe YunGame -o YunGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ YunMint EXE 를 만들지 못했습니다'; $bad++ }
@@ -667,6 +671,7 @@ jobs:
           $ym = cmd /c "dist\bin\jdh.exe check examples\yunmint 2>&1"; $ym; if ($LASTEXITCODE) { Write-Host '✖ examples/yunmint 검사 실패'; $bad++ }
           $bxe = cmd /c "dist\bin\jdh.exe check examples\jook 2>&1"; $bxe; if ($LASTEXITCODE) { Write-Host '✖ examples/jook 검사 실패'; $bad++ }
           $wke = cmd /c "dist\bin\jdh.exe check examples\wakppuBall 2>&1"; $wke; if ($LASTEXITCODE) { Write-Host '✖ examples/wakppuBall 검사 실패'; $bad++ }
+          $rde = cmd /c "dist\bin\jdh.exe check examples\rubberDrop 2>&1"; $rde; if ($LASTEXITCODE) { Write-Host '✖ examples/rubberDrop 검사 실패'; $bad++ }
           # 객체지향 (.jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends · dis.cloneObj) — 웹 시험과 같은 main.jb · 같은 줄
           dist\bin\jdh.exe new project OopGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\oop-main.jb OopGame\main.jb -Force; foreach ($n in @('oop-hero.jb', 'oop-enemy.jb', 'oop-slime.jb', 'oop-boss.jb')) { Copy-Item "tests\fixtures\$n" "OopGame\$n" -Force }

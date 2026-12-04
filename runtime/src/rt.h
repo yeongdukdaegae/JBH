@@ -160,6 +160,7 @@ struct Obj *gfx_obj(const char *id);
 Model3 *m3_cube(void);
 Model3 *m3_sphere(int seg);
 Model3 *m3_plane(void);
+Model3 *m3_grid(int nx, int nz, double dx, double dz);
 Model3 *m3_panel(const double (*pts)[2], int n);
 Model3 *m3_load_obj(const char *path, char *err, int en);
 typedef struct Img Img;
@@ -206,7 +207,7 @@ typedef struct Obj {
 } Obj;
 /* wakppuBall (0.9.3c): 오브젝트를 격자 파츠로 나눔 — 마디 (n+1)^dim 개 · 마디마다 원래 자리에서 벗어난 양 u · 속도 v (정규화 단위: 오브젝트 크기 = 1)
  *   lo · ext = 3D 모델 꼭짓점의 상자 (모델 단위) · 2D 는 -0.5 · 1 */
-typedef struct Soft { int n, dim, nn, idle; double blend, k, damp; float *u, *v; Model3 *model; double lo[3], ext[3]; } Soft;
+typedef struct Soft { int n, dim, nn, idle; double blend, k, damp; float *u, *v; Model3 *model; double lo[3], ext[3]; struct SB *sb; } Soft;   /* sb = 3단계 소프트바디 (wak.setSoftBody · 입자 · 충돌 모양도 바뀜) */
 void soft_at(const Soft *s, const double *q, double *d);   /* q = 상자 안 자리 (0 ~ 1) → d = 벗어난 양 (정규화 단위) */
 /* 그리기 목록 */
 typedef struct { Obj **v; int n; int hasCam; double camX, camY, camZ; } DrawList;

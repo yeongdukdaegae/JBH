@@ -72,6 +72,19 @@ Model3 *m3_plane(void) {
     mbTri(&b, P, a, e, d, t1); mbTri(&b, P, a, d, c, t2);
     return M;
 }
+/* 격자 판 (wakppuBall 고무막 · 0.9.3c) — XZ 위 (nx × nz 칸 · 한 칸 dx × dz · 가운데 0) · 부분 1 = 윗면 · 2 = 아랫면 · 꼭짓점 (i, j) = i + j × (nx + 1) */
+Model3 *m3_grid(int nx, int nz, double dx, double dz) {
+    MB b; Model3 *m = mbNew("membrane", &b); int P = mbPart(&b, NULL), Q = mbPart(&b, NULL);
+    for (int j = 0; j <= nz; j++) for (int i = 0; i <= nx; i++) mbV(&b, (i - nx / 2.0) * dx, 0, (j - nz / 2.0) * dz);
+    for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) {
+        int a = i + j * (nx + 1), e = a + nx + 1, d = e + 1, c = a + 1;
+        float u0 = (float)i / nx, u1 = (float)(i + 1) / nx, v0 = (float)j / nz, v1 = (float)(j + 1) / nz;
+        float t1[6] = {u0, v0, u0, v1, u1, v1}, t2[6] = {u0, v0, u1, v1, u1, v0}, b1[6] = {u0, v0, u1, v1, u0, v1}, b2[6] = {u0, v0, u1, v0, u1, v1};
+        mbTri(&b, P, a, e, d, t1); mbTri(&b, P, a, d, c, t2);
+        mbTri(&b, Q, a, d, e, b1); mbTri(&b, Q, a, c, d, b2);
+    }
+    return m;
+}
 /* compound 로 만든 메쉬 — 꼭짓점 [[x, y, z], …] · 면 [[번호 3 · 4 개], …] (밖에서 볼 때 시계 반대 · 번호 1 부터) · 면마다 부분 하나 (id_k)
  *   면의 UV: 삼각형 = 감싸는 정사각형에 · 사각형 = 1 왼위 · 2 왼아래 · 3 오른아래 · 4 오른위 (밖에서 볼 때 시계 반대 차례) — 틀리면 err */
 Model3 *m3_mesh(Value verts, Value faces, char *err, int en) {

@@ -1,6 +1,7 @@
 0.9.3c
 추가
 · wakppuBall (Use wakppuBall call wak; · DisPlayer · obJector 하위) — 말랑함: 이 라이브러리가 있는 파일에서 setMaterial 이 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] 을 받음 → setObjMaterialAs 로 입히면 오브젝트가 격자 파츠로 나뉘어 부딪힐 때 눌리고 퍼졌다가 출렁이며 돌아옴 (2D colliders · 3D jook · 그리기만 · 충돌 모양은 그대로) · wak.poke("id", [x, y], 힘); 으로 꾹 누름
+· wakppuBall 3단계 (3D) — wak.setSoftBody("id", true); = 말랑한 jook 몸이 진짜 소프트바디가 됨 (입자 + 모양 맞추기 · 충돌 모양도 찌그러짐 · 젤리처럼 튀고 쌓임) · wak.setMembrane([x, y, z], [w, d], "id", 강성, 색); = 네 변이 고정된 고무막 (공을 떨어뜨리면 출렁이며 튕겨 냄) · 예제 examples/rubberDrop (고무막 위에 공 떨구기 · 바닥 6 가지)
 · oje.setExRender(거리); — 3D 를 그 거리 밖부터 점점 안개 (배경색) 로 흐리게 · 텍스쳐는 뭉개서 그림 · 2배 거리 밖은 그리지 않음 (0 = 끔)
 · oje.setAntiAliasing(true); — 3D 모서리 계단을 부드럽게 (EXE = 2배 크기로 그려 줄임 · HTML · APK 는 브라우저가 늘 함)
 · 2D 오브젝트: 화면 가운데에서 화면 2배 넓이 밖에 1 초 넘게 있으면 그리기 준비 (글자 그림 등) 를 놓고 기다림 (메모리 절약 · 위치 · 움직임 · 충돌은 그대로) · 화면 밖이지만 2배 안이면 미리 준비 · dis.setObjRenderable("id"); = 어디서나 준비해 둠 · dis.setObjRenderableOut("id"); = 거둠

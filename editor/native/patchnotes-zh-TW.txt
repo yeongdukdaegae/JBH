@@ -1,6 +1,7 @@
 0.9.3c
 新增
 · wakppuBall (Use wakppuBall call wak; · DisPlayer · obJector 子函式庫) — 柔軟: 在使用它的檔案中 setMaterial 接受第五項 [分割, 混合, 剛度, 阻尼] → 用 setObjMaterialAs 賦予後物件被分成晶格部件，碰撞時壓扁、鼓出並晃動著恢復 (2D colliders · 3D jook · 僅繪製 · 碰撞形狀不變) · wak.poke("id", [x, y], 力); 按壓一點
+· wakppuBall 第 3 階段 (3D) — wak.setSoftBody("id", true); = 柔軟的 jook 物體變成真正的軟體 (粒子 + 形狀匹配 · 碰撞形狀也變形 · 像果凍一樣彈跳堆積) · wak.setMembrane([x, y, z], [w, d], "id", 剛度, 顏色); = 四邊固定的橡膠膜 (落下的球會陷下並彈回) · 範例 examples/rubberDrop (往橡膠膜上丟球 · 6 種地面)
 · oje.setExRender(距離); — 超過該距離的 3D 逐漸融入霧 (背景色)，紋理變模糊 · 超過2倍距離不繪製 (0 = 關閉)
 · oje.setAntiAliasing(true); — 讓 3D 邊緣鋸齒變平滑 (EXE = 以2倍大小繪製後縮小 · HTML · APK 由瀏覽器始終處理)
 · 2D 物件: 在以畫面中心為準、畫面2倍範圍之外停留超過1秒，會釋放繪製準備 (文字圖像等) 並等待 (節省記憶體 · 位置 · 移動 · 碰撞不變) · 畫面外但在2倍範圍內則提前準備 · dis.setObjRenderable("id"); = 始終準備 · dis.setObjRenderableOut("id"); = 取消
