@@ -369,6 +369,12 @@ wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall
 wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · 欠けた破片が消えるまで (0 = 消えない)
 wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · 欠けた破片がぶつかるか (既定 1)
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四辺を固定したゴム膜 (3D · 落ちた球を跳ね返す)
+Fluwery	setLiquid	func	([x, y, z], [w, h, d], "id", color)	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · 箱を満たす液体 (3D 粒子 · 同じ id = 満たし直す)
+Fluwery	pour	func	("id", [x, y, z], [vx, vy, vz], n)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · 蛇口 — 毎秒粒子を注ぐ
+Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · 注ぐのを止める
+Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · マテリアルに液体の性質 (粘性 · 表面張力 0 ~ 1)
+Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 以後の液体の粒子間隔 (初期 0.12)
+Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子数
 @stmt	if	snippet		if [$0]{\n    \n}	条件文
 @stmt	else	snippet		else{\n    $0\n}	それ以外の場合
 @stmt	else if	snippet		else if [$0]{\n    \n}	別の条件
@@ -390,6 +396,7 @@ wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 
 @lib	YunMint	lib			
 @lib	jook	lib			
 @lib	wakppuBall	lib			
+@lib	Fluwery	lib			
 python	exec	func	("코드")	exec("$0");	python · Python コードを実行 (変数は py.get で)
 python	eval	func	("식")	eval("$0")	python · Python 式の値
 python	set	func	("이름", 값)	set("$0", 0);	python · Python 変数に入れる

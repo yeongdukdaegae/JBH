@@ -369,6 +369,12 @@ wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall
 wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · 떨어져 나간 조각이 사라지기까지 (0 = 그대로)
 wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · 떨어져 나간 조각이 부딪히는지 (기본 1)
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 네 변이 고정된 고무막 (3D · 공이 떨어지면 출렁이며 튕겨 냄)
+Fluwery	setLiquid	func	([x, y, z], [w, h, d], "id", color)	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · 상자를 채운 액체 (3D 입자 · 같은 id = 다시 채움)
+Fluwery	pour	func	("id", [x, y, z], [vx, vy, vz], n)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · 수도꼭지 — 초당 입자를 부음
+Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · 붓기 멈춤
+Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 머티리얼에 액체 성질 (점성 · 표면장력 0 ~ 1)
+Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 이후 액체의 입자 간격 (처음 0.12)
+Fluwery	count	func	("id") → int	count("$0")	Fluwery · 입자 수
 @stmt	if	snippet		if [$0]{\n    \n}	조건문
 @stmt	else	snippet		else{\n    $0\n}	그 밖의 경우
 @stmt	else if	snippet		else if [$0]{\n    \n}	다른 조건
@@ -390,6 +396,7 @@ wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 
 @lib	YunMint	lib			
 @lib	jook	lib			
 @lib	wakppuBall	lib			
+@lib	Fluwery	lib			
 python	exec	func	("코드")	exec("$0");	python · 파이썬 코드를 실행 (변수는 py.get 으로)
 python	eval	func	("식")	eval("$0")	python · 파이썬 식의 값
 python	set	func	("이름", 값)	set("$0", 0);	python · 파이썬 변수에 넣음

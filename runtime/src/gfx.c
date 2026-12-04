@@ -1715,6 +1715,13 @@ static void softBox(Obj *o) {   /* 3D: 모델 꼭짓점의 상자 (모델이 바
     if (!md->nv) for (int a = 0; a < 3; a++) { lo[a] = -0.5; hi[a] = 0.5; }
     for (int a = 0; a < 3; a++) { s->lo[a] = lo[a]; s->ext[a] = fmax(hi[a] - lo[a], 1e-6); }
 }
+static void sbOff(Obj *o);
+static void softRigid(Obj *o) {   /* 강체로: 입자 끔 · 눌린 모양 · 뼈 · 출렁임을 모두 원래대로 */
+    Soft *s = o->soft; if (s->sb) sbOff(o);
+    memset(s->u, 0, sizeof(float) * 3 * s->nn); memset(s->v, 0, sizeof(float) * 3 * s->nn); if (s->r) memset(s->r, 0, sizeof(float) * 3 * s->nn);
+    for (int k = 0; k < s->nb; k++) for (int a = 0; a < 3; a++) { s->bu[k][a] = s->brr[k][a]; s->bvb[k][a] = 0; }
+    s->idle = 1;
+}
 static void softAttach(Obj *o, const PhysMat *t) {
     if (t->wn < 2) { softFree(o); return; }
     int dim = o->kind == OK_M3D ? 3 : 2, n = t->wn, na[3] = {n, n, dim == 3 ? n : 0};
@@ -1733,19 +1740,20 @@ static void softAttach(Obj *o, const PhysMat *t) {
     int nn = (na[0] + 1) * (na[1] + 1) * (dim == 3 ? na[2] + 1 : 1);
     if (o->kind == OK_TEXT) return;   /* 글자는 말랑하지 않음 */
     if (!o->soft || o->soft->n != n || o->soft->dim != dim || memcmp(o->soft->na, na, sizeof na)) {
-        int sqk = o->soft ? o->soft->squash : 0, wnt = o->soft ? o->soft->want : 0, dfm = o->soft ? o->soft->deform : 0, dnc = o->soft ? o->soft->dnocol : 0; double dlf = o->soft ? o->soft->dlife : 0; int nb = o->soft && o->soft->dim == dim ? o->soft->nb : 0; double bq[SOFT_BONES][3], br[SOFT_BONES][3]; float brr[SOFT_BONES][3];
+        int inv = o->soft ? o->soft->inv : 0, sqk = o->soft ? o->soft->squash : 0, wnt = o->soft ? o->soft->want : 0, dfm = o->soft ? o->soft->deform : 0, dnc = o->soft ? o->soft->dnocol : 0; double dlf = o->soft ? o->soft->dlife : 0; int nb = o->soft && o->soft->dim == dim ? o->soft->nb : 0; double bq[SOFT_BONES][3], br[SOFT_BONES][3]; float brr[SOFT_BONES][3];
         if (nb) { memcpy(bq, o->soft->bq, sizeof bq); memcpy(br, o->soft->brad, sizeof br); memcpy(brr, o->soft->brr, sizeof brr); }   /* 머티리얼을 다시 입혀도 가변체 · 뼈는 그대로 (눌린 모양은 격자가 바뀌면 처음부터) */
         softFree(o); Soft *s = jb_calloc(sizeof(Soft)); s->n = n; memcpy(s->na, na, sizeof na); s->dim = dim; s->nn = nn; s->idle = 1;
         s->deform = dfm; s->nb = nb; if (nb) { memcpy(s->bq, bq, sizeof bq); memcpy(s->brad, br, sizeof br); memcpy(s->brr, brr, sizeof brr); memcpy(s->bu, brr, sizeof brr); s->shaped = 1; }
         if (dfm) s->r = jb_calloc(sizeof(float) * 3 * nn);
-        s->u = jb_calloc(sizeof(float) * 3 * nn); s->v = jb_calloc(sizeof(float) * 3 * nn); o->soft = s; s->squash = sqk; s->want = wnt; s->dlife = dlf; s->dnocol = dnc; for (int a = 0; a < 3; a++) { s->lo[a] = -0.5; s->ext[a] = 1; }
+        s->u = jb_calloc(sizeof(float) * 3 * nn); s->v = jb_calloc(sizeof(float) * 3 * nn); o->soft = s; s->squash = sqk; s->want = wnt; s->dlife = dlf; s->dnocol = dnc; s->inv = inv; for (int a = 0; a < 3; a++) { s->lo[a] = -0.5; s->ext[a] = 1; }
     }
     o->soft->blend = t->wb; o->soft->k = t->wk; o->soft->damp = t->wd; softBox(o);
     o->soft->rigid = 0; o->soft->el = 1; o->soft->yf = 0;
     if (t->wx) {   /* 변형 경향성 · 탄성 · 변형 마찰 (다섯째 칸 5 ~ 7번째 · 있으면 강성 대신 1 − 경향성) — 경향성 0 = 그냥 강체 (찌그러지지 않음) */
         o->soft->k = 1 - t->wt; o->soft->rigid = t->wt <= 0; o->soft->el = t->we; o->soft->yf = t->wf;
-        if (o->soft->rigid) { if (o->soft->sb) sbOff(o); memset(o->soft->u, 0, sizeof(float) * 3 * o->soft->nn); memset(o->soft->v, 0, sizeof(float) * 3 * o->soft->nn); o->soft->idle = 1; }
     }
+    o->soft->mrig = o->soft->rigid; if (o->soft->inv) o->soft->rigid = 1;   /* setSelfResist 0 = 불변 강체 (머티리얼을 다시 입혀도 그대로) */
+    if (o->soft->rigid) softRigid(o);
     o->soft->conn = t->adv ? t->acon : 0; o->soft->rup = t->adv && t->rup; o->soft->lim = t->alim;
     o->soft->cmin = !t->adv ? 0 : t->acmp >= 0 ? t->acmp : 0.8 * (t->d > 0 ? t->d : 1) / ((t->d > 0 ? t->d : 1) + 1);   /* 압축 한계: 넷째 칸 · 없으면 밀도로 (밀도 1 = 0.4 · 2.8 = 0.59) */
     if (t->wx && t->we < 1 && o->soft->cmin <= 0) o->soft->cmin = 0.5;   /* 소성 몸은 짓눌려 납작해지지 않음 (부피) — 누른 곳의 마디는 옆으로 밀려남 (가장자리가 솟음 · 도넛) */
@@ -1951,7 +1959,7 @@ static void boneScale(Obj *o, double *k) {   /* 단위 → 상자 단위 (축마
     Soft *s = o->soft; double sc[3] = {o->scale[0], o->scale[1], o->m3 ? o->m3->sz : 1};
     for (int a = 0; a < 3; a++) { double v = fabs(sc[a]) > 1e-9 ? fabs(sc[a]) : 1; k[a] = 1 / (v * (s->dim == 3 ? s->ext[a] : 1)); }
 }
-static double *vulAt(Node *c, Node *pa, Env *env, const char *id, int make); static int membSelf(const char *in, double f);
+static double *vulAt(Node *c, Node *pa, Env *env, const char *id, int make); static int membSelf(Node *c, const char *in, double f);
 static int wakCall(Node *c, Env *env, const char *n) {
     if (IS("setMembrane")) { needObj(c); setMembrane(c, env); return S_OK; }
     if (IS("setAdvMate")) {   /* wak.setAdvMate("머티리얼", 파열 bit, [장력 한계, 촘촘함, 연결부 수]) */
@@ -1976,10 +1984,13 @@ static int wakCall(Node *c, Env *env, const char *n) {
     }
     if (IS("setSelfResist")) {   /* wak.setSelfResist("id", Force) — 물체 전체의 Force 한계 (연결부가 이보다 큰 힘을 받으면 끊어짐 · 자기 무게를 못 이기면 스스로 찢어짐 · 0 = 없음) */
         const char *in = jb_in(idArg(c, 0, env)); double f = numArg(c->args.v[1], env); if (!(f >= 0) || !isfinite(f)) RT(c->args.v[1], "Force 는 0 이상입니다 (0 = 한계 없음 · 받은 값: %g)", f);
-        if (membSelf(in, f)) return S_OK;
+        if (membSelf(c, in, f)) return S_OK;
         Obj *o = objOf(in, c); if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
         if (!o->soft || o->soft->dim != 3) RT(c, "'%s' 은(는) 고무막도 말랑한 3D 몸도 아닙니다", o->id);
-        o->soft->selfRes = f; return S_OK;
+        Soft *s = o->soft; s->selfRes = f; s->inv = f == 0;   /* 0 = 불변 강체 (찢어지지도 찌그러지지도 않음 · 0.9.3c notes · 사용자: 「0이면 강체로 불변성 강체 됨」) */
+        if (s->inv) { s->rigid = 1; softRigid(o); }
+        else if (s->rigid && !s->mrig) { s->rigid = 0; if (s->want && !s->deform && !s->sb && o->m3 && o->m3->body && !o->m3->btrig) sbOn(o); }
+        redraw(); return S_OK;
     }
     if (IS("setVunerable") || IS("setVulnerable")) {   /* wak.setVunerable([x, y, z], Force, "id") — 취약점: 그 점에 붙은 연결부의 Force 한계 (유독 작은 한계) */
         char *id = strArg(c->args.v[2], env); double *v = vulAt(c, c->args.v[0], env, id, 1); free(id);
@@ -2276,7 +2287,7 @@ static int bodyOverlapAABB(Obj *a, Obj *b) {   /* 트리거 판정 (둘레 상�
  *   jook 가 1/480 초씩 (wak 가 있을 때만) 걷고, 한 걸음마다 단단한 몸 → 입자 (위치 기반 · 서로 밀어냄: 질량 비) */
 typedef struct SB { int np, nc; int (*cs)[2]; double *cl, *cll; unsigned char *ok, *lk; int *comp, ncomp, split, cdirty, big; double *kc, *kR, *kG, *kq, *krc, *kAI; int *kn; double *x, *xp, *v, *r, *r0, *ep, A0I[9]; int plas; unsigned char *surf; double pr, im, mu, bl[3], c[3], R[9], G[9], om, q[4], AqqI[9], last[3], lastV[3], vc[3], rad, hn[3]; int hit, nl, nla[3]; const char *hitId; double rn[3], vin, rN[3], rt, re; int rc; const char *rId, *rIdNow; double tsim, *bt; unsigned char *gone, *cgone; } SB;   /* tsim = 이 몸의 시뮬레이션 시간 (초) · bt = 마디가 떨어져 나온 시각 (−1 = 큰 조각) · gone = 사라진 마디 · cgone = 조각마다 */   /* rn · rc = 이 걸음에 단단한 몸과 닿은 법선 합 · vin = 이번 부딪힘의 다가온 빠르기 · rN · rId = 그 법선 · 몸 · rt = 떨어진 뒤 시간 · re = 반발계수 */   /* hn = 쉴 때 마디가 퍼진 반 크기 (몸 틀 축) · nl = 축마다 칸 수 */
 typedef struct Memb { const char *id; Model3 *md; int nx, nz, np, nc; double *x, *xp, *v; int (*cs)[2]; double *cl; unsigned char *pin; double x0, z0, y0, dx, dz, pr, im, alpha, w, d;
-    const char *mat; double k, P[3]; char color[8]; int conn, rup, torn, tdirty; double lim; unsigned char *ok; int *li; double *vul, selfRes; int (*t0[2])[3]; float (*u0[2])[6]; int n0[2]; } Memb;   /* mat = 입힌 머티리얼 (setAdvMate) · ok = 연결부가 살아 있음 · li = 마디마다 [오른쪽, 앞, 대각 a-d, 대각 c-e] 연결 번호 · vul = setVunerable · t0 · u0 = 처음 삼각형 (찢어지면 빼고 다시 씀) */
+    const char *mat; double k, P[3]; char color[8]; int conn, rup, torn, tdirty; double lim; unsigned char *ok; int *li; double *vul, selfRes; int inv; int (*t0[2])[3]; float (*u0[2])[6]; int n0[2]; } Memb;   /* mat = 입힌 머티리얼 (setAdvMate) · ok = 연결부가 살아 있음 · li = 마디마다 [오른쪽, 앞, 대각 a-d, 대각 c-e] 연결 번호 · vul = setVunerable · t0 · u0 = 처음 삼각형 (찢어지면 빼고 다시 씀) */
 static Memb **MBS; static int nMBS;
 static void q2m(const double *q, double *R) {
     double w = q[0], x = q[1], y = q[2], z = q[3];
@@ -2695,6 +2706,7 @@ static void wakSub(Obj **B, int nb, double h) {
             if (!M->ok[q]) continue;
             int i = M->cs[q][0], j = M->cs[q][1]; double wi = M->pin[i] ? 0 : M->im, wj = M->pin[j] ? 0 : M->im, w = wi + wj; if (w <= 0) continue;
             double *a = &M->x[i * 3], *b = &M->x[j * 3], d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, L = sqrt(dot3g(d, d)); if (L < 1e-12) continue;
+            if (M->inv) continue;   /* 불변 강체 = 모든 마디 고정 */
             if (M->rup && L > M->lim * M->cl[q] / 0.985) { M->ok[q] = 0; M->torn++; M->tdirty = 1; continue; }   /* 장력 한계 (원래 길이의 배) 를 넘으면 끊어짐 */
             double dl = -(L - M->cl[q]) / (w + at) / L;
             if (M->rup && L > M->cl[q]) {   /* Force = 이 걸음에 연결부가 당긴 힘 (XPBD λ / h² · 질량과 함께 커짐) — 물체 한계 (setSelfResist) · 양 끝 취약점 (setVunerable) 을 넘으면 끊어짐 */
@@ -2825,7 +2837,7 @@ static void wakSub(Obj **B, int nb, double h) {
                 if (!b->ok[q]) continue;
                 double *u = &b->x[b->cs[q][0] * 3], *v = &b->x[b->cs[q][1] * 3], *r0 = &b->cl[q * 3];
                 if (b->split) G = &b->kG[b->comp[b->cs[q][0]] * 9];
-                if (s->rup) {   /* 장력 한계 (늘어난 배) · Force 한계 (setSelfResist · 양 끝 setVunerable) 를 넘으면 그 연결부가 끊어짐 */
+                if (s->rup && !s->inv) {   /* 장력 한계 (늘어난 배) · Force 한계 (setSelfResist · 양 끝 setVunerable) 를 넘으면 그 연결부가 끊어짐 */
                     double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L2 = dot3g(d, d), R2 = b->cll[q] * b->cll[q];
                     if (L2 > s->lim * s->lim * R2) { b->ok[q] = 0; b->cdirty = 1; continue; }
                     double ex = sqrt(L2) - b->cll[q];
@@ -2955,7 +2967,7 @@ static void membMake(Node *c, const char *in, const double *p, const double *wd,
     double den = adv && t->aden > 0 ? t->aden : 1 / 0.22; int lo = adv && t->aden > 0 ? 2 : 6, hi = adv && t->aden > 0 ? 64 : 40;
     int nx = (int)lround(wd[0] * den), nz = (int)lround(wd[1] * den); if (nx < lo) nx = lo; if (nz < lo) nz = lo; if (nx > hi) nx = hi; if (nz > hi) nz = hi;
     int conn = adv && t->acon ? t->acon : 8;
-    Memb *M = membOf(in);
+    Memb *M = membOf(in); int inv = M ? M->inv : 0; double sres = M ? M->selfRes : 0;
     if (M && (M->nx != nx || M->nz != nz || M->conn != conn || fabs(M->w - wd[0]) > 1e-9 || fabs(M->d - wd[1]) > 1e-9)) { for (int q = 0; q < nMBS; q++) if (MBS[q] == M) { mbFree(M); MBS[q] = MBS[--nMBS]; break; } M = NULL; }
     Model3 *md = M ? M->md : m3_grid(nx, nz, wd[0] / nx, wd[1] / nz);
     double one[3] = {1, 1, 1}; modelPut(in, md, p, one, color, c);
@@ -2974,7 +2986,7 @@ static void membMake(Node *c, const char *in, const double *p, const double *wd,
         }
         M->ok = jb_alloc(M->nc ? M->nc : 1);
         for (int P = 0; P < 2 && P < md->np; P++) { Part3 *pt = &md->p[P]; M->n0[P] = pt->ntri; M->t0[P] = jb_alloc(sizeof(int) * 3 * (pt->ntri + 1)); M->u0[P] = jb_alloc(sizeof(float) * 6 * (pt->ntri + 1)); memcpy(M->t0[P], pt->t, sizeof(int) * 3 * pt->ntri); memcpy(M->u0[P], pt->uv, sizeof(float) * 6 * pt->ntri); }
-        MBS = jb_realloc(MBS, sizeof(Memb *) * (nMBS + 1)); MBS[nMBS++] = M;
+        MBS = jb_realloc(MBS, sizeof(Memb *) * (nMBS + 1)); MBS[nMBS++] = M; M->inv = inv; M->selfRes = sres;
     }
     memset(M->ok, 1, M->nc ? M->nc : 1); M->torn = 0; M->tdirty = 1;   /* 같은 id 로 다시 = 평평하게 · 찢어진 것도 다시 붙음 */
     M->mat = t ? t->id : NULL; M->rup = adv && t->rup; M->lim = adv ? t->alim : 0; M->k = k; memcpy(M->P, p, sizeof M->P); snprintf(M->color, sizeof M->color, "%s", color);
@@ -2984,7 +2996,7 @@ static void membMake(Node *c, const char *in, const double *p, const double *wd,
     for (int j = 0; j <= nz; j++) for (int i = 0; i <= nx; i++) {
         int a = i + j * (nx + 1); double *x = &M->x[a * 3];
         x[0] = M->x0 + i * M->dx; x[1] = p[1]; x[2] = M->z0 + j * M->dz; memcpy(&M->xp[a * 3], x, sizeof(double) * 3); M->v[a * 3] = M->v[a * 3 + 1] = M->v[a * 3 + 2] = 0;
-        M->pin[a] = i == 0 || j == 0 || i == nx || j == nz;
+        M->pin[a] = M->inv || i == 0 || j == 0 || i == nx || j == nz;   /* setSelfResist 0 = 불변 강체: 모든 마디를 고정 (평평한 판 그대로) */
     }
     for (int q = 0; q < M->np; q++) { md->v[q][0] = M->x[q * 3] - p[0]; md->v[q][1] = 0; md->v[q][2] = M->x[q * 3 + 2] - p[2]; }
     md->rad = 0;
@@ -3005,7 +3017,12 @@ static void membMat(Node *c, Env *env) {   /* jook.setObjMaterialAs("고무막",
     membMake(c, in, p, wd, k, color, t->id);
 }
 static Memb *membOf(const char *id) { for (int q = 0; q < nMBS; q++) if (MBS[q]->id == id) return MBS[q]; return NULL; }
-static int membSelf(const char *in, double f) { Memb *M = membOf(in); if (!M) return 0; M->selfRes = f; return 1; }
+static void membMake(Node *c, const char *in, const double *p, const double *wd, double k, const char *color, const char *mat);
+static int membSelf(Node *c, const char *in, double f) {   /* 0 = 불변 강체 (평평하게 되돌리고 모든 마디 고정 · 찢어지지 않음) */
+    Memb *M = membOf(in); if (!M) return 0; int was = M->inv; M->selfRes = f; M->inv = f == 0;
+    if (M->inv != was) { double p[3], wd[2] = {M->w, M->d}; char color[8]; memcpy(p, M->P, sizeof p); memcpy(color, M->color, sizeof color); membMake(c, in, p, wd, M->k, color, M->mat); }
+    return 1;
+}
 /* 격자 점 [x, y, z] (처음 만들 때 맨 왼쪽 아래 = [0, 0, 0] · 고무막은 [x, 0, z]) → 마디 번호 */
 static double *vulAt(Node *c, Node *pa, Env *env, const char *id, int make) {
     const char *in = jb_in(id); Memb *M = membOf(in); double p[3]; mat13(pa, env, p); int g[3];
@@ -3040,8 +3057,8 @@ static int wakPokeMemb(const char *id, const double *p, double f) {
  *   fl.setLiquid([x, y, z], [w, h, d], "id", 색): 상자 안을 입자 (간격 fl.setSpacing · 기본 0.12) 로 채움 · fl.pour("id", [x, y, z], [vx, vy, vz], 초당 개수) 붓기 · fl.stopPour
  *   fl.setFluidMate("머티리얼", 점성, 표면장력) → jook.setObjMaterialAs("액체", "머티리얼") = 밀도 (머티리얼) · 점성 · 표면장력
  *   jook 몸 (상자 · 공 · 회전) · 소프트바디 입자 · 고무막 입자와 서로 밀어냄 (몸은 속도도 받음 = 뜨고 가라앉음) · 그림 = 입자 밀도의 등치면 (m3_iso) · 반투명 */
-typedef struct Flu { const char *id; Model3 *md; int n, cap; double *x, *xp, *v, *lam, *dp, *rho; int *nbr; unsigned char *nn; int *hc, *hs, *ho, hsz;
-    double sp, h, h2, kp, kg, rho0, eps, wq, mass, dens, visc, ten, P[3]; char color[8]; int pour; double ep[3], ev[3], rate, acc; double fI;
+typedef struct Flu { const char *id; Model3 *md; int n, cap; double *x, *xp, *v, *lam, *dp, *rho; float *pw, *pg, *pr; int *nbr; unsigned char *nn; int *hc, *hs, *ho, hsz, reord, G[3], hmask; double glo[3], gih;
+    double sp, h, h2, kp, kg, rho0, eps, wq, mass, dens, visc, ten, P[3]; char color[8]; int pour, spn; double ep[3], ev[3], rate, acc; double fI;
     float *fld; int fcap; double (*tri)[3]; int tcap; } Flu;
 static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 #define FLU_NB 64          /* 입자마다 이웃 수 한도 */
@@ -3050,12 +3067,11 @@ static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 static inline double fluW(const Flu *F, double r2) { if (r2 >= F->h2) return 0; double q = F->h2 - r2; return F->kp * q * q * q; }
 static inline double fluG(const Flu *F, double r) { if (r >= F->h || r <= 1e-12) return 0; double q = F->h - r; return F->kg * q * q; }   /* spiky 기울기 크기 (r̂ 방향) */
 static Flu *fluOf(const char *id) { for (int q = 0; q < nFLS; q++) if (FLS[q]->id == id) return FLS[q]; return NULL; }
-static void fluFree(Flu *F) { free(F->x); free(F->xp); free(F->v); free(F->lam); free(F->dp); free(F->rho); free(F->nbr); free(F->nn); free(F->hc); free(F->hs); free(F->ho); free(F->fld); free(F->tri); free(F); }
+static void fluFree(Flu *F) { free(F->x); free(F->xp); free(F->v); free(F->lam); free(F->dp); free(F->rho); free(F->nbr); free(F->pw); free(F->pg); free(F->pr); free(F->nn); free(F->hc); free(F->hs); free(F->ho); free(F->fld); free(F->tri); free(F); }
 static void fluGrow(Flu *F, int need) {
     if (need <= F->cap) return; int c = F->cap ? F->cap : 256; while (c < need) c *= 2; if (c > FLU_MAX) c = FLU_MAX; F->cap = c;
     F->x = jb_realloc(F->x, sizeof(double) * 3 * c); F->xp = jb_realloc(F->xp, sizeof(double) * 3 * c); F->v = jb_realloc(F->v, sizeof(double) * 3 * c); F->dp = jb_realloc(F->dp, sizeof(double) * 3 * c);
-    F->lam = jb_realloc(F->lam, sizeof(double) * c); F->rho = jb_realloc(F->rho, sizeof(double) * c); F->nbr = jb_realloc(F->nbr, sizeof(int) * FLU_NB * c); F->nn = jb_realloc(F->nn, c); F->hc = jb_realloc(F->hc, sizeof(int) * c); F->hs = jb_realloc(F->hs, sizeof(int) * c);
-    int hsz = 1; while (hsz < 2 * c) hsz <<= 1; F->hsz = hsz; F->ho = jb_realloc(F->ho, sizeof(int) * (hsz + 1));
+    F->lam = jb_realloc(F->lam, sizeof(double) * c); F->rho = jb_realloc(F->rho, sizeof(double) * c); F->nbr = jb_realloc(F->nbr, sizeof(int) * FLU_NB * c); F->pw = jb_realloc(F->pw, sizeof(float) * FLU_NB * c); F->pg = jb_realloc(F->pg, sizeof(float) * FLU_NB * c); F->pr = jb_realloc(F->pr, sizeof(float) * FLU_NB * c); F->nn = jb_realloc(F->nn, c); F->hc = jb_realloc(F->hc, sizeof(int) * c); F->hs = jb_realloc(F->hs, sizeof(int) * c);
 }
 static void fluCalib(Flu *F) {   /* 간격 sp 의 격자 가운데 입자의 밀도 = 정지 밀도 · 완화 ε · 표면 등치값 */
     F->h = 1.8 * F->sp; F->h2 = F->h * F->h; F->kp = 315.0 / (64 * M_PI * pow(F->h, 9)); F->kg = -45.0 / (M_PI * pow(F->h, 6)); double r0 = 0, g2 = 0; int R = 3;
@@ -3070,24 +3086,59 @@ static void fluCalib(Flu *F) {   /* 간격 sp 의 격자 가운데 입자의 밀
     }
     F->fI = 0.5 * fc;
 }
-static int fluHash(const Flu *F, int ix, int iy, int iz) { return (int)(((unsigned)ix * 73856093u ^ (unsigned)iy * 19349663u ^ (unsigned)iz * 83492791u) & (unsigned)(F->hsz - 1)); }
-static void fluNeigh(Flu *F) {   /* 칸 크기 h 의 해시 격자 (세어 늘어놓기) → 입자마다 이웃 목록 */
-    int n = F->n, hs = F->hsz; double ih = 1 / F->h;
-    memset(F->ho, 0, sizeof(int) * (hs + 1));
-    for (int i = 0; i < n; i++) { double *p = &F->xp[i * 3]; F->hc[i] = fluHash(F, (int)floor(p[0] * ih), (int)floor(p[1] * ih), (int)floor(p[2] * ih)); F->ho[F->hc[i] + 1]++; }
-    for (int k = 0; k < hs; k++) F->ho[k + 1] += F->ho[k];
-    { int *fill = jb_alloc(sizeof(int) * hs); memcpy(fill, F->ho, sizeof(int) * hs); for (int i = 0; i < n; i++) F->hs[fill[F->hc[i]]++] = i; free(fill); }
-    double h2 = F->h * F->h;
-    for (int i = 0; i < n; i++) {
-        double *p = &F->xp[i * 3]; int cx = (int)floor(p[0] * ih), cy = (int)floor(p[1] * ih), cz = (int)floor(p[2] * ih), c = 0, *L = &F->nbr[i * FLU_NB];
-        for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
-            int hk = fluHash(F, cx + dx, cy + dy, cz + dz);
-            for (int s = F->ho[hk]; s < F->ho[hk + 1] && c < FLU_NB; s++) {
-                int j = F->hs[s]; if (j == i) continue; double *q = &F->xp[j * 3], d[3] = {q[0] - p[0], q[1] - p[1], q[2] - p[2]};
-                if (dot3g(d, d) < h2) { int dup = 0; for (int u = 0; u < c; u++) if (L[u] == j) { dup = 1; break; } if (!dup) L[c++] = j; }   /* 해시가 겹친 칸을 두 번 볼 수 있음 */
-            }
+static inline unsigned fluHash(int x, int y, int z) { return (unsigned)x * 73856093u ^ (unsigned)y * 19349663u ^ (unsigned)z * 83492791u; }
+static inline int fluKey(const Flu *F, int x, int y, int z) {   /* 칸 번호: 촘촘한 격자면 그대로 · 넓게 흩어졌으면 해시 (통 hmask + 1 개) */
+    if (F->hmask) return (int)(fluHash(x, y, z) & (unsigned)F->hmask);
+    return x + F->G[0] * (y + F->G[1] * z);
+}
+/* 둘레 칸 (반지름 R 칸) 의 입자 차례 구간들 — 촘촘한 격자 = x 로 이어진 줄 · 해시 = 겹치지 않는 통 */
+static int fluRanges(const Flu *F, const int *c, int R, int (*rg)[2]) {
+    int k = 0;
+    if (F->hmask) {
+        int seen[125], ns = 0; if (R > 2) R = 2;
+        for (int z = c[2] - R; z <= c[2] + R; z++) for (int y = c[1] - R; y <= c[1] + R; y++) for (int x = c[0] - R; x <= c[0] + R; x++) {
+            int h = fluKey(F, x, y, z), dup = 0; for (int u = 0; u < ns; u++) if (seen[u] == h) { dup = 1; break; } if (dup) continue; seen[ns++] = h;
+            if (F->ho[h] < F->ho[h + 1]) { rg[k][0] = F->ho[h]; rg[k][1] = F->ho[h + 1]; k++; }
         }
-        F->nn[i] = (unsigned char)c;
+        return k;
+    }
+    const int *G = F->G; int x0 = c[0] - R < 0 ? 0 : c[0] - R, x1 = c[0] + R >= G[0] ? G[0] - 1 : c[0] + R; if (x0 > x1) return 0;
+    for (int z = c[2] - R; z <= c[2] + R; z++) { if (z < 0 || z >= G[2]) continue;
+        for (int y = c[1] - R; y <= c[1] + R; y++) { if (y < 0 || y >= G[1]) continue;
+            long row = G[0] * (y + (long)G[1] * z); int s0 = F->ho[row + x0], s1 = F->ho[row + x1 + 1]; if (s0 < s1) { rg[k][0] = s0; rg[k][1] = s1; k++; }
+        } }
+    return k;
+}
+static void fluCellOf(const Flu *F, const double *p, int *c) {
+    for (int a = 0; a < 3; a++) { c[a] = (int)floor((p[a] - F->glo[a]) * F->gih); if (!F->hmask) { if (c[a] < 0) c[a] = 0; if (c[a] >= F->G[a]) c[a] = F->G[a] - 1; } }
+}
+static void fluNeigh(Flu *F) {   /* 칸 크기 h 의 격자 (액체를 감싸는 상자 · 세어 늘어놓기 · 넓게 흩어지면 해시) → 입자마다 이웃 목록 */
+    int n = F->n; double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30};
+    for (int i = 0; i < n; i++) for (int a = 0; a < 3; a++) { double v = F->xp[i * 3 + a]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
+    F->gih = 1 / F->h; long tot = 1; for (int a = 0; a < 3; a++) { F->G[a] = (int)((hi[a] - lo[a]) * F->gih) + 1; tot *= F->G[a]; F->glo[a] = lo[a]; }
+    F->hmask = 0;
+    if (tot > 8L * n + 4096) { long hs = 1; while (hs < 2L * n) hs <<= 1; F->hmask = (int)(hs - 1); tot = hs; }   /* 몇 방울이 멀리 튐 → 빈 칸만 많은 격자 대신 해시 */
+    if (tot + 1 > F->hsz) { F->hsz = (int)(tot + 1); F->ho = jb_realloc(F->ho, sizeof(int) * (F->hsz + 1)); }
+    memset(F->ho, 0, sizeof(int) * (tot + 1));
+    for (int i = 0; i < n; i++) { int c[3]; fluCellOf(F, &F->xp[i * 3], c); F->hc[i] = fluKey(F, c[0], c[1], c[2]); F->ho[F->hc[i] + 1]++; }
+    for (long k = 0; k < tot; k++) F->ho[k + 1] += F->ho[k];
+    { static int *fill; static long cf; if (tot > cf) { cf = tot; fill = jb_realloc(fill, sizeof(int) * cf); } memcpy(fill, F->ho, sizeof(int) * tot); for (int i = 0; i < n; i++) F->hs[fill[F->hc[i]]++] = i; }
+    if (++F->reord >= 16) {   /* 가끔 입자를 칸 차례로 다시 늘어놓음 (이웃이 메모리에서도 가까움 = 캐시) */
+        F->reord = 0; double *t = F->dp;
+        double *arr[3] = {F->x, F->xp, F->v};
+        for (int k = 0; k < 3; k++) { for (int s2 = 0; s2 < n; s2++) memcpy(&t[s2 * 3], &arr[k][F->hs[s2] * 3], sizeof(double) * 3); memcpy(arr[k], t, sizeof(double) * 3 * n); }
+        int *hc2 = (int *)F->lam; for (int s2 = 0; s2 < n; s2++) hc2[s2] = F->hc[F->hs[s2]]; memcpy(F->hc, hc2, sizeof(int) * n);
+        for (int s2 = 0; s2 < n; s2++) F->hs[s2] = s2;
+    }
+    double h2 = F->h * F->h; int rg[125][2];
+    for (int i = 0; i < n; i++) {
+        double *p = &F->xp[i * 3]; int c[3], cnt = 0, *L = &F->nbr[i * FLU_NB]; fluCellOf(F, p, c);
+        int nr = fluRanges(F, c, 1, rg);
+        for (int t = 0; t < nr && cnt < FLU_NB; t++) for (int s2 = rg[t][0]; s2 < rg[t][1] && cnt < FLU_NB; s2++) {
+            int j = F->hs[s2]; if (j == i) continue; double *q = &F->xp[j * 3], d0 = q[0] - p[0], d1 = q[1] - p[1], d2 = q[2] - p[2];
+            if (d0 * d0 + d1 * d1 + d2 * d2 < h2) L[cnt++] = j;
+        }
+        F->nn[i] = (unsigned char)cnt;
     }
 }
 static void fluSolid(Flu *F, Obj **B, int nb, double h, int fin) {   /* jook 몸 · 고무막 · 소프트바디 입자와 서로 밀어냄 (몸 · 입자는 질량 비대로) */
@@ -3114,15 +3165,14 @@ static void fluSolid(Flu *F, Obj **B, int nb, double h, int fin) {   /* jook 몸
         }
     }
     if (!F->n || !fin) return;
-    double ih = 1 / F->h;
-    for (int j = 0; j < nb; j++) {   /* 소프트바디: 겉 입자마다 둘레 칸의 액체 입자 */
+    double ih = F->gih; int rg[125][2];
+    for (int j = 0; j < nb; j++) {   /* 소프트바디: 겉 입자마다 둘레 칸의 액체 입자 (fluNeigh 의 격자) */
         SB *b = sbOf(B[j]); if (!b) continue; double rr = pr + b->pr;
         for (int p = 0; p < b->np; p++) {
-            if (!b->surf[p] || sbNC(b, B[j]->soft, p)) continue; double *y = &b->x[p * 3]; int cx = (int)floor(y[0] * ih), cy = (int)floor(y[1] * ih), cz = (int)floor(y[2] * ih), R = (int)ceil(rr * ih);
-            for (int dz = -R; dz <= R; dz++) for (int dy = -R; dy <= R; dy++) for (int dx = -R; dx <= R; dx++) {
-                int hk = fluHash(F, cx + dx, cy + dy, cz + dz);
-                for (int s = F->ho[hk]; s < F->ho[hk + 1]; s++) ppHit(&F->xp[F->hs[s] * 3], ip, y, b->im, rr);
-            }
+            if (!b->surf[p] || sbNC(b, B[j]->soft, p)) continue; double *y = &b->x[p * 3]; int c[3], R = (int)ceil(rr * ih), out = 0;
+            for (int a = 0; a < 3; a++) { c[a] = (int)floor((y[a] - F->glo[a]) * ih); if (!F->hmask && (c[a] + R < 0 || c[a] - R >= F->G[a])) out = 1; } if (out) continue;
+            int nr = fluRanges(F, c, R, rg);
+            for (int t = 0; t < nr; t++) for (int s = rg[t][0]; s < rg[t][1]; s++) ppHit(&F->xp[F->hs[s] * 3], ip, y, b->im, rr);
         }
     }
 }
@@ -3158,9 +3208,11 @@ static void fluSub(Flu *F, Obj **B, int nb, double h) {
         F->acc += F->rate * h; double d[3] = {F->ev[0], F->ev[1], F->ev[2]}, L = sqrt(dot3g(d, d)), u[3], w[3];
         if (L < 1e-9) { d[0] = 0; d[1] = -1; d[2] = 0; L = 1; } for (int a = 0; a < 3; a++) d[a] /= L;
         double t[3] = {fabs(d[1]) < 0.9 ? 0 : 1, fabs(d[1]) < 0.9 ? 1 : 0, 0}; cross3(d, t, u); double ul = sqrt(dot3g(u, u)); for (int a = 0; a < 3; a++) u[a] /= ul; cross3(d, u, w);
-        while (F->acc >= 1 && F->n < FLU_MAX) {
-            F->acc -= 1; fluGrow(F, F->n + 1); int i = F->n++; double an = 2 * M_PI * (rand() / (RAND_MAX + 1.0)), rr = 1.2 * F->sp * sqrt(rand() / (RAND_MAX + 1.0));
-            for (int a = 0; a < 3; a++) { F->x[i * 3 + a] = F->ep[a] + (u[a] * cos(an) + w[a] * sin(an)) * rr; F->v[i * 3 + a] = F->ev[a]; }
+        int k = 0, tot = (int)F->acc;
+        while (F->acc >= 1 && F->n < FLU_MAX) {   /* 이 걸음에 낸 것들은 흐르는 쪽으로 나눠 놓음 (한 점에 겹치면 서로 세게 밀어내 튐) · 원판 위는 해바라기 꼴 */
+            F->acc -= 1; fluGrow(F, F->n + 1); int i = F->n++; F->spn++;
+            double an = F->spn * 2.39996323, rr = 1.2 * F->sp * sqrt((F->spn % 7 + 0.5) / 7.0), along = L * h * (k + 0.5) / (tot > 0 ? tot : 1); k++;
+            for (int a = 0; a < 3; a++) { F->x[i * 3 + a] = F->ep[a] + (u[a] * cos(an) + w[a] * sin(an)) * rr + d[a] * along; F->v[i * 3 + a] = F->ev[a]; }
         }
     }
     int n = F->n; if (!n) return;
@@ -3170,19 +3222,19 @@ static void fluSub(Flu *F, Obj **B, int nb, double h) {
     fluSolid(F, B, nb, h, 0);   /* 벽을 뚫고 지나간 뒤에는 밖으로 밀려 나므로, 풀기 전 · 매 반복마다 몸 밖으로 */
     for (int it = 0; it < 4; it++) {
         for (int i = 0; i < n; i++) {   /* 밀도 · λ */
-            double *p = &F->xp[i * 3], rho = fluW(F, 0), gi[3] = {0, 0, 0}, s2 = 0; int *L = &F->nbr[i * FLU_NB];
-            for (int u = 0; u < F->nn[i]; u++) {
-                double *q = &F->xp[L[u] * 3], d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r2 = dot3g(d, d), r = sqrt(r2);
-                rho += fluW(F, r2); double gm = fluG(F, r) * ir; if (r > 1e-12) for (int a = 0; a < 3; a++) { double ga = gm * d[a] / r; gi[a] += ga; } s2 += gm * gm;
+            double *p = &F->xp[i * 3], rho = fluW(F, 0), gi[3] = {0, 0, 0}, s2 = 0; int *L = &F->nbr[i * FLU_NB]; float *PW = &F->pw[i * FLU_NB], *PG = &F->pg[i * FLU_NB], *PR = &F->pr[i * FLU_NB];
+            for (int u = 0; u < F->nn[i]; u++) {   /* 짝마다 W · 기울기 / r 을 남겨 둠 (아래 위치 고침이 같은 자리로 다시 씀) */
+                double *q = &F->xp[L[u] * 3], d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r2 = dot3g(d, d), r = sqrt(r2), w = fluW(F, r2);
+                rho += w; double gm = fluG(F, r) * ir, gr = r > 1e-12 ? gm / r : 0; PW[u] = (float)w; PG[u] = (float)gr; PR[u] = (float)r; for (int a = 0; a < 3; a++) gi[a] += gr * d[a]; s2 += gm * gm;
             }
             double C = rho * ir - 1; if (C < 0) C *= att;   /* 덜 빽빽하면 표면장력만큼만 당김 (0 = 당기지 않음) */
             F->rho[i] = rho; F->lam[i] = -C / (dot3g(gi, gi) + s2 + F->eps);
         }
         for (int i = 0; i < n; i++) {   /* 위치 고침 (야코비) */
-            double *p = &F->xp[i * 3], dp[3] = {0, 0, 0}; int *L = &F->nbr[i * FLU_NB];
+            double *p = &F->xp[i * 3], dp[3] = {0, 0, 0}, iwq = 1 / F->wq; int *L = &F->nbr[i * FLU_NB]; float *PW = &F->pw[i * FLU_NB], *PG = &F->pg[i * FLU_NB];
             for (int u = 0; u < F->nn[i]; u++) {
-                int j = L[u]; double *q = &F->xp[j * 3], d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r2 = dot3g(d, d), r = sqrt(r2); if (r < 1e-12) continue;
-                double wr = fluW(F, r2) / F->wq, s = sc * wr * wr * wr * wr, k = (F->lam[i] + F->lam[j] + s) * fluG(F, r) * ir / r;
+                int j = L[u]; double *q = &F->xp[j * 3], d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]};
+                double wr = PW[u] * iwq, w2 = wr * wr, s = sc * w2 * w2, k = (F->lam[i] + F->lam[j] + s) * PG[u];
                 for (int a = 0; a < 3; a++) dp[a] += k * d[a];
             }
             double dl = sqrt(dot3g(dp, dp)), mx = 0.5 * F->sp; if (dl > mx) for (int a = 0; a < 3; a++) dp[a] *= mx / dl;
@@ -3196,10 +3248,13 @@ static void fluSub(Flu *F, Obj **B, int nb, double h) {
     double c = 0.02 + 0.5 * F->visc;   /* XSPH 점성: 이웃 속도 쪽으로 */
     for (int i = 0; i < n; i++) {
         double *p = &F->xp[i * 3], dv[3] = {0, 0, 0}; int *L = &F->nbr[i * FLU_NB];
-        for (int u = 0; u < F->nn[i]; u++) { int j = L[u]; double *q = &F->xp[j * 3], d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, w = fluW(F, dot3g(d, d)) * ir; for (int a = 0; a < 3; a++) dv[a] += (F->v[j * 3 + a] - F->v[i * 3 + a]) * w; }
+        float *PW = &F->pw[i * FLU_NB]; (void)p;   /* 마지막 반복의 W (위치가 조금밖에 안 바뀜) */
+        for (int u = 0; u < F->nn[i]; u++) { int j = L[u]; double w = PW[u] * ir; for (int a = 0; a < 3; a++) dv[a] += (F->v[j * 3 + a] - F->v[i * 3 + a]) * w; }
         memcpy(&F->dp[i * 3], dv, sizeof dv);
     }
     for (int i = 0; i < n * 3; i++) { F->v[i] += c * F->dp[i]; F->x[i] = F->xp[i]; }
+    { double vm = 4 * F->h / h; if (vm < 20) vm = 20; double vm2 = vm * vm;   /* 안전: 한 걸음에 h 의 4 배보다 빨리 날아가지 않음 (겹쳐 생긴 입자가 터지듯 튀는 것 막음) */
+      for (int i = 0; i < n; i++) { double *v = &F->v[i * 3], s2 = dot3g(v, v); if (s2 > vm2) { double k = vm / sqrt(s2); v[0] *= k; v[1] *= k; v[2] *= k; } } }
     if (F->ten > 0) {   /* 부착 (벽 타고 오름 · 적심): 몸 겉에서 h 안의 입자를 겉 쪽으로 당김 (세기 = 표면장력 × (0.4 + 점성) · 가운데 h/2 에서 가장 셈) + 벽 따라 미끄러짐을 점성만큼 줄임 */
         double ad = 14.0 * F->ten * (0.4 + F->visc), hh = F->h, pr = 0.5 * F->sp;
         for (int i = 0; i < n; i++) {
@@ -3216,13 +3271,14 @@ static void fluSub(Flu *F, Obj **B, int nb, double h) {
         double hh = F->h, h6 = pow(hh / 2, 6), gm = 9.0 * F->ten;
         for (int i = 0; i < n; i++) {   /* 법선 n_i = h Σ ∇W / ρ_j (덜 빽빽한 쪽 = 겉) */
             double *p = &F->x[i * 3], nv[3] = {0, 0, 0}; int *L = &F->nbr[i * FLU_NB];
-            for (int u = 0; u < F->nn[i]; u++) { int j = L[u]; double *q = &F->x[j * 3], d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r = sqrt(dot3g(d, d)); if (r < 1e-12 || r >= hh) continue; double k = hh * fluG(F, r) / (F->rho[j] > 1e-9 ? F->rho[j] : F->rho0) / r; for (int a = 0; a < 3; a++) nv[a] += k * d[a]; }
+            float *PR = &F->pr[i * FLU_NB];   /* 지금 거리를 다시 잼 (그 뒤의 응집에서 씀) */
+            for (int u = 0; u < F->nn[i]; u++) { int j = L[u]; double *q = &F->x[j * 3], d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r = sqrt(dot3g(d, d)); PR[u] = (float)r; if (r < 1e-12 || r >= hh) continue; double k = hh * fluG(F, r) / (F->rho[j] > 1e-9 ? F->rho[j] : F->rho0) / r; for (int a = 0; a < 3; a++) nv[a] += k * d[a]; }
             memcpy(&F->dp[i * 3], nv, sizeof nv);
         }
         for (int i = 0; i < n; i++) {
             double *p = &F->x[i * 3], acc[3] = {0, 0, 0}, *ni = &F->dp[i * 3]; int *L = &F->nbr[i * FLU_NB];
             for (int u = 0; u < F->nn[i]; u++) {
-                int j = L[u]; double *q = &F->x[j * 3], d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r = sqrt(dot3g(d, d)); if (r < 1e-12 || r >= hh) continue;
+                int j = L[u]; double *q = &F->x[j * 3], d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r = F->pr[i * FLU_NB + u]; if (r < 1e-12 || r >= hh) continue;
                 double hr = hh - r, cc = 2 * r > hh ? hr * hr * hr * r * r * r : 2 * hr * hr * hr * r * r * r - hh * hh * hh * hh * hh * hh / 64, K = 2 * F->rho0 / (F->rho[i] + F->rho[j] + 1e-9);
                 cc /= h6; double *nj = &F->dp[j * 3];
                 for (int a = 0; a < 3; a++) acc[a] -= gm * K * (cc * d[a] / r + (ni[a] - nj[a]));
@@ -3246,13 +3302,14 @@ static void fluMesh(Flu *F) {   /* 입자 → 장 (격자) → 등치면 삼각�
     memset(F->fld, 0, sizeof(float) * tot);
     int Rc = (int)ceil(Rs / cs);
     for (int i = 0; i < F->n; i++) {
-        double *p = &F->x[i * 3]; int c0[3]; for (int a = 0; a < 3; a++) c0[a] = (int)lround((p[a] - lo[a]) / cs);
-        for (int z = c0[2] - Rc; z <= c0[2] + Rc; z++) { if (z < 0 || z >= N[2]) continue;
-            for (int y = c0[1] - Rc; y <= c0[1] + Rc; y++) { if (y < 0 || y >= N[1]) continue;
-                for (int x = c0[0] - Rc; x <= c0[0] + Rc; x++) { if (x < 0 || x >= N[0]) continue;
-                    double d[3] = {lo[0] + x * cs - p[0], lo[1] + y * cs - p[1], lo[2] + z * cs - p[2]}, q = 1 - dot3g(d, d) / (Rs * Rs);
-                    if (q > 0) F->fld[x + N[0] * (y + (long)N[1] * z)] += (float)(q * q * q);
-                } } }
+        double *p = &F->x[i * 3], D[3][16], iR = 1 / (Rs * Rs); int c0[3]; for (int a = 0; a < 3; a++) c0[a] = (int)lround((p[a] - lo[a]) / cs);
+        if (Rc > 7) Rc = 7;
+        for (int a = 0; a < 3; a++) for (int k = -Rc; k <= Rc; k++) { double d = lo[a] + (c0[a] + k) * cs - p[a]; D[a][k + Rc] = d * d * iR; }   /* 축마다 거리² 를 한 번만 */
+        for (int z = -Rc; z <= Rc; z++) { int zz = c0[2] + z; if (zz < 0 || zz >= N[2]) continue; double qz = 1 - D[2][z + Rc]; if (qz <= 0) continue;
+            for (int y = -Rc; y <= Rc; y++) { int yy = c0[1] + y; if (yy < 0 || yy >= N[1]) continue; double qy = qz - D[1][y + Rc]; if (qy <= 0) continue;
+                float *row = F->fld + N[0] * (yy + (long)N[1] * zz);
+                for (int x = -Rc; x <= Rc; x++) { int xx = c0[0] + x; if (xx < 0 || xx >= N[0]) continue; double q = qy - D[0][x + Rc]; if (q > 0) row[xx] += (float)(q * q * q); }
+            } }
     }
     if (!F->tri) { F->tcap = FLU_TRI; F->tri = jb_alloc(sizeof(double) * 9 * F->tcap); }
     int nt = m3_iso(F->fld, N[0], N[1], N[2], (float)F->fI, lo, cs, F->tri, F->tcap);
@@ -3266,12 +3323,20 @@ static Flu *fluValid(int k) {   /* 액체 오브젝트가 지워졌거나 다른
     if (o && !o->dead && o->kind == OK_M3D && o->m3 && o->m3->model == F->md) return F;
     fluFree(F); FLS[k] = FLS[--nFLS]; return NULL;
 }
-static void fluStep(Obj **B, int nb, double dt) {   /* boxStep 끝에서: 1/120 초씩 (한 프레임 ≤ 6) */
+static void fluStep(Obj **B, int nb, double dt) {   /* boxStep 끝에서: 1/60 초씩 (한 프레임 ≤ 4) */
     for (int k = nFLS - 1; k >= 0; k--) fluValid(k);
     if (!nFLS) return;
-    int sub = (int)ceil(dt * 120); if (sub < 1) sub = 1; if (sub > 6) sub = 6; double h = dt / sub;
-    for (int s = 0; s < sub; s++) { bcFill(B, nb); for (int k = 0; k < nFLS; k++) fluSub(FLS[k], B, nb, h); }
+    static double HZ, acc; if (!HZ) { const char *e = getenv("JDH_FLU_HZ"); HZ = e ? atof(e) : 60; }
+    acc += dt; int sub = (int)floor(acc * HZ + 1e-9); if (sub > 4) { sub = 4; acc = 4 / HZ; } acc -= sub / HZ; double h = 1 / HZ;   /* 고정 걸음 (1/60 초 · 남은 시간은 다음 프레임으로) · 한 프레임 ≤ 4 (느리면 액체만 느려짐) */
+    if (!sub) return;
+    static int st = -1; static double tS, tM, t0; static int nS, nM; if (st < 0) st = getenv("JDH_FLU_STATS") != NULL; double a0 = st ? perf_now() : 0;
+    for (int s = 0; s < sub; s++) { bcFill(B, nb); for (int k = 0; k < nFLS; k++) { int m = FLS[k]->ten > 0.5 ? 2 : 1; for (int q = 0; q < m; q++) fluSub(FLS[k], B, nb, h / m); } }   /* 표면장력이 세면 (수은) 반 걸음씩 둘 (한 번에 당기면 덩어리가 터지듯 갈라짐) */
+    double a1 = st ? perf_now() : 0;
     for (int k = 0; k < nFLS; k++) fluMesh(FLS[k]);
+    if (st) {   /* JDH_FLU_STATS=1: 2 초마다 걸음 · 표면 평균 ms (stderr) */
+        tS += a1 - a0; nS += sub; tM += perf_now() - a1; nM++; if (!t0) t0 = a0;
+        if (a0 - t0 > 2000) { fprintf(stderr, "[flu] 입자 %d · 걸음 %.2f ms × %.0f/s · 표면 %.2f ms\n", nFLS ? FLS[0]->n : 0, tS / nS, nS * 1000 / (a0 - t0), tM / nM); tS = tM = 0; nS = nM = 0; t0 = a0; }
+    }
 }
 static void fluMake(Node *c, const char *in, const double *p, const double *sz, const char *color) {
     Flu *F = fluOf(in);

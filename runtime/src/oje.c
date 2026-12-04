@@ -220,13 +220,12 @@ int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org,
     static const int TET[6][4] = {{0, 1, 3, 7}, {0, 3, 2, 7}, {0, 2, 6, 7}, {0, 6, 4, 7}, {0, 4, 5, 7}, {0, 5, 1, 7}};
     int n = 0;
     for (int z = 0; z + 1 < nz; z++) for (int y = 0; y + 1 < ny; y++) for (int x = 0; x + 1 < nx; x++) {
-        double val[8], P[8][3]; int any = 0, all = 1;
-        for (int c = 0; c < 8; c++) {
-            int cx = x + (c & 1), cy = y + ((c >> 1) & 1), cz = z + ((c >> 2) & 1);
-            val[c] = f[cx + nx * (cy + ny * cz)]; if (val[c] > iso) any = 1; else all = 0;
-            P[c][0] = org[0] + cx * cs; P[c][1] = org[1] + cy * cs; P[c][2] = org[2] + cz * cs;
-        }
-        if (!any || all) continue;
+        const float *f0 = f + x + (long)nx * (y + (long)ny * z); long sy = nx, sz = (long)nx * ny;
+        float fv[8] = {f0[0], f0[1], f0[sy], f0[sy + 1], f0[sz], f0[sz + 1], f0[sz + sy], f0[sz + sy + 1]}; int in8 = 0;
+        for (int c = 0; c < 8; c++) in8 += fv[c] > iso;
+        if (in8 == 0 || in8 == 8) continue;   /* 빈 칸 · 꽉 찬 칸은 꼭짓점 자리도 셈하지 않음 (대부분의 칸) */
+        double val[8], P[8][3];
+        for (int c = 0; c < 8; c++) { val[c] = fv[c]; P[c][0] = org[0] + (x + (c & 1)) * cs; P[c][1] = org[1] + (y + ((c >> 1) & 1)) * cs; P[c][2] = org[2] + (z + ((c >> 2) & 1)) * cs; }
         for (int t = 0; t < 6; t++) {
             int id[4], ni = 0, no = 0, I[4], O[4];
             for (int k = 0; k < 4; k++) { id[k] = TET[t][k]; if (val[id[k]] > iso) I[ni++] = id[k]; else O[no++] = id[k]; }

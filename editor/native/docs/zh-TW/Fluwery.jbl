@@ -1,0 +1,39 @@
+// Fluwery — obJector 的液體 (唯讀說明書 · 0.9.3c)
+// 粒子 (PBF = 基於位置的流體) 互相推擠、晃動, 表面畫成平滑的 3D 模型。
+// 目前只支援 3D — 同一檔案需要 Use obJector。牆 · 地面 · 物體是 jook 的身體, 與液體互相推擠。
+//
+// ── 使用 ───────────────────────────────
+//   Use obJector call oje;
+//   Use jook call jook;
+//   Use Fluwery call fl;
+//
+// ── 液體 ───────────────────────────────
+//   fl.setLiquid([x, y, z], [寬, 高, 深], "id", 顏色);
+//                                    用粒子填滿盒子的液體 · [x, y, z] = 盒子中心 · 同一 id 再调用 = 從頭重新填滿
+//                                    · 粒子數 = 盒子體積 ÷ 間距³ (每個液體最多 16000 個 · 超过則該行报錯)
+//   fl.pour("id", [x, y, z], [vx, vy, vz], 每秒);
+//                                    水龍頭 — 在該位置以該速度每秒倒入若干粒子 (液體 id 必须存在)
+//   fl.stopPour("id");               停止倒入
+//   fl.setSpacing(間距);             之後 setLiquid 的粒子間距 (0.03 ~ 1 · 預設 0.12) — 越小越細但越慢
+//   fl.count("id")                   值 · 粒子數 (int · 不存在為 0)
+//   oje.removeObj("id");             刪除液體
+//
+// ── 材質 ───────────────────────────────
+//   fl.setFluidMate("mat", 粘性, 表面張力);
+//                                    給 jook.setMaterial 建立的材質加上液體性質 (都是 0 ~ 1)
+//                                    · 粘性 0 = 水 · 1 = 像蜂蜜一樣黏 · 表面張力大則聚成液滴 (水銀)
+//   jook.setObjMaterialAs("id", "mat"); 套用到液體 — 密度 = 該材質的密度 (水 1)
+//                                    · 比液體輕的 jook 身體會浮起, 重的會下沉 (浮力 = 浸入體積 × 液體密度)
+//
+// ── 注意 ───────────────────────────────
+//   · 重力跟隨 jook.setGravity。每步 1/60 秒 (畫面慢時結果也接近相同)。
+//   · 請用 jook.setBox + jook.setAnchor(id, true) 固定牆 — 否則水會把牆推開。
+//   · 液體是物件 (obj.id.Xpos 等), 但單個粒子不是物件。
+//
+// ── 例 ─────────────────────────────────
+//   jook.setMaterial("water", 0.1, 1, 0);
+//   fl.setFluidMate("water", 0.1, 0.3);
+//   fl.setLiquid([0, 0.3, 0], [2, 0.5, 2], "pool", "#3a8cff");
+//   jook.setObjMaterialAs("pool", "water");
+//   fl.pour("pool", [0, 2, 0], [0, -1, 0], 150);
+//   範例專案: examples/fluwery

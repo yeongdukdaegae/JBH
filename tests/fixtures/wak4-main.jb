@@ -66,6 +66,16 @@ run{
     wak.setSoftBody("gc3", true);
     wak.setSelfResist("gc3", 1.5);
     wak.setDebrisLife("gc3", 300);
+    wak.setMembrane([-3, 2, 16], [3, 3], "m5", 0.4, "#eeeeee");
+    jook.setObjMaterialAs("m5", "paper");
+    wak.setSelfResist("m5", 0);
+    oje.setSphere([-3, 8, 16], [1, 1, 1], "b5", "#ff5d8f");
+    jook.setBall([-3, 8, 16], 0.5, "b5", 0.1, true);
+    oje.setCube([-20, -14, 0], [1.5, 1.5, 1.5], "gc4", "#4de2b4");
+    jook.setBox([-20, -14, 0], [1.5, 1.5, 1.5], "gc4", 0.1, true);
+    jook.setObjMaterialAs("gc4", "glass");
+    wak.setSoftBody("gc4", true);
+    wak.setSelfResist("gc4", 0);
     wak.setDebrisCollide("gc3", false);
     wak.setVunerable([4, 4, 4], 2.5, "sa");
     print("wak4 soft vul " + wak.getVunerable([4, 4, 4], "sa"));
@@ -76,6 +86,7 @@ run{
     print("wak4 soft rest " + (obj.sa.Ypos > -20.2 && obj.sa.Ypos < -19.4) + (obj.sb.Ypos > -20.2 && obj.sb.Ypos < -19.4));
     print("wak4 shatter " + (wak.obj.gc1.pieces > 1) + " whole " + wak.obj.gc2.pieces + " plain " + wak.obj.ground.pieces);
     print("wak4 debris gone " + wak.obj.gc3.pieces);
+    print("wak4 invariant " + (obj.b5.Ypos > 2.4 && obj.b5.Ypos < 2.8) + " " + (obj.gc4.Ypos > -19.3 && obj.gc4.Ypos < -19.2) + " " + wak.obj.gc4.pieces);
     jaw.deBug("wak4-bad1.jb") save as ("e1");
     jaw.deBug("wak4-bad2.jb") save as ("e2");
     jaw.deBug("wak4-bad3.jb") save as ("e3");

@@ -1,0 +1,50 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Fluwery call fl;
+// Fluwery (액체) 시험 — CI · 로컬 같은 줄
+//   ① 물통 안 상자 모양 물 (입자 수 = 크기 ÷ 간격) · ② 나무 상자는 뜨고 쇠공은 가라앉음 · ③ 붓기 = 입자가 늘어남 · 멈춤 = 그대로 · ④ 틀린 값 = 그 줄 오류
+func wall(string id, float x, float y, float z, float w, float h, float d){
+    oje.setCube([x, y, z], [w, h, d], id, "#55606e");
+    jook.setBox([x, y, z], [w, h, d], id, 0.1, false);
+    jook.setAnchor(id, true);
+}
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 1.4, 3], [0, 0.4, 0]);
+    jook.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0.1, false);
+    wall("wl", -1.1, 0.6, 0, 0.2, 1.2, 2);
+    wall("wr", 1.1, 0.6, 0, 0.2, 1.2, 2);
+    wall("wb", 0, 0.6, -1.1, 2.4, 1.2, 0.2);
+    wall("wf", 0, 0.6, 1.1, 2.4, 1.2, 0.2);
+    jook.setMaterial("water", 0, 1, 0);
+    fl.setFluidMate("water", 0.1, 0.3);
+    fl.setLiquid([0, 0.35, 0], [1.92, 0.6, 1.92], "lake", "#3a8cff");
+    jook.setObjMaterialAs("lake", "water");
+    print("flu count " + fl.count("lake"));
+    jaw.wait(1200);
+    jook.setMaterial("wood", 0.5, 0.5, 0.1);
+    jook.setMaterial("iron", 0.5, 7.8, 0.1);
+    oje.setCube([-0.4, 1.4, 0], [0.4, 0.4, 0.4], "bx", "#d9a35b");
+    jook.setBox([-0.4, 1.4, 0], [0.4, 0.4, 0.4], "bx", 0.1, true);
+    jook.setObjMaterialAs("bx", "wood");
+    oje.setSphere([0.4, 1.4, 0], [0.3, 0.3, 0.3], "ib", "#c8ccd4");
+    jook.setBall([0.4, 1.4, 0], 0.15, "ib", 0.1, true);
+    jook.setObjMaterialAs("ib", "iron");
+    var int call before = fl.count("lake");
+    fl.pour("lake", [0, 1.6, 0.5], [0, -1, 0], 200);
+    jaw.wait(1000);
+    fl.stopPour("lake");
+    var int call poured = fl.count("lake") - before;
+    jaw.wait(2500);
+    print("flu float " + (obj.bx.Ypos > 0.45 && obj.bx.Ypos < 0.9) + " sink " + (obj.ib.Ypos < 0.3));
+    print("flu pour " + (poured > 120 && poured < 280) + " stop " + (fl.count("lake") == before + poured) + " none " + fl.count("nothing"));
+    jaw.deBug("flu-bad.jb") save as ("e1");
+    jaw.deBug("flu-bad2.jb") save as ("e2");
+    jaw.wait(100);
+    print("flu bad " + e1.bugOn + e2.bugOn);
+    print(e1.bugMsg); print(e2.bugMsg);
+    print("flu ok");
+    jaw.terminate();
+}

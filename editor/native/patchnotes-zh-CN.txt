@@ -1,5 +1,7 @@
 0.9.3c
 新增
+· Fluwery (Use Fluwery call fl; · obJector 下属 · 3D 液体): fl.setLiquid([x, y, z], [w, h, d], "id", 颜色); = 用粒子填满盒子的液体 (PBF · 表面为平滑模型) · fl.pour / stopPour = 水龙头 · fl.setFluidMate("mat", 粘性, 表面张力); · 密度来自 jook 材质 (浮起 · 下沉) · fl.setSpacing · 值 fl.count("id") · 示例 examples/fluwery (水 · 蜂蜜 · 水银)
+· wakppuBall: wak.setSelfResist("id", 0); = 不变刚体 (不撕裂也不变形 · 橡胶膜像板一样变硬)
 · 右侧边栏: 插件可在编辑器右侧放置可折叠的面板 (右侧栏图标 · 标题中的 — 折叠 · 拖动左边缘调整宽度 · 下次保持) · 插件 API II 新增 side · sideOn · sideShown
 · 官方插件 Styler: 右侧边栏中「代码」= 当前文件的 run · func (C · JS · Python 为函数 · 类) 及其分支 · 调用 ·「项目」= 文件之间的连接 (Use · setup · deBug · extends · #include · import) · 点击跳到该行 / 打开该文件 · Ctrl+Shift+Y
 · 3D 绘制 · 弹弓示例优化: 无需裁剪的三角形直接加入 · 排序只排序号 · 减少软体顶点计算 (绘制约快 20% · 软体之间碰撞改用网格哈希, 物理约快 35%)
