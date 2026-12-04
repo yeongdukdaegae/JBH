@@ -359,6 +359,7 @@ wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall 
 wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 장력 한계를 넘으면 끊어짐 [장력 한계, 촘촘함, 연결부 수]
 wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · 취약점: 그 점의 Force 한계
 wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 격자 점의 Force 한계 (float)
+wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · 말랑한 몸이 갈라진 조각 수 (읽기 전용)
 wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · 물체 전체의 Force 한계 (작으면 제 무게에 찢어짐)
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 네 변이 고정된 고무막 (3D · 공이 떨어지면 출렁이며 튕겨 냄)
 @stmt	if	snippet		if [$0]{\n    \n}	조건문

@@ -4,7 +4,7 @@ Use jook call jook;
 Use wakppuBall call wak;
 // wakppuBall 장력 · 파열 (wak.setAdvMate · setVunerable · getVunerable) 시험 — CI · 로컬 같은 줄
 //   ① 파열이 켜진 「종이」 고무막은 떨어진 공에 찢어져 공이 빠져나감 · ② 파열이 꺼진 「고무」 고무막은 버팀
-//   ③ setVunerable / getVunerable (Force · 격자 점 · 처음 만들 때 맨 왼쪽 아래 = [0, 0, 0]) · setSelfResist (Force 한계 0.05 = 제 무게에 찢어짐 · 50 = 버팀) · ④ 연결부 수 6 · 26 말랑한 몸 · ⑤ 틀린 값 = 그 줄 오류
+//   ③ setVunerable / getVunerable (Force · 격자 점 · 처음 만들 때 맨 왼쪽 아래 = [0, 0, 0]) · setSelfResist (Force 한계 0.05 = 제 무게에 찢어짐 · 50 = 버팀) · ④ 연결부 수 6 · 26 말랑한 몸 · ⑤ 유리 정육면체 (압축 한계 0.5) 가 떨어져 조각남 (pieces > 1) · 버티는 것은 1 · 말랑하지 않으면 0 · ⑥ 틀린 값 = 그 줄 오류
 run{
     oje.setDisplay();
     oje.setupObject();
@@ -48,6 +48,18 @@ run{
     jook.setBox([12, -18, 0], [1, 1, 1], "sb", 0.2, true);
     jook.setObjMaterialAs("sb", "j26");
     wak.setSoftBody("sb", true);
+    jook.setMaterial("glass", 0.5, 1, 0.1, [4, 1, 0.8, 0.3]);
+    wak.setAdvMate("glass", true, [1.3, 0, 18, 0.5]);
+    oje.setCube([20, -14, 0], [1.5, 1.5, 1.5], "gc1", "#4de2b4");
+    jook.setBox([20, -14, 0], [1.5, 1.5, 1.5], "gc1", 0.1, true);
+    jook.setObjMaterialAs("gc1", "glass");
+    wak.setSoftBody("gc1", true);
+    wak.setSelfResist("gc1", 1.5);
+    oje.setCube([26, -14, 0], [1.5, 1.5, 1.5], "gc2", "#4de2b4");
+    jook.setBox([26, -14, 0], [1.5, 1.5, 1.5], "gc2", 0.1, true);
+    jook.setObjMaterialAs("gc2", "glass");
+    wak.setSoftBody("gc2", true);
+    wak.setSelfResist("gc2", 200);
     wak.setVunerable([4, 4, 4], 2.5, "sa");
     print("wak4 soft vul " + wak.getVunerable([4, 4, 4], "sa"));
     jaw.wait(4000);
@@ -55,6 +67,7 @@ run{
     print("wak4 rubber holds " + (obj.b2.Ypos > 1.5 && obj.b2.Ypos < 2.6));
     print("wak4 self torn " + (obj.b3.Ypos < 0) + " resist holds " + (obj.b4.Ypos > 1.5 && obj.b4.Ypos < 2.6));
     print("wak4 soft rest " + (obj.sa.Ypos > -20.2 && obj.sa.Ypos < -19.4) + (obj.sb.Ypos > -20.2 && obj.sb.Ypos < -19.4));
+    print("wak4 shatter " + (wak.obj.gc1.pieces > 1) + " whole " + wak.obj.gc2.pieces + " plain " + wak.obj.ground.pieces);
     jaw.deBug("wak4-bad1.jb") save as ("e1");
     jaw.deBug("wak4-bad2.jb") save as ("e2");
     jaw.deBug("wak4-bad3.jb") save as ("e3");

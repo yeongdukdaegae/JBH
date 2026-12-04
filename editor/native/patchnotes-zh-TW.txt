@@ -3,7 +3,7 @@
 · wakppuBall (Use wakppuBall call wak; · DisPlayer · obJector 子函式庫) — 柔軟: 在使用它的檔案中 setMaterial 接受第五項 [分割, 混合, 剛度, 阻尼] → 用 setObjMaterialAs 賦予後物件被分成晶格部件，碰撞時壓扁、鼓出並晃動著恢復 (2D colliders · 3D jook · 僅繪製 · 碰撞形狀不變) · wak.poke("id", [x, y], 力); 按壓一點
 · wakppuBall 第 3 階段 (3D) — wak.setSoftBody("id", true); = 柔軟的 jook 物體變成真正的軟體 (粒子 + 形狀匹配 · 碰撞形狀也變形 · 像果凍一樣彈跳堆積) · wak.setMembrane([x, y, z], [w, d], "id", 剛度, 顏色); = 四邊固定的橡膠膜 (落下的球會陷下並彈回) · 範例 examples/rubberDrop (往橡膠膜上丟球 · 6 種地面)
 · 修正軟體被用力壓扁後一直凹著不恢復 (相鄰約束也保持原方向 · 在地面上不停彈跳也會衰減) · wak.setSquashable("id", bit); = 故意保持凹坑 (躲避球) · 值 wak.obj.id.softBody · wak.obj.id.squashable (可讀寫)
-· wakppuBall 張力 · 破裂: wak.setAdvMate("材質", 破裂, [張力極限, 密度, 連接數]); (橡膠膜會撕出破洞 · 碎片) · wak.setVunerable([x, y, z], Force, "id"); · 值 wak.getVunerable([x, y, z], "id") · Force (隨質量增大的力): setVunerable 的值 = 弱點的 Force 極限 (float) · wak.setSelfResist("id", Force); = 整個物體的 Force 極限 (太小會被自重撕裂)
+· wakppuBall 張力 · 破裂: wak.setAdvMate("材質", 破裂, [張力極限, 密度, 連接數]); (橡膠膜會撕出破洞 · 碎片) · wak.setVunerable([x, y, z], Force, "id"); · 值 wak.getVunerable([x, y, z], "id") · Force (隨質量增大的力): setVunerable 的值 = 弱點的 Force 極限 (float) · wak.setSelfResist("id", Force); = 整個物體的 Force 極限 (太小會被自重撕裂) · 軟體也會裂成碎片 (值 wak.obj.id.pieces) · setAdvMate 第四項 = 壓縮極限 (密度 · 省略時按材質密度)
 · 伺服器主控台命令 (EXE · server.bat 視窗 · node · python 助手) — /list · /kick · /banip · /banid · /unban · /bans · /help · 其他行進入 zer.receive: ["console", 0, 行, 0, 0] · zer.setId · zer.kick · zer.banIp · zer.banId · zer.unban · 運算式 zer.idOf · zer.bans · 封鎖清單 data/bans.json (重新啟動後仍保留)
 · oje.setExRender(距離); — 超過該距離的 3D 逐漸融入霧 (背景色)，紋理變模糊 · 超過2倍距離不繪製 (0 = 關閉)
 · oje.setAntiAliasing(true); — 讓 3D 邊緣鋸齒變平滑 (EXE = 以2倍大小繪製後縮小 · HTML · APK 由瀏覽器始終處理)

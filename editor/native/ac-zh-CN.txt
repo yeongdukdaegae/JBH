@@ -359,6 +359,7 @@ wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall 
 wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 超过张力极限即断开 [极限, 密度, 连接数]
 wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · 弱点: 该点的 Force 极限
 wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 格点的 Force 极限 (float)
+wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · 软体裂成的碎片数 (只读)
 wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · 整个物体的 Force 极限 (太小会被自重撕裂)
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四边固定的橡胶膜 (3D · 把落下的球弹回)
 @stmt	if	snippet		if [$0]{\n    \n}	条件语句

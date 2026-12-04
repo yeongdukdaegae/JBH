@@ -398,14 +398,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (e->colLib) {
             const char *al = mod_use(M, e->colLib); if (!al) aliasErr(e->colLib, e);
             if (e->key == K_ANIFR) { if (strcmp(al, MAG_ID)) E(e, "'%s.obj.….%s' 는 Magellan 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al); }
-            else if (e->key == K_WSQ || e->key == K_WSB) { if (strcmp(al, WAK_ID)) E(e, "'%s.obj.….%s' 는 wakppuBall 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al); }
+            else if (e->key == K_WSQ || e->key == K_WSB || e->key == K_WPC) { if (strcmp(al, WAK_ID)) E(e, "'%s.obj.….%s' 는 wakppuBall 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al); }
             else if (e->key >= K_ROTX) { if (strcmp(al, BOX_ID)) E(e, "'%s.obj.….%s' 는 jook 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al); }
             else if (strcmp(al, COL_ID) && strcmp(al, BOX_ID)) E(e, "'%s.obj.….%s' 는 colliders · jook 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al);
         }
         if (!e->id && !M->bound) E(e, "obj.%s 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 obj.id.%s)", e->prop, e->prop);
         if (STR_KEY(e->key)) return e->ty = TY_STRING;
         if (e->key == K_ISTRIG || e->key == K_ISCOL || e->key == K_WSQ || e->key == K_WSB) return e->ty = TY_BIT;
-        if (e->key == K_ANIFR) return e->ty = TY_INT;
+        if (e->key == K_ANIFR || e->key == K_WPC) return e->ty = TY_INT;
         if (e->key == K_ZPOS || e->key == K_ZSCALE || e->key == K_ZVEL || (e->key >= K_ANGLE && e->key <= K_ROTZ)) return e->ty = TY_FLOAT;   /* obJector 의 3D 모델 · 돌아간 각도 (읽기 전용) */
         e->dims[0] = 1; e->dims[1] = 2; e->hasDims = 1; return e->ty = TY_MATRIX;
     case N_OBJKEEP:
@@ -1246,7 +1246,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         ex(tg, sc, ns);
         int t = ex(s->expr, sc, ns);
         char on[160]; if (tg->id) snprintf(on, sizeof on, "obj.%s.%s", tg->id, tg->prop); else snprintf(on, sizeof on, "obj.%s", tg->prop);
-        if (tg->key == K_TRIGID || tg->key == K_ISCOL || tg->key == K_COLID || tg->key == K_ANGLE) E(s, "%s 은(는) 읽기 전용입니다", on);
+        if (tg->key == K_TRIGID || tg->key == K_ISCOL || tg->key == K_COLID || tg->key == K_ANGLE || tg->key == K_WPC) E(s, "%s 은(는) 읽기 전용입니다", on);
         if (tg->key == K_ZPOS || tg->key == K_ZSCALE || tg->key == K_ZVEL || (tg->key >= K_ROTX && tg->key <= K_ROTZ)) { if (!fit(s->expr, t, TY_FLOAT)) E(s->expr, "%s 에는 수를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); return; }
         if (tg->key == K_ISTRIG || tg->key == K_WSQ || tg->key == K_WSB) { if (!fit(s->expr, t, TY_BIT)) E(s->expr, "%s 에는 bit(0 · 1)를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); }
         else if (tg->key == K_COLOR) colorCheck(s->expr, t, on);

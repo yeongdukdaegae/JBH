@@ -107,7 +107,7 @@ static unsigned char *skf(int s) { if (s >= nSKF) { SKF = jb_realloc(SKF, (size_
 static double gravScale = 1, renderLim = 0;
 static int boxN; static void boxStep(void);   /* jook (아래 obJector 부분) */
 /* 머티리얼 (colliders · jook 같이 씀): setMaterial("id", 마찰, 밀도, 반발계수) → obj.id.setObjMaterialAs("id") 가 그 몸에 값을 옮김 */
-typedef struct { const char *id; double f, d, e; int wn; double wb, wk, wd; int adv, rup, acon; double alim, aden; } PhysMat;   /* adv = wak.setAdvMate (rup = 파열 켜짐 · alim = 장력 한계 (늘어난 비율) · aden = 격자 촘촘함 (단위당 마디 · 0 = 기본) · acon = 한 점의 연결부 수) */   /* wn · wb · wk · wd = wakppuBall 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] (wn 0 = 없음) */
+typedef struct { const char *id; double f, d, e; int wn; double wb, wk, wd; int adv, rup, acon; double alim, aden, acmp; } PhysMat;   /* adv = wak.setAdvMate (rup = 파열 켜짐 · alim = 장력 한계 (늘어난 비율) · aden = 격자 촘촘함 (단위당 마디 · 0 = 기본) · acon = 한 점의 연결부 수) */   /* wn · wb · wk · wd = wakppuBall 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] (wn 0 = 없음) */
 static PhysMat *PMATS; static int nPMats;
 static void matSet(Node *c, Env *env);
 static PhysMat *matOf(Node *c, Env *env, int k);
@@ -1074,6 +1074,7 @@ Value gfx_value(Node *e, Env *env) {
         case K_ZVEL: return v_num(o->m3 && o->kind == OK_M3D ? o->m3->bvel[2] : 0);
         case K_ANGLE: return v_num(o->angle);   /* 2D 각도 (도 · 반시계 +) */
         case K_ROTX: case K_ROTY: case K_ROTZ: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(o->m3 && o->kind == OK_M3D ? o->m3->rot[e->key - K_ROTX] : 0); }   /* jook.obj.id.angle.X · Y · Z (3D 모델 회전 · 도 · 처음 0) */
+        case K_WPC: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(!o->soft ? 0 : o->soft->comp ? o->soft->ncomp : 1); }   /* wak.obj.id.pieces — 갈라진 조각 수 (말랑하지 않으면 0 · 하나면 1) */
         case K_WSQ: case K_WSB: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(!o->soft ? 0 : e->key == K_WSQ ? o->soft->squash : o->soft->sb != NULL); }   /* wak.obj.id.squashable · softBody */
         case K_ANIFR: return v_num(o->an ? o->an->k + 1 : -1);
         case K_ISCOL: if (o->kind == OK_M3D && o->m3) return v_num(o->m3->body && o->m3->bcolN == boxN ? 1 : 0); return v_num(o->hasCol && o->colN == physN ? 1 : 0);
@@ -1162,6 +1163,7 @@ int gfx_oassign(Node *s, Env *env) {
         if (o->kind != OK_M3D) RT(s, "'%s' 은(는) 3D 모델이 아니라 angle.X · Y · Z 가 없습니다 (oje.setCube 등으로 만든 것만)", o->id);
         double d = v.k == V_NUM ? v.u.n : 0; v_free(&v); if (!isfinite(d)) RT(s, "각도가 수가 아닙니다"); o->m3->rot[tg->key - K_ROTX] = d; redraw(); return S_OK;
     }
+    if (tg->key == K_WPC) { v_free(&v); RT(s, "pieces 는 읽기 전용입니다"); }
     if (tg->key == K_WSQ || tg->key == K_WSB) { int on = v.k == V_NUM && v.u.n != 0; v_free(&v); wakSet(o, on, tg->key == K_WSQ, s); return S_OK; }   /* wak.obj.id.squashable = bit; · softBody = bit; */
     if (tg->key == K_ZVEL) { if (o->kind != OK_M3D) RT(s, "'%s' 은(는) 3D 모델이 아니라 Zvel 이 없습니다", o->id); o->m3->bvel[2] = v.k == V_NUM ? v.u.n : 0; v_free(&v); return S_OK; }
     if (tg->key == K_ISTRIG && o->kind == OK_M3D && o->m3 && o->m3->btrig) { o->m3->bisTrig = v.u.n != 0; if (!o->m3->bisTrig) o->m3->btrigId = ""; v_free(&v); return S_OK; }
@@ -1605,7 +1607,7 @@ static PhysMat *matOf(Node *c, Env *env, int k) {
  *   그리기에만 (충돌 모양은 단단한 그대로 · 진짜 소프트바디는 다음 단계) · 3D 꼭짓점 · 2D 칸은 블렌딩대로 마디를 따라감 (0 = 가장 가까운 파츠만 · 1 = 부드럽게 섞음) */
 static void softFree(Obj *o) { if (o && o->soft) { sbFree(o->soft); free(o->soft->vul); free(o->soft->u); free(o->soft->v); free(o->soft); o->soft = NULL; } }
 static Soft *softDup(const Soft *s) {
-    if (!s) return NULL; Soft *d = jb_alloc(sizeof(Soft)); *d = *s; d->sb = NULL;
+    if (!s) return NULL; Soft *d = jb_alloc(sizeof(Soft)); *d = *s; d->sb = NULL; d->comp = NULL; d->ncomp = 0;
     d->u = jb_calloc(sizeof(float) * 3 * s->nn); d->v = jb_calloc(sizeof(float) * 3 * s->nn); d->idle = 1;
     if (s->vul) { d->vul = jb_alloc(sizeof(double) * s->nn); memcpy(d->vul, s->vul, sizeof(double) * s->nn); }
     return d;
@@ -1634,6 +1636,7 @@ static void softAttach(Obj *o, const PhysMat *t) {
     }
     o->soft->blend = t->wb; o->soft->k = t->wk; o->soft->damp = t->wd; softBox(o);
     o->soft->conn = t->adv ? t->acon : 0; o->soft->rup = t->adv && t->rup; o->soft->lim = t->alim;
+    o->soft->cmin = !t->adv ? 0 : t->acmp >= 0 ? t->acmp : 0.8 * (t->d > 0 ? t->d : 1) / ((t->d > 0 ? t->d : 1) + 1);   /* 압축 한계: 넷째 칸 · 없으면 밀도로 (밀도 1 = 0.4 · 2.8 = 0.59) */
 }
 /* 블렌딩: 칸 안 자리 t (0 ~ 1) 를 날카롭게 — 1 = 그대로 (부드럽게 섞음) · 0 = 계단 (가장 가까운 마디) */
 static double softSharp(double t, double b) { if (b >= 1) return t; double w = b < 1e-3 ? 1e-3 : b, r = (t - 0.5) / w + 0.5; return r < 0 ? 0 : r > 1 ? 1 : r; }
@@ -1644,13 +1647,23 @@ void soft_at(const Soft *s, const double *q, double *d) {
         double g = q[a] * n; if (!(g > 0)) g = 0; if (g > n) g = n;
         int k = (int)floor(g); if (k >= n) k = n - 1; i[a] = k; t[a] = softSharp(g - k, s->blend);
     }
-    int corners = s->dim == 3 ? 8 : 4;
+    int corners = s->dim == 3 ? 8 : 4, want = -1; double ws = 0;
+    if (s->comp) {   /* 갈라졌으면 가장 가까운 마디의 조각에 속한 모서리만 섞음 (다른 조각으로 늘어나지 않게) */
+        double bw = -1;
+        for (int c = 0; c < corners; c++) { double w = 1; int idx = 0, mul = 1; for (int a = 0; a < s->dim; a++) { int b = (c >> a) & 1; w *= b ? t[a] : 1 - t[a]; idx += (i[a] + b) * mul; mul *= N; } if (w > bw) { bw = w; want = s->comp[idx]; } }
+    }
     for (int c = 0; c < corners; c++) {
         double w = 1; int idx = 0, mul = 1;
         for (int a = 0; a < s->dim; a++) { int b = (c >> a) & 1; w *= b ? t[a] : 1 - t[a]; idx += (i[a] + b) * mul; mul *= N; }
-        if (w == 0) continue;
-        for (int a = 0; a < s->dim; a++) d[a] += w * s->u[idx * 3 + a];
+        if (w == 0 || (want >= 0 && s->comp[idx] != want)) continue;
+        ws += w; for (int a = 0; a < s->dim; a++) d[a] += w * s->u[idx * 3 + a];
     }
+    if (want >= 0 && ws > 1e-12) for (int a = 0; a < s->dim; a++) d[a] /= ws;
+}
+int soft_comp(const Soft *s, const double *q) {   /* 그 자리에서 가장 가까운 마디의 조각 */
+    if (!s->comp) return 0; int n = s->n, N = n + 1, idx = 0, mul = 1;
+    for (int a = 0; a < s->dim; a++) { double g = q[a] * n; if (!(g > 0)) g = 0; if (g > n) g = n; idx += (int)lround(g) * mul; mul *= N; }
+    return s->comp[idx];
 }
 static void softNodeP(const Soft *s, int idx, double *p) {   /* 마디 자리 (정규화 · 가운데 0 · -0.5 ~ 0.5) */
     int N = s->n + 1; for (int a = 0; a < 3; a++) { p[a] = a < s->dim ? (double)(idx % N) / s->n - 0.5 : 0; idx /= N; }
@@ -1734,13 +1747,15 @@ static int wakCall(Node *c, Env *env, const char *n) {
     if (IS("setAdvMate")) {   /* wak.setAdvMate("머티리얼", 파열 bit, [장력 한계, 촘촘함, 연결부 수]) */
         PhysMat *t = matOf(c, env, 0); int on = evn(c->args.v[1], env) != 0;
         Value L = ev(c->args.v[2], env); Node *a = c->args.v[2]; double w[3];
-        if (L.k != V_LIST || L.u.l->n != 3) { v_free(&L); RT(a, "셋째 칸은 [장력 한계, 촘촘함, 연결부 수] 입니다"); }
+        if (L.k != V_LIST || (L.u.l->n != 3 && L.u.l->n != 4)) { v_free(&L); RT(a, "셋째 칸은 [장력 한계, 촘촘함, 연결부 수(, 압축 한계)] 입니다"); }
+        int nL = L.u.l->n; double cm = -1;
+        if (nL == 4) { Value x = L.u.l->items[3]; if (x.k != V_NUM || !(x.u.n >= 0 && x.u.n < 1)) { v_free(&L); RT(a, "압축 한계는 0 ~ 1 미만입니다 (원래 길이의 몇 배까지 눌리는지 · 0 = 없음)"); } cm = x.u.n; }
         for (int q = 0; q < 3; q++) { Value x = L.u.l->items[q]; if (x.k != V_NUM || !isfinite(x.u.n)) { v_free(&L); RT(a, "[장력 한계, 촘촘함, 연결부 수] 의 %d번째가 수가 아닙니다", q + 1); } w[q] = x.u.n; }
         v_free(&L);
         if (!(w[0] > 1)) RT(a, "장력 한계는 1 보다 큽니다 (원래 길이의 몇 배까지 늘어나면 끊어지는지 · 받은 값: %g)", w[0]);
         if (!(w[1] >= 0 && w[1] <= 64)) RT(a, "촘촘함은 0 ~ 64 입니다 (단위 길이당 격자 점 · 0 = 기본 · 받은 값: %g)", w[1]);
         int cn = (int)w[2]; if (w[2] != cn || (cn && cn != 4 && cn != 6 && cn != 8 && cn != 18 && cn != 26)) RT(a, "연결부 수는 0 (기본) · 4 · 6 · 8 (고무막) · 6 · 18 · 26 (말랑한 몸) 입니다 (받은 값: %g)", w[2]);
-        t->adv = 1; t->rup = on; t->alim = w[0]; t->aden = w[1]; t->acon = cn; return S_OK;
+        t->adv = 1; t->rup = on; t->alim = w[0]; t->aden = w[1]; t->acon = cn; t->acmp = cm; return S_OK;
     }
     if (IS("setSelfResist")) {   /* wak.setSelfResist("id", Force) — 물체 전체의 Force 한계 (연결부가 이보다 큰 힘을 받으면 끊어짐 · 자기 무게를 못 이기면 스스로 찢어짐 · 0 = 없음) */
         const char *in = jb_in(idArg(c, 0, env)); double f = numArg(c->args.v[1], env); if (!(f >= 0) || !isfinite(f)) RT(c->args.v[1], "Force 는 0 이상입니다 (0 = 한계 없음 · 받은 값: %g)", f);
@@ -2023,7 +2038,7 @@ static int bodyOverlapAABB(Obj *a, Obj *b) {   /* 트리거 판정 (둘레 상�
  *     입자 하나하나가 바닥 · 다른 몸 · 고무막 · 다른 소프트바디에 부딪힘 → 충돌 모양도 실제로 찌그러짐 · 모델은 그 마디 (2단계 격자) 를 따라 그려짐
  *   wak.setMembrane([x, y, z], [w, d], "id", 강성, 색): 네 변이 고정된 고무막 (격자 입자 · XPBD 길이 묶음) — 공 · 상자 · 소프트바디가 떨어지면 출렁이며 튕겨 냄
  *   jook 가 1/480 초씩 (wak 가 있을 때만) 걷고, 한 걸음마다 단단한 몸 → 입자 (위치 기반 · 서로 밀어냄: 질량 비) */
-typedef struct SB { int np, nc; int (*cs)[2]; double *cl; unsigned char *ok; double *x, *xp, *v, *r; unsigned char *surf; double pr, im, mu, bl[3], c[3], R[9], G[9], om, q[4], AqqI[9], last[3], lastV[3], vc[3], rad; int hit; const char *hitId; } SB;
+typedef struct SB { int np, nc; int (*cs)[2]; double *cl; unsigned char *ok, *lk; int *comp, ncomp, split, cdirty, big; double *kc, *kR, *kG, *kq, *krc, *kAI; int *kn; double *x, *xp, *v, *r; unsigned char *surf; double pr, im, mu, bl[3], c[3], R[9], G[9], om, q[4], AqqI[9], last[3], lastV[3], vc[3], rad; int hit; const char *hitId; } SB;
 typedef struct Memb { const char *id; Model3 *md; int nx, nz, np, nc; double *x, *xp, *v; int (*cs)[2]; double *cl; unsigned char *pin; double x0, z0, y0, dx, dz, pr, im, alpha, w, d;
     const char *mat; double k, P[3]; char color[8]; int conn, rup, torn, tdirty; double lim; unsigned char *ok; int *li; double *vul, selfRes; int (*t0[2])[3]; float (*u0[2])[6]; int n0[2]; } Memb;   /* mat = 입힌 머티리얼 (setAdvMate) · ok = 연결부가 살아 있음 · li = 마디마다 [오른쪽, 앞, 대각 a-d, 대각 c-e] 연결 번호 · vul = setVunerable · t0 · u0 = 처음 삼각형 (찢어지면 빼고 다시 씀) */
 static Memb **MBS; static int nMBS;
@@ -2064,12 +2079,34 @@ static int inv3(const double *M, double *O) {
     O[6] = (M[3] * M[7] - M[4] * M[6]) / d; O[7] = (M[1] * M[6] - M[0] * M[7]) / d; O[8] = (M[0] * M[4] - M[1] * M[3]) / d; return 1;
 }
 static SB *sbOf(Obj *o) { return o && o->soft ? o->soft->sb : NULL; }
-static void sbFree(Soft *s) { SB *b = s ? s->sb : NULL; if (!b) return; free(b->x); free(b->xp); free(b->v); free(b->r); free(b->surf); free(b->cs); free(b->cl); free(b->ok); free(b); s->sb = NULL; }
+static void sbFree(Soft *s) { SB *b = s ? s->sb : NULL; if (!b) return; free(b->x); free(b->xp); free(b->v); free(b->r); free(b->surf); free(b->cs); free(b->cl); free(b->ok); free(b->lk); free(b->comp); free(b->kc); free(b->kR); free(b->kG); free(b->kq); free(b->krc); free(b->kAI); free(b->kn); free(b); s->sb = NULL; s->comp = NULL; }
 static void sbOff(Obj *o) {
     SB *b = sbOf(o); if (!b) return; M3 *m = o->m3;
     memcpy(m->bvel, b->vc, sizeof b->vc);
     if (m->brot) memcpy(m->boff, b->bl, sizeof b->bl); else mvR(b->R, b->bl, m->boff);
     sbFree(o->soft); memset(o->soft->u, 0, sizeof(float) * 3 * o->soft->nn); memset(o->soft->v, 0, sizeof(float) * 3 * o->soft->nn); o->soft->idle = 1; redraw();
+}
+/* 조각 (wakppuBall 파열): 살아 있는 연결부로 이어진 입자끼리 한 조각 — 조각마다 따로 모양 맞추기 (한 덩이면 예전 그대로) */
+static int ufFind(int *p, int x) { while (p[x] != x) { p[x] = p[p[x]]; x = p[x]; } return x; }
+static void sbComps(SB *b, Soft *s) {
+    b->cdirty = 0; int np = b->np, *p = jb_alloc(sizeof(int) * np), *id = jb_alloc(sizeof(int) * np);
+    for (int i = 0; i < np; i++) { p[i] = i; id[i] = -1; }
+    for (int q = 0; q < b->nc; q++) if (b->ok[q]) { int a = ufFind(p, b->cs[q][0]), c = ufFind(p, b->cs[q][1]); if (a != c) p[a] = c; }
+    int k = 0; for (int i = 0; i < np; i++) { int r = ufFind(p, i); if (id[r] < 0) id[r] = k++; }
+    if (k == 1 && !b->split) { free(p); free(id); return; }
+    int *comp = jb_alloc(sizeof(int) * np); for (int i = 0; i < np; i++) comp[i] = id[ufFind(p, i)];
+    double *kq = jb_alloc(sizeof(double) * 4 * k);
+    for (int i = np - 1; i >= 0; i--) memcpy(&kq[comp[i] * 4], b->split ? &b->kq[b->comp[i] * 4] : b->q, sizeof(double) * 4);   /* 새 조각은 그 입자가 있던 조각의 돌림에서 시작 */
+    free(b->comp); free(b->kq); b->comp = comp; b->kq = kq; b->ncomp = k;
+    b->kc = jb_realloc(b->kc, sizeof(double) * 3 * k); b->kR = jb_realloc(b->kR, sizeof(double) * 9 * k); b->kG = jb_realloc(b->kG, sizeof(double) * 9 * k);
+    b->krc = jb_realloc(b->krc, sizeof(double) * 3 * k); b->kAI = jb_realloc(b->kAI, sizeof(double) * 9 * k); b->kn = jb_realloc(b->kn, sizeof(int) * k);
+    memset(b->krc, 0, sizeof(double) * 3 * k); memset(b->kn, 0, sizeof(int) * k);
+    for (int i = 0; i < np; i++) { int c = comp[i]; b->kn[c]++; for (int a = 0; a < 3; a++) b->krc[c * 3 + a] += b->r[i * 3 + a]; }
+    for (int c = 0; c < k; c++) for (int a = 0; a < 3; a++) b->krc[c * 3 + a] /= b->kn[c];
+    double *Aq = jb_calloc(sizeof(double) * 9 * k);
+    for (int i = 0; i < np; i++) { int c = comp[i]; double d[3]; for (int a = 0; a < 3; a++) d[a] = b->r[i * 3 + a] - b->krc[c * 3 + a]; for (int a = 0; a < 3; a++) for (int e = 0; e < 3; e++) Aq[c * 9 + a * 3 + e] += d[a] * d[e]; }
+    b->big = 0; for (int c = 0; c < k; c++) { if (!inv3(&Aq[c * 9], &b->kAI[c * 9])) memset(&b->kAI[c * 9], 0, sizeof(double) * 9); if (b->kn[c] > b->kn[b->big]) b->big = c; }
+    free(Aq); free(p); free(id); b->split = 1; s->comp = b->comp; s->ncomp = k;
 }
 static void sbOn(Obj *o) {
     Soft *s = o->soft; M3 *m = o->m3; int n = s->n, N = n + 1, np = s->nn;
@@ -2113,6 +2150,7 @@ static void sbOn(Obj *o) {
             }
         }
         b->ok = jb_alloc(b->nc ? b->nc : 1); memset(b->ok, 1, b->nc ? b->nc : 1);
+        b->lk = jb_alloc(b->np ? b->np : 1); memset(b->lk, 0, b->np ? b->np : 1);
         for (int q = 0; q < b->nc; q++) { double *u = &b->r[b->cs[q][0] * 3], *w = &b->r[b->cs[q][1] * 3]; int e; for (e = 0; e < 3; e++) b->cl[q * 3 + e] = w[e] - u[e]; }
     }
     memcpy(b->R, R, sizeof R); m2q(R, b->q); memcpy(b->c, c, sizeof c);
@@ -2194,6 +2232,28 @@ static void wakSub(Obj **B, int nb, double h) {
     /* 2. 모양 맞추기 (돌림 + 부피를 지키는 늘임을 섞음 · 강성 → 원래 모양으로 가는 빠르기 (2단계와 같은 진동수)) */
     for (int i = 0; i < nb; i++) {
         SB *b = sbOf(B[i]); if (!b) continue; Soft *s = B[i]->soft;
+        if (b->split) {   /* 조각마다 모양 맞추기 */
+            int K = b->ncomp; double *A = jb_calloc(sizeof(double) * 9 * K), f = 0.8 + 7.2 * s->k, om = 2 * M_PI * f, al = om * h * om * h, beta = 0.45 * (1 - s->k); if (al > 1) al = 1; if (b->im <= 0) al = 1;
+            memset(b->kc, 0, sizeof(double) * 3 * K);
+            for (int p = 0; p < b->np; p++) for (int a = 0; a < 3; a++) b->kc[b->comp[p] * 3 + a] += b->x[p * 3 + a] / b->kn[b->comp[p]];
+            for (int p = 0; p < b->np; p++) { int c = b->comp[p]; for (int a = 0; a < 3; a++) { double d = b->x[p * 3 + a] - b->kc[c * 3 + a]; for (int e = 0; e < 3; e++) A[c * 9 + a * 3 + e] += d * (b->r[p * 3 + e] - b->krc[c * 3 + e]); } }
+            for (int c = 0; c < K; c++) {
+                double *R = &b->kR[c * 9], *G = &b->kG[c * 9], T[9];
+                if (b->kn[c] < 2) { static const double I[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}; memcpy(R, I, sizeof I); memcpy(G, I, sizeof I); continue; }
+                polarQ(&A[c * 9], &b->kq[c * 4]); q2m(&b->kq[c * 4], R); memcpy(G, R, sizeof T);
+                if (beta > 0 && b->kn[c] >= 4) {
+                    const double *AI = &b->kAI[c * 9];
+                    for (int a = 0; a < 3; a++) for (int e = 0; e < 3; e++) T[a * 3 + e] = A[c * 9 + a * 3] * AI[e] + A[c * 9 + a * 3 + 1] * AI[3 + e] + A[c * 9 + a * 3 + 2] * AI[6 + e];
+                    double dt = det3(T); if (dt > 1e-6) { double k = 1 / cbrt(dt); for (int q = 0; q < 9; q++) G[q] = beta * T[q] * k + (1 - beta) * R[q]; }
+                }
+            }
+            for (int p = 0; p < b->np; p++) { int c = b->comp[p]; double rl[3], gp[3]; for (int a = 0; a < 3; a++) rl[a] = b->r[p * 3 + a] - b->krc[c * 3 + a]; mvR(&b->kG[c * 9], rl, gp); for (int a = 0; a < 3; a++) b->x[p * 3 + a] += (b->kc[c * 3 + a] + gp[a] - b->x[p * 3 + a]) * al; }
+            {   /* 오브젝트 틀 = 가장 큰 조각 (그 조각이 원래 자리에 있을 때의 몸 가운데) */
+                int g = b->big; double d[3]; memcpy(b->R, &b->kR[g * 9], sizeof b->R); memcpy(b->G, &b->kG[g * 9], sizeof b->G); mvR(b->R, &b->krc[g * 3], d);
+                for (int a = 0; a < 3; a++) b->c[a] = b->kc[g * 3 + a] - d[a]; m2q(b->R, b->q);
+            }
+            b->om = om; free(A); continue;
+        }
         double c[3] = {0, 0, 0}; for (int p = 0; p < b->np; p++) for (int a = 0; a < 3; a++) c[a] += b->x[p * 3 + a] / b->np;
         double A[9] = {0}; for (int p = 0; p < b->np; p++) { double *r = &b->r[p * 3]; for (int a = 0; a < 3; a++) { double d = b->x[p * 3 + a] - c[a]; for (int e = 0; e < 3; e++) A[a * 3 + e] += d * r[e]; } }
         polarQ(A, b->q); q2m(b->q, b->R); memcpy(b->c, c, sizeof c);
@@ -2229,6 +2289,7 @@ static void wakSub(Obj **B, int nb, double h) {
         SB *b = sbOf(B[i]); if (!b) continue; Obj *oi = B[i];
         double bc[3] = {0, 0, 0}; for (int p = 0; p < b->np; p++) for (int a = 0; a < 3; a++) bc[a] += b->x[p * 3 + a] / b->np;
         double br = b->rad * 1.8 + b->pr; int nn = 0;
+        if (b->split) { double r2 = 0; for (int p = 0; p < b->np; p++) { double d[3] = {b->x[p * 3] - bc[0], b->x[p * 3 + 1] - bc[1], b->x[p * 3 + 2] - bc[2]}; r2 = fmax(r2, dot3g(d, d)); } br = sqrt(r2) + 2 * b->pr; }   /* 조각이 흩어지면 감싸는 공도 커짐 */
         for (int j = 0; j < nb; j++) { BCache *k = &BCC[j]; if (j == i || k->skip) continue; double d[3] = {k->c[0] - bc[0], k->c[1] - bc[1], k->c[2] - bc[2]}, rr = br + k->rad; if (dot3g(d, d) < rr * rr) near[nn++] = j; }
         int nm = 0; for (int k = 0; k < nMBS; k++) { Memb *M = MBS[k]; if (bc[0] + br < M->x0 - M->dx || bc[0] - br > M->x0 + M->w + M->dx || bc[2] + br < M->z0 - M->dz || bc[2] - br > M->z0 + M->d + M->dz || bc[1] - br > M->y0 + 0.5 * fmax(M->w, M->d)) continue; nm++; }
         for (int p = 0; p < b->np; p++) {
@@ -2237,14 +2298,15 @@ static void wakSub(Obj **B, int nb, double h) {
                 BCache *k = &BCC[near[q]]; Obj *oj = k->o;
                 double n[3], dep; if (!pbHitC(k, x, b->pr, n, &dep)) continue;
                 double mu = sqrt(b->mu * (oj->m3->bfricSet ? oj->m3->bfric : 0.5));
-                pbPush(x, xp, b->im, k, n, dep, h, mu); b->hit = 1; b->hitId = oj->id; oj->m3->bcolN = boxN; oj->m3->bcolWith = oi->id;
+                double ipp = b->im; if (b->lk[p]) ipp = b->im / (b->split ? b->kn[b->comp[p]] : b->np);   /* 압축 한계에 닿은 마디는 그 조각 전체가 단단한 덩어리로 받침 (무거운 것도 밀어냄) */
+                pbPush(x, xp, ipp, k, n, dep, h, mu); b->hit = 1; b->hitId = oj->id; oj->m3->bcolN = boxN; oj->m3->bcolWith = oi->id;
             }
             for (int k = 0; nm && k < nMBS; k++) {
                 Memb *M = MBS[k]; int i0, i1, j0, j1; double rr = b->pr + M->pr; mbRange(M, x, rr, &i0, &i1, &j0, &j1);
                 for (int jj = j0; jj <= j1; jj++) for (int ii = i0; ii <= i1; ii++) { int q = ii + jj * (M->nx + 1); if (ppHit(x, b->im, &M->x[q * 3], M->pin[q] ? 0 : M->im, rr)) { b->hit = 1; b->hitId = M->id; } }
             }
             for (int j = i + 1; j < nb; j++) {
-                SB *e = sbOf(B[j]); if (!e) continue; double rr = b->pr + e->pr, rad = e->rad * 1.6 + rr;
+                SB *e = sbOf(B[j]); if (!e) continue; double rr = b->pr + e->pr, rad = e->split ? 1e30 : e->rad * 1.6 + rr;
                 { double dd[3] = {bc[0] - e->c[0], bc[1] - e->c[1], bc[2] - e->c[2]}, R2 = br + rad; if (dot3g(dd, dd) > R2 * R2) continue; }
                 double dc[3] = {x[0] - e->c[0], x[1] - e->c[1], x[2] - e->c[2]}; if (dot3g(dc, dc) > rad * rad) continue;
                 for (int q = 0; q < e->np; q++) if (e->surf[q] && ppHit(x, b->im, &e->x[q * 3], e->im, rr)) { b->hit = e->hit = 1; b->hitId = B[j]->id; e->hitId = oi->id; }
@@ -2268,21 +2330,27 @@ static void wakSub(Obj **B, int nb, double h) {
     /* 4b. 이웃 묶음 — 부딪힘 뒤에 풂 (앞에서 풀면 바닥이 밀어 올린 마디를 다음 걸음에 이웃이 한꺼번에 되밀어 계속 통통 뜀) */
     for (int i = 0; i < nb; i++) {
         SB *b = sbOf(B[i]); if (!b) continue; Soft *s = B[i]->soft; double om = b->om, *G = b->G;
+        if (s->cmin > 0) for (int p = 0; p < b->np; p++) if (b->lk[p]) b->lk[p]--;
         if (b->im > 0) {   /* 이웃 묶음 (XPBD · 강성 = 마디 질량 × ω² × 24) — 목표 틀(G)로 돌린 원래 벡터로 당김 (길이만 지키면 안으로 뒤집힌 움푹이가 그대로 남음 = setSquashable) */
             double at = b->im / (om * om * 24) / (h * h), w = 2 * b->im, k = b->im / (w + at), av = b->im / (om * om * 4) / (h * h), kv = b->im / (w + av);
             double zc = 0.4 + 0.6 * s->damp, kd = 0.5 * (1 - exp(-2 * zc * om * sqrt(24) * h));   /* 묶음 진동수 (ω√24) 의 감쇠비 · 감쇠 0 이어도 0.4 (아니면 바닥에서 멈추지 않고 계속 통통 뜀) */
             for (int q = 0; q < b->nc; q++) {
                 if (!b->ok[q]) continue;
                 double *u = &b->x[b->cs[q][0] * 3], *v = &b->x[b->cs[q][1] * 3], *r0 = &b->cl[q * 3];
+                if (b->split) G = &b->kG[b->comp[b->cs[q][0]] * 9];
                 if (s->rup) {   /* 장력 한계 (늘어난 배) · Force 한계 (setSelfResist · 양 끝 setVunerable) 를 넘으면 그 연결부가 끊어짐 */
                     double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L2 = dot3g(d, d), R2 = dot3g(r0, r0);
-                    if (L2 > s->lim * s->lim * R2) { b->ok[q] = 0; continue; }
+                    if (L2 > s->lim * s->lim * R2) { b->ok[q] = 0; b->cdirty = 1; continue; }
                     double ex = sqrt(L2) - sqrt(R2);
                     if (ex > 0) {
                         double F = ex * k / b->im / (h * h), lv = s->selfRes; int ia = b->cs[q][0], ib = b->cs[q][1];   /* 마디 질량 (1/im) × 옮긴 거리 / h² */
                         if (s->vul) { if (s->vul[ia] > 0 && (lv <= 0 || s->vul[ia] < lv)) lv = s->vul[ia]; if (s->vul[ib] > 0 && (lv <= 0 || s->vul[ib] < lv)) lv = s->vul[ib]; }
-                        if (lv > 0 && F > lv) { b->ok[q] = 0; continue; }
+                        if (lv > 0 && F > lv) { b->ok[q] = 0; b->cdirty = 1; continue; }
                     }
+                }
+                if (s->cmin > 0) {   /* 압축 한계 (밀도) — 원래 길이의 cmin 배보다 짧아지지 않음 (더 누르면 그대로 밀어냄) */
+                    double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L = sqrt(dot3g(d, d)), Lm = s->cmin * sqrt(dot3g(r0, r0));
+                    if (L < Lm * 1.02 && L > 1e-12) { b->lk[b->cs[q][0]] = b->lk[b->cs[q][1]] = 2; if (L < Lm) { double c = (Lm - L) / L / 2; for (int e = 0; e < 3; e++) { u[e] -= d[e] * c; v[e] += d[e] * c; } } }
                 }
                 {   /* 길이 묶음 — 닿은 곳의 무게를 이웃으로 펴 줌 · 묶음 방향 상대 속도도 감쇠 (단단한 묶음이라 감쇠가 없으면 슈퍼볼처럼 튐) */
                     double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L = sqrt(dot3g(d, d)); if (L < 1e-12) continue;
@@ -2295,10 +2363,28 @@ static void wakSub(Obj **B, int nb, double h) {
                 for (int e = 0; e < 3; e++) { double C = (v[e] - u[e] - ge[e]) * kv; u[e] += C; v[e] -= C; }
             }
         }
+        if (b->cdirty) sbComps(b, s);   /* 끊어진 연결부가 있으면 조각을 다시 셈 */
     }
     /* 5. 속도 = 움직인 만큼 · 감쇠 (소프트바디는 통째 움직임 (평행 + 돌림) 쪽으로 · 감쇠 → 2단계와 같은 비율) */
     for (int i = 0; i < nb; i++) {
         SB *b = sbOf(B[i]); if (!b) continue; Soft *s = B[i]->soft;
+        if (b->split) {   /* 조각마다 통째 움직임 쪽으로 감쇠 */
+            int K = b->ncomp; double *VC = jb_calloc(sizeof(double) * 3 * K), *CC = jb_calloc(sizeof(double) * 3 * K), *LL = jb_calloc(sizeof(double) * 3 * K), *II = jb_calloc(sizeof(double) * 9 * K), vt[3] = {0, 0, 0};
+            for (int p = 0; p < b->np; p++) { int c = b->comp[p]; for (int a = 0; a < 3; a++) { b->v[p * 3 + a] = (b->x[p * 3 + a] - b->xp[p * 3 + a]) / h; VC[c * 3 + a] += b->v[p * 3 + a] / b->kn[c]; CC[c * 3 + a] += b->x[p * 3 + a] / b->kn[c]; } }
+            for (int p = 0; p < b->np; p++) {
+                int c = b->comp[p]; double r[3] = {b->x[p * 3] - CC[c * 3], b->x[p * 3 + 1] - CC[c * 3 + 1], b->x[p * 3 + 2] - CC[c * 3 + 2]}, *v = &b->v[p * 3], *L = &LL[c * 3], *I = &II[c * 9];
+                L[0] += r[1] * v[2] - r[2] * v[1]; L[1] += r[2] * v[0] - r[0] * v[2]; L[2] += r[0] * v[1] - r[1] * v[0];
+                double r2 = dot3g(r, r); for (int a = 0; a < 3; a++) for (int e = 0; e < 3; e++) I[a * 3 + e] += (a == e ? r2 : 0) - r[a] * r[e];
+            }
+            double f = 0.8 + 7.2 * s->k, z = 0.04 + 0.96 * s->damp, keep = exp(-2 * z * 2 * M_PI * f * h);
+            for (int c = 0; c < K; c++) { double Ii[9], w[3] = {0, 0, 0}; if (b->kn[c] >= 3 && inv3(&II[c * 9], Ii)) mvR(Ii, &LL[c * 3], w); memcpy(&LL[c * 3], w, sizeof w); }
+            for (int p = 0; p < b->np; p++) {
+                int c = b->comp[p]; double *w = &LL[c * 3], r[3] = {b->x[p * 3] - CC[c * 3], b->x[p * 3 + 1] - CC[c * 3 + 1], b->x[p * 3 + 2] - CC[c * 3 + 2]};
+                double vr[3] = {VC[c * 3] + w[1] * r[2] - w[2] * r[1], VC[c * 3 + 1] + w[2] * r[0] - w[0] * r[2], VC[c * 3 + 2] + w[0] * r[1] - w[1] * r[0]};
+                for (int a = 0; a < 3; a++) { b->v[p * 3 + a] = vr[a] + (b->v[p * 3 + a] - vr[a]) * keep; vt[a] += b->v[p * 3 + a] / b->np; }
+            }
+            memcpy(b->vc, &VC[b->big * 3], sizeof b->vc); free(VC); free(CC); free(LL); free(II); continue;
+        }
         double vc[3] = {0, 0, 0}, L[3] = {0, 0, 0}, I[9] = {0}, c[3] = {0, 0, 0};
         for (int p = 0; p < b->np; p++) for (int a = 0; a < 3; a++) { b->v[p * 3 + a] = (b->x[p * 3 + a] - b->xp[p * 3 + a]) / h; vc[a] += b->v[p * 3 + a] / b->np; c[a] += b->x[p * 3 + a] / b->np; }
         for (int p = 0; p < b->np; p++) {
@@ -2342,7 +2428,7 @@ static void wakSync(Obj **B, int nb) {
         double sc[3] = {o->scale[0], o->scale[1], m->sz};
         for (int p = 0; p < b->np; p++) {
             double w[3] = {b->x[p * 3] - b->c[0], b->x[p * 3 + 1] - b->c[1], b->x[p * 3 + 2] - b->c[2]}, l[3]; mvRT(b->R, w, l);
-            for (int a = 0; a < 3; a++) { double k = fabs(sc[a]) > 1e-9 ? sc[a] : 1, u = (l[a] - b->r[p * 3 + a]) / k / s->ext[a]; s->u[p * 3 + a] = (float)(u > 1 ? 1 : u < -1 ? -1 : u); }
+            for (int a = 0; a < 3; a++) { double k = fabs(sc[a]) > 1e-9 ? sc[a] : 1, u = (l[a] - b->r[p * 3 + a]) / k / s->ext[a]; s->u[p * 3 + a] = (float)(b->split ? u : u > 1 ? 1 : u < -1 ? -1 : u); }   /* 조각은 멀리 날아갈 수 있어 자르지 않음 */
         }
         s->idle = 0;
     }

@@ -1193,9 +1193,10 @@ static void render3dIn(DrawList *dl) {
         }
         double rx = m->rot[0] * D2R, ry = m->rot[1] * D2R, rz = m->rot[2] * D2R, cx = cos(rx), sx_ = sin(rx), cy = cos(ry), sy_ = sin(ry), cz = cos(rz), sz_ = sin(rz);
         double (*W)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1)), (*Cm)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1));
+        int *VC = sf && sf->comp ? jb_alloc(sizeof(int) * (md->nv ? md->nv : 1)) : NULL;   /* 갈라진 소프트바디: 꼭짓점마다 조각 → 두 조각에 걸친 삼각형은 그리지 않음 (금) */
         for (int k = 0; k < md->nv; k++) {   /* 크기 → Z → X → Y 로 돌림 → 위치 */
             double x = md->v[k][0], y = md->v[k][1], z = md->v[k][2], t;
-            if (sf) { double q[3] = {(x - sf->lo[0]) / sf->ext[0], (y - sf->lo[1]) / sf->ext[1], (z - sf->lo[2]) / sf->ext[2]}, d[3]; soft_at(sf, q, d); x += d[0] * sf->ext[0]; y += d[1] * sf->ext[1]; z += d[2] * sf->ext[2]; }
+            if (sf) { double q[3] = {(x - sf->lo[0]) / sf->ext[0], (y - sf->lo[1]) / sf->ext[1], (z - sf->lo[2]) / sf->ext[2]}, d[3]; if (VC) VC[k] = soft_comp(sf, q); soft_at(sf, q, d); x += d[0] * sf->ext[0]; y += d[1] * sf->ext[1]; z += d[2] * sf->ext[2]; }
             x *= s[0]; y *= s[1]; z *= s[2];
             t = x * cz - y * sz_; y = x * sz_ + y * cz; x = t;
             t = y * cx - z * sx_; z = y * sx_ + z * cx; y = t;
@@ -1226,6 +1227,7 @@ static void render3dIn(DrawList *dl) {
             if (nLO && pt->ntri) { for (int ti = 0; ti < pt->ntri; ti++) for (int q = 0; q < 3; q++) for (int a = 0; a < 3; a++) pc[a] += W[pt->t[ti][q]][a]; for (int a = 0; a < 3; a++) pc[a] /= 3.0 * pt->ntri; }
             for (int ti = 0; ti < pt->ntri; ti++) {
                 int ia = pt->t[ti][0], ib = pt->t[ti][1], ic = pt->t[ti][2];
+                if (VC && (VC[ia] != VC[ib] || VC[ia] != VC[ic])) continue;
                 if (mirror) { int q = ib; ib = ic; ic = q; }
                 double e1[3] = {W[ib][0] - W[ia][0], W[ib][1] - W[ia][1], W[ib][2] - W[ia][2]}, e2[3] = {W[ic][0] - W[ia][0], W[ic][1] - W[ia][1], W[ic][2] - W[ia][2]}, nn[3];
                 cross3(e1, e2, nn); norm3(nn);
@@ -1271,7 +1273,7 @@ static void render3dIn(DrawList *dl) {
                 triEmit(A, B, Cv, col, tex && uv ? tex : NULL, tex && uv ? uvm : NULL);
             }
         }
-        free(W); free(Cm);
+        free(W); free(Cm); free(VC);
     }
     if (!nT3B) return;
     if (nG3) {   /* 층: 바닥 높이를 낮은 것부터 h1 < h2 … — 바닥 k 는 2k + 1 · 그 밖의 삼각형은 2 × (꼭대기가 위에 있는 바닥 수) — 같은 층 안에서만 먼 것부터 */
