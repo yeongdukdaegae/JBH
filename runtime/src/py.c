@@ -14,6 +14,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <math.h>
+#include <stddef.h>
 
 typedef struct { char *path; JdhLib lib; JdhCmd *cmds; int n, cap; } PyMod;
 static PyMod **MODS; static int NMODS;
@@ -178,8 +179,8 @@ void py_start(void) {}
 typedef void *PyO;
 static void (*pInit)(int); static void *(*pSave)(void); static int (*pEnsure)(void); static void (*pRelease)(int);
 static PyO (*pAddMod)(const char *); static PyO (*pModDict)(PyO); static PyO (*pRun)(const char *, int, PyO, PyO, void *);
-static PyO (*pGet)(PyO, const char *); static PyO (*pCallO)(PyO, PyO); static PyO (*pTupNew)(long); static int (*pTupSet)(PyO, long, PyO);
-static PyO (*pStr)(const char *, long); static const char *(*pUtf8)(PyO, long *); static void (*pDec)(PyO); static void (*pErrPrint)(void);
+static PyO (*pGet)(PyO, const char *); static PyO (*pCallO)(PyO, PyO); static PyO (*pTupNew)(ptrdiff_t); static int (*pTupSet)(PyO, ptrdiff_t, PyO);
+static PyO (*pStr)(const char *, ptrdiff_t); static const char *(*pUtf8)(PyO, ptrdiff_t *);   /* Py_ssize_t = 포인터 크기 (Windows 의 long 은 32비트) */ static void (*pDec)(PyO); static void (*pErrPrint)(void);
 static PyO FN;   /* 도우미 _jb(op, a, b, c) */
 static int READY;
 
@@ -289,11 +290,11 @@ static char *pyOp(const char *op, const char *a, const char *b, const char *c) {
     fflush(stdout); fflush(stderr);
     int g = pEnsure();
     PyO t = pTupNew(4);
-    for (int i = 0; i < 4; i++) pTupSet(t, i, pStr(v[i], (long)strlen(v[i])));
+    for (int i = 0; i < 4; i++) pTupSet(t, i, pStr(v[i], (ptrdiff_t)strlen(v[i])));
     PyO r = pCallO(FN, t); pDec(t);
     char *out;
     if (!r) { pErrPrint(); out = jb_strdup("e파이썬 도우미가 멈췄습니다"); }
-    else { long n = 0; const char *s = pUtf8(r, &n); if (!s) { pErrPrint(); out = jb_strdup("e돌려준 값을 읽지 못했습니다"); } else { out = jb_alloc(n + 1); memcpy(out, s, n); out[n] = 0; } pDec(r); }
+    else { ptrdiff_t n = 0; const char *s = pUtf8(r, &n); if (!s) { pErrPrint(); out = jb_strdup("e돌려준 값을 읽지 못했습니다"); } else { out = jb_alloc(n + 1); memcpy(out, s, n); out[n] = 0; } pDec(r); }
     pRelease(g);
     return out;
 }
