@@ -208,9 +208,10 @@ typedef struct Obj {
 } Obj;
 /* wakppuBall (0.9.3c): 오브젝트를 격자 파츠로 나눔 — 마디 (n+1)^dim 개 · 마디마다 원래 자리에서 벗어난 양 u · 속도 v (정규화 단위: 오브젝트 크기 = 1)
  *   lo · ext = 3D 모델 꼭짓점의 상자 (모델 단위) · 2D 는 -0.5 · 1 */
-typedef struct Soft { int n, dim, nn, idle; double blend, k, damp; float *u, *v; Model3 *model; double lo[3], ext[3]; struct SB *sb; int squash; int conn, rup; double lim, *vul, selfRes, cmin; int *comp, ncomp; int rigid, want; double el, yf; } Soft;   /* rigid = 변형 경향성 0 (그냥 jook 강체) · want = setSoftBody 를 켬 · el = 탄성 (1 = 원래 모양으로 돌아옴 · 0 = 찌그러진 채 남음) · yf = 변형 마찰 (이만큼까지는 돌아옴 · 점토) */   /* comp = 조각 번호 (마디마다 · 갈라졌을 때만 · SB 가 가짐) · cmin = 압축 한계 */   /* sb = 3단계 소프트바디 (wak.setSoftBody · 입자 · 충돌 모양도 바뀜) · squash = 찌그러지면 그대로 남음 (wak.setSquashable · 피구공) */
+typedef struct Soft { int n, dim, nn, idle; double blend, k, damp; float *u, *v; Model3 *model; double lo[3], ext[3]; struct SB *sb; int squash; int conn, rup; double lim, *vul, selfRes, cmin; int *comp, ncomp; int rigid, want; double el, yf; int ball; } Soft;   /* rigid = 변형 경향성 0 (그냥 jook 강체) · want = setSoftBody 를 켬 · el = 탄성 (1 = 원래 모양으로 돌아옴 · 0 = 찌그러진 채 남음) · yf = 변형 마찰 (이만큼까지는 돌아옴 · 점토) */   /* comp = 조각 번호 (마디마다 · 갈라졌을 때만 · SB 가 가짐) · cmin = 압축 한계 */   /* sb = 3단계 소프트바디 (wak.setSoftBody · 입자 · 충돌 모양도 바뀜) · squash = 찌그러지면 그대로 남음 (wak.setSquashable · 피구공) */
 void soft_at(const Soft *s, const double *q, double *d);
-int soft_comp(const Soft *s, const double *q);   /* 그 자리가 속한 조각 (갈라지지 않았으면 0) */   /* q = 상자 안 자리 (0 ~ 1) → d = 벗어난 양 (정규화 단위) */
+int soft_comp(const Soft *s, const double *q);
+void soft_at_c(const Soft *s, const double *q, int want, double *d);   /* 그 조각 (want) 의 마디만 섞음 · 그 칸에 없으면 가장 가까운 그 조각의 마디 */   /* 그 자리가 속한 조각 (갈라지지 않았으면 0) */   /* q = 상자 안 자리 (0 ~ 1) → d = 벗어난 양 (정규화 단위) */
 /* 그리기 목록 */
 typedef struct { Obj **v; int n; int hasCam; double camX, camY, camZ; } DrawList;
 void gfx_draw_list(DrawList *dl);

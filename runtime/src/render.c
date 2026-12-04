@@ -1160,6 +1160,90 @@ static Model3 *softMesh(Model3 *md, const Soft *sf) {
     SMC = jb_realloc(SMC, sizeof(SoftMC) * (nSMC + 1)); SMC[nSMC].src = md; SMC[nSMC].n = sf->n; SMC[nSMC].m = m; nSMC++;
     return m;
 }
+/* 모델 자리 (x, y, z) → 크기 → Z → X → Y 돌림 → 위치 (W) · 카메라 공간 (Cm) */
+typedef struct { double s[3], P[3], cx, sx, cy, sy, cz, sz; } XF3;
+static void xf3(const XF3 *f, double x, double y, double z, double *W, double *Cm) {
+    double t; x *= f->s[0]; y *= f->s[1]; z *= f->s[2];
+    t = x * f->cz - y * f->sz; y = x * f->sz + y * f->cz; x = t;
+    t = y * f->cx - z * f->sx; z = y * f->sx + z * f->cx; y = t;
+    t = x * f->cy + z * f->sy; z = -x * f->sy + z * f->cy; x = t;
+    W[0] = x + f->P[0]; W[1] = y + f->P[1]; W[2] = z + f->P[2];
+    double d[3] = {W[0] - C3E[0], W[1] - C3E[1], W[2] - C3E[2]}; Cm[0] = dot3(d, C3R); Cm[1] = dot3(d, C3U); Cm[2] = dot3(d, C3F);
+}
+/* 말랑한 몸의 격자 자리 q (0 ~ 1) → 모델 자리 (공 몸이면 정육면체를 공으로 폄 · sbOn 과 같은 식) + 그 조각의 변형 */
+static void softLatP(const Soft *sf, const double *q, int comp, double *x) {
+    double g[3] = {2 * q[0] - 1, 2 * q[1] - 1, 2 * q[2] - 1}, d[3];
+    if (sf->ball) { double x2 = g[0] * g[0], y2 = g[1] * g[1], z2 = g[2] * g[2]; double h[3] = {g[0] * sqrt(fmax(0, 1 - y2 / 2 - z2 / 2 + y2 * z2 / 3)), g[1] * sqrt(fmax(0, 1 - z2 / 2 - x2 / 2 + z2 * x2 / 3)), g[2] * sqrt(fmax(0, 1 - x2 / 2 - y2 / 2 + x2 * y2 / 3))}; memcpy(g, h, sizeof g); }
+    soft_at_c(sf, q, comp, d);
+    for (int a = 0; a < 3; a++) x[a] = sf->lo[a] + (g[a] + 1) / 2 * sf->ext[a] + d[a] * sf->ext[a];
+}
+/* 깨진 안쪽 면: 서로 다른 조각에 속한 이웃 마디 (i, j) 사이 — 두 마디 가운데의 평면에 조각마다 하나씩 (i 쪽은 j 를 향함 · j 쪽은 i 를 향함)
+   보이는 것만: 뒷면 · 아직 붙어 있어 서로 가리는 면 (두 쪽 꼭짓점이 거의 같은 자리) · 그리기 범위 밖은 넣지 않음 · 색 = 오브젝트 색을 조금 어둡게 (속살) */
+static void fracFaces(Obj *o, const Soft *sf, const XF3 *xf, int ground, int nLO, Obj **LO) {
+    int n = sf->n, N = n + 1, st[3] = {1, N, N * N}; int r, g, b; hexRGB(o->color, &r, &g, &b);
+    int al = o->alpha >= 0 ? o->alpha : 255;
+    for (int i = 0; i < sf->nn; i++) {
+        int k[3] = {i % N, (i / N) % N, i / (N * N)};
+        for (int ax = 0; ax < 3; ax++) {
+            if (k[ax] >= n) continue; int j = i + st[ax], ci = sf->comp[i], cj = sf->comp[j]; if (ci == cj) continue;
+            int b1 = (ax + 1) % 3, b2 = (ax + 2) % 3; double q[4][3];
+            static const int SG[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+            for (int c = 0; c < 4; c++) {
+                q[c][ax] = (k[ax] + 0.5) / n;
+                q[c][b1] = fmin(1, fmax(0, (k[b1] + 0.5 * SG[c][0]) / n)); q[c][b2] = fmin(1, fmax(0, (k[b2] + 0.5 * SG[c][1]) / n));
+            }
+            double WA[4][3], CA[4][3], WB[4][3], CB[4][3], x[3], gap = 0;
+            for (int c = 0; c < 4; c++) {
+                softLatP(sf, q[c], ci, x); xf3(xf, x[0], x[1], x[2], WA[c], CA[c]);
+                softLatP(sf, q[c], cj, x); xf3(xf, x[0], x[1], x[2], WB[c], CB[c]);
+                double d[3] = {WA[c][0] - WB[c][0], WA[c][1] - WB[c][1], WA[c][2] - WB[c][2]}; gap = fmax(gap, dot3(d, d));
+            }
+            double cell = fabs(xf->s[ax]) * sf->ext[ax] / n;
+            if (gap < (0.04 * cell) * (0.04 * cell)) continue;   /* 아직 붙어 있음 = 다른 조각이 가림 */
+            for (int side = 0; side < 2; side++) {
+                double (*Wq)[3] = side ? WB : WA, (*Cq)[3] = side ? CB : CA, np_[3], Wn[3], Cn[3], qn[3];
+                int node = side ? j : i, cc = side ? cj : ci; for (int a = 0; a < 3; a++) qn[a] = (double)((node / (a == 0 ? 1 : a == 1 ? N : N * N)) % N) / n;
+                softLatP(sf, qn, cc, np_); xf3(xf, np_[0], np_[1], np_[2], Wn, Cn);
+                double ctr[3] = {0, 0, 0}; for (int c = 0; c < 4; c++) for (int a = 0; a < 3; a++) ctr[a] += Wq[c][a] / 4;
+                double out[3] = {ctr[0] - Wn[0], ctr[1] - Wn[1], ctr[2] - Wn[2]};   /* 바깥 = 마디에서 면 쪽 */
+                for (int t = 0; t < 2; t++) {
+                    int ia = 0, ib = t ? 2 : 1, ic = t ? 3 : 2;
+                    double e1[3], e2[3], nn[3]; for (int a = 0; a < 3; a++) { e1[a] = Wq[ib][a] - Wq[ia][a]; e2[a] = Wq[ic][a] - Wq[ia][a]; }
+                    cross3(e1, e2, nn); if (dot3(nn, nn) < 1e-24) continue; norm3(nn);
+                    if (dot3(nn, out) < 0) { int s_ = ib; ib = ic; ic = s_; for (int a = 0; a < 3; a++) nn[a] = -nn[a]; }
+                    double toE[3] = {C3E[0] - Wq[ia][0], C3E[1] - Wq[ia][1], C3E[2] - Wq[ia][2]};
+                    if (dot3(nn, toE) <= 0) continue;   /* 뒷면 */
+                    if (OJE_EXR > 0 && triDist2(C3E, Wq[ia], Wq[ib], Wq[ic]) > 4 * OJE_EXR * OJE_EXR) continue;
+                    if (OJE_RMODE) {
+                        if (OJE_RDIST > 0 && triDist2(C3E, Wq[ia], Wq[ib], Wq[ic]) > OJE_RDIST * OJE_RDIST) continue;
+                        if (OJE_RMODE == 2) {
+                            int ou = Cq[ia][2] < NEAR3 && Cq[ib][2] < NEAR3 && Cq[ic][2] < NEAR3;
+                            for (int kk = 0; kk < 4 && !ou; kk++) ou = frPlane(kk, Cq[ia]) < 0 && frPlane(kk, Cq[ib]) < 0 && frPlane(kk, Cq[ic]) < 0;
+                            if (ou) continue;
+                        }
+                    }
+                    double lit = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)), lc[3] = {lit, lit, lit};
+                    for (int L = 0; L < nLO; L++) {
+                        Obj *lo = LO[L]; if (lo == o) continue;
+                        double d[3] = {lo->pos[0] - ctr[0], lo->pos[1] - ctr[1], lo->m3->z - ctr[2]}, dd = dot3(d, d), dl_ = sqrt(dd);
+                        double f = dl_ < 1e-9 ? 1 : fmax(0, dot3(nn, d) / dl_); f *= lo->m3->lightK / (1 + dd / 16);
+                        for (int qq = 0; qq < 3; qq++) lc[qq] += f * lo->m3->lightC[qq];
+                    }
+                    SDL_Color col = {(Uint8)fmin(255, r * 0.8 * lc[0]), (Uint8)fmin(255, g * 0.8 * lc[1]), (Uint8)fmin(255, b * 0.8 * lc[2]), (Uint8)al};
+                    if (Cq[ia][2] > NEAR3 && Cq[ib][2] > NEAR3 && Cq[ic][2] > NEAR3) {
+                        if (nH3 == capH3) { capH3 = capH3 ? capH3 * 2 : 256; H3 = jb_realloc(H3, sizeof(Hit3) * capH3); }
+                        Hit3 *ht = &H3[nH3++]; ht->face = NULL; ht->model = o; int ix[3] = {ia, ib, ic};
+                        for (int qq = 0; qq < 3; qq++) { ht->x[qq] = (float)(C3W / 2 + C3f * Cq[ix[qq]][0] / Cq[ix[qq]][2]); ht->y[qq] = (float)(C3H / 2 - C3f * Cq[ix[qq]][1] / Cq[ix[qq]][2]); }
+                        ht->depth = (float)((Cq[ia][2] + Cq[ib][2] + Cq[ic][2]) / 3); ht->lay = ground; ht->ymax = (float)fmax(Wq[ia][1], fmax(Wq[ib][1], Wq[ic][1]));
+                    }
+                    CV A, B, Cv; memcpy(A.c, Cq[ia], sizeof A.c); memcpy(B.c, Cq[ib], sizeof B.c); memcpy(Cv.c, Cq[ic], sizeof Cv.c); A.u = A.v = B.u = B.v = Cv.u = Cv.v = 0;
+                    T3_YMAX = (float)fmax(Wq[ia][1], fmax(Wq[ib][1], Wq[ic][1])); T3_GROUND = ground;
+                    triEmit(A, B, Cv, col, NULL, NULL);
+                }
+            }
+        }
+    }
+}
 static void render3dIn(DrawList *dl) {
     if (!gfx_oje()) return;
     int w, h; pixSize(&w, &h); C3W = w; C3H = h;
@@ -1192,11 +1276,13 @@ static void render3dIn(DrawList *dl) {
             }
         }
         double rx = m->rot[0] * D2R, ry = m->rot[1] * D2R, rz = m->rot[2] * D2R, cx = cos(rx), sx_ = sin(rx), cy = cos(ry), sy_ = sin(ry), cz = cos(rz), sz_ = sin(rz);
-        double (*W)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1)), (*Cm)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1));
-        int *VC = sf && sf->comp ? jb_alloc(sizeof(int) * (md->nv ? md->nv : 1)) : NULL;   /* 갈라진 소프트바디: 꼭짓점마다 조각 → 두 조각에 걸친 삼각형은 그리지 않음 (금) */
+        double (*W0)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1)), (*Cm0)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1)), (*W)[3] = W0, (*Cm)[3] = Cm0;
+        int *VC = sf && sf->comp ? jb_alloc(sizeof(int) * (md->nv ? md->nv : 1)) : NULL;   /* 갈라진 소프트바디: 꼭짓점마다 조각 → 두 조각에 걸친 삼각형은 그 가운데의 조각으로 꼭짓점을 다시 셈 (금이 생기지 않게) */
+        XF3 xf = {{s[0], s[1], s[2]}, {P_[0], P_[1], P_[2]}, cos(m->rot[0] * D2R), sin(m->rot[0] * D2R), cos(m->rot[1] * D2R), sin(m->rot[1] * D2R), cos(m->rot[2] * D2R), sin(m->rot[2] * D2R)};
+        double Wx[3][3], Cx[3][3];
         for (int k = 0; k < md->nv; k++) {   /* 크기 → Z → X → Y 로 돌림 → 위치 */
             double x = md->v[k][0], y = md->v[k][1], z = md->v[k][2], t;
-            if (sf) { double q[3] = {(x - sf->lo[0]) / sf->ext[0], (y - sf->lo[1]) / sf->ext[1], (z - sf->lo[2]) / sf->ext[2]}, d[3]; if (VC) VC[k] = soft_comp(sf, q); soft_at(sf, q, d); x += d[0] * sf->ext[0]; y += d[1] * sf->ext[1]; z += d[2] * sf->ext[2]; }
+            if (sf) { double q[3] = {(x - sf->lo[0]) / sf->ext[0], (y - sf->lo[1]) / sf->ext[1], (z - sf->lo[2]) / sf->ext[2]}, d[3]; if (VC) { VC[k] = soft_comp(sf, q); soft_at_c(sf, q, VC[k], d); } else soft_at(sf, q, d); x += d[0] * sf->ext[0]; y += d[1] * sf->ext[1]; z += d[2] * sf->ext[2]; }
             x *= s[0]; y *= s[1]; z *= s[2];
             t = x * cz - y * sz_; y = x * sz_ + y * cz; x = t;
             t = y * cx - z * sx_; z = y * sx_ + z * cx; y = t;
@@ -1227,7 +1313,16 @@ static void render3dIn(DrawList *dl) {
             if (nLO && pt->ntri) { for (int ti = 0; ti < pt->ntri; ti++) for (int q = 0; q < 3; q++) for (int a = 0; a < 3; a++) pc[a] += W[pt->t[ti][q]][a]; for (int a = 0; a < 3; a++) pc[a] /= 3.0 * pt->ntri; }
             for (int ti = 0; ti < pt->ntri; ti++) {
                 int ia = pt->t[ti][0], ib = pt->t[ti][1], ic = pt->t[ti][2];
-                if (VC && (VC[ia] != VC[ib] || VC[ia] != VC[ic])) continue;
+                double (*W)[3] = W0, (*Cm)[3] = Cm0;
+                if (VC && (VC[ia] != VC[ib] || VC[ia] != VC[ic])) {   /* 두 조각에 걸친 삼각형: 가운데 자리의 조각 하나로 세 꼭짓점을 다시 셈 */
+                    double q[3]; for (int a = 0; a < 3; a++) q[a] = ((md->v[ia][a] + md->v[ib][a] + md->v[ic][a]) / 3 - sf->lo[a]) / sf->ext[a];
+                    int cc = soft_comp(sf, q), ix[3] = {ia, ib, ic};
+                    for (int e = 0; e < 3; e++) {
+                        const double *v = md->v[ix[e]]; double qq[3], d[3]; for (int a = 0; a < 3; a++) qq[a] = (v[a] - sf->lo[a]) / sf->ext[a];
+                        soft_at_c(sf, qq, cc, d); xf3(&xf, v[0] + d[0] * sf->ext[0], v[1] + d[1] * sf->ext[1], v[2] + d[2] * sf->ext[2], Wx[e], Cx[e]);
+                    }
+                    W = Wx; Cm = Cx; ia = 0; ib = 1; ic = 2;
+                }
                 if (mirror) { int q = ib; ib = ic; ic = q; }
                 double e1[3] = {W[ib][0] - W[ia][0], W[ib][1] - W[ia][1], W[ib][2] - W[ia][2]}, e2[3] = {W[ic][0] - W[ia][0], W[ic][1] - W[ia][1], W[ic][2] - W[ia][2]}, nn[3];
                 cross3(e1, e2, nn); norm3(nn);
@@ -1273,7 +1368,8 @@ static void render3dIn(DrawList *dl) {
                 triEmit(A, B, Cv, col, tex && uv ? tex : NULL, tex && uv ? uvm : NULL);
             }
         }
-        free(W); free(Cm); free(VC);
+        if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
+        free(W0); free(Cm0); free(VC);
     }
     if (!nT3B) return;
     if (nG3) {   /* 층: 바닥 높이를 낮은 것부터 h1 < h2 … — 바닥 k 는 2k + 1 · 그 밖의 삼각형은 2 × (꼭대기가 위에 있는 바닥 수) — 같은 층 안에서만 먼 것부터 */

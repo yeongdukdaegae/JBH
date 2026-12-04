@@ -35,7 +35,7 @@ run{
     jaw.wait(1500);
     oje.removeObj("ba"); oje.removeObj("bb");
     jaw.wait(1200);
-    print("wak5 old back " + (obj.a.Ypos > 0.7) + " clay dent " + (obj.b.Ypos < 0.65 && obj.b.Ypos > 0.2) + " goo flat " + (obj.c.Ypos < 0.3));
+    print("wak5 old back " + (obj.a.Ypos > 0.7) + " clay dent " + (obj.b.Ypos < 0.72 && obj.b.Ypos > 0.2) + " goo flat " + (obj.c.Ypos < 0.45));
     print("wak5 rock " + (obj.d.Ypos > 0.74 && obj.d.Ypos < 0.76) + " sb " + wak.obj.d.softBody + " pieces " + wak.obj.d.pieces);
     jaw.deBug("wak5-bad.jb") save as ("e1");
     jaw.wait(100);
