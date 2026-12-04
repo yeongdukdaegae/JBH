@@ -109,6 +109,10 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   want(lg,'wakppuBall rupture',['wak4 vul 7.5 0','wak4 soft vul 2.5','wak4 self torn 1 resist holds 1','wak4 paper torn 1','wak4 rubber holds 1','wak4 soft rest 11','wak4 shatter 1 whole 1 plain 0','wak4 bad 111','wak4 ok']);
   lg=await runWait('Wak5',fx('wak5-main.jb'),{'wak5-bad.jb':fx('wak5-bad.jb')},10000);
   want(lg,'wakppuBall plasticity',['wak5 old back 1 clay dent 1 goo flat 1','wak5 rock 1 sb 1 pieces 1','wak5 bad 1','wak5 ok']);
+  // Fluwery (0.9.4 · 액체) — CI 의 FluGame · FluNoLib 와 같은 줄
+  lg=await runWait('Flu',fx('flu-main.jb'),{'flu-bad.jb':fx('flu-bad.jb'),'flu-bad2.jb':fx('flu-bad2.jb')},15000);
+  want(lg,'Fluwery',['flu count 1280','flu float 1 sink 1','flu pour 1 stop 1 none 0','flu bad 11','flu ok']);ok(lg.some(x=>x.includes('입자 간격은 0.03 ~ 1')),'Lite Fluwery: spacing 2');ok(lg.some(x=>x.includes("액체 'nope'")),'Lite Fluwery: pour on a missing liquid');
+  lg=await runMain('FluNoLib',fx('flu-nolib-main.jb'),{});ok(lg.some(x=>x.includes('Fluwery 는 지금은 obJector')),'Lite Fluwery: without obJector');
   lg=await runWait('TermThis',fx('termthis-main.jb'),{},4000);want(lg,'terminateThis',['a 3','b n=3','b v=1','c alive']);ok(!lg.some(x=>/^(a 4|a never|b never)$/.test(x)),'Lite terminateThis: 끝난 run 은 더 안 찍음');
   lg=await runWait('Ease',fx('ease-main.jb'),{},5000);want(lg,'moveEase',['ease mid in slow=1 out fast=1','ease a end x=400','ease b end x=400','ease type 0 x=100','ease type 6 x=100']);
   lg=await runWait('Ease3D',fx('ease3d-main.jb'),{},5000);want(lg,'moveEase 3D',['ease3d mid sin in slow=1 sin out fast=1','ease3d end a=4,0,-2 b=4,-2','ease3d ui x=50 y=60']);
