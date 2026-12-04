@@ -359,7 +359,7 @@ jobs:
           dist\bin\jdh.exe build exe PyGame -o pygame.exe; if ($LASTEXITCODE) { Write-Host '✖ build exe (Use python)'; $bad++ }
           $env:JDH_PYHOME = ''; $out = cmd /c "pygame.exe --no-box < NUL 2>&1"; $out; Write-Host "pygame.exe exit=$LASTEXITCODE"
           if ($out -notcontains 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3') { Write-Host '✖ Use python (EXE 에 묶은 파이썬)'; $bad++ }
-          if (-not (Test-Path py_data\python\python313.dll)) { Write-Host '✖ py_data\python 에 풀리지 않음'; $bad++ }
+          if (-not (Test-Path pygame_data\python\python313.dll)) { Write-Host '✖ pygame_data\python 에 풀리지 않음'; $bad++ }
           dist\bin\jdh.exe build html PyGame -o pyx.html 2>&1 | Out-Null; if (-not $LASTEXITCODE) { Write-Host '✖ build html 이 Use python 을 막지 않음'; $bad++ }
           # 밖의 프로그램 (백엔드) — WebSocket (zer.connect) · 표준 입출력 (zer.spawn) — 웹 시험과 같은 main.jb · 같은 줄
           $srv = Start-Process node -ArgumentList 'tests\peer_back.js', '7010' -PassThru -WindowStyle Hidden
