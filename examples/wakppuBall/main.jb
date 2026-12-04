@@ -1,0 +1,65 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+Use Canvas call can;
+Use wakppuBall call wak;
+// wakppuBall 예제 — 말랑한 젤리 (머티리얼 다섯째 칸 [분할, 블렌딩, 강성, 감쇠])
+//   누르기 (마우스 · 손가락) = 그 젤리를 꾹 누름 (wak.poke) · Space 또는 「다시」 = 다시 떨어뜨리기
+//   왼쪽부터: 젤리 (부드럽게 섞음 · 말랑) · 푸딩 공 (조금 단단) · 블록 (블렌딩 0 = 각진 파츠) · 고무 다각형
+func drop(){
+    dis.setObjPos("jelly", [-420, 250]);
+    dis.setObjPos("pudding", [-140, 330]);
+    dis.setObjPos("block", [140, 250]);
+    dis.setObjPos("gem", [420, 330]);
+    col.setVelocity("jelly", [0, 0]);
+    col.setVelocity("pudding", [0, 0]);
+    col.setVelocity("block", [0, 0]);
+    col.setVelocity("gem", [0, 0]);
+}
+run{
+    dis.setDisplay();
+    dis.setResol(900);
+    dis.setupObject();
+    dis.setDisplayColor("#1e1f22");
+    col.setGravity(1);
+    col.setMaterial("jelly", 0.6, 1, 0.35, [4, 1, 0.2, 0.08]);
+    col.setMaterial("pudding", 0.6, 1, 0.3, [4, 1, 0.45, 0.15]);
+    col.setMaterial("block", 0.6, 1, 0.3, [3, 0, 0.3, 0.12]);
+    col.setMaterial("rubber", 0.8, 1, 0.6, [4, 0.7, 0.3, 0.1]);
+    dis.setObject([0, -400], "ground", [3000, 60], "#4a4b50");
+    col.setCollider([0, -400], [3000, 60], "ground", 0, false);
+    col.setAnchor("ground", true);
+    dis.setObject([-420, 250], "jelly", [200, 200], "#ff5d8f");
+    col.setCollider([-420, 250], [200, 200], "jelly", 0.35, true);
+    col.obj.jelly.setObjMaterialAs("jelly");
+    dis.setObjCyl([-140, 330], "pudding", 100, "#ffd166");
+    col.setCollider([-140, 330], [200, 200], "pudding", 0.3, true);
+    col.obj.pudding.setObjMaterialAs("pudding");
+    dis.setObject([140, 250], "block", [200, 200], "#4de2b4");
+    col.setCollider([140, 250], [200, 200], "block", 0.3, true);
+    col.obj.block.setObjMaterialAs("block");
+    dis.setObjPlg([-100, 100], [100, 100], [100, -100], [-100, -100], "gem", "#b69cff");
+    dis.setObjPos("gem", [420, 330]);
+    col.setCollider([420, 330], [200, 200], "gem", 0.6, true);
+    col.obj.gem.setObjMaterialAs("rubber");
+    dis.setText([0, 400], "누르면 꾹 · Space = 다시 떨어뜨리기", "help", 26, false, "#e9e6f5");
+    dis.setObject([0, 330], "again", [180, 70], "#3c3f41");
+    dis.setText([0, 330], "다시", "againT", 28, false, "#e9e6f5");
+    can.bindInput("again") to ("space");
+    var bit call was = false;
+    var int call cool = 0;
+    loop{
+        if [cool > 0]{ cool = cool - 1; }
+        if [can.ScreenClicked && !was]{
+            var float call mx = can.MouseX;
+            var float call my = can.MouseY;
+            if [can.obj.jelly.isMouseTouched]{ wak.poke("jelly", [mx, my], 900); }
+            if [can.obj.pudding.isMouseTouched]{ wak.poke("pudding", [mx, my], 900); }
+            if [can.obj.block.isMouseTouched]{ wak.poke("block", [mx, my], 900); }
+            if [can.obj.gem.isMouseTouched]{ wak.poke("gem", [mx, my], 900); }
+        }
+        was = can.ScreenClicked;
+        if [cool == 0 && jaw.isKeyInput("space")]{ drop(); cool = 20; }
+        jaw.wait(16);
+    }
+}

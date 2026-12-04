@@ -742,11 +742,9 @@ static void softDraw2(Obj *o, double cx, double cy, double px, double py, double
     int cap = 0, nv = 0, ni = 0; double (*L)[2] = NULL; int *idx = NULL;
     #define PUSHV(x_, y_) do { if (nv == cap) { cap = cap ? cap * 2 : 256; L = jb_realloc(L, sizeof(double) * 2 * cap); } L[nv][0] = (x_); L[nv][1] = (y_); nv++; } while (0)
     #define PUSHI(a_, b_, c_) do { idx = jb_realloc(idx, sizeof(int) * (ni + 3)); idx[ni++] = (a_); idx[ni++] = (b_); idx[ni++] = (c_); } while (0)
-    if (o->kind == OK_CIRCLE) {
-        int S = 48, R = G / 2 < 4 ? 4 : G / 2; PUSHV(0, 0);
-        for (int r = 1; r <= R; r++) for (int q = 0; q < S; q++) { double a = 2 * M_PI * q / S, rr = 0.5 * r / R; PUSHV(cos(a) * rr, sin(a) * rr); }
-        for (int q = 0; q < S; q++) PUSHI(0, 1 + q, 1 + (q + 1) % S);
-        for (int r = 1; r < R; r++) for (int q = 0; q < S; q++) { int a = 1 + (r - 1) * S + q, b = 1 + (r - 1) * S + (q + 1) % S, c2 = a + S, d = b + S; PUSHI(a, c2, d); PUSHI(a, d, b); }
+    if (o->kind == OK_CIRCLE) {   /* 정사각 격자를 원으로 폄 (가운데에 아주 작은 삼각형이 몰리지 않게 · 정수 픽셀에 맞춰도 구멍이 안 남) */
+        for (int j = 0; j <= G; j++) for (int i = 0; i <= G; i++) { double x = 2.0 * i / G - 1, y = 1 - 2.0 * j / G; PUSHV(0.5 * x * sqrt(1 - y * y / 2), 0.5 * y * sqrt(1 - x * x / 2)); }
+        for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) { int a = j * (G + 1) + i; PUSHI(a, a + 1, a + G + 2); PUSHI(a, a + G + 2, a + G + 1); }
     } else if (o->kind == OK_POLY && o->npts >= 3) {
         int k = sf->n * 2; if (k < 2) k = 2;
         for (int f = 1; f + 1 < o->npts; f++) {   /* fillPoly 처럼 첫 꼭짓점에서 부채꼴 · 삼각형마다 k × k 로 */
