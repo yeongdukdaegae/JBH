@@ -610,6 +610,10 @@ jobs:
           dist\bin\jdh.exe new project Wak4Game > $null; Copy-Item tests\fixtures\wak4-main.jb Wak4Game\main.jb -Force; Copy-Item tests\fixtures\wak4-bad*.jb Wak4Game\ -Force
           $w4 = cmd /c "dist\bin\jdh.exe run Wak4Game < NUL 2>&1"; $w4
           foreach ($e in @('wak4 vul 7.5 0', 'wak4 soft vul 2.5', 'wak4 self torn 1 resist holds 1', 'wak4 paper torn 1', 'wak4 rubber holds 1', 'wak4 soft rest 11', 'wak4 shatter 1 whole 1 plain 0', 'wak4 bad 111', 'wak4 ok')) { if ($w4 -notcontains $e) { Write-Host "✖ 없음 (wakppuBall 파열): $e"; $bad++ } }
+          # wakppuBall 변형 경향성 · 탄성 · 변형 마찰 (다섯째 칸 5 ~ 7번째): 예전 4칸은 돌아옴 · 점토는 움푹이가 남음 · 마찰 0 은 퍼짐 · 경향성 0 = 강체
+          dist\bin\jdh.exe new project Wak5Game > $null; Copy-Item tests\fixtures\wak5-main.jb Wak5Game\main.jb -Force; Copy-Item tests\fixtures\wak5-bad.jb Wak5Game\ -Force
+          $w5 = cmd /c "dist\bin\jdh.exe run Wak5Game < NUL 2>&1"; $w5
+          foreach ($e in @('wak5 old back 1 clay dent 1 goo flat 1', 'wak5 rock 1 sb 1 pieces 1', 'wak5 bad 1', 'wak5 ok')) { if ($w5 -notcontains $e) { Write-Host "✖ 없음 (wakppuBall 변형): $e"; $bad++ } }
           # YunMint (obJector 의 3D 카메라) + oje.rotateObj [x, y, z]: +X 쪽 카메라에서 Y 축으로 90 도 돌린 큐브 → z+ 면 (초록)
           dist\bin\jdh.exe new project YunGame > $null; Copy-Item tests\fixtures\yun-main.jb YunGame\main.jb -Force
           dist\bin\jdh.exe build exe YunGame -o YunGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ YunMint EXE 를 만들지 못했습니다'; $bad++ }

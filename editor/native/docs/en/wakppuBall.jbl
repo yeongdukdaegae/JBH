@@ -23,6 +23,10 @@
 //
 // ── Stage 3: real soft bodies · rubber membranes (3D · obJector + jook) ──
 //   wak.setSoftBody("id", bit);             turns a soft jook body (setBox · setBall + a fifth-slot material) into a real soft body · 0 = rigid again
+//     · a soft body is a rigid body that deforms — tune it by extending the fifth slot: [split, blending, stiffness, damping, deform tendency, elasticity, deform friction] (the last three are optional · without them nothing changes · with them stiffness is replaced by 1 − tendency)
+//       deform tendency 0 ~ 1 — how easily it deforms (0 = just a rigid body · never squashes · setSoftBody keeps it rigid · 1 = very squishy)
+//       elasticity      0 ~ 1 — how well it remembers its shape (1 = always springs back (default) · 0 = stays squashed · in between = sets slowly while pressed)
+//       deform friction 0 ~ 1 — deformation up to this much springs back even at elasticity 0 (elasticity 0 + friction = clay · elasticity 0 + friction 0 = slumps flat under its own weight)
 //     · one particle per lattice node — they keep returning to the original shape (stiffness = same frequency as stage 2) and each particle collides with the ground · other bodies · membranes · other soft bodies → the collision shape really deforms
 //     · position · rotation · velocity (obj.id.Xpos · Xvel · jook.obj.id.angle.X …) follow the particles · setModelPos · setVelocity · push work · so do isCollided · collidedObj
 //     · more divisions = more particles = slower (3 = 64 · 4 = 125 recommended)

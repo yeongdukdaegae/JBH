@@ -107,7 +107,7 @@ static unsigned char *skf(int s) { if (s >= nSKF) { SKF = jb_realloc(SKF, (size_
 static double gravScale = 1, renderLim = 0;
 static int boxN; static void boxStep(void);   /* jook (아래 obJector 부분) */
 /* 머티리얼 (colliders · jook 같이 씀): setMaterial("id", 마찰, 밀도, 반발계수) → obj.id.setObjMaterialAs("id") 가 그 몸에 값을 옮김 */
-typedef struct { const char *id; double f, d, e; int wn; double wb, wk, wd; int adv, rup, acon; double alim, aden, acmp; } PhysMat;   /* adv = wak.setAdvMate (rup = 파열 켜짐 · alim = 장력 한계 (늘어난 비율) · aden = 격자 촘촘함 (단위당 마디 · 0 = 기본) · acon = 한 점의 연결부 수) */   /* wn · wb · wk · wd = wakppuBall 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] (wn 0 = 없음) */
+typedef struct { const char *id; double f, d, e; int wn; double wb, wk, wd; int wx; double wt, we, wf; int adv, rup, acon; double alim, aden, acmp; } PhysMat;   /* adv = wak.setAdvMate (rup = 파열 켜짐 · alim = 장력 한계 (늘어난 비율) · aden = 격자 촘촘함 (단위당 마디 · 0 = 기본) · acon = 한 점의 연결부 수) */   /* wn · wb · wk · wd = wakppuBall 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] (wn 0 = 없음) */
 static PhysMat *PMATS; static int nPMats;
 static void matSet(Node *c, Env *env);
 static PhysMat *matOf(Node *c, Env *env, int k);
@@ -1075,7 +1075,7 @@ Value gfx_value(Node *e, Env *env) {
         case K_ANGLE: return v_num(o->angle);   /* 2D 각도 (도 · 반시계 +) */
         case K_ROTX: case K_ROTY: case K_ROTZ: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(o->m3 && o->kind == OK_M3D ? o->m3->rot[e->key - K_ROTX] : 0); }   /* jook.obj.id.angle.X · Y · Z (3D 모델 회전 · 도 · 처음 0) */
         case K_WPC: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(!o->soft ? 0 : o->soft->comp ? o->soft->ncomp : 1); }   /* wak.obj.id.pieces — 갈라진 조각 수 (말랑하지 않으면 0 · 하나면 1) */
-        case K_WSQ: case K_WSB: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(!o->soft ? 0 : e->key == K_WSQ ? o->soft->squash : o->soft->sb != NULL); }   /* wak.obj.id.squashable · softBody */
+        case K_WSQ: case K_WSB: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(!o->soft ? 0 : e->key == K_WSQ ? o->soft->squash : o->soft->sb != NULL || o->soft->want); }   /* wak.obj.id.squashable · softBody */
         case K_ANIFR: return v_num(o->an ? o->an->k + 1 : -1);
         case K_ISCOL: if (o->kind == OK_M3D && o->m3) return v_num(o->m3->body && o->m3->bcolN == boxN ? 1 : 0); return v_num(o->hasCol && o->colN == physN ? 1 : 0);
         case K_COLID: if (o->kind == OK_M3D && o->m3) return v_str(o->m3->body && o->m3->bcolWith ? o->m3->bcolWith : ""); return v_str(o->hasCol && o->colWith ? o->colWith : "");
@@ -1580,20 +1580,22 @@ static void matSet(Node *c, Env *env) {
     if (!(f >= 0) || !isfinite(f)) RT(c->args.v[1], "마찰계수는 0 이상입니다 (0 = 미끄러움)");
     if (!(d > 0) || !isfinite(d)) RT(c->args.v[2], "밀도는 0 보다 커야 합니다");
     if (!(e >= 0 && e <= 1)) RT(c->args.v[3], "반발계수는 0 ~ 1 입니다");
-    int wn = 0; double w[4] = {0, 0, 0, 0};
-    if (c->args.n >= 5) {   /* wakppuBall 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] — 검사기가 그 파일에 Use wakppuBall 이 있을 때만 받음 */
+    int wn = 0, wl = 0; double w[7] = {0, 0, 0, 0, 0, 1, 0};
+    if (c->args.n >= 5) {   /* wakppuBall 다섯째 칸 [분할, 블렌딩, 강성, 감쇠(, 변형 경향성, 탄성, 변형 마찰)] — 검사기가 그 파일에 Use wakppuBall 이 있을 때만 받음 */
         Node *a = c->args.v[4]; Value L = ev(a, env);
-        if (L.k != V_LIST || L.u.l->n != 4) { char *k = kind_txt(L); RT(a, "말랑함 칸은 [분할, 블렌딩, 강성, 감쇠] 네 수입니다 (받은 값: %s)", k); }
-        for (int q = 0; q < 4; q++) { Value x = L.u.l->items[q]; if (x.k != V_NUM || !isfinite(x.u.n)) { char *k = fmt_any(x); RT(a, "말랑함 칸 %d번째가 수가 아닙니다 (받은 값: %s)", q + 1, k); } w[q] = x.u.n; }
+        if (L.k != V_LIST || L.u.l->n < 4 || L.u.l->n > 7) { char *k = kind_txt(L); RT(a, "말랑함 칸은 [분할, 블렌딩, 강성, 감쇠] 네 수 (+ 변형 경향성, 탄성, 변형 마찰 · 7개까지) 입니다 (받은 값: %s)", k); }
+        wl = L.u.l->n;
+        for (int q = 0; q < wl; q++) { Value x = L.u.l->items[q]; if (x.k != V_NUM || !isfinite(x.u.n)) { char *k = fmt_any(x); RT(a, "말랑함 칸 %d번째가 수가 아닙니다 (받은 값: %s)", q + 1, k); } w[q] = x.u.n; }
         v_free(&L);
         if (w[0] != floor(w[0]) || w[0] < 1 || w[0] > 8) RT(a, "분할은 1 ~ 8 의 정수입니다 (1 = 말랑함 없음 · 받은 값: %g)", w[0]);
-        for (int q = 1; q < 4; q++) if (!(w[q] >= 0 && w[q] <= 1)) RT(a, "%s 은(는) 0 ~ 1 입니다 (받은 값: %g)", q == 1 ? "블렌딩" : q == 2 ? "강성" : "감쇠", w[q]);
+        static const char *WN[7] = {"분할", "블렌딩", "강성", "감쇠", "변형 경향성", "탄성", "변형 마찰"};
+        for (int q = 1; q < 7; q++) if (!(w[q] >= 0 && w[q] <= 1)) RT(a, "%s 은(는) 0 ~ 1 입니다 (받은 값: %g)", WN[q], w[q]);
         wn = (int)w[0];
     }
     const char *in = jb_in(id); free(id);
     PhysMat *m = NULL; for (int i = 0; i < nPMats; i++) if (PMATS[i].id == in) m = &PMATS[i];
     if (!m) { PMATS = jb_realloc(PMATS, sizeof(PhysMat) * (nPMats + 1)); m = &PMATS[nPMats++]; memset(m, 0, sizeof *m); m->id = in; }
-    m->f = f; m->d = d; m->e = e; m->wn = wn; m->wb = w[1]; m->wk = w[2]; m->wd = w[3];
+    m->f = f; m->d = d; m->e = e; m->wn = wn; m->wb = w[1]; m->wk = w[2]; m->wd = w[3]; m->wx = wl >= 5; m->wt = w[4]; m->we = w[5]; m->wf = w[6];
 }
 static PhysMat *matOf(Node *c, Env *env, int k) {
     char *id = strArg(c->args.v[k], env); const char *in = jb_in(id);
@@ -1631,10 +1633,16 @@ static void softAttach(Obj *o, const PhysMat *t) {
     int nn = dim == 3 ? (n + 1) * (n + 1) * (n + 1) : (n + 1) * (n + 1);
     if (o->kind == OK_TEXT) return;   /* 글자는 말랑하지 않음 */
     if (!o->soft || o->soft->n != n || o->soft->dim != dim) {
-        int sqk = o->soft ? o->soft->squash : 0; softFree(o); Soft *s = jb_calloc(sizeof(Soft)); s->n = n; s->dim = dim; s->nn = nn; s->idle = 1;
-        s->u = jb_calloc(sizeof(float) * 3 * nn); s->v = jb_calloc(sizeof(float) * 3 * nn); o->soft = s; s->squash = sqk; for (int a = 0; a < 3; a++) { s->lo[a] = -0.5; s->ext[a] = 1; }
+        int sqk = o->soft ? o->soft->squash : 0, wnt = o->soft ? o->soft->want : 0; softFree(o); Soft *s = jb_calloc(sizeof(Soft)); s->n = n; s->dim = dim; s->nn = nn; s->idle = 1;
+        s->u = jb_calloc(sizeof(float) * 3 * nn); s->v = jb_calloc(sizeof(float) * 3 * nn); o->soft = s; s->squash = sqk; s->want = wnt; for (int a = 0; a < 3; a++) { s->lo[a] = -0.5; s->ext[a] = 1; }
     }
     o->soft->blend = t->wb; o->soft->k = t->wk; o->soft->damp = t->wd; softBox(o);
+    o->soft->rigid = 0; o->soft->el = 1; o->soft->yf = 0;
+    if (t->wx) {   /* 변형 경향성 · 탄성 · 변형 마찰 (다섯째 칸 5 ~ 7번째 · 있으면 강성 대신 1 − 경향성) — 경향성 0 = 그냥 강체 (찌그러지지 않음) */
+        o->soft->k = 1 - t->wt; o->soft->rigid = t->wt <= 0; o->soft->el = t->we; o->soft->yf = t->wf;
+        if (o->soft->rigid) { if (o->soft->sb) sbOff(o); memset(o->soft->u, 0, sizeof(float) * 3 * o->soft->nn); memset(o->soft->v, 0, sizeof(float) * 3 * o->soft->nn); o->soft->idle = 1; }
+    }
+    if (!o->soft->rigid && o->soft->want && !o->soft->sb && dim == 3 && o->m3 && o->m3->body && !o->m3->btrig) sbOn(o);   /* 강체 (경향성 0) 였다가 말랑한 머티리얼을 다시 입히면 켜 둔 소프트바디가 살아남 */
     o->soft->conn = t->adv ? t->acon : 0; o->soft->rup = t->adv && t->rup; o->soft->lim = t->alim;
     o->soft->cmin = !t->adv ? 0 : t->acmp >= 0 ? t->acmp : 0.8 * (t->d > 0 ? t->d : 1) / ((t->d > 0 ? t->d : 1) + 1);   /* 압축 한계: 넷째 칸 · 없으면 밀도로 (밀도 1 = 0.4 · 2.8 = 0.59) */
 }
@@ -1670,6 +1678,7 @@ static void softNodeP(const Soft *s, int idx, double *p) {   /* 마디 자리 (�
 }
 /* 부딪힘 · 누름: q = 닿은 자리 (정규화 · 가운데 0) · dv = 마디를 미는 속도 (정규화 단위/초 · 오브젝트가 밀려 가는 방향) */
 static void softKick(Soft *s, const double *q, const double *dv) {
+    if (s->rigid) return;   /* 변형 경향성 0 = 강체 */
     double sp = sqrt(dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]); if (sp < 0.15) return;
     if (sp > 8) sp = 8;
     double h[3] = {dv[0], dv[1], dv[2]}, L = sqrt(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]); for (int a = 0; a < 3; a++) h[a] /= L;
@@ -1738,6 +1747,8 @@ static void wakSet(Obj *o, int on, int sq, Node *c) {   /* sq 0 = setSoftBody (�
     if (!o->soft || o->soft->dim != 3) RT(c, "'%s' 은(는) 말랑한 3D 몸이 아닙니다 — 다섯째 칸이 있는 머티리얼을 jook.setObjMaterialAs 로 먼저 입히십시오", o->id);
     if (sq) { o->soft->squash = on; return; }
     if (o->kind != OK_M3D || !o->m3 || !o->m3->body || o->m3->btrig) RT(c, "'%s' 에 jook 몸 (setBox · setBall) 이 없습니다 — 소프트바디는 jook 몸에 붙습니다", o->id);
+    o->soft->want = on;
+    if (on && o->soft->rigid) { redraw(); return; }   /* 변형 경향성 0 = 강체 그대로 (켜 둔 것만 기억) */
     if (on && !o->soft->sb) sbOn(o); else if (!on && o->soft->sb) sbOff(o);
     redraw();
 }
@@ -2038,7 +2049,7 @@ static int bodyOverlapAABB(Obj *a, Obj *b) {   /* 트리거 판정 (둘레 상�
  *     입자 하나하나가 바닥 · 다른 몸 · 고무막 · 다른 소프트바디에 부딪힘 → 충돌 모양도 실제로 찌그러짐 · 모델은 그 마디 (2단계 격자) 를 따라 그려짐
  *   wak.setMembrane([x, y, z], [w, d], "id", 강성, 색): 네 변이 고정된 고무막 (격자 입자 · XPBD 길이 묶음) — 공 · 상자 · 소프트바디가 떨어지면 출렁이며 튕겨 냄
  *   jook 가 1/480 초씩 (wak 가 있을 때만) 걷고, 한 걸음마다 단단한 몸 → 입자 (위치 기반 · 서로 밀어냄: 질량 비) */
-typedef struct SB { int np, nc; int (*cs)[2]; double *cl; unsigned char *ok, *lk; int *comp, ncomp, split, cdirty, big; double *kc, *kR, *kG, *kq, *krc, *kAI; int *kn; double *x, *xp, *v, *r; unsigned char *surf; double pr, im, mu, bl[3], c[3], R[9], G[9], om, q[4], AqqI[9], last[3], lastV[3], vc[3], rad; int hit; const char *hitId; } SB;
+typedef struct SB { int np, nc; int (*cs)[2]; double *cl; unsigned char *ok, *lk; int *comp, ncomp, split, cdirty, big; double *kc, *kR, *kG, *kq, *krc, *kAI; int *kn; double *x, *xp, *v, *r, *r0; int plas; unsigned char *surf; double pr, im, mu, bl[3], c[3], R[9], G[9], om, q[4], AqqI[9], last[3], lastV[3], vc[3], rad; int hit; const char *hitId; } SB;
 typedef struct Memb { const char *id; Model3 *md; int nx, nz, np, nc; double *x, *xp, *v; int (*cs)[2]; double *cl; unsigned char *pin; double x0, z0, y0, dx, dz, pr, im, alpha, w, d;
     const char *mat; double k, P[3]; char color[8]; int conn, rup, torn, tdirty; double lim; unsigned char *ok; int *li; double *vul, selfRes; int (*t0[2])[3]; float (*u0[2])[6]; int n0[2]; } Memb;   /* mat = 입힌 머티리얼 (setAdvMate) · ok = 연결부가 살아 있음 · li = 마디마다 [오른쪽, 앞, 대각 a-d, 대각 c-e] 연결 번호 · vul = setVunerable · t0 · u0 = 처음 삼각형 (찢어지면 빼고 다시 씀) */
 static Memb **MBS; static int nMBS;
@@ -2079,7 +2090,7 @@ static int inv3(const double *M, double *O) {
     O[6] = (M[3] * M[7] - M[4] * M[6]) / d; O[7] = (M[1] * M[6] - M[0] * M[7]) / d; O[8] = (M[0] * M[4] - M[1] * M[3]) / d; return 1;
 }
 static SB *sbOf(Obj *o) { return o && o->soft ? o->soft->sb : NULL; }
-static void sbFree(Soft *s) { SB *b = s ? s->sb : NULL; if (!b) return; free(b->x); free(b->xp); free(b->v); free(b->r); free(b->surf); free(b->cs); free(b->cl); free(b->ok); free(b->lk); free(b->comp); free(b->kc); free(b->kR); free(b->kG); free(b->kq); free(b->krc); free(b->kAI); free(b->kn); free(b); s->sb = NULL; s->comp = NULL; }
+static void sbFree(Soft *s) { SB *b = s ? s->sb : NULL; if (!b) return; free(b->x); free(b->xp); free(b->v); free(b->r); free(b->r0); free(b->surf); free(b->cs); free(b->cl); free(b->ok); free(b->lk); free(b->comp); free(b->kc); free(b->kR); free(b->kG); free(b->kq); free(b->krc); free(b->kAI); free(b->kn); free(b); s->sb = NULL; s->comp = NULL; }
 static void sbOff(Obj *o) {
     SB *b = sbOf(o); if (!b) return; M3 *m = o->m3;
     memcpy(m->bvel, b->vc, sizeof b->vc);
@@ -2108,6 +2119,37 @@ static void sbComps(SB *b, Soft *s) {
     b->big = 0; for (int c = 0; c < k; c++) { if (!inv3(&Aq[c * 9], &b->kAI[c * 9])) memset(&b->kAI[c * 9], 0, sizeof(double) * 9); if (b->kn[c] > b->kn[b->big]) b->big = c; }
     free(Aq); free(p); free(id); b->split = 1; s->comp = b->comp; s->ncomp = k;
 }
+/* 소성 변형 (탄성 < 1): 마디가 모양 틀에서 벗어난 양이 변형 마찰 (항복) 을 넘으면 넘은 만큼 원래 모양 (r) 이 지금 모양 쪽으로 옮겨감
+   — 탄성 0 = 바로 (찌그러진 채 남음 · 변형 마찰이 있으면 점토) · 탄성이 클수록 천천히 (누르고 있는 동안만 굳음) · 1 = 늘 원래대로 */
+static void sbRestUpd(SB *b) {   /* r 이 바뀐 뒤: 가운데 0 · 연결부 원래 벡터 · 모양 맞추기 역행렬 (조각마다도) */
+    int np = b->np; double cm[3] = {0, 0, 0}, Aqq[9] = {0};
+    for (int p = 0; p < np; p++) for (int a = 0; a < 3; a++) cm[a] += b->r[p * 3 + a] / np;
+    for (int p = 0; p < np; p++) { double *r = &b->r[p * 3]; for (int a = 0; a < 3; a++) r[a] -= cm[a]; for (int a = 0; a < 3; a++) for (int e = 0; e < 3; e++) Aqq[a * 3 + e] += r[a] * r[e]; }
+    if (!inv3(Aqq, b->AqqI)) memset(b->AqqI, 0, sizeof b->AqqI);
+    for (int q = 0; q < b->nc; q++) { double *u = &b->r[b->cs[q][0] * 3], *w = &b->r[b->cs[q][1] * 3]; for (int e = 0; e < 3; e++) b->cl[q * 3 + e] = w[e] - u[e]; }
+    if (b->split) {
+        int K = b->ncomp; memset(b->krc, 0, sizeof(double) * 3 * K);
+        for (int p = 0; p < np; p++) for (int a = 0; a < 3; a++) b->krc[b->comp[p] * 3 + a] += b->r[p * 3 + a] / b->kn[b->comp[p]];
+        double *Aq = jb_calloc(sizeof(double) * 9 * K);
+        for (int p = 0; p < np; p++) { int c = b->comp[p]; double d[3]; for (int a = 0; a < 3; a++) d[a] = b->r[p * 3 + a] - b->krc[c * 3 + a]; for (int a = 0; a < 3; a++) for (int e = 0; e < 3; e++) Aq[c * 9 + a * 3 + e] += d[a] * d[e]; }
+        for (int c = 0; c < K; c++) if (!inv3(&Aq[c * 9], &b->kAI[c * 9])) memset(&b->kAI[c * 9], 0, sizeof(double) * 9);
+        free(Aq);
+    }
+}
+static void sbPlastic(SB *b, const Soft *s, double h) {
+    if (s->el >= 1 || b->im <= 0) return;
+    double kap = s->el <= 0 ? 1 : 1 - exp(-h * 40 * (1 - s->el) * (1 - s->el) / (s->el + 0.02)), y = s->yf * 0.1 * fmax(b->rad, 0.05);
+    int K = b->split ? b->ncomp : 1, ch = 0; double *C = jb_calloc(sizeof(double) * 3 * K);
+    for (int p = 0; p < b->np; p++) { int c = b->split ? b->comp[p] : 0, n = b->split ? b->kn[c] : b->np; for (int a = 0; a < 3; a++) C[c * 3 + a] += b->x[p * 3 + a] / n; }
+    for (int p = 0; p < b->np; p++) {
+        int c = b->split ? b->comp[p] : 0; const double *R = b->split ? &b->kR[c * 9] : b->R, *rc = b->split ? &b->krc[c * 3] : NULL;
+        double w[3], l[3], e[3]; for (int a = 0; a < 3; a++) w[a] = b->x[p * 3 + a] - C[c * 3 + a]; mvRT(R, w, l);
+        for (int a = 0; a < 3; a++) e[a] = l[a] - (b->r[p * 3 + a] - (rc ? rc[a] : 0));
+        double L = sqrt(dot3g(e, e)); if (L <= y || L < 1e-9) continue;
+        double k = (L - y) / L * kap; for (int a = 0; a < 3; a++) b->r[p * 3 + a] += e[a] * k; ch = 1;
+    }
+    free(C); if (ch) sbRestUpd(b);
+}
 static void sbOn(Obj *o) {
     Soft *s = o->soft; M3 *m = o->m3; int n = s->n, N = n + 1, np = s->nn;
     SB *b = jb_calloc(sizeof(SB)); b->np = np;
@@ -2135,6 +2177,7 @@ static void sbOn(Obj *o) {
         for (int a = 0; a < 3; a++) { b->x[i * 3 + a] = b->xp[i * 3 + a] = c[a] + w[a]; b->v[i * 3 + a] = m->bvel[a]; }
     }
     if (!inv3(Aqq, b->AqqI)) memset(b->AqqI, 0, sizeof b->AqqI);
+    b->r0 = jb_alloc(sizeof(double) * 3 * np); memcpy(b->r0, b->r, sizeof(double) * 3 * np);   /* 처음 모양 (그리기 격자 u 의 기준 · 소성 변형으로 r 이 바뀌어도 그대로) */
     {   /* 이웃 마디끼리 길이 묶음 (축 · 면 대각선) — 눌린 마디가 이웃을 끌고 가 닿는 넓이가 생김 (모양 맞추기만으로는 한 점에 무게가 몰림) */
         int cap = np * 13, st[3] = {1, N, N * N}, cn = s->conn ? s->conn : 18; b->cs = jb_alloc(sizeof(int) * 2 * cap); b->cl = jb_alloc(sizeof(double) * 3 * cap);
         for (int i = 0; i < np; i++) {   /* 연결부 수 (setAdvMate): 6 = 축만 · 18 = + 면 대각선 (기본) · 26 = + 몸 대각선 */
@@ -2400,6 +2443,7 @@ static void wakSub(Obj **B, int nb, double h) {
         }
         memcpy(b->vc, vc, sizeof vc);
     }
+    for (int i = 0; i < nb; i++) { SB *b = sbOf(B[i]); if (b) sbPlastic(b, B[i]->soft, h); }   /* 6. 소성 변형 (탄성 < 1) */
     for (int k = 0; k < nMBS; k++) {
         Memb *M = MBS[k]; double keep = exp(-1.2 * h);
         for (int p = 0; p < M->np; p++) for (int a = 0; a < 3; a++) M->v[p * 3 + a] = M->pin[p] ? 0 : (M->x[p * 3 + a] - M->xp[p * 3 + a]) / h * keep;
@@ -2428,7 +2472,7 @@ static void wakSync(Obj **B, int nb) {
         double sc[3] = {o->scale[0], o->scale[1], m->sz};
         for (int p = 0; p < b->np; p++) {
             double w[3] = {b->x[p * 3] - b->c[0], b->x[p * 3 + 1] - b->c[1], b->x[p * 3 + 2] - b->c[2]}, l[3]; mvRT(b->R, w, l);
-            for (int a = 0; a < 3; a++) { double k = fabs(sc[a]) > 1e-9 ? sc[a] : 1, u = (l[a] - b->r[p * 3 + a]) / k / s->ext[a]; s->u[p * 3 + a] = (float)(b->split ? u : u > 1 ? 1 : u < -1 ? -1 : u); }   /* 조각은 멀리 날아갈 수 있어 자르지 않음 */
+            for (int a = 0; a < 3; a++) { double k = fabs(sc[a]) > 1e-9 ? sc[a] : 1, u = (l[a] - b->r0[p * 3 + a]) / k / s->ext[a]; s->u[p * 3 + a] = (float)(b->split || s->el < 1 ? u : u > 1 ? 1 : u < -1 ? -1 : u); }   /* 조각은 멀리 날아갈 수 있어 자르지 않음 */
         }
         s->idle = 0;
     }

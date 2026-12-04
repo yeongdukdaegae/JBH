@@ -1,0 +1,46 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+// wakppuBall 변형 경향성 · 탄성 · 변형 마찰 (다섯째 칸 5 ~ 7번째) 시험 — CI · 로컬 같은 줄
+//   예전 4칸 = 탄성 1 (공에 눌려도 돌아옴) · 점토 (탄성 0 · 마찰 0.4) = 움푹이가 남음 · 마찰 0 = 무너져 퍼짐 · 경향성 0 = 강체 (softBody 는 켜 둔 대로 1) · 틀린 값 = 그 줄 오류
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 3, 9], [0, 0.5, 0]);
+    jook.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0, false);
+    jook.setMaterial("old", 0.5, 1, 0.1, [4, 1, 0.3, 0.3]);
+    jook.setMaterial("clay", 0.5, 1, 0.1, [4, 1, 0.3, 0.3, 0.8, 0, 0.4]);
+    jook.setMaterial("goo", 0.5, 1, 0.1, [4, 1, 0.3, 0.3, 0.8, 0, 0]);
+    jook.setMaterial("rock", 0.5, 1, 0.1, [4, 1, 0.3, 0.3, 0, 1, 0]);
+    oje.setCube([-4.5, 4, 0], [1.5, 1.5, 1.5], "a", "#4de2b4");
+    jook.setBox([-4.5, 4, 0], [1.5, 1.5, 1.5], "a", 0.1, true);
+    jook.setObjMaterialAs("a", "old");
+    wak.setSoftBody("a", true);
+    oje.setCube([-1.5, 4, 0], [1.5, 1.5, 1.5], "b", "#ffd166");
+    jook.setBox([-1.5, 4, 0], [1.5, 1.5, 1.5], "b", 0.1, true);
+    jook.setObjMaterialAs("b", "clay");
+    wak.setSoftBody("b", true);
+    oje.setCube([1.5, 4, 0], [1.5, 1.5, 1.5], "c", "#ff5d8f");
+    jook.setBox([1.5, 4, 0], [1.5, 1.5, 1.5], "c", 0.1, true);
+    jook.setObjMaterialAs("c", "goo");
+    wak.setSoftBody("c", true);
+    oje.setCube([4.5, 4, 0], [1.5, 1.5, 1.5], "d", "#b69cff");
+    jook.setBox([4.5, 4, 0], [1.5, 1.5, 1.5], "d", 0.1, true);
+    jook.setObjMaterialAs("d", "rock");
+    wak.setSoftBody("d", true);
+    jaw.wait(1500);
+    oje.setSphere([-4.5, 5, 0], [0.8, 0.8, 0.8], "ba", "#ffffff"); jook.setBall([-4.5, 5, 0], 0.4, "ba", 0.1, true); jook.setMass("ba", 6);
+    oje.setSphere([-1.5, 5, 0], [0.8, 0.8, 0.8], "bb", "#ffffff"); jook.setBall([-1.5, 5, 0], 0.4, "bb", 0.1, true); jook.setMass("bb", 6);
+    jaw.wait(1500);
+    oje.removeObj("ba"); oje.removeObj("bb");
+    jaw.wait(1200);
+    print("wak5 old back " + (obj.a.Ypos > 0.7) + " clay dent " + (obj.b.Ypos < 0.65 && obj.b.Ypos > 0.2) + " goo flat " + (obj.c.Ypos < 0.3));
+    print("wak5 rock " + (obj.d.Ypos > 0.74 && obj.d.Ypos < 0.76) + " sb " + wak.obj.d.softBody + " pieces " + wak.obj.d.pieces);
+    jaw.deBug("wak5-bad.jb") save as ("e1");
+    jaw.wait(100);
+    print("wak5 bad " + e1.bugOn);
+    print(e1.bugMsg);
+    print("wak5 ok");
+    jaw.terminate();
+}

@@ -1,0 +1,6 @@
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+run{
+    jook.setMaterial("bad", 0.5, 1, 0.1, [4, 1, 0.3, 0.3, 1.5, 0, 0]);
+}
