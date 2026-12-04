@@ -3,14 +3,15 @@
  */
 #ifndef JDH_NATIVE_H
 #define JDH_NATIVE_H
-enum { JDH_T_INT = 1, JDH_T_FLOAT, JDH_T_STRING, JDH_T_BIT, JDH_T_COLOR, JDH_T_MAT12, JDH_T_LIST, JDH_T_MAT, JDH_T_COMPOUND };   /* COMPOUND = 값 전용 (C 는 JSON 글자를 돌려줌) */
+enum { JDH_T_INT = 1, JDH_T_FLOAT, JDH_T_STRING, JDH_T_BIT, JDH_T_COLOR, JDH_T_MAT12, JDH_T_LIST, JDH_T_MAT, JDH_T_COMPOUND, JDH_T_ANY };   /* ANY = Python 하위 언어 전용 (JSON 글자로 주고받음 · 꼬리표는 py.c) */   /* COMPOUND = 값 전용 (C 는 JSON 글자를 돌려줌) */
 /* 인자 한 칸 — mat12 는 d 두 칸 (x, y) · 리스트 [a, b] 는 항목마다 한 칸 · [형식, ...] 는 p (배열) · i (개수) · 행렬은 p (행 순서로 행 × 열) 뒤에 크기를 ... 로 쓴 것만 i (행 · 열) */
 typedef union { int i; double d; const char *s; const void *p; } JdhArg;
 /* 인자 형식 — LIST: el[0 .. n-1] (var = 1 이면 [el[0], ...]) · MAT: r · c (0 = ... 아무 크기) */
 typedef struct { int t, n, var, el[8], r, c; } JdhPT;
 #define JDH_MAXSLOT 64
 /* rt: 돌려주는 값의 형식 (0 = 없음 · JDH_T_INT · FLOAT · STRING · BIT · COMPOUND) — call 이 o 에 넣음 */
-typedef struct { const char *name; int np; JdhPT p[8]; void (*call)(const JdhArg *a, JdhArg *o); int rt; } JdhCmd;
+typedef struct { const char *name; int np; JdhPT p[8]; void (*call)(const JdhArg *a, JdhArg *o); int rt;
+    int py, npmin, varg; } JdhCmd;   /* py.c 가 만든 표만: 기본값이 있는 매개변수 (npmin ~ np) · *args (varg = 그 뒤로 아무 값 몇 개든) — jdh 가 만드는 표는 앞 칸만 채움 */
 typedef struct { const char *name; int ty; void (*get)(JdhArg *out); } JdhVal;
 typedef struct {
     const char *id;

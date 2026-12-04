@@ -379,6 +379,7 @@ wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Locmitt	lib			
+@lib	python	lib			
 @lib	DisPlayer	lib			
 @lib	obJector	lib			
 @lib	colliders	lib			
@@ -389,3 +390,7 @@ wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 
 @lib	YunMint	lib			
 @lib	jook	lib			
 @lib	wakppuBall	lib			
+python	exec	func	("코드")	exec("$0");	python · Python コードを実行 (変数は py.get で)
+python	eval	func	("식")	eval("$0")	python · Python 式の値
+python	set	func	("이름", 값)	set("$0", 0);	python · Python 変数に入れる
+python	get	func	("이름")	get("$0")	python · Python 変数の値

@@ -203,6 +203,17 @@
 //   형식: int · bool (bit) · double (float) · const char * (string) · void — jdh 가 실행 · 내보낼 때 같이 컴파일
 //   Use cs "lib/X.cs" call k;   C# 의 [JbExport] public static 메서드 (int · bool · double · string) — EXE 만 · .NET SDK 필요
 //
+// ── Python 하위 언어 (EXE 만 · 조기 지원) ──
+//   Use python "lib/calc.py" call calc;   파일의 맨 위 단계 def 를 명령어로 (이름이 _ 로 시작하면 숨김)
+//       def add(a: int, b: int) -> int: return a + b      → var int call n = calc.add(1, 2);
+//       형식 힌트: int · float · str (string) · bool (bit) = 검사 · 그 밖 / 없음 = 아무 값 · -> None = 값 없음 (문장으로만)
+//       list · tuple · dict ↔ compound (dict → [["이름", 값], …]) · bytes ↔ data · None → 받는 형식의 기본값
+//       기본값이 있는 매개변수는 빼도 됨 · *args = 뒤로 몇 개든 · 프로젝트의 다른 .py 는 import 로
+//   Use python call py;   py.exec("코드");   py.eval("식") → 값   py.set("이름", 값);   py.get("이름") → 값
+//   · 파이썬 오류 = 그 JB 줄의 오류 (ValueError: … (lib/calc.py:12)) · print 는 로그로 · 실행기 안의 CPython (같은 프로세스)
+//   · jdh run 은 JDH 의 파이썬 (sdk\python) · build exe 는 파이썬을 EXE 에 넣고 처음 실행 때 <이름>_data\python 에 풂 (약 +11 MB)
+//   · HTML · APK · Lite 에서는 아직 안 됨 (검사 · 내보내기 오류) · pip 패키지는 아직 안 됨 (표준 라이브러리만)
+//
 // ── JSON 저장 ──────────────────────────
 //   jaw.setJson("id", 값);           값을 id 로 담아 둠 (그때의 복사본) — 숫자 · 문자열 · 행렬 · 리스트 · compound
 //                                    [ … ] 를 바로 쓰면 compound:  jaw.setJson("save", [3, "Lee", [10, 20]]);

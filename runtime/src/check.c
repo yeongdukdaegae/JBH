@@ -24,8 +24,9 @@ static Info *info_new(const char *name, int ty, const int *dims) {
 /* ---------- 내장 라이브러리 명령 ---------- */
 #include "jdh_native.h"
 /* 사용자 라이브러리 (JDH): 실행기와 함께 컴파일된 것 */
-static const JdhLib *ext_find(const char *id) { for (int i = 0; i < JDH_NLIBS; i++) if (!strcmp(JDH_LIBS[i].id, id)) return &JDH_LIBS[i]; return NULL; }
-static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? TY_FLOAT : t == JDH_T_BIT ? TY_BIT : t == JDH_T_COLOR ? TY_COLOR : t == JDH_T_MAT12 ? TY_MAT12 : t == JDH_T_LIST ? TY_LIST : t == JDH_T_MAT ? TY_MATRIX : t == JDH_T_COMPOUND ? TY_COMPOUND : TY_STRING; }
+const JdhLib *py_lib_find(const char *id);   /* py.c — Use python (안쪽 "python" · 파일 "py:경로") */
+static const JdhLib *ext_find(const char *id) { for (int i = 0; i < JDH_NLIBS; i++) if (!strcmp(JDH_LIBS[i].id, id)) return &JDH_LIBS[i]; return id ? py_lib_find(id) : NULL; }
+static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? TY_FLOAT : t == JDH_T_BIT ? TY_BIT : t == JDH_T_COLOR ? TY_COLOR : t == JDH_T_MAT12 ? TY_MAT12 : t == JDH_T_LIST ? TY_LIST : t == JDH_T_MAT ? TY_MATRIX : t == JDH_T_COMPOUND ? TY_COMPOUND : t == JDH_T_ANY ? TY_ANY : TY_STRING; }
 #define DIS_ID "DisPlayer"
 #define COL_ID "colliders"
 #define CAN_ID "Canvas"
@@ -595,6 +596,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (e->lib && ext_find(mod_use(M, e->lib))) {   /* 라이브러리 명령어: "returns" 가 있으면 값을 돌려줌 */
             const JdhLib *xl = ext_find(mod_use(M, e->lib)); const JdhCmd *xc = NULL;
             for (int q = 0; q < xl->ncmds; q++) if (!strcmp(xl->cmds[q].name, e->name)) xc = &xl->cmds[q];
+            if (xc && !xc->rt && xc->py) E(e, "'%s.%s(...)' 은(는) 파이썬에서 -> None 이라 값을 돌려주지 않습니다 (식 안에서 쓰려면 돌려주는 형식을 적거나 지웁니다)", e->lib, e->name);
             if (xc && !xc->rt) E(e, "'%s.%s(...)' 은(는) 값을 돌려주지 않는 명령어라 식 안에서 쓸 수 없습니다 (돌려주려면 선언에 \"returns\" 를 적습니다)", e->lib, e->name);
             call(e, sc, ns, NULL, 0);
             return e->ty = ext_ty(xc->rt);
@@ -865,8 +867,17 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         } else if (ext_find(al)) {
             const JdhLib *xl = ext_find(al); const JdhCmd *xc = NULL;
             for (int q = 0; q < xl->ncmds; q++) if (!strcmp(xl->cmds[q].name, c->name)) xc = &xl->cmds[q];
+            if (!xc && !strncmp(xl->id, "py:", 3)) E(c, "%s 에 맨 위 단계의 def %s(...) 이(가) 없습니다 (이름이 _ 로 시작하면 부를 수 없음)", xl->id + 3, c->name);
             if (!xc) E(c, "라이브러리 '%s' 에 '%s' 명령어가 없습니다", xl->id, c->name);
             np = xc->np; for (int i = 0; i < np; i++) params[i] = ext_ty(xc->p[i].t);
+            if (xc->py) {   /* 기본값이 있는 매개변수 · *args — 받은 개수만큼 (넘는 것은 아무 값) */
+                int n = c->args.n;
+                if (n < xc->npmin || (!xc->varg && n > np)) {
+                    if (xc->varg) E(c, "'%s' 은(는) 값 %d개 이상이 필요합니다 (받은 값: %d개)", c->name, xc->npmin, n);
+                    if (xc->npmin != np) E(c, "'%s' 은(는) 값 %d ~ %d개가 필요합니다 (받은 값: %d개)", c->name, xc->npmin, np, n);
+                }
+                else { if (n > 64) E(c, "'%s' 에 값이 너무 많습니다 (64개까지)", c->name); for (int i = np; i < n; i++) params[i] = TY_ANY; np = n; }
+            }
             c->target = M_EXT; c->ext = xc; c->extLib = xl->id;
         } else {
             Node *def = NULL; Module *f = resolveFunc(al, c->name, &def);
@@ -922,6 +933,7 @@ argCheck:;
         objCtx = isObjSet;
         if (pt == TY_JSON && a->k == N_MAT) { a->asList = 1; a->comp = 1; }
         if (isL(pt) && a->k == N_MAT) { a->asList = 1; a->comp = pt == TY_COMPOUND; }
+        if (pt == TY_ANY && T_ == M_EXT && a->k == N_MAT) { a->asList = 1; a->comp = 1; }   /* 파이썬의 아무 값: [ ] = 리스트 */
         int t = ex(a, sc, ns);
         objCtx = 0;
         char w[160]; snprintf(w, sizeof w, "'%s' 의 %d번째 값", c->name, i + 1);

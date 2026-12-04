@@ -40,6 +40,7 @@ Source: "..\dist\sdk\bridge\*"; DestDir: "{app}\sdk\bridge"; Flags: ignoreversio
 Source: "..\dist\sdk\libs\*"; DestDir: "{app}\sdk\libs"; Flags: ignoreversion
 Source: "..\dist\sdk\templates\server\*"; DestDir: "{app}\sdk\templates\server"; Flags: ignoreversion
 Source: "..\dist\sdk\runtime\*"; DestDir: "{app}\sdk\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\sdk\python\*"; DestDir: "{app}\sdk\python"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\sdk\SDL2\*"; DestDir: "{app}\sdk\SDL2"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\toolchain\zig\*"; DestDir: "{app}\toolchain\zig"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\toolchain\binaryen\*"; DestDir: "{app}\toolchain\binaryen"; Flags: ignoreversion recursesubdirs createallsubdirs

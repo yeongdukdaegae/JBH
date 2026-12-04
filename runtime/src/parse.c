@@ -496,6 +496,11 @@ static Node *useStmt(void) {
         int cpp = !strcmp(lib->v, "cpp"), cs = !strcmp(lib->v, "cs");
         if (cs ? !(L > 3 && !strcmp(x + L - 3, ".cs")) : cpp ? !(L > 4 && !strcmp(x + L - 4, ".cpp")) : !(L > 2 && !strcmp(x + L - 2, ".c"))) E("Use %s 에는 %s 파일을 적습니다 (받은 것: \"%s\")", lib->v, cs ? ".cs" : cpp ? ".cpp" : ".c", x);
         libId = srcLibId(x);
+    } else if (!strcmp(lib->v, "python") && T()->t == T_STR) {   /* Use python "lib/x.py" call al; — 파이썬 파일의 def 를 명령어로 (py.c) */
+        Tok *ps = &S->toks[S->p++]; const char *x = ps->v; size_t L = strlen(x);
+        if (!(L > 3 && !strcmp(x + L - 3, ".py"))) E("Use python 에는 .py 파일을 적습니다 (받은 것: \"%s\")", x);
+        while (x[0] == '.' && x[1] == '/') x += 2;
+        char *id = jb_fmt("py:%s", x); libId = jb_in(id); free(id);
     }
     if (!isKw("call")) E("'call' 이(가) 필요합니다 (예: Use %s call 이름)", lib->v);
     S->p++; Tok *al = ident("별칭 이름");

@@ -203,6 +203,17 @@
 //   型: int · bool (bit) · double (float) · const char * (string) · void — 実行 · 書き出し時に jdh が一緒にコンパイル
 //   Use cs "lib/X.cs" call k;   C# の [JbExport] public static メソッド (int · bool · double · string) — EXE のみ · .NET SDK が必要
 //
+// ── Python 下位言語 (EXE のみ · 早期対応) ──
+//   Use python "lib/calc.py" call calc;   ファイルの最上位の def がコマンドに (_ で始まる名前は隠れる)
+//       def add(a: int, b: int) -> int: return a + b      → var int call n = calc.add(1, 2);
+//       型ヒント: int · float · str (string) · bool (bit) = チェック · その他 / なし = 任意の値 · -> None = 値なし (文のみ)
+//       list · tuple · dict ↔ compound (dict → [["名前", 値], …]) · bytes ↔ data · None → 受け取る型の既定値
+//       既定値のある引数は省略可 · *args = 後ろにいくつでも · プロジェクトの他の .py は import で
+//   Use python call py;   py.exec("コード");   py.eval("式") → 値   py.set("名前", 値);   py.get("名前") → 値
+//   · Python の例外 = その JB 行のエラー (ValueError: … (lib/calc.py:12)) · print はログへ · 実行器内の CPython (同じプロセス)
+//   · jdh run は JDH の Python (sdk\python) · build exe は Python を EXE に入れ、初回実行時に <名前>_data\python へ展開 (約 +11 MB)
+//   · HTML · APK · Lite ではまだ不可 (チェック · 書き出しエラー) · pip パッケージはまだ不可 (標準ライブラリのみ)
+//
 // ── JSON の保存 ────────────────────────
 //   jaw.setJson("id", 値);           値を id で保持 (その時点のコピー) — 数値 · 文字列 · 行列 · リスト · compound
 //                                    [ … ] を直接書くと compound:  jaw.setJson("save", [3, "Lee", [10, 20]]);

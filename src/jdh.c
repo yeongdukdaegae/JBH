@@ -901,8 +901,11 @@ static char *cstrLit(const char *s) {   /* C 문자열 상수 (따옴표 포함)
 typedef struct { char **path; int n; } PList;
 /* 게임에 넣지 않는 파일: 같은 프로젝트의 서버 쪽 (server.js · server.py · 도우미 · .bat) — 게임 (EXE · HTML · APK) 은 JB 만 돌림 */
 static int KEEP_SRV;   /* node · python 서버 EXE: 서버 쪽 파일도 넣음 (실행기가 풀어서 node · python 으로 돌림) */
+static int KEEP_PY;    /* Use python: .py 는 게임 코드 (실행기 안의 파이썬이 돌림) */
+static char *PY_BUNDLE;   /* build exe: SDK 의 python/ 을 "__python/…" 로 같이 붙임 (실행기가 처음 실행 때 <EXE 이름>_data/python 에 풂) */
 static int srvSide(const char *n) {
     if (KEEP_SRV) return endsWith(n, ".bat") || endsWith(n, ".cmd") || endsWith(n, ".pyc");
+    if (KEEP_PY && endsWith(n, ".py")) return 0;
     static const char *X[] = {".js", ".mjs", ".cjs", ".ts", ".py", ".pyc", ".bat", ".cmd", NULL};
     for (int i = 0; X[i]; i++) if (endsWith(n, X[i])) return 1;
     return 0;
@@ -923,15 +926,30 @@ static void projScan(const char *root, const char *rel, PList *pl) {
     }
     closedir(d); free(dir);
 }
+static void rawScan(const char *root, const char *rel, PList *pl) {   /* 폴더 전부 (파이썬 묶음 · python.exe 는 뺌) */
+    char *dir = *rel ? fmtdup("%s/%s", root, rel) : xdup(root); DIR *d = opendir(dir); if (!d) { free(dir); return; }
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || !strcmp(e->d_name, "__pycache__")) continue;
+        char *r2 = *rel ? fmtdup("%s/%s", rel, e->d_name) : xdup(e->d_name), *f2 = fmtdup("%s/%s", root, r2);
+        if (isDir(f2)) { rawScan(root, r2, pl); free(r2); }
+        else if (isFile(f2) && strcmp(e->d_name, "python.exe") && strcmp(e->d_name, "pythonw.exe") && !endsWith(e->d_name, ".pyc")) { pl->path = realloc(pl->path, sizeof(char*) * (pl->n + 1)); pl->path[pl->n++] = r2; }
+        else free(r2);
+        free(f2);
+    }
+    closedir(d); free(dir);
+}
 static void put64(FILE *f, uint64_t v) { for (int i = 0; i < 8; i++) fputc((int)((v >> (8 * i)) & 255), f); }
 static void appendPayload(const char *exe, const char *root) {
     PList pl = { NULL, 0 }; projScan(root, "", &pl);
+    int nproj = pl.n;
+    if (PY_BUNDLE) { PList py = { NULL, 0 }; rawScan(PY_BUNDLE, "", &py); for (int i = 0; i < py.n; i++) { pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = fmtdup("__python/%s", py.path[i]); free(py.path[i]); } free(py.path); }
     qsort(pl.path, pl.n, sizeof(char*), cmpStr);
     FILE *f = fopen(exe, "ab"); if (!f) die("실행 파일에 프로젝트를 붙일 수 없습니다: %s", exe);
     fseek(f, 0, SEEK_END); long start = ftell(f);
     fwrite("JBPK", 1, 4, f); put32(f, (uint32_t)pl.n);
     for (int i = 0; i < pl.n; i++) {
-        char *fp = fmtdup("%s/%s", root, pl.path[i]); size_t len; unsigned char *b = readAll(fp, &len);
+        char *fp = !strncmp(pl.path[i], "__python/", 9) ? fmtdup("%s/%s", PY_BUNDLE, pl.path[i] + 9) : fmtdup("%s/%s", root, pl.path[i]); size_t len; unsigned char *b = readAll(fp, &len);
         if (!b) die("파일을 읽을 수 없습니다: %s", fp);
         size_t nl = strlen(pl.path[i]);
         put32(f, (uint32_t)nl); fwrite(pl.path[i], 1, nl, f); put32(f, (uint32_t)len); fwrite(b, 1, len, f);
@@ -939,7 +957,8 @@ static void appendPayload(const char *exe, const char *root) {
     }
     put64(f, (uint64_t)start); fwrite("JBPAYLD1", 1, 8, f);
     if (fclose(f)) die("실행 파일을 쓰다가 실패했습니다: %s", exe);
-    printf("  프로젝트 파일 %d개를 넣었습니다\n", pl.n);
+    printf("  프로젝트 파일 %d개를 넣었습니다\n", nproj);
+    if (pl.n > nproj) printf("  파이썬 (%d개 파일) 을 같이 넣었습니다 — 처음 실행할 때 <EXE 이름>_data/python 에 풉니다\n", pl.n - nproj);
 }
 static char *projName(const char *pd) {
     char *p = fmtdup("%s/project.jbs", pd); unsigned char *t = readAll(p, NULL); free(p);
@@ -1301,6 +1320,7 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
     return genp;
 }
 static int codeUsesLocmitt(const char *pd);
+static int codeUsesPython(const char *pd);
 /* 코드 (.jb · .jbl) 에 `Use <이름>` 이 있는지 — 줄의 // 뒤 · 따옴표 안은 셈하지 않음 (어느 파일이든 하나라도 있으면 씀 · 넉넉하게) */
 static int codeUsesId(const char *pd, const char *id) {
     PList pl = { NULL, 0 }; projScan(pd, "", &pl); int r = 0; size_t il = strlen(id);
@@ -1356,6 +1376,20 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     if (codeUsesLocmitt(pd)) {
         char *probe = fmtdup("%s/libdatachannel.a", rtcLib); useRtc = isFile(probe); free(probe);
         if (!useRtc) printf("  ⚠ WebRTC 라이브러리가 없어 (%s) 이 EXE 에서는 Locmitt 의 코드 교환 (lm.offer · answer · accept) 을 쓸 수 없습니다 — 일련번호 (lm.host · join) 는 됨\n", rtcLib);
+    }
+    /* Use python: .py 를 게임 파일로 · 내보내는 EXE 에는 SDK 의 python/ (Windows 용 embeddable) 도 같이 (jdh run 은 JDH_PYHOME 으로 SDK 의 것을 바로 씀) */
+    if (codeUsesPython(pd)) {
+        KEEP_PY = 1;
+        char *pyd = fmtdup("%s/python", sdk);
+        if (!isDir(pyd)) printf("  ⚠ 파이썬이 없어 (%s) Use python 이 실행 때 「파이썬을 찾지 못했습니다」 오류가 납니다 — JDH 를 다시 설치해 주세요\n", pyd);
+        else if (!base) { PY_BUNDLE = pyd; printf("  Use python — SDK 의 파이썬을 EXE 에 같이 넣습니다\n"); }
+        else {
+#ifdef _WIN32
+            if (!getenv("JDH_PYHOME")) { char *e = fmtdup("JDH_PYHOME=%s", pyd); _putenv(e); }
+#else
+            setenv("JDH_PYHOME", pyd, 0);
+#endif
+        }
     }
     char *key = NULL;
     if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) · WebRTC 가 같으면 */
@@ -1712,7 +1746,7 @@ static const char *uiLang(void) {
 /* HTML · APK 의 엔진 (C 엔진 wasm · runtime/wasm) — 라이브러리 (.jbx · Use c · cpp) 가 없으면 미리 만든 SDK 의 wasm/jbw.wasm,
  *   있으면 EXE 처럼 엔진 소스 + 라이브러리 C + 표를 wasm32-wasi 로 같이 컴파일하고 wasm-opt --asyncify (runtime/wasm/build.sh 와 같은 설정)
  *   돌려줌: wasm 파일 경로 · 같은 라이브러리면 다시 컴파일하지 않음 (build/jdh/wasm/game.wasm.key) */
-static const char *WASM_SRC[] = { "lex", "parse", "check", "value", "builtins", "store", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+static const char *WASM_SRC[] = { "lex", "parse", "check", "value", "builtins", "store", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
     char *h = homeDir();
@@ -1791,6 +1825,7 @@ static char *gameWasm(const char *pd) {
 }
 static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut, int *netOut, int *grantOut) {
     char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
+    if (codeUsesPython(pd)) die("Use python 은 EXE 에서만 쓸 수 있습니다 (HTML · APK 에서는 아직 파이썬을 돌리지 못합니다) — jdh build exe 를 쓰십시오");
     if (!lang) lang = uiLang();
     const char *te = getenv("JDH_HTML_TEMPLATE");   /* 시험용: 틀 파일 */
     char *tp = te && *te ? xdup(te) : fmtdup("%s/html/game.html", sdk);   /* C 엔진 wasm 의 틀 (runtime/wasm/game.html) */
@@ -2246,13 +2281,22 @@ static int codeConnects(const char *pd) {
     }
     return r;
 }
+static int codeUsesWord(const char *pd, const char *w);
 /* 코드 (.jb · .jbl) 가 Use Locmitt 을 쓰는지 — EXE 는 그때만 WebRTC (libdatachannel) 를 붙임 · APK 는 INTERNET 권한 */
-static int codeUsesLocmitt(const char *pd) {
+static int codeUsesLocmitt(const char *pd) { return codeUsesWord(pd, "Locmitt"); }
+/* Use python (안쪽 · "파일.py") — EXE 만 (실행기 안의 CPython) */
+static int codeUsesPython(const char *pd) { return codeUsesWord(pd, "python"); }
+static int codeUsesWord(const char *pd, const char *w) {
+    size_t wl = strlen(w);
     PList pl = { NULL, 0 }; projScan(pd, "", &pl); int r = 0;
     for (int i = 0; i < pl.n && !r; i++) {
         if (!endsWith(pl.path[i], ".jb") && !endsWith(pl.path[i], ".jbl")) continue;
         char *fp = fmtdup("%s/%s", pd, pl.path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
-        for (char *q = t; !r && (q = strstr(q, "Use")); q += 3) { char *e = q + 3; if (*e != ' ' && *e != '\t') continue; while (*e == ' ' || *e == '\t') e++; if (!strncmp(e, "Locmitt", 7) && (e[7] == ' ' || e[7] == '\t')) r = 1; }
+        for (char *q = t; !r && (q = strstr(q, "Use")); q += 3) {
+            char *e = q + 3; if (*e != ' ' && *e != '\t') continue;
+            char *ls = q; while (ls > t && ls[-1] != '\n') ls--; char *cm = strstr(ls, "//"); if (cm && cm < q) continue;   /* // 주석 안 */
+            while (*e == ' ' || *e == '\t') e++; if (!strncmp(e, w, wl) && (e[wl] == ' ' || e[wl] == '\t' || e[wl] == '"')) r = 1;
+        }
         free(t);
     }
     return r;

@@ -1,5 +1,6 @@
 0.9.3c
 Added
+· Python sub-language (EXE only · early support): Use python "lib/calc.py" call calc; = the file's defs become commands (hints int · float · str · bool are checked · list · dict ↔ compound · bytes ↔ data) · Use python call py; = py.exec · py.eval · py.set · py.get · Python exceptions are errors on that line · CPython inside the runner (jdh run = JDH's Python · build exe = bundled into the EXE)
 · jaw.collectGarbage(); — clean up memory now (removed objects · drawing caches of off-screen objects · soft-body drawing copies · spare memory goes back to the OS)
 · Physics optimization: static rectangle colliders (2D) · jook boxes (3D) with the same material that touch exactly (tilemaps etc.) count as one big block in physics — fewer pair checks (900 3D tiles + 40 balls: physics 476 → 32 ms/s) and no catching on tile seams · collidedObj is the nearest original tile
 · wakppuBall: setAdvMate density now splits each axis separately (thin boards coarse across the thickness · fine along the wide sides · ≤ 6000 nodes) · nodes that lost more than half their links break off (a hole where it was hit) · against rigid bodies the separating speed ≤ restitution × approach speed

@@ -1208,6 +1208,7 @@ function parse(toks,file,kind){
       if(lib.v==='cpp'?!/.\.cpp$/.test(x):!/.\.c$/.test(x))throw E(`Use ${lib.v} 에는 ${lib.v==='cpp'?'.cpp':'.c'} 파일을 적습니다 (받은 것: "${x}")`);
       id=srcId(x);
     }
+    if(lib.v==='python')throw E('Use python (Python 하위 언어) 은 JawBreaker Dev. 로 만든 EXE 에서만 씁니다 — 웹 · HTML · APK 에서는 Python 을 백엔드로 (zer.connect · sdk/bridge/jdh_bridge.py)');
     if(!isKw('call'))throw E(`'call' 이(가) 필요합니다 (예: Use ${lib.v} call 이름)`);
     p++;const al=ident('별칭 이름');
     if(isOp(';'))p++;

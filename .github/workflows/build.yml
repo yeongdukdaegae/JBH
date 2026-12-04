@@ -101,6 +101,21 @@ jobs:
           cp binaryen/bin/wasm-opt.exe dist/toolchain/binaryen/bin/
           if [ -d binaryen/lib ]; then cp -r binaryen/lib dist/toolchain/binaryen/; fi
           ls -la dist/sdk/wasm dist/sdk/html dist/toolchain/binaryen/bin
+      - name: 파이썬 캐시 (Use python — Windows embeddable CPython)
+        id: pyemb
+        uses: actions/cache@v4
+        with:
+          path: pyembed
+          key: pyembed-3.13.1
+      - name: 파이썬 넣기 (sdk\python · Use python 이 실행기 안에서 돌리는 CPython)
+        shell: bash
+        run: |
+          if [ ! -f pyembed/python313.dll ]; then
+            curl -sSL -o pyembed.zip https://www.python.org/ftp/python/3.13.1/python-3.13.1-embed-amd64.zip
+            mkdir -p pyembed && unzip -q -o pyembed.zip -d pyembed
+          fi
+          mkdir -p dist/sdk/python && cp -r pyembed/. dist/sdk/python/
+          ls dist/sdk/python; du -sh dist/sdk/python
       - name: 명령 시험 (틀 만들기 → C 를 컴파일해 굽기 → 프로젝트에 적용)
         shell: cmd
         run: |
@@ -335,6 +350,17 @@ jobs:
           if (-not ($out | Where-Object { "$_" -eq 'is=6 fm=1.5 ch=8 tr=5 ec=[1, "x", [2, 3]] mk=[4, "n4", [4, 8]]' })) { Write-Host '✖ Use c 리스트 · 행렬 · compound (EXE)'; $bad++ }
           if (-not ($out | Where-Object { "$_".Contains('hello from C') })) { Write-Host '✖ C 의 jdh_log'; $bad++ }
           dist\bin\jdh.exe build html SubGame -o sub.html; if ($LASTEXITCODE) { Write-Host '✖ build html'; $bad++ }
+          # Python 하위 언어 (Use python · EXE 안의 CPython · sdk\python)
+          dist\bin\jdh.exe new project PyGame; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tests\fixtures\py-calc.py PyGame\lib\calc.py; Copy-Item tests\fixtures\py-helper.py PyGame\lib\helper.py; Copy-Item tests\fixtures\py-main.jb PyGame\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run PyGame < NUL 2>&1"; $out
+          foreach ($e in @('py add=5 hyp=5 hyp2=13 greet=안녕 세계1x', 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3', 'py print 7', 'py any=7 문자 c=[1, "a", 2.5] d=030201', 'py eval=[0, 1, 4, 9, 16] k=42 f=41 v3=1')) { if ($out -notcontains $e) { Write-Host "✖ Use python (jdh run): $e"; $bad++ } }
+          if (-not ($out | Where-Object { "$_".Contains('main.jb:20  Python: ValueError: 일부러 낸 오류 (lib/calc.py:27)') })) { Write-Host '✖ Use python 오류 줄'; $bad++ }
+          dist\bin\jdh.exe build exe PyGame -o py.exe; if ($LASTEXITCODE) { Write-Host '✖ build exe (Use python)'; $bad++ }
+          $env:JDH_PYHOME = ''; $out = cmd /c "py.exe --no-box < NUL 2>&1"; $out
+          if ($out -notcontains 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3') { Write-Host '✖ Use python (EXE 에 묶은 파이썬)'; $bad++ }
+          if (-not (Test-Path py_data\python\python313.dll)) { Write-Host '✖ py_data\python 에 풀리지 않음'; $bad++ }
+          dist\bin\jdh.exe build html PyGame -o pyx.html 2>&1 | Out-Null; if (-not $LASTEXITCODE) { Write-Host '✖ build html 이 Use python 을 막지 않음'; $bad++ }
           # 밖의 프로그램 (백엔드) — WebSocket (zer.connect) · 표준 입출력 (zer.spawn) — 웹 시험과 같은 main.jb · 같은 줄
           $srv = Start-Process node -ArgumentList 'tests\peer_back.js', '7010' -PassThru -WindowStyle Hidden
           for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7010); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }   # 백엔드가 포트를 열 때까지 (최대 15초)

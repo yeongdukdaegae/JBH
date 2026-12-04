@@ -203,6 +203,17 @@
 //   型別: int · bool (bit) · double (float) · const char * (string) · void — 執行 · 匯出時 jdh 一起編譯
 //   Use cs "lib/X.cs" call k;   C# 的 [JbExport] public static 方法 (int · bool · double · string) — 僅 EXE · 需要 .NET SDK
 //
+// ── Python 子語言 (僅 EXE · 早期支援) ──
+//   Use python "lib/calc.py" call calc;   檔案頂層的 def 成為命令 (以 _ 開頭的名字隱藏)
+//       def add(a: int, b: int) -> int: return a + b      → var int call n = calc.add(1, 2);
+//       型別提示: int · float · str (string) · bool (bit) = 檢查 · 其他 / 無 = 任意值 · -> None = 無回傳值 (僅陳述式)
+//       list · tuple · dict ↔ compound (dict → [["名字", 值], …]) · bytes ↔ data · None → 接收型別的預設值
+//       有預設值的參數可省略 · *args = 後面任意個 · 專案裡其他 .py 用 import
+//   Use python call py;   py.exec("程式碼");   py.eval("運算式") → 值   py.set("名字", 值);   py.get("名字") → 值
+//   · Python 例外 = 該 JB 行的錯誤 (ValueError: … (lib/calc.py:12)) · print 輸出到日誌 · 執行器內的 CPython (同一行程)
+//   · jdh run 用 JDH 的 Python (sdk\python) · build exe 把 Python 放進 EXE，首次執行時解壓到 <名字>_data\python (約 +11 MB)
+//   · HTML · APK · Lite 尚不支援 (檢查 · 匯出錯誤) · 尚不支援 pip 套件 (僅標準函式庫)
+//
 // ── 儲存 JSON ──────────────────────────
 //   jaw.setJson("id", 值);           把值以 id 存起來 (當時的副本) — 數字 · 字串 · 矩陣 · 串列 · compound
 //                                    直接寫 [ … ] 則為 compound:   jaw.setJson("save", [3, "Lee", [10, 20]]);

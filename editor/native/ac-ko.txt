@@ -379,6 +379,7 @@ wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Locmitt	lib			
+@lib	python	lib			
 @lib	DisPlayer	lib			
 @lib	obJector	lib			
 @lib	colliders	lib			
@@ -389,3 +390,7 @@ wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 
 @lib	YunMint	lib			
 @lib	jook	lib			
 @lib	wakppuBall	lib			
+python	exec	func	("코드")	exec("$0");	python · 파이썬 코드를 실행 (변수는 py.get 으로)
+python	eval	func	("식")	eval("$0")	python · 파이썬 식의 값
+python	set	func	("이름", 값)	set("$0", 0);	python · 파이썬 변수에 넣음
+python	get	func	("이름")	get("$0")	python · 파이썬 변수의 값

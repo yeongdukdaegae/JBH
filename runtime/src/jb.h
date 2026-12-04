@@ -58,6 +58,7 @@ char *jb_rand_token(int n);   /* 안전한 난수 16진수 n 글자 (builtins.c)
 char *kind_txt(Value v);
 Value v_data(const unsigned char *b, size_t n);
 Value v_data_own(unsigned char *b, size_t n);
+char *data_hex_all(Value v);   /* 전부 16진수 (JSON · Python) */
 Value to_data(Value v);                                       /* 무엇이든 → data */
 int from_data(Value d, int ty, const int *dims, Value *out);   /* data → 형식 · 안 맞으면 0 */
 unsigned char *data_bytes(Value v, size_t *n, int *own);
