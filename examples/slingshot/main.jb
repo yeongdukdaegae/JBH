@@ -1,0 +1,230 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+Use Canvas call can;
+// 새총 (wakppuBall 예제) — 나무 판자 · 점토 · 돌 과녁에 세 가지 총알을 쏨
+//   나무 판자 = 기둥 두 개에 기댄 판 (세게 맞으면 쪼개짐 · 파열 setAdvMate + setSelfResist) · 점토 = 맞은 자리가 움푹 · 둘레가 솟음 (변형 경향성 · 탄성 0)
+//   돌 = 단단한 덩어리 (변형 경향성 0 = 그냥 강체) — 유리구슬은 돌에 맞으면 부서짐 · 쇠구슬은 안 부서짐 · 점토구슬은 철퍽 찌그러짐
+//   ←→ 좌우 · ↑↓ 높이 · Space 를 누르고 있으면 당김 (놓으면 쏨) · 1 쇠구슬 · 2 유리구슬 · 3 점토구슬 · R 과녁 다시
+//   마우스 · 손가락: 새총 주머니 (흰 공) 를 누르고 아래 · 옆으로 끌었다 놓기 (끈 반대쪽으로 날아감) · 휴대폰은 아래 버튼
+func string ammoName(int a){
+    if [a == 1]{ return("쇠구슬"); }
+    if [a == 2]{ return("유리구슬"); }
+    return("점토구슬");
+}
+func block(string id, float x, float y, float z, float w, float h, float d, string color){   // 움직이지 않는 상자 (보이는 모델 + jook 몸)
+    oje.setCube([x, y, z], [w, h, d], id, color);
+    jook.setBox([x, y, z], [w, h, d], id, 0.1, false);
+}
+func targets(bit again){   // 과녁 셋을 처음 자리로 (z = -3 돌 · 0 점토 · 3 나무 판자 · again = 옛 것을 지우고)
+    if [again]{ oje.removeObj("stone"); oje.removeObj("clay"); oje.removeObj("board"); }
+    oje.setCube([3, 0.7, -3], [1.4, 1.4, 1.4], "stone", "#8a8f99");
+    jook.setBox([3, 0.7, -3], [1.4, 1.4, 1.4], "stone", 0.05, true);
+    jook.setObjMaterialAs("stone", "stone");
+    oje.setCube([3, 0.65, 0], [1.3, 1.3, 1.3], "clay", "#c98a55");
+    jook.setBox([3, 0.65, 0], [1.3, 1.3, 1.3], "clay", 0.02, true);
+    jook.setObjMaterialAs("clay", "clay");
+    wak.setSoftBody("clay", true);
+    oje.setCube([3, 0.8, 3], [0.25, 1.6, 2.8], "board", "#d9a35b");
+    jook.setBox([3, 0.8, 3], [0.25, 1.6, 2.8], "board", 0.2, true);
+    jook.setObjMaterialAs("board", "wood");
+    wak.setSoftBody("board", true);
+    wak.setSelfResist("board", 0.3);   // 이 Force 를 넘게 당겨지는 연결부는 끊어짐 (판자가 쪼개짐)
+}
+func shoot(int n, int ammo, float sx, float sy, float sz, float vx, float vy, float vz){   // n 번째 총알 (6 개를 돌려 씀)
+    var string call id = "shot" + (n % 6);
+    if [n >= 6]{ oje.removeObj(id); }
+    if [ammo == 1]{
+        oje.setSphere([sx, sy, sz], [0.4, 0.4, 0.4], id, "#c8ccd4");
+        jook.setBall([sx, sy, sz], 0.2, id, 0.1, true);
+        jook.setObjMaterialAs(id, "steel");
+        jook.setMass(id, 1.5);
+    }
+    if [ammo == 2]{
+        oje.setSphere([sx, sy, sz], [0.5, 0.5, 0.5], id, "#bfe9ff");
+        jook.setBall([sx, sy, sz], 0.25, id, 0.1, true);
+        jook.setObjMaterialAs(id, "glass");
+        wak.setSoftBody(id, true);
+        wak.setSelfResist(id, 0.4);   // 단단한 것에 세게 맞으면 부서짐
+        jook.setMass(id, 1);
+    }
+    if [ammo == 3]{
+        oje.setSphere([sx, sy, sz], [0.5, 0.5, 0.5], id, "#e0a070");
+        jook.setBall([sx, sy, sz], 0.25, id, 0.02, true);
+        jook.setObjMaterialAs(id, "clay");
+        wak.setSoftBody(id, true);
+        jook.setMass(id, 1);
+    }
+    jook.setVelocity(id, [vx, vy, vz]);
+}
+func button(string id, string label, string key){   // 화면 버튼 (누르는 동안 그 키를 누른 것으로)
+    oje.setObject([0, 0], id, [100, 56], "#3a3f4b");
+    oje.setText([0, 0], label, id + "T", 20, false, "#e9e6f5");
+    can.bindInput(id) to (key);
+}
+func layout(){   // 화면 크기 · 방향에 맞춰 버튼 배치 (가로 = 한 줄 · 세로 = 두 줄 + 카메라를 멀리)
+    var float call w = oje.displayX;
+    var float call h = oje.displayY;
+    var bit call wide = oje.idWidthmode;
+    var int call per = 9;
+    if [!wide]{ per = 5; }
+    var float call gap = 8;
+    var float call bw = (w - 32 - gap * (per - 1)) / per;
+    if [bw > 120]{ bw = 120; }
+    var float call bh = 56;
+    var string call ids = "bL   bR   bU   bD   bFireb1   b2   b3   bRes ";
+    var int call k = 0;
+    loop [k < 9]{
+        var string call id = jaw.trimStr(jaw.subStr(ids, k * 5 + 1, 5));
+        var int call row = 0;
+        var int call col = k;
+        if [!wide]{ row = 1 - (k - k % 5) / 5; col = k % 5; }
+        var float call x = (col - (per - 1) / 2.0) * (bw + gap);
+        var float call y = -h / 2 + 20 + bh / 2 + row * (bh + gap);
+        oje.setObjPos(id, [x, y]);
+        oje.setObjScale(id, [bw, bh]);
+        oje.setObjPos(id + "T", [x, y]);
+        k = k + 1;
+    }
+    oje.setObjPos("help", [-w / 2 + 20, h / 2 - 14]);
+    oje.setObjPos("info", [-w / 2 + 20, h / 2 - 44]);
+    if [wide]{
+        obj.help.Text = "←→ 좌우 · ↑↓ 높이 · Space 누르고 있다 놓기 = 쏘기 · 1 쇠 · 2 유리 · 3 점토 · R 과녁 다시 · 주머니를 끌어 쏘기도 됨";
+        oje.setCamera([-11.5, 4.4, 0], [2, 0.5, 0]);
+    } else {
+        obj.help.Text = "주머니 (흰 공) 를 끌었다 놓기 · 아래 버튼";
+        oje.setCamera([-15, 7, 0], [1, 0.5, 0]);
+    }
+}
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#1b1e25");
+    oje.setLight([-0.3, 1, 0.5], 1);
+    oje.setAmbient(0.45);
+    jook.enableColRot(true);   // 맞은 돌 · 판자 조각이 돌며 넘어짐
+    // 머티리얼: 이름 · 마찰 · 밀도 · 반발 · [분할, 블렌딩, 강성, 감쇠, 변형 경향성, 탄성, 변형 마찰]
+    jook.setMaterial("steel", 0.3, 7.8, 0.1);
+    jook.setMaterial("stone", 0.7, 2.6, 0.05);   // 다섯째 칸 없음 = 그냥 강체
+    jook.setMaterial("glass", 0.4, 2.5, 0.1, [3, 1, 0.9, 0.3]);
+    wak.setAdvMate("glass", true, [1.25, 0, 18, 0.6]);   // 파열 켬 · 장력 한계 1.25 배 · 연결부 18 · 압축 한계 0.6
+    jook.setMaterial("clay", 0.8, 1.8, 0.02, [5, 1, 0.3, 0.5, 0.9, 0, 0.3]);   // 변형 경향성 0.9 · 탄성 0 = 찌그러진 채 남음 · 변형 마찰 0.3
+    jook.setMaterial("wood", 0.6, 0.6, 0.2, [4, 1, 0.8, 0.3]);
+    wak.setAdvMate("wood", true, [1.2, 0, 18, 0.5]);
+    oje.setPlane([0, 0, 0], [40, 1, 24], "floor", "#2c313b");
+    jook.setBox([0, -0.5, 0], [40, 1, 24], "ground", 0.1, false);
+    // 나무 판자를 받치는 기둥 둘 · 새총 (손잡이 + 두 팔)
+    block("post1", 3.4, 0.9, 1.8, 0.5, 1.8, 0.3, "#555a63");
+    block("post2", 3.4, 0.9, 4.2, 0.5, 1.8, 0.3, "#555a63");
+    oje.setCube([-6, 0.6, 0], [0.22, 1.2, 0.22], "grip", "#7a4a2a");
+    oje.setCube([-6, 1.6, -0.25], [0.18, 0.95, 0.18], "armL", "#7a4a2a");
+    oje.setRotation("armL", [-28, 0, 0]);
+    oje.setCube([-6, 1.6, 0.25], [0.18, 0.95, 0.18], "armR", "#7a4a2a");
+    oje.setRotation("armR", [28, 0, 0]);
+    oje.setSphere([-6, 1.9, 0], [0.34, 0.34, 0.34], "pouch", "#f4f1ea");
+    var int call k = 0;
+    loop [k < 6]{ oje.setSphere([-6, 2, 0], [0.07, 0.07, 0.07], "band" + k, "#e85d5d"); k = k + 1; }
+    k = 0;
+    loop [k < 14]{ oje.setSphere([-6, 2, 0], [0.08, 0.08, 0.08], "aim" + k, "#ffd166"); k = k + 1; }
+    targets(false);
+    oje.setText([0, 0], "", "help", 18, false, "#c8c8c8");
+    oje.setTextNudge("help", "top left");
+    oje.setText([0, 0], "", "info", 18, false, "#ffd166");
+    oje.setTextNudge("info", "top left");
+    button("bL", "◀", "left");
+    button("bR", "▶", "right");
+    button("bU", "▲", "up");
+    button("bD", "▼", "down");
+    button("bFire", "당기기", "space");
+    button("b1", "쇠", "1");
+    button("b2", "유리", "2");
+    button("b3", "점토", "3");
+    button("bRes", "다시", "r");
+    layout();
+    var float call lw = oje.displayX;
+    var float call lh = oje.displayY;
+    var float call yaw = 0;      // 도 (+ = 오른쪽 · z +)
+    var float call pitch = 3;    // 도 (위로)
+    var float call pull = 0;     // 0 ~ 1
+    var int call ammo = 2;
+    var int call n = 0;
+    var int call cool = 0;
+    var bit call grab = false;   // 주머니를 끄는 중
+    var bit call was = false;
+    var bit call held = false;   // 지난 프레임에 Space 를 누르고 있었는지
+    var float call gx = 0;
+    var float call gy = 0;
+    var float call y0 = 0;
+    var float call p0 = 0;
+    loop{
+        if [cool > 0]{ cool = cool - 1; }
+        if [oje.displayX != lw || oje.displayY != lh]{ lw = oje.displayX; lh = oje.displayY; layout(); }
+        if [jaw.isKeyInput("left")]{ yaw = yaw - 0.5; }
+        if [jaw.isKeyInput("right")]{ yaw = yaw + 0.5; }
+        if [jaw.isKeyInput("up")]{ pitch = pitch + 0.4; }
+        if [jaw.isKeyInput("down")]{ pitch = pitch - 0.4; }
+        if [cool == 0 && jaw.isKeyInput("1")]{ ammo = 1; cool = 10; }
+        if [cool == 0 && jaw.isKeyInput("2")]{ ammo = 2; cool = 10; }
+        if [cool == 0 && jaw.isKeyInput("3")]{ ammo = 3; cool = 10; }
+        if [cool == 0 && jaw.isKeyInput("r")]{ targets(true); cool = 20; }
+        var bit call fire = false;
+        // Space: 누르는 동안 당김 · 놓으면 쏨
+        var bit call sp = jaw.isKeyInput("space");
+        if [sp]{ pull = pull + 0.02; }
+        if [!sp && held && pull > 0.05]{ fire = true; }
+        held = sp;
+        // 마우스 · 손가락: 주머니에서 누르기 시작 → 끄는 만큼 당김 · 옆으로 끌면 반대쪽을 겨눔 · 놓으면 쏨
+        if [can.ScreenClicked && !was && can.obj.pouch.isMouseTouched]{ grab = true; gx = can.MouseX; gy = can.MouseY; y0 = yaw; p0 = pitch; }
+        if [grab]{
+            var float call dx = can.MouseX - gx;
+            var float call dy = gy - can.MouseY;   // 아래로 끌수록 +
+            pull = dy / 220.0;
+            yaw = y0 - dx / 10.0;
+            pitch = p0 + dy / 40.0;
+            if [!can.ScreenClicked]{ grab = false; if [pull > 0.05]{ fire = true; } }
+        }
+        was = can.ScreenClicked;
+        if [pull < 0]{ pull = 0; }
+        if [pull > 1]{ pull = 1; }
+        if [yaw < -35]{ yaw = -35; }
+        if [yaw > 35]{ yaw = 35; }
+        if [pitch < -5]{ pitch = -5; }
+        if [pitch > 40]{ pitch = 40; }
+        // 쏘는 방향 (단위 벡터) · 주머니 자리 (당긴 만큼 뒤로)
+        var float call cx = jaw.cos(pitch) * jaw.cos(yaw);
+        var float call cy = jaw.sin(pitch);
+        var float call cz = jaw.cos(pitch) * jaw.sin(yaw);
+        var float call px = -6 - cx * pull * 1.1;
+        var float call py = 1.9 - cy * pull * 1.1;
+        var float call pz = 0 - cz * pull * 1.1;
+        oje.setModelPos("pouch", [px, py, pz]);
+        k = 0;
+        loop [k < 6]{   // 고무줄 = 두 팔 끝에서 주머니까지 점 셋씩
+            var float call t = (k % 3 + 1) / 4.0;
+            var float call ez = -0.48;
+            if [k >= 3]{ ez = 0.48; }
+            oje.setModelPos("band" + k, [-6 + (px + 6) * t, 2.02 + (py - 2.02) * t, ez + (pz - ez) * t]);
+            k = k + 1;
+        }
+        var float call sp0 = 9 + 17 * pull;   // 나가는 빠르기 (단위/초)
+        var float call vx = cx * sp0;
+        var float call vy = cy * sp0;
+        var float call vz = cz * sp0;
+        k = 0;
+        loop [k < 14]{   // 겨눔 점선 = 날아갈 길 (중력 9.8) · 당길 때만
+            var float call tt = (k + 1) * 0.06;
+            var float call ay = -20;
+            if [pull > 0.05]{ ay = py + vy * tt - 4.9 * tt * tt; }
+            oje.setModelPos("aim" + k, [px + vx * tt, ay, pz + vz * tt]);
+            k = k + 1;
+        }
+        if [fire]{
+            shoot(n, ammo, px + cx * 0.3, py + cy * 0.3, pz + cz * 0.3, vx, vy, vz);
+            n = n + 1; pull = 0; cool = 6;
+        }
+        obj.info.Text = ammoName(ammo) + " · 좌우 " + jaw.round(yaw) + "° · 높이 " + jaw.round(pitch) + "° · 당김 " + jaw.round(pull * 100) + "% · 판자 조각 " + wak.obj.board.pieces;
+        oje.waitF(1);
+    }
+}
