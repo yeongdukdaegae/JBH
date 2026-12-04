@@ -212,6 +212,7 @@
 //   Use python call py;   py.exec("程式碼");   py.eval("運算式") → 值   py.set("名字", 值);   py.get("名字") → 值
 //   · Python 例外 = 該 JB 行的錯誤 (ValueError: … (lib/calc.py:12)) · print 輸出到日誌 · 執行器內的 CPython (同一行程)
 //   · jdh run 用 JDH 的 Python (sdk\python) · build exe 把 Python 放進 EXE，首次執行時解壓到 <名字>_data\python (約 +11 MB)
+//   · 放進遊戲的 .py = 只有模組 (Use 的檔案 + 它們 import 的專案 .py · 套件的 __init__.py) — 伺服器端 .py (server.py 等) · 沒用到的 .py 不放 · importlib · __import__ 這類執行時才決定的名字找不到
 //   · HTML · APK · Lite 尚不支援 (檢查 · 匯出錯誤) · 尚不支援 pip 套件 (僅標準函式庫)
 //
 // ── 儲存 JSON ──────────────────────────

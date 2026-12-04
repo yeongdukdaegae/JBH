@@ -903,9 +903,11 @@ typedef struct { char **path; int n; } PList;
 static int KEEP_SRV;   /* node · python 서버 EXE: 서버 쪽 파일도 넣음 (실행기가 풀어서 node · python 으로 돌림) */
 static int KEEP_PY;    /* Use python: .py 는 게임 코드 (실행기 안의 파이썬이 돌림) */
 static char *PY_BUNDLE;   /* build exe: SDK 의 python/ 을 "__python/…" 로 같이 붙임 (실행기가 처음 실행 때 <EXE 이름>_data/python 에 풂) */
-static int srvSide(const char *n) {
+static PList PY_MODS;   /* Use python 의 모듈 (Use 한 .py + 그 파일들이 import 하는 프로젝트 .py) — 이것만 게임에 들어감 · 서버 쪽 .py 는 따로 */
+static int pyIsMod(const char *rel) { for (int i = 0; i < PY_MODS.n; i++) if (!strcmp(PY_MODS.path[i], rel)) return 1; return 0; }
+static int srvSide(const char *n, const char *rel) {
     if (KEEP_SRV) return endsWith(n, ".bat") || endsWith(n, ".cmd") || endsWith(n, ".pyc");
-    if (KEEP_PY && endsWith(n, ".py")) return 0;
+    if (KEEP_PY && endsWith(n, ".py")) return !pyIsMod(rel);
     static const char *X[] = {".js", ".mjs", ".cjs", ".ts", ".py", ".pyc", ".bat", ".cmd", NULL};
     for (int i = 0; X[i]; i++) if (endsWith(n, X[i])) return 1;
     return 0;
@@ -919,7 +921,7 @@ static void projScan(const char *root, const char *rel, PList *pl) {
         if (isDir(f2)) {
             if ((!*rel && (!strcmp(e->d_name, "build") || !strcmp(e->d_name, "ext") || endsWith(e->d_name, "_data"))) || !strcmp(e->d_name, "node_modules") || !strcmp(e->d_name, "__pycache__")) { free(r2); free(f2); continue; }
             projScan(root, r2, pl); free(r2);
-        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk") && !endsWith(e->d_name, ".jbx") && !srvSide(e->d_name)) {
+        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk") && !endsWith(e->d_name, ".jbx") && !srvSide(e->d_name, r2)) {
             pl->path = realloc(pl->path, sizeof(char*) * (pl->n + 1)); pl->path[pl->n++] = r2;
         } else free(r2);
         free(f2);
@@ -1321,6 +1323,7 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
 }
 static int codeUsesLocmitt(const char *pd);
 static int codeUsesPython(const char *pd);
+static void pyModules(const char *pd, PList *out);
 /* 코드 (.jb · .jbl) 에 `Use <이름>` 이 있는지 — 줄의 // 뒤 · 따옴표 안은 셈하지 않음 (어느 파일이든 하나라도 있으면 씀 · 넉넉하게) */
 static int codeUsesId(const char *pd, const char *id) {
     PList pl = { NULL, 0 }; projScan(pd, "", &pl); int r = 0; size_t il = strlen(id);
@@ -1379,7 +1382,9 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     }
     /* Use python: .py 를 게임 파일로 · 내보내는 EXE 에는 SDK 의 python/ (Windows 용 embeddable) 도 같이 (jdh run 은 JDH_PYHOME 으로 SDK 의 것을 바로 씀) */
     if (codeUsesPython(pd)) {
-        KEEP_PY = 1;
+        pyModules(pd, &PY_MODS); KEEP_PY = 1;
+        printf("  Use python — 모듈 %d 개 (Use 한 .py + import 하는 프로젝트 .py) 만 넣습니다 · 그 밖의 .py (서버 쪽 등) 는 넣지 않음\n", PY_MODS.n);
+        for (int i = 0; i < PY_MODS.n; i++) printf("    · %s\n", PY_MODS.path[i]);
         char *pyd = fmtdup("%s/python", sdk);
         if (!isDir(pyd)) printf("  ⚠ 파이썬이 없어 (%s) Use python 이 실행 때 「파이썬을 찾지 못했습니다」 오류가 납니다 — JDH 를 다시 설치해 주세요\n", pyd);
         else if (!base) { PY_BUNDLE = pyd; printf("  Use python — SDK 의 파이썬을 EXE 에 같이 넣습니다\n"); }
@@ -2286,6 +2291,96 @@ static int codeUsesWord(const char *pd, const char *w);
 static int codeUsesLocmitt(const char *pd) { return codeUsesWord(pd, "Locmitt"); }
 /* Use python (안쪽 · "파일.py") — EXE 만 (실행기 안의 CPython) */
 static int codeUsesPython(const char *pd) { return codeUsesWord(pd, "python"); }
+/* Use python 모듈 그래프: .jb · .jbl 의 Use python "경로" → 그 .py 들의 import / from … import (상대 . 포함) 를 따라감
+   찾는 곳 = 실행기와 같음 (가져오는 파일의 폴더 · Use 한 파일들의 폴더 · 프로젝트 맨 위 · lib/) · 꾸러미는 __init__.py 도
+   importlib · __import__ 처럼 실행 때 정해지는 이름은 못 봄 */
+static char *pyNdup(const char *s, size_t n) { char *r = malloc(n + 1); memcpy(r, s, n); r[n] = 0; return r; }
+static void pyAdd(PList *l, const char *rel) {
+    for (int i = 0; i < l->n; i++) if (!strcmp(l->path[i], rel)) return;
+    l->path = realloc(l->path, sizeof(char*) * (l->n + 1)); l->path[l->n++] = xdup(rel);
+}
+static char *pyDirOf(const char *rel) { const char *s = strrchr(rel, '/'); return s ? pyNdup(rel, s - rel) : xdup(""); }
+static char *pyJoin(const char *a, const char *b) { return *a ? fmtdup("%s/%s", a, b) : xdup(b); }
+/* 폴더 dir 아래 점 이름 name (a.b) 을 찾아 넣음 · 찾으면 1 */
+static int pyTry(const char *pd, const char *dir, const char *name, PList *out) {
+    char *nm = xdup(name); for (char *q = nm; *q; q++) if (*q == '.') *q = '/';
+    char *base = pyJoin(dir, nm), *c1 = fmtdup("%s.py", base), *c2 = fmtdup("%s/__init__.py", base); int ok = 0;
+    char *f1 = fmtdup("%s/%s", pd, c1), *f2 = fmtdup("%s/%s", pd, c2);
+    if (isFile(f1)) { pyAdd(out, c1); ok = 1; } else if (isFile(f2)) { pyAdd(out, c2); ok = 1; }
+    if (ok) {   /* 위 꾸러미들의 __init__.py */
+        for (char *q = strchr(nm, '/'); q; q = strchr(q + 1, '/')) {
+            *q = 0; char *ip = pyJoin(dir, nm), *ii = fmtdup("%s/__init__.py", ip), *fi = fmtdup("%s/%s", pd, ii);
+            if (isFile(fi)) pyAdd(out, ii);
+            free(ip); free(ii); free(fi); *q = '/';
+        }
+    }
+    free(nm); free(base); free(c1); free(c2); free(f1); free(f2); return ok;
+}
+static void pyResolve(const char *pd, const char *from, int dots, const char *name, PList *roots, PList *out) {
+    char *d = pyDirOf(from);
+    if (dots) {   /* 상대: 점 1 개 = 같은 폴더 · 하나 늘 때마다 위로 */
+        for (int k = 1; k < dots; k++) { char *u = pyDirOf(d); free(d); d = u; }
+        if (*name) pyTry(pd, d, name, out);
+        else { char *ii = pyJoin(d, "__init__.py"), *fi = fmtdup("%s/%s", pd, ii); if (isFile(fi)) pyAdd(out, ii); free(ii); free(fi); }
+    } else {
+        if (!pyTry(pd, d, name, out)) for (int r = 0; r < roots->n; r++) if (pyTry(pd, roots->path[r], name, out)) break;
+    }
+    free(d);
+}
+static void pyModules(const char *pd, PList *out) {
+    PList pl = { NULL, 0 }, roots = { NULL, 0 }; projScan(pd, "", &pl);
+    for (int i = 0; i < pl.n; i++) {   /* Use python "경로" */
+        if (!endsWith(pl.path[i], ".jb") && !endsWith(pl.path[i], ".jbl")) continue;
+        char *fp = fmtdup("%s/%s", pd, pl.path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
+        for (char *q = t; (q = strstr(q, "Use")); q += 3) {
+            char *e = q + 3; if (*e != ' ' && *e != '\t') continue;
+            char *ls = q; while (ls > t && ls[-1] != '\n') ls--; char *cm = strstr(ls, "//"); if (cm && cm < q) continue;
+            while (*e == ' ' || *e == '\t') e++; if (strncmp(e, "python", 6)) continue; e += 6;
+            while (*e == ' ' || *e == '\t') e++; if (*e != '"') continue;
+            char *s = ++e; while (*e && *e != '"' && *e != '\n') e++; if (*e != '"') continue;
+            char *rel = pyNdup(s, e - s); char *r = rel; while (r[0] == '.' && r[1] == '/') r += 2;
+            char *f = fmtdup("%s/%s", pd, r); if (isFile(f) && endsWith(r, ".py")) { pyAdd(out, r); char *dd = pyDirOf(r); pyAdd(&roots, dd); free(dd); }
+            free(f); free(rel);
+        }
+        free(t);
+    }
+    pyAdd(&roots, ""); pyAdd(&roots, "lib");
+    for (int i = 0; i < out->n; i++) {   /* 넓이 먼저: out 이 늘어나는 동안 계속 */
+        char *fp = fmtdup("%s/%s", pd, out->path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
+        char *from = xdup(out->path[i]);
+        for (char *ln = t; ln && *ln; ) {
+            char *nl = strchr(ln, '\n'); if (nl) *nl = 0;
+            char *p = ln; while (*p == ' ' || *p == '\t') p++;
+            char *h = strchr(p, '#'); if (h) *h = 0;
+            if (!strncmp(p, "import ", 7) || !strncmp(p, "import\t", 7)) {
+                for (char *it = strtok(p + 7, ","); it; it = strtok(NULL, ",")) {
+                    while (*it == ' ' || *it == '\t' || *it == '(') it++;
+                    char nm[256]; int k = 0; while (k < 255 && (isalnum((unsigned char)it[k]) || it[k] == '_' || it[k] == '.' || (unsigned char)it[k] >= 0x80)) { nm[k] = it[k]; k++; } nm[k] = 0;
+                    if (k) pyResolve(pd, from, 0, nm, &roots, out);
+                }
+            } else if (!strncmp(p, "from ", 5) || !strncmp(p, "from\t", 5)) {
+                char *m = p + 5; while (*m == ' ' || *m == '\t') m++;
+                int dots = 0; while (*m == '.') { dots++; m++; }
+                char nm[256]; int k = 0; while (k < 255 && (isalnum((unsigned char)m[k]) || m[k] == '_' || m[k] == '.' || (unsigned char)m[k] >= 0x80)) { nm[k] = m[k]; k++; } nm[k] = 0;
+                pyResolve(pd, from, dots, nm, &roots, out);
+                char *im = strstr(m + k, "import");
+                if (im) for (char *it = strtok(im + 6, ",()"); it; it = strtok(NULL, ",()")) {   /* from 꾸러미 import 하위모듈 */
+                    while (*it == ' ' || *it == '\t') it++;
+                    char sub[256]; int j = 0; while (j < 255 && (isalnum((unsigned char)it[j]) || it[j] == '_' || (unsigned char)it[j] >= 0x80)) { sub[j] = it[j]; j++; } sub[j] = 0;
+                    if (!j) continue;
+                    char *full = *nm ? fmtdup("%s.%s", nm, sub) : xdup(sub);
+                    if (dots) pyResolve(pd, from, dots, full, &roots, out);
+                    else { char *dd = pyDirOf(from); int ok = 0; for (int r = -1; r < roots.n && !ok; r++) ok = pyTry(pd, r < 0 ? dd : roots.path[r], full, out); free(dd); }
+                    free(full);
+                }
+            }
+            ln = nl ? nl + 1 : NULL;
+        }
+        free(from); free(t);
+    }
+    for (int i = 0; i < pl.n; i++) free(pl.path[i]); free(pl.path);
+    for (int i = 0; i < roots.n; i++) free(roots.path[i]); free(roots.path);
+}
 static int codeUsesWord(const char *pd, const char *w) {
     size_t wl = strlen(w);
     PList pl = { NULL, 0 }; projScan(pd, "", &pl); int r = 0;

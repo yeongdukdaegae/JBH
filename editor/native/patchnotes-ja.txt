@@ -1,6 +1,7 @@
 0.9.3c
 追加
 · Python 下位言語 (EXE のみ · 早期対応): Use python "lib/calc.py" call calc; = ファイルの def がコマンドに (型ヒント int · float · str · bool はチェック · list · dict ↔ compound · bytes ↔ data) · Use python call py; = py.exec · py.eval · py.set · py.get · Python の例外はその行のエラー · 実行器内の CPython (jdh run = JDH の Python · build exe = EXE に同梱)
+· Python モジュール分類: ゲーム (jdh run · build exe) には Use した .py とそれが import するプロジェクトの .py だけが入る — サーバー側の .py (server.py など) は別に残る
 · jaw.collectGarbage(); — 今すぐメモリ整理 (消したオブジェクト · 画面外オブジェクトの描画キャッシュ · ソフトボディの描画コピーを解放し、余ったメモリを OS に返す)
 · 物理の最適化: 動かない四角コライダー (2D) · jook の箱 (3D) のうちマテリアルが同じでぴったり接するもの (タイルマップなど) を物理では一つの大きな塊として扱う — ペア判定が減り (3D タイル 900 個 + 球 40 個: 物理 476 → 32 ms/秒) タイルの継ぎ目に引っかからない · collidedObj は最も近い元のタイル
 · wakppuBall: setAdvMate の細かさが軸ごとに分割 (薄い板は厚み方向を粗く · 広い方向を細かく · 節点 ≤ 6000) · 結びの半分以上が切れた節点は外れる (当たった所に穴) · 剛体とぶつかるときの離れる速さ ≤ 反発係数 × 近づく速さ

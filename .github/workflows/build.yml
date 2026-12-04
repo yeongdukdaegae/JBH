@@ -356,7 +356,9 @@ jobs:
           $out = cmd /c "dist\bin\jdh.exe run PyGame < NUL 2>&1"; $out; Write-Host "PyGame exit=$LASTEXITCODE"
           foreach ($e in @('py add=5 hyp=5 hyp2=13 greet=안녕 세계1x', 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3', 'py print 7', 'py any=7 문자 c=[1, "a", 2.5] d=030201', 'py eval=[0, 1, 4, 9, 16] k=42 f=41 v3=1')) { if ($out -notcontains $e) { Write-Host "✖ Use python (jdh run): $e"; $bad++ } }
           if (-not ($out | Where-Object { "$_".Contains('main.jb:20  Python: ValueError: 일부러 낸 오류 (lib/calc.py:27)') })) { Write-Host '✖ Use python 오류 줄'; $bad++ }
-          dist\bin\jdh.exe build exe PyGame -o pygame.exe; if ($LASTEXITCODE) { Write-Host '✖ build exe (Use python)'; $bad++ }
+          Set-Content PyGame\server.py 'print(1)'; Set-Content PyGame\lib\unused.py 'x = 1'   # 모듈 아님 = 넣지 않음
+          $bo = dist\bin\jdh.exe build exe PyGame -o pygame.exe; $bc = $LASTEXITCODE; $bo; if ($bc) { Write-Host '✖ build exe (Use python)'; $bad++ }
+          if (-not ($bo -match '모듈 2 개') -or ($bo -match 'server\.py|unused\.py')) { Write-Host '✖ 파이썬 모듈 분류 (calc · helper 만이어야 함)'; $bad++ }
           $env:JDH_PYHOME = ''; $out = cmd /c "pygame.exe --no-box < NUL 2>&1"; $out; Write-Host "pygame.exe exit=$LASTEXITCODE"
           if ($out -notcontains 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3') { Write-Host '✖ Use python (EXE 에 묶은 파이썬)'; $bad++ }
           if (-not (Test-Path pygame_data\python\python313.dll)) { Write-Host '✖ pygame_data\python 에 풀리지 않음'; $bad++ }

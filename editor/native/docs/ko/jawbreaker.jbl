@@ -212,6 +212,7 @@
 //   Use python call py;   py.exec("코드");   py.eval("식") → 값   py.set("이름", 값);   py.get("이름") → 값
 //   · 파이썬 오류 = 그 JB 줄의 오류 (ValueError: … (lib/calc.py:12)) · print 는 로그로 · 실행기 안의 CPython (같은 프로세스)
 //   · jdh run 은 JDH 의 파이썬 (sdk\python) · build exe 는 파이썬을 EXE 에 넣고 처음 실행 때 <이름>_data\python 에 풂 (약 +11 MB)
+//   · 게임에 들어가는 .py = 모듈만 (Use 한 파일 + 그 파일들이 import 하는 프로젝트 .py · 꾸러미 __init__.py) — 서버 쪽 .py (server.py 등) · 쓰지 않는 .py 는 넣지 않음 · importlib · __import__ 처럼 실행 때 정해지는 이름은 못 찾음
 //   · HTML · APK · Lite 에서는 아직 안 됨 (검사 · 내보내기 오류) · pip 패키지는 아직 안 됨 (표준 라이브러리만)
 //
 // ── JSON 저장 ──────────────────────────

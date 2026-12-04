@@ -212,6 +212,7 @@
 //   Use python call py;   py.exec("コード");   py.eval("式") → 値   py.set("名前", 値);   py.get("名前") → 値
 //   · Python の例外 = その JB 行のエラー (ValueError: … (lib/calc.py:12)) · print はログへ · 実行器内の CPython (同じプロセス)
 //   · jdh run は JDH の Python (sdk\python) · build exe は Python を EXE に入れ、初回実行時に <名前>_data\python へ展開 (約 +11 MB)
+//   · ゲームに入る .py = モジュールだけ (Use したファイル + それが import するプロジェクトの .py · パッケージの __init__.py) — サーバー側の .py (server.py など) · 使わない .py は入れない · importlib · __import__ のように実行時に決まる名前は見つけられない
 //   · HTML · APK · Lite ではまだ不可 (チェック · 書き出しエラー) · pip パッケージはまだ不可 (標準ライブラリのみ)
 //
 // ── JSON の保存 ────────────────────────

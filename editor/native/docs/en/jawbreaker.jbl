@@ -212,6 +212,7 @@
 //   Use python call py;   py.exec("code");   py.eval("expr") → value   py.set("name", v);   py.get("name") → value
 //   · a Python exception = an error on that JB line (ValueError: … (lib/calc.py:12)) · print goes to the log · CPython inside the runner (same process)
 //   · jdh run uses JDH's Python (sdk\python) · build exe puts Python into the EXE and unpacks it to <name>_data\python on first run (about +11 MB)
+//   · Only modules go into the game (the Used files + project .py they import · package __init__.py) — server-side .py (server.py etc.) and unused .py stay out · names decided at run time (importlib · __import__) are not found
 //   · not yet in HTML · APK · Lite (check · export error) · no pip packages yet (standard library only)
 //
 // ── Saving JSON ────────────────────────
