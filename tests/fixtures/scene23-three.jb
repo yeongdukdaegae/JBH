@@ -12,7 +12,7 @@ run{
     jaw.deBug("scene23-bad.jb") save as ("bb");
     jaw.deBug("scene23-seo.jb") save as ("bs");
     jaw.wait(200);
-    print("scene23 burst " + bb.bugOn + " " + bs.bugOn);
     print(bb.bugMsg);
     print(bs.bugMsg);
+    print("scene23 burst " + bb.bugOn + " " + bs.bugOn);
 }
