@@ -2266,7 +2266,7 @@ static int bodyOverlapAABB(Obj *a, Obj *b) {   /* 트리거 판정 (둘레 상�
  *     입자 하나하나가 바닥 · 다른 몸 · 고무막 · 다른 소프트바디에 부딪힘 → 충돌 모양도 실제로 찌그러짐 · 모델은 그 마디 (2단계 격자) 를 따라 그려짐
  *   wak.setMembrane([x, y, z], [w, d], "id", 강성, 색): 네 변이 고정된 고무막 (격자 입자 · XPBD 길이 묶음) — 공 · 상자 · 소프트바디가 떨어지면 출렁이며 튕겨 냄
  *   jook 가 1/480 초씩 (wak 가 있을 때만) 걷고, 한 걸음마다 단단한 몸 → 입자 (위치 기반 · 서로 밀어냄: 질량 비) */
-typedef struct SB { int np, nc; int (*cs)[2]; double *cl; unsigned char *ok, *lk; int *comp, ncomp, split, cdirty, big; double *kc, *kR, *kG, *kq, *krc, *kAI; int *kn; double *x, *xp, *v, *r, *r0, *ep, A0I[9]; int plas; unsigned char *surf; double pr, im, mu, bl[3], c[3], R[9], G[9], om, q[4], AqqI[9], last[3], lastV[3], vc[3], rad, hn[3]; int hit, nl, nla[3]; const char *hitId; double rn[3], vin, rN[3], rt, re; int rc; const char *rId, *rIdNow; double tsim, *bt; unsigned char *gone, *cgone; } SB;   /* tsim = 이 몸의 시뮬레이션 시간 (초) · bt = 마디가 떨어져 나온 시각 (−1 = 큰 조각) · gone = 사라진 마디 · cgone = 조각마다 */   /* rn · rc = 이 걸음에 단단한 몸과 닿은 법선 합 · vin = 이번 부딪힘의 다가온 빠르기 · rN · rId = 그 법선 · 몸 · rt = 떨어진 뒤 시간 · re = 반발계수 */   /* hn = 쉴 때 마디가 퍼진 반 크기 (몸 틀 축) · nl = 축마다 칸 수 */
+typedef struct SB { int np, nc; int (*cs)[2]; double *cl, *cll; unsigned char *ok, *lk; int *comp, ncomp, split, cdirty, big; double *kc, *kR, *kG, *kq, *krc, *kAI; int *kn; double *x, *xp, *v, *r, *r0, *ep, A0I[9]; int plas; unsigned char *surf; double pr, im, mu, bl[3], c[3], R[9], G[9], om, q[4], AqqI[9], last[3], lastV[3], vc[3], rad, hn[3]; int hit, nl, nla[3]; const char *hitId; double rn[3], vin, rN[3], rt, re; int rc; const char *rId, *rIdNow; double tsim, *bt; unsigned char *gone, *cgone; } SB;   /* tsim = 이 몸의 시뮬레이션 시간 (초) · bt = 마디가 떨어져 나온 시각 (−1 = 큰 조각) · gone = 사라진 마디 · cgone = 조각마다 */   /* rn · rc = 이 걸음에 단단한 몸과 닿은 법선 합 · vin = 이번 부딪힘의 다가온 빠르기 · rN · rId = 그 법선 · 몸 · rt = 떨어진 뒤 시간 · re = 반발계수 */   /* hn = 쉴 때 마디가 퍼진 반 크기 (몸 틀 축) · nl = 축마다 칸 수 */
 typedef struct Memb { const char *id; Model3 *md; int nx, nz, np, nc; double *x, *xp, *v; int (*cs)[2]; double *cl; unsigned char *pin; double x0, z0, y0, dx, dz, pr, im, alpha, w, d;
     const char *mat; double k, P[3]; char color[8]; int conn, rup, torn, tdirty; double lim; unsigned char *ok; int *li; double *vul, selfRes; int (*t0[2])[3]; float (*u0[2])[6]; int n0[2]; } Memb;   /* mat = 입힌 머티리얼 (setAdvMate) · ok = 연결부가 살아 있음 · li = 마디마다 [오른쪽, 앞, 대각 a-d, 대각 c-e] 연결 번호 · vul = setVunerable · t0 · u0 = 처음 삼각형 (찢어지면 빼고 다시 씀) */
 static Memb **MBS; static int nMBS;
@@ -2316,7 +2316,7 @@ static void sbLife(SB *b, const Soft *s, double h) {
     for (int p = 0; p < b->np; p++) if (!b->gone[p] && b->bt[p] >= 0 && ((s->dlife > 0 && b->tsim - b->bt[p] > s->dlife / 1000) || (s->dnocol && b->x[p * 3 + 1] < b->c[1] - 30))) { b->gone[p] = 1; ch = 1; }
     if (ch) sbCgone(b);
 }
-static void sbFree(Soft *s) { SB *b = s ? s->sb : NULL; if (!b) return; free(b->x); free(b->xp); free(b->v); free(b->r); free(b->r0); free(b->ep); free(b->surf); free(b->cs); free(b->cl); free(b->ok); free(b->lk); free(b->bt); free(b->gone); free(b->cgone); s->cgone = NULL; free(b->comp); free(b->kc); free(b->kR); free(b->kG); free(b->kq); free(b->krc); free(b->kAI); free(b->kn); free(b); s->sb = NULL; s->comp = NULL; }
+static void sbFree(Soft *s) { SB *b = s ? s->sb : NULL; if (!b) return; free(b->x); free(b->xp); free(b->v); free(b->r); free(b->r0); free(b->ep); free(b->surf); free(b->cs); free(b->cl); free(b->cll); free(b->ok); free(b->lk); free(b->bt); free(b->gone); free(b->cgone); s->cgone = NULL; free(b->comp); free(b->kc); free(b->kR); free(b->kG); free(b->kq); free(b->krc); free(b->kAI); free(b->kn); free(b); s->sb = NULL; s->comp = NULL; }
 static void sbOff(Obj *o) {
     SB *b = sbOf(o); if (!b) return; M3 *m = o->m3;
     memcpy(m->bvel, b->vc, sizeof b->vc);
@@ -2355,7 +2355,7 @@ static void sbRestUpd(SB *b) {   /* r 이 바뀐 뒤: 가운데 0 · 연결부 �
     for (int p = 0; p < np; p++) for (int a = 0; a < 3; a++) cm[a] += b->r[p * 3 + a] / np;
     for (int p = 0; p < np; p++) { double *r = &b->r[p * 3]; for (int a = 0; a < 3; a++) r[a] -= cm[a]; for (int a = 0; a < 3; a++) for (int e = 0; e < 3; e++) Aqq[a * 3 + e] += r[a] * r[e]; }
     if (!inv3(Aqq, b->AqqI)) memset(b->AqqI, 0, sizeof b->AqqI);
-    for (int q = 0; q < b->nc; q++) { double *u = &b->r[b->cs[q][0] * 3], *w = &b->r[b->cs[q][1] * 3]; for (int e = 0; e < 3; e++) b->cl[q * 3 + e] = w[e] - u[e]; }
+    for (int q = 0; q < b->nc; q++) { double *u = &b->r[b->cs[q][0] * 3], *w = &b->r[b->cs[q][1] * 3]; for (int e = 0; e < 3; e++) b->cl[q * 3 + e] = w[e] - u[e]; b->cll[q] = sqrt(dot3g(&b->cl[q * 3], &b->cl[q * 3])); }
     if (b->split) {
         int K = b->ncomp; memset(b->krc, 0, sizeof(double) * 3 * K);
         for (int p = 0; p < np; p++) for (int a = 0; a < 3; a++) b->krc[b->comp[p] * 3 + a] += b->r[p * 3 + a] / b->kn[b->comp[p]];
@@ -2437,7 +2437,7 @@ static void sbOn(Obj *o) {
     if (!inv3(Aqq, b->AqqI)) memset(b->AqqI, 0, sizeof b->AqqI);
     b->r0 = jb_alloc(sizeof(double) * 3 * np); memcpy(b->r0, b->r, sizeof(double) * 3 * np); memcpy(b->A0I, b->AqqI, sizeof b->A0I); b->ep = jb_calloc(sizeof(double) * np);   /* 처음 모양 (그리기 격자 u 의 기준 · 소성 변형으로 r 이 바뀌어도 그대로) */
     {   /* 이웃 마디끼리 길이 묶음 (축 · 면 대각선) — 눌린 마디가 이웃을 끌고 가 닿는 넓이가 생김 (모양 맞추기만으로는 한 점에 무게가 몰림) */
-        int cap = np * 13, st[3] = {1, N0, N0 * N1}, cn = s->conn ? s->conn : 18; b->cs = jb_alloc(sizeof(int) * 2 * cap); b->cl = jb_alloc(sizeof(double) * 3 * cap);
+        int cap = np * 13, st[3] = {1, N0, N0 * N1}, cn = s->conn ? s->conn : 18; b->cs = jb_alloc(sizeof(int) * 2 * cap); b->cl = jb_alloc(sizeof(double) * 3 * cap); b->cll = jb_alloc(sizeof(double) * cap);
         for (int i = 0; i < np; i++) {   /* 연결부 수 (setAdvMate): 6 = 축만 · 18 = + 면 대각선 (기본) · 26 = + 몸 대각선 */
             int k[3] = {i % N0, (i / N0) % N1, i / (N0 * N1)};
             for (int a = 0; a < 3; a++) {
@@ -2453,7 +2453,7 @@ static void sbOn(Obj *o) {
         b->ok = jb_alloc(b->nc ? b->nc : 1); memset(b->ok, 1, b->nc ? b->nc : 1);
         b->lk = jb_alloc(b->np ? b->np : 1); memset(b->lk, 0, b->np ? b->np : 1);
         b->gone = jb_calloc(b->np ? b->np : 1); b->bt = jb_alloc(sizeof(double) * (b->np ? b->np : 1)); for (int p = 0; p < b->np; p++) b->bt[p] = -1;
-        for (int q = 0; q < b->nc; q++) { double *u = &b->r[b->cs[q][0] * 3], *w = &b->r[b->cs[q][1] * 3]; int e; for (e = 0; e < 3; e++) b->cl[q * 3 + e] = w[e] - u[e]; }
+        for (int q = 0; q < b->nc; q++) { double *u = &b->r[b->cs[q][0] * 3], *w = &b->r[b->cs[q][1] * 3]; int e; for (e = 0; e < 3; e++) b->cl[q * 3 + e] = w[e] - u[e]; b->cll[q] = sqrt(dot3g(&b->cl[q * 3], &b->cl[q * 3])); }
     }
     memcpy(b->R, R, sizeof R); m2q(R, b->q); memcpy(b->c, c, sizeof c);
     b->im = bodyInvM(o) * np;
@@ -2725,6 +2725,25 @@ static void wakSub(Obj **B, int nb, double h) {
             { double dd[3] = {bc[0] - e->c[0], bc[1] - e->c[1], bc[2] - e->c[2]}, R2 = br + (e->split ? 1e30 : e->rad * 1.6 + e->pr); if (dot3g(dd, dd) > R2 * R2) continue; }
             for (int q = 0; q < e->np; q++) { if (!e->surf[q] || sbNC(e, B[j]->soft, q)) continue; double mv[3], *y = &e->x[q * 3], *yp = &e->xp[q * 3], yv[3]; for (int a = 0; a < 3; a++) yv[a] = (y[a] - yp[a]) / h; if (sbEmb(b, y, e->pr, e->im, mv, NULL, yv, h)) { for (int a = 0; a < 3; a++) y[a] += mv[a]; sbCapV(y, yp, mv, yv, bvc, h); b->hit = e->hit = 1; b->hitId = B[j]->id; e->hitId = oi->id; } }
         }
+        /* 다른 말랑한 몸의 겉 입자는 칸 해시로 (전에는 내 겉 입자 × 그 몸의 겉 입자 전부 = 새총 판자 · 점토에서 초에 수천만 번) — 칸 = 닿는 거리 × 1.5 (이 걸음 안에 조금 움직여도 이웃 27 칸 안) */
+        static struct { int *head, *nxt, *cc, T, capN, capC, on; double cs, lo[3], hi[3]; } HJ[64]; int nhj = nb < 64 ? nb : 64;
+        for (int j = i + 1; j < nhj; j++) {
+            HJ[j].on = 0; SB *e = sbOf(B[j]); if (!e) continue; double rr = b->pr + e->pr, rad = e->split ? 1e30 : e->rad * 1.6 + rr;
+            { double dd[3] = {bc[0] - e->c[0], bc[1] - e->c[1], bc[2] - e->c[2]}, R2 = br + rad; if (dot3g(dd, dd) > R2 * R2) continue; }
+            int T = 64; while (T < e->np * 2) T <<= 1;
+            if (T > HJ[j].T) { HJ[j].T = T; HJ[j].head = jb_realloc(HJ[j].head, sizeof(int) * T); } else T = HJ[j].T;
+            if (e->np > HJ[j].capN) { HJ[j].capN = e->np; HJ[j].nxt = jb_realloc(HJ[j].nxt, sizeof(int) * e->np); }
+            if (e->np > HJ[j].capC) { HJ[j].capC = e->np; HJ[j].cc = jb_realloc(HJ[j].cc, sizeof(int) * 3 * e->np); }
+            double cs = rr * 1.5, lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30}; int *hd = HJ[j].head, *nx = HJ[j].nxt, *cc = HJ[j].cc, cnt = 0; for (int q = 0; q < T; q++) hd[q] = -1;
+            for (int q = e->np - 1; q >= 0; q--) {
+                if (!e->surf[q] || sbNC(e, B[j]->soft, q)) continue; const double *y = &e->x[q * 3]; int *c = &cc[q * 3]; cnt++;
+                for (int a = 0; a < 3; a++) { c[a] = (int)floor(y[a] / cs); if (y[a] < lo[a]) lo[a] = y[a]; if (y[a] > hi[a]) hi[a] = y[a]; }
+                unsigned hk = ((unsigned)(c[0] * 73856093) ^ (unsigned)(c[1] * 19349663) ^ (unsigned)(c[2] * 83492791)) & (T - 1); nx[q] = hd[hk]; hd[hk] = q;
+            }
+            if (!cnt) continue;
+            for (int a = 0; a < 3; a++) { HJ[j].lo[a] = lo[a] - cs; HJ[j].hi[a] = hi[a] + cs; }   /* 이 상자 밖의 입자는 볼 것 없음 */
+            HJ[j].cs = cs; HJ[j].on = 1;
+        }
         for (int p = 0; p < b->np; p++) {
             if (sbNC(b, si, p)) continue; double *x = &b->x[p * 3], *xp = &b->xp[p * 3];
             for (int q = 0; q < nn; q++) {   /* 단단한 몸은 안쪽 입자와도 (겉만 보면 빠른 공이 겉을 지나 안으로 들어와 그대로 뚫고 나감) */
@@ -2744,6 +2763,15 @@ static void wakSub(Obj **B, int nb, double h) {
                 SB *e = sbOf(B[j]); if (!e) continue; double rr = b->pr + e->pr, rad = e->split ? 1e30 : e->rad * 1.6 + rr;
                 { double dd[3] = {bc[0] - e->c[0], bc[1] - e->c[1], bc[2] - e->c[2]}, R2 = br + rad; if (dot3g(dd, dd) > R2 * R2) continue; }
                 double dc[3] = {x[0] - e->c[0], x[1] - e->c[1], x[2] - e->c[2]}; if (dot3g(dc, dc) > rad * rad) continue;
+                if (j < nhj) {   /* 칸 해시 (q 순서는 전과 같게 · 같은 칸이 해시로 겹치면 한 번만) */
+                    if (!HJ[j].on || x[0] < HJ[j].lo[0] || x[0] > HJ[j].hi[0] || x[1] < HJ[j].lo[1] || x[1] > HJ[j].hi[1] || x[2] < HJ[j].lo[2] || x[2] > HJ[j].hi[2]) continue;
+                    double cs = HJ[j].cs; int T = HJ[j].T, *hd = HJ[j].head, *nx = HJ[j].nxt, *cc = HJ[j].cc, c0 = (int)floor(x[0] / cs), c1 = (int)floor(x[1] / cs), c2 = (int)floor(x[2] / cs);
+                    for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                        int X = c0 + dx, Y = c1 + dy, Z = c2 + dz; unsigned hk = ((unsigned)(X * 73856093) ^ (unsigned)(Y * 19349663) ^ (unsigned)(Z * 83492791)) & (T - 1);
+                        for (int q = hd[hk]; q >= 0; q = nx[q]) if (cc[q * 3] == X && cc[q * 3 + 1] == Y && cc[q * 3 + 2] == Z && ppHitX(x, xp, b->im, &e->x[q * 3], &e->xp[q * 3], e->im, rr, h)) { b->hit = e->hit = 1; b->hitId = B[j]->id; e->hitId = oi->id; }   /* 해시가 겹친 다른 칸은 건너뜀 (한 입자는 한 칸에만) */
+                    }
+                    continue;
+                }
                 for (int q = 0; q < e->np; q++) if (e->surf[q] && !sbNC(e, B[j]->soft, q) && ppHitX(x, xp, b->im, &e->x[q * 3], &e->xp[q * 3], e->im, rr, h)) { b->hit = e->hit = 1; b->hitId = B[j]->id; e->hitId = oi->id; }
             }
         }
@@ -2790,9 +2818,9 @@ static void wakSub(Obj **B, int nb, double h) {
                 double *u = &b->x[b->cs[q][0] * 3], *v = &b->x[b->cs[q][1] * 3], *r0 = &b->cl[q * 3];
                 if (b->split) G = &b->kG[b->comp[b->cs[q][0]] * 9];
                 if (s->rup) {   /* 장력 한계 (늘어난 배) · Force 한계 (setSelfResist · 양 끝 setVunerable) 를 넘으면 그 연결부가 끊어짐 */
-                    double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L2 = dot3g(d, d), R2 = dot3g(r0, r0);
+                    double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L2 = dot3g(d, d), R2 = b->cll[q] * b->cll[q];
                     if (L2 > s->lim * s->lim * R2) { b->ok[q] = 0; b->cdirty = 1; continue; }
-                    double ex = sqrt(L2) - sqrt(R2);
+                    double ex = sqrt(L2) - b->cll[q];
                     if (ex > 0) {
                         double F = ex * k / b->im / (h * h), lv = s->selfRes; int ia = b->cs[q][0], ib = b->cs[q][1];   /* 마디 질량 (1/im) × 옮긴 거리 / h² */
                         if (s->vul) { if (s->vul[ia] > 0 && (lv <= 0 || s->vul[ia] < lv)) lv = s->vul[ia]; if (s->vul[ib] > 0 && (lv <= 0 || s->vul[ib] < lv)) lv = s->vul[ib]; }
@@ -2800,14 +2828,14 @@ static void wakSub(Obj **B, int nb, double h) {
                     }
                 }
                 if (s->cmin > 0) {   /* 압축 한계 (밀도) — 원래 길이의 cmin 배보다 짧아지지 않음 (더 누르면 그대로 밀어냄) */
-                    double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L = sqrt(dot3g(d, d)), Lm = s->cmin * sqrt(dot3g(r0, r0));
+                    double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L = sqrt(dot3g(d, d)), Lm = s->cmin * b->cll[q];
                     if (L < Lm * 1.02 && L > 1e-12) { b->lk[b->cs[q][0]] = b->lk[b->cs[q][1]] = 2; if (L < Lm) { double c = (Lm - L) / L / 2; for (int e = 0; e < 3; e++) { u[e] -= d[e] * c; v[e] += d[e] * c; } } }
                 }
                 {   /* 길이 묶음 — 닿은 곳의 무게를 이웃으로 펴 줌 · 묶음 방향 상대 속도도 감쇠 (단단한 묶음이라 감쇠가 없으면 슈퍼볼처럼 튐) */
                     double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L = sqrt(dot3g(d, d)); if (L < 1e-12) continue;
                     double *up = &b->xp[b->cs[q][0] * 3], *vp = &b->xp[b->cs[q][1] * 3], rv = 0;
                     for (int e = 0; e < 3; e++) rv += (v[e] - vp[e] - u[e] + up[e]) * d[e];
-                    double dl = -(L - sqrt(dot3g(r0, r0))) / L * k - rv / (L * L) * kd; for (int e = 0; e < 3; e++) { u[e] -= d[e] * dl; v[e] += d[e] * dl; }
+                    double dl = -(L - b->cll[q]) / L * k - rv / (L * L) * kd; for (int e = 0; e < 3; e++) { u[e] -= d[e] * dl; v[e] += d[e] * dl; }
                 }
                 if (s->squash) continue;   /* setSquashable — 길이만: 안으로 뒤집힌 움푹이도 길이가 같아 그대로 남음 (피구공) */
                 double ge[3]; mvR(G, r0, ge);   /* 방향 묶음 (약하게) — 목표 틀(G)로 돌린 원래 벡터 쪽으로: 뒤집힌 움푹이를 다시 폄 */
