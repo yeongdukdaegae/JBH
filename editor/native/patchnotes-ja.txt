@@ -1,5 +1,8 @@
 0.9.3c
 追加
+· 右サイドバー: プラグインがエディタ右側に折りたためる欄を置けます (右の列のアイコン · 見出しの — で折りたたむ · 左端をドラッグして幅 · 次回も同じ) · プラグイン API II に side · sideOn · sideShown
+· 公式プラグイン Styler: 右サイドバーに「コード」= 今のファイルの run · func (C · JS · Python は関数 · クラス) と中の分岐 · 呼び出し ·「プロジェクト」= ファイル間のつながり (Use · setup · deBug · extends · #include · import) · クリックでその行 / そのファイルへ · Ctrl+Shift+Y
+· 3D 描画 · スリングショットの最適化: クリップ不要な三角形はそのまま · 並べ替えは番号だけ · ソフトボディ頂点計算を削減 (描画 約 20% · ソフト同士の衝突をセルハッシュで物理 約 35% 短縮)
 · Python 下位言語 (EXE のみ · 早期対応): Use python "lib/calc.py" call calc; = ファイルの def がコマンドに (型ヒント int · float · str · bool はチェック · list · dict ↔ compound · bytes ↔ data) · Use python call py; = py.exec · py.eval · py.set · py.get · Python の例外はその行のエラー · 実行器内の CPython (jdh run = JDH の Python · build exe = EXE に同梱)
 · Python モジュール分類: ゲーム (jdh run · build exe) には Use した .py とそれが import するプロジェクトの .py だけが入る — サーバー側の .py (server.py など) は別に残る
 · Python: import jb (read_text · read_bytes · log · call = .jbl の func を呼ぶ) · pip パッケージフォルダ lib/site/ · HTML · APK でも動く (Pyodide をゲーム HTML に入れる · オフライン · +約 7 MB · C 拡張パッケージは EXE のみ)

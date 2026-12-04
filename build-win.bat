@@ -43,6 +43,9 @@ copy /y sdk\plugins\forest\plugin.json dist\sdk\plugins\forest\plugin.json >nul 
 if not exist dist\sdk\plugins\emulator mkdir dist\sdk\plugins\emulator
 copy /y sdk\plugins\emulator\emulator.c dist\sdk\plugins\emulator\emulator.c >nul || exit /b 1
 copy /y sdk\plugins\emulator\plugin.json dist\sdk\plugins\emulator\plugin.json >nul || exit /b 1
+if not exist dist\sdk\plugins\styler mkdir dist\sdk\plugins\styler
+copy /y sdk\plugins\styler\styler.c dist\sdk\plugins\styler\styler.c >nul || exit /b 1
+copy /y sdk\plugins\styler\plugin.json dist\sdk\plugins\styler\plugin.json >nul || exit /b 1
 if not exist dist\sdk\bridge mkdir dist\sdk\bridge
 copy /y sdk\bridge\* dist\sdk\bridge\ >nul || exit /b 1
 if not exist dist\sdk\libs mkdir dist\sdk\libs

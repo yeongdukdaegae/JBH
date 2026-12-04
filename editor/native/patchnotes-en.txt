@@ -1,5 +1,8 @@
 0.9.3c
 Added
+· Right sidebar: plugins can add a collapsible pane on the right of the editor (icon on the right strip · fold with — in its header · drag the left edge for width · remembered) · plugin API II gains side · sideOn · sideShown
+· Official plugin Styler: in the right sidebar, "Code" = the current file's run · func blocks (functions · classes for C · JS · Python) with their branches and calls · "Project" = links between files (Use · setup · deBug · extends · #include · import) · click to jump to the line / open the file · Ctrl+Shift+Y
+· 3D drawing · slingshot speed-ups: triangles that need no clipping go straight in · sort by index only · fewer soft-body vertex lookups (drawing ≈ 20% faster · soft–soft collisions via a cell hash: physics ≈ 35% faster)
 · Python sub-language (EXE only · early support): Use python "lib/calc.py" call calc; = the file's defs become commands (hints int · float · str · bool are checked · list · dict ↔ compound · bytes ↔ data) · Use python call py; = py.exec · py.eval · py.set · py.get · Python exceptions are errors on that line · CPython inside the runner (jdh run = JDH's Python · build exe = bundled into the EXE)
 · Python module classification: games (jdh run · build exe) get only the Used .py files and the project .py they import — server-side .py (server.py etc.) stay separate
 · Python: import jb (read_text · read_bytes · log · call = call a .jbl func) · pip package folder lib/site/ · runs in HTML · APK too (Pyodide embedded in the game HTML · offline · +about 7 MB · C-extension packages only in EXE)

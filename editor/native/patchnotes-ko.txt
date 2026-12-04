@@ -1,5 +1,8 @@
 0.9.3c
 추가
+· 오른쪽 사이드바: 플러그인이 편집기 오른쪽에 접을 수 있는 칸을 둘 수 있음 (오른쪽 줄의 아이콘 · 머리의 — 로 접기 · 왼쪽 가장자리를 끌어 폭 · 다음에 열 때도 그대로) · 플러그인 API II 에 side · sideOn · sideShown
+· 공식 플러그인 Styler: 오른쪽 사이드바에 「코드」 = 지금 파일의 run · func (C · JS · Python 은 함수 · 클래스) 와 안의 갈래 · 서로 부르는 것 · 「프로젝트」 = 파일 사이의 연결 (Use · setup · deBug · extends · #include · import) · 누르면 그 줄 / 그 파일로 · Ctrl+Shift+Y
+· 3D 그리기 · 새총 최적화: 자를 것 없는 삼각형은 바로 넣음 · 정렬은 번호만 · 말랑한 몸 꼭짓점 계산 줄임 (그리기 약 20% · 물렁 몸끼리 부딪힘 칸 해시로 물리 약 35% 줄임)
 · Python 하위 언어 (EXE 만 · 조기 지원): Use python "lib/calc.py" call calc; = 파일의 def 를 명령어로 (형식 힌트 int · float · str · bool 은 검사 · list · dict ↔ compound · bytes ↔ data) · Use python call py; = py.exec · py.eval · py.set · py.get · 파이썬 오류는 그 줄의 오류 · 실행기 안의 CPython (jdh run = JDH 의 파이썬 · build exe = EXE 에 같이 넣음)
 · Python 모듈 분류: 게임 (jdh run · build exe) 에는 Use 한 .py 와 그 파일들이 import 하는 프로젝트 .py 만 들어감 — 서버 쪽 .py (server.py 등) 는 따로 남음
 · Python: import jb (read_text · read_bytes · log · call = .jbl 의 func 부르기) · pip 꾸러미 폴더 lib/site/ · HTML · APK 에서도 돌아감 (Pyodide 를 게임 HTML 에 넣음 · 인터넷 없이 · +약 7 MB · C 확장 꾸러미는 EXE 에서만)

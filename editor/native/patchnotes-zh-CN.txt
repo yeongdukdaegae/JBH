@@ -1,5 +1,8 @@
 0.9.3c
 新增
+· 右侧边栏: 插件可在编辑器右侧放置可折叠的面板 (右侧栏图标 · 标题中的 — 折叠 · 拖动左边缘调整宽度 · 下次保持) · 插件 API II 新增 side · sideOn · sideShown
+· 官方插件 Styler: 右侧边栏中「代码」= 当前文件的 run · func (C · JS · Python 为函数 · 类) 及其分支 · 调用 ·「项目」= 文件之间的连接 (Use · setup · deBug · extends · #include · import) · 点击跳到该行 / 打开该文件 · Ctrl+Shift+Y
+· 3D 绘制 · 弹弓示例优化: 无需裁剪的三角形直接加入 · 排序只排序号 · 减少软体顶点计算 (绘制约快 20% · 软体之间碰撞改用网格哈希, 物理约快 35%)
 · Python 子语言 (仅 EXE · 早期支持): Use python "lib/calc.py" call calc; = 文件的 def 成为命令 (类型提示 int · float · str · bool 会检查 · list · dict ↔ compound · bytes ↔ data) · Use python call py; = py.exec · py.eval · py.set · py.get · Python 异常是该行的错误 · 运行器内的 CPython (jdh run = JDH 的 Python · build exe = 打包进 EXE)
 · Python 模块分类: 游戏 (jdh run · build exe) 只放 Use 的 .py 和它们 import 的项目 .py — 服务器端 .py (server.py 等) 单独保留
 · Python: import jb (read_text · read_bytes · log · call = 调用 .jbl 的 func) · pip 包文件夹 lib/site/ · HTML · APK 也能运行 (Pyodide 放进游戏 HTML · 离线 · +约 7 MB · C 扩展包仅 EXE)
