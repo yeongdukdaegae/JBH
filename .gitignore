@@ -12,3 +12,4 @@ runtime/jawbreaker
 runtime/wasm/out/
 runtime/rtc/out/
 CLAUDE.md
+.notes/
