@@ -39,8 +39,11 @@
 //     · density = lattice points per unit length (0 = default · membranes 2 ~ 64 cells · soft bodies use it instead of the split, 2 ~ 8) — denser tears look smoother but run slower
 //     · connections = links from one point to its neighbours (0 = default) — membranes 4 (across · along) · 6 (+ one diagonal) · 8 (+ both diagonals · default) · soft bodies 6 (axes) · 18 (+ face diagonals · default) · 26 (+ body diagonals)
 //     · call setAdvMate before putting the material on (calling setObjMaterialAs again applies changes · a membrane becomes flat again)
-//   wak.setVunerable([x, y, z], int, "id");   gives that lattice point a value (coordinates = the bottom-left point at creation is [0, 0, 0] · membranes use [x, 0, z]) · its meaning comes with Force (stored · readable for now)
-//   value wak.getVunerable([x, y, z], "id")    (int · 0 for points never set)
+//   Force = a push from a point along [x, y, z] (unlike velocity it grows with mass) — a link takes Force as it stretches · more when something heavy presses or a rigid body shoves harder
+//   wak.setVunerable([x, y, z], Force, "id");   weak point — the Force limit of the links at that lattice point (an unusually small limit · past it they break there · 0 = not weak · coordinates = the bottom-left point at creation is [0, 0, 0] · membranes use [x, 0, z])
+//   wak.setSelfResist("id", Force);          the Force limit of the whole object (thickness · toughness · 0 = none) — too small and it cannot hold its own weight (its own Force) and tears by itself
+//     · weak points and setSelfResist also need rupture 1 · putting the material on again (setObjMaterialAs) clears them, so call them afterwards
+//   value wak.getVunerable([x, y, z], "id")    (float · 0 where there is no weak point)
 //
 // ── Example ────────────────────────────
 //   run{

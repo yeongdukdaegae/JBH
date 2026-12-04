@@ -357,8 +357,9 @@ wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · pr
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · real soft body (3D · the collision shape deforms too) · 0 = rigid again
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · a deep dent stays (dodgeball) · 0 = pops back out
 wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · links break past the tension limit [limit, density, connections]
-wakppuBall	setVunerable	func	([x, y, z], int, "id")	setVunerable([$0], 1, "");	wakppuBall · a value on a lattice point (meaning comes with Force)
-wakppuBall	getVunerable	func	([x, y, z], "id") → int	getVunerable([$0], "")	wakppuBall · value of a lattice point (int)
+wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · weak point: Force limit at that point
+wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · Force limit of a lattice point (float)
+wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · Force limit of the whole object (too small = tears under its own weight)
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · rubber membrane pinned on four edges (3D · bounces dropped balls)
 @stmt	if	snippet		if [$0]{\n    \n}	condition
 @stmt	else	snippet		else{\n    $0\n}	otherwise

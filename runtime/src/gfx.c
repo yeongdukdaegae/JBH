@@ -1607,7 +1607,7 @@ static void softFree(Obj *o) { if (o && o->soft) { sbFree(o->soft); free(o->soft
 static Soft *softDup(const Soft *s) {
     if (!s) return NULL; Soft *d = jb_alloc(sizeof(Soft)); *d = *s; d->sb = NULL;
     d->u = jb_calloc(sizeof(float) * 3 * s->nn); d->v = jb_calloc(sizeof(float) * 3 * s->nn); d->idle = 1;
-    if (s->vul) { d->vul = jb_alloc(sizeof(int) * s->nn); memcpy(d->vul, s->vul, sizeof(int) * s->nn); }
+    if (s->vul) { d->vul = jb_alloc(sizeof(double) * s->nn); memcpy(d->vul, s->vul, sizeof(double) * s->nn); }
     return d;
 }
 static void softBox(Obj *o) {   /* 3D: 모델 꼭짓점의 상자 (모델이 바뀌면 다시) */
@@ -1728,7 +1728,7 @@ static void wakSet(Obj *o, int on, int sq, Node *c) {   /* sq 0 = setSoftBody (�
     if (on && !o->soft->sb) sbOn(o); else if (!on && o->soft->sb) sbOff(o);
     redraw();
 }
-static int *vulAt(Node *c, Node *pa, Env *env, const char *id, int make);
+static double *vulAt(Node *c, Node *pa, Env *env, const char *id, int make); static int membSelf(const char *in, double f);
 static int wakCall(Node *c, Env *env, const char *n) {
     if (IS("setMembrane")) { needObj(c); setMembrane(c, env); return S_OK; }
     if (IS("setAdvMate")) {   /* wak.setAdvMate("머티리얼", 파열 bit, [장력 한계, 촘촘함, 연결부 수]) */
@@ -1742,9 +1742,17 @@ static int wakCall(Node *c, Env *env, const char *n) {
         int cn = (int)w[2]; if (w[2] != cn || (cn && cn != 4 && cn != 6 && cn != 8 && cn != 18 && cn != 26)) RT(a, "연결부 수는 0 (기본) · 4 · 6 · 8 (고무막) · 6 · 18 · 26 (말랑한 몸) 입니다 (받은 값: %g)", w[2]);
         t->adv = 1; t->rup = on; t->alim = w[0]; t->aden = w[1]; t->acon = cn; return S_OK;
     }
-    if (IS("setVunerable") || IS("setVulnerable")) {   /* wak.setVunerable([x, y, z], int, "id") — 뜻은 Force 와 함께 (지금은 저장 · 읽기만) */
-        char *id = strArg(c->args.v[2], env); int *v = vulAt(c, c->args.v[0], env, id, 1); free(id);
-        *v = (int)evn(c->args.v[1], env); return S_OK;
+    if (IS("setSelfResist")) {   /* wak.setSelfResist("id", Force) — 물체 전체의 Force 한계 (연결부가 이보다 큰 힘을 받으면 끊어짐 · 자기 무게를 못 이기면 스스로 찢어짐 · 0 = 없음) */
+        const char *in = jb_in(idArg(c, 0, env)); double f = numArg(c->args.v[1], env); if (!(f >= 0) || !isfinite(f)) RT(c->args.v[1], "Force 는 0 이상입니다 (0 = 한계 없음 · 받은 값: %g)", f);
+        if (membSelf(in, f)) return S_OK;
+        Obj *o = objOf(in, c); if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
+        if (!o->soft || o->soft->dim != 3) RT(c, "'%s' 은(는) 고무막도 말랑한 3D 몸도 아닙니다", o->id);
+        o->soft->selfRes = f; return S_OK;
+    }
+    if (IS("setVunerable") || IS("setVulnerable")) {   /* wak.setVunerable([x, y, z], Force, "id") — 취약점: 그 점에 붙은 연결부의 Force 한계 (유독 작은 한계) */
+        char *id = strArg(c->args.v[2], env); double *v = vulAt(c, c->args.v[0], env, id, 1); free(id);
+        double f = evn(c->args.v[1], env); if (!(f >= 0) || !isfinite(f)) RT(c->args.v[1], "Force 는 0 이상입니다 (0 = 취약점 없음 · 받은 값: %g)", f);
+        *v = f; return S_OK;
     }
     if (IS("setSoftBody") || IS("setSquashable")) { Obj *o = objOf(idArg(c, 0, env), c); wakSet(o, evn(c->args.v[1], env) != 0, IS("setSquashable"), c); return S_OK; }   /* wak.setSoftBody("id", bit) · wak.setSquashable("id", bit) */
     if (IS("poke") && c->args.n >= 1) {   /* 고무막 · 소프트바디 누르기 */
@@ -2017,7 +2025,7 @@ static int bodyOverlapAABB(Obj *a, Obj *b) {   /* 트리거 판정 (둘레 상�
  *   jook 가 1/480 초씩 (wak 가 있을 때만) 걷고, 한 걸음마다 단단한 몸 → 입자 (위치 기반 · 서로 밀어냄: 질량 비) */
 typedef struct SB { int np, nc; int (*cs)[2]; double *cl; unsigned char *ok; double *x, *xp, *v, *r; unsigned char *surf; double pr, im, mu, bl[3], c[3], R[9], G[9], om, q[4], AqqI[9], last[3], lastV[3], vc[3], rad; int hit; const char *hitId; } SB;
 typedef struct Memb { const char *id; Model3 *md; int nx, nz, np, nc; double *x, *xp, *v; int (*cs)[2]; double *cl; unsigned char *pin; double x0, z0, y0, dx, dz, pr, im, alpha, w, d;
-    const char *mat; double k, P[3]; char color[8]; int conn, rup, torn, tdirty; double lim; unsigned char *ok; int *li, *vul; int (*t0[2])[3]; float (*u0[2])[6]; int n0[2]; } Memb;   /* mat = 입힌 머티리얼 (setAdvMate) · ok = 연결부가 살아 있음 · li = 마디마다 [오른쪽, 앞, 대각 a-d, 대각 c-e] 연결 번호 · vul = setVunerable · t0 · u0 = 처음 삼각형 (찢어지면 빼고 다시 씀) */
+    const char *mat; double k, P[3]; char color[8]; int conn, rup, torn, tdirty; double lim; unsigned char *ok; int *li; double *vul, selfRes; int (*t0[2])[3]; float (*u0[2])[6]; int n0[2]; } Memb;   /* mat = 입힌 머티리얼 (setAdvMate) · ok = 연결부가 살아 있음 · li = 마디마다 [오른쪽, 앞, 대각 a-d, 대각 c-e] 연결 번호 · vul = setVunerable · t0 · u0 = 처음 삼각형 (찢어지면 빼고 다시 씀) */
 static Memb **MBS; static int nMBS;
 static void q2m(const double *q, double *R) {
     double w = q[0], x = q[1], y = q[2], z = q[3];
@@ -2207,7 +2215,11 @@ static void wakSub(Obj **B, int nb, double h) {
             int i = M->cs[q][0], j = M->cs[q][1]; double wi = M->pin[i] ? 0 : M->im, wj = M->pin[j] ? 0 : M->im, w = wi + wj; if (w <= 0) continue;
             double *a = &M->x[i * 3], *b = &M->x[j * 3], d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, L = sqrt(dot3g(d, d)); if (L < 1e-12) continue;
             if (M->rup && L > M->lim * M->cl[q] / 0.985) { M->ok[q] = 0; M->torn++; M->tdirty = 1; continue; }   /* 장력 한계 (원래 길이의 배) 를 넘으면 끊어짐 */
-            double dl = -(L - M->cl[q]) / (w + at) / L; for (int e = 0; e < 3; e++) { a[e] -= d[e] * dl * wi; b[e] += d[e] * dl * wj; }
+            double dl = -(L - M->cl[q]) / (w + at) / L;
+            if (M->rup && L > M->cl[q]) {   /* Force = 이 걸음에 연결부가 당긴 힘 (XPBD λ / h² · 질량과 함께 커짐) — 물체 한계 (setSelfResist) · 양 끝 취약점 (setVunerable) 을 넘으면 끊어짐 */
+                double F = (L - M->cl[q]) / (w + at) / (h * h), lv = M->selfRes; if (M->vul[i] > 0 && (lv <= 0 || M->vul[i] < lv)) lv = M->vul[i]; if (M->vul[j] > 0 && (lv <= 0 || M->vul[j] < lv)) lv = M->vul[j];
+                if (lv > 0 && F > lv) { M->ok[q] = 0; M->torn++; M->tdirty = 1; continue; }
+            } for (int e = 0; e < 3; e++) { a[e] -= d[e] * dl * wi; b[e] += d[e] * dl * wj; }
         }
     }
     /* 4. 부딪힘 (먼저 감싸는 공끼리 멀면 건너뜀) */
@@ -2262,7 +2274,16 @@ static void wakSub(Obj **B, int nb, double h) {
             for (int q = 0; q < b->nc; q++) {
                 if (!b->ok[q]) continue;
                 double *u = &b->x[b->cs[q][0] * 3], *v = &b->x[b->cs[q][1] * 3], *r0 = &b->cl[q * 3];
-                if (s->rup) { double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}; if (dot3g(d, d) > s->lim * s->lim * dot3g(r0, r0)) { b->ok[q] = 0; continue; } }   /* 장력 한계를 넘으면 그 연결부가 끊어짐 (setAdvMate) */
+                if (s->rup) {   /* 장력 한계 (늘어난 배) · Force 한계 (setSelfResist · 양 끝 setVunerable) 를 넘으면 그 연결부가 끊어짐 */
+                    double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L2 = dot3g(d, d), R2 = dot3g(r0, r0);
+                    if (L2 > s->lim * s->lim * R2) { b->ok[q] = 0; continue; }
+                    double ex = sqrt(L2) - sqrt(R2);
+                    if (ex > 0) {
+                        double F = ex * k / b->im / (h * h), lv = s->selfRes; int ia = b->cs[q][0], ib = b->cs[q][1];   /* 마디 질량 (1/im) × 옮긴 거리 / h² */
+                        if (s->vul) { if (s->vul[ia] > 0 && (lv <= 0 || s->vul[ia] < lv)) lv = s->vul[ia]; if (s->vul[ib] > 0 && (lv <= 0 || s->vul[ib] < lv)) lv = s->vul[ib]; }
+                        if (lv > 0 && F > lv) { b->ok[q] = 0; continue; }
+                    }
+                }
                 {   /* 길이 묶음 — 닿은 곳의 무게를 이웃으로 펴 줌 · 묶음 방향 상대 속도도 감쇠 (단단한 묶음이라 감쇠가 없으면 슈퍼볼처럼 튐) */
                     double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L = sqrt(dot3g(d, d)); if (L < 1e-12) continue;
                     double *up = &b->xp[b->cs[q][0] * 3], *vp = &b->xp[b->cs[q][1] * 3], rv = 0;
@@ -2360,7 +2381,7 @@ static void membMake(Node *c, const char *in, const double *p, const double *wd,
     if (!M) {
         M = jb_calloc(sizeof(Memb)); M->id = in; M->md = md; M->nx = nx; M->nz = nz; M->np = (nx + 1) * (nz + 1); M->w = wd[0]; M->d = wd[1]; M->conn = conn;
         M->x = jb_alloc(sizeof(double) * 3 * M->np); M->xp = jb_alloc(sizeof(double) * 3 * M->np); M->v = jb_calloc(sizeof(double) * 3 * M->np); M->pin = jb_calloc(M->np);
-        int cap = 4 * M->np; M->cs = jb_alloc(sizeof(int) * 2 * cap); M->cl = jb_alloc(sizeof(double) * cap); M->li = jb_alloc(sizeof(int) * 4 * M->np); M->vul = jb_calloc(sizeof(int) * M->np);
+        int cap = 4 * M->np; M->cs = jb_alloc(sizeof(int) * 2 * cap); M->cl = jb_alloc(sizeof(double) * cap); M->li = jb_alloc(sizeof(int) * 4 * M->np); M->vul = jb_calloc(sizeof(double) * M->np);
         for (int q = 0; q < 4 * M->np; q++) M->li[q] = -1;
         double dx = wd[0] / nx, dz = wd[1] / nz, dg = sqrt(dx * dx + dz * dz), pre = 0.985;   /* 조금 짧게 = 팽팽하게 당겨 둠 */
         for (int j = 0; j <= nz; j++) for (int i = 0; i <= nx; i++) {   /* 연결부 수: 4 = 가로 · 세로 · 6 = + 대각선 하나 · 8 = + 대각선 둘 (기본) */
@@ -2403,8 +2424,9 @@ static void membMat(Node *c, Env *env) {   /* jook.setObjMaterialAs("고무막",
     membMake(c, in, p, wd, k, color, t->id);
 }
 static Memb *membOf(const char *id) { for (int q = 0; q < nMBS; q++) if (MBS[q]->id == id) return MBS[q]; return NULL; }
+static int membSelf(const char *in, double f) { Memb *M = membOf(in); if (!M) return 0; M->selfRes = f; return 1; }
 /* 격자 점 [x, y, z] (처음 만들 때 맨 왼쪽 아래 = [0, 0, 0] · 고무막은 [x, 0, z]) → 마디 번호 */
-static int *vulAt(Node *c, Node *pa, Env *env, const char *id, int make) {
+static double *vulAt(Node *c, Node *pa, Env *env, const char *id, int make) {
     const char *in = jb_in(id); Memb *M = membOf(in); double p[3]; mat13(pa, env, p); int g[3];
     for (int a = 0; a < 3; a++) { if (p[a] != floor(p[a])) RT(pa, "격자 점은 정수입니다 (받은 값: [%g, %g, %g])", p[0], p[1], p[2]); g[a] = (int)p[a]; }
     if (M) {
@@ -2415,11 +2437,11 @@ static int *vulAt(Node *c, Node *pa, Env *env, const char *id, int make) {
     Soft *s = o->soft; if (!s || s->dim != 3) RT(c, "'%s' 은(는) 고무막도 말랑한 3D 몸도 아닙니다 (setMembrane · 다섯째 칸이 있는 머티리얼)", id);
     int N = s->n + 1;
     for (int a = 0; a < 3; a++) if (g[a] < 0 || g[a] > s->n) RT(pa, "'%s' 의 격자 점은 [0 ~ %d, 0 ~ %d, 0 ~ %d] 입니다 (받은 값: [%d, %d, %d])", id, s->n, s->n, s->n, g[0], g[1], g[2]);
-    if (!s->vul) { if (!make) return NULL; s->vul = jb_calloc(sizeof(int) * s->nn); }
+    if (!s->vul) { if (!make) return NULL; s->vul = jb_calloc(sizeof(double) * s->nn); }
     return &s->vul[g[0] + g[1] * N + g[2] * N * N];
 }
 Value wak_query(Node *e, Env *env) {   /* wak.getVunerable([x, y, z], "id") */
-    char *id = strArg(e->args.v[1], env); int *v = vulAt(e, e->args.v[0], env, id, 0); free(id); return v_num(v ? *v : 0);
+    char *id = strArg(e->args.v[1], env); double *v = vulAt(e, e->args.v[0], env, id, 0); free(id); return v_num(v ? *v : 0);
 }
 /* 누르기 (3단계): 그 자리 둘레 입자에 속도 (단위/초 = 힘 / 100 · 가운데 쪽으로 · 고무막은 아래로) */
 static void wakPokeSB(Obj *o, const double *p, double f) {

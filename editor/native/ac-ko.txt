@@ -357,8 +357,9 @@ wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · �
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 진짜 소프트바디로 (3D · 충돌 모양도 찌그러짐) · 0 = 다시 단단한 몸
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · 세게 눌려 움푹 들어가면 그대로 남음 (피구공) · 0 = 다시 펴짐
 wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 장력 한계를 넘으면 끊어짐 [장력 한계, 촘촘함, 연결부 수]
-wakppuBall	setVunerable	func	([x, y, z], int, "id")	setVunerable([$0], 1, "");	wakppuBall · 격자 점에 값 (뜻은 Force 와 함께)
-wakppuBall	getVunerable	func	([x, y, z], "id") → int	getVunerable([$0], "")	wakppuBall · 격자 점의 값 (int)
+wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · 취약점: 그 점의 Force 한계
+wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 격자 점의 Force 한계 (float)
+wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · 물체 전체의 Force 한계 (작으면 제 무게에 찢어짐)
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 네 변이 고정된 고무막 (3D · 공이 떨어지면 출렁이며 튕겨 냄)
 @stmt	if	snippet		if [$0]{\n    \n}	조건문
 @stmt	else	snippet		else{\n    $0\n}	그 밖의 경우
