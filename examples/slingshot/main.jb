@@ -146,7 +146,7 @@ run{
     var float call lw = oje.displayX;
     var float call lh = oje.displayY;
     var float call yaw = 0;      // 도 (+ = 오른쪽 · z +)
-    var float call pitch = 3;    // 도 (위로)
+    var float call pitch = -2;   // 도 (위로 · 끝까지 당기면 거의 곧게 날아가 과녁 가운데에 맞음)
     var float call pull = 0;     // 0 ~ 1
     var int call ammo = 2;
     var int call n = 0;
