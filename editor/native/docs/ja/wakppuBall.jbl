@@ -61,6 +61,9 @@
 //   wak.setVunerable([x, y, z], Force, "id");   弱点 — その格子点につながる連結の Force の限界 (限界がとくに小さい所 · 超えるとそこで切れる · 0 = 弱点なし · 座標 = 最初に作ったときの左下の点が [0, 0, 0] · ゴム膜は [x, 0, z])
 //   wak.setSelfResist("id", Force);          物体全体の Force の限界 (厚さ · 丈夫さ · 0 = なし) — 小さすぎると自分の重さ (自分の Force) に負けて自然に破れる
 //     · 弱点 · setSelfResist も破裂が 1 のときだけ · マテリアルを着せ直す (setObjMaterialAs) と消えるので着せたあとに呼ぶ
+//   wak.setDebrisLife("id", ms);           欠けた破片が消えるまでの時間 (欠けたときから · 0 = 消えない · 既定 0) · いちばん大きい破片は残る
+//   wak.setDebrisCollide("id", bit);        欠けた破片がぶつかるか (既定 1 · 0 = 床や他の体をすり抜けて落ち、いちばん大きい破片より 30 下で消える)
+//     · 値 wak.obj.id.pieces は消えた破片を数えない · マテリアルを着せ直しても二つの設定はそのまま
 //   値 wak.getVunerable([x, y, z], "id")    (float · 弱点でない点は 0)
 //   値 wak.obj.id.pieces    (int · 読み取り専用 · 割れた欠片の数 — ソフトでなければ 0 · 一つなら 1)
 //

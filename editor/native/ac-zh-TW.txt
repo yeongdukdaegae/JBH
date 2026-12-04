@@ -366,6 +366,8 @@ wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, ""
 wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 格點的 Force 極限 (float)
 wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · 軟體裂成的碎片數 (唯讀)
 wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · 整個物體的 Force 極限 (太小會被自重撕裂)
+wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · 脫落碎塊消失前的時間 (0 = 不消失)
+wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · 脫落碎塊是否碰撞 (預設 1)
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四邊固定的橡膠膜 (3D · 把落下的球彈回)
 @stmt	if	snippet		if [$0]{\n    \n}	條件陳述式
 @stmt	else	snippet		else{\n    $0\n}	其他情況

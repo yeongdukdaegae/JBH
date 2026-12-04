@@ -1233,6 +1233,7 @@ static void fracFaces(Obj *o, const Soft *sf, const XF3 *xf, int ground, int nLO
         int k[3] = {i % N0, (i / N0) % N1, i / (N0 * N1)};
         for (int ax = 0; ax < 3; ax++) {
             if (k[ax] >= na[ax]) continue; int j = i + st[ax], ci = sf->comp[i], cj = sf->comp[j]; if (ci == cj) continue;
+            if (sf->cgone && (sf->cgone[ci] || sf->cgone[cj])) continue;   /* 사라진 조각의 안쪽 면도 뺌 (남은 쪽에 틈은 보이지 않게) */
             int b1 = (ax + 1) % 3, b2 = (ax + 2) % 3; double q[4][3];
             static const int SG[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
             for (int c = 0; c < 4; c++) {
@@ -1368,9 +1369,10 @@ static void render3dIn(DrawList *dl) {
             for (int ti = 0; ti < pt->ntri; ti++) {
                 int ia = pt->t[ti][0], ib = pt->t[ti][1], ic = pt->t[ti][2];
                 double (*W)[3] = W0, (*Cm)[3] = Cm0;
+                if (VC && sf->cgone && VC[ia] == VC[ib] && VC[ia] == VC[ic] && sf->cgone[VC[ia]]) continue;   /* 사라진 조각 (setDebrisLife) */
                 if (VC && (VC[ia] != VC[ib] || VC[ia] != VC[ic])) {   /* 두 조각에 걸친 삼각형: 가운데 자리의 조각 하나로 세 꼭짓점을 다시 셈 */
                     double q[3]; for (int a = 0; a < 3; a++) q[a] = ((md->v[ia][a] + md->v[ib][a] + md->v[ic][a]) / 3 - sf->lo[a]) / sf->ext[a];
-                    int cc = soft_comp(sf, q), ix[3] = {ia, ib, ic};
+                    int cc = soft_comp(sf, q), ix[3] = {ia, ib, ic}; if (sf->cgone && sf->cgone[cc]) continue;
                     for (int e = 0; e < 3; e++) {
                         const double *v = md->v[ix[e]]; double qq[3], d[3]; for (int a = 0; a < 3; a++) qq[a] = (v[a] - sf->lo[a]) / sf->ext[a];
                         soft_at_c(sf, qq, cc, d); xf3(&xf, v[0] + d[0] * sf->ext[0], v[1] + d[1] * sf->ext[1], v[2] + d[2] * sf->ext[2], Wx[e], Cx[e]);

@@ -61,6 +61,9 @@
 //   wak.setVunerable([x, y, z], Force, "id");   弱點 — 該格點上連接的 Force 極限 (特別小的極限 · 超過就在那裡斷開 · 0 = 不是弱點 · 座標 = 建立時左下角的點為 [0, 0, 0] · 橡膠膜用 [x, 0, z])
 //   wak.setSelfResist("id", Force);          整個物體的 Force 極限 (厚度 · 韌性 · 0 = 無) — 太小時承受不住自身重量 (自身 Force) 而自行撕裂
 //     · 弱點 · setSelfResist 也只在破裂為 1 時生效 · 重新套用材質 (setObjMaterialAs) 會清除, 請在套用之後呼叫
+//   wak.setDebrisLife("id", ms);           脫落碎塊消失前的時間 (從脫落時算起 · 0 = 不消失 · 預設 0) · 最大的碎塊保留
+//   wak.setDebrisCollide("id", bit);        脫落碎塊是否碰撞 (預設 1 · 0 = 穿過地面和其他物體落下, 在最大碎塊下方 30 處消失)
+//     · 值 wak.obj.id.pieces 不計已消失的碎塊 · 重新套用材質後兩項設定保持不變
 //   值 wak.getVunerable([x, y, z], "id")    (float · 不是弱點的點為 0)
 //   值 wak.obj.id.pieces    (int · 唯讀 · 裂成的碎片數 — 不是軟體為 0 · 完整為 1)
 //

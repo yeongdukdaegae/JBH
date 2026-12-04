@@ -366,6 +366,8 @@ wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, ""
 wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 格子点の Force の限界 (float)
 wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · ソフトボディが割れた欠片の数 (読み取り専用)
 wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · 物体全体の Force の限界 (小さいと自重で破れる)
+wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · 欠けた破片が消えるまで (0 = 消えない)
+wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · 欠けた破片がぶつかるか (既定 1)
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四辺を固定したゴム膜 (3D · 落ちた球を跳ね返す)
 @stmt	if	snippet		if [$0]{\n    \n}	条件文
 @stmt	else	snippet		else{\n    $0\n}	それ以外の場合

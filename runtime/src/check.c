@@ -333,7 +333,7 @@ static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브�
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
 static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{NULL}};   /* Fluwery (3D 만) */
 static const Spec WAK_FUNCS2[] = {{"poke",3,{S_,M12,F_}},{"setDeformable",2,{S_,B_}},{"addBone",3,{S_,M12,F_}},{"moveBone",3,{S_,I_,M12}},{"clearBones",1,{S_}},{NULL}};   /* 가변체 (리깅) 는 2D · 3D 모두 */
-static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{"setDeformable",2,{S_,B_}},{"addBone",3,{S_,M13,F_}},{"moveBone",3,{S_,I_,M13}},{"clearBones",1,{S_}},{"setSoftBody",2,{S_,B_}},{"setSquashable",2,{S_,B_}},{"setMembrane",5,{M13,M12,S_,F_,C_}},{"setAdvMate",3,{S_,B_,L_}},{"setVunerable",3,{M13,F_,S_}},{"setVulnerable",3,{M13,F_,S_}},{"setSelfResist",2,{S_,F_}},{NULL}};   /* 3단계 (소프트바디 · 고무막) 는 3D 만 */
+static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{"setDeformable",2,{S_,B_}},{"addBone",3,{S_,M13,F_}},{"moveBone",3,{S_,I_,M13}},{"clearBones",1,{S_}},{"setSoftBody",2,{S_,B_}},{"setSquashable",2,{S_,B_}},{"setMembrane",5,{M13,M12,S_,F_,C_}},{"setAdvMate",3,{S_,B_,L_}},{"setVunerable",3,{M13,F_,S_}},{"setVulnerable",3,{M13,F_,S_}},{"setSelfResist",2,{S_,F_}},{"setDebrisLife",2,{S_,F_}},{"setDebrisCollide",2,{S_,B_}},{NULL}};   /* 3단계 (소프트바디 · 고무막) 는 3D 만 */
 static int usesDisp(Module *m) { return mod_uses_lib(m, DIS_ID) || mod_uses_lib(m, OJE_ID); }   /* DisPlayer 또는 obJector (형제) */
 static void needDis(Node *e, const char *what) { if (!usesDisp(M)) E(e, "%s", what); }
 static const Spec *matSpec(Node *c, const Spec *sp) {

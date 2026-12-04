@@ -366,6 +366,8 @@ wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, ""
 wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 격자 점의 Force 한계 (float)
 wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · 말랑한 몸이 갈라진 조각 수 (읽기 전용)
 wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · 물체 전체의 Force 한계 (작으면 제 무게에 찢어짐)
+wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · 떨어져 나간 조각이 사라지기까지 (0 = 그대로)
+wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · 떨어져 나간 조각이 부딪히는지 (기본 1)
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 네 변이 고정된 고무막 (3D · 공이 떨어지면 출렁이며 튕겨 냄)
 @stmt	if	snippet		if [$0]{\n    \n}	조건문
 @stmt	else	snippet		else{\n    $0\n}	그 밖의 경우

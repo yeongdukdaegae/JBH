@@ -61,6 +61,9 @@
 //   wak.setVunerable([x, y, z], Force, "id");   취약점 — 그 격자 점에 붙은 연결부의 Force 한계 (한계가 유독 작은 곳 · 넘으면 거기서 끊어짐 · 0 = 취약점 없음 · 좌표 = 처음 만들 때 맨 왼쪽 아래 점이 [0, 0, 0] · 고무막은 [x, 0, z])
 //   wak.setSelfResist("id", Force);          물체 전체의 Force 한계 (두께 · 질긴 정도 · 0 = 없음) — 너무 작으면 자기 무게 (자기 Force) 를 못 이기고 스스로 찢어짐
 //     · 취약점 · setSelfResist 도 파열이 1 일 때만 · 머티리얼을 다시 입히면 (setObjMaterialAs) 지워지니 입힌 뒤에 부름
+//   wak.setDebrisLife("id", ms);           떨어져 나간 조각이 사라지기까지 시간 (떨어져 나온 때부터 · 0 = 사라지지 않음 · 기본 0) · 가장 큰 조각은 그대로
+//   wak.setDebrisCollide("id", bit);        떨어져 나간 조각이 부딪히는지 (기본 1 · 0 = 바닥 · 다른 몸을 그냥 지나 떨어지다가 큰 조각보다 30 아래에서 사라짐)
+//     · 값 wak.obj.id.pieces 는 사라진 조각을 빼고 셈 · 머티리얼을 다시 입혀도 두 설정은 그대로
 //   값 wak.getVunerable([x, y, z], "id")    (float · 취약점이 아닌 점은 0)
 //   값 wak.obj.id.pieces    (int · 읽기 전용 · 갈라진 조각 수 — 말랑하지 않으면 0 · 하나면 1)
 //

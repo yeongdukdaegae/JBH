@@ -366,6 +366,8 @@ wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, ""
 wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · Force limit of a lattice point (float)
 wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · number of pieces a soft body broke into (read-only)
 wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · Force limit of the whole object (too small = tears under its own weight)
+wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · time until broken-off pieces vanish (0 = never)
+wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · whether broken-off pieces collide (default 1)
 wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · rubber membrane pinned on four edges (3D · bounces dropped balls)
 @stmt	if	snippet		if [$0]{\n    \n}	condition
 @stmt	else	snippet		else{\n    $0\n}	otherwise
