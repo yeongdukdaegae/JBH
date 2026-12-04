@@ -33,6 +33,17 @@
 //     · 分割越大粒子越多越慢 (建議 3 = 64 個 · 4 = 125 個)
 //   wak.setSquashable("id", bit);          1 = 被用力壓出凹坑後保持原樣 (像舊躲避球) · 0 = 會彈回 (預設 0)
 //   值 wak.obj.id.softBody · wak.obj.id.squashable (bit · 可讀寫 — wak.obj.id.squashable = true; 等同 setSquashable · 綁定檔案中寫 wak.obj.squashable)
+//
+// ── 可變體 (綁定骨骼 · 2D · 3D) ──
+//   wak.setDeformable("id", bit);          把穿上軟材質的物件變成可變體 — 碰撞 · 運動仍按剛體 (jook · colliders)，多邊形 (頂點) 跟隨骨架移動
+//     · 骨架 = 自動格子骨架 (材質分割數量的節點) + 用 wak.addBone 加入的骨骼
+//     · 被擊中時擊中處的骨架沿推動方向凹陷，同樣體積被擠向四周 · 外側隆起 (黏土)
+//     · 變形傾向 = 凹多深 · 彈性 1 = 晃動後恢復 · 0 = 保持凹陷 · 變形摩擦 = 低於它的輕觸會恢復
+//     · 不與 setSoftBody 同時使用 (開一個則關另一個) · 0 = 恢復原形
+//   wak.addBone("id", [x, y, z], 半徑);    從中心 (旋轉前) 在該位置放一根骨骼 (每個物件 32 根 · 依序編號 1, 2, …) — 半徑內的頂點跟隨它 (越近越多)
+//   wak.moveBone("id", 編號, [dx, dy, dz]);  把該骨骼從原位置移動這麼多 (單位 · 用彈簧跟隨 · 動畫 · 表情等)
+//   wak.clearBones("id");                  刪除所有加入的骨骼 (格子骨架不變)
+//   值 wak.obj.id.deformable (bit · 讀 · 寫)   · 2D 用 [x, y]
 //   wak.setMembrane([x, y, z], [w, d], "id", 剛度, 顏色);   四邊固定的橡膠膜 (平放 · 中心 [x, y, z] · 大小 w × d · 剛度 0 ~ 1 = 很有彈性 ~ 繃緊)
 //     · 剛體球 · 箱子 · 軟體落上去會陷下再彈回 · 用同一 id 再呼叫則恢復平整 · 用 oje.removeObj 刪除 · 面 id_1 = 上面 · id_2 = 下面
 //   wak.poke("id", [x, y, z], 力);          也可按壓軟體 · 橡膠膜 (橡膠膜在該點周圍向下)

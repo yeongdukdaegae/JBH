@@ -33,6 +33,17 @@
 //     · more divisions = more particles = slower (3 = 64 · 4 = 125 recommended)
 //   wak.setSquashable("id", bit);          1 = a deep dent stays (like an old dodgeball) · 0 = it pops back out (default 0)
 //   values wak.obj.id.softBody · wak.obj.id.squashable (bit · read and write — wak.obj.id.squashable = true; equals setSquashable · in an attached file wak.obj.squashable)
+//
+// ── Deformable bodies (rigging · 2D · 3D) ──
+//   wak.setDeformable("id", bit);          turns an object wearing a soft material into a deformable body — collisions · motion stay those of the rigid body (jook · colliders) while the polygons (vertices) follow a rig
+//     · rig = an automatic lattice skeleton (as many nodes as the material's split) + bones added with wak.addBone
+//     · on a hit the rig dents in the push direction and the same volume is pushed aside and up around it (clay)
+//     · deform tendency = how deep · elasticity 1 = wobbles back · 0 = stays dented · deform friction = weaker touches below it spring back
+//     · not used together with setSoftBody (turning one on turns the other off) · 0 = back to the original shape
+//   wak.addBone("id", [x, y, z], radius);   one bone at that place from the centre (before rotation) (32 per object · numbered 1, 2, … in order) — vertices within the radius follow it (more when closer)
+//   wak.moveBone("id", number, [dx, dy, dz]); moves that bone this far from its original place (units · follows by spring · animation · faces …)
+//   wak.clearBones("id");                  removes all added bones (the lattice stays)
+//   value wak.obj.id.deformable (bit · read · write)   · 2D uses [x, y]
 //   wak.setMembrane([x, y, z], [w, d], "id", stiffness, color);   rubber membrane pinned on all four edges (lying sheet · centre [x, y, z] · size w × d · stiffness 0 ~ 1 = very stretchy ~ taut)
 //     · rigid balls · boxes · soft bodies dropped on it sink in and get bounced back · calling it again with the same id flattens it · remove with oje.removeObj · face id_1 = top · id_2 = bottom
 //   wak.poke("id", [x, y, z], force);       also pokes soft bodies · membranes (a membrane is pushed down around that point)

@@ -357,6 +357,10 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · 按压该点 (柔软对象)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 变成真正的软体 (3D · 碰撞形状也变形) · 0 = 恢复刚体
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · 压出凹坑后保持 (躲避球) · 0 = 弹回
+wakppuBall	setDeformable	func	("id", bit)	setDeformable("$0", true);	wakppuBall · 变成可变体 (骨骼 · 碰撞为刚体 · 凹陷保留) · 0 = 原形
+wakppuBall	addBone	func	("id", [x, y, z], r)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · 加一根骨骼 (半径内顶点跟随)
+wakppuBall	moveBone	func	("id", n, [dx, dy, dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · 移动该骨骼 (弹簧跟随)
+wakppuBall	clearBones	func	("id")	clearBones("$0");	wakppuBall · 删除所有加入的骨骼
 wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 超过张力极限即断开 [极限, 密度, 连接数]
 wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · 弱点: 该点的 Force 极限
 wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 格点的 Force 极限 (float)

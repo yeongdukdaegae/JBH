@@ -818,7 +818,7 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
     int ov = o->hasOv && o->ovA > 0; double oa = ov ? al * o->ovA / 255.0 : 0;
     double sc = TX_d * (ui ? 1 : TX_z);
     if (o->hasGlow && o->glowS > 0) glowDraw(o, px, py, sw, sh, rot, al, sc);
-    if (o->soft && o->soft->dim == 2 && !o->soft->idle && o->kind != OK_TEXT && !(o->hasTex && o->tex.ref && o->tex.ref->tlc)) { softDrawO(o, px, py, sw, sh, rot, al, ov, oa); return; }
+    if (o->soft && o->soft->dim == 2 && (!o->soft->idle || o->soft->shaped) && o->kind != OK_TEXT && !(o->hasTex && o->tex.ref && o->tex.ref->tlc)) { softDrawO(o, px, py, sw, sh, rot, al, ov, oa); return; }
     if (o->kind == OK_TEXT) {
         RC *rc = rcOf(o);
         textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
@@ -1307,7 +1307,7 @@ static void render3dIn(DrawList *dl) {
     for (int i = 0; i < dl->n && nLO < 16; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->lightK > 0 && !o->off) LO[nLO++] = o; }
     for (int i = 0; i < dl->n; i++) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
-        Model3 *md = o->m3->model; M3 *m = o->m3; const Soft *sf = o->soft && o->soft->dim == 3 && !o->soft->idle && o->soft->model == md ? o->soft : NULL;
+        Model3 *md = o->m3->model; M3 *m = o->m3; const Soft *sf = o->soft && o->soft->dim == 3 && (!o->soft->idle || o->soft->shaped) && o->soft->model == md ? o->soft : NULL;
         if (sf) md = softMesh(md, sf);
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z};
         if (!sf && md->np == 1 && md->name && !strcmp(md->name, "sphere") && md->nv > 7 * 13) {   /* 작게 보이는 공은 낮은 해상도 공으로 (LOD) — 작은 공 20개가 매 프레임 삼각형 2만 개였음 */

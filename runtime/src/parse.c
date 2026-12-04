@@ -254,6 +254,7 @@ static Node *primary(void) {
                     if (ax >= 0) { Node *x = N(N_OBJPROP, t->line); x->id = aid; x->prop = ax == 0 ? "angle.X" : ax == 1 ? "angle.Y" : "angle.Z"; x->key = K_ROTX + ax; x->colLib = t->v; return x; }
                 }
                 if (strieq(prop, "squashable") || strieq(prop, "softbody")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = strieq(prop, "squashable") ? "squashable" : "softBody"; x->key = strieq(prop, "squashable") ? K_WSQ : K_WSB; x->colLib = t->v; return x; }   /* wak.obj.id.squashable · softBody (bit · 읽고 쓰기) */
+                if (strieq(prop, "deformable")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = "deformable"; x->key = K_WDF; x->colLib = t->v; return x; }   /* wak.obj.id.deformable (bit · 읽고 쓰기 · 가변체) */
                 if (strieq(prop, "pieces")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = "pieces"; x->key = K_WPC; x->colLib = t->v; return x; }   /* wak.obj.id.pieces (int · 읽기 전용 · 갈라진 조각 수) */
                 if (strieq(prop, "iscollided") || strieq(prop, "collidedobj")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = prop; x->key = strieq(prop, "iscollided") ? K_ISCOL : K_COLID; x->colLib = t->v; return x; }
                 if (strieq(prop, "animeframe")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = prop; x->key = K_ANIFR; x->colLib = t->v; return x; }

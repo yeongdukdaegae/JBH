@@ -357,6 +357,10 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · angular ve
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · press that point (soft object)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · real soft body (3D · the collision shape deforms too) · 0 = rigid again
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · a deep dent stays (dodgeball) · 0 = pops back out
+wakppuBall	setDeformable	func	("id", bit)	setDeformable("$0", true);	wakppuBall · deformable body (rigging · rigid collisions · dents stay) · 0 = original shape
+wakppuBall	addBone	func	("id", [x, y, z], r)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · add a bone (vertices within the radius follow it)
+wakppuBall	moveBone	func	("id", n, [dx, dy, dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · move that bone (follows by spring)
+wakppuBall	clearBones	func	("id")	clearBones("$0");	wakppuBall · remove all added bones
 wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · links break past the tension limit [limit, density, connections]
 wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · weak point: Force limit at that point
 wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · Force limit of a lattice point (float)

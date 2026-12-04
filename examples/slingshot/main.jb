@@ -26,7 +26,7 @@ func targets(bit again){   // 과녁 셋을 처음 자리로 (z = -3 돌 · 0 �
     oje.setCube([3, 0.65, 0], [1.3, 1.3, 1.3], "clay", "#c98a55");
     jook.setBox([3, 0.65, 0], [1.3, 1.3, 1.3], "clay", 0.02, true);
     jook.setObjMaterialAs("clay", "clay");
-    wak.setSoftBody("clay", true);
+    wak.setDeformable("clay", true);   // 가변체 (리깅): 부딪힘은 단단한 상자 그대로 · 격자 뼈대가 눌려 폴리곤이 따라 움푹 (둘레는 밀려 솟음)
     oje.setCube([3, 0.8, 3], [0.25, 1.6, 2.8], "board", "#d9a35b");
     jook.setBox([3, 0.8, 3], [0.25, 1.6, 2.8], "board", 0.2, true);
     jook.setObjMaterialAs("board", "wood");
@@ -54,7 +54,7 @@ func shoot(int n, int ammo, float sx, float sy, float sz, float vx, float vy, fl
         oje.setSphere([sx, sy, sz], [0.5, 0.5, 0.5], id, "#e0a070");
         jook.setBall([sx, sy, sz], 0.25, id, 0.02, true);
         jook.setObjMaterialAs(id, "clay");
-        wak.setSoftBody(id, true);
+        wak.setDeformable(id, true);
         jook.setMass(id, 1);
     }
     jook.setVelocity(id, [vx, vy, vz]);

@@ -7,6 +7,7 @@
 · 강체 점성 (마찰): jook 몸이 말랑한 몸 (점토 등) 안을 지나면 끈적하게 느려짐 (마찰 계수에 비례 · 운동량 보존) · 닿은 동안 미끄러짐 · 구름이 점성으로 줄어듦 · 말랑한 몸 전체 무게로 바닥 마찰 (맞은 점토가 14 → 7 칸만 미끄러짐)
 · 더 부드럽게: 3D 삼각형 정렬을 기수 정렬로 · 작게 보이는 공은 거친 모형 · 말랑한 몸 그리기를 격자 칸 수만큼만 나눔 (새총 예제 삼각형 15.9k → 3.5k · 그리기 7 → 1.5 ms · 브라우저 23 → 45 fps)
 · wakppuBall 고침: 점토가 아직 튀어 오르던 것 — 말랑한 몸끼리 (유리 조각 ↔ 점토) 겹친 깊이가 속도가 되던 것 (점토가 뒤로 날아가고 조각이 바닥을 뚫었음)
+· wakppuBall 가변체 (리깅): wak.setDeformable("id", bit); — 충돌 · 움직임은 단단한 몸 그대로이고 폴리곤이 리그 (자동 격자 뼈대 + wak.addBone("id", [x, y, z], 반지름) 뼈) 를 따라 움직임 · 맞으면 움푹 들어가고 그 부피만큼 둘레가 옆 · 바깥으로 밀려 솟음 · wak.moveBone · wak.clearBones · 값 wak.obj.id.deformable · 2D · 3D · 새총 예제의 점토는 이제 가변체
 · wakppuBall (Use wakppuBall call wak; · DisPlayer · obJector 하위) — 말랑함: 이 라이브러리가 있는 파일에서 setMaterial 이 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] 을 받음 → setObjMaterialAs 로 입히면 오브젝트가 격자 파츠로 나뉘어 부딪힐 때 눌리고 퍼졌다가 출렁이며 돌아옴 (2D colliders · 3D jook · 그리기만 · 충돌 모양은 그대로) · wak.poke("id", [x, y], 힘); 으로 꾹 누름
 · wakppuBall 3단계 (3D) — wak.setSoftBody("id", true); = 말랑한 jook 몸이 진짜 소프트바디가 됨 (입자 + 모양 맞추기 · 충돌 모양도 찌그러짐 · 젤리처럼 튀고 쌓임) · wak.setMembrane([x, y, z], [w, d], "id", 강성, 색); = 네 변이 고정된 고무막 (공을 떨어뜨리면 출렁이며 튕겨 냄) · 예제 examples/rubberDrop (고무막 위에 공 떨구기 · 바닥 6 가지)
 · 소프트바디가 세게 찌그러진 뒤 움푹 들어간 채 남던 것 고침 (이웃 묶음이 원래 방향도 지킴 · 바닥에서 계속 통통 뛰던 것도 감쇠) · wak.setSquashable("id", bit); = 일부러 그대로 남게 (피구공) · 값 wak.obj.id.softBody · wak.obj.id.squashable (읽기 · 쓰기)

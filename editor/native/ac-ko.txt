@@ -357,6 +357,10 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 각속도 
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · 그 자리를 꾹 누름 (말랑한 오브젝트)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 진짜 소프트바디로 (3D · 충돌 모양도 찌그러짐) · 0 = 다시 단단한 몸
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · 세게 눌려 움푹 들어가면 그대로 남음 (피구공) · 0 = 다시 펴짐
+wakppuBall	setDeformable	func	("id", bit)	setDeformable("$0", true);	wakppuBall · 가변체로 (리깅 · 충돌은 단단한 몸 · 눌린 모양이 남음) · 0 = 원래 모양
+wakppuBall	addBone	func	("id", [x, y, z], r)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · 뼈 하나 (반지름 안 꼭짓점이 따라감)
+wakppuBall	moveBone	func	("id", n, [dx, dy, dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · 그 뼈를 옮김 (용수철로 따라감)
+wakppuBall	clearBones	func	("id")	clearBones("$0");	wakppuBall · 넣은 뼈를 모두 지움
 wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 장력 한계를 넘으면 끊어짐 [장력 한계, 촘촘함, 연결부 수]
 wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · 취약점: 그 점의 Force 한계
 wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 격자 점의 Force 한계 (float)

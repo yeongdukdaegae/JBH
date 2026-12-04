@@ -357,6 +357,10 @@ jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · その点を押す (やわらかいオブジェクト)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 本物のソフトボディに (3D · 当たり判定も潰れる) · 0 = 硬い体に戻す
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · へこむとそのまま残る (ドッジボール) · 0 = 元に戻る
+wakppuBall	setDeformable	func	("id", bit)	setDeformable("$0", true);	wakppuBall · 可変体に (リギング · 衝突は剛体 · へこみが残る) · 0 = 元の形
+wakppuBall	addBone	func	("id", [x, y, z], r)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · 骨を一つ (半径内の頂点が従う)
+wakppuBall	moveBone	func	("id", n, [dx, dy, dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · その骨を動かす (ばねで追従)
+wakppuBall	clearBones	func	("id")	clearBones("$0");	wakppuBall · 入れた骨をすべて消す
 wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 張力の限界を超えると切れる [限界, 細かさ, 連結数]
 wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · 弱点: その点の Force の限界
 wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 格子点の Force の限界 (float)
