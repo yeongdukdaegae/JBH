@@ -782,6 +782,7 @@ jobs:
           $wke = cmd /c "dist\bin\jdh.exe check examples\wakppuBall 2>&1"; $wke; if ($LASTEXITCODE) { Write-Host '✖ examples/wakppuBall 검사 실패'; $bad++ }
           $rde = cmd /c "dist\bin\jdh.exe check examples\rubberDrop 2>&1"; $rde; if ($LASTEXITCODE) { Write-Host '✖ examples/rubberDrop 검사 실패'; $bad++ }
           $fle = cmd /c "dist\bin\jdh.exe check examples\fluwery 2>&1"; $fle; if ($LASTEXITCODE) { Write-Host '✖ examples/fluwery 검사 실패'; $bad++ }
+          $sfe = cmd /c "dist\bin\jdh.exe check examples\steamfunk 2>&1"; $sfe; if ($LASTEXITCODE) { Write-Host '✖ examples/steamfunk 검사 실패'; $bad++ }
           $sse = cmd /c "dist\bin\jdh.exe check examples\slingshot 2>&1"; $sse; if ($LASTEXITCODE) { Write-Host '✖ examples/slingshot 검사 실패'; $bad++ }
           # 객체지향 (.jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends · dis.cloneObj) — 웹 시험과 같은 main.jb · 같은 줄
           dist\bin\jdh.exe new project OopGame; if ($LASTEXITCODE) { exit 1 }
@@ -1069,6 +1070,24 @@ jobs:
             probe-exe.png
             layers-exe.png
           if-no-files-found: ignore
+      - name: 예제 EXE 묶음 (examples 의 게임을 jdh build exe 로 · ZIP 하나)
+        shell: pwsh
+        run: |
+          $env:JDH_HOME = ''
+          $games = @('chat-game', 'chip', 'fluwery', 'jook', 'octahedron', 'rubberDrop', 'slingshot', 'steamfunk', 'wakppuBall', 'yunmint')
+          New-Item -ItemType Directory -Force examples-exe > $null; $fail = 0
+          foreach ($g in $games) {
+            New-Item -ItemType Directory -Force "examples-exe\$g" > $null
+            dist\bin\jdh.exe build exe "examples\$g" -o "examples-exe\$g\$g.exe"
+            if ($LASTEXITCODE -or -not (Test-Path "examples-exe\$g\$g.exe")) { Write-Host "✖ 예제 EXE 를 만들지 못했습니다: $g"; $fail++ }
+          }
+          Get-ChildItem examples-exe -Recurse -File | ForEach-Object { '{0,10:N0}  {1}' -f $_.Length, $_.FullName.Substring($PWD.Path.Length + 1) }
+          if ($fail) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JDH-examples-exe
+          path: examples-exe
+          if-no-files-found: error
       - name: 업데이트 파일 만들기 (설치된 파일 목록 · 변경 목록 · 묶음) · 업데이트 시험
         shell: pwsh
         env:
