@@ -1753,26 +1753,38 @@ static void softAttach(Obj *o, const PhysMat *t) {
 }
 /* 블렌딩: 칸 안 자리 t (0 ~ 1) 를 날카롭게 — 1 = 그대로 (부드럽게 섞음) · 0 = 계단 (가장 가까운 마디) */
 static double softSharp(double t, double b) { if (b >= 1) return t; double w = b < 1e-3 ? 1e-3 : b, r = (t - 0.5) / w + 0.5; return r < 0 ? 0 : r > 1 ? 1 : r; }
-void soft_at(const Soft *s, const double *q, double *d) {
-    int i[3] = {0, 0, 0}; double t[3] = {0, 0, 0};
-    d[0] = d[1] = d[2] = 0;
+/* 칸 찾기: 모서리 (2^dim 개) 의 마디 번호와 무게를 한 번에 — 축마다 곱하던 softN 을 모서리마다 다시 하지 않음 */
+static inline int softCell(const Soft *s, const double *q, int *idx, double *w) {
+    int base = 0, mul = 1, st[3] = {0, 0, 0}; double t[3] = {0, 0, 0};
     for (int a = 0; a < s->dim; a++) {
         int n = s->na[a]; double g = q[a] * n; if (!(g > 0)) g = 0; if (g > n) g = n;
-        int k = (int)floor(g); if (k >= n) k = n - 1; i[a] = k; t[a] = softSharp(g - k, s->blend);
+        int k = (int)floor(g); if (k >= n) k = n - 1; t[a] = softSharp(g - k, s->blend);
+        base += k * mul; st[a] = mul; mul *= softN(s, a);
     }
-    int corners = s->dim == 3 ? 8 : 4, want = -1; double ws = 0;
+    if (s->dim == 3) {
+        double x0 = 1 - t[0], x1 = t[0], y0 = 1 - t[1], y1 = t[1], z0 = 1 - t[2], z1 = t[2];
+        w[0] = x0 * y0 * z0; w[1] = x1 * y0 * z0; w[2] = x0 * y1 * z0; w[3] = x1 * y1 * z0;
+        w[4] = x0 * y0 * z1; w[5] = x1 * y0 * z1; w[6] = x0 * y1 * z1; w[7] = x1 * y1 * z1;
+        for (int c = 0; c < 8; c++) idx[c] = base + (c & 1 ? st[0] : 0) + (c & 2 ? st[1] : 0) + (c & 4 ? st[2] : 0);
+        return 8;
+    }
+    double x0 = 1 - t[0], x1 = t[0], y0 = 1 - t[1], y1 = t[1];
+    w[0] = x0 * y0; w[1] = x1 * y0; w[2] = x0 * y1; w[3] = x1 * y1;
+    for (int c = 0; c < 4; c++) idx[c] = base + (c & 1 ? st[0] : 0) + (c & 2 ? st[1] : 0);
+    return 4;
+}
+static void softAtC(const Soft *s, const double *q, int want, double *d, const int *idx, const double *wc, int corners);
+void soft_at(const Soft *s, const double *q, double *d) {
+    int idx[8]; double wc[8]; int corners = softCell(s, q, idx, wc);
+    d[0] = d[1] = d[2] = 0;
     if (s->comp) {   /* 갈라졌으면 가장 가까운 마디의 조각에 속한 모서리만 섞음 (다른 조각으로 늘어나지 않게) */
-        double bw = -1;
-        for (int c = 0; c < corners; c++) { double w = 1; int idx = 0, mul = 1; for (int a = 0; a < s->dim; a++) { int b = (c >> a) & 1; w *= b ? t[a] : 1 - t[a]; idx += (i[a] + b) * mul; mul *= softN(s, a); } if (w > bw) { bw = w; want = s->comp[idx]; } }
-        soft_at_c(s, q, want, d); return;
+        double bw = -1; int want = -1;
+        for (int c = 0; c < corners; c++) if (wc[c] > bw) { bw = wc[c]; want = s->comp[idx[c]]; }
+        softAtC(s, q, want, d, idx, wc, corners); return;
     }
-    for (int c = 0; c < corners; c++) {
-        double w = 1; int idx = 0, mul = 1;
-        for (int a = 0; a < s->dim; a++) { int b = (c >> a) & 1; w *= b ? t[a] : 1 - t[a]; idx += (i[a] + b) * mul; mul *= softN(s, a); }
-        if (w == 0 || (want >= 0 && s->comp[idx] != want)) continue;
-        ws += w; for (int a = 0; a < s->dim; a++) d[a] += w * s->u[idx * 3 + a];
-    }
-    if (want >= 0 && ws > 1e-12) for (int a = 0; a < s->dim; a++) d[a] /= ws;
+    const float *u = s->u;
+    for (int c = 0; c < corners; c++) { double w = wc[c]; if (w == 0) continue; const float *v = &u[idx[c] * 3]; d[0] += w * v[0]; d[1] += w * v[1]; d[2] += w * v[2]; }
+    if (s->dim < 3) d[2] = 0;
     if (s->nb) {   /* 사용자 뼈: 반지름 안의 꼭짓점이 뼈를 따라감 (가중치 (1 − 거리²)² · 겹치면 나눔) */
         double bw = 0, bd[3] = {0, 0, 0};
         for (int b = 0; b < s->nb; b++) {
@@ -1782,20 +1794,12 @@ void soft_at(const Soft *s, const double *q, double *d) {
         if (bw > 1) bw = 1 / bw; else bw = 1; for (int a = 0; a < s->dim; a++) d[a] += bd[a] * bw;
     }
 }
-void soft_at_c(const Soft *s, const double *q, int want, double *d) {
-    int i[3] = {0, 0, 0}; double t[3] = {0, 0, 0}, ws = 0;
-    d[0] = d[1] = d[2] = 0;
-    for (int a = 0; a < s->dim; a++) {
-        int n = s->na[a]; double g = q[a] * n; if (!(g > 0)) g = 0; if (g > n) g = n;
-        int k = (int)floor(g); if (k >= n) k = n - 1; i[a] = k; t[a] = softSharp(g - k, s->blend);
-    }
-    int corners = s->dim == 3 ? 8 : 4;
+static void softAtC(const Soft *s, const double *q, int want, double *d, const int *idx, const double *wc, int corners) {
+    double ws = 0; d[0] = d[1] = d[2] = 0;
     for (int c = 0; c < corners; c++) {
-        double w = 1; int idx = 0, mul = 1;
-        for (int a = 0; a < s->dim; a++) { int b = (c >> a) & 1; w *= b ? t[a] : 1 - t[a]; idx += (i[a] + b) * mul; mul *= softN(s, a); }
-        if (s->comp && s->comp[idx] != want) continue;
-        if (w < 1e-9) w = 1e-9;   /* 칸 끝 (t = 0 · 1) 에서도 그 조각 마디가 있으면 씀 */
-        ws += w; for (int a = 0; a < s->dim; a++) d[a] += w * s->u[idx * 3 + a];
+        if (s->comp && s->comp[idx[c]] != want) continue;
+        double w = wc[c]; if (w < 1e-9) w = 1e-9;   /* 칸 끝 (t = 0 · 1) 에서도 그 조각 마디가 있으면 씀 */
+        ws += w; for (int a = 0; a < s->dim; a++) d[a] += w * s->u[idx[c] * 3 + a];
     }
     if (ws > 1e-12) { for (int a = 0; a < s->dim; a++) d[a] /= ws; return; }
     if (!s->comp) return;
@@ -1806,6 +1810,10 @@ void soft_at_c(const Soft *s, const double *q, int want, double *d) {
         if (dd < best) { best = dd; bi = k; }
     }
     if (bi >= 0) for (int a = 0; a < s->dim; a++) d[a] = s->u[bi * 3 + a];
+}
+void soft_at_c(const Soft *s, const double *q, int want, double *d) {
+    int idx[8]; double wc[8]; int corners = softCell(s, q, idx, wc);
+    softAtC(s, q, want, d, idx, wc, corners);
 }
 int soft_comp(const Soft *s, const double *q) {   /* 그 자리에서 가장 가까운 마디의 조각 */
     if (!s->comp) return 0; int idx = 0, mul = 1;

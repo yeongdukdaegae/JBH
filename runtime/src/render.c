@@ -994,9 +994,11 @@ struct Obj *rd_pick3d(double ux, double uy, struct Obj **model) {   /* 화면 �
 static Tri3 *T3B; static int nT3B, capT3B;
 static Tri3 *triPush(void) { if (nT3B == capT3B) { capT3B = capT3B ? capT3B * 2 : 1024; T3B = jb_realloc(T3B, sizeof(Tri3) * capT3B); } T3B[nT3B].seq = nT3B; return &T3B[nT3B++]; }
 static __attribute__((unused)) int triCmp(const void *a, const void *b) { const Tri3 *A = a, *B = b; if (A->lay != B->lay) return A->lay - B->lay; float x = A->depth, y = B->depth; if (x != y) return x < y ? 1 : -1; return A->seq - B->seq; }
+static int *T3O;   /* 정렬한 차례 (triSort) — 88 바이트 구조체를 두 번 옮기지 않고 번호만 */
 static void triSort(void) {
-    static unsigned long long *K, *K2; static int *I, *I2, *P, capK; static Tri3 *T2; static int capT2;
-    int n = nT3B; if (n < 2) return;
+    static unsigned long long *K, *K2; static int *I, *I2, *P, capK;
+    int n = nT3B; if (n > capK) { capK = n + 1024; K = jb_realloc(K, 8 * capK); K2 = jb_realloc(K2, 8 * capK); I = jb_realloc(I, sizeof(int) * capK); I2 = jb_realloc(I2, sizeof(int) * capK); P = jb_realloc(P, sizeof(int) * capK); }
+    T3O = I; if (n < 2) { if (n == 1) I[0] = 0; return; }
     if (n > capK) { capK = n + 1024; K = jb_realloc(K, 8 * capK); K2 = jb_realloc(K2, 8 * capK); I = jb_realloc(I, sizeof(int) * capK); I2 = jb_realloc(I2, sizeof(int) * capK); P = jb_realloc(P, sizeof(int) * capK); }
     for (int i = 0; i < n; i++) {   /* 키 = 층 (위 32 비트) · 깊이를 거꾸로 (아래 32 비트) — 같으면 기수 정렬이 안정적이라 넣은 차례 그대로 */
         unsigned u; float f = T3B[i].depth; memcpy(&u, &f, 4); u = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
@@ -1011,9 +1013,7 @@ static void triSort(void) {
         for (int i = 0; i < n; i++) { int d = cnt[K[i] >> sh & 255]++; K2[d] = K[i]; I2[d] = I[i]; }
         unsigned long long *tk = K; K = K2; K2 = tk; int *ti = I; I = I2; I2 = ti;
     }
-    if (n > capT2) { capT2 = n + 1024; T2 = jb_realloc(T2, sizeof(Tri3) * capT2); }
-    for (int i = 0; i < n; i++) T2[i] = T3B[I[i]];
-    memcpy(T3B, T2, sizeof(Tri3) * n); (void)P;
+    T3O = I; (void)P;
 }
 static float T3_YMAX; static int T3_GROUND;   /* 지금 넣는 삼각형의 ymax · 바닥이면 -1 이 아닌 바닥 번호 */
 static double C3R[3], C3U[3], C3F[3], C3E[3], C3f, C3W, C3H;
@@ -1075,7 +1075,13 @@ static void triSub(const CV *A, const CV *B, const CV *C, SDL_Color col, SDL_Tex
     else if (m == nbc) { CV M = cvLerp(B, C, 0.5); triSub(A, B, &M, col, t, uvm, depth + 1); triSub(A, &M, C, col, t, uvm, depth + 1); }
     else { CV M = cvLerp(C, A, 0.5); triSub(A, B, &M, col, t, uvm, depth + 1); triSub(&M, B, C, col, t, uvm, depth + 1); }
 }
+static inline int cvInside(const CV *p, double hw, double hh) {   /* 가까운 면 · 시야 네 면 안쪽 (자를 것 없음) */
+    double z = p->c[2], x = p->c[0] * C3f, y = p->c[1] * C3f;
+    return z >= NEAR3 && x + z * hw >= 0 && -x + z * hw >= 0 && y + z * hh >= 0 && -y + z * hh >= 0;
+}
 static void triEmit(CV a, CV b, CV c, SDL_Color col, SDL_Texture *t, const double *uvm) {
+    { double hw = C3W / 2 * 1.02, hh = C3H / 2 * 1.02;   /* 대부분의 삼각형은 통째로 안쪽 — 자르기 (복사 · 다섯 번 돌기) 없이 바로 */
+      if (cvInside(&a, hw, hh) && cvInside(&b, hw, hh) && cvInside(&c, hw, hh)) { triSub(&a, &b, &c, col, t, uvm, 0); return; } }
     CV in[3] = {a, b, c}, out[4]; int n = 0;
     for (int i = 0; i < 3; i++) {
         const CV *p = &in[i], *q = &in[(i + 1) % 3]; int pi = p->c[2] >= NEAR3, qi = q->c[2] >= NEAR3;
@@ -1331,8 +1337,10 @@ static void render3dIn(DrawList *dl) {
             }
         }
         double rx = m->rot[0] * D2R, ry = m->rot[1] * D2R, rz = m->rot[2] * D2R, cx = cos(rx), sx_ = sin(rx), cy = cos(ry), sy_ = sin(ry), cz = cos(rz), sz_ = sin(rz);
-        double (*W0)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1)), (*Cm0)[3] = jb_alloc(sizeof(double) * 3 * (md->nv ? md->nv : 1)), (*W)[3] = W0, (*Cm)[3] = Cm0;
-        int *VC = sf && sf->comp ? jb_alloc(sizeof(int) * (md->nv ? md->nv : 1)) : NULL;   /* 갈라진 소프트바디: 꼭짓점마다 조각 → 두 조각에 걸친 삼각형은 그 가운데의 조각으로 꼭짓점을 다시 셈 (금이 생기지 않게) */
+        static double (*WB)[3], (*CB)[3]; static int *VCB, capWB;   /* 모델마다 malloc 하지 않고 다시 씀 */
+        if (md->nv > capWB) { capWB = md->nv + 256; WB = jb_realloc(WB, sizeof(double) * 3 * capWB); CB = jb_realloc(CB, sizeof(double) * 3 * capWB); VCB = jb_realloc(VCB, sizeof(int) * capWB); }
+        double (*W0)[3] = WB, (*Cm0)[3] = CB, (*W)[3] = W0, (*Cm)[3] = Cm0;
+        int *VC = sf && sf->comp ? VCB : NULL;   /* 갈라진 소프트바디: 꼭짓점마다 조각 → 두 조각에 걸친 삼각형은 그 가운데의 조각으로 꼭짓점을 다시 셈 (금이 생기지 않게) */
         XF3 xf = {{s[0], s[1], s[2]}, {P_[0], P_[1], P_[2]}, cos(m->rot[0] * D2R), sin(m->rot[0] * D2R), cos(m->rot[1] * D2R), sin(m->rot[1] * D2R), cos(m->rot[2] * D2R), sin(m->rot[2] * D2R)};
         double Wx[3][3], Cx[3][3];
         for (int k = 0; k < md->nv; k++) {   /* 크기 → Z → X → Y 로 돌림 → 위치 */
@@ -1381,9 +1389,10 @@ static void render3dIn(DrawList *dl) {
                 }
                 if (mirror) { int q = ib; ib = ic; ic = q; }
                 double e1[3] = {W[ib][0] - W[ia][0], W[ib][1] - W[ia][1], W[ib][2] - W[ia][2]}, e2[3] = {W[ic][0] - W[ia][0], W[ic][1] - W[ia][1], W[ic][2] - W[ia][2]}, nn[3];
-                cross3(e1, e2, nn); norm3(nn);
+                cross3(e1, e2, nn);
                 double toE[3] = {C3E[0] - W[ia][0], C3E[1] - W[ia][1], C3E[2] - W[ia][2]};
-                if (dot3(nn, toE) <= 0) continue;   /* 뒷면 */
+                if (dot3(nn, toE) <= 0) continue;   /* 뒷면 (정규화 전에 — 방향만 봄) */
+                norm3(nn);
                 if (OJE_EXR > 0 && triDist2(C3E, W[ia], W[ib], W[ic]) > 4 * OJE_EXR * OJE_EXR) continue;   /* 흐림 거리 2배 밖 = 안 보임 */
                 if (OJE_RMODE) {   /* range: 눈에서 거리 안의 폴리곤만 · watchable: 화면 (시야) 안에 걸친 폴리곤만 (+ 거리) */
                     if (OJE_RDIST > 0 && triDist2(C3E, W[ia], W[ib], W[ic]) > OJE_RDIST * OJE_RDIST) continue;
@@ -1425,7 +1434,6 @@ static void render3dIn(DrawList *dl) {
             }
         }
         if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
-        free(W0); free(Cm0); free(VC);
     }
     if (!nT3B) return;
     if (nG3) {   /* 층: 바닥 높이를 낮은 것부터 h1 < h2 … — 바닥 k 는 2k + 1 · 그 밖의 삼각형은 2 × (꼭대기가 위에 있는 바닥 수) — 같은 층 안에서만 먼 것부터 */
@@ -1450,8 +1458,8 @@ static void render3dIn(DrawList *dl) {
     static SDL_Vertex *VB; static int *IB; static int capVB;
     if (capVB < nT3B * 3) { capVB = nT3B * 3 + 256; VB = jb_realloc(VB, sizeof(SDL_Vertex) * capVB); IB = jb_realloc(IB, sizeof(int) * capVB); for (int i = 0; i < capVB; i++) IB[i] = i; }
     for (int i = 0; i < nT3B; ) {   /* 같은 텍스쳐가 이어지는 동안 한 번에 */
-        SDL_Texture *t = T3B[i].t; int j = i, n = 0;
-        while (j < nT3B && T3B[j].t == t) { memcpy(&VB[n], T3B[j].v, sizeof(SDL_Vertex) * 3); n += 3; j++; }
+        SDL_Texture *t = T3B[T3O[i]].t; int j = i, n = 0;
+        while (j < nT3B && T3B[T3O[j]].t == t) { memcpy(&VB[n], T3B[T3O[j]].v, sizeof(SDL_Vertex) * 3); n += 3; j++; }
         if (t) { SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); }   /* 3D 면 텍스쳐 = imgTexUp (키운 그림 + 선형) */
         SDL_RenderGeometry(ren, t, VB, n, IB, n);
         i = j;
