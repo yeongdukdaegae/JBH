@@ -63,6 +63,7 @@ jawbreaker	print	builtin	(值)	print($0);	jawbreaker · 输出到调试日志
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · 等待 ms 毫秒
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · 结束所有正在进行的任务
 jawbreaker	terminateThis	builtin	()	terminateThis();$0	jawbreaker · 只结束这个 run{ }
+jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · 立即清理内存 (释放缓存)
 jawbreaker	sendto	builtin	(string 路径)	sendto("$0");	jawbreaker · 转到该 .jb 文件 — 当前 run 结束 (不再返回)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 跳出最内层 loop (在 loop 外则跳出 if)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 回到最内层 loop 的开头 (条件检查)

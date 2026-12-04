@@ -13,9 +13,10 @@ func string ammoName(int a){
     if [a == 2]{ return("유리구슬"); }
     return("점토구슬");
 }
-func block(string id, float x, float y, float z, float w, float h, float d, string color){   // 움직이지 않는 상자 (보이는 모델 + jook 몸)
+func block(string id, float x, float y, float z, float w, float h, float d, string color){   // 바닥에 고정된 상자 (보이는 모델 + jook 몸)
     oje.setCube([x, y, z], [w, h, d], id, color);
     jook.setBox([x, y, z], [w, h, d], id, 0.1, false);
+    jook.setAnchor(id, true);   // 바닥에 고정 (판자가 기대도 밀리지 않음)
 }
 func targets(bit again){   // 과녁 셋을 처음 자리로 (z = -3 돌 · 0 점토 · 3 나무 판자 · again = 옛 것을 지우고)
     if [again]{ oje.removeObj("stone"); oje.removeObj("clay"); oje.removeObj("board"); }

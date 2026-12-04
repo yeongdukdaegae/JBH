@@ -1428,6 +1428,7 @@ int jaw_call(Node *c, Env *env) {
         free(raw); free(path); return S_OK;
     }
     if (!strcmp(n, "terminate")) { fflush(stdout); au_stop_all(); _exit(0); }
+    if (!strcmp(n, "collectGarbage")) { RT_GC_REQ = 1; return S_OK; }   /* 다음 그리기 직전에 정리 (그리는 스레드에서 · 텍스쳐는 그 스레드만 지울 수 있음) */
     if (!strcmp(n, "terminateThis")) return S_DEAD;   /* 이 run{ } 하나만 끝 (0.9.3b · 함수 안이면 C.sig 로 run 까지 올라감 · 다른 run · 화면은 계속) */
     if (!strcmp(n, "sendto")) { C.send = c->taskPath; return S_SEND; }
     if (!strcmp(n, "goTo")) { C.gotoLine = i32(evn(c->args.v[0], env)); C.gotoFile = c->file; C.gotoAt = c->line; return S_GOTO; }
@@ -1512,7 +1513,7 @@ void jb_run(void) {
         if (now >= nextFrame) {
             double p0 = fst ? perf_now() : 0;
             ext_frame_all(now);
-            gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) */
+            if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) · jaw.collectGarbage 면 캐시까지 */
             if (rd_is_open()) rd_paint();
             nextFrame += 1000.0 / 60; if (nextFrame < now) nextFrame = now + 1000.0 / 60;
             double p1 = fst ? perf_now() : 0;
@@ -1569,7 +1570,7 @@ __attribute__((export_name("jbw_step"))) int jbw_step(void) {
     rt_tick_signal();
     if (now >= STEP_NEXT) {
         ext_frame_all(now);
-        gfx_reap();
+        if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();
         if (rd_is_open()) { rd_paint(); rd_present(); }
         STEP_NEXT += 1000.0 / 60; if (STEP_NEXT < now) STEP_NEXT = now + 1000.0 / 60;
         rt_frame_signal();

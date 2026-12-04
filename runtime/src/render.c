@@ -1,3 +1,6 @@
+#if defined(__linux__) || defined(_WIN32)
+#include <malloc.h>
+#endif
 /* 화면 (SDL2) — 편집기 disUI 의 paint · textImg · texDraw · glowO 와 같은 모양으로 그림 · 입력 (키 · 마우스 · 터치)
  *   좌표: 화면 가운데 (0, 0) · 위쪽 + · 1 단위 = 화면의 논리 픽셀 (dis.setResol(n) 이면 짧은 쪽이 n 단위)
  */
@@ -1159,6 +1162,19 @@ static Model3 *softMesh(Model3 *md, const Soft *sf) {
     }
     SMC = jb_realloc(SMC, sizeof(SoftMC) * (nSMC + 1)); SMC[nSMC].src = md; SMC[nSMC].n = sf->n; SMC[nSMC].m = m; nSMC++;
     return m;
+}
+void rd_gc_caches(void) {   /* jaw.collectGarbage — 말랑한 몸 그리기 사본 (필요하면 다음 그림에서 다시 만듦) · 남는 힙을 OS 에 */
+    for (int i = 0; i < nSMC; i++) {
+        Model3 *m = SMC[i].m; if (m == SMC[i].src) continue;
+        for (int p = 0; p < m->np; p++) { free(m->p[p].t); free(m->p[p].uv); }
+        free(m->p); free(m->v); free(m);
+    }
+    free(SMC); SMC = NULL; nSMC = 0;
+#if defined(__GLIBC__)
+    malloc_trim(0);
+#elif defined(_WIN32)
+    _heapmin();
+#endif
 }
 /* 모델 자리 (x, y, z) → 크기 → Z → X → Y 돌림 → 위치 (W) · 카메라 공간 (Cm) */
 typedef struct { double s[3], P[3], cx, sx, cy, sy, cz, sz; } XF3;

@@ -141,7 +141,10 @@ int gfx_seq_gate(Env *env);               /* 귀속 오브젝트가 꺼져 있�
 int key_on(const char *n);
 void gfx_init(void);
 void gfx_tick_loop(double dt);            /* 메인 스레드: 밀린 시간만큼 내부 틱 */
-void gfx_reap(void);                     /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) */
+void gfx_reap(void);
+extern volatile int RT_GC_REQ;              /* jaw.collectGarbage(); — 다음 그리기 직전 (그리는 스레드 · GIL 안) 에 gfx_gc */
+void gfx_gc(void);                       /* 죽은 오브젝트 · 화면 밖 오브젝트의 그리기 캐시 · 말랑한 몸 그리기 사본을 놓고 남는 힙을 OS 에 돌려줌 */
+void rd_gc_caches(void);                     /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) */
 int gfx_alive_ticker(void);
 void gfx_end(void);
 

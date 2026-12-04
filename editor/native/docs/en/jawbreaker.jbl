@@ -43,6 +43,7 @@
 //   keyRlse("key")        release a key pressed with keyPush · keyClick (a real key is 0 once you let go)
 //   terminate()           end everything that is running (every run block too)
 //   terminateThis()       end only this run{ } block (also from inside a function · other runs · the screen keep going)
+//   collectGarbage()      clean up now: frees removed objects · drawing caches of off-screen objects · soft-body drawing copies and returns spare memory to the OS (right before the next frame · rebuilt when needed again)
 //   sendto("path")        move on to a .jb file in the project — this run ends here (it doesn't come back)
 //                         · the next line doesn't run · other run{ } blocks of the same file go on · the display · objects · sound stay
 //                         · files may keep sending to each other (menu → game → menu …, no limit)

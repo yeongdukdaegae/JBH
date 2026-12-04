@@ -63,6 +63,7 @@ jawbreaker	print	builtin	(value)	print($0);	jawbreaker · print to the debug log
 jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · wait ms milliseconds
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · end everything that is running
 jawbreaker	terminateThis	builtin	()	terminateThis();$0	jawbreaker · end only this run{ } block
+jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · free memory now (drops caches)
 jawbreaker	sendto	builtin	(string path)	sendto("$0");	jawbreaker · move on to that .jb file — this run ends (no coming back)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · leave the innermost loop (or the if, outside loops)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · back to the innermost loop's condition check
