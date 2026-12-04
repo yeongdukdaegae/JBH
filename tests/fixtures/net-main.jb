@@ -21,11 +21,13 @@ run{
     jaw.wait(200);
     print("badurl started=%net.started% status=%net.status%");
     net.wsopen("ws://127.0.0.1:8771/");
-    jaw.wait(700);
+    var int call wt = 0;
+    loop [wt < 40 && (net.ws != 1 || net.nmsg < 1)]{ jaw.wait(100); wt = wt + 1; }   // 연결 + welcome 까지 (최대 4초 · 고정 대기는 느린 러너에서 흔들림)
     print("ws state=%net.ws% msgs=%net.msgs%");
     net.wssend("one");
     net.wssend("둘");
-    jaw.wait(700);
+    wt = 0;
+    loop [wt < 40 && net.nmsg < 3]{ jaw.wait(100); wt = wt + 1; }
     print("ws n=%net.nmsg% msgs=%net.msgs%");
     net.wssend("bye");
     jaw.wait(700);
