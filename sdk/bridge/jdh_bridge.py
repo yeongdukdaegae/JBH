@@ -16,6 +16,10 @@
 #     그 밖의 줄 = b.console(lambda line: …) · 코드에서 b.set_id(peer, 'id') · b.kick(peer|번호|id) · b.ban_ip(…) · b.ban_id(…) · b.unban(…) · b.bans()
 #     밴 목록 = data/bans.json ({"ip": [...], "id": [...]} · 다시 켜도 그대로) · peer.num = 연결번호 · peer.ip · peer.id
 import base64, hashlib, json, os, socket, struct, sys, threading, time
+for _st in (sys.stdout, sys.stderr, sys.stdin):   # Windows 에서 파이프 · 리디렉트면 cp1252 라 한글을 찍거나 읽다가 멈춤 → UTF-8
+    try:
+        if _st and (_st.encoding or '').lower().replace('-', '') != 'utf8': _st.reconfigure(encoding='utf-8', errors='replace')
+    except Exception: pass
 
 
 class Bridge:
