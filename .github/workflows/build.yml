@@ -333,6 +333,14 @@ jobs:
           if (-not ($py | Where-Object { "$_" -eq 'py wss=HTTP/1.1 101 Switching Protocols first=welcome echo=132' })) { Write-Host '✖ Python wss'; $bad++ }
           if ($cu -ne 'hi GET') { Write-Host '✖ curl https'; $bad++ }
           if ($bad) { exit 1 }
+      - name: PHP (백엔드 · 서버 틀 시험용 — 러너에 없으면 설치)
+        shell: pwsh
+        run: |
+          if (Get-Command php -ErrorAction SilentlyContinue) { php -v | Select-Object -First 1; exit 0 }
+          choco install php -y --no-progress | Out-Null
+          $d = Get-ChildItem C:\tools -Directory -Filter 'php*' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $d) { Write-Error 'PHP 를 설치하지 못했습니다'; exit 1 }
+          Add-Content $env:GITHUB_PATH $d.FullName; & "$($d.FullName)\php.exe" -v | Select-Object -First 1
       - name: 엔진 1.8 — 값을 돌려주는 명령어 (Ret) · C · C++ 하위 언어 (Use c · Use cpp) · 백엔드 (connect · spawn) — 웹 시험과 같은 main.jb · 같은 줄
         shell: pwsh
         run: |
@@ -400,6 +408,24 @@ jobs:
           if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ zer.spawn (EXE)'; $bad++ }
           if ($out -notcontains 'ping ok=1') { Write-Host '✖ 클라이언트 zer.ping (EXE · 표준 입출력)'; $bad++ }
           if (-not ($out | Where-Object { "$_".Contains("백엔드 'p': 일부러 실패") })) { Write-Host '✖ 백엔드 오류'; $bad++ }
+          # PHP 백엔드 (sdk/bridge/jdh_bridge.php) — node 와 같은 main.jb · 같은 줄 (WebSocket · HTTP · 표준 입출력)
+          $srv = Start-Process php -ArgumentList 'tests\peer_back.php', '7010' -PassThru -WindowStyle Hidden
+          for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7010); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }
+          Copy-Item tests\fixtures\peer-main.jb PeerGame\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
+          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ PHP 백엔드 zer.connect'; $bad++ }
+          if ($out -notcontains 'ping ok=1') { Write-Host '✖ PHP 백엔드 zer.ping'; $bad++ }
+          Copy-Item tests\fixtures\webapi-main.jb PeerGame\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
+          if (-not ($out | Where-Object { "$_" -eq 'get=hello lee st=200 a=1 h=yes m=POST none=404' })) { Write-Host '✖ PHP 백엔드 HTTP'; $bad++ }
+          Copy-Item tests\fixtures\peer2-main.jb PeerGame\main.jb -Force
+          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
+          foreach ($e in @('me=[["name", "lee"], ["lv", 4], ["bag", [["gold", 10]]], ["hp", 30]] name=lee gold=10', 'pong=["pong", 5] left=1', 'again=3 on=1')) { if ($out -notcontains $e) { Write-Host "✖ PHP 백엔드 (이름 짝 · receiveFor · reconnect): $e"; $bad++ } }
+          Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue
+          (Get-Content tests\fixtures\peer-spawn-main.jb -Raw -Encoding utf8).Replace('zer.spawn("p", "node", ["tests/peer_back.js", "--stdio"]);', 'zer.spawn("p", "php", ["tests/peer_back.php", "--stdio"]);') | Set-Content PeerGame\main.jb -Encoding utf8 -NoNewline
+          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
+          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ PHP 백엔드 zer.spawn'; $bad++ }
+          if (-not ($out | Where-Object { "$_".Contains("백엔드 'p': 일부러 실패") })) { Write-Host '✖ PHP 백엔드 오류'; $bad++ }
           # C# 하위 언어 (Use cs · EXE 만 · .NET NativeAOT DLL — 러너의 .NET SDK · VS C++ 도구)
           dotnet --version
           dist\bin\jdh.exe new project CsGame; if ($LASTEXITCODE) { exit 1 }
@@ -763,7 +789,7 @@ jobs:
           if (-not ($to | Where-Object { "$_" -match '^ticks=[23] saves=1 after-stop=0$' })) { Write-Host '✖ 타이머 줄이 다릅니다 (tick 2~3번 · save 1번 · 멈춘 뒤 0)'; $bad++ }
           if ($to -notcontains 'stats port=7091 clients=0 ping=-1') { Write-Host '✖ 서버 데이터 값 줄이 다릅니다'; $bad++ }
           if ($bad) { exit 1 }
-      - name: 서버 시험 (jdh new server jb · node · python → 서버 프로젝트의 server.bat 으로 띄움 → EXE 게임이 zer.connect · ask · emit · receive · replyErr)
+      - name: 서버 시험 (jdh new server jb · node · python · php → 서버 프로젝트의 server.bat 으로 띄움 → EXE 게임이 zer.connect · ask · emit · receive · replyErr)
         shell: pwsh
         run: |
           $env:JDH_HOME = ''; $env:PATH = "$PWD\dist\bin;$env:PATH"; $env:JDH_NOPAUSE = '1'
@@ -807,7 +833,7 @@ jobs:
           dist\bin\jdh.exe new project TplCli
           Set-Content TplCli\main.jb "Use jawbreaker call jaw;`r`nUse Zerver call zer;`r`nrun{`r`n    zer.connect(`"srv`", `"ws://127.0.0.1:7000`");`r`n    var int call n = 0;`r`n    zer.ask(`"srv`", `"add`", [3, 4]) as (`"n`");`r`n    zer.emit(`"srv`", `"chat`", `"hi`");`r`n    var compound call e = [];`r`n    zer.receive(`"srv`") as (`"e`");`r`n    print(`"add=`" + n + `" e=`" + e);`r`n}`r`n" -Encoding utf8
           cmd /c "dist\bin\jdh.exe run TplCli < NUL > NUL 2>&1"
-          foreach ($k in @('jb', 'node', 'python')) {
+          foreach ($k in @('jb', 'node', 'python', 'php')) {
             dist\bin\jdh.exe new server "Tpl_$k" $k; if ($LASTEXITCODE) { $bad++; continue }
             $sp = Start-Process cmd -ArgumentList '/c', 'server.bat' -WorkingDirectory "Tpl_$k" -RedirectStandardOutput "tpl-$k.txt" -RedirectStandardError "tpl-$k-err.txt" -PassThru -WindowStyle Hidden
             for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7000); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
@@ -823,14 +849,14 @@ jobs:
           }
           if ($bad) { exit 1 }
           exit 0
-      - name: 서버 콘솔 시험 (표준 입력의 /kick · /banip · /banid · /unban · 그 밖의 줄 = zer.receive "console" — jb · node · python)
+      - name: 서버 콘솔 시험 (표준 입력의 /kick · /banip · /banid · /unban · 그 밖의 줄 = zer.receive "console" — jb · node · python · php)
         shell: pwsh
         run: |
           $env:JDH_HOME = ''; $env:PATH = "$PWD\dist\bin;$env:PATH"; $env:JDH_NOPAUSE = '1'
           $bad = 0
           dist\bin\jdh.exe new project ConsoleSrv
           Copy-Item tests\fixtures\console-main.jb ConsoleSrv\main.jb -Force
-          foreach ($c in @(@('dist\bin\jdh.exe', 'run', 'ConsoleSrv'), @('node', 'tests\console_back.js'), @('python', 'tests\console_back.py'))) {
+          foreach ($c in @(@('dist\bin\jdh.exe', 'run', 'ConsoleSrv'), @('node', 'tests\console_back.js'), @('python', 'tests\console_back.py'), @('php', 'tests\console_back.php'))) {
             $o = node --experimental-websocket tests\console_test.js @c 2>&1
             $o | ForEach-Object { Write-Host "  [$($c[0])] $_" }
             if (-not ($o | Where-Object { "$_" -eq 'console test ok' })) { Write-Host "✖ 서버 콘솔 시험 실패: $($c -join ' ')"; $bad++ }

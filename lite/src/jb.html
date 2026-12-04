@@ -419,7 +419,7 @@ body.typing .panel{display:none}
     <div class="st-form" id="st-form" hidden>
       <h2>새 프로젝트</h2>
       <label for="st-kind">종류</label>
-      <select id="st-kind"><option value="prog">새 프로그램</option><option value="jb">새 서버 · JawBreaker</option><option value="node">새 서버 · Node.js</option><option value="python">새 서버 · Python</option></select>
+      <select id="st-kind"><option value="prog">새 프로그램</option><option value="jb">새 서버 · JawBreaker</option><option value="node">새 서버 · Node.js</option><option value="python">새 서버 · Python</option><option value="php">새 서버 · PHP</option></select>
       <label for="st-name">프로젝트 이름</label>
       <input type="text" id="st-name" maxlength="60" autocomplete="off" placeholder="새 프로젝트">
       <label class="chk" id="st-exl"><input type="checkbox" id="st-ex"> 예제 코드로 시작 (라이브러리 · sendto · 동시 실행 예제)</label>
@@ -13526,16 +13526,16 @@ run{
 }
 
 /* 새 서버 프로젝트 (jdh new server 와 같은 파일 · 틀은 SDK 의 templates/server — editor/build.py 가 SRV_TPL 에 넣음)
- *   main = server.jb · server.js · server.py · server.bat (run.bat 없음) · serverSettings.json · jb 는 lib/zerkit.jbl · lib/ServerKit.jbx · www/ */
+ *   main = server.jb · server.js · server.py · server.php · server.bat (run.bat 없음) · serverSettings.json · jb 는 lib/zerkit.jbl · lib/ServerKit.jbx · www/ */
 const SRV_TPL=/*__SRV_TPL__*/{};
 function newServerFiles(name,kind){
-  const nm=(name||'').replace(/[\r\n]+/g,' ').replace(/\/\//g,'/').trim()||tr('새 프로젝트'),T=SRV_TPL,code=kind==='jb'?'server.jb':kind==='node'?'server.js':'server.py';
+  const nm=(name||'').replace(/[\r\n]+/g,' ').replace(/\/\//g,'/').trim()||tr('새 프로젝트'),T=SRV_TPL,code=kind==='jb'?'server.jb':kind==='node'?'server.js':kind==='php'?'server.php':'server.py';
   if(!T[code])throw new Error('서버 틀이 없습니다 (editor/build.py 로 다시 만드십시오)');
   const f={'project.jbs':`${tr('// Jawbreaker 프로젝트 파일 — 이 파일이 있는 폴더가 프로젝트 최상위입니다.')}\njbs 1\nname = ${nm}\nmain = ${code}\n`,
     [code]:T[code],'server.bat':T['server-'+kind+'.bat'],'serverSettings.json':T['serverSettings.json']};
   const dirs=['lib'];
   if(kind==='jb'){f['lib/zerkit.jbl']=T['zerkit.jbl'];if(T['ServerKit.jbx.b64'])f['lib/ServerKit.jbx']=bytesToDataUrl('ServerKit.jbx',Uint8Array.from(atob(T['ServerKit.jbx.b64']),c=>c.charCodeAt(0)));dirs.push('www');}
-  else f[kind==='node'?'jdh_bridge.js':'jdh_bridge.py']=T[kind==='node'?'jdh_bridge.js':'jdh_bridge.py'];
+  else{const bf=kind==='node'?'jdh_bridge.js':kind==='php'?'jdh_bridge.php':'jdh_bridge.py';f[bf]=T[bf];}
   return{files:f,dirs};
 }
 

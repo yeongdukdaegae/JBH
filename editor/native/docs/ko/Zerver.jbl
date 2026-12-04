@@ -7,15 +7,15 @@
 //   zer.ask("p", "score", [3, 4]) as ("v");    백엔드의 함수를 부르고 답을 v 에 (10초까지 기다림)
 //   zer.emit("p", "hit", [10, 20]);            알림을 보냄 · zer.receive("p") as ("e"); 다음 알림을 기다림 → e = [이름, 값]
 //   zer.disconnect("p");   식: zer.peerOn("p") (연결됨 1) · zer.peerMsgs("p") (쌓인 알림 수)
-//   zer.ping("p")   서버까지의 핑 ms (클라이언트 · connect · spawn · -1 = 아직 모름 · 처음 물은 뒤부터 2초마다 잼 · 서버는 jb · node · python · C# 도우미 모두 답함)
-//   백엔드 쪽 도우미: JDH 설치 폴더의 sdk/bridge (jdh_bridge.js · jdh_bridge.py · JdhBridge.cs)
+//   zer.ping("p")   서버까지의 핑 ms (클라이언트 · connect · spawn · -1 = 아직 모름 · 처음 물은 뒤부터 2초마다 잼 · 서버는 jb · node · python · php · C# 도우미 모두 답함)
+//   백엔드 쪽 도우미: JDH 설치 폴더의 sdk/bridge (jdh_bridge.js · jdh_bridge.py · jdh_bridge.php · JdhBridge.cs)
 //
 // ── 서버 (server.bat) — HTML · APK · EXE 게임이 zer.connect 로 접속 ──
-//   만들기: 새 프로젝트 → 「새 서버」 (JawBreaker · Node.js · Python) · 명령은 jdh new server 이름 [jb | node | python] (있는 프로젝트 폴더면 그 프로젝트를 서버로 지정)
+//   만들기: 새 프로젝트 → 「새 서버」 (JawBreaker · Node.js · Python · PHP) · 명령은 jdh new server 이름 [jb | node | python | php] (있는 프로젝트 폴더면 그 프로젝트를 서버로 지정)
 //           서버 프로젝트 = main 이 server.jb · server.js · server.py · server.bat 으로 돎 (run.bat 없음 · 두 번 누르거나 Dev. 의 ▶ · 주소가 창에 나옴 · Ctrl+C 로 끝) · 게임은 다른 프로젝트 (「새 프로그램」)
 //           평소에는 이 프로젝트 폴더에서 server.bat (또는 Dev. 의 ▶) — 고친 코드 · 설정이 바로 반영됨
 //           서버 EXE (다른 PC 에 하나로 건넬 때): jdh build exe 로 서버 프로젝트를 EXE 하나로 (server.bat 처럼 콘솔 창 · dis 를 쓰면 모니터 창 · serverSettings.json 은 EXE 옆 파일이 먼저)
-//             node · python 서버도 됨 — EXE 가 프로젝트를 <이름>_data/ 에 풀고 그 PC 의 node · python 으로 돌림 (상호 운용 · 깔려 있어야 함)
+//             node · python · php 서버도 됨 — EXE 가 프로젝트를 <이름>_data/ 에 풀고 그 PC 의 node · python · php 로 돌림 (상호 운용 · 깔려 있어야 함)
 //   jb 서버 (EXE 실행기 · 웹 · HTML · APK 에서는 열 수 없음):
 //   zer.host("srv", 7000);                     서버를 엶 (모든 주소 · 같은 네트워크의 휴대폰도 · 처음이면 방화벽이 물을 수 있음)
 //   zer.receive("srv") as ("m");               다음 것을 기다림 → m = [종류, 연결번호, 이름, 값, 요청번호]
@@ -40,14 +40,14 @@
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
 //     host "127.0.0.1" = 이 PC 만 · maxPacket = 패킷 (HTTP 본문 · 메시지) 최대 바이트 (0 = 16MB) · perSec = 보낸 곳마다 초당 새 접속 · 연결마다 초당 메시지 · maxClients = 동시 접속 · pfx = https · wss
 //     upnp = true: PortBreaker — 켤 때 공유기에 포트를 열고 (UPnP · 2시간 · 켜진 동안 다시) 끌 때 닫음 (EXE 만 · 통신사 NAT · 이중 공유기면 안 됨 · 진단 = jdh port · Dev. ☰ 「포트 열기」)
-//     jb · node · python 서버가 모두 읽음 (node · python 은 sdk/bridge 의 serve() · pfx 는 jb · node 만)
+//     jb · node · python · php 서버가 모두 읽음 (node · python · php 는 sdk/bridge 의 serve() · pfx 는 jb · node 만)
 //   zer.start("srv");   serverSettings.json 대로 서버를 엶 (EXE 만) · zer.host · hostTls 도 port · pfx 를 뺀 지키기는 이 파일을 따름
 //   식 (dis 로 모니터를 직접 그릴 때): zer.clients("srv") 접속 수 · zer.ping("srv") 평균 핑 ms · zer.ping("srv", 연결번호) 그 접속 (-1 = 아직 모름 · 2초마다 잼)
 //     zer.conns("srv") → [[연결번호, "보낸 곳", 핑, "id"], …] · zer.stats("srv") → [["이름", 값], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
 //       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients 로 막음) · s["queued"] · s["uptime"] (초) · s["port"] · s["tls"]
 //     · 모니터: jaw.setup("monitor.jb"); 로 띄운 파일에서 jaw.wait(500) 마다 읽어 dis 로 그림 (zer.receive 가 기다리는 동안에도 돎)
 //
-// ── 서버 콘솔 · 강퇴 · 밴 (EXE · server.bat 창 · node · python 도우미도) ──
+// ── 서버 콘솔 · 강퇴 · 밴 (EXE · server.bat 창 · node · python · php 도우미도) ──
 //   서버 창에 명령을 쳐 넣음: /help · /list (접속 번호 · 주소 · id · 핑) · /kick 번호|id · /banip IP|번호 · /banid id|번호 · /unban IP|id · /bans
 //   그 밖의 줄은 zer.receive 에 ["console", 0, "줄", 0, 0] (receiveFor 키 "console") — /give 같은 내 명령은 여기서 직접
 //   zer.setId("srv", 연결번호, "id");   그 연결에 이름을 붙임 (로그인 때 받은 이름 등) — /list · /kick · /banid 에 씀 · 밴된 id 면 바로 끊음
@@ -55,7 +55,7 @@
 //   식: zer.idOf("srv", 연결번호) → 붙인 id ("" = 없음) · zer.bans("srv") → [["ip", "1.2.3.4"], ["id", "bob"], …] · zer.conns 의 넷째 = id
 //   · 밴 목록은 data/bans.json ({"ip": [...], "id": [...]}) 에 남아 서버를 다시 켜도 그대로 · 밴된 IP 는 접속 (WebSocket · HTTP 403) 부터 막음
 //   · JawBreaker Dev. 의 ▶ 로그 창에서는 칠 수 없음 — server.bat · 설정 「실행 콘솔을 따로 창으로 띄움」 의 창에서
-//   · node: b.console(line => …) · b.setId(peer, "id") · b.kick · b.banIp · b.banId · b.unban · b.bans()  · python: b.console · b.set_id · b.kick · b.ban_ip · b.ban_id · b.unban · b.bans()
+//   · node: b.console(line => …) · b.setId(peer, "id") · b.kick · b.banIp · b.banId · b.unban · b.bans()  · python: b.console · b.set_id · b.kick · b.ban_ip · b.ban_id · b.unban · b.bans()  · php: $b->console(fn($line) => …) · $b->setId($peer, "id") · $b->kick · $b->banIp · $b->banId · $b->unban · $b->bans()
 //
 // ── 웹 API 부르기 (웹 · HTML · APK · EXE) ──
 //   var string call body = "";   zer.get("https://api.example.com/x") as ("body");   본문 (30초까지 기다림)

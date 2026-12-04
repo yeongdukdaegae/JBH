@@ -271,8 +271,8 @@ static void readJbs(const char *pickMain) {
 }
 
 #ifndef JB_WASM
-/* node · python 서버 EXE (jdh build exe 가 서버 프로젝트를 묶은 것): project.jbs 의 main 이 .js · .py 면
- *   프로젝트 파일을 <EXE 이름>_data/ 에 풀고 (그 폴더에 서버가 만든 다른 파일은 그대로) · EXE 옆 serverSettings.json 이 있으면 그것을 덮어 · 그 폴더에서 node · python 으로 돌림 (이 콘솔 창 그대로)
+/* node · python · php 서버 EXE (jdh build exe 가 서버 프로젝트를 묶은 것): project.jbs 의 main 이 .js · .py · .php 면
+ *   프로젝트 파일을 <EXE 이름>_data/ 에 풀고 (그 폴더에 서버가 만든 다른 파일은 그대로) · EXE 옆 serverSettings.json 이 있으면 그것을 덮어 · 그 폴더에서 node · python · php 로 돌림 (이 콘솔 창 그대로)
  *   돌려줌: 종료 코드 · JB 서버 (게임) 면 -1 */
 static void mkParents(const char *path) { char *d = jb_strdup(path); for (char *q = d + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(d, 0755); *q = '/'; } free(d); }
 static int runOtherServer(const char *exeDir) {
@@ -282,8 +282,8 @@ static int runOtherServer(const char *exeDir) {
     m = strchr(m, '='); if (!m) return -1; m++; while (*m == ' ' || *m == '\t') m++;
     size_t ml = strcspn(m, "\r\n"); while (ml && (m[ml - 1] == ' ' || m[ml - 1] == '\t')) ml--;
     char *mainf = jb_strndup(m, ml);
-    int py = endsWith(mainf, ".py"), js = endsWith(mainf, ".js") || endsWith(mainf, ".mjs") || endsWith(mainf, ".cjs");
-    if (!py && !js) { free(mainf); return -1; }
+    int py = endsWith(mainf, ".py"), ph = endsWith(mainf, ".php"), js = endsWith(mainf, ".js") || endsWith(mainf, ".mjs") || endsWith(mainf, ".cjs");
+    if (!py && !js && !ph) { free(mainf); return -1; }
     for (int i = 0; i < P.nfiles; i++) {
         char *fp = jb_fmt("%s/%s", P.root, P.files[i].path); mkParents(fp);
         FILE *f = fopen(fp, "wb"); if (f) { fwrite(P.files[i].text, 1, P.files[i].len, f); fclose(f); } free(fp);
@@ -293,14 +293,15 @@ static int runOtherServer(const char *exeDir) {
     if (chdir(P.root)) { fprintf(stderr, "폴더를 열 수 없습니다: %s\n", P.root); return 1; }
 #ifdef _WIN32
     #define HAVE(x) (system("where " x " >nul 2>nul") == 0)
-    const char *tool = js ? (HAVE("node") ? "node" : NULL) : HAVE("py") ? "py -3" : HAVE("python") ? "python" : NULL;
+    const char *tool = js ? (HAVE("node") ? "node" : NULL) : ph ? (HAVE("php") ? "php" : NULL) : HAVE("py") ? "py -3" : HAVE("python") ? "python" : NULL;
 #else
     #define HAVE(x) (system("command -v " x " >/dev/null 2>&1") == 0)
-    const char *tool = js ? (HAVE("node") ? "node" : NULL) : HAVE("python3") ? "python3" : HAVE("python") ? "python" : NULL;
+    const char *tool = js ? (HAVE("node") ? "node" : NULL) : ph ? (HAVE("php") ? "php" : NULL) : HAVE("python3") ? "python3" : HAVE("python") ? "python" : NULL;
 #endif
     #undef HAVE
     if (!tool) {
-        fprintf(stderr, "%s 이(가) 없습니다 — 이 서버 EXE 는 그 PC 의 %s 로 돕니다 (%s 에서 설치하십시오)\n", js ? "Node.js" : "Python", js ? "Node.js" : "Python", js ? "https://nodejs.org" : "https://www.python.org");
+        const char *nm = js ? "Node.js" : ph ? "PHP" : "Python";
+        fprintf(stderr, "%s 이(가) 없습니다 — 이 서버 EXE 는 그 PC 의 %s 로 돕니다 (%s 에서 설치하십시오)\n", nm, nm, js ? "https://nodejs.org" : ph ? "https://www.php.net" : "https://www.python.org");
 #ifdef _WIN32
         system("pause");
 #endif
@@ -377,7 +378,7 @@ int main(int argc, char **argv) {
         if (emu_data_dir()) { P.root = jb_strdup(emu_data_dir()); for (char *q = P.root; *q; q++) if (*q == '\\') *q = '/'; }   /* Emulator 지점마다 따로 */
         mkdir(P.root, 0755);
         { const char *sn = getenv("JDH_RUN_SNAP"); if (sn && *sn) emu_copy_tree(P.root, sn); }   /* 지점의 처음 파일 상태 */
-        { int r = runOtherServer(dir); if (r >= 0) return r; }   /* node · python 서버 EXE */
+        { int r = runOtherServer(dir); if (r >= 0) return r; }   /* node · python · php 서버 EXE */
         overlay(P.root, "");
         qsort(P.files, P.nfiles, sizeof(SrcFile), cmpFile);
         readJbs(mainOpt);

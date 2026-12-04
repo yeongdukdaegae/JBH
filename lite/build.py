@@ -10,7 +10,7 @@ s = open(os.path.join(here, 'src', 'jb.html'), encoding='utf-8').read()
 # 새 서버 프로젝트의 틀 (jdh new server 와 같은 파일): sdk/templates/server · sdk/bridge · sdk/libs/zerkit.jbl · ServerKit.jbx (base64)
 import json, base64
 root = os.path.dirname(here); tpl = {}
-for d, names in (('sdk/templates/server', None), ('sdk/bridge', ['jdh_bridge.js', 'jdh_bridge.py']), ('sdk/libs', ['zerkit.jbl'])):
+for d, names in (('sdk/templates/server', None), ('sdk/bridge', ['jdh_bridge.js', 'jdh_bridge.py', 'jdh_bridge.php']), ('sdk/libs', ['zerkit.jbl'])):
     for n in (names or sorted(os.listdir(os.path.join(root, d)))):
         tpl[n] = open(os.path.join(root, d, n), encoding='utf-8', newline='').read()
 tpl['ServerKit.jbx.b64'] = base64.b64encode(open(os.path.join(root, 'sdk/libs/ServerKit.jbx'), 'rb').read()).decode()

@@ -736,17 +736,18 @@ static void setMain(const char *pd, const char *mainf) {   /* project.jbs 의 ma
     if (!done) o = catf(o, "main = %s\n", mainf);
     writeAll(jp, o, strlen(o)); free(o); free(t); free(jp);
 }
-/* jdh new server <이름> [jb|node|python] — 서버 프로젝트 (main = server.jb · server.js · server.py · server.bat 으로 돎 · run.bat 없음 · serverSettings.json)
+/* jdh new server <이름> [jb|node|python|php] — 서버 프로젝트 (main = server.jb · server.js · server.py · server.php · server.bat 으로 돎 · run.bat 없음 · serverSettings.json)
  *   이미 있는 프로젝트 폴더면 그 프로젝트를 서버로 지정 (main 을 서버 코드로 · 손대지 않은 run.bat 은 지움 · 원래 main 파일은 그대로 남음) */
 static int cmdNewServer(const char *pd, const char *kind) {
     if (!kind) kind = "jb";
-    if (strcmp(kind, "jb") && strcmp(kind, "node") && strcmp(kind, "python")) die("서버 종류는 jb · node · python 중 하나입니다: %s", kind);
+    if (strcmp(kind, "jb") && strcmp(kind, "node") && strcmp(kind, "python") && strcmp(kind, "php")) die("서버 종류는 jb · node · python · php 중 하나입니다: %s", kind);
     int conv = 0;
     if (isDir(pd)) { char *jbs = fmtdup("%s/project.jbs", pd); if (!isFile(jbs)) die("이미 '%s' 이(가) 있고 프로젝트 폴더 (project.jbs) 가 아닙니다", pd); free(jbs); conv = 1; }
     else if (isFile(pd)) die("이미 '%s' 이(가) 있습니다", pd);
-    int js = !strcmp(kind, "node"), jb = !strcmp(kind, "jb");
-    const char *code = jb ? "server.jb" : js ? "server.js" : "server.py";
-    const char *mine[] = {"server.bat", code, "serverSettings.json", jb ? NULL : js ? "jdh_bridge.js" : "jdh_bridge.py", NULL};
+    int js = !strcmp(kind, "node"), jb = !strcmp(kind, "jb"), ph = !strcmp(kind, "php");
+    const char *code = jb ? "server.jb" : js ? "server.js" : ph ? "server.php" : "server.py";
+    const char *bridgeF = jb ? NULL : js ? "jdh_bridge.js" : ph ? "jdh_bridge.php" : "jdh_bridge.py";
+    const char *mine[] = {"server.bat", code, "serverSettings.json", bridgeF, NULL};
     for (int q = 0; mine[q]; q++) { char *x = fmtdup("%s/%s", pd, mine[q]); if (isFile(x)) die("이미 %s 이(가) 있습니다 — 이미 서버로 지정된 프로젝트입니다 (지우거나 이름을 바꾼 뒤 다시)", x); free(x); }
     char *p, *t;
     char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
@@ -777,7 +778,7 @@ static int cmdNewServer(const char *pd, const char *kind) {
         if (!isFile(p)) tplCopy(sdk, "index.html", p);
         free(p);
     } else {
-        const char *bf = js ? "jdh_bridge.js" : "jdh_bridge.py";
+        const char *bf = bridgeF;
         char *src = fmtdup("%s/bridge/%s", sdk, bf); size_t n; unsigned char *b = readAll(src, &n);
         if (!b) die("도우미 파일이 없습니다: %s — JDH 를 다시 설치해 주세요", src);
         p = fmtdup("%s/%s", pd, bf); writeAll(p, b, n); free(p); free(b); free(src);
@@ -900,7 +901,7 @@ static char *cstrLit(const char *s) {   /* C 문자열 상수 (따옴표 포함)
 /* 프로젝트 파일을 실행 파일 끝에 붙임: "JBPK" u32 개수 · (u32 경로 길이 · 경로 · u32 크기 · 내용)… · u64 시작 위치 · "JBPAYLD1" */
 typedef struct { char **path; int n; } PList;
 /* 게임에 넣지 않는 파일: 같은 프로젝트의 서버 쪽 (server.js · server.py · 도우미 · .bat) — 게임 (EXE · HTML · APK) 은 JB 만 돌림 */
-static int KEEP_SRV;   /* node · python 서버 EXE: 서버 쪽 파일도 넣음 (실행기가 풀어서 node · python 으로 돌림) */
+static int KEEP_SRV;   /* node · python · php 서버 EXE: 서버 쪽 파일도 넣음 (실행기가 풀어서 node · python · php 로 돌림) */
 static int KEEP_PY;    /* Use python: .py 는 게임 코드 (실행기 안의 파이썬이 돌림) */
 static char *PY_BUNDLE;   /* build exe: SDK 의 python/ 을 "__python/…" 로 같이 붙임 (실행기가 처음 실행 때 <EXE 이름>_data/python 에 풂) */
 static PList PY_MODS;   /* Use python 의 모듈 (Use 한 .py + 그 파일들이 import 하는 프로젝트 .py) — 이것만 게임에 들어감 · 서버 쪽 .py 는 따로 */
@@ -909,7 +910,7 @@ static int srvSide(const char *n, const char *rel) {
     if (KEEP_SRV) return endsWith(n, ".bat") || endsWith(n, ".cmd") || endsWith(n, ".pyc");
     if (KEEP_PY && !strncmp(rel, "lib/site/", 9)) return endsWith(n, ".pyc");   /* lib/site/ = pip 꾸러미 (sys.path) · 통째로 */
     if (KEEP_PY && endsWith(n, ".py")) return !pyIsMod(rel);
-    static const char *X[] = {".js", ".mjs", ".cjs", ".ts", ".py", ".pyc", ".bat", ".cmd", NULL};
+    static const char *X[] = {".js", ".mjs", ".cjs", ".ts", ".py", ".pyc", ".php", ".bat", ".cmd", NULL};
     for (int i = 0; X[i]; i++) if (endsWith(n, X[i])) return 1;
     return 0;
 }
@@ -1470,24 +1471,24 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
  *   콘솔 판 실행기를 build/jdh/run-base.exe 에 두고 (라이브러리가 바뀔 때만 다시 컴파일) 프로젝트를 붙여 build/jdh/run/<이름>.exe 로 실행
  *   print 는 이 창에 나옴 · 서버처럼 계속 도는 프로그램은 Ctrl+C 로 끝냄 · 돌려주는 값 = 프로그램의 종료 코드 */
 static char *projField(const char *pd, const char *key);
-/* main 이 JB 가 아닌 서버 (server.js · server.py) — jdh run 은 node · python 으로 돌림 · jdh check 는 건너뜀 */
+/* main 이 JB 가 아닌 서버 (server.js · server.py · server.php) — jdh run 은 node · python · php 로 돌림 · jdh check 는 건너뜀 */
 static const char *nonJbMain(const char *pd, const char *mainArg) {
     const char *m = mainArg ? mainArg : projField(pd, "main");
-    return m && (endsWith(m, ".js") || endsWith(m, ".mjs") || endsWith(m, ".cjs") || endsWith(m, ".py")) ? m : NULL;
+    return m && (endsWith(m, ".js") || endsWith(m, ".mjs") || endsWith(m, ".cjs") || endsWith(m, ".py") || endsWith(m, ".php")) ? m : NULL;
 }
 static int RUN_DEBUG; static char RUN_PASS[1200]; static int RUN_PREVIEW;   /* 미리보기 (--shot · --hide …) = 실행기에 그대로 · 실행 파일은 <이름>-preview.exe (▶ 실행과 안 부딪침) */
 static int cmdRun(const char *projArg, const char *mainArg) {
     const char *pd = projDir(projArg);
     const char *nj = nonJbMain(pd, mainArg);
-    if (nj) {   /* node · python 서버 프로젝트 */
-        int py = endsWith(nj, ".py");
+    if (nj) {   /* node · python · php 서버 프로젝트 */
+        int py = endsWith(nj, ".py"), ph = endsWith(nj, ".php");
 #ifdef _WIN32
         const char *pyx = py && system("where py >nul 2>nul") == 0 ? "py -3" : "python";
-        char *cmd = fmtdup("cd /d \"%s\" && %s \"%s\"", pd, py ? pyx : "node", nj);
+        char *cmd = fmtdup("cd /d \"%s\" && %s \"%s\"", pd, py ? pyx : ph ? "php" : "node", nj);
 #else
-        char *cmd = fmtdup("cd \"%s\" && %s \"%s\"", pd, py ? "python3" : "node", nj);
+        char *cmd = fmtdup("cd \"%s\" && %s \"%s\"", pd, py ? "python3" : ph ? "php" : "node", nj);
 #endif
-        printf("▶ %s %s\n", py ? "python" : "node", nj); fflush(stdout);
+        printf("▶ %s %s\n", py ? "python" : ph ? "php" : "node", nj); fflush(stdout);
         int r = run(cmd);
 #ifndef _WIN32
         if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
@@ -1518,7 +1519,7 @@ static int cmdRun(const char *projArg, const char *mainArg) {
 }
 /* jdh check [프로젝트] — 실행하지 않고 검사만 (jdh run 과 같은 실행기 · 오류는 "✖ 파일:줄  메시지") */
 /* ---- 다른 언어 파일의 문법 검사 (jdh check) — 오류는 "✖ 파일:줄  메시지" (JawBreaker Dev. 가 두 번 누르면 그 줄로)
- *   C · C++ = JDH 의 zig (cc -fsyntax-only · sdk 의 jdh.h 를 찾음) · js = node --check · py = python 의 ast · json = jdh 의 읽개
+ *   C · C++ = JDH 의 zig (cc -fsyntax-only · sdk 의 jdh.h 를 찾음) · js = node --check · py = python 의 ast · php = php -l · json = jdh 의 읽개
  *   C# · 검사기 (node · python) 가 없을 때 = 괄호 · 따옴표 짝 (brCheck — 웹 판 에디터의 brCheck 와 같은 규칙) */
 static int haveCmd(const char *name) {
 #ifdef _WIN32
@@ -1624,6 +1625,20 @@ static int chkOne(const char *pd, const char *rel, const char *sdk, int *skipped
             }
             free(o);
         }
+    } else if (endsWith(rel, ".php")) {   /* php -l: "PHP Parse error:  글 in 경로 on line 줄" (php 가 없으면 괄호 · 따옴표 짝) */
+        if (!haveCmd("php")) { (*skipped)++; ln = brCheck(t, 'c', msg, sizeof msg); bad = ln > 0; }
+        else {
+            char *cmd = fmtdup("php -n -l \"%s\"", fp); int code; char *o = capture(pd, cmd, &code); free(cmd);
+            if (code) {
+                bad = 1; ln = 1;
+                char *pe = strstr(o, "error: "); char *on = strstr(o, " on line ");
+                if (on) ln = atoi(on + 9);
+                if (pe) { pe += 7; while (*pe == ' ') pe++; char *in = strstr(pe, " in "); if (in && (!on || in < on)) *in = 0; else { char *e = strchr(pe, '\n'); if (e) *e = 0; } snprintf(msg, sizeof msg, "%s", pe); }
+                else snprintf(msg, sizeof msg, "php: %.300s", o);
+                if (ln <= 0) ln = 1;
+            }
+            free(o);
+        }
     } else if (endsWith(rel, ".cs")) {
         (*skipped)++; ln = brCheck(t, 'c', msg, sizeof msg); bad = ln > 0;
     }
@@ -1645,7 +1660,7 @@ static void allScan(const char *root, const char *rel, PList *pl) {   /* 검사�
     closedir(d); free(dir);
 }
 static int chkExt(const char *r) {
-    static const char *X[] = {".json", ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh", ".js", ".mjs", ".cjs", ".py", ".cs", NULL};
+    static const char *X[] = {".json", ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh", ".js", ".mjs", ".cjs", ".py", ".php", ".cs", NULL};
     for (int i = 0; X[i]; i++) if (endsWith(r, X[i])) return 1;
     return 0;
 }
@@ -1656,7 +1671,7 @@ static int chkFiles(const char *pd, const char *only) {   /* 돌려줌: 오류�
     if (pl.n > 1) qsort(pl.path, pl.n, sizeof(char*), cmpStr);
     int bad = 0, nchk = 0, skipped = 0;
     for (int i = 0; i < pl.n; i++) if (chkExt(pl.path[i])) { nchk++; bad += chkOne(pd, pl.path[i], sdk, &skipped); }
-    if (nchk) printf("%s 다른 언어 파일 %d개 검사 · %s%s\n", bad ? "✖" : "✔", nchk, bad ? "오류가 있습니다" : "문제 없음", skipped ? " (C# · 검사기 (node · python) 가 없는 것은 괄호 · 따옴표 짝만)" : "");
+    if (nchk) printf("%s 다른 언어 파일 %d개 검사 · %s%s\n", bad ? "✖" : "✔", nchk, bad ? "오류가 있습니다" : "문제 없음", skipped ? " (C# · 검사기 (node · python · php) 가 없는 것은 괄호 · 따옴표 짝만)" : "");
     else if (only) printf("검사할 수 없는 파일입니다: %s\n", only);
     return bad;
 }
@@ -1666,7 +1681,7 @@ static int cmdCheck(const char *projArg, const char *only) {
     const char *pd = projDir(projArg);
     if (only && !(endsWith(only, ".jb") || endsWith(only, ".jbl") || endsWith(only, ".jbs"))) return chkFiles(pd, only) ? 1 : 0;
     int fb = only ? 0 : chkFiles(pd, NULL);
-    { const char *nj = nonJbMain(pd, NULL); if (nj) { printf("JB 검사 없음: main 이 JB 코드가 아닙니다 (%s · node · python 서버)\n", nj); return fb ? 1 : 0; } }
+    { const char *nj = nonJbMain(pd, NULL); if (nj) { printf("JB 검사 없음: main 이 JB 코드가 아닙니다 (%s · node · python · php 서버)\n", nj); return fb ? 1 : 0; } }
     char *bd = fmtdup("%s/build/jdh/run", pd); mkdirs(bd);
     char *base = fmtdup("%s/build/jdh/run-base.exe", pd), *out = fmtdup("%s/%s.exe", bd, projName(pd));
     cmdBuildExe(pd, out, 1, base);
@@ -3320,7 +3335,7 @@ static void usage(void) {
          "\n"
          "  jdh version                      버전\n"
          "  jdh new project <이름>           빈 프로젝트 폴더 만들기\n"
-         "  jdh new server <이름> [jb|node|python]  서버 프로젝트 (server.bat 으로 돎 · serverSettings.json · 이미 있는 프로젝트면 서버로 지정)\n"
+         "  jdh new server <이름> [jb|node|python|php]  서버 프로젝트 (server.bat 으로 돎 · serverSettings.json · 이미 있는 프로젝트면 서버로 지정)\n"
          "  jdh new lib <id>                 라이브러리 틀 만들기\n"
          "  jdh lib check [폴더]             선언과 C 구현이 맞는지 검사 (컴파일해 봄)\n"
          "  jdh lib build [폴더] [-o 파일]   라이브러리 폴더를 .jbx 하나로 굽기\n"
@@ -3425,9 +3440,9 @@ int main(int argc, char **argv) {
         if (!strcmp(b, "lib")) return cmdNewLib(argv[3]);
         if (!strcmp(b, "project")) return cmdNewProject(argv[3]);
     }
-    if (!strcmp(a, "new") && b && !strcmp(b, "server")) {   /* jdh new server [jb|node|python] [프로젝트] — 순서는 아무렇게나 (예전 꼴 <이름> [종류] 도) */
+    if (!strcmp(a, "new") && b && !strcmp(b, "server")) {   /* jdh new server [jb|node|python|php] [프로젝트] — 순서는 아무렇게나 (예전 꼴 <이름> [종류] 도) */
         const char *kind = NULL, *pj = NULL;
-        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "jb") || !strcmp(argv[i], "node") || !strcmp(argv[i], "python")) kind = argv[i]; else if (argv[i][0] == '-') die("알 수 없는 옵션입니다: %s", argv[i]); else pj = argv[i]; }
+        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "jb") || !strcmp(argv[i], "node") || !strcmp(argv[i], "python") || !strcmp(argv[i], "php")) kind = argv[i]; else if (argv[i][0] == '-') die("알 수 없는 옵션입니다: %s", argv[i]); else pj = argv[i]; }
         return cmdNewServer(pj ? pj : ".", kind);
     }
     if (!strcmp(a, "run")) {
@@ -3466,7 +3481,7 @@ int main(int argc, char **argv) {
         {   /* 서버 프로젝트 (server.bat): jb 면 콘솔 창 + (dis 를 쓰면) 모니터 창 · node · python 은 EXE 로 만들 수 없음 */
             const char *pd = projDir(pj); char *sb = fmtdup("%s/server.bat", pd); int srv = isFile(sb); free(sb);
             const char *nj = nonJbMain(pd, NULL);
-            if (nj) { KEEP_SRV = 1; srv = 1; printf("  %s 서버 — 콘솔 EXE 가 프로젝트 파일을 <이름>_data/ 에 풀고 그 PC 의 %s 로 돌립니다 (상호 운용 · %s 가 깔려 있어야 함)\n", endsWith(nj, ".py") ? "Python" : "Node.js", endsWith(nj, ".py") ? "python" : "node", endsWith(nj, ".py") ? "Python" : "Node.js"); }
+            if (nj) { KEEP_SRV = 1; srv = 1; printf("  %s 서버 — 콘솔 EXE 가 프로젝트 파일을 <이름>_data/ 에 풀고 그 PC 의 %s 로 돌립니다 (상호 운용 · %s 가 깔려 있어야 함)\n", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js", endsWith(nj, ".py") ? "python" : endsWith(nj, ".php") ? "php" : "node", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js"); }
             if (srv) printf("  서버 프로젝트 — 콘솔 창이 있는 EXE 로 만듭니다 (serverSettings.json 은 EXE 옆의 것을 먼저 읽음)\n");
             return cmdBuildExe(pj, out, srv, NULL);
         }
