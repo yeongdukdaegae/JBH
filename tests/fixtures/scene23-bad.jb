@@ -1,0 +1,4 @@
+Use DisPlayer call dis;
+run{
+    dis.setObject([0, 0], "flat", [50, 50], "#ffffff");
+}

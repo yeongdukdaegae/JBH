@@ -51,6 +51,8 @@
 // ── 场景 (scene) ───────────────────────
 //   can.setUpScene();            开启场景功能 (要先于场景命令!) — 当前画面是第一个场景 (无名称)
 //                                · 已有的对象都属于第一个场景
+//                                · 每个场景都要自己调用 dis.setDisplay(); (或 oje.setDisplay();) 和 setupObject(); — 由此决定该场景是 2D (DisPlayer) 还是 3D (obJector) · 背景色 (setDisplayColor) 也按场景
+//                                · 在同一场景中混用 DisPlayer 和 obJector 会在该行出现 Brothers Burst 错误 (3D 场景中的 colliders · SeongBin · 2D 场景中的 jook · YunMint 也是) · 其他场景不受影响
 //   can.nameScene("名称");       给当前场景命名
 //   can.setScene("名称");        创建新场景 (不切换)
 //   can.sendtoScene("名称");     切换到该场景

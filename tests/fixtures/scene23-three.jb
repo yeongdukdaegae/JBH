@@ -1,0 +1,18 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Canvas call can;
+run{
+    can.BelongScene("three");
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setDisplayColor("#9fb4c8");
+    oje.setCube([0, 0, 0], [2, 2, 2], "cube", "#4de2b4");
+    oje.setCamera([3, 3, 5], [0, 0, 0]);
+    print("scene23 3d ok");
+    jaw.deBug("scene23-bad.jb") save as ("bb");
+    jaw.deBug("scene23-seo.jb") save as ("bs");
+    jaw.wait(200);
+    print("scene23 burst " + bb.bugOn + " " + bs.bugOn);
+    print(bb.bugMsg);
+    print(bs.bugMsg);
+}

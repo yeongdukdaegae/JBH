@@ -51,6 +51,8 @@
 // ── Scenes ─────────────────────────────
 //   can.setUpScene();            enable scenes (before any scene command!) — the current screen is the first scene (no name)
 //                                · objects that already exist belong to the first scene
+//                                · every scene must call dis.setDisplay(); (or oje.setDisplay();) and setupObject(); itself — that decides whether the scene is 2D (DisPlayer) or 3D (obJector) · the background colour (setDisplayColor) is per scene too
+//                                · mixing DisPlayer and obJector in the same scene stops that line with a Brothers Burst error (also colliders · SeongBin in a 3D scene · jook · YunMint in a 2D scene) · other scenes are not affected
 //   can.nameScene("name");       name the current scene
 //   can.setScene("name");        create a new scene (doesn't move there)
 //   can.sendtoScene("name");     move to that scene

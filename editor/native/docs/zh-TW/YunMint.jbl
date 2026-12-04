@@ -1,5 +1,5 @@
 // YunMint — obJector 的 3D 相機 (唯讀參考文件 · 0.9.2)
-// 在 obJector 中代替 SeongBin 使用 (SeongBin 僅限 DisPlayer — 與 obJector 一起用會檢查報錯)。同一檔案中必須有 Use obJector。
+// 在 obJector 中代替 SeongBin 使用 (SeongBin 僅限 2D 場景 — 在 3D 場景中呼叫會出現 Brothers Burst 錯誤)。同一檔案中必須有 Use obJector。
 // 命令名與 SeongBin 相同，另有幾個 3D 命令。座標與 obJector 一樣 Y 朝上。
 //
 // ── 使用 ───────────────────────────────
