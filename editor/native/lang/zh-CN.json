@@ -157,6 +157,7 @@
   "S_PL_BASIC": "内置",
   "S_PLAPPLY_HINT": "在此选择要应用的插件 (应用功能尚未提供)。",
   "S_TAB_VIEW": "显示",
+  "S_SET_PLOPT": "插件",
   "S_TAB_FUNC": "功能",
   "S_SAFE_BADGE": "安全模式",
   "S_SAFE_HINT": "安全模式 — 未加载插件。可在 设置 → 功能 → 「重要设置」 中关闭、删除插件或全部重置。",

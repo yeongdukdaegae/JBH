@@ -157,6 +157,7 @@
   "S_PL_BASIC": "Built-in",
   "S_PLAPPLY_HINT": "Choose plugins to apply here (applying is not available yet).",
   "S_TAB_VIEW": "Display",
+  "S_SET_PLOPT": "Plugins",
   "S_TAB_FUNC": "Features",
   "S_SAFE_BADGE": "Safe mode",
   "S_SAFE_HINT": "Safe mode — plugins were not loaded. In Settings → Features → 「Important」 you can turn plugins off, delete them or reset them all.",
