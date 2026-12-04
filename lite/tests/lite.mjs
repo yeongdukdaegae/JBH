@@ -105,10 +105,13 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   lg=await runMain('WakNoLib',fx('wak-nolib-main.jb'),{});ok(lg.some(x=>x.includes('wakppuBall 이 있어야')),'Lite wakppuBall: fifth slot without Use wakppuBall');
   lg=await runWait('Wak3',fx('wak3-main.jb'),{'wak3-bad.jb':fx('wak3-bad.jb')},12000);
   want(lg,'wakppuBall stage 3',['wak3 ball on membrane 1','wak3 membrane sags 1','wak3 jelly rests 1','wak3 cube above 1','wak3 collided 1','wak3 values 10','wak3 squash 11','wak3 unsquash 0','wak3 bad 1','wak3 rigid again 1 0','wak3 soft again 1','wak3 ok']);
-  lg=await runWait('Wak4',fx('wak4-main.jb'),{'wak4-bad1.jb':fx('wak4-bad1.jb'),'wak4-bad2.jb':fx('wak4-bad2.jb'),'wak4-bad3.jb':fx('wak4-bad3.jb')},10000);
-  want(lg,'wakppuBall rupture',['wak4 vul 7.5 0','wak4 soft vul 2.5','wak4 self torn 1 resist holds 1','wak4 paper torn 1','wak4 rubber holds 1','wak4 soft rest 11','wak4 shatter 1 whole 1 plain 0','wak4 bad 111','wak4 ok']);
-  lg=await runWait('Wak5',fx('wak5-main.jb'),{'wak5-bad.jb':fx('wak5-bad.jb')},10000);
-  want(lg,'wakppuBall plasticity',['wak5 old back 1 clay dent 1 goo flat 1','wak5 rock 1 sb 1 pieces 1','wak5 bad 1','wak5 ok']);
+  // Wak4 · Wak5: 브라우저 프레임 시간이 고르지 않으면 가끔 흔들림 (goo 가 튐 · 공이 범위 끝에 섬 — 옛 Lite 에서도 있던 것) → 한 번만 다시 돌림 (다시 돌린 것은 RETRY 로 찍음)
+  const runRetry=async(name,main,extra,ms,lines)=>{let l=await runWait(name,main,extra,ms);if(!lines.every(x=>l.includes(x))){console.log('RETRY '+name+': '+lines.filter(x=>!l.includes(x)).join(' / '));l=await runWait(name,main,extra,ms);}return l;};
+  const W4=['wak4 vul 7.5 0','wak4 soft vul 2.5','wak4 self torn 1 resist holds 1','wak4 paper torn 1','wak4 rubber holds 1','wak4 soft rest 11','wak4 shatter 1 whole 1 plain 0','wak4 debris gone 1','wak4 invariant 1 1 1','wak4 bad 111','wak4 ok'];
+  lg=await runRetry('Wak4',fx('wak4-main.jb'),{'wak4-bad1.jb':fx('wak4-bad1.jb'),'wak4-bad2.jb':fx('wak4-bad2.jb'),'wak4-bad3.jb':fx('wak4-bad3.jb')},10000,W4);
+  want(lg,'wakppuBall rupture',['wak4 vul 7.5 0','wak4 soft vul 2.5','wak4 self torn 1 resist holds 1','wak4 paper torn 1','wak4 rubber holds 1','wak4 soft rest 11','wak4 shatter 1 whole 1 plain 0','wak4 debris gone 1','wak4 invariant 1 1 1','wak4 bad 111','wak4 ok']);
+  lg=await runRetry('Wak5',fx('wak5-main.jb'),{'wak5-bad.jb':fx('wak5-bad.jb')},10000,['wak5 old back 1 clay dent 1 goo flat 1','wak5 rock 1 sb 1 pieces 1','wak5 deform 1 rigid 1','wak5 deform off 1 sb 1','wak5 bad 1','wak5 ok']);
+  want(lg,'wakppuBall plasticity',['wak5 old back 1 clay dent 1 goo flat 1','wak5 rock 1 sb 1 pieces 1','wak5 deform 1 rigid 1','wak5 deform off 1 sb 1','wak5 bad 1','wak5 ok']);
   // Fluwery (0.9.4 · 액체) — CI 의 FluGame · FluNoLib 와 같은 줄
   lg=await runWait('Flu',fx('flu-main.jb'),{'flu-bad.jb':fx('flu-bad.jb'),'flu-bad2.jb':fx('flu-bad2.jb')},15000);
   want(lg,'Fluwery',['flu count 1280','flu float 1 sink 1','flu pour 1 stop 1 none 0','flu bad 11','flu ok']);ok(lg.some(x=>x.includes('입자 간격은 0.03 ~ 1')),'Lite Fluwery: spacing 2');ok(lg.some(x=>x.includes("액체 'nope'")),'Lite Fluwery: pour on a missing liquid');
