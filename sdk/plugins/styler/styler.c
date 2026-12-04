@@ -64,10 +64,11 @@ static int isId(wchar_t c) { return iswalnum(c) || c == L'_' || c >= 0xAC00; }
 static const wchar_t *skipWs(const wchar_t *p) { while (*p == L' ' || *p == L'\t') p++; return p; }
 static int startsW(const wchar_t *p, const wchar_t *w) { size_t n = wcslen(w); return !wcsncmp(p, w, n) && !isId(p[n]); }
 /* 한 줄에서 주석 · 문자열을 지운 사본 (문자열 자리는 "" 로 남김 — 경로는 따로 읽음) */
+static int KEEPSTR;   /* 1 = 문자열 안의 글도 남김 (카드에 보일 줄) */
 static void codeOnly(const wchar_t *s, wchar_t *o, int cap, int hashCom) {
     int q = 0, n = 0;
     for (; *s && n < cap - 1; s++) {
-        if (q) { if (*s == L'\\' && s[1]) { s++; continue; } if (*s == q) { q = 0; o[n++] = *s; } continue; }
+        if (q) { if (*s == L'\\' && s[1]) { if (KEEPSTR && n < cap - 2) { o[n++] = *s; o[n++] = s[1]; } s++; continue; } if (*s == q) q = 0; if (KEEPSTR || !q) o[n++] = *s; continue; }
         if (*s == L'"' || *s == L'\'' || *s == L'`') { q = *s; o[n++] = *s; continue; }
         if (*s == L'/' && s[1] == L'/') break;
         if (hashCom && *s == L'#') break;
@@ -193,14 +194,14 @@ static void buildCode(void) {
         if (cur < 0) continue;
         if (lang == 2) {
             int ind = indentOf(L[i]); if (ind <= pyInd) { N[cur].end = i - 1; cur = -1; i--; continue; }
-            if (flowAt(c, fl, 2)) rowAdd(cur, i, (ind - pyInd) / 4 - 1 < 0 ? 0 : (ind - pyInd) / 4 - 1, fl);
+            if (flowAt(c, fl, 2)) { static wchar_t cs[1024]; KEEPSTR = 1; codeOnly(L[i], cs, 1024, 1); KEEPSTR = 0; flowAt(cs, fl, 2); rowAdd(cur, i, (ind - pyInd) / 4 - 1 < 0 ? 0 : (ind - pyInd) / 4 - 1, fl); }
             N[cur].end = i; continue;
         }
         if (bodyDepth < 0) { if (wcschr(c, L'{')) { bodyDepth = 0; depth = 0; } else continue; }   /* 여는 { 가 다음 줄에 */
         int d0 = depth;
         int opens = 0, closes = 0; for (const wchar_t *q = c; *q; q++) { if (*q == L'{') opens++; else if (*q == L'}') closes++; }
         int lead = *p == L'}';
-        if (flowAt(c, fl, lang)) rowAdd(cur, i, (lead ? d0 - 1 : d0) - 1 < 0 ? 0 : (lead ? d0 - 1 : d0) - 1, fl);
+        if (flowAt(c, fl, lang)) { static wchar_t cs[1024]; KEEPSTR = 1; codeOnly(s, cs, 1024, 0); KEEPSTR = 0; flowAt(cs, fl, lang); rowAdd(cur, i, (lead ? d0 - 1 : d0) - 1 < 0 ? 0 : (lead ? d0 - 1 : d0) - 1, fl); }
         depth += opens - closes; N[cur].end = i;
         if (depth <= 0 && (opens || closes)) { if (N[cur].kind == K_CLASS) {} cur = -1; }
     }
@@ -351,7 +352,7 @@ static void placeCode(HDC dc, int W) {
 static void placeProject(int W) {
     int maxD = -1; for (int i = 0; i < NN; i++) if (N[i].depth > maxD) maxD = N[i].depth;
     MAINN = N[0].lane;
-    int bw = S(150), gap = S(12), x0 = S(12), y = S(14), avail = W - S(24) - S(18);   /* 오른쪽 18 = 되돌아가는 줄 자리 */
+    int bw = S(150), gap = S(12), x0 = S(22), y = S(14), avail = W - S(34) - S(18);   /* 왼쪽 22 = 단계를 건너뛰는 줄 · 오른쪽 18 = 되돌아가는 줄 */   /* 오른쪽 18 = 되돌아가는 줄 자리 */
     int per = (avail + gap) / (bw + gap); if (per < 1) per = 1;
     if (per == 1) bw = avail;
     for (int d = 0; d <= maxD + 1; d++) {
@@ -389,10 +390,11 @@ static void curve(HDC dc, int x1, int y1, int x2, int y2, COLORREF c, int style,
     LOGBRUSH lb = {BS_SOLID, c, 0}; HPEN p = ExtCreatePen(PS_GEOMETRIC | style | PS_ENDCAP_FLAT, wd, &lb, 0, NULL); HGDIOBJ o = SelectObject(dc, p);
     int my = (y1 + y2) / 2; POINT pt[4] = {{x1, y1}, {x1, my}, {x2, my}, {x2, y2}}; PolyBezier(dc, pt, 4); SelectObject(dc, o); DeleteObject(p);
 }
-static void arrowHead(HDC dc, int x, int y, int dir, COLORREF c) {   /* dir 0 = 아래 · 1 = 왼쪽 */
+static void arrowHead(HDC dc, int x, int y, int dir, COLORREF c) {   /* dir 0 = 아래 · 1 = 왼쪽 · 2 = 오른쪽 */
     POINT p[3]; int a = S(4);
     if (dir == 0) { p[0].x = x - a; p[0].y = y - a - 1; p[1].x = x + a; p[1].y = y - a - 1; p[2].x = x; p[2].y = y; }
-    else { p[0].x = x + a + 1; p[0].y = y - a; p[1].x = x + a + 1; p[1].y = y + a; p[2].x = x; p[2].y = y; }
+    else if (dir == 1) { p[0].x = x + a + 1; p[0].y = y - a; p[1].x = x + a + 1; p[1].y = y + a; p[2].x = x; p[2].y = y; }
+    else { p[0].x = x - a - 1; p[0].y = y - a; p[1].x = x - a - 1; p[1].y = y + a; p[2].x = x; p[2].y = y; }   /* 2 = 오른쪽 */
     HBRUSH b = CreateSolidBrush(c); HPEN pn = CreatePen(PS_SOLID, 1, c); HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, pn); Polygon(dc, p, 3); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(b); DeleteObject(pn);
 }
 static int related(int e) { return HOV >= 0 && (E[e].a == HOV || E[e].b == HOV); }
@@ -457,7 +459,11 @@ static void drawProject(HDC dc, int W) {
         COLORREF c = rel ? C(JDH_C_ACCENT) : mixC(bg, dm, 50); int wd = rel ? S(2) : 1;
         if (E[e].kind == 0 && !rel) c = mixC(bg, C(JDH_C_TYPE), 55);
         int st = E[e].kind == 1 ? PS_DASH : E[e].kind == 2 ? PS_DOT : PS_SOLID;
-        if (b->y > a->y) { int x1 = a->x + a->w / 2, y1 = a->y + a->h + y0, x2 = b->x + b->w / 2, y2 = b->y + y0 - S(1); curve(dc, x1, y1, x2, y2 - S(5), c, st, wd); arrowHead(dc, x2, y2, 0, c); }
+        if (b->y > a->y + a->h + S(40)) {   /* 두 단계 넘게 내려감: 사이의 상자를 피해 왼쪽 가장자리로 */
+            int lx = S(6) + (e % 3) * S(3), y1 = a->y + a->h / 2 + y0 + (e % 3) * S(3), y2 = b->y + b->h / 2 + y0;
+            line(dc, a->x, y1, lx, y1, c, st, wd); line(dc, lx, y1, lx, y2, c, st, wd); line(dc, lx, y2, b->x - S(5), y2, c, st, wd); arrowHead(dc, b->x - 1, y2, 2, c);
+        }
+        else if (b->y > a->y) { int x1 = a->x + a->w / 2, y1 = a->y + a->h + y0, x2 = b->x + b->w / 2, y2 = b->y + y0 - S(1); curve(dc, x1, y1, x2, y2 - S(5), c, st, wd); arrowHead(dc, x2, y2, 0, c); }
         else if (b->y == a->y && abs(b->x - a->x) <= a->w + S(16)) {   /* 같은 줄 바로 옆: 곧게 */
             int y1 = a->y + a->h / 2 + y0, x1 = b->x > a->x ? a->x + a->w : a->x, x2 = b->x > a->x ? b->x - S(1) : b->x + b->w + S(1);
             line(dc, x1, y1, x2 + (b->x > a->x ? -S(5) : S(5)), y1, c, st, wd); { POINT p[3]; int s = S(4), d = b->x > a->x ? -1 : 1; p[0].x = x2 + d * (s + 1); p[0].y = y1 - s; p[1].x = x2 + d * (s + 1); p[1].y = y1 + s; p[2].x = x2; p[2].y = y1;
