@@ -198,7 +198,7 @@
   "S_JBXDOC": "> %ls — user library manual (read-only)",
   "S_EXP": "Experimental",
   "S_EXP_ON": "Turn on experimental features",
-  "S_EXP_NOTE": "New features from 0.10.0 on ship as experimental. While off, code that uses them fails the check. Applies after 「Save and restart」.",
+  "S_EXP_NOTE": "New features in minor patches (versions ending in a letter, like 0.9.5a) ship as experimental. While off, code that uses them fails the check. Applies after 「Save and restart」.",
   "S_EXP_TAG": "experimental",
   "S_JBP_VERBAD": "This plugin does not support this Dev. version (%ls) (supported: %ls). It cannot be turned on even if installed.",
   "S_PL_ANYVER": "any version",

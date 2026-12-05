@@ -10,6 +10,7 @@ Added
 · Dev. always starts at the start window (it no longer reopens the last project)
 · Plugins: language files also work on Dev. 0.9.4 and older (keys were shown instead of text)
 · Fixed: after opening Settings, plugin-to-plugin calls (h->plugin) and jdh_plugin_stop on close were lost
+· Experimental features = new features in minor patches (versions ending in a letter, like 0.9.5a) (description fixed · 0.9.5a's features are not gated)
 
 0.9.5
 Added
