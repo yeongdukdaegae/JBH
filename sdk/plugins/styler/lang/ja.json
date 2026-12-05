@@ -24,5 +24,14 @@
   "OPT_VARS": "Styler · 変数を借りる矢印 (obj.id.変数 · extends · 黄)",
   "OPT_LIBS": "Styler · ライブラリ (Use の名札 · 下の「ライブラリ」欄)",
   "OPT_LONE": "Styler · 何ともつながっていないファイル (プロジェクト)",
-  "OPT_SIG": "Styler · 関数の頭 (引数)"
+  "OPT_SIG": "Styler · 関数の頭 (引数)",
+  "VIEW": "表示",
+  "VIEW_TITLE_CODE": "Styler 表示 — コード",
+  "VIEW_TITLE_PROJ": "Styler 表示 — プロジェクト",
+  "SEARCH": "検索 (名前)",
+  "SHOW_ALL": "すべて表示",
+  "VIEW_HINT": "チェックを外すと非表示 (Dev. を閉じると元に戻ります) · ライブラリを右クリックすると、それを使うものだけ強調",
+  "SHOWN": "  ·  表示中 %d / %d",
+  "HL_ON": "Styler: %ls を使うものだけ強調します (もう一度右クリックで解除)",
+  "HL_OFF": "Styler: 強調を解除しました"
 }

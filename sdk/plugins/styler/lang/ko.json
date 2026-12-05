@@ -24,5 +24,14 @@
   "OPT_VARS": "Styler · 변수를 퍼오는 화살표 (obj.id.변수 · extends · 노랑)",
   "OPT_LIBS": "Styler · 라이브러리 (Use 이름표 · 아래 「라이브러리」 칸)",
   "OPT_LONE": "Styler · 아무것과도 잇지 않은 파일 (프로젝트)",
-  "OPT_SIG": "Styler · 함수 머리 (매개변수)"
+  "OPT_SIG": "Styler · 함수 머리 (매개변수)",
+  "VIEW": "표시",
+  "VIEW_TITLE_CODE": "Styler 표시 — 코드",
+  "VIEW_TITLE_PROJ": "Styler 표시 — 프로젝트",
+  "SEARCH": "검색 (이름)",
+  "SHOW_ALL": "모두 보이기",
+  "VIEW_HINT": "체크를 풀면 숨깁니다 (Dev. 를 닫으면 다시 보임) · 라이브러리를 우클릭하면 그걸 쓰는 것만 강조",
+  "SHOWN": "  ·  보이는 것 %d / %d",
+  "HL_ON": "Styler: %ls 를 쓰는 것만 강조합니다 (다시 우클릭하면 풂)",
+  "HL_OFF": "Styler: 강조를 풀었습니다"
 }

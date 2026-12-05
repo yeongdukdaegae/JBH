@@ -24,5 +24,14 @@
   "OPT_VARS": "Styler · 借用变量的箭头 (obj.id.变量 · extends · 黄色)",
   "OPT_LIBS": "Styler · 库 (Use 标签 · 下方「库」栏)",
   "OPT_LONE": "Styler · 未与任何文件连接的文件 (项目)",
-  "OPT_SIG": "Styler · 函数头 (参数)"
+  "OPT_SIG": "Styler · 函数头 (参数)",
+  "VIEW": "显示",
+  "VIEW_TITLE_CODE": "Styler 显示 — 代码",
+  "VIEW_TITLE_PROJ": "Styler 显示 — 项目",
+  "SEARCH": "搜索 (名称)",
+  "SHOW_ALL": "全部显示",
+  "VIEW_HINT": "取消勾选即隐藏 (关闭 Dev. 后恢复) · 右键单击库，只突出显示使用它的部分",
+  "SHOWN": "  ·  显示 %d / %d",
+  "HL_ON": "Styler: 只突出显示使用 %ls 的部分 (再次右键单击取消)",
+  "HL_OFF": "Styler: 已取消突出显示"
 }

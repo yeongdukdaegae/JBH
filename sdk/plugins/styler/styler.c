@@ -7,6 +7,8 @@
  *                변수를 퍼오는 연결 (obj.id.변수 · jaw.extends) 은 다른 색 화살표 · 라이브러리 (Use) 는 화살표 없이 아래 「라이브러리」 칸에
  *   카드 · 줄을 누르면 그 자리가 편집기 가운데로 · 파일 상자를 누르면 그 파일을 엶 · Use 이름표를 누르면 그 라이브러리 파일 · 휠 · 오른쪽 스크롤 막대 (누르면 그 자리 · 끌기)
  *   설정 창 「표시」 탭의 「플러그인」 줄 = 무엇을 보일지 · 사이드바 머리의 □ = 전체화면 (편집기 · 디버그 로그 자리까지)
+ *   머리 줄 오른쪽 구석 「표시」 = 검색 (이름이 맞는 노드만) · 체크를 풀어 숨기기 (이번 실행 동안만) · 「모두 보이기」
+ *   마우스를 올리면 그 노드와 이어진 노드도 강조 · 라이브러리를 우클릭하면 그걸 쓰는 것만 강조 (다시 우클릭하면 풂)
  *   글을 고치면 잠깐 쉰 뒤 (0.7 초) 다시 그림 · 저장 · 탭 바꿈 · 프로젝트 열기 때도
  *
  *   만들기: jdh plugin build sdk/plugins/styler → jdh plugin pack sdk/plugins/styler
@@ -51,6 +53,15 @@ static Edge E[MAXE]; static int NE;
 static wchar_t LIBS[24][48], LIBP[24][MAX_PATH]; static int NLIB; static RECT CHIP[24];   /* 코드: Use 한 라이브러리 (LIBP = Use "경로" 의 경로) · 이름표 자리 */
 static wchar_t HEAD[160], NOTE[200];
 static int LSTART[20000], NLINE;                                          /* 줄 → 글자 위치 (누르면 그 줄로) */
+static wchar_t LIBA[24][48];                                              /* 코드: Use … call 별칭 (우클릭 강조) */
+typedef struct { int a, b; } UEdge; static UEdge UE[MAXE]; static int NUE;  /* 프로젝트: Use 연결 (화살표는 안 그림 · 우클릭 강조에만) */
+/* 표시 설정 (머리 줄 오른쪽 구석 「표시」 · 0.9.5a · 사용자): 검색 = 이름이 맞는 노드만 · 체크를 풀면 숨김 (이번 실행 동안만) · 라이브러리 우클릭 = 그걸 쓰는 것만 강조 */
+static wchar_t FILTER[64];
+static wchar_t *HID[2][256]; static int NHID[2];
+typedef struct { wchar_t key[MAX_PATH], label[160]; int hidden; } AllItem; static AllItem ALL[MAXN]; static int NALL;   /* 지금 보기의 모든 노드 (숨긴 것도) */
+static wchar_t LIBHL[MAX_PATH]; static int LIBHLM = -1, HLON; static unsigned char HLN[MAXN];   /* 강조할 라이브러리 (프로젝트 = 경로 · 코드 = 별칭) · HLN = 1 쓰는 노드 · 2 그 라이브러리 */
+static HWND OPTW, OPTE, OPTL, OPTB; static RECT OPTBTN; static HBRUSH OPTBR;
+static unsigned char REL[MAXN];   /* 마우스를 올린 노드와 이어진 노드 (연결 · Use) */
 
 static int nodeAdd(int kind, int line, const wchar_t *name, const wchar_t *sig) {
     if (NN >= MAXN) return -1; Node *n = &N[NN]; memset(n, 0, sizeof *n);
@@ -174,7 +185,7 @@ static int flowAt(const wchar_t *c, wchar_t *o, int lang) {   /* 갈래 줄 → 
 static int indentOf(const wchar_t *s) { int n = 0; for (; *s == L' ' || *s == L'\t'; s++) n += *s == L'\t' ? 4 : 1; return n; }
 
 static void buildCode(void) {
-    NN = NR = NE = NLIB = 0; HEAD[0] = NOTE[0] = 0;
+    NN = NR = NE = NLIB = NUE = 0; HEAD[0] = NOTE[0] = 0;
     const wchar_t *path = H->file(); int lang = langOf(path);
     if (!path[0]) { wcscpy(NOTE, T(L"NO_TAB")); return; }
     { const wchar_t *b = wcsrchr(path, L'\\'); wcsncpy(HEAD, b ? b + 1 : path, 159); }
@@ -196,7 +207,9 @@ static void buildCode(void) {
             const wchar_t *q = skipWs(p + 3); wchar_t lb[48]; int k = 0; LIBP[NLIB][0] = 0;
             if (*q == L'"' || startsW(q, L"c") || startsW(q, L"cpp") || startsW(q, L"cs") || startsW(q, L"python")) { wchar_t qp[MAX_PATH]; if (quoted(s, qp, MAX_PATH)) { const wchar_t *bn = wcsrchr(qp, L'/'); wcsncpy(lb, bn ? bn + 1 : qp, 47); lb[47] = 0; wcscpy(LIBP[NLIB], qp); k = 1; } }
             if (!k) { while (isId(q[k]) && k < 47) { lb[k] = q[k]; k++; } lb[k] = 0; }
-            if (k) wcscpy(LIBS[NLIB++], lb);
+            if (k) { wcscpy(LIBS[NLIB], lb); LIBA[NLIB][0] = 0;
+                const wchar_t *cl = wcsstr(c, L" call "); if (cl) { cl = skipWs(cl + 6); int m = 0; while (isId(cl[m]) && m < 47) { LIBA[NLIB][m] = cl[m]; m++; } LIBA[NLIB][m] = 0; }
+                NLIB++; }
             continue;
         }
         if (lang == 0 && startsW(p, L"Lib") && !HEAD[0]) continue;
@@ -278,7 +291,7 @@ static int fileByRel(const wchar_t *base, const wchar_t *rel) {   /* base 폴더
 }
 static void dirOf(const wchar_t *p, wchar_t *o) { wcsncpy(o, p, MAX_PATH - 1); o[MAX_PATH - 1] = 0; wchar_t *s = wcsrchr(o, L'\\'); if (s) *s = 0; }
 static void buildProject(void) {
-    NN = NR = NE = NLIB = 0; HEAD[0] = NOTE[0] = 0;
+    NN = NR = NE = NLIB = NUE = 0; HEAD[0] = NOTE[0] = 0;
     const wchar_t *pr = H->project(); if (!pr[0]) { wcscpy(NOTE, T(L"NO_PROJECT")); return; }
     wcsncpy(ROOT, pr, MAX_PATH - 1); RL = (int)wcslen(ROOT); while (RL && ROOT[RL - 1] == L'\\') ROOT[--RL] = 0;
     scanDir(ROOT, 0);
@@ -352,7 +365,7 @@ static void buildProject(void) {
     }
     /* 라이브러리 (Lib id 가 있는 .jbl · Use 로 쓰인 파일) 는 계층에 넣지 않음 — 아래 「라이브러리」 칸에 화살표 없이 · 쓴 쪽 상자에는 Use 수 */
     for (int i = 0; i < NN; i++) N[i].lib = libId[i][0] != 0;
-    for (int e = 0; e < NE; e++) if (E[e].kind == 0) { N[E[e].b].lib = 1; N[E[e].a].nuse++; }
+    for (int e = 0; e < NE; e++) if (E[e].kind == 0) { N[E[e].b].lib = 1; N[E[e].a].nuse++; if (NUE < MAXE) { UE[NUE].a = E[e].a; UE[NUE].b = E[e].b; NUE++; } }
     { int m = 0; for (int e = 0; e < NE; e++) if (!N[E[e].a].lib && !N[E[e].b].lib && E[e].kind != 0 && (O_VAR || E[e].kind != 4)) E[m++] = E[e]; NE = m; }
     if (mainN >= 0 && N[mainN].lib) N[mainN].lib = 0;
     for (int e = 0; e < NE; e++) { N[E[e].a].nout++; N[E[e].b].nin++; }
@@ -449,6 +462,11 @@ static void arrowHead(HDC dc, int x, int y, int dir, COLORREF c) {   /* dir 0 = 
     else { p[0].x = x - a - 1; p[0].y = y - a; p[1].x = x - a - 1; p[1].y = y + a; p[2].x = x; p[2].y = y; }   /* 2 = 오른쪽 */
     HBRUSH b = CreateSolidBrush(c); HPEN pn = CreatePen(PS_SOLID, 1, c); HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, pn); Polygon(dc, p, 3); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(b); DeleteObject(pn);
 }
+static void relCompute(void) {
+    memset(REL, 0, sizeof REL); if (HOV < 0) return;
+    for (int e = 0; e < NE; e++) { if (E[e].a == HOV) REL[E[e].b] = 1; else if (E[e].b == HOV) REL[E[e].a] = 1; }
+    if (MODE == 1) for (int e = 0; e < NUE; e++) { if (UE[e].a == HOV) REL[UE[e].b] = 1; else if (UE[e].b == HOV) REL[UE[e].a] = 1; }
+}
 static int related(int e) { return HOV >= 0 && (E[e].a == HOV || E[e].b == HOV); }   /* HOV = 상자 · -1 = 없음 · -2 - i = Use 이름표 i */
 
 static void drawCode(HDC dc, int W) {
@@ -460,7 +478,7 @@ static void drawCode(HDC dc, int W) {
         HGDIOBJ o = SelectObject(dc, FS);
         for (int i = 0; i < NLIB; i++) {
             SIZE z; GetTextExtentPoint32W(dc, LIBS[i], (int)wcslen(LIBS[i]), &z); int bw = z.cx + S(14); if (cx + bw > x + w && cx > x) { cx = x; cy += S(24); }
-            int hv = HOV == -2 - i; SetRect(&CHIP[i], cx, cy - y0, cx + bw, cy - y0 + S(20));
+            int hv = HOV == -2 - i || (LIBHLM == 0 && !_wcsicmp(LIBHL, LIBA[i][0] ? LIBA[i] : LIBS[i])); SetRect(&CHIP[i], cx, cy - y0, cx + bw, cy - y0 + S(20));
             box(dc, cx, cy, bw, S(20), hv ? mixC(pn, C(JDH_C_ACCENT), 15) : pn, hv ? C(JDH_C_ACCENT) : ln, S(4)); text(dc, FS, C(JDH_C_TYPE), cx, cy, bw, S(20), LIBS[i], DT_CENTER | DT_VCENTER | DT_SINGLELINE); cx += bw + S(6);
         }
         SelectObject(dc, o);
@@ -470,35 +488,37 @@ static void drawCode(HDC dc, int W) {
     for (int e = 0; e < NE; e++) {
         Node *a = &N[E[e].a], *b = &N[E[e].b]; int lx = laneX0 + (e % 5) * S(5);
         COLORREF c = related(e) ? C(JDH_C_KEYWORD) : mixC(bg, dm, 55); int wd = related(e) ? S(2) : 1;
+        if (HLON && !related(e) && !(HLN[E[e].a] && HLN[E[e].b])) c = mixC(bg, dm, 22);
         int ya = a->y + y0 + S(15) + (e % 3) * S(4), yb = b->y + y0 + S(15);
         line(dc, a->x + a->w, ya, lx, ya, c, PS_SOLID, wd); line(dc, lx, ya, lx, yb, c, PS_SOLID, wd); line(dc, lx, yb, b->x + b->w + S(5), yb, c, PS_SOLID, wd); arrowHead(dc, b->x + b->w + 1, yb, 1, c);
     }
     for (int i = 0; i < NN; i++) {
         Node *n = &N[i]; int y = n->y + y0; if (y > S(4000) || y + n->h < 0) continue;
-        int hov = HOV == i;
-        box(dc, n->x, y, n->w, n->h, pn, hov ? C(JDH_C_ACCENT) : ln, S(6));
+        int hov = HOV == i, rel = REL[i], dim = HLON && !HLN[i], hl = HLON && HLN[i];
+        COLORREF ctx = dim ? mixC(bg, tx, 35) : tx, cdm = dim ? mixC(bg, dm, 40) : dm;
+        box(dc, n->x, y, n->w, n->h, hl || rel ? mixC(pn, C(JDH_C_ACCENT), hl ? 16 : 9) : dim ? mixC(bg, pn, 50) : pn, hov || rel || hl ? C(JDH_C_ACCENT) : ln, S(6));
         /* 머리: 종류 · 이름 · 줄 번호 */
         const wchar_t *tag = n->kind == K_RUN ? L"run" : n->kind == K_CLASS ? L"class" : L"func";
-        COLORREF tc = n->kind == K_RUN ? C(JDH_C_KEYWORD) : n->kind == K_CLASS ? C(JDH_C_TYPE) : C(JDH_C_NUMBER);
+        COLORREF tc = n->kind == K_RUN ? C(JDH_C_KEYWORD) : n->kind == K_CLASS ? C(JDH_C_TYPE) : C(JDH_C_NUMBER); if (dim) tc = mixC(bg, tc, 35);
         { HBRUSH b = CreateSolidBrush(tc); RECT r = {n->x + 1, y + S(6), n->x + S(4), y + S(24)}; FillRect(dc, &r, b); DeleteObject(b); }
         text(dc, FC, tc, n->x + S(12), y + S(6), S(44), S(18), tag, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         wchar_t ln_[24]; _snwprintf(ln_, 24, L"%d", n->line + 1);
-        text(dc, FS, dm, n->x, y + S(6), n->w - S(10), S(18), ln_, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-        if (n->kind != K_RUN) text(dc, FB, tx, n->x + S(12) + S(40), y + S(6), n->w - S(100), S(18), n->name, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-        else { wchar_t t[48]; _snwprintf(t, 48, T(L"LINES"), n->end - n->line + 1); text(dc, FS, dm, n->x + S(12) + S(40), y + S(6), n->w - S(100), S(18), t, DT_LEFT | DT_VCENTER | DT_SINGLELINE); }
+        text(dc, FS, cdm, n->x, y + S(6), n->w - S(10), S(18), ln_, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        if (n->kind != K_RUN) text(dc, FB, ctx, n->x + S(12) + S(40), y + S(6), n->w - S(100), S(18), n->name, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        else { wchar_t t[48]; _snwprintf(t, 48, T(L"LINES"), n->end - n->line + 1); text(dc, FS, cdm, n->x + S(12) + S(40), y + S(6), n->w - S(100), S(18), t, DT_LEFT | DT_VCENTER | DT_SINGLELINE); }
         int ry = y + S(28);
-        if (n->sig[0]) { text(dc, FC, dm, n->x + S(12), ry - S(2), n->w - S(20), S(18), n->sig, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS); ry += S(18); }
+        if (n->sig[0]) { text(dc, FC, cdm, n->x + S(12), ry - S(2), n->w - S(20), S(18), n->sig, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS); ry += S(18); }
         if (n->nrow) { line(dc, n->x + S(8), ry, n->x + n->w - S(8), ry, ln, PS_SOLID, 1); ry += S(4); }
         for (int k = 0; k < n->nrow; k++) {
             Row *r = &R[n->row0 + k]; int ix = n->x + S(14) + r->depth * S(14);
-            for (int d = 0; d < r->depth && d < 10; d++) line(dc, n->x + S(18) + d * S(14), ry, n->x + S(18) + d * S(14), ry + S(19), mixC(pn, dm, 40), PS_SOLID, 1);   /* 들여쓰기 안내선 */
-            COLORREF kc = tx; if (!wcsncmp(r->txt, L"jaw.", 4) || wcsstr(r->txt, L"Scene")) kc = C(JDH_C_TYPE); else kc = C(JDH_C_KEYWORD);
+            for (int d = 0; d < r->depth && d < 10; d++) line(dc, n->x + S(18) + d * S(14), ry, n->x + S(18) + d * S(14), ry + S(19), mixC(pn, cdm, 40), PS_SOLID, 1);   /* 들여쓰기 안내선 */
+            COLORREF kc = ctx; if (!wcsncmp(r->txt, L"jaw.", 4) || wcsstr(r->txt, L"Scene")) kc = C(JDH_C_TYPE); else kc = C(JDH_C_KEYWORD); if (dim) kc = mixC(bg, kc, 35);
             /* 첫 낱말만 색 · 나머지는 흐리게 */
             int kw = 0; while (r->txt[kw] && (isId(r->txt[kw]) || r->txt[kw] == L'.')) kw++;
             wchar_t a[96]; wcsncpy(a, r->txt, kw); a[kw] = 0;
             HGDIOBJ o = SelectObject(dc, FC); SIZE z; GetTextExtentPoint32W(dc, a, kw, &z); SelectObject(dc, o);
             text(dc, FC, kc, ix, ry, n->w, S(19), a, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-            text(dc, FC, dm, ix + z.cx, ry, n->x + n->w - S(10) - ix - z.cx, S(19), r->txt + kw, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            text(dc, FC, cdm, ix + z.cx, ry, n->x + n->w - S(10) - ix - z.cx, S(19), r->txt + kw, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
             ry += S(19);
         }
     }
@@ -511,6 +531,7 @@ static void drawProject(HDC dc, int W) {
         Node *a = &N[E[e].a], *b = &N[E[e].b]; int rel = related(e);
         COLORREF c = rel ? C(JDH_C_ACCENT) : mixC(bg, dm, 50); int wd = rel ? S(2) : 1;
         if (E[e].kind == 4) { c = rel ? C(JDH_C_STRING) : mixC(bg, C(JDH_C_STRING), 70); }   /* 변수를 퍼옴 = 노랑 */
+        if (HLON && !rel) { c = mixC(bg, dm, 22); wd = 1; }   /* 라이브러리 강조 중: 나머지 줄은 흐리게 */
         int st = E[e].kind == 1 ? PS_DASH : E[e].kind == 2 ? PS_DOT : PS_SOLID;
         if (b->y > a->y + a->h + S(40)) {   /* 두 단계 넘게 내려감: 사이의 상자를 피해 왼쪽 가장자리로 */
             int lx = S(6) + (e % 3) * S(3), y1 = a->y + a->h / 2 + y0 + (e % 3) * S(3), y2 = b->y + b->h / 2 + y0;
@@ -536,14 +557,15 @@ static void drawProject(HDC dc, int W) {
         text(dc, FS, dm, S(12), y - S(24), W, S(18), t, DT_LEFT | DT_VCENTER | DT_SINGLELINE); line(dc, S(20) + z.cx, y - S(15), W - S(12), y - S(15), ln, PS_SOLID, 1); }
     for (int i = 0; i < NN; i++) {
         Node *n = &N[i]; int y = n->y + y0; if (y > S(6000) || y + n->h < 0) continue;
-        int hov = HOV == i, mn = i == MAINN;
-        box(dc, n->x, y, n->w, n->h, hov ? mixC(pn, C(JDH_C_ACCENT), 12) : pn, hov || mn ? C(JDH_C_ACCENT) : ln, S(6));
-        int lang = langOf(n->name); COLORREF tc = lang == 0 ? (wcsstr(n->name, L".jbl") ? C(JDH_C_TYPE) : C(JDH_C_KEYWORD)) : lang == 2 ? C(JDH_C_STRING) : C(JDH_C_NUMBER);
+        int hov = HOV == i, mn = i == MAINN, rel = REL[i], dim = HLON && !HLN[i], hl = HLON && HLN[i];
+        COLORREF ntx = dim ? mixC(bg, tx, 35) : tx, ndm = dim ? mixC(bg, dm, 40) : dm;
+        box(dc, n->x, y, n->w, n->h, hov || rel || hl ? mixC(pn, C(JDH_C_ACCENT), hov ? 12 : hl == 2 || HLN[i] == 2 ? 22 : 9) : dim ? mixC(bg, pn, 50) : pn, hov || mn || rel || hl ? C(JDH_C_ACCENT) : ln, S(6));
+        int lang = langOf(n->name); COLORREF tc = lang == 0 ? (wcsstr(n->name, L".jbl") ? C(JDH_C_TYPE) : C(JDH_C_KEYWORD)) : lang == 2 ? C(JDH_C_STRING) : C(JDH_C_NUMBER); if (dim) tc = mixC(bg, tc, 35);
         { HBRUSH b = CreateSolidBrush(tc); RECT r = {n->x + 1, y + S(8), n->x + S(4), y + n->h - S(8)}; FillRect(dc, &r, b); DeleteObject(b); }
-        text(dc, FB, tx, n->x + S(12), y + S(6), n->w - S(18), S(20), n->name, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        text(dc, FB, ntx, n->x + S(12), y + S(6), n->w - S(18), S(20), n->name, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         wchar_t us[24] = L""; if (n->nuse && O_LIB) _snwprintf(us, 24, L"  Use %d", n->nuse);
         wchar_t info[200]; _snwprintf(info, 200, T(L"INFO"), n->sig[0] ? n->sig : L"", n->sig[0] ? L"  " : L"", n->nlines, us, mn ? L"  main" : L"");
-        text(dc, FS, dm, n->x + S(12), y + S(26), n->w - S(18), S(18), info, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        text(dc, FS, ndm, n->x + S(12), y + S(26), n->w - S(18), S(18), info, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
 }
 static void paintView(HDC dc0) {
@@ -569,9 +591,17 @@ static void paintView(HDC dc0) {
     box(dc, sx + MODE * sw + S(2), sy + S(2), sw - S(4), sh - S(4), C(JDH_C_ACCENT2), C(JDH_C_ACCENT2), S(4));
     text(dc, FN, MODE == 0 ? tx : dm, sx, sy, sw, sh, T(L"TAB_CODE"), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     text(dc, FN, MODE == 1 ? tx : dm, sx + sw, sy, sw, sh, T(L"TAB_PROJECT"), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    text(dc, FS, dm, S(12), S(36), W - S(24), S(22), HEAD, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    {   /* 오른쪽 구석 「표시」: 검색 · 숨기기 창 (걸러 낸 것이 있으면 강조색) */
+        const wchar_t *vt = T(L"VIEW"); HGDIOBJ o = SelectObject(dc, FN); SIZE z; GetTextExtentPoint32W(dc, vt, (int)wcslen(vt), &z); SelectObject(dc, o);
+        int bw = z.cx + S(20), act = FILTER[0] || NHID[MODE] || HLON; SetRect(&OPTBTN, W - S(10) - bw, sy, W - S(10), sy + sh);
+        box(dc, OPTBTN.left, sy, bw, sh, act ? mixC(pn, C(JDH_C_ACCENT), 18) : bg, act ? C(JDH_C_ACCENT) : ln, S(5));
+        text(dc, FN, act ? tx : dm, OPTBTN.left, sy, bw, sh, vt, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
+    { wchar_t hd[260]; wcsncpy(hd, HEAD, 259); hd[259] = 0;
+      if (NALL > NN) { wchar_t f[80]; _snwprintf(f, 80, T(L"SHOWN"), NN, NALL); f[79] = 0; wcsncat(hd, f, 259 - wcslen(hd)); }
+      text(dc, FS, dm, S(12), S(36), W - S(24), S(22), hd, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS); }
     if (MODE == 1 && NN) {   /* 선 모양 = 연결 종류 (작게) */
-        int lx = sx + sw * 2 + S(12); if (lx + S(190) < W) {
+        int lx = sx + sw * 2 + S(12); if (lx + S(190) < OPTBTN.left - S(8)) {
             line(dc, lx, sy + sh / 2, lx + S(14), sy + sh / 2, mixC(bg, C(JDH_C_STRING), 70), PS_SOLID, 2); text(dc, FS, dm, lx + S(18), sy, S(30), sh, T(L"LEG_VAR"), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             line(dc, lx + S(52), sy + sh / 2, lx + S(66), sy + sh / 2, mixC(bg, dm, 60), PS_DASH, 1); text(dc, FS, dm, lx + S(70), sy, S(44), sh, L"setup", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             line(dc, lx + S(112), sy + sh / 2, lx + S(126), sy + sh / 2, mixC(bg, dm, 60), PS_DOT, 1); text(dc, FS, dm, lx + S(130), sy, S(60), sh, L"import", DT_LEFT | DT_VCENTER | DT_SINGLELINE); }
@@ -583,13 +613,49 @@ static void paintView(HDC dc0) {
 
 /* ---------------------------------------------------------------- 다시 짓기 · 입력 */
 static void clampTop(void) { RECT r; GetClientRect(VW, &r); int vis = r.bottom - S(64), mx = CONTH - vis; if (mx < 0) mx = 0; if (TOP > mx) TOP = mx; if (TOP < 0) TOP = 0; }
+static int hidIs(const wchar_t *k) { for (int i = 0; i < NHID[MODE]; i++) if (!wcscmp(HID[MODE][i], k)) return 1; return 0; }
+static void hidSet(const wchar_t *k, int on) {
+    for (int i = 0; i < NHID[MODE]; i++) if (!wcscmp(HID[MODE][i], k)) { if (!on) { free(HID[MODE][i]); HID[MODE][i] = HID[MODE][--NHID[MODE]]; } return; }
+    if (on && NHID[MODE] < 256) { wchar_t *d = _wcsdup(k); if (d) HID[MODE][NHID[MODE]++] = d; }
+}
+static int hasI(const wchar_t *s, const wchar_t *w) { size_t n = wcslen(w); if (!n) return 1; for (; *s; s++) if (!_wcsnicmp(s, w, n)) return 1; return 0; }
+static void applyFilter(void) {   /* 지은 그림에서 숨긴 노드 · 검색에 안 맞는 노드를 뺌 (ALL 에는 모두 남김 — 표시 설정 목록) */
+    static int map[MAXN]; int m = 0, runk = 0, mainN = MODE == 1 && NN ? N[0].lane : -1;
+    NALL = 0;
+    for (int i = 0; i < NN; i++) {
+        AllItem *a = &ALL[NALL++];
+        if (MODE == 1) { wcsncpy(a->key, N[i].path, MAX_PATH - 1); a->key[MAX_PATH - 1] = 0; if (N[i].sig[0]) _snwprintf(a->label, 160, L"%ls\\%ls", N[i].sig, N[i].name); else wcsncpy(a->label, N[i].name, 159); }
+        else { if (N[i].kind == K_RUN) { _snwprintf(a->key, MAX_PATH, L"%ls|run#%d", H->file(), runk++); _snwprintf(a->label, 160, L"run  (%d)", N[i].line + 1); }
+               else { _snwprintf(a->key, MAX_PATH, L"%ls|%d:%ls", H->file(), N[i].kind, N[i].name); _snwprintf(a->label, 160, L"%ls %ls", N[i].kind == K_CLASS ? L"class" : L"func", N[i].name); }
+               a->key[MAX_PATH - 1] = 0; }
+        a->label[159] = 0; a->hidden = hidIs(a->key);
+        int keep = !a->hidden && hasI(a->label, FILTER);
+        map[i] = keep ? m : -1; if (keep) { if (m != i) N[m] = N[i]; m++; }
+    }
+    if (m == NN) return;
+    int k = 0; for (int e = 0; e < NE; e++) { int a = map[E[e].a], b = map[E[e].b]; if (a >= 0 && b >= 0) { E[k] = E[e]; E[k].a = a; E[k].b = b; k++; } } NE = k;
+    k = 0; for (int e = 0; e < NUE; e++) { int a = map[UE[e].a], b = map[UE[e].b]; if (a >= 0 && b >= 0) { UE[k].a = a; UE[k].b = b; k++; } } NUE = k;
+    NN = m; if (MODE == 1 && NN) N[0].lane = mainN >= 0 ? map[mainN] : -1;
+}
+static void hlCompute(void) {   /* 우클릭한 라이브러리를 쓰는 노드 */
+    memset(HLN, 0, sizeof HLN); HLON = 0; if (!LIBHL[0] || LIBHLM != MODE) return;
+    if (MODE == 1) { int L = -1; for (int i = 0; i < NN; i++) if (!_wcsicmp(N[i].path, LIBHL)) L = i; if (L < 0) return;
+        HLON = 1; HLN[L] = 2; for (int e = 0; e < NUE; e++) if (UE[e].b == L) HLN[UE[e].a] = 1; return; }
+    wchar_t *t = H->text(); if (!t) return; static wchar_t *Ls[20000]; int n = splitLines(t, Ls, 20000); size_t al = wcslen(LIBHL); static wchar_t c[1024]; int py = langOf(H->file()) == 2;
+    HLON = 1;
+    for (int i = 0; i < NN; i++) for (int k = N[i].line; k <= N[i].end && k < n && !HLN[i]; k++) { codeOnly(Ls[k], c, 1024, py);
+        for (const wchar_t *q = c; (q = wcsstr(q, LIBHL)); q += al) if ((q == c || (!isId(q[-1]) && q[-1] != L'.')) && q[al] == L'.') { HLN[i] = 1; break; } }
+    H->free(t);
+}
+static void optFill(void);
 static void rebuild(void) {
     if (!VW) return;
     HDC dc = GetDC(VW); RECT r; GetClientRect(VW, &r);
-    HOV = -1;
+    HOV = -1; memset(REL, 0, sizeof REL);
     optRead();
-    if (MODE == 0) { buildCode(); placeCode(dc, r.right - SBW); } else { buildProject(); placeProject(r.right - SBW); }
-    ReleaseDC(VW, dc); clampTop(); InvalidateRect(VW, NULL, FALSE);
+    if (MODE == 0) { buildCode(); applyFilter(); placeCode(dc, r.right - SBW); } else { buildProject(); applyFilter(); placeProject(r.right - SBW); }
+    hlCompute();
+    ReleaseDC(VW, dc); clampTop(); InvalidateRect(VW, NULL, FALSE); optFill();
 }
 static unsigned long textSum(void) { wchar_t *t = H->text(); if (!t) return 0; unsigned long h = 5381; for (wchar_t *p = t; *p; p++) h = h * 33 + *p; H->free(t); return h ^ (unsigned long)(uintptr_t)H->file(); }
 static int hitNode(int x, int y) { y += TOP - S(64);
@@ -629,6 +695,71 @@ static void libOpen(int i) {   /* Use 이름표 → 그 라이브러리 파일 (
     if (out[0] && GetFileAttributesW(out) != INVALID_FILE_ATTRIBUTES) H->open(out);
     else { wchar_t m[160]; _snwprintf(m, 160, T(L"BUILTIN"), LIBS[i]); H->status(m); }
 }
+/* ---------------------------------------------------------------- 표시 설정 창 (검색 · 숨기기) */
+enum { OPT_EDIT = 101, OPT_LIST, OPT_ALL };
+static void optFill(void) {   /* 목록 = 지금 보기의 모든 노드 중 검색에 맞는 것 · 체크 = 보임 */
+    if (!OPTL || !IsWindowVisible(OPTW)) return;
+    int top = (int)SendMessageW(OPTL, LB_GETTOPINDEX, 0, 0);
+    SendMessageW(OPTL, WM_SETREDRAW, FALSE, 0); SendMessageW(OPTL, LB_RESETCONTENT, 0, 0);
+    for (int i = 0; i < NALL; i++) if (hasI(ALL[i].label, FILTER)) { int k = (int)SendMessageW(OPTL, LB_ADDSTRING, 0, (LPARAM)ALL[i].label); if (k >= 0) SendMessageW(OPTL, LB_SETITEMDATA, k, i); }
+    SendMessageW(OPTL, LB_SETTOPINDEX, top, 0); SendMessageW(OPTL, WM_SETREDRAW, TRUE, 0); InvalidateRect(OPTL, NULL, TRUE);
+    SetWindowTextW(OPTW, T(MODE == 0 ? L"VIEW_TITLE_CODE" : L"VIEW_TITLE_PROJ"));
+}
+static void optLayout(HWND h) {
+    RECT r; GetClientRect(h, &r); int m = S(10), eh = S(26), bh = S(28), hh = S(34);
+    MoveWindow(OPTE, m, m, r.right - 2 * m, eh, TRUE);
+    MoveWindow(OPTL, m, m + eh + S(8), r.right - 2 * m, r.bottom - (m + eh + S(8)) - bh - hh - S(12), TRUE);
+    MoveWindow(OPTB, m, r.bottom - bh - hh - S(4), S(120), bh, TRUE);
+    InvalidateRect(h, NULL, TRUE);
+}
+static LRESULT CALLBACK OptProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_CLOSE: ShowWindow(h, SW_HIDE); return 0;
+    case WM_SIZE: optLayout(h); return 0;
+    case WM_ERASEBKGND: { RECT r; GetClientRect(h, &r); HBRUSH b = CreateSolidBrush(C(JDH_C_PANEL)); FillRect((HDC)wp, &r, b); DeleteObject(b);
+        int bh = S(34); text((HDC)wp, FS, C(JDH_C_DIM), S(10), r.bottom - bh, r.right - S(20), bh, T(L"VIEW_HINT"), DT_LEFT | DT_WORDBREAK); return 1; }
+    case WM_CTLCOLOREDIT: case WM_CTLCOLORLISTBOX: case WM_CTLCOLORSTATIC:
+        if (OPTBR) DeleteObject(OPTBR); OPTBR = CreateSolidBrush(C(JDH_C_BG)); SetTextColor((HDC)wp, C(JDH_C_TEXT)); SetBkColor((HDC)wp, C(JDH_C_BG)); return (LRESULT)OPTBR;
+    case WM_MEASUREITEM: ((MEASUREITEMSTRUCT *)lp)->itemHeight = S(24); return TRUE;
+    case WM_DRAWITEM: { DRAWITEMSTRUCT *d = (DRAWITEMSTRUCT *)lp; if (d->CtlID == OPT_ALL) {
+            int dn = (d->itemState & ODS_SELECTED) != 0; box(d->hDC, d->rcItem.left, d->rcItem.top, d->rcItem.right - d->rcItem.left, d->rcItem.bottom - d->rcItem.top, dn ? C(JDH_C_PANEL2) : C(JDH_C_BG), C(JDH_C_LINE), S(5));
+            text(d->hDC, FN, C(JDH_C_TEXT), d->rcItem.left, d->rcItem.top, d->rcItem.right - d->rcItem.left, d->rcItem.bottom - d->rcItem.top, T(L"SHOW_ALL"), DT_CENTER | DT_VCENTER | DT_SINGLELINE); return TRUE; }
+        if ((int)d->itemID < 0) return TRUE;
+        int ai = (int)SendMessageW(OPTL, LB_GETITEMDATA, d->itemID, 0); if (ai < 0 || ai >= NALL) return TRUE;
+        RECT r = d->rcItem; HBRUSH b = CreateSolidBrush(C(JDH_C_BG)); FillRect(d->hDC, &r, b); DeleteObject(b);
+        int on = !ALL[ai].hidden, bx = r.left + S(6), by = r.top + (r.bottom - r.top - S(14)) / 2;
+        box(d->hDC, bx, by, S(14), S(14), on ? C(JDH_C_ACCENT) : C(JDH_C_BG), on ? C(JDH_C_ACCENT) : C(JDH_C_DIM), S(3));
+        if (on) { line(d->hDC, bx + S(3), by + S(7), bx + S(6), by + S(10), C(JDH_C_BG), PS_SOLID, S(2)); line(d->hDC, bx + S(6), by + S(10), bx + S(11), by + S(4), C(JDH_C_BG), PS_SOLID, S(2)); }
+        text(d->hDC, FN, on ? C(JDH_C_TEXT) : C(JDH_C_DIM), bx + S(22), r.top, r.right - bx - S(26), r.bottom - r.top, ALL[ai].label, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        return TRUE; }
+    case WM_COMMAND:
+        if (LOWORD(wp) == OPT_EDIT && HIWORD(wp) == EN_CHANGE) { GetWindowTextW(OPTE, FILTER, 64); TOP = 0; rebuild(); return 0; }
+        if (LOWORD(wp) == OPT_ALL) { for (int i = 0; i < NHID[MODE]; i++) free(HID[MODE][i]); NHID[MODE] = 0; SetWindowTextW(OPTE, L""); FILTER[0] = 0; rebuild(); return 0; }
+        if (LOWORD(wp) == OPT_LIST && HIWORD(wp) == LBN_SELCHANGE) {   /* 한 번 누르면 보임 ↔ 숨김 (고름은 바로 풀어 같은 줄도 다시 누를 수 있게) */
+            int k = (int)SendMessageW(OPTL, LB_GETCURSEL, 0, 0); SendMessageW(OPTL, LB_SETCURSEL, (WPARAM)-1, 0); if (k < 0) return 0;
+            int ai = (int)SendMessageW(OPTL, LB_GETITEMDATA, k, 0); if (ai < 0 || ai >= NALL) return 0;
+            hidSet(ALL[ai].key, !ALL[ai].hidden); rebuild(); return 0; }
+        break;
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+static void optOpen(void) {
+    if (OPTW && IsWindowVisible(OPTW)) { ShowWindow(OPTW, SW_HIDE); return; }
+    HINSTANCE hi = GetModuleHandleW(NULL);
+    if (!OPTW) {
+        WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = OptProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = L"JBStylerOpt"; RegisterClassExW(&wc);
+        OPTW = CreateWindowExW(WS_EX_TOOLWINDOW, L"JBStylerOpt", T(L"VIEW_TITLE_CODE"), WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN, 0, 0, S(320), S(460), GetAncestor(SIDE, GA_ROOT), NULL, hi, NULL);
+        OPTE = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 10, 10, OPTW, (HMENU)(INT_PTR)OPT_EDIT, hi, NULL);
+        OPTL = CreateWindowExW(0, L"LISTBOX", L"", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WS_TABSTOP | LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT, 0, 0, 10, 10, OPTW, (HMENU)(INT_PTR)OPT_LIST, hi, NULL);
+        OPTB = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 10, 10, OPTW, (HMENU)(INT_PTR)OPT_ALL, hi, NULL);
+        SendMessageW(OPTE, WM_SETFONT, (WPARAM)FN, TRUE); SendMessageW(OPTL, WM_SETFONT, (WPARAM)FN, TRUE);
+        SendMessageW(OPTE, 0x1501 /* EM_SETCUEBANNER */, TRUE, (LPARAM)T(L"SEARCH"));
+        optLayout(OPTW);
+    }
+    RECT vr; GetWindowRect(VW, &vr); int w = S(320), x = vr.right - w - S(8); if (x < vr.left) x = vr.left;
+    SetWindowPos(OPTW, HWND_TOP, x, vr.top + S(40), w, S(460), SWP_SHOWWINDOW);
+    SetWindowTextW(OPTE, FILTER); optFill(); SetFocus(OPTE);
+}
 static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_ERASEBKGND: return 1;
@@ -638,12 +769,13 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOUSEMOVE: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
         if (SBDRAG >= 0) { RECT tr, th; if (sbRects(&tr, &th)) { int span = (tr.bottom - tr.top) - (th.bottom - th.top), vis = tr.bottom - tr.top; if (span > 0) { TOP = SBDRAG + (int)((long long)(y - SBY0) * (CONTH - vis) / span); clampTop(); InvalidateRect(h, NULL, FALSE); } } return 0; }
         int k = y >= S(64) ? hitNode(x, y) : -1;
-        if (k != HOV) { HOV = k; InvalidateRect(h, NULL, FALSE); }
+        if (k != HOV) { HOV = k; relCompute(); InvalidateRect(h, NULL, FALSE); }
         TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE, h, 0}; TrackMouseEvent(&t); return 0; }
-    case WM_MOUSELEAVE: if (HOV >= 0) { HOV = -1; InvalidateRect(h, NULL, FALSE); } return 0;
+    case WM_MOUSELEAVE: if (HOV != -1) { HOV = -1; relCompute(); InvalidateRect(h, NULL, FALSE); } return 0;
     case WM_SETCURSOR: { POINT p; GetCursorPos(&p); ScreenToClient(h, &p); if (p.y >= S(64) && hitNode(p.x, p.y) != -1) { SetCursor(LoadCursor(NULL, IDC_HAND)); return TRUE; } break; }
     case WM_LBUTTONDOWN: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
         SetFocus(h);
+        { POINT pt = {x, y}; if (PtInRect(&OPTBTN, pt)) { optOpen(); return 0; } }
         if (y >= S(8) && y < S(32) && x >= S(10) && x < S(10) + S(152)) { int m = x < S(10) + S(76) ? 0 : 1; if (m != MODE) { MODE = m; TOP = 0; rebuild(); } return 0; }
         if (y < S(64)) return 0;
         { RECT tr, th; if (sbRects(&tr, &th) && x >= tr.left) {   /* 스크롤 막대: 손잡이 = 끌기 · 홈 = 누른 자리가 손잡이 가운데가 되게 바로 */
@@ -655,6 +787,13 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         int yy = y + TOP - S(64), ln = N[k].line, ry = N[k].y + S(28) + (N[k].sig[0] ? S(18) : 0) + (N[k].nrow ? S(4) : 0);
         if (yy >= ry) { int r = (yy - ry) / S(19); if (r >= 0 && r < N[k].nrow) ln = R[N[k].row0 + r].line; }
         goLine(ln); return 0; }
+    case WM_RBUTTONDOWN: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp); if (y < S(64)) return 0;   /* 라이브러리 우클릭 = 그걸 쓰는 것만 강조 · 다시 (또는 빈 곳) = 풀기 */
+        int k = hitNode(x, y); wchar_t key[MAX_PATH] = L"", nm[64] = L"";
+        if (MODE == 0 && k <= -2) { int c = -2 - k; wcscpy(key, LIBA[c][0] ? LIBA[c] : LIBS[c]); wcscpy(nm, LIBS[c]); }
+        else if (MODE == 1 && k >= 0 && N[k].depth == -2) { wcscpy(key, N[k].path); wcscpy(nm, N[k].name); }
+        if (key[0] && !(LIBHLM == MODE && !_wcsicmp(LIBHL, key))) { wcscpy(LIBHL, key); LIBHLM = MODE; wchar_t m[200]; _snwprintf(m, 200, T(L"HL_ON"), nm); m[199] = 0; H->status(m); }
+        else if (LIBHL[0]) { LIBHL[0] = 0; LIBHLM = -1; H->status(T(L"HL_OFF")); }
+        hlCompute(); InvalidateRect(h, NULL, FALSE); return 0; }
     case WM_LBUTTONUP: if (SBDRAG >= 0) { SBDRAG = -1; ReleaseCapture(); InvalidateRect(h, NULL, FALSE); } return 0;
     case WM_CAPTURECHANGED: if (SBDRAG >= 0) { SBDRAG = -1; InvalidateRect(h, NULL, FALSE); } return 0;
     case WM_KEYDOWN: if (wp == VK_HOME) TOP = 0; else if (wp == VK_END) TOP = CONTH; else if (wp == VK_PRIOR) TOP -= S(300); else if (wp == VK_NEXT) TOP += S(300); else if (wp == VK_F5) { rebuild(); return 0; } else break; clampTop(); InvalidateRect(h, NULL, FALSE); return 0;
@@ -672,7 +811,7 @@ static LRESULT CALLBACK SideProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {   /* 
 }
 static void onEvent(int ev, const wchar_t *arg, void *ud) {
     (void)ud;
-    if (ev == JDH_EV_THEME) { InvalidateRect(VW, NULL, FALSE); return; }
+    if (ev == JDH_EV_THEME) { InvalidateRect(VW, NULL, FALSE); if (OPTW) RedrawWindow(OPTW, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN); return; }
     if (ev == JDH_EV_OPTION) { if (!wcsncmp(arg, L"styler.", 7)) rebuild(); return; }
     if (!SIDE || !H->sideShown(SIDE)) return;
     if (ev == JDH_EV_TAB || ev == JDH_EV_OPEN) { if (MODE == 0) { TOP = 0; LASTSUM = textSum(); rebuild(); } else InvalidateRect(VW, NULL, FALSE); }
@@ -707,4 +846,4 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     h->on(onEvent, NULL);
     return 1;
 }
-JDH_PLUGIN void jdh_plugin_stop(void) { DeleteObject(FN); DeleteObject(FB); DeleteObject(FS); DeleteObject(FC); }
+JDH_PLUGIN void jdh_plugin_stop(void) { if (OPTW) DestroyWindow(OPTW); if (OPTBR) DeleteObject(OPTBR); DeleteObject(FN); DeleteObject(FB); DeleteObject(FS); DeleteObject(FC); }

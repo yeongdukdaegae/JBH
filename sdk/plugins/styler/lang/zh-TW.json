@@ -24,5 +24,14 @@
   "OPT_VARS": "Styler · 借用變數的箭頭 (obj.id.變數 · extends · 黃色)",
   "OPT_LIBS": "Styler · 函式庫 (Use 標籤 · 下方「函式庫」欄)",
   "OPT_LONE": "Styler · 未與任何檔案連結的檔案 (專案)",
-  "OPT_SIG": "Styler · 函式標頭 (參數)"
+  "OPT_SIG": "Styler · 函式標頭 (參數)",
+  "VIEW": "顯示",
+  "VIEW_TITLE_CODE": "Styler 顯示 — 程式碼",
+  "VIEW_TITLE_PROJ": "Styler 顯示 — 專案",
+  "SEARCH": "搜尋 (名稱)",
+  "SHOW_ALL": "全部顯示",
+  "VIEW_HINT": "取消勾選即隱藏 (關閉 Dev. 後恢復) · 右鍵按一下程式庫，只突顯使用它的部分",
+  "SHOWN": "  ·  顯示 %d / %d",
+  "HL_ON": "Styler: 只突顯使用 %ls 的部分 (再次右鍵按一下取消)",
+  "HL_OFF": "Styler: 已取消突顯"
 }

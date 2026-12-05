@@ -1016,12 +1016,6 @@ static void rememberProj(void) {
     _snwprintf(p, MAX_PATH, L"%ls\\JDH\\dev-last.txt", app); p[MAX_PATH - 1] = 0;
     char u8[MAX_PATH * 4]; int n = WideCharToMultiByte(CP_UTF8, 0, PROJ, -1, u8, sizeof u8, NULL, NULL); if (n > 0) writeFileA(p, u8, (DWORD)n - 1);
 }
-static int lastProj(wchar_t *out) {
-    wchar_t app[MAX_PATH], p[MAX_PATH]; DWORD an = GetEnvironmentVariableW(L"APPDATA", app, MAX_PATH); if (!an || an >= MAX_PATH - 40) return 0;
-    _snwprintf(p, MAX_PATH, L"%ls\\JDH\\dev-last.txt", app); p[MAX_PATH - 1] = 0;
-    DWORD n; char *b = readFileA(p, &n); if (!b) return 0;
-    int m = MultiByteToWideChar(CP_UTF8, 0, b, (int)n, out, MAX_PATH - 1); out[m > 0 ? m : 0] = 0; free(b); return m > 0;
-}
 static void enableButtons(void) {
     int run = childProc != NULL, p = PROJ[0] != 0;
     EnableWindow(hBtn[B_CHECK], p && !run); EnableWindow(hBtn[B_RUN], p && !run); EnableWindow(hBtn[B_DEBUG], p && !run); EnableWindow(hBtn[B_STOP], run); EnableWindow(hBtn[B_SHELL], p);
@@ -4094,14 +4088,12 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     envSnap();     /* 컴파일러 환경 변수 (플러그인이 바꿔도 자식을 띄울 때 되돌림) */
     plLoadAll();   /* 플러그인 (설정 창에서 켠 것) */
     if (envGuard()) logLine(L"⚠ 플러그인이 컴파일러 설정 (%ls) 을 바꾸려 해 되돌렸습니다", ENVBAD);
-    wchar_t last[MAX_PATH];
     if (SELFTEST && openArg) {   /* 시험: 시작 창 그림 (최근 목록에 이 프로젝트) */
         wchar_t full[MAX_PATH]; if (GetFullPathNameW(openArg, MAX_PATH, full, NULL)) recentAdd(full);
         showWelcome(1); MSG pm; DWORD t0 = GetTickCount(); while (GetTickCount() - t0 < 500) { while (PeekMessageW(&pm, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&pm); DispatchMessageW(&pm); } Sleep(20); }
         wchar_t sp[MAX_PATH + 16]; _snwprintf(sp, MAX_PATH + 16, L"%ls-welcome.bmp", SELFOUT); sp[MAX_PATH + 15] = 0; saveShot(sp);
     }
-    if (openArg) openProject(openArg);
-    else if (lastProj(last) && dirExists(last)) openProject(last);
+    if (openArg) openProject(openArg);   /* 0.9.5a (사용자): 지난 프로젝트를 다시 열지 않고 늘 시작 창부터 — 프로젝트를 주고 열었을 때 (jdh open · 더블클릭 · 시험) 만 바로 엶 */
     if (!PROJ[0]) showWelcome(1);
     if (EMUSHOT) { if (!PROJ[0]) { DestroyWindow(hMain); return 2; } emuShot(); return 0; }
     if (SELFTEST) { if (!PROJ[0]) { DestroyWindow(hMain); return 2; } logLine(L"[selftest] natdir=%ls docs=%d ac=%d", NATDIR, NDOC, NACI); logLine(L"[selftest] plugins loaded=%d cmds=%d panels=%d", NPLOAD, NPLC, NPLP); selftestNext(); }
