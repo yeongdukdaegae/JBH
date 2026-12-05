@@ -285,7 +285,7 @@ colliders	setMassCenter	func	("id", [x, y])	setMassCenter("$0", [0, 0]);	collide
 colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · angular velocity (deg/s)
 colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · mass (default = density × area ÷ 10000)
 colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · impulse (velocity += impulse / mass)
-colliders	obj	keyword	object	obj.	col.obj.id.isCollided · collidedObj — collision info
+colliders	obj	keyword	object	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.n) · collidedPointX/Y(.n) — collision info
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 1 while the screen is pressed
 Canvas	setUi	func	("id")	setUi("$0");	Canvas · fix an object to the camera (UI · position = screen coordinate)
 Canvas	bindInput	func	("button id") to ("key")	bindInput("$0") to ("");	Canvas · holding the button counts as holding the key (jaw.isKeyInput)
@@ -354,6 +354,8 @@ jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · center
 jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook · center of mass
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · rotation physics on/off (all bodies · off by default)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · whether rotation physics is on (bit)
+jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · arcade physics (no liquid · volume · wind · rupture forces on bodies · whole program)
+jook	obj	keyword	object	obj.	jook.obj.id.collidedObjId(.n) · collidedPointX/Y/Z(.n) · angle.X/Y/Z — touching object · contact point
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · angular velocity (deg/s)
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · press that point (soft object)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · real soft body (3D · the collision shape deforms too) · 0 = rigid again

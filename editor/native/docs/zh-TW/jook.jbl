@@ -46,12 +46,23 @@
 //   obj.id.Xvel · obj.id.Yvel · obj.id.Zvel   速度 (讀 · 寫)
 //   obj.id.isCollided                 bit — 上一幀碰到其他物體則為 1
 //   obj.id.collidedObj                最後碰到的物體 id
+//   obj.id.collidedObjId              上一幀接觸到的物體 id (0.9.6) · 取接觸點離中心最近的那個 (沒有則為 "") · jook.obj.id.collidedObjId 也一樣
+//   obj.id.collidedPointX · Y · Z     該接觸點 (以模型中心為基準 · 與位置相同的軸 · 沒有則為 0)
+//                                    · 同時接觸多個時用 .序號 — collidedObjId.2 · collidedPointY.2 … (離中心由近到遠 · 從 1 開始 · 不寫序號 = .1)
+//                                    · 接觸點: 球在表面 · 旋轉的盒子為裁剪面接觸點的平均 · 其他為重疊盒子的中心 (近似)
 //   obj.id.IsTrigged · obj.id.TriggedId     觸發器
 //
 // ── 碰撞 ───────────────────────────────
 //   · 重疊時按質量倒数比例推開，並給靠近的速度施加衝量 (1 + 彈性係數) — 動量守恆
 //   · 質量相同 · 彈性 1 時交換速度 · 非常慢的接觸 (靜止放置) 不彈
 //   · 摩擦 (庫侖): 減小沿接觸面滑動的速度 (最多 摩擦係數 × 壓力) · jook.enableColRot(true) 時會轉 · 每個畫面幀按 1/240 秒分步計算 (避免快速物體穿過薄牆)
+//
+// ── 街機物理 (0.9.6) ──────────────────
+//   jook.setArcadePhysics();          此行之後 (整個程式 · 不能復原) 不再計算以下對物體 · 碰撞體的力
+//                                    · 流體 (Fluwery 浮力 · 阻力 · 液體推動物體 — 液體本身照常流動) · 體積 (wakppuBall 塑性體積保持)
+//                                    · 風 (SteamFunk 區域風 · 氣體推力) · 破裂 (wakppuBall 連接斷開)
+//                                    · 只為這些而設的命令 (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide)
+//                                      會輸出一行日誌 "⚠ … 은(는) 지금 비활성화되어 있습니다 (jook.setArcadePhysics) — 건너뜁니다" (每個名稱一次) 並被跳過
 //
 // ── 範例 ───────────────────────────────
 //   run{

@@ -61,6 +61,12 @@
 //                                    · 콜라이더가 없으면 0 · "" · 귀속된 파일에서는 col.obj.isCollided = 자기 자신
 //                                    · obj.id.isCollided 로 써도 같음 · setLink 로 묶인 것 · 부모 · 자식끼리는 부딪히지 않음
 //                                    · 둘 다 멈춰 있는 (묶어둔) 콜라이더끼리는 부딪힘으로 치지 않음
+//   col.obj.id.collidedObjId         string — 지난 프레임에 닿은 상대의 id (0.9.6) · 접점이 가운데에 가장 가까운 것 (없으면 "")
+//   col.obj.id.collidedPointX · collidedPointY
+//                                    float — 그 접점 (오브젝트 가운데 기준 · 위치와 같은 축 · 단위) · 없으면 0
+//                                    · 여럿과 닿으면 .번호 로 — collidedObjId.1 · collidedObjId.2 · collidedPointX.2 …
+//                                      (접점이 가운데에 가까운 순 · 1 부터 · 없는 번호는 "" · 0 · 번호 없이 = .1)
+//                                    · 접점은 근사 (겹친 사각형의 가운데 · 회전하는 것은 잘린 모서리의 가운데) · 한 오브젝트에 8 개까지
 //   예: if [col.obj.ball.isCollided && col.obj.ball.collidedObj == "floor"] { … }
 //
 // ── 트리거 (충돌 없는 판정 영역) ────────

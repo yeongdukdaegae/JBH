@@ -285,7 +285,7 @@ colliders	setMassCenter	func	("id", [x, y])	setMassCenter("$0", [0, 0]);	collide
 colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · 角速度 (度/秒)
 colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · 質量 (最初 = 密度 × 面積 ÷ 10000)
 colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · 力積 (速度 += 力積 / 質量)
-colliders	obj	keyword	オブジェクト	obj.	col.obj.id.isCollided · collidedObj — 衝突の通知
+colliders	obj	keyword	オブジェクト	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.番号) · collidedPointX/Y(.番号) — 衝突の通知
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 画面を押している間 1
 Canvas	setUi	func	("id")	setUi("$0");	Canvas · オブジェクトをカメラに固定 (UI · 位置 = 画面座標)
 Canvas	bindInput	func	("ボタン id") to ("キー")	bindInput("$0") to ("");	Canvas · ボタンを押している間、そのキーを押したことにする (jaw.isKeyInput)
@@ -354,6 +354,8 @@ jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · 重心
 jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook · 重心
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 回転物理のオン · オフ (すべての体 · 最初はオフ)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 回転物理がオンか (bit)
+jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · アーケード物理 (液体 · 体積 · 風 · 破裂が体に与える力をオフ · プログラム全体)
+jook	obj	keyword	オブジェクト	obj.	jook.obj.id.collidedObjId(.番号) · collidedPointX/Y/Z(.番号) · angle.X/Y/Z — 触れた相手 · 接点
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · その点を押す (やわらかいオブジェクト)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 本物のソフトボディに (3D · 当たり判定も潰れる) · 0 = 硬い体に戻す

@@ -46,12 +46,23 @@
 //   obj.id.Xvel · obj.id.Yvel · obj.id.Zvel   속도 (읽기 · 넣기)
 //   obj.id.isCollided                 bit — 지난 프레임에 다른 몸과 닿았으면 1
 //   obj.id.collidedObj                마지막으로 닿은 몸의 id
+//   obj.id.collidedObjId              지난 프레임에 닿은 몸의 id (0.9.6) · 접점이 가운데에 가장 가까운 것 (없으면 "") · jook.obj.id.collidedObjId 도 같음
+//   obj.id.collidedPointX · Y · Z     그 접점 (모델 가운데 기준 · 위치와 같은 축 · 없으면 0)
+//                                    · 여럿과 닿으면 .번호 — collidedObjId.2 · collidedPointY.2 … (접점이 가운데에 가까운 순 · 1 부터 · 번호 없이 = .1)
+//                                    · 접점: 공은 겉 · 회전하는 상자는 잘린 면의 접점들의 평균 · 그 밖은 겹친 상자의 가운데 (근사)
 //   obj.id.IsTrigged · obj.id.TriggedId     트리거
 //
 // ── 부딪힘 ─────────────────────────────
 //   · 겹치면 질량의 역수 비율로 밀어 떼어 놓고, 다가오던 속도에 충격량 (1 + 탄성계수) 을 줌 — 운동량은 그대로
 //   · 같은 질량 · 탄성 1 이면 속도를 주고받음 · 아주 느리게 닿으면 (놓여 있음) 튀지 않음
 //   · 마찰 (쿨롱): 닿은 면을 따라 미끄러지는 속도를 줄임 (마찰계수 × 누르는 힘까지) · jook.enableColRot(true) 면 돎 · 화면 프레임마다 1/240 초 단위로 나눠 계산 (빠른 몸이 얇은 벽을 뚫지 않게)
+//
+// ── 아케이드 물리 (0.9.6) ──────────────
+//   jook.setArcadePhysics();          이 줄 뒤로 (프로그램 전체 · 되돌리기 없음) 몸 · 콜라이더에 힘을 주는 다음 계산을 하지 않음
+//                                    · 유체 (Fluwery 부력 · 끌림 · 액체가 몸을 미는 것 — 액체 자체는 그대로 움직임) · 부피 (wakppuBall 소성 부피 지킴)
+//                                    · 바람 (SteamFunk 구역 바람 · 기체가 미는 힘) · 파열 (wakppuBall 연결부 끊어짐)
+//                                    · 그것만을 위한 명령 (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) 은
+//                                      "⚠ … 은(는) 지금 비활성화되어 있습니다 (jook.setArcadePhysics) — 건너뜁니다" 알림 한 줄 (이름마다 한 번) 과 함께 건너뜀
 //
 // ── 예 ─────────────────────────────────
 //   run{
