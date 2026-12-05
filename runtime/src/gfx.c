@@ -3405,14 +3405,14 @@ Value flu_query(Node *e, Env *env) {   /* fl.count("id") */
  *   2D (DisPlayer · 화소 단위 · colliders 몸) · 3D (obJector · 세계 단위 · jook 몸) — 몸은 기체를 막고 밀며 (몸 속도) · 기체 (바람 · 폭발) 는 움직이는 몸을 밂 (sf.setPush)
  *   그림: 2D = 칸 하나가 화소 하나인 텍스쳐를 늘려 (선형) · 3D = 보는 방향에 가장 가까운 축으로 자른 반투명 층 (꼭짓점마다 투명도 · 깊이 정렬은 3D 삼각형과 함께) */
 typedef struct GasX { Gas g; int n, nx, ny, nz, sxy; double ext[3], buoy, fade, swirl, push, wind[3], acc;
-    float *u[3], *u0[3], *d0, *T0, *p, *dv, *cv[3], *cm, *ex; int exOn; unsigned char *sol, *out, *nb, *nc; float *sv[3];
+    float *u[3], *u0[3], *d0, *T0, *p, *dv, *cv[3], *cm, *ex, *J, *J0; int exOn; unsigned char *sol, *out, *nb, *nc; float *sv[3];
     int emit; double ep[3], ev[3], eamt, eheat; } GasX;
 static GasX **GSS; static double SFK_CS2 = 8, SFK_CS3 = 0.25;
 #define SFK_MAX2 (256 * 256)   /* 2D 칸 수 한도 */
 #define SFK_MAX3 (48 * 48 * 48) /* 3D 칸 수 한도 */
 static GasX *gasOf(const char *id) { for (int q = 0; q < nGSS; q++) if (GSS[q]->g.id == id) return GSS[q]; return NULL; }
 static void gasFree(GasX *G) {
-    free(G->g.d); free(G->g.T); free(G->d0); free(G->T0); free(G->p); free(G->dv); free(G->cm); free(G->ex); free(G->sol); free(G->out); free(G->nb); free(G->nc); free(G->g.px);
+    free(G->g.d); free(G->g.T); free(G->d0); free(G->T0); free(G->p); free(G->dv); free(G->cm); free(G->ex); free(G->J); free(G->J0); free(G->sol); free(G->out); free(G->nb); free(G->nc); free(G->g.px);
     for (int a = 0; a < 3; a++) { free(G->u[a]); free(G->u0[a]); free(G->cv[a]); free(G->sv[a]); }
     if (G->g.tex) rd_gas_gone(&G->g);
     free(G);
@@ -3637,12 +3637,57 @@ static void gBlast(GasX *G, const double *p, double R, double sp) {
         if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
     }
 }
+/* (0.9.5b) 분출 줄기: 흐름이 한 방향으로 곧은 곳 (둘레 칸 속도의 평균 크기 / 크기의 평균 ≥ 약 0.85 · 빠르기 ≥ 칸 3 개/초) 은
+   실제 분출처럼 옆으로 덜 섞임 — 격자 옮기기의 수치 확산을 되돌리듯 흐름에 수직인 축으로만 옅은 칸 → 진한 칸으로 기체를 옮김 (총량 그대로 · 음수 없음)
+   → 방출점과 그 경로는 진하고 가는 줄기로 남고, 느려지거나 흩어지면 (방향성이 낮으면) 예전처럼 퍼짐
+   · 방출점에서 갓 나온 기체 (J: 나올 때 1 · 함께 옮겨지며 ≈ 0.7 초에 1/e) 에만 — 처마 · 벽에 부딪혀 옆으로 흐르는 묵은 연기는 뭉치지 않고 퍼짐 (실제 분출도 멀어질수록 둘레 공기를 빨아들여 넓어짐) */
+static void gJet(GasX *G, double dt) {
+    int D = G->g.dim, n = G->n, nn[3] = {G->nx, G->ny, D == 3 ? G->nz : 1}, off[3] = {1, G->nx, G->sxy};
+    float *K = G->cm, *dd = G->dv, *d = G->g.d; double h = G->g.cs, sth = 3 * h, beta = 1 - exp(-4.0 * dt);
+    int any = 0;
+    for (int c = 0; c < n; c++) {
+        K[c] = 0; if (G->sol[c] || d[c] < 1e-4f || G->J[c] < 0.02f) continue;
+        int cc[3] = {c % G->nx, (c / G->nx) % G->ny, D == 3 ? c / G->sxy : 0};
+        double sv[3] = {0, 0, 0}, sm = 0; int m = 0;
+        for (int e = -1; e < 2 * D; e++) {   /* 자기 + 축마다 양옆 */
+            int q = c; if (e >= 0) { int a = e >> 1, sg = (e & 1) ? 1 : -1; if (cc[a] + sg < 0 || cc[a] + sg >= nn[a]) continue; q = c + sg * off[a]; if (G->sol[q]) continue; }
+            double L = 0; for (int a = 0; a < D; a++) { sv[a] += G->u[a][q]; L += (double)G->u[a][q] * G->u[a][q]; } sm += sqrt(L); m++;
+        }
+        if (m < 3 || sm < 1e-9) continue;
+        double mv = sqrt(sv[0] * sv[0] + sv[1] * sv[1] + sv[2] * sv[2]), coh = mv / sm, sp = mv / m;
+        if (coh < 0.8 || sp < sth) continue;
+        double x = fmin(1, (coh - 0.8) / 0.17), y = fmin(1, (sp - sth) / sth);
+        K[c] = (float)(x * x * (3 - 2 * x) * y * y * (3 - 2 * y) * fminf(1, G->J[c])); any = 1;
+    }
+    if (!any) return;
+    memset(dd, 0, sizeof(float) * n);
+    for (int a = 0; a < D; a++) for (int c = 0; c < n; c++) {   /* 면 (c, c + 축) 마다 한 번 */
+        int ia = a == 0 ? c % G->nx : a == 1 ? (c / G->nx) % G->ny : c / G->sxy; if (ia + 1 >= nn[a]) continue;
+        int q = c + off[a]; if (G->sol[c] || G->sol[q]) continue;
+        float k = fmaxf(K[c], K[q]); if (k <= 0) continue;
+        /* 흐름에 수직일수록 (흐름 방향 축이면 0) */
+        double u2 = 0, ua = 0.5 * (G->u[a][c] + G->u[a][q]); for (int b = 0; b < D; b++) { double v = 0.5 * (G->u[b][c] + G->u[b][q]); u2 += v * v; }
+        double w = u2 > 1e-12 ? 1 - ua * ua / u2 : 0; if (w <= 0) continue;
+        int hi = d[c] >= d[q] ? c : q, lo = hi == c ? q : c; float diff = d[hi] - d[lo]; if (diff <= 0) continue;
+        float f = (float)(beta * k * w * 0.25) * diff; if (f > 0.15f * d[lo]) f = 0.15f * d[lo];   /* 옅은 칸을 한 번에 너무 비우지 않게 */
+        dd[hi] += f; dd[lo] -= f;
+    }
+    for (int c = 0; c < n; c++) { d[c] += dd[c]; if (d[c] < 0) d[c] = 0; }
+}
 static void gasSub(GasX *G, double dt, Obj **B, int nb) {
     int D = G->g.dim, n = G->n; double h = G->g.cs;
     if (D == 2) gBodies2(G, dt); else gBodies3(G, B, nb, dt);
     gNbr(G);
     if (G->exOn) { float k = (float)exp(-dt / 0.12); int on = 0; for (int c = 0; c < n; c++) { G->ex[c] *= k; if (G->ex[c] < 1e-3f) G->ex[c] = 0; else on = 1; } G->exOn = on; }
-    if (G->emit) { double r = 2.0; gSplat(G, G->ep, r, G->eamt * dt, G->eheat * dt * 4, G->ev, 0); }
+    if (G->emit) { double r = 2.0; gSplat(G, G->ep, r, G->eamt * dt, G->eheat * dt * 4, G->ev, 0);
+        /* 갓 나온 기체 표시 (분출 줄기 · gJet) — 방출점 둘레 = 1 */
+        double q[3]; gCell(G, G->ep, q); int D = G->g.dim, lo[3], hi[3];
+        for (int a = 0; a < 3; a++) { if (a >= D) { lo[a] = hi[a] = 0; continue; } int nn = a == 0 ? G->nx : a == 1 ? G->ny : G->nz; lo[a] = (int)floor(q[a] - r); hi[a] = (int)ceil(q[a] + r); if (lo[a] < 0) lo[a] = 0; if (hi[a] > nn - 1) hi[a] = nn - 1; }
+        for (int kz = lo[2]; kz <= hi[2]; kz++) for (int j = lo[1]; j <= hi[1]; j++) for (int i = lo[0]; i <= hi[0]; i++) {
+            double dx = i - q[0], dy = j - q[1], dz = D == 3 ? kz - q[2] : 0; if (dx * dx + dy * dy + dz * dz > r * r) continue;
+            G->J[gI(G, i, j, kz)] = 1;
+        }
+    }
     /* 힘: 부력 (밀도 · 열) · 바람 쪽으로 천천히 */
     double gk = D == 2 ? 1500 : 15, wk = 1 - exp(-0.6 * dt);   /* 부력 가속 (밀도 · 열 1 당 · 2D 화소/s² · 3D 세계 단위/s² — 칸 크기와 상관없음) */
     for (int c = 0; c < n; c++) {
@@ -3658,6 +3703,9 @@ static void gasSub(GasX *G, double dt, Obj **B, int nb) {
     for (int a = 0; a < D; a++) gAdvect(G, G->u[a], G->u0[a], 1, (float)G->wind[a]);
     memcpy(G->d0, G->g.d, sizeof(float) * n); memcpy(G->T0, G->g.T, sizeof(float) * n);
     gAdvectMC(G, G->g.d, G->d0, dt, G->cm, G->dv); gAdvect(G, G->g.T, G->T0, 0, 0);
+    memcpy(G->J0, G->J, sizeof(float) * n); gAdvect(G, G->J, G->J0, 0, 0);
+    { float fj = (float)exp(-dt / 0.7); for (int c = 0; c < n; c++) { G->J[c] *= fj; if (G->J[c] < 1e-3f) G->J[c] = 0; } }   /* 나온 지 오래될수록 (≈ 0.7 초) 둘레 공기와 섞여 보통 기체 */
+    gJet(G, dt);   /* 방출점에서 갓 나온 곧은 분출 줄기는 옆으로 덜 섞임 */
     float fd = (float)exp(-G->fade * 2 * dt), fT = (float)exp(-1.2 * dt);
     for (int c = 0; c < n; c++) { G->g.d[c] *= fd; G->g.T[c] *= fT; if (G->g.d[c] < 1e-5f) G->g.d[c] = 0; if (G->g.T[c] < 1e-5f) G->g.T[c] = 0; }
     G->g.dirty = 1;
@@ -3697,7 +3745,7 @@ static void gasMake(Node *c, const char *in, const double *p, const double *sz, 
     for (int a = 0; a < 3; a++) { G->ext[a] = a < D ? N[a] * cs : 0; G->g.lo[a] = a < D ? p[a] - G->ext[a] / 2 : 0; }
     snprintf(G->g.color, sizeof G->g.color, "%s", color);
     size_t fb = sizeof(float) * tot;
-    G->g.d = jb_calloc(fb); G->g.T = jb_calloc(fb); G->d0 = jb_calloc(fb); G->T0 = jb_calloc(fb); G->p = jb_calloc(fb); G->dv = jb_calloc(fb); G->cm = jb_calloc(fb); G->ex = jb_calloc(fb); G->sol = jb_calloc(tot); G->out = jb_calloc(tot); G->nb = jb_calloc(tot); G->nc = jb_calloc(tot);
+    G->g.d = jb_calloc(fb); G->g.T = jb_calloc(fb); G->d0 = jb_calloc(fb); G->T0 = jb_calloc(fb); G->p = jb_calloc(fb); G->dv = jb_calloc(fb); G->cm = jb_calloc(fb); G->ex = jb_calloc(fb); G->J = jb_calloc(fb); G->J0 = jb_calloc(fb); G->sol = jb_calloc(tot); G->g.sol = G->sol; G->out = jb_calloc(tot); G->nb = jb_calloc(tot); G->nc = jb_calloc(tot);
     for (int a = 0; a < 3; a++) { G->u[a] = jb_calloc(fb); G->u0[a] = jb_calloc(fb); G->cv[a] = jb_calloc(fb); G->sv[a] = jb_calloc(fb); }
     GSS = jb_realloc(GSS, sizeof(GasX *) * (nGSS + 1)); GSS[nGSS++] = G;
     Obj *o;

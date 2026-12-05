@@ -81,7 +81,7 @@ Value wak_query(Node *e, Env *env);   /* wak.getVunerable([x, y, z], "id") */
 Value flu_query(Node *e, Env *env);   /* fl.count("id") (Fluwery) */
 Value sfk_query(Node *e, Env *env);   /* sf.density("id", 자리) · sf.total("id") (SteamFunk) */
 /* SteamFunk (기체 · 격자): render.c 가 읽는 부분 — 칸 가운데 i 의 세계 자리 = lo + (i + 0.5) × cs · 2D 는 N[2] = 1 */
-typedef struct Gas { const char *id; struct Obj *o; int dim, N[3]; double cs, lo[3], opac; float *d, *T; char color[8], hot[8]; int hasHot; void *tex; unsigned char *px; int dirty; } Gas;
+typedef struct Gas { const char *id; struct Obj *o; int dim, N[3]; double cs, lo[3], opac; float *d, *T; char color[8], hot[8]; int hasHot; void *tex; unsigned char *px; int dirty; const unsigned char *sol; } Gas;   /* sol = 몸에 막힌 칸 (그리기: 표면까지 기체를 채움) */
 void rd_gas_gone(struct Gas *g);   /* render.c: 기체 텍스쳐를 놓음 */
 Value peer_query(Node *e, Env *env);
 void peer_close_all(void);
