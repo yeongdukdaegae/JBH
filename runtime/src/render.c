@@ -1540,7 +1540,7 @@ static void gasDraw3(Obj *o) {
     if (!RT.t || RT.w < bw || RT.h < bh) {
         if (RT.t) SDL_DestroyTexture(RT.t);
         RT.w = bw > RT.w ? bw + 32 : RT.w; RT.h = bh > RT.h ? bh + 32 : RT.h;
-        RT.t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, RT.w, RT.h); if (!RT.t) return;
+        RT.t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, RT.w, RT.h); if (!RT.t) return;
         SDL_SetTextureBlendMode(RT.t, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(RT.t, SDL_ScaleModeLinear);
     }
     SDL_Rect sr = {0, 0, bw, bh}; SDL_UpdateTexture(RT.t, &sr, PX, bw * 4);
