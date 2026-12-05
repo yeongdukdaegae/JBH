@@ -375,7 +375,10 @@ Fluwery	pour	func	("id", [x, y, z], [vx, vy, vz], n)	pour("$0", [0, 2, 0], [0, -
 Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · 注ぐのを止める
 Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · マテリアルに液体の性質 (粘性 · 表面張力 0 ~ 1)
 Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 以後の液体の粒子間隔 (初期 0.12)
-Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子数
+Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子数 (height · visual = 体積 ÷ 間隔³)
+Fluwery	setMode	func	("id", mode)	setMode("$0", "height");	Fluwery · 液体の方式 ("height" 初期 · "particle" · "visual")
+Fluwery	setAutoSimplify	func	(["id",] distance)	setAutoSimplify($0);	Fluwery · 距離による簡略化 (遠いと軽い方式 · 初期 25 · 0 = オフ)
+Fluwery	mode	func	("id") → string	mode("$0")	Fluwery · 今使っている方式
 SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 煙が動く箱 (2D [x, y] · 3D [x, y, z] · 同じ id = 作り直す)
 SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · 以後の気体のセルの大きさ (2D 最初 8 px · 3D 0.25)
 SteamFunk	emit	func	("id", pos, vel, amount, heat)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · 煙突 — 吹き続ける (量 0 ~ 100 · 熱 0 ~ 1)

@@ -1,5 +1,6 @@
-// Fluwery — liquids for obJector (read-only manual · 0.9.3c)
-// Particles (PBF = position-based fluids) push each other and slosh; the surface is drawn as a smooth 3D model.
+// Fluwery — liquids for obJector (read-only manual · 0.9.3c · 0.9.6)
+// The default (0.9.6) is a light height field (waves · buoyancy); fl.setMode switches to particles (PBF = position-based fluids · splashes · spilling)
+// or to a liquid that only looks good. The surface is drawn as a smooth 3D model.
 // 3D only for now — the same file needs Use obJector. Walls · floors · objects are jook bodies and push against the liquid.
 //
 // ── Use ────────────────────────────────
@@ -17,6 +18,20 @@
 //   fl.setSpacing(spacing);          particle spacing for later setLiquid calls (0.03 ~ 1 · default 0.12) — smaller = finer but heavier
 //   fl.count("id")                   value · number of particles (int · 0 if none)
 //   oje.removeObj("id");             remove the liquid
+//
+// ── Modes (0.9.6) ──────────────────────
+//   fl.setMode("id", "height");      how a liquid is computed, per liquid (switches at once · the amount stays)
+//                                    · "height" (default) = height field: water heights on a grid over the floor area — waves spread and bounce off the walls
+//                                      · falling or moving bodies make waves · buoyancy · drag · pouring work · far cheaper than particles · the water stays inside
+//                                      the floor area of the setLiquid box (edges = walls · no overflow or spilling · only fast-falling bodies throw a few drops that fall back)
+//                                    · "particle" = particles (PBF) — splashes · overflow · spilling · dam breaks · liquids that change shape like mercury drops (heavy · up to 16000)
+//                                    · "visual" = a liquid that only looks good — ripples and rings where bodies cross the surface · pushes no bodies (nothing floats) · almost free
+//   fl.setAutoSimplify(distance);    distance simplification (all liquids · default 25 · 0 = off): beyond that distance from the camera to the liquid box a liquid drops
+//                                    one level (particle → height → visual) · beyond twice the distance two levels · back when within 0.9 × the distance
+//   fl.setAutoSimplify("id", distance); only that liquid (wins over the global value · 0 = off for that liquid)
+//   fl.mode("id")                    value · the mode in use now (string · after distance simplification · "" if none)
+//   · A size-0 liquid (filled only by pouring) is always particle · fl.count in height · visual = volume ÷ spacing³ + drops in flight (counted like particles)
+//   · height · visual have no particle limit (large lakes work) · height computes on a coarse grid and draws a finer, smooth surface
 //
 // ── Materials ──────────────────────────
 //   fl.setFluidMate("mat", viscosity, tension);

@@ -711,11 +711,15 @@ jobs:
           dist\bin\jdh.exe new project Wak5Game > $null; Copy-Item tests\fixtures\wak5-main.jb Wak5Game\main.jb -Force; Copy-Item tests\fixtures\wak5-bad.jb Wak5Game\ -Force
           $w5 = cmd /c "dist\bin\jdh.exe run Wak5Game < NUL 2>&1"; $w5
           foreach ($e in @('wak5 old back 1 clay dent 1 goo flat 1', 'wak5 rock 1 sb 1 pieces 1', 'wak5 deform 1 rigid 1', 'wak5 deform off 1 sb 1', 'wak5 bad 1', 'wak5 ok')) { if ($w5 -notcontains $e) { Write-Host "✖ 없음 (wakppuBall 변형): $e"; $bad++ } }
-          # Fluwery (3D 액체 · PBF 입자): 물 1280 입자 · 나무 상자는 뜨고 쇠공은 가라앉음 · 붓기 · 멈춤 · 틀린 간격 / 없는 액체 = 그 줄 오류 · obJector 없이 = 검사 오류
+          # Fluwery (3D 액체): particle = 물 1280 입자 · 나무 상자는 뜨고 쇠공은 가라앉음 · 붓기 · 멈춤 · 틀린 간격 / 없는 액체 = 그 줄 오류 · obJector 없이 = 검사 오류
+          #   (0.9.6 부터 위 FluGame 은 기본 height 방식 · Lite 도 같은 파일을 씀) · FluMode = particle 그대로 + height (뜨고 가라앉음 · 물결이 먼 끝까지 · 붓기) · visual (몸을 밀지 않음) · 거리 단순화 (멀면 visual · setAutoSimplify(0) = 원래 방식 · 양 그대로)
           dist\bin\jdh.exe new project FluGame > $null; Copy-Item tests\fixtures\flu-main.jb FluGame\main.jb -Force; Copy-Item tests\fixtures\flu-bad.jb, tests\fixtures\flu-bad2.jb FluGame\ -Force
           $fo = cmd /c "dist\bin\jdh.exe run FluGame < NUL 2>&1"; $fo
           foreach ($e in @('flu count 1280', 'flu float 1 sink 1', 'flu pour 1 stop 1 none 0', 'flu bad 11', 'flu ok')) { if ($fo -notcontains $e) { Write-Host "✖ 없음 (Fluwery): $e"; $bad++ } }
           if (@($fo | Where-Object { "$_" -like '입자 간격은 0.03 ~ 1*' }).Count -lt 1 -or @($fo | Where-Object { "$_" -like "액체 'nope'*" }).Count -lt 1) { Write-Host '✖ Fluwery 오류 줄이 없습니다'; $bad++ }
+          dist\bin\jdh.exe new project FluMode > $null; Copy-Item tests\fixtures\flu-mode-main.jb FluMode\main.jb -Force
+          $fm = cmd /c "dist\bin\jdh.exe run FluMode < NUL 2>&1"; $fm
+          foreach ($e in @('flm count 1280 particle', 'flm float 1 sink 1', 'flm pour 1 stop 1 none 0', 'flm hmode height 792', 'flm height float 1 sink 1 wave 1', 'flm hpour 1 stop 1', 'flm visual visual still 1 1', 'flm auto 1 keep 1 1', 'flm ok')) { if ($fm -notcontains $e) { Write-Host "✖ 없음 (Fluwery 방식): $e"; $bad++ } }
           dist\bin\jdh.exe new project FluNoLib > $null; Copy-Item tests\fixtures\flu-nolib-main.jb FluNoLib\main.jb -Force
           $fn = cmd /c "dist\bin\jdh.exe check FluNoLib 2>&1"; $fn
           if (-not $LASTEXITCODE -or -not ($fn -match 'Fluwery 는 지금은 obJector')) { Write-Host '✖ obJector 없이 Fluwery 가 검사 오류가 아닙니다'; $bad++ }

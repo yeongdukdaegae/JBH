@@ -335,7 +335,8 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};
 static const Spec RWIND2 = {"setWind",6,{M12,M12,M12,F_,I_,B_}}, RWIND3 = {"setWind",6,{M13,M13,M13,F_,I_,B_}};   /* 구역 바람: 지점1, 지점2, 방향, 강도, 지속 ms, 통과 */   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
-static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{NULL}};   /* Fluwery (3D 만) */
+static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{"setMode",2,{S_,S_}},{"setAutoSimplify",1,{F_}},{NULL}};   /* Fluwery (3D 만) */
+static const Spec FLW_AUTO2 = {"setAutoSimplify",2,{S_,F_}};   /* fl.setAutoSimplify("id", 거리) = 그 액체만 (값 1개 = 모든 액체) */
 static const Spec SFK_FUNCS2[] = {{"setGas",4,{M12,M12,S_,C_}},{"setCell",1,{F_}},{"emit",5,{S_,M12,M12,F_,F_}},{"stopEmit",1,{S_}},{"puff",4,{S_,M12,F_,F_}},{"setGasFlow",4,{S_,F_,F_,F_}},{"setWind",2,{S_,M12}},{"setHotColor",2,{S_,C_}},{"setPush",2,{S_,F_}},{"setOpacity",2,{S_,F_}},{NULL}};
 static const Spec SFK_FUNCS3[] = {{"setGas",4,{M13,M13,S_,C_}},{"setCell",1,{F_}},{"emit",5,{S_,M13,M13,F_,F_}},{"stopEmit",1,{S_}},{"puff",4,{S_,M13,F_,F_}},{"setGasFlow",4,{S_,F_,F_,F_}},{"setWind",2,{S_,M13}},{"setHotColor",2,{S_,C_}},{"setPush",2,{S_,F_}},{"setOpacity",2,{S_,F_}},{NULL}};   /* SteamFunk: 2D (DisPlayer · [x, y] 화소) · 3D (obJector · [x, y, z]) */
 static const Spec WAK_FUNCS2[] = {{"poke",3,{S_,M12,F_}},{"setDeformable",2,{S_,B_}},{"addBone",3,{S_,M12,F_}},{"moveBone",3,{S_,I_,M12}},{"clearBones",1,{S_}},{NULL}};   /* 가변체 (리깅) 는 2D · 3D 모두 */
@@ -547,10 +548,10 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->sfQ = 1; return e->ty = TY_FLOAT;
         }
         int flv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), FLW_ID);
-        if (flv && !strcmp(e->name, "count")) {   /* fl.count("id") → int (액체 입자 수) */
-            if (e->args.n != 1) E(e, "'count' 은(는) 값 1개 (\"id\") 가 필요합니다 (받은 값: %d개)", e->args.n);
-            int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "count 의 값은 액체 id (문자열) 입니다 — 받은 형식: %s", tyTxt(p0, e->args.v[0]));
-            e->flQ = 1; return e->ty = TY_INT;
+        if (flv && (!strcmp(e->name, "count") || !strcmp(e->name, "mode"))) {   /* fl.count("id") → int (액체 입자 수) · fl.mode("id") → string (지금 쓰는 방식) */
+            if (e->args.n != 1) E(e, "'%s' 은(는) 값 1개 (\"id\") 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
+            int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "%s 의 값은 액체 id (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(p0, e->args.v[0]));
+            e->flQ = 1; return e->ty = !strcmp(e->name, "mode") ? TY_STRING : TY_INT;
         }
         int zq = !strcmp(e->name, "peerOn") || !strcmp(e->name, "peerMsgs") || !strcmp(e->name, "clients") || !strcmp(e->name, "ping") || !strcmp(e->name, "stats") || !strcmp(e->name, "conns") || !strcmp(e->name, "bans") || !strcmp(e->name, "idOf");
         if (zq && zer) {   /* zer.peerOn("p") · zer.peerMsgs("p") · 서버 데이터 zer.clients · ping("srv"[, 연결번호]) · stats · conns */
@@ -805,8 +806,11 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             SETSPEC(sp, M_SFK);
         } else if (!strcmp(al, FLW_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "Fluwery 는 지금은 obJector (3D) 의 액체라 이 파일에 'Use obJector call 별칭;' 도 필요합니다 (2D 는 나중에)");
-            sp = spec(FLW_FUNCS, c->name);
-            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Fluwery 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %scount(\"id\"))", c->name, specList(FLW_FUNCS, pre, 0), pre); }
+            sp = spec(FLW_FUNCS, c->name); if (sp && !strcmp(c->name, "setAutoSimplify") && c->args.n == 2) sp = &FLW_AUTO2;
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Fluwery 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %scount(\"id\") · %smode(\"id\"))", c->name, specList(FLW_FUNCS, pre, 0), pre, pre); }
+            if (!strcmp(c->name, "setMode") && c->args.n == 2 && c->args.v[1] && c->args.v[1]->k == N_STR) {   /* 글자 그대로면 검사 때 */
+                const char *m = c->args.v[1]->str; if (strcmp(m, "height") && strcmp(m, "particle") && strcmp(m, "visual")) E(c->args.v[1], "액체 방식은 \"height\" · \"particle\" · \"visual\" 중 하나입니다 (받은 값: \"%s\")", m);
+            }
             SETSPEC(sp, M_FLW);
         } else if (!strcmp(al, YUN_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "YunMint 는 obJector 의 3D 카메라라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
