@@ -1789,6 +1789,7 @@ static LRESULT treeDraw(NMTVCUSTOMDRAW *cd) {
 }
 /* ---- 탐색기 마우스: 누름 = 열기 · 폴더는 펼치기/접기 · 누른 채 움직이거나 길게 누르면 (0.45초) 끌어서 옮김 · 코드 칸에 놓으면 경로 (0.9.6) ---- */
 static int edDropPath(const wchar_t *full, POINT sp); static int edWritable(void);
+static int MBSHOT; static void CALLBACK mbarShotT(HWND h, UINT m, UINT_PTR id, DWORD t); static void mbarOpen(int i);
 static void edDup(void); static void edMove(int dir); static void edComment(void); static void edEachLine(int mode, const wchar_t *mk); static void edDelLines(void); static void zoomSet(int z);
 #define TIMER_HOLD 77
 static struct { int down, drag; HTREEITEM it; POINT pt; } TD;
@@ -3736,6 +3737,7 @@ static void selftestNext(void) {
               int k = treeParam(it); if (k < 0 || k >= NTP) continue;
               if (!_wcsicmp(TPATHS[k], f1)) src = it; if (!_wcsicmp(TPATHS[k], d1)) dst = it; }
           _snwprintf(p, MAX_PATH + 8, L"%ls-tree.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+          for (int mi = 0; mi < 3; mi++) { MBSHOT = mi + 1; SetTimer(NULL, 0, 500, mbarShotT); mbarOpen(mi); stPump(50); }   /* 메뉴 막대: 파일 · 편집 · 보기 를 연 그림 (-mfile · -medit · -mview) */
           int okm = 0;
           if (src && dst) {
               RECT rs, rd; *(HTREEITEM *)&rs = src; SendMessageW(hTree, TVM_GETITEMRECT, FALSE, (LPARAM)&rs); *(HTREEITEM *)&rd = dst; SendMessageW(hTree, TVM_GETITEMRECT, FALSE, (LPARAM)&rd);
@@ -4132,6 +4134,12 @@ static HMENU mbarBuild(int i) {
     }
 #undef MADD
     return m;
+}
+static int MBSHOT;   /* 시험 (--shots): 열린 메뉴를 찍고 닫음 */
+static void CALLBACK mbarShotT(HWND h, UINT m, UINT_PTR id, DWORD t) {
+    (void)h; (void)m; (void)t; KillTimer(NULL, id); if (!MBSHOT) return;
+    static const wchar_t *nm[3] = {L"mfile", L"medit", L"mview"}; wchar_t p[MAX_PATH + 16];
+    _snwprintf(p, MAX_PATH + 16, L"%ls-%ls.bmp", SELFOUT, nm[(MBSHOT - 1) % 3]); p[MAX_PATH + 15] = 0; saveScreenOf(hMain, p); MBSHOT = 0; EndMenu();
 }
 static void mbarOpen(int i) {
     if (i == MBLASTI && GetTickCount() - MBSHUT < 400) { MBLASTI = -1; return; }   /* 열린 메뉴의 단어를 다시 누름 = 닫기만 */
