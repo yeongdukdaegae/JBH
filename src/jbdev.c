@@ -21,6 +21,7 @@
 #include <richedit.h>
 #include <richole.h>
 #include <tom.h>
+#include "../runtime/src/exp.h"   /* 시범적 기능 목록 (자동완성 딱지) */
 #include <wincodec.h>
 #include <mmsystem.h>
 #include <wchar.h>
@@ -90,6 +91,7 @@ static int runJdh(const wchar_t *dir, const wchar_t *args, int show, DWORD waitM
 }
 /* 큰 판 (0.x) 만 받기 (설정 「기능」 · dev-settings majoronly=1): 두 버전의 앞 두 수 (0.9 · 0.10) 가 같으면 묻지 않음 */
 static int UPD_MAJOR;
+static int EXP_ON, EXP_SET;   /* 시범적 기능 (runtime/src/exp.h): EXP_ON = 이번에 켜진 값 (열 때 정해짐) · EXP_SET = 고른 값 (dev-settings experimental= · 저장 및 재시작 뒤 적용) */
 static int verMajorSame(const char *a, const char *b) {
     int a0 = 0, a1 = 0, b0 = 0, b1 = 0; sscanf(a, "%d.%d", &a0, &a1); sscanf(b, "%d.%d", &b0, &b1); return a0 == b0 && a1 == b1;
 }
@@ -262,6 +264,7 @@ static void cfgLoad(void) {
         else if (!strcmp(ln, "runask")) CFG.askRun = atoi(eq) != 0;
         else if (!strcmp(ln, "sepcon")) CFG.sepCon = atoi(eq) != 0;
         else if (!strcmp(ln, "majoronly")) UPD_MAJOR = atoi(eq) != 0;
+        else if (!strcmp(ln, "experimental")) EXP_ON = EXP_SET = atoi(eq) != 0;
         else if (!strcmp(ln, "ptheme")) { MultiByteToWideChar(CP_UTF8, 0, eq, -1, PTSEL, 32); PTSEL[31] = 0; }
         else if (!strcmp(ln, "sidew")) { int v = atoi(eq); SIDEW = v < 220 ? 220 : v > 1200 ? 1200 : v; }
         else if (!strcmp(ln, "sideopen")) { MultiByteToWideChar(CP_UTF8, 0, eq, -1, SIDEOPEN, 64); SIDEOPEN[63] = 0; }
@@ -273,7 +276,7 @@ static void cfgSave(void) {
     static char b[4096]; char lc[8] = "", rv[16], pt[100] = "", so[200] = ""; WideCharToMultiByte(CP_UTF8, 0, PTSEL, -1, pt, 100, NULL, NULL);
     if (SIDEON >= 0 && SIDEON < NPLS) WideCharToMultiByte(CP_UTF8, 0, PLS[SIDEON].title, -1, so, 200, NULL, NULL); else if (!NPLS) WideCharToMultiByte(CP_UTF8, 0, SIDEOPEN, -1, so, 200, NULL, NULL);   /* 플러그인이 안 불렸으면 (안전 모드 등) 예전 값을 그대로 */ if (CFG.lang >= 0) WideCharToMultiByte(CP_UTF8, 0, LANGCODE[CFG.lang], -1, lc, 8, NULL, NULL);
     if (CFG.ram) snprintf(rv, sizeof rv, "%d", CFG.ram); else strcpy(rv, "auto");
-    int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\nsepcon=%d\r\nmajoronly=%d\r\nptheme=%s\r\nsidew=%d\r\nsideopen=%s\r\n", lc, rv, CFG.askRun, CFG.mono, CFG.sepCon, UPD_MAJOR, pt, SIDEW, so);
+    int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\nsepcon=%d\r\nmajoronly=%d\r\nexperimental=%d\r\nptheme=%s\r\nsidew=%d\r\nsideopen=%s\r\n", lc, rv, CFG.askRun, CFG.mono, CFG.sepCon, UPD_MAJOR, EXP_SET, pt, SIDEW, so);
     for (int i = 0; i < NPOPT && n < (int)sizeof b - 200; i++) if (POPT[i].val >= 0) { char k[160]; WideCharToMultiByte(CP_UTF8, 0, POPT[i].key, -1, k, 160, NULL, NULL); n += snprintf(b + n, sizeof b - n, "popt=%s:%d\r\n", k, POPT[i].val); }
     HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) return;
     DWORD w; WriteFile(f, b, (DWORD)n, &w, NULL); CloseHandle(f);
@@ -1532,6 +1535,8 @@ static void acLoad0(void) {
         wchar_t *ln = q; while (*q && *q != L'\n') q++; int last = !*q; *q = 0; if (!last) q++;
         if (!*ln) continue;
         wchar_t *c = ln; AcItem it; it.lib = acField(&c); it.label = acField(&c); it.kind = acField(&c); it.detail = acField(&c); it.ins = acField(&c); it.doc = acField(&c);
+        { char lb[96], nm[96]; WideCharToMultiByte(CP_UTF8, 0, it.lib, -1, lb, 96, NULL, NULL); WideCharToMultiByte(CP_UTF8, 0, it.label, -1, nm, 96, NULL, NULL);
+          if (jbExpIs(lb, nm)) { size_t dl = wcslen(it.detail) + wcslen(T(S_EXP_TAG)) + 8; wchar_t *d2 = malloc(dl * sizeof(wchar_t)); _snwprintf(d2, dl, L"%ls  [%ls]", it.detail, T(S_EXP_TAG)); d2[dl - 1] = 0; it.detail = d2; } }   /* 「시범적 기능」 딱지 */
         ACI = realloc(ACI, sizeof(AcItem) * (NACI + 1)); ACI[NACI++] = it;
     }
 }
@@ -2251,7 +2256,7 @@ static void cmdPlApply(HWND owner) {   /* 설정 창 위에 띄움 · 닫으면 
 /* ================= ☰ → 설정 (웹 판과 같은 항목: 언어 · 램 한도 · UI) ================= */
 static void applyLang(void); static void applyTheme(void);
 static int sTab; static HWND sTabB[4];
-static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal, sSepCon, sMajor, sPl[8]; static int sReopen, sRamTyping, sRestart;
+static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal, sSepCon, sMajor, sExp, sPl[8]; static int sReopen, sRamTyping, sRestart;
 /* 슬라이더 (직접 그림): 값 = 1 ~ 64 (× 128 MB) · 끌거나 ← → 로 · 바뀌면 부모에 WM_COMMAND (코드 1) */
 static int slVal(HWND h) { return (int)GetWindowLongPtrW(h, GWLP_USERDATA); }
 static void slSet(HWND h, int v, int notify) {
@@ -2369,7 +2374,8 @@ static int setCmd(HWND d, int id, int code) {
     }
     if (id == ID_D_FIRST + 30) { wchar_t dir[MAX_PATH]; plDir(dir); if (dir[0]) { wchar_t up[MAX_PATH]; wcscpy(up, dir); wchar_t *sl = wcsrchr(up, L'\\'); if (sl) { *sl = 0; CreateDirectoryW(up, NULL); } CreateDirectoryW(dir, NULL); ShellExecuteW(NULL, L"explore", dir, NULL, NULL, SW_SHOWNORMAL); } return 0; }
     if (id == ID_D_FIRST + 31) { if (cmdRepair()) { sRestart = 1; return 1; } return 0; }
-    if (id == ID_D_FIRST + 39) { plSaveList(); sRestart = 1; return 1; }   /* 저장 및 재시작 (파일은 askSaveAll · 안전 모드도 풀림) */
+    if (id == ID_D_FIRST + 46) { EXP_SET = !EXP_SET; SetWindowLongPtrW(sExp, GWLP_USERDATA, EXP_SET ? BS_J_CHKON : BS_J_CHKOFF); InvalidateRect(sExp, NULL, FALSE); return 0; }   /* 시범적 기능 (저장 및 재시작에서 기억) */
+    if (id == ID_D_FIRST + 39) { plSaveList(); cfgSave(); sRestart = 1; return 1; }   /* 저장 및 재시작 (파일은 askSaveAll · 안전 모드도 풀림) */
     if (id == ID_D_FIRST + 32) { cmdPlApply(d); return 0; }
     if (id == ID_D_FIRST + 37) { cmdImportant(d); return sRestart; }
     if (SAFE && id >= ID_D_FIRST + 50 && id < ID_D_FIRST + 58) {   /* 안전 모드: 플러그인 하나 지우기 (휴지통) */
@@ -2471,6 +2477,9 @@ static HWND buildImportant(DlgCtx *c) {
         if (SAFE) dlgButton(d, ID_D_FIRST + 50 + i, M + LW + fw - dw + SC(6), y, dw - SC(6), SC(28), T(S_PL_DEL), BS_J_PLAIN);
         y += SC(32); }
     dlgButton(d, ID_D_FIRST + 38, M + LW, y + SC(4), SC(200), SC(30), T(S_JBP_INSTALL), BS_J_PLAIN); y += SC(46);
+    dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_EXP), 0);   /* 시범적 기능 — 하나로 모두 (0.10.0 이후 새 기능) */
+    sExp = dlgButton(d, ID_D_FIRST + 46, M + LW, y, fw, SC(28), T(S_EXP_ON), EXP_SET ? BS_J_CHKON : BS_J_CHKOFF); y += SC(32);
+    dlgLabel(d, M + LW, y, fw, SC(36), T(S_EXP_NOTE), 1); y += SC(42);
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PLAPPLY), 0);
     dlgButton(d, ID_D_FIRST + 32, M + LW, y, SC(150), SC(30), T(S_PLAPPLY_GO), BS_J_PLAIN); y += SC(38);
     dlgButton(d, ID_D_FIRST + 30, M + LW, y, SC(150), SC(30), T(S_PL_DIR), BS_J_PLAIN);
@@ -2493,6 +2502,7 @@ static void cmdImportant(HWND owner) {   /* 설정 창 위에 띄움 */
         }
         EnableWindow(owner, TRUE); DestroyWindow(d); SetForegroundWindow(owner);
     } while (impReopen && !sRestart);
+    if (!sRestart) EXP_SET = EXP_ON;   /* 저장 및 재시작을 누르지 않고 닫으면 고른 것을 버림 */
 }
 static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · 칸은 오른쪽 · 단추는 오른쪽 아래 */
     int W = SC(760), M = SC(24), LW = SC(140), y = SC(20), fw = W - 2 * M - LW;   /* 0.9.3: 520 → 760 (사용자 요청 · 창 키움) */
@@ -4009,6 +4019,7 @@ static void regSync(void) {
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     (void)hp; (void)cl;
     cfgLoad(); pickLang(); uiLangApply();
+    { wchar_t ev[8]; if (!GetEnvironmentVariableW(L"JDH_EXPERIMENTAL", ev, 8)) SetEnvironmentVariableW(L"JDH_EXPERIMENTAL", EXP_ON ? L"1" : L"0"); else EXP_ON = EXP_SET = ev[0] == L'1'; }   /* 실행 · 검사 · 빌드 (jdh · 실행기) 가 물려받음 */
     wchar_t exe[MAX_PATH]; DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
     if (!n || n >= MAX_PATH) { fail(L"프로그램 위치를 알 수 없습니다."); return 1; }
     wcscpy(BINDIR, exe); { wchar_t *sl = wcsrchr(BINDIR, L'\\'); if (sl) *sl = 0; }

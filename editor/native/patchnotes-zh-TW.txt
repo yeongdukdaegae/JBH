@@ -3,6 +3,7 @@
 · SteamFunk (Use SteamFunk call sf; · DisPlayer (2D) · obJector (3D) 下屬 · 格子氣體): sf.setGas(位置, 大小, "id", 顏色); = 煙流動的盒子 (stable fluids · 熱煙上升、打旋、消散) · sf.emit / stopEmit = 煙囪 · sf.puff = 一次爆開 (推開周圍身體) · sf.setGasFlow (浮力 · 消散 · 渦旋 · 負浮力 = 下沉的氣體) · setWind · setHotColor · setPush · setOpacity · setCell · 2D 的 colliders、3D 的 jook 身體擋住煙並互相推動 · 值 sf.density("id", 位置) · sf.total("id") · 範例 examples/steamfunk (煙 · 蒸汽 · 重氣體)
 · PHP 後端 (JS 方式): sdk/bridge/jdh_bridge.php (JSON Lines · zer.connect · zer.spawn) · jdh new server php · Dev. 「新伺服器」中加入 PHP · PHP 語法著色
 · Emulator: 暫停 · 繼續時在日誌中記錄遊戲時間
+· 實驗性功能: 0.10.0 以後的新功能帶「實驗性功能」標記推出 · 在設定「重要設定」中用一個「開啟實驗性功能」全部開關 (儲存並重新啟動) · 關閉時使用這些功能的程式碼會出現檢查錯誤, 提示開啟或刪除 · 更新凍結 (只接收大版本) 保持不變
 · jdh plugin build: 子資料夾中的 .c · .cpp 也一起建置 (以點開頭的資料夾除外) · jdh plugin pack 不再打包 .pdb · .lib 等建置殘留檔案
 
 0.9.4

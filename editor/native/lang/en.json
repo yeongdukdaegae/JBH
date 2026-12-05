@@ -195,5 +195,9 @@
   "S_OVERWRITE": "'%ls' already exists. Overwrite it?",
   "S_ZIPFAIL": "Couldn't make the zip: %ls",
   "S_ZIPPART": "Exported as zip (files that couldn't be read were left out · over 256 MB etc.): %ls",
-  "S_JBXDOC": "> %ls — user library manual (read-only)"
+  "S_JBXDOC": "> %ls — user library manual (read-only)",
+  "S_EXP": "Experimental",
+  "S_EXP_ON": "Turn on experimental features",
+  "S_EXP_NOTE": "New features from 0.10.0 on ship as experimental. While off, code that uses them fails the check. Applies after 「Save and restart」.",
+  "S_EXP_TAG": "experimental"
 }

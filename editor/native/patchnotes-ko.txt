@@ -3,6 +3,7 @@
 · SteamFunk (Use SteamFunk call sf; · DisPlayer (2D) · obJector (3D) 하위 · 격자 기체): sf.setGas(자리, 크기, "id", 색); = 연기가 도는 상자 (stable fluids · 뜨거우면 오르고 소용돌이치고 흩어짐) · sf.emit / stopEmit = 굴뚝 · sf.puff = 한 번 터뜨림 (둘레 몸을 밂) · sf.setGasFlow (부력 · 흩어짐 · 소용돌이 · 음수 부력 = 가라앉는 가스) · setWind · setHotColor · setPush · setOpacity · setCell · 2D 는 colliders, 3D 는 jook 몸이 연기를 막고 서로 밂 · 값 sf.density("id", 자리) · sf.total("id") · 예제 examples/steamfunk (연기 · 김 · 무거운 가스)
 · PHP 백엔드 (JS 방식): sdk/bridge/jdh_bridge.php (JSON Lines · zer.connect · zer.spawn) · jdh new server php · Dev. 「새 서버」 에 PHP · PHP 문법 색칠
 · Emulator: 일시 정지 · 계속 시각을 로그에 남김 (게임 시각)
+· 시범적 기능: 0.10.0 이후의 새 기능은 「시범적 기능」 딱지를 달고 나옴 · 설정 「중요 설정」 의 「시범적 기능 켜기」 하나로 모두 켜고 끔 (저장 및 재시작) · 꺼져 있으면 그 기능을 쓴 코드는 켜거나 지우라는 검사 오류 · 업데이트 동결 (큰 판만 받기) 은 그대로
 · jdh plugin build: 하위 폴더의 .c · .cpp 도 함께 빌드 (점으로 시작하는 폴더 제외) · jdh plugin pack 은 .pdb · .lib 같은 빌드 부산물을 뺌
 
 0.9.4

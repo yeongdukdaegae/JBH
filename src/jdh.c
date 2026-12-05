@@ -3423,6 +3423,18 @@ int main(int argc, char **argv) {
 }
 #define main jdh_main_unused
 #endif
+/* 시범적 기능 (runtime/src/exp.h): JDH_EXPERIMENTAL 이 없으면 Dev. 설정 (%APPDATA%\JDH\dev-settings.txt 의 experimental=) 을 읽어 넘김 — 실행 · 검사 · 빌드 (자식 실행기) 가 같은 값을 봄 · 기본 = 꺼짐 (0) */
+static void expEnv(void) {
+    const char *v = getenv("JDH_EXPERIMENTAL"); if (v && *v) return;
+    int on = 0; const char *app = getenv("APPDATA");
+    if (app && *app) { char *p = fmtdup("%s/JDH/dev-settings.txt", app); FILE *f = fopen(p, "rb"); free(p);
+        if (f) { char ln[512]; while (fgets(ln, sizeof ln, f)) if (!strncmp(ln, "experimental=", 13)) on = atoi(ln + 13) != 0; fclose(f); } }
+#ifdef _WIN32
+    _putenv(on ? "JDH_EXPERIMENTAL=1" : "JDH_EXPERIMENTAL=0");
+#else
+    setenv("JDH_EXPERIMENTAL", on ? "1" : "0", 1);
+#endif
+}
 int main(int argc, char **argv) {
 #ifdef _WIN32
     SetConsoleOutputCP(65001);
@@ -3431,6 +3443,7 @@ int main(int argc, char **argv) {
     { char me[4096]; ssize_t mn = readlink("/proc/self/exe", me, sizeof me - 1); if (mn > 0) { me[mn] = 0; char *sl = strrchr(me, '/'); if (sl) { *sl = 0; EXEDIR = xdup(me); } } }
 #endif
     if (argc < 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help") || !strcmp(argv[1], "help")) { usage(); return argc < 2 ? 2 : 0; }
+    expEnv();
     const char *a = argv[1], *b = argc > 2 ? argv[2] : NULL;
     if (!strcmp(a, "version")) { puts("jdh " JDH_VERSION); return 0; }
     if (!strcmp(a, "open")) return cmdOpen();
