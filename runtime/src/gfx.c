@@ -3946,7 +3946,7 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
 }
 static void flhSub(Flu *F, Obj **B, int nb, double h) {   /* height · visual 의 한 걸음 (1/60 초) */
     F->tv += h; fluPourSpawn(F, h);
-    if (F->emode == FM_HEIGHT) { flhDisplace(F, B, nb, h); flhForces(F, B, nb, h); flhWave(F, h); }
+    if (F->emode == FM_HEIGHT) { flhDisplace(F, B, nb, h); if (!ARCADE) flhForces(F, B, nb, h);   /* ARCADE: 물이 몸을 안 밂 (몸이 물결을 만드는 것은 그대로) */  flhWave(F, h); }
     else flvRipples(F, nb, h);
     flhParts(F, nb, h);
 }

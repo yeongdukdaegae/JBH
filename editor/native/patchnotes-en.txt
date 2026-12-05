@@ -8,6 +8,8 @@ Added
 · Dropping files or folders from Windows Explorer copies them into the project (onto a folder in the explorer = that folder · onto the code = copy, then insert the path)
 · colliders · jook: collidedObjId · collidedPointX · collidedPointY (jook also collidedPointZ) — id of the touching object and the contact point (relative to the object's centre) · .1 · .2 … nearest first (no index = nearest)
 · jook.setArcadePhysics(); — turns off liquid, volume, wind and rupture effects on bodies · commands that only serve those (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) are skipped with a 'disabled' log line
+· Fluwery liquid modes: fl.setMode("id", "height" | "particle" | "visual"); — the default is now a light height field (waves spread and bounce off walls · bodies make waves · buoyancy · pouring) · particle = the previous particles (splashes · spilling) · visual = water that only looks good (no forces · almost free) · value fl.mode("id")
+· Distance simplification fl.setAutoSimplify(distance) (default 25 · 0 = off · per id too): liquids far from the camera switch to a lighter mode step by step · same pool: one step ≈ 10 ms → 0.05 ms
 · Engine 1.9.2
 Fixed
 · 「Open in Explorer」 in the explorer's 「⋯」 menu opened the import dialog instead of the folder
