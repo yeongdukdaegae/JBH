@@ -1,3 +1,15 @@
+0.9.6
+Added
+· Menu bar: File · Edit · View · Settings at the top left (the old ☰ menu items moved to File) — while a menu is open, hover the next word or press ← → to switch · Alt+F · Alt+E · Alt+V · Settings opens the settings window
+· File: New file (Ctrl+N) · New project (Ctrl+Shift+N) · Recent projects · Close tab · Reopen closed tab (Ctrl+Shift+T) · Exit
+· Edit: Undo · Redo · Cut · Copy · Paste · Select all · Clipboard history (Ctrl+Shift+V · the last 24 texts copied while Dev. runs · pick one to paste) · Find · Replace · Go to line (Ctrl+G) · Duplicate line (Ctrl+D) · Delete line (Ctrl+Shift+K) · Move line up · down (Alt+↑ · ↓) · Toggle comment (Ctrl+/) · Indent · Outdent (Tab with several lines selected · Shift+Tab)
+· View: Zoom in · out · reset (Ctrl+= · Ctrl+- · Ctrl+0 · Ctrl+wheel · line numbers follow · remembered) · switch Default · Dark · Light theme directly · Project window (Alt+1) · Debug log (Alt+4) · Full screen (F11)
+· Project explorer: press and move a file to drag it right away (press and hold still works) · drop a file on the code to insert its project path ("img/a.png") there — dropping inside "…" replaces what is between the quotes
+· Dropping files or folders from Windows Explorer copies them into the project (onto a folder in the explorer = that folder · onto the code = copy, then insert the path)
+· Engine 1.9.2
+Fixed
+· 「Open in Explorer」 in the explorer's 「⋯」 menu opened the import dialog instead of the folder
+
 0.9.5b
 Added
 · SteamFunk jets: where gas fresh from an emitter flows fast in one straight direction it mixes less sideways and stays a dense, narrow stream (total amount unchanged · spreads as before after about 0.7 s or once it hits a ceiling or wall and scatters)

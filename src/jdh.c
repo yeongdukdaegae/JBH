@@ -7,7 +7,7 @@
 #include "../win/version.h"   /* JDH_VERSION ("0.8.7a" 꼴 · 끝 글자 = 같은 번호의 고친 판) · 설치 프로그램 · exe 버전 정보도 여기서 */
 #define JDH_ENGINE_MAJOR 1
 #define JDH_ENGINE_MINOR 9   /* 이 JDH 와 짝인 엔진 버전 (에디터의 JB_VER = 주.부.수) */
-#define JDH_ENGINE_PATCH 1
+#define JDH_ENGINE_PATCH 2
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
