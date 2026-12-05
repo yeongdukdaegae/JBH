@@ -9,6 +9,10 @@
  *   설정 창 「표시」 탭의 「플러그인」 줄 = 무엇을 보일지 · 사이드바 머리의 □ = 전체화면 (편집기 · 디버그 로그 자리까지)
  *   머리 줄 오른쪽 구석 「표시」 = 검색 (이름이 맞는 노드만) · 체크를 풀어 숨기기 (이번 실행 동안만) · 「모두 보이기」
  *   마우스를 올리면 그 노드와 이어진 노드도 강조 · 라이브러리를 우클릭하면 그걸 쓰는 것만 강조 (다시 우클릭하면 풂)
+ *   묶음 (0.9.5a · 사용자): 코드에 //styler.group = 이름 (파이썬 # styler.group = 이름) 이 있으면 같은 이름끼리 사각형으로 둘러 보임
+ *                코드 보기 = 그 run · func 안 (또는 바로 윗줄) · 프로젝트 보기 = 그 파일 어디든 · 같은 묶음은 붙여 놓음
+ *   프로젝트 보기는 main 을 가운데에 두고 사방으로 뻗음 (단계 = 고리 · 부모 쪽으로) · 라이브러리 · 연결 없음은 그 아래 줄
+ *   휠 = 위아래 · Shift+휠 = 좌우 · Ctrl+휠 (또는 + −) = 확대 · 축소 (마우스 자리 기준) · 빈 곳을 끌면 움직임 · 머리의 「100%」 / Home = main 으로 되돌림
  *   글을 고치면 잠깐 쉰 뒤 (0.7 초) 다시 그림 · 저장 · 탭 바꿈 · 프로젝트 열기 때도
  *
  *   만들기: jdh plugin build sdk/plugins/styler → jdh plugin pack sdk/plugins/styler
@@ -20,6 +24,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 static const JdhHost *H;
 static const wchar_t *T(const wchar_t *key) { return jdhTr(H, L"styler", key, key); }   /* 보이는 글 = lang\<언어>.json (0.9.5) */
@@ -28,6 +33,9 @@ static WNDPROC OLDSIDE;
 static HFONT FN, FB, FC, FS;
 static int DPI = 96, MODE, TOP, CONTH, HOV = -1, SBDRAG = -1, SBY0;   /* SBDRAG = 끌기 시작 때의 TOP (-1 = 끌지 않음) */   /* MODE 0 = 코드 · 1 = 프로젝트 · TOP = 스크롤 · CONTH = 그림 높이 */
 static unsigned long LASTSUM; static DWORD LASTEDIT; static int DIRTY;
+static int LEFT, CONTW, LAYW, SBDRAGH = -1, SBX0, PAN, PANX, PANY, PANL, PANT, CENTER = 1;   /* 0.9.5a: 좌우 스크롤 · 그림 폭 · 끌어 움직이기 · CENTER = 다음에 지을 때 main 으로 */
+static float Z = 1.0f, VIS0, VIS1;   /* 확대 배율 · 그릴 때 보이는 그림 y 범위 (그림 좌표) */
+static RECT ZBTN;                    /* 머리의 「100%」 */
 static int S(int v) { return MulDiv(v, DPI, 96); }
 #define SBW S(10)   /* 오른쪽 스크롤 막대 폭 */
 /* 표시 설정 (설정 창 「표시」 탭 · host->option) */
@@ -42,6 +50,7 @@ typedef struct {
     int kind, line, end, nrow, row0; wchar_t name[64], sig[160];
     int x, y, w, h, lane;                                                   /* 그린 자리 */
     wchar_t path[MAX_PATH]; int depth, nin, nout, nfn, nlines, nuse, lib;              /* 프로젝트 상자 */
+    wchar_t grp[32];                                                        /* //styler.group = 이름 (0.9.5a) */
 } Node;
 typedef struct { int a, b, kind; } Edge;                                  /* kind 0 = Use · 1 = setup · deBug · 2 = include · import · 3 = 부름 · 4 = 변수 퍼옴 (obj.id.변수 · extends) */
 #define MAXN 400
@@ -182,6 +191,11 @@ static int flowAt(const wchar_t *c, wchar_t *o, int lang) {   /* 갈래 줄 → 
     }
     return 0;
 }
+static int groupAt(const wchar_t *s, wchar_t *o) {   /* //styler.group = 이름 · # styler.group = 이름 (0.9.5a) */
+    const wchar_t *g = wcsstr(s, L"styler.group"); if (!g) return 0;
+    g = skipWs(g + 12); if (*g != L'=' && *g != L':') return 0; g = skipWs(g + 1);
+    int m = 0; while ((isId(g[m]) || g[m] == L'-' || g[m] == L'.') && m < 31) { o[m] = g[m]; m++; } o[m] = 0; return m > 0;
+}
 static int indentOf(const wchar_t *s) { int n = 0; for (; *s == L' ' || *s == L'\t'; s++) n += *s == L'\t' ? 4 : 1; return n; }
 
 static void buildCode(void) {
@@ -245,6 +259,10 @@ static void buildCode(void) {
                 if (O_CALL) edgeAdd(a, b, 3); break;
             }
         }
+    }
+    for (int a = 0; a < NN; a++) {   /* 묶음: 카드 안 · 아니면 바로 윗줄 (다른 카드 밖일 때) */
+        for (int i = N[a].line; i <= N[a].end && i < n && !N[a].grp[0]; i++) groupAt(L[i], N[a].grp);
+        if (!N[a].grp[0] && N[a].line > 0 && (a == 0 || N[a - 1].end < N[a].line - 1)) groupAt(L[N[a].line - 1], N[a].grp);
     }
     if (!O_SIG) for (int i = 0; i < NN; i++) N[i].sig[0] = 0;
     if (!O_LIB) NLIB = 0;
@@ -310,6 +328,7 @@ static void buildProject(void) {
         int lang = langOf(N[i].path); wchar_t *t = readW(N[i].path); if (!t) continue;
         static wchar_t *L[20000]; int n = splitLines(t, L, 20000); N[i].nlines = n;
         for (int k = 0; k < n; k++) {
+            if (!N[i].grp[0]) groupAt(L[k], N[i].grp);   /* 묶음 (0.9.5a) */
             codeOnly(L[k], c, 1024, lang == 2); const wchar_t *p = skipWs(c);
             wchar_t nm[64], sg[160]; if (funcAt(c, nm, sg, lang)) N[i].nfn++;
             if (lang == 0 && startsW(p, L"Lib")) { const wchar_t *q = skipWs(p + 3); if (startsW(q, L"id")) { q = skipWs(q + 2); int m = 0; while (isId(q[m]) && m < 47) { libId[i][m] = q[m]; m++; } libId[i][m] = 0; } }
@@ -399,44 +418,107 @@ static void placeCode(HDC dc, int W) {
         for (int i = 0; i < NLIB; i++) { SIZE z; GetTextExtentPoint32W(dc, LIBS[i], (int)wcslen(LIBS[i]), &z); int bw = z.cx + S(14); if (cx + bw > x + w && cx > x) { cx = x; y += S(24); } cx += bw + S(6); }
         SelectObject(dc, o); y += S(30);
     }
-    for (int i = 0; i < NN; i++) {
-        Node *n = &N[i]; n->x = x; n->y = y; n->w = w;
+    static char done[MAXN]; memset(done, 0, sizeof done);
+    for (int i0 = 0; i0 < NN; i0++) for (int i = i0; i < NN; i++) {   /* 같은 묶음은 처음 나온 자리에 이어 붙임 (0.9.5a) */
+        if (done[i] || (i != i0 && (!N[i0].grp[0] || wcscmp(N[i].grp, N[i0].grp)))) continue;
+        int gs = N[i].grp[0] && i == i0;
+        Node *n = &N[i]; done[i] = 1; if (gs) y += S(20);   /* 묶음 이름 자리 */
+        n->x = x; n->y = y; n->w = w;
         int hh = S(30) + (n->sig[0] ? S(18) : 0) + n->nrow * S(19) + (n->nrow ? S(6) : 0);
         n->h = hh; y += hh + S(12);
+        int last = 1; if (N[i0].grp[0]) for (int j = i + 1; j < NN; j++) if (!done[j] && !wcscmp(N[j].grp, N[i0].grp)) { last = 0; break; }
+        if (N[i0].grp[0] && last) y += S(12);
     }
-    CONTH = y + S(10);
+    LAYW = W; CONTW = W; CONTH = y + S(10);
 }
-static void placeProject(int W) {
-    int maxD = -1; for (int i = 0; i < NN; i++) if (N[i].depth > maxD) maxD = N[i].depth;
-    MAINN = N[0].lane;
-    int bw = S(150), gap = S(12), x0 = S(22), y = S(14), avail = W - S(34) - S(18);   /* 왼쪽 22 = 단계를 건너뛰는 줄 · 오른쪽 18 = 되돌아가는 줄 */   /* 오른쪽 18 = 되돌아가는 줄 자리 */
-    int per = (avail + gap) / (bw + gap); if (per < 1) per = 1;
-    if (per == 1) bw = avail;
-    for (int i = 0; i < NN; i++) N[i].y = -100000;   /* 안 보이는 상자 (「연결 없음」 을 끈 때) */
-    for (int d = 0; d <= maxD + 2; d++) {
-        int want = d <= maxD ? d : d == maxD + 1 ? -2 : -1, cnt = 0;   /* 단계들 → 라이브러리 → 연결 없음 */
-        if ((want == -1 && !O_LONE) || (want == -2 && !O_LIB)) continue;
-        static int ids[MAXN]; for (int i = 0; i < NN; i++) if (N[i].depth == want) ids[cnt++] = i;
-        if (!cnt) continue;
-        for (int a = 1; a < cnt; a++) for (int b = a; b > 0 && _wcsicmp(N[ids[b - 1]].name, N[ids[b]].name) > 0; b--) { int t = ids[b]; ids[b] = ids[b - 1]; ids[b - 1] = t; }
-        if (want < 0) y += S(24);   /* 「라이브러리」 · 「연결 없음」 머리 */
-        for (int k = 0; k < cnt; k++) {
-            int col = k % per; if (k && !col) y += S(52) + gap;
-            int rowN = cnt - (k / per) * per; if (rowN > per) rowN = per;
-            int rw = rowN * bw + (rowN - 1) * gap, sx = x0 + (avail - rw) / 2;
-            Node *n = &N[ids[k]]; n->x = sx + col * (bw + gap); n->y = y; n->w = bw; n->h = S(52);
-        }
-        y += S(52) + S(34);
+static int grpCmp(int a, int b) { int c = wcscmp(N[a].grp, N[b].grp); if (c) return c; return _wcsicmp(N[a].name, N[b].name); }
+static void placeProject(int W) {   /* 0.9.5a (사용자): main 을 가운데에 두고 사방으로 · 단계 = 고리 · 자식은 부모 쪽 부채꼴 안 · 같은 묶음은 이웃으로 */
+    (void)W; MAINN = N[0].lane;
+    int bw = S(150), bh = S(52), gap = S(14);
+    static int par[MAXN], wt[MAXN], ord[MAXN]; static double a0[MAXN], a1[MAXN], cx[MAXN], cy[MAXN];
+    for (int i = 0; i < NN; i++) { N[i].y = -100000; N[i].x = 0; N[i].w = bw; N[i].h = bh; par[i] = -2; wt[i] = 0; }
+    int maxD = 0; for (int i = 0; i < NN; i++) if (N[i].depth > maxD) maxD = N[i].depth;
+    int ctr = MAINN >= 0 && MAINN < NN && N[MAINN].depth >= 0 ? MAINN : -1;   /* 가운데 (main · 없으면 빈 가운데) */
+    for (int i = 0; i < NN; i++) {   /* 부모 = 한 단계 위에서 이 파일을 부르는 것 (없으면 더 위 · 가운데) */
+        if (N[i].depth < 0 || i == ctr) continue; int best = -1, bd = -1;
+        for (int e = 0; e < NE; e++) if (E[e].b == i) { int q = E[e].a; if (q == i || N[q].depth < 0 || N[q].depth >= N[i].depth) continue; if (N[q].depth > bd || (N[q].depth == bd && q == ctr)) { bd = N[q].depth; best = q; } }
+        par[i] = best >= 0 ? best : ctr;   /* -1 = 빈 가운데 */
     }
-    CONTH = y;
+    if (ctr >= 0) par[ctr] = -3;
+    /* 무게 = 잎 수 (깊은 것부터) */
+    for (int d = maxD; d >= 0; d--) for (int i = 0; i < NN; i++) if (N[i].depth == d && par[i] != -2) { if (!wt[i]) wt[i] = 1; if (par[i] >= 0) wt[par[i]] += wt[i]; }
+    int total = 0; for (int i = 0; i < NN; i++) if (par[i] == ctr && i != ctr && N[i].depth >= 0) total += wt[i];
+    double R0 = S(230), Rleaf = total * (double)(bw + gap) / 6.2832; if (Rleaf < R0) Rleaf = R0;
+    /* 고리 반지름: 단계마다 커짐 · 잎이 많으면 한 바퀴에 다 들어가게 */
+    static double rad[64]; rad[0] = 0; for (int d = 1; d < 64; d++) { double r = rad[d - 1] + S(200); if (r < d * R0) r = d * R0; if (r < Rleaf) r = Rleaf; rad[d] = r; }
+    if (ctr >= 0) { cx[ctr] = cy[ctr] = 0; a0[ctr] = -1.5708; a1[ctr] = -1.5708 + 6.2832; }
+    /* 부모 차례로 (얕은 것부터) 자식에게 부채꼴을 나눠 줌 */
+    for (int pass = -1; pass <= maxD; pass++) {
+        for (int pi = -1; pi < NN; pi++) {
+            int pnode = pass < 0 ? -1 : pi; if (pass < 0 && pi != -1) continue; if (pass >= 0 && (pi < 0 || N[pi].depth != pass || par[pi] == -2)) continue;
+            double s0, s1; int want = pnode;
+            if (pnode < 0) { if (ctr >= 0) continue; s0 = -1.5708; s1 = s0 + 6.2832; } else { s0 = a0[pnode]; s1 = a1[pnode]; }
+            int nk = 0, tw = 0; for (int i = 0; i < NN; i++) if (par[i] == want && i != ctr && N[i].depth >= 0) { ord[nk++] = i; tw += wt[i]; }
+            if (!nk) continue;
+            for (int x = 1; x < nk; x++) for (int y = x; y > 0 && grpCmp(ord[y - 1], ord[y]) > 0; y--) { int t = ord[y]; ord[y] = ord[y - 1]; ord[y - 1] = t; }
+            double at = s0;
+            for (int k = 0; k < nk; k++) { int i = ord[k]; double span = (s1 - s0) * wt[i] / (tw ? tw : 1);
+                a0[i] = at; a1[i] = at + span; at += span;
+                int d = N[i].depth < 63 ? N[i].depth : 63; if (d < 1) d = 1; double m = (a0[i] + a1[i]) / 2;
+                cx[i] = rad[d] * cos(m); cy[i] = rad[d] * sin(m) * 0.62; }   /* 상자가 옆으로 길어 위아래는 조금 좁게 */
+        }
+    }
+    for (int i = 0; i < NN; i++) if (N[i].depth >= 0 && par[i] != -2) { N[i].x = (int)cx[i] - bw / 2; N[i].y = (int)cy[i] - bh / 2; }
+    /* 겹침 풀기 (같은 고리에서 가까우면 밀어냄 · 몇 번) */
+    for (int it = 0; it < 40; it++) { int moved = 0;
+        for (int i = 0; i < NN; i++) for (int j = i + 1; j < NN; j++) { if (N[i].y < -50000 || N[j].y < -50000) continue;
+            int ox = (bw + gap) - abs(N[i].x - N[j].x), oy = (bh + gap) - abs(N[i].y - N[j].y); if (ox <= 0 || oy <= 0) continue;
+            if (ox < oy * 3) { int s2 = (ox + 1) / 2; if (N[i].x <= N[j].x) { N[i].x -= s2; N[j].x += s2; } else { N[i].x += s2; N[j].x -= s2; } }
+            else { int s2 = (oy + 1) / 2; if (N[i].y <= N[j].y) { N[i].y -= s2; N[j].y += s2; } else { N[i].y += s2; N[j].y -= s2; } }
+            if (i == ctr || j == ctr) { int k = i == ctr ? i : j; N[k].x = -bw / 2; N[k].y = -bh / 2; }
+            moved = 1; }
+        if (!moved) break; }
+    int minX = 0, maxX = 0, maxY = 0, any = 0;
+    for (int i = 0; i < NN; i++) if (N[i].y > -50000) { if (!any || N[i].x < minX) minX = N[i].x; if (!any || N[i].x + bw > maxX) maxX = N[i].x + bw; if (!any || N[i].y + bh > maxY) maxY = N[i].y + bh; any = 1; }
+    if (!any) { minX = -S(300); maxX = S(300); maxY = 0; }
+    /* 라이브러리 · 연결 없음 = 그림 아래 줄 (가운데 맞춤) */
+    int y = maxY + S(60), rowW = maxX - minX; if (rowW < S(600)) rowW = S(600);
+    int per = (rowW + gap) / (bw + gap); if (per < 1) per = 1;
+    for (int pass = 0; pass < 2; pass++) {
+        int want = pass ? -1 : -2, cnt = 0; if ((want == -1 && !O_LONE) || (want == -2 && !O_LIB)) continue;
+        for (int i = 0; i < NN; i++) if (N[i].depth == want && i != ctr) ord[cnt++] = i; if (!cnt) continue;
+        for (int x = 1; x < cnt; x++) for (int q = x; q > 0 && grpCmp(ord[q - 1], ord[q]) > 0; q--) { int t = ord[q]; ord[q] = ord[q - 1]; ord[q - 1] = t; }
+        y += S(24);
+        for (int k = 0; k < cnt; k++) { int col = k % per; if (k && !col) y += bh + gap;
+            int rowN = cnt - (k / per) * per; if (rowN > per) rowN = per; int rw = rowN * bw + (rowN - 1) * gap, sx = (minX + maxX) / 2 - rw / 2;
+            Node *n = &N[ord[k]]; n->x = sx + col * (bw + gap); n->y = y; }
+        y += bh + S(40);
+    }
+    /* 왼쪽 위가 (여백, 여백) 이 되게 옮김 */
+    int mnx = 1 << 30, mny = 1 << 30, mxx = -(1 << 30), mxy = -(1 << 30);
+    for (int i = 0; i < NN; i++) if (N[i].y > -50000) { if (N[i].x < mnx) mnx = N[i].x; if (N[i].y < mny) mny = N[i].y; if (N[i].x + N[i].w > mxx) mxx = N[i].x + N[i].w; if (N[i].y + N[i].h > mxy) mxy = N[i].y + N[i].h; }
+    if (mnx > mxx) { mnx = mny = 0; mxx = mxy = S(100); }
+    int m = S(40), dx = m - mnx, dy = m - mny;
+    for (int i = 0; i < NN; i++) if (N[i].y > -50000) { N[i].x += dx; N[i].y += dy; }
+    CONTW = mxx - mnx + 2 * m; CONTH = mxy - mny + 2 * m; LAYW = CONTW;
 }
 
 /* ---------------------------------------------------------------- 그리기 */
-static int sbRects(RECT *track, RECT *thumb) {   /* 스크롤 막대의 홈 · 손잡이 (창 좌표) · 넘치지 않으면 0 */
-    RECT r; GetClientRect(VW, &r); int top = S(64), vis = r.bottom - top; if (vis <= 0 || CONTH <= vis) return 0;
-    SetRect(track, r.right - SBW, top, r.right, r.bottom);
-    int th = vis * vis / CONTH; if (th < S(24)) th = S(24); int span = vis - th, mx = CONTH - vis, ty = top + (mx > 0 ? (int)((long long)span * TOP / mx) : 0);
+static int contH(void) { return (int)(CONTH * Z); }   /* 화면 픽셀로 본 그림 크기 (확대 배율 곱) */
+static int contW(void) { return (int)(CONTW * Z); }
+static int viewW(void) { RECT r; GetClientRect(VW, &r); return r.right - SBW; }
+static int viewH(void) { RECT r; GetClientRect(VW, &r); return r.bottom - S(64) - (contW() > r.right - SBW ? SBW : 0); }
+static int sbRects(RECT *track, RECT *thumb) {   /* 세로 스크롤 막대의 홈 · 손잡이 (창 좌표) · 넘치지 않으면 0 */
+    RECT r; GetClientRect(VW, &r); int top = S(64), vis = viewH(), ch = contH(); if (vis <= 0 || ch <= vis) return 0;
+    SetRect(track, r.right - SBW, top, r.right, top + vis);
+    int th = (int)((long long)vis * vis / ch); if (th < S(24)) th = S(24); int span = vis - th, mx = ch - vis, ty = top + (mx > 0 ? (int)((long long)span * TOP / mx) : 0);
     SetRect(thumb, r.right - SBW, ty, r.right, ty + th); return 1;
+}
+static int sbRectsH(RECT *track, RECT *thumb) {   /* 가로 스크롤 막대 (그림이 옆으로 넘칠 때 · 0.9.5a) */
+    RECT r; GetClientRect(VW, &r); int vis = viewW(), cw = contW(); if (vis <= 0 || cw <= vis) return 0;
+    SetRect(track, 0, r.bottom - SBW, vis, r.bottom);
+    int tw = (int)((long long)vis * vis / cw); if (tw < S(24)) tw = S(24); int span = vis - tw, mx = cw - vis, tx = mx > 0 ? (int)((long long)span * LEFT / mx) : 0;
+    SetRect(thumb, tx, r.bottom - SBW, tx + tw, r.bottom); return 1;
 }
 static COLORREF C(int w) { return (COLORREF)H->color(w); }
 static COLORREF mixC(COLORREF a, COLORREF b, int pct) { return RGB((GetRValue(a) * (100 - pct) + GetRValue(b) * pct) / 100, (GetGValue(a) * (100 - pct) + GetGValue(b) * pct) / 100, (GetBValue(a) * (100 - pct) + GetBValue(b) * pct) / 100); }
@@ -451,10 +533,6 @@ static void line(HDC dc, int x1, int y1, int x2, int y2, COLORREF c, int style, 
     LOGBRUSH lb = {BS_SOLID, c, 0}; HPEN p = ExtCreatePen(PS_GEOMETRIC | style | PS_ENDCAP_FLAT, wd, &lb, 0, NULL); HGDIOBJ o = SelectObject(dc, p);
     MoveToEx(dc, x1, y1, NULL); LineTo(dc, x2, y2); SelectObject(dc, o); DeleteObject(p);
 }
-static void curve(HDC dc, int x1, int y1, int x2, int y2, COLORREF c, int style, int wd) {
-    LOGBRUSH lb = {BS_SOLID, c, 0}; HPEN p = ExtCreatePen(PS_GEOMETRIC | style | PS_ENDCAP_FLAT, wd, &lb, 0, NULL); HGDIOBJ o = SelectObject(dc, p);
-    int my = (y1 + y2) / 2; POINT pt[4] = {{x1, y1}, {x1, my}, {x2, my}, {x2, y2}}; PolyBezier(dc, pt, 4); SelectObject(dc, o); DeleteObject(p);
-}
 static void arrowHead(HDC dc, int x, int y, int dir, COLORREF c) {   /* dir 0 = 아래 · 1 = 왼쪽 · 2 = 오른쪽 */
     POINT p[3]; int a = S(4);
     if (dir == 0) { p[0].x = x - a; p[0].y = y - a - 1; p[1].x = x + a; p[1].y = y - a - 1; p[2].x = x; p[2].y = y; }
@@ -466,6 +544,29 @@ static void relCompute(void) {
     memset(REL, 0, sizeof REL); if (HOV < 0) return;
     for (int e = 0; e < NE; e++) { if (E[e].a == HOV) REL[E[e].b] = 1; else if (E[e].b == HOV) REL[E[e].a] = 1; }
     if (MODE == 1) for (int e = 0; e < NUE; e++) { if (UE[e].a == HOV) REL[UE[e].b] = 1; else if (UE[e].b == HOV) REL[UE[e].a] = 1; }
+}
+static void arrowAt(HDC dc, double x, double y, double ux, double uy, COLORREF c) {   /* (x, y) 가 끝 · (ux, uy) = 가는 쪽 단위 벡터 */
+    double a = S(4); POINT p[3] = {{(int)(x - ux * a * 2 - uy * a), (int)(y - uy * a * 2 + ux * a)}, {(int)(x - ux * a * 2 + uy * a), (int)(y - uy * a * 2 - ux * a)}, {(int)x, (int)y}};
+    HBRUSH b = CreateSolidBrush(c); HPEN pn = CreatePen(PS_SOLID, 1, c); HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, pn); Polygon(dc, p, 3); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(b); DeleteObject(pn);
+}
+static void boxExit(const Node *n, double dx, double dy, double *ox, double *oy) {   /* 상자 가운데에서 (dx, dy) 쪽으로 나가는 테두리 점 */
+    double hw = n->w / 2.0 + S(3), hh = n->h / 2.0 + S(3), t = 1e9;
+    if (dx != 0) { double k = hw / fabs(dx); if (k < t) t = k; } if (dy != 0) { double k = hh / fabs(dy); if (k < t) t = k; } if (t > 1e8) t = 0;
+    *ox = n->x + n->w / 2.0 + dx * t; *oy = n->y + n->h / 2.0 + dy * t;
+}
+static void drawGroups(HDC dc) {   /* //styler.group = 이름 — 같은 이름의 노드를 사각형으로 (0.9.5a) */
+    static const int pal[5] = {JDH_C_ACCENT, JDH_C_TYPE, JDH_C_STRING, JDH_C_NUMBER, JDH_C_KEYWORD};
+    COLORREF bg = C(JDH_C_BG); int ng = 0;
+    for (int i = 0; i < NN; i++) {
+        if (!N[i].grp[0] || N[i].y < -50000) continue; int first = 1; for (int j = 0; j < i; j++) if (N[j].y > -50000 && !wcscmp(N[j].grp, N[i].grp)) { first = 0; break; } if (!first) continue;
+        int x0 = 1 << 30, y0 = 1 << 30, x1 = -(1 << 30), y1 = -(1 << 30);
+        for (int j = i; j < NN; j++) if (N[j].y > -50000 && !wcscmp(N[j].grp, N[i].grp)) { if (N[j].x < x0) x0 = N[j].x; if (N[j].y < y0) y0 = N[j].y; if (N[j].x + N[j].w > x1) x1 = N[j].x + N[j].w; if (N[j].y + N[j].h > y1) y1 = N[j].y + N[j].h; }
+        COLORREF c = C(pal[ng++ % 5]); int pd = S(8), top = S(18);
+        if (y1 + pd < VIS0 || y0 - pd - top > VIS1) continue;
+        HBRUSH b = CreateSolidBrush(mixC(bg, c, 7)); LOGBRUSH lb = {BS_SOLID, mixC(bg, c, 70), 0}; HPEN pn = ExtCreatePen(PS_GEOMETRIC | PS_DASH, S(1) > 1 ? S(1) : 1, &lb, 0, NULL);
+        HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, pn); RoundRect(dc, x0 - pd, y0 - pd - top, x1 + pd, y1 + pd, S(10), S(10)); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(b); DeleteObject(pn);
+        text(dc, FS, c, x0 - pd + S(8), y0 - pd - top, x1 - x0 + 2 * pd - S(16), top, N[i].grp, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    }
 }
 static int related(int e) { return HOV >= 0 && (E[e].a == HOV || E[e].b == HOV); }   /* HOV = 상자 · -1 = 없음 · -2 - i = Use 이름표 i */
 
@@ -483,6 +584,7 @@ static void drawCode(HDC dc, int W) {
         }
         SelectObject(dc, o);
     }
+    drawGroups(dc);
     /* 부르기 줄: 오른쪽 가장자리에서 카드끼리 (부르는 쪽 → 불리는 쪽) */
     int laneX0 = W - S(30);
     for (int e = 0; e < NE; e++) {
@@ -493,7 +595,7 @@ static void drawCode(HDC dc, int W) {
         line(dc, a->x + a->w, ya, lx, ya, c, PS_SOLID, wd); line(dc, lx, ya, lx, yb, c, PS_SOLID, wd); line(dc, lx, yb, b->x + b->w + S(5), yb, c, PS_SOLID, wd); arrowHead(dc, b->x + b->w + 1, yb, 1, c);
     }
     for (int i = 0; i < NN; i++) {
-        Node *n = &N[i]; int y = n->y + y0; if (y > S(4000) || y + n->h < 0) continue;
+        Node *n = &N[i]; int y = n->y + y0; if (y > VIS1 || y + n->h < VIS0) continue;
         int hov = HOV == i, rel = REL[i], dim = HLON && !HLN[i], hl = HLON && HLN[i];
         COLORREF ctx = dim ? mixC(bg, tx, 35) : tx, cdm = dim ? mixC(bg, dm, 40) : dm;
         box(dc, n->x, y, n->w, n->h, hl || rel ? mixC(pn, C(JDH_C_ACCENT), hl ? 16 : 9) : dim ? mixC(bg, pn, 50) : pn, hov || rel || hl ? C(JDH_C_ACCENT) : ln, S(6));
@@ -526,27 +628,18 @@ static void drawCode(HDC dc, int W) {
 static void drawProject(HDC dc, int W) {
     COLORREF bg = C(JDH_C_BG), pn = C(JDH_C_PANEL), tx = C(JDH_C_TEXT), dm = C(JDH_C_DIM), ln = C(JDH_C_LINE);
     int y0 = -TOP;
-    /* 연결 먼저 (상자 밑으로) */
+    drawGroups(dc);
+    /* 연결 먼저 (상자 밑으로) — 사방 배치 (0.9.5a): 상자 테두리에서 테두리로 곧게 · 끝에 화살 */
     for (int e = 0; e < NE; e++) {
-        Node *a = &N[E[e].a], *b = &N[E[e].b]; int rel = related(e);
+        Node *a = &N[E[e].a], *b = &N[E[e].b]; if (a->y < -50000 || b->y < -50000) continue; int rel = related(e);
         COLORREF c = rel ? C(JDH_C_ACCENT) : mixC(bg, dm, 50); int wd = rel ? S(2) : 1;
         if (E[e].kind == 4) { c = rel ? C(JDH_C_STRING) : mixC(bg, C(JDH_C_STRING), 70); }   /* 변수를 퍼옴 = 노랑 */
         if (HLON && !rel) { c = mixC(bg, dm, 22); wd = 1; }   /* 라이브러리 강조 중: 나머지 줄은 흐리게 */
         int st = E[e].kind == 1 ? PS_DASH : E[e].kind == 2 ? PS_DOT : PS_SOLID;
-        if (b->y > a->y + a->h + S(40)) {   /* 두 단계 넘게 내려감: 사이의 상자를 피해 왼쪽 가장자리로 */
-            int lx = S(6) + (e % 3) * S(3), y1 = a->y + a->h / 2 + y0 + (e % 3) * S(3), y2 = b->y + b->h / 2 + y0;
-            line(dc, a->x, y1, lx, y1, c, st, wd); line(dc, lx, y1, lx, y2, c, st, wd); line(dc, lx, y2, b->x - S(5), y2, c, st, wd); arrowHead(dc, b->x - 1, y2, 2, c);
-        }
-        else if (b->y > a->y) { int x1 = a->x + a->w / 2, y1 = a->y + a->h + y0, x2 = b->x + b->w / 2, y2 = b->y + y0 - S(1); curve(dc, x1, y1, x2, y2 - S(5), c, st, wd); arrowHead(dc, x2, y2, 0, c); }
-        else if (b->y == a->y && abs(b->x - a->x) <= a->w + S(16)) {   /* 같은 줄 바로 옆: 곧게 */
-            int y1 = a->y + a->h / 2 + y0, x1 = b->x > a->x ? a->x + a->w : a->x, x2 = b->x > a->x ? b->x - S(1) : b->x + b->w + S(1);
-            line(dc, x1, y1, x2 + (b->x > a->x ? -S(5) : S(5)), y1, c, st, wd); { POINT p[3]; int s = S(4), d = b->x > a->x ? -1 : 1; p[0].x = x2 + d * (s + 1); p[0].y = y1 - s; p[1].x = x2 + d * (s + 1); p[1].y = y1 + s; p[2].x = x2; p[2].y = y1;
-              HBRUSH br = CreateSolidBrush(c); HPEN pn2 = CreatePen(PS_SOLID, 1, c); HGDIOBJ ob = SelectObject(dc, br), op = SelectObject(dc, pn2); Polygon(dc, p, 3); SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(br); DeleteObject(pn2); }
-        }
-        else {   /* 같은 줄 · 위로 되돌아감: 오른쪽 가장자리로 */
-            int rx = W - S(14) + (e % 3) * S(3), y1 = a->y + a->h / 2 + y0, y2 = b->y + b->h / 2 + y0;
-            line(dc, a->x + a->w, y1, rx, y1, c, st, wd); line(dc, rx, y1, rx, y2, c, st, wd); line(dc, rx, y2, b->x + b->w + S(5), y2, c, st, wd); arrowHead(dc, b->x + b->w + 1, y2, 1, c);
-        }
+        double ax = a->x + a->w / 2.0, ay = a->y + a->h / 2.0 + y0, bx = b->x + b->w / 2.0, by = b->y + b->h / 2.0 + y0, dx = bx - ax, dy = by - ay, L = sqrt(dx * dx + dy * dy); if (L < 1) continue;
+        dx /= L; dy /= L; double x1, y1, x2, y2; boxExit(a, dx, dy, &x1, &y1); boxExit(b, -dx, -dy, &x2, &y2); y1 += y0; y2 += y0;
+        if ((x2 - x1) * dx + (y2 - y1) * dy <= 0) continue;   /* 상자가 겹침 */
+        line(dc, (int)x1, (int)y1, (int)(x2 - dx * S(6)), (int)(y2 - dy * S(6)), c, st, wd); arrowAt(dc, x2, y2, dx, dy, c);
     }
     int heads[2] = {0, 0};
     for (int i = 0; i < NN; i++) {   /* 칸 머리: 그 칸의 첫 상자 (가장 위 · 왼쪽) 위에 */
@@ -556,7 +649,7 @@ static void drawProject(HDC dc, int W) {
         HGDIOBJ o = SelectObject(dc, FS); SIZE z; GetTextExtentPoint32W(dc, t, (int)wcslen(t), &z); SelectObject(dc, o);
         text(dc, FS, dm, S(12), y - S(24), W, S(18), t, DT_LEFT | DT_VCENTER | DT_SINGLELINE); line(dc, S(20) + z.cx, y - S(15), W - S(12), y - S(15), ln, PS_SOLID, 1); }
     for (int i = 0; i < NN; i++) {
-        Node *n = &N[i]; int y = n->y + y0; if (y > S(6000) || y + n->h < 0) continue;
+        Node *n = &N[i]; int y = n->y + y0; if (n->y < -50000 || y > VIS1 || y + n->h < VIS0) continue;
         int hov = HOV == i, mn = i == MAINN, rel = REL[i], dim = HLON && !HLN[i], hl = HLON && HLN[i];
         COLORREF ntx = dim ? mixC(bg, tx, 35) : tx, ndm = dim ? mixC(bg, dm, 40) : dm;
         box(dc, n->x, y, n->w, n->h, hov || rel || hl ? mixC(pn, C(JDH_C_ACCENT), hov ? 12 : hl == 2 || HLN[i] == 2 ? 22 : 9) : dim ? mixC(bg, pn, 50) : pn, hov || mn || rel || hl ? C(JDH_C_ACCENT) : ln, S(6));
@@ -578,11 +671,18 @@ static void paintView(HDC dc0) {
     HRGN clip = CreateRectRgn(0, barH, W, Hh); SelectClipRgn(dc, clip);
     SetViewportOrgEx(dc, 0, barH, NULL);
     if (NOTE[0] && !NN) text(dc, FN, dm, S(16), S(16), W - S(32), S(80), NOTE, DT_LEFT | DT_WORDBREAK);
-    else if (MODE == 0) drawCode(dc, W - SBW); else drawProject(dc, W - SBW);
+    else {   /* 확대 · 축소 · 좌우 이동 = 세계 변환 (그리는 코드는 그림 좌표 그대로) */
+        int st = TOP; SetGraphicsMode(dc, GM_ADVANCED); XFORM xf = {Z, 0, 0, Z, (FLOAT)-LEFT, (FLOAT)-TOP}; SetWorldTransform(dc, &xf);
+        VIS0 = st / Z - S(20); VIS1 = (st + Hh) / Z + S(20); TOP = 0;
+        if (MODE == 0) drawCode(dc, LAYW); else drawProject(dc, CONTW);
+        TOP = st; ModifyWorldTransform(dc, NULL, MWT_IDENTITY); SetGraphicsMode(dc, GM_COMPATIBLE);
+    }
     SetViewportOrgEx(dc, 0, 0, NULL); SelectClipRgn(dc, NULL); DeleteObject(clip);
     {   /* 스크롤 막대 (그림이 넘칠 때만) — 홈을 누르면 그 자리로 · 손잡이를 끌기 */
         RECT tr, th; if (sbRects(&tr, &th)) { HBRUSH b = CreateSolidBrush(mixC(bg, pn, 50)); FillRect(dc, &tr, b); DeleteObject(b);
-            box(dc, th.left + S(2), th.top, th.right - th.left - S(4), th.bottom - th.top, SBDRAG >= 0 ? dm : mixC(bg, dm, 55), SBDRAG >= 0 ? dm : mixC(bg, dm, 55), S(6)); } }
+            box(dc, th.left + S(2), th.top, th.right - th.left - S(4), th.bottom - th.top, SBDRAG >= 0 ? dm : mixC(bg, dm, 55), SBDRAG >= 0 ? dm : mixC(bg, dm, 55), S(6)); }
+        if (sbRectsH(&tr, &th)) { HBRUSH b = CreateSolidBrush(mixC(bg, pn, 50)); FillRect(dc, &tr, b); DeleteObject(b);
+            box(dc, th.left, th.top + S(2), th.right - th.left, th.bottom - th.top - S(4), SBDRAGH >= 0 ? dm : mixC(bg, dm, 55), SBDRAGH >= 0 ? dm : mixC(bg, dm, 55), S(6)); } }
     /* 머리 줄: 「코드 | 프로젝트」 + 파일 이름 · 셈 */
     { HBRUSH b = CreateSolidBrush(pn); RECT hr = {0, 0, W, barH}; FillRect(dc, &hr, b); DeleteObject(b); }
     line(dc, 0, barH - 1, W, barH - 1, ln, PS_SOLID, 1);
@@ -596,12 +696,15 @@ static void paintView(HDC dc0) {
         int bw = z.cx + S(20), act = FILTER[0] || NHID[MODE] || HLON; SetRect(&OPTBTN, W - S(10) - bw, sy, W - S(10), sy + sh);
         box(dc, OPTBTN.left, sy, bw, sh, act ? mixC(pn, C(JDH_C_ACCENT), 18) : bg, act ? C(JDH_C_ACCENT) : ln, S(5));
         text(dc, FN, act ? tx : dm, OPTBTN.left, sy, bw, sh, vt, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        wchar_t zt[16]; _snwprintf(zt, 16, L"%d%%", (int)(Z * 100 + 0.5f)); int zw = S(50);   /* 확대 배율 · 누르면 100% + main 으로 */
+        SetRect(&ZBTN, OPTBTN.left - S(6) - zw, sy, OPTBTN.left - S(6), sy + sh);
+        box(dc, ZBTN.left, sy, zw, sh, bg, ln, S(5)); text(dc, FS, Z != 1.0f ? tx : dm, ZBTN.left, sy, zw, sh, zt, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
     { wchar_t hd[260]; wcsncpy(hd, HEAD, 259); hd[259] = 0;
       if (NALL > NN) { wchar_t f[80]; _snwprintf(f, 80, T(L"SHOWN"), NN, NALL); f[79] = 0; wcsncat(hd, f, 259 - wcslen(hd)); }
       text(dc, FS, dm, S(12), S(36), W - S(24), S(22), hd, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS); }
     if (MODE == 1 && NN) {   /* 선 모양 = 연결 종류 (작게) */
-        int lx = sx + sw * 2 + S(12); if (lx + S(190) < OPTBTN.left - S(8)) {
+        int lx = sx + sw * 2 + S(12); if (lx + S(190) < ZBTN.left - S(8)) {
             line(dc, lx, sy + sh / 2, lx + S(14), sy + sh / 2, mixC(bg, C(JDH_C_STRING), 70), PS_SOLID, 2); text(dc, FS, dm, lx + S(18), sy, S(30), sh, T(L"LEG_VAR"), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             line(dc, lx + S(52), sy + sh / 2, lx + S(66), sy + sh / 2, mixC(bg, dm, 60), PS_DASH, 1); text(dc, FS, dm, lx + S(70), sy, S(44), sh, L"setup", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             line(dc, lx + S(112), sy + sh / 2, lx + S(126), sy + sh / 2, mixC(bg, dm, 60), PS_DOT, 1); text(dc, FS, dm, lx + S(130), sy, S(60), sh, L"import", DT_LEFT | DT_VCENTER | DT_SINGLELINE); }
@@ -612,7 +715,20 @@ static void paintView(HDC dc0) {
 }
 
 /* ---------------------------------------------------------------- 다시 짓기 · 입력 */
-static void clampTop(void) { RECT r; GetClientRect(VW, &r); int vis = r.bottom - S(64), mx = CONTH - vis; if (mx < 0) mx = 0; if (TOP > mx) TOP = mx; if (TOP < 0) TOP = 0; }
+static void clampTop(void) {   /* 세로 · 가로 (그림이 창보다 작으면: 프로젝트 = 가운데 · 코드 = 왼쪽 위) */
+    int vh = viewH(), vw = viewW(), ch = contH(), cw = contW();
+    if (ch <= vh) TOP = MODE == 1 ? -(vh - ch) / 2 : 0; else { if (TOP > ch - vh) TOP = ch - vh; if (TOP < 0) TOP = 0; }
+    if (cw <= vw) LEFT = MODE == 1 ? -(vw - cw) / 2 : 0; else { if (LEFT > cw - vw) LEFT = cw - vw; if (LEFT < 0) LEFT = 0; }
+}
+static void centerMain(void) {   /* main (프로젝트) 을 가운데로 · 코드는 맨 위 */
+    if (MODE == 1 && MAINN >= 0 && MAINN < NN && N[MAINN].y > -50000) { LEFT = (int)((N[MAINN].x + N[MAINN].w / 2) * Z) - viewW() / 2; TOP = (int)((N[MAINN].y + N[MAINN].h / 2) * Z) - viewH() / 2; }
+    else { LEFT = 0; TOP = 0; }
+    clampTop();
+}
+static void zoomAt(float nz, int mx, int my) {   /* 마우스 자리 (창 좌표 · 그림 칸 안) 가 그대로 있게 */
+    if (nz < 0.25f) nz = 0.25f; if (nz > 3.0f) nz = 3.0f; if (nz == Z) return;
+    my -= S(64); float cx = (mx + LEFT) / Z, cy = (my + TOP) / Z; Z = nz; LEFT = (int)(cx * Z) - mx; TOP = (int)(cy * Z) - my; clampTop(); InvalidateRect(VW, NULL, FALSE);
+}
 static int hidIs(const wchar_t *k) { for (int i = 0; i < NHID[MODE]; i++) if (!wcscmp(HID[MODE][i], k)) return 1; return 0; }
 static void hidSet(const wchar_t *k, int on) {
     for (int i = 0; i < NHID[MODE]; i++) if (!wcscmp(HID[MODE][i], k)) { if (!on) { free(HID[MODE][i]); HID[MODE][i] = HID[MODE][--NHID[MODE]]; } return; }
@@ -655,12 +771,12 @@ static void rebuild(void) {
     optRead();
     if (MODE == 0) { buildCode(); applyFilter(); placeCode(dc, r.right - SBW); } else { buildProject(); applyFilter(); placeProject(r.right - SBW); }
     hlCompute();
-    ReleaseDC(VW, dc); clampTop(); InvalidateRect(VW, NULL, FALSE); optFill();
+    ReleaseDC(VW, dc); if (CENTER) { CENTER = 0; centerMain(); } else clampTop(); InvalidateRect(VW, NULL, FALSE); optFill();
 }
 static unsigned long textSum(void) { wchar_t *t = H->text(); if (!t) return 0; unsigned long h = 5381; for (wchar_t *p = t; *p; p++) h = h * 33 + *p; H->free(t); return h ^ (unsigned long)(uintptr_t)H->file(); }
-static int hitNode(int x, int y) { y += TOP - S(64);
+static int hitNode(int x0, int y0) { int x = (int)((x0 + LEFT) / Z), y = (int)((y0 - S(64) + TOP) / Z);   /* 창 좌표 → 그림 좌표 */
     if (MODE == 0) for (int i = 0; i < NLIB; i++) if (x >= CHIP[i].left && x < CHIP[i].right && y >= CHIP[i].top && y < CHIP[i].bottom) return -2 - i;   /* Use 이름표 */
-    for (int i = 0; i < NN; i++) if (x >= N[i].x && x < N[i].x + N[i].w && y >= N[i].y && y < N[i].y + N[i].h) return i; return -1; }
+    for (int i = 0; i < NN; i++) if (N[i].y > -50000 && x >= N[i].x && x < N[i].x + N[i].w && y >= N[i].y && y < N[i].y + N[i].h) return i; return -1; }
 static void goLine(int ln) {   /* 지금 글에서 그 줄의 처음으로 (도식을 지은 뒤 글이 바뀌었을 수 있어 줄 위치만 다시 셈) */
     wchar_t *t = H->text(); if (!t) return; static wchar_t *L[20000]; splitLines(t, L, 20000); H->free(t);
     if (ln < 0 || !NLINE) return; if (ln >= NLINE) ln = NLINE - 1;
@@ -733,7 +849,7 @@ static LRESULT CALLBACK OptProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         text(d->hDC, FN, on ? C(JDH_C_TEXT) : C(JDH_C_DIM), bx + S(22), r.top, r.right - bx - S(26), r.bottom - r.top, ALL[ai].label, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         return TRUE; }
     case WM_COMMAND:
-        if (LOWORD(wp) == OPT_EDIT && HIWORD(wp) == EN_CHANGE) { GetWindowTextW(OPTE, FILTER, 64); TOP = 0; rebuild(); return 0; }
+        if (LOWORD(wp) == OPT_EDIT && HIWORD(wp) == EN_CHANGE) { GetWindowTextW(OPTE, FILTER, 64); CENTER = 1; rebuild(); return 0; }
         if (LOWORD(wp) == OPT_ALL) { for (int i = 0; i < NHID[MODE]; i++) free(HID[MODE][i]); NHID[MODE] = 0; SetWindowTextW(OPTE, L""); FILTER[0] = 0; rebuild(); return 0; }
         if (LOWORD(wp) == OPT_LIST && HIWORD(wp) == LBN_SELCHANGE) {   /* 한 번 누르면 보임 ↔ 숨김 (고름은 바로 풀어 같은 줄도 다시 누를 수 있게) */
             int k = (int)SendMessageW(OPTL, LB_GETCURSEL, 0, 0); SendMessageW(OPTL, LB_SETCURSEL, (WPARAM)-1, 0); if (k < 0) return 0;
@@ -765,9 +881,15 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: { PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); paintView(dc); EndPaint(h, &ps); return 0; }
     case WM_SIZE: rebuild(); return 0;
-    case WM_MOUSEWHEEL: TOP -= GET_WHEEL_DELTA_WPARAM(wp) * S(60) / WHEEL_DELTA; clampTop(); InvalidateRect(h, NULL, FALSE); return 0;
+    case WM_MOUSEWHEEL: { int dl = GET_WHEEL_DELTA_WPARAM(wp);   /* 휠 = 위아래 · Shift = 좌우 · Ctrl = 확대 · 축소 */
+        if (GET_KEYSTATE_WPARAM(wp) & MK_CONTROL) { POINT p = {(short)LOWORD(lp), (short)HIWORD(lp)}; ScreenToClient(h, &p); if (p.y < S(64)) p.y = S(64); zoomAt(dl > 0 ? Z * 1.15f : Z / 1.15f, p.x, p.y); return 0; }
+        if (GET_KEYSTATE_WPARAM(wp) & MK_SHIFT) LEFT -= dl * S(60) / WHEEL_DELTA; else TOP -= dl * S(60) / WHEEL_DELTA;
+        clampTop(); InvalidateRect(h, NULL, FALSE); return 0; }
+    case WM_MOUSEHWHEEL: LEFT += GET_WHEEL_DELTA_WPARAM(wp) * S(60) / WHEEL_DELTA; clampTop(); InvalidateRect(h, NULL, FALSE); return 0;
     case WM_MOUSEMOVE: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
-        if (SBDRAG >= 0) { RECT tr, th; if (sbRects(&tr, &th)) { int span = (tr.bottom - tr.top) - (th.bottom - th.top), vis = tr.bottom - tr.top; if (span > 0) { TOP = SBDRAG + (int)((long long)(y - SBY0) * (CONTH - vis) / span); clampTop(); InvalidateRect(h, NULL, FALSE); } } return 0; }
+        if (SBDRAG >= 0) { RECT tr, th; if (sbRects(&tr, &th)) { int span = (tr.bottom - tr.top) - (th.bottom - th.top), vis = tr.bottom - tr.top; if (span > 0) { TOP = SBDRAG + (int)((long long)(y - SBY0) * (contH() - vis) / span); clampTop(); InvalidateRect(h, NULL, FALSE); } } return 0; }
+        if (SBDRAGH >= 0) { RECT tr, th; if (sbRectsH(&tr, &th)) { int span = (tr.right - tr.left) - (th.right - th.left), vis = tr.right - tr.left; if (span > 0) { LEFT = SBDRAGH + (int)((long long)(x - SBX0) * (contW() - vis) / span); clampTop(); InvalidateRect(h, NULL, FALSE); } } return 0; }
+        if (PAN) { LEFT = PANL - (x - PANX); TOP = PANT - (y - PANY); clampTop(); InvalidateRect(h, NULL, FALSE); return 0; }   /* 빈 곳을 끌어 움직임 */
         int k = y >= S(64) ? hitNode(x, y) : -1;
         if (k != HOV) { HOV = k; relCompute(); InvalidateRect(h, NULL, FALSE); }
         TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE, h, 0}; TrackMouseEvent(&t); return 0; }
@@ -775,16 +897,19 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SETCURSOR: { POINT p; GetCursorPos(&p); ScreenToClient(h, &p); if (p.y >= S(64) && hitNode(p.x, p.y) != -1) { SetCursor(LoadCursor(NULL, IDC_HAND)); return TRUE; } break; }
     case WM_LBUTTONDOWN: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
         SetFocus(h);
-        { POINT pt = {x, y}; if (PtInRect(&OPTBTN, pt)) { optOpen(); return 0; } }
-        if (y >= S(8) && y < S(32) && x >= S(10) && x < S(10) + S(152)) { int m = x < S(10) + S(76) ? 0 : 1; if (m != MODE) { MODE = m; TOP = 0; rebuild(); } return 0; }
+        { POINT pt = {x, y}; if (PtInRect(&OPTBTN, pt)) { optOpen(); return 0; } if (PtInRect(&ZBTN, pt)) { Z = 1.0f; centerMain(); InvalidateRect(h, NULL, FALSE); return 0; } }
+        if (y >= S(8) && y < S(32) && x >= S(10) && x < S(10) + S(152)) { int m = x < S(10) + S(76) ? 0 : 1; if (m != MODE) { MODE = m; TOP = LEFT = 0; CENTER = 1; rebuild(); } return 0; }
         if (y < S(64)) return 0;
         { RECT tr, th; if (sbRects(&tr, &th) && x >= tr.left) {   /* 스크롤 막대: 손잡이 = 끌기 · 홈 = 누른 자리가 손잡이 가운데가 되게 바로 */
-            if (y < th.top || y >= th.bottom) { int vis = tr.bottom - tr.top, tl = th.bottom - th.top, span = vis - tl; if (span > 0) TOP = (int)((long long)(y - tr.top - tl / 2) * (CONTH - vis) / span); clampTop(); }
+            if (y < th.top || y >= th.bottom) { int vis = tr.bottom - tr.top, tl = th.bottom - th.top, span = vis - tl; if (span > 0) TOP = (int)((long long)(y - tr.top - tl / 2) * (contH() - vis) / span); clampTop(); }
             SBDRAG = TOP; SBY0 = y; SetCapture(h); InvalidateRect(h, NULL, FALSE); return 0; } }
-        int k = hitNode(x, y); if (k <= -2) { libOpen(-2 - k); return 0; } if (k < 0) return 0;
+        { RECT tr, th; if (sbRectsH(&tr, &th) && y >= tr.top && x < tr.right) {   /* 가로 스크롤 막대 */
+            if (x < th.left || x >= th.right) { int vis = tr.right - tr.left, tl = th.right - th.left, span = vis - tl; if (span > 0) LEFT = (int)((long long)(x - tl / 2) * (contW() - vis) / span); clampTop(); }
+            SBDRAGH = LEFT; SBX0 = x; SetCapture(h); InvalidateRect(h, NULL, FALSE); return 0; } }
+        int k = hitNode(x, y); if (k <= -2) { libOpen(-2 - k); return 0; } if (k < 0) { PAN = 1; PANX = x; PANY = y; PANL = LEFT; PANT = TOP; SetCapture(h); SetCursor(LoadCursor(NULL, IDC_SIZEALL)); return 0; }
         if (MODE == 1) { H->open(N[k].path); return 0; }
         /* 코드: 카드 안의 줄을 누르면 그 줄 · 머리면 카드 첫 줄 */
-        int yy = y + TOP - S(64), ln = N[k].line, ry = N[k].y + S(28) + (N[k].sig[0] ? S(18) : 0) + (N[k].nrow ? S(4) : 0);
+        int yy = (int)((y - S(64) + TOP) / Z), ln = N[k].line, ry = N[k].y + S(28) + (N[k].sig[0] ? S(18) : 0) + (N[k].nrow ? S(4) : 0);
         if (yy >= ry) { int r = (yy - ry) / S(19); if (r >= 0 && r < N[k].nrow) ln = R[N[k].row0 + r].line; }
         goLine(ln); return 0; }
     case WM_RBUTTONDOWN: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp); if (y < S(64)) return 0;   /* 라이브러리 우클릭 = 그걸 쓰는 것만 강조 · 다시 (또는 빈 곳) = 풀기 */
@@ -794,9 +919,15 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (key[0] && !(LIBHLM == MODE && !_wcsicmp(LIBHL, key))) { wcscpy(LIBHL, key); LIBHLM = MODE; wchar_t m[200]; _snwprintf(m, 200, T(L"HL_ON"), nm); m[199] = 0; H->status(m); }
         else if (LIBHL[0]) { LIBHL[0] = 0; LIBHLM = -1; H->status(T(L"HL_OFF")); }
         hlCompute(); InvalidateRect(h, NULL, FALSE); return 0; }
-    case WM_LBUTTONUP: if (SBDRAG >= 0) { SBDRAG = -1; ReleaseCapture(); InvalidateRect(h, NULL, FALSE); } return 0;
-    case WM_CAPTURECHANGED: if (SBDRAG >= 0) { SBDRAG = -1; InvalidateRect(h, NULL, FALSE); } return 0;
-    case WM_KEYDOWN: if (wp == VK_HOME) TOP = 0; else if (wp == VK_END) TOP = CONTH; else if (wp == VK_PRIOR) TOP -= S(300); else if (wp == VK_NEXT) TOP += S(300); else if (wp == VK_F5) { rebuild(); return 0; } else break; clampTop(); InvalidateRect(h, NULL, FALSE); return 0;
+    case WM_MBUTTONDOWN: { SetFocus(h); PAN = 1; PANX = (short)LOWORD(lp); PANY = (short)HIWORD(lp); PANL = LEFT; PANT = TOP; SetCapture(h); return 0; }
+    case WM_LBUTTONUP: case WM_MBUTTONUP: if (SBDRAG >= 0 || SBDRAGH >= 0 || PAN) { SBDRAG = SBDRAGH = -1; PAN = 0; ReleaseCapture(); InvalidateRect(h, NULL, FALSE); } return 0;
+    case WM_CAPTURECHANGED: if (SBDRAG >= 0 || SBDRAGH >= 0 || PAN) { SBDRAG = SBDRAGH = -1; PAN = 0; InvalidateRect(h, NULL, FALSE); } return 0;
+    case WM_KEYDOWN:
+        if (wp == VK_OEM_PLUS || wp == VK_ADD || wp == VK_OEM_MINUS || wp == VK_SUBTRACT || wp == '0' || wp == VK_NUMPAD0) {   /* + − = 가운데 기준 확대 · 축소 · 0 = 100% */
+            RECT r; GetClientRect(h, &r); int up = wp == VK_OEM_PLUS || wp == VK_ADD; if (wp == '0' || wp == VK_NUMPAD0) { Z = 1.0f; centerMain(); InvalidateRect(h, NULL, FALSE); return 0; }
+            zoomAt(up ? Z * 1.15f : Z / 1.15f, viewW() / 2, S(64) + viewH() / 2); return 0; }
+        if (wp == VK_LEFT || wp == VK_RIGHT) { LEFT += (wp == VK_RIGHT ? 1 : -1) * S(60); clampTop(); InvalidateRect(h, NULL, FALSE); return 0; }
+        if (wp == VK_HOME) { centerMain(); InvalidateRect(h, NULL, FALSE); return 0; } else if (wp == VK_END) TOP = contH(); else if (wp == VK_PRIOR) TOP -= S(300); else if (wp == VK_NEXT) TOP += S(300); else if (wp == VK_F5) { rebuild(); return 0; } else break; clampTop(); InvalidateRect(h, NULL, FALSE); return 0;
     case WM_TIMER:   /* 고친 뒤 0.7 초 쉬면 다시 그림 (코드 보기 · 펼쳐져 있을 때만) */
         if (MODE != 0 || !IsWindowVisible(h)) return 0;
         { unsigned long s = textSum(); if (s != LASTSUM) { LASTSUM = s; LASTEDIT = GetTickCount(); DIRTY = 1; } else if (DIRTY && GetTickCount() - LASTEDIT >= 700) { DIRTY = 0; rebuild(); } }
@@ -814,8 +945,8 @@ static void onEvent(int ev, const wchar_t *arg, void *ud) {
     if (ev == JDH_EV_THEME) { InvalidateRect(VW, NULL, FALSE); if (OPTW) RedrawWindow(OPTW, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN); return; }
     if (ev == JDH_EV_OPTION) { if (!wcsncmp(arg, L"styler.", 7)) rebuild(); return; }
     if (!SIDE || !H->sideShown(SIDE)) return;
-    if (ev == JDH_EV_TAB || ev == JDH_EV_OPEN) { if (MODE == 0) { TOP = 0; LASTSUM = textSum(); rebuild(); } else InvalidateRect(VW, NULL, FALSE); }
-    else if (ev == JDH_EV_SAVE || ev == JDH_EV_PROJECT) { if (ev == JDH_EV_PROJECT) TOP = 0; rebuild(); }
+    if (ev == JDH_EV_TAB || ev == JDH_EV_OPEN) { if (MODE == 0) { TOP = LEFT = 0; LASTSUM = textSum(); rebuild(); } else InvalidateRect(VW, NULL, FALSE); }
+    else if (ev == JDH_EV_SAVE || ev == JDH_EV_PROJECT) { if (ev == JDH_EV_PROJECT) CENTER = 1; rebuild(); }
 }
 static void toggle(void *ud) { (void)ud; if (SIDE) H->sideOn(SIDE, !H->sideShown(SIDE)); }
 

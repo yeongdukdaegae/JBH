@@ -2492,7 +2492,7 @@ static HWND buildImportant(DlgCtx *c) {
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PL), 0);   /* 0.9.5a: 켜기 · 끄기 · 제거는 「플러그인 적용」 창으로 옮김 */
     { int on = 0; for (int i = 0; i < NPLG; i++) on += PLG[i].on; wchar_t t[160]; if (NPLG) _snwprintf(t, 160, T(S_PL_COUNT), NPLG, on); else wcsncpy(t, T(S_PL_NONE), 159); t[159] = 0;
       dlgLabel(d, M + LW, y + SC(6), fw, SC(20), t, 1); y += SC(32);
-      dlgButton(d, ID_D_FIRST + 32, M + LW, y, SC(200), SC(30), T(S_PLAPPLY_GO), BS_J_PRIMARY); y += SC(38); }
+      wchar_t ga[96]; _snwprintf(ga, 96, L"%ls  ›", T(S_PLAPPLY)); ga[95] = 0; dlgButton(d, ID_D_FIRST + 32, M + LW, y, SC(200), SC(30), ga, BS_J_PRIMARY); y += SC(38); }
     dlgButton(d, ID_D_FIRST + 38, M + LW, y + SC(4), SC(200), SC(30), T(S_JBP_INSTALL), BS_J_PLAIN); y += SC(46);
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_EXP), 0);   /* 시범적 기능 — 하나로 모두 (0.10.0 이후 새 기능) */
     sExp = dlgButton(d, ID_D_FIRST + 46, M + LW, y, fw, SC(28), T(S_EXP_ON), EXP_SET ? BS_J_CHKON : BS_J_CHKOFF); y += SC(32);
