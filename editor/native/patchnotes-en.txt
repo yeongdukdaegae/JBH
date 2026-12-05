@@ -1,3 +1,7 @@
+0.9.5b
+Fixed
+· SteamFunk 3D gas overlapping an object (such as the chimney) made the object look broken, e.g. only half of a face covered diagonally — gas is now drawn after objects, and gas hidden behind an object is not drawn
+
 0.9.5a
 Added
 · Plugin apply window: click a cell to turn a plugin on or off (right-click = select only · on = highlighted border · version and state shown) · "Remove" sends the selected plugin to the Recycle Bin (if it is in use, it is removed the next time Dev. starts · press again to undo) · the checkbox list in "Important" moved here

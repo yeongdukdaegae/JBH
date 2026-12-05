@@ -1331,6 +1331,56 @@ static void fracFaces(Obj *o, const Soft *sf, const XF3 *xf, int ground, int nLO
 }
 /* SteamFunk 3D 기체: 보는 방향에 가장 가까운 축으로 칸 가운데마다 자른 층 — 층 안의 사각형 (이웃 칸 가운데 넷) 을 꼭짓점마다 투명도로 넣음 (먼 것부터는 3D 정렬이 함)
  *   층 하나의 투명도 = 1 − e^(−밀도 × 짙기 × 2 / 층 수) (상자를 꿰뚫어 보면 2D 와 비슷한 짙기 · 칸 크기와 상관없음) · 거의 빈 사각형은 건너뜀 */
+/* (0.9.5b) 기체를 가리는 물체: 깊이 버퍼가 없어 기체 층을 단단한 물체와 깊이로 섞어 정렬하면 큰 면 (삼각형 하나 = 깊이 하나) 과 작은 기체 칸의 차례가
+   어긋나 굴뚝이 대각선으로 반쪽만 덮이는 등 깨져 보였음 → 기체는 모든 물체 다음에 그리고, 칸 가운데에서 눈까지의 선분이 불투명한 모델 (돌린 상자 · 공은 타원체) 을
+   지나면 그 칸을 투명하게 함 */
+typedef struct { double M[3][3], P[3], lo[3], hi[3]; int ball; } Occ3;
+static Occ3 *OCC; static int nOCC, capOCC;
+static void occBuild(DrawList *dl) {
+    nOCC = 0;
+    for (int i = 0; i < dl->n; i++) {
+        Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->gas || o->off || (o->alpha >= 0 && o->alpha < 255)) continue;
+        Model3 *md = o->m3->model; M3 *m = o->m3; if (md->nv < 1) continue;
+        double s[3] = {o->scale[0], o->scale[1], m->sz}; if (s[0] == 0 || s[1] == 0 || s[2] == 0) continue;
+        if (nOCC >= capOCC) { capOCC = capOCC * 2 + 32; OCC = jb_realloc(OCC, sizeof(Occ3) * capOCC); }
+        Occ3 *q = &OCC[nOCC++];
+        for (int a = 0; a < 3; a++) { q->lo[a] = 1e30; q->hi[a] = -1e30; }
+        for (int k = 0; k < md->nv; k++) for (int a = 0; a < 3; a++) { q->lo[a] = fmin(q->lo[a], md->v[k][a]); q->hi[a] = fmax(q->hi[a], md->v[k][a]); }
+        if (o->soft) for (int a = 0; a < 3; a++) { double e = 0.08 * (q->hi[a] - q->lo[a]); q->lo[a] -= e; q->hi[a] += e; }   /* 말랑한 몸은 조금 부풂 */
+        q->ball = md->name && !strcmp(md->name, "sphere");
+        /* 그리기: 크기 → Z → X → Y → 위치 · 거꾸로 = (w − P) 를 Y⁻¹ → X⁻¹ → Z⁻¹ → ÷ 크기 */
+        double rx = m->rot[0] * D2R, ry = m->rot[1] * D2R, rz = m->rot[2] * D2R, cx = cos(rx), sx = sin(rx), cy = cos(ry), sy = sin(ry), cz = cos(rz), sz = sin(rz);
+        double Yi[3][3] = {{cy, 0, -sy}, {0, 1, 0}, {sy, 0, cy}}, Xi[3][3] = {{1, 0, 0}, {0, cx, sx}, {0, -sx, cx}}, Zi[3][3] = {{cz, sz, 0}, {-sz, cz, 0}, {0, 0, 1}}, T[3][3], U[3][3];
+        for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) { T[r][c] = 0; for (int k = 0; k < 3; k++) T[r][c] += Xi[r][k] * Yi[k][c]; }
+        for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) { U[r][c] = 0; for (int k = 0; k < 3; k++) U[r][c] += Zi[r][k] * T[k][c]; }
+        for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) q->M[r][c] = U[r][c] / s[r];
+        q->P[0] = o->pos[0]; q->P[1] = o->pos[1]; q->P[2] = m->z;
+    }
+}
+static int occHit(const double *W) {   /* W (세계) 에서 눈 C3E 까지의 선분이 가리는 물체를 지나면 1 */
+    for (int i = 0; i < nOCC; i++) {
+        const Occ3 *q = &OCC[i]; double a[3], b[3], pa[3] = {W[0] - q->P[0], W[1] - q->P[1], W[2] - q->P[2]}, pb[3] = {C3E[0] - q->P[0], C3E[1] - q->P[1], C3E[2] - q->P[2]};
+        for (int r = 0; r < 3; r++) { a[r] = q->M[r][0] * pa[0] + q->M[r][1] * pa[1] + q->M[r][2] * pa[2]; b[r] = q->M[r][0] * pb[0] + q->M[r][1] * pb[1] + q->M[r][2] * pb[2]; }
+        double d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, t0 = 1e-3, t1 = 1;
+        if (q->ball) {   /* 상자에 꼭 맞는 타원체 → 단위 공 */
+            double A = 0, B = 0, C = -1;
+            for (int r = 0; r < 3; r++) { double h = (q->hi[r] - q->lo[r]) / 2, c = (q->hi[r] + q->lo[r]) / 2; if (h <= 0) { A = -1; break; } double p = (a[r] - c) / h, v = d[r] / h; A += v * v; B += 2 * p * v; C += p * p; }
+            if (A <= 0) continue;
+            double D = B * B - 4 * A * C; if (D < 0) continue;
+            double sq = sqrt(D), u0 = (-B - sq) / (2 * A), u1 = (-B + sq) / (2 * A);
+            if (u1 > t0 && u0 < t1) return 1;
+            continue;
+        }
+        int miss = 0;
+        for (int r = 0; r < 3 && !miss; r++) {
+            if (fabs(d[r]) < 1e-12) { if (a[r] < q->lo[r] || a[r] > q->hi[r]) miss = 1; continue; }
+            double u0 = (q->lo[r] - a[r]) / d[r], u1 = (q->hi[r] - a[r]) / d[r]; if (u0 > u1) { double t = u0; u0 = u1; u1 = t; }
+            if (u0 > t0) t0 = u0; if (u1 < t1) t1 = u1; if (t0 > t1) miss = 1;
+        }
+        if (!miss) return 1;
+    }
+    return 0;
+}
 static void gasDraw3(Obj *o) {
     Gas *g = o->gas; int ax = 0; for (int a = 1; a < 3; a++) if (fabs(C3F[a]) > fabs(C3F[ax])) ax = a;
     int b = (ax + 1) % 3, c = (ax + 2) % 3, N[3] = {g->N[0], g->N[1], g->N[2]}, st[3] = {1, g->N[0], g->N[0] * g->N[1]};
@@ -1340,12 +1390,13 @@ static void gasDraw3(Obj *o) {
     int al = o->alpha >= 0 ? o->alpha : 255; SDL_Color col = {255, 255, 255, (Uint8)al};
     double kk = g->opac * 2.0 / N[ax];
     static float *A, *Hh; static int cap; int nbc = N[b] * N[c]; if (nbc > cap) { cap = nbc; A = jb_realloc(A, sizeof(float) * cap); Hh = jb_realloc(Hh, sizeof(float) * cap); }
-    T3_GASV = 1; T3_GROUND = -1;
+    T3_GASV = 1; T3_GROUND = -2;   /* -2 = 기체 층 (모든 물체 다음에 · 기체끼리는 먼 것부터) */
     for (int k = 0; k < N[ax]; k++) {
         int any = 0;
         for (int j = 0; j < N[c]; j++) for (int i = 0; i < N[b]; i++) {
             int id = k * st[ax] + i * st[b] + j * st[c]; double d = g->d[id], T = g->T[id];
             double a = 1 - exp(-d * kk); if (g->hasHot && T > 0.05) a = fmin(1, a + 0.35 * fmin(1, T) * 2.0 / N[ax] * 4);
+            if (a > 0.008 && nOCC) { double W[3]; W[ax] = g->lo[ax] + (k + 0.5) * g->cs; W[b] = g->lo[b] + (i + 0.5) * g->cs; W[c] = g->lo[c] + (j + 0.5) * g->cs; if (occHit(W)) a = 0; }
             A[i + N[b] * j] = (float)a; Hh[i + N[b] * j] = g->hasHot ? (float)fmin(1, T * 1.2) : 0; if (a > 0.008) any = 1;
         }
         if (!any) continue;
@@ -1364,7 +1415,7 @@ static void gasDraw3(Obj *o) {
             triEmit(v[0], v[1], v[2], col, NULL, NULL); triEmit(v[0], v[2], v[3], col, NULL, NULL);
         }
     }
-    T3_GASV = 0;
+    T3_GASV = 0; T3_GROUND = -1;
 }
 static void render3dIn(DrawList *dl) {
     if (!gfx_oje()) return;
@@ -1380,9 +1431,10 @@ static void render3dIn(DrawList *dl) {
     /* (0.9.3) 광원 오브젝트 (oje.setObjLight) — 점광 · 세기 × 색 × max(0, n·l) / (1 + (d/4)²) · 자기 자신은 비추지 않음 */
     Obj *LO[16]; int nLO = 0;
     for (int i = 0; i < dl->n && nLO < 16; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->lightK > 0 && !o->off) LO[nLO++] = o; }
+    int nGasQ = 0;
     for (int i = 0; i < dl->n; i++) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
-        if (o->gas) { if (o->gas->dim == 3 && !o->off) gasDraw3(o); continue; }   /* SteamFunk 기체 */
+        if (o->gas) { if (o->gas->dim == 3 && !o->off) nGasQ++; continue; }   /* SteamFunk 기체 — 물체를 다 넣은 뒤 (아래) */
         Model3 *md = o->m3->model; M3 *m = o->m3; const Soft *sf = o->soft && o->soft->dim == 3 && (!o->soft->idle || o->soft->shaped) && o->soft->model == md ? o->soft : NULL;
         if (sf) md = softMesh(md, sf);
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z};
@@ -1504,6 +1556,10 @@ static void render3dIn(DrawList *dl) {
         }
         if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
     }
+    if (nGasQ) {   /* SteamFunk 기체: 가리는 물체를 모은 뒤 층을 넣음 (층 -2 = 맨 나중) */
+        occBuild(dl);
+        for (int i = 0; i < dl->n; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->model && o->alpha != 0 && o->gas && o->gas->dim == 3 && !o->off) gasDraw3(o); }
+    }
     if (!nT3B) return;
     if (nG3) {   /* 층: 바닥 높이를 낮은 것부터 h1 < h2 … — 바닥 k 는 2k + 1 · 그 밖의 삼각형은 2 × (꼭대기가 위에 있는 바닥 수) — 같은 층 안에서만 먼 것부터 */
         int ord[64]; for (int k = 0; k < nG3; k++) ord[k] = k;
@@ -1511,6 +1567,7 @@ static void render3dIn(DrawList *dl) {
         int rank[64]; for (int k = 0; k < nG3; k++) rank[ord[k]] = k;
         for (int i = 0; i < nT3B; i++) {
             Tri3 *T = &T3B[i];
+            if (T->lay == -2) { T->lay = 0x30000000; continue; }   /* 기체 층 = 맨 나중 */
             if (T->lay >= 0) { T->lay = 2 * rank[T->lay] + 1; continue; }
             int n = 0; for (int k = 0; k < nG3; k++) if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
             T->lay = 2 * n;
@@ -1521,7 +1578,7 @@ static void render3dIn(DrawList *dl) {
             int n = 0; for (int k = 0; k < nG3; k++) if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
             T->lay = 2 * n;
         }
-    } else { for (int i = 0; i < nT3B; i++) T3B[i].lay = 0; for (int i = 0; i < nH3; i++) H3[i].lay = 0; }
+    } else { for (int i = 0; i < nT3B; i++) T3B[i].lay = T3B[i].lay == -2 ? 0x30000000 : 0; for (int i = 0; i < nH3; i++) H3[i].lay = 0; }
     if (getenv("JDH_3D_STATS")) fprintf(stderr, "3D %d\n", nT3B);
     triSort();   /* 층 → 깊이 (먼 것 먼저) → 넣은 차례 · 기수 정렬 (88 바이트 구조체 qsort 가 그리기의 절반이었음) */
     static SDL_Vertex *VB; static int *IB; static int capVB;
