@@ -1355,6 +1355,11 @@ static void occBuild(DrawList *dl) {
         for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) { U[r][c] = 0; for (int k = 0; k < 3; k++) U[r][c] += Zi[r][k] * T[k][c]; }
         for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) q->M[r][c] = U[r][c] / s[r];
         q->P[0] = o->pos[0]; q->P[1] = o->pos[1]; q->P[2] = m->z;
+        /* 납작한 모델 (setPlane 같은 한 겹 면) 은 뒤에서 보면 그리지 않으므로 (뒷면) 가리지도 않음 — 바닥 아래에서 올려다보면 기체가 통째로 사라졌음 */
+        for (int a = 0; a < 3; a++) if (q->hi[a] - q->lo[a] <= 1e-9 * (1 + fabs(q->hi[a]))) {
+            double pe[3] = {C3E[0] - q->P[0], C3E[1] - q->P[1], C3E[2] - q->P[2]}, e = q->M[a][0] * pe[0] + q->M[a][1] * pe[1] + q->M[a][2] * pe[2];
+            if (e < q->lo[a]) { nOCC--; break; }
+        }
     }
 }
 /* 눈에서 dir 쪽으로 가는 반직선이 가리는 물체에 처음 닿는 거리 (없으면 tmax) · 눈이 안에 든 물체는 셈하지 않음 · OC = 이 기체에 걸칠 수 있는 것만 */

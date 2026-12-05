@@ -2,7 +2,7 @@
 Added
 · SteamFunk jets: where gas fresh from an emitter flows fast in one straight direction it mixes less sideways and stays a dense, narrow stream (total amount unchanged · spreads as before after about 0.7 s or once it hits a ceiling or wall and scatters)
 Fixed
-· SteamFunk 3D gas looked like cells (squares and steps), and where it overlapped an object such as the chimney the object looked broken (e.g. half a face covered diagonally) — gas is now drawn smoothly by marching rays and blending neighbouring cells instead of layers, after objects, and is hidden behind them · gas fades smoothly near the box edges and just in front of objects (no square borders or glowing square faces) · no more straight empty shell (like a barrier) around objects
+· SteamFunk 3D gas looked like cells (squares and steps), and where it overlapped an object such as the chimney the object looked broken (e.g. half a face covered diagonally) — gas is now drawn smoothly by marching rays and blending neighbouring cells instead of layers, after objects, and is hidden behind them · gas fades smoothly near the box edges and just in front of objects (no square borders or glowing square faces) · no more straight empty shell (like a barrier) around objects · also fixed object undersides (like the eave) looking shattered where gas touched them, and gas vanishing when seen from below the floor
 
 0.9.5a
 Added
