@@ -1,6 +1,6 @@
 0.9.5b
 Fixed
-· SteamFunk 3D gas overlapping an object (such as the chimney) made the object look broken, e.g. only half of a face covered diagonally — gas is now drawn after objects, and gas hidden behind an object is not drawn
+· SteamFunk 3D gas looked like cells (squares and steps), and where it overlapped an object such as the chimney the object looked broken (e.g. half a face covered diagonally) — gas is now drawn smoothly by marching rays and blending neighbouring cells instead of layers, after objects, and is hidden behind them
 
 0.9.5a
 Added
