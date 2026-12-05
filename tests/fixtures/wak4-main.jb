@@ -81,6 +81,7 @@ run{
     print("wak4 soft vul " + wak.getVunerable([4, 4, 4], "sa"));
     jaw.wait(4000);
     print("wak4 paper torn " + (obj.b1.Ypos < 0));
+    print("wak4 y b1=" + obj.b1.Ypos + " b2=" + obj.b2.Ypos + " b3=" + obj.b3.Ypos + " b4=" + obj.b4.Ypos);   // 실패할 때 보려고 (검사하지 않는 줄)
     print("wak4 rubber holds " + (obj.b2.Ypos > 1.5 && obj.b2.Ypos < 2.6));
     print("wak4 self torn " + (obj.b3.Ypos < 0) + " resist holds " + (obj.b4.Ypos > 1.5 && obj.b4.Ypos < 2.6));
     print("wak4 soft rest " + (obj.sa.Ypos > -20.2 && obj.sa.Ypos < -19.4) + (obj.sb.Ypos > -20.2 && obj.sb.Ypos < -19.4));
