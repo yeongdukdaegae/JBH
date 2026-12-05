@@ -377,7 +377,10 @@ Fluwery	pour	func	("id", [x, y, z], [vx, vy, vz], n)	pour("$0", [0, 2, 0], [0, -
 Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · stop pouring
 Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · liquid properties for a material (viscosity · tension 0 ~ 1)
 Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · particle spacing for later liquids (default 0.12)
-Fluwery	count	func	("id") → int	count("$0")	Fluwery · number of particles
+Fluwery	count	func	("id") → int	count("$0")	Fluwery · number of particles (height · visual = volume ÷ spacing³)
+Fluwery	setMode	func	("id", mode)	setMode("$0", "height");	Fluwery · liquid mode ("height" default · "particle" · "visual")
+Fluwery	setAutoSimplify	func	(["id",] distance)	setAutoSimplify($0);	Fluwery · distance simplification (lighter mode when far · default 25 · 0 = off)
+Fluwery	mode	func	("id") → string	mode("$0")	Fluwery · the mode in use now
 SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · box the smoke lives in (2D [x, y] · 3D [x, y, z] · same id = again)
 SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · cell size for later gases (2D default 8 px · 3D 0.25)
 SteamFunk	emit	func	("id", pos, vel, amount, heat)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · chimney — keeps blowing (amount 0 – 100 · heat 0 – 1)
