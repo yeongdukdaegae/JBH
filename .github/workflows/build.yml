@@ -161,6 +161,7 @@ jobs:
           type out.txt
           type err.txt
           findstr /c:"count=2" out.txt || exit /b 1
+          findstr /l /c:"[Hello] hello, one" out.txt || exit /b 1
       - name: EXE 결과물 시험 (크기 · 아이콘 · 고해상도 화면 설정)
         shell: pwsh
         run: |
@@ -186,6 +187,13 @@ jobs:
           $p = Start-Process .\GameIcon.exe -RedirectStandardOutput gi-out.txt -RedirectStandardError gi-err.txt -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
           if (-not (Select-String -Path gi-out.txt -SimpleMatch 'count=2' -Quiet)) { Write-Host '✖ 줄인 실행 파일이 제대로 실행되지 않았습니다'; Get-Content gi-err.txt; $bad++ }
+          # 라이브러리의 보이는 글 (0.9.5 · lang/<언어>.json · jdh_t): JDH_LANG=ko → ko.json · ja 에 없는 키는 en → ko → 키
+          $env:JDH_LANG = 'ko'
+          $p = Start-Process .\Game.exe -RedirectStandardOutput ko-out.txt -RedirectStandardError ko-err.txt -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
+          $env:JDH_LANG = ''
+          $ko = Get-Content ko-out.txt -Encoding utf8; $ko
+          if (-not ($ko | Where-Object { "$_" -eq '[Hello] 안녕하세요, one' })) { Write-Host '✖ 라이브러리 언어 파일 (jdh_t · ko)'; $bad++ }
           if ($bad) { exit 1 }
       - name: 엔진 기능 시험 (그리기 · 오브젝트 · 파일 — 웹 시험 lite/tests/dev.mjs 와 같은 main.jb · 같은 결과)
         shell: pwsh

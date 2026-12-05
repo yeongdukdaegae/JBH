@@ -12,7 +12,7 @@ export async function load(bytes, io = {}) {
   // ---- WASI (아주 조금) ----
   const lineBuf = { 1: '', 2: '' };
   const EBADF = 8, ENOSYS = 52, ENOENT = 44;
-  const envList = () => { const o = Object.assign({}, globalThis.process?.env || {}, globalThis.JDH_ENV || {}); return Object.keys(o).filter(k => k.startsWith('JDH_')).map(k => k + '=' + o[k]); };
+  const envList = () => { const o = Object.assign({}, globalThis.process?.env || {}, globalThis.JDH_ENV || {}); if (!o.JDH_LANG && globalThis.navigator?.language) o.JDH_LANG = navigator.language; return Object.keys(o).filter(k => k.startsWith('JDH_')).map(k => k + '=' + o[k]); };
   const wasi = {
     fd_write(fd, iovs, n, nw) {
       const d = dv(); let tot = 0, s = '';

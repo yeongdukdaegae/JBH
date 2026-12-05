@@ -147,6 +147,7 @@ static void pickLang(void) {
 static void uiLangApply(void) {
     static const wchar_t *const LOC[5] = {L"ko-KR\0", L"en-US\0", L"ja-JP\0", L"zh-CN\0", L"zh-TW\0"};
     ULONG n = 0; SetThreadPreferredUILanguages(MUI_LANGUAGE_NAME, LOC[LANG], &n);
+    SetEnvironmentVariableW(L"JDH_LANG", LANGCODE[LANG]);   /* 실행 · 빌드 (실행기 · jdh) 가 물려받음 → 라이브러리의 jdh_lang · jdh_tr (0.9.5) */
 }
 
 /* ================= 상태 ================= */

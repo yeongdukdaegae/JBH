@@ -20,6 +20,11 @@ int jb_win_pick(int save, const char *defName, char *out, size_t outn) {
     if (!ok) return 0;
     return WideCharToMultiByte(CP_UTF8, 0, buf, -1, out, (int)outn, NULL, NULL) > 0;
 }
+/* Windows 표시 언어 → "ko" · "en" · "ja" · "zh-CN" · "zh-TW" (jdh.h 의 jdh_lang · JDH_LANG 이 없을 때) */
+const char *jb_win_ui_lang(void) {
+    LANGID id = GetUserDefaultUILanguage(); WORD pri = PRIMARYLANGID(id), sub = SUBLANGID(id);
+    return pri == LANG_KOREAN ? "ko" : pri == LANG_JAPANESE ? "ja" : pri == LANG_CHINESE ? (sub == SUBLANG_CHINESE_SIMPLIFIED || sub == SUBLANG_CHINESE_SINGAPORE ? "zh-CN" : "zh-TW") : "en";
+}
 #else
 typedef int jb_winpick_unused;
 #endif

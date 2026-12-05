@@ -4,6 +4,7 @@
 · PHP 后端 (JS 方式): sdk/bridge/jdh_bridge.php (JSON Lines · zer.connect · zer.spawn) · jdh new server php · Dev. 「新服务器」中加入 PHP · PHP 语法着色
 · Emulator: 暂停 · 继续时在日志中记录游戏时间
 · 实验性功能: 0.10.0 以后的新功能带「实验性功能」标记推出 · 在设置「重要设置」中用一个「开启实验性功能」全部开关 (保存并重启) · 关闭时使用这些功能的代码会出现检查错误, 提示开启或删除 · 更新冻结 (只接收大版本) 保持不变
+· 语言文件: 插件 · 库的显示文字分离到 lang/<语言>.json ({"键": "文字"} · ko · en · ja · zh-CN · zh-TW) · 插件用 h->tr (jdhTr) · 库 (.jbx) 用 jdh_t("键") · jdh_lang · 缺少的语言按 en → ko → 键 的顺序 · jdh new lib · jdh plugin new 模板附带语言文件 · 官方插件 (Emulator · Styler) 也支持 5 种语言
 · jdh plugin build: 子文件夹中的 .c · .cpp 也一起构建 (以点开头的文件夹除外) · jdh plugin pack 不再打包 .pdb · .lib 等构建残留文件
 
 0.9.4

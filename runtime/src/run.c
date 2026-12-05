@@ -314,6 +314,74 @@ void jdh_error(const char *text) {
     if (EXT_NODE) jb_fail(EXT_NODE->file, EXT_NODE->line, "라이브러리 '%s': %s", EXT_CUR, text ? text : "");
     jb_fail("", 0, "라이브러리 '%s': %s", EXT_CUR, text ? text : "");
 }
+/* 보이는 글의 언어 (0.9.5 · jdh.h 의 jdh_lang · jdh_tr) — JDH_LANG (Dev. · jdh · 웹은 브라우저 언어) · 없으면 Windows 언어 · 그 밖은 en */
+static const char *jdh__langCode(void) {
+    static char c[8];
+    if (c[0]) return c;
+    const char *e = getenv("JDH_LANG"), *r = "en";
+    if (e && *e) {
+        if (!strncmp(e, "ko", 2)) r = "ko"; else if (!strncmp(e, "ja", 2)) r = "ja";
+        else if (!strncmp(e, "zh", 2)) r = (strstr(e, "TW") || strstr(e, "tw") || strstr(e, "HK") || strstr(e, "hk") || strstr(e, "Hant")) ? "zh-TW" : "zh-CN";
+    }
+#if defined(_WIN32) && !defined(JB_WASM)
+    else r = jb_win_ui_lang();
+#endif
+    snprintf(c, sizeof c, "%s", r); return c;
+}
+static int jdh__out(const char *s, size_t n, char *out, int cap) {
+    if (out && cap > 0) { size_t k = n < (size_t)cap - 1 ? n : (size_t)cap - 1; memcpy(out, s, k); out[k] = 0; }
+    return (int)n;
+}
+int jdh_lang(char *out, int n) { const char *c = jdh__langCode(); return jdh__out(c, strlen(c), out, n); }
+/* 평평한 JSON {"키": "글"} 에서 키의 글을 풀어 b 에 (\n \" \\ \uXXXX) — 없으면 -1 */
+static int jdh__jsonGet(const char *j, const char *key, char **b) {
+    size_t kl = strlen(key); const char *p = j;
+    while ((p = strchr(p, '"'))) {
+        const char *k = ++p; while (*p && *p != '"') { if (*p == '\\' && p[1]) p++; p++; }
+        if (!*p) return -1;
+        size_t n = (size_t)(p - k); p++;
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+        if (*p != ':') continue;   /* 값 쪽의 글자였음 */
+        p++; while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+        if (*p != '"') continue;
+        const char *v = ++p; while (*p && *p != '"') { if (*p == '\\' && p[1]) p++; p++; }
+        if (!*p) return -1;
+        if (n != kl || memcmp(k, key, kl)) { p++; continue; }
+        char *o = malloc((size_t)(p - v) * 3 + 1); size_t w = 0;
+        for (const char *q = v; q < p; q++) {
+            if (*q != '\\') { o[w++] = *q; continue; }
+            q++;
+            switch (*q) {
+            case 'n': o[w++] = '\n'; break; case 't': o[w++] = '\t'; break; case 'r': o[w++] = '\r'; break;
+            case 'b': o[w++] = '\b'; break; case 'f': o[w++] = '\f'; break;
+            case 'u': { unsigned u = 0; int ok = 1; for (int i = 1; i <= 4; i++) { char h = q[i]; u <<= 4; if (h >= '0' && h <= '9') u |= h - '0'; else if (h >= 'a' && h <= 'f') u |= h - 'a' + 10; else if (h >= 'A' && h <= 'F') u |= h - 'A' + 10; else ok = 0; }
+                if (!ok) { o[w++] = 'u'; break; }
+                q += 4;
+                if (u >= 0xD800 && u < 0xDC00 && q[1] == '\\' && q[2] == 'u') { unsigned l = (unsigned)strtoul((char[5]){q[3], q[4], q[5], q[6], 0}, NULL, 16); if (l >= 0xDC00 && l < 0xE000) { u = 0x10000 + ((u - 0xD800) << 10) + (l - 0xDC00); q += 6; } }
+                if (u < 0x80) o[w++] = (char)u;
+                else if (u < 0x800) { o[w++] = (char)(0xC0 | u >> 6); o[w++] = (char)(0x80 | (u & 63)); }
+                else if (u < 0x10000) { o[w++] = (char)(0xE0 | u >> 12); o[w++] = (char)(0x80 | (u >> 6 & 63)); o[w++] = (char)(0x80 | (u & 63)); }
+                else { o[w++] = (char)(0xF0 | u >> 18); o[w++] = (char)(0x80 | (u >> 12 & 63)); o[w++] = (char)(0x80 | (u >> 6 & 63)); o[w++] = (char)(0x80 | (u & 63)); }
+                break; }
+            default: o[w++] = *q;
+            }
+        }
+        o[w] = 0; *b = o; return (int)w;
+    }
+    return -1;
+}
+int jdh_tr(const char *key, char *out, int n) {
+    if (!key) key = "";
+    const JdhLib *L = NULL; for (int i = 0; i < JDH_NLIBS; i++) if (!strcmp(JDH_LIBS[i].id, EXT_CUR)) { L = &JDH_LIBS[i]; break; }
+    if (L && L->lang) {
+        const char *want[3] = { jdh__langCode(), "en", "ko" };
+        for (int w = 0; w < 3; w++) for (int i = 0; L->lang[i] && L->lang[i + 1]; i += 2) if (!strcmp(L->lang[i], want[w])) {
+            char *v; int k = jdh__jsonGet(L->lang[i + 1], key, &v);
+            if (k >= 0) { int r = jdh__out(v, (size_t)k, out, n); free(v); return r; }
+        }
+    }
+    return jdh__out(key, strlen(key), out, n);
+}
 /* host 함수 쪽 (gfx.c · render.c) 에서: 지금 불리고 있는 라이브러리 · 그 라이브러리 이름으로 오류 */
 const char *jdh__cur(void) { return EXT_CUR; }
 void jdh__fail(const char *fmt, ...) {

@@ -419,7 +419,7 @@ typedef struct { char *name; char *sig; } WExp;
 static char **WIMP; static int NWIMP;   /* 마지막으로 읽은 wasm 이 엔진(jdh)에서 가져다 쓰는 함수 */
 /* host 함수 → 필요한 권한 (NULL = 늘 쓸 수 있음) — 에디터의 JBX_HOST 와 같게 */
 static const char *HOSTFN[][2] = {
-    {"log", NULL}, {"error", NULL}, {"call", NULL},
+    {"log", NULL}, {"error", NULL}, {"call", NULL}, {"lang", NULL}, {"tr", NULL},
     {"draw_clear", "draw"}, {"draw_layer", "draw"}, {"draw_rect", "draw"}, {"draw_circle", "draw"}, {"draw_line", "draw"}, {"draw_text", "draw"},
     {"obj_exists", "objects.read"}, {"obj_pos", "objects.read"}, {"obj_scale", "objects.read"}, {"obj_vel", "objects.read"}, {"obj_color", "objects.read"}, {"obj_text", "objects.read"},
     {"obj_set_pos", "objects.write"}, {"obj_set_scale", "objects.write"}, {"obj_set_vel", "objects.write"}, {"obj_set_color", "objects.write"}, {"obj_set_text", "objects.write"},
@@ -573,6 +573,20 @@ static void libPrepare(Lib *L) {
         for (int i = n0; b && i < L->nents; i++) if (!strcmp(L->ents[i].name, "doc/lore.md")) {
             free(L->ents[i].name); free(L->ents[i].data); memmove(&L->ents[i], &L->ents[i + 1], sizeof(Ent) * (L->nents - i - 1)); L->nents--; break; }
     }
+    {   /* lang/<언어>.json (0.9.5) = 보이는 글 {"키": "글"} — jdh.h 의 jdh_tr · jdh_t 가 읽음 */
+        int n0 = L->nents; addFolder(L, "lang");
+        static const char *const CODES[] = {"lang/ko.json", "lang/en.json", "lang/ja.json", "lang/zh-CN.json", "lang/zh-TW.json", NULL};
+        for (int i = n0; i < L->nents; i++) {
+            int ok = 0; for (int c = 0; CODES[c]; c++) if (!strcmp(L->ents[i].name, CODES[c])) ok = 1;
+            if (!ok) { lwarn(L, "%s: 언어 파일 이름은 ko · en · ja · zh-CN · zh-TW .json 중 하나입니다 — 쓰이지 않습니다", L->ents[i].name); continue; }
+            char *t = xalloc(L->ents[i].len + 1); memcpy(t, L->ents[i].data, L->ents[i].len); t[L->ents[i].len] = 0;
+            const char *err; int line; JV *j = jparse(t, &err, &line);
+            if (!j) lerr(L, "%s %d번째 줄: JSON 이 올바르지 않습니다 — %s", L->ents[i].name, line, err);
+            else if (j->k != J_OBJ) lerr(L, "%s: 맨 바깥은 {\"키\": \"글\", …} 이어야 합니다", L->ents[i].name);
+            else for (int q = 0; q < j->n; q++) if (j->items[q]->k != J_STR) { lerr(L, "%s: '%s' 의 값이 글자가 아닙니다 (\"…\" 로)", L->ents[i].name, j->keys[q]); break; }
+            free(t);
+        }
+    }
     free(out); free(bd);
 }
 
@@ -625,7 +639,7 @@ static const char *TPL_C =
 "JDH_COMMAND(hello, const char *name) {\n"
 "    char line[256];\n"
 "    count++;\n"
-"    snprintf(line, sizeof line, \"hello, %%s\", name);\n"
+"    snprintf(line, sizeof line, \"%%s, %%s\", jdh_t(\"HELLO\"), name);   // 보이는 글은 lang/<언어>.json 에서 (jdh_t · 없으면 키 그대로)\n"
 "    jdh_log(line);\n"
 "}\n"
 "\n"
@@ -681,7 +695,10 @@ static int cmdNewLib(const char *id) {
     p = fmtdup("%s/jdl.json", id); t = fmtdup(TPL_JDL, id, id); writeAll(p, t, strlen(t)); free(p); free(t);
     p = fmtdup("%s/native/%s.c", id, id); t = fmtdup(TPL_C, id); writeAll(p, t, strlen(t)); free(p); free(t);
     p = fmtdup("%s/lore.md", id); t = fmtdup(TPL_DOC, id, id); writeAll(p, t, strlen(t)); free(p); free(t);
-    printf("✔ 라이브러리 틀을 만들었습니다: %s/\n    jdl.json        선언 (명령어 · 값 · 권한)\n    native/%s.c  C 구현\n    lore.md         설명서 (doc/ 폴더에 여러 장을 둬도 됨)\n  다음: cd %s → jdh lib check → jdh lib build\n", id, id, id);
+    p = fmtdup("%s/lang", id); mkdirs(p); free(p);   /* 보이는 글 (0.9.5) — ko · en · ja · zh-CN · zh-TW */
+    { static const char *const LF[][2] = {{"ko", "안녕하세요"}, {"en", "hello"}, {"ja", "こんにちは"}, {"zh-CN", "你好"}, {"zh-TW", "你好"}};
+      for (int i = 0; i < 5; i++) { p = fmtdup("%s/lang/%s.json", id, LF[i][0]); t = fmtdup("{\n  \"HELLO\": \"%s\"\n}\n", LF[i][1]); writeAll(p, t, strlen(t)); free(p); free(t); } }
+    printf("✔ 라이브러리 틀을 만들었습니다: %s/\n    jdl.json        선언 (명령어 · 값 · 권한)\n    native/%s.c  C 구현\n    lore.md         설명서 (doc/ 폴더에 여러 장을 둬도 됨)\n    lang/           보이는 글 (언어마다 {\"키\": \"글\"} · C 에서 jdh_t(\"키\"))\n  다음: cd %s → jdh lib check → jdh lib build\n", id, id, id);
     return 0;
 }
 /* 프로젝트의 run.bat — main 을 실행 (jdh run) · 줄 끝은 CRLF (cmd.exe) */
@@ -1314,8 +1331,17 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
         if (hasFrame) gen = catf(gen, "void jdh_x%d_frame(double);\n", li);
         if (hasStop) gen = catf(gen, "void jdh_x%d_stop(void);\n", li);
         gen = catf(gen, "static const JdhCmd cmds_%d[] = {\n%s    {0}\n};\nstatic const JdhVal vals_%d[] = {\n%s    {0}\n};\n", li, ct, li, vt);
+        char *lt = xdup("");   /* lang/<언어>.json → {"ko", "…", …, NULL} (jdh_tr) */
+        for (int q = 0; q < ne; q++) {
+            if (strncmp(en[q].name, "lang/", 5) || !endsWith(en[q].name, ".json") || strchr(en[q].name + 5, '/')) continue;
+            char *code = xalloc(strlen(en[q].name)); snprintf(code, strlen(en[q].name) - 9, "%s", en[q].name + 5);
+            char *txt = xalloc(en[q].len + 1); memcpy(txt, en[q].data, en[q].len); txt[en[q].len] = 0;
+            char *cl = cstrLit(code), *tl = cstrLit(txt); lt = catf(lt, "%s, %s, ", cl, tl); free(cl); free(tl); free(txt); free(code);
+        }
+        if (*lt) gen = catf(gen, "static const char *const lang_%d[] = {%sNULL};\n", li, lt);
         char *idl = cstrLit(id), *fi = hasInit ? fmtdup("jdh_x%d_init", li) : xdup("0"), *ff = hasFrame ? fmtdup("jdh_x%d_frame", li) : xdup("0"), *fs = hasStop ? fmtdup("jdh_x%d_stop", li) : xdup("0");
-        tbl = catf(tbl, "    {%s, cmds_%d, %d, vals_%d, %d, %s, %s, %s},\n", idl, li, nc, li, nv, fi, ff, fs);
+        char *lp = *lt ? fmtdup("lang_%d", li) : xdup("0");
+        tbl = catf(tbl, "    {%s, cmds_%d, %d, vals_%d, %d, %s, %s, %s, %s},\n", idl, li, nc, li, nv, fi, ff, fs, lp); free(lp); free(lt);
         printf("  라이브러리 %s %s — C 파일 %d개\n", id, jgets(j, "version") ? jgets(j, "version") : "", nsrc);
     }
     gen = catf(gen, "const JdhLib JDH_LIBS[] = {\n%s    {0}\n};\nconst int JDH_NLIBS = %d;\n", tbl, nj);

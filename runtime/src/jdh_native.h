@@ -18,6 +18,7 @@ typedef struct {
     const JdhCmd *cmds; int ncmds;
     const JdhVal *vals; int nvals;
     void (*init)(void); void (*frame)(double dt); void (*stop)(void);
+    const char *const *lang;   /* 보이는 글 (0.9.5): {"ko", "{…json…}", "en", …, NULL} · 없으면 NULL — jdh 가 .jbx 의 lang/<언어>.json 으로 만듦 */
 } JdhLib;
 extern const JdhLib JDH_LIBS[];
 extern const int JDH_NLIBS;

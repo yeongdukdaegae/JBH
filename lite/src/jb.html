@@ -2922,8 +2922,11 @@ function jbxRead(d,path){
   }
   const perms=Array.isArray(man.permissions)?man.permissions:[];
   for(const q of perms)if(!JBX_PERMS.has(q))throw bad(`알 수 없는 권한입니다: ${q}`);
-  return{id:man.id,version:String(man.version||''),path,cmds,vals,perms,requires:(man.requires&&man.requires.libs)||[],wasm:ent['lib.wasm'].slice(),native:Object.keys(ent).some(k=>k.startsWith('native/')),docs:Object.keys(ent).filter(k=>k.startsWith('doc/')).map(k=>({name:k.slice(4),text:td.decode(ent[k])}))};
+  return{id:man.id,version:String(man.version||''),path,cmds,vals,perms,requires:(man.requires&&man.requires.libs)||[],wasm:ent['lib.wasm'].slice(),native:Object.keys(ent).some(k=>k.startsWith('native/')),docs:Object.keys(ent).filter(k=>k.startsWith('doc/')).map(k=>({name:k.slice(4),text:td.decode(ent[k])})),lang:jbxLangs(ent,td)};
 }
+// 라이브러리의 보이는 글 (0.9.5): lang/<언어>.json → {ko:{키:글}, …} (jdh.h 의 jdh_tr · 깨진 파일은 jdh lib build 가 막음 · 여기선 건너뜀)
+function jbxLangs(ent,td){const o={};for(const k of Object.keys(ent)){const m=/^lang\/(ko|en|ja|zh-CN|zh-TW)\.json$/.exec(k);if(!m)continue;try{const j=JSON.parse(td.decode(ent[k]));if(j&&typeof j==='object'&&!Array.isArray(j))o[m[1]]=j;}catch(e){}}return o;}
+function jbxLangCode(){const l=String((typeof LANG!=='undefined'&&LANG)||(typeof navigator!=='undefined'&&navigator.language)||'en').toLowerCase();return l.startsWith('ko')?'ko':l.startsWith('ja')?'ja':l.startsWith('zh')?(/tw|hk|hant/.test(l)?'zh-TW':'zh-CN'):'en';}
 // 프로젝트의 lib/*.jbx (예전 자리 ext/*.jbx 도) → Map(id → 라이브러리)
 function jbxScan(files){
   const reg=new Map();
@@ -2937,7 +2940,7 @@ function jbxScan(files){
   return reg;
 }
 // host 함수 → 필요한 권한 ('' = 늘 쓸 수 있음) — jdh 의 HOSTFN 과 같게
-const JBX_HOST={log:'',error:'',call:'',draw_clear:'draw',draw_layer:'draw',draw_rect:'draw',draw_circle:'draw',draw_line:'draw',draw_text:'draw',
+const JBX_HOST={log:'',error:'',call:'',lang:'',tr:'',draw_clear:'draw',draw_layer:'draw',draw_rect:'draw',draw_circle:'draw',draw_line:'draw',draw_text:'draw',
   obj_exists:'objects.read',obj_pos:'objects.read',obj_scale:'objects.read',obj_vel:'objects.read',obj_color:'objects.read',obj_text:'objects.read',
   obj_set_pos:'objects.write',obj_set_scale:'objects.write',obj_set_vel:'objects.write',obj_set_color:'objects.write',obj_set_text:'objects.write',
   file_size:'files.read',file_read:'files.read',
@@ -2985,6 +2988,8 @@ function jbxInstance(lib,man,files,host,io){
       return r==null?-1:outS(r,o,n);
     },
     error:p=>{throw new Error(cstr(p));},
+    lang:(o,n)=>outS(jbxLangCode(),o,n),
+    tr(k,o,n){const key=cstr(k),T=lib.lang||{},c=jbxLangCode();for(const w of [c,'en','ko']){const t=T[w];if(t&&typeof t[key]==='string')return outS(t[key],o,n);}return outS(key,o,n);},
     draw_clear(){L.layer=[];L.dn=0;drew();},
     draw_layer(k,n){if(k!==0&&k!==1&&k!==2)throw new Error('jdh_draw_layer 의 층은 JDH_LAYER_OWN · JDH_LAYER_OBJECT · JDH_LAYER_UI 중 하나입니다 (받은 값: '+k+')');L.lw=k;L.ln=k===1?n|0:0;},
     draw_rect(x,y,w,h,c){const k=col(c);if(fin(x,y,w,h))drawAdd({k:1,x,y,w,h,color:k});},
