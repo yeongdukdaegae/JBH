@@ -140,7 +140,26 @@ typedef struct JdhHost {
                                                   · key 는 "플러그인id.이름" 꼴 권장 · 바꾸면 JDH_EV_OPTION (arg = key) · init 안에서 부름 */
     int (*optGet)(const wchar_t *key);         /* 지금 값 (없으면 0) */
     void (*sideMax)(HWND side, int on);        /* 사이드바 전체화면 (편집기 · 탭 자리를 덮음 · 디버그 로그는 가리지 않음) · 0 = 되돌림 — 사용자는 머리의 □ 단추로도 */
+    /* ---- 언어 (0.9.5 · API II 에 덧붙임 · JDH_HAS_LANG(h) 일 때만 — 아래 jdhTr 이 알아서 확인) ----
+     *   글은 코드에 두지 않고 언어 파일로: plugins\<id>\lang\<언어>.json = {"KEY": "글", …} (UTF-8 · 언어 = ko · en · ja · zh-CN · zh-TW)
+     *   찾는 차례: Dev. 의 지금 언어 → en → ko → key 그대로 · jdh plugin pack 이 lang\ 폴더도 .jbp 에 넣음 */
+    const wchar_t *(*lang)(void);              /* Dev. 의 지금 언어 코드 (L"ko" · L"en" · L"ja" · L"zh-CN" · L"zh-TW") */
+    const wchar_t *(*tr)(const wchar_t *id, const wchar_t *key);   /* id = 플러그인 id (plugin.json 의 "id" = 폴더 이름) · 돌려준 글은 Dev. 의 것 (Dev. 가 닫힐 때까지 유효) */
 } JdhHost;
+/* 이 Dev. 에 lang · tr 칸이 있는지 (0.9.5 부터 · 예전 Dev. 의 JdhHost 에는 없음 — 그 칸을 읽으면 안 됨) */
+static inline int JDH_HAS_LANG(const JdhHost *h) {
+    if (!h || h->api < 2 || !h->version) return 0;
+    int a = 0, b = 0, c = 0; const wchar_t *v = h->version;
+    while (*v >= L'0' && *v <= L'9') a = a * 10 + *v++ - L'0'; if (*v == L'.') v++;
+    while (*v >= L'0' && *v <= L'9') b = b * 10 + *v++ - L'0'; if (*v == L'.') v++;
+    while (*v >= L'0' && *v <= L'9') c = c * 10 + *v++ - L'0';
+    return a > 0 || b > 9 || (b == 9 && c >= 5);
+}
+/* 언어 파일의 글 (없거나 예전 Dev. 면 def) — 예: jdhTr(h, L"styler", L"S_TITLE", L"Styler") */
+static inline const wchar_t *jdhTr(const JdhHost *h, const wchar_t *id, const wchar_t *key, const wchar_t *def) {
+    if (!JDH_HAS_LANG(h) || !h->tr) return def;
+    const wchar_t *t = h->tr(id, key); return t && wcscmp(t, key) ? t : def;
+}
 JDH_PLUGIN int  jdh_plugin_init(const JdhHost *h);
 JDH_PLUGIN void jdh_plugin_stop(void);
 /* 위계 (0.9.3): plugin.json 의 "parent": "부모 id" — 부모가 켜져 있고 먼저 불러와져야 자식을 불러옴 (부모 init 이 0 이면 자식도 안 불러옴)

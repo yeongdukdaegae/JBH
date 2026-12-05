@@ -1,0 +1,11 @@
+{
+  "INSERTED": "hello 플러그인이 넣었습니다",
+  "LOG_SAVE": "[hello] 저장 %d: %s",
+  "LOG_PROJECT": "[hello] 프로젝트: %s",
+  "MENU": "인사 넣기 (hello)",
+  "AC_DETAIL": "(예제)",
+  "AC_DOC": "hello 플러그인이 넣은 자동완성",
+  "DOC": "// hello 플러그인 — 예제 설명서 쪽\n//   ☰ 「인사 넣기 (hello)」 · Ctrl+Shift+H\n",
+  "PANEL": "hello 플러그인의 도구 창입니다.",
+  "LOADED": "[hello] 플러그인을 불러왔습니다"
+}

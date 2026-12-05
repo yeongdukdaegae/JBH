@@ -3268,6 +3268,49 @@ static int phOption(const wchar_t *key, const wchar_t *label, int def) {   /* �
     PlOpt *o = poptFind(key ? key : L"", 1); if (!o) return def != 0;
     wcsncpy(o->label, label && *label ? label : key, 95); o->label[95] = 0; o->reg = 1; if (o->val < 0) o->val = def != 0; return o->val;
 }
+/* 언어 (0.9.5): 플러그인의 글 = plugins\<id>\lang\<언어>.json ({"KEY": "글"} · UTF-8) — 언어마다 한 번 읽어 둠 · 지금 언어 → en → ko → key */
+typedef struct { wchar_t id[64]; int lang, n; wchar_t **k, **v; } PlTr;
+static PlTr *PTRS; static int NPTRS;
+static wchar_t *jsStr(const char **pp) {   /* "…" 하나 (\" \\ \/ \n \t \r \b \f \uXXXX) → 새 UTF-16 */
+    const char *p = *pp; if (*p != '"') return NULL; p++;
+    char *u = malloc(strlen(p) + 1), *o = u;
+    while (*p && *p != '"') {
+        if (*p == '\\' && p[1]) { p++; char c = *p++;
+            if (c == 'n') *o++ = '\n'; else if (c == 't') *o++ = '\t'; else if (c == 'r') *o++ = '\r'; else if (c == 'b') *o++ = '\b'; else if (c == 'f') *o++ = '\f';
+            else if (c == 'u') { unsigned cp = 0; for (int i = 0; i < 4 && *p; i++, p++) cp = cp * 16 + (unsigned)(isdigit((unsigned char)*p) ? *p - '0' : (tolower((unsigned char)*p) - 'a' + 10));
+                if (cp >= 0xD800 && cp < 0xDC00 && p[0] == '\\' && p[1] == 'u') { unsigned lo = 0; p += 2; for (int i = 0; i < 4 && *p; i++, p++) lo = lo * 16 + (unsigned)(isdigit((unsigned char)*p) ? *p - '0' : (tolower((unsigned char)*p) - 'a' + 10)); cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00); }
+                if (cp < 0x80) *o++ = (char)cp; else if (cp < 0x800) { *o++ = (char)(0xC0 | cp >> 6); *o++ = (char)(0x80 | (cp & 63)); }
+                else if (cp < 0x10000) { *o++ = (char)(0xE0 | cp >> 12); *o++ = (char)(0x80 | (cp >> 6 & 63)); *o++ = (char)(0x80 | (cp & 63)); }
+                else { *o++ = (char)(0xF0 | cp >> 18); *o++ = (char)(0x80 | (cp >> 12 & 63)); *o++ = (char)(0x80 | (cp >> 6 & 63)); *o++ = (char)(0x80 | (cp & 63)); } }
+            else *o++ = c; }
+        else *o++ = *p++;
+    }
+    *o = 0; if (*p == '"') p++; *pp = p;
+    int m = MultiByteToWideChar(CP_UTF8, 0, u, -1, NULL, 0); wchar_t *w = malloc(sizeof(wchar_t) * (m > 0 ? m : 1)); w[0] = 0; if (m > 0) MultiByteToWideChar(CP_UTF8, 0, u, -1, w, m); free(u); return w;
+}
+static PlTr *plTrGet(const wchar_t *id, int lang) {
+    for (int i = 0; i < NPTRS; i++) if (PTRS[i].lang == lang && !wcscmp(PTRS[i].id, id)) return &PTRS[i];
+    PTRS = realloc(PTRS, sizeof(PlTr) * (NPTRS + 1)); PlTr *t = &PTRS[NPTRS++]; memset(t, 0, sizeof *t); wcsncpy(t->id, id, 63); t->lang = lang;
+    wchar_t d[MAX_PATH], p[MAX_PATH]; plDir(d); if (!d[0]) return t;
+    _snwprintf(p, MAX_PATH, L"%ls\\%ls\\lang\\%ls.json", d, id, LANGCODE[lang]); p[MAX_PATH - 1] = 0;
+    DWORD n; char *b = readFileA(p, &n); if (!b) return t;
+    const char *q = b; if ((unsigned char)q[0] == 0xEF && (unsigned char)q[1] == 0xBB && (unsigned char)q[2] == 0xBF) q += 3;
+    while (*q && *q != '{') q++; if (*q) q++;
+    for (;;) {
+        while (*q && (isspace((unsigned char)*q) || *q == ',')) q++;
+        if (*q != '"') break; wchar_t *k = jsStr(&q); while (*q && isspace((unsigned char)*q)) q++; if (*q != ':') { free(k); break; } q++; while (*q && isspace((unsigned char)*q)) q++;
+        wchar_t *v = jsStr(&q); if (!v) { free(k); break; }   /* 글이 아닌 값 (숫자 · 객체) 은 쓰지 않음 — 거기서 멈춤 */
+        t->k = realloc(t->k, sizeof(wchar_t *) * (t->n + 1)); t->v = realloc(t->v, sizeof(wchar_t *) * (t->n + 1)); t->k[t->n] = k; t->v[t->n] = v; t->n++;
+    }
+    free(b); return t;
+}
+static const wchar_t *phLang(void) { return LANGCODE[LANG]; }
+static const wchar_t *phTr(const wchar_t *id, const wchar_t *key) {
+    if (!id || !key || !*id || wcschr(id, L'\\') || wcschr(id, L'/') || wcsstr(id, L"..")) return key ? key : L"";
+    int order[3] = {LANG, 1, 0};
+    for (int o = 0; o < 3; o++) { PlTr *t = plTrGet(id, order[o]); for (int i = 0; i < t->n; i++) if (!wcscmp(t->k[i], key)) return t->v[i]; }
+    return key;
+}
 static int phOptGet(const wchar_t *key) { PlOpt *o = poptFind(key ? key : L"", 0); return o && o->val > 0; }
 static unsigned long phColor(int w) {
     switch (w) { case JDH_C_BG: return TH.bg; case JDH_C_PANEL: return TH.panel; case JDH_C_TEXT: return TH.text; case JDH_C_DIM: return TH.dim; case JDH_C_ACCENT: return TH.accent;
@@ -3386,7 +3429,8 @@ static void plLoadAll(void) {
     HOST.theme = phTheme; HOST.view = phView; HOST.viewOn = phViewOn; HOST.hide = phHide; HOST.button = phButton; HOST.menuHide = phMenuHide; HOST.key = phKey; HOST.paint = phPaint; HOST.relayout = phRelayout; HOST.tabView = phTabView; HOST.tabOpen = phTabOpen;   /* API 2 */
     HOST.runEnv = phRunEnv; HOST.run = phRun; HOST.stop = phStop; HOST.running = phRunning; HOST.plugin = phPlugin;   /* 실행 · 위계 (0.9.3) */
     HOST.side = phSide; HOST.sideOn = phSideOn; HOST.sideShown = phSideShown;   /* 오른쪽 사이드바 (0.9.3c) */
-    HOST.option = phOption; HOST.optGet = phOptGet; HOST.sideMax = phSideMax;   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
+    HOST.option = phOption; HOST.optGet = phOptGet; HOST.sideMax = phSideMax;
+    HOST.lang = phLang; HOST.tr = phTr;   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
     for (int i = 0; i < NPLG; i++) {
         Plug *p = &PLG[i]; if (!p->on) continue;
         if (p->parent[0]) { int q = plFind(p->parent); if (q < 0 || !PLG[q].mod) { logLine(T(S_PL_NOPARENT), p->name, p->parent); continue; } }   /* 위계: 부모가 먼저 (plOrder 차례) 불러와져야 */

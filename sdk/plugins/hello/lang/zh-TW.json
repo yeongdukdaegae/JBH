@@ -1,0 +1,11 @@
+{
+  "INSERTED": "由 hello 外掛插入",
+  "LOG_SAVE": "[hello] 儲存 %d: %s",
+  "LOG_PROJECT": "[hello] 專案: %s",
+  "MENU": "插入問候 (hello)",
+  "AC_DETAIL": "(範例)",
+  "AC_DOC": "hello 外掛新增的自動完成",
+  "DOC": "// hello 外掛 — 範例說明頁\n//   ☰「插入問候 (hello)」 · Ctrl+Shift+H\n",
+  "PANEL": "這是 hello 外掛的工具視窗。",
+  "LOADED": "[hello] 已載入外掛"
+}

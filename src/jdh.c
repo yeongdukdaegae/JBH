@@ -3176,23 +3176,33 @@ static int cmdPlugin(int argc, char **argv) {
         mkdirs(nm); char *c = fmtdup("%s/%s.%s", nm, nm, cpp ? "cpp" : "c");
         char *src = fmtdup("/* %s — JawBreaker Dev. 플러그인 · 표준 API = API II (JDH_PLUGIN_API 2)\n"
             " *   jdh plugin build %s → %s/%s.dll · jdh plugin pack %s → .jbp (배포) · jdh plugin install %s.jbp · 설정 「중요 설정」 에서 켜고 「저장 및 재시작」\n"
-            " *   헤더 jdh_plugin.h = JDH 설치 폴더의 sdk (jdh plugin build 가 찾아 줌) — 에디터는 바꿀 수 있지만 컴파일러는 바꾸지 못함 */\n"
+            " *   헤더 jdh_plugin.h = JDH 설치 폴더의 sdk (jdh plugin build 가 찾아 줌) — 에디터는 바꿀 수 있지만 컴파일러는 바꾸지 못함\n"
+            " *   보이는 글은 lang/<언어>.json 에 (ko · en · ja · zh-CN · zh-TW · {\"키\": \"글\"}) — 코드에는 키만 · T(L\"키\") · 없는 언어는 en → ko → 키 */\n"
             "#include \"jdh_plugin.h\"\n"
             "static const JdhHost *H;\n"
+            "static const wchar_t *T(const wchar_t *key) { return jdhTr(H, L\"%s\", key, key); }\n"
             "%s"
             "static void hello(void *ud) { (void)ud; H->replace(L\"print(\\\"%s\\\");\"); }\n"
             "JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {\n"
             "    if (h->api < 2) return 0;   /* API II (0.9.3) */\n"
             "    H = h;\n"
-            "    h->command(L\"%s: 인사 넣기\", L\"Ctrl+Alt+H\", hello, NULL);\n"
-            "    h->button(L\"✦\", L\"인사 넣기\", hello, NULL);   /* 도구 막대 단추 (API II) */\n"
-            "    h->log(L\"[%s] 불러왔습니다\");\n"
+            "    h->command(T(L\"MENU\"), L\"Ctrl+Alt+H\", hello, NULL);\n"
+            "    h->button(L\"✦\", T(L\"BUTTON\"), hello, NULL);   /* 도구 막대 단추 (API II) */\n"
+            "    h->log(T(L\"LOADED\"));\n"
             "    return 1;\n"
             "}\n"
-            "JDH_PLUGIN void jdh_plugin_stop(void) {}\n", nm, nm, nm, nm, nm, nm,
+            "JDH_PLUGIN void jdh_plugin_stop(void) {}\n", nm, nm, nm, nm, nm, nm, nm,
             cpp ? "/* C++: 같은 헤더 (JDH_PLUGIN = extern \"C\") · zig c++ 로 링크 · 예외는 Dev. 로 넘기지 말 것 (콜백 안에서 try / catch) */\n" : "",
-            nm, nm, nm);
+            nm);
         writeAll(c, (unsigned char *)src, strlen(src));
+        {   /* 언어 파일 (0.9.5) — 두 언어만 만들어 둠 · 다른 언어는 같은 키로 파일을 더 넣으면 됨 */
+            char *ld = fmtdup("%s/lang", nm); mkdirs(ld);
+            char *ko = fmtdup("{\n  \"MENU\": \"%s: 인사 넣기\",\n  \"BUTTON\": \"인사 넣기\",\n  \"LOADED\": \"[%s] 불러왔습니다\"\n}\n", nm, nm);
+            char *en = fmtdup("{\n  \"MENU\": \"%s: insert greeting\",\n  \"BUTTON\": \"Insert greeting\",\n  \"LOADED\": \"[%s] loaded\"\n}\n", nm, nm);
+            char *kp = fmtdup("%s/ko.json", ld), *ep = fmtdup("%s/en.json", ld);
+            writeAll(kp, (unsigned char *)ko, strlen(ko)); writeAll(ep, (unsigned char *)en, strlen(en));
+            free(ko); free(en); free(kp); free(ep); free(ld);
+        }
         char *jp = fmtdup("%s/plugin.json", nm), *js = fmtdup("{\n    \"id\": \"%s\",\n    \"name\": \"%s\",\n    \"version\": \"1.0\",\n    \"author\": \"\",\n    \"description\": \"\",\n    \"api\": %d,\n    \"dll\": \"%s.dll\"\n}\n", nm, nm, JDH_PLUGIN_API_NOW, nm);
         writeAll(jp, (unsigned char *)js, strlen(js));
         printf("✔ 만들었습니다: %s · %s\n  다음: jdh plugin build %s → jdh plugin pack %s (배포용 .jbp)\n", c, jp, nm, nm); free(js); free(jp); free(src); free(c); return 0;

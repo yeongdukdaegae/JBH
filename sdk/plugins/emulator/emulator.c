@@ -26,6 +26,7 @@ enum { ID_EMU_AGAIN = 7101, ID_EMU_MACRO, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EMU_P
 #define NBTN 6
 #define MAXPT 9
 static const JdhHost *H;
+static const wchar_t *T(const wchar_t *key) { return jdhTr(H, L"emulator", key, key); }   /* 보이는 글 = lang\<언어>.json (0.9.5) */
 static HWND VIEW, SCREEN, BT[NBTN];
 static WNDPROC OLDPROC;
 static HBITMAP SHOT; static int SW, SH;
@@ -95,7 +96,7 @@ static int projRoot(void) {
         snprintf(id, sizeof id, "%016llx", x);
         size_t L = strlen(s); char *o = malloc(L + 64); memcpy(o, s, L); if (L && s[L - 1] != '\n') o[L++] = '\n';
         L += (size_t)sprintf(o + L, "id = %s\n", id); writeA(jp, o, (DWORD)L); free(o);
-        H->log(L"[Emulator] project.jbs 에 프로젝트 일련번호 (id) 를 넣었습니다 — 매크로 · 지점은 프로젝트 폴더 밖에 이 번호로 저장합니다");
+        H->log(T(L"ID_ADDED"));
     }
     free(s);
     wchar_t a[MAX_PATH]; DWORD k = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); if (!k || k >= MAX_PATH - 80) return 0;
@@ -157,10 +158,10 @@ static DWORD WINAPI shotThread(LPVOID arg) {
     if (!ok) {   /* 오류 줄 (✖ …) 만 골라 보여 줌 */
         out[on] = 0; wchar_t *w = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (on + 1) * sizeof(wchar_t)); MultiByteToWideChar(CP_UTF8, 0, out, -1, w, (int)on + 1);
         wchar_t m[2048]; m[0] = 0;
-        if (timedOut) wcscpy(m, L"시간이 다 되었습니다 (3분) — 화면을 열지 않는 프로젝트일 수 있습니다.\r\n");
+        if (timedOut) wcscpy(m, T(L"TIMEOUT"));
         for (wchar_t *ln = w, *nx; ln && *ln; ln = nx) { nx = wcschr(ln, L'\n'); if (nx) *nx++ = 0; if (wcsstr(ln, L"✖") && wcslen(m) + wcslen(ln) < 1900) { wcscat(m, ln); wcscat(m, L"\r\n"); } }
-        if (!started) _snwprintf(m, 2048, L"jdh.exe 를 실행하지 못했습니다: %ls", jdh);
-        if (!m[0]) _snwprintf(m, 2048, L"화면을 찍지 못했습니다 (종료 코드 %lu) — dis.setDisplay(); 처럼 화면을 여는지 확인하십시오.", code);
+        if (!started) _snwprintf(m, 2048, T(L"NO_JDH"), jdh);
+        if (!m[0]) _snwprintf(m, 2048, T(L"SHOT_FAIL"), code);
         setMsg(m); HeapFree(GetProcessHeap(), 0, w);
     }
     HeapFree(GetProcessHeap(), 0, out); HeapFree(GetProcessHeap(), 0, j);
@@ -169,31 +170,31 @@ static DWORD WINAPI shotThread(LPVOID arg) {
 }
 static void capture(void) {
     if (!VIEW || RUNNING) return;
-    const wchar_t *pj = H->project(); if (!pj || !*pj) { setMsg(L"프로젝트가 열려 있지 않습니다."); InvalidateRect(VIEW, NULL, TRUE); return; }
+    const wchar_t *pj = H->project(); if (!pj || !*pj) { setMsg(T(L"NO_PROJECT")); InvalidateRect(VIEW, NULL, TRUE); return; }
     if (InterlockedCompareExchange(&BUSY, 1, 0)) { AGAIN = 1; return; }   /* 찍는 중이면 끝난 뒤 한 번 더 */
-    if (!scanDir(pj, 0)) { BUSY = 0; setMsg(L"초기 실행 예시에는 DisPlayer 나 obJector 가 필요합니다.\r\n(Use DisPlayer call dis; · Use obJector call oje; 를 쓰고 화면을 여는 프로젝트만 미리 볼 수 있습니다)"); if (SHOT) { DeleteObject(SHOT); SHOT = NULL; } InvalidateRect(VIEW, NULL, TRUE); return; }
+    if (!scanDir(pj, 0)) { BUSY = 0; setMsg(T(L"NEED_DIS")); if (SHOT) { DeleteObject(SHOT); SHOT = NULL; } InvalidateRect(VIEW, NULL, TRUE); return; }
     RECT r; GetClientRect(VIEW, &r); int w = r.right - 24, h = r.bottom - 64; if (w < 160) w = 160; if (h < 120) h = 120;
     Job *j = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *j); wcsncpy(j->proj, pj, MAX_PATH - 1); j->w = w; j->h = h;
-    setMsg(L"찍는 중… (처음 한 번은 실행기를 빌드하느라 오래 걸립니다)"); InvalidateRect(VIEW, NULL, TRUE); EnableWindow(BT[0], FALSE);
+    setMsg(T(L"SHOOTING")); InvalidateRect(VIEW, NULL, TRUE); EnableWindow(BT[0], FALSE);
     HANDLE t = CreateThread(NULL, 0, shotThread, j, 0, NULL); if (t) CloseHandle(t); else { BUSY = 0; HeapFree(GetProcessHeap(), 0, j); }
 }
 
 /* ---- 실행 · 일시 정지 · 지점 ---- */
 static int live(void) { return RUNNING && CT && CT->magic == 0x4345424A; }
 static void togglePause(void) {
-    if (!live()) { H->status(L"실행 중이 아닙니다 (▶ 로 실행하면 이 탭 안에서 돕니다)"); return; }
-    CT->pause = !CT->pause; H->status(CT->pause ? L"⏸ 일시 정지 (Alt+Space 로 계속)" : L"▶ 계속");
-    wchar_t lg[120]; _snwprintf(lg, 120, L"[Emulator] %ls (게임 시각 %.1f초)", CT->pause ? L"일시 정지" : L"계속", CT->vt / 1000); lg[119] = 0; H->log(lg);
+    if (!live()) { H->status(T(L"NOT_RUNNING")); return; }
+    CT->pause = !CT->pause; H->status(CT->pause ? T(L"ST_PAUSED") : T(L"ST_RESUMED"));
+    wchar_t lg[120]; _snwprintf(lg, 120, T(L"LOG_PAUSE"), CT->pause ? T(L"PAUSE") : T(L"RESUME"), CT->vt / 1000); lg[119] = 0; H->log(lg);
 }
 static const int SPDS[] = { 25, 50, 100, 150, 200, 400, 800 };
-static void spdLabel(void) { wchar_t t[32]; if (SPEED % 100 == 0) _snwprintf(t, 32, L"배속 %d×", SPEED / 100); else _snwprintf(t, 32, L"배속 %g×", SPEED / 100.0); if (BT[5]) SetWindowTextW(BT[5], t); }
+static void spdLabel(void) { wchar_t t[32]; if (SPEED % 100 == 0) _snwprintf(t, 32, T(L"SPEED_D"), SPEED / 100); else _snwprintf(t, 32, T(L"SPEED_G"), SPEED / 100.0); if (BT[5]) SetWindowTextW(BT[5], t); }
 static void setSpeed(int k) {
     SPEED = k; if (CT) CT->speed = k; spdLabel();
-    wchar_t t[64]; _snwprintf(t, 64, L"재생 배속 %g× — 게임 시계 · 움직임 · 물리 · 기다림이 이 빠르기로 (소리는 그대로)", k / 100.0); H->status(t);
+    wchar_t t[64]; _snwprintf(t, 64, T(L"SPEED_ST"), k / 100.0); H->status(t);
 }
 static void speedMenu(void) {   /* 「배속」 단추 → 고르기 */
     HMENU m = CreatePopupMenu();
-    for (int i = 0; i < (int)(sizeof SPDS / sizeof *SPDS); i++) { wchar_t t[32]; _snwprintf(t, 32, L"%g×%ls", SPDS[i] / 100.0, SPDS[i] == 100 ? L"  (보통)" : L""); AppendMenuW(m, MF_STRING | (SPDS[i] == SPEED ? MF_CHECKED : 0), ID_SPD_FIRST + i, t); }
+    for (int i = 0; i < (int)(sizeof SPDS / sizeof *SPDS); i++) { wchar_t t[32]; _snwprintf(t, 32, L"%g×%ls", SPDS[i] / 100.0, SPDS[i] == 100 ? T(L"NORMAL") : L""); AppendMenuW(m, MF_STRING | (SPDS[i] == SPEED ? MF_CHECKED : 0), ID_SPD_FIRST + i, t); }
     RECT r; GetWindowRect(BT[5], &r);
     int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, r.left, r.bottom, 0, VIEW, NULL); DestroyMenu(m);
     if (c >= ID_SPD_FIRST && c < ID_SPD_FIRST + (int)(sizeof SPDS / sizeof *SPDS)) setSpeed(SPDS[c - ID_SPD_FIRST]);
@@ -206,10 +207,10 @@ static int ptInfo(int k, double *at, wchar_t *when, int wn) {   /* 0 = 없음 */
     free(s); return 1;
 }
 static void savePoint(void) {
-    if (!live()) { H->status(L"지점 저장은 실행 중에만 됩니다 (▶ 로 실행한 뒤)"); return; }
-    if (CT->replaying) { H->status(L"지점까지 재생하는 중입니다 — 도착한 뒤 저장하십시오"); return; }
+    if (!live()) { H->status(T(L"PT_ONLYRUN")); return; }
+    if (CT->replaying) { H->status(T(L"PT_REPLAYING")); return; }
     int k = 0; for (int i = 1; i <= MAXPT; i++) if (!ptInfo(i, NULL, NULL, 0)) { k = i; break; }
-    if (!k) { MessageBoxW(VIEW, L"지점은 9개까지 저장합니다. 「지점 불러오기」 의 「지우기」 로 지운 뒤 저장하십시오.", L"Emulator", MB_ICONINFORMATION); return; }
+    if (!k) { MessageBoxW(VIEW, T(L"PT_FULL"), L"Emulator", MB_ICONINFORMATION); return; }
     int wasPaused = CT->pause; CT->pause = 1; Sleep(60);   /* 저장하는 동안 멈춤 (기록 파일이 그 시각에서 끝나게) */
     double at = CT->vt;
     wchar_t dir[MAX_PATH], a[MAX_PATH], b[MAX_PATH]; ptPath(dir, k, L""); delTree(dir); mkdirs(dir);
@@ -219,7 +220,7 @@ static void savePoint(void) {
     SYSTEMTIME st; GetLocalTime(&st); char t[160]; int n = snprintf(t, sizeof t, "%.1f\n%02d-%02d %02d:%02d:%02d\n", at, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
     ptPath(b, k, L"at.txt"); writeA(b, t, (DWORD)n);
     CT->pause = wasPaused;
-    wchar_t m[200]; _snwprintf(m, 200, L"지점 %d 을(를) 저장했습니다 (게임 시각 %.1f초)", k, at / 1000); m[199] = 0; H->status(m); { wchar_t lg[240]; _snwprintf(lg, 240, L"[Emulator] %ls", m); lg[239] = 0; H->log(lg); }
+    wchar_t m[200]; _snwprintf(m, 200, T(L"PT_SAVED"), k, at / 1000); m[199] = 0; H->status(m); { wchar_t lg[240]; _snwprintf(lg, 240, L"[Emulator] %ls", m); lg[239] = 0; H->log(lg); }
 }
 static void loadPoint(int k) {
     double at; if (!ptInfo(k, &at, NULL, 0)) return;
@@ -232,22 +233,22 @@ static void loadPoint(int k) {
     rp(b, L"session\\base"); delTree(b); ptPath(a, k, L"base"); copyTree(a, b);
     LOADPT = k;
     Sleep(150);   /* ■ 뒤 끝날 때까지 */
-    if (!H->run()) { LOADPT = 0; H->status(L"실행을 시작하지 못했습니다"); return; }
-    wchar_t m[200]; _snwprintf(m, 200, L"지점 %d 까지 재생합니다 (%.1f초 걸림 · 그동안 입력은 막힙니다)", k, at / 1000); m[199] = 0; H->status(m);
+    if (!H->run()) { LOADPT = 0; H->status(T(L"RUN_FAIL")); return; }
+    wchar_t m[200]; _snwprintf(m, 200, T(L"PT_GOTO"), k, at / 1000); m[199] = 0; H->status(m);
 }
 static void pointMenu(void) {
     if (!projRoot()) return;
     HMENU m = CreatePopupMenu(), del = CreatePopupMenu(); int any = 0;
     for (int i = 1; i <= MAXPT; i++) { double at; wchar_t when[64]; if (!ptInfo(i, &at, when, 64)) continue; any = 1;
-        wchar_t t[160]; _snwprintf(t, 160, L"지점 %d   ·   게임 %.1f초   ·   %ls", i, at / 1000, when); t[159] = 0;
-        AppendMenuW(m, MF_STRING, ID_PT_FIRST + i, t); _snwprintf(t, 160, L"지점 %d", i); AppendMenuW(del, MF_STRING, ID_PT_DEL + i, t); }
-    if (!any) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"(저장한 지점이 없습니다 — 실행 중 「지점 저장」)");
-    else { AppendMenuW(del, MF_SEPARATOR, 0, NULL); AppendMenuW(del, MF_STRING, ID_PT_DELALL, L"모두 지우기"); AppendMenuW(m, MF_SEPARATOR, 0, NULL); AppendMenuW(m, MF_POPUP, (UINT_PTR)del, L"지우기"); }
+        wchar_t t[160]; _snwprintf(t, 160, T(L"PT_ITEM"), i, at / 1000, when); t[159] = 0;
+        AppendMenuW(m, MF_STRING, ID_PT_FIRST + i, t); _snwprintf(t, 160, T(L"PT_N"), i); AppendMenuW(del, MF_STRING, ID_PT_DEL + i, t); }
+    if (!any) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, T(L"PT_NONE"));
+    else { AppendMenuW(del, MF_SEPARATOR, 0, NULL); AppendMenuW(del, MF_STRING, ID_PT_DELALL, T(L"DEL_ALL")); AppendMenuW(m, MF_SEPARATOR, 0, NULL); AppendMenuW(m, MF_POPUP, (UINT_PTR)del, T(L"DEL")); }
     RECT r; GetWindowRect(BT[2], &r);
     int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, r.left, r.bottom, 0, VIEW, NULL); DestroyMenu(m);
     if (c > ID_PT_FIRST && c <= ID_PT_FIRST + MAXPT) loadPoint(c - ID_PT_FIRST);
-    else if (c > ID_PT_DEL && c <= ID_PT_DEL + MAXPT) { wchar_t d[MAX_PATH]; ptPath(d, c - ID_PT_DEL, L""); delTree(d); H->status(L"지점을 지웠습니다"); }
-    else if (c == ID_PT_DELALL && MessageBoxW(VIEW, L"저장한 지점을 모두 지우겠습니까?", L"Emulator", MB_OKCANCEL | MB_ICONWARNING) == IDOK) { wchar_t d[MAX_PATH]; rp(d, L"points"); delTree(d); H->status(L"지점을 모두 지웠습니다"); }
+    else if (c > ID_PT_DEL && c <= ID_PT_DEL + MAXPT) { wchar_t d[MAX_PATH]; ptPath(d, c - ID_PT_DEL, L""); delTree(d); H->status(T(L"PT_DELETED")); }
+    else if (c == ID_PT_DELALL && MessageBoxW(VIEW, T(L"PT_ASK_ALL"), L"Emulator", MB_OKCANCEL | MB_ICONWARNING) == IDOK) { wchar_t d[MAX_PATH]; rp(d, L"points"); delTree(d); H->status(T(L"PT_DELETED_ALL")); }
 }
 /* ▶ · 🐞 를 누른 순간 (JDH_EV_RUN) — 이 실행에만 들어갈 JDH_RUN_* */
 static void onRun(void) {
@@ -266,7 +267,7 @@ static void onRun(void) {
         ptPath(q, LOADPT, L"work"); H->runEnv(L"JDH_RUN_DATA", q);
         H->runEnv(L"JDH_RUN_SNAP", NULL);
         rp(q, L"session\\seed.txt"); char *s = readA(q, NULL); if (s) { MultiByteToWideChar(CP_UTF8, 0, s, -1, v, 64); v[63] = 0; for (wchar_t *z = v; *z; z++) if (*z < L'0' || *z > L'9') { *z = 0; break; } free(s); H->runEnv(L"JDH_RUN_SEED", v); }
-        _snwprintf(WHEN, 96, L"지점 %d 까지 재생 중…", LOADPT); LOADPT = 0;
+        _snwprintf(WHEN, 96, T(L"PT_REPLAY_N"), LOADPT); LOADPT = 0;
     } else {   /* 새 실행 = 새 기록 (처음 파일 상태 · 난수 씨를 함께 남김 — 지점 저장에 씀) */
         writeA(p, "", 0);
         H->runEnv(L"JDH_RUN_PLAY", NULL); H->runEnv(L"JDH_RUN_PLAYTO", NULL); H->runEnv(L"JDH_RUN_DATA", NULL);
@@ -274,13 +275,13 @@ static void onRun(void) {
         LARGE_INTEGER c; QueryPerformanceCounter(&c); unsigned long long sd = ((unsigned long long)c.QuadPart * 6364136223846793005ULL) ^ GetTickCount(); if (!sd) sd = 1;
         char sb[32]; int n = snprintf(sb, sizeof sb, "%llu", sd); rp(q, L"session\\seed.txt"); writeA(q, sb, (DWORD)n);
         MultiByteToWideChar(CP_UTF8, 0, sb, -1, v, 64); H->runEnv(L"JDH_RUN_SEED", v);
-        wcscpy(WHEN, L"실행 중…");
+        wcscpy(WHEN, T(L"RUNNING_DOTS"));
     }
     KillTimer(VIEW, 2); RUNNING = 1; MSGT[0] = 0; ShowWindow(SCREEN, SW_HIDE); InvalidateRect(VIEW, NULL, FALSE);
 }
 static void onRunEnd(void) {
     RUNNING = 0; ShowWindow(SCREEN, SW_HIDE); WHEN[0] = 0;
-    SetWindowTextW(BT[4], L"일시 정지"); InvalidateRect(VIEW, NULL, FALSE);
+    SetWindowTextW(BT[4], T(L"PAUSE")); InvalidateRect(VIEW, NULL, FALSE);
 }
 
 /* ---- 매크로 (줄 코드 → "ms d|u 키" 줄) ---- */
@@ -290,7 +291,7 @@ static int MSEL = 0, MRECING = -1, MRUNNING = -1; static double MREC0;
 static void macPath(wchar_t *o, int k) { rp(o, L"macros\\%d.txt", k + 1); }
 static char *macLoad(int k) { if (!ROOT[0]) return NULL; wchar_t p[MAX_PATH]; macPath(p, k); return readA(p, NULL); }
 static void macName(int k, wchar_t *o, int on) {
-    char *s = macLoad(k); _snwprintf(o, on, L"%d.  (비어 있음)", k + 1);
+    char *s = macLoad(k); _snwprintf(o, on, T(L"MAC_EMPTY_N"), k + 1);
     if (s && *s) { char *a = s; while (*a == ' ' || *a == '\t' || *a == '\r' || *a == '\n') a++;
         char nm[200] = ""; if ((a[0] == '/' && a[1] == '/') || a[0] == '#') { a += a[0] == '#' ? 1 : 2; while (*a == ' ') a++; int i = 0; while (a[i] && a[i] != '\n' && a[i] != '\r' && i < 60) { nm[i] = a[i]; i++; } nm[i] = 0; }
         wchar_t w[200]; MultiByteToWideChar(CP_UTF8, 0, nm[0] ? nm : "매크로", -1, w, 200); w[199] = 0; _snwprintf(o, on, L"%d.  %ls", k + 1, w); }
@@ -398,7 +399,7 @@ static void macShow(int k) {
     if (s) { int L = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0); w = malloc(L * sizeof(wchar_t)); MultiByteToWideChar(CP_UTF8, 0, s, -1, w, L); free(s); }
     /* EDIT 은 줄 끝이 \r\n */
     if (w) { size_t L = wcslen(w), c = 0; for (size_t i = 0; i < L; i++) if (w[i] == L'\n') c++; wchar_t *o = malloc((L + c + 1) * sizeof(wchar_t)); size_t j = 0; for (size_t i = 0; i < L; i++) { if (w[i] == L'\n' && (i == 0 || w[i - 1] != L'\r')) o[j++] = L'\r'; o[j++] = w[i]; } o[j] = 0; free(w); w = o; }
-    SetWindowTextW(MEDIT, w ? w : L"// 매크로 이름\r\n// JB 형식 (끝의 ; 는 있어도 없어도 됨) · 파이썬 형식 둘 다 · 입력 명령만\r\nkey(\"space\");\r\nwait(500);\r\nrepeat(3) {\r\n    keyDown(\"right\");\r\n    wait(200);\r\n    keyUp(\"right\");\r\n}\r\nclick(0, 0);\r\n");
+    SetWindowTextW(MEDIT, w ? w : T(L"MAC_TPL"));
     free(w);
     for (int i = 0; i < NMAC; i++) { wchar_t t[120]; macName(i, t, 120); if (i == k) { wchar_t u[130]; _snwprintf(u, 130, L"▸ %ls", t); u[129] = 0; SetWindowTextW(MLIST[i], u); } else SetWindowTextW(MLIST[i], t); }
     SetWindowTextW(MERR, L"");
@@ -410,32 +411,32 @@ static int macSave(int k) {
     char err[240]; char *c = macCompile(s, err, sizeof err);
     if (!c) { wchar_t we[240]; MultiByteToWideChar(CP_UTF8, 0, err, -1, we, 240); we[239] = 0; SetWindowTextW(MERR, we); free(s); return 0; }
     free(c); wchar_t p[MAX_PATH]; rp(p, L"macros"); mkdirs(p); macPath(p, k); writeA(p, s, (DWORD)strlen(s)); free(s);
-    SetWindowTextW(MERR, L"저장했습니다"); macShow(k); return 1;
+    SetWindowTextW(MERR, T(L"SAVED")); macShow(k); return 1;
 }
 static void macRun(int k) {
-    if (MRUNNING == k && live()) { CT->macroStop++; MRUNNING = -1; H->status(L"매크로를 멈췄습니다"); return; }
-    if (!live()) { SetWindowTextW(MERR, L"매크로는 실행 중인 게임 (이 탭 · ▶) 에 넣습니다 — 먼저 ▶ 로 실행하십시오"); return; }
-    char *s = macLoad(k); if (!s) { SetWindowTextW(MERR, L"빈 매크로입니다"); return; }
+    if (MRUNNING == k && live()) { CT->macroStop++; MRUNNING = -1; H->status(T(L"MAC_STOPPED")); return; }
+    if (!live()) { SetWindowTextW(MERR, T(L"MAC_NEEDRUN")); return; }
+    char *s = macLoad(k); if (!s) { SetWindowTextW(MERR, T(L"MAC_EMPTY")); return; }
     char err[240]; char *c = macCompile(s, err, sizeof err); free(s);
     if (!c) { wchar_t we[240]; MultiByteToWideChar(CP_UTF8, 0, err, -1, we, 240); we[239] = 0; SetWindowTextW(MERR, we); return; }
     size_t L = strlen(c); if (L > sizeof CT->macro - 1) L = sizeof CT->macro - 1;
     memcpy(CT->macro, c, L); CT->macro[L] = 0; free(c); MemoryBarrier(); CT->macroSeq++;
-    MRUNNING = k; wchar_t m[80]; _snwprintf(m, 80, L"매크로 %d 실행", k + 1); m[79] = 0; H->status(m);
+    MRUNNING = k; wchar_t m[80]; _snwprintf(m, 80, T(L"MAC_RUN_N"), k + 1); m[79] = 0; H->status(m);
 }
 static void macRec(int k) {
     if (MRECING == k) {   /* 녹화 끝 */
         double t1 = live() ? CT->vt : MREC0; MRECING = -1;
         char *code = recToCode(MREC0, t1, k);
         if (code) { wchar_t p[MAX_PATH]; rp(p, L"macros"); mkdirs(p); macPath(p, k); writeA(p, code, (DWORD)strlen(code)); free(code); }
-        macShow(k); SetWindowTextW(MERR, L"녹화한 입력을 줄 코드로 저장했습니다 (고친 뒤 「저장」)"); return;
+        macShow(k); SetWindowTextW(MERR, T(L"REC_SAVED")); return;
     }
-    if (!live()) { SetWindowTextW(MERR, L"녹화는 실행 중인 게임 (이 탭 · ▶) 에서 한 입력을 담습니다 — 먼저 ▶ 로 실행하십시오"); return; }
-    MRECING = k; MREC0 = CT->vt; macShow(k); SetWindowTextW(MERR, L"● 녹화 중 — 게임에서 입력한 뒤 「녹화 끝」");
+    if (!live()) { SetWindowTextW(MERR, T(L"REC_NEEDRUN")); return; }
+    MRECING = k; MREC0 = CT->vt; macShow(k); SetWindowTextW(MERR, T(L"RECORDING"));
 }
 static void macButtons(void) {
     if (!MW) return;
     int run = live() && CT->macroRun; if (MRUNNING >= 0 && !run && live()) { static int idle; if (++idle > 3) { MRUNNING = -1; idle = 0; } }
-    for (int i = 0; i < NMAC; i++) { SetWindowTextW(MRUN[i], MRUNNING == i ? L"■ 중지" : L"▶ 실행"); SetWindowTextW(MREC[i], MRECING == i ? L"● 녹화 끝" : L"녹화"); }
+    for (int i = 0; i < NMAC; i++) { SetWindowTextW(MRUN[i], MRUNNING == i ? T(L"BTN_STOP") : T(L"BTN_RUN")); SetWindowTextW(MREC[i], MRECING == i ? T(L"BTN_RECEND") : T(L"BTN_REC")); }
 }
 static LRESULT CALLBACK MacProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
@@ -453,31 +454,31 @@ static LRESULT CALLBACK MacProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(h, msg, wp, lp);
 }
 static void macWindow(void) {
-    if (!projRoot()) { H->status(L"프로젝트를 먼저 여십시오"); return; }
+    if (!projRoot()) { H->status(T(L"OPEN_PROJECT")); return; }
     if (MW) { ShowWindow(MW, SW_SHOWNORMAL); SetForegroundWindow(MW); return; }
     static int reg; if (!reg) { WNDCLASSW wc = {0}; wc.lpfnWndProc = MacProc; wc.hInstance = GetModuleHandleW(NULL); wc.lpszClassName = L"JBEmuMacro"; wc.hbrBackground = GetSysColorBrush(COLOR_BTNFACE); wc.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW); RegisterClassW(&wc); reg = 1; }
-    MW = CreateWindowExW(WS_EX_TOOLWINDOW, L"JBEmuMacro", L"매크로 생성 — Emulator", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, CW_USEDEFAULT, CW_USEDEFAULT, 760, 560, H->main, NULL, GetModuleHandleW(NULL), NULL);
+    MW = CreateWindowExW(WS_EX_TOOLWINDOW, L"JBEmuMacro", T(L"MAC_TITLE"), WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, CW_USEDEFAULT, CW_USEDEFAULT, 760, 560, H->main, NULL, GetModuleHandleW(NULL), NULL);
     HINSTANCE hi = GetModuleHandleW(NULL); int y = 12;
-    HWND t = CreateWindowExW(0, L"STATIC", L"매크로는 이 프로젝트에 5개까지 (프로젝트 폴더 밖 · 일련번호로) · 누르면 실행 · 다시 누르면 중지 · 입력 명령만 됩니다", WS_CHILD | WS_VISIBLE, 12, y, 720, 20, MW, NULL, hi, NULL); SendMessageW(t, WM_SETFONT, (WPARAM)FONT, TRUE); y += 28;
+    HWND t = CreateWindowExW(0, L"STATIC", T(L"MAC_INTRO"), WS_CHILD | WS_VISIBLE, 12, y, 720, 20, MW, NULL, hi, NULL); SendMessageW(t, WM_SETFONT, (WPARAM)FONT, TRUE); y += 28;
     for (int i = 0; i < NMAC; i++) {
         MLIST[i] = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | BS_LEFT, 12, y, 210, 30, MW, (HMENU)(INT_PTR)(100 + i), hi, NULL);
-        MRUN[i] = CreateWindowExW(0, L"BUTTON", L"▶ 실행", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 226, y, 76, 30, MW, (HMENU)(INT_PTR)(200 + i), hi, NULL);
-        MREC[i] = CreateWindowExW(0, L"BUTTON", L"녹화", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 306, y, 76, 30, MW, (HMENU)(INT_PTR)(300 + i), hi, NULL);
+        MRUN[i] = CreateWindowExW(0, L"BUTTON", T(L"BTN_RUN"), WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 226, y, 76, 30, MW, (HMENU)(INT_PTR)(200 + i), hi, NULL);
+        MREC[i] = CreateWindowExW(0, L"BUTTON", T(L"BTN_REC"), WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 306, y, 76, 30, MW, (HMENU)(INT_PTR)(300 + i), hi, NULL);
         SendMessageW(MLIST[i], WM_SETFONT, (WPARAM)FONT, TRUE); SendMessageW(MRUN[i], WM_SETFONT, (WPARAM)FONT, TRUE); SendMessageW(MREC[i], WM_SETFONT, (WPARAM)FONT, TRUE);
         y += 34;
     }
-    HWND hl = CreateWindowExW(0, L"STATIC", L"명령 (JB · 파이썬 형식)\r\n\r\nkey(\"space\")  누르고 뗌\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  화면 단위\r\nmouseDown(x, y) · mouseUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"글자\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (들여쓰기)\r\n\r\n주석 // · #  ·  끝의 ; 는 아무래도 됨\r\n그 밖의 명령은 쓸 수 없습니다", WS_CHILD | WS_VISIBLE, 12, y + 6, 370, 250, MW, NULL, hi, NULL);
+    HWND hl = CreateWindowExW(0, L"STATIC", T(L"MAC_HELP"), WS_CHILD | WS_VISIBLE, 12, y + 6, 370, 250, MW, NULL, hi, NULL);
     SendMessageW(hl, WM_SETFONT, (WPARAM)FONT, TRUE);
     MEDIT = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN, 396, 40, 340, 400, MW, NULL, hi, NULL);
     { HFONT mono = CreateFontW(-14, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, FIXED_PITCH, L"Consolas"); SendMessageW(MEDIT, WM_SETFONT, (WPARAM)mono, TRUE); }
-    MSAVE = CreateWindowExW(0, L"BUTTON", L"저장", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 656, 448, 80, 30, MW, (HMENU)400, hi, NULL); SendMessageW(MSAVE, WM_SETFONT, (WPARAM)FONT, TRUE);
+    MSAVE = CreateWindowExW(0, L"BUTTON", T(L"BTN_SAVE"), WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 656, 448, 80, 30, MW, (HMENU)400, hi, NULL); SendMessageW(MSAVE, WM_SETFONT, (WPARAM)FONT, TRUE);
     MERR = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE, 396, 486, 340, 34, MW, NULL, hi, NULL); SendMessageW(MERR, WM_SETFONT, (WPARAM)FONT, TRUE);
     macShow(MSEL); macButtons(); SetTimer(MW, 1, 300, NULL);
     ShowWindow(MW, SW_SHOW);
 }
 
 /* ---- 탭 창 ---- */
-static const wchar_t *BTXT[NBTN] = { L"다시 찍기", L"지점 저장", L"지점 불러오기", L"매크로 생성", L"일시 정지", L"배속 1×" };
+static const wchar_t *BTXT[NBTN] = { L"BTN_RESHOOT", L"BTN_PTSAVE", L"BTN_PTLOAD", L"BTN_MACRO", L"PAUSE", L"BTN_SPEED1" };   /* 언어 파일의 키 */
 static const int BID[NBTN] = { ID_EMU_AGAIN, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EMU_MACRO, ID_EMU_PAUSE, ID_EMU_SPEED };
 static void layoutBtns(int w) {   /* 오른쪽부터: 다시 찍기 · 지점 불러오기 · 지점 저장 · 매크로 생성 · 일시 정지 (사용자: 매크로 생성 옆에 지점 저장 · 지점 불러오기) */
     static const int ord[NBTN] = { 0, 2, 1, 3, 4, 5 }; int x = w - 12;   /* 배속 = 일시 정지 왼쪽 */
@@ -490,12 +491,12 @@ static void paint(HWND h, HDC dc) {
     SetBkMode(dc, TRANSPARENT);
     HGDIOBJ of = SelectObject(dc, FONTB); SetTextColor(dc, H->color(JDH_C_TEXT));
     int bx = r.right - 12 - (92 * 5 + 108 + 6 * 6) - 8;
-    RECT tr = {12, 12, bx, 40}; DrawTextW(dc, L"초기 실행 예시", -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    RECT tr = {12, 12, bx, 40}; DrawTextW(dc, T(L"TAB"), -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     SelectObject(dc, FONT); SetTextColor(dc, RUNNING ? H->color(JDH_C_ACCENT) : H->color(JDH_C_DIM));
     RECT wr = {130, 12, bx, 40}; DrawTextW(dc, WHEN, -1, &wr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     RECT area = {12, 52, r.right - 12, r.bottom - 12};
     if (RUNNING) {
-        if (!IsWindowVisible(SCREEN)) { SetTextColor(dc, H->color(JDH_C_DIM)); DrawTextW(dc, L"실행 중 — 게임이 화면을 열면 여기에 보입니다 (dis.setDisplay(); 등) · 출력은 아래 로그 칸", -1, &area, DT_LEFT | DT_WORDBREAK); }
+        if (!IsWindowVisible(SCREEN)) { SetTextColor(dc, H->color(JDH_C_DIM)); DrawTextW(dc, T(L"RUN_HINT"), -1, &area, DT_LEFT | DT_WORDBREAK); }
     } else if (SHOT && !MSGT[0]) {
         int aw = area.right - area.left, ah = area.bottom - area.top; double k = (double)aw / SW; if ((double)ah / SH < k) k = (double)ah / SH; if (k > 1) k = 1;
         int dw = (int)(SW * k), dh = (int)(SH * k), x = area.left + (aw - dw) / 2, y = area.top + (ah - dh) / 2;
@@ -504,7 +505,7 @@ static void paint(HWND h, HDC dc) {
         HPEN pn = CreatePen(PS_SOLID, 1, H->color(JDH_C_LINE)); HGDIOBJ op = SelectObject(dc, pn), obr = SelectObject(dc, GetStockObject(NULL_BRUSH)); Rectangle(dc, x - 1, y - 1, x + dw + 1, y + dh + 1); SelectObject(dc, op); SelectObject(dc, obr); DeleteObject(pn);
     } else {
         SetTextColor(dc, wcsstr(MSGT, L"✖") ? H->color(JDH_C_ERROR) : H->color(JDH_C_DIM));
-        DrawTextW(dc, MSGT[0] ? MSGT : L"「다시 찍기」 를 누르십시오.", -1, &area, DT_LEFT | DT_WORDBREAK);
+        DrawTextW(dc, MSGT[0] ? MSGT : T(L"PRESS_RESHOOT"), -1, &area, DT_LEFT | DT_WORDBREAK);
     }
     SelectObject(dc, of);
 }
@@ -512,13 +513,13 @@ static void tick(void) {   /* 0.2초마다: 실행 상태 → 글 · 단추 */
     if (!RUNNING) return;
     if (!H->running()) { onRunEnd(); return; }
     if (!live()) return;
-    if (CT->frames > 0 && !IsWindowVisible(SCREEN)) { ShowWindow(SCREEN, SW_SHOW); InvalidateRect(VIEW, NULL, FALSE); H->log(L"[Emulator] 게임 화면을 이 탭에 끼웠습니다 (Alt+Space = 일시 정지)"); }
+    if (CT->frames > 0 && !IsWindowVisible(SCREEN)) { ShowWindow(SCREEN, SW_SHOW); InvalidateRect(VIEW, NULL, FALSE); H->log(T(L"LOG_EMBED")); }
     wchar_t w[96];
-    if (CT->replaying) _snwprintf(w, 96, L"지점까지 재생 중… 게임 %.1f초", CT->vt / 1000);
-    else _snwprintf(w, 96, L"%ls · 게임 %.1f초%ls", CT->paused ? L"⏸ 일시 정지" : L"▶ 실행 중", CT->vt / 1000, CT->macroRun ? L" · 매크로" : L"");
+    if (CT->replaying) _snwprintf(w, 96, T(L"ST_REPLAY"), CT->vt / 1000);
+    else _snwprintf(w, 96, T(L"ST_LINE"), CT->paused ? T(L"ST_P") : T(L"ST_R"), CT->vt / 1000, CT->macroRun ? T(L"ST_MACRO") : L"");
     if (SPEED != 100) { size_t n = wcslen(w); _snwprintf(w + n, 96 - n, L" · %g×", SPEED / 100.0); }
     w[95] = 0; if (wcscmp(w, WHEN)) { wcscpy(WHEN, w); RECT r = {130, 0, 2000, 50}; InvalidateRect(VIEW, &r, FALSE); }
-    SetWindowTextW(BT[4], CT->pause ? L"계속" : L"일시 정지");
+    SetWindowTextW(BT[4], CT->pause ? T(L"RESUME") : T(L"PAUSE"));
 }
 static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
@@ -541,9 +542,9 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_EMU_DONE: {
         if (wp) { HBITMAP b = (HBITMAP)LoadImageW(NULL, BMP, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION);
             if (b) { if (SHOT) DeleteObject(SHOT); SHOT = b; BITMAP bi; GetObjectW(b, sizeof bi, &bi); SW = bi.bmWidth; SH = bi.bmHeight; MSGT[0] = 0;
-                SYSTEMTIME st; GetLocalTime(&st); if (!RUNNING) _snwprintf(WHEN, 96, L"%02d:%02d:%02d 에 찍음 · 시작 1.5초 뒤", st.wHour, st.wMinute, st.wSecond); H->log(L"[Emulator] 미리보기를 찍었습니다"); }
-            else setMsg(L"찍은 그림을 읽지 못했습니다."); }
-        if (!wp || !SHOT) { wchar_t lg[300]; _snwprintf(lg, 300, L"[Emulator] 미리보기 실패: %.200ls", MSGT); lg[299] = 0; H->log(lg); }
+                SYSTEMTIME st; GetLocalTime(&st); if (!RUNNING) _snwprintf(WHEN, 96, T(L"SHOT_AT"), st.wHour, st.wMinute, st.wSecond); H->log(T(L"LOG_SHOT")); }
+            else setMsg(T(L"SHOT_READ_FAIL")); }
+        if (!wp || !SHOT) { wchar_t lg[300]; _snwprintf(lg, 300, T(L"LOG_SHOT_FAIL"), MSGT); lg[299] = 0; H->log(lg); }
         BUSY = 0; EnableWindow(BT[0], TRUE); InvalidateRect(h, NULL, FALSE);
         if (AGAIN) { AGAIN = 0; capture(); }
         return 0; }
@@ -576,21 +577,21 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     srand(GetTickCount());
     FONT = CreateFontW(-13, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     FONTB = CreateFontW(-14, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    VIEW = h->tabView(L"초기 실행 예시"); if (!VIEW) return 0;
+    VIEW = h->tabView(T(L"TAB")); if (!VIEW) return 0;
     OLDPROC = (WNDPROC)SetWindowLongPtrW(VIEW, GWLP_WNDPROC, (LONG_PTR)ViewProc);
     SetWindowLongPtrW(VIEW, GWL_STYLE, GetWindowLongPtrW(VIEW, GWL_STYLE) | WS_CLIPCHILDREN);
     SCREEN = CreateWindowExW(0, L"STATIC", NULL, WS_CHILD | SS_BLACKRECT | WS_CLIPCHILDREN, 12, 52, 100, 100, VIEW, NULL, NULL, NULL);   /* 게임 창이 끼워질 자리 (▶ 실행 중) */
-    for (int i = 0; i < NBTN; i++) { BT[i] = CreateWindowExW(0, L"BUTTON", BTXT[i], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 10, 92, 30, VIEW, (HMENU)(INT_PTR)BID[i], NULL, NULL); SendMessageW(BT[i], WM_SETFONT, (WPARAM)FONT, TRUE); }
+    for (int i = 0; i < NBTN; i++) { BT[i] = CreateWindowExW(0, L"BUTTON", T(BTXT[i]), WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 10, 92, 30, VIEW, (HMENU)(INT_PTR)BID[i], NULL, NULL); SendMessageW(BT[i], WM_SETFONT, (WPARAM)FONT, TRUE); }
     spdLabel();
     { RECT r; GetClientRect(VIEW, &r); layoutBtns(r.right); }   /* 창은 이미 크기가 정해져 있음 (WM_SIZE 가 다시 오지 않을 수 있음) */
     SetTimer(VIEW, 1, 200, NULL);
-    h->command(L"초기 실행 예시 (Emulator)", L"Ctrl+Shift+E", openTab, NULL);
-    h->button(L"▣", L"에뮬레이터 (초기 실행 예시)", openTab, NULL);   /* 도구 막대 「셸 열기」 왼쪽 */
+    h->command(T(L"MENU"), L"Ctrl+Shift+E", openTab, NULL);
+    h->button(L"▣", T(L"BTN_TIP"), openTab, NULL);   /* 도구 막대 「셸 열기」 왼쪽 */
     h->on(onEvent, NULL);
     h->key(onKey, NULL);
-    if (!h->runEnv) h->log(L"[Emulator] 이 Dev. 는 실행을 탭에 끼우지 못합니다 (runEnv 없음) — 미리보기만 됩니다");
+    if (!h->runEnv) h->log(T(L"NO_RUNENV"));
     if (h->project()[0]) { h->tabOpen(VIEW, 0); capture(); }   /* 이미 프로젝트가 열려 있으면 */
-    h->log(L"[Emulator] 초기 실행 예시 탭을 켰습니다 — ▶ 실행은 이 탭 안에서 돕니다 (Alt+Space = 일시 정지)");
+    h->log(T(L"LOG_ON"));
     return 1;
 }
 JDH_PLUGIN void jdh_plugin_stop(void) { if (SHOT) DeleteObject(SHOT); DeleteFileW(BMP); if (CT) UnmapViewOfFile(CT); DeleteFileW(CTLF); }

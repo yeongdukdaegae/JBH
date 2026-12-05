@@ -1,0 +1,11 @@
+{
+  "INSERTED": "hello プラグインが挿入しました",
+  "LOG_SAVE": "[hello] 保存 %d: %s",
+  "LOG_PROJECT": "[hello] プロジェクト: %s",
+  "MENU": "あいさつを挿入 (hello)",
+  "AC_DETAIL": "(例)",
+  "AC_DOC": "hello プラグインが追加した自動補完",
+  "DOC": "// hello プラグイン — 例のマニュアルページ\n//   ☰「あいさつを挿入 (hello)」 · Ctrl+Shift+H\n",
+  "PANEL": "hello プラグインのツールウィンドウです。",
+  "LOADED": "[hello] プラグインを読み込みました"
+}
