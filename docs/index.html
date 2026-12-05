@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JDH 가이드</title>
+<meta name="description" content="JawBreaker 개발 환경 JDH 의 설치 · 사용 · 라이브러리 · 플러그인 안내">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="bar">
+  <img src="logo.svg" alt=""><b>JDH 가이드</b><span class="sp"></span>
+  <span class="lang"><b>한국어</b> · <a href="en/">English</a></span>
+</div></header>
+<div class="wrap">
+<nav>
+  <a href="#start">시작하기</a>
+  <a href="#dev">JawBreaker Dev.</a>
+  <a href="#export">게임 내보내기</a>
+  <a href="#libs">라이브러리 (.jbx)</a>
+  <a href="#plugins">플러그인 (.jbp)</a>
+  <a href="#lang">언어 파일</a>
+  <a href="#lite">JawBreaker Lite</a>
+  <a href="#cmd">jdh 명령</a>
+  <a href="#help">도움 · 제보</a>
+</nav>
+<main>
+<h1>JDH — JawBreaker Development Helper</h1>
+<p class="lead">JawBreaker 는 게임과 프로그램을 만드는 프로그래밍 언어 · 엔진입니다. JDH 는 그 Windows 개발 환경으로, 에디터 JawBreaker Dev. 와 명령 <code>jdh</code> 로 이루어져 있습니다.</p>
+<div class="btns">
+  <a class="btn pri" href="https://github.com/yeongdukdaegae/jbh/releases/latest">최신 판 받기</a>
+  <a class="btn" href="https://github.com/yeongdukdaegae/jbh">소스 (GitHub)</a>
+</div>
+
+<h2 id="start">시작하기</h2>
+<ol>
+  <li><a href="https://github.com/yeongdukdaegae/jbh/releases/latest">릴리스</a>에서 <code>JDH-Setup-&lt;버전&gt;.exe</code> 를 받아 실행합니다.</li>
+  <li>시작 메뉴나 바탕 화면의 <b>JawBreaker Dev.</b> 를 엽니다.</li>
+  <li>새 프로젝트를 만들고 <code>main.jb</code> 에 코드를 쓴 뒤 ▶ 로 실행합니다.</li>
+</ol>
+<p>명령 창에서는 <code>jdh</code> 를 쓸 수 있습니다 (설치 뒤 새로 연 명령 창부터).</p>
+<pre><code>jdh new project MyGame
+jdh run MyGame</code></pre>
+<div class="note">업데이트: Dev. 를 열 때 새 판을 확인해 묻습니다. 명령 창에서는 <code>jdh update</code>, 깨진 설치를 고칠 때는 <code>jdh update --repair</code> 입니다.</div>
+
+<h2 id="dev">JawBreaker Dev.</h2>
+<p>Windows 전용 네이티브 에디터입니다. 프로젝트 탐색기 · 탭 · 자동완성 · 문법 검사 · 디버거 · 실행 로그가 들어 있고, 언어 설명서는 「내장 설명서」 에서 읽을 수 있습니다.</p>
+<ul>
+  <li><b>설정</b>: 언어 (한국어 · English · 日本語 · 简体中文 · 繁體中文) · 테마 · 램 한도 등.</li>
+  <li><b>중요 설정</b>: 플러그인 켜고 끄기 · 시범적 기능 · 복구 설치. 바꾼 뒤 「저장 및 재시작」 을 눌러야 적용됩니다.</li>
+  <li><b>시범적 기능</b>: 0.10.0 이후 새 기능은 「시범적 기능」 딱지를 달고 나오며, 중요 설정에서 한꺼번에 켜고 끕니다. 꺼져 있을 때 시범적 기능을 쓰면 검사가 켜거나 지우라고 알려 줍니다.</li>
+</ul>
+
+<h2 id="export">게임 내보내기</h2>
+<table>
+  <tr><th>형식</th><th>명령</th><th>설명</th></tr>
+  <tr><td>EXE</td><td><code>jdh build exe</code></td><td>Windows 실행 파일. 라이브러리도 함께 컴파일됩니다.</td></tr>
+  <tr><td>HTML</td><td><code>jdh build html</code></td><td>브라우저에서 따로 여는 파일 하나 (인터넷 없이 돎).</td></tr>
+  <tr><td>APK</td><td><code>jdh build apk</code></td><td>Android 앱. <code>--label</code> · <code>--icon</code> · <code>--orientation</code> 등을 줄 수 있습니다.</td></tr>
+</table>
+<p>Dev. 의 ☰ 메뉴에서도 같은 일을 할 수 있습니다.</p>
+
+<h2 id="libs">라이브러리 (.jbx)</h2>
+<p>JawBreaker 에 없는 기능은 C 로 라이브러리를 만들어 붙입니다. C 코드 한 벌이 웹 (Dev. 실행 · HTML · APK) 에서는 WebAssembly 로, EXE 에서는 실행기와 함께 컴파일됩니다.</p>
+<pre><code>jdh new lib Hello          틀 만들기
+cd Hello
+jdh lib check              선언과 C 구현이 맞는지 검사
+jdh lib build              Hello-0.1.0.jbx 로 굽기
+jdh lib add Hello-0.1.0.jbx &lt;프로젝트&gt;</code></pre>
+<ul>
+  <li><code>jdl.json</code> 에 명령어 · 값 · 인자 형식을 선언하고, <code>native/</code> 에 C 로 구현합니다. 헤더는 <code>sdk/jdh.h</code> 입니다.</li>
+  <li><code>lore.md</code> 가 라이브러리 설명서가 됩니다 (여러 장은 <code>doc/</code>).</li>
+  <li>네트워크 · 서버 같은 기능은 권한을 선언해야 쓸 수 있습니다.</li>
+  <li>구운 <code>.jbx</code> 는 Dev. 에서 불러오기로 넣어도 프로젝트의 <code>lib/</code> 에 들어갑니다. 패키지 관리자는 없고, 파일을 서로 나눠 쓰는 방식입니다.</li>
+</ul>
+
+<h2 id="plugins">플러그인 (.jbp)</h2>
+<p>플러그인은 JawBreaker Dev. 자체를 바꾸는 C · C++ DLL 입니다 (메뉴 · 단축키 · 도구 창 · 사이드바 · 테마 · 탭 등). 격리 없이 Dev. 와 같은 권한으로 돌기 때문에 <b>믿을 수 있는 것만</b> 설치하십시오. 플러그인은 에디터만 바꾸며, 컴파일러 · 실행기에는 손댈 수 없습니다.</p>
+<h3>공식 플러그인</h3>
+<table>
+  <tr><th>이름</th><th>하는 일</th></tr>
+  <tr><td>Emulator</td><td>「초기 실행 예시」 탭에서 게임 미리보기 · ▶ 실행을 탭 안에 · 일시 정지 · 배속 · 지점 저장/불러오기 · 매크로</td></tr>
+  <tr><td>Styler</td><td>오른쪽 사이드바에서 코드 · 프로젝트 전체를 도식으로 보여 줌</td></tr>
+  <tr><td>forest</td><td>짙은 초록 「숲」 테마 (테마 플러그인 예제)</td></tr>
+  <tr><td>hello</td><td>메뉴 · 단축키 · 자동완성 · 도구 창을 보여 주는 가장 작은 예제</td></tr>
+</table>
+<p>소스는 저장소의 <a href="https://github.com/yeongdukdaegae/jbh/tree/main/sdk/plugins"><code>sdk/plugins/</code></a> 에 있습니다. 빌드된 <code>.jbp</code> 는 GitHub Actions 의 <b>JDH build</b> 실행 결과 아래 Artifacts 의 <code>JDH-plugins</code> 에 있습니다 (GitHub 로그인 필요).</p>
+<h3>설치</h3>
+<ol>
+  <li>Dev. → 설정 → 「중요 설정」 → 「플러그인 설치 (.jbp)」 를 누르거나, <code>.jbp</code> 를 Dev. 창에 끌어다 놓습니다. 명령 창에서는 <code>jdh plugin install 이름.jbp</code>.</li>
+  <li>「중요 설정」 에서 켜고 「저장 및 재시작」.</li>
+</ol>
+<div class="note">플러그인 때문에 Dev. 가 열리지 않으면: Shift 를 누른 채 열거나, <code>jdh safe</code> (안전 모드 메뉴 — 끄기 · 지우기 · 전부 초기화) 를 씁니다.</div>
+<h3>만들기</h3>
+<pre><code>jdh plugin new MyPlugin        틀 (C · --cpp 를 붙이면 C++)
+jdh plugin build MyPlugin      MyPlugin.dll (하위 폴더의 소스도 함께)
+jdh plugin pack MyPlugin       MyPlugin.jbp 로 묶기</code></pre>
+<p>API 는 <code>sdk/jdh_plugin.h</code> 입니다. 표준은 API II (<code>h-&gt;api &gt;= 2</code>) 이며, 부모 플러그인을 <code>plugin.json</code> 의 <code>parent</code> 로 정할 수 있습니다.</p>
+
+<h2 id="lang">언어 파일</h2>
+<p>플러그인과 라이브러리는 화면에 보이는 글을 언어별 JSON 으로 나눕니다. 언어 코드는 <code>ko</code> · <code>en</code> · <code>ja</code> · <code>zh-CN</code> · <code>zh-TW</code> 입니다.</p>
+<pre><code>lang/ko.json   {"HELLO": "안녕하세요"}
+lang/en.json   {"HELLO": "hello"}</code></pre>
+<table>
+  <tr><th></th><th>위치</th><th>쓰는 법</th></tr>
+  <tr><td>플러그인</td><td><code>plugins/&lt;id&gt;/lang/</code></td><td><code>jdhTr(h, id, "HELLO", L"기본값")</code> · <code>h-&gt;lang()</code></td></tr>
+  <tr><td>라이브러리</td><td>라이브러리 폴더의 <code>lang/</code> (<code>.jbx</code> 에 들어감)</td><td><code>jdh_t("HELLO")</code> · <code>jdh_lang()</code></td></tr>
+</table>
+<p>지금 언어에 없는 키는 en → ko → 키 그대로 순서로 찾습니다. 언어는 Dev. 에서는 Dev. 의 언어, EXE 는 Windows 표시 언어, HTML · APK 는 브라우저 언어를 따릅니다.</p>
+
+<h2 id="lite">JawBreaker Lite</h2>
+<p>브라우저에서 바로 쓰는 웹 판입니다. HTML 파일 하나로 돌고 설치가 필요 없습니다. 온라인 기능 (서버 · 사용자 라이브러리 등) 은 없습니다. <code>lite-v*</code> 릴리스에서 <code>JawBreaker-Lite.html</code> 을 받습니다.</p>
+
+<h2 id="cmd">jdh 명령 (요약)</h2>
+<table>
+  <tr><th>명령</th><th>설명</th></tr>
+  <tr><td><code>jdh new project | server | lib</code></td><td>프로젝트 · 서버 프로젝트 · 라이브러리 틀</td></tr>
+  <tr><td><code>jdh run [프로젝트]</code></td><td>실행 (<code>--debug</code> = 디버거)</td></tr>
+  <tr><td><code>jdh check [프로젝트]</code></td><td>실행하지 않고 검사만</td></tr>
+  <tr><td><code>jdh build exe | html | apk</code></td><td>게임 내보내기</td></tr>
+  <tr><td><code>jdh lib check | build | add | list | remove</code></td><td>라이브러리</td></tr>
+  <tr><td><code>jdh plugin new | build | pack | install | list</code></td><td>플러그인</td></tr>
+  <tr><td><code>jdh safe</code></td><td>플러그인 안전 모드</td></tr>
+  <tr><td><code>jdh port</code></td><td>PortBreaker — 공유기 포트 포워딩 (UPnP) · 진단</td></tr>
+  <tr><td><code>jdh update</code></td><td>업데이트</td></tr>
+</table>
+<p>전체 목록은 <code>jdh</code> 를 인자 없이 실행하면 나옵니다.</p>
+
+<h2 id="help">도움 · 제보</h2>
+<p>버그와 제안은 <a href="https://github.com/yeongdukdaegae/jbh/issues">GitHub Issues</a> 에 남겨 주십시오. 언어 자체의 자세한 설명은 Dev. 의 「내장 설명서」 에 있습니다.</p>
+
+<footer>Apache License 2.0 · 이 프로젝트는 AI (Claude) 의 도움을 받아 만들었습니다.</footer>
+</main>
+</div>
+</body>
+</html>

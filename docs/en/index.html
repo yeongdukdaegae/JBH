@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JDH Guide</title>
+<meta name="description" content="Installing and using JDH, the JawBreaker development environment: libraries and plugins">
+<link rel="icon" href="../logo.svg">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><div class="bar">
+  <img src="../logo.svg" alt=""><b>JDH Guide</b><span class="sp"></span>
+  <span class="lang"><a href="../">한국어</a> · <b>English</b></span>
+</div></header>
+<div class="wrap">
+<nav>
+  <a href="#start">Getting started</a>
+  <a href="#dev">JawBreaker Dev.</a>
+  <a href="#export">Exporting games</a>
+  <a href="#libs">Libraries (.jbx)</a>
+  <a href="#plugins">Plugins (.jbp)</a>
+  <a href="#lang">Language files</a>
+  <a href="#lite">JawBreaker Lite</a>
+  <a href="#cmd">jdh commands</a>
+  <a href="#help">Help · reports</a>
+</nav>
+<main>
+<h1>JDH — JawBreaker Development Helper</h1>
+<p class="lead">JawBreaker is a programming language and engine for making games and programs. JDH is its Windows development environment: the JawBreaker Dev. editor and the <code>jdh</code> command.</p>
+<div class="btns">
+  <a class="btn pri" href="https://github.com/yeongdukdaegae/jbh/releases/latest">Download the latest version</a>
+  <a class="btn" href="https://github.com/yeongdukdaegae/jbh">Source (GitHub)</a>
+</div>
+
+<h2 id="start">Getting started</h2>
+<ol>
+  <li>Download <code>JDH-Setup-&lt;version&gt;.exe</code> from the <a href="https://github.com/yeongdukdaegae/jbh/releases/latest">releases</a> and run it.</li>
+  <li>Open <b>JawBreaker Dev.</b> from the Start menu or the desktop.</li>
+  <li>Create a new project, write code in <code>main.jb</code> and press ▶ to run it.</li>
+</ol>
+<p>The <code>jdh</code> command works in any command window opened after installation.</p>
+<pre><code>jdh new project MyGame
+jdh run MyGame</code></pre>
+<div class="note">Updates: Dev. checks for a new version when it opens and asks. From a command window use <code>jdh update</code>; <code>jdh update --repair</code> fixes a broken installation.</div>
+
+<h2 id="dev">JawBreaker Dev.</h2>
+<p>A native Windows editor with a project explorer, tabs, autocomplete, syntax checking, a debugger and a run log. The language manual is under "Built-in manual".</p>
+<ul>
+  <li><b>Settings</b>: language (한국어 · English · 日本語 · 简体中文 · 繁體中文), theme, RAM limit and more.</li>
+  <li><b>Important settings</b>: turn plugins and experimental features on or off, repair install. Changes apply after "Save and restart".</li>
+  <li><b>Experimental features</b>: from 0.10.0 on, new features ship with an "experimental" label and are switched on or off together in Important settings. If they are off and your code uses one, the checker tells you to turn them on or remove it.</li>
+</ul>
+
+<h2 id="export">Exporting games</h2>
+<table>
+  <tr><th>Format</th><th>Command</th><th>Notes</th></tr>
+  <tr><td>EXE</td><td><code>jdh build exe</code></td><td>Windows executable. Libraries are compiled in.</td></tr>
+  <tr><td>HTML</td><td><code>jdh build html</code></td><td>A single file that opens in a browser (works offline).</td></tr>
+  <tr><td>APK</td><td><code>jdh build apk</code></td><td>Android app. Options include <code>--label</code>, <code>--icon</code> and <code>--orientation</code>.</td></tr>
+</table>
+<p>The same exports are in Dev.'s ☰ menu.</p>
+
+<h2 id="libs">Libraries (.jbx)</h2>
+<p>Features JawBreaker lacks can be added as libraries written in C. One C source is compiled to WebAssembly for the web (Dev. runs, HTML, APK) and together with the runner for EXE.</p>
+<pre><code>jdh new lib Hello          create a template
+cd Hello
+jdh lib check              check declarations against the C code
+jdh lib build              bake Hello-0.1.0.jbx
+jdh lib add Hello-0.1.0.jbx &lt;project&gt;</code></pre>
+<ul>
+  <li>Declare commands, values and parameter types in <code>jdl.json</code> and implement them in C under <code>native/</code>. The header is <code>sdk/jdh.h</code>.</li>
+  <li><code>lore.md</code> becomes the library's manual (more pages in <code>doc/</code>).</li>
+  <li>Features such as network or server access must be declared as permissions.</li>
+  <li>A baked <code>.jbx</code> can also be imported in Dev.; it goes into the project's <code>lib/</code>. There is no package manager: share the files directly.</li>
+</ul>
+
+<h2 id="plugins">Plugins (.jbp)</h2>
+<p>Plugins are C or C++ DLLs that change JawBreaker Dev. itself (menus, shortcuts, tool windows, sidebars, themes, tabs). They run without isolation, with the same rights as Dev., so <b>install only plugins you trust</b>. Plugins change only the editor; they cannot touch the compiler or the runner.</p>
+<h3>Official plugins</h3>
+<table>
+  <tr><th>Name</th><th>What it does</th></tr>
+  <tr><td>Emulator</td><td>Game preview in a tab, ▶ run inside the tab, pause, playback speed, save/load points, macros</td></tr>
+  <tr><td>Styler</td><td>Diagrams of the current code or the whole project in the right sidebar</td></tr>
+  <tr><td>forest</td><td>A dark green "forest" theme (example theme plugin)</td></tr>
+  <tr><td>hello</td><td>The smallest example: menu, shortcut, autocomplete, tool window</td></tr>
+</table>
+<p>The sources are in <a href="https://github.com/yeongdukdaegae/jbh/tree/main/sdk/plugins"><code>sdk/plugins/</code></a>. Built <code>.jbp</code> files are in the <code>JDH-plugins</code> artifact of a <b>JDH build</b> run on GitHub Actions (GitHub sign-in required).</p>
+<h3>Installing</h3>
+<ol>
+  <li>In Dev.: Settings → Important settings → "Install plugin (.jbp)", or drop the <code>.jbp</code> onto the Dev. window. From a command window: <code>jdh plugin install name.jbp</code>.</li>
+  <li>Turn it on in Important settings and press "Save and restart".</li>
+</ol>
+<div class="note">If a plugin stops Dev. from opening, hold Shift while starting it, or run <code>jdh safe</code> (safe mode menu: turn off, delete, reset all).</div>
+<h3>Making one</h3>
+<pre><code>jdh plugin new MyPlugin        template (C; add --cpp for C++)
+jdh plugin build MyPlugin      MyPlugin.dll (sources in subfolders included)
+jdh plugin pack MyPlugin       pack into MyPlugin.jbp</code></pre>
+<p>The API is <code>sdk/jdh_plugin.h</code>. The standard is API II (<code>h-&gt;api &gt;= 2</code>). A plugin can name a parent plugin with <code>parent</code> in <code>plugin.json</code>.</p>
+
+<h2 id="lang">Language files</h2>
+<p>Plugins and libraries keep their visible text in one JSON file per language. Language codes: <code>ko</code>, <code>en</code>, <code>ja</code>, <code>zh-CN</code>, <code>zh-TW</code>.</p>
+<pre><code>lang/ko.json   {"HELLO": "안녕하세요"}
+lang/en.json   {"HELLO": "hello"}</code></pre>
+<table>
+  <tr><th></th><th>Location</th><th>Use</th></tr>
+  <tr><td>Plugins</td><td><code>plugins/&lt;id&gt;/lang/</code></td><td><code>jdhTr(h, id, "HELLO", L"default")</code> · <code>h-&gt;lang()</code></td></tr>
+  <tr><td>Libraries</td><td><code>lang/</code> in the library folder (packed into the <code>.jbx</code>)</td><td><code>jdh_t("HELLO")</code> · <code>jdh_lang()</code></td></tr>
+</table>
+<p>A key missing in the current language is looked up in en, then ko, then the key itself is shown. The language follows Dev.'s language inside Dev., the Windows display language in an EXE, and the browser language in HTML and APK games.</p>
+
+<h2 id="lite">JawBreaker Lite</h2>
+<p>The web edition: a single HTML file that runs in a browser with nothing to install. It has no online features (servers, user libraries, etc.). Download <code>JawBreaker-Lite.html</code> from a <code>lite-v*</code> release.</p>
+
+<h2 id="cmd">jdh commands (summary)</h2>
+<table>
+  <tr><th>Command</th><th>Description</th></tr>
+  <tr><td><code>jdh new project | server | lib</code></td><td>Project, server project or library template</td></tr>
+  <tr><td><code>jdh run [project]</code></td><td>Run (<code>--debug</code> = debugger)</td></tr>
+  <tr><td><code>jdh check [project]</code></td><td>Check without running</td></tr>
+  <tr><td><code>jdh build exe | html | apk</code></td><td>Export a game</td></tr>
+  <tr><td><code>jdh lib check | build | add | list | remove</code></td><td>Libraries</td></tr>
+  <tr><td><code>jdh plugin new | build | pack | install | list</code></td><td>Plugins</td></tr>
+  <tr><td><code>jdh safe</code></td><td>Plugin safe mode</td></tr>
+  <tr><td><code>jdh port</code></td><td>PortBreaker: router port forwarding (UPnP) and diagnostics</td></tr>
+  <tr><td><code>jdh update</code></td><td>Update</td></tr>
+</table>
+<p>Run <code>jdh</code> with no arguments for the full list.</p>
+
+<h2 id="help">Help · reports</h2>
+<p>Please report bugs and ideas in <a href="https://github.com/yeongdukdaegae/jbh/issues">GitHub Issues</a>. The full language reference is in Dev.'s "Built-in manual".</p>
+
+<footer>Apache License 2.0 · This project was made with the help of AI (Claude).</footer>
+</main>
+</div>
+</body>
+</html>
