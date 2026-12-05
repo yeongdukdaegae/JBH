@@ -3229,7 +3229,7 @@ static int cmdPlugin(int argc, char **argv) {
             writeAll(kp, (unsigned char *)ko, strlen(ko)); writeAll(ep, (unsigned char *)en, strlen(en));
             free(ko); free(en); free(kp); free(ep); free(ld);
         }
-        char *jp = fmtdup("%s/plugin.json", nm), *js = fmtdup("{\n    \"id\": \"%s\",\n    \"name\": \"%s\",\n    \"version\": \"1.0\",\n    \"author\": \"\",\n    \"description\": \"\",\n    \"api\": %d,\n    \"jdhMin\": \"%s\",\n    \"jdhMax\": \"\",\n    \"dll\": \"%s.dll\"\n}\n", nm, nm, JDH_PLUGIN_API_NOW, JDH_VERSION, nm);
+        char *jp = fmtdup("%s/plugin.json", nm), *js = fmtdup("{\n    \"id\": \"%s\",\n    \"name\": \"%s\",\n    \"version\": \"1.0\",\n    \"author\": \"\",\n    \"description\": \"\",\n    \"api\": %d,\n    \"jdhMin\": \"%s\",\n    \"dll\": \"%s.dll\"\n}\n", nm, nm, JDH_PLUGIN_API_NOW, JDH_VERSION, nm);
         writeAll(jp, (unsigned char *)js, strlen(js));
         printf("✔ 만들었습니다: %s · %s\n  다음: jdh plugin build %s → jdh plugin pack %s (배포용 .jbp)\n", c, jp, nm, nm); free(js); free(jp); free(src); free(c); return 0;
     }

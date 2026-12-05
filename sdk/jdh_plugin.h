@@ -154,7 +154,7 @@ typedef struct JdhHost {
                                                   · 번호 (0 = 실패 · 최대 16) · init 안에서 부름 */
 } JdhHost;
 /* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
- *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin = 지금 판 */
+ *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin (= 지금 판) 만 넣음 (최대 판은 필요할 때 직접) */
 static inline int jdhVerAtLeast__(const JdhHost *h, int A, int B, int C, wchar_t L) {   /* Dev. 판 ≥ A.B.C + 끝 글자 L (0 = 없음) */
     if (!h || !h->version) return 0;
     int a = 0, b = 0, c = 0; wchar_t l = 0; const wchar_t *v = h->version;
