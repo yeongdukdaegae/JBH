@@ -24,6 +24,8 @@
 //   jook.setMass("id", mass);         mass (default = volume · box width × height × depth · ball 4/3 π r³)
 //   jook.setFriction("id", friction); friction (default 0.5 · 0 = slippery like ice) · two bodies use the geometric mean √(a × b)
 //   jook.setAnchor("id", true);       anchor — does not move and has infinite mass (like a wall) · false = release
+//   jook.setAnchorObj("id", true);    a body moved only by code — physics does not move it (no gravity · no knock-back), but it pushes and carries
+//                                    other bodies at the speed setModelPos · moveEase moves it (platforms · doors · lifts) · false = release (keeps that speed)
 //   jook.setGravity(scale);           gravity scale — 1 = 9.8 units/s² (default) · 0 = none · negative = upward
 //   jook.setBoxVisible(true);         show body outlines (green · triggers yellow)
 //

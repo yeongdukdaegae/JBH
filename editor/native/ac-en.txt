@@ -345,6 +345,7 @@ jook	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	jook · impulse (velocit
 jook	setMass	func	("id", m)	setMass("$0", 1);	jook · mass
 jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · friction (0.5 · 0 = slippery)
 jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · anchor
+jook	setAnchorObj	func	("id", bit)	setAnchorObj("$0", true);	jook · body moved only by code (pushes others)
 jook	setGravity	func	(f)	setGravity($0);	jook · gravity scale
 jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · show body outlines
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · material (friction · density · restitution)
@@ -382,6 +383,7 @@ SteamFunk	stopEmit	func	("id")	stopEmit("$0");	SteamFunk · stop blowing
 SteamFunk	puff	func	("id", pos, amount, power)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · one burst — spreads and pushes nearby bodies (amount · power)
 SteamFunk	setGasFlow	func	("id", buoy, fade, swirl)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · buoyancy · fade · swirl
 SteamFunk	setWind	func	("id", [vx, vy, vz])	setWind("$0", [1, 0, 0]);	SteamFunk · wind
+SteamFunk	setWind	func	([x1, y1, z1], [x2, y2, z2], [dx, dy, dz], float, int, bit)	setWind([$0], [], [1, 0, 0], 10, 0, true);	SteamFunk · region wind (point1, point2, dir, strength, ms, pass)
 SteamFunk	setHotColor	func	("id", color)	setHotColor("$0", "#ff9a3d");	SteamFunk · colour of hot smoke
 SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · how strongly smoke pushes bodies (0 – 10)
 SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · visible thickness (0 – 10)

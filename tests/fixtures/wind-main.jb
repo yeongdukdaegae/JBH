@@ -1,0 +1,59 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use SteamFunk call sf;
+// 구역 바람 (sf.setWind 여섯 칸) · jook.setAnchorObj 시험: 바람이 상자를 밂 · 벽 뒤는 바람 그늘 (통과 false) · 기체가 바람에 밀림 · 코드로 옮기는 발판이 위의 상자를 실어 나름
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 4, 12], [0, 0.5, 0]);
+    oje.setCube([0, -0.5, 0], [30, 1, 30], "ground", "#3b4a3f");
+    jook.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0.1, false);
+    jook.setAnchor("ground", true);
+    jook.setMaterial("ice", 0, 1, 0);
+    // 1) 그냥 바람 (통과): 앞 줄 z = 4
+    oje.setCube([-6, 0.25, 4], [0.5, 0.5, 0.5], "a", "#ffd166");
+    jook.setBox([-6, 0.25, 4], [0.5, 0.5, 0.5], "a", 0.1, true);
+    jook.setObjMaterialAs("a", "ice");
+    // 2) 막는 바람: z = 0 줄은 벽 뒤 상자 b · z = 2 줄은 벽 없는 상자 c
+    oje.setCube([-7, 1, 0], [0.4, 2, 1.2], "wall", "#888888");
+    jook.setBox([-7, 1, 0], [0.4, 2, 1.2], "wall", 0.1, false);
+    jook.setAnchor("wall", true);
+    oje.setCube([-6, 0.25, 0], [0.5, 0.5, 0.5], "b", "#ef476f");
+    jook.setBox([-6, 0.25, 0], [0.5, 0.5, 0.5], "b", 0.1, true);
+    jook.setObjMaterialAs("b", "ice");
+    oje.setCube([-6, 0.25, 2], [0.5, 0.5, 0.5], "c", "#06d6a0");
+    jook.setBox([-6, 0.25, 2], [0.5, 0.5, 0.5], "c", 0.1, true);
+    jook.setObjMaterialAs("c", "ice");
+    jaw.wait(300);
+    sf.setWind([-9, 0, 3.5], [9, 1, 4.5], [1, 0, 0], 4, 1500, true);
+    sf.setWind([-9, 0, -1], [9, 1, 2.5], [1, 0, 0], 4, 1500, false);
+    jaw.wait(1000);
+    print("wind push " + (obj.a.Xpos > -5.5) + " shade " + (obj.b.Xpos < -5.9) + " open " + (obj.c.Xpos > -5.5));
+    // 3) 지속이 끝나면 멈춤 (얼음이라 미끄러지지만 더 빨라지지 않음)
+    jaw.wait(800);
+    var float call v1 = obj.a.Xvel;
+    jaw.wait(500);
+    print("wind end " + (obj.a.Xvel <= v1 + 0.01));
+    // 4) setAnchorObj: 코드로 옮기는 발판 위 상자가 함께 옮겨짐 · 발판은 중력에 떨어지지 않음
+    oje.setCube([0, 0.15, -6], [2, 0.3, 2], "pl", "#4d96ff");
+    jook.setBox([0, 0.15, -6], [2, 0.3, 2], "pl", 0.1, true);
+    jook.setAnchorObj("pl", true);
+    oje.setCube([0, 0.55, -6], [0.5, 0.5, 0.5], "r", "#ffffff");
+    jook.setBox([0, 0.55, -6], [0.5, 0.5, 0.5], "r", 0.1, true);
+    jaw.wait(400);
+    oje.moveEase("pl", [3, 0.15, -6], 0) for 1500;
+    jaw.wait(1700);
+    print("anchorObj ride " + (obj.r.Xpos > 2) + " stay " + (obj.pl.Ypos > 0.1));
+    // 5) 기체: 바람 쪽으로 흘러감
+    sf.setCell(0.2);
+    sf.setGas([0, 1.5, 8], [8, 3, 2], "sm", "#9aa0a8");
+    sf.setGasFlow("sm", 0, 0, 0);
+    sf.puff("sm", [-2, 1.5, 8], 6, 0);
+    var float call d0 = sf.density("sm", [2, 1.5, 8]);
+    sf.setWind([-4, 0, 7], [4, 3, 9], [1, 0, 0], 6, 0, true);
+    jaw.wait(1500);
+    print("wind gas " + (sf.density("sm", [2, 1.5, 8]) > d0 + 0.05));
+    print("wind ok");
+    jaw.terminate();
+}

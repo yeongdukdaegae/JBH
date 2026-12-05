@@ -40,6 +40,18 @@ run{
     sf.setGasFlow("smoke", 0.3, 1, 0.4);
     jaw.wait(1500);
     print("sfk fade " + (sf.total("smoke") < t1 * 0.5) + " none " + sf.total("nothing"));
+    // ⑤ 구역 바람 (여섯 칸): 열린 상자는 밀리고 벽 뒤 상자는 바람 그늘 (통과 false)
+    dis.setObject([-150, 200], "wo", [30, 30], "#06d6a0");
+    col.setCollider([-150, 200], [30, 30], "wo", 0, false);
+    dis.setObject([-200, 150], "wl", [20, 60], "#888888");
+    col.setCollider([-200, 150], [20, 60], "wl", 0, false);
+    col.setAnchor("wl", true);
+    dis.setObject([-150, 150], "ws", [30, 30], "#ef476f");
+    col.setCollider([-150, 150], [30, 30], "ws", 0, false);
+    jaw.wait(100);
+    sf.setWind([-300, 120], [300, 230], [1, 0], 4, 600, false);
+    jaw.wait(300);
+    print("sfk wind " + (obj.wo.Xvel > 50) + " shade " + (obj.ws.Xvel < 5));
     jaw.deBug("sfk-bad.jb") save as ("e1");
     jaw.deBug("sfk-bad2.jb") save as ("e2");
     jaw.wait(100);

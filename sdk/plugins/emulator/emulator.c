@@ -225,9 +225,12 @@ static void savePoint(void) {
     CT->pause = wasPaused;
     wchar_t m[200]; _snwprintf(m, 200, T(L"PT_SAVED"), k, at / 1000); m[199] = 0; H->status(m); { wchar_t lg[240]; _snwprintf(lg, 240, L"[Emulator] %ls", m); lg[239] = 0; H->log(lg); }
 }
+static int PENDPT, PENDN;   /* 실행 중에 지점을 고르면: ■ 로 멈추고 실행이 정말 끝난 뒤 (편집기가 끝을 받은 뒤) 에 불러옴 */
 static void loadPoint(int k) {
     double at; if (!ptInfo(k, &at, NULL, 0)) return;
-    if (H->running()) H->stop();
+    if (H->running()) {   /* 바로 다시 실행하면 편집기가 아직 앞 실행을 들고 있어 실행이 안 되고, 탭에 멈춘 마지막 화면만 남았음 */
+        PENDPT = k; PENDN = 0; H->stop(); SetTimer(VIEW, 3, 40, NULL); H->status(T(L"PT_STOPPING")); return;
+    }
     wchar_t a[MAX_PATH], b[MAX_PATH];
     ptPath(a, k, L"work"); delTree(a); ptPath(b, k, L"base"); copyTree(b, a);   /* 지점의 파일 = 처음 상태에서 다시 (재생이 그 지점까지 다시 만듦) */
     rp(a, L"session"); mkdirs(a);
@@ -235,7 +238,6 @@ static void loadPoint(int k) {
     ptPath(a, k, L"seed.txt"); rp(b, L"session\\seed.txt"); CopyFileW(a, b, FALSE);
     rp(b, L"session\\base"); delTree(b); ptPath(a, k, L"base"); copyTree(a, b);
     LOADPT = k;
-    Sleep(150);   /* ■ 뒤 끝날 때까지 */
     if (!H->run()) { LOADPT = 0; H->status(T(L"RUN_FAIL")); return; }
     wchar_t m[200]; _snwprintf(m, 200, T(L"PT_GOTO"), k, at / 1000); m[199] = 0; H->status(m);
 }
@@ -592,7 +594,8 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         paint(h, dc); BitBlt(wdc, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc); EndPaint(h, &ps); return 0; }
     case WM_ERASEBKGND: return 1;
     case WM_SIZE: layoutBtns(LOWORD(lp)); InvalidateRect(h, NULL, FALSE); return 0;
-    case WM_TIMER: if (wp == 1) tick(); else if (wp == 2) { KillTimer(h, 2); if (!RUNNING && !H->running()) capture(); } return 0;
+    case WM_TIMER: if (wp == 3) { if (!H->running()) { KillTimer(h, 3); int k = PENDPT; PENDPT = 0; if (k) loadPoint(k); } else if (++PENDN > 150) { KillTimer(h, 3); PENDPT = 0; H->status(T(L"RUN_FAIL")); } return 0; }   /* 앞 실행이 끝나길 기다림 (≤ 6 초) */
+        if (wp == 1) tick(); else if (wp == 2) { KillTimer(h, 2); if (!RUNNING && !H->running()) capture(); } return 0;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case ID_EMU_AGAIN: capture(); return 0;
