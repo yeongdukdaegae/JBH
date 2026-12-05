@@ -9,6 +9,8 @@ Added
 · Example fluwery: about 5× the particles (1444 → about 7200 · tap up to 13000) · uses real liquid names
 · Fluwery waves and wall run-up: where waves meet or bounce back from a wall, the surface water rises into sharp peaks · water pushed against a wall climbs up along it (higher for light, thin liquids · honey and mercury hardly climb)
 · Fluwery surface has about 2× the polygons (smoother, small drops look round) · building the surface also uses several CPU cores
+· Fluwery still water settles: surface tension oscillated at the 1/60 s step and kept even the inside of a body of water shaking — reduced (inner jitter about 1/15) · particles resting inside the liquid stop computing (about 1/3 of a calm tank · steps about 13 % faster) and wake at once when an object, wind or fast water reaches them
+· jdh plugin new: plugin.json gets only the minimum version (jdhMin = this version) (add jdhMax yourself when needed · still read as before)
 Fixed
 · Fluwery: an object hit by the tap's stream rose up instead of being pushed down — water piled on the body or running down its sides was counted as the water level · the level now comes only from the still water around it, and water resting on the body pushes it down by its weight
 · Fluwery: one drop flung far away made the whole liquid surface look coarse (angular)

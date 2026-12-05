@@ -3080,7 +3080,7 @@ static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 #define FLU_CS 0.5         /* 표면 격자 칸 = 입자 간격 × 이만큼 (작을수록 폴리곤이 많고 매끈함) */
 #define FLU_GMAX (128L * 128 * 128)   /* 표면 격자 칸 수 한도 (넘으면 칸을 키움) */
 #define FLU_ZZ 36          /* 덩어리 속 입자가 이만큼 걸음 (0.6 초) 조용하면 잠 */
-#define FLU_NNI 22         /* 이웃이 이만큼 이상 = 덩어리 속 (겉 · 벽 · 바닥에 닿은 입자는 늘 깨어 있음) */
+#define FLU_NNI 20         /* 이웃이 이만큼 이상 = 덩어리 속 (겉 · 벽 · 바닥에 닿은 입자는 늘 깨어 있음) */
 static inline double fluW(const Flu *F, double r2) { if (r2 >= F->h2) return 0; double q = F->h2 - r2; return F->kp * q * q * q; }
 static inline double fluG(const Flu *F, double r) { if (r >= F->h || r <= 1e-12) return 0; double q = F->h - r; return F->kg * q * q; }   /* spiky 기울기 크기 (r̂ 방향) */
 static Flu *fluOf(const char *id) { for (int q = 0; q < nFLS; q++) if (FLS[q]->id == id) return FLS[q]; return NULL; }
@@ -3459,21 +3459,24 @@ static void flNorm(void *cx, int i0, int i1) {
             memcpy(&F->dp[i * 3], nv, sizeof nv);
         }
 }
+#define FLU_CURV 0.3   /* 곡률 (겉면 법선 차이) 항의 몫: 1 이면 1/60 초 걸음에서 겉 입자가 진동해 (뻣뻣함) 떨림이 덩어리 속까지 퍼짐 · 0.3 = 방울 · 물줄기는 그대로 둥글고 잔잔한 물은 가라앉음 */
 static void flTen(void *cx, int i0, int i1) {
     FluCx *X = cx; Flu *F = X->F; double hh = X->hh, h6 = X->h6, gm = X->gm, h = X->h;
     for (int i = i0; i < i1; i++) {
             if (F->slp[i] >= FLU_ZZ) continue;
             double *p = &F->x[i * 3], acc[3] = {0, 0, 0}, *ni = &F->dp[i * 3]; int *L = &F->nbr[i * FLU_NB];
+            double sw = (sqrt(dot3g(ni, ni)) - 0.35) / 0.45; if (sw <= 0) continue; if (sw > 1) sw = 1;   /* 겉일수록 (법선이 클수록) 받음 · 덩어리 속 (법선 ≈ 0.2 = 잡음) 은 사방에서 당겨 알짜 0 이므로 안 받음 (받으면 압력 풀이와 다퉈 늘 떨림 → 잠들지 못함) */
             for (int u = 0; u < F->nn[i]; u++) {
                 int j = L[u]; double *q = &F->x[j * 3], d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r = F->pr[i * FLU_NB + u]; if (r < 1e-12 || r >= hh) continue;
                 double hr = hh - r, cc = 2 * r > hh ? hr * hr * hr * r * r * r : 2 * hr * hr * hr * r * r * r - hh * hh * hh * hh * hh * hh / 64, K = 2 * F->rho0 / (F->rho[i] + F->rho[j] + 1e-9);
                 cc /= h6; double *nj = &F->dp[j * 3];
-                for (int a = 0; a < 3; a++) acc[a] -= gm * K * (cc * d[a] / r + (ni[a] - nj[a]));
+                double sj = (sqrt(dot3g(nj, nj)) - 0.35) / 0.45; sj = sj < 0 ? 0 : sj > 1 ? 1 : sj;   /* 속 이웃의 법선 = 잡음 → 0 으로 봄 */
+                for (int a = 0; a < 3; a++) acc[a] -= gm * K * (cc * d[a] / r + FLU_CURV * (ni[a] * sw - nj[a] * sj));
             }
-            for (int a = 0; a < 3; a++) F->v[i * 3 + a] += acc[a] * h;
+            for (int a = 0; a < 3; a++) F->v[i * 3 + a] += acc[a] * h * sw;
         }
 }
-static double FLU_VS = 0.06, FLU_VW = 0.25;   /* 이보다 느리면 조용함 · 이보다 빠른 깨어 있는 입자는 이웃을 깨움 (단위/초 · 간격 0.12 기준 · 간격에 비례) */
+static double FLU_VS = 0.1, FLU_VW = 0.3;   /* 이보다 느리면 조용함 · 이보다 빠른 깨어 있는 입자는 이웃을 깨움 (단위/초 · 간격 0.12 기준 · 간격에 비례) */
 static void fluWake(Flu *F, int nb, double h) {
     int n = F->n, any = 0; for (int i = 0; i < n && !any; i++) any = F->slp[i] >= FLU_ZZ; if (!any) return;
     for (int j = 0; j < nb; j++) {   /* 움직이는 몸 (kinematic 포함): 몸 둘레 h + 이번 걸음 이동만큼 */
