@@ -6,6 +6,8 @@
 · 보기: 글자 크게 · 작게 · 원래 크기 (Ctrl+= · Ctrl+- · Ctrl+0 · Ctrl+휠 · 줄 번호도 함께 · 다음 실행에도 남음) · 기본 · 다크 · 라이트 테마 바로 바꾸기 · 프로젝트 창 (Alt+1) · 디버그 로그 (Alt+4) · 전체 화면 (F11)
 · 프로젝트 탐색기: 파일을 누른 채 움직이면 바로 끌어 옮김 (길게 누르기도 그대로) · 파일을 코드에 끌어다 놓으면 그 자리에 프로젝트 기준 경로 ("img/a.png") — "…" 안에 놓으면 그 따옴표 안을 경로로 바꿈
 · Windows 탐색기에서 파일 · 폴더를 끌어다 놓으면 프로젝트로 복사 (탐색기의 폴더 위 = 그 폴더 · 코드 위 = 복사한 뒤 경로를 넣음)
+· colliders · jook: collidedObjId · collidedPointX · collidedPointY (jook 은 collidedPointZ 도) — 닿은 상대 id 와 접점 (오브젝트 가운데 기준) · .1 · .2 … 로 가까운 순서대로 받음 (번호가 없으면 가장 가까운 것)
+· jook.setArcadePhysics(); — 유체 · 부피 · 바람 · 파열이 몸에 주는 계산을 끔 · 그것만을 위한 명령 (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) 은 비활성화 알림과 함께 건너뜀
 · 엔진 1.9.2
 고침
 · 탐색기 「⋯」 메뉴의 「탐색기에서 열기」 가 폴더를 열지 않고 불러오기 창을 띄우던 것

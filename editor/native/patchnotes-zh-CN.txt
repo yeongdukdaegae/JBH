@@ -6,6 +6,8 @@
 · 视图: 放大 · 缩小 · 重置缩放 (Ctrl+= · Ctrl+- · Ctrl+0 · Ctrl+滚轮 · 行号一起变 · 下次仍保留) · 直接切换默认 · 深色 · 浅色主题 · 项目窗口 (Alt+1) · 调试日志 (Alt+4) · 全屏 (F11)
 · 项目资源管理器: 按住文件移动即可拖动 (长按仍可用) · 把文件拖到代码上会在该处插入项目路径 ("img/a.png") — 放在 "…" 内则替换引号内的内容
 · 从 Windows 资源管理器拖入文件 · 文件夹会复制到项目 (资源管理器的文件夹上 = 该文件夹 · 代码上 = 复制后插入路径)
+· colliders · jook: collidedObjId · collidedPointX · collidedPointY (jook 还有 collidedPointZ) — 接触对象的 id 与接触点 (以对象中心为基准) · 用 .1 · .2 … 按由近到远获取 (无编号 = 最近的)
+· jook.setArcadePhysics(); — 关闭流体 · 体积 · 风 · 破裂对物体的计算 · 仅为此服务的命令 (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) 会输出已停用日志并跳过
 · 引擎 1.9.2
 修复
 · 资源管理器 「⋯」 菜单的 「在资源管理器中打开」 打开的是导入窗口而不是文件夹

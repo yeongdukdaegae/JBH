@@ -6,6 +6,8 @@ Added
 · View: Zoom in · out · reset (Ctrl+= · Ctrl+- · Ctrl+0 · Ctrl+wheel · line numbers follow · remembered) · switch Default · Dark · Light theme directly · Project window (Alt+1) · Debug log (Alt+4) · Full screen (F11)
 · Project explorer: press and move a file to drag it right away (press and hold still works) · drop a file on the code to insert its project path ("img/a.png") there — dropping inside "…" replaces what is between the quotes
 · Dropping files or folders from Windows Explorer copies them into the project (onto a folder in the explorer = that folder · onto the code = copy, then insert the path)
+· colliders · jook: collidedObjId · collidedPointX · collidedPointY (jook also collidedPointZ) — id of the touching object and the contact point (relative to the object's centre) · .1 · .2 … nearest first (no index = nearest)
+· jook.setArcadePhysics(); — turns off liquid, volume, wind and rupture effects on bodies · commands that only serve those (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) are skipped with a 'disabled' log line
 · Engine 1.9.2
 Fixed
 · 「Open in Explorer」 in the explorer's 「⋯」 menu opened the import dialog instead of the folder

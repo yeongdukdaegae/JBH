@@ -6,6 +6,8 @@
 · 檢視: 放大 · 縮小 · 重設縮放 (Ctrl+= · Ctrl+- · Ctrl+0 · Ctrl+滾輪 · 行號一起變 · 下次仍保留) · 直接切換預設 · 深色 · 淺色主題 · 專案視窗 (Alt+1) · 偵錯記錄 (Alt+4) · 全螢幕 (F11)
 · 專案總管: 按住檔案移動即可拖曳 (長按仍可用) · 把檔案拖到程式碼上會在該處插入專案路徑 ("img/a.png") — 放在 "…" 內則取代引號內的內容
 · 從 Windows 檔案總管拖入檔案 · 資料夾會複製到專案 (總管的資料夾上 = 該資料夾 · 程式碼上 = 複製後插入路徑)
+· colliders · jook: collidedObjId · collidedPointX · collidedPointY (jook 還有 collidedPointZ) — 接觸對象的 id 與接觸點 (以物件中心為基準) · 用 .1 · .2 … 依由近到遠取得 (無編號 = 最近的)
+· jook.setArcadePhysics(); — 關閉流體 · 體積 · 風 · 破裂對物體的計算 · 僅為此服務的命令 (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) 會輸出已停用記錄並略過
 · 引擎 1.9.2
 修正
 · 總管 「⋯」 選單的 「在檔案總管中開啟」 開啟的是匯入視窗而不是資料夾
