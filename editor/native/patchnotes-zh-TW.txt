@@ -1,3 +1,17 @@
+0.9.5a
+新增
+· 外掛程式套用視窗: 點擊格子開啟或關閉 (右鍵 = 僅選擇 · 開啟 = 醒目邊框 · 顯示版本和狀態) · 「移除」 = 將所選外掛程式移到資源回收筒 (正在使用則下次開啟時刪除 · 再按一次取消) · 「重要設定」 中的核取方塊清單移到此視窗
+· plugin.json 的 "jdhMin" · "jdhMax" = 支援的 Dev. 版本 (例: "0.9.5" ~ "0.10" · 最大值只比較寫出的位數 · 0.10 = 0.10.x) · 超出範圍則不載入並顯示 「不支援」 · .jbp 安裝視窗 · jdh plugin install 會提示 · jdh plugin new 寫入 jdhMin = 目前版本
+· 外掛程式 API: h->setting(名稱, 函式) = 設定 「功能」 分頁 「外掛程式設定」 一列中的按鈕 (JDH_HAS_SETTING)
+· Emulator: 設定 「功能」 分頁的 「Emulator 畫面」 = 嵌入分頁執行的遊戲畫面解析度 (寬 × 高 · 0 × 0 = 符合分頁)
+· Styler: 有 //styler.group = 名稱 (Python 為 # styler.group) 時，同名的節點以方框圈起 · 專案檢視以 main 為中心向四周展開 · Ctrl+滾輪 · + − = 放大 · 縮小 · Shift+滾輪 · 橫向捲軸 · 拖曳空白處 = 移動 · 「100%」 · Home = 回到 main
+· Styler: 標題列右側 「顯示」 = 搜尋節點 · 取消勾選可隱藏 · 滑鼠停留時醒目顯示相連節點 · 右鍵程式庫只醒目顯示使用它的節點
+· Styler: 不帶 jaw. 的 setup · sendto · deBug · 小寫 use · 子資料夾中的檔案也算作連接
+· Dev. 總是從開始視窗開啟 (不再重新開啟上次的專案)
+· 外掛程式: 0.9.4 及更早的 Dev. 也能使用外掛程式的語言檔 (修正顯示鍵名的問題)
+· 修正: 開啟設定視窗後，外掛程式之間的呼叫 (h->plugin) 和關閉時的 jdh_plugin_stop 遺失的問題
+· 實驗性功能 = 小版本修補 (如 0.9.5a 這類以字母結尾的版本) 的新功能 (修正說明 · 0.9.5a 的功能不受限制)
+
 0.9.5
 新增
 · SteamFunk (Use SteamFunk call sf; · DisPlayer (2D) · obJector (3D) 下屬 · 格子氣體): sf.setGas(位置, 大小, "id", 顏色); = 煙流動的盒子 (stable fluids · 熱煙上升、打旋、消散) · sf.emit / stopEmit = 煙囪 · sf.puff = 一次爆開 (推開周圍身體) · sf.setGasFlow (浮力 · 消散 · 渦旋 · 負浮力 = 下沉的氣體) · setWind · setHotColor · setPush · setOpacity · setCell · 2D 的 colliders、3D 的 jook 身體擋住煙並互相推動 · 值 sf.density("id", 位置) · sf.total("id") · 範例 examples/steamfunk (煙 · 蒸汽 · 重氣體)

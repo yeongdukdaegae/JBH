@@ -72,5 +72,16 @@
   "MENU": "초기 실행 예시 (Emulator)",
   "BTN_TIP": "에뮬레이터 (초기 실행 예시)",
   "NO_RUNENV": "[Emulator] 이 Dev. 는 실행을 탭에 끼우지 못합니다 (runEnv 없음) — 미리보기만 됩니다",
-  "LOG_ON": "[Emulator] 초기 실행 예시 탭을 켰습니다 — ▶ 실행은 이 탭 안에서 돕니다 (Alt+Space = 일시 정지)"
+  "LOG_ON": "[Emulator] 초기 실행 예시 탭을 켰습니다 — ▶ 실행은 이 탭 안에서 돕니다 (Alt+Space = 일시 정지)",
+  "RES_BTN": "Emulator 화면",
+  "RES_TITLE": "Emulator 화면 해상도",
+  "RES_HINT": "▶ 실행 때 탭에 끼워 도는 게임 화면의 크기 (픽셀) 입니다. 0 × 0 = 탭에 맞춤 · 탭보다 크면 잘려 보입니다.",
+  "RES_W": "가로",
+  "RES_H": "세로",
+  "RES_FIT": "탭에 맞춤",
+  "RES_OK": "확인",
+  "RES_CANCEL": "취소",
+  "RES_BAD": "가로 · 세로는 64 ~ 8192 이거나 둘 다 0 (탭에 맞춤) 이어야 합니다.",
+  "RES_SET": "Emulator 화면: %d × %d",
+  "RES_FITSET": "Emulator 화면: 탭에 맞춤"
 }

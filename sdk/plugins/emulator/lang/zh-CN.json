@@ -72,5 +72,16 @@
   "MENU": "首次运行示例 (Emulator)",
   "BTN_TIP": "模拟器 (首次运行示例)",
   "NO_RUNENV": "[Emulator] 此 Dev. 无法将运行嵌入标签页 (没有 runEnv) — 只能预览",
-  "LOG_ON": "[Emulator] 已开启首次运行示例标签页 — ▶ 在此标签页中运行 (Alt+Space = 暂停)"
+  "LOG_ON": "[Emulator] 已开启首次运行示例标签页 — ▶ 在此标签页中运行 (Alt+Space = 暂停)",
+  "RES_BTN": "Emulator 画面",
+  "RES_TITLE": "Emulator 画面分辨率",
+  "RES_HINT": "▶ 运行时在标签页内运行的游戏画面大小 (像素)。0 × 0 = 适应标签页 · 超出标签页的部分会被裁切。",
+  "RES_W": "宽",
+  "RES_H": "高",
+  "RES_FIT": "适应标签页",
+  "RES_OK": "确定",
+  "RES_CANCEL": "取消",
+  "RES_BAD": "宽和高须为 64 ~ 8192，或都为 0 (适应标签页)。",
+  "RES_SET": "Emulator 画面: %d × %d",
+  "RES_FITSET": "Emulator 画面: 适应标签页"
 }

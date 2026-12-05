@@ -28,6 +28,10 @@
 #ifndef JDH_PLUGIN_H
 #define JDH_PLUGIN_H
 #include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -145,7 +149,22 @@ typedef struct JdhHost {
      *   찾는 차례: Dev. 의 지금 언어 → en → ko → key 그대로 · jdh plugin pack 이 lang\ 폴더도 .jbp 에 넣음 */
     const wchar_t *(*lang)(void);              /* Dev. 의 지금 언어 코드 (L"ko" · L"en" · L"ja" · L"zh-CN" · L"zh-TW") */
     const wchar_t *(*tr)(const wchar_t *id, const wchar_t *key);   /* id = 플러그인 id (plugin.json 의 "id" = 폴더 이름) · 돌려준 글은 Dev. 의 것 (Dev. 가 닫힐 때까지 유효) */
+    /* ---- 플러그인 설정 단추 (0.9.5a · API II 에 덧붙임 · JDH_HAS_SETTING(h) 일 때만) ---- */
+    int (*setting)(const wchar_t *label, JdhCmdFn fn, void *ud);   /* 설정 창 「기능」 탭의 「플러그인 설정」 줄에 단추 (label = 보일 글) · 누르면 fn (설정 창 위 · 제 창을 띄우려면 owner = GetActiveWindow())
+                                                  · 번호 (0 = 실패 · 최대 16) · init 안에서 부름 */
 } JdhHost;
+/* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
+ *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin = 지금 판 */
+static inline int jdhVerAtLeast__(const JdhHost *h, int A, int B, int C, wchar_t L) {   /* Dev. 판 ≥ A.B.C + 끝 글자 L (0 = 없음) */
+    if (!h || !h->version) return 0;
+    int a = 0, b = 0, c = 0; wchar_t l = 0; const wchar_t *v = h->version;
+    while (*v >= L'0' && *v <= L'9') a = a * 10 + *v++ - L'0'; if (*v == L'.') v++;
+    while (*v >= L'0' && *v <= L'9') b = b * 10 + *v++ - L'0'; if (*v == L'.') v++;
+    while (*v >= L'0' && *v <= L'9') c = c * 10 + *v++ - L'0';
+    if (*v >= L'a' && *v <= L'z') l = *v;
+    if (a != A) return a > A; if (b != B) return b > B; if (c != C) return c > C; return l >= L;
+}
+static inline int JDH_HAS_SETTING(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 9, 5, L'a'); }
 /* 이 Dev. 에 lang · tr 칸이 있는지 (0.9.5 부터 · 예전 Dev. 의 JdhHost 에는 없음 — 그 칸을 읽으면 안 됨) */
 static inline int JDH_HAS_LANG(const JdhHost *h) {
     if (!h || h->api < 2 || !h->version) return 0;
@@ -155,9 +174,61 @@ static inline int JDH_HAS_LANG(const JdhHost *h) {
     while (*v >= L'0' && *v <= L'9') c = c * 10 + *v++ - L'0';
     return a > 0 || b > 9 || (b == 9 && c >= 5);
 }
-/* 언어 파일의 글 (없거나 예전 Dev. 면 def) — 예: jdhTr(h, L"styler", L"S_TITLE", L"Styler") */
+/* 예전 Dev. (0.9.4 이하 · lang · tr 칸 없음) 에서도 언어 파일을 쓰도록: 플러그인이 제 DLL 옆의 lang\<언어>.json 을 직접 읽음
+ *   언어 = %APPDATA%\JDH\dev-settings.txt 의 lang= (없으면 ko) · 찾는 차례는 Dev. 와 같음 (그 언어 → en → ko) · 한 번 읽어 둠 */
+typedef struct { int n; wchar_t **k, **v; } JdhTrTab__;
+static inline wchar_t *jdhTrStr__(const char **pp) {   /* "…" → 새 wchar 글 (\n \t \" \\ \/ \uXXXX) */
+    const char *q = *pp; if (*q != '"') return NULL; q++;
+    char *u = (char *)malloc(strlen(q) + 1); if (!u) return NULL; int n = 0;
+    while (*q && *q != '"') {
+        if (*q == '\\' && q[1]) { q++; char e = *q++;
+            if (e == 'n') u[n++] = '\n'; else if (e == 't') u[n++] = '\t'; else if (e == 'r') u[n++] = '\r'; else if (e == 'b') u[n++] = '\b'; else if (e == 'f') u[n++] = '\f';
+            else if (e == 'u') { unsigned c = 0; for (int i = 0; i < 4 && *q; i++, q++) c = c * 16 + (unsigned)(*q <= '9' ? *q - '0' : (*q | 32) - 'a' + 10);
+                if (c >= 0xD800 && c < 0xDC00 && q[0] == '\\' && q[1] == 'u') { unsigned d = 0; q += 2; for (int i = 0; i < 4 && *q; i++, q++) d = d * 16 + (unsigned)(*q <= '9' ? *q - '0' : (*q | 32) - 'a' + 10); c = 0x10000 + ((c - 0xD800) << 10) + (d - 0xDC00); }
+                if (c < 0x80) u[n++] = (char)c; else if (c < 0x800) { u[n++] = (char)(0xC0 | c >> 6); u[n++] = (char)(0x80 | (c & 63)); }
+                else if (c < 0x10000) { u[n++] = (char)(0xE0 | c >> 12); u[n++] = (char)(0x80 | (c >> 6 & 63)); u[n++] = (char)(0x80 | (c & 63)); }
+                else { u[n++] = (char)(0xF0 | c >> 18); u[n++] = (char)(0x80 | (c >> 12 & 63)); u[n++] = (char)(0x80 | (c >> 6 & 63)); u[n++] = (char)(0x80 | (c & 63)); } }
+            else u[n++] = e; }
+        else u[n++] = *q++; }
+    if (*q != '"') { free(u); return NULL; } *pp = q + 1; u[n] = 0;
+    int m = MultiByteToWideChar(CP_UTF8, 0, u, -1, NULL, 0); wchar_t *w = (wchar_t *)malloc(sizeof(wchar_t) * (m > 0 ? m : 1)); if (w) { w[0] = 0; if (m > 0) MultiByteToWideChar(CP_UTF8, 0, u, -1, w, m); } free(u); return w;
+}
+static inline void jdhTrLoad__(JdhTrTab__ *t, const wchar_t *file) {
+    HANDLE f = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (f == INVALID_HANDLE_VALUE) return;
+    DWORD sz = GetFileSize(f, NULL), rd = 0; if (sz > (1u << 20)) sz = 1u << 20; char *b = (char *)malloc(sz + 1); if (!b) { CloseHandle(f); return; }
+    ReadFile(f, b, sz, &rd, NULL); CloseHandle(f); b[rd] = 0;
+    const char *q = b; while (*q && *q != '{') q++; if (*q) q++;
+    for (;;) {
+        while (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n' || *q == ',') q++;
+        wchar_t *k = jdhTrStr__(&q); if (!k) break; while (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n') q++;
+        if (*q != ':') { free(k); break; } q++; while (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n') q++;
+        wchar_t *v = jdhTrStr__(&q); if (!v) { free(k); break; }
+        wchar_t **nk = (wchar_t **)realloc(t->k, sizeof(wchar_t *) * (t->n + 1)), **nv = (wchar_t **)realloc(t->v, sizeof(wchar_t *) * (t->n + 1));
+        if (nk) t->k = nk; if (nv) t->v = nv; if (!nk || !nv) { free(k); free(v); break; }
+        t->k[t->n] = k; t->v[t->n] = v; t->n++;
+    }
+    free(b);
+}
+static inline const wchar_t *jdhTrSelf__(const wchar_t *key) {
+    static JdhTrTab__ tab[3]; static int ready;
+    if (!ready) { ready = 1;
+        wchar_t dir[MAX_PATH] = L"", lc[8] = L"ko"; HMODULE me = NULL;
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(void *)&jdhTrSelf__, &me) && GetModuleFileNameW(me, dir, MAX_PATH)) { wchar_t *s = wcsrchr(dir, L'\\'); if (s) *s = 0; }
+        wchar_t cf[MAX_PATH]; DWORD an = GetEnvironmentVariableW(L"APPDATA", cf, MAX_PATH);
+        if (an && an < MAX_PATH - 40) { wcscat(cf, L"\\JDH\\dev-settings.txt");
+            HANDLE f = CreateFileW(cf, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+            if (f != INVALID_HANDLE_VALUE) { char b[8192]; DWORD n = 0; ReadFile(f, b, sizeof b - 1, &n, NULL); CloseHandle(f); b[n] = 0;
+                for (char *p = b; (p = strstr(p, "lang=")); p += 5) if (p == b || p[-1] == '\n') { int i = 0; p += 5; while (i < 7 && p[i] && p[i] != '\r' && p[i] != '\n') { lc[i] = (wchar_t)p[i]; i++; } lc[i] = 0; break; } } }
+        const wchar_t *order[3] = {lc, L"en", L"ko"};
+        for (int i = 0; i < 3 && dir[0]; i++) { wchar_t fp[MAX_PATH]; _snwprintf(fp, MAX_PATH, L"%ls\\lang\\%ls.json", dir, order[i]); fp[MAX_PATH - 1] = 0; jdhTrLoad__(&tab[i], fp); }
+    }
+    for (int i = 0; i < 3; i++) for (int j = 0; j < tab[i].n; j++) if (!wcscmp(tab[i].k[j], key)) return tab[i].v[j];
+    return NULL;
+}
+/* 언어 파일의 글 (그 키가 어느 언어 파일에도 없으면 def) — 예: jdhTr(h, L"styler", L"S_TITLE", L"Styler")
+ *   Dev. 0.9.5 이상 = Dev. 가 찾아 줌 · 그 아래 = 플러그인이 제 lang 폴더를 직접 읽음 */
 static inline const wchar_t *jdhTr(const JdhHost *h, const wchar_t *id, const wchar_t *key, const wchar_t *def) {
-    if (!JDH_HAS_LANG(h) || !h->tr) return def;
+    if (!JDH_HAS_LANG(h) || !h->tr) { const wchar_t *t = jdhTrSelf__(key); return t ? t : def; }
     const wchar_t *t = h->tr(id, key); return t && wcscmp(t, key) ? t : def;
 }
 JDH_PLUGIN int  jdh_plugin_init(const JdhHost *h);

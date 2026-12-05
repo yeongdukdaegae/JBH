@@ -72,5 +72,16 @@
   "MENU": "首次執行範例 (Emulator)",
   "BTN_TIP": "模擬器 (首次執行範例)",
   "NO_RUNENV": "[Emulator] 此 Dev. 無法將執行嵌入分頁 (沒有 runEnv) — 只能預覽",
-  "LOG_ON": "[Emulator] 已開啟首次執行範例分頁 — ▶ 在此分頁中執行 (Alt+Space = 暫停)"
+  "LOG_ON": "[Emulator] 已開啟首次執行範例分頁 — ▶ 在此分頁中執行 (Alt+Space = 暫停)",
+  "RES_BTN": "Emulator 畫面",
+  "RES_TITLE": "Emulator 畫面解析度",
+  "RES_HINT": "▶ 執行時在分頁內執行的遊戲畫面大小 (像素)。0 × 0 = 符合分頁 · 超出分頁的部分會被裁切。",
+  "RES_W": "寬",
+  "RES_H": "高",
+  "RES_FIT": "符合分頁",
+  "RES_OK": "確定",
+  "RES_CANCEL": "取消",
+  "RES_BAD": "寬和高須為 64 ~ 8192，或都為 0 (符合分頁)。",
+  "RES_SET": "Emulator 畫面: %d × %d",
+  "RES_FITSET": "Emulator 畫面: 符合分頁"
 }

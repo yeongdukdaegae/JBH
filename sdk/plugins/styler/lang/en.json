@@ -24,5 +24,14 @@
   "OPT_VARS": "Styler · variable borrowing arrows (obj.id.var · extends · yellow)",
   "OPT_LIBS": "Styler · libraries (Use tags · \"Libraries\" row below)",
   "OPT_LONE": "Styler · files not linked to anything (project)",
-  "OPT_SIG": "Styler · function headers (parameters)"
+  "OPT_SIG": "Styler · function headers (parameters)",
+  "VIEW": "View",
+  "VIEW_TITLE_CODE": "Styler view — code",
+  "VIEW_TITLE_PROJ": "Styler view — project",
+  "SEARCH": "Search (name)",
+  "SHOW_ALL": "Show all",
+  "VIEW_HINT": "Uncheck to hide (shown again when Dev. is closed) · right-click a library to highlight only what uses it",
+  "SHOWN": "  ·  showing %d / %d",
+  "HL_ON": "Styler: highlighting only what uses %ls (right-click again to clear)",
+  "HL_OFF": "Styler: highlight cleared"
 }
