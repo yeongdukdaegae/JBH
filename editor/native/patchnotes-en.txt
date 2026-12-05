@@ -7,7 +7,11 @@ Added
 · Fluwery splashes: fast streams and drops partly bounce and scatter, a fast-falling object raises a crown splash · small lone drops are visible
 · Fluwery computes on several CPU cores (fast with many particles · same result) · surface tension and adhesion scale with the particle spacing (more particles keep the same look · no blow-ups)
 · Example fluwery: about 5× the particles (1444 → about 7200 · tap up to 13000) · uses real liquid names
+· Fluwery waves and wall run-up: where waves meet or bounce back from a wall, the surface water rises into sharp peaks · water pushed against a wall climbs up along it (higher for light, thin liquids · honey and mercury hardly climb)
+· Fluwery surface has about 2× the polygons (smoother, small drops look round) · building the surface also uses several CPU cores
 Fixed
+· Fluwery: an object hit by the tap's stream rose up instead of being pushed down — water piled on the body or running down its sides was counted as the water level · the level now comes only from the still water around it, and water resting on the body pushes it down by its weight
+· Fluwery: one drop flung far away made the whole liquid surface look coarse (angular)
 · Emulator 「Load point」 pressed while a game was running left only a frozen picture and never restarted — it now loads once the previous run has really ended
 · SteamFunk 3D gas looked like cells (squares and steps), and where it overlapped an object such as the chimney the object looked broken (e.g. half a face covered diagonally) — gas is now drawn smoothly by marching rays and blending neighbouring cells instead of layers, after objects, and is hidden behind them · gas fades smoothly near the box edges and just in front of objects (no square borders or glowing square faces) · no more straight empty shell (like a barrier) around objects · also fixed object undersides (like the eave) looking shattered where gas touched them, and gas vanishing when seen from below the floor
 
