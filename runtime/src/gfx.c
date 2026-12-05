@@ -3637,6 +3637,42 @@ static void gBlast(GasX *G, const double *p, double R, double sp) {
         if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
     }
 }
+/* (0.9.5b) 분출 줄기: 흐름이 한 방향으로 곧은 곳 (둘레 칸 속도의 평균 크기 / 크기의 평균 ≥ 약 0.85 · 빠르기 ≥ 칸 3 개/초) 은
+   실제 분출처럼 옆으로 덜 섞임 — 격자 옮기기의 수치 확산을 되돌리듯 흐름에 수직인 축으로만 옅은 칸 → 진한 칸으로 기체를 옮김 (총량 그대로 · 음수 없음)
+   → 방출점과 그 경로는 진하고 가는 줄기로 남고, 느려지거나 흩어지면 (방향성이 낮으면) 예전처럼 퍼짐 */
+static void gJet(GasX *G, double dt) {
+    int D = G->g.dim, n = G->n, nn[3] = {G->nx, G->ny, D == 3 ? G->nz : 1}, off[3] = {1, G->nx, G->sxy};
+    float *K = G->cm, *dd = G->dv, *d = G->g.d; double h = G->g.cs, sth = 3 * h, beta = 1 - exp(-4.0 * dt);
+    int any = 0;
+    for (int c = 0; c < n; c++) {
+        K[c] = 0; if (G->sol[c] || d[c] < 1e-4f) continue;
+        int cc[3] = {c % G->nx, (c / G->nx) % G->ny, D == 3 ? c / G->sxy : 0};
+        double sv[3] = {0, 0, 0}, sm = 0; int m = 0;
+        for (int e = -1; e < 2 * D; e++) {   /* 자기 + 축마다 양옆 */
+            int q = c; if (e >= 0) { int a = e >> 1, sg = (e & 1) ? 1 : -1; if (cc[a] + sg < 0 || cc[a] + sg >= nn[a]) continue; q = c + sg * off[a]; if (G->sol[q]) continue; }
+            double L = 0; for (int a = 0; a < D; a++) { sv[a] += G->u[a][q]; L += (double)G->u[a][q] * G->u[a][q]; } sm += sqrt(L); m++;
+        }
+        if (m < 3 || sm < 1e-9) continue;
+        double mv = sqrt(sv[0] * sv[0] + sv[1] * sv[1] + sv[2] * sv[2]), coh = mv / sm, sp = mv / m;
+        if (coh < 0.8 || sp < sth) continue;
+        double x = fmin(1, (coh - 0.8) / 0.17), y = fmin(1, (sp - sth) / sth);
+        K[c] = (float)(x * x * (3 - 2 * x) * y * y * (3 - 2 * y)); any = 1;
+    }
+    if (!any) return;
+    memset(dd, 0, sizeof(float) * n);
+    for (int a = 0; a < D; a++) for (int c = 0; c < n; c++) {   /* 면 (c, c + 축) 마다 한 번 */
+        int ia = a == 0 ? c % G->nx : a == 1 ? (c / G->nx) % G->ny : c / G->sxy; if (ia + 1 >= nn[a]) continue;
+        int q = c + off[a]; if (G->sol[c] || G->sol[q]) continue;
+        float k = fmaxf(K[c], K[q]); if (k <= 0) continue;
+        /* 흐름에 수직일수록 (흐름 방향 축이면 0) */
+        double u2 = 0, ua = 0.5 * (G->u[a][c] + G->u[a][q]); for (int b = 0; b < D; b++) { double v = 0.5 * (G->u[b][c] + G->u[b][q]); u2 += v * v; }
+        double w = u2 > 1e-12 ? 1 - ua * ua / u2 : 0; if (w <= 0) continue;
+        int hi = d[c] >= d[q] ? c : q, lo = hi == c ? q : c; float diff = d[hi] - d[lo]; if (diff <= 0) continue;
+        float f = (float)(beta * k * w * 0.25) * diff; if (f > 0.15f * d[lo]) f = 0.15f * d[lo];   /* 옅은 칸을 한 번에 너무 비우지 않게 */
+        dd[hi] += f; dd[lo] -= f;
+    }
+    for (int c = 0; c < n; c++) { d[c] += dd[c]; if (d[c] < 0) d[c] = 0; }
+}
 static void gasSub(GasX *G, double dt, Obj **B, int nb) {
     int D = G->g.dim, n = G->n; double h = G->g.cs;
     if (D == 2) gBodies2(G, dt); else gBodies3(G, B, nb, dt);
@@ -3658,6 +3694,7 @@ static void gasSub(GasX *G, double dt, Obj **B, int nb) {
     for (int a = 0; a < D; a++) gAdvect(G, G->u[a], G->u0[a], 1, (float)G->wind[a]);
     memcpy(G->d0, G->g.d, sizeof(float) * n); memcpy(G->T0, G->g.T, sizeof(float) * n);
     gAdvectMC(G, G->g.d, G->d0, dt, G->cm, G->dv); gAdvect(G, G->g.T, G->T0, 0, 0);
+    gJet(G, dt);   /* 곧은 분출 줄기는 옆으로 덜 섞임 */
     float fd = (float)exp(-G->fade * 2 * dt), fT = (float)exp(-1.2 * dt);
     for (int c = 0; c < n; c++) { G->g.d[c] *= fd; G->g.T[c] *= fT; if (G->g.d[c] < 1e-5f) G->g.d[c] = 0; if (G->g.T[c] < 1e-5f) G->g.T[c] = 0; }
     G->g.dirty = 1;
