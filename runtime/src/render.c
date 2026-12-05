@@ -1437,7 +1437,20 @@ static void gasDraw3(Obj *o) {
     /* 그리기용 밀도 · 뜨거움 = 세 축으로 [1 2 1] 흐림 (칸 무늬가 보이지 않게) × 상자 면 가까이에서 0 으로 (상자 경계가 곧은 선 · 네모로 잘려 보이지 않게) */
     static float *RD, *RT2, *TMP; static int capR; if (n > capR) { capR = n; RD = jb_realloc(RD, sizeof(float) * n); RT2 = jb_realloc(RT2, sizeof(float) * n); TMP = jb_realloc(TMP, sizeof(float) * n); }
     {
-        const float *src[2] = {g->d, g->T}; float *dst[2] = {RD, RT2}; int NN[3] = {N0, N1, N2}, SS[3] = {1, S1, S2};
+        /* 몸에 막힌 칸은 밀도 0 이라 보간하면 물체 앞 한 칸이 비어 물체 둘레에 곧은 껍질 (결계) 처럼 보였음 → 막힌 칸을 둘레 열린 칸의 평균으로 채운 사본을 흐림 */
+        const float *src[2] = {g->d, g->T};
+        if (g->sol) {
+            static float *FD, *FT; static int capF; if (n > capF) { capF = n; FD = jb_realloc(FD, sizeof(float) * n); FT = jb_realloc(FT, sizeof(float) * n); }
+            memcpy(FD, g->d, sizeof(float) * n); if (hot) memcpy(FT, g->T, sizeof(float) * n);
+            int NN0[3] = {N0, N1, N2}, SS0[3] = {1, S1, S2};
+            for (int c = 0; c < n; c++) if (g->sol[c]) {
+                int cc[3] = {c % N0, (c / N0) % N1, c / S2}; float sd = 0, sT = 0; int m = 0;
+                for (int e = 0; e < 6; e++) { int a = e >> 1, sg = (e & 1) ? 1 : -1; if (cc[a] + sg < 0 || cc[a] + sg >= NN0[a]) continue; int q = c + sg * SS0[a]; if (g->sol[q]) continue; sd += g->d[q]; sT += g->T[q]; m++; }
+                FD[c] = m ? sd / m : 0; if (hot) FT[c] = m ? sT / m : 0;
+            }
+            src[0] = FD; src[1] = FT;
+        }
+        float *dst[2] = {RD, RT2}; int NN[3] = {N0, N1, N2}, SS[3] = {1, S1, S2};
         for (int f = 0; f < (hot ? 2 : 1); f++) {
             const float *in = src[f]; float *outs[3] = {TMP, dst[f], TMP};   /* x: 원본 → TMP · y: TMP → 결과 · z: 결과 → TMP → 결과 */
             for (int a = 0; a < 3; a++) {
@@ -1467,7 +1480,7 @@ static void gasDraw3(Obj *o) {
     int r0, g0, b0, r1, g1, b1; hexRGB(g->color, &r0, &g0, &b0); if (hot) hexRGB(g->hot, &r1, &g1, &b1); else { r1 = r0; g1 = g0; b1 = b0; }
     int ax = 0; for (int a = 1; a < 3; a++) if (fabs(C3F[a]) > fabs(C3F[ax])) ax = a;
     double depthAx = g->N[ax] * cs;   /* 예전과 같은 짙기: 보는 축 상자 두께를 지나면 광학 깊이 2 × 짙기 × 밀도 */
-    double soft = cs * 1.5, sig = g->opac * 2.0 / depthAx, sigH = hot ? 0.35 * 8.0 / depthAx : 0, h = cs * 0.9;
+    double soft = cs * 0.35, sig = g->opac * 2.0 / depthAx, sigH = hot ? 0.35 * 8.0 / depthAx : 0, h = cs * 0.9;
     static unsigned char *PX; static int capPX; if (bw * bh * 4 > capPX) { capPX = bw * bh * 4; PX = jb_realloc(PX, capPX); }
     int anyPix = 0; double invcs = 1.0 / cs;
     for (int py = 0; py < bh; py++) for (int px = 0; px < bw; px++) {
@@ -1482,7 +1495,7 @@ static void gasDraw3(Obj *o) {
             if (u0 > t0) t0 = u0; if (u1 < t1) t1 = u1; if (t0 >= t1) miss = 1;
         }
         if (miss) continue;
-        double tStop = 1e30;   /* 가리는 물체에 닿은 거리 — 그 앞 한 칸 동안 가스를 옅게 (물체 윤곽 · 면이 네모로 도드라지지 않게) */
+        double tStop = 1e30;   /* 가리는 물체에 닿은 거리 — 바로 앞 (0.35 칸) 만 살짝 옅게 (윤곽이 딱딱하지 않게) */
         if (nOCI) { double tt = occT(dir, t1); if (tt < t1) { t1 = tt; tStop = tt; } if (t1 <= t0) continue; }
         double Ar = 0, Cr = 0, Cg = 0, Cb = 0;
         int ns = (int)ceil((t1 - t0) / h); if (ns < 1) ns = 1; double hs = (t1 - t0) / ns;   /* 구간을 똑같이 나눠 가운데에서 잼 (얇은 곳도 걸음 수에 따라 띄엄띄엄하지 않게) */
