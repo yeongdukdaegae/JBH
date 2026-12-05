@@ -1,0 +1,26 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+// (0.9.6) 닿은 상대 · 접점 시험 (colliders · 2D) — CI · 로컬 같은 줄
+//   바닥 타일 셋 (붙어 있어 큰 사각형 하나로 합쳐짐) 위에 상자 c · c 위 오른쪽에 작은 상자 t
+//   c 가 닿은 것: 바닥 f2 (접점 (0, -20) · 가운데에서 20) · t (접점 (12.5, 20) · 23.6) → 가까운 순 f2, t · 번호 없으면 가장 가까운 f2
+run{
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    col.setGravity(1);
+    col.setCollider([-100, -200], [100, 20], "f1", 0, false);
+    col.setCollider([0, -200], [100, 20], "f2", 0, false);
+    col.setCollider([100, -200], [100, 20], "f3", 0, false);
+    dis.setObject([0, -170], "c", [40, 40], "#ff5d8f");
+    col.setCollider([0, -170], [40, 40], "c", 0, true);
+    dis.setObject([15, -140], "t", [20, 20], "#4de2b4");
+    col.setCollider([15, -140], [20, 20], "t", 0, true);
+    jaw.wait(1500);
+    print("colhit c col=" + obj.c.isCollided + " id=" + col.obj.c.collidedObjId + " 1=" + col.obj.c.collidedObjId.1 + " 2=" + obj.c.collidedObjId.2 + " 3=[" + col.obj.c.collidedObjId.3 + "]");
+    print("colhit c p1=" + round(col.obj.c.collidedPointX) + "," + round(col.obj.c.collidedPointY) + " p2=" + round(col.obj.c.collidedPointX.2 * 10) / 10.0 + "," + round(obj.c.collidedPointY.2) + " p3=" + col.obj.c.collidedPointX.3);
+    print("colhit t id=" + col.obj.t.collidedObjId + " y=" + round(col.obj.t.collidedPointY) + " f2=" + col.obj.f2.collidedObjId + " f1=[" + col.obj.f1.collidedObjId + "]");
+    jaw.wait(300);
+    print("colhit ok");
+    jaw.terminate();
+}

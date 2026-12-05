@@ -133,7 +133,8 @@ enum { L_KO, L_EN, L_JA, L_ZHCN, L_ZHTW };
 static int LANG = L_EN;
 static const wchar_t *LANGCODE[5] = {L"ko", L"en", L"ja", L"zh-CN", L"zh-TW"};
 typedef struct { int lang, ram, mono, askRun, sepCon; } Cfg;   /* sepCon = ▶ 의 콘솔을 따로 창으로 (끄면 로그 칸) */
-static Cfg CFG = {-1, 0, 0, 0};   /* ram = MB (0 = 자동) · mono = 테마 (0 기본 · 1 다크 · 2 라이트) */
+static Cfg CFG = {-1, 0, 0, 0};
+static int ZOOM = 100;   /* 코드 글자 크기 % (보기 → 글자 크게 · 작게 · Ctrl+휠 · dev-settings zoom=) */   /* ram = MB (0 = 자동) · mono = 테마 (0 기본 · 1 다크 · 2 라이트) */
 #include "jbdev_lang.h"   /* enum S_… + TR[S_N][5] — 원본 editor/native/lang/<언어>.json → python3 tools/genlang.py */
 #define T(k) TR[k][LANG]
 static void pickLang(void) {
@@ -153,7 +154,7 @@ static void uiLangApply(void) {
 /* ================= 상태 ================= */
 /* 단추: 머리 줄 (▶ 실행 · ■ · 검사 · ☰) · 탐색기 (＋ 파일 · ＋ 폴더) · 로그 (지우기) — 나머지는 ☰ 메뉴 */
 /* 도구 막대 (☰ · 프로젝트 · ▶ · ✓ · ■ · ⚙) · 프로젝트 도구 창 (새 파일 · 새 폴더) · 실행 창 (지우기 · 숨기기) · 시작 창 (새 프로젝트 · 열기) */
-enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_DEBUG, B_DCONT, B_DOVER, B_DINTO, B_DOUT, B_RENAMEB, B_DELB, B_MOREB, B_N };   /* B_DEBUG = 🐞 · B_D* = 멈췄을 때 실행 창 머리의 계속 · 다음 줄 · 들어가기 · 나가기 */   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
+enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_DEBUG, B_DCONT, B_DOVER, B_DINTO, B_DOUT, B_RENAMEB, B_DELB, B_MOREB, B_MFILE, B_MEDIT, B_MVIEW, B_MSET, B_N };   /* B_DEBUG = 🐞 · B_D* = 멈췄을 때 실행 창 머리의 계속 · 다음 줄 · 들어가기 · 나가기 */   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
        ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_M_IMPORT, ID_M_ZIP, ID_IN_EDIT = 400, ID_IN_TYPE,
        ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_PORT, ID_C_SRVPHP,
@@ -264,6 +265,7 @@ static void cfgLoad(void) {
         if (!strcmp(ln, "lang")) { for (int i = 0; i < 5; i++) { char c[8]; WideCharToMultiByte(CP_UTF8, 0, LANGCODE[i], -1, c, 8, NULL, NULL); if (!strcmp(eq, c)) CFG.lang = i; } }
         else if (!strcmp(ln, "ram")) { int v = atoi(eq); CFG.ram = !strcmp(eq, "auto") ? 0 : v <= 0 ? 8192 : v < 128 ? 128 : v > 8192 ? 8192 : v / 128 * 128; }   /* MB (0 = 자동 · 예전의 0 = 무제한 → 8192) */
         else if (!strcmp(ln, "theme")) { int v = atoi(eq); CFG.mono = v >= 0 && v <= 2 ? v : 0; }
+        else if (!strcmp(ln, "zoom")) { int v = atoi(eq); ZOOM = v < 50 ? 50 : v > 300 ? 300 : v; }
         else if (!strcmp(ln, "runask")) CFG.askRun = atoi(eq) != 0;
         else if (!strcmp(ln, "sepcon")) CFG.sepCon = atoi(eq) != 0;
         else if (!strcmp(ln, "majoronly")) UPD_MAJOR = atoi(eq) != 0;
@@ -279,7 +281,7 @@ static void cfgSave(void) {
     static char b[4096]; char lc[8] = "", rv[16], pt[100] = "", so[200] = ""; WideCharToMultiByte(CP_UTF8, 0, PTSEL, -1, pt, 100, NULL, NULL);
     if (SIDEON >= 0 && SIDEON < NPLS) WideCharToMultiByte(CP_UTF8, 0, PLS[SIDEON].title, -1, so, 200, NULL, NULL); else if (!NPLS) WideCharToMultiByte(CP_UTF8, 0, SIDEOPEN, -1, so, 200, NULL, NULL);   /* 플러그인이 안 불렸으면 (안전 모드 등) 예전 값을 그대로 */ if (CFG.lang >= 0) WideCharToMultiByte(CP_UTF8, 0, LANGCODE[CFG.lang], -1, lc, 8, NULL, NULL);
     if (CFG.ram) snprintf(rv, sizeof rv, "%d", CFG.ram); else strcpy(rv, "auto");
-    int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\nsepcon=%d\r\nmajoronly=%d\r\nexperimental=%d\r\nptheme=%s\r\nsidew=%d\r\nsideopen=%s\r\n", lc, rv, CFG.askRun, CFG.mono, CFG.sepCon, UPD_MAJOR, EXP_SET, pt, SIDEW, so);
+    int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\nsepcon=%d\r\nmajoronly=%d\r\nexperimental=%d\r\nptheme=%s\r\nsidew=%d\r\nsideopen=%s\r\nzoom=%d\r\n", lc, rv, CFG.askRun, CFG.mono, CFG.sepCon, UPD_MAJOR, EXP_SET, pt, SIDEW, so, ZOOM);
     for (int i = 0; i < NPOPT && n < (int)sizeof b - 200; i++) if (POPT[i].val >= 0) { char k[160]; WideCharToMultiByte(CP_UTF8, 0, POPT[i].key, -1, k, 160, NULL, NULL); n += snprintf(b + n, sizeof b - n, "popt=%s:%d\r\n", k, POPT[i].val); }
     HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) return;
     DWORD w; WriteFile(f, b, (DWORD)n, &w, NULL); CloseHandle(f);
@@ -630,7 +632,7 @@ static void colorLines(int la, int lb) {
 /* 보이는 줄 (+ 위아래 조금 · 커서 줄) */
 static void colorVisible(void) {
     if (!hEdit || CURD < 0 || COMPOSING) return;
-    RECT r; GetClientRect(hEdit, &r); int vis = r.bottom / SC(20) + 2;
+    RECT r; GetClientRect(hEdit, &r); int vis = r.bottom / (SC(20) * ZOOM / 100 > 4 ? SC(20) * ZOOM / 100 : 4) + 2;
     int first = (int)SendMessageW(hEdit, EM_GETFIRSTVISIBLELINE, 0, 0);
     CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
     int cl = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax);
@@ -844,7 +846,7 @@ static void docShow(int i) {
     if (i < 0) { SetWindowTextW(hEdit, L""); SendMessageW(hEdit, EM_SETREADONLY, TRUE, 0); COLORING = 0; setTitle(); return; }
     Doc *d = &DOCS[i];
     SetWindowTextW(hEdit, d->text ? d->text : L""); SendMessageW(hEdit, EM_SETREADONLY, d->ro, 0);
-    { CHARRANGE all = {0, -1}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&all); PARAFORMAT2 pf; ZeroMemory(&pf, sizeof pf); pf.cbSize = sizeof pf; pf.dwMask = PFM_LINESPACING; pf.bLineSpacingRule = 4; pf.dyLineSpacing = 330; SendMessageW(hEdit, EM_SETPARAFORMAT, 0, (LPARAM)&pf); }
+    { CHARRANGE all = {0, -1}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&all); PARAFORMAT2 pf; ZeroMemory(&pf, sizeof pf); pf.cbSize = sizeof pf; pf.dwMask = PFM_LINESPACING; pf.bLineSpacingRule = 4; pf.dyLineSpacing = 330 * ZOOM / 100; SendMessageW(hEdit, EM_SETPARAFORMAT, 0, (LPARAM)&pf); }
     SendMessageW(hEdit, EM_EMPTYUNDOBUFFER, 0, 0);
     COLORING = 0;
     recolor();
@@ -872,10 +874,18 @@ static int askSaveDoc(int i) {
     DOCS[i].dirty = 0; return 1;
 }
 static int askSaveAll(void) { if (CURD >= 0) docStash(); for (int i = 0; i < NDOCS; i++) if (!askSaveDoc(i)) return 0; return 1; }
+/* 닫은 탭 (파일 → 닫은 탭 다시 열기 · Ctrl+Shift+T) */
+static wchar_t CLOSED[16][MAX_PATH]; static int NCLOSED;
+static void closedPush(int i) {
+    if (DOCS[i].kind == 3 || DOCS[i].ro) return;
+    if (NCLOSED == 16) { memmove(CLOSED, CLOSED + 1, sizeof CLOSED[0] * 15); NCLOSED--; }
+    wcscpy(CLOSED[NCLOSED++], DOCS[i].path);
+}
 static void closeDoc(int i) {
     if (i < 0 || i >= NDOCS) return;
     if (i == CURD) docStash();
     if (!askSaveDoc(i)) return;
+    closedPush(i);
     free(DOCS[i].text); memmove(DOCS + i, DOCS + i + 1, sizeof(Doc) * (NDOCS - i - 1)); NDOCS--;
     int nx = CURD == i ? (i < NDOCS ? i : NDOCS - 1) : CURD > i ? CURD - 1 : CURD;
     CURD = -1; docShow(nx);
@@ -1119,8 +1129,9 @@ static void cmdOpen(void) {
 
 /* ================= 단추 · 메뉴 · 창 (어두운 모양 · 직접 그림) ================= */
 /* 단추 모양 (GWLP_USERDATA): 0 보통 · 1 주 (그라데이션) · 2 글자만 · 3 고르기 (꺼짐) · 4 고르기 (켜짐) */
-enum { BS_J_PLAIN, BS_J_PRIMARY, BS_J_GHOST, BS_J_SEGOFF, BS_J_SEGON, BS_J_ICON, BS_J_WIDGET, BS_J_CHKOFF, BS_J_CHKON };   /* CHK = 체크박스 (네모 + 글자 · 누르면 바뀜) */
+enum { BS_J_PLAIN, BS_J_PRIMARY, BS_J_GHOST, BS_J_SEGOFF, BS_J_SEGON, BS_J_ICON, BS_J_WIDGET, BS_J_CHKOFF, BS_J_CHKON, BS_J_MBAR };   /* MBAR = 메뉴 막대 (파일 · 편집 · 보기 · 설정) */   /* CHK = 체크박스 (네모 + 글자 · 누르면 바뀜) */
 #define BS_J_ONBG 0x100   /* 편집기 색 바탕 위 (시작 창 오른쪽) */
+static int mbarIsOpen(HWND b);
 static void drawBtn(DRAWITEMSTRUCT *d) {
     HDC dc = d->hDC; RECT r = d->rcItem; int w = r.right - r.left, h = r.bottom - r.top;
     int sv = (int)GetWindowLongPtrW(d->hwndItem, GWLP_USERDATA), st = sv & 0xff, dis = (d->itemState & ODS_DISABLED) != 0, dn = (d->itemState & ODS_SELECTED) != 0;
@@ -1130,6 +1141,7 @@ static void drawBtn(DRAWITEMSTRUCT *d) {
     if (st == BS_J_PRIMARY) roundRect(dc, 0, 0, w, h, rad, dn ? TH.accent2 : TH.deep, dn ? TH.accent2 : TH.deep);
     else if (st == BS_J_PLAIN || st == BS_J_SEGOFF) roundRect(dc, 0, 0, w, h, rad, dn ? TH.accent2 : under, TH.deep);
     else if (st == BS_J_SEGON) roundRect(dc, 0, 0, w, h, rad, TH.accent2, TH.accent);
+    else if (st == BS_J_MBAR) { if (dn || mbarIsOpen(d->hwndItem)) roundRect(dc, 0, 0, w, h, rad, TH.accent2, TH.accent2); }
     else if (dn) roundRect(dc, 0, 0, w, h, rad, TH.accent2, TH.accent2);
     wchar_t t[160]; GetWindowTextW(d->hwndItem, t, 160);
     COLORREF tc = st == BS_J_GHOST ? TH.dim : TH.text; if (st == BS_J_PRIMARY) tc = RGB(255, 255, 255);
@@ -1157,13 +1169,13 @@ static HWND mkBtn(HWND parent, int id, const wchar_t *text, int style) {
 }
 /* 메뉴 (☰ · 탐색기 오른쪽 단추) — 어두운 바탕 · 아이콘 · 단축키 */
 typedef struct { wchar_t icon[8], text[160], hint[24]; int check, sep; } MItem;
-static MItem MIT[40]; static int NMIT;
+static MItem MIT[96]; static int NMIT;
 static void menuAdd(HMENU m, int id, const wchar_t *icon, const wchar_t *text, const wchar_t *hint, int check) {
-    if (NMIT >= 40) return; MItem *it = &MIT[NMIT++]; ZeroMemory(it, sizeof *it);
+    if (NMIT >= 96) return; MItem *it = &MIT[NMIT++]; ZeroMemory(it, sizeof *it);
     wcsncpy(it->icon, icon ? icon : L"", 7); wcsncpy(it->text, text, 159); wcsncpy(it->hint, hint ? hint : L"", 23); it->check = check;
     AppendMenuW(m, MF_OWNERDRAW, id, (LPCWSTR)it);
 }
-static void menuSep(HMENU m) { if (NMIT >= 40) return; MItem *it = &MIT[NMIT++]; ZeroMemory(it, sizeof *it); it->sep = 1; AppendMenuW(m, MF_OWNERDRAW | MF_DISABLED, 0, (LPCWSTR)it); }
+static void menuSep(HMENU m) { if (NMIT >= 96) return; MItem *it = &MIT[NMIT++]; ZeroMemory(it, sizeof *it); it->sep = 1; AppendMenuW(m, MF_OWNERDRAW | MF_DISABLED, 0, (LPCWSTR)it); }
 static HMENU menuNew(void) { NMIT = 0; HMENU m = CreatePopupMenu(); MENUINFO mi; ZeroMemory(&mi, sizeof mi); mi.cbSize = sizeof mi; mi.fMask = MIM_BACKGROUND; mi.hbrBack = brPanel; SetMenuInfo(m, &mi); return m; }
 static void menuMeasure(MEASUREITEMSTRUCT *m) {
     MItem *it = (MItem *)m->itemData; if (!it) return;
@@ -1180,7 +1192,11 @@ static void menuDraw(DRAWITEMSTRUCT *d) {
     textAt(dc, hFontIcon, dis ? mix(TH.panel, TH.text, 80) : TH.dim, r.left + SC(8), r.top, SC(24), h, it->icon, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     textAt(dc, hFontUI, dis ? mix(TH.panel, TH.text, 80) : TH.text, r.left + SC(40), r.top, w - SC(52), h, it->text, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     if (it->hint[0]) textAt(dc, hFontSmall, TH.dim, r.left, r.top, w - SC(12), h, it->hint, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    if (it->check) textAt(dc, hFontBold, TH.accent, r.left, r.top, w - SC(12), h, L"✓", DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    if (it->check) { /* 아이콘 칸이 비면 왼쪽에, 아니면 단축키 왼쪽에 (겹치지 않게) */
+        if (!it->icon[0]) textAt(dc, hFontBold, TH.accent, r.left + SC(8), r.top, SC(24), h, L"✓", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        else { int hw = 0; if (it->hint[0]) { hw = textW(dc, hFontSmall, it->hint) + SC(10); }
+            textAt(dc, hFontBold, TH.accent, r.left, r.top, w - SC(12) - hw, h, L"✓", DT_RIGHT | DT_VCENTER | DT_SINGLELINE); }
+    }
 }
 /* ----- 작은 창 (설정 · APK · 이름 입력) ----- */
 typedef struct { int done, result; int (*onCmd)(HWND d, int id, int code); } DlgCtx;
@@ -1775,7 +1791,10 @@ static LRESULT treeDraw(NMTVCUSTOMDRAW *cd) {
     textAt(dc, hFontUI, k < 0 ? TH.dim : TH.text, tx, rc.top, rc.right - tx - SC(4), rc.bottom - rc.top, txt, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     return CDRF_SKIPDEFAULT;
 }
-/* ---- 탐색기 마우스: 누름 = 열기 · 폴더는 펼치기/접기 · 길게 누르면 (0.45초) 끌어서 옮김 ---- */
+/* ---- 탐색기 마우스: 누름 = 열기 · 폴더는 펼치기/접기 · 누른 채 움직이거나 길게 누르면 (0.45초) 끌어서 옮김 · 코드 칸에 놓으면 경로 (0.9.6) ---- */
+static int edDropPath(const wchar_t *full, POINT sp); static int edWritable(void);
+static int MBSHOT; static void CALLBACK mbarShotT(HWND h, UINT m, UINT_PTR id, DWORD t); static void mbarOpen(int i);
+static void edDup(void); static void edMove(int dir); static void edComment(void); static void edEachLine(int mode, const wchar_t *mk); static void edDelLines(void); static void zoomSet(int z);
 #define TIMER_HOLD 77
 static struct { int down, drag; HTREEITEM it; POINT pt; } TD;
 static int treeIsDir(int k) { return k >= 0 && k < NTP && TISDIR[k]; }
@@ -1811,6 +1830,8 @@ static LRESULT CALLBACK treeSub(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR
     case WM_MOUSEMOVE:
         if (TD.drag) {
             POINT cp = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; RECT rc; GetClientRect(h, &rc);
+            { POINT sp = cp; ClientToScreen(h, &sp); if (WindowFromPoint(sp) == hEdit) { dropHi(NULL); SetCursor(LoadCursor(NULL, edWritable() ? IDC_UPARROW : IDC_NO)); return 0; } }   /* 코드 칸 위 = 경로 넣기 */
+            if (cp.x < 0 || cp.x > rc.right) { dropHi(NULL); SetCursor(LoadCursor(NULL, IDC_NO)); return 0; }
             if (cp.y < SC(12)) SendMessageW(h, WM_VSCROLL, SB_LINEUP, 0); else if (cp.y > rc.bottom - SC(12)) SendMessageW(h, WM_VSCROLL, SB_LINEDOWN, 0);
             wchar_t dir[MAX_PATH]; HTREEITEM t = dropTarget(cp, dir); dropHi(t);
             SetCursor(LoadCursor(NULL, dir[0] ? IDC_SIZEALL : IDC_NO));
@@ -1818,7 +1839,8 @@ static LRESULT CALLBACK treeSub(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR
         }
         if (TD.down) {
             POINT cp = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
-            if (abs(cp.x - TD.pt.x) > GetSystemMetrics(SM_CXDRAG) * 2 || abs(cp.y - TD.pt.y) > GetSystemMetrics(SM_CYDRAG) * 2) dragEnd();   /* 길게 누르기 전에 움직임 = 취소 */
+            int k = treeParam(TD.it);   /* 누른 채 움직이면 바로 끌기 (0.9.6 · 길게 누르기도 그대로) */
+            if ((abs(cp.x - TD.pt.x) > GetSystemMetrics(SM_CXDRAG) * 2 || abs(cp.y - TD.pt.y) > GetSystemMetrics(SM_CYDRAG) * 2) && k >= 0 && k < NTP) { KillTimer(h, TIMER_HOLD); TD.drag = 1; status(L"%ls · %ls", T(S_DRAGHINT), T(S_DROPCODE)); }
             return 0;
         }
         break;
@@ -1827,6 +1849,7 @@ static LRESULT CALLBACK treeSub(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR
         POINT cp = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
         if (TD.drag) {
             int k = treeParam(TD.it); wchar_t dir[MAX_PATH]; dropTarget(cp, dir); dragEnd(); status(L"");
+            { POINT sp = cp; ClientToScreen(h, &sp); RECT rc; GetClientRect(h, &rc); if (k >= 0 && k < NTP && edDropPath(TPATHS[k], sp)) return 0; if (cp.x < 0 || cp.x > rc.right) return 0; }   /* 코드 칸에 놓음 = 경로 · 탐색기 밖 = 취소 */
             if (dir[0] && k >= 0 && k < NTP) {
                 wchar_t src[MAX_PATH], to[MAX_PATH]; wcscpy(src, TPATHS[k]);
                 _snwprintf(to, MAX_PATH, L"%ls\\%ls", dir, baseName(src)); to[MAX_PATH - 1] = 0;
@@ -1923,7 +1946,7 @@ static LRESULT CALLBACK GutProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         HDC dc = CreateCompatibleDC(wdc); HBITMAP bm = CreateCompatibleBitmap(wdc, W, H); HGDIOBJ ob = SelectObject(dc, bm);
         fillRect(dc, 0, 0, W, H, TH.bg);
         if (CURD >= 0) {
-            int first = (int)SendMessageW(hEdit, EM_GETFIRSTVISIBLELINE, 0, 0), n = (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0), lh = SC(22);
+            int first = (int)SendMessageW(hEdit, EM_GETFIRSTVISIBLELINE, 0, 0), n = (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0), lh = SC(22 * ZOOM / 100);
             CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); int cur = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax);
             int err = ERRLINE > 0 && !_wcsicmp(ERRPATH, DOCS[CURD].path) ? ERRLINE - 1 : -1;
             int dl = DBGLINE > 0 && !_wcsicmp(DBGPATH, DOCS[CURD].path) ? DBGLINE - 1 : -1;
@@ -1943,7 +1966,7 @@ static LRESULT CALLBACK GutProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ERASEBKGND: return 1;
     case WM_LBUTTONDOWN: {   /* 줄 번호를 누르면 중단점 (.jb · .jbl 만) */
         if (CURD < 0 || DOCS[CURD].kind || !(extIs(DOCS[CURD].path, L".jb.jbl"))) return 0;
-        int y = GET_Y_LPARAM(lp), first = (int)SendMessageW(hEdit, EM_GETFIRSTVISIBLELINE, 0, 0), n = (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0), lh = SC(22);
+        int y = GET_Y_LPARAM(lp), first = (int)SendMessageW(hEdit, EM_GETFIRSTVISIBLELINE, 0, 0), n = (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0), lh = SC(22 * ZOOM / 100);
         for (int i = first; i < n; i++) {
             int ci = (int)SendMessageW(hEdit, EM_LINEINDEX, i, 0); if (ci < 0) break;
             POINTL pt; SendMessageW(hEdit, EM_POSFROMCHAR, (WPARAM)&pt, ci);
@@ -2360,7 +2383,7 @@ static void bugInfo(wchar_t *o, int n) {
       OSVERSIONINFOW vi; ZeroMemory(&vi, sizeof vi); vi.dwOSVersionInfoSize = sizeof vi; if (f && !f(&vi)) { ma = vi.dwMajorVersion; mi = vi.dwMinorVersion; bu = vi.dwBuildNumber; } }
     static const wchar_t *tn[3] = {L"default", L"dark", L"light"}; int th = themeNow();
     wchar_t pl[600] = L""; for (int i = 0; i < NPLG; i++) if (PLG[i].on) { if (pl[0]) wcsncat(pl, L", ", 599 - wcslen(pl)); wcsncat(pl, PLG[i].name, 599 - wcslen(pl)); if (!PLG[i].mod) wcsncat(pl, L" (not loaded)", 599 - wcslen(pl)); }
-    _snwprintf(o, n, L"JawBreaker Dev. %ls (JDH %ls · engine 1.9.1)\r\nWindows %lu.%lu.%lu (%ls)\r\nUI: %ls · theme %ls · scale %d%%\r\nplugins: %ls%ls",
+    _snwprintf(o, n, L"JawBreaker Dev. %ls (JDH %ls · engine 1.9.2)\r\nWindows %lu.%lu.%lu (%ls)\r\nUI: %ls · theme %ls · scale %d%%\r\nplugins: %ls%ls",
         JDH_VER_W, JDH_VER_W, ma, mi, bu, sizeof(void *) == 8 ? L"x64" : L"x86", LANGCODE[LANG], th < 3 ? tn[th] : PTSEL, DPI * 100 / 96, pl[0] ? pl : L"-", SAFE ? L" · safe mode" : L"");
     o[n - 1] = 0;
 }
@@ -2908,7 +2931,7 @@ static int logJump(int line) {
 #define SBH (HIDEP[JDH_PANE_STATUS] ? 0 : SC(26))
 #define STW (HIDEP[JDH_PANE_STRIP] ? 0 : SC(40))
 #define TABH (HIDEP[JDH_PANE_TABS] ? 0 : SC(36))
-#define GUTW (HIDEP[JDH_PANE_GUTTER] ? 0 : SC(52))
+#define GUTW (HIDEP[JDH_PANE_GUTTER] ? 0 : SC(52 * (ZOOM > 100 ? ZOOM : 100) / 100))
 #define PHEAD SC(32)
 #define PWID ((EXPL || PANON >= 0) && !HIDEP[JDH_PANE_PROJECT] ? SC(260) : 0)
 #define RSTW (NPLS && !HIDEP[JDH_PANE_RIGHT] ? SC(34) : 0)   /* 오른쪽 도구 창 줄 (사이드바가 하나라도 있을 때만) */
@@ -3004,11 +3027,13 @@ static void layout(void) {
     RECT r; GetClientRect(hMain, &r); int W = r.right, H = r.bottom, lh = logH(H), pw = PWID, rt = runTop(H);
     if (hWel && IsWindowVisible(hWel)) { MoveWindow(hWel, 0, 0, W, H, TRUE); return; }
     int by = (SC(40) - SC(30)) / 2;
-    { int tb = !HIDEP[JDH_PANE_TOOLBAR]; const int tbb[8] = {B_MENU, B_PROJ, B_SET, B_STOP, B_CHECK, B_RUN, B_DEBUG, B_SHELL};   /* API 2: 도구 막대 숨김 */
-      for (int i = 0; i < 8; i++) ShowWindow(hBtn[tbb[i]], tb ? SW_SHOW : SW_HIDE); for (int i = 0; i < NPLB; i++) ShowWindow(PLB[i].h, tb ? SW_SHOW : SW_HIDE); }
-    MoveWindow(hBtn[B_MENU], SC(6), by, SC(32), SC(30), TRUE);
+    { int tb = !HIDEP[JDH_PANE_TOOLBAR]; const int tbb[11] = {B_MFILE, B_MEDIT, B_MVIEW, B_MSET, B_PROJ, B_SET, B_STOP, B_CHECK, B_RUN, B_DEBUG, B_SHELL};   /* API 2: 도구 막대 숨김 */
+      for (int i = 0; i < 11; i++) ShowWindow(hBtn[tbb[i]], tb ? SW_SHOW : SW_HIDE); for (int i = 0; i < NPLB; i++) ShowWindow(PLB[i].h, tb ? SW_SHOW : SW_HIDE); }
+    ShowWindow(hBtn[B_MENU], SW_HIDE);   /* 예전 ☰ → 메뉴 막대 (파일 · 편집 · 보기 · 설정 · 0.9.6) */
+    int mx = SC(6);
+    { HDC dc = GetDC(hMain); for (int i = B_MFILE; i <= B_MSET; i++) { wchar_t t[64]; GetWindowTextW(hBtn[i], t, 64); int mw = textW(dc, hFontUI, t) + SC(20); MoveWindow(hBtn[i], mx, by, mw, SC(30), TRUE); mx += mw + SC(2); } ReleaseDC(hMain, dc); }
     { HDC dc = GetDC(hMain); wchar_t t[128]; GetWindowTextW(hBtn[B_PROJ], t, 128); int pw2 = SC(20) + SC(14) + textW(dc, hFontBold, t) + SC(30); ReleaseDC(hMain, dc); if (pw2 > SC(320)) pw2 = SC(320);
-      MoveWindow(hBtn[B_PROJ], SC(44), by, pw2, SC(30), TRUE); }
+      MoveWindow(hBtn[B_PROJ], mx + SC(10), by, pw2, SC(30), TRUE); }
     int bx = W - SC(8);
     const int ord[4] = {B_SET, B_STOP, B_CHECK, B_RUN};
     for (int i = 0; i < 4; i++) { bx -= SC(32); MoveWindow(hBtn[ord[i]], bx, by, SC(32), SC(30), TRUE); bx -= i == 0 ? SC(14) : SC(2); }
@@ -3118,6 +3143,7 @@ static void btnTexts(void) {
     SetWindowTextW(hBtn[B_ADDFILE], L"+"); SetWindowTextW(hBtn[B_ADDDIR], L"🗀"); SetWindowTextW(hBtn[B_RENAMEB], L"✎"); SetWindowTextW(hBtn[B_DELB], L"🗑"); SetWindowTextW(hBtn[B_MOREB], L"⋯"); projTips(); SetWindowTextW(hBtn[B_CLEAR], L"⌫"); SetWindowTextW(hBtn[B_HIDE], L"—");
     SetWindowTextW(hBtn[B_PROJ], PROJ[0] ? baseName(PROJ) : T(S_TITLE_NONE));
     SetWindowTextW(hBtn[B_WNEW], T(S_NEWP)); SetWindowTextW(hBtn[B_WOPEN], T(S_OPENBTN));
+    SetWindowTextW(hBtn[B_MFILE], T(S_MB_FILE)); SetWindowTextW(hBtn[B_MEDIT], T(S_MB_EDIT)); SetWindowTextW(hBtn[B_MVIEW], T(S_MB_VIEW)); SetWindowTextW(hBtn[B_MSET], T(S_MB_SET));
 }
 static void applyLang(void) {
     if (CFG.lang >= 0) LANG = CFG.lang;
@@ -3677,6 +3703,13 @@ static void selftestNext(void) {
           acClose(); PostMessageW(hEdit, WM_KEYDOWN, VK_LEFT, 1); stPump(30); PostMessageW(hEdit, WM_KEYDOWN, VK_RETURN, 1); stPump(30); PostMessageW(hEdit, WM_CHAR, L'x', 1); stPump(60); acClose();
           int L2; wchar_t *w = editTextRE(&L2); for (wchar_t *q = w; *q; q++) if (*q == L'\r') *q = L'|';
           logLine(L"[selftest] indent %ls", w); free(w); }
+        {   /* 편집 메뉴 (0.9.6): 줄 복제 → 아래로 → 주석 → 들여쓰기 → 줄 삭제 · 글자 크기 */
+          SetWindowTextW(hEdit, L"a\rb\rc"); CHARRANGE z = {0, 0}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&z);
+          edDup(); edMove(1); edComment(); edEachLine(1, NULL);
+          int L3; wchar_t *w1 = editTextRE(&L3); for (wchar_t *q = w1; *q; q++) if (*q == L'\r') *q = L'|';
+          edDelLines(); wchar_t *w2 = editTextRE(&L3); for (wchar_t *q = w2; *q; q++) if (*q == L'\r') *q = L'|';
+          int z0 = ZOOM; zoomSet(150); int z1 = ZOOM, g1 = GUTW; zoomSet(z0);
+          logLine(L"[selftest] edit %ls del=%ls zoom=%d gut=%d", w1, w2, z1, g1 > SC(52)); free(w1); free(w2); }
         SetWindowTextW(hEdit, DOCS[CURD].text ? DOCS[CURD].text : L""); recolor(); DOCS[CURD].dirty = 0;
         /* 설명서 */
         if (NDOC) { int k = openFile(DOCP[0], 1); logLine(L"[selftest] doc %ls lines=%d ro=%d", baseName(DOCP[0]), (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0), k >= 0 ? DOCS[k].ro : -1); }
@@ -3708,6 +3741,7 @@ static void selftestNext(void) {
               int k = treeParam(it); if (k < 0 || k >= NTP) continue;
               if (!_wcsicmp(TPATHS[k], f1)) src = it; if (!_wcsicmp(TPATHS[k], d1)) dst = it; }
           _snwprintf(p, MAX_PATH + 8, L"%ls-tree.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+          for (int mi = 0; mi < 3; mi++) { MBSHOT = mi + 1; SetTimer(NULL, 0, 500, mbarShotT); mbarOpen(mi); stPump(50); }   /* 메뉴 막대: 파일 · 편집 · 보기 를 연 그림 (-mfile · -medit · -mview) */
           int okm = 0;
           if (src && dst) {
               RECT rs, rd; *(HTREEITEM *)&rs = src; SendMessageW(hTree, TVM_GETITEMRECT, FALSE, (LPARAM)&rs); *(HTREEITEM *)&rd = dst; SendMessageW(hTree, TVM_GETITEMRECT, FALSE, (LPARAM)&rd);
@@ -3788,16 +3822,389 @@ static void selftestNext(void) {
         DestroyWindow(hMain); return; }
     }
 }
+/* ================= 메뉴 막대 (파일 · 편집 · 보기 · 설정 · 0.9.6) =================
+ *   요즘 프로그램처럼 맨 위 왼쪽에 네 단어 — 파일 · 편집 · 보기 = 내림 메뉴 (열린 채로 옆 단어에 마우스를 올리거나 ← → 를 누르면 옆 메뉴로) · 설정 = 설정 창
+ *   예전 ☰ 메뉴의 항목은 모두 파일 메뉴로 옮김 (API 2 menuHide 도 그대로 · 플러그인 명령도 파일 메뉴 아래) */
+static HFONT mkFont(int px, int weight, const wchar_t *face);
+enum { ID_E_UNDO = 1000, ID_E_REDO, ID_E_CUT, ID_E_COPY, ID_E_PASTE, ID_E_SELALL, ID_E_CLIP, ID_E_FIND, ID_E_REPL, ID_E_GOTO, ID_E_DUP, ID_E_DELLN, ID_E_UP, ID_E_DOWN, ID_E_COMMENT, ID_E_INDENT, ID_E_OUTDENT,
+       ID_V_ZIN = 1040, ID_V_ZOUT, ID_V_ZRESET, ID_V_PROJ, ID_V_LOG, ID_V_FULL,
+       ID_V_TH0 = 1060,   /* + 테마 번호 (0 기본 · 1 다크 · 2 라이트 · 3 + k = 플러그인 테마) */
+       ID_F_REOPEN = 1100, ID_F_CLOSETAB, ID_F_RECENT, ID_F_EXIT, ID_MB_LAST = 1199 };
+static int MBCUR = -1, MBNEXT = -1, MBLASTI = -1; static HHOOK MBHOOK; static DWORD MBSHUT;
+static int mbarIsOpen(HWND b) { return MBCUR >= 0 && hBtn[B_MFILE + MBCUR] == b; }
+static LRESULT CALLBACK mbarHook(int code, WPARAM wp, LPARAM lp) {
+    if (code == MSGF_MENU && MBCUR >= 0) {
+        MSG *m = (MSG *)lp;
+        if (m->message == WM_MOUSEMOVE) {
+            POINT p; GetCursorPos(&p);
+            for (int i = 0; i < 3; i++) if (i != MBCUR) { RECT r; GetWindowRect(hBtn[B_MFILE + i], &r); if (PtInRect(&r, p)) { MBNEXT = i; EndMenu(); break; } }
+        }
+        else if (m->message == WM_KEYDOWN && (m->wParam == VK_LEFT || m->wParam == VK_RIGHT)) { MBNEXT = (MBCUR + (m->wParam == VK_RIGHT ? 1 : 2)) % 3; EndMenu(); }
+    }
+    return CallNextHookEx(MBHOOK, code, wp, lp);
+}
+/* ---- 코드 칸 도우미 (RichEdit: 줄 바꿈 = \r 한 칸) ---- */
+static int edWritable(void) { return CURD >= 0 && !DOCS[CURD].ro && !DOCS[CURD].kind && IsWindowVisible(hEdit); }
+static LONG edLen(void) { GETTEXTLENGTHEX gl = {GTL_NUMCHARS | GTL_PRECISE, 1200}; return (LONG)SendMessageW(hEdit, EM_GETTEXTLENGTHEX, (WPARAM)&gl, 0); }
+static wchar_t *edRange(LONG a, LONG b) { if (b < a) b = a; wchar_t *w = malloc((b - a + 2) * sizeof(wchar_t)); TEXTRANGEW tr = {{a, b}, w}; int n = b > a ? (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr) : 0; w[n > 0 ? n : 0] = 0; return w; }
+static int edLine(LONG cp) { return (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cp); }
+static LONG edLineStart(int l) { LONG c = l < (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0) ? (LONG)SendMessageW(hEdit, EM_LINEINDEX, l, 0) : -1; return c < 0 ? edLen() : c; }
+/* 선택이 걸친 줄 [l0, l1] · 글자 [a, b) (마지막 줄의 줄 바꿈까지 · 글 끝 줄이면 없음) */
+static void edSelLines(CHARRANGE *cr, int *l0, int *l1, LONG *a, LONG *b) {
+    SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)cr);
+    *l0 = edLine(cr->cpMin); LONG e = cr->cpMax;
+    if (cr->cpMax > cr->cpMin && edLineStart(edLine(cr->cpMax)) == cr->cpMax) e--;   /* 다음 줄 첫머리까지 고른 것 = 그 줄은 빼고 */
+    *l1 = edLine(e); if (*l1 < *l0) *l1 = *l0;
+    *a = edLineStart(*l0); *b = edLineStart(*l1 + 1);
+}
+static void edReplace(LONG a, LONG b, const wchar_t *t, LONG s0, LONG s1) {   /* [a, b) → t (되돌리기 한 번) · 그 뒤 선택 [s0, s1) */
+    CHARRANGE r = {a, b}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&r); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)t);
+    CHARRANGE s = {s0, s1}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&s); SendMessageW(hEdit, EM_SCROLLCARET, 0, 0);
+}
+static void edDup(void) {   /* 줄 복제 (Ctrl+D): 고른 줄들을 바로 아래에 한 번 더 · 선택은 새 줄로 */
+    if (!edWritable()) return;
+    CHARRANGE cr; int l0, l1; LONG a, b; edSelLines(&cr, &l0, &l1, &a, &b);
+    wchar_t *t = edRange(a, b); size_t n = wcslen(t); wchar_t *ins = malloc((n + 2) * sizeof(wchar_t));
+    if (n && t[n - 1] == L'\r') wcscpy(ins, t); else { ins[0] = L'\r'; wcscpy(ins + 1, t); }
+    LONG add = (LONG)wcslen(ins); edReplace(b, b, ins, cr.cpMin + add, cr.cpMax + add); free(ins); free(t);
+}
+static void edDelLines(void) {   /* 줄 삭제 (Ctrl+Shift+K) */
+    if (!edWritable()) return;
+    CHARRANGE cr; int l0, l1; LONG a, b; edSelLines(&cr, &l0, &l1, &a, &b);
+    wchar_t *t = edRange(a, b); size_t n = wcslen(t); LONG da = a, caret = a;
+    if (!(n && t[n - 1] == L'\r') && a > 0) { da = a - 1; caret = edLineStart(l0 - 1); }   /* 글 끝 줄 = 앞 줄의 줄 바꿈을 지움 */
+    free(t); edReplace(da, b, L"", caret, caret);
+}
+static void edMove(int dir) {   /* 줄 위로 · 아래로 (Alt+↑ · Alt+↓) */
+    if (!edWritable()) return;
+    CHARRANGE cr; int l0, l1; LONG a, b; edSelLines(&cr, &l0, &l1, &a, &b);
+    if (dir < 0) {
+        if (l0 == 0) return;
+        LONG pa = edLineStart(l0 - 1); wchar_t *T = edRange(a, b), *P = edRange(pa, a); size_t tn = wcslen(T), pn = wcslen(P);
+        wchar_t *o = malloc((tn + pn + 2) * sizeof(wchar_t));
+        if (tn && T[tn - 1] == L'\r') { wcscpy(o, T); wcscat(o, P); }
+        else { wcscpy(o, T); wcscat(o, L"\r"); wcsncat(o, P, pn ? pn - 1 : 0); }   /* 옮기는 줄이 글 끝 = 줄 바꿈 자리를 바꿈 */
+        edReplace(pa, b, o, cr.cpMin - (LONG)pn, cr.cpMax - (LONG)pn); free(o); free(T); free(P);
+    } else {
+        if (b >= edLen()) return;
+        LONG nb = edLineStart(l1 + 2); wchar_t *T = edRange(a, b), *N = edRange(b, nb); size_t tn = wcslen(T), nn = wcslen(N);
+        int nl = nn && N[nn - 1] == L'\r'; wchar_t *o = malloc((tn + nn + 2) * sizeof(wchar_t));
+        if (nl) { wcscpy(o, N); wcscat(o, T); } else { wcscpy(o, N); wcscat(o, L"\r"); wcsncat(o, T, tn ? tn - 1 : 0); }
+        LONG sh = (LONG)nn + (nl ? 0 : 1); edReplace(a, nb, o, cr.cpMin + sh, cr.cpMax + sh); free(o); free(T); free(N);
+    }
+}
+/* 줄마다 고치기: fn(줄, 길이, 출력) → 고친 줄 · 고른 줄 전체가 한 번에 바뀜 (되돌리기 한 번) */
+static void edEachLine(int mode, const wchar_t *mk) {   /* mode 0 = 주석 켜기/끄기 (mk) · 1 = 들여쓰기 · 2 = 내어쓰기 */
+    if (!edWritable()) return;
+    CHARRANGE cr; int l0, l1; LONG a, b; edSelLines(&cr, &l0, &l1, &a, &b);
+    wchar_t *t = edRange(a, b); size_t n = wcslen(t); if (n && t[n - 1] == L'\r') t[--n] = 0;
+    size_t mkn = mk ? wcslen(mk) : 0;
+    int allc = 1, any = 0, mind = 1 << 30;   /* 주석: 빈 줄이 아닌 모든 줄이 mk 로 시작하면 끔 · 아니면 가장 얕은 들여쓰기 자리에 넣음 */
+    for (size_t i = 0; i <= n;) { size_t e = i; while (e < n && t[e] != L'\r') e++; size_t k = i; while (k < e && (t[k] == L' ' || t[k] == L'\t')) k++;
+        if (k < e) { any = 1; if ((int)(k - i) < mind) mind = (int)(k - i); if (!(mode == 0 && e - k >= mkn && !wcsncmp(t + k, mk, mkn))) allc = 0; } i = e + 1; }
+    if (mode == 0 && !any) { free(t); return; }
+    wchar_t *o = malloc((n * 2 + (size_t)(l1 - l0 + 1) * (mkn + 6) + 8) * sizeof(wchar_t)); size_t on = 0; LONG d0 = 0;
+    for (size_t i = 0; i <= n;) {
+        size_t e = i; while (e < n && t[e] != L'\r') e++; size_t k = i; while (k < e && (t[k] == L' ' || t[k] == L'\t')) k++;
+        size_t lo = on; int blank = k == e;
+        if (mode == 0 && !blank) {
+            if (allc) { wmemcpy(o + on, t + i, k - i); on += k - i; size_t s = k + mkn; if (s < e && t[s] == L' ') s++; wmemcpy(o + on, t + s, e - s); on += e - s; }
+            else { wmemcpy(o + on, t + i, mind); on += mind; wmemcpy(o + on, mk, mkn); on += mkn; o[on++] = L' '; wmemcpy(o + on, t + i + mind, e - i - mind); on += e - i - mind; }
+        } else if (mode == 1 && !blank) { for (int s = 0; s < 4; s++) o[on++] = L' '; wmemcpy(o + on, t + i, e - i); on += e - i; }
+        else if (mode == 2) { size_t c = 0; if (i < e && t[i] == L'\t') c = 1; else while (c < 4 && i + c < e && t[i + c] == L' ') c++; wmemcpy(o + on, t + i + c, e - i - c); on += e - i - c; }
+        else { wmemcpy(o + on, t + i, e - i); on += e - i; }
+        if (i == (size_t)(cr.cpMin - a) || (i < (size_t)(cr.cpMin - a) && (size_t)(cr.cpMin - a) <= e)) d0 = (LONG)(on - lo) - (LONG)(e - i);   /* 커서 줄이 늘어난 만큼 */
+        if (e < n) o[on++] = L'\r'; i = e + 1;
+    }
+    o[on] = 0;
+    if (cr.cpMin == cr.cpMax) { LONG c = cr.cpMin + d0; if (c < a) c = a; edReplace(a, a + (LONG)n, o, c, c); }   /* 선택 없음 = 커서 자리 유지 */
+    else edReplace(a, a + (LONG)n, o, a, a + (LONG)on);
+    free(o); free(t);
+}
+static void edComment(void) {
+    if (CURD < 0) return; int lg = langOf(DOCS[CURD].path);
+    if (lg == LG_JSON || lg == LG_PLAIN || lg == LG_MD) return;
+    edEachLine(0, lg == LG_PY ? L"#" : lg == LG_BAT ? L"REM" : L"//");
+}
+static void cmdGoto(void) {
+    if (CURD < 0 || DOCS[CURD].kind) return;
+    int n = (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0); wchar_t ttl[96], t[MAX_PATH]; _snwprintf(ttl, 96, T(S_GOTO_ASK), n); ttl[95] = 0;
+    CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); wchar_t cur[16]; _snwprintf(cur, 16, L"%d", edLine(cr.cpMax) + 1); cur[15] = 0;
+    if (!inputBox(ttl, cur, t)) return;
+    int l = _wtoi(t); if (l < 1) l = 1; if (l > n) l = n;
+    LONG c = edLineStart(l - 1); CHARRANGE s = {c, c}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&s); SendMessageW(hEdit, EM_SCROLLCARET, 0, 0); SetFocus(hEdit);
+}
+static void reopenClosed(void) {
+    while (NCLOSED > 0) { wchar_t p[MAX_PATH]; wcscpy(p, CLOSED[--NCLOSED]); if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) { openFile(p, 0); return; } }
+}
+/* ---- 클립보드 기록 (편집 → 클립보드 기록 · Ctrl+Shift+V): Dev. 가 켜져 있는 동안 복사된 글자 (24개 · 메모리에만) ---- */
+#define NCLIPMAX 24
+static wchar_t *CLIPH[NCLIPMAX]; static int NCLIP, CLIPSEL = -1;
+static void clipGrab(void) {
+    if (!IsClipboardFormatAvailable(CF_UNICODETEXT) || !OpenClipboard(hMain)) return;
+    HANDLE g = GetClipboardData(CF_UNICODETEXT); const wchar_t *s = g ? (const wchar_t *)GlobalLock(g) : NULL;
+    if (s && s[0]) {
+        size_t n = wcslen(s); if (n > 65536) n = 65536;
+        int hit = -1; for (int i = 0; i < NCLIP; i++) if (wcslen(CLIPH[i]) == n && !wcsncmp(CLIPH[i], s, n)) { hit = i; break; }
+        if (hit >= 0) { wchar_t *x = CLIPH[hit]; memmove(CLIPH + 1, CLIPH, hit * sizeof *CLIPH); CLIPH[0] = x; }   /* 같은 글 = 맨 위로 */
+        else {
+            wchar_t *c = malloc((n + 1) * sizeof(wchar_t));
+            if (c) { wmemcpy(c, s, n); c[n] = 0; if (NCLIP == NCLIPMAX) free(CLIPH[--NCLIP]); memmove(CLIPH + 1, CLIPH, NCLIP * sizeof *CLIPH); CLIPH[0] = c; NCLIP++; }
+        }
+    }
+    if (s) GlobalUnlock(g);
+    CloseClipboard();
+}
+static int clipCmd(HWND d, int id, int code) {
+    HWND lb = GetDlgItem(d, ID_D_FIRST + 95);
+    if ((id == ID_D_FIRST + 95 && code == LBN_DBLCLK) || id == IDOK) { CLIPSEL = (int)SendMessageW(lb, LB_GETCURSEL, 0, 0); return CLIPSEL >= 0; }
+    if (id == ID_D_FIRST + 96) { for (int i = 0; i < NCLIP; i++) free(CLIPH[i]); NCLIP = 0; SendMessageW(lb, LB_RESETCONTENT, 0, 0); SetDlgItemTextW(d, ID_D_FIRST + 97, T(S_CLIP_NONE)); }
+    return 0;
+}
+static void cmdClip(void) {
+    DlgCtx c = {0, 0, clipCmd}; int W = SC(600), M = SC(20), LH = SC(300);
+    HWND d = dlgNew(T(S_E_CLIP), W, SC(420), &c);
+    HWND hint = dlgLabel(d, M, SC(14), W - 2 * M, SC(22), NCLIP ? T(S_CLIP_HINT) : T(S_CLIP_NONE), 1); SetWindowLongPtrW(hint, GWLP_ID, ID_D_FIRST + 97);
+    HWND lb = CreateWindowExW(0, L"LISTBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | WS_BORDER | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, M, SC(44), W - 2 * M, LH, d, (HMENU)(INT_PTR)(ID_D_FIRST + 95), GetModuleHandleW(NULL), NULL);
+    SendMessageW(lb, WM_SETFONT, (WPARAM)hFontLog, TRUE); SendMessageW(lb, LB_SETITEMHEIGHT, 0, SC(24)); darkScroll(lb);
+    for (int i = 0; i < NCLIP; i++) {   /* 한 줄로: 줄 바꿈 = ⏎ · 탭 = 빈칸 · 길면 … */
+        wchar_t one[164]; int k = 0; const wchar_t *p = CLIPH[i];
+        for (; *p && k < 150; p++) { if (*p == L'\n' && p > CLIPH[i] && p[-1] == L'\r') continue; one[k++] = (*p == L'\r' || *p == L'\n') ? L'⏎' : *p == L'\t' ? L' ' : *p; }
+        if (*p) one[k++] = L'…'; one[k] = 0; SendMessageW(lb, LB_ADDSTRING, 0, (LPARAM)one);
+    }
+    if (NCLIP) SendMessageW(lb, LB_SETCURSEL, 0, 0);
+    int y = SC(44) + LH + SC(14);
+    dlgButton(d, ID_D_FIRST + 96, M, y, SC(120), SC(30), T(S_CLIP_CLEAR), BS_J_PLAIN);
+    dlgButton(d, IDCANCEL, W - M - SC(110) * 2 - SC(8), y, SC(110), SC(30), T(S_CLOSE), BS_J_PLAIN);
+    dlgButton(d, IDOK, W - M - SC(110), y, SC(110), SC(30), T(S_E_PASTE), BS_J_PRIMARY);
+    dlgFit(d, y + SC(30) + SC(16));
+    CLIPSEL = -1; int r = dlgRun(d, &c, lb);
+    if (r != IDCANCEL && CLIPSEL >= 0 && CLIPSEL < NCLIP && edWritable()) {
+        size_t n = wcslen(CLIPH[CLIPSEL]); wchar_t *t = malloc((n + 1) * sizeof(wchar_t)); size_t o = 0;
+        for (size_t i = 0; i < n; i++) { if (CLIPH[CLIPSEL][i] == L'\n' && i && CLIPH[CLIPSEL][i - 1] == L'\r') continue; t[o++] = CLIPH[CLIPSEL][i] == L'\n' ? L'\r' : CLIPH[CLIPSEL][i]; }   /* \r\n · \n → \r (RichEdit 줄 바꿈) */
+        t[o] = 0; SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)t); free(t);
+    }
+    if (IsWindowVisible(hEdit)) SetFocus(hEdit);
+}
+/* ---- 글자 크기 (보기 → 글자 크게 · 작게 · 원래 크기 · Ctrl+= · Ctrl+- · Ctrl+0 · Ctrl+휠): 코드 칸 · 자동완성 · 줄 번호 ---- */
+static void zoomSet(int z) {
+    if (z < 50) z = 50; if (z > 300) z = 300; if (z == ZOOM) { status(T(S_ZOOMED), ZOOM); return; }
+    ZOOM = z; cfgSave();
+    HFONT old = hFontCode; hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, L"Consolas");
+    SendMessageW(hAc, WM_SETFONT, (WPARAM)hFontCode, FALSE);
+    int ro = (GetWindowLongPtrW(hEdit, GWL_STYLE) & ES_READONLY) != 0; if (ro) SendMessageW(hEdit, EM_SETREADONLY, FALSE, 0);
+    DWORD em = (DWORD)SendMessageW(hEdit, EM_SETEVENTMASK, 0, 0); long fz = 0; COLORING = 1;
+    if (TDOC) { TDOC->lpVtbl->Undo(TDOC, tomSuspend, NULL); TDOC->lpVtbl->Freeze(TDOC, &fz); }   /* 되돌리기 기록에 남기지 않음 */
+    SendMessageW(hEdit, WM_SETFONT, (WPARAM)hFontCode, FALSE);
+    if (TDOC) {
+        ITextRange *r = NULL;
+        if (SUCCEEDED(TDOC->lpVtbl->Range(TDOC, 0, edLen() + 1, &r)) && r) {
+            ITextFont *f = NULL; if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetSize(f, 10.5f * ZOOM / 100); f->lpVtbl->Release(f); }
+            ITextPara *p = NULL; if (SUCCEEDED(r->lpVtbl->GetPara(r, &p)) && p) { p->lpVtbl->SetLineSpacing(p, 4 /* tomLineSpaceExactly */, 16.5f * ZOOM / 100); p->lpVtbl->Release(p); }
+            r->lpVtbl->Release(r);
+        }
+        TDOC->lpVtbl->Unfreeze(TDOC, &fz); TDOC->lpVtbl->Undo(TDOC, tomResume, NULL);
+    }
+    COLORING = 0; SendMessageW(hEdit, EM_SETEVENTMASK, 0, em); if (ro) SendMessageW(hEdit, EM_SETREADONLY, TRUE, 0);
+    DeleteObject(old); layout(); recolor(); InvalidateRect(hGut, NULL, FALSE);
+    status(T(S_ZOOMED), ZOOM);
+}
+static void themePick(int t) {
+    if (t < 3) { CFG.mono = t; PTSEL[0] = 0; } else if (t - 3 < NPTH) wcscpy(PTSEL, PTH[t - 3].name); else return;
+    cfgSave(); applyTheme();
+}
+static int FULLS; static WINDOWPLACEMENT FULLWP;
+static void fullToggle(void) {   /* 전체 화면 (F11 · 디버거로 멈춘 동안은 F11 = 들어가기) */
+    DWORD st = (DWORD)GetWindowLongW(hMain, GWL_STYLE);
+    if (!FULLS) {
+        MONITORINFO mi; mi.cbSize = sizeof mi; FULLWP.length = sizeof FULLWP;
+        if (!GetWindowPlacement(hMain, &FULLWP) || !GetMonitorInfoW(MonitorFromWindow(hMain, MONITOR_DEFAULTTONEAREST), &mi)) return;
+        SetWindowLongW(hMain, GWL_STYLE, st & ~WS_OVERLAPPEDWINDOW);
+        SetWindowPos(hMain, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+        FULLS = 1;
+    } else {
+        SetWindowLongW(hMain, GWL_STYLE, st | WS_OVERLAPPEDWINDOW); SetWindowPlacement(hMain, &FULLWP);
+        SetWindowPos(hMain, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+        FULLS = 0;
+    }
+}
+/* ---- 경로 끌어다 놓기: 탐색기 (프로젝트 · Windows) 의 파일을 코드에 놓으면 그 자리에 프로젝트 기준 경로 ("img/a.png")
+ *      놓은 곳이 "…" 안이면 그 따옴표 안을 경로로 바꿈 (경로 칸 자동완성) · 아니면 "경로" 를 넣음 ---- */
+static void relPath(const wchar_t *full, wchar_t *out) {
+    size_t n = wcslen(PROJ);
+    if (n && !_wcsnicmp(full, PROJ, n) && (full[n] == L'\\' || full[n] == L'/' || !full[n])) wcscpy(out, full + n + (full[n] ? 1 : 0)); else wcscpy(out, full);
+    for (wchar_t *p = out; *p; p++) if (*p == L'\\') *p = L'/';
+}
+static int edPathAt(LONG at, const wchar_t *full) {
+    if (!edWritable() || !full[0]) return 0;
+    wchar_t rel[MAX_PATH]; relPath(full, rel); LONG rn = (LONG)wcslen(rel);
+    int l = edLine(at); LONG ls = edLineStart(l), le = edLineStart(l + 1); wchar_t *t = edRange(ls, le); int n = (int)wcslen(t), k = (int)(at - ls);
+    int qs = -1, qe = -1;
+    for (int i = 0; i < n; i++) {
+        if (t[i] == L'/' && i + 1 < n && t[i + 1] == L'/') break;   /* 주석 */
+        if (t[i] != L'"') continue;
+        int j = i + 1; while (j < n && t[j] != L'"' && t[j] != L'\r') { if (t[j] == L'\\' && j + 1 < n) j++; j++; }
+        if (k > i && k <= j && j < n && t[j] == L'"') { qs = i; qe = j; break; }
+        i = j;
+    }
+    if (qs >= 0) edReplace(ls + qs + 1, ls + qe, rel, ls + qs + 1 + rn, ls + qs + 1 + rn);
+    else { wchar_t q[MAX_PATH + 4]; _snwprintf(q, MAX_PATH + 4, L"\"%ls\"", rel); q[MAX_PATH + 3] = 0; edReplace(at, at, q, at + rn + 2, at + rn + 2); }
+    free(t); SetFocus(hEdit); status(T(S_PATHIN), rel); return 1;
+}
+static int edDropPath(const wchar_t *full, POINT sp) {   /* sp = 화면 좌표 · 코드 칸 위가 아니면 0 */
+    if (WindowFromPoint(sp) != hEdit) return 0;
+    POINT cp = sp; ScreenToClient(hEdit, &cp); POINTL pl = {cp.x, cp.y};
+    return edPathAt((LONG)SendMessageW(hEdit, EM_CHARFROMPOS, 0, (LPARAM)&pl), full);
+}
+/* Windows 탐색기에서 끌어온 파일 · 폴더 → 프로젝트의 그 폴더로 복사 (같은 이름이면 Windows 가 물어봄) · 복사한 곳 (dst) */
+static int copyInto(const wchar_t *src, const wchar_t *dir, wchar_t *dst) {
+    _snwprintf(dst, MAX_PATH, L"%ls\\%ls", dir, baseName(src)); dst[MAX_PATH - 1] = 0;
+    size_t n = wcslen(PROJ); if (!_wcsnicmp(src, PROJ, n) && (src[n] == L'\\' || !src[n])) { wcscpy(dst, src); return 1; }   /* 이미 프로젝트 안 = 그대로 */
+    wchar_t from[MAX_PATH + 2], to[MAX_PATH + 2]; ZeroMemory(from, sizeof from); ZeroMemory(to, sizeof to); wcsncpy(from, src, MAX_PATH - 1); wcsncpy(to, dir, MAX_PATH - 1);
+    SHFILEOPSTRUCTW op; ZeroMemory(&op, sizeof op); op.hwnd = hMain; op.wFunc = FO_COPY; op.pFrom = from; op.pTo = to; op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR;
+    return SHFileOperationW(&op) == 0 && !op.fAnyOperationsAborted;
+}
+static void dropFiles(HDROP hd, int toEdit, LONG cp) {   /* toEdit = 코드 칸 (cp = 글자 자리) · 아니면 놓은 곳 (탐색기 폴더 · 그 밖 = 프로젝트 최상위) */
+    UINT cnt = DragQueryFileW(hd, 0xFFFFFFFF, NULL, 0); POINT dp = {0, 0}; DragQueryPoint(hd, &dp); ClientToScreen(hMain, &dp);
+    int copied = 0; wchar_t last[MAX_PATH] = L"";
+    for (UINT i = 0; i < cnt; i++) {
+        wchar_t f[MAX_PATH]; DragQueryFileW(hd, i, f, MAX_PATH); size_t L = wcslen(f);
+        if (L > 4 && !_wcsicmp(f + L - 4, L".jbp")) { plInstallJbp(hMain, f); continue; }   /* .jbp = 플러그인 설치 */
+        if (!PROJ[0]) continue;
+        wchar_t dir[MAX_PATH]; wcscpy(dir, PROJ);
+        if (!toEdit && WindowFromPoint(dp) == hTree) { POINT tp = dp; ScreenToClient(hTree, &tp); dropTarget(tp, dir); if (!dir[0]) wcscpy(dir, PROJ); }
+        wchar_t dst[MAX_PATH]; if (!copyInto(f, dir, dst)) continue;
+        if (_wcsicmp(dst, f)) { copied++; wcscpy(last, dst); }
+        if (toEdit) { edPathAt(cp, dst); cp += 0; toEdit = 0; }   /* 코드에는 첫 파일만 */
+    }
+    if (copied) { treeReload(); status(T(S_COPIEDIN), baseName(last)); }
+}
+static HMENU mbarBuild(int i) {
+    HMENU m = menuNew(); int p = PROJ[0] != 0, run = childProc != NULL, ed = edWritable(), tx = CURD >= 0 && !DOCS[CURD].kind;
+#define MADD(k, id, ic, tx_, ky, ck) if (!MHIDE[k]) menuAdd(m, id, ic, tx_, ky, ck)   /* API 2 menuHide */
+    if (i == 0) {   /* 파일 */
+        MADD(JDH_M_NEWFILE, ID_C_NEWFILE, L"+", T(S_NEWFILE), L"Ctrl+N", 0);
+        MADD(JDH_M_NEWPROJECT, ID_C_NEWP, L"", T(S_NEWP), L"Ctrl+Shift+N", 0);
+        MADD(JDH_M_OPEN, ID_C_OPEN, L"", T(S_OPEN), L"Ctrl+O", 0);
+        menuAdd(m, ID_F_RECENT, L"", T(S_F_RECENT), NULL, 0);
+        menuSep(m);
+        MADD(JDH_M_SAVE, ID_C_SAVE, L"", T(S_SAVE), L"Ctrl+S", 0);
+        menuAdd(m, ID_F_CLOSETAB, L"", T(S_F_CLOSETAB), L"Ctrl+W", 0);
+        menuAdd(m, ID_F_REOPEN, L"", T(S_F_REOPEN), L"Ctrl+Shift+T", 0);
+        MADD(JDH_M_CLOSEPROJECT, ID_C_CLOSEP, L"", T(S_CLOSEPROJ), NULL, 0);
+        menuSep(m);
+        menuAdd(m, ID_M_IMPORT, L"⤓", T(S_IMPORT), NULL, 0); menuAdd(m, ID_M_ZIP, L"⇪", T(S_ZIP), NULL, 0);
+        if (!MHIDE[JDH_M_CHECK] || !MHIDE[JDH_M_HTML] || !MHIDE[JDH_M_EXE] || !MHIDE[JDH_M_APK]) menuSep(m);
+        MADD(JDH_M_CHECK, ID_C_CHECK, L"✓", T(S_CHECK), L"F7", 0);
+        MADD(JDH_M_HTML, ID_C_HTML, L"", T(S_M_HTML), NULL, 0);
+        MADD(JDH_M_EXE, ID_C_EXE, L"", T(S_M_EXE), NULL, 0);
+        MADD(JDH_M_APK, ID_C_APK, L"", T(S_M_APK), NULL, 0);
+        if (!MHIDE[JDH_M_RUNASK] || !MHIDE[JDH_M_PORT] || !MHIDE[JDH_M_EXPLORE]) menuSep(m);
+        MADD(JDH_M_RUNASK, ID_C_RUNASK, L"", T(S_RUNASK), NULL, CFG.askRun);
+        MADD(JDH_M_PORT, ID_C_PORT, L"", T(S_PB_MENU), NULL, 0);
+        MADD(JDH_M_EXPLORE, ID_C_EXPLORE, L"🔎", T(S_EXPLORE), NULL, 0);
+        if (NPLC) { menuSep(m); for (int k = 0; k < NPLC; k++) menuAdd(m, ID_PL_FIRST + k, L"🧩", PLC[k].menu, PLC[k].keys, 0); }   /* 플러그인 명령 */
+        menuSep(m); menuAdd(m, ID_F_EXIT, L"", T(S_F_EXIT), L"Alt+F4", 0);
+        if (!p) { const int g[] = {ID_C_NEWFILE, ID_C_SAVE, ID_C_EXPLORE, ID_C_CLOSEP, ID_M_IMPORT, ID_M_ZIP}; for (int k = 0; k < 6; k++) EnableMenuItem(m, g[k], MF_GRAYED); }
+        if (!p || run) { const int g[] = {ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK}; for (int k = 0; k < 4; k++) EnableMenuItem(m, g[k], MF_GRAYED); }
+        if (CURD < 0) EnableMenuItem(m, ID_F_CLOSETAB, MF_GRAYED);
+        if (!NCLOSED) EnableMenuItem(m, ID_F_REOPEN, MF_GRAYED);
+    } else if (i == 1) {   /* 편집 */
+        menuAdd(m, ID_E_UNDO, L"↶", T(S_E_UNDO), L"Ctrl+Z", 0); menuAdd(m, ID_E_REDO, L"↷", T(S_E_REDO), L"Ctrl+Y", 0);
+        menuSep(m);
+        menuAdd(m, ID_E_CUT, L"", T(S_E_CUT), L"Ctrl+X", 0); menuAdd(m, ID_E_COPY, L"", T(S_E_COPY), L"Ctrl+C", 0); menuAdd(m, ID_E_PASTE, L"", T(S_E_PASTE), L"Ctrl+V", 0);
+        menuAdd(m, ID_E_SELALL, L"", T(S_E_SELALL), L"Ctrl+A", 0); menuAdd(m, ID_E_CLIP, L"📋", T(S_E_CLIP), L"Ctrl+Shift+V", 0);
+        menuSep(m);
+        menuAdd(m, ID_E_FIND, L"🔍", T(S_E_FIND), L"Ctrl+F", 0); menuAdd(m, ID_E_REPL, L"", T(S_E_REPL), L"Ctrl+H", 0); menuAdd(m, ID_E_GOTO, L"", T(S_E_GOTO), L"Ctrl+G", 0);
+        menuSep(m);
+        menuAdd(m, ID_E_DUP, L"", T(S_E_DUP), L"Ctrl+D", 0); menuAdd(m, ID_E_DELLN, L"", T(S_E_DELLN), L"Ctrl+Shift+K", 0);
+        menuAdd(m, ID_E_UP, L"", T(S_E_UP), L"Alt+↑", 0); menuAdd(m, ID_E_DOWN, L"", T(S_E_DOWN), L"Alt+↓", 0);
+        menuAdd(m, ID_E_COMMENT, L"", T(S_E_COMMENT), L"Ctrl+/", 0);
+        menuAdd(m, ID_E_INDENT, L"", T(S_E_INDENT), L"Tab", 0); menuAdd(m, ID_E_OUTDENT, L"", T(S_E_OUTDENT), L"Shift+Tab", 0);
+        if (!ed || !SendMessageW(hEdit, EM_CANUNDO, 0, 0)) EnableMenuItem(m, ID_E_UNDO, MF_GRAYED);
+        if (!ed || !SendMessageW(hEdit, EM_CANREDO, 0, 0)) EnableMenuItem(m, ID_E_REDO, MF_GRAYED);
+        if (!ed) { const int g[] = {ID_E_CUT, ID_E_PASTE, ID_E_DUP, ID_E_DELLN, ID_E_UP, ID_E_DOWN, ID_E_COMMENT, ID_E_INDENT, ID_E_OUTDENT}; for (int k = 0; k < 9; k++) EnableMenuItem(m, g[k], MF_GRAYED); }
+        if (!tx) { const int g[] = {ID_E_FIND, ID_E_REPL, ID_E_GOTO}; for (int k = 0; k < 3; k++) EnableMenuItem(m, g[k], MF_GRAYED); }
+    } else {   /* 보기 */
+        menuAdd(m, ID_V_ZIN, L"", T(S_V_ZIN), L"Ctrl+=", 0); menuAdd(m, ID_V_ZOUT, L"", T(S_V_ZOUT), L"Ctrl+-", 0); menuAdd(m, ID_V_ZRESET, L"", T(S_V_ZRESET), L"Ctrl+0", 0);
+        menuSep(m);
+        int th = themeNow(); const int tn[3] = {S_V_THDEF, S_V_THDARK, S_V_THLIGHT};
+        for (int t = 0; t < 3; t++) menuAdd(m, ID_V_TH0 + t, L"", T(tn[t]), NULL, th == t);
+        for (int k = 0; k < NPTH && k < 16; k++) menuAdd(m, ID_V_TH0 + 3 + k, L"🧩", PTH[k].name, NULL, th == 3 + k);   /* 플러그인 테마 */
+        menuSep(m);
+        menuAdd(m, ID_V_PROJ, L"", T(S_V_PROJ), L"Alt+1", EXPL && !HIDEP[JDH_PANE_PROJECT]); menuAdd(m, ID_V_LOG, L"", T(S_V_LOG), L"Alt+4", LOGV);
+        menuAdd(m, ID_V_FULL, L"", T(S_V_FULL), L"F11", FULLS);
+        if (ZOOM == 100) EnableMenuItem(m, ID_V_ZRESET, MF_GRAYED);
+    }
+#undef MADD
+    return m;
+}
+static int MBSHOT;   /* 시험 (--shots): 열린 메뉴를 찍고 닫음 */
+static void CALLBACK mbarShotT(HWND h, UINT m, UINT_PTR id, DWORD t) {
+    (void)h; (void)m; (void)t; KillTimer(NULL, id); if (!MBSHOT) return;
+    static const wchar_t *nm[3] = {L"mfile", L"medit", L"mview"}; wchar_t p[MAX_PATH + 16];
+    _snwprintf(p, MAX_PATH + 16, L"%ls-%ls.bmp", SELFOUT, nm[(MBSHOT - 1) % 3]); p[MAX_PATH + 15] = 0; saveScreenOf(hMain, p); MBSHOT = 0; EndMenu();
+}
+static void mbarOpen(int i) {
+    if (i == MBLASTI && GetTickCount() - MBSHUT < 400) { MBLASTI = -1; return; }   /* 열린 메뉴의 단어를 다시 누름 = 닫기만 */
+    HWND keep = GetFocus();
+    while (i >= 0 && i < 3) {
+        MBCUR = i; MBNEXT = -1; InvalidateRect(hBtn[B_MFILE + i], NULL, FALSE);
+        HMENU m = mbarBuild(i); RECT br; GetWindowRect(hBtn[B_MFILE + i], &br);
+        MBHOOK = SetWindowsHookExW(WH_MSGFILTER, mbarHook, NULL, GetCurrentThreadId());
+        int cmd = (int)TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD, br.left, br.bottom + SC(4), 0, hMain, NULL);
+        if (MBHOOK) UnhookWindowsHookEx(MBHOOK); MBHOOK = NULL; DestroyMenu(m);
+        MBCUR = -1; InvalidateRect(hBtn[B_MFILE + i], NULL, FALSE);
+        if (cmd) { MBLASTI = -1; if (keep && IsWindowVisible(keep)) SetFocus(keep); SendMessageW(hMain, WM_COMMAND, cmd, 0); return; }
+        if (MBNEXT < 0) { MBSHUT = GetTickCount(); MBLASTI = i; }
+        i = MBNEXT;
+    }
+    if (keep && IsWindowVisible(keep)) SetFocus(keep);
+}
+static void mbarCmd(int id) {
+    HWND f = GetFocus(), tgt = f == hLog ? hLog : hEdit;
+    switch (id) {
+    case ID_E_UNDO: SendMessageW(hEdit, EM_UNDO, 0, 0); break;
+    case ID_E_REDO: SendMessageW(hEdit, EM_REDO, 0, 0); break;
+    case ID_E_CUT: if (edWritable()) SendMessageW(hEdit, WM_CUT, 0, 0); break;
+    case ID_E_COPY: SendMessageW(tgt, WM_COPY, 0, 0); break;
+    case ID_E_PASTE: if (edWritable()) SendMessageW(hEdit, EM_PASTESPECIAL, CF_UNICODETEXT, 0); break;
+    case ID_E_SELALL: { CHARRANGE a = {0, -1}; SendMessageW(tgt, EM_EXSETSEL, 0, (LPARAM)&a); if (tgt == hLog) return; break; }
+    case ID_E_CLIP: cmdClip(); return;
+    case ID_E_FIND: cmdFind(0); return;
+    case ID_E_REPL: cmdFind(1); return;
+    case ID_E_GOTO: cmdGoto(); return;
+    case ID_E_DUP: edDup(); break;
+    case ID_E_DELLN: edDelLines(); break;
+    case ID_E_UP: edMove(-1); break;
+    case ID_E_DOWN: edMove(1); break;
+    case ID_E_COMMENT: edComment(); break;
+    case ID_E_INDENT: edEachLine(1, NULL); break;
+    case ID_E_OUTDENT: edEachLine(2, NULL); break;
+    case ID_V_ZIN: zoomSet(ZOOM + 10); return;
+    case ID_V_ZOUT: zoomSet(ZOOM - 10); return;
+    case ID_V_ZRESET: zoomSet(100); return;
+    case ID_V_PROJ: EXPL = !EXPL; if (EXPL) PANON = -1; layout(); InvalidateRect(hMain, NULL, FALSE); return;
+    case ID_V_LOG: LOGV = !LOGV; layout(); InvalidateRect(hMain, NULL, FALSE); return;
+    case ID_V_FULL: fullToggle(); return;
+    case ID_F_REOPEN: reopenClosed(); return;
+    case ID_F_CLOSETAB: closeDoc(CURD); return;
+    case ID_F_RECENT: projMenu(); return;
+    case ID_F_EXIT: PostMessageW(hMain, WM_CLOSE, 0, 0); return;
+    default: if (id >= ID_V_TH0 && id < ID_V_TH0 + 3 + NPTH) themePick(id - ID_V_TH0); return;
+    }
+    if (IsWindowVisible(hEdit)) SetFocus(hEdit);
+}
+
 static int DRAG; static int DRAGY0, DRAGH0;
 static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_FINDMSG && WM_FINDMSG) { onFindMsg((FINDREPLACEW*)lp); return 0; }
     switch (msg) {
     case WM_SIZE: layout(); return 0;
-    case WM_DROPFILES: {   /* .jbp 를 끌어다 놓으면 설치 */
-        HDROP hd = (HDROP)wp; UINT cnt = DragQueryFileW(hd, 0xFFFFFFFF, NULL, 0);
-        for (UINT i = 0; i < cnt; i++) { wchar_t f[MAX_PATH]; DragQueryFileW(hd, i, f, MAX_PATH); size_t L = wcslen(f); if (L > 4 && !_wcsicmp(f + L - 4, L".jbp")) plInstallJbp(h, f); }
-        DragFinish(hd); return 0;
+    case WM_DROPFILES: {   /* .jbp = 플러그인 설치 · 그 밖 = 프로젝트로 복사 (탐색기 폴더 위 = 그 폴더 · 0.9.6) */
+        HDROP hd = (HDROP)wp; dropFiles(hd, 0, 0); DragFinish(hd); return 0;
     }
+    case WM_CLIPBOARDUPDATE: clipGrab(); return 0;   /* 클립보드 기록 */
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: {
         PAINTSTRUCT ps; HDC wdc = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r);
@@ -3862,6 +4269,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             case B_DCONT: dbgGo("run"); break; case B_DOVER: dbgGo("over"); break; case B_DINTO: dbgGo("into"); break; case B_DOUT: dbgGo("out"); break;
             case B_RUN: cmdRun(); break; case B_STOP: cmdStop(); break; case B_CHECK: runJdhCmd(L"check", L"jdh check"); break;
             case B_MENU: mainMenu(); break;
+            case B_MFILE: mbarOpen(0); return 0; case B_MEDIT: mbarOpen(1); return 0; case B_MVIEW: mbarOpen(2); return 0; case B_MSET: cmdSettings(); break;
             case B_ADDFILE: selDir(); cmdNewFile(0); break; case B_ADDDIR: selDir(); cmdNewFile(1); break;   /* 선택된 폴더 안에 (웹 판처럼) */
             case B_RENAMEB: if (selPath()) cmdRename(); else status(L"%ls", T(S_PICKFIRST)); break;
             case B_DELB: if (selPath()) cmdDelete(); else status(L"%ls", T(S_PICKFIRST)); break;
@@ -3876,8 +4284,9 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             SetFocus(hEdit); return 0;
         }
         if (id >= ID_R_FIRST && id < ID_R_FIRST + 12) { recentLoad(); int k = id - ID_R_FIRST; if (k < NRECENT) { wchar_t d[MAX_PATH]; wcscpy(d, RECENT[k]); if (!PROJ[0] || _wcsicmp(d, PROJ)) openProject(d); } return 0; }
+        if (id >= ID_E_UNDO && id <= ID_MB_LAST) { mbarCmd(id); return 0; }   /* 메뉴 막대 (편집 · 보기 · 파일 추가 항목) */
         switch (id) {
-        case ID_C_NEWFILE: MENUPATH[0] = 0; cmdNewFile(0); return 0;
+        case ID_C_NEWFILE: if (!PROJ[0]) return 0; MENUPATH[0] = 0; cmdNewFile(0); return 0;
         case ID_C_NEWP: newProjMenu(); return 0;
         case ID_C_OPEN: cmdOpen(); return 0;
         case ID_C_SAVE: saveAll(); tabsChanged(); return 0;
@@ -3894,9 +4303,9 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_C_SETTINGS: cmdSettings(); return 0;
         case ID_C_PORT: cmdPort(); return 0;
         case ID_C_CLOSEP: closeProject(); return 0;
-        case ID_C_EXPLORE: MENUPATH[0] = 0; /* 프로젝트 폴더 */
         case ID_M_IMPORT: cmdImport(); return 0;
         case ID_M_ZIP: cmdZip(); return 0;
+        case ID_C_EXPLORE: MENUPATH[0] = 0; /* 프로젝트 폴더 · 아래 ID_M_EXPLORE 로 이어짐 */
         case ID_M_EXPLORE: { wchar_t d[MAX_PATH]; menuDir(d); ShellExecuteW(hMain, L"explore", d, NULL, NULL, SW_SHOWNORMAL); return 0; }
         case ID_M_NEWFILE: cmdNewFile(0); return 0;
         case ID_M_NEWDIR: cmdNewFile(1); return 0;
@@ -3921,6 +4330,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (el->msg == WM_LBUTTONUP) for (int i = NLK - 1; i >= 0; i--) if (el->chrg.cpMin >= LKS[i].a && el->chrg.cpMin < LKS[i].b) { ShellExecuteW(hMain, L"open", LKS[i].url, NULL, NULL, SW_SHOWNORMAL); return 1; }
             return 0;
         }
+        if (nh->idFrom == ID_EDIT && nh->code == EN_DROPFILES) { ENDROPFILES *df = (ENDROPFILES *)lp; dropFiles((HDROP)df->hDrop, 1, df->cp); return 0; }   /* 코드 칸에 놓은 파일 = 경로 (RichEdit 가 넣지 않게 0) */
         if (nh->idFrom == ID_EDIT && nh->code == EN_SELCHANGE) { InvalidateRect(hPath, NULL, FALSE); InvalidateRect(hGut, NULL, FALSE); return 0; }
         if (nh->idFrom == ID_TREE && nh->code == TVN_SELCHANGEDW) {
             NMTREEVIEWW *tv = (NMTREEVIEWW*)lp; int k = (int)tv->itemNew.lParam;
@@ -3972,17 +4382,18 @@ static void createUI(HINSTANCE hi) {
     wc.hbrBackground = NULL; wc.lpszClassName = L"JawBreakerDev"; wc.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1));
     RegisterClassExW(&wc);
     hMain = CreateWindowExW(0, L"JawBreakerDev", L"JawBreaker Dev.", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, SC(1280), SC(820), NULL, NULL, hi, NULL);
-    DragAcceptFiles(hMain, TRUE);   /* .jbp 끌어다 놓기 = 플러그인 설치 */
+    DragAcceptFiles(hMain, TRUE);   /* .jbp 끌어다 놓기 = 플러그인 설치 · 다른 파일 = 프로젝트로 복사 */
+    AddClipboardFormatListener(hMain);   /* 편집 → 클립보드 기록 */
     darkTitle(hMain);
     /* 글꼴: 화면 글자 = Segoe UI (한글은 맑은 고딕으로 이어짐) · 코드 = Consolas (웹 판 --fs 14px · 줄 22px) */
     hFontUI = mkFont(13, FW_NORMAL, L"Segoe UI"); hFontBold = mkFont(13, FW_SEMIBOLD, L"Segoe UI"); hFontBrand = mkFont(17, FW_BOLD, L"Segoe UI");
     hFontSmall = mkFont(11, FW_NORMAL, L"Segoe UI"); hFontEmoji = mkFont(15, FW_NORMAL, L"Segoe UI Emoji");
-    hFontCode = mkFont(14, FW_NORMAL, L"Consolas"); hFontLog = mkFont(13, FW_NORMAL, L"Consolas"); hFontPath = mkFont(13, FW_NORMAL, L"Segoe UI");
+    hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, L"Consolas"); hFontLog = mkFont(13, FW_NORMAL, L"Consolas"); hFontPath = mkFont(13, FW_NORMAL, L"Segoe UI");
     hFontIcon = mkFont(15, FW_NORMAL, L"Segoe UI Symbol"); hFontTitle = mkFont(15, FW_SEMIBOLD, L"Segoe UI");
     { WNDCLASSEXW wc2; ZeroMemory(&wc2, sizeof wc2); wc2.cbSize = sizeof wc2; wc2.lpfnWndProc = WelProc; wc2.hInstance = hi; wc2.hCursor = LoadCursor(NULL, IDC_ARROW); wc2.lpszClassName = L"JBDevWelcome"; RegisterClassExW(&wc2);
       hWel = CreateWindowExW(0, L"JBDevWelcome", L"", WS_CHILD | WS_CLIPCHILDREN, 0, 0, 10, 10, hMain, NULL, hi, NULL); }
     for (int i = 0; i < B_N; i++) {
-        int st = i == B_PROJ ? BS_J_WIDGET : (i == B_WNEW || i == B_WOPEN) ? (BS_J_PLAIN | BS_J_ONBG) : (i == B_SHELL || (i >= B_DCONT && i <= B_DOUT)) ? BS_J_PLAIN : BS_J_ICON;
+        int st = i == B_PROJ ? BS_J_WIDGET : (i == B_WNEW || i == B_WOPEN) ? (BS_J_PLAIN | BS_J_ONBG) : (i == B_SHELL || (i >= B_DCONT && i <= B_DOUT)) ? BS_J_PLAIN : (i >= B_MFILE && i <= B_MSET) ? BS_J_MBAR : BS_J_ICON;
         hBtn[i] = mkBtn(i == B_WNEW || i == B_WOPEN ? hWel : hMain, ID_BTN + i, L"", st);
     }
     btnTexts();
@@ -3994,8 +4405,8 @@ static void createUI(HINSTANCE hi) {
     hView = mkChild(L"JBDevView", ViewProc, 4321, hi); ShowWindow(hView, SW_HIDE);
     hEdit = CreateWindowExW(0, MSFTEDIT_CLASS, L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_NOHIDESEL | ES_WANTRETURN, 0, 0, 10, 10, hMain, (HMENU)ID_EDIT, hi, NULL);
     SendMessageW(hEdit, EM_SETTEXTMODE, TM_RICHTEXT | TM_MULTILEVELUNDO | TM_MULTICODEPAGE, 0);   /* 색칠하려면 서식 있는 글 (붙여 넣기는 글자만) */
-    SendMessageW(hEdit, WM_SETFONT, (WPARAM)hFontCode, TRUE); SendMessageW(hEdit, EM_SETEVENTMASK, 0, ENM_CHANGE | ENM_SCROLL | ENM_UPDATE | ENM_SELCHANGE); SendMessageW(hEdit, EM_EXLIMITTEXT, 0, 64 * 1024 * 1024);
-    { PARAFORMAT2 pf; ZeroMemory(&pf, sizeof pf); pf.cbSize = sizeof pf; pf.dwMask = PFM_TABSTOPS | PFM_LINESPACING; pf.cTabCount = 32; for (int i = 0; i < 32; i++) pf.rgxTabs[i] = (i + 1) * 4 * 120; pf.bLineSpacingRule = 4; pf.dyLineSpacing = 330; SendMessageW(hEdit, EM_SETPARAFORMAT, 0, (LPARAM)&pf); }
+    SendMessageW(hEdit, WM_SETFONT, (WPARAM)hFontCode, TRUE); SendMessageW(hEdit, EM_SETEVENTMASK, 0, ENM_CHANGE | ENM_SCROLL | ENM_UPDATE | ENM_SELCHANGE | ENM_DROPFILES); SendMessageW(hEdit, EM_EXLIMITTEXT, 0, 64 * 1024 * 1024);
+    { PARAFORMAT2 pf; ZeroMemory(&pf, sizeof pf); pf.cbSize = sizeof pf; pf.dwMask = PFM_TABSTOPS | PFM_LINESPACING; pf.cTabCount = 32; for (int i = 0; i < 32; i++) pf.rgxTabs[i] = (i + 1) * 4 * 120; pf.bLineSpacingRule = 4; pf.dyLineSpacing = 330 * ZOOM / 100; SendMessageW(hEdit, EM_SETPARAFORMAT, 0, (LPARAM)&pf); }
     SendMessageW(hEdit, EM_SETREADONLY, TRUE, 0); darkScroll(hEdit); tomInit();
     hLog = CreateWindowExW(0, MSFTEDIT_CLASS, L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY, 0, 0, 10, 10, hMain, (HMENU)ID_LOG, hi, NULL);
     SendMessageW(hLog, WM_SETFONT, (WPARAM)hFontLog, TRUE); SendMessageW(hLog, EM_EXLIMITTEXT, 0, 16 * 1024 * 1024); SendMessageW(hLog, EM_SETEVENTMASK, 0, ENM_LINK); darkScroll(hLog);
@@ -4082,6 +4493,25 @@ static void handleMsg(MSG *m) {
         if (DBGPAUSE && m->wParam == VK_F10) { dbgGo("over"); return; }
         if (DBGPAUSE && m->wParam == VK_F11) { dbgGo(GetKeyState(VK_SHIFT) < 0 ? "out" : "into"); return; }
         if (m->wParam == VK_F7) { runJdhCmd(L"check", L"jdh check"); return; }
+        if (m->wParam == VK_F11 && !DBGPAUSE) { fullToggle(); return; }   /* 보기 → 전체 화면 */
+        {   /* 메뉴 막대의 단축키 (0.9.6) */
+            int sh = GetKeyState(VK_SHIFT) < 0, ed = m->hwnd == hEdit;
+            if (ctrl && !sh && m->wParam == 'N') { if (PROJ[0]) { MENUPATH[0] = 0; cmdNewFile(0); } return; }
+            if (ctrl && sh && m->wParam == 'N') { newProjMenu(); return; }
+            if (ctrl && sh && m->wParam == 'T') { reopenClosed(); return; }
+            if (ctrl && sh && m->wParam == 'V') { cmdClip(); return; }
+            if (ctrl && !sh && m->wParam == 'G') { cmdGoto(); return; }
+            if (ctrl && (m->wParam == VK_OEM_PLUS || m->wParam == VK_ADD)) { zoomSet(ZOOM + 10); return; }
+            if (ctrl && (m->wParam == VK_OEM_MINUS || m->wParam == VK_SUBTRACT)) { zoomSet(ZOOM - 10); return; }
+            if (ctrl && (m->wParam == '0' || m->wParam == VK_NUMPAD0)) { zoomSet(100); return; }
+            if (ed && ctrl && !sh && m->wParam == 'D') { edDup(); return; }
+            if (ed && ctrl && sh && m->wParam == 'K') { edDelLines(); return; }
+            if (ed && ctrl && (m->wParam == VK_OEM_2 || m->wParam == VK_DIVIDE)) { edComment(); return; }
+            if (ed && !ctrl && m->wParam == VK_TAB) {   /* Shift+Tab = 내어쓰기 · 여러 줄을 고른 Tab = 들여쓰기 */
+                if (sh) { edEachLine(2, NULL); return; }
+                CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); if (cr.cpMax > cr.cpMin && edLine(cr.cpMin) != edLine(cr.cpMax)) { edEachLine(1, NULL); return; }
+            }
+        }
         if (ctrl && m->wParam == 'S') { saveAll(); tabsChanged(); return; }
         if (ctrl && m->wParam == 'O') { cmdOpen(); return; }
         if (ctrl && m->wParam == 'F') { cmdFind(0); return; }
@@ -4093,6 +4523,15 @@ static void handleMsg(MSG *m) {
         if (m->wParam == VK_TAB && m->hwnd == hEdit && !ctrl) { SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"    "); return; }   /* 탭 = 빈칸 4개 */
         if (m->wParam == VK_RETURN && m->hwnd == hEdit && !ctrl && GetKeyState(VK_SHIFT) >= 0 && autoIndentEnter()) return;   /* 자동 들여쓰기 */
     }
+    if (m->message == WM_SYSKEYDOWN && !(m->lParam & (1 << 30))) {   /* Alt+F · E · V = 메뉴 · Alt+↑↓ = 줄 옮기기 · Alt+1 · 4 = 프로젝트 창 · 로그 */
+        WPARAM k = m->wParam;
+        if (k == 'F' || k == 'E' || k == 'V') { if (!HIDEP[JDH_PANE_TOOLBAR] && IsWindowVisible(hBtn[B_MFILE])) mbarOpen(k == 'F' ? 0 : k == 'E' ? 1 : 2); return; }
+        if (k == '1') { mbarCmd(ID_V_PROJ); return; }
+        if (k == '4') { mbarCmd(ID_V_LOG); return; }
+    }
+    if (m->message == WM_SYSKEYDOWN && m->hwnd == hEdit && (m->wParam == VK_UP || m->wParam == VK_DOWN)) { edMove(m->wParam == VK_UP ? -1 : 1); return; }
+    if (m->message == WM_SYSCHAR && m->hwnd == hEdit) return;   /* Alt+글자의 삑 소리 없음 */
+    if (m->message == WM_MOUSEWHEEL && m->hwnd == hEdit && (GET_KEYSTATE_WPARAM(m->wParam) & MK_CONTROL)) { zoomSet(ZOOM + (GET_WHEEL_DELTA_WPARAM(m->wParam) > 0 ? 10 : -10)); return; }   /* Ctrl+휠 = 글자 크기 (RichEdit 자체 확대 대신) */
     if (m->message == WM_CHAR && m->hwnd == hEdit && m->wParam == L' ' && GetKeyState(VK_CONTROL) < 0) return;
     if (m->message == WM_CHAR && m->hwnd == hEdit && m->wParam == L'}' && autoDedent()) return;   /* 줄 첫머리의 '}' 는 한 단계 내어씀 */   /* Ctrl+Space 의 빈칸은 넣지 않음 */
     if (m->message == WM_KEYDOWN && m->hwnd == hEdit && ((GetKeyState(VK_CONTROL) < 0 && m->wParam == 'V') || (GetKeyState(VK_SHIFT) < 0 && m->wParam == VK_INSERT))) { SendMessageW(hEdit, EM_PASTESPECIAL, CF_UNICODETEXT, 0); return; }   /* 붙여 넣기는 글자만 */

@@ -285,7 +285,7 @@ colliders	setMassCenter	func	("id", [x, y])	setMassCenter("$0", [0, 0]);	collide
 colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · 角速度 (度/秒)
 colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · 质量 (默认 = 密度 × 面积 ÷ 10000)
 colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · 冲量 (速度 += 冲量 / 质量)
-colliders	obj	keyword	对象	obj.	col.obj.id.isCollided · collidedObj — 碰撞通知
+colliders	obj	keyword	对象	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.序号) · collidedPointX/Y(.序号) — 碰撞通知
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住屏幕时为 1
 Canvas	setUi	func	("id")	setUi("$0");	Canvas · 把对象固定在摄像机上 (UI · 位置 = 屏幕坐标)
 Canvas	bindInput	func	("按钮 id") to ("按键")	bindInput("$0") to ("");	Canvas · 按住按钮期间视为按住该键 (jaw.isKeyInput)
@@ -354,6 +354,8 @@ jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · 重心
 jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook · 重心
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 开启 · 关闭旋转物理 (所有物体 · 默认关闭)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 旋转物理是否开启 (bit)
+jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · 街机物理 (关闭液体 · 体积 · 风 · 破裂对物体的力 · 整个程序)
+jook	obj	keyword	对象	obj.	jook.obj.id.collidedObjId(.序号) · collidedPointX/Y/Z(.序号) · angle.X/Y/Z — 接触的对象 · 接触点
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · 按压该点 (柔软对象)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 变成真正的软体 (3D · 碰撞形状也变形) · 0 = 恢复刚体

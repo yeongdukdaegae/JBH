@@ -47,7 +47,7 @@ static int strieq(const char *a, const char *b) { for (; *a && *b; a++, b++) if 
 int obj_prop_key(const char *p) {
     static const struct { const char *n; int k; } T_[] = {
         {"position",K_POS},{"pos",K_POS},{"coord",K_POS},{"scale",K_SCALE},{"color",K_COLOR},{"text",K_TEXT},{"velocity",K_VEL},{"vel",K_VEL},
-        {"istrigged",K_ISTRIG},{"istriggered",K_ISTRIG},{"triggedid",K_TRIGID},{"triggeredid",K_TRIGID},{"iscollided",K_ISCOL},{"collidedobj",K_COLID},{"zpos",K_ZPOS},{"zvel",K_ZVEL},{"zscale",K_ZSCALE},{"angle",K_ANGLE},{NULL,0}};
+        {"istrigged",K_ISTRIG},{"istriggered",K_ISTRIG},{"triggedid",K_TRIGID},{"triggeredid",K_TRIGID},{"iscollided",K_ISCOL},{"collidedobj",K_COLID},{"collidedobjid",K_COLOID},{"collidedpointx",K_COLPX},{"collidedpointy",K_COLPY},{"collidedpointz",K_COLPZ},{"zpos",K_ZPOS},{"zvel",K_ZVEL},{"zscale",K_ZSCALE},{"angle",K_ANGLE},{NULL,0}};
     for (int i = 0; T_[i].n; i++) if (strieq(T_[i].n, p)) return T_[i].k;
     return 0;
 }
@@ -65,6 +65,15 @@ static Node *objComp(int line, const char *id, const char *prop) {
     return x;
 }
 
+/* collidedObjId.2 · collidedPointX.1 … (0.9.6): 닿은 상대 / 접점의 번호 (1 부터 · 가운데에 가까운 순) — 렉서는 "." 다음 수 토큰을 줌 */
+static int hitKey(const char *p) { int k = obj_prop_key(p); return k >= K_COLOID && k <= K_COLPZ; }
+static int idxNext(void) { return isOp(".") && S->p + 1 < S->n && (S->toks[S->p + 1].t == T_INT || S->toks[S->p + 1].t == T_FLOAT); }
+static Node *hitIdx(Node *x) {
+    if (x->k != N_OBJPROP || x->key < K_COLOID || x->key > K_COLPZ || !idxNext()) return x;
+    S->p++; Tok *t = &S->toks[S->p++];
+    if (t->t != T_INT || t->num < 1 || t->num > 1e6) EL(t->line, "'%s.' 다음 번호는 1 이상의 정수입니다 (가운데에 가까운 순 · 받은 값: %s)", x->prop, t->raw);
+    x->hitK = (int)t->num; return x;
+}
 static int isIdStart(unsigned char c) { return c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c >= 0x80; }
 static int isIdChar(unsigned char c) { return isIdStart(c) || (c >= '0' && c <= '9'); }
 static int scanId(const char *s, int i) { if (!isIdStart((unsigned char)s[i])) return -1; while (isIdChar((unsigned char)s[i])) i++; return i; }
@@ -174,17 +183,18 @@ static Node *matLit(Tok *t) {
 /* obj.id.Position · obj.Xscale · obj.id.변수 */
 static Node *objRef(Tok *t) {
     opx("."); Tok *a = ident("오브젝트 id (또는 Xscale · Yscale · Xpos · Ypos)");
+    if (hitKey(a->v) && idxNext()) { Node *x = N(N_OBJPROP, t->line); x->id = NULL; x->prop = a->v; x->key = obj_prop_key(a->v); return hitIdx(x); }   /* obj.collidedObjId.2 (귀속된 파일) */
     if (isOp(".")) {
         S->p++; Tok *b = ident("속성 이름 (Position, Scale, Velocity, Color, Text, Xpos, Ypos, Xscale, Yscale, Xvel, Yvel) 또는 귀속된 파일의 변수 이름");
         Node *comp = objComp(t->line, a->v, b->v); if (comp) return comp;
         int key = obj_prop_key(b->v);
         if (!key) { Node *x = N(N_OBJVAR, t->line); x->id = a->v; x->name = b->v; return x; }
-        Node *x = N(N_OBJPROP, t->line); x->id = a->v; x->prop = b->v; x->key = key; return x;
+        Node *x = N(N_OBJPROP, t->line); x->id = a->v; x->prop = b->v; x->key = key; return hitIdx(x);
     }
     int k, i;
     if (keepOf(a->v, &k, &i)) { Node *x = N(N_OBJKEEP, t->line); x->name = a->v; x->keepK = k; x->keepI = i; return x; }
     int key = obj_prop_key(a->v);
-    if (key) { Node *x = N(N_OBJPROP, t->line); x->id = NULL; x->prop = a->v; x->key = key; return x; }
+    if (key) { Node *x = N(N_OBJPROP, t->line); x->id = NULL; x->prop = a->v; x->key = key; return hitIdx(x); }
     EL(a->line, "'obj.%s' 을(를) 알 수 없습니다 — obj.id.Position 처럼 쓰거나, obj.Xscale · obj.Yscale · obj.Xpos · obj.Ypos · obj.Xvel · obj.Yvel 을 쓰세요", a->v);
     return NULL;
 }
@@ -239,7 +249,8 @@ static Node *primary(void) {
                 S->p++; opx("."); Tok *a = ident("오브젝트 id");
                 if (isOp("(")) { Node *c = callN(t->line, t->v, a->v); c->args = argsList(); c->canObj = 1; return c; }
                 const char *id = a->v, *prop;
-                if (isOp(".")) { S->p++; prop = ident("속성 이름 (isMouseTouched · IsButtonClicked)")->v; } else { prop = a->v; id = NULL; }
+                if (hitKey(id) && idxNext()) { prop = id; id = NULL; }   /* col.obj.collidedObjId.2 (귀속된 파일) */
+                else if (isOp(".")) { S->p++; prop = ident("속성 이름 (isMouseTouched · IsButtonClicked)")->v; } else { prop = a->v; id = NULL; }
                 if (id && isOp("(")) {
                     Node *idn = strN(id, a->line, 0); NodeList as = argsList();
                     Node *c = callN(t->line, t->v, prop); c->canObj = 1; c->objId = 1;
@@ -257,6 +268,7 @@ static Node *primary(void) {
                 if (strieq(prop, "deformable")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = "deformable"; x->key = K_WDF; x->colLib = t->v; return x; }   /* wak.obj.id.deformable (bit · 읽고 쓰기 · 가변체) */
                 if (strieq(prop, "pieces")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = "pieces"; x->key = K_WPC; x->colLib = t->v; return x; }   /* wak.obj.id.pieces (int · 읽기 전용 · 갈라진 조각 수) */
                 if (strieq(prop, "iscollided") || strieq(prop, "collidedobj")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = prop; x->key = strieq(prop, "iscollided") ? K_ISCOL : K_COLID; x->colLib = t->v; return x; }
+                if (hitKey(prop)) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = prop; x->key = obj_prop_key(prop); x->colLib = t->v; return hitIdx(x); }   /* col.obj.id.collidedObjId(.번호) · collidedPointX/Y/Z(.번호) */
                 if (strieq(prop, "animeframe")) { Node *x = N(N_OBJPROP, t->line); x->id = id; x->prop = prop; x->key = K_ANIFR; x->colLib = t->v; return x; }
                 if (strieq(prop, "isbuttonpushed") || strieq(prop, "isbuttonrelease") || strieq(prop, "isbuttonreleased")) {
                     Node *x = N(N_CANOBJ, t->line); x->lib = t->v; x->id = id; x->prop = prop; x->btn = strieq(prop, "isbuttonpushed") ? 'p' : 'r'; return x;

@@ -209,6 +209,7 @@ typedef struct Obj {
     int spk;
     Inst **insts; int ninsts;
     long colN; const char *colWith;
+    struct Hits *hits;         /* 닿은 상대 · 접점 목록 (0.9.6 · collidedObjId · collidedPointX/Y/Z · 처음 닿을 때 한 번 잡음) */
     int dead;                  /* 지워졌거나 같은 id 로 다시 만들어짐 */
     void *rc;                  /* 그리기 캐시 (render.c) */
     M3 *m3;                    /* obJector: 3D 모델 (M3D) · 면 (F3D) */

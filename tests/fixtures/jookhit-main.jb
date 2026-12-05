@@ -1,0 +1,40 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use SteamFunk call sf;
+Use wakppuBall call wak;
+// (0.9.6) jook 닿은 상대 · 접점 + jook.setArcadePhysics 시험 — CI · 로컬 같은 줄
+//   바닥 상자 둘 (g1 · g2 · 붙어 있어 큰 상자 하나로 합쳐짐) · g2 위 상자 c · c 위 오른쪽에 작은 상자 t · g1 위 공 b
+//   c: g2 (접점 (0, -0.5, 0)) 가 t (접점 (0.33, 0.5, 0)) 보다 가까움 · 공: 접점 = 공의 겉 (0, -0.5, 0)
+//   setArcadePhysics: 그 전에 건 구역 바람이 상자 w 를 더 밀지 않음 · sf.setWind · wak.setVunerable 은 알림 한 줄 (이름마다 한 번) 과 함께 건너뜀
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.orbitCamera(20, 25, 16);
+    jook.setBox([-5, -0.5, 0], [10, 1, 10], "g1", 0, false);
+    jook.setBox([5, -0.5, 0], [10, 1, 10], "g2", 0, false);
+    jook.setAnchor("g1", true);
+    jook.setAnchor("g2", true);
+    oje.setCube([2, 0.5, 0], [1, 1, 1], "c", "#ff5d8f");
+    jook.setBox([2, 0.5, 0], [1, 1, 1], "c", 0, true);
+    oje.setCube([2.4, 1.25, 0], [0.5, 0.5, 0.5], "t", "#4de2b4");
+    jook.setBox([2.4, 1.25, 0], [0.5, 0.5, 0.5], "t", 0, true);
+    oje.setSphere([-5, 0.5, -3], [1, 1, 1], "b", "#b69cff");
+    jook.setBall([-5, 0.5, -3], 0.5, "b", 0, true);
+    jook.setMaterial("ice", 0, 1, 0);
+    oje.setCube([-5, 0.25, 3], [0.5, 0.5, 0.5], "w", "#ffd166");
+    jook.setBox([-5, 0.25, 3], [0.5, 0.5, 0.5], "w", 0, true);
+    jook.setObjMaterialAs("w", "ice");
+    sf.setWind([-9, 0, 2.5], [9, 1, 3.5], [1, 0, 0], 4, 0, true);
+    jook.setArcadePhysics();
+    sf.setWind([-9, 0, 2.5], [9, 1, 3.5], [1, 0, 0], 4, 0, true);
+    sf.setWind([-9, 0, 2.5], [9, 1, 3.5], [1, 0, 0], 4, 0, true);
+    wak.setVunerable([0, 0, 0], 1, "c");
+    jaw.wait(1500);
+    print("jookhit c col=" + obj.c.isCollided + " id=" + jook.obj.c.collidedObjId + " 1=" + jook.obj.c.collidedObjId.1 + " 2=" + obj.c.collidedObjId.2 + " 3=[" + jook.obj.c.collidedObjId.3 + "]");
+    print("jookhit c p1=" + round(jook.obj.c.collidedPointX * 10) / 10.0 + "," + round(jook.obj.c.collidedPointY * 10) / 10.0 + "," + round(jook.obj.c.collidedPointZ * 10) / 10.0 + " p2=" + round(jook.obj.c.collidedPointX.2 * 10) / 10.0 + "," + round(obj.c.collidedPointY.2 * 10) / 10.0 + "," + round(jook.obj.c.collidedPointZ.2 * 10) / 10.0);
+    print("jookhit t id=" + jook.obj.t.collidedObjId + " y=" + round(jook.obj.t.collidedPointY * 100) / 100.0 + " g2=" + jook.obj.g2.collidedObjId + " ball=" + jook.obj.b.collidedObjId + " by=" + round(jook.obj.b.collidedPointY * 10) / 10.0);
+    print("jookhit arcade wind x=" + round(obj.w.Xpos * 10) / 10.0);
+    print("jookhit ok");
+    jaw.terminate();
+}
