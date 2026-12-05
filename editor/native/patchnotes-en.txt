@@ -3,6 +3,7 @@ Added
 · SteamFunk (Use SteamFunk call sf; · under DisPlayer (2D) · obJector (3D) · grid gas): sf.setGas(pos, size, "id", color); = a box smoke moves in (stable fluids · hot smoke rises, swirls and fades) · sf.emit / stopEmit = chimney · sf.puff = one burst (pushes nearby bodies) · sf.setGasFlow (buoyancy · fade · swirl · negative buoyancy = sinking gas) · setWind · setHotColor · setPush · setOpacity · setCell · colliders (2D) and jook bodies (3D) block the smoke and push each other · values sf.density("id", pos) · sf.total("id") · example examples/steamfunk (smoke · steam · heavy gas)
 · PHP backend (the JS way): sdk/bridge/jdh_bridge.php (JSON Lines · zer.connect · zer.spawn) · jdh new server php · PHP in Dev.'s "New server" · PHP syntax colouring
 · Emulator: pause · resume are logged with the game time
+· jdh plugin build: also builds .c · .cpp files in sub-folders (folders starting with a dot are skipped) · jdh plugin pack leaves out build leftovers such as .pdb · .lib
 
 0.9.4
 Added

@@ -3135,8 +3135,8 @@ static int jbpPutDisk(void *ud, const char *rel, const uint8_t *d, size_t len) {
 static void packWalk(JbpOut *o, const char *root, const char *rel, int *n) {
     char *dir = *rel ? fmtdup("%s/%s", root, rel) : xdup(root); DIR *d = opendir(dir); struct dirent *e;
     if (d) { while ((e = readdir(d))) {
-        const char *nm = e->d_name; size_t L = strlen(nm);
-        if (nm[0] == '.' || (L > 2 && !strcmp(nm + L - 2, ".c")) || (L > 4 && !strcmp(nm + L - 4, ".cpp")) || (L > 2 && !strcmp(nm + L - 2, ".h")) || (L > 2 && !strcmp(nm + L - 2, ".o")) || (L > 4 && !strcmp(nm + L - 4, ".jbp"))) continue;
+        const char *nm = e->d_name;
+        if (nm[0] == '.' || endsWith(nm, ".c") || endsWith(nm, ".cpp") || endsWith(nm, ".cc") || endsWith(nm, ".cxx") || endsWith(nm, ".h") || endsWith(nm, ".hpp") || endsWith(nm, ".hh") || endsWith(nm, ".o") || endsWith(nm, ".jbp") || endsWith(nm, ".pdb") || endsWith(nm, ".lib")) continue;   /* 소스 · 빌드 부산물 (.pdb · 가져오기 .lib) 은 뺌 */
         char *r = *rel ? fmtdup("%s/%s", rel, nm) : xdup(nm), *full = fmtdup("%s/%s", root, r);
         if (isDir(full)) packWalk(o, root, r, n);
         else { size_t k; unsigned char *b = readAll(full, &k); if (b) { jbpAdd(o, r, b, k); free(b); (*n)++; } }
@@ -3150,6 +3150,20 @@ static char *plugDir(void) {
 #else
     const char *h = getenv("HOME"); return fmtdup("%s/.config/jdh/plugins", h && *h ? h : ".");
 #endif
+}
+/* jdh plugin build: 폴더와 그 하위 폴더의 .c · .cpp 를 모두 모음 (점으로 시작하는 폴더 · 이름은 건너뜀 · 깊이 16 까지) */
+static void plSrcs(const char *d, int depth, char **srcs, int *nc, int *ncpp) {
+    DIR *dd = opendir(d); struct dirent *e; if (!dd) return;
+    while ((e = readdir(dd))) {
+        if (e->d_name[0] == '.') continue;
+        char *f = fmtdup("%s/%s", d, e->d_name);
+        if (isDir(f)) { if (depth < 16) plSrcs(f, depth + 1, srcs, nc, ncpp); free(f); continue; }
+        const char *x = strrchr(e->d_name, '.');
+        int isC = x && !strcmp(x, ".c"), isCpp = x && (!strcmp(x, ".cpp") || !strcmp(x, ".cc") || !strcmp(x, ".cxx"));
+        if (isC || isCpp) { *srcs = catf(*srcs, " -x %s \"%s\"", isC ? "c" : "c++", f); (*nc)++; *ncpp += isCpp; }
+        free(f);
+    }
+    closedir(dd);
 }
 static int cmdPlugin(int argc, char **argv) {
     const char *b = argc > 2 ? argv[2] : NULL;
@@ -3194,10 +3208,7 @@ static int cmdPlugin(int argc, char **argv) {
 #endif
         const char *nm = baseName(d); if (!*nm) die("폴더 이름을 알 수 없습니다: %s", dir);
         char *sdk = sdkDir(), *zig = zigCmd(), *out = fmtdup("%s/%s.dll", d, nm);
-        char *srcs = strdup(""); int nc = 0, ncpp = 0; DIR *dd = opendir(d); struct dirent *e;
-        if (dd) { while ((e = readdir(dd))) { const char *x = strrchr(e->d_name, '.'); if (!x || x == e->d_name) continue;
-            int isC = !strcmp(x, ".c"), isCpp = !strcmp(x, ".cpp") || !strcmp(x, ".cc") || !strcmp(x, ".cxx");
-            if (isC || isCpp) { srcs = catf(srcs, " -x %s \"%s/%s\"", isC ? "c" : "c++", d, e->d_name); nc++; ncpp += isCpp; } } closedir(dd); }
+        char *srcs = strdup(""); int nc = 0, ncpp = 0; plSrcs(d, 0, &srcs, &nc, &ncpp);   /* 하위 폴더까지 (점으로 시작하는 폴더 제외) */
         if (!nc) die("%s 에 .c · .cpp 파일이 없습니다", dir);
         /* C · C++ 공용: C++ 파일이 하나라도 있으면 zig c++ 로 링크 (libc++ 를 DLL 안에) · 파일마다 -x c / -x c++ 라 .c 는 C 로 컴파일됨 */
         char *cmd = fmtdup("%s %s -target x86_64-windows-gnu -shared -O2 -I \"%s\" -o \"%s\"%s", zig, ncpp ? "c++" : "cc", sdk, out, srcs); cmd = catf(cmd, " -x none"); free(srcs);
@@ -3206,7 +3217,7 @@ static int cmdPlugin(int argc, char **argv) {
         if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
         printf("✔ 만들었습니다: %s\n  다음: jdh plugin install \"%s\"\n", out, out); free(cmd); free(out); free(sdk); free(zig); return 0;
     }
-    if (b && !strcmp(b, "pack")) {   /* 폴더 → <id>.jbp (plugin.json · DLL · 그 밖의 파일 · 폴더 — .c · .cpp · .h · .o 는 뺌) */
+    if (b && !strcmp(b, "pack")) {   /* 폴더 → <id>.jbp (plugin.json · DLL · 그 밖의 파일 · 폴더 — 소스 · .o · .pdb · .lib 는 뺌) */
         const char *dir = argc > 3 && argv[3][0] != '-' ? argv[3] : "."; const char *out = NULL;
         for (int i = 3; i < argc - 1; i++) if (!strcmp(argv[i], "-o")) out = argv[i + 1];
         char *jp = fmtdup("%s/plugin.json", dir); if (!isFile(jp)) die("plugin.json 이 없습니다: %s (jdh plugin new 가 만들어 줍니다)", jp);
