@@ -8,6 +8,7 @@
 | `chat-server-jb/` | JB 서버 (Zerver · Store · 타이머 · HTTP · dis 모니터) | `server.bat` 두 번 누름 · 또는 JawBreaker Dev. 로 폴더를 열고 ▶ |
 | `chat-server-node/` | Node.js 서버 (sdk/bridge 의 jdh_bridge.js) | `server.bat` (Node.js 18+ 필요) |
 | `chat-server-python/` | Python 서버 (jdh_bridge.py) | `server.bat` (Python 3.8+ 필요) |
+| `chat-server-php/` | PHP 서버 (jdh_bridge.php · 확장 없음) — 같은 채팅 · 점수판 · `zer.ask("srv", "top", [])` · 브라우저 `http://127.0.0.1:7000/api/top` | `server.bat` (PHP 7.4+ 필요) |
 | `chat-game/` | 게임 (클라이언트) — 접속 · 인사 · 3초마다 점수 · 대화 표시 · 점수판 | `run.bat` · ▶ · HTML · APK 로 내보내도 됨 |
 
 - 설정은 각 서버 폴더의 `serverSettings.json` (포트 7000 · 패킷 64KB · 초당 30 · 동시 50명).
