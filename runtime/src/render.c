@@ -1433,7 +1433,29 @@ static void gasDraw3(Obj *o) {
     int B0 = (N0 + 3) >> 2, B1 = (N1 + 3) >> 2, B2 = (N2 + 3) >> 2, nB = B0 * B1 * B2, n = N0 * N1 * N2;
     static unsigned char *BK; static int capBK; if (nB > capBK) { capBK = nB; BK = jb_realloc(BK, capBK); }
     memset(BK, 0, nB);
-    const float *D = g->d, *TT = g->T; int hot = g->hasHot, S1 = N0, S2 = N0 * N1;
+    int hot = g->hasHot, S1 = N0, S2 = N0 * N1;
+    /* 그리기용 밀도 · 뜨거움 = 세 축으로 [1 2 1] 흐림 (칸 무늬가 보이지 않게) × 상자 면 가까이에서 0 으로 (상자 경계가 곧은 선 · 네모로 잘려 보이지 않게) */
+    static float *RD, *RT2, *TMP; static int capR; if (n > capR) { capR = n; RD = jb_realloc(RD, sizeof(float) * n); RT2 = jb_realloc(RT2, sizeof(float) * n); TMP = jb_realloc(TMP, sizeof(float) * n); }
+    {
+        const float *src[2] = {g->d, g->T}; float *dst[2] = {RD, RT2}; int NN[3] = {N0, N1, N2}, SS[3] = {1, S1, S2};
+        for (int f = 0; f < (hot ? 2 : 1); f++) {
+            const float *in = src[f]; float *outs[3] = {TMP, dst[f], TMP};   /* x: 원본 → TMP · y: TMP → 결과 · z: 결과 → TMP → 결과 */
+            for (int a = 0; a < 3; a++) {
+                float *out = outs[a]; int S = SS[a], NA = NN[a];
+                for (int c = 0; c < n; c++) { int ia = (c / S) % NA; float l = ia > 0 ? in[c - S] : in[c], r = ia + 1 < NA ? in[c + S] : in[c]; out[c] = 0.25f * l + 0.5f * in[c] + 0.25f * r; }
+                in = out;
+            }
+            memcpy(dst[f], TMP, sizeof(float) * n);
+        }
+        double fade = 2.0;   /* 칸 */
+        for (int c = 0; c < n; c++) {
+            int i = c % N0, j = (c / N0) % N1, k = c / S2; double m = 1;
+            int e[3] = {i < N0 - 1 - i ? i : N0 - 1 - i, j < N1 - 1 - j ? j : N1 - 1 - j, k < N2 - 1 - k ? k : N2 - 1 - k};
+            for (int a = 0; a < 3; a++) if (e[a] < fade) { double x = (e[a] + 0.5) / (fade + 0.5); m *= x * x * (3 - 2 * x); }
+            RD[c] *= (float)m; if (hot) RT2[c] *= (float)m;
+        }
+    }
+    const float *D = RD, *TT = RT2;
     for (int c = 0; c < n; c++) if (D[c] > 1e-4f || (hot && TT[c] > 0.05f)) {
         int i = c % N0, j = (c / N0) % N1, k = c / S2;
         /* 보간은 옆 칸까지 번지므로 둘레 덩어리도 */
@@ -1445,7 +1467,7 @@ static void gasDraw3(Obj *o) {
     int r0, g0, b0, r1, g1, b1; hexRGB(g->color, &r0, &g0, &b0); if (hot) hexRGB(g->hot, &r1, &g1, &b1); else { r1 = r0; g1 = g0; b1 = b0; }
     int ax = 0; for (int a = 1; a < 3; a++) if (fabs(C3F[a]) > fabs(C3F[ax])) ax = a;
     double depthAx = g->N[ax] * cs;   /* 예전과 같은 짙기: 보는 축 상자 두께를 지나면 광학 깊이 2 × 짙기 × 밀도 */
-    double sig = g->opac * 2.0 / depthAx, sigH = hot ? 0.35 * 8.0 / depthAx : 0, h = cs * 0.9;
+    double soft = cs * 1.5, sig = g->opac * 2.0 / depthAx, sigH = hot ? 0.35 * 8.0 / depthAx : 0, h = cs * 0.9;
     static unsigned char *PX; static int capPX; if (bw * bh * 4 > capPX) { capPX = bw * bh * 4; PX = jb_realloc(PX, capPX); }
     int anyPix = 0; double invcs = 1.0 / cs;
     for (int py = 0; py < bh; py++) for (int px = 0; px < bw; px++) {
@@ -1460,7 +1482,8 @@ static void gasDraw3(Obj *o) {
             if (u0 > t0) t0 = u0; if (u1 < t1) t1 = u1; if (t0 >= t1) miss = 1;
         }
         if (miss) continue;
-        if (nOCI) { t1 = occT(dir, t1); if (t1 <= t0) continue; }
+        double tStop = 1e30;   /* 가리는 물체에 닿은 거리 — 그 앞 한 칸 동안 가스를 옅게 (물체 윤곽 · 면이 네모로 도드라지지 않게) */
+        if (nOCI) { double tt = occT(dir, t1); if (tt < t1) { t1 = tt; tStop = tt; } if (t1 <= t0) continue; }
         double Ar = 0, Cr = 0, Cg = 0, Cb = 0;
         int ns = (int)ceil((t1 - t0) / h); if (ns < 1) ns = 1; double hs = (t1 - t0) / ns;   /* 구간을 똑같이 나눠 가운데에서 잼 (얇은 곳도 걸음 수에 따라 띄엄띄엄하지 않게) */
         for (int si = 0; si < ns && Ar < 0.995; si++) {
@@ -1480,6 +1503,7 @@ static void gasDraw3(Obj *o) {
             double dd = 0, TT8 = 0; for (int e = 0; e < 8; e++) { dd += w[e] * D[o8[e]]; if (hot) TT8 += w[e] * TT[o8[e]]; }
             double ext = dd * sig; if (hot && TT8 > 0.05) ext += sigH * fmin(1, TT8);
             if (ext <= 1e-6) continue;
+            if (t > tStop - soft) { double x = (tStop - t) / soft; ext *= x * x; }
             double a = 1 - exp(-ext * hs); if (OJE_EXR > 0) a *= 1 - exFog(t);
             double hh = hot ? fmin(1, TT8 * 1.2) : 0, wgt = (1 - Ar) * a;
             Cr += wgt * (r0 + (r1 - r0) * hh); Cg += wgt * (g0 + (g1 - g0) * hh); Cb += wgt * (b0 + (b1 - b0) * hh); Ar += wgt;

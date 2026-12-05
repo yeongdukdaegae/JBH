@@ -1,6 +1,6 @@
 0.9.5b
 Fixed
-· SteamFunk 3D gas looked like cells (squares and steps), and where it overlapped an object such as the chimney the object looked broken (e.g. half a face covered diagonally) — gas is now drawn smoothly by marching rays and blending neighbouring cells instead of layers, after objects, and is hidden behind them
+· SteamFunk 3D gas looked like cells (squares and steps), and where it overlapped an object such as the chimney the object looked broken (e.g. half a face covered diagonally) — gas is now drawn smoothly by marching rays and blending neighbouring cells instead of layers, after objects, and is hidden behind them · gas fades smoothly near the box edges and just in front of objects (no square borders or glowing square faces)
 
 0.9.5a
 Added
