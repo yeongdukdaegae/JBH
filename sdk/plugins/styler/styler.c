@@ -2,7 +2,7 @@
  *
  *   오른쪽 도구 창 줄의 아이콘을 누르면 편집기 오른쪽에 펼쳐짐 · 다시 누르거나 머리의 — 로 접음 · Ctrl+Shift+Y
  *   「코드」     지금 탭의 파일: run / func (C · JS · Python 은 함수 · 클래스) 를 카드로 · 안의 if / loop 갈래를 들여 써서 · 서로 부르는 것은 오른쪽 줄로 이음
- *   「프로젝트」 프로젝트의 코드 파일과 그 사이의 연결 (Use · setup · deBug · extends · Use c / python 의 파일 · #include · import)
+ *   「프로젝트」 프로젝트의 코드 파일과 그 사이의 연결 (Use · use · setup · deBug · sendto · extends — jaw. 없이도 · Use c / python 의 파일 · #include · import)
  *                main 에서 몇 단계인지로 줄을 나눔 · 아무것도 잇지 않은 파일은 맨 아래에 따로
  *                변수를 퍼오는 연결 (obj.id.변수 · jaw.extends) 은 다른 색 화살표 · 라이브러리 (Use) 는 화살표 없이 아래 「라이브러리」 칸에
  *   카드 · 줄을 누르면 그 자리가 편집기 가운데로 · 파일 상자를 누르면 그 파일을 엶 · Use 이름표를 누르면 그 라이브러리 파일 · 휠 · 오른쪽 스크롤 막대 (누르면 그 자리 · 끌기)
@@ -73,6 +73,12 @@ static void edgeAdd(int a, int b, int kind) {
 static int isId(wchar_t c) { return iswalnum(c) || c == L'_' || c >= 0xAC00; }
 static const wchar_t *skipWs(const wchar_t *p) { while (*p == L' ' || *p == L'\t') p++; return p; }
 static int startsW(const wchar_t *p, const wchar_t *w) { size_t n = wcslen(w); return !wcsncmp(p, w, n) && !isId(p[n]); }
+static int isUse(const wchar_t *p) { return startsW(p, L"Use") || startsW(p, L"use"); }   /* JB 는 Use · use 둘 다 */
+static const wchar_t *callAt(const wchar_t *s, const wchar_t *fn) {   /* fn( — 앞에 jaw. 같은 별칭이 있든 없든 (setup("…") · jaw.setup("…")) · 다른 이름의 일부 (mySetup) 는 아님 */
+    size_t n = wcslen(fn);
+    for (const wchar_t *q = s; (q = wcsstr(q, fn)); q += n) { if (q > s && isId(q[-1])) continue; const wchar_t *r = q + n; while (*r == L' ' || *r == L'\t') r++; if (*r == L'(') return r; }
+    return NULL;
+}
 /* 한 줄에서 주석 · 문자열을 지운 사본 (문자열 자리는 "" 로 남김 — 경로는 따로 읽음) */
 static int KEEPSTR;   /* 1 = 문자열 안의 글도 남김 (카드에 보일 줄) */
 static void codeOnly(const wchar_t *s, wchar_t *o, int cap, int hashCom) {
@@ -186,7 +192,7 @@ static void buildCode(void) {
         }
         codeOnly(s, c, 1024, lang == 2);
         const wchar_t *p = skipWs(c); if (!*p) continue;
-        if (lang == 0 && startsW(p, L"Use") && NLIB < 24) {   /* Use 라이브러리 call 별칭; · Use c "x.c" call 별칭; */
+        if (lang == 0 && isUse(p) && NLIB < 24) {   /* Use 라이브러리 call 별칭; · Use c "x.c" call 별칭; */
             const wchar_t *q = skipWs(p + 3); wchar_t lb[48]; int k = 0; LIBP[NLIB][0] = 0;
             if (*q == L'"' || startsW(q, L"c") || startsW(q, L"cpp") || startsW(q, L"cs") || startsW(q, L"python")) { wchar_t qp[MAX_PATH]; if (quoted(s, qp, MAX_PATH)) { const wchar_t *bn = wcsrchr(qp, L'/'); wcsncpy(lb, bn ? bn + 1 : qp, 47); lb[47] = 0; wcscpy(LIBP[NLIB], qp); k = 1; } }
             if (!k) { while (isId(q[k]) && k < 47) { lb[k] = q[k]; k++; } lb[k] = 0; }
@@ -315,13 +321,13 @@ static void buildProject(void) {
         for (int k = 0; k < n; k++) {
             codeOnly(L[k], c, 1024, lang == 2); const wchar_t *p = skipWs(c); wchar_t q[MAX_PATH];
             if (lang == 0) {
-                if (startsW(p, L"Use")) {
+                if (isUse(p)) {
                     const wchar_t *u = skipWs(p + 3);
                     if (quoted(L[k], q, MAX_PATH)) { int j = fileByRel(ROOT, q); if (j < 0) j = fileByRel(dir, q); edgeAdd(i, j, 0); }
                     else { wchar_t id[48]; int m = 0; while (isId(u[m]) && m < 47) { id[m] = u[m]; m++; } id[m] = 0; for (int j = 0; j < NN; j++) if (libId[j][0] && !wcscmp(libId[j], id)) edgeAdd(i, j, 0); }
                 }
-                static const wchar_t *JW[] = {L"jaw.setup", L"jaw.deBug", L"jaw.extends", NULL};
-                for (int w = 0; JW[w]; w++) { const wchar_t *at = wcsstr(L[k], JW[w]); if (at && quoted(at, q, MAX_PATH)) { int j = fileByRel(ROOT, q); if (j < 0) j = fileByRel(dir, q); edgeAdd(i, j, w == 2 ? 4 : 1); } }   /* extends = 부모의 변수를 물려받음 */
+                static const wchar_t *JW[] = {L"setup", L"deBug", L"sendto", L"extends", NULL};   /* 앞의 jaw. 는 있어도 없어도 (setup("…") 도 JB 에서 됨) · sendto = 그 파일로 넘어감 */
+                for (int w = 0; JW[w]; w++) { const wchar_t *at = callAt(c, JW[w]) ? callAt(L[k], JW[w]) : NULL; if (at && quoted(at, q, MAX_PATH)) { int j = fileByRel(ROOT, q); if (j < 0) j = fileByRel(dir, q); edgeAdd(i, j, w == 3 ? 4 : 1); } }   /* extends = 부모의 변수를 물려받음 */
                 /* obj.id.변수 — id 에 귀속된 파일이 그 이름의 var 를 가졌으면 변수를 퍼옴 */
                 for (const wchar_t *o = c; (o = wcsstr(o, L"obj.")); o += 4) {
                     if (o > c && (isId(o[-1]) || o[-1] == L'.')) continue;
