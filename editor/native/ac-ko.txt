@@ -345,6 +345,7 @@ jook	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	jook · 충격량 (속�
 jook	setMass	func	("id", m)	setMass("$0", 1);	jook · 질량
 jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · 마찰 (0.5 · 0 = 미끄러움)
 jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · 묶어두기
+jook	setAnchorObj	func	("id", bit)	setAnchorObj("$0", true);	jook · 코드로만 움직이는 몸 (다른 몸을 밂)
 jook	setGravity	func	(f)	setGravity($0);	jook · 중력 배율
 jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 몸 테두리 보이기
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · 머티리얼 (마찰 · 밀도 · 반발계수)
@@ -382,6 +383,7 @@ SteamFunk	stopEmit	func	("id")	stopEmit("$0");	SteamFunk · 뿜기 멈춤
 SteamFunk	puff	func	("id", pos, amount, power)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · 한 번 터뜨림 — 퍼지며 둘레 몸을 밂 (양 · 힘)
 SteamFunk	setGasFlow	func	("id", buoy, fade, swirl)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · 부력 · 흩어짐 · 소용돌이
 SteamFunk	setWind	func	("id", [vx, vy, vz])	setWind("$0", [1, 0, 0]);	SteamFunk · 바람
+SteamFunk	setWind	func	([x1, y1, z1], [x2, y2, z2], [dx, dy, dz], float, int, bit)	setWind([$0], [], [1, 0, 0], 10, 0, true);	SteamFunk · 구역 바람 (지점1, 지점2, 방향, 강도, 지속 ms, 통과)
 SteamFunk	setHotColor	func	("id", color)	setHotColor("$0", "#ff9a3d");	SteamFunk · 뜨거운 연기의 색
 SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · 연기가 몸을 미는 세기 (0 ~ 10)
 SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · 보이는 짙기 (0 ~ 10)

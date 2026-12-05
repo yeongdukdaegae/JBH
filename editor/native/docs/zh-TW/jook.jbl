@@ -24,6 +24,8 @@
 //   jook.setMass("id", 質量);         質量 (預設 = 體積 · 盒子 寬 × 高 × 深 · 球 4/3 π r³)
 //   jook.setFriction("id", 摩擦係數);  摩擦 (預設 0.5 · 0 = 像冰一樣滑) · 兩個物體取幾何平均 √(a × b)
 //   jook.setAnchor("id", true);       固定 — 不動且質量無限 (像牆) · false = 解除
+//   jook.setAnchorObj("id", true);    只由程式移動的身體 — 物理不移動它 (無重力 · 不被撞開), 但以 setModelPos · moveEase 移動的速度
+//                                    推動並載運其他身體 (平台 · 門 · 升降機) · false = 解除 (以該速度繼續運動)
 //   jook.setGravity(倍率);            重力倍率 — 1 = 9.8 單位/秒² (預設) · 0 = 無重力 · 負數 = 向上
 //   jook.setBoxVisible(true);         顯示物體邊框 (綠色 · 觸發器黃色)
 //

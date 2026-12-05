@@ -22,6 +22,7 @@
   "PT_SAVED": "Saved point %d (game time %.1f s)",
   "RUN_FAIL": "Could not start running",
   "PT_GOTO": "Replaying to point %d (takes %.1f s · input is blocked meanwhile)",
+  "PT_STOPPING": "Stopping the run, then loading the point…",
   "PT_ITEM": "Point %d   ·   game %.1f s   ·   %ls",
   "PT_N": "Point %d",
   "PT_NONE": "(No saved points — \"Save point\" while running)",

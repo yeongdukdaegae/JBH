@@ -21,6 +21,12 @@
 //                                    buoyancy −1 – 1 (default 0.3 · negative = heavy gas sinks) · fade 0 – 1 (default 0.15 · larger thins out faster)
 //                                    · swirl 0 – 1 (default 0.4 · larger curls finer)
 //   sf.setWind("id", [vx, vy(, vz)]);  wind — the smoke slowly follows this velocity
+//   sf.setWind([point1], [point2], [dir], strength, durationMs, passThrough);
+//                                    region wind — blows toward dir inside the box between the two points (2D = [x, y] · pixels) · no gas id, whole scene
+//                                    · strength = wind pressure (0 ~ 100000 · force of strength per unit area · wind speed = √(strength ÷ 0.6) units/s)
+//                                    · pushes jook bodies · colliders · SteamFunk gas · Fluwery liquids (things faster than the wind are not pushed further)
+//                                    · duration in ms (0 = forever) · passThrough false = objects block the wind (wind shadow behind them)
+//                                    · gas itself pushes bodies like wind (sf.setPush strength)
 //   sf.setHotColor("id", color);     colour of hot smoke (fades to the setGas colour as it cools)
 //   sf.setPush("id", strength);      how strongly smoke pushes bodies (0 – 10 · default 1 · 0 = no push · bodies still block smoke)
 //   sf.setOpacity("id", thickness);  visible thickness (0 – 10 · default 1.5)

@@ -72,7 +72,7 @@ static const Spec CAM_FUNCS[] = {{"setUpCam",0},{"setCam",1,{S_}},{"setMainCamas
 static const Spec YUN_FUNCS[] = {{"setUpCam",0},{"setCam",1,{S_}},{"setMainCamas",1,{S_}},
     {"cam.setZoom",2,{S_,F_}},{"cam.moveCamto",2,{S_,M13}},{"cam.follow",2,{S_,S_}},{"cam.followOut",1,{S_}},
     {"cam.rotateCam",2,{S_,M13}},{"cam.lookAt",2,{S_,A_}},{"cam.setFov",2,{S_,F_}},{"cam.orbit",4,{S_,F_,F_,F_}},{NULL}};
-static const Spec BOX_FUNCS[] = {{"setVelocity",2,{S_,M13}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setVelocityZ",2,{S_,F_}},{"setAnchor",2,{S_,B_}},
+static const Spec BOX_FUNCS[] = {{"setVelocity",2,{S_,M13}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setVelocityZ",2,{S_,F_}},{"setAnchorObj",2,{S_,B_}},{"setAnchor",2,{S_,B_}},
     {"setBox",5,{M13,M13,S_,F_,B_}},{"setBall",5,{M13,F_,S_,F_,B_}},{"setTrigger",4,{M13,M13,S_,B_}},{"setGravity",1,{F_}},{"setMass",2,{S_,F_}},{"setFriction",2,{S_,F_}},{"push",2,{S_,M13}},{"setBoxVisible",1,{B_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M13}},{"setMassCenter",2,{S_,M13}},{"setSpin",2,{S_,M13}},{"enableColRot",1,{B_}},{NULL}};
 static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setAnchor",2,{S_,B_}},
@@ -333,7 +333,8 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
     }
 }
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
-static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
+static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};
+static const Spec RWIND2 = {"setWind",6,{M12,M12,M12,F_,I_,B_}}, RWIND3 = {"setWind",6,{M13,M13,M13,F_,I_,B_}};   /* 구역 바람: 지점1, 지점2, 방향, 강도, 지속 ms, 통과 */   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
 static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{NULL}};   /* Fluwery (3D 만) */
 static const Spec SFK_FUNCS2[] = {{"setGas",4,{M12,M12,S_,C_}},{"setCell",1,{F_}},{"emit",5,{S_,M12,M12,F_,F_}},{"stopEmit",1,{S_}},{"puff",4,{S_,M12,F_,F_}},{"setGasFlow",4,{S_,F_,F_,F_}},{"setWind",2,{S_,M12}},{"setHotColor",2,{S_,C_}},{"setPush",2,{S_,F_}},{"setOpacity",2,{S_,F_}},{NULL}};
 static const Spec SFK_FUNCS3[] = {{"setGas",4,{M13,M13,S_,C_}},{"setCell",1,{F_}},{"emit",5,{S_,M13,M13,F_,F_}},{"stopEmit",1,{S_}},{"puff",4,{S_,M13,F_,F_}},{"setGasFlow",4,{S_,F_,F_,F_}},{"setWind",2,{S_,M13}},{"setHotColor",2,{S_,C_}},{"setPush",2,{S_,F_}},{"setOpacity",2,{S_,F_}},{NULL}};   /* SteamFunk: 2D (DisPlayer · [x, y] 화소) · 3D (obJector · [x, y, z]) */
@@ -799,7 +800,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         } else if (!strcmp(al, SFK_ID)) {
             needDis(c, "SteamFunk 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             const Spec *T = mod_uses_lib(M, OJE_ID) ? SFK_FUNCS3 : SFK_FUNCS2;
-            sp = spec(T, c->name);
+            sp = spec(T, c->name); if (sp && !strcmp(c->name, "setWind") && c->args.n == 6) sp = T == SFK_FUNCS3 ? &RWIND3 : &RWIND2;
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "SteamFunk 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %sdensity(\"id\", 자리) · %stotal(\"id\"))", c->name, specList(T, pre, 0), pre, pre); }
             SETSPEC(sp, M_SFK);
         } else if (!strcmp(al, FLW_ID)) {

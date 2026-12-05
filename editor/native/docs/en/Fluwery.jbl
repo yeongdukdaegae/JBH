@@ -24,9 +24,17 @@
 //                                    · viscosity 0 = water · 1 = sticky like honey · high surface tension pulls it into drops (mercury)
 //   jook.setObjMaterialAs("id", "mat"); puts it on the liquid — density = that material's density (water 1)
 //                                    · jook bodies lighter than the liquid float, heavier ones sink (buoyancy = submerged volume × liquid density)
+//   Real liquids (by name, no material needed): jook.setObjMaterialAs("pool", "water");
+//                                    water · seawater · oil · honey · mercury · milk · alcohol · glycerin · blood
+//                                    (Korean names work too) — density · viscosity · surface tension follow the real values
+//                                    · a material you make with the same name wins · a liquid with no material = water
 //
 // ── Notes ──────────────────────────────
 //   · Gravity follows jook.setGravity. Steps are 1/60 s (results stay close even on a slow screen).
+//   · Splashes: fast streams and drops partly bounce off floors · walls · objects and scatter, and a fast-falling object raises a crown splash
+//     (less with high viscosity · small lone drops are visible).
+//   · Surface tension and adhesion scale with the particle spacing — a smaller fl.setSpacing (more particles) keeps the same look.
+//   · Particles are computed on several CPU cores (EXE · same result as one core).
 //   · Anchor walls with jook.setBox + jook.setAnchor(id, true) — otherwise the water pushes them away.
 //   · The liquid is an object (obj.id.Xpos …) but single particles are not objects.
 //

@@ -345,6 +345,7 @@ jook	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	jook · 冲量 (速度 +
 jook	setMass	func	("id", m)	setMass("$0", 1);	jook · 质量
 jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · 摩擦 (0.5 · 0 = 滑)
 jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · 固定
+jook	setAnchorObj	func	("id", bit)	setAnchorObj("$0", true);	jook · 只由代码移动的身体 (推动其他)
 jook	setGravity	func	(f)	setGravity($0);	jook · 重力倍率
 jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 显示物体边框
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · 材质 (摩擦 · 密度 · 恢复系数)
@@ -382,6 +383,7 @@ SteamFunk	stopEmit	func	("id")	stopEmit("$0");	SteamFunk · 停止喷出
 SteamFunk	puff	func	("id", pos, amount, power)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · 一次爆开 — 散开并推开周围身体 (量 · 力)
 SteamFunk	setGasFlow	func	("id", buoy, fade, swirl)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · 浮力 · 消散 · 涡旋
 SteamFunk	setWind	func	("id", [vx, vy, vz])	setWind("$0", [1, 0, 0]);	SteamFunk · 风
+SteamFunk	setWind	func	([x1, y1, z1], [x2, y2, z2], [dx, dy, dz], float, int, bit)	setWind([$0], [], [1, 0, 0], 10, 0, true);	SteamFunk · 区域风 (点1, 点2, 方向, 强度, ms, 穿过)
 SteamFunk	setHotColor	func	("id", color)	setHotColor("$0", "#ff9a3d");	SteamFunk · 热烟的颜色
 SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · 烟推动身体的强度 (0 ~ 10)
 SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · 可见浓度 (0 ~ 10)

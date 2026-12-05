@@ -100,13 +100,9 @@ run{
     oje.setAmbient(0.45);
     oje.setCamera([0, 2.5, 4.5], [0, 0.4, 0]);
     oje.orbitDrag(1);
-    // 액체 머티리얼: 밀도 = jook.setMaterial 의 밀도 · 점성 · 표면장력 = fl.setFluidMate (0 ~ 1)
-    jook.setMaterial("water", 0, 1, 0);
-    fl.setFluidMate("water", 0.1, 0.3);
-    jook.setMaterial("honey", 0, 1.4, 0);
-    fl.setFluidMate("honey", 0.9, 0.5);
-    jook.setMaterial("mercury", 0, 13.6, 0);
-    fl.setFluidMate("mercury", 0.05, 0.9);
+    // 액체: "water" · "honey" · "mercury" 는 실제 액체 이름 (밀도 · 점성 · 표면장력이 정해져 있음 · 머티리얼을 만들 필요 없음)
+    //   직접 만들려면: jook.setMaterial("mine", 0, 밀도, 0); fl.setFluidMate("mine", 점성, 표면장력);
+    fl.setSpacing(0.07);   // 입자 간격 — 작을수록 입자가 많아 매끈 (물통 하나 ≈ 7700 개)
     jook.setMaterial("wood", 0.5, 0.5, 0.1);
     jook.setMaterial("cork", 0.5, 0.2, 0.2);
     jook.setMaterial("iron", 0.5, 7.8, 0.1);
@@ -143,9 +139,9 @@ run{
         if [cool == 0 && jaw.isKeyInput("space")]{ drop(n); n = n + 1; cool = 12; }
         if [cool == 0 && jaw.isKeyInput("f")]{
             tap = !tap; cool = 15;
-            if [tap]{ fl.pour("pool", [0, 2.05, 0.6], [0, -1.5, 0], 150); } else { fl.stopPour("pool"); }
+            if [tap]{ fl.pour("pool", [0, 2.05, 0.6], [0, -1.5, 0], 500); } else { fl.stopPour("pool"); }
         }
-        if [tap && fl.count("pool") > 3200]{ tap = false; fl.stopPour("pool"); }   // 넘치기 전에 잠금
+        if [tap && fl.count("pool") > 13000]{ tap = false; fl.stopPour("pool"); }   // 넘치기 전에 잠금
         var int call pick = 0;
         if [jaw.isKeyInput("1")]{ pick = 1; }
         if [jaw.isKeyInput("2")]{ pick = 2; }
