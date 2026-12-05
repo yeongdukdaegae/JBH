@@ -3,6 +3,9 @@ Added
 · SteamFunk (Use SteamFunk call sf; · under DisPlayer (2D) · obJector (3D) · grid gas): sf.setGas(pos, size, "id", color); = a box smoke moves in (stable fluids · hot smoke rises, swirls and fades) · sf.emit / stopEmit = chimney · sf.puff = one burst (pushes nearby bodies) · sf.setGasFlow (buoyancy · fade · swirl · negative buoyancy = sinking gas) · setWind · setHotColor · setPush · setOpacity · setCell · colliders (2D) and jook bodies (3D) block the smoke and push each other · values sf.density("id", pos) · sf.total("id") · example examples/steamfunk (smoke · steam · heavy gas)
 · PHP backend (the JS way): sdk/bridge/jdh_bridge.php (JSON Lines · zer.connect · zer.spawn) · jdh new server php · PHP in Dev.'s "New server" · PHP syntax colouring
 · Emulator: pause · resume are logged with the game time
+· Experimental features: new features from 0.10.0 on ship with an "experimental" tag · one switch, "Turn on experimental features" in Settings → Important, turns them all on or off (Save and restart) · while off, code using them fails the check with a message to turn it on or remove the code · the update freeze (major versions only) is unchanged
+· Language files: plugins and libraries keep their visible text in lang/<language>.json ({"key": "text"} · ko · en · ja · zh-CN · zh-TW) · plugins use h->tr (jdhTr) · libraries (.jbx) use jdh_t("key") · jdh_lang · a missing language falls back to en → ko → the key · the jdh new lib · jdh plugin new templates include language files · the official plugins (Emulator · Styler) now come in 5 languages
+· jdh plugin build: also builds .c · .cpp files in sub-folders (folders starting with a dot are skipped) · jdh plugin pack leaves out build leftovers such as .pdb · .lib
 
 0.9.4
 Added

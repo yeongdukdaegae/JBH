@@ -64,6 +64,12 @@ JDH__IMPORT(error) void jdh_error(const char *text);   /* 오류로 실행을 �
  *   JB 가 부른 명령 · 값 · 함수 안에서만 (같은 스레드) · 그 JB 함수 안에서는 기다리는 명령 (wait · sendto …) 을 못 씀 (값 함수와 같음)
  *     double v = jdh_call_num("util.score", "[3, 4]");    char s[64]; jdh_call("util.name", "[]", s, sizeof s);  → s = "\"lee\"" (JSON) */
 JDH__IMPORT(call) int jdh_call(const char *fn, const char *args_json, char *out, int n);
+/* 보이는 글의 언어 (0.9.5) — 라이브러리 폴더의 lang/<언어>.json (ko · en · ja · zh-CN · zh-TW · {"키": "글", …}) 을 jdh lib build 가 .jbx 에 넣음
+ *   jdh_lang: 지금 언어 코드를 out 에 ("ko" · "en" · "ja" · "zh-CN" · "zh-TW" — Dev. 의 언어 · EXE 는 Windows 언어 · 웹은 브라우저 언어) · 돌려주는 것은 길이
+ *   jdh_tr: 키의 글을 out 에 (지금 언어 → en → ko → 키 그대로) · 돌려주는 것은 전체 길이 (n 을 넘으면 잘림 · 끝 0)
+ *     jdh_log(jdh_t("LOADED"));    →  lang/ko.json {"LOADED": "불러왔습니다"} · lang/en.json {"LOADED": "Loaded"} */
+JDH__IMPORT(lang) int jdh_lang(char *out, int n);
+JDH__IMPORT(tr) int jdh_tr(const char *key, char *out, int n);
 
 /* ---- 아래는 선언(jdl.json)의 "permissions" 에 적은 것만 쓸 수 있습니다 (안 적고 쓰면 jdh lib check 가 오류) ----
  *   좌표 · 크기는 오브젝트와 같은 화면 단위: (0, 0) = 화면 가운데 · 위쪽이 + · 카메라를 따름
@@ -192,6 +198,8 @@ JDH__IMPORT(req_respond) int jdh_req_respond(int rid, int status, const char *he
 
 #include <stdlib.h>
 /* jdh_call 의 숫자 결과 (int · float · bit) — 없는 함수거나 숫자가 아니면 0 */
+/* jdh_tr 의 결과를 바로 글자로 (1KB 까지 · 칸 8개를 돌려 씀 — 남겨 두려면 복사) */
+static inline const char *jdh_t(const char *key) { static char b[8][1024]; static int k; char *o = b[k++ & 7]; jdh_tr(key, o, (int)sizeof b[0]); return o; }
 static inline double jdh_call_num(const char *fn, const char *args_json) { char b[64]; if (jdh_call(fn, args_json, b, (int)sizeof b) < 0) return 0; return strtod(b, NULL); }
 /* C · C++ 하위 언어에서 리스트 · 행렬 · compound 를 주고받는 형식 (JB_EXPORT 함수의 인자 · 돌려주는 값)
  *   jb_ints v, int n      ← [int, ...]  (리스트 · compound 의 숫자)      jb_floats v, int n  ← [float, ...]

@@ -161,6 +161,7 @@ jobs:
           type out.txt
           type err.txt
           findstr /c:"count=2" out.txt || exit /b 1
+          findstr /l /c:"[Hello] hello, one" out.txt || exit /b 1
       - name: EXE 결과물 시험 (크기 · 아이콘 · 고해상도 화면 설정)
         shell: pwsh
         run: |
@@ -186,6 +187,13 @@ jobs:
           $p = Start-Process .\GameIcon.exe -RedirectStandardOutput gi-out.txt -RedirectStandardError gi-err.txt -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
           if (-not (Select-String -Path gi-out.txt -SimpleMatch 'count=2' -Quiet)) { Write-Host '✖ 줄인 실행 파일이 제대로 실행되지 않았습니다'; Get-Content gi-err.txt; $bad++ }
+          # 라이브러리의 보이는 글 (0.9.5 · lang/<언어>.json · jdh_t): JDH_LANG=ko → ko.json · ja 에 없는 키는 en → ko → 키
+          $env:JDH_LANG = 'ko'
+          $p = Start-Process .\Game.exe -RedirectStandardOutput ko-out.txt -RedirectStandardError ko-err.txt -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
+          $env:JDH_LANG = ''
+          $ko = Get-Content ko-out.txt -Encoding utf8; $ko
+          if (-not ($ko | Where-Object { "$_" -eq '[Hello] 안녕하세요, one' })) { Write-Host '✖ 라이브러리 언어 파일 (jdh_t · ko)'; $bad++ }
           if ($bad) { exit 1 }
       - name: 엔진 기능 시험 (그리기 · 오브젝트 · 파일 — 웹 시험 lite/tests/dev.mjs 와 같은 main.jb · 같은 결과)
         shell: pwsh
@@ -497,6 +505,19 @@ jobs:
           Copy-Item tests\fixtures\debug-main.jb DebugGame\main.jb -Force; foreach ($n in @('debug-bad.jb', 'debug-idx.jb', 'debug-loop.jb')) { Copy-Item "tests\fixtures\$n" "DebugGame\$n" -Force }
           $do = cmd /c "dist\bin\jdh.exe run DebugGame < NUL 2>&1"; $do
           foreach ($e in @('bad on=1 line=4 file=debug-bad.jb msg=일부러 낸 오류 running=0', 'idx on=1 line=5', 'loop running=1 on=0', 'after term running=0 on=0 msg=[]', 'main still alive')) { if ($do -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
+          # 시범적 기능 (runtime/src/exp.h · 설정 「중요 설정」 하나로): 꺼지면 (JDH_EXPERIMENTAL=0) 표시된 명령은 켜거나 지우라는 검사 오류 · 켜면 통과 · 설정 파일 (dev-settings experimental=) 을 jdh 가 읽음
+          dist\bin\jdh.exe new project ExpGame > $null; if ($LASTEXITCODE) { exit 1 }
+          [IO.File]::WriteAllText("$PWD\ExpGame\main.jb", "Use jawbreaker call jaw;`nrun{`n    jaw.wait(10);`n    print(`"exp ok`");`n}`n")
+          $env:JDH_EXP_MARK = 'jawbreaker.wait'
+          $env:JDH_EXPERIMENTAL = '0'; $xo = cmd /c "dist\bin\jdh.exe run ExpGame < NUL 2>&1"; $xc = $LASTEXITCODE
+          if ($xc -eq 0 -or -not ($xo -match '시범적 기능입니다')) { Write-Host "✖ 시범적 기능이 꺼졌는데 막지 않음 ($xc): $xo"; $bad++ }
+          $env:JDH_EXPERIMENTAL = '1'; $xo = cmd /c "dist\bin\jdh.exe run ExpGame < NUL 2>&1"; if ($LASTEXITCODE -ne 0) { Write-Host "✖ 시범적 기능을 켰는데 실패: $xo"; $bad++ }
+          Remove-Item Env:JDH_EXPERIMENTAL
+          $ds = "$env:APPDATA\JDH\dev-settings.txt"; $dsOld = if (Test-Path $ds) { Get-Content $ds -Raw } else { $null }; New-Item -ItemType Directory -Force "$env:APPDATA\JDH" | Out-Null
+          Set-Content $ds "experimental=0" -Encoding ascii; $xo = cmd /c "dist\bin\jdh.exe run ExpGame < NUL 2>&1"; if ($LASTEXITCODE -eq 0) { Write-Host '✖ 설정 experimental=0 인데 막지 않음'; $bad++ }
+          Set-Content $ds "experimental=1" -Encoding ascii; $xo = cmd /c "dist\bin\jdh.exe run ExpGame < NUL 2>&1"; if ($LASTEXITCODE -ne 0) { Write-Host "✖ 설정 experimental=1 인데 실패: $xo"; $bad++ }
+          if ($null -ne $dsOld) { Set-Content $ds $dsOld -NoNewline } else { Remove-Item $ds }
+          Remove-Item Env:JDH_EXP_MARK
           # 실행 오류 (0.9.1): run 안의 오류는 ✖ 줄만 내고 그 run 만 끝 · 다른 run 은 계속 · 끝나면 종료 코드 1 (wasm 판도 같은 줄 — runtime/wasm/cmp.sh)
           dist\bin\jdh.exe new project RunErrGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\runerr-main.jb RunErrGame\main.jb -Force
@@ -1060,6 +1081,20 @@ jobs:
           if ($c - $b -lt 0.7) { Write-Host '✖ 계속한 뒤 게임 시각이 늘지 않았습니다'; exit 1 }
           $pt = Get-ChildItem "$env:APPDATA\JDH\emulator" -Recurse -Filter at.txt -ErrorAction SilentlyContinue
           if (@($pt).Count -lt 2) { Write-Host '✖ 지점 파일 (points\N\at.txt) 이 2개가 아닙니다'; exit 1 }
+      - name: 공식 플러그인 묶기 (sdk\plugins\* → .jbp · 산출물 JDH-plugins)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force plugins-out | Out-Null
+          foreach ($d in Get-ChildItem sdk\plugins -Directory) {
+            dist\bin\jdh.exe plugin build $d.FullName; if ($LASTEXITCODE) { Write-Host "✖ $($d.Name) 를 빌드하지 못했습니다"; exit 1 }
+            dist\bin\jdh.exe plugin pack $d.FullName -o "plugins-out\$($d.Name).jbp"; if ($LASTEXITCODE) { Write-Host "✖ $($d.Name) 를 묶지 못했습니다"; exit 1 }
+          }
+          Get-ChildItem plugins-out | ForEach-Object { Write-Host "$($_.Name) $($_.Length) 바이트" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JDH-plugins
+          path: plugins-out/*.jbp
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

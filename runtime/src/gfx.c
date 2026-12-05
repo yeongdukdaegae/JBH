@@ -2482,7 +2482,7 @@ static void sbOn(Obj *o) {
     s->sb = b; s->idle = 0; s->ball = m->body == 2; softBox(o);
 }
 /* 걸음마다 단단한 몸의 가운데 · 돌림 · 반 크기 · 감싸는 반지름을 한 번만 셈 (입자마다 rotMat 을 부르면 아주 느림) */
-typedef struct { Obj *o; double c[3], R[9], h[3], rad, im; int ball, skip; } BCache;
+typedef struct { Obj *o; double c[3], R[9], h[3], ah[3], rs[3], rad, im; int ball, skip; } BCache;   /* ah · rs = 돌린 상자의 세계 축 반 크기 · 행 |R| 합 (입자마다 mvRT 전에 빨리 거름) */
 static BCache *BCC; static int capBCC;
 static void bcFill(Obj **B, int nb) {
     if (nb > capBCC) { capBCC = nb * 2; BCC = jb_realloc(BCC, sizeof(BCache) * capBCC); }
@@ -2491,6 +2491,7 @@ static void bcFill(Obj **B, int nb) {
         bodyC(o, k->c); bodyR(o, k->R); k->ball = m->body == 2; k->im = bodyInvM(o);
         for (int a = 0; a < 3; a++) k->h[a] = m->bsize[a] / 2;
         k->rad = k->ball ? m->brad : sqrt(dot3g(k->h, k->h));
+        for (int a = 0; a < 3; a++) { double *R = k->R; k->ah[a] = fabs(R[3 * a]) * k->h[0] + fabs(R[3 * a + 1]) * k->h[1] + fabs(R[3 * a + 2]) * k->h[2]; k->rs[a] = fabs(R[3 * a]) + fabs(R[3 * a + 1]) + fabs(R[3 * a + 2]); }
     }
 }
 /* 입자 p (반지름 pr) 와 단단한 jook 몸 — 겹치면 몸 → 입자 방향 n · 깊이 */
@@ -2502,6 +2503,7 @@ static int pbHitC(BCache *k, const double *p, double pr, double *n, double *dep)
         *dep = rr - L; return 1;
     }
     double rr = k->rad + pr; if (dot3g(d, d) >= rr * rr) return 0;
+    for (int a = 0; a < 3; a++) if (fabs(d[a]) > (k->ah[a] + pr * k->rs[a]) * (1 + 1e-12) + 1e-12) return 0;   /* 세계 축 상자 밖 = 아래 자기 축 검사도 반드시 실패 */
     double l[3], *h = k->h, *R = k->R; mvRT(R, d, l);
     for (int a = 0; a < 3; a++) if (fabs(l[a]) > h[a] + pr) return 0;
     double q[3], e[3], nl[3] = {0, 0, 0}; for (int a = 0; a < 3; a++) { q[a] = l[a] < -h[a] ? -h[a] : l[a] > h[a] ? h[a] : l[a]; e[a] = l[a] - q[a]; }
@@ -2838,10 +2840,11 @@ static void wakSub(Obj **B, int nb, double h) {
                 if (!b->ok[q]) continue;
                 double *u = &b->x[b->cs[q][0] * 3], *v = &b->x[b->cs[q][1] * 3], *r0 = &b->cl[q * 3];
                 if (b->split) G = &b->kG[b->comp[b->cs[q][0]] * 9];
+                double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L2 = dot3g(d, d), L = -1;   /* 세 묶음이 같은 d · 길이를 씀 (밀어 옮기면 다시 셈) — sqrt 한 번 */
                 if (s->rup && !s->inv) {   /* 장력 한계 (늘어난 배) · Force 한계 (setSelfResist · 양 끝 setVunerable) 를 넘으면 그 연결부가 끊어짐 */
-                    double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L2 = dot3g(d, d), R2 = b->cll[q] * b->cll[q];
+                    double R2 = b->cll[q] * b->cll[q];
                     if (L2 > s->lim * s->lim * R2) { b->ok[q] = 0; b->cdirty = 1; continue; }
-                    double ex = sqrt(L2) - b->cll[q];
+                    L = sqrt(L2); double ex = L - b->cll[q];
                     if (ex > 0) {
                         double F = ex * k / b->im / (h * h), lv = s->selfRes; int ia = b->cs[q][0], ib = b->cs[q][1];   /* 마디 질량 (1/im) × 옮긴 거리 / h² */
                         if (s->vul) { if (s->vul[ia] > 0 && (lv <= 0 || s->vul[ia] < lv)) lv = s->vul[ia]; if (s->vul[ib] > 0 && (lv <= 0 || s->vul[ib] < lv)) lv = s->vul[ib]; }
@@ -2849,11 +2852,11 @@ static void wakSub(Obj **B, int nb, double h) {
                     }
                 }
                 if (s->cmin > 0) {   /* 압축 한계 (밀도) — 원래 길이의 cmin 배보다 짧아지지 않음 (더 누르면 그대로 밀어냄) */
-                    double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L = sqrt(dot3g(d, d)), Lm = s->cmin * b->cll[q];
-                    if (L < Lm * 1.02 && L > 1e-12) { b->lk[b->cs[q][0]] = b->lk[b->cs[q][1]] = 2; if (L < Lm) { double c = (Lm - L) / L / 2; for (int e = 0; e < 3; e++) { u[e] -= d[e] * c; v[e] += d[e] * c; } } }
+                    if (L < 0) L = sqrt(L2); double Lm = s->cmin * b->cll[q];
+                    if (L < Lm * 1.02 && L > 1e-12) { b->lk[b->cs[q][0]] = b->lk[b->cs[q][1]] = 2; if (L < Lm) { double c = (Lm - L) / L / 2; for (int e = 0; e < 3; e++) { u[e] -= d[e] * c; v[e] += d[e] * c; } for (int e = 0; e < 3; e++) d[e] = v[e] - u[e]; L = sqrt(dot3g(d, d)); } }
                 }
                 {   /* 길이 묶음 — 닿은 곳의 무게를 이웃으로 펴 줌 · 묶음 방향 상대 속도도 감쇠 (단단한 묶음이라 감쇠가 없으면 슈퍼볼처럼 튐) */
-                    double d[3] = {v[0] - u[0], v[1] - u[1], v[2] - u[2]}, L = sqrt(dot3g(d, d)); if (L < 1e-12) continue;
+                    if (L < 0) L = sqrt(L2); if (L < 1e-12) continue;
                     double *up = &b->xp[b->cs[q][0] * 3], *vp = &b->xp[b->cs[q][1] * 3], rv = 0;
                     for (int e = 0; e < 3; e++) rv += (v[e] - vp[e] - u[e] + up[e]) * d[e];
                     double dl = -(L - b->cll[q]) / L * k - rv / (L * L) * kd; for (int e = 0; e < 3; e++) { u[e] -= d[e] * dl; v[e] += d[e] * dl; }

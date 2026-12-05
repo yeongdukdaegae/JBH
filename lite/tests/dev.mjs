@@ -51,6 +51,7 @@ const pr=L.find(x=>x.includes("probe "))||"";ok(/read=blocked write=blocked mall
 
 
 const H='Use jawbreaker call jaw;\nUse Counter call cnt;\nrun{\n';
+L=await run(H+'    cnt.hi();\n}\n');{const hi=L.find(x=>x.includes('hi lang='))||'';console.log('  lang:',hi);ok(/hi lang=ko 안녕 \/ only in en \/ NOPE/.test(hi)||/hi lang=en hi there \/ only in en \/ NOPE/.test(hi),'library text from lang/<code>.json (jdh_t · fallback en → ko → key)');}
 L=await run(H+'    cnt.nope();\n}\n');console.log('  bad command:',L.slice(-1)[0]);
 L=await run(H+'    cnt.add("x");\n}\n');console.log('  bad type:',L.slice(-1)[0]);
 L=await run(H+'    cnt.add(1, 2);\n}\n');console.log('  bad count:',L.slice(-1)[0]);

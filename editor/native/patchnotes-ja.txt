@@ -3,6 +3,9 @@
 · SteamFunk (Use SteamFunk call sf; · DisPlayer (2D) · obJector (3D) の下 · 格子の気体): sf.setGas(位置, 大きさ, "id", 色); = 煙が動く箱 (stable fluids · 熱いと上り、渦を巻き、薄れる) · sf.emit / stopEmit = 煙突 · sf.puff = 一度の破裂 (周りの体を押す) · sf.setGasFlow (浮力 · 薄れ · 渦 · 負の浮力 = 沈む気体) · setWind · setHotColor · setPush · setOpacity · setCell · 2D は colliders、3D は jook の体が煙をさえぎり、押し合う · 値 sf.density("id", 位置) · sf.total("id") · 例 examples/steamfunk (煙 · 湯気 · 重い気体)
 · PHP バックエンド (JS 方式): sdk/bridge/jdh_bridge.php (JSON Lines · zer.connect · zer.spawn) · jdh new server php · Dev. の「新しいサーバー」に PHP · PHP の構文の色分け
 · Emulator: 一時停止 · 再開をゲーム時刻とともにログに残す
+· 試験的機能: 0.10.0 以降の新機能は「試験的機能」の印付きで提供 · 設定「重要な設定」の「試験的機能をオンにする」ひとつで全部をオン/オフ (保存して再起動) · オフのとき、それを使うコードはオンにするか消すよう求める検査エラー · 更新の凍結 (大きな版のみ) はそのまま
+· 言語ファイル: プラグイン · ライブラリの表示テキストを lang/<言語>.json ({"キー": "テキスト"} · ko · en · ja · zh-CN · zh-TW) に分離 · プラグインは h->tr (jdhTr) · ライブラリ (.jbx) は jdh_t("キー") · jdh_lang · ない言語は en → ko → キーの順 · jdh new lib · jdh plugin new のテンプレートに言語ファイル · 公式プラグイン (Emulator · Styler) も 5 言語
+· jdh plugin build: 下位フォルダの .c · .cpp も一緒にビルド (ドットで始まるフォルダは除く) · jdh plugin pack は .pdb · .lib などのビルドの残りを含めない
 
 0.9.4
 追加

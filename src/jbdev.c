@@ -21,6 +21,7 @@
 #include <richedit.h>
 #include <richole.h>
 #include <tom.h>
+#include "../runtime/src/exp.h"   /* 시범적 기능 목록 (자동완성 딱지) */
 #include <wincodec.h>
 #include <mmsystem.h>
 #include <wchar.h>
@@ -90,6 +91,7 @@ static int runJdh(const wchar_t *dir, const wchar_t *args, int show, DWORD waitM
 }
 /* 큰 판 (0.x) 만 받기 (설정 「기능」 · dev-settings majoronly=1): 두 버전의 앞 두 수 (0.9 · 0.10) 가 같으면 묻지 않음 */
 static int UPD_MAJOR;
+static int EXP_ON, EXP_SET;   /* 시범적 기능 (runtime/src/exp.h): EXP_ON = 이번에 켜진 값 (열 때 정해짐) · EXP_SET = 고른 값 (dev-settings experimental= · 저장 및 재시작 뒤 적용) */
 static int verMajorSame(const char *a, const char *b) {
     int a0 = 0, a1 = 0, b0 = 0, b1 = 0; sscanf(a, "%d.%d", &a0, &a1); sscanf(b, "%d.%d", &b0, &b1); return a0 == b0 && a1 == b1;
 }
@@ -145,6 +147,7 @@ static void pickLang(void) {
 static void uiLangApply(void) {
     static const wchar_t *const LOC[5] = {L"ko-KR\0", L"en-US\0", L"ja-JP\0", L"zh-CN\0", L"zh-TW\0"};
     ULONG n = 0; SetThreadPreferredUILanguages(MUI_LANGUAGE_NAME, LOC[LANG], &n);
+    SetEnvironmentVariableW(L"JDH_LANG", LANGCODE[LANG]);   /* 실행 · 빌드 (실행기 · jdh) 가 물려받음 → 라이브러리의 jdh_lang · jdh_tr (0.9.5) */
 }
 
 /* ================= 상태 ================= */
@@ -262,6 +265,7 @@ static void cfgLoad(void) {
         else if (!strcmp(ln, "runask")) CFG.askRun = atoi(eq) != 0;
         else if (!strcmp(ln, "sepcon")) CFG.sepCon = atoi(eq) != 0;
         else if (!strcmp(ln, "majoronly")) UPD_MAJOR = atoi(eq) != 0;
+        else if (!strcmp(ln, "experimental")) EXP_ON = EXP_SET = atoi(eq) != 0;
         else if (!strcmp(ln, "ptheme")) { MultiByteToWideChar(CP_UTF8, 0, eq, -1, PTSEL, 32); PTSEL[31] = 0; }
         else if (!strcmp(ln, "sidew")) { int v = atoi(eq); SIDEW = v < 220 ? 220 : v > 1200 ? 1200 : v; }
         else if (!strcmp(ln, "sideopen")) { MultiByteToWideChar(CP_UTF8, 0, eq, -1, SIDEOPEN, 64); SIDEOPEN[63] = 0; }
@@ -273,7 +277,7 @@ static void cfgSave(void) {
     static char b[4096]; char lc[8] = "", rv[16], pt[100] = "", so[200] = ""; WideCharToMultiByte(CP_UTF8, 0, PTSEL, -1, pt, 100, NULL, NULL);
     if (SIDEON >= 0 && SIDEON < NPLS) WideCharToMultiByte(CP_UTF8, 0, PLS[SIDEON].title, -1, so, 200, NULL, NULL); else if (!NPLS) WideCharToMultiByte(CP_UTF8, 0, SIDEOPEN, -1, so, 200, NULL, NULL);   /* 플러그인이 안 불렸으면 (안전 모드 등) 예전 값을 그대로 */ if (CFG.lang >= 0) WideCharToMultiByte(CP_UTF8, 0, LANGCODE[CFG.lang], -1, lc, 8, NULL, NULL);
     if (CFG.ram) snprintf(rv, sizeof rv, "%d", CFG.ram); else strcpy(rv, "auto");
-    int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\nsepcon=%d\r\nmajoronly=%d\r\nptheme=%s\r\nsidew=%d\r\nsideopen=%s\r\n", lc, rv, CFG.askRun, CFG.mono, CFG.sepCon, UPD_MAJOR, pt, SIDEW, so);
+    int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\nsepcon=%d\r\nmajoronly=%d\r\nexperimental=%d\r\nptheme=%s\r\nsidew=%d\r\nsideopen=%s\r\n", lc, rv, CFG.askRun, CFG.mono, CFG.sepCon, UPD_MAJOR, EXP_SET, pt, SIDEW, so);
     for (int i = 0; i < NPOPT && n < (int)sizeof b - 200; i++) if (POPT[i].val >= 0) { char k[160]; WideCharToMultiByte(CP_UTF8, 0, POPT[i].key, -1, k, 160, NULL, NULL); n += snprintf(b + n, sizeof b - n, "popt=%s:%d\r\n", k, POPT[i].val); }
     HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) return;
     DWORD w; WriteFile(f, b, (DWORD)n, &w, NULL); CloseHandle(f);
@@ -1532,6 +1536,8 @@ static void acLoad0(void) {
         wchar_t *ln = q; while (*q && *q != L'\n') q++; int last = !*q; *q = 0; if (!last) q++;
         if (!*ln) continue;
         wchar_t *c = ln; AcItem it; it.lib = acField(&c); it.label = acField(&c); it.kind = acField(&c); it.detail = acField(&c); it.ins = acField(&c); it.doc = acField(&c);
+        { char lb[96], nm[96]; WideCharToMultiByte(CP_UTF8, 0, it.lib, -1, lb, 96, NULL, NULL); WideCharToMultiByte(CP_UTF8, 0, it.label, -1, nm, 96, NULL, NULL);
+          if (jbExpIs(lb, nm)) { size_t dl = wcslen(it.detail) + wcslen(T(S_EXP_TAG)) + 8; wchar_t *d2 = malloc(dl * sizeof(wchar_t)); _snwprintf(d2, dl, L"%ls  [%ls]", it.detail, T(S_EXP_TAG)); d2[dl - 1] = 0; it.detail = d2; } }   /* 「시범적 기능」 딱지 */
         ACI = realloc(ACI, sizeof(AcItem) * (NACI + 1)); ACI[NACI++] = it;
     }
 }
@@ -2251,7 +2257,7 @@ static void cmdPlApply(HWND owner) {   /* 설정 창 위에 띄움 · 닫으면 
 /* ================= ☰ → 설정 (웹 판과 같은 항목: 언어 · 램 한도 · UI) ================= */
 static void applyLang(void); static void applyTheme(void);
 static int sTab; static HWND sTabB[4];
-static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal, sSepCon, sMajor, sPl[8]; static int sReopen, sRamTyping, sRestart;
+static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal, sSepCon, sMajor, sExp, sPl[8]; static int sReopen, sRamTyping, sRestart;
 /* 슬라이더 (직접 그림): 값 = 1 ~ 64 (× 128 MB) · 끌거나 ← → 로 · 바뀌면 부모에 WM_COMMAND (코드 1) */
 static int slVal(HWND h) { return (int)GetWindowLongPtrW(h, GWLP_USERDATA); }
 static void slSet(HWND h, int v, int notify) {
@@ -2369,7 +2375,8 @@ static int setCmd(HWND d, int id, int code) {
     }
     if (id == ID_D_FIRST + 30) { wchar_t dir[MAX_PATH]; plDir(dir); if (dir[0]) { wchar_t up[MAX_PATH]; wcscpy(up, dir); wchar_t *sl = wcsrchr(up, L'\\'); if (sl) { *sl = 0; CreateDirectoryW(up, NULL); } CreateDirectoryW(dir, NULL); ShellExecuteW(NULL, L"explore", dir, NULL, NULL, SW_SHOWNORMAL); } return 0; }
     if (id == ID_D_FIRST + 31) { if (cmdRepair()) { sRestart = 1; return 1; } return 0; }
-    if (id == ID_D_FIRST + 39) { plSaveList(); sRestart = 1; return 1; }   /* 저장 및 재시작 (파일은 askSaveAll · 안전 모드도 풀림) */
+    if (id == ID_D_FIRST + 46) { EXP_SET = !EXP_SET; SetWindowLongPtrW(sExp, GWLP_USERDATA, EXP_SET ? BS_J_CHKON : BS_J_CHKOFF); InvalidateRect(sExp, NULL, FALSE); return 0; }   /* 시범적 기능 (저장 및 재시작에서 기억) */
+    if (id == ID_D_FIRST + 39) { plSaveList(); cfgSave(); sRestart = 1; return 1; }   /* 저장 및 재시작 (파일은 askSaveAll · 안전 모드도 풀림) */
     if (id == ID_D_FIRST + 32) { cmdPlApply(d); return 0; }
     if (id == ID_D_FIRST + 37) { cmdImportant(d); return sRestart; }
     if (SAFE && id >= ID_D_FIRST + 50 && id < ID_D_FIRST + 58) {   /* 안전 모드: 플러그인 하나 지우기 (휴지통) */
@@ -2471,6 +2478,9 @@ static HWND buildImportant(DlgCtx *c) {
         if (SAFE) dlgButton(d, ID_D_FIRST + 50 + i, M + LW + fw - dw + SC(6), y, dw - SC(6), SC(28), T(S_PL_DEL), BS_J_PLAIN);
         y += SC(32); }
     dlgButton(d, ID_D_FIRST + 38, M + LW, y + SC(4), SC(200), SC(30), T(S_JBP_INSTALL), BS_J_PLAIN); y += SC(46);
+    dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_EXP), 0);   /* 시범적 기능 — 하나로 모두 (0.10.0 이후 새 기능) */
+    sExp = dlgButton(d, ID_D_FIRST + 46, M + LW, y, fw, SC(28), T(S_EXP_ON), EXP_SET ? BS_J_CHKON : BS_J_CHKOFF); y += SC(32);
+    dlgLabel(d, M + LW, y, fw, SC(36), T(S_EXP_NOTE), 1); y += SC(42);
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PLAPPLY), 0);
     dlgButton(d, ID_D_FIRST + 32, M + LW, y, SC(150), SC(30), T(S_PLAPPLY_GO), BS_J_PLAIN); y += SC(38);
     dlgButton(d, ID_D_FIRST + 30, M + LW, y, SC(150), SC(30), T(S_PL_DIR), BS_J_PLAIN);
@@ -2493,6 +2503,7 @@ static void cmdImportant(HWND owner) {   /* 설정 창 위에 띄움 */
         }
         EnableWindow(owner, TRUE); DestroyWindow(d); SetForegroundWindow(owner);
     } while (impReopen && !sRestart);
+    if (!sRestart) EXP_SET = EXP_ON;   /* 저장 및 재시작을 누르지 않고 닫으면 고른 것을 버림 */
 }
 static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · 칸은 오른쪽 · 단추는 오른쪽 아래 */
     int W = SC(760), M = SC(24), LW = SC(140), y = SC(20), fw = W - 2 * M - LW;   /* 0.9.3: 520 → 760 (사용자 요청 · 창 키움) */
@@ -3258,6 +3269,49 @@ static int phOption(const wchar_t *key, const wchar_t *label, int def) {   /* �
     PlOpt *o = poptFind(key ? key : L"", 1); if (!o) return def != 0;
     wcsncpy(o->label, label && *label ? label : key, 95); o->label[95] = 0; o->reg = 1; if (o->val < 0) o->val = def != 0; return o->val;
 }
+/* 언어 (0.9.5): 플러그인의 글 = plugins\<id>\lang\<언어>.json ({"KEY": "글"} · UTF-8) — 언어마다 한 번 읽어 둠 · 지금 언어 → en → ko → key */
+typedef struct { wchar_t id[64]; int lang, n; wchar_t **k, **v; } PlTr;
+static PlTr *PTRS; static int NPTRS;
+static wchar_t *jsStr(const char **pp) {   /* "…" 하나 (\" \\ \/ \n \t \r \b \f \uXXXX) → 새 UTF-16 */
+    const char *p = *pp; if (*p != '"') return NULL; p++;
+    char *u = malloc(strlen(p) + 1), *o = u;
+    while (*p && *p != '"') {
+        if (*p == '\\' && p[1]) { p++; char c = *p++;
+            if (c == 'n') *o++ = '\n'; else if (c == 't') *o++ = '\t'; else if (c == 'r') *o++ = '\r'; else if (c == 'b') *o++ = '\b'; else if (c == 'f') *o++ = '\f';
+            else if (c == 'u') { unsigned cp = 0; for (int i = 0; i < 4 && *p; i++, p++) cp = cp * 16 + (unsigned)(isdigit((unsigned char)*p) ? *p - '0' : (tolower((unsigned char)*p) - 'a' + 10));
+                if (cp >= 0xD800 && cp < 0xDC00 && p[0] == '\\' && p[1] == 'u') { unsigned lo = 0; p += 2; for (int i = 0; i < 4 && *p; i++, p++) lo = lo * 16 + (unsigned)(isdigit((unsigned char)*p) ? *p - '0' : (tolower((unsigned char)*p) - 'a' + 10)); cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00); }
+                if (cp < 0x80) *o++ = (char)cp; else if (cp < 0x800) { *o++ = (char)(0xC0 | cp >> 6); *o++ = (char)(0x80 | (cp & 63)); }
+                else if (cp < 0x10000) { *o++ = (char)(0xE0 | cp >> 12); *o++ = (char)(0x80 | (cp >> 6 & 63)); *o++ = (char)(0x80 | (cp & 63)); }
+                else { *o++ = (char)(0xF0 | cp >> 18); *o++ = (char)(0x80 | (cp >> 12 & 63)); *o++ = (char)(0x80 | (cp >> 6 & 63)); *o++ = (char)(0x80 | (cp & 63)); } }
+            else *o++ = c; }
+        else *o++ = *p++;
+    }
+    *o = 0; if (*p == '"') p++; *pp = p;
+    int m = MultiByteToWideChar(CP_UTF8, 0, u, -1, NULL, 0); wchar_t *w = malloc(sizeof(wchar_t) * (m > 0 ? m : 1)); w[0] = 0; if (m > 0) MultiByteToWideChar(CP_UTF8, 0, u, -1, w, m); free(u); return w;
+}
+static PlTr *plTrGet(const wchar_t *id, int lang) {
+    for (int i = 0; i < NPTRS; i++) if (PTRS[i].lang == lang && !wcscmp(PTRS[i].id, id)) return &PTRS[i];
+    PTRS = realloc(PTRS, sizeof(PlTr) * (NPTRS + 1)); PlTr *t = &PTRS[NPTRS++]; memset(t, 0, sizeof *t); wcsncpy(t->id, id, 63); t->lang = lang;
+    wchar_t d[MAX_PATH], p[MAX_PATH]; plDir(d); if (!d[0]) return t;
+    _snwprintf(p, MAX_PATH, L"%ls\\%ls\\lang\\%ls.json", d, id, LANGCODE[lang]); p[MAX_PATH - 1] = 0;
+    DWORD n; char *b = readFileA(p, &n); if (!b) return t;
+    const char *q = b; if ((unsigned char)q[0] == 0xEF && (unsigned char)q[1] == 0xBB && (unsigned char)q[2] == 0xBF) q += 3;
+    while (*q && *q != '{') q++; if (*q) q++;
+    for (;;) {
+        while (*q && (isspace((unsigned char)*q) || *q == ',')) q++;
+        if (*q != '"') break; wchar_t *k = jsStr(&q); while (*q && isspace((unsigned char)*q)) q++; if (*q != ':') { free(k); break; } q++; while (*q && isspace((unsigned char)*q)) q++;
+        wchar_t *v = jsStr(&q); if (!v) { free(k); break; }   /* 글이 아닌 값 (숫자 · 객체) 은 쓰지 않음 — 거기서 멈춤 */
+        t->k = realloc(t->k, sizeof(wchar_t *) * (t->n + 1)); t->v = realloc(t->v, sizeof(wchar_t *) * (t->n + 1)); t->k[t->n] = k; t->v[t->n] = v; t->n++;
+    }
+    free(b); return t;
+}
+static const wchar_t *phLang(void) { return LANGCODE[LANG]; }
+static const wchar_t *phTr(const wchar_t *id, const wchar_t *key) {
+    if (!id || !key || !*id || wcschr(id, L'\\') || wcschr(id, L'/') || wcsstr(id, L"..")) return key ? key : L"";
+    int order[3] = {LANG, 1, 0};
+    for (int o = 0; o < 3; o++) { PlTr *t = plTrGet(id, order[o]); for (int i = 0; i < t->n; i++) if (!wcscmp(t->k[i], key)) return t->v[i]; }
+    return key;
+}
 static int phOptGet(const wchar_t *key) { PlOpt *o = poptFind(key ? key : L"", 0); return o && o->val > 0; }
 static unsigned long phColor(int w) {
     switch (w) { case JDH_C_BG: return TH.bg; case JDH_C_PANEL: return TH.panel; case JDH_C_TEXT: return TH.text; case JDH_C_DIM: return TH.dim; case JDH_C_ACCENT: return TH.accent;
@@ -3376,7 +3430,8 @@ static void plLoadAll(void) {
     HOST.theme = phTheme; HOST.view = phView; HOST.viewOn = phViewOn; HOST.hide = phHide; HOST.button = phButton; HOST.menuHide = phMenuHide; HOST.key = phKey; HOST.paint = phPaint; HOST.relayout = phRelayout; HOST.tabView = phTabView; HOST.tabOpen = phTabOpen;   /* API 2 */
     HOST.runEnv = phRunEnv; HOST.run = phRun; HOST.stop = phStop; HOST.running = phRunning; HOST.plugin = phPlugin;   /* 실행 · 위계 (0.9.3) */
     HOST.side = phSide; HOST.sideOn = phSideOn; HOST.sideShown = phSideShown;   /* 오른쪽 사이드바 (0.9.3c) */
-    HOST.option = phOption; HOST.optGet = phOptGet; HOST.sideMax = phSideMax;   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
+    HOST.option = phOption; HOST.optGet = phOptGet; HOST.sideMax = phSideMax;
+    HOST.lang = phLang; HOST.tr = phTr;   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
     for (int i = 0; i < NPLG; i++) {
         Plug *p = &PLG[i]; if (!p->on) continue;
         if (p->parent[0]) { int q = plFind(p->parent); if (q < 0 || !PLG[q].mod) { logLine(T(S_PL_NOPARENT), p->name, p->parent); continue; } }   /* 위계: 부모가 먼저 (plOrder 차례) 불러와져야 */
@@ -4009,6 +4064,7 @@ static void regSync(void) {
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     (void)hp; (void)cl;
     cfgLoad(); pickLang(); uiLangApply();
+    { wchar_t ev[8]; if (!GetEnvironmentVariableW(L"JDH_EXPERIMENTAL", ev, 8)) SetEnvironmentVariableW(L"JDH_EXPERIMENTAL", EXP_ON ? L"1" : L"0"); else EXP_ON = EXP_SET = ev[0] == L'1'; }   /* 실행 · 검사 · 빌드 (jdh · 실행기) 가 물려받음 */
     wchar_t exe[MAX_PATH]; DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
     if (!n || n >= MAX_PATH) { fail(L"프로그램 위치를 알 수 없습니다."); return 1; }
     wcscpy(BINDIR, exe); { wchar_t *sl = wcsrchr(BINDIR, L'\\'); if (sl) *sl = 0; }

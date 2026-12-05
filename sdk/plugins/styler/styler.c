@@ -20,6 +20,7 @@
 #include <string.h>
 
 static const JdhHost *H;
+static const wchar_t *T(const wchar_t *key) { return jdhTr(H, L"styler", key, key); }   /* 보이는 글 = lang\<언어>.json (0.9.5) */
 static HWND SIDE, VW;
 static WNDPROC OLDSIDE;
 static HFONT FN, FB, FC, FS;
@@ -169,9 +170,9 @@ static int indentOf(const wchar_t *s) { int n = 0; for (; *s == L' ' || *s == L'
 static void buildCode(void) {
     NN = NR = NE = NLIB = 0; HEAD[0] = NOTE[0] = 0;
     const wchar_t *path = H->file(); int lang = langOf(path);
-    if (!path[0]) { wcscpy(NOTE, L"열린 탭이 없습니다."); return; }
+    if (!path[0]) { wcscpy(NOTE, T(L"NO_TAB")); return; }
     { const wchar_t *b = wcsrchr(path, L'\\'); wcsncpy(HEAD, b ? b + 1 : path, 159); }
-    if (lang < 0) { wcscpy(NOTE, L"이 파일 형식은 도식으로 나누지 않습니다 (JB · C · C++ · C# · JS · TS · Python)."); return; }
+    if (lang < 0) { wcscpy(NOTE, T(L"NO_KIND")); return; }
     wchar_t *t = H->text(); if (!t) return;
     static wchar_t *L[20000]; int n = splitLines(t, L, 20000);
     static wchar_t c[1024], name[64], sig[160], fl[96];
@@ -229,8 +230,8 @@ static void buildCode(void) {
     if (!O_SIG) for (int i = 0; i < NN; i++) N[i].sig[0] = 0;
     if (!O_LIB) NLIB = 0;
     int runs = 0, fns = 0; for (int i = 0; i < NN; i++) N[i].kind == K_RUN ? runs++ : fns++;
-    if (!NN) wcscpy(NOTE, lang == 0 ? L"run { } 이나 func 가 없습니다." : L"함수가 없습니다.");
-    _snwprintf(HEAD + wcslen(HEAD), 160 - wcslen(HEAD), lang == 0 ? L"  ·  run %d · func %d · %d줄" : L"  ·  함수 %d · %d줄", lang == 0 ? runs : fns, lang == 0 ? fns : n, n);
+    if (!NN) wcscpy(NOTE, lang == 0 ? T(L"NO_RUNFUNC") : T(L"NO_FUNC"));
+    _snwprintf(HEAD + wcslen(HEAD), 160 - wcslen(HEAD), lang == 0 ? T(L"HEAD_JB") : T(L"HEAD_C"), lang == 0 ? runs : fns, lang == 0 ? fns : n, n);
     H->free(t);
 }
 
@@ -272,10 +273,10 @@ static int fileByRel(const wchar_t *base, const wchar_t *rel) {   /* base 폴더
 static void dirOf(const wchar_t *p, wchar_t *o) { wcsncpy(o, p, MAX_PATH - 1); o[MAX_PATH - 1] = 0; wchar_t *s = wcsrchr(o, L'\\'); if (s) *s = 0; }
 static void buildProject(void) {
     NN = NR = NE = NLIB = 0; HEAD[0] = NOTE[0] = 0;
-    const wchar_t *pr = H->project(); if (!pr[0]) { wcscpy(NOTE, L"열린 프로젝트가 없습니다."); return; }
+    const wchar_t *pr = H->project(); if (!pr[0]) { wcscpy(NOTE, T(L"NO_PROJECT")); return; }
     wcsncpy(ROOT, pr, MAX_PATH - 1); RL = (int)wcslen(ROOT); while (RL && ROOT[RL - 1] == L'\\') ROOT[--RL] = 0;
     scanDir(ROOT, 0);
-    if (!NN) { wcscpy(NOTE, L"코드 파일이 없습니다."); return; }
+    if (!NN) { wcscpy(NOTE, T(L"NO_CODE")); return; }
     /* main (project.jbs) */
     int mainN = -1; { wchar_t jp[MAX_PATH]; _snwprintf(jp, MAX_PATH, L"%ls\\project.jbs", ROOT); wchar_t *j = readW(jp);
       if (j) { wchar_t *m = wcsstr(j, L"main"); while (m && !(m == j || m[-1] == L'\n')) m = wcsstr(m + 4, L"main");
@@ -365,8 +366,8 @@ static void buildProject(void) {
         if (!ch) break; }
     N[0].lane = mainN;   /* (그리기에서 main 표시) */
     int lone = 0; for (int i = 0; i < NN; i++) if (N[i].depth == -1) lone++;
-    { const wchar_t *b = wcsrchr(ROOT, L'\\'); _snwprintf(HEAD, 160, L"%ls  ·  파일 %d · 연결 %d%ls", b ? b + 1 : ROOT, NN, NE, lone ? L"" : L""); }
-    if (mainN < 0) wcscpy(NOTE, L"project.jbs 의 main 을 찾지 못해, 들어오는 연결이 없는 파일부터 놓았습니다.");
+    { const wchar_t *b = wcsrchr(ROOT, L'\\'); _snwprintf(HEAD, 160, T(L"HEAD_PROJ"), b ? b + 1 : ROOT, NN, NE, lone ? L"" : L""); }
+    if (mainN < 0) wcscpy(NOTE, T(L"NO_MAIN"));
 }
 
 /* ---------------------------------------------------------------- 배치 */
@@ -478,7 +479,7 @@ static void drawCode(HDC dc, int W) {
         wchar_t ln_[24]; _snwprintf(ln_, 24, L"%d", n->line + 1);
         text(dc, FS, dm, n->x, y + S(6), n->w - S(10), S(18), ln_, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         if (n->kind != K_RUN) text(dc, FB, tx, n->x + S(12) + S(40), y + S(6), n->w - S(100), S(18), n->name, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-        else { wchar_t t[48]; _snwprintf(t, 48, L"%d줄", n->end - n->line + 1); text(dc, FS, dm, n->x + S(12) + S(40), y + S(6), n->w - S(100), S(18), t, DT_LEFT | DT_VCENTER | DT_SINGLELINE); }
+        else { wchar_t t[48]; _snwprintf(t, 48, T(L"LINES"), n->end - n->line + 1); text(dc, FS, dm, n->x + S(12) + S(40), y + S(6), n->w - S(100), S(18), t, DT_LEFT | DT_VCENTER | DT_SINGLELINE); }
         int ry = y + S(28);
         if (n->sig[0]) { text(dc, FC, dm, n->x + S(12), ry - S(2), n->w - S(20), S(18), n->sig, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS); ry += S(18); }
         if (n->nrow) { line(dc, n->x + S(8), ry, n->x + n->w - S(8), ry, ln, PS_SOLID, 1); ry += S(4); }
@@ -524,7 +525,7 @@ static void drawProject(HDC dc, int W) {
     for (int i = 0; i < NN; i++) {   /* 칸 머리: 그 칸의 첫 상자 (가장 위 · 왼쪽) 위에 */
         Node *n = &N[i]; if (n->depth >= 0 || n->y < -1000) continue; int s2 = n->depth == -2 ? 0 : 1;
         if (!heads[s2] || n->y < N[heads[s2] - 1].y) heads[s2] = i + 1; }
-    for (int s2 = 0; s2 < 2; s2++) if (heads[s2]) { int y = N[heads[s2] - 1].y + y0; const wchar_t *t = s2 ? L"연결 없음" : L"라이브러리 (Use)";
+    for (int s2 = 0; s2 < 2; s2++) if (heads[s2]) { int y = N[heads[s2] - 1].y + y0; const wchar_t *t = s2 ? T(L"LONE") : T(L"LIBS");
         HGDIOBJ o = SelectObject(dc, FS); SIZE z; GetTextExtentPoint32W(dc, t, (int)wcslen(t), &z); SelectObject(dc, o);
         text(dc, FS, dm, S(12), y - S(24), W, S(18), t, DT_LEFT | DT_VCENTER | DT_SINGLELINE); line(dc, S(20) + z.cx, y - S(15), W - S(12), y - S(15), ln, PS_SOLID, 1); }
     for (int i = 0; i < NN; i++) {
@@ -535,7 +536,7 @@ static void drawProject(HDC dc, int W) {
         { HBRUSH b = CreateSolidBrush(tc); RECT r = {n->x + 1, y + S(8), n->x + S(4), y + n->h - S(8)}; FillRect(dc, &r, b); DeleteObject(b); }
         text(dc, FB, tx, n->x + S(12), y + S(6), n->w - S(18), S(20), n->name, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         wchar_t us[24] = L""; if (n->nuse && O_LIB) _snwprintf(us, 24, L"  Use %d", n->nuse);
-        wchar_t info[200]; _snwprintf(info, 200, L"%ls%ls%d줄%ls%ls", n->sig[0] ? n->sig : L"", n->sig[0] ? L"  " : L"", n->nlines, us, mn ? L"  main" : L"");
+        wchar_t info[200]; _snwprintf(info, 200, T(L"INFO"), n->sig[0] ? n->sig : L"", n->sig[0] ? L"  " : L"", n->nlines, us, mn ? L"  main" : L"");
         text(dc, FS, dm, n->x + S(12), y + S(26), n->w - S(18), S(18), info, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
 }
@@ -560,12 +561,12 @@ static void paintView(HDC dc0) {
     int sx = S(10), sw = S(76), sy = S(8), sh = S(24);
     box(dc, sx, sy, sw * 2, sh, bg, ln, S(5));
     box(dc, sx + MODE * sw + S(2), sy + S(2), sw - S(4), sh - S(4), C(JDH_C_ACCENT2), C(JDH_C_ACCENT2), S(4));
-    text(dc, FN, MODE == 0 ? tx : dm, sx, sy, sw, sh, L"코드", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    text(dc, FN, MODE == 1 ? tx : dm, sx + sw, sy, sw, sh, L"프로젝트", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    text(dc, FN, MODE == 0 ? tx : dm, sx, sy, sw, sh, T(L"TAB_CODE"), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    text(dc, FN, MODE == 1 ? tx : dm, sx + sw, sy, sw, sh, T(L"TAB_PROJECT"), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     text(dc, FS, dm, S(12), S(36), W - S(24), S(22), HEAD, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     if (MODE == 1 && NN) {   /* 선 모양 = 연결 종류 (작게) */
         int lx = sx + sw * 2 + S(12); if (lx + S(190) < W) {
-            line(dc, lx, sy + sh / 2, lx + S(14), sy + sh / 2, mixC(bg, C(JDH_C_STRING), 70), PS_SOLID, 2); text(dc, FS, dm, lx + S(18), sy, S(30), sh, L"변수", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+            line(dc, lx, sy + sh / 2, lx + S(14), sy + sh / 2, mixC(bg, C(JDH_C_STRING), 70), PS_SOLID, 2); text(dc, FS, dm, lx + S(18), sy, S(30), sh, T(L"LEG_VAR"), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             line(dc, lx + S(52), sy + sh / 2, lx + S(66), sy + sh / 2, mixC(bg, dm, 60), PS_DASH, 1); text(dc, FS, dm, lx + S(70), sy, S(44), sh, L"setup", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             line(dc, lx + S(112), sy + sh / 2, lx + S(126), sy + sh / 2, mixC(bg, dm, 60), PS_DOT, 1); text(dc, FS, dm, lx + S(130), sy, S(60), sh, L"import", DT_LEFT | DT_VCENTER | DT_SINGLELINE); }
     }
@@ -620,7 +621,7 @@ static void libOpen(int i) {   /* Use 이름표 → 그 라이브러리 파일 (
     if (LIBP[i][0]) { wchar_t t[MAX_PATH]; _snwprintf(t, MAX_PATH, L"%ls\\%ls", pr, LIBP[i]); t[MAX_PATH - 1] = 0; for (wchar_t *q = t; *q; q++) if (*q == L'/') *q = L'\\'; GetFullPathNameW(t, MAX_PATH, out, NULL); }
     else libOpenRec(pr, LIBS[i], out, 0);
     if (out[0] && GetFileAttributesW(out) != INVALID_FILE_ATTRIBUTES) H->open(out);
-    else { wchar_t m[160]; _snwprintf(m, 160, L"Styler: %ls 은(는) 내장 라이브러리입니다 (설명서는 탐색기 아래 「내장 설명서」)", LIBS[i]); H->status(m); }
+    else { wchar_t m[160]; _snwprintf(m, 160, T(L"BUILTIN"), LIBS[i]); H->status(m); }
 }
 static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
@@ -674,7 +675,7 @@ static void onEvent(int ev, const wchar_t *arg, void *ud) {
 static void toggle(void *ud) { (void)ud; if (SIDE) H->sideOn(SIDE, !H->sideShown(SIDE)); }
 
 JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
-    if (h->api < 2 || !h->side) { if (h->log) h->log(L"[Styler] 이 Dev. 에는 오른쪽 사이드바가 없습니다 (0.9.3c 부터)"); return 0; }
+    if (h->api < 2 || !h->side) { if (h->log) h->log(T(L"NO_SIDE")); return 0; }
     H = h;
     { HDC d = GetDC(NULL); DPI = GetDeviceCaps(d, LOGPIXELSY); ReleaseDC(NULL, d); if (DPI < 96) DPI = 96; }
     FN = CreateFontW(-S(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
@@ -687,14 +688,14 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     OLDSIDE = (WNDPROC)SetWindowLongPtrW(SIDE, GWLP_WNDPROC, (LONG_PTR)SideProc);
     { RECT r; GetClientRect(SIDE, &r); MoveWindow(VW, 0, 0, r.right, r.bottom, TRUE); }
     SetTimer(VW, 1, 250, NULL);
-    h->command(L"Styler 펼치기 / 접기", L"Ctrl+Shift+Y", toggle, NULL);
+    h->command(T(L"MENU"), L"Ctrl+Shift+Y", toggle, NULL);
     if (h->option) {   /* 설정 창 「표시」 탭 → 「플러그인」 */
-        h->option(L"styler.flow", L"Styler · 카드 안의 갈래 (if · loop · else …)", 1);
-        h->option(L"styler.calls", L"Styler · 함수를 부르는 화살표 (코드)", 1);
-        h->option(L"styler.vars", L"Styler · 변수를 퍼오는 화살표 (obj.id.변수 · extends · 노랑)", 1);
-        h->option(L"styler.libs", L"Styler · 라이브러리 (Use 이름표 · 아래 「라이브러리」 칸)", 1);
-        h->option(L"styler.lone", L"Styler · 아무것과도 잇지 않은 파일 (프로젝트)", 1);
-        h->option(L"styler.sig", L"Styler · 함수 머리 (매개변수)", 1);
+        h->option(L"styler.flow", T(L"OPT_FLOW"), 1);
+        h->option(L"styler.calls", T(L"OPT_CALLS"), 1);
+        h->option(L"styler.vars", T(L"OPT_VARS"), 1);
+        h->option(L"styler.libs", T(L"OPT_LIBS"), 1);
+        h->option(L"styler.lone", T(L"OPT_LONE"), 1);
+        h->option(L"styler.sig", T(L"OPT_SIG"), 1);
         optRead();
     }
     h->on(onEvent, NULL);

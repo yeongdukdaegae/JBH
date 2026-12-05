@@ -52,10 +52,12 @@ jobs:
           New-Item -ItemType Directory -Force "$pd\emulator" | Out-Null
           & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -shared -I sdk -o "$pd\emulator\emulator.dll" sdk\plugins\emulator\emulator.c -luser32 -lgdi32; if ($LASTEXITCODE) { exit 1 }
           Copy-Item sdk\plugins\emulator\plugin.json "$pd\emulator\plugin.json"
+          Copy-Item -Recurse sdk\plugins\emulator\lang "$pd\emulator\lang"   # 보이는 글 (0.9.5 · lang\<언어>.json)
           # Styler (오른쪽 사이드바 · 코드 / 프로젝트 도식)
           New-Item -ItemType Directory -Force "$pd\styler" | Out-Null
           & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -shared -I sdk -o "$pd\styler\styler.dll" sdk\plugins\styler\styler.c -luser32 -lgdi32; if ($LASTEXITCODE) { exit 1 }
           Copy-Item sdk\plugins\styler\plugin.json "$pd\styler\plugin.json"
+          Copy-Item -Recurse sdk\plugins\styler\lang "$pd\styler\lang"   # 보이는 글 (0.9.5 · lang\<언어>.json)
           [IO.File]::WriteAllText("$PWD\P\lib\util.jbl", "Lib id util;`n`nfunc int twice(int a){`n    return(a * 2);`n}`n")
           [IO.File]::WriteAllText("$PWD\P\enemy.jb", "Use jawbreaker call jaw;`nUse util call u;`n`nfunc move(int s){`n    loop [s > 0]{`n        s = s - 1;`n    }`n}`n`nrun{`n    move(3);`n    if [obj.hero.hp < 50]{`n        print(`"weak`");`n    }`n}`n")
           [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`nemulator`nstyler`n")

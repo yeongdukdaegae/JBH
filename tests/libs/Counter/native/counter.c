@@ -16,6 +16,7 @@ JDH_COMMAND(probe, void) {
 }
 JDH_COMMAND(boom, void) { abort(); }
 JDH_COMMAND(hang, void) { for (volatile int i = 0;; i++) { } }
+JDH_COMMAND(hi, void) { char b[200], l[8]; jdh_lang(l, sizeof l); snprintf(b, sizeof b, "hi lang=%s %s / %s / %s", l, jdh_t("HI"), jdh_t("EN_ONLY"), jdh_t("NOPE")); jdh_log(b); }   /* lang/<언어>.json (0.9.5) */
 JDH_VALUE(int, total) { return total; }
 JDH_VALUE(const char *, name) { return name; }
 JDH_VALUE(double, px) { return px; }

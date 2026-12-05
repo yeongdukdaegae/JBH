@@ -184,6 +184,7 @@ static __thread Module *M;
 static __thread int curLine, objCtx, runK, runN;
 static __thread Node *curFn;
 #define E(n, ...) jb_fail(M->file, (n)->line, __VA_ARGS__)
+#include "exp.h"
 /* .jb 의 func — 이 파일 → jaw.extends 부모 → … 차례로 (내 것이 먼저) */
 static int dimsEq(Info *a, int ty, const int *d);
 static Module *taskFunc(Module *m, const char *n, Node **def) {
@@ -447,6 +448,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->lnode = lnode(e->lib, li, e->line); return e->ty = TY_INT;
         }
         const char *al = mod_use(M, e->lib);
+        if (al && e->name && jbExpBlocked(al, e->name)) E(e, "'%s.%s' 은(는) 시범적 기능입니다 — 설정 「중요 설정」 에서 「시범적 기능」 을 켜고 저장 및 재시작하거나, 이 줄을 지우십시오", e->lib, e->name);
         if (!al && dbg_has_id(e->lib)) {   /* jaw.deBug(…) save as ("id") 의 값: id.bugOn · bugMsg · bugLine · bugFile · running */
             static const char *DV[] = {"bugOn", "bugMsg", "bugLine", "bugFile", "running"}; int k = -1;
             for (int q = 0; q < 5; q++) if (!strcmp(e->name, DV[q])) k = q;
@@ -751,6 +753,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             goto argCheck;
         }
         const char *al = mod_use(M, c->lib);
+        if (jbExpBlocked(al, c->name)) E(c, "'%s%s%s' 은(는) 시범적 기능입니다 — 설정 「중요 설정」 에서 「시범적 기능」 을 켜고 저장 및 재시작하거나, 이 줄을 지우십시오", c->lib, ".", c->name);
         if (((!strcmp(al, DIS_ID) || !strcmp(al, OJE_ID)) && !strcmp(c->name, "BelongObj")) || (!strcmp(al, CAN_ID) && !strcmp(c->name, "BelongScene"))) {
             if (!strcmp(al, CAN_ID)) needDis(c, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             if (!c->belongOk) E(c, "%s 은(는) .jb 파일의 run{ } 바로 안에 씁니다 (if · loop · 함수 안은 안 됨) — 그 파일 전체가 귀속됩니다", c->name);
@@ -1436,6 +1439,7 @@ static void bindUses(Module *mod) {
     for (int i = 0; i < mod->ast.n; i++) {
         Node *s = mod->ast.v[i]; if (s->k != N_USE) continue;
         if (mod_use(mod, s->alias)) jb_fail(mod->file, s->line, "별칭 '%s' 이(가) 중복되었습니다", s->alias);
+        if (jbExpBlocked(s->libId, NULL)) jb_fail(mod->file, s->line, "라이브러리 '%s' 은(는) 시범적 기능입니다 — 설정 「중요 설정」 에서 「시범적 기능」 을 켜고 저장 및 재시작하거나, 이 Use 줄과 그 라이브러리를 쓰는 코드를 지우십시오", s->libId);
         if (!is_builtin_lib(s->libId) && !ext_find(s->libId)) loadLib(s->libId, mod->file, s->line);
         if (mod->nuses >= 64) jb_fail(mod->file, s->line, "Use 가 너무 많습니다");
         mod->uses[mod->nuses].alias = s->alias; mod->uses[mod->nuses].lib = s->libId; mod->nuses++;

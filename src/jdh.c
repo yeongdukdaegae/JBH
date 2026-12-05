@@ -419,7 +419,7 @@ typedef struct { char *name; char *sig; } WExp;
 static char **WIMP; static int NWIMP;   /* 마지막으로 읽은 wasm 이 엔진(jdh)에서 가져다 쓰는 함수 */
 /* host 함수 → 필요한 권한 (NULL = 늘 쓸 수 있음) — 에디터의 JBX_HOST 와 같게 */
 static const char *HOSTFN[][2] = {
-    {"log", NULL}, {"error", NULL}, {"call", NULL},
+    {"log", NULL}, {"error", NULL}, {"call", NULL}, {"lang", NULL}, {"tr", NULL},
     {"draw_clear", "draw"}, {"draw_layer", "draw"}, {"draw_rect", "draw"}, {"draw_circle", "draw"}, {"draw_line", "draw"}, {"draw_text", "draw"},
     {"obj_exists", "objects.read"}, {"obj_pos", "objects.read"}, {"obj_scale", "objects.read"}, {"obj_vel", "objects.read"}, {"obj_color", "objects.read"}, {"obj_text", "objects.read"},
     {"obj_set_pos", "objects.write"}, {"obj_set_scale", "objects.write"}, {"obj_set_vel", "objects.write"}, {"obj_set_color", "objects.write"}, {"obj_set_text", "objects.write"},
@@ -573,6 +573,20 @@ static void libPrepare(Lib *L) {
         for (int i = n0; b && i < L->nents; i++) if (!strcmp(L->ents[i].name, "doc/lore.md")) {
             free(L->ents[i].name); free(L->ents[i].data); memmove(&L->ents[i], &L->ents[i + 1], sizeof(Ent) * (L->nents - i - 1)); L->nents--; break; }
     }
+    {   /* lang/<언어>.json (0.9.5) = 보이는 글 {"키": "글"} — jdh.h 의 jdh_tr · jdh_t 가 읽음 */
+        int n0 = L->nents; addFolder(L, "lang");
+        static const char *const CODES[] = {"lang/ko.json", "lang/en.json", "lang/ja.json", "lang/zh-CN.json", "lang/zh-TW.json", NULL};
+        for (int i = n0; i < L->nents; i++) {
+            int ok = 0; for (int c = 0; CODES[c]; c++) if (!strcmp(L->ents[i].name, CODES[c])) ok = 1;
+            if (!ok) { lwarn(L, "%s: 언어 파일 이름은 ko · en · ja · zh-CN · zh-TW .json 중 하나입니다 — 쓰이지 않습니다", L->ents[i].name); continue; }
+            char *t = xalloc(L->ents[i].len + 1); memcpy(t, L->ents[i].data, L->ents[i].len); t[L->ents[i].len] = 0;
+            const char *err; int line; JV *j = jparse(t, &err, &line);
+            if (!j) lerr(L, "%s %d번째 줄: JSON 이 올바르지 않습니다 — %s", L->ents[i].name, line, err);
+            else if (j->k != J_OBJ) lerr(L, "%s: 맨 바깥은 {\"키\": \"글\", …} 이어야 합니다", L->ents[i].name);
+            else for (int q = 0; q < j->n; q++) if (j->items[q]->k != J_STR) { lerr(L, "%s: '%s' 의 값이 글자가 아닙니다 (\"…\" 로)", L->ents[i].name, j->keys[q]); break; }
+            free(t);
+        }
+    }
     free(out); free(bd);
 }
 
@@ -625,7 +639,7 @@ static const char *TPL_C =
 "JDH_COMMAND(hello, const char *name) {\n"
 "    char line[256];\n"
 "    count++;\n"
-"    snprintf(line, sizeof line, \"hello, %%s\", name);\n"
+"    snprintf(line, sizeof line, \"%%s, %%s\", jdh_t(\"HELLO\"), name);   // 보이는 글은 lang/<언어>.json 에서 (jdh_t · 없으면 키 그대로)\n"
 "    jdh_log(line);\n"
 "}\n"
 "\n"
@@ -681,7 +695,10 @@ static int cmdNewLib(const char *id) {
     p = fmtdup("%s/jdl.json", id); t = fmtdup(TPL_JDL, id, id); writeAll(p, t, strlen(t)); free(p); free(t);
     p = fmtdup("%s/native/%s.c", id, id); t = fmtdup(TPL_C, id); writeAll(p, t, strlen(t)); free(p); free(t);
     p = fmtdup("%s/lore.md", id); t = fmtdup(TPL_DOC, id, id); writeAll(p, t, strlen(t)); free(p); free(t);
-    printf("✔ 라이브러리 틀을 만들었습니다: %s/\n    jdl.json        선언 (명령어 · 값 · 권한)\n    native/%s.c  C 구현\n    lore.md         설명서 (doc/ 폴더에 여러 장을 둬도 됨)\n  다음: cd %s → jdh lib check → jdh lib build\n", id, id, id);
+    p = fmtdup("%s/lang", id); mkdirs(p); free(p);   /* 보이는 글 (0.9.5) — ko · en · ja · zh-CN · zh-TW */
+    { static const char *const LF[][2] = {{"ko", "안녕하세요"}, {"en", "hello"}, {"ja", "こんにちは"}, {"zh-CN", "你好"}, {"zh-TW", "你好"}};
+      for (int i = 0; i < 5; i++) { p = fmtdup("%s/lang/%s.json", id, LF[i][0]); t = fmtdup("{\n  \"HELLO\": \"%s\"\n}\n", LF[i][1]); writeAll(p, t, strlen(t)); free(p); free(t); } }
+    printf("✔ 라이브러리 틀을 만들었습니다: %s/\n    jdl.json        선언 (명령어 · 값 · 권한)\n    native/%s.c  C 구현\n    lore.md         설명서 (doc/ 폴더에 여러 장을 둬도 됨)\n    lang/           보이는 글 (언어마다 {\"키\": \"글\"} · C 에서 jdh_t(\"키\"))\n  다음: cd %s → jdh lib check → jdh lib build\n", id, id, id);
     return 0;
 }
 /* 프로젝트의 run.bat — main 을 실행 (jdh run) · 줄 끝은 CRLF (cmd.exe) */
@@ -1314,8 +1331,17 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
         if (hasFrame) gen = catf(gen, "void jdh_x%d_frame(double);\n", li);
         if (hasStop) gen = catf(gen, "void jdh_x%d_stop(void);\n", li);
         gen = catf(gen, "static const JdhCmd cmds_%d[] = {\n%s    {0}\n};\nstatic const JdhVal vals_%d[] = {\n%s    {0}\n};\n", li, ct, li, vt);
+        char *lt = xdup("");   /* lang/<언어>.json → {"ko", "…", …, NULL} (jdh_tr) */
+        for (int q = 0; q < ne; q++) {
+            if (strncmp(en[q].name, "lang/", 5) || !endsWith(en[q].name, ".json") || strchr(en[q].name + 5, '/')) continue;
+            char *code = xalloc(strlen(en[q].name)); snprintf(code, strlen(en[q].name) - 9, "%s", en[q].name + 5);
+            char *txt = xalloc(en[q].len + 1); memcpy(txt, en[q].data, en[q].len); txt[en[q].len] = 0;
+            char *cl = cstrLit(code), *tl = cstrLit(txt); lt = catf(lt, "%s, %s, ", cl, tl); free(cl); free(tl); free(txt); free(code);
+        }
+        if (*lt) gen = catf(gen, "static const char *const lang_%d[] = {%s0};\n", li, lt);
         char *idl = cstrLit(id), *fi = hasInit ? fmtdup("jdh_x%d_init", li) : xdup("0"), *ff = hasFrame ? fmtdup("jdh_x%d_frame", li) : xdup("0"), *fs = hasStop ? fmtdup("jdh_x%d_stop", li) : xdup("0");
-        tbl = catf(tbl, "    {%s, cmds_%d, %d, vals_%d, %d, %s, %s, %s},\n", idl, li, nc, li, nv, fi, ff, fs);
+        char *lp = *lt ? fmtdup("lang_%d", li) : xdup("0");
+        tbl = catf(tbl, "    {%s, cmds_%d, %d, vals_%d, %d, %s, %s, %s, %s},\n", idl, li, nc, li, nv, fi, ff, fs, lp); free(lp); free(lt);
         printf("  라이브러리 %s %s — C 파일 %d개\n", id, jgets(j, "version") ? jgets(j, "version") : "", nsrc);
     }
     gen = catf(gen, "const JdhLib JDH_LIBS[] = {\n%s    {0}\n};\nconst int JDH_NLIBS = %d;\n", tbl, nj);
@@ -3135,8 +3161,8 @@ static int jbpPutDisk(void *ud, const char *rel, const uint8_t *d, size_t len) {
 static void packWalk(JbpOut *o, const char *root, const char *rel, int *n) {
     char *dir = *rel ? fmtdup("%s/%s", root, rel) : xdup(root); DIR *d = opendir(dir); struct dirent *e;
     if (d) { while ((e = readdir(d))) {
-        const char *nm = e->d_name; size_t L = strlen(nm);
-        if (nm[0] == '.' || (L > 2 && !strcmp(nm + L - 2, ".c")) || (L > 4 && !strcmp(nm + L - 4, ".cpp")) || (L > 2 && !strcmp(nm + L - 2, ".h")) || (L > 2 && !strcmp(nm + L - 2, ".o")) || (L > 4 && !strcmp(nm + L - 4, ".jbp"))) continue;
+        const char *nm = e->d_name;
+        if (nm[0] == '.' || endsWith(nm, ".c") || endsWith(nm, ".cpp") || endsWith(nm, ".cc") || endsWith(nm, ".cxx") || endsWith(nm, ".h") || endsWith(nm, ".hpp") || endsWith(nm, ".hh") || endsWith(nm, ".o") || endsWith(nm, ".jbp") || endsWith(nm, ".pdb") || endsWith(nm, ".lib")) continue;   /* 소스 · 빌드 부산물 (.pdb · 가져오기 .lib) 은 뺌 */
         char *r = *rel ? fmtdup("%s/%s", rel, nm) : xdup(nm), *full = fmtdup("%s/%s", root, r);
         if (isDir(full)) packWalk(o, root, r, n);
         else { size_t k; unsigned char *b = readAll(full, &k); if (b) { jbpAdd(o, r, b, k); free(b); (*n)++; } }
@@ -3151,6 +3177,20 @@ static char *plugDir(void) {
     const char *h = getenv("HOME"); return fmtdup("%s/.config/jdh/plugins", h && *h ? h : ".");
 #endif
 }
+/* jdh plugin build: 폴더와 그 하위 폴더의 .c · .cpp 를 모두 모음 (점으로 시작하는 폴더 · 이름은 건너뜀 · 깊이 16 까지) */
+static void plSrcs(const char *d, int depth, char **srcs, int *nc, int *ncpp) {
+    DIR *dd = opendir(d); struct dirent *e; if (!dd) return;
+    while ((e = readdir(dd))) {
+        if (e->d_name[0] == '.') continue;
+        char *f = fmtdup("%s/%s", d, e->d_name);
+        if (isDir(f)) { if (depth < 16) plSrcs(f, depth + 1, srcs, nc, ncpp); free(f); continue; }
+        const char *x = strrchr(e->d_name, '.');
+        int isC = x && !strcmp(x, ".c"), isCpp = x && (!strcmp(x, ".cpp") || !strcmp(x, ".cc") || !strcmp(x, ".cxx"));
+        if (isC || isCpp) { *srcs = catf(*srcs, " -x %s \"%s\"", isC ? "c" : "c++", f); (*nc)++; *ncpp += isCpp; }
+        free(f);
+    }
+    closedir(dd);
+}
 static int cmdPlugin(int argc, char **argv) {
     const char *b = argc > 2 ? argv[2] : NULL;
     if (b && !strcmp(b, "new")) {
@@ -3162,23 +3202,33 @@ static int cmdPlugin(int argc, char **argv) {
         mkdirs(nm); char *c = fmtdup("%s/%s.%s", nm, nm, cpp ? "cpp" : "c");
         char *src = fmtdup("/* %s — JawBreaker Dev. 플러그인 · 표준 API = API II (JDH_PLUGIN_API 2)\n"
             " *   jdh plugin build %s → %s/%s.dll · jdh plugin pack %s → .jbp (배포) · jdh plugin install %s.jbp · 설정 「중요 설정」 에서 켜고 「저장 및 재시작」\n"
-            " *   헤더 jdh_plugin.h = JDH 설치 폴더의 sdk (jdh plugin build 가 찾아 줌) — 에디터는 바꿀 수 있지만 컴파일러는 바꾸지 못함 */\n"
+            " *   헤더 jdh_plugin.h = JDH 설치 폴더의 sdk (jdh plugin build 가 찾아 줌) — 에디터는 바꿀 수 있지만 컴파일러는 바꾸지 못함\n"
+            " *   보이는 글은 lang/<언어>.json 에 (ko · en · ja · zh-CN · zh-TW · {\"키\": \"글\"}) — 코드에는 키만 · T(L\"키\") · 없는 언어는 en → ko → 키 */\n"
             "#include \"jdh_plugin.h\"\n"
             "static const JdhHost *H;\n"
+            "static const wchar_t *T(const wchar_t *key) { return jdhTr(H, L\"%s\", key, key); }\n"
             "%s"
             "static void hello(void *ud) { (void)ud; H->replace(L\"print(\\\"%s\\\");\"); }\n"
             "JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {\n"
             "    if (h->api < 2) return 0;   /* API II (0.9.3) */\n"
             "    H = h;\n"
-            "    h->command(L\"%s: 인사 넣기\", L\"Ctrl+Alt+H\", hello, NULL);\n"
-            "    h->button(L\"✦\", L\"인사 넣기\", hello, NULL);   /* 도구 막대 단추 (API II) */\n"
-            "    h->log(L\"[%s] 불러왔습니다\");\n"
+            "    h->command(T(L\"MENU\"), L\"Ctrl+Alt+H\", hello, NULL);\n"
+            "    h->button(L\"✦\", T(L\"BUTTON\"), hello, NULL);   /* 도구 막대 단추 (API II) */\n"
+            "    h->log(T(L\"LOADED\"));\n"
             "    return 1;\n"
             "}\n"
-            "JDH_PLUGIN void jdh_plugin_stop(void) {}\n", nm, nm, nm, nm, nm, nm,
+            "JDH_PLUGIN void jdh_plugin_stop(void) {}\n", nm, nm, nm, nm, nm, nm, nm,
             cpp ? "/* C++: 같은 헤더 (JDH_PLUGIN = extern \"C\") · zig c++ 로 링크 · 예외는 Dev. 로 넘기지 말 것 (콜백 안에서 try / catch) */\n" : "",
-            nm, nm, nm);
+            nm);
         writeAll(c, (unsigned char *)src, strlen(src));
+        {   /* 언어 파일 (0.9.5) — 두 언어만 만들어 둠 · 다른 언어는 같은 키로 파일을 더 넣으면 됨 */
+            char *ld = fmtdup("%s/lang", nm); mkdirs(ld);
+            char *ko = fmtdup("{\n  \"MENU\": \"%s: 인사 넣기\",\n  \"BUTTON\": \"인사 넣기\",\n  \"LOADED\": \"[%s] 불러왔습니다\"\n}\n", nm, nm);
+            char *en = fmtdup("{\n  \"MENU\": \"%s: insert greeting\",\n  \"BUTTON\": \"Insert greeting\",\n  \"LOADED\": \"[%s] loaded\"\n}\n", nm, nm);
+            char *kp = fmtdup("%s/ko.json", ld), *ep = fmtdup("%s/en.json", ld);
+            writeAll(kp, (unsigned char *)ko, strlen(ko)); writeAll(ep, (unsigned char *)en, strlen(en));
+            free(ko); free(en); free(kp); free(ep); free(ld);
+        }
         char *jp = fmtdup("%s/plugin.json", nm), *js = fmtdup("{\n    \"id\": \"%s\",\n    \"name\": \"%s\",\n    \"version\": \"1.0\",\n    \"author\": \"\",\n    \"description\": \"\",\n    \"api\": %d,\n    \"dll\": \"%s.dll\"\n}\n", nm, nm, JDH_PLUGIN_API_NOW, nm);
         writeAll(jp, (unsigned char *)js, strlen(js));
         printf("✔ 만들었습니다: %s · %s\n  다음: jdh plugin build %s → jdh plugin pack %s (배포용 .jbp)\n", c, jp, nm, nm); free(js); free(jp); free(src); free(c); return 0;
@@ -3194,10 +3244,7 @@ static int cmdPlugin(int argc, char **argv) {
 #endif
         const char *nm = baseName(d); if (!*nm) die("폴더 이름을 알 수 없습니다: %s", dir);
         char *sdk = sdkDir(), *zig = zigCmd(), *out = fmtdup("%s/%s.dll", d, nm);
-        char *srcs = strdup(""); int nc = 0, ncpp = 0; DIR *dd = opendir(d); struct dirent *e;
-        if (dd) { while ((e = readdir(dd))) { const char *x = strrchr(e->d_name, '.'); if (!x || x == e->d_name) continue;
-            int isC = !strcmp(x, ".c"), isCpp = !strcmp(x, ".cpp") || !strcmp(x, ".cc") || !strcmp(x, ".cxx");
-            if (isC || isCpp) { srcs = catf(srcs, " -x %s \"%s/%s\"", isC ? "c" : "c++", d, e->d_name); nc++; ncpp += isCpp; } } closedir(dd); }
+        char *srcs = strdup(""); int nc = 0, ncpp = 0; plSrcs(d, 0, &srcs, &nc, &ncpp);   /* 하위 폴더까지 (점으로 시작하는 폴더 제외) */
         if (!nc) die("%s 에 .c · .cpp 파일이 없습니다", dir);
         /* C · C++ 공용: C++ 파일이 하나라도 있으면 zig c++ 로 링크 (libc++ 를 DLL 안에) · 파일마다 -x c / -x c++ 라 .c 는 C 로 컴파일됨 */
         char *cmd = fmtdup("%s %s -target x86_64-windows-gnu -shared -O2 -I \"%s\" -o \"%s\"%s", zig, ncpp ? "c++" : "cc", sdk, out, srcs); cmd = catf(cmd, " -x none"); free(srcs);
@@ -3206,7 +3253,7 @@ static int cmdPlugin(int argc, char **argv) {
         if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
         printf("✔ 만들었습니다: %s\n  다음: jdh plugin install \"%s\"\n", out, out); free(cmd); free(out); free(sdk); free(zig); return 0;
     }
-    if (b && !strcmp(b, "pack")) {   /* 폴더 → <id>.jbp (plugin.json · DLL · 그 밖의 파일 · 폴더 — .c · .cpp · .h · .o 는 뺌) */
+    if (b && !strcmp(b, "pack")) {   /* 폴더 → <id>.jbp (plugin.json · DLL · 그 밖의 파일 · 폴더 — 소스 · .o · .pdb · .lib 는 뺌) */
         const char *dir = argc > 3 && argv[3][0] != '-' ? argv[3] : "."; const char *out = NULL;
         for (int i = 3; i < argc - 1; i++) if (!strcmp(argv[i], "-o")) out = argv[i + 1];
         char *jp = fmtdup("%s/plugin.json", dir); if (!isFile(jp)) die("plugin.json 이 없습니다: %s (jdh plugin new 가 만들어 줍니다)", jp);
@@ -3412,6 +3459,18 @@ int main(int argc, char **argv) {
 }
 #define main jdh_main_unused
 #endif
+/* 시범적 기능 (runtime/src/exp.h): JDH_EXPERIMENTAL 이 없으면 Dev. 설정 (%APPDATA%\JDH\dev-settings.txt 의 experimental=) 을 읽어 넘김 — 실행 · 검사 · 빌드 (자식 실행기) 가 같은 값을 봄 · 기본 = 꺼짐 (0) */
+static void expEnv(void) {
+    const char *v = getenv("JDH_EXPERIMENTAL"); if (v && *v) return;
+    int on = 0; const char *app = getenv("APPDATA");
+    if (app && *app) { char *p = fmtdup("%s/JDH/dev-settings.txt", app); FILE *f = fopen(p, "rb"); free(p);
+        if (f) { char ln[512]; while (fgets(ln, sizeof ln, f)) if (!strncmp(ln, "experimental=", 13)) on = atoi(ln + 13) != 0; fclose(f); } }
+#ifdef _WIN32
+    _putenv(on ? "JDH_EXPERIMENTAL=1" : "JDH_EXPERIMENTAL=0");
+#else
+    setenv("JDH_EXPERIMENTAL", on ? "1" : "0", 1);
+#endif
+}
 int main(int argc, char **argv) {
 #ifdef _WIN32
     SetConsoleOutputCP(65001);
@@ -3420,6 +3479,7 @@ int main(int argc, char **argv) {
     { char me[4096]; ssize_t mn = readlink("/proc/self/exe", me, sizeof me - 1); if (mn > 0) { me[mn] = 0; char *sl = strrchr(me, '/'); if (sl) { *sl = 0; EXEDIR = xdup(me); } } }
 #endif
     if (argc < 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help") || !strcmp(argv[1], "help")) { usage(); return argc < 2 ? 2 : 0; }
+    expEnv();
     const char *a = argv[1], *b = argc > 2 ? argv[2] : NULL;
     if (!strcmp(a, "version")) { puts("jdh " JDH_VERSION); return 0; }
     if (!strcmp(a, "open")) return cmdOpen();

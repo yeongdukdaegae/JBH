@@ -1,0 +1,11 @@
+{
+  "INSERTED": "Inserted by the hello plugin",
+  "LOG_SAVE": "[hello] save %d: %s",
+  "LOG_PROJECT": "[hello] project: %s",
+  "MENU": "Insert greeting (hello)",
+  "AC_DETAIL": "(example)",
+  "AC_DOC": "Autocomplete added by the hello plugin",
+  "DOC": "// hello plugin — example manual page\n//   ☰ \"Insert greeting (hello)\" · Ctrl+Shift+H\n",
+  "PANEL": "This is the hello plugin's tool window.",
+  "LOADED": "[hello] plugin loaded"
+}
