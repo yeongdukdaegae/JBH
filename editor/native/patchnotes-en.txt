@@ -1,3 +1,16 @@
+0.9.5a
+Added
+· Plugin apply window: click a cell to turn a plugin on or off (right-click = select only · on = highlighted border · version and state shown) · "Remove" sends the selected plugin to the Recycle Bin (if it is in use, it is removed the next time Dev. starts · press again to undo) · the checkbox list in "Important" moved here
+· plugin.json "jdhMin" · "jdhMax" = supported Dev. versions (e.g. "0.9.5" ~ "0.10" · the max compares only the parts written · 0.10 = 0.10.x) · outside the range a plugin is not loaded and shows "Not supported" · shown in the .jbp install window and by jdh plugin install · jdh plugin new writes jdhMin = this version
+· Plugin API: h->setting(label, function) = a button in the "Plugin settings" row of the Settings "Features" tab (JDH_HAS_SETTING)
+· Emulator: "Emulator screen" in the Settings "Features" tab sets the resolution of the game screen embedded in the tab (width × height · 0 × 0 = fit the tab)
+· Styler: //styler.group = name (Python # styler.group) draws a box around everything in the same group · the project view puts main in the middle and grows outward in all directions · Ctrl+wheel · + − = zoom · Shift+wheel · horizontal scroll bar · drag an empty spot = pan · "100%" · Home = back to main
+· Styler: "View" at the right of the header = search nodes · uncheck to hide · hovering highlights connected nodes · right-click a library to highlight only what uses it
+· Styler: setup · sendto · deBug without jaw. · lowercase use · files in sub-folders count as links
+· Dev. always starts at the start window (it no longer reopens the last project)
+· Plugins: language files also work on Dev. 0.9.4 and older (keys were shown instead of text)
+· Fixed: after opening Settings, plugin-to-plugin calls (h->plugin) and jdh_plugin_stop on close were lost
+
 0.9.5
 Added
 · SteamFunk (Use SteamFunk call sf; · under DisPlayer (2D) · obJector (3D) · grid gas): sf.setGas(pos, size, "id", color); = a box smoke moves in (stable fluids · hot smoke rises, swirls and fades) · sf.emit / stopEmit = chimney · sf.puff = one burst (pushes nearby bodies) · sf.setGasFlow (buoyancy · fade · swirl · negative buoyancy = sinking gas) · setWind · setHotColor · setPush · setOpacity · setCell · colliders (2D) and jook bodies (3D) block the smoke and push each other · values sf.density("id", pos) · sf.total("id") · example examples/steamfunk (smoke · steam · heavy gas)

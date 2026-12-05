@@ -1,3 +1,16 @@
+0.9.5a
+新增
+· 插件应用窗口: 点击格子开启或关闭 (右键 = 仅选择 · 开启 = 高亮边框 · 显示版本和状态) · 「移除」 = 将所选插件移到回收站 (正在使用则下次打开时删除 · 再按一次取消) · 「重要设置」 中的复选框列表移到此窗口
+· plugin.json 的 "jdhMin" · "jdhMax" = 支持的 Dev. 版本 (例: "0.9.5" ~ "0.10" · 最大值只比较写出的位数 · 0.10 = 0.10.x) · 超出范围则不加载并显示 「不支持」 · .jbp 安装窗口 · jdh plugin install 会提示 · jdh plugin new 写入 jdhMin = 当前版本
+· 插件 API: h->setting(名称, 函数) = 设置 「功能」 标签页 「插件设置」 一行中的按钮 (JDH_HAS_SETTING)
+· Emulator: 设置 「功能」 标签页的 「Emulator 画面」 = 嵌入标签页运行的游戏画面分辨率 (宽 × 高 · 0 × 0 = 适应标签页)
+· Styler: 有 //styler.group = 名称 (Python 为 # styler.group) 时，同名的节点用方框圈起来 · 项目视图以 main 为中心向四周展开 · Ctrl+滚轮 · + − = 放大 · 缩小 · Shift+滚轮 · 横向滚动条 · 拖动空白处 = 移动 · 「100%」 · Home = 回到 main
+· Styler: 标题栏右侧 「显示」 = 搜索节点 · 取消勾选可隐藏 · 鼠标悬停时高亮相连节点 · 右键库只高亮使用它的节点
+· Styler: 不带 jaw. 的 setup · sendto · deBug · 小写 use · 子文件夹中的文件也算作连接
+· Dev. 总是从开始窗口打开 (不再重新打开上次的项目)
+· 插件: 0.9.4 及更早的 Dev. 也能使用插件的语言文件 (修复显示键名的问题)
+· 修复: 打开设置窗口后，插件之间的调用 (h->plugin) 和关闭时的 jdh_plugin_stop 丢失的问题
+
 0.9.5
 新增
 · SteamFunk (Use SteamFunk call sf; · DisPlayer (2D) · obJector (3D) 下属 · 格子气体): sf.setGas(位置, 大小, "id", 颜色); = 烟流动的盒子 (stable fluids · 热烟上升、打旋、消散) · sf.emit / stopEmit = 烟囱 · sf.puff = 一次爆开 (推开周围身体) · sf.setGasFlow (浮力 · 消散 · 涡旋 · 负浮力 = 下沉的气体) · setWind · setHotColor · setPush · setOpacity · setCell · 2D 的 colliders、3D 的 jook 身体挡住烟并互相推动 · 值 sf.density("id", 位置) · sf.total("id") · 示例 examples/steamfunk (烟 · 蒸汽 · 重气体)
