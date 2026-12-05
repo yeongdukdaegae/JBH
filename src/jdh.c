@@ -1338,7 +1338,7 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
             char *txt = xalloc(en[q].len + 1); memcpy(txt, en[q].data, en[q].len); txt[en[q].len] = 0;
             char *cl = cstrLit(code), *tl = cstrLit(txt); lt = catf(lt, "%s, %s, ", cl, tl); free(cl); free(tl); free(txt); free(code);
         }
-        if (*lt) gen = catf(gen, "static const char *const lang_%d[] = {%sNULL};\n", li, lt);
+        if (*lt) gen = catf(gen, "static const char *const lang_%d[] = {%s0};\n", li, lt);
         char *idl = cstrLit(id), *fi = hasInit ? fmtdup("jdh_x%d_init", li) : xdup("0"), *ff = hasFrame ? fmtdup("jdh_x%d_frame", li) : xdup("0"), *fs = hasStop ? fmtdup("jdh_x%d_stop", li) : xdup("0");
         char *lp = *lt ? fmtdup("lang_%d", li) : xdup("0");
         tbl = catf(tbl, "    {%s, cmds_%d, %d, vals_%d, %d, %s, %s, %s, %s},\n", idl, li, nc, li, nv, fi, ff, fs, lp); free(lp); free(lt);
