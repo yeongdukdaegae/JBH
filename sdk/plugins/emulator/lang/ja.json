@@ -72,5 +72,16 @@
   "MENU": "初回実行の例 (Emulator)",
   "BTN_TIP": "エミュレーター (初回実行の例)",
   "NO_RUNENV": "[Emulator] この Dev. は実行をタブにはめ込めません (runEnv なし) — プレビューのみ",
-  "LOG_ON": "[Emulator] 初回実行の例タブをオンにしました — ▶ 実行はこのタブの中で動きます (Alt+Space = 一時停止)"
+  "LOG_ON": "[Emulator] 初回実行の例タブをオンにしました — ▶ 実行はこのタブの中で動きます (Alt+Space = 一時停止)",
+  "RES_BTN": "Emulator 画面",
+  "RES_TITLE": "Emulator 画面の解像度",
+  "RES_HINT": "▶ 実行時にタブ内で動くゲーム画面の大きさ (ピクセル) です。0 × 0 = タブに合わせる · タブより大きいと切れて表示されます。",
+  "RES_W": "幅",
+  "RES_H": "高さ",
+  "RES_FIT": "タブに合わせる",
+  "RES_OK": "OK",
+  "RES_CANCEL": "キャンセル",
+  "RES_BAD": "幅・高さは 64 ~ 8192、または両方 0 (タブに合わせる) にしてください。",
+  "RES_SET": "Emulator 画面: %d × %d",
+  "RES_FITSET": "Emulator 画面: タブに合わせる"
 }

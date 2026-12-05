@@ -181,7 +181,7 @@ static uint8_t *jbpEnd(JbpOut *o, size_t *len) {
 }
 
 /* ---------- plugin.json (작은 읽기: 맨 바깥 { } 의 "키": "글" / 숫자) ---------- */
-typedef struct { char id[64], name[128], version[32], author[128], desc[512], dll[256], icon[256], parent[64]; int api; } JbpInfo;   /* parent = 부모 플러그인 id (위계 · 0.9.3 · 없으면 "") */
+typedef struct { char id[64], name[128], version[32], author[128], desc[512], dll[256], icon[256], parent[64], jdhMin[24], jdhMax[24]; int api; } JbpInfo;   /* parent = 부모 플러그인 id (위계 · 0.9.3 · 없으면 "") · jdhMin · jdhMax = 지원하는 Dev. 판 (0.9.5a · 없으면 제한 없음) */
 static const char *jbpKey(const char *js, const char *key) {   /* "key" 다음 : 뒤 첫 글자 */
     size_t L = strlen(key);
     for (const char *q = js; (q = strchr(q, '"'));) {
@@ -204,6 +204,28 @@ static int jbpStr(const char *js, const char *key, char *out, int n) {
     }
     out[k] = 0; return 1;
 }
+/* 판 번호 비교 (0.9.5a): "0.9.5" · "0.10" · "0.9.5a" — 수는 수끼리 · 끝 글자 (a · b …) 는 없는 것보다 뒤
+ *   prefix = 1 이면 b 에 적힌 자리까지만 견줌 (최대 "0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) */
+static int jbpVerOkStr(const char *v) { int dig = 0; if (!v[0]) return 1; for (const char *q = v; *q; q++) { if (*q >= '0' && *q <= '9') dig = 1; else if (*q == '.') { if (!dig) return 0; dig = 0; } else if (*q >= 'a' && *q <= 'z' && !q[1] && dig) ; else return 0; } return dig || (v[0] && v[strlen(v) - 1] >= 'a'); }
+static int jbpVerCmp(const char *a, const char *b, int prefix) {
+    while (*b) {
+        if (*b >= 'a' && *b <= 'z') { char ca = *a >= 'a' && *a <= 'z' ? *a : 0; return ca < *b ? -1 : ca > *b; }
+        long x = 0, y = 0; while (*a >= '0' && *a <= '9') x = x * 10 + *a++ - '0'; while (*b >= '0' && *b <= '9') y = y * 10 + *b++ - '0';
+        if (x != y) return x < y ? -1 : 1;
+        if (*b == '.') { b++; if (*a == '.') a++; else if (!(*a >= 'a' && *a <= 'z')) { if (!*a) { /* a 가 짧음: 0 으로 봄 */ while (*b) { if (*b >= '1' && *b <= '9') return -1; b++; } return 0; } } else a++; continue; }
+        if (*b >= 'a' && *b <= 'z') continue;
+        break;
+    }
+    if (prefix) return 0;
+    if (*a == '.') { for (a++; *a; a++) if (*a >= '1' && *a <= '9') return 1; return 0; }
+    return *a >= 'a' && *a <= 'z' ? 1 : 0;
+}
+/* 이 Dev. 판 (cur) 이 plugin.json 의 jdhMin ~ jdhMax 안인지: 0 = 됨 · -1 = Dev. 가 낮음 · 1 = Dev. 가 높음 */
+static int jbpVerFit(const JbpInfo *in, const char *cur) {
+    if (in->jdhMin[0] && jbpVerCmp(cur, in->jdhMin, 0) < 0) return -1;
+    if (in->jdhMax[0] && jbpVerCmp(cur, in->jdhMax, 1) > 0) return 1;
+    return 0;
+}
 /* plugin.json 확인 · 0 = 됨 · err 에 까닭 (한국어) */
 static int jbpInfoParse(const char *js, JbpInfo *in, char *err, int en) {
     memset(in, 0, sizeof *in);
@@ -219,6 +241,9 @@ static int jbpInfoParse(const char *js, JbpInfo *in, char *err, int en) {
     jbpStr(js, "parent", in->parent, sizeof in->parent);
     for (const char *q = in->parent; *q; q++) if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') || (*q >= '0' && *q <= '9') || *q == '_' || *q == '-')) { snprintf(err, en, "parent 는 플러그인 id (영문 · 숫자 · _ · -) 여야 합니다: %s", in->parent); return 1; }
     if (in->parent[0] && !strcmp(in->parent, in->id)) { snprintf(err, en, "parent 가 자기 자신입니다: %s", in->id); return 1; }
+    jbpStr(js, "jdhMin", in->jdhMin, sizeof in->jdhMin); jbpStr(js, "jdhMax", in->jdhMax, sizeof in->jdhMax);   /* 지원하는 Dev. 판 (예: "0.9.5" ~ "0.10") */
+    if (!jbpVerOkStr(in->jdhMin) || !jbpVerOkStr(in->jdhMax)) { snprintf(err, en, "jdhMin · jdhMax 는 0.9.5 · 0.10 · 0.9.5a 꼴이어야 합니다: %s · %s", in->jdhMin, in->jdhMax); return 1; }
+    if (in->jdhMin[0] && in->jdhMax[0] && jbpVerCmp(in->jdhMin, in->jdhMax, 1) > 0) { snprintf(err, en, "jdhMin (%s) 이 jdhMax (%s) 보다 높습니다", in->jdhMin, in->jdhMax); return 1; }
     if (!in->name[0]) snprintf(in->name, sizeof in->name, "%s", in->id);
     return 0;
 }

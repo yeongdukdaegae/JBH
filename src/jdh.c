@@ -3229,7 +3229,7 @@ static int cmdPlugin(int argc, char **argv) {
             writeAll(kp, (unsigned char *)ko, strlen(ko)); writeAll(ep, (unsigned char *)en, strlen(en));
             free(ko); free(en); free(kp); free(ep); free(ld);
         }
-        char *jp = fmtdup("%s/plugin.json", nm), *js = fmtdup("{\n    \"id\": \"%s\",\n    \"name\": \"%s\",\n    \"version\": \"1.0\",\n    \"author\": \"\",\n    \"description\": \"\",\n    \"api\": %d,\n    \"dll\": \"%s.dll\"\n}\n", nm, nm, JDH_PLUGIN_API_NOW, nm);
+        char *jp = fmtdup("%s/plugin.json", nm), *js = fmtdup("{\n    \"id\": \"%s\",\n    \"name\": \"%s\",\n    \"version\": \"1.0\",\n    \"author\": \"\",\n    \"description\": \"\",\n    \"api\": %d,\n    \"jdhMin\": \"%s\",\n    \"jdhMax\": \"\",\n    \"dll\": \"%s.dll\"\n}\n", nm, nm, JDH_PLUGIN_API_NOW, JDH_VERSION, nm);
         writeAll(jp, (unsigned char *)js, strlen(js));
         printf("✔ 만들었습니다: %s · %s\n  다음: jdh plugin build %s → jdh plugin pack %s (배포용 .jbp)\n", c, jp, nm, nm); free(js); free(jp); free(src); free(c); return 0;
     }
@@ -3272,13 +3272,15 @@ static int cmdPlugin(int argc, char **argv) {
         JbpInfo in; char err[300]; if (jbpCheck(z, n, &in, JDH_PLUGIN_API_NOW, err, sizeof err)) die("%s: %s", f, err);
         printf("플러그인: %s (%s)  버전 %s%s%s\n", in.name, in.id, in.version[0] ? in.version : "-", in.author[0] ? " · 만든 사람 " : "", in.author);
         if (in.desc[0]) printf("  %s\n", in.desc);
+        if (in.jdhMin[0] || in.jdhMax[0]) printf("  지원하는 Dev. 판: %s ~ %s\n", in.jdhMin, in.jdhMax);
+        if (jbpVerFit(&in, JDH_VERSION)) printf("\n※ 이 플러그인은 이 판 (%s) 을 지원하지 않습니다 — 설치해도 Dev. 가 불러오지 않습니다\n", JDH_VERSION);
         printf("\n" JBP_WARN_KO "\n");
         if (!yes) { char a[16]; printf("설치하겠습니까? (y/n) "); fflush(stdout); if (!fgets(a, sizeof a, stdin) || (a[0] != 'y' && a[0] != 'Y')) { printf("설치하지 않았습니다\n"); free(z); return 1; } }
         char *pd = plugDir(), *to = fmtdup("%s/%s", pd, in.id); mkdirs(pd);
         int up = isDir(to); if (up) rmTree(to);
         if (isDir(to)) die("이전 판을 지우지 못했습니다 (JawBreaker Dev. 가 열려 있습니까?): %s", to);
         mkdirs(to); if (jbpExtract(z, n, jbpPutDisk, to, err, sizeof err)) die("%s", err);
-        printf("✔ %s: %s\n  JawBreaker Dev. 의 설정 → 기능 → 「중요 설정」 에서 켜면 다음에 열 때부터 불러옵니다 (이미 켜 둔 것은 그대로)\n", up ? "새 판으로 바꿨습니다" : "설치했습니다", to);
+        printf("✔ %s: %s\n  JawBreaker Dev. 의 설정 → 기능 → 「중요 설정」 → 「플러그인 적용」 에서 켜면 다음에 열 때부터 불러옵니다 (이미 켜 둔 것은 그대로)\n", up ? "새 판으로 바꿨습니다" : "설치했습니다", to);
         free(to); free(pd); free(z); return 0;
     }
     if (b && !strcmp(b, "install")) {

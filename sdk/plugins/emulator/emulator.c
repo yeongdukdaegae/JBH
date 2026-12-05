@@ -12,6 +12,8 @@
  *   ④ 「매크로 생성」 = 창 하나: 매크로 5개 (프로젝트 폴더 밖 %APPDATA%\JDH\emulator\<일련번호>\macros · 일련번호 = project.jbs 의 id)
  *      줄 코드 (JB 형식 key("space"); · 파이썬 형식 key("space") 둘 다) · 입력 명령만 (key · keyDown · keyUp · click · mouseDown · mouseUp · move · wheel · text · wait · repeat)
  *      「녹화」 = 실행 중 한 입력을 「녹화 끝」 까지 줄 코드로 · 누르면 실행 · 다시 누르면 중지
+ *   ⑤ 화면 해상도 (0.9.5a · 사용자: 「설정 기능 탭 단추로 가로 · 세로」) = Dev. 설정 「기능」 탭의 「Emulator 화면」 단추 (host->setting)
+ *      가로 × 세로 픽셀 = 탭에 끼워 도는 게임 화면의 크기 (가운데 · 탭보다 크면 잘림) · 0 = 탭에 맞춤 · %APPDATA%\JDH\emulator\screen.txt
  *   컴파일러는 건드리지 않음 — 설치된 jdh 를 그대로 부름 (API II 규칙 · runEnv 는 JDH_RUN_* 만)
  *   만들기: jdh plugin build sdk/plugins/emulator → jdh plugin pack sdk/plugins/emulator
  */
@@ -38,6 +40,7 @@ static HFONT FONT, FONTB;
 static wchar_t ROOT[MAX_PATH];      /* %APPDATA%\JDH\emulator\<id> */
 static int SPEED = 100;            /* 재생 배속 × 100 (사용자: 「재생 배속 조절」) — 다음 실행에도 그대로 */
 static int RUNNING, LOADPT;         /* 실행 중 · 다음 실행 = 지점 N 불러오기 */
+static int RESW, RESH;              /* 게임 화면 해상도 (0 = 탭에 맞춤 · 0.9.5a) */
 
 /* ---- 제어 파일 (runtime/src/emu.c 의 EmuCtl 과 같은 배치) ---- */
 typedef struct { int magic; volatile int pause, paused, macroSeq, macroStop, macroRun; volatile double vt; volatile int replaying, pid, frames, speed; char macro[8192]; } EmuCtl;   /* speed = 배속 × 100 */
@@ -483,7 +486,68 @@ static const int BID[NBTN] = { ID_EMU_AGAIN, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EM
 static void layoutBtns(int w) {   /* 오른쪽부터: 다시 찍기 · 지점 불러오기 · 지점 저장 · 매크로 생성 · 일시 정지 (사용자: 매크로 생성 옆에 지점 저장 · 지점 불러오기) */
     static const int ord[NBTN] = { 0, 2, 1, 3, 4, 5 }; int x = w - 12;   /* 배속 = 일시 정지 왼쪽 */
     for (int i = 0; i < NBTN; i++) { int k = ord[i], bw = k == 2 ? 108 : 92; x -= bw; if (BT[k]) MoveWindow(BT[k], x, 10, bw, 30, TRUE); x -= 6; }
-    if (SCREEN) { RECT r; GetClientRect(VIEW, &r); MoveWindow(SCREEN, 12, 52, r.right - 24 > 10 ? r.right - 24 : 10, r.bottom - 64 > 10 ? r.bottom - 64 : 10, TRUE); }
+    if (SCREEN) { RECT r; GetClientRect(VIEW, &r); int aw = r.right - 24 > 10 ? r.right - 24 : 10, ah = r.bottom - 64 > 10 ? r.bottom - 64 : 10;
+        if (RESW > 0 && RESH > 0) MoveWindow(SCREEN, 12 + (aw > RESW ? (aw - RESW) / 2 : 0), 52 + (ah > RESH ? (ah - RESH) / 2 : 0), RESW, RESH, TRUE);   /* 정한 해상도 (가운데) */
+        else MoveWindow(SCREEN, 12, 52, aw, ah, TRUE); }
+}
+/* ---- 화면 해상도 (설정 「기능」 탭의 단추 · 0.9.5a) ---- */
+static void resPath(wchar_t *o) { wchar_t a[MAX_PATH]; DWORD k = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); o[0] = 0; if (!k || k >= MAX_PATH - 60) return; _snwprintf(o, MAX_PATH, L"%ls\\JDH\\emulator\\screen.txt", a); o[MAX_PATH - 1] = 0; }
+static void resLoad(void) { wchar_t p[MAX_PATH]; resPath(p); if (!p[0]) return; char *b = readA(p, NULL); if (!b) return; int w = 0, h = 0; if (sscanf(b, "%d %d", &w, &h) == 2 && w >= 0 && h >= 0 && w <= 8192 && h <= 8192) { RESW = w; RESH = h; } free(b); }
+static void resSave(void) {
+    wchar_t p[MAX_PATH]; resPath(p); if (!p[0]) return;
+    { wchar_t d[MAX_PATH]; wcscpy(d, p); wchar_t *s1 = wcsrchr(d, L'\\'); if (s1) { *s1 = 0; wchar_t *s2 = wcsrchr(d, L'\\'); if (s2) { *s2 = 0; CreateDirectoryW(d, NULL); *s2 = L'\\'; } CreateDirectoryW(d, NULL); } }
+    char b[64]; int n = snprintf(b, sizeof b, "%d %d\r\n", RESW, RESH); writeA(p, b, (DWORD)n);
+}
+enum { ID_RES_W = 7301, ID_RES_H, ID_RES_FIT, ID_RES_OK, ID_RES_CANCEL };
+static int RESDONE; static HBRUSH RESBR;
+static LRESULT CALLBACK ResProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
+    switch (m) {
+    case WM_CTLCOLORSTATIC: SetBkMode((HDC)wp, TRANSPARENT); SetTextColor((HDC)wp, H->color(JDH_C_TEXT)); return (LRESULT)RESBR;
+    case WM_ERASEBKGND: { RECT r; GetClientRect(w, &r); FillRect((HDC)wp, &r, RESBR); return 1; }
+    case WM_COMMAND:
+        if (LOWORD(wp) == ID_RES_FIT) { SetDlgItemTextW(w, ID_RES_W, L"0"); SetDlgItemTextW(w, ID_RES_H, L"0"); return 0; }
+        if (LOWORD(wp) == ID_RES_OK || LOWORD(wp) == IDOK) {
+            BOOL a = FALSE, b = FALSE; UINT x = GetDlgItemInt(w, ID_RES_W, &a, FALSE), y = GetDlgItemInt(w, ID_RES_H, &b, FALSE);
+            if (!a || !b || x > 8192 || y > 8192 || (!x) != (!y) || (x && (x < 64 || y < 64))) { MessageBoxW(w, T(L"RES_BAD"), L"Emulator", MB_ICONWARNING); return 0; }
+            RESW = (int)x; RESH = (int)y; resSave(); { RECT r; GetClientRect(VIEW, &r); layoutBtns(r.right); InvalidateRect(VIEW, NULL, TRUE); }
+            wchar_t t[160]; if (RESW) _snwprintf(t, 160, T(L"RES_SET"), RESW, RESH); else wcsncpy(t, T(L"RES_FITSET"), 159); t[159] = 0; H->status(t);
+            RESDONE = 1; return 0;
+        }
+        if (LOWORD(wp) == ID_RES_CANCEL || LOWORD(wp) == IDCANCEL) { RESDONE = 1; return 0; }
+        break;
+    case WM_CLOSE: RESDONE = 1; return 0;
+    }
+    return DefWindowProcW(w, m, wp, lp);
+}
+static HWND resCtl(HWND p, const wchar_t *cls, const wchar_t *t, DWORD st, int x, int y, int w, int h, int id) {
+    HWND c = CreateWindowExW(!wcscmp(cls, L"EDIT") ? WS_EX_CLIENTEDGE : 0, cls, t, WS_CHILD | WS_VISIBLE | st, x, y, w, h, p, (HMENU)(INT_PTR)id, NULL, NULL); SendMessageW(c, WM_SETFONT, (WPARAM)FONT, TRUE); return c;
+}
+static void openRes(void *ud) {   /* 설정 창 위에 띄움 (owner = 그 창) */
+    (void)ud; static int reg; HINSTANCE hi = GetModuleHandleW(NULL);
+    if (!reg) { WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = ResProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = L"JBEmuRes"; RegisterClassExW(&wc); reg = 1; }
+    if (RESBR) DeleteObject(RESBR); RESBR = CreateSolidBrush(H->color(JDH_C_PANEL));
+    HWND own = GetActiveWindow(); RECT orc; GetWindowRect(own ? own : H->main, &orc);
+    RECT rc = {0, 0, 420, 200}; AdjustWindowRectEx(&rc, WS_CAPTION | WS_SYSMENU, FALSE, WS_EX_DLGMODALFRAME); int ww = rc.right - rc.left, wh = rc.bottom - rc.top;
+    HWND w = CreateWindowExW(WS_EX_DLGMODALFRAME, L"JBEmuRes", T(L"RES_TITLE"), WS_CAPTION | WS_SYSMENU | WS_POPUP, (orc.left + orc.right - ww) / 2, (orc.top + orc.bottom - wh) / 2, ww, wh, own, NULL, hi, NULL);
+    if (!w) return;
+    wchar_t v[16];
+    resCtl(w, L"STATIC", T(L"RES_HINT"), 0, 20, 16, 380, 48, 0);
+    resCtl(w, L"STATIC", T(L"RES_W"), 0, 20, 78, 60, 20, 0);
+    _snwprintf(v, 16, L"%d", RESW); resCtl(w, L"EDIT", v, WS_TABSTOP | ES_NUMBER | ES_AUTOHSCROLL, 80, 74, 90, 26, ID_RES_W);
+    resCtl(w, L"STATIC", L"×", SS_CENTER, 174, 78, 24, 20, 0);
+    resCtl(w, L"STATIC", T(L"RES_H"), 0, 204, 78, 60, 20, 0);
+    _snwprintf(v, 16, L"%d", RESH); resCtl(w, L"EDIT", v, WS_TABSTOP | ES_NUMBER | ES_AUTOHSCROLL, 264, 74, 90, 26, ID_RES_H);
+    resCtl(w, L"BUTTON", T(L"RES_FIT"), WS_TABSTOP | BS_PUSHBUTTON, 20, 150, 120, 30, ID_RES_FIT);
+    resCtl(w, L"BUTTON", T(L"RES_CANCEL"), WS_TABSTOP | BS_PUSHBUTTON, 220, 150, 84, 30, ID_RES_CANCEL);
+    resCtl(w, L"BUTTON", T(L"RES_OK"), WS_TABSTOP | BS_DEFPUSHBUTTON, 312, 150, 88, 30, ID_RES_OK);
+    if (own) EnableWindow(own, FALSE);
+    ShowWindow(w, SW_SHOW); SetFocus(GetDlgItem(w, ID_RES_W)); SendDlgItemMessageW(w, ID_RES_W, EM_SETSEL, 0, -1);
+    RESDONE = 0; MSG m;
+    while (!RESDONE && GetMessageW(&m, NULL, 0, 0)) {
+        if (m.message == WM_KEYDOWN && m.wParam == VK_ESCAPE) break;
+        if (!IsDialogMessageW(w, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
+    }
+    if (own) EnableWindow(own, TRUE); DestroyWindow(w); if (own) SetForegroundWindow(own);
 }
 static void paint(HWND h, HDC dc) {
     RECT r; GetClientRect(h, &r);
@@ -583,12 +647,14 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     SCREEN = CreateWindowExW(0, L"STATIC", NULL, WS_CHILD | SS_BLACKRECT | WS_CLIPCHILDREN, 12, 52, 100, 100, VIEW, NULL, NULL, NULL);   /* 게임 창이 끼워질 자리 (▶ 실행 중) */
     for (int i = 0; i < NBTN; i++) { BT[i] = CreateWindowExW(0, L"BUTTON", T(BTXT[i]), WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 10, 92, 30, VIEW, (HMENU)(INT_PTR)BID[i], NULL, NULL); SendMessageW(BT[i], WM_SETFONT, (WPARAM)FONT, TRUE); }
     spdLabel();
+    resLoad();
     { RECT r; GetClientRect(VIEW, &r); layoutBtns(r.right); }   /* 창은 이미 크기가 정해져 있음 (WM_SIZE 가 다시 오지 않을 수 있음) */
     SetTimer(VIEW, 1, 200, NULL);
     h->command(T(L"MENU"), L"Ctrl+Shift+E", openTab, NULL);
     h->button(L"▣", T(L"BTN_TIP"), openTab, NULL);   /* 도구 막대 「셸 열기」 왼쪽 */
     h->on(onEvent, NULL);
     h->key(onKey, NULL);
+    if (JDH_HAS_SETTING(h)) h->setting(T(L"RES_BTN"), openRes, NULL);   /* 설정 「기능」 탭 (0.9.5a · 예전 Dev. 에는 없음) */
     if (!h->runEnv) h->log(T(L"NO_RUNENV"));
     if (h->project()[0]) { h->tabOpen(VIEW, 0); capture(); }   /* 이미 프로젝트가 열려 있으면 */
     h->log(T(L"LOG_ON"));

@@ -149,7 +149,22 @@ typedef struct JdhHost {
      *   찾는 차례: Dev. 의 지금 언어 → en → ko → key 그대로 · jdh plugin pack 이 lang\ 폴더도 .jbp 에 넣음 */
     const wchar_t *(*lang)(void);              /* Dev. 의 지금 언어 코드 (L"ko" · L"en" · L"ja" · L"zh-CN" · L"zh-TW") */
     const wchar_t *(*tr)(const wchar_t *id, const wchar_t *key);   /* id = 플러그인 id (plugin.json 의 "id" = 폴더 이름) · 돌려준 글은 Dev. 의 것 (Dev. 가 닫힐 때까지 유효) */
+    /* ---- 플러그인 설정 단추 (0.9.5a · API II 에 덧붙임 · JDH_HAS_SETTING(h) 일 때만) ---- */
+    int (*setting)(const wchar_t *label, JdhCmdFn fn, void *ud);   /* 설정 창 「기능」 탭의 「플러그인 설정」 줄에 단추 (label = 보일 글) · 누르면 fn (설정 창 위 · 제 창을 띄우려면 owner = GetActiveWindow())
+                                                  · 번호 (0 = 실패 · 최대 16) · init 안에서 부름 */
 } JdhHost;
+/* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
+ *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin = 지금 판 */
+static inline int jdhVerAtLeast__(const JdhHost *h, int A, int B, int C, wchar_t L) {   /* Dev. 판 ≥ A.B.C + 끝 글자 L (0 = 없음) */
+    if (!h || !h->version) return 0;
+    int a = 0, b = 0, c = 0; wchar_t l = 0; const wchar_t *v = h->version;
+    while (*v >= L'0' && *v <= L'9') a = a * 10 + *v++ - L'0'; if (*v == L'.') v++;
+    while (*v >= L'0' && *v <= L'9') b = b * 10 + *v++ - L'0'; if (*v == L'.') v++;
+    while (*v >= L'0' && *v <= L'9') c = c * 10 + *v++ - L'0';
+    if (*v >= L'a' && *v <= L'z') l = *v;
+    if (a != A) return a > A; if (b != B) return b > B; if (c != C) return c > C; return l >= L;
+}
+static inline int JDH_HAS_SETTING(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 9, 5, L'a'); }
 /* 이 Dev. 에 lang · tr 칸이 있는지 (0.9.5 부터 · 예전 Dev. 의 JdhHost 에는 없음 — 그 칸을 읽으면 안 됨) */
 static inline int JDH_HAS_LANG(const JdhHost *h) {
     if (!h || h->api < 2 || !h->version) return 0;

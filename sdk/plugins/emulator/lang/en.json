@@ -72,5 +72,16 @@
   "MENU": "Startup preview (Emulator)",
   "BTN_TIP": "Emulator (startup preview)",
   "NO_RUNENV": "[Emulator] This Dev. cannot embed runs in the tab (no runEnv) — preview only",
-  "LOG_ON": "[Emulator] Turned on the startup preview tab — ▶ runs inside this tab (Alt+Space = pause)"
+  "LOG_ON": "[Emulator] Turned on the startup preview tab — ▶ runs inside this tab (Alt+Space = pause)",
+  "RES_BTN": "Emulator screen",
+  "RES_TITLE": "Emulator screen resolution",
+  "RES_HINT": "Size (pixels) of the game screen that runs inside the tab on ▶ Run. 0 × 0 = fit the tab · larger than the tab is clipped.",
+  "RES_W": "Width",
+  "RES_H": "Height",
+  "RES_FIT": "Fit the tab",
+  "RES_OK": "OK",
+  "RES_CANCEL": "Cancel",
+  "RES_BAD": "Width and height must be 64–8192, or both 0 (fit the tab).",
+  "RES_SET": "Emulator screen: %d × %d",
+  "RES_FITSET": "Emulator screen: fit the tab"
 }
