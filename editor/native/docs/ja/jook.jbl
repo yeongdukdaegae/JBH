@@ -46,12 +46,23 @@
 //   obj.id.Xvel · obj.id.Yvel · obj.id.Zvel   速度 (読み · 書き)
 //   obj.id.isCollided                 bit — 前のフレームでほかの体に触れたら 1
 //   obj.id.collidedObj                最後に触れた体の id
+//   obj.id.collidedObjId              前のフレームで触れた体の id (0.9.6) · 接点が中心にいちばん近いもの (なければ "") · jook.obj.id.collidedObjId も同じ
+//   obj.id.collidedPointX · Y · Z     その接点 (モデルの中心が基準 · 位置と同じ軸 · なければ 0)
+//                                    · 複数に触れたら .番号 — collidedObjId.2 · collidedPointY.2 … (接点が中心に近い順 · 1 から · 番号なし = .1)
+//                                    · 接点: 球は表面 · 回転する箱は切り取った面の接点の平均 · それ以外は重なった箱の中心 (近似)
 //   obj.id.IsTrigged · obj.id.TriggedId     トリガー
 //
 // ── 衝突 ───────────────────────────────
 //   · 重なると質量の逆数の比で押し離し、近づく速度に力積 (1 + 反発係数) を与える — 運動量は保存
 //   · 同じ質量 · 反発 1 なら速度を交換 · とても遅い接触 (置かれている) は跳ねない
 //   · 摩擦 (クーロン): 接した面に沿って滑る速度を減らす (摩擦係数 × 押す力まで) · jook.enableColRot(true) なら回ります · 画面フレームごとに 1/240 秒単位で計算 (速い体が薄い壁を抜けないように)
+//
+// ── アーケード物理 (0.9.6) ─────────────
+//   jook.setArcadePhysics();          この行のあと (プログラム全体 · 元に戻せない) 体 · コライダーに力を与える次の計算をしない
+//                                    · 流体 (Fluwery の浮力 · 抵抗 · 液体が体を押すこと — 液体そのものは動く) · 体積 (wakppuBall 塑性の体積保持)
+//                                    · 風 (SteamFunk の区域の風 · 気体が押す力) · 破裂 (wakppuBall の連結部が切れる)
+//                                    · それだけのための命令 (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) は
+//                                      "⚠ … 은(는) 지금 비활성화되어 있습니다 (jook.setArcadePhysics) — 건너뜁니다" のログ 1 行 (名前ごとに 1 回) とともに飛ばす
 //
 // ── 例 ─────────────────────────────────
 //   run{

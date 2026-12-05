@@ -61,6 +61,12 @@
 //                                    · 没有碰撞体则为 0 · "" · 在已绑定的文件中 col.obj.isCollided = 自身
 //                                    · 写成 obj.id.isCollided 也一样 · 用 setLink 绑在一起的 · 父 · 子之间不会相撞
 //                                    · 两个都静止 (被固定) 的碰撞体之间不算相撞
+//   col.obj.id.collidedObjId         string — 上一帧接触到的对象 id (0.9.6) · 取接触点离中心最近的那个 (没有则为 "")
+//   col.obj.id.collidedPointX · collidedPointY
+//                                    float — 该接触点 (以对象中心为基准 · 与位置相同的轴 · 单位) · 没有则为 0
+//                                    · 同时接触多个时用 .序号 — collidedObjId.1 · collidedObjId.2 · collidedPointX.2 …
+//                                      (按接触点离中心由近到远 · 从 1 开始 · 不存在的序号为 "" · 0 · 不写序号 = .1)
+//                                    · 接触点为近似值 (重叠矩形的中心 · 旋转的物体为裁剪后边的中点) · 每个对象最多 8 个
 //   例: if [col.obj.ball.isCollided && col.obj.ball.collidedObj == "floor"] { … }
 //
 // ── 触发器 (无碰撞的判定区域) ───────────

@@ -46,12 +46,23 @@
 //   obj.id.Xvel · obj.id.Yvel · obj.id.Zvel   velocity (read · write)
 //   obj.id.isCollided                 bit — 1 if it touched another body last frame
 //   obj.id.collidedObj                id of the last body it touched
+//   obj.id.collidedObjId              id of a body it touched last frame (0.9.6) · the one whose contact point is nearest its centre ("" if none) · jook.obj.id.collidedObjId too
+//   obj.id.collidedPointX · Y · Z     that contact point (relative to the model's centre · same axes as its position · 0 if none)
+//                                    · touching several: add .n — collidedObjId.2 · collidedPointY.2 … (nearest the centre first · from 1 · no n = .1)
+//                                    · contact point: on the surface for balls · mean of the clipped face points for rotating boxes · otherwise the centre of the overlap (approximate)
 //   obj.id.IsTrigged · obj.id.TriggedId     triggers
 //
 // ── Collisions ─────────────────────────
 //   · overlapping bodies are pushed apart in inverse-mass ratio and the approaching velocity gets an impulse (1 + elasticity) — momentum is conserved
 //   · equal masses with elasticity 1 swap velocities · very slow contacts (resting) do not bounce
 //   · friction (Coulomb): slows sliding along the touching surface (up to friction × pressing force) · bodies spin when jook.enableColRot(true) · each screen frame is split into 1/240 s steps (so fast bodies do not pass through thin walls)
+//
+// ── Arcade physics (0.9.6) ─────────────
+//   jook.setArcadePhysics();          from this line on (whole program · no undo) these forces on bodies · colliders are not computed:
+//                                    · liquids (Fluwery buoyancy · drag · liquid pushing bodies — the liquid itself still moves) · volume (wakppuBall plastic volume keeping)
+//                                    · wind (SteamFunk region wind · gas pushing) · rupture (wakppuBall links breaking)
+//                                    · commands only for those (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) are
+//                                      skipped with one log line "⚠ … 은(는) 지금 비활성화되어 있습니다 (jook.setArcadePhysics) — 건너뜁니다" (once per name)
 //
 // ── Example ────────────────────────────
 //   run{

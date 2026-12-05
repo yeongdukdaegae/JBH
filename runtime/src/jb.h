@@ -78,7 +78,7 @@ enum {
 };
 /* 연산자: '+','-','*','/','%','<','>','l'(<=),'g'(>=),'e'(==),'n'(!=),'&'(&&),'|'(||),'!' */
 /* 오브젝트 속성 키 */
-enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR, K_ZPOS, K_ZSCALE, K_ZVEL, K_ANGLE, K_ROTX, K_ROTY, K_ROTZ, K_WSQ, K_WSB, K_WPC, K_WDF };   /* K_WDF = wak.obj.id.deformable (가변체 · bit) */   /* K_WSQ · K_WSB = wak.obj.id.squashable · softBody · K_WPC = pieces (조각 수 · 읽기 전용) */
+enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR, K_ZPOS, K_ZSCALE, K_ZVEL, K_ANGLE, K_ROTX, K_ROTY, K_ROTZ, K_WSQ, K_WSB, K_WPC, K_WDF, K_COLOID, K_COLPX, K_COLPY, K_COLPZ };   /* K_COLOID · K_COLPX/Y/Z = collidedObjId · collidedPointX/Y/Z (0.9.6 · 닿은 상대 · 접점 · .번호) */   /* K_WDF = wak.obj.id.deformable (가변체 · bit) */   /* K_WSQ · K_WSB = wak.obj.id.squashable · softBody · K_WPC = pieces (조각 수 · 읽기 전용) */
 /* 변수 정보 (검사기) */
 enum { VK_PUBLIC = 1, VK_PVAR, VK_GLOBAL, VK_TVAR, VK_RVAR, VK_LOCAL };
 typedef struct Info {
@@ -118,6 +118,7 @@ struct Node {
     const char *prop; int key;        /* objprop / canobj 속성 */
     int keepK, keepI;                 /* objkeep : 속성(K_POS·K_SCALE·K_VEL) · 성분 0/1 */
     const char *colLib; int btn;      /* objprop colLib · canobj btn (0 · 'c' click · 'p' push · 'r' rel) */
+    int hitK;                         /* objprop collidedObjId.2 · collidedPointX.1 … 의 번호 (0 = 없음 = 가운데에 가장 가까운 것) */
     int op;
     Node *a, *b, *c;                  /* bin l r · un e · idx base i j · eassign target i j */
     NodeList args;                    /* call · mat 성분 (한 줄로) */

@@ -61,6 +61,12 @@
 //                                    · 沒有碰撞體則為 0 · "" · 在已綁定的檔案中 col.obj.isCollided = 自身
 //                                    · 寫成 obj.id.isCollided 也一樣 · 用 setLink 綁在一起的 · 父 · 子之間不會相撞
 //                                    · 兩個都靜止 (被固定) 的碰撞體之間不算相撞
+//   col.obj.id.collidedObjId         string — 上一幀接觸到的物件 id (0.9.6) · 取接觸點離中心最近的那個 (沒有則為 "")
+//   col.obj.id.collidedPointX · collidedPointY
+//                                    float — 該接觸點 (以物件中心為基準 · 與位置相同的軸 · 單位) · 沒有則為 0
+//                                    · 同時接觸多個時用 .序號 — collidedObjId.1 · collidedObjId.2 · collidedPointX.2 …
+//                                      (按接觸點離中心由近到遠 · 從 1 開始 · 不存在的序號為 "" · 0 · 不寫序號 = .1)
+//                                    · 接觸點為近似值 (重疊矩形的中心 · 旋轉的物體為裁剪後邊的中點) · 每個物件最多 8 個
 //   例: if [col.obj.ball.isCollided && col.obj.ball.collidedObj == "floor"] { … }
 //
 // ── 觸發器 (無碰撞的判定區域) ───────────

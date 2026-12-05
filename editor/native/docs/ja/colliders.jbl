@@ -61,6 +61,12 @@
 //                                    · コライダーがなければ 0 · "" · バインドされたファイルでは col.obj.isCollided = 自分自身
 //                                    · obj.id.isCollided と書いても同じ · setLink で結んだもの · 親 · 子同士はぶつからない
 //                                    · 両方とも止まっている (固定した) コライダー同士は衝突として数えない
+//   col.obj.id.collidedObjId         string — 前のフレームで触れた相手の id (0.9.6) · 接点が中心にいちばん近いもの (なければ "")
+//   col.obj.id.collidedPointX · collidedPointY
+//                                    float — その接点 (オブジェクトの中心が基準 · 位置と同じ軸 · 単位) · なければ 0
+//                                    · 複数に触れたら .番号 で — collidedObjId.1 · collidedObjId.2 · collidedPointX.2 …
+//                                      (接点が中心に近い順 · 1 から · ない番号は "" · 0 · 番号なし = .1)
+//                                    · 接点は近似 (重なった四角形の中心 · 回転するものは切り取った辺の中心) · 1 オブジェクトに 8 個まで
 //   例: if [col.obj.ball.isCollided && col.obj.ball.collidedObj == "floor"] { … }
 //
 // ── トリガー (衝突のない判定エリア) ─────

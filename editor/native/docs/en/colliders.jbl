@@ -61,6 +61,12 @@
 //                                    · 0 · "" without a collider · in a bound file col.obj.isCollided = the object itself
 //                                    · obj.id.isCollided works too · linked (setLink) and parent/child objects never collide
 //                                    · two still (anchored) colliders don't count as hitting
+//   col.obj.id.collidedObjId         string — id of an object it touched last frame (0.9.6) · the one whose contact point is nearest its centre ("" if none)
+//   col.obj.id.collidedPointX · collidedPointY
+//                                    float — that contact point (relative to the object's centre · same axes · units as its position) · 0 if none
+//                                    · touching several: add .n — collidedObjId.1 · collidedObjId.2 · collidedPointX.2 …
+//                                      (ordered by the contact point's distance from the centre · from 1 · missing n = "" · 0 · no n = .1)
+//                                    · contact points are approximate (centre of the overlap · clipped edge for rotating ones) · up to 8 per object
 //   e.g. if [col.obj.ball.isCollided && col.obj.ball.collidedObj == "floor"] { … }
 //
 // ── Triggers (areas with no collision) ──

@@ -1,0 +1,9 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+// colhit-main.jb 의 상자 t 에 귀속된 파일: id 없는 obj.collidedObjId.1 · col.obj.collidedPointY
+run{
+    dis.BelongObj("t");
+    jaw.wait(1200);
+    print("colhit bound id=" + obj.collidedObjId.1 + " y=" + round(col.obj.collidedPointY) + " 2=[" + col.obj.collidedObjId.2 + "]");
+}
