@@ -1192,7 +1192,11 @@ static void menuDraw(DRAWITEMSTRUCT *d) {
     textAt(dc, hFontIcon, dis ? mix(TH.panel, TH.text, 80) : TH.dim, r.left + SC(8), r.top, SC(24), h, it->icon, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     textAt(dc, hFontUI, dis ? mix(TH.panel, TH.text, 80) : TH.text, r.left + SC(40), r.top, w - SC(52), h, it->text, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     if (it->hint[0]) textAt(dc, hFontSmall, TH.dim, r.left, r.top, w - SC(12), h, it->hint, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    if (it->check) textAt(dc, hFontBold, TH.accent, r.left, r.top, w - SC(12), h, L"✓", DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    if (it->check) { /* 아이콘 칸이 비면 왼쪽에, 아니면 단축키 왼쪽에 (겹치지 않게) */
+        if (!it->icon[0]) textAt(dc, hFontBold, TH.accent, r.left + SC(8), r.top, SC(24), h, L"✓", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        else { int hw = 0; if (it->hint[0]) { hw = textW(dc, hFontSmall, it->hint) + SC(10); }
+            textAt(dc, hFontBold, TH.accent, r.left, r.top, w - SC(12) - hw, h, L"✓", DT_RIGHT | DT_VCENTER | DT_SINGLELINE); }
+    }
 }
 /* ----- 작은 창 (설정 · APK · 이름 입력) ----- */
 typedef struct { int done, result; int (*onCmd)(HWND d, int id, int code); } DlgCtx;
