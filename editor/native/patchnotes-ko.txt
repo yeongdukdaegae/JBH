@@ -8,6 +8,8 @@
 · Windows 탐색기에서 파일 · 폴더를 끌어다 놓으면 프로젝트로 복사 (탐색기의 폴더 위 = 그 폴더 · 코드 위 = 복사한 뒤 경로를 넣음)
 · colliders · jook: collidedObjId · collidedPointX · collidedPointY (jook 은 collidedPointZ 도) — 닿은 상대 id 와 접점 (오브젝트 가운데 기준) · .1 · .2 … 로 가까운 순서대로 받음 (번호가 없으면 가장 가까운 것)
 · jook.setArcadePhysics(); — 유체 · 부피 · 바람 · 파열이 몸에 주는 계산을 끔 · 그것만을 위한 명령 (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) 은 비활성화 알림과 함께 건너뜀
+· Fluwery 액체 방식: fl.setMode("id", "height" | "particle" | "visual"); — 기본이 가벼운 높이장으로 바뀜 (물결이 퍼지고 벽에서 되튐 · 몸이 물결을 만듦 · 부력 · 붓기) · particle = 지금까지의 입자 (튀고 쏟아짐) · visual = 보이기만 좋은 물 (몸에 힘 없음 · 거의 공짜) · 값 fl.mode("id")
+· 거리 단순화 fl.setAutoSimplify(거리) (기본 25 · 0 = 끔 · id 마다도): 카메라에서 먼 액체는 한 단계씩 가벼운 방식으로 · 같은 물통에서 한 걸음 약 10 ms → 0.05 ms
 · 엔진 1.9.2
 고침
 · 탐색기 「⋯」 메뉴의 「탐색기에서 열기」 가 폴더를 열지 않고 불러오기 창을 띄우던 것

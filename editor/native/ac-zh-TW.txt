@@ -377,7 +377,10 @@ Fluwery	pour	func	("id", [x, y, z], [vx, vy, vz], n)	pour("$0", [0, 2, 0], [0, -
 Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · 停止倒入
 Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 給材質加上液體性質 (黏性 · 表面張力 0 ~ 1)
 Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 之後液體的粒子間距 (預設 0.12)
-Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子數
+Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子數 (height · visual = 體積 ÷ 間距³)
+Fluwery	setMode	func	("id", mode)	setMode("$0", "height");	Fluwery · 液體方式 ("height" 預設 · "particle" · "visual")
+Fluwery	setAutoSimplify	func	(["id",] distance)	setAutoSimplify($0);	Fluwery · 按距離簡化 (遠時用輕的方式 · 預設 25 · 0 = 關閉)
+Fluwery	mode	func	("id") → string	mode("$0")	Fluwery · 目前使用的方式
 SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 煙所在的盒子 (2D [x, y] · 3D [x, y, z] · 同一 id = 重建)
 SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · 之後氣體的格子大小 (2D 預設 8 像素 · 3D 0.25)
 SteamFunk	emit	func	("id", pos, vel, amount, heat)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · 煙囪 — 持續噴出 (量 0 ~ 100 · 熱 0 ~ 1)

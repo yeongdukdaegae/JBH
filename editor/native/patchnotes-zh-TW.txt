@@ -8,6 +8,8 @@
 · 從 Windows 檔案總管拖入檔案 · 資料夾會複製到專案 (總管的資料夾上 = 該資料夾 · 程式碼上 = 複製後插入路徑)
 · colliders · jook: collidedObjId · collidedPointX · collidedPointY (jook 還有 collidedPointZ) — 接觸對象的 id 與接觸點 (以物件中心為基準) · 用 .1 · .2 … 依由近到遠取得 (無編號 = 最近的)
 · jook.setArcadePhysics(); — 關閉流體 · 體積 · 風 · 破裂對物體的計算 · 僅為此服務的命令 (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) 會輸出已停用記錄並略過
+· Fluwery 液體方式: fl.setMode("id", "height" | "particle" | "visual"); — 預設改為輕量高度場 (波紋擴散並在牆上反彈 · 物體激起波紋 · 浮力 · 傾倒) · particle = 原本的粒子 (飛濺 · 溢出) · visual = 只求好看的水 (對物體無力 · 幾乎無負擔) · 值 fl.mode("id")
+· 依距離簡化 fl.setAutoSimplify(距離) (預設 25 · 0 = 關閉 · 也可依 id): 離相機遠的液體逐級切換到更輕的方式 · 同一水池單步 約 10 ms → 0.05 ms
 · 引擎 1.9.2
 修正
 · 總管 「⋯」 選單的 「在檔案總管中開啟」 開啟的是匯入視窗而不是資料夾

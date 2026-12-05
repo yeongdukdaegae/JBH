@@ -8,6 +8,8 @@
 · 从 Windows 资源管理器拖入文件 · 文件夹会复制到项目 (资源管理器的文件夹上 = 该文件夹 · 代码上 = 复制后插入路径)
 · colliders · jook: collidedObjId · collidedPointX · collidedPointY (jook 还有 collidedPointZ) — 接触对象的 id 与接触点 (以对象中心为基准) · 用 .1 · .2 … 按由近到远获取 (无编号 = 最近的)
 · jook.setArcadePhysics(); — 关闭流体 · 体积 · 风 · 破裂对物体的计算 · 仅为此服务的命令 (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) 会输出已停用日志并跳过
+· Fluwery 液体方式: fl.setMode("id", "height" | "particle" | "visual"); — 默认改为轻量高度场 (波纹扩散并在墙上反弹 · 物体激起波纹 · 浮力 · 倾倒) · particle = 原来的粒子 (飞溅 · 溢出) · visual = 只求好看的水 (对物体无力 · 几乎无开销) · 值 fl.mode("id")
+· 按距离简化 fl.setAutoSimplify(距离) (默认 25 · 0 = 关闭 · 也可按 id): 离相机远的液体逐级切换到更轻的方式 · 同一水池单步 约 10 ms → 0.05 ms
 · 引擎 1.9.2
 修复
 · 资源管理器 「⋯」 菜单的 「在资源管理器中打开」 打开的是导入窗口而不是文件夹

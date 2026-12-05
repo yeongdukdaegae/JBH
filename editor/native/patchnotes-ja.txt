@@ -8,6 +8,8 @@
 · Windows エクスプローラーからファイル · フォルダーをドロップするとプロジェクトにコピー (エクスプローラーのフォルダー上 = そのフォルダー · コード上 = コピーしてからパスを入れる)
 · colliders · jook: collidedObjId · collidedPointX · collidedPointY (jook は collidedPointZ も) — 触れた相手の id と接点 (オブジェクト中心基準) · .1 · .2 … で近い順に取得 (番号なし = 最も近いもの)
 · jook.setArcadePhysics(); — 流体 · 体積 · 風 · 破裂が物体に与える計算をオフ · それ専用の命令 (sf.setWind · sf.setPush · wak.setVunerable · wak.setDebrisLife · wak.setDebrisCollide) は無効化のログとともにスキップ
+· Fluwery の液体方式: fl.setMode("id", "height" | "particle" | "visual"); — 既定が軽い高さ場に (波が広がり壁で跳ね返る · 物体が波を作る · 浮力 · 注ぐ) · particle = これまでの粒子 (はねる · こぼれる) · visual = 見た目だけの水 (物体に力なし · ほぼ無負荷) · 値 fl.mode("id")
+· 距離による簡略化 fl.setAutoSimplify(距離) (既定 25 · 0 = オフ · id ごとにも): カメラから遠い液体は一段ずつ軽い方式へ · 同じ水槽で 1 ステップ 約 10 ms → 0.05 ms
 · エンジン 1.9.2
 修正
 · エクスプローラーの 「⋯」 メニューの 「エクスプローラーで開く」 がフォルダーではなく読み込みウィンドウを開いていた

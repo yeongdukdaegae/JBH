@@ -1,0 +1,105 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Fluwery call fl;
+// Fluwery 액체 방식 시험 (0.9.6 · fl.setMode · fl.setAutoSimplify) — CI · 로컬 같은 줄 (flu-main.jb 는 Lite 도 쓰므로 그대로 · 거기서는 기본 height)
+//   ① particle: 물통 안 상자 모양 물 (입자 수 = 크기 ÷ 간격) · ② 나무 상자는 뜨고 쇠공은 가라앉음 · ③ 붓기 = 입자가 늘어남 · 멈춤 = 그대로
+//   ⑤ height (기본 · 높이장): 뜨고 가라앉음 · 물결이 먼 벽까지 · 붓기 · ⑥ visual: 몸을 밀지 않음 · ⑦ 거리 단순화 (멀면 visual · setAutoSimplify(0) = 그대로)
+func wall(string id, float x, float y, float z, float w, float h, float d){
+    oje.setCube([x, y, z], [w, h, d], id, "#55606e");
+    jook.setBox([x, y, z], [w, h, d], id, 0.1, false);
+    jook.setAnchor(id, true);
+}
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 1.4, 3], [0, 0.4, 0]);
+    jook.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0.1, false);
+    wall("wl", -1.1, 0.6, 0, 0.2, 1.2, 2);
+    wall("wr", 1.1, 0.6, 0, 0.2, 1.2, 2);
+    wall("wb", 0, 0.6, -1.1, 2.4, 1.2, 0.2);
+    wall("wf", 0, 0.6, 1.1, 2.4, 1.2, 0.2);
+    jook.setMaterial("water", 0, 1, 0);
+    fl.setFluidMate("water", 0.1, 0.3);
+    fl.setLiquid([0, 0.35, 0], [1.92, 0.6, 1.92], "lake", "#3a8cff");
+    jook.setObjMaterialAs("lake", "water");
+    fl.setMode("lake", "particle");
+    print("flm count " + fl.count("lake") + " " + fl.mode("lake"));
+    jaw.wait(1200);
+    jook.setMaterial("wood", 0.5, 0.5, 0.1);
+    jook.setMaterial("iron", 0.5, 7.8, 0.1);
+    oje.setCube([-0.4, 1.4, 0], [0.4, 0.4, 0.4], "bx", "#d9a35b");
+    jook.setBox([-0.4, 1.4, 0], [0.4, 0.4, 0.4], "bx", 0.1, true);
+    jook.setObjMaterialAs("bx", "wood");
+    oje.setSphere([0.4, 1.4, 0], [0.3, 0.3, 0.3], "ib", "#c8ccd4");
+    jook.setBall([0.4, 1.4, 0], 0.15, "ib", 0.1, true);
+    jook.setObjMaterialAs("ib", "iron");
+    var int call before = fl.count("lake");
+    fl.pour("lake", [0, 1.6, 0.5], [0, -1, 0], 200);
+    jaw.wait(1000);
+    fl.stopPour("lake");
+    var int call poured = fl.count("lake") - before;
+    jaw.wait(2500);
+    print("flm float " + (obj.bx.Ypos > 0.45 && obj.bx.Ypos < 0.9) + " sink " + (obj.ib.Ypos < 0.3));
+    print("flm pour " + (poured > 120 && poured < 280) + " stop " + (fl.count("lake") == before + poured) + " none " + fl.count("nothing"));
+    // ⑤ height (기본): 긴 물웅덩이 (x 7 ~ 11) · 끝의 코르크 공이 자리 잡은 뒤 반대쪽에 쇠 상자 · 나무 상자를 떨굼 → 물결이 코르크까지 · 나무는 뜨고 쇠는 가라앉음
+    fl.setLiquid([9, 0.2, 0], [4, 0.4, 1], "hp", "#3a8cff");
+    print("flm hmode " + fl.mode("hp") + " " + fl.count("hp"));
+    jook.setMaterial("cork", 0.5, 0.2, 0.1);
+    oje.setSphere([10.6, 0.42, 0], [0.24, 0.24, 0.24], "hc", "#f0d9a8");
+    jook.setBall([10.6, 0.42, 0], 0.12, "hc", 0.1, true);
+    jook.setObjMaterialAs("hc", "cork");
+    jaw.wait(3000);
+    var float call base = obj.hc.Ypos;
+    var float call calm = 0;
+    var int call k = 0;
+    loop [k < 40]{   // 떨구기 전의 흔들림 (비교용)
+        var float call d0 = obj.hc.Ypos - base;
+        if [d0 < 0]{ d0 = -d0; }
+        if [d0 > calm]{ calm = d0; }
+        oje.waitF(1);
+        k = k + 1;
+    }
+    base = obj.hc.Ypos;
+    oje.setCube([7.4, 2.0, 0], [0.34, 0.34, 0.34], "hi", "#c8ccd4");
+    jook.setBox([7.4, 2.0, 0], [0.34, 0.34, 0.34], "hi", 0.1, true);
+    jook.setObjMaterialAs("hi", "iron");
+    oje.setCube([8.2, 2.0, 0], [0.3, 0.3, 0.3], "hw", "#d9a35b");
+    jook.setBox([8.2, 2.0, 0], [0.3, 0.3, 0.3], "hw", 0.1, true);
+    jook.setObjMaterialAs("hw", "wood");
+    var float call wave = 0;
+    k = 0;
+    loop [k < 150]{
+        var float call d = obj.hc.Ypos - base;
+        if [d < 0]{ d = -d; }
+        if [d > wave]{ wave = d; }
+        oje.waitF(1);
+        k = k + 1;
+    }
+    print("flm height float " + (obj.hw.Ypos > 0.25 && obj.hw.Ypos < 0.55) + " sink " + (obj.hi.Ypos < 0.2) + " wave " + (wave > 0.016 && wave > 2 * calm));
+    var int call hb = fl.count("hp");
+    fl.pour("hp", [9.5, 1.2, 0], [0, -1, 0], 200);
+    jaw.wait(600);
+    fl.stopPour("hp");
+    var int call hpoured = fl.count("hp") - hb;
+    jaw.wait(1500);
+    print("flm hpour " + (hpoured > 60 && hpoured < 180) + " stop " + (fl.count("hp") == hb + hpoured));
+    // ⑥ visual: 나무 상자가 뜨지 않고 바닥까지 (몸에 힘을 주지 않음)
+    fl.setLiquid([-9, 0.2, 0], [2, 0.4, 2], "vp", "#3a8cff");
+    fl.setMode("vp", "visual");
+    oje.setCube([-9, 1.2, 0], [0.3, 0.3, 0.3], "vw", "#d9a35b");
+    jook.setBox([-9, 1.2, 0], [0.3, 0.3, 0.3], "vw", 0.1, true);
+    jook.setObjMaterialAs("vw", "wood");
+    jaw.wait(1500);
+    print("flm visual " + fl.mode("vp") + " still " + (obj.vw.Ypos < 0.2) + " " + (fl.count("vp") == 16 * 3 * 16));
+    // ⑦ 거리 단순화: 카메라를 멀리 (기본 25) → height · particle 액체 모두 visual · setAutoSimplify(0) → 원래 방식 · 양은 그대로
+    var int call lc = fl.count("lake");
+    oje.setCamera([0, 1.4, 300], [0, 0.4, 0]);
+    jaw.wait(200);
+    var bit call far = fl.mode("hp") == "visual" && fl.mode("lake") == "visual";
+    fl.setAutoSimplify(0);
+    jaw.wait(200);
+    print("flm auto " + far + " keep " + (fl.mode("hp") == "height" && fl.mode("lake") == "particle") + " " + (fl.count("lake") == lc));
+    print("flm ok");
+    jaw.terminate();
+}
