@@ -3777,7 +3777,8 @@ static void selftestNext(void) {
           logLine(L"[selftest] ac accept line=%ls open=%d", lt, acOpen()); }
         acClose();
         { int L3 = GetWindowTextLengthW(hEdit); CHARRANGE c3 = {L3, L3}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c3);   /* Use 다음: 라이브러리 목록 (0.9.7 · GLManager 가 빠졌던 것) */
-          for (const wchar_t *k = L"\rUse GL"; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
+          SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r"); stPump(30);   /* 줄 바꿈은 WM_CHAR '\r' 로는 안 들어감 (RichEdit 은 WM_KEYDOWN 에서) */
+          for (const wchar_t *k = L"Use GL"; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
           stPump(150); logLine(L"[selftest] ac use items=%d first=%ls", nAcShown, nAcShown && acOpen() ? ACI[acShown[0]].label : L"-"); acClose(); }
         SetWindowTextW(hEdit, L""); stPump(50);
         { const wchar_t *keys = L"run{\rif [x]{\rprint(1);\r}\r}\rloop{}";   /* 자동 들여쓰기: Enter 는 WM_KEYDOWN (VK_RETURN) 으로 */
