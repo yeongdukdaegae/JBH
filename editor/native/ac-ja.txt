@@ -355,8 +355,10 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 回転物理のオン · オフ (すべての体 · 最初はオフ)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 回転物理がオンか (bit)
 jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · アーケード物理 (液体 · 体積 · 風 · 破裂が体に与える力をオフ · プログラム全体)
-jook	obj	keyword	オブジェクト	obj.	jook.obj.id.collidedObjId(.番号) · collidedPointX/Y/Z(.番号) · angle.X/Y/Z — 触れた相手 · 接点
+jook	obj	keyword	オブジェクト	obj.	jook.obj.id.collidedObjId(.番号) · collidedPointX/Y/Z(.番号) · angle.X/Y/Z · isTouched (マウスが上にある) — 触れた相手 · 接点
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
+jook	groupizeObj	func	("id", "id", …) as ("グループ")	groupizeObj("$0", "") as ("");	jook · 複数の体を一つにまとめる (複合剛体 · 試験的機能)
+jook	separateObj	func	("グループ")	separateObj("$0");	jook · グループを解く (一段 · 試験的機能)
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · その点を押す (やわらかいオブジェクト)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 本物のソフトボディに (3D · 当たり判定も潰れる) · 0 = 硬い体に戻す
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · へこむとそのまま残る (ドッジボール) · 0 = 元に戻る

@@ -797,13 +797,19 @@ jobs:
           dist\bin\jdh.exe new project EaseGame > $null; Copy-Item tests\fixtures\ease-main.jb EaseGame\main.jb -Force
           dist\bin\jdh.exe new project Ease3D > $null; Copy-Item tests\fixtures\ease3d-main.jb Ease3D\main.jb -Force
           dist\bin\jdh.exe new project LightGame > $null; Copy-Item tests\fixtures\light-main.jb LightGame\main.jb -Force
-          foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame', 'EaseGame', 'Ease3D', 'LightGame')) { dist\bin\jdh.exe build exe $g -o "$g.exe" > $null; if ($LASTEXITCODE) { Write-Host "✖ $g EXE 를 만들지 못했습니다"; $bad++ } }
-          $ps3 = foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame', 'EaseGame', 'Ease3D', 'LightGame')) { Start-Process ".\$g.exe" -ArgumentList '--shot', "$g.png", '--shot-at', '9000' -RedirectStandardOutput "$g-out.txt" -RedirectStandardError "$g-err.txt" -PassThru }
+          # (0.9.6b · 시범적 기능) jook 묶음: 운동량 보존 · 아령 · 하위 묶음 풀기 · L 자 넘어짐 — 빌드할 때만 켬 (내보낸 EXE 는 막지 않음)
+          dist\bin\jdh.exe new project GrpGame > $null; Copy-Item tests\fixtures\grp-main.jb GrpGame\main.jb -Force
+          $env:JDH_EXPERIMENTAL = '1'
+          foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame', 'EaseGame', 'Ease3D', 'LightGame', 'GrpGame')) { dist\bin\jdh.exe build exe $g -o "$g.exe" > $null; if ($LASTEXITCODE) { Write-Host "✖ $g EXE 를 만들지 못했습니다"; $bad++ } }
+          Remove-Item Env:JDH_EXPERIMENTAL
+          $ps3 = foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame', 'EaseGame', 'Ease3D', 'LightGame', 'GrpGame')) { Start-Process ".\$g.exe" -ArgumentList '--shot', "$g.png", '--shot-at', '9000' -RedirectStandardOutput "$g-out.txt" -RedirectStandardError "$g-err.txt" -PassThru }
           foreach ($p in $ps3) { if (-not $p.WaitForExit(60000)) { $p.Kill() } }
           $bo = Get-Content BoxGame-out.txt -Encoding utf8; $bo; Get-Content BoxGame-err.txt -Encoding utf8
           foreach ($e in @('jook ball y=0.5 vy=0 hit=ground', 'jook a vx=0 b vx=4', 'jook gate=1 by=b', 'jook friction slide vx=0 ice vx=5', 'jook heavy vx=1 vz=0')) { if ($bo -notcontains $e) { Write-Host "✖ 없음 (jook): $e"; $bad++ } }
           $bro = Get-Content JookRot-out.txt -Encoding utf8; $bro; Get-Content JookRot-err.txt -Encoding utf8
           foreach ($e in @('jookrot rot before=0', 'jookrot rot=1 angle0=0', 'jookrot h vx=2.4 l vx=6.4', 'jookrot tip fell=1 stay upright=1', 'jookrot fall flat=1 y=0.5')) { if ($bro -notcontains $e) { Write-Host "✖ 없음 (jook 회전): $e"; $bad++ } }
+          $gro = Get-Content GrpGame-out.txt -Encoding utf8; $gro; Get-Content GrpGame-err.txt -Encoding utf8
+          foreach ($e in @('grp ab vx=1 b vx=1 x=-7.25', 'grp ab vx=1 a-b=1.5', 'grp bell y=0.8 gap=4 tilt=1', 'grp pq dz=0 moved=1 r stay=1', 'grp ell fell=1 touched=0')) { if ($gro -notcontains $e) { Write-Host "✖ 없음 (jook 묶음): $e"; $bad++ } }
           $cmo = Get-Content ColMat-out.txt -Encoding utf8; $cmo; Get-Content ColMat-err.txt -Encoding utf8
           $pno = Get-Content PanelGame-out.txt -Encoding utf8; $pno; Get-Content PanelGame-err.txt -Encoding utf8
           foreach ($e in @('panel p=-2,1 size=2x2 tri=2x2 quad z=-1', 'panel faces front=#ffffff back=#ffd166', 'panel stand pos=0,1,-1 size=2x2 yaw=90', 'panel floor pos=0,-1,0.5 size=2x3 pitch=90', 'rot axis y=90 nowait x0=0 slow=1 end x=90')) { if ($pno -notcontains $e) { Write-Host "✖ 없음 (oje.setPanel · setPolyPanel): $e"; $bad++ } }

@@ -1,3 +1,8 @@
+0.9.6b
+추가
+· (시범적 기능) jook 묶음: jook.groupizeObj("id1", "id2", …) as ("묶음"); 으로 몸 여럿을 한 몸 (복합 강체) 으로 — 질량 · 무게 중심 · 관성을 합치고 콜라이더는 부분 모양 그대로 (부분끼리는 부딪히지 않음) · 묶기 전 운동량을 이어받음 · 묶음을 다시 묶을 수 있음 (하위 묶음) · jook.separateObj("묶음"); 으로 한 겹씩 풂 (하위 묶음은 남고 부분은 그 자리의 속도로)
+· (시범적 기능) jook.obj.id.isTouched: 마우스가 그 몸 위에 올라가 있으면 (폰은 손가락이 닿아 있는 동안) 1 · 묶음 id 면 그 부분 아무것이나
+
 0.9.6a
 추가
 · 3D 모델 형식: glTF (.gltf · .glb) · STL · PLY 도 .obj 처럼 mag.importFile · importFolder · oje.setModel 로 — glTF 는 재질마다 면 (색 · 텍스쳐 · .glb 안에 든 그림도) · 마디 변환 · 띠 · 부채 · STL · PLY 는 면 하나 (PLY 꼭짓점 색 = 평균 색) · 뼈대 · 애니메이션 · Draco 압축은 읽지 않음

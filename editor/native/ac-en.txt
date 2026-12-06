@@ -355,8 +355,10 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · rotation physics on/off (all bodies · off by default)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · whether rotation physics is on (bit)
 jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · arcade physics (no liquid · volume · wind · rupture forces on bodies · whole program)
-jook	obj	keyword	object	obj.	jook.obj.id.collidedObjId(.n) · collidedPointX/Y/Z(.n) · angle.X/Y/Z — touching object · contact point
+jook	obj	keyword	object	obj.	jook.obj.id.collidedObjId(.n) · collidedPointX/Y/Z(.n) · angle.X/Y/Z · isTouched (mouse over) — touching object · contact point
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · angular velocity (deg/s)
+jook	groupizeObj	func	("id", "id", …) as ("group")	groupizeObj("$0", "") as ("");	jook · merge bodies into one (compound rigid body · experimental)
+jook	separateObj	func	("group")	separateObj("$0");	jook · ungroup (one level · experimental)
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · press that point (soft object)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · real soft body (3D · the collision shape deforms too) · 0 = rigid again
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · a deep dent stays (dodgeball) · 0 = pops back out

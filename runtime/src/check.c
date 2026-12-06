@@ -74,7 +74,7 @@ static const Spec YUN_FUNCS[] = {{"setUpCam",0},{"setCam",1,{S_}},{"setMainCamas
     {"cam.rotateCam",2,{S_,M13}},{"cam.lookAt",2,{S_,A_}},{"cam.setFov",2,{S_,F_}},{"cam.orbit",4,{S_,F_,F_,F_}},{NULL}};
 static const Spec BOX_FUNCS[] = {{"setVelocity",2,{S_,M13}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setVelocityZ",2,{S_,F_}},{"setAnchorObj",2,{S_,B_}},{"setAnchor",2,{S_,B_}},
     {"setBox",5,{M13,M13,S_,F_,B_}},{"setBall",5,{M13,F_,S_,F_,B_}},{"setTrigger",4,{M13,M13,S_,B_}},{"setGravity",1,{F_}},{"setMass",2,{S_,F_}},{"setFriction",2,{S_,F_}},{"push",2,{S_,M13}},{"setBoxVisible",1,{B_}},
-    {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M13}},{"setMassCenter",2,{S_,M13}},{"setSpin",2,{S_,M13}},{"enableColRot",1,{B_}},{"setArcadePhysics",0},{NULL}};
+    {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M13}},{"setMassCenter",2,{S_,M13}},{"setSpin",2,{S_,M13}},{"enableColRot",1,{B_}},{"setArcadePhysics",0},{"groupizeObj",2,{S_,S_}},{"separateObj",1,{S_}},{NULL}};
 static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setAnchor",2,{S_,B_}},
     {"setCollider",5,{M12,M12,S_,F_,B_}},{"setColider",5,{M12,M12,S_,F_,B_}},
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
@@ -438,6 +438,13 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     }
     case N_CANOBJ: {
         const char *al = mod_use(M, e->lib); if (!al) aliasErr(e->lib, e);
+        if (e->btn == 't') {   /* (0.9.6b) jook.obj.id.isTouched */
+            if (strcmp(al, BOX_ID)) E(e, "'%s.obj.….isTouched' 는 jook 라이브러리 값입니다 ('%s' 은(는) %s)", e->lib, e->lib, al);
+            if (jbExpBlocked(al, "isTouched")) E(e, "'%s.obj.….isTouched' 은(는) 시범적 기능입니다 — 설정 「중요 설정」 에서 「시범적 기능」 을 켜고 저장 및 재시작하거나, 이 줄을 지우십시오", e->lib);
+            if (!mod_uses_lib(M, OJE_ID)) E(e, "jook 은 obJector 의 3D 충돌이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
+            if (!e->id && !M->bound) E(e, "%s.obj.isTouched 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.isTouched)", e->lib, e->lib);
+            return e->ty = TY_BIT;
+        }
         if (strcmp(al, CAN_ID)) E(e, "'%s.obj.….isMouseTouched' 는 Canvas 라이브러리 값입니다 ('%s' 은(는) %s)", e->lib, e->lib, al);
         needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
         if (!e->id && !M->bound) E(e, "%s.obj.isMouseTouched 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.isMouseTouched)", e->lib, e->lib);
@@ -951,6 +958,13 @@ argCheck:;
         Node *nn = node_new(N_NUM, a->line, a->file); nn->num = ln; snprintf(nn->raw, sizeof nn->raw, "%d", ln);
         c->args.v[0] = nn;
     }
+    if (IS(M_BOX, "groupizeObj")) {   /* (0.9.6b) jook.groupizeObj("a", "b", …) as ("묶음") */
+        if (c->args.n < 2) E(c, "groupizeObj 는 묶을 id 를 2개 이상 씁니다 (예: jook.groupizeObj(\"body\", \"wheel\") as (\"car\");)");
+        if (c->args.n > 64) E(c, "groupizeObj 는 한 번에 64개까지 묶습니다 (더 많으면 하위 묶음을 만들어 묶습니다)");
+        np = c->args.n; for (int i = 0; i < np; i++) params[i] = TY_STRING;
+        if (!c->asName || !c->asQ) E(c, "groupizeObj 는 묶음 id 를 as (\"id\") 로 정합니다 (예: jook.groupizeObj(\"body\", \"wheel\") as (\"car\");)");
+        if (!*c->asName) EL(c->asLine, "묶음 id 가 비어 있습니다");
+    }
     if (c->args.n != np) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, np, c->args.n);
     int isObjSet = (T_ == M_DIS || T_ == M_COL) && (!strcmp(c->name,"setObject")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"moveObj")||!strcmp(c->name,"moveEase")||
         !strcmp(c->name,"setText")||!strcmp(c->name,"setVelocity")||!strcmp(c->name,"setVelocityX")||!strcmp(c->name,"setVelocityY")||!strcmp(c->name,"setObjCyl")||!strcmp(c->name,"setObjPlg"));
@@ -1109,7 +1123,7 @@ argCheck:;
         if (i->ty == TY_MATRIX || i->ty == TY_DATA) EL(c->asLine, "저장된 값은 int · float · string · bit · list · compound 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     } else if (c->store && c->asName) E(c, "Store 의 %s 는 as 없이 씁니다 (as 는 get · keys · items 뒤에)", c->name);
-    if (c->asName && !IS(M_DIS, "getVar") && !isCopy && !isPeer && !isWeb && !isStore && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
+    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !isCopy && !isPeer && !isWeb && !isStore && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
     if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);

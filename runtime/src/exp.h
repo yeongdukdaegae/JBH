@@ -11,6 +11,7 @@
 
 static const char *const JB_EXP_LIST[] = {
     /* 예: "SteamFunk.*", "jawbreaker.newThing", */
+    "jook.groupizeObj", "jook.separateObj", "jook.isTouched",   /* 0.9.6b */
     NULL
 };
 

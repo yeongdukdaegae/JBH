@@ -76,8 +76,10 @@ static void obj_compact(void) {
 static Obj **GRAVE; static int nGrave, capGrave;
 static int nTextObj;    /* 살아 있는 글자 오브젝트 수 — 0 이면 매 틱 fitText 를 위해 모두 훑지 않음 */
 static int actDirty = 1; /* 움직일 수 있는 오브젝트가 새로 생겼을 수 있음 → 다음 물리 틱에서 다시 훑음 */
+static void grpGone(Obj *o);
 static void bury(Obj *o) {
     if (!o) return;
+    if (o->m3 && (o->m3->gpar || o->m3->grp) && !o->dead) grpGone(o);   /* 묶음의 부분이 지워짐 → 묶음에서 뺌 · 묶음이 지워짐 → 풂 */
     if (o->kind == OK_TEXT && !o->dead) nTextObj--;
     o->dead = 1;
     if (nGrave == capGrave) { capGrave = capGrave ? capGrave * 2 : 64; GRAVE = jb_realloc(GRAVE, sizeof(Obj*) * capGrave); }
@@ -1140,6 +1142,15 @@ int key_on(const char *n0) {
     return 0;
 }
 struct Obj *rd_pick3d(double ux, double uy, struct Obj **model);
+static int inObj(Obj *o, double x, double y);
+static int touchHit(Obj *o, double x, double y) {   /* 묶음 (body 3): 누른 모델이 그 묶음 (하위 묶음 포함) 에 들어 있으면 */
+    if (o->kind == OK_M3D && o->m3 && o->m3->grp) {
+        double cx, cy, cz; if (camNow(&cx, &cy, &cz)) { x = (x - cx) * cz; y = (y - cy) * cz; }
+        Obj *m = NULL; rd_pick3d(x, y, &m); for (; m && m->m3; m = m->m3->gpar) if (m == o) return 1;
+        return 0;
+    }
+    return inObj(o, x, y);
+}
 static int inObj(Obj *o, double x, double y) {
     if (o->kind == OK_M3D || o->kind == OK_F3D) {   /* 3D: 화면 좌표로 되돌려 가장 앞의 면 (그린 삼각형) — SeongBin 카메라는 3D 카메라를 움직이므로 */
         double cx, cy, cz; if (camNow(&cx, &cy, &cz)) { x = (x - cx) * cz; y = (y - cy) * cz; }
@@ -1254,6 +1265,16 @@ Value gfx_value(Node *e, Env *env) {
     }
     case N_CANOBJ: {
         Obj *o = e->id ? objOf(e->id, e) : selfObj(env, e);
+        if (e->btn == 't') {   /* (0.9.6b) jook.obj.id.isTouched — 마우스가 올라가 있거나 손가락이 닿아 있음 (가장 앞의 면 · 묶음이면 그 부분 아무것이나) */
+            if (!rd_is_open() || !live(o)) return v_num(0);
+            double (*pp)[3]; int np = in_pointers(&pp), hit = 0;
+            for (int q = -1; q < np && !hit; q++) {
+                double sx, sy, wx, wy;
+                if (q < 0) { if (!in_mouse_in()) continue; in_mouse(&sx, &sy); } else { sx = pp[q][1]; sy = pp[q][2]; }
+                toW(sx, sy, &wx, &wy); hit = touchHit(o, wx, wy);
+            }
+            return v_num(hit);
+        }
         if (e->btn) {
             if (!o->btn) RT(e, "'%s' 은(는) 버튼이 아닙니다 (먼저 can.setasButton(\"%s\");)", o->id, o->id);
             if (!rd_is_open() || !live(o)) return v_num(0);
@@ -2124,6 +2145,18 @@ static void rotEul(const double *R, double *rot) {   /* R = Ry · Rx · Rz 를 �
 }
 static void mvR(const double *R, const double *v, double *o) { for (int i = 0; i < 3; i++) o[i] = R[i * 3] * v[0] + R[i * 3 + 1] * v[1] + R[i * 3 + 2] * v[2]; }
 static void mvRT(const double *R, const double *v, double *o) { for (int i = 0; i < 3; i++) o[i] = R[i] * v[0] + R[3 + i] * v[1] + R[6 + i] * v[2]; }
+/* ---- (0.9.6b) 묶음 (jook.groupizeObj(…) as ("id")) — 복합 강체 ----
+ *   묶음 = 모델 없는 3D 오브젝트 (body 3) · 자리 = 무게 중심 · rot = 묶음의 돌림 · bvel · bw = 묶음 전체의 속도 · 각속도
+ *   부분 (상자 · 공 · 하위 묶음) 은 묶음 틀 안의 자리 l · 돌림 Q 를 지키며 따라감 (grpSync) · 충돌은 부분 모양 그대로 · 같은 묶음의 부분끼리는 부딪히지 않음
+ *   질량 = 부분 질량의 합 · 무게 중심 = 질량 가중 평균 · 관성 = 부분 관성 + 평행축 정리 · 하나라도 고정 (setAnchor · 모델 없음) 이면 묶음 전체가 고정 */
+typedef struct JGrp { int n; Obj **ch; double (*l)[3], (*Q)[9]; double ms, gf, I[9], Il[9]; int uanch; } JGrp;
+static Obj *grpTop(Obj *o) { while (o->m3->gpar) o = o->m3->gpar; return o; }
+static M3 *dm(Obj *o) { return o->m3->gpar ? grpTop(o)->m3 : o->m3; }   /* 속도 · 각속도를 가진 몸 (묶인 부분 = 맨 위 묶음) */
+static double bodyMass0(const M3 *m) { return m->bmass > 0 ? m->bmass : (m->bdens > 0 ? m->bdens : 1) * (m->body == 2 ? 4.18879 * m->brad * m->brad * m->brad : m->bsize[0] * m->bsize[1] * m->bsize[2]); }
+static void grpMove(Obj *g, const double *d) {
+    g->pos[0] += d[0]; g->pos[1] += d[1]; g->m3->z += d[2]; JGrp *G = g->m3->grp;
+    for (int i = 0; i < G->n; i++) { Obj *c = G->ch[i]; if (c->m3->grp) grpMove(c, d); else { c->pos[0] += d[0]; c->pos[1] += d[1]; c->m3->z += d[2]; } }
+}
 static void bodyR(Obj *o, double *R) { if (o->m3->brot) rotMat(o->m3->rot, R); else { static const double I[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}; memcpy(R, I, sizeof I); } }
 static void bodyC(Obj *o, double *c) {
     double d[3]; if (o->m3->brot) { double R[9]; rotMat(o->m3->rot, R); mvR(R, o->m3->boff, d); } else memcpy(d, o->m3->boff, sizeof d);
@@ -2131,14 +2164,17 @@ static void bodyC(Obj *o, double *c) {
 }
 static void bodyC(Obj *o, double *c);
 static void bodyMid(Obj *a, Obj *b, double *p) { double x[3], y[3]; bodyC(a, x); bodyC(b, y); for (int q = 0; q < 3; q++) p[q] = (x[q] + y[q]) / 2; }
-static void bodyCom(Obj *o, double *c) {   /* 무게 중심 (세계) = 몸 가운데 + R × bcom */
+static void bodyCom0(Obj *o, double *c) {   /* 무게 중심 (세계) = 몸 가운데 + R × bcom */
     bodyC(o, c); if (!o->m3->brot) return;
     double R[9], d[3]; rotMat(o->m3->rot, R); mvR(R, o->m3->bcom, d); for (int q = 0; q < 3; q++) c[q] += d[q];
 }
-static void bodyMove(Obj *o, const double *d) { o->pos[0] += d[0]; o->pos[1] += d[1]; o->m3->z += d[2]; }
+static void bodyCom(Obj *o, double *c) { if (o->m3->gpar || o->m3->body == 3) { Obj *t = grpTop(o); c[0] = t->pos[0]; c[1] = t->pos[1]; c[2] = t->m3->z; return; } bodyCom0(o, c); }
+static void bodyMove(Obj *o, const double *d) { if (o->m3->gpar || o->m3->body == 3) { grpMove(grpTop(o), d); return; } o->pos[0] += d[0]; o->pos[1] += d[1]; o->m3->z += d[2]; }
 static double bodyInvM(Obj *o) {
-    M3 *m = o->m3; if (m->banch || m->bkin || !m->model) return 0;
-    double ms = m->bmass > 0 ? m->bmass : (m->bdens > 0 ? m->bdens : 1) * (m->body == 2 ? 4.18879 * m->brad * m->brad * m->brad : m->bsize[0] * m->bsize[1] * m->bsize[2]);
+    if (o->m3->gpar) o = grpTop(o);
+    M3 *m = o->m3; if (m->body == 3) return m->banch || !m->grp || !(m->grp->ms > 1e-12) ? 0 : 1 / m->grp->ms;
+    if (m->banch || m->bkin || !m->model) return 0;
+    double ms = bodyMass0(m);
     return ms > 1e-12 ? 1 / ms : 1e12;
 }
 /* a 에서 b 쪽 방향 n · 겹친 깊이 — 겹치면 1 */
@@ -2187,7 +2223,7 @@ static void bodyResolve(Obj *a, Obj *b, double h) {
     if (s <= 0) return;
     double da[3], db[3]; for (int q = 0; q < 3; q++) { da[q] = -n[q] * dep * ia / s; db[q] = n[q] * dep * ib / s; }
     bodyMove(a, da); bodyMove(b, db);
-    double *va = a->m3->bvel, *vb = b->m3->bvel, vn = (vb[0] - va[0]) * n[0] + (vb[1] - va[1]) * n[1] + (vb[2] - va[2]) * n[2];
+    double *va = dm(a)->bvel, *vb = dm(b)->bvel, vn = (vb[0] - va[0]) * n[0] + (vb[1] - va[1]) * n[1] + (vb[2] - va[2]) * n[2];
     if (vn >= 0) return;
     double e = fmax(a->m3->be, b->m3->be); if (-vn < BOX_G * fabs(boxGrav) * h * 4 + 0.05) e = 0;
     else if (a->soft || b->soft) { double na[3] = {-n[0], -n[1], -n[2]}, p[3]; bodyMid(a, b, p); softHit(a, na, -vn, p); softHit(b, n, -vn, p); }   /* 아주 느린 부딪힘 (놓여 있음) 은 튀지 않음 */
@@ -2205,7 +2241,15 @@ static void bodyResolve(Obj *a, Obj *b, double h) {
  *   접점: 상자 · 상자 = 분리축 15 개로 겹침이 가장 작은 축 (법선) + 서로의 안에 들어간 꼭짓점들 (모서리끼리만 닿으면 두 상자에서 가장 가까운 점의 가운데 하나 — 근사)
  *         공 · 상자 = 상자 좌표에서 가장 가까운 점 · 공 · 공 = 가운데를 잇는 선 */
 static void bodyIinv(Obj *o, double im, const double *R, double *Iw) {   /* Iw = 세계 관성의 역 (3×3) · 안 돌면 0 */
-    memset(Iw, 0, sizeof(double) * 9); M3 *m = o->m3; if (!m->brot || im <= 0 || im >= 1e12) return;
+    memset(Iw, 0, sizeof(double) * 9); M3 *m = o->m3;
+    if (m->gpar || m->body == 3) {   /* 묶음: R · Il · Rᵀ (Il = 묶음 틀의 관성의 역) */
+        M3 *g = grpTop(o)->m3; if (!g->brot || im <= 0 || im >= 1e12 || !g->grp) return;
+        double Rg[9], T[9]; rotMat(g->rot, Rg);
+        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) T[i * 3 + j] = Rg[i * 3] * g->grp->Il[j] + Rg[i * 3 + 1] * g->grp->Il[3 + j] + Rg[i * 3 + 2] * g->grp->Il[6 + j];
+        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) Iw[i * 3 + j] = T[i * 3] * Rg[j * 3] + T[i * 3 + 1] * Rg[j * 3 + 1] + T[i * 3 + 2] * Rg[j * 3 + 2];
+        (void)R; return;
+    }
+    if (!m->brot || im <= 0 || im >= 1e12) return;
     double ms = 1 / im, c2 = m->bcom[0] * m->bcom[0] + m->bcom[1] * m->bcom[1] + m->bcom[2] * m->bcom[2], I[3];
     if (m->body == 2) I[0] = I[1] = I[2] = 0.4 * ms * m->brad * m->brad;
     else { double w = m->bsize[0], h = m->bsize[1], d = m->bsize[2]; I[0] = ms * (h * h + d * d) / 12; I[1] = ms * (w * w + d * d) / 12; I[2] = ms * (w * w + h * h) / 12; }
@@ -2301,7 +2345,7 @@ static int bodyPrep(BCt *C, Obj *a, Obj *b, double h) {
     bodyMove(a, da); bodyMove(b, db);
     double ga[3], gb[3]; bodyCom(a, ga); bodyCom(b, gb);
     memset(C->za, 0, sizeof C->za); memset(C->zb, 0, sizeof C->zb); if (a->m3->bkin) memcpy(C->za, a->m3->bvel, sizeof C->za); if (b->m3->bkin) memcpy(C->zb, b->m3->bvel, sizeof C->zb);   /* setAnchorObj: 코드로 움직이는 몸은 그 빠르기로 밂 */ memset(C->zwa, 0, sizeof C->zwa); memset(C->zwb, 0, sizeof C->zwb);
-    double *va = ia ? a->m3->bvel : C->za, *wa = ia ? a->m3->bw : C->zwa, *vb = ib ? b->m3->bvel : C->zb, *wb = ib ? b->m3->bw : C->zwb;   /* 배열이 늘면 옮겨지므로 저장하지 않음 */
+    double *va = ia ? dm(a)->bvel : C->za, *wa = ia ? dm(a)->bw : C->zwa, *vb = ib ? dm(b)->bvel : C->zb, *wb = ib ? dm(b)->bw : C->zwb;   /* 배열이 늘면 옮겨지므로 저장하지 않음 */
     double fa = a->m3->bfricSet ? a->m3->bfric : 0.5, fb = b->m3->bfricSet ? b->m3->bfric : 0.5, e0 = fmax(a->m3->be, b->m3->be); C->mu = sqrt(fa * fb);
     if (a->soft || b->soft) {   /* wakppuBall: 무게 중심끼리 다가오던 빠르기만큼 찌그러짐 */
         double vn = (vb[0] - va[0]) * n[0] + (vb[1] - va[1]) * n[1] + (vb[2] - va[2]) * n[2];
@@ -2319,7 +2363,7 @@ static int bodyPrep(BCt *C, Obj *a, Obj *b, double h) {
     return 1;
 }
 static void bodySolve(BCt *C) {
-    double *n = C->n, s = C->s, *va = C->ia ? C->a->m3->bvel : C->za, *wa = C->ia ? C->a->m3->bw : C->zwa, *vb = C->ib ? C->b->m3->bvel : C->zb, *wb = C->ib ? C->b->m3->bw : C->zwb;
+    double *n = C->n, s = C->s, *va = C->ia ? dm(C->a)->bvel : C->za, *wa = C->ia ? dm(C->a)->bw : C->zwa, *vb = C->ib ? dm(C->b)->bvel : C->zb, *wb = C->ib ? dm(C->b)->bw : C->zwb;
     for (int k = 0; k < C->np; k++) {
         double *ra = C->ra[k], *rb = C->rb[k], u1[3], u2[3], rv[3]; cross3(wa, ra, u1); cross3(wb, rb, u2);
         for (int q = 0; q < 3; q++) rv[q] = vb[q] + u2[q] - va[q] - u1[q];
@@ -2353,6 +2397,141 @@ static void bodySpin(Obj *o, double h) {
     double off[3] = {m->boff[0] + m->bcom[0], m->boff[1] + m->bcom[1], m->boff[2] + m->bcom[2]}, wv[3]; rotMat(m->rot, R); mvR(R, off, wv);
     o->pos[0] = g0[0] - wv[0]; o->pos[1] = g0[1] - wv[1]; m->z = g0[2] - wv[2];
     double damp = 1 - 0.05 * h; for (int q = 0; q < 3; q++) m->bw[q] *= damp;   /* 아주 작은 감쇠 (끝없이 흔들리지 않게) */
+}
+/* ---- (0.9.6b) 묶음 계산 ---- */
+static void m9mul(const double *A, const double *B, double *O) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) O[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]; }
+static void m9tmul(const double *A, const double *B, double *O) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) O[i * 3 + j] = A[i] * B[j] + A[3 + i] * B[3 + j] + A[6 + i] * B[6 + j]; }   /* Aᵀ · B */
+static int m9inv(const double *A, double *O) {
+    double d = A[0] * (A[4] * A[8] - A[5] * A[7]) - A[1] * (A[3] * A[8] - A[5] * A[6]) + A[2] * (A[3] * A[7] - A[4] * A[6]);
+    if (!(fabs(d) > 1e-18)) { memset(O, 0, sizeof(double) * 9); return 0; }
+    O[0] = (A[4] * A[8] - A[5] * A[7]) / d; O[1] = (A[2] * A[7] - A[1] * A[8]) / d; O[2] = (A[1] * A[5] - A[2] * A[4]) / d;
+    O[3] = (A[5] * A[6] - A[3] * A[8]) / d; O[4] = (A[0] * A[8] - A[2] * A[6]) / d; O[5] = (A[2] * A[3] - A[0] * A[5]) / d;
+    O[6] = (A[3] * A[7] - A[4] * A[6]) / d; O[7] = (A[1] * A[6] - A[0] * A[7]) / d; O[8] = (A[0] * A[4] - A[1] * A[3]) / d; return 1;
+}
+static void leafI(Obj *o, double ms, double *Iw) {   /* 부분 하나의 세계 관성 (자기 무게 중심 기준) */
+    M3 *m = o->m3; double I[3], R[9];
+    if (m->body == 2) I[0] = I[1] = I[2] = 0.4 * ms * m->brad * m->brad;
+    else { double w = m->bsize[0], h = m->bsize[1], d = m->bsize[2]; I[0] = ms * (h * h + d * d) / 12; I[1] = ms * (w * w + d * d) / 12; I[2] = ms * (w * w + h * h) / 12; }
+    bodyR(o, R);
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) Iw[i * 3 + j] = R[i * 3] * I[0] * R[j * 3] + R[i * 3 + 1] * I[1] * R[j * 3 + 1] + R[i * 3 + 2] * I[2] * R[j * 3 + 2];
+}
+typedef struct { double ms, gm, c[3], S[9]; int anch; } GAcc;   /* S = Σ (Iᵢ + mᵢ (cᵢ·cᵢ E − cᵢcᵢᵀ)) (원점 기준 · 뒤에 무게 중심으로 옮김) */
+static void grpAcc(Obj *g, GAcc *A) {
+    JGrp *G = g->m3->grp;
+    for (int i = 0; i < G->n; i++) {
+        Obj *c = G->ch[i]; M3 *k = c->m3; if (k->grp) { grpAcc(c, A); continue; }
+        double ms = bodyMass0(k), p[3], Iw[9]; bodyCom0(c, p); leafI(c, ms, Iw);
+        if (k->banch || k->bkin || !k->model) A->anch = 1;
+        A->ms += ms; if (k->bgrav) A->gm += ms;
+        double pp = dot3g(p, p);
+        for (int a = 0; a < 3; a++) { A->c[a] += ms * p[a]; for (int b = 0; b < 3; b++) A->S[a * 3 + b] += Iw[a * 3 + b] + ms * ((a == b ? pp : 0) - p[a] * p[b]); }
+    }
+}
+/* 질량 · 무게 중심 · 관성 · 부분의 자리 (지금 세계 자리에서) — 묶음의 돌림 (rot) 은 그대로 · 자리는 새 무게 중심으로 */
+static void grpCalc(Obj *g) {
+    M3 *m = g->m3; JGrp *G = m->grp; GAcc A; memset(&A, 0, sizeof A); grpAcc(g, &A);
+    double C[3] = {g->pos[0], g->pos[1], m->z};
+    if (A.ms > 1e-12) for (int a = 0; a < 3; a++) C[a] = A.c[a] / A.ms;
+    double cc = dot3g(C, C), Iw[9], R[9];
+    for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) Iw[a * 3 + b] = A.S[a * 3 + b] - A.ms * ((a == b ? cc : 0) - C[a] * C[b]);   /* 평행축 정리 (원점 → 무게 중심) */
+    rotMat(m->rot, R); double T[9]; m9tmul(R, Iw, T); m9mul(T, R, G->I); m9inv(G->I, G->Il);   /* 묶음 틀: Rᵀ I R */
+    G->ms = A.ms; G->gf = A.ms > 1e-12 ? A.gm / A.ms : 0; m->banch = A.anch || G->uanch;
+    g->pos[0] = C[0]; g->pos[1] = C[1]; m->z = C[2];
+    for (int i = 0; i < G->n; i++) {
+        Obj *c = G->ch[i]; double ref[3], d[3], Rc[9];
+        if (c->m3->grp) { ref[0] = c->pos[0]; ref[1] = c->pos[1]; ref[2] = c->m3->z; } else bodyC(c, ref);
+        for (int a = 0; a < 3; a++) d[a] = ref[a] - C[a];
+        mvRT(R, d, G->l[i]); rotMat(c->m3->rot, Rc); m9tmul(R, Rc, G->Q[i]);
+    }
+}
+static void grpCalcUp(Obj *o) { for (Obj *p = o->m3->gpar; p; p = p->m3->gpar) grpCalc(p); }
+/* 부분을 묶음의 자리 · 돌림에 맞춤 */
+static void grpSync(Obj *g) {
+    M3 *m = g->m3; JGrp *G = m->grp; double R[9], C[3] = {g->pos[0], g->pos[1], m->z}; rotMat(m->rot, R);
+    for (int i = 0; i < G->n; i++) {
+        Obj *c = G->ch[i]; M3 *k = c->m3; double w[3], Rc[9], R0[9]; mvR(R, G->l[i], w); m9mul(R, G->Q[i], Rc);
+        rotMat(k->rot, R0); double df = 0; for (int q = 0; q < 9; q++) df = fmax(df, fabs(R0[q] - Rc[q]));
+        if (df > 1e-12) rotEul(Rc, k->rot); else memcpy(Rc, R0, sizeof Rc);   /* 안 돌았으면 각도 표기를 그대로 (angle.X 가 바뀌지 않게) */
+        double ref[3] = {C[0] + w[0], C[1] + w[1], C[2] + w[2]};
+        if (k->grp) { c->pos[0] = ref[0]; c->pos[1] = ref[1]; k->z = ref[2]; grpSync(c); continue; }
+        double d[3]; if (k->brot) mvR(Rc, k->boff, d); else memcpy(d, k->boff, sizeof d);
+        c->pos[0] = ref[0] - d[0]; c->pos[1] = ref[1] - d[1]; k->z = ref[2] - d[2];
+    }
+}
+static void grpSpin(Obj *g, double h) {   /* bodySpin 과 같음 · 자리 = 무게 중심이라 돌리기만 */
+    M3 *m = g->m3; double w = sqrt(dot3g(m->bw, m->bw)); if (w < 1e-9) return;
+    double ang = w * h, k[3] = {m->bw[0] / w, m->bw[1] / w, m->bw[2] / w}, c = cos(ang), s_ = sin(ang), t = 1 - c;
+    double dR[9] = {t * k[0] * k[0] + c, t * k[0] * k[1] - s_ * k[2], t * k[0] * k[2] + s_ * k[1],
+                    t * k[0] * k[1] + s_ * k[2], t * k[1] * k[1] + c, t * k[1] * k[2] - s_ * k[0],
+                    t * k[0] * k[2] - s_ * k[1], t * k[1] * k[2] + s_ * k[0], t * k[2] * k[2] + c}, R[9], Rn[9];
+    rotMat(m->rot, R); m9mul(dR, R, Rn); rotEul(Rn, m->rot);
+    double damp = 1 - 0.05 * h; for (int q = 0; q < 3; q++) m->bw[q] *= damp;
+    grpSync(g);
+}
+static void grpChildVel(Obj *c, double *v) { if (c->m3->gpar) { Obj *t = grpTop(c); double r[3], p[3], u[3]; if (c->m3->grp) { p[0] = c->pos[0]; p[1] = c->pos[1]; p[2] = c->m3->z; } else bodyCom0(c, p); r[0] = p[0] - t->pos[0]; r[1] = p[1] - t->pos[1]; r[2] = p[2] - t->m3->z; cross3(t->m3->bw, r, u); for (int a = 0; a < 3; a++) v[a] = t->m3->bvel[a] + u[a]; } else memcpy(v, c->m3->bvel, sizeof(double) * 3); }
+/* 묶음 풀기: 부분이 그 자리의 속도 (v + ω × r) · 각속도를 이어받음 · 하위 묶음은 남음 · 위 묶음이 있으면 부분이 그 위 묶음으로 들어감 */
+static void grpSplit(Obj *g) {
+    M3 *m = g->m3; JGrp *G = m->grp; if (!G) return; Obj *p = m->gpar;
+    if (p) {
+        JGrp *P = p->m3->grp; int at = -1; for (int i = 0; i < P->n; i++) if (P->ch[i] == g) at = i;
+        if (at >= 0) {
+            int nn = P->n - 1 + G->n; Obj **ch = jb_alloc(sizeof(Obj *) * (nn ? nn : 1)); int k = 0;
+            for (int i = 0; i < P->n; i++) if (i != at) ch[k++] = P->ch[i];
+            for (int i = 0; i < G->n; i++) { ch[k++] = G->ch[i]; G->ch[i]->m3->gpar = p; }
+            free(P->ch); free(P->l); free(P->Q); P->ch = ch; P->n = nn; P->l = jb_alloc(sizeof(double) * 3 * (nn ? nn : 1)); P->Q = jb_alloc(sizeof(double) * 9 * (nn ? nn : 1));
+            grpCalc(p); grpCalcUp(p);
+        }
+    } else {
+        for (int i = 0; i < G->n; i++) {
+            Obj *c = G->ch[i]; double v[3]; grpChildVel(c, v); c->m3->gpar = NULL;
+            memcpy(c->m3->bvel, v, sizeof v); if (m->brot) memcpy(c->m3->bw, m->bw, sizeof v); else memset(c->m3->bw, 0, sizeof v);
+            if (c->m3->grp) grpCalc(c);
+        }
+    }
+    free(G->ch); free(G->l); free(G->Q); free(G); m->grp = NULL; m->gpar = NULL;
+}
+static void grpGone(Obj *o) {
+    M3 *m = o->m3;
+    if (m->grp) { grpSplit(o); return; }
+    Obj *p = m->gpar; JGrp *P = p->m3->grp; m->gpar = NULL; if (!P) return;
+    for (int i = 0; i < P->n; i++) if (P->ch[i] == o) { memmove(&P->ch[i], &P->ch[i + 1], sizeof(Obj *) * (P->n - 1 - i)); P->n--; break; }
+    if (!P->n) { obj_delete(p->id); return; }   /* 빈 묶음은 지움 */
+    grpCalc(p); grpCalcUp(p);
+}
+/* 부분의 속도를 묶음에서 (읽기 · 바람 · 액체가 밀기 전) */
+static void grpVelOut(Obj **B, int nb) { for (int i = 0; i < nb; i++) if (B[i]->m3->gpar) { M3 *t = dm(B[i]); grpChildVel(B[i], B[i]->m3->bvel); memcpy(B[i]->m3->bw, t->bw, sizeof t->bw); } }
+/* 바람 · 액체 · 기체가 부분에 준 속도 변화를 묶음으로 (운동량: mᵢ Δvᵢ / M · 각운동량은 근사로 뺌) */
+static double *grpSnap(Obj **B, int nb) { double *s = NULL; for (int i = 0; i < nb; i++) if (B[i]->m3->gpar) { if (!s) s = jb_alloc(sizeof(double) * 3 * nb); memcpy(s + 3 * i, B[i]->m3->bvel, sizeof(double) * 3); } return s; }
+static void grpTake(Obj **B, int nb, double *s) {
+    if (!s) return;
+    for (int i = 0; i < nb; i++) if (B[i]->m3->gpar) { Obj *t = grpTop(B[i]); double im = bodyInvM(t); if (im <= 0) continue; double f = bodyMass0(B[i]->m3) * im; for (int a = 0; a < 3; a++) t->m3->bvel[a] += (B[i]->m3->bvel[a] - s[3 * i + a]) * f; }
+    free(s);
+}
+static void grpFric(Obj *g, double f) { JGrp *G = g->m3->grp; for (int i = 0; i < G->n; i++) { M3 *k = G->ch[i]->m3; if (k->grp) grpFric(G->ch[i], f); else { k->bfric = f; k->bfricSet = 1; } } }
+static Obj *grpMake(Node *c, const char *gid, Obj **ch, int n) {
+    camName(gid, c);
+    Obj *g = obj_new(gid, OK_M3D); g->m3 = jb_calloc(sizeof(M3)); g->scale[0] = g->scale[1] = 1; g->m3->sz = 1;
+    M3 *m = g->m3; m->body = 3; m->brot = JOOK_ROT; m->bgrav = 1;
+    JGrp *G = jb_calloc(sizeof(JGrp)); G->n = n; G->ch = ch; G->l = jb_alloc(sizeof(double) * 3 * n); G->Q = jb_alloc(sizeof(double) * 9 * n); m->grp = G;
+    /* 운동량 보존: 묶기 전 부분들의 운동량 · 각운동량 (무게 중심 기준) */
+    double P[3] = {0, 0, 0}, L[3] = {0, 0, 0}, M = 0;
+    for (int i = 0; i < n; i++) { ch[i]->m3->gpar = g; }
+    g->pos[0] = g->pos[1] = m->z = 0; grpCalc(g);
+    for (int i = 0; i < n; i++) {
+        Obj *k = ch[i]; M3 *q = k->m3; double ms, p[3], Iw[9];
+        if (q->grp) { ms = q->grp->ms; p[0] = k->pos[0]; p[1] = k->pos[1]; p[2] = q->z; double R[9], T[9]; rotMat(q->rot, R); m9mul(R, q->grp->I, T); for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) Iw[a * 3 + b] = T[a * 3] * R[b * 3] + T[a * 3 + 1] * R[b * 3 + 1] + T[a * 3 + 2] * R[b * 3 + 2]; }
+        else { ms = bodyMass0(q); bodyCom0(k, p); leafI(k, ms, Iw); }
+        double r[3] = {p[0] - g->pos[0], p[1] - g->pos[1], p[2] - m->z}, mv[3] = {ms * q->bvel[0], ms * q->bvel[1], ms * q->bvel[2]}, x[3], iw[3]; cross3(r, mv, x); mvR(Iw, q->bw, iw);
+        for (int a = 0; a < 3; a++) { P[a] += mv[a]; L[a] += x[a] + (q->brot ? iw[a] : 0); } M += ms;
+        memset(q->bw, 0, sizeof q->bw);
+    }
+    if (!m->banch && M > 1e-12) {
+        for (int a = 0; a < 3; a++) m->bvel[a] = P[a] / M;
+        if (m->brot) { double Iwi[9], w[3]; bodyIinv(g, 1 / M, NULL, Iwi); mvR(Iwi, L, w); memcpy(m->bw, w, sizeof w); }   /* ω = I⁻¹ L */
+    }
+    obj_set(g); born(g, c);
+    if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
+    grpVelOut(ch, n); redraw(); return g;
 }
 static int bodyOverlapAABB(Obj *a, Obj *b) {   /* 트리거 판정 (둘레 상자끼리) */
     double ca[3], cb[3]; bodyC(a, ca); bodyC(b, cb);
@@ -4379,11 +4558,11 @@ static void gBlast(GasX *G, const double *p, double R, double sp) {
         return;
     }
     FOR_OBJ(o) {
-        if (o->kind != OK_M3D || !o->m3 || !o->m3->body || o->m3->btrig || !live(o) || bodyInvM(o) <= 0 || sbOf(o)) continue;
+        if (o->kind != OK_M3D || !o->m3 || !o->m3->body || o->m3->body == 3 || o->m3->btrig || !live(o) || bodyInvM(o) <= 0 || sbOf(o)) continue;
         double c[3]; bodyC(o, c); double d[3] = {c[0] - p[0], c[1] - p[1], c[2] - p[2]}, L = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); if (L > 6 * R || L < 1e-6) continue;
         M3 *m = o->m3; double ms = 1 / bodyInvM(o), vol = m->body == 2 ? 4.18879 * m->brad * m->brad * m->brad : m->bsize[0] * m->bsize[1] * m->bsize[2], S = pow(fmax(vol, 1e-9), 2.0 / 3);
         double f = fmin(1, (R / L) * (R / L)) * fmin(1, 0.5 * G->push * S / fmax(ms, 1e-6));
-        for (int a = 0; a < 3; a++) m->bvel[a] += sp * f * d[a] / L;
+        { M3 *t = dm(o); double k = m->gpar ? bodyMass0(m) * bodyInvM(o) : 1; for (int a = 0; a < 3; a++) t->bvel[a] += k * sp * f * d[a] / L; }   /* 묶인 부분: 묶음을 (질량 몫만큼) */
         if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
     }
 }
@@ -4638,7 +4817,7 @@ static int jookMerged(Obj **B, int nb, Obj ***out) {
     int ns = 0; unsigned long long sig = 1469598103934665603ULL;
     char *st = jb_calloc(nb ? nb : 1);
     for (int i = 0; i < nb; i++) {
-        M3 *m = B[i]->m3; if (off || m->body != 1 || m->btrig || m->bkin || bodyInvM(B[i]) != 0 || B[i]->soft || (m->brot && (m->rot[0] != 0 || m->rot[1] != 0 || m->rot[2] != 0))) continue;
+        M3 *m = B[i]->m3; if (off || m->body != 1 || m->gpar || m->btrig || m->bkin || bodyInvM(B[i]) != 0 || B[i]->soft || (m->brot && (m->rot[0] != 0 || m->rot[1] != 0 || m->rot[2] != 0))) continue;
         st[i] = 1; ns++; double c[3]; bodyC(B[i], c);
         double v[8] = {c[0], c[1], c[2], m->bsize[0], m->bsize[1], m->bsize[2], m->be, m->bfricSet ? m->bfric : -1};
         sig ^= (unsigned long long)(uintptr_t)B[i]; sig *= 1099511628211ULL; for (int q = 0; q < 8; q++) { unsigned long long u; memcpy(&u, &v[q], 8); sig ^= u; sig *= 1099511628211ULL; }
@@ -4691,15 +4870,22 @@ static void jookUnmerge(Obj **B, int nb) {   /* 큰 상자와 부딪힌 몸: 상
 static void boxStep(void) {
     if (!boxOn) return;
     double now = perf_now(), dt = (now - boxLast) / 1000, rdt = dt; boxLast = now; if (dt > 0.05) dt = 0.05; if (dt <= 0) return;
-    Obj **B = NULL; int nb = 0, cap = 0;
+    Obj **B = NULL; int nb = 0, cap = 0; static Obj **GS; static int nGS, capGS; nGS = 0;
     static BCt *CT; static int capC;
-    FOR_OBJ(o) if (o->kind == OK_M3D && o->m3 && o->m3->body && live(o)) { if (nb == cap) { cap = cap ? cap * 2 : 32; B = jb_realloc(B, sizeof(Obj *) * cap); } B[nb++] = o; }
+    FOR_OBJ(o) if (o->kind == OK_M3D && o->m3 && o->m3->body && live(o)) {
+        if (o->m3->body == 3) { if (!o->m3->gpar && o->m3->grp) { if (nGS == capGS) { capGS = capGS ? capGS * 2 : 8; GS = jb_realloc(GS, sizeof(Obj *) * capGS); } GS[nGS++] = o; } continue; }   /* 묶음 (맨 위만 움직임) */
+        if (nb == cap) { cap = cap ? cap * 2 : 32; B = jb_realloc(B, sizeof(Obj *) * cap); } B[nb++] = o;
+    }
+    for (int i = 0; i < nGS; i++) {   /* 코드가 묶음의 자리 · 돌림을 바꿨을 수 있음 · 회전 물리 켜고 끔 */
+        M3 *m = GS[i]->m3; if (m->brot != JOOK_ROT) { m->brot = JOOK_ROT; if (!JOOK_ROT) m->bw[0] = m->bw[1] = m->bw[2] = 0; }
+        grpSync(GS[i]);
+    }
     for (int i = 0; i < nb; i++) {   /* setAnchorObj: 지난 프레임부터 코드가 옮긴 만큼이 빠르기 (2 보다 크게 뛰면 순간 이동 · 0) */
         M3 *m = B[i]->m3; if (!m->bkin) continue; double c[3]; bodyC(B[i], c);
         if (m->bkv) { double d[3] = {c[0] - m->bkp[0], c[1] - m->bkp[1], c[2] - m->bkp[2]}; int tp = dot3g(d, d) > 4; for (int a = 0; a < 3; a++) m->bvel[a] = tp ? 0 : d[a] / rdt; }
         memcpy(m->bkp, c, sizeof c); m->bkv = 1;
     }
-    if (nRW && !ARCADE) rwBodies3(B, nb, dt);   /* 구역 바람 (sf.setWind 여섯 칸) */
+    if (nRW && !ARCADE) { double *gs = nGS ? (grpVelOut(B, nb), grpSnap(B, nb)) : NULL; rwBodies3(B, nb, dt); grpTake(B, nb, gs); }   /* 구역 바람 (sf.setWind 여섯 칸) */
     for (int i = 0; i < nb; i++) {   /* 회전 물리 (jook.enableColRot) 를 켜고 끈 것을 몸마다 맞춤: 켜면 상자가 모델의 돌림을 따름 (붙은 간격도 모델 좌표로) */
         M3 *m = B[i]->m3; if (m->brot == JOOK_ROT) continue;
         double R[9], l[3]; rotMat(m->rot, R);
@@ -4709,16 +4895,24 @@ static void boxStep(void) {
     int wk = wakAny(B, nb), sub = (int)ceil(dt * (wk ? 480 : 240)); if (sub < 1) sub = 1; if (sub > (wk ? 24 : 12)) sub = wk ? 24 : 12; double h = dt / sub; int moved = 0;
     boxN++; if (wk) wakPre(B, nb);
     for (int s = 0; s < sub; s++) {
+        for (int i = 0; i < nGS; i++) {   /* 묶음: 중력 (중력을 받는 부분의 질량 몫) · 옮기기 · 돌리기 */
+            Obj *g = GS[i]; M3 *m = g->m3; if (bodyInvM(g) == 0) continue;
+            m->bvel[1] -= BOX_G * boxGrav * h * m->grp->gf;
+            if (m->bvel[0] != 0 || m->bvel[1] != 0 || m->bvel[2] != 0) { double d[3] = {m->bvel[0] * h, m->bvel[1] * h, m->bvel[2] * h}; grpMove(g, d); moved = 1; }
+            if (m->brot && (m->bw[0] != 0 || m->bw[1] != 0 || m->bw[2] != 0)) { grpSpin(g, h); moved = 1; }
+        }
         for (int i = 0; i < nb; i++) {
-            M3 *m = B[i]->m3; if (m->btrig || bodyInvM(B[i]) == 0 || sbOf(B[i])) continue;
+            M3 *m = B[i]->m3; if (m->gpar || m->btrig || bodyInvM(B[i]) == 0 || sbOf(B[i])) continue;
             if (m->bgrav) m->bvel[1] -= BOX_G * boxGrav * h;
             if (m->bvel[0] != 0 || m->bvel[1] != 0 || m->bvel[2] != 0) { double d[3] = {m->bvel[0] * h, m->bvel[1] * h, m->bvel[2] * h}; bodyMove(B[i], d); moved = 1; }
             if (m->brot && (m->bw[0] != 0 || m->bw[1] != 0 || m->bw[2] != 0)) { bodySpin(B[i], h); moved = 1; }
         }
         int nc = 0; Obj **P; int np = jookMerged(B, nb, &P);   /* 붙은 정적 상자는 큰 상자 하나로 */
         char *fix = jb_alloc(np ? np : 1); for (int i = 0; i < np; i++) fix[i] = P[i]->m3->btrig || sbOf(P[i]) ? 2 : bodyInvM(P[i]) == 0;
+        static Obj **TG; static int capTG; if (nGS) { if (np > capTG) { capTG = np; TG = jb_realloc(TG, sizeof(Obj *) * np); } for (int i = 0; i < np; i++) TG[i] = P[i]->m3->gpar ? grpTop(P[i]) : NULL; }
         for (int i = 0; i < np; i++) for (int j = i + 1; j < np; j++) {
             if (fix[i] == 2 || fix[j] == 2 || (fix[i] && fix[j])) continue;
+            if (nGS && TG[i] && TG[i] == TG[j]) continue;   /* 같은 묶음의 부분끼리는 부딪히지 않음 */
             if (P[i]->m3->brot || P[j]->m3->brot) { if (nc == capC) { capC = capC ? capC * 2 : 16; CT = jb_realloc(CT, sizeof(BCt) * capC); } if (bodyPrep(&CT[nc], P[i], P[j], h)) nc++; }
             else bodyResolve(P[i], P[j], h);
         }
@@ -4726,8 +4920,10 @@ static void boxStep(void) {
         for (int it = 0; it < 12 && nc; it++) for (int k = 0; k < nc; k++) bodySolve(&CT[k]);
         if (P != B) jookUnmerge(B, nb);
         if (wk) { wakSub(B, nb, h); moved = 1; }
+        for (int i = 0; i < nb; i++) if (B[i]->m3->gpar && B[i]->m3->bcolN == boxN) { M3 *t = dm(B[i]); t->bcolN = boxN; t->bcolWith = B[i]->m3->bcolWith; if (!t->bfricSet) t->bfric = B[i]->m3->bfricSet ? B[i]->m3->bfric : 0.5; }   /* 묶음도 닿음 (isCollided · collidedObj) */
+        for (int i = 0; i < nGS; i++) { M3 *m = GS[i]->m3; if (!m->brot || m->bcolN != boxN) continue; double k = exp(-4 * m->bfric * h); for (int a = 0; a < 3; a++) m->bw[a] *= k; }   /* 묶음의 구름 저항 (닿은 부분의 마찰) */
         for (int i = 0; i < nb; i++) {   /* 거의 멈춘 채 닿아 있는 몸: 남은 아주 작은 돌림을 없앰 (천천히 미끄러지며 도는 것 막음) */
-            M3 *m = B[i]->m3; if (!m->brot || m->bcolN != boxN) continue;
+            M3 *m = B[i]->m3; if (m->gpar || !m->brot || m->bcolN != boxN) continue;
             if (dot3g(m->bw, m->bw) < 0.02 * 0.02 && dot3g(m->bvel, m->bvel) < 0.03 * 0.03 && 0) m->bw[0] = m->bw[1] = m->bw[2] = 0;
             { double mu = m->bfricSet ? m->bfric : 0.5, k = exp(-4 * mu * h); for (int a = 0; a < 3; a++) m->bw[a] *= k; }   /* 점성 (구름 저항): 닿아 있으면 돌림이 마찰만큼 서서히 줆 (공 · 상자가 끝없이 구르지 않음) */
         }
@@ -4738,8 +4934,13 @@ static void boxStep(void) {
         const char *hit = NULL; for (int j = 0; j < nb; j++) if (j != i && !B[j]->m3->btrig && bodyOverlapAABB(B[i], B[j])) { hit = B[j]->id; break; }
         if (hit) { m->bisTrig = 1; m->btrigId = hit; } else if (!m->bhold) { m->bisTrig = 0; m->btrigId = ""; }
     }
-    if (nFLS) { fluStep(B, nb, dt); moved = 1; }   /* Fluwery 액체 */
-    if (nGSS) gasStep(3, B, nb, dt);   /* SteamFunk 3D 기체 */
+    if (nGS) grpVelOut(B, nb);   /* 부분의 Xvel 등 = 묶음에서 그 자리의 속도 */
+    if (nFLS || nGSS) {
+        double *gs = nGS ? grpSnap(B, nb) : NULL;
+        if (nFLS) { fluStep(B, nb, dt); moved = 1; }   /* Fluwery 액체 */
+        if (nGSS) gasStep(3, B, nb, dt);   /* SteamFunk 3D 기체 */
+        if (gs) { grpTake(B, nb, gs); grpVelOut(B, nb); }
+    }
     free(B); if (moved) redraw();
 }
 static Obj *bodyOf(Node *c, Env *env) {
@@ -4751,6 +4952,7 @@ static Obj *bodyPut(Node *c, Env *env, const char *id, const double *ctr) {
     if (!*id) RT(c, "id 가 비어 있습니다");
     Obj *o = obj_get(id); if (o && o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
     if (o && o->kind != OK_M3D) RT(c, "'%s' 은(는) 3D 모델이 아닙니다 (jook 는 obJector 의 3D 모델에 붙음)", id);
+    if (o && o->m3 && o->m3->body == 3) RT(c, "'%s' 은(는) 묶음입니다 — 상자 · 공은 부분에 붙입니다", id);
     if (!o) { camName(id, c); o = obj_new(jb_in(id), OK_M3D); o->m3 = jb_calloc(sizeof(M3)); o->pos[0] = ctr[0]; o->pos[1] = ctr[1]; o->m3->z = ctr[2]; o->scale[0] = o->scale[1] = 1; o->m3->sz = 1; obj_set(o); born(o, c); }
     M3 *m = o->m3; m->boff[0] = ctr[0] - o->pos[0]; m->boff[1] = ctr[1] - o->pos[1]; m->boff[2] = ctr[2] - m->z;
     if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
@@ -4767,32 +4969,65 @@ static int boxCall(Node *c, Env *env, const char *n) {
         for (int q = 0; q < 3; q++) if (!(sz[q] > 0)) RT(c->args.v[1], "크기는 0 보다 커야 합니다");
         Obj *o = bodyPut(c, env, idArg(c, 2, env), p); M3 *m = o->m3;
         m->body = 1; memcpy(m->bsize, sz, sizeof sz);
+        if (IS("setTrigger") && m->gpar) RT(c, "'%s' 은(는) 묶음 '%s' 의 부분이라 트리거로 바꿀 수 없습니다", o->id, m->gpar->id);
         if (IS("setTrigger")) { m->btrig = 1; m->bhold = evn(c->args.v[3], env) != 0; m->bisTrig = 0; m->btrigId = ""; }
         else { double e = numArg(c->args.v[3], env); if (!(e >= 0 && e <= 1)) RT(c->args.v[3], "탄성계수는 0 ~ 1 입니다"); m->be = e; m->bgrav = evn(c->args.v[4], env) != 0; m->btrig = 0; }
+        if (m->gpar) grpCalcUp(o);
         redraw(); return S_OK;
     }
     if (IS("setBall")) {
         double p[3]; mat13(c->args.v[0], env, p); double r = numArg(c->args.v[1], env); if (!(r > 0)) RT(c->args.v[1], "반지름은 0 보다 커야 합니다");
         Obj *o = bodyPut(c, env, idArg(c, 2, env), p); M3 *m = o->m3;
         double e = numArg(c->args.v[3], env); if (!(e >= 0 && e <= 1)) RT(c->args.v[3], "탄성계수는 0 ~ 1 입니다");
-        m->body = 2; m->brad = r; m->be = e; m->bgrav = evn(c->args.v[4], env) != 0; m->btrig = 0; redraw(); return S_OK;
+        m->body = 2; m->brad = r; m->be = e; m->bgrav = evn(c->args.v[4], env) != 0; m->btrig = 0; if (m->gpar) grpCalcUp(o); redraw(); return S_OK;
     }
     if (IS("setMaterial")) { matSet(c, env); return S_OK; }
     if (IS("setObjMaterialAs") && membOf(jb_in(idArg(c, 0, env)))) { membMat(c, env); return S_OK; }   /* 고무막: setAdvMate (촘촘함 · 연결부 수 · 장력 한계) */
     if (IS("setObjMaterialAs") && fluOf(jb_in(idArg(c, 0, env)))) { fluMat(c, env); return S_OK; }   /* Fluwery 액체: 밀도 · 점성 · 표면장력 */
+    if (IS("groupizeObj")) {   /* (0.9.6b) jook.groupizeObj("a", "b", …) as ("묶음") — 한 몸 (복합 강체) 으로 */
+        const char *gid = c->asName ? jb_in(c->asName) : NULL;
+        if (!gid || !*gid) RT(c, "groupizeObj 는 묶음 id 를 as (\"id\") 로 정합니다 (예: jook.groupizeObj(\"a\", \"b\") as (\"car\");)");
+        if (obj_get(gid)) RT(c, "id '%s' 은(는) 이미 있습니다 — 묶음 id 는 새 이름으로 씁니다", gid);
+        int n = c->args.n; Obj **ch = jb_alloc(sizeof(Obj *) * (n ? n : 1));
+        for (int i = 0; i < n; i++) {
+            const char *id = idArg(c, i, env); Obj *o = obj_get(id); if (o && o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
+            if (!o || o->kind != OK_M3D || !o->m3 || !o->m3->body) { free(ch); RT(c->args.v[i], "'%s' 에 jook 몸이 없습니다 (jook.setBox · setBall 로 먼저 붙이거나, 묶음 id 를 씁니다)", id); }
+            if (o->m3->gpar) { free(ch); RT(c->args.v[i], "'%s' 은(는) 이미 묶음 '%s' 에 들어 있습니다 (먼저 jook.separateObj(\"%s\");)", o->id, o->m3->gpar->id, o->m3->gpar->id); }
+            if (o->m3->btrig) { free(ch); RT(c->args.v[i], "'%s' 은(는) 트리거라 묶을 수 없습니다", o->id); }
+            if (o->m3->bkin) { free(ch); RT(c->args.v[i], "'%s' 은(는) setAnchorObj 로 코드가 움직이는 몸이라 묶을 수 없습니다", o->id); }
+            if (o->soft) { free(ch); RT(c->args.v[i], "'%s' 은(는) 말랑한 몸 (wakppuBall) 이라 묶을 수 없습니다", o->id); }
+            for (int j = 0; j < i; j++) if (ch[j] == o) { free(ch); RT(c->args.v[i], "'%s' 이(가) 두 번 있습니다", o->id); }
+            ch[i] = o;
+        }
+        grpMake(c, gid, ch, n); return S_OK;
+    }
+    if (IS("separateObj")) {   /* (0.9.6b) 묶음 풀기 — 한 겹만 (하위 묶음은 남음) */
+        const char *id = idArg(c, 0, env); Obj *g = obj_get(id);
+        if (!g || g->kind != OK_M3D || !g->m3 || g->m3->body != 3 || !g->m3->grp) RT(c->args.v[0], "'%s' 은(는) 묶음이 아닙니다 (jook.groupizeObj(…) as (\"id\"); 로 만든 것만 풂)", id);
+        grpSplit(g); obj_delete(g->id); redraw(); return S_OK;
+    }
     Obj *o = bodyOf(c, env); M3 *m = o->m3;
+    if (m->gpar && (IS("setVelocity") || IS("setSpin") || IS("setVelocityX") || IS("setVelocityY") || IS("setVelocityZ") || IS("push") || IS("setAnchor"))) { o = grpTop(o); m = o->m3; }   /* 묶인 부분: 묶음 전체를 */
+    if (m->body == 3) {
+        JGrp *G = m->grp;
+        if (IS("setFriction")) { double f = numArg(c->args.v[1], env); if (!(f >= 0)) RT(c->args.v[1], "마찰계수는 0 이상입니다 (0 = 미끄러움)"); grpFric(o, f); return S_OK; }
+        if (IS("setAnchor")) { G->uanch = evn(c->args.v[1], env) != 0; grpCalc(o); grpCalcUp(o); if (m->banch) m->bvel[0] = m->bvel[1] = m->bvel[2] = m->bw[0] = m->bw[1] = m->bw[2] = 0; return S_OK; }
+        if (!IS("setVelocity") && !IS("setSpin") && !IS("setVelocityX") && !IS("setVelocityY") && !IS("setVelocityZ") && !IS("push"))
+            RT(c, "묶음 '%s' 에는 %s 를 쓸 수 없습니다 — 부분마다 쓰거나 jook.separateObj 로 푼 뒤 씁니다 (묶음에는 setVelocity · setSpin · push · setAnchor · setFriction)", o->id, c->name);
+    }
+    if (m->gpar && (IS("setAnchorObj"))) RT(c, "'%s' 은(는) 묶음 '%s' 의 부분이라 setAnchorObj 를 쓸 수 없습니다", o->id, m->gpar->id);
     if (IS("setObjMaterialAs")) { PhysMat *t = matOf(c, env, 1);
-        if (t->adv && t->acon && t->acon != 6 && t->acon != 18 && t->acon != 26) RT(c->args.v[1], "말랑한 몸의 연결부 수는 6 · 18 · 26 입니다 (머티리얼 '%s' 은(는) %d 입니다 — 4 · 8 은 고무막용)", t->id, t->acon); m->bfric = t->f; m->bfricSet = 1; m->bdens = t->d; m->bmass = 0; m->be = t->e; softAttach(o, t); return S_OK; }
+        if (t->adv && t->acon && t->acon != 6 && t->acon != 18 && t->acon != 26) RT(c->args.v[1], "말랑한 몸의 연결부 수는 6 · 18 · 26 입니다 (머티리얼 '%s' 은(는) %d 입니다 — 4 · 8 은 고무막용)", t->id, t->acon); if (m->gpar && t->adv) RT(c->args.v[1], "'%s' 은(는) 묶음 '%s' 의 부분이라 말랑한 머티리얼을 입힐 수 없습니다", o->id, m->gpar->id); m->bfric = t->f; m->bfricSet = 1; m->bdens = t->d; m->bmass = 0; m->be = t->e; softAttach(o, t); if (m->gpar) grpCalcUp(o); return S_OK; }
     if (IS("setCenter") || IS("setMassCenter")) {   /* 무게 중심 (몸 가운데 기준 · 모델을 돌리기 전 좌표) — 회전 물리는 jook.enableColRot(true) 로 켬 */
         double v[3]; mat13(c->args.v[1], env, v);
-        memcpy(m->bcom, v, sizeof v); return S_OK;
+        memcpy(m->bcom, v, sizeof v); if (m->gpar) grpCalcUp(o); return S_OK;
     }
     if (IS("setVelocity")) { mat13(c->args.v[1], env, m->bvel); return S_OK; }
     if (IS("setSpin")) { double w[3]; mat13(c->args.v[1], env, w); for (int q = 0; q < 3; q++) m->bw[q] = w[q] * D2R; return S_OK; }   /* 각속도 (도/초 · 세계 축) — 회전 물리가 켜진 몸만 돎 */
     if (IS("setVelocityX") || IS("setVelocityY") || IS("setVelocityZ")) { double v = numArg(c->args.v[1], env); if (!isfinite(v)) RT(c->args.v[1], "속도가 수가 아닙니다"); m->bvel[n[11] - 'X'] = v; return S_OK; }
     if (IS("push")) { double J[3]; mat13(c->args.v[1], env, J); double im = bodyInvM(o); for (int q = 0; q < 3; q++) m->bvel[q] += J[q] * im; return S_OK; }   /* 충격량 (질량 × 속도) — 무거우면 덜 움직임 */
     if (IS("setFriction")) { double f = numArg(c->args.v[1], env); if (!(f >= 0)) RT(c->args.v[1], "마찰계수는 0 이상입니다 (0 = 미끄러움)"); m->bfric = f; m->bfricSet = 1; return S_OK; }
-    if (IS("setMass")) { double ms = numArg(c->args.v[1], env); if (!(ms > 0)) RT(c->args.v[1], "질량은 0 보다 커야 합니다"); m->bmass = ms; { SB *b = sbOf(o); if (b) b->im = bodyInvM(o) * b->np; } return S_OK; }   /* 이미 소프트바디면 입자 질량도 (setSoftBody 다음에 불러도) */
+    if (IS("setMass")) { double ms = numArg(c->args.v[1], env); if (!(ms > 0)) RT(c->args.v[1], "질량은 0 보다 커야 합니다"); m->bmass = ms; { SB *b = sbOf(o); if (b) b->im = bodyInvM(o) * b->np; } if (m->gpar) grpCalcUp(o); return S_OK; }   /* 이미 소프트바디면 입자 질량도 (setSoftBody 다음에 불러도) */
     if (IS("setAnchorObj")) { int on = evn(c->args.v[1], env) != 0; if (on && !m->bkin) { m->bvel[0] = m->bvel[1] = m->bvel[2] = m->bw[0] = m->bw[1] = m->bw[2] = 0; m->bkv = 0; } m->bkin = on; return S_OK; }   /* 물리가 움직이지 않음 · 코드 (setModelPos · moveEase) 로 옮긴 빠르기로 다른 몸을 밂 · 끄면 그 빠르기로 날아감 */
     if (IS("setAnchor")) { m->banch = evn(c->args.v[1], env) != 0; if (m->banch) m->bvel[0] = m->bvel[1] = m->bvel[2] = m->bw[0] = m->bw[1] = m->bw[2] = 0; return S_OK; }
     return S_OK;

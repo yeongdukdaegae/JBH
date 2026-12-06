@@ -1,3 +1,8 @@
+0.9.6b
+Added
+· (Experimental) jook groups: jook.groupizeObj("id1", "id2", …) as ("group"); merges several bodies into one (compound rigid body) — mass · center of mass · inertia are combined, the collider keeps each part's shape (parts do not collide with each other) · momentum from before is kept · groups can be grouped again (sub-groups) · jook.separateObj("group"); ungroups one level (sub-groups remain, parts keep the velocity at their point)
+· (Experimental) jook.obj.id.isTouched: 1 while the mouse is over the body (on phones, while a finger touches it) · with a group id, any of its parts
+
 0.9.6a
 Added
 · 3D model formats: glTF (.gltf · .glb) · STL · PLY load like .obj with mag.importFile · importFolder · oje.setModel — glTF gives one face per material (color · texture · images inside .glb too) · node transforms · strips · fans · STL · PLY give one face (PLY vertex colors = average color) · skins · animations · Draco compression are not read

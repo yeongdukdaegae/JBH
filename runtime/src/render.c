@@ -1860,7 +1860,7 @@ static int w3s(const double *p, float *x, float *y) {
 static void wline(const double *a, const double *b) { SDL_FPoint p[2]; if (w3s(a, &p[0].x, &p[0].y) && w3s(b, &p[1].x, &p[1].y)) SDL_RenderDrawLinesF(ren, p, 2); }   /* 작은 SDL (wasm) 은 DrawLinesF 만 */
 static void boxWire(DrawList *dl) {
     for (int i = 0; i < dl->n; i++) {
-        Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->body) continue;
+        Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->body || o->m3->body == 3) continue;   /* 묶음 (body 3) 은 부분만 그림 */
         M3 *m = o->m3; double c[3] = {o->pos[0] + m->boff[0], o->pos[1] + m->boff[1], m->z + m->boff[2]};
         if (m->btrig) SDL_SetRenderDrawColor(ren, 255, 214, 0, 255); else SDL_SetRenderDrawColor(ren, 77, 226, 120, 255);
         if (m->body == 1) {

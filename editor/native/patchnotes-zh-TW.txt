@@ -1,3 +1,8 @@
+0.9.6b
+新增
+· (實驗性功能) jook 組合: jook.groupizeObj("id1", "id2", …) as ("組合"); 把多個物體合成一個 (複合剛體) — 合併質量 · 重心 · 慣性, 碰撞體保持各部分的形狀 (部分之間不碰撞) · 繼承合併前的動量 · 組合可以再組合 (子組合) · jook.separateObj("組合"); 逐層解除 (子組合保留, 部分以該點的速度繼續)
+· (實驗性功能) jook.obj.id.isTouched: 滑鼠在該物體上時為 1 (手機為手指按住期間) · 組合 id 時為任一部分
+
 0.9.6a
 新增
 · 3D 模型格式: glTF (.gltf · .glb) · STL · PLY 也像 .obj 一樣用 mag.importFile · importFolder · oje.setModel — glTF 每種材質一個面 (顏色 · 紋理 · .glb 內嵌圖片) · 節點變換 · 條帶 · 扇形 · STL · PLY 為一個面 (PLY 頂點顏色 = 平均色) · 不讀取蒙皮 · 動畫 · Draco 壓縮

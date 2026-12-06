@@ -355,8 +355,10 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 开启 · 关闭旋转物理 (所有物体 · 默认关闭)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 旋转物理是否开启 (bit)
 jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · 街机物理 (关闭液体 · 体积 · 风 · 破裂对物体的力 · 整个程序)
-jook	obj	keyword	对象	obj.	jook.obj.id.collidedObjId(.序号) · collidedPointX/Y/Z(.序号) · angle.X/Y/Z — 接触的对象 · 接触点
+jook	obj	keyword	对象	obj.	jook.obj.id.collidedObjId(.序号) · collidedPointX/Y/Z(.序号) · angle.X/Y/Z · isTouched (鼠标悬停) — 接触的对象 · 接触点
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
+jook	groupizeObj	func	("id", "id", …) as ("组合")	groupizeObj("$0", "") as ("");	jook · 把多个物体合成一个 (复合刚体 · 实验性功能)
+jook	separateObj	func	("组合")	separateObj("$0");	jook · 解除组合 (一层 · 实验性功能)
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · 按压该点 (柔软对象)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 变成真正的软体 (3D · 碰撞形状也变形) · 0 = 恢复刚体
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · 压出凹坑后保持 (躲避球) · 0 = 弹回

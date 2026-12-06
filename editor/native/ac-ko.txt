@@ -355,8 +355,10 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 회전 물리 켜기 · 끄기 (모든 몸 · 처음 끔)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 회전 물리가 켜졌는지 (bit)
 jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · 아케이드 물리 (유체 · 부피 · 바람 · 파열이 몸에 주는 힘을 끔 · 프로그램 전체)
-jook	obj	keyword	오브젝트	obj.	jook.obj.id.collidedObjId(.번호) · collidedPointX/Y/Z(.번호) · angle.X/Y/Z — 닿은 상대 · 접점
+jook	obj	keyword	오브젝트	obj.	jook.obj.id.collidedObjId(.번호) · collidedPointX/Y/Z(.번호) · angle.X/Y/Z · isTouched (마우스가 올라감) — 닿은 상대 · 접점
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 각속도 (도/초)
+jook	groupizeObj	func	("id", "id", …) as ("묶음")	groupizeObj("$0", "") as ("");	jook · 몸 여럿을 한 몸으로 묶음 (복합 강체 · 시범적 기능)
+jook	separateObj	func	("묶음")	separateObj("$0");	jook · 묶음 풀기 (한 겹 · 시범적 기능)
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · 그 자리를 꾹 누름 (말랑한 오브젝트)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 진짜 소프트바디로 (3D · 충돌 모양도 찌그러짐) · 0 = 다시 단단한 몸
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · 세게 눌려 움푹 들어가면 그대로 남음 (피구공) · 0 = 다시 펴짐
