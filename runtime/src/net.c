@@ -222,8 +222,11 @@ static int dial(const char *url, const char *scheme, const char *sscheme, int *t
     else { char *co = strrchr(name, ':'); if (co) { *co = 0; port = co + 1; } }
     struct addrinfo hints, *ai = NULL; memset(&hints, 0, sizeof hints); hints.ai_socktype = SOCK_STREAM;
     if (getaddrinfo(name, port, &hints, &ai) || !ai) return -1;
-    int fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
-    if (fd >= 0 && connect(fd, ai->ai_addr, ai->ai_addrlen)) { close(fd); fd = -1; }
+    int fd = -1;
+    for (struct addrinfo *a = ai; a && fd < 0; a = a->ai_next) {   /* 주소를 차례로 (localhost = ::1 먼저인데 서버는 IPv4 만 여는 경우 등) */
+        fd = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
+        if (fd >= 0 && connect(fd, a->ai_addr, a->ai_addrlen)) { close(fd); fd = -1; }
+    }
     if (fd >= 0) { int one = 1; setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one); }   /* 머리 · 본문을 따로 보내도 Nagle 로 늦지 않게 (zer.ping) */
     freeaddrinfo(ai); return fd;
 }
