@@ -145,11 +145,16 @@ static int scanDir(const wchar_t *dir, int depth) {
 /* ---- 찍기 (뒤 스레드) ---- */
 typedef struct { wchar_t proj[MAX_PATH]; int w, h; } Job;
 static void setMsg(const wchar_t *t) { wcsncpy(MSGT, t, 2047); MSGT[2047] = 0; }
+static int devAtLeast(int a, int b, int c, int l) {   /* Dev. 판 (H->version · 예: 0.9.7a) ≥ a.b.c + 글자 l (0 = 없음) */
+    int x = 0, y = 0, z = 0; wchar_t ch = 0; if (!H || !H->version || swscanf(H->version, L"%d.%d.%d%lc", &x, &y, &z, &ch) < 3) return 0;
+    int lt = (ch >= L'a' && ch <= L'z') ? ch - L'a' + 1 : 0;
+    return x != a ? x > a : y != b ? y > b : z != c ? z > c : lt >= l;
+}
 static DWORD WINAPI shotThread(LPVOID arg) {
     Job *j = (Job *)arg; wchar_t jdh[MAX_PATH], cmd[MAX_PATH * 4];
     GetModuleFileNameW(NULL, jdh, MAX_PATH); wchar_t *sl = wcsrchr(jdh, L'\\'); if (sl) *sl = 0; wcscat(jdh, L"\\jdh.exe");
     DeleteFileW(BMP);
-    _snwprintf(cmd, MAX_PATH * 4, L"\"%ls\" run \"%ls\" --shot \"%ls\" --shot-at 1 --size %dx%d --hide --mute", jdh, j->proj, BMP, j->w, j->h); cmd[MAX_PATH * 4 - 1] = 0;
+    _snwprintf(cmd, MAX_PATH * 4, L"\"%ls\" run \"%ls\" --shot \"%ls\" --shot-at %d --size %dx%d --hide --mute", jdh, j->proj, BMP, devAtLeast(0, 9, 7, 1) ? 1 : 1500, j->w, j->h);   /* 1 ms 시작 화면은 0.9.7a 실행기부터 (그 전 실행기는 시작 코드 전에 찍혀 빈 화면) */ cmd[MAX_PATH * 4 - 1] = 0;
     SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE}; HANDLE rd = NULL, wr = NULL;
     CreatePipe(&rd, &wr, &sa, 0); SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
     STARTUPINFOW si; PROCESS_INFORMATION pi; ZeroMemory(&si, sizeof si); si.cb = sizeof si; ZeroMemory(&pi, sizeof pi);
