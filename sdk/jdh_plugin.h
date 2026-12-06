@@ -143,7 +143,8 @@ typedef struct JdhHost {
     int (*option)(const wchar_t *key, const wchar_t *label, int def);   /* 설정 창 「표시」 탭의 「플러그인」 줄에 체크 상자 (label = 보일 글) · 지금 값 (처음 = def · dev-settings 에 기억)
                                                   · key 는 "플러그인id.이름" 꼴 권장 · 바꾸면 JDH_EV_OPTION (arg = key) · init 안에서 부름 */
     int (*optGet)(const wchar_t *key);         /* 지금 값 (없으면 0) */
-    void (*sideMax)(HWND side, int on);        /* 사이드바 전체화면 (편집기 · 탭 자리를 덮음 · 디버그 로그는 가리지 않음) · 0 = 되돌림 — 사용자는 머리의 □ 단추로도 */
+    void (*sideMax)(HWND side, int on);        /* 사이드바 전체화면 (편집기 · 탭 자리를 덮음 · 디버그 로그는 가리지 않음) · 0 = 되돌림 — 사용자는 머리의 □ 단추로도
+                                                  · 2 = 프로젝트 창 · 디버그 로그까지 덮음 (0.9.6b · 예전 Dev. 는 1 처럼) */
     /* ---- 언어 (0.9.5 · API II 에 덧붙임 · JDH_HAS_LANG(h) 일 때만 — 아래 jdhTr 이 알아서 확인) ----
      *   글은 코드에 두지 않고 언어 파일로: plugins\<id>\lang\<언어>.json = {"KEY": "글", …} (UTF-8 · 언어 = ko · en · ja · zh-CN · zh-TW)
      *   찾는 차례: Dev. 의 지금 언어 → en → ko → key 그대로 · jdh plugin pack 이 lang\ 폴더도 .jbp 에 넣음 */
