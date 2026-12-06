@@ -30,7 +30,7 @@
 
 static const JdhHost *H;
 static const wchar_t *T(const wchar_t *key) { return jdhTr(H, L"modellist", key, key); }
-static HWND SIDE, VW, TREE, PREV, PROP; static WNDPROC OLDSIDE;
+static HWND SIDE, VW, PREV; static WNDPROC OLDSIDE;
 static HFONT FN, FB; static int DPI = 96;
 static int S(int v) { return MulDiv(v, DPI, 96); }
 
@@ -38,7 +38,7 @@ static int S(int v) { return MulDiv(v, DPI, 96); }
 #define MV 160
 #define MF 160
 typedef struct {
-    char id[64], kind[48], color[8]; int par, body, sides, nograv; double rest;   /* rest = 탄성계수 (setBox · setBall 넷째) · nograv = 다섯째가 false */
+    char id[64], kind[48], color[8]; int par, body, sides, nograv, chk; double rest;   /* rest = 탄성계수 (setBox · setBall 넷째) · nograv = 다섯째가 false */
     double p[3], r[3], s[3], bs[3], brad, bo[3], cm[3];
     char fcol[6][8], tex[6][200];
     int nv, nf; float v[MV][3]; short f[MF][4];   /* 다각형 (setMesh) · 면 번호는 0 부터 · 넷째 -1 = 삼각형 */
@@ -286,49 +286,9 @@ static int parseCode(const char *src) {
     return got;
 }
 
-/* ================= 트리 ================= */
-static void treeBuild(void) {
-    if (!TREE) return;
-    TreeView_DeleteAllItems(TREE);
-    for (int i = 0; i < NN; i++) {
-        wchar_t t[200], id[64], kd[48]; MultiByteToWideChar(CP_UTF8, 0, ND[i].id, -1, id, 64); MultiByteToWideChar(CP_UTF8, 0, ND[i].kind, -1, kd, 48);
-        const wchar_t *k = !wcscmp(kd, L"group") ? T(L"K_GROUP") : !wcscmp(kd, L"cube") ? T(L"K_CUBE") : !wcscmp(kd, L"sphere") ? T(L"K_SPHERE") : !wcscmp(kd, L"plane") ? T(L"K_PLANE") : !wcscmp(kd, L"mesh") ? T(L"K_MESH") : kd;
-        _snwprintf(t, 200, L"%ls   %ls%ls", id, k, ND[i].body == 1 ? L" · ▢" : ND[i].body == 2 ? L" · ○" : L""); t[199] = 0;
-        TVINSERTSTRUCTW is; ZeroMemory(&is, sizeof is); is.hParent = ND[i].par >= 0 ? ND[ND[i].par].ti : TVI_ROOT; is.hInsertAfter = TVI_LAST;
-        is.item.mask = TVIF_TEXT | TVIF_PARAM; is.item.pszText = t; is.item.lParam = i; ND[i].ti = (HTREEITEM)SendMessageW(TREE, TVM_INSERTITEMW, 0, (LPARAM)&is);
-    }
-    for (int i = 0; i < NN; i++) if (isGroup(i)) TreeView_Expand(TREE, ND[i].ti, TVE_EXPAND);
-    if (SELN >= 0 && SELN < NN) TreeView_SelectItem(TREE, ND[SELN].ti);
-}
-
-/* ================= 칸 (고른 노드) ================= */
-enum { ID_ALL = 7601, ID_ONE, ID_COL, ID_FULL, ID_CUBE, ID_BALL, ID_PLANE, ID_POLY, ID_GROUP, ID_UNGROUP, ID_DEL, ID_COPY, ID_PASTE, ID_OPEN, ID_SAVE,
-       ID_PID = 7700, ID_PV = 7710 /* 3 × 5 = 위치 · 돌림 · 크기 · 몸 크기 · 무게 중심 */, ID_PCOL = 7740, ID_PPICK, ID_PFACE, ID_PBODY, ID_PSIDES };
-#define NB 15
-static HWND BT[NB], PL[8], E_ID, E_V[15], E_COL, B_PICK, C_FACE, C_BODY, E_SIDES, L_KIND; static int PROPH;
-static WNDPROC OLDED;
-static void setTxt(HWND h, const char *u) { wchar_t w[128]; MultiByteToWideChar(CP_UTF8, 0, u, -1, w, 128); w[127] = 0; SetWindowTextW(h, w); }
-static void setNum(HWND h, double v) { wchar_t w[48]; if (fabs(v) < 1e-9) v = 0; _snwprintf(w, 48, L"%g", v); w[47] = 0; SetWindowTextW(h, w); }
-static double getNum(HWND h, double def) { wchar_t w[64]; GetWindowTextW(h, w, 64); wchar_t *e; double v = wcstod(w, &e); return e == w ? def : v; }
-static int LOADING;
-static void propLoad(void) {
-    if (!E_ID) return; LOADING = 1;
-    int on = SELN >= 0 && SELN < NN; Node *n = on ? &ND[SELN] : NULL; int grp = on && isGroup(SELN);
-    EnableWindow(E_ID, on); for (int k = 0; k < 15; k++) EnableWindow(E_V[k], on && (k < 9 ? 1 : !grp && n->body));
-    EnableWindow(E_COL, on && !grp); EnableWindow(B_PICK, on && !grp); EnableWindow(C_FACE, on && !strcmp(n->kind, "cube")); EnableWindow(C_BODY, on && !grp); EnableWindow(E_SIDES, on && !strcmp(n->kind, "mesh") && n->sides);
-    if (!on) { SetWindowTextW(E_ID, L""); for (int k = 0; k < 15; k++) SetWindowTextW(E_V[k], L""); SetWindowTextW(E_COL, L""); SetWindowTextW(L_KIND, L""); SetWindowTextW(E_SIDES, L""); LOADING = 0; return; }
-    setTxt(E_ID, n->id);
-    for (int a = 0; a < 3; a++) { setNum(E_V[a], n->p[a]); setNum(E_V[3 + a], n->r[a]); setNum(E_V[6 + a], n->s[a]); if (n->body) setNum(E_V[12 + a], n->cm[a]); else SetWindowTextW(E_V[12 + a], L""); }
-    if (n->body == 2) { setNum(E_V[9], n->brad); SetWindowTextW(E_V[10], L""); SetWindowTextW(E_V[11], L""); EnableWindow(E_V[10], 0); EnableWindow(E_V[11], 0); }
-    else for (int a = 0; a < 3; a++) { if (n->body) setNum(E_V[9 + a], n->bs[a]); else SetWindowTextW(E_V[9 + a], L""); }
-    if (FACE > 0 && strcmp(n->kind, "cube")) FACE = 0; SendMessageW(C_FACE, CB_SETCURSEL, FACE, 0);
-    setTxt(E_COL, grp ? "" : FACE > 0 && n->fcol[FACE - 1][0] ? n->fcol[FACE - 1] : n->color);
-    SendMessageW(C_BODY, CB_SETCURSEL, grp ? 0 : n->body, 0);
-    if (n->sides) setNum(E_SIDES, n->sides); else SetWindowTextW(E_SIDES, L"");
-    wchar_t kd[64]; MultiByteToWideChar(CP_UTF8, 0, n->kind, -1, kd, 64); kd[63] = 0;
-    SetWindowTextW(L_KIND, grp ? T(L"K_GROUP") : !strcmp(n->kind, "cube") ? T(L"K_CUBE") : !strcmp(n->kind, "sphere") ? T(L"K_SPHERE") : !strcmp(n->kind, "plane") ? T(L"K_PLANE") : !strcmp(n->kind, "mesh") ? T(L"K_MESH") : kd);
-    InvalidateRect(B_PICK, NULL, TRUE); LOADING = 0;
-}
+/* ================= 값 적용 (칩 · 끌기 · 칸 입력) ================= */
+static void treeBuild(void) { if (PREV) InvalidateRect(PREV, NULL, FALSE); }
+static void propLoad(void) { if (PREV) InvalidateRect(PREV, NULL, FALSE); }
 static int validId(const char *s) { if (!*s || isdigit((unsigned char)*s)) return 0; for (; *s; s++) if (!(isalnum((unsigned char)*s) || *s == '_' || (unsigned char)*s >= 0x80)) return 0; return 1; }
 static void moveTree(int g, const double *d) { for (int i = 0; i < NN; i++) if (under(i, g)) for (int a = 0; a < 3; a++) ND[i].p[a] += d[a]; }
 static void groupXf(int g, const double *Rd, const double *sc) {   /* 묶음의 부분을 무게 중심 둘레로 돌림 (Rd · 세계) · 늘림 (sc · 묶음 축) */
@@ -341,41 +301,45 @@ static void groupXf(int g, const double *Rd, const double *sc) {   /* 묶음의 
             double bo[3]; for (int a = 0; a < 3; a++) bo[a] = Rd[a * 3] * n->bo[0] + Rd[a * 3 + 1] * n->bo[1] + Rd[a * 3 + 2] * n->bo[2]; memcpy(n->bo, bo, sizeof bo); }
         for (int a = 0; a < 3; a++) n->p[a] = c[a] + w[a]; }
 }
-static void propApply(int which) {   /* which = 바뀐 칸 (ID) */
-    if (LOADING || SELN < 0 || SELN >= NN) return; Node *n = &ND[SELN]; int grp = isGroup(SELN);
-    if (which == ID_PID) { wchar_t w[64]; GetWindowTextW(E_ID, w, 64); char u[64]; WideCharToMultiByte(CP_UTF8, 0, w, -1, u, 64, NULL, NULL); u[63] = 0;
-        if (!strcmp(u, n->id)) return; if (!validId(u)) { H->status(T(L"M_IDBAD")); propLoad(); return; } if (findN(u) >= 0) { H->status(T(L"M_IDDUP")); propLoad(); return; }
-        snap(); snprintf(n->id, sizeof n->id, "%s", u); refresh(1); return; }
-    if (which == ID_PCOL) { if (grp) return; wchar_t w[32]; GetWindowTextW(E_COL, w, 32); char u[32]; WideCharToMultiByte(CP_UTF8, 0, w, -1, u, 32, NULL, NULL); u[8] = 0; if (u[0] != '#') { memmove(u + 1, u, 7); u[0] = '#'; u[8] = 0; }
-        const char *cur = FACE > 0 && n->fcol[FACE - 1][0] ? n->fcol[FACE - 1] : n->color; if (!_stricmp(u, cur)) return;
-        if (hexC(u, 0xFFFFFFFF) == 0xFFFFFFFF) { propLoad(); return; } snap();
-        if (FACE > 0) snprintf(n->fcol[FACE - 1], 8, "%s", u); else { snprintf(n->color, 8, "%s", u); memset(n->fcol, 0, sizeof n->fcol); } refresh(0); return; }
-    if (which == ID_PSIDES) { int k = (int)getNum(E_SIDES, n->sides); if (k == n->sides || !n->sides) return; snap(); prism(n, k); refresh(0); return; }
-    double v[15]; for (int k = 0; k < 15; k++) v[k] = getNum(E_V[k], 0);
-    for (int a = 0; a < 3; a++) { v[a] = getNum(E_V[a], n->p[a]); v[3 + a] = getNum(E_V[3 + a], n->r[a]); v[6 + a] = getNum(E_V[6 + a], n->s[a]); }
+/* 칸 번호: 0~2 위치 · 3~5 돌림 · 6~8 크기 · 9~11 몸 크기 (공 = 9 반지름) · 12~14 무게 중심 · 20 id · 23 색 (#) · 24 변 */
+static void nodeVals(const Node *n, double *v) { for (int a = 0; a < 3; a++) { v[a] = n->p[a]; v[3 + a] = n->r[a]; v[6 + a] = n->s[a]; v[9 + a] = n->body == 2 ? (a ? 0 : n->brad) : n->bs[a]; v[12 + a] = n->cm[a]; } }
+static void applyVals(const double *v, int undoable) {
+    if (SELN < 0 || SELN >= NN) return; Node *n = &ND[SELN]; int grp = isGroup(SELN);
     int changed = 0; for (int a = 0; a < 9; a++) { double old = a < 3 ? n->p[a] : a < 6 ? n->r[a - 3] : n->s[a - 6]; if (fabs(old - v[a]) > 1e-9) changed = 1; }
     if (!grp && n->body) { if (n->body == 2) { if (fabs(v[9] - n->brad) > 1e-9) changed = 1; } else for (int a = 0; a < 3; a++) if (fabs(v[9 + a] - n->bs[a]) > 1e-9) changed = 1; for (int a = 0; a < 3; a++) if (fabs(v[12 + a] - n->cm[a]) > 1e-9) changed = 1; }
-    if (!changed) return; snap();
+    if (!changed) return; if (undoable) snap();
     if (grp) {
         double d[3] = {v[0] - n->p[0], v[1] - n->p[1], v[2] - n->p[2]}; moveTree(SELN, d); for (int a = 0; a < 3; a++) n->p[a] = v[a];
         if (fabs(v[3] - n->r[0]) + fabs(v[4] - n->r[1]) + fabs(v[5] - n->r[2]) > 1e-9) { double Ro[9], Rn[9], Rd[9], Rt[9]; rotMat(n->r, Ro); rotMat(v + 3, Rn); for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) Rt[i * 3 + j] = Ro[j * 3 + i]; mul3(Rn, Rt, Rd); groupXf(SELN, Rd, NULL); memcpy(n->r, v + 3, sizeof n->r); }
         double sc[3]; int ss = 0; for (int a = 0; a < 3; a++) { sc[a] = fabs(n->s[a]) > 1e-12 ? v[6 + a] / n->s[a] : 1; if (fabs(sc[a] - 1) > 1e-9) ss = 1; } if (ss) { groupXf(SELN, NULL, sc); memcpy(n->s, v + 6, sizeof n->s); }
     } else {
         for (int a = 0; a < 3; a++) { n->p[a] = v[a]; n->r[a] = v[3 + a]; n->s[a] = v[6 + a]; }
-        if (n->body == 2) n->brad = v[9]; else if (n->body) for (int a = 0; a < 3; a++) n->bs[a] = v[9 + a];
+        if (n->body == 2) n->brad = fabs(v[9]); else if (n->body) for (int a = 0; a < 3; a++) n->bs[a] = v[9 + a];
         if (n->body) for (int a = 0; a < 3; a++) n->cm[a] = v[12 + a];
     }
     groupsCm(); refresh(0);
 }
-static LRESULT CALLBACK EdProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {   /* 칸: Enter = 적용 · Esc = 되돌림 · 칸을 떠나면 적용 */
-    if (m == WM_KEYDOWN && wp == VK_RETURN) { propApply(GetDlgCtrlID(h)); SendMessageW(h, EM_SETSEL, 0, -1); return 0; }
-    if (m == WM_KEYDOWN && wp == VK_ESCAPE) { propLoad(); return 0; }
-    if (m == WM_CHAR && (wp == L'\r' || wp == 27)) return 0;
-    if (m == WM_KILLFOCUS) propApply(GetDlgCtrlID(h));
-    return CallWindowProcW(OLDED, h, m, wp, lp);
+static void setBody(int b) {
+    if (SELN < 0 || SELN >= NN || isGroup(SELN)) return; Node *n = &ND[SELN]; if (b < 0 || b > 2 || b == n->body) return; snap(); if (!n->body) { n->rest = 0.3; n->nograv = 0; } n->body = b;
+    if (b == 1) { for (int a = 0; a < 3; a++) n->bs[a] = fabs(n->s[a]); if (!strcmp(n->kind, "plane")) n->bs[1] = 0.05; } if (b == 2) n->brad = fmax(fabs(n->s[0]), fmax(fabs(n->s[1]), fabs(n->s[2]))) / 2;
+    memset(n->bo, 0, sizeof n->bo); if (!b) memset(n->cm, 0, sizeof n->cm);
+    groupsCm(); refresh(1);
+}
+static void applyField(int f, const wchar_t *txt) {
+    if (SELN < 0 || SELN >= NN) return; Node *n = &ND[SELN]; int grp = isGroup(SELN);
+    char u[64]; WideCharToMultiByte(CP_UTF8, 0, txt, -1, u, 64, NULL, NULL); u[63] = 0; { char *a = u; while (*a == ' ') a++; memmove(u, a, strlen(a) + 1); size_t L = strlen(u); while (L && u[L - 1] == ' ') u[--L] = 0; }
+    if (f == 20) { if (!strcmp(u, n->id)) return; if (!validId(u)) { H->status(T(L"M_IDBAD")); return; } if (findN(u) >= 0) { H->status(T(L"M_IDDUP")); return; } snap(); snprintf(n->id, sizeof n->id, "%s", u); refresh(1); return; }
+    if (f == 23) { if (grp) return; if (u[0] != '#') { memmove(u + 1, u, 62); u[0] = '#'; } u[7] = 0;
+        const char *cur = FACE > 0 && n->fcol[FACE - 1][0] ? n->fcol[FACE - 1] : n->color; if (!_stricmp(u, cur)) return;
+        if (hexC(u, 0xFFFFFFFF) == 0xFFFFFFFF) return; snap();
+        if (FACE > 0) snprintf(n->fcol[FACE - 1], 8, "%s", u); else { snprintf(n->color, 8, "%s", u); memset(n->fcol, 0, sizeof n->fcol); } refresh(0); return; }
+    char *e; double d = strtod(u, &e); if (e == u) return;
+    if (f == 24) { int k = (int)d; if (!n->sides || k == n->sides) return; snap(); prism(n, k); refresh(0); return; }
+    if (f < 0 || f > 14) return; double v[15]; nodeVals(n, v); v[f] = d; applyVals(v, 1);
 }
 
 /* ================= 편집 동작 ================= */
+static void pickColorApply(COLORREF c);
 static void uniqueId(const char *base, char *o, int on) { for (int k = 1; k < 10000; k++) { snprintf(o, on, "%s%d", base, k); if (findN(o) < 0) return; } }
 static void selectNode(int i);
 static void addShape(int what) {   /* 0 큐브 · 1 공 · 2 판 · 3 다각형 */
@@ -386,7 +350,6 @@ static void addShape(int what) {   /* 0 큐브 · 1 공 · 2 판 · 3 다각형 
     memcpy(n->p, at, sizeof at); n->par = par; if (what == 2) { n->s[0] = n->s[2] = 4; }
     if (what == 3) prism(n, 6);
     parentsFirst(); groupsCm(); if (NN == 1) fitView(); treeBuild(); selectNode(findN(n->id) >= 0 ? findN(ND[NN - 1].id) : NN - 1);
-    if (E_ID) { SetFocus(E_ID); SendMessageW(E_ID, EM_SETSEL, 0, -1); }
 }
 static void removeAt(int g, int keepKids) {   /* g 를 뺌 · keepKids = 그 안의 것을 한 겹 위로 (아니면 같이 지움) */
     int *map = malloc(sizeof(int) * (NN + 1)), keep = 0, up = ND[g].par;
@@ -401,10 +364,10 @@ static void delSel(void) {   /* 지우기: 묶음이면 안의 것까지 */
 static void ungroupSel(void) { if (SELN < 0 || SELN >= NN || !isGroup(SELN)) return; snap(); removeAt(SELN, 1); groupsCm(); refresh(1); }
 static void groupChecked(void) {
     int sel[256], n = 0, par = -2;
-    for (int i = 0; i < NN && n < 256; i++) if (TreeView_GetCheckState(TREE, ND[i].ti) == 1) { int skip = 0; for (int k = 0; k < n; k++) if (under(i, sel[k])) skip = 1; if (skip) continue; if (par == -2) par = ND[i].par; else if (par != ND[i].par) { H->status(T(L"M_NEEDTWO")); return; } sel[n++] = i; }
+    for (int i = 0; i < NN && n < 256; i++) if (ND[i].chk) { int skip = 0; for (int k = 0; k < n; k++) if (under(i, sel[k])) skip = 1; if (skip) continue; if (par == -2) par = ND[i].par; else if (par != ND[i].par) { H->status(T(L"M_NEEDTWO")); return; } sel[n++] = i; }
     if (n < 2) { H->status(T(L"M_NEEDTWO")); return; }
     snap(); Node *g = addNode(); uniqueId("group", g->id, sizeof g->id); snprintf(g->kind, sizeof g->kind, "group"); g->par = par; int gi = NN - 1; char gid[64]; snprintf(gid, sizeof gid, "%s", g->id);
-    for (int k = 0; k < n; k++) ND[sel[k]].par = gi;
+    for (int k = 0; k < n; k++) { ND[sel[k]].par = gi; ND[sel[k]].chk = 0; }
     parentsFirst(); groupsCm(); SELN = findN(gid); refresh(1);
 }
 
@@ -455,9 +418,9 @@ static void pickColor(void) {
     if (SELN < 0 || SELN >= NN || isGroup(SELN)) return; typedef BOOL (WINAPI *Fn)(CHOOSECOLORW *); Fn fn = comdlg() ? (Fn)(void *)GetProcAddress(comdlg(), "ChooseColorW") : NULL; if (!fn) return;
     static COLORREF cust[16]; Node *n = &ND[SELN]; CHOOSECOLORW c; ZeroMemory(&c, sizeof c); c.lStructSize = sizeof c; c.hwndOwner = GetAncestor(VW, GA_ROOT); c.lpCustColors = cust;
     c.rgbResult = hexC(FACE > 0 && n->fcol[FACE - 1][0] ? n->fcol[FACE - 1] : n->color, RGB(208, 208, 208)); c.Flags = CC_RGBINIT | CC_FULLOPEN;
-    if (!fn(&c)) return; wchar_t w[16]; _snwprintf(w, 16, L"#%02x%02x%02x", GetRValue(c.rgbResult), GetGValue(c.rgbResult), GetBValue(c.rgbResult)); SetWindowTextW(E_COL, w); propApply(ID_PCOL);
+    if (!fn(&c)) return; wchar_t w[16]; _snwprintf(w, 16, L"#%02x%02x%02x", GetRValue(c.rgbResult), GetGValue(c.rgbResult), GetBValue(c.rgbResult)); pickColorApply(c.rgbResult); (void)w;
 }
-static void setFull(int on) { FULL = on; if (H->sideMax) H->sideMax(SIDE, on ? 2 : 0); SetWindowTextW(BT[ID_FULL - ID_ALL], on ? L"▣" : L"□"); }
+static void setFull(int on) { FULL = on; if (H->sideMax) H->sideMax(SIDE, on ? 2 : 0); if (PREV) InvalidateRect(PREV, NULL, FALSE); }
 
 /* ================= 미리보기 (GDI · 삼각형을 깊이 차례로 · 빛 하나) ================= */
 typedef struct { POINT p[3]; double z; COLORREF c; int sel, node, face, tex; } Tri;
@@ -531,30 +494,12 @@ static void pivotMark(HDC dc) {   /* 고른 것의 무게 중심 (묶음 = 묶�
     SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(pn);
 }
 static void buildTris(int w, int h) { camSet(w, h); NT = 0; for (int i = 0; i < NN; i++) if (!isGroup(i) && inSel(i)) nodeTris(i); if (NT) qsort(TB, NT, sizeof(Tri), triCmp); }
-static void paintPrev(HWND h, HDC dc) {
-    RECT r; GetClientRect(h, &r); HBRUSH bg = CreateSolidBrush(H->color(JDH_C_DEEP)); FillRect(dc, &r, bg); DeleteObject(bg);
-    SetBkMode(dc, TRANSPARENT); HGDIOBJ of = SelectObject(dc, FN);
-    if (!NN) { SetTextColor(dc, H->color(JDH_C_DIM)); RECT t = {S(12), S(12), r.right - S(12), r.bottom}; DrawTextW(dc, T(L"EMPTY"), -1, &t, DT_WORDBREAK); SelectObject(dc, of); return; }
-    buildTris(r.right, r.bottom);
-    HGDIOBJ ob = SelectObject(dc, GetStockObject(DC_BRUSH)), op = SelectObject(dc, GetStockObject(DC_PEN));
-    HBRUSH hat = CreateHatchBrush(HS_DIAGCROSS, RGB(255, 255, 255));
-    for (int i = 0; i < NT; i++) {
-        if (COLV) { SetDCPenColor(dc, TB[i].c); SelectObject(dc, GetStockObject(NULL_BRUSH)); Polygon(dc, TB[i].p, 3); SelectObject(dc, GetStockObject(DC_BRUSH)); continue; }   /* 콜라이더 보기: 모델은 선만 (반투명처럼) */
-        SetDCBrushColor(dc, TB[i].c); SetDCPenColor(dc, TB[i].sel ? RGB(255, 159, 67) : TB[i].c); Polygon(dc, TB[i].p, 3);
-        if (TB[i].tex) { SelectObject(dc, hat); SetDCPenColor(dc, TB[i].c); Polygon(dc, TB[i].p, 3); SelectObject(dc, GetStockObject(DC_BRUSH)); }   /* 텍스쳐 면 = 빗금 (그림은 실행기에서) */
-    }
-    SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(hat);
-    if (COLV) colliders(dc);
-    pivotMark(dc);
-    SetTextColor(dc, H->color(JDH_C_DIM)); RECT t = {S(8), r.bottom - S(22), r.right - S(8), r.bottom - S(4)}; DrawTextW(dc, T(L"HINT"), -1, &t, DT_SINGLELINE | DT_END_ELLIPSIS);
-    SelectObject(dc, of);
-}
 static int inTri(const POINT *p, int x, int y) {
     long long d1 = (long long)(x - p[1].x) * (p[0].y - p[1].y) - (long long)(p[0].x - p[1].x) * (y - p[1].y), d2 = (long long)(x - p[2].x) * (p[1].y - p[2].y) - (long long)(p[1].x - p[2].x) * (y - p[2].y), d3 = (long long)(x - p[0].x) * (p[2].y - p[0].y) - (long long)(p[2].x - p[0].x) * (y - p[0].y);
     return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
 }
 static int hitTri(int x, int y) { RECT r; GetClientRect(PREV, &r); buildTris(r.right, r.bottom); for (int i = NT - 1; i >= 0; i--) if (inTri(TB[i].p, x, y)) return i; return -1; }   /* 가장 앞 */
-static void selectNode(int i) { SELN = i; if (i >= 0 && i < NN && TREE) TreeView_SelectItem(TREE, ND[i].ti); refresh(0); }
+static void selectNode(int i) { SELN = i; refresh(0); }
 static void dropFile(HDROP d) {
     typedef UINT (WINAPI *QF)(HDROP, UINT, LPWSTR, UINT); typedef BOOL (WINAPI *QP)(HDROP, LPPOINT); typedef void (WINAPI *DF)(HDROP);
     HMODULE sh = GetModuleHandleW(L"shell32.dll"); if (!sh) sh = LoadLibraryW(L"shell32.dll");
@@ -571,98 +516,251 @@ static void dropFile(HDROP d) {
     wchar_t m[400], fid[100]; if (f < 0) _snwprintf(fid, 100, L"%hs", ND[i].id); else _snwprintf(fid, 100, L"%hs_%d", ND[i].id, f + 1); fid[99] = 0;
     _snwprintf(m, 400, T(L"M_TEX"), rel, fid); m[399] = 0; H->status(outside ? T(L"M_TEXOUT") : m);
 }
+/* ================= 겹친 UI (미리보기 위 · 반투명 · 테마 색) =================
+ *   왼쪽 가장자리 = 아이콘 줄 (노드 · 속성 · 만들기 · 코드 · 보기 · 아래 □ 전체화면) — 누른 것만 미리보기 위에 반투명 패널로
+ *   만들기 · 코드 · 보기 = 그 아이콘 옆에 잠깐 뜨는 목록 (하나만) · 노드 · 속성 = 켜 두는 패널
+ *   값 칩: 누르면 그 자리에서 입력 (Enter · Esc) · 좌우로 끌면 값이 바뀜 (Shift = 느리게) */
+enum { P_TREE, P_PROP, P_ADD, P_CODE, P_VIEW, NPAN };
+static int PAN[NPAN] = {1, 1, 0, 0, 0};
+enum { K_STRIP = 1, K_FULL, K_ACT, K_ROW, K_CHK, K_VAL, K_PANEL, K_TREEP };
+enum { A_CUBE, A_BALL, A_PLANE, A_POLY, A_GROUP, A_UNGROUP, A_DEL, A_COPY, A_PASTE, A_OPEN, A_SAVE, A_ALL, A_ONE, A_COL };
+typedef struct { RECT r; int k, a; } Hit;
+static Hit HT[800]; static int NH, HOV = -1, TSCR;
+static HFONT FI, FS;   /* 아이콘 · 작은 글 */
+static HWND EDC; static WNDPROC OLDEDC; static int EDF = -1;
+static int SCRUB = -1, SCRMOVED; static double SCRV0; static POINT SCRP;
+static void addHit(int l, int t, int r, int b, int k, int a) { if (NH < 800) { HT[NH].r.left = l; HT[NH].r.top = t; HT[NH].r.right = r; HT[NH].r.bottom = b; HT[NH].k = k; HT[NH].a = a; NH++; } }
+static int hitAt(int x, int y) { for (int i = NH - 1; i >= 0; i--) { RECT *r = &HT[i].r; if (x >= r->left && x < r->right && y >= r->top && y < r->bottom) return i; } return -1; }
+typedef BOOL (WINAPI *ABFn)(HDC, int, int, int, int, HDC, int, int, int, int, BLENDFUNCTION);
+static ABFn ABL; static HDC GDC; static HBITMAP GBM;
+static void glass(HDC dc, int l, int t, int r, int b, COLORREF c, int alpha) {   /* 반투명 사각형 (msimg32 AlphaBlend · 없으면 그냥 칠함) */
+    if (r <= l || b <= t) return;
+    if (!ABL) { HMODULE m = LoadLibraryW(L"msimg32.dll"); ABL = m ? (ABFn)(void *)GetProcAddress(m, "AlphaBlend") : NULL; }
+    if (ABL) { if (!GDC) { GDC = CreateCompatibleDC(dc); GBM = CreateCompatibleBitmap(dc, 1, 1); SelectObject(GDC, GBM); } SetPixel(GDC, 0, 0, c); BLENDFUNCTION bf = {AC_SRC_OVER, 0, (BYTE)alpha, 0}; ABL(dc, l, t, r - l, b - t, GDC, 0, 0, 1, 1, bf); return; }
+    RECT q = {l, t, r, b}; HBRUSH br = CreateSolidBrush(c); FillRect(dc, &q, br); DeleteObject(br);
+}
+static COLORREF mix(COLORREF a, COLORREF b, int t) { return RGB((GetRValue(a) * (255 - t) + GetRValue(b) * t) / 255, (GetGValue(a) * (255 - t) + GetGValue(b) * t) / 255, (GetBValue(a) * (255 - t) + GetBValue(b) * t) / 255); }
+static void txt(HDC dc, const wchar_t *s, int l, int t, int r, int b, COLORREF c, UINT fl) { RECT q = {l, t, r, b}; SetTextColor(dc, c); DrawTextW(dc, s, -1, &q, fl | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS); }
+static void chip(HDC dc, int l, int t, int r, int b, const wchar_t *s, int on, int hov, int k, int a) {   /* 작은 단추 · 값 칸 */
+    COLORREF bg = on ? H->color(JDH_C_ACCENT) : mix(H->color(JDH_C_PANEL2), H->color(JDH_C_TEXT), hov ? 40 : 0);
+    glass(dc, l, t, r, b, bg, on ? 200 : 170);
+    txt(dc, s, l + S(4), t, r - S(4), b, on ? RGB(255, 255, 255) : H->color(JDH_C_TEXT), DT_CENTER);
+    addHit(l, t, r, b, k, a);
+}
+static int isHov(int k, int a) { return HOV >= 0 && HOV < NH && HT[HOV].k == k && HT[HOV].a == a; }
+static const wchar_t *PICO[NPAN] = {L"▤", L"✎", L"+", L"{ }", L"◐"};
+static const wchar_t *PKEY[NPAN] = {L"N_TREE", L"N_PROP", L"N_ADD", L"N_CODE", L"N_VIEW"};
+static int SW_(void) { return S(30); }
+static int depthOf(int i) { int d = 0; for (int k = ND[i].par; k >= 0; k = ND[k].par) d++; return d; }
+static const wchar_t *kindName(const Node *n) { static wchar_t w[48]; if (!strcmp(n->kind, "group")) return T(L"K_GROUP"); if (!strcmp(n->kind, "cube")) return T(L"K_CUBE"); if (!strcmp(n->kind, "sphere")) return T(L"K_SPHERE"); if (!strcmp(n->kind, "plane")) return T(L"K_PLANE"); if (!strcmp(n->kind, "mesh")) return T(L"K_MESH"); MultiByteToWideChar(CP_UTF8, 0, n->kind, -1, w, 48); w[47] = 0; return w; }
+static void drawStrip(HDC dc, int H_) {
+    int w = SW_(); glass(dc, 0, 0, w, H_, H->color(JDH_C_PANEL), 215);
+    HGDIOBJ of = SelectObject(dc, FI);
+    for (int i = 0; i < NPAN; i++) { int y = S(6) + i * S(32); int on = PAN[i];
+        if (on) glass(dc, S(3), y, w - S(3), y + S(28), H->color(JDH_C_ACCENT), 90); else if (isHov(K_STRIP, i)) glass(dc, S(3), y, w - S(3), y + S(28), H->color(JDH_C_TEXT), 30);
+        if (on) { RECT q = {0, y + S(4), S(2), y + S(24)}; HBRUSH b = CreateSolidBrush(H->color(JDH_C_ACCENT)); FillRect(dc, &q, b); DeleteObject(b); }
+        txt(dc, PICO[i], 0, y, w, y + S(28), on ? H->color(JDH_C_TEXT) : H->color(JDH_C_DIM), DT_CENTER); addHit(0, y, w, y + S(28), K_STRIP, i); }
+    { int y = H_ - S(34); if (isHov(K_FULL, 0)) glass(dc, S(3), y, w - S(3), y + S(28), H->color(JDH_C_TEXT), 30);
+      txt(dc, FULL ? L"▣" : L"□", 0, y, w, y + S(28), H->color(JDH_C_DIM), DT_CENTER); addHit(0, y, w, y + S(28), K_FULL, 0); }
+    SelectObject(dc, of);
+}
+static void drawTip(HDC dc) {   /* 아이콘 위에 마우스 → 이름 */
+    if (HOV < 0 || HOV >= NH || (HT[HOV].k != K_STRIP && HT[HOV].k != K_FULL)) return;
+    const wchar_t *s = HT[HOV].k == K_FULL ? T(L"TIP_FULL") : T(PKEY[HT[HOV].a]); if (HT[HOV].k == K_STRIP && HT[HOV].a >= P_ADD && PAN[HT[HOV].a]) return;
+    SIZE z; GetTextExtentPoint32W(dc, s, (int)wcslen(s), &z); RECT *r = &HT[HOV].r; int l = r->right + S(4), t = (r->top + r->bottom) / 2 - S(11);
+    glass(dc, l, t, l + z.cx + S(14), t + S(22), H->color(JDH_C_PANEL2), 235); txt(dc, s, l + S(7), t, l + z.cx + S(10), t + S(22), H->color(JDH_C_TEXT), 0);
+}
+static void drawFly(HDC dc) {   /* 만들기 · 코드 · 보기 목록 */
+    int p = PAN[P_ADD] ? P_ADD : PAN[P_CODE] ? P_CODE : PAN[P_VIEW] ? P_VIEW : -1; if (p < 0) return;
+    static const int AC[3][4] = {{A_CUBE, A_BALL, A_PLANE, A_POLY}, {A_COPY, A_PASTE, A_OPEN, A_SAVE}, {A_ALL, A_ONE, A_COL, -1}};
+    static const wchar_t *AK[] = {L"ADD_CUBE", L"ADD_BALL", L"ADD_PLANE", L"ADD_POLY", L"GROUP", L"UNGROUP", L"DEL", L"COPY", L"PASTE", L"OPEN", L"SAVE", L"ALL", L"ONE", L"COL"};
+    const int *ac = AC[p - P_ADD]; int n = ac[3] < 0 ? 3 : 4, w = S(112), x = SW_() + S(4), y = S(6) + p * S(32), ih = S(24);
+    glass(dc, x, y, x + w, y + S(22) + n * (ih + S(2)) + S(4), H->color(JDH_C_PANEL), 225); addHit(x, y, x + w, y + S(22) + n * (ih + S(2)) + S(4), K_PANEL, 0);
+    HGDIOBJ of = SelectObject(dc, FS); txt(dc, T(PKEY[p]), x + S(8), y, x + w, y + S(22), H->color(JDH_C_DIM), 0); SelectObject(dc, of);
+    for (int i = 0; i < n; i++) { int a = ac[i], on = (a == A_ALL && !ONLY) || (a == A_ONE && ONLY) || (a == A_COL && COLV); int t = y + S(22) + i * (ih + S(2));
+        chip(dc, x + S(4), t, x + w - S(4), t + ih, T(AK[a]), on, isHov(K_ACT, a), K_ACT, a); }
+}
+static int TREEB;   /* 노드 패널 아래 끝 (속성 패널이 겹치지 않게) */
+static void drawTree(HDC dc, int W, int H_) {
+    TREEB = 0; if (!PAN[P_TREE] || !NN) return;
+    int x = SW_() + S(6), w = W - x - S(6); if (w > S(250)) w = S(250); if (w < S(120)) return;
+    int rh = S(20), hh = S(24), maxRows = (H_ * 45 / 100 - hh) / rh; if (maxRows < 2) maxRows = 2; int rows = NN < maxRows ? NN : maxRows;
+    if (TSCR > NN - rows) TSCR = NN - rows; if (TSCR < 0) TSCR = 0;
+    int y = S(6), b = y + hh + rows * rh + S(4); TREEB = b;
+    glass(dc, x, y, x + w, b, H->color(JDH_C_PANEL), 205); addHit(x, y, x + w, b, K_TREEP, 0);
+    HGDIOBJ of = SelectObject(dc, FS); txt(dc, T(L"N_TREE"), x + S(8), y, x + w, y + hh, H->color(JDH_C_DIM), 0);
+    { static const int A[3] = {A_DEL, A_UNGROUP, A_GROUP}; static const wchar_t *K[3] = {L"DEL", L"UNGROUP", L"GROUP"}; int r = x + w - S(4);
+      for (int i = 0; i < 3; i++) { SIZE z; GetTextExtentPoint32W(dc, T(K[i]), (int)wcslen(T(K[i])), &z); int l = r - z.cx - S(12); chip(dc, l, y + S(3), r, y + hh - S(3), T(K[i]), 0, isHov(K_ACT, A[i]), K_ACT, A[i]); r = l - S(3); } }
+    for (int k = 0; k < rows; k++) { int i = TSCR + k, t = y + hh + k * rh; Node *n = &ND[i]; int ind = x + S(6) + depthOf(i) * S(12);
+        if (i == SELN) glass(dc, x + S(2), t, x + w - S(2), t + rh, H->color(JDH_C_ACCENT), 110); else if (isHov(K_ROW, i)) glass(dc, x + S(2), t, x + w - S(2), t + rh, H->color(JDH_C_TEXT), 25);
+        RECT cb = {ind, t + S(5), ind + S(10), t + S(15)}; HBRUSH fr = CreateSolidBrush(H->color(JDH_C_DIM)); FrameRect(dc, &cb, fr); DeleteObject(fr);
+        if (n->chk) { RECT in = {cb.left + S(2), cb.top + S(2), cb.right - S(2), cb.bottom - S(2)}; HBRUSH ab = CreateSolidBrush(H->color(JDH_C_ACCENT)); FillRect(dc, &in, ab); DeleteObject(ab); }
+        addHit(ind - S(2), t, ind + S(13), t + rh, K_CHK, i);
+        wchar_t id[64]; MultiByteToWideChar(CP_UTF8, 0, n->id, -1, id, 64); id[63] = 0; SIZE z; GetTextExtentPoint32W(dc, id, (int)wcslen(id), &z);
+        txt(dc, id, ind + S(16), t, x + w - S(4), t + rh, H->color(JDH_C_TEXT), 0);
+        wchar_t kd[80]; _snwprintf(kd, 80, L"%ls%ls", kindName(n), n->body == 1 ? L" · ▢" : n->body == 2 ? L" · ○" : L""); kd[79] = 0;
+        txt(dc, kd, ind + S(22) + z.cx, t, x + w - S(4), t + rh, H->color(JDH_C_DIM), 0);
+        addHit(ind + S(13), t, x + w - S(2), t + rh, K_ROW, i); }
+    if (NN > rows) { int th = (b - y - hh) * rows / NN, ty = y + hh + (b - y - hh - th) * TSCR / (NN - rows); glass(dc, x + w - S(4), ty, x + w - S(1), ty + th, H->color(JDH_C_DIM), 160); }
+    SelectObject(dc, of);
+}
+static void valChip(HDC dc, int l, int t, int r, int b, int f, double v, COLORREF axis) {
+    wchar_t s[40]; if (fabs(v) < 1e-9) v = 0; _snwprintf(s, 40, L"%g", round(v * 1e4) / 1e4); s[39] = 0;
+    chip(dc, l, t, r, b, s, 0, isHov(K_VAL, f) || SCRUB == f, K_VAL, f);
+    if (axis) { RECT q = {l, t + S(3), l + S(2), b - S(3)}; HBRUSH br = CreateSolidBrush(axis); FillRect(dc, &q, br); DeleteObject(br); }
+}
+static void drawProp(HDC dc, int W, int H_) {
+    if (!PAN[P_PROP] || SELN < 0 || SELN >= NN) return; Node *n = &ND[SELN]; int grp = isGroup(SELN);
+    int rows = 4 + (grp ? 0 : 2) + (!grp && n->body ? 2 : 0) + (n->sides ? 1 : 0), rh = S(22);
+    int x = SW_() + S(6), w = W - x - S(6); if (w > S(270)) w = S(270); if (w < S(150)) return;
+    int ph = S(6) + rows * (rh + S(3)) + S(4), y = H_ - S(26) - ph; if (y < TREEB + S(6)) y = TREEB + S(6);
+    glass(dc, x, y, x + w, y + ph, H->color(JDH_C_PANEL), 205); addHit(x, y, x + w, y + ph, K_PANEL, 0);
+    HGDIOBJ of = SelectObject(dc, FS);
+    int lw = S(58), cx = x + lw, cw = (x + w - S(6) - cx - 2 * S(3)) / 3, ry = y + S(6);
+    static const COLORREF AX[3] = {RGB(230, 90, 90), RGB(110, 200, 110), RGB(90, 140, 240)};
+    #define LABEL(k) txt(dc, T(k), x + S(8), ry, cx - S(4), ry + rh, H->color(JDH_C_DIM), 0)
+    { wchar_t id[64]; MultiByteToWideChar(CP_UTF8, 0, n->id, -1, id, 64); id[63] = 0; LABEL(L"P_ID"); chip(dc, cx, ry, cx + 2 * cw + S(3), ry + rh, id, 0, isHov(K_VAL, 20), K_VAL, 20);
+      txt(dc, kindName(n), cx + 2 * (cw + S(3)) + S(4), ry, x + w - S(6), ry + rh, H->color(JDH_C_DIM), 0); ry += rh + S(3); }
+    double v[15]; nodeVals(n, v);
+    static const wchar_t *RL[3] = {L"P_POS", L"P_ROT", L"P_SCALE"};
+    for (int row = 0; row < 3; row++) { LABEL(RL[row]); for (int a = 0; a < 3; a++) valChip(dc, cx + a * (cw + S(3)), ry, cx + a * (cw + S(3)) + cw, ry + rh, row * 3 + a, v[row * 3 + a], AX[a]); ry += rh + S(3); }
+    if (!grp) {
+        LABEL(L"P_COLOR"); const char *c = FACE > 0 && n->fcol[FACE - 1][0] ? n->fcol[FACE - 1] : n->color; wchar_t hx[16]; MultiByteToWideChar(CP_UTF8, 0, c, -1, hx, 16); hx[15] = 0;
+        { RECT q = {cx, ry + S(2), cx + rh - S(4), ry + rh - S(2)}; HBRUSH br = CreateSolidBrush(hexC(c, RGB(208, 208, 208))); FillRect(dc, &q, br); DeleteObject(br); HBRUSH fr = CreateSolidBrush(H->color(JDH_C_DIM)); FrameRect(dc, &q, fr); DeleteObject(fr); addHit(q.left, q.top, q.right, q.bottom, K_VAL, 21); }
+        chip(dc, cx + rh, ry, cx + cw + S(3) + cw, ry + rh, hx, 0, isHov(K_VAL, 23), K_VAL, 23);
+        wchar_t fc[48]; if (FACE > 0) _snwprintf(fc, 48, T(L"F_N"), FACE); else wcscpy(fc, T(L"F_ALL")); fc[47] = 0;
+        if (!strcmp(n->kind, "cube")) chip(dc, cx + 2 * (cw + S(3)), ry, cx + 2 * (cw + S(3)) + cw, ry + rh, fc, 0, isHov(K_VAL, 22), K_VAL, 22);
+        ry += rh + S(3);
+        LABEL(L"P_BODY"); chip(dc, cx, ry, cx + cw, ry + rh, T(n->body == 1 ? L"B_BOX" : n->body == 2 ? L"B_BALL" : L"B_NONE"), 0, isHov(K_VAL, 25), K_VAL, 25); ry += rh + S(3);
+        if (n->body) { LABEL(L"P_BSIZE"); for (int a = 0; a < (n->body == 2 ? 1 : 3); a++) valChip(dc, cx + a * (cw + S(3)), ry, cx + a * (cw + S(3)) + cw, ry + rh, 9 + a, v[9 + a], n->body == 2 ? 0 : AX[a]); ry += rh + S(3);
+            LABEL(L"P_CM"); for (int a = 0; a < 3; a++) valChip(dc, cx + a * (cw + S(3)), ry, cx + a * (cw + S(3)) + cw, ry + rh, 12 + a, v[12 + a], AX[a]); ry += rh + S(3); }
+    }
+    if (n->sides) { LABEL(L"P_SIDES"); wchar_t s[16]; _snwprintf(s, 16, L"%d", n->sides); chip(dc, cx, ry, cx + cw, ry + rh, s, 0, isHov(K_VAL, 24), K_VAL, 24); }
+    #undef LABEL
+    SelectObject(dc, of);
+}
+static void paintPrev(HWND h, HDC dc) {
+    RECT r; GetClientRect(h, &r); HBRUSH bg = CreateSolidBrush(H->color(JDH_C_DEEP)); FillRect(dc, &r, bg); DeleteObject(bg);
+    SetBkMode(dc, TRANSPARENT); HGDIOBJ of = SelectObject(dc, FN); NH = 0;
+    if (!NN) { SetTextColor(dc, H->color(JDH_C_DIM)); RECT t = {SW_() + S(16), S(16), r.right - S(12), r.bottom}; DrawTextW(dc, T(L"EMPTY"), -1, &t, DT_WORDBREAK); }
+    else {
+        buildTris(r.right, r.bottom);
+        HGDIOBJ ob = SelectObject(dc, GetStockObject(DC_BRUSH)), op = SelectObject(dc, GetStockObject(DC_PEN));
+        HBRUSH hat = CreateHatchBrush(HS_DIAGCROSS, RGB(255, 255, 255));
+        for (int i = 0; i < NT; i++) {
+            if (COLV) { SetDCPenColor(dc, TB[i].c); SelectObject(dc, GetStockObject(NULL_BRUSH)); Polygon(dc, TB[i].p, 3); SelectObject(dc, GetStockObject(DC_BRUSH)); continue; }   /* 콜라이더 보기: 모델은 선만 (반투명처럼) */
+            SetDCBrushColor(dc, TB[i].c); SetDCPenColor(dc, TB[i].sel ? RGB(255, 159, 67) : TB[i].c); Polygon(dc, TB[i].p, 3);
+            if (TB[i].tex) { SelectObject(dc, hat); SetDCPenColor(dc, TB[i].c); Polygon(dc, TB[i].p, 3); SelectObject(dc, GetStockObject(DC_BRUSH)); }   /* 텍스쳐 면 = 빗금 (그림은 실행기에서) */
+        }
+        SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(hat);
+        if (COLV) colliders(dc);
+        pivotMark(dc);
+    }
+    SelectObject(dc, FS);
+    if (SRC[0]) txt(dc, SRC, SW_() + S(8), S(4), r.right - S(8), S(22), H->color(JDH_C_DIM), DT_RIGHT);
+    if (NN && !(PAN[P_PROP] && SELN >= 0)) txt(dc, T(L"HINT"), SW_() + S(8), r.bottom - S(22), r.right - S(8), r.bottom - S(4), H->color(JDH_C_DIM), 0);
+    SelectObject(dc, FN);
+    drawTree(dc, r.right, r.bottom); drawProp(dc, r.right, r.bottom);
+    drawStrip(dc, r.bottom); drawFly(dc); drawTip(dc);
+    SelectObject(dc, of);
+}
+
+/* ---- 칸 입력 (값 칩을 누르면 그 자리에) ---- */
+static void edEnd(int commit) {
+    if (!EDC || EDF < 0) return; int f = EDF; EDF = -1; wchar_t w[80]; GetWindowTextW(EDC, w, 80); ShowWindow(EDC, SW_HIDE);
+    if (commit) applyField(f, w); InvalidateRect(PREV, NULL, FALSE);
+}
+static LRESULT CALLBACK EdcProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    if (m == WM_KEYDOWN && wp == VK_RETURN) { edEnd(1); SetFocus(PREV); return 0; }
+    if (m == WM_KEYDOWN && wp == VK_ESCAPE) { edEnd(0); SetFocus(PREV); return 0; }
+    if (m == WM_KEYDOWN && wp == VK_TAB) { int f = EDF; edEnd(1); return f >= 0 && f < 14 ? (SendMessageW(PREV, WM_APP + 1, f + 1, 0), 0) : 0; }   /* Tab = 다음 칸 */
+    if (m == WM_CHAR && (wp == L'\r' || wp == 27 || wp == L'\t')) return 0;
+    if (m == WM_KILLFOCUS) edEnd(1);
+    return CallWindowProcW(OLDEDC, h, m, wp, lp);
+}
+static void edStart(int f) {
+    if (SELN < 0 || SELN >= NN) return; int k = -1; for (int i = 0; i < NH; i++) if (HT[i].k == K_VAL && HT[i].a == f) k = i; if (k < 0) return;
+    Node *n = &ND[SELN]; wchar_t w[80] = L"";
+    if (f == 20) MultiByteToWideChar(CP_UTF8, 0, n->id, -1, w, 80); else if (f == 23) MultiByteToWideChar(CP_UTF8, 0, FACE > 0 && n->fcol[FACE - 1][0] ? n->fcol[FACE - 1] : n->color, -1, w, 80);
+    else if (f == 24) _snwprintf(w, 80, L"%d", n->sides); else { double v[15]; nodeVals(n, v); _snwprintf(w, 80, L"%g", round(v[f] * 1e4) / 1e4); } w[79] = 0;
+    RECT *r = &HT[k].r; EDF = f; MoveWindow(EDC, r->left + S(3), r->top + S(3), r->right - r->left - S(6), r->bottom - r->top - S(5), TRUE);
+    SetWindowTextW(EDC, w); ShowWindow(EDC, SW_SHOW); SetFocus(EDC); SendMessageW(EDC, EM_SETSEL, 0, -1);
+}
+static int popup(const wchar_t **items, int n, int cur, const RECT *at) {
+    HMENU m = CreatePopupMenu(); for (int i = 0; i < n; i++) AppendMenuW(m, MF_STRING | (i == cur ? MF_CHECKED : 0), i + 1, items[i]);
+    POINT p = {at->left, at->bottom}; ClientToScreen(PREV, &p); int r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY, p.x, p.y, 0, PREV, NULL); DestroyMenu(m); return r - 1;
+}
+static void doAct(int a) {
+    switch (a) {
+    case A_CUBE: case A_BALL: case A_PLANE: case A_POLY: addShape(a - A_CUBE); PAN[P_PROP] = 1; break;
+    case A_GROUP: groupChecked(); break; case A_UNGROUP: ungroupSel(); break; case A_DEL: delSel(); break;
+    case A_COPY: doCopy(); break; case A_PASTE: doPaste(); break; case A_OPEN: fileDlg(0); break; case A_SAVE: fileDlg(1); break;
+    case A_ALL: case A_ONE: ONLY = a == A_ONE; fitView(); break; case A_COL: COLV = !COLV; break;
+    }
+    InvalidateRect(PREV, NULL, FALSE);
+}
+static void clickHit(int i, int x, int y) {
+    Hit *h = &HT[i]; (void)x; (void)y;
+    if (h->k == K_STRIP) { int p = h->a; int was = PAN[p]; if (p >= P_ADD) PAN[P_ADD] = PAN[P_CODE] = PAN[P_VIEW] = 0; PAN[p] = !was; InvalidateRect(PREV, NULL, FALSE); return; }
+    if (h->k != K_ACT || (h->a < A_ALL)) { if (h->k != K_PANEL) PAN[P_ADD] = PAN[P_CODE] = 0; }   /* 만들기 · 코드 목록은 고르면 닫힘 (보기는 남음) */
+    if (h->k == K_FULL) { setFull(!FULL); return; }
+    if (h->k == K_ACT) { doAct(h->a); return; }
+    if (h->k == K_ROW) { SELN = h->a; FACE = 0; if (ONLY) fitView(); InvalidateRect(PREV, NULL, FALSE); return; }
+    if (h->k == K_CHK) { ND[h->a].chk = !ND[h->a].chk; InvalidateRect(PREV, NULL, FALSE); return; }
+    if (h->k == K_VAL) {
+        int f = h->a;
+        if (f == 21) { pickColor(); return; }
+        if (f == 22) { const wchar_t *it[7]; wchar_t b[6][32]; it[0] = T(L"F_ALL"); for (int k = 1; k <= 6; k++) { _snwprintf(b[k - 1], 32, T(L"F_N"), k); b[k - 1][31] = 0; it[k] = b[k - 1]; } int r = popup(it, 7, FACE, &h->r); if (r >= 0) FACE = r; InvalidateRect(PREV, NULL, FALSE); return; }
+        if (f == 25) { const wchar_t *it[3] = {T(L"B_NONE"), T(L"B_BOX"), T(L"B_BALL")}; int r = popup(it, 3, SELN >= 0 ? ND[SELN].body : 0, &h->r); if (r >= 0) setBody(r); return; }
+        if (f == 20 || f == 23 || f == 24) { edStart(f); return; }
+    }
+}
+static void pickColorApply(COLORREF c) { wchar_t w[16]; _snwprintf(w, 16, L"#%02x%02x%02x", GetRValue(c), GetGValue(c), GetBValue(c)); applyField(23, w); }
 static POINT DRAG, DOWN; static int DRAGGING;
 static LRESULT CALLBACK PrevProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     switch (m) {
     case WM_PAINT: { PAINTSTRUCT ps; HDC w = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r); HDC dc = CreateCompatibleDC(w); HBITMAP bm = CreateCompatibleBitmap(w, r.right, r.bottom); HGDIOBJ ob = SelectObject(dc, bm);
         paintPrev(h, dc); BitBlt(w, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc); EndPaint(h, &ps); return 0; }
     case WM_ERASEBKGND: return 1;
-    case WM_LBUTTONDOWN: SetCapture(h); DRAGGING = 1; DRAG.x = DOWN.x = (short)LOWORD(lp); DRAG.y = DOWN.y = (short)HIWORD(lp); SetFocus(h); return 0;
-    case WM_MOUSEMOVE: if (DRAGGING) { int x = (short)LOWORD(lp), y = (short)HIWORD(lp); YAW -= (x - DRAG.x) * 0.01; PIT += (y - DRAG.y) * 0.01; if (PIT > 1.5) PIT = 1.5; if (PIT < -1.5) PIT = -1.5; DRAG.x = x; DRAG.y = y; InvalidateRect(h, NULL, FALSE); } return 0;
-    case WM_LBUTTONUP: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp); int click = DRAGGING && abs(x - DOWN.x) + abs(y - DOWN.y) < S(4); DRAGGING = 0; ReleaseCapture();
+    case WM_CTLCOLOREDIT: { static HBRUSH b; static COLORREF bc = 1; COLORREF c = H->color(JDH_C_PANEL2); if (!b || bc != c) { if (b) DeleteObject(b); b = CreateSolidBrush(c); bc = c; } SetTextColor((HDC)wp, H->color(JDH_C_TEXT)); SetBkColor((HDC)wp, c); return (LRESULT)b; }
+    case WM_APP + 1: edStart((int)wp); return 0;
+    case WM_LBUTTONDOWN: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp); if (EDF >= 0) edEnd(1); SetFocus(h);
+        int i = hitAt(x, y);
+        if (i >= 0 && HT[i].k == K_VAL && HT[i].a < 15) { SCRUB = HT[i].a; SCRMOVED = 0; SCRP.x = x; SCRP.y = y; double v[15]; nodeVals(&ND[SELN], v); SCRV0 = v[SCRUB]; SetCapture(h); return 0; }   /* 값 끌기 · 그냥 놓으면 입력 */
+        if (i >= 0) { clickHit(i, x, y); return 0; }
+        if (PAN[P_ADD] || PAN[P_CODE] || PAN[P_VIEW]) { PAN[P_ADD] = PAN[P_CODE] = PAN[P_VIEW] = 0; InvalidateRect(h, NULL, FALSE); }
+        SetCapture(h); DRAGGING = 1; DRAG.x = DOWN.x = x; DRAG.y = DOWN.y = y; return 0; }
+    case WM_MOUSEMOVE: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
+        if (SCRUB >= 0) { int dx = x - SCRP.x; if (!SCRMOVED && abs(dx) < S(3)) return 0; if (!SCRMOVED) { snap(); SCRMOVED = 1; }
+            double step = SCRUB < 3 ? 0.02 * fmax(RAD, 0.5) : SCRUB < 6 ? 1 : 0.01; if (GetKeyState(VK_SHIFT) < 0) step *= 0.1;
+            double v[15]; nodeVals(&ND[SELN], v); v[SCRUB] = SCRV0 + dx * step; if (SCRUB >= 3 && SCRUB < 6) v[SCRUB] = round(v[SCRUB]); else v[SCRUB] = round(v[SCRUB] * 1000) / 1000;
+            applyVals(v, 0); return 0; }
+        if (DRAGGING) { YAW -= (x - DRAG.x) * 0.01; PIT += (y - DRAG.y) * 0.01; if (PIT > 1.5) PIT = 1.5; if (PIT < -1.5) PIT = -1.5; DRAG.x = x; DRAG.y = y; InvalidateRect(h, NULL, FALSE); return 0; }
+        { int i = hitAt(x, y); if (i != HOV) { HOV = i; InvalidateRect(h, NULL, FALSE); TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE, h, 0}; TrackMouseEvent(&t); } }
+        SetCursor(LoadCursor(NULL, HOV >= 0 && HT[HOV].k == K_VAL && HT[HOV].a < 15 ? IDC_SIZEWE : IDC_ARROW)); return 0; }
+    case WM_MOUSELEAVE: if (HOV >= 0) { HOV = -1; InvalidateRect(h, NULL, FALSE); } return 0;
+    case WM_LBUTTONUP: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
+        if (SCRUB >= 0) { int f = SCRUB; SCRUB = -1; ReleaseCapture(); if (!SCRMOVED) edStart(f); InvalidateRect(h, NULL, FALSE); return 0; }
+        int click = DRAGGING && abs(x - DOWN.x) + abs(y - DOWN.y) < S(4); DRAGGING = 0; ReleaseCapture();
         if (click && NN) { int t = hitTri(x, y); if (t >= 0) { int hit = TB[t].node, i;
                 if (SELN >= 0 && SELN < NN && SELN != hit && under(hit, SELN)) { i = hit; while (ND[i].par != SELN) i = ND[i].par; }   /* 고른 묶음 안을 또 누르면 한 겹 안으로 */
                 else if (SELN == hit) i = hit;
                 else { i = hit; while (ND[i].par >= 0) i = ND[i].par; }   /* 처음 누르면 가장 바깥 묶음 */
                 if (i == hit && !strcmp(ND[hit].kind, "cube")) FACE = TB[t].face + 1; else FACE = 0;
-                selectNode(i); } }
+                selectNode(i); if (i < TSCR) TSCR = i; } }
         return 0; }
-    case WM_MOUSEWHEEL: DIST *= pow(0.88, GET_WHEEL_DELTA_WPARAM(wp) / 120.0); if (DIST < RAD * 0.3) DIST = RAD * 0.3; InvalidateRect(h, NULL, FALSE); return 0;
-    case WM_LBUTTONDBLCLK: YAW = 0.6; PIT = 0.45; fitView(); InvalidateRect(h, NULL, FALSE); return 0;
+    case WM_MOUSEWHEEL: { POINT p = {(short)LOWORD(lp), (short)HIWORD(lp)}; ScreenToClient(h, &p); int i = hitAt(p.x, p.y);
+        if (i >= 0 && HT[i].k != K_PANEL && (HT[i].k == K_TREEP || HT[i].k == K_ROW || HT[i].k == K_CHK)) { TSCR -= GET_WHEEL_DELTA_WPARAM(wp) / 120 * 2; InvalidateRect(h, NULL, FALSE); return 0; }
+        DIST *= pow(0.88, GET_WHEEL_DELTA_WPARAM(wp) / 120.0); if (DIST < RAD * 0.3) DIST = RAD * 0.3; InvalidateRect(h, NULL, FALSE); return 0; }
+    case WM_LBUTTONDBLCLK: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp); if (hitAt(x, y) >= 0) { SendMessageW(h, WM_LBUTTONDOWN, wp, lp); return 0; } YAW = 0.6; PIT = 0.45; fitView(); InvalidateRect(h, NULL, FALSE); return 0; }
     case WM_DROPFILES: dropFile((HDROP)wp); return 0;
     case WM_KEYDOWN: if (wp == VK_DELETE) { delSel(); return 0; } break;
     }
     return DefWindowProcW(h, m, wp, lp);
 }
+static void layout(void) { RECT r; GetClientRect(SIDE, &r); MoveWindow(VW, 0, 0, r.right, r.bottom, TRUE); MoveWindow(PREV, 0, 0, r.right, r.bottom, TRUE); }
+static LRESULT CALLBACK ViewProc(HWND h, UINT m, WPARAM wp, LPARAM lp) { if (m == WM_ERASEBKGND) return 1; return DefWindowProcW(h, m, wp, lp); }
 
-/* ================= 배치 · 머리 줄 ================= */
-static void btnText(void) {
-    wchar_t b[64]; _snwprintf(b, 64, ONLY ? L"%ls" : L"● %ls", T(L"ALL")); SetWindowTextW(BT[0], b); _snwprintf(b, 64, ONLY ? L"● %ls" : L"%ls", T(L"ONE")); SetWindowTextW(BT[1], b);
-    _snwprintf(b, 64, COLV ? L"● %ls" : L"%ls", T(L"COL")); SetWindowTextW(BT[2], b);
-}
-static void PUT(HWND h, int x, int y, int w, int hh) { MoveWindow(h, x, y, w > 1 ? w : 1, hh > 1 ? hh : 1, TRUE); }
-static void layout(void) {
-    RECT r; GetClientRect(SIDE, &r); MoveWindow(VW, 0, 0, r.right, r.bottom, TRUE); int W = r.right, g = S(4), bh = S(24);
-    int bw = S(66); PUT(BT[0], S(6), S(6), bw, bh); PUT(BT[1], S(6) + bw + g, S(6), bw, bh); PUT(BT[2], S(6) + 2 * (bw + g), S(6), bw + S(12), bh); PUT(BT[3], W - S(6) - S(30), S(6), S(30), bh);
-    int y = S(6) + bh + g; { int n = 7, w = (W - S(12) - g * (n - 1)) / n; for (int k = 0; k < n; k++) PUT(BT[4 + k], S(6) + k * (w + g), y, w, bh); }
-    y += bh + g; { int n = 4, w = (W - S(12) - g * (n - 1)) / n; for (int k = 0; k < n; k++) PUT(BT[11 + k], S(6) + k * (w + g), y, w, bh); }
-    y += bh + S(6);
-    int rh = S(26); PROPH = rh * 8 + S(8); int rest = r.bottom - y - PROPH - S(2); int th = rest * 2 / 5; if (th > S(220)) th = S(220); if (th < S(54)) th = S(54); if (rest - th < S(120)) { th = rest / 3; if (th < S(40)) th = S(40); }   /* 미리보기를 먼저 (좁으면 트리를 줄임) */
-    PUT(TREE, 0, y, W, th); y += th + S(2);
-    PUT(PROP, 0, y, W, PROPH);
-    { int lw = S(70), x0 = S(6) + lw, fw = (W - x0 - S(6) - 2 * g) / 3, yy = S(4);
-      for (int k = 0; k < 8; k++) PUT(PL[k], S(6), yy + k * rh + S(3), lw - S(4), rh - S(6));
-      PUT(E_ID, x0, yy, fw * 2 + g, rh - S(4)); PUT(L_KIND, x0 + 2 * (fw + g), yy + S(3), fw, rh - S(6));
-      for (int row = 0; row < 3; row++) for (int a = 0; a < 3; a++) PUT(E_V[row * 3 + a], x0 + a * (fw + g), yy + (row + 1) * rh, fw, rh - S(4));
-      PUT(E_COL, x0, yy + 4 * rh, fw, rh - S(4)); PUT(B_PICK, x0 + fw + g, yy + 4 * rh, S(26), rh - S(4)); PUT(C_FACE, x0 + fw + g + S(30), yy + 4 * rh, W - S(6) - (x0 + fw + g + S(30)), S(200));
-      PUT(C_BODY, x0, yy + 5 * rh, fw, S(200)); PUT(E_SIDES, x0 + 2 * (fw + g), yy + 5 * rh, fw, rh - S(4));
-      for (int a = 0; a < 3; a++) PUT(E_V[9 + a], x0 + a * (fw + g), yy + 6 * rh, fw, rh - S(4));
-      for (int a = 0; a < 3; a++) PUT(E_V[12 + a], x0 + a * (fw + g), yy + 7 * rh, fw, rh - S(4)); }
-    y += PROPH; PUT(PREV, 0, y, W, r.bottom - y);
-}
-static LRESULT CALLBACK PropProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
-    switch (m) {
-    case WM_ERASEBKGND: { RECT r; GetClientRect(h, &r); HBRUSH b = CreateSolidBrush(H->color(JDH_C_PANEL)); FillRect((HDC)wp, &r, b); DeleteObject(b); return 1; }
-    case WM_PAINT: { PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); if (E_SIDES && IsWindowEnabled(E_SIDES)) { RECT er; GetWindowRect(E_SIDES, &er); MapWindowPoints(NULL, h, (POINT *)&er, 2); SetBkMode(dc, TRANSPARENT); SetTextColor(dc, H->color(JDH_C_DIM)); HGDIOBJ of = SelectObject(dc, FN);
-            RECT t = {er.left - S(60), er.top, er.left - S(4), er.bottom}; DrawTextW(dc, T(L"P_SIDES"), -1, &t, DT_RIGHT | DT_VCENTER | DT_SINGLELINE); SelectObject(dc, of); } EndPaint(h, &ps); return 0; }
-    case WM_CTLCOLORSTATIC: { HWND c = (HWND)lp; wchar_t cls[16]; GetClassNameW(c, cls, 16); if (_wcsicmp(cls, L"Static")) break;
-        SetBkMode((HDC)wp, TRANSPARENT); SetTextColor((HDC)wp, c == L_KIND ? H->color(JDH_C_TEXT) : H->color(JDH_C_DIM)); static HBRUSH b; static COLORREF bc = 1; COLORREF cc = H->color(JDH_C_PANEL); if (!b || bc != cc) { if (b) DeleteObject(b); b = CreateSolidBrush(cc); bc = cc; } return (LRESULT)b; }
-    case WM_DRAWITEM: { DRAWITEMSTRUCT *d = (DRAWITEMSTRUCT *)lp; if (d->CtlID != ID_PPICK) break; COLORREF c = H->color(JDH_C_PANEL);
-        if (SELN >= 0 && SELN < NN && !isGroup(SELN)) { Node *n = &ND[SELN]; c = hexC(FACE > 0 && n->fcol[FACE - 1][0] ? n->fcol[FACE - 1] : n->color, c); }
-        HBRUSH b = CreateSolidBrush(c); FillRect(d->hDC, &d->rcItem, b); DeleteObject(b); FrameRect(d->hDC, &d->rcItem, (HBRUSH)GetStockObject(GRAY_BRUSH)); return TRUE; }
-    case WM_COMMAND: {
-        int id = LOWORD(wp), code = HIWORD(wp);
-        if (id == ID_PPICK) { pickColor(); return 0; }
-        if (id == ID_PFACE && code == CBN_SELCHANGE) { FACE = (int)SendMessageW(C_FACE, CB_GETCURSEL, 0, 0); if (FACE < 0) FACE = 0; propLoad(); return 0; }
-        if (id == ID_PBODY && code == CBN_SELCHANGE && SELN >= 0 && SELN < NN && !isGroup(SELN)) { int b = (int)SendMessageW(C_BODY, CB_GETCURSEL, 0, 0); Node *n = &ND[SELN]; if (b < 0 || b == n->body) return 0; snap(); if (!n->body) { n->rest = 0.3; n->nograv = 0; } n->body = b;
-            if (b == 1) { for (int a = 0; a < 3; a++) n->bs[a] = fabs(n->s[a]); if (!strcmp(n->kind, "plane")) n->bs[1] = 0.05; } if (b == 2) n->brad = fmax(fabs(n->s[0]), fmax(fabs(n->s[1]), fabs(n->s[2]))) / 2;
-            memset(n->bo, 0, sizeof n->bo); if (!b) memset(n->cm, 0, sizeof n->cm);
-            groupsCm(); refresh(1); return 0; }
-        break; }
-    }
-    return DefWindowProcW(h, m, wp, lp);
-}
-static LRESULT CALLBACK ViewProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
-    switch (m) {
-    case WM_ERASEBKGND: { RECT r; GetClientRect(h, &r); HBRUSH b = CreateSolidBrush(H->color(JDH_C_PANEL)); FillRect((HDC)wp, &r, b); DeleteObject(b); return 1; }
-    case WM_PAINT: { PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r); SetBkMode(dc, TRANSPARENT); HGDIOBJ of = SelectObject(dc, FB); SetTextColor(dc, H->color(JDH_C_DIM));
-        RECT t = {S(6) + S(66) * 3 + S(32), S(6), r.right - S(42), S(30)}; DrawTextW(dc, SRC[0] ? SRC : L"ModelList", -1, &t, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS); SelectObject(dc, of); EndPaint(h, &ps); return 0; }
-    case WM_COMMAND:
-        switch (LOWORD(wp)) {
-        case ID_ALL: case ID_ONE: ONLY = LOWORD(wp) == ID_ONE; btnText(); fitView(); InvalidateRect(PREV, NULL, FALSE); return 0;
-        case ID_COL: COLV = !COLV; btnText(); InvalidateRect(PREV, NULL, FALSE); return 0;
-        case ID_FULL: setFull(!FULL); return 0;
-        case ID_CUBE: addShape(0); return 0; case ID_BALL: addShape(1); return 0; case ID_PLANE: addShape(2); return 0; case ID_POLY: addShape(3); return 0;
-        case ID_GROUP: groupChecked(); return 0; case ID_UNGROUP: ungroupSel(); return 0; case ID_DEL: delSel(); return 0;
-        case ID_COPY: doCopy(); return 0; case ID_PASTE: doPaste(); return 0; case ID_OPEN: fileDlg(0); return 0; case ID_SAVE: fileDlg(1); return 0;
-        }
-        break;
-    case WM_NOTIFY: { NMHDR *nh = (NMHDR *)lp;
-        if (nh->hwndFrom == TREE && nh->code == TVN_SELCHANGEDW) { NMTREEVIEWW *tv = (NMTREEVIEWW *)lp; if (tv->itemNew.hItem && tv->action != TVC_UNKNOWN) { SELN = (int)tv->itemNew.lParam; FACE = 0; if (ONLY) fitView(); propLoad(); InvalidateRect(PREV, NULL, FALSE); } }
-        if (nh->hwndFrom == TREE && nh->code == TVN_KEYDOWN && ((NMTVKEYDOWN *)lp)->wVKey == VK_DELETE) { delSel(); return 0; } break; }
-    }
-    return DefWindowProcW(h, m, wp, lp);
-}
 static LRESULT CALLBACK SideProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     LRESULT r = CallWindowProcW(OLDSIDE, h, m, wp, lp);
     if (m == WM_SIZE && VW) layout();
@@ -695,40 +793,24 @@ JDH_PLUGIN int modellist_code_in(const char *code) { if (!H || !code) return 0; 
 JDH_PLUGIN char *modellist_code_out(int full) { Buf b = {0}; emitAll(&b, full, NULL); return b.s; }
 JDH_PLUGIN void modellist_free(void *p) { free(p); }
 
-static void onEvent(int ev, const wchar_t *arg, void *ud) { (void)arg; (void)ud; if (ev == JDH_EV_THEME) { TreeView_SetBkColor(TREE, H->color(JDH_C_PANEL)); TreeView_SetTextColor(TREE, H->color(JDH_C_TEXT)); InvalidateRect(VW, NULL, TRUE); InvalidateRect(PROP, NULL, TRUE); InvalidateRect(PREV, NULL, FALSE); } }
+
+static void onEvent(int ev, const wchar_t *arg, void *ud) { (void)arg; (void)ud; if (ev == JDH_EV_THEME && PREV) InvalidateRect(PREV, NULL, FALSE); }
 JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     if (h->api < 2 || !h->side) { if (h->log) h->log(L"[ModelList] 이 Dev. 에는 오른쪽 사이드바가 없습니다 (0.9.3c 부터)"); return 0; }
     H = h;
     { HDC d = GetDC(NULL); DPI = GetDeviceCaps(d, LOGPIXELSY); ReleaseDC(NULL, d); if (DPI < 96) DPI = 96; }
     FN = CreateFontW(-S(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     FB = CreateFontW(-S(13), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    FS = CreateFontW(-S(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    FI = CreateFontW(-S(16), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI Symbol");
     SIDE = h->side(L"ModelList", L"◆"); if (!SIDE) return 0;
     HINSTANCE hi = GetModuleHandleW(NULL);
     WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = ViewProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = L"JBModelListView"; RegisterClassExW(&wc);
-    wc.lpfnWndProc = PropProc; wc.lpszClassName = L"JBModelListProp"; RegisterClassExW(&wc);
-    wc.lpfnWndProc = PrevProc; wc.lpszClassName = L"JBModelListPrev"; wc.style = CS_DBLCLKS; RegisterClassExW(&wc);
+    wc.lpfnWndProc = PrevProc; wc.lpszClassName = L"JBModelListPrev"; wc.style = CS_DBLCLKS; wc.hCursor = NULL; RegisterClassExW(&wc);
     VW = CreateWindowExW(0, L"JBModelListView", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10, SIDE, NULL, hi, NULL);
-    static const wchar_t *BK[NB] = {L"", L"", L"", L"□", L"ADD_CUBE", L"ADD_BALL", L"ADD_PLANE", L"ADD_POLY", L"GROUP", L"UNGROUP", L"DEL", L"COPY", L"PASTE", L"OPEN", L"SAVE"};
-    for (int k = 0; k < NB; k++) { BT[k] = CreateWindowExW(0, L"BUTTON", k >= 4 ? T(BK[k]) : BK[k], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 0, 10, 10, VW, (HMENU)(INT_PTR)(ID_ALL + k), hi, NULL); SendMessageW(BT[k], WM_SETFONT, (WPARAM)FN, FALSE); }
-    TREE = CreateWindowExW(0, WC_TREEVIEWW, L"", WS_CHILD | WS_VISIBLE | TVS_HASLINES | TVS_LINESATROOT | TVS_HASBUTTONS | TVS_SHOWSELALWAYS | TVS_CHECKBOXES, 0, 0, 10, 10, VW, NULL, hi, NULL);
-    PROP = CreateWindowExW(0, L"JBModelListProp", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10, VW, NULL, hi, NULL);
-    PREV = CreateWindowExW(WS_EX_ACCEPTFILES, L"JBModelListPrev", L"", WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, VW, NULL, hi, NULL);
-    static const wchar_t *PK[8] = {L"P_ID", L"P_POS", L"P_ROT", L"P_SCALE", L"P_COLOR", L"P_BODY", L"P_BSIZE", L"P_CM"};
-    for (int k = 0; k < 8; k++) { PL[k] = CreateWindowExW(0, L"STATIC", T(PK[k]), WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 10, 10, PROP, NULL, hi, NULL); SendMessageW(PL[k], WM_SETFONT, (WPARAM)FN, FALSE); }
-    #define MKED(var, id) do { var = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 10, 10, PROP, (HMENU)(INT_PTR)(id), hi, NULL); SendMessageW(var, WM_SETFONT, (WPARAM)FN, FALSE); OLDED = (WNDPROC)SetWindowLongPtrW(var, GWLP_WNDPROC, (LONG_PTR)EdProc); } while (0)
-    MKED(E_ID, ID_PID); for (int k = 0; k < 15; k++) MKED(E_V[k], ID_PV + k); MKED(E_COL, ID_PCOL); MKED(E_SIDES, ID_PSIDES);
-    L_KIND = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 10, 10, PROP, NULL, hi, NULL); SendMessageW(L_KIND, WM_SETFONT, (WPARAM)FN, FALSE);
-    B_PICK = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 10, 10, PROP, (HMENU)ID_PPICK, hi, NULL);
-    C_FACE = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWNLIST, 0, 0, 10, 10, PROP, (HMENU)ID_PFACE, hi, NULL); SendMessageW(C_FACE, WM_SETFONT, (WPARAM)FN, FALSE);
-    SendMessageW(C_FACE, CB_ADDSTRING, 0, (LPARAM)T(L"F_ALL")); for (int k = 1; k <= 6; k++) { wchar_t t[48]; _snwprintf(t, 48, T(L"F_N"), k); t[47] = 0; SendMessageW(C_FACE, CB_ADDSTRING, 0, (LPARAM)t); }
-    C_BODY = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWNLIST, 0, 0, 10, 10, PROP, (HMENU)ID_PBODY, hi, NULL); SendMessageW(C_BODY, WM_SETFONT, (WPARAM)FN, FALSE);
-    SendMessageW(C_BODY, CB_ADDSTRING, 0, (LPARAM)T(L"B_NONE")); SendMessageW(C_BODY, CB_ADDSTRING, 0, (LPARAM)T(L"B_BOX")); SendMessageW(C_BODY, CB_ADDSTRING, 0, (LPARAM)T(L"B_BALL"));
-    { HWND tip = CreateWindowExW(0, TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_ALWAYSTIP, 0, 0, 0, 0, VW, NULL, hi, NULL);
-      struct { HWND w; const wchar_t *k; } tt[] = {{BT[3], L"TIP_FULL"}, {BT[8], L"TIP_GROUP"}, {BT[11], L"TIP_COPY"}, {BT[12], L"TIP_PASTE"}, {E_V[12], L"TIP_CM"}, {E_V[13], L"TIP_CM"}, {E_V[14], L"TIP_CM"}};
-      for (unsigned k = 0; k < sizeof tt / sizeof tt[0]; k++) { TOOLINFOW ti; ZeroMemory(&ti, sizeof ti); ti.cbSize = sizeof ti; ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS; ti.hwnd = GetParent(tt[k].w); ti.uId = (UINT_PTR)tt[k].w; ti.lpszText = (LPWSTR)T(tt[k].k); SendMessageW(tip, TTM_ADDTOOLW, 0, (LPARAM)&ti); } }
-    SendMessageW(TREE, WM_SETFONT, (WPARAM)FN, FALSE);
-    TreeView_SetBkColor(TREE, h->color(JDH_C_PANEL)); TreeView_SetTextColor(TREE, h->color(JDH_C_TEXT));
-    btnText(); propLoad();
+    PREV = CreateWindowExW(WS_EX_ACCEPTFILES, L"JBModelListPrev", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10, VW, NULL, hi, NULL);
+    EDC = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | ES_AUTOHSCROLL, 0, 0, 10, 10, PREV, NULL, hi, NULL); SendMessageW(EDC, WM_SETFONT, (WPARAM)FS, FALSE);
+    OLDEDC = (WNDPROC)SetWindowLongPtrW(EDC, GWLP_WNDPROC, (LONG_PTR)EdcProc);
     OLDSIDE = (WNDPROC)SetWindowLongPtrW(SIDE, GWLP_WNDPROC, (LONG_PTR)SideProc);
     layout();
     h->command(T(L"MENU"), L"Ctrl+Shift+M", toggle, NULL);
@@ -736,4 +818,4 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     if (h->key) h->key(onKey, NULL);
     return 1;
 }
-JDH_PLUGIN void jdh_plugin_stop(void) { for (int k = 0; k < NU; k++) free(UNDO[k].n); free(ND); free(TB); DeleteObject(FN); DeleteObject(FB); }
+JDH_PLUGIN void jdh_plugin_stop(void) { for (int k = 0; k < NU; k++) free(UNDO[k].n); free(ND); free(TB); DeleteObject(FN); DeleteObject(FB); DeleteObject(FS); DeleteObject(FI); }

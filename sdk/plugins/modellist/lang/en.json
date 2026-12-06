@@ -4,8 +4,8 @@
   "K_CUBE": "cube",
   "K_SPHERE": "sphere",
   "K_PLANE": "plane",
-  "EMPTY": "No model.\r\n\r\nMake one with 「Cube」 · 「Ball」 · 「Plate」 · 「Polygon」 above, or read code with 「Paste」 · 「Open」.\r\nYou can also, in the Emulator tab: ▶ Run → 「Edit」 → click a 3D object or group, then 「ModelList」.",
-  "HINT": "Drag = orbit · click = select · wheel = closer / farther · double-click = reset view · drop an image on a face = texture",
+  "EMPTY": "No model.\r\n\r\nUse the left icon 「+」 (Create) for a cube · ball · plate · polygon, or 「{ }」 (Code) to paste or open code.\r\nYou can also, in the Emulator tab: ▶ Run → 「Edit」 → click a 3D object or group, then 「ModelList」.",
+  "HINT": "Drag = orbit · click = select · wheel = closer / farther · drag a value = adjust (Shift = fine) · click a value = type · drop an image on a face = texture",
   "ALL": "All",
   "ONE": "This only",
   "COL": "Colliders",
@@ -52,5 +52,10 @@
   "M_TEX": "Texture: %ls → %ls",
   "M_TEXOUT": "The image is outside the project — put it in the project folder so it is packed on export (the path was kept as is).",
   "M_NOTEX": "Only image files (.png · .jpg · .gif · .bmp · .webp) can be dropped on a face.",
-  "FILTER": "JawBreaker code (*.jb)"
+  "FILTER": "JawBreaker code (*.jb)",
+  "N_TREE": "Nodes",
+  "N_PROP": "Properties",
+  "N_ADD": "Create",
+  "N_CODE": "Code",
+  "N_VIEW": "View"
 }
