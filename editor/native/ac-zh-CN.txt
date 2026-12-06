@@ -396,6 +396,7 @@ SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · 烟推动
 SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · 可见浓度 (0 ~ 10)
 SteamFunk	density	func	("id", pos) → float	density("$0", [0, 0, 0])	SteamFunk · 该位置的烟浓度
 SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · 烟的总量
+GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项目的 3D (不支持则用原绘制)
 @stmt	if	snippet		if [$0]{\n    \n}	条件语句
 @stmt	else	snippet		else{\n    $0\n}	其他情况
 @stmt	else if	snippet		else if [$0]{\n    \n}	另一个条件

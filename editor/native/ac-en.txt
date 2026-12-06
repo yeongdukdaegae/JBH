@@ -396,6 +396,7 @@ SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · how stron
 SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · visible thickness (0 – 10)
 SteamFunk	density	func	("id", pos) → float	density("$0", [0, 0, 0])	SteamFunk · smoke density at that spot
 SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · total amount of smoke
+GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the GPU (OpenGL · falls back if unavailable)
 @stmt	if	snippet		if [$0]{\n    \n}	condition
 @stmt	else	snippet		else{\n    $0\n}	otherwise
 @stmt	else if	snippet		else if [$0]{\n    \n}	another condition

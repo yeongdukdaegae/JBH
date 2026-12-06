@@ -686,6 +686,21 @@ jobs:
             if (-not ($k.B -gt $k.R * 2 -and $k.B -gt 50)) { Write-Host "✖ obJector 큐브의 x+ 면 (파랑) 이 그려지지 않았습니다: $k"; $bad++ }
             $bm.Dispose()
           } else { Write-Host '✖ obJector 화면을 저장하지 못했습니다 (oje.png)'; $bad++ }
+          # GLManager (0.9.7): glm.setGL(); — 같은 obJector 시험이 GPU (OpenGL 3.3) 로든 원래 그리기로든 같은 결과 · --log 에 어느 쪽인지 남김 (CI 의 Windows 는 보통 GPU 없음 = 원래 그리기)
+          dist\bin\jdh.exe new project GlGame > $null; Copy-Item tests\fixtures\gl-main.jb GlGame\main.jb -Force
+          Copy-Item tests\fixtures\oje-torus.obj, tests\fixtures\oje-torus.mtl GlGame\ -Force; Copy-Item tests\fixtures\plgtex-grid.png GlGame\oje-grid.png -Force
+          dist\bin\jdh.exe build exe GlGame -o GlGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ GLManager EXE 를 만들지 못했습니다'; $bad++ }
+          $p = Start-Process .\GlGame.exe -ArgumentList '--log', '--keys', '700:click@70;-70:d,800:click@70;-70:u', '--shot', 'gl.png', '--shot-at', '3500' -RedirectStandardOutput gl-out.txt -RedirectStandardError gl-err.txt -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill() }
+          $go = Get-Content gl-out.txt -Encoding utf8; $ge = @(Get-Content gl-err.txt -Encoding utf8); $go; $ge | Where-Object { "$_" -like '*GLManager*' }
+          foreach ($e in @('oje faces #ffffff #4080e0 #e08040 torus #ffffff #e63333', 'oje clone #4080e0 x=3 z=-2.5', 'oje button box_2=1')) { if ($go -notcontains $e) { Write-Host "✖ 없음 (GLManager): $e"; $bad++ } }
+          if (-not ($ge | Where-Object { "$_" -like '*GLManager:*' })) { Write-Host '✖ GLManager 가 --log 에 GPU / 원래 그리기 중 무엇인지 남기지 않았습니다'; $bad++ }
+          if (Test-Path gl.png) {
+            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\gl.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
+            $k = $bm.GetPixel([int]($bm.Width / 2 + 70 * $u), [int]($bm.Height / 2 + 70 * $u)); "gl box_2 pixel=$k"
+            if (-not ($k.B -gt $k.R * 2 -and $k.B -gt 50)) { Write-Host "✖ GLManager: 큐브의 x+ 면 (파랑) 이 그려지지 않았습니다: $k"; $bad++ }
+            $bm.Dispose()
+          } else { Write-Host '✖ GLManager 화면을 저장하지 못했습니다 (gl.png)'; $bad++ }
           # obJector 모델 형식 (0.9.6a): glTF (.gltf + .bin + data: 버퍼 · 마디 변환 · 띠 · 부채) · .glb (안에 든 PNG 텍스쳐) · STL (바이너리 · "solid" 머리) · PLY (ascii · 꼭짓점 색 평균) — 부분 색 · --log 의 개수 줄 · 화면 가운데 (glb 텍스쳐 = 초록)
           dist\bin\jdh.exe new project MdlGame > $null; Copy-Item tests\fixtures\mdl-main.jb MdlGame\main.jb -Force
           Copy-Item tests\fixtures\mdl-box.gltf, tests\fixtures\mdl-box.bin, tests\fixtures\mdl-tex.glb, tests\fixtures\mdl-cube.stl, tests\fixtures\mdl-tri.ply MdlGame\ -Force
@@ -1073,7 +1088,7 @@ jobs:
           Get-Content jbdev-shot.log -Encoding utf8
           $bad = 0
           foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=17 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
+          if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=18 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac items=[1-9][0-9]* first=' -Quiet -Encoding utf8)) { Write-Host '✖ jaw. 자동완성 목록이 뜨지 않았습니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] edit a\|b\|    // a\|c\|? del=a\|b\|c\|? zoom=150 gut=1' -Quiet -Encoding utf8)) { Write-Host '✖ 편집 메뉴 (줄 복제 · 옮기기 · 주석 · 들여쓰기 · 삭제 · 글자 크기) 결과가 다릅니다'; $bad++ }
           if (-not (Select-String -Path jbdev-shot.log -Pattern 'doc jawbreaker.jbl lines=[1-9][0-9]+ ro=1' -Quiet -Encoding utf8)) { Write-Host '✖ 내장 설명서를 읽기 전용으로 열지 못했습니다'; $bad++ }

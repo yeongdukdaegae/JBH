@@ -1024,6 +1024,7 @@ int exec(Node *s, Env *env) {
         }
         else if (s->target == M_METH) r = methCall(s, env, NULL);
         else if (s->target == M_BELONG) r = gfx_belong(s, env);
+        else if (s->target == M_GLM) r = S_OK;   /* glm.setGL(); 은 검사 때 정함 (P.gl) */
         else r = gfx_call(s, env);
         if (r == S_OK && C.sig) { r = C.sig; C.sig = 0; }   /* 값 함수 안의 sendto · 귀속 해제 */
         return r;

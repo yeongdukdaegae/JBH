@@ -1,0 +1,26 @@
+// GLManager — GPU (OpenGL) 3D drawing (read-only manual · 0.9.7)
+// Draws obJector's 3D scene on the graphics card (GPU). Write it once in any file of the project and it is on for the whole project.
+//
+// ── Use ───────────────────────────────
+//   Use GLManager call glm;
+//   glm.setGL();                     draw this project's 3D on the GPU (decided when the project is checked, not when the line runs, so it does not matter where it is)
+//
+// ── What changes ───────────────────────
+//   · Depth buffer — objects that go into each other · overlapping faces are drawn front-to-back per pixel (the original drawing sorts whole triangles, far ones first)
+//   · Perspective-correct textures — textures do not bend even without splitting triangles (fewer triangles)
+//   · 2D (UI · text) and SteamFunk gas are drawn as before
+//   · oje.setAntiAliasing is not used with GPU drawing yet
+//
+// ── PCs that cannot ─────────────────────
+//   If OpenGL 3.3 is not available or the GPU window cannot be made, the game runs with the original drawing (no error · the reason goes to --log).
+//   HTML · APK (jdh build html · apk) and JawBreaker Lite keep the original drawing (glm.setGL is ignored).
+//   Uses 20 ~ 60 MB more memory (graphics driver).
+//
+// ── Example ───────────────────────────
+//   Use obJector call oje;
+//   Use GLManager call glm;
+//   run{
+//       glm.setGL();
+//       oje.setDisplay();
+//       oje.setupObject();
+//   }

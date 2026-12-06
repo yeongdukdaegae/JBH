@@ -396,6 +396,7 @@ SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · 煙が体
 SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · 見える濃さ (0 ~ 10)
 SteamFunk	density	func	("id", pos) → float	density("$0", [0, 0, 0])	SteamFunk · その位置の煙の濃さ
 SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · 煙の全体量
+GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を GPU (OpenGL) で (使えなければ元の描画)
 @stmt	if	snippet		if [$0]{\n    \n}	条件文
 @stmt	else	snippet		else{\n    $0\n}	それ以外の場合
 @stmt	else if	snippet		else if [$0]{\n    \n}	別の条件
