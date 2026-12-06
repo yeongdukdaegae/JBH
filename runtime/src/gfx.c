@@ -5116,17 +5116,24 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
     if (!strcmp(w[0], "collider") && n >= 2) { BOX_VIS = !strcmp(w[1], "on"); redraw(); snprintf(out, cap, "ok"); return; }
     snprintf(out, cap, "err 모르는 명령: %s", w[0]);
 }
-static void emuBox(Obj *o, double *lo, double *hi) {   /* 오브젝트 (부분 · 묶음) 를 감싸는 축 상자 */
-    if (o->m3 && o->m3->grp) { JGrp *G = o->m3->grp; for (int i = 0; i < G->n; i++) emuBox(G->ch[i], lo, hi); return; }
+static void emuBox(Obj *o, const double *G, const double *gp, double *lo, double *hi) {   /* 부분들의 꼭짓점을 묶음의 좌표 (G = 묶음 돌림 · gp = 묶음 위치) 로 → 상자 */
+    if (o->m3 && o->m3->grp) { JGrp *P = o->m3->grp; for (int i = 0; i < P->n; i++) emuBox(P->ch[i], G, gp, lo, hi); return; }
     double R[9], h[3] = {fabs(o->scale[0]) / 2, fabs(o->scale[1]) / 2, fabs(o->m3->sz) / 2}, c[3] = {o->pos[0], o->pos[1], o->m3->z}; rotMat(o->m3->rot, R);
-    for (int a = 0; a < 3; a++) { double e = fabs(R[a * 3]) * h[0] + fabs(R[a * 3 + 1]) * h[1] + fabs(R[a * 3 + 2]) * h[2]; lo[a] = fmin(lo[a], c[a] - e); hi[a] = fmax(hi[a], c[a] + e); }
+    for (int k = 0; k < 8; k++) {
+        double l[3] = {k & 1 ? h[0] : -h[0], k & 2 ? h[1] : -h[1], k & 4 ? h[2] : -h[2]}, w[3];
+        for (int a = 0; a < 3; a++) w[a] = c[a] + R[a * 3] * l[0] + R[a * 3 + 1] * l[1] + R[a * 3 + 2] * l[2] - gp[a];
+        for (int a = 0; a < 3; a++) { double v = G[a] * w[0] + G[3 + a] * w[1] + G[6 + a] * w[2]; lo[a] = fmin(lo[a], v); hi[a] = fmax(hi[a], v); }   /* Gᵀ w */
+    }
 }
 int gfx_emu_outline(double *c, double *h, double *R, int *dim) {
     if (!EMU_OUTLINE) return 0; Obj *o = obj_get(EMU_OUTLINE); if (!o || o->dead || !live(o)) return 0;
-    static const double I[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
     if (o->kind == OK_M3D && o->m3) {
         *dim = 3;
-        if (o->m3->grp) { double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300}; emuBox(o, lo, hi); if (lo[0] > hi[0]) return 0; for (int a = 0; a < 3; a++) { c[a] = (lo[a] + hi[a]) / 2; h[a] = (hi[a] - lo[a]) / 2; } memcpy(R, I, sizeof I); return 1; }
+        if (o->m3->grp) {   /* 묶음 = 묶음과 같이 돈 상자 (예전: 세계 축 상자라 묶음이 기울어도 안 기울었음) */
+            double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300}, gp[3] = {o->pos[0], o->pos[1], o->m3->z}; rotMat(o->m3->rot, R); emuBox(o, R, gp, lo, hi); if (lo[0] > hi[0]) return 0;
+            for (int a = 0; a < 3; a++) h[a] = (hi[a] - lo[a]) / 2;
+            for (int a = 0; a < 3; a++) { double m[3] = {(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2}; c[a] = gp[a] + R[a * 3] * m[0] + R[a * 3 + 1] * m[1] + R[a * 3 + 2] * m[2]; }
+            return 1; }
         c[0] = o->pos[0]; c[1] = o->pos[1]; c[2] = o->m3->z; h[0] = fabs(o->scale[0]) / 2; h[1] = fabs(o->scale[1]) / 2; h[2] = fabs(o->m3->sz) / 2; rotMat(o->m3->rot, R); return 1;
     }
     if (o->kind == OK_F3D) return 0;
@@ -5135,7 +5142,7 @@ int gfx_emu_outline(double *c, double *h, double *R, int *dim) {
 int gfx_emu_pivot(double *p, double *R, double *s, double *rot, int *dim) {   /* (0.9.6b) 손잡이 자리 = 오브젝트의 pos (묶음 = 무게 중심) · R = 돌림 · s = 크기 · rot = 각도 */
     if (!EMU_OUTLINE) return 0; Obj *o = obj_get(EMU_OUTLINE); if (!o || o->dead || !live(o) || o->kind == OK_F3D) return 0;
     static const double I[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-    if (o->kind == OK_M3D && o->m3) { *dim = o->m3->grp ? 4 : 3; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3->z; if (o->m3->grp) memcpy(R, I, sizeof I); else rotMat(o->m3->rot, R); s[0] = o->scale[0]; s[1] = o->scale[1]; s[2] = o->m3->sz; memcpy(rot, o->m3->rot, sizeof(double) * 3); return 1; }
+    if (o->kind == OK_M3D && o->m3) { *dim = o->m3->grp ? 4 : 3; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3->z; rotMat(o->m3->rot, R); s[0] = o->scale[0]; s[1] = o->scale[1]; s[2] = o->m3->sz; memcpy(rot, o->m3->rot, sizeof(double) * 3); return 1; }
     *dim = o->ui ? 5 : 2; p[0] = o->pos[0] + nudX(o); p[1] = o->pos[1] + nudY(o); p[2] = 0; memcpy(R, I, sizeof I); s[0] = o->scale[0]; s[1] = o->scale[1]; s[2] = 1; rot[0] = rot[1] = 0; rot[2] = o->angle; return 1;
 }
 static int ojeCall(Node *c, Env *env, const char *n) {
