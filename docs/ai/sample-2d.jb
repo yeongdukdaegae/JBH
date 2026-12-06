@@ -1,0 +1,31 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+// 2D 뼈대: ← → 로 판을 움직여 떨어지는 공을 받기 (받으면 1 점 · 놓치면 0 점부터)
+var int call score = 0;
+func drop(){   // 공을 위쪽 아무 데나 다시 놓음
+    obj.ball.Xpos = jaw.random(-300, 300);
+    obj.ball.Ypos = 300;
+    col.setVelocity("ball", [0, 0]);
+}
+run{
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    dis.setDisplayColor("#1d2230");
+    dis.disableScreenScale();
+    dis.setObject([0, -300], "pad", [160, 24], "#4de2b4");
+    dis.setObjCyl([0, 300], "ball", 20, "#ff5d8f");
+    col.setCollider([0, 300], [40, 40], "ball", 0.9, true);
+    dis.setText([0, 320], "점수 0", "score", 28, false, "#ffffff");
+    loop{
+        if [jaw.isKeyInput("left")]{ obj.pad.Xpos = obj.pad.Xpos - 8; }
+        if [jaw.isKeyInput("right")]{ obj.pad.Xpos = obj.pad.Xpos + 8; }
+        if [obj.ball.Ypos < -270]{   // 판 높이까지 내려옴
+            if [jaw.abs(obj.ball.Xpos - obj.pad.Xpos) < 100]{ score = score + 1; } else{ score = 0; }
+            obj.score.Text = "점수 " + score;
+            drop();
+        }
+        dis.waitF(1);
+    }
+}

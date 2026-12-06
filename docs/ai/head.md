@@ -1,0 +1,154 @@
+# Jawbreaker 엔진 설명서 — 0.9.7 (바이브코딩용)
+
+> 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
+> 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
+> 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
+> 기준: JDH 0.9.7 · 엔진 1.9.2 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦)
+
+---
+
+## 1. AI 에게 — 먼저 읽을 것
+
+Jawbreaker 는 이 저장소 주인이 만든 **독자 언어 + 게임 엔진** 입니다. C · JavaScript · Python 과 비슷해 보이지만 **문법이 다릅니다.**
+학습 데이터에 없는 언어이므로, 아래 규칙과 부록의 명령어 목록에 **있는 것만** 쓰십시오. 없는 명령어 · 문법을 지어내지 마십시오.
+확실하지 않으면 부록에서 그 라이브러리의 설명을 찾아 그대로 따르십시오.
+
+결과물은 보통 **프로젝트 폴더** 하나입니다:
+
+```
+MyGame/
+  project.jbs        ← 꼭 있어야 함
+  main.jb            ← 실행할 파일
+  lib/               ← (선택) .jbl 라이브러리 · .jbx 사용자 라이브러리
+  img/ snd/ …        ← (선택) 그림 · 소리 · 모델
+```
+
+`project.jbs`:
+
+```
+jbs 1
+name = MyGame
+main = main.jb
+```
+
+---
+
+## 2. 꼭 지킬 문법 규칙
+
+| 하고 싶은 것 | Jawbreaker | 쓰면 안 되는 것 |
+|---|---|---|
+| 라이브러리 쓰기 | `Use DisPlayer call dis;` | `import` · `#include` |
+| 변수 | `var int call hp = 10;` | `int hp = 10;` · `let` · `const` |
+| 형식 | `int` `float` `string` `bit` `list` `compound` `matrix[행, 열]` `data` | `bool` · `double` · `array` |
+| 참 · 거짓 | `true` · `false` (bit) | |
+| 조건 | `if [hp > 0]{ … } else if [hp == 0]{ … } else{ … }` | `if (hp > 0)` — 조건은 **대괄호** |
+| 조건 잇기 | `[a > 0] and [b > 0]` · `or` · `xor` · `not [c]` · `&&` `\|\|` 도 됨 | |
+| 반복 | `loop [i < 10]{ … }` · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
+| 반복 탈출 · 처음으로 | `break();` · `return();` | `break;` · `continue;` |
+| 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ return(a + b); }` | `function` · `def` · `return a;` |
+| 값 돌려주기 | `return(값);` (괄호 필수) | `return 값;` |
+| 실행 코드 | 반드시 `run{ … }` 안 | 최상위에 문장 쓰기 |
+| 최상위에 올 수 있는 것 | `Use` · `var` · `func` · `run` 만 | |
+| 문자열 잇기 | `"점수 " + score` · `"Lv." lv` (붙여 쓰기) · `"%score%점"` (끼워 넣기) | `f"…"` · `` `${}` `` |
+| 숫자 → 문자열 | `"" + n` | `str(n)` · `toString()` |
+| 문자열 → 숫자 | `jaw.toInt(s)` · `jaw.toFloat(s)` | `parseInt` |
+| 번호 | **1 부터** (리스트 · 행렬 · 글자) | 0 부터 |
+| 위치 · 크기 | 행렬 `[x, y]` · `[x, y, z]` | 객체 `{x:…}` |
+| 행렬 여러 줄 | `[1, 2 \| 3, 4]` (`,` = 다음 열 · `\|` = 다음 줄) | `[[1,2],[3,4]]` (이것은 compound) |
+| 주석 | `// …` | |
+| 문장 끝 | `;` (블록 `}` 뒤에는 없음) | |
+| 기다리기 | `jaw.wait(ms);` · 화면 프레임 `dis.waitF(1);` (3D 는 `oje.waitF(1);`) | `sleep` |
+| 로그 | `print(값);` | `console.log` |
+| 오브젝트 값 | `obj.id.Xpos` · `obj.id.Ypos` · `obj.id.Xscale` · `obj.id.Text` … (변수처럼 읽고 씀) | `getObject("id").x` |
+| 전역 공유 | `var public int call best;` (선언 때 값 못 넣음 → run 에서 `best = 0;`) | |
+
+**명령어 부르기**: `별칭.명령어(인자);` — 예 `dis.setObject([0, 0], "box", [100, 100], "#ff8800");`
+`jawbreaker` 의 명령은 별칭 없이도 됨 (`print(…)` = `jaw.print(…)` · `wait` · `sin` · `random` …).
+
+**특수 문법** (명령어마다 정해져 있음 · 부록 참고):
+- `… save as ("id")` — 예 `mag.importFile("img/a.png") save as ("hero");`
+- `… to [x, y] for ms` — 예 `dis.moveObj("box") to [200, 0] for 500;`
+- `… as ("변수")` — 예 `jaw.pasteText() as ("s");`
+- `can.bindInput("버튼id") to ("키");`
+
+---
+
+## 3. AI 가 자주 틀리는 것
+
+1. **조건에 소괄호** — `if (x > 0)` ✖ → `if [x > 0]` ✔. `loop` 도 같음.
+2. **`while` · `for` 를 씀** — 없음. `loop [조건]{ }` 를 쓰고 카운터는 직접 올림 (`k = k + 1;` · `++` · `+=` 없음).
+3. **화면을 쓰기 전에 켜지 않음** — 순서: `setDisplay();` → (`setResol(720);`) → `setupObject();` → 오브젝트 만들기.
+4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
+5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:
+   `colliders` · `Canvas` · `Magellan` → `DisPlayer` (또는 `obJector`) / `soundMaster` → `Magellan` / `SeongBin` → `Canvas` /
+   `jook` · `YunMint` · `Fluwery` → `obJector` / `wakppuBall` · `SteamFunk` → `DisPlayer` 또는 `obJector`.
+6. **2D 와 3D 를 한 장면에 섞음** — `DisPlayer` (2D) 와 `obJector` (3D) 는 같은 장면에서 같이 못 씀. 3D (`obJector`) 에서 만든 2D 오브젝트 (`oje.setText` · `oje.setObject`) 는 **화면에 고정된 UI** 입니다.
+7. **3D 크기를 반지름으로 줌** — `oje.setSphere([x, y, z], [지름x, 지름y, 지름z], "id", 색)` 은 **지름 행렬**, `jook.setBall([x, y, z], 반지름, "id", 탄성, 중력)` 은 **반지름 숫자**. 명령마다 부록의 인자 순서를 그대로 따르십시오.
+8. **그림 오브젝트만 만들고 물리를 기대함** — 물리는 따로: 2D `col.setCollider(…)` · 3D `jook.setBox(…)` / `jook.setBall(…)` 를 **같은 id** 로.
+9. **바닥이 떨어짐** — 움직이지 않을 몸은 `col.setAnchor("id", true);` · `jook.setAnchor("id", true);` (중력 false 로 만들어도 밀리면 움직임).
+10. **식 안의 함수에서 기다림** — 값을 돌려주는 함수를 식 안에서 부르면 끝까지 한 번에 실행되므로 그 안에서 `wait` · `waitF` · `… for ms` · `sendto` 를 못 씀.
+11. **리스트에 행렬 · 리스트를 넣음** — `list` 는 숫자 · 문자열만. 섞으려면 `compound`.
+12. **없는 키 이름** — `isKeyInput` 은 `"a"`~`"z"` · `"0"`~`"9"` · `"space"` `"enter"` `"esc"` `"tab"` `"backspace"` `"up"` `"down"` `"left"` `"right"` `"shift"` `"ctrl"` `"alt"`.
+13. **문자열 안 `%`** — `"%이름%"` 은 변수로 바뀜. 글자 `%` 는 `%%`.
+14. **각도 단위** — `sin` · `cos` · 회전은 **도**. 라디안은 `sinRad` 처럼 끝에 `Rad`.
+15. **좌표계** — 2D: 화면 가운데가 (0, 0) · 오른쪽 · **위쪽이 +** · 단위 = `setResol(n)` 이면 짧은 쪽이 n. 3D: y 가 위.
+16. **시범적 기능** — 패치노트에 「(시범적 기능)」 이라고 적힌 것 (예: `jook.groupizeObj` · `jook.obj.id.isTouched`) 은 Dev. 설정 「중요 설정」 의 「시범적 기능」 을 켜야 검사를 통과함.
+17. **JawBreaker Lite (웹 판)** 에서는 서버 (`Zerver`) · `Locmitt` · 사용자 라이브러리 (`.jbx`) · Python · C 하위 언어가 안 됨. `glm.setGL` 은 무시됨.
+
+---
+
+## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
+
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.9.7 실행기로 확인함).
+
+```jb
+@@A@@
+```
+
+## 5. 뼈대 예제 — 3D (obJector + jook + GLManager)
+
+```jb
+@@B@@
+```
+
+- `glm.setGL();` 은 3D 를 GPU (OpenGL 3.3) 로 그림 (0.9.7). 지원하지 않는 PC · HTML · APK 에서는 저절로 원래 그리기. 빼도 같은 게임이 돌아감.
+
+---
+
+## 6. 내장 라이브러리 한눈에
+
+| 라이브러리 | Use 줄 (별칭은 자유) | 하는 일 | 부모 |
+|---|---|---|---|
+| jawbreaker | `Use jawbreaker call jaw;` | 기본 · 문법 · 수학 · 문자열 · JSON · 시간 · 키 입력 | — |
+| DisPlayer | `Use DisPlayer call dis;` | 2D 화면 · 오브젝트 · 글자 · 이동 | — |
+| obJector | `Use obJector call oje;` | 3D 화면 · 큐브 · 구 · 모델 (.obj · glTF · STL · PLY) · 빛 · 카메라 | — (DisPlayer 의 형제) |
+| colliders | `Use colliders call col;` | 2D 물리 · 충돌 · 속도 · 중력 · 머티리얼 | DisPlayer |
+| Canvas | `Use Canvas call can;` | 마우스 · 터치 · 버튼 · 장면 | DisPlayer / obJector |
+| Magellan | `Use Magellan call mag;` | 그림 · 텍스쳐 · 소리 · 모델 파일 불러오기 | DisPlayer / obJector |
+| soundMaster | `Use soundMaster call sou;` | 스피커 · 효과음 · 공간 음향 | Magellan |
+| SeongBin | `Use SeongBin call seo;` | 2D 카메라 | Canvas |
+| YunMint | `Use YunMint call yun;` | 3D 카메라 | obJector |
+| jook | `Use jook call jook;` | 3D 물리 (상자 · 공 · 회전 · 머티리얼 · 아케이드) | obJector |
+| wakppuBall | `Use wakppuBall call wak;` | 말랑한 몸 · 부서짐 · 소성 변형 | DisPlayer / obJector |
+| Fluwery | `Use Fluwery call fl;` | 3D 액체 (높이장 · 입자 · 보이기만) | obJector |
+| SteamFunk | `Use SteamFunk call sf;` | 기체 · 연기 · 바람 | DisPlayer / obJector |
+| GLManager | `Use GLManager call glm;` | GPU 3D 그리기 (0.9.7) | — |
+| Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
+| Store | `Use Store call db;` | 저장소 (키 · 값) | — |
+| Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
+
+---
+
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.9.7)
+
+- **0.9.7**: `GLManager` — `glm.setGL();` 하나로 프로젝트 전체 3D 를 GPU 로 (깊이 버퍼 · 원근 보정 텍스쳐 · 안 되면 원래 그리기).
+- **0.9.6b** (시범적 기능): `jook.groupizeObj("a", "b") as ("묶음");` · `jook.separateObj("묶음");` (여러 몸을 한 강체로) · `jook.obj.id.isTouched` · Fluwery 높이장 물방울 튐.
+- **0.9.6a**: glTF (.gltf · .glb) · STL · PLY 모델 · 예제 `examples/arcade`.
+- **0.9.6**: `col.obj.id.collidedObjId` · `collidedPointX/Y(/Z)` (닿은 상대 · 접점 · `.2` `.3` …) · `jook.setArcadePhysics();` · `fl.setMode("id", "height" | "particle" | "visual")` · `fl.setAutoSimplify(거리)`.
+
+예제 프로젝트: 저장소 `examples/` (arcade · jook · slingshot · fluwery · steamfunk · wakppuBall · yunmint · octahedron · chat-* …).
+
+---
+
+# 부록 — 내장 설명서 전문 (한국어 · JawBreaker Dev. 와 같음)
+
