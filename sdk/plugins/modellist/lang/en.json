@@ -62,5 +62,19 @@
   "G_SCALE": "Scale (R)",
   "G_ROT": "Rotate (E)",
   "G_PIVOT": "Pivot (T)",
-  "M_NOPIV": "Only parts with a body (box · ball) have a pivot — pick 「Body」 in Properties first."
+  "M_NOPIV": "Only parts with a body (box · ball) have a pivot — pick 「Body」 in Properties first.",
+  "ADD_RECT": "Rectangle",
+  "ADD_CIRC": "Circle",
+  "ADD_PLG": "Polygon",
+  "K_RECT": "Rectangle",
+  "K_CIRC": "Circle",
+  "K_PLG": "Polygon",
+  "B_COL": "Collider",
+  "M_2DGRP": "Groups are not supported in 2D yet.",
+  "M_2DFULL": "2D is edited in fullscreen only — switch to 3D to leave.",
+  "M_TO2D": "Switched to 2D editing (DisPlayer · colliders).",
+  "M_TO3D": "Switched to 3D editing (obJector · jook).",
+  "TO2D": "To 2D",
+  "TO3D": "To 3D",
+  "EMPTY2": "No shapes yet. Add a rectangle, circle or polygon from Create, or paste DisPlayer code."
 }

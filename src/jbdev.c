@@ -3843,6 +3843,14 @@ static void selftestNext(void) {
                   if (HOST.sideMax) HOST.sideMax(PLS[mk].h, 2); if (tl) tl(2, "bot"); stPump(800);
                   _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-full.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
                   if (tl) { tl(3, "base"); stPump(500); _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-pivot.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p); tl(0, "bot"); }
+                  {   /* 2D (DisPlayer · colliders 코드 → 2D 로 바뀜 · 전체화면 강제) */
+                      int n2 = in("Use DisPlayer call dis;\nUse colliders call col;\nrun{\n    dis.setupObject();\n    dis.setObject([0, -150], \"floor\", [600, 20], \"#3a4152\");\n    col.setCollider([0, -150], [600, 20], \"floor\", 0, false);\n"
+                                  "    dis.setObject([-80, 20], \"plank\", [160, 30], \"#ffd166\");\n    col.setCollider([-80, 20], [160, 30], \"plank\", 0.3, true);\n    col.setCenter(\"plank\", [30, 0]);\n    dis.rotateObj(\"plank\", 20, 0);\n"
+                                  "    dis.setObjCyl([150, 60], \"ball\", 40, \"#4de2b4\");\n    dis.setObjPlg([-250, -100], [-150, -100], [-200, -20], \"tri\", \"#ff5d8f\");\n}\n");
+                      if (tl) tl(2, "plank"); stPump(800);
+                      _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-2d.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                      logLine(L"[selftest] modellist 2d nodes=%d full=%d", n2, SIDEMAX);
+                      typedef void (*MlDim)(int); MlDim dm = (MlDim)(void *)GetProcAddress(mm, "modellist_dim"); if (dm) dm(0); if (tl) tl(0, "bot"); }
                   logLine(L"[selftest] modellist nodes=%d full=%d log=%d", n, SIDEMAX, IsWindowVisible(hLog) ? 1 : 0);
                   SIDEMAX = 0; layout(); viewSync(); } }
             SIDEON = keepS; layout(); stPump(100); }
