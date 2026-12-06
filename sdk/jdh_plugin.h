@@ -154,8 +154,8 @@ typedef struct JdhHost {
     int (*setting)(const wchar_t *label, JdhCmdFn fn, void *ud);   /* 설정 창 「기능」 탭의 「플러그인 설정」 줄에 단추 (label = 보일 글) · 누르면 fn (설정 창 위 · 제 창을 띄우려면 owner = GetActiveWindow())
                                                   · 번호 (0 = 실패 · 최대 16) · init 안에서 부름 */
     /* ---- 폴더 아래 창 (0.9.7a · JDH_HAS_BELOW(h) 일 때만) ---- */
-    HWND (*below)(const wchar_t *title);       /* 프로젝트 도구 창의 폴더 트리 아래에 붙는 창 (제목 줄은 Dev. 가 그림 · 처음엔 숨김 · 최대 4) — 단추 · 칸 알림을 받으려면 서브클래스 */
-    void (*belowOn)(HWND w, int on);           /* 보임 (1) · 숨김 (0) — 보이면 폴더 트리가 위쪽만 차지 (프로젝트 창이 접혀 있으면 함께 안 보임) */
+    HWND (*below)(const wchar_t *title);       /* 왼쪽 도구 창 줄의 폴더 아이콘 아래 아이콘으로 여는 창 (프로젝트 자리 · 제목 줄은 Dev. 가 그림 · 처음엔 숨김 · 최대 4) — 단추 · 칸 알림을 받으려면 서브클래스 */
+    void (*belowOn)(HWND w, int on);           /* 쓸 수 있음 (1) · 없음 (0) — 아이콘은 플러그인 탭을 보고 있을 때만 (코드 탭에서는 아이콘 · 창 모두 안 보임) */
 } JdhHost;
 /* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
  *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin (= 지금 판) 만 넣음 (최대 판은 필요할 때 직접) */

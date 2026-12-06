@@ -202,7 +202,8 @@ static PlView PLV[8]; static int NPLV;
 static int plViewFor(int d);
 typedef struct { wchar_t title[64], icon[8]; HWND h; } PlPanel;   /* 플러그인 도구 창 (host->panel) */
 static PlPanel PLP[8]; static int NPLP;
-static PlPanel PLW[4]; static int NPLW, BELOWON = -1, BELOWY;   /* (0.9.7a) 폴더 트리 아래 창 (host->below) · 보이는 것 · 제목 줄 y */
+static PlPanel PLW[4]; static int NPLW, BELOWON = -1, BELOWY, BELOWSHOW;   /* (0.9.7a) 왼쪽 줄 폴더 아이콘 아래 창 (host->below) · BELOWON = 쓸 수 있는 것 (플러그인 탭을 볼 때만 아이콘) · BELOWSHOW = 프로젝트 자리에 띄움 */
+static int belowVis(void); static void belowSync(void);
 static PlPanel PLS[8]; static int NPLS, SIDEON = -1, SIDEW = 360, SIDEMAX;   /* SIDEMAX = 사이드바 전체화면 (편집기 · 탭 자리를 덮음 · 디버그 로그는 그대로 · 0.9.4) */   /* 오른쪽 사이드바 (host->side) · 보이는 것 · 폭 (배율 전) */
 typedef struct { wchar_t key[48], label[96]; int val, reg; } PlOpt;   /* 플러그인 표시 설정 (host->option · dev-settings 의 popt=키:값) */
 static PlOpt POPT[32]; static int NPOPT;
@@ -867,6 +868,7 @@ static void docShow(int i) {
     plFire(JDH_EV_TAB, i >= 0 ? DOCS[i].path : L"");   /* API 2: view() 창이 다시 읽음 */
     if (i < 0 || !ISMEDIA(DOCS[i])) mediaClose();
     viewSync();
+    if (BELOWON >= 0) { layout(); InvalidateRect(hMain, NULL, FALSE); }   /* (0.9.7a) 폴더 아래 창 아이콘: 플러그인 탭에서만 */
     if (i >= 0 && DOCS[i].kind == 3) { setTitle(); status(L""); if (DOCS[i].pv > 0) SetFocus(PLV[DOCS[i].pv - 1].h); return; }   /* 플러그인 탭 */
     if (i >= 0 && DOCS[i].kind) {   /* 그림 · 소리 */
         if (_wcsicmp(MV.path, DOCS[i].path)) mediaOpen(DOCS[i].path, DOCS[i].kind);
@@ -2980,7 +2982,7 @@ static int logJump(int line) {
 #define TABH (HIDEP[JDH_PANE_TABS] ? 0 : SC(36))
 #define GUTW (HIDEP[JDH_PANE_GUTTER] ? 0 : SC(52 * (ZOOM > 100 ? ZOOM : 100) / 100))
 #define PHEAD SC(32)
-#define PWID ((EXPL || PANON >= 0) && !HIDEP[JDH_PANE_PROJECT] ? SC(260) : 0)
+#define PWID ((EXPL || PANON >= 0 || BELOWSHOW) && !HIDEP[JDH_PANE_PROJECT] ? SC(260) : 0)
 #define RSTW (NPLS && !HIDEP[JDH_PANE_RIGHT] ? SC(34) : 0)   /* 오른쪽 도구 창 줄 (사이드바가 하나라도 있을 때만) */
 #define SMAX (SIDEMAX && SIDEON >= 0 && RSTW)
 static int sideMaxOn(void) { return SMAX; }
@@ -3072,6 +3074,7 @@ static void showWelcome(int on) {   /* 시작 창이 보이는 동안 편집기 
     else { ShowWindow(hWel, SW_HIDE); EnumChildWindows(hMain, kidShow, 1); layout(); }
 }
 static void layout(void) {
+    belowSync();   /* (0.9.7a) */
     RECT r; GetClientRect(hMain, &r); int W = r.right, H = r.bottom, lh = logH(H), pw = PWID, rt = runTop(H);
     if (hWel && IsWindowVisible(hWel)) { MoveWindow(hWel, 0, 0, W, H, TRUE); return; }
     int by = (SC(40) - SC(30)) / 2;
@@ -3096,11 +3099,10 @@ static void layout(void) {
     if (ex0) {
         { const int pb[5] = {B_MOREB, B_DELB, B_RENAMEB, B_ADDDIR, B_ADDFILE};   /* 오른쪽부터: ⋯ · 🗑 · ✎ · 🗀 · + (웹 판 탐색기 단추 줄) */
           int x = STW + pw - SC(6); for (int i = 0; i < 5; i++) { x -= SC(28); MoveWindow(hBtn[pb[i]], x, TBH + SC(4), SC(28), SC(28), TRUE); x -= i == 0 || i == 2 ? SC(6) : SC(2); } }
-        int tb = pbot; BELOWY = 0;
-        if (BELOWON >= 0) { int bh = (pbot - TBH - SC(36)) * 45 / 100; if (bh < SC(150)) bh = SC(150); if (bh > pbot - TBH - SC(36) - SC(80)) bh = pbot - TBH - SC(36) - SC(80); if (bh > SC(60)) { tb = pbot - bh; BELOWY = tb; MoveWindow(PLW[BELOWON].h, STW, tb + SC(28), pw - 1, bh - SC(28), TRUE); } }   /* (0.9.7a) 아래 창 = 아래쪽 45 % */
-        MoveWindow(hTree, STW, TBH + SC(36), pw - 1, tb - TBH - SC(36), TRUE);
+        MoveWindow(hTree, STW, TBH + SC(36), pw - 1, pbot - TBH - SC(36), TRUE);
     }
-    for (int k = 0; k < NPLW; k++) ShowWindow(PLW[k].h, ex0 && BELOWON == k && BELOWY ? SW_SHOW : SW_HIDE);
+    { int bs = BELOWSHOW && BELOWON >= 0 && !HIDEP[JDH_PANE_PROJECT] && !SFULL;   /* (0.9.7a) 폴더 아이콘 아래 창 = 프로젝트 자리 전체 */
+      for (int k = 0; k < NPLW; k++) { int on = bs && BELOWON == k; ShowWindow(PLW[k].h, on ? SW_SHOW : SW_HIDE); if (on) MoveWindow(PLW[k].h, STW, TBH + SC(36), pw - 1, pbot - TBH - SC(36), TRUE); } }
     for (int k = 0; k < NPLP; k++) { int on = PANON == k && !HIDEP[JDH_PANE_PROJECT] && !SFULL; ShowWindow(PLP[k].h, on ? SW_SHOW : SW_HIDE); if (on) MoveWindow(PLP[k].h, STW, TBH + SC(36), pw - 1, pbot - TBH - SC(36), TRUE); }   /* 플러그인 도구 창 */
     int ex = STW + pw, sw = sideW(W), rsx = W - RSTW, ER = rsx - sw;   /* ER = 편집기 오른쪽 끝 (사이드바 · 오른쪽 줄 왼쪽) */
     for (int k = 0; k < NPLS; k++) { int on = SIDEON == k && sw; ShowWindow(PLS[k].h, on ? SW_SHOW : SW_HIDE); if (on) MoveWindow(PLS[k].h, ER + 1, TBH + SC(36), sw - 1, (SFULL ? H - SBH : rt) - TBH - SC(36), TRUE); }
@@ -3145,12 +3147,17 @@ static void paintMain0(HDC dc) {
     if (STW) for (int k = 0; k < NPLP; k++) { RECT ic = stripeIcon(2 + k, H); int on = PANON == k;   /* 플러그인 도구 창 */
         if (on) roundRect(dc, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, SC(6), TH.accent2, TH.accent2);
         textAt(dc, hFontEmoji, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, PLP[k].icon, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
+    if (STW && belowVis()) { RECT ic = stripeIcon(2 + NPLP, H); int on = BELOWSHOW;   /* (0.9.7a) 폴더 아래 창 아이콘 (Emulator 탭을 볼 때만) */
+        if (on) roundRect(dc, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, SC(6), TH.accent2, TH.accent2);
+        textAt(dc, hFontIcon, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, PLW[BELOWON].icon[0] ? PLW[BELOWON].icon : L"◇", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
     /* 프로젝트 도구 창 머리 */
     if (!pw) {}
     else if (EXPL) {
         fillRect(dc, STW, TBH, pw, rt - TBH, TH.panel); fillRect(dc, STW + pw - 1, TBH, 1, rt - TBH, TH.line);
         textAt(dc, hFontBold, TH.text, STW + SC(12), TBH, pw, SC(36), T(S_PROJECT), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        if (BELOWON >= 0 && BELOWY && !HIDEP[JDH_PANE_PROJECT] && !SFULL) { fillRect(dc, STW, BELOWY, pw - 1, 1, TH.line); textAt(dc, hFontBold, TH.text, STW + SC(12), BELOWY, pw - SC(14), SC(28), PLW[BELOWON].title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS); }   /* (0.9.7a) 아래 창 제목 */
+    } else if (BELOWSHOW && BELOWON >= 0) {   /* (0.9.7a) 폴더 아래 창 머리 */
+        fillRect(dc, STW, TBH, pw, rt - TBH, TH.panel); fillRect(dc, STW + pw - 1, TBH, 1, rt - TBH, TH.line);
+        textAt(dc, hFontBold, TH.text, STW + SC(12), TBH, pw, SC(36), PLW[BELOWON].title, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     } else if (PANON >= 0) {   /* 플러그인 도구 창 머리 */
         fillRect(dc, STW, TBH, pw, rt - TBH, TH.panel); fillRect(dc, STW + pw - 1, TBH, 1, rt - TBH, TH.line);
         textAt(dc, hFontBold, TH.text, STW + SC(12), TBH, pw, SC(36), PLP[PANON].title, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -3386,6 +3393,10 @@ static HWND phBelow(const wchar_t *title) {   /* (0.9.7a) 폴더 트리 아래 �
 }
 static void phBelowOn(HWND w, int on) {
     for (int k = 0; k < NPLW; k++) if (PLW[k].h == w) { int was = BELOWON; if (on) BELOWON = k; else if (BELOWON == k) BELOWON = -1; if (was != BELOWON) { layout(); InvalidateRect(hMain, NULL, FALSE); } }
+}
+static int belowVis(void) { return BELOWON >= 0 && CURD >= 0 && CURD < NDOCS && DOCS[CURD].kind == 3; }   /* (0.9.7a) 아이콘은 플러그인 탭 (Emulator) 을 볼 때만 — 코드 탭에서는 안 보임 */
+static void belowSync(void) {   /* 아이콘이 사라지면 (코드 탭 · 실행 끝) 띄운 창도 닫고 폴더로 */
+    if (BELOWSHOW && !belowVis()) { BELOWSHOW = 0; if (PANON < 0) EXPL = 1; }
 }
 static void phSideOn(HWND side, int on) {
     for (int k = 0; k < NPLS; k++) if (PLS[k].h == side) { int was = SIDEON; if (on) SIDEON = k; else if (SIDEON == k) SIDEON = -1; if (was != SIDEON) { layout(); viewSync(); InvalidateRect(hMain, NULL, FALSE); } }
@@ -3747,6 +3758,11 @@ static void emuShot(void) {
     while (!logHas(L"[Emulator] 게임 화면") && GetTickCount() - t0 < 240000) { stPump(500); if (!childProc && GetTickCount() - t0 > 5000) break; }
     logLine(L"[emushot] run screen=%d running=%d (%lu ms)", logHas(L"[Emulator] 게임 화면"), childProc != NULL, GetTickCount() - t0);
     stPump(2500); emuShotSave(L"run");
+    { int iv = belowVis(); if (iv) { BELOWSHOW = 1; EXPL = 0; PANON = -1; layout(); InvalidateRect(hMain, NULL, FALSE); } stPump(1200); emuShotSave(L"objects");   /* (0.9.7a) 폴더 아이콘 아래 오브젝트 창 */
+      int shown = BELOWSHOW && BELOWON >= 0 && IsWindowVisible(PLW[BELOWON].h), code = -1, keep = CURD;
+      for (int i = 0; i < NDOCS; i++) if (DOCS[i].kind == 0) { docStash(); docShow(i); stPump(300); code = belowVis() || BELOWSHOW; break; }   /* 코드 탭에서는 아이콘 · 창이 없어야 함 */
+      if (keep >= 0 && keep < NDOCS) { docStash(); docShow(keep); stPump(300); }
+      logLine(L"[emushot] objpane icon=%d shown=%d oncode=%d", iv, shown, code); }
     { MSG m; ZeroMemory(&m, sizeof m); m.hwnd = hMain; m.message = WM_SYSKEYDOWN; m.wParam = VK_SPACE; m.lParam = 0x20000001; handleMsg(&m); }   /* Alt+Space (Dev. 쪽 포커스 · 플러그인 키 훅) */
     stPump(1500); emuShotSave(L"pause");
     /* 지점 저장 (멈춘 채 · 시각이 일시 정지 때와 같아야) → 계속 → 1.5초 뒤 지점 저장 (시각이 늘어야) — CI 가 로그의 시각을 비교 */
@@ -4311,7 +4327,7 @@ static void mbarCmd(int id) {
     case ID_V_ZIN: zoomSet(ZOOM + 10); return;
     case ID_V_ZOUT: zoomSet(ZOOM - 10); return;
     case ID_V_ZRESET: zoomSet(100); return;
-    case ID_V_PROJ: EXPL = !EXPL; if (EXPL) PANON = -1; layout(); InvalidateRect(hMain, NULL, FALSE); return;
+    case ID_V_PROJ: EXPL = !EXPL; if (EXPL) { PANON = -1; BELOWSHOW = 0; } layout(); InvalidateRect(hMain, NULL, FALSE); return;
     case ID_V_LOG: LOGV = !LOGV; layout(); InvalidateRect(hMain, NULL, FALSE); return;
     case ID_V_FULL: fullToggle(); return;
     case ID_F_REOPEN: reopenClosed(); return;
@@ -4370,8 +4386,9 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         break; }
     case WM_LBUTTONDOWN: { RECT r; GetClientRect(h, &r); int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp), py = runTop(r.bottom);
         if (x < STW) {   /* 도구 창 줄: 프로젝트 · 실행 창 보이기 / 숨기기 */
-            for (int k = 0; k < 2; k++) { RECT ic = stripeIcon(k, r.bottom); if (y >= ic.top && y < ic.bottom) { if (k == 0) { EXPL = !EXPL; if (EXPL) PANON = -1; } else LOGV = !LOGV; layout(); InvalidateRect(h, NULL, FALSE); } }
-            for (int k = 0; k < NPLP; k++) { RECT ic = stripeIcon(2 + k, r.bottom); if (y >= ic.top && y < ic.bottom) { PANON = PANON == k ? -1 : k; if (PANON >= 0) EXPL = 0; layout(); InvalidateRect(h, NULL, FALSE); } }
+            for (int k = 0; k < 2; k++) { RECT ic = stripeIcon(k, r.bottom); if (y >= ic.top && y < ic.bottom) { if (k == 0) { EXPL = !EXPL; if (EXPL) { PANON = -1; BELOWSHOW = 0; } } else LOGV = !LOGV; layout(); InvalidateRect(h, NULL, FALSE); } }
+            for (int k = 0; k < NPLP; k++) { RECT ic = stripeIcon(2 + k, r.bottom); if (y >= ic.top && y < ic.bottom) { PANON = PANON == k ? -1 : k; if (PANON >= 0) { EXPL = 0; BELOWSHOW = 0; } layout(); InvalidateRect(h, NULL, FALSE); } }
+            if (belowVis()) { RECT ic = stripeIcon(2 + NPLP, r.bottom); if (y >= ic.top && y < ic.bottom) { BELOWSHOW = !BELOWSHOW; if (BELOWSHOW) { EXPL = 0; PANON = -1; } else EXPL = 1; layout(); InvalidateRect(h, NULL, FALSE); } }   /* (0.9.7a) 폴더 아래 창 */
             return 0;
         }
         if (RSTW && x >= r.right - RSTW) {   /* 오른쪽 도구 창 줄: 사이드바 펼치기 / 접기 */

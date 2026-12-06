@@ -1,11 +1,11 @@
 0.9.7a
 Added
 · (Experimental) Emulator time slider: a 「Time」 slider and a seconds box (type + Enter) in the header — replays from the start, very fast, with macros applied up to that time and shows it paused (10 s of game time ≈ 0.15 s)
-· (Experimental) Emulator objects pane: while running, below the folders in the project pane, the objects at that time and their hierarchy (groups · parts) — click one to make it and its children glow like a mark · 3D objects and groups are shown alone in ModelList
+· (Experimental) Emulator objects pane: while running, a ◇ icon under the folder icon in the left strip (only while the Emulator tab is shown · hidden on code tabs) opens the objects at that time and their hierarchy (groups · parts) — click one to make it and its children glow like a mark · 3D objects and groups are shown alone in ModelList
 · (Experimental) Emulator game screen: the view can be turned while paused (right · middle drag · wheel) · right-click an object to highlight it with a small menu beside it (move · scale · rotate · pivot · ModelList · close) · middle-click = multi-select (moved · rotated · scaled together) · pivot is a toggle (on = moves the pivot) · Esc or right-click on empty space closes it · 「Full screen」 button (Esc leaves)
 · Fluwery height field: water that rises over a wall's top overflows and runs down outside · water piles up highest where it falls (the stream's force dents the middle a little) · streams and drops push bodies
 · Dev.: Use autocomplete (library list after Use · GLManager · exact matches first)
-· Plugin API: below (a pane under the folders in the project pane)
+· Plugin API: below (a pane under the folder icon in the left strip · icon only while a plugin tab is shown)
 · Plugins: installing a .jbp with the same id (settings · drag and drop · jdh plugin install) replaces it even while it is in use — a loaded one is kept aside and swapped in when Dev. opens again (asks to restart now · before: 「cannot be replaced · safe mode」)
 Fixed
 · Emulator 「Startup preview」: shows the screen right after start (game time 1 ms · the first screen once the startup code has drawn) at the tab's size, filling the tab (before: after 1.5 s · a small picture) · retaken when the tab is resized · uses the 「Emulator screen」 resolution if set
