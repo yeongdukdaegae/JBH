@@ -53,6 +53,8 @@ jobs:
           "MINGW=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: 화면 문구 (lang JSON → jbdev_lang.h 가 최신인지)
         run: python tools/genlang.py --check
+      - name: 자동완성 목록 (ac-*.txt — Use 다음 라이브러리 · 검사기의 명령어 · 다섯 언어가 같은지)
+        run: python tools/accheck.py
       - name: 빌드
         shell: cmd
         run: build-win.bat

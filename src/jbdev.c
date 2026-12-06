@@ -592,6 +592,27 @@ static void tomPaint(long a, long b, int c) {
     r->lpVtbl->Release(r);
 }
 static void tomPaintL(long a, long b, int c) { tomPaint(a, b, c); }
+/* 글꼴 이름을 Consolas 로 되돌림 (한글 · 한자 · 가나 밖의 글자만): 한국어 입력기로 친 영문 · 빈칸이 RichEdit 의 자동 글꼴 (맑은 고딕) 로 들어가
+ *   띄어쓰기 폭이 불러온 글과 달라지던 것 (0.9.7 뒤) — 칠할 때마다 그 줄의 영문 묶음을 고정폭 글꼴로 */
+static int cjkCh(wchar_t c) { return c >= 0x1100 && !(c >= 0x2000 && c <= 0x206F); }   /* 0x2000~ = 문장 부호 (— · …) 는 고정폭 쪽 */
+static const struct { UINT32 n; wchar_t s[9]; } CONSOLAS_B = {16, L"Consolas"};   /* BSTR 꼴 (앞에 바이트 수) — oleaut32 없이 */
+static void codeFace(long ca, const wchar_t *w, int L) {
+    for (int i = 0; i < L;) {
+        if (cjkCh(w[i])) { i++; continue; }
+        int j = i; while (j < L && !cjkCh(w[j])) j++;
+        if (TDOC) {
+            ITextRange *r = NULL; ITextFont *f = NULL;
+            if (SUCCEEDED(TDOC->lpVtbl->Range(TDOC, ca + i, ca + j, &r)) && r) {
+                if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetName(f, (BSTR)CONSOLAS_B.s); f->lpVtbl->Release(f); }
+                r->lpVtbl->Release(r);
+            }
+        } else {
+            CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_FACE; wcscpy(cf.szFaceName, L"Consolas");
+            CHARRANGE cr = {ca + i, ca + j}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&cr); SendMessageW(hEdit, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
+        }
+        i = j;
+    }
+}
 static void paintRangeL(long a, long b, int c) { paintRange((int)a, (int)b, c); }
 /* [la, lb] 줄을 칠함 */
 static void colorLines(int la, int lb) {
@@ -611,6 +632,7 @@ static void colorLines(int la, int lb) {
     else { SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&sel); SendMessageW(hEdit, EM_GETSCROLLPOS, 0, (LPARAM)&sp); SendMessageW(hEdit, WM_SETREDRAW, FALSE, 0); }
     #define PAINT(x, y, c) (TDOC ? tomPaint(ca + (x), ca + (y), (c)) : paintRange(ca + (x), ca + (y), (c)))
     PAINT(0, L, C_TEXT);
+    codeFace(ca, w, L);
     int lg = langOf(DOCS[CURD].path);
     if (lg == LG_MD) { mdColor(w, L, ca, TDOC ? tomPaintL : paintRangeL); L = 0; }
     else if (lg != LG_JB) { if (lg != LG_PLAIN) codeColor(w, L, ca, lg, blockBefore(ca, lg), TDOC ? tomPaintL : paintRangeL); L = 0; }   /* JB 가 아닌 파일 (js · C · … · 글자만은 색 없이) */
@@ -1587,12 +1609,12 @@ static int aliasLib(const wchar_t *alias, int an, wchar_t *lib) {
 }
 static void acFill(const wchar_t *prefix) {
     SendMessageW(hAc, LB_RESETCONTENT, 0, 0); nAcShown = 0; size_t pl = wcslen(prefix);
-    for (int pass = 0; pass < 2; pass++)   /* 앞이 맞는 것 먼저 · 그다음 안에 든 것 */
+    for (int pass = 0; pass < 3; pass++)   /* 앞이 대소문자까지 맞는 것 (U → Use) · 앞이 맞는 것 · 안에 든 것 */
         for (int i = 0; i < NACI && nAcShown < 400; i++) {
             AcItem *a = &ACI[i]; int want = !wcscmp(acLib, L"*") ? (!wcscmp(a->lib, L"jawbreaker") || !wcscmp(a->lib, L"@stmt")) : !wcscmp(a->lib, acLib);
             if (!want) continue;
-            int pre = !_wcsnicmp(a->label, prefix, pl), in = !pre && pl && wcsstr(a->label, prefix);
-            if (pass == 0 ? !pre : !in) continue;
+            int exact = pl && !wcsncmp(a->label, prefix, pl), pre = !_wcsnicmp(a->label, prefix, pl), in = !pre && pl && wcsstr(a->label, prefix);
+            if (pass == 0 ? !exact : pass == 1 ? !pre || exact : !in) continue;
             int dup = 0; for (int k = 0; k < nAcShown; k++) if (!wcscmp(ACI[acShown[k]].label, a->label) && !wcscmp(ACI[acShown[k]].detail, a->detail)) dup = 1;
             if (dup) continue;
             wchar_t row[300]; _snwprintf(row, 300, L"%ls\t%ls", a->label, a->detail); row[299] = 0;
@@ -1642,6 +1664,7 @@ static void acAccept(void) {
     if (caret >= 0) { CHARRANGE c2 = {acStart + caret, acStart + caret}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c2); }
     free(out);
     if (a->kind && !wcscmp(a->kind, L"keyword") && src[sl - 1] == L'.') { /* obj. · cam. 다음은 이어서 */ }
+    if (!wcscmp(a->lib, L"@stmt") && !wcscmp(a->label, L"Use") && caret >= 0) acShow(L"@lib", acStart + caret);   /* Use 를 고르면 바로 라이브러리 목록 */
 }
 /* Ctrl+Space: 지금 단어 (와 앞의 "별칭.") 를 보고 목록을 띄움 */
 static void acManual(void) {
@@ -1650,7 +1673,7 @@ static void acManual(void) {
     int L; wchar_t *w = editTextRE(&L); int s = cr.cpMax; while (s > 0 && (iswalnum(w[s - 1]) || w[s - 1] == L'_')) s--;
     wchar_t lib[64] = L"*";
     if (s > 0 && w[s - 1] == L'.') { int a = s - 1; while (a > 0 && (iswalnum(w[a - 1]) || w[a - 1] == L'_')) a--; if (!aliasLib(w + a, s - 1 - a, lib)) wcscpy(lib, L"*"); }
-    else { int ls = s; while (ls > 0 && w[ls - 1] != L'\r') ls--; while (w[ls] == L' ' || w[ls] == L'\t') ls++; if (!wcsncmp(w + ls, L"Use ", 4) && s == ls + 4 + (int)0) wcscpy(lib, L"@lib"); else if (!wcsncmp(w + ls, L"Use ", 4) && ls + 4 <= s) wcscpy(lib, L"@lib"); }
+    else { int ls = s; while (ls > 0 && w[ls - 1] != L'\r') ls--; while (w[ls] == L' ' || w[ls] == L'\t') ls++; if (!wcsncmp(w + ls, L"Use ", 4) && ls + 4 <= s) { int sp = 0; for (int q = ls + 4; q < s; q++) if (w[q] == L' ' || w[q] == L'\t') sp = 1; if (!sp) wcscpy(lib, L"@lib"); } }   /* "Use " 바로 다음 단어만 (call 뒤 별칭에는 목록 없음) */
     free(w);
     acShow(lib, s);
 }
@@ -3735,7 +3758,11 @@ static void selftestNext(void) {
           int ln = (int)SendMessageW(hEdit, EM_LINEFROMCHAR, (WPARAM)-1, 0); wchar_t lt[128] = L""; *(WORD *)lt = 120; int n = (int)SendMessageW(hEdit, EM_GETLINE, ln, (LPARAM)lt); if (n > 0 && n < 128) lt[n] = 0; else lt[0] = 0;
           for (wchar_t *q = lt; *q; q++) if (*q == L'\r' || *q == L'\n') *q = 0;
           logLine(L"[selftest] ac accept line=%ls open=%d", lt, acOpen()); }
-        acClose(); SetWindowTextW(hEdit, L""); stPump(50);
+        acClose();
+        { int L3 = GetWindowTextLengthW(hEdit); CHARRANGE c3 = {L3, L3}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c3);   /* Use 다음: 라이브러리 목록 (0.9.7 · GLManager 가 빠졌던 것) */
+          for (const wchar_t *k = L"\rUse GL"; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
+          stPump(150); logLine(L"[selftest] ac use items=%d first=%ls", nAcShown, nAcShown && acOpen() ? ACI[acShown[0]].label : L"-"); acClose(); }
+        SetWindowTextW(hEdit, L""); stPump(50);
         { const wchar_t *keys = L"run{\rif [x]{\rprint(1);\r}\r}\rloop{}";   /* 자동 들여쓰기: Enter 는 WM_KEYDOWN (VK_RETURN) 으로 */
           for (const wchar_t *k = keys; *k; k++) { if (*k == L'\r') { acClose(); PostMessageW(hEdit, WM_KEYDOWN, VK_RETURN, 1); } else PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(30); }
           acClose(); PostMessageW(hEdit, WM_KEYDOWN, VK_LEFT, 1); stPump(30); PostMessageW(hEdit, WM_KEYDOWN, VK_RETURN, 1); stPump(30); PostMessageW(hEdit, WM_CHAR, L'x', 1); stPump(60); acClose();

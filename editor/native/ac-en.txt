@@ -403,6 +403,7 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @stmt	loop	snippet		loop [$0]{\n    \n}	repeat while the condition is true
 @stmt	loop{}	snippet		loop{\n    $0\n}	repeat forever (leave with break)
 @stmt	var	snippet		var $0	declare a variable
+@stmt	Use	snippet		Use $0	use a library (Use name call alias;)
 @lib	jawbreaker	lib			
 @lib	Zerver	lib			
 @lib	Store	lib			
@@ -420,6 +421,7 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	GLManager	lib			
 python	exec	func	("code")	exec("$0");	python · run Python code (read variables with py.get)
 python	eval	func	("expr")	eval("$0")	python · value of a Python expression
 python	set	func	("name", v)	set("$0", 0);	python · set a Python variable

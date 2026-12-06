@@ -403,6 +403,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @stmt	loop	snippet		loop [$0]{\n    \n}	조건이 참인 동안 반복
 @stmt	loop{}	snippet		loop{\n    $0\n}	무한 반복 (break 로 탈출)
 @stmt	var	snippet		var $0	변수 선언
+@stmt	Use	snippet		Use $0	라이브러리 쓰기 (Use 이름 call 별칭;)
 @lib	jawbreaker	lib			
 @lib	Zerver	lib			
 @lib	Store	lib			
@@ -420,6 +421,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	GLManager	lib			
 python	exec	func	("코드")	exec("$0");	python · 파이썬 코드를 실행 (변수는 py.get 으로)
 python	eval	func	("식")	eval("$0")	python · 파이썬 식의 값
 python	set	func	("이름", 값)	set("$0", 0);	python · 파이썬 변수에 넣음

@@ -403,6 +403,7 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @stmt	loop	snippet		loop [$0]{\n    \n}	条件が真の間繰り返す
 @stmt	loop{}	snippet		loop{\n    $0\n}	無限ループ (break で抜ける)
 @stmt	var	snippet		var $0	変数宣言
+@stmt	Use	snippet		Use $0	ライブラリを使う (Use 名前 call 別名;)
 @lib	jawbreaker	lib			
 @lib	Zerver	lib			
 @lib	Store	lib			
@@ -420,6 +421,7 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	GLManager	lib			
 python	exec	func	("코드")	exec("$0");	python · Python コードを実行 (変数は py.get で)
 python	eval	func	("식")	eval("$0")	python · Python 式の値
 python	set	func	("이름", 값)	set("$0", 0);	python · Python 変数に入れる
