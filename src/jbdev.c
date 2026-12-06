@@ -3656,6 +3656,8 @@ static BOOL CALLBACK emuFindBtn(HWND h, LPARAM lp) {
     if (!_wcsicmp(c, L"BUTTON") && !wcscmp(t, ((const wchar_t **)lp)[0]) && IsWindowVisible(h)) { ((HWND *)lp)[1] = h; return FALSE; }
     return TRUE;
 }
+static BOOL CALLBACK emuFindCls(HWND h, LPARAM lp) { wchar_t c[32]; GetClassNameW(h, c, 32); if (!wcscmp(c, ((const wchar_t **)lp)[0]) && IsWindowVisible(h)) { ((HWND *)lp)[1] = h; return FALSE; } return TRUE; }
+static BOOL CALLBACK emuFindTxt(HWND h, LPARAM lp) { wchar_t c[16], t[400]; GetClassNameW(h, c, 16); GetWindowTextW(h, t, 400); if (!_wcsicmp(c, L"STATIC") && wcsstr(t, ((const wchar_t **)lp)[0]) && IsWindowVisible(h)) { ((HWND *)lp)[1] = h; return FALSE; } return TRUE; }
 static int emuClick(const wchar_t *text) {   /* 플러그인 탭의 단추를 글로 찾아 누름 (BM_CLICK) */
     void *a[2] = {(void *)text, NULL}; EnumChildWindows(hMain, emuFindBtn, (LPARAM)a);
     if (!a[1]) return 0; SendMessageW((HWND)a[1], BM_CLICK, 0, 0); return 1;
@@ -3683,6 +3685,14 @@ static void emuShot(void) {
       int arr = logHas(L"지점에 도착했습니다"); stPump(1500);
       logLine(L"[emushot] loadpt btn=%d arrive=%d running=%d fail=%d (%lu ms)", a[1] != NULL, arr, childProc != NULL, logHas(L"[Emulator] 실행을 시작하지 못했습니다"), GetTickCount() - t0);
       emuShotSave(L"loadpt"); }
+    /* (0.9.6b) 편집: 「편집」 → 게임 창의 민트 상자 (0, 40) 를 누름 → 오른쪽 칸에 고른 것 · 손잡이 → 그림 · 「편집 끝」 */
+    { int eb = emuClick(L"편집"); stPump(1200);
+      void *g[2] = {(void *)L"SDL_app", NULL}; EnumChildWindows(hMain, emuFindCls, (LPARAM)g);
+      if (g[1]) { RECT r; GetClientRect((HWND)g[1], &r); int mn = r.right < r.bottom ? r.right : r.bottom, x = r.right / 2, y = r.bottom / 2 - 40 * mn / 360;
+        PostMessageW((HWND)g[1], WM_MOUSEMOVE, 0, MAKELPARAM(x, y)); stPump(100); PostMessageW((HWND)g[1], WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y)); stPump(100); PostMessageW((HWND)g[1], WM_LBUTTONUP, 0, MAKELPARAM(x, y)); }
+      stPump(1200); void *t[2] = {(void *)L"mint", NULL}; EnumChildWindows(hMain, emuFindTxt, (LPARAM)t);
+      logLine(L"[emushot] edit btn=%d game=%d sel=%d", eb, g[1] != NULL, t[1] != NULL); emuShotSave(L"edit");
+      logLine(L"[emushot] editoff=%d", emuClick(L"편집 끝")); stPump(500); }
     cmdStop(); stPump(1500);
     wchar_t p[MAX_PATH + 8]; int Lg = GetWindowTextLengthW(hLog); wchar_t *w = malloc((Lg + 1) * sizeof(wchar_t)); GetWindowTextW(hLog, w, Lg + 1);
     DWORD m; char *b = wideToUtf8(w, &m); _snwprintf(p, MAX_PATH + 8, L"%ls.log", SELFOUT); p[MAX_PATH + 7] = 0; writeFileA(p, b, m); free(w); free(b);

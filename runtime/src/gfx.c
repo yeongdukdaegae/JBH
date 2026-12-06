@@ -5038,8 +5038,11 @@ static int boxCall(Node *c, Env *env, const char *n) {
  *   info id · list    "id\t종류 (3d · 2d · group)\tx\ty\tz\tsx\tsy\tsz\trx\try\trz\t파일\t줄\t든 묶음" (list = 면 · 카메라 · 내부 것을 뺀 모두)
  *   set id pos|scale|rot x y z    실행 중에만 바꿈 (코드는 그대로) · 묶음 · 부분은 서로 맞춤
  *   cam on ex ey ez ax ay az [fov] · cam off · cam get    자유 시점 (게임 카메라 대신 그림 · 게임 코드의 카메라는 그대로 둠)
- *   outline [id] · collider on|off */
-int EMU_CAM_ON; Cam3 EMU_CAM; const char *EMU_OUTLINE;
+ *   outline [id] · collider on|off
+ *   edit on|off · tool move|scale|rot · sel [id] (= outline) · state → "ok\t편집\t도구\t고른 것\t바뀐 횟수\t자유 시점"
+ *   gizmo → 손잡이 가운데 · 축 끝 (창 픽셀)
+ *   mouse down|move|up|rdown|rup|mdown|mup X Y · mouse wheel D — 편집 모드의 마우스와 같은 길 (시험 · render.c rd_emu_mouse) */
+int EMU_CAM_ON; Cam3 EMU_CAM; const char *EMU_OUTLINE; int EMU_EDIT, EMU_TOOL, EMU_SEQ;   /* EDIT = 편집 모드 (마우스 · 키를 게임 대신 손잡이로) · TOOL 0 옮기기 1 크기 2 돌리기 · SEQ = 바뀐 횟수 (플러그인이 다시 읽음) */
 static void emuInfo(Obj *o, char *out, int cap) {
     const char *k = o->kind == OK_M3D ? (o->m3 && o->m3->grp ? "group" : "3d") : "2d";
     double z = o->m3 ? o->m3->z : 0, sz = o->m3 ? o->m3->sz : 1, r[3] = {0, 0, o->kind == OK_M3D ? 0 : o->angle};
@@ -5100,7 +5103,16 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
         }
         snprintf(out, cap, "err cam on … · cam off · cam get"); return;
     }
-    if (!strcmp(w[0], "outline")) { EMU_OUTLINE = n >= 2 ? jb_in(w[1]) : NULL; redraw(); snprintf(out, cap, "ok"); return; }
+    if (!strcmp(w[0], "outline") || !strcmp(w[0], "sel")) { EMU_OUTLINE = n >= 2 ? jb_in(w[1]) : NULL; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
+    if (!strcmp(w[0], "edit") && n >= 2) { EMU_EDIT = !strcmp(w[1], "on"); EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
+    if (!strcmp(w[0], "tool") && n >= 2) { int t = !strcmp(w[1], "move") ? 0 : !strcmp(w[1], "scale") ? 1 : !strcmp(w[1], "rot") ? 2 : -1; if (t < 0) { snprintf(out, cap, "err move · scale · rot 중 하나"); return; } EMU_TOOL = t; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
+    if (!strcmp(w[0], "state")) { snprintf(out, cap, "ok\t%d\t%s\t%s\t%d\t%d", EMU_EDIT, EMU_TOOL == 0 ? "move" : EMU_TOOL == 1 ? "scale" : "rot", EMU_OUTLINE ? EMU_OUTLINE : "", EMU_SEQ, EMU_CAM_ON); return; }
+    if (!strcmp(w[0], "gizmo")) { rd_emu_gizmo(out, cap); return; }
+    if (!strcmp(w[0], "mouse") && n >= 3) {
+        static const char *K[] = {"down", "move", "up", "rdown", "rup", "mdown", "mup", "wheel"}; int k = -1; for (int i = 0; i < 8; i++) if (!strcmp(w[1], K[i])) k = i;
+        if (k < 0) { snprintf(out, cap, "err mouse down|move|up|rdown|rup|mdown|mup|wheel"); return; }
+        rd_emu_mouse(k, atof(w[2]), n >= 4 ? atof(w[3]) : 0, 0); snprintf(out, cap, "ok"); return;
+    }
     if (!strcmp(w[0], "collider") && n >= 2) { BOX_VIS = !strcmp(w[1], "on"); redraw(); snprintf(out, cap, "ok"); return; }
     snprintf(out, cap, "err 모르는 명령: %s", w[0]);
 }
@@ -5119,6 +5131,12 @@ int gfx_emu_outline(double *c, double *h, double *R, int *dim) {
     }
     if (o->kind == OK_F3D) return 0;
     *dim = 2; c[0] = o->pos[0] + nudX(o); c[1] = o->pos[1] + nudY(o); h[0] = fabs(o->scale[0]) / 2; h[1] = (o->kind == OK_TEXT ? textH(o) : fabs(o->scale[1])) / 2; R[0] = o->angle; R[1] = o->ui; return 1;
+}
+int gfx_emu_pivot(double *p, double *R, double *s, double *rot, int *dim) {   /* (0.9.6b) 손잡이 자리 = 오브젝트의 pos (묶음 = 무게 중심) · R = 돌림 · s = 크기 · rot = 각도 */
+    if (!EMU_OUTLINE) return 0; Obj *o = obj_get(EMU_OUTLINE); if (!o || o->dead || !live(o) || o->kind == OK_F3D) return 0;
+    static const double I[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    if (o->kind == OK_M3D && o->m3) { *dim = o->m3->grp ? 4 : 3; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3->z; if (o->m3->grp) memcpy(R, I, sizeof I); else rotMat(o->m3->rot, R); s[0] = o->scale[0]; s[1] = o->scale[1]; s[2] = o->m3->sz; memcpy(rot, o->m3->rot, sizeof(double) * 3); return 1; }
+    *dim = o->ui ? 5 : 2; p[0] = o->pos[0] + nudX(o); p[1] = o->pos[1] + nudY(o); p[2] = 0; memcpy(R, I, sizeof I); s[0] = o->scale[0]; s[1] = o->scale[1]; s[2] = 1; rot[0] = rot[1] = 0; rot[2] = o->angle; return 1;
 }
 static int ojeCall(Node *c, Env *env, const char *n) {
     if (IS("setCube")) {

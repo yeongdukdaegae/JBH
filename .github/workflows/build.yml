@@ -1093,7 +1093,7 @@ jobs:
       - name: Emulator 플러그인 (DisPlayer 실행 예시 — 미리보기 · ▶ 실행을 탭에 끼움 · 일시 정지)
         shell: pwsh
         run: |
-          $env:JDH_HOME = ''; $env:JDH_LANG = 'ko'
+          $env:JDH_HOME = ''; $env:JDH_LANG = 'ko'; $env:JDH_EXPERIMENTAL = '1'   # 「편집」 (0.9.6b) = 시범적 기능
           dist\bin\jdh.exe new project EmuGame; if ($LASTEXITCODE) { exit 1 }
           Copy-Item tests\fixtures\emu-main.jb EmuGame\main.jb -Force
           dist\bin\jdh.exe plugin build sdk\plugins\emulator; if ($LASTEXITCODE) { Write-Host '✖ Emulator 를 빌드하지 못했습니다'; exit 1 }
@@ -1121,6 +1121,10 @@ jobs:
           if (@($pt).Count -lt 2) { Write-Host '✖ 지점 파일 (points\N\at.txt) 이 2개가 아닙니다'; exit 1 }
           # 실행 중에 지점 1 불러오기 → 앞 실행을 멈추고 다시 실행 → 지점에 도착 → 멈추지 않고 계속 돎 (0.9.6: 불러오면 굳던 것)
           if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] loadpt btn=1 arrive=1 running=1 fail=0' -Quiet -Encoding utf8)) { Write-Host '✖ 지점 불러오기 뒤 지점에 도착해 계속 돌지 않았습니다'; exit 1 }
+          # (0.9.6b) 편집: 「편집」 단추 → 게임 창을 누르면 오른쪽 칸에 고른 오브젝트 (mint) · 「편집 끝」
+          if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] edit btn=1 game=1' -Quiet -Encoding utf8)) { Write-Host '✖ Emulator 「편집」 단추 · 게임 창이 없습니다'; exit 1 }
+          if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] edit btn=1 game=1 sel=1' -Quiet -Encoding utf8)) { Write-Host '::warning::편집 모드에서 누른 오브젝트가 오른쪽 칸에 나오지 않았습니다 (jbdev-shot-emu-edit.bmp 참고)' }
+          if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[emushot] editoff=1' -Quiet -Encoding utf8)) { Write-Host '✖ 「편집 끝」 단추가 없습니다'; exit 1 }
       - name: 공식 플러그인 묶기 (sdk\plugins\* → .jbp · 산출물 JDH-plugins)
         shell: pwsh
         run: |
@@ -1267,7 +1271,7 @@ jobs:
         run: |
           if (Test-Path jbdev-shot.log) { Get-Content jbdev-shot.log -Encoding utf8 | Select-Object -Last 30 }
           Add-Type -AssemblyName System.Drawing
-          foreach ($n in @('jbdev-shot-welcome', 'jbdev-shot', 'jbdev-shot-ac', 'jbdev-shot-img', 'jbdev-shot-aud', 'jbdev-shot-set', 'jbdev-shot-apk', 'jbdev-shot-newfile', 'jbdev-shot-port', 'jbdev-shot-dark', 'jbdev-shot-light', 'jbdev-shot-set-light', 'jbdev-shot-tree', 'jbdev-shot-emu-preview', 'jbdev-shot-emu-preview-pw', 'jbdev-shot-emu-run', 'jbdev-shot-emu-run-pw', 'jbdev-shot-emu-pause', 'jbdev-shot-emu-pause-pw')) {
+          foreach ($n in @('jbdev-shot-welcome', 'jbdev-shot', 'jbdev-shot-ac', 'jbdev-shot-img', 'jbdev-shot-aud', 'jbdev-shot-set', 'jbdev-shot-apk', 'jbdev-shot-newfile', 'jbdev-shot-port', 'jbdev-shot-dark', 'jbdev-shot-light', 'jbdev-shot-set-light', 'jbdev-shot-tree', 'jbdev-shot-emu-preview', 'jbdev-shot-emu-preview-pw', 'jbdev-shot-emu-run', 'jbdev-shot-emu-run-pw', 'jbdev-shot-emu-pause', 'jbdev-shot-emu-pause-pw', 'jbdev-shot-emu-edit', 'jbdev-shot-emu-edit-pw')) {
             if (-not (Test-Path "$n.bmp")) { continue }
             $img = [System.Drawing.Image]::FromFile("$PWD\$n.bmp"); $img.Save("$PWD\$n.png", [System.Drawing.Imaging.ImageFormat]::Png); $img.Dispose()
             $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$n.png")); Write-Host "SHOT $n $($s.Length)"

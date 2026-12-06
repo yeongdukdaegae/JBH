@@ -49,6 +49,7 @@ typedef struct {   /* 제어 파일 (Emulator 의 emulator.c 와 같은 배치) 
 } EmuCtl;
 static EmuCtl *CT; static int lastSeq, lastStop, REPAINT;
 int emu_repaint(void) { int r = REPAINT; REPAINT = 0; return r; }   /* 편집 명령 뒤 한 번 다시 그림 (일시 정지 중에는 게임 시계가 멈춰 화면을 그리지 않으므로) */
+void emu_dirty(void) { REPAINT = 1; }
 typedef struct { double t; int down, macro; char key[120]; } Ev;
 static Ev *Q; static int nQ, capQ;
 static FILE *REC; static double T0 = -1, PLAYTO = -1; static int REPLAY;
@@ -240,6 +241,7 @@ void emu_copy_tree(const char *src, const char *dst) {
 #include <stddef.h>
 void emu_init(void) {}
 int emu_repaint(void) { return 0; }
+void emu_dirty(void) {}
 int emu_embedded(void) { return 0; }
 unsigned long long emu_seed(void) { return 0; }
 const char *emu_data_dir(void) { return NULL; }
