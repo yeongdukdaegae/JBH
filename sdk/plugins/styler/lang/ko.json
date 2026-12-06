@@ -29,9 +29,15 @@
   "VIEW_TITLE_CODE": "Styler 표시 — 코드",
   "VIEW_TITLE_PROJ": "Styler 표시 — 프로젝트",
   "SEARCH": "검색 (이름)",
-  "SHOW_ALL": "모두 보이기",
-  "VIEW_HINT": "체크를 풀면 숨깁니다 (Dev. 를 닫으면 다시 보임) · 라이브러리를 우클릭하면 그걸 쓰는 것만 강조",
+  "SHOW_ALL": "모두 표시",
+  "VIEW_HINT": "체크를 풀면 숨깁니다 (Dev. 를 닫으면 다시 보임) · 노드 우클릭 = 이어진 노드만 · 라이브러리 우클릭 = 그걸 쓰는 것만 강조",
   "SHOWN": "  ·  보이는 것 %d / %d",
   "HL_ON": "Styler: %ls 를 쓰는 것만 강조합니다 (다시 우클릭하면 풂)",
-  "HL_OFF": "Styler: 강조를 풀었습니다"
+  "HL_OFF": "Styler: 강조를 풀었습니다",
+  "FIND": "노드 찾기 (Ctrl+F)",
+  "FIND_NONE": "Styler: '%ls' 노드가 없습니다",
+  "FIND_NONE_HID": "Styler: '%ls' 노드가 없습니다 (숨긴 노드는 「표시」 → 「모두 표시」)",
+  "FOC_ON": "Styler: %ls 와 이어진 노드만 표시합니다 (다시 우클릭하면 모두)",
+  "FOC_OFF": "Styler: 모든 노드를 표시합니다",
+  "SHOWN_ALL": "Styler: 모두 표시합니다"
 }

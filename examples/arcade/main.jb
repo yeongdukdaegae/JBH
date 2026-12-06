@@ -1,0 +1,134 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Canvas call can;
+// 아케이드 물리 예제 — 공 굴리기 (jook.setArcadePhysics · 닿은 상대 collidedObjId · 접점 collidedPointY)
+//   ←↑→↓ = 굴리기 (누르는 동안만 움직이고 떼면 바로 섬 — 게임다운 조작) · Space = 뛰기 (바닥에 닿아 있을 때만)
+//   동전 8 개를 모두 모으면 끝 · 빨간 상자에 닿거나 떨어지면 처음 자리로 · R = 다시 · 휴대폰은 아래 버튼
+//   setArcadePhysics 를 켜면 액체 부력 · 바람 · 파열처럼 몸을 밀어내는 계산이 꺼져, 움직임이 코드로 준 그대로 됩니다 (게임에 알맞음)
+func float coinX(int k){ return(jaw.toFloat(jaw.subStr(" -8 -5 -2  0  9 12 15 15", k * 3 + 1, 3))); }   // 동전 자리 (k = 0 ~ 7 · 세 글자씩)
+func float coinZ(int k){ return(jaw.toFloat(jaw.subStr(" -2  2 -2  2  0  3 -3  0", k * 3 + 1, 3))); }
+func coins(){   // 동전 8 개를 제자리에 (모은 동전은 땅 밑 멀리 치워 둠)
+    var int call k = 0;
+    loop [k < 8]{
+        oje.setModelPos("coin" + k, [coinX(k), 0.8, coinZ(k)]);
+        k = k + 1;
+    }
+}
+func spawn(){   // 공을 처음 자리로
+    oje.setModelPos("p", [-10, 1, 0]);
+    jook.setVelocity("p", [0, 0, 0]);
+}
+func bit touching(string who){   // 지난 프레임에 닿은 몸 (가까운 셋까지) 중에 who 로 시작하는 것이 있는지
+    if [jaw.startsWith(obj.p.collidedObjId, who)]{ return(true); }
+    if [jaw.startsWith(obj.p.collidedObjId.2, who)]{ return(true); }
+    if [jaw.startsWith(obj.p.collidedObjId.3, who)]{ return(true); }
+    return(false);
+}
+func bit onFloor(){   // 접점이 공 아래쪽이면 (발밑) 서 있음
+    if [obj.p.collidedObjId != "" && obj.p.collidedPointY < -0.3]{ return(true); }
+    if [obj.p.collidedObjId.2 != "" && obj.p.collidedPointY.2 < -0.3]{ return(true); }
+    return(false);
+}
+func button(string id, string label, string key, float x){   // 화면 버튼 (누르는 동안 그 키를 누른 것으로)
+    oje.setObject([x, -oje.displayY / 2 + 50], id, [90, 64], "#3a3f4b");
+    oje.setText([x, -oje.displayY / 2 + 50], label, id + "T", 22, false, "#e9e6f5");
+    can.bindInput(id) to (key);
+}
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#1d2230");
+    oje.setLight([-0.5, 1, 0.4], 1);
+    oje.setAmbient(0.45);
+    jook.setArcadePhysics();   // 이 줄 뒤로 몸에 힘을 주는 유체 · 바람 · 파열 계산을 하지 않음 (되돌리기 없음)
+    // 땅: 왼쪽 섬 · 오른쪽 섬 (사이는 낭떠러지 — 움직이는 발판으로 건넘)
+    oje.setCube([-5, -0.5, 0], [14, 1, 10], "isleA", "#4de2b4");
+    jook.setBox([-5, -0.5, 0], [14, 1, 10], "isleA", 0, false);
+    oje.setCube([13, -0.5, 0], [10, 1, 10], "isleB", "#6fb7ff");
+    jook.setBox([13, -0.5, 0], [10, 1, 10], "isleB", 0, false);
+    jook.setAnchor("isleA", true);   // 묶어 둠 (모델에 붙은 몸은 그냥 두면 공에 밀려 내려감)
+    jook.setAnchor("isleB", true);
+    // 움직이는 발판: 코드로만 옮기는 몸 (setAnchorObj) — 위에 탄 공을 실어 나름
+    oje.setCube([4, -0.4, 0], [2.4, 0.6, 3], "plat", "#b69cff");
+    jook.setBox([4, -0.4, 0], [2.4, 0.6, 3], "plat", 0, false);
+    jook.setAnchorObj("plat", true);
+    // 빨간 상자 둘: 오른쪽 섬을 앞뒤로 오감 · 닿으면 처음 자리로
+    oje.setCube([11, 0.5, 0], [1, 1, 1], "hazA", "#ff5d8f");
+    jook.setBox([11, 0.5, 0], [1, 1, 1], "hazA", 0, false);
+    jook.setAnchorObj("hazA", true);
+    oje.setCube([14, 0.5, 0], [1, 1, 1], "hazB", "#ff5d8f");
+    jook.setBox([14, 0.5, 0], [1, 1, 1], "hazB", 0, false);
+    jook.setAnchorObj("hazB", true);
+    // 공 (플레이어)
+    oje.setSphere([-10, 1, 0], [1, 1, 1], "p", "#ffffff");
+    jook.setBall([-10, 1, 0], 0.5, "p", 0, true);
+    var int call k = 0;
+    loop [k < 8]{ oje.setCube([0, 0, 0], [0.5, 0.5, 0.12], "coin" + k, "#ffd166"); k = k + 1; }
+    coins();
+    oje.setText([0, 0], "←↑→↓ 굴리기 · Space 뛰기 · R 다시 — 동전을 모두 모으세요 (빨간 상자 · 낭떠러지 조심)", "help", 18, false, "#c8c8c8");
+    oje.setTextNudge("help", "top left");
+    oje.nudgeObj("help", [true, true], 24, 16);
+    oje.setText([0, 0], "", "info", 22, false, "#ffd166");
+    oje.setTextNudge("info", "top left");
+    oje.nudgeObj("info", [true, true], 24, 44);
+    button("bL", "←", "left", -250);
+    button("bR", "→", "right", -150);
+    button("bU", "↑", "up", -50);
+    button("bD", "↓", "down", 50);
+    button("bJ", "뛰기", "space", 200);
+    var int call got = 0;          // 모은 동전 수
+    var string call have = "00000000";   // 동전마다 모았는지 (글자 하나 = 동전 하나)
+    var int call falls = 0;
+    var float call t = 0;
+    var float call platX = 4;
+    var int call cool = 0;
+    loop{
+        t = t + 1 / 60.0;
+        if [cool > 0]{ cool = cool - 1; }
+        // 발판 · 빨간 상자 움직이기 (코드로 자리를 넣으면 jook 이 그 빠르기로 공을 밀고 실어 나름)
+        var float call nx = 4 + jaw.sin(t * 50) * 1.6;
+        var float call pv = (nx - platX) * 60;
+        platX = nx;
+        oje.setModelPos("plat", [nx, -0.4, 0]);
+        oje.setModelPos("hazA", [11, 0.5, jaw.sin(t * 70) * 3.5]);
+        oje.setModelPos("hazB", [14, 0.5, -jaw.sin(t * 90 + 40) * 3.5]);
+        // 굴리기: 아케이드 조작 = 속도를 바로 넣음 (누르면 그 빠르기 · 떼면 섬) · 발판 위면 발판 빠르기를 더함
+        var float call vx = 0;
+        var float call vz = 0;
+        if [jaw.isKeyInput("left")]{ vx = vx - 6; }
+        if [jaw.isKeyInput("right")]{ vx = vx + 6; }
+        if [jaw.isKeyInput("up")]{ vz = vz - 6; }
+        if [jaw.isKeyInput("down")]{ vz = vz + 6; }
+        if [touching("plat")]{ vx = vx + pv; }
+        obj.p.Xvel = vx;
+        obj.p.Zvel = vz;
+        if [jaw.isKeyInput("space") && onFloor() && cool == 0]{ obj.p.Yvel = 6.5; cool = 12; }
+        // 동전: 공과 가까우면 모음
+        k = 0;
+        loop [k < 8]{
+            if [jaw.subStr(have, k + 1, 1) == "0"]{
+                var float call dx = obj.p.Xpos - coinX(k);
+                var float call dz = obj.p.Zpos - coinZ(k);
+                var float call dy = obj.p.Ypos - 0.8;
+                if [dx * dx + dy * dy + dz * dz < 0.8]{
+                    oje.setModelPos("coin" + k, [0, -50, 0]);
+                    have = jaw.subStr(have, 1, k) + "1" + jaw.subStr(have, k + 2, 8 - k - 1);
+                    got = got + 1;
+                } else {
+                    oje.setRotation("coin" + k, [0, t * 120 + k * 45, 0]);
+                }
+            }
+            k = k + 1;
+        }
+        // 빨간 상자에 닿음 · 떨어짐 → 처음 자리로
+        if [touching("haz") || obj.p.Ypos < -6]{ falls = falls + 1; spawn(); }
+        if [cool == 0 && jaw.isKeyInput("r")]{ got = 0; have = "00000000"; falls = 0; coins(); spawn(); cool = 20; }
+        if [got == 8]{ obj.info.Text = "다 모았습니다! (떨어진 횟수 " + falls + ") — R 다시"; }
+        else { obj.info.Text = "동전 " + got + " / 8 · 떨어진 횟수 " + falls; }
+        // 카메라: 공을 뒤 위에서 따라감
+        oje.setCamera([obj.p.Xpos, obj.p.Ypos + 7, obj.p.Zpos + 11], [obj.p.Xpos, obj.p.Ypos, obj.p.Zpos]);
+        oje.waitF(1);
+    }
+}

@@ -1143,7 +1143,7 @@ jobs:
         shell: pwsh
         run: |
           $env:JDH_HOME = ''
-          $games = @('chat-game', 'chip', 'fluwery', 'jook', 'octahedron', 'rubberDrop', 'slingshot', 'steamfunk', 'wakppuBall', 'yunmint')
+          $games = @('arcade', 'chat-game', 'chip', 'fluwery', 'jook', 'octahedron', 'rubberDrop', 'slingshot', 'steamfunk', 'wakppuBall', 'yunmint')
           New-Item -ItemType Directory -Force examples-exe > $null; $fail = 0
           foreach ($g in $games) {
             New-Item -ItemType Directory -Force "examples-exe\$g" > $null
