@@ -8,7 +8,7 @@ Fixed
 · Emulator checkpoint loading: fast-forwards to the point without drawing and loads it right away (a 9 s point ≈ 0.3 s · before: replayed from the start at real speed, so it took long or looked broken)
 · Emulator 2D editing: the orange outline of the selected object is drawn thicker, outside the shape (it was invisible on the same color)
 · 3D drawing: where large faces overlap (tank walls · liquid) faces were notched like saw teeth or the liquid was drawn over the wall — long edges are split finer so front and back sort correctly
-· Fluwery height mode: liquid falling on a body (a mercury stream etc.) piled up like a tower → it now slides off outward · drops resting on a body become liquid · drops stuck in the gap between the liquid and the walls join the edge of the liquid (no volume lost)
+· Fluwery height mode: liquid falling on a body (a mercury stream etc.) piled up like a tower → it now slides off outward · drops resting on a body become liquid · drops stuck in the gap between the liquid and the walls join the edge of the liquid (no volume lost) · liquid poured on a body runs down its sides instead of flying off the edges · a body on mercury no longer gets launched into the air by a stream landing around it
 
 0.9.6a
 Added
