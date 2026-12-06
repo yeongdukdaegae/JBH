@@ -9,11 +9,12 @@
 //   通过 ☰ 打开 · 拖放把 .png · .jpg · .gif · .webp · .bmp 放入项目
 //   (声音 .wav · .mp3 · .ogg · .m4a 也用同样的方法放入，用 importFile 起名后在 soundMaster 中使用)
 //   (字体 .ttf 也用 importFile 起名后在 dis.setFont("名称") 中使用)
+//   (3D 模型 .obj · .gltf · .glb · .stl · .ply 也用 importFile 起名后在 oje.setModel 中使用)
 //   (导出为 zip 时图片也会一起放进去 · 在文件列表中点击可预览)
 //
 // ── 命令 ───────────────────────────────
 //   mag.importFolder("路径");
-//                                给该文件夹 (含子文件夹) 中的图片 · 声音 · 字体 · 瓦片地图全部起名
+//                                给该文件夹 (含子文件夹) 中的图片 · 声音 · 字体 · 瓦片地图 · 3D 模型全部起名
 //                                · 名称 = 去掉扩展名的文件名 (assets/sounds/choose.mp3 → "choose")
 //                                · 名称重复则报错 (那个文件请用 importFile 单独起名) · "" = 整个项目 · 路径是带引号的字面量
 //   mag.importFile("路径") save as ("id");

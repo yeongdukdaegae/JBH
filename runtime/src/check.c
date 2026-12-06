@@ -1066,7 +1066,7 @@ argCheck:;
             if (c->nfolder == cap) { cap *= 2; c->folderNames = jb_realloc(c->folderNames, sizeof(char*) * cap); c->folderPaths = jb_realloc(c->folderPaths, sizeof(char*) * cap); }
             c->folderNames[c->nfolder] = jb_in(nm); c->folderPaths[c->nfolder] = f; c->nfolder++; free(nm);
         }
-        if (!c->nfolder) E(a, "'%s' 폴더에 불러올 파일이 없습니다 (이미지 · 소리 · 글꼴 · 타일맵)", *n ? n : "(프로젝트 최상위)");
+        if (!c->nfolder) E(a, "'%s' 폴더에 불러올 파일이 없습니다 (이미지 · 소리 · 글꼴 · 타일맵 · 3D 모델)", *n ? n : "(프로젝트 최상위)");
     }
     if (isImport) {
         if (!c->saveAs) E(c, "importFile 은 저장할 id 를 'save as' 로 정해야 합니다 (예: %s.importFile(\"img/hero.png\") save as (\"hero\");)", c->lib);
@@ -1076,7 +1076,7 @@ argCheck:;
         if (!n) E(a, "경로가 프로젝트 폴더 밖을 가리킵니다: %s", a->str);
         if (!proj_file(n)) E(a, "프로젝트에 '%s' 파일이 없습니다 (이미지는 불러오기 · 끌어다 놓기로 프로젝트에 넣으세요)", n);
         extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *);
-        if (!jb_is_img(n) && !jb_is_aud(n) && !jb_is_ttf(n) && !jb_is_tl(n) && !jb_is_obj(n)) E(a, "importFile 은 이미지(.png · .jpg · .gif · .webp · .bmp) · 소리(.wav · .mp3 · .ogg · .m4a) · 글꼴(.ttf · .otf) · 타일맵(.tl) · 3D 모델(.obj) 파일만 불러옵니다: %s", n);
+        if (!jb_is_img(n) && !jb_is_aud(n) && !jb_is_ttf(n) && !jb_is_tl(n) && !jb_is_obj(n)) E(a, "importFile 은 이미지(.png · .jpg · .gif · .webp · .bmp) · 소리(.wav · .mp3 · .ogg · .m4a) · 글꼴(.ttf · .otf) · 타일맵(.tl) · 3D 모델(.obj · .gltf · .glb · .stl · .ply) 파일만 불러옵니다: %s", n);
         c->imgPath = n;
         int st = ex(c->saveAs, sc, ns);
         if (st != TY_STRING && st != TY_ANY) E(c->saveAs, "save as 다음은 id 문자열입니다 (받은 형식: %s)", tyTxt(st, c->saveAs));

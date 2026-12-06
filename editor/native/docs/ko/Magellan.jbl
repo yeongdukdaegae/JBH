@@ -9,11 +9,12 @@
 //   ☰ 불러오기 · 끌어다 놓기로 .png · .jpg · .gif · .webp · .bmp 를 프로젝트에 넣음
 //   (소리 .wav · .mp3 · .ogg · .m4a 도 같은 방법으로 넣고 importFile 로 이름을 붙여 soundMaster 에서 씀)
 //   (글꼴 .ttf 도 importFile 로 이름을 붙여 dis.setFont("이름") 에서 씀)
+//   (3D 모델 .obj · .gltf · .glb · .stl · .ply 도 importFile 로 이름을 붙여 oje.setModel 에서 씀)
 //   (zip 으로 내보내면 이미지도 같이 들어감 · 파일 목록에서 누르면 미리보기)
 //
 // ── 명령어 ─────────────────────────────
 //   mag.importFolder("경로");
-//                                그 폴더(하위 폴더 포함) 안의 이미지 · 소리 · 글꼴 · 타일맵에 모두 이름을 붙임
+//                                그 폴더(하위 폴더 포함) 안의 이미지 · 소리 · 글꼴 · 타일맵 · 3D 모델에 모두 이름을 붙임
 //                                · 이름 = 확장자를 뺀 파일 이름 (assets/sounds/choose.mp3 → "choose")
 //                                · 이름이 겹치면 오류 (그 파일만 importFile 로 따로) · "" = 프로젝트 전체 · 경로는 따옴표 안의 상수
 //   mag.importFile("경로") save as ("id");

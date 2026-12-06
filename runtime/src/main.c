@@ -120,10 +120,19 @@ static void scan(const char *dir, const char *rel) {
     closedir(d);
 }
 static int cmpFile(const void *a, const void *b) { return strcmp(((const SrcFile*)a)->path, ((const SrcFile*)b)->path); }
+static SrcFile **VFILE; static int nVFILE;   /* 메모리 안의 파일 (glTF · glb 안에 든 그림 "모델.glb#image0.png" · 폴더 목록에는 없음 · 자리가 바뀌지 않게 하나씩 잡음) */
 SrcFile *proj_file(const char *path) {
     if (!path) return NULL;
     SrcFile key; key.path = (char*)path;
-    return bsearch(&key, P.files, P.nfiles, sizeof(SrcFile), cmpFile);
+    SrcFile *f = bsearch(&key, P.files, P.nfiles, sizeof(SrcFile), cmpFile); if (f) return f;
+    for (int i = 0; i < nVFILE; i++) if (!strcmp(VFILE[i]->path, path)) return VFILE[i];
+    return NULL;
+}
+/* 메모리 안의 파일을 붙임 (data 는 그대로 씀 · 끝에 0 이 없어도 됨 — 글자로 읽지 않는 그림만) · 이미 있으면 그대로 */
+void proj_put(const char *path, const unsigned char *data, size_t len) {
+    if (proj_file(path)) return;
+    SrcFile *f = jb_calloc(sizeof(SrcFile)); f->path = jb_strdup(path); f->text = (char *)data; f->len = len;
+    VFILE = jb_realloc(VFILE, sizeof(SrcFile *) * (nVFILE + 1)); VFILE[nVFILE++] = f;
 }
 const char *proj_text(const char *path) {
     SrcFile *f = proj_file(path); if (!f) return NULL;
