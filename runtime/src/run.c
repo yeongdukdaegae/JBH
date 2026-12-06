@@ -40,7 +40,10 @@ static pthread_mutex_t gClkMu = PTHREAD_MUTEX_INITIALIZER;
 #define CLK_LOCK() ((void)0)
 #define CLK_UNLOCK() ((void)0)
 #endif
-static double clkRaw(double m) { return RT_PAUSE ? gFrozen : gBase + (m - mBase) * gSpeed; }
+/* (0.9.6b) 빨리 감기 (Emulator 지점 불러오기): 게임 시계를 실제 시간 대신 메인 루프가 한 바퀴에 4 ms 씩 밀어 줌 · 그리지 않음 · 기다리지 않음 → 지점까지 곧바로 */
+volatile int RT_FAST; static volatile double gFastT;
+static double clkRaw(double m) { if (RT_FAST) return gFastT; return RT_PAUSE ? gFrozen : gBase + (m - mBase) * gSpeed; }
+double rt_mono(void) { return monoMs(); }   /* 실제 시각 (실행 조각 나누기용 — 게임 시계가 멈추거나 빨리 가도 그대로) */
 double perf_now(void) {
     for (;;) {
         unsigned s0 = __atomic_load_n(&gSeq, __ATOMIC_ACQUIRE); if (s0 & 1) continue;
@@ -56,6 +59,15 @@ static void clkSet(int pause, double speed) {   /* 기준을 지금으로 옮기
     __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL);
     CLK_UNLOCK();
 }
+void rt_fast(int on) {   /* 켜면 지금 게임 시각에서 멈춘 채 rt_fast_step 으로만 감 · 끄면 그 시각부터 실제 시간으로 이어짐 */
+    on = on ? 1 : 0; if (on == RT_FAST) return;
+    CLK_LOCK(); __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL);
+    double m = monoMs();
+    if (on) { gFastT = clkRaw(m); RT_FAST = 1; } else { double g = gFastT; RT_FAST = 0; gBase = g; mBase = m; gFrozen = g; }
+    __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL); CLK_UNLOCK();
+    au_pause(on || RT_PAUSE);   /* 빨리 감는 동안 소리는 멈춤 */
+}
+void rt_fast_step(double ms) { if (!RT_FAST || RT_PAUSE) return; CLK_LOCK(); __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL); gFastT += ms; __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL); CLK_UNLOCK(); }
 void rt_pause(int on) { on = on ? 1 : 0; if (on == RT_PAUSE) return; clkSet(on, gSpeed); au_pause(on); }
 void rt_speed(double k) { if (k < 0.05) k = 0.05; if (k > 16) k = 16; if (k == gSpeed) return; clkSet(RT_PAUSE, k); }   /* 재생 배속 (1 = 그대로) */
 double rt_speed_now(void) { return gSpeed; }
@@ -121,14 +133,14 @@ static GW *qh, *qt; static int gOwned; static int gWaiting;
 static __thread GW myW;
 void gil_lock(void) {
     pthread_mutex_lock(&Gm);
-    if (!gOwned && !qh) { gOwned = 1; pthread_mutex_unlock(&Gm); C.sliceT = perf_now(); return; }
+    if (!gOwned && !qh) { gOwned = 1; pthread_mutex_unlock(&Gm); C.sliceT = rt_mono(); return; }
     if (!myW.init) { pthread_cond_init(&myW.c, NULL); myW.init = 1; }
     myW.go = 0; myW.next = NULL;
     if (qt) qt->next = &myW; else qh = &myW;
     qt = &myW; gWaiting++;
     while (!myW.go) pthread_cond_wait(&myW.c, &Gm);
     pthread_mutex_unlock(&Gm);
-    C.sliceT = perf_now();
+    C.sliceT = rt_mono();
 }
 void gil_unlock(void) {
     pthread_mutex_lock(&Gm);
@@ -137,7 +149,7 @@ void gil_unlock(void) {
     pthread_mutex_unlock(&Gm);
 }
 int gil_waiters(void) { return gWaiting; }
-void gil_yield(void) { if (!gWaiting) { C.sliceT = perf_now(); return; } gil_unlock(); gil_lock(); }
+void gil_yield(void) { if (!gWaiting) { C.sliceT = rt_mono(); return; } gil_unlock(); gil_lock(); }
 /* 틱 · 프레임 신호 */
 static pthread_mutex_t Tm = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t Tc = PTHREAD_COND_INITIALIZER, Fc = PTHREAD_COND_INITIALIZER;
@@ -773,7 +785,7 @@ static void slice(void) {
         if (perf_now() - C.syncStart > 8000) RT(C.syncNode, "값을 돌려주는 함수가 8초 넘게 끝나지 않습니다 (무한 반복?)");
         return;
     }
-    if (perf_now() - C.sliceT > 4) gil_yield();
+    if (rt_mono() - C.sliceT > 4) gil_yield();
 }
 int rt_frozen_env(Tk *tk, Env *env);
 /* ---- 디버거 (--debug · JawBreaker Dev.) — 웹 판의 makeDbg 와 같은 규칙
@@ -1161,9 +1173,9 @@ static void *spawnMain(void *a) {
     Spawn s = *(Spawn *)a; free(a);
     if (s.now) {   /* 만든 실행에게서 차례를 바로 넘겨받음 */
         pthread_mutex_lock(&Gm); while (!handoffPending) pthread_cond_wait(&handoffC, &Gm); handoffPending = 0; pthread_mutex_unlock(&Gm);
-        C.sliceT = perf_now();
+        C.sliceT = rt_mono();
     } else gil_lock();
-    memset(&C, 0, sizeof C); C.sliceT = perf_now();
+    memset(&C, 0, sizeof C); C.sliceT = rt_mono();
     {   /* 실행 오류는 이 run 만 끝냄 (main.c 의 jb_fail · RUN_CATCH) */
         extern __thread jmp_buf *RUN_CATCH;
         jmp_buf rj; RUN_CATCH = &rj;
@@ -1187,7 +1199,7 @@ void rt_spawn_now(void (*fn)(void *), void *ud) {
     handoffPending = 1; pthread_cond_signal(&handoffC);
     while (!myW.go) pthread_cond_wait(&myW.c, &Gm);
     pthread_mutex_unlock(&Gm);
-    C = save; C.sliceT = perf_now();
+    C = save; C.sliceT = rt_mono();
 }
 static void spawnT(void (*fn)(void *), void *ud, int now) {
     Spawn *s = jb_alloc(sizeof *s); s->fn = fn; s->ud = ud; s->now = now;
@@ -1414,7 +1426,7 @@ static int doSleep(double ms, Env *env, Node *c) {
         double w = rem < 0 ? 0 : rem > 50 ? 50 : rem; if (w < SLEEP_MIN) w = SLEEP_MIN;
         rt_sleep_ms(w); waited = 1;
     }
-    C.sliceT = perf_now();
+    C.sliceT = rt_mono();
     return S_OK;
 }
 int rt_peer_sleep(double ms, Env *env, Node *c) { return doSleep(ms, env, c); }
@@ -1651,6 +1663,7 @@ void jb_run(void) {
     /* JDH_FRAME_STATS=1: 2 초마다 프레임 수 · 틱 · 그리기 (GIL 안) · 내보내기 평균 ms 를 stderr 로 (성능 재기용) */
     int fst = getenv("JDH_FRAME_STATS") != NULL; double fsT = perf_now(), fsTick = 0, fsPaint = 0, fsPres = 0; int fsN = 0;
     for (;;) {
+        if (RT_FAST) rt_fast_step(4);   /* 빨리 감기: 한 바퀴 = 게임 4 ms (틱 한 번) */
         double now = perf_now();
         rd_poll();
         gfx_tick_loop(now - last); last = now;
@@ -1660,11 +1673,12 @@ void jb_run(void) {
             double p0 = fst ? perf_now() : 0;
             ext_frame_all(now);
             if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) · jaw.collectGarbage 면 캐시까지 */
-            if (rd_is_open()) rd_paint();
+            int fast = RT_FAST;   /* 빨리 감는 동안은 그리지 않음 (도착하면 그 다음 프레임부터) */
+            if (rd_is_open() && !fast) rd_paint();
             nextFrame += 1000.0 / 60; if (nextFrame < now) nextFrame = now + 1000.0 / 60;
             double p1 = fst ? perf_now() : 0;
             gil_unlock();
-            if (rd_is_open()) rd_present();
+            if (rd_is_open() && !fast) rd_present();
             if (fst) { fsPaint += p1 - p0; fsPres += perf_now() - p1; fsN++; }
             rt_frame_signal();
             gil_lock();
@@ -1677,7 +1691,8 @@ void jb_run(void) {
         int done = rt_alive() == 0;
         if (done && !rd_is_open()) break;
         gil_unlock();
-        double wait = 4 - (perf_now() - now); if (wait > 0) { struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); }
+        if (RT_FAST) { struct timespec t = {0, 60000}; nanosleep(&t, NULL); }   /* 빨리 감기: 깨어난 run 들이 차례를 잡을 만큼만 (60 µs) */
+        else { double wait = 4 - (perf_now() - now); if (wait > 0) { struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); } }
         gil_lock();
     }
     ext_stop_all();

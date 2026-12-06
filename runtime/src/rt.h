@@ -107,6 +107,9 @@ extern Env *PUB;
 double perf_now(void);                     /* ms — 게임 시계 (일시 정지 동안은 멈춤 · rt_pause) */
 extern volatile int RT_PAUSE;              /* 일시 정지 (Emulator · Alt+Space) — 문장 · 물리 · 움직임 · 기다림 · 소리가 멈추고 화면 · 입력만 돎 */
 void rt_pause(int on);
+void rt_fast(int on);                    /* (0.9.6b) 빨리 감기 — Emulator 지점 불러오기 */
+void rt_fast_step(double ms);
+double rt_mono(void);                    /* 실제 시각 ms (실행 조각 나누기) */
 void rt_speed(double k);                  /* 게임 시계 배속 (Emulator) */
 double rt_speed_now(void);
 void au_pause(int on);

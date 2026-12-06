@@ -411,7 +411,7 @@ static int tween(Obj *o, int prop, const double *to, int nv, double ms, Env *env
     tweens[nTw++] = w;
     physStart();
     int r = rt_wait_until(waitFlag, (void *)&w->started, env, 0);
-    C.sliceT = perf_now();
+    C.sliceT = rt_mono();
     return r;
 }
 static void tweenStep(double now) {
@@ -460,7 +460,7 @@ static int moveAnim(Obj *o, const double *to, double ms, int startOnly, int ease
     anims[nAn++] = a;
     physStart();
     int r = rt_wait_until(waitFlag, startOnly ? (void *)&a->started : (void *)&a->done, env, 0);
-    C.sliceT = perf_now();
+    C.sliceT = rt_mono();
     return r;
 }
 
@@ -1029,7 +1029,7 @@ int gfx_seq_gate(Env *env) {
     Obj *so = obj_get(s);
     if (so && !live(so)) {
         while (!liveOrGone((void *)s)) { if (env->tk && env->tk->dead) return S_DEAD; rt_wait_frame(); }
-        C.sliceT = perf_now();
+        C.sliceT = rt_mono();
     }
     return S_OK;
 }
@@ -1530,7 +1530,7 @@ static int waitFrames(double n0, Env *env, Node *c) {
         if (rt_frozen_env(env->tk, env)) continue;
         n--;
     }
-    C.sliceT = perf_now();
+    C.sliceT = rt_mono();
     return S_OK;
 }
 static int popClosed(void *p) { return ((Pop *)p)->closed; }

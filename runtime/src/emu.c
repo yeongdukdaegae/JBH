@@ -120,6 +120,7 @@ void emu_init(void) {
     if (PARENT && !IsWindow(PARENT)) PARENT = NULL;
 #endif
     if (CT) CT->replaying = REPLAY;
+    if (REPLAY) rt_fast(1);   /* (0.9.6b) 지점까지 빨리 감기 — 실제 시간을 기다리지 않음 */
     if (CT && CT->speed) rt_speed(CT->speed / 100.0);
     if (CT && CT->pause) rt_pause(1);
 }
@@ -202,6 +203,7 @@ void emu_poll(void) {
     if (i) { memmove(Q, Q + i, sizeof(Ev) * (nQ - i)); nQ -= i; }
     if (REPLAY && now >= PLAYTO) {   /* 지점에 도착 — 남은 (기록 뒤의) 입력은 버리고 멈춤 */
         REPLAY = 0; int w = 0; for (int k = 0; k < nQ; k++) if (Q[k].macro) Q[w++] = Q[k]; nQ = w;
+        rt_fast(0);
         if (CT) CT->replaying = 0;   /* 멈추지 않고 그대로 이어서 (멈추면 불러온 뒤 게임이 굳은 것처럼 보였음) */
         printf("▶ 지점에 도착했습니다 (%.1f초) — 이어서 실행합니다\n", PLAYTO / 1000); fflush(stdout);
     }
