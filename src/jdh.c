@@ -946,6 +946,10 @@ static int srvSide(const char *n, const char *rel) {
     for (int i = 0; X[i]; i++) if (endsWith(n, X[i])) return 1;
     return 0;
 }
+static int isElf(const char *f) {   /* 리눅스 실행 파일 (확장자 없음 · 만든 게임 자신 · 예전에 만든 것) — .exe 처럼 넣지 않음 */
+    FILE *h = fopen(f, "rb"); if (!h) return 0; char m[4] = {0}; size_t n = fread(m, 1, 4, h); fclose(h);
+    return n == 4 && !memcmp(m, "\x7f" "ELF", 4);
+}
 static void projScan(const char *root, const char *rel, PList *pl) {
     char *dir = *rel ? fmtdup("%s/%s", root, rel) : xdup(root); DIR *d = opendir(dir); if (!d) { free(dir); return; }
     struct dirent *e;
@@ -955,7 +959,7 @@ static void projScan(const char *root, const char *rel, PList *pl) {
         if (isDir(f2)) {
             if ((!*rel && (!strcmp(e->d_name, "build") || !strcmp(e->d_name, "ext") || endsWith(e->d_name, "_data"))) || !strcmp(e->d_name, "node_modules") || !strcmp(e->d_name, "__pycache__")) { free(r2); free(f2); continue; }
             projScan(root, r2, pl); free(r2);
-        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk") && !endsWith(e->d_name, ".jbx") && !srvSide(e->d_name, r2)) {
+        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk") && !endsWith(e->d_name, ".jbx") && !srvSide(e->d_name, r2) && !isElf(f2)) {
             pl->path = realloc(pl->path, sizeof(char*) * (pl->n + 1)); pl->path[pl->n++] = r2;
         } else free(r2);
         free(f2);
@@ -2902,6 +2906,11 @@ static int cutSink(void *ud, const unsigned char *p, size_t n) {
 /* jdh update [--check | --yes] [--pause]
  *   --check: 새 버전이 있으면 그 버전을 찍고 10 을 돌려줌 (없거나 확인하지 못하면 0 · 아무것도 찍지 않음) — jbdev 가 시작할 때 씀 */
 static int cmdUpdate(int check, int yes, int repair) {
+#ifndef _WIN32
+    (void)yes; (void)repair;   /* 리눅스판의 릴리스 자산 (JDH-linux-*.tar.gz 만 받기) 은 3단계 — 지금 릴리스의 파일은 Windows 판이라 받으면 안 됨 */
+    if (check) return 0;
+    die("리눅스판은 아직 jdh update 로 바꾸지 않습니다 — 새 JDH-linux-*.tar.gz (또는 .deb) 를 받아 install.sh 를 다시 실행하십시오");
+#endif
     char err[256] = ""; char *root = homeDir();
     if (!root) { if (check) return 0; die("JDH 설치 폴더를 찾을 수 없습니다"); }
     if (check) {   /* 지난 업데이트 때 쓰고 있어서 못 지운 파일 */

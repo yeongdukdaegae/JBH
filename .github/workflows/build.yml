@@ -1267,3 +1267,82 @@ jobs:
             $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$n.png")); Write-Host "SHOT $n $($s.Length)"
             for ($i = 0; $i -lt $s.Length; $i += 8000) { Write-Host ("SHOTL $n " + $s.Substring($i, [Math]::Min(8000, $s.Length - $i))) }
           }
+  # 리눅스판 (0.10.0 1단계 CLI): x64 · arm64 묶음을 한 번에 (zig 교차) → x64 에서 설치 · 실행 · https/wss 시험 → arm64 러너에서 설치 · 실행만
+  linux:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[full-ci]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # 태그일 때 릴리스에 붙임
+    steps:
+      - uses: actions/checkout@v4
+      - name: zig 컴파일 캐시
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zig
+          key: zigcache-linux-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          restore-keys: zigcache-linux-
+      - name: 도구 (SDL2 머리 파일 · zig — 묶음에 넣을 x64 · arm64 zig 도 pip 로)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsdl2-dev >/dev/null
+          python3 -m pip install -q ziglang==0.17.1 -t zig-x64 --no-deps
+          python3 -m pip download -q ziglang==0.17.1 --no-deps --only-binary=:all: --platform manylinux_2_17_aarch64 -d whl
+          mkdir zig-arm64 && python3 -m zipfile -e whl/*.whl zig-arm64 && chmod +x zig-arm64/ziglang/zig
+      - name: 묶기 (tools/linux/build.sh x64 arm64)
+        run: ZIG="$PWD/zig-x64/ziglang/zig" ZIGPKG_x64="$PWD/zig-x64/ziglang" ZIGPKG_arm64="$PWD/zig-arm64/ziglang" tools/linux/build.sh x64 arm64
+      - name: 설치 · 새 프로젝트 · 실행 · arm64 대상 · 지우기
+        run: |
+          set -e; mkdir -p t && tar -C t -xzf out/linux/JDH-linux-x64.tar.gz && sh t/jdh-*/install.sh
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh version
+          jdh new project Hi && (cd Hi && timeout 300 jdh run | tee ../hi.txt)
+          grep -q 'Hello, Hi' hi.txt
+          (cd Hi && ./run.sh | grep -q 'Hello, Hi')
+          (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')
+          jdh build exe Hi -o hi-arm --target linux-arm64 && file hi-arm | grep -q aarch64
+          sudo dpkg -i out/linux/jdh_*_amd64.deb && /usr/bin/jdh version
+      - name: https · wss 시험 (OpenSSL · 스스로 서명한 인증서 · 엔진 · Python · curl)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project TlsGame && jdh lib add tests/libs/Net/Net-0.1.0.jbx TlsGame && jdh lib add tests/libs/Server/Server-0.1.0.jbx TlsGame
+          cp tests/fixtures/server-tls-main.jb TlsGame/main.jb; mkdir -p TlsGame/cert
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout k.pem -out c.pem -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1 2>/dev/null
+          openssl pkcs12 -export -in c.pem -inkey k.pem -out TlsGame/cert/server.pfx -passout pass:jdh-test
+          jdh build exe TlsGame -o Tls
+          SSL_CERT_FILE=$PWD/c.pem ./Tls --no-box > tls-out.txt 2>&1 & P=$!
+          for w in $(seq 240); do (echo > /dev/tcp/127.0.0.1/8792) 2>/dev/null && break; sleep 0.25; done; sleep 0.3
+          PY=$(python3 tests/tls_client.py 8792 2>&1); echo "$PY"
+          CU=$(curl -sk --max-time 10 https://127.0.0.1:8792/hello); echo "curl: $CU"
+          timeout 90 tail --pid=$P -f /dev/null || { echo '✖ 90초 안에 끝나지 않았습니다'; kill $P; }
+          cat tls-out.txt; bad=0
+          for e in 'tls missing port=0' 'tls badpw port=0' 'tls port=8792' 'https status=200 body=hi GET' 'https post status=200 body=tag9:암호 body' 'plain to tls status=0' \
+                   'wss state=1 msgs=welcome|echo:one|echo:둘 path=/secure' 'wss closed state=2' 'tls done n='; do grep -qF "$e" tls-out.txt || { echo "✖ 없음: $e"; bad=1; }; done
+          echo "$PY" | grep -q '^py https=HTTP/1.1 200 OK body=hi GET tls=TLSv1.' || { echo '✖ Python https'; bad=1; }
+          echo "$PY" | grep -qx 'py wss=HTTP/1.1 101 Switching Protocols first=welcome echo=132' || { echo '✖ Python wss'; bad=1; }
+          [ "$CU" = 'hi GET' ] || { echo '✖ curl https'; bad=1; }
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JDH-linux
+          path: out/linux/*
+          compression-level: 0
+      - name: 릴리스에 붙임 (태그 · Windows 쪽이 릴리스를 만들 때까지 기다림)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 120); do gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break; sleep 30; done
+          gh release upload "$GITHUB_REF_NAME" out/linux/* --clobber
+  linux-arm:
+    needs: linux
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: JDH-linux
+      - name: arm64 설치 · 새 프로젝트 · 실행
+        run: |
+          set -e; sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsdl2-2.0-0 >/dev/null
+          mkdir t && tar -C t -xzf JDH-linux-arm64.tar.gz && sh t/jdh-*/install.sh
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh version && jdh new project Hi && (cd Hi && timeout 300 jdh run | tee ../hi.txt) && grep -q 'Hello, Hi' hi.txt
+          (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')

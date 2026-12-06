@@ -11,4 +11,6 @@ if grep -q '_real_SDL_config.h' "$out/SDL2/SDL_config.h"; then
   [ -n "$real" ] || { echo "✖ _real_SDL_config.h 를 찾지 못했습니다"; exit 1; }
   cp "$real" "$out/SDL2/SDL_config.h"
 fi
+# x86 에서 만든 설정이라도 aarch64 에서 쓸 수 있게: immintrin.h 는 x86 에서만
+sed -i 's|^#define HAVE_IMMINTRIN_H 1|#if defined(__x86_64__) \|\| defined(__i386__)\n#define HAVE_IMMINTRIN_H 1\n#endif|' "$out/SDL2/SDL_config.h"
 echo "✔ SDL2 머리 파일: $out/SDL2 ($(ls "$out/SDL2" | wc -l) 개)"

@@ -14,3 +14,4 @@ runtime/rtc/out/
 CLAUDE.md
 .notes/
 runtime/linux/include/
+/out/
