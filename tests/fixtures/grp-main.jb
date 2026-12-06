@@ -52,7 +52,7 @@ run{
     n = 0;
     loop [n < 120]{ oje.waitF(1); n = n + 1; }
     print("grp ab vx=" + round(obj.ab.Xvel * 10) / 10.0 + " a-b=" + round((obj.b.Xpos - obj.a.Xpos) * 100) / 100.0);
-    print("grp bell y=" + round(obj.bell.Ypos * 10) / 10.0 + " gap=" + round((obj.l2.Xpos - obj.l1.Xpos) * 100) / 100.0 + " tilt=" + (abs(jook.obj.bell.angle.Z) < 1));
+    print("grp bell y=" + round(obj.bell.Ypos * 10) / 10.0 + " gap=" + round(sqrt((obj.l2.Xpos - obj.l1.Xpos) * (obj.l2.Xpos - obj.l1.Xpos) + (obj.l2.Zpos - obj.l1.Zpos) * (obj.l2.Zpos - obj.l1.Zpos)) * 100) / 100.0 + " tilt=" + (abs(jook.obj.bell.angle.Z) < 1));
     print("grp pq dz=" + round((obj.q.Zpos - obj.p.Zpos) * 100) / 100.0 + " moved=" + (obj.p.Zpos > 1) + " r stay=" + (abs(obj.r.Zpos) < 0.5));
     print("grp ell fell=" + (abs(jook.obj.ell.angle.Z) > 8) + " touched=" + jook.obj.ell.isTouched);
 }

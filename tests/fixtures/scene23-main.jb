@@ -12,7 +12,7 @@ run{
     print("scene23 2d ok");
     can.setScene("three");
     can.sendtoScene("three");
-    jaw.wait(2000);   // 3D 장면 run 이 deBug 두 줄을 다 찍을 때까지 (CI 는 처음 시작이 느림)
+    jaw.wait(4000);   // 3D 장면 run 이 deBug 두 줄 · burst 줄을 다 찍을 때까지 (CI 는 처음 시작이 느림 · 2초로는 모자란 때가 있었음)
     print("scene23 now " + can.SceneName);
     can.sendtoScene("menu");
     print("scene23 back " + can.SceneName + " " + obj.box2.Xscale);
