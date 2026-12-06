@@ -40,9 +40,10 @@ static pthread_mutex_t gClkMu = PTHREAD_MUTEX_INITIALIZER;
 #define CLK_LOCK() ((void)0)
 #define CLK_UNLOCK() ((void)0)
 #endif
-/* (0.9.6b) 빨리 감기 (Emulator 지점 불러오기): 게임 시계를 실제 시간 대신 메인 루프가 한 바퀴에 4 ms 씩 밀어 줌 · 그리지 않음 · 기다리지 않음 → 지점까지 곧바로 */
-volatile int RT_FAST; static volatile double gFastT;
-static double clkRaw(double m) { if (RT_FAST) return gFastT; return RT_PAUSE ? gFrozen : gBase + (m - mBase) * gSpeed; }
+/* (0.9.6b) 빨리 감기 (Emulator 지점 불러오기): 재생 배속을 FAST_K 배로 (일시 정지 · 배속과 같은 시계 길) · 그리지 않음 → 지점까지 곧바로 */
+volatile int RT_FAST; static double gSpeedKeep = 1;
+#define FAST_K 8.0
+static double clkRaw(double m) { return RT_PAUSE ? gFrozen : gBase + (m - mBase) * gSpeed; }
 double rt_mono(void) { return monoMs(); }   /* 실제 시각 (실행 조각 나누기용 — 게임 시계가 멈추거나 빨리 가도 그대로) */
 double perf_now(void) {
     for (;;) {
@@ -59,18 +60,14 @@ static void clkSet(int pause, double speed) {   /* 기준을 지금으로 옮기
     __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL);
     CLK_UNLOCK();
 }
-void rt_fast(int on) {   /* 켜면 지금 게임 시각에서 멈춘 채 rt_fast_step 으로만 감 · 끄면 그 시각부터 실제 시간으로 이어짐 */
+void rt_fast(int on) {   /* 켜면 배속 FAST_K (원래 배속은 기억) · 끄면 원래 배속으로 · 그 시각부터 이어짐 */
     on = on ? 1 : 0; if (on == RT_FAST) return;
-    CLK_LOCK(); __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL);
-    double m = monoMs();
-    if (on) { gFastT = clkRaw(m); RT_FAST = 1; } else { double g = gFastT; RT_FAST = 0; gBase = g; mBase = m; gFrozen = g; }
-    __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL); CLK_UNLOCK();
+    if (on) { gSpeedKeep = gSpeed; RT_FAST = 1; clkSet(RT_PAUSE, FAST_K); } else { RT_FAST = 0; clkSet(RT_PAUSE, gSpeedKeep); }
     au_pause(on || RT_PAUSE);   /* 빨리 감는 동안 소리는 멈춤 */
 }
-void rt_fast_step(double ms) { if (!RT_FAST || RT_PAUSE) return; CLK_LOCK(); __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL); gFastT += ms; __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL); CLK_UNLOCK(); }
 void rt_pause(int on) { on = on ? 1 : 0; if (on == RT_PAUSE) return; clkSet(on, gSpeed); au_pause(on); }
-void rt_speed(double k) { if (k < 0.05) k = 0.05; if (k > 16) k = 16; if (k == gSpeed) return; clkSet(RT_PAUSE, k); }   /* 재생 배속 (1 = 그대로) */
-double rt_speed_now(void) { return gSpeed; }
+void rt_speed(double k) { if (k < 0.05) k = 0.05; if (k > 16) k = 16; if (RT_FAST) { gSpeedKeep = k; return; } if (k == gSpeed) return; clkSet(RT_PAUSE, k); }   /* 재생 배속 (1 = 그대로) */
+double rt_speed_now(void) { return RT_FAST ? gSpeedKeep : gSpeed; }
 static const char *const JAW_NOW_N[] = { "nowYear", "nowMonth", "nowDate", "nowDay", "nowHour", "nowMinute", "nowSecond", "nowMilli", "nowTime", "nowUtc" };
 int jaw_now_key(const char *name) { for (int i = 0; i < 10; i++) if (!strcmp(name, JAW_NOW_N[i])) return i; return -1; }
 /* 시간대 (0.9.1): jaw.timeSetUtc(시간) 를 하면 nowYear ~ nowSecond · nowDay 가 UTC+시간 · 안 하면 이 컴퓨터의 시간대 (jaw.nowUtc = 지금 쓰는 시차) */
@@ -1643,7 +1640,7 @@ static void mainTask(void *ud) { (void)ud; rt_run_task_here(P.main); }
 int emu_repaint(void);
 void jb_run(void) {
     rt_debug_start();
-    { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; }
+    { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; gBase = mBase = gFrozen = 0; }   /* (0.9.6b) 게임 시계 기준도 0 으로 (emu_init 의 빨리 감기 · 배속이 RT_T0 전에 기준을 잡아 시계가 음수로 굳던 것) */
     srand((unsigned)time(NULL));
     gil_lock();
     memset(&C, 0, sizeof C);
@@ -1663,7 +1660,6 @@ void jb_run(void) {
     /* JDH_FRAME_STATS=1: 2 초마다 프레임 수 · 틱 · 그리기 (GIL 안) · 내보내기 평균 ms 를 stderr 로 (성능 재기용) */
     int fst = getenv("JDH_FRAME_STATS") != NULL; double fsT = perf_now(), fsTick = 0, fsPaint = 0, fsPres = 0; int fsN = 0;
     for (;;) {
-        if (RT_FAST) rt_fast_step(4);   /* 빨리 감기: 한 바퀴 = 게임 4 ms (틱 한 번) */
         double now = perf_now();
         rd_poll();
         gfx_tick_loop(now - last); last = now;
@@ -1691,8 +1687,7 @@ void jb_run(void) {
         int done = rt_alive() == 0;
         if (done && !rd_is_open()) break;
         gil_unlock();
-        if (RT_FAST) { struct timespec t = {0, 60000}; nanosleep(&t, NULL); }   /* 빨리 감기: 깨어난 run 들이 차례를 잡을 만큼만 (60 µs) */
-        else { double wait = 4 - (perf_now() - now); if (wait > 0) { struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); } }
+        { double wait = (4 - (perf_now() - now)) / (RT_FAST ? FAST_K : 1); if (RT_FAST && wait < 0.2) wait = 0.2; if (wait > 0) { struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); } }   /* 빨리 감기: 게임 4 ms = 실제 4/K ms (깨어난 run 들이 차례를 잡게 조금은 쉼) */
         gil_lock();
     }
     ext_stop_all();
@@ -1707,7 +1702,7 @@ void jb_run(void) {
 static double STEP_LAST, STEP_NEXT;
 __attribute__((export_name("jbw_start"))) void jbw_start(void) {
     rt_debug_start();
-    { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; }
+    { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; gBase = mBase = gFrozen = 0; }   /* (0.9.6b) 게임 시계 기준도 0 으로 (emu_init 의 빨리 감기 · 배속이 RT_T0 전에 기준을 잡아 시계가 음수로 굳던 것) */
     srand((unsigned)time(NULL));
     memset(&C, 0, sizeof C);
     PUB = env_new(NULL);
