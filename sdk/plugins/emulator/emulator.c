@@ -796,8 +796,13 @@ static void tsTick(void) {   /* 0.2초마다: 슬라이더 = 지금 게임 시�
 }
 static void fullToggle(void) {   /* 전체화면: Dev. 의 칸을 숨기고 이 탭만 (다시 누르거나 Esc) */
     static const int P[] = { JDH_PANE_TOOLBAR, JDH_PANE_STRIP, JDH_PANE_PROJECT, JDH_PANE_TABS, JDH_PANE_LOG, JDH_PANE_STATUS, JDH_PANE_RIGHT };
+    static WINDOWPLACEMENT wp0; static int had;
     if (!H->hide) return; FULL = !FULL;
+    if (FULL && !IsWindowVisible(VIEW)) H->tabOpen(VIEW, 1);   /* Emulator 탭을 띄운 채 */
+    if (FULL) { wp0.length = sizeof wp0; had = GetWindowPlacement(H->main, &wp0); ShowWindow(H->main, SW_MAXIMIZE); }   /* 창도 화면 가득 (끝내면 원래 크기 · 자리) */
     for (int i = 0; i < (int)(sizeof P / sizeof *P); i++) H->hide(P[i], FULL);
+    if (!FULL && had) { SetWindowPlacement(H->main, &wp0); had = 0; }
+    SetFocus(VIEW);
     SetWindowTextW(BT[7], FULL ? T(L"BTN_UNFULL") : T(L"BTN_FULL")); H->status(FULL ? T(L"FULL_ON") : T(L"FULL_OFF"));
 }
 /* ModelList 로 (그것만) — 오버레이의 ◇ 단추 · 오브젝트 창 */
@@ -1049,6 +1054,7 @@ static int onKey(UINT msg, WPARAM wp, LPARAM lp, HWND to, void *ud) {
     if (msg == WM_SYSKEYDOWN && wp == VK_SPACE && live()) { if (!(lp & 0x40000000)) { togglePause(); tick(); } return 1; }
     if (TSEC && msg == WM_KEYDOWN && wp == VK_RETURN && to == TSEC) { wchar_t t[32]; GetWindowTextW(TSEC, t, 32); wchar_t *e; double v = wcstod(t, &e); if (e != t) seekTo((int)(v * 1000 + 0.5)); else H->status(T(L"ED_BADNUM")); return 1; }   /* (0.9.7a) 초 칸 + Enter = 그 시각으로 */
     if (FULL && msg == WM_KEYDOWN && wp == VK_ESCAPE) { fullToggle(); return 1; }
+    if (EXPON && msg == WM_KEYDOWN && wp == VK_F11 && (FULL || IsWindowVisible(VIEW))) { fullToggle(); return 1; }   /* (0.9.7a) F11 = 전체화면 (Emulator 탭에서) */
     if (EDIT && msg == WM_KEYDOWN && wp == VK_RETURN) { for (int k = 0; k < 9; k++) if (to == EE[k]) { edApply(); return 1; } for (int k = 0; k < 3; k++) if (to == ET[k]) { edCamSend(); return 1; } }
     return 0;
 }

@@ -3763,6 +3763,9 @@ static void emuShot(void) {
       for (int i = 0; i < NDOCS; i++) if (DOCS[i].kind == 0) { docStash(); docShow(i); stPump(300); code = belowVis() || BELOWSHOW; break; }   /* 코드 탭에서는 아이콘 · 창이 없어야 함 */
       if (keep >= 0 && keep < NDOCS) { docStash(); docShow(keep); stPump(300); }
       logLine(L"[emushot] objpane icon=%d shown=%d oncode=%d", iv, shown, code); }
+    { RECT w0; GetWindowRect(hMain, &w0); int fb = emuClick(L"전체화면"); stPump(1500); int hid = HIDEP[JDH_PANE_PROJECT] && HIDEP[JDH_PANE_LOG] && HIDEP[JDH_PANE_TABS], mx = IsZoomed(hMain); emuShotSave(L"full");   /* (0.9.7a) Emulator 전체화면 */
+      int fe = emuClick(L"화면 복귀"); stPump(800); RECT w1; GetWindowRect(hMain, &w1);
+      logLine(L"[emushot] full btn=%d hidden=%d max=%d end=%d back=%d", fb, hid, mx, fe, !HIDEP[JDH_PANE_PROJECT] && !HIDEP[JDH_PANE_LOG] && w1.right - w1.left == w0.right - w0.left); }
     { MSG m; ZeroMemory(&m, sizeof m); m.hwnd = hMain; m.message = WM_SYSKEYDOWN; m.wParam = VK_SPACE; m.lParam = 0x20000001; handleMsg(&m); }   /* Alt+Space (Dev. 쪽 포커스 · 플러그인 키 훅) */
     stPump(1500); emuShotSave(L"pause");
     /* 지점 저장 (멈춘 채 · 시각이 일시 정지 때와 같아야) → 계속 → 1.5초 뒤 지점 저장 (시각이 늘어야) — CI 가 로그의 시각을 비교 */
