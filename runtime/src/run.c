@@ -160,10 +160,12 @@ volatile long RT_FRAME;
 /* (0.9.7a) 빨리 감기의 잠: 자는 run 은 깰 시각 (FNEXT) 을 알리고 다음 걸음을 기다림 · 주 반복은 그 시각까지만 시계를 옮기고 (실제 시간처럼 정확히)
  *   깨운 run 이 모두 GIL 을 한 번씩 잡을 때까지 (FPEND) 기다린 뒤 다음 걸음 — 실행 차례가 실제 시간과 같아 지점 · 시점 슬라이더가 원래 실행과 같은 상태 */
 static int FSLEEP; static volatile int FPEND, FAWAKE; static double FNEXT = 1e300; static __thread int tAwake;   /* tAwake = 이 run 이 깨어나 아직 다시 자지 않음 */
+volatile int RT_RUNACT;   /* (0.9.7a) 자지 않고 도는 run 수 — 미리보기 (--shot) 는 0 이 된 뒤 찍음 (시작 코드가 다 그린 첫 화면) */
+static void actAdd(int d) { __atomic_add_fetch(&RT_RUNACT, d, __ATOMIC_ACQ_REL); }
 static void fastAsleep(void) { if (tAwake) { tAwake = 0; __atomic_sub_fetch(&FAWAKE, 1, __ATOMIC_ACQ_REL); } }
 void rt_tick_signal(void) { pthread_mutex_lock(&Tm); tickNo++; if (RT_FAST) { FPEND = FSLEEP; FNEXT = 1e300; } pthread_cond_broadcast(&Tc); pthread_mutex_unlock(&Tm); }
 static void fastWait(double ms) {
-    fastAsleep(); double end = perf_now() + ms;
+    fastAsleep(); actAdd(-1); double end = perf_now() + ms;
     pthread_mutex_lock(&Tm); long t0 = tickNo; FSLEEP++; if (end < FNEXT) FNEXT = end; pthread_mutex_unlock(&Tm);
     gil_unlock();
     pthread_mutex_lock(&Tm);
@@ -171,7 +173,7 @@ static void fastWait(double ms) {
     while (tickNo == t0) { if (pthread_cond_timedwait(&Tc, &Tm, &ts) == ETIMEDOUT) break; }
     FSLEEP--; int woke = tickNo != t0;
     pthread_mutex_unlock(&Tm);
-    gil_lock();
+    actAdd(1); gil_lock();
     if (woke) { tAwake = 1; __atomic_add_fetch(&FAWAKE, 1, __ATOMIC_ACQ_REL); if (__atomic_load_n(&FPEND, __ATOMIC_ACQUIRE) > 0) __atomic_sub_fetch(&FPEND, 1, __ATOMIC_ACQ_REL); }
 }
 double rt_fast_next(double now) {   /* 다음 걸음 (ms) — 가장 먼저 깰 run 의 시각까지 · 최대 4 */
@@ -185,7 +187,7 @@ void rt_fast_settle(void) {   /* 깨운 run 이 모두 돌고 다시 잘 때까�
 void rt_frame_signal(void) { pthread_mutex_lock(&Tm); RT_FRAME++; pthread_cond_broadcast(&Fc); pthread_mutex_unlock(&Tm); }
 static void fastAsleep(void);
 static void tswait(pthread_cond_t *cv, volatile long *ctr, double maxMs) {
-    fastAsleep();
+    fastAsleep(); actAdd(-1);
     gil_unlock();
     pthread_mutex_lock(&Tm);
     long t0 = *ctr;
@@ -193,16 +195,16 @@ static void tswait(pthread_cond_t *cv, volatile long *ctr, double maxMs) {
     long ns = ts.tv_nsec + (long)(maxMs * 1e6); ts.tv_sec += ns / 1000000000L; ts.tv_nsec = ns % 1000000000L;
     while (*ctr == t0) { if (pthread_cond_timedwait(cv, &Tm, &ts) == ETIMEDOUT) break; }
     pthread_mutex_unlock(&Tm);
-    gil_lock();
+    actAdd(1); gil_lock();
 }
 void rt_wait_tick(void) { tswait(&Tc, &tickNo, 20); }
 void rt_wait_frame(void) { tswait(&Fc, &RT_FRAME, 100); }
 void rt_sleep_ms(double ms) {
     if (RT_FAST && ms > 0 && !RT_PAUSE) { fastWait(ms); return; }   /* (0.9.7a) 빨리 감는 중: 깰 시각을 알리고 다음 걸음까지 */
-    fastAsleep(); gil_unlock();
+    fastAsleep(); if (ms > 0) actAdd(-1); gil_unlock();
     if (ms > 0) { struct timespec t; t.tv_sec = (time_t)(ms / 1000); t.tv_nsec = (long)(fmod(ms, 1000) * 1e6); while (nanosleep(&t, &t) && errno == EINTR); }
     else sched_yield();
-    gil_lock();
+    if (ms > 0) actAdd(1); gil_lock();
 }
 
 #endif
@@ -1213,7 +1215,7 @@ static void *spawnMain(void *a) {
         RUN_CATCH = NULL;
     }
     pthread_mutex_lock(&aliveM); alive--; pthread_mutex_unlock(&aliveM);
-    fastAsleep(); gil_unlock();
+    fastAsleep(); actAdd(-1); gil_unlock();
     return NULL;
 }
 static void spawnT(void (*fn)(void *), void *ud, int now);
@@ -1236,6 +1238,7 @@ static void spawnT(void (*fn)(void *), void *ud, int now) {
     pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
     pthread_attr_setstacksize(&at, 32 << 20);
     pthread_mutex_lock(&aliveM); alive++; pthread_mutex_unlock(&aliveM);
+    actAdd(1);
     if (pthread_create(&t, &at, spawnMain, s)) { fprintf(stderr, "실행(스레드)을 시작할 수 없습니다\n"); _exit(1); }
     pthread_attr_destroy(&at);
 }

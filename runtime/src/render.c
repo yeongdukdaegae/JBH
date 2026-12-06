@@ -2826,7 +2826,14 @@ void rd_poll(void) {
         }
         }
     }
-    if (RT_OPT.shot && !shotDone && perf_now() >= RT_OPT.shotAt) {
+    static double shotT0; if (RT_OPT.shot && !shotT0) shotT0 = rt_mono();
+#ifndef JB_WASM
+    extern volatile int RT_RUNACT;   /* (0.9.7a) run 이 모두 자거나 끝난 뒤 (시작 코드가 다 그린 화면) · 계속 도는 run 이 있으면 실제 3 초 뒤 */
+    int shotReady = RT_OPT.shotAt > 50 || (__atomic_load_n(&RT_RUNACT, __ATOMIC_ACQUIRE) <= 0 && RT_FRAME >= 1) || rt_mono() - shotT0 > RT_OPT.shotAt + 3000;   /* 50 ms 이하 = 시작 화면 (Emulator 미리보기) 만 · 그 밖 (시험의 --shot-at 4000 등) 은 예전 그대로 */
+#else
+    int shotReady = 1;
+#endif
+    if (RT_OPT.shot && !shotDone && perf_now() >= RT_OPT.shotAt && shotReady) {
         shotDone = 1; rd_paint();
         if (!rd_shot(RT_OPT.shot)) fprintf(stderr, "화면을 저장하지 못했습니다\n");
         fflush(stdout); _exit(0);

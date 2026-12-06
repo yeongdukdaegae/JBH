@@ -8,6 +8,7 @@ Added
 · Plugin API: below (a pane under the folders in the project pane)
 · Plugins: installing a .jbp with the same id (settings · drag and drop · jdh plugin install) replaces it even while it is in use — a loaded one is kept aside and swapped in when Dev. opens again (asks to restart now · before: 「cannot be replaced · safe mode」)
 Fixed
+· Emulator 「Startup preview」: shows the screen right after start (game time 1 ms · the first screen once the startup code has drawn) at the tab's size, filling the tab (before: after 1.5 s · a small picture) · retaken when the tab is resized · uses the 「Emulator screen」 resolution if set
 · Dev.: code font fixed to Consolas (the IME's automatic font changed the width of spaces)
 
 0.9.7

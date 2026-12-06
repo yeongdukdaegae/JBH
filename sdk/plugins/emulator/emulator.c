@@ -1,6 +1,6 @@
 /* Emulator — JawBreaker Dev. 공식 플러그인 (표준 API = API II · 0.9.3)
  *   도구 막대 「셸 열기」 왼쪽의 ▣ 단추 · ☰ · Ctrl+Shift+E 로 엶 · 탭 줄에 늘 「초기 실행 예시」 탭 (프로젝트를 열면 맨 앞에)
- *   ① 실행 전: 그 프로젝트를 창을 숨긴 채 실행해 시작 직후의 화면을 찍어 보여 줌 (jdh run … --shot --hide · <이름>-preview.exe)
+ *   ① 실행 전: 그 프로젝트를 창을 숨긴 채 실행해 시작 직후 (게임 시각 1 ms · 시작 코드가 다 그린 첫 화면 · 0.9.7a) 를 탭 크기로 찍어 보여 줌 (jdh run … --shot --hide · <이름>-preview.exe)
  *      DisPlayer 나 obJector 가 필요 (화면을 여는 프로젝트만 · dis.setDisplay(); 등) · 저장할 때마다 다시 찍음 · 「다시 찍기」
  *   ② ▶ 실행 (🐞 도) = 게임 창이 이 탭 안에 끼워져 돎 (runEnv → 실행기의 JDH_RUN_EMBED · runtime/src/emu.c)
  *      「일시 정지」 · Alt+Space = 게임 시계째 멈춤 / 계속 (문장 · 물리 · 움직임 · 소리)
@@ -149,7 +149,7 @@ static DWORD WINAPI shotThread(LPVOID arg) {
     Job *j = (Job *)arg; wchar_t jdh[MAX_PATH], cmd[MAX_PATH * 4];
     GetModuleFileNameW(NULL, jdh, MAX_PATH); wchar_t *sl = wcsrchr(jdh, L'\\'); if (sl) *sl = 0; wcscat(jdh, L"\\jdh.exe");
     DeleteFileW(BMP);
-    _snwprintf(cmd, MAX_PATH * 4, L"\"%ls\" run \"%ls\" --shot \"%ls\" --shot-at 1500 --size %dx%d --hide --mute", jdh, j->proj, BMP, j->w, j->h); cmd[MAX_PATH * 4 - 1] = 0;
+    _snwprintf(cmd, MAX_PATH * 4, L"\"%ls\" run \"%ls\" --shot \"%ls\" --shot-at 1 --size %dx%d --hide --mute", jdh, j->proj, BMP, j->w, j->h); cmd[MAX_PATH * 4 - 1] = 0;
     SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE}; HANDLE rd = NULL, wr = NULL;
     CreatePipe(&rd, &wr, &sa, 0); SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
     STARTUPINFOW si; PROCESS_INFORMATION pi; ZeroMemory(&si, sizeof si); si.cb = sizeof si; ZeroMemory(&pi, sizeof pi);
@@ -189,7 +189,8 @@ static void capture(void) {
     const wchar_t *pj = H->project(); if (!pj || !*pj) { setMsg(T(L"NO_PROJECT")); InvalidateRect(VIEW, NULL, TRUE); return; }
     if (InterlockedCompareExchange(&BUSY, 1, 0)) { AGAIN = 1; return; }   /* 찍는 중이면 끝난 뒤 한 번 더 */
     if (!scanDir(pj, 0)) { BUSY = 0; setMsg(T(L"NEED_DIS")); if (SHOT) { DeleteObject(SHOT); SHOT = NULL; } InvalidateRect(VIEW, NULL, TRUE); return; }
-    RECT r; GetClientRect(VIEW, &r); int w = r.right - 24, h = r.bottom - 64; if (w < 160) w = 160; if (h < 120) h = 120;
+    RECT r; GetClientRect(VIEW, &r); int w = r.right - 24, h = r.bottom - HDRH - 12; if (w < 160) w = 160; if (h < 120) h = 120;   /* (0.9.7a) 실행 화면과 같은 크기 (머리 높이 HDRH) · 정한 해상도가 있으면 그것 */
+    if (RESW > 0 && RESH > 0) { w = RESW; h = RESH; }
     Job *j = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *j); wcsncpy(j->proj, pj, MAX_PATH - 1); j->w = w; j->h = h;
     setMsg(T(L"SHOOTING")); InvalidateRect(VIEW, NULL, TRUE); EnableWindow(BT[0], FALSE);
     HANDLE t = CreateThread(NULL, 0, shotThread, j, 0, NULL); if (t) CloseHandle(t); else { BUSY = 0; HeapFree(GetProcessHeap(), 0, j); }
@@ -952,7 +953,7 @@ static void paint(HWND h, HDC dc) {
     if (RUNNING) {
         if (!IsWindowVisible(SCREEN)) { SetTextColor(dc, H->color(JDH_C_DIM)); DrawTextW(dc, T(L"RUN_HINT"), -1, &area, DT_LEFT | DT_WORDBREAK); }
     } else if (SHOT && !MSGT[0]) {
-        int aw = area.right - area.left, ah = area.bottom - area.top; double k = (double)aw / SW; if ((double)ah / SH < k) k = (double)ah / SH; if (k > 1) k = 1;
+        int aw = area.right - area.left, ah = area.bottom - area.top; double k = (double)aw / SW; if ((double)ah / SH < k) k = (double)ah / SH; if (RESW > 0 && RESH > 0 && k > 1) k = 1;   /* (0.9.7a) 탭에 맞춰 크게 (작은 그림으로 두지 않음) · 정한 해상도는 그 크기 */
         int dw = (int)(SW * k), dh = (int)(SH * k), x = area.left + (aw - dw) / 2, y = area.top + (ah - dh) / 2;
         HDC m = CreateCompatibleDC(dc); HGDIOBJ ob = SelectObject(m, SHOT); SetStretchBltMode(dc, HALFTONE); SetBrushOrgEx(dc, 0, 0, NULL);
         StretchBlt(dc, x, y, dw, dh, m, 0, 0, SW, SH, SRCCOPY); SelectObject(m, ob); DeleteDC(m);
@@ -993,7 +994,9 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             SetBkColor((HDC)wp, c); SetTextColor((HDC)wp, H->color(JDH_C_DIM)); return (LRESULT)tb; }
         if (EDIT) { static HBRUSH bb; static COLORREF bc = (COLORREF)-1; COLORREF c = H->color(JDH_C_BG); if (!bb || bc != c) { if (bb) DeleteObject(bb); bb = CreateSolidBrush(c); bc = c; }
         HWND cw = (HWND)lp; if (cw == ECAM || GetDlgCtrlID(cw) == 0) { SetBkColor((HDC)wp, c); SetTextColor((HDC)wp, H->color(cw == ESEL ? JDH_C_ACCENT : JDH_C_TEXT)); return (LRESULT)bb; } } break;
-    case WM_SIZE: layoutBtns(LOWORD(lp)); InvalidateRect(h, NULL, FALSE); return 0;
+    case WM_SIZE: layoutBtns(LOWORD(lp)); InvalidateRect(h, NULL, FALSE);
+        if (SHOT && !RUNNING && !(RESW > 0 && RESH > 0)) { int w = LOWORD(lp) - 24, hh = HIWORD(lp) - HDRH - 12; if (w >= 160 && hh >= 120 && (abs(w - SW) > 40 || abs(hh - SH) > 40)) SetTimer(h, 2, 700, NULL); }   /* (0.9.7a) 탭 크기가 바뀌면 그 크기로 다시 찍음 (늘린 흐린 그림이 남지 않게) */
+        return 0;
     case WM_TIMER: if (wp == 5) { if (!H->running()) { KillTimer(h, 5); seekRunNow(); } else if (++PENDSN > 150) { KillTimer(h, 5); PENDSEEK = 0; H->status(T(L"RUN_FAIL")); } return 0; }   /* (0.9.7a) 시점: 앞 실행이 끝나길 기다림 */
         if (wp == 6) { KillTimer(h, 6); RETRYSEEK = 0; seekRunNow(); return 0; }
         if (wp == 4) { KillTimer(h, 4); int k = RETRYPT; RETRYPT = 0; if (k) loadPoint(k); return 0; }
