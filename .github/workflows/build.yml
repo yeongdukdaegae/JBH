@@ -1101,7 +1101,10 @@ jobs:
           dist\bin\jdh.exe plugin install emulator.jbp --yes; if ($LASTEXITCODE) { exit 1 }
           Set-Content "$env:APPDATA\JDH\plugins.txt" "emulator" -Encoding ascii
           $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--emushot', "$PWD\EmuGame", "$PWD\jbdev-shot-emu" -PassThru
-          if (-not $p.WaitForExit(600000)) { $p.Kill(); Write-Host '✖ 10분 안에 끝나지 않았습니다' }
+          if (-not $p.WaitForExit(600000)) {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $bm = New-Object Drawing.Bitmap 1600, 1000; $gr = [Drawing.Graphics]::FromImage($bm); $gr.CopyFromScreen(0, 0, 0, 0, $bm.Size); $bm.Save("$PWD\jbdev-shot-emu-hang.png"); Write-Host 'SHOTL jbdev-shot-emu-hang.png'
+            $p.Kill(); Write-Host '✖ 10분 안에 끝나지 않았습니다 — 그때까지의 로그:'; if (Test-Path jbdev-shot-emu.live.log) { Get-Content jbdev-shot-emu.live.log -Encoding utf8 | Select-Object -Last 60 }
+          }
           Remove-Item "$env:APPDATA\JDH\plugins.txt" -ErrorAction SilentlyContinue
           if (Test-Path jbdev-shot-emu.log) { Get-Content jbdev-shot-emu.log -Encoding utf8 }
           if (-not (Test-Path jbdev-shot-emu-preview.bmp)) { Write-Host '✖ Emulator 탭 그림이 없습니다'; exit 1 }

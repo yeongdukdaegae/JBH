@@ -372,6 +372,11 @@ static COLORREF logKind(const wchar_t *t) {
     return CR_CODE;
 }
 static void logAppend(const wchar_t *t) {
+    if (EMUSHOT && SELFOUT[0]) {   /* (0.9.6b) --emushot: 로그를 파일에도 바로 (CI 가 멈췄을 때 어디까지 갔는지 보려고) */
+        wchar_t lp[MAX_PATH + 16]; _snwprintf(lp, MAX_PATH + 16, L"%ls.live.log", SELFOUT); lp[MAX_PATH + 15] = 0;
+        HANDLE f = CreateFileW(lp, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL);
+        if (f != INVALID_HANDLE_VALUE) { int m = WideCharToMultiByte(CP_UTF8, 0, t, -1, NULL, 0, NULL, NULL); char *u = malloc(m + 1); if (u) { WideCharToMultiByte(CP_UTF8, 0, t, -1, u, m, NULL, NULL); DWORD wr; WriteFile(f, u, (DWORD)strlen(u), &wr, NULL); free(u); } CloseHandle(f); }
+    }
     GETTEXTLENGTHEX gl0 = {GTL_NUMCHARS | GTL_PRECISE, 1200}; int n = (int)SendMessageW(hLog, EM_GETTEXTLENGTHEX, (WPARAM)&gl0, 0);   /* 글자 자리 (링크 범위와 같은 단위) */
     if (n > 400000) { SendMessageW(hLog, EM_SETSEL, 0, n / 2); SendMessageW(hLog, EM_REPLACESEL, FALSE, (LPARAM)L"");
         int k = 0; for (int i = 0; i < NLK; i++) { if (LKS[i].a < n / 2) { free(LKS[i].url); continue; } LKS[i].a -= n / 2; LKS[i].b -= n / 2; LKS[k++] = LKS[i]; } NLK = k; }
