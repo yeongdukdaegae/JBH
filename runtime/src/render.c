@@ -110,6 +110,36 @@ static int ttcPickKR(unsigned char *d) {
     }
     return best;
 }
+#if defined(__linux__) && !defined(JB_WASM)
+#include <dlfcn.h>
+/* fontconfig (dlopen · 없으면 건너뜀): 이 PC 에 깔린 한글 글꼴 (굵게) — 배포판마다 다른 경로 대신 */
+static int fcKorean(char *out, size_t cap, int *idx) {
+    void *h = dlopen("libfontconfig.so.1", RTLD_LAZY | RTLD_LOCAL); if (!h) return 0;
+    void *(*init)(void) = (void *(*)(void))dlsym(h, "FcInitLoadConfigAndFonts");
+    void *(*pcreate)(void) = (void *(*)(void))dlsym(h, "FcPatternCreate");
+    int (*addS)(void *, const char *, const unsigned char *) = (int (*)(void *, const char *, const unsigned char *))dlsym(h, "FcPatternAddString");
+    int (*addI)(void *, const char *, int) = (int (*)(void *, const char *, int))dlsym(h, "FcPatternAddInteger");
+    int (*subst)(void *, void *, int) = (int (*)(void *, void *, int))dlsym(h, "FcConfigSubstitute");
+    void (*defsub)(void *) = (void (*)(void *))dlsym(h, "FcDefaultSubstitute");
+    void *(*match)(void *, void *, int *) = (void *(*)(void *, void *, int *))dlsym(h, "FcFontMatch");
+    int (*getS)(void *, const char *, int, unsigned char **) = (int (*)(void *, const char *, int, unsigned char **))dlsym(h, "FcPatternGetString");
+    int (*getI)(void *, const char *, int, int *) = (int (*)(void *, const char *, int, int *))dlsym(h, "FcPatternGetInteger");
+    void (*pdestroy)(void *) = (void (*)(void *))dlsym(h, "FcPatternDestroy");
+    int ok = 0;
+    if (init && pcreate && addS && addI && subst && defsub && match && getS && getI && pdestroy) {
+        void *cfg = init(), *p = cfg ? pcreate() : NULL;
+        if (p) {
+            addS(p, "family", (const unsigned char *)"sans-serif"); addS(p, "lang", (const unsigned char *)"ko"); addI(p, "weight", 200);   /* FC_WEIGHT_BOLD */
+            subst(cfg, p, 0); defsub(p);   /* FcMatchPattern */
+            int res = 0; void *m = match(cfg, p, &res); unsigned char *file = NULL;
+            if (m && getS(m, "file", 0, &file) == 0 && file) { snprintf(out, cap, "%s", (const char *)file); *idx = 0; getI(m, "index", 0, idx); ok = 1; }
+            if (m) pdestroy(m);
+            pdestroy(p);
+        }
+    }
+    dlclose(h); return ok;
+}
+#endif
 static void loadDefault(void) {
     if (defTried) return; defTried = 1;
 #ifdef JB_WASM
@@ -122,7 +152,17 @@ static void loadDefault(void) {
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf", "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
         "/System/Library/Fonts/AppleSDGothicNeo.ttc", "/Library/Fonts/AppleGothic.ttf", "C:/Windows/Fonts/malgunbd.ttf", "C:/Windows/Fonts/malgun.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", NULL};
-    for (int i = 0; i < (int)(sizeof cands / sizeof *cands); i++) {
+    int nc = (int)(sizeof cands / sizeof *cands);
+    for (int i = 0; i < nc; i++) {
+#if defined(__linux__) && !defined(JB_WASM)
+        if (i == nc - 2) {   /* 알려진 한글 글꼴이 없으면 DejaVu (한글 없음) 전에 fontconfig 가 고른 글꼴 — 한글 글자가 실제로 있을 때만 */
+            char fp[1024]; int fi = 0;
+            if (fcKorean(fp, sizeof fp, &fi)) { size_t len; unsigned char *b = readFile(fp, &len);
+                if (b) { stbtt_fontinfo t; int off = stbtt_GetFontOffsetForIndex(b, fi);
+                    if (off >= 0 && stbtt_InitFont(&t, b, off) && stbtt_FindGlyphIndex(&t, 0xAC00) && fontFromBytes(&defF, b, len, fi, 1)) return;
+                    free(b); } }
+        }
+#endif
         if (!cands[i]) continue;
         size_t len; unsigned char *b = readFile(cands[i], &len); if (!b) continue;
         int idx = stbtt_GetNumberOfFonts(b) > 1 ? ttcPickKR(b) : 0;
