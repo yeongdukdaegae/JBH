@@ -1,6 +1,8 @@
 0.9.6a
 Fixed
 · Emulator 「Load point」: on reaching the point the game was paused, so it looked frozen — it now keeps running after arriving · clicking again while loading no longer stops the run a second time · if the run cannot start right after the previous one ended, it retries shortly (it used to end with only 「Could not start running」) · loading and failures are written to the debug log too
+· Important settings · Apply plugins · Settings · APK windows: the last lines of long notes were cut off — the boxes now grow to fit the text
+· Styler project view: with many files the nodes spread far apart — rings are tighter and nodes snap to a grid
 
 0.9.6
 Added
