@@ -202,6 +202,7 @@ static PlView PLV[8]; static int NPLV;
 static int plViewFor(int d);
 typedef struct { wchar_t title[64], icon[8]; HWND h; } PlPanel;   /* 플러그인 도구 창 (host->panel) */
 static PlPanel PLP[8]; static int NPLP;
+static PlPanel PLW[4]; static int NPLW, BELOWON = -1, BELOWY;   /* (0.9.7a) 폴더 트리 아래 창 (host->below) · 보이는 것 · 제목 줄 y */
 static PlPanel PLS[8]; static int NPLS, SIDEON = -1, SIDEW = 360, SIDEMAX;   /* SIDEMAX = 사이드바 전체화면 (편집기 · 탭 자리를 덮음 · 디버그 로그는 그대로 · 0.9.4) */   /* 오른쪽 사이드바 (host->side) · 보이는 것 · 폭 (배율 전) */
 typedef struct { wchar_t key[48], label[96]; int val, reg; } PlOpt;   /* 플러그인 표시 설정 (host->option · dev-settings 의 popt=키:값) */
 static PlOpt POPT[32]; static int NPOPT;
@@ -3091,8 +3092,11 @@ static void layout(void) {
     if (ex0) {
         { const int pb[5] = {B_MOREB, B_DELB, B_RENAMEB, B_ADDDIR, B_ADDFILE};   /* 오른쪽부터: ⋯ · 🗑 · ✎ · 🗀 · + (웹 판 탐색기 단추 줄) */
           int x = STW + pw - SC(6); for (int i = 0; i < 5; i++) { x -= SC(28); MoveWindow(hBtn[pb[i]], x, TBH + SC(4), SC(28), SC(28), TRUE); x -= i == 0 || i == 2 ? SC(6) : SC(2); } }
-        MoveWindow(hTree, STW, TBH + SC(36), pw - 1, pbot - TBH - SC(36), TRUE);
+        int tb = pbot; BELOWY = 0;
+        if (BELOWON >= 0) { int bh = (pbot - TBH - SC(36)) * 45 / 100; if (bh < SC(150)) bh = SC(150); if (bh > pbot - TBH - SC(36) - SC(80)) bh = pbot - TBH - SC(36) - SC(80); if (bh > SC(60)) { tb = pbot - bh; BELOWY = tb; MoveWindow(PLW[BELOWON].h, STW, tb + SC(28), pw - 1, bh - SC(28), TRUE); } }   /* (0.9.7a) 아래 창 = 아래쪽 45 % */
+        MoveWindow(hTree, STW, TBH + SC(36), pw - 1, tb - TBH - SC(36), TRUE);
     }
+    for (int k = 0; k < NPLW; k++) ShowWindow(PLW[k].h, ex0 && BELOWON == k && BELOWY ? SW_SHOW : SW_HIDE);
     for (int k = 0; k < NPLP; k++) { int on = PANON == k && !HIDEP[JDH_PANE_PROJECT] && !SFULL; ShowWindow(PLP[k].h, on ? SW_SHOW : SW_HIDE); if (on) MoveWindow(PLP[k].h, STW, TBH + SC(36), pw - 1, pbot - TBH - SC(36), TRUE); }   /* 플러그인 도구 창 */
     int ex = STW + pw, sw = sideW(W), rsx = W - RSTW, ER = rsx - sw;   /* ER = 편집기 오른쪽 끝 (사이드바 · 오른쪽 줄 왼쪽) */
     for (int k = 0; k < NPLS; k++) { int on = SIDEON == k && sw; ShowWindow(PLS[k].h, on ? SW_SHOW : SW_HIDE); if (on) MoveWindow(PLS[k].h, ER + 1, TBH + SC(36), sw - 1, (SFULL ? H - SBH : rt) - TBH - SC(36), TRUE); }
@@ -3142,6 +3146,7 @@ static void paintMain0(HDC dc) {
     else if (EXPL) {
         fillRect(dc, STW, TBH, pw, rt - TBH, TH.panel); fillRect(dc, STW + pw - 1, TBH, 1, rt - TBH, TH.line);
         textAt(dc, hFontBold, TH.text, STW + SC(12), TBH, pw, SC(36), T(S_PROJECT), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        if (BELOWON >= 0 && BELOWY && !HIDEP[JDH_PANE_PROJECT] && !SFULL) { fillRect(dc, STW, BELOWY, pw - 1, 1, TH.line); textAt(dc, hFontBold, TH.text, STW + SC(12), BELOWY, pw - SC(14), SC(28), PLW[BELOWON].title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS); }   /* (0.9.7a) 아래 창 제목 */
     } else if (PANON >= 0) {   /* 플러그인 도구 창 머리 */
         fillRect(dc, STW, TBH, pw, rt - TBH, TH.panel); fillRect(dc, STW + pw - 1, TBH, 1, rt - TBH, TH.line);
         textAt(dc, hFontBold, TH.text, STW + SC(12), TBH, pw, SC(36), PLP[PANON].title, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -3367,6 +3372,17 @@ static HWND phSide(const wchar_t *title, const wchar_t *icon) {   /* 오른쪽 �
     if (SIDEOPEN[0] && !wcscmp(SIDEOPEN, p->title)) SIDEON = NPLS;   /* 지난번에 펼쳐 둔 것 */
     NPLS++; layout(); return p->h;
 }
+static HWND phBelow(const wchar_t *title) {   /* (0.9.7a) 폴더 트리 아래 창 — 창은 도구 창과 같은 JBDevPanel · 처음엔 숨김 */
+    if (NPLW >= 4) return NULL;
+    HINSTANCE hi = GetModuleHandleW(NULL);
+    { WNDCLASSEXW wc; if (!GetClassInfoExW(hi, L"JBDevPanel", &wc)) { ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = PanelProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = L"JBDevPanel"; RegisterClassExW(&wc); } }
+    PlPanel *p = &PLW[NPLW]; wcsncpy(p->title, title ? title : L"", 63); p->title[63] = 0; p->icon[0] = 0;
+    p->h = CreateWindowExW(0, L"JBDevPanel", p->title, WS_CHILD | WS_CLIPCHILDREN, 0, 0, 10, 10, hMain, NULL, hi, NULL);
+    NPLW++; return p->h;
+}
+static void phBelowOn(HWND w, int on) {
+    for (int k = 0; k < NPLW; k++) if (PLW[k].h == w) { int was = BELOWON; if (on) BELOWON = k; else if (BELOWON == k) BELOWON = -1; if (was != BELOWON) { layout(); InvalidateRect(hMain, NULL, FALSE); } }
+}
 static void phSideOn(HWND side, int on) {
     for (int k = 0; k < NPLS; k++) if (PLS[k].h == side) { int was = SIDEON; if (on) SIDEON = k; else if (SIDEON == k) SIDEON = -1; if (was != SIDEON) { layout(); viewSync(); InvalidateRect(hMain, NULL, FALSE); } }
 }
@@ -3556,7 +3572,8 @@ static void plLoadAll(void) {
     HOST.runEnv = phRunEnv; HOST.run = phRun; HOST.stop = phStop; HOST.running = phRunning; HOST.plugin = phPlugin;   /* 실행 · 위계 (0.9.3) */
     HOST.side = phSide; HOST.sideOn = phSideOn; HOST.sideShown = phSideShown;   /* 오른쪽 사이드바 (0.9.3c) */
     HOST.option = phOption; HOST.optGet = phOptGet; HOST.sideMax = phSideMax;
-    HOST.lang = phLang; HOST.tr = phTr; HOST.setting = phSetting;   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
+    HOST.lang = phLang; HOST.tr = phTr; HOST.setting = phSetting;
+    HOST.below = phBelow; HOST.belowOn = phBelowOn;   /* 폴더 아래 창 (0.9.7a) */   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
     for (int i = 0; i < NPLG; i++) {
         Plug *p = &PLG[i]; if (!p->on) continue;
         if (p->verBad) { logLine(T(S_PL_SKIPVER), p->name, JDH_VER_W, p->range); continue; }   /* 지원 Dev. 판 밖 (0.9.5a) */

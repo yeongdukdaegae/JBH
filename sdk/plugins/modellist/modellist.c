@@ -755,7 +755,8 @@ static void drawProp(HDC dc, int W, int H_) {
 }
 
 /* ---- 손잡이 (오른쪽 위 도구 넷: 위치 · 크기 · 방향 · 피벗) — 실행기 Emulator 편집과 같은 모양 · 같은 축 (X 빨강 · Y 초록 · Z 파랑) ---- */
-static int GTOOL;   /* 0 위치 · 1 크기 · 2 방향 · 3 피벗 (무게 중심 · 몸이 있는 부분만) */
+static int GTOOL, GPREV;   /* 0 위치 · 1 크기 · 2 방향 · 3 피벗 (무게 중심 · 몸이 있는 부분만) · GPREV = 피벗을 켜기 전 도구 (0.9.7a) */
+static void setTool(int t) { if (t == 3 && GTOOL == 3) t = GPREV; else if (t == 3) GPREV = GTOOL; GTOOL = t; }   /* (0.9.7a) 피벗 = 켜고 끄는 단추 (켜면 옮기기 손잡이가 피벗을 옮김 · 다시 누르면 앞 도구로) */
 static struct { int on; POINT o, a[3], ring[3][33]; int rok[3][33]; double L, ax[3][3]; } GZ;
 static struct { int axis, moved; POINT m0; double v0[15], a0; } GD;
 static const COLORREF GZC[3] = {RGB(235, 77, 75), RGB(106, 186, 76), RGB(72, 126, 232)};
@@ -923,7 +924,7 @@ static void clickHit(int i, int x, int y) {
     if (h->k != K_ACT || (h->a < A_ALL)) { if (h->k != K_PANEL) PAN[P_ADD] = PAN[P_CODE] = 0; }   /* 만들기 · 코드 목록은 고르면 닫힘 (보기는 남음) */
     if (h->k == K_FULL) { if (DIM2) { H->status(T(L"M_2DFULL")); return; } setFull(!FULL); return; }
     if (h->k == K_TOOL && h->a == 4) { setDim(!DIM2); return; }
-    if (h->k == K_TOOL) { GTOOL = h->a; if (GTOOL == 3 && SELN >= 0 && SELN < NN && (isGroup(SELN) || !ND[SELN].body)) H->status(T(L"M_NOPIV")); InvalidateRect(PREV, NULL, FALSE); return; }
+    if (h->k == K_TOOL) { setTool(h->a); if (GTOOL == 3 && SELN >= 0 && SELN < NN && (isGroup(SELN) || !ND[SELN].body)) H->status(T(L"M_NOPIV")); InvalidateRect(PREV, NULL, FALSE); return; }
     if (h->k == K_ACT) { doAct(h->a); return; }
     if (h->k == K_ROW) { SELN = h->a; FACE = 0; if (ONLY) fitView(); InvalidateRect(PREV, NULL, FALSE); return; }
     if (h->k == K_CHK) { ND[h->a].chk = !ND[h->a].chk; InvalidateRect(PREV, NULL, FALSE); return; }
@@ -979,7 +980,7 @@ static LRESULT CALLBACK PrevProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         DIST *= pow(0.88, GET_WHEEL_DELTA_WPARAM(wp) / 120.0); if (DIST < RAD * 0.3) DIST = RAD * 0.3; InvalidateRect(h, NULL, FALSE); return 0; }
     case WM_LBUTTONDBLCLK: { int x = (short)LOWORD(lp), y = (short)HIWORD(lp); if (hitAt(x, y) >= 0) { SendMessageW(h, WM_LBUTTONDOWN, wp, lp); return 0; } YAW = 0.6; PIT = 0.45; fitView(); InvalidateRect(h, NULL, FALSE); return 0; }
     case WM_DROPFILES: dropFile((HDROP)wp); return 0;
-    case WM_KEYDOWN: if (wp == VK_DELETE) { delSel(); return 0; } { int t = wp == 'W' ? 0 : wp == 'R' ? 1 : wp == 'E' ? 2 : wp == 'T' ? 3 : -1; if (t >= 0 && GetKeyState(VK_CONTROL) >= 0) { GTOOL = t; InvalidateRect(h, NULL, FALSE); return 0; } } break;
+    case WM_KEYDOWN: if (wp == VK_DELETE) { delSel(); return 0; } { int t = wp == 'W' ? 0 : wp == 'R' ? 1 : wp == 'E' ? 2 : wp == 'T' ? 3 : -1; if (t >= 0 && GetKeyState(VK_CONTROL) >= 0) { setTool(t); InvalidateRect(h, NULL, FALSE); return 0; } } break;
     }
     return DefWindowProcW(h, m, wp, lp);
 }
@@ -1019,6 +1020,7 @@ JDH_PLUGIN int modellist_code_in(const char *code) { if (!H || !code) return 0; 
 JDH_PLUGIN char *modellist_code_out(int full) { Buf b = {0}; emitAll(&b, full, NULL); return b.s; }
 JDH_PLUGIN void modellist_free(void *p) { free(p); }
 JDH_PLUGIN int modellist_dim(int two) { if (!H) return 0; setDim(two); return DIM2; }   /* 2D (1) · 3D (0) — 시험 · 다른 플러그인 */
+JDH_PLUGIN int modellist_only(int on) { if (!H) return 0; ONLY = on != 0; fitView(); if (PREV) InvalidateRect(PREV, NULL, FALSE); if (VW) InvalidateRect(VW, NULL, FALSE); return ONLY; }   /* (0.9.7a) 「이것만」 (Emulator 오브젝트 창 · 오버레이가 부름) */
 JDH_PLUGIN int modellist_tool(int t, const char *sel) {   /* 도구 (0 위치 · 1 크기 · 2 방향 · 3 피벗) · 고를 id (NULL = 그대로) — 시험 · 다른 플러그인 */
     if (t >= 0 && t < 4) GTOOL = t; if (sel) { int i = findN(sel); if (i >= 0) { SELN = i; FACE = 0; } } if (PREV) InvalidateRect(PREV, NULL, FALSE); return SELN; }
 

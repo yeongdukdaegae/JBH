@@ -115,5 +115,18 @@
   "ED_PATCHED": "コードに適用しました (Ctrl+Z で元に戻す)。",
   "ED_NOML": "ModelList プラグインがオンではありません — 設定の 「プラグイン適用」 でオンにしてください。",
   "ED_T_PIVOT": "ピボット",
-  "ED_PIVOT": "ピボット"
+  "ED_PIVOT": "ピボット",
+  "BTN_FULL": "全画面",
+  "BTN_UNFULL": "元に戻す",
+  "FULL_ON": "全画面です — 「元に戻す」または Esc で戻ります。",
+  "FULL_OFF": "全画面を終了しました。",
+  "TS_LABEL": "時点",
+  "TS_TOTAL": "/ %.1f秒",
+  "TS_GOING": "%.1f秒の時点へ移動中…",
+  "TS_LOG": "%.1f秒の時点へ移動します (最初から早送りして一時停止)。",
+  "OBJ_TITLE": "オブジェクト",
+  "OBJ_GROUP": "グループ",
+  "OBJ_CLEAR": "強調を消す",
+  "OBJ_GLOW": "「%ls」と子オブジェクトを強調します。",
+  "OBJ_GLOWOFF": "強調を消しました。"
 }

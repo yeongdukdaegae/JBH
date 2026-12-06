@@ -153,6 +153,9 @@ typedef struct JdhHost {
     /* ---- 플러그인 설정 단추 (0.9.5a · API II 에 덧붙임 · JDH_HAS_SETTING(h) 일 때만) ---- */
     int (*setting)(const wchar_t *label, JdhCmdFn fn, void *ud);   /* 설정 창 「기능」 탭의 「플러그인 설정」 줄에 단추 (label = 보일 글) · 누르면 fn (설정 창 위 · 제 창을 띄우려면 owner = GetActiveWindow())
                                                   · 번호 (0 = 실패 · 최대 16) · init 안에서 부름 */
+    /* ---- 폴더 아래 창 (0.9.7a · JDH_HAS_BELOW(h) 일 때만) ---- */
+    HWND (*below)(const wchar_t *title);       /* 프로젝트 도구 창의 폴더 트리 아래에 붙는 창 (제목 줄은 Dev. 가 그림 · 처음엔 숨김 · 최대 4) — 단추 · 칸 알림을 받으려면 서브클래스 */
+    void (*belowOn)(HWND w, int on);           /* 보임 (1) · 숨김 (0) — 보이면 폴더 트리가 위쪽만 차지 (프로젝트 창이 접혀 있으면 함께 안 보임) */
 } JdhHost;
 /* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
  *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin (= 지금 판) 만 넣음 (최대 판은 필요할 때 직접) */
@@ -166,6 +169,7 @@ static inline int jdhVerAtLeast__(const JdhHost *h, int A, int B, int C, wchar_t
     if (a != A) return a > A; if (b != B) return b > B; if (c != C) return c > C; return l >= L;
 }
 static inline int JDH_HAS_SETTING(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 9, 5, L'a'); }
+static inline int JDH_HAS_BELOW(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 9, 7, L'a'); }   /* below · belowOn (0.9.7a) */
 /* 이 Dev. 에 lang · tr 칸이 있는지 (0.9.5 부터 · 예전 Dev. 의 JdhHost 에는 없음 — 그 칸을 읽으면 안 됨) */
 static inline int JDH_HAS_LANG(const JdhHost *h) {
     if (!h || h->api < 2 || !h->version) return 0;

@@ -5127,7 +5127,10 @@ static int boxCall(Node *c, Env *env, const char *n) {
  *   model id → ModelList 로 넘길 모델 (node · face 줄 · emuModel)
  *   gizmo → 손잡이 가운데 · 축 끝 (창 픽셀)
  *   mouse down|move|up|rdown|rup|mdown|mup X Y · mouse wheel D — 편집 모드의 마우스와 같은 길 (시험 · render.c rd_emu_mouse) */
-int EMU_CAM_ON; Cam3 EMU_CAM; const char *EMU_OUTLINE; int EMU_EDIT, EMU_TOOL, EMU_SEQ;   /* EDIT = 편집 모드 (마우스 · 키를 게임 대신 손잡이로) · TOOL 0 옮기기 1 크기 2 돌리기 · SEQ = 바뀐 횟수 (플러그인이 다시 읽음) */
+int EMU_CAM_ON; Cam3 EMU_CAM; const char *EMU_OUTLINE; int EMU_EDIT, EMU_TOOL, EMU_SEQ;
+/* (0.9.7a) 오버레이 (게임 화면 우클릭) · 다중 선택 (가운데 클릭) · 발광 (오브젝트 창) — render.c 가 그림
+ *   ovl on|off · msel [id…] (바꿈) · msel+ id (넣거나 뺌) · glow [id…] (그 오브젝트 + 하위 · 빈 것 = 끔) · mlreq = ModelList 열기 요청 횟수 (오버레이 단추) */
+int EMU_OVL, EMU_MLREQ, EMU_EDITP, EMU_PREVTOOL, EMU_NMSEL, EMU_NGLOW; const char *EMU_MSEL[32], *EMU_GLOW[32];   /* EDIT = 편집 모드 (마우스 · 키를 게임 대신 손잡이로) · TOOL 0 옮기기 1 크기 2 돌리기 · SEQ = 바뀐 횟수 (플러그인이 다시 읽음) */
 static void emuInfo(Obj *o, char *out, int cap) {
     const char *k = o->kind == OK_M3D ? (o->m3 && o->m3->grp ? "group" : "3d") : "2d";
     double z = o->m3 ? o->m3->z : 0, sz = o->m3 ? o->m3->sz : 1, r[3] = {0, 0, o->kind == OK_M3D ? 0 : o->angle};
@@ -5172,6 +5175,7 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
         Obj *o = obj_get(jb_in(w[1])); if (!o || o->dead) { snprintf(out, cap, "err '%s' 이(가) 없습니다", w[1]); return; }
         if (o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
         double v[3] = {atof(w[3]), atof(w[4]), atof(w[5])}; M3 *m = o->m3;
+        double o0[9] = {o->pos[0], o->pos[1], m ? m->z : 0, m ? m->rot[0] : 0, m ? m->rot[1] : 0, m ? m->rot[2] : o->angle, o->scale[0], o->scale[1], m ? m->sz : 1};   /* (0.9.7a) 다중 선택: 바뀐 만큼을 나머지에도 */
         if (!strcmp(w[2], "pos")) {
             if (m && m->grp) { double d[3] = {v[0] - o->pos[0], v[1] - o->pos[1], v[2] - m->z}; grpMove(o, d); }
             else { o->pos[0] = v[0]; o->pos[1] = v[1]; if (m) m->z = v[2]; }
@@ -5197,6 +5201,18 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
                 o->cCom[0] = dx * ca + dy * sa - o->colOff[0]; o->cCom[1] = -dx * sa + dy * ca - o->colOff[1]; o->cRot = 1; }
         } else { snprintf(out, cap, "err pos · scale · rot · cm 중 하나"); return; }
         if (m && (m->gpar || m->grp)) { if (m->grp) grpSync(o); grpCalcUp(o); }
+        static int inMulti;
+        if (!inMulti && EMU_NMSEL && EMU_OUTLINE && (o == obj_get(EMU_OUTLINE) || (obj_get(EMU_OUTLINE) && obj_get(EMU_OUTLINE)->m3 && obj_get(EMU_OUTLINE)->m3->owner == o->id)) && strcmp(w[2], "cm") && strcmp(w[2], "cml")) {
+            inMulti = 1;
+            for (int i = 0; i < EMU_NMSEL; i++) {
+                Obj *b = obj_get(EMU_MSEL[i]); if (!b || b->dead || b == o) continue; M3 *bm = b->m3; double nv[3]; char c2[300], r2[200];
+                if (!strcmp(w[2], "pos")) { double cur[3] = {b->pos[0], b->pos[1], bm ? bm->z : 0}; for (int q = 0; q < 3; q++) nv[q] = cur[q] + (q == 0 ? o->pos[0] : q == 1 ? o->pos[1] : m ? m->z : 0) - o0[q]; }
+                else if (!strcmp(w[2], "rot")) { double cur[3] = {bm ? bm->rot[0] : 0, bm ? bm->rot[1] : 0, bm ? bm->rot[2] : b->angle}, now[3] = {m ? m->rot[0] : 0, m ? m->rot[1] : 0, m ? m->rot[2] : o->angle}; for (int q = 0; q < 3; q++) nv[q] = cur[q] + now[q] - o0[3 + q]; }
+                else { if (bm && bm->grp) continue; double cur[3] = {b->scale[0], b->scale[1], bm ? bm->sz : 1}, now[3] = {o->scale[0], o->scale[1], m ? m->sz : 1}; for (int q = 0; q < 3; q++) nv[q] = cur[q] * (fabs(o0[6 + q]) > 1e-12 ? now[q] / o0[6 + q] : 1); }
+                snprintf(c2, sizeof c2, "set %s %s %.9g %.9g %.9g", b->id, w[2], nv[0], nv[1], nv[2]); gfx_emu_cmd(c2, r2, sizeof r2);
+            }
+            inMulti = 0;
+        }
         redraw(); snprintf(out, cap, "ok"); return;
     }
     if (!strcmp(w[0], "cam")) {
@@ -5213,9 +5229,21 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
         snprintf(out, cap, "err cam on … · cam off · cam get"); return;
     }
     if (!strcmp(w[0], "outline") || !strcmp(w[0], "sel")) { EMU_OUTLINE = n >= 2 ? jb_in(w[1]) : NULL; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
-    if (!strcmp(w[0], "edit") && n >= 2) { EMU_EDIT = !strcmp(w[1], "on"); EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
-    if (!strcmp(w[0], "tool") && n >= 2) { int t = !strcmp(w[1], "move") ? 0 : !strcmp(w[1], "scale") ? 1 : !strcmp(w[1], "rot") ? 2 : !strcmp(w[1], "pivot") ? 3 : -1; if (t < 0) { snprintf(out, cap, "err move · scale · rot · pivot 중 하나"); return; } EMU_TOOL = t; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
-    if (!strcmp(w[0], "state")) { snprintf(out, cap, "ok\t%d\t%s\t%s\t%d\t%d", EMU_EDIT, EMU_TOOL == 0 ? "move" : EMU_TOOL == 1 ? "scale" : EMU_TOOL == 2 ? "rot" : "pivot", EMU_OUTLINE ? EMU_OUTLINE : "", EMU_SEQ, EMU_CAM_ON); return; }
+    if (!strcmp(w[0], "edit") && n >= 2) { EMU_EDIT = EMU_EDITP = !strcmp(w[1], "on"); if (!EMU_EDIT) EMU_OVL = 0; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }   /* EDITP = 플러그인 「편집」 (오버레이를 닫아도 그대로) */
+    if (!strcmp(w[0], "tool") && n >= 2) { int t = !strcmp(w[1], "move") ? 0 : !strcmp(w[1], "scale") ? 1 : !strcmp(w[1], "rot") ? 2 : !strcmp(w[1], "pivot") ? 3 : -1; if (t < 0) { snprintf(out, cap, "err move · scale · rot · pivot 중 하나"); return; }
+        if (t == 3 && EMU_TOOL == 3) t = EMU_PREVTOOL;   /* (0.9.7a) 피벗 = 켜고 끄는 단추 (켜면 옮기기 · 크기 · 돌리기가 피벗을 옮김 · 끄면 앞 도구로) */
+        else if (t == 3) EMU_PREVTOOL = EMU_TOOL;
+        EMU_TOOL = t; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
+    if (!strcmp(w[0], "state")) {
+        int L = snprintf(out, cap, "ok\t%d\t%s\t%s\t%d\t%d\t%d\t%d\t", EMU_EDIT, EMU_TOOL == 0 ? "move" : EMU_TOOL == 1 ? "scale" : EMU_TOOL == 2 ? "rot" : "pivot", EMU_OUTLINE ? EMU_OUTLINE : "", EMU_SEQ, EMU_CAM_ON, EMU_OVL, EMU_MLREQ);
+        for (int i = 0; i < EMU_NMSEL && L < cap - 140; i++) L += snprintf(out + L, cap - L, "%s%s", i ? "," : "", EMU_MSEL[i]);
+        snprintf(out + L, cap - L, "\t%d", RT_PAUSE); return; }   /* (0.9.7a) … \t오버레이\tModelList 요청 횟수\t다중 선택 (쉼표)\t멈춤 */
+    if (!strcmp(w[0], "ovl") && n >= 2 && !strcmp(w[1], "get")) { rd_emu_ovl(out, cap); return; }
+    if (!strcmp(w[0], "ovl") && n >= 2) { EMU_OVL = !strcmp(w[1], "on"); if (EMU_OVL) EMU_EDIT = 1; else EMU_EDIT = EMU_EDITP; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
+    if (!strcmp(w[0], "msel")) { EMU_NMSEL = 0; for (int i = 1; i < n && EMU_NMSEL < 32; i++) EMU_MSEL[EMU_NMSEL++] = jb_in(w[i]); EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
+    if (!strcmp(w[0], "msel+") && n >= 2) { const char *id = jb_in(w[1]); int k = -1; for (int i = 0; i < EMU_NMSEL; i++) if (EMU_MSEL[i] == id) k = i;
+        if (k >= 0) EMU_MSEL[k] = EMU_MSEL[--EMU_NMSEL]; else if (EMU_NMSEL < 32) EMU_MSEL[EMU_NMSEL++] = id; EMU_SEQ++; redraw(); snprintf(out, cap, "ok\t%d", k < 0); return; }
+    if (!strcmp(w[0], "glow")) { EMU_NGLOW = 0; for (int i = 1; i < n && EMU_NGLOW < 32; i++) EMU_GLOW[EMU_NGLOW++] = jb_in(w[i]); redraw(); snprintf(out, cap, "ok"); return; }
     if (!strcmp(w[0], "model") && n >= 2) {   /* ModelList 로 넘길 모델 (묶음이면 그 안 전부) */
         Obj *o = obj_get(jb_in(w[1])); if (!o || o->dead) { snprintf(out, cap, "err '%s' 이(가) 없습니다", w[1]); return; }
         if (o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
@@ -5254,6 +5282,21 @@ int gfx_emu_outline(double *c, double *h, double *R, int *dim) {
     }
     if (o->kind == OK_F3D) return 0;
     *dim = 2; c[0] = o->pos[0] + nudX(o); c[1] = o->pos[1] + nudY(o); h[0] = fabs(o->scale[0]) / 2; h[1] = (o->kind == OK_TEXT ? textH(o) : fabs(o->scale[1])) / 2; R[0] = o->angle; R[1] = o->ui; return 1;
+}
+/* (0.9.7a) 빛낼 것: 발광 (오브젝트 창 · 색 0) · 오버레이로 고른 것 (1) · 다중 선택 (2) — 묶음은 그 안의 부분 하나하나 (그 하위 묶음까지) */
+static void emuGlowAdd(Obj *o, int c, Obj **v, int *col, int *n, int cap, int depth) {
+    if (!o || o->dead || !live(o) || *n >= cap || depth > 16) return;
+    if (o->kind == OK_F3D && o->m3) { emuGlowAdd(obj_get(o->m3->owner), c, v, col, n, cap, depth + 1); return; }
+    if (o->m3 && o->m3->grp) { for (int i = 0; i < o->m3->grp->n; i++) emuGlowAdd(o->m3->grp->ch[i], c, v, col, n, cap, depth + 1); return; }
+    for (int i = 0; i < *n; i++) if (v[i] == o) { if (c > col[i]) col[i] = c; return; }
+    v[*n] = o; col[*n] = c; (*n)++;
+}
+int gfx_emu_glow(Obj **v, int *col, int cap) {
+    int n = 0;
+    for (int i = 0; i < EMU_NGLOW; i++) emuGlowAdd(obj_get(EMU_GLOW[i]), 0, v, col, &n, cap, 0);
+    if (EMU_OVL && EMU_OUTLINE) emuGlowAdd(obj_get(EMU_OUTLINE), 1, v, col, &n, cap, 0);
+    for (int i = 0; i < EMU_NMSEL; i++) emuGlowAdd(obj_get(EMU_MSEL[i]), 2, v, col, &n, cap, 0);
+    return n;
 }
 int gfx_emu_pivot(double *p, double *R, double *s, double *rot, int *dim) {   /* (0.9.6b) 손잡이 자리 = 오브젝트의 pos (묶음 = 무게 중심) · R = 돌림 · s = 크기 · rot = 각도 */
     if (!EMU_OUTLINE) return 0; Obj *o = obj_get(EMU_OUTLINE); if (!o || o->dead || !live(o) || o->kind == OK_F3D) return 0;

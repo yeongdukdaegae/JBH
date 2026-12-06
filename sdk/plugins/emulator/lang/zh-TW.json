@@ -115,5 +115,18 @@
   "ED_PATCHED": "已套用到程式碼 (Ctrl+Z 復原)。",
   "ED_NOML": "ModelList 外掛未開啟 — 請在設定 「套用外掛」 中開啟。",
   "ED_T_PIVOT": "樞軸",
-  "ED_PIVOT": "樞軸"
+  "ED_PIVOT": "樞軸",
+  "BTN_FULL": "全螢幕",
+  "BTN_UNFULL": "還原",
+  "FULL_ON": "已全螢幕 — 按「還原」或 Esc 返回。",
+  "FULL_OFF": "已離開全螢幕。",
+  "TS_LABEL": "時間點",
+  "TS_TOTAL": "/ %.1f 秒",
+  "TS_GOING": "正在前往 %.1f 秒…",
+  "TS_LOG": "前往 %.1f 秒 (從頭快轉後暫停)。",
+  "OBJ_TITLE": "物件",
+  "OBJ_GROUP": "群組",
+  "OBJ_CLEAR": "取消醒目提示",
+  "OBJ_GLOW": "醒目提示「%ls」及其子物件。",
+  "OBJ_GLOWOFF": "已取消醒目提示。"
 }

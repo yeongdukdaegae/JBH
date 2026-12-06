@@ -52,7 +52,7 @@ int emu_repaint(void) { int r = REPAINT; REPAINT = 0; return r; }   /* 편집 �
 void emu_dirty(void) { REPAINT = 1; }
 typedef struct { double t; int down, macro; char key[120]; } Ev;
 static Ev *Q; static int nQ, capQ;
-static FILE *REC; static double T0 = -1, PLAYTO = -1; static int REPLAY;
+static FILE *REC; static double T0 = -1, PLAYTO = -1; static int REPLAY, PLAYPAUSE, EDITOK;
 static unsigned long long SEED;
 static char *DATA;
 #ifdef _WIN32
@@ -115,6 +115,8 @@ void emu_init(void) {
     if ((v = getenv("JDH_RUN_PLAY")) && *v) { char *s = readFile(v); if (s) { emu_keys_add(s, 0, 0); free(s); } }
     if ((v = getenv("JDH_RUN_PLAYTO")) && *v) { PLAYTO = atof(v); REPLAY = PLAYTO > 0; }
     if ((v = getenv("JDH_RUN_REC")) && *v) REC = fopen(v, "ab");
+    if ((v = getenv("JDH_RUN_PLAYPAUSE")) && *v == '1') PLAYPAUSE = 1;   /* (0.9.7a) 시점 슬라이더: 그 시각에 도착하면 멈춤 */
+    if ((v = getenv("JDH_RUN_EDIT")) && *v == '1') EDITOK = 1;           /* (0.9.7a) 게임 화면 우클릭 · 가운데 클릭 = 편집 (시범적 기능) */
 #ifdef _WIN32
     if ((v = getenv("JDH_RUN_EMBED")) && *v) PARENT = (HWND)(uintptr_t)strtoull(v, NULL, 10);
     if (PARENT && !IsWindow(PARENT)) PARENT = NULL;
@@ -134,6 +136,8 @@ int emu_embedded(void) {
 unsigned long long emu_seed(void) { return SEED; }
 const char *emu_data_dir(void) { return DATA; }
 int emu_live_input(void) { return !REPLAY; }
+int emu_active(void) { return CT != NULL; }      /* Emulator 탭 안에서 실행 중 (일시 정지 중 시점 돌리기) */
+int emu_edit_ok(void) { return CT != NULL && EDITOK; }
 static double vt(void) { return T0 < 0 ? 0 : perf_now() - T0; }
 static void rec(int down, const char *key) {
     if (!REC || REPLAY) return;
@@ -203,9 +207,12 @@ void emu_poll(void) {
     if (i) { memmove(Q, Q + i, sizeof(Ev) * (nQ - i)); nQ -= i; }
     if (REPLAY && now >= PLAYTO) {   /* 지점에 도착 — 남은 (기록 뒤의) 입력은 버리고 멈춤 */
         REPLAY = 0; int w = 0; for (int k = 0; k < nQ; k++) if (Q[k].macro) Q[w++] = Q[k]; nQ = w;
-        rt_fast(0);
+        if (PLAYPAUSE) { rt_pause(1); if (CT) CT->pause = 1; }   /* (0.9.7a) 시점 슬라이더 = 그 시각에서 멈춘 화면 */
+        rt_fast(0); REPAINT = 1;
         if (CT) CT->replaying = 0;   /* 멈추지 않고 그대로 이어서 (멈추면 불러온 뒤 게임이 굳은 것처럼 보였음) */
-        printf("▶ 지점에 도착했습니다 (%.1f초) — 이어서 실행합니다\n", PLAYTO / 1000); fflush(stdout);
+        if (PLAYPAUSE) printf("⏸ %.1f초 시점입니다 (일시 정지)\n", PLAYTO / 1000);
+        else printf("▶ 지점에 도착했습니다 (%.1f초) — 이어서 실행합니다\n", PLAYTO / 1000);
+        fflush(stdout);
     }
     if (CT) { int any = 0; for (int k = 0; k < nQ; k++) if (Q[k].macro) any = 1; CT->macroRun = any || nMacroHeld > 0; if (!any && nMacroHeld) emu_macro_stop(); }
 #ifdef _WIN32
@@ -216,6 +223,7 @@ void emu_poll(void) {
     }
 #endif
 }
+void emu_pause_set(int on) { on = on ? 1 : 0; rt_pause(on); if (CT) CT->pause = on; }   /* (0.9.7a) 오버레이를 열면 멈춤 · 닫으면 되돌림 */
 /* 일시 정지 켬 / 끔 (Alt+Space) — 제어 파일에도 (플러그인 단추가 같은 상태를 보게) */
 void emu_toggle_pause(void) {
     int on = !RT_PAUSE; rt_pause(on); if (CT) CT->pause = on;
@@ -248,6 +256,8 @@ int emu_embedded(void) { return 0; }
 unsigned long long emu_seed(void) { return 0; }
 const char *emu_data_dir(void) { return NULL; }
 int emu_live_input(void) { return 1; }
+int emu_active(void) { return 0; }
+int emu_edit_ok(void) { return 0; }
 void emu_key(const char *name, int down) { (void)name; (void)down; }
 void emu_text(const char *t) { (void)t; }
 void emu_wheel(double d) { (void)d; }
@@ -255,5 +265,6 @@ void emu_ptr(int kind, double x, double y) { (void)kind; (void)x; (void)y; }
 void emu_window(void *w) { (void)w; }
 void emu_poll(void) {}
 void emu_toggle_pause(void) {}
+void emu_pause_set(int on) { (void)on; }
 void emu_copy_tree(const char *src, const char *dst) { (void)src; (void)dst; }
 #endif

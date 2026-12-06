@@ -115,5 +115,18 @@
   "ED_PATCHED": "已应用到代码 (Ctrl+Z 撤销)。",
   "ED_NOML": "ModelList 插件未开启 — 请在设置 「应用插件」 中开启。",
   "ED_T_PIVOT": "枢轴",
-  "ED_PIVOT": "枢轴"
+  "ED_PIVOT": "枢轴",
+  "BTN_FULL": "全屏",
+  "BTN_UNFULL": "还原",
+  "FULL_ON": "已全屏 — 按「还原」或 Esc 返回。",
+  "FULL_OFF": "已退出全屏。",
+  "TS_LABEL": "时间点",
+  "TS_TOTAL": "/ %.1f 秒",
+  "TS_GOING": "正在前往 %.1f 秒…",
+  "TS_LOG": "前往 %.1f 秒 (从头快进后暂停)。",
+  "OBJ_TITLE": "对象",
+  "OBJ_GROUP": "组",
+  "OBJ_CLEAR": "取消高亮",
+  "OBJ_GLOW": "高亮「%ls」及其子对象。",
+  "OBJ_GLOWOFF": "已取消高亮。"
 }

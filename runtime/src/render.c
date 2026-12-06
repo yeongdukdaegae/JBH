@@ -2035,6 +2035,62 @@ static void gzDraw2(float cx, float cy, double ppu, double ang) {   /* 2D (화�
     }
     if (EMU_TOOL == 3) gzPivotMark(cx, cy);
 }
+/* (0.9.7a) 발광 — 오브젝트 창에서 누른 것 (금색) · 오버레이로 고른 것 (주황) · 다중 선택 (하늘색): 화면에 비친 모양의 볼록 껍질을 몇 겹으로 (벽 너머도 보임) */
+static SDL_FPoint OVB[2]; static int OVBOK;   /* 오버레이로 고른 것의 화면 상자 (픽셀) — 도구 단추를 그 옆에 */
+static int hullF(SDL_FPoint *p, int n, SDL_FPoint *h) {   /* 볼록 껍질 (monotone chain · p 는 정렬됨) */
+    for (int i = 1; i < n; i++) { SDL_FPoint t = p[i]; int j = i - 1; while (j >= 0 && (p[j].x > t.x || (p[j].x == t.x && p[j].y > t.y))) { p[j + 1] = p[j]; j--; } p[j + 1] = t; }
+    int k = 0;
+    for (int i = 0; i < n; i++) { while (k >= 2 && (h[k - 1].x - h[k - 2].x) * (p[i].y - h[k - 2].y) - (h[k - 1].y - h[k - 2].y) * (p[i].x - h[k - 2].x) <= 0) k--; h[k++] = p[i]; }
+    for (int i = n - 2, t = k + 1; i >= 0; i--) { while (k >= t && (h[k - 1].x - h[k - 2].x) * (p[i].y - h[k - 2].y) - (h[k - 1].y - h[k - 2].y) * (p[i].x - h[k - 2].x) <= 0) k--; h[k++] = p[i]; }
+    return k > 1 ? k - 1 : k;
+}
+static void emuGlowDraw(SDL_FPoint *p, int n, int c) {
+    static const Uint8 GC[3][3] = {{255, 209, 102}, {255, 159, 67}, {94, 200, 255}};
+    static SDL_FPoint h[1100], q[1100]; if (n < 2) return; if (n > 1024) n = 1024;
+    int m = hullF(p, n, h); if (m < 2) return;
+    float cx = 0, cy = 0; for (int i = 0; i < m; i++) { cx += h[i].x; cy += h[i].y; } cx /= m; cy /= m;
+    if (c == 1) for (int i = 0; i < m; i++) { if (!OVBOK) { OVB[0] = OVB[1] = h[i]; OVBOK = 1; } OVB[0].x = fminf(OVB[0].x, h[i].x); OVB[0].y = fminf(OVB[0].y, h[i].y); OVB[1].x = fmaxf(OVB[1].x, h[i].x); OVB[1].y = fmaxf(OVB[1].y, h[i].y); }
+    SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+    for (int pass = 6; pass >= 0; pass--) {
+        float e = 1.5f + pass * 1.5f; SDL_SetRenderDrawColor(ren, GC[c][0], GC[c][1], GC[c][2], (Uint8)(pass == 0 ? 255 : 170 / (pass + 1)));
+        for (int i = 0; i < m; i++) { float dx = h[i].x - cx, dy = h[i].y - cy, d = sqrtf(dx * dx + dy * dy); if (d < 1e-3f) d = 1e-3f; q[i].x = h[i].x + dx / d * e; q[i].y = h[i].y + dy / d * e; }
+        q[m] = q[0]; SDL_RenderDrawLinesF(ren, q, m + 1);
+    }
+}
+static void glow3(void) {   /* render3d 바로 뒤 (그 카메라 그대로) */
+    Obj *v[256]; int col[256], n = gfx_emu_glow(v, col, 256); static SDL_FPoint P[1100];
+    for (int i = 0; i < n; i++) {
+        Obj *o = v[i]; if (o->kind != OK_M3D || !o->m3) continue; M3 *m = o->m3; int np = 0;
+        XF3 xf = {{o->scale[0], o->scale[1], m->sz}, {o->pos[0], o->pos[1], m->z}, cos(m->rot[0] * D2R), sin(m->rot[0] * D2R), cos(m->rot[1] * D2R), sin(m->rot[1] * D2R), cos(m->rot[2] * D2R), sin(m->rot[2] * D2R)};
+        double W[3], Cm[3];
+        if (m->model && m->model->nv) { int st = m->model->nv / 1000 + 1; for (int k = 0; k < m->model->nv && np < 1024; k += st) { xf3(&xf, m->model->v[k][0], m->model->v[k][1], m->model->v[k][2], W, Cm); if (w3s(W, &P[np].x, &P[np].y)) np++; } }
+        else for (int k = 0; k < 8; k++) { xf3(&xf, k & 1 ? .5 : -.5, k & 2 ? .5 : -.5, k & 4 ? .5 : -.5, W, Cm); if (w3s(W, &P[np].x, &P[np].y)) np++; }
+        emuGlowDraw(P, np, col[i]);
+    }
+}
+/* 오버레이 도구 단추 (고른 것 옆 · 세로): 옮기기 · 크기 · 돌리기 · 피벗 (켜고 끔) · ModelList · 닫기 */
+#define OVN 6
+static void ovlRect(int i, float *x, float *y, float *s) {
+    int pw, ph; pixSize(&pw, &ph); float k = (float)fmax(1, pw / 1280.0); *s = 28 * k;
+    float bx = OVB[1].x + 12 * k, by = OVB[0].y; if (bx + *s > pw - 4) bx = OVB[0].x - 12 * k - *s; if (bx < 4) bx = 4;
+    if (by + OVN * (*s + 3 * k) > ph - 4) by = ph - 4 - OVN * (*s + 3 * k); if (by < 4) by = 4;
+    *x = bx; *y = by + i * (*s + 3 * k);
+}
+static void gtmIcon(int t, float x, float y, float s);
+static void ovlDraw(void) {
+    if (!EMU_OVL || !OVBOK) return;
+    for (int i = 0; i < OVN; i++) {
+        float x, y, s; ovlRect(i, &x, &y, &s); int on = i < 3 ? EMU_TOOL == i : i == 3 ? EMU_TOOL == 3 : 0;
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(ren, on ? 74 : i == 5 ? 60 : 30, on ? 136 : 33, on ? 255 : 38, on ? 220 : 190); SDL_FRect b = {x, y, s, s}; SDL_RenderFillRectF(ren, &b);
+        SDL_SetRenderDrawColor(ren, 255, 159, 67, 200); { SDL_FPoint e[5] = {{x, y}, {x + s, y}, {x + s, y + s}, {x, y + s}, {x, y}}; SDL_RenderDrawLinesF(ren, e, 5); }
+        SDL_SetRenderDrawColor(ren, 255, 255, 255, 235);
+        if (i < 4) gtmIcon(i, x, y, s);
+        else if (i == 4) { float cx = x + s / 2, cy = y + s / 2, r = s * .28f; SDL_FPoint d[5] = {{cx, cy - r}, {cx + r, cy}, {cx, cy + r}, {cx - r, cy}, {cx, cy - r}}; SDL_RenderDrawLinesF(ren, d, 5); SDL_FRect c = {cx - 2, cy - 2, 4, 4}; SDL_RenderFillRectF(ren, &c); }   /* ◇ ModelList */
+        else { float r = s * .25f, cx = x + s / 2, cy = y + s / 2; gzLine(cx - r, cy - r, cx + r, cy + r); gzLine(cx - r, cy + r, cx + r, cy - r); }
+    }
+}
+static int ovlHit(double px, double py) { if (!EMU_OVL || !OVBOK) return -1; for (int i = 0; i < OVN; i++) { float x, y, s; ovlRect(i, &x, &y, &s); if (px >= x && px < x + s && py >= y && py < y + s) return i; } return -1; }
 /* (0.9.6b) 편집 도구 메뉴 — 창 오른쪽 위 작은 단추 넷 (옮기기 · 크기 · 돌리기 · 피벗) · 누르면 도구가 바뀜 (W · R · E · T 와 같음) */
 static const int GTM_ORD[4] = {0, 1, 2, 3};
 static void gtmRect(int i, float *x, float *y, float *s) { int pw, ph; pixSize(&pw, &ph); float k = (float)fmax(1, unitPx() > 0 ? pw / 1280.0 : 1); *s = 30 * k; *x = pw - (4 - i) * (*s + 4 * k) - 6 * k; *y = 8 * k; }
@@ -2178,6 +2234,10 @@ void rd_paint(void) {
         for (int k = 0; k < 8; k++) { double l[3] = {k & 1 ? oh[0] : -oh[0], k & 2 ? oh[1] : -oh[1], k & 4 ? oh[2] : -oh[2]}; for (int a = 0; a < 3; a++) P[k][a] = oc[a] + oR[a * 3] * l[0] + oR[a * 3 + 1] * l[1] + oR[a * 3 + 2] * l[2]; }
         for (int k = 0; k < 8; k++) for (int b = 1; b < 8; b <<= 1) if (!(k & b)) wline(P[k], P[k | b]);
     } }
+    OVBOK = 0;
+#ifndef JB_WASM
+    if ((EMU_NGLOW || EMU_OVL || EMU_NMSEL) && gfx_oje()) glow3();   /* (0.9.7a) 발광 · 오버레이로 고른 것 */
+#endif
     GZ.on = 0;
     if (EMU_EDIT && gfx_oje()) { double gp[3], gR[9], gs[3], gr[3]; int gd = 0; if (gfx_emu_pivot(gp, gR, gs, gr, &gd) && (gd == 3 || gd == 4)) gzDraw3(gp, gR, gr, gd == 4); }   /* (0.9.6b) 편집 손잡이 */
     if (EMU_CAM_ON) CAM3 = camSave;
@@ -2216,7 +2276,19 @@ void rd_paint(void) {
         if (oR[1]) setView(0, &dl);
     } }
 #ifndef JB_WASM
+    if (EMU_NGLOW || EMU_OVL || EMU_NMSEL) {   /* (0.9.7a) 2D 오브젝트 발광 (돌린 네모) */
+        Obj *gv[256]; int gc[256], gn = gfx_emu_glow(gv, gc, 256);
+        for (int i = 0; i < gn; i++) { Obj *o = gv[i]; if (o->kind == OK_M3D || o->kind == OK_F3D) continue;
+            double oc[3], oh[3], oR[9]; int od = 0; const char *keep = EMU_OUTLINE; EMU_OUTLINE = o->id; int ok = gfx_emu_outline(oc, oh, oR, &od) && od == 2; EMU_OUTLINE = keep; if (!ok) continue;   /* 테두리와 같은 상자 (글자 높이 · 어긋남 포함) */
+            if (oR[1]) setView(1, &dl);
+            double a = oR[0] * D2R, ca = cos(a), sa = sin(a); SDL_FPoint P[4];
+            for (int k = 0; k < 4; k++) { double x = (k == 1 || k == 2 ? oh[0] : -oh[0]), y = (k >= 2 ? oh[1] : -oh[1]); w2s(oc[0] + x * ca - y * sa, oc[1] + x * sa + y * ca, &P[k].x, &P[k].y); }
+            emuGlowDraw(P, 4, gc[i]);
+            if (oR[1]) setView(0, &dl);
+        }
+    }
     if (EMU_EDIT) gtmDraw();
+    ovlDraw();
 #endif
     (void)errShown;
 }
@@ -2422,7 +2494,8 @@ static void toUnits(int x, int y, double *ux, double *uy) {
 void rd_to_units(int x, int y, double *ux, double *uy) { toUnits(x, y, ux, uy); }   /* (0.9.6b) Emulator pick */
 /* (0.9.6b) Emulator 편집 모드의 마우스 — 왼쪽: 손잡이를 끌면 옮기기 · 크기 · 돌리기 / 빈 곳을 누르면 고르기 (같은 것을 또 누르면 한 단계 안쪽: 묶음 → 부분)
  *   오른쪽 끌기 = 자유 시점 돌리기 · 가운데 끌기 = 옮기기 · 휠 = 가까이 / 멀리 · Ctrl = 눈금 (0.5 · 15° · 0.1 배) */
-static struct { int drag, axis; double m0[2], last[2], p0[3], s0[3], r0[3], a0; } GD;
+static struct { int drag, axis, moved; double m0[2], last[2], p0[3], s0[3], r0[3], a0, c0[2]; } GD;
+static int EMU_CAMAUTO, OVLPAUSED;   /* (0.9.7a) 멈춘 동안 돌린 시점 (계속하면 게임 카메라로) · 오버레이가 멈춤 */
 static double gzSeg(double px, double py, double x0, double y0, double x1, double y1) {
     double dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy, t = L > 1e-9 ? ((px - x0) * dx + (py - y0) * dy) / L : 0; if (t < 0) t = 0; if (t > 1) t = 1;
     double ex = x0 + t * dx - px, ey = y0 + t * dy - py; return sqrt(ex * ex + ey * ey);
@@ -2448,6 +2521,32 @@ void rd_emu_gizmo(char *out, int cap) {   /* 손잡이 (창 픽셀): "ok\t가운
     for (int k = 0; k < 3 && L < cap - 40; k++) { float x = GZ.a[k][0], y = GZ.a[k][1]; if (EMU_TOOL == 2) { x = GZ.ring[k][4][0]; y = GZ.ring[k][4][1]; } L += snprintf(out + L, cap - L, "\t%.0f %.0f", x * kx, y * ky); }
     snprintf(out + L, cap - L, "\t%g", GZ.L);   /* 축 길이 (세계 단위) */
 }
+static void emuOvlClose(void) {   /* 오버레이 닫기: 다중 선택 풀기 · 편집 모드는 플러그인 「편집」 그대로 · 오버레이가 멈췄으면 계속 */
+    EMU_OVL = 0; EMU_NMSEL = 0; EMU_EDIT = EMU_EDITP; if (!EMU_EDITP) EMU_OUTLINE = NULL; EMU_SEQ++;
+    if (OVLPAUSED) { OVLPAUSED = 0; emu_pause_set(0); }
+}
+static void emuClick(int middle, double x, double y) {   /* (0.9.7a) 게임 화면 우클릭 = 그 모델을 오버레이로 (또 누르면 안쪽 부분) · 가운데 클릭 = 다중 선택에 넣거나 뺌 */
+    if (!emu_edit_ok() && !EMU_EDIT) return;
+    char cmd[64], rep[1024]; snprintf(cmd, sizeof cmd, "pick %d %d", (int)x, (int)y); gfx_emu_cmd(cmd, rep, sizeof rep);
+    char *ids[16]; int n = 0; for (char *q = strchr(rep, '\t'); q && n < 16; q = strchr(q, '\t')) { *q++ = 0; ids[n++] = q; }
+    for (int i = 0; i < n; i++) { char *e = strchr(ids[i], '\t'); if (e) *e = 0; }
+    if (!n) { if (!middle && EMU_OVL) emuOvlClose(); emu_dirty(); return; }   /* 빈 곳 우클릭 = 닫기 */
+    if (middle && EMU_OVL && EMU_OUTLINE) {
+        const char *top = ids[n - 1]; for (int i = 0; i < n; i++) if (!strcmp(ids[i], EMU_OUTLINE)) return;   /* 고른 것 (또는 그 안) 은 그대로 */
+        snprintf(cmd, sizeof cmd, "msel+ %s", top); gfx_emu_cmd(cmd, rep, sizeof rep); emu_dirty(); return;
+    }
+    int cur = -1; for (int i = 0; i < n; i++) if (EMU_OUTLINE && !strcmp(ids[i], EMU_OUTLINE)) cur = i;
+    const char *pick = cur > 0 ? ids[cur - 1] : cur == 0 ? ids[0] : ids[n - 1];   /* 처음 = 가장 바깥 묶음 · 또 누르면 안쪽 */
+    for (int i = 0; i < EMU_NMSEL; i++) if (!strcmp(EMU_MSEL[i], pick)) { EMU_MSEL[i] = EMU_MSEL[--EMU_NMSEL]; break; }
+    snprintf(cmd, sizeof cmd, "sel %s", pick); gfx_emu_cmd(cmd, rep, sizeof rep);
+    if (!EMU_OVL) { EMU_OVL = 1; EMU_EDIT = 1; if (!RT_PAUSE) { OVLPAUSED = 1; emu_pause_set(1); } }
+    EMU_SEQ++; emu_dirty();
+}
+void rd_emu_ovl(char *out, int cap) {   /* (0.9.7a) 오버레이 단추 가운데 (창 픽셀) 6 개 · 안 보이면 "ok" */
+    int w = RT_OPT.winW, h = RT_OPT.winH; if (win) SDL_GetWindowSize(win, &w, &h); int pw, ph; pixSize(&pw, &ph); double kx = pw ? (double)w / pw : 1, ky = ph ? (double)h / ph : 1;
+    int L = snprintf(out, cap, "ok"); if (!EMU_OVL || !OVBOK) return;
+    for (int i = 0; i < OVN && L < cap - 30; i++) { float x, y, s; ovlRect(i, &x, &y, &s); L += snprintf(out + L, cap - L, "\t%.0f %.0f", (x + s / 2) * kx, (y + s / 2) * ky); }
+}
 void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
     (void)fromSdl;
     int w = RT_OPT.winW, h = RT_OPT.winH; if (win) SDL_GetWindowSize(win, &w, &h); int pw, ph; pixSize(&pw, &ph);
@@ -2458,6 +2557,11 @@ void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
     int snap = (SDL_GetModState() & KMOD_CTRL) != 0;
 #endif
     if (kind == 0) {
+        { int t = ovlHit(px, py); if (t >= 0) { char rep[64];   /* (0.9.7a) 오버레이 단추 */
+            if (t < 4) { static const char *TN[4] = {"tool move", "tool scale", "tool rot", "tool pivot"}; gfx_emu_cmd(TN[t], rep, sizeof rep); }
+            else if (t == 4) { EMU_MLREQ++; EMU_SEQ++; }
+            else emuOvlClose();
+            emu_dirty(); return; } }
         { int t = gtmHit(px, py); if (t >= 0) { static const char *TN[4] = {"tool move", "tool scale", "tool rot", "tool pivot"}; char rep[64]; gfx_emu_cmd(TN[t], rep, sizeof rep); emu_dirty(); return; } }
         int k = gzHit(px, py); double R[9]; int gd = 0;
         if (k >= 0 && gfx_emu_pivot(GD.p0, R, GD.s0, GD.r0, &gd)) { GD.drag = 1; GD.axis = k; GD.m0[0] = px; GD.m0[1] = py; GD.a0 = atan2(-(py - GZ.o[1]), px - GZ.o[0]); return; }
@@ -2468,11 +2572,14 @@ void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
         if (n) { int cur = -1; for (int i = 0; i < n; i++) if (EMU_OUTLINE && !strcmp(ids[i], EMU_OUTLINE)) cur = i; pick = cur > 0 ? ids[cur - 1] : cur == 0 ? ids[0] : ids[n - 1]; }   /* 처음 = 가장 바깥 묶음 · 또 누르면 안쪽 */
         snprintf(cmd, sizeof cmd, "sel %s", pick ? pick : ""); gfx_emu_cmd(cmd, rep, sizeof rep); emu_dirty(); return;
     }
-    if (kind == 2 || kind == 4 || kind == 6) { GD.drag = 0; return; }
-    if (kind == 3 || kind == 5) { if (!gfx_oje()) return; emuCamInit(); GD.drag = kind; GD.last[0] = px; GD.last[1] = py; EMU_SEQ++; emu_dirty(); return; }
-    if (kind == 7) { if (!gfx_oje()) return; emuCamInit(); double f = pow(0.88, x); for (int q = 0; q < 3; q++) EMU_CAM.eye[q] = EMU_CAM.at[q] + (EMU_CAM.eye[q] - EMU_CAM.at[q]) * f; EMU_SEQ++; emu_dirty(); return; }
+    if (kind == 4 || kind == 6) { int click = GD.drag == kind - 1 && !GD.moved; GD.drag = 0; if (click) emuClick(kind == 6, x, y); return; }   /* (0.9.7a) 움직이지 않고 뗌 = 누름 (우클릭 · 가운데 클릭) */
+    if (kind == 2) { GD.drag = 0; return; }
+    if (kind == 3 || kind == 5) { GD.drag = kind; GD.moved = 0; GD.c0[0] = GD.last[0] = px; GD.last[1] = GD.c0[1] = py; return; }   /* 시점은 끌기 시작할 때 (누르기만 하면 그대로) */
+    if (kind == 7) { if (!gfx_oje() || !(EMU_EDIT || RT_PAUSE)) return; if (!EMU_CAM_ON && !EMU_EDIT) EMU_CAMAUTO = 1; emuCamInit(); double f = pow(0.88, x); for (int q = 0; q < 3; q++) EMU_CAM.eye[q] = EMU_CAM.at[q] + (EMU_CAM.eye[q] - EMU_CAM.at[q]) * f; EMU_SEQ++; emu_dirty(); return; }
     if (kind != 1 || !GD.drag) return;
     if (GD.drag == 3 || GD.drag == 5) {   /* 자유 시점 */
+        if (!GD.moved) { if (fabs(px - GD.c0[0]) + fabs(py - GD.c0[1]) < 5) return; if (!gfx_oje() || !(EMU_EDIT || RT_PAUSE)) { GD.drag = 0; return; }   /* 실행 중 (편집 아님) 에는 게임 카메라 그대로 */
+            GD.moved = 1; if (!EMU_CAM_ON && !EMU_EDIT) EMU_CAMAUTO = 1; emuCamInit(); }
         double dx = px - GD.last[0], dy = py - GD.last[1]; GD.last[0] = px; GD.last[1] = py;
         double v[3] = {EMU_CAM.eye[0] - EMU_CAM.at[0], EMU_CAM.eye[1] - EMU_CAM.at[1], EMU_CAM.eye[2] - EMU_CAM.at[2]}, r = sqrt(dot3(v, v)); if (r < 1e-9) r = 1e-9;
         if (GD.drag == 3) {
@@ -2647,16 +2754,26 @@ void rd_poll(void) {
     if (wantOpen) reallyOpen();
     keyScript();
     EMU(emu_poll());
+#ifndef JB_WASM
+    if (EMU_CAMAUTO && !RT_PAUSE && !EMU_EDIT) { EMU_CAMAUTO = 0; if (EMU_CAM_ON) { EMU_CAM_ON = 0; EMU_SEQ++; } }   /* (0.9.7a) 멈춘 동안 돌린 시점 → 계속하면 게임 카메라 */
+#endif
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
 #ifndef JB_WASM
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_SPACE && (e.key.keysym.mod & KMOD_ALT)) { if (!e.key.repeat) { void emu_toggle_pause(void); emu_toggle_pause(); } continue; }   /* Alt+Space = 일시 정지 (게임에는 안 넘김) */
         if (!emu_live_input() && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP || e.type == SDL_TEXTINPUT || e.type == SDL_TEXTEDITING || e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || e.type == SDL_MOUSEWHEEL || e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP)) continue;   /* 지점까지 재생하는 동안은 실제 입력을 받지 않음 */
+        if (!EMU_EDIT && emu_active()) {   /* (0.9.7a) 우클릭 · 가운데 클릭 (게임은 왼쪽 단추만 씀) = 오버레이 · 멈춘 동안 끌기 = 시점 돌리기 · 휠 = 가까이 */
+            int b = e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP ? e.button.button : 0;
+            if (b == SDL_BUTTON_RIGHT || b == SDL_BUTTON_MIDDLE) { rd_emu_mouse((b == SDL_BUTTON_RIGHT ? 3 : 5) + (e.type == SDL_MOUSEBUTTONUP), e.button.x, e.button.y, 1); continue; }
+            if (e.type == SDL_MOUSEMOTION && GD.drag) { rd_emu_mouse(1, e.motion.x, e.motion.y, 1); if (GD.moved) continue; }
+            if (e.type == SDL_MOUSEWHEEL && RT_PAUSE && gfx_oje()) { double d = e.wheel.preciseY; if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) d = -d; rd_emu_mouse(7, d, 0, 1); continue; }
+        }
         if (EMU_EDIT) {   /* (0.9.6b) 편집 모드: 마우스 · 키는 게임에 넘기지 않음 (W 옮기기 · E 돌리기 · R 크기 · T 피벗 · Esc 고르기 풀기 · 오른쪽 위 단추 넷도 같음) */
             int wd = 0;
             if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) { int up = e.type == SDL_MOUSEBUTTONUP, b = e.button.button; rd_emu_mouse(b == SDL_BUTTON_RIGHT ? 3 + up : b == SDL_BUTTON_MIDDLE ? 5 + up : up ? 2 : 0, e.button.x, e.button.y, 1); wd = 1; }
             else if (e.type == SDL_MOUSEMOTION) { rd_emu_mouse(1, e.motion.x, e.motion.y, 1); wd = 1; }
             else if (e.type == SDL_MOUSEWHEEL) { double d = e.wheel.preciseY; if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) d = -d; rd_emu_mouse(7, d, 0, 1); wd = 1; }
+            else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE && EMU_OVL) { emuOvlClose(); emu_dirty(); wd = 1; }   /* (0.9.7a) Esc = 오버레이 닫기 */
             else if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym; const char *t = k == SDLK_w ? "tool move" : k == SDLK_e ? "tool rot" : k == SDLK_r ? "tool scale" : k == SDLK_t ? "tool pivot" : k == SDLK_ESCAPE ? "sel" : NULL; if (t) { char rep[64]; gfx_emu_cmd(t, rep, sizeof rep); emu_dirty(); } wd = 1; }
             else if (e.type == SDL_KEYUP || e.type == SDL_TEXTINPUT || e.type == SDL_TEXTEDITING || e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP) wd = 1;
             if (wd) continue;

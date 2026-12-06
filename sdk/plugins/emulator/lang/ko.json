@@ -115,5 +115,18 @@
   "ED_PATCHED": "코드에 적용했습니다 (Ctrl+Z 로 되돌림).",
   "ED_NOML": "ModelList 플러그인이 켜져 있지 않습니다 — 설정 「플러그인 적용」 에서 켜십시오.",
   "ED_T_PIVOT": "피벗",
-  "ED_PIVOT": "피벗"
+  "ED_PIVOT": "피벗",
+  "BTN_FULL": "전체화면",
+  "BTN_UNFULL": "화면 복귀",
+  "FULL_ON": "전체화면입니다 — 「화면 복귀」 또는 Esc 로 돌아갑니다.",
+  "FULL_OFF": "전체화면을 끝냈습니다.",
+  "TS_LABEL": "시점",
+  "TS_TOTAL": "/ %.1f초",
+  "TS_GOING": "%.1f초 시점으로 가는 중…",
+  "TS_LOG": "%.1f초 시점으로 갑니다 (처음부터 빨리 감은 뒤 멈춤).",
+  "OBJ_TITLE": "오브젝트",
+  "OBJ_GROUP": "묶음",
+  "OBJ_CLEAR": "강조 끄기",
+  "OBJ_GLOW": "「%ls」 와 하위 오브젝트를 강조합니다.",
+  "OBJ_GLOWOFF": "강조를 껐습니다."
 }

@@ -1,3 +1,14 @@
+0.9.7a
+Added
+· (Experimental) Emulator time slider: a 「Time」 slider and a seconds box (type + Enter) in the header — replays from the start, very fast, with macros applied up to that time and shows it paused (10 s of game time ≈ 0.15 s)
+· (Experimental) Emulator objects pane: while running, below the folders in the project pane, the objects at that time and their hierarchy (groups · parts) — click one to make it and its children glow like a mark · 3D objects and groups are shown alone in ModelList
+· (Experimental) Emulator game screen: the view can be turned while paused (right · middle drag · wheel) · right-click an object to highlight it with a small menu beside it (move · scale · rotate · pivot · ModelList · close) · middle-click = multi-select (moved · rotated · scaled together) · pivot is a toggle (on = moves the pivot) · Esc or right-click on empty space closes it · 「Full screen」 button (Esc leaves)
+· Fluwery height field: water that rises over a wall's top overflows and runs down outside · water piles up highest where it falls (the stream's force dents the middle a little) · streams and drops push bodies
+· Dev.: Use autocomplete (library list after Use · GLManager · exact matches first)
+· Plugin API: below (a pane under the folders in the project pane)
+Fixed
+· Dev.: code font fixed to Consolas (the IME's automatic font changed the width of spaces)
+
 0.9.7
 Added
 · GLManager (Use GLManager call glm;): one line glm.setGL(); draws the whole project's 3D on the GPU (OpenGL 3.3) — with a depth buffer, objects that go into each other and overlapping faces are right per pixel, and textures are perspective-correct (no triangle splitting) · PCs without OpenGL 3.3 fall back to the original drawing automatically (reason in --log) · HTML · APK · Lite keep the original drawing · setAntiAliasing is not applied with GPU drawing yet

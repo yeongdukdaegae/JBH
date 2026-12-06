@@ -30,12 +30,12 @@
 #include <commctrl.h>
 
 #define WM_EMU_DONE (WM_APP + 71)
-enum { ID_EMU_AGAIN = 7101, ID_EMU_MACRO, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EMU_PAUSE, ID_EMU_SPEED, ID_EMU_EDIT, ID_SPD_FIRST = 7150, ID_PT_FIRST = 7200, ID_PT_DEL = 7220, ID_PT_DELALL = 7240 };
-#define NBTN 7
+enum { ID_EMU_AGAIN = 7101, ID_EMU_MACRO, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EMU_PAUSE, ID_EMU_SPEED, ID_EMU_EDIT, ID_EMU_FULL, ID_EMU_TSL, ID_EMU_TSEC, ID_OBJ_TREE, ID_OBJ_CLR, ID_SPD_FIRST = 7150, ID_PT_FIRST = 7200, ID_PT_DEL = 7220, ID_PT_DELALL = 7240 };
+#define NBTN 8
 #define MAXPT 9
 static const JdhHost *H;
 static const wchar_t *T(const wchar_t *key) { return jdhTr(H, L"emulator", key, key); }   /* 보이는 글 = lang\<언어>.json (0.9.5) */
-static HWND VIEW, SCREEN, BT[NBTN];
+static HWND VIEW, SCREEN, BT[NBTN]; static int BTNL = 400;   /* BTNL = 맨 왼쪽 단추의 x (머리 글이 그 앞까지) */
 static WNDPROC OLDPROC;
 static HBITMAP SHOT; static int SW, SH;
 static wchar_t MSGT[2048];          /* 그림 대신 보일 글 (없으면 "") */
@@ -53,6 +53,10 @@ typedef struct { int magic; volatile int pause, paused, macroSeq, macroStop, mac
     volatile int cmdSeq, cmdDone; char cmd[1024]; char reply[32768]; } EmuCtl;   /* speed = 배속 × 100 · (0.9.6b) cmd → reply = 편집 채널 (runtime/src/gfx.c gfx_emu_cmd) */
 static EmuCtl *CT; static wchar_t CTLF[MAX_PATH];
 static int EDIT, EXPON;   /* (0.9.6b) 편집 모드 · 시범적 기능이 켜짐 */
+/* (0.9.7a · 시범적 기능) 시점 슬라이더 · 전체화면 · 오브젝트 창 (폴더 아래) · 오버레이의 ModelList 요청 */
+static HWND TSL, TSEC, TTOT, OBJW, OTREE, OCLR; static WNDPROC OLDOBJ; static char *OIDS[4096]; static int NOID; static unsigned OHASH;
+static int TMAXMS, TLON, SEEKMS = -1, SEEKGO, PENDSEEK, PENDSN, RETRYSEEK, RETRYSN, FULL, MLSEEN = -1, TDRAG, OBJTICK; static double MTICK[64]; static int NMT, NMTSHOWN = -1;
+#define HDRH (EXPON ? 86 : 52)   /* 머리 높이 (시점 슬라이더 줄이 있으면 두 줄) */
 static void edShow(int on); static void layoutBtns(int w);
 static void ctlMap(void) {
     if (CT) return;
@@ -281,14 +285,24 @@ static void onRun(void) {
     H->runEnv(L"JDH_RUN_CTRL", CTLF);
     rp(p, L"session"); mkdirs(p);
     rp(p, L"session\\rec.txt"); H->runEnv(L"JDH_RUN_REC", p);
-    if (LOADPT) {   /* 지점 불러오기 */
+    H->runEnv(L"JDH_RUN_EDIT", EXPON ? L"1" : NULL); H->runEnv(L"JDH_RUN_PLAYPAUSE", NULL);   /* (0.9.7a) 게임 화면 우클릭 = 오버레이 (시범적 기능) */
+    MLSEEN = -1; NMTSHOWN = -1;
+    if (SEEKGO) {   /* (0.9.7a) 시점 슬라이더: 처음부터 그 시각까지 빨리 감고 멈춤 */
+        SEEKGO = 0;
+        rp(q, L"session\\seek.txt"); H->runEnv(L"JDH_RUN_PLAY", q);
+        _snwprintf(v, 64, L"%d", SEEKMS > 0 ? SEEKMS : 1); H->runEnv(L"JDH_RUN_PLAYTO", v); H->runEnv(L"JDH_RUN_PLAYPAUSE", L"1");
+        rp(q, L"session\\seekwork"); H->runEnv(L"JDH_RUN_DATA", q);
+        H->runEnv(L"JDH_RUN_SNAP", NULL);
+        rp(q, L"session\\seed.txt"); char *s = readA(q, NULL); if (s) { MultiByteToWideChar(CP_UTF8, 0, s, -1, v, 64); v[63] = 0; for (wchar_t *z = v; *z; z++) if (*z < L'0' || *z > L'9') { *z = 0; break; } free(s); H->runEnv(L"JDH_RUN_SEED", v); }
+        _snwprintf(WHEN, 96, T(L"TS_GOING"), SEEKMS / 1000.0); WHEN[95] = 0;
+    } else if (LOADPT) {   /* 지점 불러오기 */
         double at = 0; ptInfo(LOADPT, &at, NULL, 0);
         ptPath(q, LOADPT, L"inputs.txt"); H->runEnv(L"JDH_RUN_PLAY", q);
         _snwprintf(v, 64, L"%.1f", at); H->runEnv(L"JDH_RUN_PLAYTO", at > 0 ? v : NULL);
         ptPath(q, LOADPT, L"work"); H->runEnv(L"JDH_RUN_DATA", q);
         H->runEnv(L"JDH_RUN_SNAP", NULL);
         rp(q, L"session\\seed.txt"); char *s = readA(q, NULL); if (s) { MultiByteToWideChar(CP_UTF8, 0, s, -1, v, 64); v[63] = 0; for (wchar_t *z = v; *z; z++) if (*z < L'0' || *z > L'9') { *z = 0; break; } free(s); H->runEnv(L"JDH_RUN_SEED", v); }
-        _snwprintf(WHEN, 96, T(L"PT_REPLAY_N"), LOADPT); LOADPT = 0;
+        _snwprintf(WHEN, 96, T(L"PT_REPLAY_N"), LOADPT); TLON = 0; TMAXMS = (int)at; NMT = 0; LOADPT = 0;
     } else {   /* 새 실행 = 새 기록 (처음 파일 상태 · 난수 씨를 함께 남김 — 지점 저장에 씀) */
         writeA(p, "", 0);
         H->runEnv(L"JDH_RUN_PLAY", NULL); H->runEnv(L"JDH_RUN_PLAYTO", NULL); H->runEnv(L"JDH_RUN_DATA", NULL);
@@ -296,12 +310,14 @@ static void onRun(void) {
         LARGE_INTEGER c; QueryPerformanceCounter(&c); unsigned long long sd = ((unsigned long long)c.QuadPart * 6364136223846793005ULL) ^ GetTickCount(); if (!sd) sd = 1;
         char sb[32]; int n = snprintf(sb, sizeof sb, "%llu", sd); rp(q, L"session\\seed.txt"); writeA(q, sb, (DWORD)n);
         MultiByteToWideChar(CP_UTF8, 0, sb, -1, v, 64); H->runEnv(L"JDH_RUN_SEED", v);
-        wcscpy(WHEN, T(L"RUNNING_DOTS"));
+        wcscpy(WHEN, T(L"RUNNING_DOTS")); TLON = 0; TMAXMS = 0; NMT = 0;
     }
+    if (OBJW && H->belowOn) H->belowOn(OBJW, 1);   /* (0.9.7a) 오브젝트 창 (실행 중에만) */
     KillTimer(VIEW, 2); RUNNING = 1; MSGT[0] = 0; ShowWindow(SCREEN, SW_HIDE); InvalidateRect(VIEW, NULL, FALSE);
 }
 static void onRunEnd(void) {
     RUNNING = 0; ShowWindow(SCREEN, SW_HIDE); WHEN[0] = 0;
+    if (!PENDSEEK && !SEEKGO) { if (OBJW && H->belowOn) { H->belowOn(OBJW, 0); if (OTREE) TreeView_DeleteAllItems(OTREE); OHASH = 0; } if (TSL) { EnableWindow(TSL, FALSE); EnableWindow(TSEC, FALSE); } }
     if (EDIT) { EDIT = 0; edShow(0); SetWindowTextW(BT[6], T(L"BTN_EDIT")); { RECT rc; GetClientRect(VIEW, &rc); layoutBtns(rc.right); } }
     SetWindowTextW(BT[4], T(L"PAUSE")); InvalidateRect(VIEW, NULL, FALSE);
 }
@@ -444,6 +460,7 @@ static void macRun(int k) {
     size_t L = strlen(c); if (L > sizeof CT->macro - 1) L = sizeof CT->macro - 1;
     memcpy(CT->macro, c, L); CT->macro[L] = 0; free(c); MemoryBarrier(); CT->macroSeq++;
     MRUNNING = k; wchar_t m[80]; _snwprintf(m, 80, T(L"MAC_RUN_N"), k + 1); m[79] = 0; H->status(m);
+    if (NMT < 64) MTICK[NMT++] = CT->vt;   /* (0.9.7a) 시점 슬라이더에 매크로 시작 눈금 */
 }
 static void macRec(int k) {
     if (MRECING == k) {   /* 녹화 끝 */
@@ -532,7 +549,7 @@ static void edCreate(void) {
     for (int k = 0; k < 3; k++) ET[k] = epAdd(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, ID_ED_T0 + k);
 }
 static void edLayout(int w, int h) {   /* 오른쪽 칸 (편집 중일 때만 보임) */
-    int x = w - PW - 8, y = 52, cw = PW - 4, i = 0; (void)h;
+    int x = w - PW - 8, y = HDRH, cw = PW - 4, i = 0; (void)h;
 #define PUT(c, X, Y, W, Hh) MoveWindow(c, X, Y, W, Hh, TRUE)
     PUT(ESEL, x, y, cw, 54); y += 58;
     for (int k = 0; k < 4; k++) PUT(ETOOL[k], x + k * (cw / 4), y, cw / 4 - 4, 26); y += 32;
@@ -728,16 +745,139 @@ static void edToggle(void) {
     { RECT rc; GetClientRect(VIEW, &rc); layoutBtns(rc.right); InvalidateRect(VIEW, NULL, TRUE); }
     H->status(EDIT ? T(L"ED_ON") : T(L"ED_OFF"));
 }
+/* ---- (0.9.7a) 시점 슬라이더 · 전체화면 · 오브젝트 창 ---- */
+static void seekRunNow(void) {   /* 앞 실행이 끝난 뒤: 입력 = 처음부터 그 시각까지 (timeline.txt 에서 잘라) · 파일 = 처음 상태 (session\base) */
+    wchar_t a[MAX_PATH], b[MAX_PATH]; DWORD n = 0;
+    rp(a, L"session\\timeline.txt"); char *t = readA(a, &n); size_t L = 0; char *o = malloc((t ? n : 0) + 1); if (!o) { free(t); return; }
+    for (char *q = t; q && *q; ) { char *e = strchr(q, '\n'); size_t ln = e ? (size_t)(e - q + 1) : strlen(q); if (atof(q) <= SEEKMS + 0.05) { memcpy(o + L, q, ln); L += ln; } q += ln; }
+    o[L] = 0; free(t);
+    rp(b, L"session\\seek.txt"); writeA(b, o, (DWORD)L); rp(b, L"session\\rec.txt"); writeA(b, o, (DWORD)L); free(o);   /* 이어서 기록 · 지점 저장도 그 시각까지의 입력에서 */
+    rp(a, L"session\\seekwork"); delTree(a); rp(b, L"session\\base"); if (exists(b)) copyTree(b, a); else mkdirs(a);
+    SEEKGO = 1;
+    if (!H->run()) { SEEKGO = 0; if (RETRYSN < 12) { RETRYSEEK = 1; RETRYSN++; SetTimer(VIEW, 6, 250, NULL); return; } RETRYSN = 0; H->status(T(L"RUN_FAIL")); return; }
+    RETRYSN = 0; PENDSEEK = 0;
+    wchar_t m[120]; _snwprintf(m, 120, T(L"TS_GOING"), SEEKMS / 1000.0); m[119] = 0; H->status(m);
+}
+static void seekTo(int ms) {   /* 사용자: 「1 로 하되 매우 빠르게」 = 처음부터 그 시각까지 다시 (실행기가 기다리지 않고 빨리 감음) 한 뒤 멈춤 */
+    if (!EXPON || !projRoot()) return;
+    if (!RUNNING && !PENDSEEK) { H->status(T(L"NOT_RUNNING")); return; }
+    if (live() && CT->replaying) { H->status(T(L"PT_REPLAYING")); return; }
+    if (PENDSEEK || RETRYSEEK) return;
+    if (ms < 0) ms = 0; if (ms > TMAXMS) ms = TMAXMS;
+    if (!TLON) { wchar_t a[MAX_PATH], b[MAX_PATH]; rp(a, L"session\\rec.txt"); rp(b, L"session\\timeline.txt"); CopyFileW(a, b, FALSE); TLON = 1; }   /* 지금까지의 입력 전부 (뒤로 갔다가 다시 앞으로 갈 수 있게) */
+    SEEKMS = ms;
+    { wchar_t lg[160]; _snwprintf(lg, 160, L"[Emulator] %ls", T(L"TS_LOG")); lg[159] = 0; wchar_t l2[200]; _snwprintf(l2, 200, lg, ms / 1000.0); l2[199] = 0; H->log(l2); }
+    if (H->running()) { PENDSEEK = 1; PENDSN = 0; H->stop(); SetTimer(VIEW, 5, 40, NULL); return; }
+    seekRunNow();
+}
+static void tsTicks(void) {
+    if (!TSL || NMT == NMTSHOWN) return; NMTSHOWN = NMT;
+    SendMessageW(TSL, TBM_CLEARTICS, TRUE, 0); for (int i = 0; i < NMT; i++) SendMessageW(TSL, TBM_SETTIC, 0, (LPARAM)(int)(MTICK[i] / 100));
+}
+static void tsTick(void) {   /* 0.2초마다: 슬라이더 = 지금 게임 시각 · 끝 = 이 실행에서 간 가장 늦은 시각 (시점을 옮긴 뒤 멈춰 있는 동안은 원래 끝 그대로) */
+    if (!TSL) return;
+    int on = live() && !CT->replaying; EnableWindow(TSL, on); EnableWindow(TSEC, on);
+    if (!live()) return;
+    int vt = (int)CT->vt;
+    if (!CT->replaying) {
+        if (TLON && !CT->pause && CT->frames > 2) { TLON = 0; TMAXMS = vt; int w = 0; for (int i = 0; i < NMT; i++) if (MTICK[i] <= vt) MTICK[w++] = MTICK[i]; NMT = w; NMTSHOWN = -1; }   /* 그 시각에서 다시 갔음 = 뒤 기록은 버림 */
+        if (!TLON && vt > TMAXMS) TMAXMS = vt;
+    }
+    if (!TDRAG) { SendMessageW(TSL, TBM_SETRANGEMAX, TRUE, TMAXMS / 100); SendMessageW(TSL, TBM_SETPOS, TRUE, vt / 100); }
+    if (GetFocus() != TSEC && !TDRAG) { wchar_t t[32]; _snwprintf(t, 32, L"%.1f", vt / 1000.0); t[31] = 0; wchar_t o[32]; GetWindowTextW(TSEC, o, 32); if (wcscmp(o, t)) SetWindowTextW(TSEC, t); }
+    { wchar_t t[64]; _snwprintf(t, 64, T(L"TS_TOTAL"), TMAXMS / 1000.0); t[63] = 0; wchar_t o[64]; GetWindowTextW(TTOT, o, 64); if (wcscmp(o, t)) SetWindowTextW(TTOT, t); }
+    tsTicks();
+}
+static void fullToggle(void) {   /* 전체화면: Dev. 의 칸을 숨기고 이 탭만 (다시 누르거나 Esc) */
+    static const int P[] = { JDH_PANE_TOOLBAR, JDH_PANE_STRIP, JDH_PANE_PROJECT, JDH_PANE_TABS, JDH_PANE_LOG, JDH_PANE_STATUS, JDH_PANE_RIGHT };
+    if (!H->hide) return; FULL = !FULL;
+    for (int i = 0; i < (int)(sizeof P / sizeof *P); i++) H->hide(P[i], FULL);
+    SetWindowTextW(BT[7], FULL ? T(L"BTN_UNFULL") : T(L"BTN_FULL")); H->status(FULL ? T(L"FULL_ON") : T(L"FULL_OFF"));
+}
+/* ModelList 로 (그것만) — 오버레이의 ◇ 단추 · 오브젝트 창 */
+static void mlOpen(const char *id) {
+    typedef int (*OpenFn)(const char *, const wchar_t *); typedef int (*OnlyFn)(int);
+    HMODULE m = H->plugin ? H->plugin(L"modellist") : NULL; OpenFn fn = m ? (OpenFn)(void *)GetProcAddress(m, "modellist_open") : NULL; OnlyFn only = m ? (OnlyFn)(void *)GetProcAddress(m, "modellist_only") : NULL;
+    if (!fn) { H->status(T(L"ED_NOML")); return; }
+    static char buf[32768]; char c[200]; snprintf(c, sizeof c, "model %s", id);
+    if (!ctlCmd(c, buf, sizeof buf)) { H->status(T(L"NOT_RUNNING")); return; }
+    if (!strncmp(buf, "err ", 4)) { wchar_t w[300]; MultiByteToWideChar(CP_UTF8, 0, buf + 4, -1, w, 300); w[299] = 0; H->status(w); return; }
+    wchar_t wid[128]; MultiByteToWideChar(CP_UTF8, 0, id, -1, wid, 128); wid[127] = 0;
+    if (fn(buf, wid) && only) only(1);
+}
+static void mlPoll(void) {   /* 오버레이의 ModelList 단추 (실행기의 요청 횟수가 늘면) */
+    char r[512]; if (!ctlCmd("state", r, sizeof r)) return;
+    char *f[12]; int n = 0; for (char *q = r; q && n < 12; ) { f[n++] = q; q = strchr(q, '\t'); if (q) *q++ = 0; }
+    if (n < 8) return; int k = atoi(f[7]);
+    if (MLSEEN < 0) { MLSEEN = k; return; }
+    if (k != MLSEEN) { MLSEEN = k; if (f[3][0]) mlOpen(f[3]); }
+}
+/* 오브젝트 창: 실행기 「list」 → 트리 (묶음 아래 부분) · 누르면 그것과 하위를 빛냄 (마크 발광처럼) + ModelList 에 그것만 */
+static void objAdd(char **ln, int n, const char *par, HTREEITEM ph, int depth) {
+    for (int i = 0; i < n && NOID < 4096; i++) {
+        char *f[16]; int m = 0; char tmp[600]; snprintf(tmp, sizeof tmp, "%s", ln[i]); for (char *q = tmp; q && m < 16; ) { f[m++] = q; q = strchr(q, '\t'); if (q) *q++ = 0; }
+        if (m < 14 || strcmp(f[13], par)) continue;
+        wchar_t t[300], id[200]; MultiByteToWideChar(CP_UTF8, 0, f[0], -1, id, 200); id[199] = 0;
+        _snwprintf(t, 300, L"%ls   %ls", id, !strcmp(f[1], "group") ? T(L"OBJ_GROUP") : !strcmp(f[1], "3d") ? L"3D" : L"2D"); t[299] = 0;
+        TVINSERTSTRUCTW is; ZeroMemory(&is, sizeof is); is.hParent = ph; is.hInsertAfter = TVI_LAST; is.item.mask = TVIF_TEXT | TVIF_PARAM; is.item.pszText = t; is.item.lParam = NOID;
+        OIDS[NOID++] = _strdup(f[0]);
+        HTREEITEM h = (HTREEITEM)SendMessageW(OTREE, TVM_INSERTITEMW, 0, (LPARAM)&is);
+        if (!strcmp(f[1], "group") && depth < 16) { objAdd(ln, n, f[0], h, depth + 1); SendMessageW(OTREE, TVM_EXPAND, TVE_EXPAND, (LPARAM)h); }
+    }
+}
+static void objRefresh(int force) {
+    if (!OTREE || !live() || CT->replaying) return;
+    static char buf[32768]; if (!ctlCmd("list", buf, sizeof buf) || strncmp(buf, "ok", 2)) return;
+    unsigned hs = 2166136261u;   /* 이름 · 종류 · 든 묶음만 셈 (위치가 바뀌어도 트리를 다시 만들지 않음) */
+    for (char *q = buf; *q; ) {
+        char *e = strchr(q, '\n'), *end = e ? e : q + strlen(q); int col = 0;
+        for (char *z = q; z < end; z++) { if (*z == '\t') col++; if (col < 2 || col == 13) hs = (hs ^ (unsigned char)*z) * 16777619u; }
+        hs = (hs ^ 10u) * 16777619u; q = e ? e + 1 : end;
+    }
+    if (!force && hs == OHASH) return; OHASH = hs;
+    SendMessageW(OTREE, WM_SETREDRAW, FALSE, 0); TreeView_DeleteAllItems(OTREE); for (int i = 0; i < NOID; i++) free(OIDS[i]); NOID = 0;
+    static char *ln[4096]; int n = 0; for (char *q = strchr(buf, '\n'); q && n < 4096; ) { q++; ln[n++] = q; q = strchr(q, '\n'); if (q) *q = 0; }
+    objAdd(ln, n, "", TVI_ROOT, 0);
+    SendMessageW(OTREE, WM_SETREDRAW, TRUE, 0); InvalidateRect(OTREE, NULL, TRUE);
+}
+static void objPick(const char *id) {   /* 그것과 하위를 빛냄 · ModelList 에 그것만 (3D 만) */
+    char c[200], r[64]; snprintf(c, sizeof c, "glow %s", id); ctlCmd(c, r, sizeof r);
+    snprintf(c, sizeof c, "info %s", id); char a[1024]; ctlCmd(c, a, sizeof a);
+    if (strstr(a, "\t3d\t") || strstr(a, "\tgroup\t")) mlOpen(id);
+    wchar_t w[200]; MultiByteToWideChar(CP_UTF8, 0, id, -1, w, 200); w[199] = 0; wchar_t m[300]; _snwprintf(m, 300, T(L"OBJ_GLOW"), w); m[299] = 0; H->status(m);
+}
+static LRESULT CALLBACK ObjProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_SIZE: { int w = LOWORD(lp), hh = HIWORD(lp); if (OCLR) MoveWindow(OCLR, 6, 4, w - 12 > 40 ? w - 12 : 40, 24, TRUE); if (OTREE) MoveWindow(OTREE, 0, 32, w, hh > 32 ? hh - 32 : 1, TRUE); return 0; }
+    case WM_COMMAND: if (LOWORD(wp) == ID_OBJ_CLR) { char r[64]; ctlCmd("glow", r, sizeof r); if (OTREE) TreeView_SelectItem(OTREE, NULL); H->status(T(L"OBJ_GLOWOFF")); return 0; } break;
+    case WM_NOTIFY: { NMHDR *nh = (NMHDR *)lp;
+        if (nh->hwndFrom == OTREE && (nh->code == TVN_SELCHANGEDW || nh->code == TVN_SELCHANGEDA)) { NMTREEVIEWW *tv = (NMTREEVIEWW *)lp; if (tv->action != TVC_UNKNOWN && tv->itemNew.lParam >= 0 && tv->itemNew.lParam < NOID) objPick(OIDS[tv->itemNew.lParam]); return 0; }
+        break; }
+    }
+    return CallWindowProcW(OLDOBJ, h, msg, wp, lp);
+}
+static void objCreate(void) {
+    if (!EXPON || !JDH_HAS_BELOW(H) || !H->below) return;
+    OBJW = H->below(T(L"OBJ_TITLE")); if (!OBJW) return;
+    HINSTANCE hi = GetModuleHandleW(NULL);
+    OCLR = CreateWindowExW(0, L"BUTTON", T(L"OBJ_CLEAR"), WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 6, 4, 100, 24, OBJW, (HMENU)(INT_PTR)ID_OBJ_CLR, hi, NULL); SendMessageW(OCLR, WM_SETFONT, (WPARAM)FONT, TRUE);
+    OTREE = CreateWindowExW(0, WC_TREEVIEWW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | TVS_HASLINES | TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS, 0, 32, 100, 100, OBJW, (HMENU)(INT_PTR)ID_OBJ_TREE, hi, NULL);
+    SendMessageW(OTREE, WM_SETFONT, (WPARAM)FONT, TRUE);
+    SendMessageW(OTREE, TVM_SETBKCOLOR, 0, (LPARAM)H->color(JDH_C_PANEL)); SendMessageW(OTREE, TVM_SETTEXTCOLOR, 0, (LPARAM)H->color(JDH_C_TEXT)); SendMessageW(OTREE, TVM_SETLINECOLOR, 0, (LPARAM)H->color(JDH_C_DIM));
+    OLDOBJ = (WNDPROC)SetWindowLongPtrW(OBJW, GWLP_WNDPROC, (LONG_PTR)ObjProc);
+}
 /* ---- 탭 창 ---- */
-static const wchar_t *BTXT[NBTN] = { L"BTN_RESHOOT", L"BTN_PTSAVE", L"BTN_PTLOAD", L"BTN_MACRO", L"PAUSE", L"BTN_SPEED1", L"BTN_EDIT" };   /* 언어 파일의 키 */
-static const int BID[NBTN] = { ID_EMU_AGAIN, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EMU_MACRO, ID_EMU_PAUSE, ID_EMU_SPEED, ID_EMU_EDIT };
+static const wchar_t *BTXT[NBTN] = { L"BTN_RESHOOT", L"BTN_PTSAVE", L"BTN_PTLOAD", L"BTN_MACRO", L"PAUSE", L"BTN_SPEED1", L"BTN_EDIT", L"BTN_FULL" };   /* 언어 파일의 키 */
+static const int BID[NBTN] = { ID_EMU_AGAIN, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EMU_MACRO, ID_EMU_PAUSE, ID_EMU_SPEED, ID_EMU_EDIT, ID_EMU_FULL };
 static void layoutBtns(int w) {   /* 오른쪽부터: 다시 찍기 · 지점 불러오기 · 지점 저장 · 매크로 생성 · 일시 정지 (사용자: 매크로 생성 옆에 지점 저장 · 지점 불러오기) */
-    static const int ord[NBTN] = { 0, 2, 1, 3, 4, 5, 6 }; int x = w - 12;   /* 배속 = 일시 정지 왼쪽 · 편집 (0.9.6b) = 배속 왼쪽 */
-    for (int i = 0; i < NBTN; i++) { int k = ord[i], bw = k == 2 ? 108 : 92; if (k == 6 && !EXPON) continue; x -= bw; if (BT[k]) MoveWindow(BT[k], x, 10, bw, 30, TRUE); x -= 6; }
-    if (SCREEN) { RECT r; GetClientRect(VIEW, &r); int aw = r.right - 24 - (EDIT ? PW + 8 : 0), ah = r.bottom - 64 > 10 ? r.bottom - 64 : 10; if (aw < 10) aw = 10;
+    static const int ord[NBTN] = { 0, 2, 1, 3, 4, 5, 6, 7 }; int x = w - 12;   /* 배속 = 일시 정지 왼쪽 · 편집 (0.9.6b) = 배속 왼쪽 · 전체화면 (0.9.7a) = 편집 왼쪽 */
+    for (int i = 0; i < NBTN; i++) { int k = ord[i], bw = k == 2 ? 108 : 92; if (k >= 6 && !EXPON) continue; x -= bw; if (BT[k]) MoveWindow(BT[k], x, 10, bw, 30, TRUE); x -= 6; }
+    BTNL = x;
+    if (TSL) { int tw = w - 12 - 12 - 76 - 6 - 110 - 60; if (tw < 60) tw = 60; MoveWindow(TSL, 12 + 60, 50, tw, 28, TRUE); MoveWindow(TSEC, 12 + 60 + tw + 6, 52, 76, 24, TRUE); MoveWindow(TTOT, 12 + 60 + tw + 6 + 80, 52, 110, 24, TRUE); }
+    if (SCREEN) { RECT r; GetClientRect(VIEW, &r); int hy = HDRH, aw = r.right - 24 - (EDIT ? PW + 8 : 0), ah = r.bottom - hy - 12 > 10 ? r.bottom - hy - 12 : 10; if (aw < 10) aw = 10;
         if (nEP) edLayout(r.right, r.bottom);
-        if (RESW > 0 && RESH > 0) MoveWindow(SCREEN, 12 + (aw > RESW ? (aw - RESW) / 2 : 0), 52 + (ah > RESH ? (ah - RESH) / 2 : 0), RESW, RESH, TRUE);   /* 정한 해상도 (가운데) */
-        else MoveWindow(SCREEN, 12, 52, aw, ah, TRUE); }
+        if (RESW > 0 && RESH > 0) MoveWindow(SCREEN, 12 + (aw > RESW ? (aw - RESW) / 2 : 0), hy + (ah > RESH ? (ah - RESH) / 2 : 0), RESW, RESH, TRUE);   /* 정한 해상도 (가운데) */
+        else MoveWindow(SCREEN, 12, hy, aw, ah, TRUE); }
 }
 /* ---- 화면 해상도 (설정 「기능」 탭의 단추 · 0.9.5a) ---- */
 static void resPath(wchar_t *o) { wchar_t a[MAX_PATH]; DWORD k = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); o[0] = 0; if (!k || k >= MAX_PATH - 60) return; _snwprintf(o, MAX_PATH, L"%ls\\JDH\\emulator\\screen.txt", a); o[MAX_PATH - 1] = 0; }
@@ -803,11 +943,12 @@ static void paint(HWND h, HDC dc) {
     HBRUSH bg = CreateSolidBrush(H->color(JDH_C_BG)); FillRect(dc, &r, bg); DeleteObject(bg);
     SetBkMode(dc, TRANSPARENT);
     HGDIOBJ of = SelectObject(dc, FONTB); SetTextColor(dc, H->color(JDH_C_TEXT));
-    int bx = r.right - 12 - (92 * 6 + 108 + 6 * 7) - 8;
+    int bx = BTNL - 8;
     RECT tr = {12, 12, bx, 40}; DrawTextW(dc, T(L"TAB"), -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     SelectObject(dc, FONT); SetTextColor(dc, RUNNING ? H->color(JDH_C_ACCENT) : H->color(JDH_C_DIM));
     RECT wr = {130, 12, bx, 40}; DrawTextW(dc, WHEN, -1, &wr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    RECT area = {12, 52, r.right - 12, r.bottom - 12};
+    if (TSL) { RECT lr = {12, 50, 12 + 58, 78}; SetTextColor(dc, H->color(JDH_C_DIM)); DrawTextW(dc, T(L"TS_LABEL"), -1, &lr, DT_LEFT | DT_VCENTER | DT_SINGLELINE); }   /* (0.9.7a) 시점 */
+    RECT area = {12, HDRH, r.right - 12, r.bottom - 12};
     if (RUNNING) {
         if (!IsWindowVisible(SCREEN)) { SetTextColor(dc, H->color(JDH_C_DIM)); DrawTextW(dc, T(L"RUN_HINT"), -1, &area, DT_LEFT | DT_WORDBREAK); }
     } else if (SHOT && !MSGT[0]) {
@@ -834,6 +975,7 @@ static void tick(void) {   /* 0.2초마다: 실행 상태 → 글 · 단추 */
     w[95] = 0; if (wcscmp(w, WHEN)) { wcscpy(WHEN, w); RECT r = {130, 0, 2000, 50}; InvalidateRect(VIEW, &r, FALSE); }
     SetWindowTextW(BT[4], CT->pause ? T(L"RESUME") : T(L"PAUSE"));
     if (EDIT) edRefresh(0);
+    if (EXPON) { tsTick(); if (!CT->replaying) { mlPoll(); if (OTREE && (CT->paused || ++OBJTICK % 5 == 0)) objRefresh(0); } }   /* (0.9.7a) */
 }
 static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
@@ -841,11 +983,20 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         HDC dc = CreateCompatibleDC(wdc); HBITMAP bm = CreateCompatibleBitmap(wdc, r.right, r.bottom); HGDIOBJ ob = SelectObject(dc, bm);
         paint(h, dc); BitBlt(wdc, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc); EndPaint(h, &ps); return 0; }
     case WM_ERASEBKGND: return 1;
-    case WM_HSCROLL: if (EDIT && lp) { for (int k = 0; k < 4; k++) if ((HWND)lp == ETB[k]) { edCamSend(); return 0; } } break;
-    case WM_CTLCOLORSTATIC: if (EDIT) { static HBRUSH bb; static COLORREF bc = (COLORREF)-1; COLORREF c = H->color(JDH_C_BG); if (!bb || bc != c) { if (bb) DeleteObject(bb); bb = CreateSolidBrush(c); bc = c; }
+    case WM_HSCROLL: if (TSL && (HWND)lp == TSL) {   /* (0.9.7a) 시점 슬라이더: 끄는 동안은 초 칸만 · 놓으면 그 시각으로 */
+            int pos = (int)SendMessageW(TSL, TBM_GETPOS, 0, 0);
+            if (LOWORD(wp) == TB_THUMBTRACK) { TDRAG = 1; wchar_t t[32]; _snwprintf(t, 32, L"%.1f", pos / 10.0); t[31] = 0; SetWindowTextW(TSEC, t); return 0; }
+            if (LOWORD(wp) == TB_ENDTRACK) { TDRAG = 0; if (live() && abs(pos * 100 - (int)CT->vt) >= 100) seekTo(pos * 100); return 0; }
+            return 0; }
+        if (EDIT && lp) { for (int k = 0; k < 4; k++) if ((HWND)lp == ETB[k]) { edCamSend(); return 0; } } break;
+    case WM_CTLCOLORSTATIC: if (TSL && ((HWND)lp == TSL || (HWND)lp == TTOT)) { static HBRUSH tb; static COLORREF tc = (COLORREF)-1; COLORREF c = H->color(JDH_C_BG); if (!tb || tc != c) { if (tb) DeleteObject(tb); tb = CreateSolidBrush(c); tc = c; }
+            SetBkColor((HDC)wp, c); SetTextColor((HDC)wp, H->color(JDH_C_DIM)); return (LRESULT)tb; }
+        if (EDIT) { static HBRUSH bb; static COLORREF bc = (COLORREF)-1; COLORREF c = H->color(JDH_C_BG); if (!bb || bc != c) { if (bb) DeleteObject(bb); bb = CreateSolidBrush(c); bc = c; }
         HWND cw = (HWND)lp; if (cw == ECAM || GetDlgCtrlID(cw) == 0) { SetBkColor((HDC)wp, c); SetTextColor((HDC)wp, H->color(cw == ESEL ? JDH_C_ACCENT : JDH_C_TEXT)); return (LRESULT)bb; } } break;
     case WM_SIZE: layoutBtns(LOWORD(lp)); InvalidateRect(h, NULL, FALSE); return 0;
-    case WM_TIMER: if (wp == 4) { KillTimer(h, 4); int k = RETRYPT; RETRYPT = 0; if (k) loadPoint(k); return 0; }
+    case WM_TIMER: if (wp == 5) { if (!H->running()) { KillTimer(h, 5); seekRunNow(); } else if (++PENDSN > 150) { KillTimer(h, 5); PENDSEEK = 0; H->status(T(L"RUN_FAIL")); } return 0; }   /* (0.9.7a) 시점: 앞 실행이 끝나길 기다림 */
+        if (wp == 6) { KillTimer(h, 6); RETRYSEEK = 0; seekRunNow(); return 0; }
+        if (wp == 4) { KillTimer(h, 4); int k = RETRYPT; RETRYPT = 0; if (k) loadPoint(k); return 0; }
         if (wp == 3) { if (!H->running()) { KillTimer(h, 3); int k = PENDPT; PENDPT = 0; if (k) loadPoint(k); } else if (++PENDN > 150) { KillTimer(h, 3); PENDPT = 0; H->status(T(L"RUN_FAIL")); } return 0; }   /* 앞 실행이 끝나길 기다림 (≤ 6 초) */
         if (wp == 1) tick(); else if (wp == 2) { KillTimer(h, 2); if (!RUNNING && !H->running()) capture(); } return 0;
     case WM_COMMAND:
@@ -857,6 +1008,7 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_EMU_PAUSE: togglePause(); tick(); return 0;
         case ID_EMU_SPEED: speedMenu(); tick(); return 0;
         case ID_EMU_EDIT: edToggle(); return 0;
+        case ID_EMU_FULL: fullToggle(); return 0;
         case ID_ED_MOVE: case ID_ED_ROT: case ID_ED_SCALE: case ID_ED_PIVOT: { char r[64]; ctlCmd(LOWORD(wp) == ID_ED_MOVE ? "tool move" : LOWORD(wp) == ID_ED_ROT ? "tool rot" : LOWORD(wp) == ID_ED_PIVOT ? "tool pivot" : "tool scale", r, sizeof r); edTools(); return 0; }
         case ID_ED_APPLY: edApply(); return 0;
         case ID_ED_GOTO: edGoto(); return 0;
@@ -884,6 +1036,8 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 static int onKey(UINT msg, WPARAM wp, LPARAM lp, HWND to, void *ud) {
     (void)lp; (void)to; (void)ud;
     if (msg == WM_SYSKEYDOWN && wp == VK_SPACE && live()) { if (!(lp & 0x40000000)) { togglePause(); tick(); } return 1; }
+    if (TSEC && msg == WM_KEYDOWN && wp == VK_RETURN && to == TSEC) { wchar_t t[32]; GetWindowTextW(TSEC, t, 32); wchar_t *e; double v = wcstod(t, &e); if (e != t) seekTo((int)(v * 1000 + 0.5)); else H->status(T(L"ED_BADNUM")); return 1; }   /* (0.9.7a) 초 칸 + Enter = 그 시각으로 */
+    if (FULL && msg == WM_KEYDOWN && wp == VK_ESCAPE) { fullToggle(); return 1; }
     if (EDIT && msg == WM_KEYDOWN && wp == VK_RETURN) { for (int k = 0; k < 9; k++) if (to == EE[k]) { edApply(); return 1; } for (int k = 0; k < 3; k++) if (to == ET[k]) { edCamSend(); return 1; } }
     return 0;
 }
@@ -914,7 +1068,15 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     for (int i = 0; i < NBTN; i++) { BT[i] = CreateWindowExW(0, L"BUTTON", T(BTXT[i]), WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 10, 92, 30, VIEW, (HMENU)(INT_PTR)BID[i], NULL, NULL); SendMessageW(BT[i], WM_SETFONT, (WPARAM)FONT, TRUE); }
     spdLabel();
     edCreate(); edShow(0);
-    { wchar_t ev[8]; EXPON = GetEnvironmentVariableW(L"JDH_EXPERIMENTAL", ev, 8) && ev[0] == L'1'; if (!EXPON) ShowWindow(BT[6], SW_HIDE); }   /* 「편집」 = 시범적 기능 (0.9.6b · Dev. 설정의 스위치가 넘겨 줌) */
+    { wchar_t ev[8]; EXPON = GetEnvironmentVariableW(L"JDH_EXPERIMENTAL", ev, 8) && ev[0] == L'1'; if (!EXPON) { ShowWindow(BT[6], SW_HIDE); ShowWindow(BT[7], SW_HIDE); } }   /* 「편집」 = 시범적 기능 (0.9.6b · Dev. 설정의 스위치가 넘겨 줌) · 「전체화면」 (0.9.7a) */
+    if (EXPON) {   /* (0.9.7a) 시점 슬라이더 (머리 둘째 줄) · 초 칸 · 끝 시각 */
+        TSL = CreateWindowExW(0, TRACKBAR_CLASSW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBS_HORZ | TBS_BOTTOM, 72, 50, 200, 28, VIEW, (HMENU)(INT_PTR)ID_EMU_TSL, NULL, NULL);
+        SendMessageW(TSL, TBM_SETRANGE, TRUE, MAKELPARAM(0, 0)); SendMessageW(TSL, TBM_SETPAGESIZE, 0, 10); SendMessageW(TSL, TBM_SETLINESIZE, 0, 1);
+        TSEC = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"0.0", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 0, 52, 76, 24, VIEW, (HMENU)(INT_PTR)ID_EMU_TSEC, NULL, NULL); SendMessageW(TSEC, WM_SETFONT, (WPARAM)FONT, TRUE);
+        TTOT = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_CENTERIMAGE, 0, 52, 110, 24, VIEW, NULL, NULL, NULL); SendMessageW(TTOT, WM_SETFONT, (WPARAM)FONT, TRUE);
+        EnableWindow(TSL, FALSE); EnableWindow(TSEC, FALSE);
+        objCreate();
+    }
     resLoad();
     { RECT r; GetClientRect(VIEW, &r); layoutBtns(r.right); }   /* 창은 이미 크기가 정해져 있음 (WM_SIZE 가 다시 오지 않을 수 있음) */
     SetTimer(VIEW, 1, 200, NULL);

@@ -40,10 +40,10 @@ static pthread_mutex_t gClkMu = PTHREAD_MUTEX_INITIALIZER;
 #define CLK_LOCK() ((void)0)
 #define CLK_UNLOCK() ((void)0)
 #endif
-/* (0.9.6b) 빨리 감기 (Emulator 지점 불러오기): 재생 배속을 FAST_K 배로 (일시 정지 · 배속과 같은 시계 길) · 그리지 않음 → 지점까지 곧바로 */
-volatile int RT_FAST; static double gSpeedKeep = 1;
-#define FAST_K 8.0
-static double clkRaw(double m) { return RT_PAUSE ? gFrozen : gBase + (m - mBase) * gSpeed; }
+/* (0.9.6b) 빨리 감기 (Emulator 지점 불러오기 · 시점 슬라이더): (0.9.7a) 게임 시계를 실제 시간과 떼어 놓음 — 주 반복 한 바퀴마다 4 ms 씩 (rt_fast_step)
+ *   기다리는 run 은 실제로 자지 않고 다음 바퀴를 기다림 (rt_sleep_ms) · 그리지 않음 → 컴퓨터가 낼 수 있는 가장 빠른 속도로 지점까지 (물리 한 걸음도 4 ms 그대로) */
+volatile int RT_FAST; static volatile double gFastT;
+static double clkRaw(double m) { return RT_PAUSE ? gFrozen : RT_FAST ? gFastT : gBase + (m - mBase) * gSpeed; }
 double rt_mono(void) { return monoMs(); }   /* 실제 시각 (실행 조각 나누기용 — 게임 시계가 멈추거나 빨리 가도 그대로) */
 double perf_now(void) {
     for (;;) {
@@ -52,22 +52,27 @@ double perf_now(void) {
         if (__atomic_load_n(&gSeq, __ATOMIC_ACQUIRE) == s0) return v;
     }
 }
-static void clkSet(int pause, double speed) {   /* 기준을 지금으로 옮기고 바꿈 */
+static void clkSet3(int pause, double speed, int fast) {   /* 기준을 지금으로 옮기고 바꿈 */
     CLK_LOCK();
     __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL);
     double m = monoMs(), g = clkRaw(m);
-    gBase = g; mBase = m; gFrozen = g; gSpeed = speed; RT_PAUSE = pause;
+    gBase = g; mBase = m; gFrozen = g; gFastT = g; gSpeed = speed; RT_PAUSE = pause; RT_FAST = fast;
     __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL);
     CLK_UNLOCK();
 }
-void rt_fast(int on) {   /* 켜면 배속 FAST_K (원래 배속은 기억) · 끄면 원래 배속으로 · 그 시각부터 이어짐 */
+static void clkSet(int pause, double speed) { clkSet3(pause, speed, RT_FAST); }
+static void rt_fast_step(double ms) {   /* 빨리 감는 중: 게임 시계를 한 걸음 */
+    if (!RT_FAST || RT_PAUSE) return;
+    CLK_LOCK(); __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL); gFastT += ms; __atomic_add_fetch(&gSeq, 1, __ATOMIC_ACQ_REL); CLK_UNLOCK();
+}
+void rt_fast(int on) {   /* 켜면 걸음 시계 · 끄면 실제 시간 (배속 그대로) · 그 시각부터 이어짐 */
     on = on ? 1 : 0; if (on == RT_FAST) return;
-    if (on) { gSpeedKeep = gSpeed; RT_FAST = 1; clkSet(RT_PAUSE, FAST_K); } else { RT_FAST = 0; clkSet(RT_PAUSE, gSpeedKeep); }
+    clkSet3(RT_PAUSE, gSpeed, on);
     au_pause(on || RT_PAUSE);   /* 빨리 감는 동안 소리는 멈춤 */
 }
-void rt_pause(int on) { on = on ? 1 : 0; if (on == RT_PAUSE) return; clkSet(on, gSpeed); au_pause(on); }
-void rt_speed(double k) { if (k < 0.05) k = 0.05; if (k > 16) k = 16; if (RT_FAST) { gSpeedKeep = k; return; } if (k == gSpeed) return; clkSet(RT_PAUSE, k); }   /* 재생 배속 (1 = 그대로) */
-double rt_speed_now(void) { return RT_FAST ? gSpeedKeep : gSpeed; }
+void rt_pause(int on) { on = on ? 1 : 0; if (on == RT_PAUSE) return; clkSet(on, gSpeed); au_pause(on || RT_FAST); }
+void rt_speed(double k) { if (k < 0.05) k = 0.05; if (k > 16) k = 16; if (k == gSpeed) return; clkSet(RT_PAUSE, k); }   /* 재생 배속 (1 = 그대로 · 빨리 감는 동안은 쓰지 않고 기억만) */
+double rt_speed_now(void) { return gSpeed; }
 static const char *const JAW_NOW_N[] = { "nowYear", "nowMonth", "nowDate", "nowDay", "nowHour", "nowMinute", "nowSecond", "nowMilli", "nowTime", "nowUtc" };
 int jaw_now_key(const char *name) { for (int i = 0; i < 10; i++) if (!strcmp(name, JAW_NOW_N[i])) return i; return -1; }
 /* 시간대 (0.9.1): jaw.timeSetUtc(시간) 를 하면 nowYear ~ nowSecond · nowDay 가 UTC+시간 · 안 하면 이 컴퓨터의 시간대 (jaw.nowUtc = 지금 쓰는 시차) */
@@ -152,9 +157,35 @@ static pthread_mutex_t Tm = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t Tc = PTHREAD_COND_INITIALIZER, Fc = PTHREAD_COND_INITIALIZER;
 static volatile long tickNo;
 volatile long RT_FRAME;
-void rt_tick_signal(void) { pthread_mutex_lock(&Tm); tickNo++; pthread_cond_broadcast(&Tc); pthread_mutex_unlock(&Tm); }
+/* (0.9.7a) 빨리 감기의 잠: 자는 run 은 깰 시각 (FNEXT) 을 알리고 다음 걸음을 기다림 · 주 반복은 그 시각까지만 시계를 옮기고 (실제 시간처럼 정확히)
+ *   깨운 run 이 모두 GIL 을 한 번씩 잡을 때까지 (FPEND) 기다린 뒤 다음 걸음 — 실행 차례가 실제 시간과 같아 지점 · 시점 슬라이더가 원래 실행과 같은 상태 */
+static int FSLEEP; static volatile int FPEND, FAWAKE; static double FNEXT = 1e300; static __thread int tAwake;   /* tAwake = 이 run 이 깨어나 아직 다시 자지 않음 */
+static void fastAsleep(void) { if (tAwake) { tAwake = 0; __atomic_sub_fetch(&FAWAKE, 1, __ATOMIC_ACQ_REL); } }
+void rt_tick_signal(void) { pthread_mutex_lock(&Tm); tickNo++; if (RT_FAST) { FPEND = FSLEEP; FNEXT = 1e300; } pthread_cond_broadcast(&Tc); pthread_mutex_unlock(&Tm); }
+static void fastWait(double ms) {
+    fastAsleep(); double end = perf_now() + ms;
+    pthread_mutex_lock(&Tm); long t0 = tickNo; FSLEEP++; if (end < FNEXT) FNEXT = end; pthread_mutex_unlock(&Tm);
+    gil_unlock();
+    pthread_mutex_lock(&Tm);
+    struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts); long ns = ts.tv_nsec + 50000000L; ts.tv_sec += ns / 1000000000L; ts.tv_nsec = ns % 1000000000L;
+    while (tickNo == t0) { if (pthread_cond_timedwait(&Tc, &Tm, &ts) == ETIMEDOUT) break; }
+    FSLEEP--; int woke = tickNo != t0;
+    pthread_mutex_unlock(&Tm);
+    gil_lock();
+    if (woke) { tAwake = 1; __atomic_add_fetch(&FAWAKE, 1, __ATOMIC_ACQ_REL); if (__atomic_load_n(&FPEND, __ATOMIC_ACQUIRE) > 0) __atomic_sub_fetch(&FPEND, 1, __ATOMIC_ACQ_REL); }
+}
+double rt_fast_next(double now) {   /* 다음 걸음 (ms) — 가장 먼저 깰 run 의 시각까지 · 최대 4 */
+    pthread_mutex_lock(&Tm); double t = FNEXT; pthread_mutex_unlock(&Tm);
+    double d = t - now; return d > 4 || d <= 0 ? 4 : d < 0.05 ? 0.05 : d;
+}
+void rt_fast_settle(void) {   /* 깨운 run 이 모두 돌고 다시 잘 때까지 (print 처럼 GIL 을 잠깐 놓아도 기다림 · 실제 1.5 ms 까지 — 기다리지 않고 계속 도는 run 이 있어도 멈추지 않게) */
+    double t0 = rt_mono();
+    while ((__atomic_load_n(&FPEND, __ATOMIC_ACQUIRE) > 0 || __atomic_load_n(&FAWAKE, __ATOMIC_ACQUIRE) > 0) && rt_mono() - t0 < 1.5) sched_yield();
+}
 void rt_frame_signal(void) { pthread_mutex_lock(&Tm); RT_FRAME++; pthread_cond_broadcast(&Fc); pthread_mutex_unlock(&Tm); }
+static void fastAsleep(void);
 static void tswait(pthread_cond_t *cv, volatile long *ctr, double maxMs) {
+    fastAsleep();
     gil_unlock();
     pthread_mutex_lock(&Tm);
     long t0 = *ctr;
@@ -167,7 +198,8 @@ static void tswait(pthread_cond_t *cv, volatile long *ctr, double maxMs) {
 void rt_wait_tick(void) { tswait(&Tc, &tickNo, 20); }
 void rt_wait_frame(void) { tswait(&Fc, &RT_FRAME, 100); }
 void rt_sleep_ms(double ms) {
-    gil_unlock();
+    if (RT_FAST && ms > 0 && !RT_PAUSE) { fastWait(ms); return; }   /* (0.9.7a) 빨리 감는 중: 깰 시각을 알리고 다음 걸음까지 */
+    fastAsleep(); gil_unlock();
     if (ms > 0) { struct timespec t; t.tv_sec = (time_t)(ms / 1000); t.tv_nsec = (long)(fmod(ms, 1000) * 1e6); while (nanosleep(&t, &t) && errno == EINTR); }
     else sched_yield();
     gil_lock();
@@ -1181,7 +1213,7 @@ static void *spawnMain(void *a) {
         RUN_CATCH = NULL;
     }
     pthread_mutex_lock(&aliveM); alive--; pthread_mutex_unlock(&aliveM);
-    gil_unlock();
+    fastAsleep(); gil_unlock();
     return NULL;
 }
 static void spawnT(void (*fn)(void *), void *ud, int now);
@@ -1688,8 +1720,11 @@ void jb_run(void) {
         int done = rt_alive() == 0;
         if (done && !rd_is_open()) break;
         gil_unlock();
-        { double wait = (4 - (perf_now() - now)) / (RT_FAST ? FAST_K : 1); if (RT_FAST && wait < 0.2) wait = 0.2; if (wait > 0) { struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); } }   /* 빨리 감기: 게임 4 ms = 실제 4/K ms (깨어난 run 들이 차례를 잡게 조금은 쉼) */
+        int fastNow = RT_FAST && !RT_PAUSE;
+        if (fastNow) rt_fast_settle();   /* (0.9.7a) 빨리 감기: 실제로 기다리지 않음 — 깨운 run 들이 돈 뒤 바로 다음 걸음 */
+        else { double wait = 4 - (perf_now() - now); if (wait > 0) { struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); } }
         gil_lock();
+        if (fastNow) { double g = perf_now(); rt_fast_step(rt_fast_next(g)); }
     }
     ext_stop_all();
     gfx_end();
