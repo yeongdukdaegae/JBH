@@ -225,9 +225,10 @@ static void savePoint(void) {
     CT->pause = wasPaused;
     wchar_t m[200]; _snwprintf(m, 200, T(L"PT_SAVED"), k, at / 1000); m[199] = 0; H->status(m); { wchar_t lg[240]; _snwprintf(lg, 240, L"[Emulator] %ls", m); lg[239] = 0; H->log(lg); }
 }
-static int PENDPT, PENDN;   /* 실행 중에 지점을 고르면: ■ 로 멈추고 실행이 정말 끝난 뒤 (편집기가 끝을 받은 뒤) 에 불러옴 */
+static int PENDPT, PENDN, RETRYPT, RETRYN;   /* 실행 중에 지점을 고르면: ■ 로 멈추고 실행이 정말 끝난 뒤 (편집기가 끝을 받은 뒤) 에 불러옴 */
 static void loadPoint(int k) {
     double at; if (!ptInfo(k, &at, NULL, 0)) return;
+    if (PENDPT || RETRYPT) return;   /* 이미 불러오는 중 (두 번 눌러도 앞 실행을 또 멈추지 않게) */
     if (H->running()) {   /* 바로 다시 실행하면 편집기가 아직 앞 실행을 들고 있어 실행이 안 되고, 탭에 멈춘 마지막 화면만 남았음 */
         PENDPT = k; PENDN = 0; H->stop(); SetTimer(VIEW, 3, 40, NULL); H->status(T(L"PT_STOPPING")); return;
     }
@@ -238,8 +239,14 @@ static void loadPoint(int k) {
     ptPath(a, k, L"seed.txt"); rp(b, L"session\\seed.txt"); CopyFileW(a, b, FALSE);
     rp(b, L"session\\base"); delTree(b); ptPath(a, k, L"base"); copyTree(a, b);
     LOADPT = k;
-    if (!H->run()) { LOADPT = 0; H->status(T(L"RUN_FAIL")); return; }
+    if (!H->run()) {   /* 앞 실행을 막 끝낸 직후에는 편집기가 아직 바쁠 수 있음 — 0.25 초마다 다시 (≤ 3 초) */
+        LOADPT = 0;
+        if (RETRYN < 12) { RETRYPT = k; RETRYN++; SetTimer(VIEW, 4, 250, NULL); return; }
+        RETRYN = 0; H->status(T(L"RUN_FAIL")); { wchar_t lg[200]; _snwprintf(lg, 200, L"[Emulator] %ls", T(L"RUN_FAIL")); lg[199] = 0; H->log(lg); } return;
+    }
+    RETRYN = 0;
     wchar_t m[200]; _snwprintf(m, 200, T(L"PT_GOTO"), k, at / 1000); m[199] = 0; H->status(m);
+    { wchar_t lg[240]; _snwprintf(lg, 240, L"[Emulator] %ls", m); lg[239] = 0; H->log(lg); }
 }
 static void pointMenu(void) {
     if (!projRoot()) return;
@@ -594,7 +601,8 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         paint(h, dc); BitBlt(wdc, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc); EndPaint(h, &ps); return 0; }
     case WM_ERASEBKGND: return 1;
     case WM_SIZE: layoutBtns(LOWORD(lp)); InvalidateRect(h, NULL, FALSE); return 0;
-    case WM_TIMER: if (wp == 3) { if (!H->running()) { KillTimer(h, 3); int k = PENDPT; PENDPT = 0; if (k) loadPoint(k); } else if (++PENDN > 150) { KillTimer(h, 3); PENDPT = 0; H->status(T(L"RUN_FAIL")); } return 0; }   /* 앞 실행이 끝나길 기다림 (≤ 6 초) */
+    case WM_TIMER: if (wp == 4) { KillTimer(h, 4); int k = RETRYPT; RETRYPT = 0; if (k) loadPoint(k); return 0; }
+        if (wp == 3) { if (!H->running()) { KillTimer(h, 3); int k = PENDPT; PENDPT = 0; if (k) loadPoint(k); } else if (++PENDN > 150) { KillTimer(h, 3); PENDPT = 0; H->status(T(L"RUN_FAIL")); } return 0; }   /* 앞 실행이 끝나길 기다림 (≤ 6 초) */
         if (wp == 1) tick(); else if (wp == 2) { KillTimer(h, 2); if (!RUNNING && !H->running()) capture(); } return 0;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
@@ -605,6 +613,7 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_EMU_PAUSE: togglePause(); tick(); return 0;
         case ID_EMU_SPEED: speedMenu(); tick(); return 0;
         }
+        if (LOWORD(wp) > ID_PT_FIRST && LOWORD(wp) <= ID_PT_FIRST + MAXPT) { loadPoint(LOWORD(wp) - ID_PT_FIRST); return 0; }   /* 지점 불러오기 (메뉴와 같음 · 편집기 자체 시험이 씀) */
         break;
     case WM_EMU_DONE: {
         if (wp) { HBITMAP b = (HBITMAP)LoadImageW(NULL, BMP, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION);

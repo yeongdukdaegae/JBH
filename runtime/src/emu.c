@@ -3,7 +3,7 @@
  *     JDH_RUN_EMBED  = 부모 창 HWND (10진수) — 게임 창을 그 창 안에 끼움 (Windows) · 부모 크기를 따라감
  *     JDH_RUN_CTRL   = 제어 파일 (8 KB · 메모리에 펼쳐 공유) — 일시 정지 · 재생 배속 · 매크로 실행 / 중지 · 게임 시각
  *     JDH_RUN_REC    = 입력 기록 파일 (덧붙여 씀) — 한 줄 = "ms d|u 키" (ms = 첫 프레임부터의 게임 시각)
- *     JDH_RUN_PLAY   = 재생할 입력 (같은 형식) · JDH_RUN_PLAYTO = 그 시각에 재생을 끝내고 일시 정지 (지점 불러오기)
+ *     JDH_RUN_PLAY   = 재생할 입력 (같은 형식) · JDH_RUN_PLAYTO = 그 시각에 재생을 끝내고 이어서 실행 (지점 불러오기)
  *                      재생하는 동안은 실제 입력을 받지 않음 · 재생한 입력은 다시 기록하지 않음 (기록 파일에 이미 있음)
  *     JDH_RUN_SEED   = random 의 씨 (지점 재생이 같은 수열을 쓰게)
  *     JDH_RUN_DATA   = 쓰는 파일 (Store · genJson · overWriteFile) 의 폴더 (main.c · 지점마다 따로)
@@ -190,8 +190,8 @@ void emu_poll(void) {
     if (i) { memmove(Q, Q + i, sizeof(Ev) * (nQ - i)); nQ -= i; }
     if (REPLAY && now >= PLAYTO) {   /* 지점에 도착 — 남은 (기록 뒤의) 입력은 버리고 멈춤 */
         REPLAY = 0; int w = 0; for (int k = 0; k < nQ; k++) if (Q[k].macro) Q[w++] = Q[k]; nQ = w;
-        if (CT) { CT->replaying = 0; CT->pause = 1; } rt_pause(1);
-        printf("⏸ 지점에 도착했습니다 (%.1f초) — Alt+Space 로 이어서 실행합니다\n", PLAYTO / 1000); fflush(stdout);
+        if (CT) CT->replaying = 0;   /* 멈추지 않고 그대로 이어서 (멈추면 불러온 뒤 게임이 굳은 것처럼 보였음) */
+        printf("▶ 지점에 도착했습니다 (%.1f초) — 이어서 실행합니다\n", PLAYTO / 1000); fflush(stdout);
     }
     if (CT) { int any = 0; for (int k = 0; k < nQ; k++) if (Q[k].macro) any = 1; CT->macroRun = any || nMacroHeld > 0; if (!any && nMacroHeld) emu_macro_stop(); }
 #ifdef _WIN32

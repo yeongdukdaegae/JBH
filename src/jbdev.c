@@ -3668,6 +3668,13 @@ static void emuShot(void) {
     logLine(L"[emushot] savept1=%d", emuClick(L"지점 저장")); stPump(800);
     { MSG m; ZeroMemory(&m, sizeof m); m.hwnd = hMain; m.message = WM_SYSKEYDOWN; m.wParam = VK_SPACE; m.lParam = 0x20000001; handleMsg(&m); }
     stPump(1500); logLine(L"[emushot] savept2=%d", emuClick(L"지점 저장")); stPump(800);
+    /* 실행 중에 지점 1 불러오기 (메뉴 항목과 같은 명령) → 앞 실행을 멈추고 다시 실행 → 지점에 도착한 뒤에도 계속 돎 */
+    { void *a[2] = {(void *)L"지점 저장", NULL}; EnumChildWindows(hMain, emuFindBtn, (LPARAM)a);
+      if (a[1]) PostMessageW(GetParent((HWND)a[1]), WM_COMMAND, 7201, 0);   /* ID_PT_FIRST + 1 */
+      t0 = GetTickCount(); while (!logHas(L"지점에 도착했습니다") && GetTickCount() - t0 < 60000) stPump(300);
+      int arr = logHas(L"지점에 도착했습니다"); stPump(1500);
+      logLine(L"[emushot] loadpt btn=%d arrive=%d running=%d fail=%d (%lu ms)", a[1] != NULL, arr, childProc != NULL, logHas(L"[Emulator] 실행을 시작하지 못했습니다"), GetTickCount() - t0);
+      emuShotSave(L"loadpt"); }
     cmdStop(); stPump(1500);
     wchar_t p[MAX_PATH + 8]; int Lg = GetWindowTextLengthW(hLog); wchar_t *w = malloc((Lg + 1) * sizeof(wchar_t)); GetWindowTextW(hLog, w, Lg + 1);
     DWORD m; char *b = wideToUtf8(w, &m); _snwprintf(p, MAX_PATH + 8, L"%ls.log", SELFOUT); p[MAX_PATH + 7] = 0; writeFileA(p, b, m); free(w); free(b);
