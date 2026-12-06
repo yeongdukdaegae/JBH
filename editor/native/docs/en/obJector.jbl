@@ -3,7 +3,7 @@
 //   · It cannot be used together with DisPlayer in the same scene (Brothers Burst — each scene is either 2D or 3D · different scenes of one project may use different ones · see Canvas scenes) · colliders · SeongBin cannot be used in a 3D scene either
 //   · 2D exists only as UI: 2D objects made with oje.setText · setObject · setObjCyl · setObjPlg are fixed to the screen (drawn over the 3D scene)
 //   · Commands with the same names as DisPlayer work as they are (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
-//   · Sub-libraries: Canvas (clicking 3D · buttons) · Magellan (face textures · naming .obj files) · YunMint (3D camera · instead of SeongBin) · soundMaster (3D positioned sound)
+//   · Sub-libraries: Canvas (clicking 3D · buttons) · Magellan (face textures · naming 3D model files) · YunMint (3D camera · instead of SeongBin) · soundMaster (3D positioned sound)
 //   · EXE · HTML · APK · web edition (Lite)
 //
 // ── Coordinates ─────────────────────────
@@ -33,9 +33,12 @@
 //                                  var compound call f = [[1, 3, 5], [3, 2, 5], [2, 4, 5], [4, 1, 5], [3, 1, 6], [2, 3, 6], [4, 2, 6], [1, 4, 6]];
 //                                  oje.setMesh([0, 0, 0], [1, 1, 1], "oct", v, f, "#ffd166");
 //   oje.setModel([x, y, z], [size x, y, z], "id", "model");
-//                                an .obj file — "model" = the name from mag.importFile("ship.obj") save as ("ship"); or a path in the project ("models/ship.obj")
+//                                an .obj · .gltf · .glb · .stl · .ply file — "model" = the name from mag.importFile("ship.obj") save as ("ship"); or a path in the project ("models/ship.glb")
 //                                · one face "id_1" … per material of the .mtl (Kd = color · map_Kd = texture · put the image in the project too) · no materials = one "id_1"
 //                                · v · vt · f (polygons become triangles) · negative indices · vn is not read (flat shading per face) · size 1 = the file's own size
+//                                · glTF 2.0 (.gltf + .bin · images · data: · or one .glb): the scene's meshes as one model with their node transforms · one face per material (baseColorFactor = color · baseColorTexture = texture · embedded png · jpg too)
+//                                  triangles · strips · fans only (points · lines · skins · animations · morphs · Draco compression are not read)
+//                                · STL (binary · ASCII) · PLY (ascii · binary): one face "id_1" · STL = white · PLY vertex colors = their average · axes as in the file (turn Z-up files with setRotation)
 //
 // ── Moving ──────────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           jump there

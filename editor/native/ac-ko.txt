@@ -207,7 +207,7 @@ obJector	setPlane	func	([x, y, z], [가로, 0, 깊이], "id", 색)	setPlane([0, 
 obJector	setPanel	func	([x, y, z], [x, y, z], "id", color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · 판 (마주 보는 꼭짓점 둘 · 앞 id_1 = 1점 왼아래 · 2점 오른위로 보이는 쪽 · 뒤 id_2)
 obJector	setPolyPanel	func	([x, y], [x, y], [x, y], "id", color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 꼭짓점 3 · 4 개 선 판 (dis.setObjPlg 처럼)
 obJector	setMesh	func	([x, y, z], [크기], "id", 꼭짓점, 면, 색)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · compound 로 만든 모양 (면마다 id_k)
-obJector	setModel	func	([x, y, z], [크기], "id", "모델")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · .obj 모델 (재질마다 면 id_k)
+obJector	setModel	func	([x, y, z], [크기], "id", "모델")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 모델 .obj · .gltf · .glb · .stl · .ply (재질마다 면 id_k)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · 모델 위치
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · ms 동안 이동
 obJector	moveEase	func	("id", [x, y, z], type) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 곡선을 골라 이동 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)

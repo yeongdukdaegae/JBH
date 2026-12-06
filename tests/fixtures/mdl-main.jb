@@ -1,0 +1,23 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Magellan call mag;
+// obJector 모델 형식 시험 (0.9.6a · CI) — glTF (.gltf + .bin + data: 버퍼 · 마디 변환 · 띠 · 부채) · .glb (안에 든 PNG 텍스쳐) · STL (바이너리) · PLY (ascii · 꼭짓점 색)
+//   CI 는 mdl-box.gltf · mdl-box.bin · mdl-tex.glb · mdl-cube.stl · mdl-tri.ply (tests/fixtures/mdl-gen.py 가 만듦) 를 프로젝트에 같이 넣음
+//   --log 의 "모델 … 꼭짓점 · 삼각형 · 부분" 줄과 화면 가운데 (glb 텍스쳐 = 초록) 를 봄
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#202020");
+    mag.importFile("mdl-box.gltf") save as ("box");
+    mag.importFolder(".");
+    oje.setModel([-4, 1, 0], [1, 1, 1], "g", "box");
+    oje.setModel([0, 0, 0], [3, 3, 3], "t", "mdl-tex");
+    oje.setModel([4, 2, 0], [1, 1, 1], "s", "mdl-cube.stl");
+    oje.setModel([4, -2, 0], [1, 1, 1], "p", "mdl-tri");
+    oje.setCamera([0, 0, 10], [0, 0, 0]);
+    print("mdl gltf " + obj.g_1.Color + " " + obj.g_2.Color + " " + obj.g_3.Color);
+    print("mdl glb " + obj.t_1.Color + " stl " + obj.s_1.Color + " ply " + obj.p_1.Color);
+    oje.waitF(30);
+    print("mdl ok");
+}

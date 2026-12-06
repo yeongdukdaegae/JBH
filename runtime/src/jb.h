@@ -196,6 +196,7 @@ typedef struct {
 } Project;
 extern Project P;
 SrcFile *proj_file(const char *path);
+void proj_put(const char *path, const unsigned char *data, size_t len);   /* 메모리 안의 파일 (모델 안에 든 그림) */
 const char *proj_text(const char *path);
 char *path_resolve(const char *raw, const char *fromFile);
 Module *lib_by_id(const char *id);

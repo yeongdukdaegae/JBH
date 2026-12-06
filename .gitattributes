@@ -5,3 +5,8 @@ editor/native/apk-tpl.json linguist-generated
 lite/src/jbrt-win.b64 linguist-generated -diff
 runtime/vendor/** linguist-vendored
 lite/** linguist-vendored
+# 3D 모델 시험 파일 (바이너리 · 줄 끝을 바꾸지 않음)
+*.glb binary
+*.stl binary
+*.ply -text
+tests/fixtures/mdl-box.bin binary

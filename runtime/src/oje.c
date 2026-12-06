@@ -1,4 +1,4 @@
-/* obJector 의 모델 (0.9.2) — .obj · .mtl 읽기 · 기본 도형 (구 · 평면) · compound 로 만든 메쉬
+/* obJector 의 모델 (0.9.2) — .obj · .mtl 읽기 · glTF (.gltf · .glb) · STL · PLY (0.9.6a) · 기본 도형 (구 · 평면) · compound 로 만든 메쉬
  *   그리기 · 오브젝트는 render.c (render3d) · gfx.c (setCube · setModel …) — 이 파일은 모양만 만듦 (SDL 없음 · wasm 도 같음)
  *   Model3: 꼭짓점 (위치) + 부분 (삼각형 · 삼각형마다 UV 3개 · 기본 색 · 텍스쳐 경로) — 부분 k 가 오브젝트 "id_k" */
 #include "rt.h"
@@ -7,6 +7,8 @@
 #include <string.h>
 #include <math.h>
 #include <ctype.h>
+#include <stdint.h>
+#include <stdarg.h>
 
 typedef struct { Model3 *m; int capv, *capt; } MB;   /* 만드는 중 */
 static int mbV(MB *b, double x, double y, double z) {
@@ -202,6 +204,531 @@ Model3 *m3_load_obj(const char *path, char *err, int en) {
     free(vt); for (int i = 0; i < nmt; i++) free(mt[i].tex); free(mt); free(pname);
     if (!m->nv || !m->np) { snprintf(err, en, "'%s' 에 면이 없습니다 (v · f 줄이 필요합니다)", path); return NULL; }
     return m;
+}
+/* ---------- glTF 2.0 (.gltf · .glb) · STL · PLY (0.9.6a) — m3_load 가 확장자로 고름 · 부분은 .obj 처럼 재질마다 ("id_1" …)
+ *   모두 믿을 수 없는 파일: 자리 · 개수 · 번호를 전부 확인하고, 틀리면 NULL + err (멈추지 않음) · 읽는 것은 처음 한 번뿐 (프레임마다 드는 것 없음)
+ *   좌표는 그대로 (glTF = Y 위 · 오른손 · +Z 앞 = obJector 와 같음 · STL · PLY 는 정해진 축이 없어 파일 그대로) */
+extern const unsigned char *proj_bytes(const char *path, size_t *len);
+extern int stbi_info_from_memory(const unsigned char *buffer, int len, int *x, int *y, int *comp);
+#define M3_MAXV (1 << 22)   /* 꼭짓점 · 요소 한도 (약 400만) */
+#define M3_MAXT (1 << 23)   /* 삼각형 한도 */
+static uint32_t le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static float lef32(const unsigned char *p) { uint32_t u = le32(p); float f; memcpy(&f, &u, 4); return f; }
+static void m3Free(Model3 *m, MB *b) {
+    if (m) { for (int i = 0; i < m->np; i++) { free(m->p[i].t); free(m->p[i].uv); } free(m->p); free(m->v); free(m); }
+    if (b) free(b->capt);
+}
+static long mbTris(MB *b) { long n = 0; for (int i = 0; i < b->m->np; i++) n += b->m->p[i].ntri; return n; }
+static int wordIs(const char *w, size_t L, const char *k) { size_t n = strlen(k); if (L != n) return 0; for (size_t i = 0; i < n; i++) if (tolower((unsigned char)w[i]) != k[i]) return 0; return 1; }
+
+/* 작은 JSON (glTF 용 · 깊이 64 까지 · 끝에 0 이 없어도 됨) — k: o 객체 · a 배열 · s 글자 · n 수 · b 참거짓 · z null */
+typedef struct JN { char k; int n; double d; char *s; struct JN **a; char **key; } JN;
+typedef struct { const char *p, *e; int depth, bad; } JP;
+static void jnFree(JN *j) { if (!j) return; for (int i = 0; i < j->n; i++) { jnFree(j->a[i]); if (j->key) free(j->key[i]); } free(j->a); free(j->key); free(j->s); free(j); }
+static void jpWs(JP *p) { while (p->p < p->e && (*p->p == ' ' || *p->p == '\t' || *p->p == '\n' || *p->p == '\r')) p->p++; }
+static int hexv(int c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+static char *jpStr(JP *p) {   /* p->p 는 '"' */
+    p->p++; size_t cap = 32, n = 0; char *o = jb_alloc(cap);
+    for (;;) {
+        if (p->p >= p->e) { p->bad = 1; break; }
+        unsigned char c = (unsigned char)*p->p++; unsigned cp = c; int esc = 0;
+        if (c == '"') break;
+        if (c == '\\') {
+            if (p->p >= p->e) { p->bad = 1; break; }
+            char x = *p->p++; esc = 1;
+            if (x == 'n') cp = '\n'; else if (x == 't') cp = '\t'; else if (x == 'r') cp = '\r'; else if (x == 'b') cp = '\b'; else if (x == 'f') cp = '\f';
+            else if (x == 'u') {
+                cp = 0; for (int i = 0; i < 4; i++) { int h = p->p < p->e ? hexv(*p->p) : -1; if (h < 0) { p->bad = 1; break; } cp = cp * 16 + (unsigned)h; p->p++; }
+                if (p->bad) break;
+                if (cp >= 0xD800 && cp < 0xDC00 && p->e - p->p >= 6 && p->p[0] == '\\' && p->p[1] == 'u') {   /* 대리 짝 */
+                    unsigned lo = 0; int ok = 1; for (int i = 2; i < 6; i++) { int h = hexv(p->p[i]); if (h < 0) { ok = 0; break; } lo = lo * 16 + (unsigned)h; }
+                    if (ok && lo >= 0xDC00 && lo < 0xE000) { cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00); p->p += 6; }
+                }
+            } else cp = (unsigned char)x;
+        }
+        if (n + 5 >= cap) { cap *= 2; o = jb_realloc(o, cap); }
+        if (!esc || cp < 0x80) o[n++] = (char)cp;
+        else if (cp < 0x800) { o[n++] = (char)(0xC0 | cp >> 6); o[n++] = (char)(0x80 | (cp & 63)); }
+        else if (cp < 0x10000) { o[n++] = (char)(0xE0 | cp >> 12); o[n++] = (char)(0x80 | (cp >> 6 & 63)); o[n++] = (char)(0x80 | (cp & 63)); }
+        else { o[n++] = (char)(0xF0 | cp >> 18); o[n++] = (char)(0x80 | (cp >> 12 & 63)); o[n++] = (char)(0x80 | (cp >> 6 & 63)); o[n++] = (char)(0x80 | (cp & 63)); }
+    }
+    o[n] = 0; return o;
+}
+static JN *jpVal(JP *p) {
+    jpWs(p); if (p->bad || p->p >= p->e || ++p->depth > 64) { p->bad = 1; return NULL; }
+    JN *j = jb_calloc(sizeof(JN)); char c = *p->p;
+    if (c == '{' || c == '[') {
+        int ob = c == '{', cap = 0; char close = ob ? '}' : ']'; j->k = ob ? 'o' : 'a'; p->p++; jpWs(p);
+        if (p->p < p->e && *p->p == close) p->p++;
+        else while (!p->bad) {
+            char *key = NULL;
+            if (ob) {
+                jpWs(p); if (p->p >= p->e || *p->p != '"') { p->bad = 1; break; }
+                key = jpStr(p); jpWs(p); if (p->bad || p->p >= p->e || *p->p != ':') { free(key); p->bad = 1; break; } p->p++;
+            }
+            JN *v = jpVal(p); if (!v) { free(key); p->bad = 1; break; }
+            if (j->n == cap) { cap = cap ? cap * 2 : 4; j->a = jb_realloc(j->a, sizeof(JN *) * cap); if (ob) j->key = jb_realloc(j->key, sizeof(char *) * cap); }
+            j->a[j->n] = v; if (ob) j->key[j->n] = key; j->n++;
+            jpWs(p); if (p->p >= p->e) { p->bad = 1; break; }
+            if (*p->p == ',') { p->p++; continue; }
+            if (*p->p == close) { p->p++; break; }
+            p->bad = 1;
+        }
+    } else if (c == '"') { j->k = 's'; j->s = jpStr(p); }
+    else if (c == 't' || c == 'f' || c == 'n') {
+        const char *w = c == 't' ? "true" : c == 'f' ? "false" : "null"; size_t L = strlen(w);
+        if ((size_t)(p->e - p->p) < L || memcmp(p->p, w, L)) p->bad = 1; else { p->p += L; j->k = c == 'n' ? 'z' : 'b'; j->d = c == 't'; }
+    } else {
+        char nb[64]; int L = 0; while (p->p < p->e && L < 63 && *p->p && strchr("+-0123456789.eE", *p->p)) nb[L++] = *p->p++;
+        nb[L] = 0; char *end; j->k = 'n'; j->d = strtod(nb, &end); if (!L || *end || !isfinite(j->d)) p->bad = 1;
+    }
+    p->depth--;
+    if (p->bad) { jnFree(j); return NULL; }
+    return j;
+}
+static JN *jg(const JN *o, const char *k) { if (!o || o->k != 'o') return NULL; for (int i = 0; i < o->n; i++) if (!strcmp(o->key[i], k)) return o->a[i]; return NULL; }
+static JN *ji(const JN *a, long i) { return a && a->k == 'a' && i >= 0 && i < a->n ? a->a[i] : NULL; }
+static int jlen(const JN *a) { return a && a->k == 'a' ? a->n : 0; }
+static double jnum(const JN *j, double def) { return j && j->k == 'n' ? j->d : def; }
+static long jint(const JN *j, long def) { return j && j->k == 'n' && j->d >= 0 && j->d <= 2147483647.0 && j->d == floor(j->d) ? (long)j->d : def; }   /* 0 이상 정수 (아니면 def) */
+static const char *jstr(const JN *j) { return j && j->k == 's' ? j->s : ""; }
+
+static unsigned char *b64dec(const char *s, size_t *on) {
+    size_t L = strlen(s), n = 0; unsigned char *o = jb_alloc(L / 4 * 3 + 4); unsigned v = 0; int bits = 0;
+    for (; *s && *s != '='; s++) {
+        int c = (unsigned char)*s, d = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' || c == '-' ? 62 : c == '/' || c == '_' ? 63 : -1;
+        if (d < 0) continue;
+        v = v << 6 | (unsigned)d; bits += 6; if (bits >= 8) { bits -= 8; o[n++] = (unsigned char)(v >> bits); }
+    }
+    *on = n; return o;
+}
+static char *pctDec(const char *s) {   /* URI 의 %XX */
+    char *o = jb_alloc(strlen(s) + 1), *w = o;
+    for (; *s; s++) { int a, b; if (*s == '%' && (a = hexv(s[1])) >= 0 && (b = hexv(s[2])) >= 0) { *w++ = (char)(a * 16 + b); s += 2; } else *w++ = *s; }
+    *w = 0; return o;
+}
+
+typedef struct { const unsigned char *b; size_t n; unsigned char *own; } GBuf;
+typedef struct { JN *root; GBuf *buf; int nbuf; const char *path; char *err; int en; int bad; const char **img; int nimg; } GL;
+static int gErr(GL *g, const char *fmt, ...) {
+    if (!g->bad) { va_list ap; va_start(ap, fmt); int k = snprintf(g->err, g->en, "%s: ", g->path); if (k < 0 || k >= g->en) k = 0; vsnprintf(g->err + k, g->en - k, fmt, ap); va_end(ap); }
+    g->bad = 1; return 0;
+}
+/* uri (data: 또는 .gltf 기준 상대 경로) → 바이트 (own = 새로 잡은 것) */
+static const unsigned char *gUri(GL *g, const char *uri, size_t *n, unsigned char **own, const char *what) {
+    *own = NULL;
+    if (!strncmp(uri, "data:", 5)) {
+        const char *cm = strchr(uri, ',');
+        if (!cm || cm - uri < 12 || strncmp(cm - 7, ";base64", 7)) { gErr(g, "%s 의 data: 주소는 base64 만 읽습니다", what); return NULL; }
+        *own = b64dec(cm + 1, n); return *own;
+    }
+    if (strstr(uri, "://")) { gErr(g, "%s 이(가) 인터넷 주소입니다 (프로젝트 안의 파일만 읽습니다): %.80s", what, uri); return NULL; }
+    char *u = pctDec(uri), *f = pathJoin(g->path, u); free(u);
+    const unsigned char *b = proj_bytes(f, n);
+    if (!b) gErr(g, "%s '%s' 이(가) 프로젝트에 없습니다", what, f);
+    free(f); return b;
+}
+static int gView(GL *g, long bv, const unsigned char **p, size_t *len, size_t *stride) {
+    JN *v = ji(jg(g->root, "bufferViews"), bv); if (!v) return gErr(g, "bufferView %ld 이(가) 없습니다", bv);
+    long bi = jint(jg(v, "buffer"), -1); if (bi < 0 || bi >= g->nbuf) return gErr(g, "bufferView %ld 의 buffer 번호가 올바르지 않습니다", bv);
+    double off = jnum(jg(v, "byteOffset"), 0), L = jnum(jg(v, "byteLength"), -1), st = jnum(jg(v, "byteStride"), 0);
+    if (!(off >= 0 && L >= 0 && off + L <= (double)g->buf[bi].n)) return gErr(g, "bufferView %ld 이(가) 버퍼 밖을 가리킵니다", bv);
+    if (!(st == 0 || (st >= 1 && st <= 252))) return gErr(g, "bufferView %ld 의 byteStride 가 올바르지 않습니다", bv);
+    *p = g->buf[bi].b + (size_t)off; *len = (size_t)L; *stride = (size_t)st; return 1;
+}
+static int gCompSize(long ct) { return ct == 5120 || ct == 5121 ? 1 : ct == 5122 || ct == 5123 ? 2 : ct == 5125 || ct == 5126 ? 4 : 0; }
+static double gComp(const unsigned char *q, long ct, int norm) {   /* 리틀 엔디언 (glTF) */
+    switch (ct) {
+        case 5126: return lef32(q);
+        case 5121: return norm ? q[0] / 255.0 : q[0];
+        case 5120: { int c = (signed char)q[0]; return norm ? fmax(c / 127.0, -1) : c; }
+        case 5123: { unsigned v = q[0] | q[1] << 8; return norm ? v / 65535.0 : v; }
+        case 5122: { int v = (short)(q[0] | q[1] << 8); return norm ? fmax(v / 32767.0, -1) : v; }
+        case 5125: { uint32_t v = le32(q); return norm ? v / 4294967295.0 : v; }
+    }
+    return 0;
+}
+/* 접근자 → 촘촘한 double 배열 (count × want · 없는 성분은 0 · sparse 도 반영) · 실패하면 NULL */
+static double *gAcc(GL *g, long ai, int want, long *cntOut) {
+    JN *a = ji(jg(g->root, "accessors"), ai); if (!a) { gErr(g, "접근자 %ld 이(가) 없습니다", ai); return NULL; }
+    long ct = jint(jg(a, "componentType"), 0), cnt = jint(jg(a, "count"), -1); int cs = gCompSize(ct); const char *ty = jstr(jg(a, "type"));
+    int nc = !strcmp(ty, "SCALAR") ? 1 : !strcmp(ty, "VEC2") ? 2 : !strcmp(ty, "VEC3") ? 3 : !strcmp(ty, "VEC4") ? 4 : !strcmp(ty, "MAT2") ? 4 : !strcmp(ty, "MAT3") ? 9 : !strcmp(ty, "MAT4") ? 16 : 0;
+    JN *nj = jg(a, "normalized"); int norm = nj && nj->k == 'b' && nj->d;
+    if (!cs || !nc || cnt < 0) { gErr(g, "접근자 %ld 의 형식이 올바르지 않습니다", ai); return NULL; }
+    if (cnt > M3_MAXV) { gErr(g, "접근자 %ld 이(가) 너무 큽니다 (%ld 개 · 한도 %d)", ai, cnt, M3_MAXV); return NULL; }
+    double *o = jb_calloc(sizeof(double) * want * (cnt ? cnt : 1)); int m = nc < want ? nc : want; size_t el = (size_t)cs * nc;
+    JN *bvj = jg(a, "bufferView");
+    if (bvj) {
+        const unsigned char *p; size_t len, stride;
+        if (!gView(g, jint(bvj, -1), &p, &len, &stride)) { free(o); return NULL; }
+        double off = jnum(jg(a, "byteOffset"), 0); if (!stride) stride = el;
+        if (!(off >= 0 && off <= (double)len) || (cnt && off + (double)(cnt - 1) * stride + el > (double)len)) { gErr(g, "접근자 %ld 이(가) bufferView 밖을 읽습니다", ai); free(o); return NULL; }
+        const unsigned char *q = p + (size_t)off;
+        for (long i = 0; i < cnt; i++, q += stride) for (int k = 0; k < m; k++) o[i * want + k] = gComp(q + k * cs, ct, norm);
+    }
+    JN *sp = jg(a, "sparse");
+    if (sp) {
+        long sc = jint(jg(sp, "count"), -1); JN *ix = jg(sp, "indices"), *vv = jg(sp, "values");
+        long ict = jint(jg(ix, "componentType"), 0); int ics = ict == 5121 || ict == 5123 || ict == 5125 ? gCompSize(ict) : 0;
+        const unsigned char *ip, *vp; size_t il, vl, st;
+        if (sc < 1 || sc > cnt || !ics || !vv) { gErr(g, "접근자 %ld 의 sparse 가 올바르지 않습니다", ai); free(o); return NULL; }
+        if (!gView(g, jint(jg(ix, "bufferView"), -1), &ip, &il, &st) || !gView(g, jint(jg(vv, "bufferView"), -1), &vp, &vl, &st)) { free(o); return NULL; }
+        double io = jnum(jg(ix, "byteOffset"), 0), vo = jnum(jg(vv, "byteOffset"), 0);
+        if (!(io >= 0 && vo >= 0 && io + (double)sc * ics <= (double)il && vo + (double)sc * el <= (double)vl)) { gErr(g, "접근자 %ld 의 sparse 가 버퍼 밖을 읽습니다", ai); free(o); return NULL; }
+        for (long j = 0; j < sc; j++) {
+            double id = gComp(ip + (size_t)io + j * ics, ict, 0);
+            if (id >= cnt) { gErr(g, "접근자 %ld 의 sparse 번호가 범위 밖입니다", ai); free(o); return NULL; }
+            for (int k = 0; k < m; k++) o[(long)id * want + k] = gComp(vp + (size_t)vo + j * el + k * cs, ct, norm);
+        }
+    }
+    *cntOut = cnt; return o;
+}
+/* 텍스쳐 → 그림 경로 (바깥 파일 = .gltf 기준 · 안에 든 그림 = 메모리 안의 파일 "모델#image<n>.png") · 못 쓰면 NULL (기본 색만 · --log 에 ⚠) */
+static const char *gImage(GL *g, long ti) {
+    JN *t = ji(jg(g->root, "textures"), ti); if (!t) return NULL;
+    long si = jint(jg(t, "source"), -1); JN *im = ji(jg(g->root, "images"), si);
+    if (!im) { rt_sys("⚠ 모델 '%s' 의 텍스쳐 %ld 은(는) 읽을 수 없는 형식입니다 (png · jpg 만) — 기본 색으로 그립니다", g->path, ti); return NULL; }
+    if (si < g->nimg && g->img[si]) return g->img[si][0] ? g->img[si] : NULL;
+    if (si >= g->nimg) { g->img = jb_realloc(g->img, sizeof(char *) * (si + 1)); for (long k = g->nimg; k <= si; k++) g->img[k] = NULL; g->nimg = (int)si + 1; }
+    const char *res = "";
+    JN *uj = jg(im, "uri"), *bvj = jg(im, "bufferView");
+    if (uj && strncmp(jstr(uj), "data:", 5)) {   /* 바깥 그림 파일 — .mtl 의 map_Kd 처럼 (없으면 setModel 이 ⚠) */
+        if (strstr(jstr(uj), "://")) rt_sys("⚠ 모델 '%s' 의 그림이 인터넷 주소입니다 — 기본 색으로 그립니다", g->path);
+        else { char *u = pctDec(jstr(uj)), *f = pathJoin(g->path, u); res = jb_in(f); free(u); free(f); }
+    } else {
+        const unsigned char *b = NULL; size_t n = 0; unsigned char *own = NULL;
+        if (uj) { b = gUri(g, jstr(uj), &n, &own, "그림"); if (g->bad) { g->bad = 0; b = NULL; } }   /* 그림이 틀려도 모델은 씀 */
+        else if (bvj) { size_t st; if (gView(g, jint(bvj, -1), &b, &n, &st)) { own = jb_alloc(n ? n : 1); memcpy(own, b, n); b = own; } else { g->bad = 0; b = NULL; } }
+        int w, h, c;
+        if (b && n && n < 0x7fffffff && stbi_info_from_memory(b, (int)n, &w, &h, &c)) {
+            char *vp = jb_fmt("%s#image%ld.%s", g->path, si, b[0] == 0x89 ? "png" : "jpg");
+            proj_put(vp, b, n); res = jb_in(vp); free(vp); own = NULL;   /* 메모리 안의 파일이 가짐 */
+        } else rt_sys("⚠ 모델 '%s' 안의 그림 %ld 을(를) 읽지 못했습니다 (png · jpg 만) — 기본 색으로 그립니다", g->path, si);
+        free(own);
+    }
+    g->img[si] = res; return res[0] ? res : NULL;
+}
+static double lin2s(double c) { c = fmax(0, fmin(1, c)); return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1 / 2.4) - 0.055; }   /* glTF 색은 선형 → 화면 (sRGB) */
+static int gMatPart(GL *g, MB *b, long mi, int *tc) {
+    JN *mat = ji(jg(g->root, "materials"), mi), *pbr = jg(mat, "pbrMetallicRoughness"), *fac = jg(pbr, "baseColorFactor"), *tex = jg(pbr, "baseColorTexture");
+    JN *sg = jg(jg(mat, "extensions"), "KHR_materials_pbrSpecularGlossiness");
+    if (!pbr && sg) { fac = jg(sg, "diffuseFactor"); tex = jg(sg, "diffuseTexture"); }
+    char hx[8]; hex3(lin2s(jnum(ji(fac, 0), 1)), lin2s(jnum(ji(fac, 1), 1)), lin2s(jnum(ji(fac, 2), 1)), hx);
+    int P = mbPart(b, hx); *tc = 0;
+    if (tex) { *tc = (int)jint(jg(tex, "texCoord"), 0); if (*tc > 7) *tc = 0; const char *tp = gImage(g, jint(jg(tex, "index"), -1)); if (tp) b->m->p[P].texPath = tp; }
+    return P;
+}
+typedef struct { int *part, *tc, nmat, defPart; } GMat;
+static int gPrim(GL *g, MB *b, JN *pr, const double *M, GMat *mt) {
+    long mode = jint(jg(pr, "mode"), 4); if (mode < 4 || mode > 6) return 1;   /* 점 · 선은 건너뜀 */
+    JN *at = jg(pr, "attributes"), *pj = jg(at, "POSITION"); if (!pj) return 1;
+    if (jg(jg(pr, "extensions"), "KHR_draco_mesh_compression")) return gErr(g, "Draco 로 압축된 메쉬는 읽지 않습니다 (압축 없이 내보내세요)");
+    long mi = jint(jg(pr, "material"), -1), part, tc = 0;
+    if (mi >= 0 && mi < mt->nmat) { if (mt->part[mi] < 0) { int t; mt->part[mi] = gMatPart(g, b, mi, &t); mt->tc[mi] = t; } part = mt->part[mi]; tc = mt->tc[mi]; }
+    else { if (mt->defPart < 0) mt->defPart = mbPart(b, "#ffffff"); part = mt->defPart; }
+    long nv, nt = 0, ni; double *P = gAcc(g, jint(pj, -1), 3, &nv), *T = NULL, *I = NULL; if (!P) return 0;
+    for (long i = 0; i < nv * 3; i++) if (!isfinite(P[i])) { free(P); return gErr(g, "꼭짓점 좌표가 수가 아닙니다 (NaN · 무한)"); }
+    if (b->m->nv + nv > M3_MAXV) { free(P); return gErr(g, "꼭짓점이 너무 많습니다 (한도 %d)", M3_MAXV); }
+    char tn[24]; snprintf(tn, sizeof tn, "TEXCOORD_%ld", tc); JN *tj = jg(at, tn);
+    if (tj) { T = gAcc(g, jint(tj, -1), 2, &nt); if (!T) { free(P); return 0; } if (nt < nv) { free(T); T = NULL; } else for (long i = 0; i < nv * 2; i++) if (!isfinite(T[i])) T[i] = 0; }
+    JN *ij = jg(pr, "indices");
+    if (ij) {
+        I = gAcc(g, jint(ij, -1), 1, &ni); if (!I) { free(P); free(T); return 0; }
+        for (long k = 0; k < ni; k++) if (!(I[k] >= 0 && I[k] < nv && I[k] == floor(I[k]))) { double bad = I[k]; free(P); free(T); free(I); return gErr(g, "면의 꼭짓점 번호 %.0f 이(가) 범위 밖입니다 (꼭짓점 %ld 개)", bad, nv); }
+    } else ni = nv;
+    long ntri = mode == 4 ? ni / 3 : ni >= 3 ? ni - 2 : 0;
+    if (mbTris(b) + ntri > M3_MAXT) { free(P); free(T); free(I); return gErr(g, "삼각형이 너무 많습니다 (한도 %d)", M3_MAXT); }
+    int base = b->m->nv;
+    for (long i = 0; i < nv; i++) { const double *p = P + i * 3; mbV(b, M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14]); }
+    double det = M[0] * (M[5] * M[10] - M[9] * M[6]) - M[4] * (M[1] * M[10] - M[9] * M[2]) + M[8] * (M[1] * M[6] - M[5] * M[2]);
+    for (long k = 0; k < ntri; k++) {
+        long q[3], v[3];
+        if (mode == 4) { q[0] = k * 3; q[1] = k * 3 + 1; q[2] = k * 3 + 2; }
+        else if (mode == 5) { q[0] = k + (k & 1); q[1] = k + 1 - (k & 1); q[2] = k + 2; }   /* 띠: 홀수 번째는 순서를 바꿔 같은 방향 */
+        else { q[0] = 0; q[1] = k + 1; q[2] = k + 2; }   /* 부채 */
+        for (int z = 0; z < 3; z++) v[z] = I ? (long)I[q[z]] : q[z];
+        if (v[0] == v[1] || v[1] == v[2] || v[0] == v[2]) continue;   /* 띠를 잇는 퇴화 삼각형 */
+        if (det < 0) { long s = v[1]; v[1] = v[2]; v[2] = s; }   /* 거울 변환이면 감는 방향을 되돌림 */
+        float uv[6]; if (T) for (int z = 0; z < 3; z++) { uv[z * 2] = (float)T[v[z] * 2]; uv[z * 2 + 1] = (float)T[v[z] * 2 + 1]; }   /* glTF 의 UV 는 왼쪽 위가 0 (뒤집지 않음) */
+        mbTri(b, (int)part, base + (int)v[0], base + (int)v[1], base + (int)v[2], T ? uv : NULL);
+    }
+    free(P); free(T); free(I); return 1;
+}
+static void mat4mul(const double *A, const double *B, double *O) { for (int c = 0; c < 4; c++) for (int r = 0; r < 4; r++) { double s = 0; for (int k = 0; k < 4; k++) s += A[k * 4 + r] * B[c * 4 + k]; O[c * 4 + r] = s; } }
+static int gNode(GL *g, MB *b, long ni, const double *PM, unsigned char *seen, int depth, GMat *mt) {
+    JN *n = ji(jg(g->root, "nodes"), ni); if (!n || seen[ni] || depth > 64) return 1;   /* 고리 · 두 번 나오는 마디는 한 번만 */
+    seen[ni] = 1;
+    double L[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, W[16];
+    JN *mj = jg(n, "matrix");
+    if (jlen(mj) == 16) for (int k = 0; k < 16; k++) L[k] = jnum(mj->a[k], L[k]);   /* 열 우선 */
+    else {   /* T · R (사원수 x y z w) · S */
+        JN *tj = jg(n, "translation"), *rj = jg(n, "rotation"), *sj = jg(n, "scale");
+        double t[3], s[3], q[4]; for (int k = 0; k < 3; k++) { t[k] = jnum(ji(tj, k), 0); s[k] = jnum(ji(sj, k), 1); } for (int k = 0; k < 4; k++) q[k] = jnum(ji(rj, k), k == 3);
+        double ql = sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]); if (ql > 1e-12) for (int k = 0; k < 4; k++) q[k] /= ql; else { q[0] = q[1] = q[2] = 0; q[3] = 1; }
+        double x = q[0], y = q[1], z = q[2], w = q[3];
+        double R[3][3] = {{1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)}, {2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)}, {2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)}};
+        for (int c = 0; c < 3; c++) for (int r = 0; r < 3; r++) L[c * 4 + r] = R[r][c] * s[c];
+        for (int k = 0; k < 3; k++) L[12 + k] = t[k];
+    }
+    mat4mul(PM, L, W);
+    if (jg(n, "mesh")) {
+        long mi = jint(jg(n, "mesh"), -1); JN *ms = ji(jg(g->root, "meshes"), mi), *pa = jg(ms, "primitives"); if (!ms) return gErr(g, "메쉬 %ld 이(가) 없습니다", mi);
+        for (int k = 0; k < jlen(pa); k++) if (!gPrim(g, b, pa->a[k], W, mt)) return 0;
+    }
+    JN *ch = jg(n, "children");
+    for (int k = 0; k < jlen(ch); k++) if (!gNode(g, b, jint(ch->a[k], -1), W, seen, depth + 1, mt)) return 0;
+    return 1;
+}
+/* glTF 2.0 — .gltf (JSON + 바깥 .bin · 그림 · data: 주소) · .glb (한 파일 · 안에 든 그림)
+ *   장면 (scene · 없으면 0번 · 장면이 없으면 부모 없는 마디 · 마디도 없으면 모든 메쉬) 의 메쉬에 마디 변환 (matrix · TRS) 을 곱해 한 모델로
+ *   부분 = 재질마다 (baseColorFactor → 색 · baseColorTexture → 텍스쳐) · 삼각형 · 띠 · 부채 (점 · 선은 건너뜀) · 스킨 · 애니메이션 · 모프는 읽지 않음 (모양만) */
+static Model3 *m3_load_gltf(const char *path, char *err, int en) {
+    size_t n; const unsigned char *d = proj_bytes(path, &n);
+    if (!d) { snprintf(err, en, "프로젝트에 '%s' 파일이 없습니다", path); return NULL; }
+    const char *js = (const char *)d, *je = js + n; const unsigned char *bin = NULL; size_t binN = 0;
+    if (n >= 12 && !memcmp(d, "glTF", 4)) {   /* glb: 머리 12 바이트 · 조각 (길이 · 종류 · 내용) — JSON 하나 + BIN 하나 */
+        uint32_t ver = le32(d + 4), tot = le32(d + 8);
+        if (ver != 2) { snprintf(err, en, "%s: glTF %u 판은 읽지 않습니다 (2.0 만)", path, ver); return NULL; }
+        if (tot > n) { snprintf(err, en, "%s: glb 파일이 잘렸습니다", path); return NULL; }
+        js = je = NULL;
+        for (size_t off = 12; off + 8 <= tot; ) {
+            uint32_t cl = le32(d + off), ty = le32(d + off + 4);
+            if (cl > tot - off - 8) { snprintf(err, en, "%s: glb 조각의 길이가 파일 밖을 가리킵니다", path); return NULL; }
+            if (ty == 0x4E4F534A && !js) { js = (const char *)d + off + 8; je = js + cl; }
+            else if (ty == 0x004E4942 && !bin) { bin = d + off + 8; binN = cl; }
+            off += 8 + (size_t)cl;
+        }
+        if (!js) { snprintf(err, en, "%s: glb 에 JSON 조각이 없습니다", path); return NULL; }
+    }
+    if (je - js >= 3 && !memcmp(js, "\xEF\xBB\xBF", 3)) js += 3;
+    JP jp = {js, je, 0, 0}; JN *root = jpVal(&jp);
+    if (!root || root->k != 'o') { jnFree(root); snprintf(err, en, "%s: glTF 의 JSON 을 읽지 못했습니다", path); return NULL; }
+    const char *ver = jstr(jg(jg(root, "asset"), "version"));
+    if (*ver && ver[0] != '2') { snprintf(err, en, "%s: glTF %.20s 판은 읽지 않습니다 (2.0 만)", path, ver); jnFree(root); return NULL; }
+    GL g = {root, NULL, 0, path, err, en, 0, NULL, 0};
+    JN *bufs = jg(root, "buffers"); g.nbuf = jlen(bufs); g.buf = jb_calloc(sizeof(GBuf) * (g.nbuf + 1));
+    for (int i = 0; i < g.nbuf && !g.bad; i++) {
+        JN *bj = bufs->a[i], *uj = jg(bj, "uri"); double bl = jnum(jg(bj, "byteLength"), -1); size_t k = 0; const unsigned char *p;
+        if (uj) p = gUri(&g, jstr(uj), &k, &g.buf[i].own, "버퍼");
+        else { p = bin; k = binN; if (!p) gErr(&g, "버퍼 %d 에 uri 가 없고 glb 의 BIN 조각도 없습니다", i); }
+        if (g.bad) break;
+        if (!(bl >= 0 && bl <= (double)k)) { gErr(&g, "버퍼 %d 의 byteLength (%.0f) 가 실제 크기 (%zu) 보다 큽니다", i, bl, k); break; }
+        g.buf[i].b = p; g.buf[i].n = (size_t)bl;
+    }
+    MB b; Model3 *m = mbNew(path, &b);
+    JN *nodes = jg(root, "nodes"); GMat mt = {NULL, NULL, jlen(jg(root, "materials")), -1};
+    mt.part = jb_alloc(sizeof(int) * (mt.nmat + 1)); mt.tc = jb_alloc(sizeof(int) * (mt.nmat + 1)); for (int i = 0; i < mt.nmat; i++) mt.part[i] = -1;
+    int nn = jlen(nodes); unsigned char *seen = jb_calloc(nn + 1);
+    static const double ID[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    if (!g.bad) {
+        JN *scs = jg(root, "scenes"), *sc = ji(scs, jint(jg(root, "scene"), 0)); if (!sc) sc = ji(scs, 0);
+        JN *rn = jg(sc, "nodes");
+        if (sc) { for (int k = 0; k < jlen(rn) && !g.bad; k++) gNode(&g, &b, jint(rn->a[k], -1), ID, seen, 0, &mt); }
+        else if (nn) {   /* 장면이 없음: 부모 없는 마디 */
+            unsigned char *child = jb_calloc(nn + 1);
+            for (int i = 0; i < nn; i++) { JN *ch = jg(nodes->a[i], "children"); for (int k = 0; k < jlen(ch); k++) { long c = jint(ch->a[k], -1); if (c >= 0 && c < nn) child[c] = 1; } }
+            for (int i = 0; i < nn && !g.bad; i++) if (!child[i]) gNode(&g, &b, i, ID, seen, 0, &mt);
+            free(child);
+        } else {   /* 마디도 없음: 모든 메쉬 */
+            JN *ms = jg(root, "meshes");
+            for (int i = 0; i < jlen(ms) && !g.bad; i++) { JN *pa = jg(ms->a[i], "primitives"); for (int k = 0; k < jlen(pa) && !g.bad; k++) gPrim(&g, &b, pa->a[k], ID, &mt); }
+        }
+    }
+    for (int i = 0; i < g.nbuf; i++) free(g.buf[i].own);
+    free(g.buf); free(g.img); free(mt.part); free(mt.tc); free(seen); jnFree(root);
+    if (!g.bad && (!m->nv || !mbTris(&b))) { snprintf(err, en, "'%s' 에 삼각형 메쉬가 없습니다", path); g.bad = 1; }
+    if (g.bad) { m3Free(m, &b); return NULL; }
+    free(b.capt); return m;
+}
+
+/* 꼭짓점 합치기 (STL 은 삼각형마다 꼭짓점 3 개를 따로 적음) — 좌표가 같으면 같은 꼭짓점 */
+typedef struct { int *t; unsigned cap, n; } VH;
+static unsigned vhHash(const double *p) { uint64_t h = 1469598103934665603ULL; for (int k = 0; k < 3; k++) { double v = p[k] + 0.0; uint64_t u; memcpy(&u, &v, 8); h = (h ^ u) * 1099511628211ULL; h ^= h >> 29; } return (unsigned)(h ^ h >> 32); }
+static int vhGet(VH *h, MB *b, double x, double y, double z) {
+    Model3 *m = b->m;
+    if ((h->n + 1) * 2 > h->cap) {
+        unsigned nc = h->cap ? h->cap * 2 : 1024; free(h->t); h->t = jb_alloc(sizeof(int) * nc); memset(h->t, 0xff, sizeof(int) * nc); h->cap = nc;
+        for (int i = 0; i < m->nv; i++) { unsigned k = vhHash(m->v[i]) & (nc - 1); while (h->t[k] >= 0) k = (k + 1) & (nc - 1); h->t[k] = i; }
+    }
+    double p[3] = {x + 0.0, y + 0.0, z + 0.0}; unsigned k = vhHash(p) & (h->cap - 1);   /* + 0.0: -0 → 0 */
+    while (h->t[k] >= 0) { const double *q = m->v[h->t[k]]; if (q[0] == p[0] && q[1] == p[1] && q[2] == p[2]) return h->t[k]; k = (k + 1) & (h->cap - 1); }
+    h->n++; return h->t[k] = mbV(b, p[0], p[1], p[2]);
+}
+/* STL — 바이너리 (크기 = 84 + 50 × 삼각형 수 로 가림 · "solid" 로 시작해도) · 글자 (vertex · outer loop 마다 부채꼴) · 부분 하나 (흰색 · UV 없음) */
+static Model3 *m3_load_stl(const char *path, char *err, int en) {
+    size_t n; const unsigned char *d = proj_bytes(path, &n);
+    if (!d) { snprintf(err, en, "프로젝트에 '%s' 파일이 없습니다", path); return NULL; }
+    MB b; Model3 *m = mbNew(path, &b); int P = mbPart(&b, "#ffffff"); VH h = {0}; const char *why = NULL;
+    if (n >= 84 && 84 + 50 * (uint64_t)le32(d + 80) == n) {
+        uint32_t nt = le32(d + 80);
+        if (nt > M3_MAXT) why = "삼각형이 너무 많습니다";
+        for (uint32_t i = 0; i < nt && !why; i++) {
+            const unsigned char *q = d + 84 + (size_t)i * 50 + 12; int v[3], ok = 1;
+            for (int z = 0; z < 3 && ok; z++) { double x = lef32(q + z * 12), y = lef32(q + z * 12 + 4), w = lef32(q + z * 12 + 8); if (!isfinite(x) || !isfinite(y) || !isfinite(w)) ok = 0; else v[z] = vhGet(&h, &b, x, y, w); }
+            if (ok && v[0] != v[1] && v[1] != v[2] && v[0] != v[2]) mbTri(&b, P, v[0], v[1], v[2], NULL);
+        }
+    } else {   /* 글자 STL (프로젝트 파일은 끝에 0 이 있음 · 0 에서 멈춤) */
+        const char *s = (const char *)d, *e = s + n; int lv[64], nl = 0;
+        while (s < e && *s && !why) {
+            while (s < e && *s && isspace((unsigned char)*s)) s++;
+            const char *w = s; while (s < e && *s && !isspace((unsigned char)*s)) s++;
+            size_t L = (size_t)(s - w);
+            if (wordIs(w, L, "vertex")) {
+                double c[3]; for (int k = 0; k < 3 && !why; k++) { char *z; c[k] = strtod(s, &z); if (z == s || !isfinite(c[k])) why = "vertex 다음에 수 3 개가 필요합니다"; else s = z; }
+                if (why) break;
+                if (m->nv >= M3_MAXV) why = "꼭짓점이 너무 많습니다";
+                else if (nl < 64) lv[nl++] = vhGet(&h, &b, c[0], c[1], c[2]);
+            } else if (wordIs(w, L, "endloop") || wordIs(w, L, "endfacet")) {
+                for (int k = 1; k + 1 < nl; k++) if (lv[0] != lv[k] && lv[k] != lv[k + 1] && lv[0] != lv[k + 1]) mbTri(&b, P, lv[0], lv[k], lv[k + 1], NULL);
+                nl = 0;
+                if (m->p[P].ntri > M3_MAXT) why = "삼각형이 너무 많습니다";
+            }
+        }
+    }
+    free(h.t);
+    if (!why && (!m->nv || !m->p[P].ntri)) why = "삼각형이 없습니다 (STL 이 아니거나 비었습니다)";
+    if (why) { snprintf(err, en, "%s: %s", path, why); m3Free(m, &b); return NULL; }
+    free(b.capt); return m;
+}
+
+/* PLY — ascii · binary_little_endian · binary_big_endian · vertex (x y z · s t / u v · red green blue) · face (vertex_indices 목록 · 부채꼴 · texcoord 목록) · 다른 요소는 건너뜀
+ *   부분 하나 — 꼭짓점 색이 있으면 그 평균이 부분 색 (부분은 색이 하나) · UV 는 .obj 처럼 위 = v 1 */
+enum { PY_I8 = 1, PY_U8, PY_I16, PY_U16, PY_I32, PY_U32, PY_F32, PY_F64 };
+static int plyType(const char *t) {
+    static const char *N[][2] = {{"char","int8"},{"uchar","uint8"},{"short","int16"},{"ushort","uint16"},{"int","int32"},{"uint","uint32"},{"float","float32"},{"double","float64"}};
+    for (int i = 0; i < 8; i++) if (!strcmp(t, N[i][0]) || !strcmp(t, N[i][1])) return i + 1;
+    return 0;
+}
+static const int PY_SZ[] = {0, 1, 1, 2, 2, 4, 4, 4, 8};
+typedef struct { const unsigned char *p, *e; int fmt; } PR;   /* fmt 0 = ascii · 1 = 리틀 · 2 = 빅 엔디언 */
+static int plyRd(PR *r, int t, double *out) {
+    if (!r->fmt) {
+        while (r->p < r->e && isspace(*r->p)) r->p++;
+        char nb[64]; int L = 0; while (r->p < r->e && L < 63 && *r->p && !isspace(*r->p)) nb[L++] = (char)*r->p++;
+        nb[L] = 0; char *z; *out = strtod(nb, &z); return L && !*z && isfinite(*out);
+    }
+    int sz = PY_SZ[t]; if (r->e - r->p < sz) return 0;
+    unsigned char q[8]; for (int i = 0; i < sz; i++) q[i] = r->p[r->fmt == 2 ? sz - 1 - i : i]; r->p += sz;
+    switch (t) {
+        case PY_I8: *out = (signed char)q[0]; break; case PY_U8: *out = q[0]; break;
+        case PY_I16: *out = (short)(q[0] | q[1] << 8); break; case PY_U16: *out = q[0] | q[1] << 8; break;
+        case PY_I32: *out = (int32_t)le32(q); break; case PY_U32: *out = le32(q); break;
+        case PY_F32: *out = lef32(q); break;
+        default: { uint64_t u = 0; for (int i = 7; i >= 0; i--) u = u << 8 | q[i]; double v; memcpy(&v, &u, 8); *out = v; break; }
+    }
+    return isfinite(*out);
+}
+typedef struct { char name[32]; int t, lt; } PProp;   /* lt = 목록의 개수 형식 (0 = 목록 아님) */
+typedef struct { char name[32]; long cnt; int np; PProp p[32]; } PElem;
+static Model3 *m3_load_ply(const char *path, char *err, int en) {
+    size_t n; const unsigned char *d = proj_bytes(path, &n);
+    if (!d) { snprintf(err, en, "프로젝트에 '%s' 파일이 없습니다", path); return NULL; }
+    if (n < 4 || memcmp(d, "ply", 3) || (d[3] != '\n' && d[3] != '\r')) { snprintf(err, en, "%s: PLY 파일이 아닙니다 (첫 줄이 ply 여야 합니다)", path); return NULL; }
+    static PElem el[16]; int ne = 0, fmt = -1; const unsigned char *s = d, *e = d + n, *body = NULL; const char *why = NULL;
+    while (s < e && !why) {   /* 머리 (줄마다 · end_header 까지) */
+        const unsigned char *le = memchr(s, '\n', (size_t)(e - s)); if (!le) le = e;
+        char line[256]; size_t L = (size_t)(le - s); if (L >= sizeof line) L = sizeof line - 1; memcpy(line, s, L); line[L] = 0; if (L && line[L - 1] == '\r') line[--L] = 0;
+        s = le < e ? le + 1 : e;
+        char a[64] = "", b2[64] = "", c[64] = "", d2[64] = "", e2[64] = ""; int k = sscanf(line, "%63s %63s %63s %63s %63s", a, b2, c, d2, e2);
+        if (!strcmp(a, "end_header")) { body = s; break; }
+        if (!strcmp(a, "format")) fmt = !strcmp(b2, "ascii") ? 0 : !strcmp(b2, "binary_little_endian") ? 1 : !strcmp(b2, "binary_big_endian") ? 2 : -2;
+        else if (!strcmp(a, "element") && k >= 3) {
+            char *z; double cnt = strtod(c, &z);
+            if (ne == 16) why = "요소가 너무 많습니다";
+            else if (*z || !(cnt >= 0 && cnt <= M3_MAXT)) why = "요소의 개수가 올바르지 않거나 너무 큽니다";
+            else { PElem *E = &el[ne++]; memset(E, 0, sizeof *E); snprintf(E->name, sizeof E->name, "%s", b2); E->cnt = (long)cnt; }
+        } else if (!strcmp(a, "property") && ne) {
+            PElem *E = &el[ne - 1]; if (E->np == 32) { why = "속성이 너무 많습니다"; break; }
+            PProp *p = &E->p[E->np++];
+            if (!strcmp(b2, "list")) { p->lt = plyType(c); p->t = plyType(d2); snprintf(p->name, sizeof p->name, "%s", e2); if (!p->lt || p->lt >= PY_F32 || !p->t) why = "목록 속성의 형식이 올바르지 않습니다"; }
+            else { p->t = plyType(b2); snprintf(p->name, sizeof p->name, "%s", c); if (!p->t) why = "속성 형식을 모릅니다"; }
+        }
+    }
+    if (!why && !body) why = "머리에 end_header 가 없습니다";
+    if (!why && fmt < 0) why = "형식 (format ascii · binary_little_endian · binary_big_endian) 이 없거나 모릅니다";
+    if (why) { snprintf(err, en, "%s: PLY %s", path, why); return NULL; }
+    MB b; Model3 *m = mbNew(path, &b); int P = mbPart(&b, "#ffffff");
+    double (*vuv)[2] = NULL; int hasUV = 0; long nCol = 0; double cs[3] = {0, 0, 0};
+    int *fi = NULL, *fn = NULL; float *ft = NULL; unsigned char *fT = NULL; long nfi = 0, cfi = 0, nf = 0, cf = 0;   /* 면: 꼭짓점 번호를 이어 붙임 (fn = 면마다 개수) · ft = 번호마다 UV 2 개 (texcoord) · fT = 그 면에 UV 가 있음 */
+    static float tcb[2048];
+    PR r = {body, e, fmt};
+    for (int ei = 0; ei < ne && !why; ei++) {
+        PElem *E = &el[ei]; int isV = !strcmp(E->name, "vertex"), isF = !strcmp(E->name, "face");
+        int ix = -1, iy = -1, iz = -1, iu = -1, iv = -1, ic[3] = {-1, -1, -1}, ivi = -1, itc = -1;
+        for (int k = 0; k < E->np; k++) {
+            const char *nm = E->p[k].name; int li = E->p[k].lt != 0;
+            if (isV && !li) {
+                if (!strcmp(nm, "x")) ix = k; else if (!strcmp(nm, "y")) iy = k; else if (!strcmp(nm, "z")) iz = k;
+                else if (!strcmp(nm, "s") || !strcmp(nm, "u") || !strcmp(nm, "texture_u") || !strcmp(nm, "texture_s")) iu = k;
+                else if (!strcmp(nm, "t") || !strcmp(nm, "v") || !strcmp(nm, "texture_v") || !strcmp(nm, "texture_t")) iv = k;
+                else if (!strcmp(nm, "red") || !strcmp(nm, "diffuse_red")) ic[0] = k;
+                else if (!strcmp(nm, "green") || !strcmp(nm, "diffuse_green")) ic[1] = k;
+                else if (!strcmp(nm, "blue") || !strcmp(nm, "diffuse_blue")) ic[2] = k;
+            }
+            if (isF && li) { if (!strcmp(nm, "vertex_indices") || !strcmp(nm, "vertex_index")) ivi = k; else if (!strcmp(nm, "texcoord")) itc = k; }
+        }
+        int col = ic[0] >= 0 && ic[1] >= 0 && ic[2] >= 0;
+        if (isF && itc >= 0 && cfi && !ft) ft = jb_calloc(sizeof(float) * 2 * cfi);
+        if (isV) {
+            if (ix < 0 || iy < 0 || iz < 0) { why = "vertex 에 x · y · z 가 없습니다"; break; }
+            if (m->nv || E->cnt > M3_MAXV) { why = "vertex 요소가 둘이거나 너무 큽니다"; break; }
+            hasUV = iu >= 0 && iv >= 0; if (hasUV) vuv = jb_alloc(sizeof(double) * 2 * (E->cnt + 1));
+        }
+        for (long i = 0; i < E->cnt && !why; i++) {
+            double val[32] = {0}; int ntc = 0;
+            for (int k = 0; k < E->np && !why; k++) {
+                PProp *p = &E->p[k];
+                if (!p->lt) { if (!plyRd(&r, p->t, &val[k])) why = "내용이 머리와 맞지 않거나 잘렸습니다"; continue; }
+                double cn; if (!plyRd(&r, p->lt, &cn) || cn < 0 || cn > 1024 || cn != floor(cn)) { why = "목록의 개수가 올바르지 않습니다 (0 ~ 1024)"; break; }
+                int c = (int)cn; val[k] = c;
+                if (isF && k == ivi) {
+                    if (nfi + c > cfi) { cfi = (nfi + c) * 2 + 64; if (cfi > (long)M3_MAXT * 2) { why = "면이 너무 많습니다"; break; } fi = jb_realloc(fi, sizeof(int) * cfi); if (itc >= 0 || ft) ft = jb_realloc(ft, sizeof(float) * 2 * cfi); }
+                    for (int q = 0; q < c && !why; q++) { double x; if (!plyRd(&r, p->t, &x) || x < 0 || x != floor(x) || x >= M3_MAXV) why = "면의 꼭짓점 번호가 올바르지 않습니다"; else fi[nfi + q] = (int)x; }
+                } else for (int q = 0; q < c && !why; q++) {
+                    double x; if (!plyRd(&r, p->t, &x)) why = "내용이 머리와 맞지 않거나 잘렸습니다";
+                    else if (isF && k == itc && q < 2048) { tcb[q] = (float)x; ntc = q + 1; }
+                }
+            }
+            if (why) break;
+            if (isV) {
+                mbV(&b, val[ix], val[iy], val[iz]);
+                if (hasUV) { vuv[i][0] = val[iu]; vuv[i][1] = 1 - val[iv]; }
+                if (col) { for (int z = 0; z < 3; z++) cs[z] += E->p[ic[z]].t >= PY_F32 ? val[ic[z]] : val[ic[z]] / 255.0; nCol++; }
+            } else if (isF && ivi >= 0) {
+                int c = (int)val[ivi];
+                if (nf == cf) { cf = cf ? cf * 2 : 256; fn = jb_realloc(fn, sizeof(int) * cf); fT = jb_realloc(fT, cf); }
+                fn[nf] = c; fT[nf] = itc >= 0 && ntc == c * 2;
+                if (fT[nf]) for (int q = 0; q < c; q++) { ft[(nfi + q) * 2] = tcb[q * 2]; ft[(nfi + q) * 2 + 1] = 1 - tcb[q * 2 + 1]; }
+                nfi += c; nf++;
+            }
+        }
+    }
+    long o = 0;
+    for (long f = 0; f < nf && !why; o += fn[f], f++) {
+        int c = fn[f];
+        for (int k = 0; k < c; k++) if (fi[o + k] >= m->nv) { snprintf(err, en, "%s: 면 %ld 의 꼭짓점 번호 %d 이(가) 없습니다 (꼭짓점 %d 개)", path, f, fi[o + k], m->nv); why = ""; break; }
+        for (int k = 1; k + 1 < c && !why; k++) {
+            int q[3] = {0, k, k + 1}, v[3] = {fi[o], fi[o + k], fi[o + k + 1]}; if (v[0] == v[1] || v[1] == v[2] || v[0] == v[2]) continue;
+            float uv[6]; int has = fT[f] || hasUV;
+            for (int z = 0; z < 3 && has; z++) { if (fT[f]) { uv[z * 2] = ft[(o + q[z]) * 2]; uv[z * 2 + 1] = ft[(o + q[z]) * 2 + 1]; } else { uv[z * 2] = (float)vuv[v[z]][0]; uv[z * 2 + 1] = (float)vuv[v[z]][1]; } }
+            mbTri(&b, P, v[0], v[1], v[2], has ? uv : NULL);
+        }
+        if (m->p[P].ntri > M3_MAXT) why = "삼각형이 너무 많습니다";
+    }
+    free(vuv); free(fi); free(ft); free(fn); free(fT);
+    if (!why && (!m->nv || !m->p[P].ntri)) why = "면이 없습니다 (vertex · face 가 필요합니다)";
+    if (why) { if (*why) snprintf(err, en, "%s: PLY %s", path, why); m3Free(m, &b); return NULL; }
+    if (nCol) hex3(cs[0] / nCol, cs[1] / nCol, cs[2] / nCol, m->p[P].color);
+    free(b.capt); return m;
+}
+/* 확장자로 고름 — obj · gltf · glb · stl · ply (jb_is_obj 와 같은 목록) */
+Model3 *m3_load(const char *path, char *err, int en) {
+    const char *x = strrchr(path, '.'); char e[8] = "";
+    if (x) for (int i = 0; i < 7 && x[1 + i]; i++) { e[i] = (char)tolower((unsigned char)x[1 + i]); e[i + 1] = 0; }
+    if (!strcmp(e, "gltf") || !strcmp(e, "glb")) return m3_load_gltf(path, err, en);
+    if (!strcmp(e, "stl")) return m3_load_stl(path, err, en);
+    if (!strcmp(e, "ply")) return m3_load_ply(path, err, en);
+    return m3_load_obj(path, err, en);
 }
 /* 등치면 (Fluwery 액체 표면 · 0.9.3c) — 격자 f (nx × ny × nz 점 · x 가 가장 빠름 · 점 사이 cs · 첫 점 org) 에서 iso 보다 큰 쪽이 안
  *   칸마다 0–7 대각선을 같이 쓰는 사면체 6 개로 나눠 (marching tetrahedra · 표가 필요 없고 이웃 칸과 틈이 없음) 삼각형을 out 에 (꼭짓점 셋씩 · 밖에서 볼 때 시계 반대)
