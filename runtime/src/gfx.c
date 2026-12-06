@@ -5035,11 +5035,12 @@ static int boxCall(Node *c, Env *env, const char *n) {
 }
 /* ---------- (0.9.6b) Emulator 편집 채널 — emu.c 가 제어 파일의 cmd 를 GIL 안에서 넘김 · 답은 글 (탭으로 나눈 줄)
  *   pick X Y          창 픽셀 (X, Y) 의 가장 앞 오브젝트 → "ok\t부분\t묶음\t위 묶음…" (없으면 "ok")
- *   info id · list    "id\t종류 (3d · 2d · group)\tx\ty\tz\tsx\tsy\tsz\trx\try\trz\t파일\t줄\t든 묶음" (list = 면 · 카메라 · 내부 것을 뺀 모두)
- *   set id pos|scale|rot x y z    실행 중에만 바꿈 (코드는 그대로) · 묶음 · 부분은 서로 맞춤
+ *   info id · list    "id\t종류 (3d · 2d · group)\tx\ty\tz\tsx\tsy\tsz\trx\try\trz\t파일\t줄\t든 묶음\t피벗 있음 (0 · 1)\t피벗 x y z" (list = 면 · 카메라 · 내부 것을 뺀 모두)
+ *   set id pos|scale|rot|cm|cml x y z    실행 중에만 바꿈 (cm = 피벗 세계 좌표 · cml = setCenter 값) (코드는 그대로) · 묶음 · 부분은 서로 맞춤
  *   cam on ex ey ez ax ay az [fov] · cam off · cam get    자유 시점 (게임 카메라 대신 그림 · 게임 코드의 카메라는 그대로 둠)
  *   outline [id] · collider on|off
- *   edit on|off · tool move|scale|rot · sel [id] (= outline) · state → "ok\t편집\t도구\t고른 것\t바뀐 횟수\t자유 시점"
+ *   shot 파일 → 지금 화면을 PNG · BMP 로 (시험 · 예시)
+ *   edit on|off · tool move|scale|rot|pivot · sel [id] (= outline) · state → "ok\t편집\t도구\t고른 것\t바뀐 횟수\t자유 시점"
  *   model id → ModelList 로 넘길 모델 (node · face 줄 · emuModel)
  *   gizmo → 손잡이 가운데 · 축 끝 (창 픽셀)
  *   mouse down|move|up|rdown|rup|mdown|mup X Y · mouse wheel D — 편집 모드의 마우스와 같은 길 (시험 · render.c rd_emu_mouse) */
@@ -5048,8 +5049,10 @@ static void emuInfo(Obj *o, char *out, int cap) {
     const char *k = o->kind == OK_M3D ? (o->m3 && o->m3->grp ? "group" : "3d") : "2d";
     double z = o->m3 ? o->m3->z : 0, sz = o->m3 ? o->m3->sz : 1, r[3] = {0, 0, o->kind == OK_M3D ? 0 : o->angle};
     if (o->m3) memcpy(r, o->m3->rot, sizeof r);
-    snprintf(out, cap, "%s\t%s\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%s\t%d\t%s", o->id, k, o->pos[0], o->pos[1], z, o->scale[0], o->scale[1], sz, r[0], r[1], r[2],
-        o->srcFile ? o->srcFile : "", o->srcLine, o->m3 && o->m3->gpar ? o->m3->gpar->id : "");
+    double cm[3] = {0, 0, 0}; int hb = o->m3 ? (o->m3->body == 1 || o->m3->body == 2) && !o->m3->grp : o->hasCol;   /* 피벗 (몸 · 콜라이더 기준 · 돌리기 전) */
+    if (o->m3) memcpy(cm, o->m3->bcom, sizeof cm); else { cm[0] = o->cCom[0]; cm[1] = o->cCom[1]; }
+    snprintf(out, cap, "%s\t%s\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%s\t%d\t%s\t%d\t%g\t%g\t%g", o->id, k, o->pos[0], o->pos[1], z, o->scale[0], o->scale[1], sz, r[0], r[1], r[2],
+        o->srcFile ? o->srcFile : "", o->srcLine, o->m3 && o->m3->gpar ? o->m3->gpar->id : "", hb, cm[0], cm[1], cm[2]);
 }
 static int emuListed(Obj *o) { return !o->dead && o->kind != OK_F3D && !o->cam && o->id[0] != '\x01' && o->kind != OK_NONE; }
 /* ModelList 줄: node	id	종류	위 묶음	x y z	rx ry rz	sx sy sz	색	몸 (0 없음 1 상자 2 공 3 묶음)	몸 크기 x y z	반지름	몸 어긋남 x y z
@@ -5098,7 +5101,18 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
         } else if (!strcmp(w[2], "rot")) {
             if (m) memcpy(m->rot, v, sizeof v); else o->angle = v[2];
             if (m && m->grp) grpSync(o);
-        } else { snprintf(out, cap, "err pos · scale · rot 중 하나"); return; }
+        } else if (!strcmp(w[2], "cml")) {   /* 피벗 (몸 · 콜라이더 기준 · 돌리기 전 좌표 그대로 = setCenter 의 값) */
+            if (m) { if (m->grp || m->body < 1 || m->body > 2) { snprintf(out, cap, "err 피벗은 jook 몸 (setBox · setBall) 이 있는 3D 오브젝트만"); return; } memcpy(m->bcom, v, sizeof v); if (m->gpar) grpCalcUp(o); }
+            else { if (!o->hasCol) { snprintf(out, cap, "err 피벗은 콜라이더가 있는 2D 오브젝트만"); return; } o->cCom[0] = v[0]; o->cCom[1] = v[1]; o->cRot = 1; }
+        } else if (!strcmp(w[2], "cm")) {   /* 피벗 (무게 중심 · 세계 좌표로 받아 몸 · 콜라이더 기준 돌리기 전 좌표로) */
+            if (m) { if (m->grp || m->body < 1 || m->body > 2) { snprintf(out, cap, "err 피벗은 jook 몸 (setBox · setBall) 이 있는 3D 오브젝트만"); return; }
+                double c[3], R[9], d[3]; bodyC(o, c); rotMat(m->rot, R); for (int q = 0; q < 3; q++) d[q] = v[q] - c[q];
+                for (int q = 0; q < 3; q++) m->bcom[q] = R[q] * d[0] + R[3 + q] * d[1] + R[6 + q] * d[2];
+                if (m->gpar) grpCalcUp(o); }
+            else { if (!o->hasCol) { snprintf(out, cap, "err 피벗은 콜라이더가 있는 2D 오브젝트만"); return; }
+                double r = o->angle * D2R, ca = cos(r), sa = sin(r), dx = v[0] - nudX(o) - o->pos[0], dy = v[1] - nudY(o) - o->pos[1];
+                o->cCom[0] = dx * ca + dy * sa - o->colOff[0]; o->cCom[1] = -dx * sa + dy * ca - o->colOff[1]; o->cRot = 1; }
+        } else { snprintf(out, cap, "err pos · scale · rot · cm 중 하나"); return; }
         if (m && (m->gpar || m->grp)) { if (m->grp) grpSync(o); grpCalcUp(o); }
         redraw(); snprintf(out, cap, "ok"); return;
     }
@@ -5117,8 +5131,8 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
     }
     if (!strcmp(w[0], "outline") || !strcmp(w[0], "sel")) { EMU_OUTLINE = n >= 2 ? jb_in(w[1]) : NULL; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
     if (!strcmp(w[0], "edit") && n >= 2) { EMU_EDIT = !strcmp(w[1], "on"); EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
-    if (!strcmp(w[0], "tool") && n >= 2) { int t = !strcmp(w[1], "move") ? 0 : !strcmp(w[1], "scale") ? 1 : !strcmp(w[1], "rot") ? 2 : -1; if (t < 0) { snprintf(out, cap, "err move · scale · rot 중 하나"); return; } EMU_TOOL = t; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
-    if (!strcmp(w[0], "state")) { snprintf(out, cap, "ok\t%d\t%s\t%s\t%d\t%d", EMU_EDIT, EMU_TOOL == 0 ? "move" : EMU_TOOL == 1 ? "scale" : "rot", EMU_OUTLINE ? EMU_OUTLINE : "", EMU_SEQ, EMU_CAM_ON); return; }
+    if (!strcmp(w[0], "tool") && n >= 2) { int t = !strcmp(w[1], "move") ? 0 : !strcmp(w[1], "scale") ? 1 : !strcmp(w[1], "rot") ? 2 : !strcmp(w[1], "pivot") ? 3 : -1; if (t < 0) { snprintf(out, cap, "err move · scale · rot · pivot 중 하나"); return; } EMU_TOOL = t; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
+    if (!strcmp(w[0], "state")) { snprintf(out, cap, "ok\t%d\t%s\t%s\t%d\t%d", EMU_EDIT, EMU_TOOL == 0 ? "move" : EMU_TOOL == 1 ? "scale" : EMU_TOOL == 2 ? "rot" : "pivot", EMU_OUTLINE ? EMU_OUTLINE : "", EMU_SEQ, EMU_CAM_ON); return; }
     if (!strcmp(w[0], "model") && n >= 2) {   /* ModelList 로 넘길 모델 (묶음이면 그 안 전부) */
         Obj *o = obj_get(jb_in(w[1])); if (!o || o->dead) { snprintf(out, cap, "err '%s' 이(가) 없습니다", w[1]); return; }
         if (o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
@@ -5126,6 +5140,7 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
         int L = snprintf(out, cap, "ok"); emuModel(o, NULL, out, cap, &L); return;
     }
     if (!strcmp(w[0], "gizmo")) { rd_emu_gizmo(out, cap); return; }
+    if (!strcmp(w[0], "shot") && n >= 2) { const char *q = cmd; while (*q == ' ') q++; q += 4; while (*q == ' ') q++; rd_paint(); snprintf(out, cap, rd_shot(q) ? "ok" : "err 저장 못 함"); return; }   /* 지금 화면을 파일로 (시험 · 예시 그림) */
     if (!strcmp(w[0], "mouse") && n >= 3) {
         static const char *K[] = {"down", "move", "up", "rdown", "rup", "mdown", "mup", "wheel"}; int k = -1; for (int i = 0; i < 8; i++) if (!strcmp(w[1], K[i])) k = i;
         if (k < 0) { snprintf(out, cap, "err mouse down|move|up|rdown|rup|mdown|mup|wheel"); return; }
@@ -5160,8 +5175,12 @@ int gfx_emu_outline(double *c, double *h, double *R, int *dim) {
 int gfx_emu_pivot(double *p, double *R, double *s, double *rot, int *dim) {   /* (0.9.6b) 손잡이 자리 = 오브젝트의 pos (묶음 = 무게 중심) · R = 돌림 · s = 크기 · rot = 각도 */
     if (!EMU_OUTLINE) return 0; Obj *o = obj_get(EMU_OUTLINE); if (!o || o->dead || !live(o) || o->kind == OK_F3D) return 0;
     static const double I[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-    if (o->kind == OK_M3D && o->m3) { *dim = o->m3->grp ? 4 : 3; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3->z; rotMat(o->m3->rot, R); s[0] = o->scale[0]; s[1] = o->scale[1]; s[2] = o->m3->sz; memcpy(rot, o->m3->rot, sizeof(double) * 3); return 1; }
-    *dim = o->ui ? 5 : 2; p[0] = o->pos[0] + nudX(o); p[1] = o->pos[1] + nudY(o); p[2] = 0; memcpy(R, I, sizeof I); s[0] = o->scale[0]; s[1] = o->scale[1]; s[2] = 1; rot[0] = rot[1] = 0; rot[2] = o->angle; return 1;
+    if (o->kind == OK_M3D && o->m3) { *dim = o->m3->grp ? 4 : 3; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3->z; rotMat(o->m3->rot, R); s[0] = o->scale[0]; s[1] = o->scale[1]; s[2] = o->m3->sz; memcpy(rot, o->m3->rot, sizeof(double) * 3);
+        if (EMU_TOOL == 3) { if (o->m3->grp || o->m3->body < 1 || o->m3->body > 2) return 0; double d[3]; bodyC(o, p); mvR(R, o->m3->bcom, d); for (int q = 0; q < 3; q++) p[q] += d[q]; }   /* 피벗 = 무게 중심 (jook 몸만) */
+        return 1; }
+    *dim = o->ui ? 5 : 2; p[0] = o->pos[0] + nudX(o); p[1] = o->pos[1] + nudY(o); p[2] = 0; memcpy(R, I, sizeof I); s[0] = o->scale[0]; s[1] = o->scale[1]; s[2] = 1; rot[0] = rot[1] = 0; rot[2] = o->angle;
+    if (EMU_TOOL == 3) { if (!o->hasCol || o->ui) return 0; colCom(o, p); p[0] += nudX(o); p[1] += nudY(o); }   /* 2D 피벗 = 콜라이더 무게 중심 */
+    return 1;
 }
 static int ojeCall(Node *c, Env *env, const char *n) {
     if (IS("setCube")) {

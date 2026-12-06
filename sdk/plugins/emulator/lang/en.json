@@ -113,5 +113,7 @@
   "ED_NOFILE": "Could not find the line that created it.",
   "ED_COPIED": "Code copied.",
   "ED_PATCHED": "Applied to code (Ctrl+Z to undo).",
-  "ED_NOML": "The ModelList plugin is not on — turn it on in Settings 「Plugins」."
+  "ED_NOML": "The ModelList plugin is not on — turn it on in Settings 「Plugins」.",
+  "ED_T_PIVOT": "Pivot",
+  "ED_PIVOT": "Pivot"
 }

@@ -1,0 +1,16 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+// (0.9.6b) Emulator 편집 손잡이 예시 · 2D (tests/emu_gizmo.py) — 콜라이더가 있는 판 (피벗 = 무게 중심)
+run{
+    dis.setDisplay();
+    dis.setDisplayColor("#101820");
+    dis.setResol(360);
+    dis.setupObject();
+    dis.setObject([0, -150], "floor", [600, 20], "#3a4152");
+    col.setCollider([0, -150], [600, 20], "floor", 0, false);
+    dis.setObject([-80, 20], "plank", [160, 30], "#ffd166");
+    col.setCollider([-80, 20], [160, 30], "plank", 0, false);
+    dis.setObject([120, 20], "box", [60, 60], "#4de2b4");
+    loop{ jaw.wait(30); }
+}

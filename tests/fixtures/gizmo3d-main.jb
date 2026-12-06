@@ -1,0 +1,17 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+// (0.9.6b) Emulator 편집 손잡이 예시 (tests/emu_gizmo.py) — 바닥 · 상자 · 공 (jook 몸 · 피벗 = 무게 중심)
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.orbitCamera(30, 22, 14);
+    oje.setCube([0, -0.5, 0], [14, 1, 14], "ground", "#3a4152");
+    jook.setBox([0, -0.5, 0], [14, 1, 14], "ground", 0, false);
+    oje.setCube([-2, 1, 0], [2, 2, 2], "crate", "#ff9f43");
+    jook.setBox([-2, 1, 0], [2, 2, 2], "crate", 0, false);
+    oje.setSphere([3, 1, 1], [2, 2, 2], "ball", "#6fb7ff");
+    jook.setBall([3, 1, 1], 1, "ball", 0, false);
+    loop{ oje.waitF(1); }
+}

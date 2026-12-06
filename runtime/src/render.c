@@ -1867,12 +1867,17 @@ static void gzLine(float x0, float y0, float x1, float y1) {   /* 굵기 3 픽�
 }
 static void gzHead(float x0, float y0, float x1, float y1) {
     float dx = x1 - x0, dy = y1 - y0, L = sqrtf(dx * dx + dy * dy); if (L < 1e-3f) return; float ux = dx / L, uy = dy / L;
-    if (EMU_TOOL == 0) { SDL_FPoint p[4] = {{x1 + ux * 12, y1 + uy * 12}, {x1 - uy * 6, y1 + ux * 6}, {x1 + uy * 6, y1 - ux * 6}, {x1 + ux * 12, y1 + uy * 12}}; SDL_RenderDrawLinesF(ren, p, 4); for (int t = 1; t < 6; t++) { SDL_FPoint q[2] = {{x1 - uy * t, y1 + ux * t}, {x1 + uy * t, y1 - ux * t}}; q[0].x += ux * (6 - t) * 2; q[0].y += uy * (6 - t) * 2; q[1].x += ux * (6 - t) * 2; q[1].y += uy * (6 - t) * 2; SDL_RenderDrawLinesF(ren, q, 2); } }
+    if (EMU_TOOL == 0 || EMU_TOOL == 3) { SDL_FPoint p[4] = {{x1 + ux * 12, y1 + uy * 12}, {x1 - uy * 6, y1 + ux * 6}, {x1 + uy * 6, y1 - ux * 6}, {x1 + ux * 12, y1 + uy * 12}}; SDL_RenderDrawLinesF(ren, p, 4); for (int t = 1; t < 6; t++) { SDL_FPoint q[2] = {{x1 - uy * t, y1 + ux * t}, {x1 + uy * t, y1 - ux * t}}; q[0].x += ux * (6 - t) * 2; q[0].y += uy * (6 - t) * 2; q[1].x += ux * (6 - t) * 2; q[1].y += uy * (6 - t) * 2; SDL_RenderDrawLinesF(ren, q, 2); } }
     else for (int t = -5; t <= 5; t++) { SDL_FPoint q[2] = {{x1 - 5, y1 + t}, {x1 + 5, y1 + t}}; SDL_RenderDrawLinesF(ren, q, 2); }
 }
 static void gzRingDraw(int k) {
     SDL_SetRenderDrawColor(ren, GZC[k][0], GZC[k][1], GZC[k][2], 255);
     for (int i = 0; i < 32; i++) if (GZ.rok[k][i] && GZ.rok[k][i + 1]) gzLine(GZ.ring[k][i][0], GZ.ring[k][i][1], GZ.ring[k][i + 1][0], GZ.ring[k][i + 1][1]);
+}
+static void gzPivotMark(float cx, float cy) {   /* 피벗 표시 = 노란 동그라미 + 십자 */
+    SDL_SetRenderDrawColor(ren, 255, 214, 0, 255); SDL_FPoint p[25];
+    for (int r = 9; r <= 10; r++) { for (int i = 0; i <= 24; i++) { double a = i * M_PI / 12; p[i].x = (float)(cx + r * cos(a)); p[i].y = (float)(cy + r * sin(a)); } SDL_RenderDrawLinesF(ren, p, 25); }
+    SDL_FPoint h[2] = {{cx - 14, cy}, {cx + 14, cy}}, v[2] = {{cx, cy - 14}, {cx, cy + 14}}; SDL_RenderDrawLinesF(ren, h, 2); SDL_RenderDrawLinesF(ren, v, 2);
 }
 static void gzDraw3(const double *c, const double *R, const double *rot, int grp) {   /* 3D (render3d 의 카메라 그대로) */
     float cx, cy; if (!w3s(c, &cx, &cy)) return;
@@ -1883,7 +1888,7 @@ static void gzDraw3(const double *c, const double *R, const double *rot, int grp
         double *A = GZ.ax[k];
         if (EMU_TOOL == 2) { if (k == 0) { A[0] = cos(ry); A[1] = 0; A[2] = -sin(ry); } else if (k == 1) { A[0] = 0; A[1] = 1; A[2] = 0; } else { A[0] = R[2]; A[1] = R[5]; A[2] = R[8]; } }   /* 각도 = Ry · Rx · Rz: y 는 세계 Y · x 는 Y 로 돌린 X · z 는 제 Z */
         else if (EMU_TOOL == 1) { A[0] = R[k]; A[1] = R[3 + k]; A[2] = R[6 + k]; }
-        else { A[0] = k == 0; A[1] = k == 1; A[2] = k == 2; }
+        else { A[0] = k == 0; A[1] = k == 1; A[2] = k == 2; }   /* 옮기기 · 피벗 = 세계 축 */
         if (EMU_TOOL == 2) {
             double u[3], v[3], t[3] = {fabs(A[0]) < .9, fabs(A[0]) >= .9, 0}; cross3(A, t, u); norm3(u); cross3(A, u, v);
             for (int i = 0; i <= 32; i++) { double a = i * M_PI / 16, P[3]; for (int q = 0; q < 3; q++) P[q] = c[q] + L * .8 * (cos(a) * u[q] + sin(a) * v[q]); GZ.rok[k][i] = w3s(P, &GZ.ring[k][i][0], &GZ.ring[k][i][1]); }
@@ -1895,6 +1900,7 @@ static void gzDraw3(const double *c, const double *R, const double *rot, int grp
             SDL_SetRenderDrawColor(ren, GZC[k][0], GZC[k][1], GZC[k][2], 255); gzLine(cx, cy, GZ.a[k][0], GZ.a[k][1]); gzHead(cx, cy, GZ.a[k][0], GZ.a[k][1]);
         }
     }
+    if (EMU_TOOL == 3) gzPivotMark(cx, cy);
 }
 static void gzDraw2(float cx, float cy, double ppu, double ang) {   /* 2D (화면 픽셀 · 위 = +y) */
     GZ.on = 1; GZ.dim = 2; GZ.o[0] = cx; GZ.o[1] = cy; GZ.L = 80 / (ppu > 1e-9 ? ppu : 1);
@@ -1910,7 +1916,27 @@ static void gzDraw2(float cx, float cy, double ppu, double ang) {   /* 2D (화�
         GZ.a[k][0] = (float)(cx + ux * 80); GZ.a[k][1] = (float)(cy - uy * 80);
         SDL_SetRenderDrawColor(ren, GZC[k][0], GZC[k][1], GZC[k][2], 255); gzLine(cx, cy, GZ.a[k][0], GZ.a[k][1]); gzHead(cx, cy, GZ.a[k][0], GZ.a[k][1]);
     }
+    if (EMU_TOOL == 3) gzPivotMark(cx, cy);
 }
+/* (0.9.6b) 편집 도구 메뉴 — 창 오른쪽 위 작은 단추 넷 (옮기기 · 크기 · 돌리기 · 피벗) · 누르면 도구가 바뀜 (W · R · E · T 와 같음) */
+static const int GTM_ORD[4] = {0, 1, 2, 3};
+static void gtmRect(int i, float *x, float *y, float *s) { int pw, ph; pixSize(&pw, &ph); float k = (float)fmax(1, unitPx() > 0 ? pw / 1280.0 : 1); *s = 30 * k; *x = pw - (4 - i) * (*s + 4 * k) - 6 * k; *y = 8 * k; }
+static void gtmIcon(int t, float x, float y, float s) {
+    float cx = x + s / 2, cy = y + s / 2, r = s * .3f;
+    if (t == 0) { gzLine(cx - r, cy, cx + r, cy); gzLine(cx, cy - r, cx, cy + r); for (int d = 0; d < 4; d++) { float ux = d == 0 ? 1 : d == 1 ? -1 : 0, uy = d == 2 ? 1 : d == 3 ? -1 : 0; SDL_FPoint p[3] = {{cx + ux * r - uy * 4 - ux * 4, cy + uy * r + ux * 4 - uy * 4}, {cx + ux * (r + 1), cy + uy * (r + 1)}, {cx + ux * r + uy * 4 - ux * 4, cy + uy * r - ux * 4 - uy * 4}}; SDL_RenderDrawLinesF(ren, p, 3); } }
+    else if (t == 1) { SDL_FPoint b[5] = {{cx - r, cy - r * .2f}, {cx + r * .2f, cy - r * .2f}, {cx + r * .2f, cy + r}, {cx - r, cy + r}, {cx - r, cy - r * .2f}}; SDL_RenderDrawLinesF(ren, b, 5); gzLine(cx, cy, cx + r, cy - r); SDL_FPoint h[3] = {{cx + r - 6, cy - r}, {cx + r, cy - r}, {cx + r, cy - r + 6}}; SDL_RenderDrawLinesF(ren, h, 3); }
+    else if (t == 2) { SDL_FPoint p[22]; for (int i = 0; i < 22; i++) { double a = (40 + i * 13) * M_PI / 180; p[i].x = (float)(cx + r * cos(a)); p[i].y = (float)(cy - r * sin(a)); } SDL_RenderDrawLinesF(ren, p, 22); for (int i = 20; i < 22; i++) {} SDL_FPoint h[3] = {{p[21].x - 5, p[21].y - 3}, {p[21].x, p[21].y}, {p[21].x + 1, p[21].y - 6}}; SDL_RenderDrawLinesF(ren, h, 3); }
+    else { gzPivotMark(cx, cy); }
+}
+static void gtmDraw(void) {
+    for (int i = 0; i < 4; i++) {
+        float x, y, s; gtmRect(i, &x, &y, &s); int on = EMU_TOOL == GTM_ORD[i];
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(ren, on ? 74 : 30, on ? 136 : 33, on ? 255 : 38, on ? 210 : 170); SDL_FRect b = {x, y, s, s}; SDL_RenderFillRectF(ren, &b);
+        SDL_SetRenderDrawColor(ren, 255, 255, 255, on ? 255 : 200); gtmIcon(GTM_ORD[i], x, y, s);
+    }
+}
+static int gtmHit(double px, double py) { for (int i = 0; i < 4; i++) { float x, y, s; gtmRect(i, &x, &y, &s); if (px >= x && px < x + s && py >= y && py < y + s) return GTM_ORD[i]; } return -1; }
 static void boxWire(DrawList *dl) {
     for (int i = 0; i < dl->n; i++) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->body || o->m3->body == 3) continue;   /* 묶음 (body 3) 은 부분만 그림 */
@@ -2069,6 +2095,9 @@ void rd_paint(void) {
         if (EMU_EDIT) { double gp[3], gR[9], gs[3], gr[3]; int gd = 0; if (gfx_emu_pivot(gp, gR, gs, gr, &gd) && (gd == 2 || gd == 5)) { float cx, cy; w2s(gp[0], gp[1], &cx, &cy); gzDraw2(cx, cy, TX_z * TX_d, gr[2]); } }
         if (oR[1]) setView(0, &dl);
     } }
+#ifndef JB_WASM
+    if (EMU_EDIT) gtmDraw();
+#endif
     (void)errShown;
 }
 void rd_present(void) { if (opened && ren) SDL_RenderPresent(ren); }
@@ -2309,6 +2338,7 @@ void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
     int snap = (SDL_GetModState() & KMOD_CTRL) != 0;
 #endif
     if (kind == 0) {
+        { int t = gtmHit(px, py); if (t >= 0) { static const char *TN[4] = {"tool move", "tool scale", "tool rot", "tool pivot"}; char rep[64]; gfx_emu_cmd(TN[t], rep, sizeof rep); emu_dirty(); return; } }
         int k = gzHit(px, py); double R[9]; int gd = 0;
         if (k >= 0 && gfx_emu_pivot(GD.p0, R, GD.s0, GD.r0, &gd)) { GD.drag = 1; GD.axis = k; GD.m0[0] = px; GD.m0[1] = py; GD.a0 = atan2(-(py - GZ.o[1]), px - GZ.o[0]); return; }
         char cmd[64], rep[1024]; snprintf(cmd, sizeof cmd, "pick %d %d", (int)x, (int)y); gfx_emu_cmd(cmd, rep, sizeof rep);
@@ -2344,7 +2374,7 @@ void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
     } else {
         double Ax = GZ.a[k][0] - GZ.o[0], Ay = GZ.a[k][1] - GZ.o[1], L2 = Ax * Ax + Ay * Ay; if (L2 < 1) return;
         double t = ((px - GD.m0[0]) * Ax + (py - GD.m0[1]) * Ay) / L2;   /* 축 길이 (화면) 의 몇 배 */
-        if (EMU_TOOL == 0) { memcpy(v, GD.p0, sizeof v); double dw = t * GZ.L; for (int q = 0; q < 3; q++) v[q] += GZ.ax[k][q] * dw; if (snap) v[k] = round(v[k] * 2) / 2; what = "pos"; }
+        if (EMU_TOOL == 0 || EMU_TOOL == 3) { memcpy(v, GD.p0, sizeof v); double dw = t * GZ.L; for (int q = 0; q < 3; q++) v[q] += GZ.ax[k][q] * dw; if (snap) v[k] = round(v[k] * (EMU_TOOL == 3 ? 10 : 2)) / (EMU_TOOL == 3 ? 10 : 2); what = EMU_TOOL == 3 ? "cm" : "pos"; }
         else { memcpy(v, GD.s0, sizeof v); double f = 1 + t; if (snap) f = round(f * 10) / 10; if (f < 0.02) f = 0.02; v[k] = GD.s0[k] * f; what = "scale"; }
     }
     snprintf(cmd, sizeof cmd, "set %s %s %.6g %.6g %.6g", id, what, v[0], v[1], v[2]); gfx_emu_cmd(cmd, rep, sizeof rep); EMU_SEQ++; emu_dirty();
@@ -2502,12 +2532,12 @@ void rd_poll(void) {
 #ifndef JB_WASM
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_SPACE && (e.key.keysym.mod & KMOD_ALT)) { if (!e.key.repeat) { void emu_toggle_pause(void); emu_toggle_pause(); } continue; }   /* Alt+Space = 일시 정지 (게임에는 안 넘김) */
         if (!emu_live_input() && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP || e.type == SDL_TEXTINPUT || e.type == SDL_TEXTEDITING || e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || e.type == SDL_MOUSEWHEEL || e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP)) continue;   /* 지점까지 재생하는 동안은 실제 입력을 받지 않음 */
-        if (EMU_EDIT) {   /* (0.9.6b) 편집 모드: 마우스 · 키는 게임에 넘기지 않음 (W 옮기기 · E 돌리기 · R 크기 · Esc 고르기 풀기) */
+        if (EMU_EDIT) {   /* (0.9.6b) 편집 모드: 마우스 · 키는 게임에 넘기지 않음 (W 옮기기 · E 돌리기 · R 크기 · T 피벗 · Esc 고르기 풀기 · 오른쪽 위 단추 넷도 같음) */
             int wd = 0;
             if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) { int up = e.type == SDL_MOUSEBUTTONUP, b = e.button.button; rd_emu_mouse(b == SDL_BUTTON_RIGHT ? 3 + up : b == SDL_BUTTON_MIDDLE ? 5 + up : up ? 2 : 0, e.button.x, e.button.y, 1); wd = 1; }
             else if (e.type == SDL_MOUSEMOTION) { rd_emu_mouse(1, e.motion.x, e.motion.y, 1); wd = 1; }
             else if (e.type == SDL_MOUSEWHEEL) { double d = e.wheel.preciseY; if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) d = -d; rd_emu_mouse(7, d, 0, 1); wd = 1; }
-            else if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym; const char *t = k == SDLK_w ? "tool move" : k == SDLK_e ? "tool rot" : k == SDLK_r ? "tool scale" : k == SDLK_ESCAPE ? "sel" : NULL; if (t) { char rep[64]; gfx_emu_cmd(t, rep, sizeof rep); emu_dirty(); } wd = 1; }
+            else if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym; const char *t = k == SDLK_w ? "tool move" : k == SDLK_e ? "tool rot" : k == SDLK_r ? "tool scale" : k == SDLK_t ? "tool pivot" : k == SDLK_ESCAPE ? "sel" : NULL; if (t) { char rep[64]; gfx_emu_cmd(t, rep, sizeof rep); emu_dirty(); } wd = 1; }
             else if (e.type == SDL_KEYUP || e.type == SDL_TEXTINPUT || e.type == SDL_TEXTEDITING || e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP) wd = 1;
             if (wd) continue;
         }
