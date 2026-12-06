@@ -1,3 +1,7 @@
+0.9.6a
+Fixed
+· Emulator 「Load point」: on reaching the point the game was paused, so it looked frozen — it now keeps running after arriving · clicking again while loading no longer stops the run a second time · if the run cannot start right after the previous one ended, it retries shortly (it used to end with only 「Could not start running」) · loading and failures are written to the debug log too
+
 0.9.6
 Added
 · Menu bar: File · Edit · View · Settings at the top left (the old ☰ menu items moved to File) — while a menu is open, hover the next word or press ← → to switch · Alt+F · Alt+E · Alt+V · Settings opens the settings window
