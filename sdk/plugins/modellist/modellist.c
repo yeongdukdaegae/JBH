@@ -4,7 +4,7 @@
  *   Emulator 와 이어짐: Emulator 「편집」 에서 3D 오브젝트 · 묶음을 고르고 「ModelList」 를 누르면
  *     실행 중인 게임에서 그 모델 (묶음이면 하위 묶음 · 부분 전부 · 면 색 · 텍스쳐 경로 · jook 몸) 을 받아 여기에 보임
  *     (Emulator 가 이 DLL 의 modellist_open(글) 을 부름 · 글 = 실행기 편집 채널 「model id」 의 답 · runtime/src/gfx.c emuModel)
- *   머리 1 줄 = 전체 · 이것만 · 콜라이더 (모델은 선만 · jook 몸은 초록 선) · ⛶ (전체화면 · 프로젝트 창 · 로그까지 덮음)
+ *   머리 1 줄 = 전체 · 이것만 · 콜라이더 (모델은 선만 · jook 몸은 초록 선) · □ (전체화면 · 프로젝트 창 · 로그까지 덮음)
  *   머리 2 줄 = 큐브 · 공 · 판 · 다각형 (N각기둥 = setMesh) · 묶기 (체크한 노드 → 새 묶음) · 풀기 · 지우기
  *   머리 3 줄 = 복사 (코드) · 붙여넣기 (코드 → 노드) · 열기 (.jb) · 저장 (경로를 고름)
  *   가운데 = 묶음 트리 (체크 = 묶을 것) · 고른 노드의 칸 (id · 위치 · 돌림 · 크기 · 색 · 면 · 몸 · 무게 중심 · 변)
@@ -112,7 +112,7 @@ static void fitView(void) {
         double e = fmax(fabs(ND[i].s[0]), fmax(fabs(ND[i].s[1]), fabs(ND[i].s[2]))) * 0.87;
         for (int a = 0; a < 3; a++) { lo[a] = fmin(lo[a], ND[i].p[a] - e); hi[a] = fmax(hi[a], ND[i].p[a] + e); } }
     if (!any) { CEN[0] = CEN[1] = CEN[2] = 0; RAD = 1; } else { RAD = 0; for (int a = 0; a < 3; a++) { CEN[a] = (lo[a] + hi[a]) / 2; RAD = fmax(RAD, (hi[a] - lo[a]) / 2); } if (RAD < 0.1) RAD = 0.1; }
-    DIST = RAD * 3.2;
+    DIST = RAD * 2.6;
 }
 static void treeBuild(void);
 static void propLoad(void);
@@ -457,7 +457,7 @@ static void pickColor(void) {
     c.rgbResult = hexC(FACE > 0 && n->fcol[FACE - 1][0] ? n->fcol[FACE - 1] : n->color, RGB(208, 208, 208)); c.Flags = CC_RGBINIT | CC_FULLOPEN;
     if (!fn(&c)) return; wchar_t w[16]; _snwprintf(w, 16, L"#%02x%02x%02x", GetRValue(c.rgbResult), GetGValue(c.rgbResult), GetBValue(c.rgbResult)); SetWindowTextW(E_COL, w); propApply(ID_PCOL);
 }
-static void setFull(int on) { FULL = on; if (H->sideMax) H->sideMax(SIDE, on ? 2 : 0); SetWindowTextW(BT[ID_FULL - ID_ALL], on ? L"⧉" : L"⛶"); }
+static void setFull(int on) { FULL = on; if (H->sideMax) H->sideMax(SIDE, on ? 2 : 0); SetWindowTextW(BT[ID_FULL - ID_ALL], on ? L"▣" : L"□"); }
 
 /* ================= 미리보기 (GDI · 삼각형을 깊이 차례로 · 빛 하나) ================= */
 typedef struct { POINT p[3]; double z; COLORREF c; int sel, node, face, tex; } Tri;
@@ -607,7 +607,7 @@ static void layout(void) {
     int y = S(6) + bh + g; { int n = 7, w = (W - S(12) - g * (n - 1)) / n; for (int k = 0; k < n; k++) PUT(BT[4 + k], S(6) + k * (w + g), y, w, bh); }
     y += bh + g; { int n = 4, w = (W - S(12) - g * (n - 1)) / n; for (int k = 0; k < n; k++) PUT(BT[11 + k], S(6) + k * (w + g), y, w, bh); }
     y += bh + S(6);
-    int rh = S(26); PROPH = rh * 8 + S(8); int rest = r.bottom - y - PROPH; int th = rest * 2 / 5; if (th < S(70)) th = S(70);
+    int rh = S(26); PROPH = rh * 8 + S(8); int rest = r.bottom - y - PROPH - S(2); int th = rest * 2 / 5; if (th > S(220)) th = S(220); if (th < S(54)) th = S(54); if (rest - th < S(120)) { th = rest / 3; if (th < S(40)) th = S(40); }   /* 미리보기를 먼저 (좁으면 트리를 줄임) */
     PUT(TREE, 0, y, W, th); y += th + S(2);
     PUT(PROP, 0, y, W, PROPH);
     { int lw = S(70), x0 = S(6) + lw, fw = (W - x0 - S(6) - 2 * g) / 3, yy = S(4);
@@ -708,7 +708,7 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     wc.lpfnWndProc = PropProc; wc.lpszClassName = L"JBModelListProp"; RegisterClassExW(&wc);
     wc.lpfnWndProc = PrevProc; wc.lpszClassName = L"JBModelListPrev"; wc.style = CS_DBLCLKS; RegisterClassExW(&wc);
     VW = CreateWindowExW(0, L"JBModelListView", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10, SIDE, NULL, hi, NULL);
-    static const wchar_t *BK[NB] = {L"", L"", L"", L"⛶", L"ADD_CUBE", L"ADD_BALL", L"ADD_PLANE", L"ADD_POLY", L"GROUP", L"UNGROUP", L"DEL", L"COPY", L"PASTE", L"OPEN", L"SAVE"};
+    static const wchar_t *BK[NB] = {L"", L"", L"", L"□", L"ADD_CUBE", L"ADD_BALL", L"ADD_PLANE", L"ADD_POLY", L"GROUP", L"UNGROUP", L"DEL", L"COPY", L"PASTE", L"OPEN", L"SAVE"};
     for (int k = 0; k < NB; k++) { BT[k] = CreateWindowExW(0, L"BUTTON", k >= 4 ? T(BK[k]) : BK[k], WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 0, 10, 10, VW, (HMENU)(INT_PTR)(ID_ALL + k), hi, NULL); SendMessageW(BT[k], WM_SETFONT, (WPARAM)FN, FALSE); }
     TREE = CreateWindowExW(0, WC_TREEVIEWW, L"", WS_CHILD | WS_VISIBLE | TVS_HASLINES | TVS_LINESATROOT | TVS_HASBUTTONS | TVS_SHOWSELALWAYS | TVS_CHECKBOXES, 0, 0, 10, 10, VW, NULL, hi, NULL);
     PROP = CreateWindowExW(0, L"JBModelListProp", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10, VW, NULL, hi, NULL);
