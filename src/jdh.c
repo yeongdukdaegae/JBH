@@ -3400,10 +3400,15 @@ static int cmdPlugin(int argc, char **argv) {
         printf("\n" JBP_WARN_KO "\n");
         if (!yes) { char a[16]; printf("설치하겠습니까? (y/n) "); fflush(stdout); if (!fgets(a, sizeof a, stdin) || (a[0] != 'y' && a[0] != 'Y')) { printf("설치하지 않았습니다\n"); free(z); return 1; } }
         char *pd = plugDir(), *to = fmtdup("%s/%s", pd, in.id); mkdirs(pd);
-        int up = isDir(to); if (up) rmTree(to);
-        if (isDir(to)) die("이전 판을 지우지 못했습니다 (JawBreaker Dev. 가 열려 있습니까?): %s", to);
+        int up = isDir(to), staged = 0; if (up) rmTree(to);
+        if (isDir(to)) {   /* Dev. 가 불러와 DLL 이 잠김 → _new 에 받아 두고 Dev. 를 다시 열 때 바꿈 (0.9.7a) */
+            char *nd = fmtdup("%s/_new", pd); mkdirs(nd); free(to); to = fmtdup("%s/_new/%s", pd, in.id); free(nd);
+            if (isDir(to)) rmTree(to);
+            staged = 1;
+        }
         mkdirs(to); if (jbpExtract(z, n, jbpPutDisk, to, err, sizeof err)) die("%s", err);
-        printf("✔ %s: %s\n  JawBreaker Dev. 의 설정 → 기능 → 「중요 설정」 → 「플러그인 적용」 에서 켜면 다음에 열 때부터 불러옵니다 (이미 켜 둔 것은 그대로)\n", up ? "새 판으로 바꿨습니다" : "설치했습니다", to);
+        if (staged) printf("✔ 새 판을 받았습니다: %s\n  JawBreaker Dev. 가 쓰는 중이라 Dev. 를 다시 열면 바뀝니다\n", to);
+        else printf("✔ %s: %s\n  JawBreaker Dev. 의 설정 → 기능 → 「중요 설정」 → 「플러그인 적용」 에서 켜면 다음에 열 때부터 불러옵니다 (이미 켜 둔 것은 그대로)\n", up ? "새 판으로 바꿨습니다" : "설치했습니다", to);
         free(to); free(pd); free(z); return 0;
     }
     if (b && !strcmp(b, "install")) {

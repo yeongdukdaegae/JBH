@@ -175,7 +175,7 @@ static const wchar_t *TR[S_N][5] = {
     /* S_JBP_GO */ {L"위험을 알고 설치", L"Install anyway", L"危険を理解してインストール", L"了解风险并安装", L"了解風險並安裝"},
     /* S_JBP_BAD */ {L"설치할 수 없는 .jbp 입니다:\n%ls", L"This .jbp cannot be installed:\n%ls", L"インストールできない .jbp です:\n%ls", L"无法安装此 .jbp:\n%ls", L"無法安裝此 .jbp:\n%ls"},
     /* S_JBP_DONE */ {L"설치했습니다: %ls — 「중요 설정」 에서 켜면 다음에 열 때부터 불러옵니다.", L"Installed: %ls — turn it on in 「Important」; it loads from the next start.", L"インストールしました: %ls — 「重要な設定」 でオンにすると次の起動から読み込みます。", L"已安装: %ls — 在 「重要设置」 中开启后，下次启动时加载。", L"已安裝: %ls — 在 「重要設定」 中開啟後，下次啟動時載入。"},
-    /* S_JBP_BUSY */ {L"'%ls' 은(는) 지금 불러온 상태라 바꿀 수 없습니다. jdh safe 로 안전 모드를 연 뒤 설치하십시오.", L"'%ls' is loaded right now and cannot be replaced. Open safe mode with jdh safe and install it there.", L"'%ls' は読み込み中のため置き換えられません。jdh safe でセーフモードを開いてからインストールしてください。", L"'%ls' 当前已加载，无法替换。请用 jdh safe 打开安全模式后再安装。", L"'%ls' 目前已載入，無法替換。請用 jdh safe 開啟安全模式後再安裝。"},
+    /* S_JBP_BUSY */ {L"'%ls' 의 새 판을 받았습니다. 지금 쓰는 중이라 Dev. 를 다시 열면 바뀝니다. 지금 다시 여시겠습니까?", L"Got the new version of '%ls'. It is in use now, so it replaces the old one when Dev. opens again. Restart now?", L"'%ls' の新しい版を受け取りました。使用中のため、Dev. を開き直すと置き換わります。今すぐ開き直しますか?", L"已收到 '%ls' 的新版本。它正在使用中，重新打开 Dev. 后替换。现在重新打开吗?", L"已收到 '%ls' 的新版本。它正在使用中，重新開啟 Dev. 後替換。現在重新開啟嗎?"},
     /* S_JBP_BY */ {L"만든 사람", L"Author", L"作者", L"作者", L"作者"},
     /* S_PL_SAVERESTART */ {L"저장 및 재시작", L"Save and restart", L"保存して再起動", L"保存并重启", L"儲存並重新啟動"},
     /* S_PL_RESTARTED */ {L"플러그인 설정을 적용하려면 Dev. 를 다시 열어야 합니다. 「저장 및 재시작」 을 누르십시오.", L"Dev. must restart to apply plugin settings. Press 「Save and restart」.", L"プラグインの設定を反映するには Dev. の再起動が必要です。「保存して再起動」を押してください。", L"需要重启 Dev. 才能应用插件设置。请按「保存并重启」。", L"需要重新啟動 Dev. 才能套用外掛設定。請按「儲存並重新啟動」。"},

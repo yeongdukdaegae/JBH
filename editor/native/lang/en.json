@@ -173,7 +173,7 @@
   "S_JBP_GO": "Install anyway",
   "S_JBP_BAD": "This .jbp cannot be installed:\n%ls",
   "S_JBP_DONE": "Installed: %ls — turn it on in 「Important」; it loads from the next start.",
-  "S_JBP_BUSY": "'%ls' is loaded right now and cannot be replaced. Open safe mode with jdh safe and install it there.",
+  "S_JBP_BUSY": "Got the new version of '%ls'. It is in use now, so it replaces the old one when Dev. opens again. Restart now?",
   "S_JBP_BY": "Author",
   "S_PL_SAVERESTART": "Save and restart",
   "S_PL_RESTARTED": "Dev. must restart to apply plugin settings. Press 「Save and restart」.",

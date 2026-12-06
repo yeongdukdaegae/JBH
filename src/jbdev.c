@@ -2527,15 +2527,18 @@ static int plInstallJbp(HWND owner, const wchar_t *file) {
         _snwprintf(m, 800, T(S_JBP_BAD), we); m[799] = 0; MessageBoxW(owner, m, L"JawBreaker Dev.", MB_ICONERROR); free(z); return 0;
     }
     wchar_t wid[64]; MultiByteToWideChar(CP_UTF8, 0, in.id, -1, wid, 64); wid[63] = 0;
-    plScan(); for (int i = 0; i < NPLG; i++) if (PLG[i].pendDel && !PLG[i].mod && !_wcsicmp(PLG[i].name, wid)) plPendSet(wid, 0);   /* 지울 예정이던 것을 다시 설치 = 지우지 않음 */ for (int i = 0; i < NPLG; i++) if (PLG[i].mod && !_wcsicmp(PLG[i].name, wid)) { _snwprintf(m, 800, T(S_JBP_BUSY), PLG[i].title); m[799] = 0; MessageBoxW(owner, m, L"JawBreaker Dev.", MB_ICONWARNING); free(z); return 0; }
+    plScan(); for (int i = 0; i < NPLG; i++) if (PLG[i].pendDel && !PLG[i].mod && !_wcsicmp(PLG[i].name, wid)) plPendSet(wid, 0);   /* 지울 예정이던 것을 다시 설치 = 지우지 않음 */ int busy = 0; wchar_t btitle[128] = L""; for (int i = 0; i < NPLG; i++) if (PLG[i].mod && !_wcsicmp(PLG[i].name, wid)) { busy = 1; wcsncpy(btitle, PLG[i].title, 127); }   /* 불러온 것 = DLL 이 잠겨 있음 → _new 에 받아 두고 다시 열 때 바꿈 (0.9.7a) */
     DlgCtx c = {0, 0, jbpDlgCmd}; if (dlgRunOver(owner, buildJbpInstall(&c, &in), &c) != IDOK) { free(z); return 0; }
     JbpDst ds; wchar_t pd[MAX_PATH]; plDir(pd); if (!pd[0]) { free(z); return 0; }
     { wchar_t up[MAX_PATH]; wcscpy(up, pd); wchar_t *sl = wcsrchr(up, L'\\'); if (sl) { *sl = 0; CreateDirectoryW(up, NULL); } CreateDirectoryW(pd, NULL); }
-    _snwprintf(ds.dir, MAX_PATH, L"%ls\\%ls", pd, wid); ds.dir[MAX_PATH - 1] = 0;
+    if (busy) { wchar_t nd[MAX_PATH]; _snwprintf(nd, MAX_PATH, L"%ls\\_new", pd); nd[MAX_PATH - 1] = 0; CreateDirectoryW(nd, NULL); _snwprintf(ds.dir, MAX_PATH, L"%ls\\_new\\%ls", pd, wid); }
+    else _snwprintf(ds.dir, MAX_PATH, L"%ls\\%ls", pd, wid);
+    ds.dir[MAX_PATH - 1] = 0;
     if (GetFileAttributesW(ds.dir) != INVALID_FILE_ATTRIBUTES) { plDelTree(ds.dir); RemoveDirectoryW(ds.dir); }   /* 같은 id = 새 판으로 */
     CreateDirectoryW(ds.dir, NULL);
     if (jbpExtract((const uint8_t *)z, n, jbpPutWin, &ds, err, sizeof err)) { wchar_t we[400]; MultiByteToWideChar(CP_UTF8, 0, err, -1, we, 400); we[399] = 0; _snwprintf(m, 800, T(S_JBP_BAD), we); m[799] = 0; MessageBoxW(owner, m, L"JawBreaker Dev.", MB_ICONERROR); free(z); return 0; }
     free(z); wchar_t wn[128]; MultiByteToWideChar(CP_UTF8, 0, in.name, -1, wn, 128); wn[127] = 0;
+    if (busy) { _snwprintf(m, 800, T(S_JBP_BUSY), btitle[0] ? btitle : wn); m[799] = 0; status(L"%ls", m); return MessageBoxW(owner, m, L"JawBreaker Dev.", MB_ICONQUESTION | MB_YESNO) == IDYES ? 2 : 1; }   /* 2 = 지금 다시 엶 */
     _snwprintf(m, 800, T(S_JBP_DONE), wn); m[799] = 0; MessageBoxW(owner, m, L"JawBreaker Dev.", MB_ICONINFORMATION); status(L"%ls", m); return 1;
 }
 static int jbpPick(HWND owner, wchar_t *f) {   /* .jbp 파일 고르기 */
@@ -2546,7 +2549,7 @@ static int jbpPick(HWND owner, wchar_t *f) {   /* .jbp 파일 고르기 */
 static int impReopen;
 static int impCmd(HWND d, int id, int code) {
     if (id == IDOK) return 1;
-    if (id == ID_D_FIRST + 38) { wchar_t f[MAX_PATH]; if (jbpPick(d, f) && plInstallJbp(d, f)) { impReopen = 1; return 1; } return 0; }
+    if (id == ID_D_FIRST + 38) { wchar_t f[MAX_PATH]; int r = jbpPick(d, f) ? plInstallJbp(d, f) : 0; if (r == 2) { plSaveList(); cfgSave(); sRestart = 1; return 1; } if (r) { impReopen = 1; return 1; } return 0; }
     sReopen = 0; int r = setCmd(d, id, code);
     if (r && sReopen) { impReopen = 1; sReopen = 0; return 1; }   /* 지우기 · 초기화 뒤: 목록을 다시 그림 */
     return r && sRestart;
@@ -2665,15 +2668,16 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     tabMark(d, 8); setTab(d, sTab);   /* 아래 줄 (버전 · 닫기) 은 늘 보임 */
     dlgFit(d, y); return d;
 }
+static void devRestart(void) {   /* 복구 설치 · 저장 및 재시작 · 쓰던 플러그인 새 판 뒤: 새 jbdev.exe 로 다시 엶 (--safe 없이) */
+    wchar_t exe[MAX_PATH]; static wchar_t again[MAX_PATH + 32]; GetModuleFileNameW(NULL, exe, MAX_PATH);
+    _snwprintf(again, MAX_PATH + 32, L"\"%ls\" --no-update", exe); again[MAX_PATH + 31] = 0;
+    STARTUPINFOW s2; PROCESS_INFORMATION p2; ZeroMemory(&s2, sizeof s2); s2.cb = sizeof s2; ZeroMemory(&p2, sizeof p2);
+    if (askSaveAll() && CreateProcessW(exe, again, NULL, NULL, FALSE, 0, NULL, NULL, &s2, &p2)) { CloseHandle(p2.hThread); CloseHandle(p2.hProcess); DestroyWindow(hMain); }
+}
 static void cmdSettings(void) {
     sRestart = 0;
     do { sReopen = 0; DlgCtx c = {0, 0, setCmd}; HWND d = buildSettings(&c); dlgRun(d, &c, NULL); } while (sReopen && !sRestart);
-    if (sRestart) {   /* 복구 설치 · 저장 및 재시작 뒤: 새 jbdev.exe 로 다시 엶 (--safe 없이) */
-        wchar_t exe[MAX_PATH]; static wchar_t again[MAX_PATH + 32]; GetModuleFileNameW(NULL, exe, MAX_PATH);
-        _snwprintf(again, MAX_PATH + 32, L"\"%ls\" --no-update", exe); again[MAX_PATH + 31] = 0;
-        STARTUPINFOW s2; PROCESS_INFORMATION p2; ZeroMemory(&s2, sizeof s2); s2.cb = sizeof s2; ZeroMemory(&p2, sizeof p2);
-        if (askSaveAll() && CreateProcessW(exe, again, NULL, NULL, FALSE, 0, NULL, NULL, &s2, &p2)) { CloseHandle(p2.hThread); CloseHandle(p2.hProcess); DestroyWindow(hMain); }
-    }
+    if (sRestart) devRestart();
 }
 /* ================= ☰ → 포트 열기 (PortBreaker · jdh port) =================
  *   진단 · 목록 · 방화벽 · 공유기 페이지 = jdh port … 를 창 없이 돌려 결과를 칸에 (뒤 스레드 → ID_PB_DONE)
@@ -3547,6 +3551,22 @@ static int plKeyHook(MSG *m) {   /* API 2 key: 1 = 플러그인이 먹음 */
 }
 static void plPaint(HDC dc, const RECT *r) { for (int i = 0; i < NPLPT; i++) PLPT[i].fn(dc, r, PLPT[i].ud); }
 static JdhHost HOST;
+static void plApplyNew(void) {   /* 0.9.7a: 불러온 채로 설치한 새 판 (plugins\_new\<id>) 을 불러오기 전에 제자리로 */
+    wchar_t d[MAX_PATH], nd[MAX_PATH], pat[MAX_PATH]; plDir(d); if (!d[0]) return;
+    _snwprintf(nd, MAX_PATH, L"%ls\\_new", d); nd[MAX_PATH - 1] = 0; if (GetFileAttributesW(nd) == INVALID_FILE_ATTRIBUTES) return;
+    _snwprintf(pat, MAX_PATH, L"%ls\\*", nd); pat[MAX_PATH - 1] = 0;
+    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(pat, &f);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (f.cFileName[0] == L'.' || !(f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+            wchar_t src[MAX_PATH], dst[MAX_PATH]; _snwprintf(src, MAX_PATH, L"%ls\\%ls", nd, f.cFileName); _snwprintf(dst, MAX_PATH, L"%ls\\%ls", d, f.cFileName); src[MAX_PATH - 1] = dst[MAX_PATH - 1] = 0;
+            if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) { plDelTree(dst); RemoveDirectoryW(dst); }
+            if (MoveFileW(src, dst)) logLine(L"🧩 %ls ✔ (new)", f.cFileName); else { plDelTree(src); RemoveDirectoryW(src); }
+        } while (FindNextFileW(h, &f));
+        FindClose(h);
+    }
+    RemoveDirectoryW(nd);
+}
 static void plRemovePending(void) {   /* 0.9.5a: 쓰던 중에 「제거」 한 플러그인을 불러오기 전에 지움 (휴지통 · 안전 모드도) */
     wchar_t rp[MAX_PATH], d[MAX_PATH]; plRmPath(rp); plDir(d); if (!rp[0] || !d[0]) return;
     DWORD n = 0; char *b = readFileA(rp, &n); if (!b) return;
@@ -3560,6 +3580,7 @@ static void plRemovePending(void) {   /* 0.9.5a: 쓰던 중에 「제거」 한 
     plScan(); plSaveList();   /* 지운 것은 켜진 목록에서도 뺌 */
 }
 static void plLoadAll(void) {
+    plApplyNew();
     plRemovePending();
     plScan();
     int any = 0; for (int i = 0; i < NPLG; i++) any |= PLG[i].on;
@@ -4174,7 +4195,7 @@ static void dropFiles(HDROP hd, int toEdit, LONG cp) {   /* toEdit = 코드 칸 
     int copied = 0; wchar_t last[MAX_PATH] = L"";
     for (UINT i = 0; i < cnt; i++) {
         wchar_t f[MAX_PATH]; DragQueryFileW(hd, i, f, MAX_PATH); size_t L = wcslen(f);
-        if (L > 4 && !_wcsicmp(f + L - 4, L".jbp")) { plInstallJbp(hMain, f); continue; }   /* .jbp = 플러그인 설치 */
+        if (L > 4 && !_wcsicmp(f + L - 4, L".jbp")) { if (plInstallJbp(hMain, f) == 2) { plSaveList(); cfgSave(); PostMessageW(hMain, WM_APP + 77, 0, 0); } continue; }   /* .jbp = 플러그인 설치 · 2 = 쓰던 것의 새 판 → 다시 엶 */
         if (!PROJ[0]) continue;
         wchar_t dir[MAX_PATH]; wcscpy(dir, PROJ);
         if (!toEdit && WindowFromPoint(dp) == hTree) { POINT tp = dp; ScreenToClient(hTree, &tp); dropTarget(tp, dir); if (!dir[0]) wcscpy(dir, PROJ); }
@@ -4306,6 +4327,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_FINDMSG && WM_FINDMSG) { onFindMsg((FINDREPLACEW*)lp); return 0; }
     switch (msg) {
     case WM_SIZE: layout(); return 0;
+    case WM_APP + 77: devRestart(); return 0;   /* 쓰던 플러그인의 새 판을 놓은 뒤 「예」 = 다시 엶 (0.9.7a) */
     case WM_DROPFILES: {   /* .jbp = 플러그인 설치 · 그 밖 = 프로젝트로 복사 (탐색기 폴더 위 = 그 폴더 · 0.9.6) */
         HDROP hd = (HDROP)wp; dropFiles(hd, 0, 0); DragFinish(hd); return 0;
     }

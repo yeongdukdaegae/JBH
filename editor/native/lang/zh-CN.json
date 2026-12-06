@@ -173,7 +173,7 @@
   "S_JBP_GO": "了解风险并安装",
   "S_JBP_BAD": "无法安装此 .jbp:\n%ls",
   "S_JBP_DONE": "已安装: %ls — 在 「重要设置」 中开启后，下次启动时加载。",
-  "S_JBP_BUSY": "'%ls' 当前已加载，无法替换。请用 jdh safe 打开安全模式后再安装。",
+  "S_JBP_BUSY": "已收到 '%ls' 的新版本。它正在使用中，重新打开 Dev. 后替换。现在重新打开吗?",
   "S_JBP_BY": "作者",
   "S_PL_SAVERESTART": "保存并重启",
   "S_PL_RESTARTED": "需要重启 Dev. 才能应用插件设置。请按「保存并重启」。",

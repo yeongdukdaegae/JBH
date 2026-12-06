@@ -6,6 +6,7 @@ Added
 · Fluwery height field: water that rises over a wall's top overflows and runs down outside · water piles up highest where it falls (the stream's force dents the middle a little) · streams and drops push bodies
 · Dev.: Use autocomplete (library list after Use · GLManager · exact matches first)
 · Plugin API: below (a pane under the folders in the project pane)
+· Plugins: installing a .jbp with the same id (settings · drag and drop · jdh plugin install) replaces it even while it is in use — a loaded one is kept aside and swapped in when Dev. opens again (asks to restart now · before: 「cannot be replaced · safe mode」)
 Fixed
 · Dev.: code font fixed to Consolas (the IME's automatic font changed the width of spaces)
 
