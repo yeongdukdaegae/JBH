@@ -699,8 +699,14 @@ int peer_stmt(Node *c, Env *env, int *st) {
         free(S.pfx); free(S.pw); P->t0 = pmsNow(); bansLoad();
         if (S.local) snprintf(ip, sizeof ip, "127.0.0.1");
         /* 주소는 늘 찍음 (server.bat 창에서 보고 게임의 zer.connect 에 씀) */
-        printf("⇄ %s서버 '%s' 열림 — 이 PC: %s://127.0.0.1:%d · 같은 네트워크 (휴대폰 등): %s://%s:%d · HTTP: %s://%s:%d/\n  게임에서: zer.connect(\"%s\", \"위 주소\");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)\n",
-            tls ? "보안 " : "", nm, ws, port, ws, ip, port, ht, ip, port, nm); fflush(stdout);
+        printf("⇄ %s서버 '%s' 열림 — 이 PC: %s://127.0.0.1:%d · 같은 네트워크 (휴대폰 등): %s://%s:%d · HTTP: %s://%s:%d/\n  게임에서: zer.connect(\"%s\", \"위 주소\");   %s\n",
+            tls ? "보안 " : "", nm, ws, port, ws, ip, port, ht, ip, port, nm,
+#ifdef _WIN32
+            "(처음이면 Windows 방화벽이 물을 수 있음 — 허용)"
+#else
+            S.local ? "" : "(다른 PC 에서 안 되면 방화벽: jdh port firewall 포트)"
+#endif
+            ); fflush(stdout);
         consoleStart(); free(pfx); free(pw); free(nm); return 1;
     }
     if (!strcmp(n, "setId")) {   /* zer.setId("srv", 연결번호, "id") — 그 연결에 이름을 붙임 (/list · /kick id · /banid) · 밴된 id 면 바로 끊음 */

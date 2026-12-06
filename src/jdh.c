@@ -732,6 +732,21 @@ static const char *TPL_RUNSH =
     "code=$?\n"
     "if [ -z \"$JDH_NOPAUSE\" ] && [ -t 0 ]; then echo; printf '실행이 끝났습니다 (종료 코드 %s). Enter 를 누르면 닫습니다.' \"$code\"; read -r _; fi\n"
     "exit $code\n";
+/* 리눅스 · macOS 의 server.sh — server.bat 과 같은 일 (jdh run . 이 main 의 종류 (jb · node · python · php) 를 보고 돌림) */
+static const char *TPL_SERVERSH =
+    "#!/bin/sh\n"
+    "# Jawbreaker server: ./server.sh to start. Stop with Ctrl+C.\n"
+    "cd \"$(dirname \"$0\")\" || exit 1\n"
+    "if ! command -v jdh >/dev/null 2>&1; then echo 'jdh 를 찾을 수 없습니다 - JDH 가 설치되어 있는지 (~/.local/bin) 확인하세요.'; exit 1; fi\n"
+    "exec jdh run .\n";
+#ifdef _WIN32
+#define SRV_SCRIPT "server.bat"
+#else
+#define SRV_SCRIPT "server.sh"
+#endif
+static int isServerProj(const char *pd) {   /* server.bat 또는 server.sh 가 있으면 서버 프로젝트 (다른 OS 에서 만든 것도) */
+    char *a = fmtdup("%s/server.bat", pd), *b = fmtdup("%s/server.sh", pd); int r = isFile(a) || isFile(b); free(a); free(b); return r;
+}
 static int cmdNewProject(const char *name) {
     if (isDir(name) || isFile(name)) die("이미 '%s' 이(가) 있습니다", name);
     char *p = fmtdup("%s/lib", name); mkdirs(p); free(p);
@@ -779,7 +794,7 @@ static int cmdNewServer(const char *pd, const char *kind) {
     int js = !strcmp(kind, "node"), jb = !strcmp(kind, "jb"), ph = !strcmp(kind, "php");
     const char *code = jb ? "server.jb" : js ? "server.js" : ph ? "server.php" : "server.py";
     const char *bridgeF = jb ? NULL : js ? "jdh_bridge.js" : ph ? "jdh_bridge.php" : "jdh_bridge.py";
-    const char *mine[] = {"server.bat", code, "serverSettings.json", bridgeF, NULL};
+    const char *mine[] = {"server.bat", "server.sh", code, "serverSettings.json", bridgeF, NULL};
     for (int q = 0; mine[q]; q++) { char *x = fmtdup("%s/%s", pd, mine[q]); if (isFile(x)) die("이미 %s 이(가) 있습니다 — 이미 서버로 지정된 프로젝트입니다 (지우거나 이름을 바꾼 뒤 다시)", x); free(x); }
     char *p, *t;
     char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
@@ -789,10 +804,13 @@ static int cmdNewServer(const char *pd, const char *kind) {
         p = fmtdup("%s/project.jbs", pd); writeAll(p, t, strlen(t)); free(p); free(t);
     } else {
         setMain(pd, code);
-        p = fmtdup("%s/run.bat", pd); size_t n; unsigned char *b = readAll(p, &n);   /* 서버는 server.bat 으로 — jdh 가 만든 그대로인 run.bat 만 지움 */
-        if (b && n == strlen(TPL_RUNBAT) && !memcmp(b, TPL_RUNBAT, n)) remove(p);
-        else if (b) printf("  run.bat 을 고친 적이 있어 남겨 두었습니다 — 서버는 server.bat 으로 띄우십시오\n");
-        free(b); free(p);
+        for (int q = 0; q < 2; q++) {   /* 서버는 server.bat · server.sh 로 — jdh 가 만든 그대로인 run.bat · run.sh 만 지움 */
+            const char *rn = q ? "run.sh" : "run.bat", *tp = q ? TPL_RUNSH : TPL_RUNBAT;
+            p = fmtdup("%s/%s", pd, rn); size_t n; unsigned char *b = readAll(p, &n);
+            if (b && n == strlen(tp) && !memcmp(b, tp, n)) remove(p);
+            else if (b) printf("  %s 을 고친 적이 있어 남겨 두었습니다 — 서버는 " SRV_SCRIPT " 로 띄우십시오\n", rn);
+            free(b); free(p);
+        }
     }
     if (jb) {
         p = fmtdup("%s/lib", pd); mkdirs(p); free(p);
@@ -817,9 +835,15 @@ static int cmdNewServer(const char *pd, const char *kind) {
         p = fmtdup("%s/%s", pd, code); tplCopy(sdk, code, p); free(p);
     }
     p = fmtdup("%s/serverSettings.json", pd); tplCopy(sdk, "serverSettings.json", p); free(p);
+#ifdef _WIN32
     { char *bn = fmtdup("server-%s.bat", kind); p = fmtdup("%s/server.bat", pd); tplCopy(sdk, bn, p); free(p); free(bn); }
     printf("✔ %s (%s): %s/\n    server.bat           두 번 누르면 서버가 돎 (main = %s · 주소가 창에 나옴 · 끝내려면 Ctrl+C)\n    serverSettings.json  포트 · 이 PC 만 · 패킷 최대 · 초당 · 동시 접속 · 인증서\n    게임 (다른 프로젝트 · HTML · APK · EXE): zer.connect(\"srv\", \"ws://주소:7000\");\n",
         conv ? "프로젝트를 서버로 지정했습니다" : "서버 프로젝트를 만들었습니다", kind, pd, code);
+#else
+    p = fmtdup("%s/server.sh", pd); writeAll(p, TPL_SERVERSH, strlen(TPL_SERVERSH)); chmod(p, 0755); free(p);
+    printf("✔ %s (%s): %s/\n    server.sh            ./server.sh 로 서버가 돎 (main = %s · 주소가 창에 나옴 · 끝내려면 Ctrl+C)\n    serverSettings.json  포트 · 이 PC 만 · 패킷 최대 · 초당 · 동시 접속 · 인증서\n    게임 (다른 프로젝트 · HTML · APK · EXE): zer.connect(\"srv\", \"ws://주소:7000\");\n",
+        conv ? "프로젝트를 서버로 지정했습니다" : "서버 프로젝트를 만들었습니다", kind, pd, code);
+#endif
     return 0;
 }
 static int cmdLibCheck(const char *dir, Lib **out) {
@@ -3483,7 +3507,7 @@ static void usage(void) {
          "\n"
          "  jdh version                      버전\n"
          "  jdh new project <이름>           빈 프로젝트 폴더 만들기\n"
-         "  jdh new server <이름> [jb|node|python|php]  서버 프로젝트 (server.bat 으로 돎 · serverSettings.json · 이미 있는 프로젝트면 서버로 지정)\n"
+         "  jdh new server <이름> [jb|node|python|php]  서버 프로젝트 (server.bat · 리눅스는 server.sh 로 돎 · serverSettings.json · 이미 있는 프로젝트면 서버로 지정)\n"
          "  jdh new lib <id>                 라이브러리 틀 만들기\n"
          "  jdh lib check [폴더]             선언과 C 구현이 맞는지 검사 (컴파일해 봄)\n"
          "  jdh lib build [폴더] [-o 파일]   라이브러리 폴더를 .jbx 하나로 굽기\n"
@@ -3646,7 +3670,7 @@ int main(int argc, char **argv) {
         const char *pj = NULL, *out = NULL;
         for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else pj = argv[i]; }
         {   /* 서버 프로젝트 (server.bat): jb 면 콘솔 창 + (dis 를 쓰면) 모니터 창 · node · python 은 EXE 로 만들 수 없음 */
-            const char *pd = projDir(pj); char *sb = fmtdup("%s/server.bat", pd); int srv = isFile(sb); free(sb);
+            const char *pd = projDir(pj); int srv = isServerProj(pd);
             const char *nj = nonJbMain(pd, NULL);
             if (nj) { KEEP_SRV = 1; srv = 1; printf("  %s 서버 — 콘솔 EXE 가 프로젝트 파일을 <이름>_data/ 에 풀고 그 PC 의 %s 로 돌립니다 (상호 운용 · %s 가 깔려 있어야 함)\n", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js", endsWith(nj, ".py") ? "python" : endsWith(nj, ".php") ? "php" : "node", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js"); }
             if (srv) printf("  서버 프로젝트 — 콘솔 창이 있는 EXE 로 만듭니다 (serverSettings.json 은 EXE 옆의 것을 먼저 읽음)\n");
