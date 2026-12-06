@@ -2090,8 +2090,11 @@ void rd_paint(void) {
     { double oc[3], oh[3], oR[9]; int od = 0; if (gfx_emu_outline(oc, oh, oR, &od) && od == 2) {   /* (0.9.6b) Emulator 가 고른 2D 오브젝트 테두리 (주황) */
         if (oR[1]) setView(1, &dl);
         double a = oR[0] * D2R, ca = cos(a), sa = sin(a), L[5][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}}; SDL_FPoint pt[5];
-        for (int k = 0; k < 5; k++) { double x = L[k][0] * oh[0], y = L[k][1] * oh[1]; w2s(oc[0] + x * ca - y * sa, oc[1] + x * sa + y * ca, &pt[k].x, &pt[k].y); }
-        SDL_SetRenderDrawColor(ren, 255, 159, 67, 255); SDL_RenderDrawLinesF(ren, pt, 5);
+        float q0x, q0y, q1x, q1y; w2s(oc[0], oc[1], &q0x, &q0y); w2s(oc[0] + 1, oc[1], &q1x, &q1y); double kpx = fmax(1e-6, fabs(q1x - q0x));   /* 화면 px / 세계 단위 */
+        SDL_SetRenderDrawColor(ren, 255, 159, 67, 255);
+        for (double t = 3; t <= 5.01; t += 0.5) {   /* 모양 바깥 3 ~ 5 px · 반 px 씩 (같은 색 모양 위에서도 보이게 — 예전엔 1 px 가 모서리에 겹쳐 안 보임) */
+            for (int k = 0; k < 5; k++) { double x = L[k][0] * (oh[0] + t / kpx), y = L[k][1] * (oh[1] + t / kpx); w2s(oc[0] + x * ca - y * sa, oc[1] + x * sa + y * ca, &pt[k].x, &pt[k].y); }
+            SDL_RenderDrawLinesF(ren, pt, 5); }
         if (EMU_EDIT) { double gp[3], gR[9], gs[3], gr[3]; int gd = 0; if (gfx_emu_pivot(gp, gR, gs, gr, &gd) && (gd == 2 || gd == 5)) { float cx, cy; w2s(gp[0], gp[1], &cx, &cy); gzDraw2(cx, cy, TX_z * TX_d, gr[2]); } }
         if (oR[1]) setView(0, &dl);
     } }
