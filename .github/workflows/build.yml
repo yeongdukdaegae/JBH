@@ -1303,6 +1303,7 @@ jobs:
       - name: https · wss 시험 (OpenSSL · 스스로 서명한 인증서 · 엔진 · Python · curl)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh lib build tests/libs/Net && jdh lib build tests/libs/Server
           jdh new project TlsGame && jdh lib add tests/libs/Net/Net-0.1.0.jbx TlsGame && jdh lib add tests/libs/Server/Server-0.1.0.jbx TlsGame
           cp tests/fixtures/server-tls-main.jb TlsGame/main.jb; mkdir -p TlsGame/cert
           openssl req -x509 -newkey rsa:2048 -nodes -keyout k.pem -out c.pem -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1 2>/dev/null
