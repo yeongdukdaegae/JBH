@@ -3323,7 +3323,7 @@ static int wakPokeMemb(const char *id, const double *p, double f) {
 typedef struct Flu { const char *id; Model3 *md; int n, cap; double *x, *xp, *v, *lam, *dp, *rho; float *pw, *pg, *pr; int *nbr; unsigned char *nn; int *hc, *hs, *ho, hsz, reord, G[3], hmask; double glo[3], gih;
     double sp, h, h2, kp, kg, rho0, eps, wq, mass, dens, visc, ten, P[3]; char color[8]; int pour, spn; double ep[3], ev[3], rate, acc; double fI;
     float *fld; int fcap; double (*tri)[3]; int tcap; float *imp, *crn; unsigned char *slp; int nbAll; float *wup;
-    int mode, emode, lvl, lnx, lny, lnz, gx, gz, nrp, hfresh; double hg, asd, fx0, fz0, fw, fd, y0, cx, cz, vol, tv, rpt, rp[16][5]; double *hh, *hv, *hd, *hn; } Flu;   /* 0.9.6 액체 방식: mode = fl.setMode (FM_*) · emode = 지금 쓰는 방식 (거리 단순화 lvl 단계 아래) · lnx·lny·lnz = setLiquid 의 입자 격자 · 바닥 넓이 fx0 ~ fx0+fw · fz0 ~ fz0+fd · 바닥 y0
+    int mode, emode, lvl, lnx, lny, lnz, gx, gz, nrp, hfresh; double hg, asd, fx0, fz0, fw, fd, y0, cx, cz, vol, tv, rpt, rp[16][5]; double *hh, *hv, *hd, *hn, *spa, *hp; } Flu;   /* 0.9.6 액체 방식: mode = fl.setMode (FM_*) · emode = 지금 쓰는 방식 (거리 단순화 lvl 단계 아래) · lnx·lny·lnz = setLiquid 의 입자 격자 · 바닥 넓이 fx0 ~ fx0+fw · fz0 ~ fz0+fd · 바닥 y0
          · 높이장 gx × gz 칸 (cx × cz) · hh = 칸의 높이 (물 + 몸이 밀어낸 몫) · hv = 수면 빠르기 · hd = 몸이 밀어낸 높이 (지난 걸음) · hn = 이번 걸음 · vol = 물 부피 (입자가 아닐 때) · tv = 시각 · rp = visual 의 둥근 물결 [x, z, 시작, 높이, 빠르기] · asd = setAutoSimplify (id 마다 · −1 = 전체 값) */   /* slp = 조용한 걸음 수 (FLU_ZZ 이상 = 잠 · 계산 안 함) · nbAll = 다음 걸음에 잠든 입자 이웃도 다시 찾음 · wup = 벽 타고 오를 속도 (벽을 따라 위쪽 · 이 걸음) */   /* imp = 이 걸음에 벽 · 몸에 부딪힌 빠르기 (법선 × 속력 · 튀기기) */
 static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 #define FLU_NB 64          /* 입자마다 이웃 수 한도 */
@@ -3336,7 +3336,7 @@ static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 static inline double fluW(const Flu *F, double r2) { if (r2 >= F->h2) return 0; double q = F->h2 - r2; return F->kp * q * q * q; }
 static inline double fluG(const Flu *F, double r) { if (r >= F->h || r <= 1e-12) return 0; double q = F->h - r; return F->kg * q * q; }   /* spiky 기울기 크기 (r̂ 방향) */
 static Flu *fluOf(const char *id) { for (int q = 0; q < nFLS; q++) if (FLS[q]->id == id) return FLS[q]; return NULL; }
-static void fluFree(Flu *F) { free(F->hh); free(F->hv); free(F->hd); free(F->hn); free(F->x); free(F->xp); free(F->v); free(F->lam); free(F->dp); free(F->rho); free(F->nbr); free(F->pw); free(F->pg); free(F->pr); free(F->nn); free(F->hc); free(F->hs); free(F->ho); free(F->fld); free(F->tri); free(F->imp); free(F->crn); free(F->slp); free(F->wup); free(F); }
+static void fluFree(Flu *F) { free(F->spa); free(F->hp); free(F->hh); free(F->hv); free(F->hd); free(F->hn); free(F->x); free(F->xp); free(F->v); free(F->lam); free(F->dp); free(F->rho); free(F->nbr); free(F->pw); free(F->pg); free(F->pr); free(F->nn); free(F->hc); free(F->hs); free(F->ho); free(F->fld); free(F->tri); free(F->imp); free(F->crn); free(F->slp); free(F->wup); free(F); }
 static void fluGrow(Flu *F, int need) {
     if (need <= F->cap) return; int c = F->cap ? F->cap : 256; while (c < need) c *= 2; if (c > FLU_MAX) c = FLU_MAX; F->cap = c;
     F->x = jb_realloc(F->x, sizeof(double) * 3 * c); F->xp = jb_realloc(F->xp, sizeof(double) * 3 * c); F->v = jb_realloc(F->v, sizeof(double) * 3 * c); F->dp = jb_realloc(F->dp, sizeof(double) * 3 * c);
@@ -3931,9 +3931,10 @@ static double FLU_AUTO = FLU_AUTO_DEF;
 static void flhGrid(Flu *F) {   /* 바닥 넓이 → 높이장 칸 (긴 변 ≈ 40 칸 · 입자 간격보다 잘게는 안 함) */
     double md = fmax(F->fw, F->fd), ct = fmax(F->sp, md / 40);
     int gx = (int)lround(F->fw / ct), gz = (int)lround(F->fd / ct); if (gx < 1) gx = 1; if (gz < 1) gz = 1; if (gx > FLH_MAXG) gx = FLH_MAXG; if (gz > FLH_MAXG) gz = FLH_MAXG;
-    if (!F->hh || gx * gz > F->gx * F->gz) { size_t b = sizeof(double) * gx * gz; F->hh = jb_realloc(F->hh, b); F->hv = jb_realloc(F->hv, b); F->hd = jb_realloc(F->hd, b); F->hn = jb_realloc(F->hn, b); }
+    if (!F->hh || gx * gz > F->gx * F->gz) { size_t b = sizeof(double) * gx * gz; F->hh = jb_realloc(F->hh, b); F->hv = jb_realloc(F->hv, b); F->hd = jb_realloc(F->hd, b); F->hn = jb_realloc(F->hn, b); F->hp = jb_realloc(F->hp, b); }
     F->gx = gx; F->gz = gz; F->cx = F->fw / gx; F->cz = F->fd / gz;
-    memset(F->hh, 0, sizeof(double) * gx * gz); memset(F->hv, 0, sizeof(double) * gx * gz); memset(F->hd, 0, sizeof(double) * gx * gz); F->hg = 0; F->hfresh = 1;
+    F->spa = jb_realloc(F->spa, sizeof(double) * 2 * (gx + gz)); memset(F->spa, 0, sizeof(double) * 2 * (gx + gz));   /* 넘침: 가장자리 칸마다 넘친 부피 (물방울 하나만큼 모이면 냄) */
+    memset(F->hh, 0, sizeof(double) * gx * gz); memset(F->hv, 0, sizeof(double) * gx * gz); memset(F->hd, 0, sizeof(double) * gx * gz); memset(F->hp, 0, sizeof(double) * gx * gz); F->hg = 0; F->hfresh = 1;
 }
 static inline int flhIn(const Flu *F, double x, double z) { return x >= F->fx0 && x <= F->fx0 + F->fw && z >= F->fz0 && z <= F->fz0 + F->fd; }
 static inline int flhCol(const Flu *F, double x, double z) {   /* 가장 가까운 칸 (밖이면 가장자리 칸) */
@@ -3945,6 +3946,7 @@ static double flhAt(const Flu *F, const double *H, double x, double z) {   /* �
     const double *r0 = H + j0 * F->gx, *r1 = H + j1 * F->gx;
     return (r0[i0] * (1 - fu) + r0[i1] * fu) * (1 - fv) + (r1[i0] * (1 - fu) + r1[i1] * fu) * fv;
 }
+static double flhS(const Flu *F, double x, double z) { return flhAt(F, F->hh, x, z) + flhAt(F, F->hp, x, z); }   /* (0.9.7a) 수면 높이 = 물결 장 + 떨어진 물이 쌓인 몫 */
 static inline double flhCR(double p0, double p1, double p2, double p3, double t) { return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t); }
 static double flhSmooth(const Flu *F, const double *H, double x, double z) {   /* 그림용: 칸 가운데 값의 3 차 (Catmull-Rom) — 거친 계산 격자를 매끈하게 */
     double u = (x - F->fx0) / F->cx - 0.5, v = (z - F->fz0) / F->cz - 0.5; int i = (int)floor(u), j = (int)floor(v); double fu = u - i, fv = v - j, r[4];
@@ -4018,7 +4020,7 @@ static void flhDisplace(Flu *F, Obj **B, int nb, double h) {   /* 몸 → 물 (�
             Dn[ix + jz * F->gx] += 0.25 * sum;
         }
         if (k->im > 0) {   /* 빠르게 들어옴: 몸 바닥이 이번 걸음에 수면을 지남 → 물방울 */
-            double vy = k->o->m3->bvel[1], bot = k->c[1] - e[1], S = F->y0 + flhAt(F, F->hh, k->c[0], k->c[2]) + F->hg;
+            double vy = k->o->m3->bvel[1], bot = k->c[1] - e[1], S = F->y0 + flhS(F, k->c[0], k->c[2]) + F->hg;
             if (vy < -2 * FLU_SPL && bot < S && bot - vy * h >= S && !F->hfresh) flhSplash(F, k, S, -vy);
         }
     }
@@ -4038,7 +4040,7 @@ static void flhDisplace(Flu *F, Obj **B, int nb, double h) {   /* 몸 → 물 (�
     memcpy(F->hd, Dn, sizeof(double) * G); F->hg = dsum * ca / A; F->hfresh = 0;
 }
 static void flhForces(Flu *F, Obj **B, int nb, double h) {   /* 물 → 몸 (height 방식의 힘은 여기만): 부력 = 액체 밀도 × 잠긴 부피 × g (수면 = 그 자리의 물결 높이) + 끌림 (수면이 오르내리는 쪽으로) + 도는 것 줄임 */
-    double g = BOX_G * boxGrav, top = -1e30; (void)B; for (int c = 0; c < F->gx * F->gz; c++) if (F->hh[c] > top) top = F->hh[c]; top += F->y0 + F->hg;
+    double g = BOX_G * boxGrav, top = -1e30; (void)B; for (int c = 0; c < F->gx * F->gz; c++) if (F->hh[c] + F->hp[c] > top) top = F->hh[c] + F->hp[c]; top += F->y0 + F->hg;
     for (int j = 0; j < nb; j++) {
         BCache *k = &BCC[j]; if (k->skip || k->im <= 0) continue; double e[3]; flhExt(k, e);
         if (k->c[1] - e[1] > top || k->c[1] + e[1] < F->y0 - F->sp) continue;
@@ -4048,7 +4050,7 @@ static void flhForces(Flu *F, Obj **B, int nb, double h) {   /* 물 → 몸 (hei
             double px = k->c[0] + ((x + 0.5) / N * 2 - 1) * e[0], pz = k->c[2] + ((z + 0.5) / N * 2 - 1) * e[2], lo, hi;
             if (!flhChord(k, px, pz, &lo, &hi)) continue; all += hi - lo;
             if (!flhIn(F, px, pz)) continue;
-            double u = fmin(hi, F->y0 + flhAt(F, F->hh, px, pz) + F->hg) - fmax(lo, F->y0 - F->sp); if (u <= 0) continue;
+            double u = fmin(hi, F->y0 + flhS(F, px, pz) + F->hg) - fmax(lo, F->y0 - F->sp); if (u <= 0) continue;
             fr += u; vy += u * flhAt(F, F->hv, px, pz);
         }
         if (all <= 0 || fr <= 0) continue;
@@ -4093,9 +4095,9 @@ static void flvRipples(Flu *F, int nb, double h) {   /* visual: 몸이 수면을
     }
 }
 static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기 · 물방울: 떨어지다 몸에 막히고, 바닥 넓이 안에서 수면에 닿으면 물이 됨 (밖에서 오래 멈춰 있으면 사라짐) */
-    double g = BOX_G * boxGrav, q = F->sp * F->sp * F->sp, ca = F->cx * F->cz, pr = 0.5 * F->sp, ev = 0; int w = 0;
+    double g = BOX_G * boxGrav, q = F->sp * F->sp * F->sp, ca = F->cx * F->cz, pr = 0.5 * F->sp, ev = 0, mp = F->dens * q; int w = 0;
     for (int i = 0; i < F->n; i++) {
-        double *x = &F->x[i * 3], *v = &F->v[i * 3]; v[1] -= g * h; for (int a = 0; a < 3; a++) x[a] += v[a] * h;
+        double *x = &F->x[i * 3], *v = &F->v[i * 3]; v[1] -= g * h; for (int a = 0; a < 3; a++) x[a] += v[a] * h; int land = 0;
         for (int j = 0; j < nb; j++) {
             BCache *k = &BCC[j]; if (k->skip) continue; double nr[3], dep;
             if (!pbHitC(k, x, pr, nr, &dep)) {   /* (0.9.6b) 모서리를 막 넘음 (면에서 반 칸 안): 면 쪽으로 당겨 옆면을 따라 흐름 */
@@ -4103,8 +4105,14 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
                 continue;
             }
             double *bv = k->o->m3->bvel, vn = 0; for (int a = 0; a < 3; a++) { x[a] += nr[a] * dep; vn += (v[a] - bv[a]) * nr[a]; }
-            if (vn < 0) for (int a = 0; a < 3; a++) v[a] -= nr[a] * vn * 1.2;
+            if (vn < 0) {
+                for (int a = 0; a < 3; a++) v[a] -= nr[a] * vn * 1.2;
+                if (k->im > 0 && !ARCADE) {   /* (0.9.7a) 물줄기 · 물방울이 몸을 때림 → 몸도 그만큼 밀림 (운동량: 방울 질량 = 액체 밀도 × 간격³ · 되튐 0.2 · 한 방울에 0.5 m/s 까지) */
+                    double dvb = fmin(0.5, mp * -vn * 1.2 * k->im); for (int a = 0; a < 3; a++) bv[a] -= nr[a] * dvb;
+                }
+            }
             for (int a = 0; a < 3; a++) v[a] *= 0.97;
+            if (nr[1] > 0.3) land = 1;
             if (nr[1] > 0.3) {   /* (0.9.6b) 몸 위에 내려앉음 → 몸 가운데에서 바깥쪽으로 천천히 미끄러짐 (예전: 몸 위에 쌓여 탑처럼 솟음 · 수은 물줄기) · 빠르기 0.6 까지 (빠르면 모서리에서 옆으로 날아감) */
                 double dx = x[0] - k->o->pos[0], dz = x[2] - k->o->m3->z, L = hypot(dx, dz);
                 if (L < 1e-6) { dx = cos(i * 2.39996); dz = sin(i * 2.39996); L = 1; }
@@ -4115,8 +4123,8 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
             }
         }
         int gone = x[1] < -60; double mg = fmax(0.1, 2 * fmax(F->cx, F->cz));   /* (0.9.6b) 바닥 넓이 둘레 2 칸 (≥ 0.1) 도 안으로 (액체와 벽 사이 틈에 물방울이 고여 남던 것 → 가장자리 칸의 물이 됨) */
-        if (!gone && x[0] >= F->fx0 - mg && x[0] <= F->fx0 + F->fw + mg && x[2] >= F->fz0 - mg && x[2] <= F->fz0 + F->fd + mg && v[1] <= 0) {
-            double S = F->emode == FM_HEIGHT ? F->y0 + flhAt(F, F->hh, x[0], x[2]) + F->hg : flhLevel(F);
+        if (!gone && F->nn[i] != 3 && x[0] >= F->fx0 - mg && x[0] <= F->fx0 + F->fw + mg && x[2] >= F->fz0 - mg && x[2] <= F->fz0 + F->fd + mg && v[1] <= 0) {
+            double S = F->emode == FM_HEIGHT ? F->y0 + flhS(F, x[0], x[2]) + F->hg : flhLevel(F);
             double vs = -v[1]; unsigned hs = (unsigned)i * 2654435761u ^ (unsigned)(F->tv * 977.0) * 40503u ^ (unsigned)F->n * 2246822519u; double u1 = (hs & 0xffff) / 65535.0, u2 = ((hs >> 16) & 0xffff) / 65535.0;
             if (x[1] <= S && F->emode == FM_HEIGHT && F->nn[i] != 1 && vs > 1.2 && u1 < fmin(0.55, (vs - 1.2) * 0.3) * (1 - 0.85 * fmin(1, F->visc))) {   /* (0.9.6b) 물줄기가 수면을 세게 때림 → 일부는 물방울로 튀어 오름 (왕관처럼 바깥 · 위로 · 빠를수록 많이 · 끈적이면 적게) · 다시 떨어지면 물이 됨 (양 그대로) */
                 double an = u2 * 6.2832, out = vs * (0.18 + 0.22 * u1 / 0.55), up = vs * (0.22 + 0.28 * u2);
@@ -4128,11 +4136,19 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
             if (x[1] <= S) {   /* 물이 됨 */
                 F->vol += q; gone = 1;
                 if (F->emode == FM_HEIGHT) {   /* 그 칸 둘레 3 × 3 에 부피 (한 칸에 몰면 칸마다 뾰족하게 솟음) */
-                    int c = flhCol(F, x[0], x[2]), ix = c % F->gx, jz = c / F->gx; double kept = 0; static const double K[3] = {0.0625, 0.125, 0.25}; int nearB = 0;
+                    int c = flhCol(F, x[0], x[2]), ix = c % F->gx, jz = c / F->gx; int nearB = 0;
                     for (int b = -1; b <= 1 && !nearB; b++) for (int a = -1; a <= 1; a++) { int i2 = ix + a, j2 = jz + b; if (i2 >= 0 && j2 >= 0 && i2 < F->gx && j2 < F->gz && F->hd[i2 + j2 * F->gx] > 0) { nearB = 1; break; } }
                     if (nearB) { ev += q; goto merged; }   /* (0.9.6b) 몸 밑 · 바로 옆 칸 (몸을 타고 흘러내린 물): 물 전체에 고루 — 그 칸에 쌓이면 수면이 몸 둘레에만 솟아 무거운 액체 (수은) 에서 몸이 튀어 오름 */
-                    for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { double wg = K[2 - abs(a) - abs(b)]; int i2 = ix + a, j2 = jz + b; if (i2 < 0 || j2 < 0 || i2 >= F->gx || j2 >= F->gz) kept += wg; else F->hh[i2 + j2 * F->gx] += wg * q / ca; }
-                    F->hh[c] += kept * q / ca;
+                    {   /* (0.9.7a) 떨어진 물은 먼저 그 자리에 쌓임 (hp · 둥근 둔덕 · 반지름 ≈ 0.12) → flhPile 이 천천히 물결 장으로 풂: 물줄기가 떨어지는 곳이 가장 높음
+                           가운데는 떨어진 빠르기만큼 덜 쌓임 (물줄기 힘이 누름 · 4 m/s 에서 가운데 몫 절반) */
+                        int R = (int)ceil(0.12 / fmin(F->cx, F->cz)); if (R < 2) R = 2; if (R > 6) R = 6;
+                        double Rr = R + 0.5, pc = 0.5 * fmin(1, -v[1] / 4), W[13][13], sw = 0;
+                        for (int b = -R; b <= R; b++) for (int a = -R; a <= R; a++) {
+                            double r2 = (a * a + b * b) / (Rr * Rr), w = r2 < 1 ? (1 - r2) * (1 - r2) * (1 - pc * exp(-r2 * 8)) : 0; int i2 = ix + a, j2 = jz + b;
+                            if (i2 < 0 || j2 < 0 || i2 >= F->gx || j2 >= F->gz) w = 0; W[b + R][a + R] = w; sw += w;
+                        }
+                        if (sw <= 0) F->hp[c] += q / ca; else for (int b = -R; b <= R; b++) for (int a = -R; a <= R; a++) if (W[b + R][a + R] > 0) F->hp[ix + a + (jz + b) * F->gx] += W[b + R][a + R] / sw * q / ca;
+                    }
                     int nn = 0, nb4[4]; double dv = fmax(-3, v[1]) * 0.03;   /* 떨어진 빠르기만큼 살짝 눌러 (이웃은 그만큼 올림 · 합 0) 물결 */
                     if (ix > 0) nb4[nn++] = c - 1; if (ix < F->gx - 1) nb4[nn++] = c + 1; if (jz > 0) nb4[nn++] = c - F->gx; if (jz < F->gz - 1) nb4[nn++] = c + F->gx;
                     if (nn) { F->hv[c] += dv; for (int u = 0; u < nn; u++) F->hv[nb4[u]] -= dv / nn; }
@@ -4141,6 +4157,8 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
             } else {   /* (0.9.6b) 수면 위 (몸 위 등) 에서 0.5 초 넘게 멈춤 → 그 칸의 물이 됨 (쌓여 남지 않게 · 양 그대로) */
                 double s2 = dot3g(v, v); if (s2 < 0.04) { if (++F->slp[i] > 30) { gone = 1; F->vol += q; ev += q; } } else F->slp[i] = 0;
             }
+        } else if (!gone && F->nn[i] == 3) {   /* (0.9.7a) 넘친 물: 바닥 (몸 윗면) 에 닿은 지 0.4 초 → 사라짐 (양은 이미 뺐음) */
+            if (land) { F->slp[i]++; v[0] *= 0.85; v[2] *= 0.85; } if (F->slp[i] > 24) gone = 1;   /* 바닥에서는 멀리 미끄러지지 않음 */
         } else if (!gone) {   /* 밖에서 멈춤 1.5 초: 물줄기는 쏟아진 것 (사라짐) · 튄 물방울은 가장 가까운 칸으로 돌아옴 (양이 줄지 않게) */
             double s2 = dot3g(v, v); if (s2 < 0.09) { if (++F->slp[i] > 90) { gone = 1; if (F->nn[i] == 1) { F->vol += q; ev += q; } } } else F->slp[i] = 0;
         }
@@ -4151,9 +4169,45 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
     if (ev > 0 && F->emode == FM_HEIGHT) { int G = F->gx * F->gz; double d = ev / (ca * G); for (int c = 0; c < G; c++) F->hh[c] += d; }   /* (0.9.6b) 멈춰서 물이 된 방울은 물 전체에 고루 (한 칸에 몰면 뾰족하게 솟고, 몸 밑 칸이면 몸을 띄움) */
     if (F->nrp) { int r = 0; for (int s = 0; s < F->nrp; s++) if (F->tv - F->rp[s][2] < 3) { if (r != s) memcpy(F->rp[r], F->rp[s], sizeof F->rp[0]); r++; } F->nrp = r; }   /* 다 잦아든 둥근 물결은 뺌 */
 }
+static double flhRimAt(int nb, double x, double z, double S, double fl) {   /* (x, z) 세로줄의 둑 높이: 수면 S 아래까지 내려오고 윗면이 액체 바닥 fl 보다 높은 몸 (바닥 몸은 둑이 아님) 가운데 가장 높은 윗면 (없으면 −∞) */
+    double r = -1e30, lo, hi;
+    for (int j = 0; j < nb; j++) { BCache *k = &BCC[j]; if (k->skip) continue; if (flhChord(k, x, z, &lo, &hi) && lo < S && hi > fl && hi > r) r = hi; }
+    return r;
+}
+static void flhSpill(Flu *F, int nb, double h) {   /* (0.9.7a) 흘러넘침: 가장자리 칸 수면이 바깥 둑 (그 자리의 몸 윗면) 보다 높으면 넘친 만큼 (보 공식 · 0.6 × 폭 × d × √(g d)) 덜어 둑 너머로 물방울을 냄
+                                                       둑이 될 몸이 없는 가장자리는 예전처럼 보이지 않는 벽 (넘치지 않음) · 넘친 물방울 (nn = 3 · 그림 상자에 들어감) 은 다시 이 물이 되지 않음 (몸 윗면 (바닥) 에 닿고 0.4 초 뒤 사라짐) */
+    int gx = F->gx, gz = F->gz, ne = 2 * (gx + gz); if (!F->spa || !nb) return;
+    double g = BOX_G * fabs(boxGrav), q = F->sp * F->sp * F->sp, ca = F->cx * F->cz, st = 0.5 * fmin(F->cx, F->cz), reach = fmax(0.3, 4 * fmax(F->cx, F->cz));
+    for (int e = 0; e < ne; e++) {
+        int s = e < gx ? 0 : e < 2 * gx ? 1 : e < 2 * gx + gz ? 2 : 3, t = s == 0 ? e : s == 1 ? e - gx : s == 2 ? e - 2 * gx : e - 2 * gx - gz;
+        int i = s < 2 ? t : (s == 2 ? 0 : gx - 1), j = s < 2 ? (s == 0 ? 0 : gz - 1) : t, c = i + j * gx;
+        double ox = s == 2 ? -1 : s == 3 ? 1 : 0, oz = s == 0 ? -1 : s == 1 ? 1 : 0, S = F->y0 + F->hh[c] + F->hp[c] + F->hg;
+        double px = s < 2 ? F->fx0 + (i + 0.5) * F->cx : (s == 2 ? F->fx0 : F->fx0 + F->fw), pz = s < 2 ? (s == 0 ? F->fz0 : F->fz0 + F->fd) : F->fz0 + (j + 0.5) * F->cz;
+        double rim = -1e30, d0 = 0;
+        for (double d = st; d <= reach && rim < -1e29; d += st) { rim = flhRimAt(nb, px + ox * d, pz + oz * d, S, F->y0 + 0.5 * F->sp); d0 = d; }   /* 가장자리 바깥에서 가장 가까운 둑 */
+        if (rim < -1e29 || S <= rim) continue;
+        double dh = S - rim, Lw = s < 2 ? F->cx : F->cz, dv = fmin(0.6 * Lw * dh * sqrt(g * dh) * h, 0.5 * dh * ca);
+        if (dv > F->hh[c] * ca) dv = fmax(0, F->hh[c] * ca);
+        F->hh[c] -= dv / ca; F->vol -= dv; F->spa[e] += dv;
+        if (F->spa[e] < q) continue;
+        double d1 = d0; while (d1 < d0 + 2 && flhRimAt(nb, px + ox * d1, pz + oz * d1, rim + 1e-6 + F->sp, F->y0 + 0.5 * F->sp) >= rim - F->sp) d1 += st;   /* 둑 바깥 끝 */
+        double vo = 0.15 + 0.6 * sqrt(g * dh);   /* 둑을 넘는 빠르기 (얕게 넘치면 벽을 타고 흐르듯) */
+        while (F->spa[e] >= q) {
+            F->spa[e] -= q; if (F->n >= FLU_MAX) continue;   /* 입자 한도: 넘친 물은 그냥 사라짐 */
+            fluGrow(F, F->n + 1); int n = F->n++; F->spn++; double u = ((F->spn * 2654435761u) >> 8 & 1023) / 1023.0 - 0.5;
+            double *x = &F->x[n * 3], *v = &F->v[n * 3];
+            x[0] = px + ox * (d1 + 0.5 * F->sp) + (s < 2 ? u * F->cx : 0); x[1] = rim + 0.5 * F->sp; x[2] = pz + oz * (d1 + 0.5 * F->sp) + (s < 2 ? 0 : u * F->cz);
+            v[0] = ox * vo; v[1] = 0; v[2] = oz * vo; F->slp[n] = 0; F->nn[n] = 3;
+        }
+    }
+}
+static void flhPile(Flu *F, double h) {   /* (0.9.7a) 쌓인 물 hp → 물결 장 hh (0.35 초에 1/e · 끈적일수록 느림 · 한 칸 높이 0.12 를 넘는 몫은 바로) */
+    double k = 1 - exp(-h / (0.35 * (1 + 3 * F->visc))), cap = 0.12; int G = F->gx * F->gz;
+    for (int c = 0; c < G; c++) { double p = F->hp[c]; if (p == 0) continue; double t = p * k; if (p - t > cap) t = p - cap; F->hp[c] -= t; F->hh[c] += t; }
+}
 static void flhSub(Flu *F, Obj **B, int nb, double h) {   /* height · visual 의 한 걸음 (1/60 초) */
     F->tv += h; fluPourSpawn(F, h);
-    if (F->emode == FM_HEIGHT) { flhDisplace(F, B, nb, h); if (!ARCADE) flhForces(F, B, nb, h);   /* ARCADE: 물이 몸을 안 밂 (몸이 물결을 만드는 것은 그대로) */  flhWave(F, h); }
+    if (F->emode == FM_HEIGHT) { flhDisplace(F, B, nb, h); if (!ARCADE) flhForces(F, B, nb, h); flhSpill(F, nb, h); flhPile(F, h);   /* ARCADE: 물이 몸을 안 밂 (몸이 물결을 만드는 것은 그대로) */  flhWave(F, h); }
     else flvRipples(F, nb, h);
     flhParts(F, nb, h);
 }
@@ -4173,7 +4227,8 @@ static void flhMesh(Flu *F) {   /* height · visual 그림: 날고 있는 물방
     static double *Y; static int cy; int nvx = (sx + 1) * (sz + 1); if (nvx > cy) { cy = nvx; Y = jb_realloc(Y, sizeof(double) * cy); }
     double y0 = F->y0, mn = y0 + 0.002;
     if (F->emode == FM_VIS) flvSurf(F, sx, sz, Y);
-    else for (int j = 0; j <= sz; j++) for (int i = 0; i <= sx; i++) Y[i + j * (sx + 1)] = y0 + flhSmooth(F, F->hh, F->fx0 + F->fw * i / sx, F->fz0 + F->fd * j / sz) + F->hg;
+    else { for (int c = 0; c < F->gx * F->gz; c++) F->hn[c] = F->hh[c] + F->hp[c]; }   /* hn = 그림용 수면 (물결 + 쌓인 몫 · 걸음 사이에는 안 씀) */
+    if (F->emode != FM_VIS) for (int j = 0; j <= sz; j++) for (int i = 0; i <= sx; i++) Y[i + j * (sx + 1)] = y0 + flhSmooth(F, F->hn, F->fx0 + F->fw * i / sx, F->fz0 + F->fd * j / sz) + F->hg;
     for (int c = 0; c < nvx; c++) if (Y[c] < mn) Y[c] = mn;
     double up[3] = {0, 1, 0}, dn[3] = {0, -1, 0};
     #define FV(i, j, o) double o[3] = {F->fx0 + F->fw * (i) / sx, Y[(i) + (j) * (sx + 1)], F->fz0 + F->fd * (j) / sz}
@@ -4207,6 +4262,7 @@ static void fluToHF(Flu *F) {   /* 입자 → 높이장 (칸마다 입자 수 ×
     }
 }
 static void fluFromHF(Flu *F) {   /* 높이장 · visual → 입자 (setLiquid 와 같은 격자 · 칸마다 물 높이만큼 쌓음 · 모두 합해 부피 ÷ 간격³ 개) */
+    if (F->hh && F->hp) for (int c = 0; c < F->gx * F->gz; c++) { F->hh[c] += F->hp[c]; F->hp[c] = 0; }   /* (0.9.7a) 쌓인 몫도 물 높이로 */
     double q = F->sp * F->sp * F->sp; long N = lround(F->vol / q); if (N > FLU_MAX - F->n) N = FLU_MAX - F->n; if (N < 0) N = 0;
     int nx = F->lnx, nz = F->lnz; double *cnt = jb_alloc(sizeof(double) * nx * nz), sum = 0, lv = F->vol / (F->fw * F->fd);
     for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) {

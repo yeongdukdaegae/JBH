@@ -23,7 +23,8 @@
 //   fl.setMode("id", "height");      how a liquid is computed, per liquid (switches at once · the amount stays)
 //                                    · "height" (default) = height field: water heights on a grid over the floor area — waves spread and bounce off the walls
 //                                      · falling or moving bodies make waves · buoyancy · drag · pouring work · far cheaper than particles · the water stays inside
-//                                      the floor area of the setLiquid box (edges = walls · no overflow or spilling · only fast-falling bodies throw a few drops that fall back)
+//                                      the floor area of the setLiquid box (edges = walls · no spilling where no wall is outside · only fast-falling bodies throw a few drops that fall back)
+//                                    · (0.9.7a) water piles up highest where a stream lands (a small dip right under it from the stream's force) · streams and drops push the bodies they hit · when the surface rises above the top of a body (wall) just outside an edge, it spills over and runs down (edges with no wall outside never spill)
 //                                    · "particle" = particles (PBF) — splashes · overflow · spilling · dam breaks · liquids that change shape like mercury drops (heavy · up to 16000)
 //                                    · "visual" = a liquid that only looks good — ripples and rings where bodies cross the surface · pushes no bodies (nothing floats) · almost free
 //   fl.setAutoSimplify(distance);    distance simplification (all liquids · default 25 · 0 = off): beyond that distance from the camera to the liquid box a liquid drops
