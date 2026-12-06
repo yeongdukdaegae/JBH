@@ -15,7 +15,7 @@ else
 endif
 
 $(EXE): $(SRC) src/jb.h src/rt.h
-	$(CC) $(CFLAGS) $(WARN) -Ivendor $(SDL_CFLAGS) -pthread -o $@ $(SRC) $(SDL_LIBS) -lm
+	$(CC) $(CFLAGS) $(WARN) -Ivendor $(SDL_CFLAGS) -pthread -o $@ $(SRC) $(SDL_LIBS) -lm -ldl
 
 check: $(EXE)
 	./$(EXE) --check examples/hello

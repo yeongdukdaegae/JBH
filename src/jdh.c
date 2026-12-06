@@ -722,6 +722,16 @@ static const char *TPL_RUNBAT =
     "  pause >nul\r\n"
     ")\r\n"
     "exit /b %JB_CODE%\r\n";
+/* 리눅스 · macOS 의 run.sh — run.bat 과 같은 일 (터미널에서 ./run.sh · 파일 관리자에서 「실행」) */
+static const char *TPL_RUNSH =
+    "#!/bin/sh\n"
+    "# Jawbreaker: run this project's main (jdh run). Stop a long-running program (server) with Ctrl+C.\n"
+    "cd \"$(dirname \"$0\")\" || exit 1\n"
+    "if ! command -v jdh >/dev/null 2>&1; then echo 'jdh 를 찾을 수 없습니다 - JDH 가 설치되어 있는지 (~/.local/bin) 확인하세요.'; exit 1; fi\n"
+    "jdh run .\n"
+    "code=$?\n"
+    "if [ -z \"$JDH_NOPAUSE\" ] && [ -t 0 ]; then echo; printf '실행이 끝났습니다 (종료 코드 %s). Enter 를 누르면 닫습니다.' \"$code\"; read -r _; fi\n"
+    "exit $code\n";
 static int cmdNewProject(const char *name) {
     if (isDir(name) || isFile(name)) die("이미 '%s' 이(가) 있습니다", name);
     char *p = fmtdup("%s/lib", name); mkdirs(p); free(p);
@@ -729,8 +739,13 @@ static int cmdNewProject(const char *name) {
     p = fmtdup("%s/project.jbs", name); writeAll(p, t, strlen(t)); free(p); free(t);
     t = fmtdup("// 코드는 run{ } 안에 써야 실행됩니다.\nUse jawbreaker call jaw;\n\nrun{\n    print(\"Hello, %s\");\n}\n", baseName(name));
     p = fmtdup("%s/main.jb", name); writeAll(p, t, strlen(t)); free(p); free(t);
+#ifdef _WIN32
     p = fmtdup("%s/run.bat", name); writeAll(p, TPL_RUNBAT, strlen(TPL_RUNBAT)); free(p);
     printf("✔ 프로젝트를 만들었습니다: %s/\n    run.bat  두 번 누르면 main 을 실행 (서버도 이 창에서 · 끝내려면 Ctrl+C)\n", name);
+#else
+    p = fmtdup("%s/run.sh", name); writeAll(p, TPL_RUNSH, strlen(TPL_RUNSH)); chmod(p, 0755); free(p);
+    printf("✔ 프로젝트를 만들었습니다: %s/\n    run.sh  ./run.sh 로 main 을 실행 (서버도 이 창에서 · 끝내려면 Ctrl+C)\n", name);
+#endif
     return 0;
 }
 /* 서버 틀은 SDK 의 templates/server/ 에 (server.jb · server.js · server.py · server-<종류>.bat · serverSettings.json · index.html) — 웹 판 에디터도 같은 파일을 씀 (editor/build.py 가 넣음) */
@@ -924,10 +939,10 @@ static char *PY_BUNDLE;   /* build exe: SDK 의 python/ 을 "__python/…" 로 �
 static PList PY_MODS;   /* Use python 의 모듈 (Use 한 .py + 그 파일들이 import 하는 프로젝트 .py) — 이것만 게임에 들어감 · 서버 쪽 .py 는 따로 */
 static int pyIsMod(const char *rel) { for (int i = 0; i < PY_MODS.n; i++) if (!strcmp(PY_MODS.path[i], rel)) return 1; return 0; }
 static int srvSide(const char *n, const char *rel) {
-    if (KEEP_SRV) return endsWith(n, ".bat") || endsWith(n, ".cmd") || endsWith(n, ".pyc");
+    if (KEEP_SRV) return endsWith(n, ".bat") || endsWith(n, ".cmd") || endsWith(n, ".sh") || endsWith(n, ".pyc");
     if (KEEP_PY && !strncmp(rel, "lib/site/", 9)) return endsWith(n, ".pyc");   /* lib/site/ = pip 꾸러미 (sys.path) · 통째로 */
     if (KEEP_PY && endsWith(n, ".py")) return !pyIsMod(rel);
-    static const char *X[] = {".js", ".mjs", ".cjs", ".ts", ".py", ".pyc", ".php", ".bat", ".cmd", NULL};
+    static const char *X[] = {".js", ".mjs", ".cjs", ".ts", ".py", ".pyc", ".php", ".bat", ".cmd", ".sh", NULL};
     for (int i = 0; X[i]; i++) if (endsWith(n, X[i])) return 1;
     return 0;
 }
@@ -1387,6 +1402,60 @@ static char **jbxUsed(const char *pd, int *count) {
     }
     free(v); *count = m; return o;
 }
+/* 실행 파일의 대상 (jdh build exe --target) — 기본 = jdh 가 도는 운영체제 */
+enum { TG_WIN = 1, TG_LINUX_X64, TG_LINUX_ARM64 };
+#ifdef _WIN32
+static int TARGET = TG_WIN;
+#elif defined(__aarch64__)
+static int TARGET = TG_LINUX_ARM64;
+#else
+static int TARGET = TG_LINUX_X64;
+#endif
+static int targetParse(const char *t) {
+    if (!strcmp(t, "windows") || !strcmp(t, "win") || !strcmp(t, "windows-x64")) return TG_WIN;
+    if (!strcmp(t, "linux") || !strcmp(t, "linux-x64") || !strcmp(t, "linux-x86_64")) return TG_LINUX_X64;
+    if (!strcmp(t, "linux-arm64") || !strcmp(t, "linux-aarch64")) return TG_LINUX_ARM64;
+    die("알 수 없는 대상입니다: %s (windows · linux · linux-arm64)", t); return 0;
+}
+static const char *EXT(void) { return TARGET == TG_WIN ? ".exe" : ""; }   /* 실행 파일 끝 */
+static int hostRuns(void) {   /* 만든 실행 파일을 이 PC 에서 바로 돌릴 수 있는지 (jdh run · check) */
+#ifdef _WIN32
+    return TARGET == TG_WIN;
+#elif defined(__aarch64__)
+    return TARGET == TG_LINUX_ARM64;
+#else
+    return TARGET == TG_LINUX_X64;
+#endif
+}
+/* 리눅스 대상의 SDL2: 실행 때는 그 PC 의 libSDL2-2.0.so.0 (거의 모든 데스크톱 배포판에 있음) — 링크에는 이름만 있는 빈 판 (stub) 을 그 자리에서 만들어 씀
+ *   (어느 운영체제 · CPU 에서든 zig 로 만들 수 있게 · 시스템 SDL2 개발 파일이 없어도 됨) · 함수 이름 = SDK 의 runtime/linux/sdl2.syms */
+static char *linuxSdlStub(const char *zig, const char *tg, const char *rt, const char *bd) {
+    char *syms = fmtdup("%s/linux/sdl2.syms", rt); size_t n; char *list = (char *)readAll(syms, &n);
+    if (!list) die("SDL2 함수 목록이 없습니다: %s — JDH 를 다시 설치해 주세요", syms);
+    char *dir = fmtdup("%s/sdl-%s", bd, TARGET == TG_LINUX_ARM64 ? "arm64" : "x64"); mkdirs(dir);
+    char *so = fmtdup("%s/libSDL2-2.0.so.0", dir), *kp = fmtdup("%s/key", dir), *key = fmtdup("%s\n%zu\n%s\n", tg, n, JDH_VERSION);
+    size_t kl = 0; unsigned char *kb = isFile(so) && isFile(kp) ? readAll(kp, &kl) : NULL;
+    if (!(kb && kl == strlen(key) && !memcmp(kb, key, kl))) {
+        char *c = xdup("/* jdh 가 만든 파일 — 링크용 SDL2 (함수 이름만 · 실행 때는 시스템의 libSDL2-2.0.so.0) */\n");
+        for (char *p = list, *e; p < list + n; p = e + 1) {
+            e = memchr(p, '\n', (size_t)(list + n - p)); if (!e) e = list + n;
+            size_t L = (size_t)(e - p); while (L && (p[L - 1] == '\r' || p[L - 1] == ' ')) L--;
+            if (L) c = catf(c, "void %.*s(void) {}\n", (int)L, p);
+        }
+        char *cf = fmtdup("%s/stub.c", dir); writeAll(cf, c, strlen(c));
+        char *cmd = fmtdup("%s cc -target %s -shared -fPIC -O0 -w -Wl,-soname,libSDL2-2.0.so.0 -o \"%s\" \"%s\"", zig, tg, so, cf);
+        remove(so);
+        if (run(cmd) || !isFile(so)) die("링크용 SDL2 를 만들지 못했습니다 (위 메시지를 확인하세요)");
+        writeAll(kp, key, strlen(key)); free(c); free(cf); free(cmd);
+    }
+    free(kb); free(kp); free(key); free(syms); free(list); free(dir);
+    return so;
+}
+/* 리눅스 대상의 SDL2 머리 파일: SDK 의 runtime/linux/include/SDL2 (tools/linux/sdl-headers.sh 가 만든 것) */
+static char *linuxSdlInc(const char *rt) {
+    char *p = fmtdup("%s/linux/include/SDL2", rt), *f = fmtdup("%s/SDL.h", p); int ok = isFile(f); free(f); if (ok) return p;
+    die("SDL2 머리 파일이 없습니다 (%s) — JDH 를 다시 설치해 주세요", p); return NULL;
+}
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
     char *home = homeDir(), *sdk = sdkDir();
@@ -1404,6 +1473,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
       for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
     /* Locmitt 의 코드 교환 (WebRTC): 프로젝트가 Use Locmitt 을 쓰면 SDK 의 runtime/rtc (libdatachannel · libjuice · usrsctp · mbedTLS) 를 붙임 */
     int useRtc = 0; char *rtcInc = fmtdup("%s/rtc/include", rt), *rtcLib = fmtdup("%s/rtc/lib", rt);
+    if (TARGET != TG_WIN) { free(rtcLib); rtcLib = fmtdup("%s/rtc/lib-%s", rt, TARGET == TG_LINUX_ARM64 ? "linux-arm64" : "linux-x64"); }   /* 대상마다 따로 컴파일한 것 */
     if (codeUsesLocmitt(pd)) {
         char *probe = fmtdup("%s/libdatachannel.a", rtcLib); useRtc = isFile(probe); free(probe);
         if (!useRtc) printf("  ⚠ WebRTC 라이브러리가 없어 (%s) 이 EXE 에서는 Locmitt 의 코드 교환 (lm.offer · answer · accept) 을 쓸 수 없습니다 — 일련번호 (lm.host · join) 는 됨\n", rtcLib);
@@ -1415,6 +1485,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
         for (int i = 0; i < PY_MODS.n; i++) printf("    · %s\n", PY_MODS.path[i]);
         char *pyd = fmtdup("%s/python", sdk);
         if (!isDir(pyd)) printf("  ⚠ 파이썬이 없어 (%s) Use python 이 실행 때 「파이썬을 찾지 못했습니다」 오류가 납니다 — JDH 를 다시 설치해 주세요\n", pyd);
+        else if (TARGET != TG_WIN) printf("  Use python — 리눅스 실행 파일은 그 PC 의 파이썬 (libpython3) 을 씁니다\n");
         else if (!base) { PY_BUNDLE = pyd; printf("  Use python — SDK 의 파이썬을 EXE 에 같이 넣습니다\n"); }
         else {
 #ifdef _WIN32
@@ -1426,15 +1497,18 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     }
     char *key = NULL;
     if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) · WebRTC 가 같으면 */
-        key = fmtdup("jdh %s\nsdk %s\n%s\nrtc %d\n", JDH_VERSION, sdk, console ? "console" : "window", useRtc);
+        key = fmtdup("jdh %s\nsdk %s\n%s\nrtc %d\ntarget %d\n", JDH_VERSION, sdk, console ? "console" : "window", useRtc, TARGET);
         for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
         char *kp = fmtdup("%s.key", base); size_t kl = 0;
         unsigned char *kb = isFile(kp) && isFile(base) ? readAll(kp, &kl) : NULL;
         if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) {
-            char *out = outArg ? xdup(outArg) : fmtdup("%s/%s.exe", pd, projName(pd));
+            char *out = outArg ? xdup(outArg) : fmtdup("%s/%s%s", pd, projName(pd), EXT());
             remove(out); copyFile(base, out); appendPayload(out, pd);
+#ifndef _WIN32
+            chmod(out, 0755);
+#endif
             printf("✔ 실행기는 그대로 · 프로젝트 파일만 새로 붙였습니다: %s\n", out);
-            csCopyDlls(out);
+            if (TARGET == TG_WIN) csCopyDlls(out);
             free(kb); free(kp); return 0;
         }
         free(kb); free(kp);
@@ -1443,7 +1517,9 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     char *genp = genExtTable(bd, jbx, nj, &objsrc, &objlib, &nobj);
     if (getenv("JDH_GEN_ONLY")) { printf("✔ 표를 만들었습니다: %s\n", genp); return 0; }
     /* 2. 컴파일: 라이브러리 C (라이브러리마다 이름을 구분) → 실행기 + 표 + 라이브러리 */
-    char *zig = zigCmd(); const char *tg = "-target x86_64-windows-gnu";
+    char *zig = zigCmd();
+    const char *tgn = TARGET == TG_WIN ? "x86_64-windows-gnu" : TARGET == TG_LINUX_ARM64 ? "aarch64-linux-gnu.2.28" : "x86_64-linux-gnu.2.28";   /* glibc 2.28 = Debian 10 · Ubuntu 18.10 · RHEL 8 부터 */
+    char *tgs = fmtdup("-target %s", tgn); const char *tg = tgs;
     char *objs = xdup("");
     for (int q = 0; q < nobj; q++) {
         char *o = fmtdup("%s/x%d_%d.o", bd, objlib[q], q);
@@ -1452,16 +1528,19 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
         objs = catf(objs, " \"%s\"", o); free(cmd);
     }
     char *name = projName(pd);
-    char *out = outArg ? xdup(outArg) : fmtdup("%s/%s.exe", pd, name);
+    char *out = outArg ? xdup(outArg) : fmtdup("%s/%s%s", pd, name, EXT());
     char *srcs = xdup(""); DIR *sd = opendir(rtsrc); struct dirent *se; int nrt = 0;
     while (sd && (se = readdir(sd))) if (endsWith(se->d_name, ".c") && strcmp(se->d_name, "ext_none.c") && strncmp(se->d_name, "wasm", 4))   /* wasm*.c = HTML · APK 판 (runtime/wasm) */ { srcs = catf(srcs, " \"%s/%s\"", rtsrc, se->d_name); nrt++; }
     if (sd) closedir(sd);
     if (!nrt) die("실행기 소스가 비어 있습니다: %s", rtsrc);
-    char *sdla = fmtdup("%s/lib/libSDL2.a", sdl);
-    if (!isFile(sdla)) die("SDL2 가 없습니다: %s — JDH 를 다시 설치해 주세요", sdla);
-    /* 아이콘 · 고해상도 화면 설정 (리소스): 프로젝트 폴더에 icon.ico 가 있으면 그것을, 없으면 기본 아이콘 */
+    char *sdla = NULL, *sdlInc = NULL;
+    if (TARGET == TG_WIN) {
+        sdla = fmtdup("%s/lib/libSDL2.a", sdl); sdlInc = fmtdup("%s/include/SDL2", sdl);
+        if (!isFile(sdla)) die("SDL2 가 없습니다: %s — JDH 를 다시 설치해 주세요", sdla);
+    } else { sdlInc = linuxSdlInc(rt); sdla = linuxSdlStub(zig, tgn, rt, bd); }
+    /* 아이콘 · 고해상도 화면 설정 (리소스 · Windows 만): 프로젝트 폴더에 icon.ico 가 있으면 그것을, 없으면 기본 아이콘 */
     char *rcarg = xdup("");
-    {
+    if (TARGET == TG_WIN) {
         char *mf = fmtdup("%s/win/app.manifest", rt), *di = fmtdup("%s/win/icon.ico", rt), *pi = fmtdup("%s/icon.ico", pd);
         const char *ic = isFile(pi) ? pi : di; size_t ml, il;
         unsigned char *mb = isFile(mf) ? readAll(mf, &ml) : NULL, *ib = isFile(ic) ? readAll(ic, &il) : NULL;
@@ -1482,15 +1561,22 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     char *rtcArg = useRtc ? fmtdup(" -DJB_RTC -I\"%s\"", rtcInc) : xdup("");
     char *rtcLibs = useRtc ? fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\" -liphlpapi -lbcrypt", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib) : xdup("");
     if (useRtc) printf("  WebRTC (Locmitt 의 코드 교환) 를 같이 붙입니다\n");
-    char *cmd = fmtdup("%s %s %s -O2 -s %s -w%s -I\"%s/vendor\" -I\"%s/include/SDL2\" -I\"%s\" -I\"%s\" -D_REENTRANT -DSDL_MAIN_HANDLED -o \"%s\"%s \"%s\"%s%s \"%s\"%s -lm -lpthread -lcomdlg32 -lsetupapi -lcfgmgr32 -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luuid -lshell32 -luser32 -ladvapi32 -lwinhttp -lws2_32 -lsecur32 -lcrypt32 -lncrypt",
-        zig, anyCpp ? "c++" : "cc", tg, console ? "-mconsole" : "-mwindows", rtcArg, rt, sdl, rtsrc, sdk, cout, srcs, genp, objs, rcarg, sdla, rtcLibs);
+    if (TARGET != TG_WIN && useRtc) { free(rtcLibs); rtcLibs = fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\"", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib); }
+    char *cmd = TARGET == TG_WIN
+        ? fmtdup("%s %s %s -O2 -s %s -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -DSDL_MAIN_HANDLED -o \"%s\"%s \"%s\"%s%s \"%s\"%s -lm -lpthread -lcomdlg32 -lsetupapi -lcfgmgr32 -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luuid -lshell32 -luser32 -ladvapi32 -lwinhttp -lws2_32 -lsecur32 -lcrypt32 -lncrypt",
+            zig, anyCpp ? "c++" : "cc", tg, console ? "-mconsole" : "-mwindows", rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, rcarg, sdla, rtcLibs)
+        : fmtdup("%s %s %s -O2 -s -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -o \"%s\"%s \"%s\"%s \"%s\"%s -lm -lpthread -ldl",   /* 리눅스: SDL2 · OpenSSL · 파이썬은 실행 때 그 PC 의 것 */
+            zig, anyCpp ? "c++" : "cc", tg, rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, sdla, rtcLibs);
     if (run(cmd) || !isFile(cout)) die("실행 파일을 만들지 못했습니다 (위 메시지를 확인하세요)");
     if (base) { char *kp = fmtdup("%s.key", base); writeAll(kp, key, strlen(key)); free(kp); copyFile(base, out); }
     /* 3. 프로젝트 붙이기 */
     appendPayload(out, pd);
+#ifndef _WIN32
+    chmod(out, 0755);
+#endif
     size_t total; unsigned char *b = readAll(out, &total); free(b);
-    printf("✔ 만들었습니다: %s (%.1f MB)\n", out, total / 1048576.0);
-    csCopyDlls(out);
+    printf("✔ 만들었습니다: %s (%.1f MB · %s)\n", out, total / 1048576.0, TARGET == TG_WIN ? "Windows x64" : TARGET == TG_LINUX_ARM64 ? "리눅스 arm64" : "리눅스 x64");
+    if (TARGET == TG_WIN) csCopyDlls(out);
     return 0;
 }
 /* jdh run [프로젝트] — main 을 실행 (프로젝트의 run.bat 이 부름)
@@ -1528,15 +1614,11 @@ static int cmdRun(const char *projArg, const char *mainArg) {
         free(mp);
     }
     char *tag = xdup(mainArg ? baseName(mainArg) : ""); { size_t tl = strlen(tag); if (tl > 3) tag[tl - 3] = 0; for (char *q = tag; *q; q++) if (*q == ' ') *q = '_'; }
-    char *base = fmtdup("%s/build/jdh/run-base.exe", pd), *out = mainArg ? fmtdup("%s/%s-%s.exe", bd, projName(pd), tag) : fmtdup("%s/%s%s.exe", bd, projName(pd), RUN_PREVIEW ? "-preview" : "");
+    char *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *out = mainArg ? fmtdup("%s/%s-%s%s", bd, projName(pd), tag, EXT()) : fmtdup("%s/%s%s%s", bd, projName(pd), RUN_PREVIEW ? "-preview" : "", EXT());
     cmdBuildExe(pd, out, 1, base);
     printf("▶ %s%s%s\n", out, mainArg ? "  · " : "", mainArg ? mainArg : "");
     char *mopt = mainArg ? fmtdup(" --main \"%s\"%s", mainArg, RUN_DEBUG ? " --debug" : "") : xdup(RUN_DEBUG ? " --debug" : "");   /* --debug = 디버거 (JawBreaker Dev. 가 표준 입출력으로 다룸) */
-#ifdef _WIN32
-    char *cmd = fmtdup("\"%s\" --no-box%s%s", out, mopt, RUN_PASS);   /* 오류는 이 창에만 (메시지 상자 없이) */
-#else
-    char *cmd = fmtdup("wine \"%s\" --no-box%s%s", out, mopt, RUN_PASS);   /* Windows 가 아니면 wine 으로 (시험용) */
-#endif
+    char *cmd = fmtdup("%s\"%s\" --no-box%s%s", hostRuns() ? "" : "wine ", out, mopt, RUN_PASS);   /* 오류는 이 창에만 (메시지 상자 없이) · 리눅스에서 Windows 대상이면 wine 으로 (시험용) */
     int r = run(cmd);
 #ifndef _WIN32
     if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
@@ -1709,13 +1791,9 @@ static int cmdCheck(const char *projArg, const char *only) {
     int fb = only ? 0 : chkFiles(pd, NULL);
     { const char *nj = nonJbMain(pd, NULL); if (nj) { printf("JB 검사 없음: main 이 JB 코드가 아닙니다 (%s · node · python · php 서버)\n", nj); return fb ? 1 : 0; } }
     char *bd = fmtdup("%s/build/jdh/run", pd); mkdirs(bd);
-    char *base = fmtdup("%s/build/jdh/run-base.exe", pd), *out = fmtdup("%s/%s.exe", bd, projName(pd));
+    char *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *out = fmtdup("%s/%s%s", bd, projName(pd), EXT());
     cmdBuildExe(pd, out, 1, base);
-#ifdef _WIN32
-    char *cmd = fmtdup("\"%s\" --no-box --check", out);
-#else
-    char *cmd = fmtdup("wine \"%s\" --no-box --check", out);
-#endif
+    char *cmd = fmtdup("%s\"%s\" --no-box --check", hostRuns() ? "" : "wine ", out);
     int r = run(cmd);
 #ifndef _WIN32
     if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
@@ -1924,7 +2002,7 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
     sbStr(&js, ",\"files\":{");
     int nf = 0;
     for (int i = 0; i < pl.n; i++) {
-        if (endsWith(pl.path[i], ".bat") || endsWith(pl.path[i], ".html")) continue;   /* run.bat · 만든 HTML 등은 넣지 않음 */
+        if (endsWith(pl.path[i], ".bat") || endsWith(pl.path[i], ".sh") || endsWith(pl.path[i], ".html")) continue;   /* run.bat · run.sh · 만든 HTML 등은 넣지 않음 */
         if (cw && (endsWith(pl.path[i], ".jbx") || !strncmp(pl.path[i], "build/", 6))) continue;   /* C 엔진: 라이브러리는 엔진 안에 */
         char *fp = fmtdup("%s/%s", pd, pl.path[i]);
         for (int k = 0; k < NSRCMAP; k++) if (!strcmp(SRCMAP[2 * k], pl.path[i])) { free(fp); fp = xdup(SRCMAP[2 * k + 1]); }   /* C · C++ 하위 언어를 구운 것 */
@@ -3485,6 +3563,12 @@ int main(int argc, char **argv) {
 #endif
     if (argc < 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help") || !strcmp(argv[1], "help")) { usage(); return argc < 2 ? 2 : 0; }
     expEnv();
+    for (int i = 2; i < argc; i++) if (!strcmp(argv[i], "--target") || !strncmp(argv[i], "--target=", 9)) {   /* jdh build exe · run · check --target windows|linux|linux-arm64 */
+        const char *v = argv[i][8] == '=' ? argv[i] + 9 : i + 1 < argc ? argv[i + 1] : NULL; if (!v) die("--target 뒤에 대상이 필요합니다 (windows · linux · linux-arm64)");
+        TARGET = targetParse(v); int k = argv[i][8] == '=' ? 1 : 2;
+        for (int j = i; j + k < argc; j++) argv[j] = argv[j + k];
+        argc -= k; i--;
+    }
     const char *a = argv[1], *b = argc > 2 ? argv[2] : NULL;
     if (!strcmp(a, "version")) { puts("jdh " JDH_VERSION); return 0; }
     if (!strcmp(a, "open")) return cmdOpen();
