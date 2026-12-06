@@ -26,6 +26,7 @@
 | `slingshot/` | wakppuBall 새총 — 나무 판자 (기둥에 기댐 · 세게 맞으면 쪼개짐) · 점토 (움푹 · 둘레가 솟음) · 돌 (단단한 강체) 과녁에 쇠구슬 · 유리구슬 (돌에 맞으면 산산조각) · 점토구슬을 쏨 — ←→ ↑↓ 겨눔 · Space 를 누르고 있다 놓기 · 주머니를 끌어 쏘기 (휴대폰 OK) · 1 / 2 / 3 총알 · R 과녁 다시 | `▶` · `jdh run examples/slingshot` · HTML · APK 로 내보내도 됨 |
 | `fluwery/` | Fluwery 물통 — 액체 입자가 출렁이고 나무 상자 · 코르크는 뜨고 쇠공은 가라앉음 (수은에서는 뜸) — Space 물건 떨굼 · F 수도꼭지 · 1 / 2 / 3 물 · 꿀 · 수은 · R 다시 · 빈 곳 끌기 = 돌려 보기 · 휴대폰은 아래 버튼 | `▶` · `jdh run examples/fluwery` · HTML · APK 로 내보내도 됨 |
 | `steamfunk/` | SteamFunk 굴뚝 — 격자 기체: 뜨거운 연기가 올라가 소용돌이치고 처마 밑에 모였다가 흘러 나감 · 무거운 가스는 바닥을 김 — Space 펑 (가벼운 상자를 밀어냄) · W 바람 · E 굴뚝 · 1 / 2 / 3 연기 · 김 · 무거운 가스 · R 다시 · 빈 곳 끌기 = 돌려 보기 · 휴대폰은 아래 버튼 | `▶` · `jdh run examples/steamfunk` · HTML · APK 로 내보내도 됨 |
+| `arcade/` | 아케이드 물리 공 굴리기 — `jook.setArcadePhysics()` (부력 · 바람 · 파열처럼 몸을 미는 계산을 끔 → 코드로 준 그대로 움직임) · 누르는 동안만 굴러가는 조작 · 동전 8 개 모으기 · 움직이는 발판 (setAnchorObj) · 오가는 빨간 상자 (닿으면 처음 자리로 · `collidedObjId`) · 발밑 접점 (`collidedPointY`) 일 때만 뛰기 — ←↑→↓ 굴리기 · Space 뛰기 · R 다시 · 휴대폰은 아래 버튼 | `▶` · `jdh run examples/arcade` · HTML · APK 로 내보내도 됨 |
 
 - 조작: 끌기 = 돌리기 · ↑ ↓ = 가까이 / 멀리 · 1 앞 · 3 오른쪽 · 7 위 (블렌더 숫자 패드처럼) · R = 처음대로.
 - 다른 물체도 됩니다: `main.jb` 의 꼭짓점 `v` · 면 `f` (밖에서 볼 때 시계 반대 방향) · 색 `c` 만 바꾸면 `orb.draw` 가 그립니다.

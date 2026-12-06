@@ -30,8 +30,14 @@
   "VIEW_TITLE_PROJ": "Styler view — project",
   "SEARCH": "Search (name)",
   "SHOW_ALL": "Show all",
-  "VIEW_HINT": "Uncheck to hide (shown again when Dev. is closed) · right-click a library to highlight only what uses it",
+  "VIEW_HINT": "Uncheck to hide (shown again when Dev. is closed) · right-click a node to show only what connects to it · right-click a library to highlight only what uses it",
   "SHOWN": "  ·  showing %d / %d",
   "HL_ON": "Styler: highlighting only what uses %ls (right-click again to clear)",
-  "HL_OFF": "Styler: highlight cleared"
+  "HL_OFF": "Styler: highlight cleared",
+  "FIND": "Find node (Ctrl+F)",
+  "FIND_NONE": "Styler: no node named '%ls'",
+  "FIND_NONE_HID": "Styler: no node named '%ls' (hidden nodes: View → Show all)",
+  "FOC_ON": "Styler: showing only nodes connected to %ls (right-click again for all)",
+  "FOC_OFF": "Styler: showing all nodes",
+  "SHOWN_ALL": "Styler: showing everything"
 }

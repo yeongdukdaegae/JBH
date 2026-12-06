@@ -30,8 +30,14 @@
   "VIEW_TITLE_PROJ": "Styler 显示 — 项目",
   "SEARCH": "搜索 (名称)",
   "SHOW_ALL": "全部显示",
-  "VIEW_HINT": "取消勾选即隐藏 (关闭 Dev. 后恢复) · 右键单击库，只突出显示使用它的部分",
+  "VIEW_HINT": "取消勾选即隐藏 (关闭 Dev. 后恢复) · 右键单击节点，只显示与其相连的节点 · 右键单击库，只突出显示使用它的部分",
   "SHOWN": "  ·  显示 %d / %d",
   "HL_ON": "Styler: 只突出显示使用 %ls 的部分 (再次右键单击取消)",
-  "HL_OFF": "Styler: 已取消突出显示"
+  "HL_OFF": "Styler: 已取消突出显示",
+  "FIND": "查找节点 (Ctrl+F)",
+  "FIND_NONE": "Styler: 没有名为 '%ls' 的节点",
+  "FIND_NONE_HID": "Styler: 没有名为 '%ls' 的节点 (隐藏的节点: 「显示」→「全部显示」)",
+  "FOC_ON": "Styler: 只显示与 %ls 相连的节点 (再次右键单击显示全部)",
+  "FOC_OFF": "Styler: 显示全部节点",
+  "SHOWN_ALL": "Styler: 全部显示"
 }
