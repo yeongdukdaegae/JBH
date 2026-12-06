@@ -1127,11 +1127,11 @@ static CV cvLerp(const CV *a, const CV *b, double k) { CV r; for (int q = 0; q <
 /* 삼각형 하나 (카메라 공간): 가까운 면 (z = NEAR3) 으로 자르고 · 텍스쳐면 화면 크기만큼 잘게 나눠 (원근을 흉내) 넣음 */
 /* 잘게 나눔 (0.9.2 · 원근 기준): SDL_RenderGeometry 는 삼각형 안의 텍스쳐를 평면 그대로 펴므로 (원근 보정 없음) 가까운 쪽 · 먼 쪽 거리가 많이 다른 변을 반으로 나눔
  *   변마다 「진짜 가운데 (3D 가운데를 투영)」 와 「화면에서 두 끝의 가운데」 가 몇 픽셀 어긋나는지 (= 텍스쳐가 휘는 정도) 를 재서 1 픽셀이 넘으면 나눔 —
- *   변의 두 끝만으로 정하므로 이웃 삼각형도 같은 변을 똑같이 나눔 (틈 없음) · 색만 있는 삼각형은 깊이 순서를 위해 화면에서 90 픽셀 넘는 변도 나눔 · 깊이 14 · 프레임당 삼각형 한도 */
+ *   변의 두 끝만으로 정하므로 이웃 삼각형도 같은 변을 똑같이 나눔 (틈 없음) · 색만 있는 삼각형은 깊이 순서를 위해 화면에서 60 픽셀 넘는 변도 나눔 (0.9.6b: 90 → 60 — 물통 벽과 액체 옆면이 톱니처럼 섞이던 것) · 깊이 14 · 프레임당 삼각형 한도 */
 static int T3_BUDGET;
 static double edgeNeed(const CV *p, const CV *q, int tex) {
     double px = C3f * p->c[0] / p->c[2], py = C3f * p->c[1] / p->c[2], qx = C3f * q->c[0] / q->c[2], qy = C3f * q->c[1] / q->c[2];
-    double L = hypot(qx - px, qy - py), need = L / (tex ? 240.0 : 90.0);
+    double L = hypot(qx - px, qy - py), need = L / (tex ? 240.0 : 60.0);
     if (tex) {
         double mz = (p->c[2] + q->c[2]) / 2, mx = C3f * (p->c[0] + q->c[0]) / 2 / mz, my = C3f * (p->c[1] + q->c[1]) / 2 / mz;
         double err = hypot(mx - (px + qx) / 2, my - (py + qy) / 2); if (err > need) need = err;   /* 허용 1 픽셀 */

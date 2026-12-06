@@ -4100,9 +4100,14 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
             double *bv = k->o->m3->bvel, vn = 0; for (int a = 0; a < 3; a++) { x[a] += nr[a] * dep; vn += (v[a] - bv[a]) * nr[a]; }
             if (vn < 0) for (int a = 0; a < 3; a++) v[a] -= nr[a] * vn * 1.2;
             for (int a = 0; a < 3; a++) v[a] *= 0.97;
+            if (nr[1] > 0.3) {   /* (0.9.6b) 몸 위에 내려앉음 → 몸 가운데에서 바깥쪽으로 미끄러져 흘러내림 (예전: 몸 위에 쌓여 탑처럼 솟음 · 수은 물줄기) */
+                double dx = x[0] - k->o->pos[0], dz = x[2] - k->o->m3->z, L = hypot(dx, dz);
+                if (L < 1e-6) { dx = cos(i * 2.39996); dz = sin(i * 2.39996); L = 1; }
+                for (int a = 0; a < 3; a += 2) v[a] += (a ? dz : dx) / L * g * h * 0.8;
+            }
         }
-        int gone = x[1] < -60;
-        if (!gone && flhIn(F, x[0], x[2]) && v[1] <= 0) {
+        int gone = x[1] < -60; double mg = fmax(0.1, 2 * fmax(F->cx, F->cz));   /* (0.9.6b) 바닥 넓이 둘레 2 칸 (≥ 0.1) 도 안으로 (액체와 벽 사이 틈에 물방울이 고여 남던 것 → 가장자리 칸의 물이 됨) */
+        if (!gone && x[0] >= F->fx0 - mg && x[0] <= F->fx0 + F->fw + mg && x[2] >= F->fz0 - mg && x[2] <= F->fz0 + F->fd + mg && v[1] <= 0) {
             double S = F->emode == FM_HEIGHT ? F->y0 + flhAt(F, F->hh, x[0], x[2]) + F->hg : flhLevel(F);
             if (x[1] <= S) {   /* 물이 됨 */
                 F->vol += q; gone = 1;
@@ -4114,6 +4119,8 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
                     if (ix > 0) nb4[nn++] = c - 1; if (ix < F->gx - 1) nb4[nn++] = c + 1; if (jz > 0) nb4[nn++] = c - F->gx; if (jz < F->gz - 1) nb4[nn++] = c + F->gx;
                     if (nn) { F->hv[c] += dv; for (int u = 0; u < nn; u++) F->hv[nb4[u]] -= dv / nn; }
                 } else if (F->rpt <= 0 && F->nrp < 16) { double *r = F->rp[F->nrp++]; r[0] = x[0]; r[1] = x[2]; r[2] = F->tv; r[3] = 0.008; r[4] = 0.8; F->rpt = 0.12; }
+            } else {   /* (0.9.6b) 수면 위 (몸 위 등) 에서 0.5 초 넘게 멈춤 → 그 칸의 물이 됨 (쌓여 남지 않게 · 양 그대로) */
+                double s2 = dot3g(v, v); if (s2 < 0.04) { if (++F->slp[i] > 30) { gone = 1; F->vol += q; if (F->emode == FM_HEIGHT) F->hh[flhCol(F, x[0], x[2])] += q / ca; } } else F->slp[i] = 0;
             }
         } else if (!gone) {   /* 밖에서 멈춤 1.5 초: 물줄기는 쏟아진 것 (사라짐) · 튄 물방울은 가장 가까운 칸으로 돌아옴 (양이 줄지 않게) */
             double s2 = dot3g(v, v); if (s2 < 0.09) { if (++F->slp[i] > 90) { gone = 1; if (F->nn[i] == 1) { F->vol += q; if (F->emode == FM_HEIGHT) F->hh[flhCol(F, x[0], x[2])] += q / ca; } } } else F->slp[i] = 0;
