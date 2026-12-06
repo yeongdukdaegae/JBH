@@ -9,7 +9,8 @@
  *     JDH_RUN_DATA   = 쓰는 파일 (Store · genJson · overWriteFile) 의 폴더 (main.c · 지점마다 따로)
  *     JDH_RUN_SNAP   = 시작할 때 데이터 폴더를 이 폴더로 복사 (지점의 처음 파일 상태 · main.c)
  *   키 이름 = render.c 의 이름 (a · space · left …) · click@x;y · move@x;y · wheel@n · text@글자 (화면 단위)
- *   Alt+Space = 일시 정지 켬 / 끔 (게임에는 넘기지 않음 · render.c) */
+ *   Alt+Space = 일시 정지 켬 / 끔 (게임에는 넘기지 않음 · render.c)
+ *   (0.9.6b) 편집 채널: cmd · cmdSeq → gfx_emu_cmd → reply · cmdDone (자유 시점 · 오브젝트 고르기 · 실행 중 옮기기) */
 #ifndef JB_WASM
 #include "rt.h"
 #include <stdio.h>
@@ -41,8 +42,13 @@ typedef struct {   /* 제어 파일 (Emulator 의 emulator.c 와 같은 배치) 
     volatile int frames;
     volatile int speed;     /* 재생 배속 × 100 (0 = 100 · 10 ~ 1600) — 플러그인이 씀 */
     char macro[8192];       /* "ms d|u 키" 줄 (ms = 실행 순간부터) */
+    volatile int cmdSeq;    /* (0.9.6b) 편집 채널: 플러그인이 cmd 를 쓰고 1 늘림 */
+    volatile int cmdDone;   /* 실행기: 답 (reply) 을 쓴 뒤 cmdSeq 와 같게 */
+    char cmd[1024];         /* pick · info · list · set · cam · outline · collider (gfx.c gfx_emu_cmd) */
+    char reply[32768];
 } EmuCtl;
-static EmuCtl *CT; static int lastSeq, lastStop;
+static EmuCtl *CT; static int lastSeq, lastStop, REPAINT;
+int emu_repaint(void) { int r = REPAINT; REPAINT = 0; return r; }   /* 편집 명령 뒤 한 번 다시 그림 (일시 정지 중에는 게임 시계가 멈춰 화면을 그리지 않으므로) */
 typedef struct { double t; int down, macro; char key[120]; } Ev;
 static Ev *Q; static int nQ, capQ;
 static FILE *REC; static double T0 = -1, PLAYTO = -1; static int REPLAY;
@@ -98,7 +104,7 @@ static void ctlOpen(const char *path) {
 #else
     CT->pid = (int)getpid();
 #endif
-    lastSeq = CT->macroSeq; lastStop = CT->macroStop;
+    lastSeq = CT->macroSeq; lastStop = CT->macroStop; CT->cmdDone = CT->cmdSeq;
 }
 void emu_init(void) {
     const char *v;
@@ -175,6 +181,11 @@ void emu_poll(void) {
         { int sp = CT->speed > 0 ? CT->speed : 100; if (sp != (int)(rt_speed_now() * 100 + 0.5)) rt_speed(sp / 100.0); }   /* 재생 배속 */
         CT->paused = RT_PAUSE; CT->vt = vt(); CT->frames++;
         if (CT->macroStop != lastStop) { lastStop = CT->macroStop; emu_macro_stop(); }
+        if (CT->cmdSeq != CT->cmdDone) {   /* (0.9.6b) 편집 채널 — 일시 정지 중에도 */
+            int sq = CT->cmdSeq; __sync_synchronize();
+            char c[sizeof CT->cmd + 1]; memcpy(c, CT->cmd, sizeof CT->cmd); c[sizeof CT->cmd] = 0;
+            gfx_emu_cmd(c, CT->reply, (int)sizeof CT->reply); REPAINT = 1; __sync_synchronize(); CT->cmdDone = sq;
+        }
         if (CT->macroSeq != lastSeq) {
             lastSeq = CT->macroSeq; __sync_synchronize();
             char *s = jb_alloc(sizeof CT->macro + 1); memcpy(s, CT->macro, sizeof CT->macro); s[sizeof CT->macro] = 0;
@@ -228,6 +239,7 @@ void emu_copy_tree(const char *src, const char *dst) {
 /* wasm (HTML · APK): Emulator 없음 — render.c · main.c · builtins.c 가 부르는 것만 빈 것으로 */
 #include <stddef.h>
 void emu_init(void) {}
+int emu_repaint(void) { return 0; }
 int emu_embedded(void) { return 0; }
 unsigned long long emu_seed(void) { return 0; }
 const char *emu_data_dir(void) { return NULL; }

@@ -979,6 +979,7 @@ static void startInst(Obj *o, Inst *in) {
 }
 static int spawnDepth;
 static void born(Obj *o, Node *n) {
+    if (n && !o->srcFile) { o->srcFile = n->file; o->srcLine = n->line; }
     if ((*skf(SCN) & 8) && o->kind < OK_M3D) o->ui = 1;   /* obJector (3D) 장면: 2D 는 UI 로만 */
     if (sceneOn && !o->hasScenes) scenesSet1(o, curScene);
     adopt(o);
@@ -5031,6 +5032,93 @@ static int boxCall(Node *c, Env *env, const char *n) {
     if (IS("setAnchorObj")) { int on = evn(c->args.v[1], env) != 0; if (on && !m->bkin) { m->bvel[0] = m->bvel[1] = m->bvel[2] = m->bw[0] = m->bw[1] = m->bw[2] = 0; m->bkv = 0; } m->bkin = on; return S_OK; }   /* 물리가 움직이지 않음 · 코드 (setModelPos · moveEase) 로 옮긴 빠르기로 다른 몸을 밂 · 끄면 그 빠르기로 날아감 */
     if (IS("setAnchor")) { m->banch = evn(c->args.v[1], env) != 0; if (m->banch) m->bvel[0] = m->bvel[1] = m->bvel[2] = m->bw[0] = m->bw[1] = m->bw[2] = 0; return S_OK; }
     return S_OK;
+}
+/* ---------- (0.9.6b) Emulator 편집 채널 — emu.c 가 제어 파일의 cmd 를 GIL 안에서 넘김 · 답은 글 (탭으로 나눈 줄)
+ *   pick X Y          창 픽셀 (X, Y) 의 가장 앞 오브젝트 → "ok\t부분\t묶음\t위 묶음…" (없으면 "ok")
+ *   info id · list    "id\t종류 (3d · 2d · group)\tx\ty\tz\tsx\tsy\tsz\trx\try\trz\t파일\t줄\t든 묶음" (list = 면 · 카메라 · 내부 것을 뺀 모두)
+ *   set id pos|scale|rot x y z    실행 중에만 바꿈 (코드는 그대로) · 묶음 · 부분은 서로 맞춤
+ *   cam on ex ey ez ax ay az [fov] · cam off · cam get    자유 시점 (게임 카메라 대신 그림 · 게임 코드의 카메라는 그대로 둠)
+ *   outline [id] · collider on|off */
+int EMU_CAM_ON; Cam3 EMU_CAM; const char *EMU_OUTLINE;
+static void emuInfo(Obj *o, char *out, int cap) {
+    const char *k = o->kind == OK_M3D ? (o->m3 && o->m3->grp ? "group" : "3d") : "2d";
+    double z = o->m3 ? o->m3->z : 0, sz = o->m3 ? o->m3->sz : 1, r[3] = {0, 0, o->kind == OK_M3D ? 0 : o->angle};
+    if (o->m3) memcpy(r, o->m3->rot, sizeof r);
+    snprintf(out, cap, "%s\t%s\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%s\t%d\t%s", o->id, k, o->pos[0], o->pos[1], z, o->scale[0], o->scale[1], sz, r[0], r[1], r[2],
+        o->srcFile ? o->srcFile : "", o->srcLine, o->m3 && o->m3->gpar ? o->m3->gpar->id : "");
+}
+static int emuListed(Obj *o) { return !o->dead && o->kind != OK_F3D && !o->cam && o->id[0] != '\x01' && o->kind != OK_NONE; }
+void gfx_emu_cmd(const char *cmd, char *out, int cap) {
+    char w[8][128]; int n = 0; const char *p = cmd;
+    while (*p && n < 8) { while (*p == ' ') p++; if (!*p) break; int L = 0; while (*p && *p != ' ' && L < 127) w[n][L++] = *p++; w[n][L] = 0; while (*p && *p != ' ') p++; n++; }
+    out[0] = 0; if (!n) { snprintf(out, cap, "err 빈 명령"); return; }
+    if (!strcmp(w[0], "pick") && n >= 3) {
+        double ux, uy, wx, wy; rd_to_units(atoi(w[1]), atoi(w[2]), &ux, &uy); toW(ux, uy, &wx, &wy);
+        Obj *hit = NULL;
+        if (gfx_oje()) { double x = ux, y = uy; Obj *m = NULL, *f = rd_pick3d(x, y, &m); hit = m ? m : f; }
+        if (!hit) { DrawList dl; gfx_draw_list(&dl); for (int i = dl.n - 1; i >= 0 && !hit; i--) { Obj *o = dl.v[i]; if (o->kind >= OK_M3D || o->kind == OK_NONE) continue; double ax = wx, ay = wy; if (o->ui) { ax = ux; ay = uy; } if (inObj(o, ax, ay)) hit = o; } }
+        int L = snprintf(out, cap, "ok");
+        for (Obj *o = hit; o && L < cap - 1; o = o->m3 ? o->m3->gpar : NULL) L += snprintf(out + L, cap - L, "\t%s", o->id);
+        return;
+    }
+    if (!strcmp(w[0], "info") && n >= 2) { Obj *o = obj_get(jb_in(w[1])); if (!o) { snprintf(out, cap, "err 없음"); return; } int L = snprintf(out, cap, "ok\n"); emuInfo(o, out + L, cap - L); return; }
+    if (!strcmp(w[0], "list")) {
+        int L = snprintf(out, cap, "ok");
+        FOR_OBJ(o) { if (!emuListed(o) || L >= cap - 200) continue; out[L++] = '\n'; emuInfo(o, out + L, cap - L); L += (int)strlen(out + L); }
+        return;
+    }
+    if (!strcmp(w[0], "set") && n >= 6) {
+        Obj *o = obj_get(jb_in(w[1])); if (!o || o->dead) { snprintf(out, cap, "err '%s' 이(가) 없습니다", w[1]); return; }
+        if (o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
+        double v[3] = {atof(w[3]), atof(w[4]), atof(w[5])}; M3 *m = o->m3;
+        if (!strcmp(w[2], "pos")) {
+            if (m && m->grp) { double d[3] = {v[0] - o->pos[0], v[1] - o->pos[1], v[2] - m->z}; grpMove(o, d); }
+            else { o->pos[0] = v[0]; o->pos[1] = v[1]; if (m) m->z = v[2]; }
+        } else if (!strcmp(w[2], "scale")) {
+            if (m && m->grp) { snprintf(out, cap, "err 묶음은 크기를 바꿀 수 없습니다 (부분마다)"); return; }
+            if (!(v[0] > 0 && v[1] > 0 && (!m || v[2] > 0))) { snprintf(out, cap, "err 크기는 0 보다 커야 합니다"); return; }
+            if (m && m->body == 1) { double o3[3] = {o->scale[0], o->scale[1], m->sz}; for (int q = 0; q < 3; q++) if (o3[q] > 0) m->bsize[q] *= v[q] / o3[q]; }
+            if (m && m->body == 2) { double k = fmax(v[0] / fmax(o->scale[0], 1e-9), fmax(v[1] / fmax(o->scale[1], 1e-9), v[2] / fmax(m->sz, 1e-9))); m->brad *= k; }
+            o->scale[0] = v[0]; o->scale[1] = v[1]; if (m) m->sz = v[2];
+        } else if (!strcmp(w[2], "rot")) {
+            if (m) memcpy(m->rot, v, sizeof v); else o->angle = v[2];
+            if (m && m->grp) grpSync(o);
+        } else { snprintf(out, cap, "err pos · scale · rot 중 하나"); return; }
+        if (m && (m->gpar || m->grp)) { if (m->grp) grpSync(o); grpCalcUp(o); }
+        redraw(); snprintf(out, cap, "ok"); return;
+    }
+    if (!strcmp(w[0], "cam")) {
+        if (n >= 2 && !strcmp(w[1], "off")) { EMU_CAM_ON = 0; redraw(); snprintf(out, cap, "ok"); return; }
+        if (n >= 2 && !strcmp(w[1], "get")) { Cam3 *c = EMU_CAM_ON ? &EMU_CAM : &CAM3; snprintf(out, cap, "ok\t%g\t%g\t%g\t%g\t%g\t%g\t%g", c->eye[0], c->eye[1], c->eye[2], c->at[0], c->at[1], c->at[2], c->fov); return; }
+        if (n >= 8 && !strcmp(w[1], "on")) {
+            if (!EMU_CAM_ON) EMU_CAM = CAM3;
+            const char *q = cmd; for (int k = 0; k < 2; k++) { while (*q == ' ') q++; while (*q && *q != ' ') q++; }
+            double v[7] = {0}; int got = sscanf(q, "%lf %lf %lf %lf %lf %lf %lf", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6]);
+            if (got < 6) { snprintf(out, cap, "err cam on ex ey ez ax ay az [fov]"); return; }
+            memcpy(EMU_CAM.eye, v, sizeof(double) * 3); memcpy(EMU_CAM.at, v + 3, sizeof(double) * 3); if (got >= 7 && v[6] >= 5 && v[6] <= 170) EMU_CAM.fov = v[6];
+            EMU_CAM.zoom = 1; EMU_CAM.roll = 0; EMU_CAM_ON = 1; redraw(); snprintf(out, cap, "ok"); return;
+        }
+        snprintf(out, cap, "err cam on … · cam off · cam get"); return;
+    }
+    if (!strcmp(w[0], "outline")) { EMU_OUTLINE = n >= 2 ? jb_in(w[1]) : NULL; redraw(); snprintf(out, cap, "ok"); return; }
+    if (!strcmp(w[0], "collider") && n >= 2) { BOX_VIS = !strcmp(w[1], "on"); redraw(); snprintf(out, cap, "ok"); return; }
+    snprintf(out, cap, "err 모르는 명령: %s", w[0]);
+}
+static void emuBox(Obj *o, double *lo, double *hi) {   /* 오브젝트 (부분 · 묶음) 를 감싸는 축 상자 */
+    if (o->m3 && o->m3->grp) { JGrp *G = o->m3->grp; for (int i = 0; i < G->n; i++) emuBox(G->ch[i], lo, hi); return; }
+    double R[9], h[3] = {fabs(o->scale[0]) / 2, fabs(o->scale[1]) / 2, fabs(o->m3->sz) / 2}, c[3] = {o->pos[0], o->pos[1], o->m3->z}; rotMat(o->m3->rot, R);
+    for (int a = 0; a < 3; a++) { double e = fabs(R[a * 3]) * h[0] + fabs(R[a * 3 + 1]) * h[1] + fabs(R[a * 3 + 2]) * h[2]; lo[a] = fmin(lo[a], c[a] - e); hi[a] = fmax(hi[a], c[a] + e); }
+}
+int gfx_emu_outline(double *c, double *h, double *R, int *dim) {
+    if (!EMU_OUTLINE) return 0; Obj *o = obj_get(EMU_OUTLINE); if (!o || o->dead || !live(o)) return 0;
+    static const double I[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    if (o->kind == OK_M3D && o->m3) {
+        *dim = 3;
+        if (o->m3->grp) { double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300}; emuBox(o, lo, hi); if (lo[0] > hi[0]) return 0; for (int a = 0; a < 3; a++) { c[a] = (lo[a] + hi[a]) / 2; h[a] = (hi[a] - lo[a]) / 2; } memcpy(R, I, sizeof I); return 1; }
+        c[0] = o->pos[0]; c[1] = o->pos[1]; c[2] = o->m3->z; h[0] = fabs(o->scale[0]) / 2; h[1] = fabs(o->scale[1]) / 2; h[2] = fabs(o->m3->sz) / 2; rotMat(o->m3->rot, R); return 1;
+    }
+    if (o->kind == OK_F3D) return 0;
+    *dim = 2; c[0] = o->pos[0] + nudX(o); c[1] = o->pos[1] + nudY(o); h[0] = fabs(o->scale[0]) / 2; h[1] = (o->kind == OK_TEXT ? textH(o) : fabs(o->scale[1])) / 2; R[0] = o->angle; R[1] = o->ui; return 1;
 }
 static int ojeCall(Node *c, Env *env, const char *n) {
     if (IS("setCube")) {

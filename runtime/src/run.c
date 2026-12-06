@@ -1628,6 +1628,7 @@ int jaw_call(Node *c, Env *env) {
 /* ---------- 시작 ---------- */
 static void mainTask(void *ud) { (void)ud; rt_run_task_here(P.main); }
 #ifndef JB_WASM
+int emu_repaint(void);
 void jb_run(void) {
     rt_debug_start();
     { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; }
@@ -1655,7 +1656,7 @@ void jb_run(void) {
         gfx_tick_loop(now - last); last = now;
         if (fst) fsTick += perf_now() - now;
         rt_tick_signal();
-        if (now >= nextFrame) {
+        if (now >= nextFrame || emu_repaint()) {
             double p0 = fst ? perf_now() : 0;
             ext_frame_all(now);
             if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) · jaw.collectGarbage 면 캐시까지 */

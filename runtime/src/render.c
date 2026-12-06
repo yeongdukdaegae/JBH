@@ -1974,8 +1974,15 @@ void rd_paint(void) {
     int anyUi = 0;
     /* 사용자 라이브러리의 오브젝트 층: 레이어 번호가 n 인 것은 번호가 n 이하인 오브젝트를 다 그린 뒤에 */
     int xn = XN[XW_OBJ] ? xobjList() : 0, xi = 0;
+    Cam3 camSave; if (EMU_CAM_ON) { camSave = CAM3; CAM3 = EMU_CAM; }   /* (0.9.6b) Emulator 자유 시점 — 그릴 때만 바꿔 끼움 (게임의 카메라 값은 그대로) */
     render3d(&dl);   /* obJector: 3D 장면 (2D 는 모두 UI 라 그 위에) */
     if (BOX_VIS && gfx_oje()) boxWire(&dl);   /* jook.setBoxVisible(true): jook 몸의 테두리 */
+    { double oc[3], oh[3], oR[9]; int od = 0; if (gfx_emu_outline(oc, oh, oR, &od) && od == 3 && gfx_oje()) {   /* (0.9.6b) Emulator 가 고른 오브젝트 테두리 (주황) */
+        SDL_SetRenderDrawColor(ren, 255, 159, 67, 255); double P[8][3];
+        for (int k = 0; k < 8; k++) { double l[3] = {k & 1 ? oh[0] : -oh[0], k & 2 ? oh[1] : -oh[1], k & 4 ? oh[2] : -oh[2]}; for (int a = 0; a < 3; a++) P[k][a] = oc[a] + oR[a * 3] * l[0] + oR[a * 3 + 1] * l[1] + oR[a * 3 + 2] * l[2]; }
+        for (int k = 0; k < 8; k++) for (int b = 1; b < 8; b <<= 1) if (!(k & b)) wline(P[k], P[k | b]);
+    } }
+    if (EMU_CAM_ON) CAM3 = camSave;
     int plainTo = 0;   /* 합치지 않기로 한 묶음의 끝 — 그 안은 다시 셈하지 않고 하나씩 그림 */
     for (int i = 0; i < dl.n; i++) {
         if (dl.v[i]->ui) { anyUi = 1; continue; }
@@ -1999,6 +2006,13 @@ void rd_paint(void) {
         for (int i = 0; i < dl.n; i++) { Obj *o = dl.v[i]; if (o->hasCol && !o->ui) { SDL_Color c = {0x4d, 0xe2, 0xb4, 255}; strokeBox(o, o->colOff, o->colSize, c); } }
         for (int i = 0; i < dl.n; i++) { Obj *o = dl.v[i]; if (o->hasTrig && !o->ui) { SDL_Color c = {0xff, 0xd1, 0x66, (Uint8)(o->isTrig ? 255 : 153)}; strokeBox(o, o->trigOff, o->trigSize, c); } }
     }
+    { double oc[3], oh[3], oR[9]; int od = 0; if (gfx_emu_outline(oc, oh, oR, &od) && od == 2) {   /* (0.9.6b) Emulator 가 고른 2D 오브젝트 테두리 (주황) */
+        if (oR[1]) setView(1, &dl);
+        double a = oR[0] * D2R, ca = cos(a), sa = sin(a), L[5][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}}; SDL_FPoint pt[5];
+        for (int k = 0; k < 5; k++) { double x = L[k][0] * oh[0], y = L[k][1] * oh[1]; w2s(oc[0] + x * ca - y * sa, oc[1] + x * sa + y * ca, &pt[k].x, &pt[k].y); }
+        SDL_SetRenderDrawColor(ren, 255, 159, 67, 255); SDL_RenderDrawLinesF(ren, pt, 5);
+        if (oR[1]) setView(0, &dl);
+    } }
     (void)errShown;
 }
 void rd_present(void) { if (opened && ren) SDL_RenderPresent(ren); }
@@ -2200,6 +2214,7 @@ static void toUnits(int x, int y, double *ux, double *uy) {
     double sx = w ? (double)pw / w : 1, sy = h ? (double)ph / h : 1, u = unitPx();
     *ux = (x * sx - pw / 2.0) / u; *uy = (ph / 2.0 - y * sy) / u;
 }
+void rd_to_units(int x, int y, double *ux, double *uy) { toUnits(x, y, ux, uy); }   /* (0.9.6b) Emulator pick */
 static void plog(int id, char k, double x, double y) {
     if (nPtr == 256) { memmove(ptrLog, ptrLog + 1, sizeof(PtrEv) * 255); nPtr--; }
     PtrEv *e = &ptrLog[nPtr++]; e->s = ++pSeq; e->id = id; e->k = k; e->x = x; e->y = y; e->t = perf_now();

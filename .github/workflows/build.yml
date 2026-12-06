@@ -1306,6 +1306,13 @@ jobs:
           (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')
           jdh build exe Hi -o hi-arm --target linux-arm64 && file hi-arm | grep -q aarch64
           sudo dpkg -i out/linux/jdh_*_amd64.deb && /usr/bin/jdh version
+      - name: (0.9.6b) jook 묶음 · Emulator 편집 채널 (pick · list · set · 자유 시점 · 테두리)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project GrpGame && cp tests/fixtures/grp-main.jb GrpGame/main.jb
+          python3 tests/emu_edit.py "$(command -v jawbreaker)" GrpGame | tee grp-out.txt
+          bad=0; for e in 'grp ab vx=1 b vx=1 x=-7.25' 'grp ab vx=1 a-b=1.5' 'grp bell y=0.8 gap=4 tilt=1' 'grp pq dz=0 moved=1 r stay=1' 'grp ell fell=1 touched=0'; do grep -qxF "$e" grp-out.txt || { echo "✖ 없음 (jook 묶음): $e"; bad=1; }; done
+          grep -q '^✖' grp-out.txt && bad=1; exit $bad
       - name: https · wss 시험 (OpenSSL · 스스로 서명한 인증서 · 엔진 · Python · curl)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

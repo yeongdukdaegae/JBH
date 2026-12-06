@@ -167,6 +167,10 @@ extern Cam3 CAM3;
 extern int BOX_VIS;   /* jook.setBoxVisible */
 extern int OJE_RMODE; extern double OJE_RDIST; extern double OJE_EXR; extern int OJE_AA;   /* oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음) · setExRender (흐리게 시작하는 거리 · 0 = 끔) · setAntiAliasing */
 int gfx_oje(void);
+void gfx_emu_cmd(const char *cmd, char *out, int cap);   /* (0.9.6b) Emulator 편집 채널 (GIL 안 · emu.c) */
+extern int EMU_CAM_ON; extern Cam3 EMU_CAM; extern const char *EMU_OUTLINE;
+int gfx_emu_outline(double *c, double *h, double *R, int *dim);   /* 테두리를 그릴 오브젝트의 상자 (3D: 가운데 · 반 크기 · 돌림 / 2D: c = 가운데 · h = 반 크기 · R[0] = 각도) */
+void rd_to_units(int x, int y, double *ux, double *uy);
 struct Obj *gfx_obj(const char *id);
 Model3 *m3_cube(void);
 Model3 *m3_sphere(int seg);
@@ -219,6 +223,7 @@ typedef struct Obj {
     int frz;                   /* render.c: 화면 2배 범위 밖에 있은 프레임 수 (얼림 — 그리기 캐시를 놓음) */
     struct Gas *gas;           /* SteamFunk: 이 오브젝트가 기체 (2D = OK_NONE 오브젝트를 render.c 가 텍스쳐로 · 3D = 빈 모델을 층으로) */
     struct Soft *soft;         /* wakppuBall: 말랑함 (머티리얼 다섯째 칸) — 3D 는 모델 오브젝트에만 */
+    const char *srcFile; int srcLine;   /* (0.9.6b) 만든 줄 (Emulator 「코드 열기」) */
 } Obj;
 /* wakppuBall (0.9.3c): 오브젝트를 격자 파츠로 나눔 — 마디 (n+1)^dim 개 · 마디마다 원래 자리에서 벗어난 양 u · 속도 v (정규화 단위: 오브젝트 크기 = 1)
  *   lo · ext = 3D 모델 꼭짓점의 상자 (모델 단위) · 2D 는 -0.5 · 1 */
