@@ -2680,13 +2680,18 @@ static Bb certMake(const Bb *p8, const Bb *spki, const char *cn) {
     Bb cp[3] = { tbs, alg, sbits }; free(atvs.b);
     return derSeq(cp, 3);
 }
+/* JDH 설정 폴더: Windows = %APPDATA%\\JDH · 리눅스 = $XDG_CONFIG_HOME/jdh (없으면 ~/.config/jdh) */
+static char *cfgDir(void) {
+#ifdef _WIN32
+    const char *a = getenv("APPDATA"); return fmtdup("%s\\JDH", a && *a ? a : ".");
+#else
+    const char *x = getenv("XDG_CONFIG_HOME"); if (x && *x == '/') return fmtdup("%s/jdh", x);
+    const char *h = getenv("HOME"); return fmtdup("%s/.config/jdh", h && *h ? h : ".");
+#endif
+}
 static char *apkKeyPath(void) {
     const char *e = getenv("JDH_APK_KEY"); if (e && *e) return xdup(e);
-#ifdef _WIN32
-    const char *ad = getenv("APPDATA"); return fmtdup("%s\\JDH\\apk-key.json", ad && *ad ? ad : ".");
-#else
-    const char *h = getenv("HOME"); return fmtdup("%s/.config/jdh/apk-key.json", h && *h ? h : ".");
-#endif
+    char *d = cfgDir(), *p = fmtdup("%s/apk-key.json", d); free(d); return p;
 }
 typedef struct { Bb p8, cert; double made; } ApkKey;
 static int apkKeyRead(const char *path, ApkKey *k) {
@@ -3095,6 +3100,9 @@ static int cmdPortCheck(int port, const char *proto) {
     printf("  공인 주소 (STUN)       %s\n", stun ? pub : "(알 수 없음 — 인터넷에 연결되지 않았거나 STUN 이 막힘)");
     int fw = pbFirewallHas(proto, port);
     if (fw >= 0) printf("  방화벽 규칙            %s\n", fw ? "있음 (PortBreaker 규칙)" : "없음 — 서버를 처음 열 때 Windows 가 묻거나 막을 수 있음 · " PBC " firewall 로 추가");
+#ifndef _WIN32
+    printf("  방화벽                 리눅스는 직접 확인 — " PBC " firewall %d 이 명령을 알려 줌%s\n", port, port < 1024 ? " · ⚠ 1024 아래 포트는 root 권한 필요" : "");
+#endif
     if (found) { if (have) printf("  공유기에 열린 포트     있음 → %s:%d%s%s (%s)\n", e.client, e.in, e.lease ? "" : " · 영구", e.enabled ? "" : " · 꺼짐", e.desc); else printf("  공유기에 열린 포트     없음\n"); }
     printf("\n");
     int ek = pb_ip_kind(ext), pk = pb_ip_kind(pub), lk = pb_ip_kind(lan);
@@ -3183,7 +3191,14 @@ static int cmdPortFirewall(int port, const char *proto, int remove) {
     if (code) { fprintf(stderr, "✖ 방화벽 규칙을 %s 못했습니다 (netsh %lu)\n", remove ? "지우지" : "만들지", (unsigned long)code); return 1; }
     printf("✔ 방화벽 규칙 'PortBreaker %s %d' 을(를) %s\n", proto, port, remove ? "지웠습니다" : "만들었습니다 (들어오는 연결 허용)"); return 0;
 #else
-    (void)port; (void)proto; (void)remove; fprintf(stderr, "✖ 방화벽 규칙은 Windows 에서만 만듭니다\n"); return 1;
+    /* 리눅스: 관리자 권한 (sudo) 이 필요한 명령은 jdh 가 직접 돌리지 않고 알려 줌 — 배포판마다 방화벽이 다름 (ufw · firewalld · 없음) */
+    char pl[8]; snprintf(pl, sizeof pl, "%s", proto); for (char *q = pl; *q; q++) *q = (char)tolower((unsigned char)*q); proto = pl;   /* ufw · firewalld 는 소문자 (tcp) */
+    printf("  리눅스의 방화벽은 jdh 가 직접 바꾸지 않습니다. 쓰는 방화벽에 맞춰 아래 명령을 실행하십시오.\n");
+    printf("    ufw (Ubuntu · Debian · Mint)   sudo ufw %s%d/%s\n", remove ? "delete allow " : "allow ", port, proto);
+    printf("    firewalld (Fedora · RHEL)      sudo firewall-cmd --permanent --%s-port=%d/%s && sudo firewall-cmd --reload\n", remove ? "remove" : "add", port, proto);
+    printf("  방화벽이 꺼져 있으면 (sudo ufw status = inactive) 따로 할 일이 없습니다.\n");
+    if (port < 1024) printf("  ⚠ 1024 아래 포트는 root 권한이 있어야 열 수 있습니다 — 서버는 1024 이상 (예: 7000 · 8080) 을 쓰십시오.\n");
+    return 0;
 #endif
 }
 static int cmdPort(int argc, char **argv) {
@@ -3251,13 +3266,7 @@ static void packWalk(JbpOut *o, const char *root, const char *rel, int *n) {
     } closedir(d); }
     free(dir);
 }
-static char *plugDir(void) {
-#ifdef _WIN32
-    const char *a = getenv("APPDATA"); return fmtdup("%s\\JDH\\plugins", a && *a ? a : ".");
-#else
-    const char *h = getenv("HOME"); return fmtdup("%s/.config/jdh/plugins", h && *h ? h : ".");
-#endif
-}
+static char *plugDir(void) { char *d = cfgDir(), *p = fmtdup("%s/plugins", d); free(d); return p; }
 /* jdh plugin build: 폴더와 그 하위 폴더의 .c · .cpp 를 모두 모음 (점으로 시작하는 폴더 · 이름은 건너뜀 · 깊이 16 까지) */
 static void plSrcs(const char *d, int depth, char **srcs, int *nc, int *ncpp) {
     DIR *dd = opendir(d); struct dirent *e; if (!dd) return;
@@ -3545,8 +3554,8 @@ int main(int argc, char **argv) {
 /* 시범적 기능 (runtime/src/exp.h): JDH_EXPERIMENTAL 이 없으면 Dev. 설정 (%APPDATA%\JDH\dev-settings.txt 의 experimental=) 을 읽어 넘김 — 실행 · 검사 · 빌드 (자식 실행기) 가 같은 값을 봄 · 기본 = 꺼짐 (0) */
 static void expEnv(void) {
     const char *v = getenv("JDH_EXPERIMENTAL"); if (v && *v) return;
-    int on = 0; const char *app = getenv("APPDATA");
-    if (app && *app) { char *p = fmtdup("%s/JDH/dev-settings.txt", app); FILE *f = fopen(p, "rb"); free(p);
+    int on = 0;
+    { char *d = cfgDir(), *p = fmtdup("%s/dev-settings.txt", d); FILE *f = fopen(p, "rb"); free(p); free(d);
         if (f) { char ln[512]; while (fgets(ln, sizeof ln, f)) if (!strncmp(ln, "experimental=", 13)) on = atoi(ln + 13) != 0; fclose(f); } }
 #ifdef _WIN32
     _putenv(on ? "JDH_EXPERIMENTAL=1" : "JDH_EXPERIMENTAL=0");

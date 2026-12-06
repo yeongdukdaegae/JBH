@@ -323,8 +323,8 @@ static const char *jdh__langCode(void) {
         if (!strncmp(e, "ko", 2)) r = "ko"; else if (!strncmp(e, "ja", 2)) r = "ja";
         else if (!strncmp(e, "zh", 2)) r = (strstr(e, "TW") || strstr(e, "tw") || strstr(e, "HK") || strstr(e, "hk") || strstr(e, "Hant")) ? "zh-TW" : "zh-CN";
     }
-#if defined(_WIN32) && !defined(JB_WASM)
-    else r = jb_win_ui_lang();
+#if !defined(JB_WASM)
+    else r = jb_win_ui_lang();   /* Windows 표시 언어 · 리눅스 LANG */
 #endif
     snprintf(c, sizeof c, "%s", r); return c;
 }
@@ -1492,11 +1492,11 @@ int jaw_call(Node *c, Env *env) {
         if (!txt) RT(c->args.v[0], "프로젝트에 '%s' 파일이 없습니다", path);
         char *o = obf(txt);
         const char *b = strrchr(name, '/'); b = b ? b + 1 : name;   /* 내려받기 = 지금 폴더에 그 이름으로 */
-#ifdef _WIN32
-        /* Windows: 저장 창 (취소하면 저장 안 함) */
+#ifndef JB_WASM
+        /* 저장 창 (취소하면 저장 안 함 · 리눅스에서 고르기 창이 없으면 지금 폴더에 그 이름으로) */
         char sp[4096]; gil_unlock(); int picked = jb_win_pick(1, b, sp, sizeof sp); gil_lock();
         if (!picked) { rt_sys("📤 %s 저장 취소", b); free(o); free(raw); free(name); free(path); return S_OK; }
-        b = sp;
+        if (picked > 0) b = sp;
 #endif
         FILE *f = fopen(b, "wb"); if (f) { fputs(o, f); fclose(f); }
         rt_sys("📤 %s → %s (난독화)", path, b);
@@ -1536,7 +1536,9 @@ int jaw_call(Node *c, Env *env) {
 #ifdef _WIN32
         else if (!jb_win_pick(0, NULL, line, sizeof line)) line[0] = 0;   /* Windows: 열기 창 */
 #else
-        else if (isatty(0)) { fprintf(stderr, "📥 jaw.openFile(\"%s\") — 열 파일 경로 (빈 줄 = 취소): ", path); fflush(stderr); if (!fgets(line, sizeof line, stdin)) line[0] = 0; }
+        else { int pk = jb_win_pick(0, NULL, line, sizeof line);   /* 리눅스: 포털 · zenity · kdialog — 없으면 터미널에서 경로 입력 */
+            if (pk == 0) line[0] = 0;
+            else if (pk < 0) { line[0] = 0; if (isatty(0)) { fprintf(stderr, "📥 jaw.openFile(\"%s\") — 열 파일 경로 (빈 줄 = 취소): ", path); fflush(stderr); if (!fgets(line, sizeof line, stdin)) line[0] = 0; } } }
 #endif
         gil_lock();
         size_t L = strlen(line); while (L && (line[L-1] == '\n' || line[L-1] == '\r')) line[--L] = 0;
