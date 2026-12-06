@@ -57,5 +57,10 @@
   "N_PROP": "Properties",
   "N_ADD": "Create",
   "N_CODE": "Code",
-  "N_VIEW": "View"
+  "N_VIEW": "View",
+  "G_MOVE": "Move (W)",
+  "G_SCALE": "Scale (R)",
+  "G_ROT": "Rotate (E)",
+  "G_PIVOT": "Pivot (T)",
+  "M_NOPIV": "Only parts with a body (box · ball) have a pivot — pick 「Body」 in Properties first."
 }

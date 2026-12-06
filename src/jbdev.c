@@ -3839,8 +3839,10 @@ static void selftestNext(void) {
                              "    oje.setMesh([2.2, 0.5, 0], [1, 1, 1], \"tri\", [[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[1, 2, 3]], \"#ffd166\");\n    jook.groupizeObj(\"base\", \"head\") as (\"bot\");\n}\n");
                   SIDEON = mk; SIDEMAX = 0; layout(); viewSync(); stPump(800);
                   _snwprintf(p, MAX_PATH + 8, L"%ls-modellist.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
-                  if (HOST.sideMax) HOST.sideMax(PLS[mk].h, 2); stPump(800);
+                  typedef int (*MlTool)(int, const char *); MlTool tl = (MlTool)(void *)GetProcAddress(mm, "modellist_tool");
+                  if (HOST.sideMax) HOST.sideMax(PLS[mk].h, 2); if (tl) tl(2, "bot"); stPump(800);
                   _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-full.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                  if (tl) { tl(3, "base"); stPump(500); _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-pivot.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p); tl(0, "bot"); }
                   logLine(L"[selftest] modellist nodes=%d full=%d log=%d", n, SIDEMAX, IsWindowVisible(hLog) ? 1 : 0);
                   SIDEMAX = 0; layout(); viewSync(); } }
             SIDEON = keepS; layout(); stPump(100); }
