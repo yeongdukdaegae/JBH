@@ -1,0 +1,14 @@
+{
+  "MENU": "ModelList を開く · 閉じる",
+  "K_GROUP": "グループ",
+  "K_CUBE": "キューブ",
+  "K_SPHERE": "球",
+  "K_PLANE": "板",
+  "EMPTY": "モデルがありません。\r\n\r\nEmulator タブで ▶ 実行 → 「編集」 → 3D オブジェクト · グループをクリックし 「ModelList」 を押すと、そのモデルをここに表示します。",
+  "HINT": "ドラッグ = 回して見る · ホイール = 近く / 遠く · ダブルクリック = 初期視点",
+  "ALL": "全体",
+  "ONE": "これだけ",
+  "COL": "コライダー",
+  "FROM": "Emulator: %ls",
+  "LOG_OPEN": "[ModelList] %ls を開きました (ノード %d 個)"
+}

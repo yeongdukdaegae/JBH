@@ -112,5 +112,6 @@
   "ED_BADNUM": "A field is not a number.",
   "ED_NOFILE": "Could not find the line that created it.",
   "ED_COPIED": "Code copied.",
-  "ED_PATCHED": "Applied to code (Ctrl+Z to undo)."
+  "ED_PATCHED": "Applied to code (Ctrl+Z to undo).",
+  "ED_NOML": "The ModelList plugin is not on — turn it on in Settings 「Plugins」."
 }

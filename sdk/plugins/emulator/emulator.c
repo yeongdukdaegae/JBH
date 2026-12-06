@@ -16,6 +16,7 @@
  *      가로 × 세로 픽셀 = 탭에 끼워 도는 게임 화면의 크기 (가운데 · 탭보다 크면 잘림) · 0 = 탭에 맞춤 · %APPDATA%\JDH\emulator\screen.txt
  *   ⑥ 「편집」 (0.9.6b · 시범적 기능) = 일시 정지한 채 오브젝트를 누르고 손잡이로 옮기기 · 돌리기 · 크기 (W · E · R) — 실행 중에만 바뀜 (코드는 그대로)
  *      오른쪽 칸: 위치 · 돌림 · 크기 칸 · 자유 시점 (슬라이더 · 바라보는 곳) · 「코드 열기」 (만든 줄) · 「코드로 복사」 · 「코드에 적용」 (간단한 줄만)
+ *      「ModelList」 = 고른 3D 오브젝트 · 묶음을 ModelList 플러그인 (사이드바) 에 (실행기 「model id」 → modellist_open)
  *      오른쪽 끌기 = 시점 돌리기 · 가운데 끌기 = 옮기기 · 휠 = 가까이 / 멀리 · 같은 것을 또 누르면 묶음 안의 부분 (편집 채널 = 제어 파일의 cmd · reply)
  *   컴파일러는 건드리지 않음 — 설치된 jdh 를 그대로 부름 (API II 규칙 · runEnv 는 JDH_RUN_* 만)
  *   만들기: jdh plugin build sdk/plugins/emulator → jdh plugin pack sdk/plugins/emulator
@@ -500,7 +501,7 @@ static void macWindow(void) {
 
 /* ---- (0.9.6b) 편집 — 실행기의 편집 채널 (cmd → reply) 로 고르기 · 옮기기 · 자유 시점 ---- */
 #define PW 262   /* 오른쪽 칸 폭 */
-enum { ID_ED_MOVE = 7401, ID_ED_ROT, ID_ED_SCALE, ID_ED_APPLY, ID_ED_GOTO, ID_ED_COPY, ID_ED_PATCH, ID_ED_CAM, ID_ED_CAMOFF, ID_ED_YAW, ID_ED_PITCH, ID_ED_DIST, ID_ED_FOV, ID_ED_E0 = 7430, ID_ED_T0 = 7440 };
+enum { ID_ED_MOVE = 7401, ID_ED_ROT, ID_ED_SCALE, ID_ED_APPLY, ID_ED_GOTO, ID_ED_COPY, ID_ED_PATCH, ID_ED_ML, ID_ED_CAM, ID_ED_CAMOFF, ID_ED_YAW, ID_ED_PITCH, ID_ED_DIST, ID_ED_FOV, ID_ED_E0 = 7430, ID_ED_T0 = 7440 };
 static int EDSEQ = -1; static HWND EP[40]; static int nEP; static HWND EE[9], ET[3], ETB[4], ESEL, ETOOL[3], ECAM;
 static char SEL[128], SELKIND[16], SELFILE[260]; static int SELLINE; static double SV[9];   /* 고른 것: pos · rot · scale */
 static double CAMV[7]; static int CAMON;
@@ -522,7 +523,7 @@ static void edCreate(void) {
     ETOOL[0] = epAdd(L"BUTTON", T(L"ED_T_MOVE"), BS_PUSHBUTTON, ID_ED_MOVE); ETOOL[1] = epAdd(L"BUTTON", T(L"ED_T_ROT"), BS_PUSHBUTTON, ID_ED_ROT); ETOOL[2] = epAdd(L"BUTTON", T(L"ED_T_SCALE"), BS_PUSHBUTTON, ID_ED_SCALE);
     for (int r = 0; r < 3; r++) { ELBL[r] = epAdd(L"STATIC", T(ELAB[r]), SS_LEFT, 0); for (int k = 0; k < 3; k++) EE[r * 3 + k] = epAdd(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, ID_ED_E0 + r * 3 + k); }
     epAdd(L"BUTTON", T(L"ED_APPLY"), BS_PUSHBUTTON, ID_ED_APPLY);
-    epAdd(L"BUTTON", T(L"ED_GOTO"), BS_PUSHBUTTON, ID_ED_GOTO); epAdd(L"BUTTON", T(L"ED_COPY"), BS_PUSHBUTTON, ID_ED_COPY); epAdd(L"BUTTON", T(L"ED_PATCH"), BS_PUSHBUTTON, ID_ED_PATCH);
+    epAdd(L"BUTTON", T(L"ED_GOTO"), BS_PUSHBUTTON, ID_ED_GOTO); epAdd(L"BUTTON", T(L"ED_COPY"), BS_PUSHBUTTON, ID_ED_COPY); epAdd(L"BUTTON", T(L"ED_PATCH"), BS_PUSHBUTTON, ID_ED_PATCH); epAdd(L"BUTTON", L"ModelList", BS_PUSHBUTTON, ID_ED_ML);
     ECAM = epAdd(L"BUTTON", T(L"ED_CAM"), BS_AUTOCHECKBOX, ID_ED_CAM); epAdd(L"BUTTON", T(L"ED_CAMOFF"), BS_PUSHBUTTON, ID_ED_CAMOFF);
     static const wchar_t *CL[5] = { L"ED_YAW", L"ED_PITCH", L"ED_DIST", L"ED_FOV", L"ED_AT" };
     for (int i = 0; i < 5; i++) ECAML[i] = epAdd(L"STATIC", T(CL[i]), SS_LEFT, 0);
@@ -537,7 +538,7 @@ static void edLayout(int w, int h) {   /* 오른쪽 칸 (편집 중일 때만 �
     for (int k = 0; k < 3; k++) PUT(ETOOL[k], x + k * (cw / 3), y, cw / 3 - 4, 26); y += 32;
     for (int r = 0; r < 3; r++) { PUT(ELBL[r], x, y + 4, 46, 20); for (int k = 0; k < 3; k++) PUT(EE[r * 3 + k], x + 48 + k * ((cw - 48) / 3), y, (cw - 48) / 3 - 4, 24); y += 28; }
     for (i = 0; i < nEP; i++) if (GetDlgCtrlID(EP[i]) == ID_ED_APPLY) PUT(EP[i], x + cw - 90, y, 86, 26); y += 32;
-    for (i = 0; i < nEP; i++) { int id = GetDlgCtrlID(EP[i]); if (id == ID_ED_GOTO) PUT(EP[i], x, y, cw / 2 - 4, 26); else if (id == ID_ED_COPY) PUT(EP[i], x + cw / 2, y, cw / 2 - 4, 26); else if (id == ID_ED_PATCH) PUT(EP[i], x, y + 30, cw - 4, 26); }
+    for (i = 0; i < nEP; i++) { int id = GetDlgCtrlID(EP[i]); if (id == ID_ED_GOTO) PUT(EP[i], x, y, cw / 2 - 4, 26); else if (id == ID_ED_COPY) PUT(EP[i], x + cw / 2, y, cw / 2 - 4, 26); else if (id == ID_ED_PATCH) PUT(EP[i], x, y + 30, cw / 2 - 4, 26); else if (id == ID_ED_ML) PUT(EP[i], x + cw / 2, y + 30, cw / 2 - 4, 26); }
     y += 68;
     PUT(ECAM, x, y, cw - 100, 24); for (i = 0; i < nEP; i++) if (GetDlgCtrlID(EP[i]) == ID_ED_CAMOFF) PUT(EP[i], x + cw - 96, y, 92, 24); y += 30;
     for (int k = 0; k < 4; k++) { PUT(ECAML[k], x, y + 4, 60, 20); PUT(ETB[k], x + 60, y, cw - 64, 26); y += 30; }
@@ -698,6 +699,17 @@ static void edPatch(void) {
     if (changed) { H->setText(o); wchar_t *t2 = H->text(); if (t2) { int a = lineStart(t2, SELLINE); H->select(a, lineEnd(t2, a)); H->free(t2); } H->status(T(L"ED_PATCHED")); }
     free(o); H->free(t);
 }
+static void edModelList(void) {   /* 고른 3D 오브젝트 · 묶음을 ModelList 플러그인으로 (그 DLL 의 modellist_open) */
+    if (!SEL[0]) { H->status(T(L"ED_NOSEL")); return; }
+    typedef int (*OpenFn)(const char *, const wchar_t *);
+    HMODULE m = H->plugin ? H->plugin(L"modellist") : NULL; OpenFn fn = m ? (OpenFn)(void *)GetProcAddress(m, "modellist_open") : NULL;
+    if (!fn) { H->status(T(L"ED_NOML")); return; }
+    static char buf[32768]; char c[200]; snprintf(c, sizeof c, "model %s", SEL);
+    if (!ctlCmd(c, buf, sizeof buf)) { H->status(T(L"NOT_RUNNING")); return; }
+    if (!strncmp(buf, "err ", 4)) { wchar_t w[300]; MultiByteToWideChar(CP_UTF8, 0, buf + 4, -1, w, 300); w[299] = 0; H->status(w); return; }
+    wchar_t id[128]; MultiByteToWideChar(CP_UTF8, 0, SEL, -1, id, 128); id[127] = 0;
+    if (!fn(buf, id)) H->status(T(L"ED_NOML"));
+}
 static void edToggle(void) {
     if (!EXPON) return;
     if (!EDIT && !live()) { H->status(T(L"NOT_RUNNING")); return; }
@@ -842,6 +854,7 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_ED_GOTO: edGoto(); return 0;
         case ID_ED_COPY: edCopy(); return 0;
         case ID_ED_PATCH: edPatch(); return 0;
+        case ID_ED_ML: edModelList(); return 0;
         case ID_ED_CAM: if (SendMessageW(ECAM, BM_GETCHECK, 0, 0) == BST_CHECKED) edCamSend(); else { char r[64]; ctlCmd("cam off", r, sizeof r); edRefresh(1); } return 0;
         case ID_ED_CAMOFF: { char r[64]; ctlCmd("cam off", r, sizeof r); edRefresh(1); return 0; }
         }

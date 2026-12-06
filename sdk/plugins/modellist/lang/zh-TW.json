@@ -1,0 +1,14 @@
+{
+  "MENU": "開啟 · 關閉 ModelList",
+  "K_GROUP": "群組",
+  "K_CUBE": "立方體",
+  "K_SPHERE": "球",
+  "K_PLANE": "平面",
+  "EMPTY": "沒有模型。\r\n\r\n在 Emulator 分頁中 ▶ 執行 → 「編輯」 → 點擊 3D 物件或群組, 再按 「ModelList」, 該模型就會顯示在這裡。",
+  "HINT": "拖曳 = 旋轉查看 · 滾輪 = 拉近 / 拉遠 · 按兩下 = 初始視角",
+  "ALL": "全部",
+  "ONE": "僅此",
+  "COL": "碰撞體",
+  "FROM": "Emulator: %ls",
+  "LOG_OPEN": "[ModelList] 已開啟 %ls (%d 個節點)"
+}

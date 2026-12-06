@@ -5040,6 +5040,7 @@ static int boxCall(Node *c, Env *env, const char *n) {
  *   cam on ex ey ez ax ay az [fov] · cam off · cam get    자유 시점 (게임 카메라 대신 그림 · 게임 코드의 카메라는 그대로 둠)
  *   outline [id] · collider on|off
  *   edit on|off · tool move|scale|rot · sel [id] (= outline) · state → "ok\t편집\t도구\t고른 것\t바뀐 횟수\t자유 시점"
+ *   model id → ModelList 로 넘길 모델 (node · face 줄 · emuModel)
  *   gizmo → 손잡이 가운데 · 축 끝 (창 픽셀)
  *   mouse down|move|up|rdown|rup|mdown|mup X Y · mouse wheel D — 편집 모드의 마우스와 같은 길 (시험 · render.c rd_emu_mouse) */
 int EMU_CAM_ON; Cam3 EMU_CAM; const char *EMU_OUTLINE; int EMU_EDIT, EMU_TOOL, EMU_SEQ;   /* EDIT = 편집 모드 (마우스 · 키를 게임 대신 손잡이로) · TOOL 0 옮기기 1 크기 2 돌리기 · SEQ = 바뀐 횟수 (플러그인이 다시 읽음) */
@@ -5051,6 +5052,17 @@ static void emuInfo(Obj *o, char *out, int cap) {
         o->srcFile ? o->srcFile : "", o->srcLine, o->m3 && o->m3->gpar ? o->m3->gpar->id : "");
 }
 static int emuListed(Obj *o) { return !o->dead && o->kind != OK_F3D && !o->cam && o->id[0] != '\x01' && o->kind != OK_NONE; }
+/* ModelList 줄: node	id	종류	위 묶음	x y z	rx ry rz	sx sy sz	색	몸 (0 없음 1 상자 2 공 3 묶음)	몸 크기 x y z	반지름	몸 어긋남 x y z
+ *              face	주인 id	번호	면 id	색	텍스쳐 경로 (세계 좌표 · 종류 = group · cube · sphere · plane · model:이름) */
+static void emuModel(Obj *o, Obj *par, char *out, int cap, int *L) {
+    M3 *m = o->m3; if (*L >= cap - 600) return;
+    const char *k = m->grp ? "group" : !m->model ? "none" : m->model->name ? m->model->name : "mesh"; int pre = m->model && m->model->name && strcmp(k, "cube") && strcmp(k, "sphere") && strcmp(k, "plane") && !m->grp;
+    *L += snprintf(out + *L, cap - *L, "\nnode\t%s\t%s%s\t%s\t%g %g %g\t%g %g %g\t%g %g %g\t%s\t%d\t%g %g %g\t%g\t%g %g %g", o->id, pre ? "model:" : "", k, par ? par->id : "",
+        o->pos[0], o->pos[1], m->z, m->rot[0], m->rot[1], m->rot[2], o->scale[0], o->scale[1], m->sz, o->color[0] ? o->color : "#ffffff", m->body, m->bsize[0], m->bsize[1], m->bsize[2], m->brad, m->boff[0], m->boff[1], m->boff[2]);
+    for (int i = 0; i < m->nf && *L < cap - 400; i++) { Obj *f = obj_get(m->fids[i]); if (!f) continue;
+        *L += snprintf(out + *L, cap - *L, "\nface\t%s\t%d\t%s\t%s\t%s", o->id, i + 1, f->id, f->color[0] ? f->color : (m->model && i < m->model->np ? m->model->p[i].color : ""), f->hasTex && f->tex.path ? f->tex.path : ""); }
+    if (m->grp) for (int i = 0; i < m->grp->n; i++) emuModel(m->grp->ch[i], o, out, cap, L);
+}
 void gfx_emu_cmd(const char *cmd, char *out, int cap) {
     char w[8][128]; int n = 0; const char *p = cmd;
     while (*p && n < 8) { while (*p == ' ') p++; if (!*p) break; int L = 0; while (*p && *p != ' ' && L < 127) w[n][L++] = *p++; w[n][L] = 0; while (*p && *p != ' ') p++; n++; }
@@ -5107,6 +5119,12 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
     if (!strcmp(w[0], "edit") && n >= 2) { EMU_EDIT = !strcmp(w[1], "on"); EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
     if (!strcmp(w[0], "tool") && n >= 2) { int t = !strcmp(w[1], "move") ? 0 : !strcmp(w[1], "scale") ? 1 : !strcmp(w[1], "rot") ? 2 : -1; if (t < 0) { snprintf(out, cap, "err move · scale · rot 중 하나"); return; } EMU_TOOL = t; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
     if (!strcmp(w[0], "state")) { snprintf(out, cap, "ok\t%d\t%s\t%s\t%d\t%d", EMU_EDIT, EMU_TOOL == 0 ? "move" : EMU_TOOL == 1 ? "scale" : "rot", EMU_OUTLINE ? EMU_OUTLINE : "", EMU_SEQ, EMU_CAM_ON); return; }
+    if (!strcmp(w[0], "model") && n >= 2) {   /* ModelList 로 넘길 모델 (묶음이면 그 안 전부) */
+        Obj *o = obj_get(jb_in(w[1])); if (!o || o->dead) { snprintf(out, cap, "err '%s' 이(가) 없습니다", w[1]); return; }
+        if (o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
+        if (!o || o->kind != OK_M3D || !o->m3) { snprintf(out, cap, "err 3D 모델 · 묶음만 열 수 있습니다"); return; }
+        int L = snprintf(out, cap, "ok"); emuModel(o, NULL, out, cap, &L); return;
+    }
     if (!strcmp(w[0], "gizmo")) { rd_emu_gizmo(out, cap); return; }
     if (!strcmp(w[0], "mouse") && n >= 3) {
         static const char *K[] = {"down", "move", "up", "rdown", "rup", "mdown", "mup", "wheel"}; int k = -1; for (int i = 0; i < 8; i++) if (!strcmp(w[1], K[i])) k = i;

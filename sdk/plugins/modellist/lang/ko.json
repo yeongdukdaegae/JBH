@@ -1,0 +1,14 @@
+{
+  "MENU": "ModelList 열기 · 닫기",
+  "K_GROUP": "묶음",
+  "K_CUBE": "큐브",
+  "K_SPHERE": "구",
+  "K_PLANE": "판",
+  "EMPTY": "모델이 없습니다.\r\n\r\nEmulator 탭에서 ▶ 실행 → 「편집」 → 3D 오브젝트 · 묶음을 누르고 「ModelList」 를 누르면 그 모델을 여기에 보입니다.",
+  "HINT": "끌기 = 돌려 보기 · 휠 = 가까이 / 멀리 · 더블 클릭 = 처음 시점",
+  "ALL": "전체",
+  "ONE": "이것만",
+  "COL": "콜라이더",
+  "FROM": "Emulator: %ls",
+  "LOG_OPEN": "[ModelList] %ls 을(를) 열었습니다 (노드 %d 개)"
+}

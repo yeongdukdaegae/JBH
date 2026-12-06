@@ -3,6 +3,7 @@ Added
 · (Experimental) jook groups: jook.groupizeObj("id1", "id2", …) as ("group"); merges several bodies into one (compound rigid body) — mass · center of mass · inertia are combined, the collider keeps each part's shape (parts do not collide with each other) · momentum from before is kept · groups can be grouped again (sub-groups) · jook.separateObj("group"); ungroups one level (sub-groups remain, parts keep the velocity at their point)
 · (Experimental) jook.obj.id.isTouched: 1 while the mouse is over the body (on phones, while a finger touches it) · with a group id, any of its parts
 · (Experimental) Emulator 「Edit」: while paused, click an object in the game view to select it (click again for the part inside a group) · move · rotate · scale with handles (W · E · R · Ctrl = snap) · position · rotation · scale fields on the right · free view (sliders · look-at point · right-drag · middle-drag · wheel in the game view) — changes apply only to the running game · 「Open code」 (the line that created it) · 「Copy as code」 · 「Apply to code」 (simple lines such as setCube · setSphere get their values changed · otherwise lines are inserted just below · Ctrl+Z undoes)
+· (Experimental) ModelList plugin (right sidebar · Ctrl+Shift+M): 「ModelList」 in Emulator 「Edit」 opens the selected 3D object or group by itself, without the runner — tree of groups and sub-groups · orbit view (drag · wheel · double-click resets) · 「All」 · 「This only」 · 「Colliders」 (model as outlines · colliders in green)
 
 0.9.6a
 Added

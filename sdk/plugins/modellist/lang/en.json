@@ -1,0 +1,14 @@
+{
+  "MENU": "Open · close ModelList",
+  "K_GROUP": "group",
+  "K_CUBE": "cube",
+  "K_SPHERE": "sphere",
+  "K_PLANE": "plane",
+  "EMPTY": "No model.\r\n\r\nIn the Emulator tab: ▶ Run → 「Edit」 → click a 3D object or group, then 「ModelList」 to show that model here.",
+  "HINT": "Drag = orbit · wheel = closer / farther · double-click = reset view",
+  "ALL": "All",
+  "ONE": "This only",
+  "COL": "Colliders",
+  "FROM": "Emulator: %ls",
+  "LOG_OPEN": "[ModelList] Opened %ls (%d nodes)"
+}

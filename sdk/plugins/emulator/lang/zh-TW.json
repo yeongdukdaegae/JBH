@@ -112,5 +112,6 @@
   "ED_BADNUM": "有不是數字的欄位。",
   "ED_NOFILE": "找不到建立它的行。",
   "ED_COPIED": "已複製程式碼。",
-  "ED_PATCHED": "已套用到程式碼 (Ctrl+Z 復原)。"
+  "ED_PATCHED": "已套用到程式碼 (Ctrl+Z 復原)。",
+  "ED_NOML": "ModelList 外掛未開啟 — 請在設定 「套用外掛」 中開啟。"
 }

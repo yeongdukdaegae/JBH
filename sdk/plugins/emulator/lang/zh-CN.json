@@ -112,5 +112,6 @@
   "ED_BADNUM": "有不是数字的栏。",
   "ED_NOFILE": "找不到创建它的行。",
   "ED_COPIED": "已复制代码。",
-  "ED_PATCHED": "已应用到代码 (Ctrl+Z 撤销)。"
+  "ED_PATCHED": "已应用到代码 (Ctrl+Z 撤销)。",
+  "ED_NOML": "ModelList 插件未开启 — 请在设置 「应用插件」 中开启。"
 }
