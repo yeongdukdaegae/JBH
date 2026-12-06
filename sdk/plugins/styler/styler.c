@@ -703,7 +703,7 @@ static void paintView(HDC dc0) {
         box(dc, ZBTN.left, sy, zw, sh, bg, ln, S(5)); text(dc, FS, Z != 1.0f ? tx : dm, ZBTN.left, sy, zw, sh, zt, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         if (SRCH) {   /* 검색 창 = 「100%」 왼쪽 (좁으면 줄이고 · 너무 좁으면 숨김) */
             int r0 = ZBTN.left - S(6), l0 = sx + sw * 2 + S(10), ww = r0 - l0; if (ww > S(170)) ww = S(170);
-            box(dc, r0 - ww, sy, ww, sh, bg, GetFocus() == SRCH ? C(JDH_C_ACCENT) : ln, S(5));
+            if (ww >= S(70)) box(dc, r0 - ww, sy, ww, sh, bg, GetFocus() == SRCH ? C(JDH_C_ACCENT) : ln, S(5));
             RECT er; GetWindowRect(SRCH, &er); MapWindowPoints(NULL, VW, (POINT *)&er, 2);
             int ex = r0 - ww + S(8), ey = sy + (sh - S(17)) / 2, ew = ww - S(14), eh = S(17), show = ww >= S(70);
             if (er.left != ex || er.top != ey || er.right - er.left != ew || er.bottom - er.top != eh) MoveWindow(SRCH, ex, ey, ew, eh, FALSE);
