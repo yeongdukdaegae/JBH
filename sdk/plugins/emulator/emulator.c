@@ -877,9 +877,12 @@ static const wchar_t *BTXT[NBTN] = { L"BTN_RESHOOT", L"BTN_PTSAVE", L"BTN_PTLOAD
 static const int BID[NBTN] = { ID_EMU_AGAIN, ID_EMU_SAVEPT, ID_EMU_LOADPT, ID_EMU_MACRO, ID_EMU_PAUSE, ID_EMU_SPEED, ID_EMU_EDIT, ID_EMU_FULL };
 static void layoutBtns(int w) {   /* 오른쪽부터: 다시 찍기 · 지점 불러오기 · 지점 저장 · 매크로 생성 · 일시 정지 (사용자: 매크로 생성 옆에 지점 저장 · 지점 불러오기) */
     static const int ord[NBTN] = { 0, 2, 1, 3, 4, 5, 6, 7 }; int x = w - 12;   /* 배속 = 일시 정지 왼쪽 · 편집 (0.9.6b) = 배속 왼쪽 · 전체화면 (0.9.7a) = 편집 왼쪽 */
-    for (int i = 0; i < NBTN; i++) { int k = ord[i], bw = k == 2 ? 108 : 92; if (k >= 6 && !EXPON) continue; x -= bw; if (BT[k]) MoveWindow(BT[k], x, 10, bw, 30, TRUE); x -= 6; }
+    int need = 0, nb = 0; for (int i = 0; i < NBTN; i++) { int k = ord[i]; if (k >= 6 && !EXPON) continue; if (k == 7) continue; need += (k == 2 ? 108 : 92) + 6; nb++; }   /* 「전체화면」 (7) 은 시점 줄 오른쪽 끝 */
+    double sc = 1; int room = w - 12 - 140; if (need > room && need > 0) { sc = (double)room / need; if (sc < 0.7) sc = 0.7; }   /* (0.9.7a) 좁으면 단추를 줄여 머리 글 · 맨 왼쪽 단추가 잘리지 않게 */
+    for (int i = 0; i < NBTN; i++) { int k = ord[i], bw = (int)((k == 2 ? 108 : 92) * sc); if (k >= 6 && !EXPON) continue; if (k == 7) continue; x -= bw; if (BT[k]) MoveWindow(BT[k], x, 10, bw, 30, TRUE); x -= 6; }
     BTNL = x;
-    if (TSL) { int tw = w - 12 - 12 - 76 - 6 - 110 - 60; if (tw < 60) tw = 60; MoveWindow(TSL, 12 + 60, 50, tw, 28, TRUE); MoveWindow(TSEC, 12 + 60 + tw + 6, 52, 76, 24, TRUE); MoveWindow(TTOT, 12 + 60 + tw + 6 + 80, 52, 110, 24, TRUE); }
+    int fw = EXPON && BT[7] ? 92 : 0; if (fw) MoveWindow(BT[7], w - 12 - fw, 50, fw, 28, TRUE);
+    if (TSL) { int tw = w - 12 - 12 - 76 - 6 - 110 - 60 - (fw ? fw + 8 : 0); if (tw < 60) tw = 60; MoveWindow(TSL, 12 + 60, 50, tw, 28, TRUE); MoveWindow(TSEC, 12 + 60 + tw + 6, 52, 76, 24, TRUE); MoveWindow(TTOT, 12 + 60 + tw + 6 + 80, 52, 110, 24, TRUE); }
     if (SCREEN) { RECT r; GetClientRect(VIEW, &r); int hy = HDRH, aw = r.right - 24 - (EDIT ? PW + 8 : 0), ah = r.bottom - hy - 12 > 10 ? r.bottom - hy - 12 : 10; if (aw < 10) aw = 10;
         if (nEP) edLayout(r.right, r.bottom);
         if (RESW > 0 && RESH > 0) MoveWindow(SCREEN, 12 + (aw > RESW ? (aw - RESW) / 2 : 0), hy + (ah > RESH ? (ah - RESH) / 2 : 0), RESW, RESH, TRUE);   /* 정한 해상도 (가운데) */

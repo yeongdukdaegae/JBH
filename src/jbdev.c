@@ -3741,7 +3741,8 @@ static void emuShot(void) {
     ShowWindow(hMain, SW_SHOWNORMAL); SetForegroundWindow(hMain);
     DWORD t0 = GetTickCount(); while (!logHas(L"[Emulator] 미리보기") && GetTickCount() - t0 < 300000) stPump(500);
     logLine(L"[emushot] preview=%d (%lu ms)", logHas(L"[Emulator] 미리보기를 찍었습니다"), GetTickCount() - t0);
-    emuShotSave(L"preview");
+    { int keep = CURD; for (int i = 0; i < NDOCS; i++) if (DOCS[i].kind == 3) { if (i != CURD) { docStash(); docShow(i); } stPump(1200); break; }   /* (0.9.7a) 미리보기는 Emulator 탭을 띄운 채 찍음 */
+      emuShotSave(L"preview"); (void)keep; }
     cmdRun(); t0 = GetTickCount();
     while (!logHas(L"[Emulator] 게임 화면") && GetTickCount() - t0 < 240000) { stPump(500); if (!childProc && GetTickCount() - t0 > 5000) break; }
     logLine(L"[emushot] run screen=%d running=%d (%lu ms)", logHas(L"[Emulator] 게임 화면"), childProc != NULL, GetTickCount() - t0);
