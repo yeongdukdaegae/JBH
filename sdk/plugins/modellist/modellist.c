@@ -580,10 +580,12 @@ static void drawFly(HDC dc) {   /* 만들기 · 코드 · 보기 목록 */
     for (int i = 0; i < n; i++) { int a = ac[i], on = (a == A_ALL && !ONLY) || (a == A_ONE && ONLY) || (a == A_COL && COLV); int t = y + S(22) + i * (ih + S(2));
         chip(dc, x + S(4), t, x + w - S(4), t + ih, T(AK[a]), on, isHov(K_ACT, a), K_ACT, a); }
 }
-static int TREEB;   /* 노드 패널 아래 끝 (속성 패널이 겹치지 않게) */
+static int TREEB, TREER;   /* 노드 패널 아래 끝 (속성 패널이 겹치지 않게) */
 static void drawTree(HDC dc, int W, int H_) {
-    TREEB = 0; if (!PAN[P_TREE] || !NN) return;
+    TREEB = TREER = 0; if (!PAN[P_TREE] || !NN) return;
     int x = SW_() + S(6), w = W - x - S(6); if (w > S(250)) w = S(250); if (w < S(120)) return;
+    if (W - S(124) - x >= S(170) && x + w > W - S(124)) w = W - S(124) - x;   /* 오른쪽 위 도구 메뉴와 겹치지 않게 (좁으면 메뉴가 아래로) */
+    TREER = x + w;
     int rh = S(20), hh = S(24), maxRows = (H_ * 45 / 100 - hh) / rh; if (maxRows < 2) maxRows = 2; int rows = NN < maxRows ? NN : maxRows;
     if (TSCR > NN - rows) TSCR = NN - rows; if (TSCR < 0) TSCR = 0;
     int y = S(6), b = y + hh + rows * rh + S(4); TREEB = b;
@@ -723,7 +725,7 @@ static void gtIcon(HDC dc, int t, int x, int y, int s, COLORREF c) {
 }
 static const wchar_t *GKEY[4] = {L"G_MOVE", L"G_SCALE", L"G_ROT", L"G_PIVOT"};
 static void drawTools(HDC dc, int W) {
-    int s = S(24), g = S(3), x0 = W - S(6) - 4 * s - 3 * g, y = S(6);
+    int s = S(24), g = S(3), x0 = W - S(6) - 4 * s - 3 * g, y = S(6); if (TREEB && x0 - S(3) < TREER) y = TREEB + S(6);
     glass(dc, x0 - S(3), y - S(3), W - S(3), y + s + S(3), H->color(JDH_C_PANEL), 190);
     for (int i = 0; i < 4; i++) { int x = x0 + i * (s + g), on = GTOOL == i, hv = isHov(K_TOOL, i);
         if (on || hv) { RECT q = {x, y, x + s, y + s}; HBRUSH b = CreateSolidBrush(on ? H->color(JDH_C_ACCENT) : mix(H->color(JDH_C_PANEL), H->color(JDH_C_TEXT), 40)); FillRect(dc, &q, b); DeleteObject(b); }
