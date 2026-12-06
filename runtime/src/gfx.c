@@ -4866,16 +4866,16 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (!md) RT(c, "setMesh: %s", err);
         (void)old; modelPut(id, md, pos, size, color, c); return S_OK;
     }
-    if (IS("setModel")) {   /* oje.setModel([위치], [크기], "id", "모델") — 모델 = mag.importFile 로 붙인 이름 또는 프로젝트의 .obj 경로 */
+    if (IS("setModel")) {   /* oje.setModel([위치], [크기], "id", "모델") — 모델 = mag.importFile 로 붙인 이름 또는 프로젝트의 모델 경로 (.obj · .gltf · .glb · .stl · .ply) */
         needObj(c);
         double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
         const char *id = idArg(c, 2, env); char *nm = strArg(c->args.v[3], env);
         const char *path = hm_get(&imgAlias, jb_in(nm)); if (!path) { const char *q = nm; while (q[0] == '.' && q[1] == '/') q += 2; path = jb_in(q); }
         extern int jb_is_obj(const char *);
-        if (!jb_is_obj(path)) RT(c->args.v[3], "'%s' 은(는) 3D 모델 (.obj) 이 아닙니다 — mag.importFile(\"모델.obj\") save as (\"%s\"); 로 이름을 붙이거나 .obj 경로를 씁니다", nm, nm);
+        if (!jb_is_obj(path)) RT(c->args.v[3], "'%s' 은(는) 3D 모델 (.obj · .gltf · .glb · .stl · .ply) 이 아닙니다 — mag.importFile(\"모델.glb\") save as (\"%s\"); 로 이름을 붙이거나 모델 파일 경로를 씁니다", nm, nm);
         static HM models; Model3 *md = hm_get(&models, path);
         if (!md) {
-            char err[300]; md = m3_load_obj(path, err, sizeof err);
+            char err[300]; md = m3_load(path, err, sizeof err);
             if (!md) RT(c->args.v[3], "%s", err);
             hm_put(&models, path, md);
             int nt = 0; for (int k = 0; k < md->np; k++) nt += md->p[k].ntri;
@@ -4883,7 +4883,7 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         }
         free(nm);
         Obj *no = modelPut(id, md, pos, size, "#ffffff", c);
-        for (int k = 0; k < md->np && k < no->m3->nf; k++) if (md->p[k].texPath) {   /* .mtl 의 map_Kd — 처음 만들 때만 (뒤에 바꾼 텍스쳐는 그대로) */
+        for (int k = 0; k < md->np && k < no->m3->nf; k++) if (md->p[k].texPath) {   /* .mtl 의 map_Kd · glTF 의 baseColorTexture — 처음 만들 때만 (뒤에 바꾼 텍스쳐는 그대로) */
             Obj *f = obj_get(no->m3->fids[k]); if (!f || f->hasTex) continue;
             if (!proj_file(md->p[k].texPath)) { rt_sys("⚠ 모델 '%s' 의 텍스쳐 '%s' 이(가) 프로젝트에 없습니다", path, md->p[k].texPath); continue; }
             ImgE *e = imgOf(md->p[k].texPath, c);

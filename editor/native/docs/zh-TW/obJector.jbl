@@ -3,7 +3,7 @@
 //   · 同一場景中不能與 DisPlayer 同時使用 (Brothers Burst — 每個場景只能是 2D 或 3D · 不同場景可以在同一專案中分別使用 · 見 Canvas 場景) · 3D 場景中也不能用 colliders · SeongBin
 //   · 2D 只能作為 UI: 用 oje.setText · setObject · setObjCyl · setObjPlg 建立的 2D 物件固定在螢幕上 (畫在 3D 之上)
 //   · 與 DisPlayer 同名的指令照常使用 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
-//   · 下級函式庫: Canvas (點擊 3D · 按鈕) · Magellan (面紋理 · 給 .obj 命名) · YunMint (3D 相機 · 代替 SeongBin) · soundMaster (3D 位置聲音)
+//   · 下級函式庫: Canvas (點擊 3D · 按鈕) · Magellan (面紋理 · 給 3D 模型命名) · YunMint (3D 相機 · 代替 SeongBin) · soundMaster (3D 位置聲音)
 //   · EXE · HTML · APK · 網頁版 (Lite) 皆可
 //
 // ── 座標 ───────────────────────────────
@@ -33,9 +33,12 @@
 //                                  var compound call f = [[1, 3, 5], [3, 2, 5], [2, 4, 5], [4, 1, 5], [3, 1, 6], [2, 3, 6], [4, 2, 6], [1, 4, 6]];
 //                                  oje.setMesh([0, 0, 0], [1, 1, 1], "oct", v, f, "#ffd166");
 //   oje.setModel([x, y, z], [尺寸 x, y, z], "id", "模型");
-//                                .obj 檔案 — "模型" = mag.importFile("ship.obj") save as ("ship"); 命名的名稱或專案內路徑 ("models/ship.obj")
+//                                .obj · .gltf · .glb · .stl · .ply 檔案 — "模型" = mag.importFile("ship.obj") save as ("ship"); 命名的名稱或專案內路徑 ("models/ship.glb")
 //                                · .mtl 的每種材質一個面 "id_1" … (Kd = 顏色 · map_Kd = 紋理 · 圖片也放進專案) · 沒有材質則只有 "id_1"
 //                                · v · vt · f (多邊形分成三角形) · 負數編號 · 不讀 vn (每個面平面著色) · 尺寸 1 = 檔案原本大小
+//                                · glTF 2.0 (.gltf + .bin · 圖片 · data: · 單一 .glb): 場景中的網格連同節點變換合成一個模型 · 每種材質一個面 (baseColorFactor = 顏色 · baseColorTexture = 紋理 · 內嵌的 png · jpg 也可以)
+//                                  只讀三角形 · 條帶 · 扇形 (不讀點 · 線 · 蒙皮 · 動畫 · 變形 · Draco 壓縮)
+//                                · STL (二進位 · 文字) · PLY (ascii · 二進位): 只有一個面 "id_1" · STL = 白色 · PLY 頂點顏色 = 其平均值 · 座標軸保持檔案原樣 (Z 向上的檔案用 setRotation 轉)
 //
 // ── 移動 ───────────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           立即移到該位置

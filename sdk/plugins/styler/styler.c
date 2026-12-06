@@ -447,11 +447,10 @@ static void placeProject(int W) {   /* 0.9.5a (사용자): main 을 가운데에
     if (ctr >= 0) par[ctr] = -3;
     /* 무게 = 잎 수 (깊은 것부터) */
     for (int d = maxD; d >= 0; d--) for (int i = 0; i < NN; i++) if (N[i].depth == d && par[i] != -2) { if (!wt[i]) wt[i] = 1; if (par[i] >= 0) wt[par[i]] += wt[i]; }
-    int total = 0; for (int i = 0; i < NN; i++) if (par[i] == ctr && i != ctr && N[i].depth >= 0) total += wt[i];
-    double R0 = S(230), Rleaf = total * (double)(bw + gap) / 6.2832; if (Rleaf < R0) Rleaf = R0;
-    /* 고리 반지름: 단계마다 커짐 · 잎이 많으면 한 바퀴에 다 들어가게 */
-    static double rad[64]; rad[0] = 0; for (int d = 1; d < 64; d++) { double r = rad[d - 1] + S(200); if (r < d * R0) r = d * R0; if (r < Rleaf) r = Rleaf; rad[d] = r; }
-    if (ctr >= 0) { cx[ctr] = cy[ctr] = 0; a0[ctr] = -1.5708; a1[ctr] = -1.5708 + 6.2832; }
+    /* 고리 반지름 (0.9.6a · 너무 멀리 퍼지던 것): 한 단계씩만 띄우고, 그 단계의 상자 수가 한 바퀴에 들어갈 만큼만 키움 */
+    static int perD[64]; memset(perD, 0, sizeof perD); for (int i = 0; i < NN; i++) if (N[i].depth >= 1 && par[i] != -2) perD[N[i].depth < 63 ? N[i].depth : 63]++;
+    static double rad[64]; rad[0] = 0;
+    for (int d = 1; d < 64; d++) { double need = perD[d] * (double)((bw + bh) / 2 + gap) / (6.2832 * 0.83), r = rad[d - 1] + S(175); if (r < need) r = need; rad[d] = r; }
     /* 부모 차례로 (얕은 것부터) 자식에게 부채꼴을 나눠 줌 */
     for (int pass = -1; pass <= maxD; pass++) {
         for (int pi = -1; pi < NN; pi++) {
@@ -468,16 +467,16 @@ static void placeProject(int W) {   /* 0.9.5a (사용자): main 을 가운데에
                 cx[i] = rad[d] * cos(m); cy[i] = rad[d] * sin(m) * 0.62; }   /* 상자가 옆으로 길어 위아래는 조금 좁게 */
         }
     }
-    for (int i = 0; i < NN; i++) if (N[i].depth >= 0 && par[i] != -2) { N[i].x = (int)cx[i] - bw / 2; N[i].y = (int)cy[i] - bh / 2; }
-    /* 겹침 풀기 (같은 고리에서 가까우면 밀어냄 · 몇 번) */
-    for (int it = 0; it < 40; it++) { int moved = 0;
-        for (int i = 0; i < NN; i++) for (int j = i + 1; j < NN; j++) { if (N[i].y < -50000 || N[j].y < -50000) continue;
-            int ox = (bw + gap) - abs(N[i].x - N[j].x), oy = (bh + gap) - abs(N[i].y - N[j].y); if (ox <= 0 || oy <= 0) continue;
-            if (ox < oy * 3) { int s2 = (ox + 1) / 2; if (N[i].x <= N[j].x) { N[i].x -= s2; N[j].x += s2; } else { N[i].x += s2; N[j].x -= s2; } }
-            else { int s2 = (oy + 1) / 2; if (N[i].y <= N[j].y) { N[i].y -= s2; N[j].y += s2; } else { N[i].y += s2; N[j].y -= s2; } }
-            if (i == ctr || j == ctr) { int k = i == ctr ? i : j; N[k].x = -bw / 2; N[k].y = -bh / 2; }
-            moved = 1; }
-        if (!moved) break; }
+    /* 격자에 맞춤 (0.9.6a): 칸 = 상자 + 틈 · 가운데부터 얕은 단계 차례로 바라는 자리에서 가장 가까운 빈 칸 (겹치지 않고 촘촘히) */
+    { int cw = bw + gap, chh = bh + gap * 2, nk = 0; static int gx[MAXN], gy[MAXN];
+      for (int d = 0; d <= maxD; d++) for (int i = 0; i < NN; i++) if (N[i].depth == d && par[i] != -2) ord[nk++] = i;
+      for (int k = 0; k < nk; k++) { int i = ord[k]; double tx = (i == ctr ? 0 : cx[i]) / cw, ty = (i == ctr ? 0 : cy[i]) / chh;
+          int bx = (int)floor(tx + 0.5), by = (int)floor(ty + 0.5), fx = bx, fy = by; double bd = 1e18;
+          for (int r = 0; r < 64 && bd > (r - 1) * (double)(r - 1); r++)
+              for (int yy = by - r; yy <= by + r; yy++) for (int xx = bx - r; xx <= bx + r; xx++) {
+                  if (abs(xx - bx) != r && abs(yy - by) != r) continue; int used = 0; for (int q = 0; q < k; q++) if (gx[q] == xx && gy[q] == yy) { used = 1; break; } if (used) continue;
+                  double ddx = (xx - tx) * cw / (double)chh, ddy = yy - ty, dd = ddx * ddx + ddy * ddy; if (dd < bd) { bd = dd; fx = xx; fy = yy; } }
+          gx[k] = fx; gy[k] = fy; N[i].x = fx * cw - bw / 2; N[i].y = fy * chh - bh / 2; } }
     int minX = 0, maxX = 0, maxY = 0, any = 0;
     for (int i = 0; i < NN; i++) if (N[i].y > -50000) { if (!any || N[i].x < minX) minX = N[i].x; if (!any || N[i].x + bw > maxX) maxX = N[i].x + bw; if (!any || N[i].y + bh > maxY) maxY = N[i].y + bh; any = 1; }
     if (!any) { minX = -S(300); maxX = S(300); maxY = 0; }

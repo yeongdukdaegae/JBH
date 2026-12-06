@@ -3,7 +3,7 @@
 //   · 同一场景中不能与 DisPlayer 同时使用 (Brothers Burst — 每个场景只能是 2D 或 3D · 不同场景可以在同一项目中分别使用 · 见 Canvas 场景) · 3D 场景中也不能用 colliders · SeongBin
 //   · 2D 只能作为 UI: 用 oje.setText · setObject · setObjCyl · setObjPlg 创建的 2D 对象固定在屏幕上 (画在 3D 之上)
 //   · 与 DisPlayer 同名的命令照常使用 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
-//   · 下级库: Canvas (点击 3D · 按钮) · Magellan (面纹理 · 给 .obj 起名) · YunMint (3D 相机 · 代替 SeongBin) · soundMaster (3D 位置声音)
+//   · 下级库: Canvas (点击 3D · 按钮) · Magellan (面纹理 · 给 3D 模型起名) · YunMint (3D 相机 · 代替 SeongBin) · soundMaster (3D 位置声音)
 //   · EXE · HTML · APK · 网页版 (Lite) 均可
 //
 // ── 坐标 ───────────────────────────────
@@ -33,9 +33,12 @@
 //                                  var compound call f = [[1, 3, 5], [3, 2, 5], [2, 4, 5], [4, 1, 5], [3, 1, 6], [2, 3, 6], [4, 2, 6], [1, 4, 6]];
 //                                  oje.setMesh([0, 0, 0], [1, 1, 1], "oct", v, f, "#ffd166");
 //   oje.setModel([x, y, z], [尺寸 x, y, z], "id", "模型");
-//                                .obj 文件 — "模型" = mag.importFile("ship.obj") save as ("ship"); 起的名字或项目内路径 ("models/ship.obj")
+//                                .obj · .gltf · .glb · .stl · .ply 文件 — "模型" = mag.importFile("ship.obj") save as ("ship"); 起的名字或项目内路径 ("models/ship.glb")
 //                                · .mtl 的每种材质一个面 "id_1" … (Kd = 颜色 · map_Kd = 纹理 · 图片也放进项目) · 没有材质则只有 "id_1"
 //                                · v · vt · f (多边形分成三角形) · 负数编号 · 不读 vn (每个面平面着色) · 尺寸 1 = 文件原本大小
+//                                · glTF 2.0 (.gltf + .bin · 图片 · data: · 单个 .glb): 场景中的网格连同节点变换合成一个模型 · 每种材质一个面 (baseColorFactor = 颜色 · baseColorTexture = 纹理 · 内嵌的 png · jpg 也可以)
+//                                  只读三角形 · 条带 · 扇形 (不读点 · 线 · 蒙皮 · 动画 · 变形 · Draco 压缩)
+//                                · STL (二进制 · 文本) · PLY (ascii · 二进制): 只有一个面 "id_1" · STL = 白色 · PLY 顶点颜色 = 其平均值 · 坐标轴保持文件原样 (Z 向上的文件用 setRotation 转)
 //
 // ── 移动 ───────────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           立即移到该位置

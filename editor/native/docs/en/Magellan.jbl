@@ -8,10 +8,11 @@
 // ── Adding images ──────────────────────
 //   ☰ Open or drag and drop .png · .jpg · .gif · .webp · .bmp files into the project
 //   (zip export includes them · tap one in the file list to preview it)
+//   (3D models .obj · .gltf · .glb · .stl · .ply are named with importFile too and used by oje.setModel)
 //
 // ── Commands ───────────────────────────
 //   mag.importFolder("path");
-//                                name every image · sound · font · tilemap in that folder (subfolders too)
+//                                name every image · sound · font · tilemap · 3D model in that folder (subfolders too)
 //                                · name = the file name without its extension (assets/sounds/choose.mp3 → "choose")
 //                                · clashing names are an error (name those with importFile) · "" = the whole project · the path is a quoted constant
 //   mag.importFile("path") save as ("id");

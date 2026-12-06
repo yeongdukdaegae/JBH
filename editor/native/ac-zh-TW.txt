@@ -207,7 +207,7 @@ obJector	setPlane	func	([x, y, z], [w, 0, d], "id", color)	setPlane([0, 0, 0], [
 obJector	setPanel	func	([x, y, z], [x, y, z], "id", color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · 板 (相對兩角 · 正面 id_1 = 第 1 點左下 · 第 2 點右上的一側 · 背面 id_2)
 obJector	setPolyPanel	func	([x, y], [x, y], [x, y], "id", color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 3 · 4 個頂點的豎立板 (同 dis.setObjPlg)
 obJector	setMesh	func	([x, y, z], [size], "id", vertices, faces, color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 用 compound 建立的形狀 (每面 id_k)
-obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · .obj 模型 (每種材質一個面 id_k)
+obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 模型 .obj · .gltf · .glb · .stl · .ply (每種材質一個面 id_k)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · 模型位置
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · 在 ms 內移動
 obJector	moveEase	func	("id", [x, y, z], type) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 選擇曲線移動 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)

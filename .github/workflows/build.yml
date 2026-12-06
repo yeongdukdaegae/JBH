@@ -686,6 +686,21 @@ jobs:
             if (-not ($k.B -gt $k.R * 2 -and $k.B -gt 50)) { Write-Host "✖ obJector 큐브의 x+ 면 (파랑) 이 그려지지 않았습니다: $k"; $bad++ }
             $bm.Dispose()
           } else { Write-Host '✖ obJector 화면을 저장하지 못했습니다 (oje.png)'; $bad++ }
+          # obJector 모델 형식 (0.9.6a): glTF (.gltf + .bin + data: 버퍼 · 마디 변환 · 띠 · 부채) · .glb (안에 든 PNG 텍스쳐) · STL (바이너리 · "solid" 머리) · PLY (ascii · 꼭짓점 색 평균) — 부분 색 · --log 의 개수 줄 · 화면 가운데 (glb 텍스쳐 = 초록)
+          dist\bin\jdh.exe new project MdlGame > $null; Copy-Item tests\fixtures\mdl-main.jb MdlGame\main.jb -Force
+          Copy-Item tests\fixtures\mdl-box.gltf, tests\fixtures\mdl-box.bin, tests\fixtures\mdl-tex.glb, tests\fixtures\mdl-cube.stl, tests\fixtures\mdl-tri.ply MdlGame\ -Force
+          dist\bin\jdh.exe build exe MdlGame -o MdlGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ 모델 형식 EXE 를 만들지 못했습니다'; $bad++ }
+          $p = Start-Process .\MdlGame.exe -ArgumentList '--log', '--shot', 'mdl.png', '--shot-at', '2000' -RedirectStandardOutput mdl-out.txt -RedirectStandardError mdl-err.txt -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill() }
+          $mo = Get-Content mdl-out.txt -Encoding utf8; $me = @(Get-Content mdl-err.txt -Encoding utf8); $mo; $me | Where-Object { "$_" -like '*모델*' -or "$_" -like '*✖*' }
+          foreach ($e in @('mdl gltf #ff0000 #8080ff #ffff00', 'mdl glb #ffffff stl #ffffff ply #800080', 'mdl ok')) { if ($mo -notcontains $e) { Write-Host "✖ 없음 (모델 형식): $e"; $bad++ } }
+          foreach ($e in @("'mdl-box.gltf' — 꼭짓점 13 · 삼각형 7 · 부분 3", "'mdl-tex.glb' — 꼭짓점 4 · 삼각형 2 · 부분 1", "'mdl-cube.stl' — 꼭짓점 8 · 삼각형 12 · 부분 1", "'mdl-tri.ply' — 꼭짓점 5 · 삼각형 3 · 부분 1")) { if (-not ($me | Where-Object { "$_".EndsWith($e) })) { Write-Host "✖ 없음 (모델 형식 --log): $e"; $bad++ } }
+          if (Test-Path mdl.png) {
+            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\mdl.png")
+            $k = $bm.GetPixel([int]($bm.Width / 2), [int]($bm.Height / 2)); "glb center pixel=$k"
+            if (-not ($k.G -gt 120 -and $k.R -lt 80 -and $k.B -lt 80)) { Write-Host "✖ glb 안의 텍스쳐 (초록) 가 입혀지지 않았습니다: $k"; $bad++ }
+            $bm.Dispose()
+          } else { Write-Host '✖ 모델 형식 화면을 저장하지 못했습니다 (mdl.png)'; $bad++ }
           # 장면마다 2D / 3D (Brothers Burst): 2D 장면 → 3D 장면 → 2D 로 돌아옴 · 3D 장면에서 dis · SeongBin 은 그 줄 오류 (jaw.deBug 로 잡음)
           dist\bin\jdh.exe new project Scene23 > $null; Copy-Item tests\fixtures\scene23-main.jb Scene23\main.jb -Force; Copy-Item tests\fixtures\scene23-three.jb, tests\fixtures\scene23-bad.jb, tests\fixtures\scene23-seo.jb Scene23\ -Force
           $so = cmd /c "dist\bin\jdh.exe run Scene23 < NUL 2>&1"; $so

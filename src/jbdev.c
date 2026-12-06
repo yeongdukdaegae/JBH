@@ -1229,6 +1229,14 @@ static HWND dlgLabel(HWND d, int x, int y, int w, int h, const wchar_t *t, int k
     HWND s = CreateWindowExW(0, L"STATIC", t, WS_CHILD | WS_VISIBLE | SS_NOPREFIX, x, y, w, h, d, NULL, GetModuleHandleW(NULL), NULL);
     SetWindowLongPtrW(s, GWLP_USERDATA, kind); SendMessageW(s, WM_SETFONT, (WPARAM)(kind == 1 ? hFontSmall : hFontUI), TRUE); return s;
 }
+static int textH(HFONT f, int w, const wchar_t *t) {   /* 너비 w 에서 줄바꿈한 글의 높이 (잘리지 않게 칸 높이를 정함) */
+    HDC dc = GetDC(hMain); HGDIOBJ o = SelectObject(dc, f); RECT r = {0, 0, w, 0};
+    DrawTextW(dc, t, -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX); SelectObject(dc, o); ReleaseDC(hMain, dc); return r.bottom + SC(2);
+}
+static int dlgLabelFit(HWND d, int x, int y, int w, int minH, const wchar_t *t, int kind) {   /* 글 높이에 맞춘 이름표 · 돌려줌 = 높이 */
+    int h = textH(kind == 1 ? hFontSmall : hFontUI, w, t); if (h < minH) h = minH;
+    dlgLabel(d, x, y, w, h, t, kind); return h;
+}
 static HWND dlgEdit(HWND d, int id, int x, int y, int w, const wchar_t *t) {
     HWND e = CreateWindowExW(0, L"EDIT", t, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL, x, y, w, SC(30), d, (HMENU)(INT_PTR)id, GetModuleHandleW(NULL), NULL);
     SendMessageW(e, WM_SETFONT, (WPARAM)hFontUI, TRUE); SendMessageW(e, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(SC(8), SC(8))); return e;
@@ -2290,7 +2298,7 @@ static int paCmd(HWND d, int id, int code) {
 static HWND buildPlApply(DlgCtx *c) {
     int W = SC(520), M = SC(20), y = SC(16), gw = W - 2 * M, sb = GetSystemMetrics(SM_CXVSCROLL);
     HWND d = dlgNew(T(S_PLAPPLY), W, SC(640), c);
-    dlgLabel(d, M, y, gw, SC(36), T(S_PLAPPLY_HINT), 1); y += SC(40);
+    y += dlgLabelFit(d, M, y, gw, SC(36), T(S_PLAPPLY_HINT), 1) + SC(4);
     plScan(); paSel = -1; paTop = 0;
     static int reg; HINSTANCE hi = GetModuleHandleW(NULL);
     if (!reg) { WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = PaGridProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_HAND); wc.lpszClassName = L"JBDevPlGrid"; RegisterClassExW(&wc); reg = 1; }
@@ -2514,16 +2522,16 @@ static HWND buildImportant(DlgCtx *c) {
     plScan();
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_PL), 0);   /* 0.9.5a: 켜기 · 끄기 · 제거는 「플러그인 적용」 창으로 옮김 */
     { int on = 0; for (int i = 0; i < NPLG; i++) on += PLG[i].on; wchar_t t[160]; if (NPLG) _snwprintf(t, 160, T(S_PL_COUNT), NPLG, on); else wcsncpy(t, T(S_PL_NONE), 159); t[159] = 0;
-      dlgLabel(d, M + LW, y + SC(6), fw, SC(20), t, 1); y += SC(32);
+      y += dlgLabelFit(d, M + LW, y + SC(6), fw, SC(20), t, 1) + SC(12);
       wchar_t ga[96]; _snwprintf(ga, 96, L"%ls  ›", T(S_PLAPPLY)); ga[95] = 0; dlgButton(d, ID_D_FIRST + 32, M + LW, y, SC(200), SC(30), ga, BS_J_PRIMARY); y += SC(38); }
     dlgButton(d, ID_D_FIRST + 38, M + LW, y + SC(4), SC(200), SC(30), T(S_JBP_INSTALL), BS_J_PLAIN); y += SC(46);
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_EXP), 0);   /* 시범적 기능 — 하나로 모두 (작은 판 = 0.9.5a 같은 끝 글자 판의 새 기능 · 사용자) */
     sExp = dlgButton(d, ID_D_FIRST + 46, M + LW, y, fw, SC(28), T(S_EXP_ON), EXP_SET ? BS_J_CHKON : BS_J_CHKOFF); y += SC(32);
-    dlgLabel(d, M + LW, y, fw, SC(36), T(S_EXP_NOTE), 1); y += SC(42);
+    y += dlgLabelFit(d, M + LW, y, fw, SC(20), T(S_EXP_NOTE), 1) + SC(8);
     dlgButton(d, ID_D_FIRST + 30, M + LW, y, SC(150), SC(30), T(S_PL_DIR), BS_J_PLAIN);
     dlgButton(d, ID_D_FIRST + 31, M + LW + SC(158), y, SC(150), SC(30), T(S_REPAIR), BS_J_PLAIN); y += SC(30) + SC(8);
     if (SAFE) { dlgButton(d, ID_D_FIRST + 36, M + LW, y, SC(150), SC(30), T(S_PL_RESET), BS_J_PLAIN); y += SC(30) + SC(8); }
-    dlgLabel(d, M, y + SC(4), W - 2 * M, SC(36), T(S_PL_RESTARTED), 1); y += SC(40);
+    y += dlgLabelFit(d, M, y + SC(4), W - 2 * M, SC(20), T(S_PL_RESTARTED), 1) + SC(12);
     { HDC dc = GetDC(d); int rw = textW(dc, hFontBold, T(S_PL_SAVERESTART)) + SC(28); ReleaseDC(d, dc);   /* 플러그인은 다시 열어야 적용됨 */
       dlgButton(d, ID_D_FIRST + 39, W - M - SC(88) - SC(8) - rw, y, rw, SC(30), T(S_PL_SAVERESTART), BS_J_PRIMARY); }
     dlgButton(d, IDOK, W - M - SC(88), y, SC(88), SC(30), T(S_CLOSE), BS_J_PLAIN); y += SC(30) + SC(16);
@@ -2587,7 +2595,7 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     ramShow();
     y += SC(36);
     { wchar_t h[64]; _snwprintf(h, 64, L"128 MB ~ 8192 MB"); h[63] = 0; dlgLabel(d, M + LW, y, fw, SC(18), h, 1); y += SC(22); }
-    dlgLabel(d, M + LW, y, fw, SC(66), T(S_RAM_HINT), 1); y += SC(80);
+    y += dlgLabelFit(d, M + LW, y, fw, SC(66), T(S_RAM_HINT), 1) + SC(14);
     if (NPLSET) {   /* 플러그인 설정 단추 (host->setting · 0.9.5a) — 한 줄에 둘씩 */
         dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_PLSET), 0); int bw = (fw - SC(8)) / 2;
         for (int k = 0; k < NPLSET; k++) { if (k && k % 2 == 0) y += SC(36); dlgButton(d, ID_D_FIRST + 120 + k, M + LW + (k % 2) * (bw + SC(8)), y, bw, SC(30), PLSET[k].label, BS_J_PLAIN); }
@@ -2607,7 +2615,7 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
     }
     tabMark(d, 2); if (y > yEnd) yEnd = y; y = y0;   /* ── 버그 제보 ── */
     {
-        dlgLabel(d, M, y, W - 2 * M, SC(60), T(S_BUG_HINT), 1); y += SC(72);
+        y += dlgLabelFit(d, M, y, W - 2 * M, SC(60), T(S_BUG_HINT), 1) + SC(12);
         dlgLabel(d, M, y, W - 2 * M, SC(20), T(S_BUG_INFO), 0); y += SC(26);
         wchar_t info[1200]; bugInfo(info, 1200);
         HWND e = CreateWindowExW(0, L"EDIT", info, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, M, y, W - 2 * M, SC(110), d, (HMENU)(INT_PTR)(ID_D_FIRST + 44), GetModuleHandleW(NULL), NULL);
@@ -2858,7 +2866,7 @@ static HWND buildApk(DlgCtx *c) {   /* IntelliJ 식 양식 */
     apkCfgLoad(); NICON = 0; findPngs(PROJ, L"", 0);
     int W = SC(560), M = SC(20), LW = SC(170), y = SC(16), fw = W - 2 * M - LW;
     HWND d = dlgNew(T(S_APK_TITLE), W, SC(520), c);
-    dlgLabel(d, M, y, W - 2 * M, SC(40), T(S_APK_DESC), 1); y += SC(52);
+    y += dlgLabelFit(d, M, y, W - 2 * M, SC(40), T(S_APK_DESC), 1) + SC(12);
 #define ROWL(txt) dlgLabel(d, M, y + SC(6), LW - SC(8), SC(20), txt, 0)
     ROWL(T(S_APK_LABEL)); aLabel = dlgEdit(d, ID_D_FIRST + 1, M + LW, y, fw, AC.label); y += SC(38);
     ROWL(T(S_APK_PKG)); aPkg = dlgEdit(d, ID_D_FIRST + 2, M + LW, y, fw, AC.pkg); y += SC(38);

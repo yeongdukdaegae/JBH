@@ -3,7 +3,7 @@
 //   · DisPlayer 와는 같은 장면에서 같이 쓸 수 없습니다 (Brothers Burst — 장면마다 2D 아니면 3D · 다른 장면이면 한 프로젝트에 같이 있어도 됨 · Canvas 장면 참고) · 3D 장면에서는 colliders · SeongBin 도 안 됨
 //   · 2D 는 UI 로만: oje.setText · setObject · setObjCyl · setObjPlg 로 만든 2D 오브젝트는 화면에 고정 (3D 위에 그림)
 //   · DisPlayer 와 같은 이름의 명령은 그대로 씀 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
-//   · 하위 라이브러리: Canvas (3D 누르기 · 버튼) · Magellan (면 텍스쳐 · .obj 이름 붙이기) · YunMint (3D 카메라 · SeongBin 대신) · soundMaster (3D 위치 소리)
+//   · 하위 라이브러리: Canvas (3D 누르기 · 버튼) · Magellan (면 텍스쳐 · 3D 모델 이름 붙이기) · YunMint (3D 카메라 · SeongBin 대신) · soundMaster (3D 위치 소리)
 //   · EXE · HTML · APK · 웹 판 (Lite) 모두
 //
 // ── 좌표 ───────────────────────────────
@@ -33,9 +33,12 @@
 //                                  var compound call f = [[1, 3, 5], [3, 2, 5], [2, 4, 5], [4, 1, 5], [3, 1, 6], [2, 3, 6], [4, 2, 6], [1, 4, 6]];
 //                                  oje.setMesh([0, 0, 0], [1, 1, 1], "oct", v, f, "#ffd166");
 //   oje.setModel([x, y, z], [크기 x, y, z], "id", "모델");
-//                                .obj 파일 — "모델" = mag.importFile("ship.obj") save as ("ship"); 의 이름 또는 프로젝트 안 경로 ("models/ship.obj")
+//                                .obj · .gltf · .glb · .stl · .ply 파일 — "모델" = mag.importFile("ship.obj") save as ("ship"); 의 이름 또는 프로젝트 안 경로 ("models/ship.glb")
 //                                · .mtl 의 재질마다 면 "id_1" … (Kd = 색 · map_Kd = 텍스쳐 · 그림은 프로젝트에 같이 넣음) · 재질이 없으면 "id_1" 하나
 //                                · v · vt · f (다각형은 삼각형으로) · 음수 번호 · vn 은 읽지 않음 (면마다 평면 음영) · 크기 1 = 파일의 크기 그대로
+//                                · glTF 2.0 (.gltf + .bin · 그림 · data: · .glb 한 파일): 장면의 메쉬를 마디 변환째 하나로 · 재질마다 면 (baseColorFactor = 색 · baseColorTexture = 텍스쳐 · 안에 든 png · jpg 도)
+//                                  삼각형 · 띠 · 부채만 (점 · 선 · 스킨 · 애니메이션 · 모프 · Draco 압축은 읽지 않음)
+//                                · STL (바이너리 · 글자) · PLY (ascii · 바이너리): 면 "id_1" 하나 · STL = 흰색 · PLY 꼭짓점 색 = 그 평균 · 축은 파일 그대로 (Z 가 위인 파일은 setRotation 으로)
 //
 // ── 움직이기 ───────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           바로 그 자리로

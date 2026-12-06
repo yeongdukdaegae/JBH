@@ -174,6 +174,7 @@ int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org,
 Model3 *m3_grid(int nx, int nz, double dx, double dz);
 Model3 *m3_panel(const double (*pts)[2], int n);
 Model3 *m3_load_obj(const char *path, char *err, int en);
+Model3 *m3_load(const char *path, char *err, int en);   /* 확장자로 고름: .obj · .gltf · .glb · .stl · .ply */
 typedef struct Img Img;
 typedef struct { Img *ref; const char *path; const char *tid; double x1, y1, x2, y2; } TexUse;
 typedef struct Anime { const char *id; const char **frames; int nframes; double dur, start; int k; const char *nextId; double nextSp; int hasNext; Node *n; } Anime;
