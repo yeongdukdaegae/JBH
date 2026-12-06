@@ -1,0 +1,50 @@
+# APK 시험 (jdh build apk — Android SDK 의 apksigner 로 서명 v2 검사 · aapt 로 manifest 확인 · 서명 키는 CNG 로 만든 PKCS#8)
+$env:JDH_HOME = ''; $env:JDH_APK_KEY = "$PWD\apk-key-test.json"
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+# APK 실행기를 소스 (runtime/apk/src · Java) 에서 다시 만듦 — javac + d8 → SDK 의 apk/apk-tpl.json (저장소의 editor/native/apk-tpl.json 도 이 dex 로 맞춤: 아래 DEXL 줄)
+$plat = (Get-ChildItem "$env:ANDROID_HOME\platforms" -Directory | Where-Object { Test-Path "$($_.FullName)\android.jar" } | Sort-Object { [int]($_.Name -replace '[^0-9]', '') } | Select-Object -Last 1).FullName
+$bt0 = (Get-ChildItem "$env:ANDROID_HOME\build-tools" -Directory | Sort-Object { [version]($_.Name -replace '[^0-9.]', '') } | Select-Object -Last 1).FullName
+if ($env:JAVA_HOME_17_X64) { $env:JAVA_HOME = $env:JAVA_HOME_17_X64; $env:PATH = "$env:JAVA_HOME\bin;$env:PATH" }   # d8 은 Java 11 이상
+Write-Host "android.jar: $plat · d8: $bt0 · java: $env:JAVA_HOME"
+python runtime\apk\build.py "$plat\android.jar" "$bt0\d8.bat" editor\native\apk-tpl.json dist\sdk\apk\apk-tpl.json; if ($LASTEXITCODE) { Write-Host '✖ APK 실행기를 만들지 못했습니다'; exit 1 }
+$dx = (Get-Content dist\sdk\apk\apk-tpl.json -Raw | ConvertFrom-Json).dex
+for ($i = 0; $i -lt $dx.Length; $i += 8000) { Write-Host ("DEXL " + $dx.Substring($i, [Math]::Min(8000, $dx.Length - $i))) }
+dist\bin\jdh.exe new project ApkGame; if ($LASTEXITCODE) { exit 1 }
+dist\bin\jdh.exe build apk ApkGame -o ApkGame.apk --label '시험 게임' --pkg com.jawbreaker.citest --version-code 5 --version-name 1.5 --orientation landscape; if ($LASTEXITCODE) { exit 1 }
+dist\bin\jdh.exe build apk ApkGame -o ApkGame2.apk; if ($LASTEXITCODE) { exit 1 }
+$bt = (Get-ChildItem "$env:ANDROID_HOME\build-tools" -Directory | Sort-Object { [version]($_.Name -replace '[^0-9.]', '') } | Select-Object -Last 1).FullName
+Write-Host "build-tools: $bt"
+$v = & "$bt\apksigner.bat" verify --verbose --min-sdk-version 24 ApkGame.apk 2>&1; $v | ForEach-Object { Write-Host "  $_" }
+$bad = 0
+if (-not ($v | Where-Object { "$_" -match 'Verified using v2 scheme \(APK Signature Scheme v2\): true' })) { Write-Host '✖ 서명 v2 검사 실패'; $bad++ }
+$bd = & "$bt\aapt.exe" dump badging ApkGame.apk 2>&1; $bd | Select-Object -First 8 | ForEach-Object { Write-Host "  $_" }
+if (-not ($bd | Where-Object { "$_" -match "package: name='com.jawbreaker.citest' versionCode='5' versionName='1.5'" })) { Write-Host '✖ manifest (패키지 · 버전) 가 다릅니다'; $bad++ }
+if (-not ($bd | Where-Object { "$_" -match "application-label:'시험 게임'" })) { Write-Host '✖ 앱 이름이 다릅니다'; $bad++ }
+& "$bt\apksigner.bat" verify ApkGame2.apk; if ($LASTEXITCODE) { Write-Host '✖ 두 번째 APK (같은 키) 서명 검사 실패'; $bad++ }
+# 서명 키 = PKCS#8 (웹 판의 키 파일과 같은 꼴: SEQ · INTEGER 0 · SEQ { rsaEncryption })
+$k = Get-Content apk-key-test.json -Raw | ConvertFrom-Json; $p8 = [Convert]::FromBase64String($k.pkcs8)
+$hex = ($p8[0..25] | ForEach-Object { $_.ToString('x2') }) -join ''
+Write-Host "pkcs8: $hex"
+if ($hex -notmatch '^3082....020100300d06092a864886f70d0101010500') { Write-Host '✖ 서명 키가 PKCS#8 이 아닙니다'; $bad++ }
+# zer.connect 를 쓰는 게임 = INTERNET 권한 + ws:// 허용 (usesCleartextTraffic) · 안 쓰는 게임 (ApkGame) 은 없음
+dist\bin\jdh.exe new project ApkNet; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\host-client-main.jb ApkNet\main.jb -Force
+dist\bin\jdh.exe build apk ApkNet -o ApkNet.apk; if ($LASTEXITCODE) { exit 1 }
+$bn = & "$bt\aapt.exe" dump badging ApkNet.apk 2>&1
+if (-not ($bn | Where-Object { "$_" -match "uses-permission: name='android.permission.INTERNET'" })) { Write-Host '✖ zer.connect 를 쓰는데 INTERNET 권한이 없습니다'; $bad++ }
+$xt = & "$bt\aapt.exe" dump xmltree ApkNet.apk AndroidManifest.xml 2>&1; $xt | Select-String 'Cleartext' | ForEach-Object { Write-Host "  $_" }
+if (-not ($xt | Where-Object { "$_" -match 'usesCleartextTraffic.*=\(type 0x12\)0xffffffff' })) { Write-Host '✖ usesCleartextTraffic 가 없습니다'; $bad++ }
+if ($bd | Where-Object { "$_" -match 'android.permission.INTERNET' }) { Write-Host '✖ zer.connect 를 안 쓰는 게임에 INTERNET 권한이 있습니다'; $bad++ }
+& "$bt\apksigner.bat" verify ApkNet.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkNet 서명 검사 실패'; $bad++ }
+# Locmitt 을 쓰는 게임 = INTERNET 권한 · 실행기에 일련번호 방장 (JBLocmitt · Java WebSocket 서버) 이 들어 있음
+dist\bin\jdh.exe new project ApkLm; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\lm-host-main.jb ApkLm\main.jb -Force
+dist\bin\jdh.exe build apk ApkLm -o ApkLm.apk; if ($LASTEXITCODE) { exit 1 }
+$bl = & "$bt\aapt.exe" dump badging ApkLm.apk 2>&1
+if (-not ($bl | Where-Object { "$_" -match "uses-permission: name='android.permission.INTERNET'" })) { Write-Host '✖ Locmitt 을 쓰는데 INTERNET 권한이 없습니다'; $bad++ }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$z = [IO.Compression.ZipFile]::OpenRead("$PWD\ApkLm.apk"); $de = $z.GetEntry('classes.dex'); $ms = New-Object IO.MemoryStream; $st = $de.Open(); $st.CopyTo($ms); $st.Close(); $z.Dispose()
+$dt = [Text.Encoding]::ASCII.GetString($ms.ToArray())
+foreach ($e in @('JBLocmitt', 'Lcom/jawbreaker/app/Locmitt;', 'JavascriptInterface')) { if (-not $dt.Contains($e)) { Write-Host "✖ APK 실행기에 없음: $e"; $bad++ } }
+& "$bt\apksigner.bat" verify ApkLm.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkLm 서명 검사 실패'; $bad++ }
+if ($bad) { exit 1 }
