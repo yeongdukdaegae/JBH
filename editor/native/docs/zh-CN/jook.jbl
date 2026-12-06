@@ -42,6 +42,21 @@
 //   jook.obj.id.angle.X · Y · Z      旋转角度 (度 · 默认 0 · 可读可写 — jook.obj.c1.angle.Y = 45; · Z → X → Y 顺序 · 归属文件中为 jook.obj.angle.X)
 //   · 旋转的物体之间: 盒子 = 裁剪面求接触点 (只有边与边接触时为近似) · 球 = 最近点 · 每一步的接触点一起反复求解, 叠起来的盒子也能立住
 //
+// ── 组合 (0.9.6b · 实验性功能) ──────────
+//   jook.groupizeObj("id1", "id2", …) as ("组合");
+//                                    把多个物体合成一个 (复合刚体) · 组合 id 用新名字 · 2 ~ 64 个
+//                                    · 质量 = 各部分之和 · 重心 = 按质量加权平均 · 惯性 = 部分惯性 + 平行轴定理
+//                                    · 碰撞体 = 各部分原来的形状 (同一组合的部分之间不碰撞) · 继承合并前的动量 · 角动量
+//                                    · 只要有一个部分被固定 (setAnchor) 整个组合就固定 · 组合可以再组合 (子组合)
+//                                    · 已在组合中的物体 · 触发器 · setAnchorObj 物体 · 软体 (wakppuBall) 不能组合
+//                                    · obj.组合.Xpos · Ypos · Zpos = 重心 · Xvel … = 组合速度 · jook.obj.组合.angle.X … = 组合的旋转 (写入后部分跟着动)
+//                                    · 可用于组合 (或其部分 id) 的命令: setVelocity · setVelocityX/Y/Z · setSpin · push · setAnchor · setFriction (全部部分)
+//                                    · 部分的 Xvel … = 该点的速度 · isCollided · collidedObj 按部分 (用组合 id 读取时 = 任一部分碰到)
+//   jook.separateObj("组合");         解除组合 — 只解一层 (子组合保留) · 各部分以该点的速度 (v + ω × r) 继续运动
+//   jook.obj.id.isTouched             bit — 鼠标在该物体上 (手机为手指按住期间) · 以最前面的面为准
+//                                    · 组合 id 时为任一部分 · 在归属文件中为 jook.obj.isTouched
+//   · 实验性功能: 需在设置 「重要设置」 中打开 「实验性功能」 并保存重启
+//
 // ── 值 ─────────────────────────────────
 //   obj.id.Xvel · obj.id.Yvel · obj.id.Zvel   速度 (读 · 写)
 //   obj.id.isCollided                 bit — 上一帧碰到其他物体则为 1

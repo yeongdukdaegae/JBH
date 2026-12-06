@@ -3,6 +3,8 @@
 name: JDH build
 #   전체 시험은 큰 변화에서만: 버전 태그 · 직접 실행 (Run workflow) · main 에 올린 커밋 메시지에 [full-ci] 가 있을 때.
 #   사소한 화면 수정은 shots.yml (창 그림만) 으로 본다.
+#   차례 (CI 개편 · 0.9.7 뒤): build (컴파일 · 설치본 dist · EXE 기본 시험 → dist 를 넘김) → test (시험 다섯 묶음을 한꺼번에 · tests/ci/<묶음>/*.ps1
+#     · tests/ci/run.ps1 이 떨어진 시험만 한 번 더 돌림) → package (플러그인 · 예제 EXE · 업데이트 파일 · 태그면 설치 파일 · 릴리스) · linux 는 따로
 on:
   workflow_dispatch:
   push:
@@ -13,6 +15,7 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}   # 같은 브랜치에 새로 올리면 앞의 것은 그만 (태그는 끝까지)
 jobs:
   build:
+    timeout-minutes: 30
     if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[full-ci]')
     runs-on: windows-latest
     env:
@@ -38,11 +41,6 @@ jobs:
           path: ~\AppData\Local\zig
           key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
           restore-keys: zigcache-
-      - name: NuGet 캐시 (C# 하위 언어 시험의 NativeAOT 컴파일러 · 한 번 받으면 다시 받지 않음)
-        uses: actions/cache@v4
-        with:
-          path: ~\.nuget\packages
-          key: nuget-v1
       - name: llvm-mingw 받기
         shell: pwsh
         run: |
@@ -55,6 +53,8 @@ jobs:
           "MINGW=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: 화면 문구 (lang JSON → jbdev_lang.h 가 최신인지)
         run: python tools/genlang.py --check
+      - name: 자동완성 목록 (ac-*.txt — Use 다음 라이브러리 · 검사기의 명령어 · 다섯 언어가 같은지)
+        run: python tools/accheck.py
       - name: 빌드
         shell: cmd
         run: build-win.bat
@@ -195,157 +195,50 @@ jobs:
           $ko = Get-Content ko-out.txt -Encoding utf8; $ko
           if (-not ($ko | Where-Object { "$_" -eq '[Hello] 안녕하세요, one' })) { Write-Host '✖ 라이브러리 언어 파일 (jdh_t · ko)'; $bad++ }
           if ($bad) { exit 1 }
-      - name: 엔진 기능 시험 (그리기 · 오브젝트 · 파일 — 웹 시험 lite/tests/dev.mjs 와 같은 main.jb · 같은 결과)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe lib build tests\libs\Probe; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe lib check tests\libs\NoPerm
-          if ($LASTEXITCODE -eq 0) { Write-Error '권한 없이 엔진 기능을 쓰는 라이브러리가 검사를 통과했습니다'; exit 1 }
-          dist\bin\jdh.exe new project ProbeGame; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe lib add tests\libs\Probe\Probe-0.1.0.jbx ProbeGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\probe-main.jb ProbeGame\main.jb -Force
-          Copy-Item tests\fixtures\probe-data.txt ProbeGame\data.txt -Force
-          dist\bin\jdh.exe build exe ProbeGame -o Probe.exe; if ($LASTEXITCODE) { exit 1 }
-          $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
-          $p = Start-Process .\Probe.exe -ArgumentList '--shot','probe-exe.png','--shot-at','4000' -RedirectStandardOutput probe-out.txt -RedirectStandardError probe-err.txt -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
-          Get-Content probe-out.txt -Encoding utf8; Get-Content probe-err.txt -Encoding utf8
-          $expect = @('look exists=1 px=10 py=20 sw=80 color=#5c68ff text=-', 'nope exists=0 color=-', 'lbl text=hello',
-            'after pos=[100, -50] color=#ff8800 text=bye scale=[40, 40]', 'file size=18 head=line one/line two/', 'ext size=-1', 'follow tail=[200, -50] frames>0=')
-          $bad = 0
-          foreach ($e in $expect) { if (-not (Select-String -Path probe-out.txt -SimpleMatch $e -Quiet)) { Write-Host "✖ 없음: $e"; $bad++ } }
-          if (-not (Test-Path probe-exe.png)) { Write-Host '✖ 화면을 저장하지 못했습니다 (probe-exe.png)'; $bad++ }
-          if ($bad) { exit 1 }
-      - name: 리스트 · 행렬 인자 시험 (웹 시험 lite/tests/dev.mjs 와 같은 main.jb · 같은 줄 · 같은 오류)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe lib build tests\libs\Lists; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe new project ListsGame; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe lib add tests\libs\Lists\Lists-0.1.0.jbx ListsGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\lists-main.jb ListsGame\main.jb -Force
-          dist\bin\jdh.exe build exe ListsGame -o Lists.exe; if ($LASTEXITCODE) { exit 1 }
-          $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
-          $p = Start-Process .\Lists.exe -RedirectStandardOutput lists-out.txt -RedirectStandardError lists-err.txt -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
-          Get-Content lists-out.txt -Encoding utf8; Get-Content lists-err.txt -Encoding utf8
-          $expect = @('isum n=3 sum=5 total=5', 'isum n=0 sum=0', 'fsum n=3 sum=4 n=3', 'join n=3:a|bc|한글', 'bits 10101', 'pair 7 seven',
-            'mix t 1.5 -2 3 9', 'mat 1 2 3 4 5 6', 'anymat 3x2 sum=21 last=6', 'rowmat rows=3 (1,2) (3,4) (5,6)', 'isum n=20000 sum=200010000')
-          $bad = 0
-          foreach ($e in $expect) { if (-not (Select-String -Path lists-out.txt -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 없음: $e"; $bad++ } }
-          # 실행 중 오류: 항목 형식이 틀린 리스트 → 그 줄에서 멈춤 (웹과 같은 문구)
-          Set-Content ListsGame\main.jb -Encoding utf8NoBOM -Value "Use jawbreaker call jaw;`nUse Lists call L;`n`nrun{`n    var list call xs; xs = [`"x`", 2]; L.join(xs);`n}`n"
-          dist\bin\jdh.exe build exe ListsGame -o ListsErr.exe; if ($LASTEXITCODE) { exit 1 }
-          $p = Start-Process .\ListsErr.exe -RedirectStandardOutput lerr-out.txt -RedirectStandardError lerr-err.txt -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
-          Get-Content lerr-err.txt -Encoding utf8
-          $want = "main.jb:5  'join' 의 1번째 값의 2번째 항목은 string 형식이어야 합니다 (받은 값: 2)"
-          if ($p.ExitCode -eq 0 -or -not (Select-String -Path lerr-err.txt -SimpleMatch $want -Quiet -Encoding utf8)) { Write-Host "✖ 오류 문구가 다릅니다 (기대: $want)"; $bad++ }
-          if ($bad) { exit 1 }
-      - name: 그리기 층 시험 (jdh_draw_layer — 자체 · 오브젝트 레이어 · UI · 웹 시험과 같은 main.jb · 화면의 색으로 순서를 확인)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe lib build tests\libs\Layers; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe new project LayersGame; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe lib add tests\libs\Layers\Layers-0.1.0.jbx LayersGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\layers-main.jb LayersGame\main.jb -Force
-          dist\bin\jdh.exe build exe LayersGame -o Layers.exe; if ($LASTEXITCODE) { exit 1 }
-          $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
-          $p = Start-Process .\Layers.exe -ArgumentList '--shot','layers-exe.png','--shot-at','2000' -RedirectStandardOutput layers-out.txt -RedirectStandardError layers-err.txt -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
-          Get-Content layers-out.txt -Encoding utf8; Get-Content layers-err.txt -Encoding utf8
-          if (-not (Test-Path layers-exe.png)) { Write-Host '✖ 화면을 저장하지 못했습니다'; exit 1 }
-          # 화면 가운데 기준 (화면 단위 · 위쪽이 +) 의 점마다 기대하는 색 — 카메라가 [50, 0] 이라 세계는 왼쪽으로 50
-          Add-Type -AssemblyName System.Drawing
-          $bmp = New-Object System.Drawing.Bitmap "$PWD\layers-exe.png"; $u = $bmp.Height / 720.0
-          $pts = @(@(-50, -40, 255, 255, 255, '흰색 (레이어 5 오브젝트 — 빨강 위)'), @(-115, 0, 255, 0, 0, '빨강 (오브젝트 층 2 — 회색 위 · 흰색 아래)'), @(-140, 0, 128, 128, 128, '회색 (레이어 0 오브젝트 — 파랑 위)'),
-                   @(-180, 0, 0, 0, 255, '파랑 (오브젝트 층 -1 — 모든 오브젝트 아래)'), @(-20, 30, 0, 255, 0, '초록 (자체 층 — 오브젝트 위)'), @(-200, 150, 255, 255, 0, '노랑 (UI 층 — 화면에 고정)'))
-          $bad = 0
-          foreach ($q in $pts) {
-            $c = $bmp.GetPixel([int]($bmp.Width / 2 + $q[0] * $u), [int]($bmp.Height / 2 - $q[1] * $u))
-            if ([Math]::Abs($c.R - $q[2]) -gt 24 -or [Math]::Abs($c.G - $q[3]) -gt 24 -or [Math]::Abs($c.B - $q[4]) -gt 24) { Write-Host "✖ $($q[5]): ($($c.R), $($c.G), $($c.B))"; $bad++ }
-          }
-          $bmp.Dispose()
-          if ($bad) { exit 1 }
-      - name: 네트워크 시험 (HTTP · WebSocket — 웹 시험과 같은 main.jb · 같은 줄 · tests/net_server.py 에 접속)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe lib build tests\libs\Net; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe new project NetGame; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe lib add tests\libs\Net\Net-0.1.0.jbx NetGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\net-main.jb NetGame\main.jb -Force
-          dist\bin\jdh.exe build exe NetGame -o Net.exe; if ($LASTEXITCODE) { exit 1 }
-          $srv = Start-Process python -ArgumentList 'tests\net_server.py','8770','8771' -PassThru -WindowStyle Hidden
-          foreach ($pt in @(8770, 8771)) { for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', $pt); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } } }   # 시험 서버가 포트를 열 때까지 (최대 15초씩)
-          $bad = 0
-          try {
-            $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
-            $p = Start-Process .\Net.exe -RedirectStandardOutput net-out.txt -RedirectStandardError net-err.txt -PassThru
-            if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host '✖ 90초 안에 끝나지 않았습니다'; $bad++ }
-            Get-Content net-out.txt -Encoding utf8; Get-Content net-err.txt -Encoding utf8
-            $expect = @('get status=200 size=9 body=hello net', 'post status=200 body=tag7:한글 body', 'missing status=404 body=nope', 'big status=200 size=200000 sum=995134', 'refused status=0', 'badurl started=0 status=0',
-              'ws state=1 msgs=welcome', 'ws n=3 msgs=welcome|echo:one|echo:둘', 'ws closed by server state=2', 'ws refused state=-1')
-            foreach ($e in $expect) { if (-not (Select-String -Path net-out.txt -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 없음: $e"; $bad++ } }
-          } finally { Stop-Process -Id $srv.Id -Force }
-          if ($bad) { exit 1 }
-      - name: 서버 시험 (server — HTTP · WebSocket 을 받아 답함 · compound 값 · Net 라이브러리로 자기 자신에 접속)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe lib build tests\libs\Net; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe lib build tests\libs\Server; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe new project SrvGame; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe lib add tests\libs\Net\Net-0.1.0.jbx SrvGame; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe lib add tests\libs\Server\Server-0.1.0.jbx SrvGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\server-main.jb SrvGame\main.jb -Force
-          dist\bin\jdh.exe build exe SrvGame -o Srv.exe; if ($LASTEXITCODE) { exit 1 }
-          $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
-          $p = Start-Process .\Srv.exe -ArgumentList '--no-box' -RedirectStandardOutput srv-out.txt -RedirectStandardError srv-err.txt -PassThru
-          $bad = 0
-          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host '✖ 90초 안에 끝나지 않았습니다'; $bad++ }
-          Get-Content srv-out.txt -Encoding utf8; Get-Content srv-err.txt -Encoding utf8
-          $all = (Get-Content srv-out.txt -Encoding utf8) + (Get-Content srv-err.txt -Encoding utf8)
-          $expect = @('info0=[0, 0, [], 1, 0, "한글"]', 'one=[5] empty=[]', 'server port=8790', 'get status=200 body=hi GET', 'post status=200 body=tag7:한글 body last=POST /echo 11',
-            'missing status=404 body=nope', 'ws state=1 msgs=welcome path=/chat', 'ws n=3 msgs=welcome|echo:one|echo:둘', 'ws closed by server state=2 got=one|둘|bye',
-            'info=[1, 3, ["/hello", "/echo", "/missing?x=1"], 1, 0, "한글"]', 'after stop status=0', 'relisten port=8790', "라이브러리 'Server' 의 값 'bad' 에 { } (객체)가 있습니다")
-          foreach ($e in $expect) { if (-not ($all | Where-Object { $_.Contains($e) })) { Write-Host "✖ 없음: $e"; $bad++ } }
-          if ($bad) { exit 1 }
-      - name: https · wss 서버 시험 (jdh_srv_listen_tls · SChannel — 스스로 서명한 인증서 · 엔진의 클라이언트 (WinHTTP) 와 Python 으로 접속)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe new project TlsGame; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe lib add tests\libs\Net\Net-0.1.0.jbx TlsGame; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe lib add tests\libs\Server\Server-0.1.0.jbx TlsGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\server-tls-main.jb TlsGame\main.jb -Force
-          # 시험용 인증서: localhost · 이 PC 의 신뢰할 루트에 넣어 WinHTTP 가 받아들이게
-          $cert = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\LocalMachine\My -KeyExportPolicy Exportable -KeyAlgorithm RSA -KeyLength 2048 -NotAfter (Get-Date).AddDays(2)
-          New-Item -ItemType Directory TlsGame\cert -Force | Out-Null
-          Export-PfxCertificate -Cert $cert -FilePath TlsGame\cert\server.pfx -Password (ConvertTo-SecureString 'jdh-test' -AsPlainText -Force) | Out-Null
-          Export-Certificate -Cert $cert -FilePath tls.cer | Out-Null
-          Import-Certificate -FilePath tls.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-          dist\bin\jdh.exe build exe TlsGame -o Tls.exe; if ($LASTEXITCODE) { exit 1 }
-          $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
-          $p = Start-Process .\Tls.exe -ArgumentList '--no-box' -RedirectStandardOutput tls-out.txt -RedirectStandardError tls-err.txt -PassThru
-          $bad = 0
-          for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 8792); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }   # TLS 서버가 포트를 열 때까지 (고정 12초 대신 · 최대 60초)
-          Start-Sleep -Milliseconds 300
-          $py = python tests\tls_client.py 8792 2>&1; $py | ForEach-Object { Write-Host "  $_" }
-          $cu = curl.exe -sk --max-time 10 https://127.0.0.1:8792/hello; Write-Host "  curl: $cu"
-          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host '✖ 90초 안에 끝나지 않았습니다'; $bad++ }
-          Get-Content tls-out.txt -Encoding utf8; Get-Content tls-err.txt -Encoding utf8
-          $all = (Get-Content tls-out.txt -Encoding utf8) + (Get-Content tls-err.txt -Encoding utf8)
-          $expect = @('tls missing port=0', 'tls badpw port=0', 'tls port=8792', 'https status=200 body=hi GET', 'https post status=200 body=tag9:암호 body', 'plain to tls status=0',
-            'wss state=1 msgs=welcome|echo:one|echo:둘 path=/secure', 'wss closed state=2', 'tls done n=')
-          foreach ($e in $expect) { if (-not ($all | Where-Object { $_.Contains($e) })) { Write-Host "✖ 없음: $e"; $bad++ } }
-          if (-not ($py | Where-Object { "$_".StartsWith('py https=HTTP/1.1 200 OK body=hi GET tls=TLSv1.') })) { Write-Host '✖ Python https'; $bad++ }
-          if (-not ($py | Where-Object { "$_" -eq 'py wss=HTTP/1.1 101 Switching Protocols first=welcome echo=132' })) { Write-Host '✖ Python wss'; $bad++ }
-          if ($cu -ne 'hi GET') { Write-Host '✖ curl https'; $bad++ }
-          if ($bad) { exit 1 }
+      - name: 설치본 넘기기 (dist + Pyodide 패키지 → 시험 · 묶기 작업이 받음)
+        shell: bash
+        run: tar -cf jdh-dist.tar dist pyodide/package && ls -la jdh-dist.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jdh-dist
+          path: jdh-dist.tar
+          retention-days: 1
+          compression-level: 1
+          if-no-files-found: error
+  # 시험: 묶음 다섯을 한꺼번에 (서로 기다리지 않음 · 하나가 떨어져도 나머지는 끝까지 · 떨어진 묶음만 "Re-run failed jobs" 로 다시)
+  test:
+    needs: build
+    timeout-minutes: 30
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [engine, interop, lang, net, dev]
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - name: zig 컴파일 캐시 (build 가 채운 것을 받기만)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~\AppData\Local\zig
+          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          restore-keys: zigcache-
+      - uses: actions/download-artifact@v4
+        with:
+          name: jdh-dist
+      - name: 설치본 풀기
+        shell: bash
+        run: tar -xf jdh-dist.tar && rm jdh-dist.tar && dist/bin/jdh.exe version
+      - name: NuGet 캐시 (C# 하위 언어 시험의 NativeAOT 컴파일러)
+        if: matrix.group == 'interop'
+        uses: actions/cache@v4
+        with:
+          path: ~\.nuget\packages
+          key: nuget-v1
       - name: PHP (백엔드 · 서버 틀 시험용 — 러너에 없으면 설치)
+        if: matrix.group == 'interop' || matrix.group == 'net'
         shell: pwsh
         run: |
           if (Get-Command php -ErrorAction SilentlyContinue) { php -v | Select-Object -First 1; exit 0 }
@@ -353,768 +246,43 @@ jobs:
           $d = Get-ChildItem C:\tools -Directory -Filter 'php*' -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $d) { Write-Error 'PHP 를 설치하지 못했습니다'; exit 1 }
           Add-Content $env:GITHUB_PATH $d.FullName; & "$($d.FullName)\php.exe" -v | Select-Object -First 1
-      - name: 엔진 1.8 — 값을 돌려주는 명령어 (Ret) · C · C++ 하위 언어 (Use c · Use cpp) · 백엔드 (connect · spawn) — 웹 시험과 같은 main.jb · 같은 줄
+      - name: 시험 (tests/ci/${{ matrix.group }} — 떨어진 시험은 치우고 한 번 더)
         shell: pwsh
-        run: |
-          $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'; $bad = 0
-          dist\bin\jdh.exe lib build tests\libs\Ret; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe new project RetGame; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe lib add tests\libs\Ret\Ret-0.1.0.jbx RetGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\ret-main.jb RetGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run RetGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 'a=5 h=2.5 g=hi lee p=0 c=[4, "x8"] s=10 n=1 x=24' })) { Write-Host '✖ returns'; $bad++ }
-          Copy-Item tests\fixtures\retcall-util.jbl RetGame\lib\util.jbl; Copy-Item tests\fixtures\retcall-main.jb RetGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run RetGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 'via=42 greet="hi lee" missing=-1' })) { Write-Host '✖ jdh_call (C → JB)'; $bad++ }
-          dist\bin\jdh.exe new project SubGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\sub-m.c SubGame\lib\m.c; Copy-Item tests\fixtures\sub-v.cpp SubGame\lib\v.cpp; Copy-Item tests\fixtures\sub-main.jb SubGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run SubGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 'a=42 h=1.5 t=x#2 o=1 vs=55 r=ababab' })) { Write-Host '✖ Use c · Use cpp (EXE)'; $bad++ }
-          if (-not ($out | Where-Object { "$_" -eq 'is=6 fm=1.5 ch=8 tr=5 ec=[1, "x", [2, 3]] mk=[4, "n4", [4, 8]]' })) { Write-Host '✖ Use c 리스트 · 행렬 · compound (EXE)'; $bad++ }
-          if (-not ($out | Where-Object { "$_".Contains('hello from C') })) { Write-Host '✖ C 의 jdh_log'; $bad++ }
-          dist\bin\jdh.exe build html SubGame -o sub.html; if ($LASTEXITCODE) { Write-Host '✖ build html'; $bad++ }
-          # Python 하위 언어 (Use python · EXE 안의 CPython · sdk\python)
-          dist\bin\jdh.exe new project PyGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\py-calc.py PyGame\lib\calc.py; Copy-Item tests\fixtures\py-helper.py PyGame\lib\helper.py; Copy-Item tests\fixtures\py-main.jb PyGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run PyGame < NUL 2>&1"; $out; Write-Host "PyGame exit=$LASTEXITCODE"
-          foreach ($e in @('py add=5 hyp=5 hyp2=13 greet=안녕 세계1x', 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3', 'py print 7', 'py any=7 문자 c=[1, "a", 2.5] d=030201', 'py eval=[0, 1, 4, 9, 16] k=42 f=41 v3=1')) { if ($out -notcontains $e) { Write-Host "✖ Use python (jdh run): $e"; $bad++ } }
-          if (-not ($out | Where-Object { "$_".Contains('main.jb:20  Python: ValueError: 일부러 낸 오류 (lib/calc.py:27)') })) { Write-Host '✖ Use python 오류 줄'; $bad++ }
-          Set-Content PyGame\server.py 'print(1)'; Set-Content PyGame\lib\unused.py 'x = 1'   # 모듈 아님 = 넣지 않음
-          $bo = dist\bin\jdh.exe build exe PyGame -o pygame.exe; $bc = $LASTEXITCODE; $bo; if ($bc) { Write-Host '✖ build exe (Use python)'; $bad++ }
-          if (-not ($bo -match '모듈 2 개') -or ($bo -match 'server\.py|unused\.py')) { Write-Host '✖ 파이썬 모듈 분류 (calc · helper 만이어야 함)'; $bad++ }
-          $env:JDH_PYHOME = ''; $out = cmd /c "pygame.exe --no-box < NUL 2>&1"; $out; Write-Host "pygame.exe exit=$LASTEXITCODE"
-          if ($out -notcontains 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3') { Write-Host '✖ Use python (EXE 에 묶은 파이썬)'; $bad++ }
-          if (-not (Test-Path pygame_data\python\python313.dll)) { Write-Host '✖ pygame_data\python 에 풀리지 않음'; $bad++ }
-          $ho = dist\bin\jdh.exe build html PyGame -o pyx.html 2>&1; $hc = $LASTEXITCODE; $ho; if ($hc) { Write-Host '✖ build html (Use python · Pyodide)'; $bad++ }
-          $hx = Get-Content pyx.html -Raw -Encoding UTF8
-          if (-not $hx.Contains('JBPY_FILES') -or -not $hx.Contains('"lib/calc.py"') -or $hx.Contains('"server.py"') -or $hx.Contains('"lib/unused.py"')) { Write-Host '✖ HTML 에 Pyodide · 모듈만'; $bad++ }
-          # jb 모듈 (read_text · read_bytes · log · call) · lib/site (pip 꾸러미 폴더) — EXE 와 wasm 엔진 + Pyodide (node) 가 같은 줄
-          dist\bin\jdh.exe new project PyJb; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\pyjb-main.jb PyJb\main.jb -Force; Copy-Item tests\fixtures\pyjb-pj.py PyJb\lib\pj.py; Copy-Item tests\fixtures\pyjb-util.jbl PyJb\lib\util.jbl
-          New-Item -ItemType Directory -Force PyJb\data, PyJb\lib\site\sitepkg | Out-Null
-          [IO.File]::WriteAllText("$PWD\PyJb\data\hello.txt", "안녕 jb`n"); [IO.File]::WriteAllText("$PWD\PyJb\lib\site\sitepkg\__init__.py", "def hello():`n    return 'site ok'`n")
-          $pjx = @('pyjb text=안녕 jb bytes=10 miss=yes', 'pyjb call=42 site=site ok', 'pyjb log 1 2', 'pyjb err=caught 리스트 번호 6 이(가) 범위(1~1)를 벗어났습니다 (lib/util.jbl:6)')
-          $out = cmd /c "dist\bin\jdh.exe run PyJb < NUL 2>&1"; $out
-          foreach ($e in $pjx) { if ($out -notcontains $e) { Write-Host "✖ jb 모듈 (EXE): $e"; $bad++ } }
-          dist\bin\jdh.exe build exe PyJb -o pyjb.exe | Out-Null; $env:JDH_PYHOME = ''; $out = cmd /c "pyjb.exe --no-box < NUL 2>&1"; $out
-          foreach ($e in $pjx) { if ($out -notcontains $e) { Write-Host "✖ jb 모듈 (build exe · lib/site 풀기): $e"; $bad++ } }
-          $env:JDH_PYODIDE = "$PWD\pyodide\package"; $out = cmd /c "node runtime\wasm\run.mjs --wasm dist\sdk\wasm\jbw.wasm PyJb 2>&1"; $out; Remove-Item Env:JDH_PYODIDE
-          foreach ($e in $pjx) { if ($out -notcontains $e) { Write-Host "✖ jb 모듈 (wasm + Pyodide): $e"; $bad++ } }
-          # 밖의 프로그램 (백엔드) — WebSocket (zer.connect) · 표준 입출력 (zer.spawn) — 웹 시험과 같은 main.jb · 같은 줄
-          $srv = Start-Process node -ArgumentList 'tests\peer_back.js', '7010' -PassThru -WindowStyle Hidden
-          for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7010); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }   # 백엔드가 포트를 열 때까지 (최대 15초)
-          dist\bin\jdh.exe new project PeerGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\peer-main.jb PeerGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ zer.connect (EXE)'; $bad++ }
-          if ($out -notcontains 'ping ok=1') { Write-Host '✖ 클라이언트 zer.ping (EXE · WebSocket)'; $bad++ }
-          Copy-Item tests\fixtures\webapi-main.jb PeerGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 'get=hello lee st=200 a=1 h=yes m=POST none=404' })) { Write-Host '✖ 웹 API (zer.get · zer.request · EXE)'; $bad++ }
-          Copy-Item tests\fixtures\peer2-main.jb PeerGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
-          foreach ($e in @('me=[["name", "lee"], ["lv", 4], ["bag", [["gold", 10]]], ["hp", 30]] name=lee gold=10', 'pong=["pong", 5] left=1', 'again=3 on=1')) { if ($out -notcontains $e) { Write-Host "✖ 없음 (이름 짝 · receiveFor · reconnect): $e"; $bad++ } }
-          Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue
-          Copy-Item tests\fixtures\peer-spawn-main.jb PeerGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ zer.spawn (EXE)'; $bad++ }
-          if ($out -notcontains 'ping ok=1') { Write-Host '✖ 클라이언트 zer.ping (EXE · 표준 입출력)'; $bad++ }
-          if (-not ($out | Where-Object { "$_".Contains("백엔드 'p': 일부러 실패") })) { Write-Host '✖ 백엔드 오류'; $bad++ }
-          # PHP 백엔드 (sdk/bridge/jdh_bridge.php) — node 와 같은 main.jb · 같은 줄 (WebSocket · HTTP · 표준 입출력)
-          $srv = Start-Process php -ArgumentList 'tests\peer_back.php', '7010' -PassThru -WindowStyle Hidden
-          for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7010); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }
-          Copy-Item tests\fixtures\peer-main.jb PeerGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ PHP 백엔드 zer.connect'; $bad++ }
-          if ($out -notcontains 'ping ok=1') { Write-Host '✖ PHP 백엔드 zer.ping'; $bad++ }
-          Copy-Item tests\fixtures\webapi-main.jb PeerGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 'get=hello lee st=200 a=1 h=yes m=POST none=404' })) { Write-Host '✖ PHP 백엔드 HTTP'; $bad++ }
-          Copy-Item tests\fixtures\peer2-main.jb PeerGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
-          foreach ($e in @('me=[["name", "lee"], ["lv", 4], ["bag", [["gold", 10]]], ["hp", 30]] name=lee gold=10', 'pong=["pong", 5] left=1', 'again=3 on=1')) { if ($out -notcontains $e) { Write-Host "✖ PHP 백엔드 (이름 짝 · receiveFor · reconnect): $e"; $bad++ } }
-          Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue
-          (Get-Content tests\fixtures\peer-spawn-main.jb -Raw -Encoding utf8).Replace('zer.spawn("p", "node", ["tests/peer_back.js", "--stdio"]);', 'zer.spawn("p", "php", ["tests/peer_back.php", "--stdio"]);') | Set-Content PeerGame\main.jb -Encoding utf8 -NoNewline
-          $out = cmd /c "dist\bin\jdh.exe run PeerGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 's=12 g=hi lee c=[5, "x5"] on=1 e=["boom", 30] q=0' })) { Write-Host '✖ PHP 백엔드 zer.spawn'; $bad++ }
-          if (-not ($out | Where-Object { "$_".Contains("백엔드 'p': 일부러 실패") })) { Write-Host '✖ PHP 백엔드 오류'; $bad++ }
-          # C# 하위 언어 (Use cs · EXE 만 · .NET NativeAOT DLL — 러너의 .NET SDK · VS C++ 도구)
-          dotnet --version
-          dist\bin\jdh.exe new project CsGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\sub-Calc.cs CsGame\lib\Calc.cs; Copy-Item tests\fixtures\sub-cs-main.jb CsGame\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run CsGame < NUL 2>&1"; $out
-          if (-not ($out | Where-Object { "$_" -eq 'cs a=42 h=2.5 s=cs 한글 2 o=1' })) { Write-Host '✖ Use cs (C# · EXE)'; $bad++ }
-          if (-not ($out | Where-Object { "$_".Contains('InvalidOperationException: 일부러 7') })) { Write-Host '✖ C# 예외 → 그 줄 오류'; $bad++ }
-          if (-not (Test-Path CsGame\build\jdh\run\src_lib_Calc_cs.dll)) { Write-Host '✖ C# DLL 이 실행 파일 옆에 없음'; $bad++ }
-          if ($bad) { exit 1 }
-          exit 0   # 마지막 실행은 일부러 오류 (종료 코드 1) — 위에서 줄로 확인함
-      - name: data 형식 시험 (넣기 · 꺼내기 · 안 맞으면 건너뜀 — 웹 시험과 같은 main.jb · 같은 줄)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe new project DataGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\data-main.jb DataGame\main.jb -Force
-          dist\bin\jdh.exe build exe DataGame -o Data.exe; if ($LASTEXITCODE) { exit 1 }
-          $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
-          $p = Start-Process .\Data.exe -RedirectStandardOutput data-out.txt -RedirectStandardError data-err.txt -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
-          Get-Content data-out.txt -Encoding utf8; Get-Content data-err.txt -Encoding utf8
-          $expect = @('d=406fe00000000000', 'n=255', 's=6869', 't=hi', 'k=7', 'k2=0', 'bad=keep', 'fd=3fe0000000000000 b=1 f2=0.5', 'md=5b5b312c325d2c5b332c345d5d',
-            'm2=[1, 2 | 3, 4]', 'm3=[0 | 0 | 0]', 'ls=[1,"x",3] l2=[1, "x", 3]', 'c2=[1, "a", [2, 3]]', 'l3=[9]', 'e=[]',
-            'big=3031323334353637383930313233343536373839303132333435363738393031… (70 B)', 'd2=406fe00000000000 d=7a', 'three=0', 'lb=[1, 0, 2]')
-          $got = Get-Content data-out.txt -Encoding utf8; $bad = 0
-          foreach ($e in $expect) { if ($got -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
-          if ($bad) { exit 1 }
-      - name: data 일부 고치기 · 파일 시험 (getPart · setPart · copyFileData · overWriteFile — 웹 시험과 같은 main.jb · 같은 줄)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe new project DataFileGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\datafile-main.jb DataFileGame\main.jb -Force
-          dist\bin\jdh.exe build exe DataFileGame -o DataFile.exe; if ($LASTEXITCODE) { exit 1 }
-          $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
-          $p = Start-Process .\DataFile.exe -RedirectStandardOutput datafile-out.txt -RedirectStandardError datafile-err.txt -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
-          Get-Content datafile-out.txt -Encoding utf8; Get-Content datafile-err.txt -Encoding utf8
-          $expect = @('part=Hello', 'set=Hello, JB', 'ins=>Hello, JB!', 'empty=[]', 'num=3e406fe000000000006c6c6f2c204a4221', 'k=255', 'cow=Xbc abZ', 'file=line2')
-          $got = Get-Content datafile-out.txt -Encoding utf8; $bad = 0
-          foreach ($e in $expect) { if ($got -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
-          if ($bad) { exit 1 }
-      - name: 실행 규칙 시험 (그늘진 변수 · 반복 안 var · goTo · 재귀 · 문자열 이어 붙이기 — 최적화 뒤에도 웹 시험과 같은 줄)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe new project SemGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\sem-main.jb SemGame\main.jb -Force; Copy-Item tests\fixtures\sem-u.jbl SemGame\lib\u.jbl -Force
-          $out = cmd /c "dist\bin\jdh.exe run SemGame < NUL 2>&1"; $out
-          $expect = @('inner x=2', 'inner x2=12', 'outer x=1', 'k=1', 'k=11', 'k=21', 'x after loop=5 i=4', 'n=3', 'fact=3628800 sh=107 sh1=3', 'rep=ababab', 'l=[1, 4, 9, 16] avg=7.5', 'g=7', 's=ab32.55', 'wrap=-2147483648', 'div=3', 'fdiv=3', 'b=1', 'neg=-7', 'f3=1', 'c=[1, "xy", [2, 3]]', 'm=[1, 2 | 10, 4]', 'cmp 1 1 1 2 -2', 't=xxxx', 'acc=10')
-          $bad = 0; foreach ($e in $expect) { if ($out -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
-          if ($bad) { exit 1 }
-      - name: 문자열 · JSON 함수 · 오류 처리 (deBug) · 디버거 (--debug) · 저장 (Store) · 서버 타이머 시험 (joinStr · toJson · fromJson · urlEncode · urlDecode · base64 · fromBase64 · sha256Str · randomToken — 웹 시험과 같은 줄)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe new project StrJson; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\strjson-main.jb StrJson\main.jb -Force
-          $out = cmd /c "dist\bin\jdh.exe run StrJson < NUL 2>&1"; $out
-          $expect = @('join=a|1|2.5', 'json=[1,"x",[2,3]]', 'from=[["name", "lee"], ["lv", 3], ["ok", 1], ["tags", ["a", "b"]]] name=lee lv=3', 'one=[5]', 'url=a%20b%26c%3D%ED%95%9C back=a b&c=한 bad=%zz%', 'b64=aGkg7ZWc6riA back=hi 한글 bad=[]', 'sha=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', 'empty=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'tok=16 0')
-          $bad = 0; foreach ($e in $expect) { if ($out -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
-          if ($bad) { exit 1 }
-          # 오류 처리 (jaw.deBug · id.bug… · termDebug · throw): 웹 시험과 같은 줄
-          dist\bin\jdh.exe new project DebugGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\debug-main.jb DebugGame\main.jb -Force; foreach ($n in @('debug-bad.jb', 'debug-idx.jb', 'debug-loop.jb')) { Copy-Item "tests\fixtures\$n" "DebugGame\$n" -Force }
-          $do = cmd /c "dist\bin\jdh.exe run DebugGame < NUL 2>&1"; $do
-          foreach ($e in @('bad on=1 line=4 file=debug-bad.jb msg=일부러 낸 오류 running=0', 'idx on=1 line=5', 'loop running=1 on=0', 'after term running=0 on=0 msg=[]', 'main still alive')) { if ($do -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
-          # 시범적 기능 (runtime/src/exp.h · 설정 「중요 설정」 하나로): 꺼지면 (JDH_EXPERIMENTAL=0) 표시된 명령은 켜거나 지우라는 검사 오류 · 켜면 통과 · 설정 파일 (dev-settings experimental=) 을 jdh 가 읽음
-          dist\bin\jdh.exe new project ExpGame > $null; if ($LASTEXITCODE) { exit 1 }
-          [IO.File]::WriteAllText("$PWD\ExpGame\main.jb", "Use jawbreaker call jaw;`nrun{`n    jaw.wait(10);`n    print(`"exp ok`");`n}`n")
-          $env:JDH_EXP_MARK = 'jawbreaker.wait'
-          $env:JDH_EXPERIMENTAL = '0'; $xo = cmd /c "dist\bin\jdh.exe run ExpGame < NUL 2>&1"; $xc = $LASTEXITCODE
-          if ($xc -eq 0 -or -not ($xo -match '시범적 기능입니다')) { Write-Host "✖ 시범적 기능이 꺼졌는데 막지 않음 ($xc): $xo"; $bad++ }
-          $env:JDH_EXPERIMENTAL = '1'; $xo = cmd /c "dist\bin\jdh.exe run ExpGame < NUL 2>&1"; if ($LASTEXITCODE -ne 0) { Write-Host "✖ 시범적 기능을 켰는데 실패: $xo"; $bad++ }
-          Remove-Item Env:JDH_EXPERIMENTAL
-          $ds = "$env:APPDATA\JDH\dev-settings.txt"; $dsOld = if (Test-Path $ds) { Get-Content $ds -Raw } else { $null }; New-Item -ItemType Directory -Force "$env:APPDATA\JDH" | Out-Null
-          Set-Content $ds "experimental=0" -Encoding ascii; $xo = cmd /c "dist\bin\jdh.exe run ExpGame < NUL 2>&1"; if ($LASTEXITCODE -eq 0) { Write-Host '✖ 설정 experimental=0 인데 막지 않음'; $bad++ }
-          Set-Content $ds "experimental=1" -Encoding ascii; $xo = cmd /c "dist\bin\jdh.exe run ExpGame < NUL 2>&1"; if ($LASTEXITCODE -ne 0) { Write-Host "✖ 설정 experimental=1 인데 실패: $xo"; $bad++ }
-          if ($null -ne $dsOld) { Set-Content $ds $dsOld -NoNewline } else { Remove-Item $ds }
-          Remove-Item Env:JDH_EXP_MARK
-          # 실행 오류 (0.9.1): run 안의 오류는 ✖ 줄만 내고 그 run 만 끝 · 다른 run 은 계속 · 끝나면 종료 코드 1 (wasm 판도 같은 줄 — runtime/wasm/cmp.sh)
-          dist\bin\jdh.exe new project RunErrGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\runerr-main.jb RunErrGame\main.jb -Force
-          $re = cmd /c "dist\bin\jdh.exe run RunErrGame < NUL 2>&1"; $rec = $LASTEXITCODE; $re
-          foreach ($e in @('a before', '✖ main.jb:8  리스트 번호 5 이(가) 범위(1~2)를 벗어났습니다', '✖ main.jb:13  b 일부러', 'c tick 3', 'c done')) { if ($re -notcontains $e) { Write-Host "✖ 없음 (실행 오류): $e"; $bad++ } }
-          if ($re -contains 'a never') { Write-Host '✖ 오류가 난 run 이 계속됨'; $bad++ }
-          if ($rec -ne 1) { Write-Host "✖ 실행 오류가 있었는데 종료 코드가 $rec"; $bad++ }
-          # 이 run 만 끝 (jaw.terminateThis · 0.9.3b): 함수 · 값 함수 안에서도 그 run 만 · 다른 run 은 계속 · 종료 코드 0 (wasm 판도 같은 줄 — runtime/wasm/cmp.sh)
-          dist\bin\jdh.exe new project TermThis; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\termthis-main.jb TermThis\main.jb -Force
-          $tt = cmd /c "dist\bin\jdh.exe run TermThis < NUL 2>&1"; $ttc = $LASTEXITCODE; $tt
-          foreach ($e in @('a 3', 'b n=3', 'b v=1', 'c alive')) { if ($tt -notcontains $e) { Write-Host "✖ 없음 (terminateThis): $e"; $bad++ } }
-          foreach ($e in @('a 4', 'a never', 'b never')) { if ($tt -contains $e) { Write-Host "✖ 끝나야 할 run 이 계속됨: $e"; $bad++ } }
-          if ($ttc -ne 0) { Write-Host "✖ terminateThis 뒤 종료 코드가 $ttc"; $bad++ }
-          # 시간대 (jaw.timeSetUtc · jaw.nowUtc · 0.9.1): 정한 시차의 시 · 분이 nowTime 으로 셈한 것과 같음 · 범위 밖은 오류 (wasm 판도 같은 줄 — runtime/wasm/cmp.sh)
-          dist\bin\jdh.exe new project UtcGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\utc-main.jb UtcGame\main.jb -Force
-          $uo = cmd /c "dist\bin\jdh.exe run UtcGame < NUL 2>&1"; $uo
-          foreach ($e in @('set utc=9 hour ok=1', 'half utc=-3.5 minute ok=1 hour ok=1', '✖ main.jb:17  시차는 -14 ~ 14 시간입니다 (받은 값: 20)')) { if ($uo -notcontains $e) { Write-Host "✖ 없음 (시간대): $e"; $bad++ } }
-          if (-not ($uo | Where-Object { "$_" -match '^local utc=.* hour ok=1$' })) { Write-Host '✖ 이 컴퓨터의 시간대 (jaw.nowUtc)'; $bad++ }
-          # 클립보드 (jaw.copyText · jaw.pasteText · 0.9.1): 넣은 글자를 그대로 다시 읽음 · Windows 의 클립보드에도 들어감 (Get-Clipboard)
-          dist\bin\jdh.exe new project ClipGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\clip-main.jb ClipGame\main.jb -Force
-          (Get-Content ClipGame\main.jb -Encoding utf8) -replace '    jaw.copyText\(""\);', '    jaw.copyText("ci-clip-ok");' -replace 'clip empty=" \+ \(got == ""\)', 'clip ci=" + (got == "ci-clip-ok")' | Set-Content ClipGame\main.jb -Encoding utf8
-          $co = cmd /c "dist\bin\jdh.exe run ClipGame < NUL 2>&1"; $co
-          foreach ($e in @('clip same=1 len=15', 'clip ci=1')) { if ($co -notcontains $e) { Write-Host "✖ 없음 (클립보드): $e"; $bad++ } }
-          $gc = Get-Clipboard; Write-Host "Get-Clipboard: $gc"; if ("$gc" -ne 'ci-clip-ok') { Write-Host '✖ Windows 클립보드에 들어가지 않았습니다'; $bad++ }
-          # 글자 입력 (jaw.textInput · 0.9.1a): --keys 의 text@ (입력기 대신) · Enter · setInput 으로 비움 · Enter 뒤 친 것 (late) 은 받지 않음
-          dist\bin\jdh.exe new project TextIn; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\textin-main.jb TextIn\main.jb -Force
-          $env:SDL_VIDEODRIVER = 'dummy'; cmd /c "dist\bin\jdh.exe run TextIn < NUL > NUL 2>&1"
-          $ti = cmd /c "TextIn\build\jdh\run\TextIn.exe --no-box --keys `"300:text@hello:d,600:enter:d,650:enter:u,700:text@late:d`" 2>&1"; $ti
-          foreach ($e in @('input done=1 text=hello', 'input cleared=[] done=0')) { if ($ti -notcontains $e) { Write-Host "✖ 없음 (글자 입력): $e"; $bad++ } }
-          # 휠 · 손가락 (can.Wheel · TouchCount · Touch1X … · 0.9.3): --keys 의 wheel@ · touch@ · tmove@
-          dist\bin\jdh.exe new project TouchGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\touch-main.jb TouchGame\main.jb -Force
-          cmd /c "dist\bin\jdh.exe run TouchGame < NUL > NUL 2>&1"
-          $tc = cmd /c "TouchGame\build\jdh\run\TouchGame.exe --no-box --keys `"300:wheel@2.5:d,500:touch@1;-50;0:d,550:touch@2;50;20:d,800:tmove@1;-100;0:d,1000:touch@1;-100;0:u,1200:touch@2;50;20:u`" 2>&1"; $tc
-          foreach ($e in @('wheel=2.5', 'touch n=2 a=-50,0 b=50,20', 'touch move a=-100 gap=151', 'touch up n=1 first=50,20 second=0', 'touch end n=0')) { if ($tc -notcontains $e) { Write-Host "✖ 없음 (휠 · 손가락): $e"; $bad++ } }
-          # Locmitt (0.10.0 · 일련번호): EXE 방장 + EXE 참가자 둘 — 이 PC 의 같은 네트워크 주소 (사설 IPv4) 로 · 들어가기 · 모두에게 전하기 · 방이 닫히면 "end"
-          #   두 프로젝트의 이름이 같아야 들어감 (같은 게임) · PIN 고정 (JDH_LOCMITT_PIN) · 방장이 찍은 일련번호를 참가자 코드에 넣음
-          foreach ($n in @('LmHost', 'LmGuest', 'LmGuest2')) { dist\bin\jdh.exe new project $n > $null; Set-Content "$n\project.jbs" "jbs 1`nname = LmGame`nmain = main.jb`n" -Encoding utf8 }
-          Copy-Item tests\fixtures\lm-host-main.jb LmHost\main.jb -Force; Copy-Item tests\fixtures\lm-guest-main.jb LmGuest\main.jb -Force; Copy-Item tests\fixtures\lm-guest-main.jb LmGuest2\main.jb -Force
-          cmd /c "dist\bin\jdh.exe run LmGuest < NUL > NUL 2>&1"; cmd /c "dist\bin\jdh.exe run LmGuest2 < NUL > NUL 2>&1"   # 실행기를 먼저 만들어 둠 (방이 없어 오류로 끝남) · 같은 프로젝트를 동시에 두 번 돌리면 Windows 는 실행 파일을 덮어쓰지 못해 둘로
-          $env:JDH_LOCMITT_PIN = '4095'
-          $lh = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmHost < NUL' -RedirectStandardOutput lm-host.txt -RedirectStandardError lm-host-err.txt -PassThru -WindowStyle Hidden
-          $ser = $null; for ($w = 0; $w -lt 600 -and -not $ser; $w++) { Start-Sleep -Milliseconds 500; if (Test-Path lm-host.txt) { $l = Get-Content lm-host.txt -Encoding utf8 | Where-Object { "$_" -match '^host serial=([0-9-]+) ' } | Select-Object -First 1; if ($l -and $l -match 'serial=([0-9-]+)') { $ser = $Matches[1] } } }
-          Write-Host "locmitt serial: $ser"
-          if (-not $ser) { Write-Host '✖ Locmitt 방장이 일련번호를 찍지 않았습니다'; Get-Content lm-host.txt, lm-host-err.txt -Encoding utf8; $bad++ }
-          else {
-            foreach ($n in @('LmGuest', 'LmGuest2')) { (Get-Content "$n\main.jb" -Encoding utf8) -replace '1-6383', $ser | Set-Content "$n\main.jb" -Encoding utf8 }
-            $g1 = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmGuest < NUL' -RedirectStandardOutput lm-g1.txt -RedirectStandardError lm-g1-err.txt -PassThru -WindowStyle Hidden
-            Start-Sleep -Milliseconds 1500
-            $g2 = cmd /c "dist\bin\jdh.exe run LmGuest2 < NUL 2>&1"
-            if (-not $g1.WaitForExit(30000)) { $g1.Kill() }; if (-not $lh.WaitForExit(30000)) { $lh.Kill(); Write-Host '✖ Locmitt 방장이 끝나지 않았습니다'; $bad++ }
-            $ho = Get-Content lm-host.txt -Encoding utf8; $g1o = Get-Content lm-g1.txt -Encoding utf8; $ho; $g1o; $g2
-            foreach ($e in @('host got join from=2 v=0', 'host got join from=3 v=0', 'host got msg from=2 v=[1,"two",3.5]', 'host got msg from=3 v=[1,"two",3.5]', 'host count=3 peers=[1,2,3]', 'host done on=0')) { if ($ho -notcontains $e) { Write-Host "✖ 없음 (Locmitt 방장): $e"; $bad++ } }
-            foreach ($e in @('guest me=2 on=1 count=2', 'guest got msg from=1 v="hi 2"', 'guest got join from=3 v=0', 'guest got msg from=3 v=[1,"two",3.5]', 'guest got end from=0 v=0', 'guest done on=0')) { if ($g1o -notcontains $e) { Write-Host "✖ 없음 (Locmitt 참가자 1): $e"; $bad++ } }
-            foreach ($e in @('guest me=3 on=1 count=3', 'guest got msg from=1 v="hi 3"', 'guest got msg from=1 v=["echo",[1,"two",3.5]]', 'guest got end from=0 v=0')) { if ($g2 -notcontains $e) { Write-Host "✖ 없음 (Locmitt 참가자 2): $e"; $bad++ } }
-          }
-          Remove-Item Env:JDH_LOCMITT_PIN
-          # Locmitt UPnP (EXE · 0.9.1a): 가짜 공유기 (tests/upnp_fake.js) 에 포트 열기 → 인터넷용 일련번호 lm.netSerial · 방을 닫으면 포트 닫기
-          dist\bin\jdh.exe new project UpGame > $null; Copy-Item tests\fixtures\lm-upnp-main.jb UpGame\main.jb -Force
-          $fk = Start-Process node -ArgumentList 'tests\upnp_fake.js', '7097', '198.51.100.7' -RedirectStandardOutput upnp-fake.txt -PassThru -WindowStyle Hidden; for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7097); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }
-          $env:JDH_LOCMITT_UPNP = 'http://127.0.0.1:7097/desc.xml'
-          $uo = cmd /c "dist\bin\jdh.exe run UpGame < NUL 2>&1"; $uo
-          Remove-Item Env:JDH_LOCMITT_UPNP; Start-Sleep -Milliseconds 500; Stop-Process -Id $fk.Id -Force -ErrorAction SilentlyContinue
-          $fo = Get-Content upnp-fake.txt -Encoding utf8; $fo
-          if (-not ($uo | Where-Object { "$_" -match '^net serial=\d[\d-]{12,19}$' })) { Write-Host '✖ Locmitt 인터넷용 일련번호 (UPnP) 가 없습니다'; $bad++ }
-          if ($uo -notcontains 'net after leave=[]') { Write-Host '✖ 방을 닫은 뒤에도 인터넷용 일련번호가 남았습니다'; $bad++ }
-          if (-not ($fo | Where-Object { "$_" -match '^soap AddPortMapping TCP 7350 -> \d+\.\d+\.\d+\.\d+:7350' })) { Write-Host '✖ 공유기에 포트를 열지 않았습니다'; $bad++ }
-          if (-not ($fo | Where-Object { "$_" -match '^soap DeletePortMapping 7350' })) { Write-Host '✖ 공유기의 포트를 닫지 않았습니다'; $bad++ }
-          # PortBreaker (0.9.2): jdh port 진단 · 열기 · 목록 · 닫기 · --hold (띄운 쪽이 끝나면 닫음) — 가짜 공유기 (upnp_fake.js) + 가짜 STUN (stun_fake.js)
-          #   서버 자동 열기: serverSettings.json "upnp": true → zer.start 가 열고 zer.disconnect · 끝날 때 닫음 (jb) · node 도우미는 jdh port open --hold 를 띄움
-          $fk = Start-Process node -ArgumentList 'tests\upnp_fake.js', '7096', '198.51.100.7' -RedirectStandardOutput pb-fake.txt -PassThru -WindowStyle Hidden; for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7096); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }
-          $sf = Start-Process node -ArgumentList 'tests\stun_fake.js', '3479', '198.51.100.7' -PassThru -WindowStyle Hidden; Start-Sleep -Milliseconds 800
-          $env:JDH_UPNP = 'http://127.0.0.1:7096/desc.xml'; $env:JDH_PORT_STUN = '127.0.0.1:3479'
-          $pc = cmd /c "dist\bin\jdh.exe port 7400 2>&1"; $pc
-          if (-not ($pc | Where-Object { "$_" -match 'STUN\)\s+198\.51\.100\.7' })) { Write-Host '✖ PortBreaker 진단: 공인 주소 (STUN) 가 없습니다'; $bad++ }
-          if (-not ($pc | Where-Object { "$_" -like '*jdh port open 7400*' })) { Write-Host '✖ PortBreaker 진단: 포워딩할 수 있다는 결론이 없습니다'; $bad++ }
-          # 따로 받는 PortBreaker.exe — 같은 진단 · 메뉴 (인자 없이: 포트 → 진단 → 끝)
-          $ps = cmd /c "dist\bin\PortBreaker.exe 7400 2>&1"; $ps
-          if (-not ($ps | Where-Object { "$_" -like '*PortBreaker open 7400*' })) { Write-Host '✖ PortBreaker.exe 진단 결론이 없습니다'; $bad++ }
-          $pm = "7401`n1`n1`n0`n" | & dist\bin\PortBreaker.exe 2>&1; $pm | Select-Object -Last 12
-          if (-not ($pm | Where-Object { "$_" -like '*PortBreaker open 7401*' })) { Write-Host '✖ PortBreaker.exe 메뉴 진단이 없습니다'; $bad++ }
-          $po = cmd /c "dist\bin\jdh.exe port open 7400 2>&1"; $po
-          $pl = cmd /c "dist\bin\jdh.exe port list 2>&1"; $pl
-          if (-not ($pl | Where-Object { "$_" -match '★ TCP\s+7400 → ' })) { Write-Host '✖ PortBreaker 목록에 연 포트 (★ TCP 7400) 가 없습니다'; $bad++ }
-          if (-not ($pl | Where-Object { "$_" -match 'UDP\s+3074 → 192\.168\.0\.77:3074' })) { Write-Host '✖ PortBreaker 목록에 다른 기기의 포트가 없습니다'; $bad++ }
-          $pc2 = cmd /c "dist\bin\jdh.exe port 7400 2>&1"; if (-not ($pc2 | Where-Object { "$_" -like '*ws://198.51.100.7:7400*' })) { $pc2; Write-Host '✖ PortBreaker 진단: 열린 포트를 알아보지 못했습니다'; $bad++ }
-          $pz = cmd /c "dist\bin\jdh.exe port close 7400 2>&1"; $pz
-          $env:JDH_EXE = "$PWD\dist\bin\jdh.exe"
-          node -e "const c=require('child_process').spawn(process.env.JDH_EXE,['port','open','7401','--hold'],{stdio:['pipe','inherit','inherit']});setTimeout(()=>c.stdin.end(),2000);c.on('exit',k=>process.exit(k))"
-          dist\bin\jdh.exe new project PbSrv > $null; Copy-Item tests\fixtures\pb-srv-main.jb PbSrv\main.jb -Force
-          Set-Content PbSrv\serverSettings.json '{"port": 7402, "host": "0.0.0.0", "upnp": true}' -Encoding utf8
-          $ps = cmd /c "dist\bin\jdh.exe run PbSrv < NUL 2>&1"; $ps
-          if (-not ($ps | Where-Object { "$_" -like '*PortBreaker*7402*ws://198.51.100.7:7402*' })) { Write-Host '✖ 서버 "upnp": true 가 공유기에 포트를 열지 않았습니다'; $bad++ }
-          if ($ps -notcontains 'pb end') { Write-Host '✖ PortBreaker 서버 시험이 끝까지 돌지 않았습니다'; $bad++ }
-          New-Item -ItemType Directory PbNode > $null; Copy-Item sdk\bridge\jdh_bridge.js PbNode\; Set-Content PbNode\project.jbs "jbs 1`nname = PbNode`nmain = server.js`n" -Encoding utf8
-          Set-Content PbNode\serverSettings.json '{"port": 7403, "host": "0.0.0.0", "upnp": true}' -Encoding utf8
-          Push-Location PbNode; node -e "require('./jdh_bridge').serve(); setTimeout(() => process.exit(0), 3000)"; Pop-Location
-          for ($w = 0; $w -lt 60 -and -not (Select-String -Path pb-fake.txt -Pattern '^soap DeletePortMapping 7403 ' -Quiet); $w++) { Start-Sleep -Milliseconds 250 }   # --hold 가 닫을 때까지 (최대 15초)
-          Remove-Item Env:JDH_UPNP, Env:JDH_PORT_STUN, Env:JDH_EXE; Stop-Process -Id $fk.Id, $sf.Id -Force -ErrorAction SilentlyContinue
-          $pf = Get-Content pb-fake.txt -Encoding utf8; $pf
-          foreach ($e in @(@('7400', 1, 1), @('7401', 1, 1), @('7402', 2, 2), @('7403', 1, 1))) {
-            $na = @($pf | Where-Object { "$_" -match "^soap AddPortMapping TCP $($e[0]) -> " }).Count; $nd = @($pf | Where-Object { "$_" -match "^soap DeletePortMapping $($e[0]) " }).Count
-            if ($na -ne $e[1] -or $nd -ne $e[2]) { Write-Host "✖ PortBreaker 포트 $($e[0]): 열기 $na 번 · 닫기 $nd 번 (바란 것 $($e[1]) · $($e[2]))"; $bad++ }
-          }
-          if (-not ($pf | Where-Object { "$_" -like '*TCP 7402 -> *desc=JawBreaker:PbSrv' })) { Write-Host '✖ 서버가 연 포트의 이름 (JawBreaker:프로젝트) 이 다릅니다'; $bad++ }
-          # Locmitt 짧은 코드 (공개 중계 대신 시험용 MQTT 중계 tests/locmitt_relay.js · WebRTC = libdatachannel): 방장 lm.offer → 참가자 lm.answer (답신) → 방장 lm.accept — 코드 · 답신은 시험용 상자 (tests/locmitt_box.js) 로
-          foreach ($n in @('LmCodeH', 'LmCodeG')) { dist\bin\jdh.exe new project $n > $null; Set-Content "$n\project.jbs" "jbs 1`nname = LmCode`nmain = main.jb`n" -Encoding utf8 }
-          Copy-Item tests\fixtures\lm-code-host-main.jb LmCodeH\main.jb -Force; Copy-Item tests\fixtures\lm-code-guest-main.jb LmCodeG\main.jb -Force
-          $rl = Start-Process node -ArgumentList 'tests\locmitt_relay.js', '7098' -PassThru -WindowStyle Hidden; $env:JDH_LOCMITT_RELAY = 'ws://127.0.0.1:7098/mqtt'
-          $bx = Start-Process node -ArgumentList 'tests\locmitt_box.js', '7099' -PassThru -WindowStyle Hidden; for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7099); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }
-          # 둘 다 처음에는 실행기를 컴파일함 (WebRTC 를 붙임 · 1 ~ 2분) — 참가자는 코드가 올 때까지 상자를 봄
-          $ch = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmCodeH < NUL' -RedirectStandardOutput lm-codeh.txt -RedirectStandardError lm-codeh-err.txt -PassThru -WindowStyle Hidden
-          $cgp = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmCodeG < NUL' -RedirectStandardOutput lm-codeg.txt -RedirectStandardError lm-codeg-err.txt -PassThru -WindowStyle Hidden
-          if (-not $cgp.WaitForExit(400000)) { & taskkill /PID $cgp.Id /T /F > $null 2>&1; Write-Host '✖ Locmitt 코드 교환 참가자가 끝나지 않았습니다'; $bad++ }
-          if (-not $ch.WaitForExit(60000)) { & taskkill /PID $ch.Id /T /F > $null 2>&1; Write-Host '✖ Locmitt 코드 교환 방장이 끝나지 않았습니다'; $bad++ }
-          Stop-Process -Id $bx.Id -Force -ErrorAction SilentlyContinue; Stop-Process -Id $rl.Id -Force -ErrorAction SilentlyContinue; Remove-Item Env:JDH_LOCMITT_RELAY
-          $cho = Get-Content lm-codeh.txt -Encoding utf8; $cg = Get-Content lm-codeg.txt -Encoding utf8; $cho; Get-Content lm-codeh-err.txt -Encoding utf8; $cg; Get-Content lm-codeg-err.txt -Encoding utf8
-          foreach ($e in @('host code len=12 same=1 isHost=1 serial=[]', 'host got knock len=7', 'host reply same=1', 'host got join from=2', 'host got msg from=2 v=["hello",7]', 'host count=2', 'host done')) { if ($cho -notcontains $e) { Write-Host "✖ 없음 (Locmitt 짧은 코드 방장): $e"; $bad++ } }
-          foreach ($e in @('guest reply len=7 on=0', 'guest me=2 count=2 on=1', 'guest got msg from=1 v="pong"', 'guest got end')) { if ($cg -notcontains $e) { Write-Host "✖ 없음 (Locmitt 짧은 코드 참가자): $e"; $bad++ } }
-          # 진짜 공개 중계 (broker.emqx.io · hivemq · mosquitto) 로도 한 번 — 남의 서버라 실패해도 CI 를 멈추지 않고 ⚠ 만
-          $bx = Start-Process node -ArgumentList 'tests\locmitt_box.js', '7099' -PassThru -WindowStyle Hidden; for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7099); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }
-          $ch = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmCodeH < NUL' -RedirectStandardOutput lm-codeh2.txt -RedirectStandardError lm-codeh2-err.txt -PassThru -WindowStyle Hidden
-          $cgp = Start-Process cmd -ArgumentList '/c', 'dist\bin\jdh.exe run LmCodeG < NUL' -RedirectStandardOutput lm-codeg2.txt -RedirectStandardError lm-codeg2-err.txt -PassThru -WindowStyle Hidden
-          if (-not $cgp.WaitForExit(90000)) { & taskkill /PID $cgp.Id /T /F > $null 2>&1 }; if (-not $ch.WaitForExit(20000)) { & taskkill /PID $ch.Id /T /F > $null 2>&1 }
-          Stop-Process -Id $bx.Id -Force -ErrorAction SilentlyContinue
-          $p1 = Get-Content lm-codeh2.txt -Encoding utf8; $p2 = Get-Content lm-codeg2.txt -Encoding utf8; $p1; $p2; Get-Content lm-codeg2-err.txt, lm-codeh2-err.txt -Encoding utf8
-          if (($p1 -contains 'host got join from=2') -and ($p2 -contains 'guest got msg from=1 v="pong"')) { Write-Host 'locmitt public relay: ok' } else { Write-Host '⚠ 공개 중계로는 이어지지 않았습니다 (남의 서버 · CI 는 계속)' }
-          # 해상도 (dis.setResol · 0.9.1): 웹 시험과 같은 main.jb · 같은 줄
-          dist\bin\jdh.exe new project ResolGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\resol-main.jb ResolGame\main.jb -Force
-          $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
-          $ro = cmd /c "dist\bin\jdh.exe run ResolGame < NUL 2>&1"; $ro
-          foreach ($e in @('resol short=360', 'resol back=1')) { if ($ro -notcontains $e) { Write-Host "✖ 없음 (해상도): $e"; $bad++ } }
-          # 다각형 텍스쳐 (0.9.2): 꼭짓점 4개 = 그 모양으로 찌그러짐 · 3개 = 그 모양으로 자름 — EXE 화면을 떠서 픽셀로 (가운데 = 화면 가운데 · 1 단위 = 짧은 쪽 / 720)
-          dist\bin\jdh.exe new project PlgTex > $null; Copy-Item tests\fixtures\plgtex-main.jb PlgTex\main.jb -Force; Copy-Item tests\fixtures\plgtex-grid.png PlgTex\grid.png -Force
-          dist\bin\jdh.exe build exe PlgTex -o PlgTex.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ 다각형 텍스쳐 EXE 를 만들지 못했습니다'; $bad++ }
-          $p = Start-Process .\PlgTex.exe -ArgumentList '--shot', 'plgtex.png', '--shot-at', '3000' -RedirectStandardOutput plgtex-out.txt -RedirectStandardError plgtex-err.txt -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill() }
-          $po = Get-Content plgtex-out.txt -Encoding utf8; $po; Get-Content plgtex-err.txt -Encoding utf8
-          if ($po -notcontains 'plgtex ok tint=#ff8080') { Write-Host '✖ 없음 (다각형 텍스쳐): plgtex ok tint=#ff8080'; $bad++ }
-          if (Test-Path plgtex.png) {
-            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\plgtex.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
-            function PX($x, $y) { $bm.GetPixel([int]($bm.Width / 2 + $x * $u), [int]($bm.Height / 2 - $y * $u)) }
-            $a = PX -150 145; $b = PX -470 -140; $c = PX -545 -230; $d = PX -565 235
-            "trap=$a tri=$b triOut=$c rectTopLeft=$d"
-            if ($d.R -lt 150) { Write-Host "✖ mag.rotateTexture (90) 가 돌지 않았습니다: 왼쪽 위 = $d"; $bad++ }
-            foreach ($q in @(@('사다리꼴 (꼭짓점 4개)', $a), @('삼각형 안 (꼭짓점 3개)', $b))) { $k = $q[1]; if (($k.R -gt 245 -and $k.G -gt 245 -and $k.B -gt 245) -or ($k.R + $k.G + $k.B -lt 30)) { Write-Host "✖ 다각형 텍스쳐가 입혀지지 않았습니다: $($q[0]) = $k"; $bad++ } }
-            if ($c.R + $c.G + $c.B -gt 30) { Write-Host "✖ 삼각형 밖까지 그렸습니다 (자르기): $c"; $bad++ }
-            $bm.Dispose()
-          } else { Write-Host '✖ 다각형 텍스쳐 화면을 저장하지 못했습니다 (plgtex.png)'; $bad++ }
-          # obJector (3D · 0.9.2): 큐브 면 · .obj (재질 · map_Kd) · 메쉬 · 복제 · Zpos · 3D 누르기 (--keys) — EXE 화면을 떠서 픽셀로 · DisPlayer 와 같이 쓰면 검사 오류
-          dist\bin\jdh.exe new project OjeGame > $null; Copy-Item tests\fixtures\oje-main.jb OjeGame\main.jb -Force
-          Copy-Item tests\fixtures\oje-torus.obj, tests\fixtures\oje-torus.mtl OjeGame\ -Force; Copy-Item tests\fixtures\plgtex-grid.png OjeGame\oje-grid.png -Force
-          dist\bin\jdh.exe build exe OjeGame -o OjeGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ obJector EXE 를 만들지 못했습니다'; $bad++ }
-          $p = Start-Process .\OjeGame.exe -ArgumentList '--keys', '700:click@70;-70:d,800:click@70;-70:u', '--shot', 'oje.png', '--shot-at', '3500' -RedirectStandardOutput oje-out.txt -RedirectStandardError oje-err.txt -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill() }
-          $oo = Get-Content oje-out.txt -Encoding utf8; $oo; Get-Content oje-err.txt -Encoding utf8
-          foreach ($e in @('oje faces #ffffff #4080e0 #e08040 torus #ffffff #e63333', 'oje clone #4080e0 x=3 z=-2.5', 'oje button box_2=1')) { if ($oo -notcontains $e) { Write-Host "✖ 없음 (obJector): $e"; $bad++ } }
-          if (Test-Path oje.png) {
-            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\oje.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
-            $k = $bm.GetPixel([int]($bm.Width / 2 + 70 * $u), [int]($bm.Height / 2 + 70 * $u)); "box_2 pixel=$k"
-            if (-not ($k.B -gt $k.R * 2 -and $k.B -gt 50)) { Write-Host "✖ obJector 큐브의 x+ 면 (파랑) 이 그려지지 않았습니다: $k"; $bad++ }
-            $bm.Dispose()
-          } else { Write-Host '✖ obJector 화면을 저장하지 못했습니다 (oje.png)'; $bad++ }
-          # obJector 모델 형식 (0.9.6a): glTF (.gltf + .bin + data: 버퍼 · 마디 변환 · 띠 · 부채) · .glb (안에 든 PNG 텍스쳐) · STL (바이너리 · "solid" 머리) · PLY (ascii · 꼭짓점 색 평균) — 부분 색 · --log 의 개수 줄 · 화면 가운데 (glb 텍스쳐 = 초록)
-          dist\bin\jdh.exe new project MdlGame > $null; Copy-Item tests\fixtures\mdl-main.jb MdlGame\main.jb -Force
-          Copy-Item tests\fixtures\mdl-box.gltf, tests\fixtures\mdl-box.bin, tests\fixtures\mdl-tex.glb, tests\fixtures\mdl-cube.stl, tests\fixtures\mdl-tri.ply MdlGame\ -Force
-          dist\bin\jdh.exe build exe MdlGame -o MdlGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ 모델 형식 EXE 를 만들지 못했습니다'; $bad++ }
-          $p = Start-Process .\MdlGame.exe -ArgumentList '--log', '--shot', 'mdl.png', '--shot-at', '2000' -RedirectStandardOutput mdl-out.txt -RedirectStandardError mdl-err.txt -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill() }
-          $mo = Get-Content mdl-out.txt -Encoding utf8; $me = @(Get-Content mdl-err.txt -Encoding utf8); $mo; $me | Where-Object { "$_" -like '*모델*' -or "$_" -like '*✖*' }
-          foreach ($e in @('mdl gltf #ff0000 #8080ff #ffff00', 'mdl glb #ffffff stl #ffffff ply #800080', 'mdl ok')) { if ($mo -notcontains $e) { Write-Host "✖ 없음 (모델 형식): $e"; $bad++ } }
-          foreach ($e in @("'mdl-box.gltf' — 꼭짓점 13 · 삼각형 7 · 부분 3", "'mdl-tex.glb' — 꼭짓점 4 · 삼각형 2 · 부분 1", "'mdl-cube.stl' — 꼭짓점 8 · 삼각형 12 · 부분 1", "'mdl-tri.ply' — 꼭짓점 5 · 삼각형 3 · 부분 1")) { if (-not ($me | Where-Object { "$_".EndsWith($e) })) { Write-Host "✖ 없음 (모델 형식 --log): $e"; $bad++ } }
-          if (Test-Path mdl.png) {
-            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\mdl.png")
-            $k = $bm.GetPixel([int]($bm.Width / 2), [int]($bm.Height / 2)); "glb center pixel=$k"
-            if (-not ($k.G -gt 120 -and $k.R -lt 80 -and $k.B -lt 80)) { Write-Host "✖ glb 안의 텍스쳐 (초록) 가 입혀지지 않았습니다: $k"; $bad++ }
-            $bm.Dispose()
-          } else { Write-Host '✖ 모델 형식 화면을 저장하지 못했습니다 (mdl.png)'; $bad++ }
-          # 장면마다 2D / 3D (Brothers Burst): 2D 장면 → 3D 장면 → 2D 로 돌아옴 · 3D 장면에서 dis · SeongBin 은 그 줄 오류 (jaw.deBug 로 잡음)
-          dist\bin\jdh.exe new project Scene23 > $null; Copy-Item tests\fixtures\scene23-main.jb Scene23\main.jb -Force; Copy-Item tests\fixtures\scene23-three.jb, tests\fixtures\scene23-bad.jb, tests\fixtures\scene23-seo.jb Scene23\ -Force
-          $so = cmd /c "dist\bin\jdh.exe run Scene23 < NUL 2>&1"; $so
-          foreach ($e in @('scene23 2d ok', 'scene23 3d ok', 'scene23 burst 1 1', 'scene23 now three', 'scene23 back menu 100')) { if ($so -notcontains $e) { Write-Host "✖ 없음 (장면 2D/3D): $e"; $bad++ } }
-          if (@($so | Where-Object { "$_" -like 'Brothers Burst*dis.setObject*' }).Count -ne 1 -or @($so | Where-Object { "$_" -like 'Brothers Burst*seo.setUpCam*' }).Count -ne 1) { Write-Host '✖ 3D 장면에서 dis · SeongBin 이 Brothers Burst 로 멈추지 않았습니다'; $bad++ }
-          # wakppuBall (말랑함): 머티리얼 다섯째 칸 · 떨어져 부딪힘 · poke · 말랑하지 않은 것에 poke · 분할 9 = 그 줄 오류 · Use wakppuBall 없이 다섯째 칸 = 검사 오류
-          dist\bin\jdh.exe new project WakGame > $null; Copy-Item tests\fixtures\wak-main.jb WakGame\main.jb -Force; Copy-Item tests\fixtures\wak-bad.jb, tests\fixtures\wak-bad2.jb WakGame\ -Force
-          $wo = cmd /c "dist\bin\jdh.exe run WakGame < NUL 2>&1"; $wo
-          foreach ($e in @('wak bad 1', 'wak ok')) { if ($wo -notcontains $e) { Write-Host "✖ 없음 (wakppuBall): $e"; $bad++ } }
-          if (@($wo | Where-Object { "$_" -like "*'hard'*말랑하지 않습니다*" }).Count -lt 1 -or @($wo | Where-Object { "$_" -like '분할은 1 ~ 8*' }).Count -lt 1) { Write-Host '✖ wakppuBall 오류 줄이 없습니다'; $bad++ }
-          dist\bin\jdh.exe new project WakNoLib > $null; Copy-Item tests\fixtures\wak-nolib-main.jb WakNoLib\main.jb -Force
-          $wn = cmd /c "dist\bin\jdh.exe check WakNoLib 2>&1"; $wn
-          if (-not $LASTEXITCODE -or -not ($wn -match 'wakppuBall 이 있어야')) { Write-Host '✖ Use wakppuBall 없이 다섯째 칸이 검사 오류가 아닙니다'; $bad++ }
-          # wakppuBall 3단계 (진짜 소프트바디 · 고무막): 고무막에 떨어진 공이 막을 눌러 그 위에 멈춤 · 젤리공 · 젤리 상자 · 말랑하지 않은 몸에 setSoftBody = 그 줄 오류
-          dist\bin\jdh.exe new project Wak3Game > $null; Copy-Item tests\fixtures\wak3-main.jb Wak3Game\main.jb -Force; Copy-Item tests\fixtures\wak3-bad.jb Wak3Game\ -Force
-          $w3 = cmd /c "dist\bin\jdh.exe run Wak3Game < NUL 2>&1"; $w3
-          foreach ($e in @('wak3 ball on membrane 1', 'wak3 membrane sags 1', 'wak3 jelly rests 1', 'wak3 cube above 1', 'wak3 collided 1', 'wak3 values 10', 'wak3 squash 11', 'wak3 unsquash 0', 'wak3 bad 1', 'wak3 rigid again 1 0', 'wak3 soft again 1', 'wak3 ok')) { if ($w3 -notcontains $e) { Write-Host "✖ 없음 (wakppuBall 3단계): $e"; $bad++ } }
-          # wakppuBall 장력 · 파열 (setAdvMate · setVunerable · getVunerable): 파열이 켜진 고무막만 찢어져 공이 빠짐 · 연결부 수 6 · 26 말랑한 몸 · 틀린 값 = 그 줄 오류
-          dist\bin\jdh.exe new project Wak4Game > $null; Copy-Item tests\fixtures\wak4-main.jb Wak4Game\main.jb -Force; Copy-Item tests\fixtures\wak4-bad*.jb Wak4Game\ -Force
-          $w4 = cmd /c "dist\bin\jdh.exe run Wak4Game < NUL 2>&1"; $w4
-          foreach ($e in @('wak4 vul 7.5 0', 'wak4 soft vul 2.5', 'wak4 self torn 1 resist holds 1', 'wak4 paper torn 1', 'wak4 rubber holds 1', 'wak4 soft rest 11', 'wak4 shatter 1 whole 1 plain 0', 'wak4 debris gone 1', 'wak4 invariant 1 1 1', 'wak4 bad 111', 'wak4 ok')) { if ($w4 -notcontains $e) { Write-Host "✖ 없음 (wakppuBall 파열): $e"; $bad++ } }
-          # wakppuBall 변형 경향성 · 탄성 · 변형 마찰 (다섯째 칸 5 ~ 7번째): 예전 4칸은 돌아옴 · 점토는 움푹이가 남음 · 마찰 0 은 퍼짐 · 경향성 0 = 강체
-          dist\bin\jdh.exe new project Wak5Game > $null; Copy-Item tests\fixtures\wak5-main.jb Wak5Game\main.jb -Force; Copy-Item tests\fixtures\wak5-bad.jb Wak5Game\ -Force
-          $w5 = cmd /c "dist\bin\jdh.exe run Wak5Game < NUL 2>&1"; $w5
-          foreach ($e in @('wak5 old back 1 clay dent 1 goo flat 1', 'wak5 rock 1 sb 1 pieces 1', 'wak5 deform 1 rigid 1', 'wak5 deform off 1 sb 1', 'wak5 bad 1', 'wak5 ok')) { if ($w5 -notcontains $e) { Write-Host "✖ 없음 (wakppuBall 변형): $e"; $bad++ } }
-          # Fluwery (3D 액체): particle = 물 1280 입자 · 나무 상자는 뜨고 쇠공은 가라앉음 · 붓기 · 멈춤 · 틀린 간격 / 없는 액체 = 그 줄 오류 · obJector 없이 = 검사 오류
-          #   (0.9.6 부터 위 FluGame 은 기본 height 방식 · Lite 도 같은 파일을 씀) · FluMode = particle 그대로 + height (뜨고 가라앉음 · 물결이 먼 끝까지 · 붓기) · visual (몸을 밀지 않음) · 거리 단순화 (멀면 visual · setAutoSimplify(0) = 원래 방식 · 양 그대로)
-          dist\bin\jdh.exe new project FluGame > $null; Copy-Item tests\fixtures\flu-main.jb FluGame\main.jb -Force; Copy-Item tests\fixtures\flu-bad.jb, tests\fixtures\flu-bad2.jb FluGame\ -Force
-          $fo = cmd /c "dist\bin\jdh.exe run FluGame < NUL 2>&1"; $fo
-          foreach ($e in @('flu count 1280', 'flu float 1 sink 1', 'flu pour 1 stop 1 none 0', 'flu bad 11', 'flu ok')) { if ($fo -notcontains $e) { Write-Host "✖ 없음 (Fluwery): $e"; $bad++ } }
-          if (@($fo | Where-Object { "$_" -like '입자 간격은 0.03 ~ 1*' }).Count -lt 1 -or @($fo | Where-Object { "$_" -like "액체 'nope'*" }).Count -lt 1) { Write-Host '✖ Fluwery 오류 줄이 없습니다'; $bad++ }
-          dist\bin\jdh.exe new project FluMode > $null; Copy-Item tests\fixtures\flu-mode-main.jb FluMode\main.jb -Force
-          $fm = cmd /c "dist\bin\jdh.exe run FluMode < NUL 2>&1"; $fm
-          foreach ($e in @('flm count 1280 particle', 'flm float 1 sink 1', 'flm pour 1 stop 1 none 0', 'flm hmode height 792', 'flm height float 1 sink 1 wave 1', 'flm hpour 1 stop 1', 'flm visual visual still 1 1', 'flm auto 1 keep 1 1', 'flm ok')) { if ($fm -notcontains $e) { Write-Host "✖ 없음 (Fluwery 방식): $e"; $bad++ } }
-          dist\bin\jdh.exe new project FluNoLib > $null; Copy-Item tests\fixtures\flu-nolib-main.jb FluNoLib\main.jb -Force
-          $fn = cmd /c "dist\bin\jdh.exe check FluNoLib 2>&1"; $fn
-          if (-not $LASTEXITCODE -or -not ($fn -match 'Fluwery 는 지금은 obJector')) { Write-Host '✖ obJector 없이 Fluwery 가 검사 오류가 아닙니다'; $bad++ }
-          # SteamFunk (기체 · 격자 연기): 2D 연기가 올라가 뚜껑 밑에 모임 · 터뜨림이 가벼운 상자만 밂 · 흩어짐 · 3D 같은 것 · 틀린 칸 / 없는 기체 = 그 줄 오류 · DisPlayer/obJector 없이 = 검사 오류
-          dist\bin\jdh.exe new project SfkGame > $null; Copy-Item tests\fixtures\sfk-main.jb SfkGame\main.jb -Force; Copy-Item tests\fixtures\sfk-bad.jb, tests\fixtures\sfk-bad2.jb SfkGame\ -Force
-          $so = cmd /c "dist\bin\jdh.exe run SfkGame < NUL 2>&1"; $so
-          foreach ($e in @('sfk rise 1 lid 1 side 1', 'sfk push 1 heavy 1', 'sfk fade 1 none 0', 'sfk wind 1 shade 1', 'sfk bad 11', 'sfk ok')) { if ($so -notcontains $e) { Write-Host "✖ 없음 (SteamFunk 2D): $e"; $bad++ } }
-          if (@($so | Where-Object { "$_" -like '2D 칸 크기는 2 ~ 64*' }).Count -lt 1 -or @($so | Where-Object { "$_" -like "기체 'nope'*" }).Count -lt 1) { Write-Host '✖ SteamFunk 오류 줄이 없습니다'; $bad++ }
-          dist\bin\jdh.exe new project Sfk3Game > $null; Copy-Item tests\fixtures\sfk3-main.jb Sfk3Game\main.jb -Force
-          $s3 = cmd /c "dist\bin\jdh.exe run Sfk3Game < NUL 2>&1"; $s3
-          foreach ($e in @('sfk3 rise 1 total 1', 'sfk3 push 1', 'sfk3 ok')) { if ($s3 -notcontains $e) { Write-Host "✖ 없음 (SteamFunk 3D): $e"; $bad++ } }
-          # 구역 바람 (sf.setWind 여섯 칸 · 몸 · 그늘 · 지속 · 기체) + jook.setAnchorObj (코드로 옮기는 발판이 위 상자를 실어 나름)
-          dist\bin\jdh.exe new project WindGame > $null; Copy-Item tests\fixtures\wind-main.jb WindGame\main.jb -Force
-          $wo = cmd /c "dist\bin\jdh.exe run WindGame < NUL 2>&1"; $wo
-          foreach ($e in @('wind push 1 shade 1 open 1', 'wind end 1', 'anchorObj ride 1 stay 1', 'wind gas 1', 'wind ok')) { if ($wo -notcontains $e) { Write-Host "✖ 없음 (구역 바람): $e"; $bad++ } }
-          # (0.9.6) 닿은 상대 · 접점 (col / jook 의 obj.id.collidedObjId · collidedPointX/Y/Z · .번호 = 접점이 가운데에 가까운 순 · 합친 바닥 타일은 원래 타일로) + jook.setArcadePhysics (그 전에 건 바람도 안 밂 · 건너뛴 명령은 이름마다 알림 한 줄)
-          dist\bin\jdh.exe new project ColHit > $null; Copy-Item tests\fixtures\colhit-main.jb ColHit\main.jb -Force; Copy-Item tests\fixtures\colhit-tb.jb ColHit\ -Force
-          $ch = cmd /c "dist\bin\jdh.exe run ColHit < NUL 2>&1"; $ch
-          foreach ($e in @('colhit c col=1 id=f2 1=f2 2=t 3=[]', 'colhit c p1=0,-20 p2=12.5,20 p3=0', 'colhit t id=c y=-10 f2=c f1=[]', 'colhit bound id=c y=-10 2=[]', 'colhit ok')) { if ($ch -notcontains $e) { Write-Host "✖ 없음 (닿은 상대 · 접점 2D): $e"; $bad++ } }
-          dist\bin\jdh.exe new project JookHit > $null; Copy-Item tests\fixtures\jookhit-main.jb JookHit\main.jb -Force
-          $jh = cmd /c "dist\bin\jdh.exe run JookHit < NUL 2>&1"; $jh
-          foreach ($e in @('jookhit c col=1 id=g2 1=g2 2=t 3=[]', 'jookhit c p1=0,-0.5,0 p2=0.3,0.5,0', 'jookhit t id=c y=-0.25 g2=c ball=g1 by=-0.5', 'jookhit arcade wind x=-5', 'jookhit ok')) { if ($jh -notcontains $e) { Write-Host "✖ 없음 (닿은 상대 · 접점 3D · 아케이드): $e"; $bad++ } }
-          if (@($jh | Where-Object { "$_" -like '⚠ sf.setWind 은(는) 지금 비활성화되어 있습니다 (jook.setArcadePhysics)*' }).Count -ne 1 -or @($jh | Where-Object { "$_" -like '⚠ wak.setVunerable 은(는) 지금 비활성화*' }).Count -ne 1) { Write-Host '✖ setArcadePhysics 뒤 건너뛴 명령 알림이 이름마다 한 줄이 아닙니다'; $bad++ }
-          dist\bin\jdh.exe new project SfkNoLib > $null; Copy-Item tests\fixtures\sfk-nolib-main.jb SfkNoLib\main.jb -Force
-          $sn = cmd /c "dist\bin\jdh.exe check SfkNoLib 2>&1"; $sn
-          if (-not $LASTEXITCODE -or -not ($sn -match 'SteamFunk 는 DisPlayer')) { Write-Host '✖ DisPlayer 없이 SteamFunk 가 검사 오류가 아닙니다'; $bad++ }
-          # YunMint (obJector 의 3D 카메라) + oje.rotateObj [x, y, z]: +X 쪽 카메라에서 Y 축으로 90 도 돌린 큐브 → z+ 면 (초록)
-          dist\bin\jdh.exe new project YunGame > $null; Copy-Item tests\fixtures\yun-main.jb YunGame\main.jb -Force
-          dist\bin\jdh.exe build exe YunGame -o YunGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ YunMint EXE 를 만들지 못했습니다'; $bad++ }
-          $p = Start-Process .\YunGame.exe -ArgumentList '--shot', 'yun.png', '--shot-at', '2500' -RedirectStandardOutput yun-out.txt -RedirectStandardError yun-err.txt -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill() }
-          $yo = Get-Content yun-out.txt -Encoding utf8; $yo; Get-Content yun-err.txt -Encoding utf8
-          if ($yo -notcontains 'yun ok') { Write-Host '✖ 없음 (YunMint): yun ok'; $bad++ }
-          if (Test-Path yun.png) {
-            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\yun.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
-            $k = $bm.GetPixel([int]($bm.Width / 2 + 100 * $u), [int]($bm.Height / 2 + 100 * $u)); "yun pixel=$k"
-            if (-not ($k.G -gt $k.R * 2 -and $k.G -gt $k.B * 2)) { Write-Host "✖ YunMint 카메라 · rotateObj 로 z+ 면 (초록) 이 보이지 않습니다: $k"; $bad++ }
-            $bm.Dispose()
-          } else { Write-Host '✖ YunMint 화면을 저장하지 못했습니다 (yun.png)'; $bad++ }
-          # oje.setRenderMode · setRenderDistance: 거리 15 밖의 초록 상자는 그리지 않음 · 가까운 빨강은 그림 (watchable 로 바꾼 뒤에도)
-          dist\bin\jdh.exe new project RmGame > $null; Copy-Item tests\fixtures\rmode-main.jb RmGame\main.jb -Force
-          dist\bin\jdh.exe build exe RmGame -o RmGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ 그리기 범위 EXE 를 만들지 못했습니다'; $bad++ }
-          $p = Start-Process .\RmGame.exe -ArgumentList '--shot', 'rm.png', '--shot-at', '2000' -RedirectStandardOutput rm-out.txt -RedirectStandardError rm-err.txt -PassThru
-          if (-not $p.WaitForExit(60000)) { $p.Kill() }
-          $ro = Get-Content rm-out.txt -Encoding utf8; $ro; Get-Content rm-err.txt -Encoding utf8
-          if ($ro -notcontains 'rmode ok') { Write-Host '✖ 없음 (그리기 범위): rmode ok'; $bad++ }
-          if (Test-Path rm.png) {
-            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\rm.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
-            $r = $bm.GetPixel([int]($bm.Width / 2 - 170 * $u), [int]($bm.Height / 2)); $g = $bm.GetPixel([int]($bm.Width / 2 + 190 * $u), [int]($bm.Height / 2)); "rmode near=$r far=$g"
-            if ($r.R -lt 200) { Write-Host "✖ 가까운 상자가 그려지지 않았습니다: $r"; $bad++ }
-            if ($g.R + $g.G + $g.B -gt 40) { Write-Host "✖ setRenderDistance(15) 밖의 상자를 그렸습니다: $g"; $bad++ }
-            $bm.Dispose()
-          } else { Write-Host '✖ 그리기 범위 화면을 저장하지 못했습니다 (rm.png)'; $bad++ }
-          # jook (obJector 의 3D 충돌 · 뉴턴 역학): 공이 바닥에 섬 · 같은 질량 탄성 충돌 = 속도 주고받음 · 트리거 · push (충격량 / 질량)
-          dist\bin\jdh.exe new project BoxGame > $null; Copy-Item tests\fixtures\jook-main.jb BoxGame\main.jb -Force
-          # 머티리얼 · 무게 중심 (회전 물리): jook (3D) · colliders (2D) — 로컬 리눅스 빌드와 같은 줄 · 세 EXE 를 한꺼번에 띄워 기다림 (차례로 9 초씩 기다리지 않게)
-          dist\bin\jdh.exe new project JookRot > $null; Copy-Item tests\fixtures\jookrot-main.jb JookRot\main.jb -Force
-          dist\bin\jdh.exe new project ColMat > $null; Copy-Item tests\fixtures\colmat-main.jb ColMat\main.jb -Force
-          dist\bin\jdh.exe new project PanelGame > $null; Copy-Item tests\fixtures\panel-main.jb PanelGame\main.jb -Force
-          dist\bin\jdh.exe new project EaseGame > $null; Copy-Item tests\fixtures\ease-main.jb EaseGame\main.jb -Force
-          dist\bin\jdh.exe new project Ease3D > $null; Copy-Item tests\fixtures\ease3d-main.jb Ease3D\main.jb -Force
-          dist\bin\jdh.exe new project LightGame > $null; Copy-Item tests\fixtures\light-main.jb LightGame\main.jb -Force
-          foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame', 'EaseGame', 'Ease3D', 'LightGame')) { dist\bin\jdh.exe build exe $g -o "$g.exe" > $null; if ($LASTEXITCODE) { Write-Host "✖ $g EXE 를 만들지 못했습니다"; $bad++ } }
-          $ps3 = foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame', 'EaseGame', 'Ease3D', 'LightGame')) { Start-Process ".\$g.exe" -ArgumentList '--shot', "$g.png", '--shot-at', '9000' -RedirectStandardOutput "$g-out.txt" -RedirectStandardError "$g-err.txt" -PassThru }
-          foreach ($p in $ps3) { if (-not $p.WaitForExit(60000)) { $p.Kill() } }
-          $bo = Get-Content BoxGame-out.txt -Encoding utf8; $bo; Get-Content BoxGame-err.txt -Encoding utf8
-          foreach ($e in @('jook ball y=0.5 vy=0 hit=ground', 'jook a vx=0 b vx=4', 'jook gate=1 by=b', 'jook friction slide vx=0 ice vx=5', 'jook heavy vx=1 vz=0')) { if ($bo -notcontains $e) { Write-Host "✖ 없음 (jook): $e"; $bad++ } }
-          $bro = Get-Content JookRot-out.txt -Encoding utf8; $bro; Get-Content JookRot-err.txt -Encoding utf8
-          foreach ($e in @('jookrot rot before=0', 'jookrot rot=1 angle0=0', 'jookrot h vx=2.4 l vx=6.4', 'jookrot tip fell=1 stay upright=1', 'jookrot fall flat=1 y=0.5')) { if ($bro -notcontains $e) { Write-Host "✖ 없음 (jook 회전): $e"; $bad++ } }
-          $cmo = Get-Content ColMat-out.txt -Encoding utf8; $cmo; Get-Content ColMat-err.txt -Encoding utf8
-          $pno = Get-Content PanelGame-out.txt -Encoding utf8; $pno; Get-Content PanelGame-err.txt -Encoding utf8
-          foreach ($e in @('panel p=-2,1 size=2x2 tri=2x2 quad z=-1', 'panel faces front=#ffffff back=#ffd166', 'panel stand pos=0,1,-1 size=2x2 yaw=90', 'panel floor pos=0,-1,0.5 size=2x3 pitch=90', 'rot axis y=90 nowait x0=0 slow=1 end x=90')) { if ($pno -notcontains $e) { Write-Host "✖ 없음 (oje.setPanel · setPolyPanel): $e"; $bad++ } }
-          $eso = (Get-Content EaseGame-out.txt -Encoding utf8) + (Get-Content Ease3D-out.txt -Encoding utf8)
-          if (@($eso | Where-Object { "$_" -match ' mid .*=0' }).Count) {   # 7개를 한꺼번에 돌려 러너가 바쁠 때 시간 판단이 빗나가면 둘만 따로 한 번 더
-            Write-Host '⚠ moveEase 중간 판단 — 따로 다시 실행'
-            foreach ($g in @('EaseGame', 'Ease3D')) { $p = Start-Process ".\$g.exe" -RedirectStandardOutput "$g-out.txt" -RedirectStandardError "$g-err.txt" -PassThru; if (-not $p.WaitForExit(60000)) { $p.Kill() } }
-            $eso = (Get-Content EaseGame-out.txt -Encoding utf8) + (Get-Content Ease3D-out.txt -Encoding utf8)
-          }
-          $eso; Get-Content EaseGame-err.txt, Ease3D-err.txt -Encoding utf8
-          foreach ($e in @('ease mid in slow=1 out fast=1', 'ease a end x=400', 'ease b end x=400', 'ease type 0 x=100', 'ease type 6 x=100', 'ease3d mid sin in slow=1 sin out fast=1', 'ease3d end a=4,0,-2 b=4,-2', 'ease3d ui x=50 y=60')) { if ($eso -notcontains $e) { Write-Host "✖ 없음 (moveEase): $e"; $bad++ } }
-          foreach ($e in @('colmat h vx=30 l vx=80', 'colmat push vx=5', 'colmat friction rubber vx=0 plain vx=300', 'colmat tip fell=1 stay upright=1', 'colmat old y=-280 angle=0')) { if ($cmo -notcontains $e) { Write-Host "✖ 없음 (colliders 질량 · 회전): $e"; $bad++ } }
-          # (0.9.3) oje.setLight("id", 세기, 색) 발광 · setObjLight 광원 · setPoint 마커 — 왼쪽 판 빨강 (발광) · 가운데 어두움 · 오른쪽 초록 (점 p 의 빛)
-          $lgo = Get-Content LightGame-out.txt -Encoding utf8; $lgo; Get-Content LightGame-err.txt -Encoding utf8
-          foreach ($e in @('light p=1.8,0,0.6', 'light ok')) { if ($lgo -notcontains $e) { Write-Host "✖ 없음 (빛): $e"; $bad++ } }
-          if (Test-Path LightGame.png) {
-            Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\LightGame.png"); $u = [Math]::Min($bm.Width, $bm.Height) / 720
-            $la = $bm.GetPixel([int]($bm.Width / 2 - 205 * $u), [int]($bm.Height / 2)); $lb = $bm.GetPixel([int]($bm.Width / 2), [int]($bm.Height / 2)); $lc = $bm.GetPixel([int]($bm.Width / 2 + 205 * $u), [int]($bm.Height / 2)); "light glow=$la dark=$lb lit=$lc"
-            if ($la.R -lt 200 -or $la.G -gt 120) { Write-Host "✖ setLight 발광 (빨강) 이 아닙니다: $la"; $bad++ }
-            if ($lb.G -gt 120) { Write-Host "✖ 빛을 받지 않은 판이 밝습니다: $lb"; $bad++ }
-            if ($lc.G -lt 180 -or $lc.R -gt 80) { Write-Host "✖ setObjLight (초록) 빛이 아닙니다: $lc"; $bad++ }
-            $bm.Dispose()
-          } else { Write-Host '✖ 빛 화면을 저장하지 못했습니다 (LightGame.png)'; $bad++ }
-          # 예제 examples/octahedron (orbit3d.jbl · 정팔면체를 끌어 돌림): 검사
-          $oc = cmd /c "dist\bin\jdh.exe check examples\octahedron 2>&1"; $oc; if ($LASTEXITCODE) { Write-Host '✖ examples/octahedron 검사 실패'; $bad++ }
-          $ym = cmd /c "dist\bin\jdh.exe check examples\yunmint 2>&1"; $ym; if ($LASTEXITCODE) { Write-Host '✖ examples/yunmint 검사 실패'; $bad++ }
-          $bxe = cmd /c "dist\bin\jdh.exe check examples\jook 2>&1"; $bxe; if ($LASTEXITCODE) { Write-Host '✖ examples/jook 검사 실패'; $bad++ }
-          $wke = cmd /c "dist\bin\jdh.exe check examples\wakppuBall 2>&1"; $wke; if ($LASTEXITCODE) { Write-Host '✖ examples/wakppuBall 검사 실패'; $bad++ }
-          $rde = cmd /c "dist\bin\jdh.exe check examples\rubberDrop 2>&1"; $rde; if ($LASTEXITCODE) { Write-Host '✖ examples/rubberDrop 검사 실패'; $bad++ }
-          $fle = cmd /c "dist\bin\jdh.exe check examples\fluwery 2>&1"; $fle; if ($LASTEXITCODE) { Write-Host '✖ examples/fluwery 검사 실패'; $bad++ }
-          $sfe = cmd /c "dist\bin\jdh.exe check examples\steamfunk 2>&1"; $sfe; if ($LASTEXITCODE) { Write-Host '✖ examples/steamfunk 검사 실패'; $bad++ }
-          $sse = cmd /c "dist\bin\jdh.exe check examples\slingshot 2>&1"; $sse; if ($LASTEXITCODE) { Write-Host '✖ examples/slingshot 검사 실패'; $bad++ }
-          # 객체지향 (.jb 의 func · 메서드 id.함수() · <태그>.함수() · jaw.extends · dis.cloneObj) — 웹 시험과 같은 main.jb · 같은 줄
-          dist\bin\jdh.exe new project OopGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\oop-main.jb OopGame\main.jb -Force; foreach ($n in @('oop-hero.jb', 'oop-enemy.jb', 'oop-slime.jb', 'oop-boss.jb')) { Copy-Item "tests\fixtures\$n" "OopGame\$n" -Force }
-          $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
-          $oo = cmd /c "dist\bin\jdh.exe run OopGame < NUL 2>&1"; $oo
-          foreach ($e in @('oop twice=8', 'oop hero hp=103 get=103 x=1', 'oop slime hp=15 boss hp=490', 'oop boss cry=... slime cry=puyo', 'oop clone hp=20 x=100 ticks=1', 'oop after tag: slime=14 slime2=19 boss=488')) { if ($oo -notcontains $e) { Write-Host "✖ 없음 (객체지향): $e"; $bad++ } }
-          # 디버거 (jdh run --debug): 표준 입력으로 중단점 · 명령 → 멈춘 자리 · 변수 (웹 판 디버거와 같은 차례 — 중단점 → 다음 줄 → 들어가기 → 나가기 → 계속)
-          dist\bin\jdh.exe new project DbgGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\dbg-main.jb DbgGame\main.jb -Force; Copy-Item tests\fixtures\dbg-lib.jbl DbgGame\lib\dg.jbl -Force
-          $dg = "bp main.jb 5`ngo`nover`ninto`nout`nrun`n" | & dist\bin\jdh.exe run DbgGame --debug 2>&1; $dg
-          $want = @("@@JBDBG pause main.jb`t5", "@@JBDBG var a`tint`t1", "@@JBDBG pause main.jb`t6", "@@JBDBG var a`tint`t11", "@@JBDBG pause lib/dg.jbl`t4", "@@JBDBG var x`tint`t3", "@@JBDBG pause main.jb`t7", 'a=11')
-          $pos = -1; foreach ($e in $want) { $k = [Array]::IndexOf([string[]]$dg, $e); if ($k -le $pos) { Write-Host "✖ 디버거 줄이 없거나 차례가 다름: $e"; $bad++ } else { $pos = $k } }
-          # 저장 (Store): 웹 시험과 같은 줄 · 다음 실행이 data/*.json 에서 읽음
-          dist\bin\jdh.exe new project StoreGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\store-main.jb StoreGame\main.jb -Force
-          $so = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $so
-          foreach ($e in @('lee=[["lv", 3], ["name", "Lee"]] lv=3 kim=8 none=[]', 'keys=["lee", "kim"] count=2 has=10', 'after remove=["kim"]', 'log=["start", [1, 2]] length=2')) { if ($so -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
-          Set-Content StoreGame\main.jb "Use jawbreaker call jaw;`r`nUse Store call db;`r`nrun{`r`n    var int call k = 0;`r`n    db.get(`"users`", `"kim`") as (`"k`");`r`n    print(`"again kim=`" + k + `" n=`" + db.length(`"log`"));`r`n}`r`n" -Encoding utf8
-          $s2 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s2
-          if ($s2 -notcontains 'again kim=8 n=2') { Write-Host '✖ 다음 실행이 저장한 것을 읽지 못했습니다'; $bad++ }
-          # 서버 타이머 · 서버 데이터 값 (zer.every · after · stopTimer · stats · clients · ping)
-          dist\bin\jdh.exe new server TimerSrv jb; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\timer-main.jb TimerSrv\server.jb -Force
-          Set-Content TimerSrv\serverSettings.json '{"port": 7091, "host": "127.0.0.1"}' -Encoding utf8
-          $to = cmd /c "dist\bin\jdh.exe run TimerSrv < NUL 2>&1"; $to
-          if (-not ($to | Where-Object { "$_" -match '^ticks=[23] saves=1 after-stop=0$' })) { Write-Host '✖ 타이머 줄이 다릅니다 (tick 2~3번 · save 1번 · 멈춘 뒤 0)'; $bad++ }
-          if ($to -notcontains 'stats port=7091 clients=0 ping=-1') { Write-Host '✖ 서버 데이터 값 줄이 다릅니다'; $bad++ }
-          if ($bad) { exit 1 }
-      - name: 서버 시험 (jdh new server jb · node · python · php → 서버 프로젝트의 server.bat 으로 띄움 → EXE 게임이 zer.connect · ask · emit · receive · replyErr)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''; $env:PATH = "$PWD\dist\bin;$env:PATH"; $env:JDH_NOPAUSE = '1'
-          $bad = 0
-          # ① zer.host 서버 (클라이언트 둘이 끝나면 서버도 끝남) — host-main.jb
-          #   서버 프로젝트 (HostSrv: main = server.jb · server.bat · serverSettings.json · run.bat 없음) + 게임 프로젝트 (HostCli)
-          dist\bin\jdh.exe new server HostSrv jb; if ($LASTEXITCODE) { exit 1 }
-          if ((Test-Path HostSrv\run.bat) -or -not (Test-Path HostSrv\serverSettings.json) -or -not (Select-String -Path HostSrv\project.jbs -Pattern 'main = server.jb' -SimpleMatch -Quiet)) { Write-Host '✖ 서버 프로젝트의 꼴이 다릅니다 (run.bat 없음 · serverSettings.json · main = server.jb)'; $bad++ }
-          dist\bin\jdh.exe new server HostSrv node; if (-not $LASTEXITCODE) { Write-Host '✖ 이미 서버인 프로젝트를 또 서버로 지정했습니다'; $bad++ }
-          Copy-Item tests\fixtures\host-main.jb HostSrv\server.jb -Force; Copy-Item tests\fixtures\host-math.jb HostSrv\host-math.jb -Force
-          dist\bin\jdh.exe new project HostCli; Copy-Item tests\fixtures\host-client-main.jb HostCli\main.jb -Force
-          cmd /c "dist\bin\jdh.exe run HostCli < NUL > NUL 2>&1"   # 실행기를 먼저 만들어 둠 (서버가 없어 오류로 끝남)
-          # 서버 EXE = 콘솔 판 (PE 의 Subsystem 3) · node 서버는 EXE 로 만들지 않음
-          dist\bin\jdh.exe build exe HostSrv -o HostSrv.exe; if ($LASTEXITCODE) { Write-Host '✖ 서버 EXE 를 만들지 못했습니다'; $bad++ }
-          else { $pe = [IO.File]::ReadAllBytes("$PWD\HostSrv.exe"); $o = [BitConverter]::ToInt32($pe, 60); $sub = [BitConverter]::ToUInt16($pe, $o + 92); Write-Host "server exe subsystem: $sub"; if ($sub -ne 3) { Write-Host '✖ 서버 EXE 가 콘솔 판이 아닙니다'; $bad++ } }
-          # node 서버 EXE (상호 운용): EXE 가 프로젝트를 NodeSrv_data/ 에 풀고 node 로 돌림 · EXE 옆 serverSettings.json 이 먼저 (포트 7071)
-          dist\bin\jdh.exe new server NodeSrv node > $null; dist\bin\jdh.exe build exe NodeSrv -o NodeSrv.exe; if ($LASTEXITCODE) { Write-Host '✖ node 서버 EXE 를 만들지 못했습니다'; $bad++ }
-          else {
-            Set-Content serverSettings.json '{"port": 7071, "host": "127.0.0.1"}' -Encoding utf8
-            $np = Start-Process .\NodeSrv.exe -RedirectStandardOutput nodesrv.txt -RedirectStandardError nodesrv-err.txt -PassThru -WindowStyle Hidden
-            for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7071); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
-            $nh = curl.exe -s "http://127.0.0.1:7071/api/hello?name=exe"; Write-Host "node exe http: $nh"; Get-Content nodesrv.txt -Encoding utf8 | Select-Object -First 3
-            if ($nh -notmatch '"hello": ?"exe"') { Write-Host '✖ node 서버 EXE 가 답하지 않습니다'; Get-Content nodesrv-err.txt; $bad++ }
-            & taskkill /PID $np.Id /T /F > $null 2>&1; Remove-Item serverSettings.json
-          }
-          $sp = Start-Process cmd -ArgumentList '/c', 'server.bat' -WorkingDirectory HostSrv -RedirectStandardOutput host-srv.txt -RedirectStandardError host-srv-err.txt -PassThru -WindowStyle Hidden
-          for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7020); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
-          $h = curl.exe -s -d b "http://127.0.0.1:7020/api/x?y=1"; Write-Host "http: $h"
-          if ($h -ne '[["path","/api/x?y=1"],["method","POST"],["body","b"]]') { Write-Host '✖ jb 서버의 HTTP 답이 다릅니다'; $bad++ }
-          $c1 = cmd /c "dist\bin\jdh.exe run HostCli < NUL 2>&1"; $c1
-          $c2 = cmd /c "dist\bin\jdh.exe run HostCli < NUL 2>&1"; $c2
-          if (-not $sp.WaitForExit(30000)) { $sp.Kill(); Write-Host '✖ 서버가 끝나지 않았습니다' ; $bad++ }
-          $so = Get-Content host-srv.txt -Encoding utf8; $so; Get-Content host-srv-err.txt -Encoding utf8
-          foreach ($o in @($c1, $c2)) {
-            if (-not ($o | Where-Object { "$_" -eq 'client hello=hello add=7 greet=hi lee echo=["echo", [1, "x"]] me=lee/3' })) { Write-Host '✖ 클라이언트 줄이 없습니다 (다른 파일의 receiveFor · 이름 · 값 짝)'; $bad++ }
-            if (-not ($o | Where-Object { "$_".Contains("백엔드 's': 모르는 함수: nope") })) { Write-Host '✖ replyErr 가 클라이언트의 그 줄 오류가 아닙니다'; $bad++ }
-          }
-          foreach ($e in @('server open', 'server close', 'server done')) { if ($so -notcontains $e) { Write-Host "✖ 서버 줄 없음: $e"; $bad++ } }
-          if (-not ($so | Where-Object { "$_".Contains("ws://127.0.0.1:7020") })) { Write-Host '✖ 서버 주소를 찍지 않았습니다'; $bad++ }
-          # ② 틀 그대로 (jb · node · python) — 같은 클라이언트로 add · 알림을 모두에게
-          dist\bin\jdh.exe new project TplCli
-          Set-Content TplCli\main.jb "Use jawbreaker call jaw;`r`nUse Zerver call zer;`r`nrun{`r`n    zer.connect(`"srv`", `"ws://127.0.0.1:7000`");`r`n    var int call n = 0;`r`n    zer.ask(`"srv`", `"add`", [3, 4]) as (`"n`");`r`n    zer.emit(`"srv`", `"chat`", `"hi`");`r`n    var compound call e = [];`r`n    zer.receive(`"srv`") as (`"e`");`r`n    print(`"add=`" + n + `" e=`" + e);`r`n}`r`n" -Encoding utf8
-          cmd /c "dist\bin\jdh.exe run TplCli < NUL > NUL 2>&1"
-          foreach ($k in @('jb', 'node', 'python', 'php')) {
-            dist\bin\jdh.exe new server "Tpl_$k" $k; if ($LASTEXITCODE) { $bad++; continue }
-            $sp = Start-Process cmd -ArgumentList '/c', 'server.bat' -WorkingDirectory "Tpl_$k" -RedirectStandardOutput "tpl-$k.txt" -RedirectStandardError "tpl-$k-err.txt" -PassThru -WindowStyle Hidden
-            for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7000); $tc.Close(); break } catch { Start-Sleep -Milliseconds 500 } }
-            $o = cmd /c "dist\bin\jdh.exe run TplCli < NUL 2>&1"
-            $h = curl.exe -s "http://127.0.0.1:7000/api/hello?name=lee"; Write-Host "[$k] http: $h"
-            if ($k -eq 'jb' -and $h -ne 'hello lee') { Write-Host "✖ 서버 틀 $k : HTTP 답이 다릅니다 (zer.route · zerkit)"; $bad++ }
-            if ($k -eq 'jb') { $w = curl.exe -s "http://127.0.0.1:8080/"; if ("$w" -notmatch 'JawBreaker') { Write-Host '✖ 서버 틀 jb : ServerKit (www/) 가 게임 파일을 내놓지 않습니다'; $bad++ }; $nf = curl.exe -s -o NUL -w '%{http_code}' "http://127.0.0.1:7000/x"; if ($nf -ne '404') { Write-Host "✖ zer.route 밖의 경로가 404 가 아닙니다 ($nf)"; $bad++ } }
-            if ($k -ne 'jb' -and $h -notmatch '"hello": ?"lee"') { Write-Host "✖ 서버 틀 $k : HTTP 답이 다릅니다"; $bad++ }
-            Write-Host "[$k] $o"; Get-Content "tpl-$k.txt" -Encoding utf8 | Select-Object -First 4 | ForEach-Object { Write-Host "  [$k] $_" }
-            if (-not ($o | Where-Object { "$_" -match '^add=7 e=\["chat", "(\[알림\] )?hi"\]$' })) { Write-Host "✖ 서버 틀 $k : 클라이언트 줄이 없습니다"; Get-Content "tpl-$k-err.txt"; $bad++ }
-            & taskkill /PID $sp.Id /T /F > $null 2>&1
-            for ($w = 0; $w -lt 40; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7000); $tc.Close(); Start-Sleep -Milliseconds 250 } catch { break } }   # 포트가 닫힐 때까지
-          }
-          if ($bad) { exit 1 }
-          exit 0
-      - name: 서버 콘솔 시험 (표준 입력의 /kick · /banip · /banid · /unban · 그 밖의 줄 = zer.receive "console" — jb · node · python · php)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''; $env:PATH = "$PWD\dist\bin;$env:PATH"; $env:JDH_NOPAUSE = '1'
-          $bad = 0
-          dist\bin\jdh.exe new project ConsoleSrv
-          Copy-Item tests\fixtures\console-main.jb ConsoleSrv\main.jb -Force
-          foreach ($c in @(@('dist\bin\jdh.exe', 'run', 'ConsoleSrv'), @('node', 'tests\console_back.js'), @('python', 'tests\console_back.py'), @('php', 'tests\console_back.php'))) {
-            $o = node --experimental-websocket tests\console_test.js @c 2>&1
-            if (-not ($o | Where-Object { "$_" -eq 'console test ok' })) { $o | ForEach-Object { Write-Host "  [$($c[0]) 1번째] $_" }; Write-Host "⚠ 다시 해 봄: $($c -join ' ')"; Start-Sleep -Seconds 1; $o = node --experimental-websocket tests\console_test.js @c 2>&1 }
-            $o | ForEach-Object { Write-Host "  [$($c[0])] $_" }
-            if (-not ($o | Where-Object { "$_" -eq 'console test ok' })) { Write-Host "✖ 서버 콘솔 시험 실패: $($c -join ' ')"; $bad++ }
-          }
-          if ($bad) { exit 1 }
-      - name: 하이퍼링크 시험 ([[주소|색]] — print 는 터미널 링크 (OSC 8 + 색) · 글자 오브젝트를 누르면 연다 (JDH_LINK_LOG = 열지 않고 찍음) — 웹 시험과 같은 main.jb)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe new project LinkGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\link-main.jb LinkGame\main.jb -Force
-          dist\bin\jdh.exe build exe LinkGame -o Link.exe; if ($LASTEXITCODE) { exit 1 }
-          $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'; $env:JDH_LINK_LOG = '1'
-          for ($try = 1; $try -le 2; $try++) {   # 누르기는 시간에 맞춘 입력 — 러너가 느려 빗나가면 한 번 더
-            $p = Start-Process .\Link.exe -ArgumentList '--keys', '1800:click@40;0:d,1850:click@40;0:u,1900:click@-200;0:d,1950:click@-200;0:u,2000:click@0;-150:d,2050:click@0;-150:u' -RedirectStandardOutput link-out.txt -RedirectStandardError link-err.txt -PassThru
-            if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
-            if (@(Get-Content link-out.txt -Encoding utf8 | Where-Object { $_ -like '`[link`]*' }).Count -eq 2) { break }
-            Write-Host "⚠ 하이퍼링크 누르기 $try 번째 — 다시 해 봄"
-          }
-          Get-Content link-err.txt -Encoding utf8
-          $raw = Get-Content link-out.txt -Encoding utf8
-          $got = $raw | ForEach-Object { $_ -replace "\x1b\]8;;[^\x1b]*\x1b\\|\x1b\[[0-9;]*m", '' }; $got
-          $expect = @('방문: www.yaju.com 끝', 'https://example.com/a?b=%20c', 'xjaw.dev', '[[1, 2], [3]]', '[link] https://www.yaju.com', '[link] https://jaw.dev')
-          $bad = 0
-          foreach ($e in $expect) { if ($got -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
-          if (($got | Where-Object { $_ -like '`[link`]*' }).Count -ne 2) { Write-Host '✖ 링크가 아닌 곳을 눌러도 열림'; $bad++ }
-          if (-not ($raw | Where-Object { $_.Contains("$([char]27)]8;;https://www.yaju.com$([char]27)\$([char]27)[38;2;255;209;102m") })) { Write-Host '✖ 터미널 링크 꼴이 아님'; $bad++ }
-          if ($bad) { exit 1 }
-      - name: 문법 검사 시험 (jdh check — C · C++ = zig · js = node --check · py = python ast · json · C# = 괄호 짝 · 오류는 ✖ 파일:줄)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''
-          dist\bin\jdh.exe new project Lint; if ($LASTEXITCODE) { exit 1 }
-          Set-Content Lint\bad.js "const a = 1;`nfunction f( {`n" -Encoding utf8
-          Set-Content Lint\ok.js "const a = 1;`nmodule.exports = a;`n" -Encoding utf8
-          Set-Content Lint\bad.py "def f(:`n    pass`n" -Encoding utf8
-          Set-Content Lint\lib\bad.c "#include `"jdh.h`"`nint f(void) { return 1 }`n" -Encoding utf8
-          Set-Content Lint\lib\ok.cpp "int g(int x) { return x; }`n" -Encoding utf8
-          Set-Content Lint\bad.json "{`"a`": 1,}`n" -Encoding utf8
-          Set-Content Lint\Bad.cs "class A { void F() { var s = `"x; } }`n" -Encoding utf8
-          $o = cmd /c "dist\bin\jdh.exe check Lint 2>&1"; $code = $LASTEXITCODE; $o
-          $bad = 0
-          foreach ($e in @('✖ bad.js:', '✖ bad.py:1', '✖ lib/bad.c:2', '✖ bad.json:1', '✖ Bad.cs:1')) { if (-not ($o | Where-Object { "$_".StartsWith($e) })) { Write-Host "✖ 검사 줄 없음: $e"; $bad++ } }
-          foreach ($e in @('ok.js', 'ok.cpp')) { if ($o | Where-Object { "$_" -like "✖ *$e*" }) { Write-Host "✖ 맞는 파일 $e 을 틀렸다고 함"; $bad++ } }
-          if ($code -eq 0) { Write-Host '✖ 오류가 있는데 종료 코드가 0'; $bad++ }
-          $one = cmd /c "dist\bin\jdh.exe check Lint ok.js 2>&1"; if ($LASTEXITCODE) { Write-Host "✖ 파일 하나 검사 (ok.js) 가 실패: $one"; $bad++ }
-          if ($bad) { exit 1 }
-      - name: run.bat 시험 (jdh new project 가 만든 run.bat → jdh run · 처음엔 컴파일 · 두 번째는 실행기를 다시 씀)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''; $env:PATH = "$PWD\dist\bin;$env:PATH"
-          dist\bin\jdh.exe new project RunGame; if ($LASTEXITCODE) { exit 1 }
-          if (-not (Test-Path RunGame\run.bat)) { Write-Error 'run.bat 이 없습니다'; exit 1 }
-          Set-Content RunGame\main.jb "Use jawbreaker call jaw;`r`n`r`nrun{`r`n    print(`"run ok 1`");`r`n}`r`n" -Encoding utf8
-          $o1 = cmd /c "RunGame\run.bat < nul" 2>&1 | Out-String; Write-Host $o1
-          if ($o1 -notmatch 'run ok 1') { Write-Error 'run.bat 이 main 을 실행하지 않았습니다'; exit 1 }
-          Set-Content RunGame\main.jb "Use jawbreaker call jaw;`r`n`r`nrun{`r`n    print(`"run ok 2`");`r`n}`r`n" -Encoding utf8
-          $t = Measure-Command { $script:o2 = cmd /c "RunGame\run.bat < nul" 2>&1 | Out-String }; Write-Host $o2; Write-Host "두 번째: $([int]$t.TotalSeconds)초"
-          if ($o2 -notmatch 'run ok 2') { Write-Error '고친 main 이 실행되지 않았습니다'; exit 1 }
-          if ($o2 -notmatch '실행기는 그대로') { Write-Error '두 번째에도 실행기를 다시 컴파일했습니다'; exit 1 }
-      - name: APK 시험 (jdh build apk — Android SDK 의 apksigner 로 서명 v2 검사 · aapt 로 manifest 확인 · 서명 키는 CNG 로 만든 PKCS#8)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''; $env:JDH_APK_KEY = "$PWD\apk-key-test.json"
-          [Console]::OutputEncoding = [Text.Encoding]::UTF8
-          # APK 실행기를 소스 (runtime/apk/src · Java) 에서 다시 만듦 — javac + d8 → SDK 의 apk/apk-tpl.json (저장소의 editor/native/apk-tpl.json 도 이 dex 로 맞춤: 아래 DEXL 줄)
-          $plat = (Get-ChildItem "$env:ANDROID_HOME\platforms" -Directory | Where-Object { Test-Path "$($_.FullName)\android.jar" } | Sort-Object { [int]($_.Name -replace '[^0-9]', '') } | Select-Object -Last 1).FullName
-          $bt0 = (Get-ChildItem "$env:ANDROID_HOME\build-tools" -Directory | Sort-Object { [version]($_.Name -replace '[^0-9.]', '') } | Select-Object -Last 1).FullName
-          if ($env:JAVA_HOME_17_X64) { $env:JAVA_HOME = $env:JAVA_HOME_17_X64; $env:PATH = "$env:JAVA_HOME\bin;$env:PATH" }   # d8 은 Java 11 이상
-          Write-Host "android.jar: $plat · d8: $bt0 · java: $env:JAVA_HOME"
-          python runtime\apk\build.py "$plat\android.jar" "$bt0\d8.bat" editor\native\apk-tpl.json dist\sdk\apk\apk-tpl.json; if ($LASTEXITCODE) { Write-Host '✖ APK 실행기를 만들지 못했습니다'; exit 1 }
-          $dx = (Get-Content dist\sdk\apk\apk-tpl.json -Raw | ConvertFrom-Json).dex
-          for ($i = 0; $i -lt $dx.Length; $i += 8000) { Write-Host ("DEXL " + $dx.Substring($i, [Math]::Min(8000, $dx.Length - $i))) }
-          dist\bin\jdh.exe new project ApkGame; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe build apk ApkGame -o ApkGame.apk --label '시험 게임' --pkg com.jawbreaker.citest --version-code 5 --version-name 1.5 --orientation landscape; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe build apk ApkGame -o ApkGame2.apk; if ($LASTEXITCODE) { exit 1 }
-          $bt = (Get-ChildItem "$env:ANDROID_HOME\build-tools" -Directory | Sort-Object { [version]($_.Name -replace '[^0-9.]', '') } | Select-Object -Last 1).FullName
-          Write-Host "build-tools: $bt"
-          $v = & "$bt\apksigner.bat" verify --verbose --min-sdk-version 24 ApkGame.apk 2>&1; $v | ForEach-Object { Write-Host "  $_" }
-          $bad = 0
-          if (-not ($v | Where-Object { "$_" -match 'Verified using v2 scheme \(APK Signature Scheme v2\): true' })) { Write-Host '✖ 서명 v2 검사 실패'; $bad++ }
-          $bd = & "$bt\aapt.exe" dump badging ApkGame.apk 2>&1; $bd | Select-Object -First 8 | ForEach-Object { Write-Host "  $_" }
-          if (-not ($bd | Where-Object { "$_" -match "package: name='com.jawbreaker.citest' versionCode='5' versionName='1.5'" })) { Write-Host '✖ manifest (패키지 · 버전) 가 다릅니다'; $bad++ }
-          if (-not ($bd | Where-Object { "$_" -match "application-label:'시험 게임'" })) { Write-Host '✖ 앱 이름이 다릅니다'; $bad++ }
-          & "$bt\apksigner.bat" verify ApkGame2.apk; if ($LASTEXITCODE) { Write-Host '✖ 두 번째 APK (같은 키) 서명 검사 실패'; $bad++ }
-          # 서명 키 = PKCS#8 (웹 판의 키 파일과 같은 꼴: SEQ · INTEGER 0 · SEQ { rsaEncryption })
-          $k = Get-Content apk-key-test.json -Raw | ConvertFrom-Json; $p8 = [Convert]::FromBase64String($k.pkcs8)
-          $hex = ($p8[0..25] | ForEach-Object { $_.ToString('x2') }) -join ''
-          Write-Host "pkcs8: $hex"
-          if ($hex -notmatch '^3082....020100300d06092a864886f70d0101010500') { Write-Host '✖ 서명 키가 PKCS#8 이 아닙니다'; $bad++ }
-          # zer.connect 를 쓰는 게임 = INTERNET 권한 + ws:// 허용 (usesCleartextTraffic) · 안 쓰는 게임 (ApkGame) 은 없음
-          dist\bin\jdh.exe new project ApkNet; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\host-client-main.jb ApkNet\main.jb -Force
-          dist\bin\jdh.exe build apk ApkNet -o ApkNet.apk; if ($LASTEXITCODE) { exit 1 }
-          $bn = & "$bt\aapt.exe" dump badging ApkNet.apk 2>&1
-          if (-not ($bn | Where-Object { "$_" -match "uses-permission: name='android.permission.INTERNET'" })) { Write-Host '✖ zer.connect 를 쓰는데 INTERNET 권한이 없습니다'; $bad++ }
-          $xt = & "$bt\aapt.exe" dump xmltree ApkNet.apk AndroidManifest.xml 2>&1; $xt | Select-String 'Cleartext' | ForEach-Object { Write-Host "  $_" }
-          if (-not ($xt | Where-Object { "$_" -match 'usesCleartextTraffic.*=\(type 0x12\)0xffffffff' })) { Write-Host '✖ usesCleartextTraffic 가 없습니다'; $bad++ }
-          if ($bd | Where-Object { "$_" -match 'android.permission.INTERNET' }) { Write-Host '✖ zer.connect 를 안 쓰는 게임에 INTERNET 권한이 있습니다'; $bad++ }
-          & "$bt\apksigner.bat" verify ApkNet.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkNet 서명 검사 실패'; $bad++ }
-          # Locmitt 을 쓰는 게임 = INTERNET 권한 · 실행기에 일련번호 방장 (JBLocmitt · Java WebSocket 서버) 이 들어 있음
-          dist\bin\jdh.exe new project ApkLm; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\lm-host-main.jb ApkLm\main.jb -Force
-          dist\bin\jdh.exe build apk ApkLm -o ApkLm.apk; if ($LASTEXITCODE) { exit 1 }
-          $bl = & "$bt\aapt.exe" dump badging ApkLm.apk 2>&1
-          if (-not ($bl | Where-Object { "$_" -match "uses-permission: name='android.permission.INTERNET'" })) { Write-Host '✖ Locmitt 을 쓰는데 INTERNET 권한이 없습니다'; $bad++ }
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $z = [IO.Compression.ZipFile]::OpenRead("$PWD\ApkLm.apk"); $de = $z.GetEntry('classes.dex'); $ms = New-Object IO.MemoryStream; $st = $de.Open(); $st.CopyTo($ms); $st.Close(); $z.Dispose()
-          $dt = [Text.Encoding]::ASCII.GetString($ms.ToArray())
-          foreach ($e in @('JBLocmitt', 'Lcom/jawbreaker/app/Locmitt;', 'JavascriptInterface')) { if (-not $dt.Contains($e)) { Write-Host "✖ APK 실행기에 없음: $e"; $bad++ } }
-          & "$bt\apksigner.bat" verify ApkLm.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkLm 서명 검사 실패'; $bad++ }
-          if ($bad) { exit 1 }
-      - name: JawBreaker Dev. 시험 (네이티브 에디터 — 프로젝트를 열고 ▶ 실행 (run.bat) · 로그 칸에 출력 · 창 그림)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''; $env:JDH_LANG = 'ko'
-          # 플러그인 (C DLL): jdh plugin build · pack (.jbp) · install → plugins\hello\ · plugins.txt 로 켬 → selftest 가 불러온 수 · 명령 · 도구 창을 남김
-          dist\bin\jdh.exe plugin build sdk\plugins\hello; if ($LASTEXITCODE) { Write-Host '✖ 예제 플러그인을 빌드하지 못했습니다'; exit 1 }
-          # C++ 플러그인 (C · C++ 공용): --cpp 틀 + C 파일을 섞어 빌드 → DLL 이 생기는지
-          dist\bin\jdh.exe plugin new CppPl --cpp; Set-Content -Encoding utf8 CppPl\extra.c 'int cpl_c(int x) { void *p = 0; int *q = p; (void)q; return x + 1; }'
-          Add-Content -Encoding utf8 CppPl\CppPl.cpp "#include <string>`nextern `"C`" int cpl_c(int);`nJDH_PLUGIN int cpl_use(void) { std::wstring s = L`"ab`"; try { throw 1; } catch (int) {} return cpl_c((int)s.size()); }"
-          dist\bin\jdh.exe plugin build CppPl; if ($LASTEXITCODE -or -not (Test-Path CppPl\CppPl.dll)) { Write-Host '✖ C++ 플러그인을 빌드하지 못했습니다'; exit 1 }
-          Write-Host '[cpp-plugin] ok'
-          dist\bin\jdh.exe plugin pack sdk\plugins\hello -o hello.jbp; if ($LASTEXITCODE) { Write-Host '✖ .jbp 로 묶지 못했습니다'; exit 1 }
-          dist\bin\jdh.exe plugin install hello.jbp --yes; if ($LASTEXITCODE) { Write-Host '✖ .jbp 를 설치하지 못했습니다'; exit 1 }
-          if (-not (Test-Path "$env:APPDATA\JDH\plugins\hello\hello.dll")) { Write-Host '✖ plugins\hello\hello.dll 이 없습니다'; exit 1 }
-          Set-Content "$env:APPDATA\JDH\plugins.txt" "hello" -Encoding ascii
-          $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--selftest', "$PWD\RunGame", "$PWD\jbdev-shot" -PassThru
-          if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Error '3분 안에 끝나지 않았습니다'; exit 1 }
-          Write-Host "종료 코드: $($p.ExitCode)"
-          if (-not (Test-Path jbdev-shot.log)) { Write-Error '로그를 남기지 않았습니다 (프로젝트를 열지 못함?)'; exit 1 }
-          Get-Content jbdev-shot.log -Encoding utf8
-          $bad = 0
-          foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=17 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac items=[1-9][0-9]* first=' -Quiet -Encoding utf8)) { Write-Host '✖ jaw. 자동완성 목록이 뜨지 않았습니다'; $bad++ }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] edit a\|b\|    // a\|c\|? del=a\|b\|c\|? zoom=150 gut=1' -Quiet -Encoding utf8)) { Write-Host '✖ 편집 메뉴 (줄 복제 · 옮기기 · 주석 · 들여쓰기 · 삭제 · 글자 크기) 결과가 다릅니다'; $bad++ }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern 'doc jawbreaker.jbl lines=[1-9][0-9]+ ro=1' -Quiet -Encoding utf8)) { Write-Host '✖ 내장 설명서를 읽기 전용으로 열지 못했습니다'; $bad++ }
-          if (-not (Test-Path RunGame\RunGame.html)) { Write-Host '✖ HTML 만들기 결과가 없습니다'; $bad++ } elseif (-not (Select-String -Path RunGame\RunGame.html -SimpleMatch 'run ok 2' -Quiet -Encoding utf8)) { Write-Host '✖ HTML 에 프로젝트가 들어가지 않았습니다'; $bad++ }
-          if (-not (Test-Path RunGame\RunGame.apk)) { Write-Host '✖ APK 만들기 결과가 없습니다 (☰ → APK 로 변환)'; $bad++ }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] theme=[0-2] ram=[0-9]+ lang=ko' -Quiet -Encoding utf8)) { Write-Host '✖ 설정 창 · APK 창을 그리지 못했습니다'; $bad++ }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] tree move ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 탐색기에서 길게 눌러 옮기지 못했습니다'; $bad++ }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] link ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 로그 칸의 링크 [[…]] 를 읽지 못했습니다'; $bad++ }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] lang ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ js · C 파일을 그 언어로 칠하지 못했습니다'; $bad++ }
-          if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] plugins loaded=1 cmds=1 panels=1' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인 (hello.dll) 을 불러오지 못했습니다'; $bad++ }
-          if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[hello] 플러그인을 불러왔습니다' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인의 로그 줄이 없습니다'; $bad++ }
-          Remove-Item "$env:APPDATA\JDH\plugins.txt" -ErrorAction SilentlyContinue
-          foreach ($f in @('jbdev-shot-set.bmp', 'jbdev-shot-apk.bmp')) { if (-not (Test-Path $f)) { Write-Host "✖ 창 그림이 없습니다: $f"; $bad++ } }
-          if ($bad) { exit 1 }
-          if (-not (Test-Path jbdev-shot.bmp)) { Write-Error '창 그림이 없습니다'; exit 1 }
-          Write-Host "창 그림: $((Get-Item jbdev-shot.bmp).Length) 바이트"
-      - name: Emulator 플러그인 (DisPlayer 실행 예시 — 미리보기 · ▶ 실행을 탭에 끼움 · 일시 정지)
-        shell: pwsh
-        run: |
-          $env:JDH_HOME = ''; $env:JDH_LANG = 'ko'
-          dist\bin\jdh.exe new project EmuGame; if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tests\fixtures\emu-main.jb EmuGame\main.jb -Force
-          dist\bin\jdh.exe plugin build sdk\plugins\emulator; if ($LASTEXITCODE) { Write-Host '✖ Emulator 를 빌드하지 못했습니다'; exit 1 }
-          dist\bin\jdh.exe plugin pack sdk\plugins\emulator -o emulator.jbp; if ($LASTEXITCODE) { exit 1 }
-          dist\bin\jdh.exe plugin install emulator.jbp --yes; if ($LASTEXITCODE) { exit 1 }
-          Set-Content "$env:APPDATA\JDH\plugins.txt" "emulator" -Encoding ascii
-          $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--emushot', "$PWD\EmuGame", "$PWD\jbdev-shot-emu" -PassThru
-          if (-not $p.WaitForExit(600000)) { $p.Kill(); Write-Host '✖ 10분 안에 끝나지 않았습니다' }
-          Remove-Item "$env:APPDATA\JDH\plugins.txt" -ErrorAction SilentlyContinue
-          if (Test-Path jbdev-shot-emu.log) { Get-Content jbdev-shot-emu.log -Encoding utf8 }
-          if (-not (Test-Path jbdev-shot-emu-preview.bmp)) { Write-Host '✖ Emulator 탭 그림이 없습니다'; exit 1 }
-          if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[Emulator] 게임 화면' -Quiet -Encoding utf8)) { Write-Host '::warning::▶ 실행 화면을 탭에 끼우지 못했습니다 (로그 참고)' }
-          # 일시 정지 · 지점 저장: 멈춘 동안 저장한 지점 1 = 일시 정지 시각 · 계속한 뒤 지점 2 = 더 늦음 · 지점 파일 (at.txt · inputs.txt)
-          if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[Emulator] 게임 화면' -Quiet -Encoding utf8)) { Write-Host '::warning::게임이 탭에 끼워지지 않아 일시 정지 · 지점 시험을 건너뜁니다'; exit 0 }
-          $lg = Get-Content jbdev-shot-emu.log -Encoding utf8
-          $tp = $lg | Select-String '\[Emulator\] 일시 정지 \(게임 시각 ([\d.]+)초\)' | Select-Object -First 1
-          $t1 = $lg | Select-String '\[Emulator\] 지점 1 을\(를\) 저장했습니다 \(게임 시각 ([\d.]+)초\)' | Select-Object -First 1
-          $t2 = $lg | Select-String '\[Emulator\] 지점 2 을\(를\) 저장했습니다 \(게임 시각 ([\d.]+)초\)' | Select-Object -First 1
-          if (-not $tp -or -not $t1 -or -not $t2) { Write-Host '✖ Emulator 일시 정지 · 지점 저장 로그가 없습니다'; exit 1 }
-          $a = [double]$tp.Matches[0].Groups[1].Value; $b = [double]$t1.Matches[0].Groups[1].Value; $c = [double]$t2.Matches[0].Groups[1].Value
-          Write-Host "일시 정지 $a 초 · 지점 1 $b 초 · 지점 2 $c 초"
-          if ([math]::Abs($b - $a) -gt 0.25) { Write-Host '✖ 일시 정지 중에 게임 시각이 흘렀습니다'; exit 1 }
-          if ($c - $b -lt 0.7) { Write-Host '✖ 계속한 뒤 게임 시각이 늘지 않았습니다'; exit 1 }
-          $pt = Get-ChildItem "$env:APPDATA\JDH\emulator" -Recurse -Filter at.txt -ErrorAction SilentlyContinue
-          if (@($pt).Count -lt 2) { Write-Host '✖ 지점 파일 (points\N\at.txt) 이 2개가 아닙니다'; exit 1 }
-          # 실행 중에 지점 1 불러오기 → 앞 실행을 멈추고 다시 실행 → 지점에 도착 → 멈추지 않고 계속 돎 (0.9.6: 불러오면 굳던 것)
-          if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] loadpt btn=1 arrive=1 running=1 fail=0' -Quiet -Encoding utf8)) { Write-Host '✖ 지점 불러오기 뒤 지점에 도착해 계속 돌지 않았습니다'; exit 1 }
+        run: pwsh -NoProfile tests/ci/run.ps1 ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: JDH-test-screens-${{ matrix.group }}
+          path: |
+            jbdev-shot*.png
+            jbdev-shot*.bmp
+            probe-exe.png
+            layers-exe.png
+          if-no-files-found: ignore
+  # 묶기: 시험이 모두 통과한 뒤 (태그면 설치 파일 · 릴리스까지)
+  package:
+    needs: [build, test]
+    timeout-minutes: 30
+    runs-on: windows-latest
+    permissions:
+      contents: write   # 릴리스 게시 (태그일 때만 씀)
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - name: zig 컴파일 캐시 (build 가 채운 것을 받기만)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~\AppData\Local\zig
+          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          restore-keys: zigcache-
+      - uses: actions/download-artifact@v4
+        with:
+          name: jdh-dist
+      - name: 설치본 풀기
+        shell: bash
+        run: tar -xf jdh-dist.tar && rm jdh-dist.tar && dist/bin/jdh.exe version
       - name: 공식 플러그인 묶기 (sdk\plugins\* → .jbp · 산출물 JDH-plugins)
         shell: pwsh
         run: |
@@ -1129,16 +297,6 @@ jobs:
           name: JDH-plugins
           path: plugins-out/*.jbp
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: JDH-test-screens
-          path: |
-            jbdev-shot*.png
-            jbdev-shot*.bmp
-            probe-exe.png
-            layers-exe.png
-          if-no-files-found: ignore
       - name: 예제 EXE 묶음 (examples 의 게임을 jdh build exe 로 · ZIP 하나)
         shell: pwsh
         run: |
@@ -1255,15 +413,98 @@ jobs:
           if ($LASTEXITCODE -eq 0) { gh release upload $env:GITHUB_REF_NAME "installer\out\JDH-Setup-$ver.exe" dist\bin\PortBreaker.exe upd\jdh-latest.txt upd\jdh-manifest.txt upd\jdh-changes.txt upd\jdh-core.pack upd\jdh-zig.pack --clobber }
           else { gh release create $env:GITHUB_REF_NAME "installer\out\JDH-Setup-$ver.exe" dist\bin\PortBreaker.exe upd\jdh-latest.txt upd\jdh-manifest.txt upd\jdh-changes.txt upd\jdh-core.pack upd\jdh-zig.pack --title "JDH $ver" --notes "JDH $ver — 처음 설치는 JDH-Setup-$ver.exe · PortBreaker.exe = 공유기 포트 열기 도구만 따로 (설치 없이 · 마인크래프트 서버 등) · 이미 설치했다면 JawBreaker Dev. 를 열 때 업데이트를 묻습니다 (또는 jdh update)." }
           if ($LASTEXITCODE) { exit 1 }
-      - name: 창 그림 (PNG 를 base64 로 로그에 — 내려받지 않고 볼 수 있게)
-        if: always()
-        shell: pwsh
+  # 리눅스판 (0.10.0 1단계 CLI): x64 · arm64 묶음을 한 번에 (zig 교차) → x64 에서 설치 · 실행 · https/wss 시험 → arm64 러너에서 설치 · 실행만
+  linux:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[full-ci]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # 태그일 때 릴리스에 붙임
+    steps:
+      - uses: actions/checkout@v4
+      - name: zig 컴파일 캐시
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zig
+          key: zigcache-linux-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          restore-keys: zigcache-linux-
+      - name: 도구 (SDL2 머리 파일 · zig — 묶음에 넣을 x64 · arm64 zig 도 pip 로)
         run: |
-          if (Test-Path jbdev-shot.log) { Get-Content jbdev-shot.log -Encoding utf8 | Select-Object -Last 30 }
-          Add-Type -AssemblyName System.Drawing
-          foreach ($n in @('jbdev-shot-welcome', 'jbdev-shot', 'jbdev-shot-ac', 'jbdev-shot-img', 'jbdev-shot-aud', 'jbdev-shot-set', 'jbdev-shot-apk', 'jbdev-shot-newfile', 'jbdev-shot-port', 'jbdev-shot-dark', 'jbdev-shot-light', 'jbdev-shot-set-light', 'jbdev-shot-tree', 'jbdev-shot-emu-preview', 'jbdev-shot-emu-preview-pw', 'jbdev-shot-emu-run', 'jbdev-shot-emu-run-pw', 'jbdev-shot-emu-pause', 'jbdev-shot-emu-pause-pw')) {
-            if (-not (Test-Path "$n.bmp")) { continue }
-            $img = [System.Drawing.Image]::FromFile("$PWD\$n.bmp"); $img.Save("$PWD\$n.png", [System.Drawing.Imaging.ImageFormat]::Png); $img.Dispose()
-            $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$n.png")); Write-Host "SHOT $n $($s.Length)"
-            for ($i = 0; $i -lt $s.Length; $i += 8000) { Write-Host ("SHOTL $n " + $s.Substring($i, [Math]::Min(8000, $s.Length - $i))) }
-          }
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsdl2-dev >/dev/null
+          python3 -m pip install -q ziglang==0.17.1 -t zig-x64 --no-deps
+          python3 -m pip download -q ziglang==0.17.1 --no-deps --only-binary=:all: --platform manylinux_2_17_aarch64 -d whl
+          mkdir zig-arm64 && python3 -m zipfile -e whl/*.whl zig-arm64 && chmod +x zig-arm64/ziglang/zig
+      - name: 묶기 (tools/linux/build.sh x64 arm64)
+        run: ZIG="$PWD/zig-x64/ziglang/zig" ZIGPKG_x64="$PWD/zig-x64/ziglang" ZIGPKG_arm64="$PWD/zig-arm64/ziglang" tools/linux/build.sh x64 arm64
+      - name: 설치 · 새 프로젝트 · 실행 · arm64 대상 · 지우기
+        run: |
+          set -e; mkdir -p t && tar -C t -xzf out/linux/JDH-linux-x64.tar.gz && sh t/jdh-*/install.sh
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh version
+          jdh new project Hi && (cd Hi && timeout 300 jdh run | tee ../hi.txt)
+          grep -q 'Hello, Hi' hi.txt
+          (cd Hi && ./run.sh | grep -q 'Hello, Hi')
+          (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')
+          jdh build exe Hi -o hi-arm --target linux-arm64 && file hi-arm | grep -q aarch64
+          sudo dpkg -i out/linux/jdh_*_amd64.deb && /usr/bin/jdh version
+      - name: (0.9.6b) jook 묶음 · Emulator 편집 채널 (pick · list · set · 자유 시점 · 테두리)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project GrpGame && cp tests/fixtures/grp-main.jb GrpGame/main.jb
+          python3 tests/emu_edit.py "$(command -v jawbreaker)" GrpGame | tee grp-out.txt
+          bad=0; for e in 'grp ab vx=1 b vx=1 x=-7.25' 'grp ab vx=1 a-b=1.5' 'grp bell y=0.8 gap=4 tilt=1' 'grp pq dz=0 moved=1 r stay=1' 'grp ell fell=1 touched=0'; do grep -qxF "$e" grp-out.txt || { echo "✖ 없음 (jook 묶음): $e"; bad=1; }; done
+          grep -q '^✖' grp-out.txt && bad=1; exit $bad
+      - name: (0.9.6b) Emulator 편집 손잡이 · 오른쪽 위 도구 메뉴 · 피벗 (3D · 2D)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project Giz3 && cp tests/fixtures/gizmo3d-main.jb Giz3/main.jb
+          jdh new project Giz2 && cp tests/fixtures/gizmo2d-main.jb Giz2/main.jb
+          python3 tests/emu_gizmo.py "$(command -v jawbreaker)" Giz3 crate
+          python3 tests/emu_gizmo.py "$(command -v jawbreaker)" Giz2 plank
+      - name: https · wss 시험 (OpenSSL · 스스로 서명한 인증서 · 엔진 · Python · curl)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          getent ahosts localhost || true
+          jdh lib build tests/libs/Net && jdh lib build tests/libs/Server
+          jdh new project TlsGame && jdh lib add tests/libs/Net/Net-0.1.0.jbx TlsGame && jdh lib add tests/libs/Server/Server-0.1.0.jbx TlsGame
+          cp tests/fixtures/server-tls-main.jb TlsGame/main.jb; mkdir -p TlsGame/cert
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout k.pem -out c.pem -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1 2>/dev/null
+          openssl pkcs12 -export -in c.pem -inkey k.pem -out TlsGame/cert/server.pfx -passout pass:jdh-test
+          jdh build exe TlsGame -o Tls
+          SSL_CERT_FILE=$PWD/c.pem ./Tls --no-box > tls-out.txt 2>&1 & P=$!
+          for w in $(seq 240); do (echo > /dev/tcp/127.0.0.1/8792) 2>/dev/null && break; sleep 0.25; done; sleep 0.3
+          PY=$(python3 tests/tls_client.py 8792 2>&1); echo "$PY"
+          CU=$(curl -sk --max-time 10 https://127.0.0.1:8792/hello); echo "curl: $CU"
+          timeout 90 tail --pid=$P -f /dev/null || { echo '✖ 90초 안에 끝나지 않았습니다'; kill $P; }
+          cat tls-out.txt; bad=0
+          for e in 'tls missing port=0' 'tls badpw port=0' 'tls port=8792' 'https status=200 body=hi GET' 'https post status=200 body=tag9:암호 body' 'plain to tls status=0' \
+                   'wss state=1 msgs=welcome|echo:one|echo:둘 path=/secure' 'wss closed state=2' 'tls done n='; do grep -qF "$e" tls-out.txt || { echo "✖ 없음: $e"; bad=1; }; done
+          echo "$PY" | grep -q '^py https=HTTP/1.1 200 OK body=hi GET tls=TLSv1.' || { echo '✖ Python https'; bad=1; }
+          echo "$PY" | grep -qx 'py wss=HTTP/1.1 101 Switching Protocols first=welcome echo=132' || { echo '✖ Python wss'; bad=1; }
+          [ "$CU" = 'hi GET' ] || { echo '✖ curl https'; bad=1; }
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JDH-linux
+          path: out/linux/*
+          compression-level: 0
+      - name: 릴리스에 붙임 (태그 · Windows 쪽이 릴리스를 만들 때까지 기다림)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 120); do gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break; sleep 30; done
+          gh release upload "$GITHUB_REF_NAME" out/linux/* --clobber
+  linux-arm:
+    needs: linux
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: JDH-linux
+      - name: arm64 설치 · 새 프로젝트 · 실행
+        run: |
+          set -e; sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsdl2-2.0-0 >/dev/null
+          mkdir t && tar -C t -xzf JDH-linux-arm64.tar.gz && sh t/jdh-*/install.sh
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh version && jdh new project Hi && (cd Hi && timeout 300 jdh run | tee ../hi.txt) && grep -q 'Hello, Hi' hi.txt
+          (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')

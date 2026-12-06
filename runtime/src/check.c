@@ -35,6 +35,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define CAM_ID "SeongBin"
 #define BOX_ID "jook"      /* obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) */
 #define SFK_ID "SteamFunk"   /* 기체 (연기 · 증기 · 불꽃 · 격자 · DisPlayer · obJector 하위 · 이름은 사용자) */
+#define GLM_ID "GLManager"   /* (0.9.7) glm.setGL(); = 프로젝트 전체의 3D 를 GPU (OpenGL) 로 · 안 되는 PC 는 원래 그리기 · 이름은 사용자 */
 #define FLW_ID "Fluwery"     /* 액체 (0.9.3c · obJector 하위 · PBF 입자 · 이름은 사용자) */
 #define WAK_ID "wakppuBall"  /* 말랑함 (0.9.3c · DisPlayer · obJector 하위 · 머티리얼 다섯째 칸을 받게 함) */
 #define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (0.9.2 · SeongBin 대신 · 같은 이름 + 3D) */
@@ -74,7 +75,7 @@ static const Spec YUN_FUNCS[] = {{"setUpCam",0},{"setCam",1,{S_}},{"setMainCamas
     {"cam.rotateCam",2,{S_,M13}},{"cam.lookAt",2,{S_,A_}},{"cam.setFov",2,{S_,F_}},{"cam.orbit",4,{S_,F_,F_,F_}},{NULL}};
 static const Spec BOX_FUNCS[] = {{"setVelocity",2,{S_,M13}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setVelocityZ",2,{S_,F_}},{"setAnchorObj",2,{S_,B_}},{"setAnchor",2,{S_,B_}},
     {"setBox",5,{M13,M13,S_,F_,B_}},{"setBall",5,{M13,F_,S_,F_,B_}},{"setTrigger",4,{M13,M13,S_,B_}},{"setGravity",1,{F_}},{"setMass",2,{S_,F_}},{"setFriction",2,{S_,F_}},{"push",2,{S_,M13}},{"setBoxVisible",1,{B_}},
-    {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M13}},{"setMassCenter",2,{S_,M13}},{"setSpin",2,{S_,M13}},{"enableColRot",1,{B_}},{"setArcadePhysics",0},{NULL}};
+    {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M13}},{"setMassCenter",2,{S_,M13}},{"setSpin",2,{S_,M13}},{"enableColRot",1,{B_}},{"setArcadePhysics",0},{"groupizeObj",2,{S_,S_}},{"separateObj",1,{S_}},{NULL}};
 static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setAnchor",2,{S_,B_}},
     {"setCollider",5,{M12,M12,S_,F_,B_}},{"setColider",5,{M12,M12,S_,F_,B_}},
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
@@ -114,7 +115,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID);
 }
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
 int mod_uses_lib(Module *m, const char *lib) { for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, lib)) return 1; return 0; }
@@ -336,6 +337,7 @@ static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브�
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};
 static const Spec RWIND2 = {"setWind",6,{M12,M12,M12,F_,I_,B_}}, RWIND3 = {"setWind",6,{M13,M13,M13,F_,I_,B_}};   /* 구역 바람: 지점1, 지점2, 방향, 강도, 지속 ms, 통과 */   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
 static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{"setMode",2,{S_,S_}},{"setAutoSimplify",1,{F_}},{NULL}};   /* Fluwery (3D 만) */
+static const Spec GLM_FUNCS[] = {{"setGL",0,{0}},{NULL}};   /* GLManager (0.9.7) */
 static const Spec FLW_AUTO2 = {"setAutoSimplify",2,{S_,F_}};   /* fl.setAutoSimplify("id", 거리) = 그 액체만 (값 1개 = 모든 액체) */
 static const Spec SFK_FUNCS2[] = {{"setGas",4,{M12,M12,S_,C_}},{"setCell",1,{F_}},{"emit",5,{S_,M12,M12,F_,F_}},{"stopEmit",1,{S_}},{"puff",4,{S_,M12,F_,F_}},{"setGasFlow",4,{S_,F_,F_,F_}},{"setWind",2,{S_,M12}},{"setHotColor",2,{S_,C_}},{"setPush",2,{S_,F_}},{"setOpacity",2,{S_,F_}},{NULL}};
 static const Spec SFK_FUNCS3[] = {{"setGas",4,{M13,M13,S_,C_}},{"setCell",1,{F_}},{"emit",5,{S_,M13,M13,F_,F_}},{"stopEmit",1,{S_}},{"puff",4,{S_,M13,F_,F_}},{"setGasFlow",4,{S_,F_,F_,F_}},{"setWind",2,{S_,M13}},{"setHotColor",2,{S_,C_}},{"setPush",2,{S_,F_}},{"setOpacity",2,{S_,F_}},{NULL}};   /* SteamFunk: 2D (DisPlayer · [x, y] 화소) · 3D (obJector · [x, y, z]) */
@@ -438,6 +440,13 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     }
     case N_CANOBJ: {
         const char *al = mod_use(M, e->lib); if (!al) aliasErr(e->lib, e);
+        if (e->btn == 't') {   /* (0.9.6b) jook.obj.id.isTouched */
+            if (strcmp(al, BOX_ID)) E(e, "'%s.obj.….isTouched' 는 jook 라이브러리 값입니다 ('%s' 은(는) %s)", e->lib, e->lib, al);
+            if (jbExpBlocked(al, "isTouched")) E(e, "'%s.obj.….isTouched' 은(는) 시범적 기능입니다 — 설정 「중요 설정」 에서 「시범적 기능」 을 켜고 저장 및 재시작하거나, 이 줄을 지우십시오", e->lib);
+            if (!mod_uses_lib(M, OJE_ID)) E(e, "jook 은 obJector 의 3D 충돌이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
+            if (!e->id && !M->bound) E(e, "%s.obj.isTouched 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.isTouched)", e->lib, e->lib);
+            return e->ty = TY_BIT;
+        }
         if (strcmp(al, CAN_ID)) E(e, "'%s.obj.….isMouseTouched' 는 Canvas 라이브러리 값입니다 ('%s' 은(는) %s)", e->lib, e->lib, al);
         needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
         if (!e->id && !M->bound) E(e, "%s.obj.isMouseTouched 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 %s.obj.id.isMouseTouched)", e->lib, e->lib);
@@ -804,6 +813,11 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             sp = spec(T, c->name); if (sp && !strcmp(c->name, "setWind") && c->args.n == 6) sp = T == SFK_FUNCS3 ? &RWIND3 : &RWIND2;
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "SteamFunk 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %sdensity(\"id\", 자리) · %stotal(\"id\"))", c->name, specList(T, pre, 0), pre, pre); }
             SETSPEC(sp, M_SFK);
+        } else if (!strcmp(al, GLM_ID)) {
+            sp = spec(GLM_FUNCS, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "GLManager 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(GLM_FUNCS, pre, 0)); }
+            P.gl = 1;   /* 어느 파일에서든 glm.setGL(); 이 있으면 프로젝트 전체 (창을 만들기 전에 정해야 해서 검사 때) */
+            SETSPEC(sp, M_GLM);
         } else if (!strcmp(al, FLW_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "Fluwery 는 지금은 obJector (3D) 의 액체라 이 파일에 'Use obJector call 별칭;' 도 필요합니다 (2D 는 나중에)");
             sp = spec(FLW_FUNCS, c->name); if (sp && !strcmp(c->name, "setAutoSimplify") && c->args.n == 2) sp = &FLW_AUTO2;
@@ -950,6 +964,13 @@ argCheck:;
         c->gotoLabel = a->str;
         Node *nn = node_new(N_NUM, a->line, a->file); nn->num = ln; snprintf(nn->raw, sizeof nn->raw, "%d", ln);
         c->args.v[0] = nn;
+    }
+    if (IS(M_BOX, "groupizeObj")) {   /* (0.9.6b) jook.groupizeObj("a", "b", …) as ("묶음") */
+        if (c->args.n < 2) E(c, "groupizeObj 는 묶을 id 를 2개 이상 씁니다 (예: jook.groupizeObj(\"body\", \"wheel\") as (\"car\");)");
+        if (c->args.n > 64) E(c, "groupizeObj 는 한 번에 64개까지 묶습니다 (더 많으면 하위 묶음을 만들어 묶습니다)");
+        np = c->args.n; for (int i = 0; i < np; i++) params[i] = TY_STRING;
+        if (!c->asName || !c->asQ) E(c, "groupizeObj 는 묶음 id 를 as (\"id\") 로 정합니다 (예: jook.groupizeObj(\"body\", \"wheel\") as (\"car\");)");
+        if (!*c->asName) EL(c->asLine, "묶음 id 가 비어 있습니다");
     }
     if (c->args.n != np) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, np, c->args.n);
     int isObjSet = (T_ == M_DIS || T_ == M_COL) && (!strcmp(c->name,"setObject")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"moveObj")||!strcmp(c->name,"moveEase")||
@@ -1109,7 +1130,7 @@ argCheck:;
         if (i->ty == TY_MATRIX || i->ty == TY_DATA) EL(c->asLine, "저장된 값은 int · float · string · bit · list · compound 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     } else if (c->store && c->asName) E(c, "Store 의 %s 는 as 없이 씁니다 (as 는 get · keys · items 뒤에)", c->name);
-    if (c->asName && !IS(M_DIS, "getVar") && !isCopy && !isPeer && !isWeb && !isStore && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
+    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !isCopy && !isPeer && !isWeb && !isStore && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
     if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);

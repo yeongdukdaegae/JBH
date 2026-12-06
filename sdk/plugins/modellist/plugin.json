@@ -1,0 +1,10 @@
+{
+    "id": "modellist",
+    "name": "ModelList",
+    "version": "0.2",
+    "author": "JawBreaker",
+    "description": "오른쪽 사이드바에 3D 모델 · jook 묶음을 실행기 없이 따로 보여 줍니다 (Emulator 「편집」 에서 고른 것을 받아 봄 · 시범적 기능)",
+    "api": 2,
+    "jdhMin": "0.9.6b",
+    "dll": "modellist.dll"
+}

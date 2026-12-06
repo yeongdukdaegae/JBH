@@ -46,6 +46,9 @@ copy /y sdk\plugins\emulator\plugin.json dist\sdk\plugins\emulator\plugin.json >
 if not exist dist\sdk\plugins\styler mkdir dist\sdk\plugins\styler
 copy /y sdk\plugins\styler\styler.c dist\sdk\plugins\styler\styler.c >nul || exit /b 1
 copy /y sdk\plugins\styler\plugin.json dist\sdk\plugins\styler\plugin.json >nul || exit /b 1
+if not exist dist\sdk\plugins\modellist mkdir dist\sdk\plugins\modellist
+copy /y sdk\plugins\modellist\modellist.c dist\sdk\plugins\modellist\modellist.c >nul || exit /b 1
+copy /y sdk\plugins\modellist\plugin.json dist\sdk\plugins\modellist\plugin.json >nul || exit /b 1
 if not exist dist\sdk\bridge mkdir dist\sdk\bridge
 copy /y sdk\bridge\* dist\sdk\bridge\ >nul || exit /b 1
 if not exist dist\sdk\libs mkdir dist\sdk\libs

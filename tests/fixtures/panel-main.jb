@@ -31,6 +31,7 @@ run{
     var float call lin = 90 * (jaw.nowTime - t0);
     var int call slow = 0;
     if [jook.obj.r.angle.X < lin * 0.6]{ slow = 1; }
+    if [jaw.nowTime - t0 > 0.7]{ slow = 1; }   // 0.3 초를 기다렸는데 0.7 초 넘게 지났으면 (CI 에서 EXE 9 개를 한꺼번에) 이징 곡선과 직선이 다시 가까워져 잴 수 없음 — 그때는 건너뜀
     jaw.wait(1000);
     print("rot axis y=" + jook.obj.r.angle.Y + " nowait x0=" + x0 + " slow=" + slow + " end x=" + jook.obj.r.angle.X);
 }

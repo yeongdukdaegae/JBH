@@ -173,7 +173,7 @@
   "S_JBP_GO": "了解风险并安装",
   "S_JBP_BAD": "无法安装此 .jbp:\n%ls",
   "S_JBP_DONE": "已安装: %ls — 在 「重要设置」 中开启后，下次启动时加载。",
-  "S_JBP_BUSY": "'%ls' 当前已加载，无法替换。请用 jdh safe 打开安全模式后再安装。",
+  "S_JBP_BUSY": "已收到 '%ls' 的新版本。它正在使用中，重新打开 Dev. 后替换。现在重新打开吗?",
   "S_JBP_BY": "作者",
   "S_PL_SAVERESTART": "保存并重启",
   "S_PL_RESTARTED": "需要重启 Dev. 才能应用插件设置。请按「保存并重启」。",
@@ -260,5 +260,6 @@
   "S_ZOOMED": "字号 %d%%",
   "S_PATHIN": "已插入路径: %ls",
   "S_COPIEDIN": "已复制到项目: %ls",
-  "S_DROPCODE": "在代码上松开即可在该处插入路径"
+  "S_DROPCODE": "在代码上松开即可在该处插入路径",
+  "S_GLNOTE": "已开启 GPU (OpenGL) 3D 绘制 (glm.setGL)。\n\n· 本项目的 3D 用显卡绘制 — 有深度缓冲，重叠的物体也显示正确。\n· 多用 20 ~ 60 MB 内存 (显卡驱动)。\n· 在不支持 OpenGL 3.3 的旧电脑上会用原绘制照常运行。\n· 导出为 HTML · APK 时用原绘制。\n\n此提示只显示一次。"
 }

@@ -355,8 +355,10 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 회전 물리 켜기 · 끄기 (모든 몸 · 처음 끔)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 회전 물리가 켜졌는지 (bit)
 jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · 아케이드 물리 (유체 · 부피 · 바람 · 파열이 몸에 주는 힘을 끔 · 프로그램 전체)
-jook	obj	keyword	오브젝트	obj.	jook.obj.id.collidedObjId(.번호) · collidedPointX/Y/Z(.번호) · angle.X/Y/Z — 닿은 상대 · 접점
+jook	obj	keyword	오브젝트	obj.	jook.obj.id.collidedObjId(.번호) · collidedPointX/Y/Z(.번호) · angle.X/Y/Z · isTouched (마우스가 올라감) — 닿은 상대 · 접점
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 각속도 (도/초)
+jook	groupizeObj	func	("id", "id", …) as ("묶음")	groupizeObj("$0", "") as ("");	jook · 몸 여럿을 한 몸으로 묶음 (복합 강체 · 시범적 기능)
+jook	separateObj	func	("묶음")	separateObj("$0");	jook · 묶음 풀기 (한 겹 · 시범적 기능)
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · 그 자리를 꾹 누름 (말랑한 오브젝트)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 진짜 소프트바디로 (3D · 충돌 모양도 찌그러짐) · 0 = 다시 단단한 몸
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · 세게 눌려 움푹 들어가면 그대로 남음 (피구공) · 0 = 다시 펴짐
@@ -394,12 +396,14 @@ SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · 연기가
 SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · 보이는 짙기 (0 ~ 10)
 SteamFunk	density	func	("id", pos) → float	density("$0", [0, 0, 0])	SteamFunk · 그 자리의 연기 짙기
 SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · 연기 전체 양
+GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (OpenGL) 로 (안 되면 원래 그리기)
 @stmt	if	snippet		if [$0]{\n    \n}	조건문
 @stmt	else	snippet		else{\n    $0\n}	그 밖의 경우
 @stmt	else if	snippet		else if [$0]{\n    \n}	다른 조건
 @stmt	loop	snippet		loop [$0]{\n    \n}	조건이 참인 동안 반복
 @stmt	loop{}	snippet		loop{\n    $0\n}	무한 반복 (break 로 탈출)
 @stmt	var	snippet		var $0	변수 선언
+@stmt	Use	snippet		Use $0	라이브러리 쓰기 (Use 이름 call 별칭;)
 @lib	jawbreaker	lib			
 @lib	Zerver	lib			
 @lib	Store	lib			
@@ -417,6 +421,7 @@ SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · 연기 전체 양
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	GLManager	lib			
 python	exec	func	("코드")	exec("$0");	python · 파이썬 코드를 실행 (변수는 py.get 으로)
 python	eval	func	("식")	eval("$0")	python · 파이썬 식의 값
 python	set	func	("이름", 값)	set("$0", 0);	python · 파이썬 변수에 넣음

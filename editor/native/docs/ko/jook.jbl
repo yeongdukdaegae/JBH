@@ -42,6 +42,21 @@
 //   jook.obj.id.angle.X · Y · Z      회전 각도 (도 · 처음 0 · 읽기 · 넣기 — jook.obj.c1.angle.Y = 45; · Z → X → Y 차례 · 귀속된 파일에서는 jook.obj.angle.X)
 //   · 회전하는 몸끼리: 상자 = 면을 잘라 접점을 찾음 (모서리끼리만 닿을 때는 근사) · 공 = 가장 가까운 점 · 한 단계의 접점을 모아 여러 번 풀어 쌓인 상자도 섬
 //
+// ── 묶음 (0.9.6b · 시범적 기능) ───────
+//   jook.groupizeObj("id1", "id2", …) as ("묶음");
+//                                    몸 여럿을 한 몸 (복합 강체) 으로 묶음 · 묶음 id 는 새 이름 · 2 ~ 64 개
+//                                    · 질량 = 부분의 합 · 무게 중심 = 질량 가중 평균 · 관성 = 부분 관성 + 평행축 정리
+//                                    · 콜라이더 = 부분 모양 그대로 (같은 묶음의 부분끼리는 부딪히지 않음) · 묶기 전의 운동량 · 각운동량을 이어받음
+//                                    · 부분 하나라도 묶어두기 (setAnchor) 면 묶음 전체가 고정 · 묶음을 다시 묶을 수 있음 (하위 묶음)
+//                                    · 이미 묶인 몸 · 트리거 · setAnchorObj 몸 · 말랑한 몸 (wakppuBall) 은 묶을 수 없음
+//                                    · obj.묶음.Xpos · Ypos · Zpos = 무게 중심 · Xvel … = 묶음 속도 · jook.obj.묶음.angle.X … = 묶음의 돌림 (넣으면 부분이 따라감)
+//                                    · 묶음 (또는 그 부분 id) 에 쓰는 명령: setVelocity · setVelocityX/Y/Z · setSpin · push · setAnchor · setFriction (부분 모두)
+//                                    · 부분의 Xvel … = 그 자리의 속도 · isCollided · collidedObj 는 부분마다 (묶음 id 로 읽으면 부분 아무것이나 닿았을 때)
+//   jook.separateObj("묶음");         묶음 풀기 — 한 겹만 (하위 묶음은 남음) · 부분은 그 자리의 속도 (v + ω × r) 로 이어서 움직임
+//   jook.obj.id.isTouched             bit — 마우스가 그 몸 위에 올라가 있음 (폰은 손가락이 닿아 있는 동안) · 가장 앞의 면 기준
+//                                    · 묶음 id 면 그 부분 아무것이나 · 귀속된 파일에서는 jook.obj.isTouched
+//   · 시범적 기능: 설정 「중요 설정」 의 「시범적 기능」 을 켜고 저장 및 재시작해야 씀
+//
 // ── 값 ─────────────────────────────────
 //   obj.id.Xvel · obj.id.Yvel · obj.id.Zvel   속도 (읽기 · 넣기)
 //   obj.id.isCollided                 bit — 지난 프레임에 다른 몸과 닿았으면 1

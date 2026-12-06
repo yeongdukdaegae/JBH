@@ -143,7 +143,8 @@ typedef struct JdhHost {
     int (*option)(const wchar_t *key, const wchar_t *label, int def);   /* 설정 창 「표시」 탭의 「플러그인」 줄에 체크 상자 (label = 보일 글) · 지금 값 (처음 = def · dev-settings 에 기억)
                                                   · key 는 "플러그인id.이름" 꼴 권장 · 바꾸면 JDH_EV_OPTION (arg = key) · init 안에서 부름 */
     int (*optGet)(const wchar_t *key);         /* 지금 값 (없으면 0) */
-    void (*sideMax)(HWND side, int on);        /* 사이드바 전체화면 (편집기 · 탭 자리를 덮음 · 디버그 로그는 가리지 않음) · 0 = 되돌림 — 사용자는 머리의 □ 단추로도 */
+    void (*sideMax)(HWND side, int on);        /* 사이드바 전체화면 (편집기 · 탭 자리를 덮음 · 디버그 로그는 가리지 않음) · 0 = 되돌림 — 사용자는 머리의 □ 단추로도
+                                                  · 2 = 프로젝트 창 · 디버그 로그까지 덮음 (0.9.6b · 예전 Dev. 는 1 처럼) */
     /* ---- 언어 (0.9.5 · API II 에 덧붙임 · JDH_HAS_LANG(h) 일 때만 — 아래 jdhTr 이 알아서 확인) ----
      *   글은 코드에 두지 않고 언어 파일로: plugins\<id>\lang\<언어>.json = {"KEY": "글", …} (UTF-8 · 언어 = ko · en · ja · zh-CN · zh-TW)
      *   찾는 차례: Dev. 의 지금 언어 → en → ko → key 그대로 · jdh plugin pack 이 lang\ 폴더도 .jbp 에 넣음 */
@@ -152,6 +153,9 @@ typedef struct JdhHost {
     /* ---- 플러그인 설정 단추 (0.9.5a · API II 에 덧붙임 · JDH_HAS_SETTING(h) 일 때만) ---- */
     int (*setting)(const wchar_t *label, JdhCmdFn fn, void *ud);   /* 설정 창 「기능」 탭의 「플러그인 설정」 줄에 단추 (label = 보일 글) · 누르면 fn (설정 창 위 · 제 창을 띄우려면 owner = GetActiveWindow())
                                                   · 번호 (0 = 실패 · 최대 16) · init 안에서 부름 */
+    /* ---- 폴더 아래 창 (0.9.7a · JDH_HAS_BELOW(h) 일 때만) ---- */
+    HWND (*below)(const wchar_t *title);       /* 왼쪽 도구 창 줄의 폴더 아이콘 아래 아이콘으로 여는 창 (프로젝트 자리 · 제목 줄은 Dev. 가 그림 · 처음엔 숨김 · 최대 4) — 단추 · 칸 알림을 받으려면 서브클래스 */
+    void (*belowOn)(HWND w, int on);           /* 쓸 수 있음 (1) · 없음 (0) — 아이콘은 플러그인 탭을 보고 있을 때만 (코드 탭에서는 아이콘 · 창 모두 안 보임) */
 } JdhHost;
 /* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
  *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin (= 지금 판) 만 넣음 (최대 판은 필요할 때 직접) */
@@ -165,6 +169,7 @@ static inline int jdhVerAtLeast__(const JdhHost *h, int A, int B, int C, wchar_t
     if (a != A) return a > A; if (b != B) return b > B; if (c != C) return c > C; return l >= L;
 }
 static inline int JDH_HAS_SETTING(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 9, 5, L'a'); }
+static inline int JDH_HAS_BELOW(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 9, 7, L'a'); }   /* below · belowOn (0.9.7a) */
 /* 이 Dev. 에 lang · tr 칸이 있는지 (0.9.5 부터 · 예전 Dev. 의 JdhHost 에는 없음 — 그 칸을 읽으면 안 됨) */
 static inline int JDH_HAS_LANG(const JdhHost *h) {
     if (!h || h->api < 2 || !h->version) return 0;

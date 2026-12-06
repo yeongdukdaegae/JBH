@@ -107,6 +107,8 @@ extern Env *PUB;
 double perf_now(void);                     /* ms — 게임 시계 (일시 정지 동안은 멈춤 · rt_pause) */
 extern volatile int RT_PAUSE;              /* 일시 정지 (Emulator · Alt+Space) — 문장 · 물리 · 움직임 · 기다림 · 소리가 멈추고 화면 · 입력만 돎 */
 void rt_pause(int on);
+void rt_fast(int on);                    /* (0.9.6b) 빨리 감기 — Emulator 지점 불러오기 */
+double rt_mono(void);                    /* 실제 시각 ms (실행 조각 나누기) */
 void rt_speed(double k);                  /* 게임 시계 배속 (Emulator) */
 double rt_speed_now(void);
 void au_pause(int on);
@@ -119,6 +121,9 @@ void emu_ptr(int kind, double x, double y);
 void emu_text(const char *t);
 void emu_wheel(double d);
 int emu_live_input(void);
+int emu_active(void);
+int emu_edit_ok(void);
+void emu_pause_set(int on);
 unsigned long long emu_seed(void);
 const char *emu_data_dir(void);
 int emu_keys_add(const char *script, double base, int macro);
@@ -160,12 +165,25 @@ typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; con
 typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; } Model3;   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
-    double glow, glowC[3], lightK, lightC[3]; int point; } M3;   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+    double glow, glowC[3], lightK, lightC[3]; int point;
+    struct Obj *gpar; struct JGrp *grp; } M3;   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
 typedef struct { double eye[3], at[3], fov, light[3], amb; int orbit, drag; double yaw, pitch, dist, zoom, roll; } Cam3;   /* zoom = YunMint 카메라의 배율 · roll = 기울임 (도) */
 extern Cam3 CAM3;
 extern int BOX_VIS;   /* jook.setBoxVisible */
 extern int OJE_RMODE; extern double OJE_RDIST; extern double OJE_EXR; extern int OJE_AA;   /* oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음) · setExRender (흐리게 시작하는 거리 · 0 = 끔) · setAntiAliasing */
 int gfx_oje(void);
+void gfx_emu_cmd(const char *cmd, char *out, int cap);   /* (0.9.6b) Emulator 편집 채널 (GIL 안 · emu.c) */
+extern int EMU_CAM_ON; extern Cam3 EMU_CAM; extern const char *EMU_OUTLINE;
+extern int EMU_EDIT, EMU_TOOL, EMU_SEQ;
+extern int EMU_OVL, EMU_MLREQ, EMU_EDITP, EMU_NMSEL, EMU_NGLOW; extern const char *EMU_MSEL[32], *EMU_GLOW[32];   /* (0.9.7a) 오버레이 · 다중 선택 · 발광 */
+struct Obj; int gfx_emu_glow(struct Obj **v, int *col, int cap);
+int gfx_emu_pivot(double *p, double *R, double *s, double *rot, int *dim);   /* dim 2 = 2D · 3 = 3D · 4 = 3D 묶음 · 5 = 2D UI */
+void rd_emu_mouse(int kind, double x, double y, int fromSdl);   /* (0.9.6b) 편집 모드 마우스 (0 down · 1 move · 2 up · 3/4 오른쪽 · 5/6 가운데 · 7 휠) */
+void emu_dirty(void);
+void rd_emu_ovl(char *out, int cap);
+void rd_emu_gizmo(char *out, int cap);   /* 고리면 각 고리의 45° 점 */
+int gfx_emu_outline(double *c, double *h, double *R, int *dim);   /* 테두리를 그릴 오브젝트의 상자 (3D: 가운데 · 반 크기 · 돌림 / 2D: c = 가운데 · h = 반 크기 · R[0] = 각도) */
+void rd_to_units(int x, int y, double *ux, double *uy);
 struct Obj *gfx_obj(const char *id);
 Model3 *m3_cube(void);
 Model3 *m3_sphere(int seg);
@@ -218,6 +236,7 @@ typedef struct Obj {
     int frz;                   /* render.c: 화면 2배 범위 밖에 있은 프레임 수 (얼림 — 그리기 캐시를 놓음) */
     struct Gas *gas;           /* SteamFunk: 이 오브젝트가 기체 (2D = OK_NONE 오브젝트를 render.c 가 텍스쳐로 · 3D = 빈 모델을 층으로) */
     struct Soft *soft;         /* wakppuBall: 말랑함 (머티리얼 다섯째 칸) — 3D 는 모델 오브젝트에만 */
+    const char *srcFile; int srcLine;   /* (0.9.6b) 만든 줄 (Emulator 「코드 열기」) */
 } Obj;
 /* wakppuBall (0.9.3c): 오브젝트를 격자 파츠로 나눔 — 마디 (n+1)^dim 개 · 마디마다 원래 자리에서 벗어난 양 u · 속도 v (정규화 단위: 오브젝트 크기 = 1)
  *   lo · ext = 3D 모델 꼭짓점의 상자 (모델 단위) · 2D 는 -0.5 · 1 */

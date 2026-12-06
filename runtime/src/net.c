@@ -1,8 +1,8 @@
 /* 사용자 라이브러리 (JDH) 의 네트워크 — "network" (에디터의 JBX_BOOT 의 NET 과 같은 뜻) · "server" (EXE 에서만)
  *   HTTP 요청 · WebSocket. 모두 기다리지 않음: 요청을 걸어 두고 다음 프레임 · 명령에서 상태를 물어봄.
- *   Windows: WinHTTP (http · https · ws · wss).  그 밖 (시험용 빌드): 소켓으로 http · ws 만.
+ *   Windows: WinHTTP (http · https · ws · wss).  리눅스: 소켓 + 시스템 OpenSSL (ossl.h · 실행 중에 불러 씀 · 없으면 https · wss 만 안 됨).
  *   한도: 동시에 64개 · 응답 본문과 WebSocket 에 쌓인 메시지는 16MB 까지.
- *   서버 (jdh_srv_*): 소켓 (Windows 는 Winsock) 으로 한 포트에서 HTTP 와 WebSocket 을 받음 · 접속마다 스레드 하나 · TLS 없음.
+ *   서버 (jdh_srv_*): 소켓 (Windows 는 Winsock) 으로 한 포트에서 HTTP 와 WebSocket 을 받음 · 접속마다 스레드 하나 · TLS = Windows SChannel · 리눅스 OpenSSL (.pfx).
  *     서버 8개 · 받은 접속 192개 · 요청은 답하면 연결을 닫음 (Connection: close) · 30초 안에 답하지 않으면 503.
  */
 #include <stdio.h>
@@ -63,7 +63,7 @@ typedef struct {
 #ifdef _WIN32
     HINTERNET h, hc;
 #else
-    int fd;
+    int fd; void *ts;   /* ts = https · wss 의 Ts (평문이면 NULL) */
 #endif
 } Conn;
 static Conn CN[NET_MAX];
@@ -205,35 +205,47 @@ static int wsSendRaw(Conn *c, const void *d, int n, int text) {   /* MU 를 잡�
 }
 static void wsShut(Conn *c) { if (c->h) WinHttpWebSocketShutdown(c->h, 1000, NULL, 0); }   /* MU 를 잡은 채로 — 받는 쪽이 닫힘을 받고 끝남 */
 #else
-/* ---- 소켓 (http · ws 만) ---- */
-static int dial(const char *url, const char *scheme, char *host, size_t hn, char *path, size_t pn) {
-    if (!startsWith(url, scheme)) return -1;
-    const char *p = url + strlen(scheme), *sl = strchr(p, '/'); size_t L = sl ? (size_t)(sl - p) : strlen(p);
-    if (L >= hn) return -1;
+/* ---- 소켓 (http · ws) + OpenSSL (https · wss) ---- */
+#include "ossl.h"
+static int sendAll(int fd, const void *b, size_t n);
+static int cxSend(int fd, Ts *t, const void *b, size_t n) { return t ? tsWrite(t, b, n) : sendAll(fd, b, n); }
+static int cxRecv(int fd, Ts *t, void *b, int n) { return t ? tsRead(t, b, n) : (int)recv(fd, b, (size_t)n, 0); }
+static int cxRecvN(int fd, Ts *t, void *b, size_t n) { char *p = b; while (n) { int k = cxRecv(fd, t, p, (int)(n > (1u << 30) ? (1u << 30) : n)); if (k <= 0) return 0; p += k; n -= (size_t)k; } return 1; }
+/* url 이 scheme (평문) 또는 sscheme (TLS) 로 시작하면 연결 · *tls = TLS 인지 · name = 인증서를 확인할 이름 (포트 · [] 뺌) */
+static int dial(const char *url, const char *scheme, const char *sscheme, int *tls, char *host, size_t hn, char *path, size_t pn, char *name, size_t nn) {
+    *tls = startsWith(url, sscheme); if (!*tls && !startsWith(url, scheme)) return -1;
+    const char *p = url + strlen(*tls ? sscheme : scheme), *sl = strchr(p, '/'); size_t L = sl ? (size_t)(sl - p) : strlen(p);
+    if (L >= hn || L >= nn) return -1;
     memcpy(host, p, L); host[L] = 0; snprintf(path, pn, "%s", sl ? sl : "/");
-    char name[256]; snprintf(name, sizeof name, "%s", host); char *co = strrchr(name, ':'); const char *port = "80"; if (co) { *co = 0; port = co + 1; }
+    snprintf(name, nn, "%s", host); const char *port = *tls ? "443" : "80";
+    if (name[0] == '[') { char *e = strchr(name, ']'); if (!e) return -1; if (e[1] == ':') port = e + 2; *e = 0; memmove(name, name + 1, strlen(name)); }   /* [IPv6]:포트 */
+    else { char *co = strrchr(name, ':'); if (co) { *co = 0; port = co + 1; } }
     struct addrinfo hints, *ai = NULL; memset(&hints, 0, sizeof hints); hints.ai_socktype = SOCK_STREAM;
     if (getaddrinfo(name, port, &hints, &ai) || !ai) return -1;
-    int fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
-    if (fd >= 0 && connect(fd, ai->ai_addr, ai->ai_addrlen)) { close(fd); fd = -1; }
+    int fd = -1;
+    for (struct addrinfo *a = ai; a && fd < 0; a = a->ai_next) {   /* 주소를 차례로 (localhost = ::1 먼저인데 서버는 IPv4 만 여는 경우 등) */
+        fd = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
+        if (fd >= 0 && connect(fd, a->ai_addr, a->ai_addrlen)) { close(fd); fd = -1; }
+    }
     if (fd >= 0) { int one = 1; setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one); }   /* 머리 · 본문을 따로 보내도 Nagle 로 늦지 않게 (zer.ping) */
     freeaddrinfo(ai); return fd;
 }
 static int sendAll(int fd, const void *b, size_t n) { const char *p = b; while (n) { ssize_t k = send(fd, p, n, MSG_NOSIGNAL); if (k <= 0) return 0; p += k; n -= (size_t)k; } return 1; }
 static int recvN(int fd, void *b, size_t n) { char *p = b; while (n) { ssize_t k = recv(fd, p, n, 0); if (k <= 0) return 0; p += k; n -= (size_t)k; } return 1; }
 static void httpRun(Conn *c, int *status, unsigned char **body, int *blen) {
-    char host[256], path[2048]; int fd = dial(c->url, "http://", host, sizeof host, path, sizeof path); if (fd < 0) return;
-    struct timeval tv = {30, 0}; setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    char host[256], path[2048], name[256]; int tls; int fd = dial(c->url, "http://", "https://", &tls, host, sizeof host, path, sizeof path, name, sizeof name); if (fd < 0) return;
+    struct timeval tv = {30, 0}; setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+    Ts *t = NULL; if (tls && !(t = tsConnect(fd, name))) { close(fd); return; }   /* 인증서가 맞지 않거나 OpenSSL 이 없음 */
     size_t hl = strlen(c->headers ? c->headers : ""); char *head = malloc(strlen(path) + hl * 2 + 512), *w = head;
     w += sprintf(w, "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\nContent-Length: %d\r\n", c->method, path, host, c->reqn);
     for (const char *p = c->headers ? c->headers : ""; *p; p++) { if (*p == '\r') continue; if (*p == '\n') { *w++ = '\r'; *w++ = '\n'; } else *w++ = *p; }
     if (hl && w[-1] != '\n') { *w++ = '\r'; *w++ = '\n'; }
     *w++ = '\r'; *w++ = '\n';
-    unsigned char *all = NULL; int an = 0, cap = 0, ok = sendAll(fd, head, (size_t)(w - head)) && (!c->reqn || sendAll(fd, c->req, (size_t)c->reqn));
+    unsigned char *all = NULL; int an = 0, cap = 0, ok = cxSend(fd, t, head, (size_t)(w - head)) && (!c->reqn || cxSend(fd, t, c->req, (size_t)c->reqn));
     free(head);
-    unsigned char buf[65536];
-    while (ok) { ssize_t k = recv(fd, buf, sizeof buf, 0); if (k < 0) ok = 0; if (k <= 0) break; if (!grow(&all, &an, &cap, buf, (int)k)) ok = 0; }
-    close(fd);
+    unsigned char *buf = malloc(65536);
+    while (ok) { int k = cxRecv(fd, t, buf, 65536); if (k < 0) ok = 0; if (k <= 0) break; if (!grow(&all, &an, &cap, buf, k)) ok = 0; }
+    free(buf); tsEnd(t); close(fd);
     char *sep = ok && all ? strstr((char *)all, "\r\n\r\n") : NULL; int st = 0;
     if (sep && sscanf((char *)all, "HTTP/%*s %d", &st) == 1 && st > 0) {
         int off = (int)(sep + 4 - (char *)all); *blen = an - off; *body = malloc(*blen + 1); memcpy(*body, all + off, *blen); (*body)[*blen] = 0; *status = st;
@@ -241,25 +253,29 @@ static void httpRun(Conn *c, int *status, unsigned char **body, int *blen) {
     free(all);
 }
 static int wsConnect(Conn *c) {
-    char host[256], path[2048]; int fd = dial(c->url, "ws://", host, sizeof host, path, sizeof path); if (fd < 0) return 0;
+    char host[256], path[2048], name[256]; int tls; int fd = dial(c->url, "ws://", "wss://", &tls, host, sizeof host, path, sizeof path, name, sizeof name); if (fd < 0) return 0;
+    Ts *t = NULL;
+    if (tls) { struct timeval tv = {15, 0}; setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); t = tsConnect(fd, name); if (!t) { close(fd); return 0; } }
     char req[3200]; int n = snprintf(req, sizeof req, "GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n%s%s%s\r\n", path, host,
         c->proto && *c->proto ? "Sec-WebSocket-Protocol: " : "", c->proto && *c->proto ? c->proto : "", c->proto && *c->proto ? "\r\n" : "");
-    char resp[4096]; int rn = 0, ok = sendAll(fd, req, (size_t)n);
-    while (ok && rn < (int)sizeof resp - 1) { if (!recvN(fd, resp + rn, 1)) { ok = 0; break; } rn++; resp[rn] = 0; if (rn >= 4 && !strcmp(resp + rn - 4, "\r\n\r\n")) break; }
-    if (!ok || !strstr(resp, " 101 ")) { close(fd); return 0; }
-    pthread_mutex_lock(&MU); c->fd = fd; pthread_mutex_unlock(&MU);
+    char resp[4096]; int rn = 0, ok = cxSend(fd, t, req, (size_t)n);
+    while (ok && rn < (int)sizeof resp - 1) { if (!cxRecvN(fd, t, resp + rn, 1)) { ok = 0; break; } rn++; resp[rn] = 0; if (rn >= 4 && !strcmp(resp + rn - 4, "\r\n\r\n")) break; }
+    if (!ok || !strstr(resp, " 101 ")) { tsEnd(t); close(fd); return 0; }
+    if (t) { struct timeval tv = {0, 0}; setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); }   /* 열린 뒤에는 끝없이 기다림 (평문과 같게) */
+    pthread_mutex_lock(&MU); c->fd = fd; c->ts = t; pthread_mutex_unlock(&MU);
     return 1;
 }
-static int wsFrame(int fd, int op, const void *d, int n) {   /* 보내는 쪽은 가림 (mask) */
+static int wsFrame(int fd, Ts *t, int op, const void *d, int n) {   /* 보내는 쪽은 가림 (mask) */
     unsigned char h[14]; int k = 0; h[k++] = (unsigned char)(0x80 | op);
     if (n < 126) h[k++] = (unsigned char)(0x80 | n); else if (n < 65536) { h[k++] = 0x80 | 126; h[k++] = (unsigned char)(n >> 8); h[k++] = (unsigned char)n; }
     else { h[k++] = 0x80 | 127; for (int i = 7; i >= 0; i--) h[k++] = (unsigned char)(((unsigned long long)n >> (8 * i)) & 255); }
     unsigned char mk[4] = {0x12, 0x34, 0x56, 0x78}; memcpy(h + k, mk, 4); k += 4;
     unsigned char *m = malloc(n ? n : 1); for (int i = 0; i < n; i++) m[i] = ((const unsigned char *)d)[i] ^ mk[i & 3];
-    int ok = sendAll(fd, h, (size_t)k) && (!n || sendAll(fd, m, (size_t)n)); free(m); return ok;
+    int ok = cxSend(fd, t, h, (size_t)k) && (!n || cxSend(fd, t, m, (size_t)n)); free(m); return ok;
 }
 static void wsLoop(Conn *c) {
-    int fd = c->fd; unsigned char *acc = NULL; int an = 0, cap = 0;
+    int fd = c->fd; Ts *t = c->ts; unsigned char *acc = NULL; int an = 0, cap = 0;
+#define recvN(f, b, n) cxRecvN(f, t, b, n)
     for (;;) {
         unsigned char h[2]; if (!recvN(fd, h, 2)) break;
         int op = h[0] & 15, fin = h[0] & 0x80, masked = h[1] & 0x80; unsigned long long len = h[1] & 127;
@@ -270,17 +286,18 @@ static void wsLoop(Conn *c) {
         unsigned char *p = malloc(len ? (size_t)len : 1); if (len && !recvN(fd, p, (size_t)len)) { free(p); break; }
         if (masked) for (unsigned long long i = 0; i < len; i++) p[i] ^= mk[i & 3];
         if (op == 8) { free(p); break; }
-        if (op == 9) { pthread_mutex_lock(&MU); if (c->fd >= 0) wsFrame(fd, 10, p, (int)len); pthread_mutex_unlock(&MU); free(p); continue; }
+        if (op == 9) { pthread_mutex_lock(&MU); if (c->fd >= 0) wsFrame(fd, t, 10, p, (int)len); pthread_mutex_unlock(&MU); free(p); continue; }
         if (op == 10) { free(p); continue; }
         int okg = grow(&acc, &an, &cap, p, (int)len); free(p); if (!okg) break;
         if (fin) { wsPush(c, acc ? acc : calloc(1, 1), an); acc = NULL; an = 0; cap = 0; }
     }
+#undef recvN
     free(acc);
-    pthread_mutex_lock(&MU); c->fd = -1; pthread_mutex_unlock(&MU);
-    close(fd);
+    pthread_mutex_lock(&MU); c->fd = -1; c->ts = NULL; pthread_mutex_unlock(&MU);
+    tsEnd(t); close(fd);
 }
-static int wsSendRaw(Conn *c, const void *d, int n, int text) { return c->fd >= 0 && wsFrame(c->fd, text ? 1 : 2, d, n); }
-static void wsShut(Conn *c) { if (c->fd >= 0) { wsFrame(c->fd, 8, "\x03\xe8", 2); shutdown(c->fd, SHUT_RDWR); } }
+static int wsSendRaw(Conn *c, const void *d, int n, int text) { return c->fd >= 0 && wsFrame(c->fd, c->ts, text ? 1 : 2, d, n); }
+static void wsShut(Conn *c) { if (c->fd >= 0) { wsFrame(c->fd, c->ts, 8, "\x03\xe8", 2); shutdown(c->fd, SHUT_RDWR); } }
 #endif
 
 /* ================= 스레드 ================= */
@@ -475,12 +492,22 @@ static void tlsEnd(Io *io) {   /* close_notify 를 보내고 정리 */
     free(t->e); free(t->p); free(t); io->t = NULL;
 }
 #else
-struct TCred { int ref; };
-struct Tls { int unused; };
-static void credDrop(TCred *r) { (void)r; }
-static int tlsRecv(Io *io, void *out, int n) { (void)io; (void)out; (void)n; return -1; }
-static int tlsSend(Io *io, const void *d, size_t n) { (void)io; (void)d; (void)n; return 0; }
-static void tlsEnd(Io *io) { (void)io; }
+/* 리눅스: OpenSSL (ossl.h) — TCred = .pfx 로 만든 SSL_CTX (서버와 연결들이 나눠 씀) · Tls = Ts */
+struct TCred { void *ctx; int ref; };
+struct Tls { Ts t; };
+static TCred *credNew(const unsigned char *pfx, size_t n, const char *pw) {
+    void *ctx = tsServerCtx(pfx, n, pw); if (!ctx) return NULL;
+    TCred *r = calloc(1, sizeof *r); r->ctx = ctx; r->ref = 1; return r;
+}
+static void credDrop(TCred *r) { if (!r || --r->ref > 0) return; OS.CTX_free(r->ctx); free(r); }   /* MU 를 잡은 채로 */
+static Tls *tlsAccept(sk_t s, TCred *cr) {   /* Ts 를 Tls 로 (첫 자리가 같음) · 연결 (SSL) 이 SSL_CTX 를 따로 붙잡으므로 이 연결 몫의 cr 은 바로 놓음 */
+    Tls *t = (Tls *)tsAccept(s, cr->ctx, SRV_DEADLINE * 1000);
+    if (t) { pthread_mutex_lock(&MU); credDrop(cr); pthread_mutex_unlock(&MU); }
+    return t;
+}
+static int tlsRecv(Io *io, void *out, int n) { return tsRead(&io->t->t, out, n); }
+static int tlsSend(Io *io, const void *d, size_t n) { return tsWrite(&io->t->t, d, n); }
+static void tlsEnd(Io *io) { if (io->t) { tsEnd(&io->t->t); io->t = NULL; } }
 #endif
 static int ioRecv(Io *io, void *b, int n) {
     if (io->pn > 0) { int k = io->pn < n ? io->pn : n; memcpy(b, io->pre, (size_t)k); io->pre += k; io->pn -= k; return k; }
@@ -696,9 +723,7 @@ static void *connBody(Acc x) {
     sk_t s = x.s; Io io0 = {s, NULL, NULL, 0}, *io = &io0;
     time_t dl = time(NULL) + SRV_DEADLINE;   /* 머리 + 본문을 받는 마감 (느리게 보내기 막음) */
     skTimeout(s, SRV_DEADLINE * 1000); skSndTimeout(s, SRV_SNDTIMEO);
-#ifdef _WIN32
     if (x.cr) { io->t = tlsAccept(s, x.cr); if (!io->t) { pthread_mutex_lock(&MU); credDrop(x.cr); pthread_mutex_unlock(&MU); shutdown(s, 2); skClose(s); return NULL; } }
-#endif
     /* 머리 (64KB 까지 · NUL 은 받지 않음) */
     int cap = 65536 + 1, n = 0, scan = 0, bad = 0; char *buf = malloc((size_t)cap), *end = NULL;
     while (!end && n < cap - 1) {
@@ -870,7 +895,6 @@ static unsigned char *diskRead(const char *p, size_t *n) {
     unsigned char *b = malloc((size_t)L); *n = fread(b, 1, (size_t)L, f); fclose(f); return b;
 }
 int jdh_srv_listen_tls(int port, int flags, const char *pfx, const char *password) {
-#ifdef _WIN32
     if (!pfx || !*pfx) return 0;
     size_t n = 0; const unsigned char *b = proj_bytes(pfx, &n); unsigned char *own = NULL;
     if (!b) {
@@ -883,9 +907,6 @@ int jdh_srv_listen_tls(int port, int flags, const char *pfx, const char *passwor
     TCred *cr = credNew(b, n, password);
     free(own);
     return cr ? srvOpen(port, flags, cr) : 0;
-#else
-    (void)port; (void)flags; (void)pfx; (void)password; return 0;   /* 시험용 빌드에는 TLS 가 없음 */
-#endif
 }
 /* 디도스 막기 (라이브러리 코드에서 설정): max_bytes = HTTP 본문 · WebSocket 메시지 최대 바이트 (0 = 기본 16MB · 1 ~ 16MB)
  *   per_sec = 보낸 곳 (IP) 마다 초당 새 접속 수 · WebSocket 연결마다 초당 틀 수 (0 = 제한 없음) — 넘으면 접속은 바로 끊고 WebSocket 은 1008 로 닫음 */

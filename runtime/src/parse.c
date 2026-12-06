@@ -273,6 +273,7 @@ static Node *primary(void) {
                 if (strieq(prop, "isbuttonpushed") || strieq(prop, "isbuttonrelease") || strieq(prop, "isbuttonreleased")) {
                     Node *x = N(N_CANOBJ, t->line); x->lib = t->v; x->id = id; x->prop = prop; x->btn = strieq(prop, "isbuttonpushed") ? 'p' : 'r'; return x;
                 }
+                if (strieq(prop, "istouched")) { Node *x = N(N_CANOBJ, t->line); x->lib = t->v; x->id = id; x->prop = "isTouched"; x->btn = 't'; return x; }   /* (0.9.6b) jook.obj.id.isTouched — 마우스가 올라가 있음 · 손가락이 닿아 있음 */
                 if (!strieq(prop, "ismousetouched") && !strieq(prop, "isbuttonclicked")) EL(a->line, "'%s.obj.id.' 다음에는 isMouseTouched 나 IsButtonClicked 를 씁니다 (받은 이름: %s)", t->v, prop);
                 Node *x = N(N_CANOBJ, t->line); x->lib = t->v; x->id = id; x->prop = prop; x->btn = strieq(prop, "isbuttonclicked") ? 'c' : 0; return x;
             }

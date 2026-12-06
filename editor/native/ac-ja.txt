@@ -355,8 +355,10 @@ jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook �
 jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 回転物理のオン · オフ (すべての体 · 最初はオフ)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 回転物理がオンか (bit)
 jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · アーケード物理 (液体 · 体積 · 風 · 破裂が体に与える力をオフ · プログラム全体)
-jook	obj	keyword	オブジェクト	obj.	jook.obj.id.collidedObjId(.番号) · collidedPointX/Y/Z(.番号) · angle.X/Y/Z — 触れた相手 · 接点
+jook	obj	keyword	オブジェクト	obj.	jook.obj.id.collidedObjId(.番号) · collidedPointX/Y/Z(.番号) · angle.X/Y/Z · isTouched (マウスが上にある) — 触れた相手 · 接点
 jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
+jook	groupizeObj	func	("id", "id", …) as ("グループ")	groupizeObj("$0", "") as ("");	jook · 複数の体を一つにまとめる (複合剛体 · 試験的機能)
+jook	separateObj	func	("グループ")	separateObj("$0");	jook · グループを解く (一段 · 試験的機能)
 wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · その点を押す (やわらかいオブジェクト)
 wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 本物のソフトボディに (3D · 当たり判定も潰れる) · 0 = 硬い体に戻す
 wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · へこむとそのまま残る (ドッジボール) · 0 = 元に戻る
@@ -394,12 +396,14 @@ SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · 煙が体
 SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · 見える濃さ (0 ~ 10)
 SteamFunk	density	func	("id", pos) → float	density("$0", [0, 0, 0])	SteamFunk · その位置の煙の濃さ
 SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · 煙の全体量
+GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を GPU (OpenGL) で (使えなければ元の描画)
 @stmt	if	snippet		if [$0]{\n    \n}	条件文
 @stmt	else	snippet		else{\n    $0\n}	それ以外の場合
 @stmt	else if	snippet		else if [$0]{\n    \n}	別の条件
 @stmt	loop	snippet		loop [$0]{\n    \n}	条件が真の間繰り返す
 @stmt	loop{}	snippet		loop{\n    $0\n}	無限ループ (break で抜ける)
 @stmt	var	snippet		var $0	変数宣言
+@stmt	Use	snippet		Use $0	ライブラリを使う (Use 名前 call 別名;)
 @lib	jawbreaker	lib			
 @lib	Zerver	lib			
 @lib	Store	lib			
@@ -417,6 +421,7 @@ SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · 煙の全体量
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	GLManager	lib			
 python	exec	func	("코드")	exec("$0");	python · Python コードを実行 (変数は py.get で)
 python	eval	func	("식")	eval("$0")	python · Python 式の値
 python	set	func	("이름", 값)	set("$0", 0);	python · Python 変数に入れる

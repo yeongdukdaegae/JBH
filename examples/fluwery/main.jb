@@ -150,7 +150,6 @@ run{
             tap = !tap; cool = 15;
             if [tap]{ fl.pour("pool", [0, 2.05, 0.6], [0, -1.5, 0], 500); } else { fl.stopPour("pool"); }
         }
-        if [tap && fl.count("pool") > 13000]{ tap = false; fl.stopPour("pool"); }   // 넘치기 전에 잠금
         var int call pick = 0;
         if [jaw.isKeyInput("1")]{ pick = 1; }
         if [jaw.isKeyInput("2")]{ pick = 2; }

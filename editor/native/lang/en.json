@@ -173,7 +173,7 @@
   "S_JBP_GO": "Install anyway",
   "S_JBP_BAD": "This .jbp cannot be installed:\n%ls",
   "S_JBP_DONE": "Installed: %ls — turn it on in 「Important」; it loads from the next start.",
-  "S_JBP_BUSY": "'%ls' is loaded right now and cannot be replaced. Open safe mode with jdh safe and install it there.",
+  "S_JBP_BUSY": "Got the new version of '%ls'. It is in use now, so it replaces the old one when Dev. opens again. Restart now?",
   "S_JBP_BY": "Author",
   "S_PL_SAVERESTART": "Save and restart",
   "S_PL_RESTARTED": "Dev. must restart to apply plugin settings. Press 「Save and restart」.",
@@ -260,5 +260,6 @@
   "S_ZOOMED": "Text size %d%%",
   "S_PATHIN": "Inserted the path: %ls",
   "S_COPIEDIN": "Copied into the project: %ls",
-  "S_DROPCODE": "Drop on the code to insert the path there"
+  "S_DROPCODE": "Drop on the code to insert the path there",
+  "S_GLNOTE": "GPU (OpenGL) 3D drawing is on (glm.setGL).\n\n· This project's 3D is drawn on the graphics card — with a depth buffer, overlapping objects look right.\n· It uses 20 ~ 60 MB more memory (graphics driver).\n· On old PCs without OpenGL 3.3 the game runs with the original drawing.\n· Exported HTML · APK use the original drawing.\n\nThis notice is shown only once."
 }

@@ -1,0 +1,26 @@
+// GLManager — GPU (OpenGL) 3D 繪製 (唯讀說明書 · 0.9.7)
+// 用顯示卡 (GPU) 繪製 obJector 的 3D 場景。在專案的任一檔案中寫一次，整個專案都會啟用。
+//
+// ── 用法 ───────────────────────────────
+//   Use GLManager call glm;
+//   glm.setGL();                     用 GPU 繪製本專案的 3D (在檢查時決定而不是執行時，所以寫在哪裡都一樣)
+//
+// ── 變化 ───────────────────────────────
+//   · 深度緩衝 — 互相穿插的物體 · 重疊的面也按像素正確地區分前後 (原繪製按整個三角形從遠到近)
+//   · 透視校正貼圖 — 不細分三角形貼圖也不會彎曲 (三角形更少)
+//   · 2D (UI · 文字) 和 SteamFunk 氣體照舊繪製
+//   · GPU 繪製暫不使用 oje.setAntiAliasing
+//
+// ── 不支援的電腦 ─────────────────────────
+//   如果不支援 OpenGL 3.3 或無法建立 GPU 視窗，就用原繪製照常執行 (無錯誤 · 原因寫入 --log)。
+//   HTML · APK (jdh build html · apk) 和 JawBreaker Lite 保持原繪製 (忽略 glm.setGL)。
+//   多用 20 ~ 60 MB 記憶體 (顯示卡驅動)。
+//
+// ── 例子 ───────────────────────────────
+//   Use obJector call oje;
+//   Use GLManager call glm;
+//   run{
+//       glm.setGL();
+//       oje.setDisplay();
+//       oje.setupObject();
+//   }

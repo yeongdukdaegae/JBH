@@ -42,6 +42,21 @@
 //   jook.obj.id.angle.X · Y · Z      rotation angle (deg · default 0 · read and write — jook.obj.c1.angle.Y = 45; · order Z → X → Y · in a bound file jook.obj.angle.X)
 //   · rotating bodies: boxes find contacts by clipping faces (edge-only contacts are approximate) · balls use the closest point · all contacts of a step are solved together several times so stacks stand
 //
+// ── Groups (0.9.6b · experimental) ──────
+//   jook.groupizeObj("id1", "id2", …) as ("group");
+//                                    merges several bodies into one (compound rigid body) · the group id is a new name · 2 to 64 ids
+//                                    · mass = sum of the parts · center of mass = mass-weighted average · inertia = part inertia + parallel-axis theorem
+//                                    · collider = the parts' own shapes (parts of the same group do not collide) · keeps the momentum · angular momentum from before
+//                                    · if any part is anchored (setAnchor) the whole group is fixed · groups can be grouped again (sub-groups)
+//                                    · bodies already in a group · triggers · setAnchorObj bodies · soft bodies (wakppuBall) cannot be grouped
+//                                    · obj.group.Xpos · Ypos · Zpos = center of mass · Xvel … = group velocity · jook.obj.group.angle.X … = group rotation (writing moves the parts)
+//                                    · commands for a group (or one of its part ids): setVelocity · setVelocityX/Y/Z · setSpin · push · setAnchor · setFriction (all parts)
+//                                    · a part's Xvel … = the velocity at that point · isCollided · collidedObj are per part (read with the group id: when any part touched)
+//   jook.separateObj("group");        ungroups — one level only (sub-groups remain) · each part keeps moving with the velocity at its point (v + ω × r)
+//   jook.obj.id.isTouched             bit — the mouse is over the body (on phones, while a finger touches it) · front-most face
+//                                    · with a group id, any of its parts · in a bound file jook.obj.isTouched
+//   · experimental: turn on 「Experimental」 in Settings 「Important」, then save and restart
+//
 // ── Values ─────────────────────────────
 //   obj.id.Xvel · obj.id.Yvel · obj.id.Zvel   velocity (read · write)
 //   obj.id.isCollided                 bit — 1 if it touched another body last frame

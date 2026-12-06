@@ -1,0 +1,38 @@
+# JawBreaker Dev. 시험 (네이티브 에디터 — 프로젝트를 열고 ▶ 실행 (run.bat) · 로그 칸에 출력 · 창 그림)
+$env:JDH_HOME = ''; $env:JDH_LANG = 'ko'
+# 플러그인 (C DLL): jdh plugin build · pack (.jbp) · install → plugins\hello\ · plugins.txt 로 켬 → selftest 가 불러온 수 · 명령 · 도구 창을 남김
+dist\bin\jdh.exe plugin build sdk\plugins\hello; if ($LASTEXITCODE) { Write-Host '✖ 예제 플러그인을 빌드하지 못했습니다'; exit 1 }
+# C++ 플러그인 (C · C++ 공용): --cpp 틀 + C 파일을 섞어 빌드 → DLL 이 생기는지
+dist\bin\jdh.exe plugin new CppPl --cpp; Set-Content -Encoding utf8 CppPl\extra.c 'int cpl_c(int x) { void *p = 0; int *q = p; (void)q; return x + 1; }'
+Add-Content -Encoding utf8 CppPl\CppPl.cpp "#include <string>`nextern `"C`" int cpl_c(int);`nJDH_PLUGIN int cpl_use(void) { std::wstring s = L`"ab`"; try { throw 1; } catch (int) {} return cpl_c((int)s.size()); }"
+dist\bin\jdh.exe plugin build CppPl; if ($LASTEXITCODE -or -not (Test-Path CppPl\CppPl.dll)) { Write-Host '✖ C++ 플러그인을 빌드하지 못했습니다'; exit 1 }
+Write-Host '[cpp-plugin] ok'
+dist\bin\jdh.exe plugin pack sdk\plugins\hello -o hello.jbp; if ($LASTEXITCODE) { Write-Host '✖ .jbp 로 묶지 못했습니다'; exit 1 }
+dist\bin\jdh.exe plugin install hello.jbp --yes; if ($LASTEXITCODE) { Write-Host '✖ .jbp 를 설치하지 못했습니다'; exit 1 }
+if (-not (Test-Path "$env:APPDATA\JDH\plugins\hello\hello.dll")) { Write-Host '✖ plugins\hello\hello.dll 이 없습니다'; exit 1 }
+Set-Content "$env:APPDATA\JDH\plugins.txt" "hello" -Encoding ascii
+$p = Start-Process dist\bin\jbdev.exe -ArgumentList '--selftest', "$PWD\RunGame", "$PWD\jbdev-shot" -PassThru
+if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Error '3분 안에 끝나지 않았습니다'; exit 1 }
+Write-Host "종료 코드: $($p.ExitCode)"
+if (-not (Test-Path jbdev-shot.log)) { Write-Error '로그를 남기지 않았습니다 (프로젝트를 열지 못함?)'; exit 1 }
+Get-Content jbdev-shot.log -Encoding utf8
+$bad = 0
+foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
+if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=18 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac items=[1-9][0-9]* first=' -Quiet -Encoding utf8)) { Write-Host '✖ jaw. 자동완성 목록이 뜨지 않았습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac use items=[1-9][0-9]* first=GLManager' -Quiet -Encoding utf8)) { Write-Host '✖ Use 다음 라이브러리 목록 (Use GL → GLManager) 이 뜨지 않았습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] edit a\|b\|    // a\|c\|? del=a\|b\|c\|? zoom=150 gut=1' -Quiet -Encoding utf8)) { Write-Host '✖ 편집 메뉴 (줄 복제 · 옮기기 · 주석 · 들여쓰기 · 삭제 · 글자 크기) 결과가 다릅니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern 'doc jawbreaker.jbl lines=[1-9][0-9]+ ro=1' -Quiet -Encoding utf8)) { Write-Host '✖ 내장 설명서를 읽기 전용으로 열지 못했습니다'; $bad++ }
+if (-not (Test-Path RunGame\RunGame.html)) { Write-Host '✖ HTML 만들기 결과가 없습니다'; $bad++ } elseif (-not (Select-String -Path RunGame\RunGame.html -SimpleMatch 'run ok 2' -Quiet -Encoding utf8)) { Write-Host '✖ HTML 에 프로젝트가 들어가지 않았습니다'; $bad++ }
+if (-not (Test-Path RunGame\RunGame.apk)) { Write-Host '✖ APK 만들기 결과가 없습니다 (☰ → APK 로 변환)'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] theme=[0-2] ram=[0-9]+ lang=ko' -Quiet -Encoding utf8)) { Write-Host '✖ 설정 창 · APK 창을 그리지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] tree move ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 탐색기에서 길게 눌러 옮기지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] link ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 로그 칸의 링크 [[…]] 를 읽지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] lang ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ js · C 파일을 그 언어로 칠하지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] plugins loaded=1 cmds=1 panels=1' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인 (hello.dll) 을 불러오지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[hello] 플러그인을 불러왔습니다' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인의 로그 줄이 없습니다'; $bad++ }
+Remove-Item "$env:APPDATA\JDH\plugins.txt" -ErrorAction SilentlyContinue
+foreach ($f in @('jbdev-shot-set.bmp', 'jbdev-shot-apk.bmp')) { if (-not (Test-Path $f)) { Write-Host "✖ 창 그림이 없습니다: $f"; $bad++ } }
+if ($bad) { exit 1 }
+if (-not (Test-Path jbdev-shot.bmp)) { Write-Error '창 그림이 없습니다'; exit 1 }
+Write-Host "창 그림: $((Get-Item jbdev-shot.bmp).Length) 바이트"

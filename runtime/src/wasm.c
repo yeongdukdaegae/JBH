@@ -85,7 +85,7 @@ static void co_switch(void) {
     Co *me = CUR;
     me->ctl = C;
     jbw_yield();
-    CUR = me; C = me->ctl; C.sliceT = perf_now();
+    CUR = me; C = me->ctl; C.sliceT = rt_mono();
 }
 int rt_alive(void) { return ALIVE; }
 void rt_spawn(void (*fn)(void *), void *ud) { rq_push_tail(co_new(fn, ud)); }
@@ -101,7 +101,7 @@ void gil_unlock(void) {}
 int gil_waiters(void) { return RQH != NULL; }
 void gil_yield(void) {
     if (!CUR) return;
-    if (!RQH && perf_now() - TURN0 < TURN_MS) { C.sliceT = perf_now(); return; }
+    if (!RQH && perf_now() - TURN0 < TURN_MS) { C.sliceT = rt_mono(); return; }
     rq_push_tail(CUR); co_switch();
 }
 static volatile long tickNo;
@@ -159,7 +159,7 @@ WEXPORT("jbw_co_started") int jbw_co_started(int id) { Co *c = co_of(id); return
 /* 돌림 (처음 · 되감기 모두 같은 길) — 돌아오면: 끝났거나 (jbw_co_done) 풀렸거나 (JS 가 압) */
 WEXPORT("jbw_run") void jbw_run(int id) {
     Co *c = co_of(id);
-    if (!c->started) { c->started = 1; memset(&C, 0, sizeof C); C.sliceT = perf_now(); }
+    if (!c->started) { c->started = 1; memset(&C, 0, sizeof C); C.sliceT = rt_mono(); }
     CUR = c;
     rt_co_entry(c->fn, c->ud);
     CUR = NULL;

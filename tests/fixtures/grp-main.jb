@@ -1,0 +1,58 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+// (0.9.6b) jook 묶음 시험 — CI · 로컬 같은 줄
+//   ① 운동량 보존: 같은 질량 두 상자 (vx 2 · 0) 를 묶으면 묶음 vx = 1 · 부분의 Xvel 도 1
+//   ② 아령 (공 둘 + 막대) 이 한 몸으로 떨어져 바닥에 섬 (부분끼리 겹쳐도 튕기지 않음)
+//   ③ 하위 묶음: 묶음 안의 묶음을 풀면 아래 묶음은 남음 · 맨 위를 풀면 부분이 그 자리 속도를 이어받음
+//   ④ 회전 물리: 한쪽이 받침 밖으로 무거운 L 자 묶음은 넘어짐 · isTouched (마우스 없음 = 0)
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.orbitCamera(30, 25, 22);
+    jook.enableColRot(true);
+    jook.setBox([0, -0.5, 0], [60, 1, 60], "ground", 0, false);
+    // ①
+    oje.setCube([-8, 5, 8], [1, 1, 1], "a", "#ff5d8f");
+    oje.setCube([-6.5, 5, 8], [1, 1, 1], "b", "#4de2b4");
+    jook.setBox([-8, 5, 8], [1, 1, 1], "a", 0, false);
+    jook.setBox([-6.5, 5, 8], [1, 1, 1], "b", 0, false);
+    jook.setVelocity("a", [2, 0, 0]);
+    jook.groupizeObj("a", "b") as ("ab");
+    print("grp ab vx=" + round(obj.ab.Xvel * 10) / 10.0 + " b vx=" + round(obj.b.Xvel * 10) / 10.0 + " x=" + round(obj.ab.Xpos * 100) / 100.0);
+    // ②
+    oje.setSphere([0, 4, -6], [1.6, 1.6, 1.6], "l1", "#6fb7ff");
+    oje.setSphere([4, 4, -6], [1.6, 1.6, 1.6], "l2", "#6fb7ff");
+    oje.setCube([2, 4, -6], [4, 0.5, 0.5], "bar", "#dddddd");
+    jook.setBall([0, 4, -6], 0.8, "l1", 0, true);
+    jook.setBall([4, 4, -6], 0.8, "l2", 0, true);
+    jook.setBox([2, 4, -6], [4, 0.5, 0.5], "bar", 0, true);
+    jook.groupizeObj("l1", "bar", "l2") as ("bell");
+    // ③
+    oje.setCube([8, 1, 0], [1, 1, 1], "p", "#ffd166");
+    oje.setCube([9, 1, 0], [1, 1, 1], "q", "#ffd166");
+    oje.setCube([10, 1, 0], [1, 1, 1], "r", "#ef476f");
+    jook.setBox([8, 1, 0], [1, 1, 1], "p", 0, true);
+    jook.setBox([9, 1, 0], [1, 1, 1], "q", 0, true);
+    jook.setBox([10, 1, 0], [1, 1, 1], "r", 0, true);
+    jook.groupizeObj("p", "q") as ("pq");
+    jook.groupizeObj("pq", "r") as ("pqr");
+    // ④ L 자: 받침 상자 위에 긴 팔 (무게 중심이 받침 밖)
+    oje.setCube([-4, 0.5, -10], [1, 1, 1], "foot", "#9fe870");
+    oje.setCube([-2, 1.25, -10], [5, 0.5, 1], "arm", "#9fe870");
+    jook.setBox([-4, 0.5, -10], [1, 1, 1], "foot", 0, true);
+    jook.setBox([-2, 1.25, -10], [5, 0.5, 1], "arm", 0, true);
+    jook.groupizeObj("foot", "arm") as ("ell");
+    jook.setBoxVisible(true);
+    var int call n = 0;
+    loop [n < 120]{ oje.waitF(1); n = n + 1; }
+    jook.separateObj("pqr");
+    jook.setVelocity("pq", [0, 0, 6]);
+    n = 0;
+    loop [n < 120]{ oje.waitF(1); n = n + 1; }
+    print("grp ab vx=" + round(obj.ab.Xvel * 10) / 10.0 + " a-b=" + round((obj.b.Xpos - obj.a.Xpos) * 100) / 100.0);
+    print("grp bell y=" + round(obj.bell.Ypos * 10) / 10.0 + " gap=" + round(sqrt((obj.l2.Xpos - obj.l1.Xpos) * (obj.l2.Xpos - obj.l1.Xpos) + (obj.l2.Zpos - obj.l1.Zpos) * (obj.l2.Zpos - obj.l1.Zpos)) * 100) / 100.0 + " tilt=" + (abs(jook.obj.bell.angle.Z) < 1));
+    print("grp pq dz=" + round((obj.q.Zpos - obj.p.Zpos) * 100) / 100.0 + " moved=" + (obj.p.Zpos > 1) + " r stay=" + (abs(obj.r.Zpos) < 0.5));
+    print("grp ell fell=" + (abs(jook.obj.ell.angle.Z) > 8) + " touched=" + jook.obj.ell.isTouched);
+}
