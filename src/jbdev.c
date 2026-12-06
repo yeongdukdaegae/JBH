@@ -3659,6 +3659,7 @@ static void emuShotSave(const wchar_t *nm) {
 }
 static BOOL CALLBACK emuFindBtn(HWND h, LPARAM lp) {
     wchar_t c[16], t[64]; GetClassNameW(h, c, 16); GetWindowTextW(h, t, 64);
+    for (int k = 0; k < B_N; k++) if (h == hBtn[k]) return TRUE;   /* Dev. 자신의 단추 (0.9.6 메뉴 막대 「편집」 등) 는 건너뜀 — 누르면 메뉴가 열린 채 시험이 멈췄음 */
     if (!_wcsicmp(c, L"BUTTON") && !wcscmp(t, ((const wchar_t **)lp)[0]) && IsWindowVisible(h)) { ((HWND *)lp)[1] = h; return FALSE; }
     return TRUE;
 }
