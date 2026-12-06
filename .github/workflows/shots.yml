@@ -64,6 +64,11 @@ jobs:
           New-Item -ItemType Directory -Force "$PWD\P\codes" | Out-Null
           [IO.File]::WriteAllText("$PWD\P\codes\boss.jb", "use jawbreaker call jaw;`n//styler.group = boss`nrun{`n    setup(`"codes/ui.jb`");`n}`n")
           [IO.File]::WriteAllText("$PWD\P\codes\ui.jb", "use DisPlayer call dis;`n//styler.group = boss`nrun{`n    print(`"ui`");`n}`n")
+          # 파일이 여럿일 때도 격자에 촘촘히 (0.9.6a · 노드가 너무 멀리 퍼지던 것): main → w1 ~ w8 · w1 → v1 ~ v4
+          $ws = ''; foreach ($k in 1..8) { $ws += "    setup(`"codes/w$k.jb`");`n"; $vs = ''; if ($k -eq 1) { foreach ($v in 1..4) { $vs += "    setup(`"codes/v$v.jb`");`n"; [IO.File]::WriteAllText("$PWD\P\codes\v$v.jb", "use jawbreaker call jaw;`nrun{`n    print(`"v$v`");`n}`n") } }
+            [IO.File]::WriteAllText("$PWD\P\codes\w$k.jb", "use jawbreaker call jaw;`nrun{`n$vs    print(`"w$k`");`n}`n") }
+          [IO.File]::WriteAllText("$PWD\P\codes\hub.jb", "use jawbreaker call jaw;`nrun{`n$ws}`n")
+          Add-Content "$PWD\P\main.jb" "`nrun{`n    jaw.setup(`"codes/hub.jb`");`n}`n"
           [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`nemulator`nstyler`n")
           $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--shots', "$PWD\P", "$PWD\shot" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error '2분 안에 끝나지 않았습니다'; exit 1 }
