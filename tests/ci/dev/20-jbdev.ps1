@@ -17,7 +17,7 @@ New-Item -ItemType Directory -Force dist\plugins | Out-Null
 dist\bin\jdh.exe plugin pack sdk\plugins\forest -o dist\plugins\forest.jbp; if ($LASTEXITCODE) { exit 1 }
 Remove-Item -Recurse -Force "$env:APPDATA\JDH\plugins\forest", "$env:APPDATA\JDH\plugins\_bundled.txt" -ErrorAction SilentlyContinue
 $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--selftest', "$PWD\RunGame", "$PWD\jbdev-shot" -PassThru
-if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Error '3분 안에 끝나지 않았습니다'; exit 1 }
+if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Error '4분 안에 끝나지 않았습니다'; exit 1 }
 Write-Host "종료 코드: $($p.ExitCode)"
 if (-not (Test-Path jbdev-shot.log)) { Write-Error '로그를 남기지 않았습니다 (프로젝트를 열지 못함?)'; exit 1 }
 Get-Content jbdev-shot.log -Encoding utf8
@@ -30,6 +30,8 @@ if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac file lib=[1-9][0-9]* v
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac use space items=[1-9][0-9]* open=1' -Quiet -Encoding utf8)) { Write-Host '✖ "Use " 를 치자마자 라이브러리 목록이 뜨지 않았습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac use items=[1-9][0-9]* first=GLManager' -Quiet -Encoding utf8)) { Write-Host '✖ Use 다음 라이브러리 목록 (Use GL → GLManager) 이 뜨지 않았습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] edit a\|b\|    // a\|c\|? del=a\|b\|c\|? zoom=150 gut=1' -Quiet -Encoding utf8)) { Write-Host '✖ 편집 메뉴 (줄 복제 · 옮기기 · 주석 · 들여쓰기 · 삭제 · 글자 크기) 결과가 다릅니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern "\[selftest\] lint pre=[1-9][0-9]* block=1 ln=[1-9][0-9]* msg=.*';'" -Quiet -Encoding utf8)) { Write-Host "✖ 실시간 검사: 세미콜론을 뺀 글을 막지 못했습니다 (빨간 줄 · 저장 막기)"; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] lint fixed save=1 ln=0' -Quiet -Encoding utf8)) { Write-Host '✖ 실시간 검사: 고친 뒤에도 저장되지 않았습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'doc jawbreaker.jbl lines=[1-9][0-9]+ ro=1' -Quiet -Encoding utf8)) { Write-Host '✖ 내장 설명서를 읽기 전용으로 열지 못했습니다'; $bad++ }
 if (-not (Test-Path RunGame\RunGame.html)) { Write-Host '✖ HTML 만들기 결과가 없습니다'; $bad++ } elseif (-not (Select-String -Path RunGame\RunGame.html -SimpleMatch 'run ok 2' -Quiet -Encoding utf8)) { Write-Host '✖ HTML 에 프로젝트가 들어가지 않았습니다'; $bad++ }
 if (-not (Test-Path RunGame\RunGame.apk)) { Write-Host '✖ APK 만들기 결과가 없습니다 (☰ → APK 로 변환)'; $bad++ }

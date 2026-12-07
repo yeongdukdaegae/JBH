@@ -1637,6 +1637,7 @@ static Belong *belongAdd(Belong **arr, int *n, const char *id, const char *file)
     return b;
 }
 static int dimsEq(Info *a, int ty, const int *d) { return a->ty == ty && (ty != TY_MATRIX || (a->dims[0] == d[0] && a->dims[1] == d[1])); }
+const char *JB_CHECK_REL;   /* main.c 의 checkSrcOverride 가 정함 */
 void jb_build(void) {
     if (!proj_file(P.main)) jb_fail("", 1, "실행할 .jb 파일이 없습니다: %s", P.main);
     loadTask(P.main);
@@ -1644,6 +1645,11 @@ void jb_build(void) {
         const char *f = P.files[i].path; size_t L = strlen(f);
         if (L < 3 || strcmp(f + L - 3, ".jb") || task_by_path(f)) continue;
         if (hasBelongDecl(P.files[i].text)) loadTask(f);
+    }
+    if (JB_CHECK_REL) {   /* (0.10.0) Dev. 의 실시간 검사: 고치는 파일이 main 에서 닿지 않아도 (sendto · setup 없이) 검사 — .jb = 코드 파일처럼 · .jbl = 문법만 */
+        size_t L = strlen(JB_CHECK_REL); SrcFile *sf = proj_file(JB_CHECK_REL);
+        if (sf && L > 3 && !strcmp(JB_CHECK_REL + L - 3, ".jb") && !task_by_path(sf->path)) loadTask(sf->path);
+        else if (sf && L > 4 && !strcmp(JB_CHECK_REL + L - 4, ".jbl")) (void)parseFile(sf->path, 1);
     }
     for (int i = 0; i < P.ntasks; i++) {   /* jaw.extends 가 돌고 도는지 */
         Module *m = P.tasks[i]; int k = 0;
