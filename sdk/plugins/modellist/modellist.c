@@ -290,7 +290,7 @@ static int parseCode(const char *src) {
         { int inq = 0; for (char *q = b; *q; q++) { if (*q == '"') inq = !inq; else if (!inq && q[0] == '/' && q[1] == '/') { *q = 0; break; } } }
         for (int w = 0; w < 21; w++) { char *q = strstr(b, names[w]); if (!q) continue;
             if (DIM2 ? (w <= 5 || w == 7 || w == 8 || w == 11) : w >= 14) continue;   /* 모드에 맞는 줄만 */
-            Arg A[8]; int n = callArgs(q + strlen(names[w]), A, 8);
+            Arg A[64]; int n = callArgs(q + strlen(names[w]), A, 64);   /* groupizeObj 는 부분 64 개까지 (엔진과 같음) */
             if (w == 14 && n >= 3 && A[0].t == 2 && A[1].t == 1) { Node *d = nodeFor(A[1].s, "rect"); d->p[0] = A[0].v[0]; d->p[1] = A[0].v[1]; d->p[2] = 0; if (A[2].t == 2) { d->s[0] = A[2].v[0]; d->s[1] = A[2].v[1]; d->s[2] = 1; } if (n > 3 && A[3].t == 1 && A[3].s[0] == '#') snprintf(d->color, 8, "%s", A[3].s); got++; }
             else if (w == 15 && n >= 3 && A[0].t == 2 && A[1].t == 1) { Node *d = nodeFor(A[1].s, "circle"); d->p[0] = A[0].v[0]; d->p[1] = A[0].v[1]; d->p[2] = 0; d->s[0] = d->s[1] = 2 * A[2].v[0]; d->s[2] = 1; if (n > 3 && A[3].t == 1 && A[3].s[0] == '#') snprintf(d->color, 8, "%s", A[3].s); got++; }
             else if (w == 16 && n >= 5) { int np = 0; double P[4][2]; int ii = -1; for (int k = 0; k < n; k++) { if (A[k].t == 2 && np < 4 && ii < 0) { P[np][0] = A[k].v[0]; P[np][1] = A[k].v[1]; np++; } else if (A[k].t == 1 && ii < 0) ii = k; }
