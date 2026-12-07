@@ -1838,8 +1838,11 @@ static void render3dIn(DrawList *dl) {
         /* 바닥: 꼭짓점이 모두 같은 높이인 모델 (setPlane · 평평한 메쉬) 을 눈이 위에서 볼 때 — 깊이 버퍼가 없으므로 바닥은 그 위의 것보다 먼저 그림 (닿은 물체 아랫부분이 가려지지 않게) */
         T3_GROUND = -1;
         if (md->nv >= 3) {
-            double y0 = W[0][1], y1 = y0; for (int k = 1; k < md->nv; k++) { y0 = fmin(y0, W[k][1]); y1 = fmax(y1, W[k][1]); }
-            if (y1 - y0 <= 1e-4 * (1 + fabs(y0)) && C3E[1] > y1) {
+            double y0 = W[0][1], y1 = y0, x0 = W[0][0], x1 = x0, z0 = W[0][2], z1 = z0;
+            for (int k = 1; k < md->nv; k++) { y0 = fmin(y0, W[k][1]); y1 = fmax(y1, W[k][1]); x0 = fmin(x0, W[k][0]); x1 = fmax(x1, W[k][0]); z0 = fmin(z0, W[k][2]); z1 = fmax(z1, W[k][2]); }
+            /* (0.9.8) 얇은 판 (setCube 바닥 · 납작한 그림자 원판) 도 바닥 — 두께가 가로 · 깊이의 2% 이하 · 0.25 이하면 윗면 높이 (y1) 의 바닥으로 */
+            double th = y1 - y0, sp = fmin(x1 - x0, z1 - z0);
+            if ((th <= 1e-4 * (1 + fabs(y0)) || (th <= 0.02 * sp && th <= 0.25)) && C3E[1] > y1) {
                 int g = -1; for (int k = 0; k < nG3; k++) if (fabs(G3[k] - y1) <= 1e-4 * (1 + fabs(y1))) g = k;
                 if (g < 0 && nG3 < 64) { G3[nG3] = y1; g = nG3++; }
                 T3_GROUND = g;
