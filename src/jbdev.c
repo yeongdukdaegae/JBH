@@ -3796,7 +3796,13 @@ static void emuShot(void) {
             emuShotSave(L"rig-ed");   /* 에디터 전체 (코드 · 에뮬 탭 · 오른쪽 칸) */
             int fb = emuClick(L"전체화면"); stPump(1500); ec(c, r, sizeof r); stPump(800);
             emuShotSave(L"rig"); logLine(L"[emushot] rig full=%d edit=%d tool=%d sel=%d", fb, eb, t, sc);
-            emuClick(L"편집 끝"); stPump(500); emuClick(L"화면 복귀"); stPump(800); } }
+            emuClick(L"편집 끝"); stPump(500);
+            {   /* (0.9.8) 「카메라 벗어나기」 → 왼쪽 끌기로 돌리고 휠로 멀리 → 게임 카메라 = 카메라 아이콘 → 「카메라 맞추기」 */
+                int cf = emuClick(L"카메라 벗어나기"); stPump(800);
+                int m1 = ec("mouse down 300 300", r, sizeof r); for (int k = 1; k <= 6; k++) { snprintf(c, sizeof c, "mouse move %d 300", 300 + k * 30); ec(c, r, sizeof r); stPump(30); } ec("mouse up 480 300", r, sizeof r);
+                ec("mouse wheel -6", r, sizeof r); stPump(1200); char st[256] = ""; ec("state", st, sizeof st);
+                emuShotSave(L"camfree"); int cb = emuClick(L"카메라 맞추기"); stPump(800); char st2[256] = ""; ec("state", st2, sizeof st2);
+                logLine(L"[emushot] camfree btn=%d mouse=%d fit=%d state=%hs back=%hs", cf, m1, cb, st, st2); } emuClick(L"화면 복귀"); stPump(800); } }
     cmdStop(); stPump(1500);
     wchar_t p[MAX_PATH + 8]; int Lg = GetWindowTextLengthW(hLog); wchar_t *w = malloc((Lg + 1) * sizeof(wchar_t)); GetWindowTextW(hLog, w, Lg + 1);
     DWORD m; char *b = wideToUtf8(w, &m); _snwprintf(p, MAX_PATH + 8, L"%ls.log", SELFOUT); p[MAX_PATH + 7] = 0; writeFileA(p, b, m); free(w); free(b);

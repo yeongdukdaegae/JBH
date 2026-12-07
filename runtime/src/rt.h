@@ -174,11 +174,12 @@ extern int BOX_VIS;   /* jook.setBoxVisible */
 extern int OJE_RMODE; extern double OJE_RDIST; extern double OJE_EXR; extern int OJE_AA;   /* oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음) · setExRender (흐리게 시작하는 거리 · 0 = 끔) · setAntiAliasing */
 int gfx_oje(void);
 void gfx_emu_cmd(const char *cmd, char *out, int cap);   /* (0.9.6b) Emulator 편집 채널 (GIL 안 · emu.c) */
-extern int EMU_CAM_ON; extern Cam3 EMU_CAM; extern const char *EMU_OUTLINE;
+extern int EMU_CAM_ON, EMU_FREE; extern Cam3 EMU_CAM; extern const char *EMU_OUTLINE;
 extern int EMU_EDIT, EMU_TOOL, EMU_SEQ;
 extern int EMU_OVL, EMU_MLREQ, EMU_EDITP, EMU_NMSEL, EMU_NGLOW; extern const char *EMU_MSEL[32], *EMU_GLOW[32];   /* (0.9.7a) 오버레이 · 다중 선택 · 발광 */
 struct Obj; int gfx_emu_glow(struct Obj **v, int *col, int cap);
 int gfx_emu_pivot(double *p, double *R, double *s, double *rot, int *dim);
+int gfx_yun_cams(double (*eye)[3], double (*at)[3], int *mainIx, int cap); int gfx_kef_cam_path(int a, double (*out)[3], int cap, double (*kf)[3], int kcap, int *nk);   /* (0.9.8) Emulator 카메라 아이콘 · 카메라 키프레임 */
 int gfx_kef_route_n(void); int gfx_kef_route(int r, double (*out)[3], int cap, double (*kf)[3], int kcap, int *nk);   /* (0.9.8 KefRame) 경로 꺾은선 · 키프레임 자리 (Emulator 그림) */
 int gfx_emu_grp_pivots(double (*out)[3], int max);   /* (0.9.7a) 피벗 도구 + 묶음 = 부분마다 피벗 */   /* dim 2 = 2D · 3 = 3D · 4 = 3D 묶음 · 5 = 2D UI */
 void rd_emu_mouse(int kind, double x, double y, int fromSdl);   /* (0.9.6b) 편집 모드 마우스 (0 down · 1 move · 2 up · 3/4 오른쪽 · 5/6 가운데 · 7 휠) */

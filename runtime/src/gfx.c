@@ -5162,7 +5162,7 @@ static int boxCall(Node *c, Env *env, const char *n) {
  *   model id → ModelList 로 넘길 모델 (node · face 줄 · emuModel)
  *   gizmo → 손잡이 가운데 · 축 끝 (창 픽셀)
  *   mouse down|move|up|rdown|rup|mdown|mup X Y · mouse wheel D — 편집 모드의 마우스와 같은 길 (시험 · render.c rd_emu_mouse) */
-int EMU_CAM_ON; Cam3 EMU_CAM; const char *EMU_OUTLINE; int EMU_EDIT, EMU_TOOL, EMU_SEQ;
+int EMU_CAM_ON, EMU_FREE; Cam3 EMU_CAM; const char *EMU_OUTLINE; int EMU_EDIT, EMU_TOOL, EMU_SEQ;
 /* (0.9.7a) 오버레이 (게임 화면 우클릭) · 다중 선택 (가운데 클릭) · 발광 (오브젝트 창) — render.c 가 그림
  *   ovl on|off · msel [id…] (바꿈) · msel+ id (넣거나 뺌) · glow [id…] (그 오브젝트 + 하위 · 빈 것 = 끔) · mlreq = ModelList 열기 요청 횟수 (오버레이 단추) */
 int EMU_OVL, EMU_MLREQ, EMU_EDITP, EMU_PREVTOOL, EMU_NMSEL, EMU_NGLOW; const char *EMU_MSEL[32], *EMU_GLOW[32];   /* EDIT = 편집 모드 (마우스 · 키를 게임 대신 손잡이로) · TOOL 0 옮기기 1 크기 2 돌리기 · SEQ = 바뀐 횟수 (플러그인이 다시 읽음) */
@@ -5252,7 +5252,11 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
         redraw(); snprintf(out, cap, "ok"); return;
     }
     if (!strcmp(w[0], "cam")) {
-        if (n >= 2 && !strcmp(w[1], "off")) { EMU_CAM_ON = 0; redraw(); snprintf(out, cap, "ok"); return; }
+        if (n >= 2 && !strcmp(w[1], "off")) { EMU_CAM_ON = 0; EMU_FREE = 0; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
+        if (n >= 2 && !strcmp(w[1], "free") && !anyOje) { snprintf(out, cap, "err 3D 장면 (obJector) 이 아닙니다"); return; }
+        if (n >= 2 && !strcmp(w[1], "free")) {   /* (0.9.8) 카메라 벗어나기: 지금 게임 카메라 자리에서 자유 시점 (왼쪽 끌기 돌리기 · 가운데 끌기 옮기기 · 휠) · 게임 카메라는 아이콘으로 · 「cam off」 = 카메라 맞추기 */
+            if (!EMU_CAM_ON) { EMU_CAM = CAM3; if (CAM3.zoom > 0 && CAM3.zoom != 1) for (int q = 0; q < 3; q++) EMU_CAM.eye[q] = CAM3.at[q] + (CAM3.eye[q] - CAM3.at[q]) / CAM3.zoom; EMU_CAM.zoom = 1; EMU_CAM.roll = 0; EMU_CAM_ON = 1; }
+            EMU_FREE = 1; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
         if (n >= 2 && !strcmp(w[1], "get")) { Cam3 *c = EMU_CAM_ON ? &EMU_CAM : &CAM3; snprintf(out, cap, "ok\t%g\t%g\t%g\t%g\t%g\t%g\t%g", c->eye[0], c->eye[1], c->eye[2], c->at[0], c->at[1], c->at[2], c->fov); return; }
         if (n >= 8 && !strcmp(w[1], "on")) {
             if (!EMU_CAM_ON) EMU_CAM = CAM3;
@@ -5262,7 +5266,7 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
             memcpy(EMU_CAM.eye, v, sizeof(double) * 3); memcpy(EMU_CAM.at, v + 3, sizeof(double) * 3); if (got >= 7 && v[6] >= 5 && v[6] <= 170) EMU_CAM.fov = v[6];
             EMU_CAM.zoom = 1; EMU_CAM.roll = 0; EMU_CAM_ON = 1; redraw(); snprintf(out, cap, "ok"); return;
         }
-        snprintf(out, cap, "err cam on … · cam off · cam get"); return;
+        snprintf(out, cap, "err cam on … · cam free · cam off · cam get"); return;
     }
     if (!strcmp(w[0], "outline") || !strcmp(w[0], "sel")) { EMU_OUTLINE = n >= 2 ? jb_in(w[1]) : NULL; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }
     if (!strcmp(w[0], "edit") && n >= 2) { EMU_EDIT = EMU_EDITP = !strcmp(w[1], "on"); if (!EMU_EDIT) EMU_OVL = 0; EMU_SEQ++; redraw(); snprintf(out, cap, "ok"); return; }   /* EDITP = 플러그인 「편집」 (오버레이를 닫아도 그대로) */
@@ -6903,6 +6907,21 @@ static int kefCall(Node *c, Env *env, const char *n) {
 #undef IS
 /* Emulator · ModelList 가 경로를 그릴 때 (gfx_kef_paths): 경로마다 꺾은선 점 · 키프레임 자리 */
 int gfx_kef_route_n(void) { return nKRT; }
+int gfx_yun_cams(double (*eye)[3], double (*at)[3], int *mainIx, int cap) {   /* (0.9.8) Emulator 카메라 아이콘: YunMint 카메라 (없으면 0 · 메인 = CAM3) */
+    *mainIx = -1; if (!yunOn) return 0; int n = 0;
+    for (int i = 0; i < nYun && n < cap; i++, n++) { Cam3 *k = ycam(i); memcpy(eye[n], k->eye, sizeof(double) * 3); memcpy(at[n], k->at, sizeof(double) * 3); if (i == yunMain) *mainIx = n; }
+    return n;
+}
+int gfx_kef_cam_path(int a, double (*out)[3], int cap, double (*kf)[3], int kcap, int *nk) {   /* (0.9.8) 카메라 애니메이션 a 번째 (cam.*) 의 눈 자리 꺾은선 · 키프레임 자리 — 없으면 -1 */
+    int k = -1; KAnim *A = NULL; for (int i = 0; i < nKAN; i++) if (kCamIx(KAN[i].owner) >= 0 && ++k == a) { A = &KAN[i]; break; }
+    *nk = 0; if (!A) return -1; int has = 0; for (int i = 0; i < A->ntr; i++) if (A->tr[i].ty == 1) has = 1; if (!has) return 0;
+    Cam3 *c = ycam(kCamIx(A->owner)); double e0[3]; memcpy(e0, c->eye, sizeof e0);
+    for (int i = 0; i < nKCI; i++) if (KCI[i].alive && KCI[i].A == A) memcpy(e0, KCI[i].e0, sizeof e0);
+    double mx = kAnimMax(A); int n = 0;
+    for (int s = 0; s <= 64 && n < cap; s++) { double v[3]; memcpy(v, e0, sizeof v); kTrackVal(A, A->owner, 1, mx * s / 64, v, 3); memcpy(out[n++], v, sizeof v); }
+    for (int p = 0; p < A->np && *nk < kcap; p++) { double v[3]; memcpy(v, e0, sizeof v); kTrackVal(A, A->owner, 1, A->pms[p], v, 3); memcpy(kf[(*nk)++], v, sizeof v); }
+    return n;
+}
 int gfx_kef_route(int r, double (*out)[3], int cap, double (*kf)[3], int kcap, int *nk) {
     if (r < 0 || r >= nKRT) return 0; const char *E[256]; int V[256], nE, n = kPath(&KRT[r], E, &nE, V);
     int m = n < cap ? n : cap; memcpy(out, KPP, sizeof(*KPP) * m); *nk = 0; for (int i = 0; i < nE && *nk < kcap; i++) { memcpy(kf[*nk], KPP[V[i]], sizeof(double) * 3); (*nk)++; } return m;

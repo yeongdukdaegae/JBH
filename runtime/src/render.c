@@ -2019,6 +2019,34 @@ static void gzDraw3(const double *c, const double *R, const double *rot, int grp
     }
     if (EMU_TOOL == 3) gzPivotMark(cx, cy);
 }
+#ifndef JB_WASM
+static void camIcon(const double *eye, const double *at, double s, int main) {   /* 몸통 (상자) + 필름 통 둘 + 렌즈 (앞으로 벌어진 사각뿔) · 보는 곳까지 점선 */
+    double f[3] = {at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]}, L = sqrt(dot3(f, f)); if (L < 1e-9) return; for (int q = 0; q < 3; q++) f[q] /= L;
+    double up[3] = {0, 1, 0}, r[3], u[3]; cross3(f, up, r); if (sqrt(dot3(r, r)) < 1e-6) { double z[3] = {0, 0, 1}; cross3(f, z, r); } norm3(r); cross3(r, f, u);
+    if (main) SDL_SetRenderDrawColor(ren, 120, 220, 255, 255); else SDL_SetRenderDrawColor(ren, 170, 180, 200, 255);
+    double c[3], P[8][3]; for (int q = 0; q < 3; q++) c[q] = eye[q] - f[q] * s * 0.55;
+    for (int k = 0; k < 8; k++) { double a = k & 1 ? 0.32 : -0.32, b = k & 2 ? 0.26 : -0.26, d = k & 4 ? 0.5 : -0.5; for (int q = 0; q < 3; q++) P[k][q] = c[q] + (r[q] * a + u[q] * b + f[q] * d) * s; }
+    for (int k = 0; k < 8; k++) for (int b = 1; b < 8; b <<= 1) if (!(k & b)) wline(P[k], P[k | b]);
+    for (int w = 0; w < 2; w++) { double o[3], prev[3]; for (int q = 0; q < 3; q++) o[q] = c[q] + u[q] * s * 0.5 + f[q] * s * (w ? 0.24 : -0.26);   /* 필름 통 (원) */
+        for (int i = 0; i <= 16; i++) { double t = i * M_PI / 8, p[3]; for (int q = 0; q < 3; q++) p[q] = o[q] + (u[q] * cos(t) + f[q] * sin(t)) * s * 0.24; if (i) wline(prev, p); memcpy(prev, p, sizeof p); } }
+    double E[4][3]; for (int k = 0; k < 4; k++) { double a = k & 1 ? 0.3 : -0.3, b = k & 2 ? 0.24 : -0.24; for (int q = 0; q < 3; q++) E[k][q] = eye[q] + (f[q] * 0.45 + r[q] * a + u[q] * b) * s; }
+    double B[3]; for (int q = 0; q < 3; q++) B[q] = eye[q] - f[q] * s * 0.05;
+    for (int k = 0; k < 4; k++) wline(B, E[k]); wline(E[0], E[1]); wline(E[1], E[3]); wline(E[3], E[2]); wline(E[2], E[0]);
+    SDL_SetRenderDrawColor(ren, main ? 120 : 170, main ? 220 : 180, 255, 110);
+    for (int i = 0; i < 24; i += 2) { double a[3], b[3]; for (int q = 0; q < 3; q++) { a[q] = eye[q] + (at[q] - eye[q]) * i / 24.0; b[q] = eye[q] + (at[q] - eye[q]) * (i + 1) / 24.0; } wline(a, b); }
+}
+static void emuCamIcons(const Cam3 *game) {
+    double ve[3] = {CAM3.eye[0], CAM3.eye[1], CAM3.eye[2]};
+    static double E[16][3], A[16][3]; int mi = -1, n = gfx_yun_cams(E, A, &mi, 16);
+    if (!n) { memcpy(E[0], game->eye, sizeof E[0]); memcpy(A[0], game->at, sizeof A[0]); n = 1; mi = 0; }
+    else if (mi >= 0) { memcpy(E[mi], game->eye, sizeof E[mi]); memcpy(A[mi], game->at, sizeof A[mi]); }
+    for (int i = 0; i < n; i++) { double d[3] = {E[i][0] - ve[0], E[i][1] - ve[1], E[i][2] - ve[2]}, s = fmin(3, fmax(0.25, sqrt(dot3(d, d)) * 0.06)); camIcon(E[i], A[i], s, i == mi); }
+    static double rp[80][3], kp[64][3];
+    for (int a = 0; ; a++) { int nk = 0, m = gfx_kef_cam_path(a, rp, 80, kp, 64, &nk); if (m < 0) break;   /* 카메라 키프레임: 눈이 지나는 길 (하늘색) · 키프레임 (마름모) */
+        SDL_SetRenderDrawColor(ren, 120, 220, 255, 255); for (int i = 1; i < m; i++) wline(rp[i - 1], rp[i]);
+        for (int i = 0; i < nk; i++) { float x, y; if (!w3s(kp[i], &x, &y)) continue; for (int t = -6; t <= 6; t++) { float h = 6 - fabsf((float)t); SDL_FPoint q[2] = {{x - h, y + t}, {x + h, y + t}}; SDL_RenderDrawLinesF(ren, q, 2); } } }
+}
+#endif
 static void gzDraw2(float cx, float cy, double ppu, double ang) {   /* 2D (화면 픽셀 · 위 = +y) */
     GZ.on = 1; GZ.dim = 2; GZ.o[0] = cx; GZ.o[1] = cy; GZ.L = 80 / (ppu > 1e-9 ? ppu : 1);
     double a = EMU_TOOL == 1 ? ang * D2R : 0;
@@ -2248,6 +2276,9 @@ void rd_paint(void) {
             for (int i = 0; i < n; i++) { float x, y; if (!w3s(rp[i], &x, &y)) { has = 0; continue; } if (has) { L[1].x = x; L[1].y = y; SDL_RenderDrawLinesF(ren, L, 2); L[0].y += 1; L[1].y += 1; SDL_RenderDrawLinesF(ren, L, 2); } L[0].x = x; L[0].y = y; has = 1; }
             for (int i = 0; i < nk; i++) { float x, y; if (!w3s(kp[i], &x, &y)) continue; for (int t = -6; t <= 6; t++) { float h = sqrtf((float)(36 - t * t)); SDL_FPoint q[2] = {{x - h, y + t}, {x + h, y + t}}; SDL_RenderDrawLinesF(ren, q, 2); } } }
     }
+#ifndef JB_WASM
+    if (EMU_CAM_ON && gfx_oje()) emuCamIcons(&camSave);   /* (0.9.8) 카메라 벗어나기: 게임 카메라 = 카메라 모양 아이콘 · 카메라 키프레임 길 */
+#endif
     if (EMU_CAM_ON) CAM3 = camSave;
     int plainTo = 0;   /* 합치지 않기로 한 묶음의 끝 — 그 안은 다시 셈하지 않고 하나씩 그림 */
     for (int i = 0; i < dl.n; i++) {
@@ -2502,7 +2533,7 @@ static void toUnits(int x, int y, double *ux, double *uy) {
 void rd_to_units(int x, int y, double *ux, double *uy) { toUnits(x, y, ux, uy); }   /* (0.9.6b) Emulator pick */
 /* (0.9.6b) Emulator 편집 모드의 마우스 — 왼쪽: 손잡이를 끌면 옮기기 · 크기 · 돌리기 / 빈 곳을 누르면 고르기 (같은 것을 또 누르면 한 단계 안쪽: 묶음 → 부분)
  *   오른쪽 끌기 = 자유 시점 돌리기 · 가운데 끌기 = 옮기기 · 휠 = 가까이 / 멀리 · Ctrl = 눈금 (0.5 · 15° · 0.1 배) */
-static struct { int drag, axis, moved; double m0[2], last[2], p0[3], s0[3], r0[3], a0, c0[2]; } GD;
+static struct { int drag, axis, moved, lpick; double m0[2], last[2], p0[3], s0[3], r0[3], a0, c0[2]; } GD;
 static int EMU_CAMAUTO, OVLPAUSED;   /* (0.9.7a) 멈춘 동안 돌린 시점 (계속하면 게임 카메라로) · 오버레이가 멈춤 */
 static double gzSeg(double px, double py, double x0, double y0, double x1, double y1) {
     double dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy, t = L > 1e-9 ? ((px - x0) * dx + (py - y0) * dy) / L : 0; if (t < 0) t = 0; if (t > 1) t = 1;
@@ -2573,6 +2604,7 @@ void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
         { int t = gtmHit(px, py); if (t >= 0) { static const char *TN[4] = {"tool move", "tool scale", "tool rot", "tool pivot"}; char rep[64]; gfx_emu_cmd(TN[t], rep, sizeof rep); emu_dirty(); return; } }
         int k = gzHit(px, py); double R[9]; int gd = 0;
         if (k >= 0 && gfx_emu_pivot(GD.p0, R, GD.s0, GD.r0, &gd)) { GD.drag = 1; GD.axis = k; GD.m0[0] = px; GD.m0[1] = py; GD.a0 = atan2(-(py - GZ.o[1]), px - GZ.o[0]); return; }
+        if (EMU_FREE && gfx_oje() && GD.lpick != 2) { GD.drag = 3; GD.lpick = 1; GD.moved = 0; GD.c0[0] = GD.last[0] = px; GD.c0[1] = GD.last[1] = py; return; }   /* (0.9.8) 카메라 벗어남: 왼쪽 끌기 = 돌리기 · 그냥 누르면 (편집 중) 고르기 */
         char cmd[64], rep[1024]; snprintf(cmd, sizeof cmd, "pick %d %d", (int)x, (int)y); gfx_emu_cmd(cmd, rep, sizeof rep);
         char *ids[16]; int n = 0; for (char *q = strchr(rep, '\t'); q && n < 16; q = strchr(q, '\t')) { *q++ = 0; ids[n++] = q; }
         for (int i = 0; i < n; i++) { char *e = strchr(ids[i], '\t'); if (e) *e = 0; }
@@ -2581,12 +2613,12 @@ void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
         snprintf(cmd, sizeof cmd, "sel %s", pick ? pick : ""); gfx_emu_cmd(cmd, rep, sizeof rep); emu_dirty(); return;
     }
     if (kind == 4 || kind == 6) { int click = GD.drag == kind - 1 && !GD.moved; GD.drag = 0; if (click) emuClick(kind == 6, x, y); return; }   /* (0.9.7a) 움직이지 않고 뗌 = 누름 (우클릭 · 가운데 클릭) */
-    if (kind == 2) { GD.drag = 0; return; }
+    if (kind == 2) { int click = GD.lpick && GD.drag == 3 && !GD.moved; GD.drag = 0; GD.lpick = 0; if (click && EMU_EDIT) { GD.lpick = 2; rd_emu_mouse(0, x, y, 0); GD.drag = 0; GD.lpick = 0; } return; }
     if (kind == 3 || kind == 5) { GD.drag = kind; GD.moved = 0; GD.c0[0] = GD.last[0] = px; GD.last[1] = GD.c0[1] = py; return; }   /* 시점은 끌기 시작할 때 (누르기만 하면 그대로) */
-    if (kind == 7) { if (!gfx_oje() || !(EMU_EDIT || RT_PAUSE)) return; if (!EMU_CAM_ON && !EMU_EDIT) EMU_CAMAUTO = 1; emuCamInit(); double f = pow(0.88, x); for (int q = 0; q < 3; q++) EMU_CAM.eye[q] = EMU_CAM.at[q] + (EMU_CAM.eye[q] - EMU_CAM.at[q]) * f; EMU_SEQ++; emu_dirty(); return; }
+    if (kind == 7) { if (!gfx_oje() || !(EMU_EDIT || RT_PAUSE || EMU_FREE)) return; if (!EMU_CAM_ON && !EMU_EDIT) EMU_CAMAUTO = 1; emuCamInit(); double f = pow(0.88, x); for (int q = 0; q < 3; q++) EMU_CAM.eye[q] = EMU_CAM.at[q] + (EMU_CAM.eye[q] - EMU_CAM.at[q]) * f; EMU_SEQ++; emu_dirty(); return; }
     if (kind != 1 || !GD.drag) return;
     if (GD.drag == 3 || GD.drag == 5) {   /* 자유 시점 */
-        if (!GD.moved) { if (fabs(px - GD.c0[0]) + fabs(py - GD.c0[1]) < 5) return; if (!gfx_oje() || !(EMU_EDIT || RT_PAUSE)) { GD.drag = 0; return; }   /* 실행 중 (편집 아님) 에는 게임 카메라 그대로 */
+        if (!GD.moved) { if (fabs(px - GD.c0[0]) + fabs(py - GD.c0[1]) < 5) return; if (!gfx_oje() || !(EMU_EDIT || RT_PAUSE || EMU_FREE)) { GD.drag = 0; return; }   /* 실행 중 (편집 아님) 에는 게임 카메라 그대로 */
             GD.moved = 1; if (!EMU_CAM_ON && !EMU_EDIT) EMU_CAMAUTO = 1; emuCamInit(); }
         double dx = px - GD.last[0], dy = py - GD.last[1]; GD.last[0] = px; GD.last[1] = py;
         double v[3] = {EMU_CAM.eye[0] - EMU_CAM.at[0], EMU_CAM.eye[1] - EMU_CAM.at[1], EMU_CAM.eye[2] - EMU_CAM.at[2]}, r = sqrt(dot3(v, v)); if (r < 1e-9) r = 1e-9;
@@ -2763,7 +2795,7 @@ void rd_poll(void) {
     keyScript();
     EMU(emu_poll());
 #ifndef JB_WASM
-    if (EMU_CAMAUTO && !RT_PAUSE && !EMU_EDIT) { EMU_CAMAUTO = 0; if (EMU_CAM_ON) { EMU_CAM_ON = 0; EMU_SEQ++; } }   /* (0.9.7a) 멈춘 동안 돌린 시점 → 계속하면 게임 카메라 */
+    if (EMU_CAMAUTO && !RT_PAUSE && !EMU_EDIT && !EMU_FREE) { EMU_CAMAUTO = 0; if (EMU_CAM_ON) { EMU_CAM_ON = 0; EMU_SEQ++; } }   /* (0.9.7a) 멈춘 동안 돌린 시점 → 계속하면 게임 카메라 */
 #endif
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
@@ -2774,7 +2806,8 @@ void rd_poll(void) {
             int b = e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP ? e.button.button : 0;
             if (b == SDL_BUTTON_RIGHT || b == SDL_BUTTON_MIDDLE) { rd_emu_mouse((b == SDL_BUTTON_RIGHT ? 3 : 5) + (e.type == SDL_MOUSEBUTTONUP), e.button.x, e.button.y, 1); continue; }
             if (e.type == SDL_MOUSEMOTION && GD.drag) { rd_emu_mouse(1, e.motion.x, e.motion.y, 1); if (GD.moved) continue; }
-            if (e.type == SDL_MOUSEWHEEL && RT_PAUSE && gfx_oje()) { double d = e.wheel.preciseY; if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) d = -d; rd_emu_mouse(7, d, 0, 1); continue; }
+            if (EMU_FREE && gfx_oje() && (b == SDL_BUTTON_LEFT || (e.type == SDL_MOUSEMOTION && GD.drag))) { rd_emu_mouse(b ? (e.type == SDL_MOUSEBUTTONUP ? 2 : 0) : 1, b ? e.button.x : e.motion.x, b ? e.button.y : e.motion.y, 1); continue; }   /* (0.9.8) 카메라 벗어남: 왼쪽은 시점 (게임에 안 넘김) */
+            if (e.type == SDL_MOUSEWHEEL && (RT_PAUSE || EMU_FREE) && gfx_oje()) { double d = e.wheel.preciseY; if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) d = -d; rd_emu_mouse(7, d, 0, 1); continue; }
         }
         if (EMU_EDIT) {   /* (0.9.6b) 편집 모드: 마우스 · 키는 게임에 넘기지 않음 (W 옮기기 · E 돌리기 · R 크기 · T 피벗 · Esc 고르기 풀기 · 오른쪽 위 단추 넷도 같음) */
             int wd = 0;

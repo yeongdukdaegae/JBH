@@ -128,5 +128,10 @@
   "OBJ_GROUP": "group",
   "OBJ_CLEAR": "Clear highlight",
   "OBJ_GLOW": "Highlighting \"%ls\" and its children.",
-  "OBJ_GLOWOFF": "Highlight cleared."
+  "OBJ_GLOWOFF": "Highlight cleared.",
+  "BTN_CAMFREE": "Leave camera",
+  "BTN_CAMFIT": "Fit camera",
+  "ST_CAMFREE": "Left the camera — left drag = orbit · middle drag = pan · wheel = zoom · right click = select · the game camera is shown as a camera icon.",
+  "ST_CAMFIT": "Back to the game camera.",
+  "ED_CAMFAIL": "You can leave the camera only while a 3D game is running."
 }
