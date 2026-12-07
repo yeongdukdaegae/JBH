@@ -128,5 +128,10 @@
   "OBJ_GROUP": "群組",
   "OBJ_CLEAR": "取消醒目提示",
   "OBJ_GLOW": "醒目提示「%ls」及其子物件。",
-  "OBJ_GLOWOFF": "已取消醒目提示。"
+  "OBJ_GLOWOFF": "已取消醒目提示。",
+  "BTN_CAMFREE": "離開相機",
+  "BTN_CAMFIT": "對準相機",
+  "ST_CAMFREE": "已離開相機 — 左鍵拖曳 = 旋轉 · 中鍵拖曳 = 平移 · 滾輪 = 縮放 · 右鍵 = 選擇 · 遊戲相機以相機圖示顯示。",
+  "ST_CAMFIT": "已回到遊戲相機。",
+  "ED_CAMFAIL": "只有在 3D 遊戲執行時才能離開相機。"
 }

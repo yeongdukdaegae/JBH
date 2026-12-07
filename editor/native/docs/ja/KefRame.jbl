@@ -1,0 +1,95 @@
+// KefRame — キーフレーム · アニメーション · ボーン (読み取り専用マニュアル · wakppuBall のサブライブラリ)
+// オブジェクトをキーフレームの経路に沿って動かし、グループのパーツを回転 · 移動 · 拡大縮小する時間同期 (ms) アニメーションを作ります。
+// ※ ModelList プラグインが必要です — キーフレーム一覧 · 緑の経路 · 下のアニメーションサイドバー (タイムライン) はプラグインにあります。
+//   なくてもゲームは動きます (EXE · HTML · APK) が、位置と時間をすべて手で書くことになり、とても手間がかかります。
+//
+// ── Use ────────────────────────────────
+//   Use DisPlayer call dis;     (または Use obJector call oje;)
+//   Use wakppuBall call wak;    KefRame は wakppuBall のサブライブラリ — 両方必要です
+//   Use KefRame call kef;
+//   2D = [x, y] · 3D = [x, y, z] · どの命令も待ちません (次の行がすぐ実行されます)
+//
+// ── ポイント · キーフレーム ─────────────
+//   dis.setPoint([x, y], "id");            2D ポイント (見えない · もう一度書くと移動)
+//   oje.setPoint([x, y, z], "id");         3D ポイント (以前の形 oje.setPoint("id", [x, y, z]) も使えます)
+//   kef.setKeyFrame("id");                 ポイントをキーフレームにします
+//   kef.setMiddlePoint(["a", "b"], [x, y(, z)], "id");   a と b の間にキーフレームを挿入 (ポイントも作ります)
+//   kef.setCurve(["a", "b", "c"], n);      三つのキーフレームを通る曲線 y = A + B(x − C)ⁿ
+//                                    · 1 = 円 (弧) · 2 以上 = n 次曲線 · −1 = 分数曲線 · 小数 = 無理曲線 · 0 = エラー
+//                                    · 3D では三点の平面上 (y = 上方向をその平面に投影) · そのような曲線がなければエラー
+//
+// ── 経路 ───────────────────────────────
+//   kef.setObjKef(["k1", "k2", …], "objid", "routeid");
+//                                    オブジェクトを経路に結び付けます — 今の位置と最初のキーフレームの差だけずれて従います
+//                                    · コード · 衝突でオブジェクトが動いてもキーフレームは変わりません (ずれは保たれます)
+//   kef.outObjKef("routeid");              経路を解除
+//   kef.moveasKef("objid", "routeid", 速さ, イージング(, "到着キーフレーム"));
+//                                    経路に沿って移動 — 速さ = 経路の接線方向の単位/秒 (負 = 逆向き) · イージング = moveEase の 0 ~ 6
+//                                    · 到着を省くと終点まで (逆向きなら始点まで)
+//   kef.telePortObj("objid", "kfid");      そのキーフレーム (+ ずれ) へすぐ移動
+//   kef.setObjAnchored("id");              固定 — 物理で動かず影響も受けません (経路 · アニメーションでは動きます) · kef.outObjAnchored("id") = 解除
+//
+// ── アニメーション (時間同期 · ms) ────────
+//   kef.setAnim("objid", "animid");        そのオブジェクト (普通はグループ) が受けるアニメーション
+//   kef.setPoint("pointid", "animid", ms); 時刻ポイント (アニメーション内の ms · サーバー時刻ではありません)
+//   kef.setPointMovement("パーツ", ["p1", "p2"], type, …, イージング);   p1 → p2 間の動き (値はすべて絶対値 · 終値)
+//       1 位置:     kef.setPointMovement("パーツ", ["p1", "p2"], 1, [開始], [終了], イージング);
+//       2 回転:     kef.setPointMovement("パーツ", ["p1", "p2"], 2, "軸", 角度, ラジアンbit, イージング);   軸 = "X" · "Y" · "Z" またはベクトル id
+//       3 大きさ:   kef.setPointMovement("パーツ", ["p1", "p2"], 3, [開始], [終了], イージング);
+//       4 ピボット: kef.setPointMovement("パーツ", ["p1", "p2"], 4, [開始], [終了], イージング);   回転の中心 (パーツ内の位置 · 最初 = jook.setCenter)
+//   kef.playAnim("objid", "animid");       再生 (終わるとその姿勢のまま — stopAnim まで)
+//                                    · 再生中に setSpeed で向きを変えて再び playAnim すると、最初に戻らず今の位置から逆向きに (同じ向きなら最初から)
+//   kef.stopAnim("objid"(, "animid"));     停止 (animid を省くとすべて)
+//   kef.setSpeed(速さ, "id");              id = アニメーション id またはパーツ id · 1 = そのまま · 負 = 逆再生
+//   kef.copyAnimTo("animid", "objid");     同じアニメーションを別のオブジェクトに
+//                                    ⚠ パーツ id を合わせるのは利用者の役目 — パーツ名が違うと意図しない動きになります
+//   kef.setAnimAnchor("objid", "animid", "パーツ");   アニメーション中そのパーツは可変体 (wak) の揺れを受けません (腕を上げても手が垂れない)
+//   · パーツ id = "グループ.部分" (例: ParkHakDong.Head · ragDoll.1) — '.' の後の id でオブジェクトを探します · パーツがグループなら中身ごと動きます
+//   · 値の基準 = setAnim 時の位置 — オブジェクトが物理 · コードで動くと基準も追従します
+//   · 二つのアニメーションが同じパーツを動かすと、後から始めた方が優先されます
+//
+// ── カメラのキーフレーム (YunMint · 0.9.8) ──
+//   kef.setAnim("cam.名前", "animid");     YunMint カメラが受けるアニメーション (yun.setUpCam(); の後 · "cam.default" = 最初のカメラ)
+//   パーツは "cam.名前" 一つ — type 1 = 目の位置 [x, y, z] · 2 = 回転 ("X" 上下 · "Y" 左右 · "Z" 傾き · 再生開始時の向きが基準)
+//                            3 = 倍率 ([倍率, 倍率, 倍率] · 最初の値) · 4 = 見る点 [x, y, z] (あれば回転の代わり)
+//   kef.playAnim("cam.名前", "animid");  ·  kef.stopAnim · kef.setSpeed · kef.event("cam.名前") も同じ (ポーズはなし)
+//   · 終わりに着くとそこで止まります — その後 yun 命令でさらに動かせます · followObj が有効なら見る向きは followObj が優先
+//
+// ── ポーズ ─────────────────────────────
+//   kef.setPose("objid", "animid", ms) as ("poseid");   その時刻の各パーツ (ピボット · 位置 · 回転 · 大きさ) を保存
+//   kef.loadPose("objid", "poseid") for ms;              ms かけてそのポーズへ (for を省くとすぐ)
+//
+// ── ボーン ─────────────────────────────
+//   kef.setBone("親パーツ", "子パーツ"(, 強さ));   二つのピボットの間をボーンに — 子は親の動きに強さの分だけ従います
+//                                    · 1 = 曲がらない (初期値) · 0 = ボーンなし · その間 = その分だけ曲がる
+//                                    · 子が可変体 (wak.setDeformable) で wak.addBone のボーンがあるとき: 強さが 1 未満で関節にできた隙間の分だけ
+//                                      そのボーンを引きます (関節に近いほど大きく) — 根元は親に付いたまま体が曲がります (その間 wak.moveBone の値は上書き)
+//                                    · ボーン = 階層: アニメーションがなくても、コードで親を動かす · 回すと (oje.setModelPos · setRotation · rotateObj · moveModel) 子が強さの分だけ従います
+//                                      (子がグループなら中身ごと · 衝突はこれまで通りグループ一つ · ModelList のノード欄でも親の下に表示)
+//
+// ── 物理 ───────────────────────────────
+//   · アニメーション中 (stopAnim まで) そのグループは動く他の物体を押すだけで、押し返されません
+//   · 固定された物体 (jook.setAnchor など) に触れるとグループ全体が押されます — ボーンで結ばれたパーツが親ごと引っ張ります
+//   · 大きさ (type 3) は衝突の大きさ (箱 · 球) にも反映されます
+//
+// ── ベクトル (回転軸) ───────────────────
+//   kef.setVector([x, y(, z)], "vid");             直接
+//   kef.setVectorBy(["p1", "p2"], "vid");          二つのポイントから (p1 → p2)
+//   kef.setVectorOf("パーツ", "up" | "front" | "right", "vid");   そのパーツの上 · 前 · 右 (パーツが回ると追従)
+//   kef.vec.vid.X   (Y · Z)  → float    ベクトルの成分 (読み取り専用)
+//   kef.outVector("vid");                          削除
+//
+// ── イベント ───────────────────────────
+//   kef.event("objid")   → string    通過したポイント · キーフレーム id を一つずつ取り出します (なければ "") — 経路は動くオブジェクト、アニメーションは受けたオブジェクト
+//
+// ── 例 ─────────────────────────────────
+//   kef.setAnim("ParkHakDong", "wave");
+//   kef.setPoint("w0", "wave", 0);
+//   kef.setPoint("w1", "wave", 400);
+//   kef.setPointMovement("ParkHakDong.Arm_R", ["w0", "w1"], 2, "Z", 150, false, 1);
+//   kef.setBone("ParkHakDong.Arm_R", "ParkHakDong.Fore_R");
+//   kef.playAnim("ParkHakDong", "wave");
+//   if [kef.event("ParkHakDong") == "w1"]{ … }
+//
+// ── まだ ───────────────────────────────
+//   ラグドール · 記録 · ルートモーション · glTF スキン · IK は今後 · Lite (Web 版) にはまだありません

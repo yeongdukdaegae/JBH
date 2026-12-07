@@ -1037,7 +1037,7 @@ static void findDocs(void) {   /* 내장 설명서: NATDIR\docs\<언어>\*.jbl (
     NDOC = 0; wchar_t dir[MAX_PATH], pat[MAX_PATH];
     _snwprintf(dir, MAX_PATH, L"%ls\\docs\\%ls", NATDIR, LANGCODE[LANG]); dir[MAX_PATH - 1] = 0;
     if (!dirExists(dir)) { _snwprintf(dir, MAX_PATH, L"%ls\\docs\\ko", NATDIR); dir[MAX_PATH - 1] = 0; }
-    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", L"SteamFunk.jbl", L"GLManager.jbl", NULL};
+    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", L"SteamFunk.jbl", L"GLManager.jbl", L"KefRame.jbl", NULL};
     for (int i = 0; ORDER[i] && NDOC < 32; i++) { _snwprintf(pat, MAX_PATH, L"%ls\\%ls", dir, ORDER[i]); pat[MAX_PATH - 1] = 0; if (fileExists(pat)) wcscpy(DOCP[NDOC++], pat); }
     plDocsAdd();   /* 플러그인이 넣은 쪽 */
 }
@@ -1596,6 +1596,12 @@ static void acLoad0(void) {
           if (jbExpIs(lb, nm)) { size_t dl = wcslen(it.detail) + wcslen(T(S_EXP_TAG)) + 8; wchar_t *d2 = malloc(dl * sizeof(wchar_t)); _snwprintf(d2, dl, L"%ls  [%ls]", it.detail, T(S_EXP_TAG)); d2[dl - 1] = 0; it.detail = d2; } }   /* 「시범적 기능」 딱지 */
         ACI = realloc(ACI, sizeof(AcItem) * (NACI + 1)); ACI[NACI++] = it;
     }
+    {   /* (0.9.9) 앞에 따라 나오는 것: var 뒤 = 형식 · Use 이름 / var 형식 뒤 = call */
+        static const wchar_t *TY[8][2] = {{L"int", L"int "}, {L"float", L"float "}, {L"string", L"string "}, {L"bit", L"bit "}, {L"list", L"list "}, {L"compound", L"compound "}, {L"data", L"data "}, {L"matrix", L"matrix[$0] "}};
+        ACI = realloc(ACI, sizeof(AcItem) * (NACI + 9));
+        for (int i = 0; i < 8; i++) { AcItem it = {L"@type", (wchar_t *)TY[i][0], L"keyword", L"", (wchar_t *)TY[i][1], L""}; ACI[NACI++] = it; }
+        AcItem c = {L"@call", L"call", L"keyword", L"", L"call ", L""}; ACI[NACI++] = c;
+    }
 }
 static void acClose(void) { if (hAc && IsWindowVisible(hAc)) ShowWindow(hAc, SW_HIDE); }
 static int acOpen(void) { return hAc && IsWindowVisible(hAc); }
@@ -1614,7 +1620,7 @@ static void acFill(const wchar_t *prefix) {
     SendMessageW(hAc, LB_RESETCONTENT, 0, 0); nAcShown = 0; size_t pl = wcslen(prefix);
     for (int pass = 0; pass < 3; pass++)   /* 앞이 대소문자까지 맞는 것 (U → Use) · 앞이 맞는 것 · 안에 든 것 */
         for (int i = 0; i < NACI && nAcShown < 400; i++) {
-            AcItem *a = &ACI[i]; int want = !wcscmp(acLib, L"*") ? (!wcscmp(a->lib, L"jawbreaker") || !wcscmp(a->lib, L"@stmt")) : !wcscmp(a->lib, acLib);
+            AcItem *a = &ACI[i]; int want = !wcscmp(acLib, L"*") ? (!wcscmp(a->lib, L"jawbreaker") || !wcscmp(a->lib, L"@stmt")) : !wcscmp(acLib, L"@expr") ? !wcscmp(a->lib, L"jawbreaker") : !wcscmp(a->lib, acLib);   /* @expr = 줄 가운데 (식) — 문장 (if · var · Use …) 은 빼고 */
             if (!want) continue;
             int exact = pl && !wcsncmp(a->label, prefix, pl), pre = !_wcsnicmp(a->label, prefix, pl), in = !pre && pl && wcsstr(a->label, prefix);
             if (pass == 0 ? !exact : pass == 1 ? !pre || exact : !in) continue;
@@ -1669,21 +1675,56 @@ static void acAccept(void) {
     if (a->kind && !wcscmp(a->kind, L"keyword") && src[sl - 1] == L'.') { /* obj. · cam. 다음은 이어서 */ }
     if (!wcscmp(a->lib, L"@stmt") && !wcscmp(a->label, L"Use") && caret >= 0) acShow(L"@lib", acStart + caret);   /* Use 를 고르면 바로 라이브러리 목록 */
 }
+/* (0.9.9) 앞에 쓴 것에 따라 목록을 제한: 줄 처음 = 문장 + 기본 · Use ␣ = 라이브러리 · Use 이름 ␣ = call · var ␣ = 형식 · var 형식 ␣ = call
+ *   call · func 뒤 (이름을 지음) = 없음 · 그 밖의 줄 가운데 = 기본 함수만 (@expr) · lib 이 "" 이면 띄우지 않음 */
+static int acWord(const wchar_t **q) { const wchar_t *a = *q; while (iswalnum(**q) || **q == L'_') (*q)++; return (int)(*q - a); }
+static int acSp(const wchar_t **q) { const wchar_t *a = *q; while (**q == L' ' || **q == L'\t') (*q)++; return (int)(*q - a); }
+static void acCtx(const wchar_t *w, int ls, int s, wchar_t *lib) {
+    wchar_t pre[256]; int n = s - ls; if (n < 0) n = 0; if (n > 255) n = 255; wcsncpy(pre, w + ls, n); pre[n] = 0;
+    const wchar_t *q = pre; acSp(&q);
+    if (!*q) { wcscpy(lib, L"*"); return; }
+    if (*q == L'}') { q++; acSp(&q); if (!*q) { wcscpy(lib, L"*"); return; } }   /* } else … */
+    const wchar_t *k = q; int kl = acWord(&q);
+    if ((kl == 3 && !wcsncmp(k, L"Use", 3)) || (kl == 3 && !wcsncmp(k, L"var", 3))) {
+        int isUse = k[0] == L'U'; if (!acSp(&q)) { wcscpy(lib, L"@expr"); return; }
+        if (!*q) { wcscpy(lib, isUse ? L"@lib" : L"@type"); return; }
+        if (*q == L'"') { q++; while (*q && *q != L'"') q++; if (*q) q++; } else if (!acWord(&q)) { wcscpy(lib, L""); return; }   /* Use "파일" · Use c "x.c" */
+        if (*q == L'[') { while (*q && *q != L']') q++; if (*q) q++; }   /* matrix[2, 3] */
+        if (isUse && *q == L' ' ) { const wchar_t *q2 = q; acSp(&q2); if (*q2 == L'"') { q = q2 + 1; while (*q && *q != L'"') q++; if (*q) q++; } }   /* Use c "x.c" */
+        if (!acSp(&q)) { wcscpy(lib, L""); return; }   /* 아직 이름을 치는 중 */
+        if (!*q) { wcscpy(lib, L"@call"); return; }
+        const wchar_t *c = q; int cl = acWord(&q);
+        if (cl == 4 && !wcsncmp(c, L"call", 4) && acSp(&q) && !*q) { wcscpy(lib, L""); return; }   /* call 뒤 = 이름 */
+        if (!*q && !(cl == 4 && !wcsncmp(c, L"call", 4))) { wcscpy(lib, L"@call"); return; }
+        wcscpy(lib, isUse ? L"" : L"@expr"); return;
+    }
+    if ((kl == 4 && !wcsncmp(k, L"func", 4)) && acSp(&q)) { const wchar_t *q2 = q; acWord(&q2); if (!*q2) { wcscpy(lib, L""); return; } }   /* func 이름 */
+    { int L2 = (int)wcslen(pre); while (L2 > 0 && (pre[L2 - 1] == L' ' || pre[L2 - 1] == L'\t')) L2--; if (L2 >= 4 && !wcsncmp(pre + L2 - 4, L"call", 4) && (L2 == 4 || !(iswalnum(pre[L2 - 5]) || pre[L2 - 5] == L'_')) && L2 < (int)wcslen(pre)) { wcscpy(lib, L""); return; } }   /* … save as / call 뒤 이름 */
+    wcscpy(lib, L"@expr");
+}
 /* Ctrl+Space: 지금 단어 (와 앞의 "별칭.") 를 보고 목록을 띄움 */
 static void acManual(void) {
     if (CURD < 0 || langOf(DOCS[CURD].path) != LG_JB) return;   /* 자동완성은 JB 파일만 */
     CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
     int L; wchar_t *w = editTextRE(&L); int s = cr.cpMax; while (s > 0 && (iswalnum(w[s - 1]) || w[s - 1] == L'_')) s--;
     wchar_t lib[64] = L"*";
-    if (s > 0 && w[s - 1] == L'.') { int a = s - 1; while (a > 0 && (iswalnum(w[a - 1]) || w[a - 1] == L'_')) a--; if (!aliasLib(w + a, s - 1 - a, lib)) wcscpy(lib, L"*"); }
-    else { int ls = s; while (ls > 0 && w[ls - 1] != L'\r') ls--; while (w[ls] == L' ' || w[ls] == L'\t') ls++; if (!wcsncmp(w + ls, L"Use ", 4) && ls + 4 <= s) { int sp = 0; for (int q = ls + 4; q < s; q++) if (w[q] == L' ' || w[q] == L'\t') sp = 1; if (!sp) wcscpy(lib, L"@lib"); } }   /* "Use " 바로 다음 단어만 (call 뒤 별칭에는 목록 없음) */
+    if (s > 0 && w[s - 1] == L'.') { int a = s - 1; while (a > 0 && (iswalnum(w[a - 1]) || w[a - 1] == L'_')) a--; if (!aliasLib(w + a, s - 1 - a, lib)) wcscpy(lib, L""); }   /* 모르는 별칭. = 목록 없음 (0.9.9 · 예전: 기본 목록) */
+    else { int ls = s; while (ls > 0 && w[ls - 1] != L'\r') ls--; acCtx(w, ls, s, lib); }
     free(w);
-    acShow(lib, s);
+    if (lib[0]) acShow(lib, s);
 }
 /* 글자를 친 뒤: '.' 앞이 별칭이면 그 라이브러리 목록 */
 static void acAfterChar(wchar_t ch) {
     if (CURD >= 0 && langOf(DOCS[CURD].path) != LG_JB) return;   /* js · C · … 에서는 JB 목록을 내지 않음 */
     if (acOpen()) { acRefilter(); if (acOpen()) return; }   /* 목록이 닫혔으면 (예: '.') 이 글자로 다시 봄 */
+    if (ch == L' ') {   /* (0.9.9) "Use " 를 치자마자 라이브러리 목록 (예전: 첫 글자를 쳐야 나옴) */
+        CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
+        int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), ls = (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0), n = cr.cpMax - ls;
+        if (n > 0 && n < 200 && CURD >= 0 && !DOCS[CURD].ro) { wchar_t t[208]; TEXTRANGEW tr = {{ls, cr.cpMax}, t}; int got = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); t[got < 0 ? 0 : got] = 0;
+            int inStr = 0; for (int i = 0; i < got; i++) { if (!inStr && t[i] == L'/' && t[i + 1] == L'/') return; if (t[i] == L'"' && (i == 0 || t[i - 1] != L'\\')) inStr = !inStr; } if (inStr) return;
+            wchar_t lib[64]; acCtx(t, 0, got, lib); if (!wcscmp(lib, L"@lib") || !wcscmp(lib, L"@type") || !wcscmp(lib, L"@call")) acShow(lib, cr.cpMax); }   /* Use ␣ · var ␣ · 이름 ␣ 뒤 */
+        return;
+    }
     if (iswalpha(ch) || ch == L'_') {   /* 웹 판처럼 단어를 치는 동안에도 목록 (주석 · 문자열 안은 빼고) */
         CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
         int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), ls = (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0), n = cr.cpMax - ls;
@@ -3590,9 +3631,57 @@ static void plRemovePending(void) {   /* 0.9.5a: 쓰던 중에 「제거」 한 
     free(b); DeleteFileW(rp);
     plScan(); plSaveList();   /* 지운 것은 켜진 목록에서도 뺌 */
 }
+/* 0.9.9 공식 플러그인 (설치본 bin\..\plugins\*.jbp · 설치 파일 · jdh update 가 넣음) 을 플러그인 폴더에 풀어 둠 — 켜지는 않음 (「플러그인 적용」 에서 켬)
+ *   기록 plugins\_bundled.txt (한 줄 = "id crc") — 처음 보는 묶음 = 넣음 · 묶음이 바뀌면 (crc) 설치된 것이 그보다 새 판이 아닐 때만 바꿈
+ *   지운 공식 플러그인은 되살리지 않음 (기록에 있고 폴더가 없음) · 복구 설치는 플러그인 폴더째 지우므로 다시 들어옴 */
+static void plBundled(void) {
+    wchar_t pd[MAX_PATH], bd[MAX_PATH], pat[MAX_PATH], lp[MAX_PATH]; plDir(pd); if (!pd[0] || !BINDIR[0]) return;
+    _snwprintf(bd, MAX_PATH, L"%ls\\..\\plugins", BINDIR); bd[MAX_PATH - 1] = 0; if (!dirExists(bd)) return;
+    _snwprintf(pat, MAX_PATH, L"%ls\\*.jbp", bd); pat[MAX_PATH - 1] = 0;
+    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(pat, &f); if (h == INVALID_HANDLE_VALUE) return;
+    { wchar_t up[MAX_PATH]; wcscpy(up, pd); wchar_t *sl = wcsrchr(up, L'\\'); if (sl) { *sl = 0; CreateDirectoryW(up, NULL); } CreateDirectoryW(pd, NULL); }
+    _snwprintf(lp, MAX_PATH, L"%ls\\_bundled.txt", pd); lp[MAX_PATH - 1] = 0;
+    DWORD ln = 0; char *led = readFileA(lp, &ln); char out[4096]; int on = 0; out[0] = 0; int changed = 0;
+    do {
+        wchar_t fp[MAX_PATH]; _snwprintf(fp, MAX_PATH, L"%ls\\%ls", bd, f.cFileName); fp[MAX_PATH - 1] = 0;
+        DWORD n = 0; char *z = readFileA(fp, &n); if (!z) continue;
+        JbpInfo in; char err[200]; if (jbpCheck((const uint8_t *)z, n, &in, JDH_PLUGIN_API, err, sizeof err)) { free(z); continue; }
+        unsigned crc = jbpCrc((const uint8_t *)z, n);
+        unsigned old = 0; int seen = 0;   /* 기록에서 이 id */
+        if (led) { size_t il = strlen(in.id); for (char *q = led; q && *q; ) { if (!strncmp(q, in.id, il) && q[il] == ' ') { seen = 1; old = (unsigned)strtoul(q + il + 1, NULL, 16); break; } q = strchr(q, '\n'); if (q) q++; } }
+        wchar_t wid[64]; MultiByteToWideChar(CP_UTF8, 0, in.id, -1, wid, 64); wid[63] = 0;
+        JbpDst ds; _snwprintf(ds.dir, MAX_PATH, L"%ls\\%ls", pd, wid); ds.dir[MAX_PATH - 1] = 0;
+        int have = dirExists(ds.dir), put = 0;
+        if (!seen || old != crc) {
+            if (!have) put = !seen;   /* 지운 것은 되살리지 않음 */
+            else {   /* 설치된 판이 더 새것이면 (사용자가 따로 받은 것) 그대로 */
+                wchar_t jp[MAX_PATH]; _snwprintf(jp, MAX_PATH, L"%ls\\plugin.json", ds.dir); jp[MAX_PATH - 1] = 0;
+                DWORD jn = 0; char *js = readFileA(jp, &jn); JbpInfo cur; char e2[200];
+                put = !js || jbpInfoParse(js, &cur, e2, sizeof e2) || !cur.version[0] || !in.version[0] || jbpVerCmp(cur.version, in.version, 0) <= 0; free(js);
+            }
+        }
+        if (put) {
+            if (have) { plDelTree(ds.dir); RemoveDirectoryW(ds.dir); }
+            CreateDirectoryW(ds.dir, NULL);
+            if (jbpExtract((const uint8_t *)z, n, jbpPutWin, &ds, err, sizeof err)) { plDelTree(ds.dir); RemoveDirectoryW(ds.dir); }
+            else if (!have) { wchar_t wn[128], wv[32]; MultiByteToWideChar(CP_UTF8, 0, in.name, -1, wn, 128); wn[127] = 0; MultiByteToWideChar(CP_UTF8, 0, in.version, -1, wv, 32); wv[31] = 0; logLine(T(S_PL_BUNDLED), wn, wv); }
+        }
+        if (!seen || old != crc) changed = 1;
+        if (on < (int)sizeof out - 100) on += snprintf(out + on, sizeof out - on, "%s %08x\n", in.id, crc);
+        free(z);
+    } while (FindNextFileW(h, &f));
+    FindClose(h);
+    if (led) {   /* 지금 묶음에 없는 id 의 기록은 그대로 둠 */
+        for (char *q = led, *nx; q && *q; q = nx) { nx = strchr(q, '\n'); if (nx) *nx++ = 0; char id[64]; if (sscanf(q, "%63s", id) != 1) continue; char key[70]; snprintf(key, sizeof key, "%s ", id);
+            if (!strstr(out, key) && on < (int)sizeof out - 100) on += snprintf(out + on, sizeof out - on, "%s\n", q); }
+        free(led);
+    }
+    if (changed) writeFileA(lp, out, (DWORD)on);
+}
 static void plLoadAll(void) {
     plApplyNew();
     plRemovePending();
+    plBundled();
     plScan();
     int any = 0; for (int i = 0; i < NPLG; i++) any |= PLG[i].on;
     if (!any) return;
@@ -3787,6 +3876,22 @@ static void emuShot(void) {
       stPump(1200); void *t[2] = {(void *)L"mint", NULL}; EnumChildWindows(hMain, emuFindTxt, (LPARAM)t);
       logLine(L"[emushot] edit btn=%d game=%d sel=%d", eb, g[1] != NULL, t[1] != NULL); emuShotSave(L"edit");
       logLine(L"[emushot] editoff=%d", emuClick(L"편집 끝")); stPump(500); }
+    {   /* (0.9.7a) JDH_EMUSEL=id: 전체화면 + 편집 + 피벗 도구로 그 오브젝트 (묶음이면 부분 관절 점) 를 고른 그림 */
+        wchar_t sel[64]; DWORD sl = GetEnvironmentVariableW(L"JDH_EMUSEL", sel, 64);
+        typedef int (*ECtl)(const char *, char *, int); HMODULE em = phPlugin(L"emulator"); ECtl ec = em ? (ECtl)(void *)GetProcAddress(em, "emulator_ctl") : NULL;
+        if (sl && sl < 64 && ec) { char u[64], c[96], r[512]; WideCharToMultiByte(CP_UTF8, 0, sel, -1, u, 64, NULL, NULL); u[63] = 0;
+            int eb = emuClick(L"편집"); stPump(1200);
+            int t = ec("tool pivot", r, sizeof r); snprintf(c, sizeof c, "sel %s", u); int sc = ec(c, r, sizeof r) && !strncmp(r, "ok", 2); stPump(1500);
+            emuShotSave(L"rig-ed");   /* 에디터 전체 (코드 · 에뮬 탭 · 오른쪽 칸) */
+            int fb = emuClick(L"전체화면"); stPump(1500); ec(c, r, sizeof r); stPump(800);
+            emuShotSave(L"rig"); logLine(L"[emushot] rig full=%d edit=%d tool=%d sel=%d", fb, eb, t, sc);
+            emuClick(L"편집 끝"); stPump(500);
+            {   /* (0.9.8) 「카메라 벗어나기」 → 왼쪽 끌기로 돌리고 휠로 멀리 → 게임 카메라 = 카메라 아이콘 → 「카메라 맞추기」 */
+                int cf = emuClick(L"카메라 벗어나기"); stPump(800);
+                int m1 = ec("mouse down 300 300", r, sizeof r); for (int k = 1; k <= 6; k++) { snprintf(c, sizeof c, "mouse move %d 300", 300 + k * 30); ec(c, r, sizeof r); stPump(30); } ec("mouse up 480 300", r, sizeof r);
+                ec("mouse wheel -6", r, sizeof r); stPump(1200); char st[256] = ""; ec("state", st, sizeof st);
+                emuShotSave(L"camfree"); int cb = emuClick(L"카메라 맞추기"); stPump(800); char st2[256] = ""; ec("state", st2, sizeof st2);
+                logLine(L"[emushot] camfree btn=%d mouse=%d fit=%d state=%hs back=%hs", cf, m1, cb, st, st2); } emuClick(L"화면 복귀"); stPump(800); } }
     cmdStop(); stPump(1500);
     wchar_t p[MAX_PATH + 8]; int Lg = GetWindowTextLengthW(hLog); wchar_t *w = malloc((Lg + 1) * sizeof(wchar_t)); GetWindowTextW(hLog, w, Lg + 1);
     DWORD m; char *b = wideToUtf8(w, &m); _snwprintf(p, MAX_PATH + 8, L"%ls.log", SELFOUT); p[MAX_PATH + 7] = 0; writeFileA(p, b, m); free(w); free(b);
@@ -3819,8 +3924,18 @@ static void selftestNext(void) {
         acClose();
         { int L3 = GetWindowTextLengthW(hEdit); CHARRANGE c3 = {L3, L3}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c3);   /* Use 다음: 라이브러리 목록 (0.9.7 · GLManager 가 빠졌던 것) */
           SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r"); stPump(30);   /* 줄 바꿈은 WM_CHAR '\r' 로는 안 들어감 (RichEdit 은 WM_KEYDOWN 에서) */
-          for (const wchar_t *k = L"Use GL"; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
-          stPump(150); logLine(L"[selftest] ac use items=%d first=%ls", nAcShown, nAcShown && acOpen() ? ACI[acShown[0]].label : L"-"); acClose(); }
+          for (const wchar_t *k = L"Use "; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
+          stPump(150); logLine(L"[selftest] ac use space items=%d open=%d", nAcShown, acOpen());   /* (0.9.9) 띄어 쓰자마자 목록 */
+          for (const wchar_t *k = L"GL"; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
+          stPump(150); logLine(L"[selftest] ac use items=%d first=%ls", nAcShown, nAcShown && acOpen() ? ACI[acShown[0]].label : L"-"); acClose();
+          {   /* (0.9.9) 앞에 따라 제한: var ␣ = 형식 8 개 · 줄 가운데 = 문장 (if · var …) 없음 */
+              int L4 = GetWindowTextLengthW(hEdit); CHARRANGE c4 = {L4, L4}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c4); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r"); stPump(30);
+              for (const wchar_t *k = L"var "; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
+              stPump(150); int nty = acOpen() ? nAcShown : 0; acClose();
+              L4 = GetWindowTextLengthW(hEdit); c4.cpMin = c4.cpMax = L4; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c4); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r"); stPump(30);
+              for (const wchar_t *k = L"x = i"; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
+              stPump(150); int nst = 0; if (acOpen()) for (int i = 0; i < nAcShown; i++) nst += !wcscmp(ACI[acShown[i]].lib, L"@stmt"); acClose();
+              logLine(L"[selftest] ac ctx var=%d exprstmt=%d", nty, nst); } }
         SetWindowTextW(hEdit, L""); stPump(50);
         { const wchar_t *keys = L"run{\rif [x]{\rprint(1);\r}\r}\rloop{}";   /* 자동 들여쓰기: Enter 는 WM_KEYDOWN (VK_RETURN) 으로 */
           for (const wchar_t *k = keys; *k; k++) { if (*k == L'\r') { acClose(); PostMessageW(hEdit, WM_KEYDOWN, VK_RETURN, 1); } else PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(30); }
@@ -3941,6 +4056,156 @@ static void selftestNext(void) {
                   if (HOST.sideMax) HOST.sideMax(PLS[mk].h, 2); if (tl) tl(2, "bot"); stPump(800);
                   _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-full.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
                   if (tl) { tl(3, "base"); stPump(500); _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-pivot.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p); tl(0, "bot"); }
+                  {   /* (0.9.7a) 사람 모양 — 부분마다 피벗 (jook.setCenter) 을 관절 (어깨 · 팔꿈치 · 엉덩이 · 무릎 · 목 · 허리) 에 맞춤 · 피벗 도구로 묶음을 고르면 모든 관절 점이 보임 */
+                      int nh = in("Use obJector call oje;\nUse jook call jook;\nrun{\n    oje.setCube([0, 2.9, 0], [1.2, 1.6, 0.6], \"torso\", \"#4080e0\");\n    jook.setBox([0, 2.9, 0], [1.2, 1.6, 0.6], \"torso\", 0.5, true);\n    jook.setCenter(\"torso\", [0, -0.8, 0]);\n    oje.setSphere([0, 4.15, 0], [0.8, 0.8, 0.8], \"head\", \"#ffd1a6\");\n    jook.setBall([0, 4.15, 0], 0.4, \"head\", 0.5, true);\n    jook.setCenter(\"head\", [0, -0.4, 0]);\n    oje.setCube([0.904, 3.127, 0], [0.3, 0.9, 0.3], \"arm_r\", \"#e08040\");\n    oje.setRotation(\"arm_r\", [0, 0, 20]);\n    jook.setBox([0.904, 3.127, 0], [0.3, 0.9, 0.3], \"arm_r\", 0.5, true);\n    jook.setCenter(\"arm_r\", [0, 0.45, 0]);\n    oje.setCube([1.444, 2.601, 0], [0.26, 0.8, 0.26], \"hand_r\", \"#ffd1a6\");\n    oje.setRotation(\"hand_r\", [0, 0, 75]);\n    jook.setBox([1.444, 2.601, 0], [0.26, 0.8, 0.26], \"hand_r\", 0.5, true);\n    jook.setCenter(\"hand_r\", [0, 0.4, 0]);\n    oje.setCube([-0.866, 3.115, 0], [0.3, 0.9, 0.3], \"arm_l\", \"#e08040\");\n    oje.setRotation(\"arm_l\", [0, 0, -15]);\n    jook.setBox([-0.866, 3.115, 0], [0.3, 0.9, 0.3], \"arm_l\", 0.5, true);\n    jook.setCenter(\"arm_l\", [0, 0.45, 0]);\n    oje.setCube([-1.052, 2.287, 0], [0.26, 0.8, 0.26], \"hand_l\", \"#ffd1a6\");\n    oje.setRotation(\"hand_l\", [0, 0, -10]);\n    jook.setBox([-1.052, 2.287, 0], [0.26, 0.8, 0.26], \"hand_l\", 0.5, true);\n    jook.setCenter(\"hand_l\", [0, 0.4, 0]);\n    oje.setCube([0.4, 1.605, 0], [0.38, 1, 0.38], \"leg_r\", \"#3a4152\");\n    oje.setRotation(\"leg_r\", [0, 0, 8]);\n    jook.setBox([0.4, 1.605, 0], [0.38, 1, 0.38], \"leg_r\", 0.5, true);\n    jook.setCenter(\"leg_r\", [0, 0.5, 0]);\n    oje.setCube([0.434, 0.611, 0], [0.34, 1, 0.34], \"shin_r\", \"#3a4152\");\n    oje.setRotation(\"shin_r\", [0, 0, -4]);\n    jook.setBox([0.434, 0.611, 0], [0.34, 1, 0.34], \"shin_r\", 0.5, true);\n    jook.setCenter(\"shin_r\", [0, 0.5, 0]);\n    oje.setCube([-0.4, 1.605, 0], [0.38, 1, 0.38], \"leg_l\", \"#3a4152\");\n    oje.setRotation(\"leg_l\", [0, 0, -8]);\n    jook.setBox([-0.4, 1.605, 0], [0.38, 1, 0.38], \"leg_l\", 0.5, true);\n    jook.setCenter(\"leg_l\", [0, 0.5, 0]);\n    oje.setCube([-0.434, 0.611, 0], [0.34, 1, 0.34], \"shin_l\", \"#3a4152\");\n    oje.setRotation(\"shin_l\", [0, 0, 4]);\n    jook.setBox([-0.434, 0.611, 0], [0.34, 1, 0.34], \"shin_l\", 0.5, true);\n    jook.setCenter(\"shin_l\", [0, 0.5, 0]);\n    jook.groupizeObj(\"torso\", \"head\", \"arm_r\", \"hand_r\", \"arm_l\", \"hand_l\", \"leg_r\", \"shin_r\", \"leg_l\", \"shin_l\") as (\"human\");\n}\n");
+                      if (tl) tl(3, "human"); stPump(800);
+                      _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-rig.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                      logLine(L"[selftest] modellist rig nodes=%d full=%d", nh, SIDEMAX); if (tl) tl(0, NULL); }
+                  {   /* (0.9.8 KefRame) 키프레임 · 초록 경로 (곡선 · 가운데 점) · 오른쪽 「키프레임」 칸 → 아래 애니메이팅 칸 (박학동 wave · 400 ms 자세) */
+                      typedef int (*MlKef)(int, int, const char *, int); MlKef kf = (MlKef)(void *)GetProcAddress(mm, "modellist_kef");
+                      int nk = in("Use jawbreaker call jaw;\n"
+                                 "Use obJector call oje;\n"
+                                 "Use jook call jook;\n"
+                                 "Use wakppuBall call wak;\n"
+                                 "Use KefRame call kef;\n"
+                                 "run{\n"
+                                 "    oje.setDisplay();\n"
+                                 "    oje.setupObject();\n"
+                                 "    oje.setDisplayColor(\"#1b2230\");\n"
+                                 "    oje.setLight([-0.5, 1, 0.4], 0.9);\n"
+                                 "    oje.setCamera([3.5, 3.4, 9], [0, 2.4, 0]);\n"
+                                 "    oje.setPlane([0, 0, 0], [16, 0, 12], \"ground\", \"#3b4250\");\n"
+                                 "    jook.setMaterial(\"살\", 0.6, 1, 0.1, [3, 0.6, 0.5, 0.6]);\n"
+                                 "\n"
+                                 "    oje.setCube([0, 2.9, 0], [1.2, 1.6, 0.6], \"Torso\", \"#4080e0\");\n"
+                                 "    jook.setBox([0, 2.9, 0], [1.2, 1.6, 0.6], \"Torso\", 1, false);\n"
+                                 "    oje.setSphere([0, 4.15, 0], [0.8, 0.8, 0.8], \"Head\", \"#ffd1a6\");\n"
+                                 "    jook.setBall([0, 4.15, 0], 0.4, \"Head\", 0.5, false);\n"
+                                 "    oje.setCube([0.75, 3.2, 0], [0.3, 0.9, 0.3], \"Arm_R\", \"#e08040\");\n"
+                                 "    jook.setBox([0.75, 3.2, 0], [0.3, 0.9, 0.3], \"Arm_R\", 0.3, false);\n"
+                                 "    jook.setCenter(\"Arm_R\", [0, 0.45, 0]);\n"
+                                 "    oje.setCube([0.75, 2.35, 0], [0.28, 0.8, 0.28], \"Fore_R\", \"#e08040\");\n"
+                                 "    jook.setBox([0.75, 2.35, 0], [0.28, 0.8, 0.28], \"Fore_R\", 0.3, false);\n"
+                                 "    jook.setCenter(\"Fore_R\", [0, 0.4, 0]);\n"
+                                 "    oje.setCube([0.75, 1.75, 0], [0.26, 0.4, 0.26], \"Palm_R\", \"#ffd1a6\");\n"
+                                 "    jook.setBox([0.75, 1.75, 0], [0.26, 0.4, 0.26], \"Palm_R\", 0.1, false);\n"
+                                 "    oje.setCube([0.75, 1.48, 0.06], [0.22, 0.14, 0.1], \"Fingers_R\", \"#ffd1a6\");\n"
+                                 "    jook.setBox([0.75, 1.48, 0.06], [0.22, 0.14, 0.1], \"Fingers_R\", 0.05, false);\n"
+                                 "    jook.groupizeObj(\"Palm_R\", \"Fingers_R\") as (\"Hand_R\");\n"
+                                 "    oje.setCube([-0.3, 1.05, 0], [0.38, 1.3, 0.38], \"Leg_L\", \"#3a4152\");\n"
+                                 "    jook.setBox([-0.3, 1.05, 0], [0.38, 1.3, 0.38], \"Leg_L\", 0.5, false);\n"
+                                 "    jook.setCenter(\"Leg_L\", [0, 0.65, 0]);\n"
+                                 "    oje.setCube([0.3, 1.05, 0], [0.38, 1.3, 0.38], \"Leg_R\", \"#3a4152\");\n"
+                                 "    jook.setBox([0.3, 1.05, 0], [0.38, 1.3, 0.38], \"Leg_R\", 0.5, false);\n"
+                                 "    jook.setCenter(\"Leg_R\", [0, 0.65, 0]);\n"
+                                 "    jook.groupizeObj(\"Torso\", \"Head\", \"Arm_R\", \"Fore_R\", \"Hand_R\", \"Leg_L\", \"Leg_R\") as (\"ParkHakDong\");\n"
+                                 "    kef.setObjAnchored(\"ParkHakDong\");\n"
+                                 "\n"
+                                 "    kef.setBone(\"ParkHakDong.Arm_R\", \"ParkHakDong.Fore_R\", 1);\n"
+                                 "    kef.setBone(\"ParkHakDong.Fore_R\", \"ParkHakDong.Hand_R\");\n"
+                                 "    kef.setVector([0, 0, 1], \"front\");\n"
+                                 "    kef.setVectorOf(\"ParkHakDong.Torso\", \"up\", \"bodyUp\");\n"
+                                 "\n"
+                                 "    kef.setAnim(\"ParkHakDong\", \"wave\");\n"
+                                 "    kef.setPoint(\"w0\", \"wave\", 0);\n"
+                                 "    kef.setPoint(\"w1\", \"wave\", 400);\n"
+                                 "    kef.setPoint(\"w2\", \"wave\", 700);\n"
+                                 "    kef.setPoint(\"w3\", \"wave\", 1000);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Arm_R\", [\"w0\", \"w1\"], 2, \"front\", 150, false, 1);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Hand_R\", [\"w1\", \"w2\"], 2, \"bodyUp\", 30, false, 2);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Hand_R\", [\"w2\", \"w3\"], 2, \"bodyUp\", -30, false, 2);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Head\", [\"w0\", \"w1\"], 1, [0, 4.15, 0], [0.1, 4.25, 0], 1);\n"
+                                 "    kef.setAnimAnchor(\"ParkHakDong\", \"wave\", \"ParkHakDong.Fore_R\");\n"
+                                 "\n"
+                                 "    kef.setAnim(\"ParkHakDong\", \"step\");\n"
+                                 "    kef.setPoint(\"s0\", \"step\", 0);\n"
+                                 "    kef.setPoint(\"s1\", \"step\", 500);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Leg_L\", [\"s0\", \"s1\"], 2, \"X\", 25, false, 3);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Leg_R\", [\"s0\", \"s1\"], 2, \"X\", -25, false, 3);\n"
+                                 "    kef.setPose(\"ParkHakDong\", \"wave\", 400) as (\"handUp\");\n"
+                                 "\n"
+                                 "    oje.setPoint([-5, 0.6, 2], \"k1\");\n"
+                                 "    oje.setPoint([-3, 2.2, 2], \"k2\");\n"
+                                 "    oje.setPoint([-2, 3.4, 1], \"k3\");\n"
+                                 "    oje.setPoint([-1, 2.2, 0], \"k4\");\n"
+                                 "    oje.setPoint([-4, 0.6, -2], \"k5\");\n"
+                                 "    kef.setKeyFrame(\"k1\");\n"
+                                 "    kef.setKeyFrame(\"k2\");\n"
+                                 "    kef.setKeyFrame(\"k3\");\n"
+                                 "    kef.setKeyFrame(\"k4\");\n"
+                                 "    kef.setKeyFrame(\"k5\");\n"
+                                 "    kef.setCurve([\"k2\", \"k3\", \"k4\"], 1);\n"
+                                 "    kef.setMiddlePoint([\"k4\", \"k5\"], [-1.5, 0.6, -2], \"m\");\n"
+                                 "    oje.setSphere([-5, 0.6, 2], [0.5, 0.5, 0.5], \"drone\", \"#e05050\");\n"
+                                 "    kef.setObjKef([\"k1\", \"k2\", \"k3\", \"k4\", \"k5\"], \"drone\", \"air\");\n"
+                                 "    kef.moveasKef(\"drone\", \"air\", 4, 0);\n"
+                                 "\n"
+                                 "}\n"
+                                 "\n");
+                      if (kf) kf(1, 0, NULL, -1); if (tl) tl(0, NULL); stPump(800);
+                      _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-kef.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                      if (kf) kf(0, 1, "wave", 400); stPump(800);
+                      _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-kef-anim.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                      logLine(L"[selftest] modellist kef nodes=%d keyframes=%d", nk, kf ? kf(0, 0, NULL, -1) : -1);
+                      {   /* (0.9.8) 손가락 시뮬레이터 리깅 (shots.yml 이 examples/fingers/main.jb 를 fingers-rig.jb 로 둠 · 함수 펼치기) — 뼈 · 피벗 (관절) · 검지 접기 · 엄지 감싸기 */
+                          wchar_t fp[MAX_PATH + 32]; _snwprintf(fp, MAX_PATH + 32, L"%ls\\fingers-rig.jb", PROJ); fp[MAX_PATH + 31] = 0;
+                          DWORD fl; char *fs = readFileA(fp, &fl);
+                          if (fs) { int nf = in(fs); free(fs);
+                              if (kf) kf(1, 0, NULL, -1); if (tl) tl(3, "Hand"); stPump(800);
+                              _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-fingers.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                              if (tl) tl(0, NULL); if (kf) kf(1, 1, "foldI", 200); stPump(800);
+                              _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-fingers-anim.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                              if (kf) kf(0, 1, "thumbWrap", 300); stPump(800);
+                              _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-fingers-thumb.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                              {   /* 뼈 ↔ 노드 트리: 검지 첫마디 (I1) 를 X 60° 돌리면 뼈 자식 I2 · I3 가 관절 둘레로 따라옴 · 트리에 뼈 들여쓰기 · 복사 코드에 setBone */
+                                  typedef int (*MlSet)(const char *, int, double); MlSet st = (MlSet)(void *)GetProcAddress(mm, "modellist_set");
+                                  typedef char *(*MlOut)(int); typedef void (*MlFree)(void *); MlOut co = (MlOut)(void *)GetProcAddress(mm, "modellist_code_out"); MlFree cf = (MlFree)(void *)GetProcAddress(mm, "modellist_free");
+                                  if (kf) kf(1, 0, NULL, -1); int si = st ? st("I1", 3, 60) : -2; stPump(800);
+                                  _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-fingers-tree.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                                  int nbone = 0; char *cs = co ? co(1) : NULL; if (cs) { for (const char *q = cs; (q = strstr(q, ".setBone(")); q++) nbone++; if (cf) cf(cs); }
+                                  logLine(L"[selftest] modellist fingers set=%d setBone=%d", si, nbone); }
+                              {   /* (0.9.8) 아래 칸 키프레임 편집: 새 애니메이션 → 키프레임 0 · 500 ms → 두 개 고른 채 I1 회전 무브먼트 → 끝 70° → 250 ms 자세 · 내보낸 코드에 setPointMovement */
+                                  typedef int (*MlAn)(int, const char *, double); MlAn an = (MlAn)(void *)GetProcAddress(mm, "modellist_anim");
+                                  typedef char *(*MlOut)(int); typedef void (*MlFree)(void *); MlOut co = (MlOut)(void *)GetProcAddress(mm, "modellist_code_out"); MlFree cf = (MlFree)(void *)GetProcAddress(mm, "modellist_free");
+                                  int na = -9, nk = -9, nm = -9, nmv = 0;
+                                  if (an) { na = an(0, "I1", 0); an(1, NULL, 0); nk = an(1, NULL, 500); nm = an(3, "I1", 2); an(12, NULL, 70); an(5, NULL, 250); }
+                                  stPump(800); _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-anim-edit.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                                  char *cs = co ? co(1) : NULL; if (cs) { for (const char *q = cs; (q = strstr(q, ".setPointMovement(")); q++) nmv++; if (cf) cf(cs); }
+                                  logLine(L"[selftest] modellist anim edit anims=%d keys=%d moves=%d code=%d", na, nk, nm, nmv); }
+                              logLine(L"[selftest] modellist fingers nodes=%d keyframes=%d", nf, kf ? kf(0, 0, NULL, -1) : -1); if (kf) kf(0, 0, NULL, -1); } } }
+                  {   /* (0.9.8) 부드러운 모델링: 도형 · 회전체 · 메타볼 · 직접 만든 면 · 면 곡선 · 다듬기 → 미리보기 · 만들기 목록 (네 칸) · 내보낸 코드 */
+                      int ns = in("Use obJector call oje;\nrun{\n    oje.setupObject();\n"
+                                  "    oje.setShape([-2.4, 0, 0], [1, 1, 1], \"cyl\", \"cylinder\", 24, \"#7fb3ff\");\n    oje.setShape([-1.2, 0, 0], [1, 1, 1], \"tor\", \"torus\", [24, 12, 0.35], \"#ff9f6e\");\n"
+                                  "    oje.setShape([0, 0, 0], [1, 1, 1], \"arc\", \"arch\", 16, \"#c8a07a\");\n    oje.setShape([1.2, 0, 0], [1, 1, 1], \"stp\", \"stairs\", 5, \"#9ab0c8\");\n"
+                                  "    oje.setLathe([2.4, 0, 0], [1, 1, 1], \"vase\", [[0, -0.5], [0.3, -0.5], [0.45, -0.15], [0.2, 0.3], [0.28, 0.5], [0, 0.5]], 24, \"#6fb7c9\");\n"
+                                  "    oje.setBlob([-1.8, 0, 1.4], [1, 1, 1], \"blob\", [[-0.28, 0, 0, 0.35], [0.28, 0, 0, 0.35], [0, 0.3, 0, 0.25]], 32, \"#7fe0c0\");\n"
+                                  "    oje.setCube([0, 0, 1.4], [1, 1, 1], \"pillow\", \"#e07050\");\n    oje.setFaceCurve(\"pillow\", 1, 0.35, 6);\n    oje.setSmooth(\"pillow\", 0);\n"
+                                  "    oje.setSurface([1.8, 0, 1.4], [1, 1, 1], \"hex\", [[0.5, 0.5, 0], [0.25, 0.5, 0.433], [-0.25, 0.5, 0.433], [-0.5, 0.5, 0], [-0.25, 0.5, -0.433], [0.25, 0.5, -0.433], [0.5, -0.5, 0], [0.25, -0.5, 0.433], [-0.25, -0.5, 0.433], [-0.5, -0.5, 0], [-0.25, -0.5, -0.433], [0.25, -0.5, -0.433]], [[6, 5, 4, 3, 2, 1], [7, 8, 9, 10, 11, 12], [1, 2, 8, 7], [2, 3, 9, 8], [3, 4, 10, 9], [4, 5, 11, 10], [5, 6, 12, 11], [6, 1, 7, 12]], \"#ffd166\");\n"
+                                  "    oje.setFaceCurve(\"hex\", 1, 0.5, 2);\n}\n");
+                      if (tl) tl(0, "pillow"); stPump(800);
+                      _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-shapes.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                      typedef int (*MlMenu)(int); MlMenu mn = (MlMenu)(void *)GetProcAddress(mm, "modellist_menu"); if (mn) mn(1); stPump(600);
+                      _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-addmenu.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p); if (mn) mn(0);
+                      typedef char *(*MlOut)(int); typedef void (*MlFree)(void *); MlOut co = (MlOut)(void *)GetProcAddress(mm, "modellist_code_out"); MlFree cf = (MlFree)(void *)GetProcAddress(mm, "modellist_free");
+                      int c1 = 0, c2 = 0, c3 = 0; char *cs = co ? co(1) : NULL; if (cs) { const char *q; for (q = cs; (q = strstr(q, ".setShape(")); q++) c1++; for (q = cs; (q = strstr(q, ".setFaceCurve(")); q++) c2++; for (q = cs; (q = strstr(q, ".setLathe(")); q++) c3++; if (cf) cf(cs); }
+                      logLine(L"[selftest] modellist shapes nodes=%d setShape=%d setFaceCurve=%d setLathe=%d", ns, c1, c2, c3); 
+                      {   /* (0.9.9) Blender 단축키: G X 2 Enter · Shift+D Z 1 · R Y 90 · Ctrl+Z · Ctrl+Shift+Z · H · Alt+H · 그림 (옮기는 중 · F1 표) */
+                          typedef int (*MlKey)(int, int); typedef double (*MlVal)(const char *, int); typedef int (*MlCnt)(void);
+                          MlKey ky = (MlKey)(void *)GetProcAddress(mm, "modellist_key"); MlVal vl = (MlVal)(void *)GetProcAddress(mm, "modellist_val"); MlCnt cn = (MlCnt)(void *)GetProcAddress(mm, "modellist_count");
+                          if (ky && vl && cn) {
+                              if (tl) tl(0, "pillow"); double x0 = vl("pillow", 0), z0 = vl("pillow", 2); int n0 = cn();
+                              ky('G', 0); ky('X', 0); ky('2', 0); ky(VK_RETURN, 0); double gx = vl("pillow", 0) - x0;
+                              ky('D', 2); ky('Z', 0); ky('1', 0); ky(VK_RETURN, 0); int n1 = cn(); double dz = vl("pillow1", 2) - z0;
+                              ky('R', 0); ky('Y', 0); ky('9', 0); ky('0', 0); ky(VK_RETURN, 0); double ry = vl("pillow1", 4);
+                              ky('Z', 1); double ru = vl("pillow1", 4); ky('Z', 3); double rr = vl("pillow1", 4);
+                              ky('H', 0); int nh = cn(); ky('H', 4); int ns2 = cn();
+                              ky('G', 0); ky('X', 0); ky('1', 0); ky(VK_OEM_PERIOD, 0); ky('5', 0); stPump(500);
+                              _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-keys.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                              ky(VK_ESCAPE, 0); double esc = vl("pillow1", 0) - vl("pillow", 0);
+                              ky(VK_F1, 0); stPump(500); _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-help.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p); ky(VK_F1, 0);
+                              logLine(L"[selftest] modellist keys g=%.2f dup=%d dz=%.2f rot=%.1f undo=%.1f redo=%.1f hide=%d show=%d esc=%.2f", gx, (n1 % 1000) - (n0 % 1000), dz, ry, ru, rr, nh / 1000, ns2 / 1000, esc);
+                          } else logLine(L"[selftest] modellist keys missing");
+                      } }
                   {   /* 2D (DisPlayer · colliders 코드 → 2D 로 바뀜 · 전체화면 강제) */
                       int n2 = in("Use DisPlayer call dis;\nUse colliders call col;\nrun{\n    dis.setupObject();\n    dis.setObject([0, -150], \"floor\", [600, 20], \"#3a4152\");\n    col.setCollider([0, -150], [600, 20], \"floor\", 0, false);\n"
                                   "    dis.setObject([-80, 20], \"plank\", [160, 30], \"#ffd166\");\n    col.setCollider([-80, 20], [160, 30], \"plank\", 0.3, true);\n    col.setCenter(\"plank\", [30, 0]);\n    dis.rotateObj(\"plank\", 20, 0);\n"

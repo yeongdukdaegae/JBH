@@ -207,6 +207,12 @@ obJector	setPlane	func	([x, y, z], [가로, 0, 깊이], "id", 색)	setPlane([0, 
 obJector	setPanel	func	([x, y, z], [x, y, z], "id", color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · 판 (마주 보는 꼭짓점 둘 · 앞 id_1 = 1점 왼아래 · 2점 오른위로 보이는 쪽 · 뒤 id_2)
 obJector	setPolyPanel	func	([x, y], [x, y], [x, y], "id", color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 꼭짓점 3 · 4 개 선 판 (dis.setObjPlg 처럼)
 obJector	setMesh	func	([x, y, z], [크기], "id", 꼭짓점, 면, 색)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · compound 로 만든 모양 (면마다 id_k)
+obJector	setShape	func	([x, y, z], [크기], "id", "도형", 값, 색)	setShape([0, 0, 0], [1, 1, 1], "$0", "cylinder", 24, "#ffffff");	obJector · 도형 (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · roundbox · 부드러운 음영)
+obJector	setLathe	func	([x, y, z], [크기], "id", [[반지름, 높이], …], 둘레 칸, 색)	setLathe([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [0.4, 0.1], [0.3, 0.8], [0, 1]], 24, "#ffffff");	obJector · 옆모양을 y 축 둘레로 돌려 만듦 (꽃병 · 병)
+obJector	setBlob	func	([x, y, z], [크기], "id", [[x, y, z, 반지름], …], 촘촘함, 색)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · 메타볼 (공이 녹아 이어짐 · 음수 반지름 = 파냄 · 같은 id 로 다시 부르면 애니메이션)
+obJector	setSurface	func	([x, y, z], [크기], "id", 꼭짓점, 면, 색)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 직접 만든 다각형 (면 하나에 꼭짓점 3 개 이상 · 부드러운 음영)
+obJector	setSmooth	func	("id", 단계)	setSmooth("$0", 1);	obJector · -1 평평 · 0 부드러운 음영 · 1 ~ 4 세분화
+obJector	setFaceCurve	func	("id", 면, 높이, 이징)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 면을 곡선으로 부풀림 (면 1 ~ · 0 = 모두 · 음수 높이 = 오목 · 이징 = moveEase 번호 0 ~ 6)
 obJector	setModel	func	([x, y, z], [크기], "id", "모델")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 모델 .obj · .gltf · .glb · .stl · .ply (재질마다 면 id_k)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · 모델 위치
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · ms 동안 이동
@@ -333,7 +339,9 @@ SeongBin	cam	keyword	카메라	cam.	seo.cam.이름.setZoom / moveCamto / follow 
 YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 3D 카메라 기능 켜기
 YunMint	setCam	func	("이름")	setCam("$0");	YunMint · 3D 카메라 만들기
 YunMint	setMainCamas	func	("이름")	setMainCamas("$0");	YunMint · 메인 카메라
-YunMint	cam	keyword	카메라	cam.	yun.cam.이름.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
+YunMint	followObj	func	("id")	followObj("$0");	YunMint · 메인 카메라가 그 오브젝트의 피벗 · 포인트를 계속 봄
+YunMint	followOut	func	()	followOut();$0	YunMint · followObj · follow 풀기
+YunMint	cam	keyword	카메라	cam.	yun.cam.이름.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
 jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 상자 몸 (붙이기 · 없으면 벽)
 jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 공 몸
 jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 트리거 (부딪히지 않음)
@@ -421,8 +429,39 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	KefRame	lib			
 @lib	GLManager	lib			
 python	exec	func	("코드")	exec("$0");	python · 파이썬 코드를 실행 (변수는 py.get 으로)
 python	eval	func	("식")	eval("$0")	python · 파이썬 식의 값
 python	set	func	("이름", 값)	set("$0", 0);	python · 파이썬 변수에 넣음
 python	get	func	("이름")	get("$0")	python · 파이썬 변수의 값
+KefRame	setKeyFrame	func	("id")	setKeyFrame("$0");	KefRame · 포인트를 키프레임으로
+KefRame	setObjKef	func	(["k1", …], "obj", "route")	setObjKef(["$0"], "obj", "route");	KefRame · 오브젝트를 키프레임 경로에 묶음 (첫 키프레임에서 떨어진 만큼 유지)
+KefRame	outObjKef	func	("route")	outObjKef("$0");	KefRame · 경로를 풂
+KefRame	setObjAnchored	func	("id")	setObjAnchored("$0");	KefRame · 고정 — 물리로 움직이지도 영향받지도 않음
+KefRame	outObjAnchored	func	("id")	outObjAnchored("$0");	KefRame · 고정 풂
+KefRame	setMiddlePoint	func	(["a", "b"], pos, "id")	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · 두 키프레임 사이에 키프레임을 끼움
+KefRame	setCurve	func	(["a", "b", "c"], n)	setCurve(["$0", "b", "c"], 1);	KefRame · 세 키프레임을 지나는 곡선 (1 원 · 2+ n차 · −1 유리 · 소수 무리)
+KefRame	telePortObj	func	("obj", "kf")	telePortObj("$0", "kf");	KefRame · 그 키프레임으로 바로
+KefRame	moveasKef	func	("obj", "route", speed, ease(, "dest"))	moveasKef("$0", "route", 2, 0);	KefRame · 경로를 따라 움직임 (접선 빠르기 · 이징 0 ~ 6)
+KefRame	setAnim	func	("obj", "anim")	setAnim("$0", "anim");	KefRame · 오브젝트가 받는 애니메이션
+KefRame	setPoint	func	("point", "anim", ms)	setPoint("$0", "anim", 0);	KefRame · 애니메이션의 시각 점 (ms)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 1, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 위치 (절대값)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 회전 (축 X/Y/Z · 벡터 id · 끝 각)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 3, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 크기 (절대값)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 4, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 피벗 (돌리는 중심 · 파트 안 자리)
+KefRame	playAnim	func	("obj", "anim")	playAnim("$0", "anim");	KefRame · 애니메이션 재생 (기다리지 않음)
+KefRame	stopAnim	func	("obj"(, "anim"))	stopAnim("$0");	KefRame · 멈춤 (anim 을 빼면 전부)
+KefRame	setSpeed	func	(speed, "anim | part")	setSpeed(1, "$0");	KefRame · 빠르기 (애님 · 파트 id · 음수 = 거꾸로)
+KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · 같은 애니메이션을 다른 오브젝트에 (파트 id 를 맞출 것)
+KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · 그 시각의 자세를 저장
+KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · 그 포즈로 (for ms 동안)
+KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · 애니메이션 중 그 파트는 가변체 출렁임을 받지 않음
+KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · 두 피벗 사이를 뼈로 (1 안 구부러짐 · 0 없음)
+KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · 벡터 (회전 축)
+KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · 두 포인트로 벡터
+KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · 파트의 위 · 앞 · 오른쪽 벡터
+KefRame	outVector	func	("vid")	outVector("$0");	KefRame · 벡터 지움
+KefRame	event	func	("obj") → string	event("$0")	KefRame · 지난 포인트 · 키프레임 id 하나 (없으면 "")
+KefRame	vec	var	float	vec.$0.X	KefRame · 벡터의 성분 X · Y · Z (읽기 전용)
+DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D 포인트 (보이지 않음) (KefRame)

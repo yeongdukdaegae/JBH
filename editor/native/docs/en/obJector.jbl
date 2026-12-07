@@ -32,6 +32,28 @@
 //                                  var compound call v = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 //                                  var compound call f = [[1, 3, 5], [3, 2, 5], [2, 4, 5], [4, 1, 5], [3, 1, 6], [2, 3, 6], [4, 2, 6], [1, 4, 6]];
 //                                  oje.setMesh([0, 0, 0], [1, 1, 1], "oct", v, f, "#ffd166");
+//   ── Smooth modeling (0.9.8) — the four below use smooth shading by default · stretched by size · same id again = replace ──
+//   oje.setShape([x, y, z], [size x, y, z], "id", "shape", values, color);
+//                                a shape inside the unit box (-0.5 ~ 0.5) · values = one number · [value, …] · 0 when none (an empty [] is not allowed · missing values = default)
+//                                cylinder [sides 24] · cone [24] · pyramid [sides 4] · capsule [sides 12, end ratio 0.5] (size [1, 2, 1] gives round ends)
+//                                torus [sides 24, tube sides 12, thickness 0.4] · hemisphere [12] (size y = x / 2 gives a half sphere) · wedge (values 0)
+//                                icosphere [level 0 ~ 4 · 2] (even triangles) · stairs [steps 5] · tube [24, wall 0.25] (hollow) · arch [16, thickness 0.3]
+//                                roundbox [corner 0.12, round steps 3]
+//                                · faces = "id_1" … (cylinder 1 side · 2 top · 3 bottom · wedge 1 slope … · roundbox has the 6 faces of a box)
+//   oje.setLathe([x, y, z], [size], "id", [[radius, height], …], sides (3 ~ 128), color);
+//                                turns a profile line around the y axis (vase · bottle · chess piece) · a point with radius 0 = closed end
+//   oje.setBlob([x, y, z], [size], "id", [[x, y, z, radius], …], resolution (6 ~ 96), color);
+//                                metaballs — balls melted together (surface where Σ r² / distance² = 1) · a negative radius carves that place away
+//                                · ball coordinates are relative to the position · higher resolution = smoother · slower (animation 24 ~ 44 · still 64 ~ 96)
+//                                · calling it again with the same id replaces the model in place → call it every frame to animate (no memory growth · examples metaball · slime)
+//   oje.setSurface([x, y, z], [size], "id", vertices, faces, color);
+//                                your own polygons — like setMesh, but a face may have 3 or more vertices (n-gon) · all one face "id_1" · box-mapped texture
+//   oje.setSmooth("id", level);      -1 = flat faces · 0 = smooth shading · 1 ~ 4 = subdivision (rounder · 4 × faces per level · works on any model)
+//                                · edges bent more than 60 degrees stay sharp (the rim of a cylinder etc.)
+//   oje.setFaceCurve("id", face, height, ease);   (0.9.8) bulges a face into a curve — face = from 1 (setSurface · setMesh: the order written · cube: same as id_1 ~ 6 · 0 = every face) · height = along the normal (negative = dent)
+//                                · ease = the moveEase numbers pick the curve shape: 0 straight (spike) · 1 in-out (bell) · 2 in (pointed) · 3 out (rounded roof) · 4 sin in-out · 5 sin in · 6 sin out (close to a dome)
+//                                · the edges stay put (no gaps to neighbouring faces) · rounder toward the middle · calls stack · turns flat shading into smooth shading · builds a new shape (do not call every frame)
+//                                e.g. oje.setCube([0, 0, 0], [1, 1, 1], "pillow", "#e07050"); oje.setFaceCurve("pillow", 0, 0.3, 1);   // cushion
 //   oje.setModel([x, y, z], [size x, y, z], "id", "model");
 //                                an .obj · .gltf · .glb · .stl · .ply file — "model" = the name from mag.importFile("ship.obj") save as ("ship"); or a path in the project ("models/ship.glb")
 //                                · one face "id_1" … per material of the .mtl (Kd = color · map_Kd = texture · put the image in the project too) · no materials = one "id_1"

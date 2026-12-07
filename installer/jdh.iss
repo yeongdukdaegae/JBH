@@ -43,6 +43,8 @@ Source: "..\dist\sdk\runtime\*"; DestDir: "{app}\sdk\runtime"; Flags: ignorevers
 Source: "..\dist\sdk\python\*"; DestDir: "{app}\sdk\python"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\sdk\SDL2\*"; DestDir: "{app}\sdk\SDL2"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\toolchain\zig\*"; DestDir: "{app}\toolchain\zig"; Flags: ignoreversion recursesubdirs createallsubdirs
+; 공식 플러그인 (0.9.9 · Dev. 가 처음 열 때 %APPDATA%\JDH\plugins 에 풂 · 켜지는 않음)
+Source: "..\dist\plugins\*"; DestDir: "{app}\plugins"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\dist\toolchain\binaryen\*"; DestDir: "{app}\toolchain\binaryen"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; 설치된 파일 목록 (jdh update 가 지난 버전의 파일을 정리할 때 씀 · CI 가 만듦)
 Source: "..\dist\jdh-manifest.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
@@ -53,6 +55,7 @@ Type: filesandordirs; Name: "{app}\bin"
 Type: filesandordirs; Name: "{app}\editor"
 Type: filesandordirs; Name: "{app}\sdk"
 Type: filesandordirs; Name: "{app}\toolchain"
+Type: filesandordirs; Name: "{app}\plugins"
 Type: filesandordirs; Name: "{app}\.jdh-update"
 Type: files; Name: "{app}\jdh-manifest.txt"
 

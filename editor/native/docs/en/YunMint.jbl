@@ -19,7 +19,9 @@
 //                                       · calling it again while turning adds to that target
 //   yun.cam.name.lookAt("model id");    look at that model (or [x, y, z]) — the eye stays · stops following
 //   yun.cam.name.follow("model id");    follow that model — every frame it stays in the center at the same distance · direction (a face id = its model · not UI)
-//   yun.cam.name.followOut();           stop following
+//   yun.cam.name.followOut();           stop following · stop followObj
+//   yun.cam.name.followObj("id");       keep looking at that object's pivot (jook.setCenter) or a KefRame point — the eye stays · keeps looking while code · physics · animation move it
+//   yun.followObj("id");                the same for the main camera (release with yun.followOut(); · looking at something else with lookAt · follow · rotateCam · orbit also releases it)
 //   yun.cam.name.setFov(degrees);       field of view (5 ~ 170 · starts at 50)
 //   yun.cam.name.orbit(yaw, pitch, distance);
 //                                       orbit around the point it looks at (same meaning as oje.orbitCamera · for that camera)

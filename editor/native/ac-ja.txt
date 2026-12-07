@@ -207,6 +207,12 @@ obJector	setPlane	func	([x, y, z], [w, 0, d], "id", color)	setPlane([0, 0, 0], [
 obJector	setPanel	func	([x, y, z], [x, y, z], "id", color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · 板 (向かい合う角 2 つ · 表 id_1 = 1 点目左下 · 2 点目右上に見える側 · 裏 id_2)
 obJector	setPolyPanel	func	([x, y], [x, y], [x, y], "id", color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 頂点 3 · 4 個の立てた板 (dis.setObjPlg と同じ)
 obJector	setMesh	func	([x, y, z], [size], "id", vertices, faces, color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · compound で作る形 (面ごとに id_k)
+obJector	setShape	func	([x, y, z], [大きさ], "id", "図形", 値, 色)	setShape([0, 0, 0], [1, 1, 1], "$0", "cylinder", 24, "#ffffff");	obJector · 図形 (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · roundbox · なめらかな陰影)
+obJector	setLathe	func	([x, y, z], [大きさ], "id", [[半径, 高さ], …], 周の分割, 色)	setLathe([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [0.4, 0.1], [0.3, 0.8], [0, 1]], 24, "#ffffff");	obJector · 輪郭を y 軸のまわりに回して作る (花瓶 · 瓶)
+obJector	setBlob	func	([x, y, z], [大きさ], "id", [[x, y, z, 半径], …], 細かさ, 色)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · メタボール (球が溶け合う · 負の半径 = 削る · 同じ id でもう一度 = アニメーション)
+obJector	setSurface	func	([x, y, z], [大きさ], "id", 頂点, 面, 色)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 自作の多角形 (一つの面に頂点 3 個以上 · なめらかな陰影)
+obJector	setSmooth	func	("id", 段階)	setSmooth("$0", 1);	obJector · -1 平ら · 0 なめらかな陰影 · 1 ~ 4 細分化
+obJector	setFaceCurve	func	("id", 面, 高さ, イージング)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 面を曲線でふくらませる (面 1 ~ · 0 = すべて · 負の高さ = へこみ · イージング = moveEase の番号 0 ~ 6)
 obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D モデル .obj · .gltf · .glb · .stl · .ply (材質ごとに面 id_k)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · モデルの位置
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · ms かけて移動
@@ -333,7 +339,9 @@ SeongBin	cam	keyword	カメラ	cam.	seo.cam.名前.setZoom / moveCamto / follow 
 YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 3D カメラ機能をオン
 YunMint	setCam	func	("名前")	setCam("$0");	YunMint · 3D カメラを作成
 YunMint	setMainCamas	func	("名前")	setMainCamas("$0");	YunMint · メインカメラ
-YunMint	cam	keyword	カメラ	cam.	yun.cam.名前.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
+YunMint	followObj	func	("id")	followObj("$0");	YunMint · メインカメラがそのオブジェクトのピボット · ポイントを見続ける
+YunMint	followOut	func	()	followOut();$0	YunMint · followObj · follow を解除
+YunMint	cam	keyword	カメラ	cam.	yun.cam.名前.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
 jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 箱の体 (付ける · なければ壁)
 jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球の体
 jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · トリガー (ぶつからない)
@@ -421,8 +429,39 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	KefRame	lib			
 @lib	GLManager	lib			
 python	exec	func	("코드")	exec("$0");	python · Python コードを実行 (変数は py.get で)
 python	eval	func	("식")	eval("$0")	python · Python 式の値
 python	set	func	("이름", 값)	set("$0", 0);	python · Python 変数に入れる
 python	get	func	("이름")	get("$0")	python · Python 変数の値
+KefRame	setKeyFrame	func	("id")	setKeyFrame("$0");	KefRame · ポイントをキーフレームに
+KefRame	setObjKef	func	(["k1", …], "obj", "route")	setObjKef(["$0"], "obj", "route");	KefRame · オブジェクトをキーフレーム経路に結ぶ
+KefRame	outObjKef	func	("route")	outObjKef("$0");	KefRame · 経路を解く
+KefRame	setObjAnchored	func	("id")	setObjAnchored("$0");	KefRame · 固定 — 物理で動かず影響も受けない
+KefRame	outObjAnchored	func	("id")	outObjAnchored("$0");	KefRame · 固定を解く
+KefRame	setMiddlePoint	func	(["a", "b"], pos, "id")	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · 二つのキーフレームの間に挿入
+KefRame	setCurve	func	(["a", "b", "c"], n)	setCurve(["$0", "b", "c"], 1);	KefRame · 三つのキーフレームを通る曲線 (1 円)
+KefRame	telePortObj	func	("obj", "kf")	telePortObj("$0", "kf");	KefRame · そのキーフレームへ瞬間移動
+KefRame	moveasKef	func	("obj", "route", speed, ease(, "dest"))	moveasKef("$0", "route", 2, 0);	KefRame · 経路に沿って移動
+KefRame	setAnim	func	("obj", "anim")	setAnim("$0", "anim");	KefRame · オブジェクトのアニメーション
+KefRame	setPoint	func	("point", "anim", ms)	setPoint("$0", "anim", 0);	KefRame · アニメーションの時刻点 (ms)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 1, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 位置 (絶対値)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 回転 (軸 · 角度)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 3, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 大きさ (絶対値)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 4, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 ピボット (回転中心)
+KefRame	playAnim	func	("obj", "anim")	playAnim("$0", "anim");	KefRame · アニメーション再生
+KefRame	stopAnim	func	("obj"(, "anim"))	stopAnim("$0");	KefRame · 停止
+KefRame	setSpeed	func	(speed, "anim | part")	setSpeed(1, "$0");	KefRame · 速さ (負 = 逆再生)
+KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · 別のオブジェクトにコピー (パーツ id を合わせる)
+KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · その時刻のポーズを保存
+KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · ポーズへ (for ms)
+KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · アニメ中そのパーツは揺れない
+KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · 二つのピボットの間を骨に
+KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · ベクトル (回転軸)
+KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · 二点からベクトル
+KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · パーツの上・前・右
+KefRame	outVector	func	("vid")	outVector("$0");	KefRame · ベクトルを消す
+KefRame	event	func	("obj") → string	event("$0")	KefRame · 通過したポイント id
+KefRame	vec	var	float	vec.$0.X	KefRame · ベクトルの成分 X · Y · Z (読み取り専用)
+DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D ポイント (KefRame)

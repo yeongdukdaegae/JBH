@@ -1,0 +1,95 @@
+// KefRame — 关键帧 · 动画 · 骨骼 (只读手册 · wakppuBall 的子库)
+// 让对象沿关键帧路径移动，并制作按时间同步 (ms) 的动画，旋转 · 移动 · 缩放组中的部件。
+// ※ 需要 ModelList 插件 — 关键帧列表 · 绿色路径 · 底部动画侧栏 (时间轴) 都在插件里。
+//   没有插件游戏也能运行 (EXE · HTML · APK)，但所有位置和时间都要手写，非常费事。
+//
+// ── Use ────────────────────────────────
+//   Use DisPlayer call dis;     (或 Use obJector call oje;)
+//   Use wakppuBall call wak;    KefRame 是 wakppuBall 的子库 — 两者都需要
+//   Use KefRame call kef;
+//   2D = [x, y] · 3D = [x, y, z] · 所有命令都不等待 (下一行立即执行)
+//
+// ── 点 · 关键帧 ────────────────────────
+//   dis.setPoint([x, y], "id");            2D 点 (不可见 · 再写一次即移动)
+//   oje.setPoint([x, y, z], "id");         3D 点 (旧写法 oje.setPoint("id", [x, y, z]) 也可以)
+//   kef.setKeyFrame("id");                 把点设为关键帧
+//   kef.setMiddlePoint(["a", "b"], [x, y(, z)], "id");   在 a 和 b 之间插入关键帧 (同时创建点)
+//   kef.setCurve(["a", "b", "c"], n);      经过三个关键帧的曲线 y = A + B(x − C)ⁿ
+//                                    · 1 = 圆 (弧) · 2 以上 = n 次曲线 · −1 = 分式曲线 · 小数 = 无理曲线 · 0 = 错误
+//                                    · 3D 中位于三点所在平面 (y = 向上方向投影到该平面) · 不存在这样的曲线时报错
+//
+// ── 路径 ───────────────────────────────
+//   kef.setObjKef(["k1", "k2", …], "objid", "routeid");
+//                                    把对象绑定到路径 — 按当前位置与第一个关键帧的偏移跟随
+//                                    · 代码 · 碰撞移动对象时关键帧不变 (偏移保持)
+//   kef.outObjKef("routeid");              解除路径
+//   kef.moveasKef("objid", "routeid", 速度, 缓动(, "到达关键帧"));
+//                                    沿路径移动 — 速度 = 沿路径切线方向的 单位/秒 (负数 = 反向) · 缓动 = moveEase 的 0 ~ 6
+//                                    · 省略到达点则到终点 (反向时到起点)
+//   kef.telePortObj("objid", "kfid");      立即到该关键帧 (+ 偏移)
+//   kef.setObjAnchored("id");              固定 — 不受物理移动也不受影响 (路径 · 动画仍可移动) · kef.outObjAnchored("id") = 解除
+//
+// ── 动画 (时间同步 · ms) ─────────────────
+//   kef.setAnim("objid", "animid");        该对象 (通常是组) 接收的动画
+//   kef.setPoint("pointid", "animid", ms); 时间点 (动画内的 ms · 不是服务器时间)
+//   kef.setPointMovement("部件", ["p1", "p2"], type, …, 缓动);   p1 → p2 之间的运动 (值均为绝对值 · 终值)
+//       1 位置: kef.setPointMovement("部件", ["p1", "p2"], 1, [起始], [结束], 缓动);
+//       2 旋转: kef.setPointMovement("部件", ["p1", "p2"], 2, "轴", 角度, 弧度bit, 缓动);   轴 = "X" · "Y" · "Z" 或向量 id
+//       3 大小: kef.setPointMovement("部件", ["p1", "p2"], 3, [起始], [结束], 缓动);
+//       4 枢轴: kef.setPointMovement("部件", ["p1", "p2"], 4, [起始], [结束], 缓动);   旋转中心 (部件内位置 · 初始 = jook.setCenter)
+//   kef.playAnim("objid", "animid");       播放 (结束后保持该姿势 — 直到 stopAnim)
+//                                    · 播放中用 setSpeed 改变方向后再次 playAnim，会从当前位置反向 (不跳回开头) · 同方向则从头开始
+//   kef.stopAnim("objid"(, "animid"));     停止 (省略 animid 则全部)
+//   kef.setSpeed(速度, "id");              id = 动画 id 或部件 id · 1 = 原速 · 负数 = 倒放
+//   kef.copyAnimTo("animid", "objid");     把同一动画用于另一个对象
+//                                    ⚠ 部件 id 需由用户自行对应 — 部件名不同会产生意外的动作
+//   kef.setAnimAnchor("objid", "animid", "部件");   动画期间该部件不受可变体 (wak) 晃动影响 (抬臂时手不会下垂)
+//   · 部件 id = "组.部分" (例: ParkHakDong.Head · ragDoll.1) — 用 '.' 后的 id 查找对象 · 部件是组时其内部一起移动
+//   · 值的参照系 = setAnim 时的位置 — 对象被物理 · 代码移动时参照系随之移动
+//   · 两个动画移动同一部件时，后开始的优先
+//
+// ── 相机关键帧 (YunMint · 0.9.8) ──
+//   kef.setAnim("cam.名称", "animid");     YunMint 相机接收的动画 (在 yun.setUpCam(); 之后 · "cam.default" = 第一个相机)
+//   部件只有 "cam.名称" — type 1 = 眼睛位置 [x, y, z] · 2 = 旋转 ("X" 上下 · "Y" 左右 · "Z" 倾斜 · 以开始播放时的方向为基准)
+//                            3 = 倍率 ([倍率, 倍率, 倍率] · 第一个值) · 4 = 注视点 [x, y, z] (有则代替旋转)
+//   kef.playAnim("cam.名称", "animid");  ·  kef.stopAnim · kef.setSpeed · kef.event("cam.名称") 同样可用 (没有姿势)
+//   · 到达末尾后停在那里 — 之后可用 yun 命令继续移动 · followObj 开启时注视方向以 followObj 为准
+//
+// ── 姿势 ───────────────────────────────
+//   kef.setPose("objid", "animid", ms) as ("poseid");   保存该时刻各部件 (枢轴 · 位置 · 旋转 · 大小)
+//   kef.loadPose("objid", "poseid") for ms;              在 ms 内过渡到该姿势 (省略 for 则立即)
+//
+// ── 骨骼 ───────────────────────────────
+//   kef.setBone("父部件", "子部件"(, 强度));   两个枢轴之间作为骨骼 — 子部件按强度跟随父部件
+//                                    · 1 = 不弯曲 (默认) · 0 = 无骨骼 · 介于之间 = 相应弯曲
+//                                    · 子部件是可变体 (wak.setDeformable) 且有 wak.addBone 骨骼时: 按强度小于 1 在关节处产生的间隙
+//                                      拖动这些骨骼 (越靠近关节越多) — 根部贴住父部件，身体弯曲 (期间覆盖 wak.moveBone 的值)
+//                                    · 骨骼 = 层级: 即使没有动画，用代码移动或旋转父部件 (oje.setModelPos · setRotation · rotateObj · moveModel) 时子部件也按强度跟随
+//                                      (子部件是组时整组一起 · 碰撞仍是一个组 · ModelList 节点栏中也显示在父部件下)
+//
+// ── 物理 ───────────────────────────────
+//   · 动画进行中 (直到 stopAnim) 该组只推动其他运动物体，不会被推回
+//   · 碰到固定物体 (jook.setAnchor 等) 时整个组被推开 — 由骨骼连接的部件会连同父部件一起拖动
+//   · 大小 (type 3) 也会反映到碰撞大小 (盒 · 球)
+//
+// ── 向量 (旋转轴) ───────────────────────
+//   kef.setVector([x, y(, z)], "vid");             直接指定
+//   kef.setVectorBy(["p1", "p2"], "vid");          由两个点 (p1 → p2)
+//   kef.setVectorOf("部件", "up" | "front" | "right", "vid");   该部件的上 · 前 · 右 (部件旋转时跟随)
+//   kef.vec.vid.X   (Y · Z)  → float    向量的分量 (只读)
+//   kef.outVector("vid");                          删除
+//
+// ── 事件 ───────────────────────────────
+//   kef.event("objid")   → string    逐个取出经过的点 · 关键帧 id (没有则 "") — 路径是移动的对象，动画是接收的对象
+//
+// ── 例 ─────────────────────────────────
+//   kef.setAnim("ParkHakDong", "wave");
+//   kef.setPoint("w0", "wave", 0);
+//   kef.setPoint("w1", "wave", 400);
+//   kef.setPointMovement("ParkHakDong.Arm_R", ["w0", "w1"], 2, "Z", 150, false, 1);
+//   kef.setBone("ParkHakDong.Arm_R", "ParkHakDong.Fore_R");
+//   kef.playAnim("ParkHakDong", "wave");
+//   if [kef.event("ParkHakDong") == "w1"]{ … }
+//
+// ── 尚未 ───────────────────────────────
+//   布娃娃 · 录制 · 根运动 · glTF 蒙皮 · IK 以后再做 · Lite (网页版) 中还没有

@@ -1,0 +1,95 @@
+// KefRame — 키프레임 · 애니메이션 · 뼈 (읽기 전용 설명서 · wakppuBall 의 하위 라이브러리)
+// 오브젝트를 키프레임 경로로 움직이고, 묶음 (파트) 을 시간 (ms) 에 맞춰 돌리고 · 옮기고 · 늘리는 애니메이션을 만듭니다.
+// ※ ModelList 플러그인이 필요합니다 — 키프레임 목록 · 초록 경로 · 아래 애니메이팅 사이드바 (타임라인) 가 플러그인에 있습니다.
+//   플러그인 없이도 실행 (EXE · HTML · APK) 은 되지만, 자리 · 시각을 손으로 모두 적어야 해서 일이 매우 많습니다.
+//
+// ── 사용 ───────────────────────────────
+//   Use DisPlayer call dis;     (또는 Use obJector call oje;)
+//   Use wakppuBall call wak;    KefRame 은 wakppuBall 의 하위 — 둘 다 있어야 함
+//   Use KefRame call kef;
+//   2D = [x, y] · 3D = [x, y, z] · 모든 명령은 기다리지 않음 (줄이 바로 다음으로)
+//
+// ── 포인트 · 키프레임 ───────────────────
+//   dis.setPoint([x, y], "id");            2D 포인트 (보이지 않음 · 다시 쓰면 옮김)
+//   oje.setPoint([x, y, z], "id");         3D 포인트 (원래 꼴 oje.setPoint("id", [x, y, z]) 도 됨)
+//   kef.setKeyFrame("id");                 포인트를 키프레임으로
+//   kef.setMiddlePoint(["a", "b"], [x, y(, z)], "id");   a 와 b 사이에 키프레임을 하나 끼움 (포인트도 같이 만듦)
+//   kef.setCurve(["a", "b", "c"], n);      세 키프레임을 지나는 곡선 y = A + B(x − C)ⁿ
+//                                    · 1 = 원 (원호) · 2 이상 = n차 곡선 · −1 = 유리곡선 · 소수 = 무리곡선 · 0 = 오류
+//                                    · 3D 는 세 점이 이루는 평면 안에서 (y = 위쪽을 그 평면에 비춘 쪽) · 그런 곡선이 없으면 오류
+//
+// ── 경로 ───────────────────────────────
+//   kef.setObjKef(["k1", "k2", …], "objid", "routeid");
+//                                    오브젝트를 경로에 묶음 — 오브젝트는 첫 키프레임에서 지금 자리만큼 떨어진 채 따라감
+//                                    · 코드 · 충돌로 오브젝트를 옮겨도 키프레임은 그대로 (떨어진 만큼은 남음)
+//   kef.outObjKef("routeid");              경로를 풂
+//   kef.moveasKef("objid", "routeid", 빠르기, 이징(, "도착 키프레임"));
+//                                    경로를 따라 움직임 — 빠르기 = 경로 접선 방향의 단위/초 (음수 = 거꾸로) · 이징 = moveEase 의 0 ~ 6
+//                                    · 도착을 빼면 끝 (거꾸로면 처음) 까지
+//   kef.telePortObj("objid", "kfid");      그 키프레임 (+ 떨어진 만큼) 으로 바로
+//   kef.setObjAnchored("id");              고정 — 물리로 움직이지도 영향받지도 않음 (경로 · 애니메이션은 움직임) · kef.outObjAnchored("id") = 풂
+//
+// ── 애니메이션 (시간 동기 · ms) ───────────
+//   kef.setAnim("objid", "animid");        그 오브젝트 (보통 묶음) 가 받는 애니메이션
+//   kef.setPoint("pointid", "animid", ms); 시각 점 (애니메이션 안의 ms · 서버 시각 아님)
+//   kef.setPointMovement("파트", ["p1", "p2"], type, …, 이징);   p1 → p2 사이의 움직임 (값은 모두 절대값 · 끝값)
+//       1 위치:  kef.setPointMovement("파트", ["p1", "p2"], 1, [시작], [끝], 이징);
+//       2 회전:  kef.setPointMovement("파트", ["p1", "p2"], 2, "축", 각도, 라디안bit, 이징);   축 = "X" · "Y" · "Z" 또는 벡터 id
+//       3 크기:  kef.setPointMovement("파트", ["p1", "p2"], 3, [시작], [끝], 이징);
+//       4 피벗:  kef.setPointMovement("파트", ["p1", "p2"], 4, [시작], [끝], 이징);   돌리는 중심 (파트 안 자리 · 처음 = jook.setCenter)
+//   kef.playAnim("objid", "animid");       재생 (끝에 닿으면 그 자세로 멈춰 있음 — stopAnim 까지)
+//                                    · 도는 중에 setSpeed 로 방향을 바꿔 다시 playAnim 하면 처음으로 튀지 않고 지금 자리에서 거꾸로 (같은 방향이면 처음부터 다시)
+//   kef.stopAnim("objid"(, "animid"));     멈춤 (animid 를 빼면 전부)
+//   kef.setSpeed(빠르기, "id");            id = 애니메이션 id 또는 파트 id · 1 = 그대로 · 음수 = 거꾸로
+//   kef.copyAnimTo("animid", "objid");     같은 애니메이션을 다른 오브젝트에
+//                                    ⚠ 파트 id 를 맞추는 것은 사용자의 몫 — 파트 이름이 다르면 원하지 않는 동작이 나옵니다
+//   kef.setAnimAnchor("objid", "animid", "파트");   애니메이션 중 그 파트는 가변체 (wak) 출렁임을 받지 않음 (팔을 들어도 손이 처지지 않게)
+//   · 파트 id = "묶음.부분" (예: ParkHakDong.Head · ragDoll.1) — '.' 뒤의 id 로 오브젝트를 찾음 · 파트가 묶음이면 그 안을 모두 함께
+//   · 값의 틀 = setAnim 때의 자리 — 오브젝트가 물리 · 코드로 움직이면 틀도 따라감
+//   · 두 애니메이션이 같은 파트를 움직이면 나중에 시작한 쪽이 이김
+//
+// ── 카메라 키프레임 (YunMint · 0.9.8) ──
+//   kef.setAnim("cam.이름", "animid");     YunMint 카메라가 받는 애니메이션 (yun.setUpCam(); 뒤 · "cam.default" = 처음 카메라)
+//   파트는 "cam.이름" 하나 — type 1 = 눈 자리 [x, y, z] · 2 = 돌림 ("X" 위아래 · "Y" 좌우 · "Z" 기울임 · 재생을 시작할 때의 방향 기준)
+//                           3 = 배율 ([배율, 배율, 배율] · 첫 칸) · 4 = 보는 곳 [x, y, z] (있으면 돌림 대신)
+//   kef.playAnim("cam.이름", "animid");  ·  kef.stopAnim · kef.setSpeed · kef.event("cam.이름") 도 같음 (포즈는 없음)
+//   · 끝에 닿으면 그 자리에 멈춤 — 그 뒤 yun 명령으로 더 움직일 수 있음 · followObj 가 켜져 있으면 보는 방향은 followObj 가 이김
+//
+// ── 포즈 ───────────────────────────────
+//   kef.setPose("objid", "animid", ms) as ("poseid");   그 시각의 각 파트 (피벗 · 위치 · 돌림 · 크기) 를 저장
+//   kef.loadPose("objid", "poseid") for ms;              ms 동안 그 포즈로 (for 를 빼면 바로)
+//
+// ── 뼈 ─────────────────────────────────
+//   kef.setBone("부모 파트", "자식 파트"(, 강도));   두 피벗 사이를 뼈로 — 자식이 부모의 움직임을 강도만큼 따라감
+//                                    · 1 = 안 구부러짐 (처음) · 0 = 뼈 없음 · 사이 = 그만큼 휨
+//                                    · 자식이 가변체 (wak.setDeformable) 이고 wak.addBone 뼈가 있으면: 강도가 1 보다 작아 생긴 관절의 틈만큼
+//                                      그 뼈들을 끎 (관절에 가까울수록 많이) — 뿌리는 부모에 붙고 몸은 휨 (그동안 wak.moveBone 값은 덮어씀)
+//                                    · 뼈 = 계층: 애니메이션이 없어도 코드로 부모를 옮기거나 돌리면 (oje.setModelPos · setRotation · rotateObj · moveModel) 자식이 강도만큼 따라옴
+//                                      (자식이 묶음이면 안의 것 전부 · 충돌은 그대로 묶음 하나 · ModelList 노드 칸에도 부모 아래로 보임)
+//
+// ── 물리 ───────────────────────────────
+//   · 애니메이션이 도는 동안 (stopAnim 까지) 그 묶음은 움직이는 다른 몸을 밀기만 하고 밀려나지 않음
+//   · 고정된 몸 (jook.setAnchor 등) 에 닿으면 묶음 전체가 밀려남 — 뼈에 묶인 파트가 부모까지 끌고 감
+//   · 크기 (type 3) 는 충돌 크기 (상자 · 공) 에도 반영됨
+//
+// ── 벡터 (회전 축) ──────────────────────
+//   kef.setVector([x, y(, z)], "vid");             직접
+//   kef.setVectorBy(["p1", "p2"], "vid");          두 포인트 (p1 → p2)
+//   kef.setVectorOf("파트", "up" | "front" | "right", "vid");   그 파트의 위 · 앞 · 오른쪽 (파트가 돌면 따라감)
+//   kef.vec.vid.X   (Y · Z)  → float    벡터의 성분 (읽기 전용)
+//   kef.outVector("vid");                          지움
+//
+// ── 이벤트 ─────────────────────────────
+//   kef.event("objid")   → string    지난 포인트 · 키프레임 id 를 하나씩 꺼냄 (없으면 "") — 경로는 움직이는 오브젝트, 애니메이션은 받은 오브젝트
+//
+// ── 예 ─────────────────────────────────
+//   kef.setAnim("ParkHakDong", "wave");
+//   kef.setPoint("w0", "wave", 0);
+//   kef.setPoint("w1", "wave", 400);
+//   kef.setPointMovement("ParkHakDong.Arm_R", ["w0", "w1"], 2, "Z", 150, false, 1);
+//   kef.setBone("ParkHakDong.Arm_R", "ParkHakDong.Fore_R");
+//   kef.playAnim("ParkHakDong", "wave");
+//   if [kef.event("ParkHakDong") == "w1"]{ … }
+//
+// ── 아직 ───────────────────────────────
+//   래그돌 · 기록 · 루트 모션 · glTF 스킨 · IK 는 다음에 · Lite (웹 판) 에는 아직 없음

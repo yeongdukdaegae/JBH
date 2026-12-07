@@ -1,0 +1,38 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use YunMint call yun;
+Use wakppuBall call wak;
+Use KefRame call kef;
+// 카메라 키프레임 (kef.setAnim("cam.이름") · 눈 이동 + 돌림) · yun.followObj (피벗을 봄) · followOut (0.9.8)
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setDisplayColor("#1b2230");
+    oje.setLight([-0.5, 1, 0.4], 0.9);
+    oje.setCamera([0, 2, 10], [0, 0, 0]);
+    oje.setPlane([0, -0.5, 0], [16, 0, 12], "ground", "#3b4250");
+    oje.setCube([4, 0, 0], [1, 1, 1], "Box", "#e08040");
+    jook.setBox([4, 0, 0], [1, 1, 1], "Box", 1, false);
+    jook.setCenter("Box", [0, 0.5, 0]);
+    yun.setUpCam();
+    yun.setCam("side");
+    kef.setAnim("cam.default", "fly");
+    kef.setPoint("c0", "fly", 0);
+    kef.setPoint("c1", "fly", 500);
+    kef.setPointMovement("cam.default", ["c0", "c1"], 1, [0, 2, 10], [0, 2, 4], 1);
+    kef.setPointMovement("cam.default", ["c0", "c1"], 2, "Y", 30, false, 1);
+    kef.playAnim("cam.default", "fly");
+    jaw.wait(800);
+    print("kefcam ev: " + kef.event("cam.default") + " " + kef.event("cam.default"));
+    yun.followObj("Box");
+    yun.cam.side.followObj("Box");
+    jaw.wait(200);
+    oje.setModelPos("Box", [-3, 0, 0]);
+    jaw.wait(200);
+    yun.followOut();
+    yun.cam.side.lookAt([0, 0, 0]);
+    kef.stopAnim("cam.default");
+    print("kefcam done");
+    jaw.terminate();
+}

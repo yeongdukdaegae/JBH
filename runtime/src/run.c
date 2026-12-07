@@ -710,6 +710,7 @@ Value ev(Node *e, Env *env) {
         if (e->wakQ) return wak_query(e, env);
         if (e->flQ) return flu_query(e, env);
         if (e->sfQ) return sfk_query(e, env);
+        if (e->kefQ) return kef_query(e, env);
         if (e->fileEx) {
             char *raw = evs(e->args.v[0], env); char *path = path_resolve(raw, e->file); free(raw);
             extern int rt_file_exists(const char *path);

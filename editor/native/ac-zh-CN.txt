@@ -207,6 +207,12 @@ obJector	setPlane	func	([x, y, z], [w, 0, d], "id", color)	setPlane([0, 0, 0], [
 obJector	setPanel	func	([x, y, z], [x, y, z], "id", color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · 板 (相对两角 · 正面 id_1 = 第 1 点左下 · 第 2 点右上的一侧 · 背面 id_2)
 obJector	setPolyPanel	func	([x, y], [x, y], [x, y], "id", color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 3 · 4 个顶点的竖立板 (同 dis.setObjPlg)
 obJector	setMesh	func	([x, y, z], [size], "id", vertices, faces, color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 用 compound 创建的形状 (每面 id_k)
+obJector	setShape	func	([x, y, z], [尺寸], "id", "形状", 值, 颜色)	setShape([0, 0, 0], [1, 1, 1], "$0", "cylinder", 24, "#ffffff");	obJector · 形状 (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · roundbox · 平滑着色)
+obJector	setLathe	func	([x, y, z], [尺寸], "id", [[半径, 高度], …], 周边分段, 颜色)	setLathe([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [0.4, 0.1], [0.3, 0.8], [0, 1]], 24, "#ffffff");	obJector · 轮廓绕 y 轴旋转生成 (花瓶 · 瓶子)
+obJector	setBlob	func	([x, y, z], [尺寸], "id", [[x, y, z, 半径], …], 精细度, 颜色)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · 元球 (球彼此融合 · 负半径 = 挖去 · 同一 id 再调用 = 动画)
+obJector	setSurface	func	([x, y, z], [尺寸], "id", 顶点, 面, 颜色)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 自定义多边形 (每面 3 个以上顶点 · 平滑着色)
+obJector	setSmooth	func	("id", 级别)	setSmooth("$0", 1);	obJector · -1 平面 · 0 平滑着色 · 1 ~ 4 细分
+obJector	setFaceCurve	func	("id", 面, 高度, 缓动)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 把面鼓成曲面 (面 1 ~ · 0 = 全部 · 负高度 = 凹陷 · 缓动 = moveEase 编号 0 ~ 6)
 obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 模型 .obj · .gltf · .glb · .stl · .ply (每种材质一个面 id_k)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · 模型位置
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · 在 ms 内移动
@@ -333,7 +339,9 @@ SeongBin	cam	keyword	摄像机	cam.	seo.cam.名称.setZoom / moveCamto / follow 
 YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 开启 3D 相机功能
 YunMint	setCam	func	("名称")	setCam("$0");	YunMint · 创建 3D 相机
 YunMint	setMainCamas	func	("名称")	setMainCamas("$0");	YunMint · 主相机
-YunMint	cam	keyword	相机	cam.	yun.cam.名称.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
+YunMint	followObj	func	("id")	followObj("$0");	YunMint · 主相机一直看着该对象的轴心 · 点
+YunMint	followOut	func	()	followOut();$0	YunMint · 解除 followObj · follow
+YunMint	cam	keyword	相机	cam.	yun.cam.名称.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
 jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 盒子物体 (附加 · 否则为墙)
 jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球物体
 jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 触发器 (不碰撞)
@@ -421,8 +429,39 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项�
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	KefRame	lib			
 @lib	GLManager	lib			
 python	exec	func	("코드")	exec("$0");	python · 运行 Python 代码 (变量用 py.get 读)
 python	eval	func	("식")	eval("$0")	python · Python 表达式的值
 python	set	func	("이름", 값)	set("$0", 0);	python · 设置 Python 变量
 python	get	func	("이름")	get("$0")	python · Python 变量的值
+KefRame	setKeyFrame	func	("id")	setKeyFrame("$0");	KefRame · 把点设为关键帧
+KefRame	setObjKef	func	(["k1", …], "obj", "route")	setObjKef(["$0"], "obj", "route");	KefRame · 把对象绑定到关键帧路径
+KefRame	outObjKef	func	("route")	outObjKef("$0");	KefRame · 解除路径
+KefRame	setObjAnchored	func	("id")	setObjAnchored("$0");	KefRame · 固定 — 不受物理影响
+KefRame	outObjAnchored	func	("id")	outObjAnchored("$0");	KefRame · 解除固定
+KefRame	setMiddlePoint	func	(["a", "b"], pos, "id")	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · 在两个关键帧之间插入
+KefRame	setCurve	func	(["a", "b", "c"], n)	setCurve(["$0", "b", "c"], 1);	KefRame · 经过三个关键帧的曲线 (1 圆)
+KefRame	telePortObj	func	("obj", "kf")	telePortObj("$0", "kf");	KefRame · 瞬移到该关键帧
+KefRame	moveasKef	func	("obj", "route", speed, ease(, "dest"))	moveasKef("$0", "route", 2, 0);	KefRame · 沿路径移动
+KefRame	setAnim	func	("obj", "anim")	setAnim("$0", "anim");	KefRame · 对象的动画
+KefRame	setPoint	func	("point", "anim", ms)	setPoint("$0", "anim", 0);	KefRame · 动画的时间点 (ms)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 1, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 位置 (绝对值)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 旋转 (轴 · 角度)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 3, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 缩放 (绝对值)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 4, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 枢轴 (旋转中心)
+KefRame	playAnim	func	("obj", "anim")	playAnim("$0", "anim");	KefRame · 播放动画
+KefRame	stopAnim	func	("obj"(, "anim"))	stopAnim("$0");	KefRame · 停止
+KefRame	setSpeed	func	(speed, "anim | part")	setSpeed(1, "$0");	KefRame · 速度 (负数 = 倒放)
+KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · 复制到其他对象 (需匹配部件 id)
+KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · 保存该时刻的姿势
+KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · 过渡到姿势 (for ms)
+KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · 动画中该部件不受软体晃动
+KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · 两个枢轴之间为骨骼
+KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · 向量 (旋转轴)
+KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · 由两点得向量
+KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · 部件的上 · 前 · 右
+KefRame	outVector	func	("vid")	outVector("$0");	KefRame · 删除向量
+KefRame	event	func	("obj") → string	event("$0")	KefRame · 经过的点 id
+KefRame	vec	var	float	vec.$0.X	KefRame · 向量的分量 X · Y · Z (只读)
+DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D 点 (KefRame)

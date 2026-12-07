@@ -75,7 +75,7 @@ int emu_keys_add(const char *script, double base, int macro) {
         char *a = line; while (*a == ' ') a++;
         if (*a && *a != '#') {
             char *b = strchr(a, ' '); if (b) { *b++ = 0; while (*b == ' ') b++; char *k = strchr(b, ' ');
-                if (k) { *k++ = 0; if (*k) { qAdd(base + atof(a), *b != 'u', k, macro); n++; } } }
+                if (k) { *k++ = 0; if (*k) { qAdd(base + atof(a), *b != 'u' && *b != 'U', k, macro); n++; } } }
         }
         p = e ? e + 1 : NULL;
     }
@@ -139,10 +139,11 @@ int emu_live_input(void) { return !REPLAY; }
 int emu_active(void) { return CT != NULL; }      /* Emulator 탭 안에서 실행 중 (일시 정지 중 시점 돌리기) */
 int emu_edit_ok(void) { return CT != NULL && EDITOK; }
 static double vt(void) { return T0 < 0 ? 0 : perf_now() - T0; }
-static void rec(int down, const char *key) {
+static void recM(int down, const char *key, int macro) {   /* (0.9.7a) 매크로가 한 입력은 D · U (시점 슬라이더는 이것만 다시 넣음) */
     if (!REC || REPLAY) return;
-    fprintf(REC, "%.1f %c %s\n", vt(), down ? 'd' : 'u', key); fflush(REC);
+    fprintf(REC, "%.1f %c %s\n", vt(), macro ? (down ? 'D' : 'U') : (down ? 'd' : 'u'), key); fflush(REC);
 }
+static void rec(int down, const char *key) { recM(down, key, 0); }
 void emu_key(const char *name, int down) { rec(down, name); }
 void emu_text(const char *t) { char k[120]; snprintf(k, sizeof k, "text@%s", t); for (char *q = k; *q; q++) if (*q == '\n' || *q == '\r') *q = ' '; rec(1, k); }
 void emu_wheel(double d) { char k[64]; snprintf(k, sizeof k, "wheel@%g", d); rec(1, k); }
@@ -171,7 +172,7 @@ void emu_window(void *sdlWindow) {
 }
 void emu_macro_stop(void) {
     int w = 0; for (int i = 0; i < nQ; i++) if (!Q[i].macro) Q[w++] = Q[i]; nQ = w;
-    for (int i = 0; i < nMacroHeld; i++) { rd_inject(macroHeld[i], 0); rec(0, macroHeld[i]); }
+    for (int i = 0; i < nMacroHeld; i++) { rd_inject(macroHeld[i], 0); recM(0, macroHeld[i], 1); }
     nMacroHeld = 0;
 }
 static void macroTrack(const char *key, int down) {
@@ -202,7 +203,7 @@ void emu_poll(void) {
     while (i < nQ && Q[i].t <= now && (!REPLAY || Q[i].t <= PLAYTO || Q[i].macro)) {
         Ev e = Q[i++];
         rd_inject(e.key, e.down);
-        if (e.macro) { macroTrack(e.key, e.down); rec(e.down, e.key); }   /* 매크로가 한 입력도 기록 (지점 재생에 들어가게) */
+        if (e.macro) { macroTrack(e.key, e.down); recM(e.down, e.key, 1); }   /* 매크로가 한 입력도 기록 (지점 재생에 들어가게) */
     }
     if (i) { memmove(Q, Q + i, sizeof(Ev) * (nQ - i)); nQ -= i; }
     if (REPLAY && now >= PLAYTO) {   /* 지점에 도착 — 남은 (기록 뒤의) 입력은 버리고 멈춤 */

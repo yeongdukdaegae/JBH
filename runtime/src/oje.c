@@ -773,3 +773,123 @@ int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org,
     }
     return n;
 }
+
+/* ---------- 부드러운 모델링 (0.9.8) — shapes.h (ModelList 미리보기와 같은 코드) ---------- */
+#include "shapes.h"
+/* 다각형 메쉬 → 모델 (면 = 부채꼴 삼각형 · 부분 = 면의 부분 번호 · 모서리 법선 = 부드러운 음영용) — pm 은 모델이 가짐 (세분화의 바탕) */
+static Model3 *m3FromPM(ShPM *pm, const char *name) {
+    MB b; Model3 *m = mbNew(name, &b);
+    for (int i = 0; i < pm->nv; i++) mbV(&b, pm->v[i][0], pm->v[i][1], pm->v[i][2]);
+    int np = pm->np > 0 ? pm->np : 1; for (int k = 0; k < np; k++) mbPart(&b, NULL);
+    int nt = shTriCount(pm); float (*cn)[9] = jb_alloc(sizeof(float) * 9 * (nt ? nt : 1)); shCornerNormals(pm, cn, SH_CREASE);
+    int t = 0, *cnt = jb_calloc(sizeof(int) * np);
+    for (int f = 0; f < pm->nf; f++) {
+        int a = pm->fo[f], e = pm->fo[f + 1], P = pm->fp[f] < np ? pm->fp[f] : 0;
+        for (int k = a + 1; k + 1 < e; k++) {
+            float uv[6] = {pm->uv[a][0], pm->uv[a][1], pm->uv[k][0], pm->uv[k][1], pm->uv[k + 1][0], pm->uv[k + 1][1]};
+            mbTri(&b, P, pm->fc[a], pm->fc[k], pm->fc[k + 1], uv);
+            Part3 *p = &m->p[P]; if (cnt[P] < b.capt[P]) { cnt[P] = b.capt[P]; p->nrm = jb_realloc(p->nrm, sizeof(float) * 9 * cnt[P]); }
+            memcpy(p->nrm[p->ntri - 1], cn[t], sizeof(float) * 9); t++;
+        }
+    }
+    free(cn); free(cnt); free(b.capt);
+    ShPM *keep = jb_alloc(sizeof(ShPM)); *keep = *pm; m->src = keep;   /* pm 의 메모리를 넘겨받음 */
+    return m;
+}
+/* 도형 이름 → 모양 (prm = 값 · 빠진 값은 기본) */
+Model3 *m3_shape(const char *kind, const double *prm, int np, char *err, int en) {
+    double p[4]; for (int i = 0; i < 4; i++) p[i] = i < np ? prm[i] : NAN;
+    #define PI_(i, d) (isfinite(p[i]) ? (int)p[i] : (d))
+    #define PD_(i, d) (isfinite(p[i]) ? p[i] : (d))
+    ShPM pm; shInit(&pm); const char *k = kind;
+    if (!strcmp(k, "cylinder")) shCylinder(&pm, PI_(0, 24));
+    else if (!strcmp(k, "cone")) shCone(&pm, PI_(0, 24));
+    else if (!strcmp(k, "pyramid")) shPyramid(&pm, PI_(0, 4));
+    else if (!strcmp(k, "capsule")) shCapsule(&pm, PI_(0, 12), PD_(1, 0.5));
+    else if (!strcmp(k, "torus")) shTorus(&pm, PI_(0, 24), PI_(1, 12), PD_(2, 0.4));
+    else if (!strcmp(k, "hemisphere")) shHemisphere(&pm, PI_(0, 12));
+    else if (!strcmp(k, "wedge")) shWedge(&pm);
+    else if (!strcmp(k, "icosphere")) shIcosphere(&pm, PI_(0, 2));
+    else if (!strcmp(k, "stairs")) shStairs(&pm, PI_(0, 5));
+    else if (!strcmp(k, "tube")) shTube(&pm, PI_(0, 24), PD_(1, 0.25));
+    else if (!strcmp(k, "arch")) shArch(&pm, PI_(0, 16), PD_(1, 0.3));
+    else if (!strcmp(k, "roundbox")) shRoundBox(&pm, PD_(0, 0.12), PI_(1, 3));
+    else { shFree(&pm); snprintf(err, en, "'%s' 은(는) 없는 도형입니다 (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · roundbox)", kind); return NULL; }
+    #undef PI_
+    #undef PD_
+    Model3 *m = m3FromPM(&pm, "shape"); m->shape = jb_in(kind); for (int i = 0; i < 4; i++) m->prm[i] = p[i];
+    return m;
+}
+Model3 *m3_lathe(const double (*pr)[2], int n, int seg) { ShPM pm; shInit(&pm); shLathe(&pm, pr, n, seg); return m3FromPM(&pm, "lathe"); }
+Model3 *m3_blob(const double (*bl)[4], int n, int res) { ShPM pm; shInit(&pm); shBlob(&pm, bl, n, res); Model3 *m = m3FromPM(&pm, "blob"); m->relive = 1; return m; }
+static void m3_forget(Model3 *base);
+/* (0.9.8) 메타볼 애니메이션: dst 의 내용을 src 로 바꾸고 src 껍데기는 버림 — dst 주소는 그대로 (오브젝트 · 복제본이 같은 것을 가리켜도 안전 · 프레임마다 새 모델이 쌓이지 않음) */
+void m3_refill(Model3 *dst, Model3 *src) {
+    for (int i = 0; i < dst->np; i++) { free(dst->p[i].t); free(dst->p[i].uv); free(dst->p[i].nrm); }
+    free(dst->p); free(dst->v);
+    if (dst->src) { shFree((ShPM *)dst->src); free(dst->src); }
+    m3_forget(dst);
+    *dst = *src; free(src);
+}
+/* oje.setSurface — 꼭짓점 · 면 (번호 3 개 이상 · 1 부터) · 부분 하나 · UV = 상자 감기 */
+Model3 *m3_surface(Value verts, Value faces, char *err, int en) {
+    if (verts.k != V_LIST || faces.k != V_LIST) { snprintf(err, en, "꼭짓점 · 면은 compound ([[x, y, z], …] · [[1, 2, 3, 4], …]) 입니다"); return NULL; }
+    ShPM pm; shInit(&pm);
+    for (int i = 0; i < verts.u.l->n; i++) {
+        Value *x = &verts.u.l->items[i];
+        if (x->k == V_MAT && x->u.m->r == 1 && x->u.m->c == 3) { shV(&pm, x->u.m->d[0], x->u.m->d[1], x->u.m->d[2]); continue; }
+        if (x->k == V_LIST && x->u.l->n == 3 && x->u.l->items[0].k == V_NUM && x->u.l->items[1].k == V_NUM && x->u.l->items[2].k == V_NUM) { shV(&pm, x->u.l->items[0].u.n, x->u.l->items[1].u.n, x->u.l->items[2].u.n); continue; }
+        shFree(&pm); snprintf(err, en, "꼭짓점 %d 번이 [x, y, z] 가 아닙니다", i + 1); return NULL;
+    }
+    int ix[256];
+    for (int i = 0; i < faces.u.l->n; i++) {
+        Value *f = &faces.u.l->items[i]; int n = 0;
+        if (f->k == V_MAT && f->u.m->r == 1 && f->u.m->c >= 3) { n = f->u.m->c > 256 ? 256 : f->u.m->c; for (int q = 0; q < n; q++) ix[q] = (int)f->u.m->d[q]; }
+        else if (f->k == V_LIST && f->u.l->n >= 3) { n = f->u.l->n > 256 ? 256 : f->u.l->n; for (int q = 0; q < n; q++) ix[q] = f->u.l->items[q].k == V_NUM ? (int)f->u.l->items[q].u.n : 0; }
+        else { shFree(&pm); snprintf(err, en, "면 %d 번은 꼭짓점 번호 3 개 이상입니다", i + 1); return NULL; }
+        for (int q = 0; q < n; q++) { if (ix[q] < 1 || ix[q] > pm.nv) { shFree(&pm); snprintf(err, en, "면 %d 번의 꼭짓점 번호 %d 이(가) 없습니다 (1 ~ %d)", i + 1, ix[q], pm.nv); return NULL; } ix[q]--; }
+        shF(&pm, 0, n, ix, NULL);
+    }
+    if (!pm.nf) { shFree(&pm); snprintf(err, en, "면이 없습니다"); return NULL; }
+    shBoxUV(&pm); return m3FromPM(&pm, "surface");
+}
+/* 세분화 · 부드러운 음영 (oje.setSmooth) — 같은 바탕 · 같은 단계는 한 번만 만듦 (공 20 개를 부드럽게 해도 한 벌) */
+typedef struct { Model3 *base, *out; int level; } SmC;
+static SmC *SMC; static int nSMC;
+static void m3_forget(Model3 *base) { int w = 0; for (int i = 0; i < nSMC; i++) if (SMC[i].base != base) SMC[w++] = SMC[i]; nSMC = w; }   /* 바탕이 바뀌면 세분화 기억을 지움 (예전 결과는 그 오브젝트가 아직 쓰고 있을 수 있어 놓지 않음) */
+static void m3ToPM(Model3 *base, ShPM *out);
+Model3 *m3_smooth(Model3 *base, int level) {
+    if (level < 0) level = 0; if (level > 4) level = 4;
+    for (int i = 0; i < nSMC; i++) if (SMC[i].base == base && SMC[i].level == level) return SMC[i].out;
+    ShPM pm; m3ToPM(base, &pm);
+    for (int l = 0; l < level; l++) { if (pm.nc > 400000) break; ShPM o; shSubdiv(&pm, &o); shFree(&pm); pm = o; }   /* 너무 크면 거기서 멈춤 */
+    Model3 *m = m3FromPM(&pm, base->name);
+    m->shape = base->shape; memcpy(m->prm, base->prm, sizeof m->prm);
+    for (int k = 0; k < m->np && k < base->np; k++) { memcpy(m->p[k].color, base->p[k].color, sizeof m->p[k].color); m->p[k].texPath = base->p[k].texPath; }
+    SMC = jb_realloc(SMC, sizeof(SmC) * (nSMC + 1)); SMC[nSMC].base = base; SMC[nSMC].level = level; SMC[nSMC].out = m; nSMC++;
+    return m;
+}
+/* (0.9.8) oje.setFaceCurve — 바탕에 면 곡선 n 개 (면 · 높이 · 이징) 를 차례로 준 새 모델 (바탕은 그대로 · 다른 오브젝트가 같은 모델을 써도 안전)
+ *   coarse = 세분화할 것 (고리 2 · 나눔 1 → 세분화가 둥근 혹으로 폄) · 아니면 촘촘하게 (고리 6 · 나눔 4) · NULL = 면 번호가 없음 (nfaces = 바탕의 면 수) */
+Model3 *m3_bulges(Model3 *base, const float *cv, int n, int coarse, int *nfaces) {
+    ShPM pm; m3ToPM(base, &pm); if (nfaces) *nfaces = pm.nf;
+    for (int k = 0; k < n; k++) if (cv[k * 3] < 0 || cv[k * 3] > pm.nf) { shFree(&pm); return NULL; }
+    for (int k = 0; k < n; k++) { ShPM o; shBulge(&pm, &o, (int)cv[k * 3], cv[k * 3 + 1], (int)cv[k * 3 + 2], coarse ? 2 : 6, coarse ? 1 : 4); shFree(&pm); pm = o; }
+    Model3 *m = m3FromPM(&pm, base->name);
+    m->shape = base->shape; memcpy(m->prm, base->prm, sizeof m->prm);
+    for (int k = 0; k < m->np && k < base->np; k++) { memcpy(m->p[k].color, base->p[k].color, sizeof m->p[k].color); m->p[k].texPath = base->p[k].texPath; }
+    return m;
+}
+static void m3ToPM(Model3 *base, ShPM *out) {
+    ShPM pm;
+    if (base->src) { ShPM *s = base->src; shInit(&pm); for (int i = 0; i < s->nv; i++) shV(&pm, s->v[i][0], s->v[i][1], s->v[i][2]);
+        for (int f = 0; f < s->nf; f++) { int a = s->fo[f]; shF(&pm, s->fp[f], s->fo[f + 1] - a, s->fc + a, (const float *)s->uv[a]); } pm.np = s->np; }
+    else {   /* 삼각형 모델 (큐브 · 공 · .obj · setMesh) → 다각형 (같은 평면 이웃 둘 = 사각형) */
+        int nt = 0; for (int k = 0; k < base->np; k++) nt += base->p[k].ntri;
+        int (*t)[3] = jb_alloc(sizeof(int) * 3 * (nt ? nt : 1)); float (*uv)[6] = jb_alloc(sizeof(float) * 6 * (nt ? nt : 1)); int *pt = jb_alloc(sizeof(int) * (nt ? nt : 1)), q = 0;
+        for (int k = 0; k < base->np; k++) for (int i = 0; i < base->p[k].ntri; i++) { memcpy(t[q], base->p[k].t[i], sizeof(int) * 3); if (base->p[k].uv) memcpy(uv[q], base->p[k].uv[i], sizeof(float) * 6); else memset(uv[q], 0, sizeof(float) * 6); pt[q] = k; q++; }
+        shFromTris(&pm, base->nv, (const double (*)[3])base->v, nt, (const int (*)[3])t, (const float (*)[6])uv, pt); pm.np = base->np;
+        free(t); free(uv); free(pt);
+    }
+    *out = pm;
+}

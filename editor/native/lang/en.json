@@ -261,5 +261,6 @@
   "S_PATHIN": "Inserted the path: %ls",
   "S_COPIEDIN": "Copied into the project: %ls",
   "S_DROPCODE": "Drop on the code to insert the path there",
-  "S_GLNOTE": "GPU (OpenGL) 3D drawing is on (glm.setGL).\n\n· This project's 3D is drawn on the graphics card — with a depth buffer, overlapping objects look right.\n· It uses 20 ~ 60 MB more memory (graphics driver).\n· On old PCs without OpenGL 3.3 the game runs with the original drawing.\n· Exported HTML · APK use the original drawing.\n\nThis notice is shown only once."
+  "S_GLNOTE": "GPU (OpenGL) 3D drawing is on (glm.setGL).\n\n· This project's 3D is drawn on the graphics card — with a depth buffer, overlapping objects look right.\n· It uses 20 ~ 60 MB more memory (graphics driver).\n· On old PCs without OpenGL 3.3 the game runs with the original drawing.\n· Exported HTML · APK use the original drawing.\n\nThis notice is shown only once.",
+  "S_PL_BUNDLED": "Placed the official plugin %ls (%ls) in the plugins folder — turn it on in \"Apply plugins\"."
 }

@@ -1,0 +1,107 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+Use KefRame call kef;
+// KefRame 시험 (CI · 캡처): 박학동이 팔을 들어 손을 흔들고 (애니메이션 · 뼈 · 포즈) · 공이 키프레임 경로 (곡선 · 가운데 점) 를 따라감
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setDisplayColor("#1b2230");
+    oje.setLight([-0.5, 1, 0.4], 0.9);
+    oje.setCamera([3.5, 3.4, 9], [0, 2.4, 0]);
+    oje.setPlane([0, 0, 0], [16, 0, 12], "ground", "#3b4250");
+    jook.setMaterial("살", 0.6, 1, 0.1, [3, 0.6, 0.5, 0.6]);
+
+    oje.setCube([0, 2.9, 0], [1.2, 1.6, 0.6], "Torso", "#4080e0");
+    jook.setBox([0, 2.9, 0], [1.2, 1.6, 0.6], "Torso", 1, false);
+    oje.setSphere([0, 4.15, 0], [0.8, 0.8, 0.8], "Head", "#ffd1a6");
+    jook.setBall([0, 4.15, 0], 0.4, "Head", 0.5, false);
+    oje.setCube([0.75, 3.2, 0], [0.3, 0.9, 0.3], "Arm_R", "#e08040");
+    jook.setBox([0.75, 3.2, 0], [0.3, 0.9, 0.3], "Arm_R", 0.3, false);
+    jook.setCenter("Arm_R", [0, 0.45, 0]);
+    oje.setCube([0.75, 2.35, 0], [0.28, 0.8, 0.28], "Fore_R", "#e08040");
+    jook.setBox([0.75, 2.35, 0], [0.28, 0.8, 0.28], "Fore_R", 0.3, false);
+    jook.setCenter("Fore_R", [0, 0.4, 0]);
+    oje.setCube([0.75, 1.75, 0], [0.26, 0.4, 0.26], "Palm_R", "#ffd1a6");
+    jook.setBox([0.75, 1.75, 0], [0.26, 0.4, 0.26], "Palm_R", 0.1, false);
+    oje.setCube([0.75, 1.48, 0.06], [0.22, 0.14, 0.1], "Fingers_R", "#ffd1a6");
+    jook.setBox([0.75, 1.48, 0.06], [0.22, 0.14, 0.1], "Fingers_R", 0.05, false);
+    jook.groupizeObj("Palm_R", "Fingers_R") as ("Hand_R");
+    oje.setCube([-0.3, 1.05, 0], [0.38, 1.3, 0.38], "Leg_L", "#3a4152");
+    jook.setBox([-0.3, 1.05, 0], [0.38, 1.3, 0.38], "Leg_L", 0.5, false);
+    jook.setCenter("Leg_L", [0, 0.65, 0]);
+    oje.setCube([0.3, 1.05, 0], [0.38, 1.3, 0.38], "Leg_R", "#3a4152");
+    jook.setBox([0.3, 1.05, 0], [0.38, 1.3, 0.38], "Leg_R", 0.5, false);
+    jook.setCenter("Leg_R", [0, 0.65, 0]);
+    jook.groupizeObj("Torso", "Head", "Arm_R", "Fore_R", "Hand_R", "Leg_L", "Leg_R") as ("ParkHakDong");
+    kef.setObjAnchored("ParkHakDong");
+
+    kef.setBone("ParkHakDong.Arm_R", "ParkHakDong.Fore_R", 1);
+    kef.setBone("ParkHakDong.Fore_R", "ParkHakDong.Hand_R");
+    kef.setVector([0, 0, 1], "front");
+    kef.setVectorOf("ParkHakDong.Torso", "up", "bodyUp");
+    print("vec front Z: " + kef.vec.front.Z);
+    // 뼈 = 계층 (0.9.8): 코드로 부모를 돌리거나 옮기면 뼈 자식이 따라옴
+    oje.setCube([20, 0, 0], [1, 1, 1], "BnA", "#ffffff");
+    oje.setCube([20, 2, 0], [1, 1, 1], "BnB", "#ffffff");
+    kef.setBone("BnA", "BnB");
+    oje.setRotation("BnA", [0, 0, 90]);
+    oje.setModelPos("BnA", [20, 1, 0]);
+    print("bone follow: " + obj.BnB.Xpos + " " + obj.BnB.Ypos);
+
+    kef.setAnim("ParkHakDong", "wave");
+    kef.setPoint("w0", "wave", 0);
+    kef.setPoint("w1", "wave", 400);
+    kef.setPoint("w2", "wave", 700);
+    kef.setPoint("w3", "wave", 1000);
+    kef.setPointMovement("ParkHakDong.Arm_R", ["w0", "w1"], 2, "front", 150, false, 1);
+    kef.setPointMovement("ParkHakDong.Hand_R", ["w1", "w2"], 2, "bodyUp", 30, false, 2);
+    kef.setPointMovement("ParkHakDong.Hand_R", ["w2", "w3"], 2, "bodyUp", -30, false, 2);
+    kef.setPointMovement("ParkHakDong.Head", ["w0", "w1"], 1, [0, 4.15, 0], [0.1, 4.25, 0], 1);
+    kef.setAnimAnchor("ParkHakDong", "wave", "ParkHakDong.Fore_R");
+
+    kef.setAnim("ParkHakDong", "step");
+    kef.setPoint("s0", "step", 0);
+    kef.setPoint("s1", "step", 500);
+    kef.setPointMovement("ParkHakDong.Leg_L", ["s0", "s1"], 2, "X", 25, false, 3);
+    kef.setPointMovement("ParkHakDong.Leg_R", ["s0", "s1"], 2, "X", -25, false, 3);
+    kef.setPose("ParkHakDong", "wave", 400) as ("handUp");
+
+    // 경로: 공이 k1 → k2 → (곡선) → k3 → k4 → (가운데 점 m) → k5
+    oje.setPoint([-5, 0.6, 2], "k1");
+    oje.setPoint([-3, 2.2, 2], "k2");
+    oje.setPoint([-2, 3.4, 1], "k3");
+    oje.setPoint([-1, 2.2, 0], "k4");
+    oje.setPoint([-4, 0.6, -2], "k5");
+    kef.setKeyFrame("k1");
+    kef.setKeyFrame("k2");
+    kef.setKeyFrame("k3");
+    kef.setKeyFrame("k4");
+    kef.setKeyFrame("k5");
+    kef.setCurve(["k2", "k3", "k4"], 1);
+    kef.setMiddlePoint(["k4", "k5"], [-1.5, 0.6, -2], "m");
+    oje.setSphere([-5, 0.6, 2], [0.5, 0.5, 0.5], "drone", "#e05050");
+    kef.setObjKef(["k1", "k2", "k3", "k4", "k5"], "drone", "air");
+    kef.moveasKef("drone", "air", 4, 0);
+
+    kef.playAnim("ParkHakDong", "wave");
+    kef.playAnim("ParkHakDong", "step");
+    kef.setSpeed(1.5, "step");
+
+    var string call log = "";
+    var int call t = 0;
+    loop [t < 90]{
+        var string call e = kef.event("ParkHakDong");
+        if [e != ""]{ log = log + e + " "; }
+        var string call d = kef.event("drone");
+        if [d != ""]{ log = log + d + " "; }
+        t = t + 1;
+        jaw.wait(16);
+    }
+    print("kef events: " + log);
+    print("drone x: " + obj.drone.Xpos);
+    kef.loadPose("ParkHakDong", "handUp") for 200;
+    jaw.wait(400);
+    print("kef done");
+}

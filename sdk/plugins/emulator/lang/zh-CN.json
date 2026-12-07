@@ -128,5 +128,10 @@
   "OBJ_GROUP": "组",
   "OBJ_CLEAR": "取消高亮",
   "OBJ_GLOW": "高亮「%ls」及其子对象。",
-  "OBJ_GLOWOFF": "已取消高亮。"
+  "OBJ_GLOWOFF": "已取消高亮。",
+  "BTN_CAMFREE": "离开相机",
+  "BTN_CAMFIT": "对准相机",
+  "ST_CAMFREE": "已离开相机 — 左键拖动 = 旋转 · 中键拖动 = 平移 · 滚轮 = 缩放 · 右键 = 选择 · 游戏相机以相机图标显示。",
+  "ST_CAMFIT": "已回到游戏相机。",
+  "ED_CAMFAIL": "只有在 3D 游戏运行时才能离开相机。"
 }

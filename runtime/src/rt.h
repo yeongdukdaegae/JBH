@@ -79,6 +79,7 @@ int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
 Value wak_query(Node *e, Env *env);   /* wak.getVunerable([x, y, z], "id") */
 Value flu_query(Node *e, Env *env);   /* fl.count("id") (Fluwery) */
+Value kef_query(Node *e, Env *env);   /* kef.event("id") (KefRame) */
 Value sfk_query(Node *e, Env *env);   /* sf.density("id", 자리) · sf.total("id") (SteamFunk) */
 /* SteamFunk (기체 · 격자): render.c 가 읽는 부분 — 칸 가운데 i 의 세계 자리 = lo + (i + 0.5) × cs · 2D 는 N[2] = 1 */
 typedef struct Gas { const char *id; struct Obj *o; int dim, N[3]; double cs, lo[3], opac; float *d, *T; char color[8], hot[8]; int hasHot; void *tex; unsigned char *px; int dirty; const unsigned char *sol; } Gas;   /* sol = 몸에 막힌 칸 (그리기: 표면까지 기체를 채움) */
@@ -161,23 +162,26 @@ void gfx_end(void);
 /* ---------- 오브젝트 ---------- */
 enum { OK_RECT, OK_TEXT, OK_CIRCLE, OK_POLY, OK_NONE, OK_M3D, OK_F3D };   /* M3D = obJector 의 3D 모델 · F3D = 그 면 (id_1 …) */
 /* obJector (3D · 0.9.2): 모델 = 꼭짓점 + 부분 (부분마다 삼각형 · UV · 기본 색) — 부분 k 는 오브젝트 "id_k" (색 · 투명도 · 텍스쳐) */
-typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; } Part3;
-typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; } Model3;   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
+typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; float (*nrm)[9]; } Part3;   /* nrm = 삼각형 모서리 법선 (0.9.8 · 부드러운 음영 · NULL = 면마다 평평) */
+typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; } Model3;   /* (0.9.8) relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;
-    struct Obj *gpar; struct JGrp *grp; } M3;   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; } M3;   /* (0.9.8) cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* (0.9.8) smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
 typedef struct { double eye[3], at[3], fov, light[3], amb; int orbit, drag; double yaw, pitch, dist, zoom, roll; } Cam3;   /* zoom = YunMint 카메라의 배율 · roll = 기울임 (도) */
 extern Cam3 CAM3;
 extern int BOX_VIS;   /* jook.setBoxVisible */
 extern int OJE_RMODE; extern double OJE_RDIST; extern double OJE_EXR; extern int OJE_AA;   /* oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음) · setExRender (흐리게 시작하는 거리 · 0 = 끔) · setAntiAliasing */
 int gfx_oje(void);
 void gfx_emu_cmd(const char *cmd, char *out, int cap);   /* (0.9.6b) Emulator 편집 채널 (GIL 안 · emu.c) */
-extern int EMU_CAM_ON; extern Cam3 EMU_CAM; extern const char *EMU_OUTLINE;
+extern int EMU_CAM_ON, EMU_FREE; extern Cam3 EMU_CAM; extern const char *EMU_OUTLINE;
 extern int EMU_EDIT, EMU_TOOL, EMU_SEQ;
 extern int EMU_OVL, EMU_MLREQ, EMU_EDITP, EMU_NMSEL, EMU_NGLOW; extern const char *EMU_MSEL[32], *EMU_GLOW[32];   /* (0.9.7a) 오버레이 · 다중 선택 · 발광 */
 struct Obj; int gfx_emu_glow(struct Obj **v, int *col, int cap);
-int gfx_emu_pivot(double *p, double *R, double *s, double *rot, int *dim);   /* dim 2 = 2D · 3 = 3D · 4 = 3D 묶음 · 5 = 2D UI */
+int gfx_emu_pivot(double *p, double *R, double *s, double *rot, int *dim);
+int gfx_yun_cams(double (*eye)[3], double (*at)[3], int *mainIx, int cap); int gfx_kef_cam_path(int a, double (*out)[3], int cap, double (*kf)[3], int kcap, int *nk);   /* (0.9.8) Emulator 카메라 아이콘 · 카메라 키프레임 */
+int gfx_kef_route_n(void); int gfx_kef_route(int r, double (*out)[3], int cap, double (*kf)[3], int kcap, int *nk);   /* (0.9.8 KefRame) 경로 꺾은선 · 키프레임 자리 (Emulator 그림) */
+int gfx_emu_grp_pivots(double (*out)[3], int max);   /* (0.9.7a) 피벗 도구 + 묶음 = 부분마다 피벗 */   /* dim 2 = 2D · 3 = 3D · 4 = 3D 묶음 · 5 = 2D UI */
 void rd_emu_mouse(int kind, double x, double y, int fromSdl);   /* (0.9.6b) 편집 모드 마우스 (0 down · 1 move · 2 up · 3/4 오른쪽 · 5/6 가운데 · 7 휠) */
 void emu_dirty(void);
 void rd_emu_ovl(char *out, int cap);
@@ -187,6 +191,10 @@ void rd_to_units(int x, int y, double *ux, double *uy);
 struct Obj *gfx_obj(const char *id);
 Model3 *m3_cube(void);
 Model3 *m3_sphere(int seg);
+Model3 *m3_shape(const char *kind, const double *prm, int np, char *err, int en);   /* (0.9.8) oje.setShape */
+Model3 *m3_lathe(const double (*pr)[2], int n, int seg);
+Model3 *m3_blob(const double (*b)[4], int n, int res);
+Model3 *m3_smooth(Model3 *base, int level);   /* 0 = 부드러운 음영만 · 1 ~ 4 = Catmull-Clark (캐시) */
 Model3 *m3_plane(void);
 int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org, double cs, double (*out)[3], int maxTri);   /* Fluwery 액체 표면 (marching tetrahedra) */
 Model3 *m3_grid(int nx, int nz, double dx, double dz);

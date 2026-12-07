@@ -1,0 +1,198 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+Use Canvas call can;
+Use KefRame call kef;          // wakppuBall 의 하위 라이브러리 (ModelList 플러그인이 있으면 키프레임 · 타임라인을 눈으로 보며 고칠 수 있음)
+// 손가락 시뮬레이터 — 손바닥 + 다섯 손가락 (마디마다 파트 · 마디 사이는 뼈)
+//   1 엄지 · 2 검지 · 3 중지 · 4 약지 · 5 소지 = 접기 / 펴기 · A = 모두 접기 (주먹) · O = 모두 펴기 · 끌기 = 돌려 보기
+//   터치 (마우스): 손가락을 누르면 그 손가락을 접기 / 펴기 · 손바닥 = 주먹 / 펴기 · 아래 버튼 주먹 · 펴기 — 휴대폰 OK (가로 / 세로)
+//   움직이는 도중에 다시 누르면 그 자리에서 바로 거꾸로 (kef.playAnim 을 반대 방향으로 다시 부르면 처음으로 튀지 않고 이어서 돎)
+//   엄지는 검지에 따라 다르게 접힘: 검지가 펴져 있으면 손바닥 위로 납작하게 (얕은 각) · 검지가 접혀 있으면 접힌 검지 위를 감싸게 (깊은 각 · 앞으로 더)
+//   접은 엄지를 둔 채 검지를 접거나 펴면 엄지가 그 각도로 옮겨 감 (포즈 사이를 loadPose 로 이어 줌)
+
+// 마디 하나: 보이는 상자 + jook 몸 · 피벗 = 아래 끝 (관절)
+func seg(string id, float x, float y, float z, float w, float h, string col){
+    oje.setCube([x, y, z], [w, h, w], id, col);
+    jook.setBox([x, y, z], [w, h, w], id, 0.05, false);
+    jook.setCenter(id, [0, 0 - h / 2, 0]);
+}
+// 손가락 하나 (마디 셋): 손바닥 위 끝 (y = 1.1) 에서 위로
+func finger(string f, float x, float l1, float l2, float l3, float w){
+    seg(f + "1", x, 1.1 + l1 / 2, 0, w, l1, "#f2c6a0");
+    seg(f + "2", x, 1.1 + l1 + l2 / 2, 0, w * 0.94, l2, "#efbf98");
+    seg(f + "3", x, 1.1 + l1 + l2 + l3 / 2, 0, w * 0.88, l3, "#ebb890");
+}
+// 손가락을 접는 애니메이션 (마디마다 X 축으로 손바닥 쪽 · 뼈가 이어 주므로 끝마디는 앞 마디를 따라 감)
+func foldAnim(string f, float a1, float a2, float a3){
+    kef.setAnim("Hand", "fold" + f);
+    kef.setPoint(f + "0", "fold" + f, 0);
+    kef.setPoint(f + "1", "fold" + f, 320);
+    kef.setPointMovement("Hand." + f + "1", [f + "0", f + "1"], 2, "X", a1, false, 2);
+    kef.setPointMovement("Hand." + f + "2", [f + "0", f + "1"], 2, "X", a2, false, 2);
+    kef.setPointMovement("Hand." + f + "3", [f + "0", f + "1"], 2, "X", a3, false, 2);
+    kef.setBone("Hand.Palm", "Hand." + f + "1");
+    kef.setBone("Hand." + f + "1", "Hand." + f + "2");
+    kef.setBone("Hand." + f + "2", "Hand." + f + "3");
+}
+func button(string id, string label, string key){   // 화면 버튼 (누르는 동안 그 키를 누른 것으로)
+    oje.setObject([0, 0], id, [100, 60], "#3a3f4b");
+    oje.setText([0, 0], label, id + "T", 22, false, "#e9e6f5");
+    can.bindInput(id) to (key);
+}
+func layout(){   // 화면 크기 · 방향에 맞춰 버튼 · 글자 · 카메라 (세로 = 카메라를 멀리)
+    var float call w = oje.displayX;
+    var float call h = oje.displayY;
+    var bit call wide = oje.idWidthmode;
+    var float call bw = 150;
+    var float call bh = 64;
+    var float call y = 0 - h / 2 + 20 + bh / 2;
+    oje.setObjPos("bA", [0 - bw / 2 - 6, y]);
+    oje.setObjScale("bA", [bw, bh]);
+    oje.setObjPos("bAT", [0 - bw / 2 - 6, y]);
+    oje.setObjPos("bO", [bw / 2 + 6, y]);
+    oje.setObjScale("bO", [bw, bh]);
+    oje.setObjPos("bOT", [bw / 2 + 6, y]);
+    var float call top = 0 - h / 2 + 20 + bh + 14;
+    oje.setObjPos("info2", [0 - w / 2 + 16, top]);
+    oje.setObjPos("info", [0 - w / 2 + 16, top + 28]);
+    oje.setObjPos("help", [0 - w / 2 + 16, h / 2 - 14]);
+    if [wide]{
+        obj.help.Text = "손가락을 누르면 접기 / 펴기 (도중에 누르면 바로 거꾸로) · 손바닥 = 주먹 / 펴기 · 빈 곳 끌기 = 돌려 보기 · 키 1 ~ 5 · A · O";
+        oje.setCamera([3.2, 1.6, 6.5], [0.2, 0.6, 0]);
+    } else {
+        obj.help.Text = "손가락을 누르면 접기 / 펴기 · 손바닥 = 주먹 / 펴기";
+        oje.setCamera([4.5, 1.2, 9.5], [0.2, 0.2, 0]);   // 세로 화면은 좁으니 멀리
+    }
+}
+func string onoff(bit b){ if [b]{ return("접힘"); } return("펴짐"); }
+
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#20242c");
+    oje.setCamera([3.2, 1.6, 6.5], [0.2, 0.6, 0]);
+    oje.setLight([0.4, 1, 0.8], 1);
+    oje.orbitDrag(1);
+
+    // ── 손 (오른손 · 손바닥이 앞 (+z) 을 봄 · 엄지 = 오른쪽) ──
+    oje.setCube([0, 0, 0], [2.0, 2.2, 0.5], "Palm", "#f5cba7");
+    jook.setBox([0, 0, 0], [2.0, 2.2, 0.5], "Palm", 0.3, false);
+    finger("I", 0.72, 0.85, 0.55, 0.42, 0.42);   // 검지
+    finger("M", 0.24, 0.95, 0.62, 0.45, 0.44);   // 중지
+    finger("R", -0.24, 0.88, 0.58, 0.43, 0.42);  // 약지
+    finger("L", -0.72, 0.68, 0.45, 0.38, 0.36);  // 소지
+    seg("T1", 1.22, -0.4 + 0.4, 0.12, 0.46, 0.8, "#f2c6a0");   // 엄지 (마디 둘)
+    seg("T2", 1.22, -0.4 + 0.8 + 0.3, 0.12, 0.42, 0.6, "#ebb890");
+    jook.groupizeObj("Palm", "I1", "I2", "I3", "M1", "M2", "M3", "R1", "R2", "R3", "L1", "L2", "L3", "T1", "T2") as ("Hand");
+    jook.setAnchor("Hand", true);   // 손은 제자리 (애니메이션만 움직임)
+
+    // ── 네 손가락: 접기 애니메이션 (각도 = 끝값 · 마디마다) ──
+    foldAnim("I", 78, 95, 62);
+    foldAnim("M", 80, 98, 64);
+    foldAnim("R", 80, 96, 62);
+    foldAnim("L", 82, 92, 58);
+
+    // ── 엄지: 검지에 따라 두 가지 접는 법 ──
+    kef.setBone("Hand.Palm", "Hand.T1");
+    kef.setBone("Hand.T1", "Hand.T2");
+    kef.setVector([0.3, 0, 1], "flatAxis");    // 검지가 펴졌을 때: 거의 앞 (+z) 축 → 엄지가 손바닥 면을 따라 눕힘
+    kef.setVector([0.8, 0, 0.6], "wrapAxis");   // 검지가 접혔을 때: 옆 (+x) 쪽으로 기운 축 → 엄지가 앞으로 일어나 접힌 검지 위를 덮음
+    kef.setAnim("Hand", "thumbFlat");
+    kef.setPoint("tf0", "thumbFlat", 0);
+    kef.setPoint("tf1", "thumbFlat", 300);
+    kef.setPointMovement("Hand.T1", ["tf0", "tf1"], 2, "flatAxis", 55, false, 2);
+    kef.setPointMovement("Hand.T2", ["tf0", "tf1"], 2, "flatAxis", 25, false, 2);
+    kef.setAnim("Hand", "thumbWrap");
+    kef.setPoint("tw0", "thumbWrap", 0);
+    kef.setPoint("tw1", "thumbWrap", 300);
+    kef.setPointMovement("Hand.T1", ["tw0", "tw1"], 2, "wrapAxis", 50, false, 2);
+    kef.setPointMovement("Hand.T2", ["tw0", "tw1"], 2, "wrapAxis", 35, false, 2);
+    kef.setPose("Hand", "thumbFlat", 0) as ("thumbOpen");
+    kef.setPose("Hand", "thumbFlat", 300) as ("thumbOnPalm");
+    kef.setPose("Hand", "thumbWrap", 300) as ("thumbOverIndex");
+
+    oje.setText([0, 0], "", "help", 18, false, "#c8c8c8");
+    oje.setTextNudge("help", "top left");
+    oje.setText([0, 0], "", "info", 20, false, "#ffd166");
+    oje.setTextNudge("info", "bottom left");
+    oje.setText([0, 0], "", "info2", 20, false, "#ffd166");
+    oje.setTextNudge("info2", "bottom left");
+    button("bA", "주먹", "a");
+    button("bO", "펴기", "o");
+    layout();
+    var float call lw = oje.displayX;
+    var float call lh = oje.displayY;
+
+    var bit call fT = false;
+    var bit call fI = false;
+    var bit call fM = false;
+    var bit call fR = false;
+    var bit call fL = false;
+    var string call thumbPose = "thumbOpen";
+    var int call cool = 0;
+    var bit call was = false;   // 지난 프레임에 누르고 있었는지 (누른 순간만 셈)
+    loop [true]{
+        if [oje.displayX != lw || oje.displayY != lh]{ lw = oje.displayX; lh = oje.displayY; layout(); }   // 화면을 돌리거나 크기가 바뀌면 다시 배치
+        var bit call tI = fI;   // 이번 프레임 전 검지 상태 (엄지를 다시 맞출지)
+        var bit call tT = fT;
+        // 무엇을 눌렀는지: 손가락 (마디 아무 데나) · 손바닥 · 키
+        var string call hit = "";
+        var bit call down = can.ScreenClicked;
+        if [down && !was]{
+            if [can.obj.T1.isMouseTouched || can.obj.T2.isMouseTouched]{ hit = "T"; }
+            else if [can.obj.I1.isMouseTouched || can.obj.I2.isMouseTouched || can.obj.I3.isMouseTouched]{ hit = "I"; }
+            else if [can.obj.M1.isMouseTouched || can.obj.M2.isMouseTouched || can.obj.M3.isMouseTouched]{ hit = "M"; }
+            else if [can.obj.R1.isMouseTouched || can.obj.R2.isMouseTouched || can.obj.R3.isMouseTouched]{ hit = "R"; }
+            else if [can.obj.L1.isMouseTouched || can.obj.L2.isMouseTouched || can.obj.L3.isMouseTouched]{ hit = "L"; }
+            else if [can.obj.Palm.isMouseTouched]{ hit = "P"; }
+        }
+        was = down;
+        if [cool > 0]{ cool = cool - 1; }
+        if [hit == "" && cool == 0]{
+            if [jaw.isKeyInput("1")]{ hit = "T"; }
+            if [jaw.isKeyInput("2")]{ hit = "I"; }
+            if [jaw.isKeyInput("3")]{ hit = "M"; }
+            if [jaw.isKeyInput("4")]{ hit = "R"; }
+            if [jaw.isKeyInput("5")]{ hit = "L"; }
+            if [jaw.isKeyInput("a")]{ hit = "A"; }
+            if [jaw.isKeyInput("o")]{ hit = "O"; }
+            if [hit != ""]{ cool = 12; }
+        }
+        if [hit == "P"]{   // 손바닥: 다 접혀 있으면 펴고, 아니면 주먹
+            hit = "A";
+            if [fT && fI && fM && fR && fL]{ hit = "O"; }
+        }
+        // 접기 / 펴기 — 같은 애니메이션을 반대 방향으로 다시 재생하면 지금 자리에서 바로 거꾸로 돎
+        if [hit == "T"]{ fT = !fT; }
+        if [hit == "I"]{ fI = !fI; if [fI]{ kef.setSpeed(1, "foldI"); } else { kef.setSpeed(-1, "foldI"); } kef.playAnim("Hand", "foldI"); }
+        if [hit == "M"]{ fM = !fM; if [fM]{ kef.setSpeed(1, "foldM"); } else { kef.setSpeed(-1, "foldM"); } kef.playAnim("Hand", "foldM"); }
+        if [hit == "R"]{ fR = !fR; if [fR]{ kef.setSpeed(1, "foldR"); } else { kef.setSpeed(-1, "foldR"); } kef.playAnim("Hand", "foldR"); }
+        if [hit == "L"]{ fL = !fL; if [fL]{ kef.setSpeed(1, "foldL"); } else { kef.setSpeed(-1, "foldL"); } kef.playAnim("Hand", "foldL"); }
+        if [hit == "A" || hit == "O"]{
+            var bit call all = hit == "A";
+            var float call sp = -1;
+            if [all]{ sp = 1; }
+            fT = all;
+            // 이미 그 상태인 손가락은 건드리지 않음 (같은 방향으로 다시 재생하면 처음부터 다시 돌기 때문)
+            if [fI != all]{ fI = all; kef.setSpeed(sp, "foldI"); kef.playAnim("Hand", "foldI"); }
+            if [fM != all]{ fM = all; kef.setSpeed(sp, "foldM"); kef.playAnim("Hand", "foldM"); }
+            if [fR != all]{ fR = all; kef.setSpeed(sp, "foldR"); kef.playAnim("Hand", "foldR"); }
+            if [fL != all]{ fL = all; kef.setSpeed(sp, "foldL"); kef.playAnim("Hand", "foldL"); }
+        }
+        // 엄지: 접혔으면 검지 상태로 각도를 고름 · 바뀌었을 때만 (엄지 · 검지 둘 중 하나)
+        if [tT != fT || tI != fI]{
+            var string call want = "thumbOpen";
+            if [fT && fI]{ want = "thumbOverIndex"; }
+            if [fT && !fI]{ want = "thumbOnPalm"; }
+            if [want != thumbPose]{ kef.loadPose("Hand", want) for 260; thumbPose = want; }
+        }
+        var string call tinfo = "엄지 펴짐";
+        if [thumbPose == "thumbOnPalm"]{ tinfo = "엄지 → 손바닥 위로 납작하게 (55° · 25° · 검지 펴짐)"; }
+        if [thumbPose == "thumbOverIndex"]{ tinfo = "엄지 → 접힌 검지 위를 감쌈 (50° · 35° · 검지 접힘)"; }
+        obj.info.Text = "검지 " + onoff(fI) + " · 중지 " + onoff(fM) + " · 약지 " + onoff(fR) + " · 소지 " + onoff(fL);
+        obj.info2.Text = tinfo;
+        jaw.wait(16);
+    }
+}

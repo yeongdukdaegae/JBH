@@ -207,6 +207,12 @@ obJector	setPlane	func	([x, y, z], [w, 0, d], "id", color)	setPlane([0, 0, 0], [
 obJector	setPanel	func	([x, y, z], [x, y, z], "id", color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · panel (two opposite corners · front id_1 = point 1 bottom-left · point 2 top-right · back id_2)
 obJector	setPolyPanel	func	([x, y], [x, y], [x, y], "id", color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · standing panel with 3 · 4 corners (like dis.setObjPlg)
 obJector	setMesh	func	([x, y, z], [size], "id", vertices, faces, color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · a shape from compounds (id_k per face)
+obJector	setShape	func	([x, y, z], [size], "id", "shape", values, color)	setShape([0, 0, 0], [1, 1, 1], "$0", "cylinder", 24, "#ffffff");	obJector · shape (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · roundbox · smooth shading)
+obJector	setLathe	func	([x, y, z], [size], "id", [[radius, height], …], sides, color)	setLathe([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [0.4, 0.1], [0.3, 0.8], [0, 1]], 24, "#ffffff");	obJector · turns a profile around the y axis (vase · bottle)
+obJector	setBlob	func	([x, y, z], [size], "id", [[x, y, z, radius], …], resolution, color)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · metaballs (balls melt together · negative radius carves · same id again = animation)
+obJector	setSurface	func	([x, y, z], [size], "id", vertices, faces, color)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · your own polygons (3+ vertices per face · smooth shading)
+obJector	setSmooth	func	("id", level)	setSmooth("$0", 1);	obJector · -1 flat · 0 smooth shading · 1 ~ 4 subdivision
+obJector	setFaceCurve	func	("id", face, height, ease)	setFaceCurve("$0", 0, 0.3, 6);	obJector · bulge a face into a curve (face 1 ~ · 0 = all · negative height = dent · ease = moveEase number 0 ~ 6)
 obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · a 3D model .obj · .gltf · .glb · .stl · .ply (face id_k per material)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · model position
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · move over ms
@@ -333,7 +339,9 @@ SeongBin	cam	keyword	camera	cam.	seo.cam.name.setZoom / moveCamto / follow / fol
 YunMint	setUpCam	func	()	setUpCam();$0	YunMint · turn 3D cameras on
 YunMint	setCam	func	("name")	setCam("$0");	YunMint · make a 3D camera
 YunMint	setMainCamas	func	("name")	setMainCamas("$0");	YunMint · main camera
-YunMint	cam	keyword	camera	cam.	yun.cam.name.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
+YunMint	followObj	func	("id")	followObj("$0");	YunMint · main camera keeps looking at that object's pivot · point
+YunMint	followOut	func	()	followOut();$0	YunMint · release followObj · follow
+YunMint	cam	keyword	camera	cam.	yun.cam.name.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
 jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D box body (attach · else a wall)
 jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · ball body
 jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · trigger (no collision)
@@ -421,8 +429,39 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	KefRame	lib			
 @lib	GLManager	lib			
 python	exec	func	("code")	exec("$0");	python · run Python code (read variables with py.get)
 python	eval	func	("expr")	eval("$0")	python · value of a Python expression
 python	set	func	("name", v)	set("$0", 0);	python · set a Python variable
 python	get	func	("name")	get("$0")	python · value of a Python variable
+KefRame	setKeyFrame	func	("id")	setKeyFrame("$0");	KefRame · turns a point into a keyframe
+KefRame	setObjKef	func	(["k1", …], "obj", "route")	setObjKef(["$0"], "obj", "route");	KefRame · binds an object to a keyframe route (keeps its offset from the first keyframe)
+KefRame	outObjKef	func	("route")	outObjKef("$0");	KefRame · releases a route
+KefRame	setObjAnchored	func	("id")	setObjAnchored("$0");	KefRame · anchors — physics neither moves nor affects it
+KefRame	outObjAnchored	func	("id")	outObjAnchored("$0");	KefRame · releases the anchor
+KefRame	setMiddlePoint	func	(["a", "b"], pos, "id")	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · inserts a keyframe between two keyframes
+KefRame	setCurve	func	(["a", "b", "c"], n)	setCurve(["$0", "b", "c"], 1);	KefRame · curve through three keyframes (1 circle · 2+ degree n · −1 rational · decimal irrational)
+KefRame	telePortObj	func	("obj", "kf")	telePortObj("$0", "kf");	KefRame · jumps to that keyframe
+KefRame	moveasKef	func	("obj", "route", speed, ease(, "dest"))	moveasKef("$0", "route", 2, 0);	KefRame · moves along the route (tangent speed · ease 0 ~ 6)
+KefRame	setAnim	func	("obj", "anim")	setAnim("$0", "anim");	KefRame · an animation received by the object
+KefRame	setPoint	func	("point", "anim", ms)	setPoint("$0", "anim", 0);	KefRame · a time point of the animation (ms)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 1, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 position (absolute)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 rotation (axis X/Y/Z · vector id · end angle)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 3, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 scale (absolute)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 4, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 pivot (centre of rotation inside the part)
+KefRame	playAnim	func	("obj", "anim")	playAnim("$0", "anim");	KefRame · plays an animation (does not wait)
+KefRame	stopAnim	func	("obj"(, "anim"))	stopAnim("$0");	KefRame · stops (all when anim is omitted)
+KefRame	setSpeed	func	(speed, "anim | part")	setSpeed(1, "$0");	KefRame · speed (anim · part id · negative = reverse)
+KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · same animation for another object (match part ids yourself)
+KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · stores the pose at that time
+KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · blends into the pose (over for ms)
+KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · that part ignores deformable wobble during the animation
+KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · bone between two pivots (1 rigid · 0 none)
+KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · vector (rotation axis)
+KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · vector from two points
+KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · the part's up · front · right vector
+KefRame	outVector	func	("vid")	outVector("$0");	KefRame · removes a vector
+KefRame	event	func	("obj") → string	event("$0")	KefRame · one passed point · keyframe id ("" when none)
+KefRame	vec	var	float	vec.$0.X	KefRame · a component X · Y · Z of the vector (read-only)
+DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D point (invisible) (KefRame)
