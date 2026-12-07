@@ -1,0 +1,35 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+// 0.9.8 부드러운 모델링 시험: 도형 12 · 회전체 · 메타볼 (같은 id 로 200 번 다시 부름) · 직접 만든 다각형 · setSmooth
+//   가운데 = 빨간 메타볼 (화면 가운데 픽셀이 빨강) · 출력 "shapes ok n=12" · "blob again ok" · "smooth ok"
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#000000");
+    oje.setLight([0, 0, 1], 1);
+    oje.setCamera([0, 0, 9], [0, 0, 0]);
+    var compound call kinds = ["cylinder", "cone", "pyramid", "capsule", "torus", "hemisphere", "wedge", "icosphere", "stairs", "tube", "arch", "roundbox"];
+    var int call i = 1;
+    loop [i <= kinds.length]{
+        var float call a = (i - 1) * 30;
+        oje.setShape([3.2 * jaw.cos(a), 3.2 * jaw.sin(a), 0], [0.8, 0.8, 0.8], "S" + i, kinds[i], 0, "#4080ff");
+        i = i + 1;
+    }
+    print("shapes ok n=" + (i - 1));
+    oje.setShape([0, -2, -3], [1, 2, 1], "Cap", "capsule", [16, 0.5], "#40ff80");
+    oje.setLathe([2, -2, -3], [1, 1, 1], "Vase", [[0, 0], [0.4, 0.1], [0.25, 0.6], [0.35, 1], [0, 1]], 24, "#ffff40");
+    oje.setSurface([-2, -2, -3], [1, 1, 1], "Hex", [[1, 0, 0], [0.5, 0.87, 0], [-0.5, 0.87, 0], [-1, 0, 0], [-0.5, -0.87, 0], [0.5, -0.87, 0]], [[1, 2, 3, 4, 5, 6]], "#ff40ff");
+    var int call k = 0;
+    loop [k < 200]{
+        var float call d = 0.2 + 0.1 * jaw.sin(k * 7);
+        oje.setBlob([0, 0, 0], [1, 1, 1], "Blob", [[0 - d, 0, 0, 0.6], [d, 0, 0, 0.6], [0, 0.5, 0.3, -0.15]], 24, "#ff2020");
+        k = k + 1;
+    }
+    print("blob again ok");
+    oje.setSmooth("S1", 2);
+    oje.setSmooth("S1", -1);
+    oje.setSmooth("Hex", 1);
+    print("smooth ok");
+    loop [true]{ jaw.wait(50); }
+}

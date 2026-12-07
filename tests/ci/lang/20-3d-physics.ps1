@@ -158,6 +158,19 @@ if (Test-Path rm.png) {
   if ($g.R + $g.G + $g.B -gt 40) { Write-Host "✖ setRenderDistance(15) 밖의 상자를 그렸습니다: $g"; $bad++ }
   $bm.Dispose()
 } else { Write-Host '✖ 그리기 범위 화면을 저장하지 못했습니다 (rm.png)'; $bad++ }
+# (0.9.8) 부드러운 모델링: setShape 12 종 · setLathe · setSurface · setBlob 을 같은 id 로 200 번 (제자리 바꾸기) · setSmooth — 가운데 빨간 메타볼
+dist\bin\jdh.exe new project ShapeGame > $null; Copy-Item tests\fixtures\shapes-main.jb ShapeGame\main.jb -Force
+dist\bin\jdh.exe build exe ShapeGame -o ShapeGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ 도형 EXE 를 만들지 못했습니다'; $bad++ }
+$p = Start-Process .\ShapeGame.exe -ArgumentList '--shot', 'shp.png', '--shot-at', '2500' -RedirectStandardOutput shp-out.txt -RedirectStandardError shp-err.txt -PassThru
+if (-not $p.WaitForExit(60000)) { $p.Kill() }
+$so = Get-Content shp-out.txt -Encoding utf8; $so; Get-Content shp-err.txt -Encoding utf8
+foreach ($e in @('shapes ok n=12', 'blob again ok', 'smooth ok')) { if ($so -notcontains $e) { Write-Host "✖ 없음 (도형): $e"; $bad++ } }
+if (Test-Path shp.png) {
+  Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\shp.png")
+  $c = $bm.GetPixel([int]($bm.Width / 2), [int]($bm.Height / 2)); "shapes center=$c"
+  if ($c.R -lt 150 -or $c.G -gt 90) { Write-Host "✖ 가운데 메타볼이 빨갛게 그려지지 않았습니다: $c"; $bad++ }
+  $bm.Dispose()
+} else { Write-Host '✖ 도형 화면을 저장하지 못했습니다 (shp.png)'; $bad++ }
 # jook (obJector 의 3D 충돌 · 뉴턴 역학): 공이 바닥에 섬 · 같은 질량 탄성 충돌 = 속도 주고받음 · 트리거 · push (충격량 / 질량)
 dist\bin\jdh.exe new project BoxGame > $null; Copy-Item tests\fixtures\jook-main.jb BoxGame\main.jb -Force
 # 머티리얼 · 무게 중심 (회전 물리): jook (3D) · colliders (2D) — 로컬 리눅스 빌드와 같은 줄 · 세 EXE 를 한꺼번에 띄워 기다림 (차례로 9 초씩 기다리지 않게)
