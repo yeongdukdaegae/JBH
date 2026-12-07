@@ -44,6 +44,9 @@
 //   kef.copyAnimTo("animid", "objid");     把同一动画用于另一个对象
 //                                    ⚠ 部件 id 需由用户自行对应 — 部件名不同会产生意外的动作
 //   kef.setAnimAnchor("objid", "animid", "部件");   动画期间该部件不受可变体 (wak) 晃动影响 (抬臂时手不会下垂)
+//   kef.setClearMotion("animid");          (0.9.10) 动作清理 — 播放时让关键帧处的速度转折 · 接缝 · 短促抖动变平滑 (取前后 120 ms 的平均)
+//                                    · 开头和结尾的姿势不变 · 原关键帧不会改变 · 相机动画 (cam.*) 也可用
+//   kef.offClearMotion("animid");          关闭动作清理 (按原关键帧)
 //   · 部件 id = "组.部分" (例: ParkHakDong.Head · ragDoll.1) — 用 '.' 后的 id 查找对象 · 部件是组时其内部一起移动
 //   · 值的参照系 = setAnim 时的位置 — 对象被物理 · 代码移动时参照系随之移动
 //   · 两个动画移动同一部件时，后开始的优先

@@ -457,6 +457,8 @@ KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · 複�
 KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · 儲存該時刻的姿勢
 KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · 過渡到姿勢 (for ms)
 KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · 動畫中該部件不受軟體晃動
+KefRame	setClearMotion	func	("anim")	setClearMotion("$0");	KefRame · (0.9.10) 動作清理 — 讓關鍵影格轉折 · 抖動變平滑 (開頭 · 結尾不變)
+KefRame	offClearMotion	func	("anim")	offClearMotion("$0");	KefRame · 關閉動作清理
 KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · 兩個樞軸之間為骨骼
 KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · 向量 (旋轉軸)
 KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · 由兩點得向量

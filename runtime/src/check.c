@@ -349,12 +349,12 @@ static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{"setDeformable",2,{S_,
 static const Spec KEF_FUNCS3[] = {{"setKeyFrame",1,{S_}},{"setObjKef",3,{L_,S_,S_}},{"outObjKef",1,{S_}},{"setObjAnchored",1,{S_}},{"outObjAnchored",1,{S_}},
     {"setMiddlePoint",3,{L_,M13,S_}},{"setCurve",2,{L_,F_}},{"telePortObj",2,{S_,S_}},{"moveasKef",4,{S_,S_,F_,I_}},
     {"setAnim",2,{S_,S_}},{"setPoint",3,{S_,S_,I_}},{"setPointMovement",6,{S_,L_,I_,M13,M13,I_}},{"playAnim",2,{S_,S_}},{"stopAnim",1,{S_}},{"setSpeed",2,{F_,S_}},
-    {"copyAnimTo",2,{S_,S_}},{"setPose",3,{S_,S_,I_}},{"loadPose",2,{S_,S_}},{"setAnimAnchor",3,{S_,S_,S_}},{"setBone",3,{S_,S_,F_}},
+    {"copyAnimTo",2,{S_,S_}},{"setPose",3,{S_,S_,I_}},{"loadPose",2,{S_,S_}},{"setAnimAnchor",3,{S_,S_,S_}},{"setClearMotion",1,{S_}},{"offClearMotion",1,{S_}},{"setBone",3,{S_,S_,F_}},
     {"setVector",2,{M13,S_}},{"setVectorBy",2,{L_,S_}},{"setVectorOf",3,{S_,S_,S_}},{"outVector",1,{S_}},{NULL}};
 static const Spec KEF_FUNCS2[] = {{"setKeyFrame",1,{S_}},{"setObjKef",3,{L_,S_,S_}},{"outObjKef",1,{S_}},{"setObjAnchored",1,{S_}},{"outObjAnchored",1,{S_}},
     {"setMiddlePoint",3,{L_,M12,S_}},{"setCurve",2,{L_,F_}},{"telePortObj",2,{S_,S_}},{"moveasKef",4,{S_,S_,F_,I_}},
     {"setAnim",2,{S_,S_}},{"setPoint",3,{S_,S_,I_}},{"setPointMovement",6,{S_,L_,I_,M12,M12,I_}},{"playAnim",2,{S_,S_}},{"stopAnim",1,{S_}},{"setSpeed",2,{F_,S_}},
-    {"copyAnimTo",2,{S_,S_}},{"setPose",3,{S_,S_,I_}},{"loadPose",2,{S_,S_}},{"setAnimAnchor",3,{S_,S_,S_}},{"setBone",3,{S_,S_,F_}},
+    {"copyAnimTo",2,{S_,S_}},{"setPose",3,{S_,S_,I_}},{"loadPose",2,{S_,S_}},{"setAnimAnchor",3,{S_,S_,S_}},{"setClearMotion",1,{S_}},{"offClearMotion",1,{S_}},{"setBone",3,{S_,S_,F_}},
     {"setVector",2,{M12,S_}},{"setVectorBy",2,{L_,S_}},{"setVectorOf",3,{S_,S_,S_}},{"outVector",1,{S_}},{NULL}};
 static int usesDisp(Module *m) { return mod_uses_lib(m, DIS_ID) || mod_uses_lib(m, OJE_ID); }   /* DisPlayer 또는 obJector (형제) */
 static void needDis(Node *e, const char *what) { if (!usesDisp(M)) E(e, "%s", what); }

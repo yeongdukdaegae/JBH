@@ -22,6 +22,14 @@ if ($LASTEXITCODE) { Write-Host '✖ KefCam EXE 를 만들지 못했습니다'; 
   $p = Start-Process .\KefCam.exe -RedirectStandardOutput kefcam-out.txt -RedirectStandardError kefcam-err.txt -PassThru; if (-not $p.WaitForExit(60000)) { $p.Kill() }
   $co = Get-Content kefcam-out.txt -Encoding utf8; $co; Get-Content kefcam-err.txt -Encoding utf8
   foreach ($w in @('kefcam ev: c0 c1', 'kefcam done')) { if ($co -notcontains $w) { Write-Host "✖ 없음: $w (카메라 키프레임 · followObj)"; $bad++ } } }
+# 모션 클리닝 (0.9.10): kef.setClearMotion · offClearMotion — 꺾이는 키가 부드러워짐 · 처음 · 끝은 그대로 · 끄면 원래대로
+dist\bin\jdh.exe new project KefClean > $null; Copy-Item tests\fixtures\kefclean-main.jb KefClean\main.jb -Force
+$kl = cmd /c "dist\bin\jdh.exe check KefClean 2>&1"; if ($LASTEXITCODE) { $kl; Write-Host '✖ 모션 클리닝 시험 파일 검사 실패'; $bad++ }
+dist\bin\jdh.exe build exe KefClean -o KefClean.exe > $null
+if ($LASTEXITCODE) { Write-Host '✖ KefClean EXE 를 만들지 못했습니다'; $bad++ } else {
+  $p = Start-Process .\KefClean.exe -RedirectStandardOutput kefcl-out.txt -RedirectStandardError kefcl-err.txt -PassThru; if (-not $p.WaitForExit(60000)) { $p.Kill() }
+  $lo = Get-Content kefcl-out.txt -Encoding utf8; $lo; Get-Content kefcl-err.txt -Encoding utf8
+  foreach ($w in @('raw500 4', 'cm0 0', 'cm250 2', 'cm500 3.7', 'cm1000 0', 'off500 4')) { if ($lo -notcontains $w) { Write-Host "✖ 없음: $w (모션 클리닝)"; $bad++ } } }
 # 잘못 쓴 줄은 검사 오류 (setCurve 0 · setPose 의 as 빠짐 · KefRame 만 Use)
 New-Item -ItemType Directory -Force KefBad > $null; Copy-Item KefGame\project.jbs KefBad\ -Force
 foreach ($q in @(@('kef.setCurve(["a", "b", "c"], 0);', 'type 0'), @('kef.setPose("x", "a", 0);', 'as ('), @('kef.setPointMovement("x", ["a", "b"], 2, [0, 0, 0], [1, 1, 1], 1);', 'type 2'))) {

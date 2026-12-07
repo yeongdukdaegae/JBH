@@ -6318,7 +6318,7 @@ typedef struct { const char *a, *b, *c; double n; } KCurve;
 typedef struct { const char *a, *b, *m; } KMid;
 typedef struct { const char *id, *obj; const char **kf; int nk; double off[3]; double s; int moving, ease; double s0, s1, t0, dur; } KRoute;
 typedef struct { const char *part; const char *p1, *p2; int ty, ease; double a[3], b[3]; const char *axis; double ang; double t1, t2; } KTrack;
-typedef struct { const char *id, *owner; const char **pid; double *pms; int np; KTrack *tr; int ntr; const char *anchor; double speed; } KAnim;
+typedef struct { const char *id, *owner; const char **pid; double *pms; int np; KTrack *tr; int ntr; const char *anchor; double speed, clean; } KAnim;   /* clean = setClearMotion 창 반지름 ms (0 = 끔 · 0.9.10) */
 typedef struct { const char *id; double c0[3], Q0[9], s0[3]; } KLeaf;
 typedef struct { const char *oid; int isGrp; double o0[3], G0[9], pivDef[3]; int *li, nli; } KPart;
 typedef struct { const char *id; int d3; double P0[3], Rw[9], tw[3], lastP[3], lastR[9]; KLeaf *L; int nl; KPart *P; int np; const char **anims; int nanims; } KRig;
@@ -6577,34 +6577,52 @@ static int kTrackVal(KAnim *A, const char *part, int ty, double t, double *v, in
     }
     return got;
 }
+/* ---- 모션 클리닝 (0.9.10): kef.setClearMotion("애님") — 재생할 때 채널 값 (위치 · 회전 각 · 크기 · 피벗) 을 시간 창 (±KCLR ms · 이항 7 점 ≈ 가우스 σ 49 ms) 으로 평균
+ *   키에서 꺾이는 빠르기 · 끊기는 이음새 · 짧은 떨림이 부드러워짐 · 처음 (0) 과 끝 (마지막 포인트) 에서는 창이 줄어 처음 · 끝 자세는 그대로 · 원본 키는 바뀌지 않음 (offClearMotion 으로 돌아감) */
+#define KCLR 120.0
+static const double KCW[7] = {1, 6, 15, 20, 15, 6, 1};
+static double kClR(KAnim *A, double t) { if (!(A->clean > 0)) return 0; double mx = kAnimMax(A); return fmin(A->clean, fmin(t, mx - t)); }
+static int kTrackValC(KAnim *A, const char *part, int ty, double t, double *v, int dim) {
+    double r = kClR(A, t); if (!(r > 1e-6)) return kTrackVal(A, part, ty, t, v, dim);
+    double base[3], acc[3] = {0, 0, 0}; int got = 0; memcpy(base, v, sizeof(double) * dim);
+    for (int k = 0; k < 7; k++) { double tmp[3]; memcpy(tmp, base, sizeof(double) * dim); got |= kTrackVal(A, part, ty, t + (k - 3) * r / 3, tmp, dim); for (int q = 0; q < dim; q++) acc[q] += KCW[k] * tmp[q]; }
+    if (got) for (int q = 0; q < dim; q++) v[q] = acc[q] / 64;
+    return got;
+}
 static void kAxisVec(KRig *G, const char *ax, double *v) {
     v[0] = v[1] = v[2] = 0; if (!G->d3) { v[2] = 1; return; }
     if (!strcmp(ax, "X") || !strcmp(ax, "x")) v[0] = 1; else if (!strcmp(ax, "Y") || !strcmp(ax, "y")) v[1] = 1; else if (!strcmp(ax, "Z") || !strcmp(ax, "z")) v[2] = 1;
     else { const double *w = kVecOf(ax); if (w) memcpy(v, w, sizeof(double) * 3); }
 }
+static double kAxAng(KAnim *A, const char *part, const char *axis, double t) {   /* 그 축의 절대 각 — 시작 순으로: 각 구간의 시작각 = 같은 축의 앞 구간 끝각 (없으면 0) */
+    double ang = 0, prevEnd = 0, best = -1e300;
+    for (int pass = 0; pass < A->ntr; pass++) {
+        KTrack *nx = NULL; double nt = 1e300;
+        for (int i = 0; i < A->ntr; i++) { KTrack *T = &A->tr[i]; if (T->part != part || T->ty != 2 || T->axis != axis) continue; double t1 = fmin(T->t1, T->t2); if (t1 > best && t1 < nt) { nt = t1; nx = T; } }
+        if (!nx) break; best = nt;
+        double t1 = fmin(nx->t1, nx->t2), t2 = fmax(nx->t1, nx->t2);
+        if (t < t1) break;
+        double k = t2 > t1 ? (t - t1) / (t2 - t1) : 1; if (k > 1) k = 1; k = kEaseK(nx->ease, k);
+        ang = prevEnd + (nx->ang - prevEnd) * k; prevEnd = nx->ang;
+    }
+    return ang;
+}
+static double kAxAngC(KAnim *A, const char *part, const char *axis, double t) {
+    double r = kClR(A, t); if (!(r > 1e-6)) return kAxAng(A, part, axis, t);
+    double acc = 0; for (int k = 0; k < 7; k++) acc += KCW[k] * kAxAng(A, part, axis, t + (k - 3) * r / 3); return acc / 64;
+}
 static void kRotAt(KRig *G, KAnim *A, const char *part, double t, double *R) {   /* 축마다 (처음 나온 차례) 절대 각 보간 → 곱 */
     memcpy(R, KI9, sizeof KI9); const char *axes[16]; int na = 0;
     for (int i = 0; i < A->ntr && na < 16; i++) { KTrack *T = &A->tr[i]; if (T->part != part || T->ty != 2) continue; int f = 0; for (int j = 0; j < na; j++) if (axes[j] == T->axis) f = 1; if (!f) axes[na++] = T->axis; }
     for (int j = 0; j < na; j++) {
-        double ang = 0, prevEnd = 0, best = -1e300; int segs = 0;
-        /* 시작 순으로: 각 구간의 시작각 = 같은 축의 앞 구간 끝각 (없으면 0) */
-        for (int pass = 0; pass < A->ntr; pass++) {
-            KTrack *nx = NULL; double nt = 1e300;
-            for (int i = 0; i < A->ntr; i++) { KTrack *T = &A->tr[i]; if (T->part != part || T->ty != 2 || T->axis != axes[j]) continue; double t1 = fmin(T->t1, T->t2); if (t1 > best && t1 < nt) { nt = t1; nx = T; } }
-            if (!nx) break; best = nt; segs++;
-            double t1 = fmin(nx->t1, nx->t2), t2 = fmax(nx->t1, nx->t2);
-            if (t < t1) break;
-            double k = t2 > t1 ? (t - t1) / (t2 - t1) : 1; if (k > 1) k = 1; k = kEaseK(nx->ease, k);
-            ang = prevEnd + (nx->ang - prevEnd) * k; prevEnd = nx->ang;
-        }
-        (void)segs; double ax[3], Rj[9], T9[9]; kAxisVec(G, axes[j], ax); kAxR(ax, ang, Rj); m9mul(Rj, R, T9); memcpy(R, T9, sizeof T9);
+        double ang = kAxAngC(A, part, axes[j], t), ax[3], Rj[9], T9[9]; kAxisVec(G, axes[j], ax); kAxR(ax, ang, Rj); m9mul(Rj, R, T9); memcpy(R, T9, sizeof T9);
     }
 }
 static int kHasTrack(KAnim *A, const char *part) { for (int i = 0; i < A->ntr; i++) if (A->tr[i].part == part) return 1; return 0; }
 static void kOwnT(KRig *G, KAnim *A, const char *part, double t, KT *T) {
     KPart *P = kPartOf(G, part); memset(T, 0, sizeof *T); memcpy(T->A, KI9, sizeof KI9); memcpy(T->Rot, KI9, sizeof KI9); T->f[0] = T->f[1] = T->f[2] = 1; if (!P) return;
     double piv[3]; memcpy(piv, P->pivDef, sizeof piv); double p[3]; memcpy(p, P->o0, sizeof p); double sc[3] = {1, 1, 1};
-    if (A) { kTrackVal(A, part, 4, t, piv, 3); kTrackVal(A, part, 1, t, p, 3); if (kTrackVal(A, part, 3, t, sc, 3)) { Obj *o = kPartObj(part); if (o && !P->isGrp) { double s0[3] = {o->scale[0], o->scale[1], o->m3 ? o->m3->sz : 1}; KLeaf *L = &G->L[P->li[0]]; memcpy(s0, L->s0, sizeof s0); for (int q = 0; q < 3; q++) sc[q] = fabs(s0[q]) > 1e-12 ? sc[q] / s0[q] : 1; } } kRotAt(G, A, part, t, T->Rot); }
+    if (A) { kTrackValC(A, part, 4, t, piv, 3); kTrackValC(A, part, 1, t, p, 3); if (kTrackValC(A, part, 3, t, sc, 3)) { Obj *o = kPartObj(part); if (o && !P->isGrp) { double s0[3] = {o->scale[0], o->scale[1], o->m3 ? o->m3->sz : 1}; KLeaf *L = &G->L[P->li[0]]; memcpy(s0, L->s0, sizeof s0); for (int q = 0; q < 3; q++) sc[q] = fabs(s0[q]) > 1e-12 ? sc[q] / s0[q] : 1; } } kRotAt(G, A, part, t, T->Rot); }
     if (!G->d3) p[2] = P->o0[2];
     double pw[3]; mvR(P->G0, piv, pw); for (int q = 0; q < 3; q++) T->piv[q] = P->o0[q] + pw[q];
     double D[9] = {sc[0], 0, 0, 0, sc[1], 0, 0, 0, sc[2]}, X[9], S[9]; m9mul(P->G0, D, X); for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) S[i * 3 + j] = X[i * 3] * P->G0[j * 3] + X[i * 3 + 1] * P->G0[j * 3 + 1] + X[i * 3 + 2] * P->G0[j * 3 + 2];
@@ -6662,7 +6680,7 @@ static void kEval(KRig *G, KAnim *A, const char **up, const double *pt, int nup,
     KT T[128]; for (int i = 0; i < np; i++) kOwnT(G, kHasTrack(A, parts[i]) ? A : NULL, parts[i], tt[i], &T[i]);
     int depth[128]; for (int i = 0; i < np; i++) { depth[i] = 0; const char *c = parts[i]; double k; for (int g = 0; g < 32 && (c = kBoneParent(c, &k)); g++) depth[i]++; }
     for (int d = 1; d < 32; d++) for (int i = 0; i < np; i++) if (depth[i] == d) {
-        double k; const char *pa = kBoneParent(parts[i], &k); int pi = -1; for (int j = 0; j < np; j++) if (parts[j] == pa) pi = j;
+        double k = 0; const char *pa = kBoneParent(parts[i], &k); int pi = -1; for (int j = 0; j < np; j++) if (parts[j] == pa) pi = j;
         if (pi >= 0 && T[pi].on && k > 0) { kCompose(&T[pi], fmin(k, 1), T[i].piv, &T[i]); T[i].on = 1; }
     }
     for (int i = 0; i < np; i++) {
@@ -6782,6 +6800,10 @@ static double kAngAt(KAnim *A, const char *part, char ax, double t) {   /* kRotA
     }
     return ang;
 }
+static double kAngAtC(KAnim *A, const char *part, char ax, double t) {
+    double r = kClR(A, t); if (!(r > 1e-6)) return kAngAt(A, part, ax, t);
+    double acc = 0; for (int k = 0; k < 7; k++) acc += KCW[k] * kAngAt(A, part, ax, t + (k - 3) * r / 3); return acc / 64;
+}
 static void kCamStep(double dt) {
     int w = 0;
     for (int i = 0; i < nKCI; i++) {
@@ -6790,10 +6812,10 @@ static void kCamStep(double dt) {
         for (int p = 0; p < A->np; p++) { double m = A->pms[p]; if ((I->t > t0 && m > t0 && m <= I->t) || (I->t < t0 && m < t0 && m >= I->t)) kefEmit(I->cam, A->pid[p]); }
         if (I->t == I->last) continue; I->last = I->t;
         Cam3 *k = ycam(ix); const char *pt = A->owner; double e[3], v[3], a[3];
-        memcpy(e, I->e0, sizeof e); kTrackVal(A, pt, 1, I->t, e, 3); yunMoveTo(k, e);
-        if (kTrackVal(A, pt, 3, I->t, v, 3) && v[0] > 0) k->zoom = v[0];
-        if (kTrackVal(A, pt, 4, I->t, v, 3)) { memcpy(k->at, v, sizeof v); camFromEyeK(k); }
-        else { a[0] = I->a0[0] + kAngAt(A, pt, 'X', I->t); a[1] = I->a0[1] + kAngAt(A, pt, 'Y', I->t); a[2] = I->a0[2] + kAngAt(A, pt, 'Z', I->t); lookSet(k, a); }
+        memcpy(e, I->e0, sizeof e); kTrackValC(A, pt, 1, I->t, e, 3); yunMoveTo(k, e);
+        if (kTrackValC(A, pt, 3, I->t, v, 3) && v[0] > 0) k->zoom = v[0];
+        if (kTrackValC(A, pt, 4, I->t, v, 3)) { memcpy(k->at, v, sizeof v); camFromEyeK(k); }
+        else { a[0] = I->a0[0] + kAngAtC(A, pt, 'X', I->t); a[1] = I->a0[1] + kAngAtC(A, pt, 'Y', I->t); a[2] = I->a0[2] + kAngAtC(A, pt, 'Z', I->t); lookSet(k, a); }
         if (ix == yunMain) redraw();
     }
     nKCI = w;
@@ -6890,7 +6912,7 @@ static int kefCall(Node *c, Env *env, const char *n) {
         if (ty < 1 || ty > 4) RT(c->args.v[2], "type 은 1 (위치) · 2 (회전) · 3 (크기) · 4 (피벗) 입니다");
         KTrack *T = KGROW(A->tr, A->ntr); T->part = part; T->p1 = L[0]; T->p2 = L[1]; T->ty = ty; T->t1 = kPointMs(A, L[0]); T->t2 = kPointMs(A, L[1]);
         if (ty == 2) {
-            if (c->args.n != 7) RT(c, "type 2 (회전) 는 \"축\", 각도, 라디안 bit, 이징 을 씁니다");
+            if (c->args.n != 7) { A->ntr--; RT(c, "type 2 (회전) 는 \"축\", 각도, 라디안 bit, 이징 을 씁니다"); }
             T->axis = idArg(c, 3, env); T->ang = numArg(c->args.v[4], env); if (numArg(c->args.v[5], env) != 0) T->ang /= D2R; T->ease = easeTypeAt(c, env, 6);
             if (strcmp(T->axis, "X") && strcmp(T->axis, "Y") && strcmp(T->axis, "Z") && strcmp(T->axis, "x") && strcmp(T->axis, "y") && strcmp(T->axis, "z") && !kVecOf(T->axis)) { A->ntr--; RT(c->args.v[3], "축은 \"X\" · \"Y\" · \"Z\" 또는 kef.setVector 로 만든 벡터 id 입니다 (받은 값: %s)", T->axis); }
         } else {
@@ -6926,7 +6948,7 @@ static int kefCall(Node *c, Env *env, const char *n) {
     }
     if (IS("stopAnim")) {
         const char *obj = idArg(c, 0, env); const char *aid = c->args.n == 2 ? idArg(c, 1, env) : NULL;
-        for (int i = 0; i < nKCI; i++) if (KCI[i].cam == obj && (!aid || KCI[i].A->id == aid)) KCI[i].alive = 0;
+        for (int i = 0; i < nKCI; i++) if (KCI[i].cam == obj && (!aid || KCI[i].aid == aid)) KCI[i].alive = 0;   /* .A 는 KAN 이 늘면 (realloc) 옛 주소 — id 로 */
         KRig *G = kRigOf(obj, 0, c); if (!G) return S_OK;
         int w = 0; for (int i = 0; i < nKIN; i++) if (!(KIN[i].rig == G && (!aid || KIN[i].aid == aid))) KIN[w++] = KIN[i]; nKIN = w; return S_OK;
     }
@@ -6960,6 +6982,13 @@ static int kefCall(Node *c, Env *env, const char *n) {
         for (int j = 0; j < P->n; j++) { Obj *o = obj_get(G->L[P->li[j]].id); double cw[3], Qw[9]; if (o) { kGet(o, cw, Qw, I->fs[j]); kRestOf(G, cw, Qw, I->fc[j], I->fQ[j]); } else { memcpy(I->fc[j], P->c[j], sizeof(double) * 3); memcpy(I->fQ[j], P->Q[j], sizeof(double) * 9); memcpy(I->fs[j], P->s[j], sizeof(double) * 3); } }
         if (kefLast < 0) kefLast = perf_now();
         if (ms <= 0) kAnimStep(perf_now(), 0);
+        return S_OK;
+    }
+    if (IS("setClearMotion") || IS("offClearMotion")) {   /* (0.9.10) 모션 클리닝 켜기 / 끄기 — 원본 키는 그대로 · 재생 중이면 다음 프레임부터 */
+        const char *aid = idArg(c, 0, env); KAnim *A = kAnimOf(aid);
+        if (!A) RT(c, "애니메이션 '%s' 이(가) 없습니다 — kef.setAnim(\"오브젝트\", \"%s\"); 을 먼저 씁니다", aid, aid);
+        A->clean = IS("setClearMotion") ? KCLR : 0;
+        for (int i = 0; i < nKCI; i++) if (KCI[i].aid == aid) KCI[i].last = NAN;   /* 카메라: 멈춰 있어도 다시 씀 */
         return S_OK;
     }
     if (IS("setAnimAnchor")) {
