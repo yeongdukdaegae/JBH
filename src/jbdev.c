@@ -4059,6 +4059,14 @@ static void selftestNext(void) {
                                   _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-fingers-tree.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
                                   int nbone = 0; char *cs = co ? co(1) : NULL; if (cs) { for (const char *q = cs; (q = strstr(q, ".setBone(")); q++) nbone++; if (cf) cf(cs); }
                                   logLine(L"[selftest] modellist fingers set=%d setBone=%d", si, nbone); }
+                              {   /* (0.9.8) 아래 칸 키프레임 편집: 새 애니메이션 → 키프레임 0 · 500 ms → 두 개 고른 채 I1 회전 무브먼트 → 끝 70° → 250 ms 자세 · 내보낸 코드에 setPointMovement */
+                                  typedef int (*MlAn)(int, const char *, double); MlAn an = (MlAn)(void *)GetProcAddress(mm, "modellist_anim");
+                                  typedef char *(*MlOut)(int); typedef void (*MlFree)(void *); MlOut co = (MlOut)(void *)GetProcAddress(mm, "modellist_code_out"); MlFree cf = (MlFree)(void *)GetProcAddress(mm, "modellist_free");
+                                  int na = -9, nk = -9, nm = -9, nmv = 0;
+                                  if (an) { na = an(0, "I1", 0); an(1, NULL, 0); nk = an(1, NULL, 500); nm = an(3, "I1", 2); an(12, NULL, 70); an(5, NULL, 250); }
+                                  stPump(800); _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-anim-edit.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                                  char *cs = co ? co(1) : NULL; if (cs) { for (const char *q = cs; (q = strstr(q, ".setPointMovement(")); q++) nmv++; if (cf) cf(cs); }
+                                  logLine(L"[selftest] modellist anim edit anims=%d keys=%d moves=%d code=%d", na, nk, nm, nmv); }
                               logLine(L"[selftest] modellist fingers nodes=%d keyframes=%d", nf, kf ? kf(0, 0, NULL, -1) : -1); if (kf) kf(0, 0, NULL, -1); } } }
                   {   /* 2D (DisPlayer · colliders 코드 → 2D 로 바뀜 · 전체화면 강제) */
                       int n2 = in("Use DisPlayer call dis;\nUse colliders call col;\nrun{\n    dis.setupObject();\n    dis.setObject([0, -150], \"floor\", [600, 20], \"#3a4152\");\n    col.setCollider([0, -150], [600, 20], \"floor\", 0, false);\n"
