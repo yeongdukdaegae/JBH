@@ -1215,7 +1215,8 @@ static void drawAnim(HDC dc, int W, int H_) {   /* 아래 애니메이팅 칸 �
         wchar_t w[64]; MultiByteToWideChar(CP_UTF8, 0, own[j], -1, w, 64); w[63] = 0; txt(dc, w, x0 + S(10), t, x0 + wl - S(4), t + rh, H->color(JDH_C_TEXT), 0); addHit(x0, t, x0 + wl, t + rh, K_AOBJ, j); }
     t += S(4); txt(dc, T(L"AN_ANIMS"), x0 + S(8), t, x0 + wl, t + hh, H->color(JDH_C_DIM), 0); chip(dc, x0 + wl - S(28), t + S(2), x0 + wl - S(6), t + hh - S(2), L"+", 0, isHov(K_ANBTN, 3), K_ANBTN, 3); t += hh;
     if (KSELA >= 0 && KSELA < NKAN && no && strcmp(KAN_[KSELA].owner, own[KSELO])) KSELA = -1;
-    for (int i = 0; i < NKAN && t + rh <= y1; i++) { if (strcmp(KAN_[i].owner, own[KSELO])) continue; if (KSELA < 0) KSELA = i;
+    int skip = 0; { int rows = (y1 - t) / rh, pos = -1, k = 0; for (int i = 0; i < NKAN; i++) { if (strcmp(KAN_[i].owner, own[KSELO])) continue; if (i == KSELA) pos = k; k++; } if (rows > 0 && pos >= rows) skip = pos - rows + 1; }   /* 고른 애니메이션이 보이게 */
+    for (int i = 0; i < NKAN && t + rh <= y1; i++) { if (strcmp(KAN_[i].owner, own[KSELO])) continue; if (KSELA < 0) KSELA = i; if (skip > 0) { skip--; continue; }
         if (i == KSELA) glass(dc, x0 + S(2), t, x0 + wl - S(2), t + rh, H->color(JDH_C_ACCENT), 110); else if (isHov(K_ANIM, i)) glass(dc, x0 + S(2), t, x0 + wl - S(2), t + rh, H->color(JDH_C_TEXT), 25);
         wchar_t w[96]; _snwprintf(w, 96, L"%hs  ·  %g ms", KAN_[i].id, kAnMax(&KAN_[i])); w[95] = 0; txt(dc, w, x0 + S(10), t, x0 + wl - S(4), t + rh, H->color(JDH_C_TEXT), 0); addHit(x0, t, x0 + wl, t + rh, K_ANIM, i); t += rh; }
     { HPEN sp = CreatePen(PS_SOLID, 1, mix(H->color(JDH_C_PANEL), H->color(JDH_C_TEXT), 50)); HGDIOBJ o2 = SelectObject(dc, sp); MoveToEx(dc, x0 + wl, y0 + S(6), NULL); LineTo(dc, x0 + wl, y1 - S(6)); SelectObject(dc, o2); DeleteObject(sp); }
