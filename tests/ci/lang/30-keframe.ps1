@@ -13,6 +13,7 @@ $ev = ($ko | Where-Object { $_ -like 'kef events:*' }) -join ' '
 foreach ($e in @('w0', 'w1', 'w3', 's1', 'k2', 'k3')) { if ($ev -notmatch "\b$e\b") { Write-Host "✖ 이벤트가 없습니다: $e ($ev)"; $bad++ } }
 if ($ko -notcontains 'kef done') { Write-Host '✖ 없음: kef done'; $bad++ }
 if ($ko -notcontains 'vec front Z: 1') { Write-Host '✖ 없음: vec front Z: 1 (kef.vec.id.Z)'; $bad++ }
+if ($ko -notcontains 'bone follow: 18 1') { Write-Host '✖ 없음: bone follow: 18 1 (뼈 = 계층 · 코드로 부모를 돌리고 옮기면 자식이 따라옴)'; $bad++ }
 # 잘못 쓴 줄은 검사 오류 (setCurve 0 · setPose 의 as 빠짐 · KefRame 만 Use)
 New-Item -ItemType Directory -Force KefBad > $null; Copy-Item KefGame\project.jbs KefBad\ -Force
 foreach ($q in @(@('kef.setCurve(["a", "b", "c"], 0);', 'type 0'), @('kef.setPose("x", "a", 0);', 'as ('), @('kef.setPointMovement("x", ["a", "b"], 2, [0, 0, 0], [1, 1, 1], 1);', 'type 2'))) {

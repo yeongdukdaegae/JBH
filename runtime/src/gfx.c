@@ -1581,7 +1581,13 @@ static void camFromEye(void) { camFromEyeK(&CAM3); }
 /* 이동 · 돌림 트윈 (ms) */
 typedef struct { const char *id; int prop, ease; double from[3], to[3], start, ms; } T3;   /* prop 0 = 위치 · 1 = 돌림 */
 static T3 *T3S; static int nT3, capT3;
-static void m3Set(Obj *o, int prop, const double *v) { if (prop == 0) { o->pos[0] = v[0]; o->pos[1] = v[1]; o->m3->z = v[2]; } else memcpy(o->m3->rot, v, sizeof(double) * 3); }
+static int kBoneKids(Obj *o);
+static void kBoneFollow(Obj *o, const double *p0, const double *r0, int depth);
+static void m3Set(Obj *o, int prop, const double *v) {   /* 코드로 위치 · 돌림 (setObjPos · setRotation · rotateObj · 이징) — 뼈 자식 (kef.setBone) 이 관절 둘레로 따라옴 (0.9.8) */
+    double p0[3] = {o->pos[0], o->pos[1], o->m3->z}, r0[3]; memcpy(r0, o->m3->rot, sizeof r0);
+    if (prop == 0) { o->pos[0] = v[0]; o->pos[1] = v[1]; o->m3->z = v[2]; } else memcpy(o->m3->rot, v, sizeof(double) * 3);
+    if (kBoneKids(o)) kBoneFollow(o, p0, r0, 0);
+}
 static void t3Add(Obj *o, int prop, const double *to, double ms) {
     for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == prop) T3S[i--] = T3S[--nT3];
     if (ms <= 0) { m3Set(o, prop, to); redraw(); return; }
@@ -5161,6 +5167,7 @@ static void emuModel(Obj *o, Obj *par, char *out, int cap, int *L) {
         *L += snprintf(out + *L, cap - *L, "\nface\t%s\t%d\t%s\t%s\t%s", o->id, i + 1, f->id, f->color[0] ? f->color : (m->model && i < m->model->np ? m->model->p[i].color : ""), f->hasTex && f->tex.path ? f->tex.path : ""); }
     if (m->grp) for (int i = 0; i < m->grp->n; i++) emuModel(m->grp->ch[i], o, out, cap, L);
 }
+static void emuBones(Obj *top, char *out, int cap, int *L);   /* (0.9.8) 그 모델 안의 뼈 (kef.setBone) — bone 줄 */
 void gfx_emu_cmd(const char *cmd, char *out, int cap) {
     char w[8][128]; int n = 0; const char *p = cmd;
     while (*p && n < 8) { while (*p == ' ') p++; if (!*p) break; int L = 0; while (*p && *p != ' ' && L < 127) w[n][L++] = *p++; w[n][L] = 0; while (*p && *p != ' ') p++; n++; }
@@ -5257,7 +5264,7 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
         Obj *o = obj_get(jb_in(w[1])); if (!o || o->dead) { snprintf(out, cap, "err '%s' 이(가) 없습니다", w[1]); return; }
         if (o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
         if (!o || o->kind != OK_M3D || !o->m3) { snprintf(out, cap, "err 3D 모델 · 묶음만 열 수 있습니다"); return; }
-        int L = snprintf(out, cap, "ok"); emuModel(o, NULL, out, cap, &L); return;
+        int L = snprintf(out, cap, "ok"); emuModel(o, NULL, out, cap, &L); emuBones(o, out, cap, &L); return;
     }
     if (!strcmp(w[0], "gizmo")) { rd_emu_gizmo(out, cap); return; }
     if (!strcmp(w[0], "shot") && n >= 2) { const char *q = cmd; while (*q == ' ') q++; q += 4; while (*q == ' ') q++; rd_paint(); snprintf(out, cap, rd_shot(q) ? "ok" : "err 저장 못 함"); return; }   /* 지금 화면을 파일로 (시험 · 예시 그림) */
@@ -6490,6 +6497,34 @@ static void kOwnT(KRig *G, KAnim *A, const char *part, double t, KT *T) {
     m9mul(T->Rot, S, T->A); double Ap[3]; mvR(T->A, T->piv, Ap);
     for (int q = 0; q < 3; q++) T->t[q] = -Ap[q] + T->piv[q] + (p[q] - P->o0[q]);
     memcpy(T->f, sc, sizeof sc); T->on = 1;
+}
+/* ---- 뼈 = 계층 (0.9.8): 코드로 부모 파트를 옮기거나 돌리면 뼈 자식이 (강도만큼) 관절 둘레로 따라옴 · 묶음이면 안의 것 전부 ---- */
+static int kBoneKids(Obj *o) { if (!o || !nKBN) return 0; for (int b = 0; b < nKBN; b++) if (KBN[b].k > 0 && kPartObj(KBN[b].a) == o) return 1; return 0; }
+static void kXfLeaf(Obj *c, const double *Rk, const double *J, const double *dJ) {   /* c (묶음이면 안의 것 전부) 를 J 둘레로 Rk 만큼 돌리고 dJ 만큼 옮김 */
+    if (!c || !c->m3) return;
+    if (c->m3->grp) { for (int i = 0; i < c->m3->grp->n; i++) kXfLeaf(c->m3->grp->ch[i], Rk, J, dJ); return; }
+    double x[3] = {c->pos[0] - J[0], c->pos[1] - J[1], c->m3->z - J[2]}, y[3], R0[9], R1[9]; mvR(Rk, x, y);
+    c->pos[0] = J[0] + y[0] + dJ[0]; c->pos[1] = J[1] + y[1] + dJ[1]; c->m3->z = J[2] + y[2] + dJ[2];
+    rotMat(c->m3->rot, R0); m9mul(Rk, R0, R1); rotEul(R1, c->m3->rot);
+}
+static void kBoneFollow(Obj *o, const double *p0, const double *r0, int depth) {
+    if (depth > 32) return;
+    double R0[9], R1[9], R0T[9], Rd[9], loc[3] = {o->m3->boff[0] + o->m3->bcom[0], o->m3->boff[1] + o->m3->bcom[1], o->m3->boff[2] + o->m3->bcom[2]}, w0[3], J0[3], J1[3], d[3], e[3];
+    rotMat(r0, R0); rotMat(o->m3->rot, R1); for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) R0T[i * 3 + j] = R0[j * 3 + i]; m9mul(R1, R0T, Rd);
+    mvR(R0, loc, w0); for (int q = 0; q < 3; q++) J0[q] = p0[q] + w0[q];   /* 부모 피벗 (관절) 의 옛 자리 → 새 자리 */
+    double p1[3] = {o->pos[0], o->pos[1], o->m3->z}; for (int q = 0; q < 3; q++) d[q] = J0[q] - p0[q]; mvR(Rd, d, e); for (int q = 0; q < 3; q++) J1[q] = p1[q] + e[q];
+    for (int b = 0; b < nKBN; b++) {
+        if (KBN[b].k <= 0 || kPartObj(KBN[b].a) != o) continue; Obj *c = kPartObj(KBN[b].b); if (!c || c == o || !c->m3) continue;
+        double k = fmin(KBN[b].k, 1), Rk[9], dJ[3]; kRotPow(Rd, k, Rk); for (int q = 0; q < 3; q++) dJ[q] = k * (J1[q] - J0[q]);
+        double cp0[3] = {c->pos[0], c->pos[1], c->m3->z}, cr0[3]; memcpy(cr0, c->m3->rot, sizeof cr0);
+        kXfLeaf(c, Rk, J0, dJ); if (c->m3->grp) grpCalc(c); grpCalcUp(c->m3->grp ? c : c);
+        if (kBoneKids(c)) kBoneFollow(c, cp0, cr0, depth + 1);
+    }
+}
+static int emuUnder(Obj *o, Obj *top) { for (; o; o = o->m3 ? o->m3->gpar : NULL) if (o == top) return 1; return 0; }
+static void emuBones(Obj *top, char *out, int cap, int *L) {
+    for (int b = 0; b < nKBN && *L < cap - 300; b++) { Obj *a = kPartObj(KBN[b].a), *c = kPartObj(KBN[b].b); if (!a || !c || !emuUnder(a, top) || !emuUnder(c, top)) continue;
+        *L += snprintf(out + *L, cap - *L, "\nbone\t%s\t%s\t%g", KBN[b].a, KBN[b].b, KBN[b].k); }
 }
 static const char *kBoneParent(const char *child, double *k) { for (int i = 0; i < nKBN; i++) if (KBN[i].b == child) { *k = KBN[i].k; return KBN[i].a; } return NULL; }
 static void kCompose(const KT *P, double k, const double *J, KT *C) {   /* C = P^k ∘ C (뼈: 관절 J 기준) */

@@ -128,8 +128,9 @@ static void fitView(void) {
 static void treeBuild(void);
 static void propLoad(void);
 static void refresh(int tree) { if (tree) treeBuild(); propLoad(); InvalidateRect(PREV, NULL, FALSE); }
+static void kBoneLine(int reset, const char *a, const char *b, double k);
 static int loadText(const char *txt) {
-    NN = 0; SELN = -1;
+    NN = 0; SELN = -1; kBoneLine(1, NULL, NULL, 0);
     for (const char *ln = txt; ln && *ln; ) {
         const char *e = strchr(ln, '\n'); size_t L = e ? (size_t)(e - ln) : strlen(ln); char b[1200]; if (L > sizeof b - 1) L = sizeof b - 1; memcpy(b, ln, L); b[L] = 0; if (L && b[L - 1] == '\r') b[L - 1] = 0;
         char *f[16]; int n = 0; for (char *q = b; q && n < 16; ) { f[n++] = q; q = strchr(q, '\t'); if (q) *q++ = 0; }
@@ -138,7 +139,8 @@ static int loadText(const char *txt) {
             snprintf(d->id, sizeof d->id, "%s", f[1]); snprintf(d->kind, sizeof d->kind, "%s", f[2]); d->par = f[3][0] ? findN(f[3]) : -1;
             sscanf(f[4], "%lf %lf %lf", &d->p[0], &d->p[1], &d->p[2]); sscanf(f[5], "%lf %lf %lf", &d->r[0], &d->r[1], &d->r[2]); sscanf(f[6], "%lf %lf %lf", &d->s[0], &d->s[1], &d->s[2]);
             snprintf(d->color, sizeof d->color, "%s", f[7]); d->body = atoi(f[8]); sscanf(f[9], "%lf %lf %lf", &d->bs[0], &d->bs[1], &d->bs[2]); d->rest = 0.3; d->brad = atof(f[10]); sscanf(f[11], "%lf %lf %lf", &d->bo[0], &d->bo[1], &d->bo[2]);
-        } else if (n >= 5 && !strcmp(f[0], "face")) { int k = findN(f[1]), j = atoi(f[2]) - 1; if (k >= 0 && j >= 0 && j < 6) { snprintf(ND[k].fcol[j], 8, "%s", f[4]); if (n >= 6) snprintf(ND[k].tex[j], 200, "%s", f[5]); } }
+        } else if (n >= 3 && !strcmp(f[0], "bone")) kBoneLine(0, f[1], f[2], n >= 4 ? atof(f[3]) : 1);   /* (0.9.8) 실행 중인 게임의 뼈 (kef.setBone) */
+        else if (n >= 5 && !strcmp(f[0], "face")) { int k = findN(f[1]), j = atoi(f[2]) - 1; if (k >= 0 && j >= 0 && j < 6) { snprintf(ND[k].fcol[j], 8, "%s", f[4]); if (n >= 6) snprintf(ND[k].tex[j], 200, "%s", f[5]); } }
         ln = e ? e + 1 : NULL;
     }
     NU = 0; fitView(); refresh(1);
@@ -368,9 +370,13 @@ static KPt *kPtOf(const char *id) { for (int i = 0; i < NKPT; i++) if (!strcmp(K
 static KAn *kAnOf(const char *id) { for (int i = 0; i < NKAN; i++) if (!strcmp(KAN_[i].id, id)) return &KAN_[i]; return NULL; }
 static double kAnMs(const KAn *A, const char *p) { for (int i = 0; i < A->np; i++) if (!strcmp(A->pid[i], p)) return A->pms[i]; return NAN; }
 static double kAnMax(const KAn *A) { double m = 0; for (int i = 0; i < A->np; i++) if (A->pms[i] > m) m = A->pms[i]; return m; }
+static void kBoneLine(int reset, const char *a, const char *b, double k) {
+    if (reset) { NKPT = NKRT = NKCV = NKMD = NKAN = NKBN = NKVC = 0; KSELA = KSELO = KSELP = -1; KPLAY = 0; KTIME = 0; return; }
+    if (NKBN < 64) { KBn *B = &KBN_[NKBN++]; snprintf(B->a, 96, "%s", a); snprintf(B->b, 96, "%s", b); B->k = k; }
+}
 static void kefParse(const char *src) {
-    if (!strstr(src, "setKeyFrame") && !strstr(src, "setAnim") && !strstr(src, ".setPoint(")) return;
     NKPT = NKRT = NKCV = NKMD = NKAN = NKBN = NKVC = 0; KSELA = KSELO = KSELP = -1; KPLAY = 0; KTIME = 0;
+    if (!strstr(src, "setKeyFrame") && !strstr(src, "setAnim") && !strstr(src, ".setPoint(") && !strstr(src, ".setBone(")) return;
     for (const char *ln = src; ln && *ln; ) {
         const char *e = strchr(ln, '\n'); size_t L = e ? (size_t)(e - ln + 1) : strlen(ln);
         char *b = malloc(L + 1); memcpy(b, ln, L); b[L] = 0; ln = e ? e + 1 : NULL;

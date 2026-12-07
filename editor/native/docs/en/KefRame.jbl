@@ -58,6 +58,8 @@
 //                                    · when the child is a deformable (wak.setDeformable) with wak.addBone bones: they are dragged by the gap
 //                                      that a strength below 1 opens at the joint (more near the joint) — the root stays on the parent and the body bends
 //                                      (wak.moveBone values are overwritten meanwhile)
+//                                    · bones = hierarchy: even without an animation, moving or rotating the parent in code (oje.setModelPos · setRotation · rotateObj · moveModel)
+//                                      carries the child by strength (a group child moves as a whole · collision stays one group · ModelList shows it under the parent)
 //
 // ── Physics ────────────────────────────
 //   · while an animation runs (until stopAnim) the group only pushes other moving bodies and is not pushed back

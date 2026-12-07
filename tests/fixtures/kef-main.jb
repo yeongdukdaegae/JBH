@@ -42,6 +42,13 @@ run{
     kef.setVector([0, 0, 1], "front");
     kef.setVectorOf("ParkHakDong.Torso", "up", "bodyUp");
     print("vec front Z: " + kef.vec.front.Z);
+    // 뼈 = 계층 (0.9.8): 코드로 부모를 돌리거나 옮기면 뼈 자식이 따라옴
+    oje.setCube([20, 0, 0], [1, 1, 1], "BnA", "#ffffff");
+    oje.setCube([20, 2, 0], [1, 1, 1], "BnB", "#ffffff");
+    kef.setBone("BnA", "BnB");
+    oje.setRotation("BnA", [0, 0, 90]);
+    oje.setModelPos("BnA", [20, 1, 0]);
+    print("bone follow: " + obj.BnB.Xpos + " " + obj.BnB.Ypos);
 
     kef.setAnim("ParkHakDong", "wave");
     kef.setPoint("w0", "wave", 0);
