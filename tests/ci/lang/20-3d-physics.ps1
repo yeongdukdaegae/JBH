@@ -164,7 +164,7 @@ dist\bin\jdh.exe build exe ShapeGame -o ShapeGame.exe > $null; if ($LASTEXITCODE
 $p = Start-Process .\ShapeGame.exe -ArgumentList '--shot', 'shp.png', '--shot-at', '2500' -RedirectStandardOutput shp-out.txt -RedirectStandardError shp-err.txt -PassThru
 if (-not $p.WaitForExit(60000)) { $p.Kill() }
 $so = Get-Content shp-out.txt -Encoding utf8; $so; Get-Content shp-err.txt -Encoding utf8
-foreach ($e in @('shapes ok n=12', 'blob again ok', 'smooth ok')) { if ($so -notcontains $e) { Write-Host "✖ 없음 (도형): $e"; $bad++ } }
+foreach ($e in @('shapes ok n=12', 'blob again ok', 'smooth ok', 'curve ok')) { if ($so -notcontains $e) { Write-Host "✖ 없음 (도형): $e"; $bad++ } }
 if (Test-Path shp.png) {
   Add-Type -AssemblyName System.Drawing; $bm = [System.Drawing.Bitmap]::FromFile("$PWD\shp.png")
   $c = $bm.GetPixel([int]($bm.Width / 2), [int]($bm.Height / 2)); "shapes center=$c"

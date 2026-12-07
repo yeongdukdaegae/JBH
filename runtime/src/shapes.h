@@ -307,6 +307,60 @@ static void shBoxUV(ShPM *m) {
         for (int c = m->fo[f]; c < m->fo[f + 1]; c++) { const double *p = m->v[m->fc[c]]; double u = (p[ua] - lo[ua]) / (hi[ua] - lo[ua] + 1e-12), v = (hi[va] - p[va]) / (hi[va] - lo[va] + 1e-12); if (ax == 1) v = (p[2] - lo[2]) / (hi[2] - lo[2] + 1e-12); m->uv[c][0] = (float)(su > 0 ? u : 1 - u); m->uv[c][1] = (float)v; } }
 }
 
+/* ── 면 곡선 (oje.setFaceCurve · 0.9.8) — 면을 법선 쪽으로 부풀림 (음수 = 오목) ──
+ *   면을 가운데로 줄인 고리 rings 겹으로 나누고 (모서리는 그대로 → 이웃 면과 틈 없음) 고리 r 을 높이 × 이징 (r / rings) 만큼 올림
+ *   이징 = moveEase 와 같은 번호 (0 곧게 = 뿔 · 1 in-out = 종 · 2 in = 뾰족 · 3 out = 둥근 지붕 · 4 sin in-out · 5 sin in · 6 sin out = 반구 비슷)
+ *   face = 1 부터 (0 = 모든 면) · 바뀐 면의 첫 조각은 그 자리 · 나머지는 끝에 (다른 면 번호는 그대로) */
+static double shEase(int e, double k) {   /* builtins.c jb_ease 11 ~ 16 과 같음 */
+    if (k <= 0) return 0; if (k >= 1) return 1;
+    switch (e) { case 1: return k < 0.5 ? 4 * k * k * k : 1 - pow(-2 * k + 2, 3) / 2; case 2: return k * k * k; case 3: return 1 - pow(1 - k, 3);
+                 case 4: return (1 - cos(k * M_PI)) / 2; case 5: return 1 - cos(k * M_PI / 2); case 6: return sin(k * M_PI / 2); }
+    return k;
+}
+static void shBulge(const ShPM *m, ShPM *o, int face, double h, int ease, int rings) {
+    if (rings < 2) rings = 2; if (rings > 32) rings = 32; const int M = 6;   /* 고리 수 · 변마다 나눔 (안쪽 고리만 · 바깥 모서리는 원래 두 점 → 이웃과 틈 없음) */
+    shInit(o); for (int i = 0; i < m->nv; i++) shV(o, m->v[i][0], m->v[i][1], m->v[i][2]);
+    int *pend = NULL, np = 0, cap = 0; float *puv = NULL; int *pn = NULL, *pp = NULL, npf = 0, capf = 0;   /* 끝에 붙일 조각 */
+    for (int f = 0; f < m->nf; f++) {
+        int a = m->fo[f], n = m->fo[f + 1] - a, first = 1, P = m->fp[f];
+        if ((face && f != face - 1) || n < 3) { shF(o, P, n, m->fc + a, (const float *)m->uv[a]); continue; }
+        double c[3] = {0, 0, 0}, nr[3], cu[2] = {0, 0}; for (int i = 0; i < n; i++) { for (int q = 0; q < 3; q++) c[q] += m->v[m->fc[a + i]][q] / n; cu[0] += m->uv[a + i][0] / n; cu[1] += m->uv[a + i][1] / n; }
+        shFaceN(m, f, nr); double L = shLen(nr); if (L < 1e-15) { shF(o, P, n, m->fc + a, (const float *)m->uv[a]); continue; } for (int q = 0; q < 3; q++) nr[q] /= L;
+        int K = n * M; double (*bp)[3] = (double (*)[3])malloc(sizeof(double) * 3 * K); float (*bu)[2] = (float (*)[2])malloc(sizeof(float) * 2 * K); double Ravg = 0;
+        for (int i = 0; i < n; i++) { int j = (i + 1) % n; const double *pi = m->v[m->fc[a + i]], *pj = m->v[m->fc[a + j]];
+            for (int s = 0; s < M; s++) { double u = (double)s / M; for (int q = 0; q < 3; q++) bp[i * M + s][q] = pi[q] + (pj[q] - pi[q]) * u;
+                for (int q = 0; q < 2; q++) bu[i * M + s][q] = (float)(m->uv[a + i][q] + (m->uv[a + j][q] - m->uv[a + i][q]) * u);
+                double d[3] = {bp[i * M + s][0] - c[0], bp[i * M + s][1] - c[1], bp[i * M + s][2] - c[2]}; Ravg += shLen(d) / K; } }
+        int *ring = (int *)malloc(sizeof(int) * K * rings); float (*ru)[2] = (float (*)[2])malloc(sizeof(float) * 2 * K * rings);   /* 고리 1 ~ rings-1 (0 = 원래 꼭짓점 · rings = 가운데) */
+        for (int r = 1; r < rings; r++) { double t = (double)r / rings, sc = 1 - t, z = h * shEase(ease, t), w = t * t * (3 - 2 * t);   /* w = 안쪽일수록 둥글게 (모서리 → 원) */
+            for (int k = 0; k < K; k++) { double d[3] = {bp[k][0] - c[0], bp[k][1] - c[1], bp[k][2] - c[2]}, Ld = shLen(d), rr = Ld + (Ravg - Ld) * w, g = Ld > 1e-15 ? rr / Ld * sc : 0;
+                ring[r * K + k - K] = shV(o, c[0] + d[0] * g + nr[0] * z, c[1] + d[1] * g + nr[1] * z, c[2] + d[2] * g + nr[2] * z);
+                ru[r * K + k - K][0] = (float)(cu[0] + (bu[k][0] - cu[0]) * sc); ru[r * K + k - K][1] = (float)(cu[1] + (bu[k][1] - cu[1]) * sc); } }
+        int ctr = shV(o, c[0] + nr[0] * h * shEase(ease, 1), c[1] + nr[1] * h * shEase(ease, 1), c[2] + nr[2] * h * shEase(ease, 1));
+        #define BQ_EMIT(cnt, IX, UV) do { if (first) { shF(o, P, cnt, IX, UV); first = 0; break; } \
+            if (np + (cnt) > cap) { cap = (np + (cnt)) * 2 + 64; pend = (int *)realloc(pend, sizeof(int) * cap); puv = (float *)realloc(puv, sizeof(float) * 2 * cap); } \
+            if (npf + 1 > capf) { capf = capf * 2 + 64; pn = (int *)realloc(pn, sizeof(int) * capf); pp = (int *)realloc(pp, sizeof(int) * capf); } \
+            memcpy(pend + np, IX, sizeof(int) * (cnt)); memcpy(puv + np * 2, UV, sizeof(float) * 2 * (cnt)); np += (cnt); pn[npf] = (cnt); pp[npf] = P; npf++; } while (0)
+        #define R1(k) ring[((k) % K)]
+        #define R1U(k) ru[((k) % K)]
+        for (int i = 0; i < n; i++) {   /* 바깥 모서리 (원래 두 점) → 첫 고리 (M + 1 점): 부채꼴 */
+            int j = (i + 1) % n, vi = m->fc[a + i], vj = m->fc[a + j], h2 = M / 2;
+            for (int s = 0; s < M; s++) { int own = s < h2 ? vi : vj; const float *ou = s < h2 ? m->uv[a + i] : m->uv[a + j];
+                int ix[3] = {own, R1(i * M + s + 1), R1(i * M + s)}; float uv[6] = {ou[0], ou[1], R1U(i * M + s + 1)[0], R1U(i * M + s + 1)[1], R1U(i * M + s)[0], R1U(i * M + s)[1]}; BQ_EMIT(3, ix, uv);
+                if (s + 1 == h2) { int ix2[3] = {vi, vj, R1(i * M + h2)}; float uv2[6] = {m->uv[a + i][0], m->uv[a + i][1], m->uv[a + j][0], m->uv[a + j][1], R1U(i * M + h2)[0], R1U(i * M + h2)[1]}; BQ_EMIT(3, ix2, uv2); } } }
+        for (int r = 1; r + 1 < rings; r++) for (int k = 0; k < K; k++) { int k2 = (k + 1) % K, o0 = (r - 1) * K, o1 = r * K;   /* 고리 사이 = 사각형 */
+            int ix[4] = {ring[o0 + k], ring[o0 + k2], ring[o1 + k2], ring[o1 + k]}; float uv[8] = {ru[o0 + k][0], ru[o0 + k][1], ru[o0 + k2][0], ru[o0 + k2][1], ru[o1 + k2][0], ru[o1 + k2][1], ru[o1 + k][0], ru[o1 + k][1]}; BQ_EMIT(4, ix, uv); }
+        for (int k = 0; k < K; k++) { int k2 = (k + 1) % K, o0 = (rings - 2) * K; int ix[3] = {ring[o0 + k], ring[o0 + k2], ctr}; float uv[6] = {ru[o0 + k][0], ru[o0 + k][1], ru[o0 + k2][0], ru[o0 + k2][1], (float)cu[0], (float)cu[1]}; BQ_EMIT(3, ix, uv); }
+        #undef BQ_EMIT
+        #undef R1
+        #undef R1U
+        free(bp); free(bu); free(ring); free(ru);
+    }
+    for (int i = 0, at = 0; i < npf; at += pn[i], i++) shF(o, pp[i], pn[i], pend + at, puv + at * 2);
+    if (m->np > o->np) o->np = m->np;
+    free(pend); free(puv); free(pn); free(pp);
+}
+
 /* ── Catmull-Clark 세분화 (한 번) — 면 → 사각형 · 경계는 곡선 · 부분 · UV 는 그대로 이어짐 ── */
 typedef struct { int a, b, f0, f1, ep; } ShEdge;
 static int shEdgeFind(ShEdge *E, int *head, int *next, int a, int b) { int lo = a < b ? a : b, hi = a < b ? b : a; for (int e = head[lo]; e >= 0; e = next[e]) if (E[e].b == hi) return e; return -1; }

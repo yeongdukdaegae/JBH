@@ -50,6 +50,10 @@
 //                                自訂多邊形 — 與 setMesh 相同, 但一個面可有 3 個以上頂點 (n 邊形) · 全部為一個面 "id_1" · 盒式貼圖
 //   oje.setSmooth("id", 級別);       -1 = 平面 · 0 = 平滑著色 · 1 ~ 4 = 細分 (更圓 · 每級面數 4 倍 · 任何模型都可用)
 //                                · 折角大於 60 度的邊保持銳利 (圓柱頂部邊緣等)
+//   oje.setFaceCurve("id", 面, 高度, 緩動);   (0.9.8) 把面鼓成曲面 — 面 = 從 1 開始 (setSurface · setMesh 按書寫順序 · 立方體與 id_1 ~ 6 相同 · 0 = 所有面) · 高度 = 沿法線 (負數 = 凹陷)
+//                                · 緩動 = 與 moveEase 相同的編號決定曲線形狀: 0 直線 (尖錐) · 1 in-out (鐘形) · 2 in (尖) · 3 out (圓頂) · 4 sin in-out · 5 sin in · 6 sin out (接近半球)
+//                                · 邊保持不動 (與相鄰面無縫) · 越往中間越圓 · 多次呼叫會疊加 · 平直著色會變為平滑著色 · 會重新產生形狀 (不要每幀呼叫)
+//                                例) oje.setCube([0, 0, 0], [1, 1, 1], "pillow", "#e07050"); oje.setFaceCurve("pillow", 0, 0.3, 1);   // 靠墊
 //   oje.setModel([x, y, z], [尺寸 x, y, z], "id", "模型");
 //                                .obj · .gltf · .glb · .stl · .ply 檔案 — "模型" = mag.importFile("ship.obj") save as ("ship"); 命名的名稱或專案內路徑 ("models/ship.glb")
 //                                · .mtl 的每種材質一個面 "id_1" … (Kd = 顏色 · map_Kd = 紋理 · 圖片也放進專案) · 沒有材質則只有 "id_1"

@@ -50,6 +50,10 @@
 //                                your own polygons — like setMesh, but a face may have 3 or more vertices (n-gon) · all one face "id_1" · box-mapped texture
 //   oje.setSmooth("id", level);      -1 = flat faces · 0 = smooth shading · 1 ~ 4 = subdivision (rounder · 4 × faces per level · works on any model)
 //                                · edges bent more than 60 degrees stay sharp (the rim of a cylinder etc.)
+//   oje.setFaceCurve("id", face, height, ease);   (0.9.8) bulges a face into a curve — face = from 1 (setSurface · setMesh: the order written · cube: same as id_1 ~ 6 · 0 = every face) · height = along the normal (negative = dent)
+//                                · ease = the moveEase numbers pick the curve shape: 0 straight (spike) · 1 in-out (bell) · 2 in (pointed) · 3 out (rounded roof) · 4 sin in-out · 5 sin in · 6 sin out (close to a dome)
+//                                · the edges stay put (no gaps to neighbouring faces) · rounder toward the middle · calls stack · turns flat shading into smooth shading · builds a new shape (do not call every frame)
+//                                e.g. oje.setCube([0, 0, 0], [1, 1, 1], "pillow", "#e07050"); oje.setFaceCurve("pillow", 0, 0.3, 1);   // cushion
 //   oje.setModel([x, y, z], [size x, y, z], "id", "model");
 //                                an .obj · .gltf · .glb · .stl · .ply file — "model" = the name from mag.importFile("ship.obj") save as ("ship"); or a path in the project ("models/ship.glb")
 //                                · one face "id_1" … per material of the .mtl (Kd = color · map_Kd = texture · put the image in the project too) · no materials = one "id_1"

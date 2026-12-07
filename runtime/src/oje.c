@@ -857,9 +857,29 @@ Model3 *m3_surface(Value verts, Value faces, char *err, int en) {
 typedef struct { Model3 *base, *out; int level; } SmC;
 static SmC *SMC; static int nSMC;
 static void m3_forget(Model3 *base) { int w = 0; for (int i = 0; i < nSMC; i++) if (SMC[i].base != base) SMC[w++] = SMC[i]; nSMC = w; }   /* 바탕이 바뀌면 세분화 기억을 지움 (예전 결과는 그 오브젝트가 아직 쓰고 있을 수 있어 놓지 않음) */
+static void m3ToPM(Model3 *base, ShPM *out);
 Model3 *m3_smooth(Model3 *base, int level) {
     if (level < 0) level = 0; if (level > 4) level = 4;
     for (int i = 0; i < nSMC; i++) if (SMC[i].base == base && SMC[i].level == level) return SMC[i].out;
+    ShPM pm; m3ToPM(base, &pm);
+    for (int l = 0; l < level; l++) { if (pm.nc > 400000) break; ShPM o; shSubdiv(&pm, &o); shFree(&pm); pm = o; }   /* 너무 크면 거기서 멈춤 */
+    Model3 *m = m3FromPM(&pm, base->name);
+    m->shape = base->shape; memcpy(m->prm, base->prm, sizeof m->prm);
+    for (int k = 0; k < m->np && k < base->np; k++) { memcpy(m->p[k].color, base->p[k].color, sizeof m->p[k].color); m->p[k].texPath = base->p[k].texPath; }
+    SMC = jb_realloc(SMC, sizeof(SmC) * (nSMC + 1)); SMC[nSMC].base = base; SMC[nSMC].level = level; SMC[nSMC].out = m; nSMC++;
+    return m;
+}
+/* (0.9.8) oje.setFaceCurve — 면 (1 부터 · 0 = 모두) 을 높이 × 이징 곡선으로 부풀린 새 모델 (바탕은 그대로 · 다른 오브젝트가 같은 모델을 써도 안전) · NULL = 면 번호가 없음 */
+Model3 *m3_bulge(Model3 *base, int face, double h, int ease, int *nfaces) {
+    ShPM pm; m3ToPM(base, &pm); if (nfaces) *nfaces = pm.nf;
+    if (face < 0 || face > pm.nf) { shFree(&pm); return NULL; }
+    ShPM o; shBulge(&pm, &o, face, h, ease, 10); shFree(&pm);
+    Model3 *m = m3FromPM(&o, base->name);
+    m->shape = base->shape; memcpy(m->prm, base->prm, sizeof m->prm);
+    for (int k = 0; k < m->np && k < base->np; k++) { memcpy(m->p[k].color, base->p[k].color, sizeof m->p[k].color); m->p[k].texPath = base->p[k].texPath; }
+    return m;
+}
+static void m3ToPM(Model3 *base, ShPM *out) {
     ShPM pm;
     if (base->src) { ShPM *s = base->src; shInit(&pm); for (int i = 0; i < s->nv; i++) shV(&pm, s->v[i][0], s->v[i][1], s->v[i][2]);
         for (int f = 0; f < s->nf; f++) { int a = s->fo[f]; shF(&pm, s->fp[f], s->fo[f + 1] - a, s->fc + a, (const float *)s->uv[a]); } pm.np = s->np; }
@@ -870,10 +890,5 @@ Model3 *m3_smooth(Model3 *base, int level) {
         shFromTris(&pm, base->nv, (const double (*)[3])base->v, nt, (const int (*)[3])t, (const float (*)[6])uv, pt); pm.np = base->np;
         free(t); free(uv); free(pt);
     }
-    for (int l = 0; l < level; l++) { if (pm.nc > 400000) break; ShPM o; shSubdiv(&pm, &o); shFree(&pm); pm = o; }   /* 너무 크면 거기서 멈춤 */
-    Model3 *m = m3FromPM(&pm, base->name);
-    m->shape = base->shape; memcpy(m->prm, base->prm, sizeof m->prm);
-    for (int k = 0; k < m->np && k < base->np; k++) { memcpy(m->p[k].color, base->p[k].color, sizeof m->p[k].color); m->p[k].texPath = base->p[k].texPath; }
-    SMC = jb_realloc(SMC, sizeof(SmC) * (nSMC + 1)); SMC[nSMC].base = base; SMC[nSMC].level = level; SMC[nSMC].out = m; nSMC++;
-    return m;
+    *out = pm;
 }

@@ -212,6 +212,7 @@ obJector	setLathe	func	([x, y, z], [크기], "id", [[반지름, 높이], …], �
 obJector	setBlob	func	([x, y, z], [크기], "id", [[x, y, z, 반지름], …], 촘촘함, 색)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · 메타볼 (공이 녹아 이어짐 · 음수 반지름 = 파냄 · 같은 id 로 다시 부르면 애니메이션)
 obJector	setSurface	func	([x, y, z], [크기], "id", 꼭짓점, 면, 색)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 직접 만든 다각형 (면 하나에 꼭짓점 3 개 이상 · 부드러운 음영)
 obJector	setSmooth	func	("id", 단계)	setSmooth("$0", 1);	obJector · -1 평평 · 0 부드러운 음영 · 1 ~ 4 세분화
+obJector	setFaceCurve	func	("id", 면, 높이, 이징)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 면을 곡선으로 부풀림 (면 1 ~ · 0 = 모두 · 음수 높이 = 오목 · 이징 = moveEase 번호 0 ~ 6)
 obJector	setModel	func	([x, y, z], [크기], "id", "모델")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 모델 .obj · .gltf · .glb · .stl · .ply (재질마다 면 id_k)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · 모델 위치
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · ms 동안 이동

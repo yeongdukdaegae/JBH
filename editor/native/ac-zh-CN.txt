@@ -212,6 +212,7 @@ obJector	setLathe	func	([x, y, z], [尺寸], "id", [[半径, 高度], …], 周�
 obJector	setBlob	func	([x, y, z], [尺寸], "id", [[x, y, z, 半径], …], 精细度, 颜色)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · 元球 (球彼此融合 · 负半径 = 挖去 · 同一 id 再调用 = 动画)
 obJector	setSurface	func	([x, y, z], [尺寸], "id", 顶点, 面, 颜色)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 自定义多边形 (每面 3 个以上顶点 · 平滑着色)
 obJector	setSmooth	func	("id", 级别)	setSmooth("$0", 1);	obJector · -1 平面 · 0 平滑着色 · 1 ~ 4 细分
+obJector	setFaceCurve	func	("id", 面, 高度, 缓动)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 把面鼓成曲面 (面 1 ~ · 0 = 全部 · 负高度 = 凹陷 · 缓动 = moveEase 编号 0 ~ 6)
 obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 模型 .obj · .gltf · .glb · .stl · .ply (每种材质一个面 id_k)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · 模型位置
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · 在 ms 内移动

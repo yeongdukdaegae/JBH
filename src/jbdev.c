@@ -4074,6 +4074,22 @@ static void selftestNext(void) {
                                   char *cs = co ? co(1) : NULL; if (cs) { for (const char *q = cs; (q = strstr(q, ".setPointMovement(")); q++) nmv++; if (cf) cf(cs); }
                                   logLine(L"[selftest] modellist anim edit anims=%d keys=%d moves=%d code=%d", na, nk, nm, nmv); }
                               logLine(L"[selftest] modellist fingers nodes=%d keyframes=%d", nf, kf ? kf(0, 0, NULL, -1) : -1); if (kf) kf(0, 0, NULL, -1); } } }
+                  {   /* (0.9.8) 부드러운 모델링: 도형 · 회전체 · 메타볼 · 직접 만든 면 · 면 곡선 · 다듬기 → 미리보기 · 만들기 목록 (네 칸) · 내보낸 코드 */
+                      int ns = in("Use obJector call oje;\nrun{\n    oje.setupObject();\n"
+                                  "    oje.setShape([-2.4, 0, 0], [1, 1, 1], \"cyl\", \"cylinder\", 24, \"#7fb3ff\");\n    oje.setShape([-1.2, 0, 0], [1, 1, 1], \"tor\", \"torus\", [24, 12, 0.35], \"#ff9f6e\");\n"
+                                  "    oje.setShape([0, 0, 0], [1, 1, 1], \"arc\", \"arch\", 16, \"#c8a07a\");\n    oje.setShape([1.2, 0, 0], [1, 1, 1], \"stp\", \"stairs\", 5, \"#9ab0c8\");\n"
+                                  "    oje.setLathe([2.4, 0, 0], [1, 1, 1], \"vase\", [[0, -0.5], [0.3, -0.5], [0.45, -0.15], [0.2, 0.3], [0.28, 0.5], [0, 0.5]], 24, \"#6fb7c9\");\n"
+                                  "    oje.setBlob([-1.8, 0, 1.4], [1, 1, 1], \"blob\", [[-0.28, 0, 0, 0.35], [0.28, 0, 0, 0.35], [0, 0.3, 0, 0.25]], 32, \"#7fe0c0\");\n"
+                                  "    oje.setCube([0, 0, 1.4], [1, 1, 1], \"pillow\", \"#e07050\");\n    oje.setFaceCurve(\"pillow\", 1, 0.35, 6);\n    oje.setSmooth(\"pillow\", 0);\n"
+                                  "    oje.setSurface([1.8, 0, 1.4], [1, 1, 1], \"hex\", [[0.5, 0.5, 0], [0.25, 0.5, 0.433], [-0.25, 0.5, 0.433], [-0.5, 0.5, 0], [-0.25, 0.5, -0.433], [0.25, 0.5, -0.433], [0.5, -0.5, 0], [0.25, -0.5, 0.433], [-0.25, -0.5, 0.433], [-0.5, -0.5, 0], [-0.25, -0.5, -0.433], [0.25, -0.5, -0.433]], [[6, 5, 4, 3, 2, 1], [7, 8, 9, 10, 11, 12], [1, 2, 8, 7], [2, 3, 9, 8], [3, 4, 10, 9], [4, 5, 11, 10], [5, 6, 12, 11], [6, 1, 7, 12]], \"#ffd166\");\n"
+                                  "    oje.setFaceCurve(\"hex\", 1, 0.5, 2);\n}\n");
+                      if (tl) tl(0, "pillow"); stPump(800);
+                      _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-shapes.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                      typedef int (*MlMenu)(int); MlMenu mn = (MlMenu)(void *)GetProcAddress(mm, "modellist_menu"); if (mn) mn(1); stPump(600);
+                      _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-addmenu.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p); if (mn) mn(0);
+                      typedef char *(*MlOut)(int); typedef void (*MlFree)(void *); MlOut co = (MlOut)(void *)GetProcAddress(mm, "modellist_code_out"); MlFree cf = (MlFree)(void *)GetProcAddress(mm, "modellist_free");
+                      int c1 = 0, c2 = 0, c3 = 0; char *cs = co ? co(1) : NULL; if (cs) { const char *q; for (q = cs; (q = strstr(q, ".setShape(")); q++) c1++; for (q = cs; (q = strstr(q, ".setFaceCurve(")); q++) c2++; for (q = cs; (q = strstr(q, ".setLathe(")); q++) c3++; if (cf) cf(cs); }
+                      logLine(L"[selftest] modellist shapes nodes=%d setShape=%d setFaceCurve=%d setLathe=%d", ns, c1, c2, c3); }
                   {   /* 2D (DisPlayer · colliders 코드 → 2D 로 바뀜 · 전체화면 강제) */
                       int n2 = in("Use DisPlayer call dis;\nUse colliders call col;\nrun{\n    dis.setupObject();\n    dis.setObject([0, -150], \"floor\", [600, 20], \"#3a4152\");\n    col.setCollider([0, -150], [600, 20], \"floor\", 0, false);\n"
                                   "    dis.setObject([-80, 20], \"plank\", [160, 30], \"#ffd166\");\n    col.setCollider([-80, 20], [160, 30], \"plank\", 0.3, true);\n    col.setCenter(\"plank\", [30, 0]);\n    dis.rotateObj(\"plank\", 20, 0);\n"

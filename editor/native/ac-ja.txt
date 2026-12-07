@@ -212,6 +212,7 @@ obJector	setLathe	func	([x, y, z], [大きさ], "id", [[半径, 高さ], …], �
 obJector	setBlob	func	([x, y, z], [大きさ], "id", [[x, y, z, 半径], …], 細かさ, 色)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · メタボール (球が溶け合う · 負の半径 = 削る · 同じ id でもう一度 = アニメーション)
 obJector	setSurface	func	([x, y, z], [大きさ], "id", 頂点, 面, 色)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 自作の多角形 (一つの面に頂点 3 個以上 · なめらかな陰影)
 obJector	setSmooth	func	("id", 段階)	setSmooth("$0", 1);	obJector · -1 平ら · 0 なめらかな陰影 · 1 ~ 4 細分化
+obJector	setFaceCurve	func	("id", 面, 高さ, イージング)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 面を曲線でふくらませる (面 1 ~ · 0 = すべて · 負の高さ = へこみ · イージング = moveEase の番号 0 ~ 6)
 obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D モデル .obj · .gltf · .glb · .stl · .ply (材質ごとに面 id_k)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · モデルの位置
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · ms かけて移動

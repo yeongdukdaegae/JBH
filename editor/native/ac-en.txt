@@ -212,6 +212,7 @@ obJector	setLathe	func	([x, y, z], [size], "id", [[radius, height], …], sides,
 obJector	setBlob	func	([x, y, z], [size], "id", [[x, y, z, radius], …], resolution, color)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · metaballs (balls melt together · negative radius carves · same id again = animation)
 obJector	setSurface	func	([x, y, z], [size], "id", vertices, faces, color)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · your own polygons (3+ vertices per face · smooth shading)
 obJector	setSmooth	func	("id", level)	setSmooth("$0", 1);	obJector · -1 flat · 0 smooth shading · 1 ~ 4 subdivision
+obJector	setFaceCurve	func	("id", face, height, ease)	setFaceCurve("$0", 0, 0.3, 6);	obJector · bulge a face into a curve (face 1 ~ · 0 = all · negative height = dent · ease = moveEase number 0 ~ 6)
 obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · a 3D model .obj · .gltf · .glb · .stl · .ply (face id_k per material)
 obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · model position
 obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · move over ms
