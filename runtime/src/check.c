@@ -1383,7 +1383,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         int t = ex(s->expr, sc, ns);
         if (t == TY_ANY) s->expr->chk = TY_FLOAT;
         if (t == TY_STRING || t == TY_MATRIX || isL(t)) E(s->expr, "조건에는 %s을 쓸 수 없습니다", t == TY_STRING ? "문자열" : isL(t) ? "리스트" : "행렬");
-        CS *ncs2 = jb_alloc(sizeof(CS) * (ncs + 1)); memcpy(ncs2, cs, sizeof(CS) * ncs); ncs2[ncs].kind = 0; ncs2[ncs].node = head;
+        CS *ncs2 = jb_alloc(sizeof(CS) * (ncs + 1)); if (ncs) memcpy(ncs2, cs, sizeof(CS) * ncs); ncs2[ncs].kind = 0; ncs2[ncs].node = head;
         InfoMap **sc2 = jb_alloc(sizeof(InfoMap*) * (ns + 1)); memcpy(sc2, sc, sizeof(InfoMap*) * ns);
         sc2[ns] = im_new(); body(&s->then, sc2, ns + 1, ncs2, ncs + 1);
         if (s->hasEls) {
@@ -1404,7 +1404,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
             if (t == TY_ANY) s->expr->chk = TY_FLOAT;
             if (t == TY_STRING || t == TY_MATRIX || isL(t)) E(s->expr, "조건에는 %s을 쓸 수 없습니다", t == TY_STRING ? "문자열" : isL(t) ? "리스트" : "행렬");
         }
-        CS *ncs2 = jb_alloc(sizeof(CS) * (ncs + 1)); memcpy(ncs2, cs, sizeof(CS) * ncs); ncs2[ncs].kind = 1; ncs2[ncs].node = s;
+        CS *ncs2 = jb_alloc(sizeof(CS) * (ncs + 1)); if (ncs) memcpy(ncs2, cs, sizeof(CS) * ncs); ncs2[ncs].kind = 1; ncs2[ncs].node = s;
         InfoMap **sc2 = jb_alloc(sizeof(InfoMap*) * (ns + 1)); memcpy(sc2, sc, sizeof(InfoMap*) * ns); sc2[ns] = im_new();
         body(&s->body, sc2, ns + 1, ncs2, ncs + 1);
         free(ncs2); free(sc2); return;
