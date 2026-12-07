@@ -3791,8 +3791,10 @@ static void emuShot(void) {
         wchar_t sel[64]; DWORD sl = GetEnvironmentVariableW(L"JDH_EMUSEL", sel, 64);
         typedef int (*ECtl)(const char *, char *, int); HMODULE em = phPlugin(L"emulator"); ECtl ec = em ? (ECtl)(void *)GetProcAddress(em, "emulator_ctl") : NULL;
         if (sl && sl < 64 && ec) { char u[64], c[96], r[512]; WideCharToMultiByte(CP_UTF8, 0, sel, -1, u, 64, NULL, NULL); u[63] = 0;
-            int fb = emuClick(L"전체화면"); stPump(1500); int eb = emuClick(L"편집"); stPump(1200);
+            int eb = emuClick(L"편집"); stPump(1200);
             int t = ec("tool pivot", r, sizeof r); snprintf(c, sizeof c, "sel %s", u); int sc = ec(c, r, sizeof r) && !strncmp(r, "ok", 2); stPump(1500);
+            emuShotSave(L"rig-ed");   /* 에디터 전체 (코드 · 에뮬 탭 · 오른쪽 칸) */
+            int fb = emuClick(L"전체화면"); stPump(1500); ec(c, r, sizeof r); stPump(800);
             emuShotSave(L"rig"); logLine(L"[emushot] rig full=%d edit=%d tool=%d sel=%d", fb, eb, t, sc);
             emuClick(L"편집 끝"); stPump(500); emuClick(L"화면 복귀"); stPump(800); } }
     cmdStop(); stPump(1500);
