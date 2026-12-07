@@ -1,0 +1,289 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+Use Canvas call can;
+Use KefRame call kef;
+// 춤추는 사람 — 블록 사람 (머리 · 몸 · 팔 · 손바닥 + 손가락 다섯 (마디 둘) · 다리) 이 2.5 초짜리 춤을 되풀이
+//   뼈 (kef.setBone) 로 이어져 있어 팔 위쪽을 돌리면 아래팔 · 손 · 손가락이 따라감 · 각 파트는 자기 관절 (jook.setCenter) 둘레로 돎
+//   춤 = 애니메이션 하나 "dance" · 자세 9 개 (포인트 사이 ≈ 0.1 초에 옮겨 감) · 끝 포인트 "e" 를 지나면 처음부터 다시
+//   화면 버튼: 멈춤 / 재생 · 빠르기 (1 → 0.5 → 0.25) · 빈 곳 끌기 = 돌려 보기 · 키 P · S — 휴대폰 OK (가로 / 세로)
+//   오른쪽 = 캐릭터의 오른쪽 (화면에서는 왼쪽 · -x)
+
+// 파트 하나: 보이는 상자 + jook 몸 · 피벗 = 가운데에서 py 만큼 (관절)
+func part(string id, float x, float y, float z, float w, float h, float d, string col, float py){
+    oje.setCube([x, y, z], [w, h, d], id, col);
+    jook.setBox([x, y, z], [w, h, d], id, 0.05, false);
+    jook.setCenter(id, [0, py, 0]);
+}
+// 손 하나: 손바닥 + 손가락 넷 (검지가 앞 · 마디 둘) + 엄지 — 손바닥이 몸 쪽을 봄 · x = 손바닥 가운데
+func hand(string s, float x){
+    var float call q = 1;
+    if [s == "L"]{ q = -1; }
+    part(s + "H", x, 0.95, 0, 0.07, 0.18, 0.2, "#f3c9a5", 0.09);
+    part(s + "F1a", x, 0.815, 0.072, 0.05, 0.09, 0.042, "#f0c29c", 0.045);
+    part(s + "F1b", x, 0.735, 0.072, 0.046, 0.07, 0.04, "#ecba92", 0.035);
+    part(s + "F2a", x, 0.81, 0.024, 0.05, 0.1, 0.044, "#f0c29c", 0.05);
+    part(s + "F2b", x, 0.725, 0.024, 0.046, 0.07, 0.042, "#ecba92", 0.035);
+    part(s + "F3a", x, 0.815, -0.024, 0.05, 0.09, 0.042, "#f0c29c", 0.045);
+    part(s + "F3b", x, 0.735, -0.024, 0.046, 0.07, 0.04, "#ecba92", 0.035);
+    part(s + "F4a", x, 0.825, -0.072, 0.048, 0.07, 0.038, "#f0c29c", 0.035);
+    part(s + "F4b", x, 0.765, -0.072, 0.044, 0.05, 0.036, "#ecba92", 0.025);
+    part(s + "Ta", x + q * 0.025, 0.9, 0.12, 0.05, 0.08, 0.048, "#f0c29c", 0.04);
+    part(s + "Tb", x + q * 0.025, 0.83, 0.12, 0.046, 0.06, 0.044, "#ecba92", 0.03);
+}
+func bone(string a, string b){ kef.setBone("D." + a, "D." + b); }
+func handBones(string s){
+    bone(s + "FA", s + "H");
+    bone(s + "H", s + "F1a"); bone(s + "F1a", s + "F1b");
+    bone(s + "H", s + "F2a"); bone(s + "F2a", s + "F2b");
+    bone(s + "H", s + "F3a"); bone(s + "F3a", s + "F3b");
+    bone(s + "H", s + "F4a"); bone(s + "F4a", s + "F4b");
+    bone(s + "H", s + "Ta"); bone(s + "Ta", s + "Tb");
+}
+
+// ── 자세를 옮기는 동작 (포인트 a → b 사이 · 각도 = 끝값 · 도) ──
+func mv(string p, string a, string b, string ax, float deg){ kef.setPointMovement("D." + p, [a, b], 2, ax, deg, false, 2); }
+// 팔: fw = 앞으로 든 각 · sd = 옆으로 든 각 (0 = 내림 · 90 = 수평 · 180 = 위) · el = 아래팔을 앞으로 굽힘 · fa = 아래팔이 옆으로 향한 각 (음수 = 몸 쪽으로 가로지름)
+//   el 로 아래팔을 위로 세웠을 때는 거꾸로: fa > sd 면 손이 몸 가운데 쪽으로 옴 (주먹을 가슴 앞에 · 손을 입가에)
+func arm(string s, string a, string b, float fw, float sd, float el, float fa){
+    var float call m = 1;
+    if [s == "R"]{ m = -1; }
+    mv(s + "UA", a, b, "X", 0 - fw);
+    mv(s + "UA", a, b, "Z", m * sd);
+    mv(s + "FA", a, b, "X", 0 - el);
+    mv(s + "FA", a, b, "Z", m * (fa - sd));
+}
+// 손가락: c = 굽힘 (0 펴짐 ~ 1 주먹) · ix = 검지 · th = 엄지
+func fing(string s, string a, string b, float c, float ix, float th){
+    var float call q = 1;
+    if [s == "L"]{ q = -1; }
+    mv(s + "F1a", a, b, "Z", q * 85 * ix); mv(s + "F1b", a, b, "Z", q * 95 * ix);
+    mv(s + "F2a", a, b, "Z", q * 85 * c); mv(s + "F2b", a, b, "Z", q * 95 * c);
+    mv(s + "F3a", a, b, "Z", q * 85 * c); mv(s + "F3b", a, b, "Z", q * 95 * c);
+    mv(s + "F4a", a, b, "Z", q * 85 * c); mv(s + "F4b", a, b, "Z", q * 95 * c);
+    mv(s + "Ta", a, b, "Z", q * 45 * th); mv(s + "Ta", a, b, "X", 0 - 35 * th); mv(s + "Tb", a, b, "Z", q * 60 * th);
+}
+// 다리: fw = 허벅지를 앞으로 (음수 = 뒤로) · sd = 옆으로 · kn = 무릎 굽힘
+func leg(string s, string a, string b, float fw, float sd, float kn){
+    var float call m = 1;
+    if [s == "R"]{ m = -1; }
+    mv(s + "Th", a, b, "X", 0 - fw);
+    mv(s + "Th", a, b, "Z", m * sd);
+    mv(s + "Sh", a, b, "X", kn);
+}
+// 몸: yaw = 몸통을 돌림 · lean = 옆으로 기욺 (+ = 캐릭터 오른쪽) · bend = 앞으로 숙임 · tilt = 고개 갸웃 · nod = 고개 숙임
+func body(string a, string b, float yaw, float lean, float bend, float tilt, float nod){
+    mv("Pelvis", a, b, "Y", yaw);
+    mv("Torso", a, b, "Z", lean);
+    mv("Torso", a, b, "X", bend);
+    mv("Head", a, b, "Z", tilt);
+    mv("Head", a, b, "X", nod);
+}
+// 자세 k 로 (a → b 사이에 옮겨 감)
+func pose(int k, string a, string b){
+    if [k == 0]{   // 이마에 손 (경례) · 왼손은 배 앞
+        body(a, b, 0, 5, 0, 10, 0);
+        arm("R", a, b, 35, 120, 0, -100); fing("R", a, b, 0.1, 0.05, 0.1);
+        arm("L", a, b, 25, 12, 50, -85); fing("L", a, b, 0.45, 0.4, 0.4);
+        leg("R", a, b, 0, 3, 10); leg("L", a, b, 0, 3, 0);
+    }
+    if [k == 1]{   // 옆으로 기울며 오른팔을 옆으로 쭉 · 왼다리를 뒤로 차올림
+        body(a, b, 0, 12, 0, 8, 0);
+        arm("R", a, b, 0, 95, 0, 95); fing("R", a, b, 0.05, 0.05, 0.1);
+        arm("L", a, b, 10, 35, 0, 35); fing("L", a, b, 0.3, 0.25, 0.3);
+        leg("R", a, b, 0, 6, 0); leg("L", a, b, -25, 0, 95);
+    }
+    if [k == 2]{   // 팔을 엇갈려: 오른손은 입가 · 왼팔은 반대쪽으로 쭉 · 무릎 들기
+        body(a, b, -15, -5, -4, -6, 0);
+        arm("R", a, b, 45, 10, 125, 50); fing("R", a, b, 0.8, 0.7, 0.6);
+        arm("L", a, b, 50, 60, 0, 60); fing("L", a, b, 0, 0, 0);
+        leg("R", a, b, 75, 0, 85); leg("L", a, b, 0, 3, 0);
+    }
+    if [k == 3]{   // 오른팔 아래로 · 왼손을 어깨 앞으로
+        body(a, b, 0, 0, 0, -5, 0);
+        arm("R", a, b, 5, 30, 0, 35); fing("R", a, b, 0.3, 0.3, 0.3);
+        arm("L", a, b, 20, 25, 135, 20); fing("L", a, b, 0.6, 0.6, 0.5);
+        leg("R", a, b, 0, 3, 0); leg("L", a, b, 0, 3, 0);
+    }
+    if [k == 4]{   // 오른팔을 비스듬히 위로 (손 폄) · 왼손은 허리
+        body(a, b, 0, -5, 0, 0, 0);
+        arm("R", a, b, 10, 135, 0, 150); fing("R", a, b, 0, 0, 0);
+        arm("L", a, b, -10, 50, 0, -60); fing("L", a, b, 0.5, 0.5, 0.3);
+        leg("R", a, b, 0, 3, 0); leg("L", a, b, 0, 3, 0);
+    }
+    if [k == 5]{   // 오른팔을 곧게 위로 · 검지로 하늘을 가리킴 · 왼손 허리 · 살짝 차기
+        body(a, b, 0, -6, 0, 0, 0);
+        arm("R", a, b, 5, 172, 0, 178); fing("R", a, b, 1, 0, 1);
+        arm("L", a, b, -10, 50, 0, -60); fing("L", a, b, 0.5, 0.5, 0.3);
+        leg("R", a, b, 0, 3, 0); leg("L", a, b, 20, 0, 40);
+    }
+    if [k == 6]{   // 오른손을 머리 옆에서 흔듦 (손바닥 폄)
+        body(a, b, 0, -4, 0, -12, 0);
+        arm("R", a, b, 15, 70, 0, 160); fing("R", a, b, 0, 0, 0);
+        arm("L", a, b, 0, 10, 0, 10); fing("L", a, b, 0.35, 0.3, 0.3);
+        leg("R", a, b, 0, 3, 0); leg("L", a, b, 0, 3, 0);
+    }
+    if [k == 7]{   // 두 팔을 V 자로 위로 (손 폄)
+        body(a, b, 0, 0, 0, 0, -6);
+        arm("R", a, b, 0, 150, 0, 155); fing("R", a, b, 0, 0, 0);
+        arm("L", a, b, 0, 150, 0, 155); fing("L", a, b, 0, 0, 0);
+        leg("R", a, b, 0, 5, 0); leg("L", a, b, 0, 5, 0);
+    }
+    if [k == 8]{   // 두 주먹을 가슴 앞에 · 다리 모음
+        body(a, b, 0, 0, 5, 0, 8);
+        arm("R", a, b, 30, 15, 140, 42); fing("R", a, b, 1, 1, 0.8);
+        arm("L", a, b, 30, 15, 140, 42); fing("L", a, b, 1, 1, 0.8);
+        leg("R", a, b, 0, 0, 8); leg("L", a, b, 0, 0, 8);
+    }
+}
+
+func button(string id, string label, string key){   // 화면 버튼 (누르는 동안 그 키를 누른 것으로)
+    oje.setObject([0, 0], id, [100, 60], "#2e3550");
+    oje.setText([0, 0], label, id + "T", 22, false, "#ffffff");
+    can.bindInput(id) to (key);
+}
+func layout(){   // 화면 크기 · 방향에 맞춰 버튼 · 글자 · 카메라 (세로 = 카메라를 멀리)
+    var float call w = oje.displayX;
+    var float call h = oje.displayY;
+    var float call bw = 150;
+    var float call bh = 64;
+    if [!oje.idWidthmode]{ bw = 200; bh = 84; }   // 세로 (휴대폰) = 손가락으로 누르기 좋게 크게
+    var float call y = 0 - h / 2 + 20 + bh / 2;
+    oje.setObjPos("bP", [0 - bw / 2 - 6, y]);
+    oje.setObjScale("bP", [bw, bh]);
+    oje.setObjPos("bPT", [0 - bw / 2 - 6, y]);
+    oje.setObjPos("bS", [bw / 2 + 6, y]);
+    oje.setObjScale("bS", [bw, bh]);
+    oje.setObjPos("bST", [bw / 2 + 6, y]);
+    oje.setObjPos("help", [0 - w / 2 + 16, h / 2 - 14]);
+    if [oje.idWidthmode]{
+        obj.help.Text = "빈 곳 끌기 = 돌려 보기 · 키 P = 멈춤 / 재생 · S = 빠르기";
+        oje.setCamera([0.9, 1.7, 5.0], [0, 1.25, 0]);
+    } else {
+        obj.help.Text = "끌기 = 돌려 보기";
+        oje.setCamera([1.0, 1.5, 6.0], [0, 1.15, 0]);   // 세로 화면은 좁으니 조금 멀리 (팔을 위로 뻗어도 들어오게)
+    }
+}
+
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#7cc6ee");
+    oje.setLight([0.4, 1, 0.8], 1);
+    oje.orbitDrag(1);
+    oje.setCube([0, -0.06, 0], [5, 0.1, 5], "Floor", "#8fd27f");
+
+    // ── 몸 (앞 = +z · 발바닥 = y 0) ──
+    part("Pelvis", 0, 1.15, 0, 0.5, 0.22, 0.28, "#3b4a8c", 0);
+    part("Torso", 0, 1.61, 0, 0.56, 0.7, 0.3, "#ff8a3d", -0.35);
+    part("Belt", 0, 1.29, 0, 0.58, 0.06, 0.32, "#2a2f45", 0);
+    part("Head", 0, 2.24, 0, 0.5, 0.48, 0.46, "#f3c9a5", -0.24);
+    part("Hair", 0, 2.5, -0.02, 0.54, 0.1, 0.52, "#5a3825", 0);
+    part("HairB", 0, 2.3, -0.24, 0.54, 0.42, 0.06, "#5a3825", 0);
+    part("EyeR", -0.11, 2.27, 0.24, 0.07, 0.09, 0.04, "#222222", 0);
+    part("EyeL", 0.11, 2.27, 0.24, 0.07, 0.09, 0.04, "#222222", 0);
+    part("Mouth", 0, 2.12, 0.24, 0.12, 0.03, 0.04, "#c0504d", 0);
+    // 팔 (어깨 y 1.92 · x ±0.36) · 아래팔 · 손
+    part("RUA", -0.36, 1.69, 0, 0.15, 0.46, 0.15, "#ff8a3d", 0.23);
+    part("RFA", -0.36, 1.25, 0, 0.13, 0.42, 0.13, "#f3c9a5", 0.21);
+    hand("R", -0.36);
+    part("LUA", 0.36, 1.69, 0, 0.15, 0.46, 0.15, "#ff8a3d", 0.23);
+    part("LFA", 0.36, 1.25, 0, 0.13, 0.42, 0.13, "#f3c9a5", 0.21);
+    hand("L", 0.36);
+    // 다리 (엉덩이 y 1.1 · x ±0.13) · 정강이 · 발
+    part("RTh", -0.13, 0.85, 0, 0.2, 0.5, 0.2, "#3b4a8c", 0.25);
+    part("RSh", -0.13, 0.35, 0, 0.16, 0.5, 0.16, "#f3c9a5", 0.25);
+    part("RFt", -0.13, 0.05, 0.06, 0.2, 0.1, 0.32, "#2a2a2a", 0.05);
+    part("LTh", 0.13, 0.85, 0, 0.2, 0.5, 0.2, "#3b4a8c", 0.25);
+    part("LSh", 0.13, 0.35, 0, 0.16, 0.5, 0.16, "#f3c9a5", 0.25);
+    part("LFt", 0.13, 0.05, 0.06, 0.2, 0.1, 0.32, "#2a2a2a", 0.05);
+    jook.groupizeObj("Pelvis", "Torso", "Belt", "Head", "Hair", "HairB", "EyeR", "EyeL", "Mouth",
+        "RUA", "RFA", "RH", "RF1a", "RF1b", "RF2a", "RF2b", "RF3a", "RF3b", "RF4a", "RF4b", "RTa", "RTb",
+        "LUA", "LFA", "LH", "LF1a", "LF1b", "LF2a", "LF2b", "LF3a", "LF3b", "LF4a", "LF4b", "LTa", "LTb",
+        "RTh", "RSh", "RFt", "LTh", "LSh", "LFt") as ("D");
+    jook.setAnchor("D", true);   // 제자리에서 (애니메이션만 움직임)
+
+    // ── 뼈: 골반 → 몸통 → 머리 · 팔 / 골반 → 다리 ──
+    bone("Pelvis", "Torso"); bone("Torso", "Belt"); bone("Torso", "Head");
+    bone("Head", "Hair"); bone("Head", "HairB"); bone("Head", "EyeR"); bone("Head", "EyeL"); bone("Head", "Mouth");
+    bone("Torso", "RUA"); bone("RUA", "RFA"); handBones("R");
+    bone("Torso", "LUA"); bone("LUA", "LFA"); handBones("L");
+    bone("Pelvis", "RTh"); bone("RTh", "RSh"); bone("RSh", "RFt");
+    bone("Pelvis", "LTh"); bone("LTh", "LSh"); bone("LSh", "LFt");
+
+    // ── 춤 (2.5 초) ──
+    kef.setAnim("D", "dance");
+    kef.setPoint("s", "dance", 0);
+    kef.setPoint("b0", "dance", 230);
+    kef.setPoint("a1", "dance", 330);
+    kef.setPoint("b1", "dance", 560);
+    kef.setPoint("a2", "dance", 660);
+    kef.setPoint("b2", "dance", 860);
+    kef.setPoint("a3", "dance", 960);
+    kef.setPoint("b3", "dance", 1140);
+    kef.setPoint("a4", "dance", 1220);
+    kef.setPoint("b4", "dance", 1260);
+    kef.setPoint("a5", "dance", 1340);
+    kef.setPoint("b5", "dance", 1560);
+    kef.setPoint("a6", "dance", 1650);
+    kef.setPoint("w1", "dance", 1720);
+    kef.setPoint("w2", "dance", 1790);
+    kef.setPoint("b6", "dance", 1860);
+    kef.setPoint("a7", "dance", 1950);
+    kef.setPoint("b7", "dance", 2150);
+    kef.setPoint("a8", "dance", 2240);
+    kef.setPoint("b8", "dance", 2400);
+    kef.setPoint("e", "dance", 2500);
+    pose(0, "s", "s");     // 시작하자마자 첫 자세 (길이 0 = 바로)
+    pose(1, "b0", "a1");
+    pose(2, "b1", "a2");
+    pose(3, "b2", "a3");
+    pose(4, "b3", "a4");
+    pose(5, "b4", "a5");
+    pose(6, "b5", "a6");
+    arm("R", "a6", "w1", 15, 70, 0, 135);   // 손 흔들기 (아래팔만 왔다 갔다)
+    arm("R", "w1", "w2", 15, 70, 0, 175);
+    arm("R", "w2", "b6", 15, 70, 0, 140);
+    pose(7, "b6", "a7");
+    pose(8, "b7", "a8");
+    pose(0, "b8", "e");    // 첫 자세로 돌아감 → 다시 처음부터
+
+    oje.setText([0, 0], "", "help", 18, false, "#1d2540");
+    oje.setTextNudge("help", "top left");
+    button("bP", "멈춤", "p");
+    button("bS", "빠르기 1", "s");
+    layout();
+    var float call lw = oje.displayX;
+    var float call lh = oje.displayY;
+
+    kef.playAnim("D", "dance");
+    var bit call playing = true;
+    var float call speed = 1;
+    var int call cool = 0;
+    loop [true]{
+        if [oje.displayX != lw || oje.displayY != lh]{ lw = oje.displayX; lh = oje.displayY; layout(); }   // 화면을 돌리거나 크기가 바뀌면 다시 배치
+        var string call ev = kef.event("D");
+        loop [ev != ""]{
+            if [ev == "e" && playing]{ kef.playAnim("D", "dance"); }   // 끝 → 처음부터 (같은 방향으로 다시 재생 = 처음부터)
+            ev = kef.event("D");
+        }
+        if [cool > 0]{ cool = cool - 1; }
+        if [cool == 0]{
+            if [jaw.isKeyInput("p")]{
+                cool = 15;
+                playing = !playing;
+                if [playing]{ kef.setSpeed(speed, "dance"); obj.bPT.Text = "멈춤"; } else { kef.setSpeed(0, "dance"); obj.bPT.Text = "재생"; }
+            }
+            if [jaw.isKeyInput("s")]{
+                cool = 15;
+                speed = speed / 2;
+                if [speed < 0.2]{ speed = 1; }
+                obj.bST.Text = "빠르기 " + speed;
+                if [playing]{ kef.setSpeed(speed, "dance"); }
+            }
+        }
+        jaw.wait(16);
+    }
+}
