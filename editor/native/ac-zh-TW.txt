@@ -426,3 +426,32 @@ python	exec	func	("코드")	exec("$0");	python · 執行 Python 程式碼 (變�
 python	eval	func	("식")	eval("$0")	python · Python 運算式的值
 python	set	func	("이름", 값)	set("$0", 0);	python · 設定 Python 變數
 python	get	func	("이름")	get("$0")	python · Python 變數的值
+KefRame	setKeyFrame	func	("id")	setKeyFrame("$0");	KefRame · 把點設為關鍵影格
+KefRame	setObjKef	func	(["k1", …], "obj", "route")	setObjKef(["$0"], "obj", "route");	KefRame · 把物件綁定到關鍵影格路徑
+KefRame	outObjKef	func	("route")	outObjKef("$0");	KefRame · 解除路徑
+KefRame	setObjAnchored	func	("id")	setObjAnchored("$0");	KefRame · 固定 — 不受物理影響
+KefRame	outObjAnchored	func	("id")	outObjAnchored("$0");	KefRame · 解除固定
+KefRame	setMiddlePoint	func	(["a", "b"], pos, "id")	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · 在兩個關鍵影格之間插入
+KefRame	setCurve	func	(["a", "b", "c"], n)	setCurve(["$0", "b", "c"], 1);	KefRame · 經過三個關鍵影格的曲線 (1 圓)
+KefRame	telePortObj	func	("obj", "kf")	telePortObj("$0", "kf");	KefRame · 瞬移到該關鍵影格
+KefRame	moveasKef	func	("obj", "route", speed, ease(, "dest"))	moveasKef("$0", "route", 2, 0);	KefRame · 沿路徑移動
+KefRame	setAnim	func	("obj", "anim")	setAnim("$0", "anim");	KefRame · 物件的動畫
+KefRame	setPoint	func	("point", "anim", ms)	setPoint("$0", "anim", 0);	KefRame · 動畫的時間點 (ms)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 1, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 位置 (絕對值)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 旋轉 (軸 · 角度)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 3, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 縮放 (絕對值)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 4, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 樞軸 (旋轉中心)
+KefRame	playAnim	func	("obj", "anim")	playAnim("$0", "anim");	KefRame · 播放動畫
+KefRame	stopAnim	func	("obj"(, "anim"))	stopAnim("$0");	KefRame · 停止
+KefRame	setSpeed	func	(speed, "anim | part")	setSpeed(1, "$0");	KefRame · 速度 (負數 = 倒放)
+KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · 複製到其他物件 (需匹配部件 id)
+KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · 儲存該時刻的姿勢
+KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · 過渡到姿勢 (for ms)
+KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · 動畫中該部件不受軟體晃動
+KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · 兩個樞軸之間為骨骼
+KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · 向量 (旋轉軸)
+KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · 由兩點得向量
+KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · 部件的上 · 前 · 右
+KefRame	outVector	func	("vid")	outVector("$0");	KefRame · 刪除向量
+KefRame	event	func	("obj") → string	event("$0")	KefRame · 經過的點 id
+DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D 點 (KefRame)

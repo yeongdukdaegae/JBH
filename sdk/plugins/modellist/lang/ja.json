@@ -76,5 +76,15 @@
   "M_TO3D": "3D 編集 (obJector · jook) に切り替えました。",
   "TO2D": "2D へ",
   "TO3D": "3D へ",
-  "EMPTY2": "まだ図形がありません。「作成」から四角形 · 円 · 多角形を追加するか、DisPlayer のコードを貼り付けてください。"
+  "EMPTY2": "まだ図形がありません。「作成」から四角形 · 円 · 多角形を追加するか、DisPlayer のコードを貼り付けてください。",
+  "N_KEF": "キーフレーム",
+  "N_ANIM": "アニメーション",
+  "KF_HEAD": "キーフレーム %d 個 · 経路 %d 個",
+  "KF_NONE": "キーフレームがありません。\r\nコードに dis.setPoint · oje.setPoint と kef.setKeyFrame があるとここに表示されます (KefRame)。",
+  "KF_ROUTES": "経路",
+  "KF_BONES": "骨",
+  "AN_NONE": "アニメーションがありません。\r\nコードの kef.setAnim · kef.setPoint · kef.setPointMovement を読み、オブジェクト → アニメーション → 時間同期タイムラインで表示します (KefRame)。",
+  "AN_OBJS": "オブジェクト",
+  "AN_ANIMS": "アニメーション",
+  "AN_TIME": "%hs  ·  %.0f / %.0f ms  ·  タイムラインをドラッグするとその時刻の姿勢"
 }

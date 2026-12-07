@@ -1,0 +1,77 @@
+// KefRame — keyframes · animation · bones (read-only manual · a sub-library of wakppuBall)
+// Moves objects along keyframe routes and builds time-synced (ms) animations that rotate · move · scale parts of a group.
+// ※ Requires the ModelList plugin — the keyframe list · green routes · bottom animating sidebar (timeline) live in the plugin.
+//   Games run without it (EXE · HTML · APK), but you would have to type every position and time by hand, which is a lot of work.
+//
+// ── Use ────────────────────────────────
+//   Use DisPlayer call dis;     (or Use obJector call oje;)
+//   Use wakppuBall call wak;    KefRame is a sub-library of wakppuBall — both are needed
+//   Use KefRame call kef;
+//   2D = [x, y] · 3D = [x, y, z] · no command waits (the next line runs at once)
+//
+// ── Points · keyframes ─────────────────
+//   dis.setPoint([x, y], "id");            2D point (invisible · writing it again moves it)
+//   oje.setPoint([x, y, z], "id");         3D point (the old form oje.setPoint("id", [x, y, z]) also works)
+//   kef.setKeyFrame("id");                 turns a point into a keyframe
+//   kef.setMiddlePoint(["a", "b"], [x, y(, z)], "id");   inserts a keyframe between a and b (also creates the point)
+//   kef.setCurve(["a", "b", "c"], n);      the curve y = A + B(x − C)ⁿ through three keyframes
+//                                    · 1 = circle (arc) · 2 or more = degree-n curve · −1 = rational curve · decimal = irrational curve · 0 = error
+//                                    · in 3D it lies in the plane of the three points (y = up projected onto that plane) · error if no such curve exists
+//
+// ── Routes ─────────────────────────────
+//   kef.setObjKef(["k1", "k2", …], "objid", "routeid");
+//                                    binds an object to a route — it follows offset from the first keyframe by its current position
+//                                    · moving the object by code · collisions does not change the keyframes (the offset stays)
+//   kef.outObjKef("routeid");              releases the route
+//   kef.moveasKef("objid", "routeid", speed, ease(, "destination keyframe"));
+//                                    moves along the route — speed = units/s along the path tangent (negative = backwards) · ease = moveEase 0 ~ 6
+//                                    · without a destination it goes to the end (to the start when backwards)
+//   kef.telePortObj("objid", "kfid");      jumps to that keyframe (+ the offset)
+//   kef.setObjAnchored("id");              anchors — physics neither moves nor affects it (routes · animations still move it) · kef.outObjAnchored("id") releases
+//
+// ── Animation (time-synced · ms) ───────
+//   kef.setAnim("objid", "animid");        an animation received by that object (usually a group)
+//   kef.setPoint("pointid", "animid", ms); a time point (ms inside the animation · not server time)
+//   kef.setPointMovement("part", ["p1", "p2"], type, …, ease);   movement between p1 → p2 (all values absolute · end values)
+//       1 position: kef.setPointMovement("part", ["p1", "p2"], 1, [start], [end], ease);
+//       2 rotation: kef.setPointMovement("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease);   axis = "X" · "Y" · "Z" or a vector id
+//       3 scale:    kef.setPointMovement("part", ["p1", "p2"], 3, [start], [end], ease);
+//       4 pivot:    kef.setPointMovement("part", ["p1", "p2"], 4, [start], [end], ease);   centre of rotation (inside the part · default = jook.setCenter)
+//   kef.playAnim("objid", "animid");       plays (holds the last pose at the end — until stopAnim)
+//   kef.stopAnim("objid"(, "animid"));     stops (all when animid is omitted)
+//   kef.setSpeed(speed, "id");             id = an animation id or a part id · 1 = normal · negative = reverse
+//   kef.copyAnimTo("animid", "objid");     the same animation for another object
+//                                    ⚠ matching part ids is your job — different part names give unwanted motion
+//   kef.setAnimAnchor("objid", "animid", "part");   during the animation that part ignores deformable (wak) wobble (the hand does not droop when the arm rises)
+//   · part id = "group.part" (e.g. ParkHakDong.Head · ragDoll.1) — the object is looked up by the id after '.' · a group part moves everything inside
+//   · values are in the frame of the object at setAnim — when physics · code move the object, the frame follows
+//   · when two animations move the same part, the one started later wins
+//
+// ── Poses ──────────────────────────────
+//   kef.setPose("objid", "animid", ms) as ("poseid");   stores each part (pivot · position · rotation · scale) at that time
+//   kef.loadPose("objid", "poseid") for ms;              blends into that pose over ms (at once without for)
+//
+// ── Bones ──────────────────────────────
+//   kef.setBone("parent part", "child part"(, strength));   the segment between two pivots is a bone — the child follows the parent by strength
+//                                    · 1 = does not bend (default) · 0 = no bone · in between = bends that much
+//
+// ── Vectors (rotation axes) ────────────
+//   kef.setVector([x, y(, z)], "vid");             directly
+//   kef.setVectorBy(["p1", "p2"], "vid");          from two points (p1 → p2)
+//   kef.setVectorOf("part", "up" | "front" | "right", "vid");   that part's current up · front · right
+//   kef.outVector("vid");                          removes it
+//
+// ── Events ─────────────────────────────
+//   kef.event("objid")   → string    pops one passed point · keyframe id ("" when none) — routes: the moving object · animations: the receiving object
+//
+// ── Example ────────────────────────────
+//   kef.setAnim("ParkHakDong", "wave");
+//   kef.setPoint("w0", "wave", 0);
+//   kef.setPoint("w1", "wave", 400);
+//   kef.setPointMovement("ParkHakDong.Arm_R", ["w0", "w1"], 2, "Z", 150, false, 1);
+//   kef.setBone("ParkHakDong.Arm_R", "ParkHakDong.Fore_R");
+//   kef.playAnim("ParkHakDong", "wave");
+//   if [kef.event("ParkHakDong") == "w1"]{ … }
+//
+// ── Not yet ────────────────────────────
+//   ragdoll · recording · root motion · glTF skin · IK come later · not in Lite (web edition) yet

@@ -426,3 +426,32 @@ python	exec	func	("코드")	exec("$0");	python · Python コードを実行 (変
 python	eval	func	("식")	eval("$0")	python · Python 式の値
 python	set	func	("이름", 값)	set("$0", 0);	python · Python 変数に入れる
 python	get	func	("이름")	get("$0")	python · Python 変数の値
+KefRame	setKeyFrame	func	("id")	setKeyFrame("$0");	KefRame · ポイントをキーフレームに
+KefRame	setObjKef	func	(["k1", …], "obj", "route")	setObjKef(["$0"], "obj", "route");	KefRame · オブジェクトをキーフレーム経路に結ぶ
+KefRame	outObjKef	func	("route")	outObjKef("$0");	KefRame · 経路を解く
+KefRame	setObjAnchored	func	("id")	setObjAnchored("$0");	KefRame · 固定 — 物理で動かず影響も受けない
+KefRame	outObjAnchored	func	("id")	outObjAnchored("$0");	KefRame · 固定を解く
+KefRame	setMiddlePoint	func	(["a", "b"], pos, "id")	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · 二つのキーフレームの間に挿入
+KefRame	setCurve	func	(["a", "b", "c"], n)	setCurve(["$0", "b", "c"], 1);	KefRame · 三つのキーフレームを通る曲線 (1 円)
+KefRame	telePortObj	func	("obj", "kf")	telePortObj("$0", "kf");	KefRame · そのキーフレームへ瞬間移動
+KefRame	moveasKef	func	("obj", "route", speed, ease(, "dest"))	moveasKef("$0", "route", 2, 0);	KefRame · 経路に沿って移動
+KefRame	setAnim	func	("obj", "anim")	setAnim("$0", "anim");	KefRame · オブジェクトのアニメーション
+KefRame	setPoint	func	("point", "anim", ms)	setPoint("$0", "anim", 0);	KefRame · アニメーションの時刻点 (ms)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 1, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 位置 (絶対値)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 回転 (軸 · 角度)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 3, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 大きさ (絶対値)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 4, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 ピボット (回転中心)
+KefRame	playAnim	func	("obj", "anim")	playAnim("$0", "anim");	KefRame · アニメーション再生
+KefRame	stopAnim	func	("obj"(, "anim"))	stopAnim("$0");	KefRame · 停止
+KefRame	setSpeed	func	(speed, "anim | part")	setSpeed(1, "$0");	KefRame · 速さ (負 = 逆再生)
+KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · 別のオブジェクトにコピー (パーツ id を合わせる)
+KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · その時刻のポーズを保存
+KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · ポーズへ (for ms)
+KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · アニメ中そのパーツは揺れない
+KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · 二つのピボットの間を骨に
+KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · ベクトル (回転軸)
+KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · 二点からベクトル
+KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · パーツの上・前・右
+KefRame	outVector	func	("vid")	outVector("$0");	KefRame · ベクトルを消す
+KefRame	event	func	("obj") → string	event("$0")	KefRame · 通過したポイント id
+DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D ポイント (KefRame)

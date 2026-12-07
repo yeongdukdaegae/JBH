@@ -76,5 +76,15 @@
   "M_TO3D": "已切换到 3D 编辑 (obJector · jook)。",
   "TO2D": "转 2D",
   "TO3D": "转 3D",
-  "EMPTY2": "还没有图形。请在「创建」中添加矩形 · 圆 · 多边形，或粘贴 DisPlayer 代码。"
+  "EMPTY2": "还没有图形。请在「创建」中添加矩形 · 圆 · 多边形，或粘贴 DisPlayer 代码。",
+  "N_KEF": "关键帧",
+  "N_ANIM": "动画",
+  "KF_HEAD": "关键帧 %d 个 · 路径 %d 条",
+  "KF_NONE": "没有关键帧。\r\n代码中有 dis.setPoint · oje.setPoint 和 kef.setKeyFrame 时显示在这里 (KefRame)。",
+  "KF_ROUTES": "路径",
+  "KF_BONES": "骨骼",
+  "AN_NONE": "没有动画。\r\n读取代码中的 kef.setAnim · kef.setPoint · kef.setPointMovement，以 对象 → 动画 → 时间同步时间轴 显示 (KefRame)。",
+  "AN_OBJS": "对象",
+  "AN_ANIMS": "动画",
+  "AN_TIME": "%hs  ·  %.0f / %.0f ms  ·  拖动时间轴查看该时刻的姿势"
 }

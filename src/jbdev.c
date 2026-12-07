@@ -1037,7 +1037,7 @@ static void findDocs(void) {   /* 내장 설명서: NATDIR\docs\<언어>\*.jbl (
     NDOC = 0; wchar_t dir[MAX_PATH], pat[MAX_PATH];
     _snwprintf(dir, MAX_PATH, L"%ls\\docs\\%ls", NATDIR, LANGCODE[LANG]); dir[MAX_PATH - 1] = 0;
     if (!dirExists(dir)) { _snwprintf(dir, MAX_PATH, L"%ls\\docs\\ko", NATDIR); dir[MAX_PATH - 1] = 0; }
-    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", L"SteamFunk.jbl", L"GLManager.jbl", NULL};
+    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", L"SteamFunk.jbl", L"GLManager.jbl", L"KefRame.jbl", NULL};
     for (int i = 0; ORDER[i] && NDOC < 32; i++) { _snwprintf(pat, MAX_PATH, L"%ls\\%ls", dir, ORDER[i]); pat[MAX_PATH - 1] = 0; if (fileExists(pat)) wcscpy(DOCP[NDOC++], pat); }
     plDocsAdd();   /* 플러그인이 넣은 쪽 */
 }
@@ -3956,6 +3956,92 @@ static void selftestNext(void) {
                       if (tl) tl(3, "human"); stPump(800);
                       _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-rig.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
                       logLine(L"[selftest] modellist rig nodes=%d full=%d", nh, SIDEMAX); if (tl) tl(0, NULL); }
+                  {   /* (0.9.8 KefRame) 키프레임 · 초록 경로 (곡선 · 가운데 점) · 오른쪽 「키프레임」 칸 → 아래 애니메이팅 칸 (박학동 wave · 400 ms 자세) */
+                      typedef int (*MlKef)(int, int, const char *, int); MlKef kf = (MlKef)(void *)GetProcAddress(mm, "modellist_kef");
+                      int nk = in("Use jawbreaker call jaw;\n"
+                                 "Use obJector call oje;\n"
+                                 "Use jook call jook;\n"
+                                 "Use wakppuBall call wak;\n"
+                                 "Use KefRame call kef;\n"
+                                 "run{\n"
+                                 "    oje.setDisplay();\n"
+                                 "    oje.setupObject();\n"
+                                 "    oje.setDisplayColor(\"#1b2230\");\n"
+                                 "    oje.setLight([-0.5, 1, 0.4], 0.9);\n"
+                                 "    oje.setCamera([3.5, 3.4, 9], [0, 2.4, 0]);\n"
+                                 "    oje.setPlane([0, 0, 0], [16, 0, 12], \"ground\", \"#3b4250\");\n"
+                                 "    jook.setMaterial(\"살\", 0.6, 1, 0.1, [3, 0.6, 0.5, 0.6]);\n"
+                                 "\n"
+                                 "    oje.setCube([0, 2.9, 0], [1.2, 1.6, 0.6], \"Torso\", \"#4080e0\");\n"
+                                 "    jook.setBox([0, 2.9, 0], [1.2, 1.6, 0.6], \"Torso\", 1, false);\n"
+                                 "    oje.setSphere([0, 4.15, 0], [0.8, 0.8, 0.8], \"Head\", \"#ffd1a6\");\n"
+                                 "    jook.setBall([0, 4.15, 0], 0.4, \"Head\", 0.5, false);\n"
+                                 "    oje.setCube([0.75, 3.2, 0], [0.3, 0.9, 0.3], \"Arm_R\", \"#e08040\");\n"
+                                 "    jook.setBox([0.75, 3.2, 0], [0.3, 0.9, 0.3], \"Arm_R\", 0.3, false);\n"
+                                 "    jook.setCenter(\"Arm_R\", [0, 0.45, 0]);\n"
+                                 "    oje.setCube([0.75, 2.35, 0], [0.28, 0.8, 0.28], \"Fore_R\", \"#e08040\");\n"
+                                 "    jook.setBox([0.75, 2.35, 0], [0.28, 0.8, 0.28], \"Fore_R\", 0.3, false);\n"
+                                 "    jook.setCenter(\"Fore_R\", [0, 0.4, 0]);\n"
+                                 "    oje.setCube([0.75, 1.75, 0], [0.26, 0.4, 0.26], \"Palm_R\", \"#ffd1a6\");\n"
+                                 "    jook.setBox([0.75, 1.75, 0], [0.26, 0.4, 0.26], \"Palm_R\", 0.1, false);\n"
+                                 "    oje.setCube([0.75, 1.48, 0.06], [0.22, 0.14, 0.1], \"Fingers_R\", \"#ffd1a6\");\n"
+                                 "    jook.setBox([0.75, 1.48, 0.06], [0.22, 0.14, 0.1], \"Fingers_R\", 0.05, false);\n"
+                                 "    jook.groupizeObj(\"Palm_R\", \"Fingers_R\") as (\"Hand_R\");\n"
+                                 "    oje.setCube([-0.3, 1.05, 0], [0.38, 1.3, 0.38], \"Leg_L\", \"#3a4152\");\n"
+                                 "    jook.setBox([-0.3, 1.05, 0], [0.38, 1.3, 0.38], \"Leg_L\", 0.5, false);\n"
+                                 "    jook.setCenter(\"Leg_L\", [0, 0.65, 0]);\n"
+                                 "    oje.setCube([0.3, 1.05, 0], [0.38, 1.3, 0.38], \"Leg_R\", \"#3a4152\");\n"
+                                 "    jook.setBox([0.3, 1.05, 0], [0.38, 1.3, 0.38], \"Leg_R\", 0.5, false);\n"
+                                 "    jook.setCenter(\"Leg_R\", [0, 0.65, 0]);\n"
+                                 "    jook.groupizeObj(\"Torso\", \"Head\", \"Arm_R\", \"Fore_R\", \"Hand_R\", \"Leg_L\", \"Leg_R\") as (\"ParkHakDong\");\n"
+                                 "    kef.setObjAnchored(\"ParkHakDong\");\n"
+                                 "\n"
+                                 "    kef.setBone(\"ParkHakDong.Arm_R\", \"ParkHakDong.Fore_R\", 1);\n"
+                                 "    kef.setBone(\"ParkHakDong.Fore_R\", \"ParkHakDong.Hand_R\");\n"
+                                 "    kef.setVector([0, 0, 1], \"front\");\n"
+                                 "    kef.setVectorOf(\"ParkHakDong.Torso\", \"up\", \"bodyUp\");\n"
+                                 "\n"
+                                 "    kef.setAnim(\"ParkHakDong\", \"wave\");\n"
+                                 "    kef.setPoint(\"w0\", \"wave\", 0);\n"
+                                 "    kef.setPoint(\"w1\", \"wave\", 400);\n"
+                                 "    kef.setPoint(\"w2\", \"wave\", 700);\n"
+                                 "    kef.setPoint(\"w3\", \"wave\", 1000);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Arm_R\", [\"w0\", \"w1\"], 2, \"front\", 150, false, 1);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Hand_R\", [\"w1\", \"w2\"], 2, \"bodyUp\", 30, false, 2);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Hand_R\", [\"w2\", \"w3\"], 2, \"bodyUp\", -30, false, 2);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Head\", [\"w0\", \"w1\"], 1, [0, 4.15, 0], [0.1, 4.25, 0], 1);\n"
+                                 "    kef.setAnimAnchor(\"ParkHakDong\", \"wave\", \"ParkHakDong.Fore_R\");\n"
+                                 "\n"
+                                 "    kef.setAnim(\"ParkHakDong\", \"step\");\n"
+                                 "    kef.setPoint(\"s0\", \"step\", 0);\n"
+                                 "    kef.setPoint(\"s1\", \"step\", 500);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Leg_L\", [\"s0\", \"s1\"], 2, \"X\", 25, false, 3);\n"
+                                 "    kef.setPointMovement(\"ParkHakDong.Leg_R\", [\"s0\", \"s1\"], 2, \"X\", -25, false, 3);\n"
+                                 "    kef.setPose(\"ParkHakDong\", \"wave\", 400) as (\"handUp\");\n"
+                                 "\n"
+                                 "    oje.setPoint([-5, 0.6, 2], \"k1\");\n"
+                                 "    oje.setPoint([-3, 2.2, 2], \"k2\");\n"
+                                 "    oje.setPoint([-2, 3.4, 1], \"k3\");\n"
+                                 "    oje.setPoint([-1, 2.2, 0], \"k4\");\n"
+                                 "    oje.setPoint([-4, 0.6, -2], \"k5\");\n"
+                                 "    kef.setKeyFrame(\"k1\");\n"
+                                 "    kef.setKeyFrame(\"k2\");\n"
+                                 "    kef.setKeyFrame(\"k3\");\n"
+                                 "    kef.setKeyFrame(\"k4\");\n"
+                                 "    kef.setKeyFrame(\"k5\");\n"
+                                 "    kef.setCurve([\"k2\", \"k3\", \"k4\"], 1);\n"
+                                 "    kef.setMiddlePoint([\"k4\", \"k5\"], [-1.5, 0.6, -2], \"m\");\n"
+                                 "    oje.setSphere([-5, 0.6, 2], [0.5, 0.5, 0.5], \"drone\", \"#e05050\");\n"
+                                 "    kef.setObjKef([\"k1\", \"k2\", \"k3\", \"k4\", \"k5\"], \"drone\", \"air\");\n"
+                                 "    kef.moveasKef(\"drone\", \"air\", 4, 0);\n"
+                                 "\n"
+                                 "}\n"
+                                 "\n");
+                      if (kf) kf(1, 0, NULL, -1); if (tl) tl(0, NULL); stPump(800);
+                      _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-kef.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                      if (kf) kf(0, 1, "wave", 400); stPump(800);
+                      _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-kef-anim.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                      logLine(L"[selftest] modellist kef nodes=%d keyframes=%d", nk, kf ? kf(0, 0, NULL, -1) : -1); }
                   {   /* 2D (DisPlayer · colliders 코드 → 2D 로 바뀜 · 전체화면 강제) */
                       int n2 = in("Use DisPlayer call dis;\nUse colliders call col;\nrun{\n    dis.setupObject();\n    dis.setObject([0, -150], \"floor\", [600, 20], \"#3a4152\");\n    col.setCollider([0, -150], [600, 20], \"floor\", 0, false);\n"
                                   "    dis.setObject([-80, 20], \"plank\", [160, 30], \"#ffd166\");\n    col.setCollider([-80, 20], [160, 30], \"plank\", 0.3, true);\n    col.setCenter(\"plank\", [30, 0]);\n    dis.rotateObj(\"plank\", 20, 0);\n"

@@ -37,6 +37,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define SFK_ID "SteamFunk"   /* 기체 (연기 · 증기 · 불꽃 · 격자 · DisPlayer · obJector 하위 · 이름은 사용자) */
 #define GLM_ID "GLManager"   /* (0.9.7) glm.setGL(); = 프로젝트 전체의 3D 를 GPU (OpenGL) 로 · 안 되는 PC 는 원래 그리기 · 이름은 사용자 */
 #define FLW_ID "Fluwery"     /* 액체 (0.9.3c · obJector 하위 · PBF 입자 · 이름은 사용자) */
+#define KEF_ID "KefRame"     /* 키프레임 · 애니메이션 · 뼈 (wakppuBall 의 하위 · Use KefRame call kef;) */
 #define WAK_ID "wakppuBall"  /* 말랑함 (0.9.3c · DisPlayer · obJector 하위 · 머티리얼 다섯째 칸을 받게 함) */
 #define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (0.9.2 · SeongBin 대신 · 같은 이름 + 3D) */
 #define OJE_ID "obJector"   /* 3D (0.9.2 · DisPlayer 의 형제 · 둘은 같이 못 씀 · 2D 는 UI 로만) */
@@ -115,7 +116,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID);
 }
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
 int mod_uses_lib(Module *m, const char *lib) { for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, lib)) return 1; return 0; }
@@ -343,6 +344,18 @@ static const Spec SFK_FUNCS2[] = {{"setGas",4,{M12,M12,S_,C_}},{"setCell",1,{F_}
 static const Spec SFK_FUNCS3[] = {{"setGas",4,{M13,M13,S_,C_}},{"setCell",1,{F_}},{"emit",5,{S_,M13,M13,F_,F_}},{"stopEmit",1,{S_}},{"puff",4,{S_,M13,F_,F_}},{"setGasFlow",4,{S_,F_,F_,F_}},{"setWind",2,{S_,M13}},{"setHotColor",2,{S_,C_}},{"setPush",2,{S_,F_}},{"setOpacity",2,{S_,F_}},{NULL}};   /* SteamFunk: 2D (DisPlayer · [x, y] 화소) · 3D (obJector · [x, y, z]) */
 static const Spec WAK_FUNCS2[] = {{"poke",3,{S_,M12,F_}},{"setDeformable",2,{S_,B_}},{"addBone",3,{S_,M12,F_}},{"moveBone",3,{S_,I_,M12}},{"clearBones",1,{S_}},{NULL}};   /* 가변체 (리깅) 는 2D · 3D 모두 */
 static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{"setDeformable",2,{S_,B_}},{"addBone",3,{S_,M13,F_}},{"moveBone",3,{S_,I_,M13}},{"clearBones",1,{S_}},{"setSoftBody",2,{S_,B_}},{"setSquashable",2,{S_,B_}},{"setMembrane",5,{M13,M12,S_,F_,C_}},{"setAdvMate",3,{S_,B_,L_}},{"setVunerable",3,{M13,F_,S_}},{"setVulnerable",3,{M13,F_,S_}},{"setSelfResist",2,{S_,F_}},{"setDebrisLife",2,{S_,F_}},{"setDebrisCollide",2,{S_,B_}},{NULL}};   /* 3단계 (소프트바디 · 고무막) 는 3D 만 */
+/* KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위): 경로 키프레임 (포인트 → 키프레임 → 경로) · 시간 동기 애니메이션 (ms) · 뼈 · 포즈 · 벡터
+ *   2D = [x, y] · 3D = [x, y, z] · 값의 개수가 바뀌는 명령 (outObjKef · setBone · stopAnim · moveasKef · setPointMovement) 은 아래 argCheck 에서 */
+static const Spec KEF_FUNCS3[] = {{"setKeyFrame",1,{S_}},{"setObjKef",3,{L_,S_,S_}},{"outObjKef",1,{S_}},{"setObjAnchored",1,{S_}},{"outObjAnchored",1,{S_}},
+    {"setMiddlePoint",3,{L_,M13,S_}},{"setCurve",2,{L_,F_}},{"telePortObj",2,{S_,S_}},{"moveasKef",4,{S_,S_,F_,I_}},
+    {"setAnim",2,{S_,S_}},{"setPoint",3,{S_,S_,I_}},{"setPointMovement",6,{S_,L_,I_,M13,M13,I_}},{"playAnim",2,{S_,S_}},{"stopAnim",1,{S_}},{"setSpeed",2,{F_,S_}},
+    {"copyAnimTo",2,{S_,S_}},{"setPose",3,{S_,S_,I_}},{"loadPose",2,{S_,S_}},{"setAnimAnchor",3,{S_,S_,S_}},{"setBone",3,{S_,S_,F_}},
+    {"setVector",2,{M13,S_}},{"setVectorBy",2,{L_,S_}},{"setVectorOf",3,{S_,S_,S_}},{"outVector",1,{S_}},{NULL}};
+static const Spec KEF_FUNCS2[] = {{"setKeyFrame",1,{S_}},{"setObjKef",3,{L_,S_,S_}},{"outObjKef",1,{S_}},{"setObjAnchored",1,{S_}},{"outObjAnchored",1,{S_}},
+    {"setMiddlePoint",3,{L_,M12,S_}},{"setCurve",2,{L_,F_}},{"telePortObj",2,{S_,S_}},{"moveasKef",4,{S_,S_,F_,I_}},
+    {"setAnim",2,{S_,S_}},{"setPoint",3,{S_,S_,I_}},{"setPointMovement",6,{S_,L_,I_,M12,M12,I_}},{"playAnim",2,{S_,S_}},{"stopAnim",1,{S_}},{"setSpeed",2,{F_,S_}},
+    {"copyAnimTo",2,{S_,S_}},{"setPose",3,{S_,S_,I_}},{"loadPose",2,{S_,S_}},{"setAnimAnchor",3,{S_,S_,S_}},{"setBone",3,{S_,S_,F_}},
+    {"setVector",2,{M12,S_}},{"setVectorBy",2,{L_,S_}},{"setVectorOf",3,{S_,S_,S_}},{"outVector",1,{S_}},{NULL}};
 static int usesDisp(Module *m) { return mod_uses_lib(m, DIS_ID) || mod_uses_lib(m, OJE_ID); }   /* DisPlayer 또는 obJector (형제) */
 static void needDis(Node *e, const char *what) { if (!usesDisp(M)) E(e, "%s", what); }
 static const Spec *matSpec(Node *c, const Spec *sp) {
@@ -546,6 +559,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (p0 != TY_ANY && p0 != TY_MAT13 && p0 != TY_MATRIX) E(e->args.v[0], "%s 의 첫째 값은 격자 점 [x, y, z] 입니다 — 받은 형식: %s", e->name, tyTxt(p0, e->args.v[0]));
             if (!fit(e->args.v[1], p1, TY_STRING)) E(e->args.v[1], "%s 의 둘째 값은 id (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(p1, e->args.v[1]));
             e->wakQ = 1; return e->ty = TY_FLOAT;
+        }
+        int kefv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), KEF_ID);
+        if (kefv && !strcmp(e->name, "event")) {   /* kef.event("id") → string: 쌓인 이벤트 (도착한 포인트 · 키프레임 id) 를 하나 꺼냄 · 없으면 "" */
+            if (e->args.n != 1) E(e, "'event' 은(는) 값 1개 (\"오브젝트 id\") 가 필요합니다 (받은 값: %d개)", e->args.n);
+            int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "event 의 값은 오브젝트 id (문자열) 입니다 — 받은 형식: %s", tyTxt(p0, e->args.v[0]));
+            e->kefQ = 1; return e->ty = TY_STRING;
         }
         int sfv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), SFK_ID);
         if (sfv && (!strcmp(e->name, "density") || !strcmp(e->name, "total"))) {   /* sf.density("id", 자리) → float · sf.total("id") → float */
@@ -801,6 +820,12 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
                 E(c, "SeongBin 에 '%s%s%s' 명령어가 없습니다 (사용 가능: %s)", c->sub ? c->sub : "", c->sub ? ".id." : "", c->name, specList(CAM_FUNCS, pre, 3));
             }
             SETSPEC(sp, M_CAM);
+        } else if (!strcmp(al, KEF_ID)) {
+            if (!mod_uses_lib(M, WAK_ID) || !usesDisp(M)) E(c, "KefRame 은 wakppuBall (DisPlayer · obJector 하위) 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' (또는 obJector) 과 'Use wakppuBall call 별칭;' 도 필요합니다");
+            const Spec *T = mod_uses_lib(M, OJE_ID) ? KEF_FUNCS3 : KEF_FUNCS2;
+            sp = spec(T, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "KefRame 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %sevent(\"id\"))", c->name, specList(T, pre, 0), pre); }
+            SETSPEC(sp, M_KEF);
         } else if (!strcmp(al, WAK_ID)) {
             needDis(c, "wakppuBall 은 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             const Spec *T = mod_uses_lib(M, OJE_ID) ? WAK_FUNCS3 : WAK_FUNCS2;
@@ -884,10 +909,13 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             static const Spec OJE_GLOW = {"setLight",3,{S_,F_,C_}};   /* (0.9.3) oje.setLight("id", 세기, 색) = 자체 발광 (2 인자는 빛 방향) */
             sp = spec(OJE_FUNCS, c->name); if (sp && !strcmp(c->name, "setLight") && c->args.n == 3) sp = &OJE_GLOW; if (!sp && !strcmp(c->name, "rotateObj")) sp = c->args.n == 4 ? &OJE_ROT4 : &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
             if (sp && !strcmp(c->name, "setTilemap")) sp = NULL;
+            if (sp && !strcmp(c->name, "setPoint") && c->args.n == 2 && c->args.v[0] && c->args.v[0]->k == N_MAT) { Node *t = c->args.v[0]; c->args.v[0] = c->args.v[1]; c->args.v[1] = t; }   /* (KefRame) oje.setPoint([x, y, z], "id") 순서도 됨 */
             if (!sp) E(c, "obJector 에 '%s' 명령어가 없습니다 (3D: %s · 그 밖에 DisPlayer 와 같은 명령)", c->name, specList(OJE_FUNCS, "", 0));
             SETSPEC(sp, M_DIS); c->oje = 1;
         } else if (!strcmp(al, DIS_ID)) {
+            static const Spec DIS_PT = {"setPoint",2,{S_,M12}};   /* (KefRame) dis.setPoint([x, y], "id") = 보이지 않는 2D 포인트 (("id", [x, y]) 도 됨) */
             sp = spec(DIS_FUNCS, c->name);
+            if (!sp && !strcmp(c->name, "setPoint")) { sp = &DIS_PT; if (c->args.n == 2 && c->args.v[0] && c->args.v[0]->k == N_MAT) { Node *t = c->args.v[0]; c->args.v[0] = c->args.v[1]; c->args.v[1] = t; } }
             if (!sp) E(c, "DisPlayer 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(DIS_FUNCS, "", 0));
             SETSPEC(sp, M_DIS);
         } else if (!strcmp(al, COL_ID)) {
@@ -965,6 +993,26 @@ argCheck:;
         Node *nn = node_new(N_NUM, a->line, a->file); nn->num = ln; snprintf(nn->raw, sizeof nn->raw, "%d", ln);
         c->args.v[0] = nn;
     }
+    if (T_ == M_KEF) {   /* KefRame: 값의 개수가 바뀌는 명령 */
+        int o3 = mod_uses_lib(M, OJE_ID), MV = o3 ? TY_MAT13 : TY_MAT12; const char *xyz = o3 ? "[x, y, z]" : "[x, y]";
+        if (IS(M_KEF, "outObjKef") && c->args.n == 3) { np = 3; params[0] = TY_LIST; params[1] = params[2] = TY_STRING; }   /* (["k1", …], "objid", "routeid") 도 됨 */
+        if (IS(M_KEF, "setBone") && c->args.n == 2) { np = 2; params[0] = params[1] = TY_STRING; }   /* 강도를 빼면 1 (안 구부러짐) */
+        if (IS(M_KEF, "stopAnim") && c->args.n == 2) { np = 2; params[0] = params[1] = TY_STRING; }
+        if (IS(M_KEF, "moveasKef") && c->args.n == 5) { np = 5; params[0] = params[1] = TY_STRING; params[2] = TY_FLOAT; params[3] = TY_INT; params[4] = TY_STRING; }
+        if (IS(M_KEF, "setPointMovement")) {
+            Node *ta = c->args.n >= 3 ? c->args.v[2] : NULL; int ty = ta && ta->k == N_NUM ? (int)ta->num : 0;
+            if (c->args.n == 7) { np = 7; params[0] = TY_STRING; params[1] = TY_LIST; params[2] = TY_INT; params[3] = TY_STRING; params[4] = TY_FLOAT; params[5] = TY_BIT; params[6] = TY_INT;
+                if (ta && ta->k == N_NUM && ty != 2) E(ta, "setPointMovement 의 값 7개 꼴은 type 2 (회전: \"축\", 각도, 라디안 bit) 입니다 (받은 type: %d)", ty); }
+            else if (c->args.n == 6) {
+                if (ta && ta->k == N_NUM && ty == 2) E(ta, "type 2 (회전) 는 \"축\", 각도, 라디안 bit 를 씁니다 — %s.setPointMovement(\"파트\", [\"p1\", \"p2\"], 2, \"X\", 90, false, 이징);", c->lib);
+                if (ta && ta->k == N_NUM && (ty < 1 || ty > 4)) E(ta, "setPointMovement 의 type 은 1 (위치) · 2 (회전) · 3 (크기) · 4 (피벗) 입니다 (받은 값: %d)", ty); }
+            else E(c, "setPointMovement 는 (\"파트\", [\"p1\", \"p2\"], type, 시작 %s, 끝 %s, 이징) 또는 type 2 회전 (\"파트\", [\"p1\", \"p2\"], 2, \"축\", 각도, 라디안 bit, 이징) 입니다 (받은 값: %d개)", xyz, xyz, c->args.n);
+            (void)MV;
+        }
+        if (IS(M_KEF, "setPose") && (!c->asName || !c->asQ)) E(c, "setPose 는 포즈 id 를 as (\"id\") 로 정합니다 (예: %s.setPose(\"hero\", \"wave\", 400) as (\"handUp\");)", c->lib);
+        if (IS(M_KEF, "setPose") && !*c->asName) EL(c->asLine, "포즈 id 가 비어 있습니다");
+        if (IS(M_KEF, "setCurve") && c->args.n == 2 && c->args.v[1]->k == N_NUM && c->args.v[1]->num == 0) E(c->args.v[1], "setCurve 의 type 0 은 쓸 수 없습니다 (1 = 원 · 2 이상 = n차 곡선 · -1 = 유리곡선 · 소수 = 무리곡선)");
+    }
     if (IS(M_BOX, "groupizeObj")) {   /* (0.9.6b) jook.groupizeObj("a", "b", …) as ("묶음") */
         if (c->args.n < 2) E(c, "groupizeObj 는 묶을 id 를 2개 이상 씁니다 (예: jook.groupizeObj(\"body\", \"wheel\") as (\"car\");)");
         if (c->args.n > 64) E(c, "groupizeObj 는 한 번에 64개까지 묶습니다 (더 많으면 하위 묶음을 만들어 묶습니다)");
@@ -1034,7 +1082,7 @@ argCheck:;
     } else if (c->toExpr && !isMove) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
     if (c->forExpr && !isMove) {
         int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay"));
-        if (!tw && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
+        if (!tw && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
         int ft = ex(c->forExpr, sc, ns);
         if (ft == TY_ANY) c->forExpr->chk = TY_INT;
         else if (ft != TY_INT && ft != TY_BIT) E(c->forExpr, "for 다음은 걸리는 시간 ms(int)입니다 (받은 형식: %s)", tyTxt(ft, c->forExpr));
@@ -1130,7 +1178,7 @@ argCheck:;
         if (i->ty == TY_MATRIX || i->ty == TY_DATA) EL(c->asLine, "저장된 값은 int · float · string · bit · list · compound 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     } else if (c->store && c->asName) E(c, "Store 의 %s 는 as 없이 씁니다 (as 는 get · keys · items 뒤에)", c->name);
-    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !isCopy && !isPeer && !isWeb && !isStore && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
+    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
     if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);

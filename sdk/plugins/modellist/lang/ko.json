@@ -76,5 +76,15 @@
   "M_TO3D": "3D 편집 (obJector · jook) 으로 바꿨습니다.",
   "TO2D": "2D 로",
   "TO3D": "3D 로",
-  "EMPTY2": "아직 도형이 없습니다. 「만들기」 에서 사각형 · 원 · 다각형을 더하거나 DisPlayer 코드를 붙여 넣으십시오."
+  "EMPTY2": "아직 도형이 없습니다. 「만들기」 에서 사각형 · 원 · 다각형을 더하거나 DisPlayer 코드를 붙여 넣으십시오.",
+  "N_KEF": "키프레임",
+  "N_ANIM": "애니메이션",
+  "KF_HEAD": "키프레임 %d개 · 경로 %d개",
+  "KF_NONE": "키프레임이 없습니다.\r\n코드에 dis.setPoint · oje.setPoint 와 kef.setKeyFrame 이 있으면 여기에 보입니다 (KefRame).",
+  "KF_ROUTES": "경로",
+  "KF_BONES": "뼈",
+  "AN_NONE": "애니메이션이 없습니다.\r\n코드의 kef.setAnim · kef.setPoint · kef.setPointMovement 를 읽어 오브젝트 → 애니메이션 → 시간 동기 타임라인으로 보여 줍니다 (KefRame).",
+  "AN_OBJS": "오브젝트",
+  "AN_ANIMS": "애니메이션",
+  "AN_TIME": "%hs  ·  %.0f / %.0f ms  ·  타임라인을 끌면 그 시각 자세"
 }

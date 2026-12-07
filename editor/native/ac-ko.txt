@@ -426,3 +426,32 @@ python	exec	func	("코드")	exec("$0");	python · 파이썬 코드를 실행 (�
 python	eval	func	("식")	eval("$0")	python · 파이썬 식의 값
 python	set	func	("이름", 값)	set("$0", 0);	python · 파이썬 변수에 넣음
 python	get	func	("이름")	get("$0")	python · 파이썬 변수의 값
+KefRame	setKeyFrame	func	("id")	setKeyFrame("$0");	KefRame · 포인트를 키프레임으로
+KefRame	setObjKef	func	(["k1", …], "obj", "route")	setObjKef(["$0"], "obj", "route");	KefRame · 오브젝트를 키프레임 경로에 묶음 (첫 키프레임에서 떨어진 만큼 유지)
+KefRame	outObjKef	func	("route")	outObjKef("$0");	KefRame · 경로를 풂
+KefRame	setObjAnchored	func	("id")	setObjAnchored("$0");	KefRame · 고정 — 물리로 움직이지도 영향받지도 않음
+KefRame	outObjAnchored	func	("id")	outObjAnchored("$0");	KefRame · 고정 풂
+KefRame	setMiddlePoint	func	(["a", "b"], pos, "id")	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · 두 키프레임 사이에 키프레임을 끼움
+KefRame	setCurve	func	(["a", "b", "c"], n)	setCurve(["$0", "b", "c"], 1);	KefRame · 세 키프레임을 지나는 곡선 (1 원 · 2+ n차 · −1 유리 · 소수 무리)
+KefRame	telePortObj	func	("obj", "kf")	telePortObj("$0", "kf");	KefRame · 그 키프레임으로 바로
+KefRame	moveasKef	func	("obj", "route", speed, ease(, "dest"))	moveasKef("$0", "route", 2, 0);	KefRame · 경로를 따라 움직임 (접선 빠르기 · 이징 0 ~ 6)
+KefRame	setAnim	func	("obj", "anim")	setAnim("$0", "anim");	KefRame · 오브젝트가 받는 애니메이션
+KefRame	setPoint	func	("point", "anim", ms)	setPoint("$0", "anim", 0);	KefRame · 애니메이션의 시각 점 (ms)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 1, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 위치 (절대값)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 회전 (축 X/Y/Z · 벡터 id · 끝 각)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 3, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 크기 (절대값)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 4, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 피벗 (돌리는 중심 · 파트 안 자리)
+KefRame	playAnim	func	("obj", "anim")	playAnim("$0", "anim");	KefRame · 애니메이션 재생 (기다리지 않음)
+KefRame	stopAnim	func	("obj"(, "anim"))	stopAnim("$0");	KefRame · 멈춤 (anim 을 빼면 전부)
+KefRame	setSpeed	func	(speed, "anim | part")	setSpeed(1, "$0");	KefRame · 빠르기 (애님 · 파트 id · 음수 = 거꾸로)
+KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · 같은 애니메이션을 다른 오브젝트에 (파트 id 를 맞출 것)
+KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · 그 시각의 자세를 저장
+KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · 그 포즈로 (for ms 동안)
+KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · 애니메이션 중 그 파트는 가변체 출렁임을 받지 않음
+KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · 두 피벗 사이를 뼈로 (1 안 구부러짐 · 0 없음)
+KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · 벡터 (회전 축)
+KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · 두 포인트로 벡터
+KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · 파트의 위 · 앞 · 오른쪽 벡터
+KefRame	outVector	func	("vid")	outVector("$0");	KefRame · 벡터 지움
+KefRame	event	func	("obj") → string	event("$0")	KefRame · 지난 포인트 · 키프레임 id 하나 (없으면 "")
+DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D 포인트 (보이지 않음) (KefRame)

@@ -76,5 +76,15 @@
   "M_TO3D": "Switched to 3D editing (obJector · jook).",
   "TO2D": "To 2D",
   "TO3D": "To 3D",
-  "EMPTY2": "No shapes yet. Add a rectangle, circle or polygon from Create, or paste DisPlayer code."
+  "EMPTY2": "No shapes yet. Add a rectangle, circle or polygon from Create, or paste DisPlayer code.",
+  "N_KEF": "Keyframes",
+  "N_ANIM": "Animation",
+  "KF_HEAD": "%d keyframes · %d routes",
+  "KF_NONE": "No keyframes.\r\nThey appear here when the code has dis.setPoint · oje.setPoint and kef.setKeyFrame (KefRame).",
+  "KF_ROUTES": "Routes",
+  "KF_BONES": "Bones",
+  "AN_NONE": "No animations.\r\nReads kef.setAnim · kef.setPoint · kef.setPointMovement from the code and shows object → animation → time-synced timeline (KefRame).",
+  "AN_OBJS": "Objects",
+  "AN_ANIMS": "Animations",
+  "AN_TIME": "%hs  ·  %.0f / %.0f ms  ·  drag the timeline to see that pose"
 }

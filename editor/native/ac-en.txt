@@ -426,3 +426,32 @@ python	exec	func	("code")	exec("$0");	python · run Python code (read variables 
 python	eval	func	("expr")	eval("$0")	python · value of a Python expression
 python	set	func	("name", v)	set("$0", 0);	python · set a Python variable
 python	get	func	("name")	get("$0")	python · value of a Python variable
+KefRame	setKeyFrame	func	("id")	setKeyFrame("$0");	KefRame · turns a point into a keyframe
+KefRame	setObjKef	func	(["k1", …], "obj", "route")	setObjKef(["$0"], "obj", "route");	KefRame · binds an object to a keyframe route (keeps its offset from the first keyframe)
+KefRame	outObjKef	func	("route")	outObjKef("$0");	KefRame · releases a route
+KefRame	setObjAnchored	func	("id")	setObjAnchored("$0");	KefRame · anchors — physics neither moves nor affects it
+KefRame	outObjAnchored	func	("id")	outObjAnchored("$0");	KefRame · releases the anchor
+KefRame	setMiddlePoint	func	(["a", "b"], pos, "id")	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · inserts a keyframe between two keyframes
+KefRame	setCurve	func	(["a", "b", "c"], n)	setCurve(["$0", "b", "c"], 1);	KefRame · curve through three keyframes (1 circle · 2+ degree n · −1 rational · decimal irrational)
+KefRame	telePortObj	func	("obj", "kf")	telePortObj("$0", "kf");	KefRame · jumps to that keyframe
+KefRame	moveasKef	func	("obj", "route", speed, ease(, "dest"))	moveasKef("$0", "route", 2, 0);	KefRame · moves along the route (tangent speed · ease 0 ~ 6)
+KefRame	setAnim	func	("obj", "anim")	setAnim("$0", "anim");	KefRame · an animation received by the object
+KefRame	setPoint	func	("point", "anim", ms)	setPoint("$0", "anim", 0);	KefRame · a time point of the animation (ms)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 1, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 position (absolute)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 rotation (axis X/Y/Z · vector id · end angle)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 3, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 scale (absolute)
+KefRame	setPointMovement	func	("part", ["p1", "p2"], 4, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 pivot (centre of rotation inside the part)
+KefRame	playAnim	func	("obj", "anim")	playAnim("$0", "anim");	KefRame · plays an animation (does not wait)
+KefRame	stopAnim	func	("obj"(, "anim"))	stopAnim("$0");	KefRame · stops (all when anim is omitted)
+KefRame	setSpeed	func	(speed, "anim | part")	setSpeed(1, "$0");	KefRame · speed (anim · part id · negative = reverse)
+KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · same animation for another object (match part ids yourself)
+KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · stores the pose at that time
+KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · blends into the pose (over for ms)
+KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · that part ignores deformable wobble during the animation
+KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · bone between two pivots (1 rigid · 0 none)
+KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · vector (rotation axis)
+KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · vector from two points
+KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · the part's up · front · right vector
+KefRame	outVector	func	("vid")	outVector("$0");	KefRame · removes a vector
+KefRame	event	func	("obj") → string	event("$0")	KefRame · one passed point · keyframe id ("" when none)
+DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D point (invisible) (KefRame)
