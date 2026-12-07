@@ -4041,7 +4041,18 @@ static void selftestNext(void) {
                       _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-kef.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
                       if (kf) kf(0, 1, "wave", 400); stPump(800);
                       _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-kef-anim.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
-                      logLine(L"[selftest] modellist kef nodes=%d keyframes=%d", nk, kf ? kf(0, 0, NULL, -1) : -1); }
+                      logLine(L"[selftest] modellist kef nodes=%d keyframes=%d", nk, kf ? kf(0, 0, NULL, -1) : -1);
+                      {   /* (0.9.8) 손가락 시뮬레이터 리깅 (shots.yml 이 tests/fixtures/fingers-rig.jb 를 프로젝트에 둠) — 뼈 · 피벗 (관절) · 검지 접기 · 엄지 감싸기 */
+                          wchar_t fp[MAX_PATH + 32]; _snwprintf(fp, MAX_PATH + 32, L"%ls\\fingers-rig.jb", PROJ); fp[MAX_PATH + 31] = 0;
+                          DWORD fl; char *fs = readFileA(fp, &fl);
+                          if (fs) { int nf = in(fs); free(fs);
+                              if (kf) kf(1, 0, NULL, -1); if (tl) tl(3, "Hand"); stPump(800);
+                              _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-fingers.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                              if (tl) tl(0, NULL); if (kf) kf(1, 1, "foldI", 200); stPump(800);
+                              _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-fingers-anim.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                              if (kf) kf(0, 1, "thumbWrap", 300); stPump(800);
+                              _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-fingers-thumb.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                              logLine(L"[selftest] modellist fingers nodes=%d keyframes=%d", nf, kf ? kf(0, 0, NULL, -1) : -1); if (kf) kf(0, 0, NULL, -1); } } }
                   {   /* 2D (DisPlayer · colliders 코드 → 2D 로 바뀜 · 전체화면 강제) */
                       int n2 = in("Use DisPlayer call dis;\nUse colliders call col;\nrun{\n    dis.setupObject();\n    dis.setObject([0, -150], \"floor\", [600, 20], \"#3a4152\");\n    col.setCollider([0, -150], [600, 20], \"floor\", 0, false);\n"
                                   "    dis.setObject([-80, 20], \"plank\", [160, 30], \"#ffd166\");\n    col.setCollider([-80, 20], [160, 30], \"plank\", 0.3, true);\n    col.setCenter(\"plank\", [30, 0]);\n    dis.rotateObj(\"plank\", 20, 0);\n"
