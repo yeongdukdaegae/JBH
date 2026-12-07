@@ -4804,6 +4804,18 @@ static void selftestNext(void) {
                       typedef void (*MlDim)(int); MlDim dm = (MlDim)(void *)GetProcAddress(mm, "modellist_dim"); if (dm) dm(0); if (tl) tl(0, "bot"); }
                   logLine(L"[selftest] modellist nodes=%d full=%d log=%d", n, SIDEMAX, IsWindowVisible(hLog) ? 1 : 0);
                   SIDEMAX = 0; layout(); viewSync(); } }
+            { int lk = -1; for (int k = 0; k < NPLS; k++) if (!wcscmp(PLS[k].title, L"LayerCake")) lk = k;   /* LayerCake (0.10.0 · 2D ModelList · shots.yml 이 켬) — 층 (setObjLayer) 이 코드로 왔다 갔다 하는지 */
+              typedef int (*LcIn)(const char *); HMODULE lm = phPlugin(L"layercake"); LcIn lin = lm ? (LcIn)(void *)GetProcAddress(lm, "modellist_code_in") : NULL;
+              if (lk >= 0 && lin) {
+                  int n = lin("Use DisPlayer call dis;\nrun{\n    dis.setupObject();\n    dis.setObject([0, -150], \"floor\", [600, 20], \"#3a4152\");\n    dis.setObject([-80, 20], \"back\", [260, 160], \"#4a90d9\");\n"
+                              "    dis.setObject([-20, 0], \"front\", [160, 120], \"#ffd166\");\n    dis.setObjLayer(\"back\", 2);\n    dis.setObjCyl([150, 60], \"ball\", 40, \"#4de2b4\");\n}\n");
+                  SIDEON = lk; SIDEMAX = 0; layout(); viewSync(); stPump(800);
+                  typedef int (*LcTool)(int, const char *); LcTool lt = (LcTool)(void *)GetProcAddress(lm, "modellist_tool"); if (lt) lt(0, "back"); stPump(600);
+                  _snwprintf(p, MAX_PATH + 8, L"%ls-layercake.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                  typedef char *(*LcOut)(int); typedef void (*LcFree)(void *); LcOut lo = (LcOut)(void *)GetProcAddress(lm, "modellist_code_out"); LcFree lf = (LcFree)(void *)GetProcAddress(lm, "modellist_free");
+                  char *cs = lo ? lo(1) : NULL; int lay = cs && strstr(cs, ".setObjLayer(\"back\", 2)") ? 1 : 0; if (cs && lf) lf(cs);
+                  logLine(L"[selftest] layercake nodes=%d layer=%d full=%d", n, lay, SIDEMAX);
+                  if (lt) lt(0, NULL); SIDEMAX = 0; layout(); viewSync(); } }
             SIDEON = keepS; layout(); stPump(100); }
         if (NPTH) {   /* 플러그인 테마 (API 2 · shots.yml 이 forest 예제를 켬) — 주 창 + 설정 「표시」 탭 */
             wcscpy(PTSEL, PTH[0].name); applyTheme(); stPump(300);
