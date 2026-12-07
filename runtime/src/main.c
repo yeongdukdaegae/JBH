@@ -342,6 +342,16 @@ static void usage(const char *a0) {
         "  --keys \"ms:키:d|u,…\"   그 시각에 키를 누르고 뗌 (테스트용)\n"
         "  --log             시스템 메시지(귀속 · 장면 등)도 찍음\n", a0);
 }
+/* (0.10.0) Dev. 의 실시간 검사: JB_CHECK_SRC="프로젝트 기준 경로|임시 파일" — 그 파일만 저장하지 않은 글 (임시 파일) 로 바꿔서 검사 */
+static void checkSrcOverride(void) {
+    const char *e = getenv("JB_CHECK_SRC"); if (!e || !*e || !RT_OPT.checkOnly) return;
+    const char *bar = strchr(e, '|'); if (!bar) return;
+    char rel[PATH_MAX]; size_t rl = (size_t)(bar - e); if (rl >= sizeof rel) return; memcpy(rel, e, rl); rel[rl] = 0;
+    for (char *q = rel; *q; q++) if (*q == '\\') *q = '/';
+    size_t L; char *t = readAll(bar + 1, &L); if (!t) return;
+    { char *w = t; for (char *q = t; *q; q++) if (!(*q == '\r' && q[1] == '\n')) *w++ = *q; *w = 0; L = (size_t)(w - t); }
+    SrcFile *f = proj_file(rel); if (f) { f->text = t; f->len = L; extern const char *JB_CHECK_REL; JB_CHECK_REL = f->path; }
+}
 int main(int argc, char **argv) {
     {   /* 실행 파일이 있는 폴더 (기본 글꼴 찾기) */
 #ifndef _WIN32
@@ -390,6 +400,7 @@ int main(int argc, char **argv) {
         { int r = runOtherServer(dir); if (r >= 0) return r; }   /* node · python · php 서버 EXE */
         overlay(P.root, "");
         qsort(P.files, P.nfiles, sizeof(SrcFile), cmpFile);
+        checkSrcOverride();
         readJbs(mainOpt);
         jb_build();
         if (RT_OPT.checkOnly) { printf("검사 통과: %s\n", P.main); return 0; }
@@ -417,6 +428,7 @@ int main(int argc, char **argv) {
     } else { P.root = rp; pick = mainOpt; }
     scan(P.root, "");
     qsort(P.files, P.nfiles, sizeof(SrcFile), cmpFile);
+    checkSrcOverride();
     readJbs(pick);
     jb_build();
     if (RT_OPT.checkOnly) { printf("검사 통과: %s (라이브러리 %d · 코드 파일 %d)\n", P.main, P.nlibs, P.ntasks); return 0; }

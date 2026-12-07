@@ -1,3 +1,19 @@
+0.10.0
+Added
+· Live syntax check: checks 0.7 s after you stop typing — error lines get a red gutter and line background · while there is an error, saving (Ctrl+S · autosave) is blocked with the reason in the log · files main does not reach are checked too
+· Autosave (Settings · default 2 min · only files without errors)
+· Welcome screen: "Servers" tab · "Snacks Found." link under Settings · the ambient track now playing
+· Project icon: pick a picture (png · jpg · bmp · ico) and it makes icon.png · icon.ico → EXE icon · default APK icon · HTML favicon · welcome screen · header
+· Ambient music (mp3 · wav files · looped) · Settings "Sound" tab: ambient volume · project volume (only for games run from Dev.)
+· jaw.Lang: the user's language (ko · en · ja · zh-CN · zh-TW · others as the first part, e.g. fr · unknown = en) — read-only · EXE · HTML · APK
+· LayerCake (official plugin · ModelList for 2D · Ctrl+Shift+L): edit DisPlayer objects in a tree · fields · preview · layer field (setObjLayer · ▼▲ · [ ] keys) — comes with the installer (turn it on in Settings)
+· ModelList 2D: layer field (reads and writes setObjLayer · higher layers are drawn on top)
+Fixed
+· A "file operation failed" box appeared on every save (0.9.7 – 0.9.10)
+· (Experimental) Emulator: right-clicking the game screen did not open the overlay on Windows (the window-activating first click was dropped)
+· Emulator: runs in a tab opened a separate console window
+· Runner: objects suddenly changed size after 1 s (display scale is re-measured as soon as the window size changes)
+
 0.9.10
 Added
 · KefRame motion cleaning: kef.setClearMotion("anim id"); turns it on and kef.offClearMotion("anim id"); turns it off — playback averages channel values over ±120 ms so sharp keys turn smooth · start and end poses stay as they are · camera animations (cam.*) too · ModelList keeps the line when it writes code

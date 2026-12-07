@@ -193,6 +193,7 @@
 //   jaw.inputText                  打った文字 → string (変換中の文字を含む) · jaw.inputDone → bit (Enter で 1)
 //   jaw.setInput("");              入力行を置き換える (ふつうは "" で空に) · inputDone を 0 に — Enter の後はこれを呼ぶまで受け付けない
 //                                   · Ctrl+V 貼り付け · Ctrl+C 入力行のコピー · 例) if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
+//   jaw.Lang                       ゲームを起動した人の言語 → string — ko · en · ja · zh-CN · zh-TW · その他は前の部分 (fr · de …) · 例) if [jaw.Lang == "ja"]{ print("こんにちは"); }
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //
 // ── ネットワーク · サーバー · Web API → Zerver.jbl (Use Zerver call zer;)

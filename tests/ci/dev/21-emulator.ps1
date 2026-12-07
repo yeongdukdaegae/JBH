@@ -33,6 +33,9 @@ if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] loadpt bt
 # (0.9.6b) 편집: 「편집」 단추 → 게임 창을 누르면 오른쪽 칸에 고른 오브젝트 (mint) · 「편집 끝」
 if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] edit btn=1 game=1' -Quiet -Encoding utf8)) { Write-Host '✖ Emulator 「편집」 단추 · 게임 창이 없습니다'; exit 1 }
 if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] edit btn=1 game=1 sel=1' -Quiet -Encoding utf8)) { Write-Host '::warning::편집 모드에서 누른 오브젝트가 오른쪽 칸에 나오지 않았습니다 (jbdev-shot-emu-edit.bmp 참고)' }
+# (0.10.0) 게임 화면 우클릭 (진짜 마우스 · 편집기에 포커스가 있는 채로) = 오버레이 · 빈 곳 우클릭 = 닫기
+Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] rclick' -Encoding utf8 | ForEach-Object { Write-Host $_.Line }
+if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] rclick game=1 state=ok 1 \w+ \S+ \d+ \d 1 .* close=ok \d \w+ \S* ?\d+ \d 0 ' -Quiet -Encoding utf8)) { Write-Host '::warning::게임 화면 우클릭으로 오버레이가 열리지 않았거나 닫히지 않았습니다 (jbdev-shot-emu-ovl.bmp 참고)' }
 if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[emushot] objpane icon=1 shown=1 oncode=0' -Quiet -Encoding utf8)) { Write-Host '✖ 오브젝트 창: Emulator 탭에서 폴더 아이콘 아래에 열리고 코드 탭에서는 없어야 합니다 (0.9.7a)'; exit 1 }
 if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[emushot] full btn=1 hidden=1 max=1 end=1 back=1' -Quiet -Encoding utf8)) { Write-Host '✖ Emulator 전체화면 (칸 숨김 · 창 최대화 · 화면 복귀) 이 맞지 않습니다'; exit 1 }
 if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[emushot] editoff=1' -Quiet -Encoding utf8)) { Write-Host '✖ 「편집 끝」 단추가 없습니다'; exit 1 }

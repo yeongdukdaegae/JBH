@@ -14,7 +14,7 @@ jobs:
       - name: llvm-mingw 받기
         shell: pwsh
         run: |
-          $rel = Invoke-RestMethod https://api.github.com/repos/mstorsjo/llvm-mingw/releases/latest
+          $rel = Invoke-RestMethod -Headers @{ Authorization = "Bearer ${{ github.token }}" } https://api.github.com/repos/mstorsjo/llvm-mingw/releases/latest
           $asset = $rel.assets | Where-Object { $_.name -like '*ucrt-x86_64.zip' } | Select-Object -First 1
           Invoke-WebRequest $asset.browser_download_url -OutFile mingw.zip
           Expand-Archive mingw.zip -DestinationPath mingw
@@ -63,6 +63,11 @@ jobs:
           & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -shared -I sdk -o "$pd\modellist\modellist.dll" sdk\plugins\modellist\modellist.c -luser32 -lgdi32 -lcomctl32; if ($LASTEXITCODE) { exit 1 }
           Copy-Item sdk\plugins\modellist\plugin.json "$pd\modellist\plugin.json"
           Copy-Item -Recurse sdk\plugins\modellist\lang "$pd\modellist\lang"
+          # LayerCake (0.10.0 · 2D ModelList · 같은 소스 -DLAYERCAKE)
+          New-Item -ItemType Directory -Force "$pd\layercake" | Out-Null
+          & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -shared -I sdk -o "$pd\layercake\layercake.dll" sdk\plugins\layercake\layercake.c -luser32 -lgdi32 -lcomctl32; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item sdk\plugins\layercake\plugin.json "$pd\layercake\plugin.json"
+          Copy-Item -Recurse sdk\plugins\layercake\lang "$pd\layercake\lang"
           [IO.File]::WriteAllText("$PWD\P\lib\util.jbl", "Lib id util;`n`nfunc int twice(int a){`n    return(a * 2);`n}`n")
           [IO.File]::WriteAllText("$PWD\P\enemy.jb", "Use jawbreaker call jaw;`nUse util call u;`n`nfunc move(int s){`n    loop [s > 0]{`n        s = s - 1;`n    }`n}`n`nrun{`n    move(3);`n    if [obj.hero.hp < 50]{`n        print(`"weak`");`n    }`n    sendto(`"codes/boss.jb`");`n}`n")
           # Styler: //styler.group = boss → boss · ui 를 사각형으로 묶음 (0.9.5a) · jaw. 없이 쓴 setup · sendto · 소문자 use · 하위 폴더 (codes\) 도 연결로 (enemy → codes/boss → codes/ui)
@@ -75,12 +80,12 @@ jobs:
           [IO.File]::WriteAllText("$PWD\P\codes\hub.jb", "use jawbreaker call jaw;`nrun{`n$ws}`n")
           Add-Content "$PWD\P\main.jb" "`nrun{`n    jaw.setup(`"codes/hub.jb`");`n}`n"
           Copy-Item examples\fingers\main.jb P\fingers-rig.jb   # ModelList 손가락 리깅 그림 (0.9.8 · 함수로 만든 예제를 그대로 · func 펼치기)
-          [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`nemulator`nstyler`nmodellist`n")
+          [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`nemulator`nstyler`nmodellist`nlayercake`n")
           $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--shots', "$PWD\P", "$PWD\shot" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error '2분 안에 끝나지 않았습니다'; exit 1 }
           if (Test-Path shot.log) { Get-Content shot.log -Encoding utf8 }
           Add-Type -AssemblyName System.Drawing
-          foreach ($n in @('shot-welcome', 'shot', 'shot-mfile', 'shot-medit', 'shot-mview', 'shot-ac', 'shot-ac2', 'shot-img', 'shot-aud', 'shot-jbx', 'shot-set', 'shot-set-func', 'shot-set-patch', 'shot-set-bug', 'shot-imp', 'shot-jbp', 'shot-imp-safe', 'shot-safe', 'shot-apk', 'shot-newfile', 'shot-port', 'shot-plapply', 'shot-ptheme', 'shot-emu', 'shot-styler', 'shot-styler-proj', 'shot-styler-max', 'shot-modellist', 'shot-modellist-full', 'shot-modellist-pivot', 'shot-modellist-rig', 'shot-modellist-kef', 'shot-modellist-kef-anim', 'shot-modellist-fingers', 'shot-modellist-fingers-anim', 'shot-modellist-fingers-thumb', 'shot-modellist-fingers-tree', 'shot-modellist-anim-edit', 'shot-modellist-shapes', 'shot-modellist-addmenu', 'shot-modellist-keys', 'shot-modellist-help', 'shot-modellist-2d', 'shot-set-ptheme', 'shot-dark', 'shot-light', 'shot-set-light', 'shot-tree', 'shot-open-ko', 'shot-open-en', 'shot-open-ja', 'shot-open-zh-CN', 'shot-open-zh-TW')) {
+          foreach ($n in @('shot-welcome', 'shot', 'shot-mfile', 'shot-medit', 'shot-mview', 'shot-ac', 'shot-ac2', 'shot-img', 'shot-aud', 'shot-jbx', 'shot-set', 'shot-set-func', 'shot-set-patch', 'shot-set-bug', 'shot-set-sound', 'shot-imp', 'shot-jbp', 'shot-imp-safe', 'shot-safe', 'shot-apk', 'shot-newfile', 'shot-port', 'shot-plapply', 'shot-ptheme', 'shot-emu', 'shot-styler', 'shot-styler-proj', 'shot-styler-max', 'shot-modellist', 'shot-modellist-full', 'shot-modellist-pivot', 'shot-modellist-rig', 'shot-modellist-kef', 'shot-modellist-kef-anim', 'shot-modellist-fingers', 'shot-modellist-fingers-anim', 'shot-modellist-fingers-thumb', 'shot-modellist-fingers-tree', 'shot-modellist-anim-edit', 'shot-modellist-shapes', 'shot-modellist-addmenu', 'shot-modellist-keys', 'shot-modellist-help', 'shot-modellist-2d', 'shot-layercake', 'shot-set-ptheme', 'shot-dark', 'shot-light', 'shot-set-light', 'shot-tree', 'shot-open-ko', 'shot-open-en', 'shot-open-ja', 'shot-open-zh-CN', 'shot-open-zh-TW')) {
             if (-not (Test-Path "$n.bmp")) { Write-Host "없음: $n"; continue }
             $img = [System.Drawing.Image]::FromFile("$PWD\$n.bmp"); $img.Save("$PWD\$n.png", [System.Drawing.Imaging.ImageFormat]::Png); $img.Dispose()
             $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$n.png")); Write-Host "SHOT $n $($s.Length)"

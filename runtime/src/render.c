@@ -369,11 +369,18 @@ static SDL_Window *win; static SDL_Renderer *ren; static int opened, everOpened,
 static double lastSize[2];
 static char bgNow[8] = "#000";
 static int screenScale = 1;
+#ifndef JB_WASM
+int emu_embedded(void);
+#define EMU_EMBED_HINT() emu_embedded()
+#endif
 static void sdlStart(void) {
     if (sdlInit) return; sdlInit = 1;
     SDL_SetMainReady();
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+#ifndef JB_WASM
+    if (EMU_EMBED_HINT()) SDL_SetHint("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");   /* (0.10.0) Emulator 탭에 끼운 창: 창을 활성화하는 첫 클릭도 게임 · 편집이 받음 (Windows SDL 은 기본으로 버림 → 우클릭 오버레이가 안 뜸) */
+#endif
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) { fprintf(stderr, "화면을 열 수 없습니다: %s\n", SDL_GetError()); _exit(1); }
 }
 /* 창은 메인 스레드에서만 만들고 그림 (OpenGL 등은 스레드에 묶임) — rd_open 은 표시만 하고 다음 rd_poll 에서 만듦 */
@@ -426,9 +433,12 @@ static void pixSize(int *w, int *h) { if (AAOV[0]) { *w = AAOV[0]; *h = AAOV[1];
 static int resol;
 void rd_set_resol(int n) { resol = n; }
 static double dpiScale(void) {
-    static double s = 0; static Uint32 at = 0; Uint32 now = SDL_GetTicks();
-    if (s > 0 && now - at < 1000) return s;   /* 1초마다 다시 잼 (창을 다른 배율의 모니터로 옮길 때) */
-    at = now; s = 1; float d = 0;
+    static double s = 0; static Uint32 at = 0; static int key[6]; Uint32 now = SDL_GetTicks();
+    int k[6] = {0, 0, 0, 0, 0, 0}; k[5] = (win ? 1 : 0) | (ren ? 2 : 0);   /* (0.10.0) 창 · 그리기 크기 · 모니터가 바뀌면 바로 다시 잼 — 예전: 창이 열리기 전 · Emulator 탭에 끼우기 전에 잰 값을 1초 동안 써서 오브젝트 크기가 1초 뒤 갑자기 바뀜 */
+    if (win) { k[0] = SDL_GetWindowDisplayIndex(win); SDL_GetWindowSize(win, &k[1], &k[2]); }
+    if (ren) SDL_GetRendererOutputSize(ren, &k[3], &k[4]);
+    if (s > 0 && now - at < 1000 && !memcmp(k, key, sizeof k)) return s;   /* 그 밖에는 1초마다 다시 잼 (배율 설정을 바꿀 때) */
+    memcpy(key, k, sizeof k); at = now; s = 1; float d = 0;
     if (win && SDL_GetDisplayDPI(SDL_GetWindowDisplayIndex(win), &d, NULL, NULL) == 0 && d > 24) s = d / 96.0;
     { int ow, oh, lw, lh; if (ren && win) { SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_GetWindowSize(win, &lw, &lh); if (lw > 0 && ow > lw) s = (double)ow / lw; } }   /* 창 크기와 그리는 크기가 다르면 (고해상도 창) 그 비율 */
     return s;

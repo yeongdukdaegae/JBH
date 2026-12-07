@@ -1,0 +1,10 @@
+{
+    "id": "layercake",
+    "name": "LayerCake",
+    "version": "0.1",
+    "author": "JawBreaker",
+    "description": "오른쪽 사이드바에서 2D 도형 (DisPlayer · colliders) 과 레이어를 실행기 없이 만들고 봅니다 (ModelList 의 2D 판 · 시범적 기능)",
+    "api": 2,
+    "jdhMin": "0.9.9",
+    "dll": "layercake.dll"
+}

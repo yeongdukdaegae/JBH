@@ -1819,7 +1819,8 @@ static int cmdCheck(const char *projArg, const char *only) {
     int fb = only ? 0 : chkFiles(pd, NULL);
     { const char *nj = nonJbMain(pd, NULL); if (nj) { printf("JB 검사 없음: main 이 JB 코드가 아닙니다 (%s · node · python · php 서버)\n", nj); return fb ? 1 : 0; } }
     char *bd = fmtdup("%s/build/jdh/run", pd); mkdirs(bd);
-    char *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *out = fmtdup("%s/%s%s", bd, projName(pd), EXT());
+    const char *live = getenv("JB_CHECK_SRC");   /* (0.10.0) Dev. 의 실시간 검사 — 실행 중인 게임의 EXE 와 겹치지 않게 따로 (-live) */
+    char *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *out = fmtdup("%s/%s%s%s", bd, projName(pd), live && *live ? "-live" : "", EXT());
     cmdBuildExe(pd, out, 1, base);
     char *cmd = fmtdup("%s\"%s\" --no-box --check", hostRuns() ? "" : "wine ", out);
     int r = run(cmd);
@@ -2079,6 +2080,13 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
     if (nfOut) *nfOut = nf;
     if (netOut) *netOut = net.n > 0;
     if (grantOut) *grantOut = grant.n > 0;
+    {   /* (0.10.0) 프로젝트 아이콘 (icon.png · Dev. 의 「프로젝트 아이콘」) → 파비콘 */
+        char *ip = fmtdup("%s/icon.png", pd); size_t il; unsigned char *ib = readAll(ip, &il); free(ip);
+        char *tc = ib && il > 8 && !memcmp(ib, "\x89PNG", 4) ? strstr(html.s, "</title>") : NULL;
+        if (tc) { char *e64 = b64(ib, il); Sb h4 = {0}; tc += 8; char keep = *tc; *tc = 0; sbStr(&h4, html.s); *tc = keep;
+            sbStr(&h4, "<link rel=\"icon\" type=\"image/png\" href=\"data:image/png;base64,"); sbStr(&h4, e64); sbStr(&h4, "\">"); sbStr(&h4, tc); free(html.s); html = h4; free(e64); }
+        free(ib);
+    }
     free(tpl); free(js.s); free(esc.s); free(grant.s); free(net.s);
     return html;
 }
@@ -2820,6 +2828,9 @@ static int cmdBuildApk(const char *projArg, ApkOpt *o) {
         char *ip = fmtdup("%s/%s", pd, o->icon); icon = readAll(ip, &iconN); free(ip);
         if (!icon) die("아이콘 그림이 없습니다: %s", o->icon);
         if (iconN < 8 || memcmp(icon, "\x89PNG", 4)) die("아이콘은 PNG 그림만 씁니다: %s", o->icon);
+    } else {   /* (0.10.0) --icon 이 없으면 프로젝트 아이콘 (icon.png) */
+        char *ip = fmtdup("%s/icon.png", pd); icon = readAll(ip, &iconN); free(ip);
+        if (icon && (iconN < 8 || memcmp(icon, "\x89PNG", 4))) { free(icon); icon = NULL; }
     }
     int nf, net, grant; Sb html = gameHtml(pd, o->lang, o->ram, &nf, &net, &grant);
     if (!net && (codeConnects(pd) || codeUsesLocmitt(pd))) net = 1;   /* zer.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */

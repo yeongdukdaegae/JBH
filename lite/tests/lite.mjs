@@ -156,5 +156,16 @@ const acr=await pg.evaluate(()=>{files['main.jb']='Use jawbreaker call jaw;\nrun
 console.log('  ac:',acr);
 ok(/jaw\.w=wait/.test(acr)&&/pr=print/.test(acr)&&/jaw\.copy=\S*copyText/.test(acr),'autocomplete inside run{ }');
 ok(/cm=1\/1/.test(acr),'multi-line /* */ comment colored across lines');
+// (0.10.0) JB 실시간 검사 · 오류가 있으면 저장 안 함 · jaw.Lang
+{
+  await pg.evaluate(()=>{if(!files['project.jbs'])files['project.jbs']='jbs 1\nname = L\nmain = main.jb\n';files['main.jb']='Use jawbreaker call jaw;\nrun {\n}\n';projectOpen=true;openFile('main.jb');
+    ta.value='Use jawbreaker call jaw;\nrun {\n  jaw.log(jaw.Lang)\n}\n';onInput();});
+  await pg.waitForTimeout(900);
+  const r=await pg.evaluate(async()=>{const el=errLine,sv=await flushSave();const bl=LINT_BLOCKED;
+    ta.value='Use jawbreaker call jaw;\nrun {\n  jaw.log(jaw.Lang);\n}\n';onInput();lintNow();return {el,sv,bl,el2:errLine,lang:jawLang(),bad2:!!jbLintAll()};});
+  console.log('  lint:',JSON.stringify(r));
+  ok(r.el===3&&r.sv===false&&r.bl&&r.el2===0&&!r.bad2,'live JB syntax check (red line · save blocked)');
+  ok(/^(ko|en|ja|zh-CN|zh-TW|[a-z]{2,3})$/.test(r.lang),'jaw.Lang');
+}
 console.log(errs.length?errs.join('\n'):'no page errors');
 await b.close();

@@ -80,6 +80,7 @@ jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawb
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 打开文字输入 (手机 = 屏幕键盘)
 jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · 替换输入行 · inputDone 归 0
 jawbreaker	inputText	var	string	inputText	jawbreaker · 输入的文字 (含组合中)
+jawbreaker	Lang	var	string	Lang	jawbreaker · 启动游戏的人的语言 (ko · en · ja · zh-CN · zh-TW …)
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · 按 Enter 后为 1
 jawbreaker	keyClick	builtin	(string 按键)	keyClick("$0");	jawbreaker · 如同轻按了一下该键 (1 帧)
 jawbreaker	keyPush	builtin	(string 按键)	keyPush("$0");	jawbreaker · 如同一直按住该键 (直到 keyRlse)

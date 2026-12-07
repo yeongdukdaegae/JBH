@@ -79,6 +79,7 @@ static double voiceGain(Voice *v, double t) {   /* 소리 하나의 페이드 */
     if (v->brkAt >= 0) { double k = (t - v->brkAt) / v->brkLen; g = v->brkFrom * fmax(0, 1 - k); }
     return g;
 }
+static float masterG = 1;   /* (0.10.0) JB_MASTER_VOL */
 static void mix(void *u, Uint8 *stream, int bytes) {
     (void)u;
     float *out = (float *)stream; int n = bytes / (int)(sizeof(float) * 2);
@@ -129,10 +130,11 @@ static void mix(void *u, Uint8 *stream, int bytes) {
     }
     devT += n;
     SDL_UnlockMutex(mx);
-    for (int i = 0; i < n * 2; i++) { if (out[i] > 1) out[i] = 1; else if (out[i] < -1) out[i] = -1; }
+    for (int i = 0; i < n * 2; i++) { out[i] *= masterG; if (out[i] > 1) out[i] = 1; else if (out[i] < -1) out[i] = -1; }
 }
 void au_init(void) {
     if (auTried) return; auTried = 1;
+    { const char *mv = getenv("JB_MASTER_VOL"); if (mv && *mv) { int v = atoi(mv); masterG = (v < 0 ? 0 : v > 100 ? 100 : v) / 100.0f; } }   /* (0.10.0) Dev. 설정 「프로젝트 볼륨」 (Dev. 에서 띄운 게임만) */
     mx = SDL_CreateMutex(); decC = SDL_CreateCond();
     if (RT_OPT.mute) return;
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) { fprintf(stderr, "⚠ 소리를 낼 수 없습니다: %s\n", SDL_GetError()); return; }
