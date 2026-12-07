@@ -1067,6 +1067,7 @@ static void onEvent(int ev, const wchar_t *arg, void *ud) {
     else if (ev == JDH_EV_RUNEND) { onRunEnd(); }
     else if (ev == JDH_EV_THEME) InvalidateRect(VIEW, NULL, FALSE);
 }
+JDH_PLUGIN int emulator_ctl(const char *c, char *rep, int cap) { return ctlCmd(c, rep, cap); }   /* (0.9.7a) 실행 중인 게임에 제어 명령 (tool · sel · edit …) — 시험 · 다른 플러그인 */
 JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     if (h->api < 2) return 0;   /* 표준 API = API II */
     H = h;

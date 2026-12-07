@@ -2239,7 +2239,9 @@ void rd_paint(void) {
     if ((EMU_NGLOW || EMU_OVL || EMU_NMSEL) && gfx_oje()) glow3();   /* (0.9.7a) 발광 · 오버레이로 고른 것 */
 #endif
     GZ.on = 0;
-    if (EMU_EDIT && gfx_oje()) { double gp[3], gR[9], gs[3], gr[3]; int gd = 0; if (gfx_emu_pivot(gp, gR, gs, gr, &gd) && (gd == 3 || gd == 4)) gzDraw3(gp, gR, gr, gd == 4); }   /* (0.9.6b) 편집 손잡이 */
+    if (EMU_EDIT && gfx_oje()) { double gp[3], gR[9], gs[3], gr[3]; int gd = 0; if (gfx_emu_pivot(gp, gR, gs, gr, &gd) && (gd == 3 || gd == 4)) gzDraw3(gp, gR, gr, gd == 4); }
+    if (EMU_EDIT && gfx_oje()) { static double pv[64][3]; int np = gfx_emu_grp_pivots(pv, 64); SDL_SetRenderDrawColor(ren, 255, 214, 0, 255);   /* (0.9.7a) 묶음의 관절 (부분 피벗) = 노란 점 */
+        for (int i = 0; i < np; i++) { float x, y; if (!w3s(pv[i], &x, &y)) continue; for (int t = -4; t <= 4; t++) { float h = sqrtf((float)(16 - t * t)); SDL_FPoint q[2] = {{x - h, y + t}, {x + h, y + t}}; SDL_RenderDrawLinesF(ren, q, 2); } } }   /* (0.9.6b) 편집 손잡이 */
     if (EMU_CAM_ON) CAM3 = camSave;
     int plainTo = 0;   /* 합치지 않기로 한 묶음의 끝 — 그 안은 다시 셈하지 않고 하나씩 그림 */
     for (int i = 0; i < dl.n; i++) {

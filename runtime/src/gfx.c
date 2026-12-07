@@ -5308,6 +5308,13 @@ int gfx_emu_pivot(double *p, double *R, double *s, double *rot, int *dim) {   /*
     if (EMU_TOOL == 3) { if (!o->hasCol || o->ui) return 0; colCom(o, p); p[0] += nudX(o); p[1] += nudY(o); }   /* 2D 피벗 = 콜라이더 무게 중심 */
     return 1;
 }
+int gfx_emu_grp_pivots(double (*out)[3], int max) {   /* (0.9.7a) 피벗 도구로 묶음을 골랐을 때 부분마다 피벗 (세계 좌표) — 관절 맞춤 확인용 점 */
+    if (!EMU_OUTLINE || EMU_TOOL != 3) return 0; Obj *o = obj_get(EMU_OUTLINE); if (!o || o->dead || !live(o) || !o->m3 || !o->m3->grp) return 0;
+    JGrp *g = o->m3->grp; int k = 0;
+    for (int i = 0; i < g->n && k < max; i++) { Obj *c = g->ch[i]; if (!c || c->dead || !c->m3 || c->m3->grp || c->m3->body < 1 || c->m3->body > 2) continue;
+        double R[9], d[3]; rotMat(c->m3->rot, R); bodyC(c, out[k]); mvR(R, c->m3->bcom, d); for (int q = 0; q < 3; q++) out[k][q] += d[q]; k++; }
+    return k;
+}
 static int ojeCall(Node *c, Env *env, const char *n) {
     if (IS("setCube")) {
         needObj(c);

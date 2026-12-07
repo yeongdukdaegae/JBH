@@ -177,7 +177,8 @@ extern int EMU_CAM_ON; extern Cam3 EMU_CAM; extern const char *EMU_OUTLINE;
 extern int EMU_EDIT, EMU_TOOL, EMU_SEQ;
 extern int EMU_OVL, EMU_MLREQ, EMU_EDITP, EMU_NMSEL, EMU_NGLOW; extern const char *EMU_MSEL[32], *EMU_GLOW[32];   /* (0.9.7a) 오버레이 · 다중 선택 · 발광 */
 struct Obj; int gfx_emu_glow(struct Obj **v, int *col, int cap);
-int gfx_emu_pivot(double *p, double *R, double *s, double *rot, int *dim);   /* dim 2 = 2D · 3 = 3D · 4 = 3D 묶음 · 5 = 2D UI */
+int gfx_emu_pivot(double *p, double *R, double *s, double *rot, int *dim);
+int gfx_emu_grp_pivots(double (*out)[3], int max);   /* (0.9.7a) 피벗 도구 + 묶음 = 부분마다 피벗 */   /* dim 2 = 2D · 3 = 3D · 4 = 3D 묶음 · 5 = 2D UI */
 void rd_emu_mouse(int kind, double x, double y, int fromSdl);   /* (0.9.6b) 편집 모드 마우스 (0 down · 1 move · 2 up · 3/4 오른쪽 · 5/6 가운데 · 7 휠) */
 void emu_dirty(void);
 void rd_emu_ovl(char *out, int cap);

@@ -3787,6 +3787,14 @@ static void emuShot(void) {
       stPump(1200); void *t[2] = {(void *)L"mint", NULL}; EnumChildWindows(hMain, emuFindTxt, (LPARAM)t);
       logLine(L"[emushot] edit btn=%d game=%d sel=%d", eb, g[1] != NULL, t[1] != NULL); emuShotSave(L"edit");
       logLine(L"[emushot] editoff=%d", emuClick(L"편집 끝")); stPump(500); }
+    {   /* (0.9.7a) JDH_EMUSEL=id: 전체화면 + 편집 + 피벗 도구로 그 오브젝트 (묶음이면 부분 관절 점) 를 고른 그림 */
+        wchar_t sel[64]; DWORD sl = GetEnvironmentVariableW(L"JDH_EMUSEL", sel, 64);
+        typedef int (*ECtl)(const char *, char *, int); HMODULE em = phPlugin(L"emulator"); ECtl ec = em ? (ECtl)(void *)GetProcAddress(em, "emulator_ctl") : NULL;
+        if (sl && sl < 64 && ec) { char u[64], c[96], r[512]; WideCharToMultiByte(CP_UTF8, 0, sel, -1, u, 64, NULL, NULL); u[63] = 0;
+            int fb = emuClick(L"전체화면"); stPump(1500); int eb = emuClick(L"편집"); stPump(1200);
+            int t = ec("tool pivot", r, sizeof r); snprintf(c, sizeof c, "sel %s", u); int sc = ec(c, r, sizeof r) && !strncmp(r, "ok", 2); stPump(1500);
+            emuShotSave(L"rig"); logLine(L"[emushot] rig full=%d edit=%d tool=%d sel=%d", fb, eb, t, sc);
+            emuClick(L"편집 끝"); stPump(500); emuClick(L"화면 복귀"); stPump(800); } }
     cmdStop(); stPump(1500);
     wchar_t p[MAX_PATH + 8]; int Lg = GetWindowTextLengthW(hLog); wchar_t *w = malloc((Lg + 1) * sizeof(wchar_t)); GetWindowTextW(hLog, w, Lg + 1);
     DWORD m; char *b = wideToUtf8(w, &m); _snwprintf(p, MAX_PATH + 8, L"%ls.log", SELFOUT); p[MAX_PATH + 7] = 0; writeFileA(p, b, m); free(w); free(b);
