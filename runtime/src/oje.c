@@ -869,12 +869,13 @@ Model3 *m3_smooth(Model3 *base, int level) {
     SMC = jb_realloc(SMC, sizeof(SmC) * (nSMC + 1)); SMC[nSMC].base = base; SMC[nSMC].level = level; SMC[nSMC].out = m; nSMC++;
     return m;
 }
-/* (0.9.8) oje.setFaceCurve — 면 (1 부터 · 0 = 모두) 을 높이 × 이징 곡선으로 부풀린 새 모델 (바탕은 그대로 · 다른 오브젝트가 같은 모델을 써도 안전) · NULL = 면 번호가 없음 */
-Model3 *m3_bulge(Model3 *base, int face, double h, int ease, int *nfaces) {
+/* (0.9.8) oje.setFaceCurve — 바탕에 면 곡선 n 개 (면 · 높이 · 이징) 를 차례로 준 새 모델 (바탕은 그대로 · 다른 오브젝트가 같은 모델을 써도 안전)
+ *   coarse = 세분화할 것 (고리 2 · 나눔 1 → 세분화가 둥근 혹으로 폄) · 아니면 촘촘하게 (고리 6 · 나눔 4) · NULL = 면 번호가 없음 (nfaces = 바탕의 면 수) */
+Model3 *m3_bulges(Model3 *base, const float *cv, int n, int coarse, int *nfaces) {
     ShPM pm; m3ToPM(base, &pm); if (nfaces) *nfaces = pm.nf;
-    if (face < 0 || face > pm.nf) { shFree(&pm); return NULL; }
-    ShPM o; shBulge(&pm, &o, face, h, ease, 10); shFree(&pm);
-    Model3 *m = m3FromPM(&o, base->name);
+    for (int k = 0; k < n; k++) if (cv[k * 3] < 0 || cv[k * 3] > pm.nf) { shFree(&pm); return NULL; }
+    for (int k = 0; k < n; k++) { ShPM o; shBulge(&pm, &o, (int)cv[k * 3], cv[k * 3 + 1], (int)cv[k * 3 + 2], coarse ? 2 : 6, coarse ? 1 : 4); shFree(&pm); pm = o; }
+    Model3 *m = m3FromPM(&pm, base->name);
     m->shape = base->shape; memcpy(m->prm, base->prm, sizeof m->prm);
     for (int k = 0; k < m->np && k < base->np; k++) { memcpy(m->p[k].color, base->p[k].color, sizeof m->p[k].color); m->p[k].texPath = base->p[k].texPath; }
     return m;

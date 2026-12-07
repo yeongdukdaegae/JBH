@@ -153,7 +153,7 @@ static void hexPrism(Node *n) {   /* 직접 만든 면의 처음 꼴: 육각기�
 enum { A_CUBE, A_BALL, A_PLANE, A_POLY, A_GROUP, A_UNGROUP, A_DEL, A_COPY, A_PASTE, A_OPEN, A_SAVE, A_ALL, A_ONE, A_COL,
        A_SH0, A_LATHE = A_SH0 + NSHK, A_BLOB, A_SURF, A_FLAT, A_SMOOTH, A_SUB1, A_SUB2, A_SUB3, A_TOMESH, A_PTADD, A_PTDEL, A_CURVE, A_CVDEL };   /* (0.9.8) 도형 12 · 곡면 · 다듬기 · 점 */
 static int PTI;   /* 고른 점 (회전체 옆모양 · 메타볼 공) */
-struct ShPM_; static int nodePM(const Node *n, ShPM *pm, int preview);
+struct ShPM_; static int nodePM(const Node *n, ShPM *pm, int preview); static int smoLevel(const Node *n);
 /* ---- 받은 글 (실행기 「model id」) → 노드 ---- */
 static void fitView(void) {
     double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300}; int any = 0;
@@ -744,7 +744,7 @@ static void setSmoothSel(int lv) {   /* -1 평평 · 0 부드러운 음영 · 1 
 }
 static void toSurface(void) {   /* 도형 · 회전체 · 메타볼 · 큐브 · 다각형 → 직접 만든 면 (꼭짓점 · 면을 코드로 · 160 개까지) */
     if (!smoothable(SELN)) { H->status(T(L"M_SEL")); return; } Node *n = &ND[SELN]; ShPM pm; if (!nodePM(n, &pm, 0)) { shFree(&pm); H->status(T(L"M_SEL")); return; }
-    for (int k = 0; k < n->ncv; k++) { int fc = (int)n->cv[k][0]; if (fc < 0 || fc > pm.nf) continue; ShPM o; shBulge(&pm, &o, fc, n->cv[k][1], (int)n->cv[k][2], 10); shFree(&pm); pm = o; }
+    for (int k = 0; k < n->ncv; k++) { int fc = (int)n->cv[k][0]; if (fc < 0 || fc > pm.nf) continue; ShPM o; int cs = smoLevel(n) >= 1; shBulge(&pm, &o, fc, n->cv[k][1], (int)n->cv[k][2], cs ? 2 : 6, cs ? 1 : 4); shFree(&pm); pm = o; }
     int big = pm.nv > MV || pm.nf > MF; for (int f = 0; f < pm.nf && !big; f++) if (pm.fo[f + 1] - pm.fo[f] > 8) big = 1;
     if (big) { shFree(&pm); H->status(T(L"M_TOOBIG")); return; }
     snap(); n = &ND[SELN]; if (!n->smo && isShapeK(n->kind)) n->smo = 2;   /* 도형의 부드러운 음영은 그대로 */
@@ -903,7 +903,7 @@ static int nodePM(const Node *n, ShPM *pm, int preview) {
 static int smoLevel(const Node *n) { return n->smo ? n->smo - 2 : isShapeK(n->kind) || n->ncv ? 0 : -1; }   /* -1 평평 · 0 부드러운 음영 · 1 ~ 4 세분화 (도형은 처음부터 부드러움 · 실행기와 같음) */
 static int pmTris(const Node *n, const double *R, COLORREF base, int sel) {   /* 도형 · 다듬은 모양 → 삼각형 (세분화는 미리 보기에서 2 단계까지) */
     ShPM pm; if (!nodePM(n, &pm, 1)) { shFree(&pm); return 0; }
-    for (int k = 0; k < n->ncv; k++) { int fc = (int)n->cv[k][0]; if (fc < 0 || fc > pm.nf) continue; ShPM o; shBulge(&pm, &o, fc, n->cv[k][1], (int)n->cv[k][2], 10); shFree(&pm); pm = o; }   /* 면 곡선 (실행기와 같음) */
+    for (int k = 0; k < n->ncv; k++) { int fc = (int)n->cv[k][0]; if (fc < 0 || fc > pm.nf) continue; ShPM o; int cs = smoLevel(n) >= 1; shBulge(&pm, &o, fc, n->cv[k][1], (int)n->cv[k][2], cs ? 2 : 6, cs ? 1 : 4); shFree(&pm); pm = o; }   /* 면 곡선 (실행기와 같음) */
     int lv = smoLevel(n); for (int l = 0; l < lv && l < 2 && pm.nc < 60000; l++) { ShPM o; shSubdiv(&pm, &o); shFree(&pm); pm = o; }
     int nt = shTriCount(&pm), t = 0; float (*cn)[9] = lv >= 0 && nt ? malloc(sizeof(float) * 9 * nt) : NULL; if (cn) shCornerNormals(&pm, cn, SH_CREASE);
     double inv[3]; for (int a = 0; a < 3; a++) inv[a] = fabs(n->s[a]) > 1e-12 ? 1 / n->s[a] : 0;

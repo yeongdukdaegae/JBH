@@ -317,8 +317,8 @@ static double shEase(int e, double k) {   /* builtins.c jb_ease 11 ~ 16 과 같�
                  case 4: return (1 - cos(k * M_PI)) / 2; case 5: return 1 - cos(k * M_PI / 2); case 6: return sin(k * M_PI / 2); }
     return k;
 }
-static void shBulge(const ShPM *m, ShPM *o, int face, double h, int ease, int rings) {
-    if (rings < 2) rings = 2; if (rings > 32) rings = 32; const int M = 6;   /* 고리 수 · 변마다 나눔 (안쪽 고리만 · 바깥 모서리는 원래 두 점 → 이웃과 틈 없음) */
+static void shBulge(const ShPM *m, ShPM *o, int face, double h, int ease, int rings, int M) {   /* rings = 고리 수 · M = 안쪽 고리의 변마다 나눔 (바깥 모서리는 원래 두 점 → 이웃과 틈 없음) · 세분화할 것은 거칠게 (2, 1) → 세분화가 둥근 혹으로 폄 */
+    if (rings < 2) rings = 2; if (rings > 32) rings = 32; if (M < 1) M = 1; if (M > 8) M = 8;
     shInit(o); for (int i = 0; i < m->nv; i++) shV(o, m->v[i][0], m->v[i][1], m->v[i][2]);
     int *pend = NULL, np = 0, cap = 0; float *puv = NULL; int *pn = NULL, *pp = NULL, npf = 0, capf = 0;   /* 끝에 붙일 조각 */
     for (int f = 0; f < m->nf; f++) {
@@ -343,8 +343,9 @@ static void shBulge(const ShPM *m, ShPM *o, int face, double h, int ease, int ri
             memcpy(pend + np, IX, sizeof(int) * (cnt)); memcpy(puv + np * 2, UV, sizeof(float) * 2 * (cnt)); np += (cnt); pn[npf] = (cnt); pp[npf] = P; npf++; } while (0)
         #define R1(k) ring[((k) % K)]
         #define R1U(k) ru[((k) % K)]
-        for (int i = 0; i < n; i++) {   /* 바깥 모서리 (원래 두 점) → 첫 고리 (M + 1 점): 부채꼴 */
+        for (int i = 0; i < n; i++) {   /* 바깥 모서리 (원래 두 점) → 첫 고리 (M + 1 점): 부채꼴 (M = 1 이면 사각형) */
             int j = (i + 1) % n, vi = m->fc[a + i], vj = m->fc[a + j], h2 = M / 2;
+            if (M == 1) { int ix[4] = {vi, vj, R1(j), R1(i)}; float uv[8] = {m->uv[a + i][0], m->uv[a + i][1], m->uv[a + j][0], m->uv[a + j][1], R1U(j)[0], R1U(j)[1], R1U(i)[0], R1U(i)[1]}; BQ_EMIT(4, ix, uv); continue; }
             for (int s = 0; s < M; s++) { int own = s < h2 ? vi : vj; const float *ou = s < h2 ? m->uv[a + i] : m->uv[a + j];
                 int ix[3] = {own, R1(i * M + s + 1), R1(i * M + s)}; float uv[6] = {ou[0], ou[1], R1U(i * M + s + 1)[0], R1U(i * M + s + 1)[1], R1U(i * M + s)[0], R1U(i * M + s)[1]}; BQ_EMIT(3, ix, uv);
                 if (s + 1 == h2) { int ix2[3] = {vi, vj, R1(i * M + h2)}; float uv2[6] = {m->uv[a + i][0], m->uv[a + i][1], m->uv[a + j][0], m->uv[a + j][1], R1U(i * M + h2)[0], R1U(i * M + h2)[1]}; BQ_EMIT(3, ix2, uv2); } } }

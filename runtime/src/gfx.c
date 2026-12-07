@@ -1796,6 +1796,13 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
     redraw(); if (!old) born(no, c);
     return no;
 }
+/* (0.9.8) 면 곡선을 바탕 (cbase) 부터 다시 만들고 m->smo 만큼 다듬음 — 0 = 면 번호가 없음 */
+static int curveRebuild(M3 *m, const float *cv, int n, int *nfaces) {
+    extern Model3 *m3_bulges(Model3 *base, const float *cv, int n, int coarse, int *nfaces);
+    int lv = m->smo - 1; Model3 *nb = m3_bulges(m->cbase, cv, n, lv >= 1, nfaces); if (!nb) return 0;
+    if (lv >= 1) { m->base = nb; m->model = m3_smooth(nb, lv); } else { m->model = nb; m->base = NULL; }
+    return 1;
+}
 static Obj *modelOf(Node *c, Env *env) {
     Obj *o = objOf(idArg(c, 0, env), c);
     if (o->kind != OK_M3D) RT(c, "'%s' 은(는) 3D 모델이 아닙니다 (oje.setCube 등으로 만든 것만)", o->id);
@@ -5487,20 +5494,21 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (!md) RT(c, "setSurface: %s", err);
         Obj *o = modelPut(id, md, pos, size, color, c); o->m3->smo = 1; o->m3->base = NULL; return S_OK;
     }
-    if (IS("setFaceCurve")) {   /* (0.9.8) oje.setFaceCurve("id", 면, 높이, 이징) — 면 (1 부터 · 0 = 모든 면) 을 바깥 (음수 = 안) 으로 부풀림 · 이징 = moveEase 번호 0 ~ 6 (곡선 모양) · 겹쳐 부를 수 있음 */
+    if (IS("setFaceCurve")) {   /* (0.9.8) oje.setFaceCurve("id", 면, 높이, 이징) — 면 (1 부터 · 0 = 모든 면) 을 바깥 (음수 = 안) 으로 부풀림 · 이징 = moveEase 번호 0 ~ 6 (곡선 모양) · 겹쳐 부를 수 있음 · setSmooth 와 차례 상관없음 */
         Obj *o = modelOf(c, env); M3 *m = o->m3; int face = (int)numArg(c->args.v[1], env); double h = numArg(c->args.v[2], env); int ease = (int)numArg(c->args.v[3], env);
         if (ease < 0 || ease > 6) RT(c->args.v[3], "이징은 0 ~ 6 입니다 (moveEase 와 같음 · 받은 값: %d)", ease);
         if (m->grp || !m->model) RT(c, "'%s' 은(는) 모양이 없습니다 (묶음은 부분마다)", o->id);
-        Model3 *base = m->base ? m->base : m->model; int nf = 0; extern Model3 *m3_bulge(Model3 *base, int face, double h, int ease, int *nfaces);
-        Model3 *nb = m3_bulge(base, face, h, ease, &nf); if (!nb) RT(c->args.v[1], "'%s' 의 면은 1 ~ %d 입니다 (0 = 모든 면 · 받은 값: %d)", o->id, nf, face);
+        if (!m->cbase) m->cbase = m->base ? m->base : m->model;
+        float *nl = jb_alloc(sizeof(float) * 3 * (m->ncv + 1)); if (m->ncv) memcpy(nl, m->cvl, sizeof(float) * 3 * m->ncv); nl[m->ncv * 3] = (float)face; nl[m->ncv * 3 + 1] = (float)h; nl[m->ncv * 3 + 2] = (float)ease;
         if (m->smo < 1) m->smo = 1;   /* 곡면은 부드러운 음영으로 (평평이었으면) */
-        if (m->smo >= 2) { m->base = nb; m->model = m3_smooth(nb, m->smo - 1); } else { m->model = nb; m->base = NULL; }
-        redraw(); return S_OK;
+        int nf = 0; if (!curveRebuild(m, nl, m->ncv + 1, &nf)) { free(nl); RT(c->args.v[1], "'%s' 의 면은 1 ~ %d 입니다 (0 = 모든 면 · 받은 값: %d)", o->id, nf, face); }
+        m->cvl = nl; m->ncv++; redraw(); return S_OK;
     }
     if (IS("setSmooth")) {   /* oje.setSmooth("id", 단계) — -1 = 평평 · 0 = 부드러운 음영 · 1 ~ 4 = 세분화 (둥글게 · 한 단계마다 면 4 배) */
         Obj *o = modelOf(c, env); M3 *m = o->m3; int lv = (int)numArg(c->args.v[1], env);
         if (lv < -1 || lv > 4) RT(c->args.v[1], "단계는 -1 (평평) · 0 (부드러운 음영) · 1 ~ 4 (세분화) 입니다 (받은 값: %d)", lv);
         if (m->grp || !m->model) RT(c, "'%s' 은(는) 모양이 없습니다 (묶음은 부분마다)", o->id);
+        if (m->ncv) { m->smo = lv + 1; curveRebuild(m, m->cvl, m->ncv, NULL); redraw(); return S_OK; }   /* 면 곡선이 있으면 그 바탕부터 다시 (세분화하면 거친 곡선 → 둥근 혹) */
         Model3 *base = m->base ? m->base : m->model;
         if (lv <= 0) { m->model = base; m->base = NULL; }
         else { Model3 *sm = m3_smooth(base, lv); m->base = base; m->model = sm; }
