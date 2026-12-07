@@ -48,6 +48,13 @@
 //   · values are in the frame of the object at setAnim — when physics · code move the object, the frame follows
 //   · when two animations move the same part, the one started later wins
 //
+// ── Camera keyframes (YunMint · 0.9.8) ──
+//   kef.setAnim("cam.name", "animid");     an animation for a YunMint camera (after yun.setUpCam(); · "cam.default" = the first camera)
+//   the only part is "cam.name" — type 1 = eye position [x, y, z] · 2 = turn ("X" up/down · "Y" left/right · "Z" tilt · relative to the direction when playback starts)
+//                            3 = zoom ([z, z, z] · first slot) · 4 = look-at point [x, y, z] (used instead of turning when present)
+//   kef.playAnim("cam.name", "animid");  ·  kef.stopAnim · kef.setSpeed · kef.event("cam.name") work the same (no poses)
+//   · it stops where it ends — yun commands can move it further afterwards · while followObj is on, followObj decides where it looks
+//
 // ── Poses ──────────────────────────────
 //   kef.setPose("objid", "animid", ms) as ("poseid");   stores each part (pivot · position · rotation · scale) at that time
 //   kef.loadPose("objid", "poseid") for ms;              blends into that pose over ms (at once without for)

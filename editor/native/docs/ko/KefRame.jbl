@@ -48,6 +48,13 @@
 //   · 값의 틀 = setAnim 때의 자리 — 오브젝트가 물리 · 코드로 움직이면 틀도 따라감
 //   · 두 애니메이션이 같은 파트를 움직이면 나중에 시작한 쪽이 이김
 //
+// ── 카메라 키프레임 (YunMint · 0.9.8) ──
+//   kef.setAnim("cam.이름", "animid");     YunMint 카메라가 받는 애니메이션 (yun.setUpCam(); 뒤 · "cam.default" = 처음 카메라)
+//   파트는 "cam.이름" 하나 — type 1 = 눈 자리 [x, y, z] · 2 = 돌림 ("X" 위아래 · "Y" 좌우 · "Z" 기울임 · 재생을 시작할 때의 방향 기준)
+//                           3 = 배율 ([배율, 배율, 배율] · 첫 칸) · 4 = 보는 곳 [x, y, z] (있으면 돌림 대신)
+//   kef.playAnim("cam.이름", "animid");  ·  kef.stopAnim · kef.setSpeed · kef.event("cam.이름") 도 같음 (포즈는 없음)
+//   · 끝에 닿으면 그 자리에 멈춤 — 그 뒤 yun 명령으로 더 움직일 수 있음 · followObj 가 켜져 있으면 보는 방향은 followObj 가 이김
+//
 // ── 포즈 ───────────────────────────────
 //   kef.setPose("objid", "animid", ms) as ("poseid");   그 시각의 각 파트 (피벗 · 위치 · 돌림 · 크기) 를 저장
 //   kef.loadPose("objid", "poseid") for ms;              ms 동안 그 포즈로 (for 를 빼면 바로)

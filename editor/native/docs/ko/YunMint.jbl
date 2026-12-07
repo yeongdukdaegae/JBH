@@ -19,7 +19,9 @@
 //                                       · 도는 중에 또 부르면 그 목표에서 더
 //   yun.cam.이름.lookAt("모델 id");     그 모델 (또는 [x, y, z]) 을 봄 — 눈은 그대로 · 따라가기는 풀림
 //   yun.cam.이름.follow("모델 id");     그 모델을 따라감 — 매 프레임 그 모델을 가운데에 두고 같은 거리 · 같은 방향 (면 id 면 그 모델 · UI 는 안 됨)
-//   yun.cam.이름.followOut();           따라가기 그만
+//   yun.cam.이름.followOut();           따라가기 · followObj 그만
+//   yun.cam.이름.followObj("id");       그 오브젝트의 피벗 (jook.setCenter) 이나 KefRame 포인트를 계속 봄 — 눈은 그대로 · 코드 · 물리 · 애니메이션으로 움직여도 따라 봄
+//   yun.followObj("id");                같은 뜻 · 메인 카메라 (yun.followOut(); 으로 풀기 · lookAt · follow · rotateCam · orbit 로 다른 것을 봐도 풀림)
 //   yun.cam.이름.setFov(도);            시야각 (5 ~ 170 · 처음 50)
 //   yun.cam.이름.orbit(좌우, 위아래, 거리);
 //                                       보는 곳을 가운데로 둘레를 돎 (oje.orbitCamera 와 같은 뜻 · 그 카메라에)

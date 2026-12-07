@@ -333,7 +333,9 @@ SeongBin	cam	keyword	카메라	cam.	seo.cam.이름.setZoom / moveCamto / follow 
 YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 3D 카메라 기능 켜기
 YunMint	setCam	func	("이름")	setCam("$0");	YunMint · 3D 카메라 만들기
 YunMint	setMainCamas	func	("이름")	setMainCamas("$0");	YunMint · 메인 카메라
-YunMint	cam	keyword	카메라	cam.	yun.cam.이름.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
+YunMint	followObj	func	("id")	followObj("$0");	YunMint · 메인 카메라가 그 오브젝트의 피벗 · 포인트를 계속 봄
+YunMint	followOut	func	()	followOut();$0	YunMint · followObj · follow 풀기
+YunMint	cam	keyword	카메라	cam.	yun.cam.이름.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
 jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 상자 몸 (붙이기 · 없으면 벽)
 jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 공 몸
 jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 트리거 (부딪히지 않음)

@@ -48,6 +48,13 @@
 //   · 値の基準 = setAnim 時の位置 — オブジェクトが物理 · コードで動くと基準も追従します
 //   · 二つのアニメーションが同じパーツを動かすと、後から始めた方が優先されます
 //
+// ── カメラのキーフレーム (YunMint · 0.9.8) ──
+//   kef.setAnim("cam.名前", "animid");     YunMint カメラが受けるアニメーション (yun.setUpCam(); の後 · "cam.default" = 最初のカメラ)
+//   パーツは "cam.名前" 一つ — type 1 = 目の位置 [x, y, z] · 2 = 回転 ("X" 上下 · "Y" 左右 · "Z" 傾き · 再生開始時の向きが基準)
+//                            3 = 倍率 ([倍率, 倍率, 倍率] · 最初の値) · 4 = 見る点 [x, y, z] (あれば回転の代わり)
+//   kef.playAnim("cam.名前", "animid");  ·  kef.stopAnim · kef.setSpeed · kef.event("cam.名前") も同じ (ポーズはなし)
+//   · 終わりに着くとそこで止まります — その後 yun 命令でさらに動かせます · followObj が有効なら見る向きは followObj が優先
+//
 // ── ポーズ ─────────────────────────────
 //   kef.setPose("objid", "animid", ms) as ("poseid");   その時刻の各パーツ (ピボット · 位置 · 回転 · 大きさ) を保存
 //   kef.loadPose("objid", "poseid") for ms;              ms かけてそのポーズへ (for を省くとすぐ)

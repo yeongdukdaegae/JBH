@@ -19,7 +19,9 @@
 //                                       · 回転中にまた呼ぶとその目標からさらに
 //   yun.cam.名前.lookAt("モデル id");   そのモデル (または [x, y, z]) を見る — 目はそのまま · 追従は解除
 //   yun.cam.名前.follow("モデル id");   そのモデルを追う — 毎フレーム中央に置き同じ距離 · 同じ向き (面 id ならそのモデル · UI は不可)
-//   yun.cam.名前.followOut();           追従をやめる
+//   yun.cam.名前.followOut();           追従 · followObj をやめる
+//   yun.cam.名前.followObj("id");       そのオブジェクトのピボット (jook.setCenter) か KefRame ポイントを見続ける — 目はそのまま · コード · 物理 · アニメーションで動いても見続ける
+//   yun.followObj("id");                同じ意味 · メインカメラ (yun.followOut(); で解除 · lookAt · follow · rotateCam · orbit で別のものを見ても解除)
 //   yun.cam.名前.setFov(度);            視野角 (5 ~ 170 · 最初は 50)
 //   yun.cam.名前.orbit(左右, 上下, 距離);
 //                                       見ている点を中心に周りを回る (oje.orbitCamera と同じ意味 · そのカメラに)

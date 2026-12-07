@@ -19,7 +19,9 @@
 //                                       · 轉動中再次呼叫則從該目標繼續累加
 //   yun.cam.名稱.lookAt("模型 id");     看向該模型 (或 [x, y, z]) — 眼睛不動 · 取消跟隨
 //   yun.cam.名稱.follow("模型 id");     跟隨該模型 — 每幀把它放在中央，保持相同距離 · 方向 (面 id 則為其模型 · UI 不行)
-//   yun.cam.名稱.followOut();           停止跟隨
+//   yun.cam.名稱.followOut();           停止跟隨 · 停止 followObj
+//   yun.cam.名稱.followObj("id");       一直看著該物件的軸心 (jook.setCenter) 或 KefRame 點 — 眼睛不動 · 程式碼 · 物理 · 動畫移動它時也跟著看
+//   yun.followObj("id");                同上 · 主相機 (用 yun.followOut(); 解除 · 用 lookAt · follow · rotateCam · orbit 看別的也會解除)
 //   yun.cam.名稱.setFov(度);            視野角 (5 ~ 170 · 初始 50)
 //   yun.cam.名稱.orbit(左右, 上下, 距離);
 //                                       以注視點為中心環繞 (與 oje.orbitCamera 意義相同 · 作用於該相機)

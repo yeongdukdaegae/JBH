@@ -14,6 +14,14 @@ foreach ($e in @('w0', 'w1', 'w3', 's1', 'k2', 'k3')) { if ($ev -notmatch "\b$e\
 if ($ko -notcontains 'kef done') { Write-Host '✖ 없음: kef done'; $bad++ }
 if ($ko -notcontains 'vec front Z: 1') { Write-Host '✖ 없음: vec front Z: 1 (kef.vec.id.Z)'; $bad++ }
 if ($ko -notcontains 'bone follow: 18 1') { Write-Host '✖ 없음: bone follow: 18 1 (뼈 = 계층 · 코드로 부모를 돌리고 옮기면 자식이 따라옴)'; $bad++ }
+# 카메라 키프레임 (kef.setAnim("cam.default")) · yun.followObj · followOut (0.9.8)
+dist\bin\jdh.exe new project KefCam > $null; Copy-Item tests\fixtures\kefcam-main.jb KefCam\main.jb -Force
+$kc = cmd /c "dist\bin\jdh.exe check KefCam 2>&1"; if ($LASTEXITCODE) { $kc; Write-Host '✖ 카메라 키프레임 시험 파일 검사 실패'; $bad++ }
+dist\bin\jdh.exe build exe KefCam -o KefCam.exe > $null
+if ($LASTEXITCODE) { Write-Host '✖ KefCam EXE 를 만들지 못했습니다'; $bad++ } else {
+  $p = Start-Process .\KefCam.exe -RedirectStandardOutput kefcam-out.txt -RedirectStandardError kefcam-err.txt -PassThru; if (-not $p.WaitForExit(60000)) { $p.Kill() }
+  $co = Get-Content kefcam-out.txt -Encoding utf8; $co; Get-Content kefcam-err.txt -Encoding utf8
+  foreach ($w in @('kefcam ev: c0 c1', 'kefcam done')) { if ($co -notcontains $w) { Write-Host "✖ 없음: $w (카메라 키프레임 · followObj)"; $bad++ } } }
 # 잘못 쓴 줄은 검사 오류 (setCurve 0 · setPose 의 as 빠짐 · KefRame 만 Use)
 New-Item -ItemType Directory -Force KefBad > $null; Copy-Item KefGame\project.jbs KefBad\ -Force
 foreach ($q in @(@('kef.setCurve(["a", "b", "c"], 0);', 'type 0'), @('kef.setPose("x", "a", 0);', 'as ('), @('kef.setPointMovement("x", ["a", "b"], 2, [0, 0, 0], [1, 1, 1], 1);', 'type 2'))) {

@@ -1619,8 +1619,9 @@ static void ojeDrag(void) {
     held = 1; lx = mx; ly = my;
 }
 /* YunMint — obJector 의 3D 카메라 (SeongBin 과 같은 이름 + rotateCam · lookAt · setFov · orbit)
+ *   followObj (0.9.8) = 눈은 그대로 · 매 프레임 그 오브젝트의 피벗 (또는 KefRame 포인트) 을 봄 — followOut · 다른 것을 보면 (lookAt · follow · rotateCam · orbit) 풀림
  *   메인 카메라 = CAM3 그 자체 (oje.setCamera · orbitCamera · orbitDrag 도 메인 카메라에) · 다른 카메라는 사본 · 빛 · 주변광 · 끌기는 카메라와 따로 (바꿔도 그대로) */
-typedef struct { const char *name; Cam3 c; const char *follow; double mf[3], mt[3], ms0, mms; int mv; double rf[3], rt[3], rs0, rms; int rv; } Yun;
+typedef struct { const char *name; Cam3 c; const char *follow, *look; double mf[3], mt[3], ms0, mms; int mv; double rf[3], rt[3], rs0, rms; int rv; } Yun;
 static Yun *YUN; static int nYun, capYun, yunMain = -1, yunOn;
 static Cam3 *ycam(int i) { return i == yunMain ? &CAM3 : &YUN[i].c; }
 static void lookAngles(Cam3 *k, double *a) {   /* 보는 방향의 [위아래, 좌우, 기울임] (도) */
@@ -1632,6 +1633,21 @@ static void lookSet(Cam3 *k, const double *a) {
     double p = fmax(-89.9, fmin(89.9, a[0])) * D2R, y = a[1] * D2R;
     k->at[0] = k->eye[0] + L * cos(p) * sin(y); k->at[1] = k->eye[1] + L * sin(p); k->at[2] = k->eye[2] + L * cos(p) * cos(y); k->roll = a[2];
     camFromEyeK(k);
+}
+static void rotMat(const double *rot, double *R);
+static int yunLookPt(const char *id, double *p) {   /* 오브젝트의 피벗 (jook.setCenter · ModelList 피벗) — 면이면 그 모델 · KefRame 포인트는 그 자리 */
+    Obj *t = obj_get(id); if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner); if (!t || t->kind != OK_M3D || !t->m3) return 0;
+    double R[9], l[3] = {t->m3->boff[0] + t->m3->bcom[0], t->m3->boff[1] + t->m3->bcom[1], t->m3->boff[2] + t->m3->bcom[2]}, w[3]; rotMat(t->m3->rot, R);
+    for (int a = 0; a < 3; a++) w[a] = R[a * 3] * l[0] + R[a * 3 + 1] * l[1] + R[a * 3 + 2] * l[2];
+    p[0] = t->pos[0] + w[0]; p[1] = t->pos[1] + w[1]; p[2] = t->m3->z + w[2]; return 1;
+}
+static int yunLook(Node *c, Env *env, int i, Node *a) {   /* followObj ("id") · followOut (a = NULL) */
+    Yun *y = &YUN[i]; if (!a) { y->look = NULL; y->follow = NULL; return S_OK; }
+    char *tid = strArg(a, env); Obj *g = objOf(tid, a); free(tid);
+    if (g->kind != OK_M3D && g->kind != OK_F3D) RT(a, "followObj 는 3D 오브젝트 · 포인트만 봅니다 ('%s' 은(는) UI)", g->id);
+    y->look = g->id; y->follow = NULL; y->rv = 0; (void)c;
+    Cam3 *k = ycam(i); double at[3]; if (yunLookPt(g->id, at)) { memcpy(k->at, at, sizeof at); camFromEyeK(k); if (i == yunMain) redraw(); }
+    return S_OK;
 }
 static void yunMoveTo(Cam3 *k, const double *e) { for (int q = 0; q < 3; q++) { k->at[q] += e[q] - k->eye[q]; k->eye[q] = e[q]; } }
 static void yunStep(void) {
@@ -1648,6 +1664,7 @@ static void yunStep(void) {
                 if (at[0] != k->at[0] || at[1] != k->at[1] || at[2] != k->at[2]) { for (int q = 0; q < 3; q++) { k->eye[q] += at[q] - k->at[q]; k->at[q] = at[q]; } ch = 1; }
             }
         }
+        if (y->look) { double at[3]; if (yunLookPt(y->look, at) && (at[0] != k->at[0] || at[1] != k->at[1] || at[2] != k->at[2])) { double d = 0; for (int q = 0; q < 3; q++) d += (at[q] - k->eye[q]) * (at[q] - k->eye[q]); if (d > 1e-12) { memcpy(k->at, at, sizeof at); camFromEyeK(k); ch = 1; } } }
         if (ch && i == yunMain) redraw();
     }
 }
@@ -1663,6 +1680,8 @@ static int yunCall(Node *c, Env *env, const char *n) {
         return S_OK;
     }
     if (!yunOn) RT(c, "카메라 기능이 꺼져 있습니다 — 먼저 %s.setUpCam(); 을 실행하십시오", c->lib);
+    if (!c->sub && IS("followObj")) return yunLook(c, env, yunMain, c->args.v[0]);   /* yun.followObj("id") = 메인 카메라 */
+    if (!c->sub && IS("followOut")) return yunLook(c, env, yunMain, NULL);
     char *nm = strArg(c->args.v[0], env);
     if (!*nm || strpbrk(nm, "<>.")) RT(c->args.v[0], "카메라 이름이 올바르지 않습니다 (비어 있거나 < > . 이 들어감): \"%s\"", nm);
     const char *id = jb_in(nm); free(nm);
@@ -1694,7 +1713,7 @@ static int yunCall(Node *c, Env *env, const char *n) {
     if (IS("rotateCam")) {
         double d[3]; mat13(c->args.v[1], env, d); double ms = c->forExpr ? numArg(c->forExpr, env) : 0;
         if (!(ms >= 0)) { char *s = fmt_any(v_num(ms)); RT(c->forExpr, "돌리는 시간은 0 이상이어야 합니다 (받은 값: %s)", s); }
-        double a[3]; if (y->rv) memcpy(a, y->rt, sizeof a); else lookAngles(k, a);   /* 도는 중이면 그 목표에서 더 */
+        y->look = NULL; double a[3]; if (y->rv) memcpy(a, y->rt, sizeof a); else lookAngles(k, a);   /* 도는 중이면 그 목표에서 더 */
         double to[3] = {fmax(-89.9, fmin(89.9, a[0] + d[0])), a[1] + d[1], a[2] + d[2]};
         if (ms == 0) { y->rv = 0; lookSet(k, to); if (i == yunMain) redraw(); return S_OK; }
         lookAngles(k, y->rf); memcpy(y->rt, to, sizeof y->rt); y->rs0 = perf_now(); y->rms = ms; y->rv = 1; return S_OK;
@@ -1702,15 +1721,16 @@ static int yunCall(Node *c, Env *env, const char *n) {
     if (IS("follow")) {
         char *tid = strArg(c->args.v[1], env); Obj *g = objOf(tid, c->args.v[1]); free(tid);
         if (g->kind != OK_M3D && g->kind != OK_F3D) RT(c->args.v[1], "YunMint 카메라는 3D 모델만 따라갑니다 ('%s' 은(는) UI)", g->id);
-        y->follow = g->id; return S_OK;
+        y->follow = g->id; y->look = NULL; return S_OK;
     }
-    if (IS("followOut")) { y->follow = NULL; return S_OK; }
-    if (IS("lookAt")) { double t[3]; yunTarget(c->args.v[1], env, t); y->follow = NULL; y->rv = 0; memcpy(k->at, t, sizeof t); camFromEyeK(k); if (i == yunMain) redraw(); return S_OK; }
+    if (IS("followOut")) return yunLook(c, env, i, NULL);
+    if (IS("followObj")) return yunLook(c, env, i, c->args.v[1]);
+    if (IS("lookAt")) { double t[3]; yunTarget(c->args.v[1], env, t); y->follow = NULL; y->look = NULL; y->rv = 0; memcpy(k->at, t, sizeof t); camFromEyeK(k); if (i == yunMain) redraw(); return S_OK; }
     if (IS("setFov")) { double f = numArg(c->args.v[1], env); if (!(f >= 5 && f <= 170)) RT(c->args.v[1], "시야각은 5 ~ 170 도입니다"); k->fov = f; if (i == yunMain) redraw(); return S_OK; }
     if (IS("orbit")) {
         double yw = numArg(c->args.v[1], env), p = numArg(c->args.v[2], env), d = numArg(c->args.v[3], env);
         if (!(d > 0)) RT(c->args.v[3], "거리는 0 보다 커야 합니다");
-        y->mv = y->rv = 0; k->yaw = yw; k->pitch = fmax(-89, fmin(89, p)); k->dist = d; k->orbit = 1; camOrbitK(k); if (i == yunMain) redraw(); return S_OK;
+        y->mv = y->rv = 0; y->look = NULL; k->yaw = yw; k->pitch = fmax(-89, fmin(89, p)); k->dist = d; k->orbit = 1; camOrbitK(k); if (i == yunMain) redraw(); return S_OK;
     }
     return S_OK;
 }
@@ -6209,7 +6229,7 @@ typedef struct { const char *id; double c0[3], Q0[9], s0[3]; } KLeaf;
 typedef struct { const char *oid; int isGrp; double o0[3], G0[9], pivDef[3]; int *li, nli; } KPart;
 typedef struct { const char *id; int d3; double P0[3], Rw[9], tw[3], lastP[3], lastR[9]; KLeaf *L; int nl; KPart *P; int np; const char **anims; int nanims; } KRig;
 typedef struct { const char *id; KRig *rig; int n; int *li; double (*c)[3], (*Q)[9], (*s)[3]; } KPose;
-typedef struct { KRig *rig; KAnim *A; double t; int alive, dir; const char **up; double *pt; int nup; KPose *to; double (*fc)[3], (*fQ)[9], (*fs)[3]; double pms, pt0; } KInst;
+typedef struct { KRig *rig; KAnim *A; const char *aid; double t; int alive, dir; const char **up; double *pt; int nup; KPose *to; double (*fc)[3], (*fQ)[9], (*fs)[3]; double pms, pt0; } KInst;
 typedef struct { const char *a, *b; double k; } KBone;
 typedef struct { const char *id; double sp; } KSpd;
 static KVec *KV; static int nKV; static const char **KKF; static int nKKF; static KEvq *KEQ; static int nKEQ;
@@ -6638,7 +6658,7 @@ static void kAnimStep(double now, double dt) {
             if (k >= 1) I->alive = 0;
             continue;
         }
-        KAnim *A = I->A; double mx = kAnimMax(A), t0 = I->t, sp = A->speed;
+        if (I->aid) I->A = kAnimOf(I->aid); KAnim *A = I->A; if (!A) { I->alive = 0; continue; } double mx = kAnimMax(A), t0 = I->t, sp = A->speed;   /* KAN 이 늘면 (realloc) 옛 주소가 무효 → id 로 다시 */
         I->t += dt * sp; if (I->t < 0) I->t = 0; if (I->t > mx) I->t = mx;
         for (int j = 0; j < I->nup; j++) { I->pt[j] += dt * sp * kPartSpeed(I->up[j]); if (I->pt[j] < 0) I->pt[j] = 0; if (I->pt[j] > mx) I->pt[j] = mx; }
         for (int p = 0; p < A->np; p++) { double m = A->pms[p]; if ((I->t > t0 && m > t0 && m <= I->t) || (I->t < t0 && m < t0 && m >= I->t)) kefEmit(G->id, A->pid[p]); }
@@ -6649,10 +6669,45 @@ static void kAnimStep(double now, double dt) {
     int w = 0; for (int i = 0; i < nKIN; i++) if (KIN[i].alive) KIN[w++] = KIN[i]; nKIN = w;
     if (nKTOUCH) redraw();
 }
+/* ---- 카메라 애니메이션 (0.9.8): kef.setAnim("cam.이름", "애님") — YunMint 카메라를 키프레임으로
+ *   1 = 눈 자리 [x, y, z] · 2 = 돌림 (X 위아래 · Y 좌우 · Z 기울임 · 도 · 재생 시작 때 방향 기준) · 3 = 배율 (첫 칸) · 4 = 보는 곳 [x, y, z]
+ *   끝에 닿으면 그 자리에 멈춤 (stopAnim 까지 · 시각이 그대로면 다시 쓰지 않아 코드로 더 움직일 수 있음) · followObj 가 켜져 있으면 보는 방향은 followObj 가 이김 */
+typedef struct { const char *cam, *aid; KAnim *A; double t, last; int alive; double e0[3], a0[3], z0; } KCamI;
+static KCamI *KCI; static int nKCI;
+static int kCamIx(const char *owner) {
+    if (!owner || strncmp(owner, "cam.", 4) || !yunOn) return -1; const char *nm = jb_in(owner + 4);
+    for (int i = 0; i < nYun; i++) if (YUN[i].name == nm) return i; return -1;
+}
+static double kAngAt(KAnim *A, const char *part, char ax, double t) {   /* kRotAt 과 같은 셈 (축 하나 · 절대 각) */
+    double ang = 0, prevEnd = 0, best = -1e300;
+    for (int pass = 0; pass < A->ntr; pass++) {
+        KTrack *nx = NULL; double nt = 1e300;
+        for (int i = 0; i < A->ntr; i++) { KTrack *T = &A->tr[i]; if (T->part != part || T->ty != 2 || toupper((unsigned char)T->axis[0]) != ax || T->axis[1]) continue; double t1 = fmin(T->t1, T->t2); if (t1 > best && t1 < nt) { nt = t1; nx = T; } }
+        if (!nx) break; best = nt; double t1 = fmin(nx->t1, nx->t2), t2 = fmax(nx->t1, nx->t2); if (t < t1) break;
+        double k = t2 > t1 ? (t - t1) / (t2 - t1) : 1; if (k > 1) k = 1; k = kEaseK(nx->ease, k); ang = prevEnd + (nx->ang - prevEnd) * k; prevEnd = nx->ang;
+    }
+    return ang;
+}
+static void kCamStep(double dt) {
+    int w = 0;
+    for (int i = 0; i < nKCI; i++) {
+        KCamI *I = &KCI[i]; int ix = kCamIx(I->cam); if (!I->alive || ix < 0) continue; KCI[w++] = *I; I = &KCI[w - 1];
+        KAnim *A = I->A = kAnimOf(I->aid); if (!A) { w--; continue; } double mx = kAnimMax(A), t0 = I->t; I->t += dt * A->speed; if (I->t < 0) I->t = 0; if (I->t > mx) I->t = mx;
+        for (int p = 0; p < A->np; p++) { double m = A->pms[p]; if ((I->t > t0 && m > t0 && m <= I->t) || (I->t < t0 && m < t0 && m >= I->t)) kefEmit(I->cam, A->pid[p]); }
+        if (I->t == I->last) continue; I->last = I->t;
+        Cam3 *k = ycam(ix); const char *pt = A->owner; double e[3], v[3], a[3];
+        memcpy(e, I->e0, sizeof e); kTrackVal(A, pt, 1, I->t, e, 3); yunMoveTo(k, e);
+        if (kTrackVal(A, pt, 3, I->t, v, 3) && v[0] > 0) k->zoom = v[0];
+        if (kTrackVal(A, pt, 4, I->t, v, 3)) { memcpy(k->at, v, sizeof v); camFromEyeK(k); }
+        else { a[0] = I->a0[0] + kAngAt(A, pt, 'X', I->t); a[1] = I->a0[1] + kAngAt(A, pt, 'Y', I->t); a[2] = I->a0[2] + kAngAt(A, pt, 'Z', I->t); lookSet(k, a); }
+        if (ix == yunMain) redraw();
+    }
+    nKCI = w;
+}
 static void kefStep(void) {
-    if (!nKRT && !nKIN) { kefLast = -1; nKDRV = 0; return; }
+    if (!nKRT && !nKIN && !nKCI) { kefLast = -1; nKDRV = 0; return; }
     double now = perf_now(), dt = kefLast < 0 ? 0 : now - kefLast; if (dt > 100) dt = 100; kefLast = now;
-    kRouteStep(now); kAnimStep(now, dt);
+    kRouteStep(now); kAnimStep(now, dt); kCamStep(dt);
     nKDRV = 0; for (int i = 0; i < nKIN && nKDRV < 64; i++) if (KIN[i].alive) { Obj *o = obj_get(KIN[i].rig->id); if (o) KDRV[nKDRV++] = o; }
 }
 static void kStrList(Node *a, Env *env, const char **out, int cap, int *n, Node *c, int want) {
@@ -6718,7 +6773,9 @@ static int kefCall(Node *c, Env *env, const char *n) {
     if (IS("setAnim")) {
         const char *obj = idArg(c, 0, env), *aid = idArg(c, 1, env); if (!*aid) RT(c, "애니메이션 id 가 비어 있습니다");
         KAnim *A = kAnimOf(aid); if (A && A->owner != obj) RT(c, "애니메이션 '%s' 은(는) 이미 '%s' 의 것입니다 (다른 오브젝트에 쓰려면 kef.copyAnimTo)", aid, A->owner);
+        if (!strncmp(obj, "cam.", 4) && kCamIx(obj) < 0) RT(c->args.v[0], "카메라 '%s' 이(가) 없습니다 (YunMint: yun.setUpCam(); 뒤 \"cam.default\" · yun.setCam(\"%s\"); 로 만든 \"cam.이름\")", obj + 4, obj + 4);
         if (!A) { A = KGROW(KAN, nKAN); A->id = aid; A->owner = obj; A->speed = 1; }
+        if (kCamIx(obj) >= 0) return S_OK;   /* 카메라 애니메이션 = 틀 (rig) 없음 */
         kRigAdd(kRigOf(obj, 1, c), aid); return S_OK;
     }
     if (IS("setPoint")) {
@@ -6732,7 +6789,10 @@ static int kefCall(Node *c, Env *env, const char *n) {
         const char *part = idArg(c, 0, env), *L[2]; int nl; kStrList(c->args.v[1], env, L, 2, &nl, c, 2); int ty = (int)numArg(c->args.v[2], env);
         KAnim *A = NULL; for (int i = nKAN - 1; i >= 0 && !A; i--) if (!isnan(kPointMs(&KAN[i], L[0])) && !isnan(kPointMs(&KAN[i], L[1]))) A = &KAN[i];
         if (!A) RT(c->args.v[1], "포인트 '%s' · '%s' 이(가) 같은 애니메이션에 없습니다 (kef.setPoint(\"id\", \"애님\", ms); 로 먼저 만듭니다)", L[0], L[1]);
-        if (!kPartObj(part)) RT(c->args.v[0], "파트 '%s' 의 오브젝트가 없습니다 (\"묶음.부분\" 꼴이면 '.' 뒤의 id 를 찾습니다)", part);
+        int cam = kCamIx(A->owner) >= 0; if (cam && part != A->owner) RT(c->args.v[0], "카메라 애니메이션 '%s' 의 파트는 \"%s\" 입니다 (받은 값: %s)", A->id, A->owner, part);
+        if (cam && ty == 2 && c->args.n == 7) { const char *ax = idArg(c, 3, env); if (strlen(ax) != 1 || !strchr("XYZxyz", ax[0])) RT(c->args.v[3], "카메라 회전 축은 \"X\" (위아래) · \"Y\" (좌우) · \"Z\" (기울임) 입니다 (받은 값: %s)", ax); }
+        if (cam && !d3) RT(c, "카메라 애니메이션은 3D 장면 (obJector · YunMint) 에서 씁니다");
+        if (!cam && !kPartObj(part)) RT(c->args.v[0], "파트 '%s' 의 오브젝트가 없습니다 (\"묶음.부분\" 꼴이면 '.' 뒤의 id 를 찾습니다)", part);
         if (ty < 1 || ty > 4) RT(c->args.v[2], "type 은 1 (위치) · 2 (회전) · 3 (크기) · 4 (피벗) 입니다");
         KTrack *T = KGROW(A->tr, A->ntr); T->part = part; T->p1 = L[0]; T->p2 = L[1]; T->ty = ty; T->t1 = kPointMs(A, L[0]); T->t2 = kPointMs(A, L[1]);
         if (ty == 2) {
@@ -6749,21 +6809,32 @@ static int kefCall(Node *c, Env *env, const char *n) {
     }
     if (IS("playAnim")) {
         const char *obj = idArg(c, 0, env), *aid = idArg(c, 1, env); KAnim *A = kAnimOf(aid); if (!A) RT(c, "애니메이션 '%s' 이(가) 없습니다", aid);
+        int ci = kCamIx(obj);
+        if (ci >= 0) {   /* 카메라: 지금 자리 · 방향 · 배율이 쉼 틀 (돌림의 기준) · 다시 재생 = 처음부터 (빠르기가 음수면 끝에서) */
+            if (A->owner != obj) RT(c, "애니메이션 '%s' 은(는) '%s' 의 것입니다", aid, A->owner);
+            for (int i = 0; i < nKCI; i++) if (KCI[i].cam == obj) KCI[i].alive = 0;
+            KCamI *I = KGROW(KCI, nKCI); Cam3 *k = ycam(ci); I->cam = obj; I->aid = aid; I->A = A; I->alive = 1; I->t = A->speed < 0 ? kAnimMax(A) : 0; I->last = NAN;
+            memcpy(I->e0, k->eye, sizeof I->e0); lookAngles(k, I->a0); I->z0 = k->zoom; YUN[ci].mv = YUN[ci].rv = 0; YUN[ci].follow = NULL;
+            if (A->speed >= 0) for (int p = 0; p < A->np; p++) if (A->pms[p] == 0) kefEmit(obj, A->pid[p]);
+            if (kefLast < 0) kefLast = perf_now(); kCamStep(0); return S_OK;
+        }
         KRig *G = kRigOf(obj, 0, c); if (!G || !kRigHas(G, aid)) RT(c, "'%s' 은(는) 애니메이션 '%s' 을(를) 받지 않았습니다 (kef.setAnim · kef.copyAnimTo)", obj, aid);
         int dir = A->speed < 0 ? -1 : 1;
-        for (int i = 0; i < nKIN; i++) if (KIN[i].alive && KIN[i].rig == G && KIN[i].A == A && !KIN[i].to && KIN[i].dir != dir) {   /* 도는 중에 방향을 바꿔 다시 재생 = 그 자리에서 거꾸로 (처음으로 튀지 않음) */
+        for (int i = 0; i < nKIN; i++) if (KIN[i].alive && KIN[i].rig == G && KIN[i].aid == A->id && !KIN[i].to && KIN[i].dir != dir) {   /* 도는 중에 방향을 바꿔 다시 재생 = 그 자리에서 거꾸로 (처음으로 튀지 않음) */
             KIN[i].dir = dir; if (kefLast < 0) kefLast = perf_now(); return S_OK;
         }
-        for (int i = 0; i < nKIN; i++) if (KIN[i].rig == G && KIN[i].A == A) KIN[i].alive = 0;
+        for (int i = 0; i < nKIN; i++) if (KIN[i].rig == G && KIN[i].aid == A->id) KIN[i].alive = 0;
         int w = 0; for (int i = 0; i < nKIN; i++) if (KIN[i].alive) KIN[w++] = KIN[i]; nKIN = w;
-        KInst *I = KGROW(KIN, nKIN); I->rig = G; I->A = A; I->alive = 1; I->dir = dir; I->t = dir < 0 ? kAnimMax(A) : 0; kInstParts(I);
+        KInst *I = KGROW(KIN, nKIN); I->rig = G; I->A = A; I->aid = A->id; I->alive = 1; I->dir = dir; I->t = dir < 0 ? kAnimMax(A) : 0; kInstParts(I);
         if (dir > 0) for (int p = 0; p < A->np; p++) if (A->pms[p] == 0) kefEmit(G->id, A->pid[p]);
         if (kefLast < 0) kefLast = perf_now();
         return S_OK;
     }
     if (IS("stopAnim")) {
-        const char *obj = idArg(c, 0, env); const char *aid = c->args.n == 2 ? idArg(c, 1, env) : NULL; KRig *G = kRigOf(obj, 0, c); if (!G) return S_OK;
-        int w = 0; for (int i = 0; i < nKIN; i++) if (!(KIN[i].rig == G && (!aid || (KIN[i].A && KIN[i].A->id == aid)))) KIN[w++] = KIN[i]; nKIN = w; return S_OK;
+        const char *obj = idArg(c, 0, env); const char *aid = c->args.n == 2 ? idArg(c, 1, env) : NULL;
+        for (int i = 0; i < nKCI; i++) if (KCI[i].cam == obj && (!aid || KCI[i].A->id == aid)) KCI[i].alive = 0;
+        KRig *G = kRigOf(obj, 0, c); if (!G) return S_OK;
+        int w = 0; for (int i = 0; i < nKIN; i++) if (!(KIN[i].rig == G && (!aid || KIN[i].aid == aid))) KIN[w++] = KIN[i]; nKIN = w; return S_OK;
     }
     if (IS("setSpeed")) {
         double sp = numArg(c->args.v[0], env); const char *id = idArg(c, 1, env); KAnim *A = kAnimOf(id);

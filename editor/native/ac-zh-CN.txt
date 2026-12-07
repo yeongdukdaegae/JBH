@@ -333,7 +333,9 @@ SeongBin	cam	keyword	摄像机	cam.	seo.cam.名称.setZoom / moveCamto / follow 
 YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 开启 3D 相机功能
 YunMint	setCam	func	("名称")	setCam("$0");	YunMint · 创建 3D 相机
 YunMint	setMainCamas	func	("名称")	setMainCamas("$0");	YunMint · 主相机
-YunMint	cam	keyword	相机	cam.	yun.cam.名称.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
+YunMint	followObj	func	("id")	followObj("$0");	YunMint · 主相机一直看着该对象的轴心 · 点
+YunMint	followOut	func	()	followOut();$0	YunMint · 解除 followObj · follow
+YunMint	cam	keyword	相机	cam.	yun.cam.名称.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
 jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 盒子物体 (附加 · 否则为墙)
 jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球物体
 jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 触发器 (不碰撞)

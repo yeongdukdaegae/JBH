@@ -48,6 +48,13 @@
 //   · 值的參考系 = setAnim 時的位置 — 物件被物理 · 程式碼移動時參考系隨之移動
 //   · 兩個動畫移動同一部件時，後開始的優先
 //
+// ── 相機關鍵影格 (YunMint · 0.9.8) ──
+//   kef.setAnim("cam.名稱", "animid");     YunMint 相機接收的動畫 (在 yun.setUpCam(); 之後 · "cam.default" = 第一個相機)
+//   部件只有 "cam.名稱" — type 1 = 眼睛位置 [x, y, z] · 2 = 旋轉 ("X" 上下 · "Y" 左右 · "Z" 傾斜 · 以開始播放時的方向為基準)
+//                            3 = 倍率 ([倍率, 倍率, 倍率] · 第一個值) · 4 = 注視點 [x, y, z] (有則代替旋轉)
+//   kef.playAnim("cam.名稱", "animid");  ·  kef.stopAnim · kef.setSpeed · kef.event("cam.名稱") 同樣可用 (沒有姿勢)
+//   · 到達末尾後停在那裡 — 之後可用 yun 命令繼續移動 · followObj 開啟時注視方向以 followObj 為準
+//
 // ── 姿勢 ───────────────────────────────
 //   kef.setPose("objid", "animid", ms) as ("poseid");   儲存該時刻各部件 (樞軸 · 位置 · 旋轉 · 大小)
 //   kef.loadPose("objid", "poseid") for ms;              在 ms 內過渡到該姿勢 (省略 for 則立即)

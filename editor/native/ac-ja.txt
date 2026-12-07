@@ -333,7 +333,9 @@ SeongBin	cam	keyword	カメラ	cam.	seo.cam.名前.setZoom / moveCamto / follow 
 YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 3D カメラ機能をオン
 YunMint	setCam	func	("名前")	setCam("$0");	YunMint · 3D カメラを作成
 YunMint	setMainCamas	func	("名前")	setMainCamas("$0");	YunMint · メインカメラ
-YunMint	cam	keyword	カメラ	cam.	yun.cam.名前.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / setFov / orbit
+YunMint	followObj	func	("id")	followObj("$0");	YunMint · メインカメラがそのオブジェクトのピボット · ポイントを見続ける
+YunMint	followOut	func	()	followOut();$0	YunMint · followObj · follow を解除
+YunMint	cam	keyword	カメラ	cam.	yun.cam.名前.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
 jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 箱の体 (付ける · なければ壁)
 jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球の体
 jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · トリガー (ぶつからない)
