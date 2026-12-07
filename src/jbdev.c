@@ -4422,6 +4422,21 @@ static void emuShot(void) {
       stPump(1200); void *t[2] = {(void *)L"mint", NULL}; EnumChildWindows(hMain, emuFindTxt, (LPARAM)t);
       logLine(L"[emushot] edit btn=%d game=%d sel=%d", eb, g[1] != NULL, t[1] != NULL); emuShotSave(L"edit");
       logLine(L"[emushot] editoff=%d", emuClick(L"편집 끝")); stPump(500); }
+    {   /* (0.10.0) 게임 화면 우클릭 = 오버레이 — 진짜 마우스 (SendInput) · 먼저 편집기에 포커스 (게임 창을 활성화하는 첫 클릭이 버려지던 것) → 민트 상자 우클릭 → 빈 곳 우클릭 = 닫기 */
+        typedef int (*ECtl)(const char *, char *, int); HMODULE em = phPlugin(L"emulator"); ECtl ec = em ? (ECtl)(void *)GetProcAddress(em, "emulator_ctl") : NULL;
+        void *g[2] = {(void *)L"SDL_app", NULL}; EnumChildWindows(hMain, emuFindCls, (LPARAM)g); char st[256] = "-", st2[256] = "-";
+        if (g[1] && ec) {
+            RECT r; GetClientRect((HWND)g[1], &r); int mn = r.right < r.bottom ? r.right : r.bottom;
+            POINT a = {r.right / 2, r.bottom / 2 - 40 * mn / 360}, b = {6, 6}; ClientToScreen((HWND)g[1], &a); ClientToScreen((HWND)g[1], &b);
+            for (int k = 0; k < 2; k++) {
+                SetForegroundWindow(hMain); SetFocus(hEdit); stPump(300); SetCursorPos(k ? b.x : a.x, k ? b.y : a.y); stPump(150);
+                INPUT in[2]; memset(in, 0, sizeof in); in[0].type = in[1].type = INPUT_MOUSE; in[0].mi.dwFlags = MOUSEEVENTF_RIGHTDOWN; in[1].mi.dwFlags = MOUSEEVENTF_RIGHTUP;
+                SendInput(1, &in[0], sizeof(INPUT)); stPump(80); SendInput(1, &in[1], sizeof(INPUT)); stPump(1200);
+                if (!k) { ec("state", st, sizeof st); emuShotSave(L"ovl"); } else ec("state", st2, sizeof st2);
+            }
+            for (char *q = st; *q; q++) if (*q == '\t') *q = ' '; for (char *q = st2; *q; q++) if (*q == '\t') *q = ' ';
+        }
+        logLine(L"[emushot] rclick game=%d state=%hs close=%hs", g[1] != NULL, st, st2); }
     {   /* (0.9.7a) JDH_EMUSEL=id: 전체화면 + 편집 + 피벗 도구로 그 오브젝트 (묶음이면 부분 관절 점) 를 고른 그림 */
         wchar_t sel[64]; DWORD sl = GetEnvironmentVariableW(L"JDH_EMUSEL", sel, 64);
         typedef int (*ECtl)(const char *, char *, int); HMODULE em = phPlugin(L"emulator"); ECtl ec = em ? (ECtl)(void *)GetProcAddress(em, "emulator_ctl") : NULL;

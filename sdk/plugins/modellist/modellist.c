@@ -30,8 +30,24 @@
 #include <math.h>
 #include "../../../runtime/src/shapes.h"   /* (0.9.8) 부드러운 모델링 — 실행기와 같은 코드로 미리 보기 */
 
+/* (0.10.0) LayerCake = 같은 소스를 -DLAYERCAKE 로 만든 2D 전용 판 (DisPlayer · colliders · 레이어) — 따로 설치 (ModelList 의 2D 모드는 그대로) */
+#ifdef LAYERCAKE
+#define PL_ID L"layercake"
+#define PL_NAME L"LayerCake"
+#define PL_ICON L"\u25A4"
+#define PL_KEY L"Ctrl+Shift+L"
+#define PL_CLS(x) L"JBLayerCake" x
+#define LAYERCAKE_ON 1
+#else
+#define PL_ID L"modellist"
+#define PL_NAME L"ModelList"
+#define PL_ICON L"\u25C6"
+#define PL_KEY L"Ctrl+Shift+M"
+#define PL_CLS(x) L"JBModelList" x
+#define LAYERCAKE_ON 0
+#endif
 static const JdhHost *H;
-static const wchar_t *T(const wchar_t *key) { return jdhTr(H, L"modellist", key, key); }
+static const wchar_t *T(const wchar_t *key) { return jdhTr(H, PL_ID, key, key); }
 static HWND SIDE, VW, PREV; static WNDPROC OLDSIDE;
 static HFONT FN, FB; static int DPI = 96;
 static int S(int v) { return MulDiv(v, DPI, 96); }
@@ -45,6 +61,7 @@ typedef struct {
     char fcol[6][8], tex[6][200];
     int nv, nf; float v[MV][3]; short f[MF][8]; unsigned char fk[MF];   /* 다각형 (setMesh) · 면 번호는 0 부터 · 넷째 -1 = 삼각형 · fk = 면의 꼭짓점 수 (setSurface · 0 = setMesh 규칙) */
     int hid; char shp[16]; double prm[4]; int npr, smo, nbl, res, ncv; float bl[32][4], cv[8][3];   /* (0.9.8) shp = setShape 도형 · prm = 값 (npr 개) · smo = setSmooth + 2 (0 = 부르지 않음) · bl = 메타볼 [x y z r] · 회전체 [반지름 높이] (nbl 개) · res = 촘촘함 · 둘레 칸 · cv = 면 곡선 [면 높이 이징] (setFaceCurve · ncv 개 · 차례대로) */
+    int layer;   /* (0.10.0) 2D 레이어 (dis.setObjLayer · 클수록 위) */
     HTREEITEM ti;
 } Node;
 static Node *ND; static int NN, CAPN, SELN = -1, ONLY, COLV, FULL, FACE;   /* FACE = 색 칸이 바꿀 면 (0 = 전체 · 1 ~ 6) */
@@ -170,6 +187,7 @@ static void fitView(void) {
 static void treeBuild(void);
 static void propLoad(void);
 static void refresh(int tree) { if (tree) treeBuild(); propLoad(); InvalidateRect(PREV, NULL, FALSE); }
+static void layerStep(int d);
 static void kBoneLine(int reset, const char *a, const char *b, double k);
 static int loadText(const char *txt) {
     NN = 0; SELN = -1; kBoneLine(1, NULL, NULL, 0);
@@ -287,6 +305,7 @@ static void emitPart2(Buf *b, int i, const char *ds, const char *cl, const char 
         bput(b, "%s.importFile(\"%s\") save as (\"%s\");\r\n%s.setObjTexture(\"%s\", \"%s\", [0, 0], [%d, %d]);\r\n", mg, n->tex[0], nm, mg, n->id, nm, w, h); }
     if (n->body == 1) { double c0[2] = {n->p[0] + n->bo[0], n->p[1] + n->bo[1]}; bput(b, "%s.setCollider(%s, %s, \"%s\", %g, %s);\r\n", cl, g2(c0, a), g2(n->bs, c), n->id, n->rest, n->nograv ? "false" : "true");
         if (fabs(n->cm[0]) + fabs(n->cm[1]) > 1e-9) bput(b, "%s.setCenter(\"%s\", %s);\r\n", cl, n->id, g2(n->cm, a)); }
+    if (n->layer) bput(b, "%s.setObjLayer(\"%s\", %d);\r\n", ds, n->id, n->layer);
     if (fabs(n->r[2]) > 1e-9) bput(b, "%s.rotateObj(\"%s\", %g, 0);\r\n", ds, n->id, n->r[2]);
 }
 static int emitBones(Buf *b, const char *kf);   /* 뼈 (kef.setBone) 도 코드로 (아래 KefRame 쪽) */
@@ -297,7 +316,7 @@ static int emitAll(Buf *b, int full, int *uses) {   /* full = 파일 (Use 줄 + 
     int u = 0, lines = 0;
     if (DIM2) { char ds[40], cl[40]; wchar_t *t2 = !full && H && H->text ? H->text() : NULL; aliasOf(t2, L"DisPlayer", "dis", ds, sizeof ds); aliasOf(t2, L"colliders", "col", cl, sizeof cl); if (t2 && H->free) H->free(t2);
         for (int i = 0; i < NN; i++) { if (!inSel(i)) continue; if (ND[i].body) u |= 1; if (ND[i].tex[0][0]) u |= 2; }
-        if (full) { bput(b, "Use DisPlayer call %s;\r\n", ds); if (u & 1) bput(b, "Use colliders call %s;\r\n", cl); if (u & 2) bput(b, "Use Magellan call %s;\r\n", mg); bput(b, "\r\n// ModelList (2D)\r\nrun{\r\n    %s.setupObject();\r\n", ds); }
+        if (full) { bput(b, "Use DisPlayer call %s;\r\n", ds); if (u & 1) bput(b, "Use colliders call %s;\r\n", cl); if (u & 2) bput(b, "Use Magellan call %s;\r\n", mg); bput(b, LAYERCAKE_ON ? "\r\n// LayerCake\r\nrun{" : "\r\n// ModelList (2D)\r\nrun{\r\n    %s.setupObject();\r\n", ds); }
         size_t st2 = b->n; for (int i = 0; i < NN; i++) if (!isGroup(i) && inSel(i)) emitPart2(b, i, ds, cl, mg);
         for (size_t q = st2; q < b->n; q++) if (b->s[q] == '\n') lines++;
         if (full) { Buf o = {0}; bput(&o, "%.*s", (int)st2, b->s); const char *p = b->s + st2; while (*p) { const char *e = strchr(p, '\n'); int L = e ? (int)(e - p + 1) : (int)strlen(p); bput(&o, "    %.*s", L, p); p += L; } bput(&o, "}\r\n"); free(b->s); *b = o; }
@@ -354,13 +373,13 @@ static int parseCode(const char *src) {
     static char imp[64][2][200]; int nimp = 0;   /* importFile 이름 → 경로 */
     static const char *names[] = {".setCube(", ".setSphere(", ".setPlane(", ".setMesh(", ".setModel(", ".setRotation(", ".setObjColor(", ".setBox(", ".setBall(", ".setCenter(", ".setMassCenter(", ".groupizeObj(", ".importFile(", ".setObjTexture(",
                                   ".setObject(", ".setObjCyl(", ".setObjPlg(", ".rotateObj(", ".setCollider(", ".setColider(", ".setObjScale(",
-                                  ".setShape(", ".setLathe(", ".setBlob(", ".setSurface(", ".setSmooth(", ".setFaceCurve("};   /* 21 ~ 26 = (0.9.8) 부드러운 모델링 */
+                                  ".setShape(", ".setLathe(", ".setBlob(", ".setSurface(", ".setSmooth(", ".setFaceCurve(", ".setObjLayer("};   /* 27 = (0.10.0) 2D 레이어 */   /* 21 ~ 26 = (0.9.8) 부드러운 모델링 */
     for (const char *ln = src; ln && *ln; ) {
         const char *e = strchr(ln, '\n'); size_t L = e ? (size_t)(e - ln + 1) : strlen(ln);
         char *b = malloc(L + 1); memcpy(b, ln, L); b[L] = 0; ln = e ? e + 1 : NULL;
         { int inq = 0; for (char *q = b; *q; q++) { if (*q == '"') inq = !inq; else if (!inq && q[0] == '/' && q[1] == '/') { *q = 0; break; } } }
-        for (int w = 0; w < 27; w++) { char *q = strstr(b, names[w]); if (!q) continue;
-            if (DIM2 ? (w <= 5 || w == 7 || w == 8 || w == 11 || w >= 21) : (w >= 14 && w < 21)) continue;   /* 모드에 맞는 줄만 */
+        for (int w = 0; w < 28; w++) { char *q = strstr(b, names[w]); if (!q) continue;
+            if (DIM2 ? (w <= 5 || w == 7 || w == 8 || w == 11 || (w >= 21 && w != 27)) : ((w >= 14 && w < 21) || w == 27)) continue;   /* 모드에 맞는 줄만 */
             Arg A[64]; int n = callArgs(q + strlen(names[w]), A, 64);   /* groupizeObj 는 부분 64 개까지 (엔진과 같음) */
             if (w == 14 && n >= 3 && A[0].t == 2 && A[1].t == 1) { Node *d = nodeFor(A[1].s, "rect"); d->p[0] = A[0].v[0]; d->p[1] = A[0].v[1]; d->p[2] = 0; if (A[2].t == 2) { d->s[0] = A[2].v[0]; d->s[1] = A[2].v[1]; d->s[2] = 1; } if (n > 3 && A[3].t == 1 && A[3].s[0] == '#') snprintf(d->color, 8, "%s", A[3].s); got++; }
             else if (w == 15 && n >= 3 && A[0].t == 2 && A[1].t == 1) { Node *d = nodeFor(A[1].s, "circle"); d->p[0] = A[0].v[0]; d->p[1] = A[0].v[1]; d->p[2] = 0; d->s[0] = d->s[1] = 2 * A[2].v[0]; d->s[2] = 1; if (n > 3 && A[3].t == 1 && A[3].s[0] == '#') snprintf(d->color, 8, "%s", A[3].s); got++; }
@@ -385,6 +404,7 @@ static int parseCode(const char *src) {
                 d->sides = 0; if (n > 5 && A[5].t == 1 && A[5].s[0] == '#') snprintf(d->color, 8, "%s", A[5].s); got++; }
             else if (w == 26 && n >= 4 && A[0].t == 1 && A[1].t == 0 && A[2].t == 0 && A[3].t == 0) { int i = findN(A[0].s); if (i >= 0 && ND[i].ncv < 8) { float *c = ND[i].cv[ND[i].ncv++]; c[0] = (float)A[1].v[0]; c[1] = (float)A[2].v[0]; c[2] = (float)A[3].v[0]; } }
             else if (w == 25 && n >= 2 && A[0].t == 1 && A[1].t == 0) { int i = findN(A[0].s); if (i >= 0) { int lv = (int)A[1].v[0]; ND[i].smo = lv < -1 ? 1 : lv > 4 ? 6 : lv + 2; } }
+            else if (w == 27 && n >= 2 && A[0].t == 1 && A[1].t == 0) { int i = findN(A[0].s); if (i >= 0) ND[i].layer = (int)A[1].v[0]; }
             else if (w == 20 && n >= 2 && A[0].t == 1 && A[1].t == 2) { int i = findN(A[0].s); if (i >= 0) { ND[i].s[0] = A[1].v[0]; ND[i].s[1] = A[1].v[1]; } }
             if (w <= 4 && n >= 3 && A[0].t == 2 && A[2].t == 1) {
                 static const char *K[] = {"cube", "sphere", "plane", "mesh"}; char kd[48]; if (w == 4) snprintf(kd, sizeof kd, "model:%s", n >= 4 && A[3].t == 1 ? A[3].s : "?"); else snprintf(kd, sizeof kd, "%s", K[w]);
@@ -696,6 +716,7 @@ static void applyField(int f, const wchar_t *txt) {
         const char *cur = FACE > 0 && n->fcol[FACE - 1][0] ? n->fcol[FACE - 1] : n->color; if (!_stricmp(u, cur)) return;
         if (hexC(u, 0xFFFFFFFF) == 0xFFFFFFFF) return; snap();
         if (FACE > 0) snprintf(n->fcol[FACE - 1], 8, "%s", u); else { snprintf(n->color, 8, "%s", u); memset(n->fcol, 0, sizeof n->fcol); } refresh(0); return; }
+    if (f == 31) { char *e; long v = strtol(u, &e, 10); if (e == u || v == n->layer) return; snap(); ND[SELN].layer = (int)v; refresh(0); return; }   /* (0.10.0) 레이어 */
     if (f == 26 || f == 29 || f == 30) { double q[4]; int k = sscanf(u, "%lf %lf %lf %lf", &q[0], &q[1], &q[2], &q[3]); if (k < 0) k = 0;   /* (0.9.8) 값 여럿 (띄어 씀) */
         if (f == 26 && hasPts(n)) { if (k < 1) return; int r = (int)q[0], bl = !strcmp(n->kind, "blob"); if (r < (bl ? 6 : 3)) r = bl ? 6 : 3; if (r > (bl ? 96 : 128)) r = bl ? 96 : 128; if (r == n->res) return; snap(); ND[SELN].res = r; }
         else if (f == 26) { if (strcmp(n->kind, "shape")) return; snap(); n = &ND[SELN]; n->npr = k; for (int z = 0; z < k; z++) n->prm[z] = q[z]; }
@@ -845,7 +866,8 @@ static void setFull(int on) { FULL = on; if (H->sideMax) H->sideMax(SIDE, on ? 2
 /* 2D ↔ 3D: 노드 묶음을 따로 둠 (바꿔 끼움) · 2D 는 늘 전체화면 (나오면 전 상태로) · 되돌리기는 비움 */
 static Node *ND_O; static int NN_O, CAPN_O, SELN_O = -1, FULL_O; static double CAM_O[6] = {0.6, 0.45, 0, 0, 0, 0}, RAD_O = 1;
 static void setDim(int two) {
-    two = !!two; if (two == DIM2) { if (two && !FULL) setFull(1); return; }
+    two = !!two; if (LAYERCAKE_ON) { if (!two && H) H->status(T(L"M_NO3D")); return; }   /* LayerCake = 2D 만 (3D 는 ModelList) */
+    if (two == DIM2) { if (two && !FULL) setFull(1); return; }
     Node *t = ND; ND = ND_O; ND_O = t; int a = NN; NN = NN_O; NN_O = a; a = CAPN; CAPN = CAPN_O; CAPN_O = a; a = SELN; SELN = SELN_O; SELN_O = a;
     double c[6] = {YAW, PIT, DIST, CEN[0], CEN[1], CEN[2]}, r = RAD; YAW = CAM_O[0]; PIT = CAM_O[1]; DIST = CAM_O[2]; CEN[0] = CAM_O[3]; CEN[1] = CAM_O[4]; CEN[2] = CAM_O[5]; RAD = RAD_O; memcpy(CAM_O, c, sizeof c); RAD_O = r;
     for (int k = 0; k < NU; k++) free(UNDO[k].n); NU = 0; FACE = 0; GDRAG = -1;
@@ -924,7 +946,7 @@ static void nodeTris(int i) {
     if (SELN >= 0 && !ONLY) for (int k = i; k >= 0 && !sel; k = ND[k].par) if (k == SELN) sel = 1;
     CUR_N = i; CUR_F = 0; CUR_T = n->tex[0][0] != 0;
     if (is2k(n->kind)) {   /* 2D: 가운데에서 부채꼴 */
-        double L[40][3]; int k = 0; Z2 = NN - i; COLORREF c = base;
+        double L[40][3]; int k = 0; Z2 = NN - i - n->layer * 100000.0; COLORREF c = base;   /* 레이어가 클수록 위 · 같으면 먼저 만든 것이 아래 (엔진과 같음) */
         if (!strcmp(n->kind, "rect")) { static const double Q[4][2] = {{-.5, -.5}, {.5, -.5}, {.5, .5}, {-.5, .5}}; for (k = 0; k < 4; k++) { L[k][0] = Q[k][0]; L[k][1] = Q[k][1]; L[k][2] = 0; } }
         else if (!strcmp(n->kind, "circle")) for (k = 0; k < 36; k++) { L[k][0] = .5 * cos(k * M_PI / 18); L[k][1] = .5 * sin(k * M_PI / 18); L[k][2] = 0; }
         else for (k = 0; k < n->nv && k < 4; k++) { L[k][0] = n->v[k][0]; L[k][1] = n->v[k][1]; L[k][2] = 0; }
@@ -1119,7 +1141,7 @@ static void valChip(HDC dc, int l, int t, int r, int b, int f, double v, COLORRE
     if (axis) { RECT q = {l, t + S(3), l + S(2), b - S(3)}; HBRUSH br = CreateSolidBrush(axis); FillRect(dc, &q, br); DeleteObject(br); }
 }
 static void drawProp2(HDC dc, int W, int H_) {   /* 2D: id · 위치 x y · 돌림 · 크기 · 색 · 몸 (콜라이더) · 콜라이더 크기 · 무게 중심 · 꼭짓점 수 */
-    Node *n = &ND[SELN]; int rows = 6 + (n->body ? 2 : 0) + (n->sides ? 1 : 0), rh = S(22);
+    Node *n = &ND[SELN]; int rows = 7 + (n->body ? 2 : 0) + (n->sides ? 1 : 0), rh = S(22);
     int x = SW_() + S(6), w = W - x - S(6); if (w > S(270)) w = S(270); if (w < S(150)) return;
     int ph = S(6) + rows * (rh + S(3)) + S(4), y = H_ - S(26) - ph; if (y < TREEB + S(6)) y = TREEB + S(6);
     glass(dc, x, y, x + w, y + ph, H->color(JDH_C_PANEL), 205); addHit(x, y, x + w, y + ph, K_PANEL, 0);
@@ -1136,6 +1158,8 @@ static void drawProp2(HDC dc, int W, int H_) {   /* 2D: id · 위치 x y · 돌�
     { LABEL(L"P_COLOR"); wchar_t hx[16]; MultiByteToWideChar(CP_UTF8, 0, n->color, -1, hx, 16); hx[15] = 0;
       RECT q = {cx, ry + S(2), cx + rh - S(4), ry + rh - S(2)}; HBRUSH br = CreateSolidBrush(hexC(n->color, RGB(208, 208, 208))); FillRect(dc, &q, br); DeleteObject(br); HBRUSH fr = CreateSolidBrush(H->color(JDH_C_DIM)); FrameRect(dc, &q, fr); DeleteObject(fr); addHit(q.left, q.top, q.right, q.bottom, K_VAL, 21);
       chip(dc, cx + rh, ry, cx + cw + S(3) + cw, ry + rh, hx, 0, isHov(K_VAL, 23), K_VAL, 23); ry += rh + S(3); }
+    { LABEL(L"P_LAYER"); wchar_t ly[16]; _snwprintf(ly, 16, L"%d", n->layer); ly[15] = 0; chip(dc, cx, ry, cx + cw, ry + rh, ly, 0, isHov(K_VAL, 31), K_VAL, 31);   /* (0.10.0) 레이어 · [ ] 키로 내리고 올림 */
+      chip(dc, cx + cw + S(3), ry, cx + cw + S(3) + rh, ry + rh, L"\u25BC", 0, isHov(K_VAL, 32), K_VAL, 32); chip(dc, cx + cw + S(6) + rh, ry, cx + cw + S(6) + 2 * rh, ry + rh, L"\u25B2", 0, isHov(K_VAL, 33), K_VAL, 33); ry += rh + S(3); }
     LABEL(L"P_BODY"); chip(dc, cx, ry, cx + cw + S(3) + cw, ry + rh, T(n->body ? L"B_COL" : L"B_NONE"), 0, isHov(K_VAL, 25), K_VAL, 25); ry += rh + S(3);
     if (n->body) { PAIR(L"P_BSIZE", 9); PAIR(L"P_CM", 12); }
     if (n->sides) { LABEL(L"P_SIDES"); wchar_t sd[16]; _snwprintf(sd, 16, L"%d", n->sides); chip(dc, cx, ry, cx + cw, ry + rh, sd, 0, isHov(K_VAL, 24), K_VAL, 24); }
@@ -1276,7 +1300,7 @@ static const wchar_t *GKEY[4] = {L"G_MOVE", L"G_SCALE", L"G_ROT", L"G_PIVOT"};
 static void drawTools(HDC dc, int W) {
     int s = S(24), g = S(3), x0 = W - S(6) - 4 * s - 3 * g, y = S(6), dw = S(30); if (TREEB && x0 - dw - S(6) < TREER) y = TREEB + S(6);
     glass(dc, x0 - dw - S(6), y - S(3), W - S(3), y + s + S(3), H->color(JDH_C_PANEL), 190);
-    { int dx = x0 - dw - S(3); chip(dc, dx, y, dx + dw, y + s, DIM2 ? L"2D" : L"3D", DIM2, isHov(K_TOOL, 4), K_TOOL, 4);
+    if (!LAYERCAKE_ON) { int dx = x0 - dw - S(3); chip(dc, dx, y, dx + dw, y + s, DIM2 ? L"2D" : L"3D", DIM2, isHov(K_TOOL, 4), K_TOOL, 4);
       if (isHov(K_TOOL, 4)) { HGDIOBJ of = SelectObject(dc, FS); txt(dc, T(DIM2 ? L"TO3D" : L"TO2D"), x0 - S(160), y + s + S(4), W - S(6), y + s + S(20), H->color(JDH_C_TEXT), DT_RIGHT); SelectObject(dc, of); } }
     for (int i = 0; i < 4; i++) { int x = x0 + i * (s + g), on = GTOOL == i, hv = isHov(K_TOOL, i);
         if (on || hv) { RECT q = {x, y, x + s, y + s}; HBRUSH b = CreateSolidBrush(on ? H->color(JDH_C_ACCENT) : mix(H->color(JDH_C_PANEL), H->color(JDH_C_TEXT), 40)); FillRect(dc, &q, b); DeleteObject(b); }
@@ -1548,6 +1572,7 @@ static void edStart(int f) {
     Node *n = &ND[SELN]; wchar_t w[80] = L"";
     if (f == 20) MultiByteToWideChar(CP_UTF8, 0, n->id, -1, w, 80); else if (f == 23) MultiByteToWideChar(CP_UTF8, 0, FACE > 0 && n->fcol[FACE - 1][0] ? n->fcol[FACE - 1] : n->color, -1, w, 80);
     else if (f == 24) _snwprintf(w, 80, L"%d", n->sides);
+    else if (f == 31) _snwprintf(w, 80, L"%d", n->layer);
     else if (f == 26) { if (hasPts(n)) _snwprintf(w, 80, L"%d", n->res); else { int L = 0; for (int q = 0; q < n->npr && q < 4; q++) L += _snwprintf(w + L, 80 - L, L"%ls%g", q ? L" " : L"", n->prm[q]); } }
     else if (f == 29) { if (!n->nbl) return; int p = PTI < n->nbl ? PTI : n->nbl - 1; if (!strcmp(n->kind, "blob")) _snwprintf(w, 80, L"%g %g %g %g", n->bl[p][0], n->bl[p][1], n->bl[p][2], n->bl[p][3]); else _snwprintf(w, 80, L"%g %g", n->bl[p][0], n->bl[p][1]); }
     else if (f == 30) { if (!n->ncv) return; float *c = n->cv[n->ncv - 1]; _snwprintf(w, 80, L"%d %g %d", (int)c[0], c[1], (int)c[2]); }
@@ -1575,8 +1600,8 @@ static void clickHit(int i, int x, int y) {
     Hit *h = &HT[i]; (void)x; (void)y;
     if (h->k == K_STRIP) { int p = h->a; int was = PAN[p]; if (p >= P_ADD && p <= P_VIEW) PAN[P_ADD] = PAN[P_CODE] = PAN[P_VIEW] = 0; PAN[p] = !was; InvalidateRect(PREV, NULL, FALSE); return; }
     if (h->k != K_ACT || h->a < A_ALL || (h->a >= A_SH0 && h->a < A_PTADD) || h->a == A_CURVE) { if (h->k != K_PANEL) PAN[P_ADD] = PAN[P_CODE] = 0; }   /* 만들기 · 코드 목록은 고르면 닫힘 (보기는 남음) */
-    if (h->k == K_FULL) { if (DIM2) { H->status(T(L"M_2DFULL")); return; } setFull(!FULL); return; }
-    if (h->k == K_TOOL && h->a == 4) { setDim(!DIM2); return; }
+    if (h->k == K_FULL) { if (DIM2 && !LAYERCAKE_ON) { H->status(T(L"M_2DFULL")); return; } setFull(!FULL); return; }
+    if (h->k == K_TOOL && h->a == 4) { if (!LAYERCAKE_ON) setDim(!DIM2); return; }
     if (h->k == K_TOOL) { setTool(h->a); if (GTOOL == 3 && SELN >= 0 && SELN < NN && (isGroup(SELN) || !ND[SELN].body)) H->status(T(L"M_NOPIV")); InvalidateRect(PREV, NULL, FALSE); return; }
     if (h->k == K_ACT) { doAct(h->a); return; }
     if (h->k == K_KROW) { KSELP = KSELP == h->a ? -1 : h->a; InvalidateRect(PREV, NULL, FALSE); return; }
@@ -1605,9 +1630,11 @@ static void clickHit(int i, int x, int y) {
         if (f == 27) { static const wchar_t *SMK[7] = {L"SM_DEF", L"E_FLAT", L"E_SMOOTH", L"E_SUB1", L"E_SUB2", L"E_SUB3", L"E_SUB4"}; const wchar_t *it[7]; for (int k = 0; k < 7; k++) it[k] = T(SMK[k]);
             if (SELN < 0 || SELN >= NN) return; int r = popup(it, 7, ND[SELN].smo, &h->r); if (r >= 0 && r != ND[SELN].smo) { snap(); ND[SELN].smo = r; refresh(0); } return; }
         if (f == 28) { if (SELN < 0 || SELN >= NN || !hasPts(&ND[SELN])) return; const wchar_t *it[32]; wchar_t b[32][8]; int nb = ND[SELN].nbl; for (int k = 0; k < nb; k++) { _snwprintf(b[k], 8, L"%d", k + 1); it[k] = b[k]; } int r = popup(it, nb, PTI, &h->r); if (r >= 0) PTI = r; InvalidateRect(PREV, NULL, FALSE); return; }
-        if (f == 20 || f == 23 || f == 24 || f == 26 || f == 29 || f == 30) { edStart(f); return; }
+        if (f == 32 || f == 33) { layerStep(f == 33 ? 1 : -1); return; }
+        if (f == 20 || f == 23 || f == 24 || f == 26 || f == 29 || f == 30 || f == 31) { edStart(f); return; }
     }
 }
+static void layerStep(int d) { if (!DIM2 || SELN < 0 || SELN >= NN || !is2k(ND[SELN].kind)) return; snap(); ND[SELN].layer += d; refresh(0); }   /* (0.10.0) 레이어 한 칸 위 · 아래 */
 static void pickColorApply(COLORREF c) { wchar_t w[16]; _snwprintf(w, 16, L"#%02x%02x%02x", GetRValue(c), GetGValue(c), GetBValue(c)); applyField(23, w); }
 /* ================= (0.9.9) Blender 처럼 단축키 =================
  *   G · R · S = 마우스로 바로 옮기기 · 돌리기 · 크기 (X · Y · Z = 축 · 숫자 = 값 · Ctrl = 눈금 · Shift = 세밀 · 클릭 / Enter = 확정 · 우클릭 / Esc = 취소)
@@ -1688,6 +1715,7 @@ static int bKeyM(WPARAM k, int ctl, int sh, int alt) {   /* 1 = 썼음 */
         modApply(p.x, p.y); InvalidateRect(PREV, NULL, FALSE); return 1;
     }
     if (k == VK_F1) { KHELP = !KHELP; InvalidateRect(PREV, NULL, FALSE); return 1; }
+    if (DIM2 && !ctl && !alt && (k == VK_OEM_4 || k == VK_OEM_6) && SELN >= 0 && SELN < NN && is2k(ND[SELN].kind)) { layerStep(k == VK_OEM_6 ? 1 : -1); return 1; }   /* (0.10.0) [ = 레이어 내림 · ] = 올림 (2D) */
     if (k == VK_ESCAPE) { if (KHELP || PAN[P_ADD]) { KHELP = 0; PAN[P_ADD] = 0; InvalidateRect(PREV, NULL, FALSE); return 1; } return 0; }
     if (ctl && !alt) {
         if (k == 'Z' && sh) { redo(); return 1; } if (k == 'Y') { redo(); return 1; }
@@ -1876,24 +1904,25 @@ JDH_PLUGIN int modellist_tool(int t, const char *sel) {   /* 도구 (0 위치 ·
 
 static void onEvent(int ev, const wchar_t *arg, void *ud) { (void)arg; (void)ud; if (ev == JDH_EV_THEME && PREV) InvalidateRect(PREV, NULL, FALSE); }
 JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
-    if (h->api < 2 || !h->side) { if (h->log) h->log(L"[ModelList] 이 Dev. 에는 오른쪽 사이드바가 없습니다 (0.9.3c 부터)"); return 0; }
+    if (h->api < 2 || !h->side) { if (h->log) h->log(L"[" PL_NAME L"] 이 Dev. 에는 오른쪽 사이드바가 없습니다 (0.9.3c 부터)"); return 0; }
     H = h;
     { HDC d = GetDC(NULL); DPI = GetDeviceCaps(d, LOGPIXELSY); ReleaseDC(NULL, d); if (DPI < 96) DPI = 96; }
     FN = CreateFontW(-S(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     FB = CreateFontW(-S(13), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     FS = CreateFontW(-S(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     FI = CreateFontW(-S(16), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI Symbol");
-    SIDE = h->side(L"ModelList", L"◆"); if (!SIDE) return 0;
+    SIDE = h->side(PL_NAME, PL_ICON); if (!SIDE) return 0;
+    if (LAYERCAKE_ON) { DIM2 = 1; fitView(); }   /* LayerCake = 늘 2D (전체화면은 고를 수 있음) */
     HINSTANCE hi = GetModuleHandleW(NULL);
-    WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = ViewProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = L"JBModelListView"; RegisterClassExW(&wc);
-    wc.lpfnWndProc = PrevProc; wc.lpszClassName = L"JBModelListPrev"; wc.style = CS_DBLCLKS; wc.hCursor = NULL; RegisterClassExW(&wc);
-    VW = CreateWindowExW(0, L"JBModelListView", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10, SIDE, NULL, hi, NULL);
-    PREV = CreateWindowExW(WS_EX_ACCEPTFILES, L"JBModelListPrev", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10, VW, NULL, hi, NULL);
+    WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = ViewProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = PL_CLS(L"View"); RegisterClassExW(&wc);
+    wc.lpfnWndProc = PrevProc; wc.lpszClassName = PL_CLS(L"Prev"); wc.style = CS_DBLCLKS; wc.hCursor = NULL; RegisterClassExW(&wc);
+    VW = CreateWindowExW(0, PL_CLS(L"View"), L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10, SIDE, NULL, hi, NULL);
+    PREV = CreateWindowExW(WS_EX_ACCEPTFILES, PL_CLS(L"Prev"), L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 10, 10, VW, NULL, hi, NULL);
     EDC = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | ES_AUTOHSCROLL, 0, 0, 10, 10, PREV, NULL, hi, NULL); SendMessageW(EDC, WM_SETFONT, (WPARAM)FS, FALSE);
     OLDEDC = (WNDPROC)SetWindowLongPtrW(EDC, GWLP_WNDPROC, (LONG_PTR)EdcProc);
     OLDSIDE = (WNDPROC)SetWindowLongPtrW(SIDE, GWLP_WNDPROC, (LONG_PTR)SideProc);
     layout();
-    h->command(T(L"MENU"), L"Ctrl+Shift+M", toggle, NULL);
+    h->command(T(L"MENU"), PL_KEY, toggle, NULL);
     h->on(onEvent, NULL);
     if (h->key) h->key(onKey, NULL);
     return 1;

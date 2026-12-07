@@ -147,5 +147,7 @@
   "MD_R": "돌리기",
   "MD_S": "크기",
   "M_DUP": "%ls 로 복제했습니다 — 마우스로 옮기고 클릭합니다",
-  "KEYS": "ModelList 단축키 (Blender 와 비슷 · F1 / Esc = 닫기)\n\nG\t옮기기  ·  R  돌리기  ·  S  크기 (마우스로 바로)\n  X Y Z\t축 고정 (다시 누르면 풂)  ·  숫자 · − · .  값 입력\n  Ctrl / Shift\t눈금 / 세밀  ·  클릭 · Enter = 확정  ·  우클릭 · Esc = 취소\nAlt+G / R / S\t위치 · 돌림 · 크기 되돌리기\nShift+D\t복제 (바로 옮기기)\nX · Delete\t지우기\nA  ·  Alt+A  ·  Ctrl+I\t모두 체크 · 체크 풀기 · 체크 뒤집기\nCtrl+J (Ctrl+G)  ·  Alt+P\t체크한 것 묶기 · 묶음 풀기\nH  ·  Shift+H  ·  Alt+H\t숨기기 · 나머지 숨기기 · 모두 보이기\nShift+A\t만들기 메뉴\nN  ·  T  ·  W\t속성 칸 · 노드 칸 · 손잡이 도구 바꾸기\nF2\t이름 바꾸기\nCtrl+Z  ·  Ctrl+Shift+Z (Ctrl+Y)\t되돌리기 · 다시 실행\n숫자판 1 · 3 · 7\t앞 · 오른쪽 · 위 (Ctrl = 반대쪽)  ·  9 뒤집기\n숫자판 2 4 6 8\t15° 씩 돌려 보기  (숫자판이 없으면 위 줄 숫자)\n숫자판 .  ·  Home\t고른 것 · 전체 맞춰 보기\n+ · −  ·  휠\t가까이 · 멀리\n가운데 끌기\t돌려 보기  ·  Shift = 옮겨 보기  ·  Ctrl = 가까이 / 멀리"
+  "KEYS": "ModelList 단축키 (Blender 와 비슷 · F1 / Esc = 닫기)\n\nG\t옮기기  ·  R  돌리기  ·  S  크기 (마우스로 바로)\n  X Y Z\t축 고정 (다시 누르면 풂)  ·  숫자 · − · .  값 입력\n  Ctrl / Shift\t눈금 / 세밀  ·  클릭 · Enter = 확정  ·  우클릭 · Esc = 취소\nAlt+G / R / S\t위치 · 돌림 · 크기 되돌리기\nShift+D\t복제 (바로 옮기기)\nX · Delete\t지우기\nA  ·  Alt+A  ·  Ctrl+I\t모두 체크 · 체크 풀기 · 체크 뒤집기\nCtrl+J (Ctrl+G)  ·  Alt+P\t체크한 것 묶기 · 묶음 풀기\nH  ·  Shift+H  ·  Alt+H\t숨기기 · 나머지 숨기기 · 모두 보이기\nShift+A\t만들기 메뉴\nN  ·  T  ·  W\t속성 칸 · 노드 칸 · 손잡이 도구 바꾸기\nF2\t이름 바꾸기\nCtrl+Z  ·  Ctrl+Shift+Z (Ctrl+Y)\t되돌리기 · 다시 실행\n숫자판 1 · 3 · 7\t앞 · 오른쪽 · 위 (Ctrl = 반대쪽)  ·  9 뒤집기\n숫자판 2 4 6 8\t15° 씩 돌려 보기  (숫자판이 없으면 위 줄 숫자)\n숫자판 .  ·  Home\t고른 것 · 전체 맞춰 보기\n+ · −  ·  휠\t가까이 · 멀리\n가운데 끌기\t돌려 보기  ·  Shift = 옮겨 보기  ·  Ctrl = 가까이 / 멀리\n[  ·  ]\t레이어 내리기 · 올리기 (2D)",
+  "P_LAYER": "레이어",
+  "M_NO3D": "LayerCake 는 2D 만 편집합니다 — 3D 는 ModelList 를 쓰십시오."
 }

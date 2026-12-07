@@ -369,11 +369,18 @@ static SDL_Window *win; static SDL_Renderer *ren; static int opened, everOpened,
 static double lastSize[2];
 static char bgNow[8] = "#000";
 static int screenScale = 1;
+#ifndef JB_WASM
+int emu_embedded(void);
+#define EMU_EMBED_HINT() emu_embedded()
+#endif
 static void sdlStart(void) {
     if (sdlInit) return; sdlInit = 1;
     SDL_SetMainReady();
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+#ifndef JB_WASM
+    if (EMU_EMBED_HINT()) SDL_SetHint("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");   /* (0.10.0) Emulator 탭에 끼운 창: 창을 활성화하는 첫 클릭도 게임 · 편집이 받음 (Windows SDL 은 기본으로 버림 → 우클릭 오버레이가 안 뜸) */
+#endif
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) { fprintf(stderr, "화면을 열 수 없습니다: %s\n", SDL_GetError()); _exit(1); }
 }
 /* 창은 메인 스레드에서만 만들고 그림 (OpenGL 등은 스레드에 묶임) — rd_open 은 표시만 하고 다음 rd_poll 에서 만듦 */
