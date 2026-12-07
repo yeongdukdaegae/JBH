@@ -6202,7 +6202,7 @@ typedef struct { const char *id; double c0[3], Q0[9], s0[3]; } KLeaf;
 typedef struct { const char *oid; int isGrp; double o0[3], G0[9], pivDef[3]; int *li, nli; } KPart;
 typedef struct { const char *id; int d3; double P0[3], Rw[9], tw[3], lastP[3], lastR[9]; KLeaf *L; int nl; KPart *P; int np; const char **anims; int nanims; } KRig;
 typedef struct { const char *id; KRig *rig; int n; int *li; double (*c)[3], (*Q)[9], (*s)[3]; } KPose;
-typedef struct { KRig *rig; KAnim *A; double t; int alive; const char **up; double *pt; int nup; KPose *to; double (*fc)[3], (*fQ)[9], (*fs)[3]; double pms, pt0; } KInst;
+typedef struct { KRig *rig; KAnim *A; double t; int alive, dir; const char **up; double *pt; int nup; KPose *to; double (*fc)[3], (*fQ)[9], (*fs)[3]; double pms, pt0; } KInst;
 typedef struct { const char *a, *b; double k; } KBone;
 typedef struct { const char *id; double sp; } KSpd;
 static KVec *KV; static int nKV; static const char **KKF; static int nKKF; static KEvq *KEQ; static int nKEQ;
@@ -6715,10 +6715,14 @@ static int kefCall(Node *c, Env *env, const char *n) {
     if (IS("playAnim")) {
         const char *obj = idArg(c, 0, env), *aid = idArg(c, 1, env); KAnim *A = kAnimOf(aid); if (!A) RT(c, "애니메이션 '%s' 이(가) 없습니다", aid);
         KRig *G = kRigOf(obj, 0, c); if (!G || !kRigHas(G, aid)) RT(c, "'%s' 은(는) 애니메이션 '%s' 을(를) 받지 않았습니다 (kef.setAnim · kef.copyAnimTo)", obj, aid);
+        int dir = A->speed < 0 ? -1 : 1;
+        for (int i = 0; i < nKIN; i++) if (KIN[i].alive && KIN[i].rig == G && KIN[i].A == A && !KIN[i].to && KIN[i].dir != dir) {   /* 도는 중에 방향을 바꿔 다시 재생 = 그 자리에서 거꾸로 (처음으로 튀지 않음) */
+            KIN[i].dir = dir; if (kefLast < 0) kefLast = perf_now(); return S_OK;
+        }
         for (int i = 0; i < nKIN; i++) if (KIN[i].rig == G && KIN[i].A == A) KIN[i].alive = 0;
         int w = 0; for (int i = 0; i < nKIN; i++) if (KIN[i].alive) KIN[w++] = KIN[i]; nKIN = w;
-        KInst *I = KGROW(KIN, nKIN); I->rig = G; I->A = A; I->alive = 1; I->t = A->speed < 0 ? kAnimMax(A) : 0; kInstParts(I);
-        if (A->speed >= 0) for (int p = 0; p < A->np; p++) if (A->pms[p] == 0) kefEmit(G->id, A->pid[p]);
+        KInst *I = KGROW(KIN, nKIN); I->rig = G; I->A = A; I->alive = 1; I->dir = dir; I->t = dir < 0 ? kAnimMax(A) : 0; kInstParts(I);
+        if (dir > 0) for (int p = 0; p < A->np; p++) if (A->pms[p] == 0) kefEmit(G->id, A->pid[p]);
         if (kefLast < 0) kefLast = perf_now();
         return S_OK;
     }

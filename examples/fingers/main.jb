@@ -6,7 +6,8 @@ Use Canvas call can;
 Use KefRame call kef;          // wakppuBall 의 하위 라이브러리 (ModelList 플러그인이 있으면 키프레임 · 타임라인을 눈으로 보며 고칠 수 있음)
 // 손가락 시뮬레이터 — 손바닥 + 다섯 손가락 (마디마다 파트 · 마디 사이는 뼈)
 //   1 엄지 · 2 검지 · 3 중지 · 4 약지 · 5 소지 = 접기 / 펴기 · A = 모두 접기 (주먹) · O = 모두 펴기 · 끌기 = 돌려 보기
-//   휴대폰: 아래 버튼 (누르면 그 키를 누른 것과 같음) · 가로 / 세로 모두 (돌리면 다시 배치)
+//   터치 (마우스): 손가락을 누르면 그 손가락을 접기 / 펴기 · 손바닥 = 주먹 / 펴기 · 아래 버튼 주먹 · 펴기 — 휴대폰 OK (가로 / 세로)
+//   움직이는 도중에 다시 누르면 그 자리에서 바로 거꾸로 (kef.playAnim 을 반대 방향으로 다시 부르면 처음으로 튀지 않고 이어서 돎)
 //   엄지는 검지에 따라 다르게 접힘: 검지가 펴져 있으면 손바닥 위로 납작하게 (얕은 각) · 검지가 접혀 있으면 접힌 검지 위를 감싸게 (깊은 각 · 앞으로 더)
 //   접은 엄지를 둔 채 검지를 접거나 펴면 엄지가 그 각도로 옮겨 감 (포즈 사이를 loadPose 로 이어 줌)
 
@@ -39,44 +40,29 @@ func button(string id, string label, string key){   // 화면 버튼 (누르는 
     oje.setText([0, 0], label, id + "T", 22, false, "#e9e6f5");
     can.bindInput(id) to (key);
 }
-func layout(){   // 화면 크기 · 방향에 맞춰 버튼 · 글자 · 카메라 (가로 = 버튼 한 줄 · 세로 = 두 줄 + 카메라를 멀리)
+func layout(){   // 화면 크기 · 방향에 맞춰 버튼 · 글자 · 카메라 (세로 = 카메라를 멀리)
     var float call w = oje.displayX;
     var float call h = oje.displayY;
     var bit call wide = oje.idWidthmode;
-    var int call per = 7;
-    if [!wide]{ per = 4; }
-    var float call gap = 10;
-    var float call bw = (w - 32 - gap * (per - 1)) / per;
-    if [bw > 150]{ bw = 150; }
+    var float call bw = 150;
     var float call bh = 64;
-    var string call ids = "bTbIbMbRbLbAbO";
-    var int call k = 0;
-    loop [k < 7]{
-        var string call id = jaw.subStr(ids, k * 2 + 1, 2);
-        var int call row = 0;
-        var int call col = k;
-        var int call n = per;
-        if [!wide]{
-            if [k < 4]{ row = 1; } else { row = 0; col = k - 4; n = 3; }
-        }
-        var float call x = (col - (n - 1) / 2.0) * (bw + gap);
-        var float call y = 0 - h / 2 + 20 + bh / 2 + row * (bh + gap);
-        oje.setObjPos(id, [x, y]);
-        oje.setObjScale(id, [bw, bh]);
-        oje.setObjPos(id + "T", [x, y]);
-        k = k + 1;
-    }
+    var float call y = 0 - h / 2 + 20 + bh / 2;
+    oje.setObjPos("bA", [0 - bw / 2 - 6, y]);
+    oje.setObjScale("bA", [bw, bh]);
+    oje.setObjPos("bAT", [0 - bw / 2 - 6, y]);
+    oje.setObjPos("bO", [bw / 2 + 6, y]);
+    oje.setObjScale("bO", [bw, bh]);
+    oje.setObjPos("bOT", [bw / 2 + 6, y]);
     var float call top = 0 - h / 2 + 20 + bh + 14;
-    if [!wide]{ top = top + bh + gap; }
     oje.setObjPos("info2", [0 - w / 2 + 16, top]);
     oje.setObjPos("info", [0 - w / 2 + 16, top + 28]);
     oje.setObjPos("help", [0 - w / 2 + 16, h / 2 - 14]);
     if [wide]{
-        obj.help.Text = "1 엄지 · 2 검지 · 3 중지 · 4 약지 · 5 소지 = 접기 / 펴기 · A 주먹 · O 모두 펴기 · 빈 곳 끌기 = 돌려 보기";
+        obj.help.Text = "손가락을 누르면 접기 / 펴기 (도중에 누르면 바로 거꾸로) · 손바닥 = 주먹 / 펴기 · 빈 곳 끌기 = 돌려 보기 · 키 1 ~ 5 · A · O";
         oje.setCamera([3.2, 1.6, 6.5], [0.2, 0.6, 0]);
     } else {
-        obj.help.Text = "버튼 = 접기 / 펴기 · 빈 곳 끌기 = 돌려 보기";
-        oje.setCamera([4.5, 1.2, 9.5], [0.2, 0.2, 0]);   // 세로 화면은 좁으니 멀리 · 손을 버튼 위로
+        obj.help.Text = "손가락을 누르면 접기 / 펴기 · 손바닥 = 주먹 / 펴기";
+        oje.setCamera([4.5, 1.2, 9.5], [0.2, 0.2, 0]);   // 세로 화면은 좁으니 멀리
     }
 }
 func string onoff(bit b){ if [b]{ return("접힘"); } return("펴짐"); }
@@ -133,11 +119,6 @@ run{
     oje.setTextNudge("info", "bottom left");
     oje.setText([0, 0], "", "info2", 20, false, "#ffd166");
     oje.setTextNudge("info2", "bottom left");
-    button("bT", "엄지", "1");
-    button("bI", "검지", "2");
-    button("bM", "중지", "3");
-    button("bR", "약지", "4");
-    button("bL", "소지", "5");
     button("bA", "주먹", "a");
     button("bO", "펴기", "o");
     layout();
@@ -151,24 +132,54 @@ run{
     var bit call fL = false;
     var string call thumbPose = "thumbOpen";
     var int call cool = 0;
+    var bit call was = false;   // 지난 프레임에 누르고 있었는지 (누른 순간만 셈)
     loop [true]{
         if [oje.displayX != lw || oje.displayY != lh]{ lw = oje.displayX; lh = oje.displayY; layout(); }   // 화면을 돌리거나 크기가 바뀌면 다시 배치
         var bit call tI = fI;   // 이번 프레임 전 검지 상태 (엄지를 다시 맞출지)
         var bit call tT = fT;
+        // 무엇을 눌렀는지: 손가락 (마디 아무 데나) · 손바닥 · 키
+        var string call hit = "";
+        var bit call down = can.ScreenClicked;
+        if [down && !was]{
+            if [can.obj.T1.isMouseTouched || can.obj.T2.isMouseTouched]{ hit = "T"; }
+            else if [can.obj.I1.isMouseTouched || can.obj.I2.isMouseTouched || can.obj.I3.isMouseTouched]{ hit = "I"; }
+            else if [can.obj.M1.isMouseTouched || can.obj.M2.isMouseTouched || can.obj.M3.isMouseTouched]{ hit = "M"; }
+            else if [can.obj.R1.isMouseTouched || can.obj.R2.isMouseTouched || can.obj.R3.isMouseTouched]{ hit = "R"; }
+            else if [can.obj.L1.isMouseTouched || can.obj.L2.isMouseTouched || can.obj.L3.isMouseTouched]{ hit = "L"; }
+            else if [can.obj.Palm.isMouseTouched]{ hit = "P"; }
+        }
+        was = down;
         if [cool > 0]{ cool = cool - 1; }
-        if [cool == 0 && jaw.isKeyInput("1")]{ fT = !fT; cool = 12; }
-        if [cool == 0 && jaw.isKeyInput("2")]{ fI = !fI; if [fI]{ kef.setSpeed(1, "foldI"); } else { kef.setSpeed(-1, "foldI"); } kef.playAnim("Hand", "foldI"); cool = 12; }
-        if [cool == 0 && jaw.isKeyInput("3")]{ fM = !fM; if [fM]{ kef.setSpeed(1, "foldM"); } else { kef.setSpeed(-1, "foldM"); } kef.playAnim("Hand", "foldM"); cool = 12; }
-        if [cool == 0 && jaw.isKeyInput("4")]{ fR = !fR; if [fR]{ kef.setSpeed(1, "foldR"); } else { kef.setSpeed(-1, "foldR"); } kef.playAnim("Hand", "foldR"); cool = 12; }
-        if [cool == 0 && jaw.isKeyInput("5")]{ fL = !fL; if [fL]{ kef.setSpeed(1, "foldL"); } else { kef.setSpeed(-1, "foldL"); } kef.playAnim("Hand", "foldL"); cool = 12; }
-        if [cool == 0 && (jaw.isKeyInput("a") || jaw.isKeyInput("o"))]{
-            var bit call all = jaw.isKeyInput("a");
-            fT = all; fI = all; fM = all; fR = all; fL = all;
+        if [hit == "" && cool == 0]{
+            if [jaw.isKeyInput("1")]{ hit = "T"; }
+            if [jaw.isKeyInput("2")]{ hit = "I"; }
+            if [jaw.isKeyInput("3")]{ hit = "M"; }
+            if [jaw.isKeyInput("4")]{ hit = "R"; }
+            if [jaw.isKeyInput("5")]{ hit = "L"; }
+            if [jaw.isKeyInput("a")]{ hit = "A"; }
+            if [jaw.isKeyInput("o")]{ hit = "O"; }
+            if [hit != ""]{ cool = 12; }
+        }
+        if [hit == "P"]{   // 손바닥: 다 접혀 있으면 펴고, 아니면 주먹
+            hit = "A";
+            if [fT && fI && fM && fR && fL]{ hit = "O"; }
+        }
+        // 접기 / 펴기 — 같은 애니메이션을 반대 방향으로 다시 재생하면 지금 자리에서 바로 거꾸로 돎
+        if [hit == "T"]{ fT = !fT; }
+        if [hit == "I"]{ fI = !fI; if [fI]{ kef.setSpeed(1, "foldI"); } else { kef.setSpeed(-1, "foldI"); } kef.playAnim("Hand", "foldI"); }
+        if [hit == "M"]{ fM = !fM; if [fM]{ kef.setSpeed(1, "foldM"); } else { kef.setSpeed(-1, "foldM"); } kef.playAnim("Hand", "foldM"); }
+        if [hit == "R"]{ fR = !fR; if [fR]{ kef.setSpeed(1, "foldR"); } else { kef.setSpeed(-1, "foldR"); } kef.playAnim("Hand", "foldR"); }
+        if [hit == "L"]{ fL = !fL; if [fL]{ kef.setSpeed(1, "foldL"); } else { kef.setSpeed(-1, "foldL"); } kef.playAnim("Hand", "foldL"); }
+        if [hit == "A" || hit == "O"]{
+            var bit call all = hit == "A";
             var float call sp = -1;
             if [all]{ sp = 1; }
-            kef.setSpeed(sp, "foldI"); kef.setSpeed(sp, "foldM"); kef.setSpeed(sp, "foldR"); kef.setSpeed(sp, "foldL");
-            kef.playAnim("Hand", "foldI"); kef.playAnim("Hand", "foldM"); kef.playAnim("Hand", "foldR"); kef.playAnim("Hand", "foldL");
-            cool = 12;
+            fT = all;
+            // 이미 그 상태인 손가락은 건드리지 않음 (같은 방향으로 다시 재생하면 처음부터 다시 돌기 때문)
+            if [fI != all]{ fI = all; kef.setSpeed(sp, "foldI"); kef.playAnim("Hand", "foldI"); }
+            if [fM != all]{ fM = all; kef.setSpeed(sp, "foldM"); kef.playAnim("Hand", "foldM"); }
+            if [fR != all]{ fR = all; kef.setSpeed(sp, "foldR"); kef.playAnim("Hand", "foldR"); }
+            if [fL != all]{ fL = all; kef.setSpeed(sp, "foldL"); kef.playAnim("Hand", "foldL"); }
         }
         // 엄지: 접혔으면 검지 상태로 각도를 고름 · 바뀌었을 때만 (엄지 · 검지 둘 중 하나)
         if [tT != fT || tI != fI]{

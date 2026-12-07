@@ -38,6 +38,7 @@
 //       3 大きさ:   kef.setPointMovement("パーツ", ["p1", "p2"], 3, [開始], [終了], イージング);
 //       4 ピボット: kef.setPointMovement("パーツ", ["p1", "p2"], 4, [開始], [終了], イージング);   回転の中心 (パーツ内の位置 · 最初 = jook.setCenter)
 //   kef.playAnim("objid", "animid");       再生 (終わるとその姿勢のまま — stopAnim まで)
+//                                    · 再生中に setSpeed で向きを変えて再び playAnim すると、最初に戻らず今の位置から逆向きに (同じ向きなら最初から)
 //   kef.stopAnim("objid"(, "animid"));     停止 (animid を省くとすべて)
 //   kef.setSpeed(速さ, "id");              id = アニメーション id またはパーツ id · 1 = そのまま · 負 = 逆再生
 //   kef.copyAnimTo("animid", "objid");     同じアニメーションを別のオブジェクトに

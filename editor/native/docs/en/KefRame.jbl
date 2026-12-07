@@ -38,6 +38,7 @@
 //       3 scale:    kef.setPointMovement("part", ["p1", "p2"], 3, [start], [end], ease);
 //       4 pivot:    kef.setPointMovement("part", ["p1", "p2"], 4, [start], [end], ease);   centre of rotation (inside the part · default = jook.setCenter)
 //   kef.playAnim("objid", "animid");       plays (holds the last pose at the end — until stopAnim)
+//                                    · calling playAnim again after setSpeed flipped the direction reverses from the current spot (no jump) · same direction = restart
 //   kef.stopAnim("objid"(, "animid"));     stops (all when animid is omitted)
 //   kef.setSpeed(speed, "id");             id = an animation id or a part id · 1 = normal · negative = reverse
 //   kef.copyAnimTo("animid", "objid");     the same animation for another object

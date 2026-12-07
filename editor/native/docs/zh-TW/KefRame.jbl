@@ -38,6 +38,7 @@
 //       3 大小: kef.setPointMovement("部件", ["p1", "p2"], 3, [起始], [結束], 緩動);
 //       4 樞軸: kef.setPointMovement("部件", ["p1", "p2"], 4, [起始], [結束], 緩動);   旋轉中心 (部件內位置 · 初始 = jook.setCenter)
 //   kef.playAnim("objid", "animid");       播放 (結束後保持該姿勢 — 直到 stopAnim)
+//                                    · 播放中用 setSpeed 改變方向後再次 playAnim，會從目前位置反向 (不跳回開頭) · 同方向則從頭開始
 //   kef.stopAnim("objid"(, "animid"));     停止 (省略 animid 則全部)
 //   kef.setSpeed(速度, "id");              id = 動畫 id 或部件 id · 1 = 原速 · 負數 = 倒放
 //   kef.copyAnimTo("animid", "objid");     把同一動畫用於另一個物件

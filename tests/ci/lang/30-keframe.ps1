@@ -1,5 +1,5 @@
 # KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위): 경로 (곡선 · 가운데 점) · 이벤트 · 애니메이션 두 개 · 포즈 — EXE 로 만들어 돌리고 화면을 로그에 (SHOTL)
-$env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
+$env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'; $env:JDH_EXPERIMENTAL = '1'   # jook.groupizeObj (시범적 기능) 를 씀
 $bad = 0
 dist\bin\jdh.exe new project KefGame > $null; Copy-Item tests\fixtures\kef-main.jb KefGame\main.jb -Force
 $ke = cmd /c "dist\bin\jdh.exe check KefGame 2>&1"; $ke; if ($LASTEXITCODE) { Write-Host '✖ KefRame 시험 파일 검사 실패'; $bad++ }
