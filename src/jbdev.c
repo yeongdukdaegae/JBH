@@ -4042,7 +4042,7 @@ static void selftestNext(void) {
                       if (kf) kf(0, 1, "wave", 400); stPump(800);
                       _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-kef-anim.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
                       logLine(L"[selftest] modellist kef nodes=%d keyframes=%d", nk, kf ? kf(0, 0, NULL, -1) : -1);
-                      {   /* (0.9.8) 손가락 시뮬레이터 리깅 (shots.yml 이 tests/fixtures/fingers-rig.jb 를 프로젝트에 둠) — 뼈 · 피벗 (관절) · 검지 접기 · 엄지 감싸기 */
+                      {   /* (0.9.8) 손가락 시뮬레이터 리깅 (shots.yml 이 examples/fingers/main.jb 를 fingers-rig.jb 로 둠 · 함수 펼치기) — 뼈 · 피벗 (관절) · 검지 접기 · 엄지 감싸기 */
                           wchar_t fp[MAX_PATH + 32]; _snwprintf(fp, MAX_PATH + 32, L"%ls\\fingers-rig.jb", PROJ); fp[MAX_PATH + 31] = 0;
                           DWORD fl; char *fs = readFileA(fp, &fl);
                           if (fs) { int nf = in(fs); free(fs);

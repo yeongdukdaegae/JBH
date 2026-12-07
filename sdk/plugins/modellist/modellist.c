@@ -12,6 +12,7 @@
  *   묶음 = jook.groupizeObj (부분마다 몸이 있어야 함 → 없으면 코드에 모양대로 setBox · setBall 을 넣음)
  *     묶음의 위치 = 무게 중심 (부분 부피로 가중 · 실행기와 같음) · 묶음을 옮기기 · 돌리기 · 크기 = 부분 전부를 그 점 둘레로
  *     피벗 = 부분의 「무게 중심」 칸 (jook.setCenter · 몸 가운데 기준) — 묶음의 무게 중심도 따라 바뀜
+ *   코드 읽기: 같은 파일의 func 을 펼쳐 읽음 (fnexpand.h · 인자 · var 값을 셈 · 실행 중에만 아는 값은 그대로)
  *   Ctrl+Z = 되돌리기 (30 번) · 실행기 · 프로젝트 파일은 바꾸지 않음 (저장 · 복사로만 밖에 나감)
  *
  *   만들기: jdh plugin build sdk/plugins/modellist → jdh plugin pack sdk/plugins/modellist
@@ -279,9 +280,10 @@ static void parentsFirst(void) {   /* 묶음 차례: 부모가 자식보다 앞 
             moved = 1; break; }
         if (!moved) break; }
 }
+#include "fnexpand.h"   /* 같은 파일의 func 을 펼쳐 읽음 (0.9.8) */
 static void kefParse(const char *src);
 static int parseCode(const char *src) {
-    int got = 0;
+    int got = 0; char *fx = fnExpand(src); if (fx) src = fx;
     static char imp[64][2][200]; int nimp = 0;   /* importFile 이름 → 경로 */
     static const char *names[] = {".setCube(", ".setSphere(", ".setPlane(", ".setMesh(", ".setModel(", ".setRotation(", ".setObjColor(", ".setBox(", ".setBall(", ".setCenter(", ".setMassCenter(", ".groupizeObj(", ".importFile(", ".setObjTexture(",
                                   ".setObject(", ".setObjCyl(", ".setObjPlg(", ".rotateObj(", ".setCollider(", ".setColider(", ".setObjScale("};
@@ -329,7 +331,7 @@ static int parseCode(const char *src) {
         }
         free(b);
     }
-    parentsFirst(); groupsCm(); kefParse(src);
+    parentsFirst(); groupsCm(); kefParse(src); free(fx);
     return got;
 }
 

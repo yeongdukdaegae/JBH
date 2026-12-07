@@ -74,7 +74,7 @@ jobs:
             [IO.File]::WriteAllText("$PWD\P\codes\w$k.jb", "use jawbreaker call jaw;`nrun{`n$vs    print(`"w$k`");`n}`n") }
           [IO.File]::WriteAllText("$PWD\P\codes\hub.jb", "use jawbreaker call jaw;`nrun{`n$ws}`n")
           Add-Content "$PWD\P\main.jb" "`nrun{`n    jaw.setup(`"codes/hub.jb`");`n}`n"
-          Copy-Item tests\fixtures\fingers-rig.jb P\fingers-rig.jb   # ModelList 손가락 리깅 그림 (0.9.8)
+          Copy-Item examples\fingers\main.jb P\fingers-rig.jb   # ModelList 손가락 리깅 그림 (0.9.8 · 함수로 만든 예제를 그대로 · func 펼치기)
           [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`nemulator`nstyler`nmodellist`n")
           $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--shots', "$PWD\P", "$PWD\shot" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error '2분 안에 끝나지 않았습니다'; exit 1 }
