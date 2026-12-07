@@ -457,6 +457,8 @@ KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · same
 KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · stores the pose at that time
 KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · blends into the pose (over for ms)
 KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · that part ignores deformable wobble during the animation
+KefRame	setClearMotion	func	("anim")	setClearMotion("$0");	KefRame · (0.9.10) motion cleaning — smooths kinks at keys and jitter (start · end stay)
+KefRame	offClearMotion	func	("anim")	offClearMotion("$0");	KefRame · motion cleaning off
 KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · bone between two pivots (1 rigid · 0 none)
 KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · vector (rotation axis)
 KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · vector from two points

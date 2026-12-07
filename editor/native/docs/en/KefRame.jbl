@@ -44,6 +44,9 @@
 //   kef.copyAnimTo("animid", "objid");     the same animation for another object
 //                                    ⚠ matching part ids is your job — different part names give unwanted motion
 //   kef.setAnimAnchor("objid", "animid", "part");   during the animation that part ignores deformable (wak) wobble (the hand does not droop when the arm rises)
+//   kef.setClearMotion("animid");          (0.9.10) motion cleaning — smooths speed kinks at keys, seams and short jitter while playing (averages 120 ms before and after)
+//                                    · the first and last poses stay as they are · the original keys are not changed · also works on camera animations (cam.*)
+//   kef.offClearMotion("animid");          turns motion cleaning off (the keys as written)
 //   · part id = "group.part" (e.g. ParkHakDong.Head · ragDoll.1) — the object is looked up by the id after '.' · a group part moves everything inside
 //   · values are in the frame of the object at setAnim — when physics · code move the object, the frame follows
 //   · when two animations move the same part, the one started later wins

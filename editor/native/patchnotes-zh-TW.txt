@@ -1,3 +1,12 @@
+0.9.10
+新增
+· KefRame 動作清理: kef.setClearMotion("動畫 id"); 開啟 · kef.offClearMotion("動畫 id"); 關閉 — 播放時將通道值按前後 120 ms 平均，使生硬的關鍵影格變平滑 · 起始和結束姿勢保持不變 · 攝影機動畫 (cam.*) 也適用 · ModelList 匯出程式碼時保留該行
+· Dev. 自動完成採用與 Lite 相同的規則: 類型圖示 (x 變數 · ƒ 函式 · {} 函式庫 · T 型別 · ▤ 關鍵字 · ◇ 常數) · 依 變數 → 共用變數 → 函式 → 函式庫 排序 · 檔案中的變數 · 函式 · 參數 · 別名 · 其他檔案的共用變數 · obj. 後 = 物件 id · obj.id. 後 = Position · Scale … · 清單變數後 = add · length … · 專案 .jbl 函式庫的函式 · 區塊外行首 = Use · var · run · var 後 = public + 型別 · 選擇別名 · Use · var 後立即顯示下一個清單
+修正
+· Dev.: 小寫 use 或大小寫不同的函式庫名稱 (use objector call oje;) 後不顯示 別名. 自動完成 · 檢查會提示「大小寫不同: 請寫 'Use obJector call …;'」
+· KefRame: stopAnim 讀取已刪除的動畫 · setPointMovement type 2 值個數錯誤後留下空的旋轉軌道
+· 檢查器在空區塊上進行了無效的記憶體複製
+
 0.9.9
 新增
 · 官方外掛 (Emulator · Styler · ModelList) 隨安裝程式提供 — Dev. 開啟時放入外掛資料夾 (不會啟用 · 在設定中啟用) · 已刪除的外掛不會再放回 · 有新版本時替換 (自己裝的更新版本保持不變)

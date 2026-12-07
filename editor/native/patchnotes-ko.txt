@@ -1,3 +1,12 @@
+0.9.10
+추가
+· KefRame 모션 클리닝: kef.setClearMotion("애니메이션 id"); 로 켜고 kef.offClearMotion("애니메이션 id"); 로 끔 — 재생할 때 채널 값을 앞뒤 120 ms 평균으로 다듬어 꺾이는 키가 부드러워짐 · 처음과 끝 자세는 그대로 · 카메라 애니메이션 (cam.*) 도 · ModelList 가 코드로 내보낼 때 줄을 그대로 둠
+· Dev. 자동완성이 Lite 와 같은 규칙: 종류 아이콘 (x 변수 · ƒ 함수 · {} 라이브러리 · T 형식 · ▤ 키워드 · ◇ 상수) · 변수 → 공유 변수 → 함수 → 라이브러리 순 · 파일의 변수 · 함수 · 매개변수 · 별칭 · 다른 파일의 공유 변수 · obj. 뒤 = 오브젝트 id · obj.id. 뒤 = Position · Scale … · 리스트 변수 뒤 = add · length … · 프로젝트 .jbl 라이브러리의 함수 · 블록 밖 줄 처음 = Use · var · run · var 뒤 = public + 형식 · 별칭 · Use · var 를 고르면 다음 목록이 바로 뜸
+고침
+· Dev.: 소문자 use 나 대소문자가 다른 라이브러리 이름 (use objector call oje;) 뒤에 별칭. 자동완성이 안 뜨던 것 · 검사가 「대소문자가 다릅니다: 'Use obJector call …;' 로 씁니다」 라고 알려 줌
+· KefRame: stopAnim 이 지워진 애니메이션을 읽던 것 · setPointMovement type 2 값 개수 오류 뒤 빈 회전 트랙이 남던 것
+· 검사기가 빈 블록에서 잘못된 메모리 복사를 하던 것
+
 0.9.9
 추가
 · 공식 플러그인 (Emulator · Styler · ModelList) 이 설치 파일에 들어 있음 — Dev. 를 열 때 플러그인 폴더에 넣음 (켜지는 않음 · 설정에서 켬) · 지운 플러그인은 다시 넣지 않음 · 새 판이 오면 바꿔 넣음 (더 새 판을 직접 넣었으면 그대로)

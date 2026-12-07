@@ -424,7 +424,7 @@ typedef struct { char id[64], obj[64]; int nk; char kf[32][64]; } KRt;
 typedef struct { char a[64], b[64], c[64]; double n; } KCv;
 typedef struct { char a[64], b[64], m[64]; } KMd;
 typedef struct { char part[96], p1[64], p2[64], axis[64]; int ty, ease; double a[3], b[3], ang; } KTr;
-typedef struct { char id[64], owner[64]; int np, nt; char pid[32][64]; double pms[32]; KTr tr[64]; } KAn;
+typedef struct { char id[64], owner[64]; int np, nt, clean; char pid[32][64]; double pms[32]; KTr tr[64]; } KAn;   /* clean = kef.setClearMotion (0.9.10 · 코드로 내보낼 때 그대로) */
 typedef struct { char a[96], b[96]; double k; } KBn;
 typedef struct { char id[64]; double v[3]; } KVc;
 static KPt KPT[256]; static int NKPT; static KRt KRT_[32]; static int NKRT; static KCv KCV_[64]; static int NKCV; static KMd KMD_[64]; static int NKMD;
@@ -456,8 +456,8 @@ static void kefParse(const char *src) {
         const char *e = strchr(ln, '\n'); size_t L = e ? (size_t)(e - ln + 1) : strlen(ln);
         char *b = malloc(L + 1); memcpy(b, ln, L); b[L] = 0; ln = e ? e + 1 : NULL;
         { int inq = 0; for (char *q = b; *q; q++) { if (*q == '"') inq = !inq; else if (!inq && q[0] == '/' && q[1] == '/') { *q = 0; break; } } }
-        static const char *W[] = {".setPoint(", ".setKeyFrame(", ".setObjKef(", ".setMiddlePoint(", ".setCurve(", ".setAnim(", ".setPointMovement(", ".setBone(", ".setVector("};
-        for (int w = 0; w < 9; w++) { char *q = strstr(b, W[w]); if (!q) continue; KArg A[8]; int n = kArgs(q + strlen(W[w]), A, 8);
+        static const char *W[] = {".setPoint(", ".setKeyFrame(", ".setObjKef(", ".setMiddlePoint(", ".setCurve(", ".setAnim(", ".setPointMovement(", ".setBone(", ".setVector(", ".setClearMotion(", ".offClearMotion("};
+        for (int w = 0; w < 11; w++) { char *q = strstr(b, W[w]); if (!q) continue; KArg A[8]; int n = kArgs(q + strlen(W[w]), A, 8);
             if (w == 0 && n == 2) { int s = A[0].t == 1 ? 0 : 1, v = 1 - s; if (A[s].t == 1 && A[v].t == 2 && NKPT < 256) { KPt *P = kPtOf(A[s].s); if (!P) { P = &KPT[NKPT++]; memset(P, 0, sizeof *P); snprintf(P->id, 64, "%s", A[s].s); } memcpy(P->p, A[v].v, sizeof P->p); } }
             else if (w == 0 && n == 3 && A[0].t == 1 && A[1].t == 1 && A[2].t == 0) { KAn *An = kAnOf(A[1].s); if (An && An->np < 32) { snprintf(An->pid[An->np], 64, "%s", A[0].s); An->pms[An->np++] = A[2].v[0]; } }
             else if (w == 1 && n == 1 && A[0].t == 1) { KPt *P = kPtOf(A[0].s); if (P) P->kf = 1; }
@@ -472,6 +472,7 @@ static void kefParse(const char *src) {
                     if (T->ty == 2 && n >= 7) { snprintf(T->axis, 64, "%s", A[3].s); T->ang = A[4].v[0]; if (A[5].t == 4 && !strcmp(A[5].s, "true")) T->ang *= 180 / M_PI; T->ease = (int)A[6].v[0]; }
                     else { memcpy(T->a, A[3].v, sizeof T->a); memcpy(T->b, A[4].v, sizeof T->b); T->ease = (int)A[5].v[0]; if (T->ty == 3 && DIM2) T->a[2] = T->b[2] = 1; } } }
             else if (w == 7 && n >= 2 && A[0].t == 1 && A[1].t == 1 && NKBN < 64) { KBn *B = &KBN_[NKBN++]; snprintf(B->a, 96, "%s", A[0].s); snprintf(B->b, 96, "%s", A[1].s); B->k = n >= 3 && A[2].t == 0 ? A[2].v[0] : 1; }
+            else if (w >= 9 && n == 1 && A[0].t == 1) { KAn *An = kAnOf(A[0].s); if (An) An->clean = w == 9; }
             else if (w == 8 && n == 2 && A[0].t == 2 && A[1].t == 1 && NKVC < 32) { KVc *V = &KVC[NKVC++]; snprintf(V->id, 64, "%s", A[1].s); memcpy(V->v, A[0].v, sizeof V->v); }
             break;
         }
@@ -620,7 +621,8 @@ static int emitAnims(Buf *b, const char *kf) {
         for (int i = 0; i < A->np; i++) bput(b, "%s.setPoint(\"%s\", \"%s\", %g);\r\n", kf, A->pid[i], A->id, A->pms[i]);
         for (int t = 0; t < A->nt; t++) { KTr *M = &A->tr[t]; if (isnan(kAnMs(A, M->p1)) || isnan(kAnMs(A, M->p2))) continue;
             if (M->ty == 2) bput(b, "%s.setPointMovement(\"%s\", [\"%s\", \"%s\"], 2, \"%s\", %g, false, %d);\r\n", kf, M->part, M->p1, M->p2, M->axis, M->ang, M->ease);
-            else bput(b, "%s.setPointMovement(\"%s\", [\"%s\", \"%s\"], %d, [%g, %g, %g], [%g, %g, %g], %d);\r\n", kf, M->part, M->p1, M->p2, M->ty, M->a[0], M->a[1], M->a[2], M->b[0], M->b[1], M->b[2], M->ease); } }
+            else bput(b, "%s.setPointMovement(\"%s\", [\"%s\", \"%s\"], %d, [%g, %g, %g], [%g, %g, %g], %d);\r\n", kf, M->part, M->p1, M->p2, M->ty, M->a[0], M->a[1], M->a[2], M->b[0], M->b[1], M->b[2], M->ease); }
+        if (A->clean) bput(b, "%s.setClearMotion(\"%s\");\r\n", kf, A->id); }
     return n;
 }
 static void kMv(const double *M, const double *v, double *o) { for (int a = 0; a < 3; a++) o[a] = M[a * 3] * v[0] + M[a * 3 + 1] * v[1] + M[a * 3 + 2] * v[2]; }

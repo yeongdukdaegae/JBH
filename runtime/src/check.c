@@ -349,12 +349,12 @@ static const Spec WAK_FUNCS3[] = {{"poke",3,{S_,M13,F_}},{"setDeformable",2,{S_,
 static const Spec KEF_FUNCS3[] = {{"setKeyFrame",1,{S_}},{"setObjKef",3,{L_,S_,S_}},{"outObjKef",1,{S_}},{"setObjAnchored",1,{S_}},{"outObjAnchored",1,{S_}},
     {"setMiddlePoint",3,{L_,M13,S_}},{"setCurve",2,{L_,F_}},{"telePortObj",2,{S_,S_}},{"moveasKef",4,{S_,S_,F_,I_}},
     {"setAnim",2,{S_,S_}},{"setPoint",3,{S_,S_,I_}},{"setPointMovement",6,{S_,L_,I_,M13,M13,I_}},{"playAnim",2,{S_,S_}},{"stopAnim",1,{S_}},{"setSpeed",2,{F_,S_}},
-    {"copyAnimTo",2,{S_,S_}},{"setPose",3,{S_,S_,I_}},{"loadPose",2,{S_,S_}},{"setAnimAnchor",3,{S_,S_,S_}},{"setBone",3,{S_,S_,F_}},
+    {"copyAnimTo",2,{S_,S_}},{"setPose",3,{S_,S_,I_}},{"loadPose",2,{S_,S_}},{"setAnimAnchor",3,{S_,S_,S_}},{"setClearMotion",1,{S_}},{"offClearMotion",1,{S_}},{"setBone",3,{S_,S_,F_}},
     {"setVector",2,{M13,S_}},{"setVectorBy",2,{L_,S_}},{"setVectorOf",3,{S_,S_,S_}},{"outVector",1,{S_}},{NULL}};
 static const Spec KEF_FUNCS2[] = {{"setKeyFrame",1,{S_}},{"setObjKef",3,{L_,S_,S_}},{"outObjKef",1,{S_}},{"setObjAnchored",1,{S_}},{"outObjAnchored",1,{S_}},
     {"setMiddlePoint",3,{L_,M12,S_}},{"setCurve",2,{L_,F_}},{"telePortObj",2,{S_,S_}},{"moveasKef",4,{S_,S_,F_,I_}},
     {"setAnim",2,{S_,S_}},{"setPoint",3,{S_,S_,I_}},{"setPointMovement",6,{S_,L_,I_,M12,M12,I_}},{"playAnim",2,{S_,S_}},{"stopAnim",1,{S_}},{"setSpeed",2,{F_,S_}},
-    {"copyAnimTo",2,{S_,S_}},{"setPose",3,{S_,S_,I_}},{"loadPose",2,{S_,S_}},{"setAnimAnchor",3,{S_,S_,S_}},{"setBone",3,{S_,S_,F_}},
+    {"copyAnimTo",2,{S_,S_}},{"setPose",3,{S_,S_,I_}},{"loadPose",2,{S_,S_}},{"setAnimAnchor",3,{S_,S_,S_}},{"setClearMotion",1,{S_}},{"offClearMotion",1,{S_}},{"setBone",3,{S_,S_,F_}},
     {"setVector",2,{M12,S_}},{"setVectorBy",2,{L_,S_}},{"setVectorOf",3,{S_,S_,S_}},{"outVector",1,{S_}},{NULL}};
 static int usesDisp(Module *m) { return mod_uses_lib(m, DIS_ID) || mod_uses_lib(m, OJE_ID); }   /* DisPlayer 또는 obJector (형제) */
 static void needDis(Node *e, const char *what) { if (!usesDisp(M)) E(e, "%s", what); }
@@ -1383,7 +1383,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         int t = ex(s->expr, sc, ns);
         if (t == TY_ANY) s->expr->chk = TY_FLOAT;
         if (t == TY_STRING || t == TY_MATRIX || isL(t)) E(s->expr, "조건에는 %s을 쓸 수 없습니다", t == TY_STRING ? "문자열" : isL(t) ? "리스트" : "행렬");
-        CS *ncs2 = jb_alloc(sizeof(CS) * (ncs + 1)); memcpy(ncs2, cs, sizeof(CS) * ncs); ncs2[ncs].kind = 0; ncs2[ncs].node = head;
+        CS *ncs2 = jb_alloc(sizeof(CS) * (ncs + 1)); if (ncs) memcpy(ncs2, cs, sizeof(CS) * ncs); ncs2[ncs].kind = 0; ncs2[ncs].node = head;
         InfoMap **sc2 = jb_alloc(sizeof(InfoMap*) * (ns + 1)); memcpy(sc2, sc, sizeof(InfoMap*) * ns);
         sc2[ns] = im_new(); body(&s->then, sc2, ns + 1, ncs2, ncs + 1);
         if (s->hasEls) {
@@ -1404,7 +1404,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
             if (t == TY_ANY) s->expr->chk = TY_FLOAT;
             if (t == TY_STRING || t == TY_MATRIX || isL(t)) E(s->expr, "조건에는 %s을 쓸 수 없습니다", t == TY_STRING ? "문자열" : isL(t) ? "리스트" : "행렬");
         }
-        CS *ncs2 = jb_alloc(sizeof(CS) * (ncs + 1)); memcpy(ncs2, cs, sizeof(CS) * ncs); ncs2[ncs].kind = 1; ncs2[ncs].node = s;
+        CS *ncs2 = jb_alloc(sizeof(CS) * (ncs + 1)); if (ncs) memcpy(ncs2, cs, sizeof(CS) * ncs); ncs2[ncs].kind = 1; ncs2[ncs].node = s;
         InfoMap **sc2 = jb_alloc(sizeof(InfoMap*) * (ns + 1)); memcpy(sc2, sc, sizeof(InfoMap*) * ns); sc2[ns] = im_new();
         body(&s->body, sc2, ns + 1, ncs2, ncs + 1);
         free(ncs2); free(sc2); return;
@@ -1497,6 +1497,8 @@ static Module *loadLib(const char *id, const char *fromFile, int fromLine) {
     }
     if (!np && !strncmp(id, "src_", 4) && strlen(id) > 7 && !strcmp(id + strlen(id) - 3, "_cs")) jb_fail(fromFile, fromLine, "C# 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build exe) 로 실행하면 같이 컴파일합니다 (.NET SDK 필요)");
     if (!np && !strncmp(id, "src_", 4)) jb_fail(fromFile, fromLine, "C · C++ 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build) 로 실행하면 같이 컴파일합니다");
+        if (!np) { static const char *BI[] = {"jawbreaker", ZER_ID, STORE_ID, LM_ID, DIS_ID, OJE_ID, COL_ID, CAN_ID, MAG_ID, SND_ID, CAM_ID, YUN_ID, BOX_ID, WAK_ID, FLW_ID, SFK_ID, GLM_ID, KEF_ID};   /* (0.9.10) 대소문자만 틀린 기본 라이브러리 (Use objector) */
+            for (size_t q = 0; q < sizeof BI / sizeof *BI; q++) if (!strcasecmp(id, BI[q])) jb_fail(fromFile, fromLine, "라이브러리 id '%s' 은(는) 없습니다 — 대소문자가 다릅니다: 'Use %s call …;' 로 씁니다", id, BI[q]); }
         if (!np) jb_fail(fromFile, fromLine, "라이브러리 id '%s' 을(를) 찾을 수 없습니다 (lib/ 폴더의 .jbl 파일 맨 위에 'Lib id %s;' 가 있어야 합니다)", id, id);
     if (np > 1) { char b[1024] = ""; for (int q = 0; q < np; q++) { if (q) strcat(b, ", "); strncat(b, paths[q], 200); } jb_fail(fromFile, fromLine, "라이브러리 id '%s' 이(가) 여러 파일에 중복되었습니다: %s", id, b); }
     for (int q = 0; q < nloading; q++) if (!strcmp(loading[q]->name, id)) {

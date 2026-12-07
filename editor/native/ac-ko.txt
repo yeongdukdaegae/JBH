@@ -457,6 +457,8 @@ KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · 같�
 KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · 그 시각의 자세를 저장
 KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · 그 포즈로 (for ms 동안)
 KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · 애니메이션 중 그 파트는 가변체 출렁임을 받지 않음
+KefRame	setClearMotion	func	("anim")	setClearMotion("$0");	KefRame · (0.9.10) 모션 클리닝 — 꺾이는 키 · 떨림을 부드럽게 (처음 · 끝은 그대로)
+KefRame	offClearMotion	func	("anim")	offClearMotion("$0");	KefRame · 모션 클리닝 끔
 KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · 두 피벗 사이를 뼈로 (1 안 구부러짐 · 0 없음)
 KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · 벡터 (회전 축)
 KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · 두 포인트로 벡터

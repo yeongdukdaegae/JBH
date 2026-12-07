@@ -1,0 +1,39 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+Use KefRame call kef;
+// (0.9.10) 모션 클리닝: kef.setClearMotion · offClearMotion — 꺾이는 키 (500 ms) 가 부드러워지고 처음 · 끝 자세는 그대로 · 끄면 원래대로
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCube([0, 0, 0], [1, 1, 1], "Box", "#ffffff");
+    kef.setAnim("Box", "m");
+    kef.setPoint("a", "m", 0);
+    kef.setPoint("b", "m", 500);
+    kef.setPoint("c", "m", 1000);
+    kef.setPointMovement("Box", ["a", "b"], 1, [0, 0, 0], [4, 0, 0], 0);
+    kef.setPointMovement("Box", ["b", "c"], 1, [4, 0, 0], [0, 0, 0], 0);
+    kef.setPointMovement("Box", ["a", "b"], 2, "Z", 90, false, 0);
+    kef.setPose("Box", "m", 500) as ("r500");
+    kef.setPose("Box", "m", 250) as ("r250");
+    kef.setClearMotion("m");
+    kef.setPose("Box", "m", 0) as ("c0");
+    kef.setPose("Box", "m", 250) as ("c250");
+    kef.setPose("Box", "m", 500) as ("c500");
+    kef.setPose("Box", "m", 1000) as ("c1000");
+    kef.offClearMotion("m");
+    kef.setPose("Box", "m", 500) as ("o500");
+    kef.loadPose("Box", "r500") for 0; print("raw500 " + obj.Box.Xpos);
+    kef.loadPose("Box", "r250") for 0; print("raw250 " + obj.Box.Xpos);
+    kef.loadPose("Box", "c0") for 0; print("cm0 " + obj.Box.Xpos);
+    kef.loadPose("Box", "c250") for 0; print("cm250 " + obj.Box.Xpos);
+    kef.loadPose("Box", "c500") for 0; print("cm500 " + obj.Box.Xpos);
+    kef.loadPose("Box", "c1000") for 0; print("cm1000 " + obj.Box.Xpos);
+    kef.loadPose("Box", "o500") for 0; print("off500 " + obj.Box.Xpos);
+    kef.setClearMotion("m");
+    kef.playAnim("Box", "m");
+    jaw.wait(1300);
+    print("play end " + obj.Box.Xpos);
+    jaw.terminate();
+}
