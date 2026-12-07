@@ -4052,6 +4052,13 @@ static void selftestNext(void) {
                               _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-fingers-anim.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
                               if (kf) kf(0, 1, "thumbWrap", 300); stPump(800);
                               _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-fingers-thumb.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                              {   /* 뼈 ↔ 노드 트리: 검지 첫마디 (I1) 를 X 60° 돌리면 뼈 자식 I2 · I3 가 관절 둘레로 따라옴 · 트리에 뼈 들여쓰기 · 복사 코드에 setBone */
+                                  typedef int (*MlSet)(const char *, int, double); MlSet st = (MlSet)(void *)GetProcAddress(mm, "modellist_set");
+                                  typedef char *(*MlOut)(int); typedef void (*MlFree)(void *); MlOut co = (MlOut)(void *)GetProcAddress(mm, "modellist_code_out"); MlFree cf = (MlFree)(void *)GetProcAddress(mm, "modellist_free");
+                                  if (kf) kf(1, 0, NULL, -1); int si = st ? st("I1", 3, 60) : -2; stPump(800);
+                                  _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-fingers-tree.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                                  int nbone = 0; char *cs = co ? co(1) : NULL; if (cs) { for (const char *q = cs; (q = strstr(q, ".setBone(")); q++) nbone++; if (cf) cf(cs); }
+                                  logLine(L"[selftest] modellist fingers set=%d setBone=%d", si, nbone); }
                               logLine(L"[selftest] modellist fingers nodes=%d keyframes=%d", nf, kf ? kf(0, 0, NULL, -1) : -1); if (kf) kf(0, 0, NULL, -1); } } }
                   {   /* 2D (DisPlayer · colliders 코드 → 2D 로 바뀜 · 전체화면 강제) */
                       int n2 = in("Use DisPlayer call dis;\nUse colliders call col;\nrun{\n    dis.setupObject();\n    dis.setObject([0, -150], \"floor\", [600, 20], \"#3a4152\");\n    col.setCollider([0, -150], [600, 20], \"floor\", 0, false);\n"

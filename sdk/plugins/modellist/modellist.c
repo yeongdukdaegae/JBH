@@ -227,6 +227,7 @@ static void emitPart2(Buf *b, int i, const char *ds, const char *cl, const char 
         if (fabs(n->cm[0]) + fabs(n->cm[1]) > 1e-9) bput(b, "%s.setCenter(\"%s\", %s);\r\n", cl, n->id, g2(n->cm, a)); }
     if (fabs(n->r[2]) > 1e-9) bput(b, "%s.rotateObj(\"%s\", %g, 0);\r\n", ds, n->id, n->r[2]);
 }
+static int emitBones(Buf *b, const char *kf);   /* 뼈 (kef.setBone) 도 코드로 (아래 KefRame 쪽) */
 static int emitAll(Buf *b, int full, int *uses) {   /* full = 파일 (Use 줄 + run) · uses: 1 = jook · 2 = Magellan */
     wchar_t *txt = !full && H && H->text ? H->text() : NULL; char oj[40], jk[40], mg[40];
     aliasOf(txt, L"obJector", "oje", oj, sizeof oj); aliasOf(txt, L"jook", "jook", jk, sizeof jk); aliasOf(txt, L"Magellan", "mag", mg, sizeof mg); if (txt && H->free) H->free(txt);
@@ -239,10 +240,13 @@ static int emitAll(Buf *b, int full, int *uses) {   /* full = 파일 (Use 줄 + 
         if (full) { Buf o = {0}; bput(&o, "%.*s", (int)st2, b->s); const char *p = b->s + st2; while (*p) { const char *e = strchr(p, '\n'); int L = e ? (int)(e - p + 1) : (int)strlen(p); bput(&o, "    %.*s", L, p); p += L; } bput(&o, "}\r\n"); free(b->s); *b = o; }
         if (uses) *uses = u; return lines; }
     for (int i = 0; i < NN; i++) { if (!inSel(i)) continue; if (ND[i].body || (ND[i].par >= 0 && !isGroup(i))) u |= 1; for (int k = 0; k < 6; k++) if (ND[i].tex[k][0]) u |= 2; }
-    if (full) { bput(b, "Use obJector call %s;\r\n", oj); if (u & 1) bput(b, "Use jook call %s;\r\n", jk); if (u & 2) bput(b, "Use Magellan call %s;\r\n", mg); bput(b, "\r\n// ModelList\r\nrun{\r\n"); }
+    char kf[40]; { wchar_t *t3 = !full && H && H->text ? H->text() : NULL; aliasOf(t3, L"KefRame", "kef", kf, sizeof kf); if (t3 && H->free) H->free(t3); }
+    int nb = emitBones(NULL, kf);
+    if (full) { bput(b, "Use obJector call %s;\r\n", oj); if (u & 1) bput(b, "Use jook call %s;\r\n", jk); if (u & 2) bput(b, "Use Magellan call %s;\r\n", mg); if (nb) bput(b, "Use wakppuBall call wak;\r\nUse KefRame call %s;\r\n", kf); bput(b, "\r\n// ModelList\r\nrun{\r\n"); }
     size_t st = b->n;
     for (int i = 0; i < NN; i++) if (!isGroup(i) && inSel(i)) emitPart(b, i, oj, jk, mg, ND[i].par >= 0);
     for (int i = 0; i < NN; i++) if (isGroup(i) && inSel(i) && (ND[i].par < 0 || !inSel(ND[i].par) || i == SELN)) emitGroup(b, i, jk);
+    if (nb) emitBones(b, kf);
     for (size_t q = st; q < b->n; q++) if (b->s[q] == '\n') lines++;
     if (full) {   /* run 안은 네 칸 들여쓰기 */
         Buf o = {0}; bput(&o, "%.*s", (int)st, b->s); const char *p = b->s + st;
@@ -494,6 +498,37 @@ static void kOwn(const KAn *A, const char *part, double t, int own, KT *T) {
     for (int a = 0; a < 3; a++) T->t[a] = -Ap[a] + T->piv[a] + (p[a] - n->p[a]); T->on = 1;
 }
 static const char *kBonePar(const char *c, double *k) { for (int i = 0; i < NKBN; i++) if (!strcmp(KBN_[i].b, c)) { *k = KBN_[i].k; return KBN_[i].a; } return NULL; }
+static void kMv(const double *M, const double *v, double *o);
+/* ---- 뼈 ↔ 노드 트리 (0.9.8): 뼈 부모 (노드 번호 · 없으면 -1) · 트리 표시 순서 · 부모를 고치면 뼈 자식이 따라옴 · 코드로 ---- */
+static int kBoneParN(int i, double *k) { if (i < 0 || i >= NN || isGroup(i)) return -1; for (int b = 0; b < NKBN; b++) { if (KBN_[b].k <= 0 || kPartN(KBN_[b].b) != i) continue; int a = kPartN(KBN_[b].a); if (a >= 0 && a != i) { if (k) *k = KBN_[b].k; return a; } } return -1; }
+static int kBoneDepth(int i) { int d = 0; for (int c = kBoneParN(i, NULL); c >= 0 && d < 32; c = kBoneParN(c, NULL)) d++; return d; }
+static int TORD[4096], NTORD;   /* 노드 칸에 보이는 차례 (묶음 → 부분 · 부분 아래 뼈 자식) */
+static void tOrdVisit(int i, char *seen) {
+    if (i < 0 || i >= NN || seen[i] || NTORD >= 4096) return; seen[i] = 1; TORD[NTORD++] = i;
+    for (int j = 0; j < NN; j++) if (!seen[j] && kBoneParN(j, NULL) == i) tOrdVisit(j, seen);   /* 뼈 자식 */
+    if (isGroup(i)) for (int j = 0; j < NN; j++) if (!seen[j] && ND[j].par == i) { int bp = kBoneParN(j, NULL); if (bp < 0 || bp == j) tOrdVisit(j, seen); }
+    if (isGroup(i)) for (int j = 0; j < NN; j++) if (!seen[j] && ND[j].par == i) tOrdVisit(j, seen);   /* 뼈 부모가 다른 묶음에 있는 것 */
+}
+static void tOrdBuild(void) {
+    NTORD = 0; if (NN <= 0) return; char *seen = calloc((size_t)NN, 1); if (!seen) { for (int i = 0; i < NN && i < 4096; i++) TORD[NTORD++] = i; return; }
+    for (int i = 0; i < NN; i++) if (ND[i].par < 0 && kBoneParN(i, NULL) < 0) tOrdVisit(i, seen);
+    for (int i = 0; i < NN; i++) tOrdVisit(i, seen); free(seen);
+}
+static void kBoneFollow(int i, const double *piv, const double *Rd, const double *dp, char *seen, int depth) {   /* i 의 뼈 자식들을 piv 둘레로 Rd 만큼 돌리고 dp 만큼 옮김 */
+    if (depth > 32) return;
+    for (int j = 0; j < NN; j++) { if (seen[j] || kBoneParN(j, NULL) != i) continue; seen[j] = 1; Node *n = &ND[j]; double d[3] = {n->p[0] - piv[0], n->p[1] - piv[1], n->p[2] - piv[2]}, w[3], R0[9], R1[9], bo[3];
+        kMv(Rd, d, w); for (int a = 0; a < 3; a++) n->p[a] = piv[a] + w[a] + dp[a]; rotMat(n->r, R0); mul3(Rd, R0, R1); matEuler(R1, n->r); kMv(Rd, n->bo, bo); memcpy(n->bo, bo, sizeof bo);
+        kBoneFollow(j, piv, Rd, dp, seen, depth + 1); }
+}
+static void kBoneRename(const char *old, const char *nw) {   /* 노드 이름을 바꾸면 뼈 · 애니메이션의 「묶음.부분」 도 */
+    char *refs[64 * 2 + 16 * 64]; int nr = 0; for (int b = 0; b < NKBN; b++) { refs[nr++] = KBN_[b].a; refs[nr++] = KBN_[b].b; } for (int a = 0; a < NKAN; a++) for (int t = 0; t < KAN_[a].nt && nr < (int)(sizeof refs / sizeof *refs); t++) refs[nr++] = KAN_[a].tr[t].part;
+    for (int r = 0; r < nr; r++) { char *s = refs[r], *d = strrchr(s, '.'), *nm = d ? d + 1 : s; if (strcmp(nm, old)) continue; char tmp[96]; snprintf(tmp, sizeof tmp, "%.*s%s", (int)(nm - s), s, nw); snprintf(s, 96, "%s", tmp); }
+}
+static int emitBones(Buf *b, const char *kf) {
+    int n = 0; for (int k = 0; k < NKBN; k++) { int a = kPartN(KBN_[k].a), c = kPartN(KBN_[k].b); if (a < 0 || c < 0 || !inSel(a) || !inSel(c)) continue; n++;
+        if (b) { if (fabs(KBN_[k].k - 1) < 1e-9) bput(b, "%s.setBone(\"%s\", \"%s\");\r\n", kf, KBN_[k].a, KBN_[k].b); else bput(b, "%s.setBone(\"%s\", \"%s\", %g);\r\n", kf, KBN_[k].a, KBN_[k].b, KBN_[k].k); } }
+    return n;
+}
 static void kMv(const double *M, const double *v, double *o) { for (int a = 0; a < 3; a++) o[a] = M[a * 3] * v[0] + M[a * 3 + 1] * v[1] + M[a * 3 + 2] * v[2]; }
 static void kPose(const KAn *A, double t) {   /* ND 를 그 시각 자세로 (그리기 전 · 다음에 되돌림) */
     const char *parts[96]; int np = 0;
@@ -538,6 +573,10 @@ static void applyVals(const double *v, int undoable) {
         if (fabs(v[3] - n->r[0]) + fabs(v[4] - n->r[1]) + fabs(v[5] - n->r[2]) > 1e-9) { double Ro[9], Rn[9], Rd[9], Rt[9]; rotMat(n->r, Ro); rotMat(v + 3, Rn); for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) Rt[i * 3 + j] = Ro[j * 3 + i]; mul3(Rn, Rt, Rd); groupXf(SELN, Rd, NULL); memcpy(n->r, v + 3, sizeof n->r); }
         double sc[3]; int ss = 0; for (int a = 0; a < 3; a++) { sc[a] = fabs(n->s[a]) > 1e-12 ? v[6 + a] / n->s[a] : 1; if (fabs(sc[a] - 1) > 1e-9) ss = 1; } if (ss) { groupXf(SELN, NULL, sc); memcpy(n->s, v + 6, sizeof n->s); }
     } else {
+        double piv[3] = {0, 0, 0}, Ro[9], Rn[9], Rt[9], Rd[9], dp[3] = {v[0] - n->p[0], v[1] - n->p[1], v[2] - n->p[2]}; int hasB = 0;
+        for (int j = 0; j < NN && !hasB; j++) if (kBoneParN(j, NULL) == SELN) hasB = 1;
+        if (hasB) { KT T0; kOwn(NULL, n->id, 0, 0, &T0); memcpy(piv, T0.piv, sizeof piv); rotMat(n->r, Ro); rotMat(v + 3, Rn); for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) Rt[i * 3 + j] = Ro[j * 3 + i]; mul3(Rn, Rt, Rd); }
+        if (hasB) { char *seen = calloc((size_t)NN, 1); if (seen) { seen[SELN] = 1; kBoneFollow(SELN, piv, Rd, dp, seen, 0); free(seen); } n = &ND[SELN]; }   /* 뼈 자식이 따라옴 (관절 둘레로) */
         for (int a = 0; a < 3; a++) { n->p[a] = v[a]; n->r[a] = v[3 + a]; n->s[a] = v[6 + a]; }
         if (n->body == 2) n->brad = fabs(v[9]); else if (n->body) for (int a = 0; a < 3; a++) n->bs[a] = v[9 + a];
         if (n->body) for (int a = 0; a < 3; a++) n->cm[a] = v[12 + a];
@@ -555,7 +594,7 @@ static void setBody(int b) {
 static void applyField(int f, const wchar_t *txt) {
     if (SELN < 0 || SELN >= NN) return; Node *n = &ND[SELN]; int grp = isGroup(SELN);
     char u[64]; WideCharToMultiByte(CP_UTF8, 0, txt, -1, u, 64, NULL, NULL); u[63] = 0; { char *a = u; while (*a == ' ') a++; memmove(u, a, strlen(a) + 1); size_t L = strlen(u); while (L && u[L - 1] == ' ') u[--L] = 0; }
-    if (f == 20) { if (!strcmp(u, n->id)) return; if (!validId(u)) { H->status(T(L"M_IDBAD")); return; } if (findN(u) >= 0) { H->status(T(L"M_IDDUP")); return; } snap(); snprintf(n->id, sizeof n->id, "%s", u); refresh(1); return; }
+    if (f == 20) { if (!strcmp(u, n->id)) return; if (!validId(u)) { H->status(T(L"M_IDBAD")); return; } if (findN(u) >= 0) { H->status(T(L"M_IDDUP")); return; } snap(); kBoneRename(n->id, u); snprintf(n->id, sizeof n->id, "%s", u); refresh(1); return; }
     if (f == 23) { if (grp) return; if (u[0] != '#') { memmove(u + 1, u, 62); u[0] = '#'; } u[7] = 0;
         const char *cur = FACE > 0 && n->fcol[FACE - 1][0] ? n->fcol[FACE - 1] : n->color; if (!_stricmp(u, cur)) return;
         if (hexC(u, 0xFFFFFFFF) == 0xFFFFFFFF) return; snap();
@@ -865,15 +904,17 @@ static void drawTree(HDC dc, int W, int H_) {
     HGDIOBJ of = SelectObject(dc, FS); txt(dc, T(L"N_TREE"), x + S(8), y, x + w, y + hh, H->color(JDH_C_DIM), 0);
     { static const int A[3] = {A_DEL, A_UNGROUP, A_GROUP}; static const wchar_t *K[3] = {L"DEL", L"UNGROUP", L"GROUP"}; int r = x + w - S(4);
       for (int i = 0; i < 3; i++) { SIZE z; GetTextExtentPoint32W(dc, T(K[i]), (int)wcslen(T(K[i])), &z); int l = r - z.cx - S(12); chip(dc, l, y + S(3), r, y + hh - S(3), T(K[i]), 0, isHov(K_ACT, A[i]), K_ACT, A[i]); r = l - S(3); } }
-    for (int k = 0; k < rows; k++) { int i = TSCR + k, t = y + hh + k * rh; Node *n = &ND[i]; int ind = x + S(6) + depthOf(i) * S(12);
+    tOrdBuild();
+    for (int k = 0; k < rows; k++) { int i = TSCR + k < NTORD ? TORD[TSCR + k] : TSCR + k, t = y + hh + k * rh; Node *n = &ND[i]; int bd = kBoneDepth(i), ind = x + S(6) + (depthOf(i) + bd) * S(12);
+        if (bd) { HPEN bp = CreatePen(PS_SOLID, 1, RGB(120, 200, 255)); HGDIOBJ o = SelectObject(dc, bp); MoveToEx(dc, ind - S(8), t, NULL); LineTo(dc, ind - S(8), t + rh / 2); LineTo(dc, ind - S(2), t + rh / 2); SelectObject(dc, o); DeleteObject(bp); }   /* 뼈 자식 = 하늘색 └ */
         if (i == SELN) glass(dc, x + S(2), t, x + w - S(2), t + rh, H->color(JDH_C_ACCENT), 110); else if (isHov(K_ROW, i)) glass(dc, x + S(2), t, x + w - S(2), t + rh, H->color(JDH_C_TEXT), 25);
         RECT cb = {ind, t + S(5), ind + S(10), t + S(15)}; HBRUSH fr = CreateSolidBrush(H->color(JDH_C_DIM)); FrameRect(dc, &cb, fr); DeleteObject(fr);
         if (n->chk) { RECT in = {cb.left + S(2), cb.top + S(2), cb.right - S(2), cb.bottom - S(2)}; HBRUSH ab = CreateSolidBrush(H->color(JDH_C_ACCENT)); FillRect(dc, &in, ab); DeleteObject(ab); }
         addHit(ind - S(2), t, ind + S(13), t + rh, K_CHK, i);
         wchar_t id[64]; MultiByteToWideChar(CP_UTF8, 0, n->id, -1, id, 64); id[63] = 0; SIZE z; GetTextExtentPoint32W(dc, id, (int)wcslen(id), &z);
         txt(dc, id, ind + S(16), t, x + w - S(4), t + rh, H->color(JDH_C_TEXT), 0);
-        wchar_t kd[80]; _snwprintf(kd, 80, L"%ls%ls", kindName(n), n->body == 1 ? L" · ▢" : n->body == 2 ? L" · ○" : L""); kd[79] = 0;
-        txt(dc, kd, ind + S(22) + z.cx, t, x + w - S(4), t + rh, H->color(JDH_C_DIM), 0);
+        wchar_t kd[80]; _snwprintf(kd, 80, L"%ls%ls%ls%ls", kindName(n), n->body == 1 ? L" · ▢" : n->body == 2 ? L" · ○" : L"", bd ? L" · " : L"", bd ? T(L"KF_BONES") : L""); kd[79] = 0;
+        txt(dc, kd, ind + S(22) + z.cx, t, x + w - S(4), t + rh, bd ? RGB(120, 200, 255) : H->color(JDH_C_DIM), 0);
         addHit(ind + S(13), t, x + w - S(2), t + rh, K_ROW, i); }
     if (NN > rows) { int th = (b - y - hh) * rows / NN, ty = y + hh + (b - y - hh - th) * TSCR / (NN - rows); glass(dc, x + w - S(4), ty, x + w - S(1), ty + th, H->color(JDH_C_DIM), 160); }
     SelectObject(dc, of);
@@ -1279,7 +1320,7 @@ static LRESULT CALLBACK PrevProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 else if (SELN == hit) i = hit;
                 else { i = hit; while (ND[i].par >= 0) i = ND[i].par; }   /* 처음 누르면 가장 바깥 묶음 */
                 if (i == hit && !strcmp(ND[hit].kind, "cube")) FACE = TB[t].face + 1; else FACE = 0;
-                selectNode(i); if (i < TSCR) TSCR = i; } }
+                selectNode(i); { int pos = i; tOrdBuild(); for (int q = 0; q < NTORD; q++) if (TORD[q] == i) pos = q; if (pos < TSCR) TSCR = pos; } } }
         return 0; }
     case WM_MOUSEWHEEL: { POINT p = {(short)LOWORD(lp), (short)HIWORD(lp)}; ScreenToClient(h, &p); int i = hitAt(p.x, p.y);
         if (i >= 0 && HT[i].k != K_PANEL && (HT[i].k == K_TREEP || HT[i].k == K_ROW || HT[i].k == K_CHK)) { TSCR -= GET_WHEEL_DELTA_WPARAM(wp) / 120 * 2; InvalidateRect(h, NULL, FALSE); return 0; }
@@ -1330,6 +1371,9 @@ JDH_PLUGIN int modellist_kef(int kef, int anim, const char *animId, int ms) {   
     if (animId) for (int i = 0; i < NKAN; i++) if (!strcmp(KAN_[i].id, animId)) { KSELA = i; const char *own[16]; int no = 0; for (int j = 0; j < NKAN; j++) { int f = 0; for (int q = 0; q < no; q++) if (!strcmp(own[q], KAN_[j].owner)) f = 1; if (!f && no < 16) own[no++] = KAN_[j].owner; } for (int q = 0; q < no; q++) if (!strcmp(own[q], KAN_[i].owner)) KSELO = q; }
     if (ms >= 0) KTIME = ms; if (PREV) InvalidateRect(PREV, NULL, FALSE);
     int n = 0; for (int i = 0; i < NKPT; i++) n += KPT[i].kf; return n;
+}
+JDH_PLUGIN int modellist_set(const char *id, int f, double v) {   /* (0.9.8) 노드 하나의 칸 (0~2 위치 · 3~5 돌림 · 6~8 크기) 을 바꿈 — 뼈 자식이 따라오는지 시험 · 돌려줌 = 노드 번호 */
+    if (!H || !id) return -1; int i = findN(id); if (i < 0 || f < 0 || f > 8) return -1; selectNode(i); double w[15]; nodeVals(&ND[i], w); w[f] = v; applyVals(w, 1); return i;
 }
 JDH_PLUGIN int modellist_dim(int two) { if (!H) return 0; setDim(two); return DIM2; }   /* 2D (1) · 3D (0) — 시험 · 다른 플러그인 */
 JDH_PLUGIN int modellist_only(int on) { if (!H) return 0; ONLY = on != 0; fitView(); if (PREV) InvalidateRect(PREV, NULL, FALSE); if (VW) InvalidateRect(VW, NULL, FALSE); return ONLY; }   /* (0.9.7a) 「이것만」 (Emulator 오브젝트 창 · 오버레이가 부름) */
