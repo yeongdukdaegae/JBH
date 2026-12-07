@@ -1046,14 +1046,25 @@ static void kDrawRoutes(HDC dc) {
         if (KPT[i].kf) { wchar_t w[64]; MultiByteToWideChar(CP_UTF8, 0, KPT[i].id, -1, w, 64); w[63] = 0; txt(dc, w, p.x + r + S(3), p.y - S(9), p.x + S(140), p.y + S(9), sel ? RGB(255, 209, 102) : G, 0); } }
     SelectObject(dc, of); SelectObject(dc, ob); SelectObject(dc, op2);
 }
+static void kDrawBones(HDC dc) {   /* 뼈 (kef.setBone) = 부모 피벗 → 자식 피벗 (관절) 선 + 관절 점 · 「키프레임」 칸이나 애니메이팅 칸이 켜졌을 때 · 자세 미리 보기를 따라감 */
+    if (!NKBN || DIM2 || (!PAN[P_KEF] && !PAN[P_ANIM])) return;
+    COLORREF B = RGB(120, 200, 255); HPEN pn = CreatePen(PS_SOLID, S(3), B); HGDIOBJ op = SelectObject(dc, pn);
+    for (int k = 0; k < NKBN; k++) { KT a, b; kOwn(NULL, KBN_[k].a, 0, 0, &a); kOwn(NULL, KBN_[k].b, 0, 0, &b); if (!a.on || !b.on) continue;
+        POINT pa, pb; double z; if (!proj(a.piv, &pa, &z) || !proj(b.piv, &pb, &z)) continue; MoveToEx(dc, pa.x, pa.y, NULL); LineTo(dc, pb.x, pb.y); }
+    SelectObject(dc, op); DeleteObject(pn);
+    HGDIOBJ ob = SelectObject(dc, GetStockObject(DC_BRUSH)), op2 = SelectObject(dc, GetStockObject(DC_PEN));
+    for (int k = 0; k < NKBN; k++) for (int e = 0; e < 2; e++) { KT a; kOwn(NULL, e ? KBN_[k].b : KBN_[k].a, 0, 0, &a); POINT p; double z; if (!a.on || !proj(a.piv, &p, &z)) continue; int r = S(4);
+        SetDCBrushColor(dc, RGB(255, 255, 255)); SetDCPenColor(dc, B); Ellipse(dc, p.x - r, p.y - r, p.x + r + 1, p.y + r + 1); }
+    SelectObject(dc, ob); SelectObject(dc, op2);
+}
 static void drawKef(HDC dc, int W, int H_) {   /* 오른쪽 「키프레임」 칸: 키프레임 · 경로 · 뼈 */
     if (!PAN[P_KEF]) return;
     int w = S(230), x = W - w - S(6), y = S(42), rh = S(20), hh = S(22), nk = 0; for (int i = 0; i < NKPT; i++) nk += KPT[i].kf;
-    int rows = nk + (NKRT ? 1 + NKRT : 0) + (NKBN ? 1 + NKBN : 0) + (!nk && !NKRT ? 2 : 0), maxR = (H_ - y - S(10) - hh) / rh; if (rows > maxR) rows = maxR; if (rows < 1) rows = 1;
+    int rows = nk + (NKRT ? 1 + NKRT : 0) + (NKBN ? 1 + NKBN : 0) + (!nk && !NKRT && !NKBN ? 2 : 0), maxR = (H_ - y - S(10) - hh) / rh; if (rows > maxR) rows = maxR; if (rows < 1) rows = 1;
     int b = y + hh + rows * rh + S(6); glass(dc, x, y, x + w, b, H->color(JDH_C_PANEL), 205); addHit(x, y, x + w, b, K_PANEL, 0);
     HGDIOBJ of = SelectObject(dc, FS); wchar_t hd[80]; _snwprintf(hd, 80, T(L"KF_HEAD"), nk, NKRT); hd[79] = 0; txt(dc, hd, x + S(8), y, x + w - S(6), y + hh, H->color(JDH_C_DIM), 0);
     int r = 0, t = y + hh; COLORREF G = RGB(77, 226, 122);
-    if (!nk && !NKRT) { RECT q = {x + S(8), t, x + w - S(6), b - S(4)}; SetTextColor(dc, H->color(JDH_C_DIM)); DrawTextW(dc, T(L"KF_NONE"), -1, &q, DT_WORDBREAK | DT_NOPREFIX); SelectObject(dc, of); return; }
+    if (!nk && !NKRT && !NKBN) { RECT q = {x + S(8), t, x + w - S(6), b - S(4)}; SetTextColor(dc, H->color(JDH_C_DIM)); DrawTextW(dc, T(L"KF_NONE"), -1, &q, DT_WORDBREAK | DT_NOPREFIX); SelectObject(dc, of); return; }
     for (int i = 0; i < NKPT && r < rows; i++) { if (!KPT[i].kf) continue; int tt = t + r * rh; r++;
         if (i == KSELP) glass(dc, x + S(2), tt, x + w - S(2), tt + rh, H->color(JDH_C_ACCENT), 110); else if (isHov(K_KROW, i)) glass(dc, x + S(2), tt, x + w - S(2), tt + rh, H->color(JDH_C_TEXT), 25);
         { HBRUSH gb = CreateSolidBrush(G); HGDIOBJ o2 = SelectObject(dc, gb), o3 = SelectObject(dc, GetStockObject(NULL_PEN)); int cy = tt + rh / 2; Ellipse(dc, x + S(9), cy - S(4), x + S(18), cy + S(5)); SelectObject(dc, o2); SelectObject(dc, o3); DeleteObject(gb); }
@@ -1156,7 +1167,7 @@ static void paintPrev(HWND h, HDC dc) {
         }
         SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(hat);
         if (COLV) colliders(dc);
-        kDrawRoutes(dc); pivotMark(dc); gzDraw(dc);
+        kDrawRoutes(dc); kDrawBones(dc); pivotMark(dc); gzDraw(dc);
     }
     SelectObject(dc, FS);
     if (SRC[0]) txt(dc, SRC, SW_() + S(8), S(36), r.right - S(8), S(52), H->color(JDH_C_DIM), DT_RIGHT);
