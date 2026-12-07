@@ -2613,6 +2613,8 @@ function buildProgram(files,mainPath){
     /*LITE-START*/if(!paths&&id.startsWith('src_'))throw new JBError('C · C++ 하위 언어 (Use c · Use cpp) 는 JawBreaker Dev. 에서만 쓸 수 있습니다',fromLine,fromFile);/*LITE-END*/
     /*LITE-START*/if(!paths&&Object.keys(files).some(f=>f.toLowerCase()==='lib/'+id.toLowerCase()+'.jbx'||f.toLowerCase()==='ext/'+id.toLowerCase()+'.jbx'))throw new JBError(`라이브러리 '${id}' 은(는) JawBreaker Dev. 에서만 쓸 수 있습니다 (JawBreaker Lite 에서는 사용자 라이브러리가 봉인되어 있습니다)`,fromLine,fromFile);/*LITE-END*/
     if(!paths&&id.startsWith('src_'))throw new JBError('C · C++ 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build) 로 실행하면 같이 컴파일합니다',fromLine,fromFile);
+    if(!paths){const bi=['jawbreaker',ZER_ID,STORE_ID,DIS_ID,OJE_ID,COL_ID,CAN_ID,MAG_ID,SND_ID,CAM_ID,YUN_ID,BOX_ID,WAK_ID,FLW_ID,SFK_ID].find(x=>x.toLowerCase()===id.toLowerCase());   // (0.9.10) 대소문자만 틀린 기본 라이브러리 (Use objector)
+      if(bi)throw new JBError(`라이브러리 id '${id}' 은(는) 없습니다 — 대소문자가 다릅니다: 'Use ${bi} call …;' 로 씁니다`,fromLine,fromFile);}
     if(!paths)throw new JBError(`라이브러리 id '${id}' 을(를) 찾을 수 없습니다 (lib/ 폴더의 .jbl 파일 맨 위에 'Lib id ${id};' 가 있어야 합니다)`,fromLine,fromFile);
     if(paths.length>1)throw new JBError(`라이브러리 id '${id}' 이(가) 여러 파일에 중복되었습니다: ${paths.join(', ')}`,fromLine,fromFile);
     if(loading.includes(id))throw new JBError(`라이브러리가 서로를 순환 참조합니다: ${[...loading,id].join(' → ')}`,fromLine,fromFile);
@@ -11266,10 +11268,14 @@ function acSyms(path){
   const c=AC_SYMS.get(path);if(c&&c.raw===raw)return c.o;
   const o=acSymsOf(raw);AC_SYMS.set(path,{raw,o});return o;
 }
+function acCanonLib(id){   // (0.9.10) 대소문자만 틀린 기본 라이브러리 (use objector) 도 별칭. 목록 — 실행은 검사가 고치라고 알려 줌 (Dev. 와 같음)
+  const bi=['jawbreaker',ZER_ID,STORE_ID,DIS_ID,OJE_ID,COL_ID,CAN_ID,MAG_ID,SND_ID,CAM_ID,YUN_ID,BOX_ID,WAK_ID,FLW_ID,SFK_ID].find(x=>x.toLowerCase()===id.toLowerCase());
+  return bi||id;
+}
 function acSymsOf(raw){
   const t=acStrip(raw);
   const o={uses:[],vars:[],funcs:[],lib:null,parent:null};
-  for(const m of t.matchAll(new RegExp(`\\b[Uu]se\\s+(${AC_ID})\\s+call\\s+(${AC_ID})`,'gu')))o.uses.push({lib:m[1],alias:m[2]});
+  for(const m of t.matchAll(new RegExp(`\\b[Uu]se\\s+(${AC_ID})\\s+call\\s+(${AC_ID})`,'gu')))o.uses.push({lib:acCanonLib(m[1]),alias:m[2]});
   for(const m of t.matchAll(new RegExp(`\\bvar\\s+(public\\s+)?(int|float|string|bit|list|compound|matrix\\s*\\[[^\\]]*\\])\\s+call\\s+(${AC_ID})`,'gu')))o.vars.push({name:m[3],ty:m[2],pub:!!m[1]});
   for(const m of t.matchAll(new RegExp(`\\bfunc\\s+(?:(int|float|string|bit)\\s+)?(${AC_ID})\\s*\\(([^)]*)\\)`,'gu')))
     o.funcs.push({name:m[2],ret:m[1]||null,params:m[3].split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const [ty,n]=x.split(/\s+/);return{ty,name:n||''};})});
@@ -11643,7 +11649,8 @@ function acCompute(){
   }
   if(cx.depth===0)return R(TOP_SNIPS[ext].map(snipItem),false);
   // 블록 안 (문장 · 식)
-  const items=[...STMT_SNIPS.map(snipItem),AC_I('true','const','bit'),AC_I('false','const','bit'),...acJawItems(ext,after)];
+  const midLine=/\S/.test(head.replace(/^\s*\}?\s*/,''));   // (0.9.10 · Dev. 0.9.9 와 같음) 줄 가운데 (식) 에는 문장 (if · loop · var) 을 내지 않음
+  const items=[...(midLine?[]:STMT_SNIPS.map(snipItem)),AC_I('true','const','bit'),AC_I('false','const','bit'),...acJawItems(ext,after)];
   for(const u of me.uses)items.push(AC_I(u.alias,'module',u.lib,u.alias+'.','라이브러리 '+u.lib,{retrigger:true}));
   items.push(AC_I('obj','keyword','오브젝트','obj.','obj.id.Position / Scale / Color · obj.Xscale 등',{retrigger:true}));
   items.push(...acVars(me,ext,idx));

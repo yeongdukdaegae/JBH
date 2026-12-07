@@ -1497,6 +1497,8 @@ static Module *loadLib(const char *id, const char *fromFile, int fromLine) {
     }
     if (!np && !strncmp(id, "src_", 4) && strlen(id) > 7 && !strcmp(id + strlen(id) - 3, "_cs")) jb_fail(fromFile, fromLine, "C# 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build exe) 로 실행하면 같이 컴파일합니다 (.NET SDK 필요)");
     if (!np && !strncmp(id, "src_", 4)) jb_fail(fromFile, fromLine, "C · C++ 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build) 로 실행하면 같이 컴파일합니다");
+        if (!np) { static const char *BI[] = {"jawbreaker", ZER_ID, STORE_ID, LM_ID, DIS_ID, OJE_ID, COL_ID, CAN_ID, MAG_ID, SND_ID, CAM_ID, YUN_ID, BOX_ID, WAK_ID, FLW_ID, SFK_ID, GLM_ID, KEF_ID};   /* (0.9.10) 대소문자만 틀린 기본 라이브러리 (Use objector) */
+            for (size_t q = 0; q < sizeof BI / sizeof *BI; q++) if (!strcasecmp(id, BI[q])) jb_fail(fromFile, fromLine, "라이브러리 id '%s' 은(는) 없습니다 — 대소문자가 다릅니다: 'Use %s call …;' 로 씁니다", id, BI[q]); }
         if (!np) jb_fail(fromFile, fromLine, "라이브러리 id '%s' 을(를) 찾을 수 없습니다 (lib/ 폴더의 .jbl 파일 맨 위에 'Lib id %s;' 가 있어야 합니다)", id, id);
     if (np > 1) { char b[1024] = ""; for (int q = 0; q < np; q++) { if (q) strcat(b, ", "); strncat(b, paths[q], 200); } jb_fail(fromFile, fromLine, "라이브러리 id '%s' 이(가) 여러 파일에 중복되었습니다: %s", id, b); }
     for (int q = 0; q < nloading; q++) if (!strcmp(loading[q]->name, id)) {
