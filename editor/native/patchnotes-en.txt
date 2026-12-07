@@ -1,3 +1,12 @@
+0.9.10
+Added
+· KefRame motion cleaning: kef.setClearMotion("anim id"); turns it on and kef.offClearMotion("anim id"); turns it off — playback averages channel values over ±120 ms so sharp keys turn smooth · start and end poses stay as they are · camera animations (cam.*) too · ModelList keeps the line when it writes code
+· Dev. autocomplete follows Lite's rules: kind icons (x variable · ƒ function · {} library · T type · ▤ keyword · ◇ constant) · order variables → shared variables → functions → libraries · the file's variables · functions · parameters · aliases · other files' shared variables · after obj. = object ids · after obj.id. = Position · Scale … · after a list variable = add · length … · functions of project .jbl libraries · outside blocks at line start = Use · var · run · after var = public + types · picking an alias · Use · var opens the next list right away
+Fixed
+· Dev.: no alias. autocomplete after lowercase use or a library name with different case (use objector call oje;) · the check now says "different case: write 'Use obJector call …;'"
+· KefRame: stopAnim read a removed animation · an empty rotation track was left after a setPointMovement type 2 value-count error
+· The checker made an invalid memory copy on empty blocks
+
 0.9.9
 Added
 · The official plugins (Emulator · Styler · ModelList) now come with the installer — Dev. puts them in the plugin folder when it opens (not turned on · turn them on in Settings) · a plugin you removed is not put back · a new version replaces the old one (a newer version you installed yourself is kept)

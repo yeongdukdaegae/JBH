@@ -1,3 +1,12 @@
+0.9.10
+新增
+· KefRame 动作清理: kef.setClearMotion("动画 id"); 开启 · kef.offClearMotion("动画 id"); 关闭 — 播放时将通道值按前后 120 ms 平均，使生硬的关键帧变平滑 · 起始和结束姿势保持不变 · 摄像机动画 (cam.*) 也适用 · ModelList 导出代码时保留该行
+· Dev. 自动补全采用与 Lite 相同的规则: 类型图标 (x 变量 · ƒ 函数 · {} 库 · T 类型 · ▤ 关键字 · ◇ 常量) · 按 变量 → 共享变量 → 函数 → 库 排序 · 文件中的变量 · 函数 · 参数 · 别名 · 其他文件的共享变量 · obj. 后 = 对象 id · obj.id. 后 = Position · Scale … · 列表变量后 = add · length … · 项目 .jbl 库的函数 · 块外行首 = Use · var · run · var 后 = public + 类型 · 选择别名 · Use · var 后立即显示下一个列表
+修复
+· Dev.: 小写 use 或大小写不同的库名 (use objector call oje;) 后不显示 别名. 自动补全 · 检查会提示「大小写不同: 请写 'Use obJector call …;'」
+· KefRame: stopAnim 读取已删除的动画 · setPointMovement type 2 值个数错误后留下空的旋转轨道
+· 检查器在空块上进行了无效的内存复制
+
 0.9.9
 新增
 · 官方插件 (Emulator · Styler · ModelList) 随安装包提供 — Dev. 打开时放入插件文件夹 (不会启用 · 在设置中启用) · 已删除的插件不会再放回 · 有新版本时替换 (自己装的更新版本保持不变)
