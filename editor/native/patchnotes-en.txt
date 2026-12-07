@@ -1,6 +1,6 @@
 0.9.7a
 Added
-· (Experimental) Emulator time slider: a 「Time」 slider and a seconds box (type + Enter) in the header — replays from the start, very fast, with macros applied up to that time and shows it paused (10 s of game time ≈ 0.15 s)
+· (Experimental) Emulator time slider: a 「Time」 slider and a seconds box (type + Enter) in the header — replays from the start, very fast, with only macro input applied up to that time (input made by hand is dropped) and shows it paused (10 s of game time ≈ 0.15 s)
 · (Experimental) Emulator objects pane: while running, a ◇ icon under the folder icon in the left strip (only while the Emulator tab is shown · hidden on code tabs) opens the objects at that time and their hierarchy (groups · parts) — click one to make it and its children glow like a mark · 3D objects and groups are shown alone in ModelList
 · (Experimental) Emulator game screen: the view can be turned while paused (right · middle drag · wheel) · right-click an object to highlight it with a small menu beside it (move · scale · rotate · pivot · ModelList · close) · middle-click = multi-select (moved · rotated · scaled together) · pivot is a toggle (on = moves the pivot) · Esc or right-click on empty space closes it · 「Full screen」 button · F11 (hides Dev.'s other panes and maximizes the window · 「Restore」 · Esc returns to the original size)
 · Fluwery height field: water that rises over a wall's top overflows and runs down outside · water piles up highest where it falls (the stream's force dents the middle a little) · streams and drops push bodies

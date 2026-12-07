@@ -423,7 +423,7 @@ static char *recToCode(double t0, double t1, int k) {
         char *e = strchr(ln, '\n'); if (e) *e = 0;
         double t = atof(ln); char *a = strchr(ln, ' '); char *key = a ? strchr(a + 1, ' ') : NULL;
         if (a && key && t >= t0 && t <= t1 && n < cap - 300) {
-            int down = a[1] != 'u'; key++;
+            int down = a[1] != 'u' && a[1] != 'U'; key++;
             char line[220] = "";
             if (!strncmp(key, "move@", 5)) { double x = 0, y = 0; sscanf(key + 5, "%lf;%lf", &x, &y); char mv[64]; snprintf(mv, sizeof mv, "%.0f;%.0f", x, y); if (!strcmp(mv, lastMove) || t - last < 30) goto next; snprintf(lastMove, sizeof lastMove, "%s", mv); snprintf(line, sizeof line, "move(%.0f, %.0f);", x, y); }
             else if (!strncmp(key, "click@", 6)) { double x = 0, y = 0; sscanf(key + 6, "%lf;%lf", &x, &y); snprintf(line, sizeof line, "%s(%.0f, %.0f);", down ? "mouseDown" : "mouseUp", x, y); }
@@ -752,10 +752,11 @@ static void edToggle(void) {
     H->status(EDIT ? T(L"ED_ON") : T(L"ED_OFF"));
 }
 /* ---- (0.9.7a) 시점 슬라이더 · 전체화면 · 오브젝트 창 ---- */
-static void seekRunNow(void) {   /* 앞 실행이 끝난 뒤: 입력 = 처음부터 그 시각까지 (timeline.txt 에서 잘라) · 파일 = 처음 상태 (session\base) */
+static void seekRunNow(void) {   /* 앞 실행이 끝난 뒤: 입력 = 처음부터 그 시각까지의 매크로 입력만 (timeline.txt 에서 잘라 · 손으로 한 입력은 버림) · 파일 = 처음 상태 (session\base) */
     wchar_t a[MAX_PATH], b[MAX_PATH]; DWORD n = 0;
     rp(a, L"session\\timeline.txt"); char *t = readA(a, &n); size_t L = 0; char *o = malloc((t ? n : 0) + 1); if (!o) { free(t); return; }
-    for (char *q = t; q && *q; ) { char *e = strchr(q, '\n'); size_t ln = e ? (size_t)(e - q + 1) : strlen(q); if (atof(q) <= SEEKMS + 0.05) { memcpy(o + L, q, ln); L += ln; } q += ln; }
+    for (char *q = t; q && *q; ) { char *e = strchr(q, '\n'); size_t ln = e ? (size_t)(e - q + 1) : strlen(q); const char *sp = strchr(q, ' '); int mac = sp && (sp[1] == 'D' || sp[1] == 'U');   /* 사용자: 매크로가 아닌 입력은 씹음 (그 시각까지 입력 없이 빨리 감기) */
+        if (mac && atof(q) <= SEEKMS + 0.05) { memcpy(o + L, q, ln); L += ln; } q += ln; }
     o[L] = 0; free(t);
     rp(b, L"session\\seek.txt"); writeA(b, o, (DWORD)L); rp(b, L"session\\rec.txt"); writeA(b, o, (DWORD)L); free(o);   /* 이어서 기록 · 지점 저장도 그 시각까지의 입력에서 */
     rp(a, L"session\\seekwork"); delTree(a); rp(b, L"session\\base"); if (exists(b)) copyTree(b, a); else mkdirs(a);
