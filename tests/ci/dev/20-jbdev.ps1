@@ -25,6 +25,7 @@ $bad = 0
 foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=19 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac items=[1-9][0-9]* first=' -Quiet -Encoding utf8)) { Write-Host '✖ jaw. 자동완성 목록이 뜨지 않았습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac ctx var=8 exprstmt=0' -Quiet -Encoding utf8)) { Write-Host '✖ 자동완성이 앞에 쓴 것에 따라 제한되지 않았습니다 (var 뒤 = 형식 8 개 · 줄 가운데 = 문장 없음)'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac use space items=[1-9][0-9]* open=1' -Quiet -Encoding utf8)) { Write-Host '✖ "Use " 를 치자마자 라이브러리 목록이 뜨지 않았습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac use items=[1-9][0-9]* first=GLManager' -Quiet -Encoding utf8)) { Write-Host '✖ Use 다음 라이브러리 목록 (Use GL → GLManager) 이 뜨지 않았습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] edit a\|b\|    // a\|c\|? del=a\|b\|c\|? zoom=150 gut=1' -Quiet -Encoding utf8)) { Write-Host '✖ 편집 메뉴 (줄 복제 · 옮기기 · 주석 · 들여쓰기 · 삭제 · 글자 크기) 결과가 다릅니다'; $bad++ }
