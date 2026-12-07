@@ -1,70 +1,78 @@
-// KefRame — keyframes · animation · bones (read-only manual · a sub-library of wakppuBall)
-// Moves objects along keyframe routes and builds time-synced (ms) animations that rotate · move · scale parts of a group.
-// ※ Requires the ModelList plugin — the keyframe list · green routes · bottom animating sidebar (timeline) live in the plugin.
-//   Games run without it (EXE · HTML · APK), but you would have to type every position and time by hand, which is a lot of work.
+// KefRame — 關鍵影格 · 動畫 · 骨骼 (唯讀手冊 · wakppuBall 的子程式庫)
+// 讓物件沿關鍵影格路徑移動，並製作依時間同步 (ms) 的動畫，旋轉 · 移動 · 縮放群組中的部件。
+// ※ 需要 ModelList 外掛 — 關鍵影格清單 · 綠色路徑 · 底部動畫側欄 (時間軸) 都在外掛裡。
+//   沒有外掛遊戲也能執行 (EXE · HTML · APK)，但所有位置和時間都要手寫，非常費工。
 //
 // ── Use ────────────────────────────────
-//   Use DisPlayer call dis;     (or Use obJector call oje;)
-//   Use wakppuBall call wak;    KefRame is a sub-library of wakppuBall — both are needed
+//   Use DisPlayer call dis;     (或 Use obJector call oje;)
+//   Use wakppuBall call wak;    KefRame 是 wakppuBall 的子程式庫 — 兩者都需要
 //   Use KefRame call kef;
-//   2D = [x, y] · 3D = [x, y, z] · no command waits (the next line runs at once)
+//   2D = [x, y] · 3D = [x, y, z] · 所有命令都不等待 (下一行立即執行)
 //
-// ── Points · keyframes ─────────────────
-//   dis.setPoint([x, y], "id");            2D point (invisible · writing it again moves it)
-//   oje.setPoint([x, y, z], "id");         3D point (the old form oje.setPoint("id", [x, y, z]) also works)
-//   kef.setKeyFrame("id");                 turns a point into a keyframe
-//   kef.setMiddlePoint(["a", "b"], [x, y(, z)], "id");   inserts a keyframe between a and b (also creates the point)
-//   kef.setCurve(["a", "b", "c"], n);      the curve y = A + B(x − C)ⁿ through three keyframes
-//                                    · 1 = circle (arc) · 2 or more = degree-n curve · −1 = rational curve · decimal = irrational curve · 0 = error
-//                                    · in 3D it lies in the plane of the three points (y = up projected onto that plane) · error if no such curve exists
+// ── 點 · 關鍵影格 ──────────────────────
+//   dis.setPoint([x, y], "id");            2D 點 (不可見 · 再寫一次即移動)
+//   oje.setPoint([x, y, z], "id");         3D 點 (舊寫法 oje.setPoint("id", [x, y, z]) 也可以)
+//   kef.setKeyFrame("id");                 把點設為關鍵影格
+//   kef.setMiddlePoint(["a", "b"], [x, y(, z)], "id");   在 a 和 b 之間插入關鍵影格 (同時建立點)
+//   kef.setCurve(["a", "b", "c"], n);      經過三個關鍵影格的曲線 y = A + B(x − C)ⁿ
+//                                    · 1 = 圓 (弧) · 2 以上 = n 次曲線 · −1 = 分式曲線 · 小數 = 無理曲線 · 0 = 錯誤
+//                                    · 3D 中位於三點所在平面 (y = 向上方向投影到該平面) · 不存在這樣的曲線時報錯
 //
-// ── Routes ─────────────────────────────
+// ── 路徑 ───────────────────────────────
 //   kef.setObjKef(["k1", "k2", …], "objid", "routeid");
-//                                    binds an object to a route — it follows offset from the first keyframe by its current position
-//                                    · moving the object by code · collisions does not change the keyframes (the offset stays)
-//   kef.outObjKef("routeid");              releases the route
-//   kef.moveasKef("objid", "routeid", speed, ease(, "destination keyframe"));
-//                                    moves along the route — speed = units/s along the path tangent (negative = backwards) · ease = moveEase 0 ~ 6
-//                                    · without a destination it goes to the end (to the start when backwards)
-//   kef.telePortObj("objid", "kfid");      jumps to that keyframe (+ the offset)
-//   kef.setObjAnchored("id");              anchors — physics neither moves nor affects it (routes · animations still move it) · kef.outObjAnchored("id") releases
+//                                    把物件綁定到路徑 — 依目前位置與第一個關鍵影格的偏移跟隨
+//                                    · 程式碼 · 碰撞移動物件時關鍵影格不變 (偏移保持)
+//   kef.outObjKef("routeid");              解除路徑
+//   kef.moveasKef("objid", "routeid", 速度, 緩動(, "到達關鍵影格"));
+//                                    沿路徑移動 — 速度 = 沿路徑切線方向的 單位/秒 (負數 = 反向) · 緩動 = moveEase 的 0 ~ 6
+//                                    · 省略到達點則到終點 (反向時到起點)
+//   kef.telePortObj("objid", "kfid");      立即到該關鍵影格 (+ 偏移)
+//   kef.setObjAnchored("id");              固定 — 不受物理移動也不受影響 (路徑 · 動畫仍可移動) · kef.outObjAnchored("id") = 解除
 //
-// ── Animation (time-synced · ms) ───────
-//   kef.setAnim("objid", "animid");        an animation received by that object (usually a group)
-//   kef.setPoint("pointid", "animid", ms); a time point (ms inside the animation · not server time)
-//   kef.setPointMovement("part", ["p1", "p2"], type, …, ease);   movement between p1 → p2 (all values absolute · end values)
-//       1 position: kef.setPointMovement("part", ["p1", "p2"], 1, [start], [end], ease);
-//       2 rotation: kef.setPointMovement("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease);   axis = "X" · "Y" · "Z" or a vector id
-//       3 scale:    kef.setPointMovement("part", ["p1", "p2"], 3, [start], [end], ease);
-//       4 pivot:    kef.setPointMovement("part", ["p1", "p2"], 4, [start], [end], ease);   centre of rotation (inside the part · default = jook.setCenter)
-//   kef.playAnim("objid", "animid");       plays (holds the last pose at the end — until stopAnim)
-//   kef.stopAnim("objid"(, "animid"));     stops (all when animid is omitted)
-//   kef.setSpeed(speed, "id");             id = an animation id or a part id · 1 = normal · negative = reverse
-//   kef.copyAnimTo("animid", "objid");     the same animation for another object
-//                                    ⚠ matching part ids is your job — different part names give unwanted motion
-//   kef.setAnimAnchor("objid", "animid", "part");   during the animation that part ignores deformable (wak) wobble (the hand does not droop when the arm rises)
-//   · part id = "group.part" (e.g. ParkHakDong.Head · ragDoll.1) — the object is looked up by the id after '.' · a group part moves everything inside
-//   · values are in the frame of the object at setAnim — when physics · code move the object, the frame follows
-//   · when two animations move the same part, the one started later wins
+// ── 動畫 (時間同步 · ms) ─────────────────
+//   kef.setAnim("objid", "animid");        該物件 (通常是群組) 接收的動畫
+//   kef.setPoint("pointid", "animid", ms); 時間點 (動畫內的 ms · 不是伺服器時間)
+//   kef.setPointMovement("部件", ["p1", "p2"], type, …, 緩動);   p1 → p2 之間的運動 (值均為絕對值 · 終值)
+//       1 位置: kef.setPointMovement("部件", ["p1", "p2"], 1, [起始], [結束], 緩動);
+//       2 旋轉: kef.setPointMovement("部件", ["p1", "p2"], 2, "軸", 角度, 弧度bit, 緩動);   軸 = "X" · "Y" · "Z" 或向量 id
+//       3 大小: kef.setPointMovement("部件", ["p1", "p2"], 3, [起始], [結束], 緩動);
+//       4 樞軸: kef.setPointMovement("部件", ["p1", "p2"], 4, [起始], [結束], 緩動);   旋轉中心 (部件內位置 · 初始 = jook.setCenter)
+//   kef.playAnim("objid", "animid");       播放 (結束後保持該姿勢 — 直到 stopAnim)
+//   kef.stopAnim("objid"(, "animid"));     停止 (省略 animid 則全部)
+//   kef.setSpeed(速度, "id");              id = 動畫 id 或部件 id · 1 = 原速 · 負數 = 倒放
+//   kef.copyAnimTo("animid", "objid");     把同一動畫用於另一個物件
+//                                    ⚠ 部件 id 需由使用者自行對應 — 部件名稱不同會產生意外的動作
+//   kef.setAnimAnchor("objid", "animid", "部件");   動畫期間該部件不受可變體 (wak) 晃動影響 (抬臂時手不會下垂)
+//   · 部件 id = "群組.部分" (例: ParkHakDong.Head · ragDoll.1) — 用 '.' 後的 id 尋找物件 · 部件是群組時其內部一起移動
+//   · 值的參考系 = setAnim 時的位置 — 物件被物理 · 程式碼移動時參考系隨之移動
+//   · 兩個動畫移動同一部件時，後開始的優先
 //
-// ── Poses ──────────────────────────────
-//   kef.setPose("objid", "animid", ms) as ("poseid");   stores each part (pivot · position · rotation · scale) at that time
-//   kef.loadPose("objid", "poseid") for ms;              blends into that pose over ms (at once without for)
+// ── 姿勢 ───────────────────────────────
+//   kef.setPose("objid", "animid", ms) as ("poseid");   儲存該時刻各部件 (樞軸 · 位置 · 旋轉 · 大小)
+//   kef.loadPose("objid", "poseid") for ms;              在 ms 內過渡到該姿勢 (省略 for 則立即)
 //
-// ── Bones ──────────────────────────────
-//   kef.setBone("parent part", "child part"(, strength));   the segment between two pivots is a bone — the child follows the parent by strength
-//                                    · 1 = does not bend (default) · 0 = no bone · in between = bends that much
+// ── 骨骼 ───────────────────────────────
+//   kef.setBone("父部件", "子部件"(, 強度));   兩個樞軸之間作為骨骼 — 子部件依強度跟隨父部件
+//                                    · 1 = 不彎曲 (預設) · 0 = 無骨骼 · 介於之間 = 相應彎曲
+//                                    · 子部件是可變體 (wak.setDeformable) 且有 wak.addBone 骨骼時: 依強度小於 1 在關節處產生的間隙
+//                                      拖動這些骨骼 (越靠近關節越多) — 根部貼住父部件，身體彎曲 (期間覆蓋 wak.moveBone 的值)
 //
-// ── Vectors (rotation axes) ────────────
-//   kef.setVector([x, y(, z)], "vid");             directly
-//   kef.setVectorBy(["p1", "p2"], "vid");          from two points (p1 → p2)
-//   kef.setVectorOf("part", "up" | "front" | "right", "vid");   that part's current up · front · right
-//   kef.outVector("vid");                          removes it
+// ── 物理 ───────────────────────────────
+//   · 動畫進行中 (直到 stopAnim) 該群組只推動其他運動物體，不會被推回
+//   · 碰到固定物體 (jook.setAnchor 等) 時整個群組被推開 — 由骨骼連接的部件會連同父部件一起拖動
+//   · 大小 (type 3) 也會反映到碰撞大小 (盒 · 球)
 //
-// ── Events ─────────────────────────────
-//   kef.event("objid")   → string    pops one passed point · keyframe id ("" when none) — routes: the moving object · animations: the receiving object
+// ── 向量 (旋轉軸) ───────────────────────
+//   kef.setVector([x, y(, z)], "vid");             直接指定
+//   kef.setVectorBy(["p1", "p2"], "vid");          由兩個點 (p1 → p2)
+//   kef.setVectorOf("部件", "up" | "front" | "right", "vid");   該部件的上 · 前 · 右 (部件旋轉時跟隨)
+//   kef.vec.vid.X   (Y · Z)  → float    向量的分量 (唯讀)
+//   kef.outVector("vid");                          刪除
 //
-// ── Example ────────────────────────────
+// ── 事件 ───────────────────────────────
+//   kef.event("objid")   → string    逐一取出經過的點 · 關鍵影格 id (沒有則 "") — 路徑是移動的物件，動畫是接收的物件
+//
+// ── 例 ─────────────────────────────────
 //   kef.setAnim("ParkHakDong", "wave");
 //   kef.setPoint("w0", "wave", 0);
 //   kef.setPoint("w1", "wave", 400);
@@ -73,5 +81,5 @@
 //   kef.playAnim("ParkHakDong", "wave");
 //   if [kef.event("ParkHakDong") == "w1"]{ … }
 //
-// ── Not yet ────────────────────────────
-//   ragdoll · recording · root motion · glTF skin · IK come later · not in Lite (web edition) yet
+// ── 尚未 ───────────────────────────────
+//   布娃娃 · 錄製 · 根運動 · glTF 蒙皮 · IK 以後再做 · Lite (網頁版) 中還沒有

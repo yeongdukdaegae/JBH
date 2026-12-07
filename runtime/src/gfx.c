@@ -2218,9 +2218,16 @@ static void bodyCp(Obj *a, Obj *b, const double *n, double dep, double *p) {   /
         else p[q] = (fmax(ca[q] - A->bsize[q] / 2, cb[q] - B->bsize[q] / 2) + fmin(ca[q] + A->bsize[q] / 2, cb[q] + B->bsize[q] / 2)) / 2;
     }
 }
+/* KefRame: 애니메이션이 움직이는 리그 (묶음 맨 위) — 움직이는 다른 몸과는 밀기만 함 (밀려나지 않음) · 고정된 몸에 닿으면 리그 전체 (부모) 가 끌려감 */
+static Obj *KDRV[64]; static int nKDRV;
+static int kefDriven(Obj *o) { if (!nKDRV) return 0; if (o->m3 && o->m3->gpar) o = grpTop(o); for (int i = 0; i < nKDRV; i++) if (KDRV[i] == o) return 1; return 0; }
+static void kefMass(Obj *a, Obj *b, double *ia, double *ib) {
+    if (!nKDRV || *ia <= 0 || *ib <= 0) return; int da = kefDriven(a), db = kefDriven(b);
+    if (da && !db) *ia = 0; else if (db && !da) *ib = 0;
+}
 static void bodyResolve(Obj *a, Obj *b, double h) {
     double n[3], dep; if (!bodyHit(a, b, n, &dep)) return;
-    double ia = bodyInvM(a), ib = bodyInvM(b), s = ia + ib;
+    double ia = bodyInvM(a), ib = bodyInvM(b), s; kefMass(a, b, &ia, &ib); s = ia + ib;
     a->m3->bcolN = boxN; a->m3->bcolWith = b->id; b->m3->bcolN = boxN; b->m3->bcolWith = a->id;
     { double p[3]; bodyCp(a, b, n, dep, p); hitPair3(a, b, p); }
     if (s <= 0) return;
@@ -2337,7 +2344,7 @@ typedef struct {
 } BCt;
 static int bodyPrep(BCt *C, Obj *a, Obj *b, double h) {
     double dep, pts[16][3], pd[16]; int np = bodyContacts(a, b, C->n, &dep, pts, pd); if (!np) return 0;
-    double ia = bodyInvM(a), ib = bodyInvM(b), s = ia + ib, *n = C->n;
+    double ia = bodyInvM(a), ib = bodyInvM(b), s, *n = C->n; kefMass(a, b, &ia, &ib); s = ia + ib;
     a->m3->bcolN = boxN; a->m3->bcolWith = b->id; b->m3->bcolN = boxN; b->m3->bcolWith = a->id;
     { double p[3] = {0, 0, 0}; for (int k = 0; k < np; k++) for (int q = 0; q < 3; q++) p[q] += pts[k][q] / np; hitPair3(a, b, p); }   /* 접점 = 접점들의 평균 */
     if (s <= 0) return 0;
@@ -6184,7 +6191,7 @@ int gfx_co_entry(void (*fn)(void *), void *ud) { if (fn == instRun) { instRun(ud
  *         파트 = "묶음.부분" (예: ParkHakDong.Head → 오브젝트 Head) · 묶음 파트는 그 안 부분을 모두 함께 · 겹치면 나중에 시작한 애니메이션이 이김
  *   뼈: setBone(부모, 자식, 강도) — 자식이 부모 파트의 움직임을 강도만큼 따라감 (1 = 그대로 · 0 = 안 따라감)
  *   이벤트: 지난 포인트 · 키프레임 id 를 그 오브젝트의 대기열에 (kef.event("id") 가 하나씩 꺼냄 · 없으면 "") */
-typedef struct { const char *id; double v[3]; } KVec;
+typedef struct { const char *id; double v[3]; const char *part; int col; } KVec;   /* part = setVectorOf (그 파트를 따라감) */
 typedef struct { const char *id; int h, n; const char *q[64]; } KEvq;
 typedef struct { const char *a, *b, *c; double n; } KCurve;
 typedef struct { const char *a, *b, *m; } KMid;
@@ -6210,7 +6217,9 @@ static void kefEmit(const char *obj, const char *ev) {
     if (q->n == 64) { q->h = (q->h + 1) % 64; q->n--; }   /* 가득 차면 가장 오래된 것을 버림 */
     q->q[(q->h + q->n) % 64] = ev; q->n++;
 }
-Value kef_query(Node *e, Env *env) {   /* kef.event("id") */
+static const double *kVecOf(const char *id);
+Value kef_query(Node *e, Env *env) {   /* kef.event("id") · kef.vec.id.X */
+    if (e->kefQ == 2) { const double *v = kVecOf(jb_in(e->args.v[0]->str)); if (!v) RT(e, "벡터 '%s' 이(가) 없습니다 (kef.setVector … 로 먼저 만듭니다)", e->args.v[0]->str); return v_num(v[e->args.v[1]->str[0] - 'X']); }
     char *s = strArg(e->args.v[0], env); const char *id = jb_in(s); free(s);
     for (int i = 0; i < nKEQ; i++) if (KEQ[i].id == id && KEQ[i].n) { const char *r = KEQ[i].q[KEQ[i].h]; KEQ[i].h = (KEQ[i].h + 1) % 64; KEQ[i].n--; return v_str(r); }
     return v_str("");
@@ -6261,6 +6270,14 @@ static void kGet(Obj *o, double *c, double *Q, double *s) {
 }
 static void kSet(Obj *o, const double *c, const double *Q, const double *s) {
     if (o->m3) {
+        if (o->m3->body) {   /* 크기 (type 3) 를 충돌 크기에도 — 상자 · 공 · 무게 중심 어긋남 */
+            M3 *m = o->m3; double s0[3] = {o->scale[0], o->scale[1], m->sz}, r[3];
+            for (int a = 0; a < 3; a++) r[a] = fabs(s0[a]) > 1e-12 ? fabs(s[a] / s0[a]) : 1;
+            if (fabs(r[0] - 1) + fabs(r[1] - 1) + fabs(r[2] - 1) > 1e-12) {
+                for (int a = 0; a < 3; a++) { m->bsize[a] *= r[a]; m->boff[a] *= r[a]; }
+                m->brad *= cbrt(r[0] * r[1] * r[2]);
+            }
+        }
         o->pos[0] = c[0]; o->pos[1] = c[1]; o->m3->z = c[2];
         double R0[9], df = 0; rotMat(o->m3->rot, R0); for (int q = 0; q < 9; q++) df = fmax(df, fabs(R0[q] - Q[q])); if (df > 1e-9) rotEul(Q, o->m3->rot);
         o->scale[0] = s[0]; o->scale[1] = s[1]; o->m3->sz = s[2];
@@ -6380,7 +6397,15 @@ static void kRouteStep(double now) {
 /* ---- 애니메이션 · 뼈 ---- */
 static KAnim *kAnimOf(const char *id) { for (int i = 0; i < nKAN; i++) if (KAN[i].id == id) return &KAN[i]; return NULL; }
 static double kPartSpeed(const char *p) { for (int i = 0; i < nKSP; i++) if (KSP[i].id == p) return KSP[i].sp; return 1; }
-static const double *kVecOf(const char *id) { for (int i = 0; i < nKV; i++) if (KV[i].id == id) return KV[i].v; return NULL; }
+static Obj *kPartObj(const char *part);
+static const double *kVecOf(const char *id) {
+    for (int i = 0; i < nKV; i++) if (KV[i].id == id) {
+        KVec *K = &KV[i]; Obj *o = K->part ? kPartObj(K->part) : NULL;
+        if (o) { double R[9]; if (o->m3) rotMat(o->m3->rot, R); else kRz(o->angle, R); for (int q = 0; q < 3; q++) K->v[q] = R[q * 3 + K->col]; }
+        return K->v;
+    }
+    return NULL;
+}
 static void kRestOf(KRig *G, const double *c, const double *Q, double *cr, double *Qr) {   /* 세계 → 쉼 틀 (W⁻¹) */
     double d[3]; for (int q = 0; q < 3; q++) d[q] = c[q] - G->P0[q] - G->tw[q];
     mvRT(G->Rw, d, cr); for (int q = 0; q < 3; q++) cr[q] += G->P0[q];
@@ -6476,6 +6501,8 @@ static void kCompose(const KT *P, double k, const double *J, KT *C) {   /* C = P
 }
 /* 한 애니메이션의 시각 (파트마다 pt) 에서 잎 (부분) 의 쉼 틀 자리 · 돌림 · 크기를 cb 로 */
 typedef void (*KLeafCB)(KRig *G, int li, const double *c, const double *Q, const double *s, void *ud);
+static void kWriteCB(KRig *G, int li, const double *c, const double *Q, const double *s, void *ud);
+static void kDragWak(KRig *G, const char **parts, const KT *T, int np);
 static void kEval(KRig *G, KAnim *A, const char **up, const double *pt, int nup, KLeafCB cb, void *ud) {
     const char *parts[128]; double tt[128]; int np = 0;
     for (int i = 0; i < nup && np < 128; i++) { parts[np] = up[i]; tt[np++] = pt[i]; }
@@ -6496,8 +6523,38 @@ static void kEval(KRig *G, KAnim *A, const char **up, const double *pt, int nup,
             m9mul(T[i].Rot, L->Q0, Q); cb(G, P->li[j], c, Q, s, ud);
         }
     }
+    if (cb == kWriteCB) kDragWak(G, parts, T, np);
 }
 static Obj *KTOUCH[256]; static int nKTOUCH;
+static void kWriteCB(KRig *G, int li, const double *c, const double *Q, const double *s, void *ud);
+/* 뼈 강도 k < 1 인 자식이 가변체이면: 관절에서 부모를 다 따라갔을 자리와 실제 자리의 차이만큼 그 가변체의 wak.addBone 점을 끎
+ *   (관절에 가까운 뼈일수록 많이 · 반대쪽 끝은 그대로) — 뿌리는 부모에 붙어 있고 몸은 휘어짐 */
+static void kDragWak(KRig *G, const char **parts, const KT *T, int np) {
+    for (int b = 0; b < nKBN; b++) {
+        int pi = -1, ci = -1; for (int i = 0; i < np; i++) { if (parts[i] == KBN[b].a) pi = i; if (parts[i] == KBN[b].b) ci = i; }
+        if (pi < 0 || ci < 0 || !T[pi].on || !T[ci].on) continue;
+        KPart *P = kPartOf(G, KBN[b].b); if (!P) continue;
+        double k = fmin(fmax(KBN[b].k, 0), 1), J[3], PJ[3], CJ[3], g[3], gw[3], Jw[3], Jr[3];
+        memcpy(J, T[ci].piv, sizeof J); mvR(T[pi].A, J, PJ); mvR(T[ci].A, J, CJ);
+        for (int q = 0; q < 3; q++) { PJ[q] += T[pi].t[q]; CJ[q] += T[ci].t[q]; g[q] = k >= 1 ? 0 : PJ[q] - CJ[q]; Jr[q] = CJ[q] - G->P0[q]; }
+        mvR(G->Rw, g, gw); mvR(G->Rw, Jr, Jw); for (int q = 0; q < 3; q++) Jw[q] += G->P0[q] + G->tw[q];
+        for (int j = 0; j < P->nli; j++) {
+            Obj *o = obj_get(G->L[P->li[j]].id); Soft *sf = o ? o->soft : NULL; if (!sf || !sf->deform || sf->nb <= 0) continue;
+            double R[9], p[3], d[3], gl[3], Jl[3], kk[3], sc[3] = {o->scale[0], o->scale[1], o->m3 ? o->m3->sz : 1}, L = 0;
+            if (o->m3) rotMat(o->m3->rot, R); else kRz(o->angle, R); kObjP(o, p);
+            for (int q = 0; q < 3; q++) d[q] = Jw[q] - p[q];
+            mvRT(R, d, Jl); mvRT(R, gw, gl); boneScale(o, kk);
+            for (int a = 0; a < sf->dim; a++) L = fmax(L, fabs(sc[a]));
+            for (int bb = 0; bb < sf->nb; bb++) {
+                double bp[3] = {0, 0, 0}, dd = 0;
+                for (int a = 0; a < sf->dim; a++) { double sa = fabs(sc[a]) > 1e-9 ? sc[a] : 1; bp[a] = sf->dim == 3 ? (sf->bq[bb][a] * sf->ext[a] + sf->lo[a]) * sa : (sf->bq[bb][a] - 0.5) / kk[a]; dd += (bp[a] - Jl[a]) * (bp[a] - Jl[a]); }
+                double w = L > 0 ? fmax(0, 1 - sqrt(dd) / L) : 0;
+                for (int a = 0; a < sf->dim; a++) sf->brr[bb][a] = (float)(w * gl[a] * kk[a]);
+            }
+            sf->shaped = 1; sf->idle = 0;
+        }
+    }
+}
 static void kWriteCB(KRig *G, int li, const double *c, const double *Q, const double *s, void *ud) {
     (void)ud; Obj *o = obj_get(G->L[li].id); if (!o) return;
     double cw[3], Qw[9], d[3]; for (int q = 0; q < 3; q++) d[q] = c[q] - G->P0[q]; mvR(G->Rw, d, cw); for (int q = 0; q < 3; q++) cw[q] += G->P0[q] + G->tw[q];
@@ -6558,9 +6615,10 @@ static void kAnimStep(double now, double dt) {
     if (nKTOUCH) redraw();
 }
 static void kefStep(void) {
-    if (!nKRT && !nKIN) { kefLast = -1; return; }
+    if (!nKRT && !nKIN) { kefLast = -1; nKDRV = 0; return; }
     double now = perf_now(), dt = kefLast < 0 ? 0 : now - kefLast; if (dt > 100) dt = 100; kefLast = now;
     kRouteStep(now); kAnimStep(now, dt);
+    nKDRV = 0; for (int i = 0; i < nKIN && nKDRV < 64; i++) if (KIN[i].alive) { Obj *o = obj_get(KIN[i].rig->id); if (o) KDRV[nKDRV++] = o; }
 }
 static void kStrList(Node *a, Env *env, const char **out, int cap, int *n, Node *c, int want) {
     Value v = ev(a, env); if (v.k != V_LIST) RT(a, "[\"id\", …] 리스트가 필요합니다");
@@ -6722,8 +6780,11 @@ static int kefCall(Node *c, Env *env, const char *n) {
             int col = !strcmp(dir, "right") ? 0 : !strcmp(dir, "up") ? 1 : !strcmp(dir, "front") ? 2 : -1; if (col < 0) RT(c->args.v[1], "방향은 \"up\" · \"front\" · \"right\" 입니다 (받은 값: %s)", dir);
             double R[9]; if (o->m3) rotMat(o->m3->rot, R); else kRz(o->angle, R); for (int q = 0; q < 3; q++) v[q] = R[q * 3 + col]; vid = idArg(c, 2, env); }
         if (!(v[0] || v[1] || v[2])) RT(c, "벡터가 [0, 0, 0] 입니다");
-        for (int i = 0; i < nKV; i++) if (KV[i].id == vid) { memcpy(KV[i].v, v, sizeof v); return S_OK; }
-        KVec *K = KGROW(KV, nKV); K->id = vid; memcpy(K->v, v, sizeof v); return S_OK;
+        const char *part = IS("setVectorOf") ? idArg(c, 0, env) : NULL; int col = 0;
+        if (part) { const char *dir = idArg(c, 1, env); col = !strcmp(dir, "right") ? 0 : !strcmp(dir, "up") ? 1 : 2; }
+        KVec *K = NULL; for (int i = 0; i < nKV; i++) if (KV[i].id == vid) K = &KV[i];
+        if (!K) { K = KGROW(KV, nKV); K->id = vid; }
+        memcpy(K->v, v, sizeof v); K->part = part; K->col = col; return S_OK;
     }
     if (IS("outVector")) { const char *vid = idArg(c, 0, env); for (int i = 0; i < nKV; i++) if (KV[i].id == vid) { KV[i] = KV[--nKV]; break; } return S_OK; }
     RT(c, "KefRame 에 '%s' 명령어가 없습니다", n);

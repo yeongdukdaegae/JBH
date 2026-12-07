@@ -41,6 +41,7 @@ run{
     kef.setBone("ParkHakDong.Fore_R", "ParkHakDong.Hand_R");
     kef.setVector([0, 0, 1], "front");
     kef.setVectorOf("ParkHakDong.Torso", "up", "bodyUp");
+    print("vec front Z: " + kef.vec.front.Z);
 
     kef.setAnim("ParkHakDong", "wave");
     kef.setPoint("w0", "wave", 0);

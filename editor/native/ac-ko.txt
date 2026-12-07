@@ -421,6 +421,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	KefRame	lib			
 @lib	GLManager	lib			
 python	exec	func	("코드")	exec("$0");	python · 파이썬 코드를 실행 (변수는 py.get 으로)
 python	eval	func	("식")	eval("$0")	python · 파이썬 식의 값
@@ -454,4 +455,5 @@ KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");
 KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · 파트의 위 · 앞 · 오른쪽 벡터
 KefRame	outVector	func	("vid")	outVector("$0");	KefRame · 벡터 지움
 KefRame	event	func	("obj") → string	event("$0")	KefRame · 지난 포인트 · 키프레임 id 하나 (없으면 "")
+KefRame	vec	var	float	vec.$0.X	KefRame · 벡터의 성분 X · Y · Z (읽기 전용)
 DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D 포인트 (보이지 않음) (KefRame)

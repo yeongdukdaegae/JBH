@@ -54,11 +54,20 @@
 // ── Bones ──────────────────────────────
 //   kef.setBone("parent part", "child part"(, strength));   the segment between two pivots is a bone — the child follows the parent by strength
 //                                    · 1 = does not bend (default) · 0 = no bone · in between = bends that much
+//                                    · when the child is a deformable (wak.setDeformable) with wak.addBone bones: they are dragged by the gap
+//                                      that a strength below 1 opens at the joint (more near the joint) — the root stays on the parent and the body bends
+//                                      (wak.moveBone values are overwritten meanwhile)
+//
+// ── Physics ────────────────────────────
+//   · while an animation runs (until stopAnim) the group only pushes other moving bodies and is not pushed back
+//   · touching a fixed body (jook.setAnchor etc.) pushes the whole group — a part bound by bones drags its parent along
+//   · scale (type 3) also changes the collision size (box · ball)
 //
 // ── Vectors (rotation axes) ────────────
 //   kef.setVector([x, y(, z)], "vid");             directly
 //   kef.setVectorBy(["p1", "p2"], "vid");          from two points (p1 → p2)
-//   kef.setVectorOf("part", "up" | "front" | "right", "vid");   that part's current up · front · right
+//   kef.setVectorOf("part", "up" | "front" | "right", "vid");   that part's up · front · right (follows when the part turns)
+//   kef.vec.vid.X   (Y · Z)  → float    a component of the vector (read-only)
 //   kef.outVector("vid");                          removes it
 //
 // ── Events ─────────────────────────────

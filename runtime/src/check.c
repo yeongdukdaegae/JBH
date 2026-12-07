@@ -561,6 +561,10 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->wakQ = 1; return e->ty = TY_FLOAT;
         }
         int kefv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), KEF_ID);
+        if (e->name && !strcmp(e->name, "vec.")) {   /* kef.vec.id.X → float */
+            if (!kefv) E(e, "'%s.vec.….%s' 는 KefRame 라이브러리 값입니다", e->lib, e->args.v[1]->str);
+            e->kefQ = 2; return e->ty = TY_FLOAT;
+        }
         if (kefv && !strcmp(e->name, "event")) {   /* kef.event("id") → string: 쌓인 이벤트 (도착한 포인트 · 키프레임 id) 를 하나 꺼냄 · 없으면 "" */
             if (e->args.n != 1) E(e, "'event' 은(는) 값 1개 (\"오브젝트 id\") 가 필요합니다 (받은 값: %d개)", e->args.n);
             int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "event 의 값은 오브젝트 id (문자열) 입니다 — 받은 형식: %s", tyTxt(p0, e->args.v[0]));

@@ -12,6 +12,7 @@ $ko = Get-Content kef-out2.txt -Encoding utf8; $ko; Get-Content kef-err2.txt -En
 $ev = ($ko | Where-Object { $_ -like 'kef events:*' }) -join ' '
 foreach ($e in @('w0', 'w1', 'w3', 's1', 'k2', 'k3')) { if ($ev -notmatch "\b$e\b") { Write-Host "✖ 이벤트가 없습니다: $e ($ev)"; $bad++ } }
 if ($ko -notcontains 'kef done') { Write-Host '✖ 없음: kef done'; $bad++ }
+if ($ko -notcontains 'vec front Z: 1') { Write-Host '✖ 없음: vec front Z: 1 (kef.vec.id.Z)'; $bad++ }
 # 잘못 쓴 줄은 검사 오류 (setCurve 0 · setPose 의 as 빠짐 · KefRame 만 Use)
 New-Item -ItemType Directory -Force KefBad > $null; Copy-Item KefGame\project.jbs KefBad\ -Force
 foreach ($q in @(@('kef.setCurve(["a", "b", "c"], 0);', 'type 0'), @('kef.setPose("x", "a", 0);', 'as ('), @('kef.setPointMovement("x", ["a", "b"], 2, [0, 0, 0], [1, 1, 1], 1);', 'type 2'))) {
@@ -25,5 +26,22 @@ if (Test-Path kef.png) {
   $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\kef.png")); Write-Host "SHOT kef-exe $($s.Length)"
   for ($i = 0; $i -lt $s.Length; $i += 8000) { Write-Host ("SHOTL kef-exe " + $s.Substring($i, [Math]::Min(8000, $s.Length - $i))) }
 } else { Write-Host '✖ KefRame 화면을 저장하지 못했습니다 (kef.png)'; $bad++ }
+# 손가락 시뮬레이터 예제: 검지를 접은 뒤 엄지를 접음 (키 입력을 흉내) → 엄지가 접힌 검지 위를 감싼 화면을 로그에
+New-Item -ItemType Directory -Force FingerGame > $null; Copy-Item examples\fingers\* FingerGame\ -Recurse -Force
+$m = Get-Content FingerGame\main.jb -Raw -Encoding utf8
+$m = $m -replace "    loop \[true\]\{\r?\n", "    var int call frame = 0;`n    loop [true]{`n        frame = frame + 1;`n        if [frame == 5]{ jaw.keyClick(`"2`"); }`n        if [frame == 40]{ jaw.keyClick(`"1`"); }`n"
+if ($m -notmatch 'frame == 40') { Write-Host '✖ 손가락 예제에 키 입력을 넣지 못했습니다'; $bad++ }
+Set-Content FingerGame\main.jb -Encoding utf8 -Value $m
+$fe = cmd /c "dist\bin\jdh.exe check FingerGame 2>&1"; if ($LASTEXITCODE) { $fe; Write-Host '✖ 손가락 예제 검사 실패'; $bad++ }
+dist\bin\jdh.exe build exe FingerGame -o FingerGame.exe > $null
+if ($LASTEXITCODE) { Write-Host '✖ 손가락 예제 EXE 를 만들지 못했습니다'; $bad++ } else {
+  $p = Start-Process .\FingerGame.exe -ArgumentList '--shot', 'fingers.png', '--shot-at', '2200' -RedirectStandardOutput fg-out.txt -RedirectStandardError fg-err.txt -PassThru
+  if (-not $p.WaitForExit(60000)) { $p.Kill() }
+  Get-Content fg-err.txt -Encoding utf8
+  if (Test-Path fingers.png) {
+    $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\fingers.png")); Write-Host "SHOT fingers-exe $($s.Length)"
+    for ($i = 0; $i -lt $s.Length; $i += 8000) { Write-Host ("SHOTL fingers-exe " + $s.Substring($i, [Math]::Min(8000, $s.Length - $i))) }
+  } else { Write-Host '✖ 손가락 예제 화면을 저장하지 못했습니다 (fingers.png)'; $bad++ }
+}
 if ($bad) { exit 1 }
 exit 0

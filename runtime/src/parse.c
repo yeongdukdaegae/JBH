@@ -277,6 +277,11 @@ static Node *primary(void) {
                 if (!strieq(prop, "ismousetouched") && !strieq(prop, "isbuttonclicked")) EL(a->line, "'%s.obj.id.' 다음에는 isMouseTouched 나 IsButtonClicked 를 씁니다 (받은 이름: %s)", t->v, prop);
                 Node *x = N(N_CANOBJ, t->line); x->lib = t->v; x->id = id; x->prop = prop; x->btn = strieq(prop, "isbuttonclicked") ? 'c' : 0; return x;
             }
+            if (T()->t == T_ID && !strcmp(T()->v, "vec") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".")) {   /* kef.vec.벡터id.X · Y · Z (float · 읽기 전용) */
+                S->p += 2; Tok *a = ident("벡터 id"); opx("."); Tok *w = ident("X · Y · Z");
+                if (!strieq(w->v, "x") && !strieq(w->v, "y") && !strieq(w->v, "z")) EL(w->line, "'%s.vec.%s.' 다음에는 X · Y · Z 를 씁니다 (받은 이름: %s)", t->v, a->v, w->v);
+                Node *c = callN(t->line, t->v, "vec."); nl_push(&c->args, strN(a->v, a->line, 0)); nl_push(&c->args, strN(strieq(w->v, "x") ? "X" : strieq(w->v, "y") ? "Y" : "Z", w->line, 0)); return c;
+            }
             Tok *m = ident("명령어/변수 이름");
             if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); c->args = argsList(); return c; }
             Node *x = N(N_MEMBER, t->line); x->lib = t->v; x->name = m->v; return withIdx(x);

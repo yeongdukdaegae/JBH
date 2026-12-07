@@ -421,6 +421,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项�
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	KefRame	lib			
 @lib	GLManager	lib			
 python	exec	func	("코드")	exec("$0");	python · 运行 Python 代码 (变量用 py.get 读)
 python	eval	func	("식")	eval("$0")	python · Python 表达式的值
@@ -454,4 +455,5 @@ KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");
 KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · 部件的上 · 前 · 右
 KefRame	outVector	func	("vid")	outVector("$0");	KefRame · 删除向量
 KefRame	event	func	("obj") → string	event("$0")	KefRame · 经过的点 id
+KefRame	vec	var	float	vec.$0.X	KefRame · 向量的分量 X · Y · Z (只读)
 DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D 点 (KefRame)

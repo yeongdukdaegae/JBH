@@ -421,6 +421,7 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @lib	wakppuBall	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	KefRame	lib			
 @lib	GLManager	lib			
 python	exec	func	("코드")	exec("$0");	python · Python コードを実行 (変数は py.get で)
 python	eval	func	("식")	eval("$0")	python · Python 式の値
@@ -454,4 +455,5 @@ KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");
 KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · パーツの上・前・右
 KefRame	outVector	func	("vid")	outVector("$0");	KefRame · ベクトルを消す
 KefRame	event	func	("obj") → string	event("$0")	KefRame · 通過したポイント id
+KefRame	vec	var	float	vec.$0.X	KefRame · ベクトルの成分 X · Y · Z (読み取り専用)
 DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D ポイント (KefRame)
