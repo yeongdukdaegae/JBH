@@ -2947,7 +2947,7 @@ static void bugInfo(wchar_t *o, int n) {
       OSVERSIONINFOW vi; ZeroMemory(&vi, sizeof vi); vi.dwOSVersionInfoSize = sizeof vi; if (f && !f(&vi)) { ma = vi.dwMajorVersion; mi = vi.dwMinorVersion; bu = vi.dwBuildNumber; } }
     static const wchar_t *tn[3] = {L"default", L"dark", L"light"}; int th = themeNow();
     wchar_t pl[600] = L""; for (int i = 0; i < NPLG; i++) if (PLG[i].on) { if (pl[0]) wcsncat(pl, L", ", 599 - wcslen(pl)); wcsncat(pl, PLG[i].name, 599 - wcslen(pl)); if (!PLG[i].mod) wcsncat(pl, L" (not loaded)", 599 - wcslen(pl)); }
-    _snwprintf(o, n, L"JawBreaker Dev. %ls (JDH %ls · engine 1.9.2)\r\nWindows %lu.%lu.%lu (%ls)\r\nUI: %ls · theme %ls · scale %d%%\r\nplugins: %ls%ls",
+    _snwprintf(o, n, L"JawBreaker Dev. %ls (JDH %ls · engine 1.9.3)\r\nWindows %lu.%lu.%lu (%ls)\r\nUI: %ls · theme %ls · scale %d%%\r\nplugins: %ls%ls",
         JDH_VER_W, JDH_VER_W, ma, mi, bu, sizeof(void *) == 8 ? L"x64" : L"x86", LANGCODE[LANG], th < 3 ? tn[th] : PTSEL, DPI * 100 / 96, pl[0] ? pl : L"-", SAFE ? L" · safe mode" : L"");
     o[n - 1] = 0;
 }
