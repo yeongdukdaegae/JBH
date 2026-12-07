@@ -1567,6 +1567,29 @@ static void mat13(Node *a, Env *env, double *out) {
     if (v.k != V_MAT || v.u.m->r != 1 || v.u.m->c != 3) { char *k = kind_txt(v); RT(a, "matrix[1, 3] 행렬 ([x, y, z]) 이 필요합니다 (받은 값: %s)", k); }
     out[0] = v.u.m->d[0]; out[1] = v.u.m->d[1]; out[2] = v.u.m->d[2]; v_free(&v);
 }
+/* (0.9.8) 숫자 몇 개 — 숫자 하나 · [a, b, …] 행렬 · 리스트 (setShape 의 값) */
+static int numsArg(Node *a, Env *env, double *out, int max) {
+    Value v = ev(a, env); int n = 0;
+    if (v.k == V_NUM) out[n++] = v.u.n;
+    else if (v.k == V_MAT) { for (int i = 0; i < v.u.m->r * v.u.m->c && n < max; i++) out[n++] = v.u.m->d[i]; }
+    else if (v.k == V_LIST) { for (int i = 0; i < v.u.l->n && n < max; i++) { if (v.u.l->items[i].k != V_NUM) { v_free(&v); RT(a, "값 리스트의 %d 번째가 숫자가 아닙니다", i + 1); } out[n++] = v.u.l->items[i].u.n; } }
+    else { char *k = kind_txt(v); RT(a, "값은 숫자 · [숫자, …] 입니다 (받은 값: %s)", k); }
+    v_free(&v); return n;
+}
+/* (0.9.8) compound [[a, b, …], …] — 줄마다 k 개 (malloc · 줄 수 *n) */
+static double *rowsArg(Node *a, Env *env, int k, int *n, const char *what) {
+    Value v = ev(a, env);
+    if (v.k == V_MAT && v.u.m->c == k) { double *o = malloc(sizeof(double) * k * (v.u.m->r ? v.u.m->r : 1)); memcpy(o, v.u.m->d, sizeof(double) * k * v.u.m->r); *n = v.u.m->r; v_free(&v); return o; }
+    if (v.k != V_LIST) { char *t = kind_txt(v); RT(a, "%s 의 compound ([[…], …]) 입니다 (받은 값: %s)", what, t); }
+    double *o = malloc(sizeof(double) * k * (v.u.l->n ? v.u.l->n : 1)); *n = v.u.l->n;
+    for (int i = 0; i < v.u.l->n; i++) {
+        Value *x = &v.u.l->items[i];
+        if (x->k == V_MAT && x->u.m->r * x->u.m->c == k) { memcpy(o + i * k, x->u.m->d, sizeof(double) * k); continue; }
+        if (x->k == V_LIST && x->u.l->n == k) { int ok = 1; for (int q = 0; q < k; q++) { if (x->u.l->items[q].k != V_NUM) ok = 0; else o[i * k + q] = x->u.l->items[q].u.n; } if (ok) continue; }
+        free(o); v_free(&v); RT(a, "%s 입니다 — %d 번째가 숫자 %d 개가 아닙니다", what, i + 1, k);
+    }
+    v_free(&v); return o;
+}
 static void camOrbitK(Cam3 *k) {
     double y = k->yaw * D2R, p = k->pitch * D2R;
     k->eye[0] = k->at[0] + k->dist * cos(p) * sin(y); k->eye[1] = k->at[1] + k->dist * sin(p); k->eye[2] = k->at[2] + k->dist * cos(p) * cos(y);
@@ -5423,6 +5446,51 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         Model3 *md = m3_mesh(vv, ff, err, sizeof err); v_free(&vv); v_free(&ff);
         if (!md) RT(c, "setMesh: %s", err);
         (void)old; modelPut(id, md, pos, size, color, c); return S_OK;
+    }
+    /* (0.9.8) 부드러운 모델링 — 도형 · 회전체 · 메타볼 · 면 (runtime/src/shapes.h · ModelList 미리보기와 같은 코드) · 기본 = 부드러운 음영 (oje.setSmooth("id", -1) = 평평) */
+    if (IS("setShape")) {   /* oje.setShape([위치], [크기], "id", "도형", [값…], 색) */
+        needObj(c);
+        double pos[3], size[3], prm[4]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
+        const char *id = idArg(c, 2, env); char *kind = strArg(c->args.v[3], env); int np = numsArg(c->args.v[4], env, prm, 4); char color[8]; colorArg(c->args.v[5], env, color);
+        char err[300]; Model3 *md = m3_shape(kind, prm, np, err, sizeof err); if (!md) RT(c->args.v[3], "%s", err);
+        Obj *o = modelPut(id, md, pos, size, color, c); o->m3->smo = 1; o->m3->base = NULL; return S_OK;
+    }
+    if (IS("setLathe")) {   /* oje.setLathe([위치], [크기], "id", [[반지름, 높이], …], 둘레 칸, 색) */
+        needObj(c);
+        double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
+        const char *id = idArg(c, 2, env); int n = 0; double *pr = rowsArg(c->args.v[3], env, 2, &n, "옆모양 점은 [반지름, 높이]"); int seg = (int)numArg(c->args.v[4], env); char color[8]; colorArg(c->args.v[5], env, color);
+        if (n < 2) { free(pr); RT(c->args.v[3], "옆모양 점은 2 개 이상입니다 ([[반지름, 높이], …])"); }
+        if (seg < 3 || seg > 128) { free(pr); RT(c->args.v[4], "둘레 칸 수는 3 ~ 128 입니다 (받은 값: %d)", seg); }
+        Model3 *md = m3_lathe((const double (*)[2])pr, n, seg); free(pr);
+        Obj *o = modelPut(id, md, pos, size, color, c); o->m3->smo = 1; o->m3->base = NULL; return S_OK;
+    }
+    if (IS("setBlob")) {   /* oje.setBlob([위치], [크기], "id", [[x, y, z, 반지름], …], 촘촘함, 색) — 반지름이 음수면 그 자리를 파냄 */
+        needObj(c);
+        double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
+        const char *id = idArg(c, 2, env); int n = 0; double *bl = rowsArg(c->args.v[3], env, 4, &n, "메타볼은 [x, y, z, 반지름]"); int res = (int)numArg(c->args.v[4], env); char color[8]; colorArg(c->args.v[5], env, color);
+        if (n < 1) { free(bl); RT(c->args.v[3], "메타볼이 없습니다 ([[x, y, z, 반지름], …])"); }
+        if (res < 6 || res > 96) { free(bl); RT(c->args.v[4], "촘촘함은 6 ~ 96 입니다 (받은 값: %d)", res); }
+        Model3 *md = m3_blob((const double (*)[4])bl, n, res); free(bl);
+        if (!md->nv) RT(c->args.v[3], "메타볼 면이 없습니다 (반지름이 모두 음수이거나 0)");
+        Obj *o = modelPut(id, md, pos, size, color, c); o->m3->smo = 1; o->m3->base = NULL; return S_OK;
+    }
+    if (IS("setSurface")) {   /* oje.setSurface([위치], [크기], "id", 꼭짓점, 면 (3 개 이상), 색) — 부분 하나 (id_1) · 부드러운 음영 */
+        needObj(c);
+        double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
+        const char *id = idArg(c, 2, env); Value vv = ev(c->args.v[3], env), ff = ev(c->args.v[4], env); char color[8]; colorArg(c->args.v[5], env, color);
+        char err[200]; extern Model3 *m3_surface(Value verts, Value faces, char *err, int en);
+        Model3 *md = m3_surface(vv, ff, err, sizeof err); v_free(&vv); v_free(&ff);
+        if (!md) RT(c, "setSurface: %s", err);
+        Obj *o = modelPut(id, md, pos, size, color, c); o->m3->smo = 1; o->m3->base = NULL; return S_OK;
+    }
+    if (IS("setSmooth")) {   /* oje.setSmooth("id", 단계) — -1 = 평평 · 0 = 부드러운 음영 · 1 ~ 4 = 세분화 (둥글게 · 한 단계마다 면 4 배) */
+        Obj *o = modelOf(c, env); M3 *m = o->m3; int lv = (int)numArg(c->args.v[1], env);
+        if (lv < -1 || lv > 4) RT(c->args.v[1], "단계는 -1 (평평) · 0 (부드러운 음영) · 1 ~ 4 (세분화) 입니다 (받은 값: %d)", lv);
+        if (m->grp || !m->model) RT(c, "'%s' 은(는) 모양이 없습니다 (묶음은 부분마다)", o->id);
+        Model3 *base = m->base ? m->base : m->model;
+        if (lv <= 0) { m->model = base; m->base = NULL; }
+        else { Model3 *sm = m3_smooth(base, lv); m->base = base; m->model = sm; }
+        m->smo = lv + 1; redraw(); return S_OK;
     }
     if (IS("setModel")) {   /* oje.setModel([위치], [크기], "id", "모델") — 모델 = mag.importFile 로 붙인 이름 또는 프로젝트의 모델 경로 (.obj · .gltf · .glb · .stl · .ply) */
         needObj(c);

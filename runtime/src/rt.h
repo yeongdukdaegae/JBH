@@ -162,12 +162,12 @@ void gfx_end(void);
 /* ---------- 오브젝트 ---------- */
 enum { OK_RECT, OK_TEXT, OK_CIRCLE, OK_POLY, OK_NONE, OK_M3D, OK_F3D };   /* M3D = obJector 의 3D 모델 · F3D = 그 면 (id_1 …) */
 /* obJector (3D · 0.9.2): 모델 = 꼭짓점 + 부분 (부분마다 삼각형 · UV · 기본 색) — 부분 k 는 오브젝트 "id_k" (색 · 투명도 · 텍스쳐) */
-typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; } Part3;
-typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; } Model3;   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
+typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; float (*nrm)[9]; } Part3;   /* nrm = 삼각형 모서리 법선 (0.9.8 · 부드러운 음영 · NULL = 면마다 평평) */
+typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; } Model3;   /* (0.9.8) src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;
-    struct Obj *gpar; struct JGrp *grp; } M3;   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; } M3;   /* (0.9.8) smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
 typedef struct { double eye[3], at[3], fov, light[3], amb; int orbit, drag; double yaw, pitch, dist, zoom, roll; } Cam3;   /* zoom = YunMint 카메라의 배율 · roll = 기울임 (도) */
 extern Cam3 CAM3;
 extern int BOX_VIS;   /* jook.setBoxVisible */
@@ -191,6 +191,10 @@ void rd_to_units(int x, int y, double *ux, double *uy);
 struct Obj *gfx_obj(const char *id);
 Model3 *m3_cube(void);
 Model3 *m3_sphere(int seg);
+Model3 *m3_shape(const char *kind, const double *prm, int np, char *err, int en);   /* (0.9.8) oje.setShape */
+Model3 *m3_lathe(const double (*pr)[2], int n, int seg);
+Model3 *m3_blob(const double (*b)[4], int n, int res);
+Model3 *m3_smooth(Model3 *base, int level);   /* 0 = 부드러운 음영만 · 1 ~ 4 = Catmull-Clark (캐시) */
 Model3 *m3_plane(void);
 int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org, double cs, double (*out)[3], int maxTri);   /* Fluwery 액체 표면 (marching tetrahedra) */
 Model3 *m3_grid(int nx, int nz, double dx, double dz);

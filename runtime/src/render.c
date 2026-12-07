@@ -1100,7 +1100,8 @@ static double C3R[3], C3U[3], C3F[3], C3E[3], C3f, C3W, C3H;
 static inline double dot3(const double *a, const double *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 static inline void cross3(const double *a, const double *b, double *o) { o[0] = a[1] * b[2] - a[2] * b[1]; o[1] = a[2] * b[0] - a[0] * b[2]; o[2] = a[0] * b[1] - a[1] * b[0]; }
 static inline void norm3(double *a) { double L = sqrt(dot3(a, a)); if (L > 1e-12) { a[0] /= L; a[1] /= L; a[2] /= L; } }
-typedef struct { double c[3]; double u, v; } CV;   /* 카메라 공간 꼭짓점 + UV */
+typedef struct { double c[3]; double u, v; float l[3]; } CV;   /* 카메라 공간 꼭짓점 + UV · l = 꼭짓점의 빛 (0.9.8 부드러운 음영 · T3_SM 일 때만) */
+static int T3_SM; static float T3_GLA[3];   /* (0.9.8) 부드러운 음영: 색 = 바탕색 × 꼭짓점 빛 + 발광 */
 #define NEAR3 0.05
 /* oje.setExRender (0.9.3c): 눈에서 EXR 넘게 떨어진 곳부터 배경색 안개가 점점 짙어짐 (3 × EXR 에서 가장 짙음 · 80%) · 텍스쳐는 거리에 따라 흐린 단계 (imgTexLod) · 덜 잘게 나눔 */
 static Img *T3_IMG; static double T3_ND;   /* T3_ND = 지금 모델의 가장 가까운 거리 (흐림 단계는 모델마다 하나 · 삼각형마다 바꾸면 이음매가 자글자글함) */            /* 지금 넣는 면의 텍스쳐 그림 (흐린 단계를 고를 때) */
@@ -1118,11 +1119,13 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
     Tri3 *T = triPush(); T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3);
     for (int i = 0; i < 3; i++) {
         T->v[i].position.x = (float)(C3W / 2 + C3f * s[i]->c[0] / s[i]->c[2]); T->v[i].position.y = (float)(C3H / 2 - C3f * s[i]->c[1] / s[i]->c[2]);
-        SDL_Color cc = col;
+        SDL_Color cb = col;
+        if (T3_SM) { cb.r = (Uint8)fminf(255, col.r * s[i]->l[0] + T3_GLA[0]); cb.g = (Uint8)fminf(255, col.g * s[i]->l[1] + T3_GLA[1]); cb.b = (Uint8)fminf(255, col.b * s[i]->l[2] + T3_GLA[2]); }
+        SDL_Color cc = cb;
         if (fog) {   /* 색만 있으면 안개색으로 섞음 · 텍스쳐면 어둡게 한 뒤 안개색 삼각형을 덧칠 (SDL 의 곱하기만으로는 밝은 안개를 못 냄) */
             double f = fg[i];
-            if (!t) { cc.r = (Uint8)(col.r * (1 - f) + EXF[0] * f + 0.5); cc.g = (Uint8)(col.g * (1 - f) + EXF[1] * f + 0.5); cc.b = (Uint8)(col.b * (1 - f) + EXF[2] * f + 0.5); }
-            else { cc.r = (Uint8)(col.r * (1 - f) + 0.5); cc.g = (Uint8)(col.g * (1 - f) + 0.5); cc.b = (Uint8)(col.b * (1 - f) + 0.5); }
+            if (!t) { cc.r = (Uint8)(cb.r * (1 - f) + EXF[0] * f + 0.5); cc.g = (Uint8)(cb.g * (1 - f) + EXF[1] * f + 0.5); cc.b = (Uint8)(cb.b * (1 - f) + EXF[2] * f + 0.5); }
+            else { cc.r = (Uint8)(cb.r * (1 - f) + 0.5); cc.g = (Uint8)(cb.g * (1 - f) + 0.5); cc.b = (Uint8)(cb.b * (1 - f) + 0.5); }
         }
         if (T3_GASV) {   /* SteamFunk 층: u = 투명도 (0 ~ 1) · v = 뜨거움 (0 ~ 1) — 기본색 ↔ 뜨거운 색 */
             double h = fmax(0, fmin(1, s[i]->v)), a = fmax(0, fmin(1, s[i]->u));
@@ -1139,7 +1142,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
         for (int i = 0; i < 3; i++) { O->v[i].color.r = (Uint8)EXF[0]; O->v[i].color.g = (Uint8)EXF[1]; O->v[i].color.b = (Uint8)EXF[2]; O->v[i].color.a = (Uint8)(fg[i] * col.a + 0.5); }
     }
 }
-static CV cvLerp(const CV *a, const CV *b, double k) { CV r; for (int q = 0; q < 3; q++) r.c[q] = a->c[q] + (b->c[q] - a->c[q]) * k; r.u = a->u + (b->u - a->u) * k; r.v = a->v + (b->v - a->v) * k; return r; }
+static CV cvLerp(const CV *a, const CV *b, double k) { CV r; for (int q = 0; q < 3; q++) { r.c[q] = a->c[q] + (b->c[q] - a->c[q]) * k; r.l[q] = (float)(a->l[q] + (b->l[q] - a->l[q]) * k); } r.u = a->u + (b->u - a->u) * k; r.v = a->v + (b->v - a->v) * k; return r; }
 /* 삼각형 하나 (카메라 공간): 가까운 면 (z = NEAR3) 으로 자르고 · 텍스쳐면 화면 크기만큼 잘게 나눠 (원근을 흉내) 넣음 */
 /* 잘게 나눔 (0.9.2 · 원근 기준): SDL_RenderGeometry 는 삼각형 안의 텍스쳐를 평면 그대로 펴므로 (원근 보정 없음) 가까운 쪽 · 먼 쪽 거리가 많이 다른 변을 반으로 나눔
  *   변마다 「진짜 가운데 (3D 가운데를 투영)」 와 「화면에서 두 끝의 가운데」 가 몇 픽셀 어긋나는지 (= 텍스쳐가 휘는 정도) 를 재서 1 픽셀이 넘으면 나눔 —
@@ -1849,6 +1852,7 @@ static void render3dIn(DrawList *dl) {
             int al = fo && fo->alpha >= 0 ? fo->alpha : 255; if (o->alpha >= 0) al = al * o->alpha / 255;
             int r, g, b; hexRGB(hex, &r, &g, &b);
             double uvm[8]; SDL_Texture *tex = faceTex(fo, uvm);
+            int smP = m->smo > 0 && pt->nrm && !sf;   /* (0.9.8) 부드러운 음영 (oje.setSmooth · setShape) — 꼭짓점마다 빛을 재서 삼각형 안을 섞음 */
             double pc[3] = {0, 0, 0};   /* 광원은 면 (부분) 가운데에서 잼 — 삼각형마다 재면 같은 면에 금이 보임 */
             if (nLO && pt->ntri) { for (int ti = 0; ti < pt->ntri; ti++) for (int q = 0; q < 3; q++) for (int a = 0; a < 3; a++) pc[a] += W[pt->t[ti][q]][a]; for (int a = 0; a < 3; a++) pc[a] /= 3.0 * pt->ntri; }
             for (int ti = 0; ti < pt->ntri; ti++) {
@@ -1901,6 +1905,28 @@ static void render3dIn(DrawList *dl) {
                 CV A, B, Cv; memcpy(A.c, Cm[ia], sizeof A.c); memcpy(B.c, Cm[ib], sizeof B.c); memcpy(Cv.c, Cm[ic], sizeof Cv.c);
                 const float *uv = pt->uv ? pt->uv[ti] : NULL;
                 int ka = mirror ? 0 : 0, kb = mirror ? 2 : 1, kc = mirror ? 1 : 2;
+                if (smP) {   /* 모서리 법선 → 세계 (크기로 나눈 뒤 모델과 같은 차례로 돌림) → 빛 */
+                    CV *cvp[3] = {&A, &B, &Cv}; int kk[3] = {ka, kb, kc}, wi[3] = {ia, ib, ic};
+                    for (int q = 0; q < 3; q++) {
+                        const float *N = pt->nrm[ti] + kk[q] * 3; double x = N[0] / (fabs(s[0]) > 1e-12 ? s[0] : 1e-12), y = N[1] / (fabs(s[1]) > 1e-12 ? s[1] : 1e-12), z = N[2] / (fabs(s[2]) > 1e-12 ? s[2] : 1e-12), t;
+                        t = x * xf.cz - y * xf.sz; y = x * xf.sz + y * xf.cz; x = t;
+                        t = y * xf.cx - z * xf.sx; z = y * xf.sx + z * xf.cx; y = t;
+                        t = x * xf.cy + z * xf.sy; z = -x * xf.sy + z * xf.cy; x = t;
+                        double vn[3] = {x, y, z}; norm3(vn);
+                        if (dot3(vn, nn) < 0) { vn[0] = -vn[0]; vn[1] = -vn[1]; vn[2] = -vn[2]; }
+                        double li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(vn, CAM3.light)), l3[3] = {li, li, li};
+                        for (int L = 0; L < nLO; L++) {
+                            Obj *lo = LO[L]; if (lo == o) continue; const double *wp = W[wi[q]];
+                            double d[3] = {lo->pos[0] - wp[0], lo->pos[1] - wp[1], lo->m3->z - wp[2]}, dd = dot3(d, d), dl_ = sqrt(dd);
+                            double f = dl_ < 1e-9 ? 1 : fmax(0, dot3(vn, d) / dl_); f *= lo->m3->lightK / (1 + dd / 16);
+                            for (int qq = 0; qq < 3; qq++) l3[qq] += f * lo->m3->lightC[qq];
+                        }
+                        for (int qq = 0; qq < 3; qq++) cvp[q]->l[qq] = (float)l3[qq];
+                    }
+                    SDL_Color bc = {(Uint8)r, (Uint8)g, (Uint8)b, (Uint8)al}; col = bc;
+                    for (int qq = 0; qq < 3; qq++) T3_GLA[qq] = (float)(255 * gk * gc[qq]);
+                    T3_SM = 1;
+                }
                 A.u = uv ? uv[ka * 2] : 0; A.v = uv ? uv[ka * 2 + 1] : 0; B.u = uv ? uv[kb * 2] : 0; B.v = uv ? uv[kb * 2 + 1] : 0; Cv.u = uv ? uv[kc * 2] : 0; Cv.v = uv ? uv[kc * 2 + 1] : 0;
                 if (tex && uv) {   /* 반복하는 UV (1 을 넘음 · .obj 의 타일 바닥 등): 삼각형마다 0 ~ 1 칸으로 옮기고 넘치는 것은 끝에 맞춤 (SDL 2 는 반복이 없음) */
                     double ku = floor(fmin(A.u, fmin(B.u, Cv.u)) + 1e-6), kv = floor(fmin(A.v, fmin(B.v, Cv.v)) + 1e-6);
@@ -1908,6 +1934,7 @@ static void render3dIn(DrawList *dl) {
                 }
                 T3_YMAX = (float)fmax(W[ia][1], fmax(W[ib][1], W[ic][1]));
                 triEmit(A, B, Cv, col, tex && uv ? tex : NULL, tex && uv ? uvm : NULL);
+                T3_SM = 0;
             }
         }
         if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
