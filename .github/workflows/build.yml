@@ -45,7 +45,7 @@ jobs:
         shell: pwsh
         run: |
           if (Test-Path mingw) { $dir = (Get-ChildItem mingw -Directory | Select-Object -First 1).FullName; "MINGW=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8; exit 0 }
-          $rel = Invoke-RestMethod https://api.github.com/repos/mstorsjo/llvm-mingw/releases/latest
+          $rel = Invoke-RestMethod -Headers @{ Authorization = "Bearer ${{ github.token }}" } https://api.github.com/repos/mstorsjo/llvm-mingw/releases/latest
           $asset = $rel.assets | Where-Object { $_.name -like '*ucrt-x86_64.zip' } | Select-Object -First 1
           Invoke-WebRequest $asset.browser_download_url -OutFile mingw.zip
           Expand-Archive mingw.zip -DestinationPath mingw
@@ -136,7 +136,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path sdl)) {
-            $rels = Invoke-RestMethod "https://api.github.com/repos/libsdl-org/SDL/releases?per_page=60"
+            $rels = Invoke-RestMethod -Headers @{ Authorization = "Bearer ${{ github.token }}" } "https://api.github.com/repos/libsdl-org/SDL/releases?per_page=60"
             $asset = $rels | Where-Object { $_.tag_name -like 'release-2.*' } | ForEach-Object { $_.assets } | Where-Object { $_.name -like 'SDL2-devel-*-mingw.zip' } | Select-Object -First 1
             Write-Host $asset.name
             Invoke-WebRequest $asset.browser_download_url -OutFile sdl.zip

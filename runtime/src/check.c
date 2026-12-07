@@ -484,7 +484,8 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             int k = jaw_now_key(e->name);
             if (!strcmp(e->name, "inputText")) { e->target = M_JAW; e->key = 10; return e->ty = TY_STRING; }   /* jaw.textInput 의 글자 (textin.c) */
             if (!strcmp(e->name, "inputDone")) { e->target = M_JAW; e->key = 11; return e->ty = TY_BIT; }
-            if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s, inputText, inputDone · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
+            if (!strcmp(e->name, "Lang")) { e->target = M_JAW; e->key = 13; return e->ty = TY_STRING; }   /* (0.10.0) 게임을 켠 사람의 언어 (run.c jaw_lang) */
+            if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s, inputText, inputDone, Lang · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
             e->target = M_JAW; e->key = k; return e->ty = k == 8 || k == 9 ? TY_FLOAT : TY_INT;
         }
         if (!strcmp(al, LM_ID)) {   /* lm.on · isHost · me · count · msgs · serial · peers */

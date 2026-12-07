@@ -193,6 +193,7 @@
 //   jaw.inputText                  the typed text → string (incl. text being composed) · jaw.inputDone → bit (1 after Enter)
 //   jaw.setInput("");              replaces the input line (usually "" to clear) · resets inputDone — after Enter nothing more is taken until this is called
 //                                   · Ctrl+V paste · Ctrl+C copy the line · e.g. if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
+//   jaw.Lang                       the player's language → string — ko · en · ja · zh-CN · zh-TW · others the first part (fr · de …) · e.g. if [jaw.Lang == "ko"]{ print("안녕"); }
 //   e.g. if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("weekend"); }
 //
 // ── Network · servers · web APIs → Zerver.jbl (Use Zerver call zer;)

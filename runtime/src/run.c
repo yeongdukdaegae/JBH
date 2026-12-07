@@ -357,6 +357,25 @@ void jdh_error(const char *text) {
     if (EXT_NODE) jb_fail(EXT_NODE->file, EXT_NODE->line, "라이브러리 '%s': %s", EXT_CUR, text ? text : "");
     jb_fail("", 0, "라이브러리 '%s': %s", EXT_CUR, text ? text : "");
 }
+/* (0.10.0) jaw.Lang — 게임을 켠 사람 (접속한 사람) 의 언어: JDH_LANG (Dev. 에서 띄우면 Dev. 의 언어 · HTML · APK = 브라우저 언어) · 없으면 시스템 언어
+ *   → ko · en · ja · zh-CN · zh-TW · 그 밖은 앞 부분 소문자 (fr · de …) · 모르면 en — Lite 의 jawLang 과 같게 */
+#if !defined(JB_WASM)
+void jb_sys_lang(char *out, int n);
+#endif
+const char *jaw_lang(void) {
+    static char c[16]; if (c[0]) return c;
+    char raw[64] = ""; const char *e = getenv("JDH_LANG");
+    if (e && *e) snprintf(raw, sizeof raw, "%s", e);
+#if !defined(JB_WASM)
+    else jb_sys_lang(raw, sizeof raw);
+#endif
+    char p[16]; int i = 0; for (; raw[i] && raw[i] != '-' && raw[i] != '_' && raw[i] != '.' && raw[i] != '@' && i < 15; i++) p[i] = (char)tolower((unsigned char)raw[i]); p[i] = 0;
+    for (int k = 0; p[k]; k++) if (p[k] < 'a' || p[k] > 'z') { p[0] = 0; break; }
+    if (!p[0] || !strcmp(p, "c") || !strcmp(p, "posix")) strcpy(p, "en");
+    if (!strcmp(p, "zh")) snprintf(c, sizeof c, "%s", strstr(raw, "TW") || strstr(raw, "tw") || strstr(raw, "HK") || strstr(raw, "hk") || strstr(raw, "MO") || strstr(raw, "Hant") ? "zh-TW" : "zh-CN");
+    else snprintf(c, sizeof c, "%s", p);
+    return c;
+}
 /* 보이는 글의 언어 (0.9.5 · jdh.h 의 jdh_lang · jdh_tr) — JDH_LANG (Dev. · jdh · 웹은 브라우저 언어) · 없으면 Windows 언어 · 그 밖은 en */
 static const char *jdh__langCode(void) {
     static char c[8];
@@ -754,6 +773,7 @@ Value ev(Node *e, Env *env) {
         if (e->target == M_JAW && e->key >= 100) return rt_debug_value(jb_in(e->lib), e->key - 100);
         if (e->target == M_JAW && e->key == 10) return v_strown(ti_text());   /* jaw.inputText */
         if (e->target == M_JAW && e->key == 11) return v_num(ti_done());     /* jaw.inputDone */
+        if (e->target == M_JAW && e->key == 13) return v_str(jaw_lang());   /* (0.10.0) jaw.Lang */
         if (e->target == M_JAW && e->key == 12) { extern int gfx_jook_rot(void); return v_num(gfx_jook_rot()); }   /* jook.isColRotEnabled */
         if (e->target == M_JAW) return v_num(jaw_now(e->key));
         if (e->info && e->info->kind == VK_PUBLIC) return v_copy(env_get(PUB, e->name)->v);

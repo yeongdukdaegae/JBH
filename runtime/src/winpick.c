@@ -21,6 +21,11 @@ int jb_win_pick(int save, const char *defName, char *out, size_t outn) {
     return WideCharToMultiByte(CP_UTF8, 0, buf, -1, out, (int)outn, NULL, NULL) > 0;
 }
 /* Windows 표시 언어 → "ko" · "en" · "ja" · "zh-CN" · "zh-TW" (jdh.h 의 jdh_lang · JDH_LANG 이 없을 때) */
+/* (0.10.0) jaw.Lang: 시스템 표시 언어의 태그 그대로 (ko-KR · fr-FR …) */
+void jb_sys_lang(char *out, int n) {
+    wchar_t w[86] = L""; out[0] = 0;
+    if (LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), w, 85, 0) > 0) WideCharToMultiByte(CP_UTF8, 0, w, -1, out, n, NULL, NULL);
+}
 const char *jb_win_ui_lang(void) {
     LANGID id = GetUserDefaultUILanguage(); WORD pri = PRIMARYLANGID(id), sub = SUBLANGID(id);
     return pri == LANG_KOREAN ? "ko" : pri == LANG_JAPANESE ? "ja" : pri == LANG_CHINESE ? (sub == SUBLANG_CHINESE_SIMPLIFIED || sub == SUBLANG_CHINESE_SINGAPORE ? "zh-CN" : "zh-TW") : "en";
@@ -156,6 +161,10 @@ int jb_win_pick(int save, const char *defName, char *out, size_t outn) {   /* 1 
         return toolPick(a, out, outn);
     }
     return -1;
+}
+void jb_sys_lang(char *out, int n) {   /* (0.10.0) jaw.Lang: LC_ALL · LC_MESSAGES · LANG 그대로 */
+    const char *l = getenv("LC_ALL"); if (!l || !*l) l = getenv("LC_MESSAGES"); if (!l || !*l) l = getenv("LANG"); if (!l) l = "";
+    snprintf(out, (size_t)n, "%s", l);
 }
 const char *jb_win_ui_lang(void) {   /* LANG (ko_KR.UTF-8 …) → ko · ja · zh-CN · zh-TW · en */
     const char *l = getenv("LC_ALL"); if (!l || !*l) l = getenv("LC_MESSAGES"); if (!l || !*l) l = getenv("LANG"); if (!l) l = "";

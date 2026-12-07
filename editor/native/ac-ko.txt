@@ -80,6 +80,7 @@ jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawb
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 글자 입력 켜기 (휴대폰 = 화면 키보드)
 jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · 입력 줄을 바꿈 · inputDone 을 0 으로
 jawbreaker	inputText	var	string	inputText	jawbreaker · 친 글자 (조합 중 포함)
+jawbreaker	Lang	var	string	Lang	jawbreaker · 게임을 켠 사람의 언어 (ko · en · ja · zh-CN · zh-TW …)
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · Enter 를 누르면 1
 jawbreaker	keyClick	builtin	(string 키)	keyClick("$0");	jawbreaker · 그 키를 톡 누른 것처럼 (1 프레임)
 jawbreaker	keyPush	builtin	(string 키)	keyPush("$0");	jawbreaker · 그 키를 누른 채로 둔 것처럼 (keyRlse 까지)

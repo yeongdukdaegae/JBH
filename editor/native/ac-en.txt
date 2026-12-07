@@ -80,6 +80,7 @@ jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawb
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · turn text input on (phones = on-screen keyboard)
 jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · replace the input line · reset inputDone
 jawbreaker	inputText	var	string	inputText	jawbreaker · typed text (incl. composing)
+jawbreaker	Lang	var	string	Lang	jawbreaker · the player's language (ko · en · ja · zh-CN · zh-TW …)
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · 1 after Enter
 jawbreaker	keyClick	builtin	(string key)	keyClick("$0");	jawbreaker · act as if the key was tapped (1 frame)
 jawbreaker	keyPush	builtin	(string key)	keyPush("$0");	jawbreaker · act as if the key is held (until keyRlse)

@@ -80,6 +80,7 @@ jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawb
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 文字入力をオン (スマホ = 画面キーボード)
 jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · 入力行を置き換える · inputDone を 0 に
 jawbreaker	inputText	var	string	inputText	jawbreaker · 打った文字 (変換中を含む)
+jawbreaker	Lang	var	string	Lang	jawbreaker · ゲームを起動した人の言語 (ko · en · ja · zh-CN · zh-TW …)
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · Enter で 1
 jawbreaker	keyClick	builtin	(string キー)	keyClick("$0");	jawbreaker · そのキーを軽く押したように (1 フレーム)
 jawbreaker	keyPush	builtin	(string キー)	keyPush("$0");	jawbreaker · そのキーを押したままにしたように (keyRlse まで)

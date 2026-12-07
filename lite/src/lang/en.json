@@ -1173,5 +1173,7 @@
   "배치 파일": "Batch file",
   "유형": "Type",
   "해상도 — 화면의 짧은 쪽을 그 단위 수로 · 0 = 화면에 맞춤 (기본)": "resolution — the short side of the screen becomes that many units · 0 = fit the screen (default)",
-  "setResol 의 값은 0 (화면에 맞춤) 이나 16 ~ 100000 입니다 (받은 값: {})": "setResol takes 0 (fit the screen) or 16 ~ 100000 (got {1})"
+  "setResol 의 값은 0 (화면에 맞춤) 이나 16 ~ 100000 입니다 (받은 값: {})": "setResol takes 0 (fit the screen) or 16 ~ 100000 (got {1})",
+  "✖ 저장하지 않았습니다 — 문법 오류: {}": "✖ Not saved — syntax error: {1}",
+  "저장하지 않았습니다 — {} {}줄: {}": "Not saved — {1} line {2}: {3}"
 }

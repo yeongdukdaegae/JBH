@@ -193,6 +193,7 @@
 //   jaw.inputText                  輸入的文字 → string (含正在組字的文字) · jaw.inputDone → bit (按 Enter 後為 1)
 //   jaw.setInput("");              取代輸入行 (通常用 "" 清空) · inputDone 歸 0 — 按 Enter 後直到呼叫此命令前不再接收
 //                                   · Ctrl+V 貼上 · Ctrl+C 複製輸入行 · 例) if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
+//   jaw.Lang                       啟動遊戲的人的語言 → string — ko · en · ja · zh-CN · zh-TW · 其他為前半部分 (fr · de …) · 例) if [jaw.Lang == "zh-TW"]{ print("你好"); }
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //
 // ── 網路 · 伺服器 · Web API → Zerver.jbl (Use Zerver call zer;)
