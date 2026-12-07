@@ -84,7 +84,7 @@ func body(string a, string b, float yaw, float lean, float bend, float tilt, flo
 func pose(int k, string a, string b){
     if [k == 0]{   // 이마에 손 (경례) · 왼손은 배 앞
         body(a, b, 0, 5, 0, 10, 0);
-        arm("R", a, b, 35, 120, 0, -100); fing("R", a, b, 0.1, 0.05, 0.1);
+        arm("R", a, b, 25, 145, 45, -112); fing("R", a, b, 0.1, 0.05, 0.1);
         arm("L", a, b, 25, 12, 50, -85); fing("L", a, b, 0.45, 0.4, 0.4);
         leg("R", a, b, 0, 3, 10); leg("L", a, b, 0, 3, 0);
     }
