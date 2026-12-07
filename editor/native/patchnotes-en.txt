@@ -1,3 +1,20 @@
+0.9.8
+Added
+· KefRame (Use KefRame call kef; · a wakppuBall sub-library): keyframe animation — keyframe paths · curves (easing) · time-synced playback · bones (moving or turning a parent carries its children around the joint) · poses · vectors (kef.vec.id.X/Y/Z) · events · calling playAnim in the other direction while it plays reverses it in place · bone strength < 1 pulls wak.addBone points of deformable bodies · an animating rig only pushes (touching a fixed body pushes the whole parent back)
+· KefRame camera keyframes: setAnim("cam.name", …) moves the camera by keyframes too
+· YunMint followObj: the camera keeps looking at an object (pivot · point) · released by followOut or by looking elsewhere
+· Smooth modeling (obJector): oje.setShape (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · rounded box) · setLathe (spin a side profile) · setBlob (metaballs · calling it again with the same id only changes the shape in place = animation · no memory build-up) · setSurface (your own points · faces) · setSmooth (Catmull-Clark 1–3 levels · 0 = smooth shading only · -1 = original flat shape) · smooth shading
+· oje.setFaceCurve("id", face, height, ease): bulges one face (0 = all faces) along an easing curve (0 linear · 1–3 cubic · 4–6 sine) · negative = dent — edges stay joined to neighbouring faces · same result in either order with setSmooth · soft humps when smoothed
+· (Experimental) ModelList: keyframe animation editing in the bottom panel (keyframes · create movement · end values by numbers or handles · time slider · export code) · bones in the node tree (indented) and on screen (lines · joint dots) · editing a parent carries bone children · rename · expands functions (func) in the same file (arguments · var values)
+· (Experimental) ModelList "Create" menu in four sections (basic · shapes · smooth modeling · convert): 12 new shapes · lathe · metaballs · custom faces · smoothing (flat · smooth · levels 1–3) · add / delete points / balls · face curves · "Convert to faces" (bake a shape into setSurface)
+· (Experimental) Emulator: free camera / snap back (left drag = orbit · middle drag = pan · wheel) · game camera shown as a camera icon · camera keyframe path · rig paths · bones passed from Emulator to ModelList
+· Examples: fingers (finger simulator · click fingers to bend / straighten · phone buttons) · dance (KefRame dance of a block person with fingers) · paw · paw2 (monkey paw · one connected model + smoothing + face curves) · metaball (7-step tutorial) · slime (wobbling slime)
+Fixed
+· 3D floor layer: thin slabs (setCube floors · flat discs) are drawn first as floor too — shadows on the floor were blotchy
+· Metaballs: surfaces were cut off where ball radii are large
+· ModelList: reads groups of up to 64 parts (was cut at 8) · the selected animation no longer falls below the list
+· KefRame: animations got mixed up when many existed (address moved)
+
 0.9.7a
 Added
 · (Experimental) Emulator time slider: a 「Time」 slider and a seconds box (type + Enter) in the header — replays from the start, very fast, with only macro input applied up to that time (input made by hand is dropped) and shows it paused (10 s of game time ≈ 0.15 s)
