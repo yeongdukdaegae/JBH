@@ -1684,6 +1684,13 @@ static void acManual(void) {
 static void acAfterChar(wchar_t ch) {
     if (CURD >= 0 && langOf(DOCS[CURD].path) != LG_JB) return;   /* js · C · … 에서는 JB 목록을 내지 않음 */
     if (acOpen()) { acRefilter(); if (acOpen()) return; }   /* 목록이 닫혔으면 (예: '.') 이 글자로 다시 봄 */
+    if (ch == L' ') {   /* (0.9.9) "Use " 를 치자마자 라이브러리 목록 (예전: 첫 글자를 쳐야 나옴) */
+        CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
+        int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), ls = (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0), n = cr.cpMax - ls;
+        if (n > 0 && n < 200 && CURD >= 0 && !DOCS[CURD].ro) { wchar_t t[208]; TEXTRANGEW tr = {{ls, cr.cpMax}, t}; int got = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); t[got < 0 ? 0 : got] = 0;
+            const wchar_t *q = t; while (*q == L' ' || *q == L'\t') q++; if (!wcscmp(q, L"Use ")) { acShow(L"@lib", cr.cpMax); return; } }
+        return;
+    }
     if (iswalpha(ch) || ch == L'_') {   /* 웹 판처럼 단어를 치는 동안에도 목록 (주석 · 문자열 안은 빼고) */
         CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
         int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), ls = (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0), n = cr.cpMax - ls;
@@ -3883,7 +3890,9 @@ static void selftestNext(void) {
         acClose();
         { int L3 = GetWindowTextLengthW(hEdit); CHARRANGE c3 = {L3, L3}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c3);   /* Use 다음: 라이브러리 목록 (0.9.7 · GLManager 가 빠졌던 것) */
           SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r"); stPump(30);   /* 줄 바꿈은 WM_CHAR '\r' 로는 안 들어감 (RichEdit 은 WM_KEYDOWN 에서) */
-          for (const wchar_t *k = L"Use GL"; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
+          for (const wchar_t *k = L"Use "; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
+          stPump(150); logLine(L"[selftest] ac use space items=%d open=%d", nAcShown, acOpen());   /* (0.9.9) 띄어 쓰자마자 목록 */
+          for (const wchar_t *k = L"GL"; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
           stPump(150); logLine(L"[selftest] ac use items=%d first=%ls", nAcShown, nAcShown && acOpen() ? ACI[acShown[0]].label : L"-"); acClose(); }
         SetWindowTextW(hEdit, L""); stPump(50);
         { const wchar_t *keys = L"run{\rif [x]{\rprint(1);\r}\r}\rloop{}";   /* 자동 들여쓰기: Enter 는 WM_KEYDOWN (VK_RETURN) 으로 */
@@ -4137,7 +4146,24 @@ static void selftestNext(void) {
                       _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-addmenu.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p); if (mn) mn(0);
                       typedef char *(*MlOut)(int); typedef void (*MlFree)(void *); MlOut co = (MlOut)(void *)GetProcAddress(mm, "modellist_code_out"); MlFree cf = (MlFree)(void *)GetProcAddress(mm, "modellist_free");
                       int c1 = 0, c2 = 0, c3 = 0; char *cs = co ? co(1) : NULL; if (cs) { const char *q; for (q = cs; (q = strstr(q, ".setShape(")); q++) c1++; for (q = cs; (q = strstr(q, ".setFaceCurve(")); q++) c2++; for (q = cs; (q = strstr(q, ".setLathe(")); q++) c3++; if (cf) cf(cs); }
-                      logLine(L"[selftest] modellist shapes nodes=%d setShape=%d setFaceCurve=%d setLathe=%d", ns, c1, c2, c3); }
+                      logLine(L"[selftest] modellist shapes nodes=%d setShape=%d setFaceCurve=%d setLathe=%d", ns, c1, c2, c3); 
+                      {   /* (0.9.9) Blender 단축키: G X 2 Enter · Shift+D Z 1 · R Y 90 · Ctrl+Z · Ctrl+Shift+Z · H · Alt+H · 그림 (옮기는 중 · F1 표) */
+                          typedef int (*MlKey)(int, int); typedef double (*MlVal)(const char *, int); typedef int (*MlCnt)(void);
+                          MlKey ky = (MlKey)(void *)GetProcAddress(mm, "modellist_key"); MlVal vl = (MlVal)(void *)GetProcAddress(mm, "modellist_val"); MlCnt cn = (MlCnt)(void *)GetProcAddress(mm, "modellist_count");
+                          if (ky && vl && cn) {
+                              if (tl) tl(0, "pillow"); double x0 = vl("pillow", 0), z0 = vl("pillow", 2); int n0 = cn();
+                              ky('G', 0); ky('X', 0); ky('2', 0); ky(VK_RETURN, 0); double gx = vl("pillow", 0) - x0;
+                              ky('D', 2); ky('Z', 0); ky('1', 0); ky(VK_RETURN, 0); int n1 = cn(); double dz = vl("pillow1", 2) - z0;
+                              ky('R', 0); ky('Y', 0); ky('9', 0); ky('0', 0); ky(VK_RETURN, 0); double ry = vl("pillow1", 4);
+                              ky('Z', 1); double ru = vl("pillow1", 4); ky('Z', 3); double rr = vl("pillow1", 4);
+                              ky('H', 0); int nh = cn(); ky('H', 4); int ns2 = cn();
+                              ky('G', 0); ky('X', 0); ky('1', 0); ky(VK_OEM_PERIOD, 0); ky('5', 0); stPump(500);
+                              _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-keys.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
+                              ky(VK_ESCAPE, 0); double esc = vl("pillow1", 0) - vl("pillow", 0);
+                              ky(VK_F1, 0); stPump(500); _snwprintf(p, MAX_PATH + 8, L"%ls-modellist-help.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p); ky(VK_F1, 0);
+                              logLine(L"[selftest] modellist keys g=%.2f dup=%d dz=%.2f rot=%.1f undo=%.1f redo=%.1f hide=%d show=%d esc=%.2f", gx, (n1 % 1000) - (n0 % 1000), dz, ry, ru, rr, nh / 1000, ns2 / 1000, esc);
+                          } else logLine(L"[selftest] modellist keys missing");
+                      } }
                   {   /* 2D (DisPlayer · colliders 코드 → 2D 로 바뀜 · 전체화면 강제) */
                       int n2 = in("Use DisPlayer call dis;\nUse colliders call col;\nrun{\n    dis.setupObject();\n    dis.setObject([0, -150], \"floor\", [600, 20], \"#3a4152\");\n    col.setCollider([0, -150], [600, 20], \"floor\", 0, false);\n"
                                   "    dis.setObject([-80, 20], \"plank\", [160, 30], \"#ffd166\");\n    col.setCollider([-80, 20], [160, 30], \"plank\", 0.3, true);\n    col.setCenter(\"plank\", [30, 0]);\n    dis.rotateObj(\"plank\", 20, 0);\n"
