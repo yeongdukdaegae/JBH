@@ -573,11 +573,17 @@ static void colliders(HDC dc) {   /* jook 몸 = 초록 선 (상자 · 공) */
     }
     SelectObject(dc, op); DeleteObject(pn);
 }
+static int GTOOL, GPREV;   /* 0 위치 · 1 크기 · 2 방향 · 3 피벗 (무게 중심 · 몸이 있는 부분만) · GPREV = 피벗을 켜기 전 도구 (0.9.7a) */
 static void pivotMark(HDC dc) {   /* 고른 것의 무게 중심 (묶음 = 묶음 무게 중심 · 부분 = 몸 가운데 + 무게 중심 칸) */
     if (SELN < 0 || SELN >= NN) return; double c[3]; if (isGroup(SELN)) memcpy(c, ND[SELN].p, sizeof c); else partCm(&ND[SELN], c);
     POINT p; double z; if (!proj(c, &p, &z)) return; int r = S(6);
     HPEN pn = CreatePen(PS_SOLID, S(2), RGB(255, 209, 102)); HGDIOBJ op = SelectObject(dc, pn), ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
     Ellipse(dc, p.x - r, p.y - r, p.x + r, p.y + r); MoveToEx(dc, p.x - r - S(4), p.y, NULL); LineTo(dc, p.x + r + S(4), p.y); MoveToEx(dc, p.x, p.y - r - S(4), NULL); LineTo(dc, p.x, p.y + r + S(4));
+    if (GTOOL == 3) {   /* (0.9.7a) 피벗 도구: 고른 범위의 다른 부분 피벗도 작은 점으로 (관절 맞춤 확인) */
+        HBRUSH bb = CreateSolidBrush(RGB(255, 209, 102)); SelectObject(dc, bb); SelectObject(dc, GetStockObject(NULL_PEN)); int q = S(3);
+        for (int i = 0; i < NN; i++) { if (i == SELN || isGroup(i) || !ND[i].body) continue; int k = i; while (k >= 0 && k != SELN) k = ND[k].par; if (k != SELN && !isGroup(SELN)) continue; if (isGroup(SELN) && k != SELN) continue;
+            double w[3]; POINT t; double tz; partCm(&ND[i], w); if (proj(w, &t, &tz)) Ellipse(dc, t.x - q, t.y - q, t.x + q + 1, t.y + q + 1); }
+        SelectObject(dc, ob); DeleteObject(bb); }
     SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(pn);
 }
 static void buildTris(int w, int h) { camSet(w, h); NT = 0; for (int i = 0; i < NN; i++) if (!isGroup(i) && inSel(i)) nodeTris(i); if (NT) qsort(TB, NT, sizeof(Tri), triCmp); }
@@ -755,7 +761,6 @@ static void drawProp(HDC dc, int W, int H_) {
 }
 
 /* ---- 손잡이 (오른쪽 위 도구 넷: 위치 · 크기 · 방향 · 피벗) — 실행기 Emulator 편집과 같은 모양 · 같은 축 (X 빨강 · Y 초록 · Z 파랑) ---- */
-static int GTOOL, GPREV;   /* 0 위치 · 1 크기 · 2 방향 · 3 피벗 (무게 중심 · 몸이 있는 부분만) · GPREV = 피벗을 켜기 전 도구 (0.9.7a) */
 static void setTool(int t) { if (t == 3 && GTOOL == 3) t = GPREV; else if (t == 3) GPREV = GTOOL; GTOOL = t; }   /* (0.9.7a) 피벗 = 켜고 끄는 단추 (켜면 옮기기 손잡이가 피벗을 옮김 · 다시 누르면 앞 도구로) */
 static struct { int on; POINT o, a[3], ring[3][33]; int rok[3][33]; double L, ax[3][3]; } GZ;
 static struct { int axis, moved; POINT m0; double v0[15], a0; } GD;
