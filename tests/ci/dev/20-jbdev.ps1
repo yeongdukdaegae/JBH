@@ -11,6 +11,11 @@ dist\bin\jdh.exe plugin pack sdk\plugins\hello -o hello.jbp; if ($LASTEXITCODE) 
 dist\bin\jdh.exe plugin install hello.jbp --yes; if ($LASTEXITCODE) { Write-Host '✖ .jbp 를 설치하지 못했습니다'; exit 1 }
 if (-not (Test-Path "$env:APPDATA\JDH\plugins\hello\hello.dll")) { Write-Host '✖ plugins\hello\hello.dll 이 없습니다'; exit 1 }
 Set-Content "$env:APPDATA\JDH\plugins.txt" "hello" -Encoding ascii
+# (0.9.9) 공식 플러그인 묶음: 설치본 plugins\*.jbp → Dev. 가 열 때 플러그인 폴더에 풂 (켜지는 않음) — forest 로 시험
+dist\bin\jdh.exe plugin build sdk\plugins\forest; if ($LASTEXITCODE) { exit 1 }
+New-Item -ItemType Directory -Force dist\plugins | Out-Null
+dist\bin\jdh.exe plugin pack sdk\plugins\forest -o dist\plugins\forest.jbp; if ($LASTEXITCODE) { exit 1 }
+Remove-Item -Recurse -Force "$env:APPDATA\JDH\plugins\forest", "$env:APPDATA\JDH\plugins\_bundled.txt" -ErrorAction SilentlyContinue
 $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--selftest', "$PWD\RunGame", "$PWD\jbdev-shot" -PassThru
 if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Error '3분 안에 끝나지 않았습니다'; exit 1 }
 Write-Host "종료 코드: $($p.ExitCode)"
@@ -31,6 +36,10 @@ if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] link ok=1' -
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] lang ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ js · C 파일을 그 언어로 칠하지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] plugins loaded=1 cmds=1 panels=1' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인 (hello.dll) 을 불러오지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[hello] 플러그인을 불러왔습니다' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인의 로그 줄이 없습니다'; $bad++ }
+if (-not (Test-Path "$env:APPDATA\JDH\plugins\forest\forest.dll")) { Write-Host '✖ 공식 플러그인 묶음 (dist\plugins\forest.jbp) 을 플러그인 폴더에 풀지 않았습니다'; $bad++ }
+if (-not (Select-String -Path "$env:APPDATA\JDH\plugins\_bundled.txt" -Pattern '^forest [0-9a-f]{8}' -Quiet)) { Write-Host '✖ _bundled.txt 기록이 없습니다'; $bad++ }
+if ((Get-Content "$env:APPDATA\JDH\plugins.txt") -match 'forest') { Write-Host '✖ 공식 플러그인이 저절로 켜졌습니다 (넣기만 해야 함)'; $bad++ }
+Remove-Item -Recurse -Force dist\plugins, "$env:APPDATA\JDH\plugins\forest", "$env:APPDATA\JDH\plugins\_bundled.txt" -ErrorAction SilentlyContinue
 Remove-Item "$env:APPDATA\JDH\plugins.txt" -ErrorAction SilentlyContinue
 foreach ($f in @('jbdev-shot-set.bmp', 'jbdev-shot-apk.bmp')) { if (-not (Test-Path $f)) { Write-Host "✖ 창 그림이 없습니다: $f"; $bad++ } }
 if ($bad) { exit 1 }

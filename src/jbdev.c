@@ -3590,9 +3590,57 @@ static void plRemovePending(void) {   /* 0.9.5a: 쓰던 중에 「제거」 한 
     free(b); DeleteFileW(rp);
     plScan(); plSaveList();   /* 지운 것은 켜진 목록에서도 뺌 */
 }
+/* 0.9.9 공식 플러그인 (설치본 bin\..\plugins\*.jbp · 설치 파일 · jdh update 가 넣음) 을 플러그인 폴더에 풀어 둠 — 켜지는 않음 (「플러그인 적용」 에서 켬)
+ *   기록 plugins\_bundled.txt (한 줄 = "id crc") — 처음 보는 묶음 = 넣음 · 묶음이 바뀌면 (crc) 설치된 것이 그보다 새 판이 아닐 때만 바꿈
+ *   지운 공식 플러그인은 되살리지 않음 (기록에 있고 폴더가 없음) · 복구 설치는 플러그인 폴더째 지우므로 다시 들어옴 */
+static void plBundled(void) {
+    wchar_t pd[MAX_PATH], bd[MAX_PATH], pat[MAX_PATH], lp[MAX_PATH]; plDir(pd); if (!pd[0] || !BINDIR[0]) return;
+    _snwprintf(bd, MAX_PATH, L"%ls\\..\\plugins", BINDIR); bd[MAX_PATH - 1] = 0; if (!dirExists(bd)) return;
+    _snwprintf(pat, MAX_PATH, L"%ls\\*.jbp", bd); pat[MAX_PATH - 1] = 0;
+    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(pat, &f); if (h == INVALID_HANDLE_VALUE) return;
+    { wchar_t up[MAX_PATH]; wcscpy(up, pd); wchar_t *sl = wcsrchr(up, L'\\'); if (sl) { *sl = 0; CreateDirectoryW(up, NULL); } CreateDirectoryW(pd, NULL); }
+    _snwprintf(lp, MAX_PATH, L"%ls\\_bundled.txt", pd); lp[MAX_PATH - 1] = 0;
+    DWORD ln = 0; char *led = readFileA(lp, &ln); char out[4096]; int on = 0; out[0] = 0; int changed = 0;
+    do {
+        wchar_t fp[MAX_PATH]; _snwprintf(fp, MAX_PATH, L"%ls\\%ls", bd, f.cFileName); fp[MAX_PATH - 1] = 0;
+        DWORD n = 0; char *z = readFileA(fp, &n); if (!z) continue;
+        JbpInfo in; char err[200]; if (jbpCheck((const uint8_t *)z, n, &in, JDH_PLUGIN_API, err, sizeof err)) { free(z); continue; }
+        unsigned crc = jbpCrc((const uint8_t *)z, n);
+        unsigned old = 0; int seen = 0;   /* 기록에서 이 id */
+        if (led) { size_t il = strlen(in.id); for (char *q = led; q && *q; ) { if (!strncmp(q, in.id, il) && q[il] == ' ') { seen = 1; old = (unsigned)strtoul(q + il + 1, NULL, 16); break; } q = strchr(q, '\n'); if (q) q++; } }
+        wchar_t wid[64]; MultiByteToWideChar(CP_UTF8, 0, in.id, -1, wid, 64); wid[63] = 0;
+        JbpDst ds; _snwprintf(ds.dir, MAX_PATH, L"%ls\\%ls", pd, wid); ds.dir[MAX_PATH - 1] = 0;
+        int have = dirExists(ds.dir), put = 0;
+        if (!seen || old != crc) {
+            if (!have) put = !seen;   /* 지운 것은 되살리지 않음 */
+            else {   /* 설치된 판이 더 새것이면 (사용자가 따로 받은 것) 그대로 */
+                wchar_t jp[MAX_PATH]; _snwprintf(jp, MAX_PATH, L"%ls\\plugin.json", ds.dir); jp[MAX_PATH - 1] = 0;
+                DWORD jn = 0; char *js = readFileA(jp, &jn); JbpInfo cur; char e2[200];
+                put = !js || jbpInfoParse(js, &cur, e2, sizeof e2) || !cur.version[0] || !in.version[0] || jbpVerCmp(cur.version, in.version, 0) <= 0; free(js);
+            }
+        }
+        if (put) {
+            if (have) { plDelTree(ds.dir); RemoveDirectoryW(ds.dir); }
+            CreateDirectoryW(ds.dir, NULL);
+            if (jbpExtract((const uint8_t *)z, n, jbpPutWin, &ds, err, sizeof err)) { plDelTree(ds.dir); RemoveDirectoryW(ds.dir); }
+            else if (!have) { wchar_t wn[128], wv[32]; MultiByteToWideChar(CP_UTF8, 0, in.name, -1, wn, 128); wn[127] = 0; MultiByteToWideChar(CP_UTF8, 0, in.version, -1, wv, 32); wv[31] = 0; logLine(T(S_PL_BUNDLED), wn, wv); }
+        }
+        if (!seen || old != crc) changed = 1;
+        if (on < (int)sizeof out - 100) on += snprintf(out + on, sizeof out - on, "%s %08x\n", in.id, crc);
+        free(z);
+    } while (FindNextFileW(h, &f));
+    FindClose(h);
+    if (led) {   /* 지금 묶음에 없는 id 의 기록은 그대로 둠 */
+        for (char *q = led, *nx; q && *q; q = nx) { nx = strchr(q, '\n'); if (nx) *nx++ = 0; char id[64]; if (sscanf(q, "%63s", id) != 1) continue; char key[70]; snprintf(key, sizeof key, "%s ", id);
+            if (!strstr(out, key) && on < (int)sizeof out - 100) on += snprintf(out + on, sizeof out - on, "%s\n", q); }
+        free(led);
+    }
+    if (changed) writeFileA(lp, out, (DWORD)on);
+}
 static void plLoadAll(void) {
     plApplyNew();
     plRemovePending();
+    plBundled();
     plScan();
     int any = 0; for (int i = 0; i < NPLG; i++) any |= PLG[i].on;
     if (!any) return;

@@ -292,6 +292,9 @@ jobs:
             dist\bin\jdh.exe plugin pack $d.FullName -o "plugins-out\$($d.Name).jbp"; if ($LASTEXITCODE) { Write-Host "✖ $($d.Name) 를 묶지 못했습니다"; exit 1 }
           }
           Get-ChildItem plugins-out | ForEach-Object { Write-Host "$($_.Name) $($_.Length) 바이트" }
+          # 0.9.9 공식 플러그인은 설치본에 넣음 (dist\plugins\*.jbp → 설치 파일 · jdh update · Dev. 가 처음 열 때 플러그인 폴더에 풂 · 켜지는 않음)
+          New-Item -ItemType Directory -Force dist\plugins | Out-Null
+          foreach ($n in 'emulator', 'styler', 'modellist') { Copy-Item "plugins-out\$n.jbp" "dist\plugins\$n.jbp" }
       - uses: actions/upload-artifact@v4
         with:
           name: JDH-plugins
