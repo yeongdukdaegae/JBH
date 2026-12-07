@@ -1,3 +1,11 @@
+0.9.9
+新增
+· 官方外掛 (Emulator · Styler · ModelList) 隨安裝程式提供 — Dev. 開啟時放入外掛資料夾 (不會啟用 · 在設定中啟用) · 已刪除的外掛不會再放回 · 有新版本時替換 (自己裝的更新版本保持不變)
+· ModelList Blender 式快捷鍵: G · R · S = 用滑鼠直接移動 · 旋轉 · 縮放 (X Y Z 鎖定軸 · 輸入數值 · Ctrl 吸附 · Shift 微調 · 點擊 / Enter 確認 · 右鍵 / Esc 取消) · Alt+G / R / S 重設 · Shift+D 複製 · X / Delete 刪除 · A / Alt+A / Ctrl+I 勾選 · Ctrl+J 組合 · Alt+P 解組 · H / Shift+H / Alt+H 隱藏 · Shift+A 建立選單 · N / T 面板 · W 控制點工具 · F2 重新命名 · Ctrl+Shift+Z 重做 · 數字鍵盤 1 3 7 9 2 4 6 8 . 視角 · Home 全部 · 中鍵拖曳環繞 (Shift 平移 · Ctrl 縮放) · F1 快捷鍵表
+· Dev. 自動完成依前面寫的內容縮小清單: 行首 = 敘述 · Use 後 = 函式庫 · var 後 = 型別 · 名稱後 = call · call · func 後 = 無 · 行中 = 僅基本函式 · 未知別名後 = 無
+修正
+· Dev.: 輸入 "Use " 後立即顯示函式庫清單 (以前: 要再輸入一個字才顯示 · 函式庫名稱不出現)
+
 0.9.8
 新增
 · KefRame (Use KefRame call kef; · wakppuBall 子函式庫): 關鍵影格動畫 — 關鍵影格路徑 · 曲線 (緩動) · 時間同步播放 · 骨骼 (移動或旋轉父層時子層繞關節跟隨) · 姿勢 · 向量 (kef.vec.id.X/Y/Z) · 事件 · 播放中反向再次呼叫 playAnim 會就地倒放 · 骨骼強度 < 1 時拉動可變形體的 wak.addBone 點 · 動畫中的骨架只推動 (碰到固定的物體時連同父層被推回)

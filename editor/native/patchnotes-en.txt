@@ -1,3 +1,11 @@
+0.9.9
+Added
+· The official plugins (Emulator · Styler · ModelList) now come with the installer — Dev. puts them in the plugin folder when it opens (not turned on · turn them on in Settings) · a plugin you removed is not put back · a new version replaces the old one (a newer version you installed yourself is kept)
+· ModelList Blender-style shortcuts: G · R · S = move · rotate · scale right away with the mouse (X Y Z axis lock · typed numbers · Ctrl snap · Shift fine · click / Enter confirm · right-click / Esc cancel) · Alt+G / R / S reset · Shift+D duplicate · X / Delete delete · A / Alt+A / Ctrl+I check · Ctrl+J group · Alt+P ungroup · H / Shift+H / Alt+H hide · Shift+A create menu · N / T panels · W handle tool · F2 rename · Ctrl+Shift+Z redo · numpad 1 3 7 9 2 4 6 8 . views · Home frame all · middle drag to orbit (Shift pan · Ctrl zoom) · F1 shortcut sheet
+· Dev. autocomplete narrows the list by what comes before: line start = statements · after Use = libraries · after var = types · after a name = call · after call · func = nothing · mid-line = basic functions only · after an unknown alias = nothing
+Fixed
+· Dev.: the library list opens as soon as you type "Use " (before: only after one more letter · library names did not appear)
+
 0.9.8
 Added
 · KefRame (Use KefRame call kef; · a wakppuBall sub-library): keyframe animation — keyframe paths · curves (easing) · time-synced playback · bones (moving or turning a parent carries its children around the joint) · poses · vectors (kef.vec.id.X/Y/Z) · events · calling playAnim in the other direction while it plays reverses it in place · bone strength < 1 pulls wak.addBone points of deformable bodies · an animating rig only pushes (touching a fixed body pushes the whole parent back)
