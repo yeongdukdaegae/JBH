@@ -821,7 +821,16 @@ Model3 *m3_shape(const char *kind, const double *prm, int np, char *err, int en)
     return m;
 }
 Model3 *m3_lathe(const double (*pr)[2], int n, int seg) { ShPM pm; shInit(&pm); shLathe(&pm, pr, n, seg); return m3FromPM(&pm, "lathe"); }
-Model3 *m3_blob(const double (*bl)[4], int n, int res) { ShPM pm; shInit(&pm); shBlob(&pm, bl, n, res); return m3FromPM(&pm, "blob"); }
+Model3 *m3_blob(const double (*bl)[4], int n, int res) { ShPM pm; shInit(&pm); shBlob(&pm, bl, n, res); Model3 *m = m3FromPM(&pm, "blob"); m->relive = 1; return m; }
+static void m3_forget(Model3 *base);
+/* (0.9.8) 메타볼 애니메이션: dst 의 내용을 src 로 바꾸고 src 껍데기는 버림 — dst 주소는 그대로 (오브젝트 · 복제본이 같은 것을 가리켜도 안전 · 프레임마다 새 모델이 쌓이지 않음) */
+void m3_refill(Model3 *dst, Model3 *src) {
+    for (int i = 0; i < dst->np; i++) { free(dst->p[i].t); free(dst->p[i].uv); free(dst->p[i].nrm); }
+    free(dst->p); free(dst->v);
+    if (dst->src) { shFree((ShPM *)dst->src); free(dst->src); }
+    m3_forget(dst);
+    *dst = *src; free(src);
+}
 /* oje.setSurface — 꼭짓점 · 면 (번호 3 개 이상 · 1 부터) · 부분 하나 · UV = 상자 감기 */
 Model3 *m3_surface(Value verts, Value faces, char *err, int en) {
     if (verts.k != V_LIST || faces.k != V_LIST) { snprintf(err, en, "꼭짓점 · 면은 compound ([[x, y, z], …] · [[1, 2, 3, 4], …]) 입니다"); return NULL; }
@@ -847,6 +856,7 @@ Model3 *m3_surface(Value verts, Value faces, char *err, int en) {
 /* 세분화 · 부드러운 음영 (oje.setSmooth) — 같은 바탕 · 같은 단계는 한 번만 만듦 (공 20 개를 부드럽게 해도 한 벌) */
 typedef struct { Model3 *base, *out; int level; } SmC;
 static SmC *SMC; static int nSMC;
+static void m3_forget(Model3 *base) { int w = 0; for (int i = 0; i < nSMC; i++) if (SMC[i].base != base) SMC[w++] = SMC[i]; nSMC = w; }   /* 바탕이 바뀌면 세분화 기억을 지움 (예전 결과는 그 오브젝트가 아직 쓰고 있을 수 있어 놓지 않음) */
 Model3 *m3_smooth(Model3 *base, int level) {
     if (level < 0) level = 0; if (level > 4) level = 4;
     for (int i = 0; i < nSMC; i++) if (SMC[i].base == base && SMC[i].level == level) return SMC[i].out;

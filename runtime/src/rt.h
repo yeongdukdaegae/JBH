@@ -163,7 +163,7 @@ void gfx_end(void);
 enum { OK_RECT, OK_TEXT, OK_CIRCLE, OK_POLY, OK_NONE, OK_M3D, OK_F3D };   /* M3D = obJector 의 3D 모델 · F3D = 그 면 (id_1 …) */
 /* obJector (3D · 0.9.2): 모델 = 꼭짓점 + 부분 (부분마다 삼각형 · UV · 기본 색) — 부분 k 는 오브젝트 "id_k" (색 · 투명도 · 텍스쳐) */
 typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; float (*nrm)[9]; } Part3;   /* nrm = 삼각형 모서리 법선 (0.9.8 · 부드러운 음영 · NULL = 면마다 평평) */
-typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; } Model3;   /* (0.9.8) src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
+typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; } Model3;   /* (0.9.8) relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;

@@ -5472,6 +5472,10 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (res < 6 || res > 96) { free(bl); RT(c->args.v[4], "촘촘함은 6 ~ 96 입니다 (받은 값: %d)", res); }
         Model3 *md = m3_blob((const double (*)[4])bl, n, res); free(bl);
         if (!md->nv) RT(c->args.v[3], "메타볼 면이 없습니다 (반지름이 모두 음수이거나 0)");
+        {   /* 같은 id 의 메타볼을 다시 만들면 (애니메이션) 예전 모델 자리에 내용만 바꿔 넣음 — 프레임마다 메모리가 쌓이지 않음 */
+            Obj *ex = obj_get(id); extern void m3_refill(Model3 *dst, Model3 *src);
+            if (ex && ex->kind == OK_M3D && ex->m3 && !ex->m3->grp) { Model3 *old = ex->m3->base ? ex->m3->base : ex->m3->model; if (old && old->relive) { m3_refill(old, md); md = old; } }
+        }
         Obj *o = modelPut(id, md, pos, size, color, c); o->m3->smo = 1; o->m3->base = NULL; return S_OK;
     }
     if (IS("setSurface")) {   /* oje.setSurface([위치], [크기], "id", 꼭짓점, 면 (3 개 이상), 색) — 부분 하나 (id_1) · 부드러운 음영 */
