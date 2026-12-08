@@ -725,6 +725,7 @@ Value ev(Node *e, Env *env) {
         }
         if (e->canKey) { char *k = evs(e->args.v[0], env); int r = key_on(k); free(k); return v_num(r); }
         if (e->storeQ) return store_query(e, env);
+        if (e->pageQ) return page_query(e, env);
         if (e->peerQ) return peer_query(e, env);
         if (e->wakQ) return wak_query(e, env);
         if (e->flQ) return flu_query(e, env);
@@ -1488,6 +1489,7 @@ int jaw_call(Node *c, Env *env) {
     C.selfNow = env_self(env);
     const char *n = c->name;
     if (c->store) { int st = S_OK; if (store_stmt(c, env, &st)) return S_OK; }   /* Use Store call db; */
+    if (c->page) { int st = S_OK; if (page_stmt(c, env, &st)) return S_OK; }   /* Use PageJaw call pj; (0.10.0a) */
     if (c->lm) { int st = S_OK; if (lm_stmt(c, env, &st)) return st; RT(c, "Locmitt 에 '%s' 명령어가 없습니다", n); }   /* Use Locmitt call lm; (locmitt.c) */
     if (c->target == M_JAW) {   /* break() · return() 은 아래의 긴 이름 비교를 거치지 않음 (뜻은 아래와 같음) */
         if (!c->jawJump) c->jawJump = !strcmp(n, "break") ? 1 : !strcmp(n, "return") ? 2 : 3;

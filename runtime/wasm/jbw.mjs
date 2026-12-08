@@ -41,6 +41,8 @@ export async function load(bytes, io = {}) {
   // ---- 화면 (wasm_sdl.c 의 jbwg) — 브라우저: io.canvas 에 WebGL · node: 그리지 않음 (크기 io.size) ----
   const G = makeGfx(io, () => mem, p => cstr(p), n => ex.jbw_alloc(n));
   const N = makeNet(() => mem, p => cstr(p), () => t0.now());
+  const files = new Map();   // 프로젝트 파일 (PageJaw 의 addImage 가 그림 주소로 씀)
+  const PJ = makePage(io, files, id => { const p = str(id); try { ex.jbw_page_click(p); } finally { ex.jbw_free(p); } });
   // ---- 코루틴 ----
   const ABUF = { size: 0 };
   let state = 0;   // 0 보통 · 1 풀는 중 · 2 되감는 중
@@ -98,6 +100,7 @@ export async function load(bytes, io = {}) {
     },
     py_op(op, a, b, c) { return str(String(pyFn(cstr(op), cstr(a), cstr(b), cstr(c)))); },
     py_put(p, b, n) { const P = io.py, f = cstr(p); P.FS.mkdirTree(f.replace(/\/[^/]*$/, '')); P.FS.writeFile(f, u8().slice(b, b + n)); },
+    page_set(p) { PJ.set(cstr(p)); },   // (0.10.0a) PageJaw — 페이지 전체를 HTML 요소로
     try_parse(path, isLib, outp) {
       const save = ex.__stack_pointer.value;
       try { ex.jbw_try_parse_impl(path, isLib, outp); return 1; }
@@ -138,6 +141,7 @@ export async function load(bytes, io = {}) {
     exports: ex,
     file(path, data) {   // data: string 또는 Uint8Array
       const b = typeof data === 'string' ? te.encode(data) : data;
+      files.set(String(path).replace(/\\/g, '/').replace(/^\.\//, ''), b);
       const p = ex.jbw_alloc(b.length + 1); u8().set(b, p); u8()[p + b.length] = 0;
       ex.jbw_file(str(path), p, b.length);
     },
@@ -190,6 +194,65 @@ function keySym(code) {
   m = /^(?:Digit|Numpad)([0-9])$/.exec(code); if (m) return 48 + +m[1];
   m = /^F([0-9]+)$/.exec(code); if (m && +m[1] >= 1 && +m[1] <= 12) return (1 << 30) | (57 + +m[1]);
   return 0;
+}
+// (0.10.0a) PageJaw (page.c) — 위에서 아래로 쌓는 스크롤 페이지를 진짜 HTML 요소로 (글 고르기 · 복사 · 브라우저 스크롤)
+//   JSON = [[배경, 글자색, 제목, scrollTo id, scrollTo 차례], [종류, id, 글, 주소, 색, 너비, 높이], ...] · 종류 0 제목 1 글 2 그림 3 링크 4 단추 5 빈칸 6 게임 칸
+//   게임 칸 (addCanvas) = io.canvas 를 그 자리로 옮김 (크기 = CSS px · 그림 크기는 measure 가 따라감) · 칸이 없으면 게임 화면을 숨김
+function makePage(io, files, click) {
+  const doc = typeof document !== 'undefined' ? document : null, cv = io.canvas || null;
+  let root = null, col = null, lastScroll = 0; const els = new Map(), urls = new Map();
+  const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml' };
+  const imgUrl = u => {
+    if (/^(https?:|data:|blob:)/i.test(u)) return u;
+    const k = u.replace(/\\/g, '/').replace(/^\.\//, ''); if (urls.has(k)) return urls.get(k);
+    const b = files.get(k); if (!b) return '';
+    const r = URL.createObjectURL(new Blob([b], { type: MIME[(k.split('.').pop() || '').toLowerCase()] || 'application/octet-stream' })); urls.set(k, r); return r;
+  };
+  function setup() {
+    const h = doc.documentElement, b = doc.body;
+    for (const e of [h, b]) { e.style.overflow = 'auto'; e.style.height = 'auto'; e.style.touchAction = 'auto'; e.style.userSelect = 'text'; e.style.webkitUserSelect = 'text'; }
+    root = doc.createElement('div'); root.id = 'jbpage';
+    root.style.cssText = 'min-height:100vh;box-sizing:border-box;padding:24px 24px 64px;font:17px/27px system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif;';
+    col = doc.createElement('div'); col.style.cssText = 'max-width:720px;margin:0 auto;'; root.appendChild(col);
+    b.insertBefore(root, b.firstChild);
+  }
+  function make(k, it) {
+    let e;
+    if (k === 0) { e = doc.createElement('h1'); e.style.cssText = 'font-size:32px;line-height:44px;font-weight:700;margin:0 0 14px;overflow-wrap:anywhere;'; }
+    else if (k === 1) { e = doc.createElement('p'); e.style.cssText = 'margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere;'; }
+    else if (k === 2) { e = doc.createElement('img'); e.style.cssText = 'display:block;max-width:100%;height:auto;margin:0 0 14px;'; e.alt = ''; }
+    else if (k === 3) { e = doc.createElement('a'); e.target = '_blank'; e.rel = 'noopener'; e.style.cssText = 'display:block;margin:0 0 14px;text-decoration:underline;overflow-wrap:anywhere;'; }
+    else if (k === 4) { e = doc.createElement('button'); e.type = 'button'; e.style.cssText = 'display:block;height:40px;padding:0 18px;margin:0 0 14px;border:0;border-radius:6px;color:#fff;font:600 16px system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif;cursor:pointer;max-width:100%;';
+      e.addEventListener('click', () => click(e.dataset.id)); }
+    else if (k === 5) { e = doc.createElement('div'); }
+    else if (k === 6) { e = doc.createElement('div'); e.style.cssText = 'margin:0 auto 14px;max-width:100%;'; if (cv) { cv.hidden = false; cv.style.cssText = 'display:block;position:static;width:100%;height:100%;outline:none;touch-action:none;'; e.appendChild(cv); } }
+    e.dataset.kind = k; return e;
+  }
+  return {
+    set(json) {
+      if (!doc || !doc.body) return;
+      let a; try { a = JSON.parse(json); } catch (e) { return; }
+      const [hd, ...items] = a; if (!root) setup();
+      doc.body.style.background = hd[0]; root.style.background = hd[0]; root.style.color = hd[1];
+      if (hd[2]) doc.title = hd[2];
+      const keep = new Set(); let hasCv = false;
+      items.forEach((it, i) => {
+        const [k, id, text, url, color, w, h] = it, key = id || '#' + i; keep.add(key);
+        let e = els.get(key); if (!e || +e.dataset.kind !== k) { e?.remove(); e = make(k, it); els.set(key, e); }
+        e.dataset.id = id;
+        if (k === 0 || k === 1) { e.textContent = text; e.style.color = color || ''; }
+        else if (k === 2) { const s = imgUrl(url); if (e.getAttribute('src') !== s) e.src = s; e.style.width = w > 0 ? w + 'px' : ''; }
+        else if (k === 3) { e.textContent = text; e.href = url; e.style.color = color || '#0969da'; }
+        else if (k === 4) { e.textContent = text; e.style.background = color || '#2f81f7'; }
+        else if (k === 5) e.style.height = h + 'px';
+        else if (k === 6) { hasCv = true; e.style.width = w + 'px'; e.style.aspectRatio = w + ' / ' + h; }
+        col.appendChild(e);   // 차례대로 (이미 있으면 옮김)
+      });
+      for (const [key, e] of els) if (!keep.has(key)) { if (cv && e.contains(cv)) { cv.style.display = 'none'; doc.body.appendChild(cv); } e.remove(); els.delete(key); }
+      if (cv && !hasCv) cv.style.display = 'none';
+      if (hd[4] !== lastScroll) { lastScroll = hd[4]; const t = els.get(hd[3]); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    },
+  };
 }
 function makeGfx(io, memOf, cstr, alloc) {
   const cv = io.canvas || null, doc = typeof document !== 'undefined' ? document : null;
