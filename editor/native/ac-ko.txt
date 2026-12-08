@@ -492,6 +492,7 @@ PageJaw	pcdY	var	int	pcdY	PageJaw · 페이지 좌표 Y (px)
 Terra	setTerrain	builtin	([x, y, z], [w, h, d], "id", "height.png")	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · 높이 그림으로 지형 (가운데 · 크기)
 Terra	setTerrainNoise	builtin	([x, y, z], [w, h, d], "id", [nx, nz], seed, rough)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · 잡음 언덕 지형 (칸 · 씨앗 · 거칠기 0 ~ 1)
 Terra	setTerrainFlat	builtin	([x, y, z], [w, h, d], "id", [nx, nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · 평평한 지형 (칸)
+Terra	setTerrainLimit	builtin	(n)	setTerrainLimit(1025);	Terra · 지형 한도 (한 변의 꼭짓점 수 17 ~ 4097 · 기본 1025)
 Terra	raise	builtin	("id", [x, z], r, amount)	raise("$0", [0, 0], 5, 1);	Terra · 반지름 안을 올림 (음수 = 내림)
 Terra	flatten	builtin	("id", [x, z], r, y)	flatten("$0", [0, 0], 5, 0);	Terra · 세계 높이 y 쪽으로 평평하게
 Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra · 둘레와 평균 (세기 0 ~ 1)

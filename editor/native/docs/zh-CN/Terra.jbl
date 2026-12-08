@@ -3,9 +3,10 @@
 //   Use Terra call tra;          (先 Use obJector · 仅 3D · Lite 中没有)
 //
 // ── 创建 (pos = 地形盒的中心 · 尺寸 [宽, 高, 深] · 用同一 id 再次调用会重新创建) ──
-//   tra.setTerrain(pos, [w, h, d], "id", "height.png");          灰度图 = 高度 (黑 = 底 · 白 = 顶) · 8 或 16 位 · 图片尺寸 = 网格 (超过 1025 会缩小)
-//   tra.setTerrainNoise(pos, [w, h, d], "id", [格x, 格z], 种子, 粗糙度);   柏林噪声山丘 (格 1 ~ 1024 · 粗糙度 0 ~ 1 · 相同种子 = 相同地形)
+//   tra.setTerrain(pos, [w, h, d], "id", "height.png");          灰度图 = 高度 (黑 = 底 · 白 = 顶) · 8 或 16 位 · 图片尺寸 = 网格 (超过上限会缩小)
+//   tra.setTerrainNoise(pos, [w, h, d], "id", [格x, 格z], 种子, 粗糙度);   柏林噪声山丘 (格 1 ~ 上限 − 1 · 粗糙度 0 ~ 1 · 相同种子 = 相同地形)
 //   tra.setTerrainFlat(pos, [w, h, d], "id", [格x, 格z]);      平地 (高度 0 = 盒底) — 用下面的画笔挖和堆
+//   tra.setTerrainLimit(n);                  每边顶点 (= 高度图像素) 数上限 (17 ~ 4097 · 默认 1025 · 对之后创建的地形生效 · 越大越占内存和绘制)
 //
 // ── 用代码雕刻 ([x, z] = 世界坐标 · 中心最强, 向半径平滑减弱) ──
 //   tra.raise("id", [x, z], 半径, 量);        抬高 (负数 = 降低) · 不会超出盒子高度

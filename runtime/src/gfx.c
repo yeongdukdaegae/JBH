@@ -4514,6 +4514,10 @@ static void terLayerN(Node *c, Env *env, Terra *T, int *k) {
 }
 static int terCall(Node *c, Env *env, const char *n) {
     needObj(c);
+    if (IS("setTerrainLimit")) {   /* 한 변의 꼭짓점 (= 높이 그림 픽셀) 수 한도 · 기본 1025 · 이미 만든 지형은 그대로 */
+        double v = numArg(c->args.v[0], env); if (!(v >= 17 && v <= TER_LIMMAX)) RT(c->args.v[0], "지형 한도는 17 ~ %d 입니다 (한 변의 꼭짓점 수 · 기본 %d · 받은 값: %g)", TER_LIMMAX, TER_MAXV, v);
+        TER_LIM = (int)v; return S_OK;
+    }
     if (IS("setTerrain") || IS("setTerrainNoise") || IS("setTerrainFlat")) {
         double p[3], sz[3]; mat13(c->args.v[0], env, p); mat13(c->args.v[1], env, sz);
         if (!(sz[0] > 0 && sz[2] > 0 && sz[1] >= 0)) RT(c->args.v[1], "크기 [가로, 높이, 깊이] 는 가로 · 깊이가 0 보다 크고 높이가 0 이상입니다");
@@ -4522,10 +4526,10 @@ static int terCall(Node *c, Env *env, const char *n) {
             char *path = strArg(c->args.v[3], env); b = proj_bytes(path, &len);
             if (!b) { char m[300]; snprintf(m, sizeof m, "%s", path); free(path); RT(c->args.v[3], "높이 그림 '%s' 을(를) 찾을 수 없습니다", m); }
             free(path); int w, h; if (!ter_png_size(b, len, &w, &h)) RT(c->args.v[3], "높이 그림을 읽을 수 없습니다 (PNG · JPG 회색 그림)");
-            nx = w > TER_MAXV ? TER_MAXV : w; nz = h > TER_MAXV ? TER_MAXV : h;
+            nx = w > TER_LIM ? TER_LIM : w; nz = h > TER_LIM ? TER_LIM : h;
         } else {
             double g[2]; mat12(c->args.v[3], env, g);
-            for (int a = 0; a < 2; a++) if (!(g[a] >= 1 && g[a] <= TER_MAXV - 1)) RT(c->args.v[3], "격자 [칸 x, 칸 z] 는 1 ~ %d 칸입니다 (받은 값: %g)", TER_MAXV - 1, g[a]);
+            for (int a = 0; a < 2; a++) if (!(g[a] >= 1 && g[a] <= TER_LIM - 1)) RT(c->args.v[3], "격자 [칸 x, 칸 z] 는 1 ~ %d 칸입니다 (한도는 tra.setTerrainLimit · 받은 값: %g)", TER_LIM - 1, g[a]);
             nx = (int)lround(g[0]) + 1; nz = (int)lround(g[1]) + 1;
         }
         double seed = 0, rough = 0.5;

@@ -17,8 +17,9 @@ extern const unsigned char *proj_bytes(const char *path, size_t *len);
 
 Terra **TERS; int nTERS;
 
+int TER_LIM = TER_MAXV;   /* (사용자) tra.setTerrainLimit — 그 뒤에 만드는 지형부터 */
 Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int nz) {
-    if (nx < 2) nx = 2; if (nz < 2) nz = 2; if (nx > TER_MAXV) nx = TER_MAXV; if (nz > TER_MAXV) nz = TER_MAXV;
+    if (nx < 2) nx = 2; if (nz < 2) nz = 2; if (nx > TER_LIM) nx = TER_LIM; if (nz > TER_LIM) nz = TER_LIM;
     Terra *T = jb_calloc(sizeof(Terra)); T->id = id; T->nx = nx; T->nz = nz;
     for (int a = 0; a < 3; a++) { T->ext[a] = ext[a]; T->lo[a] = pos[a] - ext[a] / 2; }
     T->dx = ext[0] / (nx - 1); T->dz = ext[2] / (nz - 1);

@@ -3,9 +3,10 @@
 //   Use Terra call tra;          (Use obJector first · 3D only · not in Lite)
 //
 // ── Creating (pos = center of the terrain box · size [width, height, depth] · calling again with the same id recreates it) ──
-//   tra.setTerrain(pos, [w, h, d], "id", "height.png");          grayscale image = heights (black = bottom · white = top) · 8 or 16 bit · image size = grid (shrunk above 1025)
-//   tra.setTerrainNoise(pos, [w, h, d], "id", [cellsX, cellsZ], seed, roughness);   Perlin-noise hills (cells 1 – 1024 · roughness 0 – 1 · same seed = same land)
+//   tra.setTerrain(pos, [w, h, d], "id", "height.png");          grayscale image = heights (black = bottom · white = top) · 8 or 16 bit · image size = grid (shrunk above the limit)
+//   tra.setTerrainNoise(pos, [w, h, d], "id", [cellsX, cellsZ], seed, roughness);   Perlin-noise hills (cells 1 – limit − 1 · roughness 0 – 1 · same seed = same land)
 //   tra.setTerrainFlat(pos, [w, h, d], "id", [cellsX, cellsZ]);      flat ground (height 0 = bottom of the box) — sculpt it with the brushes below
+//   tra.setTerrainLimit(n);                  limit on vertices per side (= heightmap pixels) (17 – 4097 · default 1025 · applies to terrains made afterwards · bigger = more memory and drawing work)
 //
 // ── Sculpting in code ([x, z] = world coordinates · strongest at the center, fading smoothly to the radius) ──
 //   tra.raise("id", [x, z], radius, amount);        raise (negative = lower) · never leaves the box height

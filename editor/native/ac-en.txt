@@ -492,6 +492,7 @@ PageJaw	pcdY	var	int	pcdY	PageJaw · page coordinate Y (px)
 Terra	setTerrain	builtin	([x, y, z], [w, h, d], "id", "height.png")	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · terrain from a heightmap (center · size)
 Terra	setTerrainNoise	builtin	([x, y, z], [w, h, d], "id", [nx, nz], seed, rough)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · noise-hill terrain (cells · seed · roughness 0 – 1)
 Terra	setTerrainFlat	builtin	([x, y, z], [w, h, d], "id", [nx, nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · flat terrain (cells)
+Terra	setTerrainLimit	builtin	(n)	setTerrainLimit(1025);	Terra · terrain limit (vertices per side 17 – 4097 · default 1025)
 Terra	raise	builtin	("id", [x, z], r, amount)	raise("$0", [0, 0], 5, 1);	Terra · raise inside the radius (negative = lower)
 Terra	flatten	builtin	("id", [x, z], r, y)	flatten("$0", [0, 0], 5, 0);	Terra · flatten toward world height y
 Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra · average with neighbors (strength 0 – 1)

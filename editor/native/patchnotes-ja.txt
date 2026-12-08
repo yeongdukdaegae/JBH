@@ -2,6 +2,7 @@
 追加
 · Terra (Use Terra call tra; · obJector のサブライブラリ) — 地形: グレーの高さ画像 (setTerrain · 8 · 16 ビット) · パーリンノイズの丘 (setTerrainNoise) · 平らな地面 (setTerrainFlat) · コードで削る (raise · flatten · smooth · setHeight)
 · 地形テクスチャレイヤー 1 ~ 8 (addLayer): 高さ · 傾斜のルール (setLayerRule) · スプラット画像 (setSplatMap) · 塗り (paint) · setTerrainColor
+· tra.setTerrainLimit(n): 1 辺の頂点数の上限 (17 ~ 4097 · 既定 1025)
 · tra.heightAt · tra.slopeAt (その位置の地面の高さ · 傾斜)
 · jook の箱 · 球が地形の上に立ち、転がります (enableColRot の回転を含む)
 · 地形の描画: 32 セルのチャンクごとの距離 LOD · 継ぎ目のスカート · チャンクごとに前もって混ぜたテクスチャ · 滑らかな頂点ライト · 標準の描画では丘の後ろに隠れたモデルを描かない · glm.setGL · HTML も同じ

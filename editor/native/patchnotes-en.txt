@@ -2,6 +2,7 @@
 Added
 · Terra (Use Terra call tra; · a sub-library of obJector) — terrain: grayscale heightmaps (setTerrain · 8 · 16 bit) · Perlin-noise hills (setTerrainNoise) · flat ground (setTerrainFlat) · sculpting in code (raise · flatten · smooth · setHeight)
 · terrain texture layers 1 – 8 (addLayer): height · slope rules (setLayerRule) · splat images (setSplatMap) · painting (paint) · setTerrainColor
+· tra.setTerrainLimit(n): limit on vertices per side (17 – 4097 · default 1025)
 · tra.heightAt · tra.slopeAt (ground height · slope at a point)
 · jook boxes and balls stand and roll on terrain (including enableColRot rotation)
 · terrain drawing: distance LOD per 32-cell chunk · seam skirts · layers pre-blended into one texture per chunk · smooth vertex lighting · the default renderer skips models hidden behind hills · same with glm.setGL and in HTML

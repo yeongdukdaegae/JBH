@@ -98,7 +98,9 @@ void rd_gas_gone(struct Gas *g);   /* render.c: 기체 텍스쳐를 놓음 */
 /* Terra (0.10.1 · Use Terra call tra; · obJector 하위 · 지형 · terra.c): 높이 격자 (꼭짓점 nx × nz · 세계 단위 높이 = 바닥에서) + 겹 (텍스쳐 8개까지 · 높이/경사 규칙 · 스플랫 맵 · 칠하기)
  *   그림 = render.c 가 32 칸 조각마다 거리에 맞춘 LOD + 치마 (틈 가림) · 조각 텍스쳐는 겹을 미리 섞어 구움 (SDL 2 는 UV 반복 · 여러 겹 한 번에가 없음) · 충돌 = jook (gfx.c) */
 #define TER_CH 32
-#define TER_MAXV 1025
+#define TER_MAXV 1025      /* 한 변의 꼭짓점 수 한도 기본값 (tra.setTerrainLimit 로 17 ~ TER_LIMMAX) */
+#define TER_LIMMAX 4097
+extern int TER_LIM;
 typedef struct TerLay { const char *img; unsigned char *px; int w, h, tried; double tile; int rule; double h0, h1, s0, s1; } TerLay;
 typedef struct TerChunk { int ver; float ymin, ymax; void *tex; int bver, bres, seen; } TerChunk;   /* ver = 데이터가 바뀔 때마다 + 1 · tex · bver · bres = render.c 가 구운 텍스쳐 */
 typedef struct Terra { const char *id; struct Obj *o; int nx, nz; double lo[3], ext[3], dx, dz; float *h; float (*n)[3]; unsigned char *paint; TerLay L[8]; int nl; unsigned char *splat; int sw, sh; int cnx, cnz; TerChunk *ch; char color[8]; } Terra;

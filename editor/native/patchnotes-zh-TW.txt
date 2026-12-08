@@ -2,6 +2,7 @@
 新增
 · Terra (Use Terra call tra; · obJector 的子函式庫) — 地形: 灰階高度圖 (setTerrain · 8 · 16 位元) · 柏林雜訊山丘 (setTerrainNoise) · 平地 (setTerrainFlat) · 用程式碼雕刻 (raise · flatten · smooth · setHeight)
 · 地形紋理圖層 1 ~ 8 (addLayer): 高度 · 坡度規則 (setLayerRule) · splat 圖片 (setSplatMap) · 塗抹 (paint) · setTerrainColor
+· tra.setTerrainLimit(n): 每邊頂點數上限 (17 ~ 4097 · 預設 1025)
 · tra.heightAt · tra.slopeAt (該位置的地面高度 · 坡度)
 · jook 的盒子 · 球會站在地形上並滾動 (含 enableColRot 旋轉)
 · 地形繪製: 每個 32 格區塊依距離 LOD · 接縫裙邊 · 依區塊預先混合的紋理 · 平滑頂點光照 · 預設繪製不畫被山丘擋住的模型 · glm.setGL · HTML 相同
