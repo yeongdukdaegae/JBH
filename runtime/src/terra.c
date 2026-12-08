@@ -209,7 +209,7 @@ static int grassAvg(TerGrass *G) {   /* 풀잎 그림의 평균 색 (알파 가�
     if (sa <= 0) return 0; for (int e = 0; e < 3; e++) G->avg[e] = (float)(sc[e] / sa); G->avgok = 1; return 1;
 }
 void ter_grass_far(Terra *T, int cx, int cz, unsigned char *out) {
-    /* 덮임 = Σ 겹 몫 × min(1, 촘촘함 / 3) × min(1, 키 배율) — 0.3 이하 = 0 · 0.6 이상 = 다 (「일정 이상 쌓인 땅」) */
+    /* 덮임 = Σ 겹 몫 × min(1, 촘촘함 / 3) × min(1, 키 배율) — 0.2 이하 = 0 · 0.45 이상 = 다 (「일정 이상 쌓인 땅」) */
     int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
     int ok[8] = {0}, any = 0; for (int g = 0; g < 8; g++) { TerGrass *G = &T->G[g]; ok[g] = G->dens > 0 && G->layer >= 0 && G->layer <= 7 && grassAvg(G); any |= ok[g]; }
     for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) {
@@ -217,8 +217,8 @@ void ter_grass_far(Terra *T, int cx, int cz, unsigned char *out) {
         float W8[8]; vertW(T, ia + i, ja + j, W8); double cov = 0, c[3] = {0, 0, 0};
         for (int g = 0; g < 8; g++) if (ok[g]) { TerGrass *G = &T->G[g]; double mul[3], sc; ter_grass_mod(T, G, ia + i, ja + j, mul, &sc); double k = W8[G->layer] * fmin(1, G->dens / 3) * fmin(1, sc); if (k <= 0) continue;
             cov += k; for (int e = 0; e < 3; e++) c[e] += k * G->avg[e] * mul[e]; }
-        if (cov <= 0) continue; double a = (cov - 0.3) / 0.3; if (a <= 0) continue; if (a > 1) a = 1; a = a * a * (3 - 2 * a);
-        for (int e = 0; e < 3; e++) o[e] = (unsigned char)fmin(255, c[e] / cov + 0.5); o[3] = (unsigned char)(a * 255 + 0.5);
+        if (cov <= 0) continue; double a = (cov - 0.2) / 0.25; if (a <= 0) continue; if (a > 1) a = 1; a = a * a * (3 - 2 * a);
+        for (int e = 0; e < 3; e++) o[e] = (unsigned char)fmin(255, c[e] / cov * 1.05 + 0.5); o[3] = (unsigned char)(a * 255 + 0.5);
     }
 }
 void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {

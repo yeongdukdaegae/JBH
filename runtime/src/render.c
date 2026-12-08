@@ -2028,10 +2028,10 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
             }
             for (int qq = 0; qq < 3; qq++) v->l[qq] = (float)l3[qq];
             v->g[3] = 0;
-            if (gNear > 0) {   /* (0.10.1) 먼 풀밭: 풀이 일정 이상 덮인 땅은 빽빽한 풀 거리 → 3 배 사이에서 풀색으로 (풀이 성겨져도 풀밭으로 보임) */
+            if (gNear > 0) {   /* (0.10.1) 먼 풀밭: 풀이 일정 이상 덮인 땅은 빽빽한 풀 거리의 0.5 → 2 배 사이에서 풀색으로 (풀이 성겨져도 풀밭으로 보임) */
                 const unsigned char *g4 = C->gf + ((size_t)J[b] * (cw + 1) + I[a]) * 4;
-                if (g4[3]) { double dv = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), t = (dv - gNear) / (2 * gNear); if (t > 0) { if (t > 1) t = 1; t = t * t * (3 - 2 * t);
-                    for (int e = 0; e < 3; e++) v->g[e] = g4[e]; v->g[3] = (float)(0.85 * t * g4[3] / 255.0); } }   /* 0.85 = 땅 무늬가 조금 남음 */
+                if (g4[3]) { double dv = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), t = (dv - 0.5 * gNear) / (1.5 * gNear); if (t > 0) { if (t > 1) t = 1; t = t * t * (3 - 2 * t);
+                    for (int e = 0; e < 3; e++) v->g[e] = g4[e]; v->g[3] = (float)(0.95 * t * g4[3] / 255.0); } }   /* 0.95 = 땅 무늬가 아주 조금 남음 */
             }
         }
         T3_GRS = gNear > 0;

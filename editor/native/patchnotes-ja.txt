@@ -15,7 +15,7 @@
 · 遠くの草: setGrassRange の距離の先でも草が見える (GL で 8 倍 · 標準の描画で 3 倍まで · 遠いほど株を減らして幅広く描き地面を覆う · フレームの上限に合わせて密な距離を自動調整) · 草が生えるレイヤーの地面を草の葉の色に寄せ、とても遠くでも草原に見える
 · 草の調整 (Terra): tra.setGrassColor · setGrassHeight (レイヤーの草全体の色 · 高さ) · tra.tintGrass · scaleGrass (その場所 [x, z] · 半径内だけ色 · 高さ倍率 · 縁はなめらか)
 · jook.setOccludedStatic(true): カメラから壁 · 地形に隠れた動く体は静的コライダーとだけぶつかる (隠れた体を含む組は省く · 最初はオフ)
-· 遠くの草原の色 (Terra): 草が一定以上覆う地面は遠くから草の色に見える (密な距離 → 3 倍の間で次第に · 草の色 · tintGrass · scaleGrass に従う · 霧の下 · glm.setGL と標準の描画の両方)
+· 遠くの草原の色 (Terra): 草が一定以上覆う地面は遠くから草の色に見える (密な距離の 0.5 → 2 倍の間で次第に · 草の色 · tintGrass · scaleGrass に従う · 霧の下 · glm.setGL と標準の描画の両方)
 · Styler: goTo の矢印 — goTo(行) · goTo("ラベル") の行からカード内の行き先 (その行 · label の行) へ矢印
 · 組み込みアセット (Terra): 画像パスに "terra/<名前>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (ファイルなしでエンジンが作る)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 3D モデルの形そのままの動かない物体 · トリガー (凸包 · 三角形そのまま)
