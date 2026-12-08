@@ -1,0 +1,53 @@
+// Terra — built-in terrain library (a sub-library of obJector · read-only reference) · heights + layered textures · jook collision (0.10.1)
+//   Use obJector call oje;
+//   Use Terra call tra;          (Use obJector first · 3D only · not in Lite)
+//
+// ── Creating (pos = center of the terrain box · size [width, height, depth] · calling again with the same id recreates it) ──
+//   tra.setTerrain(pos, [w, h, d], "id", "height.png");          grayscale image = heights (black = bottom · white = top) · 8 or 16 bit · image size = grid (shrunk above 1025)
+//   tra.setTerrainNoise(pos, [w, h, d], "id", [cellsX, cellsZ], seed, roughness);   Perlin-noise hills (cells 1 – 1024 · roughness 0 – 1 · same seed = same land)
+//   tra.setTerrainFlat(pos, [w, h, d], "id", [cellsX, cellsZ]);      flat ground (height 0 = bottom of the box) — sculpt it with the brushes below
+//
+// ── Sculpting in code ([x, z] = world coordinates · strongest at the center, fading smoothly to the radius) ──
+//   tra.raise("id", [x, z], radius, amount);        raise (negative = lower) · never leaves the box height
+//   tra.flatten("id", [x, z], radius, y);           pull toward the world height y
+//   tra.smooth("id", [x, z], radius, strength);     average with neighbors (strength 0 – 1)
+//   tra.setHeight("id", [x, z], y);                 height of the single nearest vertex (world y)
+//
+// ── Texture layers (1 – 8 · layer 1 = base) ──
+//   tra.addLayer("id", n, "image.png", tile);          tile = world units one copy of the image covers
+//   tra.setLayerRule("id", n, [y0, y1], [slope0, slope1]);   the layer covers world heights y0 – y1 and slopes (degrees · 0 = flat · 90 = wall) in range (soft edges · higher numbers on top)
+//   tra.setSplatMap("id", "splat.png");        R G B A = share of layers 1 – 4 (stretched over the whole terrain · on top of the rules)
+//   tra.paint("id", n, [x, z], radius, strength);   paints that layer (strength 0 – 1 · on top of everything)
+//   tra.setTerrainColor("id", "#7a6a50");      color when there are no layers (also used for a layer whose image could not be read)
+//
+// ── Expressions (values) ──
+//   tra.heightAt("id", [x, z])    (float) ground height there (world y · outside the terrain = edge value)
+//   tra.slopeAt("id", [x, z])     (float) slope there (degrees)
+//
+// ── Collision · drawing ──
+//   · jook boxes and balls (setBox · setBall) stand and roll on the terrain (the terrain is a static body) · no collision with wakppuBall · Fluwery · SteamFunk
+//   · each 32-cell chunk gets coarser far away (LOD) · seams are hidden by skirts · layers are pre-blended into one texture per chunk (sharper up close)
+//   · with the default (software) renderer the terrain is drawn first and models fully hidden behind hills are skipped · with glm.setGL() the depth buffer is used
+//
+// ── Emulator "Terrain brush" (edit pane · while running) ──
+//   · tick "Terrain brush" → left-drag on the game screen to raise · lower · flatten (to the height where you pressed) · smooth · paint (layer number)
+//   · "Save terrain" writes <id>-height.png (16 bit) + (if painted) <id>-splat.png into the project's terrain folder
+//     and copies tra.setTerrain(…) · tra.setSplatMap(…) lines to the clipboard → paste them in place of the setTerrainNoise / setTerrainFlat line
+//   · the splat image holds layers 1 – 4 only (paint on layers 5 – 8 is not saved)
+//
+// ── Example ──
+//   Use jawbreaker call jaw;
+//   Use obJector call oje;
+//   Use jook call jook;
+//   Use Terra call tra;
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       oje.orbitCamera(0, 35, 90);
+//       tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
+//       tra.addLayer("land", 1, "grass.png", 4);
+//       tra.addLayer("land", 2, "rock.png", 6);
+//       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // steep places = rock
+//       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
+//       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
+//   }

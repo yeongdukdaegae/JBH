@@ -1,3 +1,13 @@
+0.10.1
+추가
+· Terra (Use Terra call tra; · obJector 의 하위 라이브러리) — 지형: 회색 높이 그림 (setTerrain · 8 · 16 비트) · 펄린 잡음 언덕 (setTerrainNoise) · 평평한 땅 (setTerrainFlat) · 코드로 깎기 (raise · flatten · smooth · setHeight)
+· 지형 텍스쳐 겹 1 ~ 8 (addLayer): 높이 · 경사 규칙 (setLayerRule) · 스플랫 그림 (setSplatMap) · 칠하기 (paint) · setTerrainColor
+· tra.heightAt · tra.slopeAt (그 자리의 땅 높이 · 경사)
+· jook 상자 · 공이 지형 위에 서고 굴러감 (enableColRot 돌림 포함)
+· 지형 그리기: 32 칸 조각마다 거리에 따른 LOD · 이음매 치마 · 겹을 조각마다 미리 섞은 텍스쳐 · 부드러운 꼭짓점 빛 · 기본 그리기에서는 언덕 뒤에 가린 모델을 그리지 않음 · glm.setGL · HTML 도 같음
+· Emulator 편집 칸 「지형 붓」: 게임 화면을 끌어 올리기 · 내리기 · 평평하게 · 부드럽게 · 칠하기 · 「지형 저장」 = terrain 폴더에 높이 그림 (16 비트) + 스플랫 그림 · 코드 줄을 클립보드로
+· 내장 설명서 Terra.jbl · 자동완성
+
 0.10.0a
 추가
 · PageJaw (Use PageJaw call pj;) — 스크롤 웹페이지 만들기: 위에서 아래로 쌓는 addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (게임 화면 칸) · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK 는 진짜 HTML 요소 (글자 선택 · 복사 · 브라우저 스크롤) · EXE · Dev. ▶ 은 창 안에 같은 배치로 그림 (휠 · 끌기 스크롤) · 시범적 기능 스위치 없이 바로 씀

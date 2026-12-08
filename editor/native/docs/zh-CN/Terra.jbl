@@ -1,0 +1,53 @@
+// Terra — 地形内置库 (obJector 的子库 · 只读说明书) · 高度 + 图层纹理 · jook 碰撞 (0.10.1)
+//   Use obJector call oje;
+//   Use Terra call tra;          (先 Use obJector · 仅 3D · Lite 中没有)
+//
+// ── 创建 (pos = 地形盒的中心 · 尺寸 [宽, 高, 深] · 用同一 id 再次调用会重新创建) ──
+//   tra.setTerrain(pos, [w, h, d], "id", "height.png");          灰度图 = 高度 (黑 = 底 · 白 = 顶) · 8 或 16 位 · 图片尺寸 = 网格 (超过 1025 会缩小)
+//   tra.setTerrainNoise(pos, [w, h, d], "id", [格x, 格z], 种子, 粗糙度);   柏林噪声山丘 (格 1 ~ 1024 · 粗糙度 0 ~ 1 · 相同种子 = 相同地形)
+//   tra.setTerrainFlat(pos, [w, h, d], "id", [格x, 格z]);      平地 (高度 0 = 盒底) — 用下面的画笔挖和堆
+//
+// ── 用代码雕刻 ([x, z] = 世界坐标 · 中心最强, 向半径平滑减弱) ──
+//   tra.raise("id", [x, z], 半径, 量);        抬高 (负数 = 降低) · 不会超出盒子高度
+//   tra.flatten("id", [x, z], 半径, y);       向世界高度 y 压平
+//   tra.smooth("id", [x, z], 半径, 强度);     与周围取平均 (强度 0 ~ 1)
+//   tra.setHeight("id", [x, z], y);          最近一个顶点的高度 (世界 y)
+//
+// ── 纹理图层 (1 ~ 8 · 图层 1 = 底层) ──
+//   tra.addLayer("id", 编号, "图片.png", 重复);          重复 = 一张图片覆盖的世界单位
+//   tra.setLayerRule("id", 编号, [y0, y1], [坡度0, 坡度1]);   在世界高度 y0 ~ y1 · 坡度 (度 · 0 = 平地 · 90 = 墙) 范围内由该图层覆盖 (边缘平滑 · 编号大的在上)
+//   tra.setSplatMap("id", "splat.png");        R G B A = 图层 1 ~ 4 的比例 (拉伸到整个地形 · 覆盖在规则之上)
+//   tra.paint("id", 编号, [x, z], 半径, 强度);   涂抹该图层 (强度 0 ~ 1 · 覆盖在最上面)
+//   tra.setTerrainColor("id", "#7a6a50");      没有图层时的颜色 (无法读取图片的图层也用此颜色)
+//
+// ── 表达式 (值) ──
+//   tra.heightAt("id", [x, z])    (float) 该位置的地面高度 (世界 y · 地形外取边缘值)
+//   tra.slopeAt("id", [x, z])     (float) 该位置的坡度 (度)
+//
+// ── 碰撞 · 绘制 ──
+//   · jook 的盒子 · 球 (setBox · setBall) 会站在地形上并滚动 (地形是不动的物体) · 与 wakppuBall · Fluwery · SteamFunk 不碰撞
+//   · 每个 32 格的区块远处变粗 (LOD) · 接缝用裙边遮住 · 图层按区块预先混合成一张纹理绘制 (越近越清晰)
+//   · 默认绘制 (软件) 先画地形, 完全被山丘挡住的模型不绘制 · 使用 glm.setGL() 时用深度缓冲
+//
+// ── Emulator「地形画笔」(编辑面板 · 运行中) ──
+//   · 勾选「地形画笔」→ 在游戏画面上按住左键拖动即可 抬高 · 降低 · 压平 (按下处的高度) · 平滑 · 涂抹 (图层编号)
+//   · 「保存地形」= 在项目的 terrain 文件夹写入 <id>-height.png (16 位) + (涂抹过时) <id>-splat.png,
+//     并把 tra.setTerrain(…) · tra.setSplatMap(…) 行复制到剪贴板 → 粘贴替换代码中的 setTerrainNoise / setTerrainFlat 行
+//   · splat 图片只包含图层 1 ~ 4 (图层 5 ~ 8 的涂抹不会保存)
+//
+// ── 例 ──
+//   Use jawbreaker call jaw;
+//   Use obJector call oje;
+//   Use jook call jook;
+//   Use Terra call tra;
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       oje.orbitCamera(0, 35, 90);
+//       tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
+//       tra.addLayer("land", 1, "grass.png", 4);
+//       tra.addLayer("land", 2, "rock.png", 6);
+//       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // 陡峭处 = 岩石
+//       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
+//       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
+//   }

@@ -433,6 +433,7 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @lib	KefRame	lib			
 @lib	GLManager	lib			
 @lib	PageJaw	lib			
+@lib	Terra	lib			
 python	exec	func	("code")	exec("$0");	python · run Python code (read variables with py.get)
 python	eval	func	("expr")	eval("$0")	python · value of a Python expression
 python	set	func	("name", v)	set("$0", 0);	python · set a Python variable
@@ -488,3 +489,17 @@ PageJaw	viewingX	var	float	viewingX	PageJaw · view position X (one screen = 1)
 PageJaw	viewingY	var	float	viewingY	PageJaw · view position Y (one screen = 1)
 PageJaw	pcdX	var	int	pcdX	PageJaw · page coordinate X (px)
 PageJaw	pcdY	var	int	pcdY	PageJaw · page coordinate Y (px)
+Terra	setTerrain	builtin	([x, y, z], [w, h, d], "id", "height.png")	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · terrain from a heightmap (center · size)
+Terra	setTerrainNoise	builtin	([x, y, z], [w, h, d], "id", [nx, nz], seed, rough)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · noise-hill terrain (cells · seed · roughness 0 – 1)
+Terra	setTerrainFlat	builtin	([x, y, z], [w, h, d], "id", [nx, nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · flat terrain (cells)
+Terra	raise	builtin	("id", [x, z], r, amount)	raise("$0", [0, 0], 5, 1);	Terra · raise inside the radius (negative = lower)
+Terra	flatten	builtin	("id", [x, z], r, y)	flatten("$0", [0, 0], 5, 0);	Terra · flatten toward world height y
+Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra · average with neighbors (strength 0 – 1)
+Terra	setHeight	builtin	("id", [x, z], y)	setHeight("$0", [0, 0], 0);	Terra · height of the nearest vertex
+Terra	addLayer	builtin	("id", n, "image.png", tile)	addLayer("$0", 1, ".png", 4);	Terra · texture layer (1 – 8 · tile = world units)
+Terra	setLayerRule	builtin	("id", n, [y0, y1], [s0, s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · cover by height · slope (degrees) rule
+Terra	setSplatMap	builtin	("id", "splat.png")	setSplatMap("$0", ".png");	Terra · splat image (R G B A = layers 1 – 4)
+Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra · paint a layer (strength 0 – 1)
+Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · color when there are no layers
+Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · ground height there (world y)
+Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · slope there (degrees)

@@ -1,3 +1,13 @@
+0.10.1
+Added
+· Terra (Use Terra call tra; · a sub-library of obJector) — terrain: grayscale heightmaps (setTerrain · 8 · 16 bit) · Perlin-noise hills (setTerrainNoise) · flat ground (setTerrainFlat) · sculpting in code (raise · flatten · smooth · setHeight)
+· terrain texture layers 1 – 8 (addLayer): height · slope rules (setLayerRule) · splat images (setSplatMap) · painting (paint) · setTerrainColor
+· tra.heightAt · tra.slopeAt (ground height · slope at a point)
+· jook boxes and balls stand and roll on terrain (including enableColRot rotation)
+· terrain drawing: distance LOD per 32-cell chunk · seam skirts · layers pre-blended into one texture per chunk · smooth vertex lighting · the default renderer skips models hidden behind hills · same with glm.setGL and in HTML
+· Emulator edit pane "Terrain brush": drag on the game screen to raise · lower · flatten · smooth · paint · "Save terrain" = heightmap (16 bit) + splat image into the terrain folder · code lines to the clipboard
+· built-in manual Terra.jbl · autocomplete
+
 0.10.0a
 Added
 · PageJaw (Use PageJaw call pj;) — build scrolling web pages: stack addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (game screen slot) top to bottom · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK use real HTML elements (text selection · copy · browser scrolling) · EXE · Dev. ▶ draw the same layout in the window (wheel · drag scrolling) · works without the experimental switch

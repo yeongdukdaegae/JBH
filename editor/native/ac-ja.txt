@@ -433,6 +433,7 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @lib	KefRame	lib			
 @lib	GLManager	lib			
 @lib	PageJaw	lib			
+@lib	Terra	lib			
 python	exec	func	("코드")	exec("$0");	python · Python コードを実行 (変数は py.get で)
 python	eval	func	("식")	eval("$0")	python · Python 式の値
 python	set	func	("이름", 값)	set("$0", 0);	python · Python 変数に入れる
@@ -488,3 +489,17 @@ PageJaw	viewingX	var	float	viewingX	PageJaw · いま見ている位置 X (一�
 PageJaw	viewingY	var	float	viewingY	PageJaw · いま見ている位置 Y (一画面 = 1)
 PageJaw	pcdX	var	int	pcdX	PageJaw · ページ座標 X (px)
 PageJaw	pcdY	var	int	pcdY	PageJaw · ページ座標 Y (px)
+Terra	setTerrain	builtin	([x, y, z], [w, h, d], "id", "height.png")	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · 高さ画像から地形 (中心 · サイズ)
+Terra	setTerrainNoise	builtin	([x, y, z], [w, h, d], "id", [nx, nz], seed, rough)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · ノイズの丘の地形 (セル · シード · 粗さ 0 ~ 1)
+Terra	setTerrainFlat	builtin	([x, y, z], [w, h, d], "id", [nx, nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · 平らな地形 (セル)
+Terra	raise	builtin	("id", [x, z], r, amount)	raise("$0", [0, 0], 5, 1);	Terra · 半径内を上げる (負 = 下げる)
+Terra	flatten	builtin	("id", [x, z], r, y)	flatten("$0", [0, 0], 5, 0);	Terra · ワールド高さ y に向けて平らに
+Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra · 周囲と平均 (強さ 0 ~ 1)
+Terra	setHeight	builtin	("id", [x, z], y)	setHeight("$0", [0, 0], 0);	Terra · 最も近い頂点の高さ
+Terra	addLayer	builtin	("id", n, "image.png", tile)	addLayer("$0", 1, ".png", 4);	Terra · テクスチャレイヤー (1 ~ 8 · 繰り返し = ワールド単位)
+Terra	setLayerRule	builtin	("id", n, [y0, y1], [s0, s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · 高さ · 傾斜 (度) のルールで覆う
+Terra	setSplatMap	builtin	("id", "splat.png")	setSplatMap("$0", ".png");	Terra · スプラット画像 (R G B A = レイヤー 1 ~ 4)
+Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra · レイヤーを塗る (強さ 0 ~ 1)
+Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · レイヤーがないときの色
+Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · その位置の地面の高さ (ワールド y)
+Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · その位置の傾斜 (度)

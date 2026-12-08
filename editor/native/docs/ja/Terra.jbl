@@ -1,0 +1,53 @@
+// Terra — 地形の内蔵ライブラリ (obJector のサブライブラリ · 読み取り専用の説明書) · 高さ + レイヤーテクスチャ · jook 衝突 (0.10.1)
+//   Use obJector call oje;
+//   Use Terra call tra;          (先に obJector を Use · 3D のみ · Lite にはありません)
+//
+// ── 作成 (pos = 地形ボックスの中心 · サイズ [幅, 高さ, 奥行き] · 同じ id で再び呼ぶと作り直します) ──
+//   tra.setTerrain(pos, [w, h, d], "id", "height.png");          グレー画像 = 高さ (黒 = 底 · 白 = 最上) · 8 · 16 ビット · 画像サイズ = グリッド (1025 を超えると縮小)
+//   tra.setTerrainNoise(pos, [w, h, d], "id", [セルx, セルz], シード, 粗さ);   パーリンノイズの丘 (セル 1 ~ 1024 · 粗さ 0 ~ 1 · 同じシード = 同じ地形)
+//   tra.setTerrainFlat(pos, [w, h, d], "id", [セルx, セルz]);      平らな地面 (高さ 0 = ボックスの底) — 下のブラシで削ったり盛ったりします
+//
+// ── コードで削る ([x, z] = ワールド座標 · 中心が最も強く、半径に向かって滑らかに弱まります) ──
+//   tra.raise("id", [x, z], 半径, 量);        上げる (負 = 下げる) · ボックスの高さの外には出ません
+//   tra.flatten("id", [x, z], 半径, y);       ワールド高さ y に向けて平らに
+//   tra.smooth("id", [x, z], 半径, 強さ);     周囲と平均 (強さ 0 ~ 1)
+//   tra.setHeight("id", [x, z], y);          最も近い頂点 1 つの高さ (ワールド y)
+//
+// ── テクスチャレイヤー (1 ~ 8 · レイヤー 1 = 下地) ──
+//   tra.addLayer("id", 番号, "画像.png", 繰り返し);          繰り返し = 画像 1 枚が覆うワールド単位
+//   tra.setLayerRule("id", 番号, [y0, y1], [傾斜0, 傾斜1]);   ワールド高さ y0 ~ y1 · 傾斜 (度 · 0 = 平地 · 90 = 壁) の範囲でそのレイヤーが覆います (境目は滑らか · 番号が大きいほど上)
+//   tra.setSplatMap("id", "splat.png");        R G B A = レイヤー 1 ~ 4 の割合 (地形全体に引き伸ばし · ルールの上に重なります)
+//   tra.paint("id", 番号, [x, z], 半径, 強さ);   そのレイヤーを塗ります (強さ 0 ~ 1 · 一番上に重なります)
+//   tra.setTerrainColor("id", "#7a6a50");      レイヤーがないときの色 (画像を読めなかったレイヤーもこの色)
+//
+// ── 式 (値) ──
+//   tra.heightAt("id", [x, z])    (float) その位置の地面の高さ (ワールド y · 地形の外は端の値)
+//   tra.slopeAt("id", [x, z])     (float) その位置の傾斜 (度)
+//
+// ── 衝突 · 描画 ──
+//   · jook の箱 · 球 (setBox · setBall) が地形の上に立ち、転がります (地形は動かない物体) · wakppuBall · Fluwery · SteamFunk とは衝突しません
+//   · 32 セルのチャンクごとに遠くは粗く (LOD) · 継ぎ目はスカートで隠します · レイヤーはチャンクごとに 1 枚のテクスチャに前もって混ぜて描きます (近いほど鮮明)
+//   · 標準の描画 (ソフトウェア) では地形を先に描き、丘の後ろに完全に隠れたモデルは描きません · glm.setGL() なら深度バッファ
+//
+// ── Emulator「地形ブラシ」(編集パネル · 実行中) ──
+//   · 「地形ブラシ」をチェック → ゲーム画面を左ボタンでドラッグすると 上げる · 下げる · 平らに (押した場所の高さ) · 滑らかに · 塗る (レイヤー番号)
+//   · 「地形を保存」= プロジェクトの terrain フォルダーに <id>-height.png (16 ビット) + (塗った場合) <id>-splat.png を書き、
+//     tra.setTerrain(…) · tra.setSplatMap(…) の行をクリップボードにコピー → コードの setTerrainNoise / setTerrainFlat の行と置き換えて貼り付けます
+//   · スプラット画像はレイヤー 1 ~ 4 のみ (レイヤー 5 ~ 8 の塗りは保存されません)
+//
+// ── 例 ──
+//   Use jawbreaker call jaw;
+//   Use obJector call oje;
+//   Use jook call jook;
+//   Use Terra call tra;
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       oje.orbitCamera(0, 35, 90);
+//       tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
+//       tra.addLayer("land", 1, "grass.png", 4);
+//       tra.addLayer("land", 2, "rock.png", 6);
+//       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // 急な所 = 岩
+//       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
+//       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
+//   }

@@ -433,6 +433,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项�
 @lib	KefRame	lib			
 @lib	GLManager	lib			
 @lib	PageJaw	lib			
+@lib	Terra	lib			
 python	exec	func	("코드")	exec("$0");	python · 运行 Python 代码 (变量用 py.get 读)
 python	eval	func	("식")	eval("$0")	python · Python 表达式的值
 python	set	func	("이름", 값)	set("$0", 0);	python · 设置 Python 变量
@@ -488,3 +489,17 @@ PageJaw	viewingX	var	float	viewingX	PageJaw · 当前查看位置 X (一屏 = 1)
 PageJaw	viewingY	var	float	viewingY	PageJaw · 当前查看位置 Y (一屏 = 1)
 PageJaw	pcdX	var	int	pcdX	PageJaw · 页面坐标 X (px)
 PageJaw	pcdY	var	int	pcdY	PageJaw · 页面坐标 Y (px)
+Terra	setTerrain	builtin	([x, y, z], [w, h, d], "id", "height.png")	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · 用高度图创建地形 (中心 · 尺寸)
+Terra	setTerrainNoise	builtin	([x, y, z], [w, h, d], "id", [nx, nz], seed, rough)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · 噪声山丘地形 (格 · 种子 · 粗糙度 0 ~ 1)
+Terra	setTerrainFlat	builtin	([x, y, z], [w, h, d], "id", [nx, nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · 平坦地形 (格)
+Terra	raise	builtin	("id", [x, z], r, amount)	raise("$0", [0, 0], 5, 1);	Terra · 抬高半径内 (负数 = 降低)
+Terra	flatten	builtin	("id", [x, z], r, y)	flatten("$0", [0, 0], 5, 0);	Terra · 向世界高度 y 压平
+Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra · 与周围取平均 (强度 0 ~ 1)
+Terra	setHeight	builtin	("id", [x, z], y)	setHeight("$0", [0, 0], 0);	Terra · 最近顶点的高度
+Terra	addLayer	builtin	("id", n, "image.png", tile)	addLayer("$0", 1, ".png", 4);	Terra · 纹理图层 (1 ~ 8 · 重复 = 世界单位)
+Terra	setLayerRule	builtin	("id", n, [y0, y1], [s0, s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · 按高度 · 坡度 (度) 规则覆盖
+Terra	setSplatMap	builtin	("id", "splat.png")	setSplatMap("$0", ".png");	Terra · splat 图片 (R G B A = 图层 1 ~ 4)
+Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra · 涂抹图层 (强度 0 ~ 1)
+Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · 没有图层时的颜色
+Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · 该位置的地面高度 (世界 y)
+Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · 该位置的坡度 (度)

@@ -1,3 +1,13 @@
+0.10.1
+新增
+· Terra (Use Terra call tra; · obJector 的子函式庫) — 地形: 灰階高度圖 (setTerrain · 8 · 16 位元) · 柏林雜訊山丘 (setTerrainNoise) · 平地 (setTerrainFlat) · 用程式碼雕刻 (raise · flatten · smooth · setHeight)
+· 地形紋理圖層 1 ~ 8 (addLayer): 高度 · 坡度規則 (setLayerRule) · splat 圖片 (setSplatMap) · 塗抹 (paint) · setTerrainColor
+· tra.heightAt · tra.slopeAt (該位置的地面高度 · 坡度)
+· jook 的盒子 · 球會站在地形上並滾動 (含 enableColRot 旋轉)
+· 地形繪製: 每個 32 格區塊依距離 LOD · 接縫裙邊 · 依區塊預先混合的紋理 · 平滑頂點光照 · 預設繪製不畫被山丘擋住的模型 · glm.setGL · HTML 相同
+· Emulator 編輯面板「地形筆刷」: 在遊戲畫面上拖曳即可 抬高 · 降低 · 壓平 · 平滑 · 塗抹 · 「儲存地形」= 在 terrain 資料夾寫入高度圖 (16 位元) + splat 圖片 · 程式碼行複製到剪貼簿
+· 內建說明書 Terra.jbl · 自動完成
+
 0.10.0a
 新增
 · PageJaw (Use PageJaw call pj;) — 製作捲動網頁: 由上而下堆疊 addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (遊戲畫面框) · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK 使用真正的 HTML 元素 (文字選取 · 複製 · 瀏覽器捲動) · EXE · Dev. ▶ 在視窗中依相同版面繪製 (滾輪 · 拖曳捲動) · 無需試驗性功能開關

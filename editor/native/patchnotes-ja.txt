@@ -1,3 +1,13 @@
+0.10.1
+追加
+· Terra (Use Terra call tra; · obJector のサブライブラリ) — 地形: グレーの高さ画像 (setTerrain · 8 · 16 ビット) · パーリンノイズの丘 (setTerrainNoise) · 平らな地面 (setTerrainFlat) · コードで削る (raise · flatten · smooth · setHeight)
+· 地形テクスチャレイヤー 1 ~ 8 (addLayer): 高さ · 傾斜のルール (setLayerRule) · スプラット画像 (setSplatMap) · 塗り (paint) · setTerrainColor
+· tra.heightAt · tra.slopeAt (その位置の地面の高さ · 傾斜)
+· jook の箱 · 球が地形の上に立ち、転がります (enableColRot の回転を含む)
+· 地形の描画: 32 セルのチャンクごとの距離 LOD · 継ぎ目のスカート · チャンクごとに前もって混ぜたテクスチャ · 滑らかな頂点ライト · 標準の描画では丘の後ろに隠れたモデルを描かない · glm.setGL · HTML も同じ
+· Emulator 編集パネル「地形ブラシ」: ゲーム画面をドラッグして 上げる · 下げる · 平らに · 滑らかに · 塗る · 「地形を保存」= terrain フォルダーに高さ画像 (16 ビット) + スプラット画像 · コード行をクリップボードへ
+· 内蔵説明書 Terra.jbl · 自動補完
+
 0.10.0a
 追加
 · PageJaw (Use PageJaw call pj;) — スクロールする Web ページ作成: 上から下へ積む addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (ゲーム画面の枠) · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK は本物の HTML 要素 (文字の選択 · コピー · ブラウザのスクロール) · EXE · Dev. ▶ はウィンドウに同じ配置で描く (ホイール · ドラッグでスクロール) · 試験的機能スイッチなしで使える
