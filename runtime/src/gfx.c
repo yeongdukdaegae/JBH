@@ -1782,11 +1782,12 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
         a->body = b->body; a->btrig = b->btrig; a->bhold = b->bhold; a->bisTrig = b->bisTrig; a->bgrav = b->bgrav; a->banch = b->banch; a->bkin = b->bkin; a->bcolN = b->bcolN;
         memcpy(a->bvel, b->bvel, sizeof a->bvel); memcpy(a->boff, b->boff, sizeof a->boff); memcpy(a->bsize, b->bsize, sizeof a->bsize);
         a->brad = b->brad; a->be = b->be; a->bmass = b->bmass; a->bfric = b->bfric; a->bfricSet = b->bfricSet; a->btrigId = b->btrigId; a->bcolWith = b->bcolWith;
-        a->bdens = b->bdens; a->brot = b->brot; a->glow = b->glow; a->lightK = b->lightK; memcpy(a->glowC, b->glowC, sizeof a->glowC); memcpy(a->lightC, b->lightC, sizeof a->lightC); memcpy(a->bcom, b->bcom, sizeof a->bcom); memcpy(a->bw, b->bw, sizeof a->bw);
+        a->poly = b->poly; a->bdens = b->bdens; a->brot = b->brot; a->glow = b->glow; a->lightK = b->lightK; memcpy(a->glowC, b->glowC, sizeof a->glowC); memcpy(a->lightC, b->lightC, sizeof a->lightC); memcpy(a->bcom, b->bcom, sizeof a->bcom); memcpy(a->bw, b->bw, sizeof a->bw);
     }
     no->m3->nf = md->np; no->m3->fids = jb_alloc(sizeof(char *) * (md->np ? md->np : 1));
     for (int k = 0; k < md->np; k++) { char *t = jb_fmt("%s_%d", id, k + 1); no->m3->fids[k] = jb_in(t); free(t); }
     int keepCol = old && !strcmp(old->color, color);
+    if (old && old->m3 && old->m3->poly && old->m3->model != md) { extern void gfx_poly_set(Obj *o, int type); int ty = old->m3->poly->mode; no->m3->poly = NULL; gfx_poly_set(no, ty); }   /* (0.10.1) 모델이 바뀌면 폴리곤 몸도 다시 */
     keepRel(old, no); obj_set(no);
     for (int k = 0; k < md->np; k++) {
         Obj *of = obj_get(no->m3->fids[k]);
@@ -2427,6 +2428,17 @@ static int terPrep(BCt *C, Obj *a, Terra *T, double h) {
     for (int q = 0; q < 3; q++) C->n[q] = -N[q];
     return bodyPrepPts(C, a, T->o, h, dep, pts, pd, np);
 }
+/* (0.10.1) 폴리곤 몸 (body 4 · 움직이지 않음) 과 움직이는 상자 · 공 */
+static void polyUpd(Obj *p) { M3 *m = p->m3; double pos[3] = {p->pos[0], p->pos[1], m->z}, sc[3] = {p->scale[0], p->scale[1], m->sz}; jp_update(m->poly, pos, m->rot, sc); }
+static int polyHit(Obj *a, Obj *p, double *n, double *dep, double (*pts)[3], double *pd) {
+    M3 *A = a->m3; if (!p->m3->poly || (A->body != 1 && A->body != 2)) return 0;
+    double c[3], R[9], hs[3] = {A->bsize[0] / 2, A->bsize[1] / 2, A->bsize[2] / 2}; bodyC(a, c); bodyR(a, R);
+    return jp_contacts(p->m3->poly, A->body, c, R, hs, A->brad, n, dep, pts, pd);
+}
+static int polyPrep(BCt *C, Obj *a, Obj *p, double h) {
+    double pts[16][3], pd[16], dep; int np = polyHit(a, p, C->n, &dep, pts, pd); if (!np) return 0;
+    return bodyPrepPts(C, a, p, h, dep, pts, pd, np);
+}
 static int bodyPrepPts(BCt *C, Obj *a, Obj *b, double h, double dep, double (*pts)[3], double *pd, int np) {
     double ia = bodyInvM(a), ib = bodyInvM(b), s, *n = C->n; kefMass(a, b, &ia, &ib); s = ia + ib;
     a->m3->bcolN = boxN; a->m3->bcolWith = b->id; b->m3->bcolN = boxN; b->m3->bcolWith = a->id;
@@ -2626,6 +2638,16 @@ static Obj *grpMake(Node *c, const char *gid, Obj **ch, int n) {
     obj_set(g); born(g, c);
     if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
     grpVelOut(ch, n); redraw(); return g;
+}
+/* (0.10.1) 폴리곤 몸 붙이기 — type 0 = 뗌 · 1 = 상자/공 하나 · 2 = 여러 개 · 3 = 볼록 껍질 · 4 = 삼각형 그대로 (Terra 콜라이더 종류와 같은 번호) */
+void gfx_poly_set(Obj *o, int type) {
+    M3 *m = o->m3; if (!m) return;
+    if (m->body == 4) { jp_free(m->poly); m->poly = NULL; m->body = 0; m->banch = 0; }
+    if (type <= 0 || !m->model) return;
+    m->poly = type == 4 ? jp_new_mesh(m->model) : type == 3 ? jp_new_hull(m->model, 64) : jp_new_parts(m->model, type == 2);
+    m->body = 4; m->banch = 1; m->btrig = 0; m->bvel[0] = m->bvel[1] = m->bvel[2] = 0; m->boff[0] = m->boff[1] = m->boff[2] = 0;
+    polyUpd(o); for (int q = 0; q < 3; q++) m->bsize[q] = m->poly->hi[q] - m->poly->lo[q];
+    if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
 }
 static int bodyOverlapAABB(Obj *a, Obj *b) {   /* 트리거 판정 (둘레 상자끼리) */
     double ca[3], cb[3]; bodyC(a, ca); bodyC(b, cb);
@@ -5133,8 +5155,9 @@ static void boxStep(void) {
     if (!boxOn) return;
     double now = perf_now(), dt = (now - boxLast) / 1000, rdt = dt; boxLast = now; if (dt > 0.05) dt = 0.05; if (dt <= 0) return;
     Obj **B = NULL; int nb = 0, cap = 0; static Obj **GS; static int nGS, capGS; nGS = 0;
-    static BCt *CT; static int capC;
+    static BCt *CT; static int capC; static Obj **PL; static int nPL, capPL; nPL = 0;
     FOR_OBJ(o) if (o->kind == OK_M3D && o->m3 && o->m3->body && live(o)) {
+        if (o->m3->body == 4) { if (o->m3->poly) { if (nPL == capPL) { capPL = capPL ? capPL * 2 : 32; PL = jb_realloc(PL, sizeof(Obj *) * capPL); } polyUpd(o); PL[nPL++] = o; } continue; }   /* (0.10.1) 폴리곤 몸 (움직이지 않음) */
         if (o->m3->body == 3) { if (!o->m3->gpar && o->m3->grp) { if (nGS == capGS) { capGS = capGS ? capGS * 2 : 8; GS = jb_realloc(GS, sizeof(Obj *) * capGS); } GS[nGS++] = o; } continue; }   /* 묶음 (맨 위만 움직임) */
         if (nb == cap) { cap = cap ? cap * 2 : 32; B = jb_realloc(B, sizeof(Obj *) * cap); } B[nb++] = o;
     }
@@ -5186,6 +5209,14 @@ static void boxStep(void) {
                 if (terPrep(&CT[nc], P[i], T, h)) nc++;
             }
         }
+        if (nPL) for (int i = 0; i < np; i++) {   /* (0.10.1) 폴리곤 몸 */
+            if (fix[i]) continue;
+            for (int t = 0; t < nPL; t++) {
+                if (PL[t]->m3->btrig) continue;
+                if (nc == capC) { capC = capC ? capC * 2 : 16; CT = jb_realloc(CT, sizeof(BCt) * capC); }
+                if (polyPrep(&CT[nc], P[i], PL[t], h)) nc++;
+            }
+        }
         free(fix);
         for (int it = 0; it < 12 && nc; it++) for (int k = 0; k < nc; k++) bodySolve(&CT[k]);
         if (P != B) jookUnmerge(B, nb);
@@ -5202,6 +5233,11 @@ static void boxStep(void) {
     for (int i = 0; i < nb; i++) {   /* 트리거 */
         M3 *m = B[i]->m3; if (!m->btrig) continue;
         const char *hit = NULL; for (int j = 0; j < nb; j++) if (j != i && !B[j]->m3->btrig && bodyOverlapAABB(B[i], B[j])) { hit = B[j]->id; break; }
+        if (hit) { m->bisTrig = 1; m->btrigId = hit; } else if (!m->bhold) { m->bisTrig = 0; m->btrigId = ""; }
+    }
+    for (int t = 0; t < nPL; t++) {   /* (0.10.1) 폴리곤 트리거: 실제 모양과 겹치는 몸 */
+        M3 *m = PL[t]->m3; if (!m->btrig) continue;
+        const char *hit = NULL; for (int j = 0; j < nb && !hit; j++) { double n3[3], dp, pp[16][3], pq[16]; if (!B[j]->m3->btrig && polyHit(B[j], PL[t], n3, &dp, pp, pq)) hit = B[j]->id; }
         if (hit) { m->bisTrig = 1; m->btrigId = hit; } else if (!m->bhold) { m->bisTrig = 0; m->btrigId = ""; }
     }
     if (nGS) grpVelOut(B, nb);   /* 부분의 Xvel 등 = 묶음에서 그 자리의 속도 */
@@ -5225,6 +5261,7 @@ static Obj *bodyPut(Node *c, Env *env, const char *id, const double *ctr) {
     if (o && o->m3 && o->m3->body == 3) RT(c, "'%s' 은(는) 묶음입니다 — 상자 · 공은 부분에 붙입니다", id);
     if (!o) { camName(id, c); o = obj_new(jb_in(id), OK_M3D); o->m3 = jb_calloc(sizeof(M3)); o->pos[0] = ctr[0]; o->pos[1] = ctr[1]; o->m3->z = ctr[2]; o->scale[0] = o->scale[1] = 1; o->m3->sz = 1; obj_set(o); born(o, c); }
     M3 *m = o->m3; m->boff[0] = ctr[0] - o->pos[0]; m->boff[1] = ctr[1] - o->pos[1]; m->boff[2] = ctr[2] - m->z;
+    if (m->body == 4) { jp_free(m->poly); m->poly = NULL; m->banch = 0; }   /* 폴리곤 몸 → 상자 · 공 */
     if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
     (void)env; return o;
 }
@@ -5252,6 +5289,17 @@ static int boxCall(Node *c, Env *env, const char *n) {
         m->body = 2; m->brad = r; m->be = e; m->bgrav = evn(c->args.v[4], env) != 0; m->btrig = 0; if (m->gpar) grpCalcUp(o); redraw(); return S_OK;
     }
     if (IS("setMaterial")) { matSet(c, env); return S_OK; }
+    if (IS("setPolygon") || IS("setPolyTrigger")) {   /* (0.10.1) jook.setPolygon("id", "hull" | "mesh") — 모델 모양 그대로의 움직이지 않는 몸 · setPolyTrigger = 닿음만 알림 */
+        const char *id = idArg(c, 0, env); Obj *o = obj_get(id); if (o && o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
+        if (!o || o->kind != OK_M3D || !o->m3 || !o->m3->model || o->ter || o->gas || o->m3->grp || !o->m3->model->nv) RT(c->args.v[0], "'%s' 은(는) 모양이 있는 3D 모델이 아닙니다 (폴리곤 몸은 모델의 꼭짓점 · 삼각형으로 만듦)", id);
+        if (o->m3->gpar) RT(c->args.v[0], "'%s' 은(는) 묶음 '%s' 의 부분이라 폴리곤 몸으로 바꿀 수 없습니다 (폴리곤 몸은 움직이지 않음)", o->id, o->m3->gpar->id);
+        if (o->soft) RT(c->args.v[0], "'%s' 은(는) 말랑한 몸 (wakppuBall) 이라 폴리곤 몸으로 바꿀 수 없습니다", o->id);
+        char *k = strArg(c->args.v[1], env); int mode = !strcmp(k, "hull") ? 3 : !strcmp(k, "mesh") ? 4 : 0; free(k);
+        if (!mode) RT(c->args.v[1], "모양은 \"hull\" (볼록 껍질 · 사실화) 또는 \"mesh\" (삼각형 그대로 · 극사실화) 입니다");
+        gfx_poly_set(o, mode); M3 *m = o->m3;
+        if (IS("setPolyTrigger")) { m->btrig = 1; m->bhold = evn(c->args.v[2], env) != 0; m->bisTrig = 0; m->btrigId = ""; } else m->btrig = 0;
+        redraw(); return S_OK;
+    }
     if (IS("setObjMaterialAs") && membOf(jb_in(idArg(c, 0, env)))) { membMat(c, env); return S_OK; }   /* 고무막: setAdvMate (촘촘함 · 연결부 수 · 장력 한계) */
     if (IS("setObjMaterialAs") && fluOf(jb_in(idArg(c, 0, env)))) { fluMat(c, env); return S_OK; }   /* Fluwery 액체: 밀도 · 점성 · 표면장력 */
     if (IS("groupizeObj")) {   /* (0.9.6b) jook.groupizeObj("a", "b", …) as ("묶음") — 한 몸 (복합 강체) 으로 */

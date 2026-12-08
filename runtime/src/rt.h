@@ -206,7 +206,18 @@ typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;
-    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; } M3;   /* (0.9.8) cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* (0.9.8) smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; } M3;   /* (0.9.8) cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* (0.9.8) smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+/* (0.10.1) jook 폴리곤 몸 (body 4 · 움직이지 않음 · jpoly.c) — 조각 = 볼록 껍질 (상자도 꼭짓점 8 개 껍질) · 공 · 삼각형 그대로 (mesh)
+ *   l* = 모델 좌표 (모델 꼭짓점 그대로 · 크기 전) · w* = 세계 (자리 · 돌림 · 크기가 바뀌면 key 로 알고 다시) */
+typedef struct JHull { int nv, nt, ne, nn; double (*lv)[3], (*v)[3]; int (*t)[3]; int (*e)[2]; double (*pl)[4]; double (*nrm)[3]; double c[3], lo[3], hi[3]; } JHull;   /* pl = 삼각형 평면 (n · x = d · n 바깥쪽) · nrm = 서로 다른 면 법선 (SAT) */
+typedef struct JPoly { int mode; int nh; JHull *h; int ns; double (*ls)[4], (*s)[4]; int nt; double (*lt)[9], (*t)[9]; float (*tb)[6]; double key[10]; double lo[3], hi[3]; } JPoly;   /* mode 3 = 껍질 · 4 = 삼각형 · 1 · 2 = 상자/공 조각 · s = 공 (가운데 · 반지름) · t = 삼각형 · tb = 삼각형 상자 */
+JPoly *jp_new_hull(const Model3 *md, int maxPts);        /* 모델 꼭짓점의 볼록 껍질 (꼭짓점이 많으면 maxPts 방향의 끝점만) */
+JPoly *jp_new_mesh(const Model3 *md);                    /* 모델 삼각형 그대로 */
+JPoly *jp_new_parts(const Model3 *md, int many);         /* many 0 = 상자 또는 공 하나 · 1 = 높이로 나눈 여러 개 (줄기 · 수관) */
+void jp_free(JPoly *p);
+int jp_hull_build(JHull *H, double (*pts)[3], int n);    /* 점들 → 껍질 (H->lv · t) — 0 = 평평함 */
+void jp_update(JPoly *p, const double *pos, const double *rot, const double *scale);   /* 세계 모양 다시 (key 가 같으면 그대로) */
+int jp_contacts(JPoly *p, int body, const double *c, const double *R, const double *hs, double r, double *n, double *dep, double (*pts)[3], double *pd);   /* 몸 (1 상자 c · R · 반 크기 hs / 2 공 c · r) 과 닿은 점들 — n = 몸 → 폴리곤 · 0 = 안 닿음 */
 typedef struct { double eye[3], at[3], fov, light[3], amb; int orbit, drag; double yaw, pitch, dist, zoom, roll; } Cam3;   /* zoom = YunMint 카메라의 배율 · roll = 기울임 (도) */
 extern Cam3 CAM3;
 extern int BOX_VIS;   /* jook.setBoxVisible */

@@ -2314,6 +2314,17 @@ static void boxWire(DrawList *dl) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->body || o->m3->body == 3) continue;   /* 묶음 (body 3) 은 부분만 그림 */
         M3 *m = o->m3; double c[3] = {o->pos[0] + m->boff[0], o->pos[1] + m->boff[1], m->z + m->boff[2]};
         if (m->btrig) SDL_SetRenderDrawColor(ren, 255, 214, 0, 255); else SDL_SetRenderDrawColor(ren, 77, 226, 120, 255);
+        if (m->body == 4) {   /* (0.10.1) 폴리곤 몸: 껍질 모서리 · 공 · 삼각형 (3000 개까지) */
+            JPoly *P = m->poly; if (!P || P->key[9] != 1) continue;
+            for (int k = 0; k < P->nh; k++) { JHull *H = &P->h[k]; for (int e = 0; e < H->ne; e++) wline(H->v[H->e[e][0]], H->v[H->e[e][1]]); }
+            for (int k = 0; k < P->ns; k++) for (int ax = 0; ax < 3; ax++) for (int q = 0; q < 24; q++) {
+                double a0 = q * 2 * M_PI / 24, a1 = (q + 1) * 2 * M_PI / 24, p0[3], p1[3]; int u = (ax + 1) % 3, v = (ax + 2) % 3;
+                for (int z = 0; z < 3; z++) { p0[z] = P->s[k][z]; p1[z] = P->s[k][z]; }
+                p0[u] += P->s[k][3] * cos(a0); p0[v] += P->s[k][3] * sin(a0); p1[u] += P->s[k][3] * cos(a1); p1[v] += P->s[k][3] * sin(a1); wline(p0, p1);
+            }
+            for (int k = 0; k < P->nt && k < 3000; k++) { wline(P->t[k], P->t[k] + 3); wline(P->t[k] + 3, P->t[k] + 6); wline(P->t[k] + 6, P->t[k]); }
+            continue;
+        }
         if (m->body == 1) {
             double h[3] = {m->bsize[0] / 2, m->bsize[1] / 2, m->bsize[2] / 2}, P[8][3];
             for (int k = 0; k < 8; k++) { P[k][0] = c[0] + (k & 1 ? h[0] : -h[0]); P[k][1] = c[1] + (k & 2 ? h[1] : -h[1]); P[k][2] = c[2] + (k & 4 ? h[2] : -h[2]); }
