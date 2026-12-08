@@ -1,0 +1,31 @@
+Use jawbreaker call jaw;
+Use PageJaw call pj;
+Use DisPlayer call dis;
+
+run{
+    dis.setupObject();
+    dis.setDisplayColor("#1d2733");
+    dis.setObject([100, 50], "box", [40, 40], "#ffd166");
+    pj.setPageTitle("PageJaw CI");
+    pj.setPageColor("#fbfaf7", "#2b2a28");
+    pj.addTitle("t", "PageJaw 시험");
+    pj.addText("a", "글 · 단추 · 링크 · 게임 칸 · 빈 칸");
+    pj.addButton("b", "단추");
+    pj.setColor("b", "#e5534b");
+    pj.addLink("l", "링크", "https://example.com/");
+    pj.addCanvas("g", [400, 300]);
+    pj.addSpace(2000);
+    pj.addText("tmp", "지울 것");
+    pj.removeItem("tmp");
+    pj.addText("end", "끝");
+    jaw.wait(400);
+    print("pj view " + pj.viewingX + " " + pj.viewingY + " pcd " + pj.pcdX + " " + pj.pcdY);
+    print("pj click " + pj.isClicked("b"));
+    pj.scrollTo("end");
+    jaw.wait(400);
+    var bit call down = pj.viewingY > 0.5 && pj.pcdY > 100;
+    print("pj scrolled " + down);
+    pj.setText("end", "끝 (바꿈)");
+    print("pj end");
+    jaw.terminate();
+}

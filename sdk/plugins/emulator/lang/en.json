@@ -133,5 +133,8 @@
   "BTN_CAMFIT": "Fit camera",
   "ST_CAMFREE": "Left the camera — left drag = orbit · middle drag = pan · wheel = zoom · right click = select · the game camera is shown as a camera icon.",
   "ST_CAMFIT": "Back to the game camera.",
-  "ED_CAMFAIL": "You can leave the camera only while a 3D game is running."
+  "ED_CAMFAIL": "You can leave the camera only while a 3D game is running.",
+  "ED_PCD": "Page coords (PageJaw)",
+  "ED_PCDPOS": "Page",
+  "ED_PCDNONE": "Page coordinates work only in a 2D game with a PageJaw game slot (addCanvas)"
 }

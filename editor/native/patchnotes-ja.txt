@@ -1,3 +1,10 @@
+0.10.0a
+追加
+· PageJaw (Use PageJaw call pj;) — スクロールする Web ページ作成: 上から下へ積む addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (ゲーム画面の枠) · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK は本物の HTML 要素 (文字の選択 · コピー · ブラウザのスクロール) · EXE · Dev. ▶ はウィンドウに同じ配置で描く (ホイール · ドラッグでスクロール) · 試験的機能スイッチなしで使える
+· pj.viewingX · viewingY (いま見ている位置 · 最初 0, 0 · 一画面 = 1) · pj.pcdX · pcdY (ページ座標 · 整数 px)
+· Emulator 編集欄の「ページ座標」チェック · LayerCake / ModelList (2D) 表示メニューの「ページ座標」: オブジェクトの位置をページ座標で見て直す (addCanvas のある 2D ゲーム)
+· 組み込みリファレンス PageJaw.jbl · 自動補完
+
 0.10.0
 追加
 · リアルタイム構文チェック: 入力が 0.7 秒止まるとチェック — エラー行は行番号欄と行の背景が赤 · エラーがあると保存 (Ctrl+S · 自動保存) を止め、ログに理由 · main から届かないファイルもチェック

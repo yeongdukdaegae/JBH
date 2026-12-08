@@ -1,3 +1,10 @@
+0.10.0a
+Added
+· PageJaw (Use PageJaw call pj;) — build scrolling web pages: stack addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (game screen slot) top to bottom · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK use real HTML elements (text selection · copy · browser scrolling) · EXE · Dev. ▶ draw the same layout in the window (wheel · drag scrolling) · works without the experimental switch
+· pj.viewingX · viewingY (where you are looking · start 0, 0 · one screen = 1) · pj.pcdX · pcdY (page coordinates · integer px)
+· Emulator edit pane 「Page coordinates」 checkbox · LayerCake / ModelList (2D) view menu 「Page coordinates」: show and edit object positions in page coordinates (2D games with addCanvas)
+· Built-in reference PageJaw.jbl · autocomplete
+
 0.10.0
 Added
 · Live syntax check: checks 0.7 s after you stop typing — error lines get a red gutter and line background · while there is an error, saving (Ctrl+S · autosave) is blocked with the reason in the log · files main does not reach are checked too

@@ -1,0 +1,56 @@
+// PageJaw — 网页制作内置库 (只读参考文档) · 从上到下堆叠的滚动页面 (0.10.0a)
+//   Use PageJaw call pj;
+//
+// ── 堆叠块 (在 run{} 中 · 按调用顺序从上到下) ──
+//   pj.addTitle("id", "标题");                 大标题
+//   pj.addText("id", "文字");                  段落 (长文字按栏宽自动换行)
+//   pj.addImage("id", "图片.png", 宽度);        项目中的图片 (宽度 px · 0 = 原始大小 · 比栏宽时缩到栏宽)
+//   pj.addLink("id", "文字", "https://…");     点击后在浏览器中打开地址
+//   pj.addButton("id", "文字");                按钮 → 用表达式 pj.isClicked("id") 检查
+//   pj.addSpace(高度);                         空白 (px · 最多 4000 · 无 id)
+//   pj.addCanvas("id", [宽度, 高度]);          游戏画面框 (16 ~ 4096 px · 每页只有一个)
+//   · 页面栏宽 720 px (居中) · id 在页面内不能重复
+//
+// ── 修改 ──
+//   pj.setText("id", "新文字");                修改标题 · 文字 · 链接 · 按钮的文字 (可用 "%变量%")
+//   pj.setColor("id", "#e5534b");              文字颜色 (按钮为背景色) · "#rgb" 或 "#rrggbb"
+//   pj.removeItem("id");                       移除该块 (不存在则什么也不做)
+//   pj.clearPage();                            全部清除
+//   pj.setPageTitle("标签标题");               窗口 · 浏览器标签的标题
+//   pj.setPageColor("#背景", "#文字");          页面背景色和默认文字颜色
+//   pj.scrollTo("id");                         滚动到该块可见
+//
+// ── 表达式 (值) ──
+//   pj.isClicked("id")    按钮被点击则为 1 (读取后清除一次 · 点击多次则得到相应次数的 1)
+//   pj.viewingX · pj.viewingY   (float) 当前查看的位置 · 开始 (最上 · 最左) = 0, 0 · 一屏 (窗口宽 · 高) = 1
+//                                例: 0.5 = 向下半屏 · 2 = 向下两屏
+//   pj.pcdX · pj.pcdY     (int) 页面坐标 (pcd) — 页面最上 · 最左 = 0 · 向右 · 向下 px 增大 · 查看区域的左上角
+//
+// ── 游戏画面框 (addCanvas) ──
+//   · 只要有一个块就是页面模式 — DisPlayer · Canvas · obJector 的画面只画在 addCanvas 框内 (没有框就没有游戏画面)
+//   · 框内的坐标 · can.MouseX · Y 与普通游戏画面相同 (框中心 = 0, 0)
+//
+// ── 页面坐标 (pcd) ──
+//   与游戏坐标不同的坐标系 — 页面最上 · 最左为 0, 0, 越往下 y 越大, 单位为整数 px
+//   · 用 Emulator 编辑栏的「页面坐标」勾选框 · LayerCake / ModelList (2D) 视图菜单的「页面坐标」以页面坐标查看和修改对象位置
+//     (只改变显示 · 编辑 · 写入代码的值仍为游戏坐标) · 仅限有 PageJaw addCanvas 的 2D 游戏
+//
+// ── 在哪里如何显示 ──
+//   EXE · Dev. ▶ : 在窗口中按相同布局绘制 · 用滚轮 · 拖动 · 滚动条向下
+//   HTML (jdh build html) · APK : 真正的 HTML 元素 (文字选择 · 复制 · 浏览器滚动)
+//   Lite (网页版) : 与 HTML 相同
+//
+// ── 示例 ──
+//   Use jawbreaker call jaw;
+//   Use PageJaw call pj;
+//   run{
+//       pj.addTitle("t", "我的博客");
+//       pj.addText("a", "你好。下面可以直接玩游戏。");
+//       pj.addCanvas("game", [480, 270]);
+//       pj.addButton("like", "♥ 点赞 0");
+//       var int call n = 0;
+//       loop [1]{
+//           if [pj.isClicked("like")]{ n = n + 1; pj.setText("like", "♥ 点赞 %n%"); }
+//           jaw.wait(30);
+//       }
+//   }

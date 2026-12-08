@@ -133,5 +133,8 @@
   "BTN_CAMFIT": "对准相机",
   "ST_CAMFREE": "已离开相机 — 左键拖动 = 旋转 · 中键拖动 = 平移 · 滚轮 = 缩放 · 右键 = 选择 · 游戏相机以相机图标显示。",
   "ST_CAMFIT": "已回到游戏相机。",
-  "ED_CAMFAIL": "只有在 3D 游戏运行时才能离开相机。"
+  "ED_CAMFAIL": "只有在 3D 游戏运行时才能离开相机。",
+  "ED_PCD": "页面坐标 (PageJaw)",
+  "ED_PCDPOS": "页面",
+  "ED_PCDNONE": "页面坐标仅适用于含 PageJaw 游戏框 (addCanvas) 的 2D 游戏"
 }

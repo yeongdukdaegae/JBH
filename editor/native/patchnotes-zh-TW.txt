@@ -1,3 +1,10 @@
+0.10.0a
+新增
+· PageJaw (Use PageJaw call pj;) — 製作捲動網頁: 由上而下堆疊 addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (遊戲畫面框) · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK 使用真正的 HTML 元素 (文字選取 · 複製 · 瀏覽器捲動) · EXE · Dev. ▶ 在視窗中依相同版面繪製 (滾輪 · 拖曳捲動) · 無需試驗性功能開關
+· pj.viewingX · viewingY (目前檢視位置 · 開始 0, 0 · 一個畫面 = 1) · pj.pcdX · pcdY (頁面座標 · 整數 px)
+· Emulator 編輯欄「頁面座標」勾選框 · LayerCake / ModelList (2D) 檢視選單「頁面座標」: 以頁面座標檢視與修改物件位置 (有 addCanvas 的 2D 遊戲)
+· 內建參考文件 PageJaw.jbl · 自動完成
+
 0.10.0
 新增
 · 即時語法檢查: 停止輸入 0.7 秒後檢查 — 出錯的行號欄與行背景變紅 · 有錯誤時阻止儲存 (Ctrl+S · 自動儲存) 並在日誌中說明原因 · main 未引用的檔案也檢查

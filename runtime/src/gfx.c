@@ -212,6 +212,7 @@ static int camNow(double *x, double *y, double *z) {
     if (!o) return 0;
     *x = o->pos[0]; *y = o->pos[1]; *z = o->zoom ? o->zoom : 1; return 1;
 }
+int gfx_cam_now(double *x, double *y, double *z) { return camNow(x, y, z); }   /* (0.10.0a) render.c 의 페이지 좌표 */
 static void toW(double x, double y, double *ox, double *oy) {
     double cx, cy, cz; if (camNow(&cx, &cy, &cz)) { *ox = cx + x / cz; *oy = cy + y / cz; } else { *ox = x; *oy = y; }
 }
@@ -5319,6 +5320,15 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
         if (o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
         if (!o || o->kind != OK_M3D || !o->m3) { snprintf(out, cap, "err 3D 모델 · 묶음만 열 수 있습니다"); return; }
         int L = snprintf(out, cap, "ok"); emuModel(o, NULL, out, cap, &L); emuBones(o, out, cap, &L); return;
+    }
+    if (!strcmp(w[0], "pcd")) {   /* (0.10.0a) 페이지 좌표 변환: ok 1 · UI A B C · 세계 A B C (페이지 x = A + B·x · y = C − B·y) · 페이지 게임 칸이 없거나 3D = ok 0 */
+        double m[6];
+#ifdef JB_WASM
+        (void)m; snprintf(out, cap, "ok\t0"); return;
+#else
+        if (gfx_oje() || !rd_pcd(m)) { snprintf(out, cap, "ok\t0"); return; }
+#endif
+        snprintf(out, cap, "ok\t1\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g", m[0], m[1], m[2], m[3], m[4], m[5]); return;
     }
     if (!strcmp(w[0], "gizmo")) { rd_emu_gizmo(out, cap); return; }
     if (!strcmp(w[0], "shot") && n >= 2) { const char *q = cmd; while (*q == ' ') q++; q += 4; while (*q == ' ') q++; rd_paint(); snprintf(out, cap, rd_shot(q) ? "ok" : "err 저장 못 함"); return; }   /* 지금 화면을 파일로 (시험 · 예시 그림) */

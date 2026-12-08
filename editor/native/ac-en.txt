@@ -432,6 +432,7 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @lib	SteamFunk	lib			
 @lib	KefRame	lib			
 @lib	GLManager	lib			
+@lib	PageJaw	lib			
 python	exec	func	("code")	exec("$0");	python · run Python code (read variables with py.get)
 python	eval	func	("expr")	eval("$0")	python · value of a Python expression
 python	set	func	("name", v)	set("$0", 0);	python · set a Python variable
@@ -468,3 +469,22 @@ KefRame	outVector	func	("vid")	outVector("$0");	KefRame · removes a vector
 KefRame	event	func	("obj") → string	event("$0")	KefRame · one passed point · keyframe id ("" when none)
 KefRame	vec	var	float	vec.$0.X	KefRame · a component X · Y · Z of the vector (read-only)
 DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D point (invisible) (KefRame)
+PageJaw	addTitle	builtin	("id", "제목")	addTitle("$0", "");	PageJaw · big heading block
+PageJaw	addText	builtin	("id", "글")	addText("$0", "");	PageJaw · paragraph block
+PageJaw	addImage	builtin	("id", "그림.png", 너비)	addImage("$0", ".png", 0);	PageJaw · image block (width px · 0 = original)
+PageJaw	addLink	builtin	("id", "글", "주소")	addLink("$0", "", "https://");	PageJaw · link block (opens the browser)
+PageJaw	addButton	builtin	("id", "글")	addButton("$0", "");	PageJaw · button block (check with pj.isClicked)
+PageJaw	addSpace	builtin	(높이)	addSpace($0);	PageJaw · empty space (px)
+PageJaw	addCanvas	builtin	("id", [너비, 높이])	addCanvas("$0", [480, 270]);	PageJaw · game screen slot (one per page)
+PageJaw	setText	builtin	("id", "글")	setText("$0", "");	PageJaw · changes a block's text
+PageJaw	setColor	builtin	("id", "#색")	setColor("$0", "#");	PageJaw · text colour (button background)
+PageJaw	removeItem	builtin	("id")	removeItem("$0");	PageJaw · removes a block
+PageJaw	clearPage	builtin	()	clearPage();	PageJaw · removes everything
+PageJaw	setPageTitle	builtin	("탭 제목")	setPageTitle("$0");	PageJaw · window · tab title
+PageJaw	setPageColor	builtin	("#배경", "#글자")	setPageColor("$0", "#");	PageJaw · page background · text colour
+PageJaw	scrollTo	builtin	("id")	scrollTo("$0");	PageJaw · scrolls to the block
+PageJaw	isClicked	func	("id") → bit	isClicked("$0")	PageJaw · 1 if the button was clicked
+PageJaw	viewingX	var	float	viewingX	PageJaw · view position X (one screen = 1)
+PageJaw	viewingY	var	float	viewingY	PageJaw · view position Y (one screen = 1)
+PageJaw	pcdX	var	int	pcdX	PageJaw · page coordinate X (px)
+PageJaw	pcdY	var	int	pcdY	PageJaw · page coordinate Y (px)
