@@ -893,3 +893,69 @@ static void m3ToPM(Model3 *base, ShPM *out) {
     }
     *out = pm;
 }
+
+/* ---------- (0.10.1) Terra 흩뿌리기의 기본 모델 — "pine" (침엽수 6) · "oak" (활엽수 5) · "bush" (덤불 1.2) · "rock" (바위 1) · 세계 단위 · 밑동 = y 0 · 부분 1 = 줄기 (바위는 하나) ---------- */
+static double bnz(int seed, int i) { unsigned h = (unsigned)(i * 374761393 + seed * 668265263); h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16; return (h & 0xffff) / 65535.0 * 2 - 1; }
+static void bCyl(MB *b, int P, double y0, double y1, double r0, double r1, int seg) {   /* 원뿔대 옆면 (위 r1 = 0 이면 원뿔) + 아래 뚜껑 */
+    int base = b->m->nv;
+    for (int i = 0; i < seg; i++) { double a = 2 * M_PI * i / seg; mbV(b, r0 * sin(a), y0, r0 * cos(a)); mbV(b, r1 * sin(a), y1, r1 * cos(a)); }
+    int ctr = mbV(b, 0, y0, 0);
+    for (int i = 0; i < seg; i++) {
+        int a0 = base + i * 2, a1 = base + ((i + 1) % seg) * 2;
+        mbTri(b, P, a0, a1, a0 + 1, NULL); if (r1 > 0) mbTri(b, P, a0 + 1, a1, a1 + 1, NULL);
+        mbTri(b, P, ctr, a1, a0, NULL);
+    }
+}
+static void bIco(MB *b, int P, const double *c, double r, double sy, double amp, int seed) {   /* 울퉁불퉁한 구 (정이십면체 2 번 나눔) */
+    static const double t = 1.6180339887;
+    double V[162][3]; int F[320][3], nv = 12, nf = 20;
+    double v0[12][3] = {{-1, t, 0}, {1, t, 0}, {-1, -t, 0}, {1, -t, 0}, {0, -1, t}, {0, 1, t}, {0, -1, -t}, {0, 1, -t}, {t, 0, -1}, {t, 0, 1}, {-t, 0, -1}, {-t, 0, 1}};
+    int f0[20][3] = {{0, 11, 5}, {0, 5, 1}, {0, 1, 7}, {0, 7, 10}, {0, 10, 11}, {1, 5, 9}, {5, 11, 4}, {11, 10, 2}, {10, 7, 6}, {7, 1, 8}, {3, 9, 4}, {3, 4, 2}, {3, 2, 6}, {3, 6, 8}, {3, 8, 9}, {4, 9, 5}, {2, 4, 11}, {6, 2, 10}, {8, 6, 7}, {9, 8, 1}};
+    memcpy(V, v0, sizeof v0); memcpy(F, f0, sizeof f0);
+    for (int it = 0; it < 2; it++) {
+        int nf2 = 0, F2[320][3], key[640][3], nk = 0;
+        for (int f = 0; f < nf; f++) {
+            int m[3];
+            for (int e = 0; e < 3; e++) {
+                int a = F[f][e], c2 = F[f][(e + 1) % 3], lo = a < c2 ? a : c2, hi = a < c2 ? c2 : a, found = -1;
+                for (int k = 0; k < nk; k++) if (key[k][0] == lo && key[k][1] == hi) { found = key[k][2]; break; }
+                if (found < 0) { for (int q = 0; q < 3; q++) V[nv][q] = (V[a][q] + V[c2][q]) / 2; found = nv++; key[nk][0] = lo; key[nk][1] = hi; key[nk][2] = found; nk++; }
+                m[e] = found;
+            }
+            int a = F[f][0], bb = F[f][1], cc = F[f][2];
+            int T[4][3] = {{a, m[0], m[2]}, {bb, m[1], m[0]}, {cc, m[2], m[1]}, {m[0], m[1], m[2]}};
+            for (int k = 0; k < 4; k++) memcpy(F2[nf2++], T[k], sizeof T[k]);
+        }
+        memcpy(F, F2, sizeof(int) * 3 * nf2); nf = nf2;
+    }
+    int base = b->m->nv;
+    for (int i = 0; i < nv; i++) {
+        double L = sqrt(V[i][0] * V[i][0] + V[i][1] * V[i][1] + V[i][2] * V[i][2]), k = r * (1 + amp * bnz(seed, i)) / L;
+        mbV(b, c[0] + V[i][0] * k, c[1] + V[i][1] * k * sy, c[2] + V[i][2] * k);
+    }
+    for (int f = 0; f < nf; f++) mbTri(b, P, base + F[f][0], base + F[f][1], base + F[f][2], NULL);   /* 바깥에서 볼 때 시계 반대 (cross(b − a, c − a) = 바깥) */
+}
+Model3 *m3_builtin(const char *kind) {
+    static Model3 *C[4]; static const char *K[4] = {"pine", "oak", "bush", "rock"}; int ix = -1;
+    for (int i = 0; i < 4; i++) if (!strcmp(kind, K[i])) ix = i; if (ix < 0) return NULL; if (C[ix]) return C[ix];
+    MB b; Model3 *m = mbNew(K[ix], &b);
+    if (ix == 0) {   /* 침엽수: 줄기 + 원뿔 네 겹 */
+        int T = mbPart(&b, "#5b3d24"), L = mbPart(&b, "#2c5a2e");
+        bCyl(&b, T, -0.15, 1.6, 0.22, 0.14, 7);
+        double tier[4][3] = {{1.0, 2.6, 1.55}, {2.1, 2.3, 1.2}, {3.1, 2.0, 0.9}, {4.0, 2.0, 0.6}};
+        for (int k = 0; k < 4; k++) bCyl(&b, L, tier[k][0], tier[k][0] + tier[k][1], tier[k][2], 0, 9);
+    } else if (ix == 1) {   /* 활엽수: 줄기 + 둥근 수관 덩어리 넷 */
+        int T = mbPart(&b, "#6a4a2e"), L = mbPart(&b, "#3f7a34");
+        bCyl(&b, T, -0.15, 2.4, 0.3, 0.18, 7);
+        double cl[4][4] = {{0, 3.2, 0, 1.35}, {0.8, 2.8, 0.3, 1.0}, {-0.7, 2.9, -0.4, 1.05}, {0.1, 3.9, -0.2, 0.95}};
+        for (int k = 0; k < 4; k++) bIco(&b, L, cl[k], cl[k][3], 0.85, 0.14, 11 + k);
+    } else if (ix == 2) {   /* 덤불 */
+        int L = mbPart(&b, "#3b6a2c");
+        double cl[3][4] = {{0, 0.45, 0, 0.6}, {0.45, 0.35, 0.15, 0.42}, {-0.35, 0.38, -0.25, 0.45}};
+        for (int k = 0; k < 3; k++) bIco(&b, L, cl[k], cl[k][3], 0.8, 0.18, 31 + k);
+    } else {   /* 바위: 납작하고 울퉁불퉁 · 밑은 조금 묻힘 */
+        int R = mbPart(&b, "#8b8680"); double c[3] = {0, 0.25, 0};
+        bIco(&b, R, c, 0.6, 0.65, 0.22, 77);
+    }
+    free(b.capt); C[ix] = m; return m;
+}

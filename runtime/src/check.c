@@ -343,7 +343,8 @@ static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};
 static const Spec RWIND2 = {"setWind",6,{M12,M12,M12,F_,I_,B_}}, RWIND3 = {"setWind",6,{M13,M13,M13,F_,I_,B_}};   /* 구역 바람: 지점1, 지점2, 방향, 강도, 지속 ms, 통과 */   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
 static const Spec TRA_FUNCS[] = {{"setTerrainLimit",1,{I_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
     {"raise",4,{S_,M12,F_,F_}},{"flatten",4,{S_,M12,F_,F_}},{"smooth",4,{S_,M12,F_,F_}},{"setHeight",3,{S_,M12,F_}},
-    {"addLayer",4,{S_,I_,S_,F_}},{"setLayerRule",4,{S_,I_,M12,M12}},{"setSplatMap",2,{S_,S_}},{"paint",5,{S_,I_,M12,F_,F_}},{"setTerrainColor",2,{S_,C_}},{NULL}};   /* Terra (0.10.1 · 3D 만) */
+    {"addLayer",4,{S_,I_,S_,F_}},{"setLayerRule",4,{S_,I_,M12,M12}},{"setSplatMap",2,{S_,S_}},{"paint",5,{S_,I_,M12,F_,F_}},{"setTerrainColor",2,{S_,C_}},
+    {"addScatter",5,{S_,S_,S_,I_,I_}},{"setScatterRule",5,{S_,S_,M12,M12,M12}},{"setScatterCollider",3,{S_,S_,I_}},{"plant",3,{S_,S_,M12}},{"clearScatter",2,{S_,S_}},{NULL}};   /* Terra (0.10.1 · 3D 만) */
 static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{"setMode",2,{S_,S_}},{"setAutoSimplify",1,{F_}},{NULL}};   /* Fluwery (3D 만) */
 static const Spec GLM_FUNCS[] = {{"setGL",0,{0}},{NULL}};   /* GLManager (0.9.7) */
 static const Spec FLW_AUTO2 = {"setAutoSimplify",2,{S_,F_}};   /* fl.setAutoSimplify("id", 거리) = 그 액체만 (값 1개 = 모든 액체) */
@@ -600,6 +601,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->sfQ = 1; return e->ty = TY_FLOAT;
         }
         int trv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), TRA_ID);
+        if (trv && !strcmp(e->name, "scatterCount")) {   /* (0.10.1) tra.scatterCount("id", "종류") → 심은 수 */
+            if (e->args.n != 2) E(e, "'scatterCount' 은(는) 값 2개 (\"id\", \"종류\") 가 필요합니다 (받은 값: %d개)", e->args.n);
+            for (int a = 0; a < 2; a++) { int pa = ex(e->args.v[a], sc, ns); if (!fit(e->args.v[a], pa, TY_STRING)) E(e->args.v[a], "scatterCount 의 값은 문자열 (지형 id · 종류) 입니다 — 받은 형식: %s", tyTxt(pa, e->args.v[a])); }
+            e->traQ = 1; return e->ty = TY_INT;
+        }
         if (trv && (!strcmp(e->name, "heightAt") || !strcmp(e->name, "slopeAt"))) {   /* (0.10.1) tra.heightAt("id", [x, z]) → 세계 y · slopeAt → 경사 (도) */
             if (e->args.n != 2) E(e, "'%s' 은(는) 값 2개 (\"id\", [x, z]) 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "%s 의 첫째 값은 지형 id (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(p0, e->args.v[0]));
@@ -877,7 +883,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         } else if (!strcmp(al, TRA_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "Terra 는 obJector (3D) 의 지형이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
             sp = spec(TRA_FUNCS, c->name);
-            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Terra 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %sheightAt(\"id\", [x, z]) · %sslopeAt(\"id\", [x, z]))", c->name, specList(TRA_FUNCS, pre, 0), pre, pre); }
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Terra 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %sheightAt(\"id\", [x, z]) · %sslopeAt(\"id\", [x, z]) · %sscatterCount(\"id\", \"종류\"))", c->name, specList(TRA_FUNCS, pre, 0), pre, pre, pre); }
             SETSPEC(sp, M_TRA);
         } else if (!strcmp(al, FLW_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "Fluwery 는 지금은 obJector (3D) 의 액체라 이 파일에 'Use obJector call 별칭;' 도 필요합니다 (2D 는 나중에)");

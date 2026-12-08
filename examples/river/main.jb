@@ -26,4 +26,15 @@ run{
     // 물: 반투명 판 (높이 -7.4)
     oje.setPlane([0, -7.4, 0], [118, 0, 118], "water", "#2f7fc4");
     oje.setObjAlpha("water_1", 170);
+
+    // 나무 · 덤불 · 바위: 기본 모델 · 개수 · seed (같으면 늘 같은 자리) → 규칙 [높이] [경사] [크기 배율]
+    tra.addScatter("land", "pine", "pine", 70, 1);
+    tra.setScatterRule("land", "pine", [-5, 100], [0, 28], [0.7, 1.3]);
+    tra.addScatter("land", "oak", "oak", 35, 2);
+    tra.setScatterRule("land", "oak", [-6, 2], [0, 20], [0.8, 1.2]);
+    tra.addScatter("land", "bush", "bush", 90, 3);
+    tra.setScatterRule("land", "bush", [-6.4, 100], [0, 30], [0.7, 1.5]);
+    tra.addScatter("land", "rock", "rock", 60, 4);
+    tra.setScatterRule("land", "rock", [-9, 100], [0, 60], [0.6, 2.4]);
+    print("심음 " + tra.scatterCount("land", "pine") + " " + tra.scatterCount("land", "oak") + " " + tra.scatterCount("land", "bush") + " " + tra.scatterCount("land", "rock"));
 }

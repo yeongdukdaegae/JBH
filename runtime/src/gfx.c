@@ -1759,6 +1759,20 @@ static int yunCall(Node *c, Env *env, const char *n) {
     return S_OK;
 }
 void gfx_oje_tick(void) { if (!anyOje) return; t3Step(); ojeDrag(); yunStep(); boxStep(); }
+/* 모델 파일 읽기 (경로마다 한 번 · setModel · Terra 흩뿌리기가 같이 씀) */
+static HM ojeModels;
+static Model3 *modelFile(Node *c, Node *arg, const char *path) {
+    Model3 *md = hm_get(&ojeModels, path);
+    if (!md) {
+        char err[300]; md = m3_load(path, err, sizeof err);
+        if (!md) RT(arg, "%s", err);
+        hm_put(&ojeModels, path, md);
+        int nt = 0; for (int k = 0; k < md->np; k++) nt += md->p[k].ntri;
+        rt_sys("🧊 모델 '%s' — 꼭짓점 %d · 삼각형 %d · 부분 %d", path, md->nv, nt, md->np);
+    }
+    return md;
+}
+static void modelTex(Obj *no, Model3 *md, const char *path, Node *c);
 /* 모델의 면 오브젝트 (부분마다 "id_k") */
 static Obj *faceNew(Obj *m, int k, const char *color, Obj *old) {
     const char *fid = m->m3->fids[k];
@@ -1797,6 +1811,14 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
     }
     redraw(); if (!old) born(no, c);
     return no;
+}
+static void modelTex(Obj *no, Model3 *md, const char *path, Node *c) {
+    for (int k = 0; k < md->np && k < no->m3->nf; k++) if (md->p[k].texPath) {   /* .mtl 의 map_Kd · glTF 의 baseColorTexture — 처음 만들 때만 (뒤에 바꾼 텍스쳐는 그대로) */
+        Obj *f = obj_get(no->m3->fids[k]); if (!f || f->hasTex) continue;
+        if (!proj_file(md->p[k].texPath)) { rt_sys("⚠ 모델 '%s' 의 텍스쳐 '%s' 이(가) 프로젝트에 없습니다", path, md->p[k].texPath); continue; }
+        ImgE *e = imgOf(md->p[k].texPath, c);
+        f->hasTex = 1; f->tex.ref = e->img; f->tex.path = md->p[k].texPath; f->tex.tid = NULL; f->tex.x1 = 0; f->tex.y1 = 0; f->tex.x2 = e->w; f->tex.y2 = e->h;
+    }
 }
 /* (0.9.8) 면 곡선을 바탕 (cbase) 부터 다시 만들고 m->smo 만큼 다듬음 — 0 = 면 번호가 없음 */
 static int curveRebuild(M3 *m, const float *cv, int n, int *nfaces) {
@@ -4534,6 +4556,7 @@ static void terLayerN(Node *c, Env *env, Terra *T, int *k) {
     double n = numArg(c->args.v[1], env); if (!(n >= 1 && n <= 8)) RT(c->args.v[1], "겹 번호는 1 ~ 8 입니다 (받은 값: %g)", n);
     *k = (int)n - 1; (void)T;
 }
+static int scatCall(Node *c, Env *env, const char *n, Terra *T);
 static int terCall(Node *c, Env *env, const char *n) {
     needObj(c);
     if (IS("setTerrainLimit")) {   /* 한 변의 꼭짓점 (= 높이 그림 픽셀) 수 한도 · 기본 1025 · 이미 만든 지형은 그대로 */
@@ -4602,10 +4625,121 @@ static int terCall(Node *c, Env *env, const char *n) {
         ter_paint(T, k, xz[0], xz[1], r, v); redraw(); return S_OK;
     }
     if (IS("setTerrainColor")) { colorArg(c->args.v[1], env, T->color); ter_retex(T); redraw(); return S_OK; }
+    if (IS("addScatter") || IS("setScatterRule") || IS("setScatterCollider") || IS("plant") || IS("clearScatter")) return scatCall(c, env, n, T);
     RT(c, "Terra 에 '%s' 명령어가 없습니다", c->name); return S_OK;
+}
+/* ---- (0.10.1) Terra 흩뿌리기 (나무 · 바위 · 덤불) — 하나하나가 보통 3D 모델 오브젝트 "<지형>_<종류>_<n>" (그림 · 누르기 · obj.id.* 그대로)
+ *   모델 = 기본 ("pine" · "oak" · "bush" · "rock") · 이미 있는 3D 모델 id (그 모양 · 크기 · 면 색 · 텍스쳐를 본뜸) · 모델 파일 · 자리 = 같은 seed 면 늘 같음
+ *   규칙 (높이 · 경사 · 크기) 을 바꾸면 그 seed 로 다시 심음 · 콜라이더 = jook 폴리곤 몸 (0 없음 · 1 단순화 · 2 약한 단순화 · 3 사실화 · 4 극사실화) */
+typedef struct TerScat { const char *ter, *kind, *tmpl, *mname; Model3 *md; int builtin; double base[3], ymin, ymax, rad;
+    int count, seed, col, serial, n, cap; double h0, h1, s0, s1, k0, k1; unsigned rs; const char **ids; } TerScat;
+static TerScat **TSC; static int nTSC;
+static TerScat *scatOf(const char *ter, const char *kind) { for (int i = 0; i < nTSC; i++) if (TSC[i]->ter == ter && TSC[i]->kind == kind) return TSC[i]; return NULL; }
+static unsigned scRnd(unsigned *s) { unsigned x = *s ? *s : 2463534242u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return *s = x; }
+static double scUni(unsigned *s) { return (scRnd(s) & 0xffffff) / 16777216.0; }
+static void scatDelObj(const char *id) {
+    Obj *o = obj_get(id); if (!o || o->kind != OK_M3D || !o->m3) return;
+    for (int k = 0; k < o->m3->nf; k++) { Obj *f = obj_get(o->m3->fids[k]); if (f && f->kind == OK_F3D) { IdSet *fk = setOf(&kids, o->id, 0); if (fk) is_del(fk, f->id); obj_delete(f->id); } }
+    if (o->m3->body == 4) gfx_poly_set(o, 0);
+    hm_del(&kids, o->id); obj_delete(o->id);
+}
+static void scatClear(TerScat *S) { for (int i = 0; i < S->n; i++) scatDelObj(S->ids[i]); S->n = 0; }
+static void scatTint(Obj *o, TerScat *S, unsigned *rs) {   /* 기본 모델: 하나하나 색을 조금씩 (밝기 ±12% · 잎은 초록/누런 쪽으로) */
+    double k = 0.88 + 0.24 * scUni(rs), y = scUni(rs) - 0.5;
+    for (int p = 0; p < o->m3->nf; p++) {
+        Obj *f = obj_get(o->m3->fids[p]); if (!f || f->kind != OK_F3D) continue;
+        double q[3]; hexRgb(f->color, q); int leaf = S->md->np > 1 ? p == 1 : strcmp(S->mname, "rock") != 0;
+        double r = q[0] * k * (leaf ? 1 + 0.25 * y : 1), g = q[1] * k, b = q[2] * k * (leaf ? 1 - 0.2 * y : 1);
+        snprintf(f->color, sizeof f->color, "#%02x%02x%02x", (int)fmin(255, r), (int)fmin(255, g), (int)fmin(255, b));
+    }
+}
+static Obj *scatPut(Node *c, TerScat *S, Terra *T, double x, double z, double k, unsigned *rs) {
+    double y, n[3]; if (!ter_at(T, x, z, &y, n)) return NULL;
+    double sc[3] = {S->base[0] * k, S->base[1] * k, S->base[2] * k}, H = (S->ymax - S->ymin) * fabs(sc[1]);
+    double pos[3] = {x, y - S->ymin * sc[1] - 0.03 * H, z};   /* 밑동이 땅에 조금 묻힘 (비탈에서 뜨지 않게) */
+    char *id = jb_fmt("%s_%s_%d", S->ter, S->kind, ++S->serial); const char *in = jb_in(id); free(id);
+    if (obj_get(in)) scatDelObj(in);
+    Obj *o = modelPut(in, S->md, pos, sc, "#ffffff", c);
+    o->m3->rot[1] = scUni(rs) * 360;
+    if (!strcmp(S->mname, "rock") && S->builtin) { o->m3->rot[0] = (scUni(rs) - 0.5) * 24; o->m3->rot[2] = (scUni(rs) - 0.5) * 24; }
+    if (S->tmpl) {   /* 본뜬 모델의 면 색 · 투명도 · 텍스쳐 */
+        Obj *t = obj_get(S->tmpl);
+        if (t && t->m3) for (int p = 0; p < o->m3->nf && p < t->m3->nf; p++) {
+            Obj *f = obj_get(o->m3->fids[p]), *g = obj_get(t->m3->fids[p]); if (!f || !g) continue;
+            strcpy(f->color, g->color); f->alpha = g->alpha; f->hasTex = g->hasTex; f->tex = g->tex; f->texRot = g->texRot;
+        }
+    } else if (S->builtin) scatTint(o, S, rs);
+    else modelTex(o, S->md, S->mname, c);
+    if (S->col) gfx_poly_set(o, S->col);
+    if (S->n == S->cap) { S->cap = S->cap ? S->cap * 2 : 64; S->ids = jb_realloc(S->ids, sizeof(char *) * S->cap); }
+    S->ids[S->n++] = in; return o;
+}
+static void scatPlace(Node *c, TerScat *S, Terra *T) {   /* 그 seed 로 처음부터 다시 심음 — 규칙 (높이 · 경사) 안 · 서로 겹치지 않게 (수평 반지름 × 크기) */
+    scatClear(S); S->serial = 0; unsigned rs = (unsigned)S->seed * 2654435761u + 0x9e3779b9u; if (!rs) rs = 1;
+    double (*pt)[3] = jb_alloc(sizeof(double) * 3 * (S->count ? S->count : 1)); int np = 0, tries = S->count * 30 + 50;
+    double hr = S->rad * fmax(fabs(S->base[0]), fabs(S->base[2]));
+    while (np < S->count && tries-- > 0) {
+        double x = T->lo[0] + scUni(&rs) * T->ext[0], z = T->lo[2] + scUni(&rs) * T->ext[2], k = S->k0 + (S->k1 - S->k0) * scUni(&rs), y, n[3];
+        if (!ter_at(T, x, z, &y, n)) continue;
+        double sl = acos(fmin(1, fmax(-1, n[1]))) * 180 / M_PI; if (y < S->h0 || y > S->h1 || sl < S->s0 || sl > S->s1) continue;
+        int ok = 1; for (int i = 0; i < np && ok; i++) { double dx = pt[i][0] - x, dz = pt[i][1] - z, m = (pt[i][2] + k) * hr * 0.9; if (dx * dx + dz * dz < m * m) ok = 0; }
+        if (!ok) continue;
+        pt[np][0] = x; pt[np][1] = z; pt[np][2] = k; np++;
+    }
+    for (int i = 0; i < np; i++) scatPut(c, S, T, pt[i][0], pt[i][1], pt[i][2], &rs);
+    free(pt); S->rs = rs ^ 0x5bd1e995u; redraw();
+}
+static int scatCall(Node *c, Env *env, const char *n, Terra *T) {
+    const char *ter = T->id;
+    if (IS("addScatter")) {
+        char *kind = strArg(c->args.v[1], env), *mn = strArg(c->args.v[2], env); double cnt = numArg(c->args.v[3], env), seed = numArg(c->args.v[4], env);
+        if (!*kind || strchr(kind, ' ') || strchr(kind, '<') || strchr(kind, '>')) { free(kind); free(mn); RT(c->args.v[1], "종류 이름은 빈칸 · < > 없이 씁니다 (예: \"tree\")"); }
+        if (!(cnt >= 0 && cnt <= 5000)) { free(kind); free(mn); RT(c->args.v[3], "개수는 0 ~ 5000 입니다 (받은 값: %g)", cnt); }
+        const char *kin = jb_in(kind); free(kind);
+        TerScat *S = scatOf(ter, kin);
+        if (!S) { S = jb_calloc(sizeof(TerScat)); S->ter = ter; S->kind = kin; S->h0 = -1e300; S->h1 = 1e300; S->s0 = 0; S->s1 = 35; S->k0 = 0.8; S->k1 = 1.2; S->col = 1; TSC = jb_realloc(TSC, sizeof(TerScat *) * (nTSC + 1)); TSC[nTSC++] = S; }
+        Obj *t = obj_get(mn); if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner);
+        S->tmpl = NULL; S->builtin = 0; S->base[0] = S->base[1] = S->base[2] = 1;
+        if (t && t->kind == OK_M3D && t->m3 && t->m3->model && !t->ter && !t->gas && t->m3->model->nv) { S->md = t->m3->model; S->tmpl = t->id; S->base[0] = t->scale[0]; S->base[1] = t->scale[1]; S->base[2] = t->m3->sz; }
+        else if ((S->md = m3_builtin(mn))) S->builtin = 1;
+        else {
+            const char *path = hm_get(&imgAlias, jb_in(mn)); if (!path) { const char *q = mn; while (q[0] == '.' && q[1] == '/') q += 2; path = jb_in(q); }
+            extern int jb_is_obj(const char *);
+            if (!jb_is_obj(path)) { char m[200]; snprintf(m, sizeof m, "%s", mn); free(mn); RT(c->args.v[2], "'%s' 은(는) 기본 모델 (\"pine\" · \"oak\" · \"bush\" · \"rock\") · 3D 모델 id · 모델 파일 (.obj · .gltf · .glb · .stl · .ply) 이 아닙니다", m); }
+            S->md = modelFile(c, c->args.v[2], path); mn = (free(mn), jb_strdup(path));
+        }
+        S->mname = jb_in(mn); free(mn);
+        S->ymin = 1e300; S->ymax = -1e300; S->rad = 0;
+        for (int i = 0; i < S->md->nv; i++) { double *v = S->md->v[i]; S->ymin = fmin(S->ymin, v[1]); S->ymax = fmax(S->ymax, v[1]); S->rad = fmax(S->rad, sqrt(v[0] * v[0] + v[2] * v[2])); }
+        if (!(S->ymax >= S->ymin)) { S->ymin = S->ymax = 0; }
+        S->count = (int)cnt; S->seed = (int)seed; scatPlace(c, S, T); return S_OK;
+    }
+    char *kind = strArg(c->args.v[1], env); TerScat *S = scatOf(ter, jb_in(kind));
+    if (!S) { char m[200]; snprintf(m, sizeof m, "%s", kind); free(kind); RT(c->args.v[1], "지형 '%s' 에 흩뿌린 '%s' 이(가) 없습니다 (tra.addScatter 로 먼저)", ter, m); }
+    free(kind);
+    if (IS("setScatterRule")) {
+        double hr[2], sr[2], kr[2]; mat12(c->args.v[2], env, hr); mat12(c->args.v[3], env, sr); mat12(c->args.v[4], env, kr);
+        for (int a = 0; a < 2; a++) if (!(sr[a] >= 0 && sr[a] <= 90)) RT(c->args.v[3], "경사는 0 ~ 90 (도) 입니다 (받은 값: %g)", sr[a]);
+        for (int a = 0; a < 2; a++) if (!(kr[a] > 0)) RT(c->args.v[4], "크기 배율은 0 보다 큽니다 (받은 값: %g)", kr[a]);
+        S->h0 = fmin(hr[0], hr[1]); S->h1 = fmax(hr[0], hr[1]); S->s0 = fmin(sr[0], sr[1]); S->s1 = fmax(sr[0], sr[1]); S->k0 = fmin(kr[0], kr[1]); S->k1 = fmax(kr[0], kr[1]);
+        scatPlace(c, S, T); return S_OK;
+    }
+    if (IS("setScatterCollider")) {
+        double ty = numArg(c->args.v[2], env); if (!(ty >= 0 && ty <= 4 && ty == floor(ty))) RT(c->args.v[2], "콜라이더 종류는 0 ~ 4 입니다 (0 없음 · 1 단순화 · 2 약한 단순화 · 3 사실화 · 4 극사실화 · 받은 값: %g)", ty);
+        S->col = (int)ty; for (int i = 0; i < S->n; i++) { Obj *o = obj_get(S->ids[i]); if (o && o->m3) gfx_poly_set(o, S->col); }
+        return S_OK;
+    }
+    if (IS("plant")) {
+        double xz[2]; mat12(c->args.v[2], env, xz);
+        if (xz[0] < T->lo[0] || xz[0] > T->lo[0] + T->ext[0] || xz[1] < T->lo[2] || xz[1] > T->lo[2] + T->ext[2]) RT(c->args.v[2], "[%g, %g] 은(는) 지형 '%s' 밖입니다", xz[0], xz[1], ter);
+        unsigned rs = S->rs ? S->rs : 1; scatPut(c, S, T, xz[0], xz[1], S->k0 + (S->k1 - S->k0) * scUni(&rs), &rs); S->rs = rs; redraw(); return S_OK;
+    }
+    if (IS("clearScatter")) { scatClear(S); redraw(); return S_OK; }
+    return -1;
 }
 Value ter_query(Node *e, Env *env) {   /* tra.heightAt("id", [x, z]) = 세계 y · slopeAt = 경사 (도) — 지형 밖은 가장자리에 맞춤 */
     char *id = strArg(e->args.v[0], env); Terra *T = terOf(jb_in(id)); free(id);
+    if (!strcmp(e->name, "scatterCount")) { char *k = strArg(e->args.v[1], env); TerScat *S = T ? scatOf(T->id, jb_in(k)) : NULL; free(k); return v_num(S ? S->n : 0); }
     double xz[2]; mat12(e->args.v[1], env, xz); if (!T) return v_num(0);
     double x = fmax(T->lo[0], fmin(T->lo[0] + T->ext[0], xz[0])), z = fmax(T->lo[2], fmin(T->lo[2] + T->ext[2], xz[1])), y = 0, nn[3] = {0, 1, 0};
     ter_at(T, x, z, &y, nn);
@@ -5729,22 +5863,10 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         const char *path = hm_get(&imgAlias, jb_in(nm)); if (!path) { const char *q = nm; while (q[0] == '.' && q[1] == '/') q += 2; path = jb_in(q); }
         extern int jb_is_obj(const char *);
         if (!jb_is_obj(path)) RT(c->args.v[3], "'%s' 은(는) 3D 모델 (.obj · .gltf · .glb · .stl · .ply) 이 아닙니다 — mag.importFile(\"모델.glb\") save as (\"%s\"); 로 이름을 붙이거나 모델 파일 경로를 씁니다", nm, nm);
-        static HM models; Model3 *md = hm_get(&models, path);
-        if (!md) {
-            char err[300]; md = m3_load(path, err, sizeof err);
-            if (!md) RT(c->args.v[3], "%s", err);
-            hm_put(&models, path, md);
-            int nt = 0; for (int k = 0; k < md->np; k++) nt += md->p[k].ntri;
-            rt_sys("🧊 모델 '%s' — 꼭짓점 %d · 삼각형 %d · 부분 %d", path, md->nv, nt, md->np);
-        }
+        Model3 *md = modelFile(c, c->args.v[3], path);
         free(nm);
         Obj *no = modelPut(id, md, pos, size, "#ffffff", c);
-        for (int k = 0; k < md->np && k < no->m3->nf; k++) if (md->p[k].texPath) {   /* .mtl 의 map_Kd · glTF 의 baseColorTexture — 처음 만들 때만 (뒤에 바꾼 텍스쳐는 그대로) */
-            Obj *f = obj_get(no->m3->fids[k]); if (!f || f->hasTex) continue;
-            if (!proj_file(md->p[k].texPath)) { rt_sys("⚠ 모델 '%s' 의 텍스쳐 '%s' 이(가) 프로젝트에 없습니다", path, md->p[k].texPath); continue; }
-            ImgE *e = imgOf(md->p[k].texPath, c);
-            f->hasTex = 1; f->tex.ref = e->img; f->tex.path = md->p[k].texPath; f->tex.tid = NULL; f->tex.x1 = 0; f->tex.y1 = 0; f->tex.x2 = e->w; f->tex.y2 = e->h;
-        }
+        modelTex(no, md, path, c);
         return S_OK;
     }
     if (IS("setCamera")) { mat13(c->args.v[0], env, CAM3.eye); mat13(c->args.v[1], env, CAM3.at); camFromEye(); CAM3.orbit = 0; redraw(); return S_OK; }

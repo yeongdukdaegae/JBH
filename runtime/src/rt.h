@@ -246,6 +246,7 @@ Model3 *m3_lathe(const double (*pr)[2], int n, int seg);
 Model3 *m3_blob(const double (*b)[4], int n, int res);
 Model3 *m3_smooth(Model3 *base, int level);   /* 0 = 부드러운 음영만 · 1 ~ 4 = Catmull-Clark (캐시) */
 Model3 *m3_plane(void);
+Model3 *m3_builtin(const char *kind);   /* (0.10.1) Terra 기본 모델 "pine" · "oak" · "bush" · "rock" (없으면 NULL) */
 int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org, double cs, double (*out)[3], int maxTri);   /* Fluwery 액체 표면 (marching tetrahedra) */
 Model3 *m3_grid(int nx, int nz, double dx, double dz);
 Model3 *m3_panel(const double (*pts)[2], int n);
