@@ -1,0 +1,61 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+// (0.10.1) 폴리곤 몸 · 흩뿌려 심기 · 풀 시험 — CI · 로컬 같은 줄
+//   dome (공 모델 · hull) 위에 공 b1 · 기운 판 ramp (mesh) 위에 상자 c1 · 트리거 zone (hull) 에 공 b2
+//   평평한 땅 위 바위 (plant · 콜라이더 3 = hull) 위에 공 b3 · 덤불 (콜라이더 0) 자리의 공 b4 는 땅까지 떨어짐
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.orbitCamera(20, 25, 40);
+    oje.setSphere([0, 0, 0], [8, 8, 8], "dome", "#88aa88");
+    jook.setPolygon("dome", "hull");
+    oje.setPlane([14, 0, 0], [10, 0, 10], "ramp", "#aa8866");
+    oje.setRotation("ramp", [0, 0, 20]);
+    jook.setPolygon("ramp", "mesh");
+    oje.setCube([-14, 0, 0], [4, 4, 4], "zone", "#ffdd00");
+    jook.setPolyTrigger("zone", "hull", false);
+    oje.setSphere([0.3, 10, 0], [1, 1, 1], "b1", "#ff5d8f");
+    jook.setBall([0.3, 10, 0], 0.5, "b1", 0, true);
+    oje.setCube([14, 8, 0], [1, 1, 1], "c1", "#5d8fff");
+    jook.setBox([14, 8, 0], [1, 1, 1], "c1", 0, true);
+    oje.setSphere([-14, 8, 0], [1, 1, 1], "b2", "#ffffff");
+    jook.setBall([-14, 8, 0], 0.5, "b2", 0, true);
+
+    tra.setTerrainFlat([0, -20, 40], [40, 4, 40], "land", [32, 32]);
+    tra.addScatter("land", "pine", "pine", 30, 7);
+    tra.setScatterRule("land", "pine", [-100, 100], [0, 30], [0.8, 1.2]);
+    var int call p1 = tra.scatterCount("land", "pine");
+    tra.addScatter("land", "pine", "pine", 30, 7);
+    var int call p2 = tra.scatterCount("land", "pine");
+    tra.setScatterRule("land", "pine", [100, 200], [0, 30], [0.8, 1.2]);
+    var int call p3 = tra.scatterCount("land", "pine");
+    tra.addScatter("land", "rock", "rock", 0, 1);
+    tra.setScatterRule("land", "rock", [-100, 100], [0, 90], [3, 3]);
+    tra.setScatterCollider("land", "rock", 3);
+    tra.plant("land", "rock", [0, 40]);
+    tra.addScatter("land", "bush", "bush", 0, 1);
+    tra.setScatterCollider("land", "bush", 0);
+    tra.plant("land", "bush", [10, 40]);
+    var float call g = tra.heightAt("land", [0, 40]);
+    oje.setSphere([0, g + 8, 40], [1, 1, 1], "b3", "#ff0000");
+    jook.setBall([0, g + 8, 40], 0.5, "b3", 0, true);
+    oje.setSphere([10, g + 8, 40], [1, 1, 1], "b4", "#00ff00");
+    jook.setBall([10, g + 8, 40], 0.5, "b4", 0, true);
+    tra.addGrass("land", 1, "", 4, [0.4, 0.8]);
+    tra.setGrassWind("land", [1, 0], 0.3);
+    tra.setGrassRange("land", 80);
+
+    var int call n = 0; var int call trig = 0;
+    loop [n < 240]{ oje.waitF(1); n = n + 1; if [obj.zone.IsTrigged]{ trig = 1; } }
+    var float call r1 = sqrt(obj.b1.Xpos * obj.b1.Xpos + obj.b1.Ypos * obj.b1.Ypos + obj.b1.Zpos * obj.b1.Zpos);
+    print("plant dome " + [r1 > 4.2 && r1 < 4.7]);
+    print("plant ramp " + [obj.c1.Ypos > 0 && obj.c1.Ypos < 6]);
+    print("plant trig " + trig);
+    print("plant count " + p1 + " " + p2 + " " + p3);
+    print("plant rock " + [obj.b3.Ypos > g + 1]);
+    print("plant bush " + [obj.b4.Ypos < g + 0.7]);
+    print("plant ok");
+    jaw.terminate();
+}
