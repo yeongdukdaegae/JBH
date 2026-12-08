@@ -484,12 +484,36 @@ static void fillEllipse(double px, double py, double sw, double sh, double rot, 
     for (int i = 0; i < seg; i++) { double a = 2 * M_PI * i / seg; rotPt(px, py, rot, px + cos(a) * sw / 2, py + sin(a) * sh / 2, &p[i][0], &p[i][1]); }
     fillPoly((const double (*)[2])p, seg, c); free(p);
 }
+#ifndef JB_WASM
+#define MIP_DIRTY(t) SDL_SetTextureUserData((t), NULL)   /* GL 밉맵을 다시 만들게 (텍스쳐 내용이 바뀜) */
+#else
+#define MIP_DIRTY(t) ((void)0)
+#endif
+/* (0.10.1) 투명한 칸의 색을 옆의 보이는 칸 색으로 채움 (알파는 그대로) — 선형 필터 · 밉맵에서 잎 · 풀 테두리에 흰 · 검은 테가 끼지 않게 */
+static unsigned char *rgbBleed(const unsigned char *src, int w, int h) {
+    size_t n = (size_t)w * h; int any = 0; for (size_t i = 0; i < n && !any; i++) any = src[i * 4 + 3] < 255;
+    if (!any) return NULL;
+    unsigned char *p = jb_alloc(n * 4), *m = jb_alloc(n), *m2 = jb_alloc(n); memcpy(p, src, n * 4);
+    double av[3] = {0, 0, 0}, aw = 0;
+    for (size_t i = 0; i < n; i++) { m[i] = src[i * 4 + 3] > 8; if (m[i]) { double a = src[i * 4 + 3]; for (int c = 0; c < 3; c++) av[c] += src[i * 4 + c] * a; aw += a; } }
+    for (int it = 0; it < 16; it++) {
+        int ch = 0; memcpy(m2, m, n);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            size_t i = (size_t)y * w + x; if (m[i]) continue; int s3[3] = {0, 0, 0}, k = 0;
+            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { int xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; size_t j = (size_t)yy * w + xx; if (!m[j]) continue; for (int c = 0; c < 3; c++) s3[c] += p[j * 4 + c]; k++; }
+            if (k) { for (int c = 0; c < 3; c++) p[i * 4 + c] = (unsigned char)(s3[c] / k); m2[i] = 1; ch = 1; }
+        }
+        memcpy(m, m2, n); if (!ch) break;
+    }
+    for (size_t i = 0; i < n; i++) if (!m[i]) for (int c = 0; c < 3; c++) p[i * 4 + c] = (unsigned char)(aw > 0 ? av[c] / aw : 128);
+    free(m); free(m2); return p;
+}
 static SDL_Texture *imgTex(Img *im) {
     if (im->tex) return im->tex;
     if (!imgLoad(im)) return NULL;
     im->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, im->w, im->h);
     if (!im->tex) return NULL;
-    SDL_UpdateTexture(im->tex, NULL, im->px, im->w * 4);
+    { unsigned char *bl = rgbBleed(im->px, im->w, im->h); SDL_UpdateTexture(im->tex, NULL, bl ? bl : im->px, im->w * 4); free(bl); }
     SDL_SetTextureBlendMode(im->tex, SDL_BLENDMODE_BLEND);
     SDL_SetTextureScaleMode(im->tex, SDL_ScaleModeNearest);
     return im->tex;
@@ -501,11 +525,11 @@ static SDL_Texture *imgTexUp(Img *im) {
     if (!imgLoad(im)) return NULL;
     int M = im->w > im->h ? im->w : im->h, k = M > 0 ? 2048 / M : 1; if (k > 8) k = 8;
     if (k <= 1) { SDL_Texture *t = imgTex(im); if (t) SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); return t; }
-    int W = im->w * k, H = im->h * k; uint32_t *p = jb_alloc((size_t)W * H * 4); const uint32_t *s0 = (const uint32_t *)im->px;
+    int W = im->w * k, H = im->h * k; uint32_t *p = jb_alloc((size_t)W * H * 4); unsigned char *bl = rgbBleed(im->px, im->w, im->h); const uint32_t *s0 = (const uint32_t *)(bl ? bl : im->px);
     for (int y = 0; y < H; y++) { const uint32_t *row = s0 + (size_t)(y / k) * im->w; uint32_t *d = p + (size_t)y * W; for (int x = 0; x < W; x++) d[x] = row[x / k]; }
     im->up = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, W, H);
     if (im->up) { SDL_UpdateTexture(im->up, NULL, p, W * 4); SDL_SetTextureBlendMode(im->up, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(im->up, SDL_ScaleModeLinear); }
-    free(p); return im->up;
+    free(p); free(bl); return im->up;
 }
 /* oje.setExRender: 멀리 있는 면의 흐린 텍스쳐 — 단계 L (1 ~ 4) = 가로세로 1/2^L 로 평균내어 줄인 뒤 쌍선형으로 다시 키운 그림 (뭉개짐)
  *   작은 그림을 그대로 쓰면 렌더러에 따라 (선형 필터를 안 쓰는 소프트웨어 렌더러 등) 줄무늬가 생기므로 늘 보통 크기 (긴 변 ≤ 512) 로 만듦 */
@@ -1153,7 +1177,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
             fg[i] = A; if (A > 0) fog = 1;
             for (int q = 0; q < 3; q++) gc[i][q] = A > 1e-6 ? (WUND >= 0 ? (w > 0 ? WAT[WTJ][6 + q] * w : 0) + EXF[q] * f * (1 - w) : (w > 0 ? WAT[WTJ][6 + q] * w * (1 - f) : 0) + EXF[q] * f) / A : EXF[q];   /* 가까운 쪽이 나중에 덮음: 물속이면 물이 · 물 밖이면 공기가 */
         }
-        if (t && T3_IMG && OJE_EXR > 0 && !(GLON && T3_FR == 2)) {   /* 흐린 단계: 모델의 가장 가까운 거리 / EXR 이 2 배가 될 때마다 한 단계 · GL 의 잘라내는 잎 텍스쳐는 그대로 (흐리면 반투명 테두리가 얼룩덜룩) */
+        if (t && T3_IMG && OJE_EXR > 0 && !GLON) {   /* 흐린 단계: 모델의 가장 가까운 거리 / EXR 이 2 배가 될 때마다 한 단계 · GL 의 잘라내는 잎 텍스쳐는 그대로 (흐리면 반투명 테두리가 얼룩덜룩) */
             if (T3_ND > OJE_EXR) { int L = 1 + (int)floor(log2(T3_ND / OJE_EXR)); t = imgTexLod(T3_IMG, L); }
         }
     }
@@ -1740,6 +1764,7 @@ static struct {
     void (APIENTRY *Enable)(GLenum); void (APIENTRY *Disable)(GLenum); void (APIENTRY *PolygonOffset)(GLfloat, GLfloat); void (APIENTRY *DepthMask)(GLboolean); void (APIENTRY *DepthFunc)(GLenum);
     void (APIENTRY *Clear)(GLbitfield); void (APIENTRY *ClearDepth)(GLdouble); void (APIENTRY *Viewport)(GLint, GLint, GLsizei, GLsizei); void (APIENTRY *DrawArrays)(GLenum, GLint, GLsizei);
     void (APIENTRY *EnableClientState)(GLenum); void (APIENTRY *BindTexture)(GLenum, GLuint); void (APIENTRY *DisableClientState)(GLenum);
+    void (APIENTRY *TexParameteri)(GLenum, GLenum, GLint); void (APIENTRY *TexParameterf)(GLenum, GLenum, GLfloat); PFNGLGENERATEMIPMAPPROC GenerateMipmap;
     PFNGLBLENDFUNCSEPARATEPROC BlendFuncSeparate; PFNGLACTIVETEXTUREPROC ActiveTexture;
     PFNGLCREATESHADERPROC CreateShader; PFNGLSHADERSOURCEPROC ShaderSource; PFNGLCOMPILESHADERPROC CompileShader; PFNGLGETSHADERIVPROC GetShaderiv; PFNGLGETSHADERINFOLOGPROC GetShaderInfoLog;
     PFNGLCREATEPROGRAMPROC CreateProgram; PFNGLATTACHSHADERPROC AttachShader; PFNGLBINDATTRIBLOCATIONPROC BindAttribLocation; PFNGLLINKPROGRAMPROC LinkProgram; PFNGLGETPROGRAMIVPROC GetProgramiv;
@@ -1747,7 +1772,7 @@ static struct {
     PFNGLGENBUFFERSPROC GenBuffers; PFNGLBINDBUFFERPROC BindBuffer; PFNGLBUFFERDATAPROC BufferData;
     PFNGLENABLEVERTEXATTRIBARRAYPROC EnableVertexAttribArray; PFNGLDISABLEVERTEXATTRIBARRAYPROC DisableVertexAttribArray; PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer;
 } G;
-static GLuint glProg, glVbo; static GLint glUvp, glUpj, glUtex, glUts, glUwn, glUwu, glUeye, glUwb, glUwl, glUwc;
+static GLuint glProg, glVbo; static float glAniso; static GLint glUtz, glUvp, glUpj, glUtex, glUts, glUwn, glUwu, glUeye, glUwb, glUwl, glUwc;
 #define GLA_P 1   /* 1 · 6 · 7: NVIDIA 호환 프로파일에서 고정 기능 배열 (0 꼭짓점 · 3 색 · 8 텍스쳐) 과 겹치지 않는 번호 */
 #define GLA_C 6
 #define GLA_T 7
@@ -1761,7 +1786,7 @@ static GLuint glSh(GLenum ty, const char *src) {
 static int glInit(void) {
     SDL_RendererInfo ri; if (SDL_GetRendererInfo(ren, &ri) || !ri.name || strcmp(ri.name, "opengl")) { rt_sys("GLManager: OpenGL 그리기를 만들 수 없어 원래 그리기로 그립니다 (%s)", ri.name ? ri.name : "?"); return 0; }
 #define GLP(n) if (!(*(void **)&G.n = SDL_GL_GetProcAddress("gl" #n))) { rt_sys("GLManager: gl" #n " 이 없어 원래 그리기로 그립니다"); return 0; }
-    GLP(GetString) GLP(GetIntegerv) GLP(IsEnabled) GLP(Enable) GLP(Disable) GLP(PolygonOffset) GLP(DepthMask) GLP(DepthFunc) GLP(Clear) GLP(ClearDepth) GLP(Viewport) GLP(DrawArrays) GLP(EnableClientState) GLP(DisableClientState) GLP(BindTexture)
+    GLP(GetString) GLP(GetIntegerv) GLP(IsEnabled) GLP(Enable) GLP(Disable) GLP(PolygonOffset) GLP(DepthMask) GLP(DepthFunc) GLP(Clear) GLP(ClearDepth) GLP(Viewport) GLP(DrawArrays) GLP(EnableClientState) GLP(DisableClientState) GLP(BindTexture) GLP(TexParameteri) GLP(TexParameterf) GLP(GenerateMipmap)
     const char *ver = (const char *)G.GetString(GL_VERSION); int ma = 0, mi = 0; if (!ver || sscanf(ver, "%d.%d", &ma, &mi) != 2 || ma * 10 + mi < 33) { rt_sys("GLManager: OpenGL %s — 3.3 이상이 아니라 원래 그리기로 그립니다", ver ? ver : "?"); return 0; }
     GLint db = 0; G.GetIntegerv(GL_DEPTH_BITS, &db); if (db < 16) { rt_sys("GLManager: 깊이 버퍼가 없어 (%d 비트) 원래 그리기로 그립니다", (int)db); return 0; }
     GLP(BlendFuncSeparate) GLP(ActiveTexture) GLP(CreateShader) GLP(ShaderSource) GLP(CompileShader) GLP(GetShaderiv) GLP(GetShaderInfoLog) GLP(CreateProgram) GLP(AttachShader) GLP(BindAttribLocation) GLP(LinkProgram) GLP(GetProgramiv)
@@ -1771,7 +1796,7 @@ static int glInit(void) {
         "#version 120\nattribute vec3 aP; attribute vec4 aC; attribute vec2 aT; attribute vec4 aF; attribute vec3 aW; uniform vec2 uVp; uniform vec4 uPj; varying vec4 vC; varying vec2 vT; varying vec4 vF; varying vec3 vW;\n"
         "void main() { float z = aP.z; gl_Position = vec4((aP.x * uPj.z / uVp.x * 2.0 - 1.0) * z, (1.0 - aP.y * uPj.w / uVp.y * 2.0) * z, z * uPj.x + uPj.y, z); vC = aC; vT = aT; vF = aF; vW = aW; }\n";
     static const char *FS =
-        "#version 120\nvarying vec4 vC; varying vec2 vT; varying vec4 vF; varying vec3 vW; uniform sampler2D uS; uniform int uTex; uniform vec2 uTs;\n"
+        "#version 120\nvarying vec4 vC; varying vec2 vT; varying vec4 vF; varying vec3 vW; uniform sampler2D uS; uniform int uTex; uniform vec2 uTs, uTz;\n"
         "uniform int uWn, uWu; uniform vec3 uEye; uniform vec4 uWb[4]; uniform vec4 uWl[4]; uniform vec3 uWc[4];\n"
         "float wat(out vec3 wc) { wc = vec3(0.0); if (uWn == 0) return 0.0; vec3 d = vW - uEye; float dist = length(d), L = 0.0, lv = 0.0, ka = 0.0; int j = uWu;\n"
         "  if (j < 0) for (int k = 0; k < 4; k++) if (j < 0 && k < uWn && vW.x >= uWb[k].x && vW.x <= uWb[k].y && vW.z >= uWb[k].z && vW.z <= uWb[k].w && vW.y < uWl[k].x) j = k;\n"
@@ -1780,14 +1805,15 @@ static int glInit(void) {
         "  if (uWu < 0) { float dy = uEye.y - vW.y; L = dy > 1e-6 ? dist * (lv - vW.y) / dy : dist; }\n"
         "  else { float dy = vW.y - uEye.y; L = (vW.y < lv || dy <= 0.661 * dist) ? dist : dist * (lv - uEye.y) / dy; }\n"
         "  return 1.0 - exp(-ka * clamp(L, 0.0, dist)); }\n"
-        "void main() { vec4 c = vC; if (uTex >= 1) c *= texture2D(uS, vT * uTs); if (uTex == 2) { if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; vec3 wc; float w = wat(wc); if (uWu >= 0) c.rgb = mix(mix(c.rgb, vF.rgb, vF.a), wc, w); else c.rgb = mix(mix(c.rgb, wc, w), vF.rgb, vF.a); gl_FragColor = c; }\n";
+        "void main() { vec4 c = vC; if (uTex >= 1) c *= texture2D(uS, vT * uTs); if (uTex == 2) { vec2 g = vT * uTs * uTz; float md = max(dot(dFdx(g), dFdx(g)), dot(dFdy(g), dFdy(g))), lod = max(0.0, 0.5 * log2(max(md, 1e-8))); c.a *= 1.0 + lod * 0.25; if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; vec3 wc; float w = wat(wc); if (uWu >= 0) c.rgb = mix(mix(c.rgb, vF.rgb, vF.a), wc, w); else c.rgb = mix(mix(c.rgb, wc, w), vF.rgb, vF.a); gl_FragColor = c; }\n";
     GLuint v = glSh(GL_VERTEX_SHADER, VS), f = v ? glSh(GL_FRAGMENT_SHADER, FS) : 0; if (!f) return 0;
     glProg = G.CreateProgram(); G.AttachShader(glProg, v); G.AttachShader(glProg, f);
     G.BindAttribLocation(glProg, GLA_P, "aP"); G.BindAttribLocation(glProg, GLA_C, "aC"); G.BindAttribLocation(glProg, GLA_T, "aT"); G.BindAttribLocation(glProg, GLA_F, "aF"); G.BindAttribLocation(glProg, GLA_W, "aW");
     G.LinkProgram(glProg); GLint ok = 0; G.GetProgramiv(glProg, GL_LINK_STATUS, &ok); if (!ok) { rt_sys("GLManager: 셰이더를 잇지 못해 원래 그리기로 그립니다"); return 0; }
-    glUvp = G.GetUniformLocation(glProg, "uVp"); glUpj = G.GetUniformLocation(glProg, "uPj"); glUtex = G.GetUniformLocation(glProg, "uTex"); glUts = G.GetUniformLocation(glProg, "uTs"); glUwn = G.GetUniformLocation(glProg, "uWn"); glUwu = G.GetUniformLocation(glProg, "uWu"); glUeye = G.GetUniformLocation(glProg, "uEye"); glUwb = G.GetUniformLocation(glProg, "uWb"); glUwl = G.GetUniformLocation(glProg, "uWl"); glUwc = G.GetUniformLocation(glProg, "uWc");
+    glUvp = G.GetUniformLocation(glProg, "uVp"); glUpj = G.GetUniformLocation(glProg, "uPj"); glUtex = G.GetUniformLocation(glProg, "uTex"); glUts = G.GetUniformLocation(glProg, "uTs"); glUtz = G.GetUniformLocation(glProg, "uTz"); glUwn = G.GetUniformLocation(glProg, "uWn"); glUwu = G.GetUniformLocation(glProg, "uWu"); glUeye = G.GetUniformLocation(glProg, "uEye"); glUwb = G.GetUniformLocation(glProg, "uWb"); glUwl = G.GetUniformLocation(glProg, "uWl"); glUwc = G.GetUniformLocation(glProg, "uWc");
     GLint pv; G.GetIntegerv(GL_CURRENT_PROGRAM, &pv); G.UseProgram(glProg); G.Uniform1i(G.GetUniformLocation(glProg, "uS"), 0); G.UseProgram((GLuint)pv);
     G.GenBuffers(1, &glVbo);
+    { const char *ex = (const char *)G.GetString(GL_EXTENSIONS); glAniso = 0; if (ex && strstr(ex, "GL_EXT_texture_filter_anisotropic")) { GLint mx = 0; G.GetIntegerv(0x84FF, &mx); glAniso = mx >= 8 ? 8 : (float)mx; } }   /* 비스듬한 땅 · 풀 텍스쳐를 덜 뭉개지게 (있으면 8 배) */
     rt_sys("GLManager: 3D 를 GPU 로 그립니다 (OpenGL %s · %s)", ver, (const char *)G.GetString(GL_RENDERER));
     return 1;
 }
@@ -1827,6 +1853,11 @@ static void glDraw3(void) {
         if (T0->gd) { G.Enable(GL_POLYGON_OFFSET_FILL); G.PolygonOffset(1, 4); } else G.Disable(GL_POLYGON_OFFSET_FILL);
         float tw = 1, th = 1;
         if (t) { SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); if (SDL_GL_BindTexture(t, &tw, &th)) t = NULL; else G.UseProgram(glProg); }
+        if (t) {   /* (0.10.1) 밉맵: 화면에서 보이는 크기대로 줄인 단계를 GPU 가 골라 씀 (풀 · 잎도) · 텍스쳐를 처음 쓰거나 다시 구웠을 때 한 번 만듦 */
+            if (SDL_GetTextureUserData(t) != (void *)1) { G.GenerateMipmap(GL_TEXTURE_2D); SDL_SetTextureUserData(t, (void *)1); }
+            G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); if (glAniso > 0) G.TexParameterf(GL_TEXTURE_2D, 0x84FE, glAniso);
+            int qw = 1, qh = 1; SDL_QueryTexture(t, NULL, NULL, &qw, &qh); G.Uniform2f(glUtz, (float)qw / (tw > 0 ? tw : 1), (float)qh / (th > 0 ? th : 1));
+        }
         G.Uniform1i(glUtex, t ? (cut ? 2 : 1) : 0); G.Uniform2f(glUts, tw, th);
         G.DrawArrays(GL_TRIANGLES, i * 3, (j - i) * 3); R3_BAT++;
         if (t) SDL_GL_UnbindTexture(t);
@@ -1864,7 +1895,7 @@ static SDL_Texture *terTex(Terra *T, TerChunk *C, int cx, int cz, int res) {
         C->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, res, res);
         if (C->tex) { SDL_SetTextureBlendMode(C->tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(C->tex, SDL_ScaleModeLinear); }
     }
-    if (C->tex) SDL_UpdateTexture(C->tex, NULL, px, res * 4);
+    if (C->tex) { SDL_UpdateTexture(C->tex, NULL, px, res * 4); MIP_DIRTY(C->tex); }
     free(px); C->bver = C->ver; C->bres = res; return C->tex;
 }
 static double terEdgeDev(const Terra *T, int fixed, int a0, int a1, int step, int alongX) {   /* 걸음 step 으로 줄였을 때 가장자리의 높이 차 (진짜 ↔ 직선 보간) 의 최대 */
@@ -1884,7 +1915,7 @@ static void terGrass(Terra *T, const int *LOD, int al) {
     for (int g = 0; g < 8; g++) {
         TerGrass *G = &T->G[g]; if (!(G->dens > 0) || G->tex) continue; int w, h; unsigned char *px = ter_grass_px(G, &w, &h); if (!px) continue;
         G->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
-        if (G->tex) { SDL_UpdateTexture(G->tex, NULL, px, w * 4); SDL_SetTextureBlendMode(G->tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(G->tex, SDL_ScaleModeLinear); }
+        if (G->tex) { unsigned char *bl = rgbBleed(px, w, h); SDL_UpdateTexture(G->tex, NULL, bl ? bl : px, w * 4); free(bl); SDL_SetTextureBlendMode(G->tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(G->tex, SDL_ScaleModeLinear); }
     }
     int NC = T->cnx * T->cnz; static int *ord; static double *od; static int capO; if (capO < NC) { capO = NC; ord = jb_realloc(ord, sizeof(int) * NC); od = jb_realloc(od, sizeof(double) * NC); }
     int no = 0;

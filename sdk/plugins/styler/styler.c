@@ -45,7 +45,7 @@ static void optRead(void) { if (!H->optGet) return; O_FLOW = opt(L"styler.flow")
 
 /* ---------------------------------------------------------------- 그림 재료 */
 enum { K_RUN, K_FUNC, K_CLASS, K_FILE };
-typedef struct { wchar_t txt[96]; int line, depth, kind; } Row;            /* 카드 안의 한 줄 (if · loop · else …) */
+typedef struct { wchar_t txt[96]; int line, depth, kind, tgt; } Row;   /* tgt = goTo 가 가는 줄 (같은 카드의 줄 번호 · 없으면 -1) */            /* 카드 안의 한 줄 (if · loop · else …) */
 typedef struct {
     int kind, line, end, nrow, row0; wchar_t name[64], sig[160];
     int x, y, w, h, lane;                                                   /* 그린 자리 */
@@ -84,7 +84,7 @@ static int nodeAdd(int kind, int line, const wchar_t *name, const wchar_t *sig) 
 static void rowAdd(int node, int line, int depth, const wchar_t *t) {
     if (!O_FLOW) return;
     if (node < 0 || NR >= MAXR || N[node].nrow >= 40) return;
-    Row *r = &R[NR++]; r->line = line; r->depth = depth; wcsncpy(r->txt, t, 95); r->txt[95] = 0; N[node].nrow++;
+    Row *r = &R[NR++]; r->line = line; r->depth = depth; r->tgt = -1; r->kind = 0; wcsncpy(r->txt, t, 95); r->txt[95] = 0; N[node].nrow++;
 }
 static void edgeAdd(int a, int b, int kind) {
     if (a < 0 || b < 0 || NE >= MAXE) return;
@@ -190,7 +190,8 @@ static int flowAt(const wchar_t *c, wchar_t *o, int lang) {   /* 갈래 줄 → 
     for (int i = 0; K[i]; i++) if (startsW(p, K[i])) { trimTo(o, p, 90); size_t L = wcslen(o); if (lang == 2 && L && o[L - 1] == L':') o[L - 1] = 0; return 1; }
     if (lang == 0) {   /* JB: 갈래 말고도 흐름이 바뀌는 jaw 명령 */
         static const wchar_t *JW[] = {L"jaw.setup", L"jaw.deBug", L"jaw.extends", L"jaw.goTo", L"sendtoScene", L"jaw.terminate", NULL};
-        for (int i = 0; JW[i]; i++) if (wcsstr(p, JW[i])) { trimTo(o, p, 90); size_t L = wcslen(o); if (L && o[L - 1] == L';') o[L - 1] = 0; return 1; }
+        int gl = callAt(p, L"goTo") || callAt(p, L"label");   /* goTo(줄 · "라벨") · label("라벨") — 별칭 없이 써도 */
+        for (int i = 0; JW[i] || gl; i++) if (gl || wcsstr(p, JW[i])) { trimTo(o, p, 90); size_t L = wcslen(o); if (L && o[L - 1] == L';') o[L - 1] = 0; return 1; }
     }
     return 0;
 }
@@ -211,6 +212,8 @@ static void buildCode(void) {
     static wchar_t *L[20000]; int n = splitLines(t, L, 20000);
     static wchar_t c[1024], name[64], sig[160], fl[96];
     int cur = -1, depth = 0, bodyDepth = 0, pyInd = -1, blockCom = 0;
+    static unsigned char GT[20000]; memset(GT, 0, n);   /* goTo(숫자) 가 가리키는 줄 — 흐름 줄이 아니어도 카드에 보임 (화살표 끝) */
+    if (lang == 0) for (int i = 0; i < n; i++) { codeOnly(L[i], c, 1024, 0); const wchar_t *g = callAt(c, L"goTo"); if (g) { g = skipWs(g + 1); int v = 0; if (iswdigit(*g)) { while (iswdigit(*g)) v = v * 10 + (*g++ - L'0'); if (v >= 1 && v <= n) GT[v - 1] = 1; } } }
     for (int i = 0; i < n; i++) {
         /* 여러 줄 주석은 건너뜀 (JB · C 계열) */
         const wchar_t *s = L[i];
@@ -248,10 +251,19 @@ static void buildCode(void) {
         int opens = 0, closes = 0; for (const wchar_t *q = c; *q; q++) { if (*q == L'{') opens++; else if (*q == L'}') closes++; }
         int lead = *p == L'}';
         if (flowAt(c, fl, lang)) { static wchar_t cs[1024]; KEEPSTR = 1; codeOnly(s, cs, 1024, 0); KEEPSTR = 0; flowAt(cs, fl, lang); rowAdd(cur, i, (lead ? d0 - 1 : d0) - 1 < 0 ? 0 : (lead ? d0 - 1 : d0) - 1, fl); }
+        else if (lang == 0 && GT[i]) { static wchar_t cs[1024]; KEEPSTR = 1; codeOnly(s, cs, 1024, 0); KEEPSTR = 0; trimTo(fl, skipWs(cs), 90); size_t L2 = wcslen(fl); if (L2 && fl[L2 - 1] == L';') fl[L2 - 1] = 0; rowAdd(cur, i, (lead ? d0 - 1 : d0) - 1 < 0 ? 0 : (lead ? d0 - 1 : d0) - 1, fl); }
         depth += opens - closes; N[cur].end = i;
         if (depth <= 0 && (opens || closes)) { if (N[cur].kind == K_CLASS) {} cur = -1; }
     }
     if (cur >= 0) N[cur].end = n - 1;
+    /* goTo 화살표: goTo(줄) · goTo("라벨") → 같은 카드 안의 그 줄 (goTo 는 지금 블록 · 바깥 블록으로만 감) */
+    for (int a = 0; a < NN && lang == 0; a++) for (int k = 0; k < N[a].nrow; k++) {
+        Row *r = &R[N[a].row0 + k]; const wchar_t *g = callAt(r->txt, L"goTo"); if (!g) continue; g = skipWs(g + 1); r->kind = 1; int to = -1;
+        if (iswdigit(*g)) { int v = 0; while (iswdigit(*g)) v = v * 10 + (*g++ - L'0'); to = v - 1; }
+        else if (*g == L'"') { wchar_t nm[64]; int m = 0; g++; while (*g && *g != L'"' && m < 63) nm[m++] = *g++; nm[m] = 0;
+            for (int j = 0; j < N[a].nrow && to < 0; j++) { const wchar_t *lb = callAt(R[N[a].row0 + j].txt, L"label"); if (lb) { lb = skipWs(lb + 1); if (*lb == L'"' && !wcsncmp(lb + 1, nm, m) && lb[1 + m] == L'"') to = R[N[a].row0 + j].line; } } }
+        for (int j = 0; j < N[a].nrow; j++) if (to >= 0 && R[N[a].row0 + j].line == to && j != k) { r->tgt = j; R[N[a].row0 + j].kind = 2; break; }
+    }
     /* 부르기: 카드 몸에 다른 카드 이름( 가 있으면 */
     for (int a = 0; a < NN; a++) for (int i = N[a].line + 1; i <= N[a].end && i < n; i++) {
         codeOnly(L[i], c, 1024, lang == 2);
@@ -613,6 +625,7 @@ static void drawCode(HDC dc, int W) {
         int ry = y + S(28);
         if (n->sig[0]) { text(dc, FC, cdm, n->x + S(12), ry - S(2), n->w - S(20), S(18), n->sig, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS); ry += S(18); }
         if (n->nrow) { line(dc, n->x + S(8), ry, n->x + n->w - S(8), ry, ln, PS_SOLID, 1); ry += S(4); }
+        int gres = 0; for (int k = 0; k < n->nrow; k++) if (R[n->row0 + k].kind == 1 && R[n->row0 + k].tgt >= 0 && gres < S(16) + S(5) * 4) gres = gres ? gres + S(5) : S(16);   /* goTo 화살표 자리 (오른쪽 안) */
         for (int k = 0; k < n->nrow; k++) {
             Row *r = &R[n->row0 + k]; int ix = n->x + S(14) + r->depth * S(14);
             for (int d = 0; d < r->depth && d < 10; d++) line(dc, n->x + S(18) + d * S(14), ry, n->x + S(18) + d * S(14), ry + S(19), mixC(pn, cdm, 40), PS_SOLID, 1);   /* 들여쓰기 안내선 */
@@ -622,8 +635,16 @@ static void drawCode(HDC dc, int W) {
             wchar_t a[96]; wcsncpy(a, r->txt, kw); a[kw] = 0;
             HGDIOBJ o = SelectObject(dc, FC); SIZE z; GetTextExtentPoint32W(dc, a, kw, &z); SelectObject(dc, o);
             text(dc, FC, kc, ix, ry, n->w, S(19), a, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-            text(dc, FC, cdm, ix + z.cx, ry, n->x + n->w - S(10) - ix - z.cx, S(19), r->txt + kw, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            text(dc, FC, cdm, ix + z.cx, ry, n->x + n->w - S(10) - gres - ix - z.cx, S(19), r->txt + kw, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
             ry += S(19);
+        }
+        /* goTo 화살표: 카드 오른쪽 안에서 돌아 대상 줄로 (여럿이면 한 칸씩 안으로) · 오른쪽 바깥은 부르기 줄 자리 */
+        int ry0 = y + S(28) + (n->sig[0] ? S(18) : 0) + S(4), lane = 0;
+        for (int k = 0; k < n->nrow; k++) {
+            Row *r = &R[n->row0 + k]; if (r->kind != 1 || r->tgt < 0) continue;
+            COLORREF gc = dim ? mixC(bg, C(JDH_C_ACCENT), 40) : C(JDH_C_ACCENT); int xr = n->x + n->w - S(7) - lane * S(5), xs = n->x + n->w - S(8) - gres, ya = ry0 + k * S(19) + S(9), yb = ry0 + r->tgt * S(19) + S(9), pw = S(1) < 1 ? 1 : S(1);
+            line(dc, xs, ya, xr, ya, gc, PS_SOLID, pw); line(dc, xr, ya, xr, yb, gc, PS_SOLID, pw); line(dc, xr, yb, xs + S(5), yb, gc, PS_SOLID, pw);
+            arrowHead(dc, xs, yb, 1, gc); if (lane < 4) lane++;
         }
     }
 }
