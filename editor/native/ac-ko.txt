@@ -393,6 +393,7 @@ Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 이후 액체의 �
 Fluwery	count	func	("id") → int	count("$0")	Fluwery · 입자 수 (height · visual = 부피 ÷ 간격³)
 Fluwery	setMode	func	("id", mode)	setMode("$0", "height");	Fluwery · 액체 방식 ("height" 기본 · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(["id",] distance)	setAutoSimplify($0);	Fluwery · 거리 단순화 (멀면 가벼운 방식 · 기본 25 · 0 = 끔)
+Fluwery	setClarity	func	("id", distance)	setClarity($0);	Fluwery · 유체 투명도 (물속을 지난 길이만큼 물색으로 흐려짐 · 보이는 거리 · 0 = 끔) + 물속 안개
 Fluwery	mode	func	("id") → string	mode("$0")	Fluwery · 지금 쓰는 방식
 SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 연기가 돌 상자 (2D [x, y] · 3D [x, y, z] · 같은 id = 다시)
 SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · 이후 기체의 칸 크기 (2D 처음 8 화소 · 3D 0.25)

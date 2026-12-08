@@ -393,6 +393,7 @@ Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 之後液體的粒�
 Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子數 (height · visual = 體積 ÷ 間距³)
 Fluwery	setMode	func	("id", mode)	setMode("$0", "height");	Fluwery · 液體方式 ("height" 預設 · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(["id",] distance)	setAutoSimplify($0);	Fluwery · 按距離簡化 (遠時用輕的方式 · 預設 25 · 0 = 關閉)
+Fluwery	setClarity	func	("id", distance)	setClarity($0);	Fluwery · 流體透明度 (依在液體中穿過的長度淡入液體顏色 · 可見距離 · 0 = 關閉) + 水下霧
 Fluwery	mode	func	("id") → string	mode("$0")	Fluwery · 目前使用的方式
 SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 煙所在的盒子 (2D [x, y] · 3D [x, y, z] · 同一 id = 重建)
 SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · 之後氣體的格子大小 (2D 預設 8 像素 · 3D 0.25)

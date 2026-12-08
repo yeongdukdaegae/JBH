@@ -393,6 +393,7 @@ Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · particle spacing fo
 Fluwery	count	func	("id") → int	count("$0")	Fluwery · number of particles (height · visual = volume ÷ spacing³)
 Fluwery	setMode	func	("id", mode)	setMode("$0", "height");	Fluwery · liquid mode ("height" default · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(["id",] distance)	setAutoSimplify($0);	Fluwery · distance simplification (lighter mode when far · default 25 · 0 = off)
+Fluwery	setClarity	func	("id", distance)	setClarity($0);	Fluwery · fluid transparency (fades to the liquid colour by the length travelled in it · visible distance · 0 = off) + underwater fog
 Fluwery	mode	func	("id") → string	mode("$0")	Fluwery · the mode in use now
 SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · box the smoke lives in (2D [x, y] · 3D [x, y, z] · same id = again)
 SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · cell size for later gases (2D default 8 px · 3D 0.25)

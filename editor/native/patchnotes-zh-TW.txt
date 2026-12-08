@@ -10,6 +10,7 @@
 · 種植 (Terra): tra.addScatter — 散佈內建的樹 · 灌木 · 岩石 (pine · oak · bush · rock) · 3D 模型 id · 模型檔 (種子 = 總在相同位置) · setScatterRule (高度 · 坡度 · 倍率) · setScatterCollider (0 無 · 1 簡化 · 2 輕度簡化 · 3 寫實 · 4 超寫實) · plant · clearScatter · scatterCount
 · 草 (Terra): tra.addGrass (圖層覆蓋多少就長多少 · 內建草葉或圖片) · setGrassWind (隨風搖動) · setGrassRange (可見距離)
 · 寫實的樹 (Terra): addScatter 的內建模型 "realoak" · "realbirch" · "realpine" · "realbush" — 分岔的枝 + 樹皮 · 葉子紋理 · 遠處用簡化形狀繪製 (LOD · 很遠時更簡單) · 碰撞體只有樹幹
+· Fluwery 流體透明度: fl.setClarity("id", 可見距離) — 依在液體中穿過的長度淡入液體顏色 (淺水處可見水底) · 進入水中為水下霧 · 水面越斜看越不透 · glm.setGL 逐像素 · 預設繪製逐頂點
 · 內建素材 (Terra): 圖片路徑寫 "terra/<名稱>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (不需檔案, 由引擎產生)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 與 3D 模型形狀完全相同的不動物體 · 觸發器 (凸包 · 三角形原樣)
 · 範例 examples/river (河邊地形 · 樹 · 草 · 水) · examples/mountain (3 km · 積雪大山 · 1 萬棵樹) · examples/forest (森林山 · 湖 · 霧 oje.setExRender · 1.2 萬棵樹)

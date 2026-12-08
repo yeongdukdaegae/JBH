@@ -393,6 +393,7 @@ Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 以後の液体の�
 Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子数 (height · visual = 体積 ÷ 間隔³)
 Fluwery	setMode	func	("id", mode)	setMode("$0", "height");	Fluwery · 液体の方式 ("height" 初期 · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(["id",] distance)	setAutoSimplify($0);	Fluwery · 距離による簡略化 (遠いと軽い方式 · 初期 25 · 0 = オフ)
+Fluwery	setClarity	func	("id", distance)	setClarity($0);	Fluwery · 流体の透明度 (液体の中を通った長さだけ液体の色へ · 見える距離 · 0 = オフ) + 水中の霧
 Fluwery	mode	func	("id") → string	mode("$0")	Fluwery · 今使っている方式
 SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 煙が動く箱 (2D [x, y] · 3D [x, y, z] · 同じ id = 作り直す)
 SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · 以後の気体のセルの大きさ (2D 最初 8 px · 3D 0.25)
