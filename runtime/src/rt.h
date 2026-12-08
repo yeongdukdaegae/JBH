@@ -82,6 +82,7 @@ enum { PG_TITLE, PG_TEXT, PG_IMAGE, PG_LINK, PG_BUTTON, PG_SPACE, PG_CANVAS };
 typedef struct { int k; char *id, *text, *url, *color; int w, h, clicks; } PgItem;
 int page_stmt(Node *c, Env *env, int *st);
 Value page_query(Node *e, Env *env);
+void pg_view_set(double x, double y); double pg_view(int axis);   /* (0.10.0a) pj.viewingX · viewingY */
 void pg_lock(void); void pg_unlock(void); int pg_on(void); int pg_seq(void); PgItem *pg_items(int *n);
 const char *pg_bg(void); const char *pg_fg(void); const char *pg_title(void); const char *pg_scroll_req(int *seq);
 int pg_canvas(int *w, int *h); void pg_click(const char *id);

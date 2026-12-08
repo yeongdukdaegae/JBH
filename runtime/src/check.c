@@ -496,6 +496,10 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (k < 0) E(e, "Locmitt 에 값 '%s' 이(가) 없습니다 (사용 가능: %s · 명령어는 %s.%s(...) 로 호출)", e->name, LM_VAL_LIST, e->lib, e->name);
             e->target = M_JAW; e->key = 200 + k; return e->ty = k <= 1 ? TY_BIT : k == 5 || k == 8 || k == 9 ? TY_STRING : k == 6 ? TY_COMPOUND : TY_INT;
         }
+        if (!strcmp(al, PJ_ID)) {   /* (0.10.0a) pj.viewingX · viewingY — 지금 보는 자리 (처음 0, 0 · 한 화면 = 1) */
+            if (strcmp(e->name, "viewingX") && strcmp(e->name, "viewingY")) E(e, "PageJaw 에 값 '%s' 이(가) 없습니다 (사용 가능: viewingX, viewingY · 단추는 %s.isClicked(\"id\"))", e->name, e->lib);
+            e->target = M_JAW; e->key = e->name[7] == 'X' ? 14 : 15; return e->ty = TY_FLOAT;
+        }
         if (!strcmp(al, COL_ID)) E(e, "colliders 라이브러리에는 변수가 없습니다 (명령어는 %s.%s(...) 로 호출)", e->lib, e->name);
         if (!strcmp(al, MAG_ID)) E(e, "Magellan 라이브러리에는 변수가 없습니다 (명령어는 %s.%s(...) 로 호출)", e->lib, e->name);
         if (!strcmp(al, BOX_ID) && !strcmp(e->name, "isColRotEnabled")) { e->target = M_JAW; e->key = 12; return e->ty = TY_BIT; }   /* jook 회전 물리가 켜졌는지 */

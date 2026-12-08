@@ -234,6 +234,18 @@ body.typing .panel{display:none}
 .dis-x:hover{background:rgba(128,128,128,.3);color:#ddd}
 .dis-area{flex:1;position:relative;overflow:visible}   /* 캔버스는 디스플레이 전체 (위 막대 · 여백까지) — 화면 크기 · 좌표는 이 영역 기준 그대로 */
 .dis-area canvas{position:absolute;inset:0;width:100%;height:100%}
+.display.pj{display:block;overflow-y:auto;overflow-x:hidden;touch-action:auto;-webkit-user-select:text;user-select:text}   /* (0.10.0a) PageJaw 페이지 */
+.display.pj .dis-top{position:sticky;top:0;height:0;padding:0;overflow:visible}
+.display.pj .dis-top .dis-x{margin-top:calc(8px + env(safe-area-inset-top))}
+.pj-page{min-height:100%;box-sizing:border-box;padding:24px 24px 64px;font:17px/27px system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.pj-col{max-width:720px;margin:0 auto}
+.pj-title{font-size:32px;line-height:44px;font-weight:700;margin:0 0 14px;overflow-wrap:anywhere}
+.pj-text{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pj-img{display:block;max-width:100%;height:auto;margin:0 0 14px}
+.pj-link{display:block;margin:0 0 14px;text-decoration:underline;overflow-wrap:anywhere}
+.pj-btn{display:block;height:40px;padding:0 18px;margin:0 0 14px;border:0;border-radius:6px;color:#fff;font:600 16px system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer;max-width:100%}
+.pj-cv{margin:0 auto 14px;max-width:100%}
+.pj-cv .dis-area{width:100%;height:100%;overflow:hidden;-webkit-user-select:none;user-select:none}
 .dis-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(28vw,150px);display:flex;flex-direction:column;align-items:center;gap:8px;color:#4a4a4a;font:600 13px system-ui,sans-serif;letter-spacing:.5px;pointer-events:none;user-select:none}
 .dis-logo svg{width:100%;height:auto}
 .dis-size{position:absolute;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));font:11px ui-monospace,Menlo,Consolas,monospace;color:rgba(170,170,170,.55);pointer-events:none;user-select:none}
@@ -693,6 +705,7 @@ const SND_FUNCS={setSpeaker:{params:['string']},playSfx:{params:['string','strin
   'spk.belongto':{params:['string','string']},'spk.belongtoScene':{params:['string','string']}};   // sou.spk.스피커.belongto("오브젝트")
 // SeongBin — Canvas 의 하위 내장 라이브러리 (카메라)
 const CAM_ID='SeongBin';
+const PJ_ID='PageJaw';   // (0.10.0a) 스크롤 페이지 (Use PageJaw call pj;) — 위에서 아래로 쌓는 글 · 그림 · 단추 · 링크 · 게임 칸 (EXE 는 page.c)
 const STORE_ID='Store';   // 저장 (Use Store call db;) — 실행은 target.mod 'store' · 브라우저 저장 공간 (EXE 는 store.c 의 data/이름.json)
 const ZER_ID='Zerver';   // 네트워크 · 서버 · 웹 API (Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (target.mod 'jawbreaker')
 const CAM_FUNCS={setUpCam:{params:[]},setCam:{params:['string']},setMainCamas:{params:['string']},
@@ -1568,7 +1581,8 @@ const BUILTINS={
 };
 // Zerver — 밖의 프로그램 · 서버와 주고받기 (JSON Lines · sdk/bridge) · 서버 열기 (EXE) · 웹 API (check.c 의 ZER_FUNCS 와 같음)
 const STORE_FUNCS={set:{params:['string','string','any']},get:{params:['string','string']},remove:{params:['string','string']},keys:{params:['string']},append:{params:['string','any']},items:{params:['string']},clear:{params:['string']}};
-const STORE_Q={has:2,count:1,length:1};   // Store 의 값 (식) → 인자 수
+const STORE_Q={has:2,count:1,length:1};
+const PJ_FUNCS={addTitle:{params:['string','string']},addText:{params:['string','string']},addImage:{params:['string','string','int']},addLink:{params:['string','string','string']},addButton:{params:['string','string']},addSpace:{params:['int']},addCanvas:{params:['string','mat12']},setText:{params:['string','string']},setColor:{params:['string','color']},removeItem:{params:['string']},clearPage:{params:[]},setPageTitle:{params:['string']},setPageColor:{params:['color','color']},scrollTo:{params:['string']}};   // Store 의 값 (식) → 인자 수
 const ZER_Q=new Set(['peerOn','peerMsgs','clients','ping','stats','conns']);   // Zerver 의 값 (식)
 const ZER_FUNCS={
   connect:{params:['string','string']},spawn:{params:['string','string','json']},emit:{params:['string','string','any']},
@@ -1662,7 +1676,7 @@ function check(mod,prog){
     if(c.lib===null)return isLib?resolveFunc(prog,mod.name,c.name):taskFunc(mod,c.name);
     const al=hget(mod.uses,c.lib);
     /*DEV-START*/if(al&&al.startsWith('@ext:'))return null;/*DEV-END*/
-    if(!al||al==='jawbreaker'||al===ZER_ID||al===STORE_ID||al===DIS_ID||al===OJE_ID||al===COL_ID||al===CAN_ID||al===MAG_ID||al===SND_ID||al===CAM_ID||al===YUN_ID||al===BOX_ID||al===WAK_ID||al===FLW_ID||al===SFK_ID)return null;
+    if(!al||al==='jawbreaker'||al===ZER_ID||al===STORE_ID||al===PJ_ID||al===DIS_ID||al===OJE_ID||al===COL_ID||al===CAN_ID||al===MAG_ID||al===SND_ID||al===CAM_ID||al===YUN_ID||al===BOX_ID||al===WAK_ID||al===FLW_ID||al===SFK_ID)return null;
     return resolveFunc(prog,al,c.name);
   }
   function fnArgs(c,def,sc){
@@ -1816,7 +1830,11 @@ function check(mod,prog){
           e.mod='@dbg';return e.ty=T[e.name];
         }
         if(!al)throw aliasErr(e.lib,e);
-        if(al===BOX_ID&&e.name==='isColRotEnabled'){e.mod=BOX_ID;return e.ty='bit';}   // jook 회전 물리가 켜졌는지
+        if(al===BOX_ID&&e.name==='isColRotEnabled'){e.mod=BOX_ID;return e.ty='bit';}
+        if(al===PJ_ID){   // (0.10.0a) pj.viewingX · viewingY — 지금 보는 자리 (처음 0, 0 · 한 화면 = 1)
+          if(e.name!=='viewingX'&&e.name!=='viewingY')throw E(`PageJaw 에 값 '${e.name}' 이(가) 없습니다 (사용 가능: viewingX, viewingY · 단추는 ${e.lib}.isClicked("id"))`,e);
+          e.mod=PJ_ID;return e.ty='float';
+        }   // jook 회전 물리가 켜졌는지
         if(al==='jawbreaker'){   // jaw.nowYear … (지금 시각)
           if(!JAW_VARS.has(e.name))throw E(`jawbreaker 에 값 '${e.name}' 이(가) 없습니다 (사용 가능: ${[...JAW_VARS.keys()].join(', ')} · 명령어는 ${e.lib}.${e.name}(...) 로 호출)`,e);
           e.mod='jawbreaker';return e.ty=JAW_VARS.get(e.name);
@@ -1865,6 +1883,11 @@ function check(mod,prog){
           e.fileEx=true;return e.ty='bit';
         }
         if((e.name==='peerOn'||e.name==='peerMsgs')&&(e.lib===null?!uf:hget(mod.uses,e.lib)==='jawbreaker'))throw E(`'${e.name}' 은(는) Zerver 로 옮겼습니다 — 파일 위쪽에 'Use Zerver call zer;' 을 쓰고 zer.${e.name}(…) 로 쓰십시오`,e);
+        if(e.name==='isClicked'&&e.lib!==null&&hget(mod.uses,e.lib)===PJ_ID){   // pj.isClicked("id") → bit (읽으면 지움)
+          if(e.args.length!==1)throw E(`'isClicked' 은(는) 값 1개 ("단추 id") 가 필요합니다 (받은 값: ${e.args.length}개)`,e);
+          const pt=ex(e.args[0],sc);if(!fit(e.args[0],pt,'string'))throw E(`isClicked 에는 단추 id (문자열) 를 넣습니다 — 받은 형식: ${tyTxt(pt,e.args[0])}`,e.args[0]);
+          e.pjQ=1;return e.ty='bit';
+        }
         if(Object.hasOwn(STORE_Q,e.name)&&e.lib!==null&&hget(mod.uses,e.lib)===STORE_ID){   // db.has("모음", "키") · db.count("모음") · db.length("모음")
           const want=STORE_Q[e.name];
           if(e.args.length!==want)throw E(`'${e.name}' 은(는) 값 ${want}개가 필요합니다 (받은 값: ${e.args.length}개)`,e);
@@ -2131,6 +2154,7 @@ function check(mod,prog){
         params=sp.params;target={mod:MAG_ID,name:c.name};
       }
       else if(al==='jawbreaker')builtin();else if(al===DIS_ID)disFn();else if(al===OJE_ID)ojeFn();
+      else if(al===PJ_ID){const sp=hget(PJ_FUNCS,c.name);if(!sp)throw E(`PageJaw 에 '${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(PJ_FUNCS).map(n=>c.lib+'.'+n).join(', ')} · 값: ${c.lib}.isClicked("id"))`,c);params=sp.params;target={mod:PJ_ID,name:c.name};}
       else if(al===STORE_ID){const sp=hget(STORE_FUNCS,c.name);if(!sp)throw E(`Store 에 '${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(STORE_FUNCS).map(n=>c.lib+'.'+n).join(', ')} · 값: ${c.lib}.has("모음", "키") · ${c.lib}.count("모음") · ${c.lib}.length("모음"))`,c);params=sp.params;target={mod:'store',name:c.name};}
       else if(al===ZER_ID){const sp=hget(ZER_FUNCS,c.name);if(!sp)throw E(`Zerver 에 '${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(ZER_FUNCS).map(n=>c.lib+'.'+n).join(', ')} · 값: ${c.lib}.peerOn("이름") · ${c.lib}.peerMsgs("이름"))`,c);params=sp.params;target={mod:'jawbreaker',name:c.name};}
       else if(al===COL_ID){
@@ -2597,6 +2621,7 @@ function buildProgram(files,mainPath){
       /*LITE-START*/if(s.lib==='Locmitt')throw new JBError('Locmitt (같은 게임끼리 주고받기) 는 JawBreaker Dev. 로 만든 EXE · HTML · APK 에서만 쓸 수 있습니다 (JawBreaker Lite 에는 온라인 기능이 없습니다)',s.line,mod.file);/*LITE-END*/
       if(s.lib===ZER_ID){mod.uses[s.alias]=ZER_ID;continue;}
       if(s.lib===STORE_ID){mod.uses[s.alias]=STORE_ID;continue;}
+      if(s.lib===PJ_ID){mod.uses[s.alias]=PJ_ID;continue;}
       if(s.lib===DIS_ID){mod.uses[s.alias]=DIS_ID;continue;}
       if(s.lib===OJE_ID){mod.uses[s.alias]=OJE_ID;continue;}
       if(s.lib===COL_ID){mod.uses[s.alias]=COL_ID;continue;}
@@ -2620,7 +2645,7 @@ function buildProgram(files,mainPath){
     /*LITE-START*/if(!paths&&id.startsWith('src_'))throw new JBError('C · C++ 하위 언어 (Use c · Use cpp) 는 JawBreaker Dev. 에서만 쓸 수 있습니다',fromLine,fromFile);/*LITE-END*/
     /*LITE-START*/if(!paths&&Object.keys(files).some(f=>f.toLowerCase()==='lib/'+id.toLowerCase()+'.jbx'||f.toLowerCase()==='ext/'+id.toLowerCase()+'.jbx'))throw new JBError(`라이브러리 '${id}' 은(는) JawBreaker Dev. 에서만 쓸 수 있습니다 (JawBreaker Lite 에서는 사용자 라이브러리가 봉인되어 있습니다)`,fromLine,fromFile);/*LITE-END*/
     if(!paths&&id.startsWith('src_'))throw new JBError('C · C++ 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build) 로 실행하면 같이 컴파일합니다',fromLine,fromFile);
-    if(!paths){const bi=['jawbreaker',ZER_ID,STORE_ID,DIS_ID,OJE_ID,COL_ID,CAN_ID,MAG_ID,SND_ID,CAM_ID,YUN_ID,BOX_ID,WAK_ID,FLW_ID,SFK_ID].find(x=>x.toLowerCase()===id.toLowerCase());   // (0.9.10) 대소문자만 틀린 기본 라이브러리 (Use objector)
+    if(!paths){const bi=['jawbreaker',ZER_ID,STORE_ID,PJ_ID,DIS_ID,OJE_ID,COL_ID,CAN_ID,MAG_ID,SND_ID,CAM_ID,YUN_ID,BOX_ID,WAK_ID,FLW_ID,SFK_ID].find(x=>x.toLowerCase()===id.toLowerCase());   // (0.9.10) 대소문자만 틀린 기본 라이브러리 (Use objector)
       if(bi)throw new JBError(`라이브러리 id '${id}' 은(는) 없습니다 — 대소문자가 다릅니다: 'Use ${bi} call …;' 로 씁니다`,fromLine,fromFile);}
     if(!paths)throw new JBError(`라이브러리 id '${id}' 을(를) 찾을 수 없습니다 (lib/ 폴더의 .jbl 파일 맨 위에 'Lib id ${id};' 가 있어야 합니다)`,fromLine,fromFile);
     if(paths.length>1)throw new JBError(`라이브러리 id '${id}' 이(가) 여러 파일에 중복되었습니다: ${paths.join(', ')}`,fromLine,fromFile);
@@ -5943,6 +5968,36 @@ async function execProgram(prog,io,ctl){
     if(typeof v!=='number')throw rt(`저장된 값 ${jbJson(v)} 은(는) 숫자가 아니라 ${ty} 변수 '${c.asName}' 에 넣을 수 없습니다`,c);
     return ty==='int'?Math.trunc(v)|0:ty==='bit'?(v!==0?1:0):v;
   }
+  // ---- (0.10.0a) PageJaw — 페이지 모델 (EXE page.c 와 같은 규칙) · 그리기는 io.dis.page (진짜 HTML 요소) ----
+  const PG={items:[],bg:'#ffffff',fg:'#1f2328',title:'',scrollId:'',scrollSeq:0};
+  const pjFind=id=>PG.items.find(x=>x.id===id)||null;
+  function pjPush(){if(PG.items.some(x=>x.k===6))disOn=true;   // 게임 칸이 있으면 화면이 열린 것 (dis.displayX · Y = 칸 크기 · EXE 와 같음)
+    if(io.dis&&io.dis.page){if(PG.items.length&&!io.dis.isOpen())io.dis.open();io.dis.page(PG,id=>{const it=pjFind(id);if(it&&it.k===4)it.clicks++;},p=>{const k=normPath(p);return prog.files[k]||'';});}}
+  function pjCall(n,c,env){
+    const A=c.args,S=i=>String(ev(A[i],env));
+    const add=(k,id)=>{if(id!==null){if(!id)throw rt('PageJaw 의 id 가 비었습니다',c);if(pjFind(id))throw rt(`PageJaw 에 이미 '${id}' 이(가) 있습니다 — 다른 id 를 쓰거나 setText 로 바꾸십시오`,c);}
+      if(k===6){const o=PG.items.find(x=>x.k===6);if(o)throw rt(`게임 화면 칸 (addCanvas) 은 페이지에 하나만 둡니다 (이미 '${o.id}')`,c);}
+      const it={k,id:id||'',text:'',url:'',color:'',w:0,h:0,clicks:0};PG.items.push(it);return it;};
+    const need=id=>{const it=pjFind(id);if(!it)throw rt(`PageJaw 에 '${id}' 이(가) 없습니다`,c);return it;};
+    switch(n){
+      case 'addTitle':case 'addText':case 'addButton':{const id=S(0),t=S(1);add(n==='addTitle'?0:n==='addText'?1:4,id).text=t;break;}
+      case 'addLink':{const id=S(0),t=S(1),u=S(2),it=add(3,id);it.text=t;it.url=u;break;}
+      case 'addImage':{const id=S(0),u=S(1),w=+ev(A[2],env),it=add(2,id);it.url=u;it.w=w>0?Math.floor(w):0;break;}
+      case 'addSpace':{const h=+ev(A[0],env);add(5,null).h=Math.min(4000,h>0?Math.floor(h):0);break;}
+      case 'addCanvas':{const id=S(0),m=ev(A[1],env),d=m&&(m.d||(m.items&&m.items.map(Number)))||[],w=Math.floor(+d[0]),h=Math.floor(+d[1]);
+        if(!(d.length>=2))throw rt('addCanvas 의 둘째 값은 [너비, 높이] 입니다',c);
+        if(!(w>=16&&h>=16&&w<=4096&&h<=4096))throw rt(`addCanvas 크기는 16 ~ 4096 px 입니다 (받은 값: [${w}, ${h}])`,c);
+        const it=add(6,id);it.w=w;it.h=h;break;}
+      case 'setText':{const id=S(0),t=S(1);need(id).text=t;break;}
+      case 'setColor':{const id=S(0),col=parseColor(ev(A[1],env),A[1]);need(id).color=col;break;}
+      case 'removeItem':{const id=S(0),i=PG.items.findIndex(x=>x.id===id);if(i>=0)PG.items.splice(i,1);break;}
+      case 'clearPage':PG.items=[];break;
+      case 'setPageTitle':PG.title=S(0);break;
+      case 'setPageColor':{const b=parseColor(ev(A[0],env),A[0]),f=parseColor(ev(A[1],env),A[1]);PG.bg=b;PG.fg=f;break;}
+      case 'scrollTo':{const id=S(0);need(id);PG.scrollId=id;PG.scrollSeq++;break;}
+    }
+    pjPush();
+  }
   function storeCall(n,c,env){
     const nm=String(ev(c.args[0],env)),k=storeCol(nm,c),at=key=>k.pairs.items.findIndex(p=>p.items[0]===key);
     switch(n){
@@ -6007,6 +6062,7 @@ async function execProgram(prog,io,ctl){
         if(e.wakQ)return wakQuery(e,env);
         if(e.flQ)return fluCount(e,env);
         if(e.sfQ)return sfkQuery(e,env);
+        if(e.pjQ){const it=pjFind(String(ev(e.args[0],env)));if(it&&it.clicks>0){it.clicks--;return 1;}return 0;}
         if(e.storeQ){const k=storeCol(String(ev(e.args[0],env)),e);if(e.storeQ==='has')return k.pairs.items.some(p=>p.items[0]===String(ev(e.args[1],env)))?1:0;return e.storeQ==='count'?k.pairs.items.length:k.items.items.length;}
         if(e.peerQ){const P=peers.get(String(ev(e.args[0],env)));const q=e.peerQ;   // 웹에는 서버가 없음: clients 0 · ping -1 · conns [] · stats = 연결 상태만
           if(q==='peerOn')return P&&P.st===1?1:0;if(q==='peerMsgs')return P?P.q.length:0;if(q==='clients')return 0;if(q==='ping'){if(!P)return -1;if(!P.pingT){P.pingT=setInterval(()=>peerPing(P),2000);peerPing(P);}return P.rtt;}   // 클라이언트: 서버까지 (처음 물을 때 재기 시작 · 2초마다)
@@ -6104,6 +6160,7 @@ async function execProgram(prog,io,ctl){
         /*DEV-START*/if(e.mod==='@ext')return JBEXT.val(e.ext,e.name,e.ty,e);/*DEV-END*/
         if(e.mod==='jawbreaker')return jawNow(e.name);
         if(e.mod===BOX_ID)return JOOK_ROT?1:0;
+        if(e.mod===PJ_ID){const v=io.dis&&io.dis.pageView?io.dis.pageView():[0,0];return v[e.name==='viewingX'?0:1];}
         if(e.mod==='@dbg'){const d=dbgs.get(e.lib);if(e.name==='bugOn')return d&&d.on?1:0;if(e.name==='bugMsg')return d?d.msg:'';if(e.name==='bugLine')return d?d.line:0;if(e.name==='bugFile')return d?d.file:'';return d&&d.running>0&&!d.tk.dead?1:0;}
         if(e.mod===CAN_ID){   // can.ScreenClicked · can.MouseX · can.MouseY · can.SceneName
           if(e.name==='SceneName')return sceneOn?sceneNameOf.get(curScene)||'':'';
@@ -6721,6 +6778,7 @@ async function execProgram(prog,io,ctl){
     const t=c.target;selfNow=env.self;
     /*DEV-START*/if(t.mod==='@ext'){const r=JBEXT.call(t.lib,t.name,c.args.map((x,i)=>jbxArg(t.name,i,t.spec[i],ev(x,env),m=>rt(m,x))),c);return c.extRet?r:undefined;}/*DEV-END*/   // 식 안이면 돌려준 값 · 문장이면 버림
     if(t.mod==='store')return storeCall(t.name,c,env);   // Use Store call db;
+    if(t.mod===PJ_ID)return pjCall(t.name,c,env);   // PageJaw (스크롤 페이지)
     if(t.mod===YUN_ID)return yunCall(c,env,t.name);
     if(t.mod===BOX_ID)return boxCall(c,env,t.name);
     if(t.mod===FLW_ID)return fluCall(c,env,t.name);   // Fluwery (액체)
@@ -8207,6 +8265,7 @@ function genC(prog){
       case 'call':{
         const t=s.target;
         if(t.mod==='store')throw new JBError(`C 변환은 아직 Store (저장) 를 지원하지 않습니다 (편집기 · HTML · EXE 에서만 실행됨)`,s.line,s.file);
+        if(t.mod===PJ_ID)throw new JBError(`C 변환은 아직 PageJaw (스크롤 페이지) 를 지원하지 않습니다 (편집기 · HTML 에서만 실행됨)`,s.line,s.file);
         if(t.mod==='jawbreaker'){
           if(t.name==='log'||t.name==='print'){
             const a=s.args[0];
@@ -11304,7 +11363,7 @@ function acSyms(path){
   const o=acSymsOf(raw);AC_SYMS.set(path,{raw,o});return o;
 }
 function acCanonLib(id){   // (0.9.10) 대소문자만 틀린 기본 라이브러리 (use objector) 도 별칭. 목록 — 실행은 검사가 고치라고 알려 줌 (Dev. 와 같음)
-  const bi=['jawbreaker',ZER_ID,STORE_ID,DIS_ID,OJE_ID,COL_ID,CAN_ID,MAG_ID,SND_ID,CAM_ID,YUN_ID,BOX_ID,WAK_ID,FLW_ID,SFK_ID].find(x=>x.toLowerCase()===id.toLowerCase());
+  const bi=['jawbreaker',ZER_ID,STORE_ID,PJ_ID,DIS_ID,OJE_ID,COL_ID,CAN_ID,MAG_ID,SND_ID,CAM_ID,YUN_ID,BOX_ID,WAK_ID,FLW_ID,SFK_ID].find(x=>x.toLowerCase()===id.toLowerCase());
   return bi||id;
 }
 function acSymsOf(raw){
@@ -11661,7 +11720,7 @@ function acCompute(){
   if(head.endsWith('.'))return null;
   // Use …
   if(/^\s*[Uu]se\s+$/.test(head)){
-    const libs=[['jawbreaker','jaw','기본 라이브러리'],[ZER_ID,'zer','네트워크 · 서버 · 웹 API'],[STORE_ID,'db','저장 (서버 데이터)'],[DIS_ID,'dis','디스플레이 라이브러리'],[COL_ID,'col','DisPlayer 하위 · 속도'],[CAN_ID,'can','DisPlayer 하위 · 입력'],[MAG_ID,'mag','DisPlayer 하위 · 이미지 · 소리 파일'],[SND_ID,'sou','Magellan 하위 · 소리'],[CAM_ID,'seo','Canvas 하위 · 카메라'],[OJE_ID,'oje','3D (DisPlayer 와 같이 못 씀)'],[YUN_ID,'yun','obJector 하위 · 3D 카메라'],[BOX_ID,'jook','obJector 하위 · 3D 충돌'],[WAK_ID,'wak','DisPlayer · obJector 하위 · 말랑함'],[FLW_ID,'fl','obJector 하위 · 액체'],[SFK_ID,'sf','DisPlayer · obJector 하위 · 기체 · 연기'],...[...idx.keys()].map(i=>[i,i.slice(0,1).toLowerCase(),idx.get(i).path])];
+    const libs=[['jawbreaker','jaw','기본 라이브러리'],[ZER_ID,'zer','네트워크 · 서버 · 웹 API'],[STORE_ID,'db','저장 (서버 데이터)'],[PJ_ID,'pj','스크롤 페이지 (글 · 그림 · 단추 · 게임 칸)'],[DIS_ID,'dis','디스플레이 라이브러리'],[COL_ID,'col','DisPlayer 하위 · 속도'],[CAN_ID,'can','DisPlayer 하위 · 입력'],[MAG_ID,'mag','DisPlayer 하위 · 이미지 · 소리 파일'],[SND_ID,'sou','Magellan 하위 · 소리'],[CAM_ID,'seo','Canvas 하위 · 카메라'],[OJE_ID,'oje','3D (DisPlayer 와 같이 못 씀)'],[YUN_ID,'yun','obJector 하위 · 3D 카메라'],[BOX_ID,'jook','obJector 하위 · 3D 충돌'],[WAK_ID,'wak','DisPlayer · obJector 하위 · 말랑함'],[FLW_ID,'fl','obJector 하위 · 액체'],[SFK_ID,'sf','DisPlayer · obJector 하위 · 기체 · 연기'],...[...idx.keys()].map(i=>[i,i.slice(0,1).toLowerCase(),idx.get(i).path])];
     /*DEV-START*/for(const id of jbxAcLibs().keys())libs.push([id,id.slice(0,3).toLowerCase(),tr('사용자 라이브러리')]);/*DEV-END*/
     return R(libs.map(([id,al,d])=>AC_I(id,'module',d,after.trim()?id:`${id} call \${${al}};`)),true);
   }
@@ -12054,8 +12113,9 @@ const disUI=(()=>{
   let resol=0;
   // 화면 위치 · 크기는 한 번 재서 기억 (크기가 바뀔 때만 다시 잼) — 포인터 이벤트 · 그리기마다 레이아웃을 다시 계산하지 않게 (버튼 입력 시 프레임 드롭)
   let geo=null;
+  let pjOn=false,pjRoot=null,pjCol=null,pjLast=0;const pjEls=new Map(),areaHome=[area.parentNode,area.nextSibling];   // (0.10.0a) PageJaw: 페이지 모드 (화면 영역 = addCanvas 칸)
   const geom=()=>{if(!geo){const r=area.getBoundingClientRect(),er=el.getBoundingClientRect(),w=area.clientWidth,h=area.clientHeight,m=Math.min(w,h);
-    geo={l:r.left,t:r.top,w,h,u:resol>0&&m>0?m/resol:1,ox:r.left-er.left,oy:r.top-er.top,EW:el.clientWidth||w,EH:el.clientHeight||h};}return geo;};   // ox · oy · EW · EH: 디스플레이 전체 (패딩 포함) 안에서 화면 영역의 위치 · 전체 크기
+    geo=pjOn?{l:r.left,t:r.top,w,h,u:resol>0&&m>0?m/resol:1,ox:0,oy:0,EW:w,EH:h}:{l:r.left,t:r.top,w,h,u:resol>0&&m>0?m/resol:1,ox:r.left-er.left,oy:r.top-er.top,EW:el.clientWidth||w,EH:el.clientHeight||h};}return geo;};   // ox · oy · EW · EH: 디스플레이 전체 (패딩 포함) 안에서 화면 영역의 위치 · 전체 크기
   if(typeof ResizeObserver==='function')new ResizeObserver(()=>{geo=null;}).observe(area);
   const UN=()=>geom().u;
   const pMove=e=>{const g=geom(),u=g.u;mx=(e.clientX-g.l-g.w/2)/u;my=(g.h/2-(e.clientY-g.t))/u;};   // 오브젝트와 같은 좌표
@@ -12730,6 +12790,9 @@ const disUI=(()=>{
     paint();
   }
   addEventListener('resize',fitCanvas);
+  function pjScroll(){geo=null;}   // pj.viewingX · viewingY 는 pageView() 가 그때그때 잼   // 페이지를 스크롤하면 게임 칸 자리가 바뀜 (마우스 좌표)
+  function pjAreaHome(){area.style.display='none';areaHome[0].insertBefore(area,areaHome[1]);geo=null;}
+  function pjOff(){if(!pjOn)return;pjOn=false;el.classList.remove('pj');el.removeEventListener('scroll',pjScroll);if(area.parentNode!==areaHome[0])areaHome[0].insertBefore(area,areaHome[1]);area.style.display='';area.style.background='';pjRoot.remove();pjRoot=pjCol=null;pjEls.clear();pjLast=0;geo=null;}
   if(window.visualViewport)visualViewport.addEventListener('resize',fitCanvas);
   return{
     open(){el.hidden=false;fitCanvas();const a=document.activeElement;if(a&&a.blur&&a!==document.body)a.blur();},
@@ -12756,7 +12819,7 @@ const disUI=(()=>{
     ptrLog(){return el.hidden?[]:ptrLog;},   // 포인터 누름 · 움직임 · 뗌 기록
     ptrNow(){return el.hidden?[]:[...ptrs].map(([id,q])=>[id,q[0],q[1]]);},   // 지금 누르고 있는 포인터 [id, x, y]
     size(){if(!el.hidden){const g=geom();last=[Math.round(g.w/g.u),Math.round(g.h/g.u)];}return last;},   // 화면 단위
-    color(h){if(h!==bgNow){bgNow=h;el.style.background=h;if(!el.hidden)paint();}if(!logoEl.hidden)logoEl.hidden=true;},   // 같은 값이면 DOM 을 건드리지 않음 · 캔버스 배경도 다시 칠함   // 색을 바꾸면 로고는 사라짐
+    color(h){if(h!==bgNow){bgNow=h;(pjOn?area:el).style.background=h;if(!el.hidden)paint();}if(!logoEl.hidden)logoEl.hidden=true;},   // 같은 값이면 DOM 을 건드리지 않음 · 캔버스 배경도 다시 칠함   // 색을 바꾸면 로고는 사라짐
     setupObject(){el.dataset.objects='on';},
     measure(t,size){mctx.font=TEXT_FONT(size/fontK().k);return mctx.measureText(String(t)).width;},   // 크기 = 글자 높이 → 글꼴 크기 = 크기 / k
     setFont(dataUrl){   // .ttf 를 읽어 글꼴로 등록 (다 읽으면 끝)
@@ -12772,8 +12835,35 @@ const disUI=(()=>{
       if(rq&&rqT!==ft)return;   // 이번 프레임 그리기가 아직 남아 있음
       paint();
     },
+    pageView(){return pjOn?[el.scrollLeft/Math.max(1,el.clientWidth),el.scrollTop/Math.max(1,el.clientHeight)]:[0,0];},   // (0.10.0a) 처음 0, 0 · 한 화면 = 1
+    page(P,click,src){   // (0.10.0a) PageJaw — 위에서 아래로 쌓는 진짜 HTML 요소 (글 고르기 · 복사 · 브라우저 스크롤) · 게임 화면 = addCanvas 칸
+      if(!pjOn){pjOn=true;el.classList.add('pj');logoEl.hidden=true;sizeEl.hidden=true;
+        pjRoot=document.createElement('div');pjRoot.className='pj-page';pjCol=document.createElement('div');pjCol.className='pj-col';pjRoot.appendChild(pjCol);el.appendChild(pjRoot);
+        el.addEventListener('scroll',pjScroll,{passive:true});area.style.display='none';area.style.background=bgNow||'#000';}
+      el.style.background=P.bg;pjRoot.style.color=P.fg;if(P.title)document.title=P.title;
+      const keep=new Set();let hasCv=false;
+      P.items.forEach((it,i)=>{
+        const key=it.id||'#'+i;keep.add(key);let e=pjEls.get(key);
+        if(!e||+e.dataset.kind!==it.k){if(e&&e.contains(area))pjAreaHome();if(e)e.remove();
+          e=document.createElement(['h1','p','img','a','button','div','div'][it.k]);e.dataset.kind=it.k;e.className='pj-'+['title','text','img','link','btn','space','cv'][it.k];
+          if(it.k===3){e.target='_blank';e.rel='noopener';}if(it.k===4){e.type='button';e.onclick=()=>click(e.dataset.id);}if(it.k===2)e.alt='';
+          pjEls.set(key,e);}
+        e.dataset.id=it.id;
+        if(it.k===0||it.k===1){e.textContent=it.text;e.style.color=it.color||'';}
+        else if(it.k===2){const u=/^(https?:|data:|blob:)/i.test(it.url)?it.url:src(it.url);if(e.getAttribute('src')!==u)e.src=u;e.style.width=it.w>0?it.w+'px':'';}
+        else if(it.k===3){e.textContent=it.text;e.href=it.url;e.style.color=it.color||'#0969da';}
+        else if(it.k===4){e.textContent=it.text;e.style.background=it.color||'#2f81f7';}
+        else if(it.k===5)e.style.height=it.h+'px';
+        else if(it.k===6){hasCv=true;e.style.width=it.w+'px';e.style.aspectRatio=it.w+' / '+it.h;if(area.parentNode!==e){e.appendChild(area);}area.style.display='';geo=null;}
+        pjCol.appendChild(e);
+      });
+      for(const [k,e] of pjEls)if(!keep.has(k)){if(e.contains(area))pjAreaHome();e.remove();pjEls.delete(k);}
+      if(!hasCv)area.style.display='none';
+      fitCanvas();
+      if(P.scrollSeq!==pjLast){pjLast=P.scrollSeq;const t=pjEls.get(P.scrollId);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});}
+    },
     setTicker(fn){ticker=fn;if(!rq){tickLast=performance.now();rq=requestAnimationFrame(frame);}},
-    reset(){/*DEV-START*/if(typeof JBEXT!=='undefined')JBEXT.kept=[];/*DEV-END*/userFont='';killTicker();showCol=false;pDown=0;tapF=-9;mx=0;my=0;mIn=false;sizeEl.hidden=false;el.hidden=true;el.style.background='#000';bgNow='#000';logoEl.hidden=false;geo=null;delete el.dataset.objects;last=[0,0];objs=[];
+    reset(){pjOff();/*DEV-START*/if(typeof JBEXT!=='undefined')JBEXT.kept=[];/*DEV-END*/userFont='';killTicker();showCol=false;pDown=0;tapF=-9;mx=0;my=0;mIn=false;sizeEl.hidden=false;el.hidden=true;el.style.background='#000';bgNow='#000';logoEl.hidden=false;geo=null;delete el.dataset.objects;last=[0,0];objs=[];
       const c=C2();c.setTransform(1,0,0,1,0,0);c.fillStyle='#000';c.fillRect(0,0,cv.width,cv.height);}
   };
 })();

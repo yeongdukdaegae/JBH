@@ -2462,6 +2462,7 @@ static void pagePaint(void) {
     { const char *t = pg_title(); if (t && win && (!pgTitleNow || strcmp(t, pgTitleNow))) { free(pgTitleNow); pgTitleNow = jb_strdup(t); SDL_SetWindowTitle(win, t); } }
     { int sq; const char *sid = pg_scroll_req(&sq); if (sq != pgScrollSeq) { pgScrollSeq = sq; for (int i = 0; sid && i < NPB; i++) if (PB[i].id && !strcmp(PB[i].id, sid)) { pgScroll = 0; pgScrollBy(PB[i].y - 16 * k); break; } } }
     pgScroll = fmax(0, fmin(pgMaxScroll(), pgScroll));
+    pg_view_set(0, H > 0 ? pgScroll / H : 0);   /* pj.viewingY = 스크롤 / 창 높이 (가로 스크롤은 없음 → viewingX 0) */
     PgBox *cv = NULL; for (int i = 0; i < NPB; i++) if (PB[i].kind == PG_CANVAS) cv = &PB[i];
     if (cv) {   /* 게임 화면: 칸 크기의 판에 그림 */
         int cw = (int)fmax(16, cv->w + .5), ch = (int)fmax(16, cv->h + .5);

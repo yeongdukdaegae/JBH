@@ -42,7 +42,7 @@ export async function load(bytes, io = {}) {
   const G = makeGfx(io, () => mem, p => cstr(p), n => ex.jbw_alloc(n));
   const N = makeNet(() => mem, p => cstr(p), () => t0.now());
   const files = new Map();   // 프로젝트 파일 (PageJaw 의 addImage 가 그림 주소로 씀)
-  const PJ = makePage(io, files, id => { const p = str(id); try { ex.jbw_page_click(p); } finally { ex.jbw_free(p); } });
+  const PJ = makePage(io, files, id => { const p = str(id); try { ex.jbw_page_click(p); } finally { ex.jbw_free(p); } }, (x, y) => ex.jbw_page_view?.(x, y));
   // ---- 코루틴 ----
   const ABUF = { size: 0 };
   let state = 0;   // 0 보통 · 1 풀는 중 · 2 되감는 중
@@ -198,7 +198,7 @@ function keySym(code) {
 // (0.10.0a) PageJaw (page.c) — 위에서 아래로 쌓는 스크롤 페이지를 진짜 HTML 요소로 (글 고르기 · 복사 · 브라우저 스크롤)
 //   JSON = [[배경, 글자색, 제목, scrollTo id, scrollTo 차례], [종류, id, 글, 주소, 색, 너비, 높이], ...] · 종류 0 제목 1 글 2 그림 3 링크 4 단추 5 빈칸 6 게임 칸
 //   게임 칸 (addCanvas) = io.canvas 를 그 자리로 옮김 (크기 = CSS px · 그림 크기는 measure 가 따라감) · 칸이 없으면 게임 화면을 숨김
-function makePage(io, files, click) {
+function makePage(io, files, click, view) {
   const doc = typeof document !== 'undefined' ? document : null, cv = io.canvas || null;
   let root = null, col = null, lastScroll = 0; const els = new Map(), urls = new Map();
   const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml' };
@@ -215,6 +215,9 @@ function makePage(io, files, click) {
     root.style.cssText = 'min-height:100vh;box-sizing:border-box;padding:24px 24px 64px;font:17px/27px system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif;';
     col = doc.createElement('div'); col.style.cssText = 'max-width:720px;margin:0 auto;'; root.appendChild(col);
     b.insertBefore(root, b.firstChild);
+    // pj.viewingX · viewingY = 지금 보는 자리 (처음 0, 0 · 한 화면 = 창 너비 · 높이 = 1)
+    const win = doc.defaultView, sv = () => view(win.scrollX / Math.max(1, win.innerWidth), win.scrollY / Math.max(1, win.innerHeight));
+    win.addEventListener('scroll', sv, { passive: true }); win.addEventListener('resize', sv); sv();
   }
   function make(k, it) {
     let e;
