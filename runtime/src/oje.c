@@ -1025,8 +1025,13 @@ static Model3 *farTree(int kind) {   /* 아주 멀리 (화면 30 픽셀 아래):
     int T = mbPart(&b, kind == 1 ? "#cfc8b8" : "#5a4632"), L = mbPart(&b, kind == 0 ? "#3f6a2c" : kind == 1 ? "#6b9440" : kind == 2 ? "#2e4f2c" : "#41692f");
     if (kind == 2) { bCyl(&b, T, -0.15, 2.0, 0.26, 0.2, 5); bCyl(&b, L, 1.4, 6.6, 3.3, 0, 7); bCyl(&b, L, 5.0, 9.9, 1.9, 0, 6); }
     else if (kind == 3) { double c[3] = {0, 0.75, 0}; bIcoN(&b, L, c, 0.95, 0.75, 0.12, 31, 0); }
-    else if (kind == 1) { bCyl(&b, T, -0.15, 4.5, 0.16, 0.1, 5); double c[3] = {0, 6.4, 0}; bIcoN(&b, L, c, 2.3, 1.25, 0.15, 13, 1); }
-    else { bCyl(&b, T, -0.15, 3.4, 0.34, 0.24, 5); double c[3] = {0, 5.6, 0}; bIcoN(&b, L, c, 3.6, 0.75, 0.15, 11, 1); }
+    else {   /* 활엽수: 수관 = 작은 덩어리 일곱 (가운데 + 둘레 여섯 · 짙은 색 / 옅은 색) — 덩어리 하나면 막대사탕처럼 보임 */
+        int L2 = mbPart(&b, kind == 0 ? "#557f36" : "#85aa52");
+        double cy = kind == 0 ? 5.6 : 6.4, R = kind == 0 ? 3.6 : 2.3, sy = kind == 0 ? 0.75 : 1.25;
+        if (kind == 0) bCyl(&b, T, -0.15, 3.4, 0.34, 0.24, 5); else bCyl(&b, T, -0.15, 4.5, 0.16, 0.1, 5);
+        double c0[3] = {0, cy + 0.15 * R * sy, 0}; bIcoN(&b, L, c0, 0.62 * R, sy, 0.2, 11 + kind, 0);
+        for (int k = 0; k < 6; k++) { double a = k * 1.0472 + 0.4 * kind, c[3] = {cos(a) * 0.55 * R, cy + ((k & 1) ? 0.25 : -0.2) * R * sy, sin(a) * 0.55 * R}; bIcoN(&b, (k & 1) ? L2 : L, c, (0.5 + 0.06 * (k % 3)) * R, sy, 0.25, 21 + k * 7 + kind, 0); }
+    }
     free(b.capt); m->own = 1; return m;
 }
 static Model3 *realTree(int kind, int lo) {

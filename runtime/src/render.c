@@ -1067,7 +1067,7 @@ Model3 *m3_cube(void) {
     }
     return &M;
 }
-typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay, seq; float cz[3]; unsigned char fr; } Tri3;   /* (0.10.1) fr = GL 에서 차례가 상관없음 (1 = 불투명 · 2 = 잘라내는 텍스쳐 (투명 / 불투명뿐 · 내장 잎)) → 텍스쳐끼리 모아 한 번에 */   /* cz = 꼭짓점의 카메라 깊이 (GLManager 의 깊이 버퍼 · 원근 보정) */   /* seq = 넣은 차례 (깊이가 같으면 먼저 넣은 것부터 — 안개 덧칠이 제 면 바로 뒤에) */   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
+typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay, seq; float cz[3]; unsigned char fr, gd, fg[3]; } Tri3;   /* (0.10.1) fr = GL 에서 차례가 상관없음 (1 = 불투명 · 2 = 잘라내는 텍스쳐 (투명 / 불투명뿐 · 내장 잎)) → 텍스쳐끼리 모아 한 번에 */   /* cz = 꼭짓점의 카메라 깊이 (GLManager 의 깊이 버퍼 · 원근 보정) */   /* seq = 넣은 차례 (깊이가 같으면 먼저 넣은 것부터 — 안개 덧칠이 제 면 바로 뒤에) */   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
 /* 누르기 (can.obj.id.isMouseTouched · 버튼): 그린 앞면 삼각형 (화면 픽셀) 과 그 면 · 모델 */
 typedef struct { struct Obj *face, *model; float x[3], y[3], depth, ymax; int lay; } Hit3;   /* lay = 그리는 층 (바닥은 그 위의 것보다 먼저 그리므로 누르기도 위의 것이 이김) */
 static Hit3 *H3; static int nH3, capH3;
@@ -1084,7 +1084,7 @@ struct Obj *rd_pick3d(double ux, double uy, struct Obj **model) {   /* 화면 �
     return best ? best->face : NULL;
 }
 static Tri3 *T3B; static int nT3B, capT3B; static long R3_BAT;   /* GL 그리기 묶음 수 (JDH_R3_STATS) */
-static Tri3 *triPush(void) { if (nT3B == capT3B) { capT3B = capT3B ? capT3B * 2 : 1024; T3B = jb_realloc(T3B, sizeof(Tri3) * capT3B); } T3B[nT3B].seq = nT3B; return &T3B[nT3B++]; }
+static Tri3 *triPush(void) { if (nT3B == capT3B) { capT3B = capT3B ? capT3B * 2 : 1024; T3B = jb_realloc(T3B, sizeof(Tri3) * capT3B); } T3B[nT3B].seq = nT3B; T3B[nT3B].fg[0] = T3B[nT3B].fg[1] = T3B[nT3B].fg[2] = 0; return &T3B[nT3B++]; }
 static __attribute__((unused)) int triCmp(const void *a, const void *b) { const Tri3 *A = a, *B = b; if (A->lay != B->lay) return A->lay - B->lay; float x = A->depth, y = B->depth; if (x != y) return x < y ? 1 : -1; return A->seq - B->seq; }
 static int *T3O;   /* 정렬한 차례 (triSort) — 88 바이트 구조체를 두 번 옮기지 않고 번호만 */
 enum { TXH = 8192 }; static uintptr_t TXK[TXH]; static int TXV[TXH], nTX;   /* 텍스쳐 → 차례 번호 (프레임마다 새로) */
@@ -1135,7 +1135,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
     const CV *s[3] = {a, b, c}; double fg[3] = {0, 0, 0}; int fog = 0;
     if (OJE_EXR > 0) {
         for (int i = 0; i < 3; i++) { fg[i] = exFog(sqrt(dot3(s[i]->c, s[i]->c))); if (fg[i] > 0) fog = 1; }
-        if (t && T3_IMG) {   /* 흐린 단계: 모델의 가장 가까운 거리 / EXR 이 2 배가 될 때마다 한 단계 */
+        if (t && T3_IMG && !(GLON && T3_FR == 2)) {   /* 흐린 단계: 모델의 가장 가까운 거리 / EXR 이 2 배가 될 때마다 한 단계 · GL 의 잘라내는 잎 텍스쳐는 그대로 (흐리면 반투명 테두리가 얼룩덜룩) */
             if (T3_ND > OJE_EXR) { int L = 1 + (int)floor(log2(T3_ND / OJE_EXR)); t = imgTexLod(T3_IMG, L); }
         }
     }
@@ -1148,6 +1148,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
         if (fog) {   /* 색만 있으면 안개색으로 섞음 · 텍스쳐면 어둡게 한 뒤 안개색 삼각형을 덧칠 (SDL 의 곱하기만으로는 밝은 안개를 못 냄) */
             double f = fg[i];
             if (!t) { cc.r = (Uint8)(cb.r * (1 - f) + EXF[0] * f + 0.5); cc.g = (Uint8)(cb.g * (1 - f) + EXF[1] * f + 0.5); cc.b = (Uint8)(cb.b * (1 - f) + EXF[2] * f + 0.5); }
+            else if (GLON) T->fg[i] = (unsigned char)(f * 255 + 0.5);   /* (0.10.1) GL: 셰이더가 픽셀마다 안개색으로 섞음 (덧칠 삼각형 없음 · 잎 모양 그대로) */
             else { cc.r = (Uint8)(cb.r * (1 - f) + 0.5); cc.g = (Uint8)(cb.g * (1 - f) + 0.5); cc.b = (Uint8)(cb.b * (1 - f) + 0.5); }
         }
         if (T3_GASV) {   /* SteamFunk 층: u = 투명도 (0 ~ 1) · v = 뜨거움 (0 ~ 1) — 기본색 ↔ 뜨거운 색 */
@@ -1160,7 +1161,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
         double u = s[i]->u, v = s[i]->v; if (uvm) { if (uvm[4]) u = 1 - u; if (uvm[5]) v = 1 - v; u = (uvm[0] + u * uvm[2]) / uvm[6]; v = (uvm[1] + v * uvm[3]) / uvm[7]; }
         T->v[i].tex_coord.x = (float)u; T->v[i].tex_coord.y = (float)v; T->cz[i] = (float)s[i]->c[2];
     }
-    if (fog && t) {
+    if (fog && t && !GLON) {
         Tri3 base = *T, *O = triPush(); int sq = O->seq; *O = base; O->seq = sq; O->t = NULL; O->fr = 0;
         for (int i = 0; i < 3; i++) { O->v[i].color.r = (Uint8)EXF[0]; O->v[i].color.g = (Uint8)EXF[1]; O->v[i].color.b = (Uint8)EXF[2]; O->v[i].color.a = (Uint8)(fg[i] * col.a + 0.5); }
     }
@@ -1707,20 +1708,21 @@ static void gasPass(DrawList *dl) {
 #include <SDL_opengl.h>
 static struct {
     const GLubyte *(APIENTRY *GetString)(GLenum); void (APIENTRY *GetIntegerv)(GLenum, GLint *); GLboolean (APIENTRY *IsEnabled)(GLenum);
-    void (APIENTRY *Enable)(GLenum); void (APIENTRY *Disable)(GLenum); void (APIENTRY *DepthMask)(GLboolean); void (APIENTRY *DepthFunc)(GLenum);
+    void (APIENTRY *Enable)(GLenum); void (APIENTRY *Disable)(GLenum); void (APIENTRY *PolygonOffset)(GLfloat, GLfloat); void (APIENTRY *DepthMask)(GLboolean); void (APIENTRY *DepthFunc)(GLenum);
     void (APIENTRY *Clear)(GLbitfield); void (APIENTRY *ClearDepth)(GLdouble); void (APIENTRY *Viewport)(GLint, GLint, GLsizei, GLsizei); void (APIENTRY *DrawArrays)(GLenum, GLint, GLsizei);
     void (APIENTRY *EnableClientState)(GLenum); void (APIENTRY *BindTexture)(GLenum, GLuint); void (APIENTRY *DisableClientState)(GLenum);
     PFNGLBLENDFUNCSEPARATEPROC BlendFuncSeparate; PFNGLACTIVETEXTUREPROC ActiveTexture;
     PFNGLCREATESHADERPROC CreateShader; PFNGLSHADERSOURCEPROC ShaderSource; PFNGLCOMPILESHADERPROC CompileShader; PFNGLGETSHADERIVPROC GetShaderiv; PFNGLGETSHADERINFOLOGPROC GetShaderInfoLog;
     PFNGLCREATEPROGRAMPROC CreateProgram; PFNGLATTACHSHADERPROC AttachShader; PFNGLBINDATTRIBLOCATIONPROC BindAttribLocation; PFNGLLINKPROGRAMPROC LinkProgram; PFNGLGETPROGRAMIVPROC GetProgramiv;
-    PFNGLUSEPROGRAMPROC UseProgram; PFNGLGETUNIFORMLOCATIONPROC GetUniformLocation; PFNGLUNIFORM1IPROC Uniform1i; PFNGLUNIFORM2FPROC Uniform2f; PFNGLUNIFORM4FPROC Uniform4f;
+    PFNGLUSEPROGRAMPROC UseProgram; PFNGLGETUNIFORMLOCATIONPROC GetUniformLocation; PFNGLUNIFORM1IPROC Uniform1i; PFNGLUNIFORM2FPROC Uniform2f; PFNGLUNIFORM3FPROC Uniform3f; PFNGLUNIFORM4FPROC Uniform4f;
     PFNGLGENBUFFERSPROC GenBuffers; PFNGLBINDBUFFERPROC BindBuffer; PFNGLBUFFERDATAPROC BufferData;
     PFNGLENABLEVERTEXATTRIBARRAYPROC EnableVertexAttribArray; PFNGLDISABLEVERTEXATTRIBARRAYPROC DisableVertexAttribArray; PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer;
 } G;
-static GLuint glProg, glVbo; static GLint glUvp, glUpj, glUtex, glUts;
+static GLuint glProg, glVbo; static GLint glUvp, glUpj, glUtex, glUts, glUfg;
 #define GLA_P 1   /* 1 · 6 · 7: NVIDIA 호환 프로파일에서 고정 기능 배열 (0 꼭짓점 · 3 색 · 8 텍스쳐) 과 겹치지 않는 번호 */
 #define GLA_C 6
 #define GLA_T 7
+#define GLA_F 11
 static GLuint glSh(GLenum ty, const char *src) {
     GLuint s = G.CreateShader(ty); G.ShaderSource(s, 1, &src, NULL); G.CompileShader(s); GLint ok = 0; G.GetShaderiv(s, GL_COMPILE_STATUS, &ok);
     if (!ok) { char lg[512] = ""; G.GetShaderInfoLog(s, sizeof lg, NULL, lg); rt_sys("GLManager: 셰이더 오류 — %s", lg); return 0; }
@@ -1729,35 +1731,35 @@ static GLuint glSh(GLenum ty, const char *src) {
 static int glInit(void) {
     SDL_RendererInfo ri; if (SDL_GetRendererInfo(ren, &ri) || !ri.name || strcmp(ri.name, "opengl")) { rt_sys("GLManager: OpenGL 그리기를 만들 수 없어 원래 그리기로 그립니다 (%s)", ri.name ? ri.name : "?"); return 0; }
 #define GLP(n) if (!(*(void **)&G.n = SDL_GL_GetProcAddress("gl" #n))) { rt_sys("GLManager: gl" #n " 이 없어 원래 그리기로 그립니다"); return 0; }
-    GLP(GetString) GLP(GetIntegerv) GLP(IsEnabled) GLP(Enable) GLP(Disable) GLP(DepthMask) GLP(DepthFunc) GLP(Clear) GLP(ClearDepth) GLP(Viewport) GLP(DrawArrays) GLP(EnableClientState) GLP(DisableClientState) GLP(BindTexture)
+    GLP(GetString) GLP(GetIntegerv) GLP(IsEnabled) GLP(Enable) GLP(Disable) GLP(PolygonOffset) GLP(DepthMask) GLP(DepthFunc) GLP(Clear) GLP(ClearDepth) GLP(Viewport) GLP(DrawArrays) GLP(EnableClientState) GLP(DisableClientState) GLP(BindTexture)
     const char *ver = (const char *)G.GetString(GL_VERSION); int ma = 0, mi = 0; if (!ver || sscanf(ver, "%d.%d", &ma, &mi) != 2 || ma * 10 + mi < 33) { rt_sys("GLManager: OpenGL %s — 3.3 이상이 아니라 원래 그리기로 그립니다", ver ? ver : "?"); return 0; }
     GLint db = 0; G.GetIntegerv(GL_DEPTH_BITS, &db); if (db < 16) { rt_sys("GLManager: 깊이 버퍼가 없어 (%d 비트) 원래 그리기로 그립니다", (int)db); return 0; }
     GLP(BlendFuncSeparate) GLP(ActiveTexture) GLP(CreateShader) GLP(ShaderSource) GLP(CompileShader) GLP(GetShaderiv) GLP(GetShaderInfoLog) GLP(CreateProgram) GLP(AttachShader) GLP(BindAttribLocation) GLP(LinkProgram) GLP(GetProgramiv)
-    GLP(UseProgram) GLP(GetUniformLocation) GLP(Uniform1i) GLP(Uniform2f) GLP(Uniform4f) GLP(GenBuffers) GLP(BindBuffer) GLP(BufferData) GLP(EnableVertexAttribArray) GLP(DisableVertexAttribArray) GLP(VertexAttribPointer)
+    GLP(UseProgram) GLP(GetUniformLocation) GLP(Uniform1i) GLP(Uniform2f) GLP(Uniform3f) GLP(Uniform4f) GLP(GenBuffers) GLP(BindBuffer) GLP(BufferData) GLP(EnableVertexAttribArray) GLP(DisableVertexAttribArray) GLP(VertexAttribPointer)
 #undef GLP
     static const char *VS =
-        "#version 120\nattribute vec3 aP; attribute vec4 aC; attribute vec2 aT; uniform vec2 uVp; uniform vec4 uPj; varying vec4 vC; varying vec2 vT;\n"
-        "void main() { float z = aP.z; gl_Position = vec4((aP.x * uPj.z / uVp.x * 2.0 - 1.0) * z, (1.0 - aP.y * uPj.w / uVp.y * 2.0) * z, z * uPj.x + uPj.y, z); vC = aC; vT = aT; }\n";
+        "#version 120\nattribute vec3 aP; attribute vec4 aC; attribute vec2 aT; attribute float aF; uniform vec2 uVp; uniform vec4 uPj; varying vec4 vC; varying vec2 vT; varying float vF;\n"
+        "void main() { float z = aP.z; gl_Position = vec4((aP.x * uPj.z / uVp.x * 2.0 - 1.0) * z, (1.0 - aP.y * uPj.w / uVp.y * 2.0) * z, z * uPj.x + uPj.y, z); vC = aC; vT = aT; vF = aF; }\n";
     static const char *FS =
-        "#version 120\nvarying vec4 vC; varying vec2 vT; uniform sampler2D uS; uniform int uTex; uniform vec2 uTs;\n"
-        "void main() { vec4 c = vC; if (uTex >= 1) c *= texture2D(uS, vT * uTs); if (uTex == 2) { if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; gl_FragColor = c; }\n";
+        "#version 120\nvarying vec4 vC; varying vec2 vT; varying float vF; uniform sampler2D uS; uniform int uTex; uniform vec2 uTs; uniform vec3 uFg;\n"
+        "void main() { vec4 c = vC; if (uTex >= 1) c *= texture2D(uS, vT * uTs); if (uTex == 2) { if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; c.rgb = mix(c.rgb, uFg, vF); gl_FragColor = c; }\n";
     GLuint v = glSh(GL_VERTEX_SHADER, VS), f = v ? glSh(GL_FRAGMENT_SHADER, FS) : 0; if (!f) return 0;
     glProg = G.CreateProgram(); G.AttachShader(glProg, v); G.AttachShader(glProg, f);
-    G.BindAttribLocation(glProg, GLA_P, "aP"); G.BindAttribLocation(glProg, GLA_C, "aC"); G.BindAttribLocation(glProg, GLA_T, "aT");
+    G.BindAttribLocation(glProg, GLA_P, "aP"); G.BindAttribLocation(glProg, GLA_C, "aC"); G.BindAttribLocation(glProg, GLA_T, "aT"); G.BindAttribLocation(glProg, GLA_F, "aF");
     G.LinkProgram(glProg); GLint ok = 0; G.GetProgramiv(glProg, GL_LINK_STATUS, &ok); if (!ok) { rt_sys("GLManager: 셰이더를 잇지 못해 원래 그리기로 그립니다"); return 0; }
-    glUvp = G.GetUniformLocation(glProg, "uVp"); glUpj = G.GetUniformLocation(glProg, "uPj"); glUtex = G.GetUniformLocation(glProg, "uTex"); glUts = G.GetUniformLocation(glProg, "uTs");
+    glUvp = G.GetUniformLocation(glProg, "uVp"); glUpj = G.GetUniformLocation(glProg, "uPj"); glUtex = G.GetUniformLocation(glProg, "uTex"); glUts = G.GetUniformLocation(glProg, "uTs"); glUfg = G.GetUniformLocation(glProg, "uFg");
     GLint pv; G.GetIntegerv(GL_CURRENT_PROGRAM, &pv); G.UseProgram(glProg); G.Uniform1i(G.GetUniformLocation(glProg, "uS"), 0); G.UseProgram((GLuint)pv);
     G.GenBuffers(1, &glVbo);
     rt_sys("GLManager: 3D 를 GPU 로 그립니다 (OpenGL %s · %s)", ver, (const char *)G.GetString(GL_RENDERER));
     return 1;
 }
-typedef struct { float x, y, z; Uint8 c[4]; float u, v; } GLV;
+typedef struct { float x, y, z; Uint8 c[4]; float u, v; Uint8 f[4]; } GLV;
 /* T3B (층 → 먼 것부터 정렬된 T3O 차례) 를 GL 로: 층이 바뀌면 깊이를 지움 (바닥 층은 원래처럼 그 위의 것보다 먼저) · 불투명은 깊이를 씀 · 반투명은 깊이 검사만 */
 static void glDraw3(void) {
     static GLV *VB; static int cap; int n3 = nT3B * 3;
     if (cap < n3) { cap = n3 + 3072; VB = jb_realloc(VB, sizeof(GLV) * cap); }
     float zmax = 1;
-    for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[T3O[i]]; GLV *o = &VB[i * 3]; for (int k = 0; k < 3; k++) { o[k].x = T->v[k].position.x; o[k].y = T->v[k].position.y; o[k].z = T->cz[k]; memcpy(o[k].c, &T->v[k].color, 4); o[k].u = T->v[k].tex_coord.x; o[k].v = T->v[k].tex_coord.y; if (T->cz[k] > zmax) zmax = T->cz[k]; } }
+    for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[T3O[i]]; GLV *o = &VB[i * 3]; for (int k = 0; k < 3; k++) { o[k].x = T->v[k].position.x; o[k].y = T->v[k].position.y; o[k].z = T->cz[k]; memcpy(o[k].c, &T->v[k].color, 4); o[k].u = T->v[k].tex_coord.x; o[k].v = T->v[k].tex_coord.y; o[k].f[0] = T->fg[k]; if (T->cz[k] > zmax) zmax = T->cz[k]; } }
     SDL_RenderFlush(ren);
     GLint prog, abuf, vp[4], atex, tex2, bs[4]; GLboolean blend = G.IsEnabled(GL_BLEND), dt = G.IsEnabled(GL_DEPTH_TEST), va = G.IsEnabled(GL_VERTEX_ARRAY), ca = G.IsEnabled(GL_COLOR_ARRAY), ta = G.IsEnabled(GL_TEXTURE_COORD_ARRAY), dm;
     G.GetIntegerv(GL_CURRENT_PROGRAM, &prog); G.GetIntegerv(GL_ARRAY_BUFFER_BINDING, &abuf); G.GetIntegerv(GL_VIEWPORT, vp); G.GetIntegerv(GL_ACTIVE_TEXTURE, &atex); G.ActiveTexture(GL_TEXTURE0); G.GetIntegerv(GL_TEXTURE_BINDING_2D, &tex2);
@@ -1766,20 +1768,22 @@ static void glDraw3(void) {
     if (va) G.DisableClientState(GL_VERTEX_ARRAY); if (ca) G.DisableClientState(GL_COLOR_ARRAY); if (ta) G.DisableClientState(GL_TEXTURE_COORD_ARRAY);
     int w = (int)C3W, h = (int)C3H; G.Viewport(0, 0, w, h);
     double n = NEAR3 * 0.5, f = zmax * 1.05 + 1;
-    G.UseProgram(glProg); G.Uniform2f(glUvp, (float)w, (float)h); G.Uniform4f(glUpj, (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n)), 1, 1);
+    G.UseProgram(glProg); G.Uniform2f(glUvp, (float)w, (float)h); G.Uniform4f(glUpj, (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n)), 1, 1); G.Uniform3f(glUfg, EXF[0] / 255.0f, EXF[1] / 255.0f, EXF[2] / 255.0f);
     G.Enable(GL_BLEND); G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     G.Enable(GL_DEPTH_TEST); G.DepthFunc(GL_LEQUAL);
     G.BindBuffer(GL_ARRAY_BUFFER, glVbo); G.BufferData(GL_ARRAY_BUFFER, sizeof(GLV) * n3, VB, GL_STREAM_DRAW);
-    G.EnableVertexAttribArray(GLA_P); G.EnableVertexAttribArray(GLA_C); G.EnableVertexAttribArray(GLA_T);
+    G.EnableVertexAttribArray(GLA_P); G.EnableVertexAttribArray(GLA_C); G.EnableVertexAttribArray(GLA_T); G.EnableVertexAttribArray(GLA_F);
+    G.VertexAttribPointer(GLA_F, 1, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(GLV), (void *)offsetof(GLV, f));
     G.VertexAttribPointer(GLA_P, 3, GL_FLOAT, GL_FALSE, sizeof(GLV), (void *)0); G.VertexAttribPointer(GLA_C, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(GLV), (void *)offsetof(GLV, c)); G.VertexAttribPointer(GLA_T, 2, GL_FLOAT, GL_FALSE, sizeof(GLV), (void *)offsetof(GLV, u));
     int lay = 0x7fffffff;
     for (int i = 0; i < nT3B; ) {   /* 같은 텍스쳐 · 같은 층 · 같은 깊이 쓰기가 이어지는 동안 한 번에 */
         const Tri3 *T0 = &T3B[T3O[i]]; SDL_Texture *t = T0->t; int L = T0->lay;
         int op = T0->v[0].color.a == 255 && T0->v[1].color.a == 255 && T0->v[2].color.a == 255 && L != 0x30000000, cut = op && T0->t && T0->fr == 2;
         int j = i + 1;
-        while (j < nT3B) { const Tri3 *T = &T3B[T3O[j]]; int o2 = T->v[0].color.a == 255 && T->v[1].color.a == 255 && T->v[2].color.a == 255 && T->lay != 0x30000000; if (T->t != t || T->lay != L || o2 != op || (o2 && T->fr == 2) != cut) break; j++; }
+        while (j < nT3B) { const Tri3 *T = &T3B[T3O[j]]; int o2 = T->v[0].color.a == 255 && T->v[1].color.a == 255 && T->v[2].color.a == 255 && T->lay != 0x30000000; if (T->t != t || T->lay != L || o2 != op || (o2 && T->fr == 2) != cut || T->gd != T0->gd) break; j++; }
         if (L != lay) { G.DepthMask(GL_TRUE); G.ClearDepth(1); G.Clear(GL_DEPTH_BUFFER_BIT); lay = L; }
         G.DepthMask(op ? GL_TRUE : GL_FALSE);
+        if (T0->gd) { G.Enable(GL_POLYGON_OFFSET_FILL); G.PolygonOffset(1, 4); } else G.Disable(GL_POLYGON_OFFSET_FILL);
         float tw = 1, th = 1;
         if (t) { SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); if (SDL_GL_BindTexture(t, &tw, &th)) t = NULL; else G.UseProgram(glProg); }
         G.Uniform1i(glUtex, t ? (cut ? 2 : 1) : 0); G.Uniform2f(glUts, tw, th);
@@ -1787,7 +1791,8 @@ static void glDraw3(void) {
         if (t) SDL_GL_UnbindTexture(t);
         i = j;
     }
-    G.DisableVertexAttribArray(GLA_P); G.DisableVertexAttribArray(GLA_C); G.DisableVertexAttribArray(GLA_T);
+    G.Disable(GL_POLYGON_OFFSET_FILL);
+    G.DisableVertexAttribArray(GLA_P); G.DisableVertexAttribArray(GLA_C); G.DisableVertexAttribArray(GLA_T); G.DisableVertexAttribArray(GLA_F);
     G.BindBuffer(GL_ARRAY_BUFFER, (GLuint)abuf); G.UseProgram((GLuint)prog);
     G.DepthMask(dm); if (!dt) G.Disable(GL_DEPTH_TEST);
     G.BlendFuncSeparate((GLenum)bs[0], (GLenum)bs[1], (GLenum)bs[2], (GLenum)bs[3]); if (!blend) G.Disable(GL_BLEND);
@@ -2013,7 +2018,7 @@ static void render3dIn(DrawList *dl) {
             for (int k = 0; k < 4 && !out; k++) { double nl = k < 2 ? hypot(C3f, C3W / 2) : hypot(C3f, C3H / 2); if (frPlane(k, cc) < -R * nl) out = 1; }
             if (!out && cc[2] > R && R * C3f / cc[2] < 0.6) out = 1;
             if (out) { R3_OBJD++; continue; }
-            if (md->lod && cc[2] > NEAR3) { double px = R * C3f / cc[2]; if (px < 110) { md = md->lod; if (md->lod && px < 30) md = md->lod; } }
+            if (md->lod && cc[2] > NEAR3) { double px = R * C3f / cc[2]; if (px < 200) { md = md->lod; if (md->lod && px < 45) md = md->lod; } }
         }
         R3_OBJ++;
         if (OJE_RMODE || OJE_EXR > 0) {   /* 그리기 범위 · setExRender 2배 거리: 모델 전체가 밖이면 건너뜀 (둘레 구) */
@@ -2168,6 +2173,8 @@ static void render3dIn(DrawList *dl) {
         for (int i = 0; i < nT3B; i++) {
             Tri3 *T = &T3B[i];
             if (T->lay == -2) { T->lay = 0x30000000; continue; }   /* 기체 층 = 맨 나중 */
+            T->gd = 0;
+            if (GLON) { T->gd = T->lay >= 0; T->lay = 0; continue; }   /* (0.10.1) GL: 깊이 버퍼가 픽셀마다 가림 — 층으로 나누면 물가가 삼각형 모양 (톱니) 이 됨 · 바닥은 조금 뒤로 밀어 (polygon offset) 위에 놓인 것이 이김 */
             if (T->lay >= 0) { T->lay = 3 * rank[T->lay] + 1; continue; }
             int n = 0; for (int k = 0; k < nG3; k++) if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
             T->lay = T->lay == -3 ? 3 * n - 1 : 3 * n;   /* (0.10.1) 지형 삼각형 = 아래 바닥들 다음 · 물체 전 */
@@ -2178,7 +2185,7 @@ static void render3dIn(DrawList *dl) {
             int n = 0; for (int k = 0; k < nG3; k++) if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
             T->lay = T->lay == -3 ? 3 * n - 1 : 3 * n;
         }
-    } else { for (int i = 0; i < nT3B; i++) T3B[i].lay = T3B[i].lay == -2 ? 0x30000000 : T3B[i].lay == -3 ? -1 : 0; for (int i = 0; i < nH3; i++) H3[i].lay = H3[i].lay == -3 ? -1 : 0; }
+    } else { for (int i = 0; i < nT3B; i++) T3B[i].gd = 0; for (int i = 0; i < nT3B; i++) T3B[i].lay = T3B[i].lay == -2 ? 0x30000000 : T3B[i].lay == -3 ? -1 : 0; for (int i = 0; i < nH3; i++) H3[i].lay = H3[i].lay == -3 ? -1 : 0; }
     if (getenv("JDH_3D_STATS")) fprintf(stderr, "3D %d\n", nT3B);
     { double m0 = perf_now(); triSort(); R3_MS[1] += perf_now() - m0; } (void)0; /* 층 → 깊이 (먼 것 먼저) → 넣은 차례 · 기수 정렬 (88 바이트 구조체 qsort 가 그리기의 절반이었음) */
     if (GLON) { double m0 = perf_now(); glDraw3(); R3_MS[2] += perf_now() - m0; if (nGasQ) gasPass(dl); return; }

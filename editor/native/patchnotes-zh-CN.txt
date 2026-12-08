@@ -12,8 +12,9 @@
 · 写实的树 (Terra): addScatter 的内置模型 "realoak" · "realbirch" · "realpine" · "realbush" — 分叉的枝 + 树皮 · 叶子纹理 · 远处用简化形状绘制 (LOD · 很远时更简单) · 碰撞体只有树干
 · 内置素材 (Terra): 图片路径写 "terra/<名称>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (无需文件, 由引擎生成)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 与 3D 模型形状完全相同的不动物体 · 触发器 (凸包 · 三角形原样)
-· 示例 examples/river (河边地形 · 树 · 草 · 水) · examples/mountain (3 km · 积雪大山 · 1 万棵树)
+· 示例 examples/river (河边地形 · 树 · 草 · 水) · examples/mountain (3 km · 积雪大山 · 1 万棵树) · examples/forest (森林山 · 湖 · 雾 oje.setExRender · 1.2 万棵树)
 · 大地形优化: 屏幕外 · 极小的模型不绘制 · 远处的树 · 岩石用更简单的形状 · glm.setGL 按纹理合并绘制 (绘制调用 3 万 → 500) · 陡坡纹理不再拉伸 (三方向投影) · tra.smooth 不再复制整个高度图
+· glm.setGL: 修正水边 · 半透明平面与地形相交处的锯齿线 (逐像素遮挡) · 雾 (oje.setExRender) 逐像素混合 (纹理 · 树叶不再斑驳 · 绘制调用更少) · 远处阔叶树画成多个团块
 · 内置说明书 Terra.jbl · 自动补全
 
 0.10.0a

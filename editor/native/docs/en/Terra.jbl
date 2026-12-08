@@ -62,6 +62,7 @@
 //   · with the default (software) renderer the terrain is drawn first and models fully hidden behind hills are skipped · with glm.setGL() the depth buffer is used
 //   · models off screen or smaller than 1 pixel are not drawn · far trees · rocks switch to simpler shapes automatically · steep slopes use textures projected from three directions (no stretching)
 //   · for wide terrain · thousands of trees, glm.setGL() is recommended (draws by texture in one go) — example examples/mountain (3 km · big mountain · 10 000 trees)
+//   · fog: oje.setExRender(n) — beyond n things fade into the background colour and beyond 2n they are not drawn (distant ridges fade layer by layer · faster) — example examples/forest (forested mountains · lake · fog)
 //
 // ── Emulator "Terrain brush" (edit pane · while running) ──
 //   · tick "Terrain brush" → left-drag on the game screen to raise · lower · flatten (to the height where you pressed) · smooth · paint (layer number)

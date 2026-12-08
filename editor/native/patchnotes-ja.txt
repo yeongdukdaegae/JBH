@@ -12,8 +12,9 @@
 · 写実的な木 (Terra): addScatter の組み込みモデル "realoak" · "realbirch" · "realpine" · "realbush" — 分かれる枝 + 樹皮 · 葉のテクスチャ · 遠いと簡単な形で描く (LOD · とても遠いともっと簡単に) · コライダーは幹だけ
 · 組み込みアセット (Terra): 画像パスに "terra/<名前>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (ファイルなしでエンジンが作る)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 3D モデルの形そのままの動かない物体 · トリガー (凸包 · 三角形そのまま)
-· 例 examples/river (川辺の地形 · 木 · 草 · 水) · examples/mountain (3 km · 雪をかぶった大きな山 · 木 1 万本)
+· 例 examples/river (川辺の地形 · 木 · 草 · 水) · examples/mountain (3 km · 雪をかぶった大きな山 · 木 1 万本) · examples/forest (森の山 · 湖 · 霧 oje.setExRender · 木 1 万 2 千本)
 · 大きな地形の最適化: 画面外 · とても小さいモデルは描かない · 遠い木 · 岩はより簡単な形 · glm.setGL はテクスチャごとにまとめて描く (描画呼び出し 3 万 → 500) · 急斜面のテクスチャが伸びない (三方向投影) · tra.smooth が高さ全体をコピーしない
+· glm.setGL: 水辺 · 半透明の板と地形が交わる線がギザギザだったのを修正 (ピクセルごとに隠す) · 霧 (oje.setExRender) をピクセルごとに混ぜる (テクスチャ · 葉がまだらにならない · 描画呼び出しがさらに少ない) · 遠くの広葉樹は複数の塊で
 · 内蔵説明書 Terra.jbl · 自動補完
 
 0.10.0a
