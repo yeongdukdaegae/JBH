@@ -15,6 +15,7 @@
 · 遠處的草: setGrassRange 距離之外也能看到草 (GL 到 8 倍 · 預設繪製到 3 倍 · 越遠草叢越少越寬, 覆蓋地面 · 依幀上限自動調整茂密距離) · 長草圖層的地面顏色向草葉顏色靠近, 很遠也像草地
 · 草的調整 (Terra): tra.setGrassColor · setGrassHeight (圖層全部草的顏色 · 高度) · tra.tintGrass · scaleGrass (只在 [x, z] 半徑內 · 顏色 · 高度倍率 · 邊緣平滑)
 · jook.setOccludedStatic(true): 被牆 · 地形擋住、相機看不到的運動物體只與靜態碰撞體碰撞 (含被擋物體的組合跳過 · 預設關閉)
+· 遠處草地顏色 (Terra): 草覆蓋到一定程度的地面從遠處看是草色 (在茂密距離到其 3 倍之間逐漸 · 跟隨草的顏色 · tintGrass · scaleGrass · 在霧之下 · glm.setGL 與基本繪製都有)
 · Styler: goTo 箭頭 — 從 goTo(行) · goTo("標籤") 行指向卡片內的目標行 (該行 · label 行)
 · 內建素材 (Terra): 圖片路徑寫 "terra/<名稱>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (不需檔案, 由引擎產生)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 與 3D 模型形狀完全相同的不動物體 · 觸發器 (凸包 · 三角形原樣)

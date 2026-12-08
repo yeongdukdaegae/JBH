@@ -48,7 +48,7 @@
 //   tra.addGrass("id", layer, "grass.png", density, [h0, h1]);   grass grows as much as that layer covers · "" = built-in blades · density = clumps per square unit (0 – 50 · 0 = remove)
 //                                    · the image's bottom is the root · transparent pixels show through · calling again with the same layer replaces it (one per layer · up to 8)
 //   tra.setGrassWind("id", [dx, dz], strength);   wind direction · strength 0 – 1 (0 = still)
-//   tra.setGrassRange("id", distance);      dense-grass distance (default 50) — beyond it, up to 8× with GL · 3× in the basic renderer, clumps get fewer and wider with distance so the ground stays covered (fades over the last 15% · the dense distance shrinks by itself when the frame budget is exceeded) · ground of a grass layer is tinted toward the blade colour
+//   tra.setGrassRange("id", distance);      dense-grass distance (default 50) — beyond it, up to 8× with GL · 3× in the basic renderer, clumps get fewer and wider with distance so the ground stays covered (fades over the last 15% · the dense distance shrinks by itself when the frame budget is exceeded) · ground of a grass layer is tinted toward the blade colour · ground covered by enough grass turns grass-coloured between the dense distance and 3× it (a meadow from afar)
 //   tra.setGrassColor("id", layer, "#colour");   colour of all grass of that layer (multiplied · "#ffffff" = image as is) · the ground follows
 //   tra.setGrassHeight("id", layer, [h0, h1]);   change that layer's grass height (world units · existing grass too)
 //   tra.tintGrass("id", [x, z], radius, "#colour", strength);   only the grass there toward the colour (strength 0 – 1 · soft edge · "#ffffff" = undo)

@@ -1147,7 +1147,7 @@ static double C3R[3], C3U[3], C3F[3], C3E[3], C3f, C3W, C3H;
 static inline double dot3(const double *a, const double *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 static inline void cross3(const double *a, const double *b, double *o) { o[0] = a[1] * b[2] - a[2] * b[1]; o[1] = a[2] * b[0] - a[0] * b[2]; o[2] = a[0] * b[1] - a[1] * b[0]; }
 static inline void norm3(double *a) { double L = sqrt(dot3(a, a)); if (L > 1e-12) { a[0] /= L; a[1] /= L; a[2] /= L; } }
-typedef struct { double c[3]; double u, v; float l[3]; } CV;   /* 카메라 공간 꼭짓점 + UV · l = 꼭짓점의 빛 (0.9.8 부드러운 음영 · T3_SM 일 때만) */
+typedef struct { double c[3]; double u, v; float l[3]; float g[4]; } CV;   /* (0.10.1) g = 먼 풀 색 (RGB 0 ~ 255) + 몫 (0 ~ 1) · T3_GRS 일 때만 읽음 */   /* 카메라 공간 꼭짓점 + UV · l = 꼭짓점의 빛 (0.9.8 부드러운 음영 · T3_SM 일 때만) */
 static int T3_SM; static float T3_GLA[3]; static int T3_FR;   /* T3_FR = 넣는 삼각형의 fr (지형 1 · 내장 terra/ 텍스쳐 2) */   /* (0.9.8) 부드러운 음영: 색 = 바탕색 × 꼭짓점 빛 + 발광 */
 #define NEAR3 0.05
 /* oje.setExRender (0.9.3c): 눈에서 EXR 넘게 떨어진 곳부터 배경색 안개가 점점 짙어짐 (3 × EXR 에서 가장 짙음 · 80%) · 텍스쳐는 거리에 따라 흐린 단계 (imgTexLod) · 덜 잘게 나눔 */
@@ -1169,13 +1169,19 @@ static double watFog(const double *c, double dist) {   /* 카메라 공간 점 c
     if (L > dist) L = dist; if (L <= 0) return 0;
     WTJ = j; return 1 - exp(-WAT[j][5] * L);
 }
+static int T3_GRS;   /* (0.10.1) 지형: 꼭짓점의 g (먼 풀) 를 씀 */
 static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_Texture *t, const double *uvm) {
-    const CV *s[3] = {a, b, c}; double fg[3] = {0, 0, 0}, gc[3][3]; int fog = 0;
-    if (OJE_EXR > 0 || nWAT) {
+    const CV *s[3] = {a, b, c}; double fg[3] = {0, 0, 0}, gc[3][3] = {{0}}; int fog = 0;
+    if (OJE_EXR > 0 || nWAT || T3_GRS) {
         for (int i = 0; i < 3; i++) {   /* 공기 안개 f (배경색) + 물 흐림 w (물색) → 합친 흐림 a · 섞을 색 gc */
             double d = sqrt(dot3(s[i]->c, s[i]->c)), f = OJE_EXR > 0 ? exFog(d) : 0, w = nWAT && !GLON ? (WTJ = -1, watFog(s[i]->c, d)) : 0, A = 1 - (1 - w) * (1 - f);
             fg[i] = A; if (A > 0) fog = 1;
             for (int q = 0; q < 3; q++) gc[i][q] = A > 1e-6 ? (WUND >= 0 ? (w > 0 ? WAT[WTJ][6 + q] * w : 0) + EXF[q] * f * (1 - w) : (w > 0 ? WAT[WTJ][6 + q] * w * (1 - f) : 0) + EXF[q] * f) / A : EXF[q];   /* 가까운 쪽이 나중에 덮음: 물속이면 물이 · 물 밖이면 공기가 */
+            if (T3_GRS && s[i]->g[3] > 0.002f) {   /* (0.10.1) 먼 풀밭: 땅 바로 위라 안개 · 물보다 먼저 — 섞을 색 = 풀색 (꼭짓점 빛) 을 안개 아래에 */
+                double g = s[i]->g[3], B = 1 - (1 - g) * (1 - A), G3[3]; for (int q = 0; q < 3; q++) G3[q] = fmin(255, s[i]->g[q] * (T3_SM ? s[i]->l[q] : 1));
+                for (int q = 0; q < 3; q++) gc[i][q] = (G3[q] * g * (1 - A) + (A > 1e-6 ? gc[i][q] * A : 0)) / B;
+                fg[i] = A = B; fog = 1;
+            }
         }
         if (t && T3_IMG && OJE_EXR > 0 && !GLON) {   /* 흐린 단계: 모델의 가장 가까운 거리 / EXR 이 2 배가 될 때마다 한 단계 · GL 의 잘라내는 잎 텍스쳐는 그대로 (흐리면 반투명 테두리가 얼룩덜룩) */
             if (T3_ND > OJE_EXR) { int L = 1 + (int)floor(log2(T3_ND / OJE_EXR)); t = imgTexLod(T3_IMG, L); }
@@ -1213,7 +1219,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
         for (int i = 0; i < 3; i++) { O->v[i].color.r = (Uint8)(gc[i][0] + 0.5); O->v[i].color.g = (Uint8)(gc[i][1] + 0.5); O->v[i].color.b = (Uint8)(gc[i][2] + 0.5); O->v[i].color.a = (Uint8)(fg[i] * base.v[i].color.a + 0.5); }   /* T 는 triPush 가 늘리면 옛 자리 — base 를 씀 */
     }
 }
-static CV cvLerp(const CV *a, const CV *b, double k) { CV r; for (int q = 0; q < 3; q++) { r.c[q] = a->c[q] + (b->c[q] - a->c[q]) * k; r.l[q] = (float)(a->l[q] + (b->l[q] - a->l[q]) * k); } r.u = a->u + (b->u - a->u) * k; r.v = a->v + (b->v - a->v) * k; return r; }
+static CV cvLerp(const CV *a, const CV *b, double k) { CV r; for (int q = 0; q < 3; q++) { r.c[q] = a->c[q] + (b->c[q] - a->c[q]) * k; r.l[q] = (float)(a->l[q] + (b->l[q] - a->l[q]) * k); } r.u = a->u + (b->u - a->u) * k; r.v = a->v + (b->v - a->v) * k; for (int q = 0; q < 4; q++) r.g[q] = (float)(a->g[q] + (b->g[q] - a->g[q]) * k); return r; }
 /* 삼각형 하나 (카메라 공간): 가까운 면 (z = NEAR3) 으로 자르고 · 텍스쳐면 화면 크기만큼 잘게 나눠 (원근을 흉내) 넣음 */
 /* 잘게 나눔 (0.9.2 · 원근 기준): SDL_RenderGeometry 는 삼각형 안의 텍스쳐를 평면 그대로 펴므로 (원근 보정 없음) 가까운 쪽 · 먼 쪽 거리가 많이 다른 변을 반으로 나눔
  *   변마다 「진짜 가운데 (3D 가운데를 투영)」 와 「화면에서 두 끝의 가운데」 가 몇 픽셀 어긋나는지 (= 텍스쳐가 휘는 정도) 를 재서 1 픽셀이 넘으면 나눔 —
@@ -1993,6 +1999,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
         double pxs = cell * C3f / fmax(dd, cell * 0.5); int step = 1; while (step < TER_CH && step * pxs < target) step *= 2;
         LOD[k] = step;
     }
+    double gNear = 0; if (T->ng) { gNear = T->grange > 0 ? T->grange : 50; if (T->gr0 > 0) gNear = fmin(gNear, T->gr0); }
     static CV *VB; static double (*WP)[3]; static int capV; int MV = (TER_CH + 1) * (TER_CH + 1); if (capV < MV) { capV = MV; VB = jb_realloc(VB, sizeof(CV) * MV); WP = jb_realloc(WP, sizeof(double) * 3 * MV); }
     for (int cz = 0; cz < T->cnz; cz++) for (int cx = 0; cx < T->cnx; cx++) {   /* 2: 넣기 */
         int k = cz * T->cnx + cx, step = LOD[k]; if (!step) continue; TerChunk *C = &T->ch[k];
@@ -2008,6 +2015,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
             tex = terTex(T, C, cx, cz, res);
         }
         double tr = tex && C->bres > 1 ? C->bres : 2;
+        if (gNear > 0 && (!C->gf || C->gfver != C->ver || C->gfgen != T->gver)) { C->gf = jb_realloc(C->gf, (size_t)(cw + 1) * (chh + 1) * 4); ter_grass_far(T, cx, cz, C->gf); C->gfver = C->ver; C->gfgen = T->gver; }
         for (int b = 0; b < nj; b++) for (int a = 0; a < ni; a++) {   /* 꼭짓점 (카메라 공간 · UV · 빛) */
             int i = ia + I[a], j = ja + J[b]; size_t q = (size_t)j * T->nx + i; CV *v = &VB[b * ni + a]; double *w = WP[b * ni + a];
             w[0] = T->lo[0] + i * T->dx; w[1] = T->lo[1] + T->h[q]; w[2] = T->lo[2] + j * T->dz;
@@ -2019,7 +2027,14 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
                 double f = el < 1e-9 ? 1 : fmax(0, dot3(nn, e) / el); f *= lo->m3->lightK / (1 + ee / 16); for (int qq = 0; qq < 3; qq++) l3[qq] += f * lo->m3->lightC[qq];
             }
             for (int qq = 0; qq < 3; qq++) v->l[qq] = (float)l3[qq];
+            v->g[3] = 0;
+            if (gNear > 0) {   /* (0.10.1) 먼 풀밭: 풀이 일정 이상 덮인 땅은 빽빽한 풀 거리 → 3 배 사이에서 풀색으로 (풀이 성겨져도 풀밭으로 보임) */
+                const unsigned char *g4 = C->gf + ((size_t)J[b] * (cw + 1) + I[a]) * 4;
+                if (g4[3]) { double dv = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), t = (dv - gNear) / (2 * gNear); if (t > 0) { if (t > 1) t = 1; t = t * t * (3 - 2 * t);
+                    for (int e = 0; e < 3; e++) v->g[e] = g4[e]; v->g[3] = (float)(0.85 * t * g4[3] / 255.0); } }   /* 0.85 = 땅 무늬가 조금 남음 */
+            }
         }
+        T3_GRS = gNear > 0;
         SDL_Color col = textured && tex ? (SDL_Color){255, 255, 255, (Uint8)al} : (SDL_Color){(Uint8)r0, (Uint8)g0, (Uint8)b0, (Uint8)al};
         T3_SM = 1; T3_GLA[0] = T3_GLA[1] = T3_GLA[2] = 0;
         #define TER_TRI(p, q_, r_) do { const double *A_ = WP[p], *B_ = WP[q_], *C_ = WP[r_]; double e1[3] = {B_[0] - A_[0], B_[1] - A_[1], B_[2] - A_[2]}, e2[3] = {C_[0] - A_[0], C_[1] - A_[1], C_[2] - A_[2]}, nn[3], toE[3] = {C3E[0] - A_[0], C3E[1] - A_[1], C3E[2] - A_[2]}; \
@@ -2051,7 +2066,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
             }
         }
         #undef TER_TRI
-        T3_SM = 0;
+        T3_SM = 0; T3_GRS = 0;
     }
     for (int k = 0; k < NC; k++) { TerChunk *C = &T->ch[k]; if (C->tex && TER_FRAME - C->seen > 300) { SDL_DestroyTexture((SDL_Texture *)C->tex); C->tex = NULL; } }   /* 오래 안 보인 조각 텍스쳐는 놓음 */
     T3_GROUND = -1; T3_FR = 0;

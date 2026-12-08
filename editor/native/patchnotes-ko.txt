@@ -15,6 +15,7 @@
 · 먼 풀: setGrassRange 거리 너머도 풀이 보임 (GL 8 배 · 기본 그리기 3 배까지 · 멀수록 포기를 줄이고 넓게 그려 땅을 덮음 · 프레임 한도에 맞춰 빽빽한 거리를 저절로 조절) · 풀이 자라는 겹의 땅을 풀잎 색 쪽으로 칠해 아주 멀리서도 풀밭으로 보임
 · 풀 조정 (Terra): tra.setGrassColor · setGrassHeight (겹의 풀 전체 색 · 키) · tra.tintGrass · scaleGrass (그 자리 [x, z] · 반지름만 색 · 키 배율 · 가장자리 부드럽게)
 · jook.setOccludedStatic(true): 카메라에서 벽 · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 (가린 몸이 낀 짝은 건너뜀 · 처음 끔)
+· 먼 풀밭색 (Terra): 풀이 일정 이상 덮인 땅은 멀리서 풀색으로 보임 (빽빽한 풀 거리 → 3 배 사이에서 점점 · 풀 색 · tintGrass · scaleGrass 를 따름 · 안개 아래 · glm.setGL 과 기본 그리기 모두)
 · Styler: goTo 화살표 — goTo(줄) · goTo("라벨") 줄에서 카드 안의 대상 줄 (그 줄 · label 줄) 로 화살표
 · 내장 에셋 (Terra): 그림 경로에 "terra/<이름>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (파일 없이 엔진이 만듦)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 3D 모델 모양 그대로의 움직이지 않는 몸 · 트리거 (볼록 껍질 · 삼각형 그대로)
