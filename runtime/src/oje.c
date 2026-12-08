@@ -1081,7 +1081,7 @@ Model3 *m3_builtin(const char *kind) {
             if (det) for (int k = 0; k < 3; k++) bIcoN(&b, L, cl[k], cl[k][3], 0.8, 0.18, 31 + k, det);
             else { double c[3] = {0.03, 0.42, -0.03}; bIcoN(&b, L, c, 0.8, 0.75, 0.15, 31, 0); }
         } else {   /* 바위: 납작하고 울퉁불퉁 · 밑은 조금 묻힘 */
-            int R = mbPart(&b, "#8b8680"); double c[3] = {0, 0.25, 0};
+            int R = mbPart(&b, "#69645d"); double c[3] = {0, 0.12, 0};   /* (0.10.1) 지형 바위와 비슷한 어두운 색 · 반쯤 묻힘 */
             bIcoN(&b, R, c, 0.6, 0.65, 0.22, 77, det);
         }
         free(b.capt); L3[det] = m;

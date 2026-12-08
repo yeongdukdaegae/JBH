@@ -16,6 +16,7 @@ Added
 · grass tuning (Terra): tra.setGrassColor · setGrassHeight (colour · height of a layer's grass) · tra.tintGrass · scaleGrass (only at [x, z] within a radius · colour · height scale · soft edge)
 · clearings (Terra): tra.clearArea("id", [x, z], radius) — empties trees · bushes · rocks · grass inside · stays empty when planting again (houses · paths · yards)
 · jook.setOccludedStatic(true): moving bodies hidden from the camera by walls or terrain collide only with static colliders (pairs with a hidden body are skipped · off by default)
+· grass · rocks (Terra): with frame budget left, dense grass reaches far (far meadows no longer patchy · GL budget 48000 clumps) · no more light rim at grass/fog edges · built-in "rock" closer to terrain rock colour · half buried
 · far meadow colour (Terra): ground covered by enough grass looks grass-coloured from afar (gradually between 0.5× and 2× the dense distance · follows grass colour · tintGrass · scaleGrass · under fog · glm.setGL and the basic renderer)
 · Styler: goTo arrows — from a goTo(line) · goTo("label") row to its target row in the card (that line · the label line)
 · built-in assets (Terra): "terra/<name>.png" as an image path — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (made by the engine, no file)

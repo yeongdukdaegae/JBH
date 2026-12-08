@@ -1925,7 +1925,7 @@ static void terGrass(Terra *T, const int *LOD, int al) {
     /* (0.10.1) 먼 풀: near (setGrassRange · 기본 50) 안은 빽빽하게 · 그 너머 range (GL 8 배 · 기본 그리기 3 배) 까지는 거리² 에 맞춰 포기를 줄이고 넓게 (땅을 덮는 정도는 그대로)
      *   빽빽한 반지름 r0 은 프레임 한도에 맞춰 저절로 줄어듦 (지난 프레임에 그릴 포기 수 → 다음 r0) */
     double near = T->grange > 0 ? T->grange : 50, range = near * (GLON ? 8 : 3); if (OJE_RMODE && OJE_RDIST > 0) { range = fmin(range, OJE_RDIST); near = fmin(near, range); }
-    double r0 = T->gr0 > 0 ? fmin(T->gr0, near) : near; long demand = 0;
+    double r0 = T->gr0 > 0 ? fmin(T->gr0, range) : near; long demand = 0;   /* (0.10.1) 한도가 남으면 빽빽한 반지름이 near 너머로도 늘어남 (먼 풀밭이 듬성듬성하지 않게) */
     for (int g = 0; g < 8; g++) {
         TerGrass *G = &T->G[g]; if (!(G->dens > 0) || G->tex) continue; int w, h; unsigned char *px = ter_grass_px(G, &w, &h); if (!px) continue;
         G->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
@@ -1941,7 +1941,7 @@ static void terGrass(Terra *T, const int *LOD, int al) {
         double d = sqrt((cp[0] - C3E[0]) * (cp[0] - C3E[0]) + (cp[1] - C3E[1]) * (cp[1] - C3E[1]) + (cp[2] - C3E[2]) * (cp[2] - C3E[2])); if (d > range) continue;
         int at = no++; while (at > 0 && od[at - 1] > d) { od[at] = od[at - 1]; ord[at] = ord[at - 1]; at--; } od[at] = d; ord[at] = k;
     }
-    int budget = GLON ? 24000 : 3000, bud0 = budget; double t = SDL_GetTicks() / 1000.0, wx = T->gwind[0], wz = T->gwind[1], wl = sqrt(wx * wx + wz * wz), wk = T->gwk;
+    int budget = GLON ? 48000 : 3000, bud0 = budget; double t = SDL_GetTicks() / 1000.0, wx = T->gwind[0], wz = T->gwind[1], wl = sqrt(wx * wx + wz * wz), wk = T->gwk;
     if (wl > 1e-9) { wx /= wl; wz /= wl; } else { wx = 1; wz = 0; }
     double hw = C3W / 2 / C3f, hh = C3H / 2 / C3f;
     T3_SM = 0; T3_IMG = NULL; T3_GROUND = -1; T3_WS = 0;
@@ -1978,7 +1978,7 @@ static void terGrass(Terra *T, const int *LOD, int al) {
             budget--; demand++;
         }
     }
-    if (demand > bud0) T->gr0 = fmax(2, r0 * sqrt(0.9 * bud0 / (double)demand)); else if (demand < 0.7 * bud0) T->gr0 = fmin(near, r0 * 1.08);
+    if (demand > bud0) T->gr0 = fmax(2, r0 * sqrt(0.9 * bud0 / (double)demand)); else if (demand < 0.7 * bud0) T->gr0 = fmin(range, r0 * 1.08);
 }
 static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
     if (o->off) return;

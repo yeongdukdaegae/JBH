@@ -16,6 +16,7 @@
 · 草の調整 (Terra): tra.setGrassColor · setGrassHeight (レイヤーの草全体の色 · 高さ) · tra.tintGrass · scaleGrass (その場所 [x, z] · 半径内だけ色 · 高さ倍率 · 縁はなめらか)
 · 空き地 (Terra): tra.clearArea("id", [x, z], 半径) — その中の木 · 茂み · 岩 · 草を空ける · 植え直しても空けておく (家 · 道 · 庭)
 · jook.setOccludedStatic(true): カメラから壁 · 地形に隠れた動く体は静的コライダーとだけぶつかる (隠れた体を含む組は省く · 最初はオフ)
+· 草 · 岩 (Terra): 描画の上限に余裕があれば密な草が遠くまで (遠くの草原がまばらにならない · GL 上限 48000 株) · 草原 · 霧の境目の明るい縁をなくした · 組み込みの岩 "rock" は地形の岩の色に近く · 半分埋まる
 · 遠くの草原の色 (Terra): 草が一定以上覆う地面は遠くから草の色に見える (密な距離の 0.5 → 2 倍の間で次第に · 草の色 · tintGrass · scaleGrass に従う · 霧の下 · glm.setGL と標準の描画の両方)
 · Styler: goTo の矢印 — goTo(行) · goTo("ラベル") の行からカード内の行き先 (その行 · label の行) へ矢印
 · 組み込みアセット (Terra): 画像パスに "terra/<名前>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (ファイルなしでエンジンが作る)

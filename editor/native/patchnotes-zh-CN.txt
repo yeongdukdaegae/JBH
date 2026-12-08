@@ -16,6 +16,7 @@
 · 草的调整 (Terra): tra.setGrassColor · setGrassHeight (图层全部草的颜色 · 高度) · tra.tintGrass · scaleGrass (只在 [x, z] 半径内 · 颜色 · 高度倍率 · 边缘平滑)
 · 空地 (Terra): tra.clearArea("id", [x, z], 半径) — 清空其中的树 · 灌木 · 岩石 · 草 · 重新种植也保持空着 (房屋 · 道路 · 院子)
 · jook.setOccludedStatic(true): 被墙 · 地形挡住、相机看不到的运动物体只与静态碰撞体碰撞 (含被挡物体的组合跳过 · 默认关闭)
+· 草 · 岩石 (Terra): 绘制上限有余量时茂密的草延伸到远处 (远处草地不再稀疏 · GL 上限 48000 丛) · 去掉草地 · 雾边缘的亮边 · 内置 "rock" 更接近地形岩石颜色 · 半埋
 · 远处草地颜色 (Terra): 草覆盖到一定程度的地面从远处看是草色 (在茂密距离的 0.5 到 2 倍之间逐渐 · 跟随草的颜色 · tintGrass · scaleGrass · 在雾之下 · glm.setGL 与基本绘制都有)
 · Styler: goTo 箭头 — 从 goTo(行) · goTo("标签") 行指向卡片内的目标行 (该行 · label 行)
 · 内置素材 (Terra): 图片路径写 "terra/<名称>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (无需文件, 由引擎生成)
