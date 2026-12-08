@@ -133,5 +133,8 @@
   "BTN_CAMFIT": "對準相機",
   "ST_CAMFREE": "已離開相機 — 左鍵拖曳 = 旋轉 · 中鍵拖曳 = 平移 · 滾輪 = 縮放 · 右鍵 = 選擇 · 遊戲相機以相機圖示顯示。",
   "ST_CAMFIT": "已回到遊戲相機。",
-  "ED_CAMFAIL": "只有在 3D 遊戲執行時才能離開相機。"
+  "ED_CAMFAIL": "只有在 3D 遊戲執行時才能離開相機。",
+  "ED_PCD": "頁面座標 (PageJaw)",
+  "ED_PCDPOS": "頁面",
+  "ED_PCDNONE": "頁面座標僅適用於含 PageJaw 遊戲框 (addCanvas) 的 2D 遊戲"
 }

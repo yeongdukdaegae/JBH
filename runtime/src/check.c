@@ -497,7 +497,9 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->target = M_JAW; e->key = 200 + k; return e->ty = k <= 1 ? TY_BIT : k == 5 || k == 8 || k == 9 ? TY_STRING : k == 6 ? TY_COMPOUND : TY_INT;
         }
         if (!strcmp(al, PJ_ID)) {   /* (0.10.0a) pj.viewingX · viewingY — 지금 보는 자리 (처음 0, 0 · 한 화면 = 1) */
-            if (strcmp(e->name, "viewingX") && strcmp(e->name, "viewingY")) E(e, "PageJaw 에 값 '%s' 이(가) 없습니다 (사용 가능: viewingX, viewingY · 단추는 %s.isClicked(\"id\"))", e->name, e->lib);
+            int pc = !strcmp(e->name, "pcdX") ? 16 : !strcmp(e->name, "pcdY") ? 17 : 0;   /* pcdX · pcdY = 페이지 좌표 (정수 px · 페이지 맨 위 · 왼쪽 = 0) */
+            if (pc) { e->target = M_JAW; e->key = pc; return e->ty = TY_INT; }
+            if (strcmp(e->name, "viewingX") && strcmp(e->name, "viewingY")) E(e, "PageJaw 에 값 '%s' 이(가) 없습니다 (사용 가능: viewingX, viewingY, pcdX, pcdY · 단추는 %s.isClicked(\"id\"))", e->name, e->lib);
             e->target = M_JAW; e->key = e->name[7] == 'X' ? 14 : 15; return e->ty = TY_FLOAT;
         }
         if (!strcmp(al, COL_ID)) E(e, "colliders 라이브러리에는 변수가 없습니다 (명령어는 %s.%s(...) 로 호출)", e->lib, e->name);

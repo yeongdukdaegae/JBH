@@ -46,10 +46,11 @@ static void push(void) {}
 #endif
 
 static volatile double PG_VX, PG_VY;   /* (0.10.0a) 지금 보는 자리: 처음 (맨 위 · 왼쪽) = 0, 0 · 한 화면 (창 너비 · 높이) = 1 */
-void pg_view_set(double x, double y) { PG_VX = x; PG_VY = y; }   /* 그리는 쪽이 부름 (잠그지 않음) */
-double pg_view(int axis) { return axis ? PG_VY : PG_VX; }
+static volatile int PG_PX, PG_PY;      /* 페이지 좌표 (pcd · 정수 px · 페이지 맨 위 · 왼쪽 = 0) — 보는 곳의 왼쪽 위 */
+void pg_view_set(double x, double y, int px, int py) { PG_VX = x; PG_VY = y; PG_PX = px; PG_PY = py; }   /* 그리는 쪽이 부름 (잠그지 않음) */
+double pg_view(int axis) { return axis == 0 ? PG_VX : axis == 1 ? PG_VY : axis == 2 ? PG_PX : PG_PY; }
 #ifdef JB_WASM
-__attribute__((export_name("jbw_page_view"))) void jbw_page_view(double x, double y) { pg_view_set(x, y); }
+__attribute__((export_name("jbw_page_view"))) void jbw_page_view(double x, double y, int px, int py) { pg_view_set(x, y, px, py); }
 #endif
 void pg_click(const char *id) { pg_lock(); int i = find(id); if (i >= 0 && PG[i].k == PG_BUTTON) PG[i].clicks++; pg_unlock(); }
 

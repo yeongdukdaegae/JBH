@@ -149,5 +149,10 @@
   "M_DUP": "已复制为 %ls — 用鼠标移动后点击",
   "KEYS": "ModelList 快捷键 (类似 Blender · F1 / Esc = 关闭)\n\nG\t移动  ·  R  旋转  ·  S  缩放 (直接用鼠标)\n  X Y Z\t锁定轴 (再按解除)  ·  数字 · − · .  输入值\n  Ctrl / Shift\t吸附 / 精细  ·  点击 · Enter = 确定  ·  右键 · Esc = 取消\nAlt+G / R / S\t清除位置 · 旋转 · 缩放\nShift+D\t复制 (随后移动)\nX · Delete\t删除\nA  ·  Alt+A  ·  Ctrl+I\t全部勾选 · 取消勾选 · 反转勾选\nCtrl+J (Ctrl+G)  ·  Alt+P\t将勾选项编组 · 解除编组\nH  ·  Shift+H  ·  Alt+H\t隐藏 · 隐藏其他 · 全部显示\nShift+A\t创建菜单\nN  ·  T  ·  W\t属性 · 节点 · 切换手柄工具\nF2\t重命名\nCtrl+Z  ·  Ctrl+Shift+Z (Ctrl+Y)\t撤销 · 重做\n小键盘 1 · 3 · 7\t前 · 右 · 顶 (Ctrl = 反面)  ·  9 翻转\n小键盘 2 4 6 8\t每次环绕 15°  (无小键盘时用上排数字)\n小键盘 .  ·  Home\t框显所选 · 框显全部\n+ · −  ·  滚轮\t放大 · 缩小\n中键拖动\t环绕  ·  Shift = 平移  ·  Ctrl = 缩放\n[  ·  ]\t图层下移 · 上移 (2D)",
   "P_LAYER": "图层",
-  "M_NO3D": "LayerCake 只编辑 2D — 3D 请使用 ModelList。"
+  "M_NO3D": "LayerCake 只编辑 2D — 3D 请使用 ModelList。",
+  "PCD": "页面坐标",
+  "P_PCD": "页面",
+  "M_PCDON": "位置以页面坐标显示 (px · 页面左上角 = 0)",
+  "M_PCDOFF": "位置以游戏坐标显示",
+  "M_PCDNONE": "需先在 Dev. 中运行一次含 PageJaw 游戏框 (addCanvas) 的游戏，才能使用页面坐标"
 }

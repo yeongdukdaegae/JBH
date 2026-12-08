@@ -2455,6 +2455,21 @@ static int pgHit(double x, double y) {   /* 창 픽셀 → 누를 수 있는 것
 }
 static double pgMaxScroll(void) { int ow, oh; SDL_GetRendererOutputSize(ren, &ow, &oh); return fmax(0, pgH - oh); }
 static void pgScrollBy(double d) { pgScroll = fmax(0, fmin(pgMaxScroll(), pgScroll + d)); }
+/* (0.10.0a) 페이지 좌표 (pcd · 페이지 px · 맨 위 · 왼쪽 = 0 · 아래로 +) ↔ 게임 칸 화면 단위: 페이지 x = A + B · 단위 x · y = C − B · 단위 y
+ *   rd_pcd(m): m[0..2] = 화면 단위 (UI) A B C · m[3..5] = 세계 (카메라 반영) · Emulator · LayerCake 가 「페이지 좌표」 로 보여 줄 때 씀 */
+static struct { int on; double x, y, w, h, k, u; char last[200]; } PCD;
+int gfx_cam_now(double *x, double *y, double *z);
+int rd_pcd(double *m) {
+    if (!PCD.on) return 0;
+    double B = PCD.u / PCD.k, A = (PCD.x + PCD.w / 2) / PCD.k, C = (PCD.y + PCD.h / 2) / PCD.k, cx = 0, cy = 0, cz = 1;
+    if (!gfx_cam_now(&cx, &cy, &cz)) { cx = cy = 0; cz = 1; }
+    m[0] = A; m[1] = B; m[2] = C; m[3] = A - cx * cz * B; m[4] = cz * B; m[5] = C + cy * cz * B; return 1;
+}
+static void pcdFile(void) {   /* Dev. 에서 띄운 게임만 (JDH_RUN_PCD · Emulator 가 넣음): LayerCake 가 실행을 마친 뒤에도 페이지 좌표로 보여 줄 수 있게 — 바뀔 때만 씀 */
+    static const char *f; static int got; if (!got) { got = 1; f = getenv("JDH_RUN_PCD"); } if (!f || !*f) return;
+    double m[6]; if (!rd_pcd(m)) return; char b[200]; snprintf(b, sizeof b, "pcd 1\t%.6g\t%.6g\t%.6g\t%.6g\t%.6g\t%.6g\n", m[0], m[1], m[2], m[3], m[4], m[5]);
+    if (!strcmp(b, PCD.last)) return; snprintf(PCD.last, sizeof PCD.last, "%s", b); FILE *o = fopen(f, "wb"); if (o) { fputs(b, o); fclose(o); }
+}
 static void pagePaint(void) {
     int W, H; SDL_GetRendererOutputSize(ren, &W, &H); double k = dpiScale();
     pg_lock();
@@ -2462,14 +2477,15 @@ static void pagePaint(void) {
     { const char *t = pg_title(); if (t && win && (!pgTitleNow || strcmp(t, pgTitleNow))) { free(pgTitleNow); pgTitleNow = jb_strdup(t); SDL_SetWindowTitle(win, t); } }
     { int sq; const char *sid = pg_scroll_req(&sq); if (sq != pgScrollSeq) { pgScrollSeq = sq; for (int i = 0; sid && i < NPB; i++) if (PB[i].id && !strcmp(PB[i].id, sid)) { pgScroll = 0; pgScrollBy(PB[i].y - 16 * k); break; } } }
     pgScroll = fmax(0, fmin(pgMaxScroll(), pgScroll));
-    pg_view_set(0, H > 0 ? pgScroll / H : 0);   /* pj.viewingY = 스크롤 / 창 높이 (가로 스크롤은 없음 → viewingX 0) */
+    pg_view_set(0, H > 0 ? pgScroll / H : 0, 0, (int)lround(pgScroll / k));   /* pj.viewingY = 스크롤 / 창 높이 · pcdY = 스크롤 (페이지 px) — 가로 스크롤은 없음 → X 0 */
     PgBox *cv = NULL; for (int i = 0; i < NPB; i++) if (PB[i].kind == PG_CANVAS) cv = &PB[i];
     if (cv) {   /* 게임 화면: 칸 크기의 판에 그림 */
         int cw = (int)fmax(16, cv->w + .5), ch = (int)fmax(16, cv->h + .5);
         if (!PCVT || PCVW != cw || PCVH != ch) { if (PCVT) SDL_DestroyTexture(PCVT); PCVT = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, cw, ch); PCVW = cw; PCVH = ch; }
         PGV.x = (int)cv->x; PGV.y = (int)(cv->y - pgScroll); PGV.w = cw; PGV.h = ch;
         if (PCVT && SDL_SetRenderTarget(ren, PCVT) == 0) { PGV.on = 1; gamePaint(); PGV.on = 0; SDL_SetRenderTarget(ren, NULL); }
-    }
+        PGV.on = 1; PCD.u = unitPx(); PGV.on = 0; PCD.x = cv->x; PCD.y = cv->y; PCD.w = cw; PCD.h = ch; PCD.k = k; PCD.on = 1; pcdFile();
+    } else PCD.on = 0;
     int r, g, b; hexRGB(pg_bg(), &r, &g, &b); SDL_SetRenderDrawColor(ren, (Uint8)r, (Uint8)g, (Uint8)b, 255); SDL_RenderClear(ren);
     for (int i = 0; i < NPB; i++) {
         PgBox *B = &PB[i]; double y = B->y - pgScroll; if (y + B->h < 0 || y > H) continue;

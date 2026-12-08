@@ -1832,7 +1832,8 @@ function check(mod,prog){
         if(!al)throw aliasErr(e.lib,e);
         if(al===BOX_ID&&e.name==='isColRotEnabled'){e.mod=BOX_ID;return e.ty='bit';}
         if(al===PJ_ID){   // (0.10.0a) pj.viewingX · viewingY — 지금 보는 자리 (처음 0, 0 · 한 화면 = 1)
-          if(e.name!=='viewingX'&&e.name!=='viewingY')throw E(`PageJaw 에 값 '${e.name}' 이(가) 없습니다 (사용 가능: viewingX, viewingY · 단추는 ${e.lib}.isClicked("id"))`,e);
+          if(e.name==='pcdX'||e.name==='pcdY'){e.mod=PJ_ID;return e.ty='int';}   // 페이지 좌표 (정수 px · 페이지 맨 위 · 왼쪽 = 0)
+          if(e.name!=='viewingX'&&e.name!=='viewingY')throw E(`PageJaw 에 값 '${e.name}' 이(가) 없습니다 (사용 가능: viewingX, viewingY, pcdX, pcdY · 단추는 ${e.lib}.isClicked("id"))`,e);
           e.mod=PJ_ID;return e.ty='float';
         }   // jook 회전 물리가 켜졌는지
         if(al==='jawbreaker'){   // jaw.nowYear … (지금 시각)
@@ -6160,7 +6161,7 @@ async function execProgram(prog,io,ctl){
         /*DEV-START*/if(e.mod==='@ext')return JBEXT.val(e.ext,e.name,e.ty,e);/*DEV-END*/
         if(e.mod==='jawbreaker')return jawNow(e.name);
         if(e.mod===BOX_ID)return JOOK_ROT?1:0;
-        if(e.mod===PJ_ID){const v=io.dis&&io.dis.pageView?io.dis.pageView():[0,0];return v[e.name==='viewingX'?0:1];}
+        if(e.mod===PJ_ID){const v=io.dis&&io.dis.pageView?io.dis.pageView():[0,0,0,0];return v[['viewingX','viewingY','pcdX','pcdY'].indexOf(e.name)];}
         if(e.mod==='@dbg'){const d=dbgs.get(e.lib);if(e.name==='bugOn')return d&&d.on?1:0;if(e.name==='bugMsg')return d?d.msg:'';if(e.name==='bugLine')return d?d.line:0;if(e.name==='bugFile')return d?d.file:'';return d&&d.running>0&&!d.tk.dead?1:0;}
         if(e.mod===CAN_ID){   // can.ScreenClicked · can.MouseX · can.MouseY · can.SceneName
           if(e.name==='SceneName')return sceneOn?sceneNameOf.get(curScene)||'':'';
@@ -12835,7 +12836,7 @@ const disUI=(()=>{
       if(rq&&rqT!==ft)return;   // 이번 프레임 그리기가 아직 남아 있음
       paint();
     },
-    pageView(){return pjOn?[el.scrollLeft/Math.max(1,el.clientWidth),el.scrollTop/Math.max(1,el.clientHeight)]:[0,0];},   // (0.10.0a) 처음 0, 0 · 한 화면 = 1
+    pageView(){return pjOn?[el.scrollLeft/Math.max(1,el.clientWidth),el.scrollTop/Math.max(1,el.clientHeight),Math.round(el.scrollLeft),Math.round(el.scrollTop)]:[0,0,0,0];},   // (0.10.0a) viewing (처음 0, 0 · 한 화면 = 1) · pcd (페이지 px)
     page(P,click,src){   // (0.10.0a) PageJaw — 위에서 아래로 쌓는 진짜 HTML 요소 (글 고르기 · 복사 · 브라우저 스크롤) · 게임 화면 = addCanvas 칸
       if(!pjOn){pjOn=true;el.classList.add('pj');logoEl.hidden=true;sizeEl.hidden=true;
         pjRoot=document.createElement('div');pjRoot.className='pj-page';pjCol=document.createElement('div');pjCol.className='pj-col';pjRoot.appendChild(pjCol);el.appendChild(pjRoot);

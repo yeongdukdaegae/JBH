@@ -171,7 +171,7 @@ static void hexPrism(Node *n) {   /* 직접 만든 면의 처음 꼴: 육각기�
     for (int i = 0; i < 6; i++) { n->f[6][i] = (short)(5 - i); n->f[7][i] = (short)(6 + i); } n->fk[6] = n->fk[7] = 6;
 }
 enum { A_CUBE, A_BALL, A_PLANE, A_POLY, A_GROUP, A_UNGROUP, A_DEL, A_COPY, A_PASTE, A_OPEN, A_SAVE, A_ALL, A_ONE, A_COL,
-       A_SH0, A_LATHE = A_SH0 + NSHK, A_BLOB, A_SURF, A_FLAT, A_SMOOTH, A_SUB1, A_SUB2, A_SUB3, A_TOMESH, A_PTADD, A_PTDEL, A_CURVE, A_CVDEL };   /* (0.9.8) 도형 12 · 곡면 · 다듬기 · 점 */
+       A_SH0, A_LATHE = A_SH0 + NSHK, A_BLOB, A_SURF, A_FLAT, A_SMOOTH, A_SUB1, A_SUB2, A_SUB3, A_TOMESH, A_PTADD, A_PTDEL, A_CURVE, A_CVDEL, A_PCD };   /* (0.9.8) 도형 12 · 곡면 · 다듬기 · 점 */
 static int PTI;   /* 고른 점 (회전체 옆모양 · 메타볼 공) */
 struct ShPM_; static int nodePM(const Node *n, ShPM *pm, int preview); static int smoLevel(const Node *n);
 /* ---- 받은 글 (실행기 「model id」) → 노드 ---- */
@@ -678,6 +678,18 @@ static void groupXf(int g, const double *Rd, const double *sc) {   /* 묶음의 
         for (int a = 0; a < 3; a++) n->p[a] = c[a] + w[a]; }
 }
 /* 칸 번호: 0~2 위치 · 3~5 돌림 · 6~8 크기 · 9~11 몸 크기 (공 = 9 반지름) · 12~14 무게 중심 · 20 id · 23 색 (#) · 24 변 */
+/* (0.10.0a) 페이지 좌표 (pcd · PageJaw) — 2D 위치를 페이지 px (맨 위 · 왼쪽 = 0 · 아래로 +) 로 보이고 고침 (값은 세계 좌표 그대로 저장)
+ *   변환 = 실행기가 쓴 build/jdh/pcd.txt (게임 칸이 있는 PageJaw 게임을 Dev. 에서 한 번 실행하면 생김): 페이지 x = A + B·x · y = C − B·y */
+static int PCDV; static double PCDM[3];
+static int pcdOn(void) { return PCDV && DIM2; }
+static int pcdLoad(void) {
+    const wchar_t *pj = H->project ? H->project() : NULL; if (!pj || !pj[0]) return 0;
+    wchar_t f[600]; _snwprintf(f, 600, L"%ls\\build\\jdh\\pcd.txt", pj); f[599] = 0; FILE *o = _wfopen(f, L"rb"); if (!o) return 0;
+    double m[6]; int on = 0, k = fscanf(o, "pcd %d %lf %lf %lf %lf %lf %lf", &on, &m[0], &m[1], &m[2], &m[3], &m[4], &m[5]); fclose(o);
+    if (k != 7 || !on || fabs(m[4]) < 1e-9) return 0; PCDM[0] = m[3]; PCDM[1] = m[4]; PCDM[2] = m[5]; return 1;
+}
+static double pcdTo(int a, double v) { return a == 0 ? PCDM[0] + PCDM[1] * v : PCDM[2] - PCDM[1] * v; }
+static double pcdFrom(int a, double v) { return a == 0 ? (v - PCDM[0]) / PCDM[1] : (PCDM[2] - v) / PCDM[1]; }
 static void nodeVals(const Node *n, double *v) { for (int a = 0; a < 3; a++) { v[a] = n->p[a]; v[3 + a] = n->r[a]; v[6 + a] = n->s[a]; v[9 + a] = n->body == 2 ? (a ? 0 : n->brad) : n->bs[a]; v[12 + a] = n->cm[a]; } }
 static int kMvEdit(const double *v); static int MVON;
 static void applyVals(const double *v, int undoable) {
@@ -725,6 +737,7 @@ static void applyField(int f, const wchar_t *txt) {
         refresh(0); return; }
     char *e; double d = strtod(u, &e); if (e == u) return;
     if (f == 24) { int k = (int)d; if (!n->sides || k == n->sides) return; snap(); if (!strcmp(n->kind, "plg")) plg2(n, k); else prism(n, k); refresh(0); return; }
+    if (f < 2 && pcdOn()) d = pcdFrom(f, d);   /* 페이지 px → 세계 좌표 */
     if (f < 0 || f > 14) return; double v[15]; nodeVals(n, v); v[f] = d; applyVals(v, 1);
 }
 
@@ -1099,13 +1112,13 @@ static void drawAddMenu(HDC dc) {   /* (0.9.8) 만들기 (3D): 기본 · 건축 
 static void drawFly(HDC dc) {   /* 만들기 · 코드 · 보기 목록 */
     int p = PAN[P_ADD] ? P_ADD : PAN[P_CODE] ? P_CODE : PAN[P_VIEW] ? P_VIEW : -1; if (p < 0) return;
     if (p == P_ADD && !DIM2) { drawAddMenu(dc); return; }
-    static const int AC[3][4] = {{A_CUBE, A_BALL, A_PLANE, A_POLY}, {A_COPY, A_PASTE, A_OPEN, A_SAVE}, {A_ALL, A_ONE, A_COL, -1}}, AC2[4] = {A_CUBE, A_BALL, A_POLY, -1};
+    static const int AC[3][4] = {{A_CUBE, A_BALL, A_PLANE, A_POLY}, {A_COPY, A_PASTE, A_OPEN, A_SAVE}, {A_ALL, A_ONE, A_COL, A_PCD}}, AC2[4] = {A_CUBE, A_BALL, A_POLY, -1};
     static const wchar_t *AK[] = {L"ADD_CUBE", L"ADD_BALL", L"ADD_PLANE", L"ADD_POLY", L"GROUP", L"UNGROUP", L"DEL", L"COPY", L"PASTE", L"OPEN", L"SAVE", L"ALL", L"ONE", L"COL"}, *AK2[] = {L"ADD_RECT", L"ADD_CIRC", L"", L"ADD_PLG"};
-    const int *ac = DIM2 && p == P_ADD ? AC2 : AC[p - P_ADD]; int n = ac[3] < 0 ? 3 : 4, w = S(112), x = SW_() + S(4), y = S(6) + p * S(32), ih = S(24);
+    const int *ac = DIM2 && p == P_ADD ? AC2 : AC[p - P_ADD]; int n = ac[3] < 0 || (ac[3] == A_PCD && !DIM2) ? 3 : 4,   /* 페이지 좌표는 2D 만 */ w = S(112), x = SW_() + S(4), y = S(6) + p * S(32), ih = S(24);
     glass(dc, x, y, x + w, y + S(22) + n * (ih + S(2)) + S(4), H->color(JDH_C_PANEL), 225); addHit(x, y, x + w, y + S(22) + n * (ih + S(2)) + S(4), K_PANEL, 0);
     HGDIOBJ of = SelectObject(dc, FS); txt(dc, T(PKEY[p]), x + S(8), y, x + w, y + S(22), H->color(JDH_C_DIM), 0); SelectObject(dc, of);
-    for (int i = 0; i < n; i++) { int a = ac[i], on = (a == A_ALL && !ONLY) || (a == A_ONE && ONLY) || (a == A_COL && COLV); int t = y + S(22) + i * (ih + S(2));
-        chip(dc, x + S(4), t, x + w - S(4), t + ih, T(DIM2 && a <= A_POLY ? AK2[a] : AK[a]), on, isHov(K_ACT, a), K_ACT, a); }
+    for (int i = 0; i < n; i++) { int a = ac[i], on = (a == A_ALL && !ONLY) || (a == A_ONE && ONLY) || (a == A_COL && COLV) || (a == A_PCD && PCDV); int t = y + S(22) + i * (ih + S(2));
+        chip(dc, x + S(4), t, x + w - S(4), t + ih, a == A_PCD ? T(L"PCD") : T(DIM2 && a <= A_POLY ? AK2[a] : AK[a]), on, isHov(K_ACT, a), K_ACT, a); }
 }
 static int TREEB, TREER;   /* 노드 패널 아래 끝 (속성 패널이 겹치지 않게) */
 static void drawTree(HDC dc, int W, int H_) {
@@ -1149,10 +1162,10 @@ static void drawProp2(HDC dc, int W, int H_) {   /* 2D: id · 위치 x y · 돌�
     int lw = S(58), cx = x + lw, cw = (x + w - S(6) - cx - 2 * S(3)) / 3, ry = y + S(6); static const COLORREF AX[2] = {RGB(230, 90, 90), RGB(110, 200, 110)};
     #define LABEL(k) txt(dc, T(k), x + S(8), ry, cx - S(4), ry + rh, H->color(JDH_C_DIM), 0)
     #define PAIR(k, f0) do { LABEL(k); for (int a = 0; a < 2; a++) valChip(dc, cx + a * (cw + S(3)), ry, cx + a * (cw + S(3)) + cw, ry + rh, (f0) + a, v[(f0) + a], AX[a]); ry += rh + S(3); } while (0)
-    double v[15]; nodeVals(n, v);
+    double v[15]; nodeVals(n, v); if (pcdOn()) for (int a = 0; a < 2; a++) v[a] = round(pcdTo(a, v[a]));   /* 페이지 좌표 = 정수 px */
     { wchar_t id[64]; MultiByteToWideChar(CP_UTF8, 0, n->id, -1, id, 64); id[63] = 0; LABEL(L"P_ID"); chip(dc, cx, ry, cx + 2 * cw + S(3), ry + rh, id, 0, isHov(K_VAL, 20), K_VAL, 20);
       txt(dc, kindName(n), cx + 2 * (cw + S(3)) + S(4), ry, x + w - S(6), ry + rh, H->color(JDH_C_DIM), 0); ry += rh + S(3); }
-    PAIR(L"P_POS", 0);
+    PAIR(pcdOn() ? L"P_PCD" : L"P_POS", 0);
     LABEL(L"P_ROT"); valChip(dc, cx, ry, cx + cw, ry + rh, 5, v[5], RGB(90, 140, 240)); ry += rh + S(3);
     PAIR(L"P_SCALE", 6);
     { LABEL(L"P_COLOR"); wchar_t hx[16]; MultiByteToWideChar(CP_UTF8, 0, n->color, -1, hx, 16); hx[15] = 0;
@@ -1576,7 +1589,7 @@ static void edStart(int f) {
     else if (f == 26) { if (hasPts(n)) _snwprintf(w, 80, L"%d", n->res); else { int L = 0; for (int q = 0; q < n->npr && q < 4; q++) L += _snwprintf(w + L, 80 - L, L"%ls%g", q ? L" " : L"", n->prm[q]); } }
     else if (f == 29) { if (!n->nbl) return; int p = PTI < n->nbl ? PTI : n->nbl - 1; if (!strcmp(n->kind, "blob")) _snwprintf(w, 80, L"%g %g %g %g", n->bl[p][0], n->bl[p][1], n->bl[p][2], n->bl[p][3]); else _snwprintf(w, 80, L"%g %g", n->bl[p][0], n->bl[p][1]); }
     else if (f == 30) { if (!n->ncv) return; float *c = n->cv[n->ncv - 1]; _snwprintf(w, 80, L"%d %g %d", (int)c[0], c[1], (int)c[2]); }
-    else { double v[15]; nodeVals(n, v); _snwprintf(w, 80, L"%g", round(v[f] * 1e4) / 1e4); } w[79] = 0;
+    else { double v[15]; nodeVals(n, v); if (f < 2 && pcdOn()) _snwprintf(w, 80, L"%g", round(pcdTo(f, v[f]))); else _snwprintf(w, 80, L"%g", round(v[f] * 1e4) / 1e4); } w[79] = 0;
     RECT *r = &HT[k].r; EDF = f; MoveWindow(EDC, r->left + S(3), r->top + S(3), r->right - r->left - S(6), r->bottom - r->top - S(5), TRUE);
     SetWindowTextW(EDC, w); ShowWindow(EDC, SW_SHOW); SetFocus(EDC); SendMessageW(EDC, EM_SETSEL, 0, -1);
 }
@@ -1590,6 +1603,7 @@ static void doAct(int a) {
     case A_GROUP: groupChecked(); break; case A_UNGROUP: ungroupSel(); break; case A_DEL: delSel(); break;
     case A_COPY: doCopy(); break; case A_PASTE: doPaste(); break; case A_OPEN: fileDlg(0); break; case A_SAVE: fileDlg(1); break;
     case A_ALL: case A_ONE: ONLY = a == A_ONE; fitView(); break; case A_COL: COLV = !COLV; break;
+    case A_PCD: if (PCDV) { PCDV = 0; H->status(T(L"M_PCDOFF")); } else if (pcdLoad()) { PCDV = 1; H->status(T(L"M_PCDON")); } else H->status(T(L"M_PCDNONE")); refresh(0); break;   /* (0.10.0a) 게임 좌표 ↔ 페이지 좌표 */
     case A_FLAT: setSmoothSel(-1); break; case A_SMOOTH: setSmoothSel(0); break; case A_SUB1: case A_SUB2: case A_SUB3: setSmoothSel(a - A_SUB1 + 1); break;
     case A_TOMESH: toSurface(); break; case A_PTADD: ptAdd(0); break; case A_PTDEL: ptAdd(1); break; case A_CURVE: curveAdd(0); PAN[P_PROP] = 1; break; case A_CVDEL: curveAdd(1); break;
     default: if (a >= A_SH0 && a <= A_SURF) { addKind(a); PAN[P_PROP] = 1; } break;

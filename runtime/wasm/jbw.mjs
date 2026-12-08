@@ -42,7 +42,7 @@ export async function load(bytes, io = {}) {
   const G = makeGfx(io, () => mem, p => cstr(p), n => ex.jbw_alloc(n));
   const N = makeNet(() => mem, p => cstr(p), () => t0.now());
   const files = new Map();   // 프로젝트 파일 (PageJaw 의 addImage 가 그림 주소로 씀)
-  const PJ = makePage(io, files, id => { const p = str(id); try { ex.jbw_page_click(p); } finally { ex.jbw_free(p); } }, (x, y) => ex.jbw_page_view?.(x, y));
+  const PJ = makePage(io, files, id => { const p = str(id); try { ex.jbw_page_click(p); } finally { ex.jbw_free(p); } }, (x, y, px, py) => ex.jbw_page_view?.(x, y, px, py));
   // ---- 코루틴 ----
   const ABUF = { size: 0 };
   let state = 0;   // 0 보통 · 1 풀는 중 · 2 되감는 중
@@ -215,8 +215,8 @@ function makePage(io, files, click, view) {
     root.style.cssText = 'min-height:100vh;box-sizing:border-box;padding:24px 24px 64px;font:17px/27px system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif;';
     col = doc.createElement('div'); col.style.cssText = 'max-width:720px;margin:0 auto;'; root.appendChild(col);
     b.insertBefore(root, b.firstChild);
-    // pj.viewingX · viewingY = 지금 보는 자리 (처음 0, 0 · 한 화면 = 창 너비 · 높이 = 1)
-    const win = doc.defaultView, sv = () => view(win.scrollX / Math.max(1, win.innerWidth), win.scrollY / Math.max(1, win.innerHeight));
+    // pj.viewingX · viewingY = 지금 보는 자리 (처음 0, 0 · 한 화면 = 창 너비 · 높이 = 1) · pcdX · pcdY = 같은 자리를 페이지 px (정수)
+    const win = doc.defaultView, sv = () => view(win.scrollX / Math.max(1, win.innerWidth), win.scrollY / Math.max(1, win.innerHeight), Math.round(win.scrollX), Math.round(win.scrollY));   // pcdX · pcdY = 페이지 px
     win.addEventListener('scroll', sv, { passive: true }); win.addEventListener('resize', sv); sv();
   }
   function make(k, it) {

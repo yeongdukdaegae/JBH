@@ -149,5 +149,10 @@
   "M_DUP": "已複製為 %ls — 用滑鼠移動後點擊",
   "KEYS": "LayerCake 快捷鍵 (類似 Blender · F1 / Esc = 關閉)\n\nG\t移動  ·  R  旋轉  ·  S  縮放 (直接用滑鼠)\n  X Y Z\t鎖定軸 (再按解除)  ·  數字 · − · .  輸入值\n  Ctrl / Shift\t吸附 / 精細  ·  點擊 · Enter = 確定  ·  右鍵 · Esc = 取消\nAlt+G / R / S\t清除位置 · 旋轉 · 縮放\nShift+D\t複製 (隨後移動)\nX · Delete\t刪除\nA  ·  Alt+A  ·  Ctrl+I\t全部勾選 · 取消勾選 · 反轉勾選\nCtrl+J (Ctrl+G)  ·  Alt+P\t將勾選項群組 · 解除群組\nH  ·  Shift+H  ·  Alt+H\t隱藏 · 隱藏其他 · 全部顯示\nShift+A\t建立選單\nN  ·  T  ·  W\t屬性 · 節點 · 切換把手工具\nF2\t重新命名\nCtrl+Z  ·  Ctrl+Shift+Z (Ctrl+Y)\t復原 · 重做\n數字鍵 1 · 3 · 7\t前 · 右 · 頂 (Ctrl = 反面)  ·  9 翻轉\n數字鍵 2 4 6 8\t每次環繞 15°  (無數字鍵盤時用上排數字)\n數字鍵 .  ·  Home\t框選所選 · 框選全部\n+ · −  ·  滾輪\t放大 · 縮小\n中鍵拖曳\t環繞  ·  Shift = 平移  ·  Ctrl = 縮放\n[  ·  ]\t圖層下移 · 上移 (2D)",
   "P_LAYER": "圖層",
-  "M_NO3D": "LayerCake 只編輯 2D — 3D 請使用 ModelList。"
+  "M_NO3D": "LayerCake 只編輯 2D — 3D 請使用 ModelList。",
+  "PCD": "頁面座標",
+  "P_PCD": "頁面",
+  "M_PCDON": "位置以頁面座標顯示 (px · 頁面左上角 = 0)",
+  "M_PCDOFF": "位置以遊戲座標顯示",
+  "M_PCDNONE": "需先在 Dev. 中執行一次含 PageJaw 遊戲框 (addCanvas) 的遊戲，才能使用頁面座標"
 }

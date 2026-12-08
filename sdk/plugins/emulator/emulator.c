@@ -291,6 +291,7 @@ static void onRun(void) {
     H->runEnv(L"JDH_RUN_CTRL", CTLF);
     rp(p, L"session"); mkdirs(p);
     rp(p, L"session\\rec.txt"); H->runEnv(L"JDH_RUN_REC", p);
+    { const wchar_t *pj = H->project(); _snwprintf(q, MAX_PATH, L"%ls\\build\\jdh", pj); q[MAX_PATH - 1] = 0; mkdirs(q); wcsncat(q, L"\\pcd.txt", MAX_PATH - wcslen(q) - 1); DeleteFileW(q); H->runEnv(L"JDH_RUN_PCD", q); }   /* (0.10.0a) PageJaw 페이지 좌표 → LayerCake */
     H->runEnv(L"JDH_RUN_EDIT", EXPON ? L"1" : NULL); H->runEnv(L"JDH_RUN_PLAYPAUSE", NULL);   /* (0.9.7a) 게임 화면 우클릭 = 오버레이 (시범적 기능) */
     MLSEEN = -1; NMTSHOWN = -1;
     if (SEEKGO) {   /* (0.9.7a) 시점 슬라이더: 처음부터 그 시각까지 빨리 감고 멈춤 */
@@ -524,10 +525,18 @@ static void macWindow(void) {
 
 /* ---- (0.9.6b) 편집 — 실행기의 편집 채널 (cmd → reply) 로 고르기 · 옮기기 · 자유 시점 ---- */
 #define PW 262   /* 오른쪽 칸 폭 */
-enum { ID_ED_MOVE = 7401, ID_ED_ROT, ID_ED_SCALE, ID_ED_APPLY, ID_ED_GOTO, ID_ED_COPY, ID_ED_PATCH, ID_ED_ML, ID_ED_CAM, ID_ED_CAMOFF, ID_ED_YAW, ID_ED_PITCH, ID_ED_DIST, ID_ED_FOV, ID_ED_PIVOT, ID_ED_E0 = 7430, ID_ED_T0 = 7450 };
+enum { ID_ED_MOVE = 7401, ID_ED_ROT, ID_ED_SCALE, ID_ED_APPLY, ID_ED_GOTO, ID_ED_COPY, ID_ED_PATCH, ID_ED_ML, ID_ED_CAM, ID_ED_CAMOFF, ID_ED_YAW, ID_ED_PITCH, ID_ED_DIST, ID_ED_FOV, ID_ED_PIVOT, ID_ED_PCD, ID_ED_E0 = 7430, ID_ED_T0 = 7450 };
 static int EDSEQ = -1; static HWND EP[48]; static int nEP; static HWND EE[12], ET[3], ETB[4], ESEL, ETOOL[4], ECAM;
 static char SEL[128], SELKIND[16], SELFILE[260]; static int SELLINE; static double SV[12]; static int SELHB;   /* 고른 것: pos · rot · scale · 피벗 (SELHB = 몸 · 콜라이더가 있어 피벗을 쓸 수 있음) */
 static double CAMV[7]; static int CAMON;
+static HWND EPCD; static double PCDM[3];   /* (0.10.0a) 「페이지 좌표」: 2D 위치를 페이지 px 로 보이고 고침 (실행기 pcd 명령 · 페이지 x = A + B·x · y = C − B·y) */
+static int ctlCmd(const char *c, char *rep, int cap);
+static int pcdNow(void) {
+    if (!EPCD || SendMessageW(EPCD, BM_GETCHECK, 0, 0) != BST_CHECKED || strcmp(SELKIND, "2d")) return 0;
+    char r[256]; if (!ctlCmd("pcd", r, sizeof r)) return 0; double m[6]; int on = 0;
+    if (sscanf(r, "ok\t%d\t%lf\t%lf\t%lf\t%lf\t%lf\t%lf", &on, &m[0], &m[1], &m[2], &m[3], &m[4], &m[5]) != 7 || !on || fabs(m[4]) < 1e-9) return 0;
+    PCDM[0] = m[3]; PCDM[1] = m[4]; PCDM[2] = m[5]; return 1;
+}
 static int ctlCmd(const char *c, char *rep, int cap) {
     if (rep && cap) rep[0] = 0;
     if (!live()) return 0;
@@ -547,6 +556,7 @@ static void edCreate(void) {
     for (int r = 0; r < 4; r++) { ELBL[r] = epAdd(L"STATIC", T(ELAB[r]), SS_LEFT, 0); for (int k = 0; k < 3; k++) EE[r * 3 + k] = epAdd(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, ID_ED_E0 + r * 3 + k); }
     epAdd(L"BUTTON", T(L"ED_APPLY"), BS_PUSHBUTTON, ID_ED_APPLY);
     epAdd(L"BUTTON", T(L"ED_GOTO"), BS_PUSHBUTTON, ID_ED_GOTO); epAdd(L"BUTTON", T(L"ED_COPY"), BS_PUSHBUTTON, ID_ED_COPY); epAdd(L"BUTTON", T(L"ED_PATCH"), BS_PUSHBUTTON, ID_ED_PATCH); epAdd(L"BUTTON", L"ModelList", BS_PUSHBUTTON, ID_ED_ML);
+    EPCD = epAdd(L"BUTTON", T(L"ED_PCD"), BS_AUTOCHECKBOX, ID_ED_PCD);
     ECAM = epAdd(L"BUTTON", T(L"ED_CAM"), BS_AUTOCHECKBOX, ID_ED_CAM); epAdd(L"BUTTON", T(L"ED_CAMOFF"), BS_PUSHBUTTON, ID_ED_CAMOFF);
     static const wchar_t *CL[5] = { L"ED_YAW", L"ED_PITCH", L"ED_DIST", L"ED_FOV", L"ED_AT" };
     for (int i = 0; i < 5; i++) ECAML[i] = epAdd(L"STATIC", T(CL[i]), SS_LEFT, 0);
@@ -558,6 +568,7 @@ static void edLayout(int w, int h) {   /* 오른쪽 칸 (편집 중일 때만 �
     int x = w - PW - 8, y = HDRH, cw = PW - 4, i = 0; (void)h;
 #define PUT(c, X, Y, W, Hh) MoveWindow(c, X, Y, W, Hh, TRUE)
     PUT(ESEL, x, y, cw, 54); y += 58;
+    PUT(EPCD, x, y, cw, 22); y += 26;   /* (0.10.0a) 페이지 좌표 */
     for (int k = 0; k < 4; k++) PUT(ETOOL[k], x + k * (cw / 4), y, cw / 4 - 4, 26); y += 32;
     for (int r = 0; r < 4; r++) { PUT(ELBL[r], x, y + 4, 46, 20); for (int k = 0; k < 3; k++) PUT(EE[r * 3 + k], x + 48 + k * ((cw - 48) / 3), y, (cw - 48) / 3 - 4, 24); y += 28; }
     for (i = 0; i < nEP; i++) if (GetDlgCtrlID(EP[i]) == ID_ED_APPLY) PUT(EP[i], x + cw - 90, y, 86, 26); y += 32;
@@ -590,7 +601,9 @@ static void edRefresh(int force) {   /* 실행기 상태 → 칸 (바뀌었을 �
             snprintf(SELKIND, sizeof SELKIND, "%s", g[1]); snprintf(SELFILE, sizeof SELFILE, "%s", g[11]); SELLINE = atoi(g[12]);
             SELHB = m >= 18 && atoi(g[14]);
             double v[12] = {atof(g[2]), atof(g[3]), atof(g[4]), atof(g[8]), atof(g[9]), atof(g[10]), atof(g[5]), atof(g[6]), atof(g[7]), SELHB ? atof(g[15]) : 0, SELHB ? atof(g[16]) : 0, SELHB ? atof(g[17]) : 0}; memcpy(SV, v, sizeof v);
+            int pc = pcdNow(); if (pc) { v[0] = round(PCDM[0] + PCDM[1] * v[0]); v[1] = round(PCDM[2] - PCDM[1] * v[1]); }   /* 페이지 좌표 (정수 px) */
             for (int k = 0; k < 12; k++) if (EE[k] != foc) { if (k >= 9 && !SELHB) SetWindowTextW(EE[k], L""); else numW(EE[k], v[k]); }
+            SetWindowTextW(ELBL[0], T(pc ? L"ED_PCDPOS" : L"ED_POS"));
             for (int k = 9; k < 12; k++) EnableWindow(EE[k], SELHB && !(k == 11 && !strcmp(SELKIND, "2d")));
             wchar_t id[128], kd[16], fl[260], gp[128]; MultiByteToWideChar(CP_UTF8, 0, SEL, -1, id, 128); MultiByteToWideChar(CP_UTF8, 0, g[1], -1, kd, 16); MultiByteToWideChar(CP_UTF8, 0, g[11], -1, fl, 260); MultiByteToWideChar(CP_UTF8, 0, g[13], -1, gp, 128);
             _snwprintf(lab, 400, T(L"ED_SEL"), id, !strcmp(g[1], "group") ? T(L"ED_K_GROUP") : !strcmp(g[1], "3d") ? L"3D" : L"2D", fl[0] ? fl : L"-", SELLINE, gp[0] ? gp : L"-"); lab[399] = 0;
@@ -616,7 +629,9 @@ static void edCamSend(void) {   /* 슬라이더 · 바라보는 곳 → 자유 �
     ctlCmd(c, r, sizeof r); edRefresh(1);
 }
 static void edApply(void) {   /* 칸의 값 → 실행 중인 오브젝트 */
-    if (!SEL[0]) return; int ok = 1; double v[12]; for (int k = 0; k < 9; k++) v[k] = getNum(EE[k], &ok); for (int k = 9; k < 12; k++) v[k] = SELHB && IsWindowEnabled(EE[k]) ? getNum(EE[k], &ok) : SV[k]; if (!ok) { H->status(T(L"ED_BADNUM")); return; }
+    if (!SEL[0]) return; int ok = 1; double v[12]; for (int k = 0; k < 9; k++) v[k] = getNum(EE[k], &ok);
+    if (ok && pcdNow()) { v[0] = (v[0] - PCDM[0]) / PCDM[1]; v[1] = (PCDM[2] - v[1]) / PCDM[1]; double px = round(PCDM[0] + PCDM[1] * SV[0]), py = round(PCDM[2] - PCDM[1] * SV[1]);   /* 페이지 px → 게임 좌표 (그대로 둔 칸은 바꾸지 않음) */
+        if (fabs(getNum(EE[0], &ok) - px) < 0.5) v[0] = SV[0]; if (fabs(getNum(EE[1], &ok) - py) < 0.5) v[1] = SV[1]; } for (int k = 9; k < 12; k++) v[k] = SELHB && IsWindowEnabled(EE[k]) ? getNum(EE[k], &ok) : SV[k]; if (!ok) { H->status(T(L"ED_BADNUM")); return; }
     static const char *W[4] = {"pos", "rot", "scale", "cml"}; char c[300], r[300]; wchar_t er[300] = L"";
     for (int i = 0; i < 4; i++) { if (i == 3 && !SELHB) continue; if (i == 2 && !strcmp(SELKIND, "group")) continue; if (fabs(v[i * 3] - SV[i * 3]) + fabs(v[i * 3 + 1] - SV[i * 3 + 1]) + fabs(v[i * 3 + 2] - SV[i * 3 + 2]) < 1e-12) continue;
         snprintf(c, sizeof c, "set %s %s %.9g %.9g %.9g", SEL, W[i], v[i * 3], v[i * 3 + 1], v[i * 3 + 2]); ctlCmd(c, r, sizeof r);
@@ -1037,6 +1052,7 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_EMU_FREE: freeToggle(); return 0;
         case ID_ED_MOVE: case ID_ED_ROT: case ID_ED_SCALE: case ID_ED_PIVOT: { char r[64]; ctlCmd(LOWORD(wp) == ID_ED_MOVE ? "tool move" : LOWORD(wp) == ID_ED_ROT ? "tool rot" : LOWORD(wp) == ID_ED_PIVOT ? "tool pivot" : "tool scale", r, sizeof r); edTools(); return 0; }
         case ID_ED_APPLY: edApply(); return 0;
+        case ID_ED_PCD: if (SendMessageW(EPCD, BM_GETCHECK, 0, 0) == BST_CHECKED && SEL[0] && !strcmp(SELKIND, "2d") && !pcdNow()) H->status(T(L"ED_PCDNONE")); edRefresh(1); return 0;
         case ID_ED_GOTO: edGoto(); return 0;
         case ID_ED_COPY: edCopy(); return 0;
         case ID_ED_PATCH: edPatch(); return 0;

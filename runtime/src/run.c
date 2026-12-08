@@ -774,7 +774,7 @@ Value ev(Node *e, Env *env) {
         if (e->target == M_JAW && e->key >= 100) return rt_debug_value(jb_in(e->lib), e->key - 100);
         if (e->target == M_JAW && e->key == 10) return v_strown(ti_text());   /* jaw.inputText */
         if (e->target == M_JAW && e->key == 11) return v_num(ti_done());     /* jaw.inputDone */
-        if (e->target == M_JAW && (e->key == 14 || e->key == 15)) return v_num(pg_view(e->key - 14));   /* (0.10.0a) pj.viewingX · viewingY */
+        if (e->target == M_JAW && e->key >= 14 && e->key <= 17) return v_num(pg_view(e->key - 14));   /* (0.10.0a) pj.viewingX · viewingY · pcdX · pcdY */
         if (e->target == M_JAW && e->key == 13) return v_str(jaw_lang());   /* (0.10.0) jaw.Lang */
         if (e->target == M_JAW && e->key == 12) { extern int gfx_jook_rot(void); return v_num(gfx_jook_rot()); }   /* jook.isColRotEnabled */
         if (e->target == M_JAW) return v_num(jaw_now(e->key));

@@ -149,5 +149,10 @@
   "M_DUP": "Duplicated as %ls — move it with the mouse and click",
   "KEYS": "ModelList shortcuts (Blender-like · F1 / Esc = close)\n\nG\tmove  ·  R  rotate  ·  S  scale (with the mouse)\n  X Y Z\tlock to axis (press again to free)  ·  digits · − · .  type a value\n  Ctrl / Shift\tsnap / fine  ·  click · Enter = confirm  ·  right click · Esc = cancel\nAlt+G / R / S\tclear location · rotation · scale\nShift+D\tduplicate (then move)\nX · Delete\tdelete\nA  ·  Alt+A  ·  Ctrl+I\tcheck all · uncheck all · invert checks\nCtrl+J (Ctrl+G)  ·  Alt+P\tgroup checked · ungroup\nH  ·  Shift+H  ·  Alt+H\thide · hide others · show all\nShift+A\tcreate menu\nN  ·  T  ·  W\tproperties · nodes · cycle handle tool\nF2\trename\nCtrl+Z  ·  Ctrl+Shift+Z (Ctrl+Y)\tundo · redo\nNumpad 1 · 3 · 7\tfront · right · top (Ctrl = opposite)  ·  9 flip\nNumpad 2 4 6 8\torbit by 15°  (top-row digits without a numpad)\nNumpad .  ·  Home\tframe selected · frame all\n+ · −  ·  wheel\tzoom in · out\nMiddle drag\torbit  ·  Shift = pan  ·  Ctrl = zoom\n[  ·  ]\tlayer down · up (2D)",
   "P_LAYER": "Layer",
-  "M_NO3D": "LayerCake edits 2D only — use ModelList for 3D."
+  "M_NO3D": "LayerCake edits 2D only — use ModelList for 3D.",
+  "PCD": "Page coords",
+  "P_PCD": "Page",
+  "M_PCDON": "Positions are shown in page coordinates (px · page top-left = 0)",
+  "M_PCDOFF": "Positions are shown in game coordinates",
+  "M_PCDNONE": "Page coordinates need a PageJaw game with a game slot (addCanvas) run once from Dev."
 }
