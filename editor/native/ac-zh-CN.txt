@@ -432,6 +432,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项�
 @lib	SteamFunk	lib			
 @lib	KefRame	lib			
 @lib	GLManager	lib			
+@lib	PageJaw	lib			
 python	exec	func	("코드")	exec("$0");	python · 运行 Python 代码 (变量用 py.get 读)
 python	eval	func	("식")	eval("$0")	python · Python 表达式的值
 python	set	func	("이름", 값)	set("$0", 0);	python · 设置 Python 变量
@@ -468,3 +469,22 @@ KefRame	outVector	func	("vid")	outVector("$0");	KefRame · 删除向量
 KefRame	event	func	("obj") → string	event("$0")	KefRame · 经过的点 id
 KefRame	vec	var	float	vec.$0.X	KefRame · 向量的分量 X · Y · Z (只读)
 DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D 点 (KefRame)
+PageJaw	addTitle	builtin	("id", "제목")	addTitle("$0", "");	PageJaw · 大标题块
+PageJaw	addText	builtin	("id", "글")	addText("$0", "");	PageJaw · 段落块
+PageJaw	addImage	builtin	("id", "그림.png", 너비)	addImage("$0", ".png", 0);	PageJaw · 图片块 (宽度 px · 0 = 原始大小)
+PageJaw	addLink	builtin	("id", "글", "주소")	addLink("$0", "", "https://");	PageJaw · 链接块 (点击打开浏览器)
+PageJaw	addButton	builtin	("id", "글")	addButton("$0", "");	PageJaw · 按钮块 (用 pj.isClicked 检查)
+PageJaw	addSpace	builtin	(높이)	addSpace($0);	PageJaw · 空白 (px)
+PageJaw	addCanvas	builtin	("id", [너비, 높이])	addCanvas("$0", [480, 270]);	PageJaw · 游戏画面框 (每页一个)
+PageJaw	setText	builtin	("id", "글")	setText("$0", "");	PageJaw · 修改块的文字
+PageJaw	setColor	builtin	("id", "#색")	setColor("$0", "#");	PageJaw · 文字颜色 (按钮为背景色)
+PageJaw	removeItem	builtin	("id")	removeItem("$0");	PageJaw · 移除块
+PageJaw	clearPage	builtin	()	clearPage();	PageJaw · 全部清除
+PageJaw	setPageTitle	builtin	("탭 제목")	setPageTitle("$0");	PageJaw · 窗口 · 标签标题
+PageJaw	setPageColor	builtin	("#배경", "#글자")	setPageColor("$0", "#");	PageJaw · 页面背景 · 文字颜色
+PageJaw	scrollTo	builtin	("id")	scrollTo("$0");	PageJaw · 滚动到该块
+PageJaw	isClicked	func	("id") → bit	isClicked("$0")	PageJaw · 按钮被点击则为 1
+PageJaw	viewingX	var	float	viewingX	PageJaw · 当前查看位置 X (一屏 = 1)
+PageJaw	viewingY	var	float	viewingY	PageJaw · 当前查看位置 Y (一屏 = 1)
+PageJaw	pcdX	var	int	pcdX	PageJaw · 页面坐标 X (px)
+PageJaw	pcdY	var	int	pcdY	PageJaw · 页面坐标 Y (px)

@@ -1,0 +1,56 @@
+// PageJaw — 網頁製作內建函式庫 (唯讀參考文件) · 由上而下堆疊的捲動頁面 (0.10.0a)
+//   Use PageJaw call pj;
+//
+// ── 堆疊區塊 (在 run{} 中 · 依呼叫順序由上而下) ──
+//   pj.addTitle("id", "標題");                 大標題
+//   pj.addText("id", "文字");                  段落 (長文字依欄寬自動換行)
+//   pj.addImage("id", "圖片.png", 寬度);        專案中的圖片 (寬度 px · 0 = 原始大小 · 比欄寬時縮到欄寬)
+//   pj.addLink("id", "文字", "https://…");     點擊後在瀏覽器中開啟位址
+//   pj.addButton("id", "文字");                按鈕 → 用運算式 pj.isClicked("id") 檢查
+//   pj.addSpace(高度);                         空白 (px · 最多 4000 · 無 id)
+//   pj.addCanvas("id", [寬度, 高度]);          遊戲畫面框 (16 ~ 4096 px · 每頁只有一個)
+//   · 頁面欄寬 720 px (置中) · id 在頁面內不能重複
+//
+// ── 修改 ──
+//   pj.setText("id", "新文字");                修改標題 · 文字 · 連結 · 按鈕的文字 (可用 "%變數%")
+//   pj.setColor("id", "#e5534b");              文字顏色 (按鈕為背景色) · "#rgb" 或 "#rrggbb"
+//   pj.removeItem("id");                       移除該區塊 (不存在則什麼也不做)
+//   pj.clearPage();                            全部清除
+//   pj.setPageTitle("分頁標題");               視窗 · 瀏覽器分頁的標題
+//   pj.setPageColor("#背景", "#文字");          頁面背景色與預設文字顏色
+//   pj.scrollTo("id");                         捲動到該區塊可見
+//
+// ── 運算式 (值) ──
+//   pj.isClicked("id")    按鈕被點擊則為 1 (讀取後清除一次 · 點擊多次則得到相應次數的 1)
+//   pj.viewingX · pj.viewingY   (float) 目前檢視的位置 · 開始 (最上 · 最左) = 0, 0 · 一個畫面 (視窗寬 · 高) = 1
+//                                例: 0.5 = 向下半個畫面 · 2 = 向下兩個畫面
+//   pj.pcdX · pj.pcdY     (int) 頁面座標 (pcd) — 頁面最上 · 最左 = 0 · 向右 · 向下 px 增大 · 檢視區域的左上角
+//
+// ── 遊戲畫面框 (addCanvas) ──
+//   · 只要有一個區塊就是頁面模式 — DisPlayer · Canvas · obJector 的畫面只畫在 addCanvas 框內 (沒有框就沒有遊戲畫面)
+//   · 框內的座標 · can.MouseX · Y 與一般遊戲畫面相同 (框中心 = 0, 0)
+//
+// ── 頁面座標 (pcd) ──
+//   與遊戲座標不同的座標系 — 頁面最上 · 最左為 0, 0, 越往下 y 越大, 單位為整數 px
+//   · 用 Emulator 編輯欄的「頁面座標」勾選框 · LayerCake / ModelList (2D) 檢視選單的「頁面座標」以頁面座標檢視與修改物件位置
+//     (只改變顯示 · 編輯 · 寫入程式碼的值仍為遊戲座標) · 僅限有 PageJaw addCanvas 的 2D 遊戲
+//
+// ── 在哪裡如何顯示 ──
+//   EXE · Dev. ▶ : 在視窗中依相同版面繪製 · 用滾輪 · 拖曳 · 捲軸向下
+//   HTML (jdh build html) · APK : 真正的 HTML 元素 (文字選取 · 複製 · 瀏覽器捲動)
+//   Lite (網頁版) : 與 HTML 相同
+//
+// ── 範例 ──
+//   Use jawbreaker call jaw;
+//   Use PageJaw call pj;
+//   run{
+//       pj.addTitle("t", "我的部落格");
+//       pj.addText("a", "你好。下面可以直接玩遊戲。");
+//       pj.addCanvas("game", [480, 270]);
+//       pj.addButton("like", "♥ 讚 0");
+//       var int call n = 0;
+//       loop [1]{
+//           if [pj.isClicked("like")]{ n = n + 1; pj.setText("like", "♥ 讚 %n%"); }
+//           jaw.wait(30);
+//       }
+//   }

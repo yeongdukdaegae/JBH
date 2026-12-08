@@ -432,6 +432,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 繪製整個專�
 @lib	SteamFunk	lib			
 @lib	KefRame	lib			
 @lib	GLManager	lib			
+@lib	PageJaw	lib			
 python	exec	func	("코드")	exec("$0");	python · 執行 Python 程式碼 (變數用 py.get 讀)
 python	eval	func	("식")	eval("$0")	python · Python 運算式的值
 python	set	func	("이름", 값)	set("$0", 0);	python · 設定 Python 變數
@@ -468,3 +469,22 @@ KefRame	outVector	func	("vid")	outVector("$0");	KefRame · 刪除向量
 KefRame	event	func	("obj") → string	event("$0")	KefRame · 經過的點 id
 KefRame	vec	var	float	vec.$0.X	KefRame · 向量的分量 X · Y · Z (唯讀)
 DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D 點 (KefRame)
+PageJaw	addTitle	builtin	("id", "제목")	addTitle("$0", "");	PageJaw · 大標題區塊
+PageJaw	addText	builtin	("id", "글")	addText("$0", "");	PageJaw · 段落區塊
+PageJaw	addImage	builtin	("id", "그림.png", 너비)	addImage("$0", ".png", 0);	PageJaw · 圖片區塊 (寬度 px · 0 = 原始大小)
+PageJaw	addLink	builtin	("id", "글", "주소")	addLink("$0", "", "https://");	PageJaw · 連結區塊 (點擊開啟瀏覽器)
+PageJaw	addButton	builtin	("id", "글")	addButton("$0", "");	PageJaw · 按鈕區塊 (用 pj.isClicked 檢查)
+PageJaw	addSpace	builtin	(높이)	addSpace($0);	PageJaw · 空白 (px)
+PageJaw	addCanvas	builtin	("id", [너비, 높이])	addCanvas("$0", [480, 270]);	PageJaw · 遊戲畫面框 (每頁一個)
+PageJaw	setText	builtin	("id", "글")	setText("$0", "");	PageJaw · 修改區塊的文字
+PageJaw	setColor	builtin	("id", "#색")	setColor("$0", "#");	PageJaw · 文字顏色 (按鈕為背景色)
+PageJaw	removeItem	builtin	("id")	removeItem("$0");	PageJaw · 移除區塊
+PageJaw	clearPage	builtin	()	clearPage();	PageJaw · 全部清除
+PageJaw	setPageTitle	builtin	("탭 제목")	setPageTitle("$0");	PageJaw · 視窗 · 分頁標題
+PageJaw	setPageColor	builtin	("#배경", "#글자")	setPageColor("$0", "#");	PageJaw · 頁面背景 · 文字顏色
+PageJaw	scrollTo	builtin	("id")	scrollTo("$0");	PageJaw · 捲動到該區塊
+PageJaw	isClicked	func	("id") → bit	isClicked("$0")	PageJaw · 按鈕被點擊則為 1
+PageJaw	viewingX	var	float	viewingX	PageJaw · 目前檢視位置 X (一個畫面 = 1)
+PageJaw	viewingY	var	float	viewingY	PageJaw · 目前檢視位置 Y (一個畫面 = 1)
+PageJaw	pcdX	var	int	pcdX	PageJaw · 頁面座標 X (px)
+PageJaw	pcdY	var	int	pcdY	PageJaw · 頁面座標 Y (px)

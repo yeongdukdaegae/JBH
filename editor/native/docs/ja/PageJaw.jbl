@@ -1,0 +1,56 @@
+// PageJaw — Web ページ作成の組み込みライブラリ (読み取り専用リファレンス) · 上から下へ積むスクロールページ (0.10.0a)
+//   Use PageJaw call pj;
+//
+// ── ブロックを積む (run{} の中 · 呼んだ順に上から下へ) ──
+//   pj.addTitle("id", "タイトル");             大見出し
+//   pj.addText("id", "文");                    段落 (長い文は列の幅で折り返す)
+//   pj.addImage("id", "画像.png", 幅);          プロジェクト内の画像 (幅 px · 0 = 元のサイズ · 列より大きければ列に合わせる)
+//   pj.addLink("id", "文", "https://…");       押すとブラウザでアドレスを開く
+//   pj.addButton("id", "文");                  ボタン → 式 pj.isClicked("id") で確認
+//   pj.addSpace(高さ);                         空白 (px · 4000 まで · id なし)
+//   pj.addCanvas("id", [幅, 高さ]);            ゲーム画面の枠 (16 ~ 4096 px · ページに一つだけ)
+//   · ページの列の幅は 720 px (中央揃え) · id はページ内で重複不可
+//
+// ── 変更 ──
+//   pj.setText("id", "新しい文");              タイトル · 文 · リンク · ボタンの文を変える ("%変数%" も使える)
+//   pj.setColor("id", "#e5534b");              文字色 (ボタンは背景色) · "#rgb" か "#rrggbb"
+//   pj.removeItem("id");                       そのブロックを外す (なければ何もしない)
+//   pj.clearPage();                            すべて消す
+//   pj.setPageTitle("タブのタイトル");         ウィンドウ · ブラウザタブのタイトル
+//   pj.setPageColor("#背景", "#文字");          ページの背景色と基本の文字色
+//   pj.scrollTo("id");                         そのブロックが見えるようにスクロール
+//
+// ── 式 (値) ──
+//   pj.isClicked("id")    ボタンが押されていれば 1 (読むと一回分消える · 複数回押すとその回数だけ 1)
+//   pj.viewingX · pj.viewingY   (float) いま見ている位置 · 最初 (一番上 · 左) = 0, 0 · 一画面 (ウィンドウの幅 · 高さ) = 1
+//                                例: 0.5 = 半画面下 · 2 = 二画面下
+//   pj.pcdX · pj.pcdY     (int) ページ座標 (pcd) — ページの一番上 · 左 = 0 · 右 · 下へ px が増える · 見ている所の左上
+//
+// ── ゲーム画面の枠 (addCanvas) ──
+//   · ブロックが一つでもあればページモード — DisPlayer · Canvas · obJector の画面は addCanvas の枠の中だけに描かれる (枠がなければゲーム画面なし)
+//   · 枠の中の座標 · can.MouseX · Y は通常のゲーム画面と同じ (枠の中央 = 0, 0)
+//
+// ── ページ座標 (pcd) ──
+//   ゲーム座標とは別の座標系 — ページの一番上 · 左が 0, 0 で下へ行くほど y が増える整数 px
+//   · Emulator の編集欄の「ページ座標」チェック · LayerCake / ModelList (2D) の表示メニューの「ページ座標」でオブジェクトの位置をページ座標で見て直す
+//     (表示 · 編集だけが変わる · コードに書かれる値はゲーム座標のまま) · PageJaw の addCanvas がある 2D ゲームのみ
+//
+// ── どこでどう見えるか ──
+//   EXE · Dev. ▶ : ウィンドウの中に同じ配置で描く · ホイール · ドラッグ · スクロールバーで下へ
+//   HTML (jdh build html) · APK : 本物の HTML 要素 (文字の選択 · コピー · ブラウザのスクロール)
+//   Lite (Web 版) : HTML と同じ
+//
+// ── 例 ──
+//   Use jawbreaker call jaw;
+//   Use PageJaw call pj;
+//   run{
+//       pj.addTitle("t", "私のブログ");
+//       pj.addText("a", "こんにちは。下ですぐにゲームを遊べます。");
+//       pj.addCanvas("game", [480, 270]);
+//       pj.addButton("like", "♥ いいね 0");
+//       var int call n = 0;
+//       loop [1]{
+//           if [pj.isClicked("like")]{ n = n + 1; pj.setText("like", "♥ いいね %n%"); }
+//           jaw.wait(30);
+//       }
+//   }

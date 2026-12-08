@@ -1,0 +1,56 @@
+// PageJaw — built-in web page library (read-only reference) · a scrolling page stacked top to bottom (0.10.0a)
+//   Use PageJaw call pj;
+//
+// ── Stacking blocks (inside run{} · top to bottom in call order) ──
+//   pj.addTitle("id", "Title");                big heading
+//   pj.addText("id", "text");                  paragraph (long text wraps to the column width)
+//   pj.addImage("id", "pic.png", width);       an image in the project (width px · 0 = original size · shrunk to fit the column)
+//   pj.addLink("id", "text", "https://…");     opens the address in the browser when clicked
+//   pj.addButton("id", "text");                button → check it with the expression pj.isClicked("id")
+//   pj.addSpace(height);                       empty space (px · up to 4000 · no id)
+//   pj.addCanvas("id", [width, height]);       game screen slot (16 ~ 4096 px · only one per page)
+//   · the page column is 720 px wide (centred) · ids must be unique within the page
+//
+// ── Changing ──
+//   pj.setText("id", "new text");              changes the text of a title · text · link · button ("%var%" works)
+//   pj.setColor("id", "#e5534b");              text colour (background for buttons) · "#rgb" or "#rrggbb"
+//   pj.removeItem("id");                       removes that block (nothing happens if it does not exist)
+//   pj.clearPage();                            removes everything
+//   pj.setPageTitle("tab title");              title of the window · browser tab
+//   pj.setPageColor("#bg", "#text");           page background and default text colour
+//   pj.scrollTo("id");                         scrolls so that the block is visible
+//
+// ── Expressions (values) ──
+//   pj.isClicked("id")    1 if the button was clicked (reading clears one click · several clicks give 1 that many times)
+//   pj.viewingX · pj.viewingY   (float) where you are looking now · start (top · left) = 0, 0 · one screen (window width · height) = 1
+//                                e.g. 0.5 = half a screen down · 2 = two screens down
+//   pj.pcdX · pj.pcdY     (int) page coordinates (pcd) — page top · left = 0 · px grow to the right · downward · top-left of the view
+//
+// ── Game screen slot (addCanvas) ──
+//   · with at least one block the program is in page mode — DisPlayer · Canvas · obJector draw only inside the addCanvas slot (no slot = no game screen)
+//   · coordinates and can.MouseX · Y inside the slot are the same as on a normal game screen (slot centre = 0, 0)
+//
+// ── Page coordinates (pcd) ──
+//   a coordinate system separate from game coordinates — page top · left is 0, 0 and y grows downward, in integer px
+//   · the Emulator edit pane's 「Page coordinates」 checkbox · the 「Page coordinates」 item in the LayerCake / ModelList (2D) view menu show and edit object positions in page coordinates
+//     (only display · editing change · values written to code stay in game coordinates) · only in 2D games with a PageJaw addCanvas
+//
+// ── Where it shows and how ──
+//   EXE · Dev. ▶ : drawn in the window with the same layout · scroll with the wheel · dragging · the scroll bar
+//   HTML (jdh build html) · APK : real HTML elements (text selection · copy · browser scrolling)
+//   Lite (web edition) : same as HTML
+//
+// ── Example ──
+//   Use jawbreaker call jaw;
+//   Use PageJaw call pj;
+//   run{
+//       pj.addTitle("t", "My blog");
+//       pj.addText("a", "Hello. You can play the game right below.");
+//       pj.addCanvas("game", [480, 270]);
+//       pj.addButton("like", "♥ Like 0");
+//       var int call n = 0;
+//       loop [1]{
+//           if [pj.isClicked("like")]{ n = n + 1; pj.setText("like", "♥ Like %n%"); }
+//           jaw.wait(30);
+//       }
+//   }

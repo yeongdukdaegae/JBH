@@ -432,6 +432,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @lib	SteamFunk	lib			
 @lib	KefRame	lib			
 @lib	GLManager	lib			
+@lib	PageJaw	lib			
 python	exec	func	("코드")	exec("$0");	python · 파이썬 코드를 실행 (변수는 py.get 으로)
 python	eval	func	("식")	eval("$0")	python · 파이썬 식의 값
 python	set	func	("이름", 값)	set("$0", 0);	python · 파이썬 변수에 넣음
@@ -468,3 +469,22 @@ KefRame	outVector	func	("vid")	outVector("$0");	KefRame · 벡터 지움
 KefRame	event	func	("obj") → string	event("$0")	KefRame · 지난 포인트 · 키프레임 id 하나 (없으면 "")
 KefRame	vec	var	float	vec.$0.X	KefRame · 벡터의 성분 X · Y · Z (읽기 전용)
 DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D 포인트 (보이지 않음) (KefRame)
+PageJaw	addTitle	builtin	("id", "제목")	addTitle("$0", "");	PageJaw · 큰 제목 블록
+PageJaw	addText	builtin	("id", "글")	addText("$0", "");	PageJaw · 문단 블록
+PageJaw	addImage	builtin	("id", "그림.png", 너비)	addImage("$0", ".png", 0);	PageJaw · 그림 블록 (너비 px · 0 = 원래 크기)
+PageJaw	addLink	builtin	("id", "글", "주소")	addLink("$0", "", "https://");	PageJaw · 링크 블록 (누르면 브라우저)
+PageJaw	addButton	builtin	("id", "글")	addButton("$0", "");	PageJaw · 단추 블록 (pj.isClicked 로 확인)
+PageJaw	addSpace	builtin	(높이)	addSpace($0);	PageJaw · 빈 칸 (px)
+PageJaw	addCanvas	builtin	("id", [너비, 높이])	addCanvas("$0", [480, 270]);	PageJaw · 게임 화면 칸 (페이지에 하나)
+PageJaw	setText	builtin	("id", "글")	setText("$0", "");	PageJaw · 블록의 글을 바꿈
+PageJaw	setColor	builtin	("id", "#색")	setColor("$0", "#");	PageJaw · 글자색 (단추는 바탕색)
+PageJaw	removeItem	builtin	("id")	removeItem("$0");	PageJaw · 블록을 뺌
+PageJaw	clearPage	builtin	()	clearPage();	PageJaw · 모두 지움
+PageJaw	setPageTitle	builtin	("탭 제목")	setPageTitle("$0");	PageJaw · 창 · 탭 제목
+PageJaw	setPageColor	builtin	("#배경", "#글자")	setPageColor("$0", "#");	PageJaw · 페이지 바탕 · 글자색
+PageJaw	scrollTo	builtin	("id")	scrollTo("$0");	PageJaw · 그 블록이 보이게 스크롤
+PageJaw	isClicked	func	("id") → bit	isClicked("$0")	PageJaw · 단추가 눌렸으면 1
+PageJaw	viewingX	var	float	viewingX	PageJaw · 지금 보는 자리 X (한 화면 = 1)
+PageJaw	viewingY	var	float	viewingY	PageJaw · 지금 보는 자리 Y (한 화면 = 1)
+PageJaw	pcdX	var	int	pcdX	PageJaw · 페이지 좌표 X (px)
+PageJaw	pcdY	var	int	pcdY	PageJaw · 페이지 좌표 Y (px)
