@@ -1183,6 +1183,11 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
                 fg[i] = A = B; fog = 1;
             }
         }
+        if (fog) {   /* (0.10.1) 섞을 색이 꼭짓점마다 따로 보간되므로, 흐림이 적은 꼭짓점의 색은 삼각형의 흐린 색 쪽으로 (풀밭 가장자리에 밝은 테두리가 생기지 않게) */
+            double sf = fg[0] + fg[1] + fg[2], fm = fmax(fg[0], fmax(fg[1], fg[2])), M[3] = {0, 0, 0};
+            if (sf > 1e-6 && fm > 1e-6) { for (int q = 0; q < 3; q++) M[q] = (gc[0][q] * fg[0] + gc[1][q] * fg[1] + gc[2][q] * fg[2]) / sf;
+                for (int i = 0; i < 3; i++) { double k = 1 - fg[i] / fm; for (int q = 0; q < 3; q++) gc[i][q] += (M[q] - gc[i][q]) * k; } }
+        }
         if (t && T3_IMG && OJE_EXR > 0 && !GLON) {   /* 흐린 단계: 모델의 가장 가까운 거리 / EXR 이 2 배가 될 때마다 한 단계 · GL 의 잘라내는 잎 텍스쳐는 그대로 (흐리면 반투명 테두리가 얼룩덜룩) */
             if (T3_ND > OJE_EXR) { int L = 1 + (int)floor(log2(T3_ND / OJE_EXR)); t = imgTexLod(T3_IMG, L); }
         }

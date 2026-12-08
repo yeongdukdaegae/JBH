@@ -4670,7 +4670,7 @@ static int terCall(Node *c, Env *env, const char *n) {
         else { double s = numArg(c->args.v[3], env); if (!(s >= 0 && s <= 4)) RT(c->args.v[3], "키 배율은 0 ~ 4 입니다 (0 = 풀 없음 · 1 = 그대로 · 받은 값: %g)", s); ter_grass_scale(T, xz[0], xz[1], r, s); }
         redraw(); return S_OK;
     }
-    if (IS("addScatter") || IS("setScatterRule") || IS("setScatterCollider") || IS("plant") || IS("clearScatter")) return scatCall(c, env, n, T);
+    if (IS("clearArea") || IS("addScatter") || IS("setScatterRule") || IS("setScatterCollider") || IS("plant") || IS("clearScatter")) return scatCall(c, env, n, T);
     RT(c, "Terra 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }
 /* ---- (0.10.1) Terra 흩뿌리기 (나무 · 바위 · 덤불) — 하나하나가 보통 3D 모델 오브젝트 "<지형>_<종류>_<n>" (그림 · 누르기 · obj.id.* 그대로)
@@ -4679,6 +4679,9 @@ static int terCall(Node *c, Env *env, const char *n) {
 typedef struct TerScat { const char *ter, *kind, *tmpl, *mname; Model3 *md; int builtin; double base[3], ymin, ymax, rad;
     int count, seed, col, serial, n, cap; double h0, h1, s0, s1, k0, k1; unsigned rs; const char **ids; } TerScat;
 static TerScat **TSC; static int nTSC;
+typedef struct { const char *ter; double x, z, r; } TerClr;   /* (0.10.1) tra.clearArea 공터 — 흩뿌리기가 비워 둠 */
+static TerClr *TCL; static int nTCL;
+static int scatInClr(const char *ter, double x, double z, double reach) { for (int i = 0; i < nTCL; i++) if (TCL[i].ter == ter) { double dx = x - TCL[i].x, dz = z - TCL[i].z, m = TCL[i].r + reach; if (dx * dx + dz * dz < m * m) return 1; } return 0; }
 static TerScat *scatOf(const char *ter, const char *kind) { for (int i = 0; i < nTSC; i++) if (TSC[i]->ter == ter && TSC[i]->kind == kind) return TSC[i]; return NULL; }
 static unsigned scRnd(unsigned *s) { unsigned x = *s ? *s : 2463534242u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return *s = x; }
 static double scUni(unsigned *s) { return (scRnd(s) & 0xffffff) / 16777216.0; }
@@ -4727,6 +4730,7 @@ static void scatPlace(Node *c, TerScat *S, Terra *T) {   /* 그 seed 로 처음�
         double x = T->lo[0] + scUni(&rs) * T->ext[0], z = T->lo[2] + scUni(&rs) * T->ext[2], k = S->k0 + (S->k1 - S->k0) * scUni(&rs), y, n[3];
         if (!ter_at(T, x, z, &y, n)) continue;
         double sl = acos(fmin(1, fmax(-1, n[1]))) * 180 / M_PI; if (y < S->h0 || y > S->h1 || sl < S->s0 || sl > S->s1) continue;
+        if (scatInClr(S->ter, x, z, k * hr * 0.5)) continue;   /* 공터 (가지가 반쯤 걸치는 것까지 비움) */
         int ok = 1; for (int i = 0; i < np && ok; i++) { double dx = pt[i][0] - x, dz = pt[i][1] - z, m = (pt[i][2] + k) * hr * 0.9; if (dx * dx + dz * dz < m * m) ok = 0; }
         if (!ok) continue;
         pt[np][0] = x; pt[np][1] = z; pt[np][2] = k; np++;
@@ -4736,6 +4740,16 @@ static void scatPlace(Node *c, TerScat *S, Terra *T) {   /* 그 seed 로 처음�
 }
 static int scatCall(Node *c, Env *env, const char *n, Terra *T) {
     const char *ter = T->id;
+    if (IS("clearArea")) {   /* 공터: 그 안의 흩뿌린 것 (모든 종류) 을 지우고 풀을 없앰 · 뒤에 다시 심어도 비워 둠 */
+        double xz[2]; mat12(c->args.v[1], env, xz); double r = numArg(c->args.v[2], env);
+        if (!(r > 0)) RT(c->args.v[2], "반지름은 0 보다 큽니다 (받은 값: %g)", r);
+        TCL = jb_realloc(TCL, sizeof(TerClr) * (nTCL + 1)); TCL[nTCL++] = (TerClr){ter, xz[0], xz[1], r};
+        for (int s = 0; s < nTSC; s++) { TerScat *S = TSC[s]; if (S->ter != ter) continue; int w = 0;
+            for (int i = 0; i < S->n; i++) { Obj *o = obj_get(S->ids[i]); double reach = o && o->m3 ? S->rad * fabs(o->scale[0]) * 0.5 : 0;
+                if (o && o->m3 && scatInClr(ter, o->pos[0], o->m3->z, reach)) scatDelObj(S->ids[i]); else S->ids[w++] = S->ids[i]; }
+            S->n = w; }
+        ter_grass_clear(T, xz[0], xz[1], r); T->gver++; redraw(); return S_OK;
+    }
     if (IS("addScatter")) {
         char *kind = strArg(c->args.v[1], env), *mn = strArg(c->args.v[2], env); double cnt = numArg(c->args.v[3], env), seed = numArg(c->args.v[4], env);
         if (!*kind || strchr(kind, ' ') || strchr(kind, '<') || strchr(kind, '>')) { free(kind); free(mn); RT(c->args.v[1], "종류 이름은 빈칸 · < > 없이 씁니다 (예: \"tree\")"); }

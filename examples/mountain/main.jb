@@ -20,7 +20,7 @@ run{
     tra.addLayer("land", 2, "terra/forest.png", 8);
     tra.setLayerRule("land", 2, [sea + 25, -120], [0, 30]);         // 숲 바닥 (산기슭)
     tra.addLayer("land", 3, "terra/sand.png", 6);
-    tra.setLayerRule("land", 3, [-1000, sea + 3], [0, 30]);          // 물가 · 강바닥 = 모래
+    tra.setLayerRule("land", 3, [-1000, sea + 4], [0, 70]);          // 물가 · 강바닥 = 모래 (가파른 강둑 · 물속도 모래 · 물속에 풀이 나지 않게)
     tra.addLayer("land", 4, "terra/rock.png", 24);
     tra.setLayerRule("land", 4, [-1000, 1000], [40, 90]);           // 가파른 곳 = 바위
     tra.addLayer("land", 5, "terra/gravel.png", 10);

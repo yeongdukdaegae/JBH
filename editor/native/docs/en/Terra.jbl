@@ -35,6 +35,7 @@
 //                                    · realistic trees (real…) collide with the trunk only (leaves · side branches let things through)
 //   tra.plant("id", "kind", [x, z]);        one more at that spot (ignores the rule · snapped to the ground)
 //   tra.clearScatter("id", "kind");         removes every item of that kind
+//   tra.clearArea("id", [x, z], radius);   clearing — removes scattered things (all kinds) inside and the grass (soft edge) · stays empty when you plant again with addScatter · setScatterRule (plant still plants) · for houses · paths · yards
 //
 // ── Built-in assets (0.10.1) ──
 //   write "terra/<name>.png" where an image path goes and the engine makes the image itself, no file needed (addLayer · addGrass · model textures, anywhere an image is accepted)

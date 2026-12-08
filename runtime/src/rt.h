@@ -130,6 +130,7 @@ unsigned char *ter_grass_px(TerGrass *g, int *w, int *h);
 void ter_grass_far(Terra *T, int cx, int cz, unsigned char *out);   /* (0.10.1) 조각의 꼭짓점마다 풀 덮임 (RGB = 풀 평균 색 · A = 덮임 0 ~ 255 · 일정 이상 덮인 땅만) */   /* 풀 그림 (RGBA · 없으면 기본 풀잎) */
 int ter_grass_gen(const Terra *T, int cx, int cz, float **out, double frac);
 void ter_grass_tint(Terra *T, double x, double z, double r, const int *rgb, double k);   /* (0.10.1) tra.tintGrass */
+void ter_grass_clear(Terra *T, double x, double z, double r);   /* (0.10.1) tra.clearArea: 반지름 안 풀 없음 · 가장자리 부드럽게 */
 void ter_grass_scale(Terra *T, double x, double z, double r, double s);               /* (0.10.1) tra.scaleGrass */
 void ter_grass_mod(const Terra *T, const TerGrass *G, double fi, double fj, double *mul, double *sc);   /* 그 꼭짓점의 풀 색 곱 (RGB 0 ~ 1) · 키 배율 */   /* 조각의 풀 포기 (TER_GRF 개씩) — 개수 */
 void rd_ter_gone(Terra *T);   /* render.c: 조각 텍스쳐를 놓음 */
