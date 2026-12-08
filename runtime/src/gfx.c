@@ -1758,7 +1758,7 @@ static int yunCall(Node *c, Env *env, const char *n) {
     }
     return S_OK;
 }
-void gfx_oje_tick(void) { if (!anyOje) return; t3Step(); ojeDrag(); yunStep(); boxStep(); }
+void gfx_oje_tick(void) { if (!anyOje) return; t3Step(); ojeDrag(); yunStep(); boxStep(); for (int t = 0; t < nTERS; t++) if (TERS[t]->ng && TERS[t]->gwk > 0 && TERS[t]->o && !TERS[t]->o->dead) { redraw(); break; } }   /* (0.10.1) 바람에 흔들리는 풀은 늘 다시 그림 */
 /* 모델 파일 읽기 (경로마다 한 번 · setModel · Terra 흩뿌리기가 같이 씀) */
 static HM ojeModels;
 static Model3 *modelFile(Node *c, Node *arg, const char *path) {
@@ -4625,6 +4625,20 @@ static int terCall(Node *c, Env *env, const char *n) {
         ter_paint(T, k, xz[0], xz[1], r, v); redraw(); return S_OK;
     }
     if (IS("setTerrainColor")) { colorArg(c->args.v[1], env, T->color); ter_retex(T); redraw(); return S_OK; }
+    if (IS("addGrass")) {   /* (0.10.1) tra.addGrass("id", 겹, "풀.png" ("" = 기본 풀잎), 촘촘함, [키 min, max]) — 겹의 몫만큼 자람 · 같은 겹을 또 부르면 바꿈 · 촘촘함 0 = 뺌 */
+        int k; terLayerN(c, env, T, &k); char *img = strArg(c->args.v[2], env); double d = numArg(c->args.v[3], env), hr[2]; mat12(c->args.v[4], env, hr);
+        if (*img && !proj_bytes(img, &(size_t){0})) { char m[300]; snprintf(m, sizeof m, "%s", img); free(img); RT(c->args.v[2], "풀 그림 '%s' 을(를) 찾을 수 없습니다 (\"\" = 기본 풀잎)", m); }
+        if (!(d >= 0 && d <= 50)) { free(img); RT(c->args.v[3], "촘촘함은 0 ~ 50 입니다 (1 제곱 단위마다 포기 수 · 받은 값: %g)", d); }
+        if (!(hr[0] > 0 && hr[1] > 0)) { free(img); RT(c->args.v[4], "풀 키 [min, max] 는 0 보다 큽니다"); }
+        int at = -1; for (int g = 0; g < 8; g++) if (T->G[g].dens > 0 && T->G[g].layer == k) at = g;
+        if (at < 0) for (int g = 0; g < 8; g++) if (!(T->G[g].dens > 0)) { at = g; break; }
+        TerGrass *G = &T->G[at]; free(G->px); G->px = NULL; G->tried = 0; if (G->tex) rd_ter_gone_grass(G);
+        G->layer = k; G->img = jb_in(img); free(img); G->dens = d; G->h0 = fmin(hr[0], hr[1]); G->h1 = fmax(hr[0], hr[1]);
+        T->ng = 0; for (int g = 0; g < 8; g++) if (T->G[g].dens > 0) T->ng++;
+        T->gver++; redraw(); return S_OK;
+    }
+    if (IS("setGrassWind")) { double w[2]; mat12(c->args.v[1], env, w); double k = numArg(c->args.v[2], env); if (!(k >= 0 && k <= 1)) RT(c->args.v[2], "바람 세기는 0 ~ 1 입니다 (0 = 멈춤 · 받은 값: %g)", k); T->gwind[0] = w[0]; T->gwind[1] = w[1]; T->gwk = k; redraw(); return S_OK; }
+    if (IS("setGrassRange")) { double r = numArg(c->args.v[1], env); if (!(r > 0)) RT(c->args.v[1], "풀이 보이는 거리는 0 보다 큽니다 (받은 값: %g)", r); T->grange = r; redraw(); return S_OK; }
     if (IS("addScatter") || IS("setScatterRule") || IS("setScatterCollider") || IS("plant") || IS("clearScatter")) return scatCall(c, env, n, T);
     RT(c, "Terra 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }

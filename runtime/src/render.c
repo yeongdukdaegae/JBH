@@ -1793,7 +1793,8 @@ static int glInit(void) { return 0; }
  *   텍스쳐 = 겹을 섞어 구운 조각 그림 (가까울수록 큼 · 16 ~ 512 · 프레임마다 굽는 양 한도 · 처음엔 작게 → 점점 선명) · 빛 = 꼭짓점 법선 (부드러운 음영)
  *   기본 그리기 (깊이 버퍼 없음): 지형은 늘 먼저 (가장 낮은 바닥 층) + 언덕 뒤로 완전히 가려진 모델은 건너뜀 · GLManager: 깊이 버퍼 */
 static long TER_FRAME; static long TER_BUDGET;
-void rd_ter_gone(Terra *T) { for (int k = 0; k < T->cnx * T->cnz; k++) { if (T->ch[k].tex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].tex); T->ch[k].tex = NULL; } }
+void rd_ter_gone_grass(TerGrass *g) { if (g->tex) SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; }
+void rd_ter_gone(Terra *T) { for (int k = 0; k < T->cnx * T->cnz; k++) { if (T->ch[k].tex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].tex); T->ch[k].tex = NULL; } for (int g = 0; g < 8; g++) { if (T->G[g].tex) SDL_DestroyTexture((SDL_Texture *)T->G[g].tex); T->G[g].tex = NULL; } }
 static SDL_Texture *terTex(Terra *T, TerChunk *C, int cx, int cz, int res) {
     C->seen = (int)TER_FRAME;
     int fresh = C->tex && C->bver == C->ver;
@@ -1817,11 +1818,63 @@ static double terEdgeDev(const Terra *T, int fixed, int a0, int a1, int step, in
     }
     return mx;
 }
+/* (0.10.1) Terra 풀: 보이는 조각 중 가까운 것부터 · 포기마다 엇갈린 판 둘 (양면) · 바람에 윗부분이 흔들림 · 거리 끝 25% 에서 키가 줄어 사라짐 (툭 생기지 않게)
+ *   포기는 조각마다 한 번 만들어 둠 (높이 · 겹이 바뀌면 다시) · 프레임 한도 GL 16000 · 기본 그리기 3000 포기 (언덕에 가려진 조각은 건너뜀) */
+static CV terCV(const double *w, double u, double v) { CV r; double d[3] = {w[0] - C3E[0], w[1] - C3E[1], w[2] - C3E[2]}; r.c[0] = dot3(d, C3R); r.c[1] = dot3(d, C3U); r.c[2] = dot3(d, C3F); r.u = u; r.v = v; r.l[0] = r.l[1] = r.l[2] = 1; return r; }
+static void terGrass(Terra *T, const int *LOD, int al) {
+    if (!T->ng) return;
+    double range = T->grange > 0 ? T->grange : 50; if (OJE_RMODE && OJE_RDIST > 0) range = fmin(range, OJE_RDIST);
+    for (int g = 0; g < 8; g++) {
+        TerGrass *G = &T->G[g]; if (!(G->dens > 0) || G->tex) continue; int w, h; unsigned char *px = ter_grass_px(G, &w, &h); if (!px) continue;
+        G->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
+        if (G->tex) { SDL_UpdateTexture(G->tex, NULL, px, w * 4); SDL_SetTextureBlendMode(G->tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(G->tex, SDL_ScaleModeLinear); }
+    }
+    int NC = T->cnx * T->cnz; static int *ord; static double *od; static int capO; if (capO < NC) { capO = NC; ord = jb_realloc(ord, sizeof(int) * NC); od = jb_realloc(od, sizeof(double) * NC); }
+    int no = 0;
+    for (int k = 0; k < NC; k++) {
+        if (!LOD[k]) continue; int cx = k % T->cnx, cz = k / T->cnx; TerChunk *C = &T->ch[k];
+        int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
+        double lo[3] = {T->lo[0] + ia * T->dx, T->lo[1] + C->ymin, T->lo[2] + ja * T->dz}, hi[3] = {T->lo[0] + (ia + cw) * T->dx, T->lo[1] + C->ymax + 2, T->lo[2] + (ja + chh) * T->dz}, cp[3];
+        for (int a = 0; a < 3; a++) cp[a] = fmax(lo[a], fmin(hi[a], C3E[a]));
+        double d = sqrt((cp[0] - C3E[0]) * (cp[0] - C3E[0]) + (cp[1] - C3E[1]) * (cp[1] - C3E[1]) + (cp[2] - C3E[2]) * (cp[2] - C3E[2])); if (d > range) continue;
+        int at = no++; while (at > 0 && od[at - 1] > d) { od[at] = od[at - 1]; ord[at] = ord[at - 1]; at--; } od[at] = d; ord[at] = k;
+    }
+    int budget = GLON ? 16000 : 3000; double t = SDL_GetTicks() / 1000.0, wx = T->gwind[0], wz = T->gwind[1], wl = sqrt(wx * wx + wz * wz), wk = T->gwk;
+    if (wl > 1e-9) { wx /= wl; wz /= wl; } else { wx = 1; wz = 0; }
+    double hw = C3W / 2 / C3f, hh = C3H / 2 / C3f;
+    T3_SM = 0; T3_IMG = NULL; T3_GROUND = -1;
+    for (int q = 0; q < no && budget > 0; q++) {
+        int k = ord[q], cx = k % T->cnx, cz = k / T->cnx; TerChunk *C = &T->ch[k];
+        if (!C->gr || C->gver != C->ver || C->ggen != T->gver) { free(C->gr); C->gr = NULL; C->ngr = ter_grass_gen(T, cx, cz, &C->gr); C->gver = C->ver; C->ggen = T->gver; }
+        if (!C->ngr) continue;
+        if (!GLON) {   /* 언덕 뒤에 숨은 조각 (가운데 꼭대기가 가려짐) */
+            int ia = cx * TER_CH, ja = cz * TER_CH; double top[3] = {T->lo[0] + (ia + TER_CH / 2.0) * T->dx, T->lo[1] + C->ymax + 1, T->lo[2] + (ja + TER_CH / 2.0) * T->dz};
+            if (ter_occluded(T, C3E, top)) continue;
+        }
+        for (int i = 0; i < C->ngr && budget > 0; i++) {
+            const float *o = C->gr + i * TER_GRF; TerGrass *G = &T->G[(int)o[6]]; if (!(G->dens > 0)) continue;
+            double b[3] = {o[0], o[1], o[2]}, e[3] = {b[0] - C3E[0], b[1] - C3E[1], b[2] - C3E[2]}, d = sqrt(dot3(e, e)); if (d > range) continue;
+            double h = o[3] * (d > 0.75 * range ? (range - d) / (0.25 * range) : 1); if (h < 0.02) continue;
+            double cz2 = dot3(e, C3F); if (cz2 < NEAR3 - h) continue;
+            double cx2 = dot3(e, C3R), cy2 = dot3(e, C3U), mz = fmax(cz2, NEAR3); if (fabs(cx2) > mz * hw + h * 1.5 || cy2 > mz * hh + h * 1.5 || cy2 < -mz * hh - h * 1.5) continue;
+            int ii = (int)((b[0] - T->lo[0]) / T->dx + 0.5), jj = (int)((b[2] - T->lo[2]) / T->dz + 0.5); if (ii < 0) ii = 0; if (jj < 0) jj = 0; if (ii >= T->nx) ii = T->nx - 1; if (jj >= T->nz) jj = T->nz - 1;
+            const float *nn = T->n[(size_t)jj * T->nx + ii]; double nd[3] = {nn[0], nn[1], nn[2]}, li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nd, CAM3.light)); li = fmin(1.25, li * 1.05);
+            Uint8 lv = (Uint8)fmin(255, 255 * li); SDL_Color col = {lv, lv, lv, (Uint8)al};
+            double sway = wk * h * (0.6 * sin(t * 1.9 + o[7]) + 0.4 * sin(t * 3.1 + o[7] * 1.7)), w2 = h * 0.45;
+            double top[3] = {b[0] + wx * sway, b[1] + h, b[2] + wz * sway};
+            for (int pl = 0; pl < 2; pl++) {
+                double ux = pl ? -o[5] : o[4], uz = pl ? o[4] : o[5];
+                double p0[3] = {b[0] - ux * w2, b[1], b[2] - uz * w2}, p1[3] = {b[0] + ux * w2, b[1], b[2] + uz * w2}, p2[3] = {top[0] + ux * w2, top[1], top[2] + uz * w2}, p3[3] = {top[0] - ux * w2, top[1], top[2] - uz * w2};
+                CV v0 = terCV(p0, 0.02, 0.99), v1 = terCV(p1, 0.98, 0.99), v2 = terCV(p2, 0.98, 0.01), v3 = terCV(p3, 0.02, 0.01);
+                T3_YMAX = (float)top[1]; triEmit(v0, v1, v2, col, (SDL_Texture *)G->tex, NULL); triEmit(v0, v2, v3, col, (SDL_Texture *)G->tex, NULL);
+            }
+            budget--;
+        }
+    }
+}
 static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
     if (o->off) return;
-    int g = -1;
-    if (!GLON) { for (int k = 0; k < nG3; k++) if (G3[k] <= -1e29) g = k; if (g < 0 && nG3 < 64) { G3[nG3] = -1e30; g = nG3++; } }
-    T3_GROUND = g; T3_IMG = NULL; T3_ND = 0;
+    T3_GROUND = GLON ? -1 : -3;   /* 기본 그리기: 지형 층 (-3) = 그 아래의 바닥 (물 평면 등) 다음 · 같은 높이의 물체 전 */ T3_IMG = NULL; T3_ND = 0;
     int al = o->alpha >= 0 ? o->alpha : 255, textured = 0; for (int k = 0; k < 8; k++) if (T->L[k].img) textured = 1;
     int r0, g0, b0; hexRGB(T->color, &r0, &g0, &b0);
     double target = GLON ? 6 : 12, cell = fmin(T->dx, T->dz);
@@ -1905,6 +1958,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
     }
     for (int k = 0; k < NC; k++) { TerChunk *C = &T->ch[k]; if (C->tex && TER_FRAME - C->seen > 300) { SDL_DestroyTexture((SDL_Texture *)C->tex); C->tex = NULL; } }   /* 오래 안 보인 조각 텍스쳐는 놓음 */
     T3_GROUND = -1;
+    terGrass(T, LOD, al);
 }
 static int terHides(const double *P, double R) {   /* 기본 그리기: 모델 (가운데 P · 반지름 R) 의 꼭대기까지 눈에서 보이는 선을 지형이 막으면 1 */
     double top[3] = {P[0], P[1] + R, P[2]};
@@ -2090,17 +2144,17 @@ static void render3dIn(DrawList *dl) {
         for (int i = 0; i < nT3B; i++) {
             Tri3 *T = &T3B[i];
             if (T->lay == -2) { T->lay = 0x30000000; continue; }   /* 기체 층 = 맨 나중 */
-            if (T->lay >= 0) { T->lay = 2 * rank[T->lay] + 1; continue; }
+            if (T->lay >= 0) { T->lay = 3 * rank[T->lay] + 1; continue; }
             int n = 0; for (int k = 0; k < nG3; k++) if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
-            T->lay = 2 * n;
+            T->lay = T->lay == -3 ? 3 * n - 1 : 3 * n;   /* (0.10.1) 지형 삼각형 = 아래 바닥들 다음 · 물체 전 */
         }
         for (int i = 0; i < nH3; i++) {   /* 누르기도 같은 층 */
             Hit3 *T = &H3[i];
-            if (T->lay >= 0) { T->lay = 2 * rank[T->lay] + 1; continue; }
+            if (T->lay >= 0) { T->lay = 3 * rank[T->lay] + 1; continue; }
             int n = 0; for (int k = 0; k < nG3; k++) if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
-            T->lay = 2 * n;
+            T->lay = T->lay == -3 ? 3 * n - 1 : 3 * n;
         }
-    } else { for (int i = 0; i < nT3B; i++) T3B[i].lay = T3B[i].lay == -2 ? 0x30000000 : 0; for (int i = 0; i < nH3; i++) H3[i].lay = 0; }
+    } else { for (int i = 0; i < nT3B; i++) T3B[i].lay = T3B[i].lay == -2 ? 0x30000000 : T3B[i].lay == -3 ? -1 : 0; for (int i = 0; i < nH3; i++) H3[i].lay = H3[i].lay == -3 ? -1 : 0; }
     if (getenv("JDH_3D_STATS")) fprintf(stderr, "3D %d\n", nT3B);
     triSort();   /* 층 → 깊이 (먼 것 먼저) → 넣은 차례 · 기수 정렬 (88 바이트 구조체 qsort 가 그리기의 절반이었음) */
     if (GLON) { glDraw3(); if (nGasQ) gasPass(dl); return; }

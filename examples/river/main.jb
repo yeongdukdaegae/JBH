@@ -10,7 +10,7 @@ run{
     oje.setDisplayColor("#9cc8ec");
     oje.setLight([-0.5, -1, -0.3], 0.9);
     oje.setAmbient(0.45);
-    oje.orbitCamera(25, 32, 105);
+    oje.orbitCamera(35, 20, 70);
     oje.orbitDrag(true);
 
     // 땅: 가운데 [0, 0, 0] · 120 × 24 × 120 (세계 높이 -12 ~ 12)
@@ -37,4 +37,9 @@ run{
     tra.addScatter("land", "rock", "rock", 60, 4);
     tra.setScatterRule("land", "rock", [-9, 100], [0, 60], [0.6, 2.4]);
     print("심음 " + tra.scatterCount("land", "pine") + " " + tra.scatterCount("land", "oak") + " " + tra.scatterCount("land", "bush") + " " + tra.scatterCount("land", "rock"));
+
+    // 풀: 겹 1 (풀밭) 위에 기본 풀잎 · 1 제곱 단위마다 6 포기 · 키 0.5 ~ 1.1 · 바람
+    tra.addGrass("land", 1, "", 6, [0.5, 1.1]);
+    tra.setGrassWind("land", [1, 0.4], 0.25);
+    tra.setGrassRange("land", 110);
 }

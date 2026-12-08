@@ -35,7 +35,8 @@ void ter_free(Terra *T) {
     if (!T) return;
     for (int i = 0; i < nTERS; i++) if (TERS[i] == T) { TERS[i] = TERS[--nTERS]; break; }
     rd_ter_gone(T);
-    for (int k = 0; k < 8; k++) free(T->L[k].px);
+    for (int k = 0; k < 8; k++) { free(T->L[k].px); free(T->G[k].px); }
+    for (int k = 0; k < T->cnx * T->cnz; k++) free(T->ch[k].gr);
     free(T->h); free(T->n); free(T->paint); free(T->splat); free(T->ch); free(T);
 }
 static inline float H(const Terra *T, int i, int j) { if (i < 0) i = 0; if (j < 0) j = 0; if (i >= T->nx) i = T->nx - 1; if (j >= T->nz) j = T->nz - 1; return T->h[(size_t)j * T->nx + i]; }
@@ -239,3 +240,53 @@ int ter_splat(Terra *T, const unsigned char *b, size_t len) {
     free(T->splat); T->splat = jb_alloc((size_t)w * h * 4); memcpy(T->splat, p, (size_t)w * h * 4); stbi_image_free(p); T->sw = w; T->sh = h; return 1;
 }
 void ter_retex(Terra *T) { for (int k = 0; k < T->cnx * T->cnz; k++) T->ch[k].ver++; }
+
+/* ---- (0.10.1) 풀 ---- */
+void ter_weights(const Terra *T, int i, int j, float *w8) { if (i < 0) i = 0; if (j < 0) j = 0; if (i >= T->nx) i = T->nx - 1; if (j >= T->nz) j = T->nz - 1; vertW(T, i, j, w8); }
+static unsigned gH(unsigned x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }
+unsigned char *ter_grass_px(TerGrass *g, int *w, int *h) {
+    if (!g->tried) {
+        g->tried = 1;
+        if (g->img && *g->img) { size_t len; const unsigned char *b = proj_bytes(g->img, &len); int n; if (b) g->px = stbi_load_from_memory(b, (int)len, &g->w, &g->h, &n, 4); }
+        if (!g->px) {   /* 기본 풀잎: 아래가 넓고 위가 뾰족한 잎 여럿 · 아래는 짙은 초록 → 위는 밝은 연두 · 나머지는 투명 */
+            int W = 64, Hh = 64; g->w = W; g->h = Hh; g->px = jb_calloc((size_t)W * Hh * 4);
+            for (int k = 0; k < 11; k++) {
+                double bx = 4 + gH(k * 7 + 1) % 56, lean = ((int)(gH(k * 7 + 2) % 41) - 20) / 2.0, top = 6 + gH(k * 7 + 3) % 22, bw = 2.2 + (gH(k * 7 + 4) % 20) / 10.0, sh = (gH(k * 7 + 5) % 30) / 100.0;
+                for (int y = (int)top; y < Hh; y++) {
+                    double t = (y - top) / (Hh - top), cx = bx + lean * (1 - t) * (1 - t), hw = bw * t + 0.35;
+                    for (int x = (int)(cx - hw - 1); x <= (int)(cx + hw + 1); x++) {
+                        if (x < 0 || x >= W) continue; double d = fabs(x + 0.5 - cx) - hw; double a = d < 0 ? 1 : d < 1 ? 1 - d : 0; if (a <= 0) continue;
+                        unsigned char *o = g->px + ((size_t)y * W + x) * 4; double l = 1 - t;
+                        double r = 52 + 70 * l + 30 * sh, gg = 92 + 90 * l, bb = 30 + 25 * l;
+                        if (a * 255 > o[3]) { o[0] = (unsigned char)fmin(255, r); o[1] = (unsigned char)fmin(255, gg); o[2] = (unsigned char)fmin(255, bb); o[3] = (unsigned char)(a * 255); }
+                    }
+                }
+            }
+        }
+    }
+    *w = g->w; *h = g->h; return g->px;
+}
+int ter_grass_gen(const Terra *T, int cx, int cz, float **out) {
+    int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
+    double area = cw * T->dx * chh * T->dz; int cap = 0, n = 0; float *R = NULL;
+    static float *W; static int capW; int nv = (cw + 1) * (chh + 1); if (capW < nv) { capW = nv; W = jb_realloc(W, sizeof(float) * 8 * nv); }
+    for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) vertW(T, ia + i, ja + j, W + (j * (cw + 1) + i) * 8);
+    for (int g = 0; g < 8; g++) {
+        const TerGrass *G = &T->G[g]; if (!(G->dens > 0)) continue; int L = G->layer;
+        int N = (int)(G->dens * area); if (N > 20000) N = 20000;
+        for (int k = 0; k < N; k++) {
+            unsigned s = gH((unsigned)(k * 2654435761u) ^ gH((unsigned)(cx * 73856093 ^ cz * 19349663 ^ g * 83492791)));
+            double u = (gH(s) & 0xffff) / 65536.0 * cw, v = (gH(s ^ 0x9e3779b9u) & 0xffff) / 65536.0 * chh, r = (gH(s ^ 0x85ebca6bu) & 0xffff) / 65536.0;
+            int i = (int)u, j = (int)v; if (i >= cw) i = cw - 1; if (j >= chh) j = chh - 1; double fu = u - i, fv = v - j;
+            const float *a = W + (j * (cw + 1) + i) * 8, *b = a + 8, *c = a + (cw + 1) * 8, *d = c + 8;
+            double w = (a[L] * (1 - fu) + b[L] * fu) * (1 - fv) + (c[L] * (1 - fu) + d[L] * fu) * fv;
+            if (r >= w * 1.15 - 0.08) continue;   /* 몫이 작은 곳은 드문드문 · 경계는 들쭉날쭉 */
+            double x = T->lo[0] + (ia + u) * T->dx, z = T->lo[2] + (ja + v) * T->dz, y; if (!ter_at(T, x, z, &y, NULL)) continue;
+            double q = (gH(s ^ 0xc2b2ae35u) & 0xffff) / 65536.0, yaw = (gH(s ^ 0x27d4eb2fu) & 0xffff) / 65536.0 * 3.14159265;
+            if (n == cap) { cap = cap ? cap * 2 : 256; R = jb_realloc(R, sizeof(float) * TER_GRF * cap); }
+            float *o = R + n * TER_GRF; o[0] = (float)x; o[1] = (float)y; o[2] = (float)z; o[3] = (float)((G->h0 + (G->h1 - G->h0) * q) * (0.6 + 0.4 * fmin(1, w)));
+            o[4] = (float)cos(yaw); o[5] = (float)sin(yaw); o[6] = (float)g; o[7] = (float)(r * 6.2831853); n++;
+        }
+    }
+    *out = R; return n;
+}
