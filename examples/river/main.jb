@@ -1,0 +1,29 @@
+// 강가 지형 (Terra 예제 · 0.10.1) — 높이 그림 height.png (16 비트) + 겹 4 개 + 물 판
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use Terra call tra;
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    glm.setGL();
+    oje.setDisplayColor("#9cc8ec");
+    oje.setLight([-0.5, -1, -0.3], 0.9);
+    oje.setAmbient(0.45);
+    oje.orbitCamera(25, 32, 105);
+    oje.orbitDrag(true);
+
+    // 땅: 가운데 [0, 0, 0] · 120 × 24 × 120 (세계 높이 -12 ~ 12)
+    tra.setTerrain([0, 0, 0], [120, 24, 120], "land", "height.png");
+    tra.addLayer("land", 1, "grass.png", 6);                     // 바탕 = 풀
+    tra.addLayer("land", 2, "mud.png", 5);
+    tra.setLayerRule("land", 2, [-100, -8.2], [0, 90]);          // 강바닥 = 진흙
+    tra.addLayer("land", 3, "sand.png", 5);
+    tra.setLayerRule("land", 3, [-8.2, -6.4], [0, 25]);          // 물가 = 모래
+    tra.addLayer("land", 4, "rock.png", 8);
+    tra.setLayerRule("land", 4, [-100, 100], [26, 90]);          // 가파른 곳 = 바위
+
+    // 물: 반투명 판 (높이 -7.4)
+    oje.setPlane([0, -7.4, 0], [118, 0, 118], "water", "#2f7fc4");
+    oje.setObjAlpha("water_1", 170);
+}
