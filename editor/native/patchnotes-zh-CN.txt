@@ -1,3 +1,10 @@
+0.10.0a
+新增
+· PageJaw (Use PageJaw call pj;) — 制作滚动网页: 从上到下堆叠 addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (游戏画面框) · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK 使用真正的 HTML 元素 (文字选择 · 复制 · 浏览器滚动) · EXE · Dev. ▶ 在窗口中按相同布局绘制 (滚轮 · 拖动滚动) · 无需试验性功能开关
+· pj.viewingX · viewingY (当前查看位置 · 开始 0, 0 · 一屏 = 1) · pj.pcdX · pcdY (页面坐标 · 整数 px)
+· Emulator 编辑栏「页面坐标」勾选框 · LayerCake / ModelList (2D) 视图菜单「页面坐标」: 以页面坐标查看和修改对象位置 (有 addCanvas 的 2D 游戏)
+· 内置参考文档 PageJaw.jbl · 自动补全
+
 0.10.0
 新增
 · 实时语法检查: 停止输入 0.7 秒后检查 — 出错的行号栏和行背景变红 · 有错误时阻止保存 (Ctrl+S · 自动保存) 并在日志中说明原因 · main 未引用的文件也检查

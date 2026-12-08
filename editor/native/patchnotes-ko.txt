@@ -1,3 +1,10 @@
+0.10.0a
+추가
+· PageJaw (Use PageJaw call pj;) — 스크롤 웹페이지 만들기: 위에서 아래로 쌓는 addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (게임 화면 칸) · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK 는 진짜 HTML 요소 (글자 선택 · 복사 · 브라우저 스크롤) · EXE · Dev. ▶ 은 창 안에 같은 배치로 그림 (휠 · 끌기 스크롤) · 시범적 기능 스위치 없이 바로 씀
+· pj.viewingX · viewingY (지금 보는 자리 · 처음 0, 0 · 한 화면 = 1) · pj.pcdX · pcdY (페이지 좌표 · 정수 px)
+· Emulator 편집 칸 「페이지 좌표」 체크 · LayerCake / ModelList (2D) 보기 메뉴 「페이지 좌표」: 오브젝트 위치를 페이지 좌표로 보고 고침 (addCanvas 가 있는 2D 게임)
+· 내장 설명서 PageJaw.jbl · 자동완성
+
 0.10.0
 추가
 · 실시간 문법 검사: 고친 뒤 0.7 초 쉬면 검사 — 오류 줄은 줄 번호 칸과 줄 배경이 빨강 · 오류가 있으면 저장 (Ctrl+S · 자동 저장) 을 막고 로그에 이유 · main 에서 닿지 않는 파일도 검사
