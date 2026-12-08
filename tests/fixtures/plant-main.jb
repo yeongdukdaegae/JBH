@@ -4,7 +4,7 @@ Use jook call jook;
 Use Terra call tra;
 // (0.10.1) 폴리곤 몸 · 흩뿌려 심기 · 풀 시험 — CI · 로컬 같은 줄
 //   dome (공 모델 · hull) 위에 공 b1 · 기운 판 ramp (mesh) 위에 상자 c1 · 트리거 zone (hull) 에 공 b2
-//   내장 에셋 (terra/…png) · 현실적인 나무 4 종류 · 평평한 땅 위 바위 (plant · 콜라이더 3 = hull) 위에 공 b3 · 덤불 (콜라이더 0) 자리의 공 b4 는 땅까지 떨어짐
+//   내장 에셋 (terra/…png) · 현실적인 나무 4 종류 · 현실적인 나무 콜라이더 = 줄기만 (줄기 위 공 b5 는 걸리고 · 잎 자리 공 b6 는 땅까지) · 평평한 땅 위 바위 (plant · 콜라이더 3 = hull) 위에 공 b3 · 덤불 (콜라이더 0) 자리의 공 b4 는 땅까지 떨어짐
 run{
     oje.setDisplay();
     oje.setupObject();
@@ -49,6 +49,13 @@ run{
     tra.addScatter("land", "birch", "realbirch", 4, 4);
     tra.addScatter("land", "rp", "realpine", 4, 5);
     tra.addScatter("land", "rb", "realbush", 4, 6);
+    tra.addScatter("land", "ro", "realoak", 0, 1);
+    tra.setScatterRule("land", "ro", [-100, 100], [0, 90], [1, 1]);
+    tra.plant("land", "ro", [-20, 40]);
+    oje.setSphere([-20, g + 9, 40], [1, 1, 1], "b5", "#ffffff");
+    jook.setBall([-20, g + 9, 40], 0.3, "b5", 0, true);
+    oje.setSphere([-17.5, g + 9, 40], [1, 1, 1], "b6", "#ffffff");
+    jook.setBall([-17.5, g + 9, 40], 0.3, "b6", 0, true);
     var int call r4 = tra.scatterCount("land", "oak") + tra.scatterCount("land", "birch") + tra.scatterCount("land", "rp") + tra.scatterCount("land", "rb");
     tra.addGrass("land", 1, "terra/blade.png", 4, [0.4, 0.8]);
     tra.setGrassWind("land", [1, 0], 0.3);
@@ -64,6 +71,7 @@ run{
     print("plant rock " + [obj.b3.Ypos > g + 1]);
     print("plant bush " + [obj.b4.Ypos < g + 0.7]);
     print("plant real " + r4);
+    print("plant trunk " + [obj.b5.Ypos > g + 2] + " " + [obj.b6.Ypos < g + 0.6]);
     print("plant ok");
     jaw.terminate();
 }

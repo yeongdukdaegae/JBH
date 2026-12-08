@@ -124,10 +124,13 @@ int ter_at(const Terra *T, double x, double z, double *y, double *n) {
 static float clampH(const Terra *T, double y) { return (float)(y < 0 ? 0 : y > T->ext[1] ? T->ext[1] : y); }
 void ter_raise(Terra *T, double x, double z, double r, double amt) { BRUSH(T, x, z, r, T->h[q] = clampH(T, T->h[q] + amt * f)); }
 void ter_flatten(Terra *T, double x, double z, double r, double y) { double t = y - T->lo[1]; BRUSH(T, x, z, r, T->h[q] = clampH(T, T->h[q] + (t - T->h[q]) * f)); }
-void ter_smooth(Terra *T, double x, double z, double r, double k) {
-    int n = T->nx * T->nz; float *o = jb_alloc(sizeof(float) * n); memcpy(o, T->h, sizeof(float) * n);
-    #define O(i, j) o[(size_t)((j) < 0 ? 0 : (j) >= T->nz ? T->nz - 1 : (j)) * T->nx + ((i) < 0 ? 0 : (i) >= T->nx ? T->nx - 1 : (i))]
-    BRUSH(T, x, z, r, { double av = (O(i - 1, j) + O(i + 1, j) + O(i, j - 1) + O(i, j + 1) + O(i - 1, j - 1) + O(i + 1, j - 1) + O(i - 1, j + 1) + O(i + 1, j + 1) + O(i, j)) / 9; T->h[q] = clampH(T, o[q] + (av - o[q]) * f * k); });
+void ter_smooth(Terra *T, double x, double z, double r, double k) {   /* (0.10.1) 붓 범위 (+1 칸) 만 복사 — 전에는 부를 때마다 높이 전체 (4097² = 64 MB) 를 복사했음 */
+    int i0 = (int)floor((x - r - T->lo[0]) / T->dx) - 1, i1 = (int)ceil((x + r - T->lo[0]) / T->dx) + 1, j0 = (int)floor((z - r - T->lo[2]) / T->dz) - 1, j1 = (int)ceil((z + r - T->lo[2]) / T->dz) + 1;
+    if (i0 < 0) i0 = 0; if (j0 < 0) j0 = 0; if (i1 > T->nx - 1) i1 = T->nx - 1; if (j1 > T->nz - 1) j1 = T->nz - 1; if (i0 > i1 || j0 > j1) return;
+    int bw = i1 - i0 + 1, bh = j1 - j0 + 1; float *o = jb_alloc(sizeof(float) * bw * bh);
+    for (int j = 0; j < bh; j++) memcpy(o + (size_t)j * bw, T->h + (size_t)(j0 + j) * T->nx + i0, sizeof(float) * bw);
+    #define O(i, j) o[(size_t)(((j) < j0 ? j0 : (j) > j1 ? j1 : (j)) - j0) * bw + (((i) < i0 ? i0 : (i) > i1 ? i1 : (i)) - i0)]
+    BRUSH(T, x, z, r, { double av = (O(i - 1, j) + O(i + 1, j) + O(i, j - 1) + O(i, j + 1) + O(i - 1, j - 1) + O(i + 1, j - 1) + O(i - 1, j + 1) + O(i + 1, j + 1) + O(i, j)) / 9; double o0 = O(i, j); T->h[q] = clampH(T, o0 + (av - o0) * f * k); });
     #undef O
     free(o);
 }
@@ -188,10 +191,18 @@ void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {
         double fi = (tx + 0.5) / res * cw, fj = (ty + 0.5) / res * chh; int i = (int)fi, j = (int)fj; if (i > cw - 1) i = cw - 1; if (j > chh - 1) j = chh - 1;
         double u = fi - i, v = fj - j; const float *a = W + (j * (cw + 1) + i) * 8, *b = a + 8, *c = a + (cw + 1) * 8, *d = c + 8;
         double wx = T->lo[0] + (ia + fi) * T->dx, wz = T->lo[2] + (ja + fj) * T->dz, col[3] = {0, 0, 0};
+        /* (0.10.1) 가파른 곳: 위에서만 비추면 텍스쳐가 세로로 늘어남 → 세 방향 (위 · 옆 x · 옆 z) 에서 비춘 것을 법선으로 섞음 (triplanar) */
+        size_t q00 = (size_t)(ja + j) * T->nx + ia + i, q01 = q00 + T->nx; double nn[3], wy = 0;
+        for (int e = 0; e < 3; e++) nn[e] = (T->n[q00][e] * (1 - u) + T->n[q00 + 1][e] * u) * (1 - v) + (T->n[q01][e] * (1 - u) + T->n[q01 + 1][e] * u) * v;
+        double bxw = nn[0] * nn[0], byw = nn[1] * nn[1], bzw = nn[2] * nn[2]; bxw *= bxw; byw *= byw; bzw *= bzw; double bs = bxw + byw + bzw + 1e-12; bxw /= bs; byw /= bs; bzw /= bs;
+        int tri = byw < 0.97; if (tri) wy = T->lo[1] + (T->h[q00] * (1 - u) + T->h[q00 + 1] * u) * (1 - v) + (T->h[q01] * (1 - u) + T->h[q01 + 1] * u) * v;
         for (int k = 0; k < 8; k++) {
             double w = (a[k] * (1 - u) + b[k] * u) * (1 - v) + (c[k] * (1 - u) + d[k] * u) * v; if (w < 0.004) continue;
             const TerLay *L = &T->L[k]; double s[3];
-            if (L->px && L->w > 0) { double tl = L->tile > 1e-9 ? L->tile : 1; laySample(L, wx / tl, wz / tl, s); } else { s[0] = r0; s[1] = g0; s[2] = b0; }
+            if (L->px && L->w > 0) {
+                double tl = L->tile > 1e-9 ? L->tile : 1; laySample(L, wx / tl, wz / tl, s);
+                if (tri) { double sx[3], sz[3]; laySample(L, wz / tl, -wy / tl, sx); laySample(L, wx / tl, -wy / tl, sz); for (int e = 0; e < 3; e++) s[e] = s[e] * byw + sx[e] * bxw + sz[e] * bzw; }
+            } else { s[0] = r0; s[1] = g0; s[2] = b0; }
             for (int q = 0; q < 3; q++) col[q] += w * s[q];
         }
         int any = 0; for (int k = 0; k < 8; k++) if (T->L[k].img) any = 1;

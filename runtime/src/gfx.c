@@ -2666,7 +2666,8 @@ void gfx_poly_set(Obj *o, int type) {
     M3 *m = o->m3; if (!m) return;
     if (m->body == 4) { jp_free(m->poly); m->poly = NULL; m->body = 0; m->banch = 0; }
     if (type <= 0 || !m->model) return;
-    m->poly = type == 4 ? jp_new_mesh(m->model) : type == 3 ? jp_new_hull(m->model, 64) : jp_new_parts(m->model, type == 2);
+    const Model3 *cm = m->model->col ? m->model->col : m->model;   /* 현실적인 나무 = 줄기만 */
+    m->poly = type == 4 ? jp_new_mesh(cm) : type == 3 ? jp_new_hull(cm, 64) : jp_new_parts(cm, type == 2);
     m->body = 4; m->banch = 1; m->btrig = 0; m->bvel[0] = m->bvel[1] = m->bvel[2] = 0; m->boff[0] = m->boff[1] = m->boff[2] = 0;
     polyUpd(o); for (int q = 0; q < 3; q++) m->bsize[q] = m->poly->hi[q] - m->poly->lo[q];
     if (!boxOn) { boxOn = 1; boxLast = perf_now(); }

@@ -906,13 +906,15 @@ static void bCyl(MB *b, int P, double y0, double y1, double r0, double r1, int s
         mbTri(b, P, ctr, a1, a0, NULL);
     }
 }
-static void bIco(MB *b, int P, const double *c, double r, double sy, double amp, int seed) {   /* 울퉁불퉁한 구 (정이십면체 2 번 나눔) */
+static void bIcoN(MB *b, int P, const double *c, double r, double sy, double amp, int seed, int nit);
+static void bIco(MB *b, int P, const double *c, double r, double sy, double amp, int seed) { bIcoN(b, P, c, r, sy, amp, seed, 2); }
+static void bIcoN(MB *b, int P, const double *c, double r, double sy, double amp, int seed, int nit) {   /* 울퉁불퉁한 구 (정이십면체 nit 번 나눔 · 2 = 삼각형 320 · 1 = 80 · 0 = 20) */
     static const double t = 1.6180339887;
     double V[162][3]; int F[320][3], nv = 12, nf = 20;
     double v0[12][3] = {{-1, t, 0}, {1, t, 0}, {-1, -t, 0}, {1, -t, 0}, {0, -1, t}, {0, 1, t}, {0, -1, -t}, {0, 1, -t}, {t, 0, -1}, {t, 0, 1}, {-t, 0, -1}, {-t, 0, 1}};
     int f0[20][3] = {{0, 11, 5}, {0, 5, 1}, {0, 1, 7}, {0, 7, 10}, {0, 10, 11}, {1, 5, 9}, {5, 11, 4}, {11, 10, 2}, {10, 7, 6}, {7, 1, 8}, {3, 9, 4}, {3, 4, 2}, {3, 2, 6}, {3, 6, 8}, {3, 8, 9}, {4, 9, 5}, {2, 4, 11}, {6, 2, 10}, {8, 6, 7}, {9, 8, 1}};
     memcpy(V, v0, sizeof v0); memcpy(F, f0, sizeof f0);
-    for (int it = 0; it < 2; it++) {
+    for (int it = 0; it < nit; it++) {
         int nf2 = 0, F2[320][3], key[640][3], nk = 0;
         for (int f = 0; f < nf; f++) {
             int m[3];
@@ -936,7 +938,7 @@ static void bIco(MB *b, int P, const double *c, double r, double sy, double amp,
     for (int f = 0; f < nf; f++) mbTri(b, P, base + F[f][0], base + F[f][1], base + F[f][2], NULL);   /* 바깥에서 볼 때 시계 반대 (cross(b − a, c − a) = 바깥) */
 }
 /* ---------- (0.10.1) 현실적인 나무 — "realoak" · "realbirch" · "realpine" · 가지가 재귀로 갈라지는 줄기 (텍스쳐 terra/bark.png) + 끝가지의 잎 카드 (투명 잎 묶음 · 양면) ---------- */
-typedef struct { MB *b; int PB, PL; unsigned rs; int kind; double card; int maxD, lo; } TreeB;   /* lo = 멀리서 쓰는 간단한 판 */
+typedef struct { MB *b; int PB, PL; unsigned rs; int kind; double card; int maxD, lo; int nst, st[16][2]; } TreeB;   /* st = 줄기 꼭짓점 범위 (부딪힘 모양) */   /* lo = 멀리서 쓰는 간단한 판 */
 static double trR(TreeB *t) { t->rs ^= t->rs << 13; t->rs ^= t->rs >> 17; t->rs ^= t->rs << 5; return (t->rs & 0xffffff) / 16777216.0; }
 static void v3n(double *a) { double L = sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); if (L > 1e-12) { a[0] /= L; a[1] /= L; a[2] /= L; } }
 static void v3x(const double *a, const double *c, double *o) { double x = a[1] * c[2] - a[2] * c[1], y = a[2] * c[0] - a[0] * c[2], z = a[0] * c[1] - a[1] * c[0]; o[0] = x; o[1] = y; o[2] = z; }
@@ -971,6 +973,7 @@ static void branch(TreeB *t, const double *P0, const double *D0, double len, dou
     }
     /* 고리 (평행 이동한 틀) · u = 둘레 0 ~ 1 (이음매 꼭짓점 둘) · v = 마디마다 0 ↔ 1 번갈아 (이음매 없음) */
     MB *b = t->b; int base = b->m->nv; double u[3]; perpOf(D[0], u);
+    if (depth == (t->kind == 3) && t->nst < 16) { t->st[t->nst][0] = base; t->st[t->nst][1] = base + (nseg + 1) * (ring + 1); t->nst++; }   /* 줄기 (덤불 = 밑동 줄기들) */
     for (int i = 0; i <= nseg; i++) {
         double dd = u[0] * D[i][0] + u[1] * D[i][1] + u[2] * D[i][2]; for (int q = 0; q < 3; q++) u[q] -= dd * D[i][q]; v3n(u);
         double w[3]; v3x(u, D[i], w);
@@ -1017,6 +1020,15 @@ static void pineTree(TreeB *t) {   /* 침엽수: 곧은 줄기 + 층층이 수�
     }
     double A[3] = {0, H - 0.25, 0}, up[3] = {0, 1, 0}; leafTuft(t, A, up, t->card * 1.2); leafTuft(t, A, up, t->card);
 }
+static Model3 *farTree(int kind) {   /* 아주 멀리 (화면 30 픽셀 아래): 줄기 기둥 + 수관 덩어리 (색만 · 삼각형 수십 개) */
+    MB b; Model3 *m = mbNew(kind == 0 ? "realoak" : kind == 1 ? "realbirch" : kind == 2 ? "realpine" : "realbush", &b);
+    int T = mbPart(&b, kind == 1 ? "#cfc8b8" : "#5a4632"), L = mbPart(&b, kind == 0 ? "#3f6a2c" : kind == 1 ? "#6b9440" : kind == 2 ? "#2e4f2c" : "#41692f");
+    if (kind == 2) { bCyl(&b, T, -0.15, 2.0, 0.26, 0.2, 5); bCyl(&b, L, 1.4, 6.6, 3.3, 0, 7); bCyl(&b, L, 5.0, 9.9, 1.9, 0, 6); }
+    else if (kind == 3) { double c[3] = {0, 0.75, 0}; bIcoN(&b, L, c, 0.95, 0.75, 0.12, 31, 0); }
+    else if (kind == 1) { bCyl(&b, T, -0.15, 4.5, 0.16, 0.1, 5); double c[3] = {0, 6.4, 0}; bIcoN(&b, L, c, 2.3, 1.25, 0.15, 13, 1); }
+    else { bCyl(&b, T, -0.15, 3.4, 0.34, 0.24, 5); double c[3] = {0, 5.6, 0}; bIcoN(&b, L, c, 3.6, 0.75, 0.15, 11, 1); }
+    free(b.capt); m->own = 1; return m;
+}
 static Model3 *realTree(int kind, int lo) {
     MB b; Model3 *m = mbNew(kind == 0 ? "realoak" : kind == 1 ? "realbirch" : kind == 2 ? "realpine" : "realbush", &b);
     TreeB t = {&b, mbPart(&b, "#ffffff"), mbPart(&b, "#ffffff"), 0x9e3779b9u ^ (unsigned)(kind * 7919 + 1), kind, kind == 0 ? 2.0 : kind == 1 ? 1.15 : kind == 2 ? 1.35 : 0.85, kind >= 2 ? 1 : 2, lo};
@@ -1029,7 +1041,14 @@ static Model3 *realTree(int kind, int lo) {
     }
     else { double P0[3] = {0, -0.15, 0}, D0[3] = {0, 1, 0}; if (kind == 0) branch(&t, P0, D0, 3.6, 0.34, 0); else branch(&t, P0, D0, 7.5, 0.16, 0); }
     free(b.capt);
-    if (!lo) m->lod = realTree(kind, 1);
+    if (!lo) {   /* 부딪힘 모양 = 줄기 고리만 (잎 · 곁가지 없음) */
+        MB c; Model3 *cm = mbNew(m->name, &c); int P = mbPart(&c, "#ffffff"), *map = jb_alloc(sizeof(int) * (m->nv ? m->nv : 1));
+        for (int i = 0; i < m->nv; i++) map[i] = -1;
+        for (int s = 0; s < t.nst; s++) for (int i = t.st[s][0]; i < t.st[s][1]; i++) map[i] = mbV(&c, m->v[i][0], m->v[i][1], m->v[i][2]);
+        Part3 *pb = &m->p[t.PB]; for (int i = 0; i < pb->ntri; i++) { int *q = pb->t[i]; if (map[q[0]] >= 0 && map[q[1]] >= 0 && map[q[2]] >= 0) mbTri(&c, P, map[q[0]], map[q[1]], map[q[2]], NULL); }
+        free(map); free(c.capt); m->col = cm;
+        m->lod = realTree(kind, 1); m->lod->lod = farTree(kind);
+    }
     if (getenv("JDH_TREE_STATS")) { int n = 0; for (int k = 0; k < m->np; k++) n += m->p[k].ntri; fprintf(stderr, "tree %s lo=%d tris=%d\n", m->name, lo, n); }
     return m;
 }
@@ -1037,24 +1056,31 @@ Model3 *m3_builtin(const char *kind) {
     static Model3 *C[8]; static const char *K[8] = {"pine", "oak", "bush", "rock", "realoak", "realbirch", "realpine", "realbush"}; int ix = -1;
     for (int i = 0; i < 8; i++) if (!strcmp(kind, K[i])) ix = i; if (ix < 0) return NULL; if (C[ix]) return C[ix];
     if (ix >= 4) return C[ix] = realTree(ix - 4, 0);
-    MB b; Model3 *m = mbNew(K[ix], &b);
-    if (ix == 0) {   /* 침엽수: 줄기 + 원뿔 네 겹 */
-        int T = mbPart(&b, "#5b3d24"), L = mbPart(&b, "#2c5a2e");
-        bCyl(&b, T, -0.15, 1.6, 0.22, 0.14, 7);
-        double tier[4][3] = {{1.0, 2.6, 1.55}, {2.1, 2.3, 1.2}, {3.1, 2.0, 0.9}, {4.0, 2.0, 0.6}};
-        for (int k = 0; k < 4; k++) bCyl(&b, L, tier[k][0], tier[k][0] + tier[k][1], tier[k][2], 0, 9);
-    } else if (ix == 1) {   /* 활엽수: 줄기 + 둥근 수관 덩어리 넷 */
-        int T = mbPart(&b, "#6a4a2e"), L = mbPart(&b, "#3f7a34");
-        bCyl(&b, T, -0.15, 2.4, 0.3, 0.18, 7);
-        double cl[4][4] = {{0, 3.2, 0, 1.35}, {0.8, 2.8, 0.3, 1.0}, {-0.7, 2.9, -0.4, 1.05}, {0.1, 3.9, -0.2, 0.95}};
-        for (int k = 0; k < 4; k++) bIco(&b, L, cl[k], cl[k][3], 0.85, 0.14, 11 + k);
-    } else if (ix == 2) {   /* 덤불 */
-        int L = mbPart(&b, "#3b6a2c");
-        double cl[3][4] = {{0, 0.45, 0, 0.6}, {0.45, 0.35, 0.15, 0.42}, {-0.35, 0.38, -0.25, 0.45}};
-        for (int k = 0; k < 3; k++) bIco(&b, L, cl[k], cl[k][3], 0.8, 0.18, 31 + k);
-    } else {   /* 바위: 납작하고 울퉁불퉁 · 밑은 조금 묻힘 */
-        int R = mbPart(&b, "#8b8680"); double c[3] = {0, 0.25, 0};
-        bIco(&b, R, c, 0.6, 0.65, 0.22, 77);
+    Model3 *L3[3];
+    for (int det = 2; det >= 0; det--) {   /* det 2 = 가까이 · 1 · 0 = 멀리 (render3dIn 이 화면 크기로 고름) */
+        MB b; Model3 *m = mbNew(K[ix], &b); int sg = det == 2 ? 0 : det == 1 ? -2 : -4;
+        if (ix == 0) {   /* 침엽수: 줄기 + 원뿔 네 겹 */
+            int T = mbPart(&b, "#5b3d24"), L = mbPart(&b, "#2c5a2e");
+            bCyl(&b, T, -0.15, 1.6, 0.22, 0.14, 7 + sg / 2);
+            double tier[4][3] = {{1.0, 2.6, 1.55}, {2.1, 2.3, 1.2}, {3.1, 2.0, 0.9}, {4.0, 2.0, 0.6}};
+            for (int k = 0; k < 4; k += det ? 1 : 2) bCyl(&b, L, tier[k][0], tier[k][0] + tier[k][1] + (det ? 0 : 1.0), tier[k][2], 0, 9 + sg);
+        } else if (ix == 1) {   /* 활엽수: 줄기 + 둥근 수관 덩어리 넷 */
+            int T = mbPart(&b, "#6a4a2e"), L = mbPart(&b, "#3f7a34");
+            bCyl(&b, T, -0.15, 2.4, 0.3, 0.18, 7 + sg / 2);
+            double cl[4][4] = {{0, 3.2, 0, 1.35}, {0.8, 2.8, 0.3, 1.0}, {-0.7, 2.9, -0.4, 1.05}, {0.1, 3.9, -0.2, 0.95}};
+            if (det) for (int k = 0; k < 4; k++) bIcoN(&b, L, cl[k], cl[k][3], 0.85, 0.14, 11 + k, det);
+            else { double c[3] = {0.05, 3.3, -0.05}; bIcoN(&b, L, c, 1.75, 0.8, 0.1, 11, 1); }
+        } else if (ix == 2) {   /* 덤불 */
+            int L = mbPart(&b, "#3b6a2c");
+            double cl[3][4] = {{0, 0.45, 0, 0.6}, {0.45, 0.35, 0.15, 0.42}, {-0.35, 0.38, -0.25, 0.45}};
+            if (det) for (int k = 0; k < 3; k++) bIcoN(&b, L, cl[k], cl[k][3], 0.8, 0.18, 31 + k, det);
+            else { double c[3] = {0.03, 0.42, -0.03}; bIcoN(&b, L, c, 0.8, 0.75, 0.15, 31, 0); }
+        } else {   /* 바위: 납작하고 울퉁불퉁 · 밑은 조금 묻힘 */
+            int R = mbPart(&b, "#8b8680"); double c[3] = {0, 0.25, 0};
+            bIcoN(&b, R, c, 0.6, 0.65, 0.22, 77, det);
+        }
+        free(b.capt); L3[det] = m;
     }
-    free(b.capt); C[ix] = m; return m;
+    L3[2]->lod = L3[1]; L3[1]->lod = L3[0];
+    C[ix] = L3[2]; return L3[2];
 }

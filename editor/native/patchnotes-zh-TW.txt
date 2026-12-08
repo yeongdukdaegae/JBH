@@ -9,10 +9,11 @@
 · Emulator 編輯面板「地形筆刷」: 在遊戲畫面上拖曳即可 抬高 · 降低 · 壓平 · 平滑 · 塗抹 · 「儲存地形」= 在 terrain 資料夾寫入高度圖 (16 位元) + splat 圖片 · 程式碼行複製到剪貼簿
 · 種植 (Terra): tra.addScatter — 散佈內建的樹 · 灌木 · 岩石 (pine · oak · bush · rock) · 3D 模型 id · 模型檔 (種子 = 總在相同位置) · setScatterRule (高度 · 坡度 · 倍率) · setScatterCollider (0 無 · 1 簡化 · 2 輕度簡化 · 3 寫實 · 4 超寫實) · plant · clearScatter · scatterCount
 · 草 (Terra): tra.addGrass (圖層覆蓋多少就長多少 · 內建草葉或圖片) · setGrassWind (隨風搖動) · setGrassRange (可見距離)
-· 寫實的樹 (Terra): addScatter 的內建模型 "realoak" · "realbirch" · "realpine" · "realbush" — 分岔的枝 + 樹皮 · 葉子紋理 · 遠處用簡化形狀繪製 (LOD)
+· 寫實的樹 (Terra): addScatter 的內建模型 "realoak" · "realbirch" · "realpine" · "realbush" — 分岔的枝 + 樹皮 · 葉子紋理 · 遠處用簡化形狀繪製 (LOD · 很遠時更簡單) · 碰撞體只有樹幹
 · 內建素材 (Terra): 圖片路徑寫 "terra/<名稱>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (不需檔案, 由引擎產生)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 與 3D 模型形狀完全相同的不動物體 · 觸發器 (凸包 · 三角形原樣)
-· 範例 examples/river (河邊地形 · 樹 · 草 · 水)
+· 範例 examples/river (河邊地形 · 樹 · 草 · 水) · examples/mountain (3 km · 積雪大山 · 1 萬棵樹)
+· 大地形最佳化: 螢幕外 · 極小的模型不繪製 · 遠處的樹 · 岩石用更簡單的形狀 · glm.setGL 依紋理合併繪製 (繪製呼叫 3 萬 → 500) · 陡坡紋理不再拉伸 (三方向投影) · tra.smooth 不再複製整個高度圖
 · 內建說明書 Terra.jbl · 自動完成
 
 0.10.0a

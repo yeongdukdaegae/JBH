@@ -32,6 +32,7 @@
 //                                    plants only within that world height · slope (degrees) and picks a scale in between → replants at once (default = any height · slope 0 – 35 · scale 0.8 – 1.2)
 //   tra.setScatterCollider("id", "kind", type);   0 none · 1 simplified (one box · default) · 2 lightly simplified (several boxes by height)
 //                                    · 3 realistic (convex hull · jook.setPolygon "hull") · 4 hyper-realistic (triangles as-is · "mesh") — all static bodies
+//                                    · realistic trees (real…) collide with the trunk only (leaves · side branches let things through)
 //   tra.plant("id", "kind", [x, z]);        one more at that spot (ignores the rule · snapped to the ground)
 //   tra.clearScatter("id", "kind");         removes every item of that kind
 //
@@ -59,6 +60,8 @@
 //   · jook boxes and balls (setBox · setBall) stand and roll on the terrain (the terrain is a static body) · no collision with wakppuBall · Fluwery · SteamFunk
 //   · each 32-cell chunk gets coarser far away (LOD) · seams are hidden by skirts · layers are pre-blended into one texture per chunk (sharper up close)
 //   · with the default (software) renderer the terrain is drawn first and models fully hidden behind hills are skipped · with glm.setGL() the depth buffer is used
+//   · models off screen or smaller than 1 pixel are not drawn · far trees · rocks switch to simpler shapes automatically · steep slopes use textures projected from three directions (no stretching)
+//   · for wide terrain · thousands of trees, glm.setGL() is recommended (draws by texture in one go) — example examples/mountain (3 km · big mountain · 10 000 trees)
 //
 // ── Emulator "Terrain brush" (edit pane · while running) ──
 //   · tick "Terrain brush" → left-drag on the game screen to raise · lower · flatten (to the height where you pressed) · smooth · paint (layer number)

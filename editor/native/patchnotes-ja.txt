@@ -9,10 +9,11 @@
 · Emulator 編集パネル「地形ブラシ」: ゲーム画面をドラッグして 上げる · 下げる · 平らに · 滑らかに · 塗る · 「地形を保存」= terrain フォルダーに高さ画像 (16 ビット) + スプラット画像 · コード行をクリップボードへ
 · 植える (Terra): tra.addScatter — 組み込みの木 · 茂み · 岩 (pine · oak · bush · rock) · 3D モデル id · モデルファイルを散布して植える (シード = いつも同じ場所) · setScatterRule (高さ · 傾斜 · 倍率) · setScatterCollider (0 なし · 1 単純化 · 2 弱い単純化 · 3 写実 · 4 超写実) · plant · clearScatter · scatterCount
 · 草 (Terra): tra.addGrass (レイヤーが覆うぶんだけ生える · 組み込みの草の葉または画像) · setGrassWind (風に揺れる) · setGrassRange (見える距離)
-· 写実的な木 (Terra): addScatter の組み込みモデル "realoak" · "realbirch" · "realpine" · "realbush" — 分かれる枝 + 樹皮 · 葉のテクスチャ · 遠いと簡単な形で描く (LOD)
+· 写実的な木 (Terra): addScatter の組み込みモデル "realoak" · "realbirch" · "realpine" · "realbush" — 分かれる枝 + 樹皮 · 葉のテクスチャ · 遠いと簡単な形で描く (LOD · とても遠いともっと簡単に) · コライダーは幹だけ
 · 組み込みアセット (Terra): 画像パスに "terra/<名前>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (ファイルなしでエンジンが作る)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 3D モデルの形そのままの動かない物体 · トリガー (凸包 · 三角形そのまま)
-· 例 examples/river (川辺の地形 · 木 · 草 · 水)
+· 例 examples/river (川辺の地形 · 木 · 草 · 水) · examples/mountain (3 km · 雪をかぶった大きな山 · 木 1 万本)
+· 大きな地形の最適化: 画面外 · とても小さいモデルは描かない · 遠い木 · 岩はより簡単な形 · glm.setGL はテクスチャごとにまとめて描く (描画呼び出し 3 万 → 500) · 急斜面のテクスチャが伸びない (三方向投影) · tra.smooth が高さ全体をコピーしない
 · 内蔵説明書 Terra.jbl · 自動補完
 
 0.10.0a
