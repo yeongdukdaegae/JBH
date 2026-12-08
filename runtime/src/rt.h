@@ -89,11 +89,38 @@ const char *pg_bg(void); const char *pg_fg(void); const char *pg_title(void); co
 int pg_canvas(int *w, int *h); void pg_click(const char *id);
 Value wak_query(Node *e, Env *env);   /* wak.getVunerable([x, y, z], "id") */
 Value flu_query(Node *e, Env *env);   /* fl.count("id") (Fluwery) */
+Value ter_query(Node *e, Env *env);   /* (0.10.1) tra.heightAt · slopeAt (Terra) */
 Value kef_query(Node *e, Env *env);   /* kef.event("id") (KefRame) */
 Value sfk_query(Node *e, Env *env);   /* sf.density("id", 자리) · sf.total("id") (SteamFunk) */
 /* SteamFunk (기체 · 격자): render.c 가 읽는 부분 — 칸 가운데 i 의 세계 자리 = lo + (i + 0.5) × cs · 2D 는 N[2] = 1 */
 typedef struct Gas { const char *id; struct Obj *o; int dim, N[3]; double cs, lo[3], opac; float *d, *T; char color[8], hot[8]; int hasHot; void *tex; unsigned char *px; int dirty; const unsigned char *sol; } Gas;   /* sol = 몸에 막힌 칸 (그리기: 표면까지 기체를 채움) */
 void rd_gas_gone(struct Gas *g);   /* render.c: 기체 텍스쳐를 놓음 */
+/* Terra (0.10.1 · Use Terra call tra; · obJector 하위 · 지형 · terra.c): 높이 격자 (꼭짓점 nx × nz · 세계 단위 높이 = 바닥에서) + 겹 (텍스쳐 8개까지 · 높이/경사 규칙 · 스플랫 맵 · 칠하기)
+ *   그림 = render.c 가 32 칸 조각마다 거리에 맞춘 LOD + 치마 (틈 가림) · 조각 텍스쳐는 겹을 미리 섞어 구움 (SDL 2 는 UV 반복 · 여러 겹 한 번에가 없음) · 충돌 = jook (gfx.c) */
+#define TER_CH 32
+#define TER_MAXV 1025
+typedef struct TerLay { const char *img; unsigned char *px; int w, h, tried; double tile; int rule; double h0, h1, s0, s1; } TerLay;
+typedef struct TerChunk { int ver; float ymin, ymax; void *tex; int bver, bres, seen; } TerChunk;   /* ver = 데이터가 바뀔 때마다 + 1 · tex · bver · bres = render.c 가 구운 텍스쳐 */
+typedef struct Terra { const char *id; struct Obj *o; int nx, nz; double lo[3], ext[3], dx, dz; float *h; float (*n)[3]; unsigned char *paint; TerLay L[8]; int nl; unsigned char *splat; int sw, sh; int cnx, cnz; TerChunk *ch; char color[8]; } Terra;
+extern Terra **TERS; extern int nTERS;
+Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int nz);
+void ter_free(Terra *T);
+int ter_png(Terra *T, const unsigned char *b, size_t len);         /* 회색 높이 그림 → 높이 (그림 크기 = 격자 · 1025 넘으면 줄임) — 0 = 읽지 못함 */
+void ter_noise(Terra *T, int seed, double rough);
+void ter_dirty(Terra *T, int i0, int j0, int i1, int j1);          /* 법선 · 조각 범위 다시 · 텍스쳐 다시 굽기 */
+int ter_at(const Terra *T, double x, double z, double *y, double *n);   /* 세계 x · z 의 높이 (세계 y) · 법선 — 밖이면 0 */
+void ter_raise(Terra *T, double x, double z, double r, double amt);
+void ter_flatten(Terra *T, double x, double z, double r, double y);
+void ter_smooth(Terra *T, double x, double z, double r, double k);
+void ter_set(Terra *T, double x, double z, double y);
+void ter_paint(Terra *T, int L, double x, double z, double r, double k);
+void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out);   /* 조각 텍스쳐 (RGBA · res × res) */
+int ter_occluded(const Terra *T, const double *eye, const double *p);    /* 눈 → p 사이를 지형이 가림 */
+int ter_save_png(const Terra *T, const char *path, int splat);           /* (ModelList) 높이 / 칠한 겹 그림 저장 */
+int ter_png_size(const unsigned char *b, size_t len, int *w, int *h);
+int ter_splat(Terra *T, const unsigned char *b, size_t len);   /* R G B A = 겹 1 ~ 4 */
+void ter_retex(Terra *T);   /* 겹이 바뀜 → 모든 조각 텍스쳐 다시 */
+void rd_ter_gone(Terra *T);   /* render.c: 조각 텍스쳐를 놓음 */
 Value peer_query(Node *e, Env *env);
 void peer_close_all(void);
 int lm_stmt(Node *c, Env *env, int *st);   /* Use Locmitt call lm; (locmitt.c) */
@@ -252,6 +279,7 @@ typedef struct Obj {
     M3 *m3;                    /* obJector: 3D 모델 (M3D) · 면 (F3D) */
     int rAny;                  /* dis.setObjRenderable: 어디서나 그림 · 그리기 준비를 늘 해 둠 (화면 2배 범위 밖에서도 얼리지 않음) */
     int frz;                   /* render.c: 화면 2배 범위 밖에 있은 프레임 수 (얼림 — 그리기 캐시를 놓음) */
+    struct Terra *ter;         /* (0.10.1) Terra: 이 오브젝트가 지형 (빈 모델 · render.c 가 조각으로) */
     struct Gas *gas;           /* SteamFunk: 이 오브젝트가 기체 (2D = OK_NONE 오브젝트를 render.c 가 텍스쳐로 · 3D = 빈 모델을 층으로) */
     struct Soft *soft;         /* wakppuBall: 말랑함 (머티리얼 다섯째 칸) — 3D 는 모델 오브젝트에만 */
     const char *srcFile; int srcLine;   /* (0.9.6b) 만든 줄 (Emulator 「코드 열기」) */

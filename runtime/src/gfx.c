@@ -380,7 +380,7 @@ void gfx_reap(void) {
         for (int q = 0; q < NORD && !busy; q++) if (ORD[q] == o) busy = 1;   /* 다시 들어갔으면 (드묾) 놓지 않음 */
         if (busy) { GRAVE[w_++] = o; continue; }
         if (!freed) { rd_drop_hits(); freed = 1; }
-        rd_obj_gone(o);
+        rd_obj_gone(o); if (o->ter) { ter_free(o->ter); o->ter = NULL; }
         free(o->text); free(o->fitT); free(o->pts); softFree(o); free(o->hits);
         if (o->an) free(o->an);
         free(o);
@@ -2399,8 +2399,35 @@ typedef struct {
     Obj *a, *b; int np; double n[3], ia, ib, s, Ia[9], Ib[9], mu, za[3], zb[3], zwa[3], zwb[3];
     double ra[16][3], rb[16][3], kn[16], bias[16], jn[16], jt[16][3];
 } BCt;
+static int bodyPrepPts(BCt *C, Obj *a, Obj *b, double h, double dep, double (*pts)[3], double *pd, int np);
 static int bodyPrep(BCt *C, Obj *a, Obj *b, double h) {
     double dep, pts[16][3], pd[16]; int np = bodyContacts(a, b, C->n, &dep, pts, pd); if (!np) return 0;
+    return bodyPrepPts(C, a, b, h, dep, pts, pd, np);
+}
+/* (0.10.1) Terra: 몸 (상자 = 꼭짓점 8 + 면 가운데 6 · 공 = 가운데 아래) 이 지형 아래로 들어간 점들 — n = 몸에서 지형 쪽 (지형 법선의 반대) */
+static int terPrep(BCt *C, Obj *a, Terra *T, double h) {
+    M3 *A = a->m3; double c[3], R[9], pts[16][3], pd[16], N[3] = {0, 0, 0}, dep = 0; int np = 0; bodyC(a, c); bodyR(a, R);
+    if (A->body == 2) {
+        double y, n[3]; if (!ter_at(T, c[0], c[2], &y, n)) return 0;
+        double dist = (c[1] - y) * n[1]; if (dist >= A->brad) return 0;
+        for (int q = 0; q < 3; q++) { pts[0][q] = c[q] - n[q] * dist; N[q] = n[q]; } pd[0] = dep = A->brad - dist; np = 1;
+    } else if (A->body == 1) {
+        double hs[3] = {A->bsize[0] / 2, A->bsize[1] / 2, A->bsize[2] / 2};
+        for (int k = 0; k < 14; k++) {
+            double l[3], w[3];
+            if (k < 8) { l[0] = k & 1 ? hs[0] : -hs[0]; l[1] = k & 2 ? hs[1] : -hs[1]; l[2] = k & 4 ? hs[2] : -hs[2]; }
+            else { int ax = (k - 8) / 2; l[0] = l[1] = l[2] = 0; l[ax] = (k & 1) ? hs[ax] : -hs[ax]; }
+            mvR(R, l, w); double p[3] = {c[0] + w[0], c[1] + w[1], c[2] + w[2]}, y, n[3];
+            if (!ter_at(T, p[0], p[2], &y, n) || p[1] >= y) continue;
+            double d = (y - p[1]) * n[1]; memcpy(pts[np], p, sizeof p); pd[np] = d; for (int q = 0; q < 3; q++) N[q] += n[q] * (d + 1e-6); if (d > dep) dep = d; np++;
+        }
+        if (!np) return 0;
+        double L = sqrt(dot3g(N, N)); if (L < 1e-12) { N[0] = N[2] = 0; N[1] = 1; } else for (int q = 0; q < 3; q++) N[q] /= L;
+    } else return 0;
+    for (int q = 0; q < 3; q++) C->n[q] = -N[q];
+    return bodyPrepPts(C, a, T->o, h, dep, pts, pd, np);
+}
+static int bodyPrepPts(BCt *C, Obj *a, Obj *b, double h, double dep, double (*pts)[3], double *pd, int np) {
     double ia = bodyInvM(a), ib = bodyInvM(b), s, *n = C->n; kefMass(a, b, &ia, &ib); s = ia + ib;
     a->m3->bcolN = boxN; a->m3->bcolWith = b->id; b->m3->bcolN = boxN; b->m3->bcolWith = a->id;
     { double p[3] = {0, 0, 0}; for (int k = 0; k < np; k++) for (int q = 0; q < 3; q++) p[q] += pts[k][q] / np; hitPair3(a, b, p); }   /* 접점 = 접점들의 평균 */
@@ -4478,6 +4505,87 @@ Value flu_query(Node *e, Env *env) {   /* fl.count("id") = 입자 수 (height ·
     if (!strcmp(e->name, "mode")) return v_str(F ? FM_NAME[F->emode] : "");
     return v_num(F ? (double)(F->n + lround(F->vol / (F->sp * F->sp * F->sp))) : 0);
 }
+extern const unsigned char *proj_bytes(const char *path, size_t *len);
+/* ---------- Terra (0.10.1 · Use Terra call tra; · 지형 · 데이터와 계산은 terra.c · 그림은 render.c) ---------- */
+static Terra *terOf(const char *in) { Obj *o = obj_get(in); if (!o || o->dead) return NULL; for (int i = 0; i < nTERS; i++) if (TERS[i]->id == in && TERS[i]->o == o) return TERS[i]; return NULL; }
+static void terLayerN(Node *c, Env *env, Terra *T, int *k) {
+    double n = numArg(c->args.v[1], env); if (!(n >= 1 && n <= 8)) RT(c->args.v[1], "겹 번호는 1 ~ 8 입니다 (받은 값: %g)", n);
+    *k = (int)n - 1; (void)T;
+}
+static int terCall(Node *c, Env *env, const char *n) {
+    needObj(c);
+    if (IS("setTerrain") || IS("setTerrainNoise") || IS("setTerrainFlat")) {
+        double p[3], sz[3]; mat13(c->args.v[0], env, p); mat13(c->args.v[1], env, sz);
+        if (!(sz[0] > 0 && sz[2] > 0 && sz[1] >= 0)) RT(c->args.v[1], "크기 [가로, 높이, 깊이] 는 가로 · 깊이가 0 보다 크고 높이가 0 이상입니다");
+        const char *in = jb_in(idArg(c, 2, env)); int nx = 2, nz = 2; const unsigned char *b = NULL; size_t len = 0;
+        if (IS("setTerrain")) {
+            char *path = strArg(c->args.v[3], env); b = proj_bytes(path, &len);
+            if (!b) { char m[300]; snprintf(m, sizeof m, "%s", path); free(path); RT(c->args.v[3], "높이 그림 '%s' 을(를) 찾을 수 없습니다", m); }
+            free(path); int w, h; if (!ter_png_size(b, len, &w, &h)) RT(c->args.v[3], "높이 그림을 읽을 수 없습니다 (PNG · JPG 회색 그림)");
+            nx = w > TER_MAXV ? TER_MAXV : w; nz = h > TER_MAXV ? TER_MAXV : h;
+        } else {
+            double g[2]; mat12(c->args.v[3], env, g);
+            for (int a = 0; a < 2; a++) if (!(g[a] >= 1 && g[a] <= TER_MAXV - 1)) RT(c->args.v[3], "격자 [칸 x, 칸 z] 는 1 ~ %d 칸입니다 (받은 값: %g)", TER_MAXV - 1, g[a]);
+            nx = (int)lround(g[0]) + 1; nz = (int)lround(g[1]) + 1;
+        }
+        double seed = 0, rough = 0.5;
+        if (IS("setTerrainNoise")) { seed = numArg(c->args.v[4], env); rough = numArg(c->args.v[5], env); if (!(rough >= 0 && rough <= 1)) RT(c->args.v[5], "거칠기는 0 ~ 1 입니다 (받은 값: %g)", rough); }
+        Model3 *md = jb_calloc(sizeof(Model3)); md->name = "terra"; md->rad = 1e-9;
+        double one[3] = {1, 1, 1}; Obj *o = modelPut(in, md, p, one, "#ffffff", c); o->m3->banch = 1;   /* jook 에서는 움직이지 않는 몸 */
+        Terra *T = ter_new(in, p, sz, nx, nz); T->o = o; o->ter = T;
+        if (b && !ter_png(T, b, len)) RT(c->args.v[3], "높이 그림을 읽을 수 없습니다");
+        if (IS("setTerrainNoise")) ter_noise(T, (int)seed, rough);
+        redraw(); return S_OK;
+    }
+    const char *in = jb_in(idArg(c, 0, env)); Terra *T = terOf(in);
+    if (!T) RT(c->args.v[0], "지형 '%s' 이(가) 없습니다 (tra.setTerrain · setTerrainNoise · setTerrainFlat 로 먼저 만드십시오)", in);
+    if (IS("raise") || IS("flatten") || IS("smooth")) {
+        double xz[2]; mat12(c->args.v[1], env, xz); double r = numArg(c->args.v[2], env), v = numArg(c->args.v[3], env);
+        if (!(r > 0)) RT(c->args.v[2], "반지름은 0 보다 큽니다 (받은 값: %g)", r);
+        if (!isfinite(v)) RT(c->args.v[3], "값이 숫자가 아닙니다");
+        if (IS("raise")) ter_raise(T, xz[0], xz[1], r, v);
+        else if (IS("flatten")) ter_flatten(T, xz[0], xz[1], r, v);
+        else { if (!(v >= 0 && v <= 1)) RT(c->args.v[3], "세기는 0 ~ 1 입니다 (받은 값: %g)", v); ter_smooth(T, xz[0], xz[1], r, v); }
+        redraw(); return S_OK;
+    }
+    if (IS("setHeight")) { double xz[2]; mat12(c->args.v[1], env, xz); double y = numArg(c->args.v[2], env); if (!isfinite(y)) RT(c->args.v[2], "높이가 숫자가 아닙니다"); ter_set(T, xz[0], xz[1], y); redraw(); return S_OK; }
+    if (IS("addLayer")) {
+        int k; terLayerN(c, env, T, &k); char *img = strArg(c->args.v[2], env); double tile = numArg(c->args.v[3], env);
+        size_t len; if (!proj_bytes(img, &len)) { char m[300]; snprintf(m, sizeof m, "%s", img); free(img); RT(c->args.v[2], "그림 '%s' 을(를) 찾을 수 없습니다", m); }
+        if (!(tile > 0)) { free(img); RT(c->args.v[3], "반복 크기는 0 보다 큽니다 (그림 한 장이 덮는 세계 단위 · 받은 값: %g)", tile); }
+        TerLay *L = &T->L[k]; free(L->px); L->px = NULL; L->tried = 0; L->img = jb_in(img); L->tile = tile; free(img);
+        if (k + 1 > T->nl) T->nl = k + 1; ter_retex(T); redraw(); return S_OK;
+    }
+    if (IS("setLayerRule")) {
+        int k; terLayerN(c, env, T, &k); double hr[2], sr[2]; mat12(c->args.v[2], env, hr); mat12(c->args.v[3], env, sr);
+        if (!T->L[k].img) RT(c->args.v[1], "겹 %d 이(가) 없습니다 (tra.addLayer 로 먼저 만드십시오)", k + 1);
+        for (int a = 0; a < 2; a++) if (!(sr[a] >= 0 && sr[a] <= 90)) RT(c->args.v[3], "경사는 0 ~ 90 (도) 입니다 (받은 값: %g)", sr[a]);
+        TerLay *L = &T->L[k]; L->rule = 1; L->h0 = hr[0]; L->h1 = hr[1]; L->s0 = sr[0]; L->s1 = sr[1]; ter_retex(T); redraw(); return S_OK;
+    }
+    if (IS("setSplatMap")) {
+        char *path = strArg(c->args.v[1], env); size_t len; const unsigned char *b = proj_bytes(path, &len);
+        if (!b) { char m[300]; snprintf(m, sizeof m, "%s", path); free(path); RT(c->args.v[1], "스플랫 그림 '%s' 을(를) 찾을 수 없습니다", m); }
+        free(path); if (!ter_splat(T, b, len)) RT(c->args.v[1], "스플랫 그림을 읽을 수 없습니다");
+        ter_retex(T); redraw(); return S_OK;
+    }
+    if (IS("paint")) {
+        int k; terLayerN(c, env, T, &k); double xz[2]; mat12(c->args.v[2], env, xz); double r = numArg(c->args.v[3], env), v = numArg(c->args.v[4], env);
+        if (!T->L[k].img) RT(c->args.v[1], "겹 %d 이(가) 없습니다 (tra.addLayer 로 먼저 만드십시오)", k + 1);
+        if (!(r > 0)) RT(c->args.v[3], "반지름은 0 보다 큽니다 (받은 값: %g)", r);
+        if (!(v >= 0 && v <= 1)) RT(c->args.v[4], "세기는 0 ~ 1 입니다 (받은 값: %g)", v);
+        ter_paint(T, k, xz[0], xz[1], r, v); redraw(); return S_OK;
+    }
+    if (IS("setTerrainColor")) { colorArg(c->args.v[1], env, T->color); ter_retex(T); redraw(); return S_OK; }
+    RT(c, "Terra 에 '%s' 명령어가 없습니다", c->name); return S_OK;
+}
+Value ter_query(Node *e, Env *env) {   /* tra.heightAt("id", [x, z]) = 세계 y · slopeAt = 경사 (도) — 지형 밖은 가장자리에 맞춤 */
+    char *id = strArg(e->args.v[0], env); Terra *T = terOf(jb_in(id)); free(id);
+    double xz[2]; mat12(e->args.v[1], env, xz); if (!T) return v_num(0);
+    double x = fmax(T->lo[0], fmin(T->lo[0] + T->ext[0], xz[0])), z = fmax(T->lo[2], fmin(T->lo[2] + T->ext[2], xz[1])), y = 0, nn[3] = {0, 1, 0};
+    ter_at(T, x, z, &y, nn);
+    if (!strcmp(e->name, "slopeAt")) return v_num(acos(fmin(1, fmax(-1, nn[1]))) * 180 / M_PI);
+    return v_num(y);
+}
 /* ---------- SteamFunk (Use SteamFunk call sf; · 기체 · 연기 · 증기 · 불꽃 · 이름은 사용자) ----------
  *   격자 (Stam 의 stable fluids): 칸마다 밀도 d · 온도 T · 속도 u — 걸음마다 ① 내뿜기 ② 힘 (부력 · 바람 · 소용돌이 살리기) ③ 속도 옮기기 (되짚어 보간)
  *   ④ 압력으로 발산 없앰 (가우스-자이델 · 물체 칸은 막힘 · 상자 가장자리는 열림 = 기체가 빠져나감) ⑤ 밀도 · 온도 옮기기 ⑥ 사라짐 · 식음
@@ -5066,6 +5174,14 @@ static void boxStep(void) {
             if (P[i]->m3->brot || P[j]->m3->brot) { if (nc == capC) { capC = capC ? capC * 2 : 16; CT = jb_realloc(CT, sizeof(BCt) * capC); } if (bodyPrep(&CT[nc], P[i], P[j], h)) nc++; }
             else bodyResolve(P[i], P[j], h);
         }
+        if (nTERS) for (int i = 0; i < np; i++) {   /* (0.10.1) Terra 지형 */
+            if (fix[i]) continue;
+            for (int t = 0; t < nTERS; t++) {
+                Terra *T = TERS[t]; if (!T->o || T->o->dead || !live(T->o)) continue;
+                if (nc == capC) { capC = capC ? capC * 2 : 16; CT = jb_realloc(CT, sizeof(BCt) * capC); }
+                if (terPrep(&CT[nc], P[i], T, h)) nc++;
+            }
+        }
         free(fix);
         for (int it = 0; it < 12 && nc; it++) for (int k = 0; k < nc; k++) bodySolve(&CT[k]);
         if (P != B) jookUnmerge(B, nb);
@@ -5645,7 +5761,7 @@ static void sceneKind(Node *c, int want) {
 static int gfxCallInner(Node *c, Env *env) {
     const char *n = c->name; int T_ = c->target;
     {   /* 장면 종류 검사 (정해진 뒤에만 · 정하는 것은 setDisplay · setupObject) */
-        int want = T_ == M_DIS ? (c->oje ? 8 : 4) : (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW) ? 8 : 0;
+        int want = T_ == M_DIS ? (c->oje ? 8 : 4) : (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA) ? 8 : 0;
         if (want && (*skf(SCN) & 12) && (*skf(SCN) & 12) != want) sceneKind(c, want);
     }
     if (c->oje) { int r = ojeCall(c, env, n); if (r != -999) return r; }
@@ -5862,6 +5978,7 @@ static int gfxCallInner(Node *c, Env *env) {
     if (T_ == M_BOX) return boxCall(c, env, n);
     if (T_ == M_WAK) return wakCall(c, env, n);
     if (T_ == M_FLW) return fluCall(c, env, n);
+    if (T_ == M_TRA) return terCall(c, env, n);
     if (T_ == M_SFK) return sfkCall(c, env, n);
     if (T_ == M_KEF) return kefCall(c, env, n);
     if (T_ == M_CAM) {

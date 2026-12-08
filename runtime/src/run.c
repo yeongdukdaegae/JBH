@@ -729,6 +729,7 @@ Value ev(Node *e, Env *env) {
         if (e->peerQ) return peer_query(e, env);
         if (e->wakQ) return wak_query(e, env);
         if (e->flQ) return flu_query(e, env);
+        if (e->traQ) return ter_query(e, env);
         if (e->sfQ) return sfk_query(e, env);
         if (e->kefQ) return kef_query(e, env);
         if (e->fileEx) {

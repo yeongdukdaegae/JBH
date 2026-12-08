@@ -1,0 +1,227 @@
+/* Terra — 지형 (0.10.1 · Use Terra call tra; · obJector 하위 · 이름은 사용자)
+ *   높이 = 꼭짓점 격자 (nx × nz · 1025² 까지) 의 세계 단위 높이 (지형 상자 바닥에서 · 0 ~ 높이) — 회색 그림 · 노이즈 · 코드 조각 (올리기 · 평평 · 부드럽게 · 한 점)
+ *   겹 (1 ~ 8): 텍스쳐 + 반복 크기 · 높이/경사 규칙 (번호가 큰 겹이 위를 덮음) · 스플랫 맵 (R G B A = 겹 1 ~ 4) · 칠하기 (꼭짓점마다 겹 8 개 몫)
+ *   칸 나누기: (i, j) – (i, j+1) – (i+1, j) 와 (i+1, j) – (i, j+1) – (i+1, j+1) — 그림 · 높이 재기 · 충돌이 같은 삼각형을 씀
+ *   그림 행 0 = 가장 작은 z (기본 카메라에서 먼 쪽 · 지도처럼 위가 먼 쪽) · 열 0 = 가장 작은 x */
+#include "rt.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include "stb_image.h"
+#include "stb_image_write.h"
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+extern const unsigned char *proj_bytes(const char *path, size_t *len);
+
+Terra **TERS; int nTERS;
+
+Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int nz) {
+    if (nx < 2) nx = 2; if (nz < 2) nz = 2; if (nx > TER_MAXV) nx = TER_MAXV; if (nz > TER_MAXV) nz = TER_MAXV;
+    Terra *T = jb_calloc(sizeof(Terra)); T->id = id; T->nx = nx; T->nz = nz;
+    for (int a = 0; a < 3; a++) { T->ext[a] = ext[a]; T->lo[a] = pos[a] - ext[a] / 2; }
+    T->dx = ext[0] / (nx - 1); T->dz = ext[2] / (nz - 1);
+    T->h = jb_calloc(sizeof(float) * nx * nz); T->n = jb_calloc(sizeof(float) * 3 * nx * nz);
+    T->cnx = (nx - 1 + TER_CH - 1) / TER_CH; T->cnz = (nz - 1 + TER_CH - 1) / TER_CH;
+    T->ch = jb_calloc(sizeof(TerChunk) * T->cnx * T->cnz);
+    strcpy(T->color, "#6f8f4f");
+    TERS = jb_realloc(TERS, sizeof(Terra *) * (nTERS + 1)); TERS[nTERS++] = T;
+    ter_dirty(T, 0, 0, nx - 1, nz - 1);
+    return T;
+}
+void ter_free(Terra *T) {
+    if (!T) return;
+    for (int i = 0; i < nTERS; i++) if (TERS[i] == T) { TERS[i] = TERS[--nTERS]; break; }
+    rd_ter_gone(T);
+    for (int k = 0; k < 8; k++) free(T->L[k].px);
+    free(T->h); free(T->n); free(T->paint); free(T->splat); free(T->ch); free(T);
+}
+static inline float H(const Terra *T, int i, int j) { if (i < 0) i = 0; if (j < 0) j = 0; if (i >= T->nx) i = T->nx - 1; if (j >= T->nz) j = T->nz - 1; return T->h[(size_t)j * T->nx + i]; }
+void ter_dirty(Terra *T, int i0, int j0, int i1, int j1) {
+    if (i0 < 0) i0 = 0; if (j0 < 0) j0 = 0; if (i1 > T->nx - 1) i1 = T->nx - 1; if (j1 > T->nz - 1) j1 = T->nz - 1;
+    for (int j = j0 > 0 ? j0 - 1 : 0; j <= j1 + 1 && j < T->nz; j++) for (int i = i0 > 0 ? i0 - 1 : 0; i <= i1 + 1 && i < T->nx; i++) {   /* 법선 = 가운데 차분 */
+        double gx = (H(T, i + 1, j) - H(T, i - 1, j)) / ((i > 0 && i < T->nx - 1 ? 2 : 1) * T->dx), gz = (H(T, i, j + 1) - H(T, i, j - 1)) / ((j > 0 && j < T->nz - 1 ? 2 : 1) * T->dz);
+        double L = sqrt(gx * gx + 1 + gz * gz); float *n = T->n[(size_t)j * T->nx + i]; n[0] = (float)(-gx / L); n[1] = (float)(1 / L); n[2] = (float)(-gz / L);
+    }
+    int c0 = (i0 > 0 ? i0 - 2 : 0) / TER_CH, c1 = (i1 + 1) / TER_CH, r0 = (j0 > 0 ? j0 - 2 : 0) / TER_CH, r1 = (j1 + 1) / TER_CH;
+    if (c1 >= T->cnx) c1 = T->cnx - 1; if (r1 >= T->cnz) r1 = T->cnz - 1;
+    for (int r = r0; r <= r1; r++) for (int c = c0; c <= c1; c++) {
+        TerChunk *C = &T->ch[r * T->cnx + c]; C->ver++;
+        float lo = 1e30f, hi = -1e30f; int ia = c * TER_CH, ib = ia + TER_CH, ja = r * TER_CH, jb = ja + TER_CH; if (ib > T->nx - 1) ib = T->nx - 1; if (jb > T->nz - 1) jb = T->nz - 1;
+        for (int j = ja; j <= jb; j++) for (int i = ia; i <= ib; i++) { float y = T->h[(size_t)j * T->nx + i]; if (y < lo) lo = y; if (y > hi) hi = y; }
+        C->ymin = lo; C->ymax = hi;
+    }
+}
+int ter_png(Terra *T, const unsigned char *b, size_t len) {
+    int w, h, n; float *g = NULL;
+    if (stbi_is_16_bit_from_memory(b, (int)len)) {
+        unsigned short *p = stbi_load_16_from_memory(b, (int)len, &w, &h, &n, 1); if (!p) return 0;
+        g = jb_alloc(sizeof(float) * w * h); for (long k = 0; k < (long)w * h; k++) g[k] = p[k] / 65535.0f; stbi_image_free(p);
+    } else {
+        unsigned char *p = stbi_load_from_memory(b, (int)len, &w, &h, &n, 1); if (!p) return 0;
+        g = jb_alloc(sizeof(float) * w * h); for (long k = 0; k < (long)w * h; k++) g[k] = p[k] / 255.0f; stbi_image_free(p);
+    }
+    for (int j = 0; j < T->nz; j++) for (int i = 0; i < T->nx; i++) {   /* 격자 ↔ 그림 크기가 다르면 쌍선형 */
+        double fx = T->nx > 1 ? (double)i * (w - 1) / (T->nx - 1) : 0, fy = T->nz > 1 ? (double)j * (h - 1) / (T->nz - 1) : 0;
+        int x0 = (int)fx, y0 = (int)fy, x1 = x0 + 1 < w ? x0 + 1 : x0, y1 = y0 + 1 < h ? y0 + 1 : y0; double u = fx - x0, v = fy - y0;
+        double a = g[(size_t)y0 * w + x0] * (1 - u) + g[(size_t)y0 * w + x1] * u, c = g[(size_t)y1 * w + x0] * (1 - u) + g[(size_t)y1 * w + x1] * u;
+        T->h[(size_t)j * T->nx + i] = (float)((a * (1 - v) + c * v) * T->ext[1]);
+    }
+    free(g); ter_dirty(T, 0, 0, T->nx - 1, T->nz - 1); return 1;
+}
+/* ---- 노이즈 (펄린 · 옥타브 6 · rough = 옥타브마다 남는 몫 0.3 ~ 0.7) ---- */
+static unsigned char PERM[512];
+static void permSeed(int seed) {
+    unsigned s = (unsigned)seed * 2654435761u + 12345u; for (int i = 0; i < 256; i++) PERM[i] = (unsigned char)i;
+    for (int i = 255; i > 0; i--) { s = s * 1103515245u + 12345u; int j = (int)((s >> 8) % (unsigned)(i + 1)); unsigned char t = PERM[i]; PERM[i] = PERM[j]; PERM[j] = t; }
+    for (int i = 0; i < 256; i++) PERM[256 + i] = PERM[i];
+}
+static double grad2(int h, double x, double y) { switch (h & 7) { case 0: return x + y; case 1: return x - y; case 2: return -x + y; case 3: return -x - y; case 4: return x; case 5: return -x; case 6: return y; default: return -y; } }
+static double fade(double t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+static double perlin(double x, double y) {
+    int X = (int)floor(x) & 255, Y = (int)floor(y) & 255; x -= floor(x); y -= floor(y); double u = fade(x), v = fade(y);
+    int a = PERM[X] + Y, b = PERM[X + 1] + Y;
+    double n00 = grad2(PERM[a], x, y), n10 = grad2(PERM[b], x - 1, y), n01 = grad2(PERM[a + 1], x, y - 1), n11 = grad2(PERM[b + 1], x - 1, y - 1);
+    return (n00 + (n10 - n00) * u) * (1 - v) + (n01 + (n11 - n01) * u) * v;
+}
+void ter_noise(Terra *T, int seed, double rough) {
+    if (rough < 0) rough = 0; if (rough > 1) rough = 1;
+    permSeed(seed); double per = 0.3 + 0.4 * rough, base = 3.0, mn = 1e30, mx = -1e30;
+    double ox = (seed & 1023) * 0.618, oz = ((seed >> 10) & 1023) * 0.382;
+    for (int j = 0; j < T->nz; j++) for (int i = 0; i < T->nx; i++) {
+        double x = (double)i / (T->nx - 1) * base + ox, z = (double)j / (T->nz - 1) * base * T->ext[2] / (T->ext[0] > 0 ? T->ext[0] : 1) + oz, a = 1, f = 1, s = 0;
+        for (int o = 0; o < 6; o++) { s += a * perlin(x * f, z * f); a *= per; f *= 2.03; }
+        T->h[(size_t)j * T->nx + i] = (float)s; if (s < mn) mn = s; if (s > mx) mx = s;
+    }
+    double k = mx - mn > 1e-12 ? T->ext[1] / (mx - mn) : 0;
+    for (long q = 0; q < (long)T->nx * T->nz; q++) T->h[q] = (float)((T->h[q] - mn) * k);
+    ter_dirty(T, 0, 0, T->nx - 1, T->nz - 1);
+}
+int ter_at(const Terra *T, double x, double z, double *y, double *n) {
+    double fx = (x - T->lo[0]) / T->dx, fz = (z - T->lo[2]) / T->dz;
+    if (!(fx >= 0 && fz >= 0 && fx <= T->nx - 1 && fz <= T->nz - 1)) return 0;
+    int i = (int)fx, j = (int)fz; if (i > T->nx - 2) i = T->nx - 2; if (j > T->nz - 2) j = T->nz - 2;
+    double u = fx - i, v = fz - j, h00 = H(T, i, j), h10 = H(T, i + 1, j), h01 = H(T, i, j + 1), h11 = H(T, i + 1, j + 1), hh;
+    if (u + v <= 1) hh = h00 + (h10 - h00) * u + (h01 - h00) * v; else hh = h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v);
+    if (y) *y = T->lo[1] + hh;
+    if (n) {   /* 꼭짓점 법선의 쌍선형 (공이 칸 모서리에서 튀지 않게) */
+        const float *a = T->n[(size_t)j * T->nx + i], *b = T->n[(size_t)j * T->nx + i + 1], *c = T->n[(size_t)(j + 1) * T->nx + i], *d = T->n[(size_t)(j + 1) * T->nx + i + 1];
+        double L = 0; for (int q = 0; q < 3; q++) { n[q] = (a[q] * (1 - u) + b[q] * u) * (1 - v) + (c[q] * (1 - u) + d[q] * u) * v; L += n[q] * n[q]; }
+        L = sqrt(L); if (L > 1e-12) for (int q = 0; q < 3; q++) n[q] /= L; else { n[0] = n[2] = 0; n[1] = 1; }
+    }
+    return 1;
+}
+/* ---- 조각 (붓) — 반지름 안 꼭짓점에 코사인 감쇠 ---- */
+#define BRUSH(T, x, z, r, BODY) do { \
+    int i0 = (int)floor(((x) - (r) - T->lo[0]) / T->dx), i1 = (int)ceil(((x) + (r) - T->lo[0]) / T->dx), j0 = (int)floor(((z) - (r) - T->lo[2]) / T->dz), j1 = (int)ceil(((z) + (r) - T->lo[2]) / T->dz); \
+    if (i0 < 0) i0 = 0; if (j0 < 0) j0 = 0; if (i1 > T->nx - 1) i1 = T->nx - 1; if (j1 > T->nz - 1) j1 = T->nz - 1; if (i0 > i1 || j0 > j1) break; \
+    for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) { double ddx = T->lo[0] + i * T->dx - (x), ddz = T->lo[2] + j * T->dz - (z), d = sqrt(ddx * ddx + ddz * ddz); if (d >= (r)) continue; \
+        double f = 0.5 * (1 + cos(M_PI * d / (r))); size_t q = (size_t)j * T->nx + i; (void)q; BODY; } \
+    ter_dirty(T, i0, j0, i1, j1); } while (0)
+static float clampH(const Terra *T, double y) { return (float)(y < 0 ? 0 : y > T->ext[1] ? T->ext[1] : y); }
+void ter_raise(Terra *T, double x, double z, double r, double amt) { BRUSH(T, x, z, r, T->h[q] = clampH(T, T->h[q] + amt * f)); }
+void ter_flatten(Terra *T, double x, double z, double r, double y) { double t = y - T->lo[1]; BRUSH(T, x, z, r, T->h[q] = clampH(T, T->h[q] + (t - T->h[q]) * f)); }
+void ter_smooth(Terra *T, double x, double z, double r, double k) {
+    int n = T->nx * T->nz; float *o = jb_alloc(sizeof(float) * n); memcpy(o, T->h, sizeof(float) * n);
+    #define O(i, j) o[(size_t)((j) < 0 ? 0 : (j) >= T->nz ? T->nz - 1 : (j)) * T->nx + ((i) < 0 ? 0 : (i) >= T->nx ? T->nx - 1 : (i))]
+    BRUSH(T, x, z, r, { double av = (O(i - 1, j) + O(i + 1, j) + O(i, j - 1) + O(i, j + 1) + O(i - 1, j - 1) + O(i + 1, j - 1) + O(i - 1, j + 1) + O(i + 1, j + 1) + O(i, j)) / 9; T->h[q] = clampH(T, o[q] + (av - o[q]) * f * k); });
+    #undef O
+    free(o);
+}
+void ter_set(Terra *T, double x, double z, double y) {
+    int i = (int)floor((x - T->lo[0]) / T->dx + 0.5), j = (int)floor((z - T->lo[2]) / T->dz + 0.5);
+    if (i < 0 || j < 0 || i >= T->nx || j >= T->nz) return;
+    T->h[(size_t)j * T->nx + i] = clampH(T, y - T->lo[1]); ter_dirty(T, i, j, i, j);
+}
+void ter_paint(Terra *T, int L, double x, double z, double r, double k) {   /* 겹 L 의 몫을 k × 감쇠만큼 올리고 다른 겹은 그만큼 줄임 (합 ≤ 255) */
+    if (!T->paint) T->paint = jb_calloc((size_t)T->nx * T->nz * 8);
+    BRUSH(T, x, z, r, { unsigned char *p = T->paint + q * 8; double a = k * f; if (a > 1) a = 1;
+        for (int m = 0; m < 8; m++) p[m] = (unsigned char)(m == L ? p[m] * (1 - a) + 255 * a + 0.5 : p[m] * (1 - a) + 0.5);
+        int s = 0; for (int m = 0; m < 8; m++) s += p[m]; if (s > 255) p[L] -= (unsigned char)(s - 255); });
+}
+/* ---- 겹 섞기 ---- */
+static void layLoad(TerLay *L) {
+    if (L->tried || !L->img) return; L->tried = 1;
+    size_t len; const unsigned char *b = proj_bytes(L->img, &len); if (!b) return;
+    int n; L->px = stbi_load_from_memory(b, (int)len, &L->w, &L->h, &n, 4);
+}
+static double band(double x, double a, double b, double f) {   /* a ~ b 안 = 1 · 밖으로 f 만큼 부드럽게 0 */
+    if (a > b) { double t = a; a = b; b = t; }
+    if (x >= a && x <= b) return 1; double d = x < a ? a - x : x - b; if (d >= f) return 0; double t = 1 - d / f; return t * t * (3 - 2 * t);
+}
+static void vertW(const Terra *T, int i, int j, float *w) {
+    int first = -1; for (int k = 0; k < 8; k++) if (T->L[k].img) { first = k; break; }
+    for (int k = 0; k < 8; k++) w[k] = 0; if (first < 0) return;
+    w[first] = 1;
+    size_t q = (size_t)j * T->nx + i; double y = T->lo[1] + T->h[q], sl = acos(fmin(1, fmax(-1, T->n[q][1]))) * 180 / M_PI, fh = fmax(0.02 * T->ext[1], 1e-6);
+    for (int k = 0; k < 8; k++) {   /* 규칙: 번호가 큰 겹이 덮음 */
+        const TerLay *L = &T->L[k]; if (!L->img || !L->rule) continue;
+        double a = band(y, L->h0, L->h1, fh) * band(sl, L->s0, L->s1, 3); if (a <= 0) continue;
+        for (int m = 0; m < 8; m++) w[m] *= (float)(1 - a); w[k] += (float)a;
+    }
+    if (T->splat) {   /* 스플랫: R G B A = 겹 1 ~ 4 의 몫 (합으로 나눔 · 합이 1 보다 작으면 그만큼만 덮음) */
+        double fx = T->nx > 1 ? (double)i * (T->sw - 1) / (T->nx - 1) : 0, fy = T->nz > 1 ? (double)j * (T->sh - 1) / (T->nz - 1) : 0;
+        int x0 = (int)fx, y0 = (int)fy, x1 = x0 + 1 < T->sw ? x0 + 1 : x0, y1 = y0 + 1 < T->sh ? y0 + 1 : y0; double u = fx - x0, v = fy - y0, s[4], sum = 0;
+        for (int c = 0; c < 4; c++) { const unsigned char *P = T->splat; s[c] = ((P[((size_t)y0 * T->sw + x0) * 4 + c] * (1 - u) + P[((size_t)y0 * T->sw + x1) * 4 + c] * u) * (1 - v) + (P[((size_t)y1 * T->sw + x0) * 4 + c] * (1 - u) + P[((size_t)y1 * T->sw + x1) * 4 + c] * u) * v) / 255; sum += s[c]; }
+        if (sum > 1e-6) { double a = fmin(1, sum); for (int m = 0; m < 8; m++) w[m] *= (float)(1 - a); for (int c = 0; c < 4; c++) w[c] += (float)(a * s[c] / sum); }
+    }
+    if (T->paint) { const unsigned char *p = T->paint + q * 8; int s = 0; for (int m = 0; m < 8; m++) s += p[m]; if (s) { double a = s / 255.0; for (int m = 0; m < 8; m++) w[m] = (float)(w[m] * (1 - a) + p[m] / 255.0); } }
+    double s = 0; for (int m = 0; m < 8; m++) { if (!T->L[m].img) w[m] = 0; s += w[m]; }
+    if (s > 1e-6) for (int m = 0; m < 8; m++) w[m] = (float)(w[m] / s); else w[first] = 1;
+}
+static inline void laySample(const TerLay *L, double u, double v, double *c) {   /* 반복 + 쌍선형 */
+    double x = (u - floor(u)) * L->w - 0.5, y = (v - floor(v)) * L->h - 0.5; int x0 = (int)floor(x), y0 = (int)floor(y); double a = x - x0, b = y - y0;
+    int x1 = x0 + 1, y1 = y0 + 1; x0 = ((x0 % L->w) + L->w) % L->w; x1 = ((x1 % L->w) + L->w) % L->w; y0 = ((y0 % L->h) + L->h) % L->h; y1 = ((y1 % L->h) + L->h) % L->h;
+    const unsigned char *p00 = L->px + ((size_t)y0 * L->w + x0) * 4, *p10 = L->px + ((size_t)y0 * L->w + x1) * 4, *p01 = L->px + ((size_t)y1 * L->w + x0) * 4, *p11 = L->px + ((size_t)y1 * L->w + x1) * 4;
+    for (int q = 0; q < 3; q++) c[q] = (p00[q] * (1 - a) + p10[q] * a) * (1 - b) + (p01[q] * (1 - a) + p11[q] * a) * b;
+}
+void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {
+    int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
+    static float *W; static int capW; int nv = (cw + 1) * (chh + 1); if (capW < nv) { capW = nv; W = jb_realloc(W, sizeof(float) * 8 * nv); }
+    for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
+    for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) vertW(T, ia + i, ja + j, W + (j * (cw + 1) + i) * 8);
+    int r0, g0, b0; { const char *x = T->color[0] == '#' ? T->color + 1 : T->color; unsigned v = (unsigned)strtoul(x, NULL, 16); if (strlen(x) == 3) { r0 = (v >> 8 & 15) * 17; g0 = (v >> 4 & 15) * 17; b0 = (v & 15) * 17; } else { r0 = v >> 16 & 255; g0 = v >> 8 & 255; b0 = v & 255; } }
+    for (int ty = 0; ty < res; ty++) for (int tx = 0; tx < res; tx++) {
+        double fi = (tx + 0.5) / res * cw, fj = (ty + 0.5) / res * chh; int i = (int)fi, j = (int)fj; if (i > cw - 1) i = cw - 1; if (j > chh - 1) j = chh - 1;
+        double u = fi - i, v = fj - j; const float *a = W + (j * (cw + 1) + i) * 8, *b = a + 8, *c = a + (cw + 1) * 8, *d = c + 8;
+        double wx = T->lo[0] + (ia + fi) * T->dx, wz = T->lo[2] + (ja + fj) * T->dz, col[3] = {0, 0, 0};
+        for (int k = 0; k < 8; k++) {
+            double w = (a[k] * (1 - u) + b[k] * u) * (1 - v) + (c[k] * (1 - u) + d[k] * u) * v; if (w < 0.004) continue;
+            const TerLay *L = &T->L[k]; double s[3];
+            if (L->px && L->w > 0) { double tl = L->tile > 1e-9 ? L->tile : 1; laySample(L, wx / tl, wz / tl, s); } else { s[0] = r0; s[1] = g0; s[2] = b0; }
+            for (int q = 0; q < 3; q++) col[q] += w * s[q];
+        }
+        int any = 0; for (int k = 0; k < 8; k++) if (T->L[k].img) any = 1;
+        if (!any) { col[0] = r0; col[1] = g0; col[2] = b0; }
+        unsigned char *o = out + ((size_t)ty * res + tx) * 4;
+        for (int q = 0; q < 3; q++) o[q] = (unsigned char)(col[q] < 0 ? 0 : col[q] > 255 ? 255 : col[q] + 0.5); o[3] = 255;
+    }
+}
+int ter_occluded(const Terra *T, const double *eye, const double *p) {   /* 눈 → p 의 선을 따라 (칸 크기마다 · 256 번까지) 지형 아래로 들어가는지 */
+    double d[3] = {p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]}, L = sqrt(d[0] * d[0] + d[2] * d[2]); if (L < 1e-9) return 0;
+    int n = (int)(L / fmin(T->dx, T->dz)); if (n < 8) n = 8; if (n > 256) n = 256;
+    for (int k = 1; k < n; k++) {
+        double t = (double)k / n; if (t > 0.97) break;
+        double x = eye[0] + d[0] * t, y = eye[1] + d[1] * t, z = eye[2] + d[2] * t, hy;
+        if (ter_at(T, x, z, &hy, NULL) && y < hy - 1e-3 * (1 + T->ext[1])) return 1;
+    }
+    return 0;
+}
+int ter_save_png(const Terra *T, const char *path, int splat) {
+    int w = T->nx, h = T->nz, ok;
+    if (!splat) {
+        unsigned char *g = jb_alloc((size_t)w * h); for (long q = 0; q < (long)w * h; q++) { double v = T->ext[1] > 0 ? T->h[q] / T->ext[1] : 0; g[q] = (unsigned char)(fmin(1, fmax(0, v)) * 255 + 0.5); }
+        ok = stbi_write_png(path, w, h, 1, g, w); free(g); return ok;
+    }
+    unsigned char *g = jb_calloc((size_t)w * h * 4);
+    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) { float W8[8]; vertW(T, i, j, W8); for (int c = 0; c < 4; c++) g[((size_t)j * w + i) * 4 + c] = (unsigned char)(W8[c] * 255 + 0.5); }
+    ok = stbi_write_png(path, w, h, 4, g, w * 4); free(g); return ok;
+}
+int ter_png_size(const unsigned char *b, size_t len, int *w, int *h) { int n; return stbi_info_from_memory(b, (int)len, w, h, &n) && *w >= 2 && *h >= 2; }
+int ter_splat(Terra *T, const unsigned char *b, size_t len) {
+    int w, h, n; unsigned char *p = stbi_load_from_memory(b, (int)len, &w, &h, &n, 4); if (!p) return 0;
+    if (n < 4) for (long q = 0; q < (long)w * h; q++) p[q * 4 + 3] = 0;   /* 알파가 없는 그림 = 겹 4 없음 */
+    free(T->splat); T->splat = jb_alloc((size_t)w * h * 4); memcpy(T->splat, p, (size_t)w * h * 4); stbi_image_free(p); T->sw = w; T->sh = h; return 1;
+}
+void ter_retex(Terra *T) { for (int k = 0; k < T->cnx * T->cnz; k++) T->ch[k].ver++; }
