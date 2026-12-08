@@ -136,5 +136,19 @@
   "ED_CAMFAIL": "只有在 3D 游戏运行时才能离开相机。",
   "ED_PCD": "页面坐标 (PageJaw)",
   "ED_PCDPOS": "页面",
-  "ED_PCDNONE": "页面坐标仅适用于含 PageJaw 游戏框 (addCanvas) 的 2D 游戏"
+  "ED_PCDNONE": "页面坐标仅适用于含 PageJaw 游戏框 (addCanvas) 的 2D 游戏",
+  "ED_TBR": "地形画笔",
+  "ED_TBR_RAISE": "抬高",
+  "ED_TBR_LOWER": "降低",
+  "ED_TBR_FLAT": "压平",
+  "ED_TBR_SMOOTH": "平滑",
+  "ED_TBR_PAINT": "涂抹",
+  "ED_TBR_R": "半径",
+  "ED_TBR_S": "强度",
+  "ED_TBR_L": "图层",
+  "ED_TBRSAVE": "保存地形",
+  "ED_TBRSAVED": "已将地形图片保存到 terrain 文件夹，并把代码行复制到剪贴板 (日志中也有)",
+  "ED_TBRNONE": "没有地形 (请先用 Terra 的 tra.setTerrain 创建)",
+  "ED_TBRNOPJ": "请先打开项目",
+  "ED_TBRBAD": "半径须大于 0，强度为 0 ~ 1"
 }

@@ -136,5 +136,19 @@
   "ED_CAMFAIL": "You can leave the camera only while a 3D game is running.",
   "ED_PCD": "Page coords (PageJaw)",
   "ED_PCDPOS": "Page",
-  "ED_PCDNONE": "Page coordinates work only in a 2D game with a PageJaw game slot (addCanvas)"
+  "ED_PCDNONE": "Page coordinates work only in a 2D game with a PageJaw game slot (addCanvas)",
+  "ED_TBR": "Terrain brush",
+  "ED_TBR_RAISE": "Raise",
+  "ED_TBR_LOWER": "Lower",
+  "ED_TBR_FLAT": "Flatten",
+  "ED_TBR_SMOOTH": "Smooth",
+  "ED_TBR_PAINT": "Paint",
+  "ED_TBR_R": "Radius",
+  "ED_TBR_S": "Strength",
+  "ED_TBR_L": "Layer",
+  "ED_TBRSAVE": "Save terrain",
+  "ED_TBRSAVED": "Saved the terrain images to the terrain folder and copied the code lines to the clipboard (also in the log)",
+  "ED_TBRNONE": "No terrain (create one first with Terra's tra.setTerrain)",
+  "ED_TBRNOPJ": "Open a project first",
+  "ED_TBRBAD": "Radius must be greater than 0 and strength 0 – 1"
 }

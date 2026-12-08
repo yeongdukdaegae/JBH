@@ -463,6 +463,11 @@ jobs:
           jdh new project Giz2 && cp tests/fixtures/gizmo2d-main.jb Giz2/main.jb
           python3 tests/emu_gizmo.py "$(command -v jawbreaker)" Giz3 crate
           python3 tests/emu_gizmo.py "$(command -v jawbreaker)" Giz2 plank
+      - name: (0.10.1) Terra 지형 붓 (terbrush · tersave · 16 비트 높이 그림 다시 읽기)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project TerGame && cp tests/fixtures/ter-main.jb TerGame/main.jb
+          python3 tests/emu_terra.py "$(command -v jawbreaker)" TerGame
       - name: https · wss 시험 (OpenSSL · 스스로 서명한 인증서 · 엔진 · Python · curl)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

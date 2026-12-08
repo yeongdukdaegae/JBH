@@ -136,5 +136,19 @@
   "ED_CAMFAIL": "3D 게임이 실행 중일 때만 카메라를 벗어날 수 있습니다.",
   "ED_PCD": "페이지 좌표 (PageJaw)",
   "ED_PCDPOS": "페이지",
-  "ED_PCDNONE": "페이지 좌표는 PageJaw 의 게임 칸 (addCanvas) 이 있는 2D 게임에서만 씁니다"
+  "ED_PCDNONE": "페이지 좌표는 PageJaw 의 게임 칸 (addCanvas) 이 있는 2D 게임에서만 씁니다",
+  "ED_TBR": "지형 붓",
+  "ED_TBR_RAISE": "올리기",
+  "ED_TBR_LOWER": "내리기",
+  "ED_TBR_FLAT": "평평하게",
+  "ED_TBR_SMOOTH": "부드럽게",
+  "ED_TBR_PAINT": "칠하기",
+  "ED_TBR_R": "반지름",
+  "ED_TBR_S": "세기",
+  "ED_TBR_L": "겹",
+  "ED_TBRSAVE": "지형 저장",
+  "ED_TBRSAVED": "terrain 폴더에 지형 그림을 저장하고 코드 줄을 클립보드에 복사했습니다 (로그에도 있음)",
+  "ED_TBRNONE": "지형이 없습니다 (Terra 의 tra.setTerrain 으로 먼저 만드십시오)",
+  "ED_TBRNOPJ": "프로젝트를 먼저 여십시오",
+  "ED_TBRBAD": "반지름은 0 보다 크고 세기는 0 ~ 1 입니다"
 }

@@ -2928,6 +2928,45 @@ void rd_emu_ovl(char *out, int cap) {   /* (0.9.7a) 오버레이 단추 가운�
     int L = snprintf(out, cap, "ok"); if (!EMU_OVL || !OVBOK) return;
     for (int i = 0; i < OVN && L < cap - 30; i++) { float x, y, s; ovlRect(i, &x, &y, &s); L += snprintf(out + L, cap - L, "\t%.0f %.0f", (x + s / 2) * kx, (y + s / 2) * ky); }
 }
+/* (0.10.1) Terra 붓 — Emulator 편집 칸의 「지형 붓」: 켜면 왼쪽 끌기가 고르기 · 손잡이 대신 지형을 고침 (실행 중에만 · 코드는 「저장」 이 그림 + 줄로)
+ *   TBR_MODE 0 올리기 · 1 내리기 · 2 평평하게 (누른 곳 높이) · 3 부드럽게 · 4 칠하기 (겹 TBR_L · 0 부터) */
+int TBR_ON, TBR_MODE, TBR_L; double TBR_R = 4, TBR_S = 0.5; static double TBR_Y; static Terra *TBR_T; static unsigned TBR_LAST;
+static int terRay(double px, double py, Terra **out, double *hit) {   /* 창 그림 픽셀 → 지난 프레임 카메라의 광선 → 가장 가까운 지형 점 */
+    if (!nTERS || C3f <= 0) return 0;
+    double d[3]; for (int q = 0; q < 3; q++) d[q] = C3F[q] + C3R[q] * (px - C3W / 2) / C3f + C3U[q] * (C3H / 2 - py) / C3f; norm3(d);
+    double best = 1e300; int got = 0;
+    for (int k = 0; k < nTERS; k++) { Terra *T = TERS[k]; if (!T || !T->o || T->o->dead) continue;
+        double lo[3] = {T->lo[0], T->lo[1] - 1e-6, T->lo[2]}, hi[3] = {T->lo[0] + T->ext[0], T->lo[1] + T->ext[1] + 1e-6, T->lo[2] + T->ext[2]}, t0 = 0, t1 = 1e300;
+        for (int a = 0; a < 3; a++) { if (fabs(d[a]) < 1e-12) { if (C3E[a] < lo[a] || C3E[a] > hi[a]) { t0 = 1; t1 = 0; } continue; }
+            double u = (lo[a] - C3E[a]) / d[a], v = (hi[a] - C3E[a]) / d[a]; if (u > v) { double x = u; u = v; v = x; } if (u > t0) t0 = u; if (v < t1) t1 = v; }
+        if (t0 > t1 || t0 >= best) continue;
+        double st = fmin(T->dx, T->dz) * 0.5, prev = t0; int n = (int)((t1 - t0) / st) + 2; if (n > 40000) { n = 40000; st = (t1 - t0) / (n - 2); }
+        for (int i = 0; i <= n; i++) { double t = fmin(t0 + i * st, t1), y; double p[3] = {C3E[0] + d[0] * t, C3E[1] + d[1] * t, C3E[2] + d[2] * t};
+            if (ter_at(T, p[0], p[2], &y, NULL) && p[1] <= y) {   /* 넘어감 → 반으로 나눠 좁힘 */
+                double a = prev, b = t; for (int r = 0; r < 24; r++) { double m = (a + b) / 2, ym; double q[3] = {C3E[0] + d[0] * m, C3E[1] + d[1] * m, C3E[2] + d[2] * m}; if (ter_at(T, q[0], q[2], &ym, NULL) && q[1] <= ym) b = m; else a = m; }
+                if (b < best) { best = b; *out = T; for (int q = 0; q < 3; q++) hit[q] = C3E[q] + d[q] * b; got = 1; } break; }
+            prev = t; if (t >= t1) break; }
+    }
+    return got;
+}
+static void terBrushAt(double px, double py, int first) {
+    Terra *T = NULL; double p[3]; if (!terRay(px, py, &T, p)) return;
+    if (first) { TBR_T = T; TBR_Y = p[1]; TBR_LAST = 0; } else if (T != TBR_T) return;
+    unsigned now = SDL_GetTicks(); double dt = TBR_LAST ? fmin(0.1, (now - TBR_LAST) / 1000.0) : 1 / 30.0; TBR_LAST = now;   /* 세기 = 1 초에 (끌 때 · 움직임마다) */
+    double s = TBR_S * dt * 3;
+    switch (TBR_MODE) {
+    case 0: case 1: ter_raise(T, p[0], p[2], TBR_R, (TBR_MODE ? -1 : 1) * s * fmax(TBR_R * 0.25, T->ext[1] * 0.05)); break;
+    case 2: ter_flatten(T, p[0], p[2], TBR_R, TBR_Y); break;
+    case 3: ter_smooth(T, p[0], p[2], TBR_R, fmin(1, s * 2)); break;
+    default: if (TBR_L >= 0 && TBR_L < 8 && T->L[TBR_L].img) ter_paint(T, TBR_L, p[0], p[2], TBR_R, fmin(1, s)); break;
+    }
+    EMU_SEQ++; emu_dirty();
+}
+int rd_ter_hit(double x, double y, char *out, int cap) {   /* (시험) 창 픽셀 → "ok\tid\tx y z" · 없으면 "ok" */
+    int w = RT_OPT.winW, h = RT_OPT.winH; if (win) SDL_GetWindowSize(win, &w, &h); int pw, ph; pixSize(&pw, &ph);
+    Terra *T = NULL; double p[3]; if (!terRay(x * (w ? (double)pw / w : 1), y * (h ? (double)ph / h : 1), &T, p)) { snprintf(out, cap, "ok"); return 0; }
+    snprintf(out, cap, "ok\t%s\t%.4g %.4g %.4g", T->id, p[0], p[1], p[2]); return 1;
+}
 void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
     (void)fromSdl;
     int w = RT_OPT.winW, h = RT_OPT.winH; if (win) SDL_GetWindowSize(win, &w, &h); int pw, ph; pixSize(&pw, &ph);
@@ -2944,6 +2983,7 @@ void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
             else emuOvlClose();
             emu_dirty(); return; } }
         { int t = gtmHit(px, py); if (t >= 0) { static const char *TN[4] = {"tool move", "tool scale", "tool rot", "tool pivot"}; char rep[64]; gfx_emu_cmd(TN[t], rep, sizeof rep); emu_dirty(); return; } }
+        if (TBR_ON && nTERS && gfx_oje()) { GD.drag = 6; GD.moved = 0; terBrushAt(px, py, 1); return; }   /* (0.10.1) 지형 붓 */
         int k = gzHit(px, py); double R[9]; int gd = 0;
         if (k >= 0 && gfx_emu_pivot(GD.p0, R, GD.s0, GD.r0, &gd)) { GD.drag = 1; GD.axis = k; GD.m0[0] = px; GD.m0[1] = py; GD.a0 = atan2(-(py - GZ.o[1]), px - GZ.o[0]); return; }
         if (EMU_FREE && gfx_oje() && GD.lpick != 2) { GD.drag = 3; GD.lpick = 1; GD.moved = 0; GD.c0[0] = GD.last[0] = px; GD.c0[1] = GD.last[1] = py; return; }   /* (0.9.8) 카메라 벗어남: 왼쪽 끌기 = 돌리기 · 그냥 누르면 (편집 중) 고르기 */
@@ -2959,6 +2999,7 @@ void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
     if (kind == 3 || kind == 5) { GD.drag = kind; GD.moved = 0; GD.c0[0] = GD.last[0] = px; GD.last[1] = GD.c0[1] = py; return; }   /* 시점은 끌기 시작할 때 (누르기만 하면 그대로) */
     if (kind == 7) { if (!gfx_oje() || !(EMU_EDIT || RT_PAUSE || EMU_FREE)) return; if (!EMU_CAM_ON && !EMU_EDIT) EMU_CAMAUTO = 1; emuCamInit(); double f = pow(0.88, x); for (int q = 0; q < 3; q++) EMU_CAM.eye[q] = EMU_CAM.at[q] + (EMU_CAM.eye[q] - EMU_CAM.at[q]) * f; EMU_SEQ++; emu_dirty(); return; }
     if (kind != 1 || !GD.drag) return;
+    if (GD.drag == 6) { terBrushAt(px, py, 0); return; }
     if (GD.drag == 3 || GD.drag == 5) {   /* 자유 시점 */
         if (!GD.moved) { if (fabs(px - GD.c0[0]) + fabs(py - GD.c0[1]) < 5) return; if (!gfx_oje() || !(EMU_EDIT || RT_PAUSE || EMU_FREE)) { GD.drag = 0; return; }   /* 실행 중 (편집 아님) 에는 게임 카메라 그대로 */
             GD.moved = 1; if (!EMU_CAM_ON && !EMU_EDIT) EMU_CAMAUTO = 1; emuCamInit(); }

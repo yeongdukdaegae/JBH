@@ -5448,6 +5448,36 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
     }
     if (!strcmp(w[0], "gizmo")) { rd_emu_gizmo(out, cap); return; }
     if (!strcmp(w[0], "shot") && n >= 2) { const char *q = cmd; while (*q == ' ') q++; q += 4; while (*q == ' ') q++; rd_paint(); snprintf(out, cap, rd_shot(q) ? "ok" : "err 저장 못 함"); return; }   /* 지금 화면을 파일로 (시험 · 예시 그림) */
+    if (!strncmp(w[0], "ter", 3)) {   /* (0.10.1) Terra 붓 (Emulator 「지형 붓」)
+     *   terlist → "ok" + 줄마다 "\nid\t겹 수\t겹 1 그림…" · terbrush off · terbrush raise|lower|flatten|smooth|paint 반지름 세기 [겹 번호 (1 부터)]
+     *   tersave id 폴더 → 폴더/id-height.png (16 비트) + (칠했거나 스플랫이 있으면) id-splat.png · 답 "ok\t코드 줄\t코드 줄"
+     *   terhit X Y → 창 픽셀의 지형 점 (시험) */
+        extern int TBR_ON, TBR_MODE, TBR_L; extern double TBR_R, TBR_S; int rd_ter_hit(double x, double y, char *out, int cap);
+        if (!strcmp(w[0], "terlist")) { int L = snprintf(out, cap, "ok");
+            for (int k = 0; k < nTERS && L < cap - 200; k++) { Terra *T = TERS[k]; if (!T || !T->o || T->o->dead) continue; L += snprintf(out + L, cap - L, "\n%s\t%d", T->id, T->nl);
+                for (int i = 0; i < T->nl && L < cap - 100; i++) L += snprintf(out + L, cap - L, "\t%s", T->L[i].img ? T->L[i].img : ""); }
+            return; }
+        if (!strcmp(w[0], "terbrush") && n >= 2) {
+            if (!strcmp(w[1], "off")) { TBR_ON = 0; snprintf(out, cap, "ok"); return; }
+            static const char *M[] = {"raise", "lower", "flatten", "smooth", "paint"}; int m = -1; for (int i = 0; i < 5; i++) if (!strcmp(w[1], M[i])) m = i;
+            if (m < 0 || n < 4) { snprintf(out, cap, "err terbrush raise|lower|flatten|smooth|paint 반지름 세기 [겹]"); return; }
+            double r = atof(w[2]), st = atof(w[3]); if (!(r > 0) || !(st >= 0)) { snprintf(out, cap, "err 반지름 > 0 · 세기 >= 0"); return; }
+            TBR_MODE = m; TBR_R = r; TBR_S = fmin(1, st); TBR_L = n >= 5 ? atoi(w[4]) - 1 : 0; TBR_ON = 1; snprintf(out, cap, "ok"); return; }
+        if (!strcmp(w[0], "terhit") && n >= 3) { rd_ter_hit(atof(w[1]), atof(w[2]), out, cap); return; }
+        if (!strcmp(w[0], "tersave") && n >= 3) {
+            Terra *T = NULL; for (int k = 0; k < nTERS; k++) if (TERS[k] && TERS[k]->o && !TERS[k]->o->dead && !strcmp(TERS[k]->id, w[1])) T = TERS[k];
+            if (!T) { snprintf(out, cap, "err 지형 '%s' 이(가) 없습니다", w[1]); return; }
+            const char *q = cmd; while (*q == ' ') q++; q += 7; while (*q == ' ') q++; q += strlen(w[1]); while (*q == ' ') q++;   /* 폴더 (빈칸이 있어도 됨) */
+            char path[1100]; snprintf(path, sizeof path, "%s/%s-height.png", q, T->id);
+            if (!ter_save_png(T, path, 0)) { snprintf(out, cap, "err 저장 못 함: %s", path); return; }
+            double c[3] = {T->lo[0] + T->ext[0] / 2, T->lo[1] + T->ext[1] / 2, T->lo[2] + T->ext[2] / 2};
+            int L = snprintf(out, cap, "ok\ttra.setTerrain([%g, %g, %g], [%g, %g, %g], \"%s\", \"terrain/%s-height.png\");", c[0], c[1], c[2], T->ext[0], T->ext[1], T->ext[2], T->id, T->id);
+            if (T->paint || T->splat) { snprintf(path, sizeof path, "%s/%s-splat.png", q, T->id);
+                if (!ter_save_png(T, path, 1)) { snprintf(out, cap, "err 저장 못 함: %s", path); return; }
+                snprintf(out + L, cap - L, "\ttra.setSplatMap(\"%s\", \"terrain/%s-splat.png\");", T->id, T->id); }
+            return; }
+        snprintf(out, cap, "err terlist · terbrush · tersave · terhit"); return;
+    }
     if (!strcmp(w[0], "mouse") && n >= 3) {
         static const char *K[] = {"down", "move", "up", "rdown", "rup", "mdown", "mup", "wheel"}; int k = -1; for (int i = 0; i < 8; i++) if (!strcmp(w[1], K[i])) k = i;
         if (k < 0) { snprintf(out, cap, "err mouse down|move|up|rdown|rup|mdown|mup|wheel"); return; }

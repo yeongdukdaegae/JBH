@@ -208,11 +208,24 @@ int ter_occluded(const Terra *T, const double *eye, const double *p) {   /* 눈 
     }
     return 0;
 }
+static unsigned pngCrc(unsigned c, const unsigned char *b, size_t n) { static unsigned t[256]; if (!t[1]) for (unsigned i = 0; i < 256; i++) { unsigned k = i; for (int j = 0; j < 8; j++) k = k & 1 ? 0xEDB88320u ^ (k >> 1) : k >> 1; t[i] = k; }
+    for (size_t i = 0; i < n; i++) c = t[(c ^ b[i]) & 255] ^ (c >> 8); return c; }
+static void pngChunk(FILE *f, const char *ty, const unsigned char *d, unsigned n) {
+    unsigned char L[4] = {(unsigned char)(n >> 24), (unsigned char)(n >> 16), (unsigned char)(n >> 8), (unsigned char)n}; fwrite(L, 1, 4, f); fwrite(ty, 1, 4, f); if (n) fwrite(d, 1, n, f);
+    unsigned c = pngCrc(0xFFFFFFFFu, (const unsigned char *)ty, 4); c = pngCrc(c, d, n) ^ 0xFFFFFFFFu; unsigned char C[4] = {(unsigned char)(c >> 24), (unsigned char)(c >> 16), (unsigned char)(c >> 8), (unsigned char)c}; fwrite(C, 1, 4, f); }
+unsigned char *stbi_zlib_compress(unsigned char *data, int data_len, int *out_len, int quality);
 int ter_save_png(const Terra *T, const char *path, int splat) {
     int w = T->nx, h = T->nz, ok;
-    if (!splat) {
-        unsigned char *g = jb_alloc((size_t)w * h); for (long q = 0; q < (long)w * h; q++) { double v = T->ext[1] > 0 ? T->h[q] / T->ext[1] : 0; g[q] = (unsigned char)(fmin(1, fmax(0, v)) * 255 + 0.5); }
-        ok = stbi_write_png(path, w, h, 1, g, w); free(g); return ok;
+    if (!splat) {   /* 16 비트 회색 (8 비트면 높이가 계단처럼 됨) — stb 는 16 비트 PNG 를 못 쓰므로 직접 (zlib 은 stb 것) */
+        size_t row = (size_t)w * 2 + 1; unsigned char *raw = jb_alloc(row * h);
+        for (int j = 0; j < h; j++) { unsigned char *r = raw + row * j; r[0] = 0;
+            for (int i = 0; i < w; i++) { double v = T->ext[1] > 0 ? T->h[(size_t)j * w + i] / T->ext[1] : 0; unsigned u = (unsigned)(fmin(1, fmax(0, v)) * 65535 + 0.5); r[1 + i * 2] = (unsigned char)(u >> 8); r[2 + i * 2] = (unsigned char)u; } }
+        int zl = 0; unsigned char *z = stbi_zlib_compress(raw, (int)(row * h), &zl, 8); free(raw); if (!z) return 0;
+        FILE *f = fopen(path, "wb"); if (!f) { free(z); return 0; }
+        static const unsigned char sig[8] = {137, 80, 78, 71, 13, 10, 26, 10}; fwrite(sig, 1, 8, f);
+        unsigned char ih[13] = {(unsigned char)(w >> 24), (unsigned char)(w >> 16), (unsigned char)(w >> 8), (unsigned char)w, (unsigned char)(h >> 24), (unsigned char)(h >> 16), (unsigned char)(h >> 8), (unsigned char)h, 16, 0, 0, 0, 0};
+        pngChunk(f, "IHDR", ih, 13); pngChunk(f, "IDAT", z, (unsigned)zl); pngChunk(f, "IEND", NULL, 0); free(z);
+        ok = !ferror(f); ok &= fclose(f) == 0; return ok;
     }
     unsigned char *g = jb_calloc((size_t)w * h * 4);
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) { float W8[8]; vertW(T, i, j, W8); for (int c = 0; c < 4; c++) g[((size_t)j * w + i) * 4 + c] = (unsigned char)(W8[c] * 255 + 0.5); }
