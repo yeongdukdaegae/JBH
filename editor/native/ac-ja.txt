@@ -358,6 +358,7 @@ jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · 摩擦 (0.5 · 0
 jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · 固定
 jook	setAnchorObj	func	("id", bit)	setAnchorObj("$0", true);	jook · コードだけで動く体 (ほかを押す)
 jook	setGravity	func	(f)	setGravity($0);	jook · 重力倍率
+jook	setOccludedStatic	func	(bit)	setOccludedStatic(true);	jook · 隠れた体は静的とだけ
 jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 体の枠を表示
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · マテリアル (摩擦 · 密度 · 反発係数)
 jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · マテリアルを適用 (id が変数ならこの形)
@@ -515,4 +516,8 @@ Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · �
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (レイヤー · 画像 "" = 組み込み · 密度 · 高さ)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草の風 (向き · 強さ 0 ~ 1)
 Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · 草が密に生える距離 (その先はまばらに広く遠くまで)
+Terra	setGrassColor	builtin	("id", layer, color)	setGrassColor("$0", 1, "#8fbf5a");	Terra · レイヤーの草全体の色
+Terra	setGrassHeight	builtin	("id", layer, [h0, h1])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · レイヤーの草の高さ (位置の単位)
+Terra	tintGrass	builtin	("id", [x, z], r, color, k)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · その場所の草の色
+Terra	scaleGrass	builtin	("id", [x, z], r, scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · その場所の草の高さ倍率
 Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · 植えた個数

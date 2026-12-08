@@ -60,6 +60,10 @@ run{
     tra.addGrass("land", 1, "terra/blade.png", 4, [0.4, 0.8]);
     tra.setGrassWind("land", [1, 0], 0.3);
     tra.setGrassRange("land", 80);
+    tra.setGrassColor("land", 1, "#a0c070");
+    tra.setGrassHeight("land", 1, [0.3, 0.9]);
+    tra.tintGrass("land", [0, 40], 6, "#d0b060", 0.8);
+    tra.scaleGrass("land", [5, 45], 4, 0);
 
     var int call n = 0; var int call trig = 0;
     loop [n < 240]{ oje.waitF(1); n = n + 1; if [obj.zone.IsTrigged]{ trig = 1; } }
@@ -72,6 +76,7 @@ run{
     print("plant bush " + [obj.b4.Ypos < g + 0.7]);
     print("plant real " + r4);
     print("plant trunk " + [obj.b5.Ypos > g + 2] + " " + [obj.b6.Ypos < g + 0.6]);
+    print("plant grass ok");
     print("plant ok");
     jaw.terminate();
 }

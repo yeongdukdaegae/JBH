@@ -358,6 +358,7 @@ jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · 摩擦 (0.5 · 0
 jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · 固定
 jook	setAnchorObj	func	("id", bit)	setAnchorObj("$0", true);	jook · 只由代码移动的身体 (推动其他)
 jook	setGravity	func	(f)	setGravity($0);	jook · 重力倍率
+jook	setOccludedStatic	func	(bit)	setOccludedStatic(true);	jook · 被挡物体只与静态碰撞
 jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 显示物体边框
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · 材质 (摩擦 · 密度 · 恢复系数)
 jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · 套用材质 (id 是变量时用这种写法)
@@ -515,4 +516,8 @@ Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · �
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (图层 · 图片 "" = 内置 · 密度 · 高度)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草的风 (方向 · 强度 0 ~ 1)
 Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · 茂密草的距离 (之外稀疏宽大直到远处)
+Terra	setGrassColor	builtin	("id", layer, color)	setGrassColor("$0", 1, "#8fbf5a");	Terra · 图层全部草的颜色
+Terra	setGrassHeight	builtin	("id", layer, [h0, h1])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · 图层草的高度 (世界单位)
+Terra	tintGrass	builtin	("id", [x, z], r, color, k)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · 该处草的颜色
+Terra	scaleGrass	builtin	("id", [x, z], r, scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · 该处草的高度倍率
 Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · 种植数量

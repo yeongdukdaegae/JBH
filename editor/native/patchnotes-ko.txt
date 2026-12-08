@@ -13,11 +13,13 @@
 · Fluwery 유체 투명도: fl.setClarity("id", 보이는거리) — 물속을 지난 길이만큼 물색으로 흐려짐 (얕은 물가는 바닥이 비침) · 물속에 들어가면 물속 안개 · 수면은 비스듬히 볼수록 덜 비침 · glm.setGL 은 픽셀마다 · 기본 그리기는 꼭짓점마다
 · 밉맵 (glm.setGL): 모든 3D 텍스쳐를 화면에서 보이는 크기대로 줄인 단계로 그림 — 풀 · 잎 같은 식물도 (멀리서 반짝임 · 얼룩 없음 · 잘라낸 잎이 멀어도 가늘어지지 않게 알파 보정) · 비스듬한 땅은 비등방 필터 · 투명한 칸의 색을 옆 색으로 채워 테두리에 흰 · 검은 테가 끼지 않음
 · 먼 풀: setGrassRange 거리 너머도 풀이 보임 (GL 8 배 · 기본 그리기 3 배까지 · 멀수록 포기를 줄이고 넓게 그려 땅을 덮음 · 프레임 한도에 맞춰 빽빽한 거리를 저절로 조절) · 풀이 자라는 겹의 땅을 풀잎 색 쪽으로 칠해 아주 멀리서도 풀밭으로 보임
+· 풀 조정 (Terra): tra.setGrassColor · setGrassHeight (겹의 풀 전체 색 · 키) · tra.tintGrass · scaleGrass (그 자리 [x, z] · 반지름만 색 · 키 배율 · 가장자리 부드럽게)
+· jook.setOccludedStatic(true): 카메라에서 벽 · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 (가린 몸이 낀 짝은 건너뜀 · 처음 끔)
 · Styler: goTo 화살표 — goTo(줄) · goTo("라벨") 줄에서 카드 안의 대상 줄 (그 줄 · label 줄) 로 화살표
 · 내장 에셋 (Terra): 그림 경로에 "terra/<이름>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (파일 없이 엔진이 만듦)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 3D 모델 모양 그대로의 움직이지 않는 몸 · 트리거 (볼록 껍질 · 삼각형 그대로)
 · 예제 examples/river (강가 지형 · 나무 · 풀 · 물) · examples/mountain (3 km · 눈 덮인 큰 산 · 나무 1 만 그루) · examples/forest (숲 산 · 호수 · 안개 oje.setExRender · 나무 1 만 2 천 그루)
-· 큰 지형 최적화: 화면 밖 · 아주 작은 모델은 그리지 않음 · 먼 나무 · 바위는 더 간단한 모양 · glm.setGL 은 텍스쳐끼리 모아 그림 (그리기 호출 3 만 → 500) · 가파른 곳 텍스쳐가 늘어나지 않음 (세 방향 투영) · tra.smooth 가 높이 전체를 복사하지 않음 · tra.smooth 가 높이 전체를 복사하지 않음
+· 큰 지형 최적화: 화면 밖 · 아주 작은 모델은 그리지 않음 · 먼 나무 · 바위는 더 간단한 모양 · glm.setGL 은 텍스쳐끼리 모아 그림 (그리기 호출 3 만 → 500) · 가파른 곳 텍스쳐가 늘어나지 않음 (세 방향 투영) · tra.smooth 가 높이 전체를 복사하지 않음
 · glm.setGL: 물가 · 반투명 판과 지형이 만나는 선이 톱니 모양이던 것 고침 (픽셀마다 가림) · 안개 (oje.setExRender) 를 픽셀마다 섞음 (텍스쳐 · 잎이 얼룩지지 않음 · 그리기 호출 더 적음) · 먼 활엽수는 덩어리 여럿으로
 · 내장 설명서 Terra.jbl · 자동완성
 

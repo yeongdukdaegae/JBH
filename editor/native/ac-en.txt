@@ -358,6 +358,7 @@ jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · friction (0.5 ·
 jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · anchor
 jook	setAnchorObj	func	("id", bit)	setAnchorObj("$0", true);	jook · body moved only by code (pushes others)
 jook	setGravity	func	(f)	setGravity($0);	jook · gravity scale
+jook	setOccludedStatic	func	(bit)	setOccludedStatic(true);	jook · hidden bodies collide with statics only
 jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · show body outlines
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · material (friction · density · restitution)
 jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · apply a material (this form when id is a variable)
@@ -515,4 +516,8 @@ Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · r
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · grass (layer · image "" = built-in · density · height)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · grass wind (direction · strength 0 – 1)
 Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · dense-grass distance (sparser, wider clumps further out)
+Terra	setGrassColor	builtin	("id", layer, color)	setGrassColor("$0", 1, "#8fbf5a");	Terra · grass colour of a layer
+Terra	setGrassHeight	builtin	("id", layer, [h0, h1])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · grass height of a layer (world units)
+Terra	tintGrass	builtin	("id", [x, z], r, color, k)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · grass colour at a spot
+Terra	scaleGrass	builtin	("id", [x, z], r, scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · grass height scale at a spot
 Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · number planted

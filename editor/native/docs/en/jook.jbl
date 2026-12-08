@@ -31,6 +31,7 @@
 //   jook.setAnchorObj("id", true);    a body moved only by code — physics does not move it (no gravity · no knock-back), but it pushes and carries
 //                                    other bodies at the speed setModelPos · moveEase moves it (platforms · doors · lifts) · false = release (keeps that speed)
 //   jook.setGravity(scale);           gravity scale — 1 = 9.8 units/s² (default) · 0 = none · negative = upward
+//   jook.setOccludedStatic(true);     moving bodies hidden from the camera by walls (anchored boxes) or terrain collide only with static colliders — pairs with a hidden body are skipped, which is faster (default false · hidden = centre and top both blocked · balls and polygons do not occlude)
 //   jook.setBoxVisible(true);         show body outlines (green · triggers yellow)
 //
 // ── Materials · center of mass (rotation physics) ──

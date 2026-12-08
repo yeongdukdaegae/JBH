@@ -358,6 +358,7 @@ jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · 마찰 (0.5 · 0
 jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · 묶어두기
 jook	setAnchorObj	func	("id", bit)	setAnchorObj("$0", true);	jook · 코드로만 움직이는 몸 (다른 몸을 밂)
 jook	setGravity	func	(f)	setGravity($0);	jook · 중력 배율
+jook	setOccludedStatic	func	(bit)	setOccludedStatic(true);	jook · 가린 몸은 정적끼리만
 jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 몸 테두리 보이기
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · 머티리얼 (마찰 · 밀도 · 반발계수)
 jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · 머티리얼 입히기 (id 가 변수면 이 꼴)
@@ -515,4 +516,8 @@ Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · �
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 풀 (겹 · 그림 "" = 기본 · 촘촘함 · 키)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 풀 바람 (방향 · 세기 0 ~ 1)
 Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · 빽빽한 풀 거리 (그 너머는 성기고 넓게 멀리까지)
+Terra	setGrassColor	builtin	("id", layer, color)	setGrassColor("$0", 1, "#8fbf5a");	Terra · 겹의 풀 전체 색
+Terra	setGrassHeight	builtin	("id", layer, [h0, h1])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · 겹의 풀 키 (위치 단위)
+Terra	tintGrass	builtin	("id", [x, z], r, color, k)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · 그 자리 풀 색
+Terra	scaleGrass	builtin	("id", [x, z], r, scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · 그 자리 풀 키 배율
 Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · 심은 개수

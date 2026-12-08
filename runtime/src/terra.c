@@ -37,7 +37,7 @@ void ter_free(Terra *T) {
     rd_ter_gone(T);
     for (int k = 0; k < 8; k++) { free(T->L[k].px); free(T->G[k].px); }
     for (int k = 0; k < T->cnx * T->cnz; k++) free(T->ch[k].gr);
-    free(T->h); free(T->n); free(T->paint); free(T->splat); free(T->ch); free(T);
+    free(T->h); free(T->n); free(T->paint); free(T->splat); free(T->gtint); free(T->gsc); free(T->ch); free(T);
 }
 static inline float H(const Terra *T, int i, int j) { if (i < 0) i = 0; if (j < 0) j = 0; if (i >= T->nx) i = T->nx - 1; if (j >= T->nz) j = T->nz - 1; return T->h[(size_t)j * T->nx + i]; }
 void ter_dirty(Terra *T, int i0, int j0, int i1, int j1) {
@@ -145,6 +145,28 @@ void ter_paint(Terra *T, int L, double x, double z, double r, double k) {   /* �
         for (int m = 0; m < 8; m++) p[m] = (unsigned char)(m == L ? p[m] * (1 - a) + 255 * a + 0.5 : p[m] * (1 - a) + 0.5);
         int s = 0; for (int m = 0; m < 8; m++) s += p[m]; if (s > 255) p[L] -= (unsigned char)(s - 255); });
 }
+static void tintPx(unsigned char *p, const int *rgb, double a) {   /* 색을 rgb 쪽으로 a 만큼 · 몫 (p[3]) 은 늘어남 */
+    if (a > 1) a = 1; if (a <= 0) return; double A = p[3] / 255.0;
+    for (int e = 0; e < 3; e++) p[e] = (unsigned char)(p[e] + (rgb[e] - p[e]) * (A > 0 ? a : 1) + 0.5);
+    p[3] = (unsigned char)((A + (1 - A) * a) * 255 + 0.5);
+}
+void ter_grass_tint(Terra *T, double x, double z, double r, const int *rgb, double k) {   /* 풀 색을 그 자리만 rgb 쪽으로 (흰색 = 되돌림) */
+    if (!T->gtint) T->gtint = jb_calloc((size_t)T->nx * T->nz * 4);
+    BRUSH(T, x, z, r, tintPx(T->gtint + q * 4, rgb, k * f));
+}
+void ter_grass_scale(Terra *T, double x, double z, double r, double s) {   /* 풀 키 배율을 그 자리만 s 쪽으로 (0 = 풀 없음) */
+    if (!T->gsc) { size_t n = (size_t)T->nx * T->nz; T->gsc = jb_alloc(n * sizeof(float)); for (size_t q = 0; q < n; q++) T->gsc[q] = 1; }
+    BRUSH(T, x, z, r, T->gsc[q] = (float)(T->gsc[q] + (s - T->gsc[q]) * f));
+}
+void ter_grass_mod(const Terra *T, const TerGrass *G, double fi, double fj, double *mul, double *sc) {   /* fi · fj = 격자 자리 (소수 · 네 꼭짓점을 섞음) */
+    for (int e = 0; e < 3; e++) mul[e] = G && G->tset ? G->tint[e] / 255.0 : 1; *sc = 1;
+    if (!T->gtint && !T->gsc) return;
+    if (fi < 0) fi = 0; if (fj < 0) fj = 0; if (fi > T->nx - 1) fi = T->nx - 1; if (fj > T->nz - 1) fj = T->nz - 1;
+    int i = (int)fi, j = (int)fj; if (i > T->nx - 2) i = T->nx - 2; if (j > T->nz - 2) j = T->nz - 2; if (i < 0) i = 0; if (j < 0) j = 0; double u = fi - i, v = fj - j;
+    size_t q[4] = {(size_t)j * T->nx + i, (size_t)j * T->nx + i + 1, (size_t)(j + 1) * T->nx + i, (size_t)(j + 1) * T->nx + i + 1}; double w[4] = {(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v};
+    if (T->gtint) { double m[3] = {0, 0, 0}; for (int k = 0; k < 4; k++) { const unsigned char *p = T->gtint + q[k] * 4; double a = p[3] / 255.0; for (int e = 0; e < 3; e++) m[e] += w[k] * (1 - a + a * p[e] / 255.0); } for (int e = 0; e < 3; e++) mul[e] *= m[e]; }
+    if (T->gsc) { double s = 0; for (int k = 0; k < 4; k++) s += w[k] * T->gsc[q[k]]; *sc = s; }
+}
 /* ---- 겹 섞기 ---- */
 static void layLoad(TerLay *L) {
     if (L->tried || !L->img) return; L->tried = 1;
@@ -186,7 +208,7 @@ void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {
     double gt[8][4]; memset(gt, 0, sizeof gt);
     for (int g = 0; g < 8; g++) { TerGrass *G = &T->G[g]; if (!(G->dens > 0) || G->layer < 0 || G->layer > 7) continue; int w, h; const unsigned char *px = ter_grass_px(G, &w, &h); if (!px) continue;
         double sc[3] = {0, 0, 0}, sa = 0; for (long q = 0; q < (long)w * h; q++) { double al = px[q * 4 + 3]; for (int e = 0; e < 3; e++) sc[e] += px[q * 4 + e] * al; sa += al; }
-        if (sa <= 0) continue; double m = 0.65 * fmin(1, G->dens / 3); for (int e = 0; e < 3; e++) gt[G->layer][e] = sc[e] / sa * 1.05; gt[G->layer][3] = fmax(gt[G->layer][3], m); }
+        if (sa <= 0) continue; double m = 0.65 * fmin(1, G->dens / 3); for (int e = 0; e < 3; e++) gt[G->layer][e] = sc[e] / sa * 1.05 * (G->tset ? G->tint[e] / 255.0 : 1); gt[G->layer][3] = fmax(gt[G->layer][3], m); }
     int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
     static float *W; static int capW; int nv = (cw + 1) * (chh + 1); if (capW < nv) { capW = nv; W = jb_realloc(W, sizeof(float) * 8 * nv); }
     for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
@@ -208,7 +230,9 @@ void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {
                 double tl = L->tile > 1e-9 ? L->tile : 1; laySample(L, wx / tl, wz / tl, s);
                 if (tri) { double sx[3], sz[3]; laySample(L, wz / tl, -wy / tl, sx); laySample(L, wx / tl, -wy / tl, sz); for (int e = 0; e < 3; e++) s[e] = s[e] * byw + sx[e] * bxw + sz[e] * bzw; }
             } else { s[0] = r0; s[1] = g0; s[2] = b0; }
-            if (gt[k][3] > 0) for (int e = 0; e < 3; e++) s[e] += (gt[k][e] - s[e]) * gt[k][3];
+            if (gt[k][3] > 0) { double lm[3] = {1, 1, 1}, ls = 1, gm = gt[k][3];
+                if (T->gtint || T->gsc) { ter_grass_mod(T, NULL, ia + fi, ja + fj, lm, &ls); gm *= fmin(1, fmax(0, ls)); }   /* tintGrass · scaleGrass 도 땅 색에 */
+                for (int e = 0; e < 3; e++) s[e] += (gt[k][e] * lm[e] - s[e]) * gm; }
             for (int q = 0; q < 3; q++) col[q] += w * s[q];
         }
         int any = 0; for (int k = 0; k < 8; k++) if (T->L[k].img) any = 1;

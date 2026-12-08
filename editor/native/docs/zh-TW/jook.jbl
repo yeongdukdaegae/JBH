@@ -31,6 +31,7 @@
 //   jook.setAnchorObj("id", true);    只由程式移動的身體 — 物理不移動它 (無重力 · 不被撞開), 但以 setModelPos · moveEase 移動的速度
 //                                    推動並載運其他身體 (平台 · 門 · 升降機) · false = 解除 (以該速度繼續運動)
 //   jook.setGravity(倍率);            重力倍率 — 1 = 9.8 單位/秒² (預設) · 0 = 無重力 · 負數 = 向上
+//   jook.setOccludedStatic(true);     被牆 (固定的盒子) · 地形擋住、相機看不到的運動物體只與靜態碰撞體碰撞 — 含被擋物體的組合不計算, 更快 (預設 false · 中心和頂面都被擋才算 · 球 · 多邊形不遮擋)
 //   jook.setBoxVisible(true);         顯示物體邊框 (綠色 · 觸發器黃色)
 //
 // ── 材質 · 重心 (旋轉物理) ──

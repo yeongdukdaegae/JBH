@@ -2212,7 +2212,7 @@ static int wakCall(Node *c, Env *env, const char *n) {
     }
     RT(c, "wakppuBall 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }
-static int JOOK_ROT; int gfx_jook_rot(void) { return JOOK_ROT; }
+static int JOOK_ROT, JOOK_HID; int gfx_jook_rot(void) { return JOOK_ROT; }
 int BOX_VIS; static int boxOn; static double boxGrav = 1, boxLast;
 #define BOX_G 9.8
 /* 돌림 행렬 (render.c 와 같은 차례: 크기 → Z → X → Y) · 세계 = R × 모델 · R[행 * 3 + 열] */
@@ -4656,6 +4656,20 @@ static int terCall(Node *c, Env *env, const char *n) {
     }
     if (IS("setGrassWind")) { double w[2]; mat12(c->args.v[1], env, w); double k = numArg(c->args.v[2], env); if (!(k >= 0 && k <= 1)) RT(c->args.v[2], "바람 세기는 0 ~ 1 입니다 (0 = 멈춤 · 받은 값: %g)", k); T->gwind[0] = w[0]; T->gwind[1] = w[1]; T->gwk = k; redraw(); return S_OK; }
     if (IS("setGrassRange")) { double r = numArg(c->args.v[1], env); if (!(r > 0)) RT(c->args.v[1], "풀이 보이는 거리는 0 보다 큽니다 (받은 값: %g)", r); T->grange = r; redraw(); return S_OK; }
+    if (IS("setGrassColor") || IS("setGrassHeight")) {   /* (0.10.1) 겹 하나의 풀 전체: 색 (곱 · 흰색 = 그림 그대로) · 키 [min, max] */
+        int k; terLayerN(c, env, T, &k); TerGrass *G = NULL; for (int g = 0; g < 8; g++) if (T->G[g].dens > 0 && T->G[g].layer == k) G = &T->G[g];
+        if (!G) RT(c->args.v[1], "겹 %d 에 풀이 없습니다 (tra.addGrass 로 먼저 심으십시오)", k + 1);
+        if (IS("setGrassColor")) { char cl[16]; colorArg(c->args.v[2], env, cl); unsigned r = 255, g = 255, b = 255; sscanf(cl[0] == '#' ? cl + 1 : cl, "%02x%02x%02x", &r, &g, &b); G->tint[0] = (unsigned char)r; G->tint[1] = (unsigned char)g; G->tint[2] = (unsigned char)b; G->tset = 1; ter_retex(T); }
+        else { double hr[2]; mat12(c->args.v[2], env, hr); if (!(hr[0] > 0 && hr[1] > 0)) RT(c->args.v[2], "풀 키 [min, max] 는 0 보다 큽니다"); G->h0 = fmin(hr[0], hr[1]); G->h1 = fmax(hr[0], hr[1]); T->gver++; }
+        redraw(); return S_OK;
+    }
+    if (IS("tintGrass") || IS("scaleGrass")) {   /* (0.10.1) 그 자리 (반지름 · 가장자리는 부드럽게) 의 풀만: 색 쪽으로 세기만큼 · 키 배율 쪽으로 */
+        double xz[2]; mat12(c->args.v[1], env, xz); double r = numArg(c->args.v[2], env); if (!(r > 0)) RT(c->args.v[2], "반지름은 0 보다 큽니다 (받은 값: %g)", r);
+        if (IS("tintGrass")) { char cl[16]; colorArg(c->args.v[3], env, cl); unsigned u3[3] = {255, 255, 255}; sscanf(cl[0] == '#' ? cl + 1 : cl, "%02x%02x%02x", &u3[0], &u3[1], &u3[2]); int rgb[3] = {(int)u3[0], (int)u3[1], (int)u3[2]}; double v = numArg(c->args.v[4], env);
+            if (!(v >= 0 && v <= 1)) RT(c->args.v[4], "세기는 0 ~ 1 입니다 (받은 값: %g)", v); ter_grass_tint(T, xz[0], xz[1], r, rgb, v); }
+        else { double s = numArg(c->args.v[3], env); if (!(s >= 0 && s <= 4)) RT(c->args.v[3], "키 배율은 0 ~ 4 입니다 (0 = 풀 없음 · 1 = 그대로 · 받은 값: %g)", s); ter_grass_scale(T, xz[0], xz[1], r, s); }
+        redraw(); return S_OK;
+    }
     if (IS("addScatter") || IS("setScatterRule") || IS("setScatterCollider") || IS("plant") || IS("clearScatter")) return scatCall(c, env, n, T);
     RT(c, "Terra 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }
@@ -5316,6 +5330,27 @@ static void jookUnmerge(Obj **B, int nb) {   /* 큰 상자와 부딪힌 몸: 상
         if (bo) { m->bcolWith = bo->id; bo->m3->bcolN = boxN; bo->m3->bcolWith = B[i]->id; }
     }
 }
+static int segBox(const double *a, const double *b, const double *c, const double *hf) {   /* 선분 a → b 가 축 상자 (가운데 c · 반 크기 hf) 를 지남 (끝 2% 는 뺌) */
+    double t0 = 0.0, t1 = 0.98;
+    for (int k = 0; k < 3; k++) { double d = b[k] - a[k], lo = c[k] - hf[k], hi = c[k] + hf[k];
+        if (fabs(d) < 1e-12) { if (a[k] < lo || a[k] > hi) return 0; continue; }
+        double u = (lo - a[k]) / d, v = (hi - a[k]) / d; if (u > v) { double t = u; u = v; v = t; } if (u > t0) t0 = u; if (v < t1) t1 = v; if (t0 > t1) return 0; }
+    return t0 > 1e-6;   /* 눈이 상자 안이면 가리지 않은 것으로 */
+}
+static void jookHidden(Obj **B, int nb) {   /* (0.10.1) jook.setOccludedStatic: 눈 → 몸 가운데 · 윗면이 둘 다 정적 상자 (벽) 나 지형에 막히면 가린 몸 (프레임마다 한 번) */
+    static double (*SB)[6]; static int capS; int ns = 0;
+    for (int i = 0; i < nb; i++) { Obj *o = B[i]; if (o->m3->body != 1 || bodyInvM(o) != 0 || o->m3->btrig) continue; if (ns == capS) { capS = capS ? capS * 2 : 32; SB = jb_realloc(SB, sizeof *SB * capS); } rwBodyBox(o, SB[ns], SB[ns] + 3); ns++; }
+    for (int i = 0; i < nb; i++) {
+        Obj *o = B[i]; M3 *m = o->m3; m->bhid = 0; if (bodyInvM(o) == 0 || m->btrig || m->gpar) continue;
+        double c[3], hf[3]; rwBodyBox(o, c, hf); double tp[3] = {c[0], c[1] + hf[1], c[2]}; const double *P2[2] = {c, tp}; int hid = 1;
+        for (int q = 0; q < 2 && hid; q++) {
+            int blk = 0; for (int s = 0; s < ns && !blk; s++) blk = segBox(CAM3.eye, P2[q], SB[s], SB[s] + 3);
+            for (int t = 0; t < nTERS && !blk; t++) { Terra *T = TERS[t]; if (T->o && !T->o->dead && live(T->o)) blk = ter_occluded(T, CAM3.eye, P2[q]); }
+            hid = blk;
+        }
+        m->bhid = (char)hid;
+    }
+}
 static void boxStep(void) {
     if (!boxOn) return;
     double now = perf_now(), dt = (now - boxLast) / 1000, rdt = dt; boxLast = now; if (dt > 0.05) dt = 0.05; if (dt <= 0) return;
@@ -5358,10 +5393,12 @@ static void boxStep(void) {
             if (m->brot && (m->bw[0] != 0 || m->bw[1] != 0 || m->bw[2] != 0)) { bodySpin(B[i], h); moved = 1; }
         }
         int nc = 0; Obj **P; int np = jookMerged(B, nb, &P);   /* 붙은 정적 상자는 큰 상자 하나로 */
+        if (JOOK_HID && s == 0) jookHidden(B, nb);
         char *fix = jb_alloc(np ? np : 1); for (int i = 0; i < np; i++) fix[i] = P[i]->m3->btrig || sbOf(P[i]) ? 2 : bodyInvM(P[i]) == 0;
         static Obj **TG; static int capTG; if (nGS) { if (np > capTG) { capTG = np; TG = jb_realloc(TG, sizeof(Obj *) * np); } for (int i = 0; i < np; i++) TG[i] = P[i]->m3->gpar ? grpTop(P[i]) : NULL; }
         for (int i = 0; i < np; i++) for (int j = i + 1; j < np; j++) {
             if (fix[i] == 2 || fix[j] == 2 || (fix[i] && fix[j])) continue;
+            if (JOOK_HID && !fix[i] && !fix[j] && (P[i]->m3->bhid || P[j]->m3->bhid)) continue;   /* 가려진 몸: 움직이는 몸끼리는 계산 안 함 */
             if (nGS && TG[i] && TG[i] == TG[j]) continue;   /* 같은 묶음의 부분끼리는 부딪히지 않음 */
             if (P[i]->m3->brot || P[j]->m3->brot) { if (nc == capC) { capC = capC ? capC * 2 : 16; CT = jb_realloc(CT, sizeof(BCt) * capC); } if (bodyPrep(&CT[nc], P[i], P[j], h)) nc++; }
             else bodyResolve(P[i], P[j], h);
@@ -5431,7 +5468,8 @@ static Obj *bodyPut(Node *c, Env *env, const char *id, const double *ctr) {
     (void)env; return o;
 }
 static int boxCall(Node *c, Env *env, const char *n) {
-    if (IS("setArcadePhysics")) { ARCADE = 1; return S_OK; }   /* 유체 · 부피 · 바람 · 파열이 콜라이더에 주는 힘을 끔 (프로그램 전체) */
+    if (IS("setArcadePhysics")) { ARCADE = 1; return S_OK; }
+    if (IS("setOccludedStatic")) { JOOK_HID = evn(c->args.v[0], env) != 0; if (!JOOK_HID) FOR_OBJ(o) if (o->kind == OK_M3D && o->m3) o->m3->bhid = 0; return S_OK; }   /* (0.10.1) 카메라에서 벽 · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 (움직이는 몸끼리는 건너뜀 · 처음 끔) */   /* 유체 · 부피 · 바람 · 파열이 콜라이더에 주는 힘을 끔 (프로그램 전체) */
     if (IS("setGravity")) { boxGrav = numArg(c->args.v[0], env); return S_OK; }
     if (IS("enableColRot")) { JOOK_ROT = evn(c->args.v[0], env) != 0; return S_OK; }   /* 모든 jook 몸의 회전 물리 켜기 · 끄기 (처음 끔) */
     if (IS("setBoxVisible")) { BOX_VIS = evn(c->args.v[0], env) != 0; redraw(); return S_OK; }

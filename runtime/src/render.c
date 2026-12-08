@@ -1952,8 +1952,9 @@ static void terGrass(Terra *T, const int *LOD, int al) {
             double cz2 = dot3(e, C3F); if (cz2 < NEAR3 - h) continue;
             double cx2 = dot3(e, C3R), cy2 = dot3(e, C3U), mz = fmax(cz2, NEAR3); if (fabs(cx2) > mz * hw + h * 1.5 || cy2 > mz * hh + h * 1.5 || cy2 < -mz * hh - h * 1.5) continue;
             int ii = (int)((b[0] - T->lo[0]) / T->dx + 0.5), jj = (int)((b[2] - T->lo[2]) / T->dz + 0.5); if (ii < 0) ii = 0; if (jj < 0) jj = 0; if (ii >= T->nx) ii = T->nx - 1; if (jj >= T->nz) jj = T->nz - 1;
+            double gm[3], gs; ter_grass_mod(T, G, (b[0] - T->lo[0]) / T->dx, (b[2] - T->lo[2]) / T->dz, gm, &gs); if (gs < 0.05) continue; h *= fmin(gs, 4);   /* (0.10.1) setGrassColor · tintGrass · scaleGrass */
             const float *nn = T->n[(size_t)jj * T->nx + ii]; double nd[3] = {nn[0], nn[1], nn[2]}, li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nd, CAM3.light)); li = fmin(1.25, li * 1.05);
-            Uint8 lv = (Uint8)fmin(255, 255 * li); SDL_Color col = {lv, lv, lv, (Uint8)al};
+            SDL_Color col = {(Uint8)fmin(255, 255 * li * gm[0]), (Uint8)fmin(255, 255 * li * gm[1]), (Uint8)fmin(255, 255 * li * gm[2]), (Uint8)al};
             if (budget <= 0) { demand++; continue; }   /* 한도를 넘은 것은 세기만 (다음 프레임 r0) */
             double sway = wk * h * (0.6 * sin(t * 1.9 + o[7]) + 0.4 * sin(t * 3.1 + o[7] * 1.7)), w2 = h * 0.45 * fmin(4, 1 / sqrt(pk));   /* 줄인 만큼 넓게 (4 배까지) */
             double top[3] = {b[0] + wx * sway, b[1] + h, b[2] + wz * sway};

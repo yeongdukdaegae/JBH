@@ -103,10 +103,10 @@ void rd_gas_gone(struct Gas *g);   /* render.c: 기체 텍스쳐를 놓음 */
 extern int TER_LIM;
 typedef struct TerLay { const char *img; unsigned char *px; int w, h, tried; double tile; int rule; double h0, h1, s0, s1; } TerLay;
 typedef struct TerChunk { int ver; float ymin, ymax; void *tex; int bver, bres, seen; float *gr; int ngr, gver, ggen; float gfr; } TerChunk;   /* (0.10.1) gr = 풀 포기 (TER_GRF 개씩) · gver · ggen = 만든 때의 ver · 풀 판 */   /* ver = 데이터가 바뀔 때마다 + 1 · tex · bver · bres = render.c 가 구운 텍스쳐 */
-typedef struct TerGrass { int layer; const char *img; unsigned char *px; int w, h, tried; void *tex; double dens, h0, h1; } TerGrass;   /* (0.10.1) 풀 — 겹 layer 의 몫만큼 자람 · img "" = 기본 풀잎 그림 · dens = 1 제곱 단위마다 포기 수 · 높이 h0 ~ h1 */
+typedef struct TerGrass { int layer; const char *img; unsigned char *px; int w, h, tried; void *tex; double dens, h0, h1; unsigned char tint[3]; int tset; } TerGrass;   /* tint = setGrassColor (tset 0 = 흰색 = 그림 그대로) */   /* (0.10.1) 풀 — 겹 layer 의 몫만큼 자람 · img "" = 기본 풀잎 그림 · dens = 1 제곱 단위마다 포기 수 · 높이 h0 ~ h1 */
 #define TER_GRF 9   /* 풀 포기 하나 = x y z 높이 cos sin 판 번호 흔들림 위상 · 차례 (0 ~ 1 · 멀면 앞쪽 몫만 그림) */
 typedef struct Terra { const char *id; struct Obj *o; int nx, nz; double lo[3], ext[3], dx, dz; float *h; float (*n)[3]; unsigned char *paint; TerLay L[8]; int nl; unsigned char *splat; int sw, sh; int cnx, cnz; TerChunk *ch; char color[8];
-    TerGrass G[8]; int ng, gver; double gwind[2], gwk, grange, gr0; } Terra;
+    TerGrass G[8]; int ng, gver; double gwind[2], gwk, grange, gr0; unsigned char *gtint; float *gsc; } Terra;   /* gtint = tintGrass (꼭짓점마다 RGB + 몫) · gsc = scaleGrass (꼭짓점마다 키 배율 · 처음 1) */
 extern Terra **TERS; extern int nTERS;
 Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int nz);
 void ter_free(Terra *T);
@@ -127,7 +127,10 @@ int ter_splat(Terra *T, const unsigned char *b, size_t len);   /* R G B A = 겹 
 void ter_retex(Terra *T);   /* 겹이 바뀜 → 모든 조각 텍스쳐 다시 */
 void ter_weights(const Terra *T, int i, int j, float *w8);   /* (0.10.1) 꼭짓점 (i, j) 의 겹 몫 8 개 (합 1) */
 unsigned char *ter_grass_px(TerGrass *g, int *w, int *h);   /* 풀 그림 (RGBA · 없으면 기본 풀잎) */
-int ter_grass_gen(const Terra *T, int cx, int cz, float **out, double frac);   /* 조각의 풀 포기 (TER_GRF 개씩) — 개수 */
+int ter_grass_gen(const Terra *T, int cx, int cz, float **out, double frac);
+void ter_grass_tint(Terra *T, double x, double z, double r, const int *rgb, double k);   /* (0.10.1) tra.tintGrass */
+void ter_grass_scale(Terra *T, double x, double z, double r, double s);               /* (0.10.1) tra.scaleGrass */
+void ter_grass_mod(const Terra *T, const TerGrass *G, double fi, double fj, double *mul, double *sc);   /* 그 꼭짓점의 풀 색 곱 (RGB 0 ~ 1) · 키 배율 */   /* 조각의 풀 포기 (TER_GRF 개씩) — 개수 */
 void rd_ter_gone(Terra *T);   /* render.c: 조각 텍스쳐를 놓음 */
 void rd_ter_gone_grass(TerGrass *g);   /* render.c: 풀 텍스쳐를 놓음 */
 Value peer_query(Node *e, Env *env);
@@ -213,7 +216,7 @@ typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;
-    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; } M3;   /* (0.9.8) cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* (0.9.8) smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; char bhid; } M3;   /* (0.9.8) cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* (0.9.8) smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
 /* (0.10.1) jook 폴리곤 몸 (body 4 · 움직이지 않음 · jpoly.c) — 조각 = 볼록 껍질 (상자도 꼭짓점 8 개 껍질) · 공 · 삼각형 그대로 (mesh)
  *   l* = 모델 좌표 (모델 꼭짓점 그대로 · 크기 전) · w* = 세계 (자리 · 돌림 · 크기가 바뀌면 key 로 알고 다시) */
 typedef struct JHull { int nv, nt, ne, nn; double (*lv)[3], (*v)[3]; int (*t)[3]; int (*e)[2]; double (*pl)[4]; double (*nrm)[3]; double c[3], lo[3], hi[3]; } JHull;   /* pl = 삼각형 평면 (n · x = d · n 바깥쪽) · nrm = 서로 다른 면 법선 (SAT) */

@@ -473,13 +473,19 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project PlantGame && cp tests/fixtures/plant-main.jb PlantGame/main.jb
           (cd PlantGame && timeout 120 jawbreaker . | tee ../plant-out.txt)
-          bad=0; for e in 'plant dome [1]' 'plant ramp [1]' 'plant trig 1' 'plant count 30 30 0' 'plant rock [1]' 'plant bush [1]' 'plant real 16' 'plant trunk [1] [1]' 'plant ok'; do grep -qxF "$e" plant-out.txt || { echo "✖ 없음 (Terra 심기): $e"; bad=1; }; done; exit $bad
+          bad=0; for e in 'plant dome [1]' 'plant ramp [1]' 'plant trig 1' 'plant count 30 30 0' 'plant rock [1]' 'plant bush [1]' 'plant real 16' 'plant trunk [1] [1]' 'plant grass ok' 'plant ok'; do grep -qxF "$e" plant-out.txt || { echo "✖ 없음 (Terra 심기): $e"; bad=1; }; done; exit $bad
       - name: (0.10.1) Fluwery 유체 투명도 (setClarity · 물 위 · 물속 · 끄기)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project ClrGame && cp tests/fixtures/clarity-main.jb ClrGame/main.jb
           (cd ClrGame && timeout 120 jawbreaker . | tee ../clr-out.txt)
           grep -qxF 'clarity ok visual' clr-out.txt
+      - name: (0.10.1) jook.setOccludedStatic (벽 뒤 몸은 정적끼리만)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project OcclGame && cp tests/fixtures/occl-main.jb OcclGame/main.jb
+          (cd OcclGame && timeout 120 jawbreaker . | tee ../occl-out.txt)
+          grep -qxF 'occl ok' occl-out.txt
       - name: https · wss 시험 (OpenSSL · 스스로 서명한 인증서 · 엔진 · Python · curl)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
