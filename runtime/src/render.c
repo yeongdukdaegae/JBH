@@ -1911,7 +1911,10 @@ static double terEdgeDev(const Terra *T, int fixed, int a0, int a1, int step, in
 static CV terCV(const double *w, double u, double v) { CV r; double d[3] = {w[0] - C3E[0], w[1] - C3E[1], w[2] - C3E[2]}; r.c[0] = dot3(d, C3R); r.c[1] = dot3(d, C3U); r.c[2] = dot3(d, C3F); r.u = u; r.v = v; r.l[0] = r.l[1] = r.l[2] = 1; return r; }
 static void terGrass(Terra *T, const int *LOD, int al) {
     if (!T->ng) return;
-    double range = T->grange > 0 ? T->grange : 50; if (OJE_RMODE && OJE_RDIST > 0) range = fmin(range, OJE_RDIST);
+    /* (0.10.1) 먼 풀: near (setGrassRange · 기본 50) 안은 빽빽하게 · 그 너머 range (GL 8 배 · 기본 그리기 3 배) 까지는 거리² 에 맞춰 포기를 줄이고 넓게 (땅을 덮는 정도는 그대로)
+     *   빽빽한 반지름 r0 은 프레임 한도에 맞춰 저절로 줄어듦 (지난 프레임에 그릴 포기 수 → 다음 r0) */
+    double near = T->grange > 0 ? T->grange : 50, range = near * (GLON ? 8 : 3); if (OJE_RMODE && OJE_RDIST > 0) { range = fmin(range, OJE_RDIST); near = fmin(near, range); }
+    double r0 = T->gr0 > 0 ? fmin(T->gr0, near) : near; long demand = 0;
     for (int g = 0; g < 8; g++) {
         TerGrass *G = &T->G[g]; if (!(G->dens > 0) || G->tex) continue; int w, h; unsigned char *px = ter_grass_px(G, &w, &h); if (!px) continue;
         G->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
@@ -1927,28 +1930,32 @@ static void terGrass(Terra *T, const int *LOD, int al) {
         double d = sqrt((cp[0] - C3E[0]) * (cp[0] - C3E[0]) + (cp[1] - C3E[1]) * (cp[1] - C3E[1]) + (cp[2] - C3E[2]) * (cp[2] - C3E[2])); if (d > range) continue;
         int at = no++; while (at > 0 && od[at - 1] > d) { od[at] = od[at - 1]; ord[at] = ord[at - 1]; at--; } od[at] = d; ord[at] = k;
     }
-    int budget = GLON ? 16000 : 3000; double t = SDL_GetTicks() / 1000.0, wx = T->gwind[0], wz = T->gwind[1], wl = sqrt(wx * wx + wz * wz), wk = T->gwk;
+    int budget = GLON ? 24000 : 3000, bud0 = budget; double t = SDL_GetTicks() / 1000.0, wx = T->gwind[0], wz = T->gwind[1], wl = sqrt(wx * wx + wz * wz), wk = T->gwk;
     if (wl > 1e-9) { wx /= wl; wz /= wl; } else { wx = 1; wz = 0; }
     double hw = C3W / 2 / C3f, hh = C3H / 2 / C3f;
     T3_SM = 0; T3_IMG = NULL; T3_GROUND = -1; T3_WS = 0;
-    for (int q = 0; q < no && budget > 0; q++) {
+    for (int q = 0; q < no; q++) {
         int k = ord[q], cx = k % T->cnx, cz = k / T->cnx; TerChunk *C = &T->ch[k];
-        if (!C->gr || C->gver != C->ver || C->ggen != T->gver) { free(C->gr); C->gr = NULL; C->ngr = ter_grass_gen(T, cx, cz, &C->gr); C->gver = C->ver; C->ggen = T->gver; }
+        double need = od[q] <= r0 ? 1 : (r0 / od[q]) * (r0 / od[q]);   /* 이 조각에서 그릴 몫 (가장 가까운 점 기준) */
+        if (!C->gr || C->gver != C->ver || C->ggen != T->gver || need > C->gfr * 1.001 || need < C->gfr * 0.2) {
+            double fr = fmin(1, need * 1.6); free(C->gr); C->gr = NULL; C->ngr = ter_grass_gen(T, cx, cz, &C->gr, fr); C->gver = C->ver; C->ggen = T->gver; C->gfr = (float)fr; }
         if (!C->ngr) continue;
         if (!GLON) {   /* 언덕 뒤에 숨은 조각 (가운데 꼭대기가 가려짐) */
             int ia = cx * TER_CH, ja = cz * TER_CH; double top[3] = {T->lo[0] + (ia + TER_CH / 2.0) * T->dx, T->lo[1] + C->ymax + 1, T->lo[2] + (ja + TER_CH / 2.0) * T->dz};
             if (ter_occluded(T, C3E, top)) continue;
         }
-        for (int i = 0; i < C->ngr && budget > 0; i++) {
+        for (int i = 0; i < C->ngr; i++) {
             const float *o = C->gr + i * TER_GRF; TerGrass *G = &T->G[(int)o[6]]; if (!(G->dens > 0)) continue;
             double b[3] = {o[0], o[1], o[2]}, e[3] = {b[0] - C3E[0], b[1] - C3E[1], b[2] - C3E[2]}, d = sqrt(dot3(e, e)); if (d > range) continue;
-            double h = o[3] * (d > 0.75 * range ? (range - d) / (0.25 * range) : 1); if (h < 0.02) continue;
+            double pk = d <= r0 ? 1 : (r0 / d) * (r0 / d); if (o[8] >= pk) continue;   /* 멀수록 앞쪽 몫만 */
+            double h = o[3] * (d > 0.85 * range ? (range - d) / (0.15 * range) : 1); if (h < 0.02) continue;
             double cz2 = dot3(e, C3F); if (cz2 < NEAR3 - h) continue;
             double cx2 = dot3(e, C3R), cy2 = dot3(e, C3U), mz = fmax(cz2, NEAR3); if (fabs(cx2) > mz * hw + h * 1.5 || cy2 > mz * hh + h * 1.5 || cy2 < -mz * hh - h * 1.5) continue;
             int ii = (int)((b[0] - T->lo[0]) / T->dx + 0.5), jj = (int)((b[2] - T->lo[2]) / T->dz + 0.5); if (ii < 0) ii = 0; if (jj < 0) jj = 0; if (ii >= T->nx) ii = T->nx - 1; if (jj >= T->nz) jj = T->nz - 1;
             const float *nn = T->n[(size_t)jj * T->nx + ii]; double nd[3] = {nn[0], nn[1], nn[2]}, li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nd, CAM3.light)); li = fmin(1.25, li * 1.05);
             Uint8 lv = (Uint8)fmin(255, 255 * li); SDL_Color col = {lv, lv, lv, (Uint8)al};
-            double sway = wk * h * (0.6 * sin(t * 1.9 + o[7]) + 0.4 * sin(t * 3.1 + o[7] * 1.7)), w2 = h * 0.45;
+            if (budget <= 0) { demand++; continue; }   /* 한도를 넘은 것은 세기만 (다음 프레임 r0) */
+            double sway = wk * h * (0.6 * sin(t * 1.9 + o[7]) + 0.4 * sin(t * 3.1 + o[7] * 1.7)), w2 = h * 0.45 * fmin(4, 1 / sqrt(pk));   /* 줄인 만큼 넓게 (4 배까지) */
             double top[3] = {b[0] + wx * sway, b[1] + h, b[2] + wz * sway};
             for (int pl = 0; pl < 2; pl++) {
                 double ux = pl ? -o[5] : o[4], uz = pl ? o[4] : o[5];
@@ -1956,9 +1963,10 @@ static void terGrass(Terra *T, const int *LOD, int al) {
                 CV v0 = terCV(p0, 0.02, 0.99), v1 = terCV(p1, 0.98, 0.99), v2 = terCV(p2, 0.98, 0.01), v3 = terCV(p3, 0.02, 0.01);
                 T3_YMAX = (float)top[1]; triEmit(v0, v1, v2, col, (SDL_Texture *)G->tex, NULL); triEmit(v0, v2, v3, col, (SDL_Texture *)G->tex, NULL);
             }
-            budget--;
+            budget--; demand++;
         }
     }
+    if (demand > bud0) T->gr0 = fmax(2, r0 * sqrt(0.9 * bud0 / (double)demand)); else if (demand < 0.7 * bud0) T->gr0 = fmin(near, r0 * 1.08);
 }
 static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
     if (o->off) return;

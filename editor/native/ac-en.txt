@@ -514,5 +514,5 @@ Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra ·
 Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · remove every item of that kind
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · grass (layer · image "" = built-in · density · height)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · grass wind (direction · strength 0 – 1)
-Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · how far grass is drawn
+Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · dense-grass distance (sparser, wider clumps further out)
 Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · number planted

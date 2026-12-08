@@ -514,5 +514,5 @@ Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra ·
 Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · その種類をすべて消す
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (レイヤー · 画像 "" = 組み込み · 密度 · 高さ)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草の風 (向き · 強さ 0 ~ 1)
-Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · 草が見える距離
+Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · 草が密に生える距離 (その先はまばらに広く遠くまで)
 Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · 植えた個数

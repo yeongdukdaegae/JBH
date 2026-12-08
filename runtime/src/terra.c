@@ -182,6 +182,11 @@ static inline void laySample(const TerLay *L, double u, double v, double *c) {  
     for (int q = 0; q < 3; q++) c[q] = (p00[q] * (1 - a) + p10[q] * a) * (1 - b) + (p01[q] * (1 - a) + p11[q] * a) * b;
 }
 void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {
+    /* (0.10.1) 풀이 자라는 겹은 땅 색을 풀잎 평균 색 쪽으로 (풀이 성겨지는 먼 곳 · 풀 거리 밖에서도 풀밭으로 보이게) */
+    double gt[8][4]; memset(gt, 0, sizeof gt);
+    for (int g = 0; g < 8; g++) { TerGrass *G = &T->G[g]; if (!(G->dens > 0) || G->layer < 0 || G->layer > 7) continue; int w, h; const unsigned char *px = ter_grass_px(G, &w, &h); if (!px) continue;
+        double sc[3] = {0, 0, 0}, sa = 0; for (long q = 0; q < (long)w * h; q++) { double al = px[q * 4 + 3]; for (int e = 0; e < 3; e++) sc[e] += px[q * 4 + e] * al; sa += al; }
+        if (sa <= 0) continue; double m = 0.65 * fmin(1, G->dens / 3); for (int e = 0; e < 3; e++) gt[G->layer][e] = sc[e] / sa * 1.05; gt[G->layer][3] = fmax(gt[G->layer][3], m); }
     int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
     static float *W; static int capW; int nv = (cw + 1) * (chh + 1); if (capW < nv) { capW = nv; W = jb_realloc(W, sizeof(float) * 8 * nv); }
     for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
@@ -203,6 +208,7 @@ void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {
                 double tl = L->tile > 1e-9 ? L->tile : 1; laySample(L, wx / tl, wz / tl, s);
                 if (tri) { double sx[3], sz[3]; laySample(L, wz / tl, -wy / tl, sx); laySample(L, wx / tl, -wy / tl, sz); for (int e = 0; e < 3; e++) s[e] = s[e] * byw + sx[e] * bxw + sz[e] * bzw; }
             } else { s[0] = r0; s[1] = g0; s[2] = b0; }
+            if (gt[k][3] > 0) for (int e = 0; e < 3; e++) s[e] += (gt[k][e] - s[e]) * gt[k][3];
             for (int q = 0; q < 3; q++) col[q] += w * s[q];
         }
         int any = 0; for (int k = 0; k < 8; k++) if (T->L[k].img) any = 1;
@@ -277,15 +283,15 @@ unsigned char *ter_grass_px(TerGrass *g, int *w, int *h) {
     }
     *w = g->w; *h = g->h; return g->px;
 }
-int ter_grass_gen(const Terra *T, int cx, int cz, float **out) {
+int ter_grass_gen(const Terra *T, int cx, int cz, float **out, double frac) {   /* frac = 만들 몫 (먼 조각은 앞쪽 일부만) */
     int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
     double area = cw * T->dx * chh * T->dz; int cap = 0, n = 0; float *R = NULL;
     static float *W; static int capW; int nv = (cw + 1) * (chh + 1); if (capW < nv) { capW = nv; W = jb_realloc(W, sizeof(float) * 8 * nv); }
     for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) vertW(T, ia + i, ja + j, W + (j * (cw + 1) + i) * 8);
     for (int g = 0; g < 8; g++) {
         const TerGrass *G = &T->G[g]; if (!(G->dens > 0)) continue; int L = G->layer;
-        int N = (int)(G->dens * area); if (N > 20000) N = 20000;
-        for (int k = 0; k < N; k++) {
+        int N = (int)(G->dens * area); if (N > 20000) N = 20000; int NU = (int)ceil(N * fmin(1, fmax(0, frac)));
+        for (int k = 0; k < NU; k++) {
             unsigned s = gH((unsigned)(k * 2654435761u) ^ gH((unsigned)(cx * 73856093 ^ cz * 19349663 ^ g * 83492791)));
             double u = (gH(s) & 0xffff) / 65536.0 * cw, v = (gH(s ^ 0x9e3779b9u) & 0xffff) / 65536.0 * chh, r = (gH(s ^ 0x85ebca6bu) & 0xffff) / 65536.0;
             int i = (int)u, j = (int)v; if (i >= cw) i = cw - 1; if (j >= chh) j = chh - 1; double fu = u - i, fv = v - j;
@@ -296,7 +302,7 @@ int ter_grass_gen(const Terra *T, int cx, int cz, float **out) {
             double q = (gH(s ^ 0xc2b2ae35u) & 0xffff) / 65536.0, yaw = (gH(s ^ 0x27d4eb2fu) & 0xffff) / 65536.0 * 3.14159265;
             if (n == cap) { cap = cap ? cap * 2 : 256; R = jb_realloc(R, sizeof(float) * TER_GRF * cap); }
             float *o = R + n * TER_GRF; o[0] = (float)x; o[1] = (float)y; o[2] = (float)z; o[3] = (float)((G->h0 + (G->h1 - G->h0) * q) * (0.6 + 0.4 * fmin(1, w)));
-            o[4] = (float)cos(yaw); o[5] = (float)sin(yaw); o[6] = (float)g; o[7] = (float)(r * 6.2831853); n++;
+            o[4] = (float)cos(yaw); o[5] = (float)sin(yaw); o[6] = (float)g; o[7] = (float)(r * 6.2831853); o[8] = N ? (float)k / N : 0; n++;
         }
     }
     *out = R; return n;

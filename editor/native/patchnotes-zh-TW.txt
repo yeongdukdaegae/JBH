@@ -12,6 +12,7 @@
 · 寫實的樹 (Terra): addScatter 的內建模型 "realoak" · "realbirch" · "realpine" · "realbush" — 分岔的枝 + 樹皮 · 葉子紋理 · 遠處用簡化形狀繪製 (LOD · 很遠時更簡單) · 碰撞體只有樹幹
 · Fluwery 流體透明度: fl.setClarity("id", 可見距離) — 依在液體中穿過的長度淡入液體顏色 (淺水處可見水底) · 進入水中為水下霧 · 水面越斜看越不透 · glm.setGL 逐像素 · 預設繪製逐頂點
 · Mipmap (glm.setGL): 所有 3D 紋理依螢幕上的大小使用縮小層級繪製 — 草 · 葉子等植物也一樣 (遠處不閃爍 · 無斑駁 · 透明度校正使鏤空葉子遠處不變細) · 傾斜地面使用非等向性過濾 · 透明像素以相鄰顏色填滿, 邊緣不出現白 · 黑邊
+· 遠處的草: setGrassRange 距離之外也能看到草 (GL 到 8 倍 · 預設繪製到 3 倍 · 越遠草叢越少越寬, 覆蓋地面 · 依幀上限自動調整茂密距離) · 長草圖層的地面顏色向草葉顏色靠近, 很遠也像草地
 · Styler: goTo 箭頭 — 從 goTo(行) · goTo("標籤") 行指向卡片內的目標行 (該行 · label 行)
 · 內建素材 (Terra): 圖片路徑寫 "terra/<名稱>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (不需檔案, 由引擎產生)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 與 3D 模型形狀完全相同的不動物體 · 觸發器 (凸包 · 三角形原樣)

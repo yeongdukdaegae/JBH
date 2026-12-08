@@ -12,6 +12,7 @@
 · 현실적인 나무 (Terra): addScatter 의 기본 모델 "realoak" · "realbirch" · "realpine" · "realbush" — 갈라지는 가지 + 나무껍질 · 잎 텍스쳐 · 멀면 간단한 모양으로 그림 (LOD · 아주 멀면 더 간단히) · 콜라이더는 줄기만
 · Fluwery 유체 투명도: fl.setClarity("id", 보이는거리) — 물속을 지난 길이만큼 물색으로 흐려짐 (얕은 물가는 바닥이 비침) · 물속에 들어가면 물속 안개 · 수면은 비스듬히 볼수록 덜 비침 · glm.setGL 은 픽셀마다 · 기본 그리기는 꼭짓점마다
 · 밉맵 (glm.setGL): 모든 3D 텍스쳐를 화면에서 보이는 크기대로 줄인 단계로 그림 — 풀 · 잎 같은 식물도 (멀리서 반짝임 · 얼룩 없음 · 잘라낸 잎이 멀어도 가늘어지지 않게 알파 보정) · 비스듬한 땅은 비등방 필터 · 투명한 칸의 색을 옆 색으로 채워 테두리에 흰 · 검은 테가 끼지 않음
+· 먼 풀: setGrassRange 거리 너머도 풀이 보임 (GL 8 배 · 기본 그리기 3 배까지 · 멀수록 포기를 줄이고 넓게 그려 땅을 덮음 · 프레임 한도에 맞춰 빽빽한 거리를 저절로 조절) · 풀이 자라는 겹의 땅을 풀잎 색 쪽으로 칠해 아주 멀리서도 풀밭으로 보임
 · Styler: goTo 화살표 — goTo(줄) · goTo("라벨") 줄에서 카드 안의 대상 줄 (그 줄 · label 줄) 로 화살표
 · 내장 에셋 (Terra): 그림 경로에 "terra/<이름>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (파일 없이 엔진이 만듦)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 3D 모델 모양 그대로의 움직이지 않는 몸 · 트리거 (볼록 껍질 · 삼각형 그대로)

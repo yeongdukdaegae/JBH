@@ -514,5 +514,5 @@ Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra ·
 Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · 刪除該種類的全部
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (圖層 · 圖片 "" = 內建 · 密度 · 高度)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草的風 (方向 · 強度 0 ~ 1)
-Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · 草的可見距離
+Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · 茂密草的距離 (之外稀疏寬大直到遠處)
 Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · 種植數量

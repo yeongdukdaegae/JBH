@@ -4652,7 +4652,7 @@ static int terCall(Node *c, Env *env, const char *n) {
         TerGrass *G = &T->G[at]; free(G->px); G->px = NULL; G->tried = 0; if (G->tex) rd_ter_gone_grass(G);
         G->layer = k; G->img = jb_in(img); free(img); G->dens = d; G->h0 = fmin(hr[0], hr[1]); G->h1 = fmax(hr[0], hr[1]);
         T->ng = 0; for (int g = 0; g < 8; g++) if (T->G[g].dens > 0) T->ng++;
-        T->gver++; redraw(); return S_OK;
+        T->gver++; ter_retex(T); redraw(); return S_OK;   /* 땅 색도 풀 쪽으로 다시 구움 */
     }
     if (IS("setGrassWind")) { double w[2]; mat12(c->args.v[1], env, w); double k = numArg(c->args.v[2], env); if (!(k >= 0 && k <= 1)) RT(c->args.v[2], "바람 세기는 0 ~ 1 입니다 (0 = 멈춤 · 받은 값: %g)", k); T->gwind[0] = w[0]; T->gwind[1] = w[1]; T->gwk = k; redraw(); return S_OK; }
     if (IS("setGrassRange")) { double r = numArg(c->args.v[1], env); if (!(r > 0)) RT(c->args.v[1], "풀이 보이는 거리는 0 보다 큽니다 (받은 값: %g)", r); T->grange = r; redraw(); return S_OK; }
