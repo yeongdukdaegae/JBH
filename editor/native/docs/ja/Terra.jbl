@@ -23,6 +23,8 @@
 //
 // ── 植える: 木 · 茂み · 岩 (散布 · 0.10.1) ──
 //   tra.addScatter("id", "種類", モデル, 個数, シード);   モデル = 組み込み "pine" (松) · "oak" (広葉樹) · "bush" (茂み) · "rock" (岩)
+//                                    · 写実的な木 "realoak" (ナラ) · "realbirch" (シラカバ) · "realpine" (松) · "realbush" (茂み)
+//                                      = 分かれる枝 + 樹皮 · 葉のテクスチャ (組み込みアセット) · 近いと詳しく (~2400 三角形) · 遠いと簡単な版で描く
 //                                    · 3D モデル id (その大きさ · 色 · テクスチャを写す) · モデルファイル (.obj · .gltf · .glb · .stl · .ply)
 //                                    · 個数 0 ~ 5000 · 同じシード = いつも同じ場所 · 同じ種類でもう一度呼ぶと植え直し
 //                                    · 植えたものは普通の 3D モデル — id = <地形>_<種類>_<番号> (例: land_pine_3) · 組み込みモデルは色が少しずつ違う
@@ -32,6 +34,14 @@
 //                                    · 3 写実 (凸包 · jook.setPolygon "hull") · 4 超写実 (三角形そのまま · "mesh") — すべて動かない物体
 //   tra.plant("id", "種類", [x, z]);        その位置にもうひとつ (ルールに関係なく · 地面の高さに合わせる)
 //   tra.clearScatter("id", "種類");         その種類をすべて消す
+//
+// ── 組み込みアセット (0.10.1) ──
+//   画像パスの所に "terra/<名前>.png" と書くと、ファイルなしでエンジンが作った画像を使います (addLayer · addGrass · モデルのテクスチャなど画像を受け取る所すべて)
+//   · プロジェクトに同じパスのファイルがあればそちらが優先 · 256 × 256 · 地形の画像は継ぎ目なし
+//   地形: grass (草地) · dirt (土) · mud (泥 · 小石) · sand (砂の波紋) · rock (ひび · 苔) · snow (雪) · gravel (砂利) · forest (落ち葉の林床)
+//   木: bark (樹皮) · birchbark (シラカバの樹皮) · leaves (葉の束 · 透明) · birchleaves · needles (針葉)
+//   草: blade (草の葉の束 · 透明)
+//   例: tra.addLayer("land", 1, "terra/grass.png", 6);
 //
 // ── 草 (0.10.1) ──
 //   tra.addGrass("id", レイヤー, "草.png", 密度, [高さ0, 高さ1]);   そのレイヤーが覆うぶんだけ草が生える · "" = 組み込みの草の葉 · 密度 = 1 平方単位あたりの株数 (0 ~ 50 · 0 = 外す)
@@ -66,12 +76,12 @@
 //       oje.setupObject();
 //       oje.orbitCamera(0, 35, 90);
 //       tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
-//       tra.addLayer("land", 1, "grass.png", 4);
-//       tra.addLayer("land", 2, "rock.png", 6);
+//       tra.addLayer("land", 1, "terra/grass.png", 4);
+//       tra.addLayer("land", 2, "terra/rock.png", 6);
 //       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // 急な所 = 岩
 //       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
 //       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
-//       tra.addScatter("land", "pine", "pine", 60, 1);
+//       tra.addScatter("land", "pine", "realpine", 60, 1);
 //       tra.setScatterRule("land", "pine", [-100, 100], [0, 30], [0.7, 1.3]);
 //       tra.addGrass("land", 1, "", 6, [0.5, 1.1]);
 //       tra.setGrassWind("land", [1, 0.4], 0.25);

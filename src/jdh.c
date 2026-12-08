@@ -1903,7 +1903,7 @@ static const char *uiLang(void) {
 /* HTML · APK 의 엔진 (C 엔진 wasm · runtime/wasm) — 라이브러리 (.jbx · Use c · cpp) 가 없으면 미리 만든 SDK 의 wasm/jbw.wasm,
  *   있으면 EXE 처럼 엔진 소스 + 라이브러리 C + 표를 wasm32-wasi 로 같이 컴파일하고 wasm-opt --asyncify (runtime/wasm/build.sh 와 같은 설정)
  *   돌려줌: wasm 파일 경로 · 같은 라이브러리면 다시 컴파일하지 않음 (build/jdh/wasm/game.wasm.key) */
-static const char *WASM_SRC[] = { "lex", "parse", "check", "value", "builtins", "store", "page", "terra", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+static const char *WASM_SRC[] = { "lex", "parse", "check", "value", "builtins", "store", "page", "terra", "assets", "jpoly", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
     char *h = homeDir();

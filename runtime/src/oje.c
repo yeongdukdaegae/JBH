@@ -935,9 +935,108 @@ static void bIco(MB *b, int P, const double *c, double r, double sy, double amp,
     }
     for (int f = 0; f < nf; f++) mbTri(b, P, base + F[f][0], base + F[f][1], base + F[f][2], NULL);   /* 바깥에서 볼 때 시계 반대 (cross(b − a, c − a) = 바깥) */
 }
+/* ---------- (0.10.1) 현실적인 나무 — "realoak" · "realbirch" · "realpine" · 가지가 재귀로 갈라지는 줄기 (텍스쳐 terra/bark.png) + 끝가지의 잎 카드 (투명 잎 묶음 · 양면) ---------- */
+typedef struct { MB *b; int PB, PL; unsigned rs; int kind; double card; int maxD, lo; } TreeB;   /* lo = 멀리서 쓰는 간단한 판 */
+static double trR(TreeB *t) { t->rs ^= t->rs << 13; t->rs ^= t->rs >> 17; t->rs ^= t->rs << 5; return (t->rs & 0xffffff) / 16777216.0; }
+static void v3n(double *a) { double L = sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); if (L > 1e-12) { a[0] /= L; a[1] /= L; a[2] /= L; } }
+static void v3x(const double *a, const double *c, double *o) { double x = a[1] * c[2] - a[2] * c[1], y = a[2] * c[0] - a[0] * c[2], z = a[0] * c[1] - a[1] * c[0]; o[0] = x; o[1] = y; o[2] = z; }
+static void perpOf(const double *d, double *u) { double a[3] = {fabs(d[1]) < 0.9 ? 0 : 1, fabs(d[1]) < 0.9 ? 1 : 0, 0}; v3x(a, d, u); v3n(u); }
+static void rotAx(double *v, const double *ax, double ang) {   /* 로드리게스 */
+    double c = cos(ang), s_ = sin(ang), k[3]; v3x(ax, v, k); double d = ax[0] * v[0] + ax[1] * v[1] + ax[2] * v[2];
+    for (int q = 0; q < 3; q++) v[q] = v[q] * c + k[q] * s_ + ax[q] * d * (1 - c);
+}
+static void leafCard(TreeB *t, const double *A, const double *g, const double *sd, double S) {   /* 그림 아래 가운데 = A · 위 = g 쪽 · 가로 = sd · 양면 */
+    MB *b = t->b; int v0 = mbV(b, A[0] - sd[0] * S / 2, A[1] - sd[1] * S / 2, A[2] - sd[2] * S / 2), v1 = mbV(b, A[0] + sd[0] * S / 2, A[1] + sd[1] * S / 2, A[2] + sd[2] * S / 2);
+    int v2 = mbV(b, A[0] + sd[0] * S / 2 + g[0] * S, A[1] + sd[1] * S / 2 + g[1] * S, A[2] + sd[2] * S / 2 + g[2] * S), v3 = mbV(b, A[0] - sd[0] * S / 2 + g[0] * S, A[1] - sd[1] * S / 2 + g[1] * S, A[2] - sd[2] * S / 2 + g[2] * S);
+    float a[6] = {0, 1, 1, 1, 1, 0}, c[6] = {0, 1, 1, 0, 0, 0}, ar[6] = {0, 1, 1, 0, 1, 1}, cr[6] = {0, 1, 0, 0, 1, 0};
+    mbTri(b, t->PL, v0, v1, v2, a); mbTri(b, t->PL, v0, v2, v3, c);
+    mbTri(b, t->PL, v0, v2, v1, ar); mbTri(b, t->PL, v0, v3, v2, cr);
+}
+static void leafTuft(TreeB *t, const double *A, const double *dir, double S) {   /* 잎 묶음: 엇갈린 카드 둘 (가지 방향 + 위쪽 · 아무렇게나 돌림) */
+    double g[3] = {dir[0] + (trR(t) - 0.5) * 0.9, dir[1] + (t->kind == 2 ? -0.15 : 0.35) + (trR(t) - 0.5) * 0.5, dir[2] + (trR(t) - 0.5) * 0.9}; v3n(g);
+    double sd[3]; perpOf(g, sd); rotAx(sd, g, trR(t) * M_PI);
+    double k = S * (0.8 + 0.4 * trR(t)) * (t->lo ? (t->kind == 1 ? 1.9 : 1.45) : 1); leafCard(t, A, g, sd, k);
+    if (!t->lo) { double s2[3] = {sd[0], sd[1], sd[2]}; rotAx(s2, g, M_PI / 2); leafCard(t, A, g, s2, k * 0.9); }
+}
+static void branch(TreeB *t, const double *P0, const double *D0, double len, double rad, int depth) {
+    int lo = t->lo, nseg = depth == 0 ? (lo ? 3 : 5) : depth == 1 ? (lo || t->kind == 2 ? 2 : 3) : (lo ? 1 : 2), ring = depth == 0 ? (lo ? 5 : 8) : depth == 1 ? (lo ? 3 : t->kind == 2 ? 4 : 5) : (lo ? 3 : 4);
+    double P[6][3], D[6][3], R[6]; memcpy(P[0], P0, sizeof P[0]); memcpy(D[0], D0, sizeof D[0]); R[0] = rad;
+    double tip = t->kind == 2 && depth == 0 ? 0.04 : 0.55;   /* 끝 굵기 / 처음 굵기 */
+    for (int i = 1; i <= nseg; i++) {
+        double d[3]; memcpy(d, D[i - 1], sizeof d);
+        double wob = depth == 0 ? (t->kind == 2 ? 0.03 : 0.07) : 0.28, tro = t->kind == 2 ? (depth ? -0.06 : 0) : (depth ? 0.12 : 0.04);
+        d[0] += (trR(t) - 0.5) * wob; d[2] += (trR(t) - 0.5) * wob; d[1] += tro; v3n(d);
+        memcpy(D[i], d, sizeof d); for (int q = 0; q < 3; q++) P[i][q] = P[i - 1][q] + d[q] * len / nseg;
+        R[i] = rad * (1 - (1 - tip) * i / nseg);
+    }
+    /* 고리 (평행 이동한 틀) · u = 둘레 0 ~ 1 (이음매 꼭짓점 둘) · v = 마디마다 0 ↔ 1 번갈아 (이음매 없음) */
+    MB *b = t->b; int base = b->m->nv; double u[3]; perpOf(D[0], u);
+    for (int i = 0; i <= nseg; i++) {
+        double dd = u[0] * D[i][0] + u[1] * D[i][1] + u[2] * D[i][2]; for (int q = 0; q < 3; q++) u[q] -= dd * D[i][q]; v3n(u);
+        double w[3]; v3x(u, D[i], w);
+        for (int k = 0; k <= ring; k++) { double a = 2 * M_PI * k / ring, cs = cos(a), sn = sin(a); mbV(b, P[i][0] + R[i] * (sn * u[0] + cs * w[0]), P[i][1] + R[i] * (sn * u[1] + cs * w[1]), P[i][2] + R[i] * (sn * u[2] + cs * w[2])); }
+    }
+    for (int i = 0; i < nseg; i++) for (int k = 0; k < ring; k++) {
+        int a0 = base + i * (ring + 1) + k, a1 = a0 + 1, t0 = a0 + ring + 1, t1 = t0 + 1;
+        float u0 = (float)k / ring, u1 = (float)(k + 1) / ring, v0 = (float)(i & 1), v1 = 1 - v0;
+        float A1[6] = {u0, v0, u1, v0, u0, v1}, A2[6] = {u0, v1, u1, v0, u1, v1};
+        mbTri(b, t->PB, a0, a1, t0, A1); mbTri(b, t->PB, t0, a1, t1, A2);
+    }
+    if (depth >= t->maxD) {   /* 끝가지: 잎 묶음 */
+        int nl = lo ? (t->kind == 2 ? 2 : 1) : 3;
+        for (int k = 0; k < nl; k++) { double f = 0.35 + 0.65 * (k + 1) / nl; int i = (int)(f * nseg); if (i > nseg) i = nseg; double A[3]; for (int q = 0; q < 3; q++) A[q] = P[0][q] + (P[nseg][q] - P[0][q]) * f; leafTuft(t, A, D[i], t->card); }
+        return;
+    }
+    /* 곁가지 */
+    int nc; double t0, a0, a1, lr, rr;
+    if (t->kind == 2) { nc = depth == 0 ? 0 : 5; t0 = 0.2; a0 = 0.7; a1 = 1.1; lr = 0.32; rr = 0.5; }
+    else if (t->kind == 1) { nc = depth == 0 ? 7 : 4; t0 = depth == 0 ? 0.38 : 0.25; a0 = 0.45; a1 = 0.75; lr = depth == 0 ? 0.42 : 0.55; rr = 0.45; }
+    else { nc = depth == 0 ? 7 : 5; t0 = depth == 0 ? 0.5 : 0.25; a0 = depth == 0 ? 0.55 : 0.6; a1 = depth == 0 ? 1.0 : 1.0; lr = depth == 0 ? 0.78 : 0.6; rr = 0.6; }
+    if (lo) nc = nc * 2 / 3 + (nc > 1);
+    double phi = trR(t) * 2 * M_PI;
+    for (int c = 0; c < nc; c++) {
+        double f = t0 + (1 - t0) * (c + 0.5 + (trR(t) - 0.5) * 0.4) / nc; int i = (int)(f * nseg); if (i >= nseg) i = nseg - 1; double fr = f * nseg - i;
+        double A[3], d[3], r = R[i] + (R[i + 1] - R[i]) * fr; for (int q = 0; q < 3; q++) { A[q] = P[i][q] + (P[i + 1][q] - P[i][q]) * fr; d[q] = D[i + 1][q]; }
+        double ax[3]; perpOf(d, ax); rotAx(ax, d, phi); phi += 2.39996 + (trR(t) - 0.5) * 0.5;   /* 황금각 */
+        double nd[3] = {d[0], d[1], d[2]}; rotAx(nd, ax, a0 + (a1 - a0) * trR(t));
+        double L = len * lr * (t->kind == 0 && depth == 0 ? 1 : 1.15 - 0.5 * f) * (0.85 + 0.3 * trR(t));
+        branch(t, A, nd, L, fmax(r * rr, 0.012), depth + 1);
+    }
+    if (t->kind != 2 || depth > 0) { double A[3]; memcpy(A, P[nseg], sizeof A); leafTuft(t, A, D[nseg], t->card); }
+}
+static void pineTree(TreeB *t) {   /* 침엽수: 곧은 줄기 + 층층이 수평 가지 (아래가 길게 · 원뿔) + 가지마다 바늘잎 카드 */
+    double P0[3] = {0, -0.15, 0}, D0[3] = {0, 1, 0}, H = 9.5; branch(t, P0, D0, H, 0.26, 0);
+    double phi = 0;
+    for (double y = 1.6; y < H - 0.3; y += (t->lo ? 0.85 : 0.6) + 0.15 * trR(t)) {
+        double f = y / H, L = 3.3 * (1 - f) + 0.35; int nb = t->lo ? 4 : 4 + (int)(trR(t) * 3);
+        for (int k = 0; k < nb; k++) {
+            double a = phi + 2 * M_PI * k / nb + (trR(t) - 0.5) * 0.5, A[3] = {0, y, 0}, d[3] = {sin(a), -0.12 - 0.25 * (1 - f) + (trR(t) - 0.5) * 0.15, cos(a)}; v3n(d);
+            branch(t, A, d, L * (0.85 + 0.3 * trR(t)), 0.05 + 0.06 * (1 - f), 1);
+        }
+        phi += 0.7;
+    }
+    double A[3] = {0, H - 0.25, 0}, up[3] = {0, 1, 0}; leafTuft(t, A, up, t->card * 1.2); leafTuft(t, A, up, t->card);
+}
+static Model3 *realTree(int kind, int lo) {
+    MB b; Model3 *m = mbNew(kind == 0 ? "realoak" : kind == 1 ? "realbirch" : kind == 2 ? "realpine" : "realbush", &b);
+    TreeB t = {&b, mbPart(&b, "#ffffff"), mbPart(&b, "#ffffff"), 0x9e3779b9u ^ (unsigned)(kind * 7919 + 1), kind, kind == 0 ? 2.0 : kind == 1 ? 1.15 : kind == 2 ? 1.35 : 0.85, kind >= 2 ? 1 : 2, lo};
+    m->p[0].texPath = kind == 1 ? "terra/birchbark.png" : "terra/bark.png";
+    m->p[1].texPath = kind == 0 || kind == 3 ? "terra/leaves.png" : kind == 1 ? "terra/birchleaves.png" : "terra/needles.png";
+    if (kind == 2) pineTree(&t);
+    else if (kind == 3) {   /* 덤불: 밑동에서 갈라진 줄기 여럿 (높이 ~1.3) */
+        int ns = lo ? 4 : 6; double phi = 0;
+        for (int k = 0; k < ns; k++) { double a = 0.35 + 0.55 * trR(&t), P0[3] = {0, -0.1, 0}, D0[3] = {sin(a) * sin(phi), cos(a), sin(a) * cos(phi)}; branch(&t, P0, D0, 1.0 + 0.5 * trR(&t), 0.04, 1); phi += 2.39996; }
+    }
+    else { double P0[3] = {0, -0.15, 0}, D0[3] = {0, 1, 0}; if (kind == 0) branch(&t, P0, D0, 3.6, 0.34, 0); else branch(&t, P0, D0, 7.5, 0.16, 0); }
+    free(b.capt);
+    if (!lo) m->lod = realTree(kind, 1);
+    if (getenv("JDH_TREE_STATS")) { int n = 0; for (int k = 0; k < m->np; k++) n += m->p[k].ntri; fprintf(stderr, "tree %s lo=%d tris=%d\n", m->name, lo, n); }
+    return m;
+}
 Model3 *m3_builtin(const char *kind) {
-    static Model3 *C[4]; static const char *K[4] = {"pine", "oak", "bush", "rock"}; int ix = -1;
-    for (int i = 0; i < 4; i++) if (!strcmp(kind, K[i])) ix = i; if (ix < 0) return NULL; if (C[ix]) return C[ix];
+    static Model3 *C[8]; static const char *K[8] = {"pine", "oak", "bush", "rock", "realoak", "realbirch", "realpine", "realbush"}; int ix = -1;
+    for (int i = 0; i < 8; i++) if (!strcmp(kind, K[i])) ix = i; if (ix < 0) return NULL; if (C[ix]) return C[ix];
+    if (ix >= 4) return C[ix] = realTree(ix - 4, 0);
     MB b; Model3 *m = mbNew(K[ix], &b);
     if (ix == 0) {   /* 침엽수: 줄기 + 원뿔 네 겹 */
         int T = mbPart(&b, "#5b3d24"), L = mbPart(&b, "#2c5a2e");

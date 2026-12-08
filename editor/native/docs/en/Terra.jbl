@@ -23,6 +23,8 @@
 //
 // ── Planting: trees · bushes · rocks (scatter · 0.10.1) ──
 //   tra.addScatter("id", "kind", model, count, seed);   model = built-in "pine" · "oak" (broadleaf) · "bush" · "rock"
+//                                    · realistic trees "realoak" · "realbirch" · "realpine" · "realbush"
+//                                      = branching limbs + bark · leaf textures (built-in assets) · detailed up close (~2400 triangles) · a simpler version far away
 //                                    · a 3D model id (its scale · colors · textures are copied) · a model file (.obj · .gltf · .glb · .stl · .ply)
 //                                    · count 0 – 5000 · same seed = always the same spots · calling again with the same kind replants
 //                                    · planted items are ordinary 3D models — id = <terrain>_<kind>_<n> (e.g. land_pine_3) · built-ins vary their colors a little
@@ -32,6 +34,14 @@
 //                                    · 3 realistic (convex hull · jook.setPolygon "hull") · 4 hyper-realistic (triangles as-is · "mesh") — all static bodies
 //   tra.plant("id", "kind", [x, z]);        one more at that spot (ignores the rule · snapped to the ground)
 //   tra.clearScatter("id", "kind");         removes every item of that kind
+//
+// ── Built-in assets (0.10.1) ──
+//   write "terra/<name>.png" where an image path goes and the engine makes the image itself, no file needed (addLayer · addGrass · model textures, anywhere an image is accepted)
+//   · a project file with the same path wins · 256 × 256 · terrain images tile seamlessly
+//   terrain: grass · dirt · mud (with pebbles) · sand (ripples) · rock (cracks · moss) · snow · gravel · forest (forest floor with fallen leaves)
+//   trees: bark · birchbark · leaves (leaf cluster · transparent) · birchleaves · needles
+//   grass: blade (grass blades · transparent)
+//   e.g. tra.addLayer("land", 1, "terra/grass.png", 6);
 //
 // ── Grass (0.10.1) ──
 //   tra.addGrass("id", layer, "grass.png", density, [h0, h1]);   grass grows as much as that layer covers · "" = built-in blades · density = clumps per square unit (0 – 50 · 0 = remove)
@@ -66,12 +76,12 @@
 //       oje.setupObject();
 //       oje.orbitCamera(0, 35, 90);
 //       tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
-//       tra.addLayer("land", 1, "grass.png", 4);
-//       tra.addLayer("land", 2, "rock.png", 6);
+//       tra.addLayer("land", 1, "terra/grass.png", 4);
+//       tra.addLayer("land", 2, "terra/rock.png", 6);
 //       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // steep places = rock
 //       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
 //       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
-//       tra.addScatter("land", "pine", "pine", 60, 1);
+//       tra.addScatter("land", "pine", "realpine", 60, 1);
 //       tra.setScatterRule("land", "pine", [-100, 100], [0, 30], [0.7, 1.3]);
 //       tra.addGrass("land", 1, "", 6, [0.5, 1.1]);
 //       tra.setGrassWind("land", [1, 0.4], 0.25);

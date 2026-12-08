@@ -9,6 +9,8 @@ Added
 · Emulator edit pane "Terrain brush": drag on the game screen to raise · lower · flatten · smooth · paint · "Save terrain" = heightmap (16 bit) + splat image into the terrain folder · code lines to the clipboard
 · planting (Terra): tra.addScatter — scatters built-in trees · bushes · rocks (pine · oak · bush · rock) · a 3D model id · a model file (seed = always the same spots) · setScatterRule (height · slope · scale) · setScatterCollider (0 none · 1 simplified · 2 lightly simplified · 3 realistic · 4 hyper-realistic) · plant · clearScatter · scatterCount
 · grass (Terra): tra.addGrass (grows where its layer covers · built-in blades or an image) · setGrassWind (sways in the wind) · setGrassRange (draw distance)
+· realistic trees (Terra): addScatter built-ins "realoak" · "realbirch" · "realpine" · "realbush" — branching limbs + bark · leaf textures · drawn simpler far away (LOD)
+· built-in assets (Terra): "terra/<name>.png" as an image path — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (made by the engine, no file)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: static bodies · triggers shaped exactly like a 3D model (convex hull · triangles as-is)
 · example examples/river (riverside terrain · trees · grass · water)
 · built-in manual Terra.jbl · autocomplete

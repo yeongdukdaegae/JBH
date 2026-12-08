@@ -473,7 +473,7 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project PlantGame && cp tests/fixtures/plant-main.jb PlantGame/main.jb
           (cd PlantGame && timeout 120 jawbreaker . | tee ../plant-out.txt)
-          bad=0; for e in 'plant dome [1]' 'plant ramp [1]' 'plant trig 1' 'plant count 30 30 0' 'plant rock [1]' 'plant bush [1]' 'plant ok'; do grep -qxF "$e" plant-out.txt || { echo "✖ 없음 (Terra 심기): $e"; bad=1; }; done; exit $bad
+          bad=0; for e in 'plant dome [1]' 'plant ramp [1]' 'plant trig 1' 'plant count 30 30 0' 'plant rock [1]' 'plant bush [1]' 'plant real 16' 'plant ok'; do grep -qxF "$e" plant-out.txt || { echo "✖ 없음 (Terra 심기): $e"; bad=1; }; done; exit $bad
       - name: https · wss 시험 (OpenSSL · 스스로 서명한 인증서 · 엔진 · Python · curl)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

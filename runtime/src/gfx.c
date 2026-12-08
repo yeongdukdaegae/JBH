@@ -4682,7 +4682,7 @@ static Obj *scatPut(Node *c, TerScat *S, Terra *T, double x, double z, double k,
             Obj *f = obj_get(o->m3->fids[p]), *g = obj_get(t->m3->fids[p]); if (!f || !g) continue;
             strcpy(f->color, g->color); f->alpha = g->alpha; f->hasTex = g->hasTex; f->tex = g->tex; f->texRot = g->texRot;
         }
-    } else if (S->builtin) scatTint(o, S, rs);
+    } else if (S->builtin) { scatTint(o, S, rs); modelTex(o, S->md, S->mname, c); }   /* 현실적인 나무 = 내장 텍스쳐 (terra/bark.png …) */
     else modelTex(o, S->md, S->mname, c);
     if (S->col) gfx_poly_set(o, S->col);
     if (S->n == S->cap) { S->cap = S->cap ? S->cap * 2 : 64; S->ids = jb_realloc(S->ids, sizeof(char *) * S->cap); }
@@ -4719,7 +4719,7 @@ static int scatCall(Node *c, Env *env, const char *n, Terra *T) {
         else {
             const char *path = hm_get(&imgAlias, jb_in(mn)); if (!path) { const char *q = mn; while (q[0] == '.' && q[1] == '/') q += 2; path = jb_in(q); }
             extern int jb_is_obj(const char *);
-            if (!jb_is_obj(path)) { char m[200]; snprintf(m, sizeof m, "%s", mn); free(mn); RT(c->args.v[2], "'%s' 은(는) 기본 모델 (\"pine\" · \"oak\" · \"bush\" · \"rock\") · 3D 모델 id · 모델 파일 (.obj · .gltf · .glb · .stl · .ply) 이 아닙니다", m); }
+            if (!jb_is_obj(path)) { char m[200]; snprintf(m, sizeof m, "%s", mn); free(mn); RT(c->args.v[2], "'%s' 은(는) 기본 모델 (\"pine\" · \"oak\" · \"bush\" · \"rock\" · \"realoak\" · \"realbirch\" · \"realpine\" · \"realbush\") · 3D 모델 id · 모델 파일 (.obj · .gltf · .glb · .stl · .ply) 이 아닙니다", m); }
             S->md = modelFile(c, c->args.v[2], path); mn = (free(mn), jb_strdup(path));
         }
         S->mname = jb_in(mn); free(mn);

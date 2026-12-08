@@ -1994,6 +1994,11 @@ static void render3dIn(DrawList *dl) {
             int L = px < 8 ? 0 : px < 20 ? 1 : px < 45 ? 2 : -1;
             if (L >= 0) { if (!LODS[L]) LODS[L] = m3_sphere(SEG[L]); if (LODS[L]->nv < md->nv) md = LODS[L]; }
         }
+        if (md->lod && !sf) {   /* (0.10.1) 현실적인 나무: 화면에서 작으면 간단한 판 */
+            if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
+            double d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}, z = dot3(d, C3F), R = md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])));
+            if (z > NEAR3 && R * C3f / z < 110) md = md->lod;
+        }
         if (OJE_RMODE || OJE_EXR > 0) {   /* 그리기 범위 · setExRender 2배 거리: 모델 전체가 밖이면 건너뜀 (둘레 구) */
             if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
             double R = md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))), d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]};

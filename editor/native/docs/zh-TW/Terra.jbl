@@ -23,6 +23,8 @@
 //
 // ── 種植: 樹 · 灌木 · 岩石 (散佈 · 0.10.1) ──
 //   tra.addScatter("id", "種類", 模型, 數量, 種子);   模型 = 內建 "pine" (松樹) · "oak" (闊葉樹) · "bush" (灌木) · "rock" (岩石)
+//                                    · 寫實的樹 "realoak" (橡樹) · "realbirch" (白樺) · "realpine" (松樹) · "realbush" (灌木)
+//                                      = 分岔的枝 + 樹皮 · 葉子紋理 (內建素材) · 近處精細 (~2400 三角形) · 遠處用簡化版繪製
 //                                    · 3D 模型 id (複製其大小 · 顏色 · 紋理) · 模型檔 (.obj · .gltf · .glb · .stl · .ply)
 //                                    · 數量 0 ~ 5000 · 相同種子 = 總在相同位置 · 用相同種類再次呼叫會重新種植
 //                                    · 種下的是一般 3D 模型 — id = <地形>_<種類>_<編號> (例: land_pine_3) · 內建模型顏色略有不同
@@ -32,6 +34,14 @@
 //                                    · 3 寫實 (凸包 · jook.setPolygon "hull") · 4 超寫實 (三角形原樣 · "mesh") — 都是不動的物體
 //   tra.plant("id", "種類", [x, z]);        在該位置再種一個 (不受規則限制 · 貼合地面高度)
 //   tra.clearScatter("id", "種類");         刪除該種類的全部
+//
+// ── 內建素材 (0.10.1) ──
+//   在圖片路徑處寫 "terra/<名稱>.png", 不需檔案即使用引擎產生的圖片 (addLayer · addGrass · 模型紋理等所有接受圖片的地方)
+//   · 專案中有相同路徑的檔案時優先使用該檔案 · 256 × 256 · 地形圖片無縫拼接
+//   地形: grass (草地) · dirt (泥土) · mud (泥 · 碎石) · sand (沙紋) · rock (裂紋 · 苔蘚) · snow (雪) · gravel (礫石) · forest (落葉覆蓋的林地)
+//   樹: bark (樹皮) · birchbark (白樺樹皮) · leaves (葉簇 · 透明) · birchleaves · needles (針葉)
+//   草: blade (草葉簇 · 透明)
+//   例: tra.addLayer("land", 1, "terra/grass.png", 6);
 //
 // ── 草 (0.10.1) ──
 //   tra.addGrass("id", 圖層, "草.png", 密度, [高0, 高1]);   該圖層覆蓋多少草就長多少 · "" = 內建草葉 · 密度 = 每平方單位的株數 (0 ~ 50 · 0 = 移除)
@@ -66,12 +76,12 @@
 //       oje.setupObject();
 //       oje.orbitCamera(0, 35, 90);
 //       tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
-//       tra.addLayer("land", 1, "grass.png", 4);
-//       tra.addLayer("land", 2, "rock.png", 6);
+//       tra.addLayer("land", 1, "terra/grass.png", 4);
+//       tra.addLayer("land", 2, "terra/rock.png", 6);
 //       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // 陡峭處 = 岩石
 //       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
 //       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
-//       tra.addScatter("land", "pine", "pine", 60, 1);
+//       tra.addScatter("land", "pine", "realpine", 60, 1);
 //       tra.setScatterRule("land", "pine", [-100, 100], [0, 30], [0.7, 1.3]);
 //       tra.addGrass("land", 1, "", 6, [0.5, 1.1]);
 //       tra.setGrassWind("land", [1, 0.4], 0.25);

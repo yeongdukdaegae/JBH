@@ -23,6 +23,8 @@
 //
 // ── 심기: 나무 · 덤불 · 바위 (흩뿌리기 · 0.10.1) ──
 //   tra.addScatter("id", "종류", 모델, 개수, 씨앗);   모델 = 기본 모델 "pine" (소나무) · "oak" (활엽수) · "bush" (덤불) · "rock" (바위)
+//                                    · 현실적인 나무 "realoak" (참나무) · "realbirch" (자작나무) · "realpine" (소나무) · "realbush" (덤불)
+//                                      = 갈라지는 가지 + 나무껍질 · 잎 텍스쳐 (내장 에셋) · 가까우면 자세히 (~2400 삼각형) · 멀면 간단한 판으로 그림
 //                                    · 3D 모델 id (그 크기 · 색 · 텍스쳐를 본뜸) · 모델 파일 (.obj · .gltf · .glb · .stl · .ply)
 //                                    · 개수 0 ~ 5000 · 같은 씨앗 = 늘 같은 자리 · 같은 종류로 또 부르면 다시 심음
 //                                    · 심은 것은 보통 3D 모델 — id = <지형>_<종류>_<번호> (예: land_pine_3) · 기본 모델은 색이 조금씩 다름
@@ -32,6 +34,14 @@
 //                                    · 3 사실화 (볼록 껍질 · jook.setPolygon "hull") · 4 극사실화 (삼각형 그대로 · "mesh") — 모두 움직이지 않는 몸
 //   tra.plant("id", "종류", [x, z]);        그 자리에 하나 더 (규칙과 상관없이 · 땅 높이에 맞춤)
 //   tra.clearScatter("id", "종류");         그 종류를 모두 지움
+//
+// ── 내장 에셋 (0.10.1) ──
+//   그림 경로 자리에 "terra/<이름>.png" 를 쓰면 파일 없이 엔진이 만든 그림을 씀 (addLayer · addGrass · 모델 텍스쳐 등 그림을 받는 곳 어디나)
+//   · 프로젝트에 같은 경로의 파일이 있으면 그 파일이 먼저 · 256 × 256 · 지형 그림은 이음매 없음
+//   지형: grass (풀밭) · dirt (흙) · mud (진흙 · 자갈) · sand (모래 물결) · rock (금 · 이끼) · snow (눈) · gravel (자갈) · forest (낙엽 덮인 숲 바닥)
+//   나무: bark (나무껍질) · birchbark (자작나무 껍질) · leaves (잎 묶음 · 투명) · birchleaves · needles (바늘잎)
+//   풀: blade (풀잎 묶음 · 투명)
+//   예: tra.addLayer("land", 1, "terra/grass.png", 6);
 //
 // ── 풀 (0.10.1) ──
 //   tra.addGrass("id", 겹, "풀.png", 촘촘함, [키0, 키1]);   그 겹이 덮은 만큼 풀이 자람 · "" = 기본 풀잎 · 촘촘함 = 1 제곱 단위마다 포기 수 (0 ~ 50 · 0 = 뺌)
@@ -66,12 +76,12 @@
 //       oje.setupObject();
 //       oje.orbitCamera(0, 35, 90);
 //       tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
-//       tra.addLayer("land", 1, "grass.png", 4);
-//       tra.addLayer("land", 2, "rock.png", 6);
+//       tra.addLayer("land", 1, "terra/grass.png", 4);
+//       tra.addLayer("land", 2, "terra/rock.png", 6);
 //       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // 가파른 곳 = 바위
 //       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
 //       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
-//       tra.addScatter("land", "pine", "pine", 60, 1);
+//       tra.addScatter("land", "pine", "realpine", 60, 1);
 //       tra.setScatterRule("land", "pine", [-100, 100], [0, 30], [0.7, 1.3]);
 //       tra.addGrass("land", 1, "", 6, [0.5, 1.1]);
 //       tra.setGrassWind("land", [1, 0.4], 0.25);

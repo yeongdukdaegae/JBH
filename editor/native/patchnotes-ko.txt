@@ -9,6 +9,8 @@
 · Emulator 편집 칸 「지형 붓」: 게임 화면을 끌어 올리기 · 내리기 · 평평하게 · 부드럽게 · 칠하기 · 「지형 저장」 = terrain 폴더에 높이 그림 (16 비트) + 스플랫 그림 · 코드 줄을 클립보드로
 · 심기 (Terra): tra.addScatter — 기본 나무 · 덤불 · 바위 (pine · oak · bush · rock) · 3D 모델 id · 모델 파일을 흩뿌려 심음 (씨앗 = 늘 같은 자리) · setScatterRule (높이 · 경사 · 크기 배율) · setScatterCollider (0 없음 · 1 단순화 · 2 약한 단순화 · 3 사실화 · 4 극사실화) · plant · clearScatter · scatterCount
 · 풀 (Terra): tra.addGrass (겹이 덮은 만큼 자람 · 기본 풀잎 또는 그림) · setGrassWind (바람에 흔들림) · setGrassRange (보이는 거리)
+· 현실적인 나무 (Terra): addScatter 의 기본 모델 "realoak" · "realbirch" · "realpine" · "realbush" — 갈라지는 가지 + 나무껍질 · 잎 텍스쳐 · 멀면 간단한 모양으로 그림 (LOD)
+· 내장 에셋 (Terra): 그림 경로에 "terra/<이름>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (파일 없이 엔진이 만듦)
 · jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 3D 모델 모양 그대로의 움직이지 않는 몸 · 트리거 (볼록 껍질 · 삼각형 그대로)
 · 예제 examples/river (강가 지형 · 나무 · 풀 · 물)
 · 내장 설명서 Terra.jbl · 자동완성

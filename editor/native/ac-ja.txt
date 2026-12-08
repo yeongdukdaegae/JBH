@@ -506,7 +506,7 @@ Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra 
 Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · レイヤーがないときの色
 Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · その位置の地面の高さ (ワールド y)
 Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · その位置の傾斜 (度)
-Terra	addScatter	builtin	("id", "kind", model, n, seed)	addScatter("$0", "tree", "pine", 50, 1);	Terra · 散布して植える (組み込み pine · oak · bush · rock · モデル id · ファイル)
+Terra	addScatter	builtin	("id", "kind", model, n, seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 散布して植える (組み込み pine · oak · bush · rock · モデル id · ファイル)
 Terra	setScatterRule	builtin	("id", "kind", [y0, y1], [s0, s1], [k0, k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 植えるルール (高さ · 傾斜 · 倍率) → 植え直し
 Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "tree", 1);	Terra · 植えたもののコライダー (0 なし · 1 単純化 · 2 弱い単純化 · 3 写実 · 4 超写実)
 Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · その位置にもうひとつ植える
