@@ -7,6 +7,10 @@ Added
 · jook boxes and balls stand and roll on terrain (including enableColRot rotation)
 · terrain drawing: distance LOD per 32-cell chunk · seam skirts · layers pre-blended into one texture per chunk · smooth vertex lighting · the default renderer skips models hidden behind hills · same with glm.setGL and in HTML
 · Emulator edit pane "Terrain brush": drag on the game screen to raise · lower · flatten · smooth · paint · "Save terrain" = heightmap (16 bit) + splat image into the terrain folder · code lines to the clipboard
+· planting (Terra): tra.addScatter — scatters built-in trees · bushes · rocks (pine · oak · bush · rock) · a 3D model id · a model file (seed = always the same spots) · setScatterRule (height · slope · scale) · setScatterCollider (0 none · 1 simplified · 2 lightly simplified · 3 realistic · 4 hyper-realistic) · plant · clearScatter · scatterCount
+· grass (Terra): tra.addGrass (grows where its layer covers · built-in blades or an image) · setGrassWind (sways in the wind) · setGrassRange (draw distance)
+· jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: static bodies · triggers shaped exactly like a 3D model (convex hull · triangles as-is)
+· example examples/river (riverside terrain · trees · grass · water)
 · built-in manual Terra.jbl · autocomplete
 
 0.10.0a

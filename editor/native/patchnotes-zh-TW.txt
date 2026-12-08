@@ -7,6 +7,10 @@
 · jook 的盒子 · 球會站在地形上並滾動 (含 enableColRot 旋轉)
 · 地形繪製: 每個 32 格區塊依距離 LOD · 接縫裙邊 · 依區塊預先混合的紋理 · 平滑頂點光照 · 預設繪製不畫被山丘擋住的模型 · glm.setGL · HTML 相同
 · Emulator 編輯面板「地形筆刷」: 在遊戲畫面上拖曳即可 抬高 · 降低 · 壓平 · 平滑 · 塗抹 · 「儲存地形」= 在 terrain 資料夾寫入高度圖 (16 位元) + splat 圖片 · 程式碼行複製到剪貼簿
+· 種植 (Terra): tra.addScatter — 散佈內建的樹 · 灌木 · 岩石 (pine · oak · bush · rock) · 3D 模型 id · 模型檔 (種子 = 總在相同位置) · setScatterRule (高度 · 坡度 · 倍率) · setScatterCollider (0 無 · 1 簡化 · 2 輕度簡化 · 3 寫實 · 4 超寫實) · plant · clearScatter · scatterCount
+· 草 (Terra): tra.addGrass (圖層覆蓋多少就長多少 · 內建草葉或圖片) · setGrassWind (隨風搖動) · setGrassRange (可見距離)
+· jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 與 3D 模型形狀完全相同的不動物體 · 觸發器 (凸包 · 三角形原樣)
+· 範例 examples/river (河邊地形 · 樹 · 草 · 水)
 · 內建說明書 Terra.jbl · 自動完成
 
 0.10.0a

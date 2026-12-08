@@ -17,6 +17,10 @@
 //   jook.setTrigger([x, y, z], [width, height, depth], "id", hold);
 //                                    a box that does not collide — when another body overlaps, obj.id.IsTrigged = 1 · obj.id.TriggedId = its id
 //                                    · hold false = 1 only while overlapping · true = 1 until obj.id.IsTrigged = 0;
+//   jook.setPolygon("id", "hull" | "mesh");   (0.10.1) a static body shaped exactly like the 3D model — "hull" = convex hull (fast)
+//                                    · "mesh" = triangles as-is (hollows · caves · under bridges · slower) · follows the model when it is moved or rotated
+//   jook.setPolyTrigger("id", "hull" | "mesh", hold);
+//                                    a trigger body of the same shape — no collision, only obj.id.IsTrigged · TriggedId (same as setTrigger)
 //
 // ── Motion ─────────────────────────────
 //   jook.setVelocity("id", [x, y, z]); velocity · jook.setVelocityX / Y / Z("id", value) for one axis

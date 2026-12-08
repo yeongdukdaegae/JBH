@@ -346,6 +346,8 @@ YunMint	cam	keyword	カメラ	cam.	yun.cam.名前.setZoom / moveCamto / rotateCa
 jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 箱の体 (付ける · なければ壁)
 jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球の体
 jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · トリガー (ぶつからない)
+jook	setPolygon	func	("id", "hull" | "mesh")	setPolygon("$0", "hull");	jook · モデルの形そのままの動かない物体 (hull · mesh)
+jook	setPolyTrigger	func	("id", "hull" | "mesh", bit)	setPolyTrigger("$0", "hull", false);	jook · モデルの形のトリガー (hull · mesh)
 jook	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	jook · 速度
 jook	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	jook · x 速度
 jook	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	jook · y 速度
@@ -504,3 +506,12 @@ Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra 
 Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · レイヤーがないときの色
 Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · その位置の地面の高さ (ワールド y)
 Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · その位置の傾斜 (度)
+Terra	addScatter	builtin	("id", "kind", model, n, seed)	addScatter("$0", "tree", "pine", 50, 1);	Terra · 散布して植える (組み込み pine · oak · bush · rock · モデル id · ファイル)
+Terra	setScatterRule	builtin	("id", "kind", [y0, y1], [s0, s1], [k0, k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 植えるルール (高さ · 傾斜 · 倍率) → 植え直し
+Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "tree", 1);	Terra · 植えたもののコライダー (0 なし · 1 単純化 · 2 弱い単純化 · 3 写実 · 4 超写実)
+Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · その位置にもうひとつ植える
+Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · その種類をすべて消す
+Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (レイヤー · 画像 "" = 組み込み · 密度 · 高さ)
+Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草の風 (向き · 強さ 0 ~ 1)
+Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · 草が見える距離
+Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · 植えた個数

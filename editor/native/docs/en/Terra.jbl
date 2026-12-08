@@ -21,9 +21,29 @@
 //   tra.paint("id", n, [x, z], radius, strength);   paints that layer (strength 0 – 1 · on top of everything)
 //   tra.setTerrainColor("id", "#7a6a50");      color when there are no layers (also used for a layer whose image could not be read)
 //
+// ── Planting: trees · bushes · rocks (scatter · 0.10.1) ──
+//   tra.addScatter("id", "kind", model, count, seed);   model = built-in "pine" · "oak" (broadleaf) · "bush" · "rock"
+//                                    · a 3D model id (its scale · colors · textures are copied) · a model file (.obj · .gltf · .glb · .stl · .ply)
+//                                    · count 0 – 5000 · same seed = always the same spots · calling again with the same kind replants
+//                                    · planted items are ordinary 3D models — id = <terrain>_<kind>_<n> (e.g. land_pine_3) · built-ins vary their colors a little
+//   tra.setScatterRule("id", "kind", [y0, y1], [slope0, slope1], [scale0, scale1]);
+//                                    plants only within that world height · slope (degrees) and picks a scale in between → replants at once (default = any height · slope 0 – 35 · scale 0.8 – 1.2)
+//   tra.setScatterCollider("id", "kind", type);   0 none · 1 simplified (one box · default) · 2 lightly simplified (several boxes by height)
+//                                    · 3 realistic (convex hull · jook.setPolygon "hull") · 4 hyper-realistic (triangles as-is · "mesh") — all static bodies
+//   tra.plant("id", "kind", [x, z]);        one more at that spot (ignores the rule · snapped to the ground)
+//   tra.clearScatter("id", "kind");         removes every item of that kind
+//
+// ── Grass (0.10.1) ──
+//   tra.addGrass("id", layer, "grass.png", density, [h0, h1]);   grass grows as much as that layer covers · "" = built-in blades · density = clumps per square unit (0 – 50 · 0 = remove)
+//                                    · the image's bottom is the root · transparent pixels show through · calling again with the same layer replaces it (one per layer · up to 8)
+//   tra.setGrassWind("id", [dx, dz], strength);   wind direction · strength 0 – 1 (0 = still)
+//   tra.setGrassRange("id", distance);      how far grass is drawn (default 50 · shrinks away over the last 25%)
+//   · grass is visual only (no collision) · up to 16000 clumps per frame with GL · 3000 with the default renderer (nearest first)
+//
 // ── Expressions (values) ──
 //   tra.heightAt("id", [x, z])    (float) ground height there (world y · outside the terrain = edge value)
 //   tra.slopeAt("id", [x, z])     (float) slope there (degrees)
+//   tra.scatterCount("id", "kind")   (int) number planted
 //
 // ── Collision · drawing ──
 //   · jook boxes and balls (setBox · setBall) stand and roll on the terrain (the terrain is a static body) · no collision with wakppuBall · Fluwery · SteamFunk
@@ -51,4 +71,8 @@
 //       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // steep places = rock
 //       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
 //       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
+//       tra.addScatter("land", "pine", "pine", 60, 1);
+//       tra.setScatterRule("land", "pine", [-100, 100], [0, 30], [0.7, 1.3]);
+//       tra.addGrass("land", 1, "", 6, [0.5, 1.1]);
+//       tra.setGrassWind("land", [1, 0.4], 0.25);
 //   }

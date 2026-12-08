@@ -346,6 +346,8 @@ YunMint	cam	keyword	camera	cam.	yun.cam.name.setZoom / moveCamto / rotateCam / l
 jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D box body (attach · else a wall)
 jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · ball body
 jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · trigger (no collision)
+jook	setPolygon	func	("id", "hull" | "mesh")	setPolygon("$0", "hull");	jook · static body shaped like the model (hull · mesh)
+jook	setPolyTrigger	func	("id", "hull" | "mesh", bit)	setPolyTrigger("$0", "hull", false);	jook · trigger shaped like the model (hull · mesh)
 jook	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	jook · velocity
 jook	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	jook · x velocity
 jook	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	jook · y velocity
@@ -504,3 +506,12 @@ Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra 
 Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · color when there are no layers
 Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · ground height there (world y)
 Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · slope there (degrees)
+Terra	addScatter	builtin	("id", "kind", model, n, seed)	addScatter("$0", "tree", "pine", 50, 1);	Terra · scatter plants (built-in pine · oak · bush · rock · model id · file)
+Terra	setScatterRule	builtin	("id", "kind", [y0, y1], [s0, s1], [k0, k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · planting rule (height · slope · scale) → replants
+Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "tree", 1);	Terra · collider of planted items (0 none · 1 simplified · 2 lightly simplified · 3 realistic · 4 hyper-realistic)
+Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · plant one more there
+Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · remove every item of that kind
+Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · grass (layer · image "" = built-in · density · height)
+Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · grass wind (direction · strength 0 – 1)
+Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · how far grass is drawn
+Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · number planted

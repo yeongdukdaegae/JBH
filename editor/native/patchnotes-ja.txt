@@ -7,6 +7,10 @@
 · jook の箱 · 球が地形の上に立ち、転がります (enableColRot の回転を含む)
 · 地形の描画: 32 セルのチャンクごとの距離 LOD · 継ぎ目のスカート · チャンクごとに前もって混ぜたテクスチャ · 滑らかな頂点ライト · 標準の描画では丘の後ろに隠れたモデルを描かない · glm.setGL · HTML も同じ
 · Emulator 編集パネル「地形ブラシ」: ゲーム画面をドラッグして 上げる · 下げる · 平らに · 滑らかに · 塗る · 「地形を保存」= terrain フォルダーに高さ画像 (16 ビット) + スプラット画像 · コード行をクリップボードへ
+· 植える (Terra): tra.addScatter — 組み込みの木 · 茂み · 岩 (pine · oak · bush · rock) · 3D モデル id · モデルファイルを散布して植える (シード = いつも同じ場所) · setScatterRule (高さ · 傾斜 · 倍率) · setScatterCollider (0 なし · 1 単純化 · 2 弱い単純化 · 3 写実 · 4 超写実) · plant · clearScatter · scatterCount
+· 草 (Terra): tra.addGrass (レイヤーが覆うぶんだけ生える · 組み込みの草の葉または画像) · setGrassWind (風に揺れる) · setGrassRange (見える距離)
+· jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 3D モデルの形そのままの動かない物体 · トリガー (凸包 · 三角形そのまま)
+· 例 examples/river (川辺の地形 · 木 · 草 · 水)
 · 内蔵説明書 Terra.jbl · 自動補完
 
 0.10.0a
