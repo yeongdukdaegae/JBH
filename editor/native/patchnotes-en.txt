@@ -45,6 +45,7 @@ Fixed
 · 3D optimisation: static models (planted trees · rocks · track pieces …) are grouped into 48 m cells and whole cells outside the view or render range are skipped (train example meadow: object selection ~6–9 → ~2 ms · JDH_NOGRID=1 disables) · GPU-resident items sorted by buffer · texture, and state equal to the previous item (texture · buffer · colour · uniforms) is not sent again (EXE · HTML) · far cave chunks re-tested less often by distance; beyond 150 only entrance chunks (no rays) · far-tree elevation rows reverted · Train example: in the tunnel the view is behind the last car
 · Terrain: far (low-resolution) chunks use a stronger texture mip, so the repeating tile pattern on wide ground such as desert and snow blurs out with distance (near ground unchanged)
 · 3D optimisation (GPU drawing): grass blades are uploaded to the GPU once per terrain chunk and grass kind, with wind and distance fade computed in the shader (the CPU only picks chunks) · runs of the same model (trees · bushes · rocks …) are drawn together with instancing (train example meadow: draw calls 1029 → 73 · same image) — EXE · HTML
+· 3D object budget: when too many models with detail levels (trees · bushes · rocks) are on screen (vertex sum 600k on GPU · 150k software), the far ones switch to pictures (textures) first and slowly come back when the count drops (dense forests)
 
 0.10.0a
 Added

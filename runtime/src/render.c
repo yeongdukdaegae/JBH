@@ -2364,6 +2364,9 @@ static CV terCV(const double *w, double u, double v) { CV r; double d[3] = {w[0]
 #define LOD_PX 200   /* 현실적인 나무: 이보다 작으면 가운데 단계 (가지 · 잎 판 줄임) */
 #define LOD_FADE 300.0   /* ms */
 static int LOD_BUSY;   /* 이 프레임에 단계를 바꾸는 중인 물체가 있음 */
+/* (0.10.1) 개체 한도: 단계가 있는 모델 (나무 · 덤불 · 바위) 의 꼭짓점 합이 한도를 넘으면 단계 거리 (LOD_PX · IMP_PX) 를 LODK 배로 늘려 먼 것부터 그림 (텍스쳐) 으로
+ *   — 숲처럼 나무가 뭉친 곳에서 자동 · 한도 아래로 내려가면 천천히 되돌림 (JDH_LODBUD = 한도 · 0 = 끔) */
+static double LODK = 1, LODC, LODCp; static long LODB = -1;
 typedef struct { const Model3 *md; SDL_Texture *tex[3]; double hs, y0; int ok; } Imp;
 static Imp IMPS[24]; static int nIMP;
 static Img *impTexImg(const char *path) {
@@ -2924,6 +2927,8 @@ static int sgFrame(DrawList *dl, double frNW, double frNH) {
 }
 static void render3dIn(DrawList *dl) {
     if (!gfx_oje()) return;
+    { if (LODB < 0) { const char *e = getenv("JDH_LODBUD"); LODB = e ? atol(e) : -2; } long bud = LODB == -2 ? (GLON ? 600000 : 150000) : LODB;   /* 개체 한도 (꼭짓점 · 지난 프레임) */
+      LODCp = LODC; LODC = 0; if (bud <= 0) LODK = 1; else if (LODCp > bud) LODK = fmin(8, LODK * (1 + 0.15 * fmin(1, LODCp / bud - 1) + 0.02)); else if (LODCp < 0.7 * bud) LODK = fmax(1, LODK / 1.03); }
     int w, h; pixSize(&w, &h); C3W = w; C3H = h;
     memcpy(C3E, CAM3.eye, sizeof C3E);
     if (CAM3.zoom > 0 && CAM3.zoom != 1) for (int q = 0; q < 3; q++) C3E[q] = CAM3.at[q] + (CAM3.eye[q] - CAM3.at[q]) / CAM3.zoom;   /* YunMint setZoom */
@@ -2996,17 +3001,18 @@ static void render3dIn(DrawList *dl) {
                 int impOK = !noImp && fabs(m->rot[0]) < 1e-9 && fabs(m->rot[2]) < 1e-9, fade = GLON && !sf && (o->alpha < 0 || o->alpha >= 255); lpx = px;
                 /* (0.10.1) 단계: 0 = 모델 그대로 · 1 = 가운데 (가지 · 잎 판 줄임) · 2 = 그림 (못 쓰면 가장 간단한 모델) — 둘레 ±10 % 는 지금 단계 그대로 (오락가락 않게)
                  *   GL: 단계가 바뀌면 LOD_FADE 동안 옛 단계와 새 단계를 서로 다른 화소에 나눠 그림 (디더 · 툭 바뀌지 않고 차츰 · 깊이는 둘 다 씀) */
-                int cur = m->lodCur ? m->lodCur - 1 : px >= LOD_PX ? 0 : px >= IMP_PX ? 1 : 2, tg = cur; double now = perf_now();
-                if (cur == 0 && px < LOD_PX * 0.9) tg = px < IMP_PX * 0.9 ? 2 : 1;
-                else if (cur == 1) { if (px > LOD_PX * 1.1) tg = 0; else if (px < IMP_PX * 0.9) tg = 2; }
-                else if (cur == 2 && px > IMP_PX * 1.1) tg = px > LOD_PX * 1.1 ? 0 : 1;
+                double LPX = LOD_PX * LODK, IPX = IMP_PX * LODK;
+                int cur = m->lodCur ? m->lodCur - 1 : px >= LPX ? 0 : px >= IPX ? 1 : 2, tg = cur; double now = perf_now();
+                if (cur == 0 && px < LPX * 0.9) tg = px < IPX * 0.9 ? 2 : 1;
+                else if (cur == 1) { if (px > LPX * 1.1) tg = 0; else if (px < IPX * 0.9) tg = 2; }
+                else if (cur == 2 && px > IPX * 1.1) tg = px > LPX * 1.1 ? 0 : 1;
                 if (!m->lodCur) m->lodT0 = -1e9; else if (tg != cur) { m->lodPrev = (unsigned char)cur; m->lodT0 = now; }
                 m->lodCur = (unsigned char)(tg + 1);
                 double fk = fade ? (now - m->lodT0) / LOD_FADE : 1; Model3 *m0 = md, *mlo = md->lod->lod ? md->lod->lod : md->lod;
                 if (fk < 1) { int lv = m->lodPrev; dq = (int)floor(fk * 16 + 0.5); dq = dq < 1 ? 1 : dq > 15 ? 15 : dq; LOD_BUSY = 1;
                     if (lv == 2 && impOK) { impB = impGet(m0); if (!impB) mdB = mlo; } else mdB = lv == 0 ? m0 : lv == 1 ? m0->lod : mlo; }
                 if (tg == 2) { if (impOK) imp = impGet(m0); md = mlo; } else if (tg == 1) md = m0->lod;
-                if (dq && !impB && mdB == md) dq = 0; }
+                if (dq && !impB && mdB == md) dq = 0; LODC += imp ? 4 : md->nv; }
         }
         R3_OBJ++;
         if (OJE_RMODE || OJE_EXR > 0) {   /* 그리기 범위 · setExRender 2배 거리: 모델 전체가 밖이면 건너뜀 (둘레 구) */
@@ -3330,7 +3336,7 @@ static void render3d(DrawList *dl) {   /* oje.setAntiAliasing(true): 3D 를 가�
         if (ff && a0 - w0 >= 500) { fprintf(ff, "%.1f s · fps %.1f · 최악 %.0f ms · 평균 3D CPU %.1f · GL/GPU %.1f · 화면 내기 %.1f · 나머지 %.1f · 삼각형 %d · 붙박이 %d\n", a0 / 1000, wN * 1000.0 / (a0 - w0), wMax, wCpu / wN, wGl / wN, wPr / wN, (wSum - wCpu - wGl - wPr) / wN, nT3B, FL_RIT); fflush(ff); w0 = a0; wN = 0; wMax = wSum = wCpu = wGl = wPr = 0; }
     }
     if (st && perf_now() - a0 > 150) fprintf(stderr, "[spike] %.0f ms · 굽기 %.0f (%ld) · 풀 %.0f (%ld) · 풀색 %.0f (%ld) · 지형 %.0f 정렬 %.0f GL %.0f\n", perf_now() - a0, SPK[0], SPKN[0], SPK[1], SPKN[1], SPK[2], SPKN[2], R3_MS[0], R3_MS[1], R3_MS[2]);
-    if (st) { tS += perf_now() - a0; nTri += nT3B; nTer += R3_TERT; nOb += R3_OBJ; nObD += R3_OBJD; nBat += R3_BAT; for (int q = 0; q < 3; q++) mS[q] += R3_MS[q]; nS++; if (!t0) t0 = a0; if (a0 - t0 > 2000) { fprintf(stderr, "[r3] %.2f ms · tris %ld (지형 %ld) · 물체 %ld (건너뜀 %ld) · 묶음 %ld · 지형 %.1f 정렬 %.1f GL %.1f ms · %s\n", tS / nS, nTri / nS, nTer / nS, nOb / nS, nObD / nS, nBat / nS, mS[0] / nS, mS[1] / nS, mS[2] / nS, GLON ? "GL" : "SW"); fprintf(stderr, "[ct] 고르기 %.1f · 그림 %.1f (%ld) · 모델 %.1f ms (%ld · 삼각형 %ld · 붙박이 %ld · 인스턴스 %ld)\n", CT_MS[0] / nS, CT_MS[1] / nS, CT_N[1] / nS, CT_MS[2] / nS, CT_N[2] / nS, CT_N[3] / nS, RT_NM / nS, R3_INST / nS); RT_NM = 0; R3_INST = 0; memset(CT_MS, 0, sizeof CT_MS); memset(CT_N, 0, sizeof CT_N); tS = 0; nTri = nTer = nOb = nObD = nBat = 0; mS[0] = mS[1] = mS[2] = 0; nS = 0; t0 = a0; } }
+    if (st) { tS += perf_now() - a0; nTri += nT3B; nTer += R3_TERT; nOb += R3_OBJ; nObD += R3_OBJD; nBat += R3_BAT; for (int q = 0; q < 3; q++) mS[q] += R3_MS[q]; nS++; if (!t0) t0 = a0; if (a0 - t0 > 2000) { fprintf(stderr, "[r3] %.2f ms · tris %ld (지형 %ld) · 물체 %ld (건너뜀 %ld) · 묶음 %ld · 지형 %.1f 정렬 %.1f GL %.1f ms · %s\n", tS / nS, nTri / nS, nTer / nS, nOb / nS, nObD / nS, nBat / nS, mS[0] / nS, mS[1] / nS, mS[2] / nS, GLON ? "GL" : "SW"); fprintf(stderr, "[ct] 고르기 %.1f · 그림 %.1f (%ld) · 모델 %.1f ms (%ld · 삼각형 %ld · 붙박이 %ld · 인스턴스 %ld)\n", CT_MS[0] / nS, CT_MS[1] / nS, CT_N[1] / nS, CT_MS[2] / nS, CT_N[2] / nS, CT_N[3] / nS, RT_NM / nS, R3_INST / nS); fprintf(stderr, "[lod] 한도 배율 %.2f · 꼭짓점 %.0f\n", LODK, LODCp); RT_NM = 0; R3_INST = 0; memset(CT_MS, 0, sizeof CT_MS); memset(CT_N, 0, sizeof CT_N); tS = 0; nTri = nTer = nOb = nObD = nBat = 0; mS[0] = mS[1] = mS[2] = 0; nS = 0; t0 = a0; } }
 }
 /* jook 몸 테두리 (jook.setBoxVisible) — 상자 = 모서리 12 개 · 공 = 큰 원 3 개 · 트리거는 노랑 · 그 밖은 초록 (render3d 의 카메라 그대로) */
 static int w3s(const double *p, float *x, float *y) {
