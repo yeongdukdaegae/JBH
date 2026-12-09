@@ -35,6 +35,9 @@ int jdh_srv_cors(int sid, const char *origins); long long jdh_srv_static_count(i
 #if !defined(_WIN32) && !defined(JB_WASM)
 const char *jb_tls_error(void);
 #endif
+#ifndef JB_WASM
+const char *jdh_tls_why(void);   /* (0.10.1) 인증서를 읽지 못한 까닭 (없으면 NULL) */
+#endif
 extern const unsigned char *proj_bytes(const char *path, size_t *len);
 int jdh_srv_serve(int sid, const char *pre, const char *disk, int nf, const char *const *rels, const unsigned char *const *bufs, const size_t *lens);
 int jdh_http_request(const char *method, const char *url, const char *headers, const void *body, int n); int jdh_http_status(int id); int jdh_http_size(int id);
@@ -733,6 +736,9 @@ int peer_stmt(Node *c, Env *env, int *st) {
             if (tls) {
 #if !defined(_WIN32) && !defined(JB_WASM)
                 if (jb_tls_error()) RT(c, "보안 서버 (포트 %d) 를 열지 못했습니다 — %s", port, jb_tls_error());
+#endif
+#ifndef JB_WASM
+                if (jdh_tls_why()) RT(c, "보안 서버 (포트 %d) 를 열지 못했습니다 — %s · 인증서 '%s'", port, jdh_tls_why(), pfx);
 #endif
                 RT(c, "보안 서버 (포트 %d) 를 열지 못했습니다 — 인증서 '%s' 이(가) 없거나, 비밀번호 (.pfx) · 개인 키 파일 (PEM) 이 틀렸거나 짝이 맞지 않거나, 포트를 쓰는 중입니다", port, pfx);
             }

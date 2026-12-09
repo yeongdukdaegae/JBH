@@ -974,6 +974,32 @@ static int isElf(const char *f) {   /* 리눅스 실행 파일 (확장자 없음
     FILE *h = fopen(f, "rb"); if (!h) return 0; char m[4] = {0}; size_t n = fread(m, 1, 4, h); fclose(h);
     return n == 4 && !memcmp(m, "\x7f" "ELF", 4);
 }
+/* (0.10.1) zer.serve 로 내보내는 폴더 (예: public) — 그 안의 .js · .mjs · .ts 는 서버 쪽 스크립트가 아니라 브라우저가 받을 파일이라 EXE 에 넣음 */
+static void allScan(const char *root, const char *rel, PList *pl);
+static char **SERVE_DIRS; static int NSERVE;
+static void serveDirsOf(const char *t) {
+    for (const char *p = t; (p = strstr(p, "serve(")); p += 6) {
+        if (p > t && (isalnum((unsigned char)p[-1]) || p[-1] == '_')) continue;
+        const char *q = p + 6; char *arg[3] = {0}; int k = 0;
+        while (k < 3) {
+            while (*q == ' ' || *q == '\t') q++;
+            if (*q != '"') break;
+            const char *e = strchr(q + 1, '"'); if (!e) break;
+            arg[k++] = fmtdup("%.*s", (int)(e - q - 1), q + 1); q = e + 1;
+            while (*q == ' ' || *q == '\t') q++;
+            if (k < 3 && *q++ != ',') break;
+        }
+        if (k == 3) {
+            char *d = arg[2]; size_t L = strlen(d); while (L && d[L - 1] == '/') d[--L] = 0;
+            if (*d && d[0] != '/' && !strchr(d, ':') && !strstr(d, "..")) { SERVE_DIRS = realloc(SERVE_DIRS, sizeof(char *) * (NSERVE + 1)); SERVE_DIRS[NSERVE++] = xdup(d); }
+        }
+        for (int i = 0; i < k; i++) free(arg[i]);
+    }
+}
+static int inServeDir(const char *rel) {
+    for (int i = 0; i < NSERVE; i++) { size_t L = strlen(SERVE_DIRS[i]); if (!strncmp(rel, SERVE_DIRS[i], L) && rel[L] == '/') return 1; }
+    return 0;
+}
 static void projScan(const char *root, const char *rel, PList *pl) {
     char *dir = *rel ? fmtdup("%s/%s", root, rel) : xdup(root); DIR *d = opendir(dir); if (!d) { free(dir); return; }
     struct dirent *e;
@@ -983,7 +1009,7 @@ static void projScan(const char *root, const char *rel, PList *pl) {
         if (isDir(f2)) {
             if ((!*rel && (!strcmp(e->d_name, "build") || !strcmp(e->d_name, "ext") || endsWith(e->d_name, "_data"))) || !strcmp(e->d_name, "node_modules") || !strcmp(e->d_name, "__pycache__")) { free(r2); free(f2); continue; }
             projScan(root, r2, pl); free(r2);
-        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk") && !endsWith(e->d_name, ".jbx") && !srvSide(e->d_name, r2) && !isElf(f2)) {
+        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk") && !endsWith(e->d_name, ".jbx") && (inServeDir(r2) || !srvSide(e->d_name, r2)) && !isElf(f2)) {
             pl->path = realloc(pl->path, sizeof(char*) * (pl->n + 1)); pl->path[pl->n++] = r2;
         } else free(r2);
         free(f2);
@@ -1005,7 +1031,11 @@ static void rawScan(const char *root, const char *rel, PList *pl) {   /* 폴더 
 }
 static void put64(FILE *f, uint64_t v) { for (int i = 0; i < 8; i++) fputc((int)((v >> (8 * i)) & 255), f); }
 static void appendPayload(const char *exe, const char *root) {
-    PList pl = { NULL, 0 }; projScan(root, "", &pl);
+    PList pl = { NULL, 0 };
+    { PList js = { NULL, 0 }; allScan(root, "", &js);   /* (0.10.1) zer.serve 폴더 먼저 찾음 */
+      for (int i = 0; i < js.n; i++) { if (endsWith(js.path[i], ".jb") || endsWith(js.path[i], ".jbl")) { char *fp = fmtdup("%s/%s", root, js.path[i]); char *t = (char *)readAll(fp, NULL); if (t) { serveDirsOf(t); free(t); } free(fp); } free(js.path[i]); }
+      free(js.path); }
+    projScan(root, "", &pl);
     int nproj = pl.n;
     if (PY_BUNDLE) { PList py = { NULL, 0 }; rawScan(PY_BUNDLE, "", &py); for (int i = 0; i < py.n; i++) { pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = fmtdup("__python/%s", py.path[i]); free(py.path[i]); } free(py.path); }
     qsort(pl.path, pl.n, sizeof(char*), cmpStr);

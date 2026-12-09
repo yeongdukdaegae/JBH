@@ -385,6 +385,10 @@ static void credKeyDelete(PCCERT_CONTEXT c) {
     }
     free(ki);
 }
+/* (0.10.1) 인증서를 읽지 못한 까닭 (마지막 것 · 오류 메시지에 붙임) */
+static char TLS_WHY[200];
+static void tlsWhy(const char *step, long code) { snprintf(TLS_WHY, sizeof TLS_WHY, code ? "%s (0x%08lx)" : "%s", step, (unsigned long)code); }
+const char *jdh_tls_why(void) { return TLS_WHY[0] ? TLS_WHY : NULL; }
 static TCred *credFromStore(HCERTSTORE st);
 static TCred *credNew(const unsigned char *pfx, size_t n, const char *pw) {
     wchar_t wp[512]; if (!MultiByteToWideChar(CP_UTF8, 0, pw ? pw : "", -1, wp, 512)) return NULL;
@@ -401,9 +405,9 @@ static TCred *credFromStore(HCERTSTORE st) {
     while (!r && (c = CertEnumCertificatesInStore(st, c))) {   /* 개인 키가 있는 인증서 (자격 증명을 얻을 수 있는 것) */
         SCHANNEL_CRED sc; memset(&sc, 0, sizeof sc); sc.dwVersion = SCHANNEL_CRED_VERSION; sc.cCreds = 1; sc.paCred = &c; sc.dwFlags = SCH_USE_STRONG_CRYPTO;
         CredHandle h; TimeStamp ts;
-        if (AcquireCredentialsHandleW(NULL, (LPWSTR)UNISP_NAME_W, SECPKG_CRED_INBOUND, NULL, &sc, NULL, NULL, &h, &ts) == SEC_E_OK) {
-            r = calloc(1, sizeof *r); r->h = h; r->st = st; r->cert = CertDuplicateCertificateContext(c); r->ref = 1;
-        }
+        SECURITY_STATUS e = AcquireCredentialsHandleW(NULL, (LPWSTR)UNISP_NAME_W, SECPKG_CRED_INBOUND, NULL, &sc, NULL, NULL, &h, &ts);
+        if (e == SEC_E_OK) { r = calloc(1, sizeof *r); r->h = h; r->st = st; r->cert = CertDuplicateCertificateContext(c); r->ref = 1; }
+        else tlsWhy("SChannel 이 인증서와 키를 받지 않음", (long)e);
     }
     if (c) CertFreeCertificateContext(c);
     if (!r) {
@@ -463,19 +467,27 @@ static TCred *credPem(const unsigned char *cert, size_t cn, const unsigned char 
     PCCERT_CONTEXT leaf = NULL; size_t at = 0; DWORD dn; unsigned char *d;
     while ((d = pemNext((const char *)cert, cn, &at, "CERTIFICATE", &dn))) {   /* 첫 것 = 서버 인증서 · 나머지 = 중간 인증서 (체인을 보낼 때 씀) */
         PCCERT_CONTEXT x = NULL; CertAddEncodedCertificateToStore(st, X509_ASN_ENCODING, d, dn, CERT_STORE_ADD_ALWAYS, leaf ? NULL : &x); free(d);
-        if (!leaf) { if (!x) break; leaf = x; }
+        if (!leaf) { if (!x) { tlsWhy("인증서 PEM 을 읽지 못함", (long)GetLastError()); break; } leaf = x; }
     }
+    if (!leaf && !TLS_WHY[0]) tlsWhy("인증서 파일에 -----BEGIN CERTIFICATE----- 가 없음", 0);
     at = 0; DWORD p8n = 0; unsigned char *p8 = pemNext((const char *)key, kn, &at, "PRIVATE KEY", &p8n);
     if (!p8) { at = 0; unsigned char *p1 = pemNext((const char *)key, kn, &at, "RSA PRIVATE KEY", &dn); if (p1) { p8 = pkcs1to8(p1, dn, &p8n); SecureZeroMemory(p1, dn); free(p1); } }
     TCred *r = NULL;
+    if (leaf && !p8) tlsWhy("개인 키 파일에 -----BEGIN PRIVATE KEY----- (PKCS#8) · RSA PRIVATE KEY 가 없음", 0);
     if (leaf && p8) {
         static volatile LONG seq; wchar_t name[96]; swprintf(name, 96, L"JawBreaker-%lu-%ld-%llu", (unsigned long)GetCurrentProcessId(), InterlockedIncrement(&seq), (unsigned long long)GetTickCount64());
         NCRYPT_PROV_HANDLE pv = 0; NCRYPT_KEY_HANDLE hk = 0; int ok = 0;
-        if (NCryptOpenStorageProvider(&pv, MS_KEY_STORAGE_PROVIDER, 0) == 0) {
+        SECURITY_STATUS e = NCryptOpenStorageProvider(&pv, MS_KEY_STORAGE_PROVIDER, 0);
+        if (e) tlsWhy("키 저장소 (CNG) 를 열지 못함", (long)e);
+        else {
             NCryptBuffer nb = {(ULONG)((wcslen(name) + 1) * sizeof(wchar_t)), NCRYPTBUFFER_PKCS_KEY_NAME, name};
             NCryptBufferDesc bd = {NCRYPTBUFFER_VERSION, 1, &nb};
-            if (NCryptImportKey(pv, 0, NCRYPT_PKCS8_PRIVATE_KEY_BLOB, &bd, &hk, p8, p8n, NCRYPT_OVERWRITE_KEY_FLAG | NCRYPT_DO_NOT_FINALIZE_FLAG) == 0) {
-                ok = NCryptFinalizeKey(hk, 0) == 0 && keyMatches(hk, leaf);
+            e = NCryptImportKey(pv, 0, NCRYPT_PKCS8_PRIVATE_KEY_BLOB, &bd, &hk, p8, p8n, NCRYPT_OVERWRITE_KEY_FLAG | NCRYPT_DO_NOT_FINALIZE_FLAG);
+            if (e) tlsWhy("개인 키를 가져오지 못함", (long)e);
+            else {
+                if ((e = NCryptFinalizeKey(hk, 0))) tlsWhy("개인 키를 저장하지 못함", (long)e);
+                else if (!keyMatches(hk, leaf)) tlsWhy("개인 키가 인증서와 짝이 맞지 않음", 0);
+                else ok = 1;
                 if (!ok) NCryptDeleteKey(hk, 0); else NCryptFreeObject(hk);
             }
             NCryptFreeObject(pv);
@@ -483,7 +495,7 @@ static TCred *credPem(const unsigned char *cert, size_t cn, const unsigned char 
         if (ok) {
             CRYPT_KEY_PROV_INFO ki; memset(&ki, 0, sizeof ki); ki.pwszContainerName = name; ki.pwszProvName = (LPWSTR)MS_KEY_STORAGE_PROVIDER; ki.dwProvType = 0; ki.dwKeySpec = CERT_NCRYPT_KEY_SPEC;
             if (CertSetCertificateContextProperty(leaf, CERT_KEY_PROV_INFO_PROP_ID, 0, &ki)) { CertFreeCertificateContext(leaf); leaf = NULL; r = credFromStore(st); st = NULL; }
-            else credKeyDelete(leaf);
+            else { tlsWhy("인증서에 키를 붙이지 못함", (long)GetLastError()); credKeyDelete(leaf); }
         }
     }
     if (p8) { SecureZeroMemory(p8, p8n); free(p8); }
@@ -584,12 +596,15 @@ static void tlsEnd(Io *io) {   /* close_notify 를 보내고 정리 */
 /* 리눅스: OpenSSL (ossl.h) — TCred = .pfx 로 만든 SSL_CTX (서버와 연결들이 나눠 씀) · Tls = Ts */
 struct TCred { void *ctx; int ref; };
 struct Tls { Ts t; };
+static char TLS_WHY[200];
+static void tlsWhy(const char *step, long code) { snprintf(TLS_WHY, sizeof TLS_WHY, code ? "%s (0x%08lx)" : "%s", step, (unsigned long)code); }
+const char *jdh_tls_why(void) { return TLS_WHY[0] ? TLS_WHY : NULL; }
 static TCred *credNew(const unsigned char *pfx, size_t n, const char *pw) {
     void *ctx = tsServerCtx(pfx, n, pw); if (!ctx) return NULL;
     TCred *r = calloc(1, sizeof *r); r->ctx = ctx; r->ref = 1; return r;
 }
 static TCred *credPem(const unsigned char *cert, size_t cn, const unsigned char *key, size_t kn) {
-    void *ctx = tsServerCtxPem(cert, cn, key, kn); if (!ctx) return NULL;
+    void *ctx = tsServerCtxPem(cert, cn, key, kn); if (!ctx) { tlsWhy("OpenSSL 이 인증서 · 개인 키 PEM 을 받지 않음 (형식이 틀렸거나 짝이 맞지 않음)", 0); return NULL; }
     TCred *r = calloc(1, sizeof *r); r->ctx = ctx; r->ref = 1; return r;
 }
 static void credDrop(TCred *r) { if (!r || --r->ref > 0) return; OS.CTX_free(r->ctx); free(r); }   /* MU 를 잡은 채로 */
@@ -1157,12 +1172,13 @@ static long long mtimeOf(const char *p) { struct stat st; return p && !stat(p, &
 static void wipeFree(unsigned char *b, size_t n) { if (b) { memset(b, 0, n); free(b); } }
 /* a = .pfx (b = 비밀번호) 또는 PEM 인증서 (b = PEM 개인 키 파일) — *pem = PEM 인지 · da · db = 디스크에서 읽은 경로 (다시 읽기 · 없으면 NULL) */
 static TCred *credLoad(const char *a, const char *b, int *pem, char **da, char **db) {
-    *pem = 0; *da = *db = NULL; size_t n = 0; unsigned char *x = credRead(a, &n, da); if (!x) return NULL;
+    *pem = 0; *da = *db = NULL; TLS_WHY[0] = 0; size_t n = 0; unsigned char *x = credRead(a, &n, da);
+    if (!x) { tlsWhy("인증서 파일이 없음", 0); return NULL; }
     TCred *cr = NULL;
     if (isPem(x, n)) {
         *pem = 1; size_t kn = 0; unsigned char *k = b && *b ? credRead(b, &kn, db) : NULL;
-        if (k) { cr = credPem(x, n, k, kn); wipeFree(k, kn); }
-    } else cr = credNew(x, n, b);
+        if (k) { cr = credPem(x, n, k, kn); wipeFree(k, kn); } else tlsWhy("개인 키 파일이 없음", 0);
+    } else if (!(cr = credNew(x, n, b)) && !TLS_WHY[0]) tlsWhy(".pfx 를 열지 못함 (비밀번호가 틀렸거나 .pfx 가 아님)", 0);
     wipeFree(x, n);
     return cr;
 }
