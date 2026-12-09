@@ -40,6 +40,7 @@ Fixed
 · Fluwery particle liquid: the surface was lumpy with one bump per particle → the field is smoothed (like water with surface tension · almost flat once it settles) · thin spreading water tore into holes · in the software renderer the floor was painted over the water in triangle specks · triangles of twisted cells were sometimes flipped
 · HTML (wasm) terrain: without threads a near chunk was baked in one go and froze the game for 1–2 s → baked a few rows per frame within a time budget, blurriest chunks first, sharpening ×4 at a time · bake jobs of chunks that went out of view no longer block the queue (EXE too)
 · Terrain textures popped when switching between blurry and sharp → cross-fade from the old to the new image over 0.35 s (GL · HTML) · HTML: frames arriving slightly before 16.67 ms were skipped, mixing 60 and 30 fps (FPS read 45 but the picture stuttered)
+· Trees, bushes and rocks popped when switching detail level (model · middle · far picture) → over 0.3 s the old and new levels are drawn on alternating pixels (dither · GL · HTML) · no flicker back and forth within ±10 % of a threshold · software rendering unchanged · example train: drag to orbit · wheel / two-finger zoom (lib/pinchzoom.jbl) · background music
 
 0.10.0a
 Added

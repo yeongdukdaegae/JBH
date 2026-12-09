@@ -267,7 +267,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     if (g3.prog) return true; if (!gl || !g3.v2) return false;
     const VS = '#version 300 es\nlayout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec2 aT; layout(location=3) in vec4 aF; layout(location=4) in vec3 aW; uniform vec2 uVp; uniform vec4 uPj; out vec4 vC; out vec2 vT; out vec4 vF; out vec3 vW;\n'
       + 'void main() { float z = aP.z; gl_Position = vec4((aP.x / uVp.x * 2.0 - 1.0) * z, (1.0 - aP.y / uVp.y * 2.0) * z, z * uPj.x + uPj.y, z); vC = aC; vT = aT; vF = aF; vW = aW; }\n';
-    const FS = '#version 300 es\nprecision highp float; in vec4 vC; in vec2 vT; in vec4 vF; in vec3 vW; out vec4 oC; uniform sampler2D uS; uniform int uTex; uniform vec2 uTz; uniform float uLb;\n'
+    const FS = '#version 300 es\nprecision highp float; in vec4 vC; in vec2 vT; in vec4 vF; in vec3 vW; out vec4 oC; uniform sampler2D uS; uniform int uTex; uniform vec2 uTz; uniform float uLb, uDf;\n'
       + 'uniform int uWn, uWu; uniform vec3 uEye; uniform vec4 uWb[4]; uniform vec4 uWl[4]; uniform vec3 uWc[4];\n'
       + 'float wat(out vec3 wc) { wc = vec3(0.0); if (uWn == 0) return 0.0; vec3 d = vW - uEye; float dist = length(d), L = 0.0, lv = 0.0, ka = 0.0; int j = uWu;\n'
       + '  if (j < 0) for (int k = 0; k < 4; k++) if (j < 0 && k < uWn && vW.x >= uWb[k].x && vW.x <= uWb[k].y && vW.z >= uWb[k].z && vW.z <= uWb[k].w && vW.y < uWl[k].x) j = k;\n'
@@ -276,11 +276,12 @@ function makeGfx(io, memOf, cstr, alloc) {
       + '  if (uWu < 0) { float dy = uEye.y - vW.y; L = dy > 1e-6 ? dist * (lv - vW.y) / dy : dist; }\n'
       + '  else { float dy = vW.y - uEye.y; L = (vW.y < lv || dy <= 0.661 * dist) ? dist : dist * (lv - uEye.y) / dy; }\n'
       + '  return 1.0 - exp(-ka * clamp(L, 0.0, dist)); }\n'
-      + 'void main() { vec4 c = vC; if (uTex >= 1) c *= texture(uS, vT, uLb); if (uTex == 2) { vec2 g = vT * uTz; float md = max(dot(dFdx(g), dFdx(g)), dot(dFdy(g), dFdy(g))), lod = max(0.0, 0.5 * log2(max(md, 1e-8))); c.a *= 1.0 + lod * 0.25; if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; vec3 wc; float w = wat(wc); if (uWu >= 0) c.rgb = mix(mix(c.rgb, vF.rgb, vF.a), wc, w); else c.rgb = mix(mix(c.rgb, wc, w), vF.rgb, vF.a); oC = c; }\n';
+      + 'void main() { if (uDf != 0.0) { float dh = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (uDf > 0.0 ? dh >= uDf : dh < -uDf) discard; }\n'
+      + '  vec4 c = vC; if (uTex >= 1) c *= texture(uS, vT, uLb); if (uTex == 2) { vec2 g = vT * uTz; float md = max(dot(dFdx(g), dFdx(g)), dot(dFdy(g), dFdy(g))), lod = max(0.0, 0.5 * log2(max(md, 1e-8))); c.a *= 1.0 + lod * 0.25; if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; vec3 wc; float w = wat(wc); if (uWu >= 0) c.rgb = mix(mix(c.rgb, vF.rgb, vF.a), wc, w); else c.rgb = mix(mix(c.rgb, wc, w), vF.rgb, vF.a); oC = c; }\n';
     const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) { console.warn('GLManager 셰이더:', gl.getShaderInfoLog(x)); return null; } return x; };
     const v = sh(gl.VERTEX_SHADER, VS), f = v && sh(gl.FRAGMENT_SHADER, FS); if (!f) return false;
     const p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('GLManager 링크:', gl.getProgramInfoLog(p)); return false; }
-    for (const n of ['uVp', 'uPj', 'uS', 'uTex', 'uTz', 'uLb', 'uWn', 'uWu', 'uEye', 'uWb', 'uWl', 'uWc']) g3.U[n] = gl.getUniformLocation(p, n);
+    for (const n of ['uVp', 'uPj', 'uS', 'uTex', 'uTz', 'uLb', 'uDf', 'uWn', 'uWu', 'uEye', 'uWb', 'uWl', 'uWc']) g3.U[n] = gl.getUniformLocation(p, n);
     g3.vao = gl.createVertexArray(); gl.bindVertexArray(g3.vao); g3.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, g3.vb);
     const A = (l, n, t, nm, o) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, t, nm, 40, o); };
     A(0, 3, gl.FLOAT, false, 0); A(1, 4, gl.UNSIGNED_BYTE, true, 12); A(2, 2, gl.FLOAT, false, 16); A(3, 4, gl.UNSIGNED_BYTE, true, 24); A(4, 3, gl.FLOAT, false, 28);
@@ -303,7 +304,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       + '  vF = vec4(gc, F); shade(); }\n';
     const v2 = sh(gl.VERTEX_SHADER, VS2), f2 = v2 && sh(gl.FRAGMENT_SHADER, FS2);
     if (f2) { const p2 = gl.createProgram(); gl.attachShader(p2, v2); gl.attachShader(p2, f2); gl.linkProgram(p2);
-      if (gl.getProgramParameter(p2, gl.LINK_STATUS)) { for (const n of ['uVp', 'uPj', 'uS', 'uTex', 'uTz', 'uLb', 'uWn', 'uWu', 'uEye', 'uWb', 'uWl', 'uWc', 'uE', 'uR', 'uU', 'uFw', 'uFl', 'uCol', 'uExr', 'uGn', 'uExf', 'uMd', 'uM', 'uMs', 'uMp', 'uGl', 'uLt', 'uAmb', 'uSky', 'uSm', 'uUv']) g3.U2[n] = gl.getUniformLocation(p2, n);
+      if (gl.getProgramParameter(p2, gl.LINK_STATUS)) { for (const n of ['uVp', 'uPj', 'uS', 'uTex', 'uTz', 'uLb', 'uDf', 'uWn', 'uWu', 'uEye', 'uWb', 'uWl', 'uWc', 'uE', 'uR', 'uU', 'uFw', 'uFl', 'uCol', 'uExr', 'uGn', 'uExf', 'uMd', 'uM', 'uMs', 'uMp', 'uGl', 'uLt', 'uAmb', 'uSky', 'uSm', 'uUv']) g3.U2[n] = gl.getUniformLocation(p2, n);
         gl.useProgram(p2); gl.uniform1i(g3.U2.uS, 0); gl.useProgram(prog); g3.p2 = p2; g3.vao2 = gl.createVertexArray(); } else console.warn('GLManager 링크 (지형):', gl.getProgramInfoLog(p2)); }
     g3.prog = p; return true;
   }
@@ -330,7 +331,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       if (t && tid !== bound) { gl.bindTexture(gl.TEXTURE_2D, t); bound = tid; const ti = g3.ti[tid] || (g3.ti[tid] = { w: 1, h: 1, mip: false, lin: false });
         if (!ti.mip) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (g3.an > 0) gl.texParameterf(gl.TEXTURE_2D, 0x84FE, g3.an); ti.mip = true; }
         gl.uniform2f(U.uTz, ti.w, ti.h); }
-      gl.uniform1i(U.uTex, t ? (I[o + 32] ? 2 : 1) : 0); gl.uniform4f(U.uCol, I[o + 3], I[o + 4], I[o + 5], I[o + 6]); gl.uniform1f(U.uGn, I[o + 7]); gl.uniform1i(U.uMd, md);
+      gl.uniform1i(U.uTex, t ? (I[o + 32] ? 2 : 1) : 0); gl.uniform4f(U.uCol, I[o + 3], I[o + 4], I[o + 5], I[o + 6]); gl.uniform1f(U.uGn, I[o + 7]); gl.uniform1i(U.uMd, md); gl.uniform1f(U.uDf, I[o + 35]);
       if (md) { gl.uniformMatrix3fv(U.uM, false, I.subarray(o + 9, o + 18)); gl.uniform3f(U.uMs, I[o + 18], I[o + 19], I[o + 20]); gl.uniform3f(U.uMp, I[o + 21], I[o + 22], I[o + 23]); gl.uniform3f(U.uGl, I[o + 24], I[o + 25], I[o + 26]);
         gl.uniform1f(U.uSky, I[o + 27]); gl.uniform4f(U.uUv, I[o + 28], I[o + 29], I[o + 30], I[o + 31]); gl.uniform1f(U.uSm, I[o + 33]); }
       const c = md ? 1 + (I[o + 34] | 0) : 0; if (c !== cull) { if (!c) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(c === 1 ? gl.CCW : gl.CW); } cull = c; }
@@ -339,7 +340,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       gl.drawArrays(gl.TRIANGLES, 0, cnt);
       if (fade) gl.depthMask(true);
     }
-    gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.uniform1i(U.uMd, 0);
+    gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.uniform1i(U.uMd, 0); gl.uniform1f(U.uDf, 0);
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H);
   }
   function g3Draw(vbp, nvx, bp, nb, up) {
@@ -363,10 +364,10 @@ function makeGfx(io, memOf, cstr, alloc) {
         if (!ti.mip) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (g3.an > 0) gl.texParameterf(gl.TEXTURE_2D, 0x84FE, g3.an); ti.mip = true; }
         gl.uniform2f(U.uTz, ti.w, ti.h);
       }
-      gl.uniform1i(U.uTex, t ? ((fl & 2) ? 2 : 1) : 0);
+      gl.uniform1i(U.uTex, t ? ((fl & 2) ? 2 : 1) : 0); gl.uniform1f(U.uDf, (((fl >> 4) & 31) - 16) / 16);   // (0.10.1) LOD 디더 전환
       gl.drawArrays(gl.TRIANGLES, first, cnt);
     }
-    gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.uniform1f(U.uDf, 0);
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H);
   }
   let gctx = null; const au = { ctx: null, node: null, buf: 0, n: 0, paused: false };

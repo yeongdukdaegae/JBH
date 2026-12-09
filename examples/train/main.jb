@@ -1,10 +1,16 @@
 // 고가철도 기차 (Terra 예제 · 0.10.1) — 6 km 를 달리며 여섯 군계를 지나감: 사막 → 초원 → 호수 → 숲 → 산 (고개) → 설원
 //   지형 6 조각 (1000 × 600 × 1600 · terrain/<군계>-height.png 16 비트 + -splat.png) · 선로는 다리 기둥 위 · 카메라 = 기차 뒤에서 따라감
 //   왼쪽 위 = FPS · 끝까지 가면 처음으로 · glm.setGL() (GPU) 권장
+//   끌기 = 기차 둘레로 돌려 보기 · 휠 / 두 손가락 / Z · X = 확대 · 축소 (lib/pinchzoom.jbl) · R = 처음 시점 · M = 음악 끄기 / 켜기
+//   음악: music.mp3 (Dreaming — Inspiring Uplifting Piano · 로열티 프리) 를 끝없이 되풀이
 Use jawbreaker call jaw;
 Use obJector call oje;
 Use GLManager call glm;
 Use Terra call tra;
+Use Magellan call mag;
+Use soundMaster call sou;
+Use Canvas call can;
+Use pinchzoom call pz;
 
 // 선로 모양 (terrain 그림을 만든 생성기와 같은 식 · 땅은 선로 − 10 아래로 깎여 있음)
 func float trackZ(float x){
@@ -196,6 +202,26 @@ run{
     oje.setText([0, 0], "", "zone", 18, true, "#ffffff");
     oje.setTextNudge("zone", "top left");
     oje.nudgeObj("zone", [true, true], 12, 38);
+    oje.setText([0, 0], "끌기 = 돌려 보기 · 휠 / 두 손가락 / Z · X = 확대 · 축소 · R 처음 시점 · M 음악", "help", 15, false, "#eef3f6");
+    oje.setTextNudge("help", "top left");
+    oje.nudgeObj("help", [true, true], 12, 62);
+
+    // ── 음악 (끝없이 되풀이) ──
+    mag.importFile("music.mp3") save as ("song");
+    sou.setSpeaker("bgm");
+    sou.setFadein("bgm", 1500);
+    sou.repeatingPlay("bgm", "song", 0);
+    var int call music = 1;
+    var int call cool = 0;
+
+    // ── 카메라: 기차 앞쪽 한 점 둘레를 돎 (좌우 0 = 기차 뒤에서 앞을 봄) · 끌기 · 화살표 · 휠 ──
+    var float call cyaw = 0;
+    var float call cpit = 6;
+    var float call cdist = 105;
+    var int call held = 0;
+    var float call mx = 0;
+    var float call my = 0;
+    pz.setRange(0.3, 6);
 
     // ── 달리기 ──
     var float call head = -2900;                                     // 기관차 가운데 x
@@ -218,9 +244,40 @@ run{
             car(k, head - k * 16.2);
             k = k + 1;
         }
-        var float call bx = head - 3 * 16.2 - 26;                    // 카메라: 마지막 칸 뒤 · 위
-        var float call fx = head + 40;
-        oje.setCamera([bx, trackY(bx) + 9, trackZ(bx)], [fx, trackY(fx) + 3, trackZ(fx)]);
+        // 카메라: 끌기 = 돌리기 · 휠 / 두 손가락 / Z · X = 확대 · 축소 · R = 처음 시점
+        pz.update();
+        if [jaw.isKeyInput("z")]{ pz.setScale(pz.scale * 1.02); }
+        if [jaw.isKeyInput("x")]{ pz.setScale(pz.scale / 1.02); }
+        if [pz.pinching == 1]{ held = 0; }
+        if [can.ScreenClicked && pz.pinching == 0]{
+            if [held == 1]{
+                cyaw = cyaw - (can.MouseX - mx) * 0.4;
+                cpit = cpit + (can.MouseY - my) * 0.4;
+            }
+            held = 1;
+            mx = can.MouseX;
+            my = can.MouseY;
+        } else { held = 0; }
+        if [jaw.isKeyInput("left")]{ cyaw = cyaw - 1.5; }
+        if [jaw.isKeyInput("right")]{ cyaw = cyaw + 1.5; }
+        if [jaw.isKeyInput("up")]{ cpit = cpit + 1; }
+        if [jaw.isKeyInput("down")]{ cpit = cpit - 1; }
+        if [cpit > 85]{ cpit = 85; }
+        if [cpit < -5]{ cpit = -5; }
+        if [cool > 0]{ cool = cool - 1; }
+        if [jaw.isKeyInput("r") && cool == 0]{ cyaw = 0; cpit = 6; pz.setScale(1); cool = 15; }
+        if [jaw.isKeyInput("m") && cool == 0]{
+            music = 1 - music;
+            if [music == 1]{ sou.setVol("bgm", 255); } else { sou.setVol("bgm", 0); }
+            cool = 15;
+        }
+        var float call fx = head + 25;                               // 보는 곳: 기관차 25 m 앞 · 선로 위 3 m
+        var float call fy = trackY(fx) + 3;
+        var float call fz = trackZ(fx);
+        var float call hd = atan2(trackZ(fx + 5) - trackZ(fx - 5), 10);   // 선로 방향 (x 축에서 z 쪽으로 · 도)
+        var float call a = hd + 180 + cyaw;
+        var float call d = cdist / pz.scale;
+        oje.setCamera([fx + d * cos(cpit) * cos(a), fy + d * sin(cpit), fz + d * cos(cpit) * sin(a)], [fx, fy, fz]);
         frames = frames + 1;
         if [now - t0 >= 0.5]{
             obj.fps.Text = "FPS " + round(frames / (now - t0)) + " · 최저 " + round(1 / worst);
