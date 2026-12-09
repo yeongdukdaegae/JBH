@@ -213,9 +213,12 @@ static void vertW(const Terra *T, int i, int j, float *w) {
     double s = 0; for (int m = 0; m < 8; m++) { if (!T->L[m].img) w[m] = 0; s += w[m]; }
     if (s > 1e-6) for (int m = 0; m < 8; m++) w[m] = (float)(w[m] / s); else w[first] = 1;
 }
+static inline double ffl(double x) { double t = (double)(long long)x; return t > x ? t - 1 : t; }   /* (0.10.1) floor 를 libm 부르지 않고 (굽기에서 가장 자주 불림) */
 static inline void layLevel(const unsigned char *px, int W, int H, double u, double v, double *c) {   /* 한 단계: 반복 + 쌍선형 */
-    double x = (u - floor(u)) * W - 0.5, y = (v - floor(v)) * H - 0.5; int x0 = (int)floor(x), y0 = (int)floor(y); double a = x - x0, b = y - y0;
-    int x1 = x0 + 1, y1 = y0 + 1; x0 = ((x0 % W) + W) % W; x1 = ((x1 % W) + W) % W; y0 = ((y0 % H) + H) % H; y1 = ((y1 % H) + H) % H;
+    double x = (u - ffl(u)) * W - 0.5, y = (v - ffl(v)) * H - 0.5; int x0 = (int)(x + 1.0) - 1, y0 = (int)(y + 1.0) - 1; double a = x - x0, b = y - y0;   /* x ≥ −0.5 → 자름으로 floor */
+    int x1 = x0 + 1, y1 = y0 + 1;
+    if (!(W & (W - 1)) && !(H & (H - 1))) { x0 &= W - 1; x1 &= W - 1; y0 &= H - 1; y1 &= H - 1; }   /* 2 의 거듭제곱 (내장 · 밉맵 단계) = 나머지 대신 마스크 */
+    else { if (x0 < 0) x0 += W; if (y0 < 0) y0 += H; if (x1 >= W) x1 -= W; if (y1 >= H) y1 -= H; if (x0 >= W) x0 -= W; if (y0 >= H) y0 -= H; }
     const unsigned char *p00 = px + ((size_t)y0 * W + x0) * 4, *p10 = px + ((size_t)y0 * W + x1) * 4, *p01 = px + ((size_t)y1 * W + x0) * 4, *p11 = px + ((size_t)y1 * W + x1) * 4;
     for (int q = 0; q < 3; q++) c[q] = (p00[q] * (1 - a) + p10[q] * a) * (1 - b) + (p01[q] * (1 - a) + p11[q] * a) * b;
 }

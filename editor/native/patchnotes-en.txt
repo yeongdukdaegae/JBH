@@ -1,5 +1,6 @@
 0.10.1
 Added
+· CPU: terrain texture baking reads layer images about 1.5× faster (floor without a library call · power-of-two sizes use a mask instead of modulo · identical pixels)
 · Memory: mp3 files longer than 20 s are decoded while playing instead of all at once (a 6-minute song: about 64 MB → tens of KB · same sound, starts sooner)
 · Wall grass: grass layers painted on cliffs · walls grow by surface area, blades lean out from the wall
 · dis.setVsync(bit) · oje.setVsync(bit): turn display-rate sync off · on (off = draws at jaw.setFps)
