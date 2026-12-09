@@ -45,7 +45,7 @@ static void optRead(void) { if (!H->optGet) return; O_FLOW = opt(L"styler.flow")
 
 /* ---------------------------------------------------------------- 그림 재료 */
 enum { K_RUN, K_FUNC, K_CLASS, K_FILE };
-typedef struct { wchar_t txt[96]; int line, depth, kind, tgt; } Row;   /* tgt = goTo 가 가는 줄 (같은 카드의 줄 번호 · 없으면 -1) */            /* 카드 안의 한 줄 (if · loop · else …) */
+typedef struct { wchar_t txt[96]; int line, depth, kind, tgt, ext; RECT xr; } Row;   /* ext = 바깥 파일 (setup · deBug · sendto · extends "파일") 의 EXTP 번호 · 없으면 -1 · xr = 그 이름표 자리 (그림 좌표) */   /* tgt = goTo 가 가는 줄 (같은 카드의 줄 번호 · 없으면 -1) */            /* 카드 안의 한 줄 (if · loop · else …) */
 typedef struct {
     int kind, line, end, nrow, row0; wchar_t name[64], sig[160];
     int x, y, w, h, lane;                                                   /* 그린 자리 */
@@ -61,6 +61,8 @@ static Row R[MAXR]; static int NR;
 static Edge E[MAXE]; static int NE;
 static wchar_t LIBS[24][48], LIBP[24][MAX_PATH]; static int NLIB; static RECT CHIP[24];   /* 코드: Use 한 라이브러리 (LIBP = Use "경로" 의 경로) · 이름표 자리 */
 static wchar_t HEAD[160], NOTE[200];
+#define MAXX 64
+static wchar_t EXTP[MAXX][MAX_PATH], EXTN[MAXX][64]; static int NEXT_;   /* 코드: 바깥 파일로 가는 줄 (setup("x.jb") …) → 그 파일의 전체 경로 · 보일 이름 */
 static int LSTART[20000], NLINE;                                          /* 줄 → 글자 위치 (누르면 그 줄로) */
 static wchar_t LIBA[24][48];                                              /* 코드: Use … call 별칭 (우클릭 강조) */
 typedef struct { int a, b; } UEdge; static UEdge UE[MAXE]; static int NUE;  /* 프로젝트: Use 연결 (화살표는 안 그림 · 우클릭 강조에만) */
@@ -84,7 +86,7 @@ static int nodeAdd(int kind, int line, const wchar_t *name, const wchar_t *sig) 
 static void rowAdd(int node, int line, int depth, const wchar_t *t) {
     if (!O_FLOW) return;
     if (node < 0 || NR >= MAXR || N[node].nrow >= 40) return;
-    Row *r = &R[NR++]; r->line = line; r->depth = depth; r->tgt = -1; r->kind = 0; wcsncpy(r->txt, t, 95); r->txt[95] = 0; N[node].nrow++;
+    Row *r = &R[NR++]; r->line = line; r->depth = depth; r->tgt = -1; r->kind = 0; r->ext = -1; SetRectEmpty(&r->xr); wcsncpy(r->txt, t, 95); r->txt[95] = 0; N[node].nrow++;
 }
 static void edgeAdd(int a, int b, int kind) {
     if (a < 0 || b < 0 || NE >= MAXE) return;
@@ -190,7 +192,7 @@ static int flowAt(const wchar_t *c, wchar_t *o, int lang) {   /* 갈래 줄 → 
     for (int i = 0; K[i]; i++) if (startsW(p, K[i])) { trimTo(o, p, 90); size_t L = wcslen(o); if (lang == 2 && L && o[L - 1] == L':') o[L - 1] = 0; return 1; }
     if (lang == 0) {   /* JB: 갈래 말고도 흐름이 바뀌는 jaw 명령 */
         static const wchar_t *JW[] = {L"jaw.setup", L"jaw.deBug", L"jaw.extends", L"jaw.goTo", L"sendtoScene", L"jaw.terminate", NULL};
-        int gl = callAt(p, L"goTo") || callAt(p, L"label");   /* goTo(줄 · "라벨") · label("라벨") — 별칭 없이 써도 */
+        int gl = callAt(p, L"goTo") || callAt(p, L"label") || callAt(p, L"setup") || callAt(p, L"deBug") || callAt(p, L"extends") || callAt(p, L"sendto");   /* goTo(줄 · "라벨") · label("라벨") · setup("파일") … — 별칭 없이 써도 */
         for (int i = 0; JW[i] || gl; i++) if (gl || wcsstr(p, JW[i])) { trimTo(o, p, 90); size_t L = wcslen(o); if (L && o[L - 1] == L';') o[L - 1] = 0; return 1; }
     }
     return 0;
@@ -203,7 +205,7 @@ static int groupAt(const wchar_t *s, wchar_t *o) {   /* //styler.group = 이름 
 static int indentOf(const wchar_t *s) { int n = 0; for (; *s == L' ' || *s == L'\t'; s++) n += *s == L'\t' ? 4 : 1; return n; }
 
 static void buildCode(void) {
-    NN = NR = NE = NLIB = NUE = 0; HEAD[0] = NOTE[0] = 0;
+    NN = NR = NE = NLIB = NUE = NEXT_ = 0; HEAD[0] = NOTE[0] = 0;
     const wchar_t *path = H->file(); int lang = langOf(path);
     if (!path[0]) { wcscpy(NOTE, T(L"NO_TAB")); return; }
     { const wchar_t *b = wcsrchr(path, L'\\'); wcsncpy(HEAD, b ? b + 1 : path, 159); }
@@ -263,6 +265,20 @@ static void buildCode(void) {
         else if (*g == L'"') { wchar_t nm[64]; int m = 0; g++; while (*g && *g != L'"' && m < 63) nm[m++] = *g++; nm[m] = 0;
             for (int j = 0; j < N[a].nrow && to < 0; j++) { const wchar_t *lb = callAt(R[N[a].row0 + j].txt, L"label"); if (lb) { lb = skipWs(lb + 1); if (*lb == L'"' && !wcsncmp(lb + 1, nm, m) && lb[1 + m] == L'"') to = R[N[a].row0 + j].line; } } }
         for (int j = 0; j < N[a].nrow; j++) if (to >= 0 && R[N[a].row0 + j].line == to && j != k) { r->tgt = j; R[N[a].row0 + j].kind = 2; break; }
+    }
+    /* 바깥 파일 화살표 (사용자): setup("x.jb") · deBug · sendto · extends "파일" 줄 → 카드 오른쪽 밖으로 · 이름표를 누르면 그 파일을 엶 (프로젝트 폴더 기준 · 없으면 지금 파일의 폴더 기준) */
+    if (lang == 0) { const wchar_t *pr = H->project(); wchar_t dir[MAX_PATH]; wcsncpy(dir, path, MAX_PATH - 1); dir[MAX_PATH - 1] = 0; { wchar_t *b = wcsrchr(dir, L'\\'); if (b) *b = 0; }
+        static const wchar_t *XW[] = {L"setup", L"deBug", L"sendto", L"extends", NULL};
+        for (int i = 0; i < NR && NEXT_ < MAXX; i++) { Row *r = &R[i]; if (r->kind == 1) continue;
+            for (int w = 0; XW[w]; w++) { const wchar_t *at = callAt(r->txt, XW[w]); wchar_t q[MAX_PATH]; if (!at || !quoted(at, q, MAX_PATH) || !q[0]) continue;
+                for (wchar_t *z = q; *z; z++) if (*z == L'/') *z = L'\\';
+                wchar_t full[MAX_PATH] = L"", t2[MAX_PATH]; const wchar_t *base[2] = {pr, dir};
+                for (int bi = 0; bi < 2 && !full[0]; bi++) { if (!base[bi] || !base[bi][0]) continue; _snwprintf(t2, MAX_PATH, L"%ls\\%ls", base[bi], q); t2[MAX_PATH - 1] = 0;
+                    if (!wcsrchr(q, L'.')) wcsncat(t2, L".jb", MAX_PATH - 1 - wcslen(t2));
+                    wchar_t g[MAX_PATH]; if (GetFullPathNameW(t2, MAX_PATH, g, NULL) && GetFileAttributesW(g) != INVALID_FILE_ATTRIBUTES) wcscpy(full, g); }
+                int e = NEXT_++; wcscpy(EXTP[e], full); { const wchar_t *bn = wcsrchr(q, L'\\'); wcsncpy(EXTN[e], bn ? bn + 1 : q, 63); EXTN[e][63] = 0; }
+                r->ext = e; if (!r->kind) r->kind = 3; break; }
+        }
     }
     /* 부르기: 카드 몸에 다른 카드 이름( 가 있으면 */
     for (int a = 0; a < NN; a++) for (int i = N[a].line + 1; i <= N[a].end && i < n; i++) {
@@ -635,7 +651,16 @@ static void drawCode(HDC dc, int W) {
             wchar_t a[96]; wcsncpy(a, r->txt, kw); a[kw] = 0;
             HGDIOBJ o = SelectObject(dc, FC); SIZE z; GetTextExtentPoint32W(dc, a, kw, &z); SelectObject(dc, o);
             text(dc, FC, kc, ix, ry, n->w, S(19), a, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-            text(dc, FC, cdm, ix + z.cx, ry, n->x + n->w - S(10) - gres - ix - z.cx, S(19), r->txt + kw, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            int xw = 0;   /* 바깥 파일 이름표: 줄 오른쪽 · 점선 화살표가 카드 밖 (부르기 줄 자리) 으로 나감 · 누르면 그 파일 */
+            if (r->ext >= 0) { const wchar_t *nm = EXTN[r->ext]; HGDIOBJ o2 = SelectObject(dc, FS); SIZE zz; GetTextExtentPoint32W(dc, nm, (int)wcslen(nm), &zz); SelectObject(dc, o2);
+                int ok = EXTP[r->ext][0] != 0, bw = zz.cx + S(24); if (bw > n->w / 2) bw = n->w / 2; int bx = n->x + n->w - S(10) - gres - bw, by = ry + S(2);
+                int hv = HOV == -100000 - (int)(r - R); COLORREF xc = ok ? C(JDH_C_STRING) : C(JDH_C_DIM); if (dim) xc = mixC(bg, xc, 40);
+                box(dc, bx, by, bw, S(15), hv ? mixC(pn, xc, 22) : mixC(pn, xc, 8), xc, S(4));
+                text(dc, FS, xc, bx + S(5), by, S(14), S(15), L"\x2197", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+                text(dc, FS, xc, bx + S(18), by, bw - S(21), S(15), nm, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+                int ya = by + S(7); line(dc, bx + bw, ya, n->x + n->w + S(14), ya, xc, PS_DASH, 1); arrowHead(dc, n->x + n->w + S(18), ya, 2, xc);
+                SetRect(&r->xr, bx, by - y0, bx + bw, by + S(15) - y0); xw = bw + S(6); }
+            text(dc, FC, cdm, ix + z.cx, ry, n->x + n->w - S(10) - gres - xw - ix - z.cx, S(19), r->txt + kw, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
             ry += S(19);
         }
         /* goTo 화살표: 카드 오른쪽 안에서 돌아 대상 줄로 (여럿이면 한 칸씩 안으로) · 오른쪽 바깥은 부르기 줄 자리 */
@@ -817,6 +842,7 @@ static void rebuild(void) {
 static unsigned long textSum(void) { wchar_t *t = H->text(); if (!t) return 0; unsigned long h = 5381; for (wchar_t *p = t; *p; p++) h = h * 33 + *p; H->free(t); return h ^ (unsigned long)(uintptr_t)H->file(); }
 static int hitNode(int x0, int y0) { int x = (int)((x0 + LEFT) / Z), y = (int)((y0 - S(64) + TOP) / Z);   /* 창 좌표 → 그림 좌표 */
     if (MODE == 0) for (int i = 0; i < NLIB; i++) if (x >= CHIP[i].left && x < CHIP[i].right && y >= CHIP[i].top && y < CHIP[i].bottom) return -2 - i;   /* Use 이름표 */
+    if (MODE == 0) for (int i = 0; i < NR; i++) if (R[i].ext >= 0 && x >= R[i].xr.left && x < R[i].xr.right && y >= R[i].xr.top && y < R[i].xr.bottom) return -100000 - i;   /* 바깥 파일 이름표 */
     for (int i = 0; i < NN; i++) if (N[i].y > -50000 && x >= N[i].x && x < N[i].x + N[i].w && y >= N[i].y && y < N[i].y + N[i].h) return i; return -1; }
 static void goLine(int ln) {   /* 지금 글에서 그 줄의 처음으로 (도식을 지은 뒤 글이 바뀌었을 수 있어 줄 위치만 다시 셈) */
     wchar_t *t = H->text(); if (!t) return; static wchar_t *L[20000]; splitLines(t, L, 20000); H->free(t);
@@ -851,6 +877,11 @@ static void libOpen(int i) {   /* Use 이름표 → 그 라이브러리 파일 (
     else libOpenRec(pr, LIBS[i], out, 0);
     if (out[0] && GetFileAttributesW(out) != INVALID_FILE_ATTRIBUTES) H->open(out);
     else { wchar_t m[160]; _snwprintf(m, 160, T(L"BUILTIN"), LIBS[i]); H->status(m); }
+}
+static void extOpen(int ri) {   /* 바깥 파일 이름표 → 그 파일을 엶 (도식은 그 파일의 코드 보기로 바뀜) · 없는 파일은 상태 줄에 알림 */
+    if (ri < 0 || ri >= NR || R[ri].ext < 0) return; int e = R[ri].ext;
+    if (EXTP[e][0]) { H->open(EXTP[e]); return; }
+    wchar_t m[200]; _snwprintf(m, 200, T(L"NO_FILE"), EXTN[e]); m[199] = 0; H->status(m);
 }
 /* ---------------------------------------------------------------- 모두 표시 · 검색 (0.9.6a) */
 static void showAll(void) {   /* 숨김 · 이름 거르기 · 우클릭 (관련 노드만 · 라이브러리 강조) 을 모두 풂 */
@@ -972,7 +1003,7 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         { RECT tr, th; if (sbRectsH(&tr, &th) && y >= tr.top && x < tr.right) {   /* 가로 스크롤 막대 */
             if (x < th.left || x >= th.right) { int vis = tr.right - tr.left, tl = th.right - th.left, span = vis - tl; if (span > 0) LEFT = (int)((long long)(x - tl / 2) * (contW() - vis) / span); clampTop(); }
             SBDRAGH = LEFT; SBX0 = x; SetCapture(h); InvalidateRect(h, NULL, FALSE); return 0; } }
-        int k = hitNode(x, y); if (k <= -2) { libOpen(-2 - k); return 0; } if (k < 0) { PAN = 1; PANX = x; PANY = y; PANL = LEFT; PANT = TOP; SetCapture(h); SetCursor(LoadCursor(NULL, IDC_SIZEALL)); return 0; }
+        int k = hitNode(x, y); if (k <= -100000) { extOpen(-100000 - k); return 0; } if (k <= -2) { libOpen(-2 - k); return 0; } if (k < 0) { PAN = 1; PANX = x; PANY = y; PANL = LEFT; PANT = TOP; SetCapture(h); SetCursor(LoadCursor(NULL, IDC_SIZEALL)); return 0; }
         if (MODE == 1) { H->open(N[k].path); return 0; }
         /* 코드: 카드 안의 줄을 누르면 그 줄 · 머리면 카드 첫 줄 */
         int yy = (int)((y - S(64) + TOP) / Z), ln = N[k].line, ry = N[k].y + S(28) + (N[k].sig[0] ? S(18) : 0) + (N[k].nrow ? S(4) : 0);
@@ -986,6 +1017,7 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             else { FOC[MODE][0] = 0; H->status(T(L"FOC_OFF")); }
             rebuild(); return 0; }
         if (k == -1 && FOC[MODE][0]) { FOC[MODE][0] = 0; H->status(T(L"FOC_OFF")); rebuild(); }
+        if (k <= -100000) return 0;
         if (MODE == 0 && k <= -2) { int c = -2 - k; wcscpy(key, LIBA[c][0] ? LIBA[c] : LIBS[c]); wcscpy(nm, LIBS[c]); }
         else if (MODE == 1 && k >= 0 && N[k].depth == -2) { wcscpy(key, N[k].path); wcscpy(nm, N[k].name); }
         if (key[0] && !(LIBHLM == MODE && !_wcsicmp(LIBHL, key))) { wcscpy(LIBHL, key); LIBHLM = MODE; wchar_t m[200]; _snwprintf(m, 200, T(L"HL_ON"), nm); m[199] = 0; H->status(m); }
