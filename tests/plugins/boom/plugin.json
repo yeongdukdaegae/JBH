@@ -1,0 +1,10 @@
+{
+    "id": "boom",
+    "name": "boom",
+    "version": "1.0",
+    "author": "JawBreaker",
+    "description": "시험용 — init 에서 일부러 멈춤 (플러그인 크래시 → 자동 끄기 시험 · tests/ci/dev/20-jbdev.ps1)",
+    "api": 2,
+    "jdhMin": "0.10.0",
+    "dll": "boom.dll"
+}

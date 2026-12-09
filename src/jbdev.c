@@ -4224,11 +4224,77 @@ static void plBundled(void) {
     }
     if (changed) writeFileA(lp, out, (DWORD)on);
 }
+/* (0.10.1) 플러그인이 Dev. 를 멈추게 하면 그 플러그인을 저절로 끔
+ *   ① 멈춤 처리기 (SetUnhandledExceptionFilter): 멈춘 자리부터 호출 스택을 거슬러 올라가며 (x64 unwind 정보 · 64 단까지) 처음 만나는 플러그인 DLL = 원인
+ *      → %APPDATA%\JDH\plugins-crash.txt 에 그 id 를 덧붙임 (처리기 안에서는 힙 · 잠금을 쓰지 않음: 미리 만든 경로 · 스택 버퍼 · CreateFile 만)
+ *      · Dev. 코드에서 멈췄어도 그 위에 플러그인이 부른 자리가 있으면 그 플러그인 (예: 플러그인이 잘못된 값으로 HOST 함수를 부름)
+ *      · 스택 어디에도 플러그인이 없으면 아무것도 끄지 않음 (Dev. 자체의 버그)
+ *   ② 불러오기 지킴: LoadLibrary (DllMain) · jdh_plugin_init 을 부르기 전에 plugins-loading.txt 에 id → 끝나면 지움
+ *      (처리기가 못 잡는 멈춤 · 끝없이 도는 init 을 작업 관리자로 끈 것도 다음에 앎)
+ *   다음에 열 때 (plLoadAll · 안전 모드에서도): 두 파일의 id 를 끄고 (그 자식도) plugins.txt 에 저장 · 알림 · 두 파일을 지움 — 다시 켜는 것은 「플러그인 적용」 */
+static wchar_t PLCRASH_P[MAX_PATH], PLLOAD_P[MAX_PATH];
+static LPTOP_LEVEL_EXCEPTION_FILTER plPrevFilter;
+static void plCrashPaths(void) {
+    wchar_t a[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); PLCRASH_P[0] = PLLOAD_P[0] = 0; if (!n || n >= MAX_PATH - 40) return;
+    _snwprintf(PLCRASH_P, MAX_PATH, L"%ls\\JDH\\plugins-crash.txt", a); PLCRASH_P[MAX_PATH - 1] = 0;
+    _snwprintf(PLLOAD_P, MAX_PATH, L"%ls\\JDH\\plugins-loading.txt", a); PLLOAD_P[MAX_PATH - 1] = 0;
+}
+static int plOwnerOf(DWORD64 pc) {   /* 그 주소가 든 DLL 이 불러온 플러그인이면 번호 · 아니면 -1 */
+    HMODULE m = NULL;
+    if (!pc || !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(ULONG_PTR)pc, &m) || !m) return -1;
+    for (int i = 0; i < NPLG; i++) if (PLG[i].mod == m) return i;
+    return -1;
+}
+static void plMarkName(const wchar_t *path, const wchar_t *name, int append) {   /* 한 줄 = id (UTF-8) · 처리기에서도 부름: 힙 없음 */
+    if (!path[0]) return; char u[200]; int k = WideCharToMultiByte(CP_UTF8, 0, name, -1, u, 198, NULL, NULL); if (k <= 1) return; u[k - 1] = '\n';
+    HANDLE f = CreateFileW(path, append ? FILE_APPEND_DATA : GENERIC_WRITE, 0, NULL, append ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return; DWORD wr; WriteFile(f, u, (DWORD)k, &wr, NULL); FlushFileBuffers(f); CloseHandle(f);
+}
+static LONG WINAPI plCrashFilter(EXCEPTION_POINTERS *ep) {
+    static volatile LONG once;
+    if (!InterlockedExchange(&once, 1)) {
+        int who = -1;
+#ifdef _WIN64
+        CONTEXT c = *ep->ContextRecord; NT_TIB *tib = (NT_TIB *)NtCurrentTeb();
+        DWORD64 lo = (DWORD64)(ULONG_PTR)tib->StackLimit, hi = (DWORD64)(ULONG_PTR)tib->StackBase;
+        for (int f = 0; f < 64 && c.Rip; f++) {
+            if ((who = plOwnerOf(c.Rip)) >= 0) break;
+            DWORD64 base = 0; PRUNTIME_FUNCTION fe = RtlLookupFunctionEntry(c.Rip, &base, NULL);
+            if (fe) { PVOID hd = NULL; DWORD64 est = 0; RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, c.Rip, fe, &c, &hd, &est, NULL); }
+            else { if (c.Rsp < lo || c.Rsp + 8 > hi) break; c.Rip = *(DWORD64 *)(ULONG_PTR)c.Rsp; c.Rsp += 8; }   /* 잎 함수 (unwind 정보 없음): 돌아갈 주소 = 스택 맨 위 */
+            if (c.Rsp < lo || c.Rsp > hi) break;
+        }
+#else
+        who = plOwnerOf((DWORD64)(ULONG_PTR)ep->ExceptionRecord->ExceptionAddress);   /* 32 비트: 멈춘 자리만 */
+#endif
+        if (who >= 0) plMarkName(PLCRASH_P, PLG[who].name, 1);
+        if (SELFTEST) TerminateProcess(GetCurrentProcess(), 3);   /* 시험: 오류 보고 창 없이 끝남 */
+    }
+    return plPrevFilter ? plPrevFilter(ep) : EXCEPTION_CONTINUE_SEARCH;   /* 원래대로 (Windows 오류 보고) */
+}
+static void plCrashApply(void) {   /* 지난번에 멈추게 한 플러그인을 끔 */
+    const wchar_t *ps[2] = {PLCRASH_P, PLLOAD_P}; wchar_t names[600]; names[0] = 0; int off = 0;
+    for (int j = 0; j < 2; j++) {
+        if (!ps[j][0]) continue; DWORD n = 0; char *b = readFileA(ps[j], &n); if (!b) continue;
+        for (char *ln = b, *nx; ln && *ln; ln = nx) {
+            nx = strchr(ln, '\n'); if (nx) *nx++ = 0; size_t L = strlen(ln); while (L && (ln[L - 1] == '\r' || ln[L - 1] == ' ')) ln[--L] = 0; if (!L) continue;
+            wchar_t w[64]; MultiByteToWideChar(CP_UTF8, 0, ln, -1, w, 64); w[63] = 0; int k = plFind(w);
+            if (k < 0 || !PLG[k].on) continue;
+            PLG[k].on = 0; off++; if (names[0]) wcsncat(names, L", ", 599 - wcslen(names)); wcsncat(names, PLG[k].title[0] ? PLG[k].title : PLG[k].name, 599 - wcslen(names));
+        }
+        free(b); DeleteFileW(ps[j]);
+    }
+    if (!off) return;
+    plCascadeOff(); plSaveList();   /* 부모를 끄면 자식도 */
+    if (SELFTEST) logLine(L"[selftest] plugin crash off=%ls", names);
+    msgf(MB_ICONWARNING, T(S_PL_CRASHOFF), names);
+}
 static void plLoadAll(void) {
     plApplyNew();
     plRemovePending();
     plBundled();
     plScan();
+    plCrashPaths(); plCrashApply();
     int any = 0; for (int i = 0; i < NPLG; i++) any |= PLG[i].on;
     if (!any) return;
     if (NOPLUG || GetKeyState(VK_SHIFT) < 0) { logLine(L"%ls", T(SAFE ? S_SAFE_HINT : S_PL_SAFE)); if (SAFE) status(L"%ls", T(S_SAFE_HINT)); return; }
@@ -4241,15 +4307,18 @@ static void plLoadAll(void) {
     HOST.option = phOption; HOST.optGet = phOptGet; HOST.sideMax = phSideMax;
     HOST.lang = phLang; HOST.tr = phTr; HOST.setting = phSetting;
     HOST.below = phBelow; HOST.belowOn = phBelowOn;   /* 폴더 아래 창 (0.9.7a) */   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
+    plPrevFilter = SetUnhandledExceptionFilter(plCrashFilter);   /* (0.10.1) 플러그인이 멈추게 하면 다음에 열 때 끔 */
     for (int i = 0; i < NPLG; i++) {
         Plug *p = &PLG[i]; if (!p->on) continue;
         if (p->verBad) { logLine(T(S_PL_SKIPVER), p->name, JDH_VER_W, p->range); continue; }   /* 지원 Dev. 판 밖 (0.9.5a) */
         if (p->parent[0]) { int q = plFind(p->parent); if (q < 0 || !PLG[q].mod) { logLine(T(S_PL_NOPARENT), p->name, p->parent); continue; } }   /* 위계: 부모가 먼저 (plOrder 차례) 불러와져야 */
+        plMarkName(PLLOAD_P, p->name, 0);   /* (0.10.1) 불러오는 중 — 여기서 멈추면 다음에 열 때 끔 */
         p->mod = LoadLibraryExW(p->path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);   /* 플러그인 폴더의 다른 DLL 도 찾음 */
-        if (!p->mod) { logLine(T(S_PL_FAIL), p->name, L"LoadLibrary"); continue; }
+        if (!p->mod) { DeleteFileW(PLLOAD_P); logLine(T(S_PL_FAIL), p->name, L"LoadLibrary"); continue; }
         int (*init)(const JdhHost *) = (int (*)(const JdhHost *))(void *)GetProcAddress(p->mod, "jdh_plugin_init");
-        if (!init) { logLine(T(S_PL_FAIL), p->name, L"jdh_plugin_init"); FreeLibrary(p->mod); p->mod = NULL; continue; }
-        if (!init(&HOST)) { logLine(T(S_PL_FAIL), p->name, L"init = 0"); FreeLibrary(p->mod); p->mod = NULL; continue; }
+        if (!init) { DeleteFileW(PLLOAD_P); logLine(T(S_PL_FAIL), p->name, L"jdh_plugin_init"); FreeLibrary(p->mod); p->mod = NULL; continue; }
+        int okInit = init(&HOST); DeleteFileW(PLLOAD_P);
+        if (!okInit) { logLine(T(S_PL_FAIL), p->name, L"init = 0"); FreeLibrary(p->mod); p->mod = NULL; continue; }
         p->stop = (void (*)(void))(void *)GetProcAddress(p->mod, "jdh_plugin_stop");
         NPLOAD++; logLine(T(S_PL_LOADED), p->name);
     }
