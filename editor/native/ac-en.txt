@@ -139,6 +139,11 @@ Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · list o
 Store	append	builtin	("모음", 값)	append($0);	Store · append at the end
 Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · everything appended
 Store	clear	builtin	("모음")	clear("$0");	Store · clear the collection
+Store	itemsRange	builtin	("모음", 시작, 개수) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · part of what was appended (from 1 · negative = from the end)
+Store	keysRange	builtin	("모음", 시작, 개수) as ("compound 변수")	keysRange("$0", 1, 20);	Store · part of the key list (from 1 · negative = from the end)
+Store	itemAt	builtin	("모음", 번호) as ("변수")	itemAt("$0", -1);	Store · one appended item (-1 = last · default if missing)
+Store	update	builtin	("모음", "키", "이름", 값)	update($0);	Store · change one field of a [[name, value], …] value
+Store	flush	builtin	("모음")	flush("$0");	Store · make sure it is on disk (EXE)
 Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · host · open a serial room (EXE · APK)
 Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · join with a serial
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · host · a room code (10 chars)

@@ -316,7 +316,13 @@ L=await run(fs.readFileSync(ROOT+'/tests/fixtures/store-main.jb','utf8'),300);
  ok(keys.some(k=>k.endsWith('.users'))&&keys.some(k=>k.endsWith('.log')),'store: kept in browser storage: '+keys.join(' '));
  L=await run('Use jawbreaker call jaw;\nUse Store call db;\nrun{\n    var int call k = 0;\n    db.get("users", "kim") as ("k");\n    print("again kim=" + k + " n=" + db.length("log"));\n}\n',300);
  ok(L.includes('again kim=8 n=2'),'store: the next run reads it back: '+L.join(' | '));}
-for(const [body,want] of [['db.set("a b", "k", 1);','저장 모음 이름은 글자'],['var int call v = 0;\n    db.keys("u") as ("v");','keys 는 compound 변수에 넣습니다'],['db.set("u", "k", 1) as ("x");','as 없이 씁니다']]){
+// (0.10.1) 일부만 · 한 칸만 · 큰 모음 — EXE (CI) 와 같은 줄
+L=await run(fs.readFileSync(ROOT+'/tests/fixtures/store2-main.jb','utf8'),1500);
+{const ST=['ir=[20, 30]','neg=[30, 40]','kr=["k6", "k7", "k9"]','at=40','at9=0','u1=[["title", "hi"], ["views", 2], ["likes", 5]]','u2=[["views", 7]]','big=1499'];
+ ok(ST.every(e=>L.includes(e)),'store ranges · update: same lines as the EXE: '+ST.filter(e=>!L.includes(e)).join(' | '));
+ L=await run(fs.readFileSync(ROOT+'/tests/fixtures/store2-again.jb','utf8'),300);
+ ok(L.includes('again big=1499 has8=0 k7=seven last=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1499 u1=[["title", "hi"], ["views", 2], ["likes", 5]] q=4'),'store ranges · update: the next run reads it back: '+L.join(' | '));}
+for(const [body,want] of [['db.set("a b", "k", 1);','저장 모음 이름은 글자'],['var int call v = 0;\n    db.keys("u") as ("v");','keys 는 compound 변수에 넣습니다'],['db.set("u", "k", 1) as ("x");','as 없이 씁니다'],['var compound call c = [];\n    db.itemsRange("u", 0, 3) as ("c");','번호는 1 부터입니다'],['db.set("u", "n", 3);\n    db.update("u", "n", "x", 1);','db.update 는'],['var int call v = 0;\n    db.keysRange("u", 1, 2) as ("v");','keysRange 는 compound 변수에 넣습니다']]){
   L=await run('Use jawbreaker call jaw;\nUse Store call db;\nrun{\n    '+body+'\n}\n',300);
   ok(L.some(x=>x.includes(want)),'store error: '+want);
 }

@@ -139,6 +139,11 @@ Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · 키 �
 Store	append	builtin	("모음", 값)	append($0);	Store · 맨 뒤에 쌓음
 Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · 쌓인 것 모두
 Store	clear	builtin	("모음")	clear("$0");	Store · 모음을 모두 지움
+Store	itemsRange	builtin	("모음", 시작, 개수) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · 쌓인 것의 일부 (1 부터 · 음수 = 뒤에서)
+Store	keysRange	builtin	("모음", 시작, 개수) as ("compound 변수")	keysRange("$0", 1, 20);	Store · 키 목록의 일부 (1 부터 · 음수 = 뒤에서)
+Store	itemAt	builtin	("모음", 번호) as ("변수")	itemAt("$0", -1);	Store · 쌓인 것 하나 (-1 = 마지막 · 없으면 기본값)
+Store	update	builtin	("모음", "키", "이름", 값)	update($0);	Store · [[이름, 값], …] 값의 한 칸만 바꿈
+Store	flush	builtin	("모음")	flush("$0");	Store · 디스크까지 확실히 씀 (EXE)
 Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · 방장 · 일련번호 방을 엶 (EXE · APK)
 Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · 일련번호로 들어감
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 방장 · 방 코드 (10자)

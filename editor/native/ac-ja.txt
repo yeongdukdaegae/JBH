@@ -139,6 +139,11 @@ Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · キー
 Store	append	builtin	("모음", 값)	append($0);	Store · 末尾に積む
 Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · 積んだものすべて
 Store	clear	builtin	("모음")	clear("$0");	Store · コレクションをすべて削除
+Store	itemsRange	builtin	("모음", 시작, 개수) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · 積んだものの一部 (1 から · 負数 = 後ろから)
+Store	keysRange	builtin	("모음", 시작, 개수) as ("compound 변수")	keysRange("$0", 1, 20);	Store · キー一覧の一部 (1 から · 負数 = 後ろから)
+Store	itemAt	builtin	("모음", 번호) as ("변수")	itemAt("$0", -1);	Store · 積んだもの 1 つ (-1 = 最後 · なければ既定値)
+Store	update	builtin	("모음", "키", "이름", 값)	update($0);	Store · [[名前, 値], …] の値の 1 項目だけ変更
+Store	flush	builtin	("모음")	flush("$0");	Store · 確実にディスクへ (EXE)
 Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · ホスト · シリアル番号の部屋を開く (EXE · APK)
 Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · シリアル番号で入る
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · ホスト · 部屋コード (10 文字)

@@ -139,6 +139,11 @@ Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · 键列
 Store	append	builtin	("모음", 값)	append($0);	Store · 追加到末尾
 Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · 所有追加的内容
 Store	clear	builtin	("모음")	clear("$0");	Store · 清空集合
+Store	itemsRange	builtin	("모음", 시작, 개수) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · 追加内容的一部分 (从 1 开始 · 负数 = 从末尾)
+Store	keysRange	builtin	("모음", 시작, 개수) as ("compound 변수")	keysRange("$0", 1, 20);	Store · 键列表的一部分 (从 1 开始 · 负数 = 从末尾)
+Store	itemAt	builtin	("모음", 번호) as ("변수")	itemAt("$0", -1);	Store · 一条追加内容 (-1 = 最后 · 没有则为默认值)
+Store	update	builtin	("모음", "키", "이름", 값)	update($0);	Store · 只改 [[名称, 值], …] 值中的一项
+Store	flush	builtin	("모음")	flush("$0");	Store · 确实写到磁盘 (EXE)
 Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · 房主 · 开序列号房间 (EXE · APK)
 Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · 用序列号加入
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 房主 · 房间代码 (10 个字符)
