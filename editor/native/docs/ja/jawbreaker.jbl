@@ -129,6 +129,26 @@
 //       party.add(["フシギダネ", 45, [3, 3]]);  party[1] = ["ライチュウ", 60, [0, 0]];   party[1][2] = party[1][2] - 10;
 //       var compound call bag = [];         [] = 空のリスト · compound
 //
+// ── ユーザー定義型 (Type · 0.10.1) ──
+//   Type Vec{ var float call x; var float call y; }          フィールドは var 型 call 名前; (既定値: = 値)
+//   Type Monster{
+//       var string call name = "slime";   var int call hp = 30;
+//       var Vec call pos = Vec(1.5, 2);   var list call tags = ["a"];   var compound call bag = [];
+//   }
+//   var Monster call m;                 フィールドごとに既定値 (書かなければ 0 / "" / [] / 0 行列 / その型の既定値)
+//   var Monster call o = Monster("orc", 80);   フィールドの順に · 足りない分は既定値 · Monster() = すべて既定値
+//   o.hp = o.hp - 5;   o.pos.x = 10;   o.tags[2] = "boss";   print("%o.name%");
+//   · 型の名前はプロジェクト全体で一つ · どの .jb · .jbl で作っても全ファイルで使える (大文字で始めるのを推奨)
+//   · フィールド名 · 型は実行前に検査 (o.hpp · o.hp = "x" は赤線) · フィールドの既定値には数値 · 文字 · [ ] · 計算 · 他の型の作成のみ
+//   · 値としてコピー — var Monster call b = o; の後 b を変えても o はそのまま · 関数に渡す · 受け取るときもコピー
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//   · ==  != はすべてのフィールドが同じか · print · "" + o → Monster{name: "orc", hp: 80, …}
+//   · リスト(list)には入れられない → compound に入れる (var compound call ms = [m, o];)
+//       取り出すときは型の変数で受ける: var Monster call b = ms[2];   (ms[2].name のように直接は不可 — 実行するまで型が分からない)
+//   · JSON: toJson(o) → {"name":"orc","hp":80,…} · Monster(fromJson("…")) のように compound を渡すとフィールド名で埋める (無いフィールドは既定値)
+//   · data · Store (db.set / db.get) · ネットワークでもフィールド名付きの JSON でやり取り
+//   · 自分自身をフィールドに持てない (Type Node{ var Node call next; } はエラー) — 複数は compound フィールドに
+//
 // ── data (バイトそのまま) ─────────────
 //   var data call d = 値;          何でも入れられ、何にでも入れられる「データ」(バイトのまとまり)
 //                                · 数値 → 8 バイトの実数 · 文字列 → UTF-8 · 行列 · リスト · compound → JSON の文字

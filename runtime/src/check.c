@@ -133,6 +133,7 @@ static int HEX_ok(const char *v) {
 }
 int jb_hex_ok(const char *v) { return HEX_ok(v); }
 static int assignable(int to, int from) {
+    if (isRec(to) || isRec(from)) return to == from;   /* (0.10.1) 타입은 같은 타입끼리만 */
     if (to == TY_DATA || from == TY_DATA) return to == from;
     if (to == TY_MATRIX || from == TY_MATRIX || isL(to) || isL(from)) return to == from;
     if (to == TY_STRING) return from == TY_STRING;
@@ -302,7 +303,7 @@ static void itemOk(Node *a, int t, int comp) {
     if (t == TY_DATA) E(a, "data 는 리스트 · compound 에 넣을 수 없습니다 — 다른 형식으로 바꿔서 넣으세요");
     if (comp) return;
     if (t == TY_ANY) { a->chk = -1; return; }   /* -1 = scalar */
-    if (t == TY_MATRIX || isL(t)) E(a, "리스트 항목에는 숫자나 문자열만 넣을 수 있습니다 (받은 형식: %s) — 행렬 · 리스트까지 넣으려면 compound 를 쓰세요", tyTxt(t, a));
+    if (t == TY_MATRIX || isL(t) || isRec(t)) E(a, "리스트 항목에는 숫자나 문자열만 넣을 수 있습니다 (받은 형식: %s) — 행렬 · 리스트까지 넣으려면 compound 를 쓰세요", tyTxt(t, a));
 }
 static void idxCheck(Node *e, InfoMap **sc, int ns, const int *dims) {
     Node *xs[2] = {e->b, e->c}; const char *w[2] = {"행", "열"};
@@ -469,6 +470,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         return e->ty = TY_BIT;
     }
     case N_MEMBER: {
+        if (!mod_use(M, e->lib)) {   /* (0.10.1) 변수.필드 — 그 변수가 Type 으로 만든 값이면 */
+            Info *vi = look(e->lib, sc, ns);
+            if (vi && isRec(vi->ty)) { Node *b = node_new(N_ID, e->line, e->file); b->name = e->lib; e->k = N_FIELD; e->a = b; e->lib = NULL; return ex(e, sc, ns); }
+            if (vi && !isL(vi->ty) && !dbg_has_id(e->lib)) E(e, "'%s.%s' — '.필드' 는 Type 으로 만든 값에만 씁니다 ('%s' 은(는) %s)", e->lib, e->name, e->lib, tyTxt(vi->ty, NULL));
+        }
         Info *li = listOf(e->lib, sc, ns);
         if (li) {
             if (strcmp(e->name, "length")) E(e, "리스트 '%s' 에서 읽을 수 있는 값은 %s.length (항목 개수) 와 %s.find(값) 입니다", e->lib, e->lib, e->lib);
@@ -527,7 +533,39 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         e->target = M_USER; e->info = i; if (i->hasDims) { e->dims[0] = i->dims[0]; e->dims[1] = i->dims[1]; e->hasDims = 1; }
         return e->ty = i->ty;
     }
+    case N_FIELD: {   /* (0.10.1) 값.필드 */
+        curLine = e->line;
+        int t = ex(e->a, sc, ns);
+        if (t == TY_ANY) E(e, "'.%s' — 리스트 · compound 항목의 타입은 실행해야 알 수 있습니다 — 먼저 'var 타입이름 call x = 항목;' 으로 받고 x.%s 를 씁니다", e->name, e->name);
+        if (!isRec(t)) E(e, "'.%s' 은(는) Type 으로 만든 값의 필드에만 씁니다 (받은 형식: %s)", e->name, tyTxt(t, e->a));
+        int k = rec_field(t, e->name); RecType *R = &JB_RECS[t - TY_REC];
+        if (k < 0) {
+            char b[512] = ""; for (int q = 0; q < R->nf && strlen(b) < 400; q++) { if (q) strcat(b, ", "); strcat(b, R->f[q].name); }
+            E(e, "타입 %s 에는 필드 '%s' 이(가) 없습니다 (필드: %s)", R->name, e->name, b);
+        }
+        RecField *f = &R->f[k]; e->fld = k;
+        if (f->hasDims) { e->dims[0] = f->dims[0]; e->dims[1] = f->dims[1]; e->hasDims = 1; }
+        return e->ty = f->ty;
+    }
     case N_CALL: {
+        if (!e->lib && rec_find(e->name)) {   /* (0.10.1) 타입이름(필드 값, …) — 앞에서부터 · 빠진 필드는 기본값 · 타입이름(compound) = 이름으로 */
+            int r = rec_find(e->name); RecType *R = &JB_RECS[r - TY_REC]; e->recCtor = r;
+            if (e->args.n > R->nf) E(e, "타입 %s 의 필드는 %d개입니다 (받은 값: %d개)", R->name, R->nf, e->args.n);
+            if (e->args.n == 1 && R->nf && !isL(R->f[0].ty) && e->args.v[0]->k != N_MAT) {
+                int t = ex(e->args.v[0], sc, ns);
+                if (t == TY_COMPOUND || t == TY_ANY) { e->strKey = 1; return e->ty = r; }   /* compound 의 [이름, 값] 짝 (fromJson · Store) → 이름으로 */
+            }
+            for (int q = 0; q < e->args.n; q++) {
+                Node *a = e->args.v[q]; RecField *f = &R->f[q];
+                if (isL(f->ty) && a->k == N_MAT) { a->asList = 1; a->comp = f->ty == TY_COMPOUND; }
+                int t = ex(a, sc, ns);
+                if (f->ty == TY_DATA || t == TY_DATA) E(a, "타입의 필드에는 data 를 쓸 수 없습니다");
+                char w[160]; snprintf(w, sizeof w, "%s 의 필드 %s", R->name, f->name);
+                if (f->ty == TY_MATRIX) needMat(a, t, f->dims, w);
+                else if (!fit(a, t, f->ty)) E(a, "%s 은(는) %s 형식입니다 (받은 형식: %s)", w, ty_name(f->ty), tyTxt(t, a));
+            }
+            return e->ty = r;
+        }
         int mn = math_n(e->name);
         Info *li = e->lib ? listOf(e->lib, sc, ns) : NULL;
         if (li) {
@@ -1312,11 +1350,29 @@ argCheck:;
 #undef IS
 }
 
+/* (0.10.1) 필드에 넣을 때: 맨 앞이 변수여야 함 (함수가 돌려준 값 · 리스트 항목의 필드는 넣어도 남지 않음) */
+static void fieldRoot(Node *x) {
+    Node *r = x; while (r->k == N_FIELD || r->k == N_IDX) r = r->a;
+    if (r->k != N_ID) E(x, "필드에 넣으려면 맨 앞이 변수여야 합니다 (함수가 돌려준 값 · 리스트 항목은 먼저 변수에 받습니다)");
+    for (Node *q = x; q != r; q = q->a) if (q->k == N_IDX && q->a->ty == TY_ANY) E(x, "리스트 · compound 항목의 필드에는 바로 넣을 수 없습니다 — 'var 타입이름 call x = 항목;' 으로 받아 고친 뒤 다시 넣습니다");
+}
+static void constOnly(Node *e) {   /* 타입 필드의 기본값: 숫자 · 글자 · bit · [ ] · 계산 · 다른 타입 만들기 */
+    if (!e) return;
+    switch (e->k) {
+    case N_NUM: case N_STR: case N_BOOL: return;
+    case N_BIN: constOnly(e->a); constOnly(e->b); return;
+    case N_UN: constOnly(e->a); return;
+    case N_MAT: for (int i = 0; i < e->args.n; i++) constOnly(e->args.v[i]); return;
+    case N_CALL: if (!e->lib && rec_find(e->name)) { for (int i = 0; i < e->args.n; i++) constOnly(e->args.v[i]); return; } break;
+    }
+    E(e, "타입 필드의 기본값에는 숫자 · 글자 · bit · [ ] · 계산 · 다른 타입 만들기만 씁니다 (변수 · 함수 · 명령어는 run{ } 안에서 넣습니다)");
+}
 static void body(NodeList *l, InfoMap **sc, int ns, CS *cs, int ncs);
 static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead) {
     switch (s->k) {
     case N_USE: case N_LIB: return;
     case N_VAR: {
+        if (s->tyName && !s->ty) E(s, "타입 '%s' 이(가) 없습니다 (Type %s{ … } 로 만듭니다)", s->tyName, s->tyName);
         InfoMap *cur = sc[ns - 1];
         Info *old_ = im_get(cur, s->name);
         if (old_ && !(old_->inh && ns == 1)) E(s, "'%s' 은(는) 이미 같은 범위에 선언되어 있습니다", s->name);
@@ -1356,6 +1412,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
     }
     case N_EASSIGN: {
         int bt = ex(s->a, sc, ns);
+        if (s->a->k == N_FIELD) fieldRoot(s->a);
         if (bt == TY_ANY && s->c) {
             idxCheck(s, sc, ns, NULL); int t = ex(s->expr, sc, ns);
             if (!isNumA(s->expr, t, 0)) E(s->expr, "행렬 성분에는 숫자(float)만 넣을 수 있습니다 (받은 형식: %s)", tyTxt(t, s->expr));
@@ -1378,6 +1435,31 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         idxCheck(s, sc, ns, s->a->hasDims ? s->a->dims : NULL);
         int t = ex(s->expr, sc, ns);
         if (!isNumA(s->expr, t, 0)) E(s->expr, "행렬 성분에는 숫자(float)만 넣을 수 있습니다 (받은 형식: %s)", tyTxt(t, s->expr));
+        return;
+    }
+    case N_FASSIGN: {   /* (0.10.1) 값.필드 = 식; */
+        curLine = s->line;
+        int t = ex(s->a, sc, ns);
+        if (s->a->k != N_FIELD) E(s, "'=' 앞에는 변수 · 필드가 옵니다 (예: hero.hp = 10;)");
+        fieldRoot(s->a);
+        if (isL(t) && s->expr->k == N_MAT) { s->expr->asList = 1; s->expr->comp = t == TY_COMPOUND; }
+        int vt = ex(s->expr, sc, ns);
+        char w[160]; snprintf(w, sizeof w, "필드 '%s'", s->a->name);
+        if (t == TY_MATRIX) needMat(s->expr, vt, s->a->dims, w);
+        else if (!fit(s->expr, vt, t)) E(s, "%s 값을 %s %s 에 넣을 수 없습니다", tyTxt(vt, s->expr), ty_name(t), w);
+        s->ty = t; return;
+    }
+    case N_TYPE: {   /* 필드의 기본값: 상수 · 다른 타입 만들기만 (변수 · 함수 없이) */
+        for (int q = 0; q < s->fields.n; q++) {
+            Node *f = s->fields.v[q]; if (!f->expr) continue;
+            constOnly(f->expr);
+            if (isL(f->ty) && f->expr->k == N_MAT) { f->expr->asList = 1; f->expr->comp = f->ty == TY_COMPOUND; }
+            InfoMap *none = im_new(); InfoMap *sc1[1] = {none};
+            int t = ex(f->expr, sc1, 1);
+            char w[160]; snprintf(w, sizeof w, "%s 의 필드 %s", s->name, f->name);
+            if (f->ty == TY_MATRIX) needMat(f->expr, t, f->dims, w);
+            else if (!fit(f->expr, t, f->ty)) E(f, "%s 값을 %s %s 의 기본값으로 쓸 수 없습니다", tyTxt(t, f->expr), ty_name(f->ty), w);
+        }
         return;
     }
     case N_OASSIGN: {
@@ -1662,6 +1744,63 @@ static Belong *belongAdd(Belong **arr, int *n, const char *id, const char *file)
     return b;
 }
 static int dimsEq(Info *a, int ty, const int *d) { return a->ty == ty && (ty != TY_MATRIX || (a->dims[0] == d[0] && a->dims[1] == d[1])); }
+/* ---------- (0.10.1) 사용자 정의 타입: 모든 파일의 Type 을 모으고 형식 이름을 번호로 ---------- */
+static void recTy(const char *file, int line, const char *nm, int *ty) {
+    int r = rec_find(nm); if (!r) jb_fail(file, line, "타입 '%s' 이(가) 없습니다 (Type %s{ … } 로 만듭니다)", nm, nm);
+    *ty = r;
+}
+static void recWalk(NodeList *l, const char *file) {
+    for (int i = 0; i < l->n; i++) {
+        Node *s = l->v[i]; if (!s) continue;
+        if (s->k == N_VAR && s->tyName && !s->ty) recTy(file, s->line, s->tyName, &s->ty);
+        if (s->k == N_FUNC) {
+            if (s->tyName && !s->retTy) recTy(file, s->line, s->tyName, &s->retTy);
+            for (int q = 0; q < s->nparams; q++) if (s->params[q].tyName && !s->params[q].ty) recTy(file, s->line, s->params[q].tyName, &s->params[q].ty);
+            if (rec_find(s->name)) jb_fail(file, s->line, "함수 '%s' 은(는) 타입 이름과 같습니다 — %s(…) 는 타입을 만드는 데 씁니다 (함수 이름을 바꾸세요)", s->name, s->name);
+        }
+        recWalk(&s->body, file); recWalk(&s->then, file); recWalk(&s->els, file);
+    }
+}
+static void recCycle(int ti) {
+    RecType *R = &JB_RECS[ti];
+    if (R->state == 2) return;
+    if (R->state == 1) jb_fail(R->file, R->line, "타입 '%s' 이(가) 자기 자신을 필드로 가집니다 (돌고 돎) — 여러 개를 담으려면 compound 필드를 씁니다", R->name);
+    R->state = 1;
+    for (int q = 0; q < R->nf; q++) if (isRec(R->f[q].ty)) recCycle(R->f[q].ty - TY_REC);
+    R->state = 2;
+}
+static void recCollect(void) {
+    JB_NREC = 0;
+    Module **ms = jb_alloc(sizeof(Module *) * (P.nlibs + P.ntasks + 1)); int nm = 0;
+    for (int i = 0; i < P.nlibs; i++) ms[nm++] = P.libs[i];
+    for (int i = 0; i < P.ntasks; i++) ms[nm++] = P.tasks[i];
+    for (int m = 0; m < nm; m++) for (int i = 0; i < ms[m]->ast.n; i++) {
+        Node *s = ms[m]->ast.v[i]; if (s->k != N_TYPE) continue;
+        int dup = rec_find(s->name); if (dup) jb_fail(ms[m]->file, s->line, "타입 '%s' 이(가) 이미 있습니다 (%s:%d) — 타입 이름은 프로젝트 전체에서 하나입니다", s->name, JB_RECS[dup - TY_REC].file, JB_RECS[dup - TY_REC].line);
+        if (!s->fields.n) jb_fail(ms[m]->file, s->line, "타입 '%s' 에 필드가 없습니다 (예: Type %s{ var int call hp = 100; })", s->name, s->name);
+        JB_RECS = jb_realloc(JB_RECS, sizeof(RecType) * (JB_NREC + 1));
+        RecType *R = &JB_RECS[JB_NREC++]; memset(R, 0, sizeof *R); R->name = s->name; R->file = ms[m]->file; R->line = s->line;
+        R->f = jb_calloc(sizeof(RecField) * s->fields.n);
+        for (int q = 0; q < s->fields.n; q++) {
+            Node *f = s->fields.v[q];
+            for (int k = 0; k < R->nf; k++) if (!strcmp(R->f[k].name, f->name)) jb_fail(ms[m]->file, f->line, "타입 '%s' 에 필드 '%s' 이(가) 두 번 있습니다", s->name, f->name);
+            if (f->ty == TY_DATA) jb_fail(ms[m]->file, f->line, "타입의 필드에는 data 를 쓸 수 없습니다");
+            RecField *rf = &R->f[R->nf++]; rf->name = f->name; rf->tyName = f->tyName; rf->ty = f->ty; rf->def = f->expr; rf->line = f->line;
+            if (f->hasDims) { rf->dims[0] = f->dims[0]; rf->dims[1] = f->dims[1]; rf->hasDims = 1; }
+        }
+    }
+    for (int i = 0; i < JB_NREC; i++) for (int q = 0; q < JB_RECS[i].nf; q++) {   /* 필드의 타입 이름 */
+        RecField *f = &JB_RECS[i].f[q]; if (f->tyName && !f->ty) recTy(JB_RECS[i].file, f->line, f->tyName, &f->ty);
+    }
+    for (int m = 0; m < nm; m++) for (int i = 0; i < ms[m]->ast.n; i++) {   /* 필드 노드 (검사기 N_TYPE) 도 같은 형식으로 */
+        Node *s = ms[m]->ast.v[i]; if (s->k != N_TYPE) continue;
+        RecType *R = &JB_RECS[rec_find(s->name) - TY_REC];
+        for (int q = 0; q < s->fields.n; q++) s->fields.v[q]->ty = R->f[q].ty;
+    }
+    for (int i = 0; i < JB_NREC; i++) recCycle(i);
+    for (int m = 0; m < nm; m++) recWalk(&ms[m]->ast, ms[m]->file);
+    free(ms);
+}
 const char *JB_CHECK_REL;   /* main.c 의 checkSrcOverride 가 정함 */
 void jb_build(void) {
     if (!proj_file(P.main)) jb_fail("", 1, "실행할 .jb 파일이 없습니다: %s", P.main);
@@ -1680,6 +1819,7 @@ void jb_build(void) {
         Module *m = P.tasks[i]; int k = 0;
         for (Module *a = m->ext; a && k < 64; a = a->ext, k++) if (a == m) jb_fail(m->file, m->extLine, "jaw.extends 가 돌고 돕니다 (부모를 따라가면 이 파일 '%s' 로 돌아옴)", m->file);
     }
+    recCollect();   /* (0.10.1) Type — public 변수 · 함수 표보다 먼저 */
     for (int i = 0; i < P.ntasks; i++) {   /* .jb 의 func — 메서드를 다른 파일에서 찾으므로 검사 전에 모두 모음 */
         Module *m = P.tasks[i];
         for (int q = 0; q < m->ast.n; q++) {

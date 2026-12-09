@@ -326,6 +326,17 @@ for(const [body,want] of [['db.set("a b", "k", 1);','저장 모음 이름은 글
   L=await run('Use jawbreaker call jaw;\nUse Store call db;\nrun{\n    '+body+'\n}\n',300);
   ok(L.some(x=>x.includes(want)),'store error: '+want);
 }
+// (0.10.1) 사용자 정의 타입 — EXE (CI) 와 같은 줄 · 같은 오류 글
+L=await run(fs.readFileSync(ROOT+'/tests/fixtures/types-main.jb','utf8'),400);
+{const TY=['ty dflt=Monster{name: "slime", hp: 30, pos: Vec{x: 1.5, y: 2}, tags: ["a", "b"], box: [1, 2]}','ty set=Monster{name: "orc", hp: 80, pos: Vec{x: 10, y: 2}, tags: ["a", "boss"], box: [1, 7]}','ty copy=80 65','ty dist=8.5','ty eq=1 0','ty item=b 10 list=orc','ty json={"name":"orc","hp":80,"pos":{"x":10,"y":2},"tags":["a","boss"],"box":[1,7]}','ty from=Monster{name: "bat", hp: 5, pos: Vec{x: 3, y: 4}, tags: ["a", "b"], box: [1, 2]}','ty data=1','ty pub=dragon 999 Vec{x: 1.5, y: 5}','ty store=1 slime'];
+ ok(TY.every(e=>L.includes(e)),'types: same lines as the EXE: '+TY.filter(e=>!L.includes(e)).join(' | '));}
+for(const [body,want] of [['run{ var V call a; a.y = 1; }',"타입 V 에는 필드 'y' 이(가) 없습니다"],['run{ var V call a; a.x = "s"; }',"string 값을 int 필드 'x' 에 넣을 수 없습니다"],['run{ var compound call c = [V()]; jaw.log(c[1].x); }','리스트 · compound 항목의 타입은 실행해야 알 수 있습니다'],['Type W{ var W call w; }',"타입 'W' 이(가) 자기 자신을 필드로 가집니다"],['func V(){ }',"함수 'V' 은(는) 타입 이름과 같습니다"],['run{ var V call a = V(1, "s", 3); }','타입 V 의 필드는 2개입니다 (받은 값: 3개)'],['run{ var list call l = [V()]; }','리스트 항목에는 숫자나 문자열만'],['run{ var V call a = V(fromJson("{\\"x\\":\\"no\\"}")); }','이 값으로 V 을(를) 만들 수 없습니다']]){
+  L=await run('Use jawbreaker call jaw;\nType V{ var int call x; var string call s = "q"; }\n'+body+'\n',300);
+  ok(L.some(x=>x.includes('main.jb:3')&&x.includes(want)),'types error: '+want+' → '+L.slice(-1)[0]);
+}
+{const R=await pg.evaluate(()=>{const at=src=>{files['main.jb']=src;openFile('main.jb');ta.value=src;ta.selectionStart=ta.selectionEnd=src.length;const r=acCompute();return r?r.items.map(i=>i.label):[];};
+  const H='Use jawbreaker call jaw;\nType Monster{ var int call hp; }\n';const r={top:at(H).includes('Type'),ty:at(H+'run{\n    var ').includes('Monster'),call:at(H+'run{\n    var Monster ').includes('call'),mk:at(H+'var Monster call m;\nrun{\n    ').filter(x=>x==='m'||x==='Monster').length};files['main.jb']='';return r;});
+ ok(R.top&&R.ty&&R.call&&R.mk===2,'types: autocomplete (Type snippet · type after var · call · variable and constructor): '+JSON.stringify(R));}
 // 오류 처리 (jaw.deBug · id.bug… · jaw.termDebug · throw) — EXE (CI) 와 같은 줄
 await pg.evaluate(f=>{for(const [k,v] of Object.entries(f))files[k]=v;},Object.fromEntries(['debug-bad.jb','debug-idx.jb','debug-loop.jb'].map(n=>[n,fs.readFileSync(ROOT+'/tests/fixtures/'+n,'utf8')])));
 L=await run(fs.readFileSync(ROOT+'/tests/fixtures/debug-main.jb','utf8'),1200);

@@ -239,6 +239,7 @@ static Peer *peerOf(const char *nm, Node *c) { Peer *P = peerFind(nm); if (!P) R
 /* 받은 값 → 받는 변수의 형식 (에디터의 peerVal 과 같은 문구) */
 static Value peerVal(Value v, Info *info, Node *c) {
     int ty = info->ty;
+    if (isRec(ty)) { Value r; if (rec_from(v, ty, &r)) { v_free(&v); return r; } char *j = json_of(v); RT(c, "답 %s 은(는) %s 이(가) 아니라 변수 '%s' 에 넣을 수 없습니다 (필드 이름과 형식이 맞아야 함)", j, ty_name(ty), c->asName); }   /* (0.10.1) */
     if (ty == TY_COMPOUND) { if (v.k == V_LIST) { v.u.l->comp = 1; return v; } Value l = v_list(1); list_push(l.u.l, v); return l; }
     if (ty == TY_LIST) {
         if (v.k != V_LIST) { Value l = v_list(0); list_push(l.u.l, v); return l; }

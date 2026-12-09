@@ -36,7 +36,7 @@ typedef struct Data Data;
 typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; } u; } Value;
 struct Data { unsigned char *b; size_t n; int rc; };   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
 struct Mat { int r, c; double *d; };
-struct List { int n, cap; Value *items; int comp; };
+struct List { int n, cap; Value *items; int comp; int rec; };   /* rec: (0.10.1) 사용자 정의 타입 (TY_REC + 번호 · 0 = 아님) — items = 필드 (선언한 차례) */
 
 Value v_num(double n);
 Value v_str(const char *s);
@@ -68,13 +68,24 @@ enum { TY_NONE, TY_INT, TY_FLOAT, TY_STRING, TY_BIT, TY_MATRIX, TY_LIST, TY_COMP
        TY_MAT12, TY_COLOR, TY_JSON, TY_DATA, TY_MAT13 };   /* 뒤의 셋은 명령 매개변수 전용 */
 const char *ty_name(int ty);
 static inline int isL(int t) { return t == TY_LIST || t == TY_COMPOUND; }
+/* (0.10.1) 사용자 정의 타입: Type 이름{ var 형식 call 필드 (= 기본값); … } — 형식 번호 = TY_REC + 번호 (값은 rec 가 붙은 V_LIST) */
+#define TY_REC 64
+static inline int isRec(int t) { return t >= TY_REC; }
+typedef struct Node Node;
+typedef struct { const char *name, *tyName; int ty; int dims[2]; int hasDims; Node *def; int line; Value dv; } RecField;   /* dv: 기본값 (실행 전에 run.c 가 계산) */
+typedef struct { const char *name, *file; int line; RecField *f; int nf; int state; } RecType;
+extern RecType *JB_RECS; extern int JB_NREC;
+int rec_find(const char *name);              /* 이름 → TY_REC + 번호 (없으면 0) */
+int rec_field(int ty, const char *name);     /* 필드 번호 (없으면 -1) */
+int rec_from(Value v, int ty, Value *out);   /* 같은 타입 · compound 의 [이름, 값] 짝 → 타입 (안 맞으면 0 · v 는 그대로) */
 
 /* ---------- AST ---------- */
 enum {
     N_NUM, N_STR, N_BOOL, N_ID, N_MEMBER, N_CALL, N_IDX, N_BIN, N_UN, N_MAT,
     N_OBJPROP, N_OBJKEEP, N_OBJVAR, N_CANOBJ,
     N_VAR, N_ASSIGN, N_EASSIGN, N_OASSIGN, N_IF, N_LOOP, N_RUN, N_FUNC, N_USE, N_LIB,
-    N_DPART, N_DSET   /* data.이름.getPart(시작, 끝) · data.이름.setPart(시작, 끝, 값); */
+    N_DPART, N_DSET,   /* data.이름.getPart(시작, 끝) · data.이름.setPart(시작, 끝, 값); */
+    N_TYPE, N_FIELD, N_FASSIGN   /* (0.10.1) Type 이름{ … } · 값.필드 · 값.필드 = 식; */
 };
 /* 연산자: '+','-','*','/','%','<','>','l'(<=),'g'(>=),'e'(==),'n'(!=),'&'(&&),'|'(||),'!' */
 /* 오브젝트 속성 키 */
@@ -95,9 +106,8 @@ int jaw_now_key(const char *name);
 double jaw_now(int k);
 
 typedef struct Module Module;
-typedef struct Node Node;
 typedef struct { Node **v; int n, cap; int decl; } NodeList;   /* decl: 실행기가 씀 (0 = 아직 · 1 = var 없음 · 2 = var 있음) */
-typedef struct { int ty; int dims[2]; const char *name; Info *info; } Param;
+typedef struct { int ty; int dims[2]; const char *name; Info *info; const char *tyName; } Param;   /* tyName: 사용자 정의 타입 이름 (검사 전에 ty 로 바꿈) */
 
 struct Node {
     int k, line;
@@ -153,6 +163,8 @@ struct Node {
     int pub;
     Param *params; int nparams;
     const char *alias, *libId, *parent;
+    const char *tyName; int fld, recCtor;   /* (0.10.1) var · func 의 사용자 정의 타입 이름 · N_FIELD 의 필드 번호 · 타입 이름(…) = 만들기 (TY_REC + 번호) */
+    NodeList fields;                        /* N_TYPE: 필드 (N_VAR) */
 };
 
 typedef struct { const char *alias; const char *lib; } UseEnt;

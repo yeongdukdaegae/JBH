@@ -129,6 +129,26 @@
 //       party.add(["妙蛙种子", 45, [3, 3]]);   party[1] = ["雷丘", 60, [0, 0]];   party[1][2] = party[1][2] - 10;
 //       var compound call bag = [];         [] = 空列表 · compound
 //
+// ── 自定义类型 (Type · 0.10.1) ──
+//   Type Vec{ var float call x; var float call y; }          字段写作 var 类型 call 名称; (默认值: = 值)
+//   Type Monster{
+//       var string call name = "slime";   var int call hp = 30;
+//       var Vec call pos = Vec(1.5, 2);   var list call tags = ["a"];   var compound call bag = [];
+//   }
+//   var Monster call m;                 每个字段取默认值 (未写则为 0 / "" / [] / 0 矩阵 / 该类型的默认值)
+//   var Monster call o = Monster("orc", 80);   按字段顺序 · 不足的取默认值 · Monster() = 全部默认值
+//   o.hp = o.hp - 5;   o.pos.x = 10;   o.tags[2] = "boss";   print("%o.name%");
+//   · 类型名在整个项目中唯一 · 在任何 .jb · .jbl 中创建都可在所有文件中使用 (建议以大写字母开头)
+//   · 字段名 · 类型在运行前检查 (o.hpp · o.hp = "x" 会显示红线) · 字段默认值只能用数字 · 文字 · [ ] · 计算 · 创建其他类型
+//   · 按值复制 — var Monster call b = o; 之后修改 b 不影响 o · 传入函数 · 从函数返回时也复制
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//   · ==  != 比较所有字段 · print · "" + o → Monster{name: "orc", hp: 80, …}
+//   · 不能放进列表(list) → 放进 compound (var compound call ms = [m, o];)
+//       取出时用类型变量接收: var Monster call b = ms[2];   (不能直接写 ms[2].name — 运行时才知道类型)
+//   · JSON: toJson(o) → {"name":"orc","hp":80,…} · Monster(fromJson("…")) 传入 compound 时按字段名填充 (缺少的字段取默认值)
+//   · data · Store (db.set / db.get) · 网络传输时也以带字段名的 JSON 往来
+//   · 类型不能以自身作为字段 (Type Node{ var Node call next; } 会报错) — 多个请用 compound 字段
+//
 // ── data (原样的字节) ─────────────────
 //   var data call d = 值;          什么都能放进来、也能放进任何变量的“数据” (一组字节)
 //                                · 数字 → 8 字节浮点数 · 字符串 → UTF-8 · 矩阵 · 列表 · compound → JSON 文字

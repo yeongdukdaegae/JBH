@@ -267,7 +267,9 @@ Value co_move(Value v, int ty) {
     }
     return v;
 }
+Value rec_new(int ty);
 Value dflt(int ty, const int *dims) {
+    if (isRec(ty)) return rec_new(ty);
     switch (ty) {
     case TY_DATA: return v_data(NULL, 0);
     case TY_STRING: return v_str("");
@@ -279,6 +281,10 @@ Value dflt(int ty, const int *dims) {
 }
 static Value dynChk(Value v, Node *n) {
     int w = n->chk;
+    if (isRec(w)) {   /* (0.10.1) 항목 → 타입: 같은 타입 · compound 의 [이름, 값] 짝 */
+        Value r; if (rec_from(v, w, &r)) { v_free(&v); return r; }
+        char *k = kind_txt(v); RT(n, "항목이 %s 이(가) 아닙니다 (값: %s)", ty_name(w), k);
+    }
     if (w == TY_STRING) { if (v.k != V_STR) { char *k = kind_txt(v); RT(n, "리스트 항목이 문자열이 아닙니다 (값: %s)", k); } return v; }
     if (w == -1) { if (v.k == V_MAT || v.k == V_LIST) { char *k = kind_txt(v); RT(n, "리스트에는 숫자나 문자열만 넣을 수 있습니다 (받은 값: %s) — compound 를 쓰세요", k); } return v; }
     if (w == TY_MATRIX) {
@@ -640,6 +646,7 @@ Value *ev_ref(Node *e, Env *env) {
         if (e->lnode || e->target == M_CAN || e->target == M_DIS || e->target == M_EXT || e->target == M_JAW) return NULL;
         if (e->info && e->info->kind == VK_PUBLIC) return &env_get(PUB, e->name)->v;
         { Env *le = lib_env(e->info->mod); Slot *s = le ? env_own(le, e->name) : NULL; return s ? &s->v : NULL; }
+    case N_FIELD: { Value *L = ev_ref(e->a, env); return L ? &L->u.l->items[e->fld] : NULL; }   /* (0.10.1) */
     case N_IDX:
         if (!e->c) {
             Value *L = ev_ref(e->a, env); if (!L) return NULL;
@@ -712,7 +719,25 @@ Value ev(Node *e, Env *env) {
         if (own) v_free(&tmp);
         return v_num(v);
     }
+    case N_FIELD: {   /* (0.10.1) 값.필드 */
+        Value *L = ev_ref(e->a, env);
+        if (L) return v_copy(L->u.l->items[e->fld]);
+        Value t = ev(e->a, env), r = t.u.l->items[e->fld]; t.u.l->items[e->fld] = v_num(0); v_free(&t); return r;
+    }
     case N_CALL: {
+        if (e->recCtor) {   /* (0.10.1) 타입이름(필드 값, …) */
+            if (e->strKey) {   /* 타입이름(compound) — [이름, 값] 짝을 이름으로 */
+                Value c = ev(e->args.v[0], env), r;
+                if (!rec_from(c, e->recCtor, &r)) { char *k = kind_txt(c); RT(e, "%s(…) — 이 값으로 %s 을(를) 만들 수 없습니다 (값: %s · 필드 이름과 형식이 맞는 [이름, 값] 짝이 필요)", ty_name(e->recCtor), ty_name(e->recCtor), k); }
+                v_free(&c); return r;
+            }
+            RecType *R = &JB_RECS[e->recCtor - TY_REC]; Value r = rec_new(e->recCtor);
+            for (int i = 0; i < e->args.n; i++) {
+                Value x = dcoD(chkd(ev(e->args.v[i], env), e->args.v[i]), R->f[i].ty, R->f[i].dims);
+                v_free(&r.u.l->items[i]); r.u.l->items[i] = x;
+            }
+            return r;
+        }
         if (e->target == M_EXT) { Value r = v_num(0); ext_invoke(e, env, &r); return r; }   /* 라이브러리 명령어의 돌려주는 값 */
         if (e->lfind) {
             Value *L = ev_ref(e->lnode, env); Value x = ev(e->args.v[0], env); int r = 0;
@@ -962,7 +987,13 @@ static int runLoop(Node *s, Env *env) {
 }
 int exec(Node *s, Env *env) {
     switch (s->k) {
-    case N_USE: case N_LIB: case N_FUNC: return S_OK;
+    case N_USE: case N_LIB: case N_FUNC: case N_TYPE: return S_OK;
+    case N_FASSIGN: {   /* (0.10.1) 값.필드 = 식; — 식을 먼저 (식이 변수를 바꿀 수 있음) 그다음 자리를 찾음 */
+        Value v = dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->a->hasDims ? s->a->dims : NULL);
+        Value *p = ev_ref(s->a, env);
+        if (!p) { v_free(&v); RT(s, "값을 넣을 수 있는 변수가 아닙니다"); }
+        v_free(p); *p = v; return S_OK;
+    }
     case N_VAR:
         if (s->pub) return S_OK;
         env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
@@ -1815,3 +1846,21 @@ __attribute__((export_name("jbw_end"))) void jbw_end(void) {
     rd_quit();
 }
 #endif
+
+/* ---------- (0.10.1) 사용자 정의 타입: 기본값 (처음 쓸 때 한 번 계산 · 다른 타입을 품으면 그것부터) ---------- */
+static void recReady(int ty) {
+    RecType *R = &JB_RECS[ty - TY_REC];
+    if (R->state == 3) return;
+    for (int q = 0; q < R->nf; q++) {
+        RecField *f = &R->f[q];
+        f->dv = f->def ? dcoD(chkd(ev(f->def, NULL), f->def), f->ty, f->dims) : dflt(f->ty, f->dims);
+    }
+    R->state = 3;
+}
+Value rec_new(int ty) {
+    recReady(ty); RecType *R = &JB_RECS[ty - TY_REC];
+    Value r = v_list(0); r.u.l->rec = ty;
+    for (int q = 0; q < R->nf; q++) list_push(r.u.l, v_copy(R->f[q].dv));
+    return r;
+}
+void rec_ready_all(void) { for (int i = 0; i < JB_NREC; i++) recReady(TY_REC + i); }

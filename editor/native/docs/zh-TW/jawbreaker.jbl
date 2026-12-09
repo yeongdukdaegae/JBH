@@ -129,6 +129,26 @@
 //       party.add(["妙蛙種子", 45, [3, 3]]);   party[1] = ["雷丘", 60, [0, 0]];   party[1][2] = party[1][2] - 10;
 //       var compound call bag = [];         [] = 空串列 · compound
 //
+// ── 自訂型別 (Type · 0.10.1) ──
+//   Type Vec{ var float call x; var float call y; }          欄位寫作 var 型別 call 名稱; (預設值: = 值)
+//   Type Monster{
+//       var string call name = "slime";   var int call hp = 30;
+//       var Vec call pos = Vec(1.5, 2);   var list call tags = ["a"];   var compound call bag = [];
+//   }
+//   var Monster call m;                 每個欄位取預設值 (未寫則為 0 / "" / [] / 0 矩陣 / 該型別的預設值)
+//   var Monster call o = Monster("orc", 80);   依欄位順序 · 不足的取預設值 · Monster() = 全部預設值
+//   o.hp = o.hp - 5;   o.pos.x = 10;   o.tags[2] = "boss";   print("%o.name%");
+//   · 型別名稱在整個專案中唯一 · 在任何 .jb · .jbl 中建立都可在所有檔案中使用 (建議以大寫字母開頭)
+//   · 欄位名稱 · 型別在執行前檢查 (o.hpp · o.hp = "x" 會顯示紅線) · 欄位預設值只能用數字 · 文字 · [ ] · 計算 · 建立其他型別
+//   · 以值複製 — var Monster call b = o; 之後修改 b 不影響 o · 傳入函式 · 從函式回傳時也複製
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//   · ==  != 比較所有欄位 · print · "" + o → Monster{name: "orc", hp: 80, …}
+//   · 不能放進串列(list) → 放進 compound (var compound call ms = [m, o];)
+//       取出時用型別變數接收: var Monster call b = ms[2];   (不能直接寫 ms[2].name — 執行時才知道型別)
+//   · JSON: toJson(o) → {"name":"orc","hp":80,…} · Monster(fromJson("…")) 傳入 compound 時依欄位名稱填入 (缺少的欄位取預設值)
+//   · data · Store (db.set / db.get) · 網路傳輸時也以帶欄位名稱的 JSON 往來
+//   · 型別不能以自身作為欄位 (Type Node{ var Node call next; } 會報錯) — 多個請用 compound 欄位
+//
 // ── data (原樣的位元組) ───────────────
 //   var data call d = 值;          什麼都能放進來、也能放進任何變數的「資料」(一組位元組)
 //                                · 數字 → 8 位元組浮點數 · 字串 → UTF-8 · 矩陣 · 清單 · compound → JSON 文字

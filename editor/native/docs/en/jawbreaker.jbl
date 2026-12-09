@@ -129,6 +129,26 @@
 //       party.add(["Bulbasaur", 45, [3, 3]]);   party[1] = ["Raichu", 60, [0, 0]];   party[1][2] = party[1][2] - 10;
 //       var compound call bag = [];         [] = an empty list · compound
 //
+// ── user-defined types (Type · 0.10.1) ──
+//   Type Vec{ var float call x; var float call y; }          a field is var type call name; (default: = value)
+//   Type Monster{
+//       var string call name = "slime";   var int call hp = 30;
+//       var Vec call pos = Vec(1.5, 2);   var list call tags = ["a"];   var compound call bag = [];
+//   }
+//   var Monster call m;                 every field gets its default (none written: 0 / "" / [] / zero matrix / that type's default)
+//   var Monster call o = Monster("orc", 80);   fields in order · the rest take defaults · Monster() = all defaults
+//   o.hp = o.hp - 5;   o.pos.x = 10;   o.tags[2] = "boss";   print("%o.name%");
+//   · a type name is one per project · made in any .jb · .jbl, usable in every file (start it with a capital letter)
+//   · field names · types are checked before running (o.hpp · o.hp = "x" get a red line) · a field default may only use numbers · text · [ ] · arithmetic · making another type
+//   · copied like a value — after var Monster call b = o; changing b leaves o as it was · also copied when passed to and returned from functions
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//   · ==  != compare every field · print · "" + o → Monster{name: "orc", hp: 80, …}
+//   · cannot go in a list → put it in a compound (var compound call ms = [m, o];)
+//       take it out into a typed variable: var Monster call b = ms[2];   (not ms[2].name directly — the type is only known when running)
+//   · JSON: toJson(o) → {"name":"orc","hp":80,…} · Monster(fromJson("…")) fills fields by name from a compound (missing fields take defaults)
+//   · data · Store (db.set / db.get) · the network carry it as JSON with field names
+//   · a type cannot hold itself as a field (Type Node{ var Node call next; } is an error) — use a compound field for many
+//
 // ── data (raw bytes) ───────────────────
 //   var data call d = value;       "data" (a bundle of bytes) that takes anything and goes into anything
 //                                · number → 8-byte float · string → UTF-8 · matrix · list · compound → JSON text

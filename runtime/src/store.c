@@ -234,9 +234,11 @@ static void persist(Col *k, Value line, Node *c) {
 #endif
 }
 static Value opLine(const char *op) { Value l = v_list(1); list_push(l.u.l, v_str(op)); return l; }
-static Value defOf(int ty) { return ty == TY_STRING ? v_str("") : (ty == TY_LIST || ty == TY_COMPOUND) ? v_list(ty == TY_COMPOUND) : v_num(0); }
+Value rec_new(int ty);
+static Value defOf(int ty) { if (isRec(ty)) return rec_new(ty); return ty == TY_STRING ? v_str("") : (ty == TY_LIST || ty == TY_COMPOUND) ? v_list(ty == TY_COMPOUND) : v_num(0); }
 static Value asType(Value v, Info *info, Node *c) {   /* 꺼낸 값 → 받는 변수의 형식 (zer.ask 의 답과 같은 규칙) */
     int ty = info->ty;
+    if (isRec(ty)) { Value r; if (rec_from(v, ty, &r)) { v_free(&v); return r; } char *j = json_of(v); RT(c, "저장된 값 %s 은(는) %s 이(가) 아니라 변수 '%s' 에 넣을 수 없습니다 (필드 이름과 형식이 맞아야 함)", j, ty_name(ty), c->asName); }   /* (0.10.1) */
     if (ty == TY_COMPOUND) { if (v.k == V_LIST) { v.u.l->comp = 1; return v; } Value l = v_list(1); list_push(l.u.l, v); return l; }
     if (ty == TY_LIST) {
         if (v.k != V_LIST) { Value l = v_list(0); list_push(l.u.l, v); return l; }
@@ -250,7 +252,7 @@ static Value asType(Value v, Info *info, Node *c) {   /* 꺼낸 값 → 받는 �
     return v;
 }
 static void norm(Value *v) {   /* JSON 으로 한 번 돌림 — 행렬 → 목록 · data → 16진수 글자 (웹의 storeNorm 과 같게) */
-    char *j = json_of(*v); Value w; if (json_parse(j, &w) > 0) { v_free(v); *v = w; } free(j);
+    char *j = json_of(*v), *o = jb_obj_pairs(j); Value w; if (json_parse(o ? o : j, &w) > 0) { v_free(v); *v = w; } free(o); free(j);   /* (0.10.1) 타입 ({ }) → [이름, 값] 짝 */
     if (v->k == V_LIST) v->u.l->comp = 1;
 }
 static void putAs(Node *c, Env *env, Value v) { Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v; }

@@ -454,7 +454,7 @@ static char *wideToUtf8(const wchar_t *src, DWORD *n) {
 static wchar_t *editText(void) { int L = GetWindowTextLengthW(hEdit); wchar_t *w = malloc((L + 1) * sizeof(wchar_t)); GetWindowTextW(hEdit, w, L + 1); return w; }
 
 /* ================= 색칠 (주석 · 문자열 · 키워드 · 형식 · 숫자) ================= */
-static const wchar_t *KW[] = {L"Use", L"use", L"Lib", L"call", L"var", L"public", L"if", L"else", L"loop", L"while", L"run", L"func", L"true", L"false", L"as", L"obj", L"cam", L"spk", L"to", L"for", L"parent", L"id", NULL};
+static const wchar_t *KW[] = {L"Use", L"use", L"Lib", L"call", L"var", L"public", L"if", L"else", L"loop", L"while", L"run", L"func", L"true", L"false", L"as", L"obj", L"cam", L"spk", L"to", L"for", L"parent", L"id", L"Type", NULL};
 static const wchar_t *TY[] = {L"int", L"float", L"string", L"bit", L"matrix", L"list", L"compound", L"data", NULL};
 enum { C_TEXT, C_KW, C_TYPE, C_STR, C_NUM, C_COM, C_N };
 /* 웹 판 #hl 의 색: 키워드 분홍 (굵게) · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석 흐린 보라 (기울임) */
@@ -1747,8 +1747,8 @@ static void acLoad0(void) {
     {   /* (0.9.9) 앞에 따라 나오는 것: var 뒤 = 형식 · Use 이름 / var 형식 뒤 = call */
         static const wchar_t *TY[8][2] = {{L"int", L"int "}, {L"float", L"float "}, {L"string", L"string "}, {L"bit", L"bit "}, {L"list", L"list "}, {L"compound", L"compound "}, {L"data", L"data "}, {L"matrix", L"matrix[$0] "}};
         static const wchar_t *TOP[][4] = {   /* (0.9.10) 블록 밖 줄 처음 (Lite 의 TOP_SNIPS) — @top = .jb · @topl = .jbl */
-            {L"@top", L"Use", L"Use $0", L""}, {L"@top", L"var", L"var $0", L""}, {L"@top", L"var public", L"var public $0", L""}, {L"@top", L"run", L"run{\n    $0\n}", L""},
-            {L"@topl", L"Lib", L"Lib id $0;", L""}, {L"@topl", L"Use", L"Use $0", L""}, {L"@topl", L"var", L"var $0", L""}, {L"@topl", L"var public", L"var public $0", L""}, {L"@topl", L"func", L"func $0(){\n    \n}", L""}};
+            {L"@top", L"Use", L"Use $0", L""}, {L"@top", L"var", L"var $0", L""}, {L"@top", L"var public", L"var public $0", L""}, {L"@top", L"run", L"run{\n    $0\n}", L""}, {L"@top", L"Type", L"Type $0{\n    var \n}", L""},
+            {L"@topl", L"Lib", L"Lib id $0;", L""}, {L"@topl", L"Use", L"Use $0", L""}, {L"@topl", L"var", L"var $0", L""}, {L"@topl", L"var public", L"var public $0", L""}, {L"@topl", L"func", L"func $0(){\n    \n}", L""}, {L"@topl", L"Type", L"Type $0{\n    var \n}", L""}};
         int ntop = (int)(sizeof TOP / sizeof *TOP);
         ACI = realloc(ACI, sizeof(AcItem) * (NACI + 10 + ntop));
         for (int i = 0; i < 8; i++) { AcItem it = {L"@type", (wchar_t *)TY[i][0], L"type", L"", (wchar_t *)TY[i][1], L""}; ACI[NACI++] = it; }
@@ -1822,13 +1822,17 @@ static void acSymsOf(const wchar_t *t, int mode, const wchar_t *fname, const wch
     }
     for (int i = 0; t[i]; i++) {
         if (i && acIsW(t[i - 1])) continue;
-        if (mode == 0 && (acAtKw(t, i, L"Use") || acAtKw(t, i, L"use"))) {
+        if (acAtKw(t, i, L"Type")) {   /* (0.10.1) 사용자 정의 타입 — 프로젝트 전체 · var ␣ 의 형식 목록에 */
+            int j = i + 4; if (!acWs(t, &j)) continue; wchar_t nm[64]; if (!acId(t, &j, nm, 64) || iswdigit(nm[0])) continue; acWs(t, &j); if (t[j] != L'{') continue;
+            wchar_t ins[72]; _snwprintf(ins, 72, L"%ls ", nm); ins[71] = 0; acDyn(L"@type", nm, L"type", L"Type", ins, L"");
+            if (mode != 2) { wchar_t ci[72]; _snwprintf(ci, 72, L"%ls($0)", nm); ci[71] = 0; acDyn(dst, nm, L"func", L"Type", ci, L""); }
+        } else if (mode == 0 && (acAtKw(t, i, L"Use") || acAtKw(t, i, L"use"))) {
             int j = i + 3; if (!acWs(t, &j)) continue; wchar_t lib[64], al[64]; if (!acId(t, &j, lib, 64)) continue; if (!acWs(t, &j) || !acAtKw(t, j, L"call")) continue; j += 4; acWs(t, &j); if (!acId(t, &j, al, 64)) continue;
             acCanonLib(lib); wchar_t ins[80]; _snwprintf(ins, 80, L"%ls.", al); ins[79] = 0; acDyn(dst, al, L"module", lib, ins, lib);
         } else if (acAtKw(t, i, L"var")) {
             int j = i + 3, pub = 0; if (!acWs(t, &j)) continue;
             if (acAtKw(t, j, L"public")) { pub = 1; j += 6; acWs(t, &j); }
-            wchar_t ty[64]; if (!acId(t, &j, ty, 48)) continue; int okt = 0; for (int q = 0; q < 8; q++) okt |= !wcscmp(ty, TYS[q]); if (!okt) continue;
+            wchar_t ty[64]; if (!acId(t, &j, ty, 48)) continue; int okt = iswupper(ty[0]) != 0; for (int q = 0; q < 8; q++) okt |= !wcscmp(ty, TYS[q]); if (!okt) continue;   /* (0.10.1) Type 으로 만든 형식 (대문자로 시작) 도 */
             if (t[j] == L'[' || (!wcscmp(ty, L"matrix") && (acWs(t, &j), t[j] == L'['))) { int a = j; while (t[j] && t[j] != L']' && t[j] != L'\r') j++; if (t[j] == L']') { j++; int n = j - a; if (n > 14) n = 14; size_t tl = wcslen(ty); wcsncpy(ty + tl, t + a, n); ty[tl + n] = 0; } }
             if (!acWs(t, &j) || !acAtKw(t, j, L"call")) continue; j += 4; acWs(t, &j); wchar_t nm[64]; if (!acId(t, &j, nm, 64) || iswdigit(nm[0])) continue;
             if (mode == 1 && !pub) continue;
@@ -2058,7 +2062,7 @@ static void acManual(void) {
     } else {
         int ls = s; while (ls > 0 && w[ls - 1] != L'\r') ls--; acCtx(w, ls, s, lib);
         if (!wcscmp(lib, L"*") && depth == 0) wcscpy(lib, extIs(DOCS[CURD].path, L".jbl") ? L"@topl" : L"@top");   /* 블록 밖 줄 처음 = Use · var · run (라이브러리: Lib · func) */
-        else if (!wcscmp(lib, L"*") || !wcscmp(lib, L"@expr")) acDynBlock(w, L);
+        else if (!wcscmp(lib, L"*") || !wcscmp(lib, L"@expr") || !wcscmp(lib, L"@type") || !wcscmp(lib, L"@typeO")) acDynBlock(w, L);   /* 형식 자리: 프로젝트의 Type 이름도 */
     }
     free(w);
     if (lib[0]) acShow(lib, s);
@@ -2073,7 +2077,7 @@ static void acAfterChar(wchar_t ch) {
         int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), ls = (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0), n = cr.cpMax - ls;
         if (n > 0 && n < 200 && CURD >= 0 && !DOCS[CURD].ro) { wchar_t t[208]; TEXTRANGEW tr = {{ls, cr.cpMax}, t}; int got = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); t[got < 0 ? 0 : got] = 0;
             int inStr = 0; for (int i = 0; i < got; i++) { if (!inStr && t[i] == L'/' && t[i + 1] == L'/') return; if (t[i] == L'"' && (i == 0 || t[i - 1] != L'\\')) inStr = !inStr; } if (inStr) return;
-            wchar_t lib[64]; acCtx(t, 0, got, lib); if (!wcscmp(lib, L"@lib") || !wcscmp(lib, L"@type") || !wcscmp(lib, L"@typeO") || !wcscmp(lib, L"@call")) { acClose(); acShow(lib, cr.cpMax); return; } }   /* Use ␣ · var ␣ · 이름 ␣ 뒤 */
+            wchar_t lib[64]; acCtx(t, 0, got, lib); if (!wcscmp(lib, L"@lib") || !wcscmp(lib, L"@type") || !wcscmp(lib, L"@typeO") || !wcscmp(lib, L"@call")) { acClose(); acDynReset(); if (lib[1] == L't') { int L2; wchar_t *w2 = editTextRE(&L2); acDynBlock(w2, L2); free(w2); } acShow(lib, cr.cpMax); return; } }   /* Use ␣ · var ␣ · 이름 ␣ 뒤 */
         if (wasOpen) acRefilter();
         return;
     }
