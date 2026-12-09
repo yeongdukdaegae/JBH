@@ -154,16 +154,16 @@ static void tintPx(unsigned char *p, const int *rgb, double a) {   /* 색을 rgb
 }
 void ter_grass_tint(Terra *T, double x, double z, double r, const int *rgb, double k) {   /* 풀 색을 그 자리만 rgb 쪽으로 (흰색 = 되돌림) */
     if (!T->gtint) T->gtint = jb_calloc((size_t)T->nx * T->nz * 4);
-    BRUSH(T, x, z, r, tintPx(T->gtint + q * 4, rgb, k * f));
+    BRUSH(T, x, z, r, tintPx(T->gtint + q * 4, rgb, k * f)); T->gmod++;
 }
 void ter_grass_scale(Terra *T, double x, double z, double r, double s) {   /* 풀 키 배율을 그 자리만 s 쪽으로 (0 = 풀 없음) */
     if (!T->gsc) { size_t n = (size_t)T->nx * T->nz; T->gsc = jb_alloc(n * sizeof(float)); for (size_t q = 0; q < n; q++) T->gsc[q] = 1; }
-    BRUSH(T, x, z, r, T->gsc[q] = (float)(T->gsc[q] + (s - T->gsc[q]) * f));
+    BRUSH(T, x, z, r, T->gsc[q] = (float)(T->gsc[q] + (s - T->gsc[q]) * f)); T->gmod++;
 }
 void ter_grass_clear(Terra *T, double x, double z, double r) {   /* 반지름 안 = 0 · 바깥 띠 (r × 0.25 · 2 이상) 에서 원래 값으로 */
     if (!T->gsc) { size_t n = (size_t)T->nx * T->nz; T->gsc = jb_alloc(n * sizeof(float)); for (size_t q = 0; q < n; q++) T->gsc[q] = 1; }
     double e = fmax(2, r * 0.25), R = r + e;
-    BRUSH(T, x, z, R, { double t = (d - r) / e; double k = t <= 0 ? 0 : t * t * (3 - 2 * t); if (T->gsc[q] > k) T->gsc[q] = (float)k; (void)f; });
+    BRUSH(T, x, z, R, { double t = (d - r) / e; double k = t <= 0 ? 0 : t * t * (3 - 2 * t); if (T->gsc[q] > k) T->gsc[q] = (float)k; (void)f; }); T->gmod++;
 }
 void ter_grass_mod(const Terra *T, const TerGrass *G, double fi, double fj, double *mul, double *sc) {   /* fi · fj = 격자 자리 (소수 · 네 꼭짓점을 섞음) */
     for (int e = 0; e < 3; e++) mul[e] = G && G->tset ? G->tint[e] / 255.0 : 1; *sc = 1;

@@ -292,11 +292,15 @@ function makeGfx(io, memOf, cstr, alloc) {
     // 붙박이 모델 (uMd 1): 모델 공간 꼭짓점 · aC = 면 법선 · aF = 부드러운 법선 (바이트) · 빛은 여기서 (render.c VS2 와 같은 식)
     const VS2 = '#version 300 es\nlayout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec2 aT; layout(location=3) in vec4 aF; uniform vec2 uVp; uniform vec4 uPj; uniform vec3 uE, uR, uU, uFw; uniform float uFl; uniform vec4 uCol;\n'
       + 'uniform int uMd; uniform mat3 uM; uniform vec3 uMs, uMp, uGl, uLt; uniform float uAmb, uSky, uSm; uniform vec4 uUv;\n'
+      + 'layout(location=4) in vec3 iM0; layout(location=5) in vec3 iM1; layout(location=6) in vec3 iM2; layout(location=7) in vec3 iS; layout(location=8) in vec3 iP; layout(location=9) in vec4 iC; layout(location=10) in vec4 iG; layout(location=11) in vec4 iU;\n'
       + 'out vec4 vC; out vec2 vT; out vec3 vW; out vec4 vG; out vec3 vL;\n'
-      + 'void main() { vec3 wp = aP; if (uMd == 1) wp = uM * (aP * uMs) + uMp; vec3 d = wp - uE; float cz = dot(d, uFw); gl_Position = vec4(2.0 * uFl * dot(d, uR) / uVp.x, 2.0 * uFl * dot(d, uU) / uVp.y, cz * uPj.x + uPj.y, cz); vW = wp;\n'
-      + '  if (uMd == 1) { vec3 nf = normalize(uM * ((aC.xyz * 2.0 - 1.0) / uMs)), n = nf; if (uSm > 0.5) { vec3 ns = normalize(uM * ((aF.xyz * 2.0 - 1.0) / uMs)); n = dot(ns, nf) < 0.0 ? -ns : ns; }\n'
-      + '    float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt))) * uSky; vL = vec3(li); vC = vec4(min(uCol.rgb * li + uGl, vec3(1.0)), uCol.a); vT = vec2(uUv.x + uUv.y * aT.x, uUv.z + uUv.w * aT.y); vG = vec4(0.0); }\n'
-      + '  else { vL = aC.rgb; vC = vec4(min(aC.rgb * uCol.rgb, vec3(1.0)), uCol.a); vT = aT; vG = vec4(aF.rgb * aF.a, aF.a); } }\n';
+      + 'void main() { mat3 M_ = uM; vec3 S_ = uMs, P_ = uMp, G_ = uGl; vec4 C_ = uCol, U_ = uUv; float K_ = uSky; if (uMd == 3) { M_ = mat3(iM0, iM1, iM2); S_ = iS; P_ = iP; C_ = iC; G_ = iG.rgb; K_ = iG.a; U_ = iU; } vec3 wp = aP; if (uMd == 1 || uMd == 3) wp = M_ * (aP * S_) + P_;\n'
+      + '  if (uMd == 2) { float h = aF.y * uMs.x; bool tp = aT.y < 0.5; vec3 b = aP; if (tp) b.y -= h; float fd = clamp((uMs.y - length(b - uE)) / (0.25 * uMs.y), 0.0, 1.0);\n'
+      + '    if (tp) { float hh = h * fd, sw = uMp.z * hh * (0.6 * sin(uMs.z * 1.9 + aF.x * 6.2831853) + 0.4 * sin(uMs.z * 3.1 + aF.x * 10.681415)); wp = vec3(aP.x + uMp.x * sw, b.y + hh, aP.z + uMp.y * sw); } }\n'
+      + '  vec3 d = wp - uE; float cz = dot(d, uFw); gl_Position = vec4(2.0 * uFl * dot(d, uR) / uVp.x, 2.0 * uFl * dot(d, uU) / uVp.y, cz * uPj.x + uPj.y, cz); vW = wp;\n'
+      + '  if (uMd == 1 || uMd == 3) { vec3 nf = normalize(M_ * ((aC.xyz * 2.0 - 1.0) / S_)), n = nf; if (uSm > 0.5) { vec3 ns = normalize(M_ * ((aF.xyz * 2.0 - 1.0) / S_)); n = dot(ns, nf) < 0.0 ? -ns : ns; }\n'
+      + '    float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt))) * K_; vL = vec3(li); vC = vec4(min(C_.rgb * li + G_, vec3(1.0)), C_.a); vT = vec2(U_.x + U_.y * aT.x, U_.z + U_.w * aT.y); vG = vec4(0.0); }\n'
+      + '  else { vL = aC.rgb; vC = vec4(min(aC.rgb * uCol.rgb, vec3(1.0)), uCol.a); vT = aT; vG = uMd == 2 ? vec4(0.0) : vec4(aF.rgb * aF.a, aF.a); } }\n';
     const FS2 = FS.replace('in vec4 vF;', 'vec4 vF; in vec4 vG; in vec3 vL; uniform float uExr, uGn; uniform vec3 uExf;').replace('void main() {', 'void shade() {')
       + 'void main() { float dist = length(vW - uEye), A = 0.0; if (uExr > 0.0 && dist > uExr) A = min(1.0, (dist - uExr) / uExr); vec3 gc = uExf; float F = A;\n'
       + '  if (uGn > 0.0 && vG.a > 0.002) { float t = clamp((dist - 0.45 * uGn) / (0.5 * uGn), 0.0, 1.0); t = t * t * (3.0 - 2.0 * t); float g = t * vG.a;\n'
@@ -325,7 +329,17 @@ function makeGfx(io, memOf, cstr, alloc) {
     for (let l = 0; l < 4; l++) gl.enableVertexAttribArray(l);
     let bound = -1, cull = -1, bB = null, tmB = -1, mdB = -1, gnB = -1, dfB = -99, skyB = -1, smB = -1;   // (0.10.1) 앞 항목과 같은 것은 다시 보내지 않음 (C 쪽에서 버퍼 · 텍스쳐끼리 정렬)
     const colB = [-1, -1, -1, -1], glB = [-1, -1, -1], uvB = [-9, -9, -9, -9], same = (a, o, k) => { for (let q = 0; q < a.length; q++) if (a[q] !== I[o + q]) { for (let r = 0; r < a.length; r++) a[r] = I[o + r]; return false; } return true; };
+    // (0.10.1) 인스턴싱: 같은 버퍼 · 텍스쳐 · 잘라내기 · 부드럽게 · 거울인 붙박이 모델이 이어지면 (디더 · 반투명 아님) 한 번에 — render.c glDrawRet 과 같음
+    const grp = new Int32Array(n), gof = new Int32Array(n); let nIB = 0;
+    for (let i = 0; i < n; ) { const o = i * RIF; let j = i + 1;
+      if ((I[o + 8] | 0) === 1 && I[o + 35] === 0 && I[o + 6] >= 0.999) while (j < n) { const q = j * RIF; if ((I[q + 8] | 0) !== 1 || I[q] !== I[o] || I[q + 2] !== I[o + 2] || I[q + 32] !== I[o + 32] || I[q + 33] !== I[o + 33] || I[q + 34] !== I[o + 34] || I[q + 35] !== 0 || I[q + 6] < 0.999) break; j++; }
+      if (j - i < 2) { grp[i] = 1; i++; continue; } grp[i] = j - i; gof[i] = nIB; nIB += j - i; i = j; }
+    if (nIB) { if (!g3.ib || g3.ib.length < nIB * 27) g3.ib = new Float32Array(nIB * 27 * 2 + 1024); const B = g3.ib; let k = 0;
+      for (let i = 0; i < n; i++) { if (grp[i] < 2) continue; for (let m = i; m < i + grp[i]; m++) { const o = m * RIF;
+        B.set(I.subarray(o + 9, o + 24), k); B.set(I.subarray(o + 3, o + 7), k + 15); B.set(I.subarray(o + 24, o + 28), k + 19); B.set(I.subarray(o + 28, o + 32), k + 23); k += 27; } }
+      if (!g3.ins) g3.ins = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, g3.ins); gl.bufferData(gl.ARRAY_BUFFER, B.subarray(0, nIB * 27), gl.STREAM_DRAW); bB = null; }
     for (let i = 0; i < n; i++) {
+      const gn = grp[i]; if (!gn) continue;
       const o = i * RIF, b = g3.rb[I[o] | 0]; if (!b) continue; const cnt = I[o + 1] | 0, tid = I[o + 2] | 0, t = tid > 0 ? texs[tid] : null, md = I[o + 8] | 0;
       if (b !== bB) { gl.bindBuffer(gl.ARRAY_BUFFER, b); bB = b;
         gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 28, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 28, 24); }
@@ -334,14 +348,19 @@ function makeGfx(io, memOf, cstr, alloc) {
         gl.uniform2f(U.uTz, ti.w, ti.h); }
       { const tm = t ? (I[o + 32] ? 2 : 1) : 0; if (tm !== tmB) { gl.uniform1i(U.uTex, tm); tmB = tm; } }
       if (!same(colB, o + 3)) gl.uniform4f(U.uCol, I[o + 3], I[o + 4], I[o + 5], I[o + 6]);
-      if (I[o + 7] !== gnB) { gnB = I[o + 7]; gl.uniform1f(U.uGn, gnB); } if (md !== mdB) { mdB = md; gl.uniform1i(U.uMd, md); } if (I[o + 35] !== dfB) { dfB = I[o + 35]; gl.uniform1f(U.uDf, dfB); }
-      if (md) { gl.uniformMatrix3fv(U.uM, false, I.subarray(o + 9, o + 18)); gl.uniform3f(U.uMs, I[o + 18], I[o + 19], I[o + 20]); gl.uniform3f(U.uMp, I[o + 21], I[o + 22], I[o + 23]);
+      if (I[o + 7] !== gnB) { gnB = I[o + 7]; gl.uniform1f(U.uGn, gnB); } { const mv = gn >= 2 ? 3 : md; if (mv !== mdB) { mdB = mv; gl.uniform1i(U.uMd, mv); } } if (I[o + 35] !== dfB) { dfB = I[o + 35]; gl.uniform1f(U.uDf, dfB); }
+      if (md && I[o + 33] !== smB) { smB = I[o + 33]; gl.uniform1f(U.uSm, smB); }
+      if (md && gn < 2) { gl.uniformMatrix3fv(U.uM, false, I.subarray(o + 9, o + 18)); gl.uniform3f(U.uMs, I[o + 18], I[o + 19], I[o + 20]); gl.uniform3f(U.uMp, I[o + 21], I[o + 22], I[o + 23]);
         if (!same(glB, o + 24)) gl.uniform3f(U.uGl, I[o + 24], I[o + 25], I[o + 26]);
         if (I[o + 27] !== skyB) { skyB = I[o + 27]; gl.uniform1f(U.uSky, skyB); } if (!same(uvB, o + 28)) gl.uniform4f(U.uUv, I[o + 28], I[o + 29], I[o + 30], I[o + 31]); if (I[o + 33] !== smB) { smB = I[o + 33]; gl.uniform1f(U.uSm, smB); } }
-      const c = md ? 1 + (I[o + 34] | 0) : 0; if (c !== cull) { if (!c) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(c === 1 ? gl.CCW : gl.CW); } cull = c; }
+      const c = md === 1 ? 1 + (I[o + 34] | 0) : 0; if (c !== cull) { if (!c) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(c === 1 ? gl.CCW : gl.CW); } cull = c; }
       const fade = I[o + 6] < 0.999;   // (0.10.1) 지형 텍스쳐 바뀜: 옛 그림 위에 새 그림을 겹쳐 서서히
       if (fade) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
-      gl.drawArrays(gl.TRIANGLES, 0, cnt);
+      if (gn >= 2) { const SZ = [3, 3, 3, 3, 3, 4, 4, 4], OF = [0, 3, 6, 9, 12, 15, 19, 23]; gl.bindBuffer(gl.ARRAY_BUFFER, g3.ins); bB = null;
+        for (let q = 0; q < 8; q++) { gl.enableVertexAttribArray(4 + q); gl.vertexAttribPointer(4 + q, SZ[q], gl.FLOAT, false, 108, (gof[i] * 27 + OF[q]) * 4); gl.vertexAttribDivisor(4 + q, 1); }
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, cnt, gn);
+        for (let q = 0; q < 8; q++) { gl.vertexAttribDivisor(4 + q, 0); gl.disableVertexAttribArray(4 + q); } }
+      else gl.drawArrays(gl.TRIANGLES, 0, cnt);
       if (fade) gl.depthMask(true);
     }
     gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.uniform1i(U.uMd, 0); gl.uniform1f(U.uDf, 0);
