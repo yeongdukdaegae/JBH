@@ -3567,6 +3567,8 @@ static void *pfWork(void *a) {
     return NULL;
 }
 static void pforT(int n, PForFn fn, void *cx, int mn) {   /* mn = 이보다 적으면 한 스레드 */
+    static pthread_mutex_t PF_I = PTHREAD_MUTEX_INITIALIZER;   /* (0.10.1) 처음 만들기는 한 번만 — 지형 굽기 스레드와 본 스레드가 동시에 처음 부르면 일꾼이 두 벌 생겨 PF_left 가 음수 → 영원히 기다림 */
+    pthread_mutex_lock(&PF_I);
     if (PF_NT < 0) {
         const char *e = getenv("JDH_FLU_THREADS"); int c = 0;
         if (e && *e) c = atoi(e);
@@ -3580,6 +3582,7 @@ static void pforT(int n, PForFn fn, void *cx, int mn) {   /* mn = 이보다 적�
         if (c < 1) c = 1; if (c > 8) c = 8; PF_NT = 0;
         for (int k = 1; k < c; k++) { pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); if (!pthread_create(&t, &at, pfWork, (void *)(intptr_t)k)) PF_NT++; pthread_attr_destroy(&at); if (PF_NT != k) break; }
     }
+    pthread_mutex_unlock(&PF_I);
     if (!PF_NT || n <= mn) { fn(cx, 0, n); return; }
     static pthread_mutex_t PF_U = PTHREAD_MUTEX_INITIALIZER;   /* 다른 스레드가 쓰는 중이거나 안에서 또 부르면 한 스레드로 */
     if (pthread_mutex_trylock(&PF_U)) { fn(cx, 0, n); return; }
