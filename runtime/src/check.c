@@ -345,7 +345,7 @@ static const Spec TRA_FUNCS[] = {{"setTerrainLimit",1,{I_}},{"setTerrain",4,{M13
     {"raise",4,{S_,M12,F_,F_}},{"flatten",4,{S_,M12,F_,F_}},{"smooth",4,{S_,M12,F_,F_}},{"setHeight",3,{S_,M12,F_}},
     {"addLayer",4,{S_,I_,S_,F_}},{"setLayerRule",4,{S_,I_,M12,M12}},{"setSplatMap",2,{S_,S_}},{"paint",5,{S_,I_,M12,F_,F_}},{"setTerrainColor",2,{S_,C_}},
     {"addScatter",5,{S_,S_,S_,I_,I_}},{"setScatterRule",5,{S_,S_,M12,M12,M12}},{"setScatterCollider",3,{S_,S_,I_}},{"plant",3,{S_,S_,M12}},{"clearScatter",2,{S_,S_}},
-    {"addGrass",5,{S_,I_,S_,F_,M12}},{"setGrassWind",3,{S_,M12,F_}},{"setGrassRange",2,{S_,F_}},{"clearArea",3,{S_,M12,F_}},{"polyBrush",6,{S_,S_,S_,M12,F_,S_}},{"addCave",3,{S_,S_,F_}},{"caveTunnel",4,{S_,CP,F_,F_}},{"caveRoom",4,{S_,M13,M13,F_}},{"caveSystem",6,{S_,M13,M13,I_,M12,M12}},{"cavePiece",5,{S_,S_,M13,M13,F_}},{"caveCarve",4,{S_,S_,S_,F_}},{"setCaveTexture",4,{S_,S_,S_,F_}},{"loadCave",2,{S_,S_}},{"setGrassColor",3,{S_,I_,C_}},{"setGrassHeight",3,{S_,I_,M12}},{"tintGrass",5,{S_,M12,F_,C_,F_}},{"scaleGrass",4,{S_,M12,F_,F_}},{NULL}};   /* Terra (0.10.1 · 3D 만) */
+    {"addGrass",5,{S_,I_,S_,F_,M12}},{"setGrassWind",3,{S_,M12,F_}},{"setGrassRange",2,{S_,F_}},{"clearArea",3,{S_,M12,F_}},{"polyBrush",6,{S_,S_,S_,M12,F_,S_}},{"addCave",3,{S_,S_,F_}},{"caveTunnel",4,{S_,CP,F_,F_}},{"caveRoom",4,{S_,M13,M13,F_}},{"caveSystem",6,{S_,M13,M13,I_,M12,M12}},{"addRockCave",4,{S_,M13,M13,F_}},{"caveSpikes",4,{S_,I_,I_,M12}},{"saveCave",4,{S_,S_,M13,M13}},{"dropCave",3,{S_,M13,M13}},{"cavePiece",5,{S_,S_,M13,M13,F_}},{"caveCarve",4,{S_,S_,S_,F_}},{"setCaveTexture",4,{S_,S_,S_,F_}},{"loadCave",2,{S_,S_}},{"setGrassColor",3,{S_,I_,C_}},{"setGrassHeight",3,{S_,I_,M12}},{"tintGrass",5,{S_,M12,F_,C_,F_}},{"scaleGrass",4,{S_,M12,F_,F_}},{NULL}};   /* Terra (0.10.1 · 3D 만) */
 static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{"setMode",2,{S_,S_}},{"setAutoSimplify",1,{F_}},{"setClarity",2,{S_,F_}},{NULL}};   /* Fluwery (3D 만) */
 static const Spec GLM_FUNCS[] = {{"setGL",0,{0}},{NULL}};   /* GLManager (0.9.7) */
 static const Spec FLW_AUTO2 = {"setAutoSimplify",2,{S_,F_}};   /* fl.setAutoSimplify("id", 거리) = 그 액체만 (값 1개 = 모든 액체) */
@@ -606,6 +606,10 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (e->args.n != 2) E(e, "'scatterCount' 은(는) 값 2개 (\"id\", \"종류\") 가 필요합니다 (받은 값: %d개)", e->args.n);
             for (int a = 0; a < 2; a++) { int pa = ex(e->args.v[a], sc, ns); if (!fit(e->args.v[a], pa, TY_STRING)) E(e->args.v[a], "scatterCount 의 값은 문자열 (지형 id · 종류) 입니다 — 받은 형식: %s", tyTxt(pa, e->args.v[a])); }
             e->traQ = 1; return e->ty = TY_INT;
+        }
+        if (e->name && !strncmp(e->name, "cave.", 5)) {   /* (0.10.1) tra.cave.id.rooms → [[x, y, z], …] · roomSizes → [[rx, ry, rz], …] · roomCount → int */
+            if (!trv) E(e, "'%s.cave.…' 은(는) Terra 의 것입니다 (Use Terra call %s;)", e->lib ? e->lib : "?", e->lib ? e->lib : "tra");
+            e->traQ = 1; return e->ty = !strcmp(e->name, "cave.roomCount") ? TY_INT : TY_LIST;
         }
         if (trv && !strcmp(e->name, "caveAt")) {   /* (0.10.1) tra.caveAt("동굴", [x, y, z]) → 1 = 동굴 (파낸 공기) 안 */
             if (e->args.n != 2) E(e, "'caveAt' 은(는) 값 2개 (\"동굴\", [x, y, z]) 가 필요합니다 (받은 값: %d개)", e->args.n);

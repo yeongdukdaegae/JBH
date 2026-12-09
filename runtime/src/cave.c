@@ -1,6 +1,7 @@
 /* Terra 동굴 (0.10.1 · tra.addCave · obJector · 이름은 사용자)
  *   부피 = 희소 3D 칸 (16³ 조각 · 해시) — 점마다 파낸 값 c (부호 있는 거리 · 양수 = 파낸 공기 · 손대지 않은 곳 = far = −4 칸)
- *   바위 밀도 D = min(ts, −c) — ts = 지형 높이 − y (땅 아래 양수) · D > 0 = 바위 · D < 0 = 공기 · 겉면 = D 0
+ *   바위 밀도 D = max(min(ts, −c), −c − 8 칸) — ts = 바탕 (지형 높이 − y · 바위 덩어리면 상자 안 거리 · 안 양수) · D > 0 = 바위 · D < 0 = 공기 · 겉면 = D 0
+ *     c 가 −8 칸보다 낮으면 바탕과 상관없이 바위 (덧붙인 바위 · 땅 위 처마 · 아치 — 메우기가 땅 위에서도 됨 · c 는 −12 ~ +4 칸)
  *   메쉬 = 조각마다 마칭 사면체 (oje.c m3_iso 와 같은 표) · 파냄이 이기는 삼각형만 (땅 겉은 지형이 그림) + 입구 (지형 구멍 칸) 의 땅 겉
  *   하늘빛 = 공기 점끼리 너비 우선 (땅 위 공기에서 시작 · 거리 L 마다 e 배 어두워짐) · 지형 구멍 = 땅 바로 아래가 파낸 칸 */
 #include "rt.h"
@@ -46,10 +47,21 @@ Cave *cave_new(const char *id, Terra *T, double cs) {
     if (C) { for (int n = 0; n < C->nch; n++) { free(C->ch[n]->c); free(C->ch[n]->sky); free(C->ch[n]); } C->nch = 0; free(C->ht); C->ht = NULL; C->hcap = 0; C->last = NULL; }
     else { C = jb_calloc(sizeof(Cave)); CAVES = jb_realloc(CAVES, sizeof(Cave *) * (nCAVES + 1)); CAVES[nCAVES++] = C; C->id = id;
         C->tex[0] = "terra/rock.png"; C->tex[1] = "terra/gravel.png"; C->tex[2] = "terra/rock.png"; C->tile[0] = C->tile[1] = C->tile[2] = 4; }
-    C->T = T; C->cs = cs; C->far = -4 * cs; C->ver++;
+    C->T = T; C->cs = cs; C->far = -4 * cs; C->lo = -12 * cs; C->solid = 0; C->nrooms = 0; C->ver++;
     return C;
 }
 static double tsAt(const Terra *T, double x, double y, double z) { double h; if (!T || !ter_at(T, x, z, &h, NULL)) return -1e9; return h - y; }
+double cave_base(const Cave *C, double x, double y, double z) {
+    if (C->T) return tsAt(C->T, x, y, z);
+    if (C->solid) { double p[3] = {x, y, z}, m = 1e30; for (int a = 0; a < 3; a++) m = fmin(m, C->bh[a] - fabs(p[a] - C->bc[a])); return m; }
+    return -1e9;
+}
+double cave_den(const Cave *C, double base, double c) { return fmax(fmin(base, -c), -c - 8 * C->cs); }
+#define TOUCH(C_, v_) ((v_) > (C_)->far * 0.97 || (v_) < (C_)->far * 1.03)   /* 손댄 칸 (파냄 또는 덧붙임) */
+void cave_room_add(Cave *C, const double *c, const double *r) {
+    if (C->nrooms == C->croom) { C->croom = C->croom ? C->croom * 2 : 16; C->rooms = jb_realloc(C->rooms, sizeof(double) * 6 * C->croom); }
+    for (int a = 0; a < 3; a++) { C->rooms[C->nrooms][a] = c[a]; C->rooms[C->nrooms][3 + a] = r[a]; } C->nrooms++;
+}
 /* 세계 자리의 파낸 값 (점 8 개 삼선형) */
 double cave_val(Cave *C, double x, double y, double z) {
     double fx = x / C->cs, fy = y / C->cs, fz = z / C->cs; int i = (int)floor(fx), j = (int)floor(fy), k = (int)floor(fz); double u = fx - i, v = fy - j, w = fz - k;
@@ -71,7 +83,7 @@ int cave_in(double x, double y, double z) {   /* 파낸 공기 안 (지형보다
 int cave_skip_ter(const Terra *T, const double *p) {   /* 지형 닿음을 건너뜀 — 그 자리에서 가장 가까운 공기가 동굴 쪽 (동굴 메쉬 몸이 맡음) */
     for (int n = 0; n < nCAVES; n++) { Cave *C = CAVES[n]; if (C->T != T || !C->nch) continue;
         double c = cave_val(C, p[0], p[1], p[2]); if (c <= C->far * 0.97) continue;
-        if (-c < tsAt(T, p[0], p[1], p[2])) return 1; }
+        if (c > 0 && -c < tsAt(T, p[0], p[1], p[2])) return 1; }
     return 0;
 }
 /* ---- 3D 값 잡음 (거칠기) ---- */
@@ -96,10 +108,10 @@ void cave_apply(Cave *C, const double *lo, const double *hi, CaveSd f, const voi
                     double p[3] = {i * cs, j * cs, k * cs}, s = f(u, p);
                     if (amp > 0 && s > -band) s += amp * fbm(p[0] * fr, p[1] * fr, p[2] * fr);
                     if (s < C->far) s = C->far; if (s > -C->far) s = -C->far;
-                    float *cp = &h->c[li + CN * (lj + CN * lk)]; double a = *cp, b = fill ? -s : s, r;
+                    float *cp = &h->c[li + CN * (lj + CN * lk)]; double a = *cp, b = fill ? (s > 0 ? -s - 8 * cs : -s) : s, r;   /* 메우기: 모양 안 = −8 칸 아래 (바탕이 공기여도 바위 · 땅 위 처마) */
                     if (soft > 0) { double hh = fmax(soft - fabs(a - b), 0) / soft; r = fill ? fmin(a, b) - hh * hh * soft * 0.25 : fmax(a, b) + hh * hh * soft * 0.25; }
                     else r = fill ? fmin(a, b) : fmax(a, b);
-                    if (r < C->far) r = C->far; *cp = (float)r;
+                    if (r < C->lo) r = C->lo; *cp = (float)r;
                 } } }
     }
     C->ver++;
@@ -132,11 +144,11 @@ int cave_holes(Terra *T) {   /* 지형의 동굴 모두로 다시 · 돌려줌 =
 }
 /* ---- 하늘빛 (너비 우선) ---- */
 void cave_light(Cave *C) {
-    double cs = C->cs; Terra *T = C->T; int cap = 4096, qh = 0, qt = 0; int (*Q)[3] = jb_alloc(sizeof(int) * 3 * cap);
+    double cs = C->cs; int cap = 4096, qh = 0, qt = 0; int (*Q)[3] = jb_alloc(sizeof(int) * 3 * cap);
     for (int m = 0; m < C->nch; m++) { CaveCh *h = C->ch[m];
         for (int lk = 0; lk < CN; lk++) for (int lj = 0; lj < CN; lj++) for (int li = 0; li < CN; li++) {
             int i = h->ci * CN + li, j = h->cj * CN + lj, k = h->ck * CN + lk, q = li + CN * (lj + CN * lk);
-            double ts = tsAt(T, i * cs, j * cs, k * cs), D = fmin(ts, -h->c[q]);
+            double ts = cave_base(C, i * cs, j * cs, k * cs), D = cave_den(C, ts, h->c[q]);
             if (D > 0) { h->sky[q] = 0; continue; }
             if (ts < 0) { h->sky[q] = 255; if (qt == cap) { cap *= 2; Q = jb_realloc(Q, sizeof(int) * 3 * cap); } Q[qt][0] = i; Q[qt][1] = j; Q[qt][2] = k; qt++; }
             else h->sky[q] = 1;   /* 공기 · 아직 닿지 않음 */
@@ -154,10 +166,12 @@ void cave_light(Cave *C) {
     for (int m = 0; m < C->nch; m++) { CaveCh *h = C->ch[m]; int mx = 0; for (int q = 0; q < CN3; q++) if (h->sky[q] > mx) mx = h->sky[q]; h->skymax = mx; }
 }
 /* 바위 밀도 (모든 동굴 · 지형) — 양수 = 바위 */
-static double denAt(const double *p, double *cs) {
-    double cm = -1e30; const Terra *T = NULL;
-    for (int n = 0; n < nCAVES; n++) { Cave *C = CAVES[n]; if (!C->nch) continue; double c = cave_val(C, p[0], p[1], p[2]); if (c > cm) cm = c; if (C->T) T = C->T; if (C->cs < *cs) *cs = C->cs; }
-    double ts = T ? tsAt(T, p[0], p[1], p[2]) : -1e9; return fmin(ts, -cm);
+static double denAt(const double *p, double *cs) {   /* 동굴마다 밀도 · 하나라도 공기면 공기 (가장 작은 값) · 바위 덩어리는 상자 안에서만 말함 */
+    double D = 1e30; int any = 0;
+    for (int n = 0; n < nCAVES; n++) { Cave *C = CAVES[n]; if (!C->nch) continue; if (C->cs < *cs) *cs = C->cs;
+        double b = cave_base(C, p[0], p[1], p[2]); if (!C->T && b < -C->cs) continue;
+        double d = cave_den(C, b, cave_val(C, p[0], p[1], p[2])); if (d < D) D = d; any = 1; }
+    return any ? D : -1e9;
 }
 int cave_blocked(const double *a, const double *b) {   /* 칸 크기만큼씩 걸으며 바위 (D > 칸의 0.4) 를 만나면 막힘 · 양 끝 한 칸은 보지 않음 */
     double cs = 1e30, p[3]; denAt(a, &cs); if (cs > 1e29) return 0;
@@ -194,8 +208,8 @@ Model3 *cave_mesh(Cave *C, CaveCh *h, double *org) {
     int any = 0;
     for (int c = -1; c <= CN + 1; c++) for (int a = -1; a <= CN + 1; a++) {
         double x = (i0 + a) * cs, z = (k0 + c) * cs, hy; int on = T && ter_at(T, x, z, &hy, NULL);
-        for (int b = -1; b <= CN + 1; b++) { int q = LI(a, b, c); double ts = on ? hy - (j0 + b) * cs : -1e9; float cv = cvGet(C, i0 + a, j0 + b, k0 + c);
-            CV[q] = cv; TS[q] = (float)fmax(-1e6, ts); D[q] = (float)fmin(TS[q], -cv); if (cv > C->far * 0.97) any = 1; }
+        for (int b = -1; b <= CN + 1; b++) { int q = LI(a, b, c); double ts = T ? (on ? hy - (j0 + b) * cs : -1e9) : cave_base(C, x, (j0 + b) * cs, z); float cv = cvGet(C, i0 + a, j0 + b, k0 + c);
+            CV[q] = cv; TS[q] = (float)fmax(-1e6, ts); D[q] = (float)cave_den(C, TS[q], cv); if (TOUCH(C, cv)) any = 1; }
     }
     if (!any) return NULL;
     MB B; memset(&B, 0, sizeof B);
@@ -204,7 +218,7 @@ Model3 *cave_mesh(Cave *C, CaveCh *h, double *org) {
         int qi[8]; float dv[8]; int pos = 0, neg = 0;
         for (int q = 0; q < 8; q++) { qi[q] = LI(a + (q & 1), b + (q >> 1 & 1), c + (q >> 2 & 1)); dv[q] = D[qi[q]]; if (dv[q] > 0) pos++; else neg++; }
         if (!pos || !neg) continue;
-        int carved = 0; for (int q = 0; q < 8; q++) if (CV[qi[q]] > C->far * 0.97) carved = 1;
+        int carved = 0; for (int q = 0; q < 8; q++) if (TOUCH(C, CV[qi[q]])) carved = 1;
         double cx0 = (i0 + a) * cs, cz0 = (k0 + c) * cs;
         int hole = 0; if (T && T->hole) { static const double P5[5][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 1}, {0.5, 0.5}}; for (int e = 0; e < 5 && !hole; e++) hole = holeAt(T, cx0 + P5[e][0] * cs, cz0 + P5[e][1] * cs); }
         if (!carved && !hole) continue;
@@ -238,8 +252,8 @@ Model3 *cave_mesh(Cave *C, CaveCh *h, double *org) {
                 for (int e = 3; e >= (inHole ? 0 : 3) && !keep; e--) { double g[3], tsC = 0, cC = 0; const int VV[3] = {A, Bq, Cq};
                     for (int z = 0; z < 3; z++) g[z] = (e < 3 ? P[VV[e]][z] : (P[A][z] + P[Bq][z] + P[Cq][z]) / 3) / cs - (z == 0 ? a : z == 1 ? b : c);
                     for (int q = 0; q < 8; q++) { double wt = (q & 1 ? g[0] : 1 - g[0]) * (q & 2 ? g[1] : 1 - g[1]) * (q & 4 ? g[2] : 1 - g[2]); tsC += wt * TS[qi[q]]; cC += wt * CV[qi[q]]; }
-                    keep = -cC < tsC - 1e-4 * cs; if (e == 3) { tsC_ = tsC; cC_ = cC; } }   /* _ = 가운데 */
-                if (keep && inHole && -cC_ >= tsC_ && cave_surf_val(T, org[0] + (P[A][0] + P[Bq][0] + P[Cq][0]) / 3, org[2] + (P[A][2] + P[Bq][2] + P[Cq][2]) / 3) <= 0) keep = 0;   /* 땅 겉 조각인데 지형이 그 자리를 그리면 뺌 (겹쳐 튀어나와 보임) */
+                    keep = !T || -cC < tsC - 1e-4 * cs || tsC < -cC - 8 * cs + 1e-4 * cs; if (e == 3) { tsC_ = tsC; cC_ = cC; } }   /* 바위 덩어리 = 모두 · 덧붙인 바위가 이기는 곳도 그림 */   /* _ = 가운데 */
+                if (keep && T && inHole && -cC_ >= tsC_ && tsC_ > -cC_ - 8 * cs && cave_surf_val(T, org[0] + (P[A][0] + P[Bq][0] + P[Cq][0]) / 3, org[2] + (P[A][2] + P[Bq][2] + P[Cq][2]) / 3) <= 0) keep = 0;   /* 땅 겉 조각인데 지형이 그 자리를 그리면 뺌 (겹쳐 튀어나와 보임) */
                 if (!keep) continue;   /* 땅 겉은 지형이 그림 (구멍 칸도 지형이 잘게 나눠 파인 곳만 뺌 · 예전엔 동굴이 동굴 바닥 텍스쳐로 그려 입구 둘레가 검게 보였음) */
                 int part = fn[1] > 0.6 ? 1 : fn[1] < -0.6 ? 2 : 0;
                 int ax = fabs(fn[0]) >= fabs(fn[1]) && fabs(fn[0]) >= fabs(fn[2]) ? 0 : fabs(fn[1]) >= fabs(fn[2]) ? 1 : 2;
@@ -281,25 +295,40 @@ void cave_sky_mesh(Cave *C, Model3 *md, const double *org) {   /* 꼭짓점마�
         md->sky[vi] = (float)cave_sky_pt(C, org[0] + md->v[vi][0] + n[0] * o, org[1] + md->v[vi][1] + n[1] * o, org[2] + md->v[vi][2] + n[2] * o);
     }
 }
-/* ---- 저장 · 불러오기 (.cave: "JBCAVE 1 칸크기 조각수\n" + 조각마다 int32 ci cj ck + int8 × 4096 (c / 칸 × 31)) ---- */
-int cave_save(Cave *C, const char *path) {
-    FILE *f = fopen(path, "wb"); if (!f) return 0;
-    int n = 0; for (int m = 0; m < C->nch; m++) { int used = 0; for (int q = 0; q < CN3 && !used; q++) used = C->ch[m]->c[q] > C->far * 0.97; n += used; }
-    fprintf(f, "JBCAVE 1 %.9g %d\n", C->cs, n);
-    signed char b[CN3];
-    for (int m = 0; m < C->nch; m++) { CaveCh *h = C->ch[m]; int used = 0; for (int q = 0; q < CN3 && !used; q++) used = h->c[q] > C->far * 0.97; if (!used) continue;
-        int ijk[3] = {h->ci, h->cj, h->ck}; fwrite(ijk, sizeof(int), 3, f);
-        for (int q = 0; q < CN3; q++) { double v = h->c[q] / C->cs * 31; if (v < -127) v = -127; if (v > 127) v = 127; b[q] = (signed char)lround(v); }
-        fwrite(b, 1, CN3, f); }
-    return fclose(f) == 0;
+/* ---- 저장 · 불러오기 (.cave: "JBCAVE 2 칸크기 조각수\n" + 조각마다 int32 ci cj ck + int8 × 4096 (c / 칸 × 10) · 판 1 = × 31 · 파냄만) ----
+ *   lo/hi (NULL = 모두) = 그 상자와 겹치는 조각만 (나눠 저장 · 큰 세계를 구역마다) */
+static int chIn(const Cave *C, const CaveCh *h, const double *lo, const double *hi) {
+    if (!lo) return 1; double s = CN * C->cs, o[3] = {h->ci * s, h->cj * s, h->ck * s};
+    for (int a = 0; a < 3; a++) if (o[a] + s < lo[a] || o[a] > hi[a]) return 0; return 1;
 }
-int cave_load(Cave *C, const unsigned char *b, size_t len) {   /* 칸 크기는 파일 것 · 지금 값과 섞음 (파기 = max) */
-    double cs; int n, off = 0; if (len < 10 || sscanf((const char *)b, "JBCAVE 1 %lf %d\n%n", &cs, &n, &off) < 2 || off <= 0 || !(cs > 0)) return 0;
-    if (fabs(cs - C->cs) > 1e-9) { C->cs = cs; C->far = -4 * cs; }
+unsigned char *cave_pack(Cave *C, const double *lo, const double *hi, size_t *len) {
+    int n = 0; for (int m = 0; m < C->nch; m++) { int used = 0; if (!chIn(C, C->ch[m], lo, hi)) continue; for (int q = 0; q < CN3 && !used; q++) used = TOUCH(C, C->ch[m]->c[q]); n += used; }
+    char hd[80]; int hl = snprintf(hd, sizeof hd, "JBCAVE 2 %.9g %d\n", C->cs, n);
+    unsigned char *b = jb_alloc((size_t)hl + (size_t)n * (12 + CN3) + 1), *w = b; memcpy(w, hd, hl); w += hl;
+    for (int m = 0; m < C->nch; m++) { CaveCh *h = C->ch[m]; int used = 0; if (!chIn(C, h, lo, hi)) continue; for (int q = 0; q < CN3 && !used; q++) used = TOUCH(C, h->c[q]); if (!used) continue;
+        int ijk[3] = {h->ci, h->cj, h->ck}; memcpy(w, ijk, 12); w += 12;
+        for (int q = 0; q < CN3; q++) { double v = h->c[q] / C->cs * 10; if (v < -127) v = -127; if (v > 127) v = 127; *w++ = (unsigned char)(signed char)lround(v); } }
+    *len = (size_t)(w - b); return b;
+}
+int cave_save(Cave *C, const char *path, const double *lo, const double *hi) {
+    size_t n; unsigned char *b = cave_pack(C, lo, hi, &n); FILE *f = fopen(path, "wb"); if (!f) { free(b); return 0; }
+    int ok = fwrite(b, 1, n, f) == n; ok &= fclose(f) == 0; free(b); return ok;
+}
+int cave_drop(Cave *C, const double *lo, const double *hi) {   /* 상자와 겹치는 조각을 비움 (손대지 않은 바위로) · 돌려줌 = 비운 조각 수 */
+    int w = 0, n = 0;
+    for (int m = 0; m < C->nch; m++) { CaveCh *h = C->ch[m]; if (chIn(C, h, lo, hi)) { free(h->c); free(h->sky); free(h); n++; } else C->ch[w++] = h; }
+    C->nch = w; free(C->ht); C->ht = NULL; C->hcap = 0; C->last = NULL;
+    for (int m = 0; m < C->nch; m++) C->ch[m]->dirty = 1;
+    C->ver++; return n;
+}
+int cave_load(Cave *C, const unsigned char *b, size_t len) {   /* 칸 크기는 파일 것 · 파일에 있는 조각은 파일 값으로 바꿈 */
+    double cs; int n, off = 0, ver = 0; if (len < 10 || sscanf((const char *)b, "JBCAVE %d %lf %d\n%n", &ver, &cs, &n, &off) < 3 || off <= 0 || !(cs > 0) || ver < 1 || ver > 2) return 0;
+    if (fabs(cs - C->cs) > 1e-9) { C->cs = cs; C->far = -4 * cs; C->lo = -12 * cs; }
+    double sc = ver == 1 ? 31.0 : 10.0;
     size_t p = (size_t)off;
     for (int k = 0; k < n; k++) { if (p + 12 + CN3 > len) return 0; int ijk[3]; memcpy(ijk, b + p, 12); p += 12;
         CaveCh *h = cave_chunk(C, ijk[0], ijk[1], ijk[2], 1); h->dirty = 1;
-        for (int q = 0; q < CN3; q++) { double v = (signed char)b[p + q] / 31.0 * C->cs; if (v < C->far) v = C->far; if (v > h->c[q]) h->c[q] = (float)v; }
+        for (int q = 0; q < CN3; q++) { double v = (signed char)b[p + q] / sc * C->cs; if (v < C->lo) v = C->lo; h->c[q] = (float)v; }
         p += CN3; }
     for (int m = 0; m < C->nch; m++) C->ch[m]->dirty = 1;
     C->ver++; return 1;
@@ -308,7 +337,7 @@ int cave_load(Cave *C, const unsigned char *b, size_t len) {   /* 칸 크기는 
 int cave_ray(Cave *C, const double *o, const double *d, double maxT, double *hit) {
     double st = C->cs * 0.4, prev = 0; int first = 1;
     for (double t = 0; t < maxT; t += st) {
-        double p[3] = {o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t}, D = fmin(tsAt(C->T, p[0], p[1], p[2]), -cave_val(C, p[0], p[1], p[2]));
+        double p[3] = {o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t}, D = cave_den(C, cave_base(C, p[0], p[1], p[2]), cave_val(C, p[0], p[1], p[2]));
         if (!first && D > 0 && prev <= 0) { for (int q = 0; q < 3; q++) hit[q] = p[q]; return 1; }
         if (first && D > 0) return 0;   /* 바위 안에서 시작 */
         prev = D; first = 0;

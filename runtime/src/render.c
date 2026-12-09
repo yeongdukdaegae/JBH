@@ -3336,7 +3336,7 @@ static int terRay(double px, double py, Terra **out, double *hit) {   /* 창 그
 static int caveRayPx(double px, double py, double *hit, double *dir) {   /* (0.10.1) 창 픽셀 → 동굴 (지형 포함) 바위 첫 점 */
     if (!nCAVES || C3f <= 0) return 0; double d[3]; for (int q = 0; q < 3; q++) d[q] = C3F[q] + C3R[q] * (px - C3W / 2) / C3f + C3U[q] * (C3H / 2 - py) / C3f; norm3(d);
     double best = 1e300, h[3]; int got = 0;
-    for (int k = 0; k < nCAVES; k++) { Cave *C = CAVES[k]; if (!C->T || !C->T->o || C->T->o->dead) continue;
+    for (int k = 0; k < nCAVES; k++) { Cave *C = CAVES[k]; if (C->solid ? 0 : !C->T || !C->T->o || C->T->o->dead) continue;
         if (cave_ray(C, C3E, d, 400, h)) { double e[3] = {h[0] - C3E[0], h[1] - C3E[1], h[2] - C3E[2]}, L = dot3(e, e); if (L < best) { best = L; memcpy(hit, h, sizeof h); got = 1; } } }
     if (dir) memcpy(dir, d, sizeof d); return got;
 }

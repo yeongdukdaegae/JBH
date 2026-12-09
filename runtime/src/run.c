@@ -1439,6 +1439,10 @@ static int writeOutB(const char *path, const unsigned char *b, size_t n) {   /* 
     FILE *f = fopen(full, "wb"); int ok = 0; if (f) { ok = fwrite(b, 1, n, f) == n; ok &= fclose(f) == 0; }
     free(full); return ok;
 }
+int jb_write_proj(const char *raw, const char *from, const unsigned char *b, size_t n, char **outPath) {
+    char *path = path_resolve(raw, from); if (!path || noWritePath(path)) { free(path); return 0; }
+    writeOutB(path, b, n); if (outPath) *outPath = path; else free(path); return 1;
+}
 static void writeOut(const char *path, const char *text) { writeOutB(path, (const unsigned char *)text, strlen(text)); }
 static const Out *outOf(const char *path) { for (int i = 0; i < nouts; i++) if (!strcmp(outs[i].path, path)) return &outs[i]; return NULL; }
 /* 난독화 (jaw.exportFile · openFile): xorshift 키 · base64 · 뒤집기 · "JBX1" */

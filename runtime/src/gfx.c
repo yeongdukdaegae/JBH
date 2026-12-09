@@ -4608,7 +4608,7 @@ static int terCall(Node *c, Env *env, const char *n) {
         if (IS("setTerrainNoise")) ter_noise(T, (int)seed, rough);
         redraw(); return S_OK;
     }
-    if (IS("addCave") || IS("caveTunnel") || IS("caveRoom") || IS("cavePiece") || IS("caveCarve") || IS("setCaveTexture") || IS("loadCave") || IS("caveSystem")) return caveCall(c, env, n);   /* (0.10.1) 동굴 */
+    if (IS("addCave") || IS("caveTunnel") || IS("caveRoom") || IS("cavePiece") || IS("caveCarve") || IS("setCaveTexture") || IS("loadCave") || IS("caveSystem") || IS("addRockCave") || IS("caveSpikes") || IS("saveCave") || IS("dropCave")) return caveCall(c, env, n);   /* (0.10.1) 동굴 */
     const char *in = jb_in(idArg(c, 0, env)); Terra *T = terOf(in);
     if (!T) RT(c->args.v[0], "지형 '%s' 이(가) 없습니다 (tra.setTerrain · setTerrainNoise · setTerrainFlat 로 먼저 만드십시오)", in);
     if (IS("raise") || IS("flatten") || IS("smooth")) {
@@ -4874,7 +4874,9 @@ static void caveSync(Cave *C, Node *c, int all) {   /* 바뀐 조각: 구멍 →
 typedef struct { double c[3], r; } CBall;
 static double sdBall(const void *u, const double *p) { const CBall *B = u; double d[3] = {p[0] - B->c[0], p[1] - B->c[1], p[2] - B->c[2]}; return B->r - sqrt(dot3g(d, d)); }
 void gfx_cave_brush(const double *p, double r, int fill) {   /* (0.10.1) Emulator 붓 — 그 자리 (지형 안) 의 동굴에 공 모양으로 파기 · 메우기 */
-    Cave *C = NULL; for (int n = 0; n < nCAVES; n++) { Cave *K = CAVES[n]; if (!K->T || !K->T->o || K->T->o->dead) continue; Terra *T = K->T;
+    Cave *C = NULL; for (int n = 0; n < nCAVES; n++) { Cave *K = CAVES[n];
+        if (K->solid) { if (cave_base(K, p[0], p[1], p[2]) > -r) { C = K; break; } continue; }   /* 바위 덩어리: 상자 둘레 안 */
+        if (!K->T || !K->T->o || K->T->o->dead) continue; Terra *T = K->T;
         if (p[0] >= T->lo[0] && p[0] <= T->lo[0] + T->ext[0] && p[2] >= T->lo[2] && p[2] <= T->lo[2] + T->ext[2]) { C = K; break; } }
     if (!C) return; CBall B = {{p[0], p[1], p[2]}, r}; double lo[3] = {p[0] - r, p[1] - r, p[2] - r}, hi[3] = {p[0] + r, p[1] + r, p[2] + r};
     cave_apply(C, lo, hi, sdBall, &B, fill, 0.35, r, 0); caveSync(C, NULL, 0);
@@ -4942,9 +4944,27 @@ static double sdMesh(const void *u, const double *p) {
     }
     return cross & 1 ? dmin : -dmin;
 }
+typedef struct { double b[3], L, r; int dir; } CCone;   /* 종유석 (dir −1: 밑동 b 에서 아래로 L) · 석순 (dir +1: 위로) */
+static double sdCone(const void *u, const double *p) {
+    const CCone *K = u; double t = (p[1] - K->b[1]) * K->dir, dx = p[0] - K->b[0], dz = p[2] - K->b[2], d = sqrt(dx * dx + dz * dz);
+    double f = 1 - t / K->L; if (f < 0) f = 0; if (f > 1) f = 1; double r = K->r * pow(f, 0.75);   /* 밑동은 굵고 끝은 뾰족 */
+    return fmin(r - d, fmin(K->L - t, t + 2 * K->r));   /* 밑동 쪽은 바위 속으로 2 반지름 */
+}
+typedef struct { char *path; unsigned char *b; size_t n; } CaveMem;   /* saveCave 로 쓴 파일 (같은 실행에서 loadCave 가 바로 읽게) */
+static CaveMem *CMEM; static int nCMEM;
+static void caveMemPut(const char *path, unsigned char *b, size_t n) {
+    for (int i = 0; i < nCMEM; i++) if (!strcmp(CMEM[i].path, path)) { free(CMEM[i].b); CMEM[i].b = b; CMEM[i].n = n; return; }
+    CMEM = jb_realloc(CMEM, sizeof(CaveMem) * (nCMEM + 1)); CMEM[nCMEM].path = jb_strdup(path); CMEM[nCMEM].b = b; CMEM[nCMEM].n = n; nCMEM++;
+}
+static const unsigned char *caveMemGet(const char *raw, const char *from, size_t *n) {
+    char *p = path_resolve(raw, from); if (!p) return NULL;
+    for (int i = 0; i < nCMEM; i++) if (!strcmp(CMEM[i].path, p)) { free(p); *n = CMEM[i].n; return CMEM[i].b; }
+    free(p); return NULL;
+}
+static double caveRnd(unsigned *st);
 static Cave *caveArg(Node *c, Env *env) {
     char *id = strArg(c->args.v[0], env); const char *in = jb_in(id); free(id); Cave *C = cave_of(in);
-    if (!C || !C->T || !C->T->o || C->T->o->dead) RT(c->args.v[0], "동굴 '%s' 이(가) 없습니다 (tra.addCave(\"지형\", \"%s\", 칸 크기) 로 먼저 만드십시오)", in, in);
+    if (!C || (C->T ? !C->T->o || C->T->o->dead : !C->solid)) RT(c->args.v[0], "동굴 '%s' 이(가) 없습니다 (tra.addCave(\"지형\", \"%s\", 칸 크기) · tra.addRockCave 로 먼저 만드십시오)", in, in);
     return C;
 }
 static void caveBig(Node *c, Cave *C, const double *lo, const double *hi) {
@@ -4953,6 +4973,17 @@ static void caveBig(Node *c, Cave *C, const double *lo, const double *hi) {
 }
 static double caveRnd(unsigned *st) { *st = *st * 1664525u + 1013904223u; return (*st >> 8) / 16777216.0; }   /* caveSystem 씨앗 난수 */
 static int caveCall(Node *c, Env *env, const char *n) {
+    if (IS("addRockCave")) {   /* tra.addRockCave("동굴", [가운데], [w, h, d], 칸 크기) — 지형 없이 순수한 바위 덩어리 (상자 안 = 바위 · 파낸 곳만 보임) */
+        char *ci = strArg(c->args.v[0], env); const char *in = jb_in(ci); free(ci);
+        if (!*in || strchr(in, '<') || strchr(in, '>') || strchr(in, ' ')) RT(c->args.v[0], "동굴 id 는 빈칸 · < > 없이 씁니다");
+        double bc[3], sz[3]; mat13(c->args.v[1], env, bc); mat13(c->args.v[2], env, sz);
+        for (int a = 0; a < 3; a++) if (!(sz[a] > 0)) RT(c->args.v[2], "크기 [w, h, d] 는 0 보다 큽니다");
+        double cs = numArg(c->args.v[3], env); if (!(cs >= 0.1 && cs <= 8)) RT(c->args.v[3], "칸 크기는 0.1 ~ 8 (세계 단위) 입니다 (받은 값: %g)", cs);
+        Cave *old = cave_of(in); Terra *oT = old ? old->T : NULL; if (old) { for (int m = 0; m < old->nch; m++) if (obj_get(caveOid(old, old->ch[m]))) scatDelObj(caveOid(old, old->ch[m])); }
+        Cave *C = cave_new(in, NULL, cs); C->solid = 1; for (int a = 0; a < 3; a++) { C->bc[a] = bc[a]; C->bh[a] = sz[a] / 2; }
+        for (int p = 0; p < 3; p++) { double m = fmax(1, round(C->tile[p] / cs)); C->tile[p] = m * cs; }
+        if (oT) cave_holes(oT); redraw(); return S_OK;
+    }
     if (IS("addCave")) {   /* tra.addCave("지형", "동굴", 칸 크기) — 같은 id 로 다시 부르면 비움 */
         char *ti = strArg(c->args.v[0], env); Terra *T = terOf(jb_in(ti)); free(ti);
         if (!T) RT(c->args.v[0], "지형이 없습니다 (tra.setTerrain · setTerrainNoise · setTerrainFlat 로 먼저 만드십시오)");
@@ -5006,7 +5037,7 @@ static int caveCall(Node *c, Env *env, const char *n) {
         for (int i = 0; i < nseg; i++) { double *q = seg + 7 * i, pts[6]; memcpy(pts, q, 48); double r = q[6], lo[3], hi[3];
             for (int a = 0; a < 3; a++) { lo[a] = fmin(pts[a], pts[3 + a]) - r; hi[a] = fmax(pts[a], pts[3 + a]) + r; }
             CTun t = {pts, 2, r}; cave_apply(C, lo, hi, sdTun, &t, 0, 0.4, r, r * 0.5); }
-        for (int i = 0; i < NRm; i++) { CRoom R; memcpy(R.c, RC[i], 24); memcpy(R.r, RR[i], 24); double lo[3], hi[3]; for (int a = 0; a < 3; a++) { lo[a] = R.c[a] - R.r[a]; hi[a] = R.c[a] + R.r[a]; }
+        for (int i = 0; i < NRm; i++) { CRoom R; memcpy(R.c, RC[i], 24); memcpy(R.r, RR[i], 24); double lo[3], hi[3]; cave_room_add(C, R.c, R.r); for (int a = 0; a < 3; a++) { lo[a] = R.c[a] - R.r[a]; hi[a] = R.c[a] + R.r[a]; }
             caveBig(c, C, lo, hi); cave_apply(C, lo, hi, sdRoom, &R, 0, 0.5, fmin(R.r[0], fmin(R.r[1], R.r[2])), rr[0]);
             int np = R.r[0] > 3 * rr[1] ? 1 + (int)(RND() * 3) : 0;   /* 넓은 방: 돌기둥 (종유석과 석순이 이어진 것) */
             for (int k = 0; k < np; k++) { double th = RND() * 6.28318, f = 0.3 + 0.4 * RND(), pr = rr[0] * (0.5 + 0.6 * RND());
@@ -5022,7 +5053,7 @@ static int caveCall(Node *c, Env *env, const char *n) {
         for (int a = 0; a < 3; a++) if (!(R.r[a] > 0)) RT(c->args.v[2], "반지름 [rx, ry, rz] 는 0 보다 큽니다");
         if (!(ro >= 0 && ro <= 1)) RT(c->args.v[3], "거칠기는 0 ~ 1 입니다 (받은 값: %g)", ro);
         double lo[3], hi[3]; for (int a = 0; a < 3; a++) { lo[a] = R.c[a] - R.r[a]; hi[a] = R.c[a] + R.r[a]; }
-        caveBig(c, C, lo, hi); cave_apply(C, lo, hi, sdRoom, &R, 0, ro, fmin(R.r[0], fmin(R.r[1], R.r[2])), 0); caveSync(C, c, 0); return S_OK;
+        caveBig(c, C, lo, hi); cave_apply(C, lo, hi, sdRoom, &R, 0, ro, fmin(R.r[0], fmin(R.r[1], R.r[2])), 0); cave_room_add(C, R.c, R.r); caveSync(C, c, 0); return S_OK;
     }
     if (IS("cavePiece")) {   /* ("동굴", "종류", [x, y, z], [w, h, d], 돌림 y) — 미리 만든 조각 */
         static const char *K[] = {"room", "hall", "tunnel", "shaft", "ramp", "dome", "pillar", "box"};
@@ -5032,7 +5063,7 @@ static int caveCall(Node *c, Env *env, const char *n) {
         for (int a = 0; a < 3; a++) { if (!(sz[a] > 0)) RT(c->args.v[3], "크기 [w, h, d] 는 0 보다 큽니다"); P.h[a] = sz[a] / 2; }
         P.cy = cos(ry); P.sy = sin(ry);
         double R = hypot(P.h[0], P.h[2]) + (kind == 4 ? P.h[0] : 0), H = P.h[1] + (kind == 4 ? P.h[0] : 0), lo[3] = {P.c[0] - R, P.c[1] - H, P.c[2] - R}, hi[3] = {P.c[0] + R, P.c[1] + H, P.c[2] + R};
-        caveBig(c, C, lo, hi); cave_apply(C, lo, hi, sdPiece, &P, kind == 6, 0, 0, 0); caveSync(C, c, 0); return S_OK;
+        caveBig(c, C, lo, hi); cave_apply(C, lo, hi, sdPiece, &P, kind == 6, 0, 0, 0); if (kind == 0 || kind == 1 || kind == 5) cave_room_add(C, P.c, P.h); caveSync(C, c, 0); return S_OK;
     }
     if (IS("caveCarve")) {   /* ("동굴", "오브젝트", "cut | fill", 부드러움 0 ~ 1) — obJector 오브젝트 모양으로 파기 / 메우기 (오브젝트는 그대로) */
         char *oid = strArg(c->args.v[1], env), *ty = strArg(c->args.v[2], env); const char *ID = jb_in(oid); free(oid); int fill = !strcmp(ty, "fill"), cut = !strcmp(ty, "cut"); free(ty);
@@ -5058,19 +5089,68 @@ static int caveCall(Node *c, Env *env, const char *n) {
         C->tex[p] = jb_in(img); free(img); C->tile[p] = fmax(1, round(tl / C->cs)) * C->cs;   /* 칸 크기의 배수 (삼각형이 그림 경계에 걸치지 않게) */
         caveSync(C, c, 1); return S_OK;
     }
-    if (IS("loadCave")) {   /* ("동굴", "terrain/동굴.cave") — Emulator 「지형 저장」 이 만든 파일 · 지금 파낸 것과 합침 */
-        char *path = strArg(c->args.v[1], env); size_t len; const unsigned char *b = proj_bytes(path, &len);
+    if (IS("loadCave")) {   /* ("동굴", "terrain/동굴.cave") — Emulator 「지형 저장」 · tra.saveCave 가 만든 파일 · 파일에 든 조각은 파일 값으로 */
+        char *path = strArg(c->args.v[1], env); size_t len; const unsigned char *b = caveMemGet(path, c->file, &len); if (!b) b = proj_bytes(path, &len);
         if (!b) { char m[300]; snprintf(m, sizeof m, "%s", path); free(path); RT(c->args.v[1], "동굴 파일 '%s' 을(를) 찾을 수 없습니다", m); }
         free(path); if (!cave_load(C, b, len)) RT(c->args.v[1], "동굴 파일을 읽을 수 없습니다 (.cave)");
         caveSync(C, c, 1); return S_OK;
     }
+    if (IS("saveCave")) {   /* ("동굴", "파일.cave", [lo x, y, z], [hi x, y, z]) — 상자와 겹치는 조각만 파일로 (나눠 저장) · 같은 실행에서 loadCave 로 다시 읽을 수 있음 */
+        char *raw = strArg(c->args.v[1], env); double lo[3], hi[3]; mat13(c->args.v[2], env, lo); mat13(c->args.v[3], env, hi);
+        for (int a = 0; a < 3; a++) if (lo[a] > hi[a]) { double t = lo[a]; lo[a] = hi[a]; hi[a] = t; }
+        size_t len; unsigned char *b = cave_pack(C, lo, hi, &len); char *path = NULL;
+        if (!jb_write_proj(raw, c->file, b, len, &path)) { free(b); char m[300]; snprintf(m, sizeof m, "%s", raw); free(raw); RT(c->args.v[1], "쓸 수 없는 경로입니다 (받은 값: \"%s\")", m); }
+        caveMemPut(path, b, len); free(path); free(raw); return S_OK;
+    }
+    if (IS("dropCave")) {   /* ("동굴", [lo], [hi]) — 상자와 겹치는 조각을 비움 (손대지 않은 바위로 · 먼 구역 내려놓기 → 나중에 loadCave) */
+        double lo[3], hi[3]; mat13(c->args.v[1], env, lo); mat13(c->args.v[2], env, hi);
+        for (int a = 0; a < 3; a++) if (lo[a] > hi[a]) { double t = lo[a]; lo[a] = hi[a]; hi[a] = t; }
+        for (int m = 0; m < C->nch; m++) { const char *id = caveOid(C, C->ch[m]); if (obj_get(id)) scatDelObj(id); }
+        cave_drop(C, lo, hi); caveSync(C, c, 1); return S_OK;
+    }
+    if (IS("caveSpikes")) {   /* ("동굴", 씨앗, 개수, [길이 min, max]) — 종유석 (천장) · 석순 (바닥) · 서로 닿으면 돌기둥 · 같은 씨앗 = 같은 자리 */
+        int seed = (int)numArg(c->args.v[1], env), cnt = (int)numArg(c->args.v[2], env); double Lr[2]; mat12(c->args.v[3], env, Lr);
+        if (cnt < 0 || cnt > 5000) RT(c->args.v[2], "개수는 0 ~ 5000 입니다 (받은 값: %d)", cnt);
+        if (!(Lr[0] > 0 && Lr[1] >= Lr[0])) RT(c->args.v[3], "길이 [min, max] 는 0 < min ≤ max 입니다");
+        if (!C->nch || !cnt) return S_OK;
+        unsigned st = (unsigned)seed * 2246822519u + 3266489917u; double cs = C->cs; int made = 0, tries = 0;
+        double (*put)[4] = jb_alloc(sizeof(double) * 4 * (cnt * 2 + 2)); int nput = 0;
+        while (made < cnt && tries < cnt * 60 + 200) { tries++;
+            CaveCh *h = C->ch[(int)(caveRnd(&st) * C->nch) % C->nch];
+            double p[3] = {(h->ci * 16 + caveRnd(&st) * 16) * cs, (h->cj * 16 + caveRnd(&st) * 16) * cs, (h->ck * 16 + caveRnd(&st) * 16) * cs};
+            if (cave_val(C, p[0], p[1], p[2]) <= 0 || cave_den(C, cave_base(C, p[0], p[1], p[2]), cave_val(C, p[0], p[1], p[2])) > -0.5 * cs) continue;   /* 파낸 공기 안에서만 */
+            double up = -1e30, dn = -1e30, lim = Lr[1] * 4 + 8 * cs; int gu = 0, gd = 0;
+            for (double t = cs * 0.5; t < lim; t += cs * 0.5) { double y = p[1] + t; if (cave_den(C, cave_base(C, p[0], y, p[2]), cave_val(C, p[0], y, p[2])) > 0) { up = y; gu = 1; break; } if (cave_base(C, p[0], y, p[2]) < 0) break; }
+            for (double t = cs * 0.5; t < lim; t += cs * 0.5) { double y = p[1] - t; if (cave_den(C, cave_base(C, p[0], y, p[2]), cave_val(C, p[0], y, p[2])) > 0) { dn = y; gd = 1; break; } }
+            if (!gu || !gd || up - dn < Lr[0] * 1.3) continue;
+            double gap = up - dn, L = Lr[0] + (Lr[1] - Lr[0]) * caveRnd(&st); L = fmin(L, gap * 0.55);
+            double rb = fmax(0.9 * cs, L * (0.13 + 0.09 * caveRnd(&st))); int near = 0;
+            for (int q = 0; q < nput && !near; q++) { double dx = put[q][0] - p[0], dz = put[q][2] - p[2]; if (dx * dx + dz * dz < pow((put[q][3] + rb) * 1.6, 2) && fabs(put[q][1] - up) < gap) near = 1; }
+            if (near) continue;
+            int both = caveRnd(&st) < 0.6; double L2 = both ? L * (0.45 + 0.45 * caveRnd(&st)) : 0;
+            if (both && L + L2 > gap - cs) { L = gap * 0.6; L2 = gap * 0.6; }   /* 닿음 = 돌기둥 */
+            CCone K = {{p[0], up, p[2]}, L, rb, -1}; double lo[3] = {p[0] - rb, up - L, p[2] - rb}, hi[3] = {p[0] + rb, up + rb * 2, p[2] + rb};
+            cave_apply(C, lo, hi, sdCone, &K, 1, 0.25, rb, 0);
+            if (both) { CCone G = {{p[0], dn, p[2]}, L2, rb * 1.25, 1}; double l2[3] = {p[0] - rb * 1.25, dn - rb * 2, p[2] - rb * 1.25}, h2[3] = {p[0] + rb * 1.25, dn + L2, p[2] + rb * 1.25}; cave_apply(C, l2, h2, sdCone, &G, 1, 0.25, rb, 0); }
+            put[nput][0] = p[0]; put[nput][1] = up; put[nput][2] = p[2]; put[nput][3] = rb; nput++; made++;
+        }
+        free(put); if (getenv("JDH_CAVEDBG")) fprintf(stderr, "[cave] spikes %d / %d tries\n", made, tries);
+        caveSync(C, c, 0); return S_OK;
+    }
     RT(c, "Terra 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }
 Value ter_query(Node *e, Env *env) {   /* tra.heightAt("id", [x, z]) = 세계 y · slopeAt = 경사 (도) — 지형 밖은 가장자리에 맞춤 */
+    if (!strncmp(e->name, "cave.", 5)) {   /* (0.10.1) tra.cave.id.rooms · roomSizes · roomCount — 큰 방 (caveRoom · cavePiece room/hall/dome · caveSystem) */
+        char *id = strArg(e->args.v[0], env); Cave *C = cave_of(jb_in(id)); free(id);
+        if (!strcmp(e->name, "cave.roomCount")) return v_num(C ? C->nrooms : 0);
+        int off = !strcmp(e->name, "cave.roomSizes") ? 3 : 0; Value L = v_list(0);
+        for (int i = 0; C && i < C->nrooms; i++) { Value m = v_mat(1, 3); for (int a = 0; a < 3; a++) m.u.m->d[a] = C->rooms[i][off + a]; list_push(L.u.l, m); }
+        return L;
+    }
     if (!strcmp(e->name, "caveAt")) {   /* (0.10.1) tra.caveAt("동굴", [x, y, z]) → 1 = 파낸 공기 안 */
         char *id = strArg(e->args.v[0], env); Cave *C = cave_of(jb_in(id)); free(id); double p[3]; mat13(e->args.v[1], env, p);
-        if (!C || !C->nch) return v_num(0); double D = -cave_val(C, p[0], p[1], p[2]), h; if (C->T && ter_at(C->T, p[0], p[2], &h, NULL)) D = fmin(D, h - p[1]);
-        return v_num(cave_val(C, p[0], p[1], p[2]) > 0 && D < 0 ? 1 : 0);
+        if (!C || !C->nch) return v_num(0); double cv = cave_val(C, p[0], p[1], p[2]), D = cave_den(C, cave_base(C, p[0], p[1], p[2]), cv);
+        return v_num(cv > 0 && D < 0 ? 1 : 0);
     }
     char *id = strArg(e->args.v[0], env); Terra *T = terOf(jb_in(id)); free(id);
     if (!strcmp(e->name, "scatterCount")) { char *k = strArg(e->args.v[1], env); TerScat *S = T ? scatOf(T->id, jb_in(k)) : NULL; free(k); return v_num(S ? S->n : 0); }
@@ -6012,7 +6092,7 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
             TBR_MODE = m; TBR_R = r; TBR_S = fmin(1, st); TBR_L = n >= 5 ? atoi(w[4]) - 1 : 0; TBR_ON = 1; snprintf(out, cap, "ok"); return; }
         if (!strcmp(w[0], "terhit") && n >= 3) { rd_ter_hit(atof(w[1]), atof(w[2]), out, cap); return; }
         if (!strcmp(w[0], "cavelist")) { int L = snprintf(out, cap, "ok");   /* (0.10.1) 동굴: "\nid\t지형\t칸 크기\t조각 수" */
-            for (int k = 0; k < nCAVES && L < cap - 200; k++) { Cave *C = CAVES[k]; if (!C->T) continue; L += snprintf(out + L, cap - L, "\n%s\t%s\t%g\t%d", C->id, C->T->id, C->cs, C->nch); }
+            for (int k = 0; k < nCAVES && L < cap - 200; k++) { Cave *C = CAVES[k]; if (!C->T && !C->solid) continue; L += snprintf(out + L, cap - L, "\n%s\t%s\t%g\t%d", C->id, C->T ? C->T->id : "(바위)", C->cs, C->nch); }
             return; }
         if (!strcmp(w[0], "cavehit") && n >= 3) { int rd_cave_hit(double x, double y, char *out, int cap); rd_cave_hit(atof(w[1]), atof(w[2]), out, cap); return; }
         if (!strcmp(w[0], "tersave") && n >= 3) {
@@ -6027,7 +6107,7 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
                 if (!ter_save_png(T, path, 1)) { snprintf(out, cap, "err 저장 못 함: %s", path); return; }
                 L += snprintf(out + L, cap - L, "\ttra.setSplatMap(\"%s\", \"terrain/%s-splat.png\");", T->id, T->id); }
             for (int k = 0; k < nCAVES && L < cap - 400; k++) { Cave *C = CAVES[k]; if (C->T != T || !C->nch) continue;   /* (0.10.1) 그 지형의 동굴 = <동굴>.cave + 코드 줄 */
-                snprintf(path, sizeof path, "%s/%s.cave", q, C->id); if (!cave_save(C, path)) { snprintf(out, cap, "err 저장 못 함: %s", path); return; }
+                snprintf(path, sizeof path, "%s/%s.cave", q, C->id); if (!cave_save(C, path, NULL, NULL)) { snprintf(out, cap, "err 저장 못 함: %s", path); return; }
                 L += snprintf(out + L, cap - L, "\ttra.addCave(\"%s\", \"%s\", %g);\ttra.loadCave(\"%s\", \"terrain/%s.cave\");", T->id, C->id, C->cs, C->id, C->id); }
             return; }
         snprintf(out, cap, "err terlist · terbrush · tersave · terhit · cavelist · cavehit"); return;

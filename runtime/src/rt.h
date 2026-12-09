@@ -125,10 +125,13 @@ int ter_save_png(const Terra *T, const char *path, int splat);           /* (Mod
 int ter_png_size(const unsigned char *b, size_t len, int *w, int *h);
 /* (0.10.1) Terra 동굴 (cave.c) — 희소 16³ 조각 · 파낸 값 c (양수 = 공기) · 메쉬 · 하늘빛 · 지형 구멍 */
 typedef struct CaveCh { int ci, cj, ck; float *c; unsigned char *sky; int dirty; const char *oid; int skymax; } CaveCh;   /* skymax = 조각 안 가장 밝은 하늘빛 (밖에서 보일 수 있는 조각) */   /* sky: 0 = 바위 · 1 = 빛이 닿지 않는 공기 · 2 ~ 255 = 하늘빛 */
-typedef struct Cave { const char *id; Terra *T; double cs, far; CaveCh **ch; int nch, capch; int *ht; int hcap; CaveCh *last; const char *tex[3]; double tile[3]; int ver; } Cave;   /* tex/tile: 0 벽 · 1 바닥 · 2 천장 */
+typedef struct Cave { const char *id; Terra *T; double cs, far; CaveCh **ch; int nch, capch; int *ht; int hcap; CaveCh *last; const char *tex[3]; double tile[3]; int ver; int solid; double bc[3], bh[3], lo; double (*rooms)[6]; int nrooms, croom; } Cave;   /* (0.10.1) solid = 지형 없는 바위 덩어리 (가운데 bc · 반 크기 bh 안이 바위) · lo = 덧붙인 바위의 가장 낮은 값 (−12 칸) · rooms = 큰 방 [x, y, z, rx, ry, rz] (cave.<id>.rooms) */   /* tex/tile: 0 벽 · 1 바닥 · 2 천장 */
 typedef double (*CaveSd)(const void *u, const double *p);   /* 모양 안 = 양수 (겉까지 거리쯤) */
 extern Cave **CAVES; extern int nCAVES; int cave_surf_open(const Terra *T, double x, double z); double cave_surf_val(const Terra *T, double x, double z); double cave_min_cs(const Terra *T);
 Cave *cave_new(const char *id, Terra *T, double cs);
+double cave_base(const Cave *C, double x, double y, double z);   /* 바탕 (지형 아래 · 바위 덩어리 안 = 양수) */
+double cave_den(const Cave *C, double base, double c);   /* 바위 밀도 = max(min(바탕, −c), −c − 8 칸) · 양수 = 바위 */
+void cave_room_add(Cave *C, const double *c, const double *r);
 Cave *cave_of(const char *id);
 CaveCh *cave_chunk(Cave *C, int ci, int cj, int ck, int make);
 void cave_apply(Cave *C, const double *lo, const double *hi, CaveSd f, const void *u, int fill, double rough, double rsz, double soft);
@@ -141,7 +144,10 @@ double cave_sky_pt(Cave *C, double x, double y, double z);
 double cave_sky_at(double x, double y, double z);
 struct Model3 *cave_mesh(Cave *C, CaveCh *h, double *org);
 void cave_sky_mesh(Cave *C, struct Model3 *md, const double *org);
-int cave_save(Cave *C, const char *path);
+int cave_save(Cave *C, const char *path, const double *lo, const double *hi);
+int cave_drop(Cave *C, const double *lo, const double *hi);
+unsigned char *cave_pack(Cave *C, const double *lo, const double *hi, size_t *len);
+int jb_write_proj(const char *raw, const char *from, const unsigned char *b, size_t n, char **outPath);   /* run.c: 프로젝트 폴더에 씀 (overWriteFile 과 같은 규칙) · 0 = 쓸 수 없는 경로 */
 int cave_load(Cave *C, const unsigned char *b, size_t len);
 int cave_ray(Cave *C, const double *o, const double *d, double maxT, double *hit);
 int cave_blocked(const double *a, const double *b);   /* 눈 a → b 사이를 동굴 바위 (지형 포함) 가 막음 — 가린 동굴 조각 · 물체 건너뜀 · jook 가림 */
