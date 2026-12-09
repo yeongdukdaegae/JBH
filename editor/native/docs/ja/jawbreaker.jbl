@@ -184,6 +184,7 @@
 //   jaw.nowTime                     1970-01-01 UTC からの秒 → float (小数 = ミリ秒 · 時間の計測に)
 //   jaw.nowUtc                      使っている時差 (時間) → float — 最初はこのコンピューターのタイムゾーン (韓国 = 9 · 書き出した HTML · APK はブラウザーのもの)
 //   jaw.timeSetUtc(時間);           以後の nowYear ~ nowSecond · nowDay を UTC+時間 に (-14 ~ 14 · 9 = 韓国 · 5.5 = インド · nowTime · nowMilli はそのまま)
+//   jaw.setFps(n);                1 秒あたりのフレーム数 (1 ~ 1000 · 既定 60) — 描画・oje.waitF / フレーム待ち・クリック判定がすべてこの速さ · モニターのリフレッシュレート (例: 165 Hz) より高いとレートまで · jaw.now で時間に合わせた動きは速さに関係なく同じ
 //                                   · クライアントの jaw.nowUtc をサーバーに送り、その人の時刻で記録することも可能
 //   読むたびに新しい値 · 文字列の中でも: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("文字");          クリップボードに文字を入れる (EXE · HTML · APK)

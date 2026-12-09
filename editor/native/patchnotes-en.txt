@@ -46,6 +46,7 @@ Fixed
 · Terrain: far (low-resolution) chunks use a stronger texture mip, so the repeating tile pattern on wide ground such as desert and snow blurs out with distance (near ground unchanged)
 · 3D optimisation (GPU drawing): grass blades are uploaded to the GPU once per terrain chunk and grass kind, with wind and distance fade computed in the shader (the CPU only picks chunks) · runs of the same model (trees · bushes · rocks …) are drawn together with instancing (train example meadow: draw calls 1029 → 73 · same image) — EXE · HTML
 · 3D object budget: when too many models with detail levels (trees · bushes · rocks) are on screen (vertex sum 600k on GPU · 150k software), the far ones switch to pictures (textures) first and slowly come back when the count drops (dense forests)
+· New jaw.setFps(n): frames per second (1 – 1000 · default 60) — until now it was always capped at 60, even on fast monitors (e.g. 165 Hz) · above the monitor refresh rate it stops at the refresh rate · the train example uses 240 (EXE · HTML)
 
 0.10.0a
 Added

@@ -75,6 +75,7 @@ jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker 
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · deBug 로 띄운 파일을 멈추고 항목을 지움
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 일부러 오류를 냄 (deBug 로 띄운 파일이면 그 id 에 남음)
 jawbreaker	timeSetUtc	builtin	(시간)	timeSetUtc($0);	jawbreaker · jaw.now… 를 UTC+시간 으로 (-14 ~ 14 · 9 = 한국)
+jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 초당 프레임 (1 ~ 1000 · 기본 60 · 모니터 주사율까지)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · 클립보드에 글자를 넣음
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 클립보드의 글자 (없으면 "")
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 글자 입력 켜기 (휴대폰 = 화면 키보드)

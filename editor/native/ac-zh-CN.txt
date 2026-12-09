@@ -75,6 +75,7 @@ jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker 
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · 停止用 deBug 启动的文件并删除该项
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 故意产生错误 (在 deBug 启动的文件中则留在该 id)
 jawbreaker	timeSetUtc	builtin	(小时)	timeSetUtc($0);	jawbreaker · jaw.now… 改为 UTC+小时 (-14 ~ 14 · 9 = 韩国)
+jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 每秒帧数 (1 ~ 1000 · 默认 60 · 上限为显示器刷新率)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · 把文字放到剪贴板
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 剪贴板中的文字 (没有则 "")
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 打开文字输入 (手机 = 屏幕键盘)

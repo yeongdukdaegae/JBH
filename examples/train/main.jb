@@ -76,6 +76,7 @@ run{
     oje.setDisplay();
     oje.setupObject();
     glm.setGL();
+    jaw.setFps(240);                                                 // 초당 240 프레임까지 (모니터 주사율 · 예: 165 Hz 가 위 한도 · 움직임은 시간에 맞춤)
     oje.setDisplayColor("#b9cbd8");
     oje.setLight([-0.5, -1, 0.3], 0.9);
     oje.setAmbient(0.46);

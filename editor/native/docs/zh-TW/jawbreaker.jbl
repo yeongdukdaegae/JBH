@@ -184,6 +184,7 @@
 //   jaw.nowTime                     自 1970-01-01 UTC 起的秒數 → float (小數 = 毫秒 · 用於計時)
 //   jaw.nowUtc                      目前使用的時差 (小時) → float — 起初為本機時區 (韓國 = 9 · 匯出的 HTML · APK 為瀏覽器的時區)
 //   jaw.timeSetUtc(小時);           之後的 nowYear ~ nowSecond · nowDay 按 UTC+小時 (-14 ~ 14 · 9 = 韓國 · 5.5 = 印度 · nowTime · nowMilli 不變)
+//   jaw.setFps(n);                每秒影格數 (1 ~ 1000 · 預設 60) — 繪製、oje.waitF / 等待影格、點擊判定都按此速度 · 高於螢幕更新率 (例: 165 Hz) 時以更新率為上限 · 用 jaw.now 按時間計算的移動與速度無關
 //                                   · 也可把用戶端的 jaw.nowUtc 傳給伺服器，按那個人的時間記錄
 //   每次讀取都是新值 · 字串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("文字");          把文字放到剪貼簿 (EXE · HTML · APK)

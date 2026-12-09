@@ -157,6 +157,7 @@ static pthread_mutex_t Tm = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t Tc = PTHREAD_COND_INITIALIZER, Fc = PTHREAD_COND_INITIALIZER;
 static volatile long tickNo;
 volatile long RT_FRAME;
+double RT_FPS = 60;   /* (0.10.1) jaw.setFps(n): 초당 프레임 (그리기 · 프레임 기다리기 · 누름 판정이 모두 이 빠르기) · 기본 60 · 화면 주사율 (vsync) 이 위 한도 */
 /* (0.9.7a) 빨리 감기의 잠: 자는 run 은 깰 시각 (FNEXT) 을 알리고 다음 걸음을 기다림 · 주 반복은 그 시각까지만 시계를 옮기고 (실제 시간처럼 정확히)
  *   깨운 run 이 모두 GIL 을 한 번씩 잡을 때까지 (FPEND) 기다린 뒤 다음 걸음 — 실행 차례가 실제 시간과 같아 지점 · 시점 슬라이더가 원래 실행과 같은 상태 */
 static int FSLEEP; static volatile int FPEND, FAWAKE; static double FNEXT = 1e300; static __thread int tAwake;   /* tAwake = 이 run 이 깨어나 아직 다시 자지 않음 */
@@ -1667,6 +1668,11 @@ int jaw_call(Node *c, Env *env) {
         if (st != S_OK) { free(t); return st; }
         Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(t); return S_OK;
     }
+    if (!strcmp(n, "setFps")) {   /* (0.10.1) jaw.setFps(n); — 초당 프레임 (1 ~ 1000 · 기본 60) · 모니터 주사율보다 높이면 주사율까지 (vsync) */
+        double f = evn(c->args.v[0], env);
+        if (!isfinite(f) || f < 1 || f > 1000) RT(c->args.v[0], "초당 프레임은 1 ~ 1000 입니다 (받은 값: %g)", f);
+        RT_FPS = f; return S_OK;
+    }
     if (!strcmp(n, "timeSetUtc")) {   /* jaw.timeSetUtc(시간); — 그 뒤의 jaw.now… 를 UTC+시간 으로 (예: 9 = 한국 · 5.5 = 인도) */
         extern void jaw_time_set_utc(double h);
         double h = evn(c->args.v[0], env);
@@ -1736,7 +1742,7 @@ void jb_run(void) {
             if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) · jaw.collectGarbage 면 캐시까지 */
             int fast = RT_FAST;   /* 빨리 감는 동안은 그리지 않음 (도착하면 그 다음 프레임부터) */
             if (rd_is_open() && !fast) rd_paint();
-            nextFrame += 1000.0 / 60; if (nextFrame < now) nextFrame = now + 1000.0 / 60;
+            nextFrame += 1000.0 / RT_FPS; if (nextFrame < now) nextFrame = now + 1000.0 / RT_FPS;
             double p1 = fst ? perf_now() : 0;
             gil_unlock();
             if (rd_is_open() && !fast) rd_present();
@@ -1792,11 +1798,11 @@ __attribute__((export_name("jbw_step"))) int jbw_step(void) {
     rd_poll();
     gfx_tick_loop(now - STEP_LAST); STEP_LAST = now;
     rt_tick_signal();
-    if (now >= STEP_NEXT - 5) {   /* (0.10.1) 브라우저는 화면 주사 (60 Hz) 마다 부름 — 정확히 16.67 ms 를 따지면 조금 일찍 온 차례를 건너뛰어 60 · 30 이 섞여 (평균 45) 끊겨 보임 → 5 ms 일찍 와도 그림 */
+    if (now >= STEP_NEXT - fmin(5, 300.0 / RT_FPS)) {   /* (0.10.1) 브라우저는 화면 주사 (60 Hz) 마다 부름 — 정확히 16.67 ms 를 따지면 조금 일찍 온 차례를 건너뛰어 60 · 30 이 섞여 (평균 45) 끊겨 보임 → 5 ms 일찍 와도 그림 */
         ext_frame_all(now);
         if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();
         if (rd_is_open()) { rd_paint(); rd_present(); }
-        STEP_NEXT += 1000.0 / 60; if (STEP_NEXT < now - 5) STEP_NEXT = now + 1000.0 / 60;
+        STEP_NEXT += 1000.0 / RT_FPS; if (STEP_NEXT < now - 5) STEP_NEXT = now + 1000.0 / RT_FPS;
         rt_frame_signal();
     }
     return rt_alive() == 0 && !rd_is_open();
