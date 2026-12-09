@@ -4609,6 +4609,7 @@ static int terHoleAt(const Terra *T, double x, double z);
 void gfx_cave_terchanged(Terra *T, Node *c);
 static int terCall(Node *c, Env *env, const char *n) {
     needObj(c);
+    if (!(IS("heightAt") || IS("slopeAt") || IS("scatterCount") || IS("caveAt"))) ter_bake_pause();   /* (0.10.1) 지형을 바꾸는 명령: 뒤 스레드 굽기가 끝나길 기다리고 멈춤 (다음 그리기에서 풀림) */
     if (IS("setTerrainLimit")) {   /* 한 변의 꼭짓점 (= 높이 그림 픽셀) 수 한도 · 기본 1025 · 이미 만든 지형은 그대로 */
         double v = numArg(c->args.v[0], env); if (!(v >= 17 && v <= TER_LIMMAX)) RT(c->args.v[0], "지형 한도는 17 ~ %d 입니다 (한 변의 꼭짓점 수 · 기본 %d · 받은 값: %g)", TER_LIMMAX, TER_MAXV, v);
         TER_LIM = (int)v; return S_OK;

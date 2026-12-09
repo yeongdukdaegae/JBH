@@ -2152,13 +2152,27 @@ static void glDraw3(void) {
 static long TER_FRAME; static long TER_BUDGET;
 void rd_ter_gone_grass(TerGrass *g) { if (g->tex) SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; for (int k = 0; k < 3; k++) { if (g->texL[k]) SDL_DestroyTexture((SDL_Texture *)g->texL[k]); g->texL[k] = NULL; } }
 void rd_ter_gone(Terra *T) { for (int k = 0; k < T->cnx * T->cnz; k++) { if (T->ch[k].tex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].tex); T->ch[k].tex = NULL; } for (int g = 0; g < 8; g++) { if (T->G[g].tex) SDL_DestroyTexture((SDL_Texture *)T->G[g].tex); T->G[g].tex = NULL; } }
+static double SPK[4]; static long SPKN[4];   /* JDH_R3_STATS 끊김 분석: 0 굽기 · 1 풀 만들기 · 2 먼 풀색 · 3 그림 나무 */
 static SDL_Texture *terTex(Terra *T, TerChunk *C, int cx, int cz, int res) {
     C->seen = (int)TER_FRAME;
     int fresh = C->tex && C->bver == C->ver;
     if (fresh && (C->bres == res || (GLON && res < C->bres && C->bres <= res * 4))) return C->tex;   /* (0.10.1) GL: 멀어져 작아져도 다시 굽지 않음 (밉맵이 알아서 줄임) */
+    {   /* (0.10.1) 뒤 스레드 굽기: 다 된 것만 올림 (한 프레임에 올리는 양 한도) · 아직이면 있는 그림 · 하나도 없으면 아주 작게 바로 굽기 */
+        unsigned char *bp = NULL; int br = 0, bv = 0, st = C->tex && TER_BUDGET <= 0 ? 0 : ter_bake_poll(T, cz * T->cnx + cx, res, C->ver, &bp, &br, &bv);
+        if (st == 1) {
+            if (bv == C->ver) {
+                if (!C->tex || C->bres != br) { if (C->tex) SDL_DestroyTexture((SDL_Texture *)C->tex); C->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, br, br); if (C->tex) { SDL_SetTextureBlendMode(C->tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(C->tex, SDL_ScaleModeLinear); } }
+                if (C->tex) { SDL_UpdateTexture(C->tex, NULL, bp, br * 4); MIP_DIRTY(C->tex); } C->bver = bv; C->bres = br; TER_BUDGET -= (long)br * br;
+            }
+            free(bp); fresh = C->tex && C->bver == C->ver;
+            if (fresh && (C->bres == res || (GLON && res < C->bres && C->bres <= res * 4))) return C->tex;
+            st = ter_bake_poll(T, cz * T->cnx + cx, res, C->ver, &bp, &br, &bv);   /* 다시 요청 */
+        }
+        if (st == 0) { if (C->tex) return C->tex; res = 16; }   /* 처음: 16 px 를 바로 (아주 쌈) → 나중에 선명하게 */
+    }
     if (C->tex && TER_BUDGET <= 0) return C->tex;   /* 이번 프레임은 다 구웠음 — 있는 것 (흐리거나 지난 것) 을 그대로 */
     if (!C->tex && TER_BUDGET <= 0 && res > 32) res = 32;
-    unsigned char *px = jb_alloc((size_t)res * res * 4); ter_bake(T, cx, cz, res, px); TER_BUDGET -= (long)res * res;
+    unsigned char *px = jb_alloc((size_t)res * res * 4); double sk0 = perf_now(); ter_bake(T, cx, cz, res, px); SPK[0] += perf_now() - sk0; SPKN[0]++; TER_BUDGET -= (long)res * res;
     if (!C->tex || C->bres != res) {
         if (C->tex) SDL_DestroyTexture((SDL_Texture *)C->tex);
         C->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, res, res);
@@ -2269,8 +2283,9 @@ static void terGrass(Terra *T, const int *LOD, int al) {
     if (!T->ng) return;
     /* (0.10.1) 먼 풀: near (setGrassRange · 기본 50) 안은 빽빽하게 · 그 너머 range (GL 8 배 · 기본 그리기 3 배) 까지는 거리² 에 맞춰 포기를 줄이고 넓게 (땅을 덮는 정도는 그대로)
      *   빽빽한 반지름 r0 은 프레임 한도에 맞춰 저절로 줄어듦 (지난 프레임에 그릴 포기 수 → 다음 r0) */
-    double gnr = T->grange > 0 ? T->grange : 50, range = gnr * (GLON ? 8 : 3); if (OJE_RMODE && OJE_RDIST > 0) { range = fmin(range, OJE_RDIST); gnr = fmin(gnr, range); }
-    double r0 = T->gr0 > 0 ? fmin(T->gr0, range) : gnr; long demand = 0;   /* (0.10.1) 한도가 남으면 빽빽한 반지름이 gnr 너머로도 늘어남 (먼 풀밭이 듬성듬성하지 않게) */
+    double gnr = T->grange > 0 ? T->grange : 50, range = gnr; if (OJE_RMODE && OJE_RDIST > 0) { range = fmin(range, OJE_RDIST); gnr = fmin(gnr, range); }
+    /* (0.10.1) 풀잎은 가까이 (setGrassRange 안) 만 그림 · 그 너머는 땅을 풀색으로 칠함 (terDraw C->gf) — 한도를 넘으면 r0 이 줄고 풀색도 따라 당겨짐 */
+    double r0 = T->gr0 > 0 ? fmin(T->gr0, gnr) : gnr; range = r0; long demand = 0;
     for (int g = 0; g < 8; g++) {
         TerGrass *G = &T->G[g]; if (!(G->dens > 0) || G->tex) continue; int w, h; unsigned char *px = ter_grass_px(G, &w, &h); if (!px) continue;
         G->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
@@ -2300,9 +2315,8 @@ static void terGrass(Terra *T, const int *LOD, int al) {
     T3_SM = 0; T3_IMG = NULL; T3_GROUND = -1; T3_WS = 0; T3_FR = 2;   /* (0.10.1) 풀잎 = 잘라내는 텍스쳐 (알파 0 / 1) — GL 에서 텍스쳐끼리 묶임 (풀 종류가 여럿이어도 그리기 호출이 늘지 않음) */
     for (int q = 0; q < no; q++) {
         int k = ord[q], cx = k % T->cnx, cz = k / T->cnx; TerChunk *C = &T->ch[k];
-        double need = od[q] <= r0 ? 1 : (r0 / od[q]) * (r0 / od[q]);   /* 이 조각에서 그릴 몫 (가장 가까운 점 기준) */
-        if (!C->gr || C->gver != C->ver || C->ggen != T->gver || need > C->gfr * 1.001 || need < C->gfr * 0.2) {
-            double fr = fmin(1, need * 1.6); free(C->gr); C->gr = NULL; C->ngr = ter_grass_gen(T, cx, cz, &C->gr, fr); C->gver = C->ver; C->ggen = T->gver; C->gfr = (float)fr; }
+        if (!C->gr || C->gver != C->ver || C->ggen != T->gver || C->gfr < 0.999) {   /* (0.10.1) 조각마다 한 번만 만듦 (거리에 따라 다시 만들던 것이 끊김의 원인) */
+            double fr = 1, sk0 = perf_now(); free(C->gr); C->gr = NULL; C->ngr = ter_grass_gen(T, cx, cz, &C->gr, fr); SPK[1] += perf_now() - sk0; SPKN[1]++; C->gver = C->ver; C->ggen = T->gver; C->gfr = (float)fr; }
         if (!C->ngr) continue;
         if (!GLON) {   /* 언덕 뒤에 숨은 조각 (가운데 꼭대기가 가려짐) */
             int ia = cx * TER_CH, ja = cz * TER_CH; double top[3] = {T->lo[0] + (ia + TER_CH / 2.0) * T->dx, T->lo[1] + C->ymax + 1, T->lo[2] + (ja + TER_CH / 2.0) * T->dz};
@@ -2311,8 +2325,8 @@ static void terGrass(Terra *T, const int *LOD, int al) {
         for (int i = 0; i < C->ngr; i++) {
             const float *o = C->gr + i * TER_GRF; TerGrass *G = &T->G[(int)o[6]]; if (!(G->dens > 0)) continue;
             double b[3] = {o[0], o[1], o[2]}, e[3] = {b[0] - C3E[0], b[1] - C3E[1], b[2] - C3E[2]}, d = sqrt(dot3(e, e)); if (d > range) continue;
-            double pk = d <= r0 ? 1 : (r0 / d) * (r0 / d); if (o[8] >= pk) continue;   /* 멀수록 앞쪽 몫만 */
-            double h = o[3] * (d > 0.85 * range ? (range - d) / (0.15 * range) : 1); if (h < 0.02) continue;
+            double pk = 1;
+            double h = o[3] * (d > 0.75 * range ? (range - d) / (0.25 * range) : 1); if (h < 0.02) continue;   /* 끝에서 낮아지며 사라짐 (그 자리는 풀색 땅) */
             double cz2 = dot3(e, C3F); if (cz2 < NEAR3 - h) continue;
             double cx2 = dot3(e, C3R), cy2 = dot3(e, C3U), mz = fmax(cz2, NEAR3); if (fabs(cx2) > mz * hw + h * 1.5 || cy2 > mz * hh + h * 1.5 || cy2 < -mz * hh - h * 1.5) continue;
             int ii = (int)((b[0] - T->lo[0]) / T->dx + 0.5), jj = (int)((b[2] - T->lo[2]) / T->dz + 0.5); if (ii < 0) ii = 0; if (jj < 0) jj = 0; if (ii >= T->nx) ii = T->nx - 1; if (jj >= T->nz) jj = T->nz - 1;
@@ -2339,7 +2353,7 @@ static void terGrass(Terra *T, const int *LOD, int al) {
         }
     }
     T3_FR = 0; T->gdem = (double)demand; T->gfr = TER_FRAME; gSumCur += (double)demand;
-    if (demand > bud0) T->gr0 = fmax(2, r0 * sqrt(0.9 * bud0 / (double)demand)); else if (demand < 0.7 * bud0) T->gr0 = fmin(range, r0 * 1.08);
+    if (demand > bud0) T->gr0 = fmax(2, r0 * sqrt(0.9 * bud0 / (double)demand)); else if (demand < 0.7 * bud0) T->gr0 = fmin(gnr, r0 * 1.08);
 }
 /* (0.10.1) 동굴 입구 칸: 지형 칸을 동굴 칸 크기의 반쯤으로 잘게 나누어 땅 겉 바로 아래가 파이지 않은 작은 삼각형만 그림 (지형과 같은 텍스쳐 · 빛) */
 static void terHoleBlock(Terra *T, int ia, int ja, int cw, int chh, double tr, int i0, int j0, int i1, int j1, SDL_Color col, SDL_Texture *tex, int nLO, Obj **LO) {
@@ -2378,6 +2392,7 @@ static void terHoleBlock(Terra *T, int ia, int ja, int cw, int chh, double tr, i
 }
 static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
     if (o->off) return;
+    ter_bake_resume(); ter_bake_prep(T);   /* (0.10.1) 뒤 스레드 굽기: 지형 명령 뒤 멈춘 것을 풀고 · 그림 읽기는 본 스레드에서 */
     T3_WS = 0; T3_FR = 1; T3_GROUND = GLON ? -1 : -3;   /* 기본 그리기: 지형 층 (-3) = 그 아래의 바닥 (물 평면 등) 다음 · 같은 높이의 물체 전 */ T3_IMG = NULL; T3_ND = 0;
     int al = o->alpha >= 0 ? o->alpha : 255, textured = 0; for (int k = 0; k < 8; k++) if (T->L[k].img) textured = 1;
     int r0, g0, b0; hexRGB(T->color, &r0, &g0, &b0);
@@ -2416,7 +2431,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
             tex = terTex(T, C, cx, cz, res);
         }
         double tr = tex && C->bres > 1 ? C->bres : 2;
-        if (gNear > 0 && (!C->gf || C->gfver != C->ver || C->gfgen != T->gver)) { C->gf = jb_realloc(C->gf, (size_t)(cw + 1) * (chh + 1) * 4); ter_grass_far(T, cx, cz, C->gf); C->gfver = C->ver; C->gfgen = T->gver; }
+        if (gNear > 0 && (!C->gf || C->gfver != C->ver || C->gfgen != T->gver)) { C->gf = jb_realloc(C->gf, (size_t)(cw + 1) * (chh + 1) * 4); { double sk0 = perf_now(); ter_grass_far(T, cx, cz, C->gf); SPK[2] += perf_now() - sk0; SPKN[2]++; } C->gfver = C->ver; C->gfgen = T->gver; }
         for (int b = 0; b < nj; b++) for (int a = 0; a < ni; a++) {   /* 꼭짓점 (카메라 공간 · UV · 빛) */
             int i = ia + I[a], j = ja + J[b]; size_t q = (size_t)j * T->nx + i; CV *v = &VB[b * ni + a]; double *w = WP[b * ni + a];
             w[0] = T->lo[0] + i * T->dx; w[1] = T->lo[1] + T->h[q]; w[2] = T->lo[2] + j * T->dz;
@@ -2430,10 +2445,10 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
             if (nOLV) { float tv[OPX_MAX]; if (OPX_RT) opxTerVis(T, q, w, nn, tv); opxAdd(w, nn, OPX_RT ? tv : NULL, l3); }
             for (int qq = 0; qq < 3; qq++) v->l[qq] = (float)l3[qq];
             v->g[3] = 0;
-            if (gNear > 0) {   /* (0.10.1) 먼 풀밭: 풀이 일정 이상 덮인 땅은 빽빽한 풀 거리의 0.5 → 2 배 사이에서 풀색으로 (풀이 성겨져도 풀밭으로 보임) */
+            if (gNear > 0) {   /* (0.10.1) 먼 풀밭: 풀이 일정 이상 덮인 땅은 풀잎 거리의 0.45 → 0.95 배 사이에서 풀색으로 (풀이 성겨져도 풀밭으로 보임) */
                 const unsigned char *g4 = C->gf + ((size_t)J[b] * (cw + 1) + I[a]) * 4;
-                if (g4[3]) { double dv = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), t = (dv - 0.5 * gNear) / (1.5 * gNear); if (t > 0) { if (t > 1) t = 1; t = t * t * (3 - 2 * t);
-                    for (int e = 0; e < 3; e++) v->g[e] = g4[e]; v->g[3] = (float)(0.95 * t * g4[3] / 255.0); } }   /* 0.95 = 땅 무늬가 아주 조금 남음 */
+                if (g4[3]) { double dv = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), t = (dv - 0.45 * gNear) / (0.5 * gNear); if (t > 0) { if (t > 1) t = 1; t = t * t * (3 - 2 * t);
+                    for (int e = 0; e < 3; e++) v->g[e] = g4[e]; v->g[3] = (float)(t * g4[3] / 255.0); } }   /* 풀잎이 사라지기 전에 땅이 풀색이 됨 */
             }
         }
         T3_GRS = gNear > 0;
@@ -2855,7 +2870,9 @@ static void render3d(DrawList *dl) {   /* oje.setAntiAliasing(true): 3D 를 가�
     static int st = -1; static double tS, t0; static long nTri, nTer, nOb, nObD, nBat; static double mS[3]; static int nS; if (st < 0) st = getenv("JDH_R3_STATS") != NULL;   /* (0.10.1) JDH_R3_STATS=1: 3D 그리기 평균 ms · 삼각형 (2 초마다) */
     double a0 = st ? perf_now() : 0;
     R3_TERT = R3_OBJ = R3_OBJD = R3_BAT = 0; R3_MS[0] = R3_MS[1] = R3_MS[2] = 0;
+    for (int q = 0; q < 4; q++) { SPK[q] = 0; SPKN[q] = 0; }
     render3dIn(dl);
+    if (st && perf_now() - a0 > 150) fprintf(stderr, "[spike] %.0f ms · 굽기 %.0f (%ld) · 풀 %.0f (%ld) · 풀색 %.0f (%ld) · 지형 %.0f 정렬 %.0f GL %.0f\n", perf_now() - a0, SPK[0], SPKN[0], SPK[1], SPKN[1], SPK[2], SPKN[2], R3_MS[0], R3_MS[1], R3_MS[2]);
     if (st) { tS += perf_now() - a0; nTri += nT3B; nTer += R3_TERT; nOb += R3_OBJ; nObD += R3_OBJD; nBat += R3_BAT; for (int q = 0; q < 3; q++) mS[q] += R3_MS[q]; nS++; if (!t0) t0 = a0; if (a0 - t0 > 2000) { fprintf(stderr, "[r3] %.2f ms · tris %ld (지형 %ld) · 물체 %ld (건너뜀 %ld) · 묶음 %ld · 지형 %.1f 정렬 %.1f GL %.1f ms · %s\n", tS / nS, nTri / nS, nTer / nS, nOb / nS, nObD / nS, nBat / nS, mS[0] / nS, mS[1] / nS, mS[2] / nS, GLON ? "GL" : "SW"); tS = 0; nTri = nTer = nOb = nObD = nBat = 0; mS[0] = mS[1] = mS[2] = 0; nS = 0; t0 = a0; } }
 }
 /* jook 몸 테두리 (jook.setBoxVisible) — 상자 = 모서리 12 개 · 공 = 큰 원 3 개 · 트리거는 노랑 · 그 밖은 초록 (render3d 의 카메라 그대로) */

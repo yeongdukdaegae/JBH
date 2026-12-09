@@ -31,8 +31,10 @@ Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int
     ter_dirty(T, 0, 0, nx - 1, nz - 1);
     return T;
 }
+static void tbDrop(Terra *T);
 void ter_free(Terra *T) {
     if (!T) return;
+    ter_bake_pause(); tbDrop(T);
     for (int i = 0; i < nTERS; i++) if (TERS[i] == T) { TERS[i] = TERS[--nTERS]; break; }
     rd_ter_gone(T);
     for (int k = 0; k < 8; k++) { ter_lay_free(&T->L[k]); free(T->G[k].px); }
@@ -286,17 +288,63 @@ void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {
         double sc[3] = {0, 0, 0}, sa = 0; for (long q = 0; q < (long)w * h; q++) { double al = px[q * 4 + 3]; for (int e = 0; e < 3; e++) sc[e] += px[q * 4 + e] * al; sa += al; }
         if (sa <= 0) continue; double m = 0.65 * fmin(1, G->dens / 3); for (int e = 0; e < 3; e++) gt[G->layer][e] = sc[e] / sa * 1.05 * (G->tset ? G->tint[e] / 255.0 : 1); gt[G->layer][3] = fmax(gt[G->layer][3], m); }
     int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
-    static float *W; static int capW; int nv = (cw + 1) * (chh + 1); if (capW < nv) { capW = nv; W = jb_realloc(W, sizeof(float) * 8 * nv); }
+    int nv = (cw + 1) * (chh + 1); float *W = jb_alloc(sizeof(float) * 8 * nv);   /* (0.10.1) 굽기는 뒤 스레드에서도 돌므로 static 버퍼 없음 */
     for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
     for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) vertW(T, ia + i, ja + j, W + (j * (cw + 1) + i) * 8);
-    static float *NZ; static int capN; if (capN < nv) { capN = nv; NZ = jb_realloc(NZ, sizeof(float) * 16 * nv); }
+    float *NZ = jb_alloc(sizeof(float) * 16 * nv);
     for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) { double wx = T->lo[0] + (ia + i) * T->dx, wz = T->lo[2] + (ja + j) * T->dz; float *z = NZ + (j * (cw + 1) + i) * 16;
         for (int k = 0; k < 8; k++) { double tl = T->L[k].tile > 1e-9 ? T->L[k].tile : 1; if (!T->L[k].px) { z[k * 2] = z[k * 2 + 1] = 0; continue; }
             z[k * 2] = (float)perlin(wx / (tl * 7.3) + k * 13.1, wz / (tl * 7.3) - k * 7.7); z[k * 2 + 1] = (float)perlin(wx / (tl * 17.0) - 31.4, wz / (tl * 17.0) + k * 5.3); } }
     int r0, g0, b0; { const char *x = T->color[0] == '#' ? T->color + 1 : T->color; unsigned v = (unsigned)strtoul(x, NULL, 16); if (strlen(x) == 3) { r0 = (v >> 8 & 15) * 17; g0 = (v >> 4 & 15) * 17; b0 = (v & 15) * 17; } else { r0 = v >> 16 & 255; g0 = v >> 8 & 255; b0 = v & 255; } }
     BkX X; X.NZ = NZ; X.tw = fmax(cw * T->dx, chh * T->dz) / res; for (int k = 0; k < 8; k++) { const TerLay *L = &T->L[k]; double tl = L->tile > 1e-9 ? L->tile : 1; X.lodK[k] = L->px ? log2(fmax(X.tw * L->w / tl, 1e-9)) + 1.0 : 0; } X.T = T; X.ia = ia; X.ja = ja; X.cw = cw; X.chh = chh; X.res = res; X.r0 = r0; X.g0 = g0; X.b0 = b0; X.out = out; X.W = W; memcpy(X.gt, gt, sizeof gt);
     jb_pfor(res, bkRows, &X, 63);
+    free(W); free(NZ);
 }
+void ter_bake_prep(Terra *T) {   /* 굽기 전에 본 스레드에서: 겹 그림 · 풀잎 그림 읽기 (뒤 스레드가 늦게 읽다 겹치지 않게) */
+    for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
+    for (int g = 0; g < 8; g++) if (T->G[g].dens > 0) { int w, h; ter_grass_px(&T->G[g], &w, &h); }
+}
+/* (0.10.1) 뒤 스레드 굽기 (Sodium 처럼 조각 만들기를 그리기와 떼어 냄): 본 스레드는 요청만 · 다 된 것만 올림 · 그동안은 있는 (흐린) 그림
+ *   지형을 바꾸거나 지우는 명령 (terCall · ter_free) 은 ter_bake_pause 로 굽는 중인 일이 끝나길 기다리고 새 일을 멈춤 (다음 그리기에서 다시 풀림) */
+#define TBQ 48
+typedef struct { Terra *T; int k, res, ver, st; unsigned char *px; } TBJob;   /* st 0 빈칸 · 1 기다림 · 2 굽는 중 · 3 다 됨 */
+static TBJob TBJ[TBQ];
+#if !defined(__wasm__) && !defined(__EMSCRIPTEN__)
+#include <pthread.h>
+static pthread_mutex_t TB_M = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t TB_C = PTHREAD_COND_INITIALIZER, TB_D = PTHREAD_COND_INITIALIZER; static int TB_ON, TB_PAUSE, TB_BUSY;
+static void *tbWork(void *a) {
+    (void)a;
+    for (;;) {
+        pthread_mutex_lock(&TB_M); int b = -1;
+        for (;;) { b = -1; if (!TB_PAUSE) for (int i = 0; i < TBQ; i++) if (TBJ[i].st == 1 && (b < 0 || TBJ[i].res > TBJ[b].res)) b = i; if (b >= 0) break; pthread_cond_wait(&TB_C, &TB_M); }   /* 큰 (가까운) 것 먼저 */
+        TBJob J = TBJ[b]; TBJ[b].st = 2; TB_BUSY = 1; pthread_mutex_unlock(&TB_M);
+        unsigned char *px = jb_alloc((size_t)J.res * J.res * 4); ter_bake(J.T, J.k % J.T->cnx, J.k / J.T->cnx, J.res, px);
+        pthread_mutex_lock(&TB_M); TB_BUSY = 0; if (TBJ[b].st == 2 && TBJ[b].T) { TBJ[b].px = px; TBJ[b].st = 3; } else { free(px); TBJ[b].st = 0; } pthread_cond_broadcast(&TB_D); pthread_mutex_unlock(&TB_M);
+    }
+    return NULL;
+}
+void ter_bake_pause(void) { if (!TB_ON) return; pthread_mutex_lock(&TB_M); TB_PAUSE = 1; while (TB_BUSY) pthread_cond_wait(&TB_D, &TB_M); pthread_mutex_unlock(&TB_M); }
+void ter_bake_resume(void) { if (!TB_ON || !TB_PAUSE) return; pthread_mutex_lock(&TB_M); TB_PAUSE = 0; pthread_cond_signal(&TB_C); pthread_mutex_unlock(&TB_M); }
+int ter_bake_poll(Terra *T, int k, int res, int ver, unsigned char **px, int *rres, int *rver) {   /* 1 = 다 된 그림 (px 넘겨받음) · 0 = 아직 (요청해 둠) · -1 = 뒤 스레드 없음 */
+    if (!TB_ON) { const char *e = getenv("JDH_SYNCBAKE"); if (e && *e == '1') return -1; pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); if (pthread_create(&t, &at, tbWork, NULL)) return -1; TB_ON = 1; }
+    pthread_mutex_lock(&TB_M); int r = 0, fr = -1, me = -1;
+    for (int i = 0; i < TBQ; i++) { if (TBJ[i].st && TBJ[i].T == T && TBJ[i].k == k) { me = i; break; } if (!TBJ[i].st && fr < 0) fr = i; }
+    if (me >= 0 && TBJ[me].st == 3) { *px = TBJ[me].px; *rres = TBJ[me].res; *rver = TBJ[me].ver; TBJ[me].st = 0; TBJ[me].px = NULL; r = 1; }
+    else if (me >= 0 && TBJ[me].st == 1) { TBJ[me].res = res; TBJ[me].ver = ver; }
+    else if (me < 0 && fr >= 0) { TBJ[fr].T = T; TBJ[fr].k = k; TBJ[fr].res = res; TBJ[fr].ver = ver; TBJ[fr].px = NULL; TBJ[fr].st = 1; pthread_cond_signal(&TB_C); }
+    pthread_mutex_unlock(&TB_M); return r;
+}
+static void tbDrop(Terra *T) {   /* 지형을 지울 때 (멈춘 채로 부름 → 굽는 중인 일은 없음): 이 지형의 일 지우기 */
+    if (!TB_ON) return; pthread_mutex_lock(&TB_M);
+    for (int i = 0; i < TBQ; i++) if (TBJ[i].st && TBJ[i].T == T) { free(TBJ[i].px); TBJ[i].px = NULL; TBJ[i].T = NULL; TBJ[i].st = 0; }
+    pthread_mutex_unlock(&TB_M);
+}
+#else
+void ter_bake_pause(void) {}
+void ter_bake_resume(void) {}
+int ter_bake_poll(Terra *T, int k, int res, int ver, unsigned char **px, int *rres, int *rver) { (void)T; (void)k; (void)res; (void)ver; (void)px; (void)rres; (void)rver; return -1; }
+static void tbDrop(Terra *T) { (void)T; }
+#endif
 int ter_occluded(const Terra *T, const double *eye, const double *p) {   /* 눈 → p 의 선을 따라 (칸 크기마다 · 256 번까지) 지형 아래로 들어가는지 */
     double d[3] = {p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]}, L = sqrt(d[0] * d[0] + d[2] * d[2]); if (L < 1e-9) return 0;
     int n = (int)(L / fmin(T->dx, T->dz)); if (n < 8) n = 8; if (n > 256) n = 256;
