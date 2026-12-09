@@ -108,7 +108,7 @@ Zerver	reconnect	builtin	("name")	reconnect("$0");	Zerver · reconnect to the sa
 Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · wait only for that key (event name · on a server: kind · function · HTTP path) — several files can share the work
 Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · open a server that accepts the clients' connect (EXE only · all addresses)
 Zerver	start	builtin	("name")	start("$0");	Zerver · open a server as serverSettings.json says (port · this PC only · certificate · max packet · per second · max clients · EXE only)
-Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · open a secure server (https · wss · .pfx certificate · Windows EXE only)
+Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · open a secure server (https · wss · .pfx or PEM (fullchain.pem, privkey.pem) · EXE only)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · protect a server: max bytes per body · message · connections · messages per second (0 = default · no limit)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · server: set the HTTP paths to accept (others 404 · "/api/*" = everything below)
 Zerver	serve	builtin	("이름", "/", "폴더")	serve($0);	Zerver · server: serve a folder's files at a path (index.html · 304 · EXE only)

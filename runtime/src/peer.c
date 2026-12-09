@@ -31,7 +31,10 @@ int jdh_srv_listen(int port, int flags); int jdh_srv_ws(int sid); int jdh_srv_ne
 int jdh_req_info(int id, int what, char *out, int n); int jdh_req_respond(int rid, int status, const char *headers, const void *body, int n);
 int jdh_req_size(int rid); int jdh_req_read(int rid, int offset, void *buf, int n);
 int jdh_srv_listen_tls(int port, int flags, const char *pfx, const char *password); int jdh_srv_limit(int sid, int max_bytes, int per_sec);
-int jdh_srv_cors(int sid, const char *origins); long long jdh_srv_static_count(int sid);
+int jdh_srv_cors(int sid, const char *origins); long long jdh_srv_static_count(int sid); int jdh_srv_tls_reloads(int sid);
+#if !defined(_WIN32) && !defined(JB_WASM)
+const char *jb_tls_error(void);
+#endif
 extern const unsigned char *proj_bytes(const char *path, size_t *len);
 int jdh_srv_serve(int sid, const char *pre, const char *disk, int nf, const char *const *rels, const unsigned char *const *bufs, const size_t *lens);
 int jdh_http_request(const char *method, const char *url, const char *headers, const void *body, int n); int jdh_http_status(int id); int jdh_http_size(int id);
@@ -485,9 +488,10 @@ static void hostPump(Peer *P) {
 }
 /* 서버 설정 파일 serverSettings.json (프로젝트 최상위 · { } 꼴 · 없으면 기본값) — zer.start 는 모두 · zer.host · hostTls 는 port · pfx 를 뺀 나머지
  *   {"port": 7000, "host": "0.0.0.0", "pfx": "", "password": "", "maxPacket": 0, "perSec": 0, "maxClients": 0}
+ *   (0.10.1) "cert": "fullchain.pem", "key": "privkey.pem" = PEM 인증서 (Let's Encrypt) — pfx 대신 · 디스크의 파일이 바뀌면 다시 읽음
  *   "upnp": true = PortBreaker — 켤 때 공유기에 포트를 열고 (UPnP · TCP · 2시간 · 켜진 동안 다시) 끌 때 닫음 (EXE 만 · 기본 false)
  *   host = "0.0.0.0" (같은 네트워크도) · "127.0.0.1" / "localhost" (이 PC 만) · maxPacket = HTTP 본문 · 메시지 최대 바이트 (0 = 16MB) · perSec = 초당 새 접속 (IP 마다) · 메시지 (연결마다) · maxClients = 동시 접속 (0 = 제한 없음) */
-typedef struct { int found, port, local, maxPacket, perSec, maxClients, upnp; char *pfx, *pw; } SrvSet;
+typedef struct { int found, port, local, maxPacket, perSec, maxClients, upnp; char *pfx, *pw, *cert, *key; } SrvSet;
 static void srvSettings(SrvSet *S, Node *c) {
     memset(S, 0, sizeof *S); S->port = 7000;
     /* EXE 옆의 serverSettings.json 이 먼저 (서버 EXE 를 다시 만들지 않고 설정만 고침) · 없으면 프로젝트에 든 것 */
@@ -508,15 +512,20 @@ static void srvSettings(SrvSet *S, Node *c) {
         else if (!strcmp(k, "host")) { if (!str) RT(c, "serverSettings.json 의 host 는 \"0.0.0.0\" (같은 네트워크도) 또는 \"127.0.0.1\" (이 PC 만) 입니다"); S->local = !strcmp(str, "127.0.0.1") || !strcmp(str, "localhost"); }
         else if (!strcmp(k, "pfx")) { if (str && *str) S->pfx = jb_strdup(str); }
         else if (!strcmp(k, "password")) { if (str) S->pw = jb_strdup(str); }
+        else if (!strcmp(k, "cert")) { if (str && *str) S->cert = jb_strdup(str); }
+        else if (!strcmp(k, "key")) { if (str && *str) S->key = jb_strdup(str); }
         else if (!strcmp(k, "upnp")) { if (!num || (d != 0 && d != 1)) RT(c, "serverSettings.json 의 upnp 는 true 또는 false 입니다"); S->upnp = (int)d; }
         else if (!strcmp(k, "maxPacket") || !strcmp(k, "perSec") || !strcmp(k, "maxClients")) {
             if (!num || d < 0) RT(c, "serverSettings.json 의 %s 는 0 이상의 수입니다 (0 = 기본 · 제한 없음)", k);
             if (!strcmp(k, "maxPacket")) { if (d > 16777216) RT(c, "serverSettings.json 의 maxPacket 은 16777216 (16MB) 까지입니다"); S->maxPacket = (int)d; }
             else if (!strcmp(k, "perSec")) S->perSec = (int)d; else S->maxClients = (int)d;
         }
-        else RT(c, "serverSettings.json 에 모르는 항목 '%s' 이(가) 있습니다 (port · host · pfx · password · maxPacket · perSec · maxClients · upnp)", k);
+        else RT(c, "serverSettings.json 에 모르는 항목 '%s' 이(가) 있습니다 (port · host · pfx · password · cert · key · maxPacket · perSec · maxClients · upnp)", k);
     }
     v_free(&v);
+    if (S->cert && S->pfx) RT(c, "serverSettings.json 에 pfx 와 cert 를 같이 쓸 수 없습니다 — .pfx 하나 또는 cert (PEM 인증서) + key (PEM 개인 키)");
+    if (!!S->cert != !!S->key) RT(c, "serverSettings.json 의 cert (PEM 인증서) 와 key (PEM 개인 키) 는 같이 씁니다 (예: \"cert\": \"fullchain.pem\", \"key\": \"privkey.pem\")");
+    if (S->cert) { S->pfx = S->cert; free(S->pw); S->pw = S->key; S->cert = S->key = NULL; }   /* net.c 는 내용으로 PEM 을 알아봄 (pw 자리 = 개인 키 파일) */
 }
 /* ---- PortBreaker: serverSettings.json 의 "upnp": true (EXE 만 · upnp.c) — 서버를 열면 뒤에서 공유기에 포트를 열고 · 50분마다 다시 · 닫거나 끝날 때 지움 ---- */
 #ifndef JB_WASM
@@ -677,7 +686,7 @@ int peer_stmt(Node *c, Env *env, int *st) {
     if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) RT(c, "zer.host (서버 열기) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우고, 여기서는 zer.connect 로 접속하십시오");
     if (!strcmp(n, "every") || !strcmp(n, "after") || !strcmp(n, "stopTimer") || !strcmp(n, "serve") || !strcmp(n, "cors")) RT(c, "zer.%s (서버) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우십시오", n);
 #endif
-    if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) {   /* zer.host("이름", 포트) · zer.hostTls("이름", 포트, "인증서.pfx", "비밀번호") · zer.start("이름") = serverSettings.json 대로 — 모든 주소로 (같은 네트워크의 휴대폰 등도 · 방화벽이 물을 수 있음) */
+    if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) {   /* zer.host("이름", 포트) · zer.hostTls("이름", 포트, "인증서.pfx", "비밀번호") 또는 ("이름", 포트, "fullchain.pem", "privkey.pem") · zer.start("이름") = serverSettings.json 대로 — 모든 주소로 (같은 네트워크의 휴대폰 등도 · 방화벽이 물을 수 있음) */
         SrvSet S; srvSettings(&S, c);
         int st = !strcmp(n, "start"), tls = !strcmp(n, "hostTls") || (st && S.pfx);
         char *nm = evs(c->args.v[0], env); int port = st ? S.port : (int)evn(c->args.v[1], env);
@@ -687,7 +696,12 @@ int peer_stmt(Node *c, Env *env, int *st) {
         Peer *P = peerNew(nm, 3); P->port = port; P->tls = tls; P->srv = tls ? jdh_srv_listen_tls(port, fl, pfx, pw) : jdh_srv_listen(port, fl);
         if (P->srv <= 0) {
             P->st = 2;
-            if (tls) RT(c, "보안 서버 (포트 %d) 를 열지 못했습니다 — 인증서 '%s' 이(가) 없거나 비밀번호가 틀렸거나 포트를 쓰는 중입니다 (Windows 에서만)", port, pfx);
+            if (tls) {
+#if !defined(_WIN32) && !defined(JB_WASM)
+                if (jb_tls_error()) RT(c, "보안 서버 (포트 %d) 를 열지 못했습니다 — %s", port, jb_tls_error());
+#endif
+                RT(c, "보안 서버 (포트 %d) 를 열지 못했습니다 — 인증서 '%s' 이(가) 없거나, 비밀번호 (.pfx) · 개인 키 파일 (PEM) 이 틀렸거나 짝이 맞지 않거나, 포트를 쓰는 중입니다", port, pfx);
+            }
             RT(c, "포트 %d 을(를) 열지 못했습니다 (다른 프로그램이 쓰는 중이거나 막힘)", port);
         }
         P->st = 1; char ip[64]; lanAddr(ip, sizeof ip); const char *ws = tls ? "wss" : "ws", *ht = tls ? "https" : "http";
@@ -959,7 +973,7 @@ Value peer_query(Node *e, Env *env) {
     /* stats: [["이름", 값], …] — s["clients"] 처럼 꺼냄 */
     Value out = v_list(1); out.u.l->comp = 1;
     if (srv) {
-        list_push(out.u.l, pair("port", v_num(P->port))); list_push(out.u.l, pair("tls", v_num(P->tls)));
+        list_push(out.u.l, pair("port", v_num(P->port))); list_push(out.u.l, pair("tls", v_num(P->tls))); list_push(out.u.l, pair("tlsReloads", v_num(P->tls ? jdh_srv_tls_reloads(P->srv) : 0)));
         list_push(out.u.l, pair("clients", v_num(P->nconns))); list_push(out.u.l, pair("maxClients", v_num(P->maxClients)));
         list_push(out.u.l, pair("maxPacket", v_num(P->maxPacket > 0 ? P->maxPacket : 16777216))); list_push(out.u.l, pair("perSec", v_num(P->perSec)));
         list_push(out.u.l, pair("ping", v_num(avgPing(P))));

@@ -30,7 +30,9 @@
 //   サーバーが送った { } → [["名前", 値], …] — c["名前"] で取り出し c["名前"] = 値; で変更 (なければ追加) · compound のみ
 //
 // ── 安全なサーバー · 保護 · API パス (EXE) ──
-//   zer.hostTls("srv", 7443, "cert.pfx", "パスワード");   https · wss で開く (Windows · 証明書 .pfx はプロジェクトファイルかディスク) · それ以外は host と同じ
+//   zer.hostTls("srv", 7443, "cert.pfx", "パスワード");   https · wss で開く (EXE · Windows · Linux (OpenSSL) · 証明書はプロジェクトファイルかディスク) · それ以外は host と同じ
+//   zer.hostTls("srv", 443, "fullchain.pem", "privkey.pem");   PEM 証明書 + 秘密鍵 (Let's Encrypt の形式 · 内容で判別)
+//     · ディスクから読んだ証明書は 1 時間ごとに変更を確認し、変わっていれば新しい接続から新しい証明書 (再起動不要 · 読めなければ古いまま)
 //   zer.limit("srv", 1048576, 20);   本文 · メッセージの最大バイト (0 = 既定 16MB) · 送信元ごとの毎秒の新規接続 · 接続ごとの毎秒のメッセージ (0 = 制限なし)
 //   zer.route("srv", "GET /api/score");   受ける HTTP パス (決めると他は 404) · "/api/*" = その下すべて · 受け取ったものの名前 = この文字列 (receiveFor のキー)
 //   zer.serve("srv", "/", "public");   そのフォルダのファイルをそのパスで (0.10.1 · GET · HEAD) — ファイルがあればエンジンがすぐ送る (JB コードの順番を待たない · BAN · route と無関係) · なければ今まで通り receive へ
@@ -43,13 +45,13 @@
 //
 // ── サーバー設定 serverSettings.json · サーバーデータ (モニター) ──
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
-//     host "127.0.0.1" = この PC のみ · maxPacket = パケット (HTTP 本文 · メッセージ) の最大バイト (0 = 16MB) · perSec = 送信元ごとの毎秒の新規接続 · 接続ごとの毎秒のメッセージ · maxClients = 同時接続 · pfx = https · wss
+//     host "127.0.0.1" = この PC のみ · maxPacket = パケット (HTTP 本文 · メッセージ) の最大バイト (0 = 16MB) · perSec = 送信元ごとの毎秒の新規接続 · 接続ごとの毎秒のメッセージ · maxClients = 同時接続 · pfx (+ password) または cert + key (PEM) = https · wss
 //     upnp = true: PortBreaker — 起動時にルーターのポートを開き (UPnP · 2時間 · 動作中は更新) 終了時に閉じる (EXE のみ · キャリア NAT · 二重ルーターでは不可 · 診断 = jdh port · Dev. ☰ 「ポート開放」)
-//     jb · node · python · php サーバーがすべて読む (node · python · php は sdk/bridge の serve() · pfx は jb · node のみ)
+//     jb · node · python · php サーバーがすべて読む (node · python · php は sdk/bridge の serve() · pfx · cert は jb · node のみ)
 //   zer.start("srv");   serverSettings.json のとおりにサーバーを開く (EXE のみ) · zer.host · hostTls も port · pfx 以外の保護設定はこのファイルに従う
 //   式 (dis でモニターを自分で描くとき): zer.clients("srv") 接続数 · zer.ping("srv") 平均ピン ms · zer.ping("srv", 接続番号) その接続 (-1 = まだ不明 · 2 秒ごとに測る)
 //     zer.conns("srv") → [[接続番号, "送信元", ピン, "id"], …] · zer.stats("srv") → [["名前", 値], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
-//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients で拒否) · s["static"] (zer.serve が送ったファイル) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients で拒否) · s["static"] (zer.serve が送ったファイル) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"] · s["tlsReloads"] (証明書を読み直した回数)
 //     · モニター: jaw.setup("monitor.jb"); で起動したファイルで jaw.wait(500) ごとに読み dis で描く (zer.receive が待つ間も動く)
 //
 // ── サーバーコンソール · キック · BAN (EXE · server.bat のウィンドウ · node · python · php ヘルパーも) ──

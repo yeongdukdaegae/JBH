@@ -1113,7 +1113,7 @@
   "Zerver · 같은 주소로 다시 연결 (끊긴 뒤 · disconnect 뒤도)": "Zerver · 以相同位址重新連接 (斷開後 · disconnect 後也可)",
   "Zerver · 그 키 (알림 이름 · 서버는 종류 · 함수 · HTTP 경로) 의 것만 기다림 — 여러 파일이 나눠 받음": "Zerver · 只等待該鍵 (通知名 · 伺服器上為類型 · 函式 · HTTP 路徑) 的內容 — 多個檔案分擔",
   "Zerver · 서버: HTTP 요청에 그 상태로 답함 (글자 = text · 그 밖 = JSON)": "Zerver · 伺服器: 以該狀態回答 HTTP 請求 (字串 = text · 其他 = JSON)",
-  "Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx · Windows EXE 만)": "Zerver · 開啟安全伺服器 (https · wss · 憑證 .pfx · 僅 Windows EXE)",
+  "Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx 또는 PEM (fullchain.pem, privkey.pem) · EXE 만)": "Zerver · 開啟安全伺服器 (https · wss · 憑證 .pfx 或 PEM (fullchain.pem, privkey.pem) · 僅 EXE)",
   "Zerver · 서버 지키기: 본문 · 메시지 최대 바이트 · 초당 접속 · 메시지 (0 = 기본 · 제한 없음)": "Zerver · 保護伺服器: 本文 · 訊息最大位元組 · 每秒連線 · 訊息 (0 = 預設 · 不限)",
   "Zerver · 서버: 받을 HTTP 경로를 정함 (나머지는 404 · \"/api/*\" = 그 아래 모두)": "Zerver · 伺服器: 設定要接收的 HTTP 路徑 (其他 404 · \"/api/*\" = 其下全部)",
   "Zerver · 서버: 폴더의 파일을 그 경로로 보냄 (index.html · 304 · EXE 만)": "Zerver · 伺服器: 以該路徑傳送資料夾的檔案 (index.html · 304 · 僅 EXE)",

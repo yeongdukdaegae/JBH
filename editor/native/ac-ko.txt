@@ -108,7 +108,7 @@ Zerver	reconnect	builtin	("이름")	reconnect("$0");	Zerver · 같은 주소로 
 Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · 그 키 (알림 이름 · 서버는 종류 · 함수 · HTTP 경로) 의 것만 기다림 — 여러 파일이 나눠 받음
 Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · 서버를 열어 클라이언트의 connect 를 받음 (EXE 만 · 모든 주소)
 Zerver	start	builtin	("이름")	start("$0");	Zerver · serverSettings.json 대로 서버를 엶 (포트 · 이 PC 만 · 인증서 · 패킷 최대 · 초당 · 동시 접속 · EXE 만)
-Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx · Windows EXE 만)
+Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx 또는 PEM (fullchain.pem, privkey.pem) · EXE 만)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · 서버 지키기: 본문 · 메시지 최대 바이트 · 초당 접속 · 메시지 (0 = 기본 · 제한 없음)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · 서버: 받을 HTTP 경로를 정함 (나머지는 404 · "/api/*" = 그 아래 모두)
 Zerver	serve	builtin	("이름", "/", "폴더")	serve($0);	Zerver · 서버: 폴더의 파일을 그 경로로 보냄 (index.html · 304 · EXE 만)

@@ -61,6 +61,7 @@ typedef struct {
     int rtt;   /* 마지막 핑의 걸린 시간 (ms · -1 = 아직 모름) — 서버 = WebSocket ping → pong (jdh_ws_ping) · 클라이언트 = 규약 {"t":"pong"} (wsPush) · jdh_ws_rtt (zer.ping) */
     char *proto;   /* 클라이언트 WebSocket 의 하위 프로토콜 (Sec-WebSocket-Protocol · Locmitt 의 MQTT 중계 = "mqtt") — jdh_ws_open_proto */
     int limBytes, limRate;   /* K_SRV: jdh_srv_limit — 본문 · 메시지 최대 바이트 (0 = 16MB) · 초당 횟수 (0 = 제한 없음) */
+    char *tlsA, *tlsB; int tlsPem, tlsReloads; long long tlsMa, tlsMb, tlsChk;   /* K_SRV (0.10.1): 디스크에서 읽은 인증서 — A = .pfx 또는 PEM 인증서 · B = 비밀번호 또는 PEM 개인 키 · 바뀐 시각 (다시 읽기) */
     struct SvMount *mounts; char *cors; int corsSet; long long nstatic;   /* K_SRV (0.10.1): zer.serve 의 정적 파일 · zer.cors 정책 (corsSet 0 = 기본 "*") · 보낸 정적 파일 수 */
 #ifdef _WIN32
     HINTERNET h, hc;
@@ -98,7 +99,7 @@ static Conn *slotNew(int kind) {   /* MU 를 잡은 채로 */
 static Conn *slotOf(int id, int kind) { if (id <= 0) return NULL; Conn *c = &CN[(id - 1) % NET_MAX]; return c->kind == kind && c->id == id && !c->released ? c : NULL; }
 static void msgFree(Msg *m) { while (m) { Msg *n = m->next; free(m->b); free(m); m = n; } }
 static void slotFree(Conn *c) {   /* MU 를 잡은 채로 */
-    free(c->proto); c->proto = NULL; free(c->cors); free(c->body); free(c->method); free(c->url); free(c->headers); free(c->req); free(c->rhead); free(c->rbody);
+    free(c->proto); c->proto = NULL; free(c->cors); free(c->tlsA); if (c->tlsB) { memset(c->tlsB, 0, strlen(c->tlsB)); free(c->tlsB); } free(c->body); free(c->method); free(c->url); free(c->headers); free(c->req); free(c->rhead); free(c->rbody);
     msgFree(c->head); msgFree(c->oh);
     memset(c, 0, sizeof *c);
 }
@@ -382,6 +383,7 @@ static void credKeyDelete(PCCERT_CONTEXT c) {
     }
     free(ki);
 }
+static TCred *credFromStore(HCERTSTORE st);
 static TCred *credNew(const unsigned char *pfx, size_t n, const char *pw) {
     wchar_t wp[512]; if (!MultiByteToWideChar(CP_UTF8, 0, pw ? pw : "", -1, wp, 512)) return NULL;
     CRYPT_DATA_BLOB b = {(DWORD)n, (BYTE *)pfx};
@@ -389,6 +391,10 @@ static TCred *credNew(const unsigned char *pfx, size_t n, const char *pw) {
     HCERTSTORE st = PFXImportCertStore(&b, wp, CRYPT_USER_KEYSET);
     SecureZeroMemory(wp, sizeof wp);
     if (!st) return NULL;
+    return credFromStore(st);
+}
+/* SChannel 자격 증명 (st 안에서 개인 키가 붙은 인증서) — 없으면 st 의 키를 지우고 st 를 닫음 */
+static TCred *credFromStore(HCERTSTORE st) {
     PCCERT_CONTEXT c = NULL; TCred *r = NULL;
     while (!r && (c = CertEnumCertificatesInStore(st, c))) {   /* 개인 키가 있는 인증서 (자격 증명을 얻을 수 있는 것) */
         SCHANNEL_CRED sc; memset(&sc, 0, sizeof sc); sc.dwVersion = SCHANNEL_CRED_VERSION; sc.cCreds = 1; sc.paCred = &c; sc.dwFlags = SCH_USE_STRONG_CRYPTO;
@@ -402,6 +408,85 @@ static TCred *credNew(const unsigned char *pfx, size_t n, const char *pw) {
         for (PCCERT_CONTEXT q = NULL; (q = CertEnumCertificatesInStore(st, q)); ) credKeyDelete(q);
         CertCloseStore(st, 0);
     }
+    return r;
+}
+/* (0.10.1) PEM 의 "-----BEGIN <tag>-----" 덩어리를 차례로 (DER · 없으면 NULL) — *at 부터 찾고 다음 자리로 옮김 */
+static unsigned char *pemNext(const char *t, size_t n, size_t *at, const char *tag, DWORD *outn) {
+    char beg[64]; int bl = snprintf(beg, sizeof beg, "-----BEGIN %s-----", tag);
+    for (size_t i = *at; i + (size_t)bl <= n; i++) {
+        if (memcmp(t + i, beg, (size_t)bl)) continue;
+        char end[64]; int el = snprintf(end, sizeof end, "-----END %s-----", tag);
+        size_t j = i + (size_t)bl; while (j + (size_t)el <= n && memcmp(t + j, end, (size_t)el)) j++;
+        if (j + (size_t)el > n) return NULL;
+        *at = j + (size_t)el;
+        DWORD dn = 0; if (!CryptStringToBinaryA(t + i + bl, (DWORD)(j - i - (size_t)bl), CRYPT_STRING_BASE64, NULL, &dn, NULL, NULL) || !dn) return NULL;
+        unsigned char *d = malloc(dn); if (!CryptStringToBinaryA(t + i + bl, (DWORD)(j - i - (size_t)bl), CRYPT_STRING_BASE64, d, &dn, NULL, NULL)) { free(d); return NULL; }
+        *outn = dn; return d;
+    }
+    return NULL;
+}
+static size_t derLen(unsigned char *o, size_t n) {   /* DER 길이 바이트 (o 가 NULL 이면 길이만) */
+    if (n < 128) { if (o) o[0] = (unsigned char)n; return 1; }
+    int k = n > 0xffffff ? 4 : n > 0xffff ? 3 : n > 0xff ? 2 : 1;
+    if (o) { o[0] = (unsigned char)(0x80 | k); for (int i = 0; i < k; i++) o[1 + i] = (unsigned char)(n >> (8 * (k - 1 - i))); }
+    return (size_t)k + 1;
+}
+/* RSA PRIVATE KEY (PKCS#1) → PKCS#8 (PrivateKeyInfo: 판 0 · rsaEncryption · 키) */
+static unsigned char *pkcs1to8(const unsigned char *k, DWORD kn, DWORD *outn) {
+    static const unsigned char head[] = {0x02, 0x01, 0x00, 0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00};
+    size_t os = 1 + derLen(NULL, kn) + kn, body = sizeof head + os, tot = 1 + derLen(NULL, body) + body;
+    unsigned char *o = malloc(tot), *p = o;
+    *p++ = 0x30; p += derLen(p, body); memcpy(p, head, sizeof head); p += sizeof head;
+    *p++ = 0x04; p += derLen(p, kn); memcpy(p, k, kn);
+    *outn = (DWORD)tot; return o;
+}
+/* 개인 키가 인증서의 공개 키와 짝인지 (SChannel 은 자격 증명을 만들 때 보지 않음 — 다시 읽을 때 틀린 짝으로 바꾸지 않게) · 모르는 알고리즘은 1 */
+static int keyMatches(NCRYPT_KEY_HANDLE hk, PCCERT_CONTEXT leaf) {
+    CERT_PUBLIC_KEY_INFO *pi = &leaf->pCertInfo->SubjectPublicKeyInfo; DWORD xn = 0; int ok = 0;
+    if (NCryptExportKey(hk, 0, BCRYPT_PUBLIC_KEY_BLOB, NULL, NULL, 0, &xn, 0) != 0 || xn < 8) return 0;
+    unsigned char *x = malloc(xn); if (NCryptExportKey(hk, 0, BCRYPT_PUBLIC_KEY_BLOB, NULL, x, xn, &xn, 0) != 0) { free(x); return 0; }
+    if (!strcmp(pi->Algorithm.pszObjId, szOID_RSA_RSA)) {   /* BCRYPT_RSAKEY_BLOB — 맨 앞 Magic 만 빼고 같아야 함 */
+        BYTE *y = NULL; DWORD yn = 0;
+        if (CryptDecodeObjectEx(X509_ASN_ENCODING, CNG_RSA_PUBLIC_KEY_BLOB, pi->PublicKey.pbData, pi->PublicKey.cbData, CRYPT_DECODE_ALLOC_FLAG, NULL, &y, &yn)) { ok = yn == xn && !memcmp(x + 4, y + 4, xn - 4); LocalFree(y); }
+    } else if (!strcmp(pi->Algorithm.pszObjId, szOID_ECC_PUBLIC_KEY)) {   /* 인증서 = 04 · X · Y · BCRYPT_ECCKEY_BLOB = Magic · cbKey · X · Y */
+        DWORD cb = *(DWORD *)(x + 4); const BYTE *q = pi->PublicKey.pbData;
+        ok = pi->PublicKey.cbData == 1 + 2 * cb && q[0] == 4 && xn >= 8 + 2 * cb && !memcmp(q + 1, x + 8, 2 * cb);
+    } else ok = 1;
+    free(x); return ok;
+}
+/* (0.10.1) PEM 인증서 (fullchain) + 개인 키 → SChannel — 키는 CNG 저장소에 이름을 붙여 넣음 (SChannel 이 쓰려면 저장해야 함 · 서버를 닫을 때 지움) */
+static TCred *credPem(const unsigned char *cert, size_t cn, const unsigned char *key, size_t kn) {
+    if (cn > 0x7fffffff || kn > 0x7fffffff) return NULL;
+    HCERTSTORE st = CertOpenStore(CERT_STORE_PROV_MEMORY, 0, 0, CERT_STORE_CREATE_NEW_FLAG, NULL); if (!st) return NULL;
+    PCCERT_CONTEXT leaf = NULL; size_t at = 0; DWORD dn; unsigned char *d;
+    while ((d = pemNext((const char *)cert, cn, &at, "CERTIFICATE", &dn))) {   /* 첫 것 = 서버 인증서 · 나머지 = 중간 인증서 (체인을 보낼 때 씀) */
+        PCCERT_CONTEXT x = NULL; CertAddEncodedCertificateToStore(st, X509_ASN_ENCODING, d, dn, CERT_STORE_ADD_ALWAYS, leaf ? NULL : &x); free(d);
+        if (!leaf) { if (!x) break; leaf = x; }
+    }
+    at = 0; DWORD p8n = 0; unsigned char *p8 = pemNext((const char *)key, kn, &at, "PRIVATE KEY", &p8n);
+    if (!p8) { at = 0; unsigned char *p1 = pemNext((const char *)key, kn, &at, "RSA PRIVATE KEY", &dn); if (p1) { p8 = pkcs1to8(p1, dn, &p8n); SecureZeroMemory(p1, dn); free(p1); } }
+    TCred *r = NULL;
+    if (leaf && p8) {
+        static volatile LONG seq; wchar_t name[96]; swprintf(name, 96, L"JawBreaker-%lu-%ld-%llu", (unsigned long)GetCurrentProcessId(), InterlockedIncrement(&seq), (unsigned long long)GetTickCount64());
+        NCRYPT_PROV_HANDLE pv = 0; NCRYPT_KEY_HANDLE hk = 0; int ok = 0;
+        if (NCryptOpenStorageProvider(&pv, MS_KEY_STORAGE_PROVIDER, 0) == 0) {
+            NCryptBuffer nb = {(ULONG)((wcslen(name) + 1) * sizeof(wchar_t)), NCRYPTBUFFER_PKCS_KEY_NAME, name};
+            NCryptBufferDesc bd = {NCRYPTBUFFER_VERSION, 1, &nb};
+            if (NCryptImportKey(pv, 0, NCRYPT_PKCS8_PRIVATE_KEY_BLOB, &bd, &hk, p8, p8n, NCRYPT_OVERWRITE_KEY_FLAG | NCRYPT_DO_NOT_FINALIZE_FLAG) == 0) {
+                ok = NCryptFinalizeKey(hk, 0) == 0 && keyMatches(hk, leaf);
+                if (!ok) NCryptDeleteKey(hk, 0); else NCryptFreeObject(hk);
+            }
+            NCryptFreeObject(pv);
+        }
+        if (ok) {
+            CRYPT_KEY_PROV_INFO ki; memset(&ki, 0, sizeof ki); ki.pwszContainerName = name; ki.pwszProvName = (LPWSTR)MS_KEY_STORAGE_PROVIDER; ki.dwProvType = 0; ki.dwKeySpec = CERT_NCRYPT_KEY_SPEC;
+            if (CertSetCertificateContextProperty(leaf, CERT_KEY_PROV_INFO_PROP_ID, 0, &ki)) { CertFreeCertificateContext(leaf); leaf = NULL; r = credFromStore(st); st = NULL; }
+            else credKeyDelete(leaf);
+        }
+    }
+    if (p8) { SecureZeroMemory(p8, p8n); free(p8); }
+    if (leaf) CertFreeCertificateContext(leaf);
+    if (st) CertCloseStore(st, 0);
     return r;
 }
 static void credDrop(TCred *r) {   /* MU 를 잡은 채로 */
@@ -499,6 +584,10 @@ struct TCred { void *ctx; int ref; };
 struct Tls { Ts t; };
 static TCred *credNew(const unsigned char *pfx, size_t n, const char *pw) {
     void *ctx = tsServerCtx(pfx, n, pw); if (!ctx) return NULL;
+    TCred *r = calloc(1, sizeof *r); r->ctx = ctx; r->ref = 1; return r;
+}
+static TCred *credPem(const unsigned char *cert, size_t cn, const unsigned char *key, size_t kn) {
+    void *ctx = tsServerCtxPem(cert, cn, key, kn); if (!ctx) return NULL;
     TCred *r = calloc(1, sizeof *r); r->ctx = ctx; r->ref = 1; return r;
 }
 static void credDrop(TCred *r) { if (!r || --r->ref > 0) return; OS.CTX_free(r->ctx); free(r); }   /* MU 를 잡은 채로 */
@@ -995,6 +1084,7 @@ static void *connThread(void *a) {
     pthread_mutex_lock(&MU); ACTIVE--; pthread_mutex_unlock(&MU);
     return NULL;
 }
+static void tlsMaybeReload(Conn *sv);
 static void *srvThread(void *a) {
     Conn *sv = a; sk_t L = (sk_t)sv->sk; int sid = sv->id;
     for (;;) {
@@ -1006,6 +1096,7 @@ static void *srvThread(void *a) {
         unsigned ipv = ntohl(ad.sin_addr.s_addr);
         pthread_mutex_lock(&MU); int lr = sv->limRate, over = lr > 0 && rateHit(sid, ipv, lr), full = over || ACTIVE >= NET_PEND; if (!full) ACTIVE++; pthread_mutex_unlock(&MU);
         if (full) { shutdown(k, 2); skClose(k); continue; }   /* 접속이 너무 많음 (전체 · 또는 이 IP 의 초당 횟수) — 스레드 · 메모리를 쓰기 전에 닫음 */
+        tlsMaybeReload(sv);
         Acc *x = malloc(sizeof *x); x->s = k; x->sid = sid;
         pthread_mutex_lock(&MU); x->cr = sv->cred; if (x->cr) x->cr->ref++; pthread_mutex_unlock(&MU);
         const unsigned char *ip = (const unsigned char *)&ad.sin_addr; snprintf(x->addr, sizeof x->addr, "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], (unsigned)ntohs(ad.sin_port));
@@ -1047,20 +1138,67 @@ static unsigned char *diskRead(const char *p, size_t *n) {
     if (L <= 0 || L > (16 << 20)) { fclose(f); return NULL; }
     unsigned char *b = malloc((size_t)L); *n = fread(b, 1, (size_t)L, f); fclose(f); return b;
 }
-int jdh_srv_listen_tls(int port, int flags, const char *pfx, const char *password) {
-    if (!pfx || !*pfx) return 0;
-    size_t n = 0; const unsigned char *b = proj_bytes(pfx, &n); unsigned char *own = NULL;
-    if (!b) {
-        own = diskRead(pfx, &n);
-        int abs = pfx[0] == '/' || pfx[0] == '\\' || (pfx[0] && pfx[1] == ':');
-        if (!own && !abs && JB_EXE_DIR) { char full[4096]; snprintf(full, sizeof full, "%s/%s", JB_EXE_DIR, pfx); own = diskRead(full, &n); }
-        b = own;
-    }
-    if (!b) return 0;
-    TCred *cr = credNew(b, n, password);
-    free(own);
-    return cr ? srvOpen(port, flags, cr) : 0;
+/* 인증서 파일 읽기 — 프로젝트 파일 (EXE 에 든 것 · *disk = NULL) → 디스크 (지금 폴더 · 절대 경로 → 실행 파일 폴더 · *disk = 읽은 경로) */
+static unsigned char *credRead(const char *p, size_t *n, char **disk) {
+    *disk = NULL; size_t pn = 0; const unsigned char *pb = proj_bytes(p, &pn);
+    if (pb) { unsigned char *b = malloc(pn ? pn : 1); memcpy(b, pb, pn); *n = pn; return b; }
+    unsigned char *b = diskRead(p, n); if (b) { *disk = sdup(p); return b; }
+    int abs = p[0] == '/' || p[0] == '\\' || (p[0] && p[1] == ':');
+    if (!abs && JB_EXE_DIR) { char full[4096]; snprintf(full, sizeof full, "%s/%s", JB_EXE_DIR, p); if ((b = diskRead(full, n))) { *disk = sdup(full); return b; } }
+    return NULL;
 }
+static int isPem(const unsigned char *b, size_t n) {   /* 앞 4KB 안에 "-----BEGIN " 이 있으면 PEM */
+    for (size_t i = 0; i + 11 <= n && i < 4096; i++) if (!memcmp(b + i, "-----BEGIN ", 11)) return 1;
+    return 0;
+}
+static long long mtimeOf(const char *p) { struct stat st; return p && !stat(p, &st) ? (long long)st.st_mtime : -1; }
+static void wipeFree(unsigned char *b, size_t n) { if (b) { memset(b, 0, n); free(b); } }
+/* a = .pfx (b = 비밀번호) 또는 PEM 인증서 (b = PEM 개인 키 파일) — *pem = PEM 인지 · da · db = 디스크에서 읽은 경로 (다시 읽기 · 없으면 NULL) */
+static TCred *credLoad(const char *a, const char *b, int *pem, char **da, char **db) {
+    *pem = 0; *da = *db = NULL; size_t n = 0; unsigned char *x = credRead(a, &n, da); if (!x) return NULL;
+    TCred *cr = NULL;
+    if (isPem(x, n)) {
+        *pem = 1; size_t kn = 0; unsigned char *k = b && *b ? credRead(b, &kn, db) : NULL;
+        if (k) { cr = credPem(x, n, k, kn); wipeFree(k, kn); }
+    } else cr = credNew(x, n, b);
+    wipeFree(x, n);
+    return cr;
+}
+static int tlsRecheck(void) { const char *e = getenv("JB_TLS_RECHECK"); int v = e ? atoi(e) : 0; return v > 0 ? v : 3600; }   /* 인증서 파일을 다시 볼 간격 (초 · 시험용으로 바꿀 수 있음) */
+/* (0.10.1) 접속을 받을 때 · tlsRecheck 초마다 디스크의 인증서 파일이 바뀌었는지 보고 바뀌었으면 새 접속부터 새 인증서 (Let's Encrypt 는 90일마다 바뀜 · 서버를 다시 켜지 않음)
+ *   새 것을 못 읽으면 (쓰는 도중 · 짝이 안 맞음) 옛 것을 계속 쓰고 다음에 다시 봄 · 이미 열린 연결은 옛 인증서로 끝까지 */
+static void tlsMaybeReload(Conn *sv) {
+    long long now = (long long)time(NULL);
+    pthread_mutex_lock(&MU);
+    if (!sv->tlsA || now - sv->tlsChk < tlsRecheck()) { pthread_mutex_unlock(&MU); return; }
+    sv->tlsChk = now; char *a = sdup(sv->tlsA), *b = sv->tlsB ? sdup(sv->tlsB) : NULL; int pem = sv->tlsPem; long long ma = sv->tlsMa, mb = sv->tlsMb;
+    pthread_mutex_unlock(&MU);
+    long long na = mtimeOf(a), nb = pem ? mtimeOf(b) : -1;
+    if (na >= 0 && (na != ma || nb != mb)) {
+        int p2; char *da, *db; TCred *cr = credLoad(a, b, &p2, &da, &db);
+        pthread_mutex_lock(&MU);
+        if (cr) { TCred *old = sv->cred; sv->cred = cr; credDrop(old); sv->tlsMa = na; sv->tlsMb = nb; sv->tlsReloads++; }
+        pthread_mutex_unlock(&MU);
+        free(da); free(db);
+    }
+    free(a); if (b) { memset(b, 0, strlen(b)); free(b); }
+}
+/* a = 인증서 (.pfx 또는 PEM 인증서 · fullchain.pem) · b = .pfx 의 비밀번호 또는 PEM 개인 키 파일 (privkey.pem) — 내용으로 구분 */
+int jdh_srv_listen_tls(int port, int flags, const char *a, const char *b) {
+    if (!a || !*a) return 0;
+    int pem; char *da, *db; TCred *cr = credLoad(a, b, &pem, &da, &db);
+    if (!cr) { free(da); free(db); return 0; }
+    int id = srvOpen(port, flags, cr);
+    pthread_mutex_lock(&MU); Conn *c = id ? slotOf(id, K_SRV) : NULL;
+    if (c && da && (!pem || db)) {   /* 디스크에서 읽은 것만 다시 읽음 (EXE 에 든 것은 바뀌지 않음) */
+        c->tlsA = da; da = NULL; c->tlsPem = pem; c->tlsB = pem ? db : (b ? sdup(b) : NULL); if (pem) db = NULL;
+        c->tlsMa = mtimeOf(c->tlsA); c->tlsMb = pem ? mtimeOf(c->tlsB) : -1; c->tlsChk = (long long)time(NULL);
+    }
+    pthread_mutex_unlock(&MU);
+    free(da); free(db);
+    return id;
+}
+int jdh_srv_tls_reloads(int sid) { pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); int n = c ? c->tlsReloads : 0; pthread_mutex_unlock(&MU); return n; }
 /* 디도스 막기 (라이브러리 코드에서 설정): max_bytes = HTTP 본문 · WebSocket 메시지 최대 바이트 (0 = 기본 16MB · 1 ~ 16MB)
  *   per_sec = 보낸 곳 (IP) 마다 초당 새 접속 수 · WebSocket 연결마다 초당 틀 수 (0 = 제한 없음) — 넘으면 접속은 바로 끊고 WebSocket 은 1008 로 닫음 */
 int jdh_srv_limit(int sid, int max_bytes, int per_sec) {

@@ -1113,7 +1113,7 @@
   "Zerver · 같은 주소로 다시 연결 (끊긴 뒤 · disconnect 뒤도)": "Zerver · 同じアドレスに再接続 (切れた後 · disconnect の後も)",
   "Zerver · 그 키 (알림 이름 · 서버는 종류 · 함수 · HTTP 경로) 의 것만 기다림 — 여러 파일이 나눠 받음": "Zerver · そのキー (通知名 · サーバーでは種類 · 関数 · HTTP パス) のものだけ待つ — 複数のファイルで分担",
   "Zerver · 서버: HTTP 요청에 그 상태로 답함 (글자 = text · 그 밖 = JSON)": "Zerver · サーバー: HTTP 要求にそのステータスで答える (文字列 = text · それ以外 = JSON)",
-  "Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx · Windows EXE 만)": "Zerver · 安全なサーバーを開く (https · wss · 証明書 .pfx · Windows EXE のみ)",
+  "Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx 또는 PEM (fullchain.pem, privkey.pem) · EXE 만)": "Zerver · 安全なサーバーを開く (https · wss · 証明書 .pfx または PEM (fullchain.pem, privkey.pem) · EXE のみ)",
   "Zerver · 서버 지키기: 본문 · 메시지 최대 바이트 · 초당 접속 · 메시지 (0 = 기본 · 제한 없음)": "Zerver · サーバー保護: 本文 · メッセージの最大バイト · 毎秒の接続 · メッセージ (0 = 既定 · 制限なし)",
   "Zerver · 서버: 받을 HTTP 경로를 정함 (나머지는 404 · \"/api/*\" = 그 아래 모두)": "Zerver · サーバー: 受ける HTTP パスを決める (他は 404 · \"/api/*\" = その下すべて)",
   "Zerver · 서버: 폴더의 파일을 그 경로로 보냄 (index.html · 304 · EXE 만)": "Zerver · サーバー: フォルダのファイルをそのパスで送る (index.html · 304 · EXE のみ)",
