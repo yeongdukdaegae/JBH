@@ -493,7 +493,7 @@ static TCred *credPem(const unsigned char *cert, size_t cn, const unsigned char 
             NCryptFreeObject(pv);
         }
         if (ok) {
-            CRYPT_KEY_PROV_INFO ki; memset(&ki, 0, sizeof ki); ki.pwszContainerName = name; ki.pwszProvName = (LPWSTR)MS_KEY_STORAGE_PROVIDER; ki.dwProvType = 0; ki.dwKeySpec = CERT_NCRYPT_KEY_SPEC;
+            CRYPT_KEY_PROV_INFO ki; memset(&ki, 0, sizeof ki); ki.pwszContainerName = name; ki.pwszProvName = (LPWSTR)MS_KEY_STORAGE_PROVIDER; ki.dwProvType = 0; ki.dwKeySpec = 0;   /* CNG 키: 형식 0 · 키 종류 0 (CERT_NCRYPT_KEY_SPEC 는 키를 얻을 때 돌려받는 값 · 여기 넣으면 SChannel 이 SEC_E_UNKNOWN_CREDENTIALS) */
             if (CertSetCertificateContextProperty(leaf, CERT_KEY_PROV_INFO_PROP_ID, 0, &ki)) { CertFreeCertificateContext(leaf); leaf = NULL; r = credFromStore(st); st = NULL; }
             else { tlsWhy("인증서에 키를 붙이지 못함", (long)GetLastError()); credKeyDelete(leaf); }
         }
