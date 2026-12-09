@@ -1944,7 +1944,7 @@ static void terGrass(Terra *T, const int *LOD, int al) {
     int budget = GLON ? 48000 : 3000, bud0 = budget; double t = SDL_GetTicks() / 1000.0, wx = T->gwind[0], wz = T->gwind[1], wl = sqrt(wx * wx + wz * wz), wk = T->gwk;
     if (wl > 1e-9) { wx /= wl; wz /= wl; } else { wx = 1; wz = 0; }
     double hw = C3W / 2 / C3f, hh = C3H / 2 / C3f;
-    T3_SM = 0; T3_IMG = NULL; T3_GROUND = -1; T3_WS = 0;
+    T3_SM = 0; T3_IMG = NULL; T3_GROUND = -1; T3_WS = 0; T3_FR = 2;   /* (0.10.1) 풀잎 = 잘라내는 텍스쳐 (알파 0 / 1) — GL 에서 텍스쳐끼리 묶임 (풀 종류가 여럿이어도 그리기 호출이 늘지 않음) */
     for (int q = 0; q < no; q++) {
         int k = ord[q], cx = k % T->cnx, cz = k / T->cnx; TerChunk *C = &T->ch[k];
         double need = od[q] <= r0 ? 1 : (r0 / od[q]) * (r0 / od[q]);   /* 이 조각에서 그릴 몫 (가장 가까운 점 기준) */
@@ -1978,6 +1978,7 @@ static void terGrass(Terra *T, const int *LOD, int al) {
             budget--; demand++;
         }
     }
+    T3_FR = 0;
     if (demand > bud0) T->gr0 = fmax(2, r0 * sqrt(0.9 * bud0 / (double)demand)); else if (demand < 0.7 * bud0) T->gr0 = fmin(range, r0 * 1.08);
 }
 static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
