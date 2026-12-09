@@ -215,7 +215,7 @@ extern int stbi_info_from_memory(const unsigned char *buffer, int len, int *x, i
 static uint32_t le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static float lef32(const unsigned char *p) { uint32_t u = le32(p); float f; memcpy(&f, &u, 4); return f; }
 static void m3Free(Model3 *m, MB *b) {
-    if (m) { for (int i = 0; i < m->np; i++) { free(m->p[i].t); free(m->p[i].uv); } free(m->p); free(m->v); free(m); }
+    if (m) { for (int i = 0; i < m->np; i++) { free(m->p[i].t); free(m->p[i].uv); } free(m->p); free(m->v); free(m->vn); free(m->uq); free(m->uqS); free(m->uqL); free(m); }
     if (b) free(b->capt);
 }
 static long mbTris(MB *b) { long n = 0; for (int i = 0; i < b->m->np; i++) n += b->m->p[i].ntri; return n; }

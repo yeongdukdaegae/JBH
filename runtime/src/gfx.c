@@ -3586,6 +3586,7 @@ static void pforT(int n, PForFn fn, void *cx, int mn) {   /* mn = 이보다 적�
     pthread_mutex_lock(&PF_M); while (PF_left) pthread_cond_wait(&PF_D, &PF_M); pthread_mutex_unlock(&PF_M);
 }
 #endif
+void jb_pfor(int n, void (*fn)(void *, int, int), void *cx, int mn) { pforT(n, fn, cx, mn); }
 static void flNb(void *cx, int i0, int i1) {
     Flu *F = cx;
     double h2 = F->h * F->h; int rg[125][2];

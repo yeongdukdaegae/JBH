@@ -55,6 +55,12 @@ typedef struct {
 } Ctl;
 extern __thread Ctl C;
 
+#if defined(__wasm__) || defined(__EMSCRIPTEN__)
+#define JB_TLS
+#else
+#define JB_TLS _Thread_local   /* 스레드마다 따로 (그림자 광선 캐시 등) */
+#endif
+void jb_pfor(int n, void (*fn)(void *, int, int), void *cx, int mn);   /* gfx.c 일꾼 스레드로 [0, n) 나눠 돌림 · mn 보다 적으면 한 스레드 */
 #define RT(n, ...) jb_fail((n)->file, (n)->line, __VA_ARGS__)
 Value ev(Node *e, Env *env);
 Value *ev_ref(Node *e, Env *env);         /* 복사하지 않고 읽음 (없으면 NULL) */
@@ -124,7 +130,7 @@ int ter_occluded(const Terra *T, const double *eye, const double *p);    /* 눈 
 int ter_save_png(const Terra *T, const char *path, int splat);           /* (ModelList) 높이 / 칠한 겹 그림 저장 */
 int ter_png_size(const unsigned char *b, size_t len, int *w, int *h);
 /* (0.10.1) Terra 동굴 (cave.c) — 희소 16³ 조각 · 파낸 값 c (양수 = 공기) · 메쉬 · 하늘빛 · 지형 구멍 */
-typedef struct CaveCh { int ci, cj, ck; float *c; unsigned char *sky; int dirty; const char *oid; int skymax; } CaveCh;   /* skymax = 조각 안 가장 밝은 하늘빛 (밖에서 보일 수 있는 조각) */   /* sky: 0 = 바위 · 1 = 빛이 닿지 않는 공기 · 2 ~ 255 = 하늘빛 */
+typedef struct CaveCh { int ci, cj, ck; float *c; unsigned char *sky; int dirty; const char *oid; int skymax; } CaveCh;
 typedef struct Cave { const char *id; Terra *T; double cs, far; CaveCh **ch; int nch, capch; int *ht; int hcap; CaveCh *last; const char *tex[3]; double tile[3]; int ver; int solid; double bc[3], bh[3], lo; double (*rooms)[6]; int nrooms, croom; } Cave;   /* (0.10.1) solid = 지형 없는 바위 덩어리 (가운데 bc · 반 크기 bh 안이 바위) · lo = 덧붙인 바위의 가장 낮은 값 (−12 칸) · rooms = 큰 방 [x, y, z, rx, ry, rz] (cave.<id>.rooms) */   /* tex/tile: 0 벽 · 1 바닥 · 2 천장 */
 typedef double (*CaveSd)(const void *u, const double *p);   /* 모양 안 = 양수 (겉까지 거리쯤) */
 #define OPX_MAX 64   /* (0.10.1) optix 빛 (opx.setLight) — 점광 · 방향광 (원뿔) · 동굴 바위에 그림자 */
@@ -247,7 +253,7 @@ void gfx_end(void);
 enum { OK_RECT, OK_TEXT, OK_CIRCLE, OK_POLY, OK_NONE, OK_M3D, OK_F3D };   /* M3D = obJector 의 3D 모델 · F3D = 그 면 (id_1 …) */
 /* obJector (3D · 0.9.2): 모델 = 꼭짓점 + 부분 (부분마다 삼각형 · UV · 기본 색) — 부분 k 는 오브젝트 "id_k" (색 · 투명도 · 텍스쳐) */
 typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; float (*nrm)[9]; } Part3;   /* nrm = 삼각형 모서리 법선 (0.9.8 · 부드러운 음영 · NULL = 면마다 평평) */
-typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; struct Model3 *lod, *col; int own; int cave; float *sky; float (*cvs)[3]; int ncvs; float cvsky; double cvEye[3]; int cvVer, cvVis; float *opl; unsigned oplKey; float (*vn)[3]; } Model3;   /* vn = 꼭짓점 법선 (optix 캐시용 · 처음 쓸 때) */   /* (0.10.1) cave = 동굴 조각 (기본 그리기: 지형 층 · 언덕 가림 안 함) · sky = 꼭짓점마다 하늘빛 (해 · 둘레 빛에 곱함) */   /* (0.10.1) own = 부분 색 그대로 (면 오브젝트의 색 · 텍스쳐를 쓰지 않음 · 아주 먼 나무) · col = 부딪힘만 쓰는 모양 (현실적인 나무 = 줄기만 · NULL = 모델 그대로) */   /* (0.10.1) lod = 멀리서 쓰는 간단한 모양 (부분 수 같음 · 현실적인 나무) */   /* (0.9.8) relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
+typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; struct Model3 *lod, *col; int own; int cave; float *sky; float (*cvs)[3]; int ncvs; float cvsky; double cvEye[3]; int cvVer, cvVis; float *opl; unsigned oplKey; float (*vn)[3]; int *uq, *uqS, *uqL; } Model3;   /* uq = 같은 자리 꼭짓점의 대표 (optix 광선을 한 번만) · uqS/uqL = 대표마다 무리 (CSR) */   /* vn = 꼭짓점 법선 (optix 캐시용 · 처음 쓸 때) */   /* (0.10.1) cave = 동굴 조각 (기본 그리기: 지형 층 · 언덕 가림 안 함) · sky = 꼭짓점마다 하늘빛 (해 · 둘레 빛에 곱함) */   /* (0.10.1) own = 부분 색 그대로 (면 오브젝트의 색 · 텍스쳐를 쓰지 않음 · 아주 먼 나무) · col = 부딪힘만 쓰는 모양 (현실적인 나무 = 줄기만 · NULL = 모델 그대로) */   /* (0.10.1) lod = 멀리서 쓰는 간단한 모양 (부분 수 같음 · 현실적인 나무) */   /* (0.9.8) relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;
