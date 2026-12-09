@@ -112,7 +112,7 @@ typedef struct TerChunk { int ver; float ymin, ymax; void *tex; int bver, bres, 
 typedef struct TerGrass { int layer; const char *img; unsigned char *px; int w, h, tried; void *tex; double dens, h0, h1; unsigned char tint[3]; int tset; float avg[3]; int avgok; } TerGrass;   /* tint = setGrassColor (tset 0 = 흰색 = 그림 그대로) */   /* (0.10.1) 풀 — 겹 layer 의 몫만큼 자람 · img "" = 기본 풀잎 그림 · dens = 1 제곱 단위마다 포기 수 · 높이 h0 ~ h1 */
 #define TER_GRF 9   /* 풀 포기 하나 = x y z 높이 cos sin 판 번호 흔들림 위상 · 차례 (0 ~ 1 · 멀면 앞쪽 몫만 그림) */
 typedef struct Terra { const char *id; struct Obj *o; int nx, nz; double lo[3], ext[3], dx, dz; float *h; float (*n)[3]; unsigned char *paint; TerLay L[8]; int nl; unsigned char *splat; int sw, sh; int cnx, cnz; TerChunk *ch; char color[8];
-    TerGrass G[8]; int ng, gver; double gwind[2], gwk, grange, gr0; unsigned char *gtint; float *gsc; unsigned char *hole; int *hch; } Terra;   /* (0.10.1) hole = 동굴 입구 (칸마다 1 = 그리지 않음 · 동굴 메쉬가 대신) · hch = 조각마다 구멍 칸 수 */   /* gtint = tintGrass (꼭짓점마다 RGB + 몫) · gsc = scaleGrass (꼭짓점마다 키 배율 · 처음 1) */
+    TerGrass G[8]; int ng, gver; double gwind[2], gwk, grange, gr0, gdem; long gfr; unsigned char *gtint; float *gsc; unsigned char *hole; int *hch; } Terra;   /* (0.10.1) hole = 동굴 입구 (칸마다 1 = 그리지 않음 · 동굴 메쉬가 대신) · hch = 조각마다 구멍 칸 수 */   /* gtint = tintGrass (꼭짓점마다 RGB + 몫) · gsc = scaleGrass (꼭짓점마다 키 배율 · 처음 1) */
 extern Terra **TERS; extern int nTERS;
 Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int nz);
 void ter_free(Terra *T);

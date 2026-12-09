@@ -226,18 +226,10 @@ void ter_grass_far(Terra *T, int cx, int cz, unsigned char *out) {
         for (int e = 0; e < 3; e++) o[e] = (unsigned char)fmin(255, c[e] / cov * 1.05 + 0.5); o[3] = (unsigned char)(a * 255 + 0.5);
     }
 }
-void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {
-    /* (0.10.1) 풀이 자라는 겹은 땅 색을 풀잎 평균 색 쪽으로 (풀이 성겨지는 먼 곳 · 풀 거리 밖에서도 풀밭으로 보이게) */
-    double gt[8][4]; memset(gt, 0, sizeof gt);
-    for (int g = 0; g < 8; g++) { TerGrass *G = &T->G[g]; if (!(G->dens > 0) || G->layer < 0 || G->layer > 7) continue; int w, h; const unsigned char *px = ter_grass_px(G, &w, &h); if (!px) continue;
-        double sc[3] = {0, 0, 0}, sa = 0; for (long q = 0; q < (long)w * h; q++) { double al = px[q * 4 + 3]; for (int e = 0; e < 3; e++) sc[e] += px[q * 4 + e] * al; sa += al; }
-        if (sa <= 0) continue; double m = 0.65 * fmin(1, G->dens / 3); for (int e = 0; e < 3; e++) gt[G->layer][e] = sc[e] / sa * 1.05 * (G->tset ? G->tint[e] / 255.0 : 1); gt[G->layer][3] = fmax(gt[G->layer][3], m); }
-    int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
-    static float *W; static int capW; int nv = (cw + 1) * (chh + 1); if (capW < nv) { capW = nv; W = jb_realloc(W, sizeof(float) * 8 * nv); }
-    for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
-    for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) vertW(T, ia + i, ja + j, W + (j * (cw + 1) + i) * 8);
-    int r0, g0, b0; { const char *x = T->color[0] == '#' ? T->color + 1 : T->color; unsigned v = (unsigned)strtoul(x, NULL, 16); if (strlen(x) == 3) { r0 = (v >> 8 & 15) * 17; g0 = (v >> 4 & 15) * 17; b0 = (v & 15) * 17; } else { r0 = v >> 16 & 255; g0 = v >> 8 & 255; b0 = v & 255; } }
-    for (int ty = 0; ty < res; ty++) for (int tx = 0; tx < res; tx++) {
+typedef struct { Terra *T; int ia, ja, cw, chh, res, r0, g0, b0; unsigned char *out; const float *W; double gt[8][4]; } BkX;
+static void bkRows(void *cx_, int y0, int y1) {   /* 굽기: 텍셀 줄 y0 ~ y1 (일꾼 스레드에서 나눠 · 읽기만) */
+    BkX *X = cx_; Terra *T = X->T; int ia = X->ia, ja = X->ja, cw = X->cw, chh = X->chh, res = X->res, r0 = X->r0, g0 = X->g0, b0 = X->b0; unsigned char *out = X->out; const float *W = X->W; double (*gt)[4] = X->gt;
+    for (int ty = y0; ty < y1; ty++) for (int tx = 0; tx < res; tx++) {
         double fi = (tx + 0.5) / res * cw, fj = (ty + 0.5) / res * chh; int i = (int)fi, j = (int)fj; if (i > cw - 1) i = cw - 1; if (j > chh - 1) j = chh - 1;
         double u = fi - i, v = fj - j; const float *a = W + (j * (cw + 1) + i) * 8, *b = a + 8, *c = a + (cw + 1) * 8, *d = c + 8;
         double wx = T->lo[0] + (ia + fi) * T->dx, wz = T->lo[2] + (ja + fj) * T->dz, col[3] = {0, 0, 0};
@@ -263,6 +255,20 @@ void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {
         unsigned char *o = out + ((size_t)ty * res + tx) * 4;
         for (int q = 0; q < 3; q++) o[q] = (unsigned char)(col[q] < 0 ? 0 : col[q] > 255 ? 255 : col[q] + 0.5); o[3] = 255;
     }
+}
+void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {
+    /* (0.10.1) 풀이 자라는 겹은 땅 색을 풀잎 평균 색 쪽으로 (풀이 성겨지는 먼 곳 · 풀 거리 밖에서도 풀밭으로 보이게) */
+    double gt[8][4]; memset(gt, 0, sizeof gt);
+    for (int g = 0; g < 8; g++) { TerGrass *G = &T->G[g]; if (!(G->dens > 0) || G->layer < 0 || G->layer > 7) continue; int w, h; const unsigned char *px = ter_grass_px(G, &w, &h); if (!px) continue;
+        double sc[3] = {0, 0, 0}, sa = 0; for (long q = 0; q < (long)w * h; q++) { double al = px[q * 4 + 3]; for (int e = 0; e < 3; e++) sc[e] += px[q * 4 + e] * al; sa += al; }
+        if (sa <= 0) continue; double m = 0.65 * fmin(1, G->dens / 3); for (int e = 0; e < 3; e++) gt[G->layer][e] = sc[e] / sa * 1.05 * (G->tset ? G->tint[e] / 255.0 : 1); gt[G->layer][3] = fmax(gt[G->layer][3], m); }
+    int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
+    static float *W; static int capW; int nv = (cw + 1) * (chh + 1); if (capW < nv) { capW = nv; W = jb_realloc(W, sizeof(float) * 8 * nv); }
+    for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
+    for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) vertW(T, ia + i, ja + j, W + (j * (cw + 1) + i) * 8);
+    int r0, g0, b0; { const char *x = T->color[0] == '#' ? T->color + 1 : T->color; unsigned v = (unsigned)strtoul(x, NULL, 16); if (strlen(x) == 3) { r0 = (v >> 8 & 15) * 17; g0 = (v >> 4 & 15) * 17; b0 = (v & 15) * 17; } else { r0 = v >> 16 & 255; g0 = v >> 8 & 255; b0 = v & 255; } }
+    BkX X; X.T = T; X.ia = ia; X.ja = ja; X.cw = cw; X.chh = chh; X.res = res; X.r0 = r0; X.g0 = g0; X.b0 = b0; X.out = out; X.W = W; memcpy(X.gt, gt, sizeof gt);
+    jb_pfor(res, bkRows, &X, 63);
 }
 int ter_occluded(const Terra *T, const double *eye, const double *p) {   /* 눈 → p 의 선을 따라 (칸 크기마다 · 256 번까지) 지형 아래로 들어가는지 */
     double d[3] = {p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]}, L = sqrt(d[0] * d[0] + d[2] * d[2]); if (L < 1e-9) return 0;

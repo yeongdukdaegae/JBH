@@ -1,5 +1,7 @@
 0.10.1
 Added
+· Example examples/train — ride behind a train on an elevated railway through six biomes (desert · meadow · lake · forest · mountain pass · tundra) · FPS in the top left
+· Faster: terrain texture baking runs on several threads · one grass budget shared by all terrains (each terrain used to get its own, so it grew with the terrain count) · far grass clumps use one quad · grass count drops automatically when frames are slow
 · optix (Use optix call opx; · a sub-library of obJector) — lights: opx.setLight([x, y, z], strength, "#colour") point light · a direction [dx, dy, dz] or an object id to aim at + angle = spot light (flashlight) · opx.clearLights · with lights, caves get darker away from entrances (oje.setObjLight is legacy)
 · opx.setRayTrace(true): shadow rays — cave rock · terrain · objects block light (one ray per vertex · still things in a grid with cached results · moving things reserve the range they will sweep, and only that is recomputed)
 · Caves (Terra): tra.addCave (inside a terrain · "" = rock world) · addRockCave (rock block) · caveTunnel · caveRoom · cavePiece · caveCarve (object shape) · caveSystem (giant caves: caverns + winding tunnels · loops · branches · pillars) · caveSpikes (stalactites · stalagmites) · setCaveTexture · saveCave · dropCave · loadCave · caveAt · tra.cave.<id>.rooms · roomSizes · roomCount — breaking the ground surface makes an entrance · jook collision · hidden chunks and objects behind rock are not drawn · Emulator terrain brush "cave carve · fill"

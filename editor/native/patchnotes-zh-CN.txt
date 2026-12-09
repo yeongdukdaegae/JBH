@@ -1,5 +1,7 @@
 0.10.1
 新增
+· 示例 examples/train — 从高架铁路列车后方穿过六个生物群系 (沙漠 · 草原 · 湖泊 · 森林 · 山口 · 雪原) · 左上角显示 FPS
+· 提速: 地形纹理烘焙改为多线程 · 所有地形共用一个草数量上限 (以前每个地形各有一份, 随地形数增加) · 远处草丛只用一个面片 · 帧慢时自动减少草的数量
 · optix (Use optix call opx; · obJector 的子库) — 光: opx.setLight([x, y, z], 强度, "#颜色") 点光源 · 方向 [dx, dy, dz] 或要对准的物体 id + 角度 = 聚光 (手电筒) · opx.clearLights · 有光时洞穴内离入口越远越暗 (oje.setObjLight 为旧功能)
 · opx.setRayTrace(true): 阴影光线 — 洞穴岩石 · 地形 · 物体会遮挡光 (每个顶点一条光线 · 静止物体放入网格并缓存 · 移动物体预先划定经过范围，只重新计算其中部分)
 · 洞穴 (Terra): tra.addCave (地形内 · "" = 岩石世界) · addRockCave (岩块) · caveTunnel · caveRoom · cavePiece · caveCarve (物体形状) · caveSystem (巨型洞穴: 大洞厅 + 蜿蜒隧道 · 环路 · 分支 · 石柱) · caveSpikes (钟乳石 · 石笋) · setCaveTexture · saveCave · dropCave · loadCave · caveAt · tra.cave.<id>.rooms · roomSizes · roomCount — 穿透地表即为入口 · jook 碰撞 · 不绘制看不见的块和岩石后的物体 · Emulator 地形笔刷「挖洞 · 填洞」

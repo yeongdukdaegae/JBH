@@ -2252,7 +2252,15 @@ static void terGrass(Terra *T, const int *LOD, int al) {
         double d = sqrt((cp[0] - C3E[0]) * (cp[0] - C3E[0]) + (cp[1] - C3E[1]) * (cp[1] - C3E[1]) + (cp[2] - C3E[2]) * (cp[2] - C3E[2])); if (d > range) continue;
         int at = no++; while (at > 0 && od[at - 1] > d) { od[at] = od[at - 1]; ord[at] = ord[at - 1]; at--; } od[at] = d; ord[at] = k;
     }
-    int budget = GLON ? 48000 : 3000, bud0 = budget; double t = SDL_GetTicks() / 1000.0, wx = T->gwind[0], wz = T->gwind[1], wl = sqrt(wx * wx + wz * wz), wk = T->gwk;
+    /* (0.10.1) 풀 한도는 프레임 전체에서 하나 — 지형이 여럿이면 지난 프레임에 원한 몫 (demand) 만큼 나눔 (지형마다 한도를 따로 주면 지형 수만큼 늘어났음) */
+    static long gFrame = -1; static double gSumPrev, gSumCur;
+    static double GQ = 1, gLast;   /* (0.10.1) 풀 품질 0.15 ~ 1: 프레임이 느리면 (40ms 넘음) 한도를 줄이고 빠르면 (25ms 아래) 되돌림 — 빠른 GPU 는 늘 1 */
+    if (gFrame != TER_FRAME) { gFrame = TER_FRAME; gSumPrev = gSumCur; gSumCur = 0;
+        double now = perf_now(), dt = gLast > 0 ? now - gLast : 16; gLast = now;
+        if (dt > 40 && dt < 2000) GQ = fmax(0.15, GQ * 0.95); else if (dt < 25) GQ = fmin(1, GQ * 1.03); }
+    int ball = (int)((GLON ? 48000 : 3000) * GQ), budget = ball;
+    if (gSumPrev > 0 && T->gfr >= TER_FRAME - 2) budget = (int)fmax(ball * 0.05, fmin(ball, ball * T->gdem / gSumPrev));
+    int bud0 = budget; double t = SDL_GetTicks() / 1000.0, wx = T->gwind[0], wz = T->gwind[1], wl = sqrt(wx * wx + wz * wz), wk = T->gwk;
     if (wl > 1e-9) { wx /= wl; wz /= wl; } else { wx = 1; wz = 0; }
     double hw = C3W / 2 / C3f, hh = C3H / 2 / C3f;
     T3_SM = 0; T3_IMG = NULL; T3_GROUND = -1; T3_WS = 0; T3_FR = 2;   /* (0.10.1) 풀잎 = 잘라내는 텍스쳐 (알파 0 / 1) — GL 에서 텍스쳐끼리 묶임 (풀 종류가 여럿이어도 그리기 호출이 늘지 않음) */
@@ -2280,8 +2288,10 @@ static void terGrass(Terra *T, const int *LOD, int al) {
             if (budget <= 0) { demand++; continue; }   /* 한도를 넘은 것은 세기만 (다음 프레임 r0) */
             double sway = wk * h * (0.6 * sin(t * 1.9 + o[7]) + 0.4 * sin(t * 3.1 + o[7] * 1.7)), w2 = h * 0.45 * fmin(4, 1 / sqrt(pk));   /* 줄인 만큼 넓게 (4 배까지) */
             double top[3] = {b[0] + wx * sway, b[1] + h, b[2] + wz * sway};
-            for (int pl = 0; pl < 2; pl++) {
-                double ux = pl ? -o[5] : o[4], uz = pl ? o[4] : o[5];
+            int npl = d > r0 * 1.2 ? 1 : 2; double fx_ = -e[2], fz_ = e[0], fl_ = sqrt(fx_ * fx_ + fz_ * fz_) + 1e-9; fx_ /= fl_; fz_ /= fl_;   /* (0.10.1) 먼 포기 = 눈을 향한 판 하나 (삼각형 반) · 가까우면 엇갈린 판 둘 */
+            if (npl == 1) w2 *= 1.25;
+            for (int pl = 0; pl < npl; pl++) {
+                double ux = npl == 1 ? fx_ : pl ? -o[5] : o[4], uz = npl == 1 ? fz_ : pl ? o[4] : o[5];
                 double p0[3] = {b[0] - ux * w2, b[1], b[2] - uz * w2}, p1[3] = {b[0] + ux * w2, b[1], b[2] + uz * w2}, p2[3] = {top[0] + ux * w2, top[1], top[2] + uz * w2}, p3[3] = {top[0] - ux * w2, top[1], top[2] - uz * w2};
                 CV v0 = terCV(p0, 0.02, 0.99), v1 = terCV(p1, 0.98, 0.99), v2 = terCV(p2, 0.98, 0.01), v3 = terCV(p3, 0.02, 0.01);
                 T3_YMAX = (float)top[1]; triEmit(v0, v1, v2, col, (SDL_Texture *)G->tex, NULL); triEmit(v0, v2, v3, col, (SDL_Texture *)G->tex, NULL);
@@ -2289,7 +2299,7 @@ static void terGrass(Terra *T, const int *LOD, int al) {
             budget--; demand++;
         }
     }
-    T3_FR = 0;
+    T3_FR = 0; T->gdem = (double)demand; T->gfr = TER_FRAME; gSumCur += (double)demand;
     if (demand > bud0) T->gr0 = fmax(2, r0 * sqrt(0.9 * bud0 / (double)demand)); else if (demand < 0.7 * bud0) T->gr0 = fmin(range, r0 * 1.08);
 }
 /* (0.10.1) 동굴 입구 칸: 지형 칸을 동굴 칸 크기의 반쯤으로 잘게 나누어 땅 겉 바로 아래가 파이지 않은 작은 삼각형만 그림 (지형과 같은 텍스쳐 · 빛) */

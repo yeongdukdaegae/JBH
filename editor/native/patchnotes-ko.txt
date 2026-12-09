@@ -1,5 +1,7 @@
 0.10.1
 추가
+· 예제 examples/train — 고가철도를 달리는 기차 뒤에서 여섯 군계 (사막 · 초원 · 호수 · 숲 · 산 고개 · 설원) 를 지나감 · 왼쪽 위 FPS
+· 빨라짐: 지형 텍스쳐 굽기를 여러 스레드로 · 풀 한도를 지형 여럿이 나눠 씀 (지형마다 따로 받아 지형 수만큼 늘던 것) · 먼 풀 포기는 판 하나 · 프레임이 느리면 풀 수를 저절로 줄임
 · optix (Use optix call opx; · obJector 의 하위 라이브러리) — 빛: opx.setLight([x, y, z], 세기, "#색") 점광 · 방향 [dx, dy, dz] 또는 겨눌 오브젝트 id + 각도 = 방향광 (손전등) · opx.clearLights · 빛이 있으면 동굴 안은 입구에서 멀수록 어두움 (oje.setObjLight 는 레거시)
 · opx.setRayTrace(true): 그림자 광선 — 동굴 바위 · 지형 · 오브젝트가 빛을 가림 (꼭짓점마다 광선 · 움직이지 않는 것은 격자 + 결과 저장 · 움직이는 것은 지나갈 범위를 미리 잡아 그 안만 다시 계산)
 · 동굴 (Terra): tra.addCave (지형 안 · "" = 바위 월드) · addRockCave (바위 덩어리) · caveTunnel · caveRoom · cavePiece · caveCarve (오브젝트 모양) · caveSystem (거대 동굴: 큰 방 + 구불구불한 굴 · 고리 · 갈래 · 돌기둥) · caveSpikes (종유석 · 석순) · setCaveTexture · saveCave · dropCave · loadCave · caveAt · tra.cave.<id>.rooms · roomSizes · roomCount — 땅 겉을 뚫으면 입구 · jook 충돌 · 보이지 않는 조각과 바위 뒤 물체는 그리지 않음 · Emulator 지형 붓 「동굴 파기 · 메우기」

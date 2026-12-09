@@ -1,5 +1,7 @@
 0.10.1
 追加
+· サンプル examples/train — 高架鉄道を走る列車の後ろから六つのバイオーム (砂漠 · 草原 · 湖 · 森 · 山の峠 · 雪原) を通過 · 左上に FPS
+· 高速化: 地形テクスチャの焼き込みを複数スレッドで · 草の上限を全地形で共有 (地形ごとに別々で地形数だけ増えていた) · 遠くの草は板一枚 · フレームが遅いと草の数を自動で減らす
 · optix (Use optix call opx; · obJector のサブライブラリ) — 光: opx.setLight([x, y, z], 強さ, "#色") 点光源 · 方向 [dx, dy, dz] または狙うオブジェクト id + 角度 = スポット (懐中電灯) · opx.clearLights · 光があると洞窟の中は入口から遠いほど暗い (oje.setObjLight はレガシー)
 · opx.setRayTrace(true): 影の光線 — 洞窟の岩 · 地形 · オブジェクトが光をさえぎる (頂点ごとに光線 · 動かないものは格子 + 結果を保存 · 動くものは通る範囲を先に確保しその中だけ再計算)
 · 洞窟 (Terra): tra.addCave (地形の中 · "" = 岩の世界) · addRockCave (岩ブロック) · caveTunnel · caveRoom · cavePiece · caveCarve (オブジェクトの形) · caveSystem (巨大洞窟: 大部屋 + 曲がりくねったトンネル · ループ · 枝 · 石柱) · caveSpikes (鍾乳石 · 石筍) · setCaveTexture · saveCave · dropCave · loadCave · caveAt · tra.cave.<id>.rooms · roomSizes · roomCount — 地面を貫くと入口 · jook 衝突 · 見えない部分と岩の裏の物体は描かない · Emulator 地形ブラシ「洞窟を掘る · 埋める」

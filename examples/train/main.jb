@@ -1,0 +1,231 @@
+// 고가철도 기차 (Terra 예제 · 0.10.1) — 6 km 를 달리며 여섯 군계를 지나감: 사막 → 초원 → 호수 → 숲 → 산 (고개) → 설원
+//   지형 6 조각 (1000 × 600 × 1600 · terrain/<군계>-height.png 16 비트 + -splat.png) · 선로는 다리 기둥 위 · 카메라 = 기차 뒤에서 따라감
+//   왼쪽 위 = FPS · 끝까지 가면 처음으로 · glm.setGL() (GPU) 권장
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use Terra call tra;
+
+// 선로 모양 (terrain 그림을 만든 생성기와 같은 식 · 땅은 선로 − 10 아래로 깎여 있음)
+func float trackZ(float x){
+    return(220 * sinRad(x / 850) + 90 * sinRad(x / 310 + 1));
+}
+func float trackY(float x){
+    var float call q = (x - 1500) / 650;
+    return(42 + 18 * sinRad(x / 700) + 150 * pow(2.718281828, 0 - q * q));
+}
+// x 자리의 지형 조각 이름
+func string zone(float x){
+    if [x < -2000]{ return("desert"); }
+    if [x < -1000]{ return("meadow"); }
+    if [x < 0]{ return("lake"); }
+    if [x < 1000]{ return("forest"); }
+    if [x < 2000]{ return("mountain"); }
+    return("tundra");
+}
+func string zoneName(float x){
+    if [x < -2000]{ return("사막"); }
+    if [x < -1000]{ return("초원"); }
+    if [x < 0]{ return("호수"); }
+    if [x < 1000]{ return("숲"); }
+    if [x < 2000]{ return("산 고개"); }
+    return("설원");
+}
+// 지형 조각 하나: 높이 · 스플랫 (R 풀 · G 모래 · B 숲 바닥 · A 눈) · 가파른 곳 = 바위
+func land(string id, float cx){
+    tra.setTerrain([cx, 240, 0], [1000, 600, 1600], id, "terrain/" + id + "-height.png");
+    tra.addLayer(id, 1, "terra/grass.png", 8);
+    tra.addLayer(id, 2, "terra/sand.png", 6);
+    tra.addLayer(id, 3, "terra/forest.png", 8);
+    tra.addLayer(id, 4, "terra/snow.png", 14);
+    tra.addLayer(id, 5, "terra/rock.png", 22);
+    tra.setLayerRule(id, 5, [-1000, 1000], [30, 90]);
+    tra.setSplatMap(id, "terrain/" + id + "-splat.png");
+}
+// 기차 한 칸 (몸 · 창 띠 · 지붕) — x = 칸 가운데
+func car(int i, float x){
+    var float call x0 = x - 7.5;
+    var float call x1 = x + 7.5;
+    var float call dx = 15;
+    var float call dz = trackZ(x1) - trackZ(x0);
+    var float call dy = trackY(x1) - trackY(x0);
+    var float call yaw = atan2(0 - dz, dx);
+    var float call pit = atan2(dy, sqrt(dx * dx + dz * dz));
+    var float call mx = x;
+    var float call mz = (trackZ(x0) + trackZ(x1)) / 2;
+    var float call my = (trackY(x0) + trackY(x1)) / 2;
+    oje.setModelPos("car" + i, [mx, my + 2.4, mz]);
+    oje.setRotation("car" + i, [0, yaw, pit]);
+    oje.setModelPos("win" + i, [mx, my + 3.0, mz]);
+    oje.setRotation("win" + i, [0, yaw, pit]);
+    oje.setModelPos("roof" + i, [mx, my + 4.35, mz]);
+    oje.setRotation("roof" + i, [0, yaw, pit]);
+}
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    glm.setGL();
+    oje.setDisplayColor("#b9cbd8");
+    oje.setLight([-0.5, -1, 0.3], 0.9);
+    oje.setAmbient(0.46);
+    oje.setExRender(450);                                            // 450 밖부터 안개 · 900 밖은 안 그림
+    oje.setFov(60);
+
+    // ── 땅: 여섯 군계 ──
+    land("desert", -2500);
+    land("meadow", -1500);
+    land("lake", -500);
+    land("forest", 500);
+    land("mountain", 1500);
+    land("tundra", 2500);
+    oje.setPlane([-500, 0, 0], [998, 0, 1598], "water", "#2f6a9c");   // 호수 물 (높이 0)
+    oje.setObjAlpha("water_1", 175);
+
+    // ── 심기 (군계마다 · 개수 · 씨앗 → 규칙 [높이] [경사] [크기]) · 콜라이더 0 = 부딪히지 않음 (기차는 선로 위만 달림 · 물리 계산을 아낌) ──
+    tra.addScatter("desert", "rock", "rock", 260, 1);
+    tra.setScatterCollider("desert", "rock", 0);
+    tra.setScatterRule("desert", "rock", [-100, 200], [0, 40], [1.5, 5]);
+    tra.addScatter("desert", "bush", "realbush", 350, 2);
+    tra.setScatterCollider("desert", "bush", 0);
+    tra.setScatterRule("desert", "bush", [-100, 200], [0, 25], [0.5, 0.9]);
+
+    tra.addScatter("meadow", "oak", "realoak", 700, 3);
+    tra.setScatterCollider("meadow", "oak", 0);
+    tra.setScatterRule("meadow", "oak", [-100, 300], [0, 20], [0.9, 1.4]);
+    tra.addScatter("meadow", "birch", "realbirch", 300, 4);
+    tra.setScatterCollider("meadow", "birch", 0);
+    tra.setScatterRule("meadow", "birch", [-100, 300], [0, 20], [0.8, 1.2]);
+    tra.addScatter("meadow", "bush", "realbush", 900, 5);
+    tra.setScatterCollider("meadow", "bush", 0);
+    tra.setScatterRule("meadow", "bush", [-100, 300], [0, 28], [0.7, 1.3]);
+    tra.addGrass("meadow", 1, "", 6, [0.5, 1.2]);
+
+    tra.addScatter("lake", "birch", "realbirch", 900, 6);
+    tra.setScatterCollider("lake", "birch", 0);
+    tra.setScatterRule("lake", "birch", [2, 300], [0, 22], [0.8, 1.2]);
+    tra.addScatter("lake", "oak", "realoak", 300, 7);
+    tra.setScatterCollider("lake", "oak", 0);
+    tra.setScatterRule("lake", "oak", [3, 300], [0, 18], [0.9, 1.3]);
+    tra.addScatter("lake", "bush", "realbush", 700, 8);
+    tra.setScatterCollider("lake", "bush", 0);
+    tra.setScatterRule("lake", "bush", [1.5, 300], [0, 30], [0.7, 1.4]);
+    tra.addGrass("lake", 1, "", 5, [0.5, 1.1]);
+
+    tra.addScatter("forest", "pine", "realpine", 4500, 9);
+    tra.setScatterCollider("forest", "pine", 0);
+    tra.setScatterRule("forest", "pine", [-100, 400], [0, 34], [0.8, 1.5]);
+    tra.addScatter("forest", "pine2", "realpine", 4500, 10);
+    tra.setScatterCollider("forest", "pine2", 0);
+    tra.setScatterRule("forest", "pine2", [-100, 400], [0, 34], [0.7, 1.4]);
+    tra.addScatter("forest", "birch", "realbirch", 700, 11);
+    tra.setScatterCollider("forest", "birch", 0);
+    tra.setScatterRule("forest", "birch", [-100, 150], [0, 22], [0.8, 1.2]);
+    tra.addScatter("forest", "bush", "realbush", 1500, 12);
+    tra.setScatterCollider("forest", "bush", 0);
+    tra.setScatterRule("forest", "bush", [-100, 400], [0, 34], [0.8, 1.5]);
+    tra.addGrass("forest", 1, "", 3, [0.4, 0.9]);
+
+    tra.addScatter("mountain", "pine", "realpine", 3000, 13);
+    tra.setScatterCollider("mountain", "pine", 0);
+    tra.setScatterRule("mountain", "pine", [-100, 290], [0, 32], [0.7, 1.4]);
+    tra.addScatter("mountain", "rock", "rock", 500, 14);
+    tra.setScatterCollider("mountain", "rock", 0);
+    tra.setScatterRule("mountain", "rock", [-100, 600], [22, 60], [2.5, 7]);
+    tra.addGrass("mountain", 1, "", 3, [0.4, 0.9]);
+
+    tra.addScatter("tundra", "pine", "realpine", 900, 15);
+    tra.setScatterCollider("tundra", "pine", 0);
+    tra.setScatterRule("tundra", "pine", [-100, 600], [0, 26], [0.5, 1.0]);
+    tra.addScatter("tundra", "rock", "rock", 250, 16);
+    tra.setScatterCollider("tundra", "rock", 0);
+    tra.setScatterRule("tundra", "rock", [-100, 600], [0, 50], [1.5, 4]);
+
+    // ── 고가 선로: 20 m 마디 (상판 · 레일 둘) + 40 m 마다 기둥 ──
+    var int call i = 0;
+    var float call x = -2990;
+    loop [x < 2990]{
+        var float call x1 = x + 20;
+        var float call z0 = trackZ(x);
+        var float call z1 = trackZ(x1);
+        var float call y0 = trackY(x);
+        var float call y1 = trackY(x1);
+        var float call dz = z1 - z0;
+        var float call dy = y1 - y0;
+        var float call hl = sqrt(400 + dz * dz);
+        var float call L = sqrt(hl * hl + dy * dy);
+        var float call yaw = atan2(0 - dz, 20);
+        var float call pit = atan2(dy, hl);
+        var float call mx = x + 10;
+        var float call my = (y0 + y1) / 2;
+        var float call mz = (z0 + z1) / 2;
+        var float call nx = (0 - dz) / hl;
+        var float call nz = 20 / hl;
+        oje.setCube([mx, my, mz], [L + 0.3, 1, 5.2], "deck" + i, "#8d8880");
+        oje.setRotation("deck" + i, [0, yaw, pit]);
+        oje.setCube([mx + nx * 0.8, my + 0.62, mz + nz * 0.8], [L + 0.3, 0.24, 0.22], "railA" + i, "#4a4641");
+        oje.setRotation("railA" + i, [0, yaw, pit]);
+        oje.setCube([mx - nx * 0.8, my + 0.62, mz - nz * 0.8], [L + 0.3, 0.24, 0.22], "railB" + i, "#4a4641");
+        oje.setRotation("railB" + i, [0, yaw, pit]);
+        if [i % 2 == 0]{
+            var float call g = tra.heightAt(zone(x), [x, z0]);
+            if [y0 - 0.5 - g > 1.5]{
+                oje.setCube([x, (g - 2 + y0 - 0.5) / 2, z0], [2.4, y0 + 1.5 - g, 3.8], "pil" + i, "#a29c93");
+                oje.setRotation("pil" + i, [0, yaw, 0]);
+            }
+        }
+        tra.clearArea(zone(x), [mx, mz], 12);                        // 선로 밑은 나무를 비움 (기차에 가지가 닿지 않게)
+        i = i + 1;
+        x = x1;
+    }
+
+    // ── 기차: 기관차 + 객차 셋 (몸 · 창 띠 · 지붕) ──
+    var int call k = 0;
+    loop [k < 4]{
+        var string call col = "#2f5d8a";
+        if [k == 0]{ col = "#b8402f"; }
+        oje.setCube([0, 0, 0], [15.4, 3.4, 3.0], "car" + k, col);
+        oje.setCube([0, 0, 0], [15.5, 0.8, 3.06], "win" + k, "#d9e2e8");
+        oje.setCube([0, 0, 0], [15.0, 0.5, 2.6], "roof" + k, "#3b3e42");
+        k = k + 1;
+    }
+
+    // ── FPS · 지금 군계 (왼쪽 위) ──
+    oje.setText([0, 0], "FPS --", "fps", 22, true, "#ffffff");
+    oje.setTextNudge("fps", "top left");
+    oje.nudgeObj("fps", [true, true], 12, 10);
+    oje.setText([0, 0], "", "zone", 18, true, "#ffffff");
+    oje.setTextNudge("zone", "top left");
+    oje.nudgeObj("zone", [true, true], 12, 38);
+
+    // ── 달리기 ──
+    var float call head = -2900;                                     // 기관차 가운데 x
+    var float call speed = 34;                                       // 초당 x 방향 m
+    var float call last = jaw.nowTime;
+    var float call t0 = last;
+    var int call frames = 0;
+    loop{
+        var float call now = jaw.nowTime;
+        var float call dt = now - last;
+        last = now;
+        if [dt > 0.1]{ dt = 0.1; }
+        var float call sl = trackZ(head + 1) - trackZ(head);
+        head = head + speed * dt / sqrt(1 + sl * sl);                // 굽은 곳에서도 같은 빠르기
+        if [head > 2900]{ head = -2900; }
+        k = 0;
+        loop [k < 4]{
+            car(k, head - k * 16.2);
+            k = k + 1;
+        }
+        var float call bx = head - 3 * 16.2 - 26;                    // 카메라: 마지막 칸 뒤 · 위
+        var float call fx = head + 40;
+        oje.setCamera([bx, trackY(bx) + 9, trackZ(bx)], [fx, trackY(fx) + 3, trackZ(fx)]);
+        frames = frames + 1;
+        if [now - t0 >= 0.5]{
+            obj.fps.Text = "FPS " + round(frames / (now - t0));
+            obj.zone.Text = zoneName(head);
+            frames = 0;
+            t0 = now;
+        }
+        oje.waitF(1);
+    }
+}

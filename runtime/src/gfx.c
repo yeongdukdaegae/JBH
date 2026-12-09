@@ -3581,9 +3581,12 @@ static void pforT(int n, PForFn fn, void *cx, int mn) {   /* mn = 이보다 적�
         for (int k = 1; k < c; k++) { pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); if (!pthread_create(&t, &at, pfWork, (void *)(intptr_t)k)) PF_NT++; pthread_attr_destroy(&at); if (PF_NT != k) break; }
     }
     if (!PF_NT || n <= mn) { fn(cx, 0, n); return; }
+    static pthread_mutex_t PF_U = PTHREAD_MUTEX_INITIALIZER;   /* 다른 스레드가 쓰는 중이거나 안에서 또 부르면 한 스레드로 */
+    if (pthread_mutex_trylock(&PF_U)) { fn(cx, 0, n); return; }
     pthread_mutex_lock(&PF_M); PF_fn = fn; PF_cx = cx; PF_n = n; PF_left = PF_NT; PF_gen++; pthread_cond_broadcast(&PF_C); pthread_mutex_unlock(&PF_M);
     fn(cx, 0, (int)((long long)n / (PF_NT + 1)));
     pthread_mutex_lock(&PF_M); while (PF_left) pthread_cond_wait(&PF_D, &PF_M); pthread_mutex_unlock(&PF_M);
+    pthread_mutex_unlock(&PF_U);
 }
 #endif
 void jb_pfor(int n, void (*fn)(void *, int, int), void *cx, int mn) { pforT(n, fn, cx, mn); }
