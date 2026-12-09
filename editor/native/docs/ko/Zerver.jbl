@@ -51,7 +51,7 @@
 //   zer.start("srv");   serverSettings.json 대로 서버를 엶 (EXE 만) · zer.host · hostTls 도 port · pfx 를 뺀 지키기는 이 파일을 따름
 //   식 (dis 로 모니터를 직접 그릴 때): zer.clients("srv") 접속 수 · zer.ping("srv") 평균 핑 ms · zer.ping("srv", 연결번호) 그 접속 (-1 = 아직 모름 · 2초마다 잼)
 //     zer.conns("srv") → [[연결번호, "보낸 곳", 핑, "id"], …] · zer.stats("srv") → [["이름", 값], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
-//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients 로 막음) · s["static"] (zer.serve 가 보낸 파일) · s["queued"] · s["uptime"] (초) · s["port"] · s["tls"] · s["tlsReloads"] (인증서를 다시 읽은 횟수)
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients 로 막음) · s["static"] (zer.serve 가 보낸 파일) · s["queued"] · s["uptime"] (초) · s["port"] · s["tls"] · s["tlsReloads"] (인증서를 다시 읽은 횟수) · s["avgMs"] · s["p95Ms"] (최근 요청 1024 개의 평균 · 95% 가 이 안에 답함 · ms · 받은 때부터 답할 때까지) · s["slowMs"] · s["slowPath"] (가장 느렸던 것 · 200ms 를 넘으면 콘솔에 ⚠)
 //     · 모니터: jaw.setup("monitor.jb"); 로 띄운 파일에서 jaw.wait(500) 마다 읽어 dis 로 그림 (zer.receive 가 기다리는 동안에도 돎)
 //
 // ── 서버 콘솔 · 강퇴 · 밴 (EXE · server.bat 창 · node · python · php 도우미도) ──

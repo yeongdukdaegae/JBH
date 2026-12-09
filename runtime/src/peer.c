@@ -31,7 +31,7 @@ int jdh_srv_listen(int port, int flags); int jdh_srv_ws(int sid); int jdh_srv_ne
 int jdh_req_info(int id, int what, char *out, int n); int jdh_req_respond(int rid, int status, const char *headers, const void *body, int n);
 int jdh_req_size(int rid); int jdh_req_read(int rid, int offset, void *buf, int n);
 int jdh_srv_listen_tls(int port, int flags, const char *pfx, const char *password); int jdh_srv_limit(int sid, int max_bytes, int per_sec);
-int jdh_srv_cors(int sid, const char *origins); long long jdh_srv_static_count(int sid); int jdh_srv_tls_reloads(int sid);
+int jdh_srv_cors(int sid, const char *origins); long long jdh_srv_static_count(int sid); int jdh_srv_tls_reloads(int sid); int jdh_srv_timing(int sid, int *avg, int *p95, int *slow, char *path, int pn);
 #if !defined(_WIN32) && !defined(JB_WASM)
 const char *jb_tls_error(void);
 #endif
@@ -978,7 +978,7 @@ Value peer_query(Node *e, Env *env) {
         list_push(out.u.l, pair("maxPacket", v_num(P->maxPacket > 0 ? P->maxPacket : 16777216))); list_push(out.u.l, pair("perSec", v_num(P->perSec)));
         list_push(out.u.l, pair("ping", v_num(avgPing(P))));
         list_push(out.u.l, pair("received", v_num((double)P->recvN))); list_push(out.u.l, pair("sent", v_num((double)P->sentN)));
-        list_push(out.u.l, pair("http", v_num((double)P->httpN))); list_push(out.u.l, pair("static", v_num((double)jdh_srv_static_count(P->srv)))); list_push(out.u.l, pair("blocked", v_num((double)P->blockedN)));
+        list_push(out.u.l, pair("http", v_num((double)P->httpN))); list_push(out.u.l, pair("static", v_num((double)jdh_srv_static_count(P->srv)))); { int av, p95, sl; char sp[160]; jdh_srv_timing(P->srv, &av, &p95, &sl, sp, sizeof sp); list_push(out.u.l, pair("avgMs", v_num(av))); list_push(out.u.l, pair("p95Ms", v_num(p95))); list_push(out.u.l, pair("slowMs", v_num(sl))); list_push(out.u.l, pair("slowPath", v_str(sp))); } list_push(out.u.l, pair("blocked", v_num((double)P->blockedN)));
         list_push(out.u.l, pair("queued", v_num(P->nhq))); list_push(out.u.l, pair("uptime", v_num((pmsNow() - P->t0) / 1000.0)));
     } else {
         list_push(out.u.l, pair("on", v_num(P && P->st == 1))); list_push(out.u.l, pair("queued", v_num(P ? P->nq : 0)));

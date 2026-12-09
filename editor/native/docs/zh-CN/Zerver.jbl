@@ -51,7 +51,7 @@
 //   zer.start("srv");   按 serverSettings.json 打开服务器 (仅 EXE) · zer.host · hostTls 也遵循其中除 port · pfx 外的防护设置
 //   表达式 (用 dis 自己绘制监控时): zer.clients("srv") 连接数 · zer.ping("srv") 平均延迟 ms · zer.ping("srv", 连接号) 该连接 (-1 = 尚未知道 · 每 2 秒测量)
 //     zer.conns("srv") → [[连接号, "来源", 延迟, "id"], …] · zer.stats("srv") → [["名称", 值], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
-//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (被 maxClients 拒绝) · s["static"] (zer.serve 发送的文件) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"] · s["tlsReloads"] (重新读取证书的次数)
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (被 maxClients 拒绝) · s["static"] (zer.serve 发送的文件) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"] · s["tlsReloads"] (重新读取证书的次数) · s["avgMs"] · s["p95Ms"] (最近 1024 个请求的平均 · 95% 在此时间内应答 · ms · 从收到到应答) · s["slowMs"] · s["slowPath"] (最慢的一个 · 超过 200ms 时控制台显示 ⚠)
 //     · 监控: 在用 jaw.setup("monitor.jb"); 启动的文件中每 jaw.wait(500) 读取并用 dis 绘制 (zer.receive 等待时也会运行)
 //
 // ── 服务器控制台 · 踢出 · 封禁 (EXE · server.bat 窗口 · node · python · php 助手也支持) ──

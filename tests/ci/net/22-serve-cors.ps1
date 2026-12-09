@@ -29,9 +29,11 @@ $checks += @{ n = 'cors ok'; c = [bool]((Hdr @('-H', 'Origin: https://ok.example
 $checks += @{ n = 'cors denied'; c = [bool]((Hdr @('-H', 'Origin: https://evil.example', "$U/api/d")) -match '(?im)^Access-Control-Allow-Origin'); w = $false }
 $checks += @{ n = 'preflight'; c = [bool]((Hdr @('-X', 'OPTIONS', '-H', 'Origin: https://ok.example', '-H', 'Access-Control-Request-Method: POST', "$U/api/e")) -match '(?im)^Access-Control-Allow-Methods:'); w = $true }
 foreach ($k in $checks) { if ($k.c -ne $k.w) { Write-Host "✖ $($k.n): 받은 값 '$($k.c)' (기대 '$($k.w)')"; $bad++ } else { Write-Host "  ✔ $($k.n)" } }
+curl.exe -s --max-time 10 "$U/api/slow" | Out-Null   # (0.10.1) 처리 시간 — 200ms 를 넘으면 ⚠ · zer.stats 의 slowPath
 curl.exe -s --max-time 10 "$U/api/quit" | Out-Null
 if (-not $p.WaitForExit(30000)) { $p.Kill(); Write-Host '✖ 30초 안에 끝나지 않았습니다'; $bad++ }
 $all = (Get-Content serve-out.txt -Encoding utf8) + (Get-Content serve-err.txt -Encoding utf8); $all
 if (-not ($all | Where-Object { "$_" -match '정적 파일: / → public/ \(EXE 에 든 파일 [34] 개\)' })) { Write-Host '✖ EXE 에 든 public/ 파일 (3 ~ 4 개) 을 등록하지 않았습니다'; $bad++ }
-if (-not ($all | Where-Object { "$_" -match '^serve done static=[1-9][0-9]* http=[1-9]' })) { Write-Host '✖ 끝 줄 (static · http 수) 이 없습니다'; $bad++ }
+if (-not ($all | Where-Object { "$_" -match '^⚠ GET /api/slow 처리 [0-9]+ms' })) { Write-Host '✖ 느린 요청 경고 (⚠ GET /api/slow 처리 …ms) 가 없습니다'; $bad++ }
+if (-not ($all | Where-Object { "$_" -match '^serve done static=[1-9][0-9]* http=[1-9][0-9]* slow=GET /api/slow p95ok=1$' })) { Write-Host '✖ 끝 줄 (static · http 수) 이 없습니다'; $bad++ }
 if ($bad) { exit 1 }

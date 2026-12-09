@@ -51,7 +51,7 @@
 //   zer.start("srv");   serverSettings.json のとおりにサーバーを開く (EXE のみ) · zer.host · hostTls も port · pfx 以外の保護設定はこのファイルに従う
 //   式 (dis でモニターを自分で描くとき): zer.clients("srv") 接続数 · zer.ping("srv") 平均ピン ms · zer.ping("srv", 接続番号) その接続 (-1 = まだ不明 · 2 秒ごとに測る)
 //     zer.conns("srv") → [[接続番号, "送信元", ピン, "id"], …] · zer.stats("srv") → [["名前", 値], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
-//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients で拒否) · s["static"] (zer.serve が送ったファイル) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"] · s["tlsReloads"] (証明書を読み直した回数)
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients で拒否) · s["static"] (zer.serve が送ったファイル) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"] · s["tlsReloads"] (証明書を読み直した回数) · s["avgMs"] · s["p95Ms"] (直近 1024 件の平均 · 95% がこの時間内に応答 · ms · 受信から応答まで) · s["slowMs"] · s["slowPath"] (最も遅かったもの · 200ms を超えるとコンソールに ⚠)
 //     · モニター: jaw.setup("monitor.jb"); で起動したファイルで jaw.wait(500) ごとに読み dis で描く (zer.receive が待つ間も動く)
 //
 // ── サーバーコンソール · キック · BAN (EXE · server.bat のウィンドウ · node · python · php ヘルパーも) ──

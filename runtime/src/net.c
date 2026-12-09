@@ -62,6 +62,8 @@ typedef struct {
     char *proto;   /* 클라이언트 WebSocket 의 하위 프로토콜 (Sec-WebSocket-Protocol · Locmitt 의 MQTT 중계 = "mqtt") — jdh_ws_open_proto */
     int limBytes, limRate;   /* K_SRV: jdh_srv_limit — 본문 · 메시지 최대 바이트 (0 = 16MB) · 초당 횟수 (0 = 제한 없음) */
     char *tlsA, *tlsB; int tlsPem, tlsReloads; long long tlsMa, tlsMb, tlsChk;   /* K_SRV (0.10.1): 디스크에서 읽은 인증서 — A = .pfx 또는 PEM 인증서 · B = 비밀번호 또는 PEM 개인 키 · 바뀐 시각 (다시 읽기) */
+    long long tReady;   /* K_REQ (0.10.1): 받은 시각 (ms) — 답할 때 걸린 시간 */
+    int *lat, latAt, nlat, slowMs; char slowPath[160]; long long warnAt;   /* K_SRV (0.10.1): 최근 1024 요청의 걸린 시간 (ms · 고리) · 가장 느린 것 · 마지막 경고 시각 */
     struct SvMount *mounts; char *cors; int corsSet; long long nstatic;   /* K_SRV (0.10.1): zer.serve 의 정적 파일 · zer.cors 정책 (corsSet 0 = 기본 "*") · 보낸 정적 파일 수 */
 #ifdef _WIN32
     HINTERNET h, hc;
@@ -99,7 +101,7 @@ static Conn *slotNew(int kind) {   /* MU 를 잡은 채로 */
 static Conn *slotOf(int id, int kind) { if (id <= 0) return NULL; Conn *c = &CN[(id - 1) % NET_MAX]; return c->kind == kind && c->id == id && !c->released ? c : NULL; }
 static void msgFree(Msg *m) { while (m) { Msg *n = m->next; free(m->b); free(m); m = n; } }
 static void slotFree(Conn *c) {   /* MU 를 잡은 채로 */
-    free(c->proto); c->proto = NULL; free(c->cors); free(c->tlsA); if (c->tlsB) { memset(c->tlsB, 0, strlen(c->tlsB)); free(c->tlsB); } free(c->body); free(c->method); free(c->url); free(c->headers); free(c->req); free(c->rhead); free(c->rbody);
+    free(c->proto); c->proto = NULL; free(c->cors); free(c->lat); free(c->tlsA); if (c->tlsB) { memset(c->tlsB, 0, strlen(c->tlsB)); free(c->tlsB); } free(c->body); free(c->method); free(c->url); free(c->headers); free(c->req); free(c->rhead); free(c->rbody);
     msgFree(c->head); msgFree(c->oh);
     memset(c, 0, sizeof *c);
 }
@@ -1062,7 +1064,7 @@ static void *connBody(Acc x) {
     Conn *sv = slotOf(x.sid, K_SRV); Conn *c = sv && slotCount(1) < NET_ACC ? slotNew(K_REQ) : NULL;
     if (c) {
         c->srv = x.sid; c->method = sdup(method); c->url = sdup(target); c->headers = hd; hd = NULL; c->req = body; body = NULL; c->reqn = (int)want;
-        snprintf(c->addr, sizeof c->addr, "%s", x.addr); c->seq = ++SEQ; c->ready = 1; c->running = 1;
+        snprintf(c->addr, sizeof c->addr, "%s", x.addr); c->seq = ++SEQ; c->ready = 1; c->running = 1; c->tReady = msNow();
         struct timespec ts; ts.tv_sec = time(NULL) + 30; ts.tv_nsec = 0;
         while (!c->done && time(NULL) < ts.tv_sec) pthread_cond_timedwait(&CV, &MU, &ts);
     }
@@ -1268,15 +1270,42 @@ int jdh_req_read(int rid, int offset, void *buf, int n) {
     if (c && c->kind == K_REQ && offset >= 0 && offset < c->reqn && n > 0 && buf) { k = c->reqn - offset < n ? c->reqn - offset : n; memcpy(buf, c->req + offset, (size_t)k); }
     pthread_mutex_unlock(&MU); return k;
 }
+#define LAT_N 1024
+#define SLOW_WARN_MS 200
 int jdh_req_respond(int rid, int status, const char *headers, const void *body, int n) {
     if (status < 100 || status > 599 || n < 0 || n > NET_CAP || (n && !body)) return 0;
+    char warn[320] = "";
     pthread_mutex_lock(&MU); Conn *c = accOf(rid); int r = 0;
     if (c && c->kind == K_REQ) {
         c->rst = status; c->rhead = headers ? sdup(headers) : NULL; c->rn = n;
         if (n) { c->rbody = malloc((size_t)n); memcpy(c->rbody, body, (size_t)n); }
         c->done = 1; r = 1; pthread_cond_broadcast(&CV);
+        Conn *sv = c->tReady ? slotOf(c->srv, K_SRV) : NULL;
+        if (sv) {   /* (0.10.1) 받은 때부터 답할 때까지 (JB 코드의 차례를 기다린 시간 포함) */
+            long long now = msNow(); int dt = (int)(now - c->tReady); if (dt < 0) dt = 0;
+            if (!sv->lat) sv->lat = calloc(LAT_N, sizeof(int));
+            sv->lat[sv->latAt] = dt; sv->latAt = (sv->latAt + 1) % LAT_N; if (sv->nlat < LAT_N) sv->nlat++;
+            char path[160]; snprintf(path, sizeof path, "%s %s", c->method ? c->method : "", c->url ? c->url : ""); char *q = strchr(path, '?'); if (q) *q = 0;
+            if (dt >= sv->slowMs) { sv->slowMs = dt; snprintf(sv->slowPath, sizeof sv->slowPath, "%s", path); }
+            if (dt >= SLOW_WARN_MS && now - sv->warnAt >= 1000) { sv->warnAt = now; snprintf(warn, sizeof warn, "⚠ %s 처리 %dms — %dms 를 넘으면 그동안 다른 요청이 기다립니다 (zer.stats 의 p95Ms · slowPath)", path, dt, SLOW_WARN_MS); }
+        }
     }
-    pthread_mutex_unlock(&MU); return r;
+    pthread_mutex_unlock(&MU);
+    if (warn[0]) { printf("%s\n", warn); fflush(stdout); }
+    return r;
+}
+static int intCmp(const void *a, const void *b) { int x = *(const int *)a, y = *(const int *)b; return (x > y) - (x < y); }
+/* (0.10.1) 최근 요청 (1024 개까지) 의 평균 · 95번째 백분위 · 가장 느린 것 (ms) — 돌려주는 값 = 잰 요청 수 */
+int jdh_srv_timing(int sid, int *avg, int *p95, int *slow, char *path, int pn) {
+    *avg = *p95 = *slow = 0; if (path && pn > 0) path[0] = 0;
+    pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); int n = c ? c->nlat : 0; int *v = n ? malloc(sizeof(int) * (size_t)n) : NULL;
+    if (n) { memcpy(v, c->lat, sizeof(int) * (size_t)n); *slow = c->slowMs; if (path && pn > 0) snprintf(path, (size_t)pn, "%s", c->slowPath); }
+    pthread_mutex_unlock(&MU);
+    if (n) {
+        long long sum = 0; for (int i = 0; i < n; i++) sum += v[i];
+        qsort(v, (size_t)n, sizeof(int), intCmp); *avg = (int)(sum / n); *p95 = v[(n * 95 + 99) / 100 - 1];
+    }
+    free(v); return n;
 }
 
 /* ================= jdh.h 의 함수 ================= */
