@@ -6464,10 +6464,10 @@ static void sceneKind(Node *c, int want) {
 static int gfxCallInner(Node *c, Env *env) {
     const char *n = c->name; int T_ = c->target;
     {   /* 장면 종류 검사 (정해진 뒤에만 · 정하는 것은 setDisplay · setupObject) */
-        int want = T_ == M_DIS ? (c->oje ? 8 : 4) : (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA || T_ == M_OPX) ? 8 : 0;
+        int want = T_ == M_DIS ? (c->oje ? 8 : (IS("setDisplayColor") || IS("setVsync") || IS("setResol") || IS("waitF")) ? 0 : 4) :   /* (0.10.1) 화면 전체 명령 (색 · vsync · 해상도 · 프레임 기다리기) 은 오브젝트를 만들지 않아 3D 장면에서도 dis. 로 씀 */ (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA || T_ == M_OPX) ? 8 : 0;
         if (want && (*skf(SCN) & 12) && (*skf(SCN) & 12) != want) sceneKind(c, want);
     }
-    if (c->oje) { int r = ojeCall(c, env, n); if (r != -999) return r; }
+    if (c->oje || (T_ == M_DIS && (*skf(SCN) & 12) == 8 && (IS("setDisplayColor") || IS("setVsync") || IS("setResol") || IS("waitF")))) { int r = ojeCall(c, env, n); if (r != -999) return r; }   /* 3D 장면의 dis. 화면 명령 = oje. 와 같게 */
     if (T_ == M_DIS && !c->oje && IS("setPoint")) return kefDisPoint(c, env);   /* (KefRame) 2D 포인트 */
     if (T_ == M_MAG) {
         if (IS("importFolder")) {

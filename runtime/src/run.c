@@ -163,7 +163,9 @@ volatile long RT_FRAME;
 static int FSLEEP; static volatile int FPEND, FAWAKE; static double FNEXT = 1e300; static __thread int tAwake;   /* tAwake = 이 run 이 깨어나 아직 다시 자지 않음 */
 volatile int RT_RUNACT;   /* (0.9.7a) 자지 않고 도는 run 수 — 미리보기 (--shot) 는 0 이 된 뒤 찍음 (시작 코드가 다 그린 첫 화면) */
 static void actAdd(int d) { __atomic_add_fetch(&RT_RUNACT, d, __ATOMIC_ACQ_REL); }
-static void fastAsleep(void) { if (tAwake) { tAwake = 0; __atomic_sub_fetch(&FAWAKE, 1, __ATOMIC_ACQ_REL); } }
+static int FRW_N; static volatile int FRW_PEND; static __thread int tFrAwake;
+static void frAsleep(void) { if (tFrAwake) { tFrAwake = 0; if (__atomic_load_n(&FRW_PEND, __ATOMIC_ACQUIRE) > 0) __atomic_sub_fetch(&FRW_PEND, 1, __ATOMIC_ACQ_REL); } }
+static void fastAsleep(void) { frAsleep(); if (tAwake) { tAwake = 0; __atomic_sub_fetch(&FAWAKE, 1, __ATOMIC_ACQ_REL); } }
 void rt_tick_signal(void) { pthread_mutex_lock(&Tm); tickNo++; if (RT_FAST) { FPEND = FSLEEP; FNEXT = 1e300; } pthread_cond_broadcast(&Tc); pthread_mutex_unlock(&Tm); }
 static void fastWait(double ms) {
     fastAsleep(); actAdd(-1); double end = perf_now() + ms;
@@ -185,16 +187,20 @@ void rt_fast_settle(void) {   /* 깨운 run 이 모두 돌고 다시 잘 때까�
     double t0 = rt_mono();
     while ((__atomic_load_n(&FPEND, __ATOMIC_ACQUIRE) > 0 || __atomic_load_n(&FAWAKE, __ATOMIC_ACQUIRE) > 0) && rt_mono() - t0 < 1.5) sched_yield();
 }
-void rt_frame_signal(void) { pthread_mutex_lock(&Tm); RT_FRAME++; pthread_cond_broadcast(&Fc); pthread_mutex_unlock(&Tm); }
+/* (0.10.1) 프레임 차례: 프레임을 기다리던 run (waitF 등) 을 깨운 뒤, 그 run 들이 한 바퀴 돌고 다시 기다릴 때까지 주 반복이 GIL 을 먼저 잡지 않음
+ *   (전에는 vsync 로 내보내기가 길면 주 반복이 바로 다음 그리기를 하느라 run 이 프레임을 건너뜀 → 화면은 165 인데 반복은 105) */
+void rt_frame_signal(void) { pthread_mutex_lock(&Tm); RT_FRAME++; __atomic_store_n(&FRW_PEND, FRW_N, __ATOMIC_RELEASE); pthread_cond_broadcast(&Fc); pthread_mutex_unlock(&Tm); }
+void rt_frame_settle(double maxMs) { double t0 = rt_mono(); while (__atomic_load_n(&FRW_PEND, __ATOMIC_ACQUIRE) > 0 && rt_mono() - t0 < maxMs) sched_yield(); }
 static void fastAsleep(void);
 static void tswait(pthread_cond_t *cv, volatile long *ctr, double maxMs) {
     fastAsleep(); actAdd(-1);
     gil_unlock();
     pthread_mutex_lock(&Tm);
-    long t0 = *ctr;
+    long t0 = *ctr; int fr = cv == &Fc; if (fr) FRW_N++;
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
     long ns = ts.tv_nsec + (long)(maxMs * 1e6); ts.tv_sec += ns / 1000000000L; ts.tv_nsec = ns % 1000000000L;
     while (*ctr == t0) { if (pthread_cond_timedwait(cv, &Tm, &ts) == ETIMEDOUT) break; }
+    if (fr) { FRW_N--; if (*ctr != t0) tFrAwake = 1; }
     pthread_mutex_unlock(&Tm);
     actAdd(1); gil_lock();
 }
@@ -1745,9 +1751,10 @@ void jb_run(void) {
             nextFrame += 1000.0 / RT_FPS; if (nextFrame < now) nextFrame = now + 1000.0 / RT_FPS;
             double p1 = fst ? perf_now() : 0;
             gil_unlock();
+            rt_frame_signal();   /* (0.10.1) 내보내기 (vsync 기다림) 전에 깨움 — run 이 다음 프레임을 계산하는 동안 GPU 는 화면을 냄 */
             if (rd_is_open() && !fast) rd_present();
             if (fst) { fsPaint += p1 - p0; fsPres += perf_now() - p1; fsN++; }
-            rt_frame_signal();
+            rt_frame_settle(fast ? 1.5 : fmax(1, 1000.0 / RT_FPS));   /* 깨운 run 이 한 바퀴 돌 때까지 (최대 한 프레임) */
             gil_lock();
         }
         if (fst && perf_now() - fsT >= 2000) {

@@ -21,7 +21,7 @@ void rt_wait_tick(void);             /* 다음 내부 틱 (4ms) 까지 쉼 */
 void rt_wait_frame(void);            /* 다음 화면 프레임까지 쉼 */
 void rt_sleep_ms(double ms);         /* 최대 ms 쉼 */
 void rt_tick_signal(void);
-void rt_frame_signal(void);
+void rt_frame_signal(void); void rt_frame_settle(double maxMs);
 extern volatile long RT_FRAME;       /* 화면 프레임 번호 (fN) */
 
 /* ---------- 실행 ---------- */
