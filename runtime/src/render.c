@@ -2258,7 +2258,11 @@ static SDL_Texture *terTex(Terra *T, TerChunk *C, int cx, int cz, int res) {
     int fresh = C->tex && C->bver == C->ver;
     if (fresh && (C->bres == res || (GLON && res < C->bres && C->bres <= res * 4))) return C->tex;   /* (0.10.1) GL: 멀어져 작아져도 다시 굽지 않음 (밉맵이 알아서 줄임) */
     {   /* (0.10.1) 뒤 스레드 굽기: 다 된 것만 올림 (한 프레임에 올리는 양 한도) · 아직이면 있는 그림 · 하나도 없으면 아주 작게 바로 굽기 */
-        unsigned char *bp = NULL; int br = 0, bv = 0, st = C->tex && TER_BUDGET <= 0 ? 0 : ter_bake_poll(T, cz * T->cnx + cx, res, C->ver, &bp, &br, &bv);
+        int rq = res;
+#if defined(__wasm__) || defined(JB_COOPBAKE)
+        { int cap = C->tex && C->bres >= 16 ? C->bres * 4 : 64; if (rq > cap) rq = cap; }   /* (0.10.1) HTML: 스레드가 없어 굽기가 느림 → 4 배씩 차례로 선명하게 (큰 것 하나를 기다리며 흐린 채로 있지 않게) */
+#endif
+        unsigned char *bp = NULL; int br = 0, bv = 0, st = C->tex && TER_BUDGET <= 0 ? 0 : ter_bake_poll(T, cz * T->cnx + cx, rq, C->ver, &bp, &br, &bv);
         if (st == 1) {
             if (bv == C->ver) {
                 if (!C->tex || C->bres != br) { if (C->tex) SDL_DestroyTexture((SDL_Texture *)C->tex); C->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, br, br); FLC[4]++; if (C->tex) { SDL_SetTextureBlendMode(C->tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(C->tex, SDL_ScaleModeLinear); } }
@@ -2266,7 +2270,11 @@ static SDL_Texture *terTex(Terra *T, TerChunk *C, int cx, int cz, int res) {
             }
             free(bp); fresh = C->tex && C->bver == C->ver;
             if (fresh && (C->bres == res || (GLON && res < C->bres && C->bres <= res * 4))) return C->tex;
-            st = ter_bake_poll(T, cz * T->cnx + cx, res, C->ver, &bp, &br, &bv);   /* 다시 요청 */
+            rq = res;
+#if defined(__wasm__) || defined(JB_COOPBAKE)
+            { int cap = C->tex && C->bres >= 16 ? C->bres * 4 : 64; if (rq > cap) rq = cap; }
+#endif
+            st = ter_bake_poll(T, cz * T->cnx + cx, rq, C->ver, &bp, &br, &bv);   /* 다시 요청 */
         }
         if (st == 0) { if (C->tex) return C->tex; res = 16; }   /* 처음: 16 px 를 바로 (아주 쌈) → 나중에 선명하게 */
     }
@@ -2492,7 +2500,8 @@ static void terHoleBlock(Terra *T, int ia, int ja, int cw, int chh, double tr, i
 }
 static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
     if (o->off) return;
-    ter_bake_resume(); ter_bake_prep(T);   /* (0.10.1) 뒤 스레드 굽기: 지형 명령 뒤 멈춘 것을 풀고 · 그림 읽기는 본 스레드에서 */
+    ter_bake_resume(); ter_bake_prep(T);
+    { static long bkF = -1; static double bkT; if (bkF != TER_FRAME) { double nw = perf_now(), fr = bkT ? nw - bkT : 16; bkT = nw; bkF = TER_FRAME; ter_bake_step(fmin(25, fmax(GLON ? 8 : 4, fr * 0.2))); } }   /* (0.10.1) HTML: 스레드 없이 프레임마다 정해진 시간만 굽기 (EXE 는 빈 함수) */   /* (0.10.1) 뒤 스레드 굽기: 지형 명령 뒤 멈춘 것을 풀고 · 그림 읽기는 본 스레드에서 */
     T3_WS = 0; T3_FR = 1; T3_GROUND = GLON ? -1 : -3;   /* 기본 그리기: 지형 층 (-3) = 그 아래의 바닥 (물 평면 등) 다음 · 같은 높이의 물체 전 */ T3_IMG = NULL; T3_ND = 0;
     int al = o->alpha >= 0 ? o->alpha : 255, textured = 0; for (int k = 0; k < 8; k++) if (T->L[k].img) textured = 1;
     int r0, g0, b0; hexRGB(T->color, &r0, &g0, &b0);

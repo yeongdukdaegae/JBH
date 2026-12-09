@@ -127,7 +127,7 @@ void ter_smooth(Terra *T, double x, double z, double r, double k);
 void ter_set(Terra *T, double x, double z, double y);
 void ter_paint(Terra *T, int L, double x, double z, double r, double k);
 void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out);   /* 조각 텍스쳐 (RGBA · res × res) */
-void ter_bake_prep(Terra *T); void ter_bake_pause(void); void ter_bake_resume(void);
+void ter_bake_prep(Terra *T); void ter_bake_pause(void); void ter_bake_resume(void); void ter_bake_step(double ms);
 int ter_bake_poll(Terra *T, int k, int res, int ver, unsigned char **px, int *rres, int *rver);   /* 뒤 스레드 굽기 */
 int ter_occluded(const Terra *T, const double *eye, const double *p);    /* 눈 → p 사이를 지형이 가림 */
 int ter_save_png(const Terra *T, const char *path, int splat);           /* (ModelList) 높이 / 칠한 겹 그림 저장 */
