@@ -2936,14 +2936,14 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
     if (skyOn && md->sky) return 0;
     if (!s[0] || !s[1] || !s[2]) return 0;
     for (int k = 0; k < nWAT; k++) if (WMD[k] == md) return 0;
-    for (int pi = 0; pi < md->np; pi++) { Obj *fo = pi < m->nf ? gfx_obj(m->fids[pi]) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
+    for (int pi = 0; pi < md->np; pi++) { Obj *fo = m->vf ? m->vf[pi] : pi < m->nf ? gfx_obj(m->fids[pi]) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
         int al = fo && fo->alpha >= 0 ? fo->alpha : 255; if (o->alpha >= 0) al = al * o->alpha / 255; if (al < 255) return 0; }
     MCe *e = mcGet(md); if (!e || e->thin) return 0;
     double skyO = !skyOn ? 1 : nCAVES ? cave_sky_at(P_[0], P_[1], P_[2]) : 1; if (skyO < 0.04) skyO = 0.04;
     double Mm[9]; rtXf(m, Mm); int mir = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);
     for (int pi = 0; pi < md->np; pi++) {
         if (!e->n[pi] || !e->buf[pi]) continue;
-        const Part3 *pt = &md->p[pi]; Obj *fo = pi < m->nf ? gfx_obj(m->fids[pi]) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
+        const Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? m->vf[pi] : pi < m->nf ? gfx_obj(m->fids[pi]) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
         const char *hex = fo && !md->own ? fo->color : pt->color[0] ? pt->color : o->color; int r, g, b; hexRGB(hex, &r, &g, &b);
         double uvm[8]; SDL_Texture *tex = md->own ? NULL : faceTex(fo, uvm); if (tex && !pt->uv) tex = NULL;
         double gk = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glow : m->glow; const double *gc = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glowC : m->glowC;
@@ -2971,7 +2971,7 @@ static int rhoPick(double px, double py, const Hit3 *best, Hit3 *out) {   /* 붙
             for (int a = 0; a < 3; a++) W[k][a] = Mm[a] * x + Mm[3 + a] * y + Mm[6 + a] * z + P_[a];
             double dd[3] = {W[k][0] - C3E[0], W[k][1] - C3E[1], W[k][2] - C3E[2]}; Cm[k][0] = dot3(dd, C3R); Cm[k][1] = dot3(dd, C3U); Cm[k][2] = dot3(dd, C3F); }
         int mirror = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);
-        for (int pi = 0; pi < md->np; pi++) { const Part3 *pt = &md->p[pi]; Obj *fo = pi < m->nf ? gfx_obj(m->fids[pi]) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
+        for (int pi = 0; pi < md->np; pi++) { const Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? m->vf[pi] : pi < m->nf ? gfx_obj(m->fids[pi]) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
             for (int ti = 0; ti < pt->ntri; ti++) { int ia = pt->t[ti][0], ib = pt->t[ti][1], ic = pt->t[ti][2]; if (mirror) { int q = ib; ib = ic; ic = q; }
                 double e1[3] = {W[ib][0] - W[ia][0], W[ib][1] - W[ia][1], W[ib][2] - W[ia][2]}, e2[3] = {W[ic][0] - W[ia][0], W[ic][1] - W[ia][1], W[ic][2] - W[ia][2]}, nn[3], toE[3] = {C3E[0] - W[ia][0], C3E[1] - W[ia][1], C3E[2] - W[ia][2]};
                 cross3(e1, e2, nn); if (dot3(nn, toE) <= 0) continue;
@@ -3289,7 +3289,7 @@ static void render3dIn(DrawList *dl) {
             }
         }
         for (int pi = 0; pi < md->np; pi++) {
-            Part3 *pt = &md->p[pi]; Obj *fo = pi < m->nf ? gfx_obj(m->fids[pi]) : NULL;
+            Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? m->vf[pi] : pi < m->nf ? gfx_obj(m->fids[pi]) : NULL;
             if (fo && (fo->off || fo->alpha == 0)) continue;
             const char *hex = fo && !md->own ? fo->color : pt->color[0] ? pt->color : o->color;
             int al = fo && fo->alpha >= 0 ? fo->alpha : 255; if (o->alpha >= 0) al = al * o->alpha / 255;

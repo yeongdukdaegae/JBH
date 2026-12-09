@@ -1,5 +1,7 @@
 0.10.1
 Added
+· Memory: trees · rocks planted with tra.addScatter no longer get their own face records — they share one set per colour bucket (train example about 120 MB less · under 0.1% screen difference · planted trees have no face ids (id_1 …))
+· Memory leak: the records of 3D objects that were removed or re-created with the same id were never freed (re-creating one cube 240,000 times: 1.1 GB → 50 MB) · cloned models no longer share light · shadow caches with the original
 · CPU: terrain texture baking reads layer images about 1.5× faster (floor without a library call · power-of-two sizes use a mask instead of modulo · identical pixels)
 · Memory: mp3 files longer than 20 s are decoded while playing instead of all at once (a 6-minute song: about 64 MB → tens of KB · same sound, starts sooner)
 · Wall grass: grass layers painted on cliffs · walls grow by surface area, blades lean out from the wall

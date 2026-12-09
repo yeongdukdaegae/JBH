@@ -28,6 +28,7 @@
 //                                    · a 3D model id (its scale · colors · textures are copied) · a model file (.obj · .gltf · .glb · .stl · .ply)
 //                                    · count 0 – 5000 · same seed = always the same spots · calling again with the same kind replants
 //                                    · planted items are ordinary 3D models — id = <terrain>_<kind>_<n> (e.g. land_pine_3) · built-ins vary their colors a little
+//                                    · planted ones get no face objects (id_1 …) — face colours · textures are shared within a kind (saves memory · to paint one, use a model made separately with oje.setModel)
 //   tra.setScatterRule("id", "kind", [y0, y1], [slope0, slope1], [scale0, scale1]);
 //                                    plants only within that world height · slope (degrees) and picks a scale in between → replants at once (default = any height · slope 0 – 35 · scale 0.8 – 1.2)
 //   tra.setScatterCollider("id", "kind", type);   0 none · 1 simplified (one box · default) · 2 lightly simplified (several boxes by height)

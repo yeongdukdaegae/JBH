@@ -73,7 +73,7 @@ static void obj_compact(void) {
 }
 /* 죽은 오브젝트 (지움 · 같은 id 로 다시 만듦) 는 바로 놓지 않고 무덤에 두었다가 gfx_reap 이 화면 그리기 직전 (GIL 안) 에 놓음.
  *   전에는 영영 놓지 않아, 매 프레임 setText · setObject 를 다시 부르는 게임이 오브젝트 (+ 글자 그림) 만큼 계속 커졌음 */
-static Obj **GRAVE; static int nGrave, capGrave;
+static Obj **GRAVE; static int nGrave, capGrave; static M3 JMM0;
 static int nTextObj;    /* 살아 있는 글자 오브젝트 수 — 0 이면 매 틱 fitText 를 위해 모두 훑지 않음 */
 static int actDirty = 1; /* 움직일 수 있는 오브젝트가 새로 생겼을 수 있음 → 다음 물리 틱에서 다시 훑음 */
 static void grpGone(Obj *o);
@@ -383,6 +383,7 @@ void gfx_reap(void) {
         if (!freed) { rd_drop_hits(); freed = 1; }
         rd_obj_gone(o); if (o->ter) { ter_free(o->ter); o->ter = NULL; }
         free(o->text); free(o->fitT); free(o->pts); softFree(o); free(o->hits);
+        if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m); o->m3 = NULL; }   /* (0.10.1) 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */
         if (o->an) free(o->an);
         free(o);
     }
@@ -1807,6 +1808,7 @@ static Obj *faceNew(Obj *m, int k, const char *color, Obj *old) {
     f->parent = m->id; is_add(setOf(&kids, m->id, 1), fid);
     obj_set(f); return f;
 }
+static int MP_NOFACE;
 static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double *size, const char *color, Node *c) {
     if (!*id) RT(c, "오브젝트 id 가 비어 있습니다");
     if (strchr(id, '<') || strchr(id, '>')) RT(c, "모델 id 에 < > 는 쓸 수 없습니다 (태그는 dis.tagObj · oje.tagObj 로)");
@@ -1823,6 +1825,7 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
         a->brad = b->brad; a->be = b->be; a->bmass = b->bmass; a->bfric = b->bfric; a->bfricSet = b->bfricSet; a->btrigId = b->btrigId; a->bcolWith = b->bcolWith;
         a->poly = b->poly; a->bdens = b->bdens; a->brot = b->brot; a->glow = b->glow; a->lightK = b->lightK; memcpy(a->glowC, b->glowC, sizeof a->glowC); memcpy(a->lightC, b->lightC, sizeof a->lightC); memcpy(a->bcom, b->bcom, sizeof a->bcom); memcpy(a->bw, b->bw, sizeof a->bw);
     }
+    if (MP_NOFACE) { no->m3->nf = 0; no->m3->fids = NULL; keepRel(old, no); obj_set(no); redraw(); if (!old) born(no, c); return no; }   /* (0.10.1) 심은 나무: 면은 함께 쓰는 것 (scatFaces) */
     no->m3->nf = md->np; no->m3->fids = jb_alloc(sizeof(char *) * (md->np ? md->np : 1));
     for (int k = 0; k < md->np; k++) { char *t = jb_fmt("%s_%d", id, k + 1); no->m3->fids[k] = jb_in(t); free(t); }
     int keepCol = old && !strcmp(old->color, color);
@@ -4734,7 +4737,7 @@ static int terCall(Node *c, Env *env, const char *n) {
  *   모델 = 기본 ("pine" · "oak" · "bush" · "rock") · 이미 있는 3D 모델 id (그 모양 · 크기 · 면 색 · 텍스쳐를 본뜸) · 모델 파일 · 자리 = 같은 seed 면 늘 같음
  *   규칙 (높이 · 경사 · 크기) 을 바꾸면 그 seed 로 다시 심음 · 콜라이더 = jook 폴리곤 몸 (0 없음 · 1 단순화 · 2 약한 단순화 · 3 사실화 · 4 극사실화) */
 typedef struct TerScat { const char *ter, *kind, *tmpl, *mname; Model3 *md; int builtin; double base[3], ymin, ymax, rad;
-    int count, seed, col, serial, n, cap; double h0, h1, s0, s1, k0, k1; unsigned rs; const char **ids; } TerScat;
+    int count, seed, col, serial, n, cap; double h0, h1, s0, s1, k0, k1; unsigned rs; const char **ids; Model3 *pmd; const char *pmn; Obj ***pv; } TerScat;   /* (0.10.1) pv = 함께 쓰는 면 (색 칸 SCB 개 · 칸마다 md->np 개) */
 static TerScat **TSC; static int nTSC;
 typedef struct { const char *ter; double x, z, r; } TerClr;   /* (0.10.1) tra.clearArea 공터 — 흩뿌리기가 비워 둠 */
 static TerClr *TCL; static int nTCL;
@@ -4749,8 +4752,8 @@ static void scatDelObj(const char *id) {
     hm_del(&kids, o->id); obj_delete(o->id);
 }
 static void scatClear(TerScat *S) { for (int i = 0; i < S->n; i++) scatDelObj(S->ids[i]); S->n = 0; }
-static void scatTint(Obj *o, TerScat *S, unsigned *rs) {   /* 기본 모델: 하나하나 색을 조금씩 (밝기 ±12% · 잎은 초록/누런 쪽으로) */
-    double k = 0.82 + 0.36 * scUni(rs), y = scUni(rs) - 0.5;   /* (0.10.1) 폭을 넓힘 (±18% · 잎 색 더 갈림) */
+static void scatTint(Obj *o, TerScat *S, unsigned *rs) {   /* JDH_SCATFACE=1 (전 방식 · 비교용): 나무마다 면 색을 조금씩 (밝기 ±18% · 잎 색) */
+    double k = 0.82 + 0.36 * scUni(rs), y = scUni(rs) - 0.5;
     for (int p = 0; p < o->m3->nf; p++) {
         Obj *f = obj_get(o->m3->fids[p]); if (!f || f->kind != OK_F3D) continue;
         double q[3]; hexRgb(f->color, q); int leaf = S->md->np > 1 ? p == 1 : strcmp(S->mname, "rock") != 0;
@@ -4758,16 +4761,45 @@ static void scatTint(Obj *o, TerScat *S, unsigned *rs) {   /* 기본 모델: 하
         snprintf(f->color, sizeof f->color, "#%02x%02x%02x", (int)fmin(255, r), (int)fmin(255, g), (int)fmin(255, b));
     }
 }
+static int JDH_SCATFACE = -1;
+#define SCB_K 32
+#define SCB_Y 16
+/* (0.10.1) 심은 나무의 면 — 나무마다 면 오브젝트 (Obj + M3 ≈ 1.4 KB) 를 만들지 않고, 색 칸 (밝기 32 × 잎 색 16) 마다 한 벌을 만들어 함께 씀 */
+static Obj **scatFaces(TerScat *S, int b, double k, double y, Node *c) {
+    if (S->pmd != S->md || S->pmn != S->mname) { S->pv = jb_calloc(sizeof(Obj **) * SCB_K * SCB_Y); S->pmd = S->md; S->pmn = S->mname; }   /* 모델이 바뀜 → 새 벌 (전 벌은 아직 남은 나무가 쓸 수 있어 둠) */
+    if (S->pv[b]) return S->pv[b];
+    Model3 *md = S->md; int np = md->np ? md->np : 1; Obj **v = jb_calloc(sizeof(Obj *) * np);
+    for (int p = 0; p < md->np; p++) {
+        char *t = jb_fmt("%s_%s_face%d_%d", S->ter, S->kind, b, p + 1); Obj *f = obj_new(jb_in(t), OK_F3D); free(t);
+        f->m3 = jb_calloc(sizeof(M3)); f->m3->part = p; f->m3->model = md;
+        snprintf(f->color, sizeof f->color, "%s", md->p[p].color[0] ? md->p[p].color : "#ffffff");
+        if (S->builtin) {
+            double q[3]; hexRgb(f->color, q); int leaf = md->np > 1 ? p == 1 : strcmp(S->mname, "rock") != 0;
+            double r = q[0] * k * (leaf ? 1 + 0.38 * y : 1), g = q[1] * k * (leaf ? 1 + 0.06 * y : 1), bb = q[2] * k * (leaf ? 1 - 0.3 * y : 1);
+            snprintf(f->color, sizeof f->color, "#%02x%02x%02x", (int)fmin(255, r), (int)fmin(255, g), (int)fmin(255, bb));
+        }
+        if (md->p[p].texPath && proj_file(md->p[p].texPath)) { ImgE *e = imgOf(md->p[p].texPath, c);
+            f->hasTex = 1; f->tex.ref = e->img; f->tex.path = md->p[p].texPath; f->tex.tid = NULL; f->tex.x1 = 0; f->tex.y1 = 0; f->tex.x2 = e->w; f->tex.y2 = e->h; }
+        v[p] = f;
+    }
+    return S->pv[b] = v;
+}
 static Obj *scatPut(Node *c, TerScat *S, Terra *T, double x, double z, double k, unsigned *rs) {
     double y, n[3]; if (!ter_at(T, x, z, &y, n)) return NULL;
     double sc[3] = {S->base[0] * k, S->base[1] * k, S->base[2] * k}, H = (S->ymax - S->ymin) * fabs(sc[1]);
     double pos[3] = {x, y - S->ymin * sc[1] - 0.03 * H, z};   /* 밑동이 땅에 조금 묻힘 (비탈에서 뜨지 않게) */
     char *id = jb_fmt("%s_%s_%d", S->ter, S->kind, ++S->serial); const char *in = jb_in(id); free(id);
     if (obj_get(in)) scatDelObj(in);
-    Obj *o = modelPut(in, S->md, pos, sc, "#ffffff", c);
+    if (JDH_SCATFACE < 0) { const char *e = getenv("JDH_SCATFACE"); JDH_SCATFACE = e && *e == '1'; }
+    MP_NOFACE = !S->tmpl && !JDH_SCATFACE; Obj *o = modelPut(in, S->md, pos, sc, "#ffffff", c); MP_NOFACE = 0;
     o->m3->rot[1] = scUni(rs) * 360;
     if (!strcmp(S->mname, "rock") && S->builtin) { o->m3->rot[0] = (scUni(rs) - 0.5) * 24; o->m3->rot[2] = (scUni(rs) - 0.5) * 24; }
-    if (S->tmpl) {   /* 본뜬 모델의 면 색 · 투명도 · 텍스쳐 */
+    if (!o->m3->fids) {   /* 함께 쓰는 면: 기본 모델은 색 칸 (전과 같은 난수 두 개) */
+        int b = 0; double k = 1, y = 0;
+        if (S->builtin) { double u1 = scUni(rs), u2 = scUni(rs); int kb = (int)(u1 * SCB_K), yb = (int)(u2 * SCB_Y); if (kb >= SCB_K) kb = SCB_K - 1; if (yb >= SCB_Y) yb = SCB_Y - 1;
+            b = kb * SCB_Y + yb; k = 0.82 + 0.36 * (kb + 0.5) / SCB_K; y = (yb + 0.5) / SCB_Y - 0.5; }
+        o->m3->vf = scatFaces(S, b, k, y, c);
+    } else if (S->tmpl) {   /* 본뜬 모델의 면 색 · 투명도 · 텍스쳐 */
         Obj *t = obj_get(S->tmpl);
         if (t && t->m3) for (int p = 0; p < o->m3->nf && p < t->m3->nf; p++) {
             Obj *f = obj_get(o->m3->fids[p]), *g = obj_get(t->m3->fids[p]); if (!f || !g) continue;
@@ -6943,6 +6975,7 @@ static int gfxCallInner(Node *c, Env *env) {
         obj_set(o);
         if (s->kind == OK_M3D && s->m3) {   /* 3D 모델: 면 (id_k) 도 새 id 로 (색 · 투명도 · 텍스쳐 그대로) */
             o->m3 = jb_alloc(sizeof(M3)); *o->m3 = *s->m3; o->m3->fids = jb_alloc(sizeof(char *) * (s->m3->nf ? s->m3->nf : 1));
+            { M3 *m = o->m3; m->svm = NULL; m->svN = 0; m->svKey = 0; m->slc = NULL; m->slcKey = 0; m->dvl = NULL; m->ndvl = m->cdvl = 0; m->dvf = NULL; m->dvKey = 0; m->lodCur = m->lodPrev = 0; }   /* (0.10.1) 빛 · 그림자 캐시는 따로 (같이 쓰면 한쪽이 놓을 때 다른 쪽이 놓인 것을 읽음) */
             for (int k = 0; k < s->m3->nf; k++) {
                 char *t = jb_fmt("%s_%d", id, k + 1); o->m3->fids[k] = jb_in(t); free(t);
                 Obj *sf = obj_get(s->m3->fids[k]); Obj *f = faceNew(o, k, sf ? sf->color : s->color, NULL);
