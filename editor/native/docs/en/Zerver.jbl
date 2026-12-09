@@ -33,6 +33,11 @@
 //   zer.hostTls("srv", 7443, "cert.pfx", "password");   open over https · wss (Windows · the .pfx certificate from project files or disk) · otherwise like host
 //   zer.limit("srv", 1048576, 20);   max bytes per body · message (0 = default 16MB) · new connections per second per sender · messages per second per connection (0 = no limit)
 //   zer.route("srv", "GET /api/score");   HTTP paths to accept (others get 404 once set) · "/api/*" = everything below · the name of what you receive = this text (key for receiveFor)
+//   zer.serve("srv", "/", "public");   serve that folder's files at that path (0.10.1 · GET · HEAD) — if the file exists the engine sends it right away (does not wait for your JB code · bans · route do not apply) · otherwise it goes to receive as before
+//                                · folder/ = folder/index.html · a folder without the trailing / is redirected with it (301) · ETag → 304 · names starting with a dot (.env …) · .. are blocked
+//                                · run as a project folder = from disk (changes show at once) · as an EXE = the files inside the EXE · several paths are fine (zer.serve("srv", "/docs", "manual"))
+//   zer.cors("srv", "https://forum.example.com");   only web pages from that address may read this server (cookies allowed · several = separated by spaces) · "*" = anyone (default) · "" = off (same address only)
+//                                · the engine adds it to every answer (static · reply · respond · errors) · it answers preflight (OPTIONS) itself
 //   zer.every("srv", "tick", 1000);   ["timer", 0, "tick", 0, 0] in receive every second · zer.after("srv", "save", 5000); once after 5 s · zer.stopTimer("srv", "tick");
 //                                · the same name replaces · 10 ms or more · 256 per server · if late, only once (no burst) · split work: a file that uses zer.receiveFor("srv", "timer")
 //
@@ -44,7 +49,7 @@
 //   zer.start("srv");   open the server as serverSettings.json says (EXE only) · zer.host · hostTls also follow its protection settings (not port · pfx)
 //   expressions (to draw your own monitor with dis): zer.clients("srv") connections · zer.ping("srv") average ping ms · zer.ping("srv", connection) that one (-1 = not known yet · measured every 2 s)
 //     zer.conns("srv") → [[connection, "from", ping, "id"], …] · zer.stats("srv") → [["name", value], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
-//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (stopped by maxClients) · s["queued"] · s["uptime"] (s) · s["port"] · s["tls"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (stopped by maxClients) · s["static"] (files sent by zer.serve) · s["queued"] · s["uptime"] (s) · s["port"] · s["tls"]
 //     · monitor: in a file started with jaw.setup("monitor.jb"); read them every jaw.wait(500) and draw with dis (runs while zer.receive waits)
 //
 // ── Server console · kick · ban (EXE · the server.bat window · node · python · php helpers too) ──

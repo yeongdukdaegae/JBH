@@ -33,6 +33,11 @@
 //   zer.hostTls("srv", 7443, "cert.pfx", "パスワード");   https · wss で開く (Windows · 証明書 .pfx はプロジェクトファイルかディスク) · それ以外は host と同じ
 //   zer.limit("srv", 1048576, 20);   本文 · メッセージの最大バイト (0 = 既定 16MB) · 送信元ごとの毎秒の新規接続 · 接続ごとの毎秒のメッセージ (0 = 制限なし)
 //   zer.route("srv", "GET /api/score");   受ける HTTP パス (決めると他は 404) · "/api/*" = その下すべて · 受け取ったものの名前 = この文字列 (receiveFor のキー)
+//   zer.serve("srv", "/", "public");   そのフォルダのファイルをそのパスで (0.10.1 · GET · HEAD) — ファイルがあればエンジンがすぐ送る (JB コードの順番を待たない · BAN · route と無関係) · なければ今まで通り receive へ
+//                                · フォルダ/ = フォルダ/index.html · 末尾に / のないフォルダは / を付けて再要求 (301) · ETag → 304 · ドットで始まる名前 (.env など) · .. は拒否
+//                                · プロジェクトフォルダで動かすとディスクから (直すとすぐ反映) · EXE なら EXE 内のファイル · 複数のパスも可 (zer.serve("srv", "/docs", "manual"))
+//   zer.cors("srv", "https://forum.example.com");   そのアドレスの Web ページだけがこのサーバーを読める (Cookie 可 · 複数は空白区切り) · "*" = 誰でも (既定) · "" = オフ (同じアドレスのみ)
+//                                · すべての応答 (静的 · reply · respond · エラー) にエンジンが付ける · 事前確認 (OPTIONS) はエンジンがすぐ応答
 //   zer.every("srv", "tick", 1000);   1 秒ごとに receive に ["timer", 0, "tick", 0, 0] · zer.after("srv", "save", 5000); 5 秒後に 1 回 · zer.stopTimer("srv", "tick");
 //                                · 同じ名前は置き換え · 10ms 以上 · サーバーごとに 256 個 · 遅れても 1 回だけ (まとめて何回も入れない) · 分担: zer.receiveFor("srv", "timer") を使うファイル
 //
@@ -44,7 +49,7 @@
 //   zer.start("srv");   serverSettings.json のとおりにサーバーを開く (EXE のみ) · zer.host · hostTls も port · pfx 以外の保護設定はこのファイルに従う
 //   式 (dis でモニターを自分で描くとき): zer.clients("srv") 接続数 · zer.ping("srv") 平均ピン ms · zer.ping("srv", 接続番号) その接続 (-1 = まだ不明 · 2 秒ごとに測る)
 //     zer.conns("srv") → [[接続番号, "送信元", ピン, "id"], …] · zer.stats("srv") → [["名前", 値], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
-//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients で拒否) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients で拒否) · s["static"] (zer.serve が送ったファイル) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"]
 //     · モニター: jaw.setup("monitor.jb"); で起動したファイルで jaw.wait(500) ごとに読み dis で描く (zer.receive が待つ間も動く)
 //
 // ── サーバーコンソール · キック · BAN (EXE · server.bat のウィンドウ · node · python · php ヘルパーも) ──

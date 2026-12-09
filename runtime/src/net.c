@@ -10,6 +10,7 @@
 #include <string.h>
 #include <pthread.h>
 #include <time.h>
+#include <sys/stat.h>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -60,6 +61,7 @@ typedef struct {
     int rtt;   /* 마지막 핑의 걸린 시간 (ms · -1 = 아직 모름) — 서버 = WebSocket ping → pong (jdh_ws_ping) · 클라이언트 = 규약 {"t":"pong"} (wsPush) · jdh_ws_rtt (zer.ping) */
     char *proto;   /* 클라이언트 WebSocket 의 하위 프로토콜 (Sec-WebSocket-Protocol · Locmitt 의 MQTT 중계 = "mqtt") — jdh_ws_open_proto */
     int limBytes, limRate;   /* K_SRV: jdh_srv_limit — 본문 · 메시지 최대 바이트 (0 = 16MB) · 초당 횟수 (0 = 제한 없음) */
+    struct SvMount *mounts; char *cors; int corsSet; long long nstatic;   /* K_SRV (0.10.1): zer.serve 의 정적 파일 · zer.cors 정책 (corsSet 0 = 기본 "*") · 보낸 정적 파일 수 */
 #ifdef _WIN32
     HINTERNET h, hc;
 #else
@@ -96,7 +98,7 @@ static Conn *slotNew(int kind) {   /* MU 를 잡은 채로 */
 static Conn *slotOf(int id, int kind) { if (id <= 0) return NULL; Conn *c = &CN[(id - 1) % NET_MAX]; return c->kind == kind && c->id == id && !c->released ? c : NULL; }
 static void msgFree(Msg *m) { while (m) { Msg *n = m->next; free(m->b); free(m); m = n; } }
 static void slotFree(Conn *c) {   /* MU 를 잡은 채로 */
-    free(c->proto); c->proto = NULL; free(c->body); free(c->method); free(c->url); free(c->headers); free(c->req); free(c->rhead); free(c->rbody);
+    free(c->proto); c->proto = NULL; free(c->cors); free(c->body); free(c->method); free(c->url); free(c->headers); free(c->req); free(c->rhead); free(c->rbody);
     msgFree(c->head); msgFree(c->oh);
     memset(c, 0, sizeof *c);
 }
@@ -572,25 +574,34 @@ static const char *reason(int st) {
     default: return st < 300 ? "OK" : st < 400 ? "Redirect" : st < 500 ? "Client Error" : "Server Error";
     }
 }
-/* 답 보내기: 사용자가 준 머리에서 Content-Length · Connection 은 빼고 엔진이 붙임 */
-static void srvReply(Io *io, int st, const char *uh, const unsigned char *body, int n) {
-    size_t hl = strlen(uh ? uh : ""); char *h = malloc(hl * 2 + 256), *w = h; char ct[8];
-    w += sprintf(w, "HTTP/1.1 %d %s\r\nContent-Length: %d\r\nConnection: close\r\n", st, reason(st), n);
-    if (!hdrGet(uh ? uh : "", "content-type", ct, sizeof ct)) w += sprintf(w, "Content-Type: text/plain; charset=utf-8\r\n");
-    for (const char *p = uh ? uh : ""; *p; ) {
+/* 답 보내기: 사용자가 준 머리에서 Content-Length · Connection 은 빼고 엔진이 붙임
+ *   cx = 엔진이 붙이는 CORS 머리 (corsHdr · 0.10.1) — 사용자가 Access-Control-Allow-Origin 을 직접 주면 cx 는 붙이지 않음 · n = 본문 길이 (HEAD · 304 는 본문 없이 길이만) */
+static void hdrPut(char **w, const char *uh) {   /* "이름: 값\n…" → CRLF 줄 (끼워 넣기 · 빈칸 이름 · 엔진이 붙이는 머리는 뺌) */
+    for (const char *p = uh; *p; ) {
         const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p);
         while (ln && p[ln - 1] == '\r') ln--;
         int skip = !ln || !memchr(p, ':', ln) || (ln >= 15 && lowEq(p, "content-length:", 15)) || (ln >= 11 && lowEq(p, "connection:", 11));
         for (size_t i = 0; i < ln && !skip; i++) { unsigned char ch = (unsigned char)p[i]; if ((ch < 32 && ch != '\t') || ch == 127) skip = 1; }   /* CR · LF · NUL 등 = 머리 끼워 넣기 */
         if (!skip) { const char *co = memchr(p, ':', ln); if (co == p) skip = 1; for (const char *q = p; q < co && !skip; q++) if (*q == ' ' || *q == '\t') skip = 1; }   /* 이름에 빈칸 없음 */
-        if (!skip) { memcpy(w, p, ln); w += ln; *w++ = '\r'; *w++ = '\n'; }
+        if (!skip) { memcpy(*w, p, ln); *w += ln; *(*w)++ = '\r'; *(*w)++ = '\n'; }
         p = e ? e + 1 : p + strlen(p);
     }
-    *w++ = '\r'; *w++ = '\n';
-    if (ioSend(io, h, (size_t)(w - h)) && n) ioSend(io, body, (size_t)n);
-    free(h);
 }
-static void srvBye(Io *io, int st, const char *msg) { srvReply(io, st, NULL, (const unsigned char *)msg, (int)strlen(msg)); ioClose(io); }
+static int srvHead(Io *io, int st, const char *uh, const char *cx, long long n) {
+    uh = uh ? uh : ""; cx = cx ? cx : ""; char tmp[8];
+    if (hdrGet(uh, "access-control-allow-origin", tmp, sizeof tmp)) cx = "";
+    char *h = malloc((strlen(uh) + strlen(cx)) * 2 + 256), *w = h;
+    w += sprintf(w, "HTTP/1.1 %d %s\r\nContent-Length: %lld\r\nConnection: close\r\n", st, reason(st), n);
+    if (!hdrGet(uh, "content-type", tmp, sizeof tmp)) w += sprintf(w, "Content-Type: text/plain; charset=utf-8\r\n");
+    hdrPut(&w, cx); hdrPut(&w, uh);
+    *w++ = '\r'; *w++ = '\n';
+    int ok = ioSend(io, h, (size_t)(w - h));
+    free(h); return ok;
+}
+static void srvReply(Io *io, int st, const char *uh, const char *cx, const unsigned char *body, int n) {
+    if (srvHead(io, st, uh, cx, n) && n) ioSend(io, body, (size_t)n);
+}
+static void srvBye(Io *io, int st, const char *msg) { srvReply(io, st, NULL, NULL, (const unsigned char *)msg, (int)strlen(msg)); ioClose(io); }
 /* 서버 쪽 WebSocket 틀 (가리지 않음) — 머리 + 내용을 한 덩어리로 */
 static unsigned char *frameMake(int op, const void *d, int n, int *outn) {
     unsigned char h[10]; int k = 0; h[k++] = (unsigned char)(0x80 | op);
@@ -719,6 +730,140 @@ static long long hdrLength(const char *hd) {
     }
     return v;
 }
+/* ================= 정적 파일 · CORS (0.10.1 · zer.serve · zer.cors) =================
+ *   정적 파일: GET · HEAD 이고 zer.serve 의 경로 아래에 그 파일이 있으면 접속 스레드가 바로 보냄 (JB 코드의 차례를 기다리지 않음 · 밴 · 라우트와 상관없음)
+ *     없으면 지금처럼 JB 코드로 (zer.route · receive) · 폴더면 끝에 / 를 붙여 301 · 폴더/ = 폴더/index.html
+ *     디스크 (프로젝트 폴더로 실행: 고치면 바로 반영) 또는 메모리 (EXE 에 든 파일 · 등록할 때 넘겨받은 주소를 끝까지 씀)
+ *     막는 것: .. · 점으로 시작하는 이름 (.env · .git) · \ : * ? " < > | · Windows 예약 이름 (CON · NUL …) · 끝이 점 · 빈칸 · 폴더 밖을 가리키는 링크 (리눅스)
+ *     ETag (크기 + 수정 시각 / 내용 해시) · If-None-Match → 304 · Cache-Control: no-cache (늘 다시 물음) · nosniff
+ *   CORS: 엔진이 모든 답에 붙임 (정적 · JB 코드 · 오류) · OPTIONS (미리 묻기) 는 엔진이 바로 204
+ *     기본 = "*" (예전과 같음 · HTML · APK 게임이 다른 주소에서 접속) · zer.cors("srv", "https://a.com https://b.com") = 그 주소만 (쿠키 허용) · "" = 끔 (같은 주소만)
+ *   등록한 마운트는 지우지 않음 (접속 스레드가 잠금 없이 읽음 · 바꾸는 일은 드묾) */
+typedef struct { char *rel; const unsigned char *b; size_t n; unsigned long long h; } SvF;
+typedef struct SvMount { char *pre, *disk; SvF *f; int nf; struct SvMount *next; } SvMount;
+static int originIn(const char *list, const char *o) {   /* 빈칸 · 쉼표로 나눈 목록에 정확히 있는지 */
+    size_t L = strlen(o); if (!L) return 0;
+    for (const char *p = list; *p; ) {
+        while (*p == ' ' || *p == ',' || *p == '\t') p++;
+        const char *e = p; while (*e && *e != ' ' && *e != ',' && *e != '\t') e++;
+        if ((size_t)(e - p) == L && !strncmp(p, o, L)) return 1;
+        p = e;
+    }
+    return 0;
+}
+static void corsHdr(const Conn *sv, const char *hd, int pre, char *o, size_t n) {   /* MU 를 잡은 채로 · pre = 미리 묻기 (OPTIONS) */
+    o[0] = 0; if (!sv) return;
+    const char *pol = sv->corsSet ? (sv->cors ? sv->cors : "") : "*";
+    if (!*pol) return;
+    int any = !strcmp(pol, "*"); char org[300] = ""; hdrGet(hd, "origin", org, sizeof org);
+    size_t w = 0;
+    if (any) w += (size_t)snprintf(o, n, "Access-Control-Allow-Origin: *\n");
+    else {
+        if (!originIn(pol, org)) { snprintf(o, n, "Vary: Origin\n"); return; }   /* 목록에 없는 주소: 허용 머리 없음 → 브라우저가 막음 */
+        w += (size_t)snprintf(o, n, "Access-Control-Allow-Origin: %s\nAccess-Control-Allow-Credentials: true\nVary: Origin\n", org);
+    }
+    if (pre && w < n) {
+        char rh[300] = ""; hdrGet(hd, "access-control-request-headers", rh, sizeof rh);
+        for (char *q = rh; *q; q++) if (!(tokenCh(*q) || *q == ',' || *q == ' ')) { rh[0] = 0; break; }
+        snprintf(o + w, n - w, "Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\nAccess-Control-Allow-Headers: %s\nAccess-Control-Max-Age: 600\n", *rh ? rh : any ? "*" : "Content-Type, Authorization");
+    }
+}
+static const char *mimeOf(const char *p) {
+    static const char *M[][2] = {
+        {"html", "text/html; charset=utf-8"}, {"htm", "text/html; charset=utf-8"}, {"css", "text/css; charset=utf-8"}, {"js", "text/javascript; charset=utf-8"}, {"mjs", "text/javascript; charset=utf-8"},
+        {"json", "application/json; charset=utf-8"}, {"map", "application/json; charset=utf-8"}, {"txt", "text/plain; charset=utf-8"}, {"md", "text/markdown; charset=utf-8"}, {"xml", "application/xml; charset=utf-8"},
+        {"svg", "image/svg+xml"}, {"png", "image/png"}, {"jpg", "image/jpeg"}, {"jpeg", "image/jpeg"}, {"gif", "image/gif"}, {"webp", "image/webp"}, {"avif", "image/avif"}, {"ico", "image/x-icon"}, {"bmp", "image/bmp"},
+        {"wasm", "application/wasm"}, {"pdf", "application/pdf"}, {"zip", "application/zip"},
+        {"mp3", "audio/mpeg"}, {"ogg", "audio/ogg"}, {"wav", "audio/wav"}, {"m4a", "audio/mp4"}, {"mp4", "video/mp4"}, {"webm", "video/webm"},
+        {"woff", "font/woff"}, {"woff2", "font/woff2"}, {"ttf", "font/ttf"}, {"otf", "font/otf"}, {NULL, NULL}};
+    const char *d = strrchr(p, '.'), *sl = strrchr(p, '/'); if (!d || (sl && d < sl)) return "application/octet-stream";
+    for (int i = 0; M[i][0]; i++) { size_t L = strlen(M[i][0]); if (strlen(d + 1) == L && lowEq(d + 1, M[i][0], L)) return M[i][1]; }
+    return "application/octet-stream";
+}
+static int hexv(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+static int pctDecode(const char *in, size_t n, char *out, size_t on) {   /* %xx → 바이트 · %00 · 잘못된 꼴 · 너무 긺 = 0 */
+    size_t w = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)in[i];
+        if (c == '%') { if (i + 2 >= n) return 0; int a = hexv(in[i + 1]), b = hexv(in[i + 2]); if (a < 0 || b < 0 || (!a && !b)) return 0; c = (unsigned char)(a * 16 + b); i += 2; }
+        if (w + 1 >= on) return 0;
+        out[w++] = (char)c;
+    }
+    out[w] = 0; return 1;
+}
+static int relOk(const char *rel) {   /* 폴더 안의 상대 경로로 안전한지 (이름마다) */
+    static const char *RES[] = {"con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9", NULL};
+    for (const char *p = rel; ; ) {
+        const char *e = strchr(p, '/'); size_t L = e ? (size_t)(e - p) : strlen(p);
+        if (!L) { if (!e) return 1; return 0; }   /* 끝의 / 는 됨 · // 는 안 됨 */
+        if (p[0] == '.' || p[L - 1] == '.' || p[L - 1] == ' ') return 0;
+        for (size_t i = 0; i < L; i++) { unsigned char c = (unsigned char)p[i]; if (c < 32 || c == 127 || strchr("\\:*?\"<>|", c)) return 0; }
+        size_t bl = 0; while (bl < L && p[bl] != '.') bl++;
+        for (int k = 0; RES[k]; k++) if (strlen(RES[k]) == bl && lowEq(p, RES[k], bl)) return 0;
+        if (!e) return 1;
+        p = e + 1;
+    }
+}
+static SvF *svMem(SvMount *m, const char *rel) {   /* 이름 차례로 정렬해 둠 */
+    int lo = 0, hi = m->nf - 1;
+    while (lo <= hi) { int mid = (lo + hi) / 2, c = strcmp(m->f[mid].rel, rel); if (!c) return &m->f[mid]; if (c < 0) lo = mid + 1; else hi = mid - 1; }
+    return NULL;
+}
+#ifdef _WIN32
+typedef struct _stat64 SvStat;
+#define svStat(p, s) _stat64(p, s)
+#else
+typedef struct stat SvStat;
+#define svStat(p, s) stat(p, s)
+#endif
+/* 1 = 답함 (파일 · 304 · 301) · 0 = 이 경로의 파일이 없음 → JB 코드로 */
+static int svTry(Io *io, SvMount *ms, const char *method, const char *target, const char *hd, const char *cx) {
+    int head = !strcmp(method, "HEAD"); if (!head && strcmp(method, "GET")) return 0;
+    size_t tl = strcspn(target, "?#"); char path[4096]; if (!pctDecode(target, tl, path, sizeof path)) return 0;
+    SvMount *m = NULL; size_t ml = 0;
+    for (SvMount *k = ms; k; k = k->next) {
+        size_t L = strlen(k->pre); int hit = L == 1 || (!strncmp(path, k->pre, L) && (path[L] == '/' || !path[L]));
+        if (hit && (!m || L > ml)) { m = k; ml = L; }
+    }
+    if (!m) return 0;
+    const char *r0 = path + ml; while (*r0 == '/') r0++;
+    char rel[4200]; snprintf(rel, sizeof rel, "%s", r0);
+    if (*rel && !relOk(rel)) return 0;
+    size_t rl = strlen(rel); int dirReq = !rl ? path[strlen(path) - 1] == '/' : rel[rl - 1] == '/';   /* 끝이 / = 폴더를 물음 → index.html */
+    if (dirReq) snprintf(rel + rl, sizeof rel - rl, "index.html");
+    const unsigned char *mb = NULL; unsigned long long n = 0; FILE *f = NULL; char etag[64] = ""; int isDir = 0;
+    if (m->disk) {
+        char full[4600]; snprintf(full, sizeof full, "%s/%s", m->disk, rel);
+        SvStat st; if (svStat(full, &st)) return 0;
+        if (S_ISDIR(st.st_mode)) isDir = 1;
+        else {
+            if (!S_ISREG(st.st_mode)) return 0;
+#ifndef _WIN32
+            { char rp[4096], rd[4096]; size_t dl; if (!realpath(full, rp) || !realpath(m->disk, rd) || strncmp(rp, rd, dl = strlen(rd)) || rp[dl] != '/') return 0; }   /* 폴더 밖을 가리키는 링크 */
+#endif
+            n = (unsigned long long)st.st_size; snprintf(etag, sizeof etag, "\"%llx-%llx\"", n, (unsigned long long)st.st_mtime);
+            if (!(f = fopen(full, "rb"))) return 0;
+        }
+    } else {
+        SvF *x = *rel ? svMem(m, rel) : NULL;
+        if (x) { mb = x->b; n = x->n; snprintf(etag, sizeof etag, "\"%llx-%llx\"", n, x->h); }
+        else { char ix[4300]; snprintf(ix, sizeof ix, "%s%sindex.html", rel, *rel ? "/" : ""); if (!dirReq && svMem(m, ix)) isDir = 1; else return 0; }
+    }
+    if (isDir) {   /* 폴더: 끝에 / 를 붙여 다시 (상대 경로의 그림 · 스크립트가 맞게) */
+        if (dirReq) return 0;
+        char loc[4400]; snprintf(loc, sizeof loc, "Location: %.*s/%s", (int)tl, target, target + tl);
+        srvReply(io, 301, loc, cx, (const unsigned char *)"moved", 5); return 1;
+    }
+    char inm[160] = ""; hdrGet(hd, "if-none-match", inm, sizeof inm);
+    char hh[400]; snprintf(hh, sizeof hh, "Content-Type: %s\nETag: %s\nCache-Control: no-cache\nX-Content-Type-Options: nosniff", mimeOf(rel), etag);
+    if (*inm && (strstr(inm, etag) || !strcmp(inm, "*"))) { if (f) fclose(f); srvHead(io, 304, hh, cx, (long long)n); return 1; }
+    if (srvHead(io, 200, hh, cx, (long long)n) && !head) {
+        if (mb) ioSend(io, mb, (size_t)n);
+        else { char *b = malloc(65536); size_t k; while (b && (k = fread(b, 1, 65536, f)) > 0) if (!ioSend(io, b, k)) break; free(b); }
+    }
+    if (f) fclose(f);
+    return 1;
+}
 static void *connBody(Acc x) {
     sk_t s = x.s; Io io0 = {s, NULL, NULL, 0}, *io = &io0;
     time_t dl = time(NULL) + SRV_DEADLINE;   /* 머리 + 본문을 받는 마감 (느리게 보내기 막음) */
@@ -794,6 +939,14 @@ static void *connBody(Acc x) {
         ioClose(io);
         return NULL;
     }
+    /* ---- CORS · 정적 파일 (0.10.1) ---- 본문을 받기 전 · JB 코드 (차례) 를 거치지 않고 이 스레드가 바로 답함 */
+    char cx[1024]; SvMount *ms = NULL;
+    pthread_mutex_lock(&MU); { Conn *sv0 = slotOf(x.sid, K_SRV); corsHdr(sv0, hd, !strcmp(method, "OPTIONS"), cx, sizeof cx); ms = sv0 ? sv0->mounts : NULL; } pthread_mutex_unlock(&MU);
+    if (!strcmp(method, "OPTIONS")) { free(hd); free(buf); srvReply(io, 204, NULL, cx, NULL, 0); ioClose(io); return NULL; }   /* 브라우저의 미리 묻기 */
+    if (ms && svTry(io, ms, method, target, hd, cx)) {
+        pthread_mutex_lock(&MU); { Conn *sv0 = slotOf(x.sid, K_SRV); if (sv0) sv0->nstatic++; } pthread_mutex_unlock(&MU);
+        free(hd); free(buf); ioClose(io); return NULL;
+    }
     /* ---- HTTP ---- */
     if (*te) { free(hd); free(buf); srvBye(io, 411, "Content-Length required (chunked is not supported)"); return NULL; }
     long long want = hdrLength(hd);
@@ -830,8 +983,8 @@ static void *connBody(Acc x) {
     REQMEM -= want;
     pthread_mutex_unlock(&MU);
     free(hd); free(body);
-    if (done) srvReply(io, st, rh, rb, rn);   /* 받지 않는 클라이언트면 SO_SNDTIMEO 에서 끝남 */
-    else { const char *m = had ? "no response" : "server busy"; srvReply(io, 503, NULL, (const unsigned char *)m, (int)strlen(m)); }
+    if (done) srvReply(io, st, rh, cx, rb, rn);   /* 받지 않는 클라이언트면 SO_SNDTIMEO 에서 끝남 */
+    else { const char *m = had ? "no response" : "server busy"; srvReply(io, 503, NULL, cx, (const unsigned char *)m, (int)strlen(m)); }
     free(rh); free(rb);
     ioClose(io);
     return NULL;
@@ -915,6 +1068,29 @@ int jdh_srv_limit(int sid, int max_bytes, int per_sec) {
     pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); if (c) { c->limBytes = max_bytes; c->limRate = per_sec; } pthread_mutex_unlock(&MU);
     return c != NULL;
 }
+/* (0.10.1) zer.cors: origins NULL = 기본 ("*") · "" = 끔 · "https://a.com https://b.com" = 그 주소만 */
+int jdh_srv_cors(int sid, const char *origins) {
+    pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV);
+    if (c) { free(c->cors); c->cors = origins ? sdup(origins) : NULL; c->corsSet = origins != NULL; }
+    pthread_mutex_unlock(&MU); return c != NULL;
+}
+/* (0.10.1) zer.serve: pre = "/" · "/static" (끝에 / 없음) · disk = 절대 경로 (디스크) 또는 NULL (메모리: rels · bufs · lens 를 nf 개 — bufs 는 끝까지 살아 있어야 함)
+ *   같은 pre 를 다시 부르면 바꿈 (옛 것은 목록에서만 뺌) */
+static int svCmp(const void *a, const void *b) { return strcmp(((const SvF *)a)->rel, ((const SvF *)b)->rel); }
+int jdh_srv_serve(int sid, const char *pre, const char *disk, int nf, const char *const *rels, const unsigned char *const *bufs, const size_t *lens) {
+    if (!pre || pre[0] != '/' || nf < 0) return 0;
+    SvMount *m = calloc(1, sizeof *m); m->pre = sdup(pre); m->disk = disk ? sdup(disk) : NULL;
+    if (nf) m->f = calloc((size_t)nf, sizeof(SvF));
+    for (int i = 0; i < nf; i++) {
+        unsigned long long h = 1469598103934665603ULL; for (size_t k = 0; k < lens[i]; k++) { h ^= bufs[i][k]; h *= 1099511628211ULL; }   /* FNV-1a (ETag) */
+        m->f[i].rel = sdup(rels[i]); m->f[i].b = bufs[i]; m->f[i].n = lens[i]; m->f[i].h = h;
+    }
+    m->nf = nf; if (nf > 1) qsort(m->f, (size_t)nf, sizeof(SvF), svCmp);
+    pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV);
+    if (c) { for (SvMount **pp = &c->mounts; *pp; pp = &(*pp)->next) if (!strcmp((*pp)->pre, pre)) { *pp = (*pp)->next; break; } m->next = c->mounts; c->mounts = m; }
+    pthread_mutex_unlock(&MU); return c != NULL;
+}
+long long jdh_srv_static_count(int sid) { pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); long long r = c ? c->nstatic : 0; pthread_mutex_unlock(&MU); return r; }
 int jdh_srv_port(int sid) { pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); int r = c ? c->port : 0; pthread_mutex_unlock(&MU); return r; }
 void jdh_srv_close(int sid) {
     pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV);

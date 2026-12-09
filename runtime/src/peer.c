@@ -31,6 +31,9 @@ int jdh_srv_listen(int port, int flags); int jdh_srv_ws(int sid); int jdh_srv_ne
 int jdh_req_info(int id, int what, char *out, int n); int jdh_req_respond(int rid, int status, const char *headers, const void *body, int n);
 int jdh_req_size(int rid); int jdh_req_read(int rid, int offset, void *buf, int n);
 int jdh_srv_listen_tls(int port, int flags, const char *pfx, const char *password); int jdh_srv_limit(int sid, int max_bytes, int per_sec);
+int jdh_srv_cors(int sid, const char *origins); long long jdh_srv_static_count(int sid);
+extern const unsigned char *proj_bytes(const char *path, size_t *len);
+int jdh_srv_serve(int sid, const char *pre, const char *disk, int nf, const char *const *rels, const unsigned char *const *bufs, const size_t *lens);
 int jdh_http_request(const char *method, const char *url, const char *headers, const void *body, int n); int jdh_http_status(int id); int jdh_http_size(int id);
 int jdh_http_read(int id, int offset, void *buf, int n); void jdh_http_close(int id);
 
@@ -443,7 +446,7 @@ static void hostPump(Peer *P) {
     for (int r; (r = jdh_srv_next(P->srv)); ) {   /* HTTP: ["http", 0, 경로, [방법, 본문, 머리], 요청번호] → zer.reply · respond · replyErr */
         char meth[24] = "", path[4096] = ""; jdh_req_info(r, 0, meth, sizeof meth); jdh_req_info(r, 1, path, sizeof path);
         { char ra[96] = ""; jdh_req_info(r, 3, ra, sizeof ra); if (ipBanned(ra)) { const char *b = "banned"; jdh_req_respond(r, 403, "Content-Type: text/plain; charset=utf-8", b, (int)strlen(b)); P->blockedN++; continue; } }   /* IP 밴 */
-        if (!strcmp(meth, "OPTIONS")) { jdh_req_respond(r, 204, "Access-Control-Allow-Origin: *\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\nAccess-Control-Allow-Headers: *", "", 0); continue; }   /* 브라우저의 미리 묻기 */
+        /* OPTIONS (미리 묻기) 는 엔진 (net.c) 이 CORS 정책대로 바로 답함 (0.10.1) */
         int hn = jdh_req_info(r, 2, NULL, 0); char *hd = malloc(hn > 0 ? hn + 1 : 1); hd[0] = 0; if (hn > 0) jdh_req_info(r, 2, hd, hn + 1);
         int bn = jdh_req_size(r); char *bd = malloc(bn + 1); int got = bn > 0 ? jdh_req_read(r, 0, bd, bn) : 0; bd[got > 0 ? got : 0] = 0;
         const char *rk = NULL;   /* zer.route: "GET /api/x" · "/api/x" · "/api/*" (끝의 * = 그 아래 모두) — 맞는 것이 없으면 404 */
@@ -455,7 +458,7 @@ static void hostPump(Peer *P) {
                 size_t rl = strlen(rp);
                 if (rl && rp[rl - 1] == '*' ? (pl >= rl - 1 && !strncmp(path, rp, rl - 1)) : (pl == rl && !strncmp(path, rp, rl))) rk = R;
             }
-            if (!rk) { const char *nf = "not found"; jdh_req_respond(r, 404, "Content-Type: text/plain; charset=utf-8\nAccess-Control-Allow-Origin: *", nf, (int)strlen(nf)); free(hd); free(bd); continue; }
+            if (!rk) { const char *nf = "not found"; jdh_req_respond(r, 404, "Content-Type: text/plain; charset=utf-8", nf, (int)strlen(nf)); free(hd); free(bd); continue; }
         }
         Value info = v_list(1); list_push(info.u.l, v_str(meth)); list_push(info.u.l, v_str(bd)); list_push(info.u.l, v_str(hd)); list_push(info.u.l, v_str(path)); free(hd); free(bd);
         int req = ++P->seq;
@@ -672,7 +675,7 @@ int peer_stmt(Node *c, Env *env, int *st) {
     }
 #ifdef JB_WASM
     if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) RT(c, "zer.host (서버 열기) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우고, 여기서는 zer.connect 로 접속하십시오");
-    if (!strcmp(n, "every") || !strcmp(n, "after") || !strcmp(n, "stopTimer")) RT(c, "zer.%s (서버) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우십시오", n);
+    if (!strcmp(n, "every") || !strcmp(n, "after") || !strcmp(n, "stopTimer") || !strcmp(n, "serve") || !strcmp(n, "cors")) RT(c, "zer.%s (서버) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우십시오", n);
 #endif
     if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) {   /* zer.host("이름", 포트) · zer.hostTls("이름", 포트, "인증서.pfx", "비밀번호") · zer.start("이름") = serverSettings.json 대로 — 모든 주소로 (같은 네트워크의 휴대폰 등도 · 방화벽이 물을 수 있음) */
         SrvSet S; srvSettings(&S, c);
@@ -744,6 +747,49 @@ int peer_stmt(Node *c, Env *env, int *st) {
         }
         free(tn); free(nm); return 1;
     }
+    if (!strcmp(n, "serve")) {   /* zer.serve("이름", "/", "public") — 그 폴더의 파일을 그 경로로 (엔진이 바로 보냄 · 없는 파일은 JB 코드로) */
+        char *nm = evs(c->args.v[0], env); Peer *SP = hostOf(nm, c); char *pre = evs(c->args.v[1], env), *dir = evs(c->args.v[2], env);
+        if (pre[0] != '/') RT(c->args.v[1], "경로는 / 로 시작합니다 (예: \"/\" · \"/static\") — 받은 값: \"%s\"", pre);
+        for (const char *q = pre; *q; q++) if ((unsigned char)*q <= 32 || *q == '?' || *q == '#' || *q == '%' || *q == '\\') RT(c->args.v[1], "경로에 빈칸 · ? · # · %% · \\ 는 쓸 수 없습니다 — 받은 값: \"%s\"", pre);
+        { size_t L = strlen(pre); while (L > 1 && pre[L - 1] == '/') pre[--L] = 0; }
+        for (char *q = dir; *q; q++) if (*q == '\\') *q = '/';
+        char *d0 = dir; while (!strncmp(d0, "./", 2)) d0 += 2;
+        { size_t L = strlen(d0); while (L && d0[L - 1] == '/') d0[--L] = 0; }
+        if (!*d0 || d0[0] == '/' || strchr(d0, ':') || strstr(d0, "..")) RT(c->args.v[2], "폴더는 프로젝트 안의 경로입니다 (예: \"public\" · \"web/dist\") — 받은 값: \"%s\"", dir);
+#ifndef JB_WASM
+        char *disk = jb_fmt("%s/%s", projRoot(), d0), full[4096]; struct stat sb; int onDisk = !stat(disk, &sb) && (sb.st_mode & S_IFMT) == S_IFDIR;
+#ifdef _WIN32
+        if (onDisk && !_fullpath(full, disk, sizeof full)) onDisk = 0;
+#else
+        if (onDisk && !realpath(disk, full)) onDisk = 0;
+#endif
+        int nf = 0; const char **rels = NULL; const unsigned char **bufs = NULL; size_t *lens = NULL, dl = strlen(d0);
+        if (!onDisk) for (int i = 0; i < P.nfiles; i++) {   /* EXE 에 든 파일: 그 폴더 아래 것 */
+            const char *fp = P.files[i].path; if (strncmp(fp, d0, dl) || fp[dl] != '/') continue;
+            size_t L = 0; const unsigned char *b = proj_bytes(fp, &L); if (!b) continue;
+            rels = jb_realloc(rels, sizeof(char *) * (nf + 1)); bufs = jb_realloc(bufs, sizeof(char *) * (nf + 1)); lens = jb_realloc(lens, sizeof(size_t) * (nf + 1));
+            rels[nf] = fp + dl + 1; bufs[nf] = b; lens[nf] = L; nf++;
+        }
+        if (!onDisk && !nf) RT(c->args.v[2], "폴더 '%s' 이(가) 없거나 비어 있습니다 (프로젝트 안의 폴더 · 예: public/index.html)", d0);
+        jdh_srv_serve(SP->srv, pre, onDisk ? full : NULL, nf, rels, bufs, lens);
+        if (onDisk) printf("⇄ '%s' 정적 파일: %s → %s/ (디스크 · 고치면 바로)\n", nm, pre, d0); else printf("⇄ '%s' 정적 파일: %s → %s/ (EXE 에 든 파일 %d 개)\n", nm, pre, d0, nf);
+        fflush(stdout);
+        free(rels); free(bufs); free(lens); free(disk);
+#endif
+        free(pre); free(dir); free(nm); return 1;
+    }
+    if (!strcmp(n, "cors")) {   /* zer.cors("이름", "https://a.com https://b.com") — 그 주소의 웹 페이지만 읽게 (쿠키 허용) · "*" = 누구나 (기본) · "" = 끔 (같은 주소만) */
+        char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); char *o = evs(c->args.v[1], env);
+        if (strcmp(o, "*")) for (char *p = o; *p; ) {   /* 주소마다: http(s)://호스트[:포트] (경로 · 끝의 / 없음) */
+            while (*p == ' ' || *p == ',') p++; if (!*p) break;
+            char *e = p; while (*e && *e != ' ' && *e != ',') e++;
+            int okp = (!strncmp(p, "http://", 7) || !strncmp(p, "https://", 8)); char *h = p + (p[4] == 's' ? 8 : 7);
+            if (okp) { okp = h < e; for (char *q = h; q < e && okp; q++) if (*q == '/' || *q == '*' || (unsigned char)*q < 33) okp = 0; }
+            if (!okp) RT(c->args.v[1], "CORS 주소는 \"https://forum.example.com\" 꼴입니다 (경로 · 끝의 / 없이 · 여러 개는 빈칸으로 · 누구나 = \"*\" · 끔 = \"\") — 받은 값: \"%.*s\"", (int)(e - p), p);
+            p = e;
+        }
+        jdh_srv_cors(P->srv, o); free(o); free(nm); return 1;
+    }
     if (!strcmp(n, "route")) {   /* zer.route("이름", "GET /api/score") — 받을 HTTP 경로 (정하면 나머지는 404) · receive 의 이름 = 이 글자 */
         char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); char *rt = evs(c->args.v[1], env);
         const char *sp = strchr(rt, ' '), *rp = rt[0] == '/' ? rt : sp ? sp + 1 : rt;
@@ -782,9 +828,9 @@ int peer_stmt(Node *c, Env *env, int *st) {
         int isResp = !strcmp(n, "respond"), status = isResp ? (int)evn(c->args.v[2], env) : !strcmp(n, "reply") ? 200 : 500;
         if (isResp && (status < 100 || status > 599)) RT(c->args.v[2], "HTTP 상태는 100 ~ 599 입니다 (받은 값: %d)", status);
         Value v = ev(c->args.v[isResp ? 3 : 2], env);
-        for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req && P->pend[k].ws < 0) {   /* HTTP: 글자는 그대로 (text/plain) · 그 밖은 JSON · 누구나 읽게 (CORS *) */
+        for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req && P->pend[k].ws < 0) {   /* HTTP: 글자는 그대로 (text/plain) · 그 밖은 JSON · CORS 머리는 엔진이 정책 (zer.cors · 기본 *) 대로 붙임 */
             char *body = v.k == V_STR ? jb_strdup(v.u.s) : json_of(v);
-            char *hd = jb_fmt("Content-Type: %s; charset=utf-8\nAccess-Control-Allow-Origin: *", v.k == V_STR ? "text/plain" : "application/json");
+            char *hd = jb_fmt("Content-Type: %s; charset=utf-8", v.k == V_STR ? "text/plain" : "application/json");
             jdh_req_respond(-P->pend[k].ws, status, hd, body, (int)strlen(body)); free(hd); free(body);
             P->pend[k] = P->pend[--P->npend]; v_free(&v); free(nm); return 1;
         }
@@ -918,7 +964,7 @@ Value peer_query(Node *e, Env *env) {
         list_push(out.u.l, pair("maxPacket", v_num(P->maxPacket > 0 ? P->maxPacket : 16777216))); list_push(out.u.l, pair("perSec", v_num(P->perSec)));
         list_push(out.u.l, pair("ping", v_num(avgPing(P))));
         list_push(out.u.l, pair("received", v_num((double)P->recvN))); list_push(out.u.l, pair("sent", v_num((double)P->sentN)));
-        list_push(out.u.l, pair("http", v_num((double)P->httpN))); list_push(out.u.l, pair("blocked", v_num((double)P->blockedN)));
+        list_push(out.u.l, pair("http", v_num((double)P->httpN))); list_push(out.u.l, pair("static", v_num((double)jdh_srv_static_count(P->srv)))); list_push(out.u.l, pair("blocked", v_num((double)P->blockedN)));
         list_push(out.u.l, pair("queued", v_num(P->nhq))); list_push(out.u.l, pair("uptime", v_num((pmsNow() - P->t0) / 1000.0)));
     } else {
         list_push(out.u.l, pair("on", v_num(P && P->st == 1))); list_push(out.u.l, pair("queued", v_num(P ? P->nq : 0)));

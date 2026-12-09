@@ -33,6 +33,11 @@
 //   zer.hostTls("srv", 7443, "cert.pfx", "密碼");   以 https · wss 開啟 (Windows · 憑證 .pfx 來自專案檔案或磁碟) · 其他與 host 相同
 //   zer.limit("srv", 1048576, 20);   本文 · 訊息最大位元組 (0 = 預設 16MB) · 每個來源每秒新連線 · 每個連線每秒訊息 (0 = 不限)
 //   zer.route("srv", "GET /api/score");   要接收的 HTTP 路徑 (設定後其他為 404) · "/api/*" = 其下全部 · 收到內容的名稱 = 此字串 (receiveFor 的鍵)
+//   zer.serve("srv", "/", "public");   以該路徑提供該資料夾的檔案 (0.10.1 · GET · HEAD) — 檔案存在時由引擎直接傳送 (不等待 JB 程式碼的順序 · 與封鎖 · route 無關) · 不存在則照舊交給 receive
+//                                · 資料夾/ = 資料夾/index.html · 結尾沒有 / 的資料夾會加上 / 重新導向 (301) · ETag → 304 · 以點開頭的名稱 (.env 等) · .. 會被拒絕
+//                                · 以專案資料夾執行時從磁碟讀取 (修改後立即生效) · EXE 則用 EXE 內的檔案 · 可設多個路徑 (zer.serve("srv", "/docs", "manual"))
+//   zer.cors("srv", "https://forum.example.com");   只允許該位址的網頁讀取此伺服器 (允許 Cookie · 多個用空格分隔) · "*" = 任何人 (預設) · "" = 關閉 (僅同一位址)
+//                                · 引擎會加到所有回應 (靜態 · reply · respond · 錯誤) · 預檢請求 (OPTIONS) 由引擎直接回應
 //   zer.every("srv", "tick", 1000);   每秒在 receive 中放入 ["timer", 0, "tick", 0, 0] · zer.after("srv", "save", 5000); 5 秒後一次 · zer.stopTimer("srv", "tick");
 //                                · 同名則替換 · 10ms 以上 · 每個伺服器 256 個 · 延遲時只放一次 (不會堆積) · 分擔: 使用 zer.receiveFor("srv", "timer") 的檔案
 //
@@ -44,7 +49,7 @@
 //   zer.start("srv");   依 serverSettings.json 開啟伺服器 (僅 EXE) · zer.host · hostTls 也遵循其中除 port · pfx 外的防護設定
 //   運算式 (用 dis 自己繪製監控時): zer.clients("srv") 連線數 · zer.ping("srv") 平均延遲 ms · zer.ping("srv", 連線號) 該連線 (-1 = 尚未知道 · 每 2 秒測量)
 //     zer.conns("srv") → [[連線號, "來源", 延遲, "id"], …] · zer.stats("srv") → [["名稱", 值], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
-//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (被 maxClients 拒絕) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (被 maxClients 拒絕) · s["static"] (zer.serve 傳送的檔案) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"]
 //     · 監控: 在用 jaw.setup("monitor.jb"); 啟動的檔案中每 jaw.wait(500) 讀取並用 dis 繪製 (zer.receive 等待時也會執行)
 //
 // ── 伺服器主控台 · 踢出 · 封鎖 (EXE · server.bat 視窗 · node · python · php 助手也支援) ──

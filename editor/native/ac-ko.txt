@@ -111,6 +111,8 @@ Zerver	start	builtin	("이름")	start("$0");	Zerver · serverSettings.json 대�
 Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx · Windows EXE 만)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · 서버 지키기: 본문 · 메시지 최대 바이트 · 초당 접속 · 메시지 (0 = 기본 · 제한 없음)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · 서버: 받을 HTTP 경로를 정함 (나머지는 404 · "/api/*" = 그 아래 모두)
+Zerver	serve	builtin	("이름", "/", "폴더")	serve($0);	Zerver · 서버: 폴더의 파일을 그 경로로 보냄 (index.html · 304 · EXE 만)
+Zerver	cors	builtin	("이름", "https://…")	cors($0);	Zerver · 서버: 읽어도 되는 웹 페이지 주소 (CORS · "*" = 누구나 · "" = 끔)
 Zerver	every	builtin	("이름", "타이머", ms)	every($0);	Zerver · 서버 타이머: ms 마다 receive 에 ["timer", 0, 타이머, 0, 0] (EXE 만)
 Zerver	after	builtin	("이름", "타이머", ms)	after($0);	Zerver · 서버 타이머: ms 뒤에 한 번 (EXE 만)
 Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · 서버 타이머를 멈춤

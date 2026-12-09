@@ -1,0 +1,22 @@
+Use jawbreaker call jaw;
+Use Zerver call zer;
+// zer.serve · zer.cors 시험 (0.10.1 · tests/ci/net/22-serve-cors.ps1) — public/ 은 엔진이 바로 보냄 · /api/* 는 이 코드가 답함 · /api/quit 이면 끝
+run{
+    zer.host("srv", 7093);
+    zer.serve("srv", "/", "public");
+    zer.cors("srv", "https://ok.example");
+    zer.route("srv", "/api/*");
+    var bit call going = true;
+    loop [going]{
+        var compound call m = [];
+        zer.receive("srv") as ("m");
+        if [m[1] == "http"]{
+            zer.reply("srv", m[5], "api " + m[4][4]);
+            if [m[4][4] == "/api/quit"]{ going = false; }
+        }
+    }
+    var compound call s = zer.stats("srv");
+    print("serve done static=" + s["static"] + " http=" + s["http"]);
+    jaw.wait(300);
+    jaw.terminate();
+}

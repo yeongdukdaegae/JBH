@@ -111,6 +111,8 @@ Zerver	start	builtin	("name")	start("$0");	Zerver · open a server as serverSett
 Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · open a secure server (https · wss · .pfx certificate · Windows EXE only)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · protect a server: max bytes per body · message · connections · messages per second (0 = default · no limit)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · server: set the HTTP paths to accept (others 404 · "/api/*" = everything below)
+Zerver	serve	builtin	("이름", "/", "폴더")	serve($0);	Zerver · server: serve a folder's files at a path (index.html · 304 · EXE only)
+Zerver	cors	builtin	("이름", "https://…")	cors($0);	Zerver · server: web page addresses allowed to read it (CORS · "*" = anyone · "" = off)
 Zerver	every	builtin	("이름", "타이머", ms)	every($0);	Zerver · server timer: every ms, ["timer", 0, timer, 0, 0] in receive (EXE only)
 Zerver	after	builtin	("이름", "타이머", ms)	after($0);	Zerver · server timer: once after ms (EXE only)
 Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · stop a server timer
