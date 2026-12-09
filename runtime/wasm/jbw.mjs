@@ -334,7 +334,10 @@ function makeGfx(io, memOf, cstr, alloc) {
       if (md) { gl.uniformMatrix3fv(U.uM, false, I.subarray(o + 9, o + 18)); gl.uniform3f(U.uMs, I[o + 18], I[o + 19], I[o + 20]); gl.uniform3f(U.uMp, I[o + 21], I[o + 22], I[o + 23]); gl.uniform3f(U.uGl, I[o + 24], I[o + 25], I[o + 26]);
         gl.uniform1f(U.uSky, I[o + 27]); gl.uniform4f(U.uUv, I[o + 28], I[o + 29], I[o + 30], I[o + 31]); gl.uniform1f(U.uSm, I[o + 33]); }
       const c = md ? 1 + (I[o + 34] | 0) : 0; if (c !== cull) { if (!c) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(c === 1 ? gl.CCW : gl.CW); } cull = c; }
+      const fade = I[o + 6] < 0.999;   // (0.10.1) 지형 텍스쳐 바뀜: 옛 그림 위에 새 그림을 겹쳐 서서히
+      if (fade) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
       gl.drawArrays(gl.TRIANGLES, 0, cnt);
+      if (fade) gl.depthMask(true);
     }
     gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.uniform1i(U.uMd, 0);
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H);

@@ -2134,7 +2134,9 @@ static void glDrawRet(int w, int h, double n, double f) {   /* 붙박이 지형 
         G.BindBuffer(GL_ARRAY_BUFFER, R->buf);
         G.VertexAttribPointer(GLA_P, 3, GL_FLOAT, GL_FALSE, sizeof(RV), (void *)0); G.VertexAttribPointer(GLA_C, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(RV), (void *)offsetof(RV, l));
         G.VertexAttribPointer(GLA_T, 2, GL_FLOAT, GL_FALSE, sizeof(RV), (void *)offsetof(RV, u)); G.VertexAttribPointer(GLA_F, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(RV), (void *)offsetof(RV, g));
+        if (R->col[3] < 0.999f) G.DepthMask(GL_FALSE);   /* 새 그림 겹치기 (옛 그림 위 · 같은 깊이) */
         G.DrawArrays(GL_TRIANGLES, 0, R->n); R3_BAT++;
+        if (R->col[3] < 0.999f) G.DepthMask(GL_TRUE);
         if (t) SDL_GL_UnbindTexture(t);
     }
     G.DisableVertexAttribArray(GLA_F); G.Disable(GL_CULL_FACE); G.FrontFace(GL_CCW); G.Uniform1i(uMd, 0);
@@ -2251,8 +2253,15 @@ static void glDraw3(void) {
  *   기본 그리기 (깊이 버퍼 없음): 지형은 늘 먼저 (가장 낮은 바닥 층) + 언덕 뒤로 완전히 가려진 모델은 건너뜀 · GLManager: 깊이 버퍼 */
 static long TER_FRAME; static long TER_BUDGET;
 void rd_ter_gone_grass(TerGrass *g) { if (g->tex) SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; for (int k = 0; k < 3; k++) { if (g->texL[k]) SDL_DestroyTexture((SDL_Texture *)g->texL[k]); g->texL[k] = NULL; } }
-void rd_ter_gone(Terra *T) { for (int k = 0; k < T->cnx * T->cnz; k++) { if (T->ch[k].rb) rtDel(T->ch[k].rb); T->ch[k].rb = 0; if (T->ch[k].tex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].tex); T->ch[k].tex = NULL; } for (int g = 0; g < 8; g++) { if (T->G[g].tex) SDL_DestroyTexture((SDL_Texture *)T->G[g].tex); T->G[g].tex = NULL; } }
+void rd_ter_gone(Terra *T) { for (int k = 0; k < T->cnx * T->cnz; k++) { if (T->ch[k].rb) rtDel(T->ch[k].rb); T->ch[k].rb = 0; if (T->ch[k].tex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].tex); T->ch[k].tex = NULL; if (T->ch[k].otex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].otex); T->ch[k].otex = NULL; } for (int g = 0; g < 8; g++) { if (T->G[g].tex) SDL_DestroyTexture((SDL_Texture *)T->G[g].tex); T->G[g].tex = NULL; } }
 static double SPK[4]; static long SPKN[4];   /* JDH_R3_STATS 끊김 분석: 0 굽기 · 1 풀 만들기 · 2 먼 풀색 · 3 그림 나무 */
+#define TER_FADE 350.0   /* ms — 조각 텍스쳐의 해상도가 바뀔 때 (흐림 ↔ 선명) 옛 그림에서 새 그림으로 서서히 (툭 바뀌어 거슬리지 않게 · GL 붙박이 지형) */
+static void terNewTex(TerChunk *C, int r) {
+    if (C->tex && rtOK() && TER_FRAME - C->seen <= 2) { if (C->otex) SDL_DestroyTexture((SDL_Texture *)C->otex); C->otex = C->tex; C->fade0 = perf_now(); }
+    else if (C->tex) SDL_DestroyTexture((SDL_Texture *)C->tex);
+    C->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, r, r); FLC[4]++;
+    if (C->tex) { SDL_SetTextureBlendMode(C->tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(C->tex, SDL_ScaleModeLinear); }
+}
 static SDL_Texture *terTex(Terra *T, TerChunk *C, int cx, int cz, int res) {
     C->seen = (int)TER_FRAME;
     int fresh = C->tex && C->bver == C->ver;
@@ -2265,7 +2274,7 @@ static SDL_Texture *terTex(Terra *T, TerChunk *C, int cx, int cz, int res) {
         unsigned char *bp = NULL; int br = 0, bv = 0, st = C->tex && TER_BUDGET <= 0 ? 0 : ter_bake_poll(T, cz * T->cnx + cx, rq, C->ver, &bp, &br, &bv);
         if (st == 1) {
             if (bv == C->ver) {
-                if (!C->tex || C->bres != br) { if (C->tex) SDL_DestroyTexture((SDL_Texture *)C->tex); C->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, br, br); FLC[4]++; if (C->tex) { SDL_SetTextureBlendMode(C->tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(C->tex, SDL_ScaleModeLinear); } }
+                if (!C->tex || C->bres != br) terNewTex(C, br);
                 if (C->tex) { SDL_UpdateTexture(C->tex, NULL, bp, br * 4); MIP_DIRTY(C->tex); FLC[0] += (long)br * br * 4; } C->bver = bv; C->bres = br; TER_BUDGET -= (long)br * br;
             }
             free(bp); fresh = C->tex && C->bver == C->ver;
@@ -2281,11 +2290,7 @@ static SDL_Texture *terTex(Terra *T, TerChunk *C, int cx, int cz, int res) {
     if (C->tex && TER_BUDGET <= 0) return C->tex;   /* 이번 프레임은 다 구웠음 — 있는 것 (흐리거나 지난 것) 을 그대로 */
     if (!C->tex && TER_BUDGET <= 0 && res > 32) res = 32;
     unsigned char *px = jb_alloc((size_t)res * res * 4); double sk0 = perf_now(); ter_bake(T, cx, cz, res, px); SPK[0] += perf_now() - sk0; SPKN[0]++; TER_BUDGET -= (long)res * res;
-    if (!C->tex || C->bres != res) {
-        if (C->tex) SDL_DestroyTexture((SDL_Texture *)C->tex);
-        C->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, res, res); FLC[4]++;
-        if (C->tex) { SDL_SetTextureBlendMode(C->tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(C->tex, SDL_ScaleModeLinear); }
-    }
+    if (!C->tex || C->bres != res) terNewTex(C, res);
     if (C->tex) { SDL_UpdateTexture(C->tex, NULL, px, res * 4); MIP_DIRTY(C->tex); FLC[0] += (long)res * res * 4; } FLC[6]++;
     free(px); C->bver = C->ver; C->bres = res; return C->tex;
 }
@@ -2501,7 +2506,7 @@ static void terHoleBlock(Terra *T, int ia, int ja, int cw, int chh, double tr, i
 static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
     if (o->off) return;
     ter_bake_resume(); ter_bake_prep(T);
-    { static long bkF = -1; static double bkT; if (bkF != TER_FRAME) { double nw = perf_now(), fr = bkT ? nw - bkT : 16; bkT = nw; bkF = TER_FRAME; ter_bake_step(fmin(25, fmax(GLON ? 8 : 4, fr * 0.2))); } }   /* (0.10.1) HTML: 스레드 없이 프레임마다 정해진 시간만 굽기 (EXE 는 빈 함수) */   /* (0.10.1) 뒤 스레드 굽기: 지형 명령 뒤 멈춘 것을 풀고 · 그림 읽기는 본 스레드에서 */
+    { static long bkF = -1; static double bkT; if (bkF != TER_FRAME) { double nw = perf_now(), fr = bkT ? nw - bkT : 16; bkT = nw; bkF = TER_FRAME; ter_bake_step(fmin(25, fmax(GLON ? 6 : 4, fr * 0.2))); } }   /* (0.10.1) HTML: 스레드 없이 프레임마다 정해진 시간만 굽기 (EXE 는 빈 함수) */   /* (0.10.1) 뒤 스레드 굽기: 지형 명령 뒤 멈춘 것을 풀고 · 그림 읽기는 본 스레드에서 */
     T3_WS = 0; T3_FR = 1; T3_GROUND = GLON ? -1 : -3;   /* 기본 그리기: 지형 층 (-3) = 그 아래의 바닥 (물 평면 등) 다음 · 같은 높이의 물체 전 */ T3_IMG = NULL; T3_ND = 0;
     int al = o->alpha >= 0 ? o->alpha : 255, textured = 0; for (int k = 0; k < 8; k++) if (T->L[k].img) textured = 1;
     int r0, g0, b0; hexRGB(T->color, &r0, &g0, &b0);
@@ -2578,9 +2583,14 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
                 C->rb = rtUp(C->rb, RB, nv); C->rbn = nv; C->rbk = key;
             }
             if (C->rb && C->rbn) {
+                double fk = 1; if (C->otex && tex) { fk = (perf_now() - C->fade0) / TER_FADE; if (fk >= 1 || fk < 0) { SDL_DestroyTexture((SDL_Texture *)C->otex); C->otex = NULL; fk = 1; } }
+                if (C->otex && tex) {   /* 옛 그림을 먼저 (불투명) → 새 그림을 fk 만큼 겹쳐 (깊이 같음 · LEQUAL) */
+                    if (nRIT + 2 > capRIT) { capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
+                    RItem *O = &RIT[nRIT++]; memset(O, 0, sizeof *O); O->buf = C->rb; O->n = C->rbn; O->t = (SDL_Texture *)C->otex; O->gn = (float)gNear; O->col[0] = O->col[1] = O->col[2] = O->col[3] = 1;
+                }
                 if (nRIT >= capRIT) { capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
                 RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = C->rb; R->n = C->rbn; R->t = tex; R->gn = (float)gNear;
-                if (tex) { R->col[0] = R->col[1] = R->col[2] = 1; } else { R->col[0] = r0 / 255.0f; R->col[1] = g0 / 255.0f; R->col[2] = b0 / 255.0f; } R->col[3] = 1;
+                if (tex) { R->col[0] = R->col[1] = R->col[2] = 1; } else { R->col[0] = r0 / 255.0f; R->col[1] = g0 / 255.0f; R->col[2] = b0 / 255.0f; } R->col[3] = (float)fmax(0.004, fmin(1, fk));
                 for (int q = 0; q < 8; q++) { double wq[3] = {T->lo[0] + (ia + (q & 1 ? cw : 0)) * T->dx, T->lo[1] + (q & 2 ? C->ymax : C->ymin), T->lo[2] + (ja + (q & 4 ? chh : 0)) * T->dz};
                     double d[3] = {wq[0] - C3E[0], wq[1] - C3E[1], wq[2] - C3E[2]}, zf = dot3(d, C3F); if (zf > RZMAX) RZMAX = zf; }
             }
@@ -2642,7 +2652,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
         #undef TER_TRI
         T3_SM = 0; T3_GRS = 0;
     }
-    for (int k = 0; k < NC; k++) { TerChunk *C = &T->ch[k]; if (C->tex && TER_FRAME - C->seen > 300) { SDL_DestroyTexture((SDL_Texture *)C->tex); C->tex = NULL; } if (C->rb && TER_FRAME - C->seen > 300) { rtDel(C->rb); C->rb = 0; } }   /* 오래 안 보인 조각 텍스쳐는 놓음 */
+    for (int k = 0; k < NC; k++) { TerChunk *C = &T->ch[k]; if (C->tex && TER_FRAME - C->seen > 300) { SDL_DestroyTexture((SDL_Texture *)C->tex); C->tex = NULL; } if (C->otex && (TER_FRAME - C->seen > 2 || perf_now() - C->fade0 > TER_FADE)) { SDL_DestroyTexture((SDL_Texture *)C->otex); C->otex = NULL; } if (C->rb && TER_FRAME - C->seen > 300) { rtDel(C->rb); C->rb = 0; } }   /* 오래 안 보인 조각 텍스쳐는 놓음 */
     T3_GROUND = -1; T3_FR = 0;
     terGrass(T, LOD, al);
 }

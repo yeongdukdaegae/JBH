@@ -1792,11 +1792,11 @@ __attribute__((export_name("jbw_step"))) int jbw_step(void) {
     rd_poll();
     gfx_tick_loop(now - STEP_LAST); STEP_LAST = now;
     rt_tick_signal();
-    if (now >= STEP_NEXT) {
+    if (now >= STEP_NEXT - 5) {   /* (0.10.1) 브라우저는 화면 주사 (60 Hz) 마다 부름 — 정확히 16.67 ms 를 따지면 조금 일찍 온 차례를 건너뛰어 60 · 30 이 섞여 (평균 45) 끊겨 보임 → 5 ms 일찍 와도 그림 */
         ext_frame_all(now);
         if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();
         if (rd_is_open()) { rd_paint(); rd_present(); }
-        STEP_NEXT += 1000.0 / 60; if (STEP_NEXT < now) STEP_NEXT = now + 1000.0 / 60;
+        STEP_NEXT += 1000.0 / 60; if (STEP_NEXT < now - 5) STEP_NEXT = now + 1000.0 / 60;
         rt_frame_signal();
     }
     return rt_alive() == 0 && !rd_is_open();

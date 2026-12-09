@@ -109,7 +109,7 @@ void rd_gas_gone(struct Gas *g);   /* render.c: 기체 텍스쳐를 놓음 */
 extern int TER_LIM;
 typedef struct TerLay { const char *img; unsigned char *px; int w, h, tried; unsigned char *mp[12]; int mw[12], mh[12], nm; double tile; int rule; double h0, h1, s0, s1; } TerLay;
 void ter_lay_free(TerLay *L);
-typedef struct TerChunk { int ver; float ymin, ymax; void *tex; int bver, bres, seen; float *gr; int ngr, gver, ggen; float gfr; unsigned char *gf; int gfver, gfgen; unsigned rb; int rbn; unsigned rbk; } TerChunk;   /* (0.10.1) gr = 풀 포기 (TER_GRF 개씩) · gver · ggen = 만든 때의 ver · 풀 판 */   /* ver = 데이터가 바뀔 때마다 + 1 · tex · bver · bres = render.c 가 구운 텍스쳐 */
+typedef struct TerChunk { int ver; float ymin, ymax; void *tex; int bver, bres, seen; float *gr; int ngr, gver, ggen; float gfr; unsigned char *gf; int gfver, gfgen; unsigned rb; int rbn; unsigned rbk; void *otex; double fade0; } TerChunk;   /* (0.10.1) gr = 풀 포기 (TER_GRF 개씩) · gver · ggen = 만든 때의 ver · 풀 판 */   /* ver = 데이터가 바뀔 때마다 + 1 · tex · bver · bres = render.c 가 구운 텍스쳐 */
 typedef struct TerGrass { int layer; const char *img; unsigned char *px; int w, h, tried; void *tex; void *texL[3]; double dens, h0, h1; unsigned char tint[3]; int tset; float avg[3]; int avgok; } TerGrass;   /* tint = setGrassColor (tset 0 = 흰색 = 그림 그대로) */   /* (0.10.1) 풀 — 겹 layer 의 몫만큼 자람 · img "" = 기본 풀잎 그림 · dens = 1 제곱 단위마다 포기 수 · 높이 h0 ~ h1 */
 #define TER_GRF 9   /* 풀 포기 하나 = x y z 높이 cos sin 판 번호 흔들림 위상 · 차례 (0 ~ 1 · 멀면 앞쪽 몫만 그림) */
 typedef struct Terra { const char *id; struct Obj *o; int nx, nz; double lo[3], ext[3], dx, dz; float *h; float (*n)[3]; unsigned char *paint; TerLay L[8]; int nl; unsigned char *splat; int sw, sh; int cnx, cnz; TerChunk *ch; char color[8];
