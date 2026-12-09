@@ -501,13 +501,17 @@ static void placeProject(int W) {   /* 0.9.5a (사용자): main 을 가운데에
     /* 격자에 맞춤 (0.9.6a): 칸 = 상자 + 틈 · 가운데부터 얕은 단계 차례로 바라는 자리에서 가장 가까운 빈 칸 (겹치지 않고 촘촘히) */
     { int cw = bw + gap, chh = bh + gap * 2, nk = 0; static int gx[MAXN], gy[MAXN];
       for (int d = 0; d <= maxD; d++) for (int i = 0; i < NN; i++) if (N[i].depth == d && par[i] != -2) ord[nk++] = i;
-      for (int k = 0; k < nk; k++) { int i = ord[k]; double tx = (i == ctr ? 0 : cx[i]) / cw, ty = (i == ctr ? 0 : cy[i]) / chh;
+      static int PX[MAXN], PY[MAXN], PS[MAXN]; for (int i = 0; i < NN; i++) PS[i] = 0;
+      for (int k = 0; k < nk; k++) { int i = ord[k]; double tx = 0, ty = 0;
+          /* (0.10.1 · 사용자: 「오른쪽 끝으로 가려는 것 없애고 일정 간격만 두고 모여 있게」) 바라는 자리 = 부모 칸 바로 옆 (부채꼴 방향으로 한 칸) — 고리 반지름으로 멀리 보내지 않음 */
+          if (i != ctr) { double m = (a0[i] + a1[i]) / 2; int q = par[i]; double bx0 = q >= 0 && PS[q] ? PX[q] : 0, by0 = q >= 0 && PS[q] ? PY[q] : 0;
+              tx = bx0 + cos(m) * 1.0; ty = by0 + sin(m) * 1.0; }
           int bx = (int)floor(tx + 0.5), by = (int)floor(ty + 0.5), fx = bx, fy = by; double bd = 1e18;
           for (int r = 0; r < 64 && bd > (r - 1) * (double)(r - 1); r++)
               for (int yy = by - r; yy <= by + r; yy++) for (int xx = bx - r; xx <= bx + r; xx++) {
                   if (abs(xx - bx) != r && abs(yy - by) != r) continue; int used = 0; for (int q = 0; q < k; q++) if (gx[q] == xx && gy[q] == yy) { used = 1; break; } if (used) continue;
                   double ddx = (xx - tx) * cw / (double)chh, ddy = yy - ty, dd = ddx * ddx + ddy * ddy; if (dd < bd) { bd = dd; fx = xx; fy = yy; } }
-          gx[k] = fx; gy[k] = fy; N[i].x = fx * cw - bw / 2; N[i].y = fy * chh - bh / 2; } }
+          gx[k] = fx; gy[k] = fy; PX[i] = fx; PY[i] = fy; PS[i] = 1; N[i].x = fx * cw - bw / 2; N[i].y = fy * chh - bh / 2; } }
     int minX = 0, maxX = 0, maxY = 0, any = 0;
     for (int i = 0; i < NN; i++) if (N[i].y > -50000) { if (!any || N[i].x < minX) minX = N[i].x; if (!any || N[i].x + bw > maxX) maxX = N[i].x + bw; if (!any || N[i].y + bh > maxY) maxY = N[i].y + bh; any = 1; }
     if (!any) { minX = -S(300); maxX = S(300); maxY = 0; }
