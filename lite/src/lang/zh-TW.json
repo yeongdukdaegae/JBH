@@ -1116,6 +1116,8 @@
   "Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx · Windows EXE 만)": "Zerver · 開啟安全伺服器 (https · wss · 憑證 .pfx · 僅 Windows EXE)",
   "Zerver · 서버 지키기: 본문 · 메시지 최대 바이트 · 초당 접속 · 메시지 (0 = 기본 · 제한 없음)": "Zerver · 保護伺服器: 本文 · 訊息最大位元組 · 每秒連線 · 訊息 (0 = 預設 · 不限)",
   "Zerver · 서버: 받을 HTTP 경로를 정함 (나머지는 404 · \"/api/*\" = 그 아래 모두)": "Zerver · 伺服器: 設定要接收的 HTTP 路徑 (其他 404 · \"/api/*\" = 其下全部)",
+  "Zerver · 서버: 폴더의 파일을 그 경로로 보냄 (index.html · 304 · EXE 만)": "Zerver · 伺服器: 以該路徑傳送資料夾的檔案 (index.html · 304 · 僅 EXE)",
+  "Zerver · 서버: 읽어도 되는 웹 페이지 주소 (CORS · \"*\" = 누구나 · \"\" = 끔)": "Zerver · 伺服器: 允許讀取的網頁位址 (CORS · \"*\" = 任何人 · \"\" = 關閉)",
   "Zerver · 웹 API 를 GET 으로 부름 → string = 본문 · int = 상태 · compound = [상태, 본문]": "Zerver · 以 GET 呼叫 Web API → string = 本文 · int = 狀態 · compound = [狀態, 本文]",
   "Zerver · serverSettings.json 대로 서버를 엶 (포트 · 이 PC 만 · 인증서 · 패킷 최대 · 초당 · 동시 접속 · EXE 만)": "Zerver · 依 serverSettings.json 開啟伺服器 (連接埠 · 僅本機 · 憑證 · 最大封包 · 每秒 · 同時連線 · 僅 EXE)",
   "종류": "類型",

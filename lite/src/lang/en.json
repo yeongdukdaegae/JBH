@@ -1116,6 +1116,8 @@
   "Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx · Windows EXE 만)": "Zerver · open a secure server (https · wss · .pfx certificate · Windows EXE only)",
   "Zerver · 서버 지키기: 본문 · 메시지 최대 바이트 · 초당 접속 · 메시지 (0 = 기본 · 제한 없음)": "Zerver · protect a server: max bytes per body · message · connections · messages per second (0 = default · no limit)",
   "Zerver · 서버: 받을 HTTP 경로를 정함 (나머지는 404 · \"/api/*\" = 그 아래 모두)": "Zerver · server: set the HTTP paths to accept (others 404 · \"/api/*\" = everything below)",
+  "Zerver · 서버: 폴더의 파일을 그 경로로 보냄 (index.html · 304 · EXE 만)": "Zerver · server: serve a folder's files at a path (index.html · 304 · EXE only)",
+  "Zerver · 서버: 읽어도 되는 웹 페이지 주소 (CORS · \"*\" = 누구나 · \"\" = 끔)": "Zerver · server: web page addresses allowed to read it (CORS · \"*\" = anyone · \"\" = off)",
   "Zerver · 웹 API 를 GET 으로 부름 → string = 본문 · int = 상태 · compound = [상태, 본문]": "Zerver · call a web API with GET → string = body · int = status · compound = [status, body]",
   "Zerver · serverSettings.json 대로 서버를 엶 (포트 · 이 PC 만 · 인증서 · 패킷 최대 · 초당 · 동시 접속 · EXE 만)": "Zerver · open a server as serverSettings.json says (port · this PC only · certificate · max packet · per second · max clients · EXE only)",
   "종류": "Kind",

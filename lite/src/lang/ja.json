@@ -1116,6 +1116,8 @@
   "Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx · Windows EXE 만)": "Zerver · 安全なサーバーを開く (https · wss · 証明書 .pfx · Windows EXE のみ)",
   "Zerver · 서버 지키기: 본문 · 메시지 최대 바이트 · 초당 접속 · 메시지 (0 = 기본 · 제한 없음)": "Zerver · サーバー保護: 本文 · メッセージの最大バイト · 毎秒の接続 · メッセージ (0 = 既定 · 制限なし)",
   "Zerver · 서버: 받을 HTTP 경로를 정함 (나머지는 404 · \"/api/*\" = 그 아래 모두)": "Zerver · サーバー: 受ける HTTP パスを決める (他は 404 · \"/api/*\" = その下すべて)",
+  "Zerver · 서버: 폴더의 파일을 그 경로로 보냄 (index.html · 304 · EXE 만)": "Zerver · サーバー: フォルダのファイルをそのパスで送る (index.html · 304 · EXE のみ)",
+  "Zerver · 서버: 읽어도 되는 웹 페이지 주소 (CORS · \"*\" = 누구나 · \"\" = 끔)": "Zerver · サーバー: 読んでよい Web ページのアドレス (CORS · \"*\" = 誰でも · \"\" = オフ)",
   "Zerver · 웹 API 를 GET 으로 부름 → string = 본문 · int = 상태 · compound = [상태, 본문]": "Zerver · Web API を GET で呼ぶ → string = 本文 · int = ステータス · compound = [ステータス, 本文]",
   "Zerver · serverSettings.json 대로 서버를 엶 (포트 · 이 PC 만 · 인증서 · 패킷 최대 · 초당 · 동시 접속 · EXE 만)": "Zerver · serverSettings.json のとおりにサーバーを開く (ポート · この PC のみ · 証明書 · 最大パケット · 毎秒 · 同時接続 · EXE のみ)",
   "종류": "種類",
