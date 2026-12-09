@@ -57,6 +57,13 @@ double cave_val(Cave *C, double x, double y, double z) {
     for (int q = 0; q < 8; q++) { double wt = (q & 1 ? u : 1 - u) * (q & 2 ? v : 1 - v) * (q & 4 ? w : 1 - w); if (wt > 0) r += wt * cvGet(C, i + (q & 1), j + (q >> 1 & 1), k + (q >> 2 & 1)); }
     return r;
 }
+double cave_surf_val(const Terra *T, double x, double z) {   /* 지형 구멍 칸 안의 한 점: 땅 겉 바로 아래의 파냄 값 (양수 = 파임 · 지형이 그 자리를 그리지 않음 · 선형이라 칸 안에서 경계를 잘라 매끈하게) */
+    double y, m = -1e9; if (!ter_at(T, x, z, &y, NULL)) return m;
+    for (int n = 0; n < nCAVES; n++) { Cave *C = CAVES[n]; if (C->T != T || !C->nch) continue; double v = cave_val(C, x, y - 0.3 * C->cs, z); if (v > m) m = v; }
+    return m;
+}
+int cave_surf_open(const Terra *T, double x, double z) { return cave_surf_val(T, x, z) > 0; }
+double cave_min_cs(const Terra *T) { double m = 0; for (int n = 0; n < nCAVES; n++) { Cave *C = CAVES[n]; if (C->T == T && C->nch && (m == 0 || C->cs < m)) m = C->cs; } return m; }
 int cave_in(double x, double y, double z) {   /* 파낸 공기 안 (지형보다 파냄이 이김) */
     for (int n = 0; n < nCAVES; n++) { Cave *C = CAVES[n]; if (!C->nch) continue; double c = cave_val(C, x, y, z); if (c > 0) return 1; }
     return 0;
@@ -226,9 +233,14 @@ Model3 *cave_mesh(Cave *C, CaveCh *h, double *org) {
                 if (fn[0] * na[0] + fn[1] * na[1] + fn[2] * na[2] < 0) { int x = Bq; Bq = Cq; Cq = x; for (int z = 0; z < 3; z++) fn[z] = -fn[z]; }
                 for (int z = 0; z < 3; z++) fn[z] /= L;
                 /* 가운데에서: 땅 겉이 이기고 구멍이 아닌 곳 = 지형이 그림 */
-                double g[3] = {(P[A][0] + P[Bq][0] + P[Cq][0]) / 3 / cs - a, (P[A][1] + P[Bq][1] + P[Cq][1]) / 3 / cs - b, (P[A][2] + P[Bq][2] + P[Cq][2]) / 3 / cs - c}, tsC = 0, cC = 0;
-                for (int q = 0; q < 8; q++) { double wt = (q & 1 ? g[0] : 1 - g[0]) * (q & 2 ? g[1] : 1 - g[1]) * (q & 4 ? g[2] : 1 - g[2]); tsC += wt * TS[qi[q]]; cC += wt * CV[qi[q]]; }
-                if (-cC >= tsC && !holeAt(T, org[0] + (P[A][0] + P[Bq][0] + P[Cq][0]) / 3, org[2] + (P[A][2] + P[Bq][2] + P[Cq][2]) / 3)) continue;
+                int keep = 0; double tsC_ = 0, cC_ = 0;   /* 가운데나 꼭짓점 하나라도 파냄이 이기면 그림 (땅 겉과 만나는 줄에서 틈이 생기지 않게 · 겹침은 지형 아래로 숨음) */
+                int inHole = holeAt(T, org[0] + (P[A][0] + P[Bq][0] + P[Cq][0]) / 3, org[2] + (P[A][2] + P[Bq][2] + P[Cq][2]) / 3);
+                for (int e = 3; e >= (inHole ? 0 : 3) && !keep; e--) { double g[3], tsC = 0, cC = 0; const int VV[3] = {A, Bq, Cq};
+                    for (int z = 0; z < 3; z++) g[z] = (e < 3 ? P[VV[e]][z] : (P[A][z] + P[Bq][z] + P[Cq][z]) / 3) / cs - (z == 0 ? a : z == 1 ? b : c);
+                    for (int q = 0; q < 8; q++) { double wt = (q & 1 ? g[0] : 1 - g[0]) * (q & 2 ? g[1] : 1 - g[1]) * (q & 4 ? g[2] : 1 - g[2]); tsC += wt * TS[qi[q]]; cC += wt * CV[qi[q]]; }
+                    keep = -cC < tsC - 1e-4 * cs; if (e == 3) { tsC_ = tsC; cC_ = cC; } }   /* _ = 가운데 */
+                if (keep && inHole && -cC_ >= tsC_ && cave_surf_val(T, org[0] + (P[A][0] + P[Bq][0] + P[Cq][0]) / 3, org[2] + (P[A][2] + P[Bq][2] + P[Cq][2]) / 3) <= 0) keep = 0;   /* 땅 겉 조각인데 지형이 그 자리를 그리면 뺌 (겹쳐 튀어나와 보임) */
+                if (!keep) continue;   /* 땅 겉은 지형이 그림 (구멍 칸도 지형이 잘게 나눠 파인 곳만 뺌 · 예전엔 동굴이 동굴 바닥 텍스쳐로 그려 입구 둘레가 검게 보였음) */
                 int part = fn[1] > 0.6 ? 1 : fn[1] < -0.6 ? 2 : 0;
                 int ax = fabs(fn[0]) >= fabs(fn[1]) && fabs(fn[0]) >= fabs(fn[2]) ? 0 : fabs(fn[1]) >= fabs(fn[2]) ? 1 : 2;
                 int ua = ax == 0 ? 2 : 0, va = ax == 1 ? 2 : 1, cell[3] = {i0 + a, j0 + b, k0 + c}; double Tl = m[part] * cs;

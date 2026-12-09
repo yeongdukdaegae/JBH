@@ -127,7 +127,7 @@ int ter_png_size(const unsigned char *b, size_t len, int *w, int *h);
 typedef struct CaveCh { int ci, cj, ck; float *c; unsigned char *sky; int dirty; const char *oid; int skymax; } CaveCh;   /* skymax = 조각 안 가장 밝은 하늘빛 (밖에서 보일 수 있는 조각) */   /* sky: 0 = 바위 · 1 = 빛이 닿지 않는 공기 · 2 ~ 255 = 하늘빛 */
 typedef struct Cave { const char *id; Terra *T; double cs, far; CaveCh **ch; int nch, capch; int *ht; int hcap; CaveCh *last; const char *tex[3]; double tile[3]; int ver; } Cave;   /* tex/tile: 0 벽 · 1 바닥 · 2 천장 */
 typedef double (*CaveSd)(const void *u, const double *p);   /* 모양 안 = 양수 (겉까지 거리쯤) */
-extern Cave **CAVES; extern int nCAVES;
+extern Cave **CAVES; extern int nCAVES; int cave_surf_open(const Terra *T, double x, double z); double cave_surf_val(const Terra *T, double x, double z); double cave_min_cs(const Terra *T);
 Cave *cave_new(const char *id, Terra *T, double cs);
 Cave *cave_of(const char *id);
 CaveCh *cave_chunk(Cave *C, int ci, int cj, int ck, int make);

@@ -2071,6 +2071,40 @@ static void terGrass(Terra *T, const int *LOD, int al) {
     T3_FR = 0;
     if (demand > bud0) T->gr0 = fmax(2, r0 * sqrt(0.9 * bud0 / (double)demand)); else if (demand < 0.7 * bud0) T->gr0 = fmin(range, r0 * 1.08);
 }
+/* (0.10.1) 동굴 입구 칸: 지형 칸을 동굴 칸 크기의 반쯤으로 잘게 나누어 땅 겉 바로 아래가 파이지 않은 작은 삼각형만 그림 (지형과 같은 텍스쳐 · 빛) */
+static void terHoleBlock(Terra *T, int ia, int ja, int cw, int chh, double tr, int i0, int j0, int i1, int j1, SDL_Color col, SDL_Texture *tex, int nLO, Obj **LO) {
+    double cs = cave_min_cs(T); int S = cs > 0 ? (int)ceil(fmax(T->dx, T->dz) / (cs * 0.5)) : 1; if (S < 1) S = 1; if (S > 8) S = 8;
+    for (int jj = j0; jj < j1; jj++) for (int ii = i0; ii < i1; ii++) {
+        int hole = T->hole[(size_t)jj * (T->nx - 1) + ii];
+        int SS = hole ? S : 1;
+        CV V[9][9]; double W[9][9][3], F[9][9];
+        for (int b = 0; b <= SS; b++) for (int a = 0; a <= SS; a++) {
+            double fi = ii + (double)a / SS, fj = jj + (double)b / SS, x = T->lo[0] + fi * T->dx, z = T->lo[2] + fj * T->dz, y = 0, nn[3] = {0, 1, 0};
+            ter_at(T, x, z, &y, nn); F[b][a] = hole ? cave_surf_val(T, x, z) - 0.35 * cs : -1;   /* 조금 덜 잘라 입구 가장자리를 지형이 살짝 덮음 (동굴 천장 끝과 틈이 안 보이게) */ double *w = W[b][a]; w[0] = x; w[1] = y; w[2] = z; CV *v = &V[b][a]; memset(v, 0, sizeof *v);
+            double d[3] = {w[0] - C3E[0], w[1] - C3E[1], w[2] - C3E[2]}; v->c[0] = dot3(d, C3R); v->c[1] = dot3(d, C3U); v->c[2] = dot3(d, C3F);
+            v->u = (0.5 + (fi - ia) / cw * (tr - 1)) / tr; v->v = (0.5 + (fj - ja) / chh * (tr - 1)) / tr;
+            double li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)), l3[3] = {li, li, li};
+            for (int L = 0; L < nLO; L++) { Obj *lo = LO[L]; double e[3] = {lo->pos[0] - w[0], lo->pos[1] - w[1], lo->m3->z - w[2]}, ee = dot3(e, e), el = sqrt(ee);
+                double f = el < 1e-9 ? 1 : fmax(0, dot3(nn, e) / el); f *= lo->m3->lightK / (1 + ee / 16); for (int q = 0; q < 3; q++) l3[q] += f * lo->m3->lightC[q]; }
+            for (int q = 0; q < 3; q++) v->l[q] = (float)l3[q];
+        }
+        for (int b = 0; b < SS; b++) for (int a = 0; a < SS; a++) {
+            int tri[2][3][2] = {{{a, b}, {a, b + 1}, {a + 1, b}}, {{a + 1, b}, {a, b + 1}, {a + 1, b + 1}}};
+            for (int t = 0; t < 2; t++) {
+                const double *A_ = W[tri[t][0][1]][tri[t][0][0]], *B_ = W[tri[t][1][1]][tri[t][1][0]], *C_ = W[tri[t][2][1]][tri[t][2][0]];
+                double e1[3] = {B_[0] - A_[0], B_[1] - A_[1], B_[2] - A_[2]}, e2[3] = {C_[0] - A_[0], C_[1] - A_[1], C_[2] - A_[2]}, nn[3], toE[3] = {C3E[0] - A_[0], C3E[1] - A_[1], C3E[2] - A_[2]};
+                cross3(e1, e2, nn); if (dot3(nn, toE) <= 0) continue;
+                T3_YMAX = (float)fmax(A_[1], fmax(B_[1], C_[1]));
+                CV P[3]; double f[3]; for (int e = 0; e < 3; e++) { P[e] = V[tri[t][e][1]][tri[t][e][0]]; f[e] = F[tri[t][e][1]][tri[t][e][0]]; }
+                if (f[0] <= 0 && f[1] <= 0 && f[2] <= 0) { triEmit(P[0], P[1], P[2], col, tex, NULL); continue; }
+                if (f[0] > 0 && f[1] > 0 && f[2] > 0) continue;
+                CV O[4]; int no = 0;   /* 파인 곳 (f > 0) 을 잘라냄 — 경계 = f 가 0 인 선 (변 위에서 선형) */
+                for (int e = 0; e < 3; e++) { int g = (e + 1) % 3; if (f[e] <= 0) O[no++] = P[e]; if ((f[e] <= 0) != (f[g] <= 0)) O[no++] = cvLerp(&P[e], &P[g], f[e] / (f[e] - f[g])); }
+                for (int e = 1; e + 1 < no; e++) triEmit(O[0], O[e], O[e + 1], col, tex, NULL);
+            }
+        }
+    }
+}
 static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
     if (o->off) return;
     T3_WS = 0; T3_FR = 1; T3_GROUND = GLON ? -1 : -3;   /* 기본 그리기: 지형 층 (-3) = 그 아래의 바닥 (물 평면 등) 다음 · 같은 높이의 물체 전 */ T3_IMG = NULL; T3_ND = 0;
@@ -2138,7 +2172,8 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
         int hc = T->hole && T->hch && T->hch[k];   /* (0.10.1) 동굴 입구 칸은 그리지 않음 (동굴 메쉬가 땅 겉을 대신) */
         for (int b = 0; b + 1 < nj; b++) for (int a = 0; a + 1 < ni; a++) {
             int v00 = b * ni + a, v10 = v00 + 1, v01 = v00 + ni, v11 = v01 + 1;
-            if (hc) { int hit = 0; for (int jj = ja + J[b]; jj < ja + J[b + 1] && !hit; jj++) for (int ii = ia + I[a]; ii < ia + I[a + 1] && !hit; ii++) hit = T->hole[(size_t)jj * (T->nx - 1) + ii]; if (hit) continue; }
+            if (hc) { int hit = 0; for (int jj = ja + J[b]; jj < ja + J[b + 1] && !hit; jj++) for (int ii = ia + I[a]; ii < ia + I[a + 1] && !hit; ii++) hit = T->hole[(size_t)jj * (T->nx - 1) + ii];
+                if (hit) { terHoleBlock(T, ia, ja, cw, chh, tr, ia + I[a], ja + J[b], ia + I[a + 1], ja + J[b + 1], col, tex, nLO, LO); continue; } }
             TER_TRI(v00, v01, v10); TER_TRI(v10, v01, v11);
         }
         /* 치마: 이웃 조각의 걸음이 다르면 (틈) 그 가장자리 아래로 — 깊이 = 두 조각이 가장자리에서 진짜 높이와 다른 만큼의 합 */
