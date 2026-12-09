@@ -514,7 +514,7 @@ Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "t
 Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · 在该位置再种一个
 Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · 删除该种类的全部
 Terra	clearArea	builtin	("id", [x, z], r)	clearArea("$0", [0, 0], 10);	Terra · 空地 (清除树 · 草)
-Terra	polyBrush	builtin	("id", "obj", "seat", [w, v], soft, "smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 用物体形状塑造地形 (cut · fill · seat · stamp)
+Terra	polyBrush	builtin	("id", "obj", "seat", [w, v], soft, "smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 用物体形状塑造地形 (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (图层 · 图片 "" = 内置 · 密度 · 高度)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草的风 (方向 · 强度 0 ~ 1)
 Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · 茂密草的距离 (之外稀疏宽大直到远处)

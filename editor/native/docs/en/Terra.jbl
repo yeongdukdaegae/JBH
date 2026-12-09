@@ -44,6 +44,7 @@
 //                                · "fill"  raise: lifts the ground to the object's top (mounds · banks · terraces) — value = extra height
 //                                · "seat"  seat: fits the ground to the bottom = cuts the high side and fills the low side (house pads on hillsides · sloped roads · bridge ends) — value = up/down offset
 //                                · "stamp" stamp: adds object thickness × value to the ground (negative = subtract · rock marks · letters · patterns)
+//                                · "set"   set: fits the ground to the object's top = fills where it is lower and cuts where it is higher (ground shaped exactly like the block · walls · stone steps · flat yards) — value = shift up/down
 //                                · width = slope width around it (world units) · softness 0 – 1 = multiplies the width — 0 is a right angle with no slope (steps · blocky) · 1 uses the whole width as a curve
 //                                · curve = slope shape: "linear" straight · "smooth" S-curve (rounded top and bottom) · "in" gentle near the edge · "out" gentle on the outside · "round" rounded shoulder
 //                                · scattered things inside the footprint (trees · rocks) are removed · those on the slope follow the ground · the object stays (oje.removeObj when not needed)

@@ -1,6 +1,6 @@
 0.10.1
 추가
-· tra.polyBrush("id", "오브젝트", "cut | fill | seat | stamp", [폭, 값], 부드러움, "곡선") — obJector 오브젝트 모양으로 지형 깎기 · 쌓기 · 앉히기 (산비탈 집터) · 찍기 · 부드러움 0 = 직각 (블록) · 1 = 폭 전부 비탈 · 곡선 linear · smooth · in · out · round · 발자국 안 나무는 지우고 비탈 위는 땅을 따라감 · 예제 cabin 은 산비탈 집터로
+· tra.polyBrush("id", "오브젝트", "cut | fill | seat | stamp | set", [폭, 값], 부드러움, "곡선") — obJector 오브젝트 모양으로 지형 깎기 · 쌓기 · 앉히기 (산비탈 집터) · 찍기 · 부드러움 0 = 직각 (블록) · 1 = 폭 전부 비탈 · 곡선 linear · smooth · in · out · round · 발자국 안 나무는 지우고 비탈 위는 땅을 따라감 · 예제 cabin 은 산비탈 집터로
 · 구조물 텍스쳐 (Terra 내장 그림): "terra/logs.png" (통나무 벽) · "terra/planks.png" (널빤지) · "terra/shingles.png" (너와 지붕) · "terra/stone.png" (돌담 · 기초) — 지형과 같은 방식 · 이음매 없음 · 가까운 지형 조각은 더 선명하게 구움 (GL 2048 · 기본 그리기 1024) · 예제 cabin (숲속 오두막 · 돌 기초 · 흙 둔덕 · 흙길)
 · Terra (Use Terra call tra; · obJector 의 하위 라이브러리) — 지형: 회색 높이 그림 (setTerrain · 8 · 16 비트) · 펄린 잡음 언덕 (setTerrainNoise) · 평평한 땅 (setTerrainFlat) · 코드로 깎기 (raise · flatten · smooth · setHeight)
 · 지형 텍스쳐 겹 1 ~ 8 (addLayer): 높이 · 경사 규칙 (setLayerRule) · 스플랫 그림 (setSplatMap) · 칠하기 (paint) · setTerrainColor

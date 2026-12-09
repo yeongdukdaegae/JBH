@@ -1,7 +1,7 @@
 Use jawbreaker call jaw;
 Use obJector call oje;
 Use Terra call tra;
-// (0.10.1) tra.polyBrush — 오브젝트 모양으로 지형 깎기 (cut · fill · seat · stamp · 부드러움 0 = 직각 · 1 = 비탈 · 곡선)
+// (0.10.1) tra.polyBrush — 오브젝트 모양으로 지형 깎기 (cut · fill · seat · stamp · set · 부드러움 0 = 직각 · 1 = 비탈 · 곡선)
 run{
     oje.setDisplay();
     oje.setupObject();
@@ -17,6 +17,12 @@ run{
     tra.polyBrush("land", "d", "stamp", [2, 2], 1, "round");
     oje.setCube([20, 1, 20], [6, 0.2, 6], "e", "#ff0000");                 // seat · 값 -1 = 밑면 (0.9) 에서 1 아래
     tra.polyBrush("land", "e", "seat", [3, -1], 0.5, "out");
+    oje.setCube([-20, 1, 20], [4, 1, 4], "f", "#ff0000");                 // set: 윗면 1.5 로 채움
+    tra.polyBrush("land", "f", "set", [2, 0], 0, "linear");
+    oje.setCube([-20, -2, -20], [4, 2, 4], "g", "#ff0000");                // set: 윗면 -1 로 깎음 (블럭이 땅에 묻혀 있어도)
+    tra.polyBrush("land", "g", "set", [2, 0], 0, "linear");
+    var float call f0 = tra.heightAt("land", [-20, 20]); var float call g0 = tra.heightAt("land", [-20, -20]);
+    print("pb set " + [f0 > 1.4 && f0 < 1.6] + " " + [g0 > -1.1 && g0 < -0.9]);
     var float call a0 = tra.heightAt("land", [0, 0]); var float call a1 = tra.heightAt("land", [3, 0]);
     var float call b1 = tra.heightAt("land", [24, 0]);
     var float call c0 = tra.heightAt("land", [-20, 0]);
@@ -27,6 +33,6 @@ run{
     print("pb cut " + [c0 < -1.8 && c0 > -2.1]);
     print("pb stamp " + [d0 > 1.8 && d0 < 2.2]);
     print("pb seat " + [e0 > -0.2 && e0 < 0]);
-    print("pb ok");
+    print("pb ok " + [f0 > 1.4 && f0 < 1.6 && g0 > -1.1 && g0 < -0.9]);
     jaw.terminate();
 }

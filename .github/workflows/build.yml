@@ -479,7 +479,7 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project PbGame && cp tests/fixtures/pbrush-main.jb PbGame/main.jb
           (cd PbGame && timeout 60 jawbreaker . | tee ../pb-out.txt)
-          bad=0; for e in 'pb fill [1] [1]' 'pb soft [1]' 'pb cut [1]' 'pb stamp [1]' 'pb seat [1]' 'pb ok'; do grep -qxF "$e" pb-out.txt || { echo "✖ 없음 (polyBrush): $e"; bad=1; }; done; exit $bad
+          bad=0; for e in 'pb fill [1] [1]' 'pb soft [1]' 'pb cut [1]' 'pb stamp [1]' 'pb seat [1]' 'pb set [1] [1]' 'pb ok [1]'; do grep -qxF "$e" pb-out.txt || { echo "✖ 없음 (polyBrush): $e"; bad=1; }; done; exit $bad
       - name: (0.10.1) Fluwery 유체 투명도 (setClarity · 물 위 · 물속 · 끄기)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

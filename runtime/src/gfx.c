@@ -4745,11 +4745,11 @@ static void scatPlace(Node *c, TerScat *S, Terra *T) {   /* 그 seed 로 처음�
     free(pt); S->rs = rs ^ 0x5bd1e995u; redraw();
 }
 static int scatCall(Node *c, Env *env, const char *n, Terra *T) {
-    if (IS("polyBrush")) {   /* (0.10.1) tra.polyBrush("지형", "오브젝트", "cut | fill | seat | stamp", [폭, 값], 부드러움, "곡선") — 오브젝트 모양으로 깎기 */
+    if (IS("polyBrush")) {   /* (0.10.1) tra.polyBrush("지형", "오브젝트", "cut | fill | seat | stamp | set", [폭, 값], 부드러움, "곡선") — 오브젝트 모양으로 깎기 */
         char *oid = strArg(c->args.v[1], env), *ty = strArg(c->args.v[2], env), *es = strArg(c->args.v[5], env); const char *ID = jb_in(oid); free(oid);
-        static const char *TY[] = {"cut", "fill", "seat", "stamp"}, *EA[] = {"linear", "smooth", "in", "out", "round"}; int t = -1, ea = -1;
-        for (int k = 0; k < 4; k++) if (!strcmp(ty, TY[k])) t = k; for (int k = 0; k < 5; k++) if (!strcmp(es, EA[k])) ea = k;
-        if (t < 0) { RT(c->args.v[2], "종류는 \"cut\" (파기) · \"fill\" (쌓기) · \"seat\" (앉히기) · \"stamp\" (찍기) 중 하나입니다 (받은 값: \"%s\")", ty); }
+        static const char *TY[] = {"cut", "fill", "seat", "stamp", "set"}, *EA[] = {"linear", "smooth", "in", "out", "round"}; int t = -1, ea = -1;
+        for (int k = 0; k < 5; k++) if (!strcmp(ty, TY[k])) t = k; for (int k = 0; k < 5; k++) if (!strcmp(es, EA[k])) ea = k;
+        if (t < 0) { RT(c->args.v[2], "종류는 \"cut\" (파기) · \"fill\" (쌓기) · \"seat\" (앉히기) · \"stamp\" (찍기) · \"set\" (맞추기) 중 하나입니다 (받은 값: \"%s\")", ty); }
         if (ea < 0) { RT(c->args.v[5], "곡선은 \"linear\" · \"smooth\" · \"in\" · \"out\" · \"round\" 중 하나입니다 (받은 값: \"%s\")", es); }
         free(ty); free(es);
         double pv[2]; mat12(c->args.v[3], env, pv); double sf = numArg(c->args.v[4], env);

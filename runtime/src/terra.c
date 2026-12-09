@@ -427,6 +427,7 @@ int ter_poly_brush(Terra *T, const double (*tris)[9], int nt, int type, double w
         if (type == 0) { double tg = rb - v; y = fmin(h0, tg + (h0 - tg) * e); }
         else if (type == 1) { double tg = rt + v; y = fmax(h0, tg + (h0 - tg) * e); }
         else if (type == 2) { double tg = rb + v; y = tg + (h0 - tg) * e; }
+        else if (type == 4) { double tg = rt + v; y = tg + (h0 - tg) * e; }   /* set: 땅 = 블럭 윗면 (+ 값) · 모자라면 채우고 넘치면 깎음 */
         else y = h0 + v * (rt - rb) * (1 - e);
         if (fabs(y - h0) > 1e-6) { T->h[g] = clampH(T, y - T->lo[1]); changed++; }
     }
