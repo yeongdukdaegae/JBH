@@ -4,6 +4,7 @@
  *   브라우저 규칙을 따름: HTTP 는 서버가 CORS 를 허용해야 응답을 읽음 · https 페이지에서는 http · ws 에 못 붙음
  */
 #ifdef JB_WASM
+#include <stddef.h>
 #define NI(n) __attribute__((import_module("jbwn"), import_name(n)))
 NI("ws_open") int jbwn_ws_open(const char *url);
 NI("ws_open2") int jbwn_ws_open2(const char *url, const char *proto);
