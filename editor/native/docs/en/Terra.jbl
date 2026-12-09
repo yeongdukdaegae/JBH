@@ -37,6 +37,18 @@
 //   tra.clearScatter("id", "kind");         removes every item of that kind
 //   tra.clearArea("id", [x, z], radius);   clearing — removes scattered things (all kinds) inside and the grass (soft edge) · stays empty when you plant again with addScatter · setScatterRule (plant still plants) · for houses · paths · yards
 //
+// ── Shaping with an object (0.10.1) ──
+//   tra.polyBrush("id", "object", "type", [width, value], softness, "curve");
+//                                shapes the terrain with an obJector 3D object (box · sphere · setShape · any model) — inside its footprint (seen from above) the ground follows the object, around it a slope joins the old ground
+//                                · "cut"   dig: lowers the ground to the object's bottom (pits · cave mouths · cuttings) — value = extra depth
+//                                · "fill"  raise: lifts the ground to the object's top (mounds · banks · terraces) — value = extra height
+//                                · "seat"  seat: fits the ground to the bottom = cuts the high side and fills the low side (house pads on hillsides · sloped roads · bridge ends) — value = up/down offset
+//                                · "stamp" stamp: adds object thickness × value to the ground (negative = subtract · rock marks · letters · patterns)
+//                                · width = slope width around it (world units) · softness 0 – 1 = multiplies the width — 0 is a right angle with no slope (steps · blocky) · 1 uses the whole width as a curve
+//                                · curve = slope shape: "linear" straight · "smooth" S-curve (rounded top and bottom) · "in" gentle near the edge · "out" gentle on the outside · "round" rounded shoulder
+//                                · scattered things inside the footprint (trees · rocks) are removed · those on the slope follow the ground · the object stays (oje.removeObj when not needed)
+//                                · e.g. oje.setCube([x, y, z], [12, 0.2, 10], "pad", "#fff"); tra.polyBrush("land", "pad", "seat", [7, 0], 1, "smooth"); oje.removeObj("pad");
+//
 // ── Built-in assets (0.10.1) ──
 //   write "terra/<name>.png" where an image path goes and the engine makes the image itself, no file needed (addLayer · addGrass · model textures, anywhere an image is accepted)
 //   · a project file with the same path wins · 256 × 256 · terrain images tile seamlessly

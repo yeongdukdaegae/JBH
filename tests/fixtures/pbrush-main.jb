@@ -1,0 +1,32 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Terra call tra;
+// (0.10.1) tra.polyBrush — 오브젝트 모양으로 지형 깎기 (cut · fill · seat · stamp · 부드러움 0 = 직각 · 1 = 비탈 · 곡선)
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    tra.setTerrainFlat([0, 5, 0], [80, 30, 80], "land", [161, 161]);      // 평평한 땅 = 상자 바닥 (-10)
+    tra.raise("land", [0, 0], 4000, 10);                                     // 파낼 수 있게 거의 0 까지 올림 (반지름이 아주 커서 거의 고름)
+    oje.setCube([0, 2, 0], [4, 2, 4], "a", "#ff0000");                     // fill · 직각: 윗면 3 · 바로 옆은 0
+    tra.polyBrush("land", "a", "fill", [4, 0], 0, "linear");
+    oje.setCube([20, 2, 0], [4, 2, 4], "b", "#ff0000");                    // fill · 부드럽게 · 폭 4 linear: 가장자리 2 칸 밖 ≈ 3 의 절반쯤
+    tra.polyBrush("land", "b", "fill", [4, 0], 1, "linear");
+    oje.setSphere([-20, 0, 0], [4, 4, 4], "c", "#ff0000");                 // cut: 구 밑면 = -2
+    tra.polyBrush("land", "c", "cut", [2, 0], 1, "smooth");
+    oje.setShape([0, 0, 20], [4, 1, 4], "d", "cylinder", 24, "#ff0000");    // stamp: 두께 1 × 2
+    tra.polyBrush("land", "d", "stamp", [2, 2], 1, "round");
+    oje.setCube([20, 1, 20], [6, 0.2, 6], "e", "#ff0000");                 // seat · 값 -1 = 밑면 (0.9) 에서 1 아래
+    tra.polyBrush("land", "e", "seat", [3, -1], 0.5, "out");
+    var float call a0 = tra.heightAt("land", [0, 0]); var float call a1 = tra.heightAt("land", [3, 0]);
+    var float call b1 = tra.heightAt("land", [24, 0]);
+    var float call c0 = tra.heightAt("land", [-20, 0]);
+    var float call d0 = tra.heightAt("land", [0, 20]);
+    var float call e0 = tra.heightAt("land", [20, 20]);
+    print("pb fill " + [a0 > 2.9 && a0 < 3.1] + " " + [a1 < 0.05]);
+    print("pb soft " + [b1 > 0.8 && b1 < 2.2]);
+    print("pb cut " + [c0 < -1.8 && c0 > -2.1]);
+    print("pb stamp " + [d0 > 1.8 && d0 < 2.2]);
+    print("pb seat " + [e0 > -0.2 && e0 < 0]);
+    print("pb ok");
+    jaw.terminate();
+}

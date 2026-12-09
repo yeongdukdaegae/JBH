@@ -474,6 +474,12 @@ jobs:
           jdh new project PlantGame && cp tests/fixtures/plant-main.jb PlantGame/main.jb
           (cd PlantGame && timeout 120 jawbreaker . | tee ../plant-out.txt)
           bad=0; for e in 'plant dome [1]' 'plant ramp [1]' 'plant trig 1' 'plant count 30 30 0' 'plant rock [1]' 'plant bush [1]' 'plant real 16' 'plant trunk [1] [1]' 'plant grass ok' 'plant ok'; do grep -qxF "$e" plant-out.txt || { echo "✖ 없음 (Terra 심기): $e"; bad=1; }; done; exit $bad
+      - name: (0.10.1) Terra polyBrush (오브젝트 모양으로 깎기 · cut · fill · seat · stamp · 직각 / 비탈)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PbGame && cp tests/fixtures/pbrush-main.jb PbGame/main.jb
+          (cd PbGame && timeout 60 jawbreaker . | tee ../pb-out.txt)
+          bad=0; for e in 'pb fill [1] [1]' 'pb soft [1]' 'pb cut [1]' 'pb stamp [1]' 'pb seat [1]' 'pb ok'; do grep -qxF "$e" pb-out.txt || { echo "✖ 없음 (polyBrush): $e"; bad=1; }; done; exit $bad
       - name: (0.10.1) Fluwery 유체 투명도 (setClarity · 물 위 · 물속 · 끄기)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

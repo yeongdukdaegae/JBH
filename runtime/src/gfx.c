@@ -4670,7 +4670,7 @@ static int terCall(Node *c, Env *env, const char *n) {
         else { double s = numArg(c->args.v[3], env); if (!(s >= 0 && s <= 4)) RT(c->args.v[3], "키 배율은 0 ~ 4 입니다 (0 = 풀 없음 · 1 = 그대로 · 받은 값: %g)", s); ter_grass_scale(T, xz[0], xz[1], r, s); }
         redraw(); return S_OK;
     }
-    if (IS("clearArea") || IS("addScatter") || IS("setScatterRule") || IS("setScatterCollider") || IS("plant") || IS("clearScatter")) return scatCall(c, env, n, T);
+    if (IS("polyBrush") || IS("clearArea") || IS("addScatter") || IS("setScatterRule") || IS("setScatterCollider") || IS("plant") || IS("clearScatter")) return scatCall(c, env, n, T);
     RT(c, "Terra 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }
 /* ---- (0.10.1) Terra 흩뿌리기 (나무 · 바위 · 덤불) — 하나하나가 보통 3D 모델 오브젝트 "<지형>_<종류>_<n>" (그림 · 누르기 · obj.id.* 그대로)
@@ -4739,6 +4739,38 @@ static void scatPlace(Node *c, TerScat *S, Terra *T) {   /* 그 seed 로 처음�
     free(pt); S->rs = rs ^ 0x5bd1e995u; redraw();
 }
 static int scatCall(Node *c, Env *env, const char *n, Terra *T) {
+    if (IS("polyBrush")) {   /* (0.10.1) tra.polyBrush("지형", "오브젝트", "cut | fill | seat | stamp", [폭, 값], 부드러움, "곡선") — 오브젝트 모양으로 깎기 */
+        char *oid = strArg(c->args.v[1], env), *ty = strArg(c->args.v[2], env), *es = strArg(c->args.v[5], env); const char *ID = jb_in(oid); free(oid);
+        static const char *TY[] = {"cut", "fill", "seat", "stamp"}, *EA[] = {"linear", "smooth", "in", "out", "round"}; int t = -1, ea = -1;
+        for (int k = 0; k < 4; k++) if (!strcmp(ty, TY[k])) t = k; for (int k = 0; k < 5; k++) if (!strcmp(es, EA[k])) ea = k;
+        if (t < 0) { RT(c->args.v[2], "종류는 \"cut\" (파기) · \"fill\" (쌓기) · \"seat\" (앉히기) · \"stamp\" (찍기) 중 하나입니다 (받은 값: \"%s\")", ty); }
+        if (ea < 0) { RT(c->args.v[5], "곡선은 \"linear\" · \"smooth\" · \"in\" · \"out\" · \"round\" 중 하나입니다 (받은 값: \"%s\")", es); }
+        free(ty); free(es);
+        double pv[2]; mat12(c->args.v[3], env, pv); double sf = numArg(c->args.v[4], env);
+        if (!(pv[0] >= 0 && pv[0] <= 10000)) RT(c->args.v[3], "[폭, 값] 의 폭은 0 이상입니다 (받은 값: %g)", pv[0]);
+        if (!isfinite(pv[1])) RT(c->args.v[3], "[폭, 값] 의 값이 숫자가 아닙니다");
+        if (!(sf >= 0 && sf <= 1)) RT(c->args.v[4], "부드러움은 0 (직각) ~ 1 (부드러움) 입니다 (받은 값: %g)", sf);
+        Obj *o = obj_get(ID); if (!o || o->kind != OK_M3D || !o->m3 || !o->m3->model) RT(c->args.v[1], "'%s' 은(는) obJector 3D 오브젝트가 아닙니다", ID);
+        M3 *m = o->m3; JPoly *P = jp_new_mesh(m->model); if (!P || P->nt <= 0) { jp_free(P); RT(c->args.v[1], "'%s' 에 삼각형이 없습니다", ID); }
+        double pos[3] = {o->pos[0], o->pos[1], m->z}, sc[3] = {o->scale[0], o->scale[1], m->sz}; jp_update(P, pos, m->rot, sc);
+        /* 흩뿌린 것: 바뀌기 전 땅 높이를 기억 → 발자국 안은 지움 · 밖은 땅을 따라 옮김 */
+        double bx0 = 1e300, bx1 = -1e300, bz0 = 1e300, bz1 = -1e300; for (int k = 0; k < P->nt; k++) for (int e = 0; e < 3; e++) { bx0 = fmin(bx0, P->t[k][3 * e]); bx1 = fmax(bx1, P->t[k][3 * e]); bz0 = fmin(bz0, P->t[k][3 * e + 2]); bz1 = fmax(bz1, P->t[k][3 * e + 2]); }
+        double reach = pv[0] + 3 * fmax(T->dx, T->dz); int nS = 0, capS = 0; Obj **SO = NULL; double *SY = NULL;
+        for (int s = 0; s < nTSC; s++) { TerScat *S = TSC[s]; if (S->ter != T->id) continue;
+            for (int i = 0; i < S->n; i++) { Obj *so = obj_get(S->ids[i]); if (!so || !so->m3) continue; double x = so->pos[0], z = so->m3->z;
+                if (x < bx0 - reach || x > bx1 + reach || z < bz0 - reach || z > bz1 + reach) continue;
+                if (nS == capS) { capS = capS ? capS * 2 : 64; SO = jb_realloc(SO, capS * sizeof *SO); SY = jb_realloc(SY, capS * sizeof *SY); }
+                double y = 0, nn[3]; ter_at(T, x, z, &y, nn); SO[nS] = so; SY[nS++] = y; } }
+        int box[4]; unsigned char *mk = NULL; ter_poly_brush(T, (const double (*)[9])P->t, P->nt, t, pv[0], pv[1], sf, ea, box, &mk); jp_free(P);
+        int W = box[2] - box[0] + 1;
+        for (int i = 0; i < nS; i++) { Obj *so = SO[i]; double x = so->pos[0], z = so->m3->z, y = 0, nn[3];
+            int gi = (int)floor((x - T->lo[0]) / T->dx + 0.5) - box[0], gj = (int)floor((z - T->lo[2]) / T->dz + 0.5) - box[1];
+            if (t != 3 && mk && gi >= 0 && gj >= 0 && gi < W && gj <= box[3] - box[1] && mk[(size_t)gj * W + gi]) { so->pos[0] = -1e7; continue; }   /* 발자국 안 → 아래에서 지움 */
+            ter_at(T, x, z, &y, nn); if (fabs(y - SY[i]) > 1e-9) { double np[3] = {x, so->pos[1] + y - SY[i], z}; m3Set(so, 0, np); } }
+        for (int s = 0; s < nTSC; s++) { TerScat *S = TSC[s]; if (S->ter != T->id) continue; int w = 0;
+            for (int i = 0; i < S->n; i++) { Obj *so = obj_get(S->ids[i]); if (so && so->pos[0] == -1e7) { scatDelObj(S->ids[i]); continue; } S->ids[w++] = S->ids[i]; } S->n = w; }
+        free(SO); free(SY); redraw(); return S_OK;
+    }
     const char *ter = T->id;
     if (IS("clearArea")) {   /* 공터: 그 안의 흩뿌린 것 (모든 종류) 을 지우고 풀을 없앰 · 뒤에 다시 심어도 비워 둠 */
         double xz[2]; mat12(c->args.v[1], env, xz); double r = numArg(c->args.v[2], env);

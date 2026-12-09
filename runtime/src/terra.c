@@ -354,3 +354,82 @@ int ter_grass_gen(const Terra *T, int cx, int cz, float **out, double frac) {   
     }
     *out = R; return n;
 }
+/* ---------- (0.10.1) tra.polyBrush — obJector 오브젝트 모양으로 지형 깎기 ----------
+ *   tris = 오브젝트의 세계 삼각형 (9 값씩) → 격자 꼭짓점마다 그 위 · 아래 면 높이 (BOT · TOP · 발자국 = 둘 다 있는 칸)
+ *   type 0 cut (파기 · 밑면 − v 까지 내림) · 1 fill (쌓기 · 윗면 + v 까지 올림) · 2 seat (앉히기 · 밑면 + v 에 꼭 맞춤 = 파기 + 쌓기) · 3 stamp (찍기 · 두께 × v 만큼 더함)
+ *   둘레 비탈: 폭 = w × soft · 발자국 가장자리 (t = 0) → 폭 끝 (t = 1) 을 ease 곡선으로 원래 땅에 이음 — soft 0 = 비탈 없음 (직각 · 계단)
+ *   ease 0 linear · 1 smooth (S 자) · 2 in (가장자리 쪽 완만) · 3 out (바깥 쪽 완만) · 4 round (둥근 어깨)
+ *   box = 바뀐 칸 (i0 j0 i1 j1) · *mask = 발자국 (box 크기 · 다음 부름까지 씀) · 돌려줌 = 바뀐 칸 수 */
+static double pbEase(int e, double t) {
+    if (t <= 0) return 0; if (t >= 1) return 1;
+    switch (e) { case 1: return t * t * (3 - 2 * t); case 2: return t * t; case 3: return 1 - (1 - t) * (1 - t); case 4: return sqrt(1 - (1 - t) * (1 - t)); default: return t; }
+}
+int ter_poly_brush(Terra *T, const double (*tris)[9], int nt, int type, double w, double v, double soft, int ease, int *box, unsigned char **mask) {
+    static unsigned char *MK; static float *BOT, *TOP, *DD; static int *NI; static size_t cap;
+    double lo0 = 1e300, hi0 = -1e300, lo2 = 1e300, hi2 = -1e300, ylo = 1e300, yhi = -1e300;
+    if (nt <= 0) return 0;
+    for (int t = 0; t < nt; t++) for (int k = 0; k < 3; k++) { const double *p = tris[t] + 3 * k; lo0 = fmin(lo0, p[0]); hi0 = fmax(hi0, p[0]); lo2 = fmin(lo2, p[2]); hi2 = fmax(hi2, p[2]); ylo = fmin(ylo, p[1]); yhi = fmax(yhi, p[1]); }
+    int I0 = (int)floor((lo0 - T->lo[0]) / T->dx), I1 = (int)ceil((hi0 - T->lo[0]) / T->dx), J0 = (int)floor((lo2 - T->lo[2]) / T->dz), J1 = (int)ceil((hi2 - T->lo[2]) / T->dz);
+    if (I1 < 0 || J1 < 0 || I0 > T->nx - 1 || J0 > T->nz - 1) return 0;
+    double cs = fmin(T->dx, T->dz), bw = fmax(0, w) * fmax(0, fmin(1, soft));   /* 비탈 폭 (세계 단위) */
+    int E = (int)ceil(bw / cs) + 2; if (E > 512) E = 512;
+    int i0 = I0 - E, i1 = I1 + E, j0 = J0 - E, j1 = J1 + E; if (i0 < 0) i0 = 0; if (j0 < 0) j0 = 0; if (i1 > T->nx - 1) i1 = T->nx - 1; if (j1 > T->nz - 1) j1 = T->nz - 1;
+    int W = i1 - i0 + 1, Hh = j1 - j0 + 1; size_t n = (size_t)W * Hh;
+    if (cap < n) { cap = n; MK = jb_realloc(MK, n); BOT = jb_realloc(BOT, n * sizeof(float)); TOP = jb_realloc(TOP, n * sizeof(float)); DD = jb_realloc(DD, n * sizeof(float)); NI = jb_realloc(NI, n * sizeof(int)); }
+    for (size_t q = 0; q < n; q++) { BOT[q] = 1e30f; TOP[q] = -1e30f; MK[q] = 0; }
+    for (int t = 0; t < nt; t++) {   /* 삼각형을 위에서 내려다보고 격자 꼭짓점에 찍음 */
+        const double *a = tris[t], *b = tris[t] + 3, *c = tris[t] + 6;
+        double den = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (fabs(den) < 1e-12) continue;
+        int ia = (int)floor((fmin(a[0], fmin(b[0], c[0])) - T->lo[0]) / T->dx), ib = (int)ceil((fmax(a[0], fmax(b[0], c[0])) - T->lo[0]) / T->dx);
+        int ja = (int)floor((fmin(a[2], fmin(b[2], c[2])) - T->lo[2]) / T->dz), jb = (int)ceil((fmax(a[2], fmax(b[2], c[2])) - T->lo[2]) / T->dz);
+        if (ia < i0) ia = i0; if (ib > i1) ib = i1; if (ja < j0) ja = j0; if (jb > j1) jb = j1;
+        for (int j = ja; j <= jb; j++) for (int i = ia; i <= ib; i++) {
+            double x = T->lo[0] + i * T->dx, z = T->lo[2] + j * T->dz;
+            double l1 = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / den, l2 = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / den, l3 = 1 - l1 - l2;
+            if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
+            float y = (float)(l1 * a[1] + l2 * b[1] + l3 * c[1]); size_t q = (size_t)(j - j0) * W + (i - i0);
+            if (y < BOT[q]) BOT[q] = y; if (y > TOP[q]) TOP[q] = y; MK[q] = 1;
+        }
+    }
+    int any = 0; for (size_t q = 0; q < n; q++) if (MK[q]) { any = 1; break; }
+    if (!any) {   /* 칸보다 가는 오브젝트: 가운데 꼭짓점 하나 */
+        int i = (int)floor(((lo0 + hi0) / 2 - T->lo[0]) / T->dx + 0.5), j = (int)floor(((lo2 + hi2) / 2 - T->lo[2]) / T->dz + 0.5);
+        if (i < i0 || i > i1 || j < j0 || j > j1) return 0; size_t q = (size_t)(j - j0) * W + (i - i0); MK[q] = 1; BOT[q] = (float)ylo; TOP[q] = (float)yhi;
+    }
+    /* 가장 가까운 발자국 칸 (8 방향 두 번 훑기 · 가까운 씨앗 넘겨받기) */
+    for (size_t q = 0; q < n; q++) { NI[q] = MK[q] ? (int)q : -1; DD[q] = MK[q] ? 0 : 1e30f; }
+    #define PB_TRY(q, qq) do { int s_ = NI[qq]; if (s_ >= 0) { int si = s_ % W, sj = s_ / W; double ex = ((int)((q) % W) - si) * T->dx, ez = ((int)((q) / W) - sj) * T->dz; float dd = (float)sqrt(ex * ex + ez * ez); if (dd < DD[q]) { DD[q] = dd; NI[q] = s_; } } } while (0)
+    for (int pass = 0; pass < 2; pass++) {
+        for (int j = 0; j < Hh; j++) for (int i = 0; i < W; i++) { size_t q = (size_t)j * W + i; if (MK[q]) continue;
+            if (i > 0) PB_TRY(q, q - 1); if (j > 0) { PB_TRY(q, q - W); if (i > 0) PB_TRY(q, q - W - 1); if (i < W - 1) PB_TRY(q, q - W + 1); } }
+        for (int j = Hh - 1; j >= 0; j--) for (int i = W - 1; i >= 0; i--) { size_t q = (size_t)j * W + i; if (MK[q]) continue;
+            if (i < W - 1) PB_TRY(q, q + 1); if (j < Hh - 1) { PB_TRY(q, q + W); if (i < W - 1) PB_TRY(q, q + W + 1); if (i > 0) PB_TRY(q, q + W - 1); } }
+    }
+    #undef PB_TRY
+    /* 비탈 기준 높이: 발자국 가장자리 칸의 밑면 · 윗면을 가장자리를 따라 고름 (낮은 다각형 구 · 원기둥의 가장자리 면은 가팔라서 칸마다 높이가 튐 → 비탈에 가시) */
+    if (bw >= 0.5 * cs) for (int it = 0; it < 4; it++) for (int pass = 0; pass < 2; pass++) {
+        float *R = pass ? TOP : BOT;
+        for (int j = 0; j < Hh; j++) for (int i = 0; i < W; i++) { size_t q = (size_t)j * W + i; if (!MK[q]) continue;
+            int edge = i == 0 || j == 0 || i == W - 1 || j == Hh - 1 || !MK[q - 1] || !MK[q + 1] || !MK[q - W] || !MK[q + W]; if (!edge) { DD[q] = R[q]; continue; }
+            double sum = 0; int c = 0; for (int dj = -2; dj <= 2; dj++) for (int di = -2; di <= 2; di++) { int ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= W || jj >= Hh) continue; size_t r = (size_t)jj * W + ii; if (!MK[r]) continue;
+                int e2 = ii == 0 || jj == 0 || ii == W - 1 || jj == Hh - 1 || !MK[r - 1] || !MK[r + 1] || !MK[r - W] || !MK[r + W]; if (e2) { sum += R[r]; c++; } }
+            DD[q] = (float)(c ? sum / c : R[q]); }
+        for (size_t q = 0; q < n; q++) if (MK[q]) R[q] = DD[q];
+    }
+    for (size_t q = 0; q < n; q++) if (MK[q]) DD[q] = 0;   /* 거리 되돌림 (위에서 잠시 씀 · 바깥 칸은 그대로) */
+    int changed = 0;
+    for (int j = 0; j < Hh; j++) for (int i = 0; i < W; i++) {
+        size_t q = (size_t)j * W + i, g = (size_t)(j + j0) * T->nx + (i + i0); int s = NI[q]; if (s < 0) continue;
+        double h0 = T->lo[1] + T->h[g], d = DD[q], e;   /* e = 원래 땅 몫 (발자국 0 → 비탈 끝 1) */
+        if (MK[q]) e = 0; else if (bw < 0.5 * cs) e = 1; else e = pbEase(ease, (d - 0.5 * cs) / bw);   /* 폭이 반 칸보다 좁으면 비탈 없음 (직각) */
+        if (e >= 1) continue;
+        double rb = BOT[s], rt = TOP[s], y;
+        if (type == 0) { double tg = rb - v; y = fmin(h0, tg + (h0 - tg) * e); }
+        else if (type == 1) { double tg = rt + v; y = fmax(h0, tg + (h0 - tg) * e); }
+        else if (type == 2) { double tg = rb + v; y = tg + (h0 - tg) * e; }
+        else y = h0 + v * (rt - rb) * (1 - e);
+        if (fabs(y - h0) > 1e-6) { T->h[g] = clampH(T, y - T->lo[1]); changed++; }
+    }
+    if (changed) ter_dirty(T, i0, j0, i1, j1);
+    box[0] = i0; box[1] = j0; box[2] = i1; box[3] = j1; *mask = MK; return changed;
+}

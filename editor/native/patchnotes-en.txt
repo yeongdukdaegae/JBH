@@ -1,5 +1,6 @@
 0.10.1
 Added
+· tra.polyBrush("id", "object", "cut | fill | seat | stamp", [width, value], softness, "curve") — dig · raise · seat (hillside house pads) · stamp terrain with an obJector object · softness 0 = right angle (blocky) · 1 = full-width slope · curves linear · smooth · in · out · round · trees inside the footprint are removed, those on the slope follow the ground · example cabin now sits on a hillside pad
 · structure textures (Terra built-in images): "terra/logs.png" (log wall) · "terra/planks.png" · "terra/shingles.png" (wooden roof) · "terra/stone.png" (stone wall · foundation) — made like the terrain ones · seamless · near terrain chunks are baked sharper (GL 2048 · basic renderer 1024) · example cabin (forest cabin · stone foundation · dirt mound · dirt path)
 · Terra (Use Terra call tra; · a sub-library of obJector) — terrain: grayscale heightmaps (setTerrain · 8 · 16 bit) · Perlin-noise hills (setTerrainNoise) · flat ground (setTerrainFlat) · sculpting in code (raise · flatten · smooth · setHeight)
 · terrain texture layers 1 – 8 (addLayer): height · slope rules (setLayerRule) · splat images (setSplatMap) · painting (paint) · setTerrainColor

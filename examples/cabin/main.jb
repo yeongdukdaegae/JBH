@@ -72,7 +72,7 @@ run{
 
 
     // ── 숲속 오두막: 구조물을 지형에 어울리게 ──
-    //   자리 고르기 (flatten) → 공터 (clearArea · scaleGrass) → 둘레 흙 둔덕 (raise) · 밟힌 흙 · 흙길 (겹 5 = dirt 칠하기)
+    //   집터 (polyBrush seat) → 공터 (clearArea · scaleGrass) → 둘레 흙 둔덕 (raise) · 밟힌 흙 · 흙길 (겹 5 = dirt 칠하기)
     //   벽 · 지붕은 내장 그림 (terra/logs · planks · shingles · stone) — 텍스쳐는 되풀이되지 않아 1.4 단위 칸으로 나눠 면마다 입힘
     mag.importFile("terra/logs.png") save as ("terra/logs.png");
     mag.importFile("terra/planks.png") save as ("terra/planks.png");
@@ -81,8 +81,10 @@ run{
     mag.importFile("terra/bark.png") save as ("terra/bark.png");
     var float call cx = -160; var float call cz = 445;
     var float call gy = tra.heightAt("land", [cx, cz]);
-    tra.flatten("land", [cx, cz], 9, gy); tra.flatten("land", [cx, cz], 9, gy); tra.flatten("land", [cx, cz], 12, gy);   // 자리 고르기
-    tra.smooth("land", [cx, cz], 16, 0.5);
+    // 산비탈 자리: 오두막보다 조금 큰 판 (집터) 을 놓고 그 밑면에 땅을 맞춤 — 위쪽은 깎고 아래쪽은 쌓음 · 둘레 7 단위를 S 자 곡선으로 원래 비탈에 이음
+    oje.setCube([cx, gy - 0.1, cz + 0.8], [12, 0.2, 10], "pad", "#ffffff");
+    tra.polyBrush("land", "pad", "seat", [7, 0], 1, "smooth");
+    oje.removeObj("pad");
     tra.clearArea("land", [cx, cz], 16);
     tra.scaleGrass("land", [cx, cz], 16, 1);                             // 공터 풀은 되살림
     tra.scaleGrass("land", [cx, cz], 6.5, 0);                            // 오두막 둘레 = 맨흙                                   // 공터
