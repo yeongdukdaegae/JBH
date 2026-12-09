@@ -24,7 +24,7 @@
 // ── Planting: trees · bushes · rocks (scatter · 0.10.1) ──
 //   tra.addScatter("id", "kind", model, count, seed);   model = built-in "pine" · "oak" (broadleaf) · "bush" · "rock"
 //                                    · realistic trees "realoak" · "realbirch" · "realpine" · "realbush"
-//                                      = branching limbs + bark · leaf textures (built-in assets) · detailed up close (~2400 triangles) · a simpler version far away
+//                                      = branching limbs + bark · leaf textures (built-in assets) · detailed up close (~2400 triangles) · a simpler version far away · very far = one picture pre-drawn from 8 directions (2 triangles · built-in trees · bushes · rocks · only when not tilted)
 //                                    · a 3D model id (its scale · colors · textures are copied) · a model file (.obj · .gltf · .glb · .stl · .ply)
 //                                    · count 0 – 5000 · same seed = always the same spots · calling again with the same kind replants
 //                                    · planted items are ordinary 3D models — id = <terrain>_<kind>_<n> (e.g. land_pine_3) · built-ins vary their colors a little
