@@ -438,6 +438,7 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @lib	GLManager	lib			
 @lib	PageJaw	lib			
 @lib	Terra	lib			
+@lib	optix	lib			
 python	exec	func	("code")	exec("$0");	python · run Python code (read variables with py.get)
 python	eval	func	("expr")	eval("$0")	python · value of a Python expression
 python	set	func	("name", v)	set("$0", 0);	python · set a Python variable
@@ -523,3 +524,19 @@ Terra	setGrassHeight	builtin	("id", layer, [h0, h1])	setGrassHeight("$0", 1, [0.
 Terra	tintGrass	builtin	("id", [x, z], r, color, k)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · grass colour at a spot
 Terra	scaleGrass	builtin	("id", [x, z], r, scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · grass height scale at a spot
 Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · number planted
+Terra	addCave	builtin	("terrain", "id", cell)	addCave("", "$0", 0.5);	Terra · cave (inside a terrain · "" = rock world)
+Terra	addRockCave	builtin	("id", [x, y, z], [w, h, d], cell)	addRockCave("$0", [0, 0, 0], [40, 20, 40], 0.5);	Terra · rock-block cave (rock only inside the box)
+Terra	caveTunnel	builtin	("id", [[x, y, z], …], r, rough)	caveTunnel("$0", [[0, 0, 0], [10, -2, 0]], 1.5, 0.4);	Terra · tunnel through points
+Terra	caveRoom	builtin	("id", [x, y, z], [rx, ry, rz], rough)	caveRoom("$0", [0, 0, 0], [6, 3, 6], 0.4);	Terra · room with a flat floor
+Terra	cavePiece	builtin	("id", "kind", [x, y, z], [w, h, d], rotY)	cavePiece("$0", "hall", [0, 0, 0], [4, 3, 12], 0);	Terra · cave piece (room hall tunnel shaft ramp dome box pillar)
+Terra	caveCarve	builtin	("id", "obj", "cut", soft)	caveCarve("$0", "obj", "cut", 0.5);	Terra · carve / fill in an object's shape
+Terra	caveSystem	builtin	("id", [x, y, z], [w, h, d], seed, [rooms, branches], [rmin, rmax])	caveSystem("$0", [0, 0, 0], [90, 24, 90], 1, [8, 10], [1.6, 2.8]);	Terra · giant cave system (caverns + winding tunnels)
+Terra	caveSpikes	builtin	("id", seed, count, [min, max])	caveSpikes("$0", 1, 100, [0.8, 3]);	Terra · stalactites · stalagmites
+Terra	setCaveTexture	builtin	("id", "wall", "img.png", rep)	setCaveTexture("$0", "wall", "terra/rock.png", 4);	Terra · cave surface texture (wall floor ceiling)
+Terra	saveCave	builtin	("id", "file.cave", [lo], [hi])	saveCave("$0", "terrain/$0.cave", [-50, -50, -50], [50, 50, 50]);	Terra · save a box region
+Terra	dropCave	builtin	("id", [lo], [hi])	dropCave("$0", [-50, -50, -50], [50, 50, 50]);	Terra · unload a box region
+Terra	loadCave	builtin	("id", "file.cave")	loadCave("$0", "terrain/$0.cave");	Terra · load a saved cave
+Terra	caveAt	func	("id", [x, y, z]) → int	caveAt("$0", [0, 0, 0])	Terra · 1 when that point is carved air
+optix	setLight	builtin	([x, y, z], strength, color[, dir|"id", angle])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · light (point · direction + angle = spot)
+optix	clearLights	builtin	()	clearLights();	optix · remove all lights
+optix	setRayTrace	builtin	(bit)	setRayTrace(true);	optix · shadow rays on / off

@@ -53,6 +53,7 @@ Cave *cave_new(const char *id, Terra *T, double cs) {
 static double tsAt(const Terra *T, double x, double y, double z) { double h; if (!T || !ter_at(T, x, z, &h, NULL)) return -1e9; return h - y; }
 double cave_base(const Cave *C, double x, double y, double z) {
     if (C->T) return tsAt(C->T, x, y, z);
+    if (C->solid == 2) return 1e6;   /* 바위 월드 (tra.addCave("", …)) — 어디나 바위 */
     if (C->solid) { double p[3] = {x, y, z}, m = 1e30; for (int a = 0; a < 3; a++) m = fmin(m, C->bh[a] - fabs(p[a] - C->bc[a])); return m; }
     return -1e9;
 }

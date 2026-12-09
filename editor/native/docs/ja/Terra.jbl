@@ -89,6 +89,29 @@
 //     tra.setTerrain(…) · tra.setSplatMap(…) の行をクリップボードにコピー → コードの setTerrainNoise / setTerrainFlat の行と置き換えて貼り付けます
 //   · スプラット画像はレイヤー 1 ~ 4 のみ (レイヤー 5 ~ 8 の塗りは保存されません)
 //
+// ── 洞窟 (0.10.1 · 3D のセルを掘る · 地表を突き抜けると入口 · 壁 · 床 · 天井は jook と衝突) ──
+//   tra.addCave("地形", "洞窟", セル);          地形の中に洞窟 (セル = セルの大きさ 0.1 〜 8 · 小さいほど滑らか · 同じ id でもう一度呼ぶと空にする)
+//   tra.addCave("", "洞窟", セル);              岩の世界: 地形なしでどこも岩 — その中を掘る (洞窟だけのゲーム向け)
+//   tra.addRockCave("洞窟", [中心], [w, h, d], セル);   岩の塊ひとつ (箱の中だけ岩 · 外は空気なので他の場面と混ぜられる)
+//   tra.caveTunnel("洞窟", [[x, y, z], …], 半径, 粗さ);   点を結ぶトンネル (粗さ 0 〜 1 = 壁のでこぼこ)
+//   tra.caveRoom("洞窟", [x, y, z], [rx, ry, rz], 粗さ);    床が平らな部屋
+//   tra.cavePiece("洞窟", "種類", [x, y, z], [w, h, d], 回転y);   パーツ: room hall tunnel shaft ramp dome box pillar (pillar = 埋める)
+//   tra.caveCarve("洞窟", "オブジェクト", "cut | fill", 滑らかさ);     obJector オブジェクトの形で掘る / 埋める (オブジェクトは残る · fill は地上にも岩を足す)
+//   tra.caveSystem("洞窟", [中心], [w, h, d], シード, [大部屋の数, 枝の数], [トンネル半径 min, max]);
+//                                    巨大洞窟: 大部屋を曲がりくねったトンネルで結び、輪 · 行き止まりの枝 · 広い部屋には石柱 (最初の大部屋 = 中心 · 同じシード = 同じ洞窟)
+//   tra.caveSpikes("洞窟", シード, 数, [長さ min, max]);   鍾乳石 (天井) · 石筍 (床) · 触れ合うと石柱 (同じシード = 同じ場所)
+//   tra.setCaveTexture("洞窟", "wall | floor | ceiling", "画像", 繰り返し);   面の向きごとのテクスチャ ("" = 色だけ)
+//   tra.saveCave("洞窟", "ファイル.cave", [lo], [hi]);   箱と重なるチャンクだけをファイルに (分割保存 · 同じ実行中に loadCave で読み直せる)
+//   tra.dropCave("洞窟", [lo], [hi]);           箱と重なるチャンクを空にする (遠い区域を降ろす → 後で loadCave)
+//   tra.loadCave("洞窟", "terrain/洞窟.cave");   保存した洞窟を読み込む (ファイルにあるチャンクはファイルの値に)
+//   tra.caveAt("洞窟", [x, y, z])     → int    その場所が掘った空気なら 1
+//   tra.cave.洞窟.rooms               → list   大部屋の中心 [[x, y, z], …] (caveSystem · caveRoom)
+//   tra.cave.洞窟.roomSizes           → list   大部屋の大きさ [[rx, ry, rz], …]
+//   tra.cave.洞窟.roomCount           → int    大部屋の数
+//   · 見えない洞窟チャンク · 岩の陰の物体は描かない (洞窟の中では入口が見えるときだけ外の地形)
+//   · 洞窟を暗くして松明 · 懐中電灯で照らすには optix (Use optix call opx;) を使う
+//   · Emulator 編集欄 「地形ブラシ」 の 洞窟を掘る · 埋める → 「地形を保存」 = <洞窟>.cave + tra.loadCave の行
+//
 // ── 例 ──
 //   Use jawbreaker call jaw;
 //   Use obJector call oje;

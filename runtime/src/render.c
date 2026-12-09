@@ -1414,6 +1414,182 @@ static void softLatP(const Soft *sf, const double *q, int comp, double *x) {
 }
 /* 깨진 안쪽 면: 서로 다른 조각에 속한 이웃 마디 (i, j) 사이 — 두 마디 가운데의 평면에 조각마다 하나씩 (i 쪽은 j 를 향함 · j 쪽은 i 를 향함)
    보이는 것만: 뒷면 · 아직 붙어 있어 서로 가리는 면 (두 쪽 꼭짓점이 거의 같은 자리) · 그리기 범위 밖은 넣지 않음 · 색 = 오브젝트 색을 조금 어둡게 (속살) */
+/* (0.10.1) optix 빛 (opx.setLight) — 그 프레임의 풀이: 방향 (비출 모델) · 원뿔 · 닿는 거리 */
+typedef struct { double p[3], c[3], s, r2, d[3], c0, c1; int spot; } OLx;
+static OLx OLV[OPX_MAX]; static int nOLV; static unsigned OLKEY;
+static void opxFrame(void) {
+    nOLV = 0; unsigned key = 2166136261u;
+    for (int i = 0; i < nOPX; i++) { const OpxL *L = &OPX[i]; OLx *o = &OLV[nOLV]; memset(o, 0, sizeof *o);
+        memcpy(o->p, L->p, sizeof o->p); memcpy(o->c, L->c, sizeof o->c); o->s = L->s; double r = 24 * sqrt(L->s); o->r2 = r * r;
+        if (L->spot) { o->spot = 1; memcpy(o->d, L->d, sizeof o->d);
+            if (L->aim[0]) { Obj *t = gfx_obj(jb_in(L->aim)); if (t && t->m3) { double d[3] = {t->pos[0] - L->p[0], t->pos[1] - L->p[1], t->m3->z - L->p[2]}, l = sqrt(dot3(d, d)); if (l > 1e-9) for (int q = 0; q < 3; q++) o->d[q] = d[q] / l; } else { o->d[0] = 0; o->d[1] = -1; o->d[2] = 0; } }
+            double h = L->ang / 2 * M_PI / 180; o->c0 = cos(h); o->c1 = cos(h * 0.7); }
+        const unsigned char *b = (const unsigned char *)o; for (size_t q = 0; q < sizeof *o; q++) key = (key ^ b[q]) * 16777619u;
+        nOLV++; }
+    OLKEY = (key ^ (unsigned)CAVE_VER * 2654435761u) | 1;
+    if (getenv("JDH_OPXDBG")) { static int n_; if (n_++ < 2) for (int i = 0; i < nOLV; i++) fprintf(stderr, "[opx] %d p %.1f %.1f %.1f s %.2f c %.2f %.2f %.2f spot %d d %.2f %.2f %.2f c0 %.2f\n", i, OLV[i].p[0], OLV[i].p[1], OLV[i].p[2], OLV[i].s, OLV[i].c[0], OLV[i].c[1], OLV[i].c[2], OLV[i].spot, OLV[i].d[0], OLV[i].d[1], OLV[i].d[2], OLV[i].c0); }
+}
+static double opxF(const OLx *L, const double *w, const double *nn) {   /* 2.4 세기 × max(0, n·l) / (1 + d² / (16 세기)) × 끝으로 갈수록 0 (닿는 거리 24 √세기) × 원뿔 */
+    double d[3] = {L->p[0] - w[0], L->p[1] - w[1], L->p[2] - w[2]}, dd = dot3(d, d); if (dd > L->r2) return 0;
+    double dl = sqrt(dd), f = dl < 1e-9 ? 1 : fmax(0, dot3(nn, d) / dl); if (f <= 0) return 0;
+    double k = 1 - dd / L->r2; f *= 2.4 * L->s / (1 + dd / (16 * L->s)) * k * k;
+    if (L->spot && dl > 1e-9) { double ca = -dot3(d, L->d) / dl; if (ca <= L->c0) return 0; if (ca < L->c1) { double t = (ca - L->c0) / (L->c1 - L->c0); f *= t * t * (3 - 2 * t); } }
+    return f;
+}
+static void opxAdd(const double *w, const double *nn, const float *vis, double *lc) {
+    for (int L = 0; L < nOLV; L++) { if (vis && vis[L] <= 0) continue; double f = opxF(&OLV[L], w, nn); if (f <= 0) continue; if (vis) f *= vis[L]; for (int q = 0; q < 3; q++) lc[q] += f * OLV[L].c[q]; }
+}
+/* ---- (0.10.1) opx.setRayTrace(1): 그림자 광선 — 빛 → 점 선분이 동굴 바위 · 지형 · 3D 모델 삼각형에 막히는지
+   최적화 (켰을 때 기준): 빛이 닿는 거리 안의 모델만 · 균일 격자 + 3D DDA + 메일박스 · 가리개가 그대로면 격자 다시 쓰기 · 결과는 꼭짓점마다 캐시 (빛 · 가리개 · 동굴이 바뀔 때만) ---- */
+typedef struct { float a[3], e1[3], e2[3]; } RTri;
+static RTri *RTT; static int RTn, RTcap; static unsigned *RTmb, RTstamp; static int *RTcs, *RTci, RTnc, RTnci, RTnciCap; static int RTg[3]; static double RTo[3], RTh; static unsigned RTKEY, SHKEY; static int DBG_SV, DBG_SL, DBG_DV, DBG_PL; static double DBG_T[4];
+static void rtAdd(const double *A, const double *B, const double *C) {
+    if (RTn == RTcap) { RTcap = RTcap ? RTcap * 2 : 4096; RTT = jb_realloc(RTT, sizeof(RTri) * RTcap); }
+    RTri *t = &RTT[RTn++]; for (int q = 0; q < 3; q++) { t->a[q] = (float)A[q]; t->e1[q] = (float)(B[q] - A[q]); t->e2[q] = (float)(C[q] - A[q]); }
+}
+/* 움직이는 가리개 (최근 20 프레임 안에 자리 · 회전 · 크기가 바뀐 모델) 는 격자에 넣지 않고 따로: 공 둘레로 먼저 거른 뒤 삼각형 — 멈춘 것들의 캐시를 깨지 않음 */
+typedef struct { double c[3], r, sc[3], sr; int t0, t1; } RDy;   /* c · r = 이 프레임 공 둘레 · sc · sr = 움직이는 범위 (미리 잡음) */
+static unsigned DYNGEN; static int DYNON = 1;
+static RDy *RDY; static int nRDY, capRDY; static RTri *RDT; static int nRDT, capRDT;
+/* 바뀐 가리개 기록 (멈춘 무리에 들어오거나 나감 · 공 둘레) — 캐시는 그 둘레를 지나는 꼭짓점 · 빛만 다시 셈 (전부 다시는 빛 · 동굴이 바뀔 때만) */
+typedef struct { double c[3], r; } REv; static REv REV[64]; static unsigned REVN, RTFULL; static int RTprevNos;
+static void rtEvent(const double *c, double r) { REv *e = &REV[REVN % 64]; memcpy(e->c, c, sizeof e->c); e->r = r; REVN++; }
+static int rtEvHits(unsigned from, const double *a, const double *b) {   /* from 뒤의 기록 중 선분 a → b 가 지나는 것이 있는지 (-1 = 너무 많음) */
+    if (REVN - from > 64) return -1;
+    double ab[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, ll = dot3(ab, ab) + 1e-12;
+    for (unsigned k = from; k != REVN; k++) { const REv *e = &REV[k % 64]; double ac[3] = {e->c[0] - a[0], e->c[1] - a[1], e->c[2] - a[2]}, t = fmax(0, fmin(1, dot3(ac, ab) / ll)), d[3] = {ac[0] - ab[0] * t, ac[1] - ab[1] * t, ac[2] - ab[2] * t};
+        if (dot3(d, d) < e->r * e->r) return 1; }
+    return 0;
+}
+#define RT_STILL 300   /* ms — 이만큼 그대로면 멈춘 가리개 (격자 · 캐시) */
+static void rtBuild(DrawList *dl) {
+    nRDY = 0; nRDT = 0; DYNGEN = 2166136261u;
+    if (!OPX_RT || !nOLV) { RTn = 0; SHKEY = OLKEY; return; }
+    double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30};
+    for (int L = 0; L < nOLV; L++) { double r = sqrt(OLV[L].r2); for (int q = 0; q < 3; q++) { lo[q] = fmin(lo[q], OLV[L].p[q] - r); hi[q] = fmax(hi[q], OLV[L].p[q] + r); } }
+    unsigned key = 2166136261u; static Obj **OS; static int osCap; int nos = 0, joins = 0;
+    for (int i = 0; i < dl->n; i++) { Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->off || o->alpha == 0 || o->ter || o->gas || o->m3->model->cave || o->m3->model->nv < 3) continue;
+        M3 *m = o->m3; if (m->model->rad <= 0) { double r2 = 0; for (int v = 0; v < m->model->nv; v++) r2 = fmax(r2, dot3(m->model->v[v], m->model->v[v])); m->model->rad = sqrt(r2); }   /* 반지름이 없는 모델 (기본 도형 등) */
+        double s3[3] = {o->scale[0], o->scale[1], m->sz}, P[3] = {o->pos[0], o->pos[1], m->z}, R = m->model->rad * fmax(fabs(s3[0]), fmax(fabs(s3[1]), fabs(s3[2])));
+        int in = 1; for (int q = 0; q < 3; q++) if (P[q] + R < lo[q] || P[q] - R > hi[q]) in = 0; if (!in) continue;
+        double h[10] = {P[0], P[1], P[2], s3[0], s3[1], s3[2], m->rot[0], m->rot[1], m->rot[2], (double)(size_t)m->model};
+        unsigned hh = 2166136261u; const unsigned char *b = (const unsigned char *)h; for (size_t q = 0; q < sizeof h; q++) hh = (hh ^ b[q]) * 16777619u;
+        int nowMs = (int)(long long)perf_now(); if (hh != m->rtH) { m->rtH = hh; m->rtStill = nowMs; }
+        int mov = nowMs - m->rtStill < RT_STILL;
+        if (mov && m->rtIn) { double c[3] = {m->rtS[0], m->rtS[1], m->rtS[2]}; rtEvent(c, m->rtS[3]); m->rtIn = 0; joins--; }   /* 멈춘 무리에서 나감 */
+        if (!mov && !m->rtIn) { rtEvent(P, R * 1.01 + 1e-6); m->rtIn = 1; for (int q = 0; q < 3; q++) m->rtS[q] = (float)P[q]; m->rtS[3] = (float)(R * 1.01 + 1e-6); joins++; }   /* 들어옴 */
+        if (mov) {   /* 움직이는 중: 따로 (이 프레임 삼각형) */
+            Model3 *md = m->model; if (nRDY == capRDY) { capRDY = capRDY ? capRDY * 2 : 32; RDY = jb_realloc(RDY, sizeof(RDy) * capRDY); }
+            RDy *y = &RDY[nRDY++]; memcpy(y->c, P, sizeof y->c); y->r = R * 1.01 + 1e-6; y->t0 = nRDT;
+            {   /* 움직이는 범위: 지난 프레임 이동으로 앞을 내다봐 공 하나 · 벗어날 때만 다시 (그동안 그림자 꼭짓점 목록을 그대로 씀) */
+                double v[3] = {P[0] - m->swP[0], P[1] - m->swP[1], P[2] - m->swP[2]}, sp = sqrt(dot3(v, v)); if (m->swR <= 0 || sp > R + 2) sp = 0, v[0] = v[1] = v[2] = 0;   /* 처음 · 순간이동은 속도 없음 */
+                memcpy(m->swP, P, sizeof m->swP);
+                double e[3] = {P[0] - m->swC[0], P[1] - m->swC[1], P[2] - m->swC[2]};
+                if (m->swR <= 0 || sqrt(dot3(e, e)) + R * 1.01 > m->swR) {   /* 벗어남: 앞으로 갈 공 (이동 × 6 프레임 앞) 과 지금까지의 범위를 합쳐 키움 — 왔다갔다 하는 움직임은 곧 범위 안에 머묾 · 너무 커지면 (24 넘게) 새로 */
+                    double nc[3], nr = R * 1.05 + fmin(sp * 12, R + 4) + 0.3; for (int q = 0; q < 3; q++) nc[q] = P[q] + v[q] * 6;
+                    if (m->swR > 0) { double dd[3] = {nc[0] - m->swC[0], nc[1] - m->swC[1], nc[2] - m->swC[2]}, dl = sqrt(dot3(dd, dd));
+                        if (dl + nr > m->swR) { double ur = (dl + nr + m->swR) / 2; if (ur <= 3 * R + 6) { double f = dl > 1e-12 ? (ur - m->swR) / dl : 0; for (int q = 0; q < 3; q++) nc[q] = m->swC[q] + dd[q] * f; nr = ur; } } else { memcpy(nc, m->swC, sizeof nc); nr = m->swR; } }
+                    memcpy(m->swC, nc, sizeof nc); m->swR = nr; m->swG++; }
+                memcpy(y->sc, m->swC, sizeof y->sc); y->sr = m->swR; DYNGEN = (DYNGEN ^ (unsigned)(size_t)m ^ m->swG * 2654435761u) * 16777619u; }
+            double D = M_PI / 180, cx = cos(m->rot[0] * D), sx = sin(m->rot[0] * D), cy = cos(m->rot[1] * D), sy = sin(m->rot[1] * D), cz = cos(m->rot[2] * D), sz = sin(m->rot[2] * D);
+            static double (*DV)[3]; static int dvCap; if (md->nv > dvCap) { dvCap = md->nv + 256; DV = jb_realloc(DV, sizeof(double) * 3 * dvCap); }
+            for (int v = 0; v < md->nv; v++) { double x = md->v[v][0] * s3[0], yy = md->v[v][1] * s3[1], z = md->v[v][2] * s3[2], t;
+                t = x * cz - yy * sz; yy = x * sz + yy * cz; x = t; t = yy * cx - z * sx; z = yy * sx + z * cx; yy = t; t = x * cy + z * sy; z = -x * sy + z * cy; x = t;
+                DV[v][0] = x + P[0]; DV[v][1] = yy + P[1]; DV[v][2] = z + P[2]; }
+            for (int pp = 0; pp < md->np; pp++) { Part3 *pt = &md->p[pp]; for (int t = 0; t < pt->ntri; t++) { if (nRDT == capRDT) { capRDT = capRDT ? capRDT * 2 : 1024; RDT = jb_realloc(RDT, sizeof(RTri) * capRDT); }
+                RTri *T = &RDT[nRDT++]; const double *A = DV[pt->t[t][0]], *B = DV[pt->t[t][1]], *C = DV[pt->t[t][2]]; for (int q = 0; q < 3; q++) { T->a[q] = (float)A[q]; T->e1[q] = (float)(B[q] - A[q]); T->e2[q] = (float)(C[q] - A[q]); } } }
+            y->t1 = nRDT; continue; }
+        key = (key ^ hh) * 16777619u;
+        if (nos == osCap) { osCap = osCap ? osCap * 2 : 256; OS = jb_realloc(OS, sizeof(Obj *) * osCap); } OS[nos++] = o; }
+    key ^= (unsigned)nos * 2246822519u;
+    if (nos != RTprevNos + joins) RTFULL++;   /* 기록되지 않은 변화 (지워짐 · 빛 범위 밖으로) → 전부 다시 */
+    RTprevNos = nos;
+    SHKEY = (OLKEY * 31u) ^ (RTFULL * 0x9e3779b9u) ^ 0x5bd1e995u; if (!SHKEY) SHKEY = 1;
+    if (key == RTKEY && RTn) return; RTKEY = key; RTn = 0;
+    static double (*WV)[3]; static int wvCap;
+    double blo[3] = {1e30, 1e30, 1e30}, bhi[3] = {-1e30, -1e30, -1e30};
+    for (int k = 0; k < nos; k++) { Obj *o = OS[k]; M3 *m = o->m3; Model3 *md = m->model;
+        if (md->nv > wvCap) { wvCap = md->nv + 1024; WV = jb_realloc(WV, sizeof(double) * 3 * wvCap); }
+        double s3[3] = {o->scale[0], o->scale[1], m->sz}, D = M_PI / 180, cx = cos(m->rot[0] * D), sx = sin(m->rot[0] * D), cy = cos(m->rot[1] * D), sy = sin(m->rot[1] * D), cz = cos(m->rot[2] * D), sz = sin(m->rot[2] * D);
+        for (int v = 0; v < md->nv; v++) { double x = md->v[v][0] * s3[0], y = md->v[v][1] * s3[1], z = md->v[v][2] * s3[2], t;
+            t = x * cz - y * sz; y = x * sz + y * cz; x = t; t = y * cx - z * sx; z = y * sx + z * cx; y = t; t = x * cy + z * sy; z = -x * sy + z * cy; x = t;
+            WV[v][0] = x + o->pos[0]; WV[v][1] = y + o->pos[1]; WV[v][2] = z + m->z; for (int q = 0; q < 3; q++) { blo[q] = fmin(blo[q], WV[v][q]); bhi[q] = fmax(bhi[q], WV[v][q]); } }
+        for (int p = 0; p < md->np; p++) { Part3 *pt = &md->p[p]; for (int t = 0; t < pt->ntri; t++) rtAdd(WV[pt->t[t][0]], WV[pt->t[t][1]], WV[pt->t[t][2]]); } }
+    if (!RTn) return;
+    for (int q = 0; q < 3; q++) { blo[q] = fmax(blo[q], lo[q]) - 0.01; bhi[q] = fmin(bhi[q], hi[q]) + 0.01; if (bhi[q] <= blo[q]) bhi[q] = blo[q] + 0.02; }
+    double ext = fmax(bhi[0] - blo[0], fmax(bhi[1] - blo[1], bhi[2] - blo[2]));
+    RTh = fmax(ext / 64, cbrt((bhi[0] - blo[0]) * (bhi[1] - blo[1]) * (bhi[2] - blo[2]) / (RTn * 2.0 + 1)));   /* 칸 하나에 삼각형 몇 개 · 한 축 64 칸까지 */
+    for (int q = 0; q < 3; q++) { RTo[q] = blo[q]; RTg[q] = (int)ceil((bhi[q] - blo[q]) / RTh); if (RTg[q] < 1) RTg[q] = 1; if (RTg[q] > 64) RTg[q] = 64; }
+    RTnc = RTg[0] * RTg[1] * RTg[2]; RTcs = jb_realloc(RTcs, sizeof(int) * (RTnc + 1)); memset(RTcs, 0, sizeof(int) * (RTnc + 1));
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass) { for (int c = 0; c < RTnc; c++) RTcs[c + 1] += RTcs[c]; RTnci = RTcs[RTnc]; if (RTnci > RTnciCap) { RTnciCap = RTnci + 4096; RTci = jb_realloc(RTci, sizeof(int) * RTnciCap); } }
+        static int *fill; static int fillCap; if (pass) { if (RTnc > fillCap) { fillCap = RTnc + 256; fill = jb_realloc(fill, sizeof(int) * fillCap); } memcpy(fill, RTcs, sizeof(int) * RTnc); }
+        for (int t = 0; t < RTn; t++) { RTri *T = &RTT[t]; int c0[3], c1[3];
+            for (int q = 0; q < 3; q++) { double a = T->a[q], b = a + T->e1[q], c = a + T->e2[q], mn = fmin(a, fmin(b, c)), mx = fmax(a, fmax(b, c));
+                c0[q] = (int)floor((mn - RTo[q]) / RTh); c1[q] = (int)floor((mx - RTo[q]) / RTh); if (c0[q] < 0) c0[q] = 0; if (c1[q] >= RTg[q]) c1[q] = RTg[q] - 1; if (c1[q] < c0[q]) goto next; }
+            for (int k = c0[2]; k <= c1[2]; k++) for (int j = c0[1]; j <= c1[1]; j++) for (int i = c0[0]; i <= c1[0]; i++) { int c = i + RTg[0] * (j + RTg[1] * k); if (pass) RTci[fill[c]++] = t; else RTcs[c + 1]++; }
+            next:; } }
+    RTmb = jb_realloc(RTmb, sizeof(unsigned) * RTn); memset(RTmb, 0, sizeof(unsigned) * RTn); RTstamp = 0;
+}
+static int rtTri(const RTri *T, const double *o, const double *d, double tmin, double tmax) {   /* Möller–Trumbore */
+    double p[3] = {d[1] * T->e2[2] - d[2] * T->e2[1], d[2] * T->e2[0] - d[0] * T->e2[2], d[0] * T->e2[1] - d[1] * T->e2[0]}, det = T->e1[0] * p[0] + T->e1[1] * p[1] + T->e1[2] * p[2];
+    if (fabs(det) < 1e-12) return 0; double inv = 1 / det, s[3] = {o[0] - T->a[0], o[1] - T->a[1], o[2] - T->a[2]}, u = (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) * inv; if (u < 0 || u > 1) return 0;
+    double q[3] = {s[1] * T->e1[2] - s[2] * T->e1[1], s[2] * T->e1[0] - s[0] * T->e1[2], s[0] * T->e1[1] - s[1] * T->e1[0]}, v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) * inv; if (v < 0 || u + v > 1) return 0;
+    double t = (T->e2[0] * q[0] + T->e2[1] * q[1] + T->e2[2] * q[2]) * inv; return t > tmin && t < tmax;
+}
+static int rtHit(const double *a, const double *b) {   /* a = 빛 (빛 둘레 0.3 안은 무시 · 횃불 모델 안의 빛) · b = 점 (끝 0.03 무시) */
+    if (!RTn) return 0;
+    double d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, L = sqrt(dot3(d, d)); if (L < 0.35) return 0; for (int q = 0; q < 3; q++) d[q] /= L;
+    double t0 = 0.3, t1 = L - 0.03, ta = t0, tb = t1;   /* 격자 상자와 자름 */
+    for (int q = 0; q < 3; q++) { double lo = RTo[q], hi = RTo[q] + RTg[q] * RTh;
+        if (fabs(d[q]) < 1e-12) { if (a[q] < lo || a[q] > hi) return 0; continue; }
+        double u = (lo - a[q]) / d[q], v = (hi - a[q]) / d[q]; if (u > v) { double w = u; u = v; v = w; } if (u > ta) ta = u; if (v < tb) tb = v; }
+    if (ta > tb) return 0;
+    if (++RTstamp == 0) { memset(RTmb, 0, sizeof(unsigned) * RTn); RTstamp = 1; }
+    double p[3]; int c[3], st[3]; double tM[3], tD[3];
+    for (int q = 0; q < 3; q++) { p[q] = a[q] + d[q] * (ta + 1e-9); c[q] = (int)floor((p[q] - RTo[q]) / RTh); if (c[q] < 0) c[q] = 0; if (c[q] >= RTg[q]) c[q] = RTg[q] - 1;
+        st[q] = d[q] > 0 ? 1 : -1; double nb = RTo[q] + (c[q] + (d[q] > 0)) * RTh; tM[q] = fabs(d[q]) < 1e-12 ? 1e30 : (nb - a[q]) / d[q]; tD[q] = fabs(d[q]) < 1e-12 ? 1e30 : RTh / fabs(d[q]); }
+    for (int guard = 0; guard < 512; guard++) {
+        int cell = c[0] + RTg[0] * (c[1] + RTg[1] * c[2]);
+        for (int k = RTcs[cell]; k < RTcs[cell + 1]; k++) { int t = RTci[k]; if (RTmb[t] == RTstamp) continue; RTmb[t] = RTstamp; if (rtTri(&RTT[t], a, d, t0, t1)) return 1; }
+        int ax = tM[0] < tM[1] ? (tM[0] < tM[2] ? 0 : 2) : (tM[1] < tM[2] ? 1 : 2); if (tM[ax] > tb) break;
+        c[ax] += st[ax]; if (c[ax] < 0 || c[ax] >= RTg[ax]) break; tM[ax] += tD[ax];
+    }
+    return 0;
+}
+static int rtDyn(const double *a, const double *b) {   /* 움직이는 가리개: 선분 a (빛) → b 가 공 둘레에 닿을 때만 삼각형 */
+    if (!nRDY) return 0;
+    double d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, L = sqrt(dot3(d, d)); if (L < 0.35) return 0; for (int q = 0; q < 3; q++) d[q] /= L;
+    for (int k = 0; k < nRDY; k++) { const RDy *y = &RDY[k]; double e[3] = {y->c[0] - a[0], y->c[1] - a[1], y->c[2] - a[2]}, t = dot3(e, d); if (t < -y->r || t > L + y->r) continue;
+        double c2 = dot3(e, e) - t * t; if (c2 > y->r * y->r) continue;
+        for (int i = y->t0; i < y->t1; i++) if (rtTri(&RDT[i], a, d, 0.3, L - 0.03)) return 1; }
+    return 0;
+}
+static inline float opxVb(const unsigned long long *bits, int v, int L, const double *w) {   /* 꼭짓점 v 의 빛 L 보임 = 캐시 (멈춘 것) && 움직이는 가리개 없음 */
+    if (!((bits[v] >> L) & 1)) return 0;
+    if (nRDY && DYNON) { double a[3], d[3] = {OLV[L].p[0] - w[0], OLV[L].p[1] - w[1], OLV[L].p[2] - w[2]}, l = sqrt(dot3(d, d)) + 1e-12; for (int q = 0; q < 3; q++) a[q] = w[q] + d[q] / l * 0.08; if (rtDyn(OLV[L].p, a)) return 0; }
+    return 1;
+}
+static int opxShadow(const OLx *L, const double *p) {   /* 1 = 그림자 */
+    if (nCAVES && cave_blocked(L->p, p)) return 1;
+    for (int t = 0; t < nTERS; t++) { Terra *T = TERS[t]; if (T && T->o && !T->o->dead && ter_occluded(T, L->p, p)) return 1; }
+    return rtHit(L->p, p);
+}
+static void opxVisPt(const double *w, const double *n, float *vis) {   /* 점 하나의 빛마다 보임 (0 · 1) · n = 띄울 방향 (없으면 빛 쪽으로) */
+    for (int L = 0; L < nOLV; L++) { double d[3] = {OLV[L].p[0] - w[0], OLV[L].p[1] - w[1], OLV[L].p[2] - w[2]}, dd = dot3(d, d); if (dd > OLV[L].r2) { vis[L] = 0; continue; }
+        double dl = sqrt(dd), a[3]; for (int q = 0; q < 3; q++) a[q] = w[q] + (n ? n[q] * 0.08 : d[q] / (dl + 1e-12) * 0.08);
+        vis[L] = opxShadow(&OLV[L], a) ? 0 : 1; }   /* 멈춘 가리개만 (움직이는 것은 opxVb 에서) */
+}
+static void opxTerVis(const Terra *T, int q, const double *w, const double *n, float *vis) {   /* 지형 꼭짓점: 빛 보임 캐시 (꼭짓점마다 열쇠 · 닿는 거리 안만 셈) */
+    static struct { const Terra *T; unsigned long long *m; unsigned *k, *e; size_t n; } C[8]; int c = -1; size_t N = (size_t)T->nx * T->nz;
+    for (int i = 0; i < 8; i++) if (C[i].T == T && C[i].n == N) { c = i; break; }
+    if (c < 0) { for (int i = 0; i < 8; i++) if (!C[i].T || C[i].n != (size_t)C[i].T->nx * C[i].T->nz) { c = i; break; } if (c < 0) c = 0;
+        free(C[c].m); free(C[c].k); free(C[c].e); C[c].T = T; C[c].n = N; C[c].m = jb_alloc(sizeof(unsigned long long) * N); C[c].k = jb_calloc(sizeof(unsigned) * N); C[c].e = jb_calloc(sizeof(unsigned) * N); }
+    int redo = C[c].k[q] != SHKEY;
+    if (!redo && C[c].e[q] != REVN) { for (int L = 0; L < nOLV && !redo; L++) if (rtEvHits(C[c].e[q], OLV[L].p, w)) redo = 1; if (!redo) C[c].e[q] = REVN; }
+    if (redo) { C[c].e[q] = REVN; opxVisPt(w, n, vis); unsigned long long b = 0; for (int L = 0; L < nOLV; L++) if (vis[L] > 0) b |= 1ull << L; C[c].m[q] = b; C[c].k[q] = SHKEY; }
+    for (int L = 0; L < nOLV; L++) vis[L] = opxVb(&C[c].m[q], 0, L, w);
+}
 static void fracFaces(Obj *o, const Soft *sf, const XF3 *xf, int ground, int nLO, Obj **LO) {
     int N0 = softN(sf, 0), N1 = softN(sf, 1), st[3] = {1, N0, N0 * N1}; const int *na = sf->na; int r, g, b; hexRGB(o->color, &r, &g, &b);
     int al = o->alpha >= 0 ? o->alpha : 255;
@@ -1465,6 +1641,7 @@ static void fracFaces(Obj *o, const Soft *sf, const XF3 *xf, int ground, int nLO
                         double f = dl_ < 1e-9 ? 1 : fmax(0, dot3(nn, d) / dl_); f *= lo->m3->lightK / (1 + dd / 16);
                         for (int qq = 0; qq < 3; qq++) lc[qq] += f * lo->m3->lightC[qq];
                     }
+                    if (nOLV) opxAdd(ctr, nn, NULL, lc);
                     SDL_Color col = {(Uint8)fmin(255, r * 0.8 * lc[0]), (Uint8)fmin(255, g * 0.8 * lc[1]), (Uint8)fmin(255, b * 0.8 * lc[2]), (Uint8)al};
                     if (Cq[ia][2] > NEAR3 && Cq[ib][2] > NEAR3 && Cq[ic][2] > NEAR3) {
                         if (nH3 == capH3) { capH3 = capH3 ? capH3 * 2 : 256; H3 = jb_realloc(H3, sizeof(Hit3) * capH3); }
@@ -2086,6 +2263,7 @@ static void terHoleBlock(Terra *T, int ia, int ja, int cw, int chh, double tr, i
             double li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)), l3[3] = {li, li, li};
             for (int L = 0; L < nLO; L++) { Obj *lo = LO[L]; double e[3] = {lo->pos[0] - w[0], lo->pos[1] - w[1], lo->m3->z - w[2]}, ee = dot3(e, e), el = sqrt(ee);
                 double f = el < 1e-9 ? 1 : fmax(0, dot3(nn, e) / el); f *= lo->m3->lightK / (1 + ee / 16); for (int q = 0; q < 3; q++) l3[q] += f * lo->m3->lightC[q]; }
+            if (nOLV) { float tv[OPX_MAX]; if (OPX_RT) opxVisPt(w, nn, tv); opxAdd(w, nn, OPX_RT ? tv : NULL, l3); }
             for (int q = 0; q < 3; q++) v->l[q] = (float)l3[q];
         }
         for (int b = 0; b < SS; b++) for (int a = 0; a < SS; a++) {
@@ -2156,6 +2334,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
                 Obj *lo = LO[L]; double e[3] = {lo->pos[0] - w[0], lo->pos[1] - w[1], lo->m3->z - w[2]}, ee = dot3(e, e), el = sqrt(ee);
                 double f = el < 1e-9 ? 1 : fmax(0, dot3(nn, e) / el); f *= lo->m3->lightK / (1 + ee / 16); for (int qq = 0; qq < 3; qq++) l3[qq] += f * lo->m3->lightC[qq];
             }
+            if (nOLV) { float tv[OPX_MAX]; if (OPX_RT) opxTerVis(T, q, w, nn, tv); opxAdd(w, nn, OPX_RT ? tv : NULL, l3); }
             for (int qq = 0; qq < 3; qq++) v->l[qq] = (float)l3[qq];
             v->g[3] = 0;
             if (gNear > 0) {   /* (0.10.1) 먼 풀밭: 풀이 일정 이상 덮인 땅은 빽빽한 풀 거리의 0.5 → 2 배 사이에서 풀색으로 (풀이 성겨져도 풀밭으로 보임) */
@@ -2245,6 +2424,9 @@ static void render3dIn(DrawList *dl) {
     /* (0.9.3) 광원 오브젝트 (oje.setObjLight) — 점광 · 세기 × 색 × max(0, n·l) / (1 + (d/4)²) · 자기 자신은 비추지 않음 */
     Obj *LO[16]; int nLO = 0;
     for (int i = 0; i < dl->n && nLO < 16; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->lightK > 0 && !o->off) LO[nLO++] = o; }
+    static int opxDbg = -1; if (opxDbg < 0) opxDbg = getenv("JDH_OPXDBG") != NULL;
+    if (opxDbg) { static int fr; if (++fr % 2 == 0) fprintf(stderr, "[opxdbg] %d", fr), fprintf(stderr, " dv %d pl %d t %.1f %.1f %.1f %.1f", DBG_DV, DBG_PL, DBG_T[0], DBG_T[1], DBG_T[2], DBG_T[3]), (nRDY ? fprintf(stderr, " sr0 %.2f r0 %.2f", RDY[0].sr, RDY[0].r) : 0), (nRDY > 1 ? fprintf(stderr, " sr1 %.2f r1 %.2f", RDY[1].sr, RDY[1].r) : 0), DBG_DV = DBG_PL = 0, DBG_T[0] = DBG_T[1] = DBG_T[2] = DBG_T[3] = 0, fprintf(stderr, " sv %d sl %d dyn %d rtn %d key %08x\n", DBG_SV, DBG_SL, nRDY, RTn, SHKEY); DBG_SV = DBG_SL = 0; }
+    opxFrame(); { double m0 = perf_now(); rtBuild(dl); R3_MS[0] += perf_now() - m0; }
     int nGasQ = 0, terVis = 1; static int noCC = -1; if (noCC < 0) noCC = getenv("JDH_NOCAVECULL") != NULL;
     CAVE_CAM = nCAVES && cave_in(C3E[0], C3E[1], C3E[2]);
     if (CAVE_CAM && !noCC) { terVis = 0;   /* 동굴 안: 입구 (하늘빛 0.5 넘는 조각) 가 하나라도 보일 때만 지형 · 풀 */
@@ -2264,7 +2446,7 @@ static void render3dIn(DrawList *dl) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
         if (o->ter && !terVis) continue;
         if (o->m3->model->cave && !noCC && !cvOn[i]) { R3_OBJD++; continue; }   /* (0.10.1) 바위 뒤 동굴 조각 */
-        if (o->ter) { int t0_ = nT3B; double m0 = perf_now(); terDraw(o->ter, o, nLO, LO); R3_MS[0] += perf_now() - m0; R3_TERT += nT3B - t0_; continue; }   /* (0.10.1) Terra */
+        if (o->ter) { int t0_ = nT3B; double m0 = perf_now(); DYNON = 1; terDraw(o->ter, o, nLO, LO); R3_MS[0] += perf_now() - m0; R3_TERT += nT3B - t0_; continue; }   /* (0.10.1) Terra */
         if (o->gas) { if (o->gas->dim == 3 && !o->off) nGasQ++; continue; }   /* SteamFunk 기체 — 물체를 다 넣은 뒤 (아래) */
         Model3 *md = o->m3->model; M3 *m = o->m3; const Soft *sf = o->soft && o->soft->dim == 3 && (!o->soft->idle || o->soft->shaped) && o->soft->model == md ? o->soft : NULL;
         if (sf) md = softMesh(md, sf);
@@ -2333,7 +2515,60 @@ static void render3dIn(DrawList *dl) {
         int mirror = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);   /* 크기가 음수인 축이 홀수면 앞뒤가 뒤집힘 */
         /* 바닥: 꼭짓점이 모두 같은 높이인 모델 (setPlane · 평평한 메쉬) 을 눈이 위에서 볼 때 — 깊이 버퍼가 없으므로 바닥은 그 위의 것보다 먼저 그림 (닿은 물체 아랫부분이 가려지지 않게) */
         T3_GROUND = -1; T3_WS = 0; for (int k = 0; k < nWAT; k++) if (WMD[k] == md) T3_WS = 1;
-        static int skyOn = -1; if (skyOn < 0) skyOn = getenv("JDH_CAVESKY") != NULL;   /* 빛 시스템 (동굴 하늘빛 어둠) 은 지금은 끔 · 나중에 따로 광학 라이브러리로 (사용자) · JDH_CAVESKY=1 = 개발용으로 켬 */
+        static int skyEnv = -1; if (skyEnv < 0) skyEnv = getenv("JDH_CAVESKY") != NULL;   /* 동굴 하늘빛 어둠 = optix 빛을 쓸 때만 (opx.setLight) · JDH_CAVESKY=1 = 개발용으로 늘 켬 */
+        int skyOn = skyEnv || nOPX > 0;
+        DYNON = 1; float ovis[OPX_MAX], *ovp = NULL; const float *opl = NULL; const unsigned long long *svm = NULL;   /* optix: 동굴 조각 = 꼭짓점마다 빛 (캐시) · 물체 = setRayTrace 면 꼭짓점마다 빛 보임 비트 (캐시) */
+        if (nOLV) { if (OPX_RT && !sf) { double R2 = md->rad * md->rad * dot3(s, s); int nearL = 0;
+                for (int L = 0; L < nOLV && !nearL; L++) { double d[3] = {OLV[L].p[0] - P_[0], OLV[L].p[1] - P_[1], OLV[L].p[2] - P_[2]}, r = sqrt(OLV[L].r2) + sqrt(R2); if (dot3(d, d) < r * r) nearL = 1; }
+                if (nearL) { double h[10] = {P_[0], P_[1], P_[2], s[0], s[1], s[2], m->rot[0], m->rot[1], m->rot[2], (double)(size_t)md}; unsigned k = SHKEY; const unsigned char *b = (const unsigned char *)h; for (size_t q = 0; q < sizeof h; q++) k = (k ^ b[q]) * 16777619u; k |= 1;
+                    if (!m->svm || m->svN != md->nv || m->svKey != k) { if (m->svN != md->nv) { free(m->svm); m->svm = jb_alloc(sizeof(unsigned long long) * (md->nv ? md->nv : 1)); m->svN = md->nv; }
+                        float vv[OPX_MAX]; for (int v = 0; v < md->nv; v++) { opxVisPt(W[v], NULL, vv); unsigned long long bits = 0; for (int L = 0; L < nOLV; L++) if (vv[L] > 0) bits |= 1ull << L; m->svm[v] = bits; }
+                        m->svKey = k; m->svEvt = REVN; DBG_SV++; m->slcKey = 0; }
+                    else if (m->svEvt != REVN) {   /* 바뀐 가리개 둘레를 지나는 꼭짓점 · 빛만 다시 (빛 RGB 캐시도 그 꼭짓점만) */
+                        int full = 0, chg = 0;
+                        for (int v = 0; v < md->nv && !full; v++) for (int L = 0; L < nOLV; L++) { double d[3] = {OLV[L].p[0] - W[v][0], OLV[L].p[1] - W[v][1], OLV[L].p[2] - W[v][2]}; if (dot3(d, d) > OLV[L].r2) continue;
+                            int h = rtEvHits(m->svEvt, OLV[L].p, W[v]); if (h < 0) { full = 1; break; } if (!h) continue;
+                            double dl = sqrt(dot3(d, d)) + 1e-12, a2[3]; for (int q = 0; q < 3; q++) a2[q] = W[v][q] + d[q] / dl * 0.08;
+                            unsigned long long nb = opxShadow(&OLV[L], a2) ? m->svm[v] & ~(1ull << L) : m->svm[v] | (1ull << L);
+                            if (nb != m->svm[v]) { m->svm[v] = nb; chg = 1;
+                                if (m->slc && m->slcKey == k && md->vn) { double lc3[3] = {0, 0, 0}, nv3[3] = {md->vn[v][0], md->vn[v][1], md->vn[v][2]}; float vb[OPX_MAX]; for (int L2 = 0; L2 < nOLV; L2++) vb[L2] = (float)((m->svm[v] >> L2) & 1); opxAdd(W[v], nv3, vb, lc3); for (int q = 0; q < 3; q++) m->slc[v * 3 + q] = (float)lc3[q]; } } }
+                        if (full) { float vv[OPX_MAX]; for (int v = 0; v < md->nv; v++) { opxVisPt(W[v], NULL, vv); unsigned long long bits = 0; for (int L = 0; L < nOLV; L++) if (vv[L] > 0) bits |= 1ull << L; m->svm[v] = bits; } m->slcKey = 0; DBG_SV++; }
+                        if (chg) m->dvKey = 0; m->svEvt = REVN; }
+                    svm = m->svm; ovp = ovis;
+                    DYNON = 0; { double Rr0 = sqrt(R2);   /* 이 물체가 움직이는 가리개의 범위 그림자 안에 들 수 있을 때만 꼭짓점마다 움직이는 가리개를 봄 */
+                        for (int y = 0; y < nRDY && !DYNON; y++) for (int L = 0; L < nOLV && !DYNON; L++) { const double *A = OLV[L].p, *Cc = RDY[y].sc; double ab[3] = {P_[0] - A[0], P_[1] - A[1], P_[2] - A[2]}, ac[3] = {Cc[0] - A[0], Cc[1] - A[1], Cc[2] - A[2]}, ll = dot3(ab, ab), t = ll > 1e-12 ? fmax(0, fmin(1, dot3(ac, ab) / ll)) : 0, e[3] = {ac[0] - ab[0] * t, ac[1] - ab[1] * t, ac[2] - ab[2] * t};
+                            if (dot3(e, e) < (RDY[y].sr + Rr0) * (RDY[y].sr + Rr0)) DYNON = 1; } }
+                    if (m->smo > 0 && md->p[0].nrm) {   /* 부드러운 음영: 꼭짓점마다 빛 RGB 캐시 — 움직이는 가리개가 빛 → 이 물체 사이에 올 수 있을 때만 매 프레임 */
+                        int dyn = 0; double Rr = sqrt(R2);
+                        for (int y = 0; y < nRDY && !dyn; y++) for (int L = 0; L < nOLV && !dyn; L++) { const double *A = OLV[L].p, *Cc = RDY[y].sc; double ab[3] = {P_[0] - A[0], P_[1] - A[1], P_[2] - A[2]}, ac[3] = {Cc[0] - A[0], Cc[1] - A[1], Cc[2] - A[2]}, ll = dot3(ab, ab), t = ll > 1e-12 ? fmax(0, fmin(1, dot3(ac, ab) / ll)) : 0, e[3] = {ac[0] - ab[0] * t, ac[1] - ab[1] * t, ac[2] - ab[2] * t};
+                            if (dot3(e, e) < (RDY[y].sr + Rr) * (RDY[y].sr + Rr)) dyn = 1; }
+                        if (!md->vn) { md->vn = jb_calloc(sizeof(float) * 3 * (md->nv ? md->nv : 1)); for (int pp = 0; pp < md->np; pp++) { Part3 *pt = &md->p[pp]; if (!pt->nrm) continue; for (int t = 0; t < pt->ntri; t++) for (int e = 0; e < 3; e++) for (int q = 0; q < 3; q++) md->vn[pt->t[t][e]][q] += pt->nrm[t][e * 3 + q]; }
+                            for (int v = 0; v < md->nv; v++) { double l = sqrt((double)md->vn[v][0] * md->vn[v][0] + (double)md->vn[v][1] * md->vn[v][1] + (double)md->vn[v][2] * md->vn[v][2]); if (l > 1e-9) for (int q = 0; q < 3; q++) md->vn[v][q] = (float)(md->vn[v][q] / l); } }
+                        int noRot = !m->rot[0] && !m->rot[1] && !m->rot[2] && s[0] > 0 && s[1] > 0 && s[2] > 0;   /* 돌린 모델: 법선을 돌려야 해서 캐시 안 씀 */
+                        if (noRot) {
+                            if (!m->slc || m->slcKey != k || m->svN != md->nv) {   /* 멈춘 가리개만의 빛 (캐시) [0, nv) · 이 프레임 빛 [nv, 2nv) */
+                                if (!m->slc || m->svN != md->nv) { free(m->slc); m->slc = jb_alloc(sizeof(float) * 6 * (md->nv ? md->nv : 1)); }
+                                for (int v = 0; v < md->nv; v++) { double lc3[3] = {0, 0, 0}, nv3[3] = {md->vn[v][0], md->vn[v][1], md->vn[v][2]}; float vb[OPX_MAX];
+                                    for (int L = 0; L < nOLV; L++) vb[L] = (float)((m->svm[v] >> L) & 1); opxAdd(W[v], nv3, vb, lc3); for (int q = 0; q < 3; q++) m->slc[v * 3 + q] = (float)lc3[q]; }
+                                m->slcKey = k; DBG_SL++; }
+                            opl = m->slc;
+                            if (dyn) { float *F = m->slc + 3 * md->nv; unsigned dk = (DYNGEN ^ k ^ m->slcKey * 0x85ebca6bu) | 1;   /* 움직이는 가리개: 미리 잡은 범위의 그림자에 걸리는 꼭짓점만 (목록은 범위가 바뀔 때만 다시) */
+                                double t0d = perf_now();
+                                if (m->dvKey != dk) { DBG_DV++; m->ndvl = 0; memcpy(F, m->slc, sizeof(float) * 3 * md->nv);   /* 목록 = (꼭짓점, 빛, 그 빛의 세기) — 빛 → 꼭짓점 선분이 미리 잡은 범위를 지나고 멈춘 것엔 안 막힌 짝만 */
+                                    for (int v = 0; v < md->nv; v++) { double nv3[3] = {md->vn[v][0], md->vn[v][1], md->vn[v][2]};
+                                        for (int L = 0; L < nOLV; L++) { if (!((m->svm[v] >> L) & 1)) continue; const double *A = OLV[L].p; double ab[3] = {W[v][0] - A[0], W[v][1] - A[1], W[v][2] - A[2]}, ll = dot3(ab, ab); if (ll > OLV[L].r2) continue;
+                                            int hit = 0; for (int y = 0; y < nRDY && !hit; y++) { double ac[3] = {RDY[y].sc[0] - A[0], RDY[y].sc[1] - A[1], RDY[y].sc[2] - A[2]}, t = fmax(0, fmin(1, dot3(ac, ab) / (ll + 1e-12))), e[3] = {ac[0] - ab[0] * t, ac[1] - ab[1] * t, ac[2] - ab[2] * t};
+                                                if (dot3(e, e) < RDY[y].sr * RDY[y].sr) hit = 1; }
+                                            if (!hit) continue; double f = opxF(&OLV[L], W[v], nv3); if (f < 0.002) continue;
+                                            if (m->ndvl == m->cdvl) { m->cdvl = m->cdvl ? m->cdvl * 2 : 256; m->dvl = jb_realloc(m->dvl, sizeof(int) * 2 * m->cdvl); m->dvf = jb_realloc(m->dvf, sizeof(float) * m->cdvl); }
+                                            m->dvl[2 * m->ndvl] = v; m->dvl[2 * m->ndvl + 1] = L; m->dvf[m->ndvl++] = (float)f; } }
+                                    m->dvKey = dk; }
+                                for (int i2 = 0; i2 < m->ndvl; i2++) { int v = m->dvl[2 * i2]; memcpy(F + v * 3, m->slc + v * 3, sizeof(float) * 3); }   /* 지난 프레임에 뺀 것 되돌림 */
+                                for (int i2 = 0; i2 < m->ndvl; i2++) { int v = m->dvl[2 * i2], L = m->dvl[2 * i2 + 1];   /* 지금 공 둘레 → 삼각형 순으로 막히면 그 빛만 뺌 */
+                                    double a2[3], d[3] = {OLV[L].p[0] - W[v][0], OLV[L].p[1] - W[v][1], OLV[L].p[2] - W[v][2]}, dl = sqrt(dot3(d, d)) + 1e-12; for (int q = 0; q < 3; q++) a2[q] = W[v][q] + d[q] / dl * 0.08;
+                                    if (rtDyn(OLV[L].p, a2)) for (int q = 0; q < 3; q++) F[v * 3 + q] -= m->dvf[i2] * (float)OLV[L].c[q]; }
+                                DBG_PL += m->ndvl; DBG_T[0] += perf_now() - t0d; opl = F; } }
+                    } } } }
         float *mdSky = skyOn ? md->sky : NULL;
         double skyO = !skyOn || md->cave ? 1 : nCAVES ? cave_sky_at(P_[0], P_[1], P_[2]) : 1; if (skyO < 0.04) skyO = 0.04;   /* (0.10.1) 동굴 안 물체: 그 자리의 하늘빛만큼 해 · 둘레 빛 */
         if (md->cave) T3_GROUND = GLON ? -1 : -3;   /* 동굴 = 지형 층 (기본 그리기 · 지형과 깊이로 섞임) */
@@ -2362,7 +2597,7 @@ static void render3dIn(DrawList *dl) {
             T3_FR = tex && fo && fo->tex.path && !strncmp(fo->tex.path, "terra/", 6) ? 2 : 0;   /* 내장 텍스쳐 (잎 · 껍질 = 투명 / 불투명뿐) */
             int smP = m->smo > 0 && pt->nrm && !sf;   /* (0.9.8) 부드러운 음영 (oje.setSmooth · setShape) — 꼭짓점마다 빛을 재서 삼각형 안을 섞음 */
             double pc[3] = {0, 0, 0};   /* 광원은 면 (부분) 가운데에서 잼 — 삼각형마다 재면 같은 면에 금이 보임 */
-            if (nLO && pt->ntri) { for (int ti = 0; ti < pt->ntri; ti++) for (int q = 0; q < 3; q++) for (int a = 0; a < 3; a++) pc[a] += W[pt->t[ti][q]][a]; for (int a = 0; a < 3; a++) pc[a] /= 3.0 * pt->ntri; }
+            if ((nLO || nOLV) && pt->ntri) { for (int ti = 0; ti < pt->ntri; ti++) for (int q = 0; q < 3; q++) for (int a = 0; a < 3; a++) pc[a] += W[pt->t[ti][q]][a]; for (int a = 0; a < 3; a++) pc[a] /= 3.0 * pt->ntri; }
             for (int ti = 0; ti < pt->ntri; ti++) {
                 int ia = pt->t[ti][0], ib = pt->t[ti][1], ic = pt->t[ti][2];
                 double (*W)[3] = W0, (*Cm)[3] = Cm0;
@@ -2401,6 +2636,10 @@ static void render3dIn(DrawList *dl) {
                         for (int q = 0; q < 3; q++) lc[q] += f * lo->m3->lightC[q];
                     }
                 }
+                if (opl) { for (int q = 0; q < 3; q++) lc[q] += (opl[pt->t[ti][0] * 3 + q] + opl[pt->t[ti][1] * 3 + q] + opl[pt->t[ti][2] * 3 + q]) / 3; }
+                else if (nOLV) { if (svm) for (int L = 0; L < nOLV; L++) ovis[L] = (opxVb(svm, pt->t[ti][0], L, W[pt->t[ti][0]]) + opxVb(svm, pt->t[ti][1], L, W[pt->t[ti][1]]) + opxVb(svm, pt->t[ti][2], L, W[pt->t[ti][2]])) / 3;
+                    opxAdd(pc, nn, ovp, lc);
+                }
                 double gk = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glow : m->glow; const double *gc = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glowC : m->glowC;
                 double cr = r * lc[0] + 255 * gk * gc[0], cg = g * lc[1] + 255 * gk * gc[1], cb = b * lc[2] + 255 * gk * gc[2];
                 SDL_Color col = {(Uint8)fmin(255, cr), (Uint8)fmin(255, cg), (Uint8)fmin(255, cb), (Uint8)al};
@@ -2429,6 +2668,8 @@ static void render3dIn(DrawList *dl) {
                             double f = dl_ < 1e-9 ? 1 : fmax(0, dot3(vn, d) / dl_); f *= lo->m3->lightK / (1 + dd / 16);
                             for (int qq = 0; qq < 3; qq++) l3[qq] += f * lo->m3->lightC[qq];
                         }
+                        if (opl) for (int qq = 0; qq < 3; qq++) l3[qq] += opl[wi[q] * 3 + qq];
+                        else if (nOLV) { if (svm) for (int L = 0; L < nOLV; L++) ovis[L] = opxVb(svm, wi[q], L, W[wi[q]]); opxAdd(W[wi[q]], vn, ovp, l3); }
                         for (int qq = 0; qq < 3; qq++) cvp[q]->l[qq] = (float)l3[qq];
                     }
                     SDL_Color bc = {(Uint8)r, (Uint8)g, (Uint8)b, (Uint8)al}; col = bc;

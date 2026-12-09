@@ -1,5 +1,9 @@
 0.10.1
 추가
+· optix (Use optix call opx; · obJector 의 하위 라이브러리) — 빛: opx.setLight([x, y, z], 세기, "#색") 점광 · 방향 [dx, dy, dz] 또는 겨눌 오브젝트 id + 각도 = 방향광 (손전등) · opx.clearLights · 빛이 있으면 동굴 안은 입구에서 멀수록 어두움 (oje.setObjLight 는 레거시)
+· opx.setRayTrace(true): 그림자 광선 — 동굴 바위 · 지형 · 오브젝트가 빛을 가림 (꼭짓점마다 광선 · 움직이지 않는 것은 격자 + 결과 저장 · 움직이는 것은 지나갈 범위를 미리 잡아 그 안만 다시 계산)
+· 동굴 (Terra): tra.addCave (지형 안 · "" = 바위 월드) · addRockCave (바위 덩어리) · caveTunnel · caveRoom · cavePiece · caveCarve (오브젝트 모양) · caveSystem (거대 동굴: 큰 방 + 구불구불한 굴 · 고리 · 갈래 · 돌기둥) · caveSpikes (종유석 · 석순) · setCaveTexture · saveCave · dropCave · loadCave · caveAt · tra.cave.<id>.rooms · roomSizes · roomCount — 땅 겉을 뚫으면 입구 · jook 충돌 · 보이지 않는 조각과 바위 뒤 물체는 그리지 않음 · Emulator 지형 붓 「동굴 파기 · 메우기」
+· 예제 examples/bigcave (바위 월드 큰 동굴 · 횃불 · 손전등 · 그림자 광선)
 · tra.polyBrush("id", "오브젝트", "cut | fill | seat | stamp | set", [폭, 값], 부드러움, "곡선") — obJector 오브젝트 모양으로 지형 깎기 · 쌓기 · 앉히기 (산비탈 집터) · 찍기 · 부드러움 0 = 직각 (블록) · 1 = 폭 전부 비탈 · 곡선 linear · smooth · in · out · round · 발자국 안 나무는 지우고 비탈 위는 땅을 따라감 · 예제 cabin 은 산비탈 집터로
 · 구조물 텍스쳐 (Terra 내장 그림): "terra/logs.png" (통나무 벽) · "terra/planks.png" (널빤지) · "terra/shingles.png" (너와 지붕) · "terra/stone.png" (돌담 · 기초) — 지형과 같은 방식 · 이음매 없음 · 가까운 지형 조각은 더 선명하게 구움 (GL 2048 · 기본 그리기 1024) · 예제 cabin (숲속 오두막 · 돌 기초 · 흙 둔덕 · 흙길)
 · Terra (Use Terra call tra; · obJector 의 하위 라이브러리) — 지형: 회색 높이 그림 (setTerrain · 8 · 16 비트) · 펄린 잡음 언덕 (setTerrainNoise) · 평평한 땅 (setTerrainFlat) · 코드로 깎기 (raise · flatten · smooth · setHeight)

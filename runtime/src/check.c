@@ -43,6 +43,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define OJE_ID "obJector"   /* 3D (0.9.2 · DisPlayer 의 형제 · 둘은 같이 못 씀 · 2D 는 UI 로만) */
 #define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
 #define LM_ID "Locmitt"   /* 같은 게임끼리 주고받기 (0.10.0 · Use Locmitt call lm; · locmitt.c · EXE · HTML · APK) */
+#define OPX_ID "optix"      /* 빛 (0.10.1 · obJector 하위 · 이름은 사용자 · 옛 oje 빛은 레거시) */
 #define TRA_ID "Terra"      /* 지형 (0.10.1 · obJector 하위 · terra.c · 이름은 사용자) */
 #define PJ_ID "PageJaw"   /* 웹페이지 만들기 (0.10.0a · Use PageJaw call pj; · page.c · 이름은 사용자) */
 #define ZER_ID "Zerver"   /* 네트워크 · 서버 (엔진 1.8 · Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (M_JAW · peer.c) */
@@ -120,7 +121,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID) || !strcmp(l, OPX_ID);
 }
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
 int mod_uses_lib(Module *m, const char *lib) { for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, lib)) return 1; return 0; }
@@ -341,6 +342,8 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};
 static const Spec RWIND2 = {"setWind",6,{M12,M12,M12,F_,I_,B_}}, RWIND3 = {"setWind",6,{M13,M13,M13,F_,I_,B_}};   /* 구역 바람: 지점1, 지점2, 방향, 강도, 지속 ms, 통과 */   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
+static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{NULL}};   /* optix (0.10.1) */
+static const Spec OPX_SPOT = {"setLight",5,{M13,F_,C_,A_,F_}};
 static const Spec TRA_FUNCS[] = {{"setTerrainLimit",1,{I_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
     {"raise",4,{S_,M12,F_,F_}},{"flatten",4,{S_,M12,F_,F_}},{"smooth",4,{S_,M12,F_,F_}},{"setHeight",3,{S_,M12,F_}},
     {"addLayer",4,{S_,I_,S_,F_}},{"setLayerRule",4,{S_,I_,M12,M12}},{"setSplatMap",2,{S_,S_}},{"paint",5,{S_,I_,M12,F_,F_}},{"setTerrainColor",2,{S_,C_}},
@@ -891,6 +894,13 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "GLManager 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(GLM_FUNCS, pre, 0)); }
             P.gl = 1;   /* 어느 파일에서든 glm.setGL(); 이 있으면 프로젝트 전체 (창을 만들기 전에 정해야 해서 검사 때) */
             SETSPEC(sp, M_GLM);
+        } else if (!strcmp(al, OPX_ID)) {
+            if (!mod_uses_lib(M, OJE_ID)) E(c, "optix 는 obJector (3D) 의 빛이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
+            sp = spec(OPX_FUNCS, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "optix 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(OPX_FUNCS, pre, 0)); }
+            if (!strcmp(c->name, "setLight") && c->args.n == 5) sp = &OPX_SPOT;
+            if (!strcmp(c->name, "setLight") && c->args.n != 3 && c->args.n != 5) E(c, "'setLight' 은(는) 값 3개 (점광: [x, y, z], 세기, \"#색\") 또는 5개 (방향광: … , 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
+            SETSPEC(sp, M_OPX);
         } else if (!strcmp(al, TRA_ID)) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "Terra 는 obJector (3D) 의 지형이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
             sp = spec(TRA_FUNCS, c->name);
@@ -1550,7 +1560,7 @@ static Module *loadLib(const char *id, const char *fromFile, int fromLine) {
     }
     if (!np && !strncmp(id, "src_", 4) && strlen(id) > 7 && !strcmp(id + strlen(id) - 3, "_cs")) jb_fail(fromFile, fromLine, "C# 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build exe) 로 실행하면 같이 컴파일합니다 (.NET SDK 필요)");
     if (!np && !strncmp(id, "src_", 4)) jb_fail(fromFile, fromLine, "C · C++ 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build) 로 실행하면 같이 컴파일합니다");
-        if (!np) { static const char *BI[] = {"jawbreaker", ZER_ID, STORE_ID, LM_ID, DIS_ID, OJE_ID, COL_ID, CAN_ID, MAG_ID, SND_ID, CAM_ID, YUN_ID, BOX_ID, WAK_ID, FLW_ID, SFK_ID, GLM_ID, KEF_ID, PJ_ID, TRA_ID};   /* (0.9.10) 대소문자만 틀린 기본 라이브러리 (Use objector) */
+        if (!np) { static const char *BI[] = {"jawbreaker", ZER_ID, STORE_ID, LM_ID, DIS_ID, OJE_ID, COL_ID, CAN_ID, MAG_ID, SND_ID, CAM_ID, YUN_ID, BOX_ID, WAK_ID, FLW_ID, SFK_ID, GLM_ID, KEF_ID, PJ_ID, TRA_ID, OPX_ID};   /* (0.9.10) 대소문자만 틀린 기본 라이브러리 (Use objector) */
             for (size_t q = 0; q < sizeof BI / sizeof *BI; q++) if (!strcasecmp(id, BI[q])) jb_fail(fromFile, fromLine, "라이브러리 id '%s' 은(는) 없습니다 — 대소문자가 다릅니다: 'Use %s call …;' 로 씁니다", id, BI[q]); }
         if (!np) jb_fail(fromFile, fromLine, "라이브러리 id '%s' 을(를) 찾을 수 없습니다 (lib/ 폴더의 .jbl 파일 맨 위에 'Lib id %s;' 가 있어야 합니다)", id, id);
     if (np > 1) { char b[1024] = ""; for (int q = 0; q < np; q++) { if (q) strcat(b, ", "); strncat(b, paths[q], 200); } jb_fail(fromFile, fromLine, "라이브러리 id '%s' 이(가) 여러 파일에 중복되었습니다: %s", id, b); }

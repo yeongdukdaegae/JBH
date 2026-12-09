@@ -1183,7 +1183,7 @@ static void findDocs(void) {   /* 내장 설명서: NATDIR\docs\<언어>\*.jbl (
     NDOC = 0; wchar_t dir[MAX_PATH], pat[MAX_PATH];
     _snwprintf(dir, MAX_PATH, L"%ls\\docs\\%ls", NATDIR, LANGCODE[LANG]); dir[MAX_PATH - 1] = 0;
     if (!dirExists(dir)) { _snwprintf(dir, MAX_PATH, L"%ls\\docs\\ko", NATDIR); dir[MAX_PATH - 1] = 0; }
-    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"Terra.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", L"SteamFunk.jbl", L"GLManager.jbl", L"KefRame.jbl", L"PageJaw.jbl", NULL};
+    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"Terra.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", L"SteamFunk.jbl", L"GLManager.jbl", L"KefRame.jbl", L"PageJaw.jbl", L"optix.jbl", NULL};
     for (int i = 0; ORDER[i] && NDOC < 32; i++) { _snwprintf(pat, MAX_PATH, L"%ls\\%ls", dir, ORDER[i]); pat[MAX_PATH - 1] = 0; if (fileExists(pat)) wcscpy(DOCP[NDOC++], pat); }
     plDocsAdd();   /* 플러그인이 넣은 쪽 */
 }

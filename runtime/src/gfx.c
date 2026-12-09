@@ -1692,6 +1692,30 @@ static void yunStep(void) {
         if (ch && i == yunMain) redraw();
     }
 }
+/* (0.10.1) optix — 빛 (obJector 하위 · Use optix call opx;) · 옛 oje.setLight / setObjLight 는 그대로 (레거시) */
+OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT;
+static int opxCall(Node *c, Env *env, const char *n) {
+    needObj(c);
+    if (IS("setLight")) {   /* opx.setLight([x, y, z], 세기, "#색"[, 방향 [dx, dy, dz] 또는 "비출 모델 id", 원뿔 각 (도)]) */
+        if (nOPX >= OPX_MAX) RT(c, "optix 빛은 %d 개까지입니다 (opx.clearLights() 로 비울 수 있음)", OPX_MAX);
+        OpxL L; memset(&L, 0, sizeof L); mat13(c->args.v[0], env, L.p);
+        L.s = numArg(c->args.v[1], env); if (!(L.s > 0 && L.s <= 1000)) RT(c->args.v[1], "빛의 세기는 0 보다 크고 1000 이하입니다 (1 = 횃불 · 받은 값: %g)", L.s);
+        char cc[8]; colorArg(c->args.v[2], env, cc); hexRgb(cc, L.c); for (int q = 0; q < 3; q++) L.c[q] /= 255;
+        if (c->args.n == 5) {
+            Value v = ev(c->args.v[3], env);
+            if (v.k == V_STR) { Obj *t = objOf(v.u.s, c->args.v[3]); (void)t; snprintf(L.aim, sizeof L.aim, "%s", v.u.s); }
+            else if (v.k == V_MAT && v.u.m->r == 1 && v.u.m->c == 3) { memcpy(L.d, v.u.m->d, sizeof L.d); double l = sqrt(L.d[0] * L.d[0] + L.d[1] * L.d[1] + L.d[2] * L.d[2]); if (l < 1e-9) { v_free(&v); RT(c->args.v[3], "방향 [dx, dy, dz] 가 0 입니다"); } for (int q = 0; q < 3; q++) L.d[q] /= l; }
+            else { char *k = kind_txt(v); RT(c->args.v[3], "방향에는 [dx, dy, dz] 나 비출 모델 id (문자열) 를 넣습니다 (받은 값: %s)", k); }
+            v_free(&v);
+            L.ang = numArg(c->args.v[4], env); if (!(L.ang > 0 && L.ang < 180)) RT(c->args.v[4], "원뿔 각은 0 보다 크고 180 보다 작은 도입니다 (전체 각 · 받은 값: %g)", L.ang);
+            L.spot = 1;
+        }
+        OPX[nOPX++] = L; OPX_VER++; redraw(); return S_OK;
+    }
+    if (IS("clearLights")) { nOPX = 0; OPX_VER++; redraw(); return S_OK; }
+    if (IS("setRayTrace")) { OPX_RT = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* 1 = 그림자 광선 (동굴 바위 · 지형 · 모델) · 0 = 그림자 없음 (빠름) */
+    RT(c, "optix 에 '%s' 명령어가 없습니다", n); return S_OK;
+}
 static void yunTarget(Node *a, Env *env, double *out) {   /* "모델 id" 또는 [x, y, z] */
     Value v = ev(a, env);
     if (v.k == V_STR) { Obj *t = objOf(v.u.s, a); if (t->kind == OK_F3D && t->m3) t = objOf(t->m3->owner, a); if (t->kind != OK_M3D || !t->m3) RT(a, "'%s' 은(는) 3D 모델이 아닙니다", t->id); out[0] = t->pos[0]; out[1] = t->pos[1]; out[2] = t->m3->z; v_free(&v); return; }
@@ -4985,14 +5009,14 @@ static int caveCall(Node *c, Env *env, const char *n) {
         if (oT) cave_holes(oT); redraw(); return S_OK;
     }
     if (IS("addCave")) {   /* tra.addCave("지형", "동굴", 칸 크기) — 같은 id 로 다시 부르면 비움 */
-        char *ti = strArg(c->args.v[0], env); Terra *T = terOf(jb_in(ti)); free(ti);
-        if (!T) RT(c->args.v[0], "지형이 없습니다 (tra.setTerrain · setTerrainNoise · setTerrainFlat 로 먼저 만드십시오)");
+        char *ti = strArg(c->args.v[0], env); int rock = !*ti; Terra *T = rock ? NULL : terOf(jb_in(ti)); free(ti);   /* 지형 "" = 바위 월드 (지형 없이 어디나 바위 · 안을 파냄) */
+        if (!T && !rock) RT(c->args.v[0], "지형이 없습니다 (tra.setTerrain · setTerrainNoise · setTerrainFlat 로 먼저 만드십시오 · 지형 없이 바위 월드는 \"\")");
         char *ci = strArg(c->args.v[1], env); const char *in = jb_in(ci); free(ci);
         if (!*in || strchr(in, '<') || strchr(in, '>') || strchr(in, ' ')) RT(c->args.v[1], "동굴 id 는 빈칸 · < > 없이 씁니다");
         double cs = numArg(c->args.v[2], env); if (!(cs >= 0.1 && cs <= 8)) RT(c->args.v[2], "칸 크기는 0.1 ~ 8 (세계 단위) 입니다 (받은 값: %g)", cs);
         Cave *old = cave_of(in); if (old) { for (int m = 0; m < old->nch; m++) if (obj_get(caveOid(old, old->ch[m]))) scatDelObj(caveOid(old, old->ch[m])); }
-        Cave *C = cave_new(in, T, cs); for (int p = 0; p < 3; p++) { double m = fmax(1, round(C->tile[p] / cs)); C->tile[p] = m * cs; }
-        if (old && old->T) cave_holes(old->T); cave_holes(T); redraw(); return S_OK;
+        Cave *C = cave_new(in, T, cs); if (rock) C->solid = 2; for (int p = 0; p < 3; p++) { double m = fmax(1, round(C->tile[p] / cs)); C->tile[p] = m * cs; }
+        if (old && old->T) cave_holes(old->T); if (T) cave_holes(T); redraw(); return S_OK;
     }
     Cave *C = caveArg(c, env);
     if (IS("caveTunnel")) {   /* ("동굴", [[x, y, z], …], 반지름, 거칠기) */
@@ -6413,7 +6437,7 @@ static void sceneKind(Node *c, int want) {
 static int gfxCallInner(Node *c, Env *env) {
     const char *n = c->name; int T_ = c->target;
     {   /* 장면 종류 검사 (정해진 뒤에만 · 정하는 것은 setDisplay · setupObject) */
-        int want = T_ == M_DIS ? (c->oje ? 8 : 4) : (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA) ? 8 : 0;
+        int want = T_ == M_DIS ? (c->oje ? 8 : 4) : (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA || T_ == M_OPX) ? 8 : 0;
         if (want && (*skf(SCN) & 12) && (*skf(SCN) & 12) != want) sceneKind(c, want);
     }
     if (c->oje) { int r = ojeCall(c, env, n); if (r != -999) return r; }
@@ -6631,6 +6655,7 @@ static int gfxCallInner(Node *c, Env *env) {
     if (T_ == M_WAK) return wakCall(c, env, n);
     if (T_ == M_FLW) return fluCall(c, env, n);
     if (T_ == M_TRA) return terCall(c, env, n);
+    if (T_ == M_OPX) return opxCall(c, env, n);
     if (T_ == M_SFK) return sfkCall(c, env, n);
     if (T_ == M_KEF) return kefCall(c, env, n);
     if (T_ == M_CAM) {

@@ -89,6 +89,29 @@
 //     並把 tra.setTerrain(…) · tra.setSplatMap(…) 行複製到剪貼簿 → 貼上取代程式碼中的 setTerrainNoise / setTerrainFlat 行
 //   · splat 圖片只包含圖層 1 ~ 4 (圖層 5 ~ 8 的塗抹不會儲存)
 //
+// ── 洞穴 (0.10.1 · 挖掘 3D 格子 · 穿透地表即成入口 · 牆壁 · 地面 · 頂部與 jook 碰撞) ──
+//   tra.addCave("地形", "洞穴", 格);            在地形中建洞穴 (格 = 格子大小 0.1 ~ 8 · 越小越平滑 · 用同一 id 再呼叫會清空)
+//   tra.addCave("", "洞穴", 格);                岩石世界: 沒有地形，處處是岩石 — 在其中挖掘 (適合只有洞穴的遊戲)
+//   tra.addRockCave("洞穴", [中心], [w, h, d], 格);   一塊岩石 (只有盒子內是岩石 · 外面是空氣，可與其他場景混用)
+//   tra.caveTunnel("洞穴", [[x, y, z], …], 半徑, 粗糙度);   連接各點的隧道 (粗糙度 0 ~ 1 = 牆壁凹凸)
+//   tra.caveRoom("洞穴", [x, y, z], [rx, ry, rz], 粗糙度);    地面平坦的房間
+//   tra.cavePiece("洞穴", "種類", [x, y, z], [w, h, d], 旋轉y);   部件: room hall tunnel shaft ramp dome box pillar (pillar = 填充)
+//   tra.caveCarve("洞穴", "物件", "cut | fill", 柔和度);     按 obJector 物件的形狀挖掘 / 填充 (物件保留 · fill 在地面以上也會加岩石)
+//   tra.caveSystem("洞穴", [中心], [w, h, d], 種子, [大廳數, 分支數], [隧道半徑 min, max]);
+//                                    巨型洞穴: 用蜿蜒的隧道連接大廳，加上環路 · 死巷分支 · 寬大廳裡的石柱 (第一個大廳 = 中心 · 同一種子 = 同一洞穴)
+//   tra.caveSpikes("洞穴", 種子, 數量, [長度 min, max]);   鐘乳石 (頂部) · 石筍 (地面) · 相碰則成石柱 (同一種子 = 同一位置)
+//   tra.setCaveTexture("洞穴", "wall | floor | ceiling", "圖片", 重複);   依面朝向設定材質 ("" = 僅顏色)
+//   tra.saveCave("洞穴", "檔案.cave", [lo], [hi]);   只把與盒子重疊的區塊存入檔案 (分塊儲存 · 同一次執行中可用 loadCave 讀回)
+//   tra.dropCave("洞穴", [lo], [hi]);           清空與盒子重疊的區塊 (卸下遠處區域 → 之後 loadCave)
+//   tra.loadCave("洞穴", "terrain/洞穴.cave");   讀取儲存的洞穴 (檔案中的區塊使用檔案的值)
+//   tra.caveAt("洞穴", [x, y, z])     → int    該位置是挖空的空氣則為 1
+//   tra.cave.洞穴.rooms               → list   大廳中心 [[x, y, z], …] (caveSystem · caveRoom)
+//   tra.cave.洞穴.roomSizes           → list   大廳大小 [[rx, ry, rz], …]
+//   tra.cave.洞穴.roomCount           → int    大廳數量
+//   · 看不見的洞穴區塊 · 岩石後面的物體不繪製 (在洞穴內只有看得見入口時才繪製外面的地形)
+//   · 要讓洞穴變暗並用火把 · 手電筒照亮，請使用 optix (Use optix call opx;)
+//   · Emulator 編輯欄 「地形畫筆」 的 挖洞 · 填洞 → 「儲存地形」 = <洞穴>.cave + tra.loadCave 一行
+//
 // ── 例 ──
 //   Use jawbreaker call jaw;
 //   Use obJector call oje;

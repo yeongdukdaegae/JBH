@@ -480,6 +480,19 @@ jobs:
           jdh new project PbGame && cp tests/fixtures/pbrush-main.jb PbGame/main.jb
           (cd PbGame && timeout 60 jawbreaker . | tee ../pb-out.txt)
           bad=0; for e in 'pb fill [1] [1]' 'pb soft [1]' 'pb cut [1]' 'pb stamp [1]' 'pb seat [1]' 'pb set [1] [1]' 'pb ok [1]'; do grep -qxF "$e" pb-out.txt || { echo "✖ 없음 (polyBrush): $e"; bad=1; }; done; exit $bad
+      - name: (0.10.1) Terra 동굴 (파기 · 입구 · jook 충돌 · caveAt) + Emulator 동굴 붓
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CaveGame && cp tests/fixtures/cave-main.jb CaveGame/main.jb
+          (cd CaveGame && timeout 120 jawbreaker . | tee ../cave-out.txt)
+          grep -qxF 'cave ok' cave-out.txt
+          python3 tests/emu_cave.py "$(command -v jawbreaker)" CaveGame
+      - name: (0.10.1) optix 빛 · 그림자 광선 + 바위 월드 동굴 (caveSystem · caveSpikes · rooms)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project OpxGame && cp tests/fixtures/opx-main.jb OpxGame/main.jb
+          (cd OpxGame && timeout 120 jawbreaker . | tee ../opx-out.txt)
+          grep -qxF 'opx rooms 5 at 1 0' opx-out.txt && grep -qxF 'opx ok' opx-out.txt
       - name: (0.10.1) Fluwery 유체 투명도 (setClarity · 물 위 · 물속 · 끄기)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

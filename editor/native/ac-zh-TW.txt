@@ -438,6 +438,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 繪製整個專�
 @lib	GLManager	lib			
 @lib	PageJaw	lib			
 @lib	Terra	lib			
+@lib	optix	lib			
 python	exec	func	("코드")	exec("$0");	python · 執行 Python 程式碼 (變數用 py.get 讀)
 python	eval	func	("식")	eval("$0")	python · Python 運算式的值
 python	set	func	("이름", 값)	set("$0", 0);	python · 設定 Python 變數
@@ -523,3 +524,19 @@ Terra	setGrassHeight	builtin	("id", layer, [h0, h1])	setGrassHeight("$0", 1, [0.
 Terra	tintGrass	builtin	("id", [x, z], r, color, k)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · 該處草的顏色
 Terra	scaleGrass	builtin	("id", [x, z], r, scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · 該處草的高度倍率
 Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · 種植數量
+Terra	addCave	builtin	("terrain", "id", cell)	addCave("", "$0", 0.5);	Terra · 洞穴 (地形內 · "" = 岩石世界)
+Terra	addRockCave	builtin	("id", [x, y, z], [w, h, d], cell)	addRockCave("$0", [0, 0, 0], [40, 20, 40], 0.5);	Terra · 岩塊洞穴 (僅盒內為岩石)
+Terra	caveTunnel	builtin	("id", [[x, y, z], …], r, rough)	caveTunnel("$0", [[0, 0, 0], [10, -2, 0]], 1.5, 0.4);	Terra · 連接各點的隧道
+Terra	caveRoom	builtin	("id", [x, y, z], [rx, ry, rz], rough)	caveRoom("$0", [0, 0, 0], [6, 3, 6], 0.4);	Terra · 地面平坦的房間
+Terra	cavePiece	builtin	("id", "kind", [x, y, z], [w, h, d], rotY)	cavePiece("$0", "hall", [0, 0, 0], [4, 3, 12], 0);	Terra · 洞穴部件 (room hall tunnel shaft ramp dome box pillar)
+Terra	caveCarve	builtin	("id", "obj", "cut", soft)	caveCarve("$0", "obj", "cut", 0.5);	Terra · 按物體形狀挖 / 填
+Terra	caveSystem	builtin	("id", [x, y, z], [w, h, d], seed, [rooms, branches], [rmin, rmax])	caveSystem("$0", [0, 0, 0], [90, 24, 90], 1, [8, 10], [1.6, 2.8]);	Terra · 巨型洞穴 (大洞廳 + 蜿蜒隧道)
+Terra	caveSpikes	builtin	("id", seed, count, [min, max])	caveSpikes("$0", 1, 100, [0.8, 3]);	Terra · 鐘乳石 · 石筍
+Terra	setCaveTexture	builtin	("id", "wall", "img.png", rep)	setCaveTexture("$0", "wall", "terra/rock.png", 4);	Terra · 洞穴表面紋理 (wall floor ceiling)
+Terra	saveCave	builtin	("id", "file.cave", [lo], [hi])	saveCave("$0", "terrain/$0.cave", [-50, -50, -50], [50, 50, 50]);	Terra · 儲存盒子區域
+Terra	dropCave	builtin	("id", [lo], [hi])	dropCave("$0", [-50, -50, -50], [50, 50, 50]);	Terra · 卸載盒子區域
+Terra	loadCave	builtin	("id", "file.cave")	loadCave("$0", "terrain/$0.cave");	Terra · 載入儲存的洞穴
+Terra	caveAt	func	("id", [x, y, z]) → int	caveAt("$0", [0, 0, 0])	Terra · 該點為挖空的空氣時為 1
+optix	setLight	builtin	([x, y, z], strength, color[, dir|"id", angle])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 光 (點光源 · 方向 + 角度 = 聚光)
+optix	clearLights	builtin	()	clearLights();	optix · 清除所有光
+optix	setRayTrace	builtin	(bit)	setRayTrace(true);	optix · 陰影光線 開 / 關

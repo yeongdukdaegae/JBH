@@ -1,5 +1,9 @@
 0.10.1
 追加
+· optix (Use optix call opx; · obJector のサブライブラリ) — 光: opx.setLight([x, y, z], 強さ, "#色") 点光源 · 方向 [dx, dy, dz] または狙うオブジェクト id + 角度 = スポット (懐中電灯) · opx.clearLights · 光があると洞窟の中は入口から遠いほど暗い (oje.setObjLight はレガシー)
+· opx.setRayTrace(true): 影の光線 — 洞窟の岩 · 地形 · オブジェクトが光をさえぎる (頂点ごとに光線 · 動かないものは格子 + 結果を保存 · 動くものは通る範囲を先に確保しその中だけ再計算)
+· 洞窟 (Terra): tra.addCave (地形の中 · "" = 岩の世界) · addRockCave (岩ブロック) · caveTunnel · caveRoom · cavePiece · caveCarve (オブジェクトの形) · caveSystem (巨大洞窟: 大部屋 + 曲がりくねったトンネル · ループ · 枝 · 石柱) · caveSpikes (鍾乳石 · 石筍) · setCaveTexture · saveCave · dropCave · loadCave · caveAt · tra.cave.<id>.rooms · roomSizes · roomCount — 地面を貫くと入口 · jook 衝突 · 見えない部分と岩の裏の物体は描かない · Emulator 地形ブラシ「洞窟を掘る · 埋める」
+· 例 examples/bigcave (岩の世界の大洞窟 · たいまつ · 懐中電灯 · 影の光線)
 · tra.polyBrush("id", "オブジェクト", "cut | fill | seat | stamp | set", [幅, 値], 滑らかさ, "曲線") — obJector オブジェクトの形で地形を掘る · 盛る · 据える (山の斜面の敷地) · 押す · 滑らかさ 0 = 直角 (ブロック) · 1 = 幅全部が斜面 · 曲線 linear · smooth · in · out · round · 足跡の中の木は消え、斜面の上は地面に従う · 例 cabin は山の斜面の敷地に
 · 建物のテクスチャ (Terra 内蔵画像): "terra/logs.png" (丸太の壁) · "terra/planks.png" (板) · "terra/shingles.png" (板葺き屋根) · "terra/stone.png" (石垣 · 土台) — 地形と同じ作り方 · 継ぎ目なし · 近くの地形はより鮮明に焼く (GL 2048 · 基本描画 1024) · 例 cabin (森の小屋 · 石の土台 · 土の盛り上がり · 土の道)
 · Terra (Use Terra call tra; · obJector のサブライブラリ) — 地形: グレーの高さ画像 (setTerrain · 8 · 16 ビット) · パーリンノイズの丘 (setTerrainNoise) · 平らな地面 (setTerrainFlat) · コードで削る (raise · flatten · smooth · setHeight)

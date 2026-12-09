@@ -89,6 +89,29 @@
 //     tra.setTerrain(…) · tra.setSplatMap(…) 줄을 클립보드에 복사함 → 코드의 setTerrainNoise / setTerrainFlat 줄을 바꾸어 붙여 넣음
 //   · 스플랫 그림은 겹 1 ~ 4 만 담음 (겹 5 ~ 8 의 칠은 저장되지 않음)
 //
+// ── 동굴 (0.10.1 · 3D 칸을 파냄 · 땅 겉을 뚫으면 입구 · 벽 · 바닥 · 천장은 jook 충돌) ──
+//   tra.addCave("지형", "동굴", 칸);            지형 안에 동굴 (칸 = 칸 크기 0.1 ~ 8 · 작을수록 매끈 · 같은 id 로 또 부르면 비움)
+//   tra.addCave("", "동굴", 칸);                바위 월드: 지형 없이 어디나 바위 — 그 안을 파냄 (바깥 풍경과 섞지 않는 동굴 게임용)
+//   tra.addRockCave("동굴", [가운데], [w, h, d], 칸);   바위 덩어리 하나 (상자 안만 바위 · 밖은 공기라 다른 장면과 섞을 수 있음)
+//   tra.caveTunnel("동굴", [[x, y, z], …], 반지름, 거칠기);   점들을 잇는 굴 (거칠기 0 ~ 1 = 벽의 울퉁불퉁함)
+//   tra.caveRoom("동굴", [x, y, z], [rx, ry, rz], 거칠기);    바닥이 평평한 방
+//   tra.cavePiece("동굴", "종류", [x, y, z], [w, h, d], 돌림y);   조각: room hall tunnel shaft ramp dome box pillar (pillar = 메움)
+//   tra.caveCarve("동굴", "오브젝트", "cut | fill", 부드러움);     obJector 오브젝트 모양 그대로 파기 / 메우기 (오브젝트는 남음 · fill 은 땅 위에도 바위를 덧붙임)
+//   tra.caveSystem("동굴", [가운데], [w, h, d], 씨앗, [큰 방 수, 갈래 수], [굴 반지름 min, max]);
+//                                    거대 동굴: 큰 방들을 구불구불한 굴로 잇고 고리 · 막다른 갈래 · 넓은 방엔 돌기둥 (첫 큰 방 = 가운데 · 같은 씨앗 = 같은 동굴)
+//   tra.caveSpikes("동굴", 씨앗, 개수, [길이 min, max]);   종유석 (천장) · 석순 (바닥) · 서로 닿으면 돌기둥 (같은 씨앗 = 같은 자리)
+//   tra.setCaveTexture("동굴", "wall | floor | ceiling", "그림", 반복);   면 방향별 텍스쳐 ("" = 색만)
+//   tra.saveCave("동굴", "파일.cave", [lo], [hi]);   상자와 겹치는 조각만 파일로 (나눠 저장 · 같은 실행에서 loadCave 로 다시 읽을 수 있음)
+//   tra.dropCave("동굴", [lo], [hi]);           상자와 겹치는 조각을 비움 (먼 구역 내려놓기 → 나중에 loadCave)
+//   tra.loadCave("동굴", "terrain/동굴.cave");   저장한 동굴 불러오기 (파일에 든 조각은 파일 값으로)
+//   tra.caveAt("동굴", [x, y, z])     → int    그 자리가 파낸 공기면 1
+//   tra.cave.동굴.rooms               → list   큰 방 가운데 [[x, y, z], …] (caveSystem · caveRoom)
+//   tra.cave.동굴.roomSizes           → list   큰 방 크기 [[rx, ry, rz], …]
+//   tra.cave.동굴.roomCount           → int    큰 방 수
+//   · 보이지 않는 동굴 조각 · 바위 뒤 물체는 그리지 않음 (동굴 안에서는 입구가 보일 때만 바깥 지형)
+//   · 동굴 안을 어둡게 하고 횃불 · 손전등으로 밝히려면 optix (Use optix call opx;) 를 씀
+//   · Emulator 편집 칸 「지형 붓」 의 「동굴 파기 · 메우기」 → 「지형 저장」 = <동굴>.cave + tra.loadCave 줄
+//
 // ── 예 ──
 //   Use jawbreaker call jaw;
 //   Use obJector call oje;

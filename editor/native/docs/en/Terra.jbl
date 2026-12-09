@@ -89,6 +89,29 @@
 //     and copies tra.setTerrain(…) · tra.setSplatMap(…) lines to the clipboard → paste them in place of the setTerrainNoise / setTerrainFlat line
 //   · the splat image holds layers 1 – 4 only (paint on layers 5 – 8 is not saved)
 //
+// ── Caves (0.10.1 · carves 3D cells · breaking the ground surface makes an entrance · walls, floor and ceiling collide with jook) ──
+//   tra.addCave("terrain", "cave", cell);       a cave inside a terrain (cell = cell size 0.1 – 8 · smaller = smoother · calling again with the same id clears it)
+//   tra.addCave("", "cave", cell);              rock world: no terrain, rock everywhere — carve inside it (for cave-only games)
+//   tra.addRockCave("cave", [centre], [w, h, d], cell);   one rock block (rock only inside the box · air outside, so it mixes with other scenes)
+//   tra.caveTunnel("cave", [[x, y, z], …], radius, rough);   a tunnel through the points (rough 0 – 1 = bumpy walls)
+//   tra.caveRoom("cave", [x, y, z], [rx, ry, rz], rough);    a room with a flat floor
+//   tra.cavePiece("cave", "kind", [x, y, z], [w, h, d], rotY);   pieces: room hall tunnel shaft ramp dome box pillar (pillar = fill)
+//   tra.caveCarve("cave", "object", "cut | fill", soft);     carve / fill in the exact shape of an obJector object (the object stays · fill also adds rock above ground)
+//   tra.caveSystem("cave", [centre], [w, h, d], seed, [caverns, branches], [tunnel radius min, max]);
+//                                    giant cave: caverns joined by winding tunnels, loops, dead-end branches and pillars in wide caverns (first cavern = centre · same seed = same cave)
+//   tra.caveSpikes("cave", seed, count, [length min, max]);   stalactites (ceiling) · stalagmites (floor) · they become columns when they meet (same seed = same places)
+//   tra.setCaveTexture("cave", "wall | floor | ceiling", "image", repeat);   texture per face direction ("" = colour only)
+//   tra.saveCave("cave", "file.cave", [lo], [hi]);   saves only the chunks touching the box (split saves · loadCave can read it back in the same run)
+//   tra.dropCave("cave", [lo], [hi]);           empties the chunks touching the box (unload far areas → loadCave later)
+//   tra.loadCave("cave", "terrain/cave.cave");  loads a saved cave (chunks in the file take the file's values)
+//   tra.caveAt("cave", [x, y, z])     → int    1 when that point is carved air
+//   tra.cave.cave.rooms               → list   cavern centres [[x, y, z], …] (caveSystem · caveRoom)
+//   tra.cave.cave.roomSizes           → list   cavern sizes [[rx, ry, rz], …]
+//   tra.cave.cave.roomCount           → int    number of caverns
+//   · hidden cave chunks and objects behind rock are not drawn (inside a cave the outside terrain is drawn only when an entrance is visible)
+//   · to darken caves and light them with torches or flashlights, use optix (Use optix call opx;)
+//   · Emulator edit pane 「Terrain brush」 modes cave carve / fill → 「Save terrain」 = <cave>.cave + a tra.loadCave line
+//
 // ── Example ──
 //   Use jawbreaker call jaw;
 //   Use obJector call oje;
