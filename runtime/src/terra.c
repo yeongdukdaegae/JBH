@@ -35,7 +35,7 @@ void ter_free(Terra *T) {
     if (!T) return;
     for (int i = 0; i < nTERS; i++) if (TERS[i] == T) { TERS[i] = TERS[--nTERS]; break; }
     rd_ter_gone(T);
-    for (int k = 0; k < 8; k++) { free(T->L[k].px); free(T->G[k].px); }
+    for (int k = 0; k < 8; k++) { ter_lay_free(&T->L[k]); free(T->G[k].px); }
     for (int k = 0; k < T->cnx * T->cnz; k++) { free(T->ch[k].gr); free(T->ch[k].gf); }
     free(T->h); free(T->n); free(T->paint); free(T->splat); free(T->gtint); free(T->gsc); free(T->ch); free(T);
 }
@@ -177,7 +177,16 @@ static void layLoad(TerLay *L) {
     if (L->tried || !L->img) return; L->tried = 1;
     size_t len; const unsigned char *b = proj_bytes(L->img, &len); if (!b) return;
     int n; L->px = stbi_load_from_memory(b, (int)len, &L->w, &L->h, &n, 4);
+    /* (0.10.1) 밉맵: 2×2 평균으로 줄인 단계들 (멀리 · 흐리게 굽는 조각은 줄인 단계에서 읽음 → 같은 무늬가 촘촘히 되풀이되지 않음) */
+    L->nm = 0; if (!L->px) return; L->mp[0] = L->px; L->mw[0] = L->w; L->mh[0] = L->h; L->nm = 1;
+    while (L->nm < 12 && (L->mw[L->nm - 1] > 1 || L->mh[L->nm - 1] > 1)) {
+        int k = L->nm, pw = L->mw[k - 1], ph = L->mh[k - 1], w = pw > 1 ? pw / 2 : 1, h = ph > 1 ? ph / 2 : 1; const unsigned char *s = L->mp[k - 1]; unsigned char *d = jb_alloc((size_t)w * h * 4);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) for (int q = 0; q < 4; q++) { int x0 = x * 2 % pw, x1 = (x * 2 + 1) % pw, y0 = y * 2 % ph, y1 = (y * 2 + 1) % ph;
+            d[((size_t)y * w + x) * 4 + q] = (unsigned char)((s[((size_t)y0 * pw + x0) * 4 + q] + s[((size_t)y0 * pw + x1) * 4 + q] + s[((size_t)y1 * pw + x0) * 4 + q] + s[((size_t)y1 * pw + x1) * 4 + q] + 2) / 4); }
+        L->mp[k] = d; L->mw[k] = w; L->mh[k] = h; L->nm++;
+    }
 }
+void ter_lay_free(TerLay *L) { for (int k = 1; k < L->nm; k++) free(L->mp[k]); L->nm = 0; free(L->px); L->px = NULL; }
 static double band(double x, double a, double b, double f) {   /* a ~ b 안 = 1 · 밖으로 f 만큼 부드럽게 0 */
     if (a > b) { double t = a; a = b; b = t; }
     if (x >= a && x <= b) return 1; double d = x < a ? a - x : x - b; if (d >= f) return 0; double t = 1 - d / f; return t * t * (3 - 2 * t);
@@ -202,12 +211,19 @@ static void vertW(const Terra *T, int i, int j, float *w) {
     double s = 0; for (int m = 0; m < 8; m++) { if (!T->L[m].img) w[m] = 0; s += w[m]; }
     if (s > 1e-6) for (int m = 0; m < 8; m++) w[m] = (float)(w[m] / s); else w[first] = 1;
 }
-static inline void laySample(const TerLay *L, double u, double v, double *c) {   /* 반복 + 쌍선형 */
-    double x = (u - floor(u)) * L->w - 0.5, y = (v - floor(v)) * L->h - 0.5; int x0 = (int)floor(x), y0 = (int)floor(y); double a = x - x0, b = y - y0;
-    int x1 = x0 + 1, y1 = y0 + 1; x0 = ((x0 % L->w) + L->w) % L->w; x1 = ((x1 % L->w) + L->w) % L->w; y0 = ((y0 % L->h) + L->h) % L->h; y1 = ((y1 % L->h) + L->h) % L->h;
-    const unsigned char *p00 = L->px + ((size_t)y0 * L->w + x0) * 4, *p10 = L->px + ((size_t)y0 * L->w + x1) * 4, *p01 = L->px + ((size_t)y1 * L->w + x0) * 4, *p11 = L->px + ((size_t)y1 * L->w + x1) * 4;
+static inline void layLevel(const unsigned char *px, int W, int H, double u, double v, double *c) {   /* 한 단계: 반복 + 쌍선형 */
+    double x = (u - floor(u)) * W - 0.5, y = (v - floor(v)) * H - 0.5; int x0 = (int)floor(x), y0 = (int)floor(y); double a = x - x0, b = y - y0;
+    int x1 = x0 + 1, y1 = y0 + 1; x0 = ((x0 % W) + W) % W; x1 = ((x1 % W) + W) % W; y0 = ((y0 % H) + H) % H; y1 = ((y1 % H) + H) % H;
+    const unsigned char *p00 = px + ((size_t)y0 * W + x0) * 4, *p10 = px + ((size_t)y0 * W + x1) * 4, *p01 = px + ((size_t)y1 * W + x0) * 4, *p11 = px + ((size_t)y1 * W + x1) * 4;
     for (int q = 0; q < 3; q++) c[q] = (p00[q] * (1 - a) + p10[q] * a) * (1 - b) + (p01[q] * (1 - a) + p11[q] * a) * b;
 }
+static inline void laySampleL(const TerLay *L, double u, double v, double lod, double *c) {   /* 밉맵 단계 사이 (삼선형) */
+    if (lod <= 0 || L->nm < 2) { layLevel(L->px, L->w, L->h, u, v, c); return; }
+    if (lod >= L->nm - 1) { int k = L->nm - 1; layLevel(L->mp[k], L->mw[k], L->mh[k], u, v, c); return; }
+    int k = (int)lod; double f = lod - k, c2[3]; layLevel(L->mp[k], L->mw[k], L->mh[k], u, v, c); layLevel(L->mp[k + 1], L->mw[k + 1], L->mh[k + 1], u, v, c2);
+    for (int q = 0; q < 3; q++) c[q] += (c2[q] - c[q]) * f;
+}
+static inline void laySample(const TerLay *L, double u, double v, double *c) { layLevel(L->px, L->w, L->h, u, v, c); }
 static int grassAvg(TerGrass *G) {   /* 풀잎 그림의 평균 색 (알파 가중) */
     if (G->avgok) return G->avgok > 0; int w, h; const unsigned char *px = ter_grass_px(G, &w, &h); G->avgok = -1; if (!px) return 0;
     double sc[3] = {0, 0, 0}, sa = 0; for (long q = 0; q < (long)w * h; q++) { double al = px[q * 4 + 3]; for (int e = 0; e < 3; e++) sc[e] += px[q * 4 + e] * al; sa += al; }
@@ -226,7 +242,7 @@ void ter_grass_far(Terra *T, int cx, int cz, unsigned char *out) {
         for (int e = 0; e < 3; e++) o[e] = (unsigned char)fmin(255, c[e] / cov * 1.05 + 0.5); o[3] = (unsigned char)(a * 255 + 0.5);
     }
 }
-typedef struct { Terra *T; int ia, ja, cw, chh, res, r0, g0, b0; unsigned char *out; const float *W; double gt[8][4]; } BkX;
+typedef struct { double tw, lodK[8]; const float *NZ; Terra *T; int ia, ja, cw, chh, res, r0, g0, b0; unsigned char *out; const float *W; double gt[8][4]; } BkX;
 static void bkRows(void *cx_, int y0, int y1) {   /* 굽기: 텍셀 줄 y0 ~ y1 (일꾼 스레드에서 나눠 · 읽기만) */
     BkX *X = cx_; Terra *T = X->T; int ia = X->ia, ja = X->ja, cw = X->cw, chh = X->chh, res = X->res, r0 = X->r0, g0 = X->g0, b0 = X->b0; unsigned char *out = X->out; const float *W = X->W; double (*gt)[4] = X->gt;
     for (int ty = y0; ty < y1; ty++) for (int tx = 0; tx < res; tx++) {
@@ -242,8 +258,15 @@ static void bkRows(void *cx_, int y0, int y1) {   /* 굽기: 텍셀 줄 y0 ~ y1 
             double w = (a[k] * (1 - u) + b[k] * u) * (1 - v) + (c[k] * (1 - u) + d[k] * u) * v; if (w < 0.004) continue;
             const TerLay *L = &T->L[k]; double s[3];
             if (L->px && L->w > 0) {
-                double tl = L->tile > 1e-9 ? L->tile : 1; laySample(L, wx / tl, wz / tl, s);
-                if (tri) { double sx[3], sz[3]; laySample(L, wz / tl, -wy / tl, sx); laySample(L, wx / tl, -wy / tl, sz); for (int e = 0; e < 3; e++) s[e] = s[e] * byw + sx[e] * bxw + sz[e] * bzw; }
+                double tl = L->tile > 1e-9 ? L->tile : 1, lod = X->lodK[k];   /* (0.10.1) 굽는 텍셀 하나가 덮는 그림 텍셀 수 → 밉맵 단계 (+1 = 더 세게 · 조각마다 한 번 셈) */
+                laySampleL(L, wx / tl, wz / tl, lod, s);
+                {   /* 되풀이 깨기: 3.4 배 큰 · 비튼 무늬를 섞고 (주기가 겹치지 않음) 아주 느린 잡음으로 밝기를 바꿈 */
+                    double s2[3], ru = (wx * 0.80 - wz * 0.60) / (tl * 3.4), rv = (wx * 0.60 + wz * 0.80) / (tl * 3.4); laySampleL(L, ru + 0.37, rv + 0.71, lod - 1.77, s2);
+                    const float *na = X->NZ + (j * (cw + 1) + i) * 16 + k * 2, *nb = na + 16, *nc = na + (cw + 1) * 16, *nd = nc + 16;   /* 느린 잡음은 꼭짓점에서 한 번 (텍셀마다 perlin 을 부르지 않음) */
+                    double nz = (na[0] * (1 - u) + nb[0] * u) * (1 - v) + (nc[0] * (1 - u) + nd[0] * u) * v, mx = 0.35 + 0.25 * nz, br = 1 + 0.12 * ((na[1] * (1 - u) + nb[1] * u) * (1 - v) + (nc[1] * (1 - u) + nd[1] * u) * v);
+                    for (int e = 0; e < 3; e++) s[e] = (s[e] * (1 - mx) + s2[e] * mx) * br;
+                }
+                if (tri) { double sx[3], sz[3]; laySampleL(L, wz / tl, -wy / tl, lod, sx); laySampleL(L, wx / tl, -wy / tl, lod, sz); for (int e = 0; e < 3; e++) s[e] = s[e] * byw + sx[e] * bxw + sz[e] * bzw; }
             } else { s[0] = r0; s[1] = g0; s[2] = b0; }
             if (gt[k][3] > 0) { double lm[3] = {1, 1, 1}, ls = 1, gm = gt[k][3];
                 if (T->gtint || T->gsc) { ter_grass_mod(T, NULL, ia + fi, ja + fj, lm, &ls); gm *= fmin(1, fmax(0, ls)); }   /* tintGrass · scaleGrass 도 땅 색에 */
@@ -266,8 +289,12 @@ void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) {
     static float *W; static int capW; int nv = (cw + 1) * (chh + 1); if (capW < nv) { capW = nv; W = jb_realloc(W, sizeof(float) * 8 * nv); }
     for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
     for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) vertW(T, ia + i, ja + j, W + (j * (cw + 1) + i) * 8);
+    static float *NZ; static int capN; if (capN < nv) { capN = nv; NZ = jb_realloc(NZ, sizeof(float) * 16 * nv); }
+    for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) { double wx = T->lo[0] + (ia + i) * T->dx, wz = T->lo[2] + (ja + j) * T->dz; float *z = NZ + (j * (cw + 1) + i) * 16;
+        for (int k = 0; k < 8; k++) { double tl = T->L[k].tile > 1e-9 ? T->L[k].tile : 1; if (!T->L[k].px) { z[k * 2] = z[k * 2 + 1] = 0; continue; }
+            z[k * 2] = (float)perlin(wx / (tl * 7.3) + k * 13.1, wz / (tl * 7.3) - k * 7.7); z[k * 2 + 1] = (float)perlin(wx / (tl * 17.0) - 31.4, wz / (tl * 17.0) + k * 5.3); } }
     int r0, g0, b0; { const char *x = T->color[0] == '#' ? T->color + 1 : T->color; unsigned v = (unsigned)strtoul(x, NULL, 16); if (strlen(x) == 3) { r0 = (v >> 8 & 15) * 17; g0 = (v >> 4 & 15) * 17; b0 = (v & 15) * 17; } else { r0 = v >> 16 & 255; g0 = v >> 8 & 255; b0 = v & 255; } }
-    BkX X; X.T = T; X.ia = ia; X.ja = ja; X.cw = cw; X.chh = chh; X.res = res; X.r0 = r0; X.g0 = g0; X.b0 = b0; X.out = out; X.W = W; memcpy(X.gt, gt, sizeof gt);
+    BkX X; X.NZ = NZ; X.tw = fmax(cw * T->dx, chh * T->dz) / res; for (int k = 0; k < 8; k++) { const TerLay *L = &T->L[k]; double tl = L->tile > 1e-9 ? L->tile : 1; X.lodK[k] = L->px ? log2(fmax(X.tw * L->w / tl, 1e-9)) + 1.0 : 0; } X.T = T; X.ia = ia; X.ja = ja; X.cw = cw; X.chh = chh; X.res = res; X.r0 = r0; X.g0 = g0; X.b0 = b0; X.out = out; X.W = W; memcpy(X.gt, gt, sizeof gt);
     jb_pfor(res, bkRows, &X, 63);
 }
 int ter_occluded(const Terra *T, const double *eye, const double *p) {   /* 눈 → p 의 선을 따라 (칸 크기마다 · 256 번까지) 지형 아래로 들어가는지 */

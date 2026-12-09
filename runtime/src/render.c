@@ -418,6 +418,8 @@ static void reallyOpen(void) {
     if (!ren) { fprintf(stderr, "그리기를 시작할 수 없습니다: %s\n", SDL_GetError()); _exit(1); }
 #ifndef JB_WASM
     }
+#else
+    if (P.gl && !GLON) GLON = glInit();   /* (0.10.1) HTML · APK: glm.setGL() = WebGL2 로 3D (깊이 버퍼 · 밉맵) · WebGL2 가 없으면 원래 그리기 */
 #endif
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
 #ifndef JB_WASM
@@ -533,10 +535,15 @@ static SDL_Texture *imgTexUp(Img *im) {
 }
 /* oje.setExRender: 멀리 있는 면의 흐린 텍스쳐 — 단계 L (1 ~ 4) = 가로세로 1/2^L 로 평균내어 줄인 뒤 쌍선형으로 다시 키운 그림 (뭉개짐)
  *   작은 그림을 그대로 쓰면 렌더러에 따라 (선형 필터를 안 쓰는 소프트웨어 렌더러 등) 줄무늬가 생기므로 늘 보통 크기 (긴 변 ≤ 512) 로 만듦 */
+static SDL_Texture *pxTexLod(const unsigned char *src, int iw, int ih, int L);
 static SDL_Texture *imgTexLod(Img *im, int L) {
     if (L < 1) return imgTexUp(im); if (L > 4) L = 4;
     if (im->lod[L - 1]) return im->lod[L - 1];
     if (!imgLoad(im) || !im->px) return imgTexUp(im);
+    SDL_Texture *t = pxTexLod(im->px, im->w, im->h, L); im->lod[L - 1] = t; return t ? t : imgTexUp(im);
+}
+static SDL_Texture *pxTexLod(const unsigned char *src, int iw, int ih, int L) {   /* 그림 (RGBA) 을 1/2^L 로 평균내어 줄인 뒤 다시 키운 흐린 텍스쳐 */
+    struct { const unsigned char *px; int w, h; } I_ = {src, iw, ih}, *im = &I_;
     int k = 1 << L, w = (im->w + k - 1) / k, h = (im->h + k - 1) / k; if (w < 1) w = 1; if (h < 1) h = 1;
     float *q = jb_alloc((size_t)w * h * 4 * sizeof(float));   /* 줄인 그림 (색은 알파를 곱해 둠) */
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
@@ -564,7 +571,7 @@ static SDL_Texture *imgTexLod(Img *im, int L) {
     free(q);
     SDL_Texture *t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, W, H);
     if (t) { SDL_UpdateTexture(t, NULL, p, W * 4); SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); }
-    free(p); im->lod[L - 1] = t; return t ? t : imgTexUp(im);
+    free(p); return t;
 }
 static void imgLodFree(Img *im) { for (int i = 0; i < 4; i++) if (im->lod[i]) { SDL_DestroyTexture(im->lod[i]); im->lod[i] = NULL; } }
 static SDL_Texture *imgSil(Img *im) {   /* 모양 (불투명한 곳) 만 흰색 — 오버레이 · 빛 번짐 */
@@ -1193,7 +1200,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
         }
     }
     if (t && T3_IMG && !GLON && T3_PX > 0 && !(OJE_EXR > 0 && T3_ND > OJE_EXR)) {   /* (0.10.1) 기본 그리기 밉맵: 화면에서 작은 모델 (반지름 화소) 은 줄인 텍스쳐 (GL 은 밉맵이 자동) */
-        int L = T3_PX < 60 ? 2 : T3_PX < 130 ? 1 : 0; if (L) t = imgTexLod(T3_IMG, L);
+        int L = T3_PX < 45 ? 3 : T3_PX < 100 ? 2 : T3_PX < 200 ? 1 : 0; if (L) t = imgTexLod(T3_IMG, L);   /* (더 세게: 바위 · 먼 모델 반짝임) */
     }
     Tri3 *T = triPush(); T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3); T->fr = (unsigned char)(t ? T3_FR : 1);
     for (int i = 0; i < 3; i++) {
@@ -2108,20 +2115,47 @@ static void glDraw3(void) {
     G.Viewport(vp[0], vp[1], vp[2], vp[3]); G.ActiveTexture((GLenum)atex);
 }
 #else
-#define glDraw3() ((void)0)
-static int glInit(void) { return 0; }
+/* (0.10.1) wasm: 같은 삼각형 · 묶음을 JS (jbw.mjs gl3) 에 한 번에 넘김 — WebGL2 · 같은 셰이더 (GLSL 300 es) */
+__attribute__((import_module("jbwg"), import_name("gl3ok"))) int jbwg_gl3ok(void);
+__attribute__((import_module("jbwg"), import_name("gl3"))) void jbwg_gl3(const void *vb, int nv, const int *bat, int nb, const float *u);
+int jbw_tex_id(SDL_Texture *t);
+typedef struct { float x, y, z; Uint8 c[4]; float u, v; Uint8 f[4]; float wx, wy, wz; } GLV;
+static int glInit(void) { int ok = jbwg_gl3ok(); if (ok) rt_sys("GLManager: 3D 를 GPU 로 그립니다 (WebGL2)"); else rt_sys("GLManager: WebGL2 가 없어 원래 그리기로 그립니다"); return ok; }
+static void glDraw3(void) {
+    static GLV *VB; static int cap, *BT, bcap; int n3 = nT3B * 3;
+    if (!nT3B) return;
+    if (cap < n3) { cap = n3 + 3072; VB = jb_realloc(VB, sizeof(GLV) * cap); }
+    float zmax = 1;
+    for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[T3O[i]]; GLV *o = &VB[i * 3]; for (int k = 0; k < 3; k++) { o[k].x = T->v[k].position.x; o[k].y = T->v[k].position.y; o[k].z = T->cz[k]; memcpy(o[k].c, &T->v[k].color, 4); o[k].u = T->v[k].tex_coord.x; o[k].v = T->v[k].tex_coord.y; memcpy(o[k].f, T->fg[k], 4); o[k].wx = o[k].wy = o[k].wz = 0; if (nWAT) { double cx = (o[k].x - C3W / 2) * T->cz[k] / C3f, cy = (C3H / 2 - o[k].y) * T->cz[k] / C3f, cz = T->cz[k]; o[k].wx = (float)(C3E[0] + cx * C3R[0] + cy * C3U[0] + cz * C3F[0]); o[k].wy = (float)(C3E[1] + cx * C3R[1] + cy * C3U[1] + cz * C3F[1]); o[k].wz = (float)(C3E[2] + cx * C3R[2] + cy * C3U[2] + cz * C3F[2]); } if (T->cz[k] > zmax) zmax = T->cz[k]; } }
+    int nb = 0, lay = 0x7fffffff;
+    for (int i = 0; i < nT3B; ) {   /* 묶음: 처음 · 개수 · 텍스쳐 id · 표시 (1 깊이 씀 · 2 잘라내기 · 4 바닥 판 · 8 이 앞에서 깊이 지움) */
+        const Tri3 *T0 = &T3B[T3O[i]]; SDL_Texture *t = T0->t; int L = T0->lay;
+        int op = T0->v[0].color.a == 255 && T0->v[1].color.a == 255 && T0->v[2].color.a == 255 && L != 0x30000000, cut = op && T0->t && T0->fr == 2;
+        int j = i + 1;
+        while (j < nT3B) { const Tri3 *T = &T3B[T3O[j]]; int o2 = T->v[0].color.a == 255 && T->v[1].color.a == 255 && T->v[2].color.a == 255 && T->lay != 0x30000000; if (T->t != t || T->lay != L || o2 != op || (o2 && T->fr == 2) != cut || T->gd != T0->gd) break; j++; }
+        if (bcap < (nb + 1) * 4) { bcap = (nb + 1) * 4 + 1024; BT = jb_realloc(BT, sizeof(int) * bcap); }
+        int *b = &BT[nb * 4]; b[0] = i * 3; b[1] = (j - i) * 3; b[2] = t ? jbw_tex_id(t) : 0; b[3] = (op ? 1 : 0) | (cut ? 2 : 0) | (T0->gd ? 4 : 0) | (L != lay ? 8 : 0); lay = L;
+        nb++; R3_BAT++; i = j;
+    }
+    float U[64]; memset(U, 0, sizeof U);
+    double n = NEAR3 * 0.5, f = zmax * 1.05 + 1;
+    U[0] = (float)C3W; U[1] = (float)C3H; U[2] = (float)((f + n) / (f - n)); U[3] = (float)(-2 * f * n / (f - n));
+    int nw = nWAT > 4 ? 4 : nWAT; U[4] = (float)nw; U[5] = (float)(WUND < 4 ? WUND : -1); U[6] = (float)C3E[0]; U[7] = (float)C3E[1]; U[8] = (float)C3E[2];
+    for (int k = 0; k < nw; k++) { for (int q = 0; q < 4; q++) U[12 + k * 4 + q] = (float)WAT[k][q]; U[28 + k * 4] = (float)WAT[k][4]; U[28 + k * 4 + 1] = (float)WAT[k][5]; for (int q = 0; q < 3; q++) U[44 + k * 3 + q] = (float)(WAT[k][6 + q] / 255); }
+    jbwg_gl3(VB, n3, BT, nb, U);
+}
 #endif
 /* ---- (0.10.1) Terra 지형 그리기 ----
  *   32 칸 조각마다: 시야 밖 · 거리 밖이면 건너뜀 → 칸이 화면에서 차지하는 크기로 걸음 (1 · 2 · 4 … 32 칸) → 걸음이 다른 이웃과의 틈은 치마 (틈 깊이만큼 아래로 내린 벽)
  *   텍스쳐 = 겹을 섞어 구운 조각 그림 (가까울수록 큼 · 16 ~ 2048 (기본 그리기 1024) · 프레임마다 굽는 양 한도 · 처음엔 작게 → 점점 선명) · 빛 = 꼭짓점 법선 (부드러운 음영)
  *   기본 그리기 (깊이 버퍼 없음): 지형은 늘 먼저 (가장 낮은 바닥 층) + 언덕 뒤로 완전히 가려진 모델은 건너뜀 · GLManager: 깊이 버퍼 */
 static long TER_FRAME; static long TER_BUDGET;
-void rd_ter_gone_grass(TerGrass *g) { if (g->tex) SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; }
+void rd_ter_gone_grass(TerGrass *g) { if (g->tex) SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; for (int k = 0; k < 3; k++) { if (g->texL[k]) SDL_DestroyTexture((SDL_Texture *)g->texL[k]); g->texL[k] = NULL; } }
 void rd_ter_gone(Terra *T) { for (int k = 0; k < T->cnx * T->cnz; k++) { if (T->ch[k].tex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].tex); T->ch[k].tex = NULL; } for (int g = 0; g < 8; g++) { if (T->G[g].tex) SDL_DestroyTexture((SDL_Texture *)T->G[g].tex); T->G[g].tex = NULL; } }
 static SDL_Texture *terTex(Terra *T, TerChunk *C, int cx, int cz, int res) {
     C->seen = (int)TER_FRAME;
     int fresh = C->tex && C->bver == C->ver;
-    if (fresh && C->bres == res) return C->tex;
+    if (fresh && (C->bres == res || (GLON && res < C->bres && C->bres <= res * 4))) return C->tex;   /* (0.10.1) GL: 멀어져 작아져도 다시 굽지 않음 (밉맵이 알아서 줄임) */
     if (C->tex && TER_BUDGET <= 0) return C->tex;   /* 이번 프레임은 다 구웠음 — 있는 것 (흐리거나 지난 것) 을 그대로 */
     if (!C->tex && TER_BUDGET <= 0 && res > 32) res = 32;
     unsigned char *px = jb_alloc((size_t)res * res * 4); ter_bake(T, cx, cz, res, px); TER_BUDGET -= (long)res * res;
@@ -2235,8 +2269,8 @@ static void terGrass(Terra *T, const int *LOD, int al) {
     if (!T->ng) return;
     /* (0.10.1) 먼 풀: near (setGrassRange · 기본 50) 안은 빽빽하게 · 그 너머 range (GL 8 배 · 기본 그리기 3 배) 까지는 거리² 에 맞춰 포기를 줄이고 넓게 (땅을 덮는 정도는 그대로)
      *   빽빽한 반지름 r0 은 프레임 한도에 맞춰 저절로 줄어듦 (지난 프레임에 그릴 포기 수 → 다음 r0) */
-    double near = T->grange > 0 ? T->grange : 50, range = near * (GLON ? 8 : 3); if (OJE_RMODE && OJE_RDIST > 0) { range = fmin(range, OJE_RDIST); near = fmin(near, range); }
-    double r0 = T->gr0 > 0 ? fmin(T->gr0, range) : near; long demand = 0;   /* (0.10.1) 한도가 남으면 빽빽한 반지름이 near 너머로도 늘어남 (먼 풀밭이 듬성듬성하지 않게) */
+    double gnr = T->grange > 0 ? T->grange : 50, range = gnr * (GLON ? 8 : 3); if (OJE_RMODE && OJE_RDIST > 0) { range = fmin(range, OJE_RDIST); gnr = fmin(gnr, range); }
+    double r0 = T->gr0 > 0 ? fmin(T->gr0, range) : gnr; long demand = 0;   /* (0.10.1) 한도가 남으면 빽빽한 반지름이 gnr 너머로도 늘어남 (먼 풀밭이 듬성듬성하지 않게) */
     for (int g = 0; g < 8; g++) {
         TerGrass *G = &T->G[g]; if (!(G->dens > 0) || G->tex) continue; int w, h; unsigned char *px = ter_grass_px(G, &w, &h); if (!px) continue;
         G->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
@@ -2285,7 +2319,12 @@ static void terGrass(Terra *T, const int *LOD, int al) {
             double gm[3], gs; ter_grass_mod(T, G, (b[0] - T->lo[0]) / T->dx, (b[2] - T->lo[2]) / T->dz, gm, &gs); if (gs < 0.05) continue; h *= fmin(gs, 4);   /* (0.10.1) setGrassColor · tintGrass · scaleGrass */
             const float *nn = T->n[(size_t)jj * T->nx + ii]; double nd[3] = {nn[0], nn[1], nn[2]}, li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nd, CAM3.light)); li = fmin(1.25, li * 1.05);
             SDL_Color col = {(Uint8)fmin(255, 255 * li * gm[0]), (Uint8)fmin(255, 255 * li * gm[1]), (Uint8)fmin(255, 255 * li * gm[2]), (Uint8)al};
-            if (budget <= 0) { demand++; continue; }   /* 한도를 넘은 것은 세기만 (다음 프레임 r0) */
+            if (budget <= 0) { demand++; continue; }
+            SDL_Texture *gtx = (SDL_Texture *)G->tex; double ua = 0.02, ub = 0.98;
+            if (!GLON) {   /* (0.10.1) 기본 그리기 밉맵: 화면에서 작은 포기는 줄인 풀잎 그림 (반짝임 · 자글거림 없게) */
+                double spx = h * C3f / fmax(d, 1e-3); int L = spx < 5 ? 3 : spx < 12 ? 2 : spx < 28 ? 1 : 0;
+                if (L) { if (!G->texL[L - 1]) { int pw, ph; unsigned char *px = ter_grass_px(G, &pw, &ph); if (px) { unsigned char *bl = rgbBleed(px, pw, ph); G->texL[L - 1] = pxTexLod(bl ? bl : px, pw, ph, L); free(bl); } } if (G->texL[L - 1]) gtx = (SDL_Texture *)G->texL[L - 1]; }
+            }   /* 한도를 넘은 것은 세기만 (다음 프레임 r0) */
             double sway = wk * h * (0.6 * sin(t * 1.9 + o[7]) + 0.4 * sin(t * 3.1 + o[7] * 1.7)), w2 = h * 0.45 * fmin(4, 1 / sqrt(pk));   /* 줄인 만큼 넓게 (4 배까지) */
             double top[3] = {b[0] + wx * sway, b[1] + h, b[2] + wz * sway};
             int npl = d > r0 * 1.2 ? 1 : 2; double fx_ = -e[2], fz_ = e[0], fl_ = sqrt(fx_ * fx_ + fz_ * fz_) + 1e-9; fx_ /= fl_; fz_ /= fl_;   /* (0.10.1) 먼 포기 = 눈을 향한 판 하나 (삼각형 반) · 가까우면 엇갈린 판 둘 */
@@ -2293,8 +2332,8 @@ static void terGrass(Terra *T, const int *LOD, int al) {
             for (int pl = 0; pl < npl; pl++) {
                 double ux = npl == 1 ? fx_ : pl ? -o[5] : o[4], uz = npl == 1 ? fz_ : pl ? o[4] : o[5];
                 double p0[3] = {b[0] - ux * w2, b[1], b[2] - uz * w2}, p1[3] = {b[0] + ux * w2, b[1], b[2] + uz * w2}, p2[3] = {top[0] + ux * w2, top[1], top[2] + uz * w2}, p3[3] = {top[0] - ux * w2, top[1], top[2] - uz * w2};
-                CV v0 = terCV(p0, 0.02, 0.99), v1 = terCV(p1, 0.98, 0.99), v2 = terCV(p2, 0.98, 0.01), v3 = terCV(p3, 0.02, 0.01);
-                T3_YMAX = (float)top[1]; triEmit(v0, v1, v2, col, (SDL_Texture *)G->tex, NULL); triEmit(v0, v2, v3, col, (SDL_Texture *)G->tex, NULL);
+                CV v0 = terCV(p0, ua, 0.99), v1 = terCV(p1, ub, 0.99), v2 = terCV(p2, ub, 0.01), v3 = terCV(p3, ua, 0.01);
+                T3_YMAX = (float)top[1]; triEmit(v0, v1, v2, col, gtx, NULL); triEmit(v0, v2, v3, col, gtx, NULL);
             }
             budget--; demand++;
         }
@@ -2373,7 +2412,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
         if (textured) {
             double ccx = T->lo[0] + (ia + cw / 2.0) * T->dx, ccz = T->lo[2] + (ja + chh / 2.0) * T->dz, ccy = T->lo[1] + (C->ymin + C->ymax) / 2;
             double dd = sqrt((ccx - C3E[0]) * (ccx - C3E[0]) + (ccy - C3E[1]) * (ccy - C3E[1]) + (ccz - C3E[2]) * (ccz - C3E[2]));
-            double want = fmax(cw * T->dx, chh * T->dz) * C3f / fmax(dd, 1e-3); int res = 16, rmax = GLON ? 2048 : 1024; while (res < rmax && res < want) res *= 2;   /* 가까운 조각은 크게 (구조물 옆 땅도 흐리지 않게) */
+            double want = fmax(cw * T->dx, chh * T->dz) * C3f / fmax(dd, 1e-3) * (GLON ? 0.8 : 0.6); int res = 16, rmax = GLON ? 2048 : 1024; while (res < rmax && res < want) res *= 2;   /* 가까운 조각은 크게 (구조물 옆 땅도 흐리지 않게) */
             tex = terTex(T, C, cx, cz, res);
         }
         double tr = tex && C->bres > 1 ? C->bres : 2;
@@ -2466,7 +2505,7 @@ static void render3dIn(DrawList *dl) {
     cross3(C3F, up, C3R); if (dot3(C3R, C3R) < 1e-12) { double z[3] = {0, 0, -1}; cross3(C3F, z, C3R); } norm3(C3R); cross3(C3R, C3F, C3U);
     if (CAM3.roll != 0) { double r = CAM3.roll * D2R, cr = cos(r), sr = sin(r); for (int q = 0; q < 3; q++) { double R = C3R[q], U = C3U[q]; C3R[q] = R * cr + U * sr; C3U[q] = U * cr - R * sr; } }   /* YunMint rotateCam 의 z */
     C3f = (h / 2.0) / tan(CAM3.fov * D2R / 2);
-    nT3B = 0; nH3 = 0; nG3 = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 2048L * 2048;
+    nT3B = 0; nH3 = 0; nG3 = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 640L * 640;   /* (0.10.1) 한 프레임에 굽는 양을 나눔 (새 지형에 들어설 때 한 번에 몰려 끊기지 않게) */
     hexRGB(bgNow, &EXF[0], &EXF[1], &EXF[2]);
     { extern int flu_waters(double (*w)[9], const Model3 **md, int max); nWAT = flu_waters(WAT, WMD, 8); WUND = -1;
       for (int k = 0; k < nWAT && WUND < 0; k++) if (C3E[0] >= WAT[k][0] && C3E[0] <= WAT[k][1] && C3E[2] >= WAT[k][2] && C3E[2] <= WAT[k][3] && C3E[1] < WAT[k][4]) WUND = k;
@@ -2628,9 +2667,9 @@ static void render3dIn(DrawList *dl) {
                                 for (int i2 = 0; i2 < m->ndvl; i2++) { int v = m->dvl[2 * i2]; memcpy(F + v * 3, m->slc + v * 3, sizeof(float) * 3); }   /* 지난 프레임에 뺀 것 되돌림 */
                                 int blk = 0;
                                 for (int i2 = 0; i2 < m->ndvl; i2++) { int v = m->dvl[2 * i2], L = m->dvl[2 * i2 + 1] & 255;   /* 지금 공 둘레 → 삼각형 순으로 막히면 그 빛만 뺌 (같은 자리 무리는 첫 짝에서 한 번) */
-                                    if (m->dvl[2 * i2 + 1] & 256) { blk = 0; const double *A = OLV[L].p; double aw[3] = {W[v][0] - A[0], W[v][1] - A[1], W[v][2] - A[2]}, ww = dot3(aw, aw) + 1e-12; int near = 0;   /* sqrt 없이 지금 공 둘레와 선분 거리 */
-                                      for (int y = 0; y < nRDY && !near; y++) { double ac[3] = {RDY[y].c[0] - A[0], RDY[y].c[1] - A[1], RDY[y].c[2] - A[2]}, t = dot3(ac, aw); if (t < 0) t = 0; if (t > ww) t = ww; double tt = t / ww, e[3] = {ac[0] - aw[0] * tt, ac[1] - aw[1] * tt, ac[2] - aw[2] * tt}; if (dot3(e, e) < RDY[y].r * RDY[y].r) near = 1; }
-                                      if (near) { double a2[3], d[3] = {-aw[0], -aw[1], -aw[2]}, dl = sqrt(ww); for (int q = 0; q < 3; q++) a2[q] = W[v][q] + d[q] / dl * 0.08; blk = rtDyn(A, a2); } }
+                                    if (m->dvl[2 * i2 + 1] & 256) { blk = 0; const double *A = OLV[L].p; double aw[3] = {W[v][0] - A[0], W[v][1] - A[1], W[v][2] - A[2]}, ww = dot3(aw, aw) + 1e-12; int nr_ = 0;   /* sqrt 없이 지금 공 둘레와 선분 거리 */
+                                      for (int y = 0; y < nRDY && !nr_; y++) { double ac[3] = {RDY[y].c[0] - A[0], RDY[y].c[1] - A[1], RDY[y].c[2] - A[2]}, t = dot3(ac, aw); if (t < 0) t = 0; if (t > ww) t = ww; double tt = t / ww, e[3] = {ac[0] - aw[0] * tt, ac[1] - aw[1] * tt, ac[2] - aw[2] * tt}; if (dot3(e, e) < RDY[y].r * RDY[y].r) nr_ = 1; }
+                                      if (nr_) { double a2[3], d[3] = {-aw[0], -aw[1], -aw[2]}, dl = sqrt(ww); for (int q = 0; q < 3; q++) a2[q] = W[v][q] + d[q] / dl * 0.08; blk = rtDyn(A, a2); } }
                                     if (blk) for (int q = 0; q < 3; q++) F[v * 3 + q] -= m->dvf[i2] * (float)OLV[L].c[q]; }
                                 DBG_PL += m->ndvl; DBG_T[0] += perf_now() - t0d; opl = F; } }
                     } } } }

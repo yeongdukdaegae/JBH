@@ -4653,7 +4653,7 @@ static int terCall(Node *c, Env *env, const char *n) {
         int k; terLayerN(c, env, T, &k); char *img = strArg(c->args.v[2], env); double tile = numArg(c->args.v[3], env);
         size_t len; if (!proj_bytes(img, &len)) { char m[300]; snprintf(m, sizeof m, "%s", img); free(img); RT(c->args.v[2], "그림 '%s' 을(를) 찾을 수 없습니다", m); }
         if (!(tile > 0)) { free(img); RT(c->args.v[3], "반복 크기는 0 보다 큽니다 (그림 한 장이 덮는 세계 단위 · 받은 값: %g)", tile); }
-        TerLay *L = &T->L[k]; free(L->px); L->px = NULL; L->tried = 0; L->img = jb_in(img); L->tile = tile; free(img);
+        TerLay *L = &T->L[k]; ter_lay_free(L); L->tried = 0; L->img = jb_in(img); L->tile = tile; free(img);
         if (k + 1 > T->nl) T->nl = k + 1; ter_retex(T); redraw(); return S_OK;
     }
     if (IS("setLayerRule")) {
@@ -4727,11 +4727,11 @@ static void scatDelObj(const char *id) {
 }
 static void scatClear(TerScat *S) { for (int i = 0; i < S->n; i++) scatDelObj(S->ids[i]); S->n = 0; }
 static void scatTint(Obj *o, TerScat *S, unsigned *rs) {   /* 기본 모델: 하나하나 색을 조금씩 (밝기 ±12% · 잎은 초록/누런 쪽으로) */
-    double k = 0.88 + 0.24 * scUni(rs), y = scUni(rs) - 0.5;
+    double k = 0.82 + 0.36 * scUni(rs), y = scUni(rs) - 0.5;   /* (0.10.1) 폭을 넓힘 (±18% · 잎 색 더 갈림) */
     for (int p = 0; p < o->m3->nf; p++) {
         Obj *f = obj_get(o->m3->fids[p]); if (!f || f->kind != OK_F3D) continue;
         double q[3]; hexRgb(f->color, q); int leaf = S->md->np > 1 ? p == 1 : strcmp(S->mname, "rock") != 0;
-        double r = q[0] * k * (leaf ? 1 + 0.25 * y : 1), g = q[1] * k, b = q[2] * k * (leaf ? 1 - 0.2 * y : 1);
+        double r = q[0] * k * (leaf ? 1 + 0.38 * y : 1), g = q[1] * k * (leaf ? 1 + 0.06 * y : 1), b = q[2] * k * (leaf ? 1 - 0.3 * y : 1);
         snprintf(f->color, sizeof f->color, "#%02x%02x%02x", (int)fmin(255, r), (int)fmin(255, g), (int)fmin(255, b));
     }
 }

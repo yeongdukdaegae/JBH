@@ -1,5 +1,6 @@
 0.10.1
 新增
+· HTML · APK 中 glm.setGL() 也用 GPU (WebGL2) 繪製 3D (深度緩衝 · mipmap · 水體混濁著色器 · 以前仍走一般繪製，慢且面會破碎) · 地形紋理 mipmap (遠處烘焙讀取縮小層級) + 減少同一圖案的重複 · 一般繪製的草 mipmap · 岩石 · 遠處模型更早使用 mipmap · 地形烘焙分攤到各幀 · 遠離的區塊在 GL 下不再重新烘焙 · 修正 Windows 建置錯誤 (near · far 名稱)
 · 範例 examples/train — 從高架鐵路列車後方穿過六個生物群系 (沙漠 · 草原 · 湖泊 · 森林 · 山口 · 雪原) · 左上角顯示 FPS
 · 加速: 地形紋理烘焙改為多執行緒 · 所有地形共用一個草數量上限 (以前每個地形各有一份, 隨地形數增加) · 遠處草叢只用一個面片 · 幀慢時自動減少草的數量
 · optix (Use optix call opx; · obJector 的子庫) — 光: opx.setLight([x, y, z], 強度, "#顏色") 點光源 · 方向 [dx, dy, dz] 或要對準的物體 id + 角度 = 聚光 (手電筒) · opx.clearLights · 有光時洞穴內離入口越遠越暗 (oje.setObjLight 為舊功能)

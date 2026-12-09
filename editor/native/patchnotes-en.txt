@@ -1,5 +1,6 @@
 0.10.1
 Added
+· HTML · APK: glm.setGL() now draws 3D on the GPU (WebGL2 · depth buffer · mipmaps · water shader — it used to fall back to the slow software path with broken faces) · terrain texture mipmaps (far chunks read smaller levels) + less visible tiling · grass mipmaps in the software path · rock / far-model mipmaps kick in earlier · terrain baking spread over frames · GL no longer re-bakes chunks that move away · fixed a Windows build error (near · far names)
 · Example examples/train — ride behind a train on an elevated railway through six biomes (desert · meadow · lake · forest · mountain pass · tundra) · FPS in the top left
 · Faster: terrain texture baking runs on several threads · one grass budget shared by all terrains (each terrain used to get its own, so it grew with the terrain count) · far grass clumps use one quad · grass count drops automatically when frames are slow
 · optix (Use optix call opx; · a sub-library of obJector) — lights: opx.setLight([x, y, z], strength, "#colour") point light · a direction [dx, dy, dz] or an object id to aim at + angle = spot light (flashlight) · opx.clearLights · with lights, caves get darker away from entrances (oje.setObjLight is legacy)
