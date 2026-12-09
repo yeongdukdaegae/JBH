@@ -2311,12 +2311,14 @@ static CV terCV(const double *w, double u, double v) { CV r; double d[3] = {w[0]
  *   화면에서 작으면 (반지름 IMP_PX 화소 아래) 모델 대신 눈을 향한 판 하나 (삼각형 2 개) 로 그림 · 가까운 방향의 칸을 씀
  *   GL = 밉맵 (자동) · 기본 그리기 = 미리 줄인 그림 2 단계 (화면 크기로 고름) ---------- */
 #define IMP_N 8
+#define IMP_E 4   /* (0.10.1) 높이 각도 줄 수: 0° · 28° · 55° · 82° (위에서 보면 위에서 본 그림) */
+static const double IMP_EL[IMP_E] = {0, 28, 55, 82};
 #define IMP_C 128
 #define IMP_PX 45
 #define LOD_PX 200   /* 현실적인 나무: 이보다 작으면 가운데 단계 (가지 · 잎 판 줄임) */
 #define LOD_FADE 300.0   /* ms */
 static int LOD_BUSY;   /* 이 프레임에 단계를 바꾸는 중인 물체가 있음 */
-typedef struct { const Model3 *md; SDL_Texture *tex[3]; double hs, y0; int ok; } Imp;
+typedef struct { const Model3 *md; SDL_Texture *tex[3]; double hs, y0, yc; int ok; } Imp;
 static Imp IMPS[24]; static int nIMP;
 static Img *impTexImg(const char *path) {
     static const char *P[16]; static Img *I[16]; static int n;
@@ -2344,17 +2346,19 @@ static Imp *impGet(const Model3 *md) {
     Imp *I = &IMPS[nIMP++]; I->md = md; I->ok = 0;
     double rxz = 0, y0 = 1e30, y1 = -1e30; for (int k = 0; k < md->nv; k++) { rxz = fmax(rxz, hypot(md->v[k][0], md->v[k][2])); y0 = fmin(y0, md->v[k][1]); y1 = fmax(y1, md->v[k][1]); }
     if (!(y1 > y0)) return NULL;
-    double hs = fmax(rxz, (y1 - y0) / 2) * 1.02; I->hs = hs; I->y0 = y0;
-    const int S = IMP_C * 2, AW = IMP_C * IMP_N;   /* 2 배로 그린 뒤 줄임 (가는 가지 · 잎) */
-    float *Z = jb_alloc(sizeof(float) * S * S); unsigned char *B = jb_alloc((size_t)S * S * 4), *A = jb_calloc((size_t)AW * IMP_C * 4);
-    for (int k = 0; k < IMP_N; k++) {
-        double a = k * 2 * M_PI / IMP_N, e[3] = {sin(a), 0, cos(a)}, ux[3] = {cos(a), 0, -sin(a)}, L[3] = {-0.3 * ux[0] + 0.5 * e[0], 0.8, -0.3 * ux[2] + 0.5 * e[2]}; norm3(L);
+    double yc = (y0 + y1) / 2, hs = 0; for (int k = 0; k < md->nv; k++) { double dy = md->v[k][1] - yc; hs = fmax(hs, sqrt(md->v[k][0] * md->v[k][0] + dy * dy + md->v[k][2] * md->v[k][2])); }
+    hs *= 1.02; I->hs = hs; I->y0 = y0; I->yc = yc; (void)rxz;
+    const int S = IMP_C * 2, AW = IMP_C * IMP_N, AH = IMP_C * IMP_E;   /* 2 배로 그린 뒤 줄임 (가는 가지 · 잎) · 가로 = 방향 8 · 세로 = 높이 각도 4 */
+    float *Z = jb_alloc(sizeof(float) * S * S); unsigned char *B = jb_alloc((size_t)S * S * 4), *A = jb_calloc((size_t)AW * AH * 4);
+    for (int kk = 0; kk < IMP_N * IMP_E; kk++) {
+        int k = kk % IMP_N, ej = kk / IMP_N; double el = IMP_EL[ej] * M_PI / 180, ce = cos(el), se = sin(el);
+        double a = k * 2 * M_PI / IMP_N, e[3] = {sin(a) * ce, se, cos(a) * ce}, ux[3] = {cos(a), 0, -sin(a)}, uy[3] = {-se * sin(a), ce, -se * cos(a)}, L[3] = {-0.3 * ux[0] + 0.5 * sin(a), 0.8, -0.3 * ux[2] + 0.5 * cos(a)}; norm3(L);
         for (int i = 0; i < S * S; i++) Z[i] = -1e30f; memset(B, 0, (size_t)S * S * 4);
         for (int pi = 0; pi < md->np; pi++) {
             const Part3 *pt = &md->p[pi]; Img *im = pt->texPath ? impTexImg(pt->texPath) : NULL; int cr = 255, cg = 255, cb = 255; if (pt->color[0]) hexRGB(pt->color, &cr, &cg, &cb);
             for (int ti = 0; ti < pt->ntri; ti++) {
                 const double *P[3] = {md->v[pt->t[ti][0]], md->v[pt->t[ti][1]], md->v[pt->t[ti][2]]}; double X[3], Y[3], D[3];
-                for (int q = 0; q < 3; q++) { X[q] = (dot3(P[q], ux) + hs) / (2 * hs) * S; Y[q] = (1 - (P[q][1] - y0) / (2 * hs)) * S; D[q] = dot3(P[q], e); }
+                for (int q = 0; q < 3; q++) { double pc[3] = {P[q][0], P[q][1] - yc, P[q][2]}; X[q] = (dot3(pc, ux) + hs) / (2 * hs) * S; Y[q] = (1 - (dot3(pc, uy) + hs) / (2 * hs)) * S; D[q] = dot3(pc, e); }
                 double e1[3] = {P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]}, e2[3] = {P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]}, n[3]; cross3(e1, e2, n); norm3(n);
                 if (dot3(n, e) < 0) { n[0] = -n[0]; n[1] = -n[1]; n[2] = -n[2]; }
                 double sh = 0.7 + 0.4 * fmax(0, dot3(n, L));
@@ -2373,27 +2377,33 @@ static Imp *impGet(const Model3 *md) {
             }
         }
         unsigned char *h1 = impHalf(B, S, S, 0.25);   /* 가는 가지도 남게 (1/4 만 덮여도) */
-        for (int y = 0; y < IMP_C; y++) memcpy(A + ((size_t)y * AW + k * IMP_C) * 4, h1 + (size_t)y * IMP_C * 4, IMP_C * 4);
+        for (int y = 0; y < IMP_C; y++) memcpy(A + ((size_t)(ej * IMP_C + y) * AW + k * IMP_C) * 4, h1 + (size_t)y * IMP_C * 4, IMP_C * 4);
         free(h1);
     }
     free(Z); free(B);
-    I->tex[0] = impMakeTex(A, AW, IMP_C);
-    unsigned char *a1 = impHalf(A, AW, IMP_C, 0.5), *a2 = impHalf(a1, AW / 2, IMP_C / 2, 0.5);
-    I->tex[1] = impMakeTex(a1, AW / 2, IMP_C / 2); I->tex[2] = impMakeTex(a2, AW / 4, IMP_C / 4); free(a1); free(a2); free(A);
+    I->tex[0] = impMakeTex(A, AW, AH);
+    unsigned char *a1 = impHalf(A, AW, AH, 0.5), *a2 = impHalf(a1, AW / 2, AH / 2, 0.5);
+    I->tex[1] = impMakeTex(a1, AW / 2, AH / 2); I->tex[2] = impMakeTex(a2, AW / 4, AH / 4); free(a1); free(a2); free(A);
     I->ok = I->tex[0] && I->tex[1] && I->tex[2]; return I->ok ? I : NULL;
 }
 static void impDraw(const Imp *I, const double *P, const double *s, double ry, int al) {
-    double ex = C3E[0] - P[0], ez = C3E[2] - P[2], el = hypot(ex, ez); if (el < 1e-9) return; ex /= el; ez /= el;
+    /* (0.10.1) 눈의 방향 (8) 과 높이 각도 (4 줄) 에 가장 가까운 칸 · 판은 그 높이 각도로 눈 쪽으로 기울임 (위에서 보면 위에서 본 그림이 눕듯이) */
+    double Cw[3] = {P[0], P[1] + I->yc * s[1], P[2]};
+    double ex = C3E[0] - Cw[0], ez = C3E[2] - Cw[2], el = hypot(ex, ez); if (el < 1e-9) return; double ev = atan2(C3E[1] - Cw[1], el) * 180 / M_PI; ex /= el; ez /= el;
     double cy = cos(ry), sy = sin(ry), mx = ex * cy - ez * sy, mz = ex * sy + ez * cy, a = atan2(mx, mz); int k = ((int)floor(a / (2 * M_PI / IMP_N) + 0.5) % IMP_N + IMP_N) % IMP_N;
-    double hw = I->hs * fabs(s[0]), ht = 2 * I->hs * fabs(s[1]), yb = P[1] + I->y0 * s[1], R[3] = {ez, 0, -ex};
-    double d[3] = {P[0] - C3E[0], P[1] + ht / 2 - C3E[1], P[2] - C3E[2]}, z = dot3(d, C3F); if (z < NEAR3) return;
-    double hpx = ht * C3f / z; int L = GLON ? 0 : hpx > 96 ? 0 : hpx > 48 ? 1 : 2;
+    int ej = 0; for (int q = 1; q < IMP_E; q++) if (fabs(ev - IMP_EL[q]) < fabs(ev - IMP_EL[ej])) ej = q;
+    double ce = cos(IMP_EL[ej] * M_PI / 180), se = sin(IMP_EL[ej] * M_PI / 180);
+    double hw = I->hs * fabs(s[0]), hu = I->hs * (ce * fabs(s[1]) + se * fabs(s[0])), R[3] = {ez, 0, -ex}, U[3] = {-se * ex, ce, -se * ez};
+    double d[3] = {Cw[0] - C3E[0], Cw[1] - C3E[1], Cw[2] - C3E[2]}, z = dot3(d, C3F); if (z < NEAR3) return;
+    double hpx = 2 * hu * C3f / z; int L = GLON ? 0 : hpx > 96 ? 0 : hpx > 48 ? 1 : 2;
     double nn[3] = {ex * 0.55, 0.83, ez * 0.55}, li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)); li = fmin(1.3, li / 0.78);
     SDL_Color col = {(Uint8)fmin(255, 255 * li), (Uint8)fmin(255, 255 * li), (Uint8)fmin(255, 255 * li), (Uint8)al};
     double u0 = (k * IMP_C + 0.5) / (double)(IMP_C * IMP_N), u1 = ((k + 1) * IMP_C - 0.5) / (double)(IMP_C * IMP_N);
-    double p0[3] = {P[0] - R[0] * hw, yb, P[2] - R[2] * hw}, p1[3] = {P[0] + R[0] * hw, yb, P[2] + R[2] * hw}, p2[3] = {p1[0], yb + ht, p1[2]}, p3[3] = {p0[0], yb + ht, p0[2]};
-    CV v0 = terCV(p0, u0, 0.995), v1 = terCV(p1, u1, 0.995), v2 = terCV(p2, u1, 0.005), v3 = terCV(p3, u0, 0.005);
-    T3_SM = 0; T3_IMG = NULL; T3_FR = 2; T3_YMAX = (float)(yb + ht);
+    double vt = (ej * IMP_C + 0.5) / (double)(IMP_C * IMP_E), vb = ((ej + 1) * IMP_C - 0.5) / (double)(IMP_C * IMP_E);
+    double p0[3], p1[3], p2[3], p3[3];
+    for (int q = 0; q < 3; q++) { p0[q] = Cw[q] - R[q] * hw - U[q] * hu; p1[q] = Cw[q] + R[q] * hw - U[q] * hu; p2[q] = Cw[q] + R[q] * hw + U[q] * hu; p3[q] = Cw[q] - R[q] * hw + U[q] * hu; }
+    CV v0 = terCV(p0, u0, vb), v1 = terCV(p1, u1, vb), v2 = terCV(p2, u1, vt), v3 = terCV(p3, u0, vt);
+    T3_SM = 0; T3_IMG = NULL; T3_FR = 2; T3_YMAX = (float)fmax(p2[1], p3[1]);
     triEmit(v0, v1, v2, col, I->tex[L], NULL); triEmit(v0, v2, v3, col, I->tex[L], NULL);
     T3_FR = 0;
 }

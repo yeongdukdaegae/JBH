@@ -41,6 +41,7 @@ Fixed
 · HTML (wasm) terrain: without threads a near chunk was baked in one go and froze the game for 1–2 s → baked a few rows per frame within a time budget, blurriest chunks first, sharpening ×4 at a time · bake jobs of chunks that went out of view no longer block the queue (EXE too)
 · Terrain textures popped when switching between blurry and sharp → cross-fade from the old to the new image over 0.35 s (GL · HTML) · HTML: frames arriving slightly before 16.67 ms were skipped, mixing 60 and 30 fps (FPS read 45 but the picture stuttered)
 · Trees, bushes and rocks popped when switching detail level (model · middle · far picture) → over 0.3 s the old and new levels are drawn on alternating pixels (dither · GL · HTML) · no flicker back and forth within ±10 % of a threshold · software rendering unchanged · example train: drag to orbit · wheel / two-finger zoom (lib/pinchzoom.jbl) · background music
+· Far tree · bush · rock pictures: only side views existed, so from above they still looked standing → pre-drawn from 8 directions × 4 elevations (0° · 28° · 55° · 82°); the one matching the eye's elevation is used and the quad tilts toward the eye · Train example: drag direction reversed · quieter music (110) · ground-level meadow section · short forest tunnel (Terra cave) · winding mountainside climb (bench cut into the slope · valley) · view right behind the train in the tunnel · camera pulled closer when it would go into the ground
 
 0.10.0a
 Added

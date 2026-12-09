@@ -1,5 +1,5 @@
-// 고가철도 기차 (Terra 예제 · 0.10.1) — 6 km 를 달리며 여섯 군계를 지나감: 사막 → 초원 → 호수 → 숲 → 산 (고개) → 설원
-//   지형 6 조각 (1000 × 600 × 1600 · terrain/<군계>-height.png 16 비트 + -splat.png) · 선로는 다리 기둥 위 · 카메라 = 기차 뒤에서 따라감
+// 고가철도 기차 (Terra 예제 · 0.10.1) — 6 km 를 달리며 여섯 군계를 지나감: 사막 → 초원 (땅 위) → 호수 (다리) → 숲 (짧은 터널) → 산비탈 굽잇길 → 설원
+//   지형 6 조각 (1000 × 600 × 1600 · terrain/<군계>-height.png 16 비트 + -splat.png) · 선로는 다리 기둥 위 · 땅 위 · 산비탈 턱 · 터널 (Terra 동굴) · 카메라 = 기차 뒤에서 따라감
 //   왼쪽 위 = FPS · 끝까지 가면 처음으로 · glm.setGL() (GPU) 권장
 //   끌기 = 기차 둘레로 돌려 보기 · 휠 / 두 손가락 / Z · X = 확대 · 축소 (lib/pinchzoom.jbl) · R = 처음 시점 · M = 음악 끄기 / 켜기
 //   음악: music.mp3 (Dreaming — Inspiring Uplifting Piano · 로열티 프리) 를 끝없이 되풀이
@@ -14,7 +14,8 @@ Use pinchzoom call pz;
 
 // 선로 모양 (terrain 그림을 만든 생성기와 같은 식 · 땅은 선로 − 10 아래로 깎여 있음)
 func float trackZ(float x){
-    return(220 * sinRad(x / 850) + 90 * sinRad(x / 310 + 1));
+    var float call q = (x - 1500) / 320;                             // 산비탈: 굽잇길
+    return(220 * sinRad(x / 850) + 90 * sinRad(x / 310 + 1) + 60 * pow(2.718281828, 0 - q * q) * sinRad((x - 1500) / 75));
 }
 func float trackY(float x){
     var float call q = (x - 1500) / 650;
@@ -31,10 +32,14 @@ func string zone(float x){
 }
 func string zoneName(float x){
     if [x < -2000]{ return("사막"); }
+    if [x < -1850]{ return("초원"); }
+    if [x < -1150]{ return("초원 · 땅 위"); }
     if [x < -1000]{ return("초원"); }
-    if [x < 0]{ return("호수"); }
+    if [x < 0]{ return("호수 · 다리"); }
+    if [x > 385 && x < 555]{ return("숲 · 터널"); }
     if [x < 1000]{ return("숲"); }
-    if [x < 2000]{ return("산 고개"); }
+    if [x > 1150 && x < 1850]{ return("산비탈 굽잇길"); }
+    if [x < 2000]{ return("산"); }
     return("설원");
 }
 // 지형 조각 하나: 높이 · 스플랫 (R 풀 · G 모래 · B 숲 바닥 · A 눈) · 가파른 곳 = 바위
@@ -84,6 +89,10 @@ run{
     land("forest", 500);
     land("mountain", 1500);
     land("tundra", 2500);
+    // ── 숲 능선 아래 짧은 터널 (Terra 동굴 · 선로를 따라 반지름 5.5 m) ──
+    tra.addCave("forest", "tunnel", 1);
+    // 점 = x 360 … 580 (10 m 마다) 의 [x, trackY + 3, trackZ]
+    tra.caveTunnel("tunnel", [[360, 60.8, 165.2], [370, 61.4, 165.9], [380, 62.0, 166.5], [390, 62.6, 167.0], [400, 63.3, 167.4], [410, 64.0, 167.8], [420, 64.7, 168.1], [430, 65.4, 168.2], [440, 66.1, 168.4], [450, 66.8, 168.4], [460, 67.6, 168.3], [470, 68.4, 168.2], [480, 69.2, 168.0], [490, 70.0, 167.8], [500, 70.9, 167.5], [510, 71.7, 167.1], [520, 72.6, 166.6], [530, 73.5, 166.1], [540, 74.5, 165.6], [550, 75.4, 165.0], [560, 76.4, 164.3], [570, 77.5, 163.6], [580, 78.5, 162.8]], 5.5, 0.15);
     oje.setPlane([-500, 0, 0], [998, 0, 1598], "water", "#2f6a9c");   // 호수 물 (높이 0)
     oje.setObjAlpha("water_1", 175);
 
@@ -179,7 +188,7 @@ run{
                 oje.setRotation("pil" + i, [0, yaw, 0]);
             }
         }
-        tra.clearArea(zone(x), [mx, mz], 12);                        // 선로 밑은 나무를 비움 (기차에 가지가 닿지 않게)
+        if [mx < 380 || mx > 560]{ tra.clearArea(zone(x), [mx, mz], 12); }   // 터널 위 능선의 나무는 둠                        // 선로 밑은 나무를 비움 (기차에 가지가 닿지 않게)
         i = i + 1;
         x = x1;
     }
@@ -210,6 +219,7 @@ run{
     mag.importFile("music.mp3") save as ("song");
     sou.setSpeaker("bgm");
     sou.setFadein("bgm", 1500);
+    sou.setVol("bgm", 110);                                          // 작게 (255 = 가장 큼)
     sou.repeatingPlay("bgm", "song", 0);
     var int call music = 1;
     var int call cool = 0;
@@ -251,8 +261,8 @@ run{
         if [pz.pinching == 1]{ held = 0; }
         if [can.ScreenClicked && pz.pinching == 0]{
             if [held == 1]{
-                cyaw = cyaw - (can.MouseX - mx) * 0.4;
-                cpit = cpit + (can.MouseY - my) * 0.4;
+                cyaw = cyaw + (can.MouseX - mx) * 0.4;
+                cpit = cpit - (can.MouseY - my) * 0.4;
             }
             held = 1;
             mx = can.MouseX;
@@ -268,7 +278,7 @@ run{
         if [jaw.isKeyInput("r") && cool == 0]{ cyaw = 0; cpit = 6; pz.setScale(1); cool = 15; }
         if [jaw.isKeyInput("m") && cool == 0]{
             music = 1 - music;
-            if [music == 1]{ sou.setVol("bgm", 255); } else { sou.setVol("bgm", 0); }
+            if [music == 1]{ sou.setVol("bgm", 110); } else { sou.setVol("bgm", 0); }
             cool = 15;
         }
         var float call fx = head + 25;                               // 보는 곳: 기관차 25 m 앞 · 선로 위 3 m
@@ -277,7 +287,18 @@ run{
         var float call hd = atan2(trackZ(fx + 5) - trackZ(fx - 5), 10);   // 선로 방향 (x 축에서 z 쪽으로 · 도)
         var float call a = hd + 180 + cyaw;
         var float call d = cdist / pz.scale;
-        oje.setCamera([fx + d * cos(cpit) * cos(a), fy + d * sin(cpit), fz + d * cos(cpit) * sin(a)], [fx, fy, fz]);
+        if [head > 380 && head < 560]{ d = 14; }                       // 터널 안: 기차 바로 뒤 · 굴 안을 봄
+        // 땅 (터널 위 능선 · 산비탈) 속으로 들어가면 가까이 당김
+        var float call cx = fx + d * cos(cpit) * cos(a);
+        var float call cz = fz + d * cos(cpit) * sin(a);
+        var float call cy = fy + d * sin(cpit);
+        loop [d > 9 && tra.heightAt(zone(cx), [cx, cz]) > cy - 1.5]{
+            d = d * 0.85;
+            cx = fx + d * cos(cpit) * cos(a);
+            cz = fz + d * cos(cpit) * sin(a);
+            cy = fy + d * sin(cpit);
+        }
+        oje.setCamera([cx, cy, cz], [fx, fy, fz]);
         frames = frames + 1;
         if [now - t0 >= 0.5]{
             obj.fps.Text = "FPS " + round(frames / (now - t0)) + " · 최저 " + round(1 / worst);
