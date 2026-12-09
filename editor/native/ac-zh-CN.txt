@@ -162,6 +162,7 @@ DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 内 · 把�
 DisPlayer	waitF	func	(int 帧)	waitF($0);	DisPlayer · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 打开铺满屏幕的显示画面 · (0, 0) = 左下
 DisPlayer	setDisplayColor	func	(string 十六进制)	setDisplayColor("#$0");	DisPlayer · 设置显示画面颜色 (例: "#1e90ff")
+DisPlayer	setVsync	func	(bit 开)	setVsync($0);	DisPlayer · 开 · 关屏幕刷新同步 (vsync) (默认开 · 关 = 按 jaw.setFps 绘制 · HTML 由浏览器决定)
 DisPlayer	setFont	func	("路径.ttf")	setFont("$0");	DisPlayer · 文本对象的字体 (.ttf · 有 Magellan 时也可以写文件名称)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · 在此项目中启用对象功能
 DisPlayer	setObject	func	([x, y], "id", [宽, 高], 颜色)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · 创建或覆盖对象 · 位置为中心
@@ -239,6 +240,7 @@ obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · run{ } 内 · 把整
 obJector	waitF	func	(int 帧)	waitF($0);	obJector · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 打开铺满屏幕的显示画面 · (0, 0) = 左下
 obJector	setDisplayColor	func	(string 十六进制)	setDisplayColor("#$0");	obJector · 设置显示画面颜色 (例: "#1e90ff")
+obJector	setVsync	func	(bit 开)	setVsync($0);	obJector · 开 · 关屏幕刷新同步 (vsync) (默认开 · 关 = 按 jaw.setFps 绘制 · HTML 由浏览器决定)
 obJector	setFont	func	("路径.ttf")	setFont("$0");	obJector · 文本对象的字体 (.ttf · 有 Magellan 时也可以写文件名称)
 obJector	setupObject	func	()	setupObject();$0	obJector · 在此项目中启用对象功能
 obJector	setObject	func	([x, y], "id", [宽, 高], 颜色)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 创建或覆盖对象 · 位置为中心

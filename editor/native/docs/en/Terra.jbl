@@ -61,6 +61,7 @@
 //
 // ── Grass (0.10.1) ──
 //   tra.addGrass("id", layer, "grass.png", density, [h0, h1]);   grass grows as much as that layer covers · "" = built-in blades · density = clumps per square unit (0 – 50 · 0 = remove)
+//   · grass also grows on cliffs · walls: the clump count uses surface area, not top-down area · blades on steep ground lean out from the wall (paint the layer on the wall with tra.paint)
 //                                    · the image's bottom is the root · transparent pixels show through · calling again with the same layer replaces it (one per layer · up to 8)
 //   tra.setGrassWind("id", [dx, dz], strength);   wind direction · strength 0 – 1 (0 = still)
 //   tra.setGrassRange("id", distance);      dense-grass distance (default 50) — beyond it, up to 8× with GL · 3× in the basic renderer, clumps get fewer and wider with distance so the ground stays covered (fades over the last 15% · the dense distance shrinks by itself when the frame budget is exceeded and grows up to the far end when there is room) · ground of a grass layer is tinted toward the blade colour · ground covered by enough grass turns grass-coloured between 0.5× and 2× the dense distance (a meadow from afar)

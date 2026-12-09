@@ -1,5 +1,8 @@
 0.10.1
 Added
+· Wall grass: grass layers painted on cliffs · walls grow by surface area, blades lean out from the wall
+· dis.setVsync(bit) · oje.setVsync(bit): turn display-rate sync off · on (off = draws at jaw.setFps)
+· 3D optimisation: object cells hidden by terrain are skipped whole · opaque objects drawn front to back · far terrain chunks drawn 4×4 at once · grass records not seen for a while are freed
 · HTML · APK: glm.setGL() now draws 3D on the GPU (WebGL2 · depth buffer · mipmaps · water shader — it used to fall back to the slow software path with broken faces) · terrain texture mipmaps (far chunks read smaller levels) + less visible tiling · grass mipmaps in the software path · rock / far-model mipmaps kick in earlier · terrain baking spread over frames · GL no longer re-bakes chunks that move away · fixed a Windows build error (near · far names)
 · Example examples/train — ride behind a train on an elevated railway through six biomes (desert · meadow · lake · forest · mountain pass · tundra) · FPS in the top left
 · GPU drawing (glm.setGL · EXE · HTML · APK): besides static terrain chunks, object models (trees · rocks · boxes · loaded models) are now uploaded to the GPU once and only position · rotation · colour are sent each frame — train example forest: model CPU 22 → about 2 ms · same picture (lights · optix · caves · translucent · thin plates keep the old path)

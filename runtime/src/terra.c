@@ -38,7 +38,7 @@ void ter_free(Terra *T) {
     for (int i = 0; i < nTERS; i++) if (TERS[i] == T) { TERS[i] = TERS[--nTERS]; break; }
     rd_ter_gone(T);
     for (int k = 0; k < 8; k++) { ter_lay_free(&T->L[k]); free(T->G[k].px); }
-    for (int k = 0; k < T->cnx * T->cnz; k++) { free(T->ch[k].gr); free(T->ch[k].gf); }
+    for (int k = 0; k < T->cnx * T->cnz; k++) { free(T->ch[k].gr); free(T->ch[k].gf); free(T->ch[k].spx); }
     free(T->h); free(T->n); free(T->paint); free(T->splat); free(T->gtint); free(T->gsc); free(T->ch); free(T);
 }
 static inline float H(const Terra *T, int i, int j) { if (i < 0) i = 0; if (j < 0) j = 0; if (i >= T->nx) i = T->nx - 1; if (j >= T->nz) j = T->nz - 1; return T->h[(size_t)j * T->nx + i]; }
@@ -447,24 +447,35 @@ unsigned char *ter_grass_px(TerGrass *g, int *w, int *h) {
 }
 int ter_grass_gen(const Terra *T, int cx, int cz, float **out, double frac) {   /* frac = 만들 몫 (먼 조각은 앞쪽 일부만) */
     int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
-    double area = cw * T->dx * chh * T->dz; int cap = 0, n = 0; float *R = NULL;
+    int cap = 0, n = 0; float *R = NULL;
     static float *W; static int capW; int nv = (cw + 1) * (chh + 1); if (capW < nv) { capW = nv; W = jb_realloc(W, sizeof(float) * 8 * nv); }
     for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) vertW(T, ia + i, ja + j, W + (j * (cw + 1) + i) * 8);
+    /* (0.10.1) 벽 풀: 칸마다 실제 겉넓이 (위에서 본 넓이 ÷ cos 경사 · 4 배까지) 로 포기 수를 셈 → 절벽 벽면에도 평지와 같은 촘촘함 · 칸 고르기 = 누적 넓이 */
+    static double *CA; static int capC; int nc = cw * chh; if (capC < nc + 1) { capC = nc + 1; CA = jb_realloc(CA, sizeof(double) * capC); }
+    double cell = T->dx * T->dz, area = 0; CA[0] = 0;
+    for (int j = 0; j < chh; j++) for (int i = 0; i < cw; i++) {
+        size_t q = (size_t)(ja + j) * T->nx + ia + i; double ny = 0.25 * (T->n[q][1] + T->n[q + 1][1] + T->n[q + T->nx][1] + T->n[q + T->nx + 1][1]);
+        area += cell / fmax(0.25, ny); CA[j * cw + i + 1] = area; }
     for (int g = 0; g < 8; g++) {
         const TerGrass *G = &T->G[g]; if (!(G->dens > 0)) continue; int L = G->layer;
         int N = (int)(G->dens * area); if (N > 20000) N = 20000; int NU = (int)ceil(N * fmin(1, fmax(0, frac)));
         for (int k = 0; k < NU; k++) {
             unsigned s = gH((unsigned)(k * 2654435761u) ^ gH((unsigned)(cx * 73856093 ^ cz * 19349663 ^ g * 83492791)));
-            double u = (gH(s) & 0xffff) / 65536.0 * cw, v = (gH(s ^ 0x9e3779b9u) & 0xffff) / 65536.0 * chh, r = (gH(s ^ 0x85ebca6bu) & 0xffff) / 65536.0;
+            double pick = (gH(s ^ 0x165667b1u) & 0xffffff) / 16777216.0 * area; int lo_ = 0, hi_ = nc - 1;
+            while (lo_ < hi_) { int m = (lo_ + hi_) >> 1; if (CA[m + 1] <= pick) lo_ = m + 1; else hi_ = m; }
+            double u = (lo_ % cw) + (gH(s) & 0xffff) / 65536.0, v = (lo_ / cw) + (gH(s ^ 0x9e3779b9u) & 0xffff) / 65536.0, r = (gH(s ^ 0x85ebca6bu) & 0xffff) / 65536.0;
             int i = (int)u, j = (int)v; if (i >= cw) i = cw - 1; if (j >= chh) j = chh - 1; double fu = u - i, fv = v - j;
             const float *a = W + (j * (cw + 1) + i) * 8, *b = a + 8, *c = a + (cw + 1) * 8, *d = c + 8;
             double w = (a[L] * (1 - fu) + b[L] * fu) * (1 - fv) + (c[L] * (1 - fu) + d[L] * fu) * fv;
             if (r >= w * 1.15 - 0.08) continue;   /* 몫이 작은 곳은 드문드문 · 경계는 들쭉날쭉 */
-            double x = T->lo[0] + (ia + u) * T->dx, z = T->lo[2] + (ja + v) * T->dz, y; if (!ter_at(T, x, z, &y, NULL)) continue;
+            double x = T->lo[0] + (ia + u) * T->dx, z = T->lo[2] + (ja + v) * T->dz, y, nn[3] = {0, 1, 0}; if (!ter_at(T, x, z, &y, nn)) continue;
             double q = (gH(s ^ 0xc2b2ae35u) & 0xffff) / 65536.0, yaw = (gH(s ^ 0x27d4eb2fu) & 0xffff) / 65536.0 * 3.14159265;
             if (n == cap) { cap = cap ? cap * 2 : 256; R = jb_realloc(R, sizeof(float) * TER_GRF * cap); }
             float *o = R + n * TER_GRF; o[0] = (float)x; o[1] = (float)y; o[2] = (float)z; o[3] = (float)((G->h0 + (G->h1 - G->h0) * q) * (0.6 + 0.4 * fmin(1, w)));
-            o[4] = (float)cos(yaw); o[5] = (float)sin(yaw); o[6] = (float)g; o[7] = (float)(r * 6.2831853); o[8] = N ? (float)k / N : 0; n++;
+            o[4] = (float)cos(yaw); o[5] = (float)sin(yaw); o[6] = (float)g; o[7] = (float)(r * 6.2831853); o[8] = N ? (float)k / N : 0;
+            { double ny = fmax(0, fmin(1, nn[1])), t_ = fmax(0, fmin(1, (0.8 - ny) / 0.55)); t_ = t_ * t_ * (3 - 2 * t_) * 0.62; double hl = sqrt(nn[0] * nn[0] + nn[2] * nn[2]) + 1e-9;   /* 45° 부터 기울기 시작 · 거의 수직이면 바깥으로 0.62 (끝은 위로) */
+              o[9] = (float)(nn[0] / hl * t_); o[10] = (float)(nn[2] / hl * t_); y -= 0.04 * o[3] * t_; o[1] = (float)y; }   /* 벽 풀은 뿌리를 살짝 묻음 (벽과 틈 없게) */
+            n++;
         }
     }
     *out = R; return n;

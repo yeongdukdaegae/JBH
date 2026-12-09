@@ -6996,6 +6996,7 @@ static int gfxCallInner(Node *c, Env *env) {
         if (!rd_set_font(path)) RT(c->args.v[0], "글꼴 '%s' 을(를) 읽지 못했습니다 (손상되었거나 .ttf 가 아님)", path);
         gfx_font_changed(); redraw(); free(v); return S_OK;
     }
+    if (IS("setVsync")) { rd_set_vsync(evn(c->args.v[0], env) != 0); return S_OK; }   /* (0.10.1) dis · oje.setVsync(bit) */
     if (IS("setDisplayColor")) {
         char *h = strArg(c->args.v[0], env);
         if (!jb_hex_ok(h)) RT(c, "색은 헥스코드여야 합니다 (예: \"#1e90ff\") — 받은 값: \"%s\"", h);
