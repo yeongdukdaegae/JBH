@@ -288,9 +288,14 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.useProgram(p); gl.uniform1i(g3.U.uS, 0); gl.useProgram(prog);
     const ae = gl.getExtension('EXT_texture_filter_anisotropic'); if (ae) g3.an = Math.min(8, gl.getParameter(ae.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
     // (0.10.1) 붙박이 지형: 조각 꼭짓점 (세계 자리 · 빛 · 먼 풀밭색 · 28 바이트) 은 GPU 버퍼에 그대로 · 카메라 · 안개는 uniform (render.c glDrawRet 와 같은 식)
+    // 붙박이 모델 (uMd 1): 모델 공간 꼭짓점 · aC = 면 법선 · aF = 부드러운 법선 (바이트) · 빛은 여기서 (render.c VS2 와 같은 식)
     const VS2 = '#version 300 es\nlayout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec2 aT; layout(location=3) in vec4 aF; uniform vec2 uVp; uniform vec4 uPj; uniform vec3 uE, uR, uU, uFw; uniform float uFl; uniform vec4 uCol;\n'
+      + 'uniform int uMd; uniform mat3 uM; uniform vec3 uMs, uMp, uGl, uLt; uniform float uAmb, uSky, uSm; uniform vec4 uUv;\n'
       + 'out vec4 vC; out vec2 vT; out vec3 vW; out vec4 vG; out vec3 vL;\n'
-      + 'void main() { vec3 d = aP - uE; float cz = dot(d, uFw); gl_Position = vec4(2.0 * uFl * dot(d, uR) / uVp.x, 2.0 * uFl * dot(d, uU) / uVp.y, cz * uPj.x + uPj.y, cz); vL = aC.rgb; vC = vec4(min(aC.rgb * uCol.rgb, vec3(1.0)), uCol.a); vT = aT; vW = aP; vG = vec4(aF.rgb * aF.a, aF.a); }\n';
+      + 'void main() { vec3 wp = aP; if (uMd == 1) wp = uM * (aP * uMs) + uMp; vec3 d = wp - uE; float cz = dot(d, uFw); gl_Position = vec4(2.0 * uFl * dot(d, uR) / uVp.x, 2.0 * uFl * dot(d, uU) / uVp.y, cz * uPj.x + uPj.y, cz); vW = wp;\n'
+      + '  if (uMd == 1) { vec3 nf = normalize(uM * ((aC.xyz * 2.0 - 1.0) / uMs)), n = nf; if (uSm > 0.5) { vec3 ns = normalize(uM * ((aF.xyz * 2.0 - 1.0) / uMs)); n = dot(ns, nf) < 0.0 ? -ns : ns; }\n'
+      + '    float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt))) * uSky; vL = vec3(li); vC = vec4(min(uCol.rgb * li + uGl, vec3(1.0)), uCol.a); vT = vec2(uUv.x + uUv.y * aT.x, uUv.z + uUv.w * aT.y); vG = vec4(0.0); }\n'
+      + '  else { vL = aC.rgb; vC = vec4(min(aC.rgb * uCol.rgb, vec3(1.0)), uCol.a); vT = aT; vG = vec4(aF.rgb * aF.a, aF.a); } }\n';
     const FS2 = FS.replace('in vec4 vF;', 'vec4 vF; in vec4 vG; in vec3 vL; uniform float uExr, uGn; uniform vec3 uExf;').replace('void main() {', 'void shade() {')
       + 'void main() { float dist = length(vW - uEye), A = 0.0; if (uExr > 0.0 && dist > uExr) A = min(1.0, (dist - uExr) / uExr); vec3 gc = uExf; float F = A;\n'
       + '  if (uGn > 0.0 && vG.a > 0.002) { float t = clamp((dist - 0.45 * uGn) / (0.5 * uGn), 0.0, 1.0); t = t * t * (3.0 - 2.0 * t); float g = t * vG.a;\n'
@@ -298,7 +303,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       + '  vF = vec4(gc, F); shade(); }\n';
     const v2 = sh(gl.VERTEX_SHADER, VS2), f2 = v2 && sh(gl.FRAGMENT_SHADER, FS2);
     if (f2) { const p2 = gl.createProgram(); gl.attachShader(p2, v2); gl.attachShader(p2, f2); gl.linkProgram(p2);
-      if (gl.getProgramParameter(p2, gl.LINK_STATUS)) { for (const n of ['uVp', 'uPj', 'uS', 'uTex', 'uTz', 'uLb', 'uWn', 'uWu', 'uEye', 'uWb', 'uWl', 'uWc', 'uE', 'uR', 'uU', 'uFw', 'uFl', 'uCol', 'uExr', 'uGn', 'uExf']) g3.U2[n] = gl.getUniformLocation(p2, n);
+      if (gl.getProgramParameter(p2, gl.LINK_STATUS)) { for (const n of ['uVp', 'uPj', 'uS', 'uTex', 'uTz', 'uLb', 'uWn', 'uWu', 'uEye', 'uWb', 'uWl', 'uWc', 'uE', 'uR', 'uU', 'uFw', 'uFl', 'uCol', 'uExr', 'uGn', 'uExf', 'uMd', 'uM', 'uMs', 'uMp', 'uGl', 'uLt', 'uAmb', 'uSky', 'uSm', 'uUv']) g3.U2[n] = gl.getUniformLocation(p2, n);
         gl.useProgram(p2); gl.uniform1i(g3.U2.uS, 0); gl.useProgram(prog); g3.p2 = p2; g3.vao2 = gl.createVertexArray(); } else console.warn('GLManager 링크 (지형):', gl.getProgramInfoLog(p2)); }
     g3.prog = p; return true;
   }
@@ -308,26 +313,30 @@ function makeGfx(io, memOf, cstr, alloc) {
   }
   function g3Ret(ip, n, up) {   // 붙박이 지형을 먼저 그림 (깊이 지우고 · 불투명)
     flush(); if (!g3Init() || !g3.p2) return;
-    const F = new Float32Array(memOf().buffer, up, 80), I = new Float32Array(memOf().buffer, ip, n * 8), U = g3.U2, w = F[0] || W, h = F[1] || H;
+    const RIF = 36, F = new Float32Array(memOf().buffer, up, 80), I = new Float32Array(memOf().buffer, ip, n * RIF), U = g3.U2, w = F[0] || W, h = F[1] || H;
     gl.useProgram(g3.p2); gl.bindVertexArray(g3.vao2); gl.viewport(0, 0, w, h);
     gl.uniform2f(U.uVp, w, h); gl.uniform4f(U.uPj, F[2], F[3], 1, 1); gl.uniform1f(U.uLb, 0.0);
     const nw = F[4] | 0; gl.uniform1i(U.uWn, nw); gl.uniform1i(U.uWu, F[5] | 0); gl.uniform3f(U.uEye, F[6], F[7], F[8]);
     if (nw) { gl.uniform4fv(U.uWb, F.subarray(12, 28)); gl.uniform4fv(U.uWl, F.subarray(28, 44)); gl.uniform3fv(U.uWc, F.subarray(44, 56)); }
     gl.uniform3f(U.uE, F[6], F[7], F[8]); gl.uniform3f(U.uR, F[56], F[57], F[58]); gl.uniform3f(U.uU, F[59], F[60], F[61]); gl.uniform3f(U.uFw, F[62], F[63], F[64]); gl.uniform1f(U.uFl, F[65]);
-    gl.uniform1f(U.uExr, F[66]); gl.uniform3f(U.uExf, F[67], F[68], F[69]);
+    gl.uniform1f(U.uExr, F[66]); gl.uniform3f(U.uExf, F[67], F[68], F[69]); gl.uniform3f(U.uLt, F[70], F[71], F[72]); gl.uniform1f(U.uAmb, F[73]);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.POLYGON_OFFSET_FILL);
     for (let l = 0; l < 4; l++) gl.enableVertexAttribArray(l);
-    let bound = -1;
+    let bound = -1, cull = -1;
     for (let i = 0; i < n; i++) {
-      const b = g3.rb[I[i * 8] | 0]; if (!b) continue; const cnt = I[i * 8 + 1] | 0, tid = I[i * 8 + 2] | 0, t = tid > 0 ? texs[tid] : null;
+      const o = i * RIF, b = g3.rb[I[o] | 0]; if (!b) continue; const cnt = I[o + 1] | 0, tid = I[o + 2] | 0, t = tid > 0 ? texs[tid] : null, md = I[o + 8] | 0;
       gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 28, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 28, 24);
       if (t && tid !== bound) { gl.bindTexture(gl.TEXTURE_2D, t); bound = tid; const ti = g3.ti[tid] || (g3.ti[tid] = { w: 1, h: 1, mip: false, lin: false });
         if (!ti.mip) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (g3.an > 0) gl.texParameterf(gl.TEXTURE_2D, 0x84FE, g3.an); ti.mip = true; }
         gl.uniform2f(U.uTz, ti.w, ti.h); }
-      gl.uniform1i(U.uTex, t ? 1 : 0); gl.uniform4f(U.uCol, I[i * 8 + 3], I[i * 8 + 4], I[i * 8 + 5], I[i * 8 + 6]); gl.uniform1f(U.uGn, I[i * 8 + 7]);
+      gl.uniform1i(U.uTex, t ? (I[o + 32] ? 2 : 1) : 0); gl.uniform4f(U.uCol, I[o + 3], I[o + 4], I[o + 5], I[o + 6]); gl.uniform1f(U.uGn, I[o + 7]); gl.uniform1i(U.uMd, md);
+      if (md) { gl.uniformMatrix3fv(U.uM, false, I.subarray(o + 9, o + 18)); gl.uniform3f(U.uMs, I[o + 18], I[o + 19], I[o + 20]); gl.uniform3f(U.uMp, I[o + 21], I[o + 22], I[o + 23]); gl.uniform3f(U.uGl, I[o + 24], I[o + 25], I[o + 26]);
+        gl.uniform1f(U.uSky, I[o + 27]); gl.uniform4f(U.uUv, I[o + 28], I[o + 29], I[o + 30], I[o + 31]); gl.uniform1f(U.uSm, I[o + 33]); }
+      const c = md ? 1 + (I[o + 34] | 0) : 0; if (c !== cull) { if (!c) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(c === 1 ? gl.CCW : gl.CW); } cull = c; }
       gl.drawArrays(gl.TRIANGLES, 0, cnt);
     }
+    gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.uniform1i(U.uMd, 0);
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H);
   }
   function g3Draw(vbp, nvx, bp, nb, up) {

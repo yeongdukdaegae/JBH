@@ -222,6 +222,7 @@ void gfx_draw_list(DrawList *dl) {
     int n = 0;
     double cx = 0, cy = 0, cz = 1; int k = camNow(&cx, &cy, &cz);
     FOR_OBJ(o) {
+        if (o->kind == OK_F3D) continue;   /* (0.10.1) 3D 면 (id_1 …) 은 모델이 fids 로 찾아 그림 — 목록에서 빼면 매 프레임 그리기 고리 (3D · 2D) 가 나무 2 만 그루의 면 4 만 개를 건너뛰지 않아도 됨 */
         if ((offOn || sceneOn) && !live(o)) continue;
         if (renderLim > 0 && !o->ui) {
             double R = renderLim / (k ? cz : 1), dx = o->pos[0] - (k ? cx : 0), dy = o->pos[1] - (k ? cy : 0), r = R + hypot(o->scale[0], o->scale[1]) / 2;
