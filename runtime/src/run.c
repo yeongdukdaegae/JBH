@@ -75,6 +75,7 @@ void rt_speed(double k) { if (k < 0.05) k = 0.05; if (k > 16) k = 16; if (k == g
 double rt_speed_now(void) { return gSpeed; }
 static const char *const JAW_NOW_N[] = { "nowYear", "nowMonth", "nowDate", "nowDay", "nowHour", "nowMinute", "nowSecond", "nowMilli", "nowTime", "nowUtc" };
 int jaw_now_key(const char *name) { for (int i = 0; i < 10; i++) if (!strcmp(name, JAW_NOW_N[i])) return i; return -1; }
+double RT_FPS = 60;   /* (0.10.1) jaw.setFps(n): 초당 프레임 (그리기 · 프레임 기다리기 · 누름 판정이 모두 이 빠르기) · 기본 60 · 화면 주사율 (vsync) 이 위 한도 */
 /* 시간대 (0.9.1): jaw.timeSetUtc(시간) 를 하면 nowYear ~ nowSecond · nowDay 가 UTC+시간 · 안 하면 이 컴퓨터의 시간대 (jaw.nowUtc = 지금 쓰는 시차) */
 static volatile int UTC_SET; static volatile double UTC_OFF;
 #ifdef JB_WASM
@@ -157,7 +158,6 @@ static pthread_mutex_t Tm = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t Tc = PTHREAD_COND_INITIALIZER, Fc = PTHREAD_COND_INITIALIZER;
 static volatile long tickNo;
 volatile long RT_FRAME;
-double RT_FPS = 60;   /* (0.10.1) jaw.setFps(n): 초당 프레임 (그리기 · 프레임 기다리기 · 누름 판정이 모두 이 빠르기) · 기본 60 · 화면 주사율 (vsync) 이 위 한도 */
 /* (0.9.7a) 빨리 감기의 잠: 자는 run 은 깰 시각 (FNEXT) 을 알리고 다음 걸음을 기다림 · 주 반복은 그 시각까지만 시계를 옮기고 (실제 시간처럼 정확히)
  *   깨운 run 이 모두 GIL 을 한 번씩 잡을 때까지 (FPEND) 기다린 뒤 다음 걸음 — 실행 차례가 실제 시간과 같아 지점 · 시점 슬라이더가 원래 실행과 같은 상태 */
 static int FSLEEP; static volatile int FPEND, FAWAKE; static double FNEXT = 1e300; static __thread int tAwake;   /* tAwake = 이 run 이 깨어나 아직 다시 자지 않음 */
