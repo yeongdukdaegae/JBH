@@ -25,6 +25,13 @@
 //   game (client): zer.connect("srv", "ws://192.168.0.5:7000"); then ask · emit · receive as above
 //   · an APK gets the internet permission · ws:// allowed when it uses zer.connect · a page opened over https cannot use ws:// (wss:// needed)
 //   HTTP: requests from browsers · curl too → m = ["http", 0, path, [method, body, headers], request] · zer.reply = 200 · zer.respond("srv", m[5], 404, "none");
+//   (0.10.1) adding headers to a reply · reading request headers (login · cookies · redirects)
+//     zer.setHeader("srv", m[5], "Set-Cookie", "sid=" + token + "; HttpOnly; Secure; SameSite=Lax; Path=/");   before reply · respond (several calls = several lines)
+//     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   redirect
+//     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   replaces the engine's Content-Type · Cache-Control etc. too
+//     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   from the received headers ("" if missing · names ignore case)
+//     · Content-Length · Connection · Transfer-Encoding are set by the engine · line breaks in values are an error · a request already answered is left alone
+//     · cookies are simplest on the same server as the static files (zer.serve) · for a page on another origin to send cookies, list that origin in zer.cors ("*" does not allow it)
 //   split the work: in a file started with jaw.setup("chat.jb"); use zer.receiveFor("srv", "chat") as ("m");  only that key (kind · function · event · HTTP path · [key, …])
 //   zer.reconnect("srv");   reconnect to the same address (after a drop · also after disconnect) · clients can also zer.receiveFor("srv", "event")
 //   a { } from a server → [["name", value], …] — read with c["name"] and change with c["name"] = value; (appended if missing) · compound only

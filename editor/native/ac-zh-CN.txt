@@ -97,6 +97,8 @@ Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · 尚未 receive 
 Zerver	clients	func	("이름") → int	clients("$0")	Zerver · 服务器: 当前连接数
 Zerver	ping	func	("이름"[, 연결번호]) → int	ping("$0")	Zerver · 服务器: 延迟 ms (平均 · 该连接 · -1 = 未知)
 Zerver	stats	func	("이름") → compound	stats("$0")	Zerver · 服务器数据 [["名称", 值], …] (用 dis 监控)
+Zerver	getHeader	func	(머리, "이름") → string	getHeader($0)	Zerver · 从收到的 HTTP 头 (m[4][3]) 取该值 (没有则 "")
+Zerver	getCookie	func	(머리, "이름") → string	getCookie($0)	Zerver · 收到的 HTTP 头 (m[4][3]) 中的 Cookie 值 (没有则 "")
 Zerver	conns	func	("이름") → compound	conns("$0")	Zerver · 服务器: [[连接号, "来源", 延迟], …]
 Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · 通过 WebSocket 连接外部程序 (后端)
 Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · 启动外部程序并通过标准输入输出连接 (仅 EXE)
@@ -119,6 +121,7 @@ Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · 停止
 Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · 服务器: 回答收到的 ask
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · 服务器: 以错误回答收到的 ask (该客户端的那一行出错)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · 服务器: 以该状态回答 HTTP 请求 (字符串 = text · 其他 = JSON)
+Zerver	setHeader	builtin	("이름", 요청번호, "머리 이름", "값")	setHeader($0);	Zerver · 服务器: 给 HTTP 应答加头 (Set-Cookie · Location 等 · 多次 = 多行)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · 服务器: 只向一个客户端发送通知
 Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · 服务器: 给连接加 id (/list · /kick · /banid · 已封则断开)
 Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · 服务器: 踢出

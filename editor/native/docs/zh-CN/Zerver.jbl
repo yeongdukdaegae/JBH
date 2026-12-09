@@ -25,6 +25,13 @@
 //   游戏 (客户端): zer.connect("srv", "ws://192.168.0.5:7000"); 之后照上面的 ask · emit · receive
 //   · APK 中有 zer.connect 时会加入网络权限 · 允许 ws:// · 用 https 打开的页面无法连接 ws:// (需要 wss://)
 //   HTTP: 也接收浏览器 · curl 的请求 → m = ["http", 0, 路径, [方法, 正文, 头], 请求号] · zer.reply = 200 · zer.respond("srv", m[5], 404, "无");
+//   (0.10.1) 给应答加头 · 读取收到的头 (登录 · Cookie · 重定向)
+//     zer.setHeader("srv", m[5], "Set-Cookie", "sid=" + 令牌 + "; HttpOnly; Secure; SameSite=Lax; Path=/");   在 reply · respond 之前 (多次 = 多行)
+//     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   重定向
+//     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   指定后代替引擎的 Content-Type · Cache-Control 等也可
+//     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   从收到的头中取 (没有则 "" · 名称不区分大小写)
+//     · Content-Length · Connection · Transfer-Encoding 由引擎决定 · 值中不能有换行 (报错) · 已应答的请求则不做任何事
+//     · Cookie 在与静态文件相同的服务器 (zer.serve) 上使用最简单 · 其他来源的页面要发送 Cookie 时, 在 zer.cors 中写上该来源 ("*" 不行)
 //   分担工作: 在用 jaw.setup("chat.jb"); 启动的文件中 zer.receiveFor("srv", "chat") as ("m");  只接收该键 (类型 · 函数 · 通知 · HTTP 路径 · [键, …])
 //   zer.reconnect("srv");   以相同地址重新连接 (断开后 · disconnect 后也可) · 客户端也可用 zer.receiveFor("srv", "通知") 只接收该通知
 //   服务器发来的 { } → [["名称", 值], …] — 用 c["名称"] 取出, 用 c["名称"] = 值; 修改 (没有则追加) · 仅 compound

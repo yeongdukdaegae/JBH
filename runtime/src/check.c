@@ -91,7 +91,7 @@ static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},
 static const Spec ZER_FUNCS[] = {{"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"emit",3,{S_,S_,A_}},{"ask",3,{S_,S_,J_}},{"receive",1,{S_}},{"disconnect",1,{S_}},
     {"reconnect",1,{S_}},{"receiveFor",2,{S_,A_}},
     {"host",2,{S_,I_}},{"start",1,{S_}},{"hostTls",4,{S_,I_,S_,S_}},{"limit",3,{S_,I_,I_}},{"route",2,{S_,S_}},{"serve",3,{S_,S_,S_}},{"cors",2,{S_,S_}},{"every",3,{S_,S_,I_}},{"after",3,{S_,S_,I_}},{"stopTimer",2,{S_,S_}},
-    {"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"respond",4,{S_,I_,I_,A_}},{"emitTo",4,{S_,I_,S_,A_}},{"setId",3,{S_,I_,S_}},{"kick",2,{S_,I_}},{"banIp",2,{S_,A_}},{"banId",2,{S_,A_}},{"unban",2,{S_,S_}},
+    {"reply",3,{S_,I_,A_}},{"replyErr",3,{S_,I_,S_}},{"respond",4,{S_,I_,I_,A_}},{"setHeader",4,{S_,I_,S_,S_}},{"emitTo",4,{S_,I_,S_,A_}},{"setId",3,{S_,I_,S_}},{"kick",2,{S_,I_}},{"banIp",2,{S_,A_}},{"banId",2,{S_,A_}},{"unban",2,{S_,S_}},
     {"get",1,{S_}},{"request",4,{S_,S_,A_,S_}},{NULL}};
 static const Spec LM_FUNCS[] = {{"host",1,{I_}},{"join",1,{S_}},{"offer",0},{"answer",1,{S_}},{"accept",1,{S_}},{"send",1,{A_}},{"sendTo",2,{I_,A_}},{"receive",0},{"leave",0},{"kick",1,{I_}},{NULL}};
 #define LM_VAL_LIST "on, isHost, me, count, msgs, serial, netSerial, peers, direct, code"
@@ -612,6 +612,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "%s 에는 연결 이름(문자열)을 넣습니다 (예: \"p\") — 받은 형식: %s", e->name, tyTxt(pt, e->args.v[0]));
             if (e->args.n == 2) { int p2 = ex(e->args.v[1], sc, ns); if (!fit(e->args.v[1], p2, TY_INT)) E(e->args.v[1], "%s 의 둘째 값은 연결번호 (int · receive 로 받은 m[2]) 입니다 — 받은 형식: %s", e->name, tyTxt(p2, e->args.v[1])); }
             e->peerQ = 1; return e->ty = !strcmp(e->name, "peerOn") ? TY_BIT : idq ? TY_STRING : (!strcmp(e->name, "stats") || !strcmp(e->name, "conns") || !strcmp(e->name, "bans")) ? TY_COMPOUND : TY_INT;
+        }
+        if (zer && (!strcmp(e->name, "getHeader") || !strcmp(e->name, "getCookie"))) {   /* (0.10.1) zer.getHeader(m[4][3], "이름") · zer.getCookie(m[4][3], "이름") → string */
+            if (e->args.n != 2) E(e, "'%s' 은(는) 값 2개 (머리 글자 m[4][3], \"이름\") 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
+            for (int i = 0; i < 2; i++) { int t = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], t, TY_STRING)) E(e->args.v[i], "%s 의 %s 값은 문자열입니다 — 받은 형식: %s", e->name, i ? "둘째" : "첫째", tyTxt(t, e->args.v[i])); }
+            e->peerQ = 1; return e->ty = TY_STRING;
         }
         const char *sig; int sr; int sn = strf_n(e->name, &sig, &sr);
         if (sn >= 0 && jaw) {

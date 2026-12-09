@@ -1,6 +1,6 @@
 Use jawbreaker call jaw;
 Use Zerver call zer;
-// zer.serve · zer.cors 시험 (0.10.1 · tests/ci/net/22-serve-cors.ps1) — public/ 은 엔진이 바로 보냄 · /api/* 는 이 코드가 답함 (/api/slow 는 0.3초 늦게 → 처리 시간 경고) · /api/quit 이면 끝
+// zer.serve · zer.cors 시험 (0.10.1 · tests/ci/net/22-serve-cors.ps1) — public/ 은 엔진이 바로 보냄 · /api/* 는 이 코드가 답함 (/api/slow 는 0.3초 늦게 → 처리 시간 경고 · /api/login → 쿠키 + 302 → /api/me) · /api/quit 이면 끝
 run{
     zer.host("srv", 7093);
     zer.serve("srv", "/", "public");
@@ -12,7 +12,16 @@ run{
         zer.receive("srv") as ("m");
         if [m[1] == "http"]{
             if [m[4][4] == "/api/slow"]{ jaw.wait(300); }
-            zer.reply("srv", m[5], "api " + m[4][4]);
+            if [m[4][4] == "/api/login"]{
+                zer.setHeader("srv", m[5], "Set-Cookie", "sid=abc; HttpOnly; Path=/");
+                zer.setHeader("srv", m[5], "Set-Cookie", "theme=dark; Path=/");
+                zer.setHeader("srv", m[5], "Location", "/api/me");
+                zer.respond("srv", m[5], 302, "");
+            } else if [m[4][4] == "/api/me"]{
+                zer.reply("srv", m[5], "me sid=" + zer.getCookie(m[4][3], "sid") + " theme=" + zer.getCookie(m[4][3], "theme") + " ua=" + zer.getHeader(m[4][3], "user-agent"));
+            } else {
+                zer.reply("srv", m[5], "api " + m[4][4]);
+            }
             if [m[4][4] == "/api/quit"]{ going = false; }
         }
     }

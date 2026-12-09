@@ -28,6 +28,11 @@ $checks += @{ n = '304'; c = (Code @('-H', "If-None-Match: $etag", "$U/app.js"))
 $checks += @{ n = 'cors ok'; c = [bool]((Hdr @('-H', 'Origin: https://ok.example', "$U/api/c")) -match '(?im)^Access-Control-Allow-Origin: https://ok.example'); w = $true }
 $checks += @{ n = 'cors denied'; c = [bool]((Hdr @('-H', 'Origin: https://evil.example', "$U/api/d")) -match '(?im)^Access-Control-Allow-Origin'); w = $false }
 $checks += @{ n = 'preflight'; c = [bool]((Hdr @('-X', 'OPTIONS', '-H', 'Origin: https://ok.example', '-H', 'Access-Control-Request-Method: POST', "$U/api/e")) -match '(?im)^Access-Control-Allow-Methods:'); w = $true }
+# (0.10.1) zer.setHeader (Set-Cookie 두 줄 · Location) · zer.getCookie · getHeader — curl 이 쿠키를 받아 302 를 따라감
+$lh = Hdr @("$U/api/login")
+$checks += @{ n = 'set-cookie x2'; c = @($lh -split "`n" | Where-Object { $_ -match '^Set-Cookie: (sid=abc|theme=dark)' }).Count; w = 2 }
+$checks += @{ n = 'location'; c = [bool]($lh -match '(?im)^Location: /api/me'); w = $true }
+$checks += @{ n = 'cookie read'; c = (curl.exe -s -L -c cj.txt -b cj.txt -A 'jbtest/1' --max-time 10 "$U/api/login"); w = 'me sid=abc theme=dark ua=jbtest/1' }
 foreach ($k in $checks) { if ($k.c -ne $k.w) { Write-Host "✖ $($k.n): 받은 값 '$($k.c)' (기대 '$($k.w)')"; $bad++ } else { Write-Host "  ✔ $($k.n)" } }
 curl.exe -s --max-time 10 "$U/api/slow" | Out-Null   # (0.10.1) 처리 시간 — 200ms 를 넘으면 ⚠ · zer.stats 의 slowPath
 curl.exe -s --max-time 10 "$U/api/quit" | Out-Null

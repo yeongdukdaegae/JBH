@@ -97,6 +97,8 @@ Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · 쌓인 (아직 
 Zerver	clients	func	("이름") → int	clients("$0")	Zerver · 서버: 지금 접속 수
 Zerver	ping	func	("이름"[, 연결번호]) → int	ping("$0")	Zerver · 서버: 핑 ms (평균 · 그 접속 · -1 = 모름)
 Zerver	stats	func	("이름") → compound	stats("$0")	Zerver · 서버 데이터 [["이름", 값], …] (dis 로 모니터)
+Zerver	getHeader	func	(머리, "이름") → string	getHeader($0)	Zerver · 받은 HTTP 머리 (m[4][3]) 에서 그 값 (없으면 "")
+Zerver	getCookie	func	(머리, "이름") → string	getCookie($0)	Zerver · 받은 HTTP 머리 (m[4][3]) 의 쿠키 값 (없으면 "")
 Zerver	conns	func	("이름") → compound	conns("$0")	Zerver · 서버: [[연결번호, "보낸 곳", 핑], …]
 Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · 밖의 프로그램 (백엔드) 에 WebSocket 으로 연결
 Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · 밖의 프로그램을 띄워 표준 입출력으로 연결 (EXE 만)
@@ -119,6 +121,7 @@ Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · 서버
 Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · 서버: 받은 ask 에 답함
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · 서버: 받은 ask 에 오류로 답함 (그 클라이언트의 그 줄 오류)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · 서버: HTTP 요청에 그 상태로 답함 (글자 = text · 그 밖 = JSON)
+Zerver	setHeader	builtin	("이름", 요청번호, "머리 이름", "값")	setHeader($0);	Zerver · 서버: HTTP 답에 머리를 붙임 (Set-Cookie · Location 등 · 여러 번 = 여러 줄)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · 서버: 한 클라이언트에만 알림을 보냄
 Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · 서버: 연결에 id 를 붙임 (/list · /kick · /banid · 밴된 id 면 끊음)
 Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · 서버: 강퇴

@@ -48,7 +48,7 @@ typedef struct Peer {
     char *url;   /* zer.connect 의 주소 (zer.reconnect 가 씀) */
     char **routes; int nroutes;   /* zer.route 로 정한 HTTP 경로 (있으면 맞지 않는 요청은 404) */
     struct PTimer { char *name; long long every, next; int repeat; } *tm; int ntm;   /* 서버 타이머 (zer.every · after · stopTimer) → receive 에 ["timer", 0, 이름, 0, 0] */
-    int srv, port, tls, maxClients, maxPacket, perSec; long long recvN, sentN, httpN, blockedN, t0, lastPing; int *conns; int nconns; Value *hq; int nhq; struct HPend { int req, ws; char *id; } *pend; int npend;   /* 서버: 연결 · 받은 것 · 답할 ask */
+    int srv, port, tls, maxClients, maxPacket, perSec; long long recvN, sentN, httpN, blockedN, t0, lastPing; int *conns; int nconns; Value *hq; int nhq; struct HPend { int req, ws; char *id, *hdr; } *pend; int npend;   /* 서버: 연결 · 받은 것 · 답할 ask */
     int ws, st;                    /* st: 0 여는 중 · 1 열림 · 2 닫힘 */
     int rtt, wantPing; long long cPing;   /* 클라이언트 (connect · spawn) 의 zer.ping: 처음 물은 뒤부터 2초마다 {"t":"ping","v":시각} → {"t":"pong"} 으로 잼 · -1 = 모름 */
     pthread_mutex_t mu; char **lines; int nlines;   /* 프로세스가 보낸 줄 (읽기 스레드가 넣음) */
@@ -425,7 +425,7 @@ static void hostMsg(Peer *P, int ws, const char *line) {
             v_free(&a); free(id); free(fn); free(as); free(t); return;
         }
         int req = ++P->seq;
-        P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = ws; P->pend[P->npend].id = id ? id : jb_strdup("0"); P->npend++;
+        P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = ws; P->pend[P->npend].id = id ? id : jb_strdup("0"); P->pend[P->npend].hdr = NULL; P->npend++;
         hostPush(P, "call", ws, fn, a, req); free(fn); free(as);
     } else if (!strcmp(t, "ping")) {   /* 클라이언트의 zer.ping — 받은 시각 (숫자) 을 그대로 돌려줌 · 받은 수에는 넣지 않음 */
         char *vs = jfield(line, "v"); char *m = jb_fmt("{\"t\":\"pong\",\"v\":%lld}", vs ? atoll(vs) : 0LL); jdh_ws_send(ws, m, (int)strlen(m), 1); free(m); free(vs); P->recvN--;
@@ -465,7 +465,7 @@ static void hostPump(Peer *P) {
         }
         Value info = v_list(1); list_push(info.u.l, v_str(meth)); list_push(info.u.l, v_str(bd)); list_push(info.u.l, v_str(hd)); list_push(info.u.l, v_str(path)); free(hd); free(bd);
         int req = ++P->seq;
-        P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = -r; P->pend[P->npend].id = NULL; P->npend++;
+        P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = -r; P->pend[P->npend].id = NULL; P->pend[P->npend].hdr = NULL; P->npend++;
         P->httpN++; hostPush(P, "http", 0, rk ? rk : path, info, req);
     }
     for (int w; (w = jdh_srv_ws(P->srv)); ) {
@@ -631,6 +631,40 @@ static void lanAddr(char *out, int n) {
 static Peer *hostOf(const char *nm, Node *c) { Peer *P = peerFind(nm); if (!P || P->kind != 3) RT(c, "'%s' 서버가 없습니다 — 먼저 zer.host(\"%s\", 포트) 로 여십시오", nm, nm); hostPump(P); return P; }
 
 /* 문장 — 처리했으면 1 (*st 에 S_OK 등) */
+static int ciEqN(const char *a, const char *b, size_t n) { for (size_t i = 0; i < n; i++) { char x = a[i], y = b[i]; if (x >= 'A' && x <= 'Z') x += 32; if (y >= 'A' && y <= 'Z') y += 32; if (x != y) return 1; if (!x) return 0; } return 0; }   /* 0 = 같음 (대소문자 무시) */
+static int ciEq(const char *a, const char *b) { return strlen(a) == strlen(b) && !ciEqN(a, b, strlen(a)); }
+/* (0.10.1) 받은 HTTP 머리 글자 ("이름: 값\n…" · m[4][3]) 에서 — 이름은 대소문자 무시 · 같은 이름이 여러 줄이면 ", " 로 이음 (Cookie 는 "; ") */
+static char *headerOf(const char *h, const char *name) {
+    size_t nl = strlen(name), cap = 64, len = 0; char *out = jb_alloc(cap); out[0] = 0; int cookie = ciEq(name, "cookie");
+    for (const char *p = h; *p; ) {
+        const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p);
+        if (ln > nl && p[nl] == ':' && !ciEqN(p, name, nl)) {
+            const char *v = p + nl + 1; size_t vl = ln - nl - 1;
+            while (vl && (*v == ' ' || *v == '\t')) { v++; vl--; }
+            while (vl && (v[vl - 1] == '\r' || v[vl - 1] == ' ' || v[vl - 1] == '\t')) vl--;
+            const char *sep = len ? (cookie ? "; " : ", ") : ""; size_t need = len + strlen(sep) + vl + 1;
+            if (need > cap) { cap = need * 2; out = jb_realloc(out, cap); }
+            len += (size_t)sprintf(out + len, "%s", sep); memcpy(out + len, v, vl); len += vl; out[len] = 0;
+        }
+        p = e ? e + 1 : p + ln;
+    }
+    return out;
+}
+static char *cookieOf(const char *h, const char *name) {   /* Cookie: a=1; b=2 → 그 이름의 값 (없으면 "") */
+    char *all = headerOf(h, "cookie"), *r = jb_strdup(""); size_t nl = strlen(name);
+    for (char *p = all; *p; ) {
+        while (*p == ' ' || *p == ';') p++;
+        char *e = strchr(p, ';'); size_t ln = e ? (size_t)(e - p) : strlen(p);
+        if (ln > nl && p[nl] == '=' && !strncmp(p, name, nl)) { free(r); r = jb_alloc(ln - nl); memcpy(r, p + nl + 1, ln - nl - 1); r[ln - nl - 1] = 0; size_t rl = strlen(r); while (rl && r[rl - 1] == ' ') r[--rl] = 0; break; }
+        p = e ? e + 1 : p + ln;
+    }
+    free(all); return r;
+}
+static int hdrHas(const char *h, const char *name) {   /* 머리 글자에 그 이름의 줄이 있는지 */
+    size_t nl = strlen(name);
+    for (const char *p = h; *p; ) { const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p); if (ln > nl && p[nl] == ':' && !ciEqN(p, name, nl)) return 1; p = e ? e + 1 : p + ln; }
+    return 0;
+}
 int peer_stmt(Node *c, Env *env, int *st) {
     const char *n = c->name; *st = S_OK;
     if (!strcmp(n, "connect")) {
@@ -684,7 +718,7 @@ int peer_stmt(Node *c, Env *env, int *st) {
     }
 #ifdef JB_WASM
     if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) RT(c, "zer.host (서버 열기) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우고, 여기서는 zer.connect 로 접속하십시오");
-    if (!strcmp(n, "every") || !strcmp(n, "after") || !strcmp(n, "stopTimer") || !strcmp(n, "serve") || !strcmp(n, "cors")) RT(c, "zer.%s (서버) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우십시오", n);
+    if (!strcmp(n, "every") || !strcmp(n, "after") || !strcmp(n, "stopTimer") || !strcmp(n, "serve") || !strcmp(n, "cors") || !strcmp(n, "setHeader")) RT(c, "zer.%s (서버) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우십시오", n);
 #endif
     if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) {   /* zer.host("이름", 포트) · zer.hostTls("이름", 포트, "인증서.pfx", "비밀번호") 또는 ("이름", 포트, "fullchain.pem", "privkey.pem") · zer.start("이름") = serverSettings.json 대로 — 모든 주소로 (같은 네트워크의 휴대폰 등도 · 방화벽이 물을 수 있음) */
         SrvSet S; srvSettings(&S, c);
@@ -836,6 +870,24 @@ int peer_stmt(Node *c, Env *env, int *st) {
         Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = out;
         free(rb); free(meth); free(url); free(body); free(hd); return 1;
     }
+    if (!strcmp(n, "setHeader")) {   /* (0.10.1) zer.setHeader("이름", 요청번호, "머리 이름", "값") — 그 HTTP 요청의 답 (reply · respond) 에 붙일 머리 · 여러 번 = 여러 줄 (Set-Cookie 등) */
+        char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); int req = (int)evn(c->args.v[1], env);
+        if (req < 1 || req > P->seq) RT(c->args.v[1], "요청 번호 %d 은(는) 받은 적이 없습니다 (zer.receive 로 받은 [종류, 연결, 이름, 값, 요청번호] 의 다섯째)", req);
+        char *hn = evs(c->args.v[2], env), *hv = evs(c->args.v[3], env);
+        if (!*hn) RT(c->args.v[2], "머리 이름이 비었습니다 (예: \"Set-Cookie\" · \"Location\" · \"Cache-Control\")");
+        for (const char *q = hn; *q; q++) if (!strchr("!#$%&'*+-.^_`|~", *q) && !((*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z'))) RT(c->args.v[2], "머리 이름 '%s' 에 쓸 수 없는 글자가 있습니다 (영문 · 숫자 · - 등 · 빈칸과 : 는 안 됨)", hn);
+        if (ciEq(hn, "Content-Length") || ciEq(hn, "Connection") || ciEq(hn, "Transfer-Encoding")) RT(c->args.v[2], "'%s' 머리는 엔진이 정합니다 — 직접 넣을 수 없습니다", hn);
+        for (const unsigned char *q = (const unsigned char *)hv; *q; q++) if ((*q < 32 && *q != '\t') || *q == 127) RT(c->args.v[3], "머리 '%s' 의 값에 줄바꿈이나 제어 문자를 넣을 수 없습니다 (머리 끼워 넣기 공격을 막음)", hn);
+        int found = 0;
+        for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req) {
+            if (P->pend[k].ws >= 0) RT(c->args.v[1], "요청 번호 %d 은(는) WebSocket 의 ask 입니다 — setHeader 는 HTTP 요청 (m[1] == \"http\") 에만 씁니다", req);
+            char *o = P->pend[k].hdr; P->pend[k].hdr = jb_fmt("%s%s: %s\n", o ? o : "", hn, hv); free(o);
+            if (strlen(P->pend[k].hdr) > 16384) RT(c, "한 답의 머리가 너무 깁니다 (16KB 까지)");
+            found = 1; break;
+        }
+        (void)found;   /* 이미 답했거나 끊긴 요청이면 아무것도 하지 않음 (reply 와 같게) */
+        free(hn); free(hv); free(nm); return 1;
+    }
     if (!strcmp(n, "reply") || !strcmp(n, "replyErr") || !strcmp(n, "respond")) {   /* zer.reply("이름", 요청번호, 값) · zer.replyErr("이름", 요청번호, "메시지") · zer.respond("이름", 요청번호, 상태, 값) (HTTP) */
         char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); int req = (int)evn(c->args.v[1], env);
         if (req < 1 || req > P->seq) RT(c->args.v[1], "요청 번호 %d 은(는) 받은 적이 없습니다 (zer.receive 로 받은 [종류, 연결, 이름, 값, 요청번호] 의 다섯째)", req);
@@ -843,9 +895,9 @@ int peer_stmt(Node *c, Env *env, int *st) {
         if (isResp && (status < 100 || status > 599)) RT(c->args.v[2], "HTTP 상태는 100 ~ 599 입니다 (받은 값: %d)", status);
         Value v = ev(c->args.v[isResp ? 3 : 2], env);
         for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req && P->pend[k].ws < 0) {   /* HTTP: 글자는 그대로 (text/plain) · 그 밖은 JSON · CORS 머리는 엔진이 정책 (zer.cors · 기본 *) 대로 붙임 */
-            char *body = v.k == V_STR ? jb_strdup(v.u.s) : json_of(v);
-            char *hd = jb_fmt("Content-Type: %s; charset=utf-8", v.k == V_STR ? "text/plain" : "application/json");
-            jdh_req_respond(-P->pend[k].ws, status, hd, body, (int)strlen(body)); free(hd); free(body);
+            char *body = v.k == V_STR ? jb_strdup(v.u.s) : json_of(v), *uh = P->pend[k].hdr;
+            char *hd = uh && hdrHas(uh, "content-type") ? jb_strdup(uh) : jb_fmt("Content-Type: %s; charset=utf-8\n%s", v.k == V_STR ? "text/plain" : "application/json", uh ? uh : "");   /* zer.setHeader 로 Content-Type 을 정했으면 그것 */
+            jdh_req_respond(-P->pend[k].ws, status, hd, body, (int)strlen(body)); free(hd); free(body); free(uh);
             P->pend[k] = P->pend[--P->npend]; v_free(&v); free(nm); return 1;
         }
         if (isResp) n = status < 400 ? "reply" : "replyErr";   /* WebSocket 의 ask 에 respond 를 쓰면 상태로 갈라 */
@@ -947,6 +999,10 @@ int peer_stmt(Node *c, Env *env, int *st) {
 static Value pair(const char *k, Value v) { Value e = v_list(1); list_push(e.u.l, v_str(k)); list_push(e.u.l, v); return e; }
 static int avgPing(Peer *P) { long long s = 0; int n = 0; for (int k = 0; k < P->nconns; k++) { int r = jdh_ws_rtt(P->conns[k]); if (r >= 0) { s += r; n++; } } return n ? (int)(s / n) : -1; }
 Value peer_query(Node *e, Env *env) {
+    if (!strcmp(e->name, "getHeader") || !strcmp(e->name, "getCookie")) {   /* zer.getHeader(m[4][3], "User-Agent") · zer.getCookie(m[4][3], "sid") — 없으면 "" */
+        char *h = evs(e->args.v[0], env), *k = evs(e->args.v[1], env), *r = e->name[3] == 'H' ? headerOf(h, k) : cookieOf(h, k);
+        Value v = v_str(r); free(r); free(h); free(k); return v;
+    }
     char *nm = evs(e->args.v[0], env); Peer *P = peerFind(nm); free(nm);
     if (P) peerPump(P);
     const char *q = e->name; int srv = P && P->kind == 3 && P->srv > 0;

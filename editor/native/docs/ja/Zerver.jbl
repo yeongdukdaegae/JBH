@@ -25,6 +25,13 @@
 //   ゲーム (クライアント): zer.connect("srv", "ws://192.168.0.5:7000"); あとは上の ask · emit · receive のまま
 //   · APK は zer.connect があればインターネット権限 · ws:// 許可を入れる · https で開いたページは ws:// に接続できない (wss:// が必要)
 //   HTTP: ブラウザ · curl の要求も受ける → m = ["http", 0, パス, [メソッド, 本文, ヘッダー], 要求番号] · zer.reply = 200 · zer.respond("srv", m[5], 404, "なし");
+//   (0.10.1) 応答にヘッダーを付ける · 受けたヘッダーを読む (ログイン · Cookie · リダイレクト)
+//     zer.setHeader("srv", m[5], "Set-Cookie", "sid=" + トークン + "; HttpOnly; Secure; SameSite=Lax; Path=/");   reply · respond の前に (複数回 = 複数行)
+//     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   リダイレクト
+//     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   指定するとエンジンの Content-Type の代わり · Cache-Control なども
+//     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   受けたヘッダーから (なければ "" · 名前は大文字小文字を区別しない)
+//     · Content-Length · Connection · Transfer-Encoding はエンジンが決める · 値に改行は不可 (エラー) · 応答済みの要求なら何もしない
+//     · Cookie は静的ファイルと同じサーバー (zer.serve) で使うと簡単 · 別オリジンのページから Cookie を送るには zer.cors にそのオリジンを書く ("*" では不可)
 //   分担: jaw.setup("chat.jb"); で起動したファイルで zer.receiveFor("srv", "chat") as ("m");  そのキーだけ (種類 · 関数 · 通知 · HTTP パス · [キー, …])
 //   zer.reconnect("srv");   同じアドレスに再接続 (切れた後 · disconnect の後も) · クライアントも zer.receiveFor("srv", "通知") でその通知だけ
 //   サーバーが送った { } → [["名前", 値], …] — c["名前"] で取り出し c["名前"] = 値; で変更 (なければ追加) · compound のみ
