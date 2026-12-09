@@ -287,7 +287,6 @@ run{
         var float call hd = atan2(trackZ(fx + 5) - trackZ(fx - 5), 10);   // 선로 방향 (x 축에서 z 쪽으로 · 도)
         var float call a = hd + 180 + cyaw;
         var float call d = cdist / pz.scale;
-        if [head > 380 && head < 560]{ d = 14; }                       // 터널 안: 기차 바로 뒤 · 굴 안을 봄
         // 땅 (터널 위 능선 · 산비탈) 속으로 들어가면 가까이 당김
         var float call cx = fx + d * cos(cpit) * cos(a);
         var float call cz = fz + d * cos(cpit) * sin(a);
@@ -298,7 +297,12 @@ run{
             cz = fz + d * cos(cpit) * sin(a);
             cy = fy + d * sin(cpit);
         }
-        oje.setCamera([cx, cy, cz], [fx, fy, fz]);
+        if [head > 400 && head < 640]{                               // 터널: 마지막 칸 30 m 뒤 선로 위에서 기차 너머를 봄 (굴 벽에 걸리지 않게 선로를 따라)
+            var float call bx = head - 85;
+            oje.setCamera([bx, trackY(bx) + 6.8, trackZ(bx)], [head + 20, trackY(head + 20) + 2.2, trackZ(head + 20)]);
+        } else {
+            oje.setCamera([cx, cy, cz], [fx, fy, fz]);
+        }
         frames = frames + 1;
         if [now - t0 >= 0.5]{
             obj.fps.Text = "FPS " + round(frames / (now - t0)) + " · 최저 " + round(1 / worst);

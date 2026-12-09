@@ -323,17 +323,21 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.uniform1f(U.uExr, F[66]); gl.uniform3f(U.uExf, F[67], F[68], F[69]); gl.uniform3f(U.uLt, F[70], F[71], F[72]); gl.uniform1f(U.uAmb, F[73]);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.POLYGON_OFFSET_FILL);
     for (let l = 0; l < 4; l++) gl.enableVertexAttribArray(l);
-    let bound = -1, cull = -1;
+    let bound = -1, cull = -1, bB = null, tmB = -1, mdB = -1, gnB = -1, dfB = -99, skyB = -1, smB = -1;   // (0.10.1) 앞 항목과 같은 것은 다시 보내지 않음 (C 쪽에서 버퍼 · 텍스쳐끼리 정렬)
+    const colB = [-1, -1, -1, -1], glB = [-1, -1, -1], uvB = [-9, -9, -9, -9], same = (a, o, k) => { for (let q = 0; q < a.length; q++) if (a[q] !== I[o + q]) { for (let r = 0; r < a.length; r++) a[r] = I[o + r]; return false; } return true; };
     for (let i = 0; i < n; i++) {
       const o = i * RIF, b = g3.rb[I[o] | 0]; if (!b) continue; const cnt = I[o + 1] | 0, tid = I[o + 2] | 0, t = tid > 0 ? texs[tid] : null, md = I[o + 8] | 0;
-      gl.bindBuffer(gl.ARRAY_BUFFER, b);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 28, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 28, 24);
+      if (b !== bB) { gl.bindBuffer(gl.ARRAY_BUFFER, b); bB = b;
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 28, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 28, 24); }
       if (t && tid !== bound) { gl.bindTexture(gl.TEXTURE_2D, t); bound = tid; const ti = g3.ti[tid] || (g3.ti[tid] = { w: 1, h: 1, mip: false, lin: false });
         if (!ti.mip) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (g3.an > 0) gl.texParameterf(gl.TEXTURE_2D, 0x84FE, g3.an); ti.mip = true; }
         gl.uniform2f(U.uTz, ti.w, ti.h); }
-      gl.uniform1i(U.uTex, t ? (I[o + 32] ? 2 : 1) : 0); gl.uniform4f(U.uCol, I[o + 3], I[o + 4], I[o + 5], I[o + 6]); gl.uniform1f(U.uGn, I[o + 7]); gl.uniform1i(U.uMd, md); gl.uniform1f(U.uDf, I[o + 35]);
-      if (md) { gl.uniformMatrix3fv(U.uM, false, I.subarray(o + 9, o + 18)); gl.uniform3f(U.uMs, I[o + 18], I[o + 19], I[o + 20]); gl.uniform3f(U.uMp, I[o + 21], I[o + 22], I[o + 23]); gl.uniform3f(U.uGl, I[o + 24], I[o + 25], I[o + 26]);
-        gl.uniform1f(U.uSky, I[o + 27]); gl.uniform4f(U.uUv, I[o + 28], I[o + 29], I[o + 30], I[o + 31]); gl.uniform1f(U.uSm, I[o + 33]); }
+      { const tm = t ? (I[o + 32] ? 2 : 1) : 0; if (tm !== tmB) { gl.uniform1i(U.uTex, tm); tmB = tm; } }
+      if (!same(colB, o + 3)) gl.uniform4f(U.uCol, I[o + 3], I[o + 4], I[o + 5], I[o + 6]);
+      if (I[o + 7] !== gnB) { gnB = I[o + 7]; gl.uniform1f(U.uGn, gnB); } if (md !== mdB) { mdB = md; gl.uniform1i(U.uMd, md); } if (I[o + 35] !== dfB) { dfB = I[o + 35]; gl.uniform1f(U.uDf, dfB); }
+      if (md) { gl.uniformMatrix3fv(U.uM, false, I.subarray(o + 9, o + 18)); gl.uniform3f(U.uMs, I[o + 18], I[o + 19], I[o + 20]); gl.uniform3f(U.uMp, I[o + 21], I[o + 22], I[o + 23]);
+        if (!same(glB, o + 24)) gl.uniform3f(U.uGl, I[o + 24], I[o + 25], I[o + 26]);
+        if (I[o + 27] !== skyB) { skyB = I[o + 27]; gl.uniform1f(U.uSky, skyB); } if (!same(uvB, o + 28)) gl.uniform4f(U.uUv, I[o + 28], I[o + 29], I[o + 30], I[o + 31]); if (I[o + 33] !== smB) { smB = I[o + 33]; gl.uniform1f(U.uSm, smB); } }
       const c = md ? 1 + (I[o + 34] | 0) : 0; if (c !== cull) { if (!c) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(c === 1 ? gl.CCW : gl.CW); } cull = c; }
       const fade = I[o + 6] < 0.999;   // (0.10.1) 지형 텍스쳐 바뀜: 옛 그림 위에 새 그림을 겹쳐 서서히
       if (fade) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
