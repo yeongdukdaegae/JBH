@@ -1,5 +1,6 @@
 0.10.1
 Added
+· Memory: mp3 files longer than 20 s are decoded while playing instead of all at once (a 6-minute song: about 64 MB → tens of KB · same sound, starts sooner)
 · Wall grass: grass layers painted on cliffs · walls grow by surface area, blades lean out from the wall
 · dis.setVsync(bit) · oje.setVsync(bit): turn display-rate sync off · on (off = draws at jaw.setFps)
 · 3D optimisation: object cells hidden by terrain are skipped whole · opaque objects drawn front to back · far terrain chunks drawn 4×4 at once · grass records not seen for a while are freed
