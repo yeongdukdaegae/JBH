@@ -1,0 +1,38 @@
+// (0.10.1) Terra 동굴 — addCave · caveTunnel · caveRoom · cavePiece · caveCarve · setCaveTexture · caveAt · 입구 구멍 · jook 충돌 · 어둠
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Terra call tra;
+Use jook call jook;
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    tra.setTerrainFlat([0, 5, 0], [80, 30, 80], "land", [160, 160]);
+    tra.raise("land", [0, 0], 4000, 10);                                      // 땅 겉 = 0
+    tra.addCave("land", "c1", 0.5);
+    tra.caveTunnel("c1", [[0, 1, -30], [0, -3, -22], [0, -6, -12], [0, -6, 0]], 2.2, 0.3);   // 땅에서 비스듬히 내려가는 굴 (입구)
+    tra.caveRoom("c1", [0, -6, 8], [6, 3.5, 6], 0.3);
+    tra.cavePiece("c1", "pillar", [2.5, -6, 10], [1.4, 9, 1.4], 0);          // 기둥 = 메우기
+    tra.cavePiece("c1", "shaft", [-20, -4, 20], [3, 8, 3], 0);               // 따로 떨어진 세로 굴
+    oje.setCube([20, -6, 20], [4, 3, 4], "cut", "#888888");
+    tra.caveCarve("c1", "cut", "cut", 0.5);                                   // 오브젝트 모양으로
+    oje.removeObj("cut");
+    tra.setCaveTexture("c1", "floor", "terra/dirt.png", 3);
+    var int call a0 = tra.caveAt("c1", [0, -6, 8]);
+    var int call a1 = tra.caveAt("c1", [2.5, -6, 10]);
+    var int call a2 = tra.caveAt("c1", [30, -6, 30]);
+    var int call a3 = tra.caveAt("c1", [-20, -4, 20]);
+    var int call a4 = tra.caveAt("c1", [20, -6, 20]);
+    var int call a5 = tra.caveAt("c1", [0, 2, 8]);                          // 땅 위 = 동굴 아님
+    print("cave at " + a0 + a1 + a2 + a3 + a4 + a5);
+    oje.setSphere([-1, -4, 8], [1, 1, 1], "ball", "#3366ff");
+    jook.setBall([-1, -4, 8], 0.5, "ball", 0.1, true);
+    oje.setCube([-7, 1.5, -26], [1, 1, 1], "box", "#cc4422");                 // 입구 근처 땅 위로 떨어짐 (구멍 밖)
+    jook.setBox([-7, 1.5, -26], [1, 1, 1], "box", 0.1, true);
+    oje.setSphere([-2, -7.5, 5], [0.3, 0.3, 0.3], "torch", "#ffaa44");
+    oje.setObjLight("torch", 3, "#ffaa55");
+    oje.setCamera([0, -6, 6], [0, -6, 20]);
+    jaw.wait(2500);
+    var bit call ok = a0 == 1 && a1 == 0 && a2 == 0 && a3 == 1 && a4 == 1 && a5 == 0 && obj.ball.Ypos < -7.5 && obj.ball.Ypos > -8.5 && obj.box.Ypos > 0.3 && obj.box.Ypos < 0.7;
+    print("cave ball " + obj.ball.Ypos + " box " + obj.box.Ypos);
+    if [ok]{ print("cave ok"); } else{ print("cave BAD"); }
+}

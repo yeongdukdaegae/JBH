@@ -554,7 +554,7 @@ static HWND ETBR, ETBRM, ETBRL[3], ETBRE[3], ETBRS;   /* (0.10.1) 「지형 붓�
 static double getNum(HWND e, int *ok);
 static void tbrSend(void) {
     char r[128]; if (!ETBR || SendMessageW(ETBR, BM_GETCHECK, 0, 0) != BST_CHECKED) { ctlCmd("terbrush off", r, sizeof r); return; }
-    static const char *M[5] = {"raise", "lower", "flatten", "smooth", "paint"}; int m = (int)SendMessageW(ETBRM, CB_GETCURSEL, 0, 0); if (m < 0 || m > 4) m = 0;
+    static const char *M[7] = {"raise", "lower", "flatten", "smooth", "paint", "cavecut", "cavefill"}; int m = (int)SendMessageW(ETBRM, CB_GETCURSEL, 0, 0); if (m < 0 || m > 6) m = 0;   /* (0.10.1) 5 · 6 = 동굴 파기 · 메우기 (Terra 동굴) */
     int ok = 1; double rad = getNum(ETBRE[0], &ok), st = getNum(ETBRE[1], &ok), ly = getNum(ETBRE[2], &ok);
     if (!ok || !(rad > 0) || st < 0) { H->status(T(L"ED_TBRBAD")); ctlCmd("terbrush off", r, sizeof r); return; }
     char c[160]; snprintf(c, sizeof c, "terbrush %s %g %g %d", M[m], rad, st > 1 ? 1 : st, ly < 1 ? 1 : (int)ly); ctlCmd(c, r, sizeof r);
@@ -591,8 +591,8 @@ static void edCreate(void) {
     for (int k = 0; k < 3; k++) ET[k] = epAdd(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, ID_ED_T0 + k);
     ETBR = epAdd(L"BUTTON", T(L"ED_TBR"), BS_AUTOCHECKBOX, ID_ED_TBR);
     ETBRM = epAdd(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, ID_ED_TBRM);
-    static const wchar_t *TM[5] = { L"ED_TBR_RAISE", L"ED_TBR_LOWER", L"ED_TBR_FLAT", L"ED_TBR_SMOOTH", L"ED_TBR_PAINT" };
-    for (int i = 0; i < 5; i++) SendMessageW(ETBRM, CB_ADDSTRING, 0, (LPARAM)T(TM[i])); SendMessageW(ETBRM, CB_SETCURSEL, 0, 0);
+    static const wchar_t *TM[7] = { L"ED_TBR_RAISE", L"ED_TBR_LOWER", L"ED_TBR_FLAT", L"ED_TBR_SMOOTH", L"ED_TBR_PAINT", L"ED_TBR_CCUT", L"ED_TBR_CFILL" };
+    for (int i = 0; i < 7; i++) SendMessageW(ETBRM, CB_ADDSTRING, 0, (LPARAM)T(TM[i])); SendMessageW(ETBRM, CB_SETCURSEL, 0, 0);
     static const wchar_t *TL[3] = { L"ED_TBR_R", L"ED_TBR_S", L"ED_TBR_L" }, *TV[3] = { L"4", L"0.5", L"1" };
     for (int i = 0; i < 3; i++) { ETBRL[i] = epAdd(L"STATIC", T(TL[i]), SS_LEFT, 0); ETBRE[i] = epAdd(L"EDIT", TV[i], ES_AUTOHSCROLL | WS_TABSTOP, ID_ED_TBRE0 + i); }
     ETBRS = epAdd(L"BUTTON", T(L"ED_TBRSAVE"), BS_PUSHBUTTON, ID_ED_TBRSAVE);

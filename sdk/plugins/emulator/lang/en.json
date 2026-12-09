@@ -143,6 +143,8 @@
   "ED_TBR_FLAT": "Flatten",
   "ED_TBR_SMOOTH": "Smooth",
   "ED_TBR_PAINT": "Paint",
+  "ED_TBR_CCUT": "Dig cave",
+  "ED_TBR_CFILL": "Fill cave",
   "ED_TBR_R": "Radius",
   "ED_TBR_S": "Strength",
   "ED_TBR_L": "Layer",

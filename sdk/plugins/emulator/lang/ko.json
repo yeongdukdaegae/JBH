@@ -143,6 +143,8 @@
   "ED_TBR_FLAT": "평평하게",
   "ED_TBR_SMOOTH": "부드럽게",
   "ED_TBR_PAINT": "칠하기",
+  "ED_TBR_CCUT": "동굴 파기",
+  "ED_TBR_CFILL": "동굴 메우기",
   "ED_TBR_R": "반지름",
   "ED_TBR_S": "세기",
   "ED_TBR_L": "겹",

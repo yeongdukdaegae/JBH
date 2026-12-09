@@ -106,7 +106,7 @@ typedef struct TerChunk { int ver; float ymin, ymax; void *tex; int bver, bres, 
 typedef struct TerGrass { int layer; const char *img; unsigned char *px; int w, h, tried; void *tex; double dens, h0, h1; unsigned char tint[3]; int tset; float avg[3]; int avgok; } TerGrass;   /* tint = setGrassColor (tset 0 = 흰색 = 그림 그대로) */   /* (0.10.1) 풀 — 겹 layer 의 몫만큼 자람 · img "" = 기본 풀잎 그림 · dens = 1 제곱 단위마다 포기 수 · 높이 h0 ~ h1 */
 #define TER_GRF 9   /* 풀 포기 하나 = x y z 높이 cos sin 판 번호 흔들림 위상 · 차례 (0 ~ 1 · 멀면 앞쪽 몫만 그림) */
 typedef struct Terra { const char *id; struct Obj *o; int nx, nz; double lo[3], ext[3], dx, dz; float *h; float (*n)[3]; unsigned char *paint; TerLay L[8]; int nl; unsigned char *splat; int sw, sh; int cnx, cnz; TerChunk *ch; char color[8];
-    TerGrass G[8]; int ng, gver; double gwind[2], gwk, grange, gr0; unsigned char *gtint; float *gsc; } Terra;   /* gtint = tintGrass (꼭짓점마다 RGB + 몫) · gsc = scaleGrass (꼭짓점마다 키 배율 · 처음 1) */
+    TerGrass G[8]; int ng, gver; double gwind[2], gwk, grange, gr0; unsigned char *gtint; float *gsc; unsigned char *hole; int *hch; } Terra;   /* (0.10.1) hole = 동굴 입구 (칸마다 1 = 그리지 않음 · 동굴 메쉬가 대신) · hch = 조각마다 구멍 칸 수 */   /* gtint = tintGrass (꼭짓점마다 RGB + 몫) · gsc = scaleGrass (꼭짓점마다 키 배율 · 처음 1) */
 extern Terra **TERS; extern int nTERS;
 Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int nz);
 void ter_free(Terra *T);
@@ -123,6 +123,29 @@ void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out);   /* 조�
 int ter_occluded(const Terra *T, const double *eye, const double *p);    /* 눈 → p 사이를 지형이 가림 */
 int ter_save_png(const Terra *T, const char *path, int splat);           /* (ModelList) 높이 / 칠한 겹 그림 저장 */
 int ter_png_size(const unsigned char *b, size_t len, int *w, int *h);
+/* (0.10.1) Terra 동굴 (cave.c) — 희소 16³ 조각 · 파낸 값 c (양수 = 공기) · 메쉬 · 하늘빛 · 지형 구멍 */
+typedef struct CaveCh { int ci, cj, ck; float *c; unsigned char *sky; int dirty; const char *oid; int skymax; } CaveCh;   /* skymax = 조각 안 가장 밝은 하늘빛 (밖에서 보일 수 있는 조각) */   /* sky: 0 = 바위 · 1 = 빛이 닿지 않는 공기 · 2 ~ 255 = 하늘빛 */
+typedef struct Cave { const char *id; Terra *T; double cs, far; CaveCh **ch; int nch, capch; int *ht; int hcap; CaveCh *last; const char *tex[3]; double tile[3]; int ver; } Cave;   /* tex/tile: 0 벽 · 1 바닥 · 2 천장 */
+typedef double (*CaveSd)(const void *u, const double *p);   /* 모양 안 = 양수 (겉까지 거리쯤) */
+extern Cave **CAVES; extern int nCAVES;
+Cave *cave_new(const char *id, Terra *T, double cs);
+Cave *cave_of(const char *id);
+CaveCh *cave_chunk(Cave *C, int ci, int cj, int ck, int make);
+void cave_apply(Cave *C, const double *lo, const double *hi, CaveSd f, const void *u, int fill, double rough, double rsz, double soft);
+double cave_val(Cave *C, double x, double y, double z);
+int cave_in(double x, double y, double z);
+int cave_skip_ter(const Terra *T, const double *p);
+int cave_holes(Terra *T);
+void cave_light(Cave *C);
+double cave_sky_pt(Cave *C, double x, double y, double z);
+double cave_sky_at(double x, double y, double z);
+struct Model3 *cave_mesh(Cave *C, CaveCh *h, double *org);
+void cave_sky_mesh(Cave *C, struct Model3 *md, const double *org);
+int cave_save(Cave *C, const char *path);
+int cave_load(Cave *C, const unsigned char *b, size_t len);
+int cave_ray(Cave *C, const double *o, const double *d, double maxT, double *hit);
+int cave_blocked(const double *a, const double *b);   /* 눈 a → b 사이를 동굴 바위 (지형 포함) 가 막음 — 가린 동굴 조각 · 물체 건너뜀 · jook 가림 */
+extern int CAVE_VER;
 int ter_splat(Terra *T, const unsigned char *b, size_t len);   /* R G B A = 겹 1 ~ 4 */
 void ter_retex(Terra *T);   /* 겹이 바뀜 → 모든 조각 텍스쳐 다시 */
 void ter_weights(const Terra *T, int i, int j, float *w8);   /* (0.10.1) 꼭짓점 (i, j) 의 겹 몫 8 개 (합 1) */
@@ -215,7 +238,7 @@ void gfx_end(void);
 enum { OK_RECT, OK_TEXT, OK_CIRCLE, OK_POLY, OK_NONE, OK_M3D, OK_F3D };   /* M3D = obJector 의 3D 모델 · F3D = 그 면 (id_1 …) */
 /* obJector (3D · 0.9.2): 모델 = 꼭짓점 + 부분 (부분마다 삼각형 · UV · 기본 색) — 부분 k 는 오브젝트 "id_k" (색 · 투명도 · 텍스쳐) */
 typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; float (*nrm)[9]; } Part3;   /* nrm = 삼각형 모서리 법선 (0.9.8 · 부드러운 음영 · NULL = 면마다 평평) */
-typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; struct Model3 *lod, *col; int own; } Model3;   /* (0.10.1) own = 부분 색 그대로 (면 오브젝트의 색 · 텍스쳐를 쓰지 않음 · 아주 먼 나무) · col = 부딪힘만 쓰는 모양 (현실적인 나무 = 줄기만 · NULL = 모델 그대로) */   /* (0.10.1) lod = 멀리서 쓰는 간단한 모양 (부분 수 같음 · 현실적인 나무) */   /* (0.9.8) relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
+typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; struct Model3 *lod, *col; int own; int cave; float *sky; float (*cvs)[3]; int ncvs; float cvsky; double cvEye[3]; int cvVer, cvVis; } Model3;   /* (0.10.1) cave = 동굴 조각 (기본 그리기: 지형 층 · 언덕 가림 안 함) · sky = 꼭짓점마다 하늘빛 (해 · 둘레 빛에 곱함) */   /* (0.10.1) own = 부분 색 그대로 (면 오브젝트의 색 · 텍스쳐를 쓰지 않음 · 아주 먼 나무) · col = 부딪힘만 쓰는 모양 (현실적인 나무 = 줄기만 · NULL = 모델 그대로) */   /* (0.10.1) lod = 멀리서 쓰는 간단한 모양 (부분 수 같음 · 현실적인 나무) */   /* (0.9.8) relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;

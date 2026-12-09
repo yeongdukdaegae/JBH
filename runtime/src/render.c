@@ -2135,8 +2135,10 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
         T3_SM = 1; T3_GLA[0] = T3_GLA[1] = T3_GLA[2] = 0;
         #define TER_TRI(p, q_, r_) do { const double *A_ = WP[p], *B_ = WP[q_], *C_ = WP[r_]; double e1[3] = {B_[0] - A_[0], B_[1] - A_[1], B_[2] - A_[2]}, e2[3] = {C_[0] - A_[0], C_[1] - A_[1], C_[2] - A_[2]}, nn[3], toE[3] = {C3E[0] - A_[0], C3E[1] - A_[1], C3E[2] - A_[2]}; \
             cross3(e1, e2, nn); if (dot3(nn, toE) > 0) { T3_YMAX = (float)fmax(A_[1], fmax(B_[1], C_[1])); triEmit(VB[p], VB[q_], VB[r_], col, tex, NULL); } } while (0)
+        int hc = T->hole && T->hch && T->hch[k];   /* (0.10.1) 동굴 입구 칸은 그리지 않음 (동굴 메쉬가 땅 겉을 대신) */
         for (int b = 0; b + 1 < nj; b++) for (int a = 0; a + 1 < ni; a++) {
             int v00 = b * ni + a, v10 = v00 + 1, v01 = v00 + ni, v11 = v01 + 1;
+            if (hc) { int hit = 0; for (int jj = ja + J[b]; jj < ja + J[b + 1] && !hit; jj++) for (int ii = ia + I[a]; ii < ia + I[a + 1] && !hit; ii++) hit = T->hole[(size_t)jj * (T->nx - 1) + ii]; if (hit) continue; }
             TER_TRI(v00, v01, v10); TER_TRI(v10, v01, v11);
         }
         /* 치마: 이웃 조각의 걸음이 다르면 (틈) 그 가장자리 아래로 — 깊이 = 두 조각이 가장자리에서 진짜 높이와 다른 만큼의 합 */
@@ -2173,6 +2175,14 @@ static int terHides(const double *P, double R) {   /* 기본 그리기: 모델 (
     for (int t = 0; t < nTERS; t++) { Terra *T = TERS[t]; if (!T->o || T->o->dead || T->o->off) continue; if (ter_occluded(T, C3E, top)) return 1; }
     return 0;
 }
+static int CAVE_CAM;   /* (0.10.1) 눈이 동굴 (파낸 공기) 안 */
+static int caveVis(Model3 *md) {   /* 동굴 조각이 눈에서 보이는지 — 고른 점 (공기 쪽) 중 하나라도 바위에 막히지 않으면 보임 · 밖에서는 하늘빛이 닿는 조각만 · 눈이 0.25 넘게 움직이거나 동굴이 바뀌면 다시 잼 */
+    double d[3] = {C3E[0] - md->cvEye[0], C3E[1] - md->cvEye[1], C3E[2] - md->cvEye[2]};
+    if (md->cvVer == CAVE_VER && d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < 0.0625) return md->cvVis;
+    int vis = 0;
+    for (int k = 0; k < md->ncvs && !vis; k++) { double p[3] = {md->cvs[k][0], md->cvs[k][1], md->cvs[k][2]}; vis = !cave_blocked(C3E, p); }
+    md->cvVis = vis; md->cvVer = CAVE_VER; memcpy(md->cvEye, C3E, sizeof md->cvEye); return vis;
+}
 static long R3_TERT, R3_OBJ, R3_OBJD; static double R3_MS[3];   /* R3_MS = 지형 · 정렬 · GL 보내기 ms */   /* JDH_R3_STATS: 지형 삼각형 · 그린 물체 · 건너뛴 물체 */
 static void render3dIn(DrawList *dl) {
     if (!gfx_oje()) return;
@@ -2195,9 +2205,14 @@ static void render3dIn(DrawList *dl) {
     /* (0.9.3) 광원 오브젝트 (oje.setObjLight) — 점광 · 세기 × 색 × max(0, n·l) / (1 + (d/4)²) · 자기 자신은 비추지 않음 */
     Obj *LO[16]; int nLO = 0;
     for (int i = 0; i < dl->n && nLO < 16; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->lightK > 0 && !o->off) LO[nLO++] = o; }
-    int nGasQ = 0;
+    int nGasQ = 0, terVis = 1; static int noCC = -1; if (noCC < 0) noCC = getenv("JDH_NOCAVECULL") != NULL;
+    CAVE_CAM = nCAVES && cave_in(C3E[0], C3E[1], C3E[2]);
+    if (CAVE_CAM && !noCC) { terVis = 0;   /* 동굴 안: 입구 (하늘빛 0.5 넘는 조각) 가 하나라도 보일 때만 지형 · 풀 */
+        for (int i = 0; i < dl->n && !terVis; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->model && o->m3->model->cave && o->m3->model->cvsky > 0.5f && caveVis(o->m3->model)) terVis = 1; } }
     for (int i = 0; i < dl->n; i++) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
+        if (o->ter && !terVis) continue;
+        if (o->m3->model->cave && !noCC && !caveVis(o->m3->model)) { R3_OBJD++; continue; }   /* (0.10.1) 바위 뒤 동굴 조각 */
         if (o->ter) { int t0_ = nT3B; double m0 = perf_now(); terDraw(o->ter, o, nLO, LO); R3_MS[0] += perf_now() - m0; R3_TERT += nT3B - t0_; continue; }   /* (0.10.1) Terra */
         if (o->gas) { if (o->gas->dim == 3 && !o->off) nGasQ++; continue; }   /* SteamFunk 기체 — 물체를 다 넣은 뒤 (아래) */
         Model3 *md = o->m3->model; M3 *m = o->m3; const Soft *sf = o->soft && o->soft->dim == 3 && (!o->soft->idle || o->soft->shaped) && o->soft->model == md ? o->soft : NULL;
@@ -2237,9 +2252,13 @@ static void render3dIn(DrawList *dl) {
                 if (out) continue;
             }
         }
+        if (nCAVES && !md->cave && !noCC && (CAVE_CAM || cave_in(P_[0], P_[1], P_[2]))) {   /* (0.10.1) 동굴 안 물체 · 동굴 안에서 본 물체: 가운데 · 꼭대기가 둘 다 바위에 막히면 건너뜀 */
+            if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
+            double top[3] = {P_[0], P_[1] + md->rad * fabs(s[1]), P_[2]}; if (cave_blocked(C3E, P_) && cave_blocked(C3E, top)) { R3_OBJD++; continue; }
+        }
         if (nTERS && !GLON) {   /* (0.10.1) 언덕 뒤로 완전히 가려진 모델 — 깊이 버퍼가 없어 지형을 먼저 그리므로 건너뜀 */
             if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
-            if (terHides(P_, md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))))) continue;
+            if (!md->cave && !(nCAVES && cave_in(P_[0], P_[1], P_[2])) && terHides(P_, md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))))) continue;   /* (0.10.1) 동굴 조각 · 동굴 안 물체는 언덕 가림을 하지 않음 */
         }
         if (imp) { impDraw(imp, P_, s, m->rot[1] * D2R, o->alpha >= 0 ? o->alpha : 255); continue; }
         double rx = m->rot[0] * D2R, ry = m->rot[1] * D2R, rz = m->rot[2] * D2R, cx = cos(rx), sx_ = sin(rx), cy = cos(ry), sy_ = sin(ry), cz = cos(rz), sz_ = sin(rz);
@@ -2263,7 +2282,11 @@ static void render3dIn(DrawList *dl) {
         int mirror = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);   /* 크기가 음수인 축이 홀수면 앞뒤가 뒤집힘 */
         /* 바닥: 꼭짓점이 모두 같은 높이인 모델 (setPlane · 평평한 메쉬) 을 눈이 위에서 볼 때 — 깊이 버퍼가 없으므로 바닥은 그 위의 것보다 먼저 그림 (닿은 물체 아랫부분이 가려지지 않게) */
         T3_GROUND = -1; T3_WS = 0; for (int k = 0; k < nWAT; k++) if (WMD[k] == md) T3_WS = 1;
-        if (md->nv >= 3) {
+        static int skyOn = -1; if (skyOn < 0) skyOn = getenv("JDH_CAVESKY") != NULL;   /* 빛 시스템 (동굴 하늘빛 어둠) 은 지금은 끔 · 나중에 따로 광학 라이브러리로 (사용자) · JDH_CAVESKY=1 = 개발용으로 켬 */
+        float *mdSky = skyOn ? md->sky : NULL;
+        double skyO = !skyOn || md->cave ? 1 : nCAVES ? cave_sky_at(P_[0], P_[1], P_[2]) : 1; if (skyO < 0.04) skyO = 0.04;   /* (0.10.1) 동굴 안 물체: 그 자리의 하늘빛만큼 해 · 둘레 빛 */
+        if (md->cave) T3_GROUND = GLON ? -1 : -3;   /* 동굴 = 지형 층 (기본 그리기 · 지형과 깊이로 섞임) */
+        else if (md->nv >= 3) {
             double y0 = W[0][1], y1 = y0, x0 = W[0][0], x1 = x0, z0 = W[0][2], z1 = z0;
             for (int k = 1; k < md->nv; k++) { y0 = fmin(y0, W[k][1]); y1 = fmax(y1, W[k][1]); x0 = fmin(x0, W[k][0]); x1 = fmax(x1, W[k][0]); z0 = fmin(z0, W[k][2]); z1 = fmax(z1, W[k][2]); }
             /* (0.9.8) 얇은 판 (setCube 바닥 · 납작한 그림자 원판) 도 바닥 — 두께가 가로 · 깊이의 2% 이하 · 0.25 이하면 윗면 높이 (y1) 의 바닥으로 */
@@ -2317,7 +2340,7 @@ static void render3dIn(DrawList *dl) {
                         if (out) continue;
                     }
                 }
-                double lit = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)), lc[3] = {lit, lit, lit};
+                double lit = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)); lit *= mdSky ? fmax(0.04, (mdSky[pt->t[ti][0]] + mdSky[pt->t[ti][1]] + mdSky[pt->t[ti][2]]) / 3) : skyO; double lc[3] = {lit, lit, lit};
                 if (nLO) {
                     const double *ctr = pc;
                     for (int L = 0; L < nLO; L++) {
@@ -2348,7 +2371,7 @@ static void render3dIn(DrawList *dl) {
                         t = x * xf.cy + z * xf.sy; z = -x * xf.sy + z * xf.cy; x = t;
                         double vn[3] = {x, y, z}; norm3(vn);
                         if (dot3(vn, nn) < 0) { vn[0] = -vn[0]; vn[1] = -vn[1]; vn[2] = -vn[2]; }
-                        double li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(vn, CAM3.light)), l3[3] = {li, li, li};
+                        double li = (CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(vn, CAM3.light))) * (mdSky ? fmax(0.04, mdSky[pt->t[ti][kk[q]]]) : skyO), l3[3] = {li, li, li};
                         for (int L = 0; L < nLO; L++) {
                             Obj *lo = LO[L]; if (lo == o) continue; const double *wp = W[wi[q]];
                             double d[3] = {lo->pos[0] - wp[0], lo->pos[1] - wp[1], lo->m3->z - wp[2]}, dd = dot3(d, d), dl_ = sqrt(dd);
@@ -2367,6 +2390,7 @@ static void render3dIn(DrawList *dl) {
                     CV *z3[3] = {&A, &B, &Cv}; for (int q = 0; q < 3; q++) { z3[q]->u = fmax(0, fmin(1, z3[q]->u - ku)); z3[q]->v = fmax(0, fmin(1, z3[q]->v - kv)); }
                 }
                 T3_YMAX = (float)fmax(W[ia][1], fmax(W[ib][1], W[ic][1]));
+                if (md->cave && tex) { double z = (Cm[ia][2] + Cm[ib][2] + Cm[ic][2]) / 3; T3_PX = z > NEAR3 ? md->prm[pi < 3 ? pi : 0] * C3f / z : 0; }   /* (0.10.1) 동굴 = 삼각형마다 밉맵 (그림 한 장이 화면에서 130 · 60 화소보다 작으면 줄인 그림) */
                 triEmit(A, B, Cv, col, tex && uv ? tex : NULL, tex && uv ? uvm : NULL);
                 T3_SM = 0;
             }
@@ -3258,7 +3282,25 @@ static int terRay(double px, double py, Terra **out, double *hit) {   /* 창 그
     }
     return got;
 }
+static int caveRayPx(double px, double py, double *hit, double *dir) {   /* (0.10.1) 창 픽셀 → 동굴 (지형 포함) 바위 첫 점 */
+    if (!nCAVES || C3f <= 0) return 0; double d[3]; for (int q = 0; q < 3; q++) d[q] = C3F[q] + C3R[q] * (px - C3W / 2) / C3f + C3U[q] * (C3H / 2 - py) / C3f; norm3(d);
+    double best = 1e300, h[3]; int got = 0;
+    for (int k = 0; k < nCAVES; k++) { Cave *C = CAVES[k]; if (!C->T || !C->T->o || C->T->o->dead) continue;
+        if (cave_ray(C, C3E, d, 400, h)) { double e[3] = {h[0] - C3E[0], h[1] - C3E[1], h[2] - C3E[2]}, L = dot3(e, e); if (L < best) { best = L; memcpy(hit, h, sizeof h); got = 1; } } }
+    if (dir) memcpy(dir, d, sizeof d); return got;
+}
+int rd_cave_hit(double x, double y, char *out, int cap) {   /* (시험) 창 픽셀 → "ok\tx y z" · 없으면 "ok" */
+    int w = RT_OPT.winW, h = RT_OPT.winH; if (win) SDL_GetWindowSize(win, &w, &h); int pw, ph; pixSize(&pw, &ph); double p[3];
+    if (!caveRayPx(x * (w ? (double)pw / w : 1), y * (h ? (double)ph / h : 1), p, NULL)) { snprintf(out, cap, "ok"); return 0; }
+    snprintf(out, cap, "ok\t%.4g %.4g %.4g", p[0], p[1], p[2]); return 1;
+}
 static void terBrushAt(double px, double py, int first) {
+    if (TBR_MODE >= 5) {   /* (0.10.1) 동굴 파기 · 메우기 — 누른 바위 겉에 공 (메우기는 눈 쪽으로 반지름 절반 당김) · 0.06 초에 한 번 */
+        static unsigned last; unsigned now = SDL_GetTicks(); if (!first && now - last < 60) return; last = now;
+        double p[3], d[3]; if (!caveRayPx(px, py, p, d)) return; extern void gfx_cave_brush(const double *p, double r, int fill);
+        double r = TBR_R * (0.4 + 0.6 * TBR_S); if (TBR_MODE == 6) for (int q = 0; q < 3; q++) p[q] -= d[q] * r * 0.5;
+        gfx_cave_brush(p, r, TBR_MODE == 6); EMU_SEQ++; emu_dirty(); return;
+    }
     Terra *T = NULL; double p[3]; if (!terRay(px, py, &T, p)) return;
     if (first) { TBR_T = T; TBR_Y = p[1]; TBR_LAST = 0; } else if (T != TBR_T) return;
     unsigned now = SDL_GetTicks(); double dt = TBR_LAST ? fmin(0.1, (now - TBR_LAST) / 1000.0) : 1 / 30.0; TBR_LAST = now;   /* 세기 = 1 초에 (끌 때 · 움직임마다) */

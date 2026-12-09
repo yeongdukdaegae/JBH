@@ -143,6 +143,8 @@
   "ED_TBR_FLAT": "压平",
   "ED_TBR_SMOOTH": "平滑",
   "ED_TBR_PAINT": "涂抹",
+  "ED_TBR_CCUT": "挖洞穴",
+  "ED_TBR_CFILL": "填洞穴",
   "ED_TBR_R": "半径",
   "ED_TBR_S": "强度",
   "ED_TBR_L": "图层",

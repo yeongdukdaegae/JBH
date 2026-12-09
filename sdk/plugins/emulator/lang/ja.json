@@ -143,6 +143,8 @@
   "ED_TBR_FLAT": "平らに",
   "ED_TBR_SMOOTH": "滑らかに",
   "ED_TBR_PAINT": "塗る",
+  "ED_TBR_CCUT": "洞窟を掘る",
+  "ED_TBR_CFILL": "洞窟を埋める",
   "ED_TBR_R": "半径",
   "ED_TBR_S": "強さ",
   "ED_TBR_L": "レイヤー",
