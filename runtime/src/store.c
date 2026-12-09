@@ -10,7 +10,11 @@
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <direct.h>
+#include <io.h>
 #define mkdir(p, m) _mkdir(p)
+__declspec(dllimport) int __stdcall MoveFileExA(const char *from, const char *to, unsigned long flags);   /* windows.h 없이 (rt.h 와 이름이 부딪히지 않게) */
+#else
+#include <unistd.h>
 #endif
 
 typedef struct { char *name; Value pairs, items; } Col;
@@ -26,6 +30,32 @@ __attribute__((import_module("jbw"), import_name("store_get"))) char *jbw_store_
 __attribute__((import_module("jbw"), import_name("store_set"))) int jbw_store_set(const char *col, const char *txt);   /* txt 0 = 지움 */
 #endif
 static char *colFile(const char *nm, const char *ext) { return jb_fmt("%s/data/%s.json%s", P.root, nm, ext); }
+#ifndef JB_WASM
+/* 안전하게 바꿔 넣기 (0.10.1): .tmp 를 디스크까지 쓴 뒤 (fsync) 한 번에 바꿈 — 예전에는 Windows 에서 본 파일을 지운 뒤 rename 해서
+ *   그 사이에 꺼지면 본 파일이 없어지고 → 다음에 빈 모음으로 열어 → 다음 저장이 빈 내용으로 덮어씀 (데이터를 모두 잃음) */
+static int fileSync(FILE *f) {
+    if (fflush(f) != 0) return 0;
+#ifdef _WIN32
+    return _commit(_fileno(f)) == 0;
+#else
+    return fsync(fileno(f)) == 0;
+#endif
+}
+static int fileSwap(const char *tmp, const char *fp) {   /* 1 = 바꿈 · 본 파일은 언제나 옛 것이나 새 것 (없는 순간이 없음) */
+#ifdef _WIN32
+    return MoveFileExA(tmp, fp, 0x1 | 0x8) != 0;   /* MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH */
+#else
+    return rename(tmp, fp) == 0;
+#endif
+}
+static int writeWhole(const char *fp, const char *tmp, const char *txt, size_t n) {   /* tmp 에 쓰고 → 디스크까지 → 바꿔 넣음 */
+    FILE *f = fopen(tmp, "wb"); if (!f) return 0;
+    int ok = fwrite(txt, 1, n, f) == n; ok &= fileSync(f); ok &= fclose(f) == 0;
+    if (ok) ok = fileSwap(tmp, fp);
+    if (!ok) remove(tmp);
+    return ok;
+}
+#endif
 static Col *colOf(const char *nm, Node *c) {
     if (!nameOk(nm)) RT(c, "저장 모음 이름은 글자 · 숫자 · _ · - 로 64자까지입니다 (받은 값: \"%s\")", nm);
     for (int i = 0; i < NCOLS; i++) if (!strcmp(COLS[i].name, nm)) return &COLS[i];
@@ -36,7 +66,12 @@ static Col *colOf(const char *nm, Node *c) {
     char *t = jbw_store_get(nm);
     if (t) {
 #else
-    FILE *f = fopen(fp, "rb");
+    char *tp = colFile(nm, ".tmp"); FILE *f = fopen(fp, "rb");
+    if (f) remove(tp);   /* 본 파일이 있으면 남은 .tmp 는 쓰다 만 것 */
+    else if ((f = fopen(tp, "rb"))) {   /* 본 파일이 없고 .tmp 만 있음 = 예전 판이 바꿔 넣는 도중에 꺼짐 → .tmp 로 살림 (아래에서 읽은 뒤 본 파일로) */
+        fclose(f); f = fileSwap(tp, fp) ? fopen(fp, "rb") : fopen(tp, "rb");
+    }
+    free(tp);
     if (f) {
         fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
         char *t = jb_alloc((size_t)(n > 0 ? n : 0) + 1); size_t got = n > 0 ? fread(t, 1, (size_t)n, f) : 0; t[got] = 0; fclose(f);
@@ -61,10 +96,9 @@ static void colSave(Col *k, Node *c) {
     Value all = v_list(1); list_push(all.u.l, v_copy(k->pairs)); list_push(all.u.l, v_copy(k->items));
     char *txt = json_of(all); v_free(&all);
     char *fp = colFile(k->name, ""), *tmp = colFile(k->name, ".tmp");
-    FILE *f = fopen(tmp, "wb"); int ok = f && fwrite(txt, 1, strlen(txt), f) == strlen(txt); if (f) ok &= fclose(f) == 0;
-    if (ok && rename(tmp, fp) != 0) { remove(fp); ok = rename(tmp, fp) == 0; }   /* Windows 의 rename 은 덮어쓰지 않음 */
+    int ok = writeWhole(fp, tmp, txt, strlen(txt));
     free(txt);
-    if (!ok) { remove(tmp); free(fp); free(tmp); RT(c, "저장하지 못했습니다: data/%s.json (쓸 수 없는 폴더이거나 디스크가 가득 참)", k->name); }
+    if (!ok) { free(fp); free(tmp); RT(c, "저장하지 못했습니다: data/%s.json (쓸 수 없는 폴더이거나 디스크가 가득 참)", k->name); }
     free(fp); free(tmp);
 }
 static int keyAt(Col *k, const char *key) {

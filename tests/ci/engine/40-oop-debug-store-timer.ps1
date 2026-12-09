@@ -25,6 +25,14 @@ foreach ($e in @('lee=[["lv", 3], ["name", "Lee"]] lv=3 kim=8 none=[]', 'keys=["
 Set-Content StoreGame\main.jb "Use jawbreaker call jaw;`r`nUse Store call db;`r`nrun{`r`n    var int call k = 0;`r`n    db.get(`"users`", `"kim`") as (`"k`");`r`n    print(`"again kim=`" + k + `" n=`" + db.length(`"log`"));`r`n}`r`n" -Encoding utf8
 $s2 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s2
 if ($s2 -notcontains 'again kim=8 n=2') { Write-Host '✖ 다음 실행이 저장한 것을 읽지 못했습니다'; $bad++ }
+# (0.10.1) 바꿔 넣는 도중에 꺼져 .tmp 만 남은 경우 → .tmp 로 살림 · 본 파일이 있으면 남은 .tmp 는 지움
+$sd = Get-ChildItem -Recurse -Filter users.json -Path build, StoreGame -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $sd) { Write-Host '✖ users.json 을 찾지 못했습니다'; $bad++ } else {
+    Move-Item $sd.FullName "$($sd.FullName).tmp" -Force
+    $s3 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s3
+    if ($s3 -notcontains 'again kim=8 n=2') { Write-Host '✖ .tmp 만 남았을 때 살리지 못했습니다'; $bad++ }
+    if (-not (Test-Path $sd.FullName) -or (Test-Path "$($sd.FullName).tmp")) { Write-Host '✖ 살린 뒤 users.json 이 없거나 .tmp 가 남았습니다'; $bad++ }
+}
 # 서버 타이머 · 서버 데이터 값 (zer.every · after · stopTimer · stats · clients · ping)
 dist\bin\jdh.exe new server TimerSrv jb; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\timer-main.jb TimerSrv\server.jb -Force
