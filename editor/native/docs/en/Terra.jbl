@@ -43,6 +43,7 @@
 //   terrain: grass · dirt · mud (with pebbles) · sand (ripples) · rock (cracks · moss) · snow · gravel · forest (forest floor with fallen leaves)
 //   trees: bark · birchbark · leaves (leaf cluster · transparent) · birchleaves · needles
 //   grass: blade (grass blades · transparent)
+//   structures: logs (4 horizontal logs) · planks (vertical boards) · shingles (wooden roof · moss) · stone (fieldstone + mortar) — one image ≈ 1.4 units · textures do not repeat, so split faces into tiles (name it with mag.importFile("terra/logs.png") save as ("terra/logs.png"); then mag.setObjTexture("id_k", …) · example cabin)
 //   e.g. tra.addLayer("land", 1, "terra/grass.png", 6);
 //
 // ── Grass (0.10.1) ──

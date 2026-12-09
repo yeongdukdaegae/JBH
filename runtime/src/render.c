@@ -1892,7 +1892,7 @@ static int glInit(void) { return 0; }
 #endif
 /* ---- (0.10.1) Terra 지형 그리기 ----
  *   32 칸 조각마다: 시야 밖 · 거리 밖이면 건너뜀 → 칸이 화면에서 차지하는 크기로 걸음 (1 · 2 · 4 … 32 칸) → 걸음이 다른 이웃과의 틈은 치마 (틈 깊이만큼 아래로 내린 벽)
- *   텍스쳐 = 겹을 섞어 구운 조각 그림 (가까울수록 큼 · 16 ~ 512 · 프레임마다 굽는 양 한도 · 처음엔 작게 → 점점 선명) · 빛 = 꼭짓점 법선 (부드러운 음영)
+ *   텍스쳐 = 겹을 섞어 구운 조각 그림 (가까울수록 큼 · 16 ~ 2048 (기본 그리기 1024) · 프레임마다 굽는 양 한도 · 처음엔 작게 → 점점 선명) · 빛 = 꼭짓점 법선 (부드러운 음영)
  *   기본 그리기 (깊이 버퍼 없음): 지형은 늘 먼저 (가장 낮은 바닥 층) + 언덕 뒤로 완전히 가려진 모델은 건너뜀 · GLManager: 깊이 버퍼 */
 static long TER_FRAME; static long TER_BUDGET;
 void rd_ter_gone_grass(TerGrass *g) { if (g->tex) SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; }
@@ -2107,7 +2107,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
         if (textured) {
             double ccx = T->lo[0] + (ia + cw / 2.0) * T->dx, ccz = T->lo[2] + (ja + chh / 2.0) * T->dz, ccy = T->lo[1] + (C->ymin + C->ymax) / 2;
             double dd = sqrt((ccx - C3E[0]) * (ccx - C3E[0]) + (ccy - C3E[1]) * (ccy - C3E[1]) + (ccz - C3E[2]) * (ccz - C3E[2]));
-            double want = fmax(cw * T->dx, chh * T->dz) * C3f / fmax(dd, 1e-3); int res = 16; while (res < 512 && res < want) res *= 2;
+            double want = fmax(cw * T->dx, chh * T->dz) * C3f / fmax(dd, 1e-3); int res = 16, rmax = GLON ? 2048 : 1024; while (res < rmax && res < want) res *= 2;   /* 가까운 조각은 크게 (구조물 옆 땅도 흐리지 않게) */
             tex = terTex(T, C, cx, cz, res);
         }
         double tr = tex && C->bres > 1 ? C->bres : 2;
@@ -2183,7 +2183,7 @@ static void render3dIn(DrawList *dl) {
     cross3(C3F, up, C3R); if (dot3(C3R, C3R) < 1e-12) { double z[3] = {0, 0, -1}; cross3(C3F, z, C3R); } norm3(C3R); cross3(C3R, C3F, C3U);
     if (CAM3.roll != 0) { double r = CAM3.roll * D2R, cr = cos(r), sr = sin(r); for (int q = 0; q < 3; q++) { double R = C3R[q], U = C3U[q]; C3R[q] = R * cr + U * sr; C3U[q] = U * cr - R * sr; } }   /* YunMint rotateCam 의 z */
     C3f = (h / 2.0) / tan(CAM3.fov * D2R / 2);
-    nT3B = 0; nH3 = 0; nG3 = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 512L * 512 * 2;
+    nT3B = 0; nH3 = 0; nG3 = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 2048L * 2048;
     hexRGB(bgNow, &EXF[0], &EXF[1], &EXF[2]);
     { extern int flu_waters(double (*w)[9], const Model3 **md, int max); nWAT = flu_waters(WAT, WMD, 8); WUND = -1;
       for (int k = 0; k < nWAT && WUND < 0; k++) if (C3E[0] >= WAT[k][0] && C3E[0] <= WAT[k][1] && C3E[2] >= WAT[k][2] && C3E[2] <= WAT[k][3] && C3E[1] < WAT[k][4]) WUND = k;

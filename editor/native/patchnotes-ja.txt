@@ -1,5 +1,6 @@
 0.10.1
 追加
+· 建物のテクスチャ (Terra 内蔵画像): "terra/logs.png" (丸太の壁) · "terra/planks.png" (板) · "terra/shingles.png" (板葺き屋根) · "terra/stone.png" (石垣 · 土台) — 地形と同じ作り方 · 継ぎ目なし · 近くの地形はより鮮明に焼く (GL 2048 · 基本描画 1024) · 例 cabin (森の小屋 · 石の土台 · 土の盛り上がり · 土の道)
 · Terra (Use Terra call tra; · obJector のサブライブラリ) — 地形: グレーの高さ画像 (setTerrain · 8 · 16 ビット) · パーリンノイズの丘 (setTerrainNoise) · 平らな地面 (setTerrainFlat) · コードで削る (raise · flatten · smooth · setHeight)
 · 地形テクスチャレイヤー 1 ~ 8 (addLayer): 高さ · 傾斜のルール (setLayerRule) · スプラット画像 (setSplatMap) · 塗り (paint) · setTerrainColor
 · tra.setTerrainLimit(n): 1 辺の頂点数の上限 (17 ~ 4097 · 既定 1025)

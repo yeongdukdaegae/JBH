@@ -1,5 +1,6 @@
 0.10.1
 Added
+· structure textures (Terra built-in images): "terra/logs.png" (log wall) · "terra/planks.png" · "terra/shingles.png" (wooden roof) · "terra/stone.png" (stone wall · foundation) — made like the terrain ones · seamless · near terrain chunks are baked sharper (GL 2048 · basic renderer 1024) · example cabin (forest cabin · stone foundation · dirt mound · dirt path)
 · Terra (Use Terra call tra; · a sub-library of obJector) — terrain: grayscale heightmaps (setTerrain · 8 · 16 bit) · Perlin-noise hills (setTerrainNoise) · flat ground (setTerrainFlat) · sculpting in code (raise · flatten · smooth · setHeight)
 · terrain texture layers 1 – 8 (addLayer): height · slope rules (setLayerRule) · splat images (setSplatMap) · painting (paint) · setTerrainColor
 · tra.setTerrainLimit(n): limit on vertices per side (17 – 4097 · default 1025)

@@ -43,6 +43,7 @@
 //   지형: grass (풀밭) · dirt (흙) · mud (진흙 · 자갈) · sand (모래 물결) · rock (금 · 이끼) · snow (눈) · gravel (자갈) · forest (낙엽 덮인 숲 바닥)
 //   나무: bark (나무껍질) · birchbark (자작나무 껍질) · leaves (잎 묶음 · 투명) · birchleaves · needles (바늘잎)
 //   풀: blade (풀잎 묶음 · 투명)
+//   구조물: logs (가로 통나무 4 줄) · planks (세로 널빤지) · shingles (너와 지붕 · 이끼) · stone (막돌 + 회반죽) — 한 장 = 1.4 단위쯤 · 텍스쳐는 되풀이되지 않으므로 면을 칸으로 나눠 입힘 (mag.importFile("terra/logs.png") save as ("terra/logs.png"); 로 이름을 붙인 뒤 mag.setObjTexture("id_k", …) · 예제 cabin)
 //   예: tra.addLayer("land", 1, "terra/grass.png", 6);
 //
 // ── 풀 (0.10.1) ──

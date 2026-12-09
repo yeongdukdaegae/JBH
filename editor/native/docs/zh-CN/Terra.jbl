@@ -43,6 +43,7 @@
 //   地形: grass (草地) · dirt (泥土) · mud (泥 · 碎石) · sand (沙纹) · rock (裂纹 · 苔藓) · snow (雪) · gravel (砾石) · forest (落叶覆盖的林地)
 //   树: bark (树皮) · birchbark (白桦树皮) · leaves (叶簇 · 透明) · birchleaves · needles (针叶)
 //   草: blade (草叶簇 · 透明)
+//   建筑: logs (4 根横原木) · planks (竖木板) · shingles (木瓦屋顶 · 苔藓) · stone (毛石 + 灰浆) — 一张 ≈ 1.4 单位 · 纹理不重复, 所以把面分成格子贴 (先用 mag.importFile("terra/logs.png") save as ("terra/logs.png"); 命名, 再 mag.setObjTexture("id_k", …) · 示例 cabin)
 //   例: tra.addLayer("land", 1, "terra/grass.png", 6);
 //
 // ── 草 (0.10.1) ──

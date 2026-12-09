@@ -43,6 +43,7 @@
 //   地形: grass (草地) · dirt (土) · mud (泥 · 小石) · sand (砂の波紋) · rock (ひび · 苔) · snow (雪) · gravel (砂利) · forest (落ち葉の林床)
 //   木: bark (樹皮) · birchbark (シラカバの樹皮) · leaves (葉の束 · 透明) · birchleaves · needles (針葉)
 //   草: blade (草の葉の束 · 透明)
+//   建物: logs (横丸太 4 本) · planks (縦の板) · shingles (板葺き屋根 · 苔) · stone (野石 + 漆喰) — 1 枚 ≈ 1.4 単位 · テクスチャは繰り返さないので面をマスに分けて貼る (mag.importFile("terra/logs.png") save as ("terra/logs.png"); で名前を付けてから mag.setObjTexture("id_k", …) · 例 cabin)
 //   例: tra.addLayer("land", 1, "terra/grass.png", 6);
 //
 // ── 草 (0.10.1) ──

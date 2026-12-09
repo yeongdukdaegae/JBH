@@ -216,7 +216,67 @@ static void blade(void) {
     WRAPX = WRAPY = 1;
 }
 
-static const char *NAMES[] = {"grass", "dirt", "mud", "sand", "rock", "snow", "gravel", "forest", "bark", "birchbark", "leaves", "birchleaves", "needles", "blade", NULL};
+/* (0.10.1) 구조물 텍스쳐 — 오두막 · 집 (지형과 같은 방식 · 이음매 없음) */
+static float LG[N * N];
+static void logs(void) {   /* 가로 통나무 4 개 (한 칸 64 px) · 둥근 음영 · 결 · 사이 틈 (회색 메움) */
+    vnoise(A, 121, 4, 5, 0.55); vnoise(B, 122, 16, 3, 0.5);
+    for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+        int i = y * N + x, row = y / 64; double t = (y % 64 + 0.5) / 64.0, ph = 0.13 * row;
+        double grain = 0.5 + 0.5 * sin(2 * M_PI * (3.0 * x / N + ph) * 1 + 40 * t + 6 * A[i]);   /* 길이 방향으로 흐르는 결 */
+        double c = sqrt(fmax(0, 1 - pow(2 * t - 1, 2)));   /* 둥근 통나무 (가운데 밝음) */
+        Cn[i] = (float)(0.55 + 0.25 * grain + 0.2 * B[i]); LG[i] = (float)(0.35 + 0.75 * pow(c, 0.7));
+    }
+    fill(Cn, rgb(70, 48, 30), rgb(176, 134, 90)); shade(LG, 0, 1);
+    RS = 123; for (int k = 0; k < 40; k++) { double x = rnd() * N, y = (int)(rnd() * 4) * 64 + 14 + rnd() * 36, L = 20 + rnd() * 60; line(x, y, x + L, y + (rnd() - 0.5) * 2, 0.7 + rnd() * 0.6, rgb(52, 34, 22), 0.45); }   /* 갈라진 틈 */
+    for (int k = 0; k < 10; k++) { double x = rnd() * N, y = (int)(rnd() * 4) * 64 + 20 + rnd() * 24; ellipse(x, y, 3 + rnd() * 3, 2 + rnd() * 2, 0, rgb(60, 40, 24), 0.85); ellipse(x, y, 1.5, 1, 0, rgb(40, 26, 16), 0.9); }   /* 옹이 */
+    for (int r = 0; r < 4; r++) for (int x = 0; x < N; x++) for (int d = -3; d <= 3; d++) { int y = r * 64 + d; double a = abs(d) <= 1 ? 0.95 : abs(d) == 2 ? 0.6 : 0.25;
+        put(x, y, mix(rgb(118, 108, 92), rgb(46, 38, 30), A[((y + N) % N) * N + x]), a * (0.6 + 0.4 * B[((y + N) % N) * N + x])); }   /* 메움 (흙 · 이끼 섞인 회색) */
+    vnoise(A, 124, 4, 4, 0.5); shade(A, 0.82, 1.12); grain(125, 0.07);
+}
+static void planks(void) {   /* 세로 널빤지 8 장 (32 px) · 장마다 색 · 결 · 이음매 · 못 */
+    vnoise(A, 131, 2, 5, 0.55); vnoise(B, 132, 32, 2, 0.5); RS = 133; double tone[8], cut[8]; for (int k = 0; k < 8; k++) { tone[k] = 0.8 + rnd() * 0.35; cut[k] = rnd() * N; }
+    for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+        int i = y * N + x, b = x / 32; double u = (x % 32 + 0.5) / 32.0, gr = 0.5 + 0.5 * sin(2 * M_PI * (6 * u + 0.7 * b) + 9 * A[(y * N + (x * 3) % N)]);
+        Cn[i] = (float)fmin(1, (0.35 + 0.35 * gr + 0.2 * B[i]) * tone[b]);
+    }
+    fill(Cn, rgb(74, 52, 34), rgb(170, 132, 92));
+    for (int y = 0; y < N; y++) for (int b = 0; b < 8; b++) { put(b * 32, y, rgb(28, 20, 14), 0.95); put(b * 32 + 1, y, rgb(40, 28, 18), 0.5); put(b * 32 + 31, y, rgb(200, 170, 130), 0.25); }   /* 이음매 */
+    for (int b = 0; b < 8; b++) { int yc = (int)cut[b]; for (int x = b * 32; x < b * 32 + 32; x++) { put(x, yc, rgb(28, 20, 14), 0.9); put(x, yc + 1, rgb(200, 170, 130), 0.2); }   /* 널 끝 */
+        for (int q = 0; q < 2; q++) { double ny = yc + 6 + q * 0; ellipse(b * 32 + 8 + q * 16, ny, 1.4, 1.4, 0, rgb(50, 46, 44), 0.9); } }   /* 못 */
+    grain(134, 0.06);
+}
+static void shingles(void) {   /* 나무 너와 지붕: 줄 32 px · 줄마다 엇갈림 · 아래 끝 그늘 · 비바람에 바랜 회갈색 · 이끼 */
+    vnoise(A, 141, 4, 5, 0.5); vnoise(B, 142, 32, 2, 0.5); RS = 143;
+    fill(A, rgb(60, 52, 44), rgb(120, 104, 86));
+    for (int r = 0; r < 8; r++) {
+        double x = rnd() * 20; while (x < N + 40) { double w = 18 + rnd() * 18, t = 0.7 + rnd() * 0.45; int y0 = r * 32;
+            for (int y = y0; y < y0 + 32; y++) for (int xx = (int)x; xx < (int)(x + w); xx++) { int X = ((xx % N) + N) % N, i = ((y % N) * N + X); double v = (y - y0) / 32.0;
+                C3 c = mul(mix(rgb(70, 60, 50), rgb(136, 118, 96), 0.4 * A[i] + 0.6 * B[(y % N) * N + ((X * 5) % N)]), t * (0.75 + 0.35 * v)); put(X, y, c, 1); }
+            for (int y = y0; y < y0 + 32; y++) { put((int)x, y, rgb(30, 24, 20), 0.85); put((int)x + 1, y, rgb(40, 32, 26), 0.4); }   /* 사이 틈 */
+            x += w; }
+        for (int xx = 0; xx < N; xx++) { put(xx, r * 32 + 31, rgb(24, 20, 16), 0.9); put(xx, r * 32 + 30, rgb(40, 34, 28), 0.5); put(xx, r * 32, rgb(30, 26, 22), 0.6); put(xx, r * 32 + 1, rgb(30, 26, 22), 0.3); }   /* 아래 끝 그늘 */
+    }
+    vnoise(B, 144, 4, 5, 0.5); vnoise(Cn, 145, 16, 3, 0.5); for (int i = 0; i < N * N; i++) put(i % N, i / N, rgb(84, 100, 52), clamp01((B[i] - 0.66) * 4) * clamp01((Cn[i] - 0.3) * 3) * 0.7);   /* 이끼 */
+    grain(146, 0.07);
+}
+static void stone(void) {   /* 돌담: 둥근 막돌 (이음매 없는 보로노이) + 회반죽 · 돌마다 색 */
+    enum { NP = 26 }; double px[NP], py[NP], tn[NP]; RS = 151; for (int k = 0; k < NP; k++) { px[k] = rnd() * N; py[k] = rnd() * N; tn[k] = rnd(); }
+    vnoise(A, 152, 8, 4, 0.5); vnoise(B, 153, 32, 2, 0.5);
+    for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+        double d1 = 1e9, d2 = 1e9, cy = 0; int k1 = 0;
+        for (int k = 0; k < NP; k++) for (int oy = -1; oy <= 1; oy++) for (int ox = -1; ox <= 1; ox++) { double dx = (x + 0.5) - (px[k] + ox * N), dy = ((y + 0.5) - (py[k] + oy * N)) * 1.35, d = dx * dx + dy * dy;
+            if (d < d1) { d2 = d1; d1 = d; k1 = k; cy = py[k] + oy * N; } else if (d < d2) d2 = d; }
+        double e = sqrt(d2) - sqrt(d1), m = clamp01((e - 2.2) / 3.5), i0 = y * N + x;   /* m 0 = 회반죽 · 1 = 돌 가운데 */
+        C3 st = mix(rgb(96, 90, 82), rgb(158, 150, 136), 0.55 * tn[k1] + 0.45 * A[(int)i0]); st = mix(st, rgb(120, 100, 76), 0.3 * (tn[k1] > 0.7));
+        C3 mo = mix(rgb(70, 66, 60), rgb(104, 98, 88), B[(int)i0]);
+        double ys = clamp01((cy - y) / 18.0 + 0.5);   /* 위쪽이 밝게 (볼록) */
+        C3 c = mix(mo, mul(st, 0.62 + 0.38 * sqrt(m) + 0.12 * (ys - 0.5)), clamp01(m * 4));
+        IMG[(int)i0 * 4] = c.r; IMG[(int)i0 * 4 + 1] = c.g; IMG[(int)i0 * 4 + 2] = c.b; IMG[(int)i0 * 4 + 3] = 1;
+    }
+    vnoise(B, 154, 4, 5, 0.5); vnoise(Cn, 155, 16, 3, 0.5); for (int i = 0; i < N * N; i++) put(i % N, i / N, rgb(78, 96, 50), clamp01((B[i] - 0.7) * 4) * clamp01((Cn[i] - 0.4) * 3) * 0.6);
+    grain(156, 0.07);
+}
+static const char *NAMES[] = {"grass", "dirt", "mud", "sand", "rock", "snow", "gravel", "forest", "bark", "birchbark", "leaves", "birchleaves", "needles", "blade", "logs", "planks", "shingles", "stone", NULL};
 const char *const *jb_asset_names(void) { return NAMES; }
 /* "terra/<이름>.png" 이면 만들어 프로젝트의 메모리 파일로 붙이고 1 · 아니면 0 */
 int jb_asset_make(const char *path) {
@@ -229,6 +289,7 @@ int jb_asset_make(const char *path) {
         case 0: grass(); break; case 1: dirt(); break; case 2: mud(); break; case 3: sand(); break;
         case 4: rockTex(41, rgb(84, 80, 76), rgb(156, 150, 140), 0.5); break; case 5: snow(); break; case 6: gravel(); break; case 7: forest(); break;
         case 8: bark(0); break; case 9: bark(1); break; case 10: leaves(0); break; case 11: leaves(1); break; case 12: leaves(2); break; case 13: blade(); break;
+        case 14: logs(); break; case 15: planks(); break; case 16: shingles(); break; case 17: stone(); break;
     }
     unsigned char *px = jb_alloc((size_t)N * N * 4);
     for (int i = 0; i < N * N * 4; i++) { double v = IMG[i]; px[i] = (unsigned char)(v <= 0 ? 0 : v >= 1 ? 255 : v * 255 + 0.5); }

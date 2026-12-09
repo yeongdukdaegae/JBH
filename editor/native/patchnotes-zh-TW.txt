@@ -1,5 +1,6 @@
 0.10.1
 新增
+· 建築紋理 (Terra 內建圖片): "terra/logs.png" (原木牆) · "terra/planks.png" (木板) · "terra/shingles.png" (木瓦屋頂) · "terra/stone.png" (石牆 · 地基) — 與地形紋理同樣生成 · 無接縫 · 近處地形塊烘焙得更清晰 (GL 2048 · 基本繪製 1024) · 範例 cabin (林中小屋 · 石地基 · 土堆 · 土路)
 · Terra (Use Terra call tra; · obJector 的子函式庫) — 地形: 灰階高度圖 (setTerrain · 8 · 16 位元) · 柏林雜訊山丘 (setTerrainNoise) · 平地 (setTerrainFlat) · 用程式碼雕刻 (raise · flatten · smooth · setHeight)
 · 地形紋理圖層 1 ~ 8 (addLayer): 高度 · 坡度規則 (setLayerRule) · splat 圖片 (setSplatMap) · 塗抹 (paint) · setTerrainColor
 · tra.setTerrainLimit(n): 每邊頂點數上限 (17 ~ 4097 · 預設 1025)
