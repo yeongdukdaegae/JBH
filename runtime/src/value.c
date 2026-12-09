@@ -56,6 +56,7 @@ int v_eq(Value a, Value b) {
         if (a.u.m->r != b.u.m->r || a.u.m->c != b.u.m->c) return 0;
         for (int i = 0; i < a.u.m->r * a.u.m->c; i++) if (a.u.m->d[i] != b.u.m->d[i]) return 0;
         return 1;
+    case V_FN: return a.u.n == b.u.n;   /* (0.10.1) 같은 함수 · 같은 자리 */
     case V_LIST:
         if (!a.u.l->comp != !b.u.l->comp || a.u.l->rec != b.u.l->rec || a.u.l->n != b.u.l->n) return 0;
         for (int i = 0; i < a.u.l->n; i++) if (!v_eq(a.u.l->items[i], b.u.l->items[i])) return 0;
@@ -189,8 +190,14 @@ static char *fmt_item(Value v) {
     if (v.k == V_STR) { SB b = {0}; sb_put(&b, "\""); sb_put(&b, v.u.s); sb_put(&b, "\""); return b.s; }
     return fmt_any(v);
 }
+static char *fmt_fn(Value v) {   /* (0.10.1) <func dbl(int) int> */
+    int i = (int)v.u.n; if (i < 0 || i >= JB_NFNS) return jb_strdup("<func (빈 함수)>");
+    FnSig *S = &JB_SIGS[JB_FNS[i].sig - TY_FN]; const char *t = S->txt + 4;   /* "func(…) 형식" 의 "(…) 형식" */
+    return jb_fmt("<func %s%s>", JB_FNS[i].def->name, t);
+}
 char *fmt_any(Value v) {
     switch (v.k) {
+    case V_FN: return fmt_fn(v);
     case V_STR: return jb_strdup(v.u.s);
     case V_DATA: return data_hex(v);
     case V_MAT: return fmt_mat(v.u.m);
@@ -218,11 +225,13 @@ char *kind_txt(Value v) {
     if (v.k == V_NUM) return fmt_any(v);
     if (v.k == V_MAT) return jb_fmt("matrix[%d, %d]", v.u.m->r, v.u.m->c);
     if (v.k == V_DATA) return jb_strdup("data");
+    if (v.k == V_FN) return fmt_fn(v);
     if (v.u.l->rec) return jb_strdup(JB_RECS[v.u.l->rec - TY_REC].name);
     return jb_strdup(v.u.l->comp ? "compound" : "리스트");
 }
 const char *ty_name(int ty) {
     static const char *N[] = {"?","int","float","string","bit","matrix","list","compound","any","matrix[1, 2]","색","json","data","matrix[1, 3]"};
+    if (isFn(ty)) return ty - TY_FN < JB_NSIG ? JB_SIGS[ty - TY_FN].txt : "?";
     if (isRec(ty)) return ty - TY_REC < JB_NREC ? JB_RECS[ty - TY_REC].name : "?";
     return ty >= 0 && ty <= TY_MAT13 ? N[ty] : "?";
 }
@@ -253,6 +262,7 @@ static void json_rec(SB *b, Value v) {
     case V_NUM: json_num(b, v.u.n); return;
     case V_STR: json_str(b, v.u.s); return;
     case V_DATA: { char *h = data_hex_all(v); json_str(b, h); free(h); return; }
+    case V_FN: jb_fail("", 0, "함수 값은 JSON · data · 저장 · 전송으로 바꿀 수 없습니다"); return;
     case V_MAT: {
         Mat *m = v.u.m;
         if (m->r == 1) { sb_put(b, "["); for (int j = 0; j < m->c; j++) { if (j) sb_put(b, ","); json_num(b, m->d[j]); } sb_put(b, "]"); return; }
@@ -342,6 +352,40 @@ int json_parse(const char *s, Value *out) {
     return 1;
 }
 
+/* ---------- (0.10.1) 함수 형식 · 함수 값 ---------- */
+FnSig *JB_SIGS; int JB_NSIG;
+FnRef *JB_FNS; int JB_NFNS;
+static char *tyTxtD(int t, const int *d) { return t == TY_MATRIX ? jb_fmt("matrix[%d, %d]", d[0], d[1]) : jb_strdup(ty_name(t)); }
+int fn_sig(int np, const int *pt, const int (*pd)[2], int ret, const int *rd) {
+    for (int i = 0; i < JB_NSIG; i++) {
+        FnSig *S = &JB_SIGS[i]; if (S->np != np || S->ret != ret) continue;
+        if (ret == TY_MATRIX && (S->rd[0] != rd[0] || S->rd[1] != rd[1])) continue;
+        int same = 1; for (int q = 0; q < np && same; q++) same = S->pt[q] == pt[q] && (pt[q] != TY_MATRIX || (S->pd[q][0] == pd[q][0] && S->pd[q][1] == pd[q][1]));
+        if (same) return TY_FN + i;
+    }
+    JB_SIGS = jb_realloc(JB_SIGS, sizeof(FnSig) * (JB_NSIG + 1));
+    FnSig *S = &JB_SIGS[JB_NSIG]; memset(S, 0, sizeof *S);
+    S->np = np; S->pt = jb_calloc(sizeof(int) * (np + 1)); S->pd = jb_calloc(sizeof(int[2]) * (np + 1)); S->ret = ret;
+    if (ret == TY_MATRIX) { S->rd[0] = rd[0]; S->rd[1] = rd[1]; }
+    SB b = {0}; sb_put(&b, "func(");
+    for (int q = 0; q < np; q++) { S->pt[q] = pt[q]; if (pt[q] == TY_MATRIX) { S->pd[q][0] = pd[q][0]; S->pd[q][1] = pd[q][1]; } if (q) sb_put(&b, ", "); sb_own(&b, tyTxtD(pt[q], pd[q])); }
+    sb_put(&b, ")"); if (ret) { sb_put(&b, " "); sb_own(&b, tyTxtD(ret, rd)); }
+    S->txt = b.s;
+    return TY_FN + JB_NSIG++;
+}
+int fn_ref(Node *def, struct Module *mod, void *env, int sig) {
+    for (int i = 0; i < JB_NFNS; i++) if (JB_FNS[i].def == def && JB_FNS[i].env == env) return i;
+    if (JB_NFNS % 64 == 0) JB_FNS = jb_realloc(JB_FNS, sizeof(FnRef) * (JB_NFNS + 64));
+    JB_FNS[JB_NFNS].def = def; JB_FNS[JB_NFNS].mod = mod; JB_FNS[JB_NFNS].env = env; JB_FNS[JB_NFNS].sig = sig;
+    return JB_NFNS++;
+}
+int ty_has_fn(int ty) {
+    if (isFn(ty)) return 1;
+    if (!isRec(ty) || ty - TY_REC >= JB_NREC) return 0;
+    RecType *R = &JB_RECS[ty - TY_REC];
+    for (int i = 0; i < R->nf; i++) if (R->f[i].ty != ty && ty_has_fn(R->f[i].ty)) return 1;
+    return 0;
+}
 /* ---------- (0.10.1) 사용자 정의 타입 ---------- */
 RecType *JB_RECS; int JB_NREC;
 int rec_find(const char *name) { for (int i = 0; i < JB_NREC; i++) if (!strcmp(JB_RECS[i].name, name)) return TY_REC + i; return 0; }

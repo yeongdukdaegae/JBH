@@ -634,8 +634,16 @@ char *evs(Node *e, Env *env) {
     if (v.k == V_STR) return v.u.s;
     char *s = fmt_any(v); v_free(&v); return s;
 }
-static Value callValue(Node *c, Env *env);
 static Env *envRoot(Env *e) { while (e->p) e = e->p; return e; }
+static Value callValue(Node *c, Env *env);
+/* (0.10.1) 함수 값: 라이브러리 함수는 그 라이브러리 변수 위 · .jb 의 함수는 값을 만든 자리의 파일 (오브젝트) 변수 위 (직접 부른 것과 같음) */
+static Env *fnEnv(const FnRef *R, Env *caller) { return R->mod->isLib ? lib_env(R->mod->name) : R->env ? (Env *)R->env : envRoot(caller); }
+static void fnBind(Value *v, Env *env) {   /* 타입 필드의 기본값 (환경 없이 만든 .jb 함수 값) → 이 자리의 파일 */
+    if (!env) return;
+    if (v->k == V_FN) { int i = (int)v->u.n; if (i >= 0 && !JB_FNS[i].env && !JB_FNS[i].mod->isLib) { Node *d = JB_FNS[i].def; Module *m = JB_FNS[i].mod; int sg = JB_FNS[i].sig; v->u.n = fn_ref(d, m, envRoot(env), sg); } return; }
+    if (v->k == V_LIST && v->u.l->rec) for (int q = 0; q < v->u.l->n; q++) fnBind(&v->u.l->items[q], env);
+}
+static int fnvRun(Node *c, Env *env, Value *out);
 static int methCall(Node *c, Env *env, Value *out);
 /* 복사하지 않고 읽기 — 변수 · 라이브러리 변수 · obj.id.변수 · 리스트 항목 */
 Value *ev_ref(Node *e, Env *env) {
@@ -719,6 +727,7 @@ Value ev(Node *e, Env *env) {
         if (own) v_free(&tmp);
         return v_num(v);
     }
+    case N_FNREF: { Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || !env ? NULL : envRoot(env), e->ty); return v; }   /* (0.10.1) 함수 이름 = 함수 값 */
     case N_FIELD: {   /* (0.10.1) 값.필드 */
         Value *L = ev_ref(e->a, env);
         if (L) return v_copy(L->u.l->items[e->fld]);
@@ -729,14 +738,14 @@ Value ev(Node *e, Env *env) {
             if (e->strKey) {   /* 타입이름(compound) — [이름, 값] 짝을 이름으로 */
                 Value c = ev(e->args.v[0], env), r;
                 if (!rec_from(c, e->recCtor, &r)) { char *k = kind_txt(c); RT(e, "%s(…) — 이 값으로 %s 을(를) 만들 수 없습니다 (값: %s · 필드 이름과 형식이 맞는 [이름, 값] 짝이 필요)", ty_name(e->recCtor), ty_name(e->recCtor), k); }
-                v_free(&c); return r;
+                v_free(&c); fnBind(&r, env); return r;
             }
             RecType *R = &JB_RECS[e->recCtor - TY_REC]; Value r = rec_new(e->recCtor);
             for (int i = 0; i < e->args.n; i++) {
                 Value x = dcoD(chkd(ev(e->args.v[i], env), e->args.v[i]), R->f[i].ty, R->f[i].dims);
                 v_free(&r.u.l->items[i]); r.u.l->items[i] = x;
             }
-            return r;
+            fnBind(&r, env); return r;
         }
         if (e->target == M_EXT) { Value r = v_num(0); ext_invoke(e, env, &r); return r; }   /* 라이브러리 명령어의 돌려주는 값 */
         if (e->lfind) {
@@ -779,6 +788,7 @@ Value ev(Node *e, Env *env) {
             for (int i = 0; i < e->args.n; i++) v_free(&a[i]);
             return r;
         }
+        if (e->target == M_FNV) { Value out; fnvRun(e, env, &out); return out; }
         if (!e->isMath) return callValue(e, env);
         double xs[2] = {0, 0};
         for (int i = 0; i < e->args.n; i++) xs[i] = evn(e->args.v[i], env);
@@ -996,6 +1006,7 @@ int exec(Node *s, Env *env) {
     }
     case N_VAR:
         if (s->pub) return S_OK;
+        if (isRec(s->ty)) { Value v = s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, NULL) : dflt(s->ty, s->dims); fnBind(&v, env); env_def(env, s->name, s->ty, NULL, v); return S_OK; }
         env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
         return S_OK;
     case N_DSET: {   /* data.이름.setPart(시작, 끝, 값); — 장치에 귀속돼 있으면 먼저 풂 (그 순간의 바이트를 고침) */
@@ -1111,6 +1122,7 @@ int exec(Node *s, Env *env) {
             env_free(fenv);
         }
         else if (s->target == M_METH) r = methCall(s, env, NULL);
+        else if (s->target == M_FNV) r = fnvRun(s, env, NULL);
         else if (s->target == M_BELONG) r = gfx_belong(s, env);
         else if (s->target == M_GLM) r = S_OK;   /* glm.setGL(); 은 검사 때 정함 (P.gl) */
         else r = gfx_call(s, env);
@@ -1147,6 +1159,29 @@ static int methCall(Node *c, Env *env, Value *out) {
     }
     for (int i = 0; i < np; i++) v_free(&av[i]);
     free(av); free(ids);
+    return r;
+}
+/* (0.10.1) 함수 형식 변수로 부르기 — 문장 (out = NULL · 기다리는 명령 가능) · 식 (out · 값 함수처럼 기다리지 못함) */
+static int fnvRun(Node *c, Env *env, Value *out) {
+    Slot *sl = slot_of(c->info, c->name, env, c); int fi = sl->v.k == V_FN ? (int)sl->v.u.n : -1;
+    if (fi < 0 || fi >= JB_NFNS) RT(c, "'%s' 에 함수가 들어 있지 않습니다", c->name);
+    FnRef R = JB_FNS[fi]; Node *def = R.def; Dc *dc = dcOf(env);
+    if (dc->n >= 200) RT(c, "함수 호출이 너무 깊습니다 (무한 재귀?)");
+    Env *fenv = env_new(fnEnv(&R, env)); fenv->dc = dc; fenv->tk = out ? NULL : env->tk;
+    for (int i = 0; i < def->nparams; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(chkd(ev(c->args.v[i], env), c->args.v[i]), def->params[i].ty, def->params[i].dims));
+    const char *prevSelf = C.selfNow;
+    dc->n++;
+    if (out && C.sync++ == 0) { C.syncNode = c; C.syncStart = perf_now(); }
+    int r = seq(&def->body, 0, fenv);
+    dc->n--; if (out) C.sync--; C.selfNow = prevSelf;
+    if (r == S_GOTO) jb_fail(C.gotoFile, C.gotoAt, "goTo(%d): %d번째 줄의 문장을 찾을 수 없습니다 — 지금 있는 블록이나 그 바깥 블록의 문장으로만 갈 수 있습니다 (안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감)", C.gotoLine, C.gotoLine);
+    if (out) {
+        if (r == S_RET) *out = C.ret;
+        else { if (r == S_SEND || r == S_DEAD) C.sig = r; *out = dflt(def->retTy, def->retDims); }
+        C.ret = v_num(0); r = S_OK;
+        fnBind(out, env);
+    } else if (r == S_RET) { v_free(&C.ret); r = S_OK; }
+    env_free(fenv);
     return r;
 }
 static Value callValue(Node *c, Env *env) {

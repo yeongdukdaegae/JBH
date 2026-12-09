@@ -29,7 +29,7 @@ typedef struct { int t, line; const char *v; double num; char raw[32]; } Tok;
 Tok *jb_lex(const char *src, const char *file, int *count);
 
 /* ---------- 값 (숫자는 JS 처럼 모두 double · 형식은 검사기가 정함) ---------- */
-enum { V_NUM, V_STR, V_MAT, V_LIST, V_DATA };
+enum { V_NUM, V_STR, V_MAT, V_LIST, V_DATA, V_FN };   /* V_FN: (0.10.1) 함수 값 — u.n = JB_FNS 의 번호 (-1 = 빈 함수) */
 typedef struct List List;
 typedef struct Mat Mat;
 typedef struct Data Data;
@@ -70,14 +70,25 @@ const char *ty_name(int ty);
 static inline int isL(int t) { return t == TY_LIST || t == TY_COMPOUND; }
 /* (0.10.1) 사용자 정의 타입: Type 이름{ var 형식 call 필드 (= 기본값); … } — 형식 번호 = TY_REC + 번호 (값은 rec 가 붙은 V_LIST) */
 #define TY_REC 64
-static inline int isRec(int t) { return t >= TY_REC; }
+#define TY_FN 4096   /* (0.10.1) 함수 형식 func(…) 형식 — TY_FN + 서명 번호 (같은 서명은 같은 번호) */
+static inline int isRec(int t) { return t >= TY_REC && t < TY_FN; }
+static inline int isFn(int t) { return t >= TY_FN; }
 typedef struct Node Node;
+struct Module;
 typedef struct { const char *name, *tyName; int ty; int dims[2]; int hasDims; Node *def; int line; Value dv; } RecField;   /* dv: 기본값 (실행 전에 run.c 가 계산) */
 typedef struct { const char *name, *file; int line; RecField *f; int nf; int state; } RecType;
 extern RecType *JB_RECS; extern int JB_NREC;
 int rec_find(const char *name);              /* 이름 → TY_REC + 번호 (없으면 0) */
 int rec_field(int ty, const char *name);     /* 필드 번호 (없으면 -1) */
-int rec_from(Value v, int ty, Value *out);   /* 같은 타입 · compound 의 [이름, 값] 짝 → 타입 (안 맞으면 0 · v 는 그대로) */
+int rec_from(Value v, int ty, Value *out);
+/* (0.10.1) 함수 형식 · 함수 값 (이름 있는 func 만 · 바깥 변수를 잡지 않음) */
+typedef struct { int np; int *pt; int (*pd)[2]; int ret; int rd[2]; char *txt; } FnSig;   /* 매개변수 형식 · 행렬 크기 · 돌려주는 형식 (0 = 없음) · 보이는 글자 */
+extern FnSig *JB_SIGS; extern int JB_NSIG;
+int fn_sig(int np, const int *pt, const int (*pd)[2], int ret, const int *rd);   /* → TY_FN + 번호 */
+typedef struct { Node *def; struct Module *mod; void *env; int sig; } FnRef;   /* env: .jb 의 func 는 만든 자리의 파일 (오브젝트) 변수 · 라이브러리는 NULL */
+extern FnRef *JB_FNS; extern int JB_NFNS;
+int fn_ref(Node *def, struct Module *mod, void *env, int sig);   /* 같은 것은 같은 번호 */
+int ty_has_fn(int ty);   /* 함수 형식이거나 함수 필드를 품은 타입 (저장 · 전송 못 함) */   /* 같은 타입 · compound 의 [이름, 값] 짝 → 타입 (안 맞으면 0 · v 는 그대로) */
 
 /* ---------- AST ---------- */
 enum {
@@ -85,7 +96,8 @@ enum {
     N_OBJPROP, N_OBJKEEP, N_OBJVAR, N_CANOBJ,
     N_VAR, N_ASSIGN, N_EASSIGN, N_OASSIGN, N_IF, N_LOOP, N_RUN, N_FUNC, N_USE, N_LIB,
     N_DPART, N_DSET,   /* data.이름.getPart(시작, 끝) · data.이름.setPart(시작, 끝, 값); */
-    N_TYPE, N_FIELD, N_FASSIGN   /* (0.10.1) Type 이름{ … } · 값.필드 · 값.필드 = 식; */
+    N_TYPE, N_FIELD, N_FASSIGN,  /* (0.10.1) Type 이름{ … } · 값.필드 · 값.필드 = 식; */
+    N_FNREF                      /* (0.10.1) 함수 이름을 값으로 (dbl · g.add) — tdef · tmod */
 };
 /* 연산자: '+','-','*','/','%','<','>','l'(<=),'g'(>=),'e'(==),'n'(!=),'&'(&&),'|'(||),'!' */
 /* 오브젝트 속성 키 */
@@ -99,7 +111,7 @@ typedef struct Info {
     int inh;   /* jaw.extends 로 물려받은 파일 변수 (같은 형식으로 다시 선언 가능) */
 } Info;
 /* 명령의 대상 */
-enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH, M_YUN, M_BOX, M_WAK, M_FLW, M_SFK, M_GLM, M_KEF };   /* M_KEF = KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위) */   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
+enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH, M_YUN, M_BOX, M_WAK, M_FLW, M_SFK, M_GLM, M_KEF, M_FNV };   /* M_FNV = (0.10.1) 함수 형식 변수로 부르기 f(3) */   /* M_KEF = KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위) */   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
 /* jaw.now… (지금 시각 · 이 컴퓨터의 시간대): 0 년 1 월 2 일 3 요일 (0 = 일) 4 시 5 분 6 초 7 밀리초 8 Unix 초 */
 #define JAW_NOW_LIST "nowYear, nowMonth, nowDate, nowDay, nowHour, nowMinute, nowSecond, nowMilli, nowTime, nowUtc"
 int jaw_now_key(const char *name);

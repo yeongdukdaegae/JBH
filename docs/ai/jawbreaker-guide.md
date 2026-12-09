@@ -366,6 +366,22 @@ run{
 //   · data · Store (db.set / db.get) · 네트워크로 보낼 때도 필드 이름이 붙은 JSON 으로 오감
 //   · 자기 자신을 필드로 가질 수 없음 (Type Node{ var Node call next; } 는 오류) — 여러 개는 compound 필드에
 //
+// ── 함수 값 (func 형식 · 0.10.1) ──
+//   func float dbl(float x){ return(x * 2); }
+//   var func(float) float call f = dbl;      함수 형식 = func(매개변수 형식, …) 돌려주는 형식 (이름 없이 형식만)
+//   f(3);   var float call y = f(3) * 2;     변수로 부르기 — 문장 · 식 (식 안에서는 보통 함수처럼 기다리는 명령을 못 씀)
+//   var func(string) call h = noop;         값을 돌려주지 않으면 돌려주는 형식을 비움 (식 안에서는 못 부름)
+//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    함수를 돌려주는 함수
+//   · 넣을 수 있는 것: 이름 있는 func 만 — 이 파일 · jaw.extends 부모 · 라이브러리 함수 (fx.half) · 익명 함수 · 바깥 변수를 잡는 함수 (클로저) 는 없음
+//   · 매개변수 · 돌려주는 형식이 정확히 같아야 넣음 (실행 전 검사) · 선언할 때 꼭 함수를 넣음 (빈 함수 값 없음)
+//   · .jb 의 함수는 값을 만든 자리의 파일 (오브젝트) 변수 위에서 · 라이브러리 함수는 그 라이브러리 변수 위에서 돎 (직접 부른 것과 같음)
+//   · 타입 필드로: Type Button{ var func(string) call onClick = noop; }   (기본값 함수 이름이 꼭 필요)
+//       부를 때는 먼저 변수에 받음: var func(string) call h = b.onClick; h("a");   (b.onClick("a") 처럼 바로는 안 됨)
+//   · ==  != 는 같은 함수인지 · print · "" + f → <func dbl(float) float>
+//   · 데이터가 아니라 코드를 가리키는 값 — 리스트 · compound · data · toJson · Store · 네트워크 · as 로는 못 보냄 (함수 필드가 있는 타입도)
+//   · public 변수로는 못 씀 · 함수와 이름이 같은 함수 형식 변수는 안 됨 (f(…) 가 무엇을 부르는지 헷갈려서)
+//
 // ── data (바이트 그대로) ───────────────
 //   var data call d = 값;          무엇이든 넣을 수 있고 무엇에든 넣을 수 있는 "데이터" (바이트 묶음)
 //                                · 숫자 → 8바이트 실수 · 문자열 → UTF-8 · 행렬 · 리스트 · compound → JSON 글자

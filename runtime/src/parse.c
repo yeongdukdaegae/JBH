@@ -396,11 +396,44 @@ static void mDims(int *d, int isVar) {
     }
     opx("]");
 }
+/* (0.10.1) 함수 형식 func(형식, …) 돌려주는형식 → 글자 "func(int, matrix[1, 2], Vec) float" (검사기가 번호로) */
+static int isFnTy(void) { return isKw("func") && TK(1)->t == T_OP && !strcmp(TK(1)->v, "("); }
+static char *fnTyText(void);
+static char *tyText1(const char *what) {   /* 형식 하나 (함수 형식 안) */
+    if (isFnTy()) return fnTyText();
+    if (T()->t == T_TYPE) {
+        const char *v = S->toks[S->p++].v;
+        if (!strcmp(v, "matrix")) { int d[2]; mDims(d, 0); return jb_fmt("matrix[%d, %d]", d[0], d[1]); }
+        return jb_strdup(v);
+    }
+    if (T()->t == T_ID) return jb_strdup(S->toks[S->p++].v);
+    E("%s 형식이 필요합니다 (int · float · string · bit · matrix[행, 열] · list · compound · data · 타입 이름 · func(…)) (현재: %s)", what, desc(T()));
+    return NULL;
+}
+static char *fnTyText(void) {
+    S->p++; opx("(");
+    size_t cap = 64, n = 0; char *b = jb_alloc(cap); b[0] = 0;
+#define FTPUT(x) do { const char *_x = (x); size_t _l = strlen(_x); if (n + _l + 1 > cap) { cap = (n + _l + 1) * 2; b = jb_realloc(b, cap); } memcpy(b + n, _x, _l + 1); n += _l; } while (0)
+    FTPUT("func(");
+    if (!isOp(")")) for (int k = 0;; k++) {
+        char *t = tyText1("매개변수"); if (k) FTPUT(", "); FTPUT(t); free(t);
+        if (T()->t == T_ID && (TK(1)->t == T_OP && (!strcmp(TK(1)->v, ",") || !strcmp(TK(1)->v, ")")))) E("함수 형식에는 매개변수 이름을 쓰지 않습니다 — 형식만 (예: func(int, float) float)");
+        if (isOp(",")) { S->p++; continue; }
+        break;
+    }
+    opx(")"); FTPUT(")");
+    /* 돌려주는 형식 (없으면 값을 돌려주지 않는 함수) — 다음이 이름 · call 이면 없음 */
+    int ret = T()->t == T_TYPE || isFnTy() || (T()->t == T_ID && (TK(1)->t == T_ID || (TK(1)->t == T_KW && !strcmp(TK(1)->v, "call"))));
+    if (ret) { char *t = tyText1("돌려주는"); FTPUT(" "); FTPUT(t); free(t); }
+#undef FTPUT
+    return b;
+}
 static Node *varDecl(int atTop) {
     Tok *t = &S->toks[S->p++]; int pub = 0;
     if (isKw("public")) { if (!atTop) E("public 변수는 파일 최상위에서만 선언할 수 있습니다 (run{ } · func 밖)"); S->p++; pub = 1; }
     Node *n = N(N_VAR, t->line); n->pub = pub;
-    if (T()->t == T_ID && TK(1)->t == T_KW && !strcmp(TK(1)->v, "call")) { n->tyName = T()->v; n->ty = TY_NONE; S->p++; }   /* (0.10.1) var 타입이름 call 이름; */
+    if (isFnTy()) { n->tyName = fnTyText(); n->ty = TY_NONE; }   /* (0.10.1) var func(int) int call f = dbl; */
+    else if (T()->t == T_ID && TK(1)->t == T_KW && !strcmp(TK(1)->v, "call")) { n->tyName = T()->v; n->ty = TY_NONE; S->p++; }   /* (0.10.1) var 타입이름 call 이름; */
     else if (T()->t != T_TYPE) E("변수 형식(int, float, string, bit, matrix, list, compound · Type 으로 만든 타입)이 필요합니다 (현재: %s)", desc(T()));
     else n->ty = tyOf(S->toks[S->p++].v);
     if (n->ty == TY_MATRIX) { mDims(n->dims, 1); n->hasDims = 1; if ((long)n->dims[0] * n->dims[1] > 100000) E("행렬이 너무 큽니다 (성분 100000개까지)"); }
@@ -556,13 +589,15 @@ static Node *funcDef(void) {
     Tok *t = &S->toks[S->p++];
     Node *n = N(N_FUNC, t->line);
     if (T()->t == T_TYPE) { n->retTy = tyOf(S->toks[S->p++].v); if (n->retTy == TY_MATRIX) mDims(n->retDims, 0); }
+    else if (isFnTy()) n->tyName = fnTyText();   /* (0.10.1) func func(int) int 이름(…) — 함수를 돌려주는 함수 */
     else if (T()->t == T_ID && TK(1)->t == T_ID) n->tyName = S->toks[S->p++].v;   /* (0.10.1) func 타입이름 이름(…) */
     n->name = ident("함수 이름")->v; opx("(");
     int cap = 4; n->params = jb_calloc(sizeof(Param) * cap);
     if (!isOp(")")) {
         for (;;) {
             Param pm; memset(&pm, 0, sizeof pm);
-            if (T()->t == T_ID && TK(1)->t == T_ID) pm.tyName = S->toks[S->p++].v;   /* (0.10.1) 타입이름 매개변수 */
+            if (isFnTy()) pm.tyName = fnTyText();   /* (0.10.1) func(float) float g */
+            else if (T()->t == T_ID && TK(1)->t == T_ID) pm.tyName = S->toks[S->p++].v;   /* (0.10.1) 타입이름 매개변수 */
             else if (T()->t != T_TYPE) E("매개변수 형식이 필요합니다 (현재: %s)", desc(T()));
             else { pm.ty = tyOf(S->toks[S->p++].v); if (pm.ty == TY_MATRIX) mDims(pm.dims, 0); }
             pm.name = ident("매개변수 이름")->v;

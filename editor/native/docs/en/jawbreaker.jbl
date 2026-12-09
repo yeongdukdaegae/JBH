@@ -149,6 +149,22 @@
 //   · data · Store (db.set / db.get) · the network carry it as JSON with field names
 //   · a type cannot hold itself as a field (Type Node{ var Node call next; } is an error) — use a compound field for many
 //
+// ── function values (func types · 0.10.1) ──
+//   func float dbl(float x){ return(x * 2); }
+//   var func(float) float call f = dbl;      a function type = func(parameter types, …) return type (types only, no names)
+//   f(3);   var float call y = f(3) * 2;     call through the variable — as a statement or in an expression (in an expression, like any function, it cannot wait)
+//   var func(string) call h = noop;         no return value → leave the return type out (cannot be called in an expression)
+//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    a function that returns a function
+//   · what goes in: named funcs only — this file · jaw.extends parents · library functions (fx.half) · no anonymous functions · no closures over outer variables
+//   · parameter and return types must match exactly (checked before running) · a function must be given when declared (no empty function value)
+//   · a .jb function runs on the variables of the file (object) where the value was made · a library function on its library's variables (same as calling it directly)
+//   · as a type field: Type Button{ var func(string) call onClick = noop; }   (a default function name is required)
+//       to call it, take it into a variable first: var func(string) call h = b.onClick; h("a");   (not b.onClick("a") directly)
+//   · ==  != : the same function? · print · "" + f → <func dbl(float) float>
+//   · it points at code, not data — cannot go into lists · compound · data · toJson · Store · the network · as (nor can a type with a function field)
+//   · not as a public variable · a function-type variable cannot share its name with a function (f(…) would be ambiguous)
+//
 // ── data (raw bytes) ───────────────────
 //   var data call d = value;       "data" (a bundle of bytes) that takes anything and goes into anything
 //                                · number → 8-byte float · string → UTF-8 · matrix · list · compound → JSON text

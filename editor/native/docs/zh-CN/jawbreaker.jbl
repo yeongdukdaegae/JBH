@@ -149,6 +149,22 @@
 //   · data · Store (db.set / db.get) · 网络传输时也以带字段名的 JSON 往来
 //   · 类型不能以自身作为字段 (Type Node{ var Node call next; } 会报错) — 多个请用 compound 字段
 //
+// ── 函数值 (func 类型 · 0.10.1) ──
+//   func float dbl(float x){ return(x * 2); }
+//   var func(float) float call f = dbl;      函数类型 = func(参数类型, …) 返回类型 (只写类型 · 不写名字)
+//   f(3);   var float call y = f(3) * 2;     通过变量调用 — 语句 · 表达式 (在表达式中与普通函数一样不能使用等待命令)
+//   var func(string) call h = noop;         不返回值时省略返回类型 (不能在表达式中调用)
+//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    返回函数的函数
+//   · 可以放入的: 只有有名字的 func — 本文件 · jaw.extends 的父文件 · 库函数 (fx.half) · 没有匿名函数 · 没有捕获外部变量的函数 (闭包)
+//   · 参数 · 返回类型必须完全相同 (运行前检查) · 声明时必须放入函数 (没有空的函数值)
+//   · .jb 的函数在创建该值的文件 (对象) 的变量上运行 · 库函数在该库的变量上运行 (与直接调用相同)
+//   · 作为类型字段: Type Button{ var func(string) call onClick = noop; }   (必须有默认的函数名)
+//       调用时先放入变量: var func(string) call h = b.onClick; h("a");   (不能直接 b.onClick("a"))
+//   · ==  != 判断是否同一个函数 · print · "" + f → <func dbl(float) float>
+//   · 指向代码而不是数据 — 不能放入列表 · compound · data · toJson · Store · 网络 · as (带函数字段的类型也一样)
+//   · 不能作为 public 变量 · 函数类型变量不能与函数同名 (否则 f(…) 调用的是哪个不清楚)
+//
 // ── data (原样的字节) ─────────────────
 //   var data call d = 值;          什么都能放进来、也能放进任何变量的“数据” (一组字节)
 //                                · 数字 → 8 字节浮点数 · 字符串 → UTF-8 · 矩阵 · 列表 · compound → JSON 文字
