@@ -36,6 +36,8 @@ Added
 · large terrain optimisation: models off screen or tiny are not drawn · far trees · rocks use simpler shapes · glm.setGL draws grouped by texture (draw calls 30 000 → 500) · steep slopes no longer stretch textures (three-way projection) · tra.smooth no longer copies the whole height map
 · glm.setGL: fixed the sawtooth line where water · translucent planes meet terrain (per-pixel hiding) · fog (oje.setExRender) is mixed per pixel (no blotchy textures · leaves · fewer draw calls) · far broadleaf trees drawn as several clumps
 · built-in manual Terra.jbl · autocomplete
+Fixed
+· Fluwery particle liquid: the surface was lumpy with one bump per particle → the field is smoothed (like water with surface tension · almost flat once it settles) · thin spreading water tore into holes · in the software renderer the floor was painted over the water in triangle specks · triangles of twisted cells were sometimes flipped
 
 0.10.0a
 Added

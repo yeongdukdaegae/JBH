@@ -737,7 +737,7 @@ static void isoV(const double *p, const double *q, double a, double b, double is
 static int isoTri(double (*out)[3], int n, int maxTri, const double *a, const double *b, const double *c, const double *in) {
     if (n >= maxTri) return n;
     double u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]}, nr[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
-    double d[3] = {in[0] - (a[0] + b[0] + c[0]) / 3, in[1] - (a[1] + b[1] + c[1]) / 3, in[2] - (a[2] + b[2] + c[2]) / 3};
+    const double *d = in;   /* (0.10.1) 안쪽 방향 = 밖 꼭짓점 가운데 → 안 꼭짓점 가운데 (예전: 안 꼭짓점 가운데 − 삼각형 가운데 — 비틀린 사각형의 반쪽은 가끔 거꾸로 → 기본 그리기에서 뒷면으로 빠져 구멍) */
     if (nr[0] * nr[0] + nr[1] * nr[1] + nr[2] * nr[2] < 1e-24) return n;
     int flip = nr[0] * d[0] + nr[1] * d[1] + nr[2] * d[2] > 0;   /* 법선이 안쪽을 보면 뒤집음 */
     memcpy(out[n * 3], a, sizeof(double) * 3); memcpy(out[n * 3 + 1], flip ? c : b, sizeof(double) * 3); memcpy(out[n * 3 + 2], flip ? b : c, sizeof(double) * 3);
@@ -758,6 +758,7 @@ int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org,
             for (int k = 0; k < 4; k++) { id[k] = TET[t][k]; if (val[id[k]] > iso) I[ni++] = id[k]; else O[no++] = id[k]; }
             if (ni == 0 || ni == 4) continue;
             double in[3] = {0, 0, 0}; for (int k = 0; k < ni; k++) for (int q = 0; q < 3; q++) in[q] += P[I[k]][q] / ni;
+            for (int k = 0; k < no; k++) for (int q = 0; q < 3; q++) in[q] -= P[O[k]][q] / no;
             if (ni == 1 || ni == 3) {   /* 한 꼭짓점만 안 (또는 밖) = 삼각형 하나 */
                 int s = ni == 1 ? I[0] : O[0]; const int *R = ni == 1 ? O : I; double e[3][3];
                 for (int k = 0; k < 3; k++) isoV(P[s], P[R[k]], val[s], val[R[k]], iso, e[k]);

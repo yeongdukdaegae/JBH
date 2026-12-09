@@ -3494,6 +3494,9 @@ static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 #define FLU_NB 64          /* 입자마다 이웃 수 한도 */
 #define FLU_MAX 16000      /* 액체 하나의 입자 수 한도 */
 #define FLU_TRI 400000     /* 표면 삼각형 한도 */
+#define FLU_SHEET 17      /* 이웃 수가 이보다 적은 입자 = 얇은 물 (덩어리 속 ≈ 26 · 겉면 ≈ 17 · 한 겹 ≈ 8) */
+#define FLU_SHEETK 1.8
+#define FLU_RS 2.6        /* 표면 장의 입자 반지름 = 간격 × 이만큼 (클수록 겉면이 매끈 · 표면장력이 있는 물은 입자 하나하나의 혹이 보이지 않음 · 예전 2) */
 #define FLU_CS 0.5         /* 표면 격자 칸 = 입자 간격 × 이만큼 (작을수록 폴리곤이 많고 매끈함) */
 #define FLU_GMAX (128L * 128 * 128)   /* 표면 격자 칸 수 한도 (넘으면 칸을 키움) */
 #define FLU_ZZ 36          /* 덩어리 속 입자가 이만큼 걸음 (0.6 초) 조용하면 잠 */
@@ -3514,7 +3517,7 @@ static void fluCalib(Flu *F) {   /* 간격 sp 의 격자 가운데 입자의 밀
         double r = sqrt(d2), g = fluG(F, r); g2 += g * g;
     }
     F->rho0 = r0; F->eps = 0.15 * g2 / (r0 * r0); F->wq = fluW(F, 0.04 * F->h * F->h);
-    double Rs = 2 * F->sp, fc = 0;   /* 표면: 입자마다 (1 − r²/R²)³ 를 더한 장 · 격자 칸 가운데 값의 반 */
+    double Rs = FLU_RS * F->sp, fc = 0;   /* 표면: 입자마다 (1 − r²/R²)³ 를 더한 장 · 격자 칸 가운데 값의 반 */
     for (int z = -R; z <= R; z++) for (int y = -R; y <= R; y++) for (int x = -R; x <= R; x++) {
         double d2 = ((x + 0.5) * (x + 0.5) + (y + 0.5) * (y + 0.5) + (z + 0.5) * (z + 0.5)) * F->sp * F->sp, q = 1 - d2 / (Rs * Rs); if (q > 0) fc += q * q * q;
     }
@@ -4026,6 +4029,7 @@ static void flSplat(void *cx, int z0, int z1) {   /* 입자 → 장 (z 가 z0 ~ 
     for (int i = 0; i < F->n; i++) {
         const double *p = &X->px[i * 3]; int cz = (int)lround((p[2] - lo[2]) / cs); if (cz + Rc < z0 || cz - Rc >= z1) continue;
         int nn = F->nn ? F->nn[i] : 30; double wgt = nn < 8 ? 1 + boost * ((8 - nn) / 8.0) * ((8 - nn) / 8.0) : 1;
+        if (nn < FLU_SHEET) { double ws = 1 + FLU_SHEETK * (FLU_SHEET - nn) / (double)FLU_SHEET; if (ws > wgt) wgt = ws; }   /* 얇게 퍼진 물 (한두 겹): 장 값이 덩어리 겉면 값에 못 미쳐 구멍이 숭숭 → 이웃이 적을수록 조금 더 더함 */
         double D[3][16], iR = 1 / (Rs * Rs); int c0[3]; for (int a = 0; a < 3; a++) c0[a] = (int)lround((p[a] - lo[a]) / cs);
         for (int a = 0; a < 3; a++) for (int k = -Rc; k <= Rc; k++) { double d = lo[a] + (c0[a] + k) * cs - p[a]; D[a][k + Rc] = d * d * iR; }
         for (int z = -Rc; z <= Rc; z++) { int zz = c0[2] + z; if (zz < z0 || zz >= z1) continue; double qz = 1 - D[2][z + Rc]; if (qz <= 0) continue;
@@ -4036,6 +4040,18 @@ static void flSplat(void *cx, int z0, int z1) {   /* 입자 → 장 (z 가 z0 ~ 
     }
 }
 #define FLU_ICH 16   /* 등치면을 나누는 z 판 묶음 수 */
+/* 장 고르기: 입자 하나하나가 겉면에 혹으로 비치지 않게 (외부 힘 없는 물은 매끈함) 5 칸 이항 [1 4 6 4 1]/16 을 축마다 FLU_BLUR 번 · 덩어리 속 값은 그대로라 겉면 위치는 거의 같음 */
+#define FLU_BLUR 3
+typedef struct { float *f; const int *N; int ax; } FluBl;
+static void flBlur(void *cx, int a0, int a1) {   /* ax 축을 따라 · 다른 두 축 줄 a0 ~ a1 − 1 */
+    FluBl *X = cx; const int *N = X->N; int ax = X->ax, n = N[ax]; long st = ax == 0 ? 1 : ax == 1 ? N[0] : (long)N[0] * N[1];
+    int o1 = ax == 0 ? 1 : 0, o2 = ax == 2 ? 1 : 2; long s1 = o1 == 0 ? 1 : N[0], s2 = o2 == 1 ? N[0] : (long)N[0] * N[1];
+    float tmp[1024]; if (n > 1024) return;
+    for (int r = a0; r < a1; r++) { int i1 = r % N[o1], i2 = r / N[o1]; float *b = X->f + i1 * s1 + i2 * s2;
+        for (int k = 0; k < n; k++) tmp[k] = b[k * st];
+        for (int k = 0; k < n; k++) { float m2 = k > 1 ? tmp[k - 2] : 0, m1 = k > 0 ? tmp[k - 1] : 0, p1 = k + 1 < n ? tmp[k + 1] : 0, p2 = k + 2 < n ? tmp[k + 2] : 0;
+            b[k * st] = (m2 + p2 + 4 * (m1 + p1) + 6 * tmp[k]) * (1.0f / 16); } }
+}
 static double (*ISO_B[FLU_ICH])[3]; static int ISO_C[FLU_ICH], ISO_N[FLU_ICH], ISO_O[FLU_ICH];
 typedef struct { Flu *F; const float *f; int *N; double *lo, cs; float iso; int nch; } FluIso;
 static void flIso(void *cx, int c0, int c1) {
@@ -4060,7 +4076,7 @@ static void fluCap(Flu *F, int nt) {   /* 모델 칸이 늘 때만 삼각형 번
 static void fluMesh(Flu *F) {   /* 입자 → 장 (격자) → 등치면 삼각형 → 모델 (오브젝트 자리 P 기준) */
     Model3 *md = F->md; Part3 *pt = &md->p[0];
     if (!F->n) { md->nv = 0; pt->ntri = 0; md->rad = 0; return; }
-    double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30}, Rs = 2 * F->sp; const double *px = F->x;
+    double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30}, Rs = FLU_RS * F->sp; const double *px = F->x;
     for (int i = 0; i < F->n; i++) for (int a = 0; a < 3; a++) { double v = px[i * 3 + a]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
     double cs = FLU_CS * F->sp; int N[3];
     { long t0 = 1; for (int a = 0; a < 3; a++) t0 *= (long)ceil((hi[a] - lo[a] + 2 * (Rs + cs)) / cs) + 1;
@@ -4069,12 +4085,14 @@ static void fluMesh(Flu *F) {   /* 입자 → 장 (격자) → 등치면 삼각�
           for (int i = 0; i < F->n; i++) { if (F->nn[i] < 3) continue; for (int a = 0; a < 3; a++) { double v = px[i * 3 + a]; if (v < l2[a]) l2[a] = v; if (v > h2[a]) h2[a] = v; } }
           if (l2[0] < 1e29) { memcpy(lo, l2, sizeof lo); memcpy(hi, h2, sizeof hi); }
       } }
+    md->liq = 1; md->liqY = (float)lo[1];
     for (int a = 0; a < 3; a++) { lo[a] -= Rs + cs; hi[a] += Rs + cs; }
     for (;;) { long tot = 1; for (int a = 0; a < 3; a++) { N[a] = (int)ceil((hi[a] - lo[a]) / cs) + 1; tot *= N[a]; } if (tot <= FLU_GMAX) break; cs *= 1.15; }
     long tot = (long)N[0] * N[1] * N[2]; if (tot > F->fcap) { F->fcap = (int)tot; F->fld = jb_realloc(F->fld, sizeof(float) * tot); }
     memset(F->fld, 0, sizeof(float) * tot);
     FluMx X = {F, lo, cs, Rs, N, (int)ceil(Rs / cs), F->fI / 0.7 - 1, px}; if (X.Rc > 7) X.Rc = 7;
     pforT(N[2], flSplat, &X, F->n > 1500 ? 4 : 1 << 30);   /* z 판을 나눠 여러 스레드로 (스레드마다 자기 판만 씀) */
+    if (!getenv("JDH_FLUNOBLUR")) for (int it = 0; it < FLU_BLUR; it++) for (int ax = 0; ax < 3; ax++) { FluBl B = {F->fld, N, ax}; int o1 = ax == 0 ? 1 : 0, o2 = ax == 2 ? 1 : 2; pforT(N[o1] * N[o2], flBlur, &B, F->n > 1500 ? 64 : 1 << 30); }
     FluIso I = {F, F->fld, N, lo, cs, (float)F->fI, FLU_ICH};
     pforT(FLU_ICH, flIso, &I, F->n > 1500 ? 1 : 1 << 30);   /* z 판 묶음마다 등치면 (묶음마다 자기 삼각형 칸 · 여러 스레드) */
     for (int c = 0; c < FLU_ICH; c++) while (ISO_N[c] >= ISO_C[c] && ISO_C[c] < FLU_TRI) {   /* 칸이 모자란 묶음은 늘려 다시 (처음 몇 번만) */

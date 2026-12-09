@@ -2954,6 +2954,9 @@ static void render3dIn(DrawList *dl) {
                 if (g < 0 && nG3 < 64) { G3[nG3] = y1; g = nG3++; }
                 T3_GROUND = g;
             }
+            else if (md->liq && !GLON && C3E[1] > md->liqY) {   /* (0.10.1) 기본 그리기: 입자 액체 = 가장 낮은 입자 높이의 바닥 층 (삼각형은 바닥 아님 · 그 아래 물체가 먼저) */
+                double lv = md->liqY; int g = -1; for (int k = 0; k < nG3; k++) if (fabs(G3[k] - lv) <= 1e-4 * (1 + fabs(lv))) g = k; if (g < 0 && nG3 < 64) { G3[nG3] = lv; nG3++; }
+            }
             else if (T3_WS && !GLON) {   /* (0.10.1) 기본 그리기: setClarity 액체 = 수면 높이의 바닥 (지형 물가가 수면 위에 그려짐 · 깊이 버퍼가 없으므로) */
                 double lv = 0; for (int k = 0; k < nWAT; k++) if (WMD[k] == md) lv = WAT[k][4];
                 if (C3E[1] > lv) { int g = -1; for (int k = 0; k < nG3; k++) if (fabs(G3[k] - lv) <= 1e-4 * (1 + fabs(lv))) g = k; if (g < 0 && nG3 < 64) { G3[nG3] = lv; g = nG3++; } T3_GROUND = g; }
