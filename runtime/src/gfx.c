@@ -4608,7 +4608,7 @@ static int terCall(Node *c, Env *env, const char *n) {
         if (IS("setTerrainNoise")) ter_noise(T, (int)seed, rough);
         redraw(); return S_OK;
     }
-    if (IS("addCave") || IS("caveTunnel") || IS("caveRoom") || IS("cavePiece") || IS("caveCarve") || IS("setCaveTexture") || IS("loadCave")) return caveCall(c, env, n);   /* (0.10.1) 동굴 */
+    if (IS("addCave") || IS("caveTunnel") || IS("caveRoom") || IS("cavePiece") || IS("caveCarve") || IS("setCaveTexture") || IS("loadCave") || IS("caveSystem")) return caveCall(c, env, n);   /* (0.10.1) 동굴 */
     const char *in = jb_in(idArg(c, 0, env)); Terra *T = terOf(in);
     if (!T) RT(c->args.v[0], "지형 '%s' 이(가) 없습니다 (tra.setTerrain · setTerrainNoise · setTerrainFlat 로 먼저 만드십시오)", in);
     if (IS("raise") || IS("flatten") || IS("smooth")) {
@@ -4951,6 +4951,7 @@ static void caveBig(Node *c, Cave *C, const double *lo, const double *hi) {
     double v = 1; for (int a = 0; a < 3; a++) v *= (hi[a] - lo[a]) / C->cs + 10;
     if (v > 2.5e7) RT(c, "동굴 모양이 너무 큽니다 (칸 %.0f 개 · 한 번에 2500 만 칸까지 · 칸 크기를 키우거나 나누어 파십시오)", v);
 }
+static double caveRnd(unsigned *st) { *st = *st * 1664525u + 1013904223u; return (*st >> 8) / 16777216.0; }   /* caveSystem 씨앗 난수 */
 static int caveCall(Node *c, Env *env, const char *n) {
     if (IS("addCave")) {   /* tra.addCave("지형", "동굴", 칸 크기) — 같은 id 로 다시 부르면 비움 */
         char *ti = strArg(c->args.v[0], env); Terra *T = terOf(jb_in(ti)); free(ti);
@@ -4971,6 +4972,50 @@ static int caveCall(Node *c, Env *env, const char *n) {
         double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300}; for (int i = 0; i < np; i++) for (int a = 0; a < 3; a++) { lo[a] = fmin(lo[a], pts[3 * i + a] - r); hi[a] = fmax(hi[a], pts[3 * i + a] + r); }
         caveBig(c, C, lo, hi); CTun t = {pts, np, r}; cave_apply(C, lo, hi, sdTun, &t, 0, ro, r, 0); free(pts);
         caveSync(C, c, 0); return S_OK;
+    }
+    if (IS("caveSystem")) {   /* ("동굴", [가운데], [w, h, d], 씨앗, [큰 방 수, 갈래 수], [굴 반지름 min, max]) — 거대 동굴: 큰 방들을 구불구불한 굴로 잇고 (최소 신장 나무 + 고리 몇 개) 막다른 갈래 · 큰 방에는 돌기둥 */
+        double cc[3], sz[3], nr[2], rr[2]; mat13(c->args.v[1], env, cc); mat13(c->args.v[2], env, sz); int seed = (int)numArg(c->args.v[3], env); mat12(c->args.v[4], env, nr); mat12(c->args.v[5], env, rr);
+        for (int a = 0; a < 3; a++) if (!(sz[a] > 0)) RT(c->args.v[2], "크기 [w, h, d] 는 0 보다 큽니다");
+        int NRm = (int)nr[0], NB = (int)nr[1]; if (NRm < 1 || NRm > 64) RT(c->args.v[4], "큰 방 수는 1 ~ 64 입니다 (받은 값: %d)", NRm); if (NB < 0 || NB > 128) RT(c->args.v[4], "갈래 수는 0 ~ 128 입니다 (받은 값: %d)", NB);
+        if (!(rr[0] > 0 && rr[1] >= rr[0])) RT(c->args.v[5], "굴 반지름 [min, max] 는 0 < min ≤ max 입니다");
+        if (rr[1] < C->cs * 1.5) RT(c->args.v[5], "굴 반지름이 칸 (%g) 에 비해 너무 작습니다 (칸의 1.5 배 이상)", C->cs);
+        unsigned st = (unsigned)seed * 2654435761u + 12345u;
+        #define RND() caveRnd(&st)
+        double RC[64][3], RR[64][3];
+        for (int i = 0; i < NRm; i++) { double big = rr[1] * (2.5 + 3.5 * RND());   /* 큰 방 반지름 = 굴의 2.5 ~ 6 배 */
+            RR[i][0] = big * (0.8 + 0.6 * RND()); RR[i][2] = big * (0.8 + 0.6 * RND()); RR[i][1] = fmin(big * (0.45 + 0.35 * RND()), sz[1] * 0.45);
+            for (int a = 0; a < 3; a++) { double m = fmin(RR[i][a], sz[a] * 0.45); RC[i][a] = cc[a] - sz[a] / 2 + m + (sz[a] - 2 * m) * RND(); }
+            if (!i) memcpy(RC[0], cc, 24); }   /* 첫 큰 방 = 가운데 (입구 · 시작 자리를 놓기 쉽게) */
+        if (getenv("JDH_CAVEDBG")) for (int i = 0; i < NRm; i++) fprintf(stderr, "[cave] room %d %.1f %.1f %.1f r %.1f %.1f %.1f\n", i, RC[i][0], RC[i][1], RC[i][2], RR[i][0], RR[i][1], RR[i][2]);
+        double *seg = NULL; int nseg = 0, cseg = 0;   /* 굴 마디 (a xyz · b xyz · r) */
+        #define SEG(A_, B_, R_) do { if (nseg == cseg) { cseg = cseg ? cseg * 2 : 256; seg = jb_realloc(seg, sizeof(double) * 7 * cseg); } double *q_ = seg + 7 * nseg++; memcpy(q_, A_, 24); memcpy(q_ + 3, B_, 24); q_[6] = R_; } while (0)
+        /* 구불구불한 굴: 곧은 선에 옆으로 두 번 휜 사인 + 마디마다 조금씩 흔들림 · 반지름도 조금씩 바뀜 */
+        #define WORM(A_, B_) do { double d_[3] = {B_[0] - A_[0], B_[1] - A_[1], B_[2] - A_[2]}, L_ = sqrt(dot3g(d_, d_)); double r_ = rr[0] + (rr[1] - rr[0]) * RND(); int n_ = (int)fmax(2, L_ / (1.6 * r_)); \
+            double s1_[3] = {-d_[2], 0, d_[0]}, l1_ = sqrt(dot3g(s1_, s1_)); if (l1_ < 1e-9) { s1_[0] = 1; l1_ = 1; } for (int a_ = 0; a_ < 3; a_++) s1_[a_] /= l1_; \
+            double am1_ = L_ * (0.08 + 0.12 * RND()) * (RND() < 0.5 ? -1 : 1), am2_ = fmin(L_ * 0.06, sz[1] * 0.1) * (RND() < 0.5 ? -1 : 1), ph_ = RND() * 3.14159; double prev_[3]; memcpy(prev_, A_, 24); \
+            for (int k_ = 1; k_ <= n_; k_++) { double t_ = (double)k_ / n_, w_ = sin(3.14159 * t_), p_[3]; \
+                for (int a_ = 0; a_ < 3; a_++) p_[a_] = A_[a_] + d_[a_] * t_ + s1_[a_] * am1_ * w_ * sin(3.14159 * t_ * 1.5 + ph_) + (k_ < n_ ? (RND() - 0.5) * r_ * 0.6 : 0); \
+                if (k_ < n_) p_[1] += am2_ * w_; double rk_ = r_ * (0.8 + 0.4 * RND()); SEG(prev_, p_, rk_); memcpy(prev_, p_, 24); } } while (0)
+        int in[64] = {0}; in[0] = 1;   /* 최소 신장 나무 (Prim) */
+        for (int e = 1; e < NRm; e++) { int ba = -1, bb = -1; double bd = 1e300;
+            for (int a = 0; a < NRm; a++) if (in[a]) for (int b = 0; b < NRm; b++) if (!in[b]) { double d[3] = {RC[a][0] - RC[b][0], RC[a][1] - RC[b][1], RC[a][2] - RC[b][2]}, dd = dot3g(d, d); if (dd < bd) { bd = dd; ba = a; bb = b; } }
+            in[bb] = 1; WORM(RC[ba], RC[bb]); }
+        for (int e = 0; e < NRm / 4; e++) { int a = (int)(RND() * NRm) % NRm, b = (int)(RND() * NRm) % NRm; if (a != b) WORM(RC[a], RC[b]); }   /* 고리 */
+        for (int e = 0; e < NB; e++) { int a = (int)(RND() * NRm) % NRm; double th = RND() * 6.28318, L = rr[1] * (6 + 10 * RND()), B[3] = {RC[a][0] + cos(th) * (RR[a][0] + L), RC[a][1] + (RND() - 0.5) * sz[1] * 0.3, RC[a][2] + sin(th) * (RR[a][2] + L)};   /* 막다른 갈래 */
+            for (int q = 0; q < 3; q++) B[q] = fmax(cc[q] - sz[q] / 2 + rr[1], fmin(cc[q] + sz[q] / 2 - rr[1], B[q])); WORM(RC[a], B); }
+        for (int i = 0; i < nseg; i++) { double *q = seg + 7 * i, pts[6]; memcpy(pts, q, 48); double r = q[6], lo[3], hi[3];
+            for (int a = 0; a < 3; a++) { lo[a] = fmin(pts[a], pts[3 + a]) - r; hi[a] = fmax(pts[a], pts[3 + a]) + r; }
+            CTun t = {pts, 2, r}; cave_apply(C, lo, hi, sdTun, &t, 0, 0.4, r, r * 0.5); }
+        for (int i = 0; i < NRm; i++) { CRoom R; memcpy(R.c, RC[i], 24); memcpy(R.r, RR[i], 24); double lo[3], hi[3]; for (int a = 0; a < 3; a++) { lo[a] = R.c[a] - R.r[a]; hi[a] = R.c[a] + R.r[a]; }
+            caveBig(c, C, lo, hi); cave_apply(C, lo, hi, sdRoom, &R, 0, 0.5, fmin(R.r[0], fmin(R.r[1], R.r[2])), rr[0]);
+            int np = R.r[0] > 3 * rr[1] ? 1 + (int)(RND() * 3) : 0;   /* 넓은 방: 돌기둥 (종유석과 석순이 이어진 것) */
+            for (int k = 0; k < np; k++) { double th = RND() * 6.28318, f = 0.3 + 0.4 * RND(), pr = rr[0] * (0.5 + 0.6 * RND());
+                CPiece P = {6, {R.c[0] + cos(th) * R.r[0] * f, R.c[1], R.c[2] + sin(th) * R.r[2] * f}, {pr, R.r[1] * 1.2, pr}, 1, 0};
+                double plo[3] = {P.c[0] - pr, P.c[1] - P.h[1], P.c[2] - pr}, phi[3] = {P.c[0] + pr, P.c[1] + P.h[1], P.c[2] + pr}; cave_apply(C, plo, phi, sdPiece, &P, 1, 0.3, pr, pr); } }
+        #undef WORM
+        #undef SEG
+        #undef RND
+        free(seg); caveSync(C, c, 0); return S_OK;
     }
     if (IS("caveRoom")) {   /* ("동굴", [x, y, z], [rx, ry, rz], 거칠기) — 바닥은 평평 */
         CRoom R; mat13(c->args.v[1], env, R.c); mat13(c->args.v[2], env, R.r); double ro = numArg(c->args.v[3], env);

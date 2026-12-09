@@ -2215,6 +2215,11 @@ static int caveVis(Model3 *md) {   /* 동굴 조각이 눈에서 보이는지 �
     double d[3] = {C3E[0] - md->cvEye[0], C3E[1] - md->cvEye[1], C3E[2] - md->cvEye[2]};
     if (md->cvVer == CAVE_VER && d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < 0.0625) return md->cvVis;
     int vis = 0;
+    if (md->ncvs) {   /* 눈이 조각 가까이 (고른 점 상자 + 상자 크기의 절반) 면 언제나 보임 — 큰 방에서 고른 점이 모두 기둥 · 벽 뒤에 있어 바로 앞 조각이 빠지던 것 */
+        double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300}, sp = 0;
+        for (int k = 0; k < md->ncvs; k++) for (int a = 0; a < 3; a++) { lo[a] = fmin(lo[a], md->cvs[k][a]); hi[a] = fmax(hi[a], md->cvs[k][a]); }
+        for (int a = 0; a < 3; a++) sp = fmax(sp, hi[a] - lo[a]);
+        vis = 1; for (int a = 0; a < 3; a++) if (C3E[a] < lo[a] - sp * 0.5 - 1 || C3E[a] > hi[a] + sp * 0.5 + 1) vis = 0; }
     for (int k = 0; k < md->ncvs && !vis; k++) { double p[3] = {md->cvs[k][0], md->cvs[k][1], md->cvs[k][2]}; vis = !cave_blocked(C3E, p); }
     md->cvVis = vis; md->cvVer = CAVE_VER; memcpy(md->cvEye, C3E, sizeof md->cvEye); return vis;
 }
@@ -2244,10 +2249,21 @@ static void render3dIn(DrawList *dl) {
     CAVE_CAM = nCAVES && cave_in(C3E[0], C3E[1], C3E[2]);
     if (CAVE_CAM && !noCC) { terVis = 0;   /* 동굴 안: 입구 (하늘빛 0.5 넘는 조각) 가 하나라도 보일 때만 지형 · 풀 */
         for (int i = 0; i < dl->n && !terVis; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->model && o->m3->model->cave && o->m3->model->cvsky > 0.5f && caveVis(o->m3->model)) terVis = 1; } }
+    /* 동굴 조각 보임 = 광선으로 보임 + 보이는 조각과 맞닿은 조각 (한 겹 넓힘) — 기둥 · 모서리 뒤로 조금만 보이는 조각이 고른 점 모두 막혀 하늘색 구멍이 나던 것 */
+    static unsigned char *cvOn; static int cvCap; static float (*cvB)[6];
+    if (nCAVES && !noCC) { if (dl->n > cvCap) { cvCap = dl->n + 256; cvOn = jb_realloc(cvOn, cvCap); cvB = jb_realloc(cvB, sizeof(float) * 6 * cvCap); }
+        int nv_ = 0; static int *VI; static int viCap; if (dl->n > viCap) { viCap = dl->n + 256; VI = jb_realloc(VI, sizeof(int) * viCap); }
+        for (int i = 0; i < dl->n; i++) { Obj *o = dl->v[i]; cvOn[i] = 0; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || !o->m3->model->cave) continue; Model3 *md = o->m3->model;
+            float *b = cvB[i]; b[0] = b[1] = b[2] = 1e30f; b[3] = b[4] = b[5] = -1e30f;
+            for (int k = 0; k < md->ncvs; k++) for (int a = 0; a < 3; a++) { b[a] = fminf(b[a], md->cvs[k][a]); b[3 + a] = fmaxf(b[3 + a], md->cvs[k][a]); }
+            float sp = fmaxf(b[3] - b[0], fmaxf(b[4] - b[1], b[5] - b[2])) * 0.35f + 1; for (int a = 0; a < 3; a++) { b[a] -= sp; b[3 + a] += sp; }
+            if (caveVis(md)) { cvOn[i] = 2; VI[nv_++] = i; } }
+        for (int i = 0; i < dl->n; i++) if (!cvOn[i] && dl->v[i]->kind == OK_M3D && dl->v[i]->m3 && dl->v[i]->m3->model && dl->v[i]->m3->model->cave) { float *b = cvB[i];
+            for (int q = 0; q < nv_ && !cvOn[i]; q++) { float *c = cvB[VI[q]]; if (b[0] <= c[3] && c[0] <= b[3] && b[1] <= c[4] && c[1] <= b[4] && b[2] <= c[5] && c[2] <= b[5]) cvOn[i] = 1; } } }
     for (int i = 0; i < dl->n; i++) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
         if (o->ter && !terVis) continue;
-        if (o->m3->model->cave && !noCC && !caveVis(o->m3->model)) { R3_OBJD++; continue; }   /* (0.10.1) 바위 뒤 동굴 조각 */
+        if (o->m3->model->cave && !noCC && !cvOn[i]) { R3_OBJD++; continue; }   /* (0.10.1) 바위 뒤 동굴 조각 */
         if (o->ter) { int t0_ = nT3B; double m0 = perf_now(); terDraw(o->ter, o, nLO, LO); R3_MS[0] += perf_now() - m0; R3_TERT += nT3B - t0_; continue; }   /* (0.10.1) Terra */
         if (o->gas) { if (o->gas->dim == 3 && !o->off) nGasQ++; continue; }   /* SteamFunk 기체 — 물체를 다 넣은 뒤 (아래) */
         Model3 *md = o->m3->model; M3 *m = o->m3; const Soft *sf = o->soft && o->soft->dim == 3 && (!o->soft->idle || o->soft->shaped) && o->soft->model == md ? o->soft : NULL;

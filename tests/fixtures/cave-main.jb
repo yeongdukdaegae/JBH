@@ -23,6 +23,11 @@ run{
     var int call a3 = tra.caveAt("c1", [-20, -4, 20]);
     var int call a4 = tra.caveAt("c1", [20, -6, 20]);
     var int call a5 = tra.caveAt("c1", [0, 2, 8]);                          // 땅 위 = 동굴 아님
+    tra.addCave("land", "c2", 1);                                              // 거대 동굴 시스템 (깊은 곳 · 첫 큰 방 = 가운데)
+    tra.caveSystem("c2", [0, -40, 0], [70, 20, 70], 5, [4, 2], [1.6, 2.4]);
+    var int call s0 = tra.caveAt("c2", [0, -40, 0]);
+    var int call s1 = tra.caveAt("c2", [0, -40, 34]);                         // 상자 가장자리 바깥 = 바위
+    print("cave sys " + s0 + s1);
     print("cave at " + a0 + a1 + a2 + a3 + a4 + a5);
     oje.setSphere([-1, -4, 8], [1, 1, 1], "ball", "#3366ff");
     jook.setBall([-1, -4, 8], 0.5, "ball", 0.1, true);
@@ -32,7 +37,7 @@ run{
     oje.setObjLight("torch", 3, "#ffaa55");
     oje.setCamera([0, -6, 6], [0, -6, 20]);
     jaw.wait(2500);
-    var bit call ok = a0 == 1 && a1 == 0 && a2 == 0 && a3 == 1 && a4 == 1 && a5 == 0 && obj.ball.Ypos < -7.5 && obj.ball.Ypos > -8.5 && obj.box.Ypos > 0.3 && obj.box.Ypos < 0.7;
+    var bit call ok = s0 == 1 && s1 == 0 && a0 == 1 && a1 == 0 && a2 == 0 && a3 == 1 && a4 == 1 && a5 == 0 && obj.ball.Ypos < -7.5 && obj.ball.Ypos > -8.5 && obj.box.Ypos > 0.3 && obj.box.Ypos < 0.7;
     print("cave ball " + obj.ball.Ypos + " box " + obj.box.Ypos);
     if [ok]{ print("cave ok"); } else{ print("cave BAD"); }
 }
