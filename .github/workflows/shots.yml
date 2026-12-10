@@ -118,3 +118,6 @@ jobs:
           foreach ($k in $revs.Keys) { if (Test-Path "dist\bin\jbdev-$k.exe") { Write-Host ("[startmem] " + (Meas "dist\bin\jbdev-$k.exe" @('--no-plugins'))) } }
           Write-Host ("[startmem] " + (Meas "dist\bin\jbdev.exe" @('--no-plugins')))
           Write-Host ("[startmem] " + (Meas "dist\bin\jbdev.exe" @()))
+          $pt = "$env:APPDATA\JDH\plugins.txt"; $all = Get-Content $pt
+          foreach ($pl in @('forest', 'emulator', 'styler', 'modellist', 'layercake')) { [IO.File]::WriteAllText($pt, "$pl`n"); Write-Host ("[startmem] $pl 만 · " + (Meas "dist\bin\jbdev.exe" @())) }
+          [IO.File]::WriteAllText($pt, ($all -join "`n") + "`n")
