@@ -190,6 +190,7 @@
 //   jaw.nowUtc                      지금 쓰는 시차 (시간) → float — 처음에는 이 컴퓨터의 시간대 (한국 = 9 · 내보낸 HTML · APK 는 브라우저의 시간대)
 //   jaw.timeSetUtc(시간);           그 뒤의 nowYear ~ nowSecond · nowDay 를 UTC+시간 으로 (-14 ~ 14 · 9 = 한국 · 5.5 = 인도 · nowTime · nowMilli 는 그대로)
 //   jaw.setFps(n);                초당 프레임 (1 ~ 1000 · 기본 60) — 그리기 · oje.waitF / 프레임 기다리기 · 누름 판정이 모두 이 빠르기 · 모니터 주사율 (예: 165 Hz) 보다 높이면 주사율까지 · 움직임은 jaw.now 로 시간에 맞추면 빠르기와 상관없이 같음
+//   jaw.setMaxCore(n);            엔진이 나눠 쓰는 최대 코어 수 (본 스레드 포함 · 지형 굽기 · 물 · 그림자 계산 등) — 0 = 자동 (PC 코어 수 · 8 까지) · PC 코어보다 크면 PC 코어 수 · HTML 은 늘 1
 //                                   · 클라이언트의 jaw.nowUtc 를 서버로 보내 그 사람의 시각으로 찍을 수도 있음
 //   읽을 때마다 새로 읽음 · 문자열 안에서도: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("글자");          클립보드에 글자를 넣음 (EXE · HTML · APK)
@@ -200,6 +201,7 @@
 //   jaw.setInput("");              입력 줄을 바꿈 (보통 "" 로 비움) · inputDone 을 0 으로 — Enter 뒤에는 이것을 부를 때까지 더 받지 않음
 //                                   · Ctrl+V 붙여넣기 · Ctrl+C 입력 줄 복사 · 예) if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
 //   jaw.Lang                       게임을 켠 사람의 언어 → string — ko · en · ja · zh-CN · zh-TW · 그 밖은 앞 부분 (fr · de …) · 예) if [jaw.Lang == "ko"]{ print("안녕"); }
+//   jaw.maxCore                    지금 쓰는 코어 수 → int (jaw.setMaxCore 로 정한 값 · 자동이면 고른 수)
 //   예: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("주말"); }
 //
 // ── 네트워크 · 서버 · 웹 API → Zerver.jbl (Use Zerver call zer;)

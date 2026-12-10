@@ -818,6 +818,7 @@ Value ev(Node *e, Env *env) {
         if (e->target == M_JAW && e->key == 11) return v_num(ti_done());     /* jaw.inputDone */
         if (e->target == M_JAW && e->key >= 14 && e->key <= 17) return v_num(pg_view(e->key - 14));   /* (0.10.0a) pj.viewingX · viewingY · pcdX · pcdY */
         if (e->target == M_JAW && e->key == 13) return v_str(jaw_lang());   /* (0.10.0) jaw.Lang */
+        if (e->target == M_JAW && e->key == 18) { extern int jb_max_core(void); return v_num(jb_max_core()); }   /* (0.10.1) jaw.maxCore */
         if (e->target == M_JAW && e->key == 12) { extern int gfx_jook_rot(void); return v_num(gfx_jook_rot()); }   /* jook.isColRotEnabled */
         if (e->target == M_JAW) return v_num(jaw_now(e->key));
         if (e->info && e->info->kind == VK_PUBLIC) return v_copy(env_get(PUB, e->name)->v);
@@ -1731,6 +1732,11 @@ int jaw_call(Node *c, Env *env) {
         extern char *jb_clip_get(Env *env, Node *c, int *st); int st = S_OK; char *t = jb_clip_get(env, c, &st);
         if (st != S_OK) { free(t); return st; }
         Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(t); return S_OK;
+    }
+    if (!strcmp(n, "setMaxCore")) {   /* (0.10.1) jaw.setMaxCore(n); — 엔진이 나눠 쓰는 코어 수 (본 스레드 포함) · 0 = 자동 · PC 코어보다 크면 PC 코어 수 */
+        double f = evn(c->args.v[0], env); extern void jb_set_max_core(int);
+        if (!isfinite(f) || f < 0) RT(c->args.v[0], "코어 수는 0 (자동) 이상입니다 (받은 값: %g)", f);
+        jb_set_max_core(f > 4096 ? 4096 : (int)f); return S_OK;
     }
     if (!strcmp(n, "setFps")) {   /* (0.10.1) jaw.setFps(n); — 초당 프레임 (1 ~ 1000 · 기본 60) · 모니터 주사율보다 높이면 주사율까지 (vsync) */
         double f = evn(c->args.v[0], env);

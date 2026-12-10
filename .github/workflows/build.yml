@@ -499,6 +499,12 @@ jobs:
           jdh new project ClrGame && cp tests/fixtures/clarity-main.jb ClrGame/main.jb
           (cd ClrGame && timeout 120 jawbreaker . | tee ../clr-out.txt)
           grep -qxF 'clarity ok visual' clr-out.txt
+      - name: (0.10.1) jaw.setMaxCore · jaw.maxCore (코어 수 · 0 = 자동 · PC 코어까지)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CoreGame && cp tests/fixtures/core-main.jb CoreGame/main.jb
+          (cd CoreGame && timeout 60 jawbreaker . | tee ../core-out.txt)
+          grep -qxF 'core one 1' core-out.txt && grep -qxF 'core ok' core-out.txt
       - name: (0.10.1) jook.setOccludedStatic (벽 뒤 몸은 정적끼리만)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

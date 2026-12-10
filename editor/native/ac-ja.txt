@@ -76,12 +76,14 @@ jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · deBug で起�
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · わざとエラーを出す (deBug で起動したファイルならその id に残る)
 jawbreaker	timeSetUtc	builtin	(時間)	timeSetUtc($0);	jawbreaker · jaw.now… を UTC+時間 に (-14 ~ 14 · 9 = 韓国)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 1 秒あたりのフレーム数 (1 ~ 1000 · 既定 60 · モニターのレートまで)
+jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · 最大コア数 (0 = 自動 · PC のコア数を超えると PC のコア数)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · クリップボードに文字を入れる
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · クリップボードの文字 (なければ "")
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 文字入力をオン (スマホ = 画面キーボード)
 jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · 入力行を置き換える · inputDone を 0 に
 jawbreaker	inputText	var	string	inputText	jawbreaker · 打った文字 (変換中を含む)
 jawbreaker	Lang	var	string	Lang	jawbreaker · ゲームを起動した人の言語 (ko · en · ja · zh-CN · zh-TW …)
+jawbreaker	maxCore	var	int	maxCore	jawbreaker · いま使っているコア数
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · Enter で 1
 jawbreaker	keyClick	builtin	(string キー)	keyClick("$0");	jawbreaker · そのキーを軽く押したように (1 フレーム)
 jawbreaker	keyPush	builtin	(string キー)	keyPush("$0");	jawbreaker · そのキーを押したままにしたように (keyRlse まで)

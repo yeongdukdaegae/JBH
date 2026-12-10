@@ -190,6 +190,7 @@
 //   jaw.nowUtc                      the UTC offset in use (hours) → float — at first this computer's time zone (Korea = 9 · exported HTML · APK use the browser's)
 //   jaw.timeSetUtc(hours);          from then on nowYear ~ nowSecond · nowDay are UTC+hours (-14 ~ 14 · 9 = Korea · 5.5 = India · nowTime · nowMilli unchanged)
 //   jaw.setFps(n);                frames per second (1 – 1000 · default 60) — drawing, oje.waitF / frame waits and click checks all follow it · above the monitor refresh rate (e.g. 165 Hz) it stops at the refresh rate · movement timed with jaw.now stays the same at any rate
+//   jaw.setMaxCore(n);            maximum number of cores the engine splits work across (main thread included · terrain baking, liquids, shadow rays …) — 0 = automatic (the PC's cores · up to 8) · more than the PC has = the PC's core count · HTML is always 1
 //                                   · a client can send its jaw.nowUtc to the server so times are stamped in that person's zone
 //   read fresh every time · works inside strings too: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("text");          puts text on the clipboard (EXE · HTML · APK)
@@ -200,6 +201,7 @@
 //   jaw.setInput("");              replaces the input line (usually "" to clear) · resets inputDone — after Enter nothing more is taken until this is called
 //                                   · Ctrl+V paste · Ctrl+C copy the line · e.g. if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
 //   jaw.Lang                       the player's language → string — ko · en · ja · zh-CN · zh-TW · others the first part (fr · de …) · e.g. if [jaw.Lang == "ko"]{ print("안녕"); }
+//   jaw.maxCore                    number of cores in use now → int (the value set with jaw.setMaxCore · the chosen count when automatic)
 //   e.g. if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("weekend"); }
 //
 // ── Network · servers · web APIs → Zerver.jbl (Use Zerver call zer;)

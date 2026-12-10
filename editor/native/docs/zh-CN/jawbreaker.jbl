@@ -190,6 +190,7 @@
 //   jaw.nowUtc                      当前使用的时差 (小时) → float — 起初为本机时区 (韩国 = 9 · 导出的 HTML · APK 为浏览器的时区)
 //   jaw.timeSetUtc(小时);           之后的 nowYear ~ nowSecond · nowDay 按 UTC+小时 (-14 ~ 14 · 9 = 韩国 · 5.5 = 印度 · nowTime · nowMilli 不变)
 //   jaw.setFps(n);                每秒帧数 (1 ~ 1000 · 默认 60) — 绘制、oje.waitF / 等待帧、点击判定都按此速度 · 高于显示器刷新率 (例: 165 Hz) 时以刷新率为上限 · 用 jaw.now 按时间计算的移动与速度无关
+//   jaw.setMaxCore(n);            引擎分担工作所用的最大核心数 (含主线程 · 地形烘焙 · 液体 · 阴影计算等) — 0 = 自动 (电脑的核心数 · 最多 8) · 大于电脑核心数时为电脑核心数 · HTML 始终为 1
 //                                   · 也可把客户端的 jaw.nowUtc 发给服务器，按那个人的时间记录
 //   每次读取都是新值 · 字符串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("文字");          把文字放到剪贴板 (EXE · HTML · APK)
@@ -200,6 +201,7 @@
 //   jaw.setInput("");              替换输入行 (通常用 "" 清空) · inputDone 归 0 — 按 Enter 后直到调用此命令前不再接收
 //                                   · Ctrl+V 粘贴 · Ctrl+C 复制输入行 · 例) if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
 //   jaw.Lang                       启动游戏的人的语言 → string — ko · en · ja · zh-CN · zh-TW · 其他为前半部分 (fr · de …) · 例) if [jaw.Lang == "zh-CN"]{ print("你好"); }
+//   jaw.maxCore                    当前使用的核心数 → int (jaw.setMaxCore 设定的值 · 自动时为选定的数)
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("周末"); }
 //
 // ── 网络 · 服务器 · Web API → Zerver.jbl (Use Zerver call zer;)

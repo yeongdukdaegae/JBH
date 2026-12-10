@@ -76,12 +76,14 @@ jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · stop a file s
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · raise an error on purpose (kept in the id inside a deBug file)
 jawbreaker	timeSetUtc	builtin	(hours)	timeSetUtc($0);	jawbreaker · make jaw.now… UTC+hours (-14 ~ 14 · 9 = Korea)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · frames per second (1 – 1000 · default 60 · up to the monitor refresh rate)
+jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · maximum cores (0 = automatic · capped at the PC's core count)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · put text on the clipboard
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · clipboard text ("" if none)
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · turn text input on (phones = on-screen keyboard)
 jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · replace the input line · reset inputDone
 jawbreaker	inputText	var	string	inputText	jawbreaker · typed text (incl. composing)
 jawbreaker	Lang	var	string	Lang	jawbreaker · the player's language (ko · en · ja · zh-CN · zh-TW …)
+jawbreaker	maxCore	var	int	maxCore	jawbreaker · number of cores in use now
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · 1 after Enter
 jawbreaker	keyClick	builtin	(string key)	keyClick("$0");	jawbreaker · act as if the key was tapped (1 frame)
 jawbreaker	keyPush	builtin	(string key)	keyPush("$0");	jawbreaker · act as if the key is held (until keyRlse)

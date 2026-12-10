@@ -1,0 +1,11 @@
+// (0.10.1) jaw.setMaxCore · jaw.maxCore — 0 = 자동 · PC 코어보다 크면 PC 코어 수 · 실행 중에 바꿔도 멈추지 않음
+Use jawbreaker call jaw;
+run{
+    var int call auto = jaw.maxCore;
+    jaw.setMaxCore(1);
+    print("core one " + jaw.maxCore);
+    jaw.setMaxCore(9999);
+    var int call big = jaw.maxCore;
+    jaw.setMaxCore(0);
+    if [big >= auto && jaw.maxCore == auto && auto >= 1]{ print("core ok"); } else { print("core bad " + auto + " " + big + " " + jaw.maxCore); }
+}

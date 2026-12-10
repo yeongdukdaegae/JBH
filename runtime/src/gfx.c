@@ -3563,41 +3563,54 @@ static void pforT(int n, PForFn fn, void *cx, int mn);
 #define pfor(n, fn, cx) pforT(n, fn, cx, 600)
 #if defined(__wasm__) || defined(__EMSCRIPTEN__)
 static void pforT(int n, PForFn fn, void *cx, int mn) { (void)mn; fn(cx, 0, n); }
+void jb_set_max_core(int n) { (void)n; }   /* HTML: 스레드 없음 — 늘 1 */
+int jb_max_core(void) { return 1; }
 #else
-static int PF_NT = -1, PF_n, PF_gen, PF_left; static PForFn PF_fn; static void *PF_cx;
+static int PF_NT = -1, PF_n, PF_gen, PF_left, PF_T = 1, PF_CORES, PF_USE, PF_SEEN0[257]; static PForFn PF_fn; static void *PF_cx;   /* (0.10.1) PF_USE = 쓰는 코어 수 (본 스레드 포함 · jaw.setMaxCore) · PF_T = 이번 나눔에 쓴 수 */
 static pthread_mutex_t PF_M = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t PF_C = PTHREAD_COND_INITIALIZER, PF_D = PTHREAD_COND_INITIALIZER;
 static void *pfWork(void *a) {
-    int k = (int)(intptr_t)a, seen = 0;
+    int k = (int)(intptr_t)a, seen = PF_SEEN0[k];   /* 나중에 만든 일꾼이 지난 일을 다시 하지 않게 (만들 때의 번호부터) */
     for (;;) {
         pthread_mutex_lock(&PF_M); while (PF_gen == seen) pthread_cond_wait(&PF_C, &PF_M);
-        seen = PF_gen; PForFn fn = PF_fn; void *cx = PF_cx; int n = PF_n, T = PF_NT + 1; pthread_mutex_unlock(&PF_M);
-        int i0 = (int)((long long)n * k / T), i1 = (int)((long long)n * (k + 1) / T); if (i1 > i0) fn(cx, i0, i1);
+        seen = PF_gen; PForFn fn = PF_fn; void *cx = PF_cx; int n = PF_n, T = PF_T; pthread_mutex_unlock(&PF_M);
+        if (k < T) { int i0 = (int)((long long)n * k / T), i1 = (int)((long long)n * (k + 1) / T); if (i1 > i0) fn(cx, i0, i1); }   /* 코어 수를 줄였으면 남는 일꾼은 쉼 */
         pthread_mutex_lock(&PF_M); if (--PF_left == 0) pthread_cond_signal(&PF_D); pthread_mutex_unlock(&PF_M);
     }
     return NULL;
 }
-static void pforT(int n, PForFn fn, void *cx, int mn) {   /* mn = 이보다 적으면 한 스레드 */
-    static pthread_mutex_t PF_I = PTHREAD_MUTEX_INITIALIZER;   /* (0.10.1) 처음 만들기는 한 번만 — 지형 굽기 스레드와 본 스레드가 동시에 처음 부르면 일꾼이 두 벌 생겨 PF_left 가 음수 → 영원히 기다림 */
-    pthread_mutex_lock(&PF_I);
-    if (PF_NT < 0) {
-        const char *e = getenv("JDH_FLU_THREADS"); int c = 0;
-        if (e && *e) c = atoi(e);
-        else {
+/* (0.10.1) 일꾼 만들기 · jaw.setMaxCore — want 0 = 자동 (코어 수 · 8 까지 · JDH_FLU_THREADS 가 있으면 그것) · 코어보다 크면 코어 수 · 일꾼은 모자랄 때만 더 만듦 (줄이면 남는 일꾼은 쉼) */
+static void pfInit(int want) {
+    if (!PF_CORES) {
 #ifdef _WIN32
-            const char *np = getenv("NUMBER_OF_PROCESSORS"); c = np ? atoi(np) : 1;
+        const char *np = getenv("NUMBER_OF_PROCESSORS"); PF_CORES = np ? atoi(np) : 1;
 #else
-            c = (int)sysconf(_SC_NPROCESSORS_ONLN);
+        PF_CORES = (int)sysconf(_SC_NPROCESSORS_ONLN);
 #endif
-        }
-        if (c < 1) c = 1; if (c > 8) c = 8; PF_NT = 0;
-        for (int k = 1; k < c; k++) { pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); if (!pthread_create(&t, &at, pfWork, (void *)(intptr_t)k)) PF_NT++; pthread_attr_destroy(&at); if (PF_NT != k) break; }
+        if (PF_CORES < 1) PF_CORES = 1; if (PF_CORES > 256) PF_CORES = 256;
     }
+    int c = want;
+    if (c <= 0) { const char *e = getenv("JDH_FLU_THREADS"); c = e && *e ? atoi(e) : PF_CORES; if (c > 8) c = 8; }
+    if (c > PF_CORES) c = PF_CORES; if (c < 1) c = 1;
+    if (PF_NT < 0) PF_NT = 0;
+    while (PF_NT + 1 < c) { pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); PF_SEEN0[PF_NT + 1] = PF_gen; int ok = !pthread_create(&t, &at, pfWork, (void *)(intptr_t)(PF_NT + 1)); pthread_attr_destroy(&at); if (!ok) break; PF_NT++; }
+    PF_USE = c < PF_NT + 1 ? c : PF_NT + 1;
+}
+static pthread_mutex_t PF_I = PTHREAD_MUTEX_INITIALIZER;   /* (0.10.1) 처음 만들기는 한 번만 — 지형 굽기 스레드와 본 스레드가 동시에 처음 부르면 일꾼이 두 벌 생겨 PF_left 가 음수 → 영원히 기다림 */
+static pthread_mutex_t PF_U = PTHREAD_MUTEX_INITIALIZER;   /* 다른 스레드가 쓰는 중이거나 안에서 또 부르면 한 스레드로 */
+void jb_set_max_core(int n) {   /* 나눔이 도는 중이면 끝날 때까지 기다렸다 바꿈 (새 일꾼이 지난 일 번호를 받지 않게) */
+    pthread_mutex_lock(&PF_I); pthread_mutex_lock(&PF_U);
+    pfInit(n); pthread_mutex_unlock(&PF_U); pthread_mutex_unlock(&PF_I);
+}
+int jb_max_core(void) { pthread_mutex_lock(&PF_I); if (PF_NT < 0) pfInit(0); int u = PF_USE; pthread_mutex_unlock(&PF_I); return u; }
+static void pforT(int n, PForFn fn, void *cx, int mn) {   /* mn = 이보다 적으면 한 스레드 */
+    pthread_mutex_lock(&PF_I);
+    if (PF_NT < 0) pfInit(0);
     pthread_mutex_unlock(&PF_I);
-    if (!PF_NT || n <= mn) { fn(cx, 0, n); return; }
-    static pthread_mutex_t PF_U = PTHREAD_MUTEX_INITIALIZER;   /* 다른 스레드가 쓰는 중이거나 안에서 또 부르면 한 스레드로 */
+    if (!PF_NT || PF_USE <= 1 || n <= mn) { fn(cx, 0, n); return; }
     if (pthread_mutex_trylock(&PF_U)) { fn(cx, 0, n); return; }
-    pthread_mutex_lock(&PF_M); PF_fn = fn; PF_cx = cx; PF_n = n; PF_left = PF_NT; PF_gen++; pthread_cond_broadcast(&PF_C); pthread_mutex_unlock(&PF_M);
-    fn(cx, 0, (int)((long long)n / (PF_NT + 1)));
+    int T = PF_USE < PF_NT + 1 ? PF_USE : PF_NT + 1;
+    pthread_mutex_lock(&PF_M); PF_fn = fn; PF_cx = cx; PF_n = n; PF_T = T; PF_left = PF_NT; PF_gen++; pthread_cond_broadcast(&PF_C); pthread_mutex_unlock(&PF_M);
+    fn(cx, 0, (int)((long long)n / T));
     pthread_mutex_lock(&PF_M); while (PF_left) pthread_cond_wait(&PF_D, &PF_M); pthread_mutex_unlock(&PF_M);
     pthread_mutex_unlock(&PF_U);
 }
