@@ -2337,11 +2337,16 @@ static SDL_Texture *texGet(int r) {
     return t;
 }
 static void texPut(SDL_Texture *t) {
-    if (!t) return; int w = 0, h = 0; SDL_QueryTexture(t, NULL, NULL, &w, &h);
+    if (!t) return;
+#ifdef JB_WASM
+    SDL_DestroyTexture(t);   /* HTML: 텍스쳐는 브라우저 쪽 · 크기를 물을 수 없어 그냥 놓음 */
+#else
+    int w = 0, h = 0; SDL_QueryTexture(t, NULL, NULL, &w, &h);
     if (w != h || w < 256 || (long)w * h * 4 > (64L << 20)) { SDL_DestroyTexture(t); return; }   /* 작은 것은 만들기가 싸서 그냥 놓음 */
     while (nTPOOL && (nTPOOL >= TPOOL_N || TPOOLB + (long)w * h * 4 > (64L << 20))) { SDL_DestroyTexture(TPOOL[0]); TPOOLB -= (long)TPOOLR[0] * TPOOLR[0] * 4; memmove(TPOOL, TPOOL + 1, sizeof(TPOOL[0]) * (nTPOOL - 1)); memmove(TPOOLR, TPOOLR + 1, sizeof(int) * (nTPOOL - 1)); nTPOOL--; }   /* 오래된 것부터 놓음 */
     SDL_SetTextureAlphaMod(t, 255); SDL_SetTextureColorMod(t, 255, 255, 255);
     TPOOL[nTPOOL] = t; TPOOLR[nTPOOL] = w; nTPOOL++; TPOOLB += (long)w * h * 4;
+#endif
 }
 static void terNewTex(TerChunk *C, int r) {
     if (C->tex && rtOK() && TER_FRAME - C->seen <= 2) { if (C->otex) texPut((SDL_Texture *)C->otex); C->otex = C->tex; C->fade0 = perf_now(); }
