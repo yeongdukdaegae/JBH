@@ -181,7 +181,7 @@
 //   jaw.nowYear · jaw.nowMonth · jaw.nowDate   연 · 월 (1 ~ 12) · 일 (1 ~ 31) → int
 //   jaw.nowDay                      요일 → int (0 일 · 1 월 · 2 화 · 3 수 · 4 목 · 5 금 · 6 토)
 //   jaw.nowHour · jaw.nowMinute · jaw.nowSecond · jaw.nowMilli   시 (0 ~ 23) · 분 · 초 · 밀리초 (0 ~ 999) → int
-//   jaw.nowTime                     1970-01-01 UTC 부터의 초 → float (소수 = 밀리초 · 시간 재기에)
+//   jaw.nowTime                     1970-01-01 UTC 부터의 초 → float (소수 = 1 초 아래 · EXE · HTML 은 마이크로초까지 고르게 · 시간 재기에)
 //   jaw.nowUtc                      지금 쓰는 시차 (시간) → float — 처음에는 이 컴퓨터의 시간대 (한국 = 9 · 내보낸 HTML · APK 는 브라우저의 시간대)
 //   jaw.timeSetUtc(시간);           그 뒤의 nowYear ~ nowSecond · nowDay 를 UTC+시간 으로 (-14 ~ 14 · 9 = 한국 · 5.5 = 인도 · nowTime · nowMilli 는 그대로)
 //   jaw.setFps(n);                초당 프레임 (1 ~ 1000 · 기본 60) — 그리기 · oje.waitF / 프레임 기다리기 · 누름 판정이 모두 이 빠르기 · 모니터 주사율 (예: 165 Hz) 보다 높이면 주사율까지 · 움직임은 jaw.now 로 시간에 맞추면 빠르기와 상관없이 같음

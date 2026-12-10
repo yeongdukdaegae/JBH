@@ -181,7 +181,7 @@
 //   jaw.nowYear · jaw.nowMonth · jaw.nowDate   年 · 月 (1 ~ 12) · 日 (1 ~ 31) → int
 //   jaw.nowDay                      星期 → int (0 日 · 1 一 · 2 二 · 3 三 · 4 四 · 5 五 · 6 六)
 //   jaw.nowHour · jaw.nowMinute · jaw.nowSecond · jaw.nowMilli   时 (0 ~ 23) · 分 · 秒 · 毫秒 (0 ~ 999) → int
-//   jaw.nowTime                     自 1970-01-01 UTC 起的秒数 → float (小数 = 毫秒 · 用于计时)
+//   jaw.nowTime                     自 1970-01-01 UTC 起的秒数 → float (小数 = 不足 1 秒的部分 · EXE · HTML 精确到微秒 · 用于计时)
 //   jaw.nowUtc                      当前使用的时差 (小时) → float — 起初为本机时区 (韩国 = 9 · 导出的 HTML · APK 为浏览器的时区)
 //   jaw.timeSetUtc(小时);           之后的 nowYear ~ nowSecond · nowDay 按 UTC+小时 (-14 ~ 14 · 9 = 韩国 · 5.5 = 印度 · nowTime · nowMilli 不变)
 //   jaw.setFps(n);                每秒帧数 (1 ~ 1000 · 默认 60) — 绘制、oje.waitF / 等待帧、点击判定都按此速度 · 高于显示器刷新率 (例: 165 Hz) 时以刷新率为上限 · 用 jaw.now 按时间计算的移动与速度无关

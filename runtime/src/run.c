@@ -99,7 +99,10 @@ void jaw_time_set_utc(double h) { UTC_OFF = h; UTC_SET = 1; }
 double jaw_now(int k) {
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
     long ms = ts.tv_nsec / 1000000;
-    if (k == 8) return (double)ts.tv_sec + ms / 1000.0;
+    if (k == 8) {   /* (0.10.1) 처음 한 번 잰 실제 시각 + 단조 시계 (마이크로초 아래까지) — 밀리초로 자르면 165 Hz 에서 프레임 간격이 6 · 7 ms 로 번갈아 움직임이 떨리고, Windows 의 실제 시각은 더 거칠 수 있음 */
+        static double base = -1, m0; struct timespec mt; clock_gettime(CLOCK_MONOTONIC, &mt); double m = mt.tv_sec + mt.tv_nsec / 1e9;
+        if (base < 0 || fabs(base + (m - m0) - (ts.tv_sec + ts.tv_nsec / 1e9)) > 1.0) { base = ts.tv_sec + ts.tv_nsec / 1e9; m0 = m; }   /* 시계를 고친 경우 (1 초 넘게 어긋남) 다시 맞춤 */
+        return base + (m - m0); }
     if (k == 7) return (double)ms;
     time_t t = ts.tv_sec; struct tm m;
     if (k == 9) return UTC_SET ? UTC_OFF : localOff(t);
@@ -1778,7 +1781,8 @@ void jb_run(void) {
         gil_unlock();
         int fastNow = RT_FAST && !RT_PAUSE;
         if (fastNow) rt_fast_settle();   /* (0.9.7a) 빨리 감기: 실제로 기다리지 않음 — 깨운 run 들이 돈 뒤 바로 다음 걸음 */
-        else { double wait = 4 - (perf_now() - now); if (wait > 0) { struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); } }
+        else { double pn = perf_now(), wait = fmin(4 - (pn - now), nextFrame - pn);   /* (0.10.1) 다음 프레임 차례까지만 쉼 — 전에는 내보내기 (vsync) 바로 뒤에도 4 ms 를 쉬어 165 Hz (6 ms) 에서 그리기가 2 ms 만 넘어도 다음 화면 갱신을 놓침 (165 ↔ 82 널뛰기) */
+            if (wait > 0) { struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); } }
         gil_lock();
         if (fastNow) { double g = perf_now(); rt_fast_step(rt_fast_next(g)); }
     }
