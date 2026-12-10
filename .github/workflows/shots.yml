@@ -99,3 +99,22 @@ jobs:
             $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$n.png")); Write-Host "SHOT $n $($s.Length)"
             for ($i = 0; $i -lt $s.Length; $i += 8000) { Write-Host ("SHOTL $n " + $s.Substring($i, [Math]::Min(8000, $s.Length - $i))) }
           }
+      - name: (0.10.1) Dev. 시작 메모리 — 예전 판과 비교 (같은 200 줄 프로젝트 · 열고 6 초 뒤)
+        shell: pwsh
+        run: |
+          $revs = [ordered]@{ '0.9.7' = 'f512a4ffe78f308eb39909756dc91d830078fa68'; '0.9.8' = '229e1607661add40c36e7141958c6138a8c36cad'; '0.9.10' = 'df1ad62e50a632fde167434687212e1b13c20449'; '0.10.0' = '279210694f94c9ed064ecc6d910d65fcd9ad24ed' }
+          foreach ($k in $revs.Keys) {
+            $sha = $revs[$k]; git fetch -q --depth=1 origin $sha; if ($LASTEXITCODE) { Write-Host "가져오기 실패 $k"; continue }
+            $d = "old-$k"; New-Item -ItemType Directory -Force "$d\src", "$d\runtime\src", "$d\sdk", "$d\win" | Out-Null
+            foreach ($f in @('src/jbdev.c', 'src/jbdev_lang.h', 'src/jbp.h', 'runtime/src/exp.h', 'sdk/jdh_plugin.h', 'win/version.h')) { git show "${sha}:$f" | Set-Content -Encoding utf8NoBOM "$d\$($f -replace '/', '\')" }
+            & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -static -mwindows -o "dist\bin\jbdev-$k.exe" "$d\src\jbdev.c" build\app.res.o -lcomctl32 -lcomdlg32 -lshell32 -lole32 -lgdi32 -luser32 -ladvapi32 -lwinmm 2>&1 | Select-Object -First 3
+          }
+          function Meas($exe, $extra) {
+            $a = @('--no-update') + $extra + @("$PWD\M")
+            $p = Start-Process $exe -ArgumentList $a -PassThru; Start-Sleep 6; $p.Refresh()
+            $r = "{0,-22} 개인 {1,6:N0} KB · 작업 집합 {2,6:N0} KB · 핸들 {3}" -f ([IO.Path]::GetFileName($exe) + ' ' + ($extra -join ' ')), ($p.PrivateMemorySize64 / 1KB), ($p.WorkingSet64 / 1KB), $p.HandleCount
+            $p.Kill(); Start-Sleep 1; return $r
+          }
+          foreach ($k in $revs.Keys) { if (Test-Path "dist\bin\jbdev-$k.exe") { Write-Host ("[startmem] " + (Meas "dist\bin\jbdev-$k.exe" @('--no-plugins'))) } }
+          Write-Host ("[startmem] " + (Meas "dist\bin\jbdev.exe" @('--no-plugins')))
+          Write-Host ("[startmem] " + (Meas "dist\bin\jbdev.exe" @()))
