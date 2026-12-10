@@ -74,6 +74,8 @@ static void obj_compact(void) {
 /* 죽은 오브젝트 (지움 · 같은 id 로 다시 만듦) 는 바로 놓지 않고 무덤에 두었다가 gfx_reap 이 화면 그리기 직전 (GIL 안) 에 놓음.
  *   전에는 영영 놓지 않아, 매 프레임 setText · setObject 를 다시 부르는 게임이 오브젝트 (+ 글자 그림) 만큼 계속 커졌음 */
 static Obj **GRAVE; static int nGrave, capGrave; static M3 JMM0;
+static unsigned OBJ_GEN = 1;   /* (0.10.1) 오브젝트 목록 · 속성이 바뀌었을 수 있음 (만들기 · 지우기 · 명령) — 틱마다 전체를 훑던 것을 목록 캐시로 */
+static int softAny, trigAny;   /* 말랑 몸 · 트리거가 한 번이라도 생김 (없으면 틱마다 훑지 않음) */
 static int nTextObj;    /* 살아 있는 글자 오브젝트 수 — 0 이면 매 틱 fitText 를 위해 모두 훑지 않음 */
 static int actDirty = 1; /* 움직일 수 있는 오브젝트가 새로 생겼을 수 있음 → 다음 물리 틱에서 다시 훑음 */
 static void grpGone(Obj *o);
@@ -81,13 +83,13 @@ static void bury(Obj *o) {
     if (!o) return;
     if (o->m3 && (o->m3->gpar || o->m3->grp) && !o->dead) grpGone(o);   /* 묶음의 부분이 지워짐 → 묶음에서 뺌 · 묶음이 지워짐 → 풂 */
     if (o->kind == OK_TEXT && !o->dead) nTextObj--;
-    o->dead = 1;
+    o->dead = 1; OBJ_GEN++;
     if (nGrave == capGrave) { capGrave = capGrave ? capGrave * 2 : 64; GRAVE = jb_realloc(GRAVE, sizeof(Obj*) * capGrave); }
     GRAVE[nGrave++] = o;
 }
 static void obj_set(Obj *o) {
     intptr_t i = (intptr_t)hm_get(&OIDX, o->id);
-    actDirty = 1;
+    actDirty = 1; OBJ_GEN++;
     if (o->kind == OK_TEXT && (!i || ORD[i - 1] != o)) nTextObj++;
     if (i) { Obj *old = ORD[i - 1]; if (old && old != o) bury(old); ORD[i - 1] = o; return; }
     if (NORD == CAPORD) { CAPORD = CAPORD ? CAPORD * 2 : 256; ORD = jb_realloc(ORD, sizeof(Obj*) * CAPORD); }
@@ -378,7 +380,7 @@ void gfx_reap(void) {
         for (int q = 0; q < nTw && !busy; q++) if (tweens[q]->o == o) busy = 1;
         for (int q = 0; q < nAn && !busy; q++) if (anims[q]->o == o) busy = 1;
         for (int q = 0; q < nAnimObjs && !busy; q++) if (animObjs[q] == o) busy = 1;
-        for (int q = 0; q < NORD && !busy; q++) if (ORD[q] == o) busy = 1;   /* 다시 들어갔으면 (드묾) 놓지 않음 */
+        if (!busy) { intptr_t q = (intptr_t)hm_get(&OIDX, o->id); if (q && ORD[q - 1] == o) busy = 1; }   /* 다시 들어갔으면 (드묾) 놓지 않음 — (0.10.1) 전체를 훑지 않고 id 로 */
         if (busy) { GRAVE[w_++] = o; continue; }
         if (!freed) { rd_drop_hits(); freed = 1; }
         rd_obj_gone(o); if (o->ter) { ter_free(o->ter); o->ter = NULL; }
@@ -796,7 +798,7 @@ static void checkTriggers(void) {
             if (o == t || o->ui || (o->hasTrig && !o->hasCol && o->kind == OK_NONE) || !live(o) || isAncestor(o->id, t->id) || isAncestor(t->id, o->id)) continue;
             if (trigTouch(t, o, tx, ty, tw, th, &TB, &hasTB)) hit = o->id;
         }
-        if (hit) { t->isTrig = 1; t->trigId = hit; }
+        if (hit) { t->isTrig = 1; t->trigId = hit; trigAny = 1; }
         else if (!t->trigHold) { t->isTrig = 0; t->trigId = ""; }
     }
 }
@@ -928,7 +930,7 @@ static Obj *keepRel(Obj *old, Obj *o) {
         o->colN = old->colN; o->colWith = old->colWith; o->hits = old->hits; old->hits = NULL; o->an = old->an; if (o->an) { animObjDel(old); animObjAdd(o); } old->an = NULL;
         o->ui = old->ui; o->hasNud = old->hasNud; o->nud[0] = old->nud[0]; o->nud[1] = old->nud[1]; o->btn = old->btn; o->btnSeen = old->btnSeen; o->relSeen = old->relSeen; o->bst = old->bst;
         o->cam = old->cam; o->zoom = old->zoom; o->follow = old->follow; o->spk = old->spk; o->rAny = old->rAny;
-        if (!o->soft) { o->soft = old->soft; old->soft = NULL; softBox(o); }
+        if (!o->soft) { o->soft = old->soft; old->soft = NULL; softBox(o); } if (o->soft) softAny = 1;
         shiftKids(o->id, o->pos[0] - old->pos[0], o->pos[1] - old->pos[1], NULL);
     }
     if (o->hasCol) physKick(o);
@@ -1944,7 +1946,7 @@ static void softAttach(Obj *o, const PhysMat *t) {
         softFree(o); Soft *s = jb_calloc(sizeof(Soft)); s->n = n; memcpy(s->na, na, sizeof na); s->dim = dim; s->nn = nn; s->idle = 1;
         s->deform = dfm; s->nb = nb; if (nb) { memcpy(s->bq, bq, sizeof bq); memcpy(s->brad, br, sizeof br); memcpy(s->brr, brr, sizeof brr); memcpy(s->bu, brr, sizeof brr); s->shaped = 1; }
         if (dfm) s->r = jb_calloc(sizeof(float) * 3 * nn);
-        s->u = jb_calloc(sizeof(float) * 3 * nn); s->v = jb_calloc(sizeof(float) * 3 * nn); o->soft = s; s->squash = sqk; s->want = wnt; s->dlife = dlf; s->dnocol = dnc; s->inv = inv; for (int a = 0; a < 3; a++) { s->lo[a] = -0.5; s->ext[a] = 1; }
+        s->u = jb_calloc(sizeof(float) * 3 * nn); s->v = jb_calloc(sizeof(float) * 3 * nn); softAny = 1; o->soft = s; s->squash = sqk; s->want = wnt; s->dlife = dlf; s->dnocol = dnc; s->inv = inv; for (int a = 0; a < 3; a++) { s->lo[a] = -0.5; s->ext[a] = 1; }
     }
     o->soft->blend = t->wb; o->soft->k = t->wk; o->soft->damp = t->wd; softBox(o);
     o->soft->rigid = 0; o->soft->el = 1; o->soft->yf = 0;
@@ -2096,6 +2098,7 @@ static void softHit(Obj *o, const double *dir, double speed, const double *pt) {
 static double softLast;
 static void softStep(void) {
     double now = perf_now(), dt = (now - softLast) / 1000; softLast = now;
+    if (!softAny) return;   /* (0.10.1) 말랑 몸이 없으면 틱마다 모든 오브젝트를 훑지 않음 */
     if (!(dt > 0)) return; if (dt > 0.05) dt = 0.05;
     FOR_OBJ(o) {
         Soft *s = o->soft; if (!s || s->sb || s->idle || o->dead) continue;
@@ -5810,7 +5813,9 @@ static void boxStep(void) {
     double now = perf_now(), dt = (now - boxLast) / 1000, rdt = dt; boxLast = now; if (dt > 0.05) dt = 0.05; if (dt <= 0) return;
     Obj **B = NULL; int nb = 0, cap = 0; static Obj **GS; static int nGS, capGS; nGS = 0;
     static BCt *CT; static int capC; static Obj **PL; static int nPL, capPL; nPL = 0;
-    FOR_OBJ(o) if (o->kind == OK_M3D && o->m3 && o->m3->body && live(o)) {
+    static Obj **BC; static int nBC, capBC; static unsigned bcGen;   /* (0.10.1) 몸이 있는 오브젝트 목록 — 오브젝트 · 명령이 그대로면 다시 훑지 않음 */
+    if (bcGen != OBJ_GEN) { nBC = 0; FOR_OBJ(o) if (o->kind == OK_M3D && o->m3 && o->m3->body) { if (nBC == capBC) { capBC = capBC ? capBC * 2 : 64; BC = jb_realloc(BC, sizeof(Obj *) * capBC); } BC[nBC++] = o; } bcGen = OBJ_GEN; }
+    for (int bi = 0; bi < nBC; bi++) { Obj *o = BC[bi]; if (o->dead || !o->m3 || !o->m3->body || !live(o)) continue;
         if (o->m3->body == 4) { if (o->m3->poly) { if (nPL == capPL) { capPL = capPL ? capPL * 2 : 32; PL = jb_realloc(PL, sizeof(Obj *) * capPL); } polyUpd(o); PL[nPL++] = o; } continue; }   /* (0.10.1) 폴리곤 몸 (움직이지 않음) */
         if (o->m3->body == 3) { if (!o->m3->gpar && o->m3->grp) { if (nGS == capGS) { capGS = capGS ? capGS * 2 : 8; GS = jb_realloc(GS, sizeof(Obj *) * capGS); } GS[nGS++] = o; } continue; }   /* 묶음 (맨 위만 움직임) */
         if (nb == cap) { cap = cap ? cap * 2 : 32; B = jb_realloc(B, sizeof(Obj *) * cap); } B[nb++] = o;
@@ -6045,6 +6050,7 @@ static void emuModel(Obj *o, Obj *par, char *out, int cap, int *L) {
 }
 static void emuBones(Obj *top, char *out, int cap, int *L);   /* (0.9.8) 그 모델 안의 뼈 (kef.setBone) — bone 줄 */
 void gfx_emu_cmd(const char *cmd, char *out, int cap) {
+    OBJ_GEN++;
     char w[8][128]; int n = 0; const char *p = cmd;
     while (*p && n < 8) { while (*p == ' ') p++; if (!*p) break; int L = 0; while (*p && *p != ' ' && L < 127) w[n][L++] = *p++; w[n][L] = 0; while (*p && *p != ' ') p++; n++; }
     out[0] = 0; if (!n) { snprintf(out, cap, "err 빈 명령"); return; }
@@ -6494,7 +6500,7 @@ static void sceneKind(Node *c, int want) {
     if (!k) { *f |= (unsigned char)want; if (want == 8) anyOje = 1; }
 }
 static int gfxCallInner(Node *c, Env *env) {
-    const char *n = c->name; int T_ = c->target;
+    const char *n = c->name; int T_ = c->target; OBJ_GEN++;
     {   /* 장면 종류 검사 (정해진 뒤에만 · 정하는 것은 setDisplay · setupObject) */
         int want = T_ == M_DIS ? (c->oje ? 8 : (IS("setDisplayColor") || IS("setVsync") || IS("setResol") || IS("waitF")) ? 0 : 4) :   /* (0.10.1) 화면 전체 명령 (색 · vsync · 해상도 · 프레임 기다리기) 은 오브젝트를 만들지 않아 3D 장면에서도 dis. 로 씀 */ (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA || T_ == M_OPX) ? 8 : 0;
         if (want && (*skf(SCN) & 12) && (*skf(SCN) & 12) != want) sceneKind(c, want);
@@ -6964,7 +6970,7 @@ static int gfxCallInner(Node *c, Env *env) {
         camName(id, c);
         if (s->cam || s->spk) RT(c, "카메라 · 스피커는 복제할 수 없습니다 ('%s')", s->id);
         if (obj_has(id)) RT(c->args.v[1], "'%s' 오브젝트가 이미 있습니다 — 복제는 새 id 로 만듭니다", id);
-        Obj *o = obj_new(id, s->kind); *o = *s; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL; o->soft = softDup(s->soft);
+        Obj *o = obj_new(id, s->kind); *o = *s; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL; o->soft = softDup(s->soft); if (o->soft) softAny = 1;
         o->insts = NULL; o->ninsts = 0; o->colN = 0; o->colWith = NULL; o->hits = NULL; o->isTrig = 0; o->trigId = "";
         o->text = s->text ? jb_strdup(s->text) : NULL; o->fitT = NULL; o->fitOk = 0;
         if (s->npts) { o->pts = jb_alloc(sizeof(double[2]) * s->npts); memcpy(o->pts, s->pts, sizeof(double[2]) * s->npts); }
@@ -7001,7 +7007,7 @@ static int gfxCallInner(Node *c, Env *env) {
         hm_del(&kids, o->id); obj_delete(o->id);
         unlinkAll(o->id);
         for (int i = 0; i < o->ninsts; i++) o->insts[i]->tk->dead = 1;
-        FOR_OBJ(t) if (t->trigId == o->id) { if (!t->trigHold) { t->isTrig = 0; t->trigId = ""; } }
+        if (trigAny) FOR_OBJ(t) if (t->trigId == o->id) { if (!t->trigHold) { t->isTrig = 0; t->trigId = ""; } }
         redraw(); return S_OK;
     }
     if (IS("enableScreenScale") || IS("disableScreenScale")) { rd_screen_scale(IS("enableScreenScale")); return S_OK; }
