@@ -1,5 +1,6 @@
 0.10.1
 新增
+· 库结构：Terra · Fluwery 改为 jook 的子库 (obJector → jook → Terra · Fluwery) — 同一文件需同时有 Use obJector 与 Use jook (否则检查报错) · 示例 · 说明书 · Lite 也已同步
 · 新增 run setCore(n){ } · run setMultiCore([a, b, …]){ }：将该 run 固定在指定核心 (从 0 开始) 上运行 (EXE · Windows · Linux) — 超出电脑核心范围的编号会记录日志并自动分配 (setCore) · 剔除后用剩余核心 (setMultiCore) · 列表中有 -1 则自动 · 未指定核心的 run 与命令全部自动分配 · run 之间仍受引擎锁约束轮流执行，固定核心并不会让它们同时变快 · HTML · Lite 只接受语法
 · 新增 jaw.setMaxCore(n) (仅限变量位置 = Use 与 run 之间)：引擎分担工作所用的最大核心数 (含主线程 · 分担的工作 = 地形图像烘焙 · Fluwery 液体计算 · 液面 · optix 阴影首次计算 · 0 = 自动 = 电脑核心数 · 最多 8 · 大于电脑核心数时为电脑核心数 · 运行中可更改) · jaw.maxCore = 当前使用的核心数 (int) · HTML 始终为 1
 · 165 Hz 波动 (160 ~ 165)：地形块图像上传到 GPU 改为每帧最多 1 MB (256 及以上全部按行分批 · 多个块同时烘焙完成也不会挤在同一帧 · 以前会跳 3 ~ 17 ms) · 用完的地形纹理按相同尺寸重复使用 (减少创建大纹理的时间 · 最多保留 64 MB)

@@ -20,7 +20,7 @@ Set-Content TerBad\main.jb -Encoding utf8 -Value "Use Terra call tra;`nrun{`n   
 $o = (cmd /c "dist\bin\jdh.exe check TerBad 2>&1") -join "`n"; if ($o -notlike '*obJector*') { Write-Host "✖ obJector 없이 쓴 Terra 의 검사 오류가 없습니다: $o"; $bad++ }
 $k = 0
 foreach ($q in @(@('tra.raise("nope", [0, 0], 1, 1);', 'nope'), @("tra.setTerrainFlat([0, 0, 0], [10, 1, 10], `"t`", [4, 4]);`n    tra.paint(`"t`", 9, [0, 0], 1, 1);", '1 ~ 8'), @("tra.setTerrainLimit(65);`n    tra.setTerrainFlat([0, 0, 0], [10, 1, 10], `"t`", [128, 128]);", '1 ~ 64'), @('tra.setTerrainLimit(5);', '17 ~ 4097'))) {
-  $k++; Set-Content TerBad\main.jb -Encoding utf8 -Value "Use jawbreaker call jaw;`nUse obJector call oje;`nUse Terra call tra;`nrun{`n    oje.setDisplay();`n    oje.setupObject();`n    $($q[0])`n    jaw.terminate();`n}"
+  $k++; Set-Content TerBad\main.jb -Encoding utf8 -Value "Use jawbreaker call jaw;`nUse obJector call oje;`nUse jook call jook;`nUse Terra call tra;`nrun{`n    oje.setDisplay();`n    oje.setupObject();`n    $($q[0])`n    jaw.terminate();`n}"
   dist\bin\jdh.exe build exe TerBad -o "TerBad$k.exe" > $null; if ($LASTEXITCODE) { Write-Host "✖ TerBad$k EXE 를 만들지 못했습니다"; $bad++; continue }
   $p = Start-Process ".\TerBad$k.exe" -RedirectStandardOutput "terb$k-out.txt" -RedirectStandardError "terb$k-err.txt" -PassThru
   if (-not $p.WaitForExit(6000)) { try { $p.Kill() } catch {} }

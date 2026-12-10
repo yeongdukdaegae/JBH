@@ -189,7 +189,7 @@ run{
 | YunMint | `Use YunMint call yun;` | 3D 카메라 | obJector |
 | jook | `Use jook call jook;` | 3D 물리 (상자 · 공 · 회전 · 머티리얼 · 아케이드) | obJector |
 | wakppuBall | `Use wakppuBall call wak;` | 말랑한 몸 · 부서짐 · 소성 변형 | DisPlayer / obJector |
-| Fluwery | `Use Fluwery call fl;` | 3D 액체 (높이장 · 입자 · 보이기만) | obJector |
+| Fluwery | `Use Fluwery call fl;` | 3D 액체 (높이장 · 입자 · 보이기만) | jook (obJector → jook) |
 | SteamFunk | `Use SteamFunk call sf;` | 기체 · 연기 · 바람 | DisPlayer / obJector |
 | GLManager | `Use GLManager call glm;` | GPU 3D 그리기 (0.9.7) | — |
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
@@ -217,7 +217,7 @@ run{
 
 # 부록 — 내장 설명서 전문 (한국어 · JawBreaker Dev. 와 같음)
 
-부록 목차: jawbreaker · Zerver · Store · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw
+부록 목차: jawbreaker · Zerver · Store · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
 
 ## 부록 · jawbreaker
 
@@ -244,6 +244,8 @@ run{
 //                                · 선언할 때 값은 못 넣음 → run 안에서 이름 = 값;
 //                                · 다른 파일에서도 같은 선언을 쓰면 같은 변수 (형식은 같아야 함)
 //   run{ ... }                   실행할 코드는 run 안에! 여러 개 쓰면 모두 동시에 실행
+//   run setCore(n){ ... }        이 run 을 n 번 코어 (0 부터) 에 묶어 실행 — PC 코어 밖이면 로그를 남기고 자동 배정 · HTML · Lite 는 코어를 묶지 않음 (그냥 run)
+//   run setMultiCore([a, b, …]){ ... }  이 run 을 고른 코어들 중에서만 실행 — PC 코어 밖 · 숫자가 아닌 번호는 로그와 함께 빼고 · 남은 게 없거나 목록에 -1 이 있으면 자동
 //                                (최상위 var 는 공유 · wait 로 순서 맞추기 ·
 //                                 한 run 에서 terminate/오류가 나면 전부 멈춤)
 //
@@ -291,7 +293,7 @@ run{
 //   return(값)            값을 돌려주는 함수에서 그 값을 돌려주고 빠져나감 (아래 라이브러리 참고)
 //
 // ── 문법 ───────────────────────────────
-//   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래)
+//   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래) · double = float 와 같음
 //   이름 = 값;
 //   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
 //                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
@@ -410,9 +412,11 @@ run{
 //   jaw.nowYear · jaw.nowMonth · jaw.nowDate   연 · 월 (1 ~ 12) · 일 (1 ~ 31) → int
 //   jaw.nowDay                      요일 → int (0 일 · 1 월 · 2 화 · 3 수 · 4 목 · 5 금 · 6 토)
 //   jaw.nowHour · jaw.nowMinute · jaw.nowSecond · jaw.nowMilli   시 (0 ~ 23) · 분 · 초 · 밀리초 (0 ~ 999) → int
-//   jaw.nowTime                     1970-01-01 UTC 부터의 초 → float (소수 = 밀리초 · 시간 재기에)
+//   jaw.nowTime                     1970-01-01 UTC 부터의 초 → float (소수 = 1 초 아래 · EXE · HTML 은 마이크로초까지 고르게 · 시간 재기에)
 //   jaw.nowUtc                      지금 쓰는 시차 (시간) → float — 처음에는 이 컴퓨터의 시간대 (한국 = 9 · 내보낸 HTML · APK 는 브라우저의 시간대)
 //   jaw.timeSetUtc(시간);           그 뒤의 nowYear ~ nowSecond · nowDay 를 UTC+시간 으로 (-14 ~ 14 · 9 = 한국 · 5.5 = 인도 · nowTime · nowMilli 는 그대로)
+//   jaw.setFps(n);                초당 프레임 (1 ~ 1000 · 기본 60) — 그리기 · oje.waitF / 프레임 기다리기 · 누름 판정이 모두 이 빠르기 · 모니터 주사율 (예: 165 Hz) 보다 높이면 주사율까지 · 움직임은 jaw.now 로 시간에 맞추면 빠르기와 상관없이 같음
+//   jaw.setMaxCore(n);            (변수 자리 = Use 와 run 사이에만) 엔진이 나눠 쓰는 최대 코어 수 (본 스레드 포함) — 나눠 도는 일: 지형 그림 굽기 · Fluwery 물 계산 · 물 겉면 만들기 · optix 그림자 첫 계산 · 그 밖의 명령 · run 은 OS 가 자동 배정 — 0 = 자동 (PC 코어 수 · 8 까지) · PC 코어보다 크면 PC 코어 수 · HTML 은 늘 1
 //                                   · 클라이언트의 jaw.nowUtc 를 서버로 보내 그 사람의 시각으로 찍을 수도 있음
 //   읽을 때마다 새로 읽음 · 문자열 안에서도: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("글자");          클립보드에 글자를 넣음 (EXE · HTML · APK)
@@ -423,6 +427,7 @@ run{
 //   jaw.setInput("");              입력 줄을 바꿈 (보통 "" 로 비움) · inputDone 을 0 으로 — Enter 뒤에는 이것을 부를 때까지 더 받지 않음
 //                                   · Ctrl+V 붙여넣기 · Ctrl+C 입력 줄 복사 · 예) if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
 //   jaw.Lang                       게임을 켠 사람의 언어 → string — ko · en · ja · zh-CN · zh-TW · 그 밖은 앞 부분 (fr · de …) · 예) if [jaw.Lang == "ko"]{ print("안녕"); }
+//   jaw.maxCore                    지금 쓰는 코어 수 → int (jaw.setMaxCore 로 정한 값 · 자동이면 고른 수)
 //   예: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("주말"); }
 //
 // ── 네트워크 · 서버 · 웹 API → Zerver.jbl (Use Zerver call zer;)
@@ -659,6 +664,7 @@ run{
 //   dis.enableScreenScale();     다시 켜기 (기본은 켜짐)
 //   dis.setResol(720);          해상도 — 화면의 짧은 쪽을 그 단위 수로 (긴 쪽은 화면 비율대로 · 위치 · 크기 · 마우스 · displayX/Y 모두) · 0 = 화면에 맞춤 (기본) · 16 ~ 100000
 //   dis.setDisplayColor("#hex"); 디스플레이 색을 헥스코드로 설정 ("#000", "#1e90ff")
+//   dis.setVsync(bit); 화면 주사율 맞춤 (vsync) 켜기 · 끄기 (기본 true · false = jaw.setFps 만큼 그림 · HTML 은 브라우저 주사율 그대로) · oje.setVsync 도 같음
 //   dis.setFont("경로.ttf");      글자 오브젝트(dis.setText)의 글꼴을 바꿈 — 모든 글자가 새 글꼴로 (.ttf 만)
 //                                · 글꼴은 불러오기 · 끌어다 놓기로 프로젝트에 넣음 (파일 목록에서 누르면 미리보기)
 //                                · Magellan 을 쓰면 mag.importFile("fonts/a.ttf") save as ("a"); 로 붙인 이름도 됨: dis.setFont("a");
@@ -1466,6 +1472,10 @@ run{
 //   jook.setTrigger([x, y, z], [가로, 높이, 깊이], "id", hold);
 //                                    부딪히지 않는 판정 상자 — 다른 몸이 겹치면 obj.id.IsTrigged = 1 · obj.id.TriggedId = 그 id
 //                                    · hold false = 겹친 동안만 1 · true = obj.id.IsTrigged = 0; 으로 풀 때까지 1
+//   jook.setPolygon("id", "hull" | "mesh");   (0.10.1) 3D 모델 모양 그대로의 움직이지 않는 몸 — "hull" = 볼록 껍질 (빠름)
+//                                    · "mesh" = 삼각형 그대로 (오목한 곳 · 굴 · 다리 아래도 · 느림) · 모델을 옮기거나 돌리면 따라감
+//   jook.setPolyTrigger("id", "hull" | "mesh", hold);
+//                                    같은 모양의 판정 몸 — 부딪히지 않고 obj.id.IsTrigged · TriggedId 만 (setTrigger 와 같음)
 //
 // ── 움직임 ─────────────────────────────
 //   jook.setVelocity("id", [x, y, z]); 속도 · jook.setVelocityX / Y / Z("id", 값) 은 한 축만
@@ -1476,6 +1486,7 @@ run{
 //   jook.setAnchorObj("id", true);    코드로만 움직이는 몸 — 물리가 옮기지 않고 (중력 · 부딪힘 X) setModelPos · moveEase 로 옮긴 빠르기로
 //                                    다른 몸을 밀고 실어 나름 (발판 · 문 · 승강기) · false = 풀기 (그 빠르기로 이어서 움직임)
 //   jook.setGravity(배율);            중력 배율 — 1 = 9.8 단위/초² (처음) · 0 = 무중력 · 음수 = 위로
+//   jook.setOccludedStatic(true);     카메라에서 벽 (움직이지 않는 상자) · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 — 가린 몸끼리 · 가린 몸과 보이는 몸 사이는 계산하지 않아 빠름 (처음 true · 끄려면 false · 가운데와 윗면이 둘 다 막히면 가림 · 공 · 폴리곤은 가리개가 아님)
 //   jook.setBoxVisible(true);         몸 테두리 보이기 (초록 · 트리거는 노랑)
 //
 // ── 머티리얼 · 무게 중심 (회전 물리) ──
@@ -1634,7 +1645,7 @@ run{
 // Fluwery — obJector 의 액체 (읽기 전용 설명서 · 0.9.3c · 0.9.6)
 // 기본 (0.9.6) 은 가벼운 높이장 (물결 · 부력) 이고, fl.setMode 로 입자 (PBF = 위치 기반 유체 · 튀고 쏟아짐) 나 보이기만 하는 액체로 바꿉니다.
 // 표면은 매끈한 3D 모델로 그려집니다.
-// 지금은 3D 만입니다 — 같은 파일에 Use obJector 가 있어야 합니다. 벽 · 바닥 · 물건은 jook 몸이고 액체와 서로 밉니다.
+// jook 의 하위 라이브러리입니다 (obJector → jook → Fluwery · 3D 만) — 같은 파일에 Use obJector 와 Use jook 이 있어야 합니다. 벽 · 바닥 · 물건은 jook 몸이고 액체와 서로 밉니다.
 //
 // ── 사용 ───────────────────────────────
 //   Use obJector call oje;
@@ -1663,6 +1674,10 @@ run{
 //   fl.setAutoSimplify(거리);        거리 단순화 (모든 액체 · 기본 25 · 0 = 끔): 카메라에서 액체 상자까지 거리 넘으면 한 단계 (particle → height → visual)
 //                                    · 2 배 넘으면 두 단계 아래 · 거리의 0.9 배 안으로 오면 돌아옴
 //   fl.setAutoSimplify("id", 거리);  그 액체만 (전체 값보다 먼저 · 0 = 그 액체는 끔)
+//   fl.setClarity("id", 보이는거리);  유체 투명도 (0 = 끔 · 기본 0): 물속을 지난 길이 L 만큼 물색으로 흐려집니다 (1 − e^(−3L/거리) · 거리만큼 지나면 95 %)
+//                                    · 물 위에서 보면 얕은 곳은 바닥이 비치고 깊을수록 물색 · 물속에 들어가면 물속 안개 (배경도 물색) · 물 밖은 굴절 창 안으로만 보임
+//                                    · 수면은 비스듬히 볼수록 덜 비침 (프레넬) · GL 은 픽셀마다 · 기본 그리기는 꼭짓점마다 (큰 면은 물가에서 잘게 나눠 근사)
+//                                    · 예: examples/forest 의 호수 (fl.setClarity("lake", 25))
 //   fl.mode("id")                    값 · 지금 쓰는 방식 (string · 거리 단순화 뒤 · 없으면 "")
 //   · 크기 0 (붓기로만 채우는 액체) 은 늘 particle · height · visual 의 fl.count = 부피 ÷ 간격³ + 날고 있는 물방울 (particle 과 같은 셈)
 //   · height · visual 은 입자 수 한도가 없습니다 (큰 호수도 됨) · height 의 계산 격자는 거칠고 그림은 곱게 나눠 매끈하게 그립니다
@@ -1769,7 +1784,7 @@ run{
 //
 // ── 안 되는 PC ──────────────────────────
 //   OpenGL 3.3 이 안 되거나 GPU 창을 만들 수 없으면 원래 그리기로 그대로 실행됩니다 (오류 없음 · --log 에 이유를 남김).
-//   HTML · APK (jdh build html · apk) 와 JawBreaker Lite 는 원래 그리기 그대로입니다 (glm.setGL 은 무시됨).
+//   HTML · APK (jdh build html · apk) 는 WebGL2 로 GPU 3D 를 그립니다 (WebGL2 가 없는 브라우저는 원래 그리기). JawBreaker Lite 는 원래 그리기 그대로입니다 (glm.setGL 은 무시됨).
 //   메모리를 20 ~ 60 MB 더 씁니다 (그래픽 드라이버).
 //
 // ── 예 ────────────────────────────────
@@ -1943,5 +1958,190 @@ run{
 //           if [pj.isClicked("like")]{ n = n + 1; pj.setText("like", "♥ 좋아요 %n%"); }
 //           jaw.wait(30);
 //       }
+//   }
+```
+
+## 부록 · Terra
+
+```jb
+// Terra — 지형 내장 라이브러리 (jook 의 하위 — obJector → jook → Terra · 읽기 전용 설명서) · 높이 + 겹 텍스쳐 · jook 충돌 (0.10.1)
+//   Use obJector call oje;
+//   Use jook call jook;
+//   Use Terra call tra;          (obJector · jook 을 먼저 Use · 3D 만 · Lite 에는 없음)
+//
+// ── 만들기 (pos = 지형 상자의 가운데 · 크기 [가로, 높이, 깊이] · 같은 id 로 또 부르면 새로 만듦) ──
+//   tra.setTerrain(pos, [w, h, d], "id", "높이.png");          회색 그림 = 높이 (검정 = 바닥 · 흰색 = 맨 위) · 8 · 16 비트 · 그림 크기 = 격자 (한도 넘으면 줄임)
+//   tra.setTerrainNoise(pos, [w, h, d], "id", [칸x, 칸z], 씨앗, 거칠기);   펄린 잡음 언덕 (칸 1 ~ 한도 − 1 · 거칠기 0 ~ 1 · 같은 씨앗 = 같은 땅)
+//   tra.setTerrainFlat(pos, [w, h, d], "id", [칸x, 칸z]);      평평한 땅 (높이 0 = 상자 바닥) — 아래 붓으로 깎고 쌓음
+//   tra.setTerrainLimit(n);                  한 변의 꼭짓점 (= 높이 그림 픽셀) 수 한도 (17 ~ 4097 · 기본 1025 · 그 뒤에 만드는 지형부터 · 클수록 메모리 · 그리기 부담)
+//
+// ── 코드로 깎기 ([x, z] = 세계 좌표 · 반지름 안에서 가운데가 가장 세고 가장자리로 부드럽게 줄어듦) ──
+//   tra.raise("id", [x, z], 반지름, 양);        올림 (음수 = 내림) · 상자 높이 밖으로는 안 나감
+//   tra.flatten("id", [x, z], 반지름, y);       세계 높이 y 쪽으로 평평하게
+//   tra.smooth("id", [x, z], 반지름, 세기);     둘레와 평균 (세기 0 ~ 1)
+//   tra.setHeight("id", [x, z], y);            가장 가까운 꼭짓점 하나의 높이 (세계 y)
+//
+// ── 텍스쳐 겹 (1 ~ 8 · 겹 1 = 바탕) ──
+//   tra.addLayer("id", 번호, "그림.png", 반복);          반복 = 그림 한 장이 덮는 세계 단위
+//   tra.setLayerRule("id", 번호, [y0, y1], [경사0, 경사1]);   세계 높이 y0 ~ y1 · 경사 (도 · 0 = 평지 · 90 = 벽) 안에서 그 겹이 덮음 (가장자리는 부드럽게 · 번호가 큰 겹이 위)
+//   tra.setSplatMap("id", "splat.png");        R G B A = 겹 1 ~ 4 의 몫 (지형 전체에 늘림 · 규칙 위에 덮음)
+//   tra.paint("id", 번호, [x, z], 반지름, 세기);   그 겹을 칠함 (세기 0 ~ 1 · 맨 위에 덮음)
+//   tra.setTerrainColor("id", "#7a6a50");      겹이 없을 때의 색 (그림을 못 읽은 겹도 이 색)
+//
+// ── 심기: 나무 · 덤불 · 바위 (흩뿌리기 · 0.10.1) ──
+//   tra.addScatter("id", "종류", 모델, 개수, 씨앗);   모델 = 기본 모델 "pine" (소나무) · "oak" (활엽수) · "bush" (덤불) · "rock" (바위)
+//                                    · 현실적인 나무 "realoak" (참나무) · "realbirch" (자작나무) · "realpine" (소나무) · "realbush" (덤불)
+//                                      = 갈라지는 가지 + 나무껍질 · 잎 텍스쳐 (내장 에셋) · 가까우면 자세히 (~2400 삼각형) · 멀면 간단한 판 · 아주 멀면 8 방향에서 미리 그린 그림 한 장 (삼각형 2 개 · 내장 나무 · 덤불 · 바위 · 눕히지 않은 것만)
+//                                    · 3D 모델 id (그 크기 · 색 · 텍스쳐를 본뜸) · 모델 파일 (.obj · .gltf · .glb · .stl · .ply)
+//                                    · 개수 0 ~ 5000 · 같은 씨앗 = 늘 같은 자리 · 같은 종류로 또 부르면 다시 심음
+//                                    · 심은 것은 보통 3D 모델 — id = <지형>_<종류>_<번호> (예: land_pine_3) · 기본 모델은 색이 조금씩 다름
+//                                    · 심은 것은 면 오브젝트 (id_1 …) 를 따로 만들지 않음 — 면 색 · 텍스쳐는 같은 종류끼리 함께 씀 (메모리 절약 · 하나만 칠하려면 oje.setModel 로 따로 만든 모델을 씀)
+//   tra.setScatterRule("id", "종류", [y0, y1], [경사0, 경사1], [배율0, 배율1]);
+//                                    세계 높이 · 경사 (도) 안에만 심고 크기는 배율 사이에서 고름 → 바로 다시 심음 (처음 = 높이 전부 · 경사 0 ~ 35 · 배율 0.8 ~ 1.2)
+//   tra.setScatterCollider("id", "종류", 종류);   0 없음 · 1 단순화 (상자 하나 · 처음) · 2 약한 단순화 (높이별 상자 여러 개)
+//                                    · 3 사실화 (볼록 껍질 · jook.setPolygon "hull") · 4 극사실화 (삼각형 그대로 · "mesh") — 모두 움직이지 않는 몸
+//                                    · 현실적인 나무 (real…) 의 콜라이더는 줄기만 (잎 · 곁가지는 지나감)
+//   tra.plant("id", "종류", [x, z]);        그 자리에 하나 더 (규칙과 상관없이 · 땅 높이에 맞춤)
+//   tra.clearScatter("id", "종류");         그 종류를 모두 지움
+//   tra.clearArea("id", [x, z], 반지름);   공터 — 그 안의 흩뿌린 것 (모든 종류) 을 지우고 풀을 없앰 (가장자리 부드럽게) · 뒤에 addScatter · setScatterRule 로 다시 심어도 비워 둠 (plant 는 그대로 심음) · 집 · 길 · 마당 자리에
+//
+// ── 오브젝트로 깎기 (0.10.1) ──
+//   tra.polyBrush("id", "오브젝트", "종류", [폭, 값], 부드러움, "곡선");
+//                                obJector 3D 오브젝트 (상자 · 구 · setShape · 모델 무엇이든) 의 모양으로 지형을 바꿈 — 위에서 내려다본 발자국 안은 오브젝트 면에 맞추고 둘레는 비탈로 이음
+//                                · "cut"   파기: 땅을 오브젝트 밑면까지 내림 (웅덩이 · 굴 입구 · 길 파기) — 값 = 더 깊이
+//                                · "fill"  쌓기: 땅을 오브젝트 윗면까지 올림 (둔덕 · 둑 · 단) — 값 = 더 높이
+//                                · "seat"  앉히기: 땅을 밑면에 꼭 맞춤 = 높은 쪽은 깎고 낮은 쪽은 쌓음 (산비탈 집터 · 기운 길 · 다리 끝) — 값 = 위아래로 옮김
+//                                · "stamp" 찍기: 오브젝트 두께 × 값 만큼 땅에 더함 (음수 = 뺌 · 바위 자국 · 글자 · 무늬)
+//                                · "set"   맞추기: 땅을 오브젝트 윗면에 꼭 맞춤 = 모자란 곳은 채우고 넘치는 곳은 깎음 (블럭 모양 그대로 땅 만들기 · 성벽 · 돌계단 · 평평한 마당) — 값 = 위아래로 옮김
+//                                · 폭 = 둘레 비탈 폭 (세계 단위) · 부드러움 0 ~ 1 = 폭에 곱함 — 0 은 비탈 없이 직각 (계단 · 블록 모양) · 1 은 폭 전부를 곡선으로
+//                                · 곡선 = 비탈 모양: "linear" 곧게 · "smooth" S 자 (위아래 둥글게) · "in" 가장자리 쪽이 완만 · "out" 바깥 쪽이 완만 · "round" 둥근 어깨
+//                                · 발자국 안의 흩뿌린 것 (나무 · 바위) 은 지우고 · 비탈 위의 것은 땅을 따라 옮김 · 오브젝트는 그대로 남음 (필요 없으면 oje.removeObj)
+//                                · 예) oje.setCube([x, y, z], [12, 0.2, 10], "pad", "#fff"); tra.polyBrush("land", "pad", "seat", [7, 0], 1, "smooth"); oje.removeObj("pad");
+//
+// ── 내장 에셋 (0.10.1) ──
+//   그림 경로 자리에 "terra/<이름>.png" 를 쓰면 파일 없이 엔진이 만든 그림을 씀 (addLayer · addGrass · 모델 텍스쳐 등 그림을 받는 곳 어디나)
+//   · 프로젝트에 같은 경로의 파일이 있으면 그 파일이 먼저 · 256 × 256 · 지형 그림은 이음매 없음
+//   지형: grass (풀밭) · dirt (흙) · mud (진흙 · 자갈) · sand (모래 물결) · rock (금 · 이끼) · snow (눈) · gravel (자갈) · forest (낙엽 덮인 숲 바닥)
+//   나무: bark (나무껍질) · birchbark (자작나무 껍질) · leaves (잎 묶음 · 투명) · birchleaves · needles (바늘잎)
+//   풀: blade (풀잎 묶음 · 투명)
+//   구조물: logs (가로 통나무 4 줄) · planks (세로 널빤지) · shingles (너와 지붕 · 이끼) · stone (막돌 + 회반죽) — 한 장 = 1.4 단위쯤 · 텍스쳐는 되풀이되지 않으므로 면을 칸으로 나눠 입힘 (mag.importFile("terra/logs.png") save as ("terra/logs.png"); 로 이름을 붙인 뒤 mag.setObjTexture("id_k", …) · 예제 cabin)
+//   예: tra.addLayer("land", 1, "terra/grass.png", 6);
+//
+// ── 풀 (0.10.1) ──
+//   tra.addGrass("id", 겹, "풀.png", 촘촘함, [키0, 키1]);   그 겹이 덮은 만큼 풀이 자람 · "" = 기본 풀잎 · 촘촘함 = 1 제곱 단위마다 포기 수 (0 ~ 50 · 0 = 뺌)
+//   · 절벽 · 벽면에도 풀이 남: 포기 수는 위에서 본 넓이가 아니라 겉면 넓이로 셈 · 가파른 곳의 풀잎은 벽 바깥쪽으로 기울어 자람 (tra.paint 로 벽에 겹을 칠하면 됨)
+//                                    · 풀 그림은 아래가 뿌리 · 투명한 곳은 비침 · 같은 겹으로 또 부르면 바꿈 (겹마다 하나 · 8 개까지)
+//   tra.setGrassWind("id", [dx, dz], 세기);   바람 방향 · 세기 0 ~ 1 (0 = 멈춤)
+//   tra.setGrassRange("id", 거리);          빽빽한 풀 거리 (처음 50) — 그 너머 GL 8 배 · 기본 그리기 3 배까지 멀수록 포기를 줄이고 넓게 그려 땅을 덮은 채 보임 (끝 15% 에서 사라짐 · 프레임 한도를 넘으면 빽빽한 거리가 저절로 줄어들고 · 남으면 끝까지 늘어남) · 풀이 자라는 겹의 땅은 풀잎 색 쪽으로 칠해짐 · 풀이 일정 이상 덮인 땅은 빽빽한 거리의 0.5 → 2 배 사이에서 점점 풀색으로 (멀리서도 풀밭)
+//   tra.setGrassColor("id", 겹, "#색");      그 겹의 풀 전체 색 (곱하기 · "#ffffff" = 그림 그대로) · 땅 색도 따라감
+//   tra.setGrassHeight("id", 겹, [키0, 키1]);  그 겹의 풀 키를 바꿈 (위치 단위 · 이미 난 풀도 바로)
+//   tra.tintGrass("id", [x, z], 반지름, "#색", 세기);   그 자리 풀만 색 쪽으로 (세기 0 ~ 1 · 가장자리는 부드럽게 · "#ffffff" = 되돌림)
+//   tra.scaleGrass("id", [x, z], 반지름, 배율);         그 자리 풀만 키 배율 쪽으로 (0 = 풀 없음 · 1 = 그대로 · 4 까지)
+//   · 풀은 그리기만 (부딪히지 않음) · 한 화면에 GL 16000 포기 · 기본 그리기 3000 포기까지 (가까운 곳부터)
+//
+// ── 식 (값) ──
+//   tra.heightAt("id", [x, z])    (float) 그 자리의 땅 높이 (세계 y · 지형 밖은 가장자리 값)
+//   tra.slopeAt("id", [x, z])     (float) 그 자리의 경사 (도)
+//   tra.scatterCount("id", "종류")   (int) 심은 개수
+//
+// ── 충돌 · 그리기 ──
+//   · jook 의 상자 · 공 (setBox · setBall) 이 지형 위에 서고 굴러감 (지형은 움직이지 않는 몸) · wakppuBall · Fluwery · SteamFunk 와는 부딪히지 않음
+//   · 32 칸 조각마다 먼 곳은 성기게 (LOD) · 이음매는 치마로 가림 · 겹은 조각마다 한 장의 텍스쳐로 미리 섞어 그림 (가까울수록 선명)
+//   · 기본 그리기 (소프트웨어) 에서는 지형을 먼저 그리고 언덕 뒤에 완전히 가린 모델은 그리지 않음 · glm.setGL() 이면 깊이 버퍼
+//   · 화면 밖 · 1 픽셀보다 작은 모델은 그리지 않음 · 먼 나무 · 바위는 저절로 간단한 모양 · 가파른 곳은 세 방향에서 비춘 텍스쳐 (늘어나지 않음)
+//   · 넓은 지형 · 나무 수천 그루는 glm.setGL() 을 권장함 (텍스쳐끼리 모아 한 번에 그림) — 예제 examples/mountain (3 km · 큰 산 · 나무 1 만 그루)
+//   · 안개: oje.setExRender(n) — n 밖부터 배경색으로 흐려지고 2n 밖은 그리지 않음 (먼 산줄기가 겹겹이 옅어지고 빨라짐) — 예제 examples/forest (숲 산 · 호수 · 안개)
+//
+// ── Emulator 「지형 붓」 (편집 칸 · 실행 중) ──
+//   · 「지형 붓」 체크 → 게임 화면을 왼쪽 단추로 끌면 올리기 · 내리기 · 평평하게 (누른 곳 높이) · 부드럽게 · 칠하기 (겹 번호)
+//   · 「지형 저장」 = 프로젝트의 terrain 폴더에 <id>-height.png (16 비트) + (칠했으면) <id>-splat.png 를 쓰고
+//     tra.setTerrain(…) · tra.setSplatMap(…) 줄을 클립보드에 복사함 → 코드의 setTerrainNoise / setTerrainFlat 줄을 바꾸어 붙여 넣음
+//   · 스플랫 그림은 겹 1 ~ 4 만 담음 (겹 5 ~ 8 의 칠은 저장되지 않음)
+//
+// ── 동굴 (0.10.1 · 3D 칸을 파냄 · 땅 겉을 뚫으면 입구 · 벽 · 바닥 · 천장은 jook 충돌) ──
+//   tra.addCave("지형", "동굴", 칸);            지형 안에 동굴 (칸 = 칸 크기 0.1 ~ 8 · 작을수록 매끈 · 같은 id 로 또 부르면 비움)
+//   tra.addCave("", "동굴", 칸);                바위 월드: 지형 없이 어디나 바위 — 그 안을 파냄 (바깥 풍경과 섞지 않는 동굴 게임용)
+//   tra.addRockCave("동굴", [가운데], [w, h, d], 칸);   바위 덩어리 하나 (상자 안만 바위 · 밖은 공기라 다른 장면과 섞을 수 있음)
+//   tra.caveTunnel("동굴", [[x, y, z], …], 반지름, 거칠기);   점들을 잇는 굴 (거칠기 0 ~ 1 = 벽의 울퉁불퉁함)
+//   tra.caveRoom("동굴", [x, y, z], [rx, ry, rz], 거칠기);    바닥이 평평한 방
+//   tra.cavePiece("동굴", "종류", [x, y, z], [w, h, d], 돌림y);   조각: room hall tunnel shaft ramp dome box pillar (pillar = 메움)
+//   tra.caveCarve("동굴", "오브젝트", "cut | fill", 부드러움);     obJector 오브젝트 모양 그대로 파기 / 메우기 (오브젝트는 남음 · fill 은 땅 위에도 바위를 덧붙임)
+//   tra.caveSystem("동굴", [가운데], [w, h, d], 씨앗, [큰 방 수, 갈래 수], [굴 반지름 min, max]);
+//                                    거대 동굴: 큰 방들을 구불구불한 굴로 잇고 고리 · 막다른 갈래 · 넓은 방엔 돌기둥 (첫 큰 방 = 가운데 · 같은 씨앗 = 같은 동굴)
+//   tra.caveSpikes("동굴", 씨앗, 개수, [길이 min, max]);   종유석 (천장) · 석순 (바닥) · 서로 닿으면 돌기둥 (같은 씨앗 = 같은 자리)
+//   tra.setCaveTexture("동굴", "wall | floor | ceiling", "그림", 반복);   면 방향별 텍스쳐 ("" = 색만)
+//   tra.saveCave("동굴", "파일.cave", [lo], [hi]);   상자와 겹치는 조각만 파일로 (나눠 저장 · 같은 실행에서 loadCave 로 다시 읽을 수 있음)
+//   tra.dropCave("동굴", [lo], [hi]);           상자와 겹치는 조각을 비움 (먼 구역 내려놓기 → 나중에 loadCave)
+//   tra.loadCave("동굴", "terrain/동굴.cave");   저장한 동굴 불러오기 (파일에 든 조각은 파일 값으로)
+//   tra.caveAt("동굴", [x, y, z])     → int    그 자리가 파낸 공기면 1
+//   tra.cave.동굴.rooms               → list   큰 방 가운데 [[x, y, z], …] (caveSystem · caveRoom)
+//   tra.cave.동굴.roomSizes           → list   큰 방 크기 [[rx, ry, rz], …]
+//   tra.cave.동굴.roomCount           → int    큰 방 수
+//   · 보이지 않는 동굴 조각 · 바위 뒤 물체는 그리지 않음 (동굴 안에서는 입구가 보일 때만 바깥 지형)
+//   · 동굴 안을 어둡게 하고 횃불 · 손전등으로 밝히려면 optix (Use optix call opx;) 를 씀
+//   · Emulator 편집 칸 「지형 붓」 의 「동굴 파기 · 메우기」 → 「지형 저장」 = <동굴>.cave + tra.loadCave 줄
+//
+// ── 예 ──
+//   Use jawbreaker call jaw;
+//   Use obJector call oje;
+//   Use jook call jook;
+//   Use Terra call tra;
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       oje.orbitCamera(0, 35, 90);
+//       tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
+//       tra.addLayer("land", 1, "terra/grass.png", 4);
+//       tra.addLayer("land", 2, "terra/rock.png", 6);
+//       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // 가파른 곳 = 바위
+//       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
+//       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
+//       tra.addScatter("land", "pine", "realpine", 60, 1);
+//       tra.setScatterRule("land", "pine", [-100, 100], [0, 30], [0.7, 1.3]);
+//       tra.addGrass("land", 1, "", 6, [0.5, 1.1]);
+//       tra.setGrassWind("land", [1, 0.4], 0.25);
+//   }
+```
+
+## 부록 · optix
+
+```jb
+// optix — 빛 (obJector 의 하위 · 읽기 전용 설명서 · 0.10.1)
+// 점광 · 방향광 (손전등 · 스포트라이트) 과 그림자 광선. 3D 만 · Lite 에는 없음.
+//
+// ── 사용 ───────────────────────────────
+//   Use obJector call oje;
+//   Use optix call opx;          (obJector 를 먼저 Use)
+//
+// ── 빛 ────────────────────────────────
+//   opx.setLight([x, y, z], 세기, "#색");                     점광 — 사방으로 (세기 1 = 횃불 하나쯤 · 닿는 거리 ≈ 24 × √세기)
+//   opx.setLight([x, y, z], 세기, "#색", [dx, dy, dz], 각도);   방향광 — 그 방향으로 원뿔 (각도 = 원뿔 전체 각 0 ~ 180 · 가장자리는 부드럽게)
+//   opx.setLight([x, y, z], 세기, "#색", "id", 각도);           방향광 — 그 오브젝트 쪽을 겨눔 (오브젝트가 움직이면 따라감)
+//   opx.clearLights();                                        빛 모두 지우기
+//   · 빛은 한 장면에 64 개까지 · 부를 때마다 하나씩 더해짐
+//   · 빛이 하나라도 있으면 동굴 (Terra) 안은 입구에서 멀수록 어두워짐 — 횃불 · 손전등으로 밝힘
+//   · 예전 oje.setObjLight 는 레거시 (그대로 동작 · 새 코드는 opx.setLight)
+//
+// ── 그림자 광선 ─────────────────────────
+//   opx.setRayTrace(true);        빛과 면 사이를 광선으로 확인해 가려진 곳은 그 빛을 받지 않음 (false = 끔 · 기본 끔)
+//   · 꼭짓점마다 빛 쪽으로 광선 하나 (화소마다 아님 · 반사 · 튕긴 빛 없음) — 그림자 경계는 꼭짓점 간격만큼 부드러움
+//   · 가리는 것: 동굴 바위 · 지형 · 오브젝트 (움직이는 오브젝트도)
+//   · 최적화: 움직이지 않는 오브젝트는 격자에 넣어 두고 결과를 저장 · 움직이는 오브젝트는 지나갈 범위를 미리 잡아 그 안을 지나는 광선만 매 프레임 다시 확인
+//   · 첫 화면은 저장을 만드느라 느릴 수 있음
+//
+// ── 예 ────────────────────────────────
+//   Use obJector call oje;
+//   Use jook call jook;
+//   Use Terra call tra;
+//   Use optix call opx;
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       tra.addCave("", "deep", 0.5);
+//       tra.caveRoom("deep", [0, 0, 0], [10, 5, 10], 0.3);
+//       opx.setRayTrace(true);
+//       opx.setLight([0, -2, 0], 1, "#ff9a3c");                         횃불
+//       opx.setLight([-6, 0, -6], 2, "#dfe8ff", [1, -0.3, 1], 30);        손전등
+//       oje.setCamera([-6, 0, -8], [0, -2, 0]);
 //   }
 ```

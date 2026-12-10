@@ -117,7 +117,7 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   // Fluwery (0.9.4 · 액체) — CI 의 FluGame · FluNoLib 와 같은 줄
   lg=await runWait('Flu',fx('flu-main.jb'),{'flu-bad.jb':fx('flu-bad.jb'),'flu-bad2.jb':fx('flu-bad2.jb')},15000);
   want(lg,'Fluwery',['flu count 1280','flu float 1 sink 1','flu pour 1 stop 1 none 0','flu bad 11','flu ok']);ok(lg.some(x=>x.includes('입자 간격은 0.03 ~ 1')),'Lite Fluwery: spacing 2');ok(lg.some(x=>x.includes("액체 'nope'")),'Lite Fluwery: pour on a missing liquid');
-  lg=await runMain('FluNoLib',fx('flu-nolib-main.jb'),{});ok(lg.some(x=>x.includes('Fluwery 는 지금은 obJector')),'Lite Fluwery: without obJector');
+  lg=await runMain('FluNoLib',fx('flu-nolib-main.jb'),{});ok(lg.some(x=>x.includes('Fluwery 는 jook (obJector 하위)')),'Lite Fluwery: without obJector');
   // SteamFunk (0.9.4 Lite · 기체 · 격자) — CI 의 SfkGame · Sfk3Game · SfkNoLib 와 같은 줄
   lg=await runWait('Sfk',fx('sfk-main.jb'),{'sfk-bad.jb':fx('sfk-bad.jb'),'sfk-bad2.jb':fx('sfk-bad2.jb')},12000);
   want(lg,'SteamFunk 2D',['sfk rise 1 lid 1 side 1','sfk push 1 heavy 1','sfk fade 1 none 0','sfk bad 11','sfk ok']);ok(lg.some(x=>x.includes("기체 'nope' 이(가) 없습니다")),'Lite SteamFunk: emit on a missing gas');

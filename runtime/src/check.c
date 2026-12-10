@@ -36,7 +36,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define BOX_ID "jook"      /* obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) */
 #define SFK_ID "SteamFunk"   /* 기체 (연기 · 증기 · 불꽃 · 격자 · DisPlayer · obJector 하위 · 이름은 사용자) */
 #define GLM_ID "GLManager"   /* (0.9.7) glm.setGL(); = 프로젝트 전체의 3D 를 GPU (OpenGL) 로 · 안 되는 PC 는 원래 그리기 · 이름은 사용자 */
-#define FLW_ID "Fluwery"     /* 액체 (0.9.3c · obJector 하위 · PBF 입자 · 이름은 사용자) */
+#define FLW_ID "Fluwery"     /* 액체 (0.9.3c · 0.10.1 부터 jook 하위 · PBF 입자 · 이름은 사용자) */
 #define KEF_ID "KefRame"     /* 키프레임 · 애니메이션 · 뼈 (wakppuBall 의 하위 · Use KefRame call kef;) */
 #define WAK_ID "wakppuBall"  /* 말랑함 (0.9.3c · DisPlayer · obJector 하위 · 머티리얼 다섯째 칸을 받게 함) */
 #define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (0.9.2 · SeongBin 대신 · 같은 이름 + 3D) */
@@ -44,7 +44,9 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
 #define LM_ID "Locmitt"   /* 같은 게임끼리 주고받기 (0.10.0 · Use Locmitt call lm; · locmitt.c · EXE · HTML · APK) */
 #define OPX_ID "optix"      /* 빛 (0.10.1 · obJector 하위 · 이름은 사용자 · 옛 oje 빛은 레거시) */
-#define TRA_ID "Terra"      /* 지형 (0.10.1 · obJector 하위 · terra.c · 이름은 사용자) */
+#define TRA_ID "Terra"      /* 지형 (0.10.1 · jook 하위 (obJector → jook → Terra) · terra.c · 이름은 사용자) */
+#define TRA_NEED "Terra 는 jook (obJector 하위) 의 하위 라이브러리라 이 파일에 'Use obJector call 별칭;' 과 'Use jook call 별칭;' 도 필요합니다"
+#define FLW_NEED "Fluwery 는 jook (obJector 하위) 의 하위 라이브러리라 이 파일에 'Use obJector call 별칭;' 과 'Use jook call 별칭;' 도 필요합니다"
 #define PJ_ID "PageJaw"   /* 웹페이지 만들기 (0.10.0a · Use PageJaw call pj; · page.c · 이름은 사용자) */
 #define ZER_ID "Zerver"   /* 네트워크 · 서버 (엔진 1.8 · Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (M_JAW · peer.c) */
 typedef struct { const char *name; int n; int p[6]; } Spec;
@@ -606,6 +608,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->sfQ = 1; return e->ty = TY_FLOAT;
         }
         int trv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), TRA_ID);
+        if ((trv || (e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), FLW_ID))) && (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID))) E(e, "%s", trv ? TRA_NEED : FLW_NEED);   /* 값 (heightAt · count …) 도 */
         if (trv && !strcmp(e->name, "scatterCount")) {   /* (0.10.1) tra.scatterCount("id", "종류") → 심은 수 */
             if (e->args.n != 2) E(e, "'scatterCount' 은(는) 값 2개 (\"id\", \"종류\") 가 필요합니다 (받은 값: %d개)", e->args.n);
             for (int a = 0; a < 2; a++) { int pa = ex(e->args.v[a], sc, ns); if (!fit(e->args.v[a], pa, TY_STRING)) E(e->args.v[a], "scatterCount 의 값은 문자열 (지형 id · 종류) 입니다 — 받은 형식: %s", tyTxt(pa, e->args.v[a])); }
@@ -905,12 +908,12 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!strcmp(c->name, "setLight") && c->args.n != 3 && c->args.n != 5) E(c, "'setLight' 은(는) 값 3개 (점광: [x, y, z], 세기, \"#색\") 또는 5개 (방향광: … , 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
             SETSPEC(sp, M_OPX);
         } else if (!strcmp(al, TRA_ID)) {
-            if (!mod_uses_lib(M, OJE_ID)) E(c, "Terra 는 obJector (3D) 의 지형이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
+            if (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID)) E(c, "%s", TRA_NEED);   /* (0.10.1) obJector → jook → Terra */
             sp = spec(TRA_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Terra 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %sheightAt(\"id\", [x, z]) · %sslopeAt(\"id\", [x, z]) · %sscatterCount(\"id\", \"종류\"))", c->name, specList(TRA_FUNCS, pre, 0), pre, pre, pre); }
             SETSPEC(sp, M_TRA);
         } else if (!strcmp(al, FLW_ID)) {
-            if (!mod_uses_lib(M, OJE_ID)) E(c, "Fluwery 는 지금은 obJector (3D) 의 액체라 이 파일에 'Use obJector call 별칭;' 도 필요합니다 (2D 는 나중에)");
+            if (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID)) E(c, "%s", FLW_NEED);   /* (0.10.1) obJector → jook → Fluwery */
             sp = spec(FLW_FUNCS, c->name); if (sp && !strcmp(c->name, "setAutoSimplify") && c->args.n == 2) sp = &FLW_AUTO2;
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Fluwery 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %scount(\"id\") · %smode(\"id\"))", c->name, specList(FLW_FUNCS, pre, 0), pre, pre); }
             if (!strcmp(c->name, "setMode") && c->args.n == 2 && c->args.v[1] && c->args.v[1]->k == N_STR) {   /* 글자 그대로면 검사 때 */
