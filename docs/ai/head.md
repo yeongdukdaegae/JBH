@@ -43,7 +43,8 @@ main = main.jb
 | 참 · 거짓 | `true` · `false` (bit) | |
 | 조건 | `if [hp > 0]{ … } else if [hp == 0]{ … } else{ … }` | `if (hp > 0)` — 조건은 **대괄호** |
 | 조건 잇기 | `[a > 0] and [b > 0]` · `or` · `xor` · `not [c]` · `&&` `\|\|` 도 됨 | |
-| 반복 | `loop [i < 10]{ … }` · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
+| 반복 | `loop [i < 10]{ … }` · `loop [for (10)]{ … }` (10 번 · 0.10.1) · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
+| 값 바꾸기 | `k = k + 1;` · `k += 1;` (`-=` `*=` `/=` · 0.10.1) | `k++` |
 | 반복 탈출 · 처음으로 | `break();` · `return();` | `break;` · `continue;` |
 | 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ return(a + b); }` | `function` · `def` · `return a;` |
 | 값 돌려주기 | `return(값);` (괄호 필수) | `return 값;` |
@@ -76,7 +77,7 @@ main = main.jb
 ## 3. AI 가 자주 틀리는 것
 
 1. **조건에 소괄호** — `if (x > 0)` ✖ → `if [x > 0]` ✔. `loop` 도 같음.
-2. **`while` · `for` 를 씀** — 없음. `loop [조건]{ }` 를 쓰고 카운터는 직접 올림 (`k = k + 1;` · `++` · `+=` 없음).
+2. **`while` · `for (…)` 를 씀** — 없음. `loop [조건]{ }` · 횟수만큼은 `loop [for (10)]{ }` · 카운터는 `k += 1;` 또는 `k = k + 1;` (`++` 없음 · `+=` 는 0.10.1 부터).
 3. **화면을 쓰기 전에 켜지 않음** — 순서: `setDisplay();` → (`setResol(720);`) → `setupObject();` → 오브젝트 만들기.
 4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
 5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:

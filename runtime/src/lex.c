@@ -111,7 +111,7 @@ Tok *jb_lex(const char *src, const char *file, int *count) {
             size_t e; char *lk = lexLink(src, i, len, file, line, &e);
             if (lk) { PUSH(T_STR, lk, line); snprintf(t[n-1].raw, sizeof t[n-1].raw, "link"); i = e; continue; }
         }
-        static const char *TWO[] = {"==","!=","<=",">=","&&","||",NULL};
+        static const char *TWO[] = {"==","!=","<=",">=","&&","||","+=","-=","*=","/=",NULL};   /* += -= *= /= = 복합 대입 (0.10.1) */
         int two = 0;
         for (int q = 0; TWO[q]; q++) if (src[i] == TWO[q][0] && src[i+1] == TWO[q][1]) { PUSH(T_OP, jb_intern(TWO[q], 2), line); i += 2; two = 1; break; }
         if (two) continue;

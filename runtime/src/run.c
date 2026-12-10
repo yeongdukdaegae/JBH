@@ -949,9 +949,11 @@ static int runIf(Node *s, Env *env) {
     }
 }
 static int runLoop(Node *s, Env *env) {
-    double end = -1;
+    double end = -1, cnt = 0, k = 0;
     if (s->ms) end = perf_now() + evn(s->ms, env);
+    if (s->a) cnt = floor(evn(s->a, env));   /* loop [for (횟수)] — 처음에 한 번 읽음 · 0 이하 = 돌지 않음 */
     for (;;) {
+        if (s->a && k++ >= cnt) return S_OK;
         if (end >= 0 && perf_now() >= end) return S_OK;
         if (s->expr && evn(s->expr, env) == 0) return S_OK;
         int r = block(&s->body, env);
