@@ -429,6 +429,7 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @stmt	else if	snippet		else if [$0]{\n    \n}	another condition
 @stmt	loop	snippet		loop [$0]{\n    \n}	repeat while the condition is true
 @stmt	loop{}	snippet		loop{\n    $0\n}	repeat forever (leave with break)
+@stmt	loop for	snippet		loop [for ($0)]{\n    \n}	repeat a set number of times
 @stmt	var	snippet		var $0	declare a variable
 @stmt	Use	snippet		Use $0	use a library (Use name call alias;)
 @lib	jawbreaker	lib			

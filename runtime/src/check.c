@@ -1630,6 +1630,11 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         return;
     }
     case N_LOOP: {
+        if (s->a) {   /* loop [for (횟수)] */
+            int t = ex(s->a, sc, ns);
+            if (t == TY_ANY) s->a->chk = TY_INT;
+            else if (!isNum(t)) E(s->a, "loop [for (횟수)] 의 횟수는 숫자여야 합니다 (받은 형식: %s)", tyTxt(t, s->a));
+        }
         if (s->ms) {
             int t = ex(s->ms, sc, ns);
             if (t == TY_ANY) s->ms->chk = TY_INT;

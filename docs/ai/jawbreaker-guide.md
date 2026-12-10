@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.9.7 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.1 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.9.7 · 엔진 1.9.2 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦)
+> 기준: JDH 0.10.0b · 엔진 1.9.3 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦)
 
 ---
 
@@ -43,7 +43,8 @@ main = main.jb
 | 참 · 거짓 | `true` · `false` (bit) | |
 | 조건 | `if [hp > 0]{ … } else if [hp == 0]{ … } else{ … }` | `if (hp > 0)` — 조건은 **대괄호** |
 | 조건 잇기 | `[a > 0] and [b > 0]` · `or` · `xor` · `not [c]` · `&&` `\|\|` 도 됨 | |
-| 반복 | `loop [i < 10]{ … }` · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
+| 반복 | `loop [i < 10]{ … }` · `loop [for (10)]{ … }` (10 번 · 0.10.0b) · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
+| 값 바꾸기 | `k = k + 1;` · `k += 1;` (`-=` `*=` `/=` · 0.10.0b) | `k++` |
 | 반복 탈출 · 처음으로 | `break();` · `return();` | `break;` · `continue;` |
 | 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ return(a + b); }` | `function` · `def` · `return a;` |
 | 값 돌려주기 | `return(값);` (괄호 필수) | `return 값;` |
@@ -76,7 +77,7 @@ main = main.jb
 ## 3. AI 가 자주 틀리는 것
 
 1. **조건에 소괄호** — `if (x > 0)` ✖ → `if [x > 0]` ✔. `loop` 도 같음.
-2. **`while` · `for` 를 씀** — 없음. `loop [조건]{ }` 를 쓰고 카운터는 직접 올림 (`k = k + 1;` · `++` · `+=` 없음).
+2. **`while` · `for (…)` 를 씀** — 없음. `loop [조건]{ }` · 횟수만큼은 `loop [for (10)]{ }` · 카운터는 `k += 1;` 또는 `k = k + 1;` (`++` 없음 · `+=` 는 0.10.0b 부터).
 3. **화면을 쓰기 전에 켜지 않음** — 순서: `setDisplay();` → (`setResol(720);`) → `setupObject();` → 오브젝트 만들기.
 4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
 5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:
@@ -99,7 +100,7 @@ main = main.jb
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.9.7 실행기로 확인함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.0b 실행기로 확인함).
 
 ```jb
 Use jawbreaker call jaw;
@@ -194,11 +195,17 @@ run{
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
+| KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
+| PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.9.7)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.0b · 전부는 패치노트)
 
+- **0.10.0b**: 복합 대입 `k += 1;` (`-=` `*=` `/=` · 리스트 항목 · 행렬 성분 · 오브젝트 속성 · 문자열 이어 붙이기) · 횟수 반복 `loop [for (10)]{ }` · 컴파일러 1 · 2단계 (`jdh build exe · html · apk` 가 숫자만 쓰는 값 함수와 모든 `run{ }` · 함수 몸통을 C 로 · 결과는 같음 · `goTo` 가 있는 몸통 · `--debug` 는 실행기 · `--interp` = 끔).
+- **0.10.0a**: `PageJaw` — 위에서 아래로 쌓는 스크롤 웹페이지 (`pj.addTitle` · `addText` · `addButton` · `addCanvas` …).
+- **0.10.0**: `jaw.Lang` (접속한 사람의 언어) · 실시간 문법 검사.
+- **0.9.8**: `KefRame` (키프레임 · 애니메이션 · 뼈 · `wakppuBall` 의 하위).
 - **0.9.7**: `GLManager` — `glm.setGL();` 하나로 프로젝트 전체 3D 를 GPU 로 (깊이 버퍼 · 원근 보정 텍스쳐 · 안 되면 원래 그리기).
 - **0.9.6b** (시범적 기능): `jook.groupizeObj("a", "b") as ("묶음");` · `jook.separateObj("묶음");` (여러 몸을 한 강체로) · `jook.obj.id.isTouched` · Fluwery 높이장 물방울 튐.
 - **0.9.6a**: glTF (.gltf · .glb) · STL · PLY 모델 · 예제 `examples/arcade`.
@@ -286,6 +293,9 @@ run{
 // ── 문법 ───────────────────────────────
 //   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래)
 //   이름 = 값;
+//   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
+//                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                문자열은 += 로 이어 붙임: s += "!"; · 원래 꼴 (k = k + 1;) 도 그대로
 //   "문장 %이름% 문장"           %변수명% → 변수 값 (%별칭.변수% 도 가능, %% = % 글자)
 //   "Wild %dex[n]% appeared!"   %리스트[번호]% · %행렬[행, 열]% · %c[1][2]% 도 (대괄호 안은 식)
 //   "Wild " dex[n] " appeared!" 문자열 바로 앞뒤에 값을 붙여 쓰면 이어 붙임 (= "Wild " + dex[n] + " appeared!")
@@ -303,6 +313,8 @@ run{
 //   loop for 1000{ }             1000 밀리초 동안 반복 (시작할 때 끝날 시각을 정함 · 반복을 시작하기 전에 시간을 확인)
 //   loop [조건] for 3000{ }      조건이 참이고 3000ms 가 안 지났으면 반복
 //                                break() · return() 도 그대로 · 안에서 wait · waitF 해도 됨
+//   loop [for (10)]{ }           10 번 되풀이 (0.10.0b) — 횟수는 처음에 한 번 읽음 · 소수는 버림 · 0 이하 = 돌지 않음
+//                                break() · return() 도 그대로 (return() 도 한 번으로 셈) · 다른 조건과는 잇지 않음 · loop for ms 와 같이 써도 됨
 //
 // ── 행렬 (matrix) ──────────────────────
 //   var matrix[행, 열] call m;          float 만 들어가는 행렬 (번호는 1 부터)
@@ -1538,7 +1550,7 @@ run{
 //   jook.setAnchorObj("id", true);    코드로만 움직이는 몸 — 물리가 옮기지 않고 (중력 · 부딪힘 X) setModelPos · moveEase 로 옮긴 빠르기로
 //                                    다른 몸을 밀고 실어 나름 (발판 · 문 · 승강기) · false = 풀기 (그 빠르기로 이어서 움직임)
 //   jook.setGravity(배율);            중력 배율 — 1 = 9.8 단위/초² (처음) · 0 = 무중력 · 음수 = 위로
-//   jook.setOccludedStatic(true);     카메라에서 벽 (움직이지 않는 상자) · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 — 가린 몸끼리 · 가린 몸과 보이는 몸 사이는 계산하지 않아 빠름 (처음 false · 가운데와 윗면이 둘 다 막히면 가림 · 공 · 폴리곤은 가리개가 아님)
+//   jook.setOccludedStatic(true);     카메라에서 벽 (움직이지 않는 상자) · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 — 가린 몸끼리 · 가린 몸과 보이는 몸 사이는 계산하지 않아 빠름 (처음 true · 끄려면 false · 가운데와 윗면이 둘 다 막히면 가림 · 공 · 폴리곤은 가리개가 아님)
 //   jook.setBoxVisible(true);         몸 테두리 보이기 (초록 · 트리거는 노랑)
 //
 // ── 머티리얼 · 무게 중심 (회전 물리) ──

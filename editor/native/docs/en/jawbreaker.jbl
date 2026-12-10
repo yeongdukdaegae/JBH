@@ -69,6 +69,9 @@
 // ── Syntax ─────────────────────────────
 //   var type call name;          types: int float string bit  (matrix · list below)
 //   name = value;
+//   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
+//                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                strings append with +=: s += "!"; · the old form (k = k + 1;) still works
 //   "text %name% text"           %name% → the variable's value (%alias.var% works too, %% = a % sign)
 //   "Wild %dex[n]% appeared!"   %list[index]% · %matrix[row, col]% · %c[1][2]% too (an expression inside the brackets)
 //   "Wild " dex[n] " appeared!" a value written right before or after a string is joined (= "Wild " + dex[n] + " appeared!")
@@ -86,6 +89,8 @@
 //   loop for 1000{ }             repeat for 1000 milliseconds (the end time is set at the start · checked before each pass)
 //   loop [condition] for 3000{ } repeat while the condition holds and 3000 ms haven't passed
 //                                break() · return() work as usual · wait · waitF inside are fine
+//   loop [for (10)]{ }           repeat 10 times (0.10.0b) — the count is read once at the start · decimals dropped · 0 or less = no pass
+//                                break() · return() work as usual (return() counts as a pass) · not chained with other conditions · works with loop for ms
 //
 // ── Matrices ───────────────────────────
 //   var matrix[rows, cols] call m;      a matrix of floats (indexes start at 1)
