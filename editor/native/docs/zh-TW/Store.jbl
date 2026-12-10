@@ -13,9 +13,17 @@
 //   db.items("log") as ("c");             所有追加的內容 → compound · 運算式: db.length("log") (追加數)
 //   db.clear("log");                      清空該集合 (鍵 · 追加內容 · 檔案)
 //
+// ── 只取一部分 · 只改一項 (文章多的論壇 · 很長的記錄) ──
+//   db.itemsRange("log", 開始, 個數) as ("c");   追加內容的一部分 → compound (編號從 1 開始 · 負數 = 從末尾: -20, 20 = 最後 20 個)
+//   db.keysRange("users", 開始, 個數) as ("k");  鍵列表的一部分 (依放入順序)
+//   db.itemAt("log", 編號) as ("v");            一筆追加內容 (-1 = 最後 · 沒有則為預設值)
+//   db.update("posts", "123", "views", 值);     只改 [["名稱", 值], …] 形式值中的一項 (沒有則追加 · 鍵不存在則新建)
+//   db.flush("log");                            把目前寫入的內容確實寫到磁碟 (EXE · 通常不需要)
+//
 // ── 儲存位置 ──
-//   EXE (jdh run · 伺服器 EXE · 遊戲 EXE): 執行資料夾的 data/<集合>.json (jdh run 為 build/jdh/run/<名稱>_data/data · EXE 為 <EXE 名>_data/data)
-//     · 先寫入 .tmp 再替換 (寫入時關閉也不會損壞) · 檔案損壞則該行出錯
+//   EXE (jdh run · 伺服器 EXE · 遊戲 EXE): 執行資料夾的 data/<集合>.json + data/<集合>.log (jdh run 為 build/jdh/run/<名稱>_data/data · EXE 為 <EXE 名>_data/data)
+//     · 每次寫入只在 .log 追加一行 (集合很大也很快) · .log 比 .json 大時合併到 .json (先寫入 .tmp 再替換)
+//     · 寫入時關閉最多只遺失最後一行 · 檔案中間損壞則該行出錯
 //   網頁 · HTML · APK: 該裝置的瀏覽器儲存空間 (依專案名稱分開 · 清除後消失)
 //   · 集合名稱為字母 · 數字 · _ · - (最多 64 個) · 值先經過一次 JSON (矩陣 → 串列 · data → 十六進位文字)
 //   · 密碼不要原樣儲存, 應像 sha256Str(randomToken(16) + 密碼) 這樣混合

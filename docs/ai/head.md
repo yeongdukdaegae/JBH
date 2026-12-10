@@ -1,4 +1,4 @@
-# Jawbreaker IDE 가이드 — 0.10.0b (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.1 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.

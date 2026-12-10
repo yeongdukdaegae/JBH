@@ -10,6 +10,7 @@
 #include <string.h>
 #include <pthread.h>
 #include <time.h>
+#include <sys/stat.h>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -60,6 +61,10 @@ typedef struct {
     int rtt;   /* 마지막 핑의 걸린 시간 (ms · -1 = 아직 모름) — 서버 = WebSocket ping → pong (jdh_ws_ping) · 클라이언트 = 규약 {"t":"pong"} (wsPush) · jdh_ws_rtt (zer.ping) */
     char *proto;   /* 클라이언트 WebSocket 의 하위 프로토콜 (Sec-WebSocket-Protocol · Locmitt 의 MQTT 중계 = "mqtt") — jdh_ws_open_proto */
     int limBytes, limRate;   /* K_SRV: jdh_srv_limit — 본문 · 메시지 최대 바이트 (0 = 16MB) · 초당 횟수 (0 = 제한 없음) */
+    char *tlsA, *tlsB; int tlsPem, tlsReloads; long long tlsMa, tlsMb, tlsChk;   /* K_SRV (0.10.1): 디스크에서 읽은 인증서 — A = .pfx 또는 PEM 인증서 · B = 비밀번호 또는 PEM 개인 키 · 바뀐 시각 (다시 읽기) */
+    long long tReady;   /* K_REQ (0.10.1): 받은 시각 (ms) — 답할 때 걸린 시간 */
+    int *lat, latAt, nlat, slowMs; char slowPath[160]; long long warnAt;   /* K_SRV (0.10.1): 최근 1024 요청의 걸린 시간 (ms · 고리) · 가장 느린 것 · 마지막 경고 시각 */
+    struct SvMount *mounts; char *cors; int corsSet; long long nstatic;   /* K_SRV (0.10.1): zer.serve 의 정적 파일 · zer.cors 정책 (corsSet 0 = 기본 "*") · 보낸 정적 파일 수 */
 #ifdef _WIN32
     HINTERNET h, hc;
 #else
@@ -96,7 +101,7 @@ static Conn *slotNew(int kind) {   /* MU 를 잡은 채로 */
 static Conn *slotOf(int id, int kind) { if (id <= 0) return NULL; Conn *c = &CN[(id - 1) % NET_MAX]; return c->kind == kind && c->id == id && !c->released ? c : NULL; }
 static void msgFree(Msg *m) { while (m) { Msg *n = m->next; free(m->b); free(m); m = n; } }
 static void slotFree(Conn *c) {   /* MU 를 잡은 채로 */
-    free(c->proto); c->proto = NULL; free(c->body); free(c->method); free(c->url); free(c->headers); free(c->req); free(c->rhead); free(c->rbody);
+    free(c->proto); c->proto = NULL; free(c->cors); free(c->lat); free(c->tlsA); if (c->tlsB) { memset(c->tlsB, 0, strlen(c->tlsB)); free(c->tlsB); } free(c->body); free(c->method); free(c->url); free(c->headers); free(c->req); free(c->rhead); free(c->rbody);
     msgFree(c->head); msgFree(c->oh);
     memset(c, 0, sizeof *c);
 }
@@ -380,6 +385,11 @@ static void credKeyDelete(PCCERT_CONTEXT c) {
     }
     free(ki);
 }
+/* (0.10.1) 인증서를 읽지 못한 까닭 (마지막 것 · 오류 메시지에 붙임) */
+static char TLS_WHY[200];
+static void tlsWhy(const char *step, long code) { snprintf(TLS_WHY, sizeof TLS_WHY, code ? "%s (0x%08lx)" : "%s", step, (unsigned long)code); }
+const char *jdh_tls_why(void) { return TLS_WHY[0] ? TLS_WHY : NULL; }
+static TCred *credFromStore(HCERTSTORE st);
 static TCred *credNew(const unsigned char *pfx, size_t n, const char *pw) {
     wchar_t wp[512]; if (!MultiByteToWideChar(CP_UTF8, 0, pw ? pw : "", -1, wp, 512)) return NULL;
     CRYPT_DATA_BLOB b = {(DWORD)n, (BYTE *)pfx};
@@ -387,19 +397,110 @@ static TCred *credNew(const unsigned char *pfx, size_t n, const char *pw) {
     HCERTSTORE st = PFXImportCertStore(&b, wp, CRYPT_USER_KEYSET);
     SecureZeroMemory(wp, sizeof wp);
     if (!st) return NULL;
+    return credFromStore(st);
+}
+/* SChannel 자격 증명 (st 안에서 개인 키가 붙은 인증서) — 없으면 st 의 키를 지우고 st 를 닫음 */
+static TCred *credFromStore(HCERTSTORE st) {
     PCCERT_CONTEXT c = NULL; TCred *r = NULL;
     while (!r && (c = CertEnumCertificatesInStore(st, c))) {   /* 개인 키가 있는 인증서 (자격 증명을 얻을 수 있는 것) */
         SCHANNEL_CRED sc; memset(&sc, 0, sizeof sc); sc.dwVersion = SCHANNEL_CRED_VERSION; sc.cCreds = 1; sc.paCred = &c; sc.dwFlags = SCH_USE_STRONG_CRYPTO;
         CredHandle h; TimeStamp ts;
-        if (AcquireCredentialsHandleW(NULL, (LPWSTR)UNISP_NAME_W, SECPKG_CRED_INBOUND, NULL, &sc, NULL, NULL, &h, &ts) == SEC_E_OK) {
-            r = calloc(1, sizeof *r); r->h = h; r->st = st; r->cert = CertDuplicateCertificateContext(c); r->ref = 1;
-        }
+        SECURITY_STATUS e = AcquireCredentialsHandleW(NULL, (LPWSTR)UNISP_NAME_W, SECPKG_CRED_INBOUND, NULL, &sc, NULL, NULL, &h, &ts);
+        if (e == SEC_E_OK) { r = calloc(1, sizeof *r); r->h = h; r->st = st; r->cert = CertDuplicateCertificateContext(c); r->ref = 1; }
+        else tlsWhy("SChannel 이 인증서와 키를 받지 않음", (long)e);
     }
     if (c) CertFreeCertificateContext(c);
     if (!r) {
         for (PCCERT_CONTEXT q = NULL; (q = CertEnumCertificatesInStore(st, q)); ) credKeyDelete(q);
         CertCloseStore(st, 0);
     }
+    return r;
+}
+/* (0.10.1) PEM 의 "-----BEGIN <tag>-----" 덩어리를 차례로 (DER · 없으면 NULL) — *at 부터 찾고 다음 자리로 옮김 */
+static unsigned char *pemNext(const char *t, size_t n, size_t *at, const char *tag, DWORD *outn) {
+    char beg[64]; int bl = snprintf(beg, sizeof beg, "-----BEGIN %s-----", tag);
+    for (size_t i = *at; i + (size_t)bl <= n; i++) {
+        if (memcmp(t + i, beg, (size_t)bl)) continue;
+        char end[64]; int el = snprintf(end, sizeof end, "-----END %s-----", tag);
+        size_t j = i + (size_t)bl; while (j + (size_t)el <= n && memcmp(t + j, end, (size_t)el)) j++;
+        if (j + (size_t)el > n) return NULL;
+        *at = j + (size_t)el;
+        DWORD dn = 0; if (!CryptStringToBinaryA(t + i + bl, (DWORD)(j - i - (size_t)bl), CRYPT_STRING_BASE64, NULL, &dn, NULL, NULL) || !dn) return NULL;
+        unsigned char *d = malloc(dn); if (!CryptStringToBinaryA(t + i + bl, (DWORD)(j - i - (size_t)bl), CRYPT_STRING_BASE64, d, &dn, NULL, NULL)) { free(d); return NULL; }
+        *outn = dn; return d;
+    }
+    return NULL;
+}
+static size_t derLen(unsigned char *o, size_t n) {   /* DER 길이 바이트 (o 가 NULL 이면 길이만) */
+    if (n < 128) { if (o) o[0] = (unsigned char)n; return 1; }
+    int k = n > 0xffffff ? 4 : n > 0xffff ? 3 : n > 0xff ? 2 : 1;
+    if (o) { o[0] = (unsigned char)(0x80 | k); for (int i = 0; i < k; i++) o[1 + i] = (unsigned char)(n >> (8 * (k - 1 - i))); }
+    return (size_t)k + 1;
+}
+/* RSA PRIVATE KEY (PKCS#1) → PKCS#8 (PrivateKeyInfo: 판 0 · rsaEncryption · 키) */
+static unsigned char *pkcs1to8(const unsigned char *k, DWORD kn, DWORD *outn) {
+    static const unsigned char head[] = {0x02, 0x01, 0x00, 0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00};
+    size_t os = 1 + derLen(NULL, kn) + kn, body = sizeof head + os, tot = 1 + derLen(NULL, body) + body;
+    unsigned char *o = malloc(tot), *p = o;
+    *p++ = 0x30; p += derLen(p, body); memcpy(p, head, sizeof head); p += sizeof head;
+    *p++ = 0x04; p += derLen(p, kn); memcpy(p, k, kn);
+    *outn = (DWORD)tot; return o;
+}
+/* 개인 키가 인증서의 공개 키와 짝인지 (SChannel 은 자격 증명을 만들 때 보지 않음 — 다시 읽을 때 틀린 짝으로 바꾸지 않게) · 모르는 알고리즘은 1 */
+static int keyMatches(NCRYPT_KEY_HANDLE hk, PCCERT_CONTEXT leaf) {
+    CERT_PUBLIC_KEY_INFO *pi = &leaf->pCertInfo->SubjectPublicKeyInfo; DWORD xn = 0; int ok = 0;
+    if (NCryptExportKey(hk, 0, BCRYPT_PUBLIC_KEY_BLOB, NULL, NULL, 0, &xn, 0) != 0 || xn < 8) return 0;
+    unsigned char *x = malloc(xn); if (NCryptExportKey(hk, 0, BCRYPT_PUBLIC_KEY_BLOB, NULL, x, xn, &xn, 0) != 0) { free(x); return 0; }
+    if (!strcmp(pi->Algorithm.pszObjId, szOID_RSA_RSA)) {   /* BCRYPT_RSAKEY_BLOB — 맨 앞 Magic 만 빼고 같아야 함 */
+        BYTE *y = NULL; DWORD yn = 0;
+        if (CryptDecodeObjectEx(X509_ASN_ENCODING, CNG_RSA_PUBLIC_KEY_BLOB, pi->PublicKey.pbData, pi->PublicKey.cbData, CRYPT_DECODE_ALLOC_FLAG, NULL, &y, &yn)) { ok = yn == xn && !memcmp(x + 4, y + 4, xn - 4); LocalFree(y); }
+    } else if (!strcmp(pi->Algorithm.pszObjId, szOID_ECC_PUBLIC_KEY)) {   /* 인증서 = 04 · X · Y · BCRYPT_ECCKEY_BLOB = Magic · cbKey · X · Y */
+        DWORD cb = *(DWORD *)(x + 4); const BYTE *q = pi->PublicKey.pbData;
+        ok = pi->PublicKey.cbData == 1 + 2 * cb && q[0] == 4 && xn >= 8 + 2 * cb && !memcmp(q + 1, x + 8, 2 * cb);
+    } else ok = 1;
+    free(x); return ok;
+}
+/* (0.10.1) PEM 인증서 (fullchain) + 개인 키 → SChannel — 키는 CNG 저장소에 이름을 붙여 넣음 (SChannel 이 쓰려면 저장해야 함 · 서버를 닫을 때 지움) */
+static TCred *credPem(const unsigned char *cert, size_t cn, const unsigned char *key, size_t kn) {
+    if (cn > 0x7fffffff || kn > 0x7fffffff) return NULL;
+    HCERTSTORE st = CertOpenStore(CERT_STORE_PROV_MEMORY, 0, 0, CERT_STORE_CREATE_NEW_FLAG, NULL); if (!st) return NULL;
+    PCCERT_CONTEXT leaf = NULL; size_t at = 0; DWORD dn; unsigned char *d;
+    while ((d = pemNext((const char *)cert, cn, &at, "CERTIFICATE", &dn))) {   /* 첫 것 = 서버 인증서 · 나머지 = 중간 인증서 (체인을 보낼 때 씀) */
+        PCCERT_CONTEXT x = NULL; CertAddEncodedCertificateToStore(st, X509_ASN_ENCODING, d, dn, CERT_STORE_ADD_ALWAYS, leaf ? NULL : &x); free(d);
+        if (!leaf) { if (!x) { tlsWhy("인증서 PEM 을 읽지 못함", (long)GetLastError()); break; } leaf = x; }
+    }
+    if (!leaf && !TLS_WHY[0]) tlsWhy("인증서 파일에 -----BEGIN CERTIFICATE----- 가 없음", 0);
+    at = 0; DWORD p8n = 0; unsigned char *p8 = pemNext((const char *)key, kn, &at, "PRIVATE KEY", &p8n);
+    if (!p8) { at = 0; unsigned char *p1 = pemNext((const char *)key, kn, &at, "RSA PRIVATE KEY", &dn); if (p1) { p8 = pkcs1to8(p1, dn, &p8n); SecureZeroMemory(p1, dn); free(p1); } }
+    TCred *r = NULL;
+    if (leaf && !p8) tlsWhy("개인 키 파일에 -----BEGIN PRIVATE KEY----- (PKCS#8) · RSA PRIVATE KEY 가 없음", 0);
+    if (leaf && p8) {
+        static volatile LONG seq; wchar_t name[96]; swprintf(name, 96, L"JawBreaker-%lu-%ld-%llu", (unsigned long)GetCurrentProcessId(), InterlockedIncrement(&seq), (unsigned long long)GetTickCount64());
+        NCRYPT_PROV_HANDLE pv = 0; NCRYPT_KEY_HANDLE hk = 0; int ok = 0;
+        SECURITY_STATUS e = NCryptOpenStorageProvider(&pv, MS_KEY_STORAGE_PROVIDER, 0);
+        if (e) tlsWhy("키 저장소 (CNG) 를 열지 못함", (long)e);
+        else {
+            NCryptBuffer nb = {(ULONG)((wcslen(name) + 1) * sizeof(wchar_t)), NCRYPTBUFFER_PKCS_KEY_NAME, name};
+            NCryptBufferDesc bd = {NCRYPTBUFFER_VERSION, 1, &nb};
+            e = NCryptImportKey(pv, 0, NCRYPT_PKCS8_PRIVATE_KEY_BLOB, &bd, &hk, p8, p8n, NCRYPT_OVERWRITE_KEY_FLAG | NCRYPT_DO_NOT_FINALIZE_FLAG);
+            if (e) tlsWhy("개인 키를 가져오지 못함", (long)e);
+            else {
+                if ((e = NCryptFinalizeKey(hk, 0))) tlsWhy("개인 키를 저장하지 못함", (long)e);
+                else if (!keyMatches(hk, leaf)) tlsWhy("개인 키가 인증서와 짝이 맞지 않음", 0);
+                else ok = 1;
+                if (!ok) NCryptDeleteKey(hk, 0); else NCryptFreeObject(hk);
+            }
+            NCryptFreeObject(pv);
+        }
+        if (ok) {
+            CRYPT_KEY_PROV_INFO ki; memset(&ki, 0, sizeof ki); ki.pwszContainerName = name; ki.pwszProvName = (LPWSTR)MS_KEY_STORAGE_PROVIDER; ki.dwProvType = 0; ki.dwKeySpec = 0;   /* CNG 키: 형식 0 · 키 종류 0 (CERT_NCRYPT_KEY_SPEC 는 키를 얻을 때 돌려받는 값 · 여기 넣으면 SChannel 이 SEC_E_UNKNOWN_CREDENTIALS) */
+            if (CertSetCertificateContextProperty(leaf, CERT_KEY_PROV_INFO_PROP_ID, 0, &ki)) { CertFreeCertificateContext(leaf); leaf = NULL; r = credFromStore(st); st = NULL; }
+            else { tlsWhy("인증서에 키를 붙이지 못함", (long)GetLastError()); credKeyDelete(leaf); }
+        }
+    }
+    if (p8) { SecureZeroMemory(p8, p8n); free(p8); }
+    if (leaf) CertFreeCertificateContext(leaf);
+    if (st) CertCloseStore(st, 0);
     return r;
 }
 static void credDrop(TCred *r) {   /* MU 를 잡은 채로 */
@@ -495,8 +596,15 @@ static void tlsEnd(Io *io) {   /* close_notify 를 보내고 정리 */
 /* 리눅스: OpenSSL (ossl.h) — TCred = .pfx 로 만든 SSL_CTX (서버와 연결들이 나눠 씀) · Tls = Ts */
 struct TCred { void *ctx; int ref; };
 struct Tls { Ts t; };
+static char TLS_WHY[200];
+static void tlsWhy(const char *step, long code) { snprintf(TLS_WHY, sizeof TLS_WHY, code ? "%s (0x%08lx)" : "%s", step, (unsigned long)code); }
+const char *jdh_tls_why(void) { return TLS_WHY[0] ? TLS_WHY : NULL; }
 static TCred *credNew(const unsigned char *pfx, size_t n, const char *pw) {
     void *ctx = tsServerCtx(pfx, n, pw); if (!ctx) return NULL;
+    TCred *r = calloc(1, sizeof *r); r->ctx = ctx; r->ref = 1; return r;
+}
+static TCred *credPem(const unsigned char *cert, size_t cn, const unsigned char *key, size_t kn) {
+    void *ctx = tsServerCtxPem(cert, cn, key, kn); if (!ctx) { tlsWhy("OpenSSL 이 인증서 · 개인 키 PEM 을 받지 않음 (형식이 틀렸거나 짝이 맞지 않음)", 0); return NULL; }
     TCred *r = calloc(1, sizeof *r); r->ctx = ctx; r->ref = 1; return r;
 }
 static void credDrop(TCred *r) { if (!r || --r->ref > 0) return; OS.CTX_free(r->ctx); free(r); }   /* MU 를 잡은 채로 */
@@ -572,25 +680,34 @@ static const char *reason(int st) {
     default: return st < 300 ? "OK" : st < 400 ? "Redirect" : st < 500 ? "Client Error" : "Server Error";
     }
 }
-/* 답 보내기: 사용자가 준 머리에서 Content-Length · Connection 은 빼고 엔진이 붙임 */
-static void srvReply(Io *io, int st, const char *uh, const unsigned char *body, int n) {
-    size_t hl = strlen(uh ? uh : ""); char *h = malloc(hl * 2 + 256), *w = h; char ct[8];
-    w += sprintf(w, "HTTP/1.1 %d %s\r\nContent-Length: %d\r\nConnection: close\r\n", st, reason(st), n);
-    if (!hdrGet(uh ? uh : "", "content-type", ct, sizeof ct)) w += sprintf(w, "Content-Type: text/plain; charset=utf-8\r\n");
-    for (const char *p = uh ? uh : ""; *p; ) {
+/* 답 보내기: 사용자가 준 머리에서 Content-Length · Connection 은 빼고 엔진이 붙임
+ *   cx = 엔진이 붙이는 CORS 머리 (corsHdr · 0.10.1) — 사용자가 Access-Control-Allow-Origin 을 직접 주면 cx 는 붙이지 않음 · n = 본문 길이 (HEAD · 304 는 본문 없이 길이만) */
+static void hdrPut(char **w, const char *uh) {   /* "이름: 값\n…" → CRLF 줄 (끼워 넣기 · 빈칸 이름 · 엔진이 붙이는 머리는 뺌) */
+    for (const char *p = uh; *p; ) {
         const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p);
         while (ln && p[ln - 1] == '\r') ln--;
         int skip = !ln || !memchr(p, ':', ln) || (ln >= 15 && lowEq(p, "content-length:", 15)) || (ln >= 11 && lowEq(p, "connection:", 11));
         for (size_t i = 0; i < ln && !skip; i++) { unsigned char ch = (unsigned char)p[i]; if ((ch < 32 && ch != '\t') || ch == 127) skip = 1; }   /* CR · LF · NUL 등 = 머리 끼워 넣기 */
         if (!skip) { const char *co = memchr(p, ':', ln); if (co == p) skip = 1; for (const char *q = p; q < co && !skip; q++) if (*q == ' ' || *q == '\t') skip = 1; }   /* 이름에 빈칸 없음 */
-        if (!skip) { memcpy(w, p, ln); w += ln; *w++ = '\r'; *w++ = '\n'; }
+        if (!skip) { memcpy(*w, p, ln); *w += ln; *(*w)++ = '\r'; *(*w)++ = '\n'; }
         p = e ? e + 1 : p + strlen(p);
     }
-    *w++ = '\r'; *w++ = '\n';
-    if (ioSend(io, h, (size_t)(w - h)) && n) ioSend(io, body, (size_t)n);
-    free(h);
 }
-static void srvBye(Io *io, int st, const char *msg) { srvReply(io, st, NULL, (const unsigned char *)msg, (int)strlen(msg)); ioClose(io); }
+static int srvHead(Io *io, int st, const char *uh, const char *cx, long long n) {
+    uh = uh ? uh : ""; cx = cx ? cx : ""; char tmp[8];
+    if (hdrGet(uh, "access-control-allow-origin", tmp, sizeof tmp)) cx = "";
+    char *h = malloc((strlen(uh) + strlen(cx)) * 2 + 256), *w = h;
+    w += sprintf(w, "HTTP/1.1 %d %s\r\nContent-Length: %lld\r\nConnection: close\r\n", st, reason(st), n);
+    if (!hdrGet(uh, "content-type", tmp, sizeof tmp)) w += sprintf(w, "Content-Type: text/plain; charset=utf-8\r\n");
+    hdrPut(&w, cx); hdrPut(&w, uh);
+    *w++ = '\r'; *w++ = '\n';
+    int ok = ioSend(io, h, (size_t)(w - h));
+    free(h); return ok;
+}
+static void srvReply(Io *io, int st, const char *uh, const char *cx, const unsigned char *body, int n) {
+    if (srvHead(io, st, uh, cx, n) && n) ioSend(io, body, (size_t)n);
+}
+static void srvBye(Io *io, int st, const char *msg) { srvReply(io, st, NULL, NULL, (const unsigned char *)msg, (int)strlen(msg)); ioClose(io); }
 /* 서버 쪽 WebSocket 틀 (가리지 않음) — 머리 + 내용을 한 덩어리로 */
 static unsigned char *frameMake(int op, const void *d, int n, int *outn) {
     unsigned char h[10]; int k = 0; h[k++] = (unsigned char)(0x80 | op);
@@ -719,6 +836,140 @@ static long long hdrLength(const char *hd) {
     }
     return v;
 }
+/* ================= 정적 파일 · CORS (0.10.1 · zer.serve · zer.cors) =================
+ *   정적 파일: GET · HEAD 이고 zer.serve 의 경로 아래에 그 파일이 있으면 접속 스레드가 바로 보냄 (JB 코드의 차례를 기다리지 않음 · 밴 · 라우트와 상관없음)
+ *     없으면 지금처럼 JB 코드로 (zer.route · receive) · 폴더면 끝에 / 를 붙여 301 · 폴더/ = 폴더/index.html
+ *     디스크 (프로젝트 폴더로 실행: 고치면 바로 반영) 또는 메모리 (EXE 에 든 파일 · 등록할 때 넘겨받은 주소를 끝까지 씀)
+ *     막는 것: .. · 점으로 시작하는 이름 (.env · .git) · \ : * ? " < > | · Windows 예약 이름 (CON · NUL …) · 끝이 점 · 빈칸 · 폴더 밖을 가리키는 링크 (리눅스)
+ *     ETag (크기 + 수정 시각 / 내용 해시) · If-None-Match → 304 · Cache-Control: no-cache (늘 다시 물음) · nosniff
+ *   CORS: 엔진이 모든 답에 붙임 (정적 · JB 코드 · 오류) · OPTIONS (미리 묻기) 는 엔진이 바로 204
+ *     기본 = "*" (예전과 같음 · HTML · APK 게임이 다른 주소에서 접속) · zer.cors("srv", "https://a.com https://b.com") = 그 주소만 (쿠키 허용) · "" = 끔 (같은 주소만)
+ *   등록한 마운트는 지우지 않음 (접속 스레드가 잠금 없이 읽음 · 바꾸는 일은 드묾) */
+typedef struct { char *rel; const unsigned char *b; size_t n; unsigned long long h; } SvF;
+typedef struct SvMount { char *pre, *disk; SvF *f; int nf; struct SvMount *next; } SvMount;
+static int originIn(const char *list, const char *o) {   /* 빈칸 · 쉼표로 나눈 목록에 정확히 있는지 */
+    size_t L = strlen(o); if (!L) return 0;
+    for (const char *p = list; *p; ) {
+        while (*p == ' ' || *p == ',' || *p == '\t') p++;
+        const char *e = p; while (*e && *e != ' ' && *e != ',' && *e != '\t') e++;
+        if ((size_t)(e - p) == L && !strncmp(p, o, L)) return 1;
+        p = e;
+    }
+    return 0;
+}
+static void corsHdr(const Conn *sv, const char *hd, int pre, char *o, size_t n) {   /* MU 를 잡은 채로 · pre = 미리 묻기 (OPTIONS) */
+    o[0] = 0; if (!sv) return;
+    const char *pol = sv->corsSet ? (sv->cors ? sv->cors : "") : "*";
+    if (!*pol) return;
+    int any = !strcmp(pol, "*"); char org[300] = ""; hdrGet(hd, "origin", org, sizeof org);
+    size_t w = 0;
+    if (any) w += (size_t)snprintf(o, n, "Access-Control-Allow-Origin: *\n");
+    else {
+        if (!originIn(pol, org)) { snprintf(o, n, "Vary: Origin\n"); return; }   /* 목록에 없는 주소: 허용 머리 없음 → 브라우저가 막음 */
+        w += (size_t)snprintf(o, n, "Access-Control-Allow-Origin: %s\nAccess-Control-Allow-Credentials: true\nVary: Origin\n", org);
+    }
+    if (pre && w < n) {
+        char rh[300] = ""; hdrGet(hd, "access-control-request-headers", rh, sizeof rh);
+        for (char *q = rh; *q; q++) if (!(tokenCh(*q) || *q == ',' || *q == ' ')) { rh[0] = 0; break; }
+        snprintf(o + w, n - w, "Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\nAccess-Control-Allow-Headers: %s\nAccess-Control-Max-Age: 600\n", *rh ? rh : any ? "*" : "Content-Type, Authorization");
+    }
+}
+static const char *mimeOf(const char *p) {
+    static const char *M[][2] = {
+        {"html", "text/html; charset=utf-8"}, {"htm", "text/html; charset=utf-8"}, {"css", "text/css; charset=utf-8"}, {"js", "text/javascript; charset=utf-8"}, {"mjs", "text/javascript; charset=utf-8"},
+        {"json", "application/json; charset=utf-8"}, {"map", "application/json; charset=utf-8"}, {"txt", "text/plain; charset=utf-8"}, {"md", "text/markdown; charset=utf-8"}, {"xml", "application/xml; charset=utf-8"},
+        {"svg", "image/svg+xml"}, {"png", "image/png"}, {"jpg", "image/jpeg"}, {"jpeg", "image/jpeg"}, {"gif", "image/gif"}, {"webp", "image/webp"}, {"avif", "image/avif"}, {"ico", "image/x-icon"}, {"bmp", "image/bmp"},
+        {"wasm", "application/wasm"}, {"pdf", "application/pdf"}, {"zip", "application/zip"},
+        {"mp3", "audio/mpeg"}, {"ogg", "audio/ogg"}, {"wav", "audio/wav"}, {"m4a", "audio/mp4"}, {"mp4", "video/mp4"}, {"webm", "video/webm"},
+        {"woff", "font/woff"}, {"woff2", "font/woff2"}, {"ttf", "font/ttf"}, {"otf", "font/otf"}, {NULL, NULL}};
+    const char *d = strrchr(p, '.'), *sl = strrchr(p, '/'); if (!d || (sl && d < sl)) return "application/octet-stream";
+    for (int i = 0; M[i][0]; i++) { size_t L = strlen(M[i][0]); if (strlen(d + 1) == L && lowEq(d + 1, M[i][0], L)) return M[i][1]; }
+    return "application/octet-stream";
+}
+static int hexv(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+static int pctDecode(const char *in, size_t n, char *out, size_t on) {   /* %xx → 바이트 · %00 · 잘못된 꼴 · 너무 긺 = 0 */
+    size_t w = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)in[i];
+        if (c == '%') { if (i + 2 >= n) return 0; int a = hexv(in[i + 1]), b = hexv(in[i + 2]); if (a < 0 || b < 0 || (!a && !b)) return 0; c = (unsigned char)(a * 16 + b); i += 2; }
+        if (w + 1 >= on) return 0;
+        out[w++] = (char)c;
+    }
+    out[w] = 0; return 1;
+}
+static int relOk(const char *rel) {   /* 폴더 안의 상대 경로로 안전한지 (이름마다) */
+    static const char *RES[] = {"con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9", NULL};
+    for (const char *p = rel; ; ) {
+        const char *e = strchr(p, '/'); size_t L = e ? (size_t)(e - p) : strlen(p);
+        if (!L) { if (!e) return 1; return 0; }   /* 끝의 / 는 됨 · // 는 안 됨 */
+        if (p[0] == '.' || p[L - 1] == '.' || p[L - 1] == ' ') return 0;
+        for (size_t i = 0; i < L; i++) { unsigned char c = (unsigned char)p[i]; if (c < 32 || c == 127 || strchr("\\:*?\"<>|", c)) return 0; }
+        size_t bl = 0; while (bl < L && p[bl] != '.') bl++;
+        for (int k = 0; RES[k]; k++) if (strlen(RES[k]) == bl && lowEq(p, RES[k], bl)) return 0;
+        if (!e) return 1;
+        p = e + 1;
+    }
+}
+static SvF *svMem(SvMount *m, const char *rel) {   /* 이름 차례로 정렬해 둠 */
+    int lo = 0, hi = m->nf - 1;
+    while (lo <= hi) { int mid = (lo + hi) / 2, c = strcmp(m->f[mid].rel, rel); if (!c) return &m->f[mid]; if (c < 0) lo = mid + 1; else hi = mid - 1; }
+    return NULL;
+}
+#ifdef _WIN32
+typedef struct _stat64 SvStat;
+#define svStat(p, s) _stat64(p, s)
+#else
+typedef struct stat SvStat;
+#define svStat(p, s) stat(p, s)
+#endif
+/* 1 = 답함 (파일 · 304 · 301) · 0 = 이 경로의 파일이 없음 → JB 코드로 */
+static int svTry(Io *io, SvMount *ms, const char *method, const char *target, const char *hd, const char *cx) {
+    int head = !strcmp(method, "HEAD"); if (!head && strcmp(method, "GET")) return 0;
+    size_t tl = strcspn(target, "?#"); char path[4096]; if (!pctDecode(target, tl, path, sizeof path)) return 0;
+    SvMount *m = NULL; size_t ml = 0;
+    for (SvMount *k = ms; k; k = k->next) {
+        size_t L = strlen(k->pre); int hit = L == 1 || (!strncmp(path, k->pre, L) && (path[L] == '/' || !path[L]));
+        if (hit && (!m || L > ml)) { m = k; ml = L; }
+    }
+    if (!m) return 0;
+    const char *r0 = path + ml; while (*r0 == '/') r0++;
+    char rel[4200]; snprintf(rel, sizeof rel, "%s", r0);
+    if (*rel && !relOk(rel)) return 0;
+    size_t rl = strlen(rel); int dirReq = !rl ? path[strlen(path) - 1] == '/' : rel[rl - 1] == '/';   /* 끝이 / = 폴더를 물음 → index.html */
+    if (dirReq) snprintf(rel + rl, sizeof rel - rl, "index.html");
+    const unsigned char *mb = NULL; unsigned long long n = 0; FILE *f = NULL; char etag[64] = ""; int isDir = 0;
+    if (m->disk) {
+        char full[4600]; snprintf(full, sizeof full, "%s/%s", m->disk, rel);
+        SvStat st; if (svStat(full, &st)) return 0;
+        if (S_ISDIR(st.st_mode)) isDir = 1;
+        else {
+            if (!S_ISREG(st.st_mode)) return 0;
+#ifndef _WIN32
+            { char rp[4096], rd[4096]; size_t dl; if (!realpath(full, rp) || !realpath(m->disk, rd) || strncmp(rp, rd, dl = strlen(rd)) || rp[dl] != '/') return 0; }   /* 폴더 밖을 가리키는 링크 */
+#endif
+            n = (unsigned long long)st.st_size; snprintf(etag, sizeof etag, "\"%llx-%llx\"", n, (unsigned long long)st.st_mtime);
+            if (!(f = fopen(full, "rb"))) return 0;
+        }
+    } else {
+        SvF *x = *rel ? svMem(m, rel) : NULL;
+        if (x) { mb = x->b; n = x->n; snprintf(etag, sizeof etag, "\"%llx-%llx\"", n, x->h); }
+        else { char ix[4300]; snprintf(ix, sizeof ix, "%s%sindex.html", rel, *rel ? "/" : ""); if (!dirReq && svMem(m, ix)) isDir = 1; else return 0; }
+    }
+    if (isDir) {   /* 폴더: 끝에 / 를 붙여 다시 (상대 경로의 그림 · 스크립트가 맞게) */
+        if (dirReq) return 0;
+        char loc[4400]; snprintf(loc, sizeof loc, "Location: %.*s/%s", (int)tl, target, target + tl);
+        srvReply(io, 301, loc, cx, (const unsigned char *)"moved", 5); return 1;
+    }
+    char inm[160] = ""; hdrGet(hd, "if-none-match", inm, sizeof inm);
+    char hh[400]; snprintf(hh, sizeof hh, "Content-Type: %s\nETag: %s\nCache-Control: no-cache\nX-Content-Type-Options: nosniff", mimeOf(rel), etag);
+    if (*inm && (strstr(inm, etag) || !strcmp(inm, "*"))) { if (f) fclose(f); srvHead(io, 304, hh, cx, (long long)n); return 1; }
+    if (srvHead(io, 200, hh, cx, (long long)n) && !head) {
+        if (mb) ioSend(io, mb, (size_t)n);
+        else { char *b = malloc(65536); size_t k; while (b && (k = fread(b, 1, 65536, f)) > 0) if (!ioSend(io, b, k)) break; free(b); }
+    }
+    if (f) fclose(f);
+    return 1;
+}
 static void *connBody(Acc x) {
     sk_t s = x.s; Io io0 = {s, NULL, NULL, 0}, *io = &io0;
     time_t dl = time(NULL) + SRV_DEADLINE;   /* 머리 + 본문을 받는 마감 (느리게 보내기 막음) */
@@ -794,6 +1045,14 @@ static void *connBody(Acc x) {
         ioClose(io);
         return NULL;
     }
+    /* ---- CORS · 정적 파일 (0.10.1) ---- 본문을 받기 전 · JB 코드 (차례) 를 거치지 않고 이 스레드가 바로 답함 */
+    char cx[1024]; SvMount *ms = NULL;
+    pthread_mutex_lock(&MU); { Conn *sv0 = slotOf(x.sid, K_SRV); corsHdr(sv0, hd, !strcmp(method, "OPTIONS"), cx, sizeof cx); ms = sv0 ? sv0->mounts : NULL; } pthread_mutex_unlock(&MU);
+    if (!strcmp(method, "OPTIONS")) { free(hd); free(buf); srvReply(io, 204, NULL, cx, NULL, 0); ioClose(io); return NULL; }   /* 브라우저의 미리 묻기 */
+    if (ms && svTry(io, ms, method, target, hd, cx)) {
+        pthread_mutex_lock(&MU); { Conn *sv0 = slotOf(x.sid, K_SRV); if (sv0) sv0->nstatic++; } pthread_mutex_unlock(&MU);
+        free(hd); free(buf); ioClose(io); return NULL;
+    }
     /* ---- HTTP ---- */
     if (*te) { free(hd); free(buf); srvBye(io, 411, "Content-Length required (chunked is not supported)"); return NULL; }
     long long want = hdrLength(hd);
@@ -820,7 +1079,7 @@ static void *connBody(Acc x) {
     Conn *sv = slotOf(x.sid, K_SRV); Conn *c = sv && slotCount(1) < NET_ACC ? slotNew(K_REQ) : NULL;
     if (c) {
         c->srv = x.sid; c->method = sdup(method); c->url = sdup(target); c->headers = hd; hd = NULL; c->req = body; body = NULL; c->reqn = (int)want;
-        snprintf(c->addr, sizeof c->addr, "%s", x.addr); c->seq = ++SEQ; c->ready = 1; c->running = 1;
+        snprintf(c->addr, sizeof c->addr, "%s", x.addr); c->seq = ++SEQ; c->ready = 1; c->running = 1; c->tReady = msNow();
         struct timespec ts; ts.tv_sec = time(NULL) + 30; ts.tv_nsec = 0;
         while (!c->done && time(NULL) < ts.tv_sec) pthread_cond_timedwait(&CV, &MU, &ts);
     }
@@ -830,8 +1089,8 @@ static void *connBody(Acc x) {
     REQMEM -= want;
     pthread_mutex_unlock(&MU);
     free(hd); free(body);
-    if (done) srvReply(io, st, rh, rb, rn);   /* 받지 않는 클라이언트면 SO_SNDTIMEO 에서 끝남 */
-    else { const char *m = had ? "no response" : "server busy"; srvReply(io, 503, NULL, (const unsigned char *)m, (int)strlen(m)); }
+    if (done) srvReply(io, st, rh, cx, rb, rn);   /* 받지 않는 클라이언트면 SO_SNDTIMEO 에서 끝남 */
+    else { const char *m = had ? "no response" : "server busy"; srvReply(io, 503, NULL, cx, (const unsigned char *)m, (int)strlen(m)); }
     free(rh); free(rb);
     ioClose(io);
     return NULL;
@@ -842,6 +1101,7 @@ static void *connThread(void *a) {
     pthread_mutex_lock(&MU); ACTIVE--; pthread_mutex_unlock(&MU);
     return NULL;
 }
+static void tlsMaybeReload(Conn *sv);
 static void *srvThread(void *a) {
     Conn *sv = a; sk_t L = (sk_t)sv->sk; int sid = sv->id;
     for (;;) {
@@ -853,6 +1113,7 @@ static void *srvThread(void *a) {
         unsigned ipv = ntohl(ad.sin_addr.s_addr);
         pthread_mutex_lock(&MU); int lr = sv->limRate, over = lr > 0 && rateHit(sid, ipv, lr), full = over || ACTIVE >= NET_PEND; if (!full) ACTIVE++; pthread_mutex_unlock(&MU);
         if (full) { shutdown(k, 2); skClose(k); continue; }   /* 접속이 너무 많음 (전체 · 또는 이 IP 의 초당 횟수) — 스레드 · 메모리를 쓰기 전에 닫음 */
+        tlsMaybeReload(sv);
         Acc *x = malloc(sizeof *x); x->s = k; x->sid = sid;
         pthread_mutex_lock(&MU); x->cr = sv->cred; if (x->cr) x->cr->ref++; pthread_mutex_unlock(&MU);
         const unsigned char *ip = (const unsigned char *)&ad.sin_addr; snprintf(x->addr, sizeof x->addr, "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], (unsigned)ntohs(ad.sin_port));
@@ -894,20 +1155,68 @@ static unsigned char *diskRead(const char *p, size_t *n) {
     if (L <= 0 || L > (16 << 20)) { fclose(f); return NULL; }
     unsigned char *b = malloc((size_t)L); *n = fread(b, 1, (size_t)L, f); fclose(f); return b;
 }
-int jdh_srv_listen_tls(int port, int flags, const char *pfx, const char *password) {
-    if (!pfx || !*pfx) return 0;
-    size_t n = 0; const unsigned char *b = proj_bytes(pfx, &n); unsigned char *own = NULL;
-    if (!b) {
-        own = diskRead(pfx, &n);
-        int abs = pfx[0] == '/' || pfx[0] == '\\' || (pfx[0] && pfx[1] == ':');
-        if (!own && !abs && JB_EXE_DIR) { char full[4096]; snprintf(full, sizeof full, "%s/%s", JB_EXE_DIR, pfx); own = diskRead(full, &n); }
-        b = own;
-    }
-    if (!b) return 0;
-    TCred *cr = credNew(b, n, password);
-    free(own);
-    return cr ? srvOpen(port, flags, cr) : 0;
+/* 인증서 파일 읽기 — 프로젝트 파일 (EXE 에 든 것 · *disk = NULL) → 디스크 (지금 폴더 · 절대 경로 → 실행 파일 폴더 · *disk = 읽은 경로) */
+static unsigned char *credRead(const char *p, size_t *n, char **disk) {
+    *disk = NULL; size_t pn = 0; const unsigned char *pb = proj_bytes(p, &pn);
+    if (pb) { unsigned char *b = malloc(pn ? pn : 1); memcpy(b, pb, pn); *n = pn; return b; }
+    unsigned char *b = diskRead(p, n); if (b) { *disk = sdup(p); return b; }
+    int abs = p[0] == '/' || p[0] == '\\' || (p[0] && p[1] == ':');
+    if (!abs && JB_EXE_DIR) { char full[4096]; snprintf(full, sizeof full, "%s/%s", JB_EXE_DIR, p); if ((b = diskRead(full, n))) { *disk = sdup(full); return b; } }
+    return NULL;
 }
+static int isPem(const unsigned char *b, size_t n) {   /* 앞 4KB 안에 "-----BEGIN " 이 있으면 PEM */
+    for (size_t i = 0; i + 11 <= n && i < 4096; i++) if (!memcmp(b + i, "-----BEGIN ", 11)) return 1;
+    return 0;
+}
+static long long mtimeOf(const char *p) { struct stat st; return p && !stat(p, &st) ? (long long)st.st_mtime : -1; }
+static void wipeFree(unsigned char *b, size_t n) { if (b) { memset(b, 0, n); free(b); } }
+/* a = .pfx (b = 비밀번호) 또는 PEM 인증서 (b = PEM 개인 키 파일) — *pem = PEM 인지 · da · db = 디스크에서 읽은 경로 (다시 읽기 · 없으면 NULL) */
+static TCred *credLoad(const char *a, const char *b, int *pem, char **da, char **db) {
+    *pem = 0; *da = *db = NULL; TLS_WHY[0] = 0; size_t n = 0; unsigned char *x = credRead(a, &n, da);
+    if (!x) { tlsWhy("인증서 파일이 없음", 0); return NULL; }
+    TCred *cr = NULL;
+    if (isPem(x, n)) {
+        *pem = 1; size_t kn = 0; unsigned char *k = b && *b ? credRead(b, &kn, db) : NULL;
+        if (k) { cr = credPem(x, n, k, kn); wipeFree(k, kn); } else tlsWhy("개인 키 파일이 없음", 0);
+    } else if (!(cr = credNew(x, n, b)) && !TLS_WHY[0]) tlsWhy(".pfx 를 열지 못함 (비밀번호가 틀렸거나 .pfx 가 아님)", 0);
+    wipeFree(x, n);
+    return cr;
+}
+static int tlsRecheck(void) { const char *e = getenv("JB_TLS_RECHECK"); int v = e ? atoi(e) : 0; return v > 0 ? v : 3600; }   /* 인증서 파일을 다시 볼 간격 (초 · 시험용으로 바꿀 수 있음) */
+/* (0.10.1) 접속을 받을 때 · tlsRecheck 초마다 디스크의 인증서 파일이 바뀌었는지 보고 바뀌었으면 새 접속부터 새 인증서 (Let's Encrypt 는 90일마다 바뀜 · 서버를 다시 켜지 않음)
+ *   새 것을 못 읽으면 (쓰는 도중 · 짝이 안 맞음) 옛 것을 계속 쓰고 다음에 다시 봄 · 이미 열린 연결은 옛 인증서로 끝까지 */
+static void tlsMaybeReload(Conn *sv) {
+    long long now = (long long)time(NULL);
+    pthread_mutex_lock(&MU);
+    if (!sv->tlsA || now - sv->tlsChk < tlsRecheck()) { pthread_mutex_unlock(&MU); return; }
+    sv->tlsChk = now; char *a = sdup(sv->tlsA), *b = sv->tlsB ? sdup(sv->tlsB) : NULL; int pem = sv->tlsPem; long long ma = sv->tlsMa, mb = sv->tlsMb;
+    pthread_mutex_unlock(&MU);
+    long long na = mtimeOf(a), nb = pem ? mtimeOf(b) : -1;
+    if (na >= 0 && (na != ma || nb != mb)) {
+        int p2; char *da, *db; TCred *cr = credLoad(a, b, &p2, &da, &db);
+        pthread_mutex_lock(&MU);
+        if (cr) { TCred *old = sv->cred; sv->cred = cr; credDrop(old); sv->tlsMa = na; sv->tlsMb = nb; sv->tlsReloads++; }
+        pthread_mutex_unlock(&MU);
+        free(da); free(db);
+    }
+    free(a); if (b) { memset(b, 0, strlen(b)); free(b); }
+}
+/* a = 인증서 (.pfx 또는 PEM 인증서 · fullchain.pem) · b = .pfx 의 비밀번호 또는 PEM 개인 키 파일 (privkey.pem) — 내용으로 구분 */
+int jdh_srv_listen_tls(int port, int flags, const char *a, const char *b) {
+    if (!a || !*a) return 0;
+    int pem; char *da, *db; TCred *cr = credLoad(a, b, &pem, &da, &db);
+    if (!cr) { free(da); free(db); return 0; }
+    int id = srvOpen(port, flags, cr);
+    pthread_mutex_lock(&MU); Conn *c = id ? slotOf(id, K_SRV) : NULL;
+    if (c && da && (!pem || db)) {   /* 디스크에서 읽은 것만 다시 읽음 (EXE 에 든 것은 바뀌지 않음) */
+        c->tlsA = da; da = NULL; c->tlsPem = pem; c->tlsB = pem ? db : (b ? sdup(b) : NULL); if (pem) db = NULL;
+        c->tlsMa = mtimeOf(c->tlsA); c->tlsMb = pem ? mtimeOf(c->tlsB) : -1; c->tlsChk = (long long)time(NULL);
+    }
+    pthread_mutex_unlock(&MU);
+    free(da); free(db);
+    return id;
+}
+int jdh_srv_tls_reloads(int sid) { pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); int n = c ? c->tlsReloads : 0; pthread_mutex_unlock(&MU); return n; }
 /* 디도스 막기 (라이브러리 코드에서 설정): max_bytes = HTTP 본문 · WebSocket 메시지 최대 바이트 (0 = 기본 16MB · 1 ~ 16MB)
  *   per_sec = 보낸 곳 (IP) 마다 초당 새 접속 수 · WebSocket 연결마다 초당 틀 수 (0 = 제한 없음) — 넘으면 접속은 바로 끊고 WebSocket 은 1008 로 닫음 */
 int jdh_srv_limit(int sid, int max_bytes, int per_sec) {
@@ -915,6 +1224,29 @@ int jdh_srv_limit(int sid, int max_bytes, int per_sec) {
     pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); if (c) { c->limBytes = max_bytes; c->limRate = per_sec; } pthread_mutex_unlock(&MU);
     return c != NULL;
 }
+/* (0.10.1) zer.cors: origins NULL = 기본 ("*") · "" = 끔 · "https://a.com https://b.com" = 그 주소만 */
+int jdh_srv_cors(int sid, const char *origins) {
+    pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV);
+    if (c) { free(c->cors); c->cors = origins ? sdup(origins) : NULL; c->corsSet = origins != NULL; }
+    pthread_mutex_unlock(&MU); return c != NULL;
+}
+/* (0.10.1) zer.serve: pre = "/" · "/static" (끝에 / 없음) · disk = 절대 경로 (디스크) 또는 NULL (메모리: rels · bufs · lens 를 nf 개 — bufs 는 끝까지 살아 있어야 함)
+ *   같은 pre 를 다시 부르면 바꿈 (옛 것은 목록에서만 뺌) */
+static int svCmp(const void *a, const void *b) { return strcmp(((const SvF *)a)->rel, ((const SvF *)b)->rel); }
+int jdh_srv_serve(int sid, const char *pre, const char *disk, int nf, const char *const *rels, const unsigned char *const *bufs, const size_t *lens) {
+    if (!pre || pre[0] != '/' || nf < 0) return 0;
+    SvMount *m = calloc(1, sizeof *m); m->pre = sdup(pre); m->disk = disk ? sdup(disk) : NULL;
+    if (nf) m->f = calloc((size_t)nf, sizeof(SvF));
+    for (int i = 0; i < nf; i++) {
+        unsigned long long h = 1469598103934665603ULL; for (size_t k = 0; k < lens[i]; k++) { h ^= bufs[i][k]; h *= 1099511628211ULL; }   /* FNV-1a (ETag) */
+        m->f[i].rel = sdup(rels[i]); m->f[i].b = bufs[i]; m->f[i].n = lens[i]; m->f[i].h = h;
+    }
+    m->nf = nf; if (nf > 1) qsort(m->f, (size_t)nf, sizeof(SvF), svCmp);
+    pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV);
+    if (c) { for (SvMount **pp = &c->mounts; *pp; pp = &(*pp)->next) if (!strcmp((*pp)->pre, pre)) { *pp = (*pp)->next; break; } m->next = c->mounts; c->mounts = m; }
+    pthread_mutex_unlock(&MU); return c != NULL;
+}
+long long jdh_srv_static_count(int sid) { pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); long long r = c ? c->nstatic : 0; pthread_mutex_unlock(&MU); return r; }
 int jdh_srv_port(int sid) { pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); int r = c ? c->port : 0; pthread_mutex_unlock(&MU); return r; }
 void jdh_srv_close(int sid) {
     pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV);
@@ -954,15 +1286,42 @@ int jdh_req_read(int rid, int offset, void *buf, int n) {
     if (c && c->kind == K_REQ && offset >= 0 && offset < c->reqn && n > 0 && buf) { k = c->reqn - offset < n ? c->reqn - offset : n; memcpy(buf, c->req + offset, (size_t)k); }
     pthread_mutex_unlock(&MU); return k;
 }
+#define LAT_N 1024
+#define SLOW_WARN_MS 200
 int jdh_req_respond(int rid, int status, const char *headers, const void *body, int n) {
     if (status < 100 || status > 599 || n < 0 || n > NET_CAP || (n && !body)) return 0;
+    char warn[320] = "";
     pthread_mutex_lock(&MU); Conn *c = accOf(rid); int r = 0;
     if (c && c->kind == K_REQ) {
         c->rst = status; c->rhead = headers ? sdup(headers) : NULL; c->rn = n;
         if (n) { c->rbody = malloc((size_t)n); memcpy(c->rbody, body, (size_t)n); }
         c->done = 1; r = 1; pthread_cond_broadcast(&CV);
+        Conn *sv = c->tReady ? slotOf(c->srv, K_SRV) : NULL;
+        if (sv) {   /* (0.10.1) 받은 때부터 답할 때까지 (JB 코드의 차례를 기다린 시간 포함) */
+            long long now = msNow(); int dt = (int)(now - c->tReady); if (dt < 0) dt = 0;
+            if (!sv->lat) sv->lat = calloc(LAT_N, sizeof(int));
+            sv->lat[sv->latAt] = dt; sv->latAt = (sv->latAt + 1) % LAT_N; if (sv->nlat < LAT_N) sv->nlat++;
+            char path[160]; snprintf(path, sizeof path, "%s %s", c->method ? c->method : "", c->url ? c->url : ""); char *q = strchr(path, '?'); if (q) *q = 0;
+            if (dt >= sv->slowMs) { sv->slowMs = dt; snprintf(sv->slowPath, sizeof sv->slowPath, "%s", path); }
+            if (dt >= SLOW_WARN_MS && now - sv->warnAt >= 1000) { sv->warnAt = now; snprintf(warn, sizeof warn, "⚠ %s 처리 %dms — %dms 를 넘으면 그동안 다른 요청이 기다립니다 (zer.stats 의 p95Ms · slowPath)", path, dt, SLOW_WARN_MS); }
+        }
     }
-    pthread_mutex_unlock(&MU); return r;
+    pthread_mutex_unlock(&MU);
+    if (warn[0]) { printf("%s\n", warn); fflush(stdout); }
+    return r;
+}
+static int intCmp(const void *a, const void *b) { int x = *(const int *)a, y = *(const int *)b; return (x > y) - (x < y); }
+/* (0.10.1) 최근 요청 (1024 개까지) 의 평균 · 95번째 백분위 · 가장 느린 것 (ms) — 돌려주는 값 = 잰 요청 수 */
+int jdh_srv_timing(int sid, int *avg, int *p95, int *slow, char *path, int pn) {
+    *avg = *p95 = *slow = 0; if (path && pn > 0) path[0] = 0;
+    pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); int n = c ? c->nlat : 0; int *v = n ? malloc(sizeof(int) * (size_t)n) : NULL;
+    if (n) { memcpy(v, c->lat, sizeof(int) * (size_t)n); *slow = c->slowMs; if (path && pn > 0) snprintf(path, (size_t)pn, "%s", c->slowPath); }
+    pthread_mutex_unlock(&MU);
+    if (n) {
+        long long sum = 0; for (int i = 0; i < n; i++) sum += v[i];
+        qsort(v, (size_t)n, sizeof(int), intCmp); *avg = (int)(sum / n); *p95 = v[(n * 95 + 99) / 100 - 1];
+    }
+    free(v); return n;
 }
 
 /* ================= jdh.h 의 함수 ================= */

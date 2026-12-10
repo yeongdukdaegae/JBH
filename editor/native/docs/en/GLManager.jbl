@@ -13,7 +13,7 @@
 //
 // ── PCs that cannot ─────────────────────
 //   If OpenGL 3.3 is not available or the GPU window cannot be made, the game runs with the original drawing (no error · the reason goes to --log).
-//   HTML · APK (jdh build html · apk) and JawBreaker Lite keep the original drawing (glm.setGL is ignored).
+//   HTML · APK (jdh build html · apk) draw 3D on the GPU with WebGL2 (browsers without WebGL2 keep the original drawing). JawBreaker Lite keeps the original drawing (glm.setGL is ignored).
 //   Uses 20 ~ 60 MB more memory (graphics driver).
 //
 // ── Example ───────────────────────────

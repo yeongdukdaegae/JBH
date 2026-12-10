@@ -1,0 +1,14 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Terra call tra;
+run{
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.orbitCamera(0, 40, 90);
+    tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [129, 129], 7, 0.5);
+    tra.addLayer("land", 1, "grass.png", 4);
+    tra.addLayer("land", 2, "rock.png", 6);
+    var int call n = 0;
+    loop [n < 1000000]{ oje.waitF(1); n = n + 1; }
+}

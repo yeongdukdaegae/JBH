@@ -134,6 +134,47 @@
 //       party.add(["妙蛙種子", 45, [3, 3]]);   party[1] = ["雷丘", 60, [0, 0]];   party[1][2] = party[1][2] - 10;
 //       var compound call bag = [];         [] = 空串列 · compound
 //
+// ── 自訂型別 (Type · 0.10.1) ──
+//   Type Vec{ var float call x; var float call y; }          欄位寫作 var 型別 call 名稱; (預設值: = 值)
+//   Type Monster{
+//       var string call name = "slime";   var int call hp = 30;
+//       var Vec call pos = Vec(1.5, 2);   var list call tags = ["a"];   var compound call bag = [];
+//   }
+//   var Monster call m;                 每個欄位取預設值 (未寫則為 0 / "" / [] / 0 矩陣 / 該型別的預設值)
+//   var Monster call o = Monster("orc", 80);   依欄位順序 · 不足的取預設值 · Monster() = 全部預設值
+//   o.hp = o.hp - 5;   o.pos.x = 10;   o.tags[2] = "boss";   print("%o.name%");
+//   · 型別名稱在整個專案中唯一 · 在任何 .jb · .jbl 中建立都可在所有檔案中使用 (建議以大寫字母開頭)
+//   · 欄位名稱 · 型別在執行前檢查 (o.hpp · o.hp = "x" 會顯示紅線) · 欄位預設值只能用數字 · 文字 · [ ] · 計算 · 建立其他型別
+//   · 以值複製 — var Monster call b = o; 之後修改 b 不影響 o · 傳入函式 · 從函式回傳時也複製
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//   · ==  != 比較所有欄位 · print · "" + o → Monster{name: "orc", hp: 80, …}
+//   · 不能放進串列(list) → 放進 compound (var compound call ms = [m, o];)
+//       取出時用型別變數接收: var Monster call b = ms[2];   (不能直接寫 ms[2].name — 執行時才知道型別)
+//   · JSON: toJson(o) → {"name":"orc","hp":80,…} · Monster(fromJson("…")) 傳入 compound 時依欄位名稱填入 (缺少的欄位取預設值)
+//   · data · Store (db.set / db.get) · 網路傳輸時也以帶欄位名稱的 JSON 往來
+//   · 型別不能以自身作為欄位 (Type Node{ var Node call next; } 會報錯) — 多個請用 compound 欄位
+//
+// ── 函式值 (func 型別 · 0.10.1) ──
+//   func float dbl(float x){ return(x * 2); }
+//   var func(float) float call f = dbl;      函式型別 = func(參數型別, …) 回傳型別 (只寫型別 · 不寫名稱)
+//   f(3);   var float call y = f(3) * 2;     透過變數呼叫 — 陳述式 · 運算式 (在運算式中與一般函式一樣不能使用等待指令)
+//   var func(string) call h = noop;         不回傳值時省略回傳型別 (不能在運算式中呼叫)
+//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    回傳函式的函式
+//   · 可以放入的: 有名稱的 func (本檔案 · jaw.extends 的父檔案 · 程式庫函式 fx.half) · 方法值 (物件id.函式) · 匿名函式 — 沒有捕捉外部變數的函式 (閉包)
+//   · 參數 · 回傳型別必須完全相同 (執行前檢查) · 宣告時必須放入函式 (沒有空的函式值)
+//   · .jb 的函式在建立該值的檔案 (物件) 的變數上執行 · 程式庫函式在該程式庫的變數上執行 (與直接呼叫相同)
+//   · 作為型別欄位: Type Button{ var func(string) call onClick = noop; }   (必須有預設的函式名稱)
+//       呼叫時先放入變數: var func(string) call h = b.onClick; h("a");   (不能直接 b.onClick("a"))
+//   · ==  != 判斷是否為同一個函式 · print · "" + f → <func dbl(float) float>
+//   · 指向程式碼而不是資料 — 不能放入串列 · compound · data · toJson · Store · 網路 · as (帶函式欄位的型別也一樣)
+//   · 不能作為 public 變數 · 函式型別變數不能與函式同名 (否則 f(…) 呼叫的是哪個不清楚)
+//   · 方法值: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (呼叫時在該物件的檔案 · 變數上執行 · 物件已不存在則執行錯誤)
+//   · 匿名函式: func(型別 名稱, …) 回傳型別 { … }   需要值的地方都可以 — 傳遞 · 變數 · 型別欄位只能用有名稱的函式
+//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       內部只能用參數和檔案變數 (最上層 var) — 使用 run · 函式中的外部變數會在執行前報錯 (需要值時作為參數傳入) · print → <func(float) float>
+//   · 直接掛到伺服器路由: zer.handle("srv", "GET /api/score", score);  — 見 Zerver 說明
+//
 // ── data (原樣的位元組) ───────────────
 //   var data call d = 值;          什麼都能放進來、也能放進任何變數的「資料」(一組位元組)
 //                                · 數字 → 8 位元組浮點數 · 字串 → UTF-8 · 矩陣 · 清單 · compound → JSON 文字
@@ -189,6 +230,7 @@
 //   jaw.nowTime                     自 1970-01-01 UTC 起的秒數 → float (小數 = 毫秒 · 用於計時)
 //   jaw.nowUtc                      目前使用的時差 (小時) → float — 起初為本機時區 (韓國 = 9 · 匯出的 HTML · APK 為瀏覽器的時區)
 //   jaw.timeSetUtc(小時);           之後的 nowYear ~ nowSecond · nowDay 按 UTC+小時 (-14 ~ 14 · 9 = 韓國 · 5.5 = 印度 · nowTime · nowMilli 不變)
+//   jaw.setFps(n);                每秒影格數 (1 ~ 1000 · 預設 60) — 繪製、oje.waitF / 等待影格、點擊判定都按此速度 · 高於螢幕更新率 (例: 165 Hz) 時以更新率為上限 · 用 jaw.now 按時間計算的移動與速度無關
 //                                   · 也可把用戶端的 jaw.nowUtc 傳給伺服器，按那個人的時間記錄
 //   每次讀取都是新值 · 字串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("文字");          把文字放到剪貼簿 (EXE · HTML · APK)

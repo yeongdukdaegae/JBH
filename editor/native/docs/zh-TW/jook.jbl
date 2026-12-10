@@ -17,6 +17,10 @@
 //   jook.setTrigger([x, y, z], [寬, 高, 深], "id", hold);
 //                                    不碰撞的判定盒 — 其他物體重疊時 obj.id.IsTrigged = 1 · obj.id.TriggedId = 其 id
 //                                    · hold false = 僅重疊時為 1 · true = 直到 obj.id.IsTrigged = 0; 為止保持 1
+//   jook.setPolygon("id", "hull" | "mesh");   (0.10.1) 與 3D 模型形狀完全相同的不動物體 — "hull" = 凸包 (快)
+//                                    · "mesh" = 三角形原樣 (凹處 · 洞穴 · 橋下也可 · 較慢) · 移動或旋轉模型時跟隨
+//   jook.setPolyTrigger("id", "hull" | "mesh", hold);
+//                                    相同形狀的判定物體 — 不碰撞, 只設 obj.id.IsTrigged · TriggedId (與 setTrigger 相同)
 //
 // ── 運動 ───────────────────────────────
 //   jook.setVelocity("id", [x, y, z]); 速度 · jook.setVelocityX / Y / Z("id", 值) 只改一個軸
@@ -27,6 +31,7 @@
 //   jook.setAnchorObj("id", true);    只由程式移動的身體 — 物理不移動它 (無重力 · 不被撞開), 但以 setModelPos · moveEase 移動的速度
 //                                    推動並載運其他身體 (平台 · 門 · 升降機) · false = 解除 (以該速度繼續運動)
 //   jook.setGravity(倍率);            重力倍率 — 1 = 9.8 單位/秒² (預設) · 0 = 無重力 · 負數 = 向上
+//   jook.setOccludedStatic(true);     被牆 (固定的盒子) · 地形擋住、相機看不到的運動物體只與靜態碰撞體碰撞 — 含被擋物體的組合不計算, 更快 (預設 true · 關閉請用 false · 中心和頂面都被擋才算 · 球 · 多邊形不遮擋)
 //   jook.setBoxVisible(true);         顯示物體邊框 (綠色 · 觸發器黃色)
 //
 // ── 材質 · 重心 (旋轉物理) ──

@@ -13,9 +13,17 @@
 //   db.items("log") as ("c");             everything appended → compound · expression: db.length("log") (how many)
 //   db.clear("log");                      clear the whole collection (keys · items · file)
 //
+// ── part of it · one field (big boards · long logs) ──
+//   db.itemsRange("log", start, count) as ("c");   part of what was appended → compound (numbers start at 1 · negative = from the end: -20, 20 = last 20)
+//   db.keysRange("users", start, count) as ("k");  part of the key list (in insertion order)
+//   db.itemAt("log", n) as ("v");                  one appended item (-1 = last · missing → default)
+//   db.update("posts", "123", "views", value);     change one field of a [["name", value], …] value (added if missing · key created if missing)
+//   db.flush("log");                               make sure everything written so far is on disk (EXE · usually not needed)
+//
 // ── where it is stored ──
-//   EXE (jdh run · server EXE · game EXE): data/<collection>.json in the run folder (jdh run: build/jdh/run/<name>_data/data · EXE: <EXE name>_data/data)
-//     · written to .tmp first, then swapped in (not broken if it stops while writing) · a broken file is an error on that line
+//   EXE (jdh run · server EXE · game EXE): data/<collection>.json + data/<collection>.log in the run folder (jdh run: build/jdh/run/<name>_data/data · EXE: <EXE name>_data/data)
+//     · each write appends one line to .log (fast even for big collections) · when .log grows past .json they are merged into .json (written to .tmp, then swapped in)
+//     · stopping while writing loses at most the last line · a file broken in the middle is an error on that line
 //   web · HTML · APK: that device's browser storage (separate per project name · gone if cleared)
 //   · collection names: letters · digits · _ · - (up to 64) · values go through JSON once (matrix → list · data → hex text)
 //   · never store passwords as they are — mix them, e.g. sha256Str(randomToken(16) + password)

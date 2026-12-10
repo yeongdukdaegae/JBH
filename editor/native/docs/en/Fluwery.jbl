@@ -30,6 +30,10 @@
 //   fl.setAutoSimplify(distance);    distance simplification (all liquids · default 25 · 0 = off): beyond that distance from the camera to the liquid box a liquid drops
 //                                    one level (particle → height → visual) · beyond twice the distance two levels · back when within 0.9 × the distance
 //   fl.setAutoSimplify("id", distance); only that liquid (wins over the global value · 0 = off for that liquid)
+//   fl.setClarity("id", distance);  liquid transparency (0 = off · default 0): fades to the liquid colour by the length L travelled through it (1 − e^(−3L/distance) · 95 % after that distance)
+//                                    · seen from above, shallow parts show the bottom and deeper parts the liquid colour · underwater = underwater fog (background too) · above the surface only inside the refraction window
+//                                    · the surface shows less at grazing angles (fresnel) · GL per pixel · basic renderer per vertex (large faces are split near the shore as an approximation)
+//                                    · e.g. the lake in examples/forest (fl.setClarity("lake", 25))
 //   fl.mode("id")                    value · the mode in use now (string · after distance simplification · "" if none)
 //   · A size-0 liquid (filled only by pouring) is always particle · fl.count in height · visual = volume ÷ spacing³ + drops in flight (counted like particles)
 //   · height · visual have no particle limit (large lakes work) · height computes on a coarse grid and draws a finer, smooth surface

@@ -1,0 +1,11 @@
+Use jawbreaker call jaw;
+Use Store call db;
+run{
+    var string call s = "";
+    db.get("big", "k1499") as ("s");
+    var string call s7 = "";
+    db.get("big", "k7") as ("s7");
+    var compound call c = [];
+    db.get("u", "post1") as ("c");
+    print("again big=" + db.count("big") + " has8=" + db.has("big", "k8") + " k7=" + s7 + " last=" + s + " u1=" + c + " q=" + db.length("q"));
+}

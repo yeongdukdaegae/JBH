@@ -21,7 +21,7 @@ Value v_copy(Value v) {
     case V_STR: return v_str(v.u.s);
     case V_MAT: { Value m = v_mat(v.u.m->r, v.u.m->c); memcpy(m.u.m->d, v.u.m->d, sizeof(double) * v.u.m->r * v.u.m->c); return m; }
     case V_LIST: {
-        Value l = v_list(v.u.l->comp);
+        Value l = v_list(v.u.l->comp); l.u.l->rec = v.u.l->rec;
         l.u.l->cap = v.u.l->n ? v.u.l->n : 1; l.u.l->items = jb_alloc(sizeof(Value) * l.u.l->cap);
         for (int i = 0; i < v.u.l->n; i++) l.u.l->items[i] = v_copy(v.u.l->items[i]);
         l.u.l->n = v.u.l->n; return l;
@@ -56,8 +56,9 @@ int v_eq(Value a, Value b) {
         if (a.u.m->r != b.u.m->r || a.u.m->c != b.u.m->c) return 0;
         for (int i = 0; i < a.u.m->r * a.u.m->c; i++) if (a.u.m->d[i] != b.u.m->d[i]) return 0;
         return 1;
+    case V_FN: return a.u.n == b.u.n;   /* (0.10.1) 같은 함수 · 같은 자리 */
     case V_LIST:
-        if (!a.u.l->comp != !b.u.l->comp || a.u.l->n != b.u.l->n) return 0;
+        if (!a.u.l->comp != !b.u.l->comp || a.u.l->rec != b.u.l->rec || a.u.l->n != b.u.l->n) return 0;
         for (int i = 0; i < a.u.l->n; i++) if (!v_eq(a.u.l->items[i], b.u.l->items[i])) return 0;
         return 1;
     }
@@ -106,6 +107,11 @@ int from_data(Value d, int ty, const int *dims, Value *out) {
     if (ty == TY_STRING) { *out = v_strown(s); ok = 1; goto done; }
     const char *p = s; while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
     Value j;
+    if (isRec(ty) && *p == '{') {   /* (0.10.1) 타입 = JSON 객체 */
+        char *o = jb_obj_pairs(s); free(s);
+        if (!o || json_parse(o, &j) != 1) { free(o); goto done; }
+        free(o); ok = rec_from(j, ty, out); v_free(&j); goto done;
+    }
     if (*p != '[' || json_parse(s, &j) != 1) { free(s); goto done; }
     free(s);
     if (ty == TY_COMPOUND) { *out = j; ok = 1; goto done; }
@@ -184,12 +190,28 @@ static char *fmt_item(Value v) {
     if (v.k == V_STR) { SB b = {0}; sb_put(&b, "\""); sb_put(&b, v.u.s); sb_put(&b, "\""); return b.s; }
     return fmt_any(v);
 }
+static char *fmt_fn(Value v) {   /* (0.10.1) <func dbl(int) int> */
+    int i = (int)v.u.n; if (i < 0 || i >= JB_NFNS) return jb_strdup("<func (빈 함수)>");
+    FnSig *S = &JB_SIGS[JB_FNS[i].sig - TY_FN]; const char *t = S->txt + 4;   /* "func(…) 형식" 의 "(…) 형식" */
+    if (JB_FNS[i].obj) return jb_fmt("<func %s.%s%s>", JB_FNS[i].obj, JB_FNS[i].def->name, t);   /* 오브젝트의 메서드 */
+    if (!JB_FNS[i].def->name || !*JB_FNS[i].def->name) return jb_fmt("<func%s>", t);   /* 익명 함수 → <func(int) int> */
+    return jb_fmt("<func %s%s>", JB_FNS[i].def->name, t);
+}
 char *fmt_any(Value v) {
     switch (v.k) {
+    case V_FN: return fmt_fn(v);
     case V_STR: return jb_strdup(v.u.s);
     case V_DATA: return data_hex(v);
     case V_MAT: return fmt_mat(v.u.m);
-    case V_LIST: { SB b = {0}; sb_put(&b, "["); for (int i = 0; i < v.u.l->n; i++) { if (i) sb_put(&b, ", "); sb_own(&b, fmt_item(v.u.l->items[i])); } sb_put(&b, "]"); return b.s; }
+    case V_LIST: {
+        SB b = {0};
+        if (v.u.l->rec) {   /* (0.10.1) 타입: Monster{name: "slime", hp: 30} */
+            RecType *R = &JB_RECS[v.u.l->rec - TY_REC]; sb_put(&b, R->name); sb_put(&b, "{");
+            for (int i = 0; i < v.u.l->n && i < R->nf; i++) { if (i) sb_put(&b, ", "); sb_put(&b, R->f[i].name); sb_put(&b, ": "); sb_own(&b, fmt_item(v.u.l->items[i])); }
+            sb_put(&b, "}"); return b.s;
+        }
+        sb_put(&b, "["); for (int i = 0; i < v.u.l->n; i++) { if (i) sb_put(&b, ", "); sb_own(&b, fmt_item(v.u.l->items[i])); } sb_put(&b, "]"); return b.s;
+    }
     }
     if (v.u.n == trunc(v.u.n) && fabs(v.u.n) < 1e15) return num_str(v.u.n);
     return fmt_float(v.u.n);
@@ -205,10 +227,14 @@ char *kind_txt(Value v) {
     if (v.k == V_NUM) return fmt_any(v);
     if (v.k == V_MAT) return jb_fmt("matrix[%d, %d]", v.u.m->r, v.u.m->c);
     if (v.k == V_DATA) return jb_strdup("data");
+    if (v.k == V_FN) return fmt_fn(v);
+    if (v.u.l->rec) return jb_strdup(JB_RECS[v.u.l->rec - TY_REC].name);
     return jb_strdup(v.u.l->comp ? "compound" : "리스트");
 }
 const char *ty_name(int ty) {
     static const char *N[] = {"?","int","float","string","bit","matrix","list","compound","any","matrix[1, 2]","색","json","data","matrix[1, 3]"};
+    if (isFn(ty)) return ty - TY_FN < JB_NSIG ? JB_SIGS[ty - TY_FN].txt : "?";
+    if (isRec(ty)) return ty - TY_REC < JB_NREC ? JB_RECS[ty - TY_REC].name : "?";
     return ty >= 0 && ty <= TY_MAT13 ? N[ty] : "?";
 }
 
@@ -238,6 +264,7 @@ static void json_rec(SB *b, Value v) {
     case V_NUM: json_num(b, v.u.n); return;
     case V_STR: json_str(b, v.u.s); return;
     case V_DATA: { char *h = data_hex_all(v); json_str(b, h); free(h); return; }
+    case V_FN: jb_fail("", 0, "함수 값은 JSON · data · 저장 · 전송으로 바꿀 수 없습니다"); return;
     case V_MAT: {
         Mat *m = v.u.m;
         if (m->r == 1) { sb_put(b, "["); for (int j = 0; j < m->c; j++) { if (j) sb_put(b, ","); json_num(b, m->d[j]); } sb_put(b, "]"); return; }
@@ -245,7 +272,13 @@ static void json_rec(SB *b, Value v) {
         for (int i = 0; i < m->r; i++) { if (i) sb_put(b, ","); sb_put(b, "["); for (int j = 0; j < m->c; j++) { if (j) sb_put(b, ","); json_num(b, m->d[i * m->c + j]); } sb_put(b, "]"); }
         sb_put(b, "]"); return;
     }
-    case V_LIST: sb_put(b, "["); for (int i = 0; i < v.u.l->n; i++) { if (i) sb_put(b, ","); json_rec(b, v.u.l->items[i]); } sb_put(b, "]"); return;
+    case V_LIST:
+        if (v.u.l->rec) {   /* (0.10.1) 타입 → JSON 객체 {"필드": 값} */
+            RecType *R = &JB_RECS[v.u.l->rec - TY_REC]; sb_put(b, "{");
+            for (int i = 0; i < v.u.l->n && i < R->nf; i++) { if (i) sb_put(b, ","); json_str(b, R->f[i].name); sb_put(b, ":"); json_rec(b, v.u.l->items[i]); }
+            sb_put(b, "}"); return;
+        }
+        sb_put(b, "["); for (int i = 0; i < v.u.l->n; i++) { if (i) sb_put(b, ","); json_rec(b, v.u.l->items[i]); } sb_put(b, "]"); return;
     }
 }
 char *json_of(Value v) { SB b = {0}; sb_put(&b, ""); json_rec(&b, v); return b.s; }
@@ -319,4 +352,89 @@ int json_parse(const char *s, Value *out) {
     jws(&j);
     if (*j.p) { v_free(out); return 0; }
     return 1;
+}
+
+/* ---------- (0.10.1) 함수 형식 · 함수 값 ---------- */
+FnSig *JB_SIGS; int JB_NSIG;
+FnRef *JB_FNS; int JB_NFNS;
+static char *tyTxtD(int t, const int *d) { return t == TY_MATRIX ? jb_fmt("matrix[%d, %d]", d[0], d[1]) : jb_strdup(ty_name(t)); }
+int fn_sig(int np, const int *pt, const int (*pd)[2], int ret, const int *rd) {
+    for (int i = 0; i < JB_NSIG; i++) {
+        FnSig *S = &JB_SIGS[i]; if (S->np != np || S->ret != ret) continue;
+        if (ret == TY_MATRIX && (S->rd[0] != rd[0] || S->rd[1] != rd[1])) continue;
+        int same = 1; for (int q = 0; q < np && same; q++) same = S->pt[q] == pt[q] && (pt[q] != TY_MATRIX || (S->pd[q][0] == pd[q][0] && S->pd[q][1] == pd[q][1]));
+        if (same) return TY_FN + i;
+    }
+    JB_SIGS = jb_realloc(JB_SIGS, sizeof(FnSig) * (JB_NSIG + 1));
+    FnSig *S = &JB_SIGS[JB_NSIG]; memset(S, 0, sizeof *S);
+    S->np = np; S->pt = jb_calloc(sizeof(int) * (np + 1)); S->pd = jb_calloc(sizeof(int[2]) * (np + 1)); S->ret = ret;
+    if (ret == TY_MATRIX) { S->rd[0] = rd[0]; S->rd[1] = rd[1]; }
+    SB b = {0}; sb_put(&b, "func(");
+    for (int q = 0; q < np; q++) { S->pt[q] = pt[q]; if (pt[q] == TY_MATRIX) { S->pd[q][0] = pd[q][0]; S->pd[q][1] = pd[q][1]; } if (q) sb_put(&b, ", "); sb_own(&b, tyTxtD(pt[q], pd[q])); }
+    sb_put(&b, ")"); if (ret) { sb_put(&b, " "); sb_own(&b, tyTxtD(ret, rd)); }
+    S->txt = b.s;
+    return TY_FN + JB_NSIG++;
+}
+int fn_ref(Node *def, struct Module *mod, void *env, int sig, const char *obj) {
+    for (int i = 0; i < JB_NFNS; i++) if (JB_FNS[i].def == def && JB_FNS[i].env == env && (JB_FNS[i].obj == obj || (JB_FNS[i].obj && obj && !strcmp(JB_FNS[i].obj, obj)))) return i;
+    if (JB_NFNS % 64 == 0) JB_FNS = jb_realloc(JB_FNS, sizeof(FnRef) * (JB_NFNS + 64));
+    JB_FNS[JB_NFNS].def = def; JB_FNS[JB_NFNS].mod = mod; JB_FNS[JB_NFNS].env = env; JB_FNS[JB_NFNS].sig = sig; JB_FNS[JB_NFNS].obj = obj ? jb_intern(obj, strlen(obj)) : NULL;   /* 오브젝트 표는 고유화한 글자로 찾음 */
+    return JB_NFNS++;
+}
+int ty_has_fn(int ty) {
+    if (isFn(ty)) return 1;
+    if (!isRec(ty) || ty - TY_REC >= JB_NREC) return 0;
+    RecType *R = &JB_RECS[ty - TY_REC];
+    for (int i = 0; i < R->nf; i++) if (R->f[i].ty != ty && ty_has_fn(R->f[i].ty)) return 1;
+    return 0;
+}
+/* ---------- (0.10.1) 사용자 정의 타입 ---------- */
+RecType *JB_RECS; int JB_NREC;
+int rec_find(const char *name) { for (int i = 0; i < JB_NREC; i++) if (!strcmp(JB_RECS[i].name, name)) return TY_REC + i; return 0; }
+int rec_field(int ty, const char *name) {
+    if (!isRec(ty) || ty - TY_REC >= JB_NREC) return -1;
+    RecType *R = &JB_RECS[ty - TY_REC]; for (int i = 0; i < R->nf; i++) if (!strcmp(R->f[i].name, name)) return i;
+    return -1;
+}
+static int fieldFrom(Value x, RecField *f, Value *out) {   /* JSON · compound 에서 온 값 → 필드 형식 */
+    int t = f->ty;
+    if (isRec(t)) return rec_from(x, t, out);
+    if (t == TY_INT || t == TY_FLOAT || t == TY_BIT) { if (x.k != V_NUM) return 0; *out = v_num(t == TY_INT ? trunc(x.u.n) : t == TY_BIT ? (x.u.n != 0) : x.u.n); return 1; }
+    if (t == TY_STRING) { if (x.k != V_STR) return 0; *out = v_copy(x); return 1; }
+    if (t == TY_COMPOUND) { if (x.k != V_LIST) return 0; *out = v_copy(x); out->u.l->comp = 1; return 1; }
+    if (t == TY_LIST) {
+        if (x.k != V_LIST) return 0;
+        for (int i = 0; i < x.u.l->n; i++) if (x.u.l->items[i].k != V_NUM && x.u.l->items[i].k != V_STR) return 0;
+        *out = v_copy(x); out->u.l->comp = 0; out->u.l->rec = 0; return 1;
+    }
+    if (t == TY_MATRIX) {
+        int r = f->dims[0], c = f->dims[1];
+        if (x.k == V_MAT) { if (x.u.m->r != r || x.u.m->c != c) return 0; *out = v_copy(x); return 1; }
+        if (x.k != V_LIST) return 0;
+        List *L = x.u.l; Value m = v_mat(r, c);
+        if (r == 1 && L->n == c) { for (int q = 0; q < c; q++) { if (L->items[q].k != V_NUM) { v_free(&m); return 0; } m.u.m->d[q] = L->items[q].u.n; } *out = m; return 1; }
+        if (L->n != r) { v_free(&m); return 0; }
+        for (int i = 0; i < r; i++) {
+            Value row = L->items[i]; if (row.k != V_LIST || row.u.l->n != c) { v_free(&m); return 0; }
+            for (int q = 0; q < c; q++) { if (row.u.l->items[q].k != V_NUM) { v_free(&m); return 0; } m.u.m->d[i * c + q] = row.u.l->items[q].u.n; }
+        }
+        *out = m; return 1;
+    }
+    return 0;
+}
+int rec_from(Value v, int ty, Value *out) {
+    if (!isRec(ty) || ty - TY_REC >= JB_NREC || v.k != V_LIST) return 0;
+    if (v.u.l->rec) { if (v.u.l->rec != ty) return 0; *out = v_copy(v); return 1; }
+    extern void rec_ready_all(void); rec_ready_all();   /* 없는 필드의 기본값 (run.c) */
+    RecType *R = &JB_RECS[ty - TY_REC]; List *L = v.u.l;   /* compound 의 [이름, 값] 짝 (fromJson · Store) — 없는 필드는 기본값 */
+    Value r = v_list(0); r.u.l->rec = ty;
+    for (int i = 0; i < R->nf; i++) {
+        Value *x = NULL;
+        for (int q = 0; q < L->n; q++) { Value p = L->items[q]; if (p.k == V_LIST && p.u.l->n == 2 && p.u.l->items[0].k == V_STR && !strcmp(p.u.l->items[0].u.s, R->f[i].name)) { x = &p.u.l->items[1]; break; } }
+        Value fv;
+        if (!x) fv = v_copy(R->f[i].dv);
+        else if (!fieldFrom(*x, &R->f[i], &fv)) { v_free(&r); return 0; }
+        list_push(r.u.l, fv);
+    }
+    *out = r; return 1;
 }

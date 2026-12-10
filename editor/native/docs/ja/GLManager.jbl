@@ -13,7 +13,7 @@
 //
 // ── 使えない PC ─────────────────────────
 //   OpenGL 3.3 が使えない、または GPU ウィンドウを作れない場合は元の描画でそのまま実行されます (エラーなし · 理由は --log に)。
-//   HTML · APK (jdh build html · apk) と JawBreaker Lite は元の描画のままです (glm.setGL は無視)。
+//   HTML · APK (jdh build html · apk) は WebGL2 で GPU 3D 描画します (WebGL2 のないブラウザは元の描画)。JawBreaker Lite は元の描画のままです (glm.setGL は無視)。
 //   メモリを 20 ~ 60 MB 多く使います (グラフィックドライバ)。
 //
 // ── 例 ────────────────────────────────

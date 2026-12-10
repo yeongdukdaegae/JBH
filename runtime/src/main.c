@@ -126,6 +126,8 @@ SrcFile *proj_file(const char *path) {
     SrcFile key; key.path = (char*)path;
     SrcFile *f = bsearch(&key, P.files, P.nfiles, sizeof(SrcFile), cmpFile); if (f) return f;
     for (int i = 0; i < nVFILE; i++) if (!strcmp(VFILE[i]->path, path)) return VFILE[i];
+    static int inAsset; extern int jb_asset_make(const char *);   /* (0.10.1) Terra 내장 에셋 "terra/<이름>.png" — 처음 찾을 때 만들어 메모리 파일로 */
+    if (!inAsset && !strncmp(path, "terra/", 6)) { inAsset = 1; int ok = jb_asset_make(path); inAsset = 0; if (ok) for (int i = 0; i < nVFILE; i++) if (!strcmp(VFILE[i]->path, path)) return VFILE[i]; }
     return NULL;
 }
 /* 메모리 안의 파일을 붙임 (data 는 그대로 씀 · 끝에 0 이 없어도 됨 — 글자로 읽지 않는 그림만) · 이미 있으면 그대로 */

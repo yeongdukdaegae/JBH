@@ -13,7 +13,7 @@
 //
 // ── 不支持的电脑 ─────────────────────────
 //   如果不支持 OpenGL 3.3 或无法创建 GPU 窗口，就用原绘制照常运行 (无错误 · 原因写入 --log)。
-//   HTML · APK (jdh build html · apk) 和 JawBreaker Lite 保持原绘制 (忽略 glm.setGL)。
+//   HTML · APK (jdh build html · apk) 用 WebGL2 在 GPU 上绘制 3D (不支持 WebGL2 的浏览器保持原绘制)。JawBreaker Lite 保持原绘制 (忽略 glm.setGL)。
 //   多用 20 ~ 60 MB 内存 (显卡驱动)。
 //
 // ── 例子 ───────────────────────────────

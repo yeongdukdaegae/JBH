@@ -1,0 +1,44 @@
+// 큰 동굴 (0.10.1) — 지형 없는 바위 월드 안에 tra.caveSystem 으로 판 동굴 · 종유석 · 석순 · optix 빛 (횃불 = 점광 · 손전등 = 방향광) · 그림자 광선
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Terra call tra;
+Use optix call opx;
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setAmbient(0.25);
+
+    // 바위 월드: 지형 "" = 어디나 바위 · 그 안을 파냄
+    tra.addCave("", "deep", 0.5);
+    tra.caveSystem("deep", [0, 0, 0], [90, 24, 90], 7, [8, 10], [1.6, 2.8]);   // 큰 방 8 개 · 갈래 10 개
+    tra.caveRoom("deep", [0, 0, 0], [13, 6, 12], 0.35);                         // 가운데 큰 방 (카메라)
+    tra.caveSpikes("deep", 21, 160, [0.8, 3.2]);                                // 종유석 · 석순 (씨앗 21)
+    tra.setCaveTexture("deep", "wall", "terra/rock.png", 4);
+    tra.setCaveTexture("deep", "floor", "terra/gravel.png", 4);
+    tra.setCaveTexture("deep", "ceiling", "terra/rock.png", 4);
+    print("큰 방 " + tra.cave.deep.roomCount);
+
+    opx.setRayTrace(true);                                                      // 그림자 광선 (바위 · 모델)
+
+    // 횃불: 막대 + 불꽃 + 점광 (세기 1)
+    var list call tx = [-8, 8, -3, 6];
+    var list call tz = [-6, -5, 7, 6];
+    var list call ty = [-5.6, -5.8, -5.5, -6.9];                               // 그 자리 바닥 (tra.caveAt 로 잰 값)
+    var int call k = 1;
+    loop [k <= 4]{
+        oje.setCube([tx[k], ty[k] + 0.45, tz[k]], [0.14, 0.9, 0.14], "stick" + k, "#4a3020");
+        oje.setSphere([tx[k], ty[k] + 1.05, tz[k]], [0.25, 0.35, 0.25], "fire" + k, "#ffb347");
+        oje.setLight("fire" + k, 1, "#ffb347");                                // 불꽃 자체 발광 (모양만)
+        opx.setLight([tx[k], ty[k] + 1.3, tz[k]], 1, "#ff9a3c");
+        k = k + 1;
+    }
+
+    // 가운데 돌기둥 · 상자 — 횃불 빛에 그림자를 드리움
+    oje.setCube([1.5, -5.0, -1], [1.2, 2.4, 1.2], "crate", "#7a5a3a");
+    oje.setSphere([-2, -5.6, 1.5], [1.4, 1.4, 1.4], "boulder", "#8a8178");
+
+    // 손전등: 카메라 옆에서 앞쪽 돌을 비춤 (방향광 · 원뿔 28 도)
+    opx.setLight([-4, -3.2, -9], 2, "#dfe8ff", "boulder", 30);
+
+    oje.setCamera([-5, -2.6, -10.5], [0, -5.4, 1]);
+}

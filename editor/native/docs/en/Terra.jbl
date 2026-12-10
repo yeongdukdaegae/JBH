@@ -1,0 +1,136 @@
+// Terra — built-in terrain library (a sub-library of obJector · read-only reference) · heights + layered textures · jook collision (0.10.1)
+//   Use obJector call oje;
+//   Use Terra call tra;          (Use obJector first · 3D only · not in Lite)
+//
+// ── Creating (pos = center of the terrain box · size [width, height, depth] · calling again with the same id recreates it) ──
+//   tra.setTerrain(pos, [w, h, d], "id", "height.png");          grayscale image = heights (black = bottom · white = top) · 8 or 16 bit · image size = grid (shrunk above the limit)
+//   tra.setTerrainNoise(pos, [w, h, d], "id", [cellsX, cellsZ], seed, roughness);   Perlin-noise hills (cells 1 – limit − 1 · roughness 0 – 1 · same seed = same land)
+//   tra.setTerrainFlat(pos, [w, h, d], "id", [cellsX, cellsZ]);      flat ground (height 0 = bottom of the box) — sculpt it with the brushes below
+//   tra.setTerrainLimit(n);                  limit on vertices per side (= heightmap pixels) (17 – 4097 · default 1025 · applies to terrains made afterwards · bigger = more memory and drawing work)
+//
+// ── Sculpting in code ([x, z] = world coordinates · strongest at the center, fading smoothly to the radius) ──
+//   tra.raise("id", [x, z], radius, amount);        raise (negative = lower) · never leaves the box height
+//   tra.flatten("id", [x, z], radius, y);           pull toward the world height y
+//   tra.smooth("id", [x, z], radius, strength);     average with neighbors (strength 0 – 1)
+//   tra.setHeight("id", [x, z], y);                 height of the single nearest vertex (world y)
+//
+// ── Texture layers (1 – 8 · layer 1 = base) ──
+//   tra.addLayer("id", n, "image.png", tile);          tile = world units one copy of the image covers
+//   tra.setLayerRule("id", n, [y0, y1], [slope0, slope1]);   the layer covers world heights y0 – y1 and slopes (degrees · 0 = flat · 90 = wall) in range (soft edges · higher numbers on top)
+//   tra.setSplatMap("id", "splat.png");        R G B A = share of layers 1 – 4 (stretched over the whole terrain · on top of the rules)
+//   tra.paint("id", n, [x, z], radius, strength);   paints that layer (strength 0 – 1 · on top of everything)
+//   tra.setTerrainColor("id", "#7a6a50");      color when there are no layers (also used for a layer whose image could not be read)
+//
+// ── Planting: trees · bushes · rocks (scatter · 0.10.1) ──
+//   tra.addScatter("id", "kind", model, count, seed);   model = built-in "pine" · "oak" (broadleaf) · "bush" · "rock"
+//                                    · realistic trees "realoak" · "realbirch" · "realpine" · "realbush"
+//                                      = branching limbs + bark · leaf textures (built-in assets) · detailed up close (~2400 triangles) · a simpler version far away · very far = one picture pre-drawn from 8 directions (2 triangles · built-in trees · bushes · rocks · only when not tilted)
+//                                    · a 3D model id (its scale · colors · textures are copied) · a model file (.obj · .gltf · .glb · .stl · .ply)
+//                                    · count 0 – 5000 · same seed = always the same spots · calling again with the same kind replants
+//                                    · planted items are ordinary 3D models — id = <terrain>_<kind>_<n> (e.g. land_pine_3) · built-ins vary their colors a little
+//                                    · planted ones get no face objects (id_1 …) — face colours · textures are shared within a kind (saves memory · to paint one, use a model made separately with oje.setModel)
+//   tra.setScatterRule("id", "kind", [y0, y1], [slope0, slope1], [scale0, scale1]);
+//                                    plants only within that world height · slope (degrees) and picks a scale in between → replants at once (default = any height · slope 0 – 35 · scale 0.8 – 1.2)
+//   tra.setScatterCollider("id", "kind", type);   0 none · 1 simplified (one box · default) · 2 lightly simplified (several boxes by height)
+//                                    · 3 realistic (convex hull · jook.setPolygon "hull") · 4 hyper-realistic (triangles as-is · "mesh") — all static bodies
+//                                    · realistic trees (real…) collide with the trunk only (leaves · side branches let things through)
+//   tra.plant("id", "kind", [x, z]);        one more at that spot (ignores the rule · snapped to the ground)
+//   tra.clearScatter("id", "kind");         removes every item of that kind
+//   tra.clearArea("id", [x, z], radius);   clearing — removes scattered things (all kinds) inside and the grass (soft edge) · stays empty when you plant again with addScatter · setScatterRule (plant still plants) · for houses · paths · yards
+//
+// ── Shaping with an object (0.10.1) ──
+//   tra.polyBrush("id", "object", "type", [width, value], softness, "curve");
+//                                shapes the terrain with an obJector 3D object (box · sphere · setShape · any model) — inside its footprint (seen from above) the ground follows the object, around it a slope joins the old ground
+//                                · "cut"   dig: lowers the ground to the object's bottom (pits · cave mouths · cuttings) — value = extra depth
+//                                · "fill"  raise: lifts the ground to the object's top (mounds · banks · terraces) — value = extra height
+//                                · "seat"  seat: fits the ground to the bottom = cuts the high side and fills the low side (house pads on hillsides · sloped roads · bridge ends) — value = up/down offset
+//                                · "stamp" stamp: adds object thickness × value to the ground (negative = subtract · rock marks · letters · patterns)
+//                                · "set"   set: fits the ground to the object's top = fills where it is lower and cuts where it is higher (ground shaped exactly like the block · walls · stone steps · flat yards) — value = shift up/down
+//                                · width = slope width around it (world units) · softness 0 – 1 = multiplies the width — 0 is a right angle with no slope (steps · blocky) · 1 uses the whole width as a curve
+//                                · curve = slope shape: "linear" straight · "smooth" S-curve (rounded top and bottom) · "in" gentle near the edge · "out" gentle on the outside · "round" rounded shoulder
+//                                · scattered things inside the footprint (trees · rocks) are removed · those on the slope follow the ground · the object stays (oje.removeObj when not needed)
+//                                · e.g. oje.setCube([x, y, z], [12, 0.2, 10], "pad", "#fff"); tra.polyBrush("land", "pad", "seat", [7, 0], 1, "smooth"); oje.removeObj("pad");
+//
+// ── Built-in assets (0.10.1) ──
+//   write "terra/<name>.png" where an image path goes and the engine makes the image itself, no file needed (addLayer · addGrass · model textures, anywhere an image is accepted)
+//   · a project file with the same path wins · 256 × 256 · terrain images tile seamlessly
+//   terrain: grass · dirt · mud (with pebbles) · sand (ripples) · rock (cracks · moss) · snow · gravel · forest (forest floor with fallen leaves)
+//   trees: bark · birchbark · leaves (leaf cluster · transparent) · birchleaves · needles
+//   grass: blade (grass blades · transparent)
+//   structures: logs (4 horizontal logs) · planks (vertical boards) · shingles (wooden roof · moss) · stone (fieldstone + mortar) — one image ≈ 1.4 units · textures do not repeat, so split faces into tiles (name it with mag.importFile("terra/logs.png") save as ("terra/logs.png"); then mag.setObjTexture("id_k", …) · example cabin)
+//   e.g. tra.addLayer("land", 1, "terra/grass.png", 6);
+//
+// ── Grass (0.10.1) ──
+//   tra.addGrass("id", layer, "grass.png", density, [h0, h1]);   grass grows as much as that layer covers · "" = built-in blades · density = clumps per square unit (0 – 50 · 0 = remove)
+//   · grass also grows on cliffs · walls: the clump count uses surface area, not top-down area · blades on steep ground lean out from the wall (paint the layer on the wall with tra.paint)
+//                                    · the image's bottom is the root · transparent pixels show through · calling again with the same layer replaces it (one per layer · up to 8)
+//   tra.setGrassWind("id", [dx, dz], strength);   wind direction · strength 0 – 1 (0 = still)
+//   tra.setGrassRange("id", distance);      dense-grass distance (default 50) — beyond it, up to 8× with GL · 3× in the basic renderer, clumps get fewer and wider with distance so the ground stays covered (fades over the last 15% · the dense distance shrinks by itself when the frame budget is exceeded and grows up to the far end when there is room) · ground of a grass layer is tinted toward the blade colour · ground covered by enough grass turns grass-coloured between 0.5× and 2× the dense distance (a meadow from afar)
+//   tra.setGrassColor("id", layer, "#colour");   colour of all grass of that layer (multiplied · "#ffffff" = image as is) · the ground follows
+//   tra.setGrassHeight("id", layer, [h0, h1]);   change that layer's grass height (world units · existing grass too)
+//   tra.tintGrass("id", [x, z], radius, "#colour", strength);   only the grass there toward the colour (strength 0 – 1 · soft edge · "#ffffff" = undo)
+//   tra.scaleGrass("id", [x, z], radius, scale);             only the grass there toward the height scale (0 = no grass · 1 = as is · up to 4)
+//   · grass is visual only (no collision) · up to 16000 clumps per frame with GL · 3000 with the default renderer (nearest first)
+//
+// ── Expressions (values) ──
+//   tra.heightAt("id", [x, z])    (float) ground height there (world y · outside the terrain = edge value)
+//   tra.slopeAt("id", [x, z])     (float) slope there (degrees)
+//   tra.scatterCount("id", "kind")   (int) number planted
+//
+// ── Collision · drawing ──
+//   · jook boxes and balls (setBox · setBall) stand and roll on the terrain (the terrain is a static body) · no collision with wakppuBall · Fluwery · SteamFunk
+//   · each 32-cell chunk gets coarser far away (LOD) · seams are hidden by skirts · layers are pre-blended into one texture per chunk (sharper up close)
+//   · with the default (software) renderer the terrain is drawn first and models fully hidden behind hills are skipped · with glm.setGL() the depth buffer is used
+//   · models off screen or smaller than 1 pixel are not drawn · far trees · rocks switch to simpler shapes automatically · steep slopes use textures projected from three directions (no stretching)
+//   · for wide terrain · thousands of trees, glm.setGL() is recommended (draws by texture in one go) — example examples/mountain (3 km · big mountain · 10 000 trees)
+//   · fog: oje.setExRender(n) — beyond n things fade into the background colour and beyond 2n they are not drawn (distant ridges fade layer by layer · faster) — example examples/forest (forested mountains · lake · fog)
+//
+// ── Emulator "Terrain brush" (edit pane · while running) ──
+//   · tick "Terrain brush" → left-drag on the game screen to raise · lower · flatten (to the height where you pressed) · smooth · paint (layer number)
+//   · "Save terrain" writes <id>-height.png (16 bit) + (if painted) <id>-splat.png into the project's terrain folder
+//     and copies tra.setTerrain(…) · tra.setSplatMap(…) lines to the clipboard → paste them in place of the setTerrainNoise / setTerrainFlat line
+//   · the splat image holds layers 1 – 4 only (paint on layers 5 – 8 is not saved)
+//
+// ── Caves (0.10.1 · carves 3D cells · breaking the ground surface makes an entrance · walls, floor and ceiling collide with jook) ──
+//   tra.addCave("terrain", "cave", cell);       a cave inside a terrain (cell = cell size 0.1 – 8 · smaller = smoother · calling again with the same id clears it)
+//   tra.addCave("", "cave", cell);              rock world: no terrain, rock everywhere — carve inside it (for cave-only games)
+//   tra.addRockCave("cave", [centre], [w, h, d], cell);   one rock block (rock only inside the box · air outside, so it mixes with other scenes)
+//   tra.caveTunnel("cave", [[x, y, z], …], radius, rough);   a tunnel through the points (rough 0 – 1 = bumpy walls)
+//   tra.caveRoom("cave", [x, y, z], [rx, ry, rz], rough);    a room with a flat floor
+//   tra.cavePiece("cave", "kind", [x, y, z], [w, h, d], rotY);   pieces: room hall tunnel shaft ramp dome box pillar (pillar = fill)
+//   tra.caveCarve("cave", "object", "cut | fill", soft);     carve / fill in the exact shape of an obJector object (the object stays · fill also adds rock above ground)
+//   tra.caveSystem("cave", [centre], [w, h, d], seed, [caverns, branches], [tunnel radius min, max]);
+//                                    giant cave: caverns joined by winding tunnels, loops, dead-end branches and pillars in wide caverns (first cavern = centre · same seed = same cave)
+//   tra.caveSpikes("cave", seed, count, [length min, max]);   stalactites (ceiling) · stalagmites (floor) · they become columns when they meet (same seed = same places)
+//   tra.setCaveTexture("cave", "wall | floor | ceiling", "image", repeat);   texture per face direction ("" = colour only)
+//   tra.saveCave("cave", "file.cave", [lo], [hi]);   saves only the chunks touching the box (split saves · loadCave can read it back in the same run)
+//   tra.dropCave("cave", [lo], [hi]);           empties the chunks touching the box (unload far areas → loadCave later)
+//   tra.loadCave("cave", "terrain/cave.cave");  loads a saved cave (chunks in the file take the file's values)
+//   tra.caveAt("cave", [x, y, z])     → int    1 when that point is carved air
+//   tra.cave.cave.rooms               → list   cavern centres [[x, y, z], …] (caveSystem · caveRoom)
+//   tra.cave.cave.roomSizes           → list   cavern sizes [[rx, ry, rz], …]
+//   tra.cave.cave.roomCount           → int    number of caverns
+//   · hidden cave chunks and objects behind rock are not drawn (inside a cave the outside terrain is drawn only when an entrance is visible)
+//   · to darken caves and light them with torches or flashlights, use optix (Use optix call opx;)
+//   · Emulator edit pane 「Terrain brush」 modes cave carve / fill → 「Save terrain」 = <cave>.cave + a tra.loadCave line
+//
+// ── Example ──
+//   Use jawbreaker call jaw;
+//   Use obJector call oje;
+//   Use jook call jook;
+//   Use Terra call tra;
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       oje.orbitCamera(0, 35, 90);
+//       tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
+//       tra.addLayer("land", 1, "terra/grass.png", 4);
+//       tra.addLayer("land", 2, "terra/rock.png", 6);
+//       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // steep places = rock
+//       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
+//       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
+//       tra.addScatter("land", "pine", "realpine", 60, 1);
+//       tra.setScatterRule("land", "pine", [-100, 100], [0, 30], [0.7, 1.3]);
+//       tra.addGrass("land", 1, "", 6, [0.5, 1.1]);
+//       tra.setGrassWind("land", [1, 0.4], 0.25);
+//   }

@@ -1,0 +1,58 @@
+Use jawbreaker call jaw;
+Use Store call db;
+
+// (0.10.1) 사용자 정의 타입 — EXE (CI) 와 웹 시험이 같은 줄
+Type Vec{
+    var float call x;
+    var float call y;
+}
+Type Monster{
+    var string call name = "slime";
+    var int call hp = 30;
+    var Vec call pos = Vec(1.5, 2);
+    var list call tags = ["a", "b"];
+    var matrix[1, 2] call box = [1, 2];
+}
+var public Monster call boss;
+
+func Monster hurt(Monster m, int d){
+    m.hp = m.hp - d;
+    return(m);
+}
+func float dist(Vec a, Vec b){
+    return(sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)));
+}
+
+run{
+    var Monster call m;
+    print("ty dflt=" + m);
+    var Monster call o = Monster("orc", 80);
+    o.pos.x = 10;
+    o.tags[2] = "boss";
+    o.box[1, 2] = 7;
+    print("ty set=" + o);
+    var Monster call h = hurt(o, 15);
+    print("ty copy=" + o.hp + " " + h.hp);
+    print("ty dist=" + dist(m.pos, o.pos));
+    print("ty eq=" + (m == Monster()) + " " + (m == o));
+    var compound call ms = [m, o];
+    var Monster call b = ms[2];
+    b.name = "b";
+    var Monster call b2 = ms[2];
+    print("ty item=" + b.name + " " + b.pos.x + " list=" + b2.name);
+    print("ty json=" + toJson(o));
+    var Monster call j = Monster(fromJson("{\"name\":\"bat\",\"hp\":5,\"pos\":{\"x\":3,\"y\":4}}"));
+    print("ty from=" + j);
+    var data call d = j;
+    var Monster call k = d;
+    print("ty data=" + (k == j));
+    boss = Monster("dragon", 999);
+    boss.pos.y = 5;
+    print("ty pub=%boss.name% %boss.hp% " + boss.pos);
+    db.set("types", "orc", o);
+    var Monster call r;
+    db.get("types", "orc") as ("r");
+    var Monster call none = Monster("x");
+    db.get("types", "nope") as ("none");
+    print("ty store=" + (r == o) + " " + none.name);
+}

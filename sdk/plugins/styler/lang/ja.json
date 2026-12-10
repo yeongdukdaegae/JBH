@@ -39,5 +39,6 @@
   "FIND_NONE_HID": "Styler: '%ls' のノードはありません (非表示のノードは「表示」→「すべて表示」)",
   "FOC_ON": "Styler: %ls とつながるノードだけ表示します (もう一度右クリックですべて)",
   "FOC_OFF": "Styler: すべてのノードを表示します",
-  "SHOWN_ALL": "Styler: すべて表示します"
+  "SHOWN_ALL": "Styler: すべて表示します",
+  "NO_FILE": "Styler: ファイル %ls が見つかりません"
 }

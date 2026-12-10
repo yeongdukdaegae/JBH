@@ -1,0 +1,59 @@
+// 큰 산 지형 (Terra 예제 · 0.10.1) — 3 km × 3 km · 높이 700 · 높이 그림 height.png (16 비트 · 1025 × 1025) + 내장 텍스쳐 · 나무 수천 그루 · 풀
+//   큰 지형은 glm.setGL() (GPU) 을 권장함 — 먼 나무 · 바위는 저절로 간단한 모양 (화면에서 작을수록) · 화면 밖은 그리지 않음
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use Terra call tra;
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    glm.setGL();
+    oje.setDisplayColor("#a8c8e8");
+    oje.setLight([-0.6, -1, -0.2], 0.95);
+    oje.setAmbient(0.42);
+
+    // 땅: 가운데 [0, 0, 0] · 3000 × 700 × 3000 (세계 높이 -350 ~ 350)
+    tra.setTerrain([0, 0, 0], [3000, 700, 3000], "land", "height.png");
+    var float call riv = tra.heightAt("land", [0, 888]);              // 강바닥 (남쪽 들판)
+    var float call sea = riv + 36;                                   // 강물 높이
+    tra.addLayer("land", 1, "terra/grass.png", 8);                     // 바탕 = 풀
+    tra.addLayer("land", 2, "terra/forest.png", 8);
+    tra.setLayerRule("land", 2, [sea + 25, -120], [0, 30]);         // 숲 바닥 (산기슭)
+    tra.addLayer("land", 3, "terra/sand.png", 6);
+    tra.setLayerRule("land", 3, [-1000, sea + 4], [0, 70]);          // 물가 · 강바닥 = 모래 (가파른 강둑 · 물속도 모래 · 물속에 풀이 나지 않게)
+    tra.addLayer("land", 4, "terra/rock.png", 24);
+    tra.setLayerRule("land", 4, [-1000, 1000], [40, 90]);           // 가파른 곳 = 바위
+    tra.addLayer("land", 5, "terra/gravel.png", 10);
+    tra.setLayerRule("land", 5, [-40, 140], [0, 40]);               // 나무가 끝나는 높이 = 자갈
+    tra.addLayer("land", 6, "terra/snow.png", 16);
+    tra.setLayerRule("land", 6, [110, 1000], [0, 58]);              // 꼭대기 = 눈 (가파른 바위도 덮음)
+
+    // 강: 반투명 판
+    oje.setPlane([0, sea, 0], [2990, 0, 2990], "water", "#2f6fb0");
+    oje.setObjAlpha("water_1", 175);
+
+    // 나무 · 덤불 · 바위 (개수 · seed → 규칙 [높이] [경사] [크기 배율])
+    tra.addScatter("land", "pine", "realpine", 5000, 1);
+    tra.setScatterRule("land", "pine", [sea + 20, -60], [0, 32], [0.8, 1.5]);
+    tra.addScatter("land", "pine2", "realpine", 5000, 6);              // 같은 모델을 다른 이름 · seed 로 한 번 더 (한 종류 최대 5000)
+    tra.setScatterRule("land", "pine2", [sea + 20, -40], [0, 34], [0.7, 1.4]);
+    tra.addScatter("land", "pine3", "realpine", 5000, 7);
+    tra.setScatterRule("land", "pine3", [sea + 30, -80], [0, 30], [0.9, 1.6]);
+    tra.addScatter("land", "oak", "realoak", 3000, 2);
+    tra.setScatterRule("land", "oak", [sea + 4, sea + 90], [0, 18], [0.8, 1.3]);
+    tra.addScatter("land", "birch", "realbirch", 1800, 5);
+    tra.setScatterRule("land", "birch", [sea + 3, sea + 50], [0, 20], [0.8, 1.2]);
+    tra.addScatter("land", "bush", "realbush", 5000, 3);
+    tra.setScatterRule("land", "bush", [sea + 3, -40], [0, 34], [0.8, 1.6]);
+    tra.addScatter("land", "rock", "rock", 700, 4);                    // 바위는 가파른 비탈에만 · 크게 · 반쯤 묻힘
+    tra.setScatterRule("land", "rock", [sea + 10, 300], [22, 60], [2.5, 7]);
+    print("심음 " + tra.scatterCount("land", "pine") + " " + tra.scatterCount("land", "oak") + " " + tra.scatterCount("land", "birch") + " " + tra.scatterCount("land", "bush") + " " + tra.scatterCount("land", "rock"));
+
+    // 풀: 겹 1 (풀밭) · 1 제곱 단위마다 5 포기 · 바람
+    tra.addGrass("land", 1, "", 5, [0.5, 1.2]);
+    tra.setGrassWind("land", [1, 0.3], 0.25);
+
+    // 카메라: 강가 들판에서 큰 산을 올려다봄 · 끌어서 둘러봄
+    var float call gy = tra.heightAt("land", [-260, 760]);
+    oje.setCamera([-260, gy + 14, 760], [60, gy + 200, -250]);
+}
