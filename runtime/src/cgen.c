@@ -622,10 +622,12 @@ int cgen_write(const char *path) {
 }
 /* 시작할 때 — 컴파일된 코드가 지금 코드와 같으면 이어 붙임 */
 void cgen_link(void) {
-    if (JBC_N <= 0 && JBC_NB <= 0) return;
-    const char *ip = getenv("JDH_INTERP"); if (ip && *ip && *ip != '0') return;
+    const char *why = getenv("JDH_CGEN_WHY"); int say = why && *why && *why != '0';   /* 이어 붙였는지 알림 (시험 · 다른 OS 용으로 만든 것 확인) */
+    if (JBC_N <= 0 && JBC_NB <= 0) { if (say) fprintf(stderr, "컴파일: 컴파일된 코드 없음 (실행기가 해석)\n"); return; }
+    const char *ip = getenv("JDH_INTERP"); if (ip && *ip && *ip != '0') { if (say) fprintf(stderr, "컴파일: JDH_INTERP — 실행기가 해석\n"); return; }
     char *t = genAll(NULL); char h[17]; hashOf(t, h); free(t);
-    if (strcmp(h, JBC_HASH)) return;   /* 코드가 바뀜 → 전부 실행기 */
+    if (strcmp(h, JBC_HASH)) { if (say) fprintf(stderr, "컴파일: 코드가 달라 쓰지 않음 (실행기가 해석)\n"); return; }   /* 코드가 바뀜 → 전부 실행기 */
+    if (say) fprintf(stderr, "컴파일: 이어 붙임 (값 함수 %d · 몸통 %d%s)\n", JBC_N, RT_OPT.debug ? 0 : JBC_NB, RT_OPT.debug ? " · --debug 라 몸통은 실행기" : "");
     for (int i = 0; i < JBC_N; i++)
         for (int k = 0; k < NFN; k++)
             if (FN[k].ok && !strcmp(FN[k].m->name, JBC_TAB[i].mod) && !strcmp(FN[k].def->name, JBC_TAB[i].fn)) FN[k].def->cfn = (void *)JBC_TAB[i].f;

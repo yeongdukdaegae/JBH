@@ -448,6 +448,9 @@ jobs:
           (cd Hi && ./run.sh | grep -q 'Hello, Hi')
           (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')
           jdh build exe Hi -o hi-arm --target linux-arm64 && file hi-arm | grep -q aarch64
+          # 컴파일러: 다른 OS 용 (--target) 도 C 를 같이 넣음 → linux-arm 잡이 arm64 에서 돌려 이어 붙는지 · 실행기와 같은지 봄
+          jdh new project Cg2 && cp tests/fixtures/cgen2-main.jb Cg2/main.jb && mkdir -p cg2 && jdh build exe Cg2 -o cg2/cg2-arm --target linux-arm64 | tee cg2-build.txt
+          grep -q '함수 몸통 [1-9][0-9]* 개를 C 로' cg2-build.txt
           sudo dpkg -i out/linux/jdh_*_amd64.deb && /usr/bin/jdh version
       - name: (0.9.6b) jook 묶음 · Emulator 편집 채널 (pick · list · set · 자유 시점 · 테두리)
         run: |
@@ -490,6 +493,10 @@ jobs:
           name: JDH-linux
           path: out/linux/*
           compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cg2-arm
+          path: cg2/cg2-arm
       - name: 릴리스에 붙임 (태그 · Windows 쪽이 릴리스를 만들 때까지 기다림)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -511,3 +518,15 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh version && jdh new project Hi && (cd Hi && timeout 300 jdh run | tee ../hi.txt) && grep -q 'Hello, Hi' hi.txt
           (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')
+      - uses: actions/download-artifact@v4
+        with:
+          name: cg2-arm
+          path: cg2
+      - name: 컴파일러 — x64 에서 arm64 용으로 만든 것 (--target) 이 여기서 이어 붙는지 · 실행기와 같은지
+        run: |
+          export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy; chmod +x cg2/cg2-arm
+          cc=0; JDH_CGEN_WHY=1 ./cg2/cg2-arm --no-box > c.txt 2> c-err.txt < /dev/null || cc=$?; cat c.txt c-err.txt
+          ic=0; JDH_INTERP=1 ./cg2/cg2-arm --no-box > i.txt 2> i-err.txt < /dev/null || ic=$?
+          grep -q '컴파일: 이어 붙임 (값 함수 [1-9][0-9]* · 몸통 [1-9][0-9]*)' c-err.txt || { echo '✖ 컴파일된 코드가 이어 붙지 않았습니다'; exit 1; }
+          grep -v '^컴파일:' c-err.txt > c2.txt; cmp -s c.txt i.txt && cmp -s c2.txt i-err.txt && [ $cc = $ic ] || { echo '✖ 컴파일한 것과 실행기의 결과가 다릅니다'; diff c.txt i.txt; diff c2.txt i-err.txt; exit 1; }
+          grep -qx 'B done n=3' c.txt && grep -qx 'wrap=-2147483648' c.txt

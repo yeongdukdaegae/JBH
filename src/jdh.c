@@ -1433,12 +1433,13 @@ static char **jbxUsed(const char *pd, int *count) {
 /* 실행 파일의 대상 (jdh build exe --target) — 기본 = jdh 가 도는 운영체제 */
 enum { TG_WIN = 1, TG_LINUX_X64, TG_LINUX_ARM64 };
 #ifdef _WIN32
-static int TARGET = TG_WIN;
+#define HOST_TARGET TG_WIN
 #elif defined(__aarch64__)
-static int TARGET = TG_LINUX_ARM64;
+#define HOST_TARGET TG_LINUX_ARM64
 #else
-static int TARGET = TG_LINUX_X64;
+#define HOST_TARGET TG_LINUX_X64
 #endif
+static int TARGET = HOST_TARGET;
 static int targetParse(const char *t) {
     if (!strcmp(t, "windows") || !strcmp(t, "win") || !strcmp(t, "windows-x64")) return TG_WIN;
     if (!strcmp(t, "linux") || !strcmp(t, "linux-x64") || !strcmp(t, "linux-x86_64")) return TG_LINUX_X64;
@@ -3736,16 +3737,19 @@ int main(int argc, char **argv) {
             const char *nj = nonJbMain(pd, NULL);
             if (nj) { KEEP_SRV = 1; srv = 1; printf("  %s 서버 — 콘솔 EXE 가 프로젝트 파일을 <이름>_data/ 에 풀고 그 PC 의 %s 로 돌립니다 (상호 운용 · %s 가 깔려 있어야 함)\n", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js", endsWith(nj, ".py") ? "python" : endsWith(nj, ".php") ? "php" : "node", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js"); }
             if (srv) printf("  서버 프로젝트 — 콘솔 창이 있는 EXE 로 만듭니다 (serverSettings.json 은 EXE 옆의 것을 먼저 읽음)\n");
-            if (!nj && !CFN_OFF) {   /* 컴파일러 1단계: 이 PC 에서 도는 실행기 (jdh run 과 같은 run-base) 로 값 함수를 C 로 바꾼 뒤 같이 컴파일 */
-                if (hostRuns()) {
-                    char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd); mkdirs(rd);
-                    char *tmp = fmtdup("%s/%s%s", rd, projName(pd), EXT());
-                    CFN_PATH = cfnHas(cf) ? cf : NULL;
-                    cmdBuildExe(pd, tmp, 1, base);
-                    cfnRegen(pd, base, NULL);
-                    CFN_PATH = cfnHas(cf) ? cf : NULL;
-                    if (!CFN_PATH) printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n");
-                } else printf("  ⚠ 다른 OS 용이라 값 함수 컴파일을 건너뜁니다 (실행기가 해석 · 결과는 같음)\n");
+            if (!nj && !CFN_OFF) {   /* 컴파일러: 이 PC 에서 도는 실행기 (jdh run 과 같은 run-base) 로 값 함수 · 몸통을 C 로 바꾼 뒤 같이 컴파일
+                                         *   다른 OS 용 (--target) 도 같음 — 만든 C 는 OS 와 상관없으므로 이 PC 용 run-base 로 만들고 대상 OS 용으로 같이 컴파일
+                                         *   (대상 OS 에서 시작할 때 해시가 다르면 쓰지 않고 실행기가 해석 · 결과는 같음) */
+                int tg = TARGET; TARGET = HOST_TARGET;
+                char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd); mkdirs(rd);
+                char *tmp = fmtdup("%s/%s%s", rd, projName(pd), EXT());
+                CFN_PATH = cfnHas(cf) ? cf : NULL;
+                if (tg != TARGET) printf("  다른 OS 용 — 이 PC 용 실행기로 C 를 만든 뒤 대상 OS 용으로 같이 컴파일합니다\n");
+                cmdBuildExe(pd, tmp, 1, base);
+                cfnRegen(pd, base, NULL);
+                TARGET = tg;
+                CFN_PATH = cfnHas(cf) ? cf : NULL;
+                if (!CFN_PATH) printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n");
             }
             return cmdBuildExe(pj, out, srv, NULL);
         }
