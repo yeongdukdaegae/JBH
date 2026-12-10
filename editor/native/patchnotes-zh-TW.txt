@@ -1,5 +1,15 @@
 0.10.1
 新增
+· 自訂型別: Type Monster{ var int call hp = 100; … } — 欄位 · 預設值 · 用 Monster(…) 建立 · 用 m.hp 讀寫 · 傳遞時複製 · 執行前檢查型別
+· 函式值: var func(float) float call f = dbl; — 可把函式放入變數 · 參數 · 回傳值 · 型別欄位 · 程式庫函式 (fx.half) · 方法值 (hero.heal) 也可
+· 匿名函式: func(float x) float { return(x * 3); } — 需要值的地方都可以 · 只用參數和檔案變數 (不捕捉外部變數)
+· zer.handle("srv", "GET /api/score", 函式) — 每次收到該鍵的內容時呼叫函式(m) · 回傳文字則用它回答 (取代 receive 迴圈)
+· zer.serve("srv", "/", "public"): 靜態檔案 (index.html · ETag · 304 · 打包進 EXE) · zer.cors("srv", "來源"): CORS 政策 (預檢由引擎回答)
+· zer.setHeader (Set-Cookie · Location 等) · zer.getHeader · zer.getCookie — 登入工作階段 · 重新導向
+· TLS: 也支援 Let's Encrypt 的 PEM (fullchain.pem · privkey.pem) · 每小時重新讀取憑證 (不必重啟伺服器即可更新)
+· zer.stats 新增處理時間 (avgMs · p95Ms · slowMs · slowPath) · 超過 200ms 的請求在伺服器主控台顯示 ⚠
+· Store: 寫入時只追加一行 (大集合也快 · 當掉最多遺失最後一行) · db.itemsRange · keysRange · itemAt · update · flush
+· Dev.: 外掛導致 Dev. 當掉時, 下次開啟會關閉該外掛並提示
 · 3D 卡頓: 大的地形塊圖像 (1024 · 2048) 不再一幀整張上傳, 而是分多幀 (每幀 3 MB · 上傳期間顯示原圖) — 修正森林等近處地面常變清晰時一次上傳 16 MB 的卡頓
 · 3D 最佳化 (湖 · 森林): 洞穴塊 (隧道等) 也常駐 GPU · 有洞口的地形塊每幀只送出洞口格 · 模型內容檢查改為 8 位元組一次 · 長時間不變的模型每 8 幀檢查一次 (火車範例湖段 CPU 約 19 → 12 ms)
 · jook.setOccludedStatic 預設開啟 (相機看不到、被牆 · 地形擋住的運動物體只與靜態碰撞體碰撞 · 關閉請用 jook.setOccludedStatic(false))
@@ -50,6 +60,7 @@
 · glm.setGL: 修正水邊 · 半透明平面與地形相交處的鋸齒線 (逐像素遮擋) · 霧 (oje.setExRender) 逐像素混合 (紋理 · 樹葉不再斑駁 · 繪製呼叫更少) · 遠處闊葉樹畫成多個團塊
 · 內建說明書 Terra.jbl · 自動完成
 修正
+· Store (Windows): 儲存途中程式結束時可能遺失整個集合檔案
 · 3D (obJector) 場景中也可使用 dis. 的畫面命令 (setDisplayColor · setVsync · setResol · waitF) — 以前會因 Brothers Burst 錯誤停止 (建立物件的 2D 命令仍被禁止)
 · FPS: 在畫面輸出 (vsync) 前喚醒等待幀的執行 (waitF) 並等它跑完一輪 — 修正畫面 165 而遊戲迴圈只有 105 的跳幀問題
 · Fluwery 粒子液體 (particle): 表面因每個粒子一個凸起而凹凸不平 → 對場做平滑，表面光滑 (像有表面張力的水 · 靜止後幾乎平坦) · 薄薄鋪開的水被撕裂成很多洞 · 一般繪製中地面以三角形斑點畫在水面之上 · 扭曲單元的三角形有時被翻轉

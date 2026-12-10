@@ -1,5 +1,15 @@
 0.10.1
 추가
+· 사용자 정의 타입: Type Monster{ var int call hp = 100; … } — 필드 · 기본값 · Monster(…) 로 만들기 · m.hp 로 읽고 쓰기 · 넘기면 복사 · 실행 전 형식 검사
+· 함수 값: var func(float) float call f = dbl; — 함수를 변수 · 매개변수 · 돌려주는 값 · 타입 필드에 넣음 · 라이브러리 함수 (fx.half) · 메서드 값 (hero.heal) 도
+· 익명 함수: func(float x) float { return(x * 3); } — 값이 필요한 자리 어디든 · 매개변수와 파일 변수만 씀 (바깥 변수를 잡지 않음)
+· zer.handle("srv", "GET /api/score", 함수) — 그 키의 것을 받을 때마다 함수(m) 를 부름 · 글자를 돌려주면 그것으로 답함 (receive 반복 대신)
+· zer.serve("srv", "/", "public"): 정적 파일 (index.html · ETag · 304 · EXE 에 같이 넣음) · zer.cors("srv", "주소"): CORS 정책 (미리 묻기는 엔진이 답함)
+· zer.setHeader (Set-Cookie · Location 등) · zer.getHeader · zer.getCookie — 로그인 세션 · 다른 주소로 보내기
+· TLS: Let's Encrypt 의 PEM (fullchain.pem · privkey.pem) 도 · 한 시간마다 인증서를 다시 읽음 (서버를 다시 켜지 않고 갱신)
+· zer.stats 에 처리 시간 (avgMs · p95Ms · slowMs · slowPath) · 200ms 넘는 요청은 서버 콘솔에 ⚠
+· Store: 쓸 때 한 줄만 덧붙임 (큰 모음도 빠름 · 꺼져도 마지막 한 줄만 잃음) · db.itemsRange · keysRange · itemAt · update · flush
+· Dev.: 플러그인이 Dev. 를 멈추게 하면 다음에 열 때 그 플러그인을 끄고 알림
 · 3D 끊김: 큰 지형 조각 그림 (1024 · 2048) 을 한 프레임에 통째로 올리지 않고 여러 프레임에 나눠 올림 (프레임마다 3 MB · 올리는 동안은 있던 그림) — 숲처럼 가까운 땅이 자주 선명해지는 곳에서 16 MB 를 한 번에 올리던 끊김
 · 3D 최적화 (호수 · 숲): 동굴 조각 (터널 등) 도 GPU 에 올려 둠 · 동굴 입구가 뚫린 지형 조각은 입구 칸만 매 프레임 보냄 · 모델 내용 확인을 낱말 단위로 · 오래 안 바뀐 모델은 8 프레임마다 (기차 예제 호수 CPU 약 19 → 12 ms)
 · jook.setOccludedStatic 이 처음부터 켜짐 (카메라에서 벽 · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 · 끄려면 jook.setOccludedStatic(false))
@@ -50,6 +60,7 @@
 · glm.setGL: 물가 · 반투명 판과 지형이 만나는 선이 톱니 모양이던 것 고침 (픽셀마다 가림) · 안개 (oje.setExRender) 를 픽셀마다 섞음 (텍스쳐 · 잎이 얼룩지지 않음 · 그리기 호출 더 적음) · 먼 활엽수는 덩어리 여럿으로
 · 내장 설명서 Terra.jbl · 자동완성
 고침
+· Store (Windows): 저장하는 도중 프로그램이 꺼지면 모음 파일을 통째로 잃을 수 있던 것
 · 3D (obJector) 장면에서도 dis. 의 화면 명령 (setDisplayColor · setVsync · setResol · waitF) 을 씀 — 전에는 Brothers Burst 오류로 멈춤 (오브젝트를 만드는 2D 명령은 그대로 막힘)
 · FPS: 프레임을 기다리던 실행 (waitF) 을 화면 내보내기 (vsync) 전에 깨우고 한 바퀴 돌 때까지 기다림 — 화면은 165 인데 게임 반복은 105 처럼 프레임을 건너뛰던 것 고침
 · Fluwery 입자 액체 (particle): 겉면이 입자 하나하나의 혹으로 울퉁불퉁하던 것 → 장을 고르게 해 매끈함 (표면장력이 있는 물처럼 · 가라앉으면 거의 평평) · 얇게 퍼진 물이 찢어져 구멍이 숭숭하던 것 · 기본 그리기에서 바닥이 물 위에 삼각형 점으로 덧그려지던 것 · 비틀린 칸의 삼각형이 가끔 뒤집히던 것

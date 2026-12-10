@@ -1,5 +1,15 @@
 0.10.1
 新增
+· 自定义类型: Type Monster{ var int call hp = 100; … } — 字段 · 默认值 · 用 Monster(…) 创建 · 用 m.hp 读写 · 传递时复制 · 运行前检查类型
+· 函数值: var func(float) float call f = dbl; — 可把函数放入变量 · 参数 · 返回值 · 类型字段 · 库函数 (fx.half) · 方法值 (hero.heal) 也可
+· 匿名函数: func(float x) float { return(x * 3); } — 需要值的地方都可以 · 只用参数和文件变量 (不捕获外部变量)
+· zer.handle("srv", "GET /api/score", 函数) — 每次收到该键的内容时调用函数(m) · 返回文字则用它回答 (代替 receive 循环)
+· zer.serve("srv", "/", "public"): 静态文件 (index.html · ETag · 304 · 打包进 EXE) · zer.cors("srv", "来源"): CORS 策略 (预检由引擎回答)
+· zer.setHeader (Set-Cookie · Location 等) · zer.getHeader · zer.getCookie — 登录会话 · 重定向
+· TLS: 也支持 Let's Encrypt 的 PEM (fullchain.pem · privkey.pem) · 每小时重新读取证书 (无需重启服务器即可更新)
+· zer.stats 新增处理时间 (avgMs · p95Ms · slowMs · slowPath) · 超过 200ms 的请求在服务器控制台显示 ⚠
+· Store: 写入时只追加一行 (大集合也快 · 崩溃最多丢最后一行) · db.itemsRange · keysRange · itemAt · update · flush
+· Dev.: 插件导致 Dev. 崩溃时, 下次打开会关闭该插件并提示
 · 3D 卡顿: 大的地形块图像 (1024 · 2048) 不再一帧整张上传, 而是分多帧 (每帧 3 MB · 上传期间显示原图) — 修正森林等近处地面常变清晰时一次上传 16 MB 的卡顿
 · 3D 优化 (湖 · 森林): 洞穴块 (隧道等) 也常驻 GPU · 有洞口的地形块每帧只发送洞口格 · 模型内容检查改为 8 字节一次 · 长时间不变的模型每 8 帧检查一次 (火车示例湖段 CPU 约 19 → 12 ms)
 · jook.setOccludedStatic 默认开启 (相机看不到、被墙 · 地形挡住的运动物体只与静态碰撞体碰撞 · 关闭请用 jook.setOccludedStatic(false))
@@ -50,6 +60,7 @@
 · glm.setGL: 修正水边 · 半透明平面与地形相交处的锯齿线 (逐像素遮挡) · 雾 (oje.setExRender) 逐像素混合 (纹理 · 树叶不再斑驳 · 绘制调用更少) · 远处阔叶树画成多个团块
 · 内置说明书 Terra.jbl · 自动补全
 修复
+· Store (Windows): 保存途中程序退出时可能丢失整个集合文件
 · 3D (obJector) 场景中也可使用 dis. 的画面命令 (setDisplayColor · setVsync · setResol · waitF) — 以前会因 Brothers Burst 错误停止 (创建对象的 2D 命令仍被禁止)
 · FPS: 在画面输出 (vsync) 前唤醒等待帧的执行 (waitF) 并等它跑完一轮 — 修复画面 165 而游戏循环只有 105 的跳帧问题
 · Fluwery 粒子液体 (particle): 表面因每个粒子一个凸起而凹凸不平 → 对场做平滑，表面光滑 (像有表面张力的水 · 静止后几乎平坦) · 薄薄铺开的水被撕裂成很多洞 · 普通绘制中地面以三角形斑点画在水面之上 · 扭曲单元的三角形有时被翻转
