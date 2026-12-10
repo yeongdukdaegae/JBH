@@ -109,6 +109,7 @@ Zerver	receive	builtin	("이름") as ("compound 변수")	receive("$0");	Zerver �
 Zerver	disconnect	builtin	("名稱")	disconnect("$0");	Zerver · 關閉後端連接
 Zerver	reconnect	builtin	("名稱")	reconnect("$0");	Zerver · 以相同位址重新連接 (斷開後 · disconnect 後也可)
 Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · 只等待該鍵 (通知名 · 伺服器上為類型 · 函式 · HTTP 路徑) 的內容 — 多個檔案分擔
+Zerver	handle	builtin	("이름", "키" 또는 [키, …], 함수)	handle($0);	Zerver · 每次收到該鍵的內容時呼叫函式(m) — func(compound) string 則用回傳的文字回答
 Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · 開啟伺服器，接受用戶端的 connect (僅 EXE · 所有位址)
 Zerver	start	builtin	("名稱")	start("$0");	Zerver · 依 serverSettings.json 開啟伺服器 (連接埠 · 僅本機 · 憑證 · 最大封包 · 每秒 · 同時連線 · 僅 EXE)
 Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 開啟安全伺服器 (https · wss · 憑證 .pfx 或 PEM (fullchain.pem, privkey.pem) · 僅 EXE)

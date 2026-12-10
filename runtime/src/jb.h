@@ -85,9 +85,9 @@ int rec_from(Value v, int ty, Value *out);
 typedef struct { int np; int *pt; int (*pd)[2]; int ret; int rd[2]; char *txt; } FnSig;   /* 매개변수 형식 · 행렬 크기 · 돌려주는 형식 (0 = 없음) · 보이는 글자 */
 extern FnSig *JB_SIGS; extern int JB_NSIG;
 int fn_sig(int np, const int *pt, const int (*pd)[2], int ret, const int *rd);   /* → TY_FN + 번호 */
-typedef struct { Node *def; struct Module *mod; void *env; int sig; } FnRef;   /* env: .jb 의 func 는 만든 자리의 파일 (오브젝트) 변수 · 라이브러리는 NULL */
+typedef struct { Node *def; struct Module *mod; void *env; int sig; const char *obj; } FnRef;   /* env: .jb 의 func 는 만든 자리의 파일 (오브젝트) 변수 · 라이브러리는 NULL · obj: 오브젝트의 메서드 (hero.heal) 면 그 오브젝트 id */
 extern FnRef *JB_FNS; extern int JB_NFNS;
-int fn_ref(Node *def, struct Module *mod, void *env, int sig);   /* 같은 것은 같은 번호 */
+int fn_ref(Node *def, struct Module *mod, void *env, int sig, const char *obj);   /* 같은 것은 같은 번호 */
 int ty_has_fn(int ty);   /* 함수 형식이거나 함수 필드를 품은 타입 (저장 · 전송 못 함) */   /* 같은 타입 · compound 의 [이름, 값] 짝 → 타입 (안 맞으면 0 · v 는 그대로) */
 
 /* ---------- AST ---------- */
@@ -97,7 +97,8 @@ enum {
     N_VAR, N_ASSIGN, N_EASSIGN, N_OASSIGN, N_IF, N_LOOP, N_RUN, N_FUNC, N_USE, N_LIB,
     N_DPART, N_DSET,   /* data.이름.getPart(시작, 끝) · data.이름.setPart(시작, 끝, 값); */
     N_TYPE, N_FIELD, N_FASSIGN,  /* (0.10.1) Type 이름{ … } · 값.필드 · 값.필드 = 식; */
-    N_FNREF                      /* (0.10.1) 함수 이름을 값으로 (dbl · g.add) — tdef · tmod */
+    N_FNREF,                     /* (0.10.1) 함수 이름을 값으로 (dbl · g.add · hero.heal) — tdef · tmod · fnObj */
+    N_LAMBDA                     /* (0.10.1) 익명 함수 func(int x) int { … } — a = 함수 (N_FUNC · 이름 "") · 검사 뒤 N_FNREF */
 };
 /* 연산자: '+','-','*','/','%','<','>','l'(<=),'g'(>=),'e'(==),'n'(!=),'&'(&&),'|'(||),'!' */
 /* 오브젝트 속성 키 */
@@ -177,6 +178,7 @@ struct Node {
     const char *alias, *libId, *parent;
     const char *tyName; int fld, recCtor;   /* (0.10.1) var · func 의 사용자 정의 타입 이름 · N_FIELD 의 필드 번호 · 타입 이름(…) = 만들기 (TY_REC + 번호) */
     NodeList fields;                        /* N_TYPE: 필드 (N_VAR) */
+    const char *fnObj;                      /* (0.10.1) N_FNREF: 오브젝트의 메서드 값 (hero.heal) 의 오브젝트 id */
 };
 
 typedef struct { const char *alias; const char *lib; } UseEnt;

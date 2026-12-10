@@ -156,7 +156,7 @@
 //   var func(string) call h = noop;         no return value → leave the return type out (cannot be called in an expression)
 //   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
 //   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    a function that returns a function
-//   · what goes in: named funcs only — this file · jaw.extends parents · library functions (fx.half) · no anonymous functions · no closures over outer variables
+//   · what goes in: named funcs (this file · jaw.extends parents · library functions fx.half) · method values (objectId.function) · anonymous functions — no closures over outer variables
 //   · parameter and return types must match exactly (checked before running) · a function must be given when declared (no empty function value)
 //   · a .jb function runs on the variables of the file (object) where the value was made · a library function on its library's variables (same as calling it directly)
 //   · as a type field: Type Button{ var func(string) call onClick = noop; }   (a default function name is required)
@@ -164,6 +164,11 @@
 //   · ==  != : the same function? · print · "" + f → <func dbl(float) float>
 //   · it points at code, not data — cannot go into lists · compound · data · toJson · Store · the network · as (nor can a type with a function field)
 //   · not as a public variable · a function-type variable cannot share its name with a function (f(…) would be ambiguous)
+//   · method values: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (runs on that object's file · variables when called · runtime error if the object is gone)
+//   · anonymous functions: func(type name, …) returnType { … }   anywhere a value goes — pass it · a variable · type fields take named functions only
+//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       inside, only parameters and file variables (top-level var) — using an outer run · function variable is an error before running (pass it as a parameter) · print → <func(float) float>
+//   · straight onto a server route: zer.handle("srv", "GET /api/score", score);  — see the Zerver docs
 //
 // ── data (raw bytes) ───────────────────
 //   var data call d = value;       "data" (a bundle of bytes) that takes anything and goes into anything

@@ -34,6 +34,11 @@
 //     · cookies are simplest on the same server as the static files (zer.serve) · for a page on another origin to send cookies, list that origin in zer.cors ("*" does not allow it)
 //   split the work: in a file started with jaw.setup("chat.jb"); use zer.receiveFor("srv", "chat") as ("m");  only that key (kind · function · event · HTTP path · [key, …])
 //   zer.reconnect("srv");   reconnect to the same address (after a drop · also after disconnect) · clients can also zer.receiveFor("srv", "event")
+//   zer.handle("srv", "GET /api/score", score);   (0.10.1) call the function(m) each time something with that key arrives (same keys as receiveFor · [key, …]) — the engine runs the receive loop for you
+//       func string score(compound m){ return("score " + hits); }   a func(compound) string answers with the returned text (HTTP 200 · reply to ask) · a func(compound) replies itself with zer.reply · respond
+//       zer.handle("srv", ["open", "close"], func(compound m){ print(m[1] + " " + m[2]); });   anonymous functions work too · HTTP paths get that name only when set with zer.route (otherwise the key does not match)
+//       one run per handler (like run · one at a time) · a text-returning handler cannot use waiting commands (it answers at once) · keeps waiting after a drop (continues after reconnect)
+//       clients too: zer.handle("srv", "chat", onChat);  — on the web (Lite · HTML) client events only (servers are EXE)
 //   a { } from a server → [["name", value], …] — read with c["name"] and change with c["name"] = value; (appended if missing) · compound only
 //
 // ── Secure servers · protection · API paths (EXE) ──

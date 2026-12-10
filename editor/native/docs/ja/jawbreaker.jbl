@@ -156,7 +156,7 @@
 //   var func(string) call h = noop;         値を返さないなら戻り値の型を書かない (式の中では呼べない)
 //   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
 //   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    関数を返す関数
-//   · 入れられるもの: 名前のある func だけ — このファイル · jaw.extends の親 · ライブラリの関数 (fx.half) · 無名関数 · 外の変数をつかむ関数 (クロージャ) はない
+//   · 入れられるもの: 名前のある func (このファイル · jaw.extends の親 · ライブラリの関数 fx.half) · メソッド値 (オブジェクトid.関数) · 無名関数 — 外の変数をつかむ関数 (クロージャ) はない
 //   · 引数 · 戻り値の型が完全に同じものだけ (実行前に検査) · 宣言するとき必ず関数を入れる (空の関数値はない)
 //   · .jb の関数は値を作った場所のファイル (オブジェクト) の変数の上で · ライブラリの関数はそのライブラリの変数の上で動く (直接呼んだのと同じ)
 //   · 型のフィールドに: Type Button{ var func(string) call onClick = noop; }   (既定値の関数名が必要)
@@ -164,6 +164,11 @@
 //   · ==  != は同じ関数か · print · "" + f → <func dbl(float) float>
 //   · データではなくコードを指す値 — リスト · compound · data · toJson · Store · ネットワーク · as には入れられない (関数フィールドを持つ型も)
 //   · public 変数にはできない · 関数と同じ名前の関数型変数は不可 (f(…) が何を呼ぶか紛らわしいため)
+//   · メソッド値: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (呼ぶときそのオブジェクトのファイル · 変数の上で · オブジェクトがなくなっていれば実行エラー)
+//   · 無名関数: func(型 名前, …) 戻り型 { … }   値が要るところならどこでも — 渡す · 変数 · 型のフィールドは名前のある関数だけ
+//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       中では引数とファイル変数 (一番上の var) だけ — run · 関数の中の外側の変数を使うと実行前エラー (値が要るなら引数で渡す) · print → <func(float) float>
+//   · サーバーのルートに直接: zer.handle("srv", "GET /api/score", score);  — Zerver の説明書
 //
 // ── data (バイトそのまま) ─────────────
 //   var data call d = 値;          何でも入れられ、何にでも入れられる「データ」(バイトのまとまり)

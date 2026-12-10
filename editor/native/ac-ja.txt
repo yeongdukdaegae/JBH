@@ -109,6 +109,7 @@ Zerver	receive	builtin	("이름") as ("compound 변수")	receive("$0");	Zerver �
 Zerver	disconnect	builtin	("名前")	disconnect("$0");	Zerver · バックエンドとの接続を閉じる
 Zerver	reconnect	builtin	("名前")	reconnect("$0");	Zerver · 同じアドレスに再接続 (切れた後 · disconnect の後も)
 Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · そのキー (通知名 · サーバーでは種類 · 関数 · HTTP パス) のものだけ待つ — 複数のファイルで分担
+Zerver	handle	builtin	("이름", "키" 또는 [키, …], 함수)	handle($0);	Zerver · そのキーのものを受け取るたびに関数(m) を呼ぶ — func(compound) string なら返した文字で答える
 Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · サーバーを開いてクライアントの connect を受ける (EXE のみ · すべてのアドレス)
 Zerver	start	builtin	("名前")	start("$0");	Zerver · serverSettings.json のとおりにサーバーを開く (ポート · この PC のみ · 証明書 · 最大パケット · 毎秒 · 同時接続 · EXE のみ)
 Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 安全なサーバーを開く (https · wss · 証明書 .pfx または PEM (fullchain.pem, privkey.pem) · EXE のみ)

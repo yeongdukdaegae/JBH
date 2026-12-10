@@ -193,6 +193,8 @@ static char *fmt_item(Value v) {
 static char *fmt_fn(Value v) {   /* (0.10.1) <func dbl(int) int> */
     int i = (int)v.u.n; if (i < 0 || i >= JB_NFNS) return jb_strdup("<func (빈 함수)>");
     FnSig *S = &JB_SIGS[JB_FNS[i].sig - TY_FN]; const char *t = S->txt + 4;   /* "func(…) 형식" 의 "(…) 형식" */
+    if (JB_FNS[i].obj) return jb_fmt("<func %s.%s%s>", JB_FNS[i].obj, JB_FNS[i].def->name, t);   /* 오브젝트의 메서드 */
+    if (!JB_FNS[i].def->name || !*JB_FNS[i].def->name) return jb_fmt("<func%s>", t);   /* 익명 함수 → <func(int) int> */
     return jb_fmt("<func %s%s>", JB_FNS[i].def->name, t);
 }
 char *fmt_any(Value v) {
@@ -373,10 +375,10 @@ int fn_sig(int np, const int *pt, const int (*pd)[2], int ret, const int *rd) {
     S->txt = b.s;
     return TY_FN + JB_NSIG++;
 }
-int fn_ref(Node *def, struct Module *mod, void *env, int sig) {
-    for (int i = 0; i < JB_NFNS; i++) if (JB_FNS[i].def == def && JB_FNS[i].env == env) return i;
+int fn_ref(Node *def, struct Module *mod, void *env, int sig, const char *obj) {
+    for (int i = 0; i < JB_NFNS; i++) if (JB_FNS[i].def == def && JB_FNS[i].env == env && (JB_FNS[i].obj == obj || (JB_FNS[i].obj && obj && !strcmp(JB_FNS[i].obj, obj)))) return i;
     if (JB_NFNS % 64 == 0) JB_FNS = jb_realloc(JB_FNS, sizeof(FnRef) * (JB_NFNS + 64));
-    JB_FNS[JB_NFNS].def = def; JB_FNS[JB_NFNS].mod = mod; JB_FNS[JB_NFNS].env = env; JB_FNS[JB_NFNS].sig = sig;
+    JB_FNS[JB_NFNS].def = def; JB_FNS[JB_NFNS].mod = mod; JB_FNS[JB_NFNS].env = env; JB_FNS[JB_NFNS].sig = sig; JB_FNS[JB_NFNS].obj = obj ? jb_intern(obj, strlen(obj)) : NULL;   /* 오브젝트 표는 고유화한 글자로 찾음 */
     return JB_NFNS++;
 }
 int ty_has_fn(int ty) {

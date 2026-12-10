@@ -34,6 +34,11 @@
 //     · Cookie 在与静态文件相同的服务器 (zer.serve) 上使用最简单 · 其他来源的页面要发送 Cookie 时, 在 zer.cors 中写上该来源 ("*" 不行)
 //   分担工作: 在用 jaw.setup("chat.jb"); 启动的文件中 zer.receiveFor("srv", "chat") as ("m");  只接收该键 (类型 · 函数 · 通知 · HTTP 路径 · [键, …])
 //   zer.reconnect("srv");   以相同地址重新连接 (断开后 · disconnect 后也可) · 客户端也可用 zer.receiveFor("srv", "通知") 只接收该通知
+//   zer.handle("srv", "GET /api/score", score);   (0.10.1) 每次收到该键 (与 receiveFor 相同 · [键, …]) 的内容时调用函数(m) — 接收循环由引擎代劳
+//       func string score(compound m){ return("分数 " + hits); }   func(compound) string 则用返回的文字回答 (HTTP 200 · ask 的 reply) · func(compound) 则自己用 zer.reply · respond
+//       zer.handle("srv", ["open", "close"], func(compound m){ print(m[1] + " " + m[2]); });   也可用匿名函数 · HTTP 路径只有用 zer.route 设定后才是该名称 (不设定则键不匹配)
+//       每个处理器一个执行 (与 run 相同 · 依次一个) · 返回文字的处理器中不能用等待命令 (立即回答) · 断开也不报错而是等待 (reconnect 后继续)
+//       客户端也可: zer.handle("srv", "chat", onChat);  — 网页 (Lite · HTML) 只有客户端通知 (服务器为 EXE)
 //   服务器发来的 { } → [["名称", 值], …] — 用 c["名称"] 取出, 用 c["名称"] = 值; 修改 (没有则追加) · 仅 compound
 //
 // ── 安全服务器 · 防护 · API 路径 (EXE) ──

@@ -156,7 +156,7 @@
 //   var func(string) call h = noop;         不回傳值時省略回傳型別 (不能在運算式中呼叫)
 //   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
 //   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    回傳函式的函式
-//   · 可以放入的: 只有有名稱的 func — 本檔案 · jaw.extends 的父檔案 · 程式庫函式 (fx.half) · 沒有匿名函式 · 沒有捕捉外部變數的函式 (閉包)
+//   · 可以放入的: 有名稱的 func (本檔案 · jaw.extends 的父檔案 · 程式庫函式 fx.half) · 方法值 (物件id.函式) · 匿名函式 — 沒有捕捉外部變數的函式 (閉包)
 //   · 參數 · 回傳型別必須完全相同 (執行前檢查) · 宣告時必須放入函式 (沒有空的函式值)
 //   · .jb 的函式在建立該值的檔案 (物件) 的變數上執行 · 程式庫函式在該程式庫的變數上執行 (與直接呼叫相同)
 //   · 作為型別欄位: Type Button{ var func(string) call onClick = noop; }   (必須有預設的函式名稱)
@@ -164,6 +164,11 @@
 //   · ==  != 判斷是否為同一個函式 · print · "" + f → <func dbl(float) float>
 //   · 指向程式碼而不是資料 — 不能放入串列 · compound · data · toJson · Store · 網路 · as (帶函式欄位的型別也一樣)
 //   · 不能作為 public 變數 · 函式型別變數不能與函式同名 (否則 f(…) 呼叫的是哪個不清楚)
+//   · 方法值: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (呼叫時在該物件的檔案 · 變數上執行 · 物件已不存在則執行錯誤)
+//   · 匿名函式: func(型別 名稱, …) 回傳型別 { … }   需要值的地方都可以 — 傳遞 · 變數 · 型別欄位只能用有名稱的函式
+//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       內部只能用參數和檔案變數 (最上層 var) — 使用 run · 函式中的外部變數會在執行前報錯 (需要值時作為參數傳入) · print → <func(float) float>
+//   · 直接掛到伺服器路由: zer.handle("srv", "GET /api/score", score);  — 見 Zerver 說明
 //
 // ── data (原樣的位元組) ───────────────
 //   var data call d = 值;          什麼都能放進來、也能放進任何變數的「資料」(一組位元組)

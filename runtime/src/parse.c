@@ -34,6 +34,9 @@ static Tok *ident(const char *what) { if (T()->t != T_ID) E("%s이(가) 필요�
 
 static Node *expr(void);
 static Node *primary(void);
+static Node *lambdaExpr(void);
+static int isFnTy(void);
+static void funcParams(Node *n);
 static NodeList block(void);
 static Node *condOr(void);
 
@@ -237,6 +240,7 @@ static Node *primary(void) {
     if (t->t == T_STR) { S->p++; return strNode(t); }
     if (t->t == T_KW && (!strcmp(t->v, "true") || !strcmp(t->v, "false"))) { S->p++; Node *n = N(N_BOOL, t->line); n->num = !strcmp(t->v, "true"); return n; }
     if (t->t == T_OP && !strcmp(t->v, "(")) { S->p++; Node *e = expr(); opx(")"); return e; }
+    if (isFnTy()) return lambdaExpr();   /* (0.10.1) 익명 함수 */
     if (t->t == T_OP && !strcmp(t->v, "[")) { S->p++; return matLit(t); }
     if (t->t == T_KW && !strcmp(t->v, "obj")) { S->p++; Node *r = objRef(t); return r->k == N_OBJPROP || r->k == N_OBJVAR ? withIdx(r) : r; }
     if (t->t == T_KW && (!strcmp(t->v, "cam") || !strcmp(t->v, "spk"))) { S->p++; Node *r = camRef(t); return r->k == N_OBJPROP || r->k == N_OBJVAR ? withIdx(r) : r; }
@@ -598,6 +602,24 @@ static Node *funcDef(void) {
     else if (isFnTy()) n->tyName = fnTyText();   /* (0.10.1) func func(int) int 이름(…) — 함수를 돌려주는 함수 */
     else if (T()->t == T_ID && TK(1)->t == T_ID) n->tyName = S->toks[S->p++].v;   /* (0.10.1) func 타입이름 이름(…) */
     n->name = ident("함수 이름")->v; opx("(");
+    funcParams(n);
+    n->body = block();
+    return n;
+}
+/* (0.10.1) 익명 함수 (식): func(int x, string s) int { … } — 돌려주는 형식은 ) 뒤 (없으면 값을 돌려주지 않음) */
+static Node *lambdaExpr(void) {
+    Tok *t = &S->toks[S->p++]; opx("(");
+    Node *f = N(N_FUNC, t->line); f->name = "";
+    funcParams(f);
+    if (T()->t == T_TYPE) { f->retTy = tyOf(S->toks[S->p++].v); if (f->retTy == TY_MATRIX) mDims(f->retDims, 0); }
+    else if (isFnTy()) f->tyName = fnTyText();
+    else if (T()->t == T_ID) f->tyName = S->toks[S->p++].v;
+    if (!isOp("{")) E("익명 함수는 func(형식 이름, …) 돌려주는형식 { … } 로 씁니다 (현재: %s)", desc(T()));
+    f->body = block();
+    Node *n = N(N_LAMBDA, t->line); n->a = f;
+    return n;
+}
+static void funcParams(Node *n) {
     int cap = 4; n->params = jb_calloc(sizeof(Param) * cap);
     if (!isOp(")")) {
         for (;;) {
@@ -614,8 +636,6 @@ static Node *funcDef(void) {
         }
     }
     opx(")");
-    n->body = block();
-    return n;
 }
 /* (0.10.1) Type 이름{ var 형식 call 필드 (= 기본값); … } — 프로젝트 전체에서 쓰는 타입 */
 static Node *typeDef(void) {

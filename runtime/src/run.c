@@ -654,7 +654,7 @@ static Value callValue(Node *c, Env *env);
 static Env *fnEnv(const FnRef *R, Env *caller) { return R->mod->isLib ? lib_env(R->mod->name) : R->env ? (Env *)R->env : envRoot(caller); }
 static void fnBind(Value *v, Env *env) {   /* 타입 필드의 기본값 (환경 없이 만든 .jb 함수 값) → 이 자리의 파일 */
     if (!env) return;
-    if (v->k == V_FN) { int i = (int)v->u.n; if (i >= 0 && !JB_FNS[i].env && !JB_FNS[i].mod->isLib) { Node *d = JB_FNS[i].def; Module *m = JB_FNS[i].mod; int sg = JB_FNS[i].sig; v->u.n = fn_ref(d, m, envRoot(env), sg); } return; }
+    if (v->k == V_FN) { int i = (int)v->u.n; if (i >= 0 && !JB_FNS[i].env && !JB_FNS[i].obj && !JB_FNS[i].mod->isLib) { Node *d = JB_FNS[i].def; Module *m = JB_FNS[i].mod; int sg = JB_FNS[i].sig; v->u.n = fn_ref(d, m, envRoot(env), sg, NULL); } return; }
     if (v->k == V_LIST && v->u.l->rec) for (int q = 0; q < v->u.l->n; q++) fnBind(&v->u.l->items[q], env);
 }
 static int fnvRun(Node *c, Env *env, Value *out);
@@ -741,7 +741,7 @@ Value ev(Node *e, Env *env) {
         if (own) v_free(&tmp);
         return v_num(v);
     }
-    case N_FNREF: { Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || !env ? NULL : envRoot(env), e->ty); return v; }   /* (0.10.1) 함수 이름 = 함수 값 */
+    case N_FNREF: { Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || e->fnObj || !env ? NULL : envRoot(env), e->ty, e->fnObj); return v; }   /* (0.10.1) 함수 이름 = 함수 값 */
     case N_FIELD: {   /* (0.10.1) 값.필드 */
         Value *L = ev_ref(e->a, env);
         if (L) return v_copy(L->u.l->items[e->fld]);
@@ -1180,11 +1180,24 @@ static int methCall(Node *c, Env *env, Value *out) {
 static int fnvRun(Node *c, Env *env, Value *out) {
     Slot *sl = slot_of(c->info, c->name, env, c); int fi = sl->v.k == V_FN ? (int)sl->v.u.n : -1;
     if (fi < 0 || fi >= JB_NFNS) RT(c, "'%s' 에 함수가 들어 있지 않습니다", c->name);
-    FnRef R = JB_FNS[fi]; Node *def = R.def; Dc *dc = dcOf(env);
+    int n = c->args.n; Value *av = jb_alloc(sizeof(Value) * (n + 1));
+    for (int i = 0; i < n; i++) av[i] = chkd(ev(c->args.v[i], env), c->args.v[i]);
+    int r = rt_fn_invoke(fi, c, av, n, env, out);
+    free(av); return r;
+}
+/* 함수 값 하나를 부름 — 값은 av (가져감) · 메서드 값은 그 오브젝트 (지금 귀속된 파일의 같은 이름 메서드) 위에서 */
+int rt_fn_invoke(int fi, Node *c, Value *av, int n, Env *env, Value *out) {
+    FnRef R = JB_FNS[fi]; Node *def = R.def; Dc *dc = dcOf(env); Env *base;
     if (dc->n >= 200) RT(c, "함수 호출이 너무 깊습니다 (무한 재귀?)");
-    Env *fenv = env_new(fnEnv(&R, env)); fenv->dc = dc; fenv->tk = out ? NULL : env->tk;
-    for (int i = 0; i < def->nparams; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(chkd(ev(c->args.v[i], env), c->args.v[i]), def->params[i].ty, def->params[i].dims));
-    const char *prevSelf = C.selfNow;
+    if (R.obj) {
+        gfx_need_obj(c);   /* methCall 과 같은 오류 */
+        Node *d2 = NULL; base = gfx_method_find(R.obj, def->name, &d2);
+        if (!base) RT(c, "오브젝트 '%s' 에 귀속된 파일에 메서드 '%s' 이(가) 없습니다", R.obj, def->name);
+        def = d2;
+    } else base = fnEnv(&R, env);
+    Env *fenv = env_new(base); fenv->dc = dc; fenv->tk = out ? NULL : env->tk;
+    for (int i = 0; i < def->nparams && i < n; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(av[i], def->params[i].ty, def->params[i].dims));
+    const char *prevSelf = C.selfNow; if (R.obj) C.selfNow = R.obj;
     dc->n++;
     if (out && C.sync++ == 0) { C.syncNode = c; C.syncStart = perf_now(); }
     int r = seq(&def->body, 0, fenv);

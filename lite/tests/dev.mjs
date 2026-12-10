@@ -346,6 +346,20 @@ for(const [body,want] of [['run{ var func(float) float call f; }',"함수 형식
   L=await run('Use jawbreaker call jaw;\nUse Store call db;\nfunc float dbl(float x){ return(x * 2); } func noop(string w){ } func hang(string w){ jaw.wait(10); }\n'+body+'\n',300);
   ok(L.some(x=>x.includes('main.jb:')&&x.includes(want)),'funcs error: '+want+' → '+L.slice(-1)[0]);
 }
+// (0.10.1) 함수 값 2 · 3단계 (메서드 값 · 익명 함수 · zer.handle) — EXE (CI 43-funcs2 · 24-handle) 와 같은 줄 · 같은 오류 글
+await pg.evaluate(t=>{files['oop-hero.jb']=t;},fs.readFileSync(ROOT+'/tests/fixtures/oop-hero.jb','utf8'));
+L=await run(fs.readFileSync(ROOT+'/tests/fixtures/funcs2-main.jb','utf8'),1500);
+{const FN=["fn2 heal hp=107 show=<func oopHero.iceTea(int)> eq=1", "fn2 lambda=6 apply=11 show=<func(float) float>", "fn2 map=[11, 14]", "fn2 say a base=11", "fn2 say b base=12", "fn2 say c base=13", "fn2 done base=13"];
+ ok(FN.every(e=>L.includes(e)),'funcs2: same lines as the EXE: '+FN.filter(e=>!L.includes(e)).join(' | '));}
+for(const [body,want] of [["run{ var int call k = 1; var func() int call f = func() int { return(k); }; }", "익명 함수 안에서는 바깥 변수 'k' 를 쓸 수 없습니다"], ["func int outer(int n){ var func() int call f = func() int { return(n); }; return(f()); } run{ }", "익명 함수 안에서는 바깥 변수 'n' 를 쓸 수 없습니다"], ["run{ var func(int) int call f = func(float x) float { return(x); }; }", "func(float) float 값을 func(int) int 변수 'f' 에 넣을 수 없습니다"], ["run{ var func() call f = func(){ return(1); }; }", "이 익명 함수는 값을 돌려주지 않습니다"], ["run{ var func() int call f = func() int { return(\"s\"); }; }", "string 값을 돌려줄 수 없습니다 (익명 함수 은(는) int 를 돌려줌)"], ["Type B{ var func(string) call on = func(string w){ }; } run{ }", "타입 필드의 기본값에는 숫자 · 글자 · bit · [ ] · 계산 · 다른 타입 만들기 · 함수 이름 (함수 형식 필드) 만"], ["run{ var compound call c = [func(int x){ }]; }", "함수 값은 리스트 · compound 에 넣을 수 없습니다"], ["run{ var func(int) call f = func(Q x){ }; }", "타입 'Q' 이(가) 없습니다 (Type Q{ … } 로 만듭니다)"], ["run{ var func(int, int) call f = func(int x, int x){ }; }", "매개변수 'x' 이(가) 중복되었습니다"], ["run{ var func() call f = nobody.zzz; }", "'nobody' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call nobody' 이 필요합니다"], ["run{ var func(string) call f = oopHero.iceTea; }", "func(int) 값을 func(string) 변수 'f' 에 넣을 수 없습니다"], ["run{ var func() call f = func(){ var int call a = 1; var func() int call g = func() int { return(a); }; }; }", "익명 함수 안에서는 바깥 변수 'a' 를 쓸 수 없습니다"]]){
+  L=await run("Use jawbreaker call jaw;\nUse Store call db;\nfunc float dbl(float x){ return(x * 2); } func noop(string w){ }\n"+body+'\n',300);
+  ok(L.some(x=>x.includes('main.jb:')&&x.includes(want)),'funcs2 error: '+want+' → '+L.slice(-1)[0]);
+}
+for(const [body,want] of [["run{ zer.connect(\"c\", \"ws://127.0.0.1:1\"); zer.handle(\"c\", \"a\", bad); }", "zer.handle 의 3번째 값은 func(compound) 또는 func(compound) string 함수입니다 (받은 값: func(int) int)"], ["run{ zer.connect(\"c\", \"ws://127.0.0.1:1\"); zer.handle(\"c\", \"a\", \"ok\"); }", "zer.handle 의 3번째 값은 func(compound) 또는 func(compound) string 함수입니다 (받은 값: string)"], ["run{ zer.connect(\"c\", \"ws://127.0.0.1:1\"); zer.handle(\"c\", \"a\", func(compound m) int { return(1); }); }", "(받은 값: func(compound) int)"], ["run{ zer.connect(\"c\", \"ws://127.0.0.1:1\"); var list call k = []; zer.handle(\"c\", k, ok); }", "zer.handle 의 키가 비었습니다"]]){
+  L=await run("Use jawbreaker call jaw;\nUse Zerver call zer;\nfunc int bad(int x){ return(x); }\nfunc ok(compound m){ }\n"+body+'\n',300);
+  ok(L.some(x=>x.includes('main.jb:')&&x.includes(want)),'handle error: '+want+' → '+L.slice(-1)[0]);
+}
+await pg.evaluate(()=>{delete files['oop-hero.jb'];});
 await pg.evaluate(()=>{delete files['lib/fx.jbl'];});
 // 오류 처리 (jaw.deBug · id.bug… · jaw.termDebug · throw) — EXE (CI) 와 같은 줄
 await pg.evaluate(f=>{for(const [k,v] of Object.entries(f))files[k]=v;},Object.fromEntries(['debug-bad.jb','debug-idx.jb','debug-loop.jb'].map(n=>[n,fs.readFileSync(ROOT+'/tests/fixtures/'+n,'utf8')])));

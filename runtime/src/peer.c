@@ -669,6 +669,67 @@ static int hdrHas(const char *h, const char *name) {   /* 머리 글자에 그 �
     for (const char *p = h; *p; ) { const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p); if (ln > nl && p[nl] == ':' && !ciEqN(p, name, nl)) return 1; p = e ? e + 1 : p + ln; }
     return 0;
 }
+/* 요청 req 에 답함 (zer.reply · replyErr · respond · handle 의 돌려준 값) — 이미 답했거나 끊겼으면 아무것도 안 함 · v 는 놓지 않음 */
+static void peerReply(Peer *P, int req, const char *n, int isResp, int status, Value v) {
+    for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req && P->pend[k].ws < 0) {   /* HTTP: 글자는 그대로 (text/plain) · 그 밖은 JSON · CORS 머리는 엔진이 정책 (zer.cors · 기본 *) 대로 붙임 */
+        char *body = v.k == V_STR ? jb_strdup(v.u.s) : json_of(v), *uh = P->pend[k].hdr;
+        char *hd = uh && hdrHas(uh, "content-type") ? jb_strdup(uh) : jb_fmt("Content-Type: %s; charset=utf-8\n%s", v.k == V_STR ? "text/plain" : "application/json", uh ? uh : "");   /* zer.setHeader 로 Content-Type 을 정했으면 그것 */
+        jdh_req_respond(-P->pend[k].ws, status, hd, body, (int)strlen(body)); free(hd); free(body); free(uh);
+        P->pend[k] = P->pend[--P->npend]; return;
+    }
+    if (isResp) n = status < 400 ? "reply" : "replyErr";   /* WebSocket 의 ask 에 respond 를 쓰면 상태로 갈라 */
+    for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req) {   /* 이미 답했거나 연결이 끊겼으면 아무것도 하지 않음 */
+        char *m;
+        if (!strcmp(n, "reply")) { char *j = json_of(v); m = jb_fmt("{\"t\":\"ret\",\"id\":%s,\"v\":%s}", P->pend[k].id, j); free(j); }
+        else { char *t = v.k == V_STR ? jb_strdup(v.u.s) : fmt_any(v), *j = json_of(v_str(t)); m = jb_fmt("{\"t\":\"err\",\"id\":%s,\"msg\":%s}", P->pend[k].id, j); free(t); free(j); }
+        hostSend(P, P->pend[k].ws, m); free(m); free(P->pend[k].id); P->pend[k] = P->pend[--P->npend]; break;
+    }
+}
+/* 키에 맞는 받은 것 하나를 꺼냄 (receiveFor · handle) — 없으면 0 · 서버가 닫혔거나 끊겼으면 오류 */
+static int peerTake(Peer *P, char **keys, int nk, Value *out, Node *c, const char *nm, int quiet) {   /* quiet: 닫혔거나 끊겨도 오류 없이 0 (handle — 다시 열거나 reconnect 하면 이어서 받음) */
+        if (P->kind == 3) {
+    for (int i = 0; i < P->nhq; i++) {
+        List *L = P->hq[i].u.l; const char *kd = L->items[0].u.s, *nm2 = L->items[2].u.s; int hit = 0;
+        for (int q = 0; q < nk && !hit; q++) { size_t kl = strlen(keys[q]); hit = !strcmp(kd, keys[q]) || !strcmp(nm2, keys[q]) || (!strcmp(kd, "http") && !strncmp(nm2, keys[q], kl) && (nm2[kl] == '?' || nm2[kl] == 0)); }
+        if (!hit) continue;
+        Value l = P->hq[i]; memmove(P->hq + i, P->hq + i + 1, sizeof(Value) * (P->nhq - i - 1)); P->nhq--;
+        *out = l; return 1;
+    }
+    if (P->srv <= 0 && !quiet) RT(c, "서버 '%s' 이(가) 닫혔습니다", nm);
+    } else {
+    for (int i = 0; i < P->nq; i++) { int hit = 0; for (int q = 0; q < nk && !hit; q++) hit = !strcmp(P->q[i].name, keys[q]); if (!hit) continue;
+        PEv e = P->q[i]; memmove(P->q + i, P->q + i + 1, sizeof(PEv) * (P->nq - i - 1)); P->nq--;
+        Value l = v_list(1); list_push(l.u.l, v_str(e.name)); list_push(l.u.l, e.v); free(e.name);
+        *out = l; return 1;
+    }
+    if (P->st == 2 && !quiet) RT(c, "백엔드 '%s' 와의 연결이 끊어졌습니다", nm);
+    }
+    return 0;
+}
+/* (0.10.1) zer.handle — 키에 맞는 것을 받을 때마다 함수를 부르는 실행 하나 (receiveFor 반복을 엔진이 대신) */
+typedef struct { char *nm; char **keys; int nk; int fi; Node *c; Env *env; const char *self; } HArg;
+static void handleThread(void *ud) {
+    HArg h = *(HArg *)ud; free(ud); C.selfNow = h.self;
+    int wantRet = JB_SIGS[JB_FNS[h.fi].sig - TY_FN].ret == TY_STRING;
+    for (;;) {
+        Peer *P = peerFind(h.nm); Value m;
+        if (!P) { int r = sleepTick(h.env, h.c); if (r != S_OK) return; continue; }   /* 닫혀 없어졌으면 다시 열릴 때까지 */
+        peerPump(P);
+        if (peerTake(P, h.keys, h.nk, &m, h.c, h.nm, 1)) {
+            int req = P->kind == 3 && m.u.l->n >= 5 ? (int)m.u.l->items[4].u.n : 0;
+            Value out = v_num(0);
+            int r = rt_fn_invoke(h.fi, h.c, &m, 1, h.env, wantRet ? &out : NULL);   /* m 은 매개변수가 가져감 */
+            if (wantRet) {   /* 돌려준 글자 = 답 (HTTP 200 · ask 의 reply) — 요청이 아니면 (알림 · open 등) 버림 */
+                if (req > 0) { Peer *Q = peerFind(h.nm); if (Q && Q->kind == 3) peerReply(Q, req, "reply", 0, 200, out); }
+                v_free(&out);
+            }
+            if (C.sig == S_DEAD || C.sig == S_SEND) return;
+            if (r != S_OK) return;
+            continue;
+        }
+        int r = sleepTick(h.env, h.c); if (r != S_OK) return;
+    }
+}
 int peer_stmt(Node *c, Env *env, int *st) {
     const char *n = c->name; *st = S_OK;
     if (!strcmp(n, "connect")) {
@@ -676,6 +737,18 @@ int peer_stmt(Node *c, Env *env, int *st) {
         if (strncmp(url, "ws://", 5) && strncmp(url, "wss://", 6)) RT(c->args.v[1], "connect 의 주소는 ws:// 나 wss:// 로 시작합니다 (받은 값: \"%s\")", url);
         Peer *P = peerNew(nm, 1); P->ws = jdh_ws_open(url); P->st = P->ws ? 0 : 2; P->url = jb_strdup(url);
         rt_sys("⇄ %s → %s", nm, url); free(nm); free(url); return 1;
+    }
+    if (!strcmp(n, "handle")) {   /* (0.10.1) zer.handle("이름", "키" · [키, …], 함수) — 키에 맞는 것을 받을 때마다 함수(m) · 함수가 글자를 돌려주면 그것으로 답함 */
+        char *nm = evs(c->args.v[0], env); peerOf(nm, c);
+        Value kv = ev(c->args.v[1], env), fv = ev(c->args.v[2], env); int nk = kv.k == V_LIST ? kv.u.l->n : 1;
+        if (!nk) RT(c->args.v[1], "zer.handle 의 키가 비었습니다 (예: \"GET /api/score\" · \"chat\" · [\"open\", \"close\"])");
+        HArg *h = jb_calloc(sizeof *h); h->nm = nm; h->nk = nk; h->keys = jb_alloc(sizeof(char *) * nk); h->fi = (int)fv.u.n; h->c = c; h->self = C.selfNow;
+        for (int q = 0; q < nk; q++) { Value x = kv.k == V_LIST ? kv.u.l->items[q] : kv; h->keys[q] = x.k == V_STR ? jb_strdup(x.u.s) : fmt_any(x); }
+        v_free(&kv);
+        Env *root = env; while (root->p) root = root->p;
+        h->env = env_new(root); env_add_run(root, h->env); h->env->dc = jb_calloc(sizeof(Dc));
+        rt_spawn_now(handleThread, h);
+        return 1;
     }
     if (!strcmp(n, "reconnect")) {   /* zer.reconnect("이름") — 같은 주소로 다시 (끊겼든 아니든 · 기다리지 않음 · 받지 않은 알림은 버림) */
         char *nm = evs(c->args.v[0], env); Peer *O = peerFind(nm);
@@ -901,19 +974,7 @@ int peer_stmt(Node *c, Env *env, int *st) {
         int isResp = !strcmp(n, "respond"), status = isResp ? (int)evn(c->args.v[2], env) : !strcmp(n, "reply") ? 200 : 500;
         if (isResp && (status < 100 || status > 599)) RT(c->args.v[2], "HTTP 상태는 100 ~ 599 입니다 (받은 값: %d)", status);
         Value v = ev(c->args.v[isResp ? 3 : 2], env);
-        for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req && P->pend[k].ws < 0) {   /* HTTP: 글자는 그대로 (text/plain) · 그 밖은 JSON · CORS 머리는 엔진이 정책 (zer.cors · 기본 *) 대로 붙임 */
-            char *body = v.k == V_STR ? jb_strdup(v.u.s) : json_of(v), *uh = P->pend[k].hdr;
-            char *hd = uh && hdrHas(uh, "content-type") ? jb_strdup(uh) : jb_fmt("Content-Type: %s; charset=utf-8\n%s", v.k == V_STR ? "text/plain" : "application/json", uh ? uh : "");   /* zer.setHeader 로 Content-Type 을 정했으면 그것 */
-            jdh_req_respond(-P->pend[k].ws, status, hd, body, (int)strlen(body)); free(hd); free(body); free(uh);
-            P->pend[k] = P->pend[--P->npend]; v_free(&v); free(nm); return 1;
-        }
-        if (isResp) n = status < 400 ? "reply" : "replyErr";   /* WebSocket 의 ask 에 respond 를 쓰면 상태로 갈라 */
-        for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req) {   /* 이미 답했거나 연결이 끊겼으면 아무것도 하지 않음 */
-            char *m;
-            if (!strcmp(n, "reply")) { char *j = json_of(v); m = jb_fmt("{\"t\":\"ret\",\"id\":%s,\"v\":%s}", P->pend[k].id, j); free(j); }
-            else { char *t = v.k == V_STR ? jb_strdup(v.u.s) : fmt_any(v), *j = json_of(v_str(t)); m = jb_fmt("{\"t\":\"err\",\"id\":%s,\"msg\":%s}", P->pend[k].id, j); free(t); free(j); }
-            hostSend(P, P->pend[k].ws, m); free(m); free(P->pend[k].id); P->pend[k] = P->pend[--P->npend]; break;
-        }
+        peerReply(P, req, n, isResp, status, v);
         v_free(&v); free(nm); return 1;
     }
     if (!strcmp(n, "emitTo")) {   /* zer.emitTo("이름", 연결번호, "알림", 값) — 한 클라이언트에만 (끊겼으면 무시) */
@@ -965,23 +1026,7 @@ int peer_stmt(Node *c, Env *env, int *st) {
 #define KEYS_FREE() do { for (int q = 0; q < nk; q++) free(keys[q]); free(keys); } while (0)
         for (;;) {
             peerPump(P);
-            if (P->kind == 3) {
-                for (int i = 0; i < P->nhq; i++) {
-                    List *L = P->hq[i].u.l; const char *kd = L->items[0].u.s, *nm2 = L->items[2].u.s; int hit = 0;
-                    for (int q = 0; q < nk && !hit; q++) { size_t kl = strlen(keys[q]); hit = !strcmp(kd, keys[q]) || !strcmp(nm2, keys[q]) || (!strcmp(kd, "http") && !strncmp(nm2, keys[q], kl) && (nm2[kl] == '?' || nm2[kl] == 0)); }
-                    if (!hit) continue;
-                    Value l = P->hq[i]; memmove(P->hq + i, P->hq + i + 1, sizeof(Value) * (P->nhq - i - 1)); P->nhq--;
-                    Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = l; free(nm); free(key); KEYS_FREE(); return 1;
-                }
-                if (P->srv <= 0) RT(c, "서버 '%s' 이(가) 닫혔습니다", nm);
-            } else {
-                for (int i = 0; i < P->nq; i++) { int hit = 0; for (int q = 0; q < nk && !hit; q++) hit = !strcmp(P->q[i].name, keys[q]); if (!hit) continue;
-                    PEv e = P->q[i]; memmove(P->q + i, P->q + i + 1, sizeof(PEv) * (P->nq - i - 1)); P->nq--;
-                    Value l = v_list(1); list_push(l.u.l, v_str(e.name)); list_push(l.u.l, e.v); free(e.name);
-                    Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = l; free(nm); free(key); KEYS_FREE(); return 1;
-                }
-                if (P->st == 2) RT(c, "백엔드 '%s' 와의 연결이 끊어졌습니다", nm);
-            }
+            Value got; if (peerTake(P, keys, nk, &got, c, nm, 0)) { Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = got; free(nm); free(key); KEYS_FREE(); return 1; }
             int r = sleepTick(env, c); if (r != S_OK) { *st = r; return 1; }
         }
     }

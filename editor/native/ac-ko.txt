@@ -109,6 +109,7 @@ Zerver	receive	builtin	("이름") as ("compound 변수")	receive("$0");	Zerver �
 Zerver	disconnect	builtin	("이름")	disconnect("$0");	Zerver · 백엔드 연결을 닫음
 Zerver	reconnect	builtin	("이름")	reconnect("$0");	Zerver · 같은 주소로 다시 연결 (끊긴 뒤 · disconnect 뒤도)
 Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · 그 키 (알림 이름 · 서버는 종류 · 함수 · HTTP 경로) 의 것만 기다림 — 여러 파일이 나눠 받음
+Zerver	handle	builtin	("이름", "키" 또는 [키, …], 함수)	handle($0);	Zerver · 그 키의 것을 받을 때마다 함수(m) 를 부름 — func(compound) string 이면 돌려준 글자로 답함
 Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · 서버를 열어 클라이언트의 connect 를 받음 (EXE 만 · 모든 주소)
 Zerver	start	builtin	("이름")	start("$0");	Zerver · serverSettings.json 대로 서버를 엶 (포트 · 이 PC 만 · 인증서 · 패킷 최대 · 초당 · 동시 접속 · EXE 만)
 Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx 또는 PEM (fullchain.pem, privkey.pem) · EXE 만)

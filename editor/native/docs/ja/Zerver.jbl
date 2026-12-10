@@ -34,6 +34,11 @@
 //     · Cookie は静的ファイルと同じサーバー (zer.serve) で使うと簡単 · 別オリジンのページから Cookie を送るには zer.cors にそのオリジンを書く ("*" では不可)
 //   分担: jaw.setup("chat.jb"); で起動したファイルで zer.receiveFor("srv", "chat") as ("m");  そのキーだけ (種類 · 関数 · 通知 · HTTP パス · [キー, …])
 //   zer.reconnect("srv");   同じアドレスに再接続 (切れた後 · disconnect の後も) · クライアントも zer.receiveFor("srv", "通知") でその通知だけ
+//   zer.handle("srv", "GET /api/score", score);   (0.10.1) そのキー (receiveFor と同じ · [キー, …]) のものを受け取るたびに関数(m) を呼ぶ — 受け取りループをエンジンが代わりに
+//       func string score(compound m){ return("点数 " + hits); }   func(compound) string なら返した文字で答える (HTTP 200 · ask の reply) · func(compound) なら自分で zer.reply · respond
+//       zer.handle("srv", ["open", "close"], func(compound m){ print(m[1] + " " + m[2]); });   無名関数も可 · HTTP パスは zer.route で決めたものだけその名前 (決めないとキーが合わない)
+//       ハンドラーごとに実行ひとつ (run と同じ · 順番にひとつずつ) · 文字を返すハンドラーの中では待つ命令は使えない (すぐ答える) · 切れてもエラーにせず待つ (reconnect すれば続き)
+//       クライアントも: zer.handle("srv", "chat", onChat);  — Web (Lite · HTML) はクライアントの通知だけ (サーバーは EXE)
 //   サーバーが送った { } → [["名前", 値], …] — c["名前"] で取り出し c["名前"] = 値; で変更 (なければ追加) · compound のみ
 //
 // ── 安全なサーバー · 保護 · API パス (EXE) ──
