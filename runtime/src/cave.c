@@ -83,8 +83,22 @@ double cave_surf_val(const Terra *T, double x, double z) {   /* 지형 구멍 �
 }
 int cave_surf_open(const Terra *T, double x, double z) { return cave_surf_val(T, x, z) > 0; }
 double cave_min_cs(const Terra *T) { double m = 0; for (int n = 0; n < nCAVES; n++) { Cave *C = CAVES[n]; if (C->T == T && C->nch && (m == 0 || C->cs < m)) m = C->cs; } return m; }
+/* (0.10.1) 동굴 조각들의 묶음 상자 (+ 한 칸) — 밖의 점은 8 칸 모두 조각 없음 (= far ≤ 0) 이라 파낸 공기일 수 없음 · 조각 수가 바뀌면 다시 셈 */
+static struct { const Cave *C; int n; double cs, lo[3], hi[3]; } CBB[32];
+static int caveBox(const Cave *C, double *lo, double *hi) {
+    if (C->far > 0) return 0; int s = -1;
+    for (int q = 0; q < 32; q++) if (CBB[q].C == C) { s = q; break; }
+    if (s < 0) { static int rr; s = rr++ & 31; CBB[s].C = C; CBB[s].n = -1; }
+    if (CBB[s].n != C->nch || CBB[s].cs != C->cs) { double cw = C->cs * CN; CBB[s].n = C->nch; CBB[s].cs = C->cs;
+        for (int a = 0; a < 3; a++) { CBB[s].lo[a] = 1e300; CBB[s].hi[a] = -1e300; }
+        for (int q = 0; q < C->nch; q++) { const CaveCh *h = C->ch[q]; int ix[3] = {h->ci, h->cj, h->ck};
+            for (int a = 0; a < 3; a++) { double l = ix[a] * cw - C->cs, u = (ix[a] + 1) * cw + C->cs; if (l < CBB[s].lo[a]) CBB[s].lo[a] = l; if (u > CBB[s].hi[a]) CBB[s].hi[a] = u; } } }
+    memcpy(lo, CBB[s].lo, sizeof CBB[s].lo); memcpy(hi, CBB[s].hi, sizeof CBB[s].hi); return 1;
+}
 int cave_in(double x, double y, double z) {   /* 파낸 공기 안 (지형보다 파냄이 이김) */
-    for (int n = 0; n < nCAVES; n++) { Cave *C = CAVES[n]; if (!C->nch) continue; double c = cave_val(C, x, y, z); if (c > 0) return 1; }
+    for (int n = 0; n < nCAVES; n++) { Cave *C = CAVES[n]; if (!C->nch) continue; double lo[3], hi[3];
+        if (caveBox(C, lo, hi) && (x < lo[0] || x > hi[0] || y < lo[1] || y > hi[1] || z < lo[2] || z > hi[2])) continue;
+        double c = cave_val(C, x, y, z); if (c > 0) return 1; }
     return 0;
 }
 int cave_skip_ter(const Terra *T, const double *p) {   /* 지형 닿음을 건너뜀 — 그 자리에서 가장 가까운 공기가 동굴 쪽 (동굴 메쉬 몸이 맡음) */

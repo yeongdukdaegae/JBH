@@ -67,7 +67,7 @@
 //   return(값)            값을 돌려주는 함수에서 그 값을 돌려주고 빠져나감 (아래 라이브러리 참고)
 //
 // ── 문법 ───────────────────────────────
-//   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래)
+//   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래) · double = float 와 같음
 //   이름 = 값;
 //   "문장 %이름% 문장"           %변수명% → 변수 값 (%별칭.변수% 도 가능, %% = % 글자)
 //   "Wild %dex[n]% appeared!"   %리스트[번호]% · %행렬[행, 열]% · %c[1][2]% 도 (대괄호 안은 식)

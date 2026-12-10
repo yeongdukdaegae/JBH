@@ -67,7 +67,7 @@
 //   return(値)            値を返す関数でその値を返して抜ける (下のライブラリを参照)
 //
 // ── 文法 ───────────────────────────────
-//   var 型 call 名前;            型: int float string bit  (matrix · list は下)
+//   var 型 call 名前;            型: int float string bit  (matrix · list は下) · double = float と同じ
 //   名前 = 値;
 //   "文 %名前% 文"               %変数名% → 変数の値 (%エイリアス.変数% も可、%% = % の文字)
 //   "Wild %dex[n]% appeared!"   %リスト[インデックス]% · %行列[行, 列]% · %c[1][2]% も (角括弧の中は式)

@@ -766,7 +766,7 @@ function parseObjVar(v){
 const DIS_VARS=new Set(['displayX','displayY','idWidthmode']);
 const HEX_RE=/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const KEYWORDS=new Set(['Use','use','Lib','call','var','public','if','else','loop','while','run','func','true','false','as','obj','cam','spk','to','for']);
-const TYPES=new Set(['int','float','string','bit','matrix','list','compound','data']);
+const TYPES=new Set(['int','float','double','string','bit','matrix','list','compound','data']);   // (0.10.1) double = float
 const IDRE='[\\p{L}_][\\p{L}\\p{N}_]*';
 const INTRE=new RegExp('^%('+IDRE+'(?:\\.'+IDRE+'){0,2})%','u');
 const IDXRE=new RegExp('^%'+IDRE+'(?:\\.'+IDRE+')?(?=\\[)','u');   // %이름[ … ]% 의 앞부분   // %이름% · %별칭.변수% · %obj.id.속성%
@@ -828,7 +828,7 @@ function lex(src,file){
     if(/[\p{L}_]/u.test(c)){
       let j=i;while(j<n&&/[\p{L}\p{N}_]/u.test(src[j]))j++;
       const w=src.slice(i,j);
-      push(KEYWORDS.has(w)?'kw':TYPES.has(w)?'type':'id',w,line);i=j;continue;
+      push(KEYWORDS.has(w)?'kw':TYPES.has(w)?'type':'id',w==='double'?'float':w,line);i=j;continue;
     }
     if(c==='"'){
       let j=i+1,s='';

@@ -67,7 +67,7 @@
 //   return(value)         in a value-returning function: return that value and leave (see Libraries)
 //
 // ── Syntax ─────────────────────────────
-//   var type call name;          types: int float string bit  (matrix · list below)
+//   var type call name;          types: int float string bit  (matrix · list below) · double = same as float
 //   name = value;
 //   "text %name% text"           %name% → the variable's value (%alias.var% works too, %% = a % sign)
 //   "Wild %dex[n]% appeared!"   %list[index]% · %matrix[row, col]% · %c[1][2]% too (an expression inside the brackets)

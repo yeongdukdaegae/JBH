@@ -67,7 +67,7 @@
 //   return(值)            在回傳值的函式中回傳該值並退出 (參見下面的函式庫)
 //
 // ── 語法 ───────────────────────────────
-//   var 型別 call 名稱;          型別: int float string bit  (matrix · list 見下文)
+//   var 型別 call 名稱;          型別: int float string bit  (matrix · list 見下文) · double = 與 float 相同
 //   名稱 = 值;
 //   "句子 %名稱% 句子"           %變數名% → 變數的值 (也可以寫 %別名.變數%，%% = % 字元)
 //   "Wild %dex[n]% appeared!"   也可以寫 %串列[索引]% · %矩陣[列, 欄]% · %c[1][2]% (方括號內是運算式)

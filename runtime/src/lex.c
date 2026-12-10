@@ -7,7 +7,7 @@
 #include <ctype.h>
 
 static const char *KW[] = {"Use","use","Lib","call","var","public","if","else","loop","while","run","func","true","false","as","obj","cam","spk","to","for",NULL};
-static const char *TY[] = {"int","float","string","bit","matrix","list","compound","data",NULL};
+static const char *TY[] = {"int","float","double","string","bit","matrix","list","compound","data",NULL};   /* (0.10.1) double = float 와 같음 (읽을 때 float 로 바꿈) */
 
 static int inset(const char **set, const char *s, size_t n) {
     for (int i = 0; set[i]; i++) if (strlen(set[i]) == n && !memcmp(set[i], s, n)) return 1;
@@ -85,7 +85,7 @@ Tok *jb_lex(const char *src, const char *file, int *count) {
         }
         if (idstart(c)) {
             size_t j = i; while (j < len && idchar((unsigned char)src[j])) j++;
-            const char *w = jb_intern(src + i, j - i);
+            const char *w = jb_intern(src + i, j - i); if (j - i == 6 && !memcmp(src + i, "double", 6)) w = jb_intern("float", 5);
             PUSH(inset(KW, src + i, j - i) ? T_KW : inset(TY, src + i, j - i) ? T_TYPE : T_ID, w, line);
             i = j; continue;
         }

@@ -385,10 +385,23 @@ void ter_bake_step(double ms) { (void)ms; }
 int ter_occluded(const Terra *T, const double *eye, const double *p) {   /* 눈 → p 의 선을 따라 (칸 크기마다 · 256 번까지) 지형 아래로 들어가는지 */
     double d[3] = {p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]}, L = sqrt(d[0] * d[0] + d[2] * d[2]); if (L < 1e-9) return 0;
     int n = (int)(L / fmin(T->dx, T->dz)); if (n < 8) n = 8; if (n > 256) n = 256;
-    for (int k = 1; k < n; k++) {
+    double cw = TER_CH * T->dx, chh = TER_CH * T->dz, tol = 1e-3 * (1 + T->ext[1]);
+    /* (0.10.1) 선을 이 지형의 xz 사각형으로 자름 — 밖의 점은 ter_at 이 0 이라 결과는 같음 (지형이 여럿이면 대부분 선이 다른 지형 위라 256 번을 헛돌던 것) */
+    double ta = 0, tb = 1; for (int a = 0; a < 2; a++) { double dd = d[a * 2], o = eye[a * 2], lo = T->lo[a * 2], hi = lo + (a ? (T->nz - 1) * T->dz : (T->nx - 1) * T->dx);
+        if (fabs(dd) < 1e-12) { if (o < lo || o > hi) return 0; continue; } double t0 = (lo - o) / dd, t1 = (hi - o) / dd; if (t0 > t1) { double q = t0; t0 = t1; t1 = q; } if (t0 > ta) ta = t0; if (t1 < tb) tb = t1; }
+    if (ta > tb) return 0;
+    int k0 = (int)floor(ta * n); if (k0 < 1) k0 = 1; int k1 = (int)ceil(tb * n); if (k1 > n) k1 = n;
+    for (int k = k0; k < k1; k++) {
         double t = (double)k / n; if (t > 0.97) break;
         double x = eye[0] + d[0] * t, y = eye[1] + d[1] * t, z = eye[2] + d[2] * t, hy;
-        if (ter_at(T, x, z, &hy, NULL) && y < hy - 1e-3 * (1 + T->ext[1])) return 1;
+        {   /* (0.10.1) 조각 (32 칸) 의 가장 높은 꼭짓점보다 이 조각 안의 선이 다 위면 조각 끝까지 건너뜀 — 결과는 같음 (조각 안 땅 ≤ ymax) */
+            int ci = (int)floor((x - T->lo[0]) / cw), cj = (int)floor((z - T->lo[2]) / chh);
+            if (ci >= 0 && cj >= 0 && ci < T->cnx && cj < T->cnz) { const TerChunk *C = &T->ch[cj * T->cnx + ci]; double top = T->lo[1] + C->ymax;
+                double te = 1e300; for (int a = 0; a < 2; a++) { double dd = d[a * 2], o = eye[a * 2], lo = T->lo[a * 2] + (a ? cj * chh : ci * cw), hi = lo + (a ? chh : cw);
+                    if (dd > 1e-12) te = fmin(te, (hi - o) / dd); else if (dd < -1e-12) te = fmin(te, (lo - o) / dd); }
+                if (te > t) { double ye = eye[1] + d[1] * fmin(te, 1.0); if (fmin(y, ye) >= top) { int kk = (int)ceil(te * n); if (kk > k) { k = kk - 1; continue; } } } }
+        }
+        if (ter_at(T, x, z, &hy, NULL) && y < hy - tol) return 1;
     }
     return 0;
 }
