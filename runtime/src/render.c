@@ -2777,20 +2777,6 @@ static int terMesh(Terra *T, TerChunk *C, int ia, int ja, int cw, int chh, int s
                 }
         return nv;
 }
-/* 걸음 2 · 4 · … · 32 로 줄였을 때 그 조각의 높이 오차 최대 (거친 칸 네 귀를 쌍선형으로 이은 것과 실제 높이의 차) */
-long TER_QUADS;
-static void terLodErr(Terra *T, TerChunk *C, int ia, int ja, int cw, int chh) {
-    for (int k = 0; k < 6; k++) C->lerr[k] = 0;
-    for (int k = 1; k <= 5; k++) { int s = 1 << k; float e = 0;
-        for (int j = 0; j <= chh; j++) { int j0 = j / s * s, j1 = j0 + s > chh ? chh : j0 + s; double v = j1 > j0 ? (double)(j - j0) / (j1 - j0) : 0;
-            for (int i = 0; i <= cw; i++) { int i0 = i / s * s, i1 = i0 + s > cw ? cw : i0 + s; double u = i1 > i0 ? (double)(i - i0) / (i1 - i0) : 0;
-                #define HH(x, y) T->h[(size_t)(ja + (y)) * T->nx + ia + (x)]
-                double b = (HH(i0, j0) * (1 - u) + HH(i1, j0) * u) * (1 - v) + (HH(i0, j1) * (1 - u) + HH(i1, j1) * u) * v, d = fabs(HH(i, j) - b);
-                #undef HH
-                if (d > e) e = (float)d; } }
-        C->lerr[k] = e; }
-    C->lerrVer = C->ver + 1;
-}
 static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
     if (o->off) return;
     { double q0 = perf_now(); ter_bake_resume(); ter_bake_prep(T);
@@ -2816,12 +2802,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
         C->nearF = (int)TER_FRAME;   /* (0.10.1 · 사용자: 화면 돌릴 때 튐) 거리 안 = 시야 밖이어도 텍스쳐 · 메쉬 · 풀을 버리지 않음 (돌아보면 다시 굽고 올리던 것) */
         if (outN || outP[0] || outP[1] || outP[2] || outP[3]) continue;
         double pxs = cell * C3f / fmax(dd, cell * 0.5); int step = 1; while (step < TER_CH && step * pxs < target) step *= 2;
-        /* (0.10.1 · 사용자 그림: 교각 밑동이 땅 없는 곳에서 잘림) 거리만으로 걸음을 정하면 좁은 도랑 (선로 밑을 깎은 곳) 이 거친 걸음에서 메워져
-           그 위로 땅이 떠 물체를 가림 → 그 걸음으로 줄였을 때 높이 오차가 화면 1.5 px 넘으면 한 단계씩 촘촘히 · JDH_NOLODERR=1 끔 */
-        { static int noLE = -1; if (noLE < 0) noLE = getenv("JDH_NOLODERR") != NULL;
-          if (!noLE && step > 1) { if (C->lerrVer != C->ver + 1) terLodErr(T, C, ia, ja, cw, chh);
-              while (step > 1) { int k = 0; while ((1 << k) < step) k++; if (k > 5 || C->lerr[k] * C3f / fmax(dd, cell * 0.5) <= 1.5) break; step >>= 1; } } }
-        LOD[k] = step; { static int st = -1; if (st < 0) st = getenv("JDH_LODSTAT") != NULL; if (st) { extern long TER_QUADS; TER_QUADS += (long)(cw / step + 1) * (chh / step + 1); } }
+        LOD[k] = step;
     }
     double gNear = 0; if (T->ng) { gNear = T->grange > 0 ? T->grange : 50; if (T->gr0 > 0) gNear = fmin(gNear, T->gr0); }
     static CV *VB; static double (*WP)[3]; static int capV; int MV = (TER_CH + 1) * (TER_CH + 1); if (capV < MV) { capV = MV; VB = jb_realloc(VB, sizeof(CV) * MV); WP = jb_realloc(WP, sizeof(double) * 3 * MV); }
@@ -3240,7 +3221,6 @@ static double RT_FLR[8];   /* wasm: 그리기 밖 시간 나눔 없음 (JDH_FRAM
    (밀린 일은 여유가 생긴 프레임에 · 한 번 놓친 프레임 뒤에 또 몰아서 하다 연달아 놓치던 것) · JDH_NOPRESS=1 끔 */
 static int FR_PRESS;
 static void frPressure(void) {
-    { extern long TER_QUADS; static int st = -1, n; static long acc; if (st < 0) st = getenv("JDH_LODSTAT") != NULL; if (st) { acc += TER_QUADS; TER_QUADS = 0; if (++n == 200) { fprintf(stderr, "[lodq] %ld\n", acc / 200); acc = 0; n = 0; } } }
     static double last, per = 1000.0 / 60; static int off = -1, chk; if (off < 0) off = getenv("JDH_NOPRESS") != NULL;
     if (off) { FR_PRESS = 0; return; }
 #ifndef JB_WASM
