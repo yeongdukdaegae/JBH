@@ -79,6 +79,8 @@ static void fbMake(int w, int h) {
     fb = (uint32_t *)img->data;
     damage(0, 0, W, H);
 }
+static int GLYPHNEW;   /* 새 글자 그림을 만들었음 → 그린 뒤 글꼴 파일 쪽을 놓음 (fontsTrim) */
+static void fontsTrim(void);
 static void flush(void) {
     if (dx1 <= dx0) return;
     if (dx0 < 0) dx0 = 0;
@@ -90,6 +92,7 @@ static void flush(void) {
         else XPutImage(dpy, win, gc, img, dx0, dy0, dx0, dy0, dx1 - dx0, dy1 - dy0);
     }
     dx0 = dy0 = dx1 = dy1 = 0; XFlush(dpy);
+    if (GLYPHNEW) fontsTrim();
 }
 static int CLX0, CLY0, CLX1 = 1 << 30, CLY1 = 1 << 30;
 static void fill(int x, int y, int w, int h, uint32_t c) {
@@ -161,6 +164,12 @@ static int wide(uint32_t c) {   /* 한 칸 · 두 칸 (한글 · 한자 · 가�
     return (c >= 0x1100 && c <= 0x115F) || (c >= 0x2E80 && c <= 0xA4CF) || (c >= 0xAC00 && c <= 0xD7A3) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFE30 && c <= 0xFE4F) || (c >= 0xFF00 && c <= 0xFF60) || (c >= 0xFFE0 && c <= 0xFFE6) || (c >= 0x1F300 && c <= 0x1FAFF);
 }
 typedef struct { uint32_t key; int w, h, xo, yo, adv; unsigned char *px; } Glyph;
+/* 글꼴 파일 페이지는 새 글자를 만들 때만 읽음 — 다 그렸으면 놓아 줌 (필요하면 커널이 파일에서 다시 읽음 · 캐시에 있는 글자는 다시 안 읽음) */
+static void fontsTrim(void) {
+    TFont *fs[4] = { &fMono, &fCjk, &fUI, &fUIB };
+    for (int i = 0; i < 4; i++) { if (!fs[i]->ok) continue; int dup = 0; for (int k = 0; k < i; k++) if (fs[k]->data == fs[i]->data) dup = 1; if (!dup) madvise((void *)fs[i]->data, fs[i]->size, MADV_DONTNEED); }
+    GLYPHNEW = 0;
+}
 static Glyph *GC_; static int GCN, GCCAP;   /* 열린 주소 해시 (key = (글꼴 << 21 | 글자) + 1) */
 static Glyph *glyphF(int ft, uint32_t cp) {
     if (GCN * 2 >= GCCAP) {
@@ -172,7 +181,7 @@ static Glyph *glyphF(int ft, uint32_t cp) {
     while (GC_[h].key) { if (GC_[h].key == key) return &GC_[h]; h = (h + 1) & (GCCAP - 1); }
     Slot_ *s = &FS[ft]; TFont *f = s->f; float sc = s->sc;
     if (!stbtt_FindGlyphIndex(&f->info, (int)cp) && fCjk.ok && stbtt_FindGlyphIndex(&fCjk.info, (int)cp)) { f = &fCjk; sc = s->scCjk; }
-    Glyph *g = &GC_[h]; g->key = key; GCN++;
+    Glyph *g = &GC_[h]; g->key = key; GCN++; GLYPHNEW = 1;
     g->px = stbtt_GetCodepointBitmap(&f->info, 0, sc, (int)cp, &g->w, &g->h, &g->xo, &g->yo);
     int adv, lsb; stbtt_GetCodepointHMetrics(&f->info, (int)cp, &adv, &lsb); g->adv = (int)(adv * sc + 0.5f);
     return g;
