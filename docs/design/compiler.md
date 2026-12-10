@@ -1,6 +1,6 @@
 # 설계안 — Jaw 컴파일러 (인터프리터 → 컴파일)
 
-> 상태: **1단계 구현됨** (아래 「6. 1단계 구현 기록」) · 2단계부터 설계 · 기준: JDH 0.10.0a · 엔진 1.9.x
+> 상태: **1단계 구현됨 · 0.10.0b** (아래 「6. 1단계 구현 기록」) · 2단계부터 설계 · 기준: JDH 0.10.0a · 엔진 1.9.x
 > 목표: 내보낼 때 (`jdh build exe · html · apk`) Jaw 코드를 C 로 바꿔 엔진과 같이 컴파일한다.
 > Dev. 의 ▶ 실행 · 검사 · 디버그는 지금 인터프리터 그대로 (고치고 바로 돌려 보는 속도를 지킴).
 
@@ -128,8 +128,8 @@ EXE 시작 ─ 검사 (지금처럼) ─ cgen_link: 지금 코드로 C 를 다�
 | `runtime/src/cgen.c` | AST → C · 컴파일할 수 있는지 판단 · `--cgen` 출력 · 시작할 때 이어 붙이기 (`cgen_link`) |
 | `runtime/src/cfn_none.c` | 컴파일된 함수가 없는 기본 표 (`--cgen` 이 만든 파일이 이 자리를 대신) |
 | `runtime/src/run.c` | `callValue` 가 `def->cfn` 을 먼저 봄 · `jbc_slice` (8초 감시) |
-| `src/jdh.c` | `build exe` (기본으로 켬 · `--interp` = 끔) · `run --compile` / `JDH_COMPILE=1` (Emulator 도 이 값을 따름) |
-| `runtime/Makefile` | `make CFN=만든파일.c` |
+| `src/jdh.c` | `build exe · html · apk` (기본으로 켬 · `--interp` = 끔) · `run --compile` / `JDH_COMPILE=1` (Emulator 도 이 값을 따름) |
+| `runtime/Makefile` · `runtime/wasm/build.sh` | `make CFN=만든파일.c` · `CFN=만든파일.c bash runtime/wasm/build.sh` |
 | `tests/ci/lang/50-compiler.ps1` · `tests/fixtures/cgen-main.jb` | 컴파일 · 실행기 · `--interp` 의 출력이 같은지 |
 
 ### 6.2 결과가 같게 지키는 것
@@ -152,11 +152,12 @@ EXE 시작 ─ 검사 (지금처럼) ─ cgen_link: 지금 코드로 C 를 다�
 |---|---|---|---|
 | `fib(32)` (값 함수 재귀) | 530 ms | **41 ms** (13배) | 229 ms |
 | 반복 3천만 번 (`s += i * 0.5; i += 1;`) | 1348 ms | **264 ms** (5배) | 1170 ms |
+| 위 둘 · HTML 엔진 (wasm · node) | 3412 ms | **564 ms** (6배) | — |
 
 반복은 매번 `jbc_slice` (8초 감시) 를 부름 — 감시 간격을 늘리면 더 빨라질 수 있음 (3단계).
 
-### 6.5 아직
+### 6.5 HTML · APK 와 남은 것
 
-- HTML · APK (`build html` · `build apk`): 소스 목록에는 넣었으나 (wasm 으로 컴파일 · 링크 확인) 컴파일된 함수를 넣는 단계는 아직 — 2단계에서 같은 방식으로.
-- 다른 OS 용으로 만들 때 (`--target`) 는 이 PC 에서 `--cgen` 을 돌릴 실행기가 없어 건너뜀 (해석 · 결과는 같음).
+- HTML · APK (`build html` · `build apk`): 컴파일할 함수가 있으면 미리 만든 엔진 대신 프로젝트마다 엔진 (wasm) 을 컴파일 (처음 1분쯤 · 열쇠가 같으면 다시 쓰지 않음). 브라우저 (Chromium) 에서 결과 확인함.
+- 다른 OS 용 EXE 로 만들 때 (`--target`) 는 이 PC 에서 `--cgen` 을 돌릴 실행기가 없어 건너뜀 (해석 · 결과는 같음).
 - 문장으로 부른 값 함수 (`f(3);`) · C 에서 부르는 `jdh_call` · 메서드는 지금처럼 해석.

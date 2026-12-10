@@ -1,4 +1,4 @@
-# 컴파일러 1단계 (runtime/src/cgen.c): jdh build exe 가 값 함수를 C 로 바꿔 같이 컴파일 — 실행기 (JDH_INTERP=1) 와 결과가 같아야 함 · --interp = 끔
+# 컴파일러 1단계 (runtime/src/cgen.c · 0.10.0b): jdh build exe · html 이 값 함수를 C 로 바꿔 같이 컴파일 — 실행기 (JDH_INTERP=1) 와 결과가 같아야 함 · --interp = 끔
 $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
 $bad = 0
 dist\bin\jdh.exe new project CgGame > $null; Copy-Item tests\fixtures\cgen-main.jb CgGame\main.jb -Force
@@ -14,6 +14,9 @@ if (-not ($c | Where-Object { "$_".Contains('main.jb:14  0으로 나눌 수 없�
 if (($c -join "`n") -ne ($i -join "`n") -or $cc -ne $ic) { Write-Host '✖ 컴파일한 것과 실행기의 결과가 다릅니다'; $bad++ }
 dist\bin\jdh.exe build exe CgGame --interp -o CgInterp.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ build exe --interp'; $bad++ }
 $n = cmd /c "CgInterp.exe --no-box < NUL 2>&1"; if (($n -join "`n") -ne ($i -join "`n")) { Write-Host '✖ --interp EXE 의 결과가 다릅니다'; $bad++ }
+$ho = cmd /c "dist\bin\jdh.exe build html CgGame -o CgGame.html 2>&1"; $ho
+if ($LASTEXITCODE -or -not (Test-Path CgGame.html)) { Write-Host '✖ 컴파일한 HTML 을 만들지 못했습니다'; $bad++ }
+elseif (-not ($ho | Where-Object { "$_".Contains('컴파일된 값 함수를 같이 넣습니다') })) { Write-Host '✖ HTML 엔진에 컴파일된 값 함수를 넣지 않았습니다'; $bad++ }
 if ($bad) { Write-Host "✖ 컴파일러 시험 $bad 개 실패"; exit 1 }
 Write-Host '✔ 컴파일러 시험 통과'
 exit 0

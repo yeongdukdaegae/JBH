@@ -1968,7 +1968,19 @@ static char *gameWasm(const char *pd) {
     for (int li = 0; li < nj; li++) { char *full = fmtdup("%s/%s", pd, jbx[li]); free(jbx[li]); jbx[li] = full; }
     { int ns; SrcLib *sl = srcLibs(pd, &ns, 0);   /* C · C++ 하위 언어 (C# 은 EXE 에서만 — srcLibs 가 거부) */
       for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
-    if (!nj) {   /* 라이브러리 없음: 미리 만든 엔진 */
+    char *cfn = NULL;   /* 컴파일러 1단계: 값 함수를 C 로 바꿔 엔진과 같이 (jdh build exe 와 같음 · --interp = 끔) */
+    if (!CFN_OFF && nonJbMain(pd, NULL) == NULL) {
+        if (hostRuns()) {
+            char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd); mkdirs(rd);
+            char *tmp = fmtdup("%s/%s%s", rd, projName(pd), EXT());
+            CFN_PATH = cfnHas(cf) ? cf : NULL;
+            cmdBuildExe(pd, tmp, 1, base);
+            cfnRegen(pd, base, NULL);
+            CFN_PATH = NULL;
+            if (cfnHas(cf)) cfn = cf; else printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n");
+        } else printf("  ⚠ 이 PC 에서 돌릴 실행기가 없어 값 함수 컴파일을 건너뜁니다 (실행기가 해석 · 결과는 같음)\n");
+    }
+    if (!nj && !cfn) {   /* 라이브러리 · 컴파일된 함수 없음: 미리 만든 엔진 */
         const char *e = getenv("JDH_WASM"); char *w = e && *e ? xdup(e) : fmtdup("%s/wasm/jbw.wasm", sdk);
         if (!isFile(w)) die("게임 엔진 (wasm) 이 없습니다: %s — JDH 를 다시 설치해 주세요", w);
         return w;
@@ -1978,6 +1990,7 @@ static char *gameWasm(const char *pd) {
     char *bd = fmtdup("%s/build/jdh/wasm", pd); mkdirs(bd);
     char *out = fmtdup("%s/game.wasm", bd), *kp = fmtdup("%s.key", out);
     char *key = fmtdup("jdh %s\nsdk %s\nwasm\n", JDH_VERSION, sdk);
+    if (cfn) key = catf(key, "cfn %08x\n", cfnHash(cfn));
     for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
     { size_t kl = 0; unsigned char *kb = isFile(kp) && isFile(out) ? readAll(kp, &kl) : NULL;
       if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) { free(kb); printf("  게임 엔진 (wasm): 라이브러리가 그대로라 다시 컴파일하지 않음\n"); return out; } free(kb); }
@@ -1992,9 +2005,11 @@ static char *gameWasm(const char *pd) {
         if (run(cmd)) die("라이브러리의 C 구현을 컴파일하지 못했습니다: %s", objsrc[q]);
         objs = catf(objs, " \"%s\"", o); free(cmd); free(o);
     }
+    if (cfn) printf("  컴파일된 값 함수를 같이 넣습니다 (%s)\n", cfn);
     for (int q = 0; WASM_SRC[q]; q++) {
         char *o = fmtdup("%s/rt_%s.o", bd, WASM_SRC[q]);
-        char *cmd = fmtdup("%s cc %s -O2 -g0 -c -w -DJB_WASM -I\"%s\" -I\"%s/vendor\" -I\"%s\" -I\"%s\" -o \"%s\" \"%s/%s.c\"", zig, tg, sdlw, rt, rtsrc, sdk, o, rtsrc, WASM_SRC[q]);
+        char *sp = cfn && !strcmp(WASM_SRC[q], "cfn_none") ? xdup(cfn) : fmtdup("%s/%s.c", rtsrc, WASM_SRC[q]);
+        char *cmd = fmtdup("%s cc %s -O2 -g0 -c -w -DJB_WASM -I\"%s\" -I\"%s/vendor\" -I\"%s\" -I\"%s\" -o \"%s\" \"%s\"", zig, tg, sdlw, rt, rtsrc, sdk, o, sp); free(sp);
         if (run(cmd)) die("게임 엔진 소스를 컴파일하지 못했습니다: %s.c", WASM_SRC[q]);
         objs = catf(objs, " \"%s\"", o); free(cmd); free(o);
     }
@@ -3694,7 +3709,7 @@ int main(int argc, char **argv) {
     if (!strcmp(a, "build") && b && !strcmp(b, "html")) {
         const char *pj = NULL, *out = NULL, *lang = NULL;
         const char *ram = NULL;
-        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--lang")) { if (++i >= argc) die("--lang 뒤에 언어가 필요합니다 (ko · en · ja · zh-CN · zh-TW)"); lang = argv[i]; } else if (!strcmp(argv[i], "--ram")) { if (++i >= argc) die("--ram 뒤에 auto 나 MB 수가 필요합니다"); ram = argv[i]; } else pj = argv[i]; }
+        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--lang")) { if (++i >= argc) die("--lang 뒤에 언어가 필요합니다 (ko · en · ja · zh-CN · zh-TW)"); lang = argv[i]; } else if (!strcmp(argv[i], "--ram")) { if (++i >= argc) die("--ram 뒤에 auto 나 MB 수가 필요합니다"); ram = argv[i]; } else if (!strcmp(argv[i], "--interp")) CFN_OFF = 1; else pj = argv[i]; }
         return cmdBuildHtml(pj, out, lang, ram);
     }
     if (!strcmp(a, "build") && b && !strcmp(b, "apk")) {
@@ -3704,6 +3719,7 @@ int main(int argc, char **argv) {
             if (!strcmp(x, "-o")) dst = &o.out; else if (!strcmp(x, "--lang")) dst = &o.lang; else if (!strcmp(x, "--label")) dst = &o.label; else if (!strcmp(x, "--pkg")) dst = &o.pkg;
             else if (!strcmp(x, "--version-name")) dst = &o.vname; else if (!strcmp(x, "--orientation")) dst = &o.orient; else if (!strcmp(x, "--icon")) dst = &o.icon; else if (!strcmp(x, "--ram")) dst = &o.ram;
             else if (!strcmp(x, "--version-code")) { if (++i >= argc) die("--version-code 뒤에 수가 필요합니다"); o.vcode = strtol(argv[i], NULL, 10); continue; }
+            else if (!strcmp(x, "--interp")) { CFN_OFF = 1; continue; }
             else if (x[0] == '-') die("알 수 없는 옵션입니다: %s", x);
             else { pj = x; continue; }
             if (++i >= argc) die("%s 뒤에 값이 필요합니다", x);
