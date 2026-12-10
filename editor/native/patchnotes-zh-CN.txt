@@ -1,5 +1,6 @@
 0.10.1
 新增
+· 文字对象：最多保留 96 个之前绘制的文字图像，同样的文字再次出现时不再重新绘制 (FPS 数字 · 状态文字等反复出现的文字) · 火车示例去掉「最低」显示
 · 地形图像烘焙快约 15 % (每纹素 91 → 78 ns)：斜面侧向图像占比低于 0.4 % 时不读取 · 两级 mipmap 之间接近端点时只读一级 · 画面差异最多 1/255
 · 库结构：Terra · Fluwery 改为 jook 的子库 (obJector → jook → Terra · Fluwery) — 同一文件需同时有 Use obJector 与 Use jook (否则检查报错) · 示例 · 说明书 · Lite 也已同步
 · 新增 run setCore(n){ } · run setMultiCore([a, b, …]){ }：将该 run 固定在指定核心 (从 0 开始) 上运行 (EXE · Windows · Linux) — 超出电脑核心范围的编号会记录日志并自动分配 (setCore) · 剔除后用剩余核心 (setMultiCore) · 列表中有 -1 则自动 · 未指定核心的 run 与命令全部自动分配 · run 之间仍受引擎锁约束轮流执行，固定核心并不会让它们同时变快 · HTML · Lite 只接受语法
