@@ -418,6 +418,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @stmt	else if	snippet		else if [$0]{\n    \n}	다른 조건
 @stmt	loop	snippet		loop [$0]{\n    \n}	조건이 참인 동안 반복
 @stmt	loop{}	snippet		loop{\n    $0\n}	무한 반복 (break 로 탈출)
+@stmt	loop for	snippet		loop [for ($0)]{\n    \n}	정해진 횟수만큼 반복
 @stmt	var	snippet		var $0	변수 선언
 @stmt	Use	snippet		Use $0	라이브러리 쓰기 (Use 이름 call 별칭;)
 @lib	jawbreaker	lib			

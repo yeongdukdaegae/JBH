@@ -228,7 +228,23 @@ void rt_sleep_ms(double ms) {
 /* ---------- 환경 ---------- */
 static unsigned long ENV_ID;
 Env *env_new(Env *p) { Env *e = jb_calloc(sizeof(Env)); e->p = p; e->tk = p ? p->tk : NULL; e->id = ++ENV_ID; return e; }
-static void env_free(Env *e) { for (int i = 0; i < e->n; i++) { v_free(&e->s[i]->v); free(e->s[i]); } free(e->s); free(e->runEnvs); free(e); }
+static void env_free(Env *e) { for (int i = 0; i < e->n; i++) v_free(&e->s[i]->v); for (int i = 0; i < e->nalloc; i++) free(e->s[i]); free(e->s); free(e->runEnvs); free(e); }
+/* 환경 풀 (0.10.0b · 함수 부르기 · var 가 있는 블록) — 부를 때마다 calloc · free 하던 Env · Slot 을 스레드 (run) 마다 모아 두고 다시 씀
+ *   다시 쓸 때 새 id 를 받으므로 변수 자리 캐시 (cId) 는 예전 환경과 섞이지 않음 · 값은 돌려줄 때 모두 놓음 */
+static __thread Env *EPOOL; static __thread int EPOOL_N;
+static Env *env_take(Env *p) {
+    Env *e = EPOOL;
+    if (!e) return env_new(p);
+    EPOOL = e->p; EPOOL_N--;
+    e->p = p; e->tk = p ? p->tk : NULL; e->id = ++ENV_ID;
+    e->n = 0; e->hasSelf = 0; e->self = NULL; e->dc = NULL; e->nrun = 0;
+    return e;
+}
+static void env_give(Env *e) {
+    if (EPOOL_N >= 256 || e->cap > 64) { env_free(e); return; }
+    for (int i = 0; i < e->n; i++) v_free(&e->s[i]->v);
+    e->n = 0; e->p = EPOOL; EPOOL = e; EPOOL_N++;
+}
 Slot *env_get(Env *e, const char *n) {
     for (; e; e = e->p) for (int i = e->n - 1; i >= 0; i--) if (e->s[i]->name == n) return e->s[i];
     return NULL;
@@ -238,7 +254,9 @@ Slot *env_def(Env *e, const char *n, int ty, const int *dims, Value v) {
     Slot *s = env_own(e, n);
     if (s) { v_free(&s->v); s->ty = ty; s->v = v; return s; }
     if (e->n == e->cap) { e->cap = e->cap ? e->cap * 2 : 8; e->s = jb_realloc(e->s, sizeof(Slot*) * e->cap); }
-    s = jb_calloc(sizeof(Slot)); s->name = n; s->ty = ty; s->v = v; if (dims) { s->dims[0] = dims[0]; s->dims[1] = dims[1]; }
+    if (e->n < e->nalloc) { s = e->s[e->n]; memset(s, 0, sizeof *s); }   /* 풀에서 온 환경: 만들어 둔 칸 */
+    else { s = jb_calloc(sizeof(Slot)); e->nalloc++; }
+    s->name = n; s->ty = ty; s->v = v; if (dims) { s->dims[0] = dims[0]; s->dims[1] = dims[1]; }
     e->s[e->n++] = s; return s;
 }
 const char *env_self(Env *e) { for (; e; e = e->p) if (e->hasSelf) return e->self; return NULL; }
@@ -254,9 +272,15 @@ Slot *slot_of_slow(Info *info, const char *name, Env *env, Node *n) {
     if (info && info->kind == VK_PVAR) return gfx_pslot(name, env, n);
     /* 캐시: 같은 환경에서 변수 수가 그대로면 같은 자리 (바깥 환경은 안쪽이 도는 동안 멈춰 있어 새 변수가 생기지 않음) */
     if (n && n->cId == env->id && n->cN == env->n) return (Slot *)n->cSlot;
+    if (n && n->cIdx > 0 && n->cIdx <= env->n && env->s[n->cIdx - 1]->name == name) {   /* 맨 안쪽 환경의 같은 칸 (이름은 한 환경에 하나 → env_get 과 같은 답) */
+        Slot *s = env->s[n->cIdx - 1]; n->cId = env->id; n->cN = env->n; n->cSlot = s; return s;
+    }
     Slot *s = env_get(env, name);
     if (!s) RT(n, "변수 '%s' 을(를) 찾을 수 없습니다", name);
-    if (n) { n->cId = env->id; n->cN = env->n; n->cSlot = s; }
+    if (n) {
+        n->cId = env->id; n->cN = env->n; n->cSlot = s;
+        for (int i = 0; i < env->n; i++) if (env->s[i] == s) { n->cIdx = i + 1; break; }
+    }
     return s;
 }
 
@@ -859,6 +883,7 @@ static void slice(void) {
     }
     if (rt_mono() - C.sliceT > 4) gil_yield();
 }
+void jbc_slice(void) { slice(); }   /* 컴파일된 함수 (cgen.c) 의 반복 — 8초 감시 */
 int rt_frozen_env(Tk *tk, Env *env);
 /* ---- 디버거 (--debug · JawBreaker Dev.) — 웹 판의 makeDbg 와 같은 규칙
  *   표준 입력: 시작 전에 "bp <파일> <줄>" … 다음 "go" · 멈춘 뒤 "run" · "over" · "into" · "out" · "stop" · 언제든 "bp" · "unbp" · "clear"
@@ -925,18 +950,28 @@ static void dbgPause(Node *st, Env *env) {
     pthread_mutex_unlock(&DBG_MU);
     gil_lock();
 }
-int seq(NodeList *l, int i, Env *env) {
-    for (; i < l->n; i++) {
+/* 문장마다 먼저 — 멈춤 (terminateThis) · 일시 정지 · 귀속 오브젝트의 차례 (컴파일된 몸통도 같은 것을 부름 · jbc_gate) */
+static inline int seqGate(Env *env) {
+    if (env->tk && env->tk->dead) return S_DEAD;
+    if (env->tk && env->tk->paused) {
+        while (env->tk->paused && !env->tk->dead) rt_wait_frame();
+        if (env->tk->dead) return S_DEAD;
+    }
+    if (RT_PAUSE && C.sync == 0) {   /* 일시 정지 — 다른 run · 화면은 그대로 (GIL 을 놓고 기다림) */
+        while (RT_PAUSE && !(env->tk && env->tk->dead)) rt_wait_frame();
         if (env->tk && env->tk->dead) return S_DEAD;
-        if (env->tk && env->tk->paused) {
-            while (env->tk->paused && !env->tk->dead) rt_wait_frame();
-            if (env->tk->dead) return S_DEAD;
-        }
-        if (RT_PAUSE && C.sync == 0) {   /* 일시 정지 — 다른 run · 화면은 그대로 (GIL 을 놓고 기다림) */
-            while (RT_PAUSE && !(env->tk && env->tk->dead)) rt_wait_frame();
-            if (env->tk && env->tk->dead) return S_DEAD;
-        }
-        if (C.sync == 0 && env_self(env)) { int g = gfx_seq_gate(env); if (g != S_OK) return g; }
+    }
+    if (C.sync == 0 && env_self(env)) { int g = gfx_seq_gate(env); if (g != S_OK) return g; }
+    return S_OK;
+}
+int jbc_gate(void *env) { return seqGate(env); }
+void *jbc_take(void *env) { return env_take(env); }
+void jbc_give(void *env) { env_give(env); }
+double jbc_perf(void) { return perf_now(); }
+int seq(NodeList *l, int i, Env *env) {
+    if (i == 0 && l->cb) { extern int jbc_body(int k, void *env); return jbc_body(l->cb - 1, env); }   /* 컴파일된 몸통 (cgen.c 2단계) — 함수 포인터가 아닌 직접 부르기 (wasm Asyncify 는 함수 포인터 안에서 멈추지 못함) */
+    for (; i < l->n; i++) {
+        { int g = seqGate(env); if (g != S_OK) return g; }
         if (RT_OPT.debug && C.sync == 0 && dbgHit(l->v[i], env)) dbgPause(l->v[i], env);   /* 디버거 (--debug 일 때만) */
         int r = exec(l->v[i], env);
         if (r == S_OK && C.sig) { r = C.sig; C.sig = 0; }   /* 식 안에서 부른 값 함수의 sendto · terminateThis · 귀속 해제 (문장 끝에서) */
@@ -954,7 +989,7 @@ int seq(NodeList *l, int i, Env *env) {
 int block(NodeList *l, Env *env) {
     if (!l->decl) { l->decl = 1; for (int i = 0; i < l->n; i++) if (l->v[i]->k == N_VAR && !l->v[i]->pub) { l->decl = 2; break; } }
     if (l->decl == 1) return seq(l, 0, env);
-    Env *b = env_new(env); int r = seq(l, 0, b); env_free(b); return r;
+    Env *b = env_take(env); int r = seq(l, 0, b); env_give(b); return r;
 }
 static int runIf(Node *s, Env *env) {
     for (;;) {
@@ -967,9 +1002,11 @@ static int runIf(Node *s, Env *env) {
     }
 }
 static int runLoop(Node *s, Env *env) {
-    double end = -1;
+    double end = -1, cnt = 0, k = 0;
     if (s->ms) end = perf_now() + evn(s->ms, env);
+    if (s->a) cnt = floor(evn(s->a, env));   /* loop [for (횟수)] — 처음에 한 번 읽음 · 0 이하 = 돌지 않음 */
     for (;;) {
+        if (s->a && k++ >= cnt) return S_OK;
         if (end >= 0 && perf_now() >= end) return S_OK;
         if (s->expr && evn(s->expr, env) == 0) return S_OK;
         int r = block(&s->body, env);
@@ -1088,14 +1125,14 @@ int exec(Node *s, Env *env) {
         else if (s->target == M_USER) {
             Node *def = s->tdef; Dc *dc = dcOf(env);
             if (dc->n >= 200) RT(s, "함수 호출이 너무 깊습니다 (무한 재귀?)");
-            Env *fenv = env_new(s->tmod->isLib ? lib_env(s->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = env->tk;   /* .jb 의 func 는 그 파일 (그 오브젝트) 의 변수 위에서 */
+            Env *fenv = env_take(s->tmod->isLib ? lib_env(s->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = env->tk;   /* .jb 의 func 는 그 파일 (그 오브젝트) 의 변수 위에서 */
             for (int i = 0; i < def->nparams; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(chkd(ev(s->args.v[i], env), s->args.v[i]), def->params[i].ty, def->params[i].dims));
             dc->n++;
             r = seq(&def->body, 0, fenv);
             dc->n--;
             if (r == S_RET) { v_free(&C.ret); r = S_OK; }
             if (r == S_GOTO) jb_fail(C.gotoFile, C.gotoAt, "goTo(%d): %d번째 줄의 문장을 찾을 수 없습니다 — 지금 있는 블록이나 그 바깥 블록의 문장으로만 갈 수 있습니다 (안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감)", C.gotoLine, C.gotoLine);
-            env_free(fenv);
+            env_give(fenv);
         }
         else if (s->target == M_METH) r = methCall(s, env, NULL);
         else if (s->target == M_BELONG) r = gfx_belong(s, env);
@@ -1140,7 +1177,18 @@ static Value callValue(Node *c, Env *env) {
     Node *def = c->tdef; Dc *dc = dcOf(env);
     if (dc->n >= 200) RT(c, "함수 호출이 너무 깊습니다 (무한 재귀?)");
     if (c->target == M_METH) { Value out; methCall(c, env, &out); return out; }
-    Env *fenv = env_new(c->tmod->isLib ? lib_env(c->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = NULL;
+    if (def->cfn) {   /* 컴파일된 함수 (cgen.c) — 인자 · 깊이 · 8초 감시는 아래와 같게 */
+        double sa[16], *a = def->nparams > 16 ? jb_alloc(sizeof(double) * def->nparams) : sa;
+        for (int i = 0; i < def->nparams; i++) { Value v = dcoD(chkd(ev(c->args.v[i], env), c->args.v[i]), def->params[i].ty, def->params[i].dims); a[i] = v.k == V_NUM ? v.u.n : 0; v_free(&v); }
+        dc->n++;
+        if (C.sync++ == 0) { C.syncNode = c; C.syncStart = perf_now(); }
+        extern __thread int *JBC_DN; int *pdn = JBC_DN; JBC_DN = &dc->n;
+        double r = ((double (*)(const double *))def->cfn)(a);
+        JBC_DN = pdn; dc->n--; C.sync--;
+        if (a != sa) free(a);
+        return v_num(r);
+    }
+    Env *fenv = env_take(c->tmod->isLib ? lib_env(c->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = NULL;
     for (int i = 0; i < def->nparams; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(chkd(ev(c->args.v[i], env), c->args.v[i]), def->params[i].ty, def->params[i].dims));
     const char *prevSelf = C.selfNow;
     dc->n++;
@@ -1155,7 +1203,7 @@ static Value callValue(Node *c, Env *env) {
         out = dflt(def->retTy, def->retDims);
     }
     C.ret = v_num(0);
-    env_free(fenv);
+    env_give(fenv);
     return out;
 }
 

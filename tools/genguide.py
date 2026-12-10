@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# 바이브코딩용 엔진 설명서 한 파일 만들기
+# 바이브코딩용 IDE 가이드 한 파일 만들기
 #   python3 tools/genguide.py   → docs/ai/jawbreaker-guide.md
 #   앞부분 = docs/ai/head.md (@@A@@ · @@B@@ = docs/ai/sample-2d.jb · sample-3d.jb) · 부록 = editor/native/docs/ko/*.jbl 전문 (Dev. 의 설명서 순서)
 import os, re

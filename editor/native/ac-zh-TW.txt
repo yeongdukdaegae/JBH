@@ -418,6 +418,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 繪製整個專�
 @stmt	else if	snippet		else if [$0]{\n    \n}	另一個條件
 @stmt	loop	snippet		loop [$0]{\n    \n}	條件為真時重複
 @stmt	loop{}	snippet		loop{\n    $0\n}	無限重複 (用 break 跳出)
+@stmt	loop for	snippet		loop [for ($0)]{\n    \n}	重複指定次數
 @stmt	var	snippet		var $0	宣告變數
 @stmt	Use	snippet		Use $0	使用函式庫 (Use 名稱 call 別名;)
 @lib	jawbreaker	lib			

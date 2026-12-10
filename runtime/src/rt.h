@@ -30,7 +30,7 @@ typedef struct Slot { const char *name; int ty; int dims[2]; Value v; } Slot;
 typedef struct Dc { int n; } Dc;
 typedef struct Env {
     struct Env *p;
-    Slot **s; int n, cap;
+    Slot **s; int n, cap, nalloc;   /* nalloc = s[0 .. nalloc) 의 Slot 은 만들어 둔 것 (풀에서 다시 쓸 때 그대로 씀) */
     int hasSelf; const char *self;   /* 귀속된 오브젝트 id */
     Tk *tk;
     Dc *dc;
@@ -61,6 +61,7 @@ extern __thread Ctl C;
 #define JB_TLS _Thread_local   /* 스레드마다 따로 (그림자 광선 캐시 등) */
 #endif
 void jb_pfor(int n, void (*fn)(void *, int, int), void *cx, int mn);   /* gfx.c 일꾼 스레드로 [0, n) 나눠 돌림 · mn 보다 적으면 한 스레드 */
+int cgen_write(const char *path); void cgen_link(void);   /* cgen.c — 컴파일러 1단계 */
 #define RT(n, ...) jb_fail((n)->file, (n)->line, __VA_ARGS__)
 Value ev(Node *e, Env *env);
 Value *ev_ref(Node *e, Env *env);         /* 복사하지 않고 읽음 (없으면 NULL) */
@@ -76,6 +77,7 @@ Slot *slot_of_slow(Info *info, const char *name, Env *env, Node *n);
 /* 빠른 길: 노드의 자리 캐시 (공용 · pvar 는 캐시를 채우지 않으므로 cId 가 0 = 맞지 않음 · 환경 id 는 1 부터) */
 static inline Slot *slot_of(Info *info, const char *name, Env *env, Node *n) {
     if (n && n->cId == env->id && n->cN == env->n) return (Slot *)n->cSlot;
+    if (n && n->cIdx > 0 && n->cIdx <= env->n && env->s[n->cIdx - 1]->name == name && (!info || (info->kind != VK_PUBLIC && info->kind != VK_PVAR))) return env->s[n->cIdx - 1];   /* 순번 캐시 (함수 부르기마다 새 환경) */
     return slot_of_slow(info, name, env, n);
 }
 /* 밖의 프로그램 (백엔드) — peer.c */

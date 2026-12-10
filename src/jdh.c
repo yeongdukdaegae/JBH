@@ -1484,6 +1484,28 @@ static char *linuxSdlInc(const char *rt) {
     char *p = fmtdup("%s/linux/include/SDL2", rt), *f = fmtdup("%s/SDL.h", p); int ok = isFile(f); free(f); if (ok) return p;
     die("SDL2 머리 파일이 없습니다 (%s) — JDH 를 다시 설치해 주세요", p); return NULL;
 }
+/* 컴파일러 1단계 (runtime/src/cgen.c · docs/design/compiler.md) — 숫자만 쓰는 값 함수를 C 로 바꿔 실행기와 함께 컴파일
+ *   CFN_PATH = build/jdh/cfn.c (실행기의 --cgen 이 만든 것) — 있으면 cfn_none.c 대신 넣음 · 실행기를 다시 쓰는 열쇠에도 그 내용이 들어감
+ *   jdh build exe: 기본으로 켬 (--interp = 끔) · jdh run (Emulator 포함): --compile 이나 JDH_COMPILE=1 일 때만 (고칠 때마다 다시 컴파일하지 않게) */
+static const char *CFN_PATH; static int CFN_OFF;
+static char *cfnFile(const char *pd) { return fmtdup("%s/build/jdh/cfn.c", pd); }
+static int cfnHas(const char *p) {   /* 컴파일된 함수 · 몸통 (2단계) 이 하나라도 있는 cfn.c */
+    size_t n; unsigned char *b = isFile(p) ? readAll(p, &n) : NULL; if (!b) return 0;
+    char *z = malloc(n + 1); memcpy(z, b, n); z[n] = 0; int r = !strstr(z, "const int JBC_N = 0;") || (strstr(z, "const int JBC_NB = ") && !strstr(z, "const int JBC_NB = 0;")); free(z); free(b); return r;
+}
+/* 지금 코드로 cfn.c 를 다시 만듦 (gen = 이 PC 에서 돌릴 수 있는 실행기) — 내용이 바뀌었으면 1 */
+static int cfnRegen(const char *pd, const char *gen, const char *mainArg) {
+    char *cf = cfnFile(pd), *nf = fmtdup("%s.new", cf); remove(nf);
+    char *mo = mainArg ? fmtdup(" --main \"%s\"", mainArg) : xdup("");
+    char *cmd = fmtdup("\"%s\" --no-box%s --cgen \"%s\" \"%s\"", gen, mo, nf, pd);
+    int r = run(cmd); free(cmd); free(mo);
+    if (r || !isFile(nf)) { printf("  ⚠ 컴파일러: 값 함수를 C 로 바꾸지 못해 모두 실행기가 해석합니다\n"); remove(nf); int had = isFile(cf); remove(cf); free(cf); free(nf); return had; }
+    size_t a = 0, b = 0; unsigned char *x = isFile(cf) ? readAll(cf, &a) : NULL, *y = readAll(nf, &b);
+    int same = x && y && a == b && !memcmp(x, y, a);
+    if (!same) { remove(cf); rename(nf, cf); } else remove(nf);
+    free(x); free(y); free(cf); free(nf); return !same;
+}
+static unsigned cfnHash(const char *p) { size_t n; unsigned char *b = readAll(p, &n); unsigned h = 2166136261u; for (size_t i = 0; b && i < n; i++) { h ^= b[i]; h *= 16777619u; } free(b); return h; }
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
     char *home = homeDir(), *sdk = sdkDir();
@@ -1526,6 +1548,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     char *key = NULL;
     if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) · WebRTC 가 같으면 */
         key = fmtdup("jdh %s\nsdk %s\n%s\nrtc %d\ntarget %d\n", JDH_VERSION, sdk, console ? "console" : "window", useRtc, TARGET);
+        if (CFN_PATH) key = catf(key, "cfn %08x\n", cfnHash(CFN_PATH));
         for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
         char *kp = fmtdup("%s.key", base); size_t kl = 0;
         unsigned char *kb = isFile(kp) && isFile(base) ? readAll(kp, &kl) : NULL;
@@ -1558,9 +1581,10 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     char *name = projName(pd);
     char *out = outArg ? xdup(outArg) : fmtdup("%s/%s%s", pd, name, EXT());
     char *srcs = xdup(""); DIR *sd = opendir(rtsrc); struct dirent *se; int nrt = 0;
-    while (sd && (se = readdir(sd))) if (endsWith(se->d_name, ".c") && strcmp(se->d_name, "ext_none.c") && strncmp(se->d_name, "wasm", 4))   /* wasm*.c = HTML · APK 판 (runtime/wasm) */ { srcs = catf(srcs, " \"%s/%s\"", rtsrc, se->d_name); nrt++; }
+    while (sd && (se = readdir(sd))) if (endsWith(se->d_name, ".c") && strcmp(se->d_name, "ext_none.c") && strncmp(se->d_name, "wasm", 4) && !(CFN_PATH && !strcmp(se->d_name, "cfn_none.c")))   /* wasm*.c = HTML · APK 판 (runtime/wasm) */ { srcs = catf(srcs, " \"%s/%s\"", rtsrc, se->d_name); nrt++; }
     if (sd) closedir(sd);
     if (!nrt) die("실행기 소스가 비어 있습니다: %s", rtsrc);
+    if (CFN_PATH) { srcs = catf(srcs, " \"%s\"", CFN_PATH); printf("  컴파일된 값 함수를 같이 넣습니다 (%s)\n", CFN_PATH); }
     char *sdla = NULL, *sdlInc = NULL;
     if (TARGET == TG_WIN) {
         sdla = fmtdup("%s/lib/libSDL2.a", sdl); sdlInc = fmtdup("%s/include/SDL2", sdl);
@@ -1616,7 +1640,7 @@ static const char *nonJbMain(const char *pd, const char *mainArg) {
     const char *m = mainArg ? mainArg : projField(pd, "main");
     return m && (endsWith(m, ".js") || endsWith(m, ".mjs") || endsWith(m, ".cjs") || endsWith(m, ".py") || endsWith(m, ".php")) ? m : NULL;
 }
-static int RUN_DEBUG; static char RUN_PASS[1200]; static int RUN_PREVIEW;   /* 미리보기 (--shot · --hide …) = 실행기에 그대로 · 실행 파일은 <이름>-preview.exe (▶ 실행과 안 부딪침) */
+static int RUN_DEBUG; static char RUN_PASS[1200]; static int RUN_PREVIEW; static int RUN_COMPILE;   /* --compile = 값 함수를 C 로 (컴파일러 1단계) */   /* 미리보기 (--shot · --hide …) = 실행기에 그대로 · 실행 파일은 <이름>-preview.exe (▶ 실행과 안 부딪침) */
 static int cmdRun(const char *projArg, const char *mainArg) {
     const char *pd = projDir(projArg);
     const char *nj = nonJbMain(pd, mainArg);
@@ -1643,7 +1667,11 @@ static int cmdRun(const char *projArg, const char *mainArg) {
     }
     char *tag = xdup(mainArg ? baseName(mainArg) : ""); { size_t tl = strlen(tag); if (tl > 3) tag[tl - 3] = 0; for (char *q = tag; *q; q++) if (*q == ' ') *q = '_'; }
     char *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *out = mainArg ? fmtdup("%s/%s-%s%s", bd, projName(pd), tag, EXT()) : fmtdup("%s/%s%s%s", bd, projName(pd), RUN_PREVIEW ? "-preview" : "", EXT());
+    const char *jc = getenv("JDH_COMPILE"); int comp = RUN_COMPILE || (jc && *jc && *jc != '0');
+    char *cf = cfnFile(pd);
+    if (comp && hostRuns()) CFN_PATH = cfnHas(cf) ? cf : NULL;
     cmdBuildExe(pd, out, 1, base);
+    if (comp && hostRuns() && cfnRegen(pd, base, mainArg)) { CFN_PATH = cfnHas(cf) ? cf : NULL; cmdBuildExe(pd, out, 1, base); }   /* 값 함수가 바뀜 → 실행기를 다시 */
     printf("▶ %s%s%s\n", out, mainArg ? "  · " : "", mainArg ? mainArg : "");
     char *mopt = mainArg ? fmtdup(" --main \"%s\"%s", mainArg, RUN_DEBUG ? " --debug" : "") : xdup(RUN_DEBUG ? " --debug" : "");   /* --debug = 디버거 (JawBreaker Dev. 가 표준 입출력으로 다룸) */
     char *cmd = fmtdup("%s\"%s\" --no-box%s%s", hostRuns() ? "" : "wine ", out, mopt, RUN_PASS);   /* 오류는 이 창에만 (메시지 상자 없이) · 리눅스에서 Windows 대상이면 wine 으로 (시험용) */
@@ -1821,6 +1849,7 @@ static int cmdCheck(const char *projArg, const char *only) {
     char *bd = fmtdup("%s/build/jdh/run", pd); mkdirs(bd);
     const char *live = getenv("JB_CHECK_SRC");   /* (0.10.0) Dev. 의 실시간 검사 — 실행 중인 게임의 EXE 와 겹치지 않게 따로 (-live) */
     char *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *out = fmtdup("%s/%s%s%s", bd, projName(pd), live && *live ? "-live" : "", EXT());
+    { char *cf = cfnFile(pd); if (cfnHas(cf)) CFN_PATH = cf; }   /* 컴파일해 둔 cfn.c 가 있으면 같은 run-base 를 씀 (jdh run --compile 과 번갈아 다시 컴파일하지 않게 · 검사는 함수를 돌리지 않음) */
     cmdBuildExe(pd, out, 1, base);
     char *cmd = fmtdup("%s\"%s\" --no-box --check", hostRuns() ? "" : "wine ", out);
     int r = run(cmd);
@@ -1903,7 +1932,7 @@ static const char *uiLang(void) {
 /* HTML · APK 의 엔진 (C 엔진 wasm · runtime/wasm) — 라이브러리 (.jbx · Use c · cpp) 가 없으면 미리 만든 SDK 의 wasm/jbw.wasm,
  *   있으면 EXE 처럼 엔진 소스 + 라이브러리 C + 표를 wasm32-wasi 로 같이 컴파일하고 wasm-opt --asyncify (runtime/wasm/build.sh 와 같은 설정)
  *   돌려줌: wasm 파일 경로 · 같은 라이브러리면 다시 컴파일하지 않음 (build/jdh/wasm/game.wasm.key) */
-static const char *WASM_SRC[] = { "lex", "parse", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
     char *h = homeDir();
@@ -1939,7 +1968,19 @@ static char *gameWasm(const char *pd) {
     for (int li = 0; li < nj; li++) { char *full = fmtdup("%s/%s", pd, jbx[li]); free(jbx[li]); jbx[li] = full; }
     { int ns; SrcLib *sl = srcLibs(pd, &ns, 0);   /* C · C++ 하위 언어 (C# 은 EXE 에서만 — srcLibs 가 거부) */
       for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
-    if (!nj) {   /* 라이브러리 없음: 미리 만든 엔진 */
+    char *cfn = NULL;   /* 컴파일러 1단계: 값 함수를 C 로 바꿔 엔진과 같이 (jdh build exe 와 같음 · --interp = 끔) */
+    if (!CFN_OFF && nonJbMain(pd, NULL) == NULL) {
+        if (hostRuns()) {
+            char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd); mkdirs(rd);
+            char *tmp = fmtdup("%s/%s%s", rd, projName(pd), EXT());
+            CFN_PATH = cfnHas(cf) ? cf : NULL;
+            cmdBuildExe(pd, tmp, 1, base);
+            cfnRegen(pd, base, NULL);
+            CFN_PATH = NULL;
+            if (cfnHas(cf)) cfn = cf; else printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n");
+        } else printf("  ⚠ 이 PC 에서 돌릴 실행기가 없어 값 함수 컴파일을 건너뜁니다 (실행기가 해석 · 결과는 같음)\n");
+    }
+    if (!nj && !cfn) {   /* 라이브러리 · 컴파일된 함수 없음: 미리 만든 엔진 */
         const char *e = getenv("JDH_WASM"); char *w = e && *e ? xdup(e) : fmtdup("%s/wasm/jbw.wasm", sdk);
         if (!isFile(w)) die("게임 엔진 (wasm) 이 없습니다: %s — JDH 를 다시 설치해 주세요", w);
         return w;
@@ -1949,6 +1990,7 @@ static char *gameWasm(const char *pd) {
     char *bd = fmtdup("%s/build/jdh/wasm", pd); mkdirs(bd);
     char *out = fmtdup("%s/game.wasm", bd), *kp = fmtdup("%s.key", out);
     char *key = fmtdup("jdh %s\nsdk %s\nwasm\n", JDH_VERSION, sdk);
+    if (cfn) key = catf(key, "cfn %08x\n", cfnHash(cfn));
     for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
     { size_t kl = 0; unsigned char *kb = isFile(kp) && isFile(out) ? readAll(kp, &kl) : NULL;
       if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) { free(kb); printf("  게임 엔진 (wasm): 라이브러리가 그대로라 다시 컴파일하지 않음\n"); return out; } free(kb); }
@@ -1963,9 +2005,11 @@ static char *gameWasm(const char *pd) {
         if (run(cmd)) die("라이브러리의 C 구현을 컴파일하지 못했습니다: %s", objsrc[q]);
         objs = catf(objs, " \"%s\"", o); free(cmd); free(o);
     }
+    if (cfn) printf("  컴파일된 값 함수를 같이 넣습니다 (%s)\n", cfn);
     for (int q = 0; WASM_SRC[q]; q++) {
         char *o = fmtdup("%s/rt_%s.o", bd, WASM_SRC[q]);
-        char *cmd = fmtdup("%s cc %s -O2 -g0 -c -w -DJB_WASM -I\"%s\" -I\"%s/vendor\" -I\"%s\" -I\"%s\" -o \"%s\" \"%s/%s.c\"", zig, tg, sdlw, rt, rtsrc, sdk, o, rtsrc, WASM_SRC[q]);
+        char *sp = cfn && !strcmp(WASM_SRC[q], "cfn_none") ? xdup(cfn) : fmtdup("%s/%s.c", rtsrc, WASM_SRC[q]);
+        char *cmd = fmtdup("%s cc %s -O2 -g0 -c -w -DJB_WASM -I\"%s\" -I\"%s/vendor\" -I\"%s\" -I\"%s\" -o \"%s\" \"%s\"", zig, tg, sdlw, rt, rtsrc, sdk, o, sp); free(sp);
         if (run(cmd)) die("게임 엔진 소스를 컴파일하지 못했습니다: %s.c", WASM_SRC[q]);
         objs = catf(objs, " \"%s\"", o); free(cmd); free(o);
     }
@@ -3655,6 +3699,7 @@ int main(int argc, char **argv) {
     if (!strcmp(a, "run")) {
         const char *pj = NULL, *mf = NULL;
         for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "--main")) { if (++i >= argc) die("--main 뒤에 .jb 파일이 필요합니다"); mf = argv[i]; } else if (!strcmp(argv[i], "--debug")) RUN_DEBUG = 1;
+            else if (!strcmp(argv[i], "--compile")) RUN_COMPILE = 1;
             else if ((!strcmp(argv[i], "--shot") || !strcmp(argv[i], "--shot-at") || !strcmp(argv[i], "--size")) && i + 1 < argc) { size_t L = strlen(RUN_PASS); snprintf(RUN_PASS + L, sizeof RUN_PASS - L, " %s \"%s\"", argv[i], argv[i + 1]); i++; RUN_PREVIEW = 1; }   /* 미리보기 (Emulator 플러그인) */
             else if (!strcmp(argv[i], "--hide") || !strcmp(argv[i], "--mute")) { size_t L = strlen(RUN_PASS); snprintf(RUN_PASS + L, sizeof RUN_PASS - L, " %s", argv[i]); RUN_PREVIEW = 1; }
             else if (argv[i][0] == '-') die("알 수 없는 옵션입니다: %s", argv[i]); else pj = argv[i]; }
@@ -3664,7 +3709,7 @@ int main(int argc, char **argv) {
     if (!strcmp(a, "build") && b && !strcmp(b, "html")) {
         const char *pj = NULL, *out = NULL, *lang = NULL;
         const char *ram = NULL;
-        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--lang")) { if (++i >= argc) die("--lang 뒤에 언어가 필요합니다 (ko · en · ja · zh-CN · zh-TW)"); lang = argv[i]; } else if (!strcmp(argv[i], "--ram")) { if (++i >= argc) die("--ram 뒤에 auto 나 MB 수가 필요합니다"); ram = argv[i]; } else pj = argv[i]; }
+        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--lang")) { if (++i >= argc) die("--lang 뒤에 언어가 필요합니다 (ko · en · ja · zh-CN · zh-TW)"); lang = argv[i]; } else if (!strcmp(argv[i], "--ram")) { if (++i >= argc) die("--ram 뒤에 auto 나 MB 수가 필요합니다"); ram = argv[i]; } else if (!strcmp(argv[i], "--interp")) CFN_OFF = 1; else pj = argv[i]; }
         return cmdBuildHtml(pj, out, lang, ram);
     }
     if (!strcmp(a, "build") && b && !strcmp(b, "apk")) {
@@ -3674,6 +3719,7 @@ int main(int argc, char **argv) {
             if (!strcmp(x, "-o")) dst = &o.out; else if (!strcmp(x, "--lang")) dst = &o.lang; else if (!strcmp(x, "--label")) dst = &o.label; else if (!strcmp(x, "--pkg")) dst = &o.pkg;
             else if (!strcmp(x, "--version-name")) dst = &o.vname; else if (!strcmp(x, "--orientation")) dst = &o.orient; else if (!strcmp(x, "--icon")) dst = &o.icon; else if (!strcmp(x, "--ram")) dst = &o.ram;
             else if (!strcmp(x, "--version-code")) { if (++i >= argc) die("--version-code 뒤에 수가 필요합니다"); o.vcode = strtol(argv[i], NULL, 10); continue; }
+            else if (!strcmp(x, "--interp")) { CFN_OFF = 1; continue; }
             else if (x[0] == '-') die("알 수 없는 옵션입니다: %s", x);
             else { pj = x; continue; }
             if (++i >= argc) die("%s 뒤에 값이 필요합니다", x);
@@ -3685,12 +3731,23 @@ int main(int argc, char **argv) {
     if (!strcmp(a, "build") && b && !strcmp(b, "exe")) {
         const char *pj = NULL, *out = NULL;
         int con = 0;   /* (0.10.1) --console: 디버그 창 (콘솔 · print · 오류) 이 같이 뜨는 EXE (Dev. 이 빌드 전에 물음) */
-        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--console")) con = 1; else pj = argv[i]; }
+        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--interp")) CFN_OFF = 1; else if (!strcmp(argv[i], "--console")) con = 1; else pj = argv[i]; }
         {   /* 서버 프로젝트 (server.bat): jb 면 콘솔 창 + (dis 를 쓰면) 모니터 창 · node · python 은 EXE 로 만들 수 없음 */
             const char *pd = projDir(pj); int srv = isServerProj(pd);
             const char *nj = nonJbMain(pd, NULL);
             if (nj) { KEEP_SRV = 1; srv = 1; printf("  %s 서버 — 콘솔 EXE 가 프로젝트 파일을 <이름>_data/ 에 풀고 그 PC 의 %s 로 돌립니다 (상호 운용 · %s 가 깔려 있어야 함)\n", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js", endsWith(nj, ".py") ? "python" : endsWith(nj, ".php") ? "php" : "node", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js"); }
             if (srv) printf("  서버 프로젝트 — 콘솔 창이 있는 EXE 로 만듭니다 (serverSettings.json 은 EXE 옆의 것을 먼저 읽음)\n");
+            if (!nj && !CFN_OFF) {   /* 컴파일러 1단계: 이 PC 에서 도는 실행기 (jdh run 과 같은 run-base) 로 값 함수를 C 로 바꾼 뒤 같이 컴파일 */
+                if (hostRuns()) {
+                    char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd); mkdirs(rd);
+                    char *tmp = fmtdup("%s/%s%s", rd, projName(pd), EXT());
+                    CFN_PATH = cfnHas(cf) ? cf : NULL;
+                    cmdBuildExe(pd, tmp, 1, base);
+                    cfnRegen(pd, base, NULL);
+                    CFN_PATH = cfnHas(cf) ? cf : NULL;
+                    if (!CFN_PATH) printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n");
+                } else printf("  ⚠ 다른 OS 용이라 값 함수 컴파일을 건너뜁니다 (실행기가 해석 · 결과는 같음)\n");
+            }
             if (con && !srv) printf("  디버그 창 (콘솔) 이 같이 뜨는 EXE 로 만듭니다 (print · 오류가 그 창에 보임)\n");
             return cmdBuildExe(pj, out, srv || con, NULL);
         }
