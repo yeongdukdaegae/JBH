@@ -3564,6 +3564,8 @@ static void pforT(int n, PForFn fn, void *cx, int mn);
 #if defined(__wasm__) || defined(__EMSCRIPTEN__)
 static void pforT(int n, PForFn fn, void *cx, int mn) { (void)mn; fn(cx, 0, n); }
 void jb_set_max_core(int n) { (void)n; }   /* HTML: 스레드 없음 — 늘 1 */
+int jb_core_count(void) { return 4096; }   /* HTML: run setCore 는 아무것도 하지 않음 (코어 밖 로그도 없음) */
+void jb_pin_thread(const int *core, int n) { (void)core; (void)n; }
 int jb_max_core(void) { return 1; }
 #else
 static int PF_NT = -1, PF_n, PF_gen, PF_left, PF_T = 1, PF_CORES, PF_USE, PF_SEEN0[257]; static PForFn PF_fn; static void *PF_cx;   /* (0.10.1) PF_USE = 쓰는 코어 수 (본 스레드 포함 · jaw.setMaxCore) · PF_T = 이번 나눔에 쓴 수 */

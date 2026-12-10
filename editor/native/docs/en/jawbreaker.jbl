@@ -20,6 +20,8 @@
 //                                · no value at declaration → set it in run with name = value;
 //                                · the same declaration in another file is the same variable (same type)
 //   run{ ... }                   code runs only inside run! Several run blocks run at the same time
+//   run setCore(n){ ... }        run this block pinned to core n (from 0) — outside the PC's cores: a log line and automatic placement · HTML and Lite do not pin (plain run)
+//   run setMultiCore([a, b, …]){ ... }  run this block only on the chosen cores — numbers outside the PC's cores (or not numbers) are dropped with a log line · none left, or -1 in the list = automatic
 //                                (top-level vars are shared · use wait to order them ·
 //                                 terminate or an error in one run stops them all)
 //
@@ -190,7 +192,7 @@
 //   jaw.nowUtc                      the UTC offset in use (hours) → float — at first this computer's time zone (Korea = 9 · exported HTML · APK use the browser's)
 //   jaw.timeSetUtc(hours);          from then on nowYear ~ nowSecond · nowDay are UTC+hours (-14 ~ 14 · 9 = Korea · 5.5 = India · nowTime · nowMilli unchanged)
 //   jaw.setFps(n);                frames per second (1 – 1000 · default 60) — drawing, oje.waitF / frame waits and click checks all follow it · above the monitor refresh rate (e.g. 165 Hz) it stops at the refresh rate · movement timed with jaw.now stays the same at any rate
-//   jaw.setMaxCore(n);            maximum number of cores the engine splits work across (main thread included · terrain baking, liquids, shadow rays …) — 0 = automatic (the PC's cores · up to 8) · more than the PC has = the PC's core count · HTML is always 1
+//   jaw.setMaxCore(n);            (variable position only = between Use and run) maximum number of cores the engine splits work across (main thread included) — split work: terrain texture baking · Fluwery liquid steps · liquid surface meshing · the first optix shadow pass · other commands and run blocks are placed by the OS automatically — 0 = automatic (the PC's cores · up to 8) · more than the PC has = the PC's core count · HTML is always 1
 //                                   · a client can send its jaw.nowUtc to the server so times are stamped in that person's zone
 //   read fresh every time · works inside strings too: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("text");          puts text on the clipboard (EXE · HTML · APK)

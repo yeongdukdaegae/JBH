@@ -76,7 +76,7 @@ jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · deBug で起�
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · わざとエラーを出す (deBug で起動したファイルならその id に残る)
 jawbreaker	timeSetUtc	builtin	(時間)	timeSetUtc($0);	jawbreaker · jaw.now… を UTC+時間 に (-14 ~ 14 · 9 = 韓国)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 1 秒あたりのフレーム数 (1 ~ 1000 · 既定 60 · モニターのレートまで)
-jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · 最大コア数 (0 = 自動 · PC のコア数を超えると PC のコア数)
+jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · 最大コア数 (Use と run の間のみ · 0 = 自動 · PC のコア数を超えると PC のコア数)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · クリップボードに文字を入れる
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · クリップボードの文字 (なければ "")
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 文字入力をオン (スマホ = 画面キーボード)

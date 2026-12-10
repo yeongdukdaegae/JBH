@@ -1352,7 +1352,7 @@ int rt_run_body_thread(NodeList *body, Env *env) {
 }
 void rt_module_vars(Module *m, Env *env) {
     if (m->ext) rt_module_vars(m->ext, env);   /* 부모 먼저 · 내가 같은 이름을 다시 선언하면 같은 자리에 내 값 */
-    for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_VAR) exec(m->ast.v[i], env);
+    for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_VAR || m->ast.v[i]->k == N_CALL) exec(m->ast.v[i], env);   /* N_CALL = 최상위 jaw.setMaxCore (0.10.1) */
 }
 static void extThread(void *a) { RunArg r = *(RunArg *)a; free(a); C.selfNow = env_self(r.env); rt_run_body_thread(r.body, r.env); }
 static void spawnRun(NodeList *body, Env *env) { RunArg *a = jb_alloc(sizeof *a); a->body = body; a->env = env; rt_spawn_now(runThread, a); }
@@ -1732,6 +1732,20 @@ int jaw_call(Node *c, Env *env) {
         extern char *jb_clip_get(Env *env, Node *c, int *st); int st = S_OK; char *t = jb_clip_get(env, c, &st);
         if (st != S_OK) { free(t); return st; }
         Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(t); return S_OK;
+    }
+    if (!strcmp(n, "__runCore") || !strcmp(n, "__runCores")) {   /* (0.10.1) run setCore(n){ } · run setMultiCore([…]){ } — 이 run 의 스레드를 그 코어에 묶음 (0 부터 · PC 코어 밖 = 로그 + 자동) */
+        Value v = ev(c->args.v[0], env); int want[256], nw = 0, bad = 0, autoAll = 0, one = n[8] == 'e' && n[9] == 0;   /* "__runCore" · setMultiCore 목록에 -1 = 자동 배정 */
+        int nc = jb_core_count();
+        #define CORE_ADD(x) do { double q_ = (x); if (isfinite(q_) && q_ >= 0 && q_ < nc && q_ == floor(q_)) { if (nw < 256) want[nw++] = (int)q_; } else bad++; } while (0)
+        if (v.k == V_NUM) CORE_ADD(v.u.n);
+        else if (v.k == V_MAT) for (int i = 0; i < v.u.m->r * v.u.m->c; i++) { if (v.u.m->d[i] == -1) autoAll = 1; else CORE_ADD(v.u.m->d[i]); }
+        else if (v.k == V_LIST) for (int i = 0; i < v.u.l->n; i++) { if (v.u.l->items[i].k == V_NUM && v.u.l->items[i].u.n == -1) autoAll = 1; else if (v.u.l->items[i].k == V_NUM) CORE_ADD(v.u.l->items[i].u.n); else bad++; }
+        else bad++;
+        #undef CORE_ADD
+        v_free(&v);
+        if (autoAll) { jb_pin_thread(NULL, 0); return S_OK; }   /* 목록에 -1 → 이 run 은 자동 (다른 번호 · 잘못된 번호는 보지 않음) */
+        if (bad) { printf("⚠ %s:%d  %s — PC 코어는 0 ~ %d 입니다 · %s\n", c->file ? c->file : "", c->line, one ? "setCore 의 코어 번호가 PC 코어 밖입니다" : "setMultiCore 의 코어 번호 중 PC 코어 밖 (또는 숫자가 아닌) 것을 뺐습니다", nc - 1, nw ? "남은 코어에 묶습니다" : "자동 배정합니다"); fflush(stdout); }
+        jb_pin_thread(want, nw); return S_OK;
     }
     if (!strcmp(n, "setMaxCore")) {   /* (0.10.1) jaw.setMaxCore(n); — 엔진이 나눠 쓰는 코어 수 (본 스레드 포함) · 0 = 자동 · PC 코어보다 크면 PC 코어 수 */
         double f = evn(c->args.v[0], env); extern void jb_set_max_core(int);

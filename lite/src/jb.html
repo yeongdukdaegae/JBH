@@ -1317,7 +1317,9 @@ function parse(toks,file,kind){
           return libHeader();
         case 'run':
           if(kind!=='jb')throw E('run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다');
-          p++;return N('run',t.line,{body:block()});
+          p++;
+          if(T().t==='id'&&(T().v==='setCore'||T().v==='setMultiCore')&&toks[p+1]&&toks[p+1].t==='op'&&toks[p+1].v==='('){p++;opx('(');expr();opx(')');}   // (0.10.1) run setCore(n){ } · run setMultiCore([…]){ } — Lite (브라우저) 는 한 스레드라 코어를 묶지 않음 (문법만 받음)
+          return N('run',t.line,{body:block()});
         case 'func':return funcDef();   // .jb 의 func = 그 파일 안에서 부름 · 귀속된 오브젝트의 메서드 (hero.iceTea())
       }
     }
