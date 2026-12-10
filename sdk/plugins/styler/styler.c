@@ -511,7 +511,24 @@ static void placeProject(int W) {   /* 0.9.5a (사용자): main 을 가운데에
               for (int yy = by - r; yy <= by + r; yy++) for (int xx = bx - r; xx <= bx + r; xx++) {
                   if (abs(xx - bx) != r && abs(yy - by) != r) continue; int used = 0; for (int q = 0; q < k; q++) if (gx[q] == xx && gy[q] == yy) { used = 1; break; } if (used) continue;
                   double ddx = (xx - tx) * cw / (double)chh, ddy = yy - ty, dd = ddx * ddx + ddy * ddy; if (dd < bd) { bd = dd; fx = xx; fy = yy; } }
-          gx[k] = fx; gy[k] = fy; PX[i] = fx; PY[i] = fy; PS[i] = 1; N[i].x = fx * cw - bw / 2; N[i].y = fy * chh - bh / 2; } }
+          gx[k] = fx; gy[k] = fy; PX[i] = fx; PY[i] = fy; PS[i] = 1; N[i].x = fx * cw - bw / 2; N[i].y = fy * chh - bh / 2; }
+      /* (0.10.1 · 사용자: 멀리 떨어진 상자로 화면을 가로지르는 긴 줄) 다듬기: 부모만이 아니라 이어진 모든 상자 (부르기 · setup · 변수 …) 와의 거리 합이 줄면
+         그 이웃들 가운데에 가장 가까운 빈 칸으로 옮김 — 몇 번 되풀이 · main 은 그대로 */
+      for (int it = 0; it < 6; it++) { int moved = 0;
+          for (int k = 0; k < nk; k++) { int i = ord[k]; if (i == ctr) continue; double sx = 0, sy = 0; int nn = 0;
+              for (int e = 0; e < NE; e++) { int o = E[e].a == i ? E[e].b : E[e].b == i ? E[e].a : -1; if (o < 0 || o == i || !PS[o]) continue; sx += PX[o]; sy += PY[o]; nn++; }
+              if (!nn) continue;
+              double tx = sx / nn, ty = sy / nn;
+              #define EDGESUM(X, Y) ({ double t_ = 0; for (int e = 0; e < NE; e++) { int o = E[e].a == i ? E[e].b : E[e].b == i ? E[e].a : -1; if (o < 0 || o == i || !PS[o]) continue; double ddx = ((X) - PX[o]) * (double)cw / chh, ddy = (Y) - PY[o]; t_ += sqrt(ddx * ddx + ddy * ddy); } t_; })
+              double cur = EDGESUM(PX[i], PY[i]);
+              int bx = (int)floor(tx + 0.5), by = (int)floor(ty + 0.5), fx = PX[i], fy = PY[i]; double best = cur - 0.5;
+              for (int r = 0; r < 12; r++) for (int yy = by - r; yy <= by + r; yy++) for (int xx = bx - r; xx <= bx + r; xx++) {
+                  if (abs(xx - bx) != r && abs(yy - by) != r) continue; int used = 0; for (int q = 0; q < nk; q++) if (gx[q] == xx && gy[q] == yy) { used = 1; break; } if (used) continue;
+                  double c = EDGESUM(xx, yy); if (c < best) { best = c; fx = xx; fy = yy; } }
+              #undef EDGESUM
+              if (fx != PX[i] || fy != PY[i]) { gx[k] = fx; gy[k] = fy; PX[i] = fx; PY[i] = fy; moved++; } }
+          if (!moved) break; }
+      for (int k = 0; k < nk; k++) { int i = ord[k]; N[i].x = PX[i] * cw - bw / 2; N[i].y = PY[i] * chh - bh / 2; } }
     int minX = 0, maxX = 0, maxY = 0, any = 0;
     for (int i = 0; i < NN; i++) if (N[i].y > -50000) { if (!any || N[i].x < minX) minX = N[i].x; if (!any || N[i].x + bw > maxX) maxX = N[i].x + bw; if (!any || N[i].y + bh > maxY) maxY = N[i].y + bh; any = 1; }
     if (!any) { minX = -S(300); maxX = S(300); maxY = 0; }

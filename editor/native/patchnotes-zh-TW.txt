@@ -1,5 +1,6 @@
 0.10.1
 新增
+· Styler 專案檢視: 調整方框位置, 使其與所有相連的方框 (呼叫 · setup · 變數) 距離更短 — 減少橫越畫面連向遠處方框的長線
 · Styler: 右鍵按一下節點時所有節點位置不變, 未與其相連的節點和連線以透明度 0.8 淡化 (以前會隱藏其餘節點並重新排列)
 · 建置圖示: 在 project.jbs 中寫 icon = <檔案> (專案資料夾內的 PNG · ICO), jdh build exe · html · apk 會用它作圖示 (EXE 把 PNG 包成 ICO · APK 取 ICO 中最大的 PNG) · 編輯器圖示改由 SVG (win/jdh.svg) 重新繪製
 · 編輯器 (JawBreaker Dev.) · jdh · 安裝程式換上新圖示 (藍色圓環 + 白點 · 手繪)
