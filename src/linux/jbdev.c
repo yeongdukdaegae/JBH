@@ -251,7 +251,8 @@ static int themeLoad(void) {   /* Windows 의 %APPDATA%\JDH\dev-settings.txt 와
 }
 enum { K_TEXT, K_KW, K_TYPE, K_STR, K_NUM, K_COM };   /* Windows 와 같음: 키워드 분홍 (굵게) · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석 흐린 보라 (기울임) */
 static uint32_t kindCol(int k) { return k == K_KW ? SY.pink : k == K_TYPE ? SY.mint : k == K_STR ? SY.yellow : k == K_NUM ? SY.violet : k == K_COM ? SY.com : SY.code; }
-static size_t CUR; static int WANTCOL = -1, TOP;   /* 커서 (바이트) · 원하는 칸 (위아래로 갈 때) · 맨 위 줄 */
+static size_t CUR, SEL = (size_t)-1; static int WANTCOL = -1, TOP;
+static int hasSelD(void) { return SEL != (size_t)-1 && SEL != CUR; }   /* 커서 (바이트) · 원하는 칸 (위아래로 갈 때) · 맨 위 줄 */
 static int BLINK = 1; static double blinkAt;
 static int gutW(void) { int d = 1; for (int n = B.nl; n >= 10; n /= 10) d++; if (d < 3) d = 3; return (d + 2) * CW; }
 static int rows(void) { return (H - LH) / LH; }   /* 아래 한 줄 = 상태 줄 */
@@ -286,6 +287,7 @@ static void drawLine(int l, int row, int *blockIn) {   /* Windows 처럼 줄 번
     for (size_t i = 0; i < n; i++) { ln[i] = bat(s + i); }
     ln[n] = 0;
     int x = gw + CW / 2, in = *blockIn; size_t i = 0;
+    size_t sa = 0, sb = 0; if (hasSelD()) { sa = SEL < CUR ? SEL : CUR; sb = SEL < CUR ? CUR : SEL; }
     while (i < n && x < W) {
         int k = K_TEXT; size_t j = i;
         if (in) { while (j < n && !(ln[j] == '*' && j + 1 < n && ln[j + 1] == '/')) j++; if (j < n) { j += 2; in = 0; } k = K_COM; }
@@ -297,10 +299,13 @@ static void drawLine(int l, int row, int *blockIn) {   /* Windows 처럼 줄 번
         else j = i + 1;
         uint32_t col = kindCol(k); int style = k == K_KW ? 1 : k == K_COM ? 2 : 0;
         while (i < j && x < W) {
-            uint32_t cp = u8next(ln, n, &i); if (cp == '\t') { x += 4 * CW; continue; }
-            int cells = wide(cp) ? 2 : 1; if (cp != ' ') drawGlyph(x, y, cp, col, cells, W, style); x += cells * CW;
+            size_t at = s + i; uint32_t cp = u8next(ln, n, &i); int cells = cp == '\t' ? 4 : wide(cp) ? 2 : 1;
+            if (sa != sb && at >= sa && at < sb) fill(x, y, cells * CW, LH, TH.accent2);   /* 고른 곳 */
+            if (cp != ' ' && cp != '\t') drawGlyph(x, y, cp, col, cells, W, style);
+            x += cells * CW;
         }
     }
+    if (sa != sb && sa <= e && sb > e) fill(x, y, CW / 2, LH, TH.accent2);   /* 줄바꿈까지 골랐음 */
     *blockIn = in;
     damage(0, y, W, LH);
 }
@@ -355,43 +360,110 @@ static void title(void) {
     XChangeProperty(dpy, win, aNetName, aUtf8, 8, PropModeReplace, (unsigned char *)t, (int)strlen(t)); XStoreName(dpy, win, t);
 }
 
-/* ================= 입력 ================= */
-static void afterEdit(int lineA, int linesChanged, int wasMod) {
-    BLINK = 1; blinkAt = nowMs();
-    if (ensureVisible() || linesChanged) redrawAll(); else redrawLines(lineA, lineA);
-    if (wasMod != MODIFIED) title();
+/* ================= 입력 · 선택 · 되돌리기 · 클립보드 ================= */
+static int hasSel(void) { return SEL != (size_t)-1 && SEL != CUR; }
+static size_t selA(void) { return SEL < CUR ? SEL : CUR; }
+static size_t selB(void) { return SEL < CUR ? CUR : SEL; }
+static char *bcopy_(size_t a, size_t b) { char *t = xmalloc(b - a + 1); for (size_t i = a; i < b; i++) t[i - a] = bat(i); t[b - a] = 0; return t; }
+/* 되돌리기: 넣기 · 지우기 기록 (이어 친 글자는 한 묶음) */
+typedef struct { int ins; size_t pos, n; char *t; size_t curBefore, curAfter; int group; } Undo;
+static Undo *UN; static int NUN, UNPOS, UNCAP, UNGROUP; static double lastTypeAt;
+static void unPush(int ins, size_t pos, const char *t, size_t n, size_t cb, size_t ca) {
+    for (int i = UNPOS; i < NUN; i++) free(UN[i].t);   /* 다시 하기 기록은 버림 */
+    NUN = UNPOS; if (NUN == UNCAP) { UNCAP = UNCAP ? UNCAP * 2 : 256; UN = xrealloc(UN, sizeof(Undo) * UNCAP); }
+    Undo *u = &UN[NUN++]; u->ins = ins; u->pos = pos; u->n = n; u->t = xmalloc(n + 1); memcpy(u->t, t, n); u->curBefore = cb; u->curAfter = ca; u->group = UNGROUP; UNPOS = NUN;
 }
+static void edIns(size_t p, const char *t, size_t n, size_t cb) { binsert(p, t, n); unPush(1, p, t, n, cb, p + n); }
+static void edDel(size_t p, size_t n, size_t cb) { char *t = bcopy_(p, p + n); bdelete(p, n); unPush(0, p, t, n, cb, p); free(t); }
+static void redrawEdit(int wasMod) { BLINK = 1; blinkAt = nowMs(); ensureVisible(); redrawAll(); if (wasMod != MODIFIED) title(); }
+static void delSel(void) { if (!hasSel()) { SEL = (size_t)-1; return; } size_t a = selA(), b = selB(); edDel(a, b - a, CUR); CUR = a; SEL = (size_t)-1; }
 static void typeText(const char *s, size_t n) {
-    int wm = MODIFIED, nl0 = B.nl, l = lineOf(CUR);
-    binsert(CUR, s, n); CUR += n; WANTCOL = -1;
-    afterEdit(l, B.nl != nl0, wm);
+    int wm = MODIFIED, nl0 = B.nl, l = lineOf(CUR), had = hasSel();
+    double t = nowMs(); int word = n == 1 && s[0] != '\n' && s[0] != ' ';
+    if (had || !word || t - lastTypeAt > 1000 || NUN == 0 || !UN[NUN - 1].ins || UN[NUN - 1].pos + UN[NUN - 1].n != CUR) UNGROUP++;   /* 글자를 이어 치면 한 번에 되돌림 */
+    lastTypeAt = t;
+    delSel(); edIns(CUR, s, n, CUR); CUR += n; WANTCOL = -1;
+    if (had || B.nl != nl0 || ensureVisible()) redrawEdit(wm); else { BLINK = 1; blinkAt = nowMs(); redrawLines(l, l); if (wm != MODIFIED) title(); }
 }
-static void moveTo(size_t p, int keepCol) {
-    int l0 = lineOf(CUR); CUR = p > blen() ? blen() : p; if (!keepCol) WANTCOL = -1; BLINK = 1; blinkAt = nowMs();
-    if (ensureVisible()) redrawAll(); else { int l1 = lineOf(CUR); redrawLines(l0, l0); redrawLines(l1, l1); }
+static void undoRedo(int redo) {
+    if (redo ? UNPOS >= NUN : UNPOS <= 0) return;
+    int wm = MODIFIED, g = redo ? UN[UNPOS].group : UN[UNPOS - 1].group;
+    while (redo ? UNPOS < NUN && UN[UNPOS].group == g : UNPOS > 0 && UN[UNPOS - 1].group == g) {
+        Undo *u = redo ? &UN[UNPOS++] : &UN[--UNPOS];
+        if (u->ins == redo) { binsert(u->pos, u->t, u->n); } else { bdelete(u->pos, u->n); }
+        CUR = redo ? u->curAfter : u->curBefore;
+    }
+    SEL = (size_t)-1; UNGROUP++; WANTCOL = -1; redrawEdit(wm);
+}
+/* 클립보드 (CLIPBOARD 선택 · UTF8_STRING) — 가진 동안 다른 프로그램의 요청에 답함 */
+static Atom aClip, aTargets, aJbClip, aIncr; static char *CLIPTXT; static size_t CLIPN;
+static void clipOwn(char *t, size_t n) { free(CLIPTXT); CLIPTXT = t; CLIPN = n; XSetSelectionOwner(dpy, aClip, win, CurrentTime); }
+static void clipServe(XSelectionRequestEvent *r) {
+    XSelectionEvent e = { .type = SelectionNotify, .display = r->display, .requestor = r->requestor, .selection = r->selection, .target = r->target, .property = None, .time = r->time };
+    Atom prop = r->property ? r->property : r->target;
+    if (r->target == aTargets) { Atom t[3] = { aTargets, aUtf8, XA_STRING }; XChangeProperty(dpy, r->requestor, prop, XA_ATOM, 32, PropModeReplace, (unsigned char *)t, 3); e.property = prop; }
+    else if ((r->target == aUtf8 || r->target == XA_STRING) && CLIPTXT) { XChangeProperty(dpy, r->requestor, prop, r->target, 8, PropModeReplace, (unsigned char *)CLIPTXT, (int)CLIPN); e.property = prop; }
+    XSendEvent(dpy, r->requestor, False, 0, (XEvent *)&e);
+}
+static void clipPasteAsk(void) {
+    if (XGetSelectionOwner(dpy, aClip) == win) { if (CLIPTXT) typeText(CLIPTXT, CLIPN); return; }
+    XConvertSelection(dpy, aClip, aUtf8, aJbClip, win, CurrentTime);   /* 답은 SelectionNotify 로 */
+}
+static void clipPasteGot(XSelectionEvent *e) {
+    if (e->property == None) return;
+    Atom ty; int fmt; unsigned long n, after; unsigned char *d = NULL;
+    if (XGetWindowProperty(dpy, win, e->property, 0, 16 << 20, True, AnyPropertyType, &ty, &fmt, &n, &after, &d) == Success && d) {
+        if (ty != aIncr && fmt == 8 && n) {   /* \r\n → \n */
+            char *t = xmalloc(n); size_t o = 0; for (unsigned long i = 0; i < n; i++) { if (d[i] == '\r') { if (i + 1 < n && d[i + 1] == '\n') continue; t[o++] = '\n'; } else t[o++] = (char)d[i]; }
+            UNGROUP++; typeText(t, o); UNGROUP++; free(t);
+        }
+        XFree(d);
+    }
+}
+static void moveTo(size_t p, int keepCol, int extend) {
+    if (extend) { if (SEL == (size_t)-1) SEL = CUR; } else if (SEL != (size_t)-1) { SEL = (size_t)-1; CUR = p > blen() ? blen() : p; if (!keepCol) WANTCOL = -1; ensureVisible(); redrawAll(); return; }
+    int l0 = lineOf(CUR); CUR = p > blen() ? blen() : p; if (!keepCol) WANTCOL = -1; BLINK = 1; blinkAt = nowMs(); UNGROUP++;
+    if (ensureVisible() || extend) redrawAll(); else { int l1 = lineOf(CUR); redrawLines(l0, l0); redrawLines(l1, l1); }
 }
 static size_t prevChar(size_t p) { if (!p) return 0; p--; while (p > 0 && ((unsigned char)bat(p) & 0xC0) == 0x80) p--; return p; }
 static size_t nextChar(size_t p) { size_t n = blen(); if (p >= n) return n; p++; while (p < n && ((unsigned char)bat(p) & 0xC0) == 0x80) p++; return p; }
+static size_t wordLeft(size_t p) { while (p > 0 && !isId((unsigned char)bat(p - 1))) p = prevChar(p); while (p > 0 && isId((unsigned char)bat(p - 1))) p = prevChar(p); return p; }
+static size_t wordRight(size_t p) { size_t n = blen(); while (p < n && !isId((unsigned char)bat(p))) p = nextChar(p); while (p < n && isId((unsigned char)bat(p))) p = nextChar(p); return p; }
 static void key(KeySym ks, unsigned st, const char *txt, int tn) {
-    int ctrl = st & ControlMask, l = lineOf(CUR);
-    if (ctrl && (ks == XK_s || ks == XK_S)) { int wm = MODIFIED; if (!bsave()) fprintf(stderr, "저장하지 못했습니다: %s (%s)\n", PATH ? PATH : "", strerror(errno)); drawStatus(); if (wm != MODIFIED) title(); return; }
+    int ctrl = st & ControlMask, shift = st & ShiftMask, l = lineOf(CUR);
+    if (ctrl) switch (ks) {
+        case XK_s: case XK_S: { int wm = MODIFIED; if (!bsave()) fprintf(stderr, "저장하지 못했습니다: %s (%s)\n", PATH ? PATH : "", strerror(errno)); drawStatus(); if (wm != MODIFIED) title(); return; }
+        case XK_z: case XK_Z: undoRedo(shift ? 1 : 0); return;
+        case XK_y: case XK_Y: undoRedo(1); return;
+        case XK_a: case XK_A: SEL = 0; CUR = blen(); ensureVisible(); redrawAll(); return;
+        case XK_c: case XK_C: case XK_x: case XK_X: case XK_Insert: {
+            size_t a = hasSel() ? selA() : B.ls[l], b = hasSel() ? selB() : (l + 1 < B.nl ? B.ls[l + 1] : blen());   /* 고른 것이 없으면 그 줄 */
+            if (b > a) clipOwn(bcopy_(a, b), b - a);
+            if ((ks == XK_x || ks == XK_X) && b > a) { int wm = MODIFIED; UNGROUP++; edDel(a, b - a, CUR); CUR = a; SEL = (size_t)-1; UNGROUP++; redrawEdit(wm); }
+            return; }
+        case XK_v: case XK_V: clipPasteAsk(); return;
+        case XK_Left: moveTo(wordLeft(CUR), 0, shift); return;
+        case XK_Right: moveTo(wordRight(CUR), 0, shift); return;
+    }
+    if (shift && ks == XK_Insert) { clipPasteAsk(); return; }
     switch (ks) {
-    case XK_Left: moveTo(prevChar(CUR), 0); return;
-    case XK_Right: moveTo(nextChar(CUR), 0); return;
+    case XK_Left: moveTo(hasSel() && !shift ? selA() : prevChar(CUR), 0, shift); return;
+    case XK_Right: moveTo(hasSel() && !shift ? selB() : nextChar(CUR), 0, shift); return;
     case XK_Up: case XK_Down: case XK_Page_Up: case XK_Page_Down: {
         int d = ks == XK_Up ? -1 : ks == XK_Down ? 1 : ks == XK_Page_Up ? -rows() : rows(), nl = l + d;
         if (nl < 0) { nl = 0; }
         if (nl >= B.nl) nl = B.nl - 1;
         if (WANTCOL < 0) WANTCOL = colOf(CUR);
-        if (ks == XK_Page_Up || ks == XK_Page_Down) { TOP += d; if (TOP > B.nl - 1) TOP = B.nl - 1; if (TOP < 0) TOP = 0; CUR = posAtCol(nl, WANTCOL); ensureVisible(); redrawAll(); return; }
-        moveTo(posAtCol(nl, WANTCOL), 1); return; }
-    case XK_Home: { size_t s = B.ls[l], k = s; while (k < lineEnd(l) && (bat(k) == ' ' || bat(k) == '\t')) k++; moveTo(ctrl ? 0 : CUR == k ? s : k, 0); return; }
-    case XK_End: moveTo(ctrl ? blen() : lineEnd(l), 0); return;
-    case XK_BackSpace: if (CUR) { int wm = MODIFIED, nl0 = B.nl; size_t p = prevChar(CUR); bdelete(p, CUR - p); CUR = p; WANTCOL = -1; afterEdit(lineOf(CUR), B.nl != nl0, wm); } return;
-    case XK_Delete: if (CUR < blen()) { int wm = MODIFIED, nl0 = B.nl; bdelete(CUR, nextChar(CUR) - CUR); afterEdit(l, B.nl != nl0, wm); } return;
+        if (ks == XK_Page_Up || ks == XK_Page_Down) { TOP += d; if (TOP > B.nl - 1) TOP = B.nl - 1; if (TOP < 0) TOP = 0; }
+        moveTo(posAtCol(nl, WANTCOL), 1, shift); if (ks == XK_Page_Up || ks == XK_Page_Down) redrawAll(); return; }
+    case XK_Home: { size_t s0 = B.ls[l], k = s0; while (k < lineEnd(l) && (bat(k) == ' ' || bat(k) == '\t')) k++; moveTo(ctrl ? 0 : CUR == k ? s0 : k, 0, shift); return; }
+    case XK_End: moveTo(ctrl ? blen() : lineEnd(l), 0, shift); return;
+    case XK_BackSpace: { int wm = MODIFIED; UNGROUP++; if (hasSel()) delSel(); else if (CUR) { size_t p = prevChar(CUR); edDel(p, CUR - p, CUR); CUR = p; } else return; WANTCOL = -1; redrawEdit(wm); return; }
+    case XK_Delete: { int wm = MODIFIED; UNGROUP++; if (hasSel()) delSel(); else if (CUR < blen()) edDel(CUR, nextChar(CUR) - CUR, CUR); else return; redrawEdit(wm); return; }
+    case XK_Escape: if (SEL != (size_t)-1) { SEL = (size_t)-1; redrawAll(); } return;
     case XK_Return: case XK_KP_Enter: {   /* 들여쓰기를 이어 감 · { 뒤면 한 단계 더 */
-        char ind[256]; int n = 0; ind[n++] = '\n'; size_t s = B.ls[l];
-        while (n < 200 && s + (size_t)n - 1 < lineEnd(l) && (bat(s + n - 1) == ' ' || bat(s + n - 1) == '\t')) { ind[n] = bat(s + n - 1); n++; }
+        char ind[256]; int n = 0; ind[n++] = '\n'; size_t s0 = B.ls[l];
+        while (n < 200 && s0 + (size_t)n - 1 < lineEnd(l) && (bat(s0 + n - 1) == ' ' || bat(s0 + n - 1) == '\t')) { ind[n] = bat(s0 + n - 1); n++; }
         if (CUR > 0 && bat(CUR - 1) == '{') for (int q = 0; q < 4; q++) ind[n++] = ' ';
         typeText(ind, (size_t)n); return; }
     case XK_Tab: case XK_ISO_Left_Tab: typeText("    ", 4); return;
@@ -399,6 +471,11 @@ static void key(KeySym ks, unsigned st, const char *txt, int tn) {
     if (ctrl || tn <= 0) return;
     if ((unsigned char)txt[0] < 0x20 || txt[0] == 0x7f) return;
     typeText(txt, (size_t)tn);
+}
+static size_t posAtXY(int px, int py) {
+    int row = py / LH, l = TOP + row; if (l >= B.nl) l = B.nl - 1; if (l < 0) l = 0;
+    int col = (px - gutW() - CW / 2 + CW / 2) / CW; if (col < 0) col = 0;
+    return posAtCol(l, col);
 }
 
 /* ================= 메모리 (이 프로세스만 쓰는 양) ================= */
@@ -435,12 +512,13 @@ int main(int argc, char **argv) {
     XSetWMProtocols(dpy, win, &aDelete, 1);
     XClassHint ch = { "jbdev", "JawBreaker Dev." }; XSetClassHint(dpy, win, &ch);
     gc = XCreateGC(dpy, win, 0, NULL);
-    long mask = ExposureMask | KeyPressMask | ButtonPressMask | StructureNotifyMask | FocusChangeMask;
+    long mask = ExposureMask | KeyPressMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | FocusChangeMask;
+    aClip = XInternAtom(dpy, "CLIPBOARD", False); aTargets = XInternAtom(dpy, "TARGETS", False); aJbClip = XInternAtom(dpy, "JBDEV_CLIP", False); aIncr = XInternAtom(dpy, "INCR", False);
     xim = XOpenIM(dpy, NULL, NULL, NULL);
     if (xim) { xic = XCreateIC(xim, XNInputStyle, XIMPreeditNothing | XIMStatusNothing, XNClientWindow, win, XNFocusWindow, win, NULL); if (xic) { long im = 0; XGetICValues(xic, XNFilterEvents, &im, NULL); mask |= im; } }
     XSelectInput(dpy, win, mask);
     fbMake(W, H); title(); XMapWindow(dpy, win);
-    double tFirst = 0; int fd = ConnectionNumber(dpy); int running = 1;
+    double tFirst = 0; int fd = ConnectionNumber(dpy); int running = 1, dragging = 0, clicks = 0; Time lastClick = 0; size_t lastClickPos = (size_t)-1;
     if (self) {   /* 자가 시험: 첫 그림 · 글 넣기 · 지우기 · 스크롤의 시간과 메모리 */
         redrawAll(); flush(); XSync(dpy, False); tFirst = nowMs() - t0;
         printf("[time] 시작 → 첫 화면 %.1f ms (공유 메모리 %s)\n", tFirst, useShm ? "씀" : "안 씀");
@@ -469,13 +547,31 @@ int main(int argc, char **argv) {
             case ButtonPress: {
                 int b = ev.xbutton.button;
                 if (b == 4 || b == 5) { TOP += b == 4 ? -3 : 3; if (TOP > B.nl - 1) TOP = B.nl - 1; if (TOP < 0) TOP = 0; redrawAll(); break; }
-                if (b == 1) { int row = ev.xbutton.y / LH, l = TOP + row; if (l >= B.nl) l = B.nl - 1; int col = (ev.xbutton.x - gutW() - CW / 2 + CW / 2) / CW; if (col < 0) col = 0; moveTo(posAtCol(l, col), 0); }
+                if (b == 1 && ev.xbutton.y < rows() * LH) {   /* 누르기 = 커서 · Shift = 고르기 늘림 · 두 번 = 낱말 · 세 번 = 줄 */
+                    size_t p = posAtXY(ev.xbutton.x, ev.xbutton.y); Time t = ev.xbutton.time;
+                    clicks = t - lastClick < 400 && p == lastClickPos ? clicks % 3 + 1 : 1; lastClick = t; lastClickPos = p;
+                    if (clicks == 2) { SEL = wordLeft(nextChar(p)); if (SEL > p) SEL = p; CUR = wordRight(p); ensureVisible(); redrawAll(); }
+                    else if (clicks == 3) { int l = lineOf(p); SEL = B.ls[l]; CUR = l + 1 < B.nl ? B.ls[l + 1] : blen(); redrawAll(); }
+                    else moveTo(p, 0, (ev.xbutton.state & ShiftMask) != 0);
+                    dragging = 1;
+                }
                 break; }
+            case ButtonRelease: dragging = 0; break;
+            case MotionNotify: if (dragging && clicks == 1) {
+                    while (XCheckTypedWindowEvent(dpy, win, MotionNotify, &ev)) {}   /* 쌓인 움직임은 마지막 것만 */
+                    int my = ev.xmotion.y; if (my < 0) { if (TOP > 0) TOP--; my = 0; } else if (my >= rows() * LH) { if (TOP + rows() < B.nl) TOP++; my = rows() * LH - 1; }
+                    size_t p = posAtXY(ev.xmotion.x, my); if (p != CUR) { if (SEL == (size_t)-1) SEL = CUR; CUR = p; redrawAll(); }
+                }
+                break;
+            case SelectionRequest: clipServe(&ev.xselectionrequest); break;
+            case SelectionNotify: clipPasteGot(&ev.xselection); break;
+            case SelectionClear: break;
             case KeyPress: {
                 char buf[64]; KeySym ks = 0; Status s = 0; int n;
                 if (xic) n = Xutf8LookupString(xic, &ev.xkey, buf, sizeof buf - 1, &ks, &s); else n = XLookupString(&ev.xkey, buf, sizeof buf - 1, &ks, NULL);
                 if (xic && s == XBufferOverflow) n = 0;
                 if (xic && s == XLookupChars) ks = 0;
+                if (getenv("JBDEV_KEYLOG")) fprintf(stderr, "[key] ks=%s st=%x n=%d status=%d text=%.*s\n", ks ? XKeysymToString(ks) : "-", ev.xkey.state, n, (int)s, n > 0 ? n : 0, buf);
                 key(ks, ev.xkey.state, buf, n); break; }
             }
         }
