@@ -411,6 +411,7 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @stmt	else if	snippet		else if [$0]{\n    \n}	別の条件
 @stmt	loop	snippet		loop [$0]{\n    \n}	条件が真の間繰り返す
 @stmt	loop{}	snippet		loop{\n    $0\n}	無限ループ (break で抜ける)
+@stmt	loop for	snippet		loop [for ($0)]{\n    \n}	決まった回数だけ繰り返す
 @stmt	var	snippet		var $0	変数宣言
 @stmt	Use	snippet		Use $0	ライブラリを使う (Use 名前 call 別名;)
 @lib	jawbreaker	lib			
