@@ -225,7 +225,10 @@ static uint32_t u8next(const char *s, size_t n, size_t *i) {   /* UTF-8 한 글�
 typedef struct { char *b; size_t gs, ge, cap; size_t *ls; int nl, capl; int dirtyL; } Buf;
 static Buf B; static char *PATH; static int MODIFIED;
 static unsigned VER; static double LINTDUE; static int RO;   /* RO = 읽기 전용 (내장 설명서) */   /* 고칠 때마다 +1 · 실시간 검사 할 때 (0 = 없음) */
-static int LINTLN; static unsigned LINTVER; static char LINTMSG[512];   /* 지금 문서의 검사 오류 줄 (0 = 없음) · 그때 판 · 글 */
+static int LINTLN; static unsigned LINTVER; static char LINTMSG[512];
+typedef struct { char path[4096]; int line; } BpE; static BpE *BPS; static int NBPS;   /* 중단점 (절대 경로 · 줄) */
+static int DBGPAUSE, DBGLINE; static char DBGPATH[4096];   /* 디버거가 멈춘 곳 */
+static int bpAt(const char *p, int line) { for (int i = 0; i < NBPS; i++) if (BPS[i].line == line && p && !strcmp(BPS[i].path, p)) return i; return -1; }   /* 지금 문서의 검사 오류 줄 (0 = 없음) · 그때 판 · 글 */
 static double nowMs(void);
 static void edited(void) { VER++; if (!RO && PATH && (strstr(PATH, ".jb") == PATH + strlen(PATH) - 3 || strstr(PATH, ".jbl") == PATH + strlen(PATH) - 4)) LINTDUE = nowMs() + 700; }
 static size_t blen(void) { return B.cap - (B.ge - B.gs); }
@@ -363,7 +366,7 @@ static int gutW(void) { int d = 1; for (int n = B.nl; n >= 10; n /= 10) d++; int
 static int rows(void) { int r = EH / LH; return r < 1 ? 1 : r; }
 
 /* 누를 수 있는 곳 (그릴 때 모음) */
-enum { HB_NONE, HB_MENU, HB_PROJ, HB_SHELL, HB_DEBUG, HB_RUN, HB_CHECK, HB_STOP, HB_SET, HB_STRIP_PROJ, HB_STRIP_LOG, HB_TAB, HB_TABX, HB_LOGCLR, HB_LOGHIDE, HB_TREE, HB_TFILE, HB_TDIR, HB_TREN, HB_TDEL, HB_TMORE };
+enum { HB_NONE, HB_MENU, HB_PROJ, HB_SHELL, HB_DEBUG, HB_RUN, HB_CHECK, HB_STOP, HB_SET, HB_STRIP_PROJ, HB_STRIP_LOG, HB_TAB, HB_TABX, HB_LOGCLR, HB_LOGHIDE, HB_TREE, HB_TFILE, HB_TDIR, HB_TREN, HB_TDEL, HB_TMORE, HB_DCONT, HB_DOVER, HB_DINTO, HB_DOUT };
 typedef struct { int x, y, w, h, id, arg; } Hit;
 static Hit HITS[256]; static int NHIT;
 static void hit(int x, int y, int w, int h, int id, int arg) { if (NHIT < 256) HITS[NHIT++] = (Hit){ x, y, w, h, id, arg }; }
@@ -405,8 +408,11 @@ static void drawLine(int l, int row, int *blockIn) {   /* Windows 처럼 줄 번
     int y = EY + row * LH, gw = gutW(); int curL = lineOf(CUR); if (y >= EY + EH) return;
     clip(EX, EY, EW, EH);
     int err = LINTLN > 0 && LINTVER == VER && l == LINTLN - 1;   /* 실시간 검사 오류 줄 = 빨강 (Windows: 줄 번호 칸 mix(bg, red, 70)) */
-    fill(EX, y, EW, LH, err ? mixT(TH.bg, SY.red, 40) : TH.bg);
+    int dl = DBGPAUSE && PATH && !strcmp(DBGPATH, PATH) && l == DBGLINE - 1;   /* 디버거가 멈춘 줄 = 노랑 (mix(bg, yellow, 90)) */
+    fill(EX, y, EW, LH, dl ? mixT(TH.bg, SY.yellow, 60) : err ? mixT(TH.bg, SY.red, 40) : TH.bg);
     if (err) fill(EX, y, gw, LH, mixT(TH.bg, SY.red, 70));
+    if (dl) fill(EX, y, gw, LH, mixT(TH.bg, SY.yellow, 90));
+    if (l < B.nl && bpAt(PATH, l + 1) >= 0) roundRect(EX + 4, y + LH / 2 - 5, 10, 10, 5, SY.red);   /* 중단점 */
     if (l < B.nl) {
         char num[16]; int nn = snprintf(num, sizeof num, "%d", l + 1);
         for (int i = 0; i < nn; i++) drawGlyph(EX + gw - 12 - (nn - i) * CW, y, (uint32_t)num[i], err ? SY.red : mixT(TH.bg, TH.text, l == curL ? 170 : 80), 1, EX + gw, 0);
@@ -670,6 +676,11 @@ static void paintLog(void) {
     { int bx = W - 12 - 24; line(bx + 6, y0 + 16, bx + 18, y0 + 16, 1, TH.dim); hit(bx, y0 + 4, 24, 24, HB_LOGHIDE, 0);   /* — 숨기기 · ⌫ 지우기 */
       bx -= 30; line(bx + 4, y0 + 16, bx + 8, y0 + 11, 1, TH.dim); line(bx + 4, y0 + 16, bx + 8, y0 + 21, 1, TH.dim); fill(bx + 8, y0 + 11, 12, 1, TH.dim); fill(bx + 8, y0 + 21, 12, 1, TH.dim); fill(bx + 20, y0 + 11, 1, 11, TH.dim);
       line(bx + 11, y0 + 14, bx + 16, y0 + 19, 1, TH.dim); line(bx + 11, y0 + 19, bx + 16, y0 + 14, 1, TH.dim); hit(bx, y0 + 4, 24, 24, HB_LOGCLR, 0); }
+    if (DBGPAUSE) {   /* 멈췄을 때 실행 창 머리: ▶ 계속 · ⤼ 다음 줄 · ↘ 들어가기 · ↗ 나가기 */
+        static const char *L_[4] = { "▶ 계속", "⤼ 다음 줄", "↘ 들어가기", "↗ 나가기" }; static const int ID_[4] = { HB_DCONT, HB_DOVER, HB_DINTO, HB_DOUT };
+        int bx = x0 + 12 + textW(FT_BOLD, "디버그 로그") + 20;
+        for (int k = 0; k < 4; k++) { int bw = textW(FT_UI, L_[k]) + 18; roundRect(bx, y0 + 4, bw, 24, 5, HOVER == ID_[k] ? TH.accent2 : TH.panel2); drawText(FT_UI, bx + 9, y0 + 4, 24, L_[k], TH.text); hit(bx, y0 + 4, bw, 24, ID_[k], 0); bx += bw + 6; }
+    }
     int by = y0 + PHEAD; fill(x0, by, w, lh, TH.bg); clip(x0, by, w, lh);
     const int rh = 18; int nr = lh / rh, top = LOGTOP < 0 ? NLOG - nr : LOGTOP; if (top < 0) top = 0;
     int tw = textW(FT_LOG, "00:00:00") + 18;
@@ -727,33 +738,59 @@ static void runnerFind(const char *argv0) {
     (void)argv0; snprintf(RUNNER, sizeof RUNNER, "jawbreaker");   /* PATH 에서 */
 }
 static char RUNBUF[8192]; static int RUNBN;
-static void runStart(int check) {
+static int RUNIN = -1;   /* 디버거에 명령을 보내는 곳 */
+static void runStartD(int check, int debug);
+static void runStart(int check) { runStartD(check, 0); }
+static void runStartD(int check, int debug) {
     if (RUNPID) { logf_("⚠ 이미 실행 중입니다 — ■ 로 멈춘 뒤 다시 누르십시오"); return; }
     for (int i = 0; i < NDOC; i++) { int mod = i == CURD ? MODIFIED : DOCS[i].mod; if (mod) { if (i == CURD) bsave(); else { docOut(); int k = CURD; docIn(i); bsave(); docOut(); docIn(k); } } }   /* 실행 전에 저장 */
     if (!PROJDIR) { logf_("✖ 프로젝트 폴더가 없습니다"); return; }
-    int pf[2]; if (pipe(pf)) return;
+    int pf[2], pi[2] = { -1, -1 }; if (pipe(pf)) return; if (debug && pipe(pi)) { close(pf[0]); close(pf[1]); return; }
     pid_t pid = fork();
     if (pid == 0) {
+        if (debug) { dup2(pi[0], 0); close(pi[0]); close(pi[1]); } else { int nul = open("/dev/null", O_RDONLY); if (nul >= 0) dup2(nul, 0); }
         dup2(pf[1], 1); dup2(pf[1], 2); close(pf[0]); close(pf[1]); if (chdir(PROJDIR)) _exit(127);
-        if (check) execlp(RUNNER, RUNNER, "--no-box", "--check", ".", (char *)NULL); else execlp(RUNNER, RUNNER, "--no-box", ".", (char *)NULL);
+        if (check) execlp(RUNNER, RUNNER, "--no-box", "--check", ".", (char *)NULL); else if (debug) execlp(RUNNER, RUNNER, "--no-box", "--debug", ".", (char *)NULL); else execlp(RUNNER, RUNNER, "--no-box", ".", (char *)NULL);
         fprintf(stderr, "✖ 실행기를 찾지 못했습니다: %s\n", RUNNER); _exit(127);
     }
-    close(pf[1]); if (pid < 0) { close(pf[0]); return; }
-    RUNPID = pid; RUNFD = pf[0]; fcntl(RUNFD, F_SETFL, O_NONBLOCK); RUNBN = 0;
-    logf_(check ? "✔ 검사: %s" : "▶ 실행: %s", PROJNAME ? PROJNAME : PROJDIR); paintToolbar();
+    close(pf[1]); if (debug) close(pi[0]); if (pid < 0) { close(pf[0]); if (debug) close(pi[1]); return; }
+    RUNPID = pid; RUNFD = pf[0]; fcntl(RUNFD, F_SETFL, O_NONBLOCK); RUNBN = 0; RUNIN = debug ? pi[1] : -1;
+    if (debug) {   /* 중단점을 보낸 뒤 go (프로젝트 기준 경로) */
+        for (int i = 0; i < NBPS; i++) { char b[4200]; int n = snprintf(b, sizeof b, "bp %s %d\n", relPath(BPS[i].path), BPS[i].line); if (write(RUNIN, b, (size_t)n) < 0) break; }
+        if (write(RUNIN, "go\n", 3) < 0) {}
+    }
+    logf_(check ? "✔ 검사: %s" : debug ? "▶ 디버그: %s (중단점 %d 개)" : "▶ 실행: %s", PROJNAME ? PROJNAME : PROJDIR, NBPS); paintToolbar();
+}
+static void openDoc(const char *path0);
+static void dbgLine(const char *t, int n) {   /* @@JBDBG 줄은 디버거 · 그 밖은 로그 */
+    if (strncmp(t, "@@JBDBG ", 8)) { logAdd(t, n); return; }
+    const char *c = t + 8;
+    if (!strncmp(c, "pause ", 6)) { const char *tab = strchr(c + 6, '\t'); if (!tab) return; char rel[4000]; size_t rl = (size_t)(tab - c - 6); if (rl >= sizeof rel) rl = sizeof rel - 1; memcpy(rel, c + 6, rl); rel[rl] = 0;
+        DBGLINE = atoi(tab + 1); DBGPAUSE = 1; snprintf(DBGPATH, sizeof DBGPATH, "%s/%s", PROJDIR, rel); char *rp = realpath(DBGPATH, NULL); if (rp) { snprintf(DBGPATH, sizeof DBGPATH, "%s", rp); free(rp); }
+        logf_("⏸ 멈춤: %s:%d (F8 계속 · F10 다음 줄 · F11 들어가기 · Shift+F11 나가기)", rel, DBGLINE);
+        openDoc(DBGPATH); if (DBGLINE >= 1 && DBGLINE <= B.nl) { CUR = B.ls[DBGLINE - 1]; SEL = (size_t)-1; TOP = DBGLINE - 1 - rows() / 2; if (TOP < 0) TOP = 0; } paintAll(); return; }
+    if (!strncmp(c, "var ", 4)) { char b[700]; const char *a = c + 4, *t1 = strchr(a, '\t'), *t2 = t1 ? strchr(t1 + 1, '\t') : NULL; if (!t2) return; snprintf(b, sizeof b, "   %.*s (%.*s) = %s", (int)(t1 - a), a, (int)(t2 - t1 - 1), t1 + 1, t2 + 1); logAdd(b, -1); return; }
+    if (!strcmp(c, "resume")) { DBGPAUSE = 0; paintAll(); return; }
+}
+static void dbgGo(const char *cmd) { if (RUNIN < 0 || !DBGPAUSE) return; char b[32]; int n = snprintf(b, sizeof b, "%s\n", cmd); if (write(RUNIN, b, (size_t)n) < 0) {} DBGPAUSE = 0; paintAll(); }
+static void bpToggle(int line) {
+    if (!PATH || RO) return; int k = bpAt(PATH, line);
+    if (k >= 0) { BPS[k] = BPS[--NBPS]; if (RUNIN >= 0) { char b[4200]; int n = snprintf(b, sizeof b, "unbp %s %d\n", relPath(PATH), line); if (write(RUNIN, b, (size_t)n) < 0) {} } }
+    else { BPS = xrealloc(BPS, sizeof(BpE) * (NBPS + 1)); snprintf(BPS[NBPS].path, sizeof BPS[NBPS].path, "%s", PATH); BPS[NBPS++].line = line; if (RUNIN >= 0) { char b[4200]; int n = snprintf(b, sizeof b, "bp %s %d\n", relPath(PATH), line); if (write(RUNIN, b, (size_t)n) < 0) {} } }
+    redrawEditor();
 }
 static void runRead(void) {
     for (;;) {
         ssize_t n = read(RUNFD, RUNBUF + RUNBN, sizeof RUNBUF - 1 - (size_t)RUNBN);
         if (n > 0) {
             RUNBN += (int)n; int st = 0;
-            for (int i = 0; i < RUNBN; i++) if (RUNBUF[i] == '\n') { logAdd(RUNBUF + st, i - st - (i > st && RUNBUF[i - 1] == '\r')); st = i + 1; }
+            for (int i = 0; i < RUNBN; i++) if (RUNBUF[i] == '\n') { int ln = i - st - (i > st && RUNBUF[i - 1] == '\r'); RUNBUF[st + ln] = 0; dbgLine(RUNBUF + st, ln); st = i + 1; }
             memmove(RUNBUF, RUNBUF + st, (size_t)(RUNBN - st)); RUNBN -= st; if (RUNBN == (int)sizeof RUNBUF - 1) { logAdd(RUNBUF, RUNBN); RUNBN = 0; }
             continue;
         }
         if (n == 0) {   /* 끝 */
             if (RUNBN) { logAdd(RUNBUF, RUNBN); }
-            RUNBN = 0; close(RUNFD); RUNFD = -1; int stt = 0; waitpid(RUNPID, &stt, 0); RUNPID = 0;
+            RUNBN = 0; close(RUNFD); RUNFD = -1; if (RUNIN >= 0) { close(RUNIN); RUNIN = -1; } if (DBGPAUSE) { DBGPAUSE = 0; redrawEditor(); } int stt = 0; waitpid(RUNPID, &stt, 0); RUNPID = 0;
             logf_("■ 끝 (%s %d)", WIFSIGNALED(stt) ? "신호" : "코드", WIFSIGNALED(stt) ? WTERMSIG(stt) : WEXITSTATUS(stt)); paintToolbar();
         }
         return;
@@ -803,7 +840,7 @@ static void lintRead(void) {
         return;
     }
 }
-static void runStop(void) { if (RUNPID) { kill(RUNPID, SIGTERM); logf_("■ 멈춤"); } }
+static void runStop(void) { if (RUNPID) { if (RUNIN >= 0 && write(RUNIN, "stop\n", 5) < 0) {} kill(RUNPID, SIGTERM); logf_("■ 멈춤"); } }
 
 /* ================= 자동완성 (Windows 와 같은 목록 · 같은 문맥) =================
  *   editor/native/ac-<언어>.txt: 라이브러리 \t 이름 \t 종류 \t 형태 \t 넣을 글 ($0 = 커서 · \n = 줄바꿈) \t 설명 — 처음 쓸 때 읽음
@@ -1326,6 +1363,10 @@ static void key2(KeySym ks, unsigned st, const char *txt, int tn) {
     }
     if (alt) switch (ks) { case XK_Up: cmdRun_(C_UP); return; case XK_Down: cmdRun_(C_DOWN); return; case XK_1: cmdRun_(C_VPROJ); return; case XK_4: cmdRun_(C_VLOG); return; }
     if (ks == XK_F3) { cmdRun_(C_FINDNEXT); return; }
+    if (DBGPAUSE && ks == XK_F8) { dbgGo("run"); return; }
+    if (DBGPAUSE && ks == XK_F10) { dbgGo("over"); return; }
+    if (DBGPAUSE && ks == XK_F11) { dbgGo(shift ? "out" : "into"); return; }
+    if (ks == XK_F9) { bpToggle(l + 1); return; }
     if (ks == XK_F7) { runStart(1); return; }
     if ((ks == XK_Tab && hasSelD() && lineOf(SEL) != lineOf(CUR)) || ks == XK_ISO_Left_Tab) { cmdRun_(ks == XK_ISO_Left_Tab || shift ? C_OUTDENT : C_INDENT); return; }
     if (ctrl) switch (ks) {
@@ -1453,12 +1494,15 @@ static void mouseDown(XButtonEvent *e, int *dragging, int *clicks, Time *lastCli
     case HB_TREN: if (TREESEL < 0 && PATH) for (int k = 0; k < NTN; k++) if (TN[k].path && !strcmp(TN[k].path, PATH)) TREESEL = k; cmdRun_(C_RENAME); return;
     case HB_TDEL: if (TREESEL < 0 && PATH) for (int k = 0; k < NTN; k++) if (TN[k].path && !strcmp(TN[k].path, PATH)) TREESEL = k; if (TREESEL >= 0 && !TN[TREESEL].doc) { inOpen(C_DELETE, "휴지통으로 보내겠습니까? (Enter = 지우기)", TN[TREESEL].name); } return;
     case HB_SHELL: shellOpen(); return;
-    case HB_PROJ: case HB_DEBUG: logf_("⚠ 이 단추는 다음 단계에서 붙습니다 (리눅스판 개발 중)"); return;
+    case HB_DEBUG: runStartD(0, 1); return;
+    case HB_DCONT: dbgGo("run"); return; case HB_DOVER: dbgGo("over"); return; case HB_DINTO: dbgGo("into"); return; case HB_DOUT: dbgGo("out"); return;
+    case HB_PROJ: logf_("⚠ 이 단추는 다음 단계에서 붙습니다 (리눅스판 개발 중)"); return;
     }
     if (ACON) {   /* 자동완성 목록: 줄을 누르면 넣음 · 밖을 누르면 닫음 */
         if (e->x >= ACX && e->x < ACX + AC_W && e->y >= ACY && e->y < ACY + ACH) { int r = (e->y - ACY - 2) / AC_RH; if (ACTOP + r < NACSH) { ACSEL = ACTOP + r; acAccept(); } return; }
         acClose();
     }
+    if (e->x >= EX && e->x < EX + gutW() && e->y >= EY && e->y < EY + EH && CURD >= 0) { int l = TOP + (e->y - EY) / LH; if (l < B.nl) bpToggle(l + 1); return; }   /* 줄 번호 칸 = 중단점 */
     if (e->x >= EX && e->y >= EY && e->y < EY + EH && CURD >= 0) {   /* 누르기 = 커서 · Shift = 고르기 늘림 · 두 번 = 낱말 · 세 번 = 줄 */
         size_t p = posAtXY(e->x, e->y); Time t = e->time;
         *clicks = t - *lastClick < 400 && p == *lastClickPos ? *clicks % 3 + 1 : 1; *lastClick = t; *lastClickPos = p;
@@ -1473,7 +1517,7 @@ static void hoverAt(int x, int y) {
     int arg = 0, id = hitAt(x, y, &arg); if (id == HOVER && arg == HOVERARG) return;
     int old = HOVER; HOVER = id; HOVERARG = arg;
     int area[2] = { old, id };
-    for (int k = 0; k < 2; k++) { int a = area[k]; if (a >= HB_MENU && a <= HB_SET) paintToolbar(); else if (a == HB_TAB || a == HB_TABX) paintTabs(); else if (a == HB_TREE) paintTree(); }
+    for (int k = 0; k < 2; k++) { int a = area[k]; if (a >= HB_MENU && a <= HB_SET) paintToolbar(); else if (a == HB_TAB || a == HB_TABX) paintTabs(); else if (a == HB_TREE) paintTree(); else if (a >= HB_DCONT && a <= HB_DOUT) paintLog(); }
 }
 int main(int argc, char **argv) {
     double t0 = nowMs();
@@ -1550,7 +1594,7 @@ int main(int argc, char **argv) {
                 if (getenv("JBDEV_KEYLOG")) fprintf(stderr, "[key] ks=%s st=%x n=%d status=%d text=%.*s\n", ks ? XKeysymToString(ks) : "-", ev.xkey.state, n, (int)s, n > 0 ? n : 0, buf);
                 if (INON) { inKeyCtl(ks, ev.xkey.state, buf, n); break; }
                 if (MENUON >= 0) { if (ks == XK_Escape) menuClose(); break; }
-                if (CURD >= 0 || (ev.xkey.state & ControlMask) || ks == XK_F7 || ks == XK_F5) key(ks, ev.xkey.state, buf, n);
+                if (CURD >= 0 || (ev.xkey.state & ControlMask) || ks == XK_F7 || ks == XK_F5 || ks == XK_F8 || ks == XK_F10 || ks == XK_F11) key(ks, ev.xkey.state, buf, n);
                 break; }
             }
         }
