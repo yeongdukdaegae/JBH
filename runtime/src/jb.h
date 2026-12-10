@@ -104,6 +104,7 @@ struct Node {
     const char *file;
     /* 실행기의 변수 자리 캐시 (run.c slot_of) — 같은 환경 (id) · 같은 변수 수일 때만 씀 */
     unsigned long cId; int cN; void *cSlot;
+    void *cfn;   /* (컴파일러 1단계) 이 func 를 C 로 컴파일한 것 — cgen.c 가 이어 줌 · NULL = 실행기가 해석 */
     int cIdx;   /* 변수 자리 캐시 2 — 맨 안쪽 환경의 몇 번째 칸 (+1 · 0 = 모름) · 환경이 새로 생겨도 (함수 부르기마다) 같은 자리면 바로 씀 */
     int strKey;   /* compound["이름"] — [이름, 값] 짝에서 찾음 (check.c 가 정함) */
     /* 검사 결과 */
