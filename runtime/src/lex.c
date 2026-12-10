@@ -85,7 +85,13 @@ Tok *jb_lex(const char *src, const char *file, int *count) {
         }
         if (idstart(c)) {
             size_t j = i; while (j < len && idchar((unsigned char)src[j])) j++;
-            const char *w = jb_intern(src + i, j - i); if (j - i == 6 && !memcmp(src + i, "double", 6)) w = jb_intern("float", 5);
+            const char *w = jb_intern(src + i, j - i); int isDbl = j - i == 6 && !memcmp(src + i, "double", 6);
+            if (isDbl) {   /* (0.10.1) double 은 형식 · 다만 바로 뒤가 ( 이거나 (함수 이름 · 부르기) 바로 앞이 call (변수 이름) 이면 그냥 이름 — 예전 코드의 double 함수 · 변수가 깨지지 않게 */
+                size_t k = j; while (k < len && (src[k] == ' ' || src[k] == '\t')) k++;
+                int asName = (k < len && src[k] == '(') || (n > 0 && t[n - 1].t == T_KW && !strcmp(t[n - 1].v, "call"));
+                if (asName) { PUSH(T_ID, w, line); i = j; continue; }
+                PUSH(T_TYPE, jb_intern("float", 5), line); snprintf(t[n - 1].raw, sizeof t[n - 1].raw, "double"); i = j; continue;   /* raw = 원래 글자 (식 · 문장 머리에서는 이름으로 — parse.c dblName) */
+            }
             PUSH(inset(KW, src + i, j - i) ? T_KW : inset(TY, src + i, j - i) ? T_TYPE : T_ID, w, line);
             i = j; continue;
         }

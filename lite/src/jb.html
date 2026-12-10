@@ -828,6 +828,12 @@ function lex(src,file){
     if(/[\p{L}_]/u.test(c)){
       let j=i;while(j<n&&/[\p{L}\p{N}_]/u.test(src[j]))j++;
       const w=src.slice(i,j);
+      if(w==='double'){   // (0.10.1) double 은 형식 · 바로 뒤가 ( (함수 이름 · 부르기) 거나 바로 앞이 call (변수 이름) 이면 그냥 이름 — lex.c 와 같음
+        let k=j;while(k<n&&(src[k]===' '||src[k]==='\t'))k++;
+        const last=toks[toks.length-1];
+        if(src[k]==='('||(last&&last.t==='kw'&&last.v==='call')){push('id',w,line);i=j;continue;}
+        push('type','float',line,'double');i=j;continue;   // raw = 원래 글자 (식 · 문장 머리에서는 이름으로 — dblName)
+      }
       push(KEYWORDS.has(w)?'kw':TYPES.has(w)?'type':'id',w==='double'?'float':w,line);i=j;continue;
     }
     if(c==='"'){
@@ -984,8 +990,9 @@ function parse(toks,file,kind){
     }
     return x;
   }
+  function dblName(t){if(t.t==='type'&&t.raw==='double'){t.t='id';t.v='double';}}   // (0.10.1) 식 · 문장 머리에는 형식이 오지 않음 → double = 이름 (parse.c 와 같음)
   function primary(){
-    const t=T();
+    const t=T();dblName(t);
     if(t.t==='int'||t.t==='float'){p++;return N('num',t.line,{v:t.v,isFloat:t.t==='float',raw:t.raw});}
     if(t.t==='str'){p++;return strNode(t);}
     if(t.t==='kw'&&(t.v==='true'||t.v==='false')){p++;return N('bool',t.line,{v:t.v==='true'});}
@@ -1217,7 +1224,7 @@ function parse(toks,file,kind){
     return N('bin',line,{op,l:cur,r:e});
   }
   function stmt(){
-    const t=T();
+    const t=T();dblName(t);
     if(t.t==='kw'){
       switch(t.v){
         case 'var':return varDecl(false);

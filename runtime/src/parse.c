@@ -233,8 +233,9 @@ static Node *fieldChain(Node *x) {
     }
     return x;
 }
+static void dblName(Tok *t) { if (t->t == T_TYPE && !strcmp(t->raw, "double")) { t->t = T_ID; t->v = jb_in("double"); } }   /* (0.10.1) 식 · 문장 머리에는 형식이 오지 않음 → double = 이름 (함수 · 변수) */
 static Node *primary(void) {
-    Tok *t = T();
+    Tok *t = T(); dblName(t);
     if (t->t == T_TYPE && !strcmp(t->v, "data") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".")) return dataRef(N_DPART, t);
     if (t->t == T_INT || t->t == T_FLOAT) { S->p++; Node *n = N(N_NUM, t->line); n->num = t->num; n->isFloat = t->t == T_FLOAT; snprintf(n->raw, sizeof n->raw, "%s", t->raw); return n; }
     if (t->t == T_STR) { S->p++; return strNode(t); }
@@ -496,7 +497,7 @@ static Node *cmpVal(int start, int line) {   /* S->p = 연산자 자리 · start
     return binN(op, cur, e, line);
 }
 static Node *stmt(void) {
-    Tok *t = T();
+    Tok *t = T(); dblName(t);
     if (t->t == T_KW) {
         if (!strcmp(t->v, "var")) return varDecl(0);
         if (!strcmp(t->v, "if")) return ifStmt();
