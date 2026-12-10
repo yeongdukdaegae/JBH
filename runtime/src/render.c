@@ -2093,7 +2093,7 @@ static int glInit(void) {
         "  else { float dy = vW.y - uEye.y; L = (vW.y < lv || dy <= 0.661 * dist) ? dist : dist * (lv - uEye.y) / dy; }\n"
         "  return 1.0 - exp(-ka * clamp(L, 0.0, dist)); }\n"
         "void shade() { if (uDf != 0.0) { float dh = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (uDf > 0.0 ? dh >= uDf : dh < -uDf) discard; }\n"
-        "  vec4 c = vC; if (uTex >= 1) c *= texture2D(uS, vT * uTs); if (uTex == 2) { vec2 g = vT * uTs * uTz; float md = max(dot(dFdx(g), dFdx(g)), dot(dFdy(g), dFdy(g))), lod = max(0.0, 0.5 * log2(max(md, 1e-8))); c.a *= 1.0 + lod * 0.25; if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; vec3 wc; float w = wat(wc); if (uWu >= 0) c.rgb = mix(mix(c.rgb, vF.rgb, vF.a), wc, w); else c.rgb = mix(mix(c.rgb, wc, w), vF.rgb, vF.a); gl_FragColor = c; }\n";
+        "  vec4 c = vC; if (uTex >= 1) c *= uTex == 2 ? texture2D(uS, vT * uTs, 0.75) : texture2D(uS, vT * uTs); if (uTex == 2) { vec2 g = vT * uTs * uTz; float md = max(dot(dFdx(g), dFdx(g)), dot(dFdy(g), dFdy(g))), lod = max(0.0, 0.5 * log2(max(md, 1e-8)) + 0.75); c.a *= 1.0 + lod * 0.25; if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; vec3 wc; float w = wat(wc); if (uWu >= 0) c.rgb = mix(mix(c.rgb, vF.rgb, vF.a), wc, w); else c.rgb = mix(mix(c.rgb, wc, w), vF.rgb, vF.a); gl_FragColor = c; }\n";
     static const char *FSM1 = "void main() { shade(); }\n";
     /* (0.10.1) 붙박이 지형: 조각 꼭짓점 (세계 자리 · 빛 · 먼 풀밭색) 은 GPU 에 한 번 올려 두고 카메라만 넘김 — 안개 · 먼 풀밭은 픽셀마다 (projPush 와 같은 식) */
     static const char *FSM2 = "void main() { float dist = length(vW - uEye), A = 0.0; if (uExr > 0.0 && dist > uExr) A = min(1.0, (dist - uExr) / uExr); vec3 gc = uExf; float F = A;\n"
@@ -2426,8 +2426,8 @@ static CV terCV(const double *w, double u, double v) { CV r; double d[3] = {w[0]
  *   GL = 밉맵 (자동) · 기본 그리기 = 미리 줄인 그림 2 단계 (화면 크기로 고름) ---------- */
 #define IMP_N 8
 #define IMP_C 128
-#define IMP_PX 45
-#define LOD_PX 200   /* 현실적인 나무: 이보다 작으면 가운데 단계 (가지 · 잎 판 줄임) */
+#define IMP_PX 64   /* (0.10.1) 45 → 64: 먼 나무를 더 일찍 그림 (판) 으로 */
+#define LOD_PX 150   /* (0.10.1) 200 → 150 · 현실적인 나무: 이보다 작으면 가운데 단계 (가지 · 잎 판 줄임) */
 #define LOD_FADE 300.0   /* ms */
 static int LOD_BUSY;   /* 이 프레임에 단계를 바꾸는 중인 물체가 있음 */
 /* (0.10.1) 개체 한도: 단계가 있는 모델 (나무 · 덤불 · 바위) 의 꼭짓점 합이 한도를 넘으면 단계 거리 (LOD_PX · IMP_PX) 를 LODK 배로 늘려 먼 것부터 그림 (텍스쳐) 으로
@@ -2693,7 +2693,7 @@ static int terMesh(Terra *T, TerChunk *C, int ia, int ja, int cw, int chh, int s
 static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
     if (o->off) return;
     ter_bake_resume(); ter_bake_prep(T);
-    { static long bkF = -1; static double bkT; if (bkF != TER_FRAME) { double nw = perf_now(), fr = bkT ? nw - bkT : 16; bkT = nw; bkF = TER_FRAME; ter_bake_step(fmin(25, fmax(GLON ? 6 : 4, fr * 0.2))); } }   /* (0.10.1) HTML: 스레드 없이 프레임마다 정해진 시간만 굽기 (EXE 는 빈 함수) */   /* (0.10.1) 뒤 스레드 굽기: 지형 명령 뒤 멈춘 것을 풀고 · 그림 읽기는 본 스레드에서 */
+    { static long bkF = -1; static double bkT; if (bkF != TER_FRAME) { double nw = perf_now(), fr = bkT ? nw - bkT : 16; bkT = nw; bkF = TER_FRAME; (void)fr; ter_bake_step(GLON ? 4 : 3); } }   /* (0.10.1) HTML: 스레드 없이 프레임마다 정해진 시간만 굽기 (EXE 는 빈 함수) */   /* (0.10.1) 뒤 스레드 굽기: 지형 명령 뒤 멈춘 것을 풀고 · 그림 읽기는 본 스레드에서 */
     T3_WS = 0; T3_FR = 1; T3_GROUND = GLON ? -1 : -3;   /* 기본 그리기: 지형 층 (-3) = 그 아래의 바닥 (물 평면 등) 다음 · 같은 높이의 물체 전 */ T3_IMG = NULL; T3_ND = 0;
     int al = o->alpha >= 0 ? o->alpha : 255, textured = 0; for (int k = 0; k < 8; k++) if (T->L[k].img) textured = 1;
     int r0, g0, b0; hexRGB(T->color, &r0, &g0, &b0);
@@ -2809,6 +2809,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
             double ccx = T->lo[0] + (ia + cw / 2.0) * T->dx, ccz = T->lo[2] + (ja + chh / 2.0) * T->dz, ccy = T->lo[1] + (C->ymin + C->ymax) / 2;
             double dd = sqrt((ccx - C3E[0]) * (ccx - C3E[0]) + (ccy - C3E[1]) * (ccy - C3E[1]) + (ccz - C3E[2]) * (ccz - C3E[2]));
             double want = fmax(cw * T->dx, chh * T->dz) * C3f / fmax(dd, 1e-3) * (GLON ? 0.8 : 0.6); int res = 16, rmax = GLON ? 2048 : 1024; while (res < rmax && res < want) res *= 2;   /* 가까운 조각은 크게 (구조물 옆 땅도 흐리지 않게) */
+            if (OJE_EXR > 0 && dd - 0.75 * fmax(cw * T->dx, chh * T->dz) > OJE_EXR && res > 128) res = 128;   /* (0.10.1) 안개 속 (setExRender 너머) 조각은 128 까지만 — 다음 군계를 미리 크게 굽느라 (HTML 은 그리는 스레드에서) 느려지던 것 */
             tex = terTex(T, C, cx, cz, res);
         }
         double tr = tex && C->bres > 1 ? C->bres : 2;
@@ -3053,7 +3054,7 @@ static long R3_TERT, R3_OBJ, R3_OBJD; static double R3_MS[3];   /* R3_MS = 지�
 /* (0.10.1) 붙박이 물체 격자: 움직이지 않는 모델 (심은 나무 · 바위 · 선로 마디 …) 을 48 m 칸에 묶고, 칸의 둘레 구가 시야 밖 · 그리기 범위 밖이면 칸 전체를 건너뜀
  *   매 프레임 수만 개를 하나씩 시야 검사하던 것 → 칸 수백 개 · 움직인 물체는 격자에서 빼고 하나씩 (목록 · 차례가 바뀌면 다시 만듦) · JDH_NOGRID=1 이면 끔 */
 #define SG_CS 48.0
-typedef struct { int a, n; double c[3], r, lo[3], hi[3]; int hid; double he[3]; long hf; } SGc;   /* hid = 지형에 가림 (he = 그때 눈) */
+typedef struct { int a, n; double c[3], r, lo[3], hi[3]; int hid; double he[3]; long hf; int chid; double che[3]; long chf; } SGc;   /* chid = 동굴 안에서 볼 때 바위에 가림 */   /* hid = 지형에 가림 (he = 그때 눈) */
 static Obj **SGo; static double (*SGp)[4]; static unsigned char *SGin, *SGdyn, *SGskip; static int *SGix, SGn, SGcap, nSGC, SGbad; static SGc *SGC; static long SGbuilds;
 static int sgElig(const Obj *o) {
     if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->ter || o->gas || o->soft) return 0; const Model3 *md = o->m3->model; return !md->cave && md->nv >= 8;
@@ -3101,14 +3102,16 @@ static int sgHidden(SGc *C, double dist, double R) {
     C->hid = 1; return 1;
 }
 /* 이 프레임에 건너뛸 물체 표시 · 0 = 격자 안 씀 */
+static int NOCC_ = -1;   /* JDH_NOCAVECELL = 붙박이 물체 동굴 가림 결과 재사용 끔 */
+static float (*SGce)[3]; static long *SGcf; static unsigned char *SGcb;   /* (0.10.1) 붙박이 물체의 동굴 가림 결과 · 그때 눈 위치 · 프레임 */
 static int sgFrame(DrawList *dl, double frNW, double frNH) {
     static int off = -1; if (off < 0) off = getenv("JDH_NOGRID") != NULL; if (off) return 0;
     int n = dl->n, rebuild = n != SGn;
     for (int i = 0; i < n && !rebuild; i++) if (dl->v[i] != SGo[i]) rebuild = 1;
     if (!rebuild) for (int i = 0; i < n; i++) if (SGin[i]) { Obj *o = dl->v[i]; const double *p = SGp[i];
         if (o->pos[0] != p[0] || o->pos[1] != p[1] || o->m3->z != p[2] || !sgElig(o)) { SGdyn[i] = 1; rebuild = 1; } }
-    if (rebuild) { if (SGcap < n) { SGcap = n + 1024; SGo = jb_realloc(SGo, sizeof *SGo * SGcap); SGp = jb_realloc(SGp, sizeof *SGp * SGcap); SGin = jb_realloc(SGin, SGcap); SGdyn = jb_realloc(SGdyn, SGcap); SGskip = jb_realloc(SGskip, SGcap); SGix = jb_realloc(SGix, sizeof(int) * SGcap); }
-        if (n > SGn) memset(SGdyn + SGn, 0, n - SGn); SGn = n; sgBuild(dl); }
+    if (rebuild) { if (SGcap < n) { SGcap = n + 1024; SGo = jb_realloc(SGo, sizeof *SGo * SGcap); SGp = jb_realloc(SGp, sizeof *SGp * SGcap); SGin = jb_realloc(SGin, SGcap); SGdyn = jb_realloc(SGdyn, SGcap); SGskip = jb_realloc(SGskip, SGcap); SGce = jb_realloc(SGce, sizeof *SGce * SGcap); SGcf = jb_realloc(SGcf, sizeof *SGcf * SGcap); SGcb = jb_realloc(SGcb, SGcap); SGix = jb_realloc(SGix, sizeof(int) * SGcap); }
+        if (n > SGn) memset(SGdyn + SGn, 0, n - SGn); for (int k = 0; k < n; k++) SGcf[k] = -(1L << 40); SGn = n; sgBuild(dl); }
     if (!nSGC) return 0;
     static int occOn = -1; if (occOn < 0) occOn = getenv("JDH_NOTEROCC") == NULL;
     memset(SGskip, 0, n);
@@ -3150,7 +3153,7 @@ static void render3dIn(DrawList *dl) {
     if (opxDbg) { static int fr; if (++fr % 2 == 0) fprintf(stderr, "[opxdbg] %d", fr), fprintf(stderr, " dv %d pl %d t %.1f %.1f %.1f %.1f", DBG_DV, DBG_PL, DBG_T[0], DBG_T[1], DBG_T[2], DBG_T[3]), (nRDY ? fprintf(stderr, " sr0 %.2f r0 %.2f", RDY[0].sr, RDY[0].r) : 0), (nRDY > 1 ? fprintf(stderr, " sr1 %.2f r1 %.2f", RDY[1].sr, RDY[1].r) : 0), DBG_DV = DBG_PL = 0, DBG_T[0] = DBG_T[1] = DBG_T[2] = DBG_T[3] = 0, fprintf(stderr, " sv %d sl %d dyn %d rtn %d key %08x\n", DBG_SV, DBG_SL, nRDY, RTn, SHKEY); DBG_SV = DBG_SL = 0; }
     opxFrame(); { double m0 = perf_now(); rtBuild(dl); R3_MS[0] += perf_now() - m0; }
     int nGasQ = 0, terVis = 1; static int noCC = -1; if (noCC < 0) noCC = getenv("JDH_NOCAVECULL") != NULL;
-    CAVE_CAM = nCAVES && cave_in(C3E[0], C3E[1], C3E[2]);
+    CAVE_CAM = nCAVES && cave_in(C3E[0], C3E[1], C3E[2]); if (NOCC_ < 0) NOCC_ = getenv("JDH_NOCAVECELL") != NULL;
     if (CAVE_CAM && !noCC) { terVis = 0;   /* 동굴 안: 입구 (하늘빛 0.5 넘는 조각) 가 하나라도 보일 때만 지형 · 풀 */
         for (int i = 0; i < dl->n && !terVis; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->model && o->m3->model->cave && o->m3->model->cvsky > 0.5f && caveVis(o->m3->model)) terVis = 1; } }
     /* 동굴 조각 보임 = 광선으로 보임 + 보이는 조각과 맞닿은 조각 (한 겹 넓힘) — 기둥 · 모서리 뒤로 조금만 보이는 조각이 고른 점 모두 막혀 하늘색 구멍이 나던 것 */
@@ -3227,7 +3230,12 @@ static void render3dIn(DrawList *dl) {
         }
         if (nCAVES && !md->cave && !noCC && (CAVE_CAM || cave_in(P_[0], P_[1], P_[2]))) {   /* (0.10.1) 동굴 안 물체 · 동굴 안에서 본 물체: 가운데 · 꼭대기가 둘 다 바위에 막히면 건너뜀 */
             if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
-            double top[3] = {P_[0], P_[1] + md->rad * fabs(s[1]), P_[2]}; if (cave_blocked(C3E, P_) && cave_blocked(C3E, top)) { R3_OBJD++; continue; }
+            int ck = sgOn && i < SGcap && SGin[i] && !SGdyn[i] && NOCC_ == 0, hid = 0;   /* (0.10.1) 붙박이 물체: 눈이 거리의 0.5 % (+0.25) 넘게 움직였거나 (가려짐 8 · 보임 4) 프레임 지나야 다시 광선 — 숲 터널에서 나무 수천 개가 매 프레임 광선 두 개씩 쏘던 것 */
+            if (ck && SGcf[i] > TER_FRAME - (SGcb[i] ? 8 : 4)) { double dx = C3E[0] - SGce[i][0], dy = C3E[1] - SGce[i][1], dz = C3E[2] - SGce[i][2], ex = P_[0] - C3E[0], ez = P_[2] - C3E[2], tl = 0.25 + 0.005 * sqrt(ex * ex + ez * ez);
+                if (dx * dx + dy * dy + dz * dz < tl * tl) hid = SGcb[i]; else ck = 2; } else if (ck) ck = 2;
+            if (ck != 1) { double top[3] = {P_[0], P_[1] + md->rad * fabs(s[1]), P_[2]}; hid = cave_blocked(C3E, P_) && cave_blocked(C3E, top);
+                if (ck == 2) { SGcb[i] = (unsigned char)hid; SGcf[i] = TER_FRAME - (i & 3); SGce[i][0] = (float)C3E[0]; SGce[i][1] = (float)C3E[1]; SGce[i][2] = (float)C3E[2]; } }
+            if (hid) { R3_OBJD++; continue; }
         }
         if (nTERS && !GLON) {   /* (0.10.1) 언덕 뒤로 완전히 가려진 모델 — 깊이 버퍼가 없어 지형을 먼저 그리므로 건너뜀 */
             if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
