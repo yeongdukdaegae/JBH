@@ -494,6 +494,7 @@ static void fillEllipse(double px, double py, double sw, double sh, double rot, 
     fillPoly((const double (*)[2])p, seg, c); free(p);
 }
 #ifndef JB_WASM
+extern double RT_FLR[6];
 static double FL_PRES; static int FL_ON = -1, FL_RIT; static long FLC[8];   /* JDH_FRAMELOG: 0 텍스쳐 올림 바이트 · 1 밉맵 수 · 2 밉맵 바이트 · 3 붙박이 버퍼 바이트 · 4 텍스쳐 만들기 · 5 흘림 버퍼 바이트 · 6 굽기 수 · 7 먼 나무 그림 굽기 */
 #define MIP_DIRTY(t) SDL_SetTextureUserData((t), NULL)   /* GL 밉맵을 다시 만들게 (텍스쳐 내용이 바뀜) */
 #else
@@ -3574,11 +3575,15 @@ static void render3d(DrawList *dl) {   /* oje.setAntiAliasing(true): 3D 를 가�
     memset(FBR, 0, sizeof FBR); R3_FB = 0; R3_BK[0] = R3_BK[1] = R3_BK[2] = R3_BK[3] = 0; R3_TERT = R3_OBJ = R3_OBJD = R3_BAT = 0; R3_MS[0] = R3_MS[1] = R3_MS[2] = 0;
     for (int q = 0; q < 4; q++) { SPK[q] = 0; SPKN[q] = 0; }
     { double q0 = perf_now(); render3dIn(dl); TT[5] += perf_now() - q0; }
-    if (FL_ON > 0) {   /* JDH_FRAMELOG=파일: 0.5 초마다 요약 + 50 ms 넘은 프레임 한 줄씩 (실제 PC 의 끊김 원인 찾기) */
+    if (FL_ON > 0) {   /* JDH_FRAMELOG=파일: 0.5 초마다 요약 + JDH_FRAMELOG_MS (기본 12) ms 넘은 프레임 한 줄씩 (+ 3D 부분 · 그리기 밖: 입력 · 물리 · run · 잠금 (= 스크립트) · 잠) (실제 PC 의 끊김 원인 찾기) */
         static double lastS, w0, wMax, wSum, wCpu, wGl, wPr; static int wN; static FILE *ff; static long fc0[8]; if (!ff) { ff = fopen(getenv("JDH_FRAMELOG"), "w"); if (!ff) FL_ON = 0; }
         double e_ = perf_now(), fr = lastS ? a0 - lastS : 0, cpu = e_ - a0 - R3_MS[2]; lastS = a0; if (!w0) w0 = a0;
         static double prevGl, prevCpu, prevPr; static long pc[8];
-        if (ff && fr > 50) fprintf(ff, "  끊김 %.0f ms (지난 프레임: 3D CPU %.1f · GL/GPU %.1f · 화면 내기 %.1f · 나머지 %.1f · 텍스쳐 올림 %ld KB · 만들기 %ld · 밉맵 %ld (%ld KB) · 붙박이 버퍼 %ld KB · 흘림 %ld KB · 굽기 %ld · 그림나무 %ld)\n", fr, prevCpu, prevGl, prevPr, fr - prevCpu - prevGl - prevPr, pc[0] >> 10, pc[4], pc[1], pc[2] >> 10, pc[3] >> 10, pc[5] >> 10, pc[6], pc[7]);
+        static double flMs = -1; if (flMs < 0) { const char *e = getenv("JDH_FRAMELOG_MS"); flMs = e ? atof(e) : 12; }   /* 이보다 긴 프레임은 한 줄씩 (165 Hz 한 프레임 = 6 ms) */
+        if (ff && fr > flMs) fprintf(ff, "  끊김 %.0f ms (지난 프레임: 3D CPU %.1f · GL/GPU %.1f · 화면 내기 %.1f · 나머지 %.1f · 텍스쳐 올림 %ld KB · 만들기 %ld · 밉맵 %ld (%ld KB) · 붙박이 버퍼 %ld KB · 흘림 %ld KB · 굽기 %ld · 그림나무 %ld)\n", fr, prevCpu, prevGl, prevPr, fr - prevCpu - prevGl - prevPr, pc[0] >> 10, pc[4], pc[1], pc[2] >> 10, pc[3] >> 10, pc[5] >> 10, pc[6], pc[7]);
+        static double pv[12]; double cv[12] = {R3_MS[0], R3_MS[1], SPK[0], SPK[1], SPK[2], SPK[3], RT_FLR[0], RT_FLR[1], RT_FLR[2], RT_FLR[3], RT_FLR[4], RT_FLR[5]}; for (int q = 0; q < 6; q++) RT_FLR[q] = 0;
+        if (ff && fr > flMs) fprintf(ff, "    └ 3D: 지형 %.1f · 정렬 %.1f · 굽기 %.1f · 풀 %.1f · 풀색 %.1f · 그림나무 %.1f │ 밖: 입력 %.1f · 물리 %.1f · run 기다림 %.1f · 잠금 기다림 %.1f · 잠 %.1f (넘침 최대 %.1f)\n", pv[0], pv[1], pv[2], pv[3], pv[4], pv[5], cv[6], cv[7], cv[8], cv[9], cv[10], cv[11]);
+        memcpy(pv, cv, sizeof pv);
         wN++; wSum += fr; if (fr > wMax) wMax = fr; wCpu += cpu; wGl += R3_MS[2]; wPr += FL_PRES;
         prevGl = R3_MS[2]; prevCpu = cpu; prevPr = FL_PRES; FL_PRES = 0; for (int q = 0; q < 8; q++) { pc[q] = FLC[q] - fc0[q]; fc0[q] = FLC[q]; }
         if (ff && a0 - w0 >= 500) { fprintf(ff, "%.1f s · fps %.1f · 최악 %.0f ms · 평균 3D CPU %.1f · GL/GPU %.1f · 화면 내기 %.1f · 나머지 %.1f · 삼각형 %d · 붙박이 %d\n", a0 / 1000, wN * 1000.0 / (a0 - w0), wMax, wCpu / wN, wGl / wN, wPr / wN, (wSum - wCpu - wGl - wPr) / wN, nT3B, FL_RIT); fflush(ff); w0 = a0; wN = 0; wMax = wSum = wCpu = wGl = wPr = 0; }

@@ -137,6 +137,7 @@ static pthread_mutex_t Gm = PTHREAD_MUTEX_INITIALIZER;
 typedef struct GW { pthread_cond_t c; struct GW *next; int go; int init; } GW;
 static GW *qh, *qt; static int gOwned; static int gWaiting;
 static __thread GW myW;
+double RT_FLR[6];   /* JDH_FRAMELOG: 0 입력 · 1 물리 틱 · 2 run 기다림 (settle) · 3 GIL 기다림 · 4 잠 · 5 잠 넘침 최대 */
 void gil_lock(void) {
     pthread_mutex_lock(&Gm);
     if (!gOwned && !qh) { gOwned = 1; pthread_mutex_unlock(&Gm); C.sliceT = rt_mono(); return; }
@@ -1812,12 +1813,13 @@ void jb_run(void) {
     rt_spawn(mainTask, NULL);
     /* 메인 스레드: 입력 · 내부 틱 (250 tps) · 화면 (60 fps) */
     double last = perf_now(), nextFrame = perf_now();
+    int flr = getenv("JDH_FRAMELOG") && *getenv("JDH_FRAMELOG"); double fq;   /* (0.10.1) JDH_FRAMELOG: 그리기 밖 시간 나눔 → RT_FLR */
     /* JDH_FRAME_STATS=1: 2 초마다 프레임 수 · 틱 · 그리기 (GIL 안) · 내보내기 평균 ms 를 stderr 로 (성능 재기용) */
     int fst = getenv("JDH_FRAME_STATS") != NULL; double fsT = perf_now(), fsTick = 0, fsPaint = 0, fsPres = 0; int fsN = 0;
     for (;;) {
         double now = perf_now();
-        rd_poll();
-        gfx_tick_loop(now - last); last = now;
+        if (flr) fq = perf_now(); rd_poll(); if (flr) { RT_FLR[0] += perf_now() - fq; fq = perf_now(); }
+        gfx_tick_loop(now - last); last = now; if (flr) RT_FLR[1] += perf_now() - fq;
         if (fst) fsTick += perf_now() - now;
         rt_tick_signal();
         if (now >= nextFrame || emu_repaint()) {
@@ -1832,8 +1834,10 @@ void jb_run(void) {
             rt_frame_signal();   /* (0.10.1) 내보내기 (vsync 기다림) 전에 깨움 — run 이 다음 프레임을 계산하는 동안 GPU 는 화면을 냄 */
             if (rd_is_open() && !fast) rd_present();
             if (fst) { fsPaint += p1 - p0; fsPres += perf_now() - p1; fsN++; }
+            if (flr) fq = perf_now();
             rt_frame_settle(fast ? 1.5 : fmax(1, 1000.0 / RT_FPS));   /* 깨운 run 이 한 바퀴 돌 때까지 (최대 한 프레임) */
-            gil_lock();
+            if (flr) { RT_FLR[2] += perf_now() - fq; fq = perf_now(); }
+            gil_lock(); if (flr) RT_FLR[3] += perf_now() - fq;
         }
         if (fst && perf_now() - fsT >= 2000) {
             double el = perf_now() - fsT; int nn = fsN ? fsN : 1;
@@ -1850,8 +1854,9 @@ void jb_run(void) {
         int fastNow = RT_FAST && !RT_PAUSE;
         if (fastNow) rt_fast_settle();   /* (0.9.7a) 빨리 감기: 실제로 기다리지 않음 — 깨운 run 들이 돈 뒤 바로 다음 걸음 */
         else { double pn = perf_now(), wait = fmin(4 - (pn - now), nextFrame - pn);   /* (0.10.1) 다음 프레임 차례까지만 쉼 — 전에는 내보내기 (vsync) 바로 뒤에도 4 ms 를 쉬어 165 Hz (6 ms) 에서 그리기가 2 ms 만 넘어도 다음 화면 갱신을 놓침 (165 ↔ 82 널뛰기) */
-            if (wait > 0) { struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); } }
-        gil_lock();
+            if (wait > 0) { if (flr) fq = perf_now(); struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); if (flr) { double sl = perf_now() - fq; RT_FLR[4] += sl; if (sl - wait > RT_FLR[5]) RT_FLR[5] = sl - wait; } } }
+        if (flr) fq = perf_now();
+        gil_lock(); if (flr) RT_FLR[3] += perf_now() - fq;
         if (fastNow) { double g = perf_now(); rt_fast_step(rt_fast_next(g)); }
     }
     ext_stop_all();
