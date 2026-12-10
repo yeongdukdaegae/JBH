@@ -3991,21 +3991,21 @@ static void gamePaint(void) {
 #endif
     if (EMU_CAM_ON) CAM3 = camSave;
     int plainTo = 0;   /* 합치지 않기로 한 묶음의 끝 — 그 안은 다시 셈하지 않고 하나씩 그림 */
-    for (int i = 0; i < dl.n; i++) {
-        if (dl.v[i]->ui) { anyUi = 1; continue; }
-        while (xi < xn && XO[xi]->ln < dl.v[i]->layer) xdraw(XO[xi++], TX_d * TX_z);
-        if (i >= plainTo && !tileOff && plainTile(dl.v[i])) {
-            int drawn, e = tileRun(dl.v, i, dl.n, vx, vy, vw, vh, &drawn);
+    for (int i = 0; i < dl.n2; i++) {   /* (0.10.1) 2D 로 그릴 것만 (dl.v2) */
+        if (dl.v2[i]->ui) { anyUi = 1; continue; }
+        while (xi < xn && XO[xi]->ln < dl.v2[i]->layer) xdraw(XO[xi++], TX_d * TX_z);
+        if (i >= plainTo && !tileOff && plainTile(dl.v2[i])) {
+            int drawn, e = tileRun(dl.v2, i, dl.n2, vx, vy, vw, vh, &drawn);
             if (drawn) { i = e - 1; continue; }
             plainTo = e;
         }
-        drawO(dl.v[i], vx, vy, vw, vh, 0);
+        drawO(dl.v2[i], vx, vy, vw, vh, 0);
     }
     while (xi < xn) xdraw(XO[xi++], TX_d * TX_z);
     xpaint(XW_OWN, TX_d * TX_z);   /* 자체 층: 오브젝트 위 · UI 아래 */
     if (anyUi || XN[XW_UI]) {
         setView(1, &dl); vx = 0; vy = 0; vw = w / 2.0 / TX_d; vh = h / 2.0 / TX_d;
-        for (int i = 0; i < dl.n; i++) if (dl.v[i]->ui) drawO(dl.v[i], vx, vy, vw, vh, 1);
+        for (int i = 0; i < dl.n2; i++) if (dl.v2[i]->ui) drawO(dl.v2[i], vx, vy, vw, vh, 1);
         xpaint(XW_UI, TX_d);   /* UI 층: 화면에 고정 · UI 오브젝트 위 */
         setView(0, &dl);
     }

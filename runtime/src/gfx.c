@@ -219,9 +219,9 @@ static void toW(double x, double y, double *ox, double *oy) {
     double cx, cy, cz; if (camNow(&cx, &cy, &cz)) { *ox = cx + x / cz; *oy = cy + y / cz; } else { *ox = x; *oy = y; }
 }
 void gfx_draw_list(DrawList *dl) {
-    static Obj **buf; static int cap;
-    if (cap < NORD + 1) { cap = NORD + 64; buf = jb_realloc(buf, sizeof(Obj*) * cap); }
-    int n = 0;
+    static Obj **buf, **buf2; static int cap;
+    if (cap < NORD + 1) { cap = NORD + 64; buf = jb_realloc(buf, sizeof(Obj*) * cap); buf2 = jb_realloc(buf2, sizeof(Obj*) * cap); }
+    int n = 0, n2 = 0;
     double cx = 0, cy = 0, cz = 1; int k = camNow(&cx, &cy, &cz);
     FOR_OBJ(o) {
         if (o->kind == OK_F3D) continue;   /* (0.10.1) 3D 면 (id_1 …) 은 모델이 fids 로 찾아 그림 — 목록에서 빼면 매 프레임 그리기 고리 (3D · 2D) 가 나무 2 만 그루의 면 4 만 개를 건너뛰지 않아도 됨 */
@@ -232,6 +232,7 @@ void gfx_draw_list(DrawList *dl) {
         }
         if (o->kind == OK_TEXT) fitText(o);
         buf[n++] = o;
+        if (o->ui || (o->kind != OK_M3D && o->kind != OK_NONE) || (o->gas && o->gas->dim == 2)) buf2[n2++] = o;
     }
     if (layerOn) {   /* 안정 정렬 (같은 레이어는 만든 순서) — 거의 정렬된 흔한 경우는 삽입 정렬, 많이 옮겨야 하면 병합 정렬 (전에는 늘 삽입 = 최악 n²) */
         long budget = 8L * n + 64, moves = 0; int i = 1;
@@ -251,6 +252,9 @@ void gfx_draw_list(DrawList *dl) {
         }
     }
     dl->v = buf; dl->n = n; dl->hasCam = k; dl->camX = cx; dl->camY = cy; dl->camZ = cz;
+    if (n2 == n || !layerOn) { if (n2 == n) { dl->v2 = buf; dl->n2 = n; } else { dl->v2 = buf2; dl->n2 = n2; } }   /* 레이어 정렬이 없으면 만든 순서 그대로 */
+    else if (n2 <= 4096) { for (int i = 1; i < n2; i++) { Obj *x = buf2[i]; int j = i - 1; while (j >= 0 && buf2[j]->layer > x->layer) { buf2[j + 1] = buf2[j]; j--; } buf2[j + 1] = x; } dl->v2 = buf2; dl->n2 = n2; }   /* 안정 (같은 레이어 = 만든 순서) */
+    else { dl->v2 = buf; dl->n2 = n; }   /* 2D 가 아주 많으면 전체 목록 (예전과 같음) */
 }
 
 /* ---------- 공통 ---------- */
