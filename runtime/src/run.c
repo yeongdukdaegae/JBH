@@ -137,7 +137,7 @@ static pthread_mutex_t Gm = PTHREAD_MUTEX_INITIALIZER;
 typedef struct GW { pthread_cond_t c; struct GW *next; int go; int init; } GW;
 static GW *qh, *qt; static int gOwned; static int gWaiting;
 static __thread GW myW;
-double RT_FLR[6];   /* JDH_FRAMELOG: 0 입력 · 1 물리 틱 · 2 run 기다림 (settle) · 3 GIL 기다림 · 4 잠 · 5 잠 넘침 최대 */
+double RT_FLR[8];   /* JDH_FRAMELOG: 0 입력 · 1 물리 틱 · 2 run 기다림 (settle) · 3 GIL 기다림 · 4 잠 · 5 잠 넘침 최대 */
 void gil_lock(void) {
     pthread_mutex_lock(&Gm);
     if (!gOwned && !qh) { gOwned = 1; pthread_mutex_unlock(&Gm); C.sliceT = rt_mono(); return; }
@@ -1824,10 +1824,13 @@ void jb_run(void) {
         rt_tick_signal();
         if (now >= nextFrame || emu_repaint()) {
             double p0 = fst ? perf_now() : 0;
+            if (flr) fq = perf_now();
             ext_frame_all(now);
             if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) · jaw.collectGarbage 면 캐시까지 */
             int fast = RT_FAST;   /* 빨리 감는 동안은 그리지 않음 (도착하면 그 다음 프레임부터) */
+            if (flr) { RT_FLR[6] += perf_now() - fq; fq = perf_now(); }
             if (rd_is_open() && !fast) rd_paint();
+            if (flr) RT_FLR[7] += perf_now() - fq;
             nextFrame += 1000.0 / RT_FPS; if (nextFrame < now) nextFrame = now + 1000.0 / RT_FPS;
             double p1 = fst ? perf_now() : 0;
             gil_unlock();

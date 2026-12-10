@@ -1,5 +1,6 @@
 0.10.1
 Added
+· 3D optimisation: terrain chunks that were briefly out of view while turning keep their textures · meshes · grass (kept while within draw distance) — no more spikes from re-baking and re-uploading when looking back · far terrain blocks kept longer
 · Styler project view: boxes are nudged toward all connected boxes (calls · setup · variables) — fewer long lines across the view to far-away boxes
 · Styler: right-clicking a node keeps every node in place and fades the nodes and lines not connected to it to 0.8 transparency (before, the rest were hidden and the layout redone)
 · Build icon: icon = <file> in project.jbs (a PNG · ICO inside the project folder) is used by jdh build exe · html · apk (EXE wraps a PNG into an ICO · APK takes the largest PNG of an ICO) · the editor icon is redrawn from an SVG (win/jdh.svg)
