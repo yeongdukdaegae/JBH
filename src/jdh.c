@@ -1489,9 +1489,9 @@ static char *linuxSdlInc(const char *rt) {
  *   jdh build exe: 기본으로 켬 (--interp = 끔) · jdh run (Emulator 포함): --compile 이나 JDH_COMPILE=1 일 때만 (고칠 때마다 다시 컴파일하지 않게) */
 static const char *CFN_PATH; static int CFN_OFF;
 static char *cfnFile(const char *pd) { return fmtdup("%s/build/jdh/cfn.c", pd); }
-static int cfnHas(const char *p) {   /* 컴파일된 함수가 하나라도 있는 cfn.c */
+static int cfnHas(const char *p) {   /* 컴파일된 함수 · 몸통 (2단계) 이 하나라도 있는 cfn.c */
     size_t n; unsigned char *b = isFile(p) ? readAll(p, &n) : NULL; if (!b) return 0;
-    char *z = malloc(n + 1); memcpy(z, b, n); z[n] = 0; int r = !strstr(z, "const int JBC_N = 0;"); free(z); free(b); return r;
+    char *z = malloc(n + 1); memcpy(z, b, n); z[n] = 0; int r = !strstr(z, "const int JBC_N = 0;") || (strstr(z, "const int JBC_NB = ") && !strstr(z, "const int JBC_NB = 0;")); free(z); free(b); return r;
 }
 /* 지금 코드로 cfn.c 를 다시 만듦 (gen = 이 PC 에서 돌릴 수 있는 실행기) — 내용이 바뀌었으면 1 */
 static int cfnRegen(const char *pd, const char *gen, const char *mainArg) {

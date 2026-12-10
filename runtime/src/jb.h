@@ -96,7 +96,7 @@ double jaw_now(int k);
 
 typedef struct Module Module;
 typedef struct Node Node;
-typedef struct { Node **v; int n, cap; int decl; } NodeList;   /* decl: 실행기가 씀 (0 = 아직 · 1 = var 없음 · 2 = var 있음) */
+typedef struct { Node **v; int n, cap; int decl; int cb; } NodeList;   /* cb: (컴파일러 2단계) 이 몸통을 C 로 컴파일한 것의 번호 + 1 — seq(l, 0, …) 가 jbc_body 로 대신 부름 · 0 = 해석 */   /* decl: 실행기가 씀 (0 = 아직 · 1 = var 없음 · 2 = var 있음) */
 typedef struct { int ty; int dims[2]; const char *name; Info *info; } Param;
 
 struct Node {
