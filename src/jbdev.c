@@ -1224,7 +1224,7 @@ static int openProject(const wchar_t *dir) {
     if (!fileExists(jbs)) { msgf(MB_ICONWARNING, L"%ls", T(S_NOTPROJ)); return 0; }
     if (!askSaveAll()) return 0;
     closeAll();
-    SOLO = 0;   /* 프로젝트를 열면 순정 편집기 모드는 끝 */
+    if (SOLO) { SOLO = 0; EXPL = 1; LOGV = 1; HIDEP[JDH_PANE_STRIP] = 0; }   /* 프로젝트를 열면 순정 편집기 모드는 끝 (왼쪽 줄 · 로그 다시) */
     wcscpy(PROJ, full); treeReload(); rememberProj(); recentAdd(PROJ); btnTexts(); showWelcome(0); layout();
     /* main 파일: project.jbs 의 "main = …" (없으면 main.jb) */
     wchar_t mainp[MAX_PATH]; _snwprintf(mainp, MAX_PATH, L"%ls\\main.jb", PROJ); mainp[MAX_PATH - 1] = 0;
@@ -5665,7 +5665,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     }
     if (openArg && !SELFTEST) { DWORD fa = GetFileAttributesW(openArg); if (fa != INVALID_FILE_ATTRIBUTES && !(fa & FILE_ATTRIBUTE_DIRECTORY)) SOLO = 1; }   /* 파일 하나 = 순정 편집기 (프로젝트 없이) */
     if (SOLO) { wchar_t full[MAX_PATH]; if (!GetFullPathNameW(openArg, MAX_PATH, full, NULL)) wcsncpy(full, openArg, MAX_PATH - 1);
-        EXPL = 0; showWelcome(0); if (openFile(full, 0) < 0) { DestroyWindow(hMain); return 1; } layout(); setTitle(); enableButtons();
+        EXPL = 0; LOGV = 0; HIDEP[JDH_PANE_STRIP] = 1; showWelcome(0); if (openFile(full, 0) < 0) { DestroyWindow(hMain); return 1; } layout(); setTitle(); enableButtons();
         if (SOLOSHOT) { stPump(900); wchar_t sp[MAX_PATH + 16]; _snwprintf(sp, MAX_PATH + 16, L"%ls.bmp", SELFOUT); sp[MAX_PATH + 15] = 0; saveShot(sp); DestroyWindow(hMain); return 0; } }
     else if (openArg) openProject(openArg);   /* 0.9.5a (사용자): 지난 프로젝트를 다시 열지 않고 늘 시작 창부터 — 프로젝트를 주고 열었을 때 (jdh open · 더블클릭 · 시험) 만 바로 엶 */
     if (!PROJ[0] && !SOLO) showWelcome(1);
