@@ -182,7 +182,7 @@ static wchar_t **TPATHS; static int NTP; static char *TISDIR;   /* TISDIR[k] = �
 static wchar_t DOCP[32][MAX_PATH]; static int NDOC;
 static HANDLE childProc, childJob;
 static DWORD childStart;
-static int SELFTEST, SHOTSONLY, EMUSHOT, MEMTEST; static wchar_t SELFOUT[MAX_PATH];   /* EMUSHOT = --emushot: Emulator 플러그인 미리보기 · ▶ 를 탭 안에서 · 일시 정지 그림 (CI) */   /* SHOTSONLY = --shots: jdh 없이 창 그림만 */
+static int SELFTEST, SHOTSONLY, EMUSHOT, MEMTEST, SOLO, SOLOSHOT;   /* SOLO (0.10.1 · 사용자: 「확장자 열기로 열면 파일만 · 프로젝트 뷰와 관련 기능 없이 순정 TE」) = 파일 하나만 연 편집기 */ static wchar_t SELFOUT[MAX_PATH];   /* EMUSHOT = --emushot: Emulator 플러그인 미리보기 · ▶ 를 탭 안에서 · 일시 정지 그림 (CI) */   /* SHOTSONLY = --shots: jdh 없이 창 그림만 */
 static UINT WM_FINDMSG;
 
 /* 열린 파일 (탭) */
@@ -859,7 +859,8 @@ static void viewSync(void) {
 /* ================= 탭 · 열기 · 저장 ================= */
 static void setTitle(void) {
     wchar_t t[MAX_PATH * 2];
-    if (!PROJ[0]) _snwprintf(t, MAX_PATH * 2, L"JawBreaker Dev. — %ls", T(S_TITLE_NONE));
+    if (SOLO) _snwprintf(t, MAX_PATH * 2, L"%ls%ls — JawBreaker Dev.", CURD >= 0 && DOCS[CURD].dirty ? L"● " : L"", CURD >= 0 ? baseName(DOCS[CURD].path) : L"");
+    else if (!PROJ[0]) _snwprintf(t, MAX_PATH * 2, L"JawBreaker Dev. — %ls", T(S_TITLE_NONE));
     else _snwprintf(t, MAX_PATH * 2, L"JawBreaker Dev. — %ls%ls%ls", baseName(PROJ), CURD >= 0 ? L" · " : L"", CURD >= 0 ? baseName(DOCS[CURD].path) : L"");
     if (SAFE) { size_t L = wcslen(t); _snwprintf(t + L, MAX_PATH * 2 - L, L"  [%ls]", T(S_SAFE_BADGE)); }
     t[MAX_PATH * 2 - 1] = 0; SetWindowTextW(hMain, t);
@@ -1223,6 +1224,7 @@ static int openProject(const wchar_t *dir) {
     if (!fileExists(jbs)) { msgf(MB_ICONWARNING, L"%ls", T(S_NOTPROJ)); return 0; }
     if (!askSaveAll()) return 0;
     closeAll();
+    SOLO = 0;   /* 프로젝트를 열면 순정 편집기 모드는 끝 */
     wcscpy(PROJ, full); treeReload(); rememberProj(); recentAdd(PROJ); btnTexts(); showWelcome(0); layout();
     /* main 파일: project.jbs 의 "main = …" (없으면 main.jb) */
     wchar_t mainp[MAX_PATH]; _snwprintf(mainp, MAX_PATH, L"%ls\\main.jb", PROJ); mainp[MAX_PATH - 1] = 0;
@@ -3666,7 +3668,7 @@ static void layout(void) {
     if (hWel && IsWindowVisible(hWel)) { MoveWindow(hWel, 0, 0, W, H, TRUE); return; }
     int by = (SC(40) - SC(30)) / 2;
     { int tb = !HIDEP[JDH_PANE_TOOLBAR]; const int tbb[11] = {B_MFILE, B_MEDIT, B_MVIEW, B_MSET, B_PROJ, B_SET, B_STOP, B_CHECK, B_RUN, B_DEBUG, B_SHELL};   /* API 2: 도구 막대 숨김 */
-      for (int i = 0; i < 11; i++) ShowWindow(hBtn[tbb[i]], tb ? SW_SHOW : SW_HIDE); for (int i = 0; i < NPLB; i++) ShowWindow(PLB[i].h, tb ? SW_SHOW : SW_HIDE); }
+      for (int i = 0; i < 11; i++) ShowWindow(hBtn[tbb[i]], tb && !(SOLO && i >= 4 && tbb[i] != B_SET) ? SW_SHOW : SW_HIDE); for (int i = 0; i < NPLB; i++) ShowWindow(PLB[i].h, tb && !SOLO ? SW_SHOW : SW_HIDE); }   /* SOLO: 프로젝트 · 실행 · 검사 · 셸 단추 없음 */
     ShowWindow(hBtn[B_MENU], SW_HIDE);   /* 예전 ☰ → 메뉴 막대 (파일 · 편집 · 보기 · 설정 · 0.9.6) */
     int mx = SC(6);
     { HDC dc = GetDC(hMain); for (int i = B_MFILE; i <= B_MSET; i++) { wchar_t t[64]; GetWindowTextW(hBtn[i], t, 64); int mw = textW(dc, hFontUI, t) + SC(20); MoveWindow(hBtn[i], mx, by, mw, SC(30), TRUE); mx += mw + SC(2); } ReleaseDC(hMain, dc); }
@@ -3679,7 +3681,7 @@ static void layout(void) {
     { HDC dc = GetDC(hMain); wchar_t t[64]; GetWindowTextW(hBtn[B_SHELL], t, 64); int sw = textW(dc, hFontBold, t) + SC(22); ReleaseDC(hMain, dc);   /* 그 왼쪽: 셸 열기 */
       bx -= SC(6) + sw; MoveWindow(hBtn[B_SHELL], bx, by, sw, SC(30), TRUE); }
     for (int i = 0; i < NPLB; i++) { bx -= SC(4) + SC(32); MoveWindow(PLB[i].h, bx, by, SC(32), SC(30), TRUE); }   /* 플러그인 단추 (API 2) */
-    int ex0 = EXPL && !HIDEP[JDH_PANE_PROJECT] && !SFULL;
+    int ex0 = EXPL && !HIDEP[JDH_PANE_PROJECT] && !SFULL && !SOLO;
     ShowWindow(hTree, ex0 ? SW_SHOW : SW_HIDE);
     { const int pb[5] = {B_MOREB, B_DELB, B_RENAMEB, B_ADDDIR, B_ADDFILE}; for (int i = 0; i < 5; i++) ShowWindow(hBtn[pb[i]], ex0 ? SW_SHOW : SW_HIDE); }
     int pbot = rt;   /* 프로젝트 창은 실행 창 위까지 */
@@ -5635,6 +5637,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
         else if (!wcscmp(argv[i], L"--safe")) NOPLUG = SAFE = 1;
         else if (!wcscmp(argv[i], L"--shots") && i + 2 < argc) { SELFTEST = SHOTSONLY = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }
         else if (!wcscmp(argv[i], L"--emushot") && i + 2 < argc) { SELFTEST = EMUSHOT = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }
+        else if (!wcscmp(argv[i], L"--soloshot") && i + 2 < argc) { SOLOSHOT = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }   /* 시험: 파일 하나 열기 그림 */
         else if (!wcscmp(argv[i], L"--memtest") && i + 3 < argc) { SELFTEST = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); MEMTEST = _wtoi(argv[i + 3]); i += 3; }
         else if (!wcscmp(argv[i], L"--selftest") && i + 2 < argc) { SELFTEST = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }
         else openArg = argv[i];
@@ -5651,7 +5654,8 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     ShowWindow(hMain, SELFTEST ? SW_SHOWNORMAL : show); UpdateWindow(hMain);
     treeReload();
     envSnap();     /* 컴파일러 환경 변수 (플러그인이 바꿔도 자식을 띄울 때 되돌림) */
-    plLoadAll();   /* 플러그인 (설정 창에서 켠 것) */
+    { int pre = 0; for (int i = 1; i < argc; i++) if (argv[i][0] != L'-') { DWORD fa = GetFileAttributesW(argv[i]); if (fa != INVALID_FILE_ATTRIBUTES && !(fa & FILE_ATTRIBUTE_DIRECTORY)) pre = 1; }
+      if (!pre || SELFTEST) plLoadAll(); }   /* 플러그인 (설정 창에서 켠 것) · 파일 하나만 연 순정 편집기는 플러그인 없이 */
     autosaveArm(); if (AMBON && !SELFTEST) { if (!ambPlay()) AMBON = 0; }   /* (0.10.0) 자동 저장 · 앰비언트 음악 */
     if (envGuard()) logLine(L"⚠ 플러그인이 컴파일러 설정 (%ls) 을 바꾸려 해 되돌렸습니다", ENVBAD);
     if (SELFTEST && openArg) {   /* 시험: 시작 창 그림 (최근 목록에 이 프로젝트) */
@@ -5659,8 +5663,12 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
         showWelcome(1); MSG pm; DWORD t0 = GetTickCount(); while (GetTickCount() - t0 < 500) { while (PeekMessageW(&pm, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&pm); DispatchMessageW(&pm); } Sleep(20); }
         wchar_t sp[MAX_PATH + 16]; _snwprintf(sp, MAX_PATH + 16, L"%ls-welcome.bmp", SELFOUT); sp[MAX_PATH + 15] = 0; saveShot(sp);
     }
-    if (openArg) openProject(openArg);   /* 0.9.5a (사용자): 지난 프로젝트를 다시 열지 않고 늘 시작 창부터 — 프로젝트를 주고 열었을 때 (jdh open · 더블클릭 · 시험) 만 바로 엶 */
-    if (!PROJ[0]) showWelcome(1);
+    if (openArg && !SELFTEST) { DWORD fa = GetFileAttributesW(openArg); if (fa != INVALID_FILE_ATTRIBUTES && !(fa & FILE_ATTRIBUTE_DIRECTORY)) SOLO = 1; }   /* 파일 하나 = 순정 편집기 (프로젝트 없이) */
+    if (SOLO) { wchar_t full[MAX_PATH]; if (!GetFullPathNameW(openArg, MAX_PATH, full, NULL)) wcsncpy(full, openArg, MAX_PATH - 1);
+        EXPL = 0; showWelcome(0); if (openFile(full, 0) < 0) { DestroyWindow(hMain); return 1; } layout(); setTitle(); enableButtons();
+        if (SOLOSHOT) { stPump(900); wchar_t sp[MAX_PATH + 16]; _snwprintf(sp, MAX_PATH + 16, L"%ls.bmp", SELFOUT); sp[MAX_PATH + 15] = 0; saveShot(sp); DestroyWindow(hMain); return 0; } }
+    else if (openArg) openProject(openArg);   /* 0.9.5a (사용자): 지난 프로젝트를 다시 열지 않고 늘 시작 창부터 — 프로젝트를 주고 열었을 때 (jdh open · 더블클릭 · 시험) 만 바로 엶 */
+    if (!PROJ[0] && !SOLO) showWelcome(1);
     if (EMUSHOT) { if (!PROJ[0]) { DestroyWindow(hMain); return 2; } emuShot(); return 0; }
     if (MEMTEST) { if (!PROJ[0]) { DestroyWindow(hMain); return 2; } memTest(MEMTEST); DestroyWindow(hMain); plStopAll(); return 0; }
     if (SELFTEST) { if (!PROJ[0]) { DestroyWindow(hMain); return 2; } logLine(L"[selftest] natdir=%ls docs=%d ac=%d", NATDIR, NDOC, NACI); logLine(L"[selftest] plugins loaded=%d cmds=%d panels=%d", NPLOAD, NPLC, NPLP); selftestNext(); }
