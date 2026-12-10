@@ -3530,7 +3530,7 @@ static void usage(void) {
          "  jdh lib add <.jbx> [프로젝트]    프로젝트의 lib/ 에 적용\n"
          "  jdh lib list [프로젝트]          적용된 라이브러리 보기\n"
          "  jdh lib remove <id> [프로젝트]   프로젝트에서 빼기\n"
-         "  jdh build exe [프로젝트] [-o 파일]  Windows 실행 파일 만들기 (라이브러리 포함)\n"
+         "  jdh build exe [프로젝트] [-o 파일] [--console]  Windows 실행 파일 만들기 (라이브러리 포함 · --console = 디버그 창 같이)\n"
          "  jdh check [프로젝트] [파일]      실행하지 않고 검사만 — JB · C · C++ · js · py · json · C# (오류는 ✖ 파일:줄 · 파일을 주면 그 파일만)\n"
          "  jdh build html [프로젝트] [-o 파일] [--lang ko] [--ram auto|MB]  브라우저에서 따로 여는 HTML 만들기\n"
          "  jdh build apk [프로젝트] [-o 파일] [--label 앱 이름] [--pkg com.example.game] [--version-code N] [--version-name 1.0]\n"
@@ -3684,13 +3684,15 @@ int main(int argc, char **argv) {
     if (!strcmp(a, "apk-key")) return cmdApkKey(b, argc > 3 ? argv[3] : NULL);
     if (!strcmp(a, "build") && b && !strcmp(b, "exe")) {
         const char *pj = NULL, *out = NULL;
-        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else pj = argv[i]; }
+        int con = 0;   /* (0.10.1) --console: 디버그 창 (콘솔 · print · 오류) 이 같이 뜨는 EXE (Dev. 이 빌드 전에 물음) */
+        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--console")) con = 1; else pj = argv[i]; }
         {   /* 서버 프로젝트 (server.bat): jb 면 콘솔 창 + (dis 를 쓰면) 모니터 창 · node · python 은 EXE 로 만들 수 없음 */
             const char *pd = projDir(pj); int srv = isServerProj(pd);
             const char *nj = nonJbMain(pd, NULL);
             if (nj) { KEEP_SRV = 1; srv = 1; printf("  %s 서버 — 콘솔 EXE 가 프로젝트 파일을 <이름>_data/ 에 풀고 그 PC 의 %s 로 돌립니다 (상호 운용 · %s 가 깔려 있어야 함)\n", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js", endsWith(nj, ".py") ? "python" : endsWith(nj, ".php") ? "php" : "node", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js"); }
             if (srv) printf("  서버 프로젝트 — 콘솔 창이 있는 EXE 로 만듭니다 (serverSettings.json 은 EXE 옆의 것을 먼저 읽음)\n");
-            return cmdBuildExe(pj, out, srv, NULL);
+            if (con && !srv) printf("  디버그 창 (콘솔) 이 같이 뜨는 EXE 로 만듭니다 (print · 오류가 그 창에 보임)\n");
+            return cmdBuildExe(pj, out, srv || con, NULL);
         }
     }
     if (!strcmp(a, "lib") && b) {

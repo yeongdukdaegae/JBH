@@ -5313,7 +5313,11 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_C_SAVE: saveAll(); tabsChanged(); return 0;
         case ID_C_CHECK: runJdhCmd(L"check", L"jdh check"); return 0;
         case ID_C_HTML: cmdHtml(); return 0;
-        case ID_C_EXE: runJdhCmd(L"build exe", L"jdh build exe"); return 0;
+        case ID_C_EXE: {   /* (0.10.1) 빌드 전에: 디버그 창 (콘솔 · print · 오류) 을 같이 띄우는 EXE 로 만들지 묻기 — 서버 프로젝트는 늘 콘솔이라 묻지 않음 */
+            wchar_t sb[MAX_PATH]; int srvP = 0; if (PROJ[0]) { _snwprintf(sb, MAX_PATH, L"%ls\\server.bat", PROJ); sb[MAX_PATH - 1] = 0; srvP = fileExists(sb); }
+            int a = SELFTEST || srvP || !PROJ[0] ? IDNO : MessageBoxW(hMain, T(S_EXE_CON), L"JawBreaker Dev.", MB_YESNOCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2);
+            if (a == IDCANCEL) return 0;
+            runJdhCmd(a == IDYES ? L"build exe --console" : L"build exe", L"jdh build exe"); return 0; }
         case ID_C_APK: cmdApk(); return 0;
         case ID_C_NEWPROG: cmdNewProject(0); return 0;
         case ID_C_SRVJB: cmdNewProject(1); return 0;
