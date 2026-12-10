@@ -1,0 +1,79 @@
+// 컴파일러 2단계 시험 — run{ } · 함수 몸통을 C 로 (실행기와 같은 줄이어야 함 · tests/ci/lang/50-compiler.ps1)
+Use jawbreaker call jaw;
+
+var int call shared = 0;
+
+func int addOne(int x){
+    var int call y = x + 1;
+    return(y);
+}
+
+func step(string who, int n){
+    var int call k = 0;
+    loop [k < n]{
+        k += 1;
+        if [k == 2]{ return(); }
+        print(who + " k=" + k);
+        jaw.wait(5);
+    }
+}
+
+func string rep(string s, int n){
+    var string call out = "";
+    loop [for (n)]{ out += s; }
+    return(out);
+}
+
+run{
+    var int call i = 0;
+    var float call acc = 0;
+    loop [i < 200000]{
+        i += 1;
+        acc = acc + i * 0.5;
+        if [i % 100000 == 0]{ print("i=" + i); }
+    }
+    print("acc=" + acc);
+    var string call t = "a";
+    var int call j = 0;
+    loop [true]{
+        j += 1;
+        if [j > 5]{ break(); }
+        if [j == 3]{ return(); }
+        t += "b";
+    }
+    print("t=" + t + " j=" + j);
+    var int call w = 1;
+    if [w == 1]{
+        var int call z = 7;
+        w = w + z;
+    } else if [w == 2]{
+        print("no");
+    } else {
+        print("no2");
+    }
+    print("w=" + w + " rep=" + rep("xy", 3) + " add=" + addOne(w));
+    var int call q = 0;
+    loop [for (3)]{
+        var int call inner = q * 2;
+        q += 1;
+        print("inner=" + inner);
+    }
+    jaw.wait(300);
+    step("A", 4);
+    loop [shared < 3]{ jaw.wait(5); }
+    print("shared=" + shared);
+    var int call big = 2147483647;
+    big += 1;
+    print("wrap=" + big);
+    print(10 / (q - 3));
+}
+
+run{
+    var int call n = 0;
+    loop [n < 3]{
+        n += 1;
+        shared = shared + 1;
+        jaw.wait(10);
+    }
+    print("B done n=" + n);
+}

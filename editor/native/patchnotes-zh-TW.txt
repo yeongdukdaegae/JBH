@@ -1,3 +1,15 @@
+0.10.0b
+新增
+· 複合賦值: k += 1; · -= · *= · /= — 變數 · 列表項 (l[2] += 10;) · 矩陣元素 · 物件屬性 (obj.box.Xpos += 30;) · 字串用 s += "!"; 串接 · 原本的 k = k + 1; 照樣可用 (沒有 ++)
+· 次數迴圈: loop [for (10)]{ } — 重複指定次數 (次數只在開始時讀取一次 · 小數捨去 · 0 以下不執行) · break() · return() · 可與時間限制一起: loop [for (n)] for 3000{ }
+· 編譯器 (第 1 階段): jdh build exe · html · apk 把只用數字 (int · float · bit) 的回傳值函式轉成 C 與引擎一起編譯 — 結果 · 錯誤訊息 · 行號與直譯器相同 · 無法編譯的函式仍由直譯器執行 · 程式碼改動後不使用舊的編譯結果 · --interp = 關閉 · ▶ · Emulator 僅在 jdh run --compile (或 JDH_COMPILE=1) 時
+· 編譯器 (第 2 階段): 所有 run{ } · 函式本體轉成 C — if · loop · 數字 var · 指定用 C · 命令 · 字串 · 清單 · 物件敘述直接呼叫直譯器 (結果 · 錯誤行相同) · 數字區域變數成為 C 變數 · 等待 (wait · waitF) · 多個 run · HTML 也支援 · 含 goTo 的函式本體 · 除錯器 (--debug) 仍由直譯器執行
+改進
+· 迴圈 (run{ } 內): 編譯後 3000 萬次 1611 → 339 ms (Python 3 為 2224 ms)
+· 回傳值函式呼叫: 編譯後 fib(32) 530 → 41 ms (EXE) · 3.4 → 0.56 秒 (HTML) · 不編譯也快約 2 倍 (重複使用每次呼叫的環境 · 變數槽)
+· 內建說明 · 自動完成 · Lite: += · loop [for (n)]
+· AI 用說明 (docs/ai) 改名為 IDE 指南 · 依 0.10.0b 重新產生 (KefRame · PageJaw 附錄)
+
 0.10.0a
 新增
 · PageJaw (Use PageJaw call pj;) — 製作捲動網頁: 由上而下堆疊 addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (遊戲畫面框) · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK 使用真正的 HTML 元素 (文字選取 · 複製 · 瀏覽器捲動) · EXE · Dev. ▶ 在視窗中依相同版面繪製 (滾輪 · 拖曳捲動) · 無需試驗性功能開關

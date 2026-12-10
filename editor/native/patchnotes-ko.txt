@@ -1,3 +1,15 @@
+0.10.0b
+추가
+· 복합 대입: k += 1; · -= · *= · /= — 변수 · 리스트 항목 (l[2] += 10;) · 행렬 성분 · 오브젝트 속성 (obj.box.Xpos += 30;) · 문자열은 s += "!"; 로 이어 붙임 · 예전 k = k + 1; 도 그대로 (++ 는 없음)
+· 횟수 반복: loop [for (10)]{ } — 정해진 횟수만큼 (횟수는 처음에 한 번 읽음 · 소수는 버림 · 0 이하면 돌지 않음) · break() · return() · loop [for (n)] for 3000{ } 처럼 시간 제한과 같이
+· 컴파일러 (1단계): jdh build exe · html · apk 가 숫자 (int · float · bit) 만 쓰는 값 함수를 C 로 바꿔 엔진과 같이 컴파일 — 결과 · 오류 문구 · 줄은 실행기와 같음 · 안 되는 함수는 실행기가 그대로 해석 · 코드가 바뀌었으면 컴파일된 것을 쓰지 않음 · --interp = 끔 · ▶ · Emulator 는 jdh run --compile (또는 JDH_COMPILE=1) 일 때만
+· 컴파일러 (2단계): run{ } · 함수 몸통을 C 로 — if · loop · 숫자 var · 대입은 C 로 · 명령 · 문자열 · 리스트 · 오브젝트 문장은 실행기를 그대로 부름 (결과 · 오류 줄이 같음) · 숫자 지역 변수는 C 변수로 · 기다림 (wait · waitF) · 여러 run · HTML 도 · goTo 가 있는 몸통 · 디버거 (--debug) 는 실행기
+개선
+· 반복 (run{ } 안): 컴파일하면 3천만 번 1611 → 339 ms (Python 3 은 2224 ms)
+· 값 함수 부르기: 컴파일하면 fib(32) 530 → 41 ms (EXE) · 3.4 → 0.56 초 (HTML) · 컴파일하지 않아도 약 2 배 빨라짐 (함수마다 만들던 환경 · 변수 칸을 다시 씀)
+· 내장 설명서 · 자동완성 · Lite: += · loop [for (n)]
+· AI 용 설명서 (docs/ai) 이름: IDE 가이드 · 0.10.0b 기준으로 다시 만듦 (KefRame · PageJaw 부록)
+
 0.10.0a
 추가
 · PageJaw (Use PageJaw call pj;) — 스크롤 웹페이지 만들기: 위에서 아래로 쌓는 addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (게임 화면 칸) · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK 는 진짜 HTML 요소 (글자 선택 · 복사 · 브라우저 스크롤) · EXE · Dev. ▶ 은 창 안에 같은 배치로 그림 (휠 · 끌기 스크롤) · 시범적 기능 스위치 없이 바로 씀

@@ -417,6 +417,12 @@ static Node *ifStmt(void) {
 }
 static Node *loopStmt(void) {
     Tok *t = &S->toks[S->p++]; Node *n = N(N_LOOP, t->line);
+    if (isOp("[") && TK(1)->t == T_KW && !strcmp(TK(1)->v, "for")) {   /* (0.10.0b) loop [for (횟수)]{ } — 횟수만큼 되풀이 (n->a) */
+        S->p += 2;
+        if (!isOp("(")) E("loop [for (횟수)]{ } 처럼 횟수를 ( ) 안에 씁니다 (예: loop [for (10)]{ })");
+        S->p++; n->a = expr(); opx(")"); opx("]");
+        if (LW("and") || LW("or") || LW("xor") || LW("nand") || LW("nor")) E("loop [for (횟수)] 는 다른 조건과 이을 수 없습니다 — 조건은 안에서 if [ ]{ break(); } 로 쓰세요");
+    } else
     n->expr = (isOp("[") || isOp("(")) ? condOr() : NULL;
     if (isKw("for")) {
         S->p++;
@@ -426,6 +432,15 @@ static Node *loopStmt(void) {
     n->body = block();
     return n;
 }
+/* 복합 대입 (0.10.0b): 왼쪽 += 식;  →  왼쪽 = 왼쪽 + (식);  (-= *= /= 도) — 왼쪽을 식으로 한 번 더 읽어 새 마디로 */
+static int cmpOp(void) { Tok *t = T(); if (t->t != T_OP || strlen(t->v) != 2 || t->v[1] != '=') return 0; char c = t->v[0]; return c == '+' || c == '-' || c == '*' || c == '/' ? c : 0; }
+static Node *cmpVal(int start, int line) {   /* S->p = 연산자 자리 · start = 왼쪽의 첫 토큰 */
+    int at = S->p, op = cmpOp();
+    S->p = start; Node *cur = primary();
+    if (S->p != at) EL(line, "복합 대입 (+= -= *= /=) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다");
+    S->p = at + 1; Node *e = expr(); semi();
+    return binN(op, cur, e, line);
+}
 static Node *stmt(void) {
     Tok *t = T();
     if (t->t == T_KW) {
@@ -434,10 +449,15 @@ static Node *stmt(void) {
         if (!strcmp(t->v, "loop")) return loopStmt();
         if (!strcmp(t->v, "while")) E("while 은 loop 로 바뀌었습니다 — 'loop [조건]{ }' 형태로 쓰세요");
         if (!strcmp(t->v, "obj") || !strcmp(t->v, "cam") || !strcmp(t->v, "spk")) {
+            int start = S->p;
             S->p++; Node *r0 = !strcmp(t->v, "obj") ? objRef(t) : camRef(t);
             Node *r = r0->k == N_OBJKEEP ? objComp(t->line, NULL, r0->name) : r0->k == N_IDX ? r0 : withIdx(r0);
-            if (!isOp("=")) E("obj.id.속성 은 '= 값;' 으로 값을 넣을 때 문장으로 쓸 수 있습니다");
-            S->p++; Node *e = expr(); semi();
+            Node *e;
+            if (cmpOp()) e = cmpVal(start, t->line);
+            else {
+                if (!isOp("=")) E("obj.id.속성 은 '= 값;' (또는 += -= *= /=) 으로 값을 넣을 때 문장으로 쓸 수 있습니다");
+                S->p++; e = expr(); semi();
+            }
             if (r->k == N_IDX) { Node *n = N(N_EASSIGN, t->line); n->a = r->a; n->b = r->b; n->c = r->c; n->expr = e; return n; }
             Node *n = N(N_OASSIGN, t->line); n->a = r; n->expr = e; return n;
         }
@@ -455,16 +475,24 @@ static Node *stmt(void) {
     if (t->t == T_TYPE) E("변수는 'var %s call 이름;' 형태로 만듭니다", t->v);
     if (t->t == T_ID) {
         Tok *nx = TK(1);
+        int start = S->p;
         if (nx->t == T_OP && !strcmp(nx->v, "=")) { S->p += 2; Node *n = N(N_ASSIGN, t->line); n->name = t->v; n->expr = expr(); semi(); return n; }
+        if (nx->t == T_OP && nx->v[1] == '=' && (nx->v[0] == '+' || nx->v[0] == '-' || nx->v[0] == '*' || nx->v[0] == '/')) {   /* 이름 += 값; */
+            S->p++; Node *n = N(N_ASSIGN, t->line); n->name = t->v; n->expr = cmpVal(start, t->line); return n;
+        }
         if (nx->t == T_OP && !strcmp(nx->v, "[")) {
             S->p++; Node *b = N(N_ID, t->line); b->name = t->v; Node *r = withIdx(b);
+            Node *n = N(N_EASSIGN, t->line); n->a = r->a; n->b = r->b; n->c = r->c;
+            if (cmpOp()) { n->expr = cmpVal(start, t->line); return n; }
             if (!isOp("=")) E("행렬 성분은 '이름[행, 열] = 값;', 리스트 항목은 '이름[번호] = 값;' 으로 넣습니다");
-            S->p++; Node *n = N(N_EASSIGN, t->line); n->a = r->a; n->b = r->b; n->c = r->c; n->expr = expr(); semi();
+            S->p++; n->expr = expr(); semi();
             return n;
         }
         if (nx->t == T_OP && (!strcmp(nx->v, "(") || !strcmp(nx->v, "."))) {
             Node *c = primary();
+            if (c->k == N_OBJPROP && c->key >= K_ROTX && cmpOp()) { Node *e = cmpVal(start, t->line); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X += 각도; */
             if (c->k == N_OBJPROP && c->key >= K_ROTX && isOp("=")) { S->p++; Node *e = expr(); semi(); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X = 각도; · wak.obj.id.squashable = bit; */
+            if (cmpOp()) EL(t->line, "복합 대입 (+= -= *= /=) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다");
             if (c->k != N_CALL) EL(t->line, "값만 단독으로 쓸 수 없습니다 — 명령어 호출이어야 합니다 (예: jaw.log(\"hi\");)");
             if (!strcmp(c->name, "setParent") && isOp("(")) {
                 S->p++; Node *ch = expr(); opx(")");

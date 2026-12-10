@@ -2,7 +2,9 @@
 CC ?= gcc
 CFLAGS ?= -O2 -g
 WARN = -Wall -Wno-unused-function -Wno-format-truncation -Wno-misleading-indentation -Wno-unused-but-set-variable
-SRC = $(wildcard src/*.c)
+# CFN = jawbreaker --cgen 이 만든 C (컴파일된 값 함수) — 없으면 src/cfn_none.c (컴파일러 1단계 · src/cgen.c)
+CFN ?= src/cfn_none.c
+SRC = $(filter-out src/cfn_none.c,$(wildcard src/*.c)) $(CFN)
 
 ifeq ($(OS),Windows_NT)
   SDL_CFLAGS ?= $(shell sdl2-config --cflags 2>/dev/null)

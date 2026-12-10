@@ -1,0 +1,44 @@
+Use jawbreaker call jaw;
+// 컴파일러 1단계 (cgen.c) 시험 — 컴파일한 EXE 와 실행기 (JDH_INTERP=1) 의 결과가 같아야 함
+
+func int fib(int n){
+    if [n < 2]{ return(n); }
+    return(fib(n - 1) + fib(n - 2));
+}
+func int wrap(int a, int b){
+    var int call x = a * b;
+    x += 7;
+    return(x);
+}
+func float avg(float a, float b){ return((a + b) / 2); }
+func int idiv(int a, int b){ return(a / b); }
+func float fm(float a, float b){ return(a % b); }
+func int sumTo(int n){
+    var int call s = 0;
+    var int call i = 1;
+    loop [i <= n]{
+        if [i % 2 == 0]{ i += 1; return(); }
+        s += i;
+        if [s > 1000]{ break(); }
+        i += 1;
+    }
+    return(s);
+}
+func int rep(int n){
+    var int call k = 0;
+    loop [for (n)]{ k += 2; }
+    return(k);
+}
+func bit both(int a, int b){ var bit call r = a > 0 && b > 0; return(r); }
+func float hyp(float a, float b){ return(jaw.sqrt(a * a + b * b)); }
+func int tobit(bit b){ if [b]{ return(1); } else{ return(0); } }
+func int neg(int a){ return(-a); }
+func int deep(int n){ return(deep(n + 1)); }
+func string name(int n){ return("n" + n); }   // 문자열 — 실행기가 해석
+
+run{
+    print("cg fib=" + fib(24) + " wrap=" + wrap(100000, 100000) + " avg=" + avg(1, 2) + " idiv=" + idiv(7, 2) + " " + idiv(-7, 2) + " fm=" + fm(7.5, 2));
+    print("cg sum=" + sumTo(100) + " rep=" + rep(5) + " " + rep(0) + " both=" + both(1, 2) + " " + both(1, 0) + " hyp=" + hyp(3, 4) + " bit=" + tobit(true) + " neg=" + neg(-2147483647 - 1) + " " + name(3));
+    if [jaw.random(1, 2) > 5]{ print(deep(1)); }
+    print(idiv(1, 0));
+}
