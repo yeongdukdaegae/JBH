@@ -1,0 +1,31 @@
+// (0.10.1) optix 빛 · 그림자 광선 + 바위 월드 동굴 (caveSystem · caveSpikes · tra.cave.<id>.rooms · caveAt)
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Terra call tra;
+Use optix call opx;
+run {
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setAmbient(0.25);
+    tra.addCave("", "c", 0.5);
+    tra.caveSystem("c", [0, 0, 0], [60, 20, 60], 3, [5, 4], [1.5, 2.5]);
+    tra.caveSpikes("c", 5, 40, [0.6, 2]);
+    var int call n = tra.cave.c.roomCount;
+    var int call a1 = tra.caveAt("c", [6, 0, 0]);
+    var int call a2 = tra.caveAt("c", [0, 30, 0]);
+    print("opx rooms " + n + " at " + a1 + " " + a2);
+    oje.setSphere([6, -1, 0], [0.6, 0.6, 0.6], "ball", "#cc8844");
+    opx.setRayTrace(true);
+    opx.setLight([3, 0, 0], 1, "#ffaa55");
+    opx.setLight([0, 2, 0], 2, "#ffffff", "ball", 40);
+    opx.setLight([0, 2, 0], 2, "#ffffff", [1, -0.2, 0], 40);
+    oje.setCamera([-2, 0, 0], [6, -1, 0]);
+    jaw.wait(800);
+    oje.setModelPos("ball", [6, -1, 1]);
+    jaw.wait(800);
+    opx.setRayTrace(false);
+    opx.clearLights();
+    jaw.wait(300);
+    print("opx ok");
+    jaw.terminate();
+}

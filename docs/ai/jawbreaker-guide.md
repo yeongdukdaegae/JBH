@@ -1,9 +1,9 @@
-# Jawbreaker 엔진 설명서 — 0.9.7 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.1 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.9.7 · 엔진 1.9.2 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦)
+> 기준: JDH 0.10.0b · 엔진 1.9.3 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦)
 
 ---
 
@@ -43,7 +43,8 @@ main = main.jb
 | 참 · 거짓 | `true` · `false` (bit) | |
 | 조건 | `if [hp > 0]{ … } else if [hp == 0]{ … } else{ … }` | `if (hp > 0)` — 조건은 **대괄호** |
 | 조건 잇기 | `[a > 0] and [b > 0]` · `or` · `xor` · `not [c]` · `&&` `\|\|` 도 됨 | |
-| 반복 | `loop [i < 10]{ … }` · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
+| 반복 | `loop [i < 10]{ … }` · `loop [for (10)]{ … }` (10 번 · 0.10.0b) · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
+| 값 바꾸기 | `k = k + 1;` · `k += 1;` (`-=` `*=` `/=` · 0.10.0b) | `k++` |
 | 반복 탈출 · 처음으로 | `break();` · `return();` | `break;` · `continue;` |
 | 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ return(a + b); }` | `function` · `def` · `return a;` |
 | 값 돌려주기 | `return(값);` (괄호 필수) | `return 값;` |
@@ -76,7 +77,7 @@ main = main.jb
 ## 3. AI 가 자주 틀리는 것
 
 1. **조건에 소괄호** — `if (x > 0)` ✖ → `if [x > 0]` ✔. `loop` 도 같음.
-2. **`while` · `for` 를 씀** — 없음. `loop [조건]{ }` 를 쓰고 카운터는 직접 올림 (`k = k + 1;` · `++` · `+=` 없음).
+2. **`while` · `for (…)` 를 씀** — 없음. `loop [조건]{ }` · 횟수만큼은 `loop [for (10)]{ }` · 카운터는 `k += 1;` 또는 `k = k + 1;` (`++` 없음 · `+=` 는 0.10.0b 부터).
 3. **화면을 쓰기 전에 켜지 않음** — 순서: `setDisplay();` → (`setResol(720);`) → `setupObject();` → 오브젝트 만들기.
 4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
 5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:
@@ -99,7 +100,7 @@ main = main.jb
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.9.7 실행기로 확인함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.0b 실행기로 확인함).
 
 ```jb
 Use jawbreaker call jaw;
@@ -194,11 +195,17 @@ run{
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
+| KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
+| PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.9.7)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.0b · 전부는 패치노트)
 
+- **0.10.0b**: 복합 대입 `k += 1;` (`-=` `*=` `/=` · 리스트 항목 · 행렬 성분 · 오브젝트 속성 · 문자열 이어 붙이기) · 횟수 반복 `loop [for (10)]{ }` · 컴파일러 1 · 2단계 (`jdh build exe · html · apk` 가 숫자만 쓰는 값 함수와 모든 `run{ }` · 함수 몸통을 C 로 · 결과는 같음 · `goTo` 가 있는 몸통 · `--debug` 는 실행기 · `--interp` = 끔).
+- **0.10.0a**: `PageJaw` — 위에서 아래로 쌓는 스크롤 웹페이지 (`pj.addTitle` · `addText` · `addButton` · `addCanvas` …).
+- **0.10.0**: `jaw.Lang` (접속한 사람의 언어) · 실시간 문법 검사.
+- **0.9.8**: `KefRame` (키프레임 · 애니메이션 · 뼈 · `wakppuBall` 의 하위).
 - **0.9.7**: `GLManager` — `glm.setGL();` 하나로 프로젝트 전체 3D 를 GPU 로 (깊이 버퍼 · 원근 보정 텍스쳐 · 안 되면 원래 그리기).
 - **0.9.6b** (시범적 기능): `jook.groupizeObj("a", "b") as ("묶음");` · `jook.separateObj("묶음");` (여러 몸을 한 강체로) · `jook.obj.id.isTouched` · Fluwery 높이장 물방울 튐.
 - **0.9.6a**: glTF (.gltf · .glb) · STL · PLY 모델 · 예제 `examples/arcade`.
@@ -210,7 +217,7 @@ run{
 
 # 부록 — 내장 설명서 전문 (한국어 · JawBreaker Dev. 와 같음)
 
-부록 목차: jawbreaker · Zerver · Store · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager
+부록 목차: jawbreaker · Zerver · Store · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
 
 ## 부록 · jawbreaker
 
@@ -286,6 +293,9 @@ run{
 // ── 문법 ───────────────────────────────
 //   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래)
 //   이름 = 값;
+//   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
+//                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                문자열은 += 로 이어 붙임: s += "!"; · 원래 꼴 (k = k + 1;) 도 그대로
 //   "문장 %이름% 문장"           %변수명% → 변수 값 (%별칭.변수% 도 가능, %% = % 글자)
 //   "Wild %dex[n]% appeared!"   %리스트[번호]% · %행렬[행, 열]% · %c[1][2]% 도 (대괄호 안은 식)
 //   "Wild " dex[n] " appeared!" 문자열 바로 앞뒤에 값을 붙여 쓰면 이어 붙임 (= "Wild " + dex[n] + " appeared!")
@@ -303,6 +313,8 @@ run{
 //   loop for 1000{ }             1000 밀리초 동안 반복 (시작할 때 끝날 시각을 정함 · 반복을 시작하기 전에 시간을 확인)
 //   loop [조건] for 3000{ }      조건이 참이고 3000ms 가 안 지났으면 반복
 //                                break() · return() 도 그대로 · 안에서 wait · waitF 해도 됨
+//   loop [for (10)]{ }           10 번 되풀이 (0.10.0b) — 횟수는 처음에 한 번 읽음 · 소수는 버림 · 0 이하 = 돌지 않음
+//                                break() · return() 도 그대로 (return() 도 한 번으로 셈) · 다른 조건과는 잇지 않음 · loop for ms 와 같이 써도 됨
 //
 // ── 행렬 (matrix) ──────────────────────
 //   var matrix[행, 열] call m;          float 만 들어가는 행렬 (번호는 1 부터)
@@ -345,6 +357,47 @@ run{
 //       var compound call party = [["피카츄", 35, [0, 0]], ["꼬부기", 44, [1, 2]]];   → party[2][1] = "꼬부기" · party[1][3] = [0, 0] (행렬)
 //       party.add(["이상해씨", 45, [3, 3]]);   party[1] = ["라이츄", 60, [0, 0]];   party[1][2] = party[1][2] - 10;
 //       var compound call bag = [];         [] = 빈 리스트 · compound
+//
+// ── 사용자 정의 타입 (Type · 0.10.1) ──
+//   Type Vec{ var float call x; var float call y; }          필드는 var 형식 call 이름; (기본값: = 값)
+//   Type Monster{
+//       var string call name = "slime";   var int call hp = 30;
+//       var Vec call pos = Vec(1.5, 2);   var list call tags = ["a"];   var compound call bag = [];
+//   }
+//   var Monster call m;                 필드마다 기본값 (적지 않으면 0 / "" / [] / 0 행렬 / 그 타입의 기본값)
+//   var Monster call o = Monster("orc", 80);   필드 차례대로 · 덜 주면 나머지는 기본값 · Monster() = 모두 기본값
+//   o.hp = o.hp - 5;   o.pos.x = 10;   o.tags[2] = "boss";   print("%o.name%");
+//   · 타입 이름은 프로젝트 전체에서 하나 · 어느 .jb · .jbl 에서 만들어도 모든 파일에서 씀 (대문자로 시작 권장)
+//   · 필드 이름 · 형식은 실행 전에 검사 (o.hpp · o.hp = "x" 는 빨간 줄) · 필드 기본값에는 숫자 · 글자 · [ ] · 계산 · 다른 타입 만들기만
+//   · 값처럼 복사 — var Monster call b = o; 뒤 b 를 바꿔도 o 는 그대로 · 함수에 넘기고 받을 때도 복사
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//   · ==  != 는 모든 필드가 같은지 · print · "" + o → Monster{name: "orc", hp: 80, …}
+//   · 리스트(list)에는 못 넣음 → compound 에 넣음 (var compound call ms = [m, o];)
+//       꺼낼 때는 타입 변수에 받음: var Monster call b = ms[2];   (ms[2].name 처럼 바로는 안 됨 — 실행해야 타입을 앎)
+//   · JSON: toJson(o) → {"name":"orc","hp":80,…} · Monster(fromJson("…")) 처럼 compound 를 넣으면 필드 이름으로 채움 (없는 필드는 기본값)
+//   · data · Store (db.set / db.get) · 네트워크로 보낼 때도 필드 이름이 붙은 JSON 으로 오감
+//   · 자기 자신을 필드로 가질 수 없음 (Type Node{ var Node call next; } 는 오류) — 여러 개는 compound 필드에
+//
+// ── 함수 값 (func 형식 · 0.10.1) ──
+//   func float dbl(float x){ return(x * 2); }
+//   var func(float) float call f = dbl;      함수 형식 = func(매개변수 형식, …) 돌려주는 형식 (이름 없이 형식만)
+//   f(3);   var float call y = f(3) * 2;     변수로 부르기 — 문장 · 식 (식 안에서는 보통 함수처럼 기다리는 명령을 못 씀)
+//   var func(string) call h = noop;         값을 돌려주지 않으면 돌려주는 형식을 비움 (식 안에서는 못 부름)
+//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    함수를 돌려주는 함수
+//   · 넣을 수 있는 것: 이름 있는 func (이 파일 · jaw.extends 부모 · 라이브러리 함수 fx.half) · 메서드 값 (오브젝트id.함수) · 익명 함수 — 바깥 변수를 잡는 함수 (클로저) 는 없음
+//   · 매개변수 · 돌려주는 형식이 정확히 같아야 넣음 (실행 전 검사) · 선언할 때 꼭 함수를 넣음 (빈 함수 값 없음)
+//   · .jb 의 함수는 값을 만든 자리의 파일 (오브젝트) 변수 위에서 · 라이브러리 함수는 그 라이브러리 변수 위에서 돎 (직접 부른 것과 같음)
+//   · 타입 필드로: Type Button{ var func(string) call onClick = noop; }   (기본값 함수 이름이 꼭 필요)
+//       부를 때는 먼저 변수에 받음: var func(string) call h = b.onClick; h("a");   (b.onClick("a") 처럼 바로는 안 됨)
+//   · ==  != 는 같은 함수인지 · print · "" + f → <func dbl(float) float>
+//   · 데이터가 아니라 코드를 가리키는 값 — 리스트 · compound · data · toJson · Store · 네트워크 · as 로는 못 보냄 (함수 필드가 있는 타입도)
+//   · public 변수로는 못 씀 · 함수와 이름이 같은 함수 형식 변수는 안 됨 (f(…) 가 무엇을 부르는지 헷갈려서)
+//   · 메서드 값: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (부를 때 그 오브젝트의 파일 · 변수 위에서 · 오브젝트가 없어졌으면 실행 오류)
+//   · 익명 함수: func(형식 이름, …) 돌려주는형식 { … }   값이 필요한 자리 어디든 — 넘기기 · 변수 · 타입 필드는 이름 있는 함수만
+//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       안에서는 매개변수와 파일 변수 (맨 위 var) 만 씀 — run · 함수 안의 바깥 변수를 쓰면 실행 전 오류 (값이 필요하면 매개변수로 넘김) · print → <func(float) float>
+//   · 서버 라우트에 바로: zer.handle("srv", "GET /api/score", score);  — Zerver 설명서
 //
 // ── data (바이트 그대로) ───────────────
 //   var data call d = 값;          무엇이든 넣을 수 있고 무엇에든 넣을 수 있는 "데이터" (바이트 묶음)
@@ -401,6 +454,7 @@ run{
 //   jaw.nowTime                     1970-01-01 UTC 부터의 초 → float (소수 = 밀리초 · 시간 재기에)
 //   jaw.nowUtc                      지금 쓰는 시차 (시간) → float — 처음에는 이 컴퓨터의 시간대 (한국 = 9 · 내보낸 HTML · APK 는 브라우저의 시간대)
 //   jaw.timeSetUtc(시간);           그 뒤의 nowYear ~ nowSecond · nowDay 를 UTC+시간 으로 (-14 ~ 14 · 9 = 한국 · 5.5 = 인도 · nowTime · nowMilli 는 그대로)
+//   jaw.setFps(n);                초당 프레임 (1 ~ 1000 · 기본 60) — 그리기 · oje.waitF / 프레임 기다리기 · 누름 판정이 모두 이 빠르기 · 모니터 주사율 (예: 165 Hz) 보다 높이면 주사율까지 · 움직임은 jaw.now 로 시간에 맞추면 빠르기와 상관없이 같음
 //                                   · 클라이언트의 jaw.nowUtc 를 서버로 보내 그 사람의 시각으로 찍을 수도 있음
 //   읽을 때마다 새로 읽음 · 문자열 안에서도: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("글자");          클립보드에 글자를 넣음 (EXE · HTML · APK)
@@ -410,6 +464,7 @@ run{
 //   jaw.inputText                  친 글자 → string (조합 중인 글자 포함) · jaw.inputDone → bit (Enter 를 누르면 1)
 //   jaw.setInput("");              입력 줄을 바꿈 (보통 "" 로 비움) · inputDone 을 0 으로 — Enter 뒤에는 이것을 부를 때까지 더 받지 않음
 //                                   · Ctrl+V 붙여넣기 · Ctrl+C 입력 줄 복사 · 예) if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
+//   jaw.Lang                       게임을 켠 사람의 언어 → string — ko · en · ja · zh-CN · zh-TW · 그 밖은 앞 부분 (fr · de …) · 예) if [jaw.Lang == "ko"]{ print("안녕"); }
 //   예: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("주말"); }
 //
 // ── 네트워크 · 서버 · 웹 API → Zerver.jbl (Use Zerver call zer;)
@@ -509,26 +564,45 @@ run{
 //   게임 (클라이언트): zer.connect("srv", "ws://192.168.0.5:7000"); 그다음은 위의 ask · emit · receive 그대로
 //   · APK 는 zer.connect 가 있으면 인터넷 권한 · ws:// 허용을 넣음 · https 로 연 페이지는 ws:// 에 접속하지 못함 (wss:// 필요)
 //   HTTP: 브라우저 · curl 의 요청도 받음 → m = ["http", 0, 경로, [방법, 본문, 머리], 요청번호] · zer.reply = 200 · zer.respond("srv", m[5], 404, "없음");
+//   (0.10.1) 답에 머리 붙이기 · 받은 머리 읽기 (로그인 · 쿠키 · 다른 주소로 보내기)
+//     zer.setHeader("srv", m[5], "Set-Cookie", "sid=" + 토큰 + "; HttpOnly; Secure; SameSite=Lax; Path=/");   reply · respond 앞에 (여러 번 = 여러 줄)
+//     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   다른 주소로 보내기
+//     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   정하면 엔진의 Content-Type 대신 · Cache-Control 등도
+//     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   받은 머리에서 (없으면 "" · 이름은 대소문자 무시)
+//     · Content-Length · Connection · Transfer-Encoding 은 엔진이 정함 · 값에 줄바꿈 넣기 안 됨 (오류) · 이미 답한 요청이면 아무것도 안 함
+//     · 쿠키는 정적 파일과 같은 서버 (zer.serve) 에서 쓰면 간단함 · 다른 주소의 페이지가 쿠키를 보내려면 zer.cors 에 그 주소를 적음 ("*" 로는 안 됨)
 //   일 나누기: jaw.setup("chat.jb"); 로 띄운 파일에서 zer.receiveFor("srv", "chat") as ("m");  그 키만 (종류 · 함수 · 알림 · HTTP 경로 · [키, …])
 //   zer.reconnect("srv");   같은 주소로 다시 (끊긴 뒤 · disconnect 뒤도) · 클라이언트도 zer.receiveFor("srv", "알림") 으로 그 알림만
+//   zer.handle("srv", "GET /api/score", score);   (0.10.1) 그 키 (receiveFor 와 같음 · [키, …]) 의 것을 받을 때마다 함수(m) 를 부름 — 받기 반복을 엔진이 대신
+//       func string score(compound m){ return("점수 " + hits); }   func(compound) string 이면 돌려준 글자로 답함 (HTTP 200 · ask 의 reply) · func(compound) 이면 직접 zer.reply · respond
+//       zer.handle("srv", ["open", "close"], func(compound m){ print(m[1] + " " + m[2]); });   익명 함수도 됨 · HTTP 경로는 zer.route 로 정한 것만 그 이름 (정하지 않으면 키가 맞지 않음)
+//       처리기마다 실행 하나 (run 과 같음 · 하나씩 차례로) · 글자를 돌려주는 처리기 안에서는 기다리는 명령을 못 씀 (바로 답함) · 끊겨도 오류 없이 기다림 (reconnect 하면 이어서)
+//       클라이언트도: zer.handle("srv", "chat", onChat);  — 웹 (Lite · HTML) 은 클라이언트 알림만 (서버는 EXE)
 //   서버가 보낸 { } → [["이름", 값], …] — c["이름"] 으로 꺼내고 c["이름"] = 값; 으로 바꿈 (없으면 덧붙임) · compound 에만
 //
 // ── 보안 서버 · 지키기 · API 경로 (EXE) ──
-//   zer.hostTls("srv", 7443, "cert.pfx", "비밀번호");   https · wss 로 엶 (Windows · 인증서 .pfx 는 프로젝트 파일이나 디스크) · 그 밖은 host 와 같음
+//   zer.hostTls("srv", 7443, "cert.pfx", "비밀번호");   https · wss 로 엶 (EXE · Windows · 리눅스 (OpenSSL) · 인증서는 프로젝트 파일이나 디스크) · 그 밖은 host 와 같음
+//   zer.hostTls("srv", 443, "fullchain.pem", "privkey.pem");   PEM 인증서 + 개인 키 (Let's Encrypt 가 주는 꼴 · 내용으로 구분)
+//     · 디스크에서 읽은 인증서는 한 시간마다 바뀌었는지 보고 바뀌었으면 새 접속부터 새 인증서 (서버를 다시 켜지 않음 · 못 읽으면 옛 것 그대로)
 //   zer.limit("srv", 1048576, 20);   본문 · 메시지 최대 바이트 (0 = 기본 16MB) · 보낸 곳마다 초당 새 접속 · 연결마다 초당 메시지 (0 = 제한 없음)
 //   zer.route("srv", "GET /api/score");   받을 HTTP 경로 (정하면 나머지는 404) · "/api/*" = 그 아래 모두 · 받은 것의 이름 = 이 글자 (receiveFor 의 키)
+//   zer.serve("srv", "/", "public");   그 폴더의 파일을 그 경로로 (0.10.1 · GET · HEAD) — 파일이 있으면 엔진이 바로 보냄 (JB 코드의 차례를 기다리지 않음 · 밴 · route 와 상관없음) · 없으면 지금처럼 receive 로
+//                                · 폴더/ = 폴더/index.html · 끝에 / 가 없는 폴더는 / 를 붙여 다시 (301) · ETag → 304 · 점으로 시작하는 이름 (.env 등) · .. 는 막음
+//                                · 프로젝트 폴더로 돌리면 디스크에서 (고치면 바로) · EXE 면 EXE 에 든 파일 · 여러 경로 가능 (zer.serve("srv", "/docs", "manual"))
+//   zer.cors("srv", "https://forum.example.com");   그 주소의 웹 페이지만 이 서버를 읽게 (쿠키 허용 · 여러 개는 빈칸으로) · "*" = 누구나 (기본) · "" = 끔 (같은 주소만)
+//                                · 모든 답 (정적 · reply · respond · 오류) 에 엔진이 붙임 · 미리 묻기 (OPTIONS) 는 엔진이 바로 답함
 //   zer.every("srv", "tick", 1000);   1초마다 receive 에 ["timer", 0, "tick", 0, 0] · zer.after("srv", "save", 5000); 5초 뒤 한 번 · zer.stopTimer("srv", "tick");
 //                                · 같은 이름은 바꿈 · 10ms 이상 · 서버마다 256개 · 늦으면 한 번만 (몰아서 여러 번 넣지 않음) · 일 나누기: zer.receiveFor("srv", "timer") 를 쓰는 파일
 //
 // ── 서버 설정 serverSettings.json · 서버 데이터 (모니터) ──
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
-//     host "127.0.0.1" = 이 PC 만 · maxPacket = 패킷 (HTTP 본문 · 메시지) 최대 바이트 (0 = 16MB) · perSec = 보낸 곳마다 초당 새 접속 · 연결마다 초당 메시지 · maxClients = 동시 접속 · pfx = https · wss
+//     host "127.0.0.1" = 이 PC 만 · maxPacket = 패킷 (HTTP 본문 · 메시지) 최대 바이트 (0 = 16MB) · perSec = 보낸 곳마다 초당 새 접속 · 연결마다 초당 메시지 · maxClients = 동시 접속 · pfx (+ password) 또는 cert + key (PEM) = https · wss
 //     upnp = true: PortBreaker — 켤 때 공유기에 포트를 열고 (UPnP · 2시간 · 켜진 동안 다시) 끌 때 닫음 (EXE 만 · 통신사 NAT · 이중 공유기면 안 됨 · 진단 = jdh port · Dev. ☰ 「포트 열기」)
-//     jb · node · python · php 서버가 모두 읽음 (node · python · php 는 sdk/bridge 의 serve() · pfx 는 jb · node 만)
+//     jb · node · python · php 서버가 모두 읽음 (node · python · php 는 sdk/bridge 의 serve() · pfx · cert 는 jb · node 만)
 //   zer.start("srv");   serverSettings.json 대로 서버를 엶 (EXE 만) · zer.host · hostTls 도 port · pfx 를 뺀 지키기는 이 파일을 따름
 //   식 (dis 로 모니터를 직접 그릴 때): zer.clients("srv") 접속 수 · zer.ping("srv") 평균 핑 ms · zer.ping("srv", 연결번호) 그 접속 (-1 = 아직 모름 · 2초마다 잼)
 //     zer.conns("srv") → [[연결번호, "보낸 곳", 핑, "id"], …] · zer.stats("srv") → [["이름", 값], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
-//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients 로 막음) · s["queued"] · s["uptime"] (초) · s["port"] · s["tls"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients 로 막음) · s["static"] (zer.serve 가 보낸 파일) · s["queued"] · s["uptime"] (초) · s["port"] · s["tls"] · s["tlsReloads"] (인증서를 다시 읽은 횟수) · s["avgMs"] · s["p95Ms"] (최근 요청 1024 개의 평균 · 95% 가 이 안에 답함 · ms · 받은 때부터 답할 때까지) · s["slowMs"] · s["slowPath"] (가장 느렸던 것 · 200ms 를 넘으면 콘솔에 ⚠)
 //     · 모니터: jaw.setup("monitor.jb"); 로 띄운 파일에서 jaw.wait(500) 마다 읽어 dis 로 그림 (zer.receive 가 기다리는 동안에도 돎)
 //
 // ── 서버 콘솔 · 강퇴 · 밴 (EXE · server.bat 창 · node · python · php 도우미도) ──
@@ -567,9 +641,17 @@ run{
 //   db.items("log") as ("c");             쌓인 것 모두 → compound · 식: db.length("log") (쌓인 수)
 //   db.clear("log");                      그 모음을 모두 지움 (키 · 쌓인 것 · 파일)
 //
+// ── 일부만 · 한 칸만 (글이 많은 게시판 · 긴 기록) ──
+//   db.itemsRange("log", 시작, 개수) as ("c");   쌓인 것의 일부 → compound (번호는 1 부터 · 음수 = 뒤에서: -20, 20 = 마지막 20개)
+//   db.keysRange("users", 시작, 개수) as ("k");  키 목록의 일부 (넣은 차례)
+//   db.itemAt("log", 번호) as ("v");            쌓인 것 하나 (-1 = 마지막 · 없으면 기본값)
+//   db.update("posts", "123", "views", 값);     [["이름", 값], …] 꼴 값의 한 칸만 바꿈 (없으면 덧붙임 · 키가 없으면 새로 만듦)
+//   db.flush("log");                            지금까지 쓴 것을 디스크까지 확실히 (EXE · 보통은 안 써도 됨)
+//
 // ── 어디에 저장되나 ──
-//   EXE (jdh run · 서버 EXE · 게임 EXE): 실행 폴더의 data/<모음>.json (jdh run 은 build/jdh/run/<이름>_data/data · EXE 는 <EXE 이름>_data/data)
-//     · 쓸 때는 .tmp 에 쓴 뒤 바꿔 넣음 (쓰는 도중 꺼져도 깨지지 않게) · 파일이 깨졌으면 그 줄 오류
+//   EXE (jdh run · 서버 EXE · 게임 EXE): 실행 폴더의 data/<모음>.json + data/<모음>.log (jdh run 은 build/jdh/run/<이름>_data/data · EXE 는 <EXE 이름>_data/data)
+//     · 쓸 때마다 .log 에 한 줄만 덧붙임 (모음이 커도 빠름) · .log 가 .json 보다 커지면 .json 으로 합침 (.tmp 에 쓴 뒤 바꿔 넣음)
+//     · 쓰는 도중 꺼져도 마지막 한 줄만 잃음 · 파일 가운데가 깨졌으면 그 줄 오류
 //   웹 · HTML · APK: 그 기기의 브라우저 저장 공간 (프로젝트 이름마다 따로 · 지우면 사라짐)
 //   · 모음 이름은 글자 · 숫자 · _ · - (64자까지) · 값은 JSON 으로 한 번 돌려 넣음 (행렬 → 목록 · data → 16진수 글자)
 //   · 비밀번호는 그대로 넣지 말고 sha256Str(randomToken(16) + 비밀번호) 처럼 섞어서
@@ -646,6 +728,7 @@ run{
 //   dis.enableScreenScale();     다시 켜기 (기본은 켜짐)
 //   dis.setResol(720);          해상도 — 화면의 짧은 쪽을 그 단위 수로 (긴 쪽은 화면 비율대로 · 위치 · 크기 · 마우스 · displayX/Y 모두) · 0 = 화면에 맞춤 (기본) · 16 ~ 100000
 //   dis.setDisplayColor("#hex"); 디스플레이 색을 헥스코드로 설정 ("#000", "#1e90ff")
+//   dis.setVsync(bit); 화면 주사율 맞춤 (vsync) 켜기 · 끄기 (기본 true · false = jaw.setFps 만큼 그림 · HTML 은 브라우저 주사율 그대로) · oje.setVsync 도 같음
 //   dis.setFont("경로.ttf");      글자 오브젝트(dis.setText)의 글꼴을 바꿈 — 모든 글자가 새 글꼴로 (.ttf 만)
 //                                · 글꼴은 불러오기 · 끌어다 놓기로 프로젝트에 넣음 (파일 목록에서 누르면 미리보기)
 //                                · Magellan 을 쓰면 mag.importFile("fonts/a.ttf") save as ("a"); 로 붙인 이름도 됨: dis.setFont("a");
@@ -899,6 +982,28 @@ run{
 //                                  var compound call v = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 //                                  var compound call f = [[1, 3, 5], [3, 2, 5], [2, 4, 5], [4, 1, 5], [3, 1, 6], [2, 3, 6], [4, 2, 6], [1, 4, 6]];
 //                                  oje.setMesh([0, 0, 0], [1, 1, 1], "oct", v, f, "#ffd166");
+//   ── 부드러운 모델링 (0.9.8) — 아래 넷은 기본으로 부드러운 음영 · 크기로 늘림 · 같은 id 로 다시 하면 바꿈 ──
+//   oje.setShape([x, y, z], [크기 x, y, z], "id", "도형", 값, 색);
+//                                단위 상자 (-0.5 ~ 0.5) 안의 도형 · 값 = 숫자 하나 · [값, …] · 없으면 0 (빈 [] 는 쓸 수 없음 · 빠진 값은 기본)
+//                                cylinder [둘레 24] · cone [24] · pyramid [옆면 수 4] · capsule [둘레 12, 끝 비율 0.5] (크기 [1, 2, 1] 이면 끝이 둥긂)
+//                                torus [둘레 24, 관 둘레 12, 굵기 0.4] · hemisphere [12] (크기 y = x / 2 이면 반구) · wedge (쐐기 · 값 0)
+//                                icosphere [단계 0 ~ 4 · 2] (고른 삼각형 구) · stairs [계단 수 5] · tube [24, 두께 0.25] (속 빈 관)
+//                                arch [16, 두께 0.3] · roundbox [모서리 0.12, 둥근 칸 3]
+//                                · 면 = "id_1" … (cylinder 1 옆 · 2 위 · 3 아래 · wedge 1 빗면 … · roundbox 는 상자처럼 6 면)
+//   oje.setLathe([x, y, z], [크기], "id", [[반지름, 높이], …], 둘레 칸 (3 ~ 128), 색);
+//                                옆모양 선을 y 축 둘레로 돌려 만듦 (꽃병 · 병 · 체스 말) · 반지름 0 인 점 = 막힌 끝
+//   oje.setBlob([x, y, z], [크기], "id", [[x, y, z, 반지름], …], 촘촘함 (6 ~ 96), 색);
+//                                메타볼 — 공들이 녹아 이어진 모양 (값 = Σ r² / 거리² 이 1 인 곳이 표면) · 반지름이 음수면 그 자리를 파냄
+//                                · 공 좌표는 위치 기준 그대로 · 촘촘함이 클수록 매끈 · 느림 (애니메이션 24 ~ 44 · 정지 64 ~ 96)
+//                                · 같은 id 로 다시 부르면 모델 자리에 내용만 바꿈 → 프레임마다 불러 애니메이션 (메모리 안 쌓임 · 예제 metaball · slime)
+//   oje.setSurface([x, y, z], [크기], "id", 꼭짓점, 면, 색);
+//                                직접 만든 다각형 — setMesh 와 같지만 면 하나에 꼭짓점 3 개 이상 (n 각형) · 모두 한 면 "id_1" · 상자 감기 텍스쳐
+//   oje.setSmooth("id", 단계);       -1 = 평평한 면 · 0 = 부드러운 음영 · 1 ~ 4 = 세분화 (둥글게 · 단계마다 면 4 배 · 모든 모델에 됨)
+//                                · 모서리가 60 도보다 꺾인 곳은 날카롭게 남음 (원기둥 위 테두리 등)
+//   oje.setFaceCurve("id", 면, 높이, 이징);   (0.9.8) 면을 곡선으로 부풀림 — 면 = 1 부터 (setSurface · setMesh 는 적은 차례 · 큐브는 id_1 ~ 6 과 같음 · 0 = 모든 면) · 높이 = 법선 쪽 (음수 = 오목하게)
+//                                · 이징 = moveEase 와 같은 번호로 곡선 모양: 0 곧게 (뿔) · 1 in-out (종) · 2 in (뾰족) · 3 out (둥근 지붕) · 4 sin in-out · 5 sin in · 6 sin out (반구 비슷)
+//                                · 모서리는 그대로 (이웃 면과 틈 없음) · 가운데로 갈수록 둥글게 · 여러 번 부르면 겹침 · 평평이었으면 부드러운 음영으로 · 모양을 새로 만드는 명령 (프레임마다 부르지 않음)
+//                                예) oje.setCube([0, 0, 0], [1, 1, 1], "pillow", "#e07050"); oje.setFaceCurve("pillow", 0, 0.3, 1);   // 쿠션
 //   oje.setModel([x, y, z], [크기 x, y, z], "id", "모델");
 //                                .obj · .gltf · .glb · .stl · .ply 파일 — "모델" = mag.importFile("ship.obj") save as ("ship"); 의 이름 또는 프로젝트 안 경로 ("models/ship.glb")
 //                                · .mtl 의 재질마다 면 "id_1" … (Kd = 색 · map_Kd = 텍스쳐 · 그림은 프로젝트에 같이 넣음) · 재질이 없으면 "id_1" 하나
@@ -1381,7 +1486,9 @@ run{
 //                                       · 도는 중에 또 부르면 그 목표에서 더
 //   yun.cam.이름.lookAt("모델 id");     그 모델 (또는 [x, y, z]) 을 봄 — 눈은 그대로 · 따라가기는 풀림
 //   yun.cam.이름.follow("모델 id");     그 모델을 따라감 — 매 프레임 그 모델을 가운데에 두고 같은 거리 · 같은 방향 (면 id 면 그 모델 · UI 는 안 됨)
-//   yun.cam.이름.followOut();           따라가기 그만
+//   yun.cam.이름.followOut();           따라가기 · followObj 그만
+//   yun.cam.이름.followObj("id");       그 오브젝트의 피벗 (jook.setCenter) 이나 KefRame 포인트를 계속 봄 — 눈은 그대로 · 코드 · 물리 · 애니메이션으로 움직여도 따라 봄
+//   yun.followObj("id");                같은 뜻 · 메인 카메라 (yun.followOut(); 으로 풀기 · lookAt · follow · rotateCam · orbit 로 다른 것을 봐도 풀림)
 //   yun.cam.이름.setFov(도);            시야각 (5 ~ 170 · 처음 50)
 //   yun.cam.이름.orbit(좌우, 위아래, 거리);
 //                                       보는 곳을 가운데로 둘레를 돎 (oje.orbitCamera 와 같은 뜻 · 그 카메라에)
@@ -1429,6 +1536,10 @@ run{
 //   jook.setTrigger([x, y, z], [가로, 높이, 깊이], "id", hold);
 //                                    부딪히지 않는 판정 상자 — 다른 몸이 겹치면 obj.id.IsTrigged = 1 · obj.id.TriggedId = 그 id
 //                                    · hold false = 겹친 동안만 1 · true = obj.id.IsTrigged = 0; 으로 풀 때까지 1
+//   jook.setPolygon("id", "hull" | "mesh");   (0.10.1) 3D 모델 모양 그대로의 움직이지 않는 몸 — "hull" = 볼록 껍질 (빠름)
+//                                    · "mesh" = 삼각형 그대로 (오목한 곳 · 굴 · 다리 아래도 · 느림) · 모델을 옮기거나 돌리면 따라감
+//   jook.setPolyTrigger("id", "hull" | "mesh", hold);
+//                                    같은 모양의 판정 몸 — 부딪히지 않고 obj.id.IsTrigged · TriggedId 만 (setTrigger 와 같음)
 //
 // ── 움직임 ─────────────────────────────
 //   jook.setVelocity("id", [x, y, z]); 속도 · jook.setVelocityX / Y / Z("id", 값) 은 한 축만
@@ -1439,6 +1550,7 @@ run{
 //   jook.setAnchorObj("id", true);    코드로만 움직이는 몸 — 물리가 옮기지 않고 (중력 · 부딪힘 X) setModelPos · moveEase 로 옮긴 빠르기로
 //                                    다른 몸을 밀고 실어 나름 (발판 · 문 · 승강기) · false = 풀기 (그 빠르기로 이어서 움직임)
 //   jook.setGravity(배율);            중력 배율 — 1 = 9.8 단위/초² (처음) · 0 = 무중력 · 음수 = 위로
+//   jook.setOccludedStatic(true);     카메라에서 벽 (움직이지 않는 상자) · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 — 가린 몸끼리 · 가린 몸과 보이는 몸 사이는 계산하지 않아 빠름 (처음 true · 끄려면 false · 가운데와 윗면이 둘 다 막히면 가림 · 공 · 폴리곤은 가리개가 아님)
 //   jook.setBoxVisible(true);         몸 테두리 보이기 (초록 · 트리거는 노랑)
 //
 // ── 머티리얼 · 무게 중심 (회전 물리) ──
@@ -1626,6 +1738,10 @@ run{
 //   fl.setAutoSimplify(거리);        거리 단순화 (모든 액체 · 기본 25 · 0 = 끔): 카메라에서 액체 상자까지 거리 넘으면 한 단계 (particle → height → visual)
 //                                    · 2 배 넘으면 두 단계 아래 · 거리의 0.9 배 안으로 오면 돌아옴
 //   fl.setAutoSimplify("id", 거리);  그 액체만 (전체 값보다 먼저 · 0 = 그 액체는 끔)
+//   fl.setClarity("id", 보이는거리);  유체 투명도 (0 = 끔 · 기본 0): 물속을 지난 길이 L 만큼 물색으로 흐려집니다 (1 − e^(−3L/거리) · 거리만큼 지나면 95 %)
+//                                    · 물 위에서 보면 얕은 곳은 바닥이 비치고 깊을수록 물색 · 물속에 들어가면 물속 안개 (배경도 물색) · 물 밖은 굴절 창 안으로만 보임
+//                                    · 수면은 비스듬히 볼수록 덜 비침 (프레넬) · GL 은 픽셀마다 · 기본 그리기는 꼭짓점마다 (큰 면은 물가에서 잘게 나눠 근사)
+//                                    · 예: examples/forest 의 호수 (fl.setClarity("lake", 25))
 //   fl.mode("id")                    값 · 지금 쓰는 방식 (string · 거리 단순화 뒤 · 없으면 "")
 //   · 크기 0 (붓기로만 채우는 액체) 은 늘 particle · height · visual 의 fl.count = 부피 ÷ 간격³ + 날고 있는 물방울 (particle 과 같은 셈)
 //   · height · visual 은 입자 수 한도가 없습니다 (큰 호수도 됨) · height 의 계산 격자는 거칠고 그림은 곱게 나눠 매끈하게 그립니다
@@ -1732,7 +1848,7 @@ run{
 //
 // ── 안 되는 PC ──────────────────────────
 //   OpenGL 3.3 이 안 되거나 GPU 창을 만들 수 없으면 원래 그리기로 그대로 실행됩니다 (오류 없음 · --log 에 이유를 남김).
-//   HTML · APK (jdh build html · apk) 와 JawBreaker Lite 는 원래 그리기 그대로입니다 (glm.setGL 은 무시됨).
+//   HTML · APK (jdh build html · apk) 는 WebGL2 로 GPU 3D 를 그립니다 (WebGL2 가 없는 브라우저는 원래 그리기). JawBreaker Lite 는 원래 그리기 그대로입니다 (glm.setGL 은 무시됨).
 //   메모리를 20 ~ 60 MB 더 씁니다 (그래픽 드라이버).
 //
 // ── 예 ────────────────────────────────
@@ -1742,5 +1858,352 @@ run{
 //       glm.setGL();
 //       oje.setDisplay();
 //       oje.setupObject();
+//   }
+```
+
+## 부록 · KefRame
+
+```jb
+// KefRame — 키프레임 · 애니메이션 · 뼈 (읽기 전용 설명서 · wakppuBall 의 하위 라이브러리)
+// 오브젝트를 키프레임 경로로 움직이고, 묶음 (파트) 을 시간 (ms) 에 맞춰 돌리고 · 옮기고 · 늘리는 애니메이션을 만듭니다.
+// ※ ModelList 플러그인이 필요합니다 — 키프레임 목록 · 초록 경로 · 아래 애니메이팅 사이드바 (타임라인) 가 플러그인에 있습니다.
+//   플러그인 없이도 실행 (EXE · HTML · APK) 은 되지만, 자리 · 시각을 손으로 모두 적어야 해서 일이 매우 많습니다.
+//
+// ── 사용 ───────────────────────────────
+//   Use DisPlayer call dis;     (또는 Use obJector call oje;)
+//   Use wakppuBall call wak;    KefRame 은 wakppuBall 의 하위 — 둘 다 있어야 함
+//   Use KefRame call kef;
+//   2D = [x, y] · 3D = [x, y, z] · 모든 명령은 기다리지 않음 (줄이 바로 다음으로)
+//
+// ── 포인트 · 키프레임 ───────────────────
+//   dis.setPoint([x, y], "id");            2D 포인트 (보이지 않음 · 다시 쓰면 옮김)
+//   oje.setPoint([x, y, z], "id");         3D 포인트 (원래 꼴 oje.setPoint("id", [x, y, z]) 도 됨)
+//   kef.setKeyFrame("id");                 포인트를 키프레임으로
+//   kef.setMiddlePoint(["a", "b"], [x, y(, z)], "id");   a 와 b 사이에 키프레임을 하나 끼움 (포인트도 같이 만듦)
+//   kef.setCurve(["a", "b", "c"], n);      세 키프레임을 지나는 곡선 y = A + B(x − C)ⁿ
+//                                    · 1 = 원 (원호) · 2 이상 = n차 곡선 · −1 = 유리곡선 · 소수 = 무리곡선 · 0 = 오류
+//                                    · 3D 는 세 점이 이루는 평면 안에서 (y = 위쪽을 그 평면에 비춘 쪽) · 그런 곡선이 없으면 오류
+//
+// ── 경로 ───────────────────────────────
+//   kef.setObjKef(["k1", "k2", …], "objid", "routeid");
+//                                    오브젝트를 경로에 묶음 — 오브젝트는 첫 키프레임에서 지금 자리만큼 떨어진 채 따라감
+//                                    · 코드 · 충돌로 오브젝트를 옮겨도 키프레임은 그대로 (떨어진 만큼은 남음)
+//   kef.outObjKef("routeid");              경로를 풂
+//   kef.moveasKef("objid", "routeid", 빠르기, 이징(, "도착 키프레임"));
+//                                    경로를 따라 움직임 — 빠르기 = 경로 접선 방향의 단위/초 (음수 = 거꾸로) · 이징 = moveEase 의 0 ~ 6
+//                                    · 도착을 빼면 끝 (거꾸로면 처음) 까지
+//   kef.telePortObj("objid", "kfid");      그 키프레임 (+ 떨어진 만큼) 으로 바로
+//   kef.setObjAnchored("id");              고정 — 물리로 움직이지도 영향받지도 않음 (경로 · 애니메이션은 움직임) · kef.outObjAnchored("id") = 풂
+//
+// ── 애니메이션 (시간 동기 · ms) ───────────
+//   kef.setAnim("objid", "animid");        그 오브젝트 (보통 묶음) 가 받는 애니메이션
+//   kef.setPoint("pointid", "animid", ms); 시각 점 (애니메이션 안의 ms · 서버 시각 아님)
+//   kef.setPointMovement("파트", ["p1", "p2"], type, …, 이징);   p1 → p2 사이의 움직임 (값은 모두 절대값 · 끝값)
+//       1 위치:  kef.setPointMovement("파트", ["p1", "p2"], 1, [시작], [끝], 이징);
+//       2 회전:  kef.setPointMovement("파트", ["p1", "p2"], 2, "축", 각도, 라디안bit, 이징);   축 = "X" · "Y" · "Z" 또는 벡터 id
+//       3 크기:  kef.setPointMovement("파트", ["p1", "p2"], 3, [시작], [끝], 이징);
+//       4 피벗:  kef.setPointMovement("파트", ["p1", "p2"], 4, [시작], [끝], 이징);   돌리는 중심 (파트 안 자리 · 처음 = jook.setCenter)
+//   kef.playAnim("objid", "animid");       재생 (끝에 닿으면 그 자세로 멈춰 있음 — stopAnim 까지)
+//                                    · 도는 중에 setSpeed 로 방향을 바꿔 다시 playAnim 하면 처음으로 튀지 않고 지금 자리에서 거꾸로 (같은 방향이면 처음부터 다시)
+//   kef.stopAnim("objid"(, "animid"));     멈춤 (animid 를 빼면 전부)
+//   kef.setSpeed(빠르기, "id");            id = 애니메이션 id 또는 파트 id · 1 = 그대로 · 음수 = 거꾸로
+//   kef.copyAnimTo("animid", "objid");     같은 애니메이션을 다른 오브젝트에
+//                                    ⚠ 파트 id 를 맞추는 것은 사용자의 몫 — 파트 이름이 다르면 원하지 않는 동작이 나옵니다
+//   kef.setAnimAnchor("objid", "animid", "파트");   애니메이션 중 그 파트는 가변체 (wak) 출렁임을 받지 않음 (팔을 들어도 손이 처지지 않게)
+//   kef.setClearMotion("animid");          (0.9.10) 모션 클리닝 — 재생할 때 키에서 꺾이는 빠르기 · 이음새 · 짧은 떨림을 부드럽게 (앞뒤 120 ms 를 평균)
+//                                    · 처음 · 끝 자세는 그대로 · 원본 키는 바뀌지 않음 · 카메라 애니메이션 (cam.*) 에도 됨
+//   kef.offClearMotion("animid");          모션 클리닝 끔 (원래 키 그대로)
+//   · 파트 id = "묶음.부분" (예: ParkHakDong.Head · ragDoll.1) — '.' 뒤의 id 로 오브젝트를 찾음 · 파트가 묶음이면 그 안을 모두 함께
+//   · 값의 틀 = setAnim 때의 자리 — 오브젝트가 물리 · 코드로 움직이면 틀도 따라감
+//   · 두 애니메이션이 같은 파트를 움직이면 나중에 시작한 쪽이 이김
+//
+// ── 카메라 키프레임 (YunMint · 0.9.8) ──
+//   kef.setAnim("cam.이름", "animid");     YunMint 카메라가 받는 애니메이션 (yun.setUpCam(); 뒤 · "cam.default" = 처음 카메라)
+//   파트는 "cam.이름" 하나 — type 1 = 눈 자리 [x, y, z] · 2 = 돌림 ("X" 위아래 · "Y" 좌우 · "Z" 기울임 · 재생을 시작할 때의 방향 기준)
+//                           3 = 배율 ([배율, 배율, 배율] · 첫 칸) · 4 = 보는 곳 [x, y, z] (있으면 돌림 대신)
+//   kef.playAnim("cam.이름", "animid");  ·  kef.stopAnim · kef.setSpeed · kef.event("cam.이름") 도 같음 (포즈는 없음)
+//   · 끝에 닿으면 그 자리에 멈춤 — 그 뒤 yun 명령으로 더 움직일 수 있음 · followObj 가 켜져 있으면 보는 방향은 followObj 가 이김
+//
+// ── 포즈 ───────────────────────────────
+//   kef.setPose("objid", "animid", ms) as ("poseid");   그 시각의 각 파트 (피벗 · 위치 · 돌림 · 크기) 를 저장
+//   kef.loadPose("objid", "poseid") for ms;              ms 동안 그 포즈로 (for 를 빼면 바로)
+//
+// ── 뼈 ─────────────────────────────────
+//   kef.setBone("부모 파트", "자식 파트"(, 강도));   두 피벗 사이를 뼈로 — 자식이 부모의 움직임을 강도만큼 따라감
+//                                    · 1 = 안 구부러짐 (처음) · 0 = 뼈 없음 · 사이 = 그만큼 휨
+//                                    · 자식이 가변체 (wak.setDeformable) 이고 wak.addBone 뼈가 있으면: 강도가 1 보다 작아 생긴 관절의 틈만큼
+//                                      그 뼈들을 끎 (관절에 가까울수록 많이) — 뿌리는 부모에 붙고 몸은 휨 (그동안 wak.moveBone 값은 덮어씀)
+//                                    · 뼈 = 계층: 애니메이션이 없어도 코드로 부모를 옮기거나 돌리면 (oje.setModelPos · setRotation · rotateObj · moveModel) 자식이 강도만큼 따라옴
+//                                      (자식이 묶음이면 안의 것 전부 · 충돌은 그대로 묶음 하나 · ModelList 노드 칸에도 부모 아래로 보임)
+//
+// ── 물리 ───────────────────────────────
+//   · 애니메이션이 도는 동안 (stopAnim 까지) 그 묶음은 움직이는 다른 몸을 밀기만 하고 밀려나지 않음
+//   · 고정된 몸 (jook.setAnchor 등) 에 닿으면 묶음 전체가 밀려남 — 뼈에 묶인 파트가 부모까지 끌고 감
+//   · 크기 (type 3) 는 충돌 크기 (상자 · 공) 에도 반영됨
+//
+// ── 벡터 (회전 축) ──────────────────────
+//   kef.setVector([x, y(, z)], "vid");             직접
+//   kef.setVectorBy(["p1", "p2"], "vid");          두 포인트 (p1 → p2)
+//   kef.setVectorOf("파트", "up" | "front" | "right", "vid");   그 파트의 위 · 앞 · 오른쪽 (파트가 돌면 따라감)
+//   kef.vec.vid.X   (Y · Z)  → float    벡터의 성분 (읽기 전용)
+//   kef.outVector("vid");                          지움
+//
+// ── 이벤트 ─────────────────────────────
+//   kef.event("objid")   → string    지난 포인트 · 키프레임 id 를 하나씩 꺼냄 (없으면 "") — 경로는 움직이는 오브젝트, 애니메이션은 받은 오브젝트
+//
+// ── 예 ─────────────────────────────────
+//   kef.setAnim("ParkHakDong", "wave");
+//   kef.setPoint("w0", "wave", 0);
+//   kef.setPoint("w1", "wave", 400);
+//   kef.setPointMovement("ParkHakDong.Arm_R", ["w0", "w1"], 2, "Z", 150, false, 1);
+//   kef.setBone("ParkHakDong.Arm_R", "ParkHakDong.Fore_R");
+//   kef.playAnim("ParkHakDong", "wave");
+//   if [kef.event("ParkHakDong") == "w1"]{ … }
+//
+// ── 아직 ───────────────────────────────
+//   래그돌 · 기록 · 루트 모션 · glTF 스킨 · IK 는 다음에 · Lite (웹 판) 에는 아직 없음
+```
+
+## 부록 · PageJaw
+
+```jb
+// PageJaw — 웹페이지 만들기 내장 라이브러리 (읽기 전용 설명서) · 위에서 아래로 쌓는 스크롤 페이지 (0.10.0a)
+//   Use PageJaw call pj;
+//
+// ── 블록 쌓기 (run{} 안 · 부른 차례대로 위에서 아래로) ──
+//   pj.addTitle("id", "제목");                 큰 제목
+//   pj.addText("id", "글");                    문단 (긴 글은 칸 너비에 맞춰 줄을 바꿈)
+//   pj.addImage("id", "그림.png", 너비);        프로젝트 안의 그림 (너비 px · 0 = 원래 크기 · 칸보다 크면 칸에 맞춤)
+//   pj.addLink("id", "글", "https://…");       누르면 브라우저로 주소를 엶
+//   pj.addButton("id", "글");                  단추 → 식 pj.isClicked("id") 로 확인
+//   pj.addSpace(높이);                         빈 칸 (px · 4000 까지 · id 없음)
+//   pj.addCanvas("id", [너비, 높이]);          게임 화면 칸 (16 ~ 4096 px · 페이지에 하나만)
+//   · 페이지 칸의 너비는 720 px (가운데 정렬) · id 는 페이지 안에서 겹치면 안 됨
+//
+// ── 바꾸기 ──
+//   pj.setText("id", "새 글");                 제목 · 글 · 링크 · 단추의 글을 바꿈 ("%변수%" 그대로 됨)
+//   pj.setColor("id", "#e5534b");              글자색 (단추는 바탕색) · "#rgb" 나 "#rrggbb"
+//   pj.removeItem("id");                       그 블록을 뺌 (없으면 아무 일도 없음)
+//   pj.clearPage();                            모두 지움
+//   pj.setPageTitle("탭 제목");                창 · 브라우저 탭의 제목
+//   pj.setPageColor("#배경", "#글자");          페이지 바탕색과 기본 글자색
+//   pj.scrollTo("id");                         그 블록이 보이게 스크롤
+//
+// ── 식 (값) ──
+//   pj.isClicked("id")    단추가 눌렸으면 1 (읽으면 한 번 지움 · 여러 번 누르면 그 횟수만큼 1)
+//   pj.viewingX · pj.viewingY   (float) 지금 보는 자리 · 처음 (맨 위 · 왼쪽) = 0, 0 · 한 화면 (창 너비 · 높이) = 1
+//                                예: 0.5 = 반 화면 내려옴 · 2 = 두 화면 내려옴
+//   pj.pcdX · pj.pcdY     (int) 페이지 좌표 (pcd) — 페이지 맨 위 · 왼쪽 = 0 · 오른쪽 · 아래로 px 가 커짐 · 보는 곳의 왼쪽 위
+//
+// ── 게임 화면 칸 (addCanvas) ──
+//   · 블록이 하나라도 있으면 페이지 모드 — DisPlayer · Canvas · obJector 화면은 addCanvas 칸 안에만 그려짐 (칸이 없으면 게임 화면 없음)
+//   · 칸 안의 좌표 · can.MouseX · Y 는 보통 게임 화면과 같음 (칸 가운데 = 0, 0)
+//
+// ── 페이지 좌표 (pcd) ──
+//   게임 좌표와 다른 좌표 체계 — 페이지 맨 위 · 왼쪽이 0, 0 이고 아래로 갈수록 y 가 커지는 정수 px
+//   · Emulator 편집 칸의 「페이지 좌표」 체크 · LayerCake / ModelList (2D) 보기 메뉴의 「페이지 좌표」 로 오브젝트 위치를 페이지 좌표로 보고 고침
+//     (표시 · 편집만 바뀜 · 코드에 적히는 값은 게임 좌표 그대로) · PageJaw 의 addCanvas 가 있는 2D 게임에서만
+//
+// ── 어디서 어떻게 보이나 ──
+//   EXE · Dev. ▶ : 창 안에 같은 배치로 그림 · 휠 · 끌기 · 스크롤 막대로 내림
+//   HTML (jdh build html) · APK : 진짜 HTML 요소 (글자 선택 · 복사 · 브라우저 스크롤)
+//   Lite (웹 판) : HTML 과 같음
+//
+// ── 예 ──
+//   Use jawbreaker call jaw;
+//   Use PageJaw call pj;
+//   run{
+//       pj.addTitle("t", "내 블로그");
+//       pj.addText("a", "안녕하세요. 아래에서 바로 게임을 해 볼 수 있습니다.");
+//       pj.addCanvas("game", [480, 270]);
+//       pj.addButton("like", "♥ 좋아요 0");
+//       var int call n = 0;
+//       loop [1]{
+//           if [pj.isClicked("like")]{ n = n + 1; pj.setText("like", "♥ 좋아요 %n%"); }
+//           jaw.wait(30);
+//       }
+//   }
+```
+
+## 부록 · Terra
+
+```jb
+// Terra — 지형 내장 라이브러리 (obJector 의 하위 · 읽기 전용 설명서) · 높이 + 겹 텍스쳐 · jook 충돌 (0.10.1)
+//   Use obJector call oje;
+//   Use Terra call tra;          (obJector 를 먼저 Use · 3D 만 · Lite 에는 없음)
+//
+// ── 만들기 (pos = 지형 상자의 가운데 · 크기 [가로, 높이, 깊이] · 같은 id 로 또 부르면 새로 만듦) ──
+//   tra.setTerrain(pos, [w, h, d], "id", "높이.png");          회색 그림 = 높이 (검정 = 바닥 · 흰색 = 맨 위) · 8 · 16 비트 · 그림 크기 = 격자 (한도 넘으면 줄임)
+//   tra.setTerrainNoise(pos, [w, h, d], "id", [칸x, 칸z], 씨앗, 거칠기);   펄린 잡음 언덕 (칸 1 ~ 한도 − 1 · 거칠기 0 ~ 1 · 같은 씨앗 = 같은 땅)
+//   tra.setTerrainFlat(pos, [w, h, d], "id", [칸x, 칸z]);      평평한 땅 (높이 0 = 상자 바닥) — 아래 붓으로 깎고 쌓음
+//   tra.setTerrainLimit(n);                  한 변의 꼭짓점 (= 높이 그림 픽셀) 수 한도 (17 ~ 4097 · 기본 1025 · 그 뒤에 만드는 지형부터 · 클수록 메모리 · 그리기 부담)
+//
+// ── 코드로 깎기 ([x, z] = 세계 좌표 · 반지름 안에서 가운데가 가장 세고 가장자리로 부드럽게 줄어듦) ──
+//   tra.raise("id", [x, z], 반지름, 양);        올림 (음수 = 내림) · 상자 높이 밖으로는 안 나감
+//   tra.flatten("id", [x, z], 반지름, y);       세계 높이 y 쪽으로 평평하게
+//   tra.smooth("id", [x, z], 반지름, 세기);     둘레와 평균 (세기 0 ~ 1)
+//   tra.setHeight("id", [x, z], y);            가장 가까운 꼭짓점 하나의 높이 (세계 y)
+//
+// ── 텍스쳐 겹 (1 ~ 8 · 겹 1 = 바탕) ──
+//   tra.addLayer("id", 번호, "그림.png", 반복);          반복 = 그림 한 장이 덮는 세계 단위
+//   tra.setLayerRule("id", 번호, [y0, y1], [경사0, 경사1]);   세계 높이 y0 ~ y1 · 경사 (도 · 0 = 평지 · 90 = 벽) 안에서 그 겹이 덮음 (가장자리는 부드럽게 · 번호가 큰 겹이 위)
+//   tra.setSplatMap("id", "splat.png");        R G B A = 겹 1 ~ 4 의 몫 (지형 전체에 늘림 · 규칙 위에 덮음)
+//   tra.paint("id", 번호, [x, z], 반지름, 세기);   그 겹을 칠함 (세기 0 ~ 1 · 맨 위에 덮음)
+//   tra.setTerrainColor("id", "#7a6a50");      겹이 없을 때의 색 (그림을 못 읽은 겹도 이 색)
+//
+// ── 심기: 나무 · 덤불 · 바위 (흩뿌리기 · 0.10.1) ──
+//   tra.addScatter("id", "종류", 모델, 개수, 씨앗);   모델 = 기본 모델 "pine" (소나무) · "oak" (활엽수) · "bush" (덤불) · "rock" (바위)
+//                                    · 현실적인 나무 "realoak" (참나무) · "realbirch" (자작나무) · "realpine" (소나무) · "realbush" (덤불)
+//                                      = 갈라지는 가지 + 나무껍질 · 잎 텍스쳐 (내장 에셋) · 가까우면 자세히 (~2400 삼각형) · 멀면 간단한 판 · 아주 멀면 8 방향에서 미리 그린 그림 한 장 (삼각형 2 개 · 내장 나무 · 덤불 · 바위 · 눕히지 않은 것만)
+//                                    · 3D 모델 id (그 크기 · 색 · 텍스쳐를 본뜸) · 모델 파일 (.obj · .gltf · .glb · .stl · .ply)
+//                                    · 개수 0 ~ 5000 · 같은 씨앗 = 늘 같은 자리 · 같은 종류로 또 부르면 다시 심음
+//                                    · 심은 것은 보통 3D 모델 — id = <지형>_<종류>_<번호> (예: land_pine_3) · 기본 모델은 색이 조금씩 다름
+//                                    · 심은 것은 면 오브젝트 (id_1 …) 를 따로 만들지 않음 — 면 색 · 텍스쳐는 같은 종류끼리 함께 씀 (메모리 절약 · 하나만 칠하려면 oje.setModel 로 따로 만든 모델을 씀)
+//   tra.setScatterRule("id", "종류", [y0, y1], [경사0, 경사1], [배율0, 배율1]);
+//                                    세계 높이 · 경사 (도) 안에만 심고 크기는 배율 사이에서 고름 → 바로 다시 심음 (처음 = 높이 전부 · 경사 0 ~ 35 · 배율 0.8 ~ 1.2)
+//   tra.setScatterCollider("id", "종류", 종류);   0 없음 · 1 단순화 (상자 하나 · 처음) · 2 약한 단순화 (높이별 상자 여러 개)
+//                                    · 3 사실화 (볼록 껍질 · jook.setPolygon "hull") · 4 극사실화 (삼각형 그대로 · "mesh") — 모두 움직이지 않는 몸
+//                                    · 현실적인 나무 (real…) 의 콜라이더는 줄기만 (잎 · 곁가지는 지나감)
+//   tra.plant("id", "종류", [x, z]);        그 자리에 하나 더 (규칙과 상관없이 · 땅 높이에 맞춤)
+//   tra.clearScatter("id", "종류");         그 종류를 모두 지움
+//   tra.clearArea("id", [x, z], 반지름);   공터 — 그 안의 흩뿌린 것 (모든 종류) 을 지우고 풀을 없앰 (가장자리 부드럽게) · 뒤에 addScatter · setScatterRule 로 다시 심어도 비워 둠 (plant 는 그대로 심음) · 집 · 길 · 마당 자리에
+//
+// ── 오브젝트로 깎기 (0.10.1) ──
+//   tra.polyBrush("id", "오브젝트", "종류", [폭, 값], 부드러움, "곡선");
+//                                obJector 3D 오브젝트 (상자 · 구 · setShape · 모델 무엇이든) 의 모양으로 지형을 바꿈 — 위에서 내려다본 발자국 안은 오브젝트 면에 맞추고 둘레는 비탈로 이음
+//                                · "cut"   파기: 땅을 오브젝트 밑면까지 내림 (웅덩이 · 굴 입구 · 길 파기) — 값 = 더 깊이
+//                                · "fill"  쌓기: 땅을 오브젝트 윗면까지 올림 (둔덕 · 둑 · 단) — 값 = 더 높이
+//                                · "seat"  앉히기: 땅을 밑면에 꼭 맞춤 = 높은 쪽은 깎고 낮은 쪽은 쌓음 (산비탈 집터 · 기운 길 · 다리 끝) — 값 = 위아래로 옮김
+//                                · "stamp" 찍기: 오브젝트 두께 × 값 만큼 땅에 더함 (음수 = 뺌 · 바위 자국 · 글자 · 무늬)
+//                                · "set"   맞추기: 땅을 오브젝트 윗면에 꼭 맞춤 = 모자란 곳은 채우고 넘치는 곳은 깎음 (블럭 모양 그대로 땅 만들기 · 성벽 · 돌계단 · 평평한 마당) — 값 = 위아래로 옮김
+//                                · 폭 = 둘레 비탈 폭 (세계 단위) · 부드러움 0 ~ 1 = 폭에 곱함 — 0 은 비탈 없이 직각 (계단 · 블록 모양) · 1 은 폭 전부를 곡선으로
+//                                · 곡선 = 비탈 모양: "linear" 곧게 · "smooth" S 자 (위아래 둥글게) · "in" 가장자리 쪽이 완만 · "out" 바깥 쪽이 완만 · "round" 둥근 어깨
+//                                · 발자국 안의 흩뿌린 것 (나무 · 바위) 은 지우고 · 비탈 위의 것은 땅을 따라 옮김 · 오브젝트는 그대로 남음 (필요 없으면 oje.removeObj)
+//                                · 예) oje.setCube([x, y, z], [12, 0.2, 10], "pad", "#fff"); tra.polyBrush("land", "pad", "seat", [7, 0], 1, "smooth"); oje.removeObj("pad");
+//
+// ── 내장 에셋 (0.10.1) ──
+//   그림 경로 자리에 "terra/<이름>.png" 를 쓰면 파일 없이 엔진이 만든 그림을 씀 (addLayer · addGrass · 모델 텍스쳐 등 그림을 받는 곳 어디나)
+//   · 프로젝트에 같은 경로의 파일이 있으면 그 파일이 먼저 · 256 × 256 · 지형 그림은 이음매 없음
+//   지형: grass (풀밭) · dirt (흙) · mud (진흙 · 자갈) · sand (모래 물결) · rock (금 · 이끼) · snow (눈) · gravel (자갈) · forest (낙엽 덮인 숲 바닥)
+//   나무: bark (나무껍질) · birchbark (자작나무 껍질) · leaves (잎 묶음 · 투명) · birchleaves · needles (바늘잎)
+//   풀: blade (풀잎 묶음 · 투명)
+//   구조물: logs (가로 통나무 4 줄) · planks (세로 널빤지) · shingles (너와 지붕 · 이끼) · stone (막돌 + 회반죽) — 한 장 = 1.4 단위쯤 · 텍스쳐는 되풀이되지 않으므로 면을 칸으로 나눠 입힘 (mag.importFile("terra/logs.png") save as ("terra/logs.png"); 로 이름을 붙인 뒤 mag.setObjTexture("id_k", …) · 예제 cabin)
+//   예: tra.addLayer("land", 1, "terra/grass.png", 6);
+//
+// ── 풀 (0.10.1) ──
+//   tra.addGrass("id", 겹, "풀.png", 촘촘함, [키0, 키1]);   그 겹이 덮은 만큼 풀이 자람 · "" = 기본 풀잎 · 촘촘함 = 1 제곱 단위마다 포기 수 (0 ~ 50 · 0 = 뺌)
+//   · 절벽 · 벽면에도 풀이 남: 포기 수는 위에서 본 넓이가 아니라 겉면 넓이로 셈 · 가파른 곳의 풀잎은 벽 바깥쪽으로 기울어 자람 (tra.paint 로 벽에 겹을 칠하면 됨)
+//                                    · 풀 그림은 아래가 뿌리 · 투명한 곳은 비침 · 같은 겹으로 또 부르면 바꿈 (겹마다 하나 · 8 개까지)
+//   tra.setGrassWind("id", [dx, dz], 세기);   바람 방향 · 세기 0 ~ 1 (0 = 멈춤)
+//   tra.setGrassRange("id", 거리);          빽빽한 풀 거리 (처음 50) — 그 너머 GL 8 배 · 기본 그리기 3 배까지 멀수록 포기를 줄이고 넓게 그려 땅을 덮은 채 보임 (끝 15% 에서 사라짐 · 프레임 한도를 넘으면 빽빽한 거리가 저절로 줄어들고 · 남으면 끝까지 늘어남) · 풀이 자라는 겹의 땅은 풀잎 색 쪽으로 칠해짐 · 풀이 일정 이상 덮인 땅은 빽빽한 거리의 0.5 → 2 배 사이에서 점점 풀색으로 (멀리서도 풀밭)
+//   tra.setGrassColor("id", 겹, "#색");      그 겹의 풀 전체 색 (곱하기 · "#ffffff" = 그림 그대로) · 땅 색도 따라감
+//   tra.setGrassHeight("id", 겹, [키0, 키1]);  그 겹의 풀 키를 바꿈 (위치 단위 · 이미 난 풀도 바로)
+//   tra.tintGrass("id", [x, z], 반지름, "#색", 세기);   그 자리 풀만 색 쪽으로 (세기 0 ~ 1 · 가장자리는 부드럽게 · "#ffffff" = 되돌림)
+//   tra.scaleGrass("id", [x, z], 반지름, 배율);         그 자리 풀만 키 배율 쪽으로 (0 = 풀 없음 · 1 = 그대로 · 4 까지)
+//   · 풀은 그리기만 (부딪히지 않음) · 한 화면에 GL 16000 포기 · 기본 그리기 3000 포기까지 (가까운 곳부터)
+//
+// ── 식 (값) ──
+//   tra.heightAt("id", [x, z])    (float) 그 자리의 땅 높이 (세계 y · 지형 밖은 가장자리 값)
+//   tra.slopeAt("id", [x, z])     (float) 그 자리의 경사 (도)
+//   tra.scatterCount("id", "종류")   (int) 심은 개수
+//
+// ── 충돌 · 그리기 ──
+//   · jook 의 상자 · 공 (setBox · setBall) 이 지형 위에 서고 굴러감 (지형은 움직이지 않는 몸) · wakppuBall · Fluwery · SteamFunk 와는 부딪히지 않음
+//   · 32 칸 조각마다 먼 곳은 성기게 (LOD) · 이음매는 치마로 가림 · 겹은 조각마다 한 장의 텍스쳐로 미리 섞어 그림 (가까울수록 선명)
+//   · 기본 그리기 (소프트웨어) 에서는 지형을 먼저 그리고 언덕 뒤에 완전히 가린 모델은 그리지 않음 · glm.setGL() 이면 깊이 버퍼
+//   · 화면 밖 · 1 픽셀보다 작은 모델은 그리지 않음 · 먼 나무 · 바위는 저절로 간단한 모양 · 가파른 곳은 세 방향에서 비춘 텍스쳐 (늘어나지 않음)
+//   · 넓은 지형 · 나무 수천 그루는 glm.setGL() 을 권장함 (텍스쳐끼리 모아 한 번에 그림) — 예제 examples/mountain (3 km · 큰 산 · 나무 1 만 그루)
+//   · 안개: oje.setExRender(n) — n 밖부터 배경색으로 흐려지고 2n 밖은 그리지 않음 (먼 산줄기가 겹겹이 옅어지고 빨라짐) — 예제 examples/forest (숲 산 · 호수 · 안개)
+//
+// ── Emulator 「지형 붓」 (편집 칸 · 실행 중) ──
+//   · 「지형 붓」 체크 → 게임 화면을 왼쪽 단추로 끌면 올리기 · 내리기 · 평평하게 (누른 곳 높이) · 부드럽게 · 칠하기 (겹 번호)
+//   · 「지형 저장」 = 프로젝트의 terrain 폴더에 <id>-height.png (16 비트) + (칠했으면) <id>-splat.png 를 쓰고
+//     tra.setTerrain(…) · tra.setSplatMap(…) 줄을 클립보드에 복사함 → 코드의 setTerrainNoise / setTerrainFlat 줄을 바꾸어 붙여 넣음
+//   · 스플랫 그림은 겹 1 ~ 4 만 담음 (겹 5 ~ 8 의 칠은 저장되지 않음)
+//
+// ── 동굴 (0.10.1 · 3D 칸을 파냄 · 땅 겉을 뚫으면 입구 · 벽 · 바닥 · 천장은 jook 충돌) ──
+//   tra.addCave("지형", "동굴", 칸);            지형 안에 동굴 (칸 = 칸 크기 0.1 ~ 8 · 작을수록 매끈 · 같은 id 로 또 부르면 비움)
+//   tra.addCave("", "동굴", 칸);                바위 월드: 지형 없이 어디나 바위 — 그 안을 파냄 (바깥 풍경과 섞지 않는 동굴 게임용)
+//   tra.addRockCave("동굴", [가운데], [w, h, d], 칸);   바위 덩어리 하나 (상자 안만 바위 · 밖은 공기라 다른 장면과 섞을 수 있음)
+//   tra.caveTunnel("동굴", [[x, y, z], …], 반지름, 거칠기);   점들을 잇는 굴 (거칠기 0 ~ 1 = 벽의 울퉁불퉁함)
+//   tra.caveRoom("동굴", [x, y, z], [rx, ry, rz], 거칠기);    바닥이 평평한 방
+//   tra.cavePiece("동굴", "종류", [x, y, z], [w, h, d], 돌림y);   조각: room hall tunnel shaft ramp dome box pillar (pillar = 메움)
+//   tra.caveCarve("동굴", "오브젝트", "cut | fill", 부드러움);     obJector 오브젝트 모양 그대로 파기 / 메우기 (오브젝트는 남음 · fill 은 땅 위에도 바위를 덧붙임)
+//   tra.caveSystem("동굴", [가운데], [w, h, d], 씨앗, [큰 방 수, 갈래 수], [굴 반지름 min, max]);
+//                                    거대 동굴: 큰 방들을 구불구불한 굴로 잇고 고리 · 막다른 갈래 · 넓은 방엔 돌기둥 (첫 큰 방 = 가운데 · 같은 씨앗 = 같은 동굴)
+//   tra.caveSpikes("동굴", 씨앗, 개수, [길이 min, max]);   종유석 (천장) · 석순 (바닥) · 서로 닿으면 돌기둥 (같은 씨앗 = 같은 자리)
+//   tra.setCaveTexture("동굴", "wall | floor | ceiling", "그림", 반복);   면 방향별 텍스쳐 ("" = 색만)
+//   tra.saveCave("동굴", "파일.cave", [lo], [hi]);   상자와 겹치는 조각만 파일로 (나눠 저장 · 같은 실행에서 loadCave 로 다시 읽을 수 있음)
+//   tra.dropCave("동굴", [lo], [hi]);           상자와 겹치는 조각을 비움 (먼 구역 내려놓기 → 나중에 loadCave)
+//   tra.loadCave("동굴", "terrain/동굴.cave");   저장한 동굴 불러오기 (파일에 든 조각은 파일 값으로)
+//   tra.caveAt("동굴", [x, y, z])     → int    그 자리가 파낸 공기면 1
+//   tra.cave.동굴.rooms               → list   큰 방 가운데 [[x, y, z], …] (caveSystem · caveRoom)
+//   tra.cave.동굴.roomSizes           → list   큰 방 크기 [[rx, ry, rz], …]
+//   tra.cave.동굴.roomCount           → int    큰 방 수
+//   · 보이지 않는 동굴 조각 · 바위 뒤 물체는 그리지 않음 (동굴 안에서는 입구가 보일 때만 바깥 지형)
+//   · 동굴 안을 어둡게 하고 횃불 · 손전등으로 밝히려면 optix (Use optix call opx;) 를 씀
+//   · Emulator 편집 칸 「지형 붓」 의 「동굴 파기 · 메우기」 → 「지형 저장」 = <동굴>.cave + tra.loadCave 줄
+//
+// ── 예 ──
+//   Use jawbreaker call jaw;
+//   Use obJector call oje;
+//   Use jook call jook;
+//   Use Terra call tra;
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       oje.orbitCamera(0, 35, 90);
+//       tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
+//       tra.addLayer("land", 1, "terra/grass.png", 4);
+//       tra.addLayer("land", 2, "terra/rock.png", 6);
+//       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // 가파른 곳 = 바위
+//       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
+//       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
+//       tra.addScatter("land", "pine", "realpine", 60, 1);
+//       tra.setScatterRule("land", "pine", [-100, 100], [0, 30], [0.7, 1.3]);
+//       tra.addGrass("land", 1, "", 6, [0.5, 1.1]);
+//       tra.setGrassWind("land", [1, 0.4], 0.25);
+//   }
+```
+
+## 부록 · optix
+
+```jb
+// optix — 빛 (obJector 의 하위 · 읽기 전용 설명서 · 0.10.1)
+// 점광 · 방향광 (손전등 · 스포트라이트) 과 그림자 광선. 3D 만 · Lite 에는 없음.
+//
+// ── 사용 ───────────────────────────────
+//   Use obJector call oje;
+//   Use optix call opx;          (obJector 를 먼저 Use)
+//
+// ── 빛 ────────────────────────────────
+//   opx.setLight([x, y, z], 세기, "#색");                     점광 — 사방으로 (세기 1 = 횃불 하나쯤 · 닿는 거리 ≈ 24 × √세기)
+//   opx.setLight([x, y, z], 세기, "#색", [dx, dy, dz], 각도);   방향광 — 그 방향으로 원뿔 (각도 = 원뿔 전체 각 0 ~ 180 · 가장자리는 부드럽게)
+//   opx.setLight([x, y, z], 세기, "#색", "id", 각도);           방향광 — 그 오브젝트 쪽을 겨눔 (오브젝트가 움직이면 따라감)
+//   opx.clearLights();                                        빛 모두 지우기
+//   · 빛은 한 장면에 64 개까지 · 부를 때마다 하나씩 더해짐
+//   · 빛이 하나라도 있으면 동굴 (Terra) 안은 입구에서 멀수록 어두워짐 — 횃불 · 손전등으로 밝힘
+//   · 예전 oje.setObjLight 는 레거시 (그대로 동작 · 새 코드는 opx.setLight)
+//
+// ── 그림자 광선 ─────────────────────────
+//   opx.setRayTrace(true);        빛과 면 사이를 광선으로 확인해 가려진 곳은 그 빛을 받지 않음 (false = 끔 · 기본 끔)
+//   · 꼭짓점마다 빛 쪽으로 광선 하나 (화소마다 아님 · 반사 · 튕긴 빛 없음) — 그림자 경계는 꼭짓점 간격만큼 부드러움
+//   · 가리는 것: 동굴 바위 · 지형 · 오브젝트 (움직이는 오브젝트도)
+//   · 최적화: 움직이지 않는 오브젝트는 격자에 넣어 두고 결과를 저장 · 움직이는 오브젝트는 지나갈 범위를 미리 잡아 그 안을 지나는 광선만 매 프레임 다시 확인
+//   · 첫 화면은 저장을 만드느라 느릴 수 있음
+//
+// ── 예 ────────────────────────────────
+//   Use obJector call oje;
+//   Use Terra call tra;
+//   Use optix call opx;
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       tra.addCave("", "deep", 0.5);
+//       tra.caveRoom("deep", [0, 0, 0], [10, 5, 10], 0.3);
+//       opx.setRayTrace(true);
+//       opx.setLight([0, -2, 0], 1, "#ff9a3c");                         횃불
+//       opx.setLight([-6, 0, -6], 2, "#dfe8ff", [1, -0.3, 1], 30);        손전등
+//       oje.setCamera([-6, 0, -8], [0, -2, 0]);
 //   }
 ```

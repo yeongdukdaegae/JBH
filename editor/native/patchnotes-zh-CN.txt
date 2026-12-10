@@ -1,3 +1,80 @@
+0.10.1
+新增
+· 3D 卡顿: 大的地形块图像 (1024 · 2048) 不再一帧整张上传, 而是分多帧 (每帧 3 MB · 上传期间显示原图) — 修正森林等近处地面常变清晰时一次上传 16 MB 的卡顿
+· 3D 优化 (湖 · 森林): 洞穴块 (隧道等) 也常驻 GPU · 有洞口的地形块每帧只发送洞口格 · 模型内容检查改为 8 字节一次 · 长时间不变的模型每 8 帧检查一次 (火车示例湖段 CPU 约 19 → 12 ms)
+· jook.setOccludedStatic 默认开启 (相机看不到、被墙 · 地形挡住的运动物体只与静态碰撞体碰撞 · 关闭请用 jook.setOccludedStatic(false))
+· CPU: 等待帧轮次时主线程改为休眠而不空转 (以前脚本运行时会占满一个核 · 同 FPS 下主线程 CPU 约 55% → 28%)
+· CPU: 减少每个 tick (每秒 250 次) 遍历全部对象 — 没有软体时跳过 · 缓存 jook 刚体列表 · 释放已删除对象和删除时的触发器检查不再遍历全部 (2 万个方块的场景: tick 约 200 → 0.3 ms/s · 25 → 60 FPS · 火车示例 tick 约 40 → 12 ms/s)
+· JDH_FRAME_STATS 显示主线程 CPU
+· 内存: 用 tra.addScatter 种下的树 · 岩石不再每棵各建面记录，同一颜色档共用一套 (火车示例约少 120 MB · 画面差异不到 0.1% · 种下的树没有面 id (id_1 …))
+· 内存泄漏: 删除或用同一 id 重建的 3D 对象记录从不释放，已修复 (同一方块重建 24 万次: 1.1 GB → 50 MB) · 复制的模型不再与原模型共用光照 · 阴影缓存
+· CPU: 地形纹理烘焙读取图像约快 1.5 倍 (floor 不再调用库函数 · 2 的幂尺寸用掩码代替取余 · 结果像素级相同)
+· 内存: 超过 20 秒的 mp3 不再一次解码完，而是边播放边解码 (6 分钟音乐约 64 MB → 几十 KB · 声音相同，开始播放更快)
+· 墙面草: 涂在悬崖 · 墙面的草图层也按表面积长草，草叶向墙外倾斜
+· dis.setVsync(bit) · oje.setVsync(bit): 关 · 开屏幕刷新同步 (关 = 按 jaw.setFps 绘制)
+· 3D 优化: 被地形挡住的物体格整体跳过 · 不透明物体由近到远绘制 · 远处地形块 4×4 一次绘制 · 长时间未见的草记录被释放
+· HTML · APK 中 glm.setGL() 也用 GPU (WebGL2) 绘制 3D (深度缓冲 · mipmap · 水体浑浊着色器 · 以前仍走普通绘制，慢且面会破碎) · 地形纹理 mipmap (远处烘焙读取缩小层级) + 减少同一图案的重复 · 普通绘制的草 mipmap · 岩石 · 远处模型更早使用 mipmap · 地形烘焙分摊到各帧 · 远离的区块在 GL 下不再重新烘焙 · 修复 Windows 构建错误 (near · far 名称)
+· 示例 examples/train — 从高架铁路列车后方穿过六个生物群系 (沙漠 · 草原 · 湖泊 · 森林 · 山口 · 雪原) · 左上角显示 FPS
+· GPU 绘制 (glm.setGL · EXE · HTML · APK): 除静止的地形块外，物体模型 (树 · 岩石 · 箱子 · 加载的模型) 也只上传 GPU 一次，每帧只传位置 · 旋转 · 颜色 — 列车示例森林段: 模型 CPU 22 → 约 2 ms · 画面相同 (光照 · optix · 洞穴 · 半透明 · 薄板仍走旧方式)
+· 提速: 地形纹理烘焙改为多线程 · 所有地形共用一个草数量上限 (以前每个地形各有一份, 随地形数增加) · 远处草丛只用一个面片 · 帧慢时自动减少草的数量
+· optix (Use optix call opx; · obJector 的子库) — 光: opx.setLight([x, y, z], 强度, "#颜色") 点光源 · 方向 [dx, dy, dz] 或要对准的物体 id + 角度 = 聚光 (手电筒) · opx.clearLights · 有光时洞穴内离入口越远越暗 (oje.setObjLight 为旧功能)
+· opx.setRayTrace(true): 阴影光线 — 洞穴岩石 · 地形 · 物体会遮挡光 (每个顶点一条光线 · 静止物体放入网格并缓存 · 移动物体预先划定经过范围，只重新计算其中部分)
+· 洞穴 (Terra): tra.addCave (地形内 · "" = 岩石世界) · addRockCave (岩块) · caveTunnel · caveRoom · cavePiece · caveCarve (物体形状) · caveSystem (巨型洞穴: 大洞厅 + 蜿蜒隧道 · 环路 · 分支 · 石柱) · caveSpikes (钟乳石 · 石笋) · setCaveTexture · saveCave · dropCave · loadCave · caveAt · tra.cave.<id>.rooms · roomSizes · roomCount — 穿透地表即为入口 · jook 碰撞 · 不绘制看不见的块和岩石后的物体 · Emulator 地形笔刷「挖洞 · 填洞」
+· 示例 examples/bigcave (岩石世界大洞穴 · 火把 · 手电筒 · 阴影光线)
+· tra.polyBrush("id", "物体", "cut | fill | seat | stamp | set", [宽度, 值], 平滑度, "曲线") — 用 obJector 物体形状挖 · 填 · 安放 (山坡房基) · 压印地形 · 平滑度 0 = 直角 (方块) · 1 = 整个宽度为斜坡 · 曲线 linear · smooth · in · out · round · 足迹内的树被删除, 斜坡上的随地面移动 · 示例 cabin 改为山坡房基
+· 建筑纹理 (Terra 内置图片): "terra/logs.png" (原木墙) · "terra/planks.png" (木板) · "terra/shingles.png" (木瓦屋顶) · "terra/stone.png" (石墙 · 地基) — 与地形纹理同样生成 · 无接缝 · 近处地形块烘焙得更清晰 (GL 2048 · 基本绘制 1024) · 示例 cabin (林中小屋 · 石地基 · 土堆 · 土路)
+· Terra (Use Terra call tra; · obJector 的子库) — 地形: 灰度高度图 (setTerrain · 8 · 16 位) · 柏林噪声山丘 (setTerrainNoise) · 平地 (setTerrainFlat) · 用代码雕刻 (raise · flatten · smooth · setHeight)
+· 地形纹理图层 1 ~ 8 (addLayer): 高度 · 坡度规则 (setLayerRule) · splat 图片 (setSplatMap) · 涂抹 (paint) · setTerrainColor
+· tra.setTerrainLimit(n): 每边顶点数上限 (17 ~ 4097 · 默认 1025)
+· tra.heightAt · tra.slopeAt (该位置的地面高度 · 坡度)
+· jook 的盒子 · 球会站在地形上并滚动 (含 enableColRot 旋转)
+· 地形绘制: 每个 32 格区块按距离 LOD · 接缝裙边 · 按区块预先混合的纹理 · 平滑顶点光照 · 默认绘制不画被山丘挡住的模型 · glm.setGL · HTML 相同
+· Emulator 编辑面板「地形画笔」: 在游戏画面上拖动即可 抬高 · 降低 · 压平 · 平滑 · 涂抹 · 「保存地形」= 在 terrain 文件夹写入高度图 (16 位) + splat 图片 · 代码行复制到剪贴板
+· 种植 (Terra): tra.addScatter — 散布内置的树 · 灌木 · 岩石 (pine · oak · bush · rock) · 3D 模型 id · 模型文件 (种子 = 总在相同位置) · setScatterRule (高度 · 坡度 · 倍率) · setScatterCollider (0 无 · 1 简化 · 2 轻度简化 · 3 写实 · 4 超写实) · plant · clearScatter · scatterCount
+· 草 (Terra): tra.addGrass (图层覆盖多少就长多少 · 内置草叶或图片) · setGrassWind (随风摇动) · setGrassRange (可见距离)
+· 写实的树 (Terra): addScatter 的内置模型 "realoak" · "realbirch" · "realpine" · "realbush" — 分叉的枝 + 树皮 · 叶子纹理 · 远处用简化形状绘制 (LOD · 很远时更简单) · 碰撞体只有树干
+· Fluwery 流体透明度: fl.setClarity("id", 可见距离) — 按在液体中穿过的长度淡入液体颜色 (浅水处可见水底) · 进入水中为水下雾 · 水面越斜看越不透 · glm.setGL 逐像素 · 默认绘制逐顶点
+· Mipmap (glm.setGL): 所有 3D 纹理按屏幕上的大小使用缩小级别绘制 — 草 · 叶子等植物也一样 (远处不闪烁 · 无斑驳 · 透明度校正使镂空叶子远处不变细) · 倾斜地面使用各向异性过滤 · 透明像素用相邻颜色填充, 边缘不出现白 · 黑边
+· 远处的草: setGrassRange 距离之外也能看到草 (GL 到 8 倍 · 默认绘制到 3 倍 · 越远草丛越少越宽, 覆盖地面 · 按帧上限自动调整茂密距离) · 长草图层的地面颜色向草叶颜色靠近, 很远也像草地
+· 草的调整 (Terra): tra.setGrassColor · setGrassHeight (图层全部草的颜色 · 高度) · tra.tintGrass · scaleGrass (只在 [x, z] 半径内 · 颜色 · 高度倍率 · 边缘平滑)
+· 远处树木图片 (Terra · obJector): 很远的内置树 · 灌木 · 岩石用从 8 个方向预先画好的一张图 (2 个三角形) 绘制 — 山示例 420 → 144 ms · 5 万棵树测试 980 → 240 ms (无 GPU 的 GL) · 默认绘制中屏幕上较小的模型也用缩小纹理 (mipmap · GL 本来自动) · 修复 GL 中草种类多时绘制调用大增
+· 空地 (Terra): tra.clearArea("id", [x, z], 半径) — 清空其中的树 · 灌木 · 岩石 · 草 · 重新种植也保持空着 (房屋 · 道路 · 院子)
+· jook.setOccludedStatic(true): 被墙 · 地形挡住、相机看不到的运动物体只与静态碰撞体碰撞 (含被挡物体的组合跳过 · 默认关闭)
+· 草 · 岩石 (Terra): 绘制上限有余量时茂密的草延伸到远处 (远处草地不再稀疏 · GL 上限 48000 丛) · 去掉草地 · 雾边缘的亮边 · 内置 "rock" 更接近地形岩石颜色 · 半埋
+· 远处草地颜色 (Terra): 草覆盖到一定程度的地面从远处看是草色 (在茂密距离的 0.5 到 2 倍之间逐渐 · 跟随草的颜色 · tintGrass · scaleGrass · 在雾之下 · glm.setGL 与基本绘制都有)
+· Styler: goTo 箭头 — 从 goTo(行) · goTo("标签") 行指向卡片内的目标行 (该行 · label 行)
+· 内置素材 (Terra): 图片路径写 "terra/<名称>.png" — grass · dirt · mud · sand · rock · snow · gravel · forest · bark · birchbark · leaves · birchleaves · needles · blade (无需文件, 由引擎生成)
+· jook.setPolygon("id", "hull" | "mesh") · jook.setPolyTrigger: 与 3D 模型形状完全相同的不动物体 · 触发器 (凸包 · 三角形原样)
+· 示例 examples/river (河边地形 · 树 · 草 · 水) · examples/mountain (3 km · 积雪大山 · 1 万棵树) · examples/forest (森林山 · 湖 · 雾 oje.setExRender · 1.2 万棵树)
+· 大地形优化: 屏幕外 · 极小的模型不绘制 · 远处的树 · 岩石用更简单的形状 · glm.setGL 按纹理合并绘制 (绘制调用 3 万 → 500) · 陡坡纹理不再拉伸 (三方向投影) · tra.smooth 不再复制整个高度图
+· glm.setGL: 修正水边 · 半透明平面与地形相交处的锯齿线 (逐像素遮挡) · 雾 (oje.setExRender) 逐像素混合 (纹理 · 树叶不再斑驳 · 绘制调用更少) · 远处阔叶树画成多个团块
+· 内置说明书 Terra.jbl · 自动补全
+修复
+· 3D (obJector) 场景中也可使用 dis. 的画面命令 (setDisplayColor · setVsync · setResol · waitF) — 以前会因 Brothers Burst 错误停止 (创建对象的 2D 命令仍被禁止)
+· FPS: 在画面输出 (vsync) 前唤醒等待帧的执行 (waitF) 并等它跑完一轮 — 修复画面 165 而游戏循环只有 105 的跳帧问题
+· Fluwery 粒子液体 (particle): 表面因每个粒子一个凸起而凹凸不平 → 对场做平滑，表面光滑 (像有表面张力的水 · 静止后几乎平坦) · 薄薄铺开的水被撕裂成很多洞 · 普通绘制中地面以三角形斑点画在水面之上 · 扭曲单元的三角形有时被翻转
+· HTML (wasm) 地形：没有线程时一次烘焙近处区块会卡住 1–2 秒 → 每帧在限定时间内按行分批烘焙，先处理最模糊的区块，每次清晰 4 倍 · 离开视野的区块烘焙任务不再堵塞队列 (EXE 也是)
+· 地形纹理在模糊 ↔ 清晰之间切换时突然跳变 → 在 0.35 秒内从旧图渐变到新图 (GL · HTML) · HTML：比 16.67 ms 稍早到来的帧被跳过，60 与 30 混在一起 (FPS 显示 45 但画面卡顿)
+· 树木 · 灌木 · 岩石切换细节层级 (模型 · 中间 · 远景图) 时突然跳变 → 在 0.3 秒内把新旧层级按像素交错绘制，逐渐切换 (抖动 · GL · HTML) · 阈值 ±10 % 内不会来回切换 · 软件绘制不变 · 示例 train: 拖动旋转视角 · 滚轮 / 双指缩放 (lib/pinchzoom.jbl) · 背景音乐
+· 远处树木 · 灌木 · 岩石图: 只有侧视图, 从上方看仍是站立的样子 → 预先从 8 个方向 × 4 个仰角 (0° · 28° · 55° · 82°) 绘制, 使用与视线仰角相符的图并让面片相应朝视线倾斜 · 列车示例: 拖动方向反转 · 音乐调小 (110) · 草原贴地路段 · 森林短隧道 (Terra 洞穴) · 山腰盘山路 (在坡上削出的台阶 · 山谷) · 隧道内为列车正后方视角 · 视角进入地下时拉近
+· 3D 优化: 不动的模型 (种植的树 · 岩石 · 轨道段 …) 按 48 m 格子分组, 视野 · 绘制范围外的格子整块跳过 (列车示例草原: 物体筛选 约 6 ~ 9 → 约 2 ms · JDH_NOGRID=1 关闭) · GPU 常驻项目按缓冲 · 纹理排序, 与前一项相同的状态 (纹理 · 缓冲 · 颜色 · uniform) 不再重复发送 (EXE · HTML) · 远处洞穴块按距离减少检测, 超过 150 只显示入口块 (不发射线) · 远景树的仰角行已撤回 · 列车示例: 隧道内从最后一节车厢后方看列车
+· 地形: 远处 (低分辨率) 的区块使用更强的纹理 mipmap, 沙漠、雪原等大片地面上重复的瓦片图案在远处会变模糊 (近处地面不变)
+· 3D 优化 (GPU 绘制): 草叶按地形区块和草的种类只上传到 GPU 一次, 风和距离缩小由着色器计算 (CPU 只挑选区块) · 连续的相同模型 (树、灌木、岩石 …) 用实例化一次绘制 (火车示例草原: 绘制调用 1029 → 73 · 画面相同) — EXE · HTML
+· 3D 对象上限: 带细节级别的模型 (树、灌木、岩石) 在画面中过多时 (顶点总数 GPU 60 万 · 软件绘制 15 万), 从远处开始换成图片 (纹理), 数量减少后再慢慢恢复 (树木密集的森林)
+· 新增 jaw.setFps(n): 每秒帧数 (1 ~ 1000 · 默认 60) — 之前始终限制为 60, 即使在高刷新率显示器 (例: 165 Hz) 上也无法超过 60 · 高于刷新率时以刷新率为上限 · 火车示例为 240 (EXE · HTML)
+
+0.10.0b
+新增
+· 复合赋值: k += 1; · -= · *= · /= — 变量 · 列表项 (l[2] += 10;) · 矩阵元素 · 对象属性 (obj.box.Xpos += 30;) · 字符串用 s += "!"; 拼接 · 原来的 k = k + 1; 照样可用 (没有 ++)
+· 次数循环: loop [for (10)]{ } — 重复指定次数 (次数只在开始时读取一次 · 小数舍去 · 0 及以下不执行) · break() · return() · 可与时间限制一起: loop [for (n)] for 3000{ }
+· 编译器 (第 1 阶段): jdh build exe · html · apk 把只用数字 (int · float · bit) 的返回值函数转成 C 与引擎一起编译 — 结果 · 错误信息 · 行号与解释器相同 · 不能编译的函数仍由解释器执行 · 代码改动后不使用旧的编译结果 · --interp = 关闭 · ▶ · Emulator 仅在 jdh run --compile (或 JDH_COMPILE=1) 时
+· 编译器 (第 2 阶段): 所有 run{ } · 函数体转成 C — if · loop · 数字 var · 赋值用 C · 命令 · 字符串 · 列表 · 对象语句直接调用解释器 (结果 · 错误行相同) · 数字局部变量成为 C 变量 · 等待 (wait · waitF) · 多个 run · HTML 也支持 · 含 goTo 的函数体 · 调试器 (--debug) 仍由解释器执行
+改进
+· 循环 (run{ } 内): 编译后 3000 万次 1611 → 339 ms (Python 3 为 2224 ms)
+· 返回值函数调用: 编译后 fib(32) 530 → 41 ms (EXE) · 3.4 → 0.56 秒 (HTML) · 不编译也快约 2 倍 (重复使用每次调用的环境 · 变量槽)
+· 内置说明 · 自动补全 · Lite: += · loop [for (n)]
+· AI 用说明 (docs/ai) 改名为 IDE 指南 · 按 0.10.0b 重新生成 (KefRame · PageJaw 附录)
+
 0.10.0a
 新增
 · PageJaw (Use PageJaw call pj;) — 制作滚动网页: 从上到下堆叠 addTitle · addText · addImage · addLink · addButton (pj.isClicked) · addSpace · addCanvas (游戏画面框) · setText · setColor · removeItem · clearPage · setPageTitle · setPageColor · scrollTo — HTML · APK 使用真正的 HTML 元素 (文字选择 · 复制 · 浏览器滚动) · EXE · Dev. ▶ 在窗口中按相同布局绘制 (滚轮 · 拖动滚动) · 无需试验性功能开关

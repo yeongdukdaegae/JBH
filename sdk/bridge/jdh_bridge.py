@@ -218,7 +218,7 @@ def show_urls(port):
     print('  게임에서: zer.connect("srv", "위 주소");   (처음이면 Windows 방화벽이 물을 수 있음 — 허용)', flush=True)
 
 
-_KEYS = ('port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password', 'upnp')
+_KEYS = ('port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password', 'cert', 'key', 'upnp')
 
 
 def settings(path=None):
@@ -259,13 +259,13 @@ def _port_breaker(port, host):
 def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, use_settings=True, use_console=True):
     """WebSocket + HTTP 서버 — serverSettings.json 이 있으면 그대로 (인자가 이김) · 없으면 127.0.0.1:7000
     maxPacket = HTTP 본문 · 메시지 최대 바이트 (0 = 16MB · 넘으면 413 · 1009) · perSec = IP 마다 초당 새 접속 · 연결마다 초당 메시지 (넘으면 끊음 · 1008)
-    maxClients = 동시 WebSocket 접속 (넘으면 503) · pfx (https · wss) 는 파이썬 도우미에서 쓰지 않음 (jb · node 서버에서)"""
+    maxClients = 동시 WebSocket 접속 (넘으면 503) · pfx · cert (https · wss) 는 파이썬 도우미에서 쓰지 않음 (jb · node 서버에서)"""
     S = settings() if use_settings else None; C = dict(S or {})
     for k, v in (('port', port), ('host', host), ('maxPacket', maxPacket), ('perSec', perSec), ('maxClients', maxClients)):
         if v is not None: C[k] = v
     port = C.get('port') or 7000; host = C.get('host') or ('0.0.0.0' if S else '127.0.0.1')
     mp = min(int(C.get('maxPacket') or 16777216), 16777216); ps = int(C.get('perSec') or 0); mc = int(C.get('maxClients') or 0)
-    if C.get('pfx'): print('⚠ serverSettings.json 의 pfx (https · wss) 는 파이썬 도우미가 쓰지 않습니다 — jb · node 서버에서 쓰십시오', file=sys.stderr, flush=True)
+    if C.get('pfx') or C.get('cert'): print('⚠ serverSettings.json 의 pfx · cert (https · wss) 는 파이썬 도우미가 쓰지 않습니다 — jb · node 서버에서 쓰십시오', file=sys.stderr, flush=True)
     b = Bridge(); b.port = port; b.settings = {'port': port, 'host': host, 'maxPacket': mp, 'perSec': ps, 'maxClients': mc}
     b.ban_file = os.path.join(os.getcwd(), 'data', 'bans.json'); b._bans_load()
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

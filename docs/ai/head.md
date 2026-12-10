@@ -1,9 +1,9 @@
-# Jawbreaker 엔진 설명서 — 0.9.7 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.1 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.9.7 · 엔진 1.9.2 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦)
+> 기준: JDH 0.10.0b · 엔진 1.9.3 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦)
 
 ---
 
@@ -43,7 +43,8 @@ main = main.jb
 | 참 · 거짓 | `true` · `false` (bit) | |
 | 조건 | `if [hp > 0]{ … } else if [hp == 0]{ … } else{ … }` | `if (hp > 0)` — 조건은 **대괄호** |
 | 조건 잇기 | `[a > 0] and [b > 0]` · `or` · `xor` · `not [c]` · `&&` `\|\|` 도 됨 | |
-| 반복 | `loop [i < 10]{ … }` · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
+| 반복 | `loop [i < 10]{ … }` · `loop [for (10)]{ … }` (10 번 · 0.10.0b) · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
+| 값 바꾸기 | `k = k + 1;` · `k += 1;` (`-=` `*=` `/=` · 0.10.0b) | `k++` |
 | 반복 탈출 · 처음으로 | `break();` · `return();` | `break;` · `continue;` |
 | 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ return(a + b); }` | `function` · `def` · `return a;` |
 | 값 돌려주기 | `return(값);` (괄호 필수) | `return 값;` |
@@ -76,7 +77,7 @@ main = main.jb
 ## 3. AI 가 자주 틀리는 것
 
 1. **조건에 소괄호** — `if (x > 0)` ✖ → `if [x > 0]` ✔. `loop` 도 같음.
-2. **`while` · `for` 를 씀** — 없음. `loop [조건]{ }` 를 쓰고 카운터는 직접 올림 (`k = k + 1;` · `++` · `+=` 없음).
+2. **`while` · `for (…)` 를 씀** — 없음. `loop [조건]{ }` · 횟수만큼은 `loop [for (10)]{ }` · 카운터는 `k += 1;` 또는 `k = k + 1;` (`++` 없음 · `+=` 는 0.10.0b 부터).
 3. **화면을 쓰기 전에 켜지 않음** — 순서: `setDisplay();` → (`setResol(720);`) → `setupObject();` → 오브젝트 만들기.
 4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
 5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:
@@ -99,7 +100,7 @@ main = main.jb
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.9.7 실행기로 확인함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.0b 실행기로 확인함).
 
 ```jb
 @@A@@
@@ -136,11 +137,17 @@ main = main.jb
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
+| KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
+| PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.9.7)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.0b · 전부는 패치노트)
 
+- **0.10.0b**: 복합 대입 `k += 1;` (`-=` `*=` `/=` · 리스트 항목 · 행렬 성분 · 오브젝트 속성 · 문자열 이어 붙이기) · 횟수 반복 `loop [for (10)]{ }` · 컴파일러 1 · 2단계 (`jdh build exe · html · apk` 가 숫자만 쓰는 값 함수와 모든 `run{ }` · 함수 몸통을 C 로 · 결과는 같음 · `goTo` 가 있는 몸통 · `--debug` 는 실행기 · `--interp` = 끔).
+- **0.10.0a**: `PageJaw` — 위에서 아래로 쌓는 스크롤 웹페이지 (`pj.addTitle` · `addText` · `addButton` · `addCanvas` …).
+- **0.10.0**: `jaw.Lang` (접속한 사람의 언어) · 실시간 문법 검사.
+- **0.9.8**: `KefRame` (키프레임 · 애니메이션 · 뼈 · `wakppuBall` 의 하위).
 - **0.9.7**: `GLManager` — `glm.setGL();` 하나로 프로젝트 전체 3D 를 GPU 로 (깊이 버퍼 · 원근 보정 텍스쳐 · 안 되면 원래 그리기).
 - **0.9.6b** (시범적 기능): `jook.groupizeObj("a", "b") as ("묶음");` · `jook.separateObj("묶음");` (여러 몸을 한 강체로) · `jook.obj.id.isTouched` · Fluwery 높이장 물방울 튐.
 - **0.9.6a**: glTF (.gltf · .glb) · STL · PLY 모델 · 예제 `examples/arcade`.

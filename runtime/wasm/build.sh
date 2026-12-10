@@ -6,8 +6,11 @@ set -eu
 H=$(cd "$(dirname "$0")" && pwd); S=$H/../src
 ZIG=${ZIG:-zig}; WASM_OPT=${WASM_OPT:-wasm-opt}
 O=$(mktemp -d); trap 'rm -rf "$O"' EXIT
-SRC="lex parse check value builtins store page run main gfx peer locmitt clip textin emu oje render audio py vendor_impl ext_none wasm wasm_sdl wasm_net"
-for f in $SRC; do $ZIG cc -target wasm32-wasi -O2 -g0 -DJB_WASM -I"$H/sdl" -I"$S/../vendor" -c "$S/$f.c" -o "$O/$f.o" & done; wait
+SRC="lex parse cgen cfn_none check value builtins store page terra cave assets jpoly run main gfx peer locmitt clip textin emu oje render audio py vendor_impl ext_none wasm wasm_sdl wasm_net"
+# CFN = jawbreaker --cgen 이 만든 C (컴파일된 값 함수 · 컴파일러 1단계) — 있으면 cfn_none.c 대신
+CFN=${CFN:-}
+src() { if [ "$1" = cfn_none ] && [ -n "$CFN" ]; then echo "$CFN"; else echo "$S/$1.c"; fi; }
+for f in $SRC; do $ZIG cc -target wasm32-wasi -O2 -g0 -DJB_WASM -I"$H/sdl" -I"$S/../vendor" -c "$(src $f)" -o "$O/$f.o" & done; wait
 $ZIG cc -target wasm32-wasi -O2 -mexec-model=reactor -Wl,--export=__stack_pointer -o "$O/jbw0.wasm" "$O"/*.o
 # 디버그 정보 (.debug_* · zig 의 libc 가 넣음) 를 잘라 냄 — 이름 (name) 은 남김 (removelist 가 함수 이름으로 찾음) · Windows 의 wasm-opt 는 DWARF 5 를 읽다 멈춤
 PYS=$(command -v python3 || command -v python)

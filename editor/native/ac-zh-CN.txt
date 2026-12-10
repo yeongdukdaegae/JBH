@@ -75,6 +75,7 @@ jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker 
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · 停止用 deBug 启动的文件并删除该项
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 故意产生错误 (在 deBug 启动的文件中则留在该 id)
 jawbreaker	timeSetUtc	builtin	(小时)	timeSetUtc($0);	jawbreaker · jaw.now… 改为 UTC+小时 (-14 ~ 14 · 9 = 韩国)
+jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 每秒帧数 (1 ~ 1000 · 默认 60 · 上限为显示器刷新率)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · 把文字放到剪贴板
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 剪贴板中的文字 (没有则 "")
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 打开文字输入 (手机 = 屏幕键盘)
@@ -97,6 +98,8 @@ Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · 尚未 receive 
 Zerver	clients	func	("이름") → int	clients("$0")	Zerver · 服务器: 当前连接数
 Zerver	ping	func	("이름"[, 연결번호]) → int	ping("$0")	Zerver · 服务器: 延迟 ms (平均 · 该连接 · -1 = 未知)
 Zerver	stats	func	("이름") → compound	stats("$0")	Zerver · 服务器数据 [["名称", 值], …] (用 dis 监控)
+Zerver	getHeader	func	(머리, "이름") → string	getHeader($0)	Zerver · 从收到的 HTTP 头 (m[4][3]) 取该值 (没有则 "")
+Zerver	getCookie	func	(머리, "이름") → string	getCookie($0)	Zerver · 收到的 HTTP 头 (m[4][3]) 中的 Cookie 值 (没有则 "")
 Zerver	conns	func	("이름") → compound	conns("$0")	Zerver · 服务器: [[连接号, "来源", 延迟], …]
 Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · 通过 WebSocket 连接外部程序 (后端)
 Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · 启动外部程序并通过标准输入输出连接 (仅 EXE)
@@ -106,17 +109,21 @@ Zerver	receive	builtin	("이름") as ("compound 변수")	receive("$0");	Zerver �
 Zerver	disconnect	builtin	("名称")	disconnect("$0");	Zerver · 关闭后端连接
 Zerver	reconnect	builtin	("名称")	reconnect("$0");	Zerver · 以相同地址重新连接 (断开后 · disconnect 后也可)
 Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · 只等待该键 (通知名 · 服务器上为类型 · 函数 · HTTP 路径) 的内容 — 多个文件分担
+Zerver	handle	builtin	("이름", "키" 또는 [키, …], 함수)	handle($0);	Zerver · 每次收到该键的内容时调用函数(m) — func(compound) string 则用返回的文字回答
 Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · 打开服务器，接受客户端的 connect (仅 EXE · 所有地址)
 Zerver	start	builtin	("名称")	start("$0");	Zerver · 按 serverSettings.json 打开服务器 (端口 · 仅本机 · 证书 · 最大数据包 · 每秒 · 同时连接 · 仅 EXE)
-Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 打开安全服务器 (https · wss · 证书 .pfx · 仅 Windows EXE)
+Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 打开安全服务器 (https · wss · 证书 .pfx 或 PEM (fullchain.pem, privkey.pem) · 仅 EXE)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · 保护服务器: 正文 · 消息最大字节 · 每秒连接 · 消息 (0 = 默认 · 不限)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · 服务器: 设定要接收的 HTTP 路径 (其他 404 · "/api/*" = 其下全部)
+Zerver	serve	builtin	("이름", "/", "폴더")	serve($0);	Zerver · 服务器: 以该路径发送文件夹的文件 (index.html · 304 · 仅 EXE)
+Zerver	cors	builtin	("이름", "https://…")	cors($0);	Zerver · 服务器: 允许读取的网页地址 (CORS · "*" = 任何人 · "" = 关闭)
 Zerver	every	builtin	("이름", "타이머", ms)	every($0);	Zerver · 服务器定时器: 每 ms 在 receive 中放入 ["timer", 0, 定时器, 0, 0] (仅 EXE)
 Zerver	after	builtin	("이름", "타이머", ms)	after($0);	Zerver · 服务器定时器: ms 后一次 (仅 EXE)
 Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · 停止服务器定时器
 Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · 服务器: 回答收到的 ask
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · 服务器: 以错误回答收到的 ask (该客户端的那一行出错)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · 服务器: 以该状态回答 HTTP 请求 (字符串 = text · 其他 = JSON)
+Zerver	setHeader	builtin	("이름", 요청번호, "머리 이름", "값")	setHeader($0);	Zerver · 服务器: 给 HTTP 应答加头 (Set-Cookie · Location 等 · 多次 = 多行)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · 服务器: 只向一个客户端发送通知
 Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · 服务器: 给连接加 id (/list · /kick · /banid · 已封则断开)
 Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · 服务器: 踢出
@@ -137,6 +144,11 @@ Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · 键列
 Store	append	builtin	("모음", 값)	append($0);	Store · 追加到末尾
 Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · 所有追加的内容
 Store	clear	builtin	("모음")	clear("$0");	Store · 清空集合
+Store	itemsRange	builtin	("모음", 시작, 개수) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · 追加内容的一部分 (从 1 开始 · 负数 = 从末尾)
+Store	keysRange	builtin	("모음", 시작, 개수) as ("compound 변수")	keysRange("$0", 1, 20);	Store · 键列表的一部分 (从 1 开始 · 负数 = 从末尾)
+Store	itemAt	builtin	("모음", 번호) as ("변수")	itemAt("$0", -1);	Store · 一条追加内容 (-1 = 最后 · 没有则为默认值)
+Store	update	builtin	("모음", "키", "이름", 값)	update($0);	Store · 只改 [[名称, 值], …] 值中的一项
+Store	flush	builtin	("모음")	flush("$0");	Store · 确实写到磁盘 (EXE)
 Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · 房主 · 开序列号房间 (EXE · APK)
 Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · 用序列号加入
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 房主 · 房间代码 (10 个字符)
@@ -161,6 +173,7 @@ DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 内 · 把�
 DisPlayer	waitF	func	(int 帧)	waitF($0);	DisPlayer · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 打开铺满屏幕的显示画面 · (0, 0) = 左下
 DisPlayer	setDisplayColor	func	(string 十六进制)	setDisplayColor("#$0");	DisPlayer · 设置显示画面颜色 (例: "#1e90ff")
+DisPlayer	setVsync	func	(bit 开)	setVsync($0);	DisPlayer · 开 · 关屏幕刷新同步 (vsync) (默认开 · 关 = 按 jaw.setFps 绘制 · HTML 由浏览器决定)
 DisPlayer	setFont	func	("路径.ttf")	setFont("$0");	DisPlayer · 文本对象的字体 (.ttf · 有 Magellan 时也可以写文件名称)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · 在此项目中启用对象功能
 DisPlayer	setObject	func	([x, y], "id", [宽, 高], 颜色)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · 创建或覆盖对象 · 位置为中心
@@ -238,6 +251,7 @@ obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · run{ } 内 · 把整
 obJector	waitF	func	(int 帧)	waitF($0);	obJector · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 打开铺满屏幕的显示画面 · (0, 0) = 左下
 obJector	setDisplayColor	func	(string 十六进制)	setDisplayColor("#$0");	obJector · 设置显示画面颜色 (例: "#1e90ff")
+obJector	setVsync	func	(bit 开)	setVsync($0);	obJector · 开 · 关屏幕刷新同步 (vsync) (默认开 · 关 = 按 jaw.setFps 绘制 · HTML 由浏览器决定)
 obJector	setFont	func	("路径.ttf")	setFont("$0");	obJector · 文本对象的字体 (.ttf · 有 Magellan 时也可以写文件名称)
 obJector	setupObject	func	()	setupObject();$0	obJector · 在此项目中启用对象功能
 obJector	setObject	func	([x, y], "id", [宽, 高], 颜色)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 创建或覆盖对象 · 位置为中心
@@ -346,6 +360,8 @@ YunMint	cam	keyword	相机	cam.	yun.cam.名称.setZoom / moveCamto / rotateCam /
 jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 盒子物体 (附加 · 否则为墙)
 jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球物体
 jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 触发器 (不碰撞)
+jook	setPolygon	func	("id", "hull" | "mesh")	setPolygon("$0", "hull");	jook · 与模型形状相同的不动物体 (hull · mesh)
+jook	setPolyTrigger	func	("id", "hull" | "mesh", bit)	setPolyTrigger("$0", "hull", false);	jook · 模型形状的触发器 (hull · mesh)
 jook	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	jook · 速度
 jook	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	jook · x 速度
 jook	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	jook · y 速度
@@ -356,6 +372,7 @@ jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · 摩擦 (0.5 · 0
 jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · 固定
 jook	setAnchorObj	func	("id", bit)	setAnchorObj("$0", true);	jook · 只由代码移动的身体 (推动其他)
 jook	setGravity	func	(f)	setGravity($0);	jook · 重力倍率
+jook	setOccludedStatic	func	(bit)	setOccludedStatic(true);	jook · 被挡物体只与静态碰撞
 jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 显示物体边框
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · 材质 (摩擦 · 密度 · 恢复系数)
 jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · 套用材质 (id 是变量时用这种写法)
@@ -391,6 +408,7 @@ Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 之后液体的粒�
 Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子数 (height · visual = 体积 ÷ 间距³)
 Fluwery	setMode	func	("id", mode)	setMode("$0", "height");	Fluwery · 液体方式 ("height" 默认 · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(["id",] distance)	setAutoSimplify($0);	Fluwery · 按距离简化 (远时用轻的方式 · 默认 25 · 0 = 关闭)
+Fluwery	setClarity	func	("id", distance)	setClarity($0);	Fluwery · 流体透明度 (按在液体中穿过的长度淡入液体颜色 · 可见距离 · 0 = 关闭) + 水下雾
 Fluwery	mode	func	("id") → string	mode("$0")	Fluwery · 当前使用的方式
 SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 烟所在的盒子 (2D [x, y] · 3D [x, y, z] · 同一 id = 重建)
 SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · 之后气体的格子大小 (2D 默认 8 像素 · 3D 0.25)
@@ -411,6 +429,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项�
 @stmt	else if	snippet		else if [$0]{\n    \n}	另一个条件
 @stmt	loop	snippet		loop [$0]{\n    \n}	条件为真时重复
 @stmt	loop{}	snippet		loop{\n    $0\n}	无限重复 (用 break 跳出)
+@stmt	loop for	snippet		loop [for ($0)]{\n    \n}	重复指定次数
 @stmt	var	snippet		var $0	声明变量
 @stmt	Use	snippet		Use $0	使用库 (Use 名称 call 别名;)
 @lib	jawbreaker	lib			
@@ -433,6 +452,8 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项�
 @lib	KefRame	lib			
 @lib	GLManager	lib			
 @lib	PageJaw	lib			
+@lib	Terra	lib			
+@lib	optix	lib			
 python	exec	func	("코드")	exec("$0");	python · 运行 Python 代码 (变量用 py.get 读)
 python	eval	func	("식")	eval("$0")	python · Python 表达式的值
 python	set	func	("이름", 값)	set("$0", 0);	python · 设置 Python 变量
@@ -488,3 +509,49 @@ PageJaw	viewingX	var	float	viewingX	PageJaw · 当前查看位置 X (一屏 = 1)
 PageJaw	viewingY	var	float	viewingY	PageJaw · 当前查看位置 Y (一屏 = 1)
 PageJaw	pcdX	var	int	pcdX	PageJaw · 页面坐标 X (px)
 PageJaw	pcdY	var	int	pcdY	PageJaw · 页面坐标 Y (px)
+Terra	setTerrain	builtin	([x, y, z], [w, h, d], "id", "height.png")	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · 用高度图创建地形 (中心 · 尺寸)
+Terra	setTerrainNoise	builtin	([x, y, z], [w, h, d], "id", [nx, nz], seed, rough)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · 噪声山丘地形 (格 · 种子 · 粗糙度 0 ~ 1)
+Terra	setTerrainFlat	builtin	([x, y, z], [w, h, d], "id", [nx, nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · 平坦地形 (格)
+Terra	setTerrainLimit	builtin	(n)	setTerrainLimit(1025);	Terra · 地形上限 (每边顶点数 17 ~ 4097 · 默认 1025)
+Terra	raise	builtin	("id", [x, z], r, amount)	raise("$0", [0, 0], 5, 1);	Terra · 抬高半径内 (负数 = 降低)
+Terra	flatten	builtin	("id", [x, z], r, y)	flatten("$0", [0, 0], 5, 0);	Terra · 向世界高度 y 压平
+Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra · 与周围取平均 (强度 0 ~ 1)
+Terra	setHeight	builtin	("id", [x, z], y)	setHeight("$0", [0, 0], 0);	Terra · 最近顶点的高度
+Terra	addLayer	builtin	("id", n, "image.png", tile)	addLayer("$0", 1, ".png", 4);	Terra · 纹理图层 (1 ~ 8 · 重复 = 世界单位)
+Terra	setLayerRule	builtin	("id", n, [y0, y1], [s0, s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · 按高度 · 坡度 (度) 规则覆盖
+Terra	setSplatMap	builtin	("id", "splat.png")	setSplatMap("$0", ".png");	Terra · splat 图片 (R G B A = 图层 1 ~ 4)
+Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra · 涂抹图层 (强度 0 ~ 1)
+Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · 没有图层时的颜色
+Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · 该位置的地面高度 (世界 y)
+Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · 该位置的坡度 (度)
+Terra	addScatter	builtin	("id", "kind", model, n, seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 散布种植 (内置 pine · oak · bush · rock · 模型 id · 文件)
+Terra	setScatterRule	builtin	("id", "kind", [y0, y1], [s0, s1], [k0, k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 种植规则 (高度 · 坡度 · 倍率) → 重新种植
+Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "tree", 1);	Terra · 种植物的碰撞体 (0 无 · 1 简化 · 2 轻度简化 · 3 写实 · 4 超写实)
+Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · 在该位置再种一个
+Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · 删除该种类的全部
+Terra	clearArea	builtin	("id", [x, z], r)	clearArea("$0", [0, 0], 10);	Terra · 空地 (清除树 · 草)
+Terra	polyBrush	builtin	("id", "obj", "seat", [w, v], soft, "smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 用物体形状塑造地形 (cut · fill · seat · stamp · set)
+Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (图层 · 图片 "" = 内置 · 密度 · 高度)
+Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草的风 (方向 · 强度 0 ~ 1)
+Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · 茂密草的距离 (之外稀疏宽大直到远处)
+Terra	setGrassColor	builtin	("id", layer, color)	setGrassColor("$0", 1, "#8fbf5a");	Terra · 图层全部草的颜色
+Terra	setGrassHeight	builtin	("id", layer, [h0, h1])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · 图层草的高度 (世界单位)
+Terra	tintGrass	builtin	("id", [x, z], r, color, k)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · 该处草的颜色
+Terra	scaleGrass	builtin	("id", [x, z], r, scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · 该处草的高度倍率
+Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · 种植数量
+Terra	addCave	builtin	("terrain", "id", cell)	addCave("", "$0", 0.5);	Terra · 洞穴 (地形内 · "" = 岩石世界)
+Terra	addRockCave	builtin	("id", [x, y, z], [w, h, d], cell)	addRockCave("$0", [0, 0, 0], [40, 20, 40], 0.5);	Terra · 岩块洞穴 (仅盒内为岩石)
+Terra	caveTunnel	builtin	("id", [[x, y, z], …], r, rough)	caveTunnel("$0", [[0, 0, 0], [10, -2, 0]], 1.5, 0.4);	Terra · 连接各点的隧道
+Terra	caveRoom	builtin	("id", [x, y, z], [rx, ry, rz], rough)	caveRoom("$0", [0, 0, 0], [6, 3, 6], 0.4);	Terra · 地面平坦的房间
+Terra	cavePiece	builtin	("id", "kind", [x, y, z], [w, h, d], rotY)	cavePiece("$0", "hall", [0, 0, 0], [4, 3, 12], 0);	Terra · 洞穴部件 (room hall tunnel shaft ramp dome box pillar)
+Terra	caveCarve	builtin	("id", "obj", "cut", soft)	caveCarve("$0", "obj", "cut", 0.5);	Terra · 按物体形状挖 / 填
+Terra	caveSystem	builtin	("id", [x, y, z], [w, h, d], seed, [rooms, branches], [rmin, rmax])	caveSystem("$0", [0, 0, 0], [90, 24, 90], 1, [8, 10], [1.6, 2.8]);	Terra · 巨型洞穴 (大洞厅 + 蜿蜒隧道)
+Terra	caveSpikes	builtin	("id", seed, count, [min, max])	caveSpikes("$0", 1, 100, [0.8, 3]);	Terra · 钟乳石 · 石笋
+Terra	setCaveTexture	builtin	("id", "wall", "img.png", rep)	setCaveTexture("$0", "wall", "terra/rock.png", 4);	Terra · 洞穴表面纹理 (wall floor ceiling)
+Terra	saveCave	builtin	("id", "file.cave", [lo], [hi])	saveCave("$0", "terrain/$0.cave", [-50, -50, -50], [50, 50, 50]);	Terra · 保存盒子区域
+Terra	dropCave	builtin	("id", [lo], [hi])	dropCave("$0", [-50, -50, -50], [50, 50, 50]);	Terra · 卸载盒子区域
+Terra	loadCave	builtin	("id", "file.cave")	loadCave("$0", "terrain/$0.cave");	Terra · 载入保存的洞穴
+Terra	caveAt	func	("id", [x, y, z]) → int	caveAt("$0", [0, 0, 0])	Terra · 该点为挖空的空气时为 1
+optix	setLight	builtin	([x, y, z], strength, color[, dir|"id", angle])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 光 (点光源 · 方向 + 角度 = 聚光)
+optix	clearLights	builtin	()	clearLights();	optix · 清除所有光
+optix	setRayTrace	builtin	(bit)	setRayTrace(true);	optix · 阴影光线 开 / 关

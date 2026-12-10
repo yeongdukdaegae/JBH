@@ -14,6 +14,7 @@
 //   dis.enableScreenScale();     重新顯示 (預設顯示)
 //   dis.setResol(720);          解析度 — 把螢幕短邊設為該單位數 (長邊按比例 · 位置 · 大小 · 滑鼠 · displayX/Y 全部) · 0 = 適應螢幕 (預設) · 16 ~ 100000
 //   dis.setDisplayColor("#hex"); 用十六進位制顏色碼設定顯示畫面顏色 ("#000", "#1e90ff")
+//   dis.setVsync(bit); 開 · 關螢幕更新同步 (vsync) (預設 true · false = 依 jaw.setFps 繪製 · HTML 維持瀏覽器更新率) · oje.setVsync 相同
 //   dis.setFont("路徑.ttf");      更改文字物件 (dis.setText) 的字型 — 所有文字都換成新字型 (僅限 .ttf)
 //                                · 字型透過開啟 · 拖放放入專案 (在檔案清單中點選可預覽)
 //                                · 使用 Magellan 時也可以用 mag.importFile("fonts/a.ttf") save as ("a"); 起的名稱: dis.setFont("a");

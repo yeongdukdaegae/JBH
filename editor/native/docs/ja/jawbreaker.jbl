@@ -69,6 +69,9 @@
 // ── 文法 ───────────────────────────────
 //   var 型 call 名前;            型: int float string bit  (matrix · list は下)
 //   名前 = 値;
+//   名前 += 値;                  複合代入 (0.10.0b) — 名前 = 名前 + 値; と同じ · -= *= /= も
+//                                リストの項目 · 行列の成分 · obj.id.Xpos も: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                文字列は += でつなぐ: s += "!"; · 元の形 (k = k + 1;) もそのまま
 //   "文 %名前% 文"               %変数名% → 変数の値 (%エイリアス.変数% も可、%% = % の文字)
 //   "Wild %dex[n]% appeared!"   %リスト[インデックス]% · %行列[行, 列]% · %c[1][2]% も (角括弧の中は式)
 //   "Wild " dex[n] " appeared!" 文字列のすぐ前後に値を並べて書くと連結する (= "Wild " + dex[n] + " appeared!")
@@ -86,6 +89,8 @@
 //   loop for 1000{ }             1000 ミリ秒の間繰り返す (開始時に終了時刻を決める · 繰り返しを始める前に時間を確認)
 //   loop [条件] for 3000{ }      条件が真で 3000ms 経っていなければ繰り返す
 //                                break() · return() もそのまま · 中で wait · waitF してもよい
+//   loop [for (10)]{ }           10 回繰り返す (0.10.0b) — 回数は最初に一度だけ読む · 小数は切り捨て · 0 以下 = 回らない
+//                                break() · return() もそのまま (return() も 1 回と数える) · 他の条件とはつながない · loop for ms と一緒に使ってもよい
 //
 // ── 行列 (matrix) ──────────────────────
 //   var matrix[行, 列] call m;          float だけが入る行列 (インデックスは 1 から)
@@ -128,6 +133,47 @@
 //       var compound call party = [["ピカチュウ", 35, [0, 0]], ["ゼニガメ", 44, [1, 2]]];  → party[2][1] = "ゼニガメ" · party[1][3] = [0, 0] (行列)
 //       party.add(["フシギダネ", 45, [3, 3]]);  party[1] = ["ライチュウ", 60, [0, 0]];   party[1][2] = party[1][2] - 10;
 //       var compound call bag = [];         [] = 空のリスト · compound
+//
+// ── ユーザー定義型 (Type · 0.10.1) ──
+//   Type Vec{ var float call x; var float call y; }          フィールドは var 型 call 名前; (既定値: = 値)
+//   Type Monster{
+//       var string call name = "slime";   var int call hp = 30;
+//       var Vec call pos = Vec(1.5, 2);   var list call tags = ["a"];   var compound call bag = [];
+//   }
+//   var Monster call m;                 フィールドごとに既定値 (書かなければ 0 / "" / [] / 0 行列 / その型の既定値)
+//   var Monster call o = Monster("orc", 80);   フィールドの順に · 足りない分は既定値 · Monster() = すべて既定値
+//   o.hp = o.hp - 5;   o.pos.x = 10;   o.tags[2] = "boss";   print("%o.name%");
+//   · 型の名前はプロジェクト全体で一つ · どの .jb · .jbl で作っても全ファイルで使える (大文字で始めるのを推奨)
+//   · フィールド名 · 型は実行前に検査 (o.hpp · o.hp = "x" は赤線) · フィールドの既定値には数値 · 文字 · [ ] · 計算 · 他の型の作成のみ
+//   · 値としてコピー — var Monster call b = o; の後 b を変えても o はそのまま · 関数に渡す · 受け取るときもコピー
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//   · ==  != はすべてのフィールドが同じか · print · "" + o → Monster{name: "orc", hp: 80, …}
+//   · リスト(list)には入れられない → compound に入れる (var compound call ms = [m, o];)
+//       取り出すときは型の変数で受ける: var Monster call b = ms[2];   (ms[2].name のように直接は不可 — 実行するまで型が分からない)
+//   · JSON: toJson(o) → {"name":"orc","hp":80,…} · Monster(fromJson("…")) のように compound を渡すとフィールド名で埋める (無いフィールドは既定値)
+//   · data · Store (db.set / db.get) · ネットワークでもフィールド名付きの JSON でやり取り
+//   · 自分自身をフィールドに持てない (Type Node{ var Node call next; } はエラー) — 複数は compound フィールドに
+//
+// ── 関数値 (func 型 · 0.10.1) ──
+//   func float dbl(float x){ return(x * 2); }
+//   var func(float) float call f = dbl;      関数型 = func(引数の型, …) 戻り値の型 (名前なし · 型だけ)
+//   f(3);   var float call y = f(3) * 2;     変数で呼ぶ — 文 · 式 (式の中では普通の関数と同じく待つ命令は使えない)
+//   var func(string) call h = noop;         値を返さないなら戻り値の型を書かない (式の中では呼べない)
+//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    関数を返す関数
+//   · 入れられるもの: 名前のある func (このファイル · jaw.extends の親 · ライブラリの関数 fx.half) · メソッド値 (オブジェクトid.関数) · 無名関数 — 外の変数をつかむ関数 (クロージャ) はない
+//   · 引数 · 戻り値の型が完全に同じものだけ (実行前に検査) · 宣言するとき必ず関数を入れる (空の関数値はない)
+//   · .jb の関数は値を作った場所のファイル (オブジェクト) の変数の上で · ライブラリの関数はそのライブラリの変数の上で動く (直接呼んだのと同じ)
+//   · 型のフィールドに: Type Button{ var func(string) call onClick = noop; }   (既定値の関数名が必要)
+//       呼ぶときは先に変数に受ける: var func(string) call h = b.onClick; h("a");   (b.onClick("a") のように直接は不可)
+//   · ==  != は同じ関数か · print · "" + f → <func dbl(float) float>
+//   · データではなくコードを指す値 — リスト · compound · data · toJson · Store · ネットワーク · as には入れられない (関数フィールドを持つ型も)
+//   · public 変数にはできない · 関数と同じ名前の関数型変数は不可 (f(…) が何を呼ぶか紛らわしいため)
+//   · メソッド値: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (呼ぶときそのオブジェクトのファイル · 変数の上で · オブジェクトがなくなっていれば実行エラー)
+//   · 無名関数: func(型 名前, …) 戻り型 { … }   値が要るところならどこでも — 渡す · 変数 · 型のフィールドは名前のある関数だけ
+//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       中では引数とファイル変数 (一番上の var) だけ — run · 関数の中の外側の変数を使うと実行前エラー (値が要るなら引数で渡す) · print → <func(float) float>
+//   · サーバーのルートに直接: zer.handle("srv", "GET /api/score", score);  — Zerver の説明書
 //
 // ── data (バイトそのまま) ─────────────
 //   var data call d = 値;          何でも入れられ、何にでも入れられる「データ」(バイトのまとまり)
@@ -184,6 +230,7 @@
 //   jaw.nowTime                     1970-01-01 UTC からの秒 → float (小数 = ミリ秒 · 時間の計測に)
 //   jaw.nowUtc                      使っている時差 (時間) → float — 最初はこのコンピューターのタイムゾーン (韓国 = 9 · 書き出した HTML · APK はブラウザーのもの)
 //   jaw.timeSetUtc(時間);           以後の nowYear ~ nowSecond · nowDay を UTC+時間 に (-14 ~ 14 · 9 = 韓国 · 5.5 = インド · nowTime · nowMilli はそのまま)
+//   jaw.setFps(n);                1 秒あたりのフレーム数 (1 ~ 1000 · 既定 60) — 描画・oje.waitF / フレーム待ち・クリック判定がすべてこの速さ · モニターのリフレッシュレート (例: 165 Hz) より高いとレートまで · jaw.now で時間に合わせた動きは速さに関係なく同じ
 //                                   · クライアントの jaw.nowUtc をサーバーに送り、その人の時刻で記録することも可能
 //   読むたびに新しい値 · 文字列の中でも: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("文字");          クリップボードに文字を入れる (EXE · HTML · APK)

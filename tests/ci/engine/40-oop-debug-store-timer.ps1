@@ -25,6 +25,28 @@ foreach ($e in @('lee=[["lv", 3], ["name", "Lee"]] lv=3 kim=8 none=[]', 'keys=["
 Set-Content StoreGame\main.jb "Use jawbreaker call jaw;`r`nUse Store call db;`r`nrun{`r`n    var int call k = 0;`r`n    db.get(`"users`", `"kim`") as (`"k`");`r`n    print(`"again kim=`" + k + `" n=`" + db.length(`"log`"));`r`n}`r`n" -Encoding utf8
 $s2 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s2
 if ($s2 -notcontains 'again kim=8 n=2') { Write-Host '✖ 다음 실행이 저장한 것을 읽지 못했습니다'; $bad++ }
+# (0.10.1) 쓰기는 data/<모음>.log 에 한 줄씩 · 합칠 때 바꿔 넣는 도중에 꺼져 .tmp 만 남은 경우 → .tmp 로 살림 · 끝이 잘린 마지막 줄은 버림
+$sd = Get-ChildItem -Recurse -Filter users.log -Path build, StoreGame -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $sd) { Write-Host '✖ users.log 를 찾지 못했습니다'; $bad++ } else {
+    $dd = $sd.DirectoryName
+    Remove-Item "$dd\users.log" -Force
+    [IO.File]::WriteAllText("$dd\users.json.tmp", '[[["kim", 8]], [], 4]')
+    [IO.File]::AppendAllText("$dd\log.log", '[9, "a", "torn')
+    $s3 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s3
+    if ($s3 -notcontains 'again kim=8 n=2') { Write-Host '✖ .tmp 만 남았을 때 · 마지막 줄이 잘렸을 때 살리지 못했습니다'; $bad++ }
+    if (-not (Test-Path "$dd\users.json") -or (Test-Path "$dd\users.json.tmp")) { Write-Host '✖ 살린 뒤 users.json 이 없거나 .tmp 가 남았습니다'; $bad++ }
+    [IO.File]::WriteAllText("$dd\log.log", "[1, `"a`", 1]`nGARBAGE`n[2, `"a`", 2]`n")
+    $s4 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s4
+    if (-not ($s4 | Where-Object { "$_" -match 'data/log\.log 2줄' })) { Write-Host '✖ 가운데가 깨진 .log 를 오류로 알리지 않았습니다'; $bad++ }
+}
+# (0.10.1) 일부만 · 한 칸만 · 큰 모음 (1500 개 → .log 가 커져 .json 으로 합침) — 웹 시험과 같은 줄 · 다음 실행이 .json + .log 에서 읽음
+Copy-Item tests\fixtures\store2-main.jb StoreGame\main.jb -Force
+$s5 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s5
+foreach ($e in @('ir=[20, 30]', 'neg=[30, 40]', 'kr=["k6", "k7", "k9"]', 'at=40', 'at9=0', 'u1=[["title", "hi"], ["views", 2], ["likes", 5]]', 'u2=[["views", 7]]', 'big=1499')) { if ($s5 -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }
+if (-not (Test-Path "$dd\big.json")) { Write-Host '✖ 큰 모음의 .log 를 .json 으로 합치지 않았습니다'; $bad++ }
+Copy-Item tests\fixtures\store2-again.jb StoreGame\main.jb -Force
+$s6 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s6
+if ($s6 -notcontains 'again big=1499 has8=0 k7=seven last=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1499 u1=[["title", "hi"], ["views", 2], ["likes", 5]] q=4') { Write-Host '✖ 다음 실행이 .json + .log 를 읽지 못했습니다'; $bad++ }
 # 서버 타이머 · 서버 데이터 값 (zer.every · after · stopTimer · stats · clients · ping)
 dist\bin\jdh.exe new server TimerSrv jb; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\timer-main.jb TimerSrv\server.jb -Force

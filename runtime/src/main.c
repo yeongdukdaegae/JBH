@@ -126,6 +126,8 @@ SrcFile *proj_file(const char *path) {
     SrcFile key; key.path = (char*)path;
     SrcFile *f = bsearch(&key, P.files, P.nfiles, sizeof(SrcFile), cmpFile); if (f) return f;
     for (int i = 0; i < nVFILE; i++) if (!strcmp(VFILE[i]->path, path)) return VFILE[i];
+    static int inAsset; extern int jb_asset_make(const char *);   /* (0.10.1) Terra 내장 에셋 "terra/<이름>.png" — 처음 찾을 때 만들어 메모리 파일로 */
+    if (!inAsset && !strncmp(path, "terra/", 6)) { inAsset = 1; int ok = jb_asset_make(path); inAsset = 0; if (ok) for (int i = 0; i < nVFILE; i++) if (!strcmp(VFILE[i]->path, path)) return VFILE[i]; }
     return NULL;
 }
 /* 메모리 안의 파일을 붙임 (data 는 그대로 씀 · 끝에 0 이 없어도 됨 — 글자로 읽지 않는 그림만) · 이미 있으면 그대로 */
@@ -360,7 +362,7 @@ int main(int argc, char **argv) {
 #endif
         if (!strcmp(JB_EXE_DIR, ".") && strchr(argv[0], '/')) { char *d = jb_strdup(argv[0]); *strrchr(d, '/') = 0; JB_EXE_DIR = d; }
     }
-    const char *target = NULL, *mainOpt = NULL;
+    const char *target = NULL, *mainOpt = NULL, *cgenOut = NULL;
     int noBox = 0;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -368,6 +370,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--size") && i + 1 < argc) { sscanf(argv[++i], "%dx%d", &RT_OPT.winW, &RT_OPT.winH); }
         else if (!strcmp(a, "--fullscreen")) RT_OPT.fullscreen = 1;
         else if (!strcmp(a, "--check")) RT_OPT.checkOnly = 1;
+        else if (!strcmp(a, "--cgen") && i + 1 < argc) { cgenOut = argv[++i]; RT_OPT.checkOnly = 1; }   /* 컴파일러 1단계: 값 함수를 C 로 (cgen.c) */
         else if (!strcmp(a, "--main") && i + 1 < argc) mainOpt = argv[++i];   /* 프로젝트 안의 다른 .jb 를 main 으로 (jdh run --main server.jb) */
         else if (!strcmp(a, "--no-box")) noBox = 1;
         else if (!strcmp(a, "--debug")) RT_OPT.debug = 1;   /* 디버거: 표준 입력으로 중단점 · 명령 · 표준 출력에 @@JBDBG 줄 */   /* jdh run · check: 오류는 콘솔에만 (메시지 상자 없이) */
@@ -403,7 +406,9 @@ int main(int argc, char **argv) {
         checkSrcOverride();
         readJbs(mainOpt);
         jb_build();
+        if (cgenOut) return cgen_write(cgenOut);
         if (RT_OPT.checkOnly) { printf("검사 통과: %s\n", P.main); return 0; }
+        cgen_link();
         jb_run();
         return RUN_ERRORS ? 1 : 0;
     }
@@ -431,7 +436,9 @@ int main(int argc, char **argv) {
     checkSrcOverride();
     readJbs(pick);
     jb_build();
+    if (cgenOut) return cgen_write(cgenOut);
     if (RT_OPT.checkOnly) { printf("검사 통과: %s (라이브러리 %d · 코드 파일 %d)\n", P.main, P.nlibs, P.ntasks); return 0; }
+    cgen_link();
     jb_run();
     return RUN_ERRORS ? 1 : 0;
 }
@@ -447,5 +454,6 @@ __attribute__((export_name("jbw_build"))) void jbw_build(const char *pick) {
     qsort(P.files, P.nfiles, sizeof(SrcFile), cmpFile);
     readJbs(pick && *pick ? pick : NULL);
     jb_build();
+    cgen_link();
 }
 #endif

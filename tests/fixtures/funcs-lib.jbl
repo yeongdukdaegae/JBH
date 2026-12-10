@@ -1,0 +1,14 @@
+Lib id fx;
+// (0.10.1) 함수 값 시험 — 라이브러리 함수 값 · main.jb 의 함수를 라이브러리가 부름 (main.jb 의 파일 변수 위에서)
+var int call calls = 0;
+func float half(float x){ calls = calls + 1; return(x / 2); }
+func list mapList(list l, func(float) float g){
+    var list call r = [];
+    var int call k = 1;
+    loop [k <= l.length]{ r.add(g(l[k])); k = k + 1; }
+    return(r);
+}
+func each(list l, func(string) g){
+    var int call k = 1;
+    loop [k <= l.length]{ g(l[k]); k = k + 1; }
+}

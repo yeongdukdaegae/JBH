@@ -16,6 +16,19 @@ dist\bin\jdh.exe plugin build sdk\plugins\forest; if ($LASTEXITCODE) { exit 1 }
 New-Item -ItemType Directory -Force dist\plugins | Out-Null
 dist\bin\jdh.exe plugin pack sdk\plugins\forest -o dist\plugins\forest.jbp; if ($LASTEXITCODE) { exit 1 }
 Remove-Item -Recurse -Force "$env:APPDATA\JDH\plugins\forest", "$env:APPDATA\JDH\plugins\_bundled.txt" -ErrorAction SilentlyContinue
+# (0.10.1) 플러그인 크래시 → 자동 끄기: boom 은 init 에서 일부러 멈춤 → Dev. 가 plugins-crash.txt 에 boom 을 남기고 (시험이면 종료 코드 3)
+#   → 아래 selftest 가 열 때 boom 을 끄고 plugins.txt 에서 뺌 · hello 는 그대로 불러옴
+dist\bin\jdh.exe plugin build tests\plugins\boom; if ($LASTEXITCODE) { Write-Host '✖ 시험 플러그인 boom 을 빌드하지 못했습니다'; exit 1 }
+dist\bin\jdh.exe plugin pack tests\plugins\boom -o boom.jbp; if ($LASTEXITCODE) { exit 1 }
+dist\bin\jdh.exe plugin install boom.jbp --yes; if ($LASTEXITCODE) { exit 1 }
+Remove-Item boom.jbp, "$env:APPDATA\JDH\plugins-crash.txt", "$env:APPDATA\JDH\plugins-loading.txt" -ErrorAction SilentlyContinue
+Set-Content "$env:APPDATA\JDH\plugins.txt" "hello`nboom" -Encoding ascii
+$pb = Start-Process dist\bin\jbdev.exe -ArgumentList '--selftest', "$PWD\RunGame", "$PWD\jbdev-boom" -PassThru
+if (-not $pb.WaitForExit(60000)) { $pb.Kill(); Write-Host '✖ boom 플러그인으로 연 Dev. 가 1분 안에 끝나지 않았습니다'; exit 1 }
+Write-Host "boom 종료 코드: $($pb.ExitCode)"
+if ($pb.ExitCode -ne 3) { Write-Host '✖ boom 이 멈추게 했는데 멈춤 처리기를 거치지 않았습니다 (종료 코드 3 이 아님)'; exit 1 }
+if (-not (Select-String -Path "$env:APPDATA\JDH\plugins-crash.txt" -Pattern '^boom$' -Quiet)) { Write-Host '✖ plugins-crash.txt 에 boom 이 없습니다 (멈춘 플러그인을 찾지 못함)'; exit 1 }
+Write-Host '[plugin-crash] recorded'
 $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--selftest', "$PWD\RunGame", "$PWD\jbdev-shot" -PassThru
 if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Error '4분 안에 끝나지 않았습니다'; exit 1 }
 Write-Host "종료 코드: $($p.ExitCode)"
@@ -23,7 +36,7 @@ if (-not (Test-Path jbdev-shot.log)) { Write-Error '로그를 남기지 않았�
 Get-Content jbdev-shot.log -Encoding utf8
 $bad = 0
 foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
-if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=20 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=22 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac items=[1-9][0-9]* first=' -Quiet -Encoding utf8)) { Write-Host '✖ jaw. 자동완성 목록이 뜨지 않았습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac ctx var=9 exprstmt=0' -Quiet -Encoding utf8)) { Write-Host '✖ 자동완성이 앞에 쓴 것에 따라 제한되지 않았습니다 (var 뒤 = public + 형식 8 개 · 줄 가운데 = 문장 없음)'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac file lib=[1-9][0-9]* var=myScore/var top=run' -Quiet -Encoding utf8)) { Write-Host '✖ 자동완성: use objector 의 별칭 목록 · 파일 변수 (종류 var) · 블록 밖 run 이 다릅니다'; $bad++ }
@@ -41,6 +54,10 @@ if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] link ok=1' -
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] lang ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ js · C 파일을 그 언어로 칠하지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] plugins loaded=1 cmds=1 panels=1' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인 (hello.dll) 을 불러오지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[hello] 플러그인을 불러왔습니다' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인의 로그 줄이 없습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[selftest] plugin crash off=boom' -Quiet -Encoding utf8)) { Write-Host '✖ 지난번에 멈추게 한 플러그인 (boom) 을 끄지 않았습니다'; $bad++ }
+if ((Get-Content "$env:APPDATA\JDH\plugins.txt") -match 'boom') { Write-Host '✖ 멈추게 한 플러그인 (boom) 이 plugins.txt 에 남았습니다'; $bad++ }
+if ((Test-Path "$env:APPDATA\JDH\plugins-crash.txt") -or (Test-Path "$env:APPDATA\JDH\plugins-loading.txt")) { Write-Host '✖ 끈 뒤에도 plugins-crash.txt · plugins-loading.txt 가 남았습니다'; $bad++ }
+Remove-Item -Recurse -Force "$env:APPDATA\JDH\plugins\boom" -ErrorAction SilentlyContinue
 if (-not (Test-Path "$env:APPDATA\JDH\plugins\forest\forest.dll")) { Write-Host '✖ 공식 플러그인 묶음 (dist\plugins\forest.jbp) 을 플러그인 폴더에 풀지 않았습니다'; $bad++ }
 if (-not (Select-String -Path "$env:APPDATA\JDH\plugins\_bundled.txt" -Pattern '^forest [0-9a-f]{8}' -Quiet)) { Write-Host '✖ _bundled.txt 기록이 없습니다'; $bad++ }
 if ((Get-Content "$env:APPDATA\JDH\plugins.txt") -match 'forest') { Write-Host '✖ 공식 플러그인이 저절로 켜졌습니다 (넣기만 해야 함)'; $bad++ }

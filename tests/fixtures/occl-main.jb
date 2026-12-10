@@ -1,0 +1,26 @@
+// (0.10.1) jook.setOccludedStatic — 카메라에서 벽에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘
+//   가린 쌍 a (벽 뒤): 위 상자가 아래 상자를 지나 바닥까지 · 보이는 쌍 b: 위 상자가 아래 상자 위에 얹힘 · 둘 다 바닥은 뚫지 않음
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 3, 20], [0, 1, 0]);
+    jook.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0, false);
+    jook.setBox([-4, 4, 6], [5, 8, 0.5], "wall", 0, false);
+    oje.setCube([-4, 0.5, 0], [1, 1, 1], "a1", "#888888");
+    jook.setBox([-4, 0.5, 0], [1, 1, 1], "a1", 0, true);
+    oje.setCube([-4, 2.5, 0], [1, 1, 1], "a2", "#ff8844");
+    jook.setBox([-4, 2.5, 0], [1, 1, 1], "a2", 0, true);
+    oje.setCube([4, 0.5, 0], [1, 1, 1], "b1", "#888888");
+    jook.setBox([4, 0.5, 0], [1, 1, 1], "b1", 0, true);
+    oje.setCube([4, 2.5, 0], [1, 1, 1], "b2", "#4488ff");
+    jook.setBox([4, 2.5, 0], [1, 1, 1], "b2", 0, true);
+    jook.setOccludedStatic(true);
+    jaw.wait(2500);
+    var bit call ok = obj.a2.Ypos < 0.8 && obj.a2.Ypos > 0.2 && obj.b2.Ypos > 1.3 && obj.b1.Ypos > 0.3;
+    print("occl a2 " + obj.a2.Ypos + " b2 " + obj.b2.Ypos);
+    if [ok]{ print("occl ok"); } else{ print("occl BAD"); }
+    jaw.terminate();
+}

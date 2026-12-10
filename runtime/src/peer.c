@@ -31,6 +31,15 @@ int jdh_srv_listen(int port, int flags); int jdh_srv_ws(int sid); int jdh_srv_ne
 int jdh_req_info(int id, int what, char *out, int n); int jdh_req_respond(int rid, int status, const char *headers, const void *body, int n);
 int jdh_req_size(int rid); int jdh_req_read(int rid, int offset, void *buf, int n);
 int jdh_srv_listen_tls(int port, int flags, const char *pfx, const char *password); int jdh_srv_limit(int sid, int max_bytes, int per_sec);
+int jdh_srv_cors(int sid, const char *origins); long long jdh_srv_static_count(int sid); int jdh_srv_tls_reloads(int sid); int jdh_srv_timing(int sid, int *avg, int *p95, int *slow, char *path, int pn);
+#if !defined(_WIN32) && !defined(JB_WASM)
+const char *jb_tls_error(void);
+#endif
+#ifndef JB_WASM
+const char *jdh_tls_why(void);   /* (0.10.1) 인증서를 읽지 못한 까닭 (없으면 NULL) */
+#endif
+extern const unsigned char *proj_bytes(const char *path, size_t *len);
+int jdh_srv_serve(int sid, const char *pre, const char *disk, int nf, const char *const *rels, const unsigned char *const *bufs, const size_t *lens);
 int jdh_http_request(const char *method, const char *url, const char *headers, const void *body, int n); int jdh_http_status(int id); int jdh_http_size(int id);
 int jdh_http_read(int id, int offset, void *buf, int n); void jdh_http_close(int id);
 
@@ -42,7 +51,7 @@ typedef struct Peer {
     char *url;   /* zer.connect 의 주소 (zer.reconnect 가 씀) */
     char **routes; int nroutes;   /* zer.route 로 정한 HTTP 경로 (있으면 맞지 않는 요청은 404) */
     struct PTimer { char *name; long long every, next; int repeat; } *tm; int ntm;   /* 서버 타이머 (zer.every · after · stopTimer) → receive 에 ["timer", 0, 이름, 0, 0] */
-    int srv, port, tls, maxClients, maxPacket, perSec; long long recvN, sentN, httpN, blockedN, t0, lastPing; int *conns; int nconns; Value *hq; int nhq; struct HPend { int req, ws; char *id; } *pend; int npend;   /* 서버: 연결 · 받은 것 · 답할 ask */
+    int srv, port, tls, maxClients, maxPacket, perSec; long long recvN, sentN, httpN, blockedN, t0, lastPing; int *conns; int nconns; Value *hq; int nhq; struct HPend { int req, ws; char *id, *hdr; } *pend; int npend;   /* 서버: 연결 · 받은 것 · 답할 ask */
     int ws, st;                    /* st: 0 여는 중 · 1 열림 · 2 닫힘 */
     int rtt, wantPing; long long cPing;   /* 클라이언트 (connect · spawn) 의 zer.ping: 처음 물은 뒤부터 2초마다 {"t":"ping","v":시각} → {"t":"pong"} 으로 잼 · -1 = 모름 */
     pthread_mutex_t mu; char **lines; int nlines;   /* 프로세스가 보낸 줄 (읽기 스레드가 넣음) */
@@ -230,6 +239,7 @@ static Peer *peerOf(const char *nm, Node *c) { Peer *P = peerFind(nm); if (!P) R
 /* 받은 값 → 받는 변수의 형식 (에디터의 peerVal 과 같은 문구) */
 static Value peerVal(Value v, Info *info, Node *c) {
     int ty = info->ty;
+    if (isRec(ty)) { Value r; if (rec_from(v, ty, &r)) { v_free(&v); return r; } char *j = json_of(v); RT(c, "답 %s 은(는) %s 이(가) 아니라 변수 '%s' 에 넣을 수 없습니다 (필드 이름과 형식이 맞아야 함)", j, ty_name(ty), c->asName); }   /* (0.10.1) */
     if (ty == TY_COMPOUND) { if (v.k == V_LIST) { v.u.l->comp = 1; return v; } Value l = v_list(1); list_push(l.u.l, v); return l; }
     if (ty == TY_LIST) {
         if (v.k != V_LIST) { Value l = v_list(0); list_push(l.u.l, v); return l; }
@@ -419,7 +429,7 @@ static void hostMsg(Peer *P, int ws, const char *line) {
             v_free(&a); free(id); free(fn); free(as); free(t); return;
         }
         int req = ++P->seq;
-        P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = ws; P->pend[P->npend].id = id ? id : jb_strdup("0"); P->npend++;
+        P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = ws; P->pend[P->npend].id = id ? id : jb_strdup("0"); P->pend[P->npend].hdr = NULL; P->npend++;
         hostPush(P, "call", ws, fn, a, req); free(fn); free(as);
     } else if (!strcmp(t, "ping")) {   /* 클라이언트의 zer.ping — 받은 시각 (숫자) 을 그대로 돌려줌 · 받은 수에는 넣지 않음 */
         char *vs = jfield(line, "v"); char *m = jb_fmt("{\"t\":\"pong\",\"v\":%lld}", vs ? atoll(vs) : 0LL); jdh_ws_send(ws, m, (int)strlen(m), 1); free(m); free(vs); P->recvN--;
@@ -443,7 +453,7 @@ static void hostPump(Peer *P) {
     for (int r; (r = jdh_srv_next(P->srv)); ) {   /* HTTP: ["http", 0, 경로, [방법, 본문, 머리], 요청번호] → zer.reply · respond · replyErr */
         char meth[24] = "", path[4096] = ""; jdh_req_info(r, 0, meth, sizeof meth); jdh_req_info(r, 1, path, sizeof path);
         { char ra[96] = ""; jdh_req_info(r, 3, ra, sizeof ra); if (ipBanned(ra)) { const char *b = "banned"; jdh_req_respond(r, 403, "Content-Type: text/plain; charset=utf-8", b, (int)strlen(b)); P->blockedN++; continue; } }   /* IP 밴 */
-        if (!strcmp(meth, "OPTIONS")) { jdh_req_respond(r, 204, "Access-Control-Allow-Origin: *\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\nAccess-Control-Allow-Headers: *", "", 0); continue; }   /* 브라우저의 미리 묻기 */
+        /* OPTIONS (미리 묻기) 는 엔진 (net.c) 이 CORS 정책대로 바로 답함 (0.10.1) */
         int hn = jdh_req_info(r, 2, NULL, 0); char *hd = malloc(hn > 0 ? hn + 1 : 1); hd[0] = 0; if (hn > 0) jdh_req_info(r, 2, hd, hn + 1);
         int bn = jdh_req_size(r); char *bd = malloc(bn + 1); int got = bn > 0 ? jdh_req_read(r, 0, bd, bn) : 0; bd[got > 0 ? got : 0] = 0;
         const char *rk = NULL;   /* zer.route: "GET /api/x" · "/api/x" · "/api/*" (끝의 * = 그 아래 모두) — 맞는 것이 없으면 404 */
@@ -455,11 +465,11 @@ static void hostPump(Peer *P) {
                 size_t rl = strlen(rp);
                 if (rl && rp[rl - 1] == '*' ? (pl >= rl - 1 && !strncmp(path, rp, rl - 1)) : (pl == rl && !strncmp(path, rp, rl))) rk = R;
             }
-            if (!rk) { const char *nf = "not found"; jdh_req_respond(r, 404, "Content-Type: text/plain; charset=utf-8\nAccess-Control-Allow-Origin: *", nf, (int)strlen(nf)); free(hd); free(bd); continue; }
+            if (!rk) { const char *nf = "not found"; jdh_req_respond(r, 404, "Content-Type: text/plain; charset=utf-8", nf, (int)strlen(nf)); free(hd); free(bd); continue; }
         }
         Value info = v_list(1); list_push(info.u.l, v_str(meth)); list_push(info.u.l, v_str(bd)); list_push(info.u.l, v_str(hd)); list_push(info.u.l, v_str(path)); free(hd); free(bd);
         int req = ++P->seq;
-        P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = -r; P->pend[P->npend].id = NULL; P->npend++;
+        P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = -r; P->pend[P->npend].id = NULL; P->pend[P->npend].hdr = NULL; P->npend++;
         P->httpN++; hostPush(P, "http", 0, rk ? rk : path, info, req);
     }
     for (int w; (w = jdh_srv_ws(P->srv)); ) {
@@ -482,9 +492,10 @@ static void hostPump(Peer *P) {
 }
 /* 서버 설정 파일 serverSettings.json (프로젝트 최상위 · { } 꼴 · 없으면 기본값) — zer.start 는 모두 · zer.host · hostTls 는 port · pfx 를 뺀 나머지
  *   {"port": 7000, "host": "0.0.0.0", "pfx": "", "password": "", "maxPacket": 0, "perSec": 0, "maxClients": 0}
+ *   (0.10.1) "cert": "fullchain.pem", "key": "privkey.pem" = PEM 인증서 (Let's Encrypt) — pfx 대신 · 디스크의 파일이 바뀌면 다시 읽음
  *   "upnp": true = PortBreaker — 켤 때 공유기에 포트를 열고 (UPnP · TCP · 2시간 · 켜진 동안 다시) 끌 때 닫음 (EXE 만 · 기본 false)
  *   host = "0.0.0.0" (같은 네트워크도) · "127.0.0.1" / "localhost" (이 PC 만) · maxPacket = HTTP 본문 · 메시지 최대 바이트 (0 = 16MB) · perSec = 초당 새 접속 (IP 마다) · 메시지 (연결마다) · maxClients = 동시 접속 (0 = 제한 없음) */
-typedef struct { int found, port, local, maxPacket, perSec, maxClients, upnp; char *pfx, *pw; } SrvSet;
+typedef struct { int found, port, local, maxPacket, perSec, maxClients, upnp; char *pfx, *pw, *cert, *key; } SrvSet;
 static void srvSettings(SrvSet *S, Node *c) {
     memset(S, 0, sizeof *S); S->port = 7000;
     /* EXE 옆의 serverSettings.json 이 먼저 (서버 EXE 를 다시 만들지 않고 설정만 고침) · 없으면 프로젝트에 든 것 */
@@ -505,15 +516,20 @@ static void srvSettings(SrvSet *S, Node *c) {
         else if (!strcmp(k, "host")) { if (!str) RT(c, "serverSettings.json 의 host 는 \"0.0.0.0\" (같은 네트워크도) 또는 \"127.0.0.1\" (이 PC 만) 입니다"); S->local = !strcmp(str, "127.0.0.1") || !strcmp(str, "localhost"); }
         else if (!strcmp(k, "pfx")) { if (str && *str) S->pfx = jb_strdup(str); }
         else if (!strcmp(k, "password")) { if (str) S->pw = jb_strdup(str); }
+        else if (!strcmp(k, "cert")) { if (str && *str) S->cert = jb_strdup(str); }
+        else if (!strcmp(k, "key")) { if (str && *str) S->key = jb_strdup(str); }
         else if (!strcmp(k, "upnp")) { if (!num || (d != 0 && d != 1)) RT(c, "serverSettings.json 의 upnp 는 true 또는 false 입니다"); S->upnp = (int)d; }
         else if (!strcmp(k, "maxPacket") || !strcmp(k, "perSec") || !strcmp(k, "maxClients")) {
             if (!num || d < 0) RT(c, "serverSettings.json 의 %s 는 0 이상의 수입니다 (0 = 기본 · 제한 없음)", k);
             if (!strcmp(k, "maxPacket")) { if (d > 16777216) RT(c, "serverSettings.json 의 maxPacket 은 16777216 (16MB) 까지입니다"); S->maxPacket = (int)d; }
             else if (!strcmp(k, "perSec")) S->perSec = (int)d; else S->maxClients = (int)d;
         }
-        else RT(c, "serverSettings.json 에 모르는 항목 '%s' 이(가) 있습니다 (port · host · pfx · password · maxPacket · perSec · maxClients · upnp)", k);
+        else RT(c, "serverSettings.json 에 모르는 항목 '%s' 이(가) 있습니다 (port · host · pfx · password · cert · key · maxPacket · perSec · maxClients · upnp)", k);
     }
     v_free(&v);
+    if (S->cert && S->pfx) RT(c, "serverSettings.json 에 pfx 와 cert 를 같이 쓸 수 없습니다 — .pfx 하나 또는 cert (PEM 인증서) + key (PEM 개인 키)");
+    if (!!S->cert != !!S->key) RT(c, "serverSettings.json 의 cert (PEM 인증서) 와 key (PEM 개인 키) 는 같이 씁니다 (예: \"cert\": \"fullchain.pem\", \"key\": \"privkey.pem\")");
+    if (S->cert) { S->pfx = S->cert; free(S->pw); S->pw = S->key; S->cert = S->key = NULL; }   /* net.c 는 내용으로 PEM 을 알아봄 (pw 자리 = 개인 키 파일) */
 }
 /* ---- PortBreaker: serverSettings.json 의 "upnp": true (EXE 만 · upnp.c) — 서버를 열면 뒤에서 공유기에 포트를 열고 · 50분마다 다시 · 닫거나 끝날 때 지움 ---- */
 #ifndef JB_WASM
@@ -619,6 +635,101 @@ static void lanAddr(char *out, int n) {
 static Peer *hostOf(const char *nm, Node *c) { Peer *P = peerFind(nm); if (!P || P->kind != 3) RT(c, "'%s' 서버가 없습니다 — 먼저 zer.host(\"%s\", 포트) 로 여십시오", nm, nm); hostPump(P); return P; }
 
 /* 문장 — 처리했으면 1 (*st 에 S_OK 등) */
+static int ciEqN(const char *a, const char *b, size_t n) { for (size_t i = 0; i < n; i++) { char x = a[i], y = b[i]; if (x >= 'A' && x <= 'Z') x += 32; if (y >= 'A' && y <= 'Z') y += 32; if (x != y) return 1; if (!x) return 0; } return 0; }   /* 0 = 같음 (대소문자 무시) */
+static int ciEq(const char *a, const char *b) { return strlen(a) == strlen(b) && !ciEqN(a, b, strlen(a)); }
+/* (0.10.1) 받은 HTTP 머리 글자 ("이름: 값\n…" · m[4][3]) 에서 — 이름은 대소문자 무시 · 같은 이름이 여러 줄이면 ", " 로 이음 (Cookie 는 "; ") */
+static char *headerOf(const char *h, const char *name) {
+    size_t nl = strlen(name), cap = 64, len = 0; char *out = jb_alloc(cap); out[0] = 0; int cookie = ciEq(name, "cookie");
+    for (const char *p = h; *p; ) {
+        const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p);
+        if (ln > nl && p[nl] == ':' && !ciEqN(p, name, nl)) {
+            const char *v = p + nl + 1; size_t vl = ln - nl - 1;
+            while (vl && (*v == ' ' || *v == '\t')) { v++; vl--; }
+            while (vl && (v[vl - 1] == '\r' || v[vl - 1] == ' ' || v[vl - 1] == '\t')) vl--;
+            const char *sep = len ? (cookie ? "; " : ", ") : ""; size_t need = len + strlen(sep) + vl + 1;
+            if (need > cap) { cap = need * 2; out = jb_realloc(out, cap); }
+            len += (size_t)sprintf(out + len, "%s", sep); memcpy(out + len, v, vl); len += vl; out[len] = 0;
+        }
+        p = e ? e + 1 : p + ln;
+    }
+    return out;
+}
+static char *cookieOf(const char *h, const char *name) {   /* Cookie: a=1; b=2 → 그 이름의 값 (없으면 "") */
+    char *all = headerOf(h, "cookie"), *r = jb_strdup(""); size_t nl = strlen(name);
+    for (char *p = all; *p; ) {
+        while (*p == ' ' || *p == ';') p++;
+        char *e = strchr(p, ';'); size_t ln = e ? (size_t)(e - p) : strlen(p);
+        if (ln > nl && p[nl] == '=' && !strncmp(p, name, nl)) { free(r); r = jb_alloc(ln - nl); memcpy(r, p + nl + 1, ln - nl - 1); r[ln - nl - 1] = 0; size_t rl = strlen(r); while (rl && r[rl - 1] == ' ') r[--rl] = 0; break; }
+        p = e ? e + 1 : p + ln;
+    }
+    free(all); return r;
+}
+static int hdrHas(const char *h, const char *name) {   /* 머리 글자에 그 이름의 줄이 있는지 */
+    size_t nl = strlen(name);
+    for (const char *p = h; *p; ) { const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p); if (ln > nl && p[nl] == ':' && !ciEqN(p, name, nl)) return 1; p = e ? e + 1 : p + ln; }
+    return 0;
+}
+/* 요청 req 에 답함 (zer.reply · replyErr · respond · handle 의 돌려준 값) — 이미 답했거나 끊겼으면 아무것도 안 함 · v 는 놓지 않음 */
+static void peerReply(Peer *P, int req, const char *n, int isResp, int status, Value v) {
+    for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req && P->pend[k].ws < 0) {   /* HTTP: 글자는 그대로 (text/plain) · 그 밖은 JSON · CORS 머리는 엔진이 정책 (zer.cors · 기본 *) 대로 붙임 */
+        char *body = v.k == V_STR ? jb_strdup(v.u.s) : json_of(v), *uh = P->pend[k].hdr;
+        char *hd = uh && hdrHas(uh, "content-type") ? jb_strdup(uh) : jb_fmt("Content-Type: %s; charset=utf-8\n%s", v.k == V_STR ? "text/plain" : "application/json", uh ? uh : "");   /* zer.setHeader 로 Content-Type 을 정했으면 그것 */
+        jdh_req_respond(-P->pend[k].ws, status, hd, body, (int)strlen(body)); free(hd); free(body); free(uh);
+        P->pend[k] = P->pend[--P->npend]; return;
+    }
+    if (isResp) n = status < 400 ? "reply" : "replyErr";   /* WebSocket 의 ask 에 respond 를 쓰면 상태로 갈라 */
+    for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req) {   /* 이미 답했거나 연결이 끊겼으면 아무것도 하지 않음 */
+        char *m;
+        if (!strcmp(n, "reply")) { char *j = json_of(v); m = jb_fmt("{\"t\":\"ret\",\"id\":%s,\"v\":%s}", P->pend[k].id, j); free(j); }
+        else { char *t = v.k == V_STR ? jb_strdup(v.u.s) : fmt_any(v), *j = json_of(v_str(t)); m = jb_fmt("{\"t\":\"err\",\"id\":%s,\"msg\":%s}", P->pend[k].id, j); free(t); free(j); }
+        hostSend(P, P->pend[k].ws, m); free(m); free(P->pend[k].id); P->pend[k] = P->pend[--P->npend]; break;
+    }
+}
+/* 키에 맞는 받은 것 하나를 꺼냄 (receiveFor · handle) — 없으면 0 · 서버가 닫혔거나 끊겼으면 오류 */
+static int peerTake(Peer *P, char **keys, int nk, Value *out, Node *c, const char *nm, int quiet) {   /* quiet: 닫혔거나 끊겨도 오류 없이 0 (handle — 다시 열거나 reconnect 하면 이어서 받음) */
+        if (P->kind == 3) {
+    for (int i = 0; i < P->nhq; i++) {
+        List *L = P->hq[i].u.l; const char *kd = L->items[0].u.s, *nm2 = L->items[2].u.s; int hit = 0;
+        for (int q = 0; q < nk && !hit; q++) { size_t kl = strlen(keys[q]); hit = !strcmp(kd, keys[q]) || !strcmp(nm2, keys[q]) || (!strcmp(kd, "http") && !strncmp(nm2, keys[q], kl) && (nm2[kl] == '?' || nm2[kl] == 0)); }
+        if (!hit) continue;
+        Value l = P->hq[i]; memmove(P->hq + i, P->hq + i + 1, sizeof(Value) * (P->nhq - i - 1)); P->nhq--;
+        *out = l; return 1;
+    }
+    if (P->srv <= 0 && !quiet) RT(c, "서버 '%s' 이(가) 닫혔습니다", nm);
+    } else {
+    for (int i = 0; i < P->nq; i++) { int hit = 0; for (int q = 0; q < nk && !hit; q++) hit = !strcmp(P->q[i].name, keys[q]); if (!hit) continue;
+        PEv e = P->q[i]; memmove(P->q + i, P->q + i + 1, sizeof(PEv) * (P->nq - i - 1)); P->nq--;
+        Value l = v_list(1); list_push(l.u.l, v_str(e.name)); list_push(l.u.l, e.v); free(e.name);
+        *out = l; return 1;
+    }
+    if (P->st == 2 && !quiet) RT(c, "백엔드 '%s' 와의 연결이 끊어졌습니다", nm);
+    }
+    return 0;
+}
+/* (0.10.1) zer.handle — 키에 맞는 것을 받을 때마다 함수를 부르는 실행 하나 (receiveFor 반복을 엔진이 대신) */
+typedef struct { char *nm; char **keys; int nk; int fi; Node *c; Env *env; const char *self; } HArg;
+static void handleThread(void *ud) {
+    HArg h = *(HArg *)ud; free(ud); C.selfNow = h.self;
+    int wantRet = JB_SIGS[JB_FNS[h.fi].sig - TY_FN].ret == TY_STRING;
+    for (;;) {
+        Peer *P = peerFind(h.nm); Value m;
+        if (!P) { int r = sleepTick(h.env, h.c); if (r != S_OK) return; continue; }   /* 닫혀 없어졌으면 다시 열릴 때까지 */
+        peerPump(P);
+        if (peerTake(P, h.keys, h.nk, &m, h.c, h.nm, 1)) {
+            int req = P->kind == 3 && m.u.l->n >= 5 ? (int)m.u.l->items[4].u.n : 0;
+            Value out = v_num(0);
+            int r = rt_fn_invoke(h.fi, h.c, &m, 1, h.env, wantRet ? &out : NULL);   /* m 은 매개변수가 가져감 */
+            if (wantRet) {   /* 돌려준 글자 = 답 (HTTP 200 · ask 의 reply) — 요청이 아니면 (알림 · open 등) 버림 */
+                if (req > 0) { Peer *Q = peerFind(h.nm); if (Q && Q->kind == 3) peerReply(Q, req, "reply", 0, 200, out); }
+                v_free(&out);
+            }
+            if (C.sig == S_DEAD || C.sig == S_SEND) return;
+            if (r != S_OK) return;
+            continue;
+        }
+        int r = sleepTick(h.env, h.c); if (r != S_OK) return;
+    }
+}
 int peer_stmt(Node *c, Env *env, int *st) {
     const char *n = c->name; *st = S_OK;
     if (!strcmp(n, "connect")) {
@@ -626,6 +737,18 @@ int peer_stmt(Node *c, Env *env, int *st) {
         if (strncmp(url, "ws://", 5) && strncmp(url, "wss://", 6)) RT(c->args.v[1], "connect 의 주소는 ws:// 나 wss:// 로 시작합니다 (받은 값: \"%s\")", url);
         Peer *P = peerNew(nm, 1); P->ws = jdh_ws_open(url); P->st = P->ws ? 0 : 2; P->url = jb_strdup(url);
         rt_sys("⇄ %s → %s", nm, url); free(nm); free(url); return 1;
+    }
+    if (!strcmp(n, "handle")) {   /* (0.10.1) zer.handle("이름", "키" · [키, …], 함수) — 키에 맞는 것을 받을 때마다 함수(m) · 함수가 글자를 돌려주면 그것으로 답함 */
+        char *nm = evs(c->args.v[0], env); peerOf(nm, c);
+        Value kv = ev(c->args.v[1], env), fv = ev(c->args.v[2], env); int nk = kv.k == V_LIST ? kv.u.l->n : 1;
+        if (!nk) RT(c->args.v[1], "zer.handle 의 키가 비었습니다 (예: \"GET /api/score\" · \"chat\" · [\"open\", \"close\"])");
+        HArg *h = jb_calloc(sizeof *h); h->nm = nm; h->nk = nk; h->keys = jb_alloc(sizeof(char *) * nk); h->fi = (int)fv.u.n; h->c = c; h->self = C.selfNow;
+        for (int q = 0; q < nk; q++) { Value x = kv.k == V_LIST ? kv.u.l->items[q] : kv; h->keys[q] = x.k == V_STR ? jb_strdup(x.u.s) : fmt_any(x); }
+        v_free(&kv);
+        Env *root = env; while (root->p) root = root->p;
+        h->env = env_new(root); env_add_run(root, h->env); h->env->dc = jb_calloc(sizeof(Dc));
+        rt_spawn_now(handleThread, h);
+        return 1;
     }
     if (!strcmp(n, "reconnect")) {   /* zer.reconnect("이름") — 같은 주소로 다시 (끊겼든 아니든 · 기다리지 않음 · 받지 않은 알림은 버림) */
         char *nm = evs(c->args.v[0], env); Peer *O = peerFind(nm);
@@ -672,9 +795,9 @@ int peer_stmt(Node *c, Env *env, int *st) {
     }
 #ifdef JB_WASM
     if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) RT(c, "zer.host (서버 열기) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우고, 여기서는 zer.connect 로 접속하십시오");
-    if (!strcmp(n, "every") || !strcmp(n, "after") || !strcmp(n, "stopTimer")) RT(c, "zer.%s (서버) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우십시오", n);
+    if (!strcmp(n, "every") || !strcmp(n, "after") || !strcmp(n, "stopTimer") || !strcmp(n, "serve") || !strcmp(n, "cors") || !strcmp(n, "setHeader")) RT(c, "zer.%s (서버) 은 EXE 에서만 됩니다 — 서버 프로젝트는 server.bat (jdh run) 으로 띄우십시오", n);
 #endif
-    if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) {   /* zer.host("이름", 포트) · zer.hostTls("이름", 포트, "인증서.pfx", "비밀번호") · zer.start("이름") = serverSettings.json 대로 — 모든 주소로 (같은 네트워크의 휴대폰 등도 · 방화벽이 물을 수 있음) */
+    if (!strcmp(n, "host") || !strcmp(n, "hostTls") || !strcmp(n, "start")) {   /* zer.host("이름", 포트) · zer.hostTls("이름", 포트, "인증서.pfx", "비밀번호") 또는 ("이름", 포트, "fullchain.pem", "privkey.pem") · zer.start("이름") = serverSettings.json 대로 — 모든 주소로 (같은 네트워크의 휴대폰 등도 · 방화벽이 물을 수 있음) */
         SrvSet S; srvSettings(&S, c);
         int st = !strcmp(n, "start"), tls = !strcmp(n, "hostTls") || (st && S.pfx);
         char *nm = evs(c->args.v[0], env); int port = st ? S.port : (int)evn(c->args.v[1], env);
@@ -684,7 +807,15 @@ int peer_stmt(Node *c, Env *env, int *st) {
         Peer *P = peerNew(nm, 3); P->port = port; P->tls = tls; P->srv = tls ? jdh_srv_listen_tls(port, fl, pfx, pw) : jdh_srv_listen(port, fl);
         if (P->srv <= 0) {
             P->st = 2;
-            if (tls) RT(c, "보안 서버 (포트 %d) 를 열지 못했습니다 — 인증서 '%s' 이(가) 없거나 비밀번호가 틀렸거나 포트를 쓰는 중입니다 (Windows 에서만)", port, pfx);
+            if (tls) {
+#if !defined(_WIN32) && !defined(JB_WASM)
+                if (jb_tls_error()) RT(c, "보안 서버 (포트 %d) 를 열지 못했습니다 — %s", port, jb_tls_error());
+#endif
+#ifndef JB_WASM
+                if (jdh_tls_why()) RT(c, "보안 서버 (포트 %d) 를 열지 못했습니다 — %s · 인증서 '%s'", port, jdh_tls_why(), pfx);
+#endif
+                RT(c, "보안 서버 (포트 %d) 를 열지 못했습니다 — 인증서 '%s' 이(가) 없거나, 비밀번호 (.pfx) · 개인 키 파일 (PEM) 이 틀렸거나 짝이 맞지 않거나, 포트를 쓰는 중입니다", port, pfx);
+            }
             RT(c, "포트 %d 을(를) 열지 못했습니다 (다른 프로그램이 쓰는 중이거나 막힘)", port);
         }
         P->st = 1; char ip[64]; lanAddr(ip, sizeof ip); const char *ws = tls ? "wss" : "ws", *ht = tls ? "https" : "http";
@@ -744,6 +875,49 @@ int peer_stmt(Node *c, Env *env, int *st) {
         }
         free(tn); free(nm); return 1;
     }
+    if (!strcmp(n, "serve")) {   /* zer.serve("이름", "/", "public") — 그 폴더의 파일을 그 경로로 (엔진이 바로 보냄 · 없는 파일은 JB 코드로) */
+        char *nm = evs(c->args.v[0], env); Peer *SP = hostOf(nm, c); char *pre = evs(c->args.v[1], env), *dir = evs(c->args.v[2], env);
+        if (pre[0] != '/') RT(c->args.v[1], "경로는 / 로 시작합니다 (예: \"/\" · \"/static\") — 받은 값: \"%s\"", pre);
+        for (const char *q = pre; *q; q++) if ((unsigned char)*q <= 32 || *q == '?' || *q == '#' || *q == '%' || *q == '\\') RT(c->args.v[1], "경로에 빈칸 · ? · # · %% · \\ 는 쓸 수 없습니다 — 받은 값: \"%s\"", pre);
+        { size_t L = strlen(pre); while (L > 1 && pre[L - 1] == '/') pre[--L] = 0; }
+        for (char *q = dir; *q; q++) if (*q == '\\') *q = '/';
+        char *d0 = dir; while (!strncmp(d0, "./", 2)) d0 += 2;
+        { size_t L = strlen(d0); while (L && d0[L - 1] == '/') d0[--L] = 0; }
+        if (!*d0 || d0[0] == '/' || strchr(d0, ':') || strstr(d0, "..")) RT(c->args.v[2], "폴더는 프로젝트 안의 경로입니다 (예: \"public\" · \"web/dist\") — 받은 값: \"%s\"", dir);
+#ifndef JB_WASM
+        char *disk = jb_fmt("%s/%s", projRoot(), d0), full[4096]; struct stat sb; int onDisk = !stat(disk, &sb) && (sb.st_mode & S_IFMT) == S_IFDIR;
+#ifdef _WIN32
+        if (onDisk && !_fullpath(full, disk, sizeof full)) onDisk = 0;
+#else
+        if (onDisk && !realpath(disk, full)) onDisk = 0;
+#endif
+        int nf = 0; const char **rels = NULL; const unsigned char **bufs = NULL; size_t *lens = NULL, dl = strlen(d0);
+        if (!onDisk) for (int i = 0; i < P.nfiles; i++) {   /* EXE 에 든 파일: 그 폴더 아래 것 */
+            const char *fp = P.files[i].path; if (strncmp(fp, d0, dl) || fp[dl] != '/') continue;
+            size_t L = 0; const unsigned char *b = proj_bytes(fp, &L); if (!b) continue;
+            rels = jb_realloc(rels, sizeof(char *) * (nf + 1)); bufs = jb_realloc(bufs, sizeof(char *) * (nf + 1)); lens = jb_realloc(lens, sizeof(size_t) * (nf + 1));
+            rels[nf] = fp + dl + 1; bufs[nf] = b; lens[nf] = L; nf++;
+        }
+        if (!onDisk && !nf) RT(c->args.v[2], "폴더 '%s' 이(가) 없거나 비어 있습니다 (프로젝트 안의 폴더 · 예: public/index.html)", d0);
+        jdh_srv_serve(SP->srv, pre, onDisk ? full : NULL, nf, rels, bufs, lens);
+        if (onDisk) printf("⇄ '%s' 정적 파일: %s → %s/ (디스크 · 고치면 바로)\n", nm, pre, d0); else printf("⇄ '%s' 정적 파일: %s → %s/ (EXE 에 든 파일 %d 개)\n", nm, pre, d0, nf);
+        fflush(stdout);
+        free(rels); free(bufs); free(lens); free(disk);
+#endif
+        free(pre); free(dir); free(nm); return 1;
+    }
+    if (!strcmp(n, "cors")) {   /* zer.cors("이름", "https://a.com https://b.com") — 그 주소의 웹 페이지만 읽게 (쿠키 허용) · "*" = 누구나 (기본) · "" = 끔 (같은 주소만) */
+        char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); char *o = evs(c->args.v[1], env);
+        if (strcmp(o, "*")) for (char *p = o; *p; ) {   /* 주소마다: http(s)://호스트[:포트] (경로 · 끝의 / 없음) */
+            while (*p == ' ' || *p == ',') p++; if (!*p) break;
+            char *e = p; while (*e && *e != ' ' && *e != ',') e++;
+            int okp = (!strncmp(p, "http://", 7) || !strncmp(p, "https://", 8)); char *h = p + (p[4] == 's' ? 8 : 7);
+            if (okp) { okp = h < e; for (char *q = h; q < e && okp; q++) if (*q == '/' || *q == '*' || (unsigned char)*q < 33) okp = 0; }
+            if (!okp) RT(c->args.v[1], "CORS 주소는 \"https://forum.example.com\" 꼴입니다 (경로 · 끝의 / 없이 · 여러 개는 빈칸으로 · 누구나 = \"*\" · 끔 = \"\") — 받은 값: \"%.*s\"", (int)(e - p), p);
+            p = e;
+        }
+        jdh_srv_cors(P->srv, o); free(o); free(nm); return 1;
+    }
     if (!strcmp(n, "route")) {   /* zer.route("이름", "GET /api/score") — 받을 HTTP 경로 (정하면 나머지는 404) · receive 의 이름 = 이 글자 */
         char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); char *rt = evs(c->args.v[1], env);
         const char *sp = strchr(rt, ' '), *rp = rt[0] == '/' ? rt : sp ? sp + 1 : rt;
@@ -776,25 +950,31 @@ int peer_stmt(Node *c, Env *env, int *st) {
         Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = out;
         free(rb); free(meth); free(url); free(body); free(hd); return 1;
     }
+    if (!strcmp(n, "setHeader")) {   /* (0.10.1) zer.setHeader("이름", 요청번호, "머리 이름", "값") — 그 HTTP 요청의 답 (reply · respond) 에 붙일 머리 · 여러 번 = 여러 줄 (Set-Cookie 등) */
+        char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); int req = (int)evn(c->args.v[1], env);
+        if (req < 1 || req > P->seq) RT(c->args.v[1], "요청 번호 %d 은(는) 받은 적이 없습니다 (zer.receive 로 받은 [종류, 연결, 이름, 값, 요청번호] 의 다섯째)", req);
+        char *hn = evs(c->args.v[2], env), *hv = evs(c->args.v[3], env);
+        if (!*hn) RT(c->args.v[2], "머리 이름이 비었습니다 (예: \"Set-Cookie\" · \"Location\" · \"Cache-Control\")");
+        for (const char *q = hn; *q; q++) if (!strchr("!#$%&'*+-.^_`|~", *q) && !((*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z'))) RT(c->args.v[2], "머리 이름 '%s' 에 쓸 수 없는 글자가 있습니다 (영문 · 숫자 · - 등 · 빈칸과 : 는 안 됨)", hn);
+        if (ciEq(hn, "Content-Length") || ciEq(hn, "Connection") || ciEq(hn, "Transfer-Encoding")) RT(c->args.v[2], "'%s' 머리는 엔진이 정합니다 — 직접 넣을 수 없습니다", hn);
+        for (const unsigned char *q = (const unsigned char *)hv; *q; q++) if ((*q < 32 && *q != '\t') || *q == 127) RT(c->args.v[3], "머리 '%s' 의 값에 줄바꿈이나 제어 문자를 넣을 수 없습니다 (머리 끼워 넣기 공격을 막음)", hn);
+        int found = 0;
+        for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req) {
+            if (P->pend[k].ws >= 0) RT(c->args.v[1], "요청 번호 %d 은(는) WebSocket 의 ask 입니다 — setHeader 는 HTTP 요청 (m[1] == \"http\") 에만 씁니다", req);
+            char *o = P->pend[k].hdr; P->pend[k].hdr = jb_fmt("%s%s: %s\n", o ? o : "", hn, hv); free(o);
+            if (strlen(P->pend[k].hdr) > 16384) RT(c, "한 답의 머리가 너무 깁니다 (16KB 까지)");
+            found = 1; break;
+        }
+        (void)found;   /* 이미 답했거나 끊긴 요청이면 아무것도 하지 않음 (reply 와 같게) */
+        free(hn); free(hv); free(nm); return 1;
+    }
     if (!strcmp(n, "reply") || !strcmp(n, "replyErr") || !strcmp(n, "respond")) {   /* zer.reply("이름", 요청번호, 값) · zer.replyErr("이름", 요청번호, "메시지") · zer.respond("이름", 요청번호, 상태, 값) (HTTP) */
         char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); int req = (int)evn(c->args.v[1], env);
         if (req < 1 || req > P->seq) RT(c->args.v[1], "요청 번호 %d 은(는) 받은 적이 없습니다 (zer.receive 로 받은 [종류, 연결, 이름, 값, 요청번호] 의 다섯째)", req);
         int isResp = !strcmp(n, "respond"), status = isResp ? (int)evn(c->args.v[2], env) : !strcmp(n, "reply") ? 200 : 500;
         if (isResp && (status < 100 || status > 599)) RT(c->args.v[2], "HTTP 상태는 100 ~ 599 입니다 (받은 값: %d)", status);
         Value v = ev(c->args.v[isResp ? 3 : 2], env);
-        for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req && P->pend[k].ws < 0) {   /* HTTP: 글자는 그대로 (text/plain) · 그 밖은 JSON · 누구나 읽게 (CORS *) */
-            char *body = v.k == V_STR ? jb_strdup(v.u.s) : json_of(v);
-            char *hd = jb_fmt("Content-Type: %s; charset=utf-8\nAccess-Control-Allow-Origin: *", v.k == V_STR ? "text/plain" : "application/json");
-            jdh_req_respond(-P->pend[k].ws, status, hd, body, (int)strlen(body)); free(hd); free(body);
-            P->pend[k] = P->pend[--P->npend]; v_free(&v); free(nm); return 1;
-        }
-        if (isResp) n = status < 400 ? "reply" : "replyErr";   /* WebSocket 의 ask 에 respond 를 쓰면 상태로 갈라 */
-        for (int k = 0; k < P->npend; k++) if (P->pend[k].req == req) {   /* 이미 답했거나 연결이 끊겼으면 아무것도 하지 않음 */
-            char *m;
-            if (!strcmp(n, "reply")) { char *j = json_of(v); m = jb_fmt("{\"t\":\"ret\",\"id\":%s,\"v\":%s}", P->pend[k].id, j); free(j); }
-            else { char *t = v.k == V_STR ? jb_strdup(v.u.s) : fmt_any(v), *j = json_of(v_str(t)); m = jb_fmt("{\"t\":\"err\",\"id\":%s,\"msg\":%s}", P->pend[k].id, j); free(t); free(j); }
-            hostSend(P, P->pend[k].ws, m); free(m); free(P->pend[k].id); P->pend[k] = P->pend[--P->npend]; break;
-        }
+        peerReply(P, req, n, isResp, status, v);
         v_free(&v); free(nm); return 1;
     }
     if (!strcmp(n, "emitTo")) {   /* zer.emitTo("이름", 연결번호, "알림", 값) — 한 클라이언트에만 (끊겼으면 무시) */
@@ -846,23 +1026,7 @@ int peer_stmt(Node *c, Env *env, int *st) {
 #define KEYS_FREE() do { for (int q = 0; q < nk; q++) free(keys[q]); free(keys); } while (0)
         for (;;) {
             peerPump(P);
-            if (P->kind == 3) {
-                for (int i = 0; i < P->nhq; i++) {
-                    List *L = P->hq[i].u.l; const char *kd = L->items[0].u.s, *nm2 = L->items[2].u.s; int hit = 0;
-                    for (int q = 0; q < nk && !hit; q++) { size_t kl = strlen(keys[q]); hit = !strcmp(kd, keys[q]) || !strcmp(nm2, keys[q]) || (!strcmp(kd, "http") && !strncmp(nm2, keys[q], kl) && (nm2[kl] == '?' || nm2[kl] == 0)); }
-                    if (!hit) continue;
-                    Value l = P->hq[i]; memmove(P->hq + i, P->hq + i + 1, sizeof(Value) * (P->nhq - i - 1)); P->nhq--;
-                    Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = l; free(nm); free(key); KEYS_FREE(); return 1;
-                }
-                if (P->srv <= 0) RT(c, "서버 '%s' 이(가) 닫혔습니다", nm);
-            } else {
-                for (int i = 0; i < P->nq; i++) { int hit = 0; for (int q = 0; q < nk && !hit; q++) hit = !strcmp(P->q[i].name, keys[q]); if (!hit) continue;
-                    PEv e = P->q[i]; memmove(P->q + i, P->q + i + 1, sizeof(PEv) * (P->nq - i - 1)); P->nq--;
-                    Value l = v_list(1); list_push(l.u.l, v_str(e.name)); list_push(l.u.l, e.v); free(e.name);
-                    Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = l; free(nm); free(key); KEYS_FREE(); return 1;
-                }
-                if (P->st == 2) RT(c, "백엔드 '%s' 와의 연결이 끊어졌습니다", nm);
-            }
+            Value got; if (peerTake(P, keys, nk, &got, c, nm, 0)) { Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = got; free(nm); free(key); KEYS_FREE(); return 1; }
             int r = sleepTick(env, c); if (r != S_OK) { *st = r; return 1; }
         }
     }
@@ -887,6 +1051,10 @@ int peer_stmt(Node *c, Env *env, int *st) {
 static Value pair(const char *k, Value v) { Value e = v_list(1); list_push(e.u.l, v_str(k)); list_push(e.u.l, v); return e; }
 static int avgPing(Peer *P) { long long s = 0; int n = 0; for (int k = 0; k < P->nconns; k++) { int r = jdh_ws_rtt(P->conns[k]); if (r >= 0) { s += r; n++; } } return n ? (int)(s / n) : -1; }
 Value peer_query(Node *e, Env *env) {
+    if (!strcmp(e->name, "getHeader") || !strcmp(e->name, "getCookie")) {   /* zer.getHeader(m[4][3], "User-Agent") · zer.getCookie(m[4][3], "sid") — 없으면 "" */
+        char *h = evs(e->args.v[0], env), *k = evs(e->args.v[1], env), *r = e->name[3] == 'H' ? headerOf(h, k) : cookieOf(h, k);
+        Value v = v_str(r); free(r); free(h); free(k); return v;
+    }
     char *nm = evs(e->args.v[0], env); Peer *P = peerFind(nm); free(nm);
     if (P) peerPump(P);
     const char *q = e->name; int srv = P && P->kind == 3 && P->srv > 0;
@@ -913,12 +1081,12 @@ Value peer_query(Node *e, Env *env) {
     /* stats: [["이름", 값], …] — s["clients"] 처럼 꺼냄 */
     Value out = v_list(1); out.u.l->comp = 1;
     if (srv) {
-        list_push(out.u.l, pair("port", v_num(P->port))); list_push(out.u.l, pair("tls", v_num(P->tls)));
+        list_push(out.u.l, pair("port", v_num(P->port))); list_push(out.u.l, pair("tls", v_num(P->tls))); list_push(out.u.l, pair("tlsReloads", v_num(P->tls ? jdh_srv_tls_reloads(P->srv) : 0)));
         list_push(out.u.l, pair("clients", v_num(P->nconns))); list_push(out.u.l, pair("maxClients", v_num(P->maxClients)));
         list_push(out.u.l, pair("maxPacket", v_num(P->maxPacket > 0 ? P->maxPacket : 16777216))); list_push(out.u.l, pair("perSec", v_num(P->perSec)));
         list_push(out.u.l, pair("ping", v_num(avgPing(P))));
         list_push(out.u.l, pair("received", v_num((double)P->recvN))); list_push(out.u.l, pair("sent", v_num((double)P->sentN)));
-        list_push(out.u.l, pair("http", v_num((double)P->httpN))); list_push(out.u.l, pair("blocked", v_num((double)P->blockedN)));
+        list_push(out.u.l, pair("http", v_num((double)P->httpN))); list_push(out.u.l, pair("static", v_num((double)jdh_srv_static_count(P->srv)))); { int av, p95, sl; char sp[160]; jdh_srv_timing(P->srv, &av, &p95, &sl, sp, sizeof sp); list_push(out.u.l, pair("avgMs", v_num(av))); list_push(out.u.l, pair("p95Ms", v_num(p95))); list_push(out.u.l, pair("slowMs", v_num(sl))); list_push(out.u.l, pair("slowPath", v_str(sp))); } list_push(out.u.l, pair("blocked", v_num((double)P->blockedN)));
         list_push(out.u.l, pair("queued", v_num(P->nhq))); list_push(out.u.l, pair("uptime", v_num((pmsNow() - P->t0) / 1000.0)));
     } else {
         list_push(out.u.l, pair("on", v_num(P && P->st == 1))); list_push(out.u.l, pair("queued", v_num(P ? P->nq : 0)));

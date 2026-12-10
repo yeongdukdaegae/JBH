@@ -27,7 +27,7 @@ jobs:
           & "$env:MINGW\bin\x86_64-w64-mingw32-windres.exe" win\app.rc -O coff -o build\app.res.o; if ($LASTEXITCODE) { exit 1 }
           & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -static -mwindows -o dist\bin\jbdev.exe src\jbdev.c build\app.res.o -lcomctl32 -lcomdlg32 -lshell32 -lole32 -lgdi32 -luser32 -ladvapi32 -lwinmm; if ($LASTEXITCODE) { exit 1 }
           [IO.File]::WriteAllText("$PWD\P\project.jbs", "jbs 1`nname = RunGame`nmain = main.jb`n")
-          [IO.File]::WriteAllText("$PWD\P\main.jb", "Use jawbreaker call jaw;`nUse DisPlayer call dis;`nUse util call u;`n`n//styler.group = heal`nfunc heal(int n){`n    if [n > 5]{`n        print(`"big`");`n    } else{`n        print(`"small`");`n    }`n}`n`n// 시작`nrun{`n    jaw.setup(`"enemy.jb`");`n    heal(3);`n    var int call hp = 10;`n    var string call name = `"player`";`n    if [hp > 0]{`n        print(`"hp = %hp%`");`n    }`n    jaw.wait(500);`n}`n")
+          [IO.File]::WriteAllText("$PWD\P\main.jb", "Use jawbreaker call jaw;`nUse DisPlayer call dis;`nUse util call u;`n`n//styler.group = heal`nfunc heal(int n){`n    if [n > 5]{`n        print(`"big`");`n    } else{`n        print(`"small`");`n    }`n}`n`n// 시작`nrun{`n    label(`"top`");`n    jaw.setup(`"enemy.jb`");`n    heal(3);`n    var int call hp = 10;`n    var string call name = `"player`";`n    if [hp > 0]{`n        print(`"hp = %hp%`");`n    }`n    if [hp > 100]{`n        goTo(`"top`");`n    }`n    jaw.wait(500);`n}`n")
           New-Item -ItemType Directory -Force P\lib, P\img | Out-Null
           [IO.File]::WriteAllText("$PWD\P\lib\util.jbl", "Lib id util;`n")
           # Styler 「프로젝트」: 아래 enemy.jb 가 obj.hero.hp 로 hero.jb (BelongObj("hero")) 의 변수를 퍼옴 → 노란 화살표 · util.jbl 은 아래 「라이브러리」 칸

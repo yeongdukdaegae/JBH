@@ -25,26 +25,45 @@
 //   game (client): zer.connect("srv", "ws://192.168.0.5:7000"); then ask · emit · receive as above
 //   · an APK gets the internet permission · ws:// allowed when it uses zer.connect · a page opened over https cannot use ws:// (wss:// needed)
 //   HTTP: requests from browsers · curl too → m = ["http", 0, path, [method, body, headers], request] · zer.reply = 200 · zer.respond("srv", m[5], 404, "none");
+//   (0.10.1) adding headers to a reply · reading request headers (login · cookies · redirects)
+//     zer.setHeader("srv", m[5], "Set-Cookie", "sid=" + token + "; HttpOnly; Secure; SameSite=Lax; Path=/");   before reply · respond (several calls = several lines)
+//     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   redirect
+//     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   replaces the engine's Content-Type · Cache-Control etc. too
+//     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   from the received headers ("" if missing · names ignore case)
+//     · Content-Length · Connection · Transfer-Encoding are set by the engine · line breaks in values are an error · a request already answered is left alone
+//     · cookies are simplest on the same server as the static files (zer.serve) · for a page on another origin to send cookies, list that origin in zer.cors ("*" does not allow it)
 //   split the work: in a file started with jaw.setup("chat.jb"); use zer.receiveFor("srv", "chat") as ("m");  only that key (kind · function · event · HTTP path · [key, …])
 //   zer.reconnect("srv");   reconnect to the same address (after a drop · also after disconnect) · clients can also zer.receiveFor("srv", "event")
+//   zer.handle("srv", "GET /api/score", score);   (0.10.1) call the function(m) each time something with that key arrives (same keys as receiveFor · [key, …]) — the engine runs the receive loop for you
+//       func string score(compound m){ return("score " + hits); }   a func(compound) string answers with the returned text (HTTP 200 · reply to ask) · a func(compound) replies itself with zer.reply · respond
+//       zer.handle("srv", ["open", "close"], func(compound m){ print(m[1] + " " + m[2]); });   anonymous functions work too · HTTP paths get that name only when set with zer.route (otherwise the key does not match)
+//       one run per handler (like run · one at a time) · a text-returning handler cannot use waiting commands (it answers at once) · keeps waiting after a drop (continues after reconnect)
+//       clients too: zer.handle("srv", "chat", onChat);  — on the web (Lite · HTML) client events only (servers are EXE)
 //   a { } from a server → [["name", value], …] — read with c["name"] and change with c["name"] = value; (appended if missing) · compound only
 //
 // ── Secure servers · protection · API paths (EXE) ──
-//   zer.hostTls("srv", 7443, "cert.pfx", "password");   open over https · wss (Windows · the .pfx certificate from project files or disk) · otherwise like host
+//   zer.hostTls("srv", 7443, "cert.pfx", "password");   open over https · wss (EXE · Windows · Linux (OpenSSL) · certificate from project files or disk) · otherwise like host
+//   zer.hostTls("srv", 443, "fullchain.pem", "privkey.pem");   PEM certificate + private key (the form Let's Encrypt gives · told apart by content)
+//     · a certificate read from disk is checked hourly; if it changed, new connections get the new one (no restart · if it cannot be read, the old one stays)
 //   zer.limit("srv", 1048576, 20);   max bytes per body · message (0 = default 16MB) · new connections per second per sender · messages per second per connection (0 = no limit)
 //   zer.route("srv", "GET /api/score");   HTTP paths to accept (others get 404 once set) · "/api/*" = everything below · the name of what you receive = this text (key for receiveFor)
+//   zer.serve("srv", "/", "public");   serve that folder's files at that path (0.10.1 · GET · HEAD) — if the file exists the engine sends it right away (does not wait for your JB code · bans · route do not apply) · otherwise it goes to receive as before
+//                                · folder/ = folder/index.html · a folder without the trailing / is redirected with it (301) · ETag → 304 · names starting with a dot (.env …) · .. are blocked
+//                                · run as a project folder = from disk (changes show at once) · as an EXE = the files inside the EXE · several paths are fine (zer.serve("srv", "/docs", "manual"))
+//   zer.cors("srv", "https://forum.example.com");   only web pages from that address may read this server (cookies allowed · several = separated by spaces) · "*" = anyone (default) · "" = off (same address only)
+//                                · the engine adds it to every answer (static · reply · respond · errors) · it answers preflight (OPTIONS) itself
 //   zer.every("srv", "tick", 1000);   ["timer", 0, "tick", 0, 0] in receive every second · zer.after("srv", "save", 5000); once after 5 s · zer.stopTimer("srv", "tick");
 //                                · the same name replaces · 10 ms or more · 256 per server · if late, only once (no burst) · split work: a file that uses zer.receiveFor("srv", "timer")
 //
 // ── Server settings serverSettings.json · server data (monitor) ──
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
-//     host "127.0.0.1" = this PC only · maxPacket = max bytes per packet (HTTP body · message · 0 = 16MB) · perSec = new connections per second per sender · messages per second per connection · maxClients = connections at once · pfx = https · wss
+//     host "127.0.0.1" = this PC only · maxPacket = max bytes per packet (HTTP body · message · 0 = 16MB) · perSec = new connections per second per sender · messages per second per connection · maxClients = connections at once · pfx (+ password) or cert + key (PEM) = https · wss
 //     upnp = true: PortBreaker — opens the router port when the server starts (UPnP · 2 hours · renewed while running) and closes it at the end (EXE only · not behind carrier NAT or a double router · diagnose with jdh port · Dev. ☰ 「Open Port」)
-//     read by jb · node · python · php servers (node · python · php: serve() in sdk/bridge · pfx only in jb · node)
+//     read by jb · node · python · php servers (node · python · php: serve() in sdk/bridge · pfx · cert only in jb · node)
 //   zer.start("srv");   open the server as serverSettings.json says (EXE only) · zer.host · hostTls also follow its protection settings (not port · pfx)
 //   expressions (to draw your own monitor with dis): zer.clients("srv") connections · zer.ping("srv") average ping ms · zer.ping("srv", connection) that one (-1 = not known yet · measured every 2 s)
 //     zer.conns("srv") → [[connection, "from", ping, "id"], …] · zer.stats("srv") → [["name", value], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
-//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (stopped by maxClients) · s["queued"] · s["uptime"] (s) · s["port"] · s["tls"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (stopped by maxClients) · s["static"] (files sent by zer.serve) · s["queued"] · s["uptime"] (s) · s["port"] · s["tls"] · s["tlsReloads"] (times the certificate was reloaded) · s["avgMs"] · s["p95Ms"] (average · 95% answered within, over the last 1024 requests · ms · from arrival to reply) · s["slowMs"] · s["slowPath"] (the slowest · over 200ms prints ⚠ on the console)
 //     · monitor: in a file started with jaw.setup("monitor.jb"); read them every jaw.wait(500) and draw with dis (runs while zer.receive waits)
 //
 // ── Server console · kick · ban (EXE · the server.bat window · node · python · php helpers too) ──

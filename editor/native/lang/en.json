@@ -289,5 +289,6 @@
   "S_LINT_ERR": "✖ %ls line %d: %ls",
   "S_LINT_OK": "✔ %ls — no syntax problems",
   "S_LINT_BLOCK": "Not saved — there is a syntax error (%ls line %d: %ls). Fix it and save again.",
-  "S_LINT_SLOW": "The syntax check took too long, so the file was saved without it: %ls"
+  "S_LINT_SLOW": "The syntax check took too long, so the file was saved without it: %ls",
+  "S_PL_CRASHOFF": "⚠ Plugin %ls made Dev. stop last time, so it was turned off. You can turn it on again in 「Important」 → 「Apply plugins」."
 }

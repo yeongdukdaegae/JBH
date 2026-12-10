@@ -1,0 +1,136 @@
+// Terra — 地形内置库 (obJector 的子库 · 只读说明书) · 高度 + 图层纹理 · jook 碰撞 (0.10.1)
+//   Use obJector call oje;
+//   Use Terra call tra;          (先 Use obJector · 仅 3D · Lite 中没有)
+//
+// ── 创建 (pos = 地形盒的中心 · 尺寸 [宽, 高, 深] · 用同一 id 再次调用会重新创建) ──
+//   tra.setTerrain(pos, [w, h, d], "id", "height.png");          灰度图 = 高度 (黑 = 底 · 白 = 顶) · 8 或 16 位 · 图片尺寸 = 网格 (超过上限会缩小)
+//   tra.setTerrainNoise(pos, [w, h, d], "id", [格x, 格z], 种子, 粗糙度);   柏林噪声山丘 (格 1 ~ 上限 − 1 · 粗糙度 0 ~ 1 · 相同种子 = 相同地形)
+//   tra.setTerrainFlat(pos, [w, h, d], "id", [格x, 格z]);      平地 (高度 0 = 盒底) — 用下面的画笔挖和堆
+//   tra.setTerrainLimit(n);                  每边顶点 (= 高度图像素) 数上限 (17 ~ 4097 · 默认 1025 · 对之后创建的地形生效 · 越大越占内存和绘制)
+//
+// ── 用代码雕刻 ([x, z] = 世界坐标 · 中心最强, 向半径平滑减弱) ──
+//   tra.raise("id", [x, z], 半径, 量);        抬高 (负数 = 降低) · 不会超出盒子高度
+//   tra.flatten("id", [x, z], 半径, y);       向世界高度 y 压平
+//   tra.smooth("id", [x, z], 半径, 强度);     与周围取平均 (强度 0 ~ 1)
+//   tra.setHeight("id", [x, z], y);          最近一个顶点的高度 (世界 y)
+//
+// ── 纹理图层 (1 ~ 8 · 图层 1 = 底层) ──
+//   tra.addLayer("id", 编号, "图片.png", 重复);          重复 = 一张图片覆盖的世界单位
+//   tra.setLayerRule("id", 编号, [y0, y1], [坡度0, 坡度1]);   在世界高度 y0 ~ y1 · 坡度 (度 · 0 = 平地 · 90 = 墙) 范围内由该图层覆盖 (边缘平滑 · 编号大的在上)
+//   tra.setSplatMap("id", "splat.png");        R G B A = 图层 1 ~ 4 的比例 (拉伸到整个地形 · 覆盖在规则之上)
+//   tra.paint("id", 编号, [x, z], 半径, 强度);   涂抹该图层 (强度 0 ~ 1 · 覆盖在最上面)
+//   tra.setTerrainColor("id", "#7a6a50");      没有图层时的颜色 (无法读取图片的图层也用此颜色)
+//
+// ── 种植: 树 · 灌木 · 岩石 (散布 · 0.10.1) ──
+//   tra.addScatter("id", "种类", 模型, 数量, 种子);   模型 = 内置 "pine" (松树) · "oak" (阔叶树) · "bush" (灌木) · "rock" (岩石)
+//                                    · 写实的树 "realoak" (橡树) · "realbirch" (白桦) · "realpine" (松树) · "realbush" (灌木)
+//                                      = 分叉的枝 + 树皮 · 叶子纹理 (内置素材) · 近处精细 (~2400 三角形) · 远处用简化版 · 很远时用从 8 个方向预先画好的一张图 (2 个三角形 · 内置树 · 灌木 · 岩石 · 仅限未倾斜的)
+//                                    · 3D 模型 id (复制其大小 · 颜色 · 纹理) · 模型文件 (.obj · .gltf · .glb · .stl · .ply)
+//                                    · 数量 0 ~ 5000 · 相同种子 = 总在相同位置 · 用相同种类再次调用会重新种植
+//                                    · 种下的是普通 3D 模型 — id = <地形>_<种类>_<编号> (例: land_pine_3) · 内置模型颜色略有不同
+//                                    · 种下的东西不单独建面对象 (id_1 …) — 面颜色 · 纹理在同一种类内共用 (节省内存 · 要单独上色请用 oje.setModel 另建的模型)
+//   tra.setScatterRule("id", "种类", [y0, y1], [坡度0, 坡度1], [倍率0, 倍率1]);
+//                                    只在该世界高度 · 坡度 (度) 内种植, 大小在倍率之间选取 → 立即重新种植 (默认 = 所有高度 · 坡度 0 ~ 35 · 倍率 0.8 ~ 1.2)
+//   tra.setScatterCollider("id", "种类", 类型);   0 无 · 1 简化 (一个盒子 · 默认) · 2 轻度简化 (按高度的多个盒子)
+//                                    · 3 写实 (凸包 · jook.setPolygon "hull") · 4 超写实 (三角形原样 · "mesh") — 都是不动的物体
+//                                    · 写实的树 (real…) 的碰撞体只有树干 (叶子 · 小枝可穿过)
+//   tra.plant("id", "种类", [x, z]);        在该位置再种一个 (不受规则限制 · 贴合地面高度)
+//   tra.clearScatter("id", "种类");         删除该种类的全部
+//   tra.clearArea("id", [x, z], 半径);     空地 — 删除其中散布的东西 (所有种类) 并去掉草 (边缘平滑) · 之后用 addScatter · setScatterRule 重新种植也保持空着 (plant 照样种) · 用于房屋 · 道路 · 院子
+//
+// ── 用物体塑形 (0.10.1) ──
+//   tra.polyBrush("id", "物体", "类型", [宽度, 值], 平滑度, "曲线");
+//                                用 obJector 3D 物体 (方块 · 球 · setShape · 任何模型) 的形状改变地形 — 从上往下看的足迹内贴合物体表面, 四周用斜坡连接原地面
+//                                · "cut"   挖: 把地面降到物体底面 (坑 · 洞口 · 路堑) — 值 = 再深
+//                                · "fill"  填: 把地面升到物体顶面 (土堆 · 堤 · 台地) — 值 = 再高
+//                                · "seat"  安放: 地面紧贴底面 = 高处削低处填 (山坡房基 · 斜路 · 桥头) — 值 = 上下偏移
+//                                · "stamp" 压印: 把物体厚度 × 值 加到地面 (负数 = 减 · 岩石印 · 文字 · 花纹)
+//                                · "set"   对齐: 让地面正好贴合物体顶面 = 低处填高、高处削平 (按方块形状做地面 · 城墙 · 石阶 · 平整的院子) — 值 = 上下偏移
+//                                · 宽度 = 四周斜坡宽度 (世界单位) · 平滑度 0 ~ 1 = 乘以宽度 — 0 为无斜坡的直角 (台阶 · 方块状) · 1 为整个宽度都是曲线
+//                                · 曲线 = 斜坡形状: "linear" 直 · "smooth" S 形 (上下圆滑) · "in" 靠边缘处平缓 · "out" 外侧平缓 · "round" 圆肩
+//                                · 足迹内的散布物 (树 · 岩石) 被删除 · 斜坡上的随地面移动 · 物体保留 (不需要时 oje.removeObj)
+//                                · 例) oje.setCube([x, y, z], [12, 0.2, 10], "pad", "#fff"); tra.polyBrush("land", "pad", "seat", [7, 0], 1, "smooth"); oje.removeObj("pad");
+//
+// ── 内置素材 (0.10.1) ──
+//   在图片路径处写 "terra/<名称>.png", 无需文件即使用引擎生成的图片 (addLayer · addGrass · 模型纹理等所有接受图片的地方)
+//   · 项目中有相同路径的文件时优先使用该文件 · 256 × 256 · 地形图片无缝平铺
+//   地形: grass (草地) · dirt (泥土) · mud (泥 · 碎石) · sand (沙纹) · rock (裂纹 · 苔藓) · snow (雪) · gravel (砾石) · forest (落叶覆盖的林地)
+//   树: bark (树皮) · birchbark (白桦树皮) · leaves (叶簇 · 透明) · birchleaves · needles (针叶)
+//   草: blade (草叶簇 · 透明)
+//   建筑: logs (4 根横原木) · planks (竖木板) · shingles (木瓦屋顶 · 苔藓) · stone (毛石 + 灰浆) — 一张 ≈ 1.4 单位 · 纹理不重复, 所以把面分成格子贴 (先用 mag.importFile("terra/logs.png") save as ("terra/logs.png"); 命名, 再 mag.setObjTexture("id_k", …) · 示例 cabin)
+//   例: tra.addLayer("land", 1, "terra/grass.png", 6);
+//
+// ── 草 (0.10.1) ──
+//   tra.addGrass("id", 图层, "草.png", 密度, [高0, 高1]);   该图层覆盖多少草就长多少 · "" = 内置草叶 · 密度 = 每平方单位的株数 (0 ~ 50 · 0 = 移除)
+//   · 悬崖 · 墙面上也长草: 株数按表面积而不是俯视面积计算 · 陡坡上的草叶向墙外倾斜生长 (用 tra.paint 在墙上涂图层)
+//                                    · 草图片下方为根部 · 透明处透过 · 用相同图层再次调用会替换 (每个图层一个 · 最多 8 个)
+//   tra.setGrassWind("id", [dx, dz], 强度);   风向 · 强度 0 ~ 1 (0 = 静止)
+//   tra.setGrassRange("id", 距离);          茂密草的距离 (默认 50) — 之外 GL 到 8 倍 · 默认绘制到 3 倍, 越远草丛越少越宽, 地面仍被覆盖 (最后 15% 内消失 · 超过帧上限时茂密距离自动缩小 · 有余量时一直延伸到最远) · 长草图层的地面颜色向草叶颜色靠近 · 草覆盖到一定程度的地面在茂密距离的 0.5 到 2 倍之间逐渐变为草色 (远处也是草地)
+//   tra.setGrassColor("id", 图层, "#颜色");      该图层全部草的颜色 (相乘 · "#ffffff" = 图片原样) · 地面颜色也跟随
+//   tra.setGrassHeight("id", 图层, [高0, 高1]);    更改该图层草的高度 (世界单位 · 已长出的草也立即生效)
+//   tra.tintGrass("id", [x, z], 半径, "#颜色", 强度);   只把该处的草调向该颜色 (强度 0 ~ 1 · 边缘平滑 · "#ffffff" = 还原)
+//   tra.scaleGrass("id", [x, z], 半径, 倍率);           只把该处的草调向该高度倍率 (0 = 无草 · 1 = 原样 · 最多 4)
+//   · 草只绘制 (不碰撞) · 每帧 GL 最多 16000 株 · 默认绘制最多 3000 株 (从近处开始)
+//
+// ── 表达式 (值) ──
+//   tra.heightAt("id", [x, z])    (float) 该位置的地面高度 (世界 y · 地形外取边缘值)
+//   tra.slopeAt("id", [x, z])     (float) 该位置的坡度 (度)
+//   tra.scatterCount("id", "种类")   (int) 种植数量
+//
+// ── 碰撞 · 绘制 ──
+//   · jook 的盒子 · 球 (setBox · setBall) 会站在地形上并滚动 (地形是不动的物体) · 与 wakppuBall · Fluwery · SteamFunk 不碰撞
+//   · 每个 32 格的区块远处变粗 (LOD) · 接缝用裙边遮住 · 图层按区块预先混合成一张纹理绘制 (越近越清晰)
+//   · 默认绘制 (软件) 先画地形, 完全被山丘挡住的模型不绘制 · 使用 glm.setGL() 时用深度缓冲
+//   · 屏幕外 · 小于 1 像素的模型不绘制 · 远处的树 · 岩石自动变为简单形状 · 陡坡使用三方向投影的纹理 (不拉伸)
+//   · 大地形 · 数千棵树建议使用 glm.setGL() (按纹理合并绘制) — 示例 examples/mountain (3 km · 大山 · 1 万棵树)
+//   · 雾: oje.setExRender(n) — n 以外逐渐淡入背景色，2n 以外不绘制 (远处山脊层层变淡 · 更快) — 示例 examples/forest (森林山 · 湖 · 雾)
+//
+// ── Emulator「地形画笔」(编辑面板 · 运行中) ──
+//   · 勾选「地形画笔」→ 在游戏画面上按住左键拖动即可 抬高 · 降低 · 压平 (按下处的高度) · 平滑 · 涂抹 (图层编号)
+//   · 「保存地形」= 在项目的 terrain 文件夹写入 <id>-height.png (16 位) + (涂抹过时) <id>-splat.png,
+//     并把 tra.setTerrain(…) · tra.setSplatMap(…) 行复制到剪贴板 → 粘贴替换代码中的 setTerrainNoise / setTerrainFlat 行
+//   · splat 图片只包含图层 1 ~ 4 (图层 5 ~ 8 的涂抹不会保存)
+//
+// ── 洞穴 (0.10.1 · 挖掘 3D 格子 · 穿透地表即成入口 · 墙壁 · 地面 · 顶部与 jook 碰撞) ──
+//   tra.addCave("地形", "洞穴", 格);            在地形中建洞穴 (格 = 格子大小 0.1 ~ 8 · 越小越平滑 · 用同一 id 再调用会清空)
+//   tra.addCave("", "洞穴", 格);                岩石世界: 没有地形，处处是岩石 — 在其中挖掘 (适合只有洞穴的游戏)
+//   tra.addRockCave("洞穴", [中心], [w, h, d], 格);   一块岩石 (只有盒子内是岩石 · 外面是空气，可与其他场景混用)
+//   tra.caveTunnel("洞穴", [[x, y, z], …], 半径, 粗糙度);   连接各点的隧道 (粗糙度 0 ~ 1 = 墙壁凹凸)
+//   tra.caveRoom("洞穴", [x, y, z], [rx, ry, rz], 粗糙度);    地面平坦的房间
+//   tra.cavePiece("洞穴", "种类", [x, y, z], [w, h, d], 旋转y);   部件: room hall tunnel shaft ramp dome box pillar (pillar = 填充)
+//   tra.caveCarve("洞穴", "对象", "cut | fill", 柔和度);     按 obJector 对象的形状挖掘 / 填充 (对象保留 · fill 在地面以上也会加岩石)
+//   tra.caveSystem("洞穴", [中心], [w, h, d], 种子, [大厅数, 分支数], [隧道半径 min, max]);
+//                                    巨型洞穴: 用蜿蜒的隧道连接大厅，加上环路 · 死胡同分支 · 宽大厅里的石柱 (第一个大厅 = 中心 · 同一种子 = 同一洞穴)
+//   tra.caveSpikes("洞穴", 种子, 数量, [长度 min, max]);   钟乳石 (顶部) · 石笋 (地面) · 相碰则成石柱 (同一种子 = 同一位置)
+//   tra.setCaveTexture("洞穴", "wall | floor | ceiling", "图片", 重复);   按面朝向设置纹理 ("" = 仅颜色)
+//   tra.saveCave("洞穴", "文件.cave", [lo], [hi]);   只把与盒子重叠的区块存入文件 (分块保存 · 同一次运行中可用 loadCave 读回)
+//   tra.dropCave("洞穴", [lo], [hi]);           清空与盒子重叠的区块 (卸下远处区域 → 之后 loadCave)
+//   tra.loadCave("洞穴", "terrain/洞穴.cave");   读取保存的洞穴 (文件中的区块使用文件的值)
+//   tra.caveAt("洞穴", [x, y, z])     → int    该位置是挖空的空气则为 1
+//   tra.cave.洞穴.rooms               → list   大厅中心 [[x, y, z], …] (caveSystem · caveRoom)
+//   tra.cave.洞穴.roomSizes           → list   大厅大小 [[rx, ry, rz], …]
+//   tra.cave.洞穴.roomCount           → int    大厅数量
+//   · 看不见的洞穴区块 · 岩石后面的物体不绘制 (在洞穴内只有看得见入口时才绘制外面的地形)
+//   · 要让洞穴变暗并用火把 · 手电筒照亮，请使用 optix (Use optix call opx;)
+//   · Emulator 编辑栏 「地形画笔」 的 挖洞 · 填洞 → 「保存地形」 = <洞穴>.cave + tra.loadCave 一行
+//
+// ── 例 ──
+//   Use jawbreaker call jaw;
+//   Use obJector call oje;
+//   Use jook call jook;
+//   Use Terra call tra;
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       oje.orbitCamera(0, 35, 90);
+//       tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
+//       tra.addLayer("land", 1, "terra/grass.png", 4);
+//       tra.addLayer("land", 2, "terra/rock.png", 6);
+//       tra.setLayerRule("land", 2, [-100, 100], [30, 90]);    // 陡峭处 = 岩石
+//       oje.setSphere([0, 30, 0], [2, 2, 2], "ball", "#ff5d8f");
+//       jook.setBall([0, 30, 0], 1, "ball", 0.2, true);
+//       tra.addScatter("land", "pine", "realpine", 60, 1);
+//       tra.setScatterRule("land", "pine", [-100, 100], [0, 30], [0.7, 1.3]);
+//       tra.addGrass("land", 1, "", 6, [0.5, 1.1]);
+//       tra.setGrassWind("land", [1, 0.4], 0.25);
+//   }

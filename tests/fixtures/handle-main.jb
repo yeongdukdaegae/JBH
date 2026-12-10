@@ -1,0 +1,23 @@
+// (0.10.1) zer.handle — 라우트마다 처리 함수 (이름 있는 함수 · 익명 함수 · 글자를 돌려주면 그것으로 답함)
+Use jawbreaker call jaw;
+Use Zerver call zer;
+var int call hits = 0;
+func string score(compound m){
+    hits = hits + 1;
+    return("score " + m[3] + " #" + hits);
+}
+func quit(compound m){
+    zer.respond("srv", m[5], 200, "bye");
+    print("handle hits=" + hits);
+    jaw.terminate();
+}
+run{
+    zer.host("srv", 7094);
+    zer.route("srv", "GET /api/score");
+    zer.route("srv", "GET /api/echo");
+    zer.route("srv", "GET /api/quit");
+    zer.handle("srv", "GET /api/score", score);
+    zer.handle("srv", "GET /api/echo", func(compound m) string { return("echo " + m[1] + " " + m[3]); });
+    zer.handle("srv", "GET /api/quit", quit);
+    print("handle ready");
+}

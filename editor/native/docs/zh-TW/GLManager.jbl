@@ -13,7 +13,7 @@
 //
 // ── 不支援的電腦 ─────────────────────────
 //   如果不支援 OpenGL 3.3 或無法建立 GPU 視窗，就用原繪製照常執行 (無錯誤 · 原因寫入 --log)。
-//   HTML · APK (jdh build html · apk) 和 JawBreaker Lite 保持原繪製 (忽略 glm.setGL)。
+//   HTML · APK (jdh build html · apk) 用 WebGL2 在 GPU 上繪製 3D (不支援 WebGL2 的瀏覽器保持原繪製)。JawBreaker Lite 保持原繪製 (忽略 glm.setGL)。
 //   多用 20 ~ 60 MB 記憶體 (顯示卡驅動)。
 //
 // ── 例子 ───────────────────────────────
