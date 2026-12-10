@@ -1,5 +1,6 @@
 0.10.1
 新增
+· 地形圖像烘焙快約 15 % (每紋素 91 → 78 ns)：斜面側向圖像占比低於 0.4 % 時不讀取 · 兩級 mipmap 之間接近端點時只讀一級 · 畫面差異最多 1/255
 · 函式庫結構：Terra · Fluwery 改為 jook 的子函式庫 (obJector → jook → Terra · Fluwery) — 同一檔案需同時有 Use obJector 與 Use jook (否則檢查報錯) · 範例 · 說明書 · Lite 也已同步
 · 新增 run setCore(n){ } · run setMultiCore([a, b, …]){ }：將該 run 固定在指定核心 (從 0 開始) 上執行 (EXE · Windows · Linux) — 超出電腦核心範圍的編號會記錄日誌並自動分配 (setCore) · 剔除後用剩餘核心 (setMultiCore) · 清單中有 -1 則自動 · 未指定核心的 run 與命令全部自動分配 · run 之間仍受引擎鎖約束輪流執行，固定核心並不會讓它們同時變快 · HTML · Lite 只接受語法
 · 新增 jaw.setMaxCore(n) (僅限變數位置 = Use 與 run 之間)：引擎分擔工作所用的最大核心數 (含主執行緒 · 分擔的工作 = 地形圖像烘焙 · Fluwery 液體計算 · 液面 · optix 陰影首次計算 · 0 = 自動 = 電腦核心數 · 最多 8 · 大於電腦核心數時為電腦核心數 · 執行中可變更) · jaw.maxCore = 目前使用的核心數 (int) · HTML 始終為 1

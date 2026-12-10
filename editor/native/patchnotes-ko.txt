@@ -1,5 +1,6 @@
 0.10.1
 추가
+· 지형 그림 굽기 약 15 % 빠르게 (텍셀당 91 → 78 ns): 경사면 옆 그림의 몫이 0.4 % 아래면 읽지 않음 · 밉맵 두 단계 사이가 거의 끝이면 한 단계만 · 화면 차이 최대 1/255
 · 라이브러리 구조: Terra · Fluwery 가 jook 의 하위 라이브러리가 됨 (obJector → jook → Terra · Fluwery) — 쓰려면 같은 파일에 Use obJector 와 Use jook 이 모두 있어야 함 (없으면 검사 오류) · 예제 · 설명서 · Lite 도 맞춤
 · run setCore(n){ } · run setMultiCore([a, b, …]){ } 추가: 그 run 을 정한 코어 (0 부터) 에 묶어 실행 (EXE · Windows · 리눅스) — PC 코어 밖 번호는 로그를 남기고 자동 배정 (setCore) · 빼고 남은 코어에 (setMultiCore) · 목록에 -1 이 있으면 자동 · 따로 정하지 않은 run · 명령은 모두 자동 배정 · run 들은 엔진 잠금으로 차례로 돌므로 묶어도 한꺼번에 더 빨라지지는 않음 · HTML · Lite 는 문법만 받음
 · jaw.setMaxCore(n) 추가 (변수 자리 = Use 와 run 사이에만): 엔진이 나눠 쓰는 최대 코어 수 (본 스레드 포함 · 나눠 도는 일 = 지형 그림 굽기 · Fluwery 물 계산 · 물 겉면 · optix 그림자 첫 계산 · 0 = 자동 = PC 코어 수 · 8 까지 · PC 코어보다 크면 PC 코어 수 · 실행 중에 바꿀 수 있음) · jaw.maxCore = 지금 쓰는 코어 수 (int) · HTML 은 늘 1
