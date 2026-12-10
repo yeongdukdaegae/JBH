@@ -268,8 +268,45 @@ static void bload(const char *path) {
     B.cap = n - skip + 65536; B.b = xmalloc(B.cap); memcpy(B.b, d ? d + skip : "", n - skip); B.gs = n - skip; B.ge = B.cap; free(d);
     linesRebuild(); MODIFIED = 0;
 }
+static void bloadMem(const char *d, size_t n) {   /* 글을 바로 (파일이 아닌 것 · .jbx 설명서) */
+    B.cap = n + 65536; B.b = xmalloc(B.cap); memcpy(B.b, d, n); B.gs = n; B.ge = B.cap; linesRebuild(); MODIFIED = 0;
+}
+/* .jbx (사용자 라이브러리 묶음 "JBLX") → 읽기 전용 설명서 (Windows jbxDocA 와 같은 차례): 안내 한 줄 → doc/lore.md → 나머지 doc/ (.md 는 그대로 · 그 밖은 ``` 안) → jdl.json (```json) */
+static void jcat(char **o, size_t *n, size_t *cap, const char *s, size_t k) { if (*n + k + 1 > *cap) { *cap = (*n + k + 1) * 2; *o = xrealloc(*o, *cap); } memcpy(*o + *n, s, k); *n += k; (*o)[*n] = 0; }
+static char *jbxDoc(const char *path, size_t *outn) {
+    FILE *f = fopen(path, "rb"); if (!f) return NULL; fseek(f, 0, SEEK_END); long L = ftell(f); fseek(f, 0, SEEK_SET); if (L < 8 || L > (64 << 20)) { fclose(f); return NULL; }
+    char *b = xmalloc((size_t)L); size_t len = fread(b, 1, (size_t)L, f); fclose(f); const unsigned char *u = (const unsigned char *)b;
+    #define J32(q) ((uint32_t)(q)[0] | ((uint32_t)(q)[1] << 8) | ((uint32_t)(q)[2] << 16) | ((uint32_t)(q)[3] << 24))
+    #define CATS(s_) jcat(&out, &on, &cap, (s_), strlen(s_))
+    if (len < 8 || memcmp(b, "JBLX", 4)) { free(b); return NULL; }
+    uint32_t cnt = J32(u + 4); if (cnt > 4096) { free(b); return NULL; }
+    char *out = NULL; size_t on = 0, cap = 0; char h[1200]; int lore = 0;
+    const char *bn = strrchr(path, '/'); bn = bn ? bn + 1 : path; snprintf(h, sizeof h, "> %s — 사용자 라이브러리 설명서 (읽기 전용)\n", bn); CATS(h);
+    for (int pass = 0; pass < 3; pass++) {
+        size_t q = 8;
+        for (uint32_t i = 0; i < cnt; i++) {
+            if (q + 4 > len) goto bad;
+            uint32_t nl = J32(u + q); if (nl > 1024 || q + 4 + nl + 4 > len) goto bad;
+            const char *nm = b + q + 4; uint32_t sz = J32(u + q + 4 + nl); const char *d = b + q + 8 + nl;
+            if (sz > len - (q + 8 + nl)) goto bad;
+            q += 8 + nl + sz;
+            int isJdl = nl == 8 && !memcmp(nm, "jdl.json", 8), isLore = nl == 11 && !memcmp(nm, "doc/lore.md", 11), isDoc = nl > 4 && !memcmp(nm, "doc/", 4);
+            if (!(pass == 0 ? isLore : pass == 1 ? isDoc && !isLore : isJdl)) continue;
+            int md = nl > 3 && !memcmp(nm + nl - 3, ".md", 3);
+            if (pass == 0) { lore = 1; CATS("\n"); }
+            else { int sl = snprintf(h, sizeof h, "\n---\n\n## %.*s\n\n", (int)nl, nm); if (sl > 0) jcat(&out, &on, &cap, h, (size_t)sl); if (!md) CATS(isJdl ? "```json\n" : "```\n"); }
+            jcat(&out, &on, &cap, d, sz); if (sz && d[sz - 1] != '\n') CATS("\n");
+            if (pass > 0 && !md) CATS("```\n");
+        }
+        if (pass == 0 && !lore) CATS("\n_(lore.md 없음)_\n");
+    }
+    free(b); *outn = on; return out;
+bad: free(b); free(out); return NULL;
+    #undef CATS
+    #undef J32
+}
 static int bsave(void) {
-    if (!PATH) return 0;
+    if (!PATH || RO) return 0;
     char *tmp = xmalloc(strlen(PATH) + 8); sprintf(tmp, "%s.tmp~", PATH);
     FILE *f = fopen(tmp, "wb"); if (!f) { free(tmp); return 0; }
     int ok = fwrite(B.b, 1, B.gs, f) == B.gs && fwrite(B.b + B.ge, 1, B.cap - B.ge, f) == B.cap - B.ge;
@@ -308,6 +345,7 @@ enum { K_TEXT, K_KW, K_TYPE, K_STR, K_NUM, K_COM };   /* Windows 와 같음: 키
 static uint32_t kindCol(int k) { return k == K_KW ? SY.pink : k == K_TYPE ? SY.mint : k == K_STR ? SY.yellow : k == K_NUM ? SY.violet : k == K_COM ? SY.com : SY.code; }
 static size_t CUR, SEL = (size_t)-1; static int WANTCOL = -1, TOP;   /* 커서 (바이트) · 고르기 다른 끝 · 원하는 칸 · 맨 위 줄 */
 static int hasSelD(void) { return SEL != (size_t)-1 && SEL != CUR; }
+static int isMd(void) { size_t n = PATH ? strlen(PATH) : 0; return n > 3 && (!strcmp(PATH + n - 3, ".md") || (n > 4 && !strcmp(PATH + n - 4, ".jbx"))); }
 static int hasSel(void) { return hasSelD(); }
 static int BLINK = 1; static double blinkAt;
 
@@ -350,6 +388,7 @@ static int wordKind(const char *w, size_t n) {
     return K_TEXT;
 }
 static int inBlockAt(int l) {   /* 이 줄이 블록 주석 안에서 시작하나 (위쪽을 훑음 · 보이는 줄마다 이어 씀) */
+    if (isMd()) return 0;
     static int cacheL = -1, cacheV; static size_t cacheLen; if (cacheL >= 0 && l == cacheL && cacheLen == blen()) return cacheV;
     int in = 0; size_t e = B.ls[l];
     for (size_t i = 0; i + 1 < e; i++) {
@@ -377,6 +416,28 @@ static void drawLine(int l, int row, int *blockIn) {   /* Windows 처럼 줄 번
         ln[n] = 0;
         int x = EX + gw + 4, in = *blockIn, X1 = EX + EW; size_t i = 0;
         size_t sa = 0, sb = 0; if (hasSelD()) { sa = SEL < CUR ? SEL : CUR; sb = SEL < CUR ? CUR : SEL; }
+        if (isMd()) {   /* 마크다운 (.md · .jbx 설명서) — Windows mdColor 와 같은 규칙 */
+            static unsigned char *kk; static size_t kcap; if (n + 1 > kcap) { kcap = n + 256; kk = xrealloc(kk, kcap); } memset(kk, K_TEXT, n);
+            size_t b0 = 0; while (b0 < n && (ln[b0] == ' ' || ln[b0] == '\t')) b0++;
+            if (b0 < n && ln[b0] == '#') memset(kk + b0, K_KW, n - b0);
+            else if (n - b0 >= 3 && !strncmp(ln + b0, "```", 3)) memset(kk + b0, K_COM, n - b0);
+            else if (b0 < n && ln[b0] == '>') memset(kk + b0, K_COM, n - b0);
+            else {
+                if (b0 + 1 < n && (ln[b0] == '-' || ln[b0] == '*' || ln[b0] == '+') && ln[b0 + 1] == ' ') kk[b0] = K_NUM;
+                else { size_t d = b0; while (d < n && ln[d] >= '0' && ln[d] <= '9') d++; if (d > b0 && d + 1 < n && ln[d] == '.' && ln[d + 1] == ' ') memset(kk + b0, K_NUM, d + 1 - b0); }
+                for (size_t j = b0; j < n; j++) {
+                    if (ln[j] == '`') { size_t q = j + 1; while (q < n && ln[q] != '`') q++; if (q < n) { memset(kk + j, K_STR, q + 1 - j); j = q; } }
+                    else if (ln[j] == '*' && j + 1 < n && ln[j + 1] == '*') { size_t q = j + 2; while (q + 1 < n && !(ln[q] == '*' && ln[q + 1] == '*')) q++; if (q + 1 < n) { memset(kk + j, K_TYPE, q + 2 - j); j = q + 1; } }
+                }
+            }
+            while (i < n && x < X1) {
+                size_t at = s + i; int k = kk[i]; uint32_t cp = u8next(ln, n, &i); int cells = cp == '\t' ? 4 : wide(cp) ? 2 : 1;
+                if (sa != sb && at >= sa && at < sb) fill(x, y, cells * CW, LH, TH.accent2);
+                if (cp != ' ' && cp != '\t') drawGlyph(x, y, cp, kindCol(k), cells, X1, k == K_KW ? 1 : k == K_COM ? 2 : 0);
+                x += cells * CW;
+            }
+            i = n;
+        }
         while (i < n && x < X1) {
             int k = K_TEXT; size_t j = i;
             if (in) { while (j < n && !(ln[j] == '*' && j + 1 < n && ln[j + 1] == '/')) j++; if (j < n) { j += 2; in = 0; } k = K_COM; }
@@ -641,7 +702,9 @@ static void openDocRO(const char *path0, int ro) {
     char *rp = realpath(path0, NULL); const char *path = rp ? rp : path0;   /* 늘 절대 경로 (트리 · 검사 · 탭이 같은 글자로 비교) */
     for (int i = 0; i < NDOC; i++) if ((i == CURD ? PATH : DOCS[i].path) && !strcmp(i == CURD ? PATH : DOCS[i].path, path)) { if (i != CURD) { docOut(); docIn(i); } paintAll(); title(); free(rp); return; }
     docOut(); DOCS = xrealloc(DOCS, sizeof(Doc) * (NDOC + 1)); memset(&DOCS[NDOC], 0, sizeof(Doc)); CURD = NDOC++;
-    memset(&B, 0, sizeof B); PATH = strdup(path); bload(PATH); CUR = 0; SEL = (size_t)-1; TOP = 0; WANTCOL = -1; UN = NULL; NUN = UNPOS = UNCAP = UNGROUP = 0; RO = ro; LINTLN = 0;
+    memset(&B, 0, sizeof B); PATH = strdup(path);
+    { size_t pl = strlen(path); if (pl > 4 && !strcmp(path + pl - 4, ".jbx")) { size_t jn = 0; char *t = jbxDoc(path, &jn); if (t) { bloadMem(t, jn); free(t); ro = 1; } else { bloadMem("", 0); ro = 1; logf_("✖ .jbx 를 읽지 못했습니다: %s", baseName(path)); } } else bload(PATH); }
+    CUR = 0; SEL = (size_t)-1; TOP = 0; WANTCOL = -1; UN = NULL; NUN = UNPOS = UNCAP = UNGROUP = 0; RO = ro; LINTLN = 0;
     docOut(); paintAll(); title();
     free(rp);
 }
