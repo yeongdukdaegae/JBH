@@ -1,8 +1,7 @@
-# JawBreaker Dev. 전체 가이드 — @@VER@@
+# JawBreaker Dev. IDE 가이드 — @@VER@@
 
-> JawBreaker Dev. (IDE) 를 처음부터 끝까지 쓰는 법과, 마지막에 Jawbreaker 의 변수 · 함수 · 라이브러리 명령 전체 설명을 모은 문서입니다.
-> 앞부분 (1 ~ 15) 은 IDE 사용법, 뒷부분 (16 ~ 17) 은 변수 · 함수 색인과 내장 설명서 전문입니다.
-> 기준: JDH @@VER@@ · 원본: 이 파일 (`docs/guide/head.md`) + `editor/native/docs/ko/*.jbl` — `python3 tools/genmanual.py` 로 다시 만듭니다.
+> JawBreaker Dev. (IDE) 를 처음부터 끝까지 쓰는 법입니다. 언어 · 변수 · 함수 · 명령은 따로: [`code-reference.md`](code-reference.md).
+> 기준: JDH @@VER@@ · 원본: `docs/guide/src/ide.md` — `python3 tools/genmanual.py` 로 다시 만듭니다.
 > AI 코딩 도구에 붙여 넣을 설명서는 따로 있습니다: `docs/ai/jawbreaker-guide.md`.
 
 ---
@@ -187,13 +186,13 @@ main = main.jb
 - 새 프로젝트 → 새 서버 (JawBreaker · Node.js · Python) — `server.bat` 으로 실행합니다. 명령: `jdh new server <이름> [jb|node|python|php]`.
 - 서버 콘솔 명령: `/list` · `/kick` · `/banip` · `/banid` · `/unban` · `/bans` · `/help` (밴 목록은 `data/bans.json` · 다시 켜도 그대로)
 - **PortBreaker** (파일 → 포트 열기): 공유기 포트 포워딩 (UPnP) — 진단 · 열기 · 닫기 · 목록 · 방화벽 허용 · 공유기 관리 페이지. 「영구」 를 끄면 Dev. 를 닫을 때 닫습니다. 명령: `jdh port [open|close|list|firewall|router] [포트]`. 서버마다 자동으로 열려면 `serverSettings.json` 에 `"upnp": true`.
-- 네트워크 라이브러리: Zerver (서버 · 웹 API) · Locmitt (LAN · 코드로 같이 하기) — 17 장 부록 참고.
+- 네트워크 라이브러리: Zerver (서버 · 웹 API) · Locmitt (LAN · 코드로 같이 하기) — [코드 레퍼런스](code-reference.md) 참고.
 
 ---
 
 ## 9. 내장 설명서 · 패치 노트
 
-- **내장 설명서**: 「내장 설명서」 — 라이브러리마다 한 장 (읽기 전용). 이 문서의 17 장과 같은 내용입니다. 설정 언어 (5 개) 로 나옵니다.
+- **내장 설명서**: 「내장 설명서」 — 라이브러리마다 한 장 (읽기 전용). [코드 레퍼런스](code-reference.md) 의 표와 같은 내용입니다. 설정 언어 (5 개) 로 나옵니다.
 - **패치 노트**: 판마다 추가 · 고침 목록.
 - **시범적 기능**: 작은 판 (0.9.5a 같은 끝 글자 판) 의 새 기능은 시범적 기능으로 나옵니다. 설정 → 시범적 기능 켜기 (「저장 및 재시작」 뒤 적용). 꺼져 있으면 그 기능을 쓴 코드는 검사 오류가 납니다.
 
@@ -239,7 +238,7 @@ main = main.jb
 
 ## 12. 라이브러리 (.jbl · .jbx)
 
-- **`.jbl` (Jawbreaker 로 쓴 라이브러리)**: `Lib id 이름 parent 부모;` 로 시작 · `var` · `func` 만 · 다른 파일에서 `Use 이름 call 별칭;` 으로 씀 (17 장 jawbreaker 참고).
+- **`.jbl` (Jawbreaker 로 쓴 라이브러리)**: `Lib id 이름 parent 부모;` 로 시작 · `var` · `func` 만 · 다른 파일에서 `Use 이름 call 별칭;` 으로 씀 ([코드 레퍼런스](code-reference.md) jawbreaker 참고).
 - **`.jbx` (C 로 쓴 사용자 라이브러리)**: `native/<이름>.c` 하나가 웹 (Dev. 실행 · HTML · APK) 에서는 WebAssembly 로, EXE 에서는 실행기와 함께 컴파일됩니다.
 
 ```
@@ -306,50 +305,3 @@ jdh lib remove <id> [프로젝트]
 | `jdh update [--yes] [--repair]` | 업데이트 · 복구 |
 | `jdh plugin install <파일.jbp>` | 플러그인 설치 |
 | `jdh safe` | 안전 모드 (플러그인을 불러오지 않음) |
-
----
-
-## 15. Jawbreaker 언어 기본
-
-```jb
-Use jawbreaker call jaw;          // 라이브러리를 별칭으로 (파일 맨 위)
-
-var int call score = 0;           // var 형식 call 이름 = 값;
-var public float call speed;      // public = 프로젝트 전체에서 공유 (선언 때 값 없음)
-
-func int add(int a, int b){       // 값을 돌려주는 함수
-    return(a + b);
-}
-
-run{                              // 실행할 코드는 run 안에 (여러 개면 동시에)
-    score = add(1, 2);
-    print("점수 %score%");          // %변수% = 값 넣기
-    if [score > 2]{ log("크다"); } else{ log("작다"); }
-    loop [score < 10]{ score += 1; }   // += -= *= /=
-    loop [for (3)]{ log("세 번"); }
-}
-```
-
-- 맨 위 단계에는 `Use` · `var` · `func` · `run` 만 씁니다.
-- 조건은 대괄호 `[ ]` · 반복은 `loop` · 번호는 1 부터 (리스트 · 행렬 · 글자) · `data` 의 바이트 번호만 0 부터.
-- 자세한 문법 · 형식 · 명령은 16 장 색인과 17 장 jawbreaker 설명서를 보십시오.
-
-### 15.1 변수 형식 한눈에
-
-| 형식 | 담는 것 | 예 |
-|---|---|---|
-| `int` | 정수 | `var int call n = 3;` |
-| `float` | 실수 | `var float call x = 1.5;` |
-| `string` | 글자 | `var string call s = "안녕";` |
-| `bit` | 0 · 1 (참 · 거짓) | `var bit call on = 1;` |
-| `matrix[행, 열]` | 실수 행렬 (위치 `[x, y]` · `[x, y, z]` 도 행렬) | `var matrix[1, 2] call p = [3, 4];` |
-| `list` | 숫자 · 글자 목록 | `var list call a = [1, 2, "셋"];` |
-| `compound` | 무엇이든 넣는 목록 (행렬 · 리스트 · compound 포함) | `var compound call c = [1, "a", [1, 2]];` |
-| `data` | 바이트 묶음 (번호 0 부터) | `var data call d = 값;` |
-
-- `var public 형식 call 이름;` = 프로젝트 전체 (모든 .jb · .jbl) 에서 같은 변수.
-- 함수 매개변수 · 돌려주는 값에도 위 형식을 씁니다 (넘길 때 복사).
-
-### 15.2 앞으로 바뀔 것 (설계 단계)
-
-- 0.12 행렬 개편 (행렬끼리 연산 · 0 부터 번호 · 고윳값) 은 아직 들어 있지 않습니다 — `docs/design/matrix-0.12.md` (구상 문서).
