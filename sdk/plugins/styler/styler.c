@@ -56,8 +56,8 @@ typedef struct { int a, b, kind; } Edge;                                  /* kin
 #define MAXN 400
 #define MAXR 3000
 #define MAXE 1200
-static Node N[MAXN]; static int NN;
-static Row R[MAXR]; static int NR;
+static Node *N; static int NN;   /* (0.10.1) N · R · ALL = 처음 그릴 때 잡음 (전에는 정적 2.6 MB 가 Styler 를 켜기만 해도 개인 메모리로 잡힘) */
+static Row *R; static int NR;
 static Edge E[MAXE]; static int NE;
 static wchar_t LIBS[24][48], LIBP[24][MAX_PATH]; static int NLIB; static RECT CHIP[24];   /* 코드: Use 한 라이브러리 (LIBP = Use "경로" 의 경로) · 이름표 자리 */
 static wchar_t HEAD[160], NOTE[200];
@@ -69,7 +69,8 @@ typedef struct { int a, b; } UEdge; static UEdge UE[MAXE]; static int NUE;  /* �
 /* 표시 설정 (머리 줄 오른쪽 구석 「표시」 · 0.9.5a · 사용자): 검색 = 이름이 맞는 노드만 · 체크를 풀면 숨김 (이번 실행 동안만) · 라이브러리 우클릭 = 그걸 쓰는 것만 강조 */
 static wchar_t FILTER[64];
 static wchar_t *HID[2][256]; static int NHID[2];
-typedef struct { wchar_t key[MAX_PATH], label[160]; int hidden; } AllItem; static AllItem ALL[MAXN]; static int NALL;   /* 지금 보기의 모든 노드 (숨긴 것도) */
+typedef struct { wchar_t key[MAX_PATH], label[160]; int hidden; } AllItem; static AllItem *ALL; static int NALL;
+static void stEnsure(void) { if (!N) N = calloc(MAXN, sizeof *N); if (!R) R = calloc(MAXR, sizeof *R); if (!ALL) ALL = calloc(MAXN, sizeof *ALL); }   /* 지금 보기의 모든 노드 (숨긴 것도) */
 static wchar_t LIBHL[MAX_PATH]; static int LIBHLM = -1, HLON; static unsigned char HLN[MAXN];   /* 강조할 라이브러리 (프로젝트 = 경로 · 코드 = 별칭) · HLN = 1 쓰는 노드 · 2 그 라이브러리 */
 static HWND OPTW, OPTE, OPTL, OPTB; static RECT OPTBTN; static HBRUSH OPTBR;
 static wchar_t FOC[2][MAX_PATH];   /* 노드 우클릭 = 그 노드와 이어진 노드 밖은 투명도 0.8 (위치 그대로 · 0.10.1 · 보기마다 · 키 = ALL.key) */
@@ -205,13 +206,14 @@ static int groupAt(const wchar_t *s, wchar_t *o) {   /* //styler.group = 이름 
 static int indentOf(const wchar_t *s) { int n = 0; for (; *s == L' ' || *s == L'\t'; s++) n += *s == L'\t' ? 4 : 1; return n; }
 
 static void buildCode(void) {
+    stEnsure();
     NN = NR = NE = NLIB = NUE = NEXT_ = 0; HEAD[0] = NOTE[0] = 0;
     const wchar_t *path = H->file(); int lang = langOf(path);
     if (!path[0]) { wcscpy(NOTE, T(L"NO_TAB")); return; }
     { const wchar_t *b = wcsrchr(path, L'\\'); wcsncpy(HEAD, b ? b + 1 : path, 159); }
     if (lang < 0) { wcscpy(NOTE, T(L"NO_KIND")); return; }
     wchar_t *t = H->text(); if (!t) return;
-    static wchar_t *L[20000]; int n = splitLines(t, L, 20000);
+    static wchar_t **L; if (!L) L = malloc(20000 * sizeof *L); int n = splitLines(t, L, 20000);
     static wchar_t c[1024], name[64], sig[160], fl[96];
     int cur = -1, depth = 0, bodyDepth = 0, pyInd = -1, blockCom = 0;
     static unsigned char GT[20000]; memset(GT, 0, n);   /* goTo(숫자) 가 가리키는 줄 — 흐름 줄이 아니어도 카드에 보임 (화살표 끝) */
@@ -340,6 +342,7 @@ static int fileByRel(const wchar_t *base, const wchar_t *rel) {   /* base 폴더
 }
 static void dirOf(const wchar_t *p, wchar_t *o) { wcsncpy(o, p, MAX_PATH - 1); o[MAX_PATH - 1] = 0; wchar_t *s = wcsrchr(o, L'\\'); if (s) *s = 0; }
 static void buildProject(void) {
+    stEnsure();
     NN = NR = NE = NLIB = NUE = 0; HEAD[0] = NOTE[0] = 0;
     const wchar_t *pr = H->project(); if (!pr[0]) { wcscpy(NOTE, T(L"NO_PROJECT")); return; }
     wcsncpy(ROOT, pr, MAX_PATH - 1); RL = (int)wcslen(ROOT); while (RL && ROOT[RL - 1] == L'\\') ROOT[--RL] = 0;
@@ -357,7 +360,7 @@ static void buildProject(void) {
     static wchar_t c[1024];
     for (int i = 0; i < NN; i++) {
         int lang = langOf(N[i].path); wchar_t *t = readW(N[i].path); if (!t) continue;
-        static wchar_t *L[20000]; int n = splitLines(t, L, 20000); N[i].nlines = n;
+        static wchar_t **L; if (!L) L = malloc(20000 * sizeof *L); int n = splitLines(t, L, 20000); N[i].nlines = n;
         for (int k = 0; k < n; k++) {
             if (!N[i].grp[0]) groupAt(L[k], N[i].grp);   /* 묶음 (0.9.5a) */
             codeOnly(L[k], c, 1024, lang == 2); const wchar_t *p = skipWs(c);
@@ -380,7 +383,7 @@ static void buildProject(void) {
     for (int i = 0; i < NN; i++) {
         int lang = langOf(N[i].path); wchar_t *t = readW(N[i].path); if (!t) continue;
         wchar_t dir[MAX_PATH]; dirOf(N[i].path, dir);
-        static wchar_t *L[20000]; int n = splitLines(t, L, 20000);
+        static wchar_t **L; if (!L) L = malloc(20000 * sizeof *L); int n = splitLines(t, L, 20000);
         for (int k = 0; k < n; k++) {
             codeOnly(L[k], c, 1024, lang == 2); const wchar_t *p = skipWs(c); wchar_t q[MAX_PATH];
             if (lang == 0) {
@@ -865,7 +868,7 @@ static void hlCompute(void) {   /* 우클릭한 라이브러리를 쓰는 노드
     memset(HLN, 0, sizeof HLN); HLON = 0; if (!LIBHL[0] || LIBHLM != MODE) return;
     if (MODE == 1) { int L = -1; for (int i = 0; i < NN; i++) if (!_wcsicmp(N[i].path, LIBHL)) L = i; if (L < 0) return;
         HLON = 1; HLN[L] = 2; for (int e = 0; e < NUE; e++) if (UE[e].b == L) HLN[UE[e].a] = 1; return; }
-    wchar_t *t = H->text(); if (!t) return; static wchar_t *Ls[20000]; int n = splitLines(t, Ls, 20000); size_t al = wcslen(LIBHL); static wchar_t c[1024]; int py = langOf(H->file()) == 2;
+    wchar_t *t = H->text(); if (!t) return; static wchar_t **Ls; if (!Ls) Ls = malloc(20000 * sizeof *Ls); int n = splitLines(t, Ls, 20000); size_t al = wcslen(LIBHL); static wchar_t c[1024]; int py = langOf(H->file()) == 2;
     HLON = 1;
     for (int i = 0; i < NN; i++) for (int k = N[i].line; k <= N[i].end && k < n && !HLN[i]; k++) { codeOnly(Ls[k], c, 1024, py);
         for (const wchar_t *q = c; (q = wcsstr(q, LIBHL)); q += al) if ((q == c || (!isId(q[-1]) && q[-1] != L'.')) && q[al] == L'.') { HLN[i] = 1; break; } }
@@ -887,7 +890,7 @@ static int hitNode(int x0, int y0) { int x = (int)((x0 + LEFT) / Z), y = (int)((
     if (MODE == 0) for (int i = 0; i < NR; i++) if (R[i].ext >= 0 && x >= R[i].xr.left && x < R[i].xr.right && y >= R[i].xr.top && y < R[i].xr.bottom) return -100000 - i;   /* 바깥 파일 경로 (밑줄) */
     for (int i = 0; i < NN; i++) if (N[i].y > -50000 && x >= N[i].x && x < N[i].x + N[i].w && y >= N[i].y && y < N[i].y + N[i].h) return i; return -1; }
 static void goLine(int ln) {   /* 지금 글에서 그 줄의 처음으로 (도식을 지은 뒤 글이 바뀌었을 수 있어 줄 위치만 다시 셈) */
-    wchar_t *t = H->text(); if (!t) return; static wchar_t *L[20000]; splitLines(t, L, 20000); H->free(t);
+    wchar_t *t = H->text(); if (!t) return; static wchar_t **L; if (!L) L = malloc(20000 * sizeof *L); splitLines(t, L, 20000); H->free(t);
     if (ln < 0 || !NLINE) return; if (ln >= NLINE) ln = NLINE - 1;
     int p = LSTART[ln];
     /* 그 줄이 편집기 가운데에 오게 바로 옮김 (순간이동) — 먼저 굴리고 고름 (고를 때 줄 번호 칸도 다시 그려짐) */
@@ -906,7 +909,7 @@ static void libOpenRec(const wchar_t *dir, const wchar_t *id, wchar_t *out, int 
     do { if (f.cFileName[0] == L'.') continue; wchar_t full[MAX_PATH]; _snwprintf(full, MAX_PATH, L"%ls\\%ls", dir, f.cFileName); full[MAX_PATH - 1] = 0;
         if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { if (_wcsicmp(f.cFileName, L"build") && _wcsicmp(f.cFileName, L"node_modules")) libOpenRec(full, id, out, lvl + 1); continue; }
         size_t L = wcslen(f.cFileName); if (L < 4 || _wcsicmp(f.cFileName + L - 4, L".jbl")) continue;
-        wchar_t *t = readW(full); if (!t) continue; static wchar_t *Ls[20000]; int n = splitLines(t, Ls, 20000); static wchar_t c[1024];
+        wchar_t *t = readW(full); if (!t) continue; static wchar_t **Ls; if (!Ls) Ls = malloc(20000 * sizeof *Ls); int n = splitLines(t, Ls, 20000); static wchar_t c[1024];
         for (int k = 0; k < n && !out[0]; k++) { codeOnly(Ls[k], c, 1024, 0); const wchar_t *p = skipWs(c); if (!startsW(p, L"Lib")) continue; p = skipWs(p + 3); if (!startsW(p, L"id")) continue; p = skipWs(p + 2);
             size_t m = wcslen(id); if (!wcsncmp(p, id, m) && !isId(p[m])) wcscpy(out, full); }
         free(t);
