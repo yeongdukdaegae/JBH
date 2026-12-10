@@ -1,6 +1,7 @@
-// Terra — 地形內建函式庫 (obJector 的子函式庫 · 唯讀說明書) · 高度 + 圖層紋理 · jook 碰撞 (0.10.1)
+// Terra — 地形內建函式庫 (jook 的子函式庫 — obJector → jook → Terra · 唯讀說明書) · 高度 + 圖層紋理 · jook 碰撞 (0.10.1)
 //   Use obJector call oje;
-//   Use Terra call tra;          (先 Use obJector · 僅 3D · Lite 中沒有)
+//   Use jook call jook;
+//   Use Terra call tra;          (先 Use obJector 與 jook · 僅 3D · Lite 中沒有)
 //
 // ── 建立 (pos = 地形盒的中心 · 尺寸 [寬, 高, 深] · 用同一 id 再次呼叫會重新建立) ──
 //   tra.setTerrain(pos, [w, h, d], "id", "height.png");          灰階圖 = 高度 (黑 = 底 · 白 = 頂) · 8 或 16 位元 · 圖片尺寸 = 網格 (超過上限會縮小)

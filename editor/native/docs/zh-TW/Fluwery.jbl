@@ -1,7 +1,7 @@
 // Fluwery — obJector 的液體 (唯讀說明書 · 0.9.3c · 0.9.6)
 // 預設 (0.9.6) 是輕量的高度場 (波浪 · 浮力), 用 fl.setMode 可換成粒子 (PBF = 基於位置的流體 · 濺起 · 灑出) 或只求好看的液體。
 // 表面畫成平滑的 3D 模型。
-// 目前只支援 3D — 同一檔案需要 Use obJector。牆 · 地面 · 物體是 jook 的身體, 與液體互相推擠。
+// jook 的子函式庫 (obJector → jook → Fluwery · 僅 3D) — 同一檔案需要 Use obJector 與 Use jook。牆 · 地面 · 物體是 jook 的身體, 與液體互相推擠。
 //
 // ── 使用 ───────────────────────────────
 //   Use obJector call oje;

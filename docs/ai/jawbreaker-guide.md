@@ -189,7 +189,7 @@ run{
 | YunMint | `Use YunMint call yun;` | 3D 카메라 | obJector |
 | jook | `Use jook call jook;` | 3D 물리 (상자 · 공 · 회전 · 머티리얼 · 아케이드) | obJector |
 | wakppuBall | `Use wakppuBall call wak;` | 말랑한 몸 · 부서짐 · 소성 변형 | DisPlayer / obJector |
-| Fluwery | `Use Fluwery call fl;` | 3D 액체 (높이장 · 입자 · 보이기만) | obJector |
+| Fluwery | `Use Fluwery call fl;` | 3D 액체 (높이장 · 입자 · 보이기만) | jook (obJector → jook) |
 | SteamFunk | `Use SteamFunk call sf;` | 기체 · 연기 · 바람 | DisPlayer / obJector |
 | GLManager | `Use GLManager call glm;` | GPU 3D 그리기 (0.9.7) | — |
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
@@ -236,6 +236,8 @@ run{
 //   jbs 1              (첫 줄, 필수)
 //   name = 이름
 //   main = main.jb     ▶ 실행할 기본 파일
+//   icon = art/icon.png  (선택) EXE · HTML · APK 빌드 아이콘 — 프로젝트 폴더 안의 PNG 또는 ICO
+//                      없으면 icon.ico (EXE) · icon.png (HTML · APK) · 그것도 없으면 기본 아이콘
 //
 // ── 코드 파일 (.jb) ────────────────────
 //   Use jawbreaker call jaw;     라이브러리 id 를 별칭으로 사용
@@ -244,6 +246,8 @@ run{
 //                                · 선언할 때 값은 못 넣음 → run 안에서 이름 = 값;
 //                                · 다른 파일에서도 같은 선언을 쓰면 같은 변수 (형식은 같아야 함)
 //   run{ ... }                   실행할 코드는 run 안에! 여러 개 쓰면 모두 동시에 실행
+//   run setCore(n){ ... }        이 run 을 n 번 코어 (0 부터) 에 묶어 실행 — PC 코어 밖이면 로그를 남기고 자동 배정 · HTML · Lite 는 코어를 묶지 않음 (그냥 run)
+//   run setMultiCore([a, b, …]){ ... }  이 run 을 고른 코어들 중에서만 실행 — PC 코어 밖 · 숫자가 아닌 번호는 로그와 함께 빼고 · 남은 게 없거나 목록에 -1 이 있으면 자동
 //                                (최상위 var 는 공유 · wait 로 순서 맞추기 ·
 //                                 한 run 에서 terminate/오류가 나면 전부 멈춤)
 //
@@ -291,7 +295,7 @@ run{
 //   return(값)            값을 돌려주는 함수에서 그 값을 돌려주고 빠져나감 (아래 라이브러리 참고)
 //
 // ── 문법 ───────────────────────────────
-//   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래)
+//   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래) · double = float 와 같음
 //   이름 = 값;
 //   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
 //                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
@@ -451,10 +455,11 @@ run{
 //   jaw.nowYear · jaw.nowMonth · jaw.nowDate   연 · 월 (1 ~ 12) · 일 (1 ~ 31) → int
 //   jaw.nowDay                      요일 → int (0 일 · 1 월 · 2 화 · 3 수 · 4 목 · 5 금 · 6 토)
 //   jaw.nowHour · jaw.nowMinute · jaw.nowSecond · jaw.nowMilli   시 (0 ~ 23) · 분 · 초 · 밀리초 (0 ~ 999) → int
-//   jaw.nowTime                     1970-01-01 UTC 부터의 초 → float (소수 = 밀리초 · 시간 재기에)
+//   jaw.nowTime                     1970-01-01 UTC 부터의 초 → float (소수 = 1 초 아래 · EXE · HTML 은 마이크로초까지 고르게 · 시간 재기에)
 //   jaw.nowUtc                      지금 쓰는 시차 (시간) → float — 처음에는 이 컴퓨터의 시간대 (한국 = 9 · 내보낸 HTML · APK 는 브라우저의 시간대)
 //   jaw.timeSetUtc(시간);           그 뒤의 nowYear ~ nowSecond · nowDay 를 UTC+시간 으로 (-14 ~ 14 · 9 = 한국 · 5.5 = 인도 · nowTime · nowMilli 는 그대로)
 //   jaw.setFps(n);                초당 프레임 (1 ~ 1000 · 기본 60) — 그리기 · oje.waitF / 프레임 기다리기 · 누름 판정이 모두 이 빠르기 · 모니터 주사율 (예: 165 Hz) 보다 높이면 주사율까지 · 움직임은 jaw.now 로 시간에 맞추면 빠르기와 상관없이 같음
+//   jaw.setMaxCore(n);            (변수 자리 = Use 와 run 사이에만) 엔진이 나눠 쓰는 최대 코어 수 (본 스레드 포함) — 나눠 도는 일: 지형 그림 굽기 · Fluwery 물 계산 · 물 겉면 만들기 · optix 그림자 첫 계산 · 그 밖의 명령 · run 은 OS 가 자동 배정 — 0 = 자동 (PC 코어 수 · 8 까지) · PC 코어보다 크면 PC 코어 수 · HTML 은 늘 1
 //                                   · 클라이언트의 jaw.nowUtc 를 서버로 보내 그 사람의 시각으로 찍을 수도 있음
 //   읽을 때마다 새로 읽음 · 문자열 안에서도: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("글자");          클립보드에 글자를 넣음 (EXE · HTML · APK)
@@ -465,6 +470,7 @@ run{
 //   jaw.setInput("");              입력 줄을 바꿈 (보통 "" 로 비움) · inputDone 을 0 으로 — Enter 뒤에는 이것을 부를 때까지 더 받지 않음
 //                                   · Ctrl+V 붙여넣기 · Ctrl+C 입력 줄 복사 · 예) if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
 //   jaw.Lang                       게임을 켠 사람의 언어 → string — ko · en · ja · zh-CN · zh-TW · 그 밖은 앞 부분 (fr · de …) · 예) if [jaw.Lang == "ko"]{ print("안녕"); }
+//   jaw.maxCore                    지금 쓰는 코어 수 → int (jaw.setMaxCore 로 정한 값 · 자동이면 고른 수)
 //   예: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("주말"); }
 //
 // ── 네트워크 · 서버 · 웹 API → Zerver.jbl (Use Zerver call zer;)
@@ -1709,7 +1715,7 @@ run{
 // Fluwery — obJector 의 액체 (읽기 전용 설명서 · 0.9.3c · 0.9.6)
 // 기본 (0.9.6) 은 가벼운 높이장 (물결 · 부력) 이고, fl.setMode 로 입자 (PBF = 위치 기반 유체 · 튀고 쏟아짐) 나 보이기만 하는 액체로 바꿉니다.
 // 표면은 매끈한 3D 모델로 그려집니다.
-// 지금은 3D 만입니다 — 같은 파일에 Use obJector 가 있어야 합니다. 벽 · 바닥 · 물건은 jook 몸이고 액체와 서로 밉니다.
+// jook 의 하위 라이브러리입니다 (obJector → jook → Fluwery · 3D 만) — 같은 파일에 Use obJector 와 Use jook 이 있어야 합니다. 벽 · 바닥 · 물건은 jook 몸이고 액체와 서로 밉니다.
 //
 // ── 사용 ───────────────────────────────
 //   Use obJector call oje;
@@ -2028,9 +2034,10 @@ run{
 ## 부록 · Terra
 
 ```jb
-// Terra — 지형 내장 라이브러리 (obJector 의 하위 · 읽기 전용 설명서) · 높이 + 겹 텍스쳐 · jook 충돌 (0.10.1)
+// Terra — 지형 내장 라이브러리 (jook 의 하위 — obJector → jook → Terra · 읽기 전용 설명서) · 높이 + 겹 텍스쳐 · jook 충돌 (0.10.1)
 //   Use obJector call oje;
-//   Use Terra call tra;          (obJector 를 먼저 Use · 3D 만 · Lite 에는 없음)
+//   Use jook call jook;
+//   Use Terra call tra;          (obJector · jook 을 먼저 Use · 3D 만 · Lite 에는 없음)
 //
 // ── 만들기 (pos = 지형 상자의 가운데 · 크기 [가로, 높이, 깊이] · 같은 id 로 또 부르면 새로 만듦) ──
 //   tra.setTerrain(pos, [w, h, d], "id", "높이.png");          회색 그림 = 높이 (검정 = 바닥 · 흰색 = 맨 위) · 8 · 16 비트 · 그림 크기 = 격자 (한도 넘으면 줄임)
@@ -2194,6 +2201,7 @@ run{
 //
 // ── 예 ────────────────────────────────
 //   Use obJector call oje;
+//   Use jook call jook;
 //   Use Terra call tra;
 //   Use optix call opx;
 //   run{

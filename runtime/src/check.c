@@ -36,7 +36,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define BOX_ID "jook"      /* obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) */
 #define SFK_ID "SteamFunk"   /* 기체 (연기 · 증기 · 불꽃 · 격자 · DisPlayer · obJector 하위 · 이름은 사용자) */
 #define GLM_ID "GLManager"   /* (0.9.7) glm.setGL(); = 프로젝트 전체의 3D 를 GPU (OpenGL) 로 · 안 되는 PC 는 원래 그리기 · 이름은 사용자 */
-#define FLW_ID "Fluwery"     /* 액체 (0.9.3c · obJector 하위 · PBF 입자 · 이름은 사용자) */
+#define FLW_ID "Fluwery"     /* 액체 (0.9.3c · 0.10.1 부터 jook 하위 · PBF 입자 · 이름은 사용자) */
 #define KEF_ID "KefRame"     /* 키프레임 · 애니메이션 · 뼈 (wakppuBall 의 하위 · Use KefRame call kef;) */
 #define WAK_ID "wakppuBall"  /* 말랑함 (0.9.3c · DisPlayer · obJector 하위 · 머티리얼 다섯째 칸을 받게 함) */
 #define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (0.9.2 · SeongBin 대신 · 같은 이름 + 3D) */
@@ -44,7 +44,9 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
 #define LM_ID "Locmitt"   /* 같은 게임끼리 주고받기 (0.10.0 · Use Locmitt call lm; · locmitt.c · EXE · HTML · APK) */
 #define OPX_ID "optix"      /* 빛 (0.10.1 · obJector 하위 · 이름은 사용자 · 옛 oje 빛은 레거시) */
-#define TRA_ID "Terra"      /* 지형 (0.10.1 · obJector 하위 · terra.c · 이름은 사용자) */
+#define TRA_ID "Terra"      /* 지형 (0.10.1 · jook 하위 (obJector → jook → Terra) · terra.c · 이름은 사용자) */
+#define TRA_NEED "Terra 는 jook (obJector 하위) 의 하위 라이브러리라 이 파일에 'Use obJector call 별칭;' 과 'Use jook call 별칭;' 도 필요합니다"
+#define FLW_NEED "Fluwery 는 jook (obJector 하위) 의 하위 라이브러리라 이 파일에 'Use obJector call 별칭;' 과 'Use jook call 별칭;' 도 필요합니다"
 #define PJ_ID "PageJaw"   /* 웹페이지 만들기 (0.10.0a · Use PageJaw call pj; · page.c · 이름은 사용자) */
 #define ZER_ID "Zerver"   /* 네트워크 · 서버 (엔진 1.8 · Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (M_JAW · peer.c) */
 typedef struct { const char *name; int n; int p[6]; } Spec;
@@ -85,7 +87,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M12}},{"setMassCenter",2,{S_,M12}},{"setMass",2,{S_,F_}},{"push",2,{S_,M12}},{"setSpin",2,{S_,F_}},{NULL}};
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
-    {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
+    {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
     {NULL}};
@@ -549,8 +551,9 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             int k = jaw_now_key(e->name);
             if (!strcmp(e->name, "inputText")) { e->target = M_JAW; e->key = 10; return e->ty = TY_STRING; }   /* jaw.textInput 의 글자 (textin.c) */
             if (!strcmp(e->name, "inputDone")) { e->target = M_JAW; e->key = 11; return e->ty = TY_BIT; }
-            if (!strcmp(e->name, "Lang")) { e->target = M_JAW; e->key = 13; return e->ty = TY_STRING; }   /* (0.10.0) 게임을 켠 사람의 언어 (run.c jaw_lang) */
-            if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s, inputText, inputDone, Lang · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
+            if (!strcmp(e->name, "Lang")) { e->target = M_JAW; e->key = 13; return e->ty = TY_STRING; }
+            if (!strcmp(e->name, "maxCore")) { e->target = M_JAW; e->key = 18; return e->ty = TY_INT; }   /* (0.10.1) 지금 쓰는 코어 수 (jaw.setMaxCore) */   /* (0.10.0) 게임을 켠 사람의 언어 (run.c jaw_lang) */
+            if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s, inputText, inputDone, Lang, maxCore · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
             e->target = M_JAW; e->key = k; return e->ty = k == 8 || k == 9 ? TY_FLOAT : TY_INT;
         }
         if (!strcmp(al, LM_ID)) {   /* lm.on · isHost · me · count · msgs · serial · peers */
@@ -700,6 +703,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->sfQ = 1; return e->ty = TY_FLOAT;
         }
         int trv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), TRA_ID);
+        if ((trv || (e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), FLW_ID))) && (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID))) E(e, "%s", trv ? TRA_NEED : FLW_NEED);   /* 값 (heightAt · count …) 도 */
         if (trv && !strcmp(e->name, "scatterCount")) {   /* (0.10.1) tra.scatterCount("id", "종류") → 심은 수 */
             if (e->args.n != 2) E(e, "'scatterCount' 은(는) 값 2개 (\"id\", \"종류\") 가 필요합니다 (받은 값: %d개)", e->args.n);
             for (int a = 0; a < 2; a++) { int pa = ex(e->args.v[a], sc, ns); if (!fit(e->args.v[a], pa, TY_STRING)) E(e->args.v[a], "scatterCount 의 값은 문자열 (지형 id · 종류) 입니다 — 받은 형식: %s", tyTxt(pa, e->args.v[a])); }
@@ -901,6 +905,8 @@ static void walkLabels(NodeList *l) {
 static struct { const char *name; int line; } labelSeen[512]; static int nLabelSeen; static Module *labelSeenMod;
 
 static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
+    if (c->name && !strcmp(c->name, "setMaxCore") && c->lib && mod_use(M, c->lib) && !strcmp(mod_use(M, c->lib), "jawbreaker") && (runK >= 0 || curFn))   /* (0.10.1) 변수 자리 (Use 와 run 사이) 에서만 */
+        E(c, "%s.setMaxCore 는 변수처럼 Use 와 run 사이 (파일 최상위) 에만 씁니다 — run{ } · 함수 안에서는 쓸 수 없습니다", c->lib);
     const Spec *sp = NULL; int params[64]; int np = 0;
     int ismath = math_n(c->name) >= 0, isstrf; { const char *sg; int r; isstrf = strf_n(c->name, &sg, &r) >= 0; }
     Node *dd;
@@ -1011,12 +1017,12 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!strcmp(c->name, "setLight") && c->args.n != 3 && c->args.n != 5) E(c, "'setLight' 은(는) 값 3개 (점광: [x, y, z], 세기, \"#색\") 또는 5개 (방향광: … , 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
             SETSPEC(sp, M_OPX);
         } else if (!strcmp(al, TRA_ID)) {
-            if (!mod_uses_lib(M, OJE_ID)) E(c, "Terra 는 obJector (3D) 의 지형이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
+            if (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID)) E(c, "%s", TRA_NEED);   /* (0.10.1) obJector → jook → Terra */
             sp = spec(TRA_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Terra 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %sheightAt(\"id\", [x, z]) · %sslopeAt(\"id\", [x, z]) · %sscatterCount(\"id\", \"종류\"))", c->name, specList(TRA_FUNCS, pre, 0), pre, pre, pre); }
             SETSPEC(sp, M_TRA);
         } else if (!strcmp(al, FLW_ID)) {
-            if (!mod_uses_lib(M, OJE_ID)) E(c, "Fluwery 는 지금은 obJector (3D) 의 액체라 이 파일에 'Use obJector call 별칭;' 도 필요합니다 (2D 는 나중에)");
+            if (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID)) E(c, "%s", FLW_NEED);   /* (0.10.1) obJector → jook → Fluwery */
             sp = spec(FLW_FUNCS, c->name); if (sp && !strcmp(c->name, "setAutoSimplify") && c->args.n == 2) sp = &FLW_AUTO2;
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Fluwery 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %scount(\"id\") · %smode(\"id\"))", c->name, specList(FLW_FUNCS, pre, 0), pre, pre); }
             if (!strcmp(c->name, "setMode") && c->args.n == 2 && c->args.v[1] && c->args.v[1]->k == N_STR) {   /* 글자 그대로면 검사 때 */

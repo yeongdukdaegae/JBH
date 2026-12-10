@@ -6,6 +6,7 @@
 Use jawbreaker call jaw;
 Use obJector call oje;
 Use GLManager call glm;
+Use jook call jook;
 Use Terra call tra;
 Use Magellan call mag;
 Use soundMaster call sou;
@@ -240,11 +241,9 @@ run{
     var float call last = jaw.nowTime;
     var float call t0 = last;
     var int call frames = 0;
-    var float call worst = 0;                                        // 0.5 초 안에서 가장 긴 프레임 (끊김은 평균에 안 보임)
     loop{
         var float call now = jaw.nowTime;
         var float call dt = now - last;
-        if [dt > worst]{ worst = dt; }
         last = now;
         if [dt > 0.1]{ dt = 0.1; }
         var float call sl = trackZ(head + 1) - trackZ(head);
@@ -306,10 +305,9 @@ run{
         }
         frames = frames + 1;
         if [now - t0 >= 0.5]{
-            obj.fps.Text = "FPS " + round(frames / (now - t0)) + " · 최저 " + round(1 / worst);
+            obj.fps.Text = "FPS " + round(frames / (now - t0));
             obj.zone.Text = zoneName(head);
             frames = 0;
-            worst = 0;
             t0 = now;
         }
         oje.waitF(1);

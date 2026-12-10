@@ -686,11 +686,18 @@ static Node *top(void) {
         int sc = !strcmp(TK(2)->v, "BelongScene");
         E("%s 는 이제 경로 없이 run{ } 안에 씁니다 — 귀속시킬 파일의 run{ } 안에 %s.%s(\"%s\"); (그 파일 전체가 귀속됨)", TK(2)->v, t->v, TK(2)->v, sc ? "장면" : "id");
     }
+    if (!S->isLib && t->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && !strcmp(TK(2)->v, "setMaxCore")) return stmt();   /* (0.10.1) jaw.setMaxCore(n); 은 변수 자리 (Use 와 run 사이) 에 씀 */
     if (t->t == T_KW) {
         if (!strcmp(t->v, "Use") || !strcmp(t->v, "use")) return useStmt();
         if (!strcmp(t->v, "var")) return varDecl(1);
         if (!strcmp(t->v, "Lib")) { if (!S->isLib) E("Lib 헤더는 라이브러리(.jbl) 파일에서만 쓸 수 있습니다"); return libHeader(); }
-        if (!strcmp(t->v, "run")) { if (S->isLib) E("run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다"); S->p++; Node *n = N(N_RUN, t->line); n->body = block(); return n; }
+        if (!strcmp(t->v, "run")) { if (S->isLib) E("run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다"); S->p++; Node *n = N(N_RUN, t->line);
+            /* (0.10.1) run setCore(n){ } · run setMultiCore([a, b, …]){ } — 이 run 을 그 코어 (0 부터) 에 묶음 → 몸통 맨 앞에 숨은 명령 (__runCore · __runCores) 을 넣음 (실행기 · 컴파일러 · 디버거가 같은 길) */
+            const char *cm = NULL; Node *ca = NULL; int cl = t->line;
+            if ((LW("setCore") || LW("setMultiCore")) && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) { cm = LW("setCore") ? "__runCore" : "__runCores"; cl = T()->line; S->p++; opx("("); ca = expr(); opx(")"); }
+            n->body = block();
+            if (cm) { Node *c = callN(cl, NULL, cm); nl_push(&c->args, ca); nl_push(&n->body, NULL); memmove(n->body.v + 1, n->body.v, sizeof(Node *) * (n->body.n - 1)); n->body.v[0] = c; }
+            return n; }
         if (!strcmp(t->v, "func")) return funcDef();   /* .jb 의 func = 그 파일 안에서 부름 · 귀속된 오브젝트의 메서드 (hero.iceTea()) */
     }
     if (!S->isLib) E("코드는 run{ ... } 안에 써야 실행됩니다 (파일 최상위에는 Use, var, func, Type, run 만 쓸 수 있습니다)");

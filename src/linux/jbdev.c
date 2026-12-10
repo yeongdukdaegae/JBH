@@ -385,7 +385,7 @@ static void triRight(int x, int y, int s, uint32_t c) { for (int j = 0; j < s; j
 static int isId(int c) { return c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c >= 0x80; }
 static int wordKind(const char *w, size_t n) {
     static const char *KW[] = { "Use", "use", "Lib", "call", "var", "public", "if", "else", "loop", "while", "run", "func", "true", "false", "as", "obj", "cam", "spk", "to", "for", "parent", "id", "Type", NULL };
-    static const char *TY[] = { "int", "float", "string", "bit", "matrix", "list", "compound", "data", NULL };
+    static const char *TY[] = { "int", "float", "double", "string", "bit", "matrix", "list", "compound", "data", NULL };
     for (int i = 0; KW[i]; i++) if (strlen(KW[i]) == n && !memcmp(KW[i], w, n)) return K_KW;
     for (int i = 0; TY[i]; i++) if (strlen(TY[i]) == n && !memcmp(TY[i], w, n)) return K_TYPE;
     return K_TEXT;

@@ -12,6 +12,8 @@
 //   jbs 1              (第一行，必需)
 //   name = 名称
 //   main = main.jb     ▶ 运行的默认文件
+//   icon = art/icon.png  (可选) EXE · HTML · APK 构建的图标 — 项目文件夹内的 PNG 或 ICO
+//                      未设置时用 icon.ico (EXE) · icon.png (HTML · APK) · 都没有则用默认图标
 //
 // ── 代码文件 (.jb) ─────────────────────
 //   Use jawbreaker call jaw;     用别名使用库 id
@@ -20,6 +22,8 @@
 //                                · 声明时不能赋值 → 在 run 中写 名称 = 值;
 //                                · 在其他文件中写相同的声明就是同一个变量 (类型必须相同)
 //   run{ ... }                   要运行的代码写在 run 里! 写多个则全部同时运行
+//   run setCore(n){ ... }        将此 run 固定在第 n 号核心 (从 0 开始) 上运行 — 超出电脑核心范围时记录日志并自动分配 · HTML · Lite 不固定 (普通 run)
+//   run setMultiCore([a, b, …]){ ... }  此 run 只在所选核心中运行 — 超出电脑核心范围或不是数字的编号会记录日志并剔除 · 一个不剩或列表中有 -1 则自动
 //                                (顶层的 var 是共享的 · 用 wait 调整顺序 ·
 //                                 一个 run 中出现 terminate/错误时全部停止)
 //
@@ -67,7 +71,7 @@
 //   return(值)            在返回值的函数中返回该值并退出 (参见下面的库)
 //
 // ── 语法 ───────────────────────────────
-//   var 类型 call 名称;          类型: int float string bit  (matrix · list 见下文)
+//   var 类型 call 名称;          类型: int float string bit  (matrix · list 见下文) · double = 与 float 相同
 //   名称 = 值;
 //   名称 += 值;                  复合赋值 (0.10.0b) — 等同于 名称 = 名称 + 值; · -= *= /= 也可以
 //                                列表项 · 矩阵元素 · obj.id.Xpos 也可以: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
@@ -227,10 +231,11 @@
 //   jaw.nowYear · jaw.nowMonth · jaw.nowDate   年 · 月 (1 ~ 12) · 日 (1 ~ 31) → int
 //   jaw.nowDay                      星期 → int (0 日 · 1 一 · 2 二 · 3 三 · 4 四 · 5 五 · 6 六)
 //   jaw.nowHour · jaw.nowMinute · jaw.nowSecond · jaw.nowMilli   时 (0 ~ 23) · 分 · 秒 · 毫秒 (0 ~ 999) → int
-//   jaw.nowTime                     自 1970-01-01 UTC 起的秒数 → float (小数 = 毫秒 · 用于计时)
+//   jaw.nowTime                     自 1970-01-01 UTC 起的秒数 → float (小数 = 不足 1 秒的部分 · EXE · HTML 精确到微秒 · 用于计时)
 //   jaw.nowUtc                      当前使用的时差 (小时) → float — 起初为本机时区 (韩国 = 9 · 导出的 HTML · APK 为浏览器的时区)
 //   jaw.timeSetUtc(小时);           之后的 nowYear ~ nowSecond · nowDay 按 UTC+小时 (-14 ~ 14 · 9 = 韩国 · 5.5 = 印度 · nowTime · nowMilli 不变)
 //   jaw.setFps(n);                每秒帧数 (1 ~ 1000 · 默认 60) — 绘制、oje.waitF / 等待帧、点击判定都按此速度 · 高于显示器刷新率 (例: 165 Hz) 时以刷新率为上限 · 用 jaw.now 按时间计算的移动与速度无关
+//   jaw.setMaxCore(n);            (仅限变量位置 = Use 与 run 之间) 引擎分担工作所用的最大核心数 (含主线程) — 分担的工作: 地形图像烘焙 · Fluwery 液体计算 · 液面网格生成 · optix 阴影首次计算 · 其他命令与 run 由操作系统自动分配 — 0 = 自动 (电脑的核心数 · 最多 8) · 大于电脑核心数时为电脑核心数 · HTML 始终为 1
 //                                   · 也可把客户端的 jaw.nowUtc 发给服务器，按那个人的时间记录
 //   每次读取都是新值 · 字符串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("文字");          把文字放到剪贴板 (EXE · HTML · APK)
@@ -241,6 +246,7 @@
 //   jaw.setInput("");              替换输入行 (通常用 "" 清空) · inputDone 归 0 — 按 Enter 后直到调用此命令前不再接收
 //                                   · Ctrl+V 粘贴 · Ctrl+C 复制输入行 · 例) if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
 //   jaw.Lang                       启动游戏的人的语言 → string — ko · en · ja · zh-CN · zh-TW · 其他为前半部分 (fr · de …) · 例) if [jaw.Lang == "zh-CN"]{ print("你好"); }
+//   jaw.maxCore                    当前使用的核心数 → int (jaw.setMaxCore 设定的值 · 自动时为选定的数)
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("周末"); }
 //
 // ── 网络 · 服务器 · Web API → Zerver.jbl (Use Zerver call zer;)

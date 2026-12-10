@@ -81,13 +81,46 @@ jobs:
           Add-Content "$PWD\P\main.jb" "`nrun{`n    jaw.setup(`"codes/hub.jb`");`n}`n"
           Copy-Item examples\fingers\main.jb P\fingers-rig.jb   # ModelList 손가락 리깅 그림 (0.9.8 · 함수로 만든 예제를 그대로 · func 펼치기)
           [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`nemulator`nstyler`nmodellist`nlayercake`n")
+          # (0.10.1) 메모리 시험: 200 줄 프로젝트에서 편집 · 자동완성 · 저장 · 설명서 탭 300 번 → 25 번마다 메모리 · GDI · 핸들 (늘기만 하면 누수)
+          New-Item -ItemType Directory -Force M | Out-Null
+          [IO.File]::WriteAllText("$PWD\M\project.jbs", "jbs 1`nname = MemGame`nmain = main.jb`n")
+          $ml = "Use jawbreaker call jaw;`nvar int call n = 0;`nrun{`n"; for ($i = 0; $i -lt 196; $i++) { $ml += "    n = n + $i;   // 줄 $i`n" }; $ml += "}`n"
+          [IO.File]::WriteAllText("$PWD\M\main.jb", $ml)
+          $mp = Start-Process dist\bin\jbdev.exe -ArgumentList '--no-plugins', '--memtest', "$PWD\M", "$PWD\mem", '300' -PassThru
+          if (-not $mp.WaitForExit(240000)) { $mp.Kill(); Write-Host '메모리 시험이 4분 안에 끝나지 않았습니다' }
+          if (Test-Path mem.live.log) { Get-Content mem.live.log -Encoding utf8 | Select-String 'memtest' }
+          # (0.10.1) 파일 하나만 연 순정 편집기 (확장자 열기) — 프로젝트 창 · 실행 단추 없이
+          $sp = Start-Process dist\bin\jbdev.exe -ArgumentList '--soloshot', "$PWD\P\hero.jb", "$PWD\shot-solo" -PassThru
+          if (-not $sp.WaitForExit(30000)) { $sp.Kill(); Write-Host '단일 파일 그림이 30 초 안에 끝나지 않았습니다' }
           $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--shots', "$PWD\P", "$PWD\shot" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error '2분 안에 끝나지 않았습니다'; exit 1 }
           if (Test-Path shot.log) { Get-Content shot.log -Encoding utf8 }
           Add-Type -AssemblyName System.Drawing
-          foreach ($n in @('shot-welcome', 'shot', 'shot-mfile', 'shot-medit', 'shot-mview', 'shot-ac', 'shot-ac2', 'shot-img', 'shot-aud', 'shot-jbx', 'shot-set', 'shot-set-func', 'shot-set-patch', 'shot-set-bug', 'shot-set-sound', 'shot-imp', 'shot-jbp', 'shot-imp-safe', 'shot-safe', 'shot-apk', 'shot-newfile', 'shot-port', 'shot-plapply', 'shot-ptheme', 'shot-emu', 'shot-styler', 'shot-styler-proj', 'shot-styler-max', 'shot-modellist', 'shot-modellist-full', 'shot-modellist-pivot', 'shot-modellist-rig', 'shot-modellist-kef', 'shot-modellist-kef-anim', 'shot-modellist-fingers', 'shot-modellist-fingers-anim', 'shot-modellist-fingers-thumb', 'shot-modellist-fingers-tree', 'shot-modellist-anim-edit', 'shot-modellist-shapes', 'shot-modellist-addmenu', 'shot-modellist-keys', 'shot-modellist-help', 'shot-modellist-2d', 'shot-layercake', 'shot-set-ptheme', 'shot-dark', 'shot-light', 'shot-set-light', 'shot-tree', 'shot-open-ko', 'shot-open-en', 'shot-open-ja', 'shot-open-zh-CN', 'shot-open-zh-TW')) {
+          foreach ($n in @('shot-welcome', 'shot-solo', 'shot', 'shot-mfile', 'shot-medit', 'shot-mview', 'shot-ac', 'shot-ac2', 'shot-img', 'shot-aud', 'shot-jbx', 'shot-set', 'shot-set-func', 'shot-set-patch', 'shot-set-bug', 'shot-set-sound', 'shot-imp', 'shot-jbp', 'shot-imp-safe', 'shot-safe', 'shot-apk', 'shot-newfile', 'shot-port', 'shot-plapply', 'shot-ptheme', 'shot-emu', 'shot-styler', 'shot-styler-proj', 'shot-styler-max', 'shot-modellist', 'shot-modellist-full', 'shot-modellist-pivot', 'shot-modellist-rig', 'shot-modellist-kef', 'shot-modellist-kef-anim', 'shot-modellist-fingers', 'shot-modellist-fingers-anim', 'shot-modellist-fingers-thumb', 'shot-modellist-fingers-tree', 'shot-modellist-anim-edit', 'shot-modellist-shapes', 'shot-modellist-addmenu', 'shot-modellist-keys', 'shot-modellist-help', 'shot-modellist-2d', 'shot-layercake', 'shot-set-ptheme', 'shot-dark', 'shot-light', 'shot-set-light', 'shot-tree', 'shot-open-ko', 'shot-open-en', 'shot-open-ja', 'shot-open-zh-CN', 'shot-open-zh-TW')) {
             if (-not (Test-Path "$n.bmp")) { Write-Host "없음: $n"; continue }
             $img = [System.Drawing.Image]::FromFile("$PWD\$n.bmp"); $img.Save("$PWD\$n.png", [System.Drawing.Imaging.ImageFormat]::Png); $img.Dispose()
             $s = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$n.png")); Write-Host "SHOT $n $($s.Length)"
             for ($i = 0; $i -lt $s.Length; $i += 8000) { Write-Host ("SHOTL $n " + $s.Substring($i, [Math]::Min(8000, $s.Length - $i))) }
           }
+      - name: (0.10.1) Dev. 시작 메모리 — 예전 판과 비교 (같은 200 줄 프로젝트 · 열고 6 초 뒤)
+        shell: pwsh
+        run: |
+          $revs = [ordered]@{ '0.9.7' = 'f512a4ffe78f308eb39909756dc91d830078fa68'; '0.9.8' = '229e1607661add40c36e7141958c6138a8c36cad'; '0.9.10' = 'df1ad62e50a632fde167434687212e1b13c20449'; '0.10.0' = '279210694f94c9ed064ecc6d910d65fcd9ad24ed' }
+          foreach ($k in $revs.Keys) {
+            $sha = $revs[$k]; git fetch -q --depth=1 origin $sha; if ($LASTEXITCODE) { Write-Host "가져오기 실패 $k"; continue }
+            $d = "old-$k"; New-Item -ItemType Directory -Force "$d\src", "$d\runtime\src", "$d\sdk", "$d\win" | Out-Null
+            foreach ($f in @('src/jbdev.c', 'src/jbdev_lang.h', 'src/jbp.h', 'runtime/src/exp.h', 'sdk/jdh_plugin.h', 'win/version.h')) { git show "${sha}:$f" | Set-Content -Encoding utf8NoBOM "$d\$($f -replace '/', '\')" }
+            & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -static -mwindows -o "dist\bin\jbdev-$k.exe" "$d\src\jbdev.c" build\app.res.o -lcomctl32 -lcomdlg32 -lshell32 -lole32 -lgdi32 -luser32 -ladvapi32 -lwinmm 2>&1 | Select-Object -First 3
+          }
+          function Meas($exe, $extra) {
+            $a = @('--no-update') + $extra + @("$PWD\M")
+            $p = Start-Process $exe -ArgumentList $a -PassThru; Start-Sleep 6; $p.Refresh()
+            $r = "{0,-22} 개인 {1,6:N0} KB · 작업 집합 {2,6:N0} KB · 핸들 {3}" -f ([IO.Path]::GetFileName($exe) + ' ' + ($extra -join ' ')), ($p.PrivateMemorySize64 / 1KB), ($p.WorkingSet64 / 1KB), $p.HandleCount
+            $p.Kill(); Start-Sleep 1; return $r
+          }
+          foreach ($k in $revs.Keys) { if (Test-Path "dist\bin\jbdev-$k.exe") { Write-Host ("[startmem] " + (Meas "dist\bin\jbdev-$k.exe" @('--no-plugins'))) } }
+          Write-Host ("[startmem] " + (Meas "dist\bin\jbdev.exe" @('--no-plugins')))
+          Write-Host ("[startmem] " + (Meas "dist\bin\jbdev.exe" @()))
+          $pt = "$env:APPDATA\JDH\plugins.txt"; $all = Get-Content $pt
+          foreach ($pl in @('forest', 'emulator', 'styler', 'modellist', 'layercake')) { [IO.File]::WriteAllText($pt, "$pl`n"); Write-Host ("[startmem] $pl 만 · " + (Meas "dist\bin\jbdev.exe" @())) }
+          [IO.File]::WriteAllText($pt, ($all -join "`n") + "`n")

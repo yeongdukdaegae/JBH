@@ -1,6 +1,7 @@
-// Terra — built-in terrain library (a sub-library of obJector · read-only reference) · heights + layered textures · jook collision (0.10.1)
+// Terra — built-in terrain library (a sub-library of jook — obJector → jook → Terra · read-only reference) · heights + layered textures · jook collision (0.10.1)
 //   Use obJector call oje;
-//   Use Terra call tra;          (Use obJector first · 3D only · not in Lite)
+//   Use jook call jook;
+//   Use Terra call tra;          (Use obJector and jook first · 3D only · not in Lite)
 //
 // ── Creating (pos = center of the terrain box · size [width, height, depth] · calling again with the same id recreates it) ──
 //   tra.setTerrain(pos, [w, h, d], "id", "height.png");          grayscale image = heights (black = bottom · white = top) · 8 or 16 bit · image size = grid (shrunk above the limit)
