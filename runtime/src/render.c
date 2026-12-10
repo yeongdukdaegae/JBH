@@ -2060,6 +2060,7 @@ static struct {
     void (APIENTRY *Clear)(GLbitfield); void (APIENTRY *ClearDepth)(GLdouble); void (APIENTRY *Viewport)(GLint, GLint, GLsizei, GLsizei); void (APIENTRY *DrawArrays)(GLenum, GLint, GLsizei);
     void (APIENTRY *EnableClientState)(GLenum); void (APIENTRY *BindTexture)(GLenum, GLuint); void (APIENTRY *DisableClientState)(GLenum);
     void (APIENTRY *TexParameteri)(GLenum, GLenum, GLint); void (APIENTRY *TexParameterf)(GLenum, GLenum, GLfloat); PFNGLGENERATEMIPMAPPROC GenerateMipmap; void (APIENTRY *Finish)(void);
+    void (APIENTRY *TexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *); void (APIENTRY *TexSubImage2D)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *); void (APIENTRY *PixelStorei)(GLenum, GLint);
     PFNGLBLENDFUNCSEPARATEPROC BlendFuncSeparate; PFNGLACTIVETEXTUREPROC ActiveTexture;
     PFNGLCREATESHADERPROC CreateShader; PFNGLSHADERSOURCEPROC ShaderSource; PFNGLCOMPILESHADERPROC CompileShader; PFNGLGETSHADERIVPROC GetShaderiv; PFNGLGETSHADERINFOLOGPROC GetShaderInfoLog;
     PFNGLCREATEPROGRAMPROC CreateProgram; PFNGLATTACHSHADERPROC AttachShader; PFNGLBINDATTRIBLOCATIONPROC BindAttribLocation; PFNGLLINKPROGRAMPROC LinkProgram; PFNGLGETPROGRAMIVPROC GetProgramiv;
@@ -2084,7 +2085,7 @@ static GLuint glSh(GLenum ty, const char *src) {
 static int glInit(void) {
     SDL_RendererInfo ri; if (SDL_GetRendererInfo(ren, &ri) || !ri.name || strcmp(ri.name, "opengl")) { rt_sys("GLManager: OpenGL 그리기를 만들 수 없어 원래 그리기로 그립니다 (%s)", ri.name ? ri.name : "?"); return 0; }
 #define GLP(n) if (!(*(void **)&G.n = SDL_GL_GetProcAddress("gl" #n))) { rt_sys("GLManager: gl" #n " 이 없어 원래 그리기로 그립니다"); return 0; }
-    GLP(Finish) GLP(GetString) GLP(GetIntegerv) GLP(IsEnabled) GLP(Enable) GLP(Disable) GLP(PolygonOffset) GLP(DepthMask) GLP(DepthFunc) GLP(Clear) GLP(ClearDepth) GLP(Viewport) GLP(DrawArrays) GLP(EnableClientState) GLP(DisableClientState) GLP(BindTexture) GLP(TexParameteri) GLP(TexParameterf) GLP(GenerateMipmap)
+    GLP(TexImage2D) GLP(TexSubImage2D) GLP(PixelStorei) GLP(Finish) GLP(GetString) GLP(GetIntegerv) GLP(IsEnabled) GLP(Enable) GLP(Disable) GLP(PolygonOffset) GLP(DepthMask) GLP(DepthFunc) GLP(Clear) GLP(ClearDepth) GLP(Viewport) GLP(DrawArrays) GLP(EnableClientState) GLP(DisableClientState) GLP(BindTexture) GLP(TexParameteri) GLP(TexParameterf) GLP(GenerateMipmap)
     const char *ver = (const char *)G.GetString(GL_VERSION); int ma = 0, mi = 0; if (!ver || sscanf(ver, "%d.%d", &ma, &mi) != 2 || ma * 10 + mi < 33) { rt_sys("GLManager: OpenGL %s — 3.3 이상이 아니라 원래 그리기로 그립니다", ver ? ver : "?"); return 0; }
     GLint db = 0; G.GetIntegerv(GL_DEPTH_BITS, &db); if (db < 16) { rt_sys("GLManager: 깊이 버퍼가 없어 (%d 비트) 원래 그리기로 그립니다", (int)db); return 0; }
     GLP(BlendFuncSeparate) GLP(ActiveTexture) GLP(CreateShader) GLP(ShaderSource) GLP(CompileShader) GLP(GetShaderiv) GLP(GetShaderInfoLog) GLP(CreateProgram) GLP(AttachShader) GLP(BindAttribLocation) GLP(LinkProgram) GLP(GetProgramiv)
@@ -2383,8 +2384,30 @@ static void terKeepPx(TerChunk *C, const unsigned char *px, int r) {   /* 64 이
 /* (0.10.1) 큰 조각 그림 (1024 이상 · GL) 은 한 프레임에 통째로 올리지 않고 줄 묶음으로 나눠 올림 (2048² = 16 MB 를 한 번에 올리고 밉맵까지 만들면 그 프레임이 끊김)
  *   올리는 동안은 있던 그림을 그대로 · 다 올리면 바꿔 끼우고 (해상도가 바뀌면 서서히 바뀜) 밉맵 · 먼 묶음용 작은 사본도 줄 묶음마다 함께 · 프레임마다 올리는 양 한도 TER_STG */
 static long TER_STG;
-#define TER_STG_MAX (1L << 20)   /* 프레임마다 나눠 올리는 바이트 (0.10.1: 3 MB → 1 MB · 256 이상 모두 나눠 올림 — 165 Hz 한 프레임 6 ms 안에) */
-static void terStageDrop(TerChunk *C) { if (C->ntex) texPut((SDL_Texture *)C->ntex); C->ntex = NULL; free(C->npx); C->npx = NULL; C->nrow = 0; }
+#define TER_STG_MAX (384L << 10)   /* 프레임마다 나눠 올리는 바이트 (0.10.1: 3 MB → 1 MB → 384 KB · 밉맵 단계도 이 몫에서 · 165 Hz 한 프레임 6 ms 안에 — 사용자 기록: 1 MB 올린 프레임이 GPU 2 ~ 3 ms 더) */
+static void terStageDrop(TerChunk *C) { if (C->ntex) texPut((SDL_Texture *)C->ntex); C->ntex = NULL; free(C->npx); C->npx = NULL; C->nrow = 0; free(C->nmp); C->nmp = NULL; C->nmip = 0; }
+/* (0.10.1 · 사용자 기록: 큰 조각 그림을 다 올린 프레임에 glGenerateMipmap (2048² → 16 MB) 이 GPU 를 몇 ms 막음) 밉맵 단계를 CPU 에서 2 × 2 평균으로 만들어
+   바탕 줄 묶음과 함께 나눠 올림 — 다 올리면 「밉맵 있음」 표시 (glBindTx 가 다시 만들지 않음) · GL (EXE) 만 · 실패하면 예전처럼 GPU 가 만듦 */
+#ifndef JB_WASM
+static int mipLv(int r) { int n = 0; while ((r >> n) > 1) n++; return n; }   /* 1 × 1 까지 단계 수 (바탕 제외) */
+static size_t mipOff(int r, int k) { size_t o = 0; for (int q = 1; q < k; q++) o += (size_t)(r >> q) * (r >> q) * 4; return o; }   /* nmp 안 단계 k (≥ 1) 의 자리 */
+static void mipRows(TerChunk *C, int r, int k, int y0, int y1) {   /* 단계 k 의 줄 y0 … y1 을 단계 k − 1 에서 */
+    int w = r >> k, pw = r >> (k - 1); const unsigned char *src = k == 1 ? C->npx : C->nmp + mipOff(r, k - 1); unsigned char *dst = C->nmp + mipOff(r, k);
+    for (int y = y0; y < y1; y++) { const unsigned char *a = src + (size_t)(2 * y) * pw * 4, *b = a + (size_t)pw * 4; unsigned char *d = dst + (size_t)y * w * 4;
+        for (int x = 0; x < w; x++, a += 8, b += 8, d += 4) for (int e = 0; e < 4; e++) d[e] = (unsigned char)((a[e] + a[e + 4] + b[e] + b[e + 4] + 2) >> 2); }
+}
+static int mipUp(SDL_Texture *t, int r, int k, int y0, int y1, const unsigned char *p) {   /* 단계 k 의 줄들을 GPU 로 (묶고 풂) */
+    if (!GLON || !G.TexSubImage2D) return 0; float tw, th; if (SDL_GL_BindTexture(t, &tw, &th)) return 0;
+    int w = r >> k; G.PixelStorei(GL_UNPACK_ROW_LENGTH, 0); G.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    G.TexSubImage2D(GL_TEXTURE_2D, k, 0, y0, w, y1 - y0, GL_RGBA, GL_UNSIGNED_BYTE, p + (size_t)y0 * w * 4); SDL_GL_UnbindTexture(t); FLC[0] += (long)w * (y1 - y0) * 4; return 1;
+}
+static int mipAlloc(SDL_Texture *t, int r) {   /* 단계 1 … 끝 자리 만들기 (새 텍스쳐만 · 통에서 다시 쓰는 것은 이미 있음) */
+    if (!GLON || !G.TexImage2D) return 0; if (SDL_GetTextureUserData(t) == (void *)2 || SDL_GetTextureUserData(t) == (void *)1) return 1;
+    float tw, th; if (SDL_GL_BindTexture(t, &tw, &th)) return 0; int n = mipLv(r);
+    for (int k = 1; k <= n; k++) G.TexImage2D(GL_TEXTURE_2D, k, GL_RGBA8, r >> k, r >> k, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    SDL_GL_UnbindTexture(t); SDL_SetTextureUserData(t, (void *)2); return 1;   /* 2 = 자리는 있음 · 내용은 아직 */
+}
+#endif
 static void terKeepRows(TerChunk *C, const unsigned char *px, int r, int y0, int y1) {   /* terKeepPx 의 줄 묶음판 (y0 · y1 은 작은 사본 한 줄의 배수) */
     int o = FB_RES, f = r / o; if (C->sres != o || !C->spx) { free(C->spx); C->spx = jb_alloc((size_t)o * o * 4); C->sres = o; }
     for (int y = y0 / f; y < y1 / f; y++) for (int x = 0; x < o; x++) { unsigned acc[4] = {0, 0, 0, 0};
@@ -2396,16 +2419,31 @@ static int terStageStep(TerChunk *C) {   /* 1 = 다 올려 바꿔 끼움 */
     if (C->nver != C->ver) { terStageDrop(C); return 0; }   /* 그동안 지형이 바뀜 → 버리고 다시 굽기 */
     int r = C->nres, f = r / FB_RES;
     if (!C->ntex) { C->ntex = texGet(r); FLC[4]++; if (!C->ntex) { terStageDrop(C); return 0; }
-        SDL_SetTextureBlendMode(C->ntex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(C->ntex, SDL_ScaleModeLinear); }
+        SDL_SetTextureBlendMode(C->ntex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(C->ntex, SDL_ScaleModeLinear);
+#ifndef JB_WASM
+        { static int noCM = -1; if (noCM < 0) noCM = getenv("JDH_NOCPUMIP") != NULL;
+          C->nmip = 0; if (!noCM && rtOK() && mipAlloc((SDL_Texture *)C->ntex, r)) { free(C->nmp); C->nmp = jb_alloc(mipOff(r, mipLv(r) + 1) + 16); C->nmip = 1; } }
+#endif
+    }
+    int lv5 = 0; while (lv5 < 5 && (f >> (lv5 + 1)) >= 1 && (r >> (lv5 + 1)) >= 1) lv5++;   /* 줄 묶음 (f 의 배수) 안에서 바로 만들 수 있는 단계 */
     while (C->nrow < r && TER_STG > 0) {
-        int n = (int)(TER_STG / ((long)r * 4)); n -= n % f; if (n < f) n = f; if (C->nrow + n > r) n = r - C->nrow;
+        int n = (int)(TER_STG * 3 / 4 / ((long)r * 4)); n -= n % f; if (n < f) n = f; if (C->nrow + n > r) n = r - C->nrow;
         SDL_Rect rc = {0, C->nrow, r, n}; SDL_UpdateTexture((SDL_Texture *)C->ntex, &rc, C->npx + (size_t)C->nrow * r * 4, r * 4); FLC[0] += (long)r * n * 4;
+#ifndef JB_WASM
+        if (C->nmip) for (int k = 1; k <= lv5 && C->nmip; k++) { int a0 = C->nrow >> k, a1 = (C->nrow + n) >> k; mipRows(C, r, k, a0, a1); if (!mipUp((SDL_Texture *)C->ntex, r, k, a0, a1, C->nmp + mipOff(r, k))) C->nmip = 0; else TER_STG -= (long)(r >> k) * (a1 - a0) * 4; }
+#endif
         terKeepRows(C, C->npx, r, C->nrow, C->nrow + n); C->nrow += n; TER_STG -= (long)r * n * 4;
     }
     if (C->nrow < r) return 0;
+#ifndef JB_WASM
+    if (C->nmip) { int n = mipLv(r); for (int k = lv5 + 1; k <= n && C->nmip; k++) { mipRows(C, r, k, 0, r >> k); if (!mipUp((SDL_Texture *)C->ntex, r, k, 0, r >> k, C->nmp + mipOff(r, k))) C->nmip = 0; } }   /* 나머지 작은 단계 (≤ 64 px) 는 한 번에 */
+    int cpuMip = C->nmip; free(C->nmp); C->nmp = NULL; C->nmip = 0;
+#else
+    int cpuMip = 0;
+#endif
     if (C->tex && rtOK() && TER_FRAME - C->seen <= 2 && C->bres != r) { if (C->otex) texPut((SDL_Texture *)C->otex); C->otex = C->tex; C->fade0 = perf_now(); }   /* 해상도가 바뀌면 서서히 (terNewTex 와 같음) */
     else if (C->tex) texPut((SDL_Texture *)C->tex);
-    C->tex = C->ntex; C->ntex = NULL; MIP_DIRTY((SDL_Texture *)C->tex); C->bver = C->nver; C->bres = r; free(C->npx); C->npx = NULL; C->nrow = 0;
+    C->tex = C->ntex; C->ntex = NULL; if (cpuMip) SDL_SetTextureUserData((SDL_Texture *)C->tex, (void *)1); else MIP_DIRTY((SDL_Texture *)C->tex); C->bver = C->nver; C->bres = r; free(C->npx); C->npx = NULL; C->nrow = 0;
     return 1;
 }
 static SDL_Texture *terTex(Terra *T, TerChunk *C, int cx, int cz, int res) {

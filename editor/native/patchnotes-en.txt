@@ -1,5 +1,6 @@
 0.10.1
 Added
+· 3D optimisation (GPU): mipmaps of large terrain textures are built on the CPU and uploaded in strips with the image (the GPU used to build them all at once in the frame the upload finished) · upload per frame 1 MB → 384 KB
 · 3D optimisation: terrain chunks that were briefly out of view while turning keep their textures · meshes · grass (kept while within draw distance) — no more spikes from re-baking and re-uploading when looking back · far terrain blocks kept longer
 · Styler project view: boxes are nudged toward all connected boxes (calls · setup · variables) — fewer long lines across the view to far-away boxes
 · Styler: right-clicking a node keeps every node in place and fades the nodes and lines not connected to it to 0.8 transparency (before, the rest were hidden and the layout redone)
