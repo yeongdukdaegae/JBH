@@ -224,10 +224,10 @@ static uint32_t u8next(const char *s, size_t n, size_t *i) {   /* UTF-8 한 글�
 /* ================= 글 (gap buffer · 줄 머리 색인) ================= */
 typedef struct { char *b; size_t gs, ge, cap; size_t *ls; int nl, capl; int dirtyL; } Buf;
 static Buf B; static char *PATH; static int MODIFIED;
-static unsigned VER; static double LINTDUE;   /* 고칠 때마다 +1 · 실시간 검사 할 때 (0 = 없음) */
+static unsigned VER; static double LINTDUE; static int RO;   /* RO = 읽기 전용 (내장 설명서) */   /* 고칠 때마다 +1 · 실시간 검사 할 때 (0 = 없음) */
 static int LINTLN; static unsigned LINTVER; static char LINTMSG[512];   /* 지금 문서의 검사 오류 줄 (0 = 없음) · 그때 판 · 글 */
 static double nowMs(void);
-static void edited(void) { VER++; if (PATH && (strstr(PATH, ".jb") == PATH + strlen(PATH) - 3 || strstr(PATH, ".jbl") == PATH + strlen(PATH) - 4)) LINTDUE = nowMs() + 700; }
+static void edited(void) { VER++; if (!RO && PATH && (strstr(PATH, ".jb") == PATH + strlen(PATH) - 3 || strstr(PATH, ".jbl") == PATH + strlen(PATH) - 4)) LINTDUE = nowMs() + 700; }
 static size_t blen(void) { return B.cap - (B.ge - B.gs); }
 static char bat(size_t i) { return i < B.gs ? B.b[i] : B.b[i + (B.ge - B.gs)]; }
 static void gapTo(size_t p) {
@@ -293,13 +293,15 @@ static const Theme TH_MONO = {RGB(30, 31, 34), RGB(43, 45, 48), RGB(57, 59, 64),
 static const SynCol SY_DARK = {RGB(77, 226, 180), RGB(255, 107, 107), RGB(255, 93, 143), RGB(255, 209, 102), RGB(182, 156, 255), RGB(108, 182, 255), RGB(255, 166, 107), RGB(93, 88, 121), RGB(111, 106, 138), RGB(233, 230, 245)};
 static const SynCol SY_LIGHT = {RGB(10, 135, 100), RGB(214, 40, 40), RGB(208, 36, 100), RGB(168, 104, 0), RGB(104, 64, 214), RGB(20, 110, 200), RGB(196, 96, 20), RGB(150, 150, 168), RGB(128, 128, 150), RGB(28, 29, 33)};
 static Theme TH; static SynCol SY;
+static int THEME_;
 static void themeApply(int t) { TH = t == 1 ? TH_DARK : t == 2 ? TH_LIGHT : TH_MONO; SY = t == 2 ? SY_LIGHT : SY_DARK; }
+static char SETLANG[16]; static int SETZOOM;
 static int themeLoad(void) {   /* Windows 의 %APPDATA%\JDH\dev-settings.txt 와 같은 꼴: $XDG_CONFIG_HOME/JDH/dev-settings.txt 의 theme= (JBDEV_THEME 가 먼저) */
     const char *e = getenv("JBDEV_THEME"); if (e && *e) return atoi(e);
     char p[4096]; const char *x = getenv("XDG_CONFIG_HOME"), *h = getenv("HOME");
     if (x && *x) snprintf(p, sizeof p, "%s/JDH/dev-settings.txt", x); else if (h) snprintf(p, sizeof p, "%s/.config/JDH/dev-settings.txt", h); else return 0;
     FILE *f = fopen(p, "r"); if (!f) return 0; char ln[256]; int t = 0;
-    while (fgets(ln, sizeof ln, f)) if (!strncmp(ln, "theme=", 6)) { t = atoi(ln + 6); if (t < 0 || t > 2) t = 0; }
+    while (fgets(ln, sizeof ln, f)) { if (!strncmp(ln, "theme=", 6)) { t = atoi(ln + 6); if (t < 0 || t > 2) t = 0; } else if (!strncmp(ln, "lang=", 5)) { ln[strcspn(ln, "\r\n")] = 0; snprintf(SETLANG, sizeof SETLANG, "%s", ln + 5); } else if (!strncmp(ln, "zoom=", 5)) SETZOOM = atoi(ln + 5); }
     fclose(f); return t;
 }
 enum { K_TEXT, K_KW, K_TYPE, K_STR, K_NUM, K_COM };   /* Windows 와 같음: 키워드 분홍 (굵게) · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석 흐린 보라 (기울임) */
@@ -323,7 +325,7 @@ static int gutW(void) { int d = 1; for (int n = B.nl; n >= 10; n /= 10) d++; int
 static int rows(void) { int r = EH / LH; return r < 1 ? 1 : r; }
 
 /* 누를 수 있는 곳 (그릴 때 모음) */
-enum { HB_NONE, HB_MENU, HB_PROJ, HB_SHELL, HB_DEBUG, HB_RUN, HB_CHECK, HB_STOP, HB_SET, HB_STRIP_PROJ, HB_STRIP_LOG, HB_TAB, HB_TABX, HB_LOGCLR, HB_LOGHIDE, HB_TREE };
+enum { HB_NONE, HB_MENU, HB_PROJ, HB_SHELL, HB_DEBUG, HB_RUN, HB_CHECK, HB_STOP, HB_SET, HB_STRIP_PROJ, HB_STRIP_LOG, HB_TAB, HB_TABX, HB_LOGCLR, HB_LOGHIDE, HB_TREE, HB_TFILE, HB_TDIR, HB_TREN, HB_TDEL, HB_TMORE };
 typedef struct { int x, y, w, h, id, arg; } Hit;
 static Hit HITS[256]; static int NHIT;
 static void hit(int x, int y, int w, int h, int id, int arg) { if (NHIT < 256) HITS[NHIT++] = (Hit){ x, y, w, h, id, arg }; }
@@ -420,13 +422,14 @@ static void drawCursor(void) {
     clip(EX, EY, EW, EH); fill(x, y + 3, 2, LH - 6, TH.text); noclip(); damage(x, y, 2, LH);
 }
 static void drawStatus(void);
+static void overlays(void);   /* 편집기를 다시 그린 뒤 그 위에 뜬 것 (자동완성 · 메뉴 · 입력 칸) 을 다시 */
 static char STATUSMSG[600];   /* 상태 줄 가운데 (자동완성 설명 등 · 비면 검사 오류) */
 static void redrawEditor(void) {
     if (!fb || !win) return;
     int in = TOP < B.nl ? inBlockAt(TOP) : 0, r = rows();
     for (int k = 0; k < r; k++) drawLine(TOP + k, k, &in);
     int y = EY + r * LH; if (y < EY + EH) { fill(EX, y, EW, EY + EH - y, TH.bg); damage(EX, y, EW, EY + EH - y); }
-    drawCursor(); drawStatus();
+    drawCursor(); drawStatus(); overlays();
 }
 static void redrawAll(void) { redrawEditor(); }
 static void redrawLines(int a, int b) {   /* 줄 a ~ b 만 (주석이 이어지면 끝까지) */
@@ -434,7 +437,7 @@ static void redrawLines(int a, int b) {   /* 줄 a ~ b 만 (주석이 이어지�
     if (a < TOP) { a = TOP; }
     int in = a < B.nl ? inBlockAt(a) : 0;
     for (int l = a; l < TOP + rows(); l++) { drawLine(l, l - TOP, &in); if (l >= b && !in) break; }
-    drawCursor(); drawStatus();
+    drawCursor(); drawStatus(); overlays();
 }
 static int ensureVisible(void) {   /* 화면을 옮겼으면 1 */
     int l = lineOf(CUR), r = rows();
@@ -446,11 +449,11 @@ static int ensureVisible(void) {   /* 화면을 옮겼으면 1 */
 /* 되돌리기 기록 · 문서 묶음 */
 typedef struct { int ins; size_t pos, n; char *t; size_t curBefore, curAfter; int group; } Undo;
 static Undo *UN; static int NUN, UNPOS, UNCAP, UNGROUP; static double lastTypeAt;
-typedef struct { Buf b; char *path; int mod; size_t cur, sel; int top, wantcol; Undo *un; int nun, unpos, uncap, ungroup; unsigned ver; int lintLn; unsigned lintVer; char lintMsg[512]; } Doc;
+typedef struct { Buf b; char *path; int mod; size_t cur, sel; int top, wantcol; Undo *un; int nun, unpos, uncap, ungroup; unsigned ver; int lintLn; unsigned lintVer; char lintMsg[512]; int ro; } Doc;
 static Doc *DOCS; static int NDOC, CURD = -1;
 static char *PROJDIR, *PROJNAME;
-static void docOut(void) { if (CURD < 0) return; Doc *d = &DOCS[CURD]; d->b = B; d->path = PATH; d->mod = MODIFIED; d->cur = CUR; d->sel = SEL; d->top = TOP; d->wantcol = WANTCOL; d->un = UN; d->nun = NUN; d->unpos = UNPOS; d->uncap = UNCAP; d->ungroup = UNGROUP; d->ver = VER; d->lintLn = LINTLN; d->lintVer = LINTVER; memcpy(d->lintMsg, LINTMSG, sizeof LINTMSG); }
-static void docIn(int i) { Doc *d = &DOCS[i]; B = d->b; PATH = d->path; MODIFIED = d->mod; CUR = d->cur; SEL = d->sel; TOP = d->top; WANTCOL = d->wantcol; UN = d->un; NUN = d->nun; UNPOS = d->unpos; UNCAP = d->uncap; UNGROUP = d->ungroup; VER = d->ver; LINTLN = d->lintLn; LINTVER = d->lintVer; memcpy(LINTMSG, d->lintMsg, sizeof LINTMSG); CURD = i; LINTDUE = nowMs() + 300; }
+static void docOut(void) { if (CURD < 0) return; Doc *d = &DOCS[CURD]; d->b = B; d->path = PATH; d->mod = MODIFIED; d->cur = CUR; d->sel = SEL; d->top = TOP; d->wantcol = WANTCOL; d->un = UN; d->nun = NUN; d->unpos = UNPOS; d->uncap = UNCAP; d->ungroup = UNGROUP; d->ver = VER; d->lintLn = LINTLN; d->lintVer = LINTVER; memcpy(d->lintMsg, LINTMSG, sizeof LINTMSG); d->ro = RO; }
+static void docIn(int i) { Doc *d = &DOCS[i]; B = d->b; PATH = d->path; MODIFIED = d->mod; CUR = d->cur; SEL = d->sel; TOP = d->top; WANTCOL = d->wantcol; UN = d->un; NUN = d->nun; UNPOS = d->unpos; UNCAP = d->uncap; UNGROUP = d->ungroup; VER = d->ver; LINTLN = d->lintLn; LINTVER = d->lintVer; memcpy(LINTMSG, d->lintMsg, sizeof LINTMSG); RO = d->ro; CURD = i; LINTDUE = nowMs() + 300; }
 static const char *baseName(const char *p) { const char *s = p ? strrchr(p, '/') : NULL; return s ? s + 1 : p ? p : ""; }
 static const char *relPath(const char *p) { size_t n = PROJDIR ? strlen(PROJDIR) : 0; return p && n && !strncmp(p, PROJDIR, n) && p[n] == '/' ? p + n + 1 : baseName(p); }
 
@@ -470,8 +473,8 @@ static void logAdd(const char *s, int n) {
 static void logf_(const char *fmt, ...) { char b[1024]; va_list ap; va_start(ap, fmt); int n = vsnprintf(b, sizeof b, fmt, ap); va_end(ap); logAdd(b, n < (int)sizeof b ? n : (int)sizeof b - 1); }
 
 /* ================= 프로젝트 트리 ================= */
-typedef struct { char *name, *path; int depth, dir, open; } TNode;
-static TNode *TN; static int NTN, TNCAP, TREETOP;
+typedef struct { char *name, *path; int depth, dir, open, doc; } TNode;   /* doc = 내장 설명서 (읽기 전용) */
+static TNode *TN; static int NTN, TNCAP, TREETOP, TREESEL = -1;
 static int tnCmp(const void *a, const void *b) { const TNode *x = a, *y = b; if (x->dir != y->dir) return y->dir - x->dir; return strcmp(x->name, y->name); }
 static void treeScan(const char *dir, int depth) {
     DIR *d = opendir(dir); if (!d) return; struct dirent *e; int start = NTN;
@@ -481,7 +484,7 @@ static void treeScan(const char *dir, int depth) {
         char *p = xmalloc(strlen(dir) + strlen(e->d_name) + 2); sprintf(p, "%s/%s", dir, e->d_name);
         struct stat st; if (stat(p, &st)) { free(p); continue; }
         if (nt == ct) { ct = ct ? ct * 2 : 32; tmp = xrealloc(tmp, sizeof(TNode) * ct); }
-        tmp[nt++] = (TNode){ strdup(e->d_name), p, depth, S_ISDIR(st.st_mode), depth == 0 };
+        tmp[nt++] = (TNode){ strdup(e->d_name), p, depth, S_ISDIR(st.st_mode), depth == 0, 0 };
     }
     closedir(d); (void)start;
     qsort(tmp, (size_t)nt, sizeof(TNode), tnCmp);
@@ -554,17 +557,18 @@ static void paintTree(void) {
         else if (i == 2) { line(cx - 5, cy + 5, cx + 4, cy - 4, 2, c); fill(cx - 6, cy + 5, 3, 2, c); }
         else if (i == 3) iconFolder(cx - 8, cy - 8, c);
         else { fill(cx - 6, cy, 13, 1, c); fill(cx, cy - 6, 1, 13, c); }
+        static const int HB_[5] = { HB_TMORE, HB_TDEL, HB_TREN, HB_TDIR, HB_TFILE }; hit(bx, y0 + 4, 28, 28, HB_[i], 0);
         bx -= i == 0 || i == 2 ? 6 : 2; } }
     int ty = y0 + 36, th = h - 36; clip(x0, ty, w - 1, th);
     static int vis[65536]; int nv = treeVisible(vis, 65536); if (nv > 65536) nv = 65536;
     int maxTop = nv - th / TREE_RH; if (maxTop < 0) maxTop = 0; if (TREETOP > maxTop) TREETOP = maxTop; if (TREETOP < 0) TREETOP = 0;
     for (int r = 0; TREETOP + r < nv && r * TREE_RH < th; r++) {
         TNode *t = &TN[vis[TREETOP + r]]; int y = ty + r * TREE_RH, ind = x0 + 12 + t->depth * 18;
-        int sel = !t->dir && PATH && !strcmp(t->path, PATH);
+        int sel = (!t->dir && t->path && PATH && !strcmp(t->path, PATH)) || vis[TREETOP + r] == TREESEL;
         if (sel) fill(x0, y, w - 1, TREE_RH, TH.accent2); else if (HOVER == HB_TREE && HOVERARG == vis[TREETOP + r]) fill(x0, y, w - 1, TREE_RH, TH.panel2);
         if (t->depth > 0) { int lx = ind - 10; fill(lx, y, 1, TREE_RH / 2, TH.panel2); fill(lx, y + TREE_RH / 2, 8, 1, TH.panel2); if (TREETOP + r + 1 < nv && TN[vis[TREETOP + r + 1]].depth >= t->depth) fill(lx, y + TREE_RH / 2, 1, TREE_RH / 2, TH.panel2); }
         if (t->dir) { if (t->open) { line(ind - 1, y + 11, ind + 3, y + 15, 1, TH.dim); line(ind + 3, y + 15, ind + 7, y + 11, 1, TH.dim); } else { line(ind + 1, y + 9, ind + 5, y + 13, 1, TH.dim); line(ind + 5, y + 13, ind + 1, y + 17, 1, TH.dim); } iconFolder(ind + 12, y + 4, TH.dim); drawText(FT_UI, ind + 34, y, TREE_RH, t->name, TH.text); }
-        else { drawText(FT_UI, ind + 8, y, TREE_RH, "<>", TH.dim); drawText(FT_UI, ind + 30, y, TREE_RH, t->name, TH.text); }
+        else { drawText(FT_UI, ind + 8, y, TREE_RH, t->doc ? "?" : "<>", TH.dim); drawText(FT_UI, ind + 30, y, TREE_RH, t->name, TH.text); }
         hit(x0, y, w - 1, TREE_RH, HB_TREE, vis[TREETOP + r]);
     }
     noclip(); damage(x0, y0, w, h);
@@ -623,23 +627,29 @@ static void drawStatus(void) {
     damage(0, y, W, SBH);
 }
 static void acPaint(void);
-static void paintAll(void) { if (!fb) return; NHIT = 0; layout(); paintToolbar(); paintStrip(); paintTree(); paintTabs(); paintLog(); redrawEditor(); acPaint(); }
+static void menuPaint(void); static void inPaint(void);
+static void overlays(void) { acPaint(); menuPaint(); inPaint(); }
+static void paintAll(void) { if (!fb) return; NHIT = 0; layout(); paintToolbar(); paintStrip(); paintTree(); paintTabs(); paintLog(); redrawEditor(); }
 static void title(void) {
     if (!fb || !win) return;
     char t[700]; snprintf(t, sizeof t, "%sJawBreaker Dev. — %s · %s", MODIFIED ? "● " : "", PROJNAME ? PROJNAME : "", PATH ? baseName(PATH) : "새 파일");
     XChangeProperty(dpy, win, aNetName, aUtf8, 8, PropModeReplace, (unsigned char *)t, (int)strlen(t)); XStoreName(dpy, win, t);
 }
-static void openDoc(const char *path0) {
+static void openDocRO(const char *path0, int ro);
+static void openDoc(const char *path0) { openDocRO(path0, 0); }
+static void openDocRO(const char *path0, int ro) {
     char *rp = realpath(path0, NULL); const char *path = rp ? rp : path0;   /* 늘 절대 경로 (트리 · 검사 · 탭이 같은 글자로 비교) */
     for (int i = 0; i < NDOC; i++) if ((i == CURD ? PATH : DOCS[i].path) && !strcmp(i == CURD ? PATH : DOCS[i].path, path)) { if (i != CURD) { docOut(); docIn(i); } paintAll(); title(); free(rp); return; }
     docOut(); DOCS = xrealloc(DOCS, sizeof(Doc) * (NDOC + 1)); memset(&DOCS[NDOC], 0, sizeof(Doc)); CURD = NDOC++;
-    memset(&B, 0, sizeof B); PATH = strdup(path); bload(PATH); CUR = 0; SEL = (size_t)-1; TOP = 0; WANTCOL = -1; UN = NULL; NUN = UNPOS = UNCAP = UNGROUP = 0;
+    memset(&B, 0, sizeof B); PATH = strdup(path); bload(PATH); CUR = 0; SEL = (size_t)-1; TOP = 0; WANTCOL = -1; UN = NULL; NUN = UNPOS = UNCAP = UNGROUP = 0; RO = ro; LINTLN = 0;
     docOut(); paintAll(); title();
     free(rp);
 }
+static char CLOSED[8][4096]; static int NCLOSED;
 static void closeDoc(int i) {
     int mod = i == CURD ? MODIFIED : DOCS[i].mod; if (mod) { logf_("⚠ %s 에 저장하지 않은 바뀐 내용이 있어 닫지 않았습니다 (Ctrl+S 로 저장한 뒤 닫으십시오)", baseName(i == CURD ? PATH : DOCS[i].path)); return; }
-    docOut(); Doc d = DOCS[i]; free(d.b.b); free(d.b.ls); free(d.path); for (int k = 0; k < d.nun; k++) free(d.un[k].t); free(d.un);
+    docOut(); Doc d = DOCS[i]; if (d.path && !d.ro) { if (NCLOSED == 8) { memmove(CLOSED, CLOSED + 1, sizeof CLOSED[0] * 7); NCLOSED--; } snprintf(CLOSED[NCLOSED++], sizeof CLOSED[0], "%s", d.path); }
+    free(d.b.b); free(d.b.ls); free(d.path); for (int k = 0; k < d.nun; k++) free(d.un[k].t); free(d.un);
     memmove(DOCS + i, DOCS + i + 1, sizeof(Doc) * (NDOC - i - 1)); NDOC--;
     if (!NDOC) { CURD = -1; memset(&B, 0, sizeof B); PATH = NULL; bload(""); MODIFIED = 0; CUR = 0; SEL = (size_t)-1; TOP = 0; UN = NULL; NUN = UNPOS = UNCAP = 0; }
     else { int n = CURD > i ? CURD - 1 : CURD == i ? (i < NDOC ? i : NDOC - 1) : CURD; CURD = -1; docIn(n); }
@@ -910,6 +920,252 @@ static int acKey(KeySym ks) {   /* 목록이 열렸을 때 먹은 키면 1 */
     return 0;
 }
 
+/* ================= 메뉴 · 입력 칸 · 명령 (Windows 와 같은 차례 · 같은 이름) ================= */
+enum { C_NONE, C_NEWFILE, C_NEWDIR, C_SAVE, C_CLOSETAB, C_REOPEN, C_CLOSEPROJ, C_CHECK, C_EXPLORE, C_EXIT,
+       C_UNDO, C_REDO, C_CUT, C_COPY, C_PASTE, C_SELALL, C_FIND, C_FINDNEXT, C_GOTO, C_DUP, C_DELLN, C_UP, C_DOWN, C_COMMENT, C_INDENT, C_OUTDENT,
+       C_ZIN, C_ZOUT, C_ZRESET, C_TH0, C_TH1, C_TH2, C_VPROJ, C_VLOG, C_RENAME, C_DELETE, C_REFRESH, C_SHELL, C_LANG0 };
+typedef struct { const char *label, *keys; int cmd, check, off, sep; } MItem;
+static MItem MI[40]; static int NMI, MENUON = -1, MENUX, MENUY, MENUW, MENUHOV = -1;
+enum { MENU_RH = 28 };
+static void mi(const char *l, const char *k, int cmd, int check, int off) { if (NMI < 40) MI[NMI++] = (MItem){ l, k, cmd, check, off, 0 }; }
+static void msep(void) { if (NMI < 40) MI[NMI++] = (MItem){ "", "", 0, 0, 1, 1 }; }
+static int THEME, ZOOM = 100;
+static void menuBuild(int i) {
+    NMI = 0; int p = PROJDIR != NULL, doc = CURD >= 0;
+    if (i == 0) {   /* 파일 */
+        mi("새 파일", "Ctrl+N", C_NEWFILE, 0, !p); mi("새 폴더", "", C_NEWDIR, 0, !p); msep();
+        mi("저장", "Ctrl+S", C_SAVE, 0, !doc || RO); mi("탭 닫기", "Ctrl+W", C_CLOSETAB, 0, !doc); mi("닫은 탭 다시 열기", "Ctrl+Shift+T", C_REOPEN, 0, !NCLOSED); msep();
+        mi("검사", "F7", C_CHECK, 0, !p || RUNPID); msep();
+        mi("탐색기에서 열기", "", C_EXPLORE, 0, !p); mi("셸 열기", "", C_SHELL, 0, !p); msep(); mi("끝내기", "Alt+F4", C_EXIT, 0, 0);
+    } else if (i == 1) {   /* 편집 */
+        mi("되돌리기", "Ctrl+Z", C_UNDO, 0, !doc || RO || UNPOS <= 0); mi("다시 실행", "Ctrl+Y", C_REDO, 0, !doc || RO || UNPOS >= NUN); msep();
+        mi("잘라내기", "Ctrl+X", C_CUT, 0, !doc || RO); mi("복사", "Ctrl+C", C_COPY, 0, !doc); mi("붙여넣기", "Ctrl+V", C_PASTE, 0, !doc || RO); mi("모두 선택", "Ctrl+A", C_SELALL, 0, !doc); msep();
+        mi("찾기", "Ctrl+F", C_FIND, 0, !doc); mi("줄로 이동", "Ctrl+G", C_GOTO, 0, !doc); msep();
+        mi("줄 복제", "Ctrl+D", C_DUP, 0, !doc || RO); mi("줄 삭제", "Ctrl+Shift+K", C_DELLN, 0, !doc || RO); mi("줄 위로", "Alt+↑", C_UP, 0, !doc || RO); mi("줄 아래로", "Alt+↓", C_DOWN, 0, !doc || RO);
+        mi("주석 켜기/끄기", "Ctrl+/", C_COMMENT, 0, !doc || RO); mi("들여쓰기", "Tab", C_INDENT, 0, !doc || RO); mi("내어쓰기", "Shift+Tab", C_OUTDENT, 0, !doc || RO);
+    } else if (i == 2) {   /* 보기 */
+        mi("글자 크게", "Ctrl+=", C_ZIN, 0, 0); mi("글자 작게", "Ctrl+-", C_ZOUT, 0, 0); mi("원래 크기", "Ctrl+0", C_ZRESET, 0, ZOOM == 100); msep();
+        mi("기본 테마", "", C_TH0, THEME == 0, 0); mi("다크 테마", "", C_TH1, THEME == 1, 0); mi("라이트 테마", "", C_TH2, THEME == 2, 0); msep();
+        mi("프로젝트 창", "Alt+1", C_VPROJ, EXPL, 0); mi("디버그 로그", "Alt+4", C_VLOG, LOGV, 0);
+    } else if (i == 3) {   /* 설정 (리눅스판: 언어 · 테마) */
+        static const char *LN[5] = { "한국어", "English", "日本語", "简体中文", "繁體中文" }, *LC[5] = { "ko", "en", "ja", "zh-CN", "zh-TW" };
+        for (int k = 0; k < 5; k++) mi(LN[k], "", C_LANG0 + k, !strcmp(LANGC, LC[k]), 0);
+        msep(); mi("기본 테마", "", C_TH0, THEME == 0, 0); mi("다크 테마", "", C_TH1, THEME == 1, 0); mi("라이트 테마", "", C_TH2, THEME == 2, 0);
+    } else {   /* 프로젝트 창 ⋯ */
+        mi("새 파일", "", C_NEWFILE, 0, !p); mi("새 폴더", "", C_NEWDIR, 0, !p); mi("이름·이동", "", C_RENAME, 0, TREESEL < 0); mi("지우기 (휴지통)", "", C_DELETE, 0, TREESEL < 0); msep();
+        mi("새로 고침", "", C_REFRESH, 0, !p); mi("탐색기에서 열기", "", C_EXPLORE, 0, !p);
+    }
+}
+static void menuPaint(void) {
+    if (MENUON < 0 || !fb) return;
+    int h = 8; for (int k = 0; k < NMI; k++) h += MI[k].sep ? 9 : MENU_RH;
+    MENUW = 0; for (int k = 0; k < NMI; k++) { int w = 40 + textW(FT_UI, MI[k].label) + 40 + textW(FT_UI, MI[k].keys) + 16; if (w > MENUW) MENUW = w; } if (MENUW < 220) MENUW = 220;
+    if (MENUX + MENUW > W) MENUX = W - MENUW - 4;
+    fill(MENUX, MENUY, MENUW, h, TH.panel); frameRect(MENUX, MENUY, MENUW, h, TH.deep);
+    int y = MENUY + 4;
+    for (int k = 0; k < NMI; k++) {
+        MItem *m = &MI[k]; if (m->sep) { fill(MENUX + 10, y + 4, MENUW - 20, 1, TH.line == TH.bg ? TH.panel2 : TH.line); y += 9; continue; }
+        if (k == MENUHOV && !m->off) roundRect(MENUX + 4, y, MENUW - 8, MENU_RH, 4, TH.accent2);
+        uint32_t c = m->off ? TH.dim : TH.text;
+        if (m->check) { line(MENUX + 14, y + 14, MENUX + 18, y + 18, 2, c); line(MENUX + 18, y + 18, MENUX + 25, y + 10, 2, c); }
+        drawText(FT_UI, MENUX + 36, y, MENU_RH, m->label, c);
+        if (*m->keys) drawText(FT_UI, MENUX + MENUW - 14 - textW(FT_UI, m->keys), y, MENU_RH, m->keys, TH.dim);
+        y += MENU_RH;
+    }
+    damage(MENUX, MENUY, MENUW, h);
+}
+static int menuItemAt(int x, int y) {
+    if (MENUON < 0 || x < MENUX || x >= MENUX + MENUW) return -1;
+    int yy = MENUY + 4; for (int k = 0; k < NMI; k++) { int hh = MI[k].sep ? 9 : MENU_RH; if (y >= yy && y < yy + hh) return MI[k].sep ? -1 : k; yy += hh; } return -1;
+}
+static void menuOpen(int i, int x, int y) { MENUON = i; MENUX = x; MENUY = y; MENUHOV = -1; menuBuild(i); paintAll(); }
+static void menuClose(void) { if (MENUON < 0) return; MENUON = -1; paintAll(); }
+
+/* 입력 칸 (가운데 위 · Enter = 확인 · Esc = 취소) — 새 파일 · 새 폴더 · 이름 · 찾기 · 줄 */
+static int INON, INCMD, INALL; static char INTITLE[256], INTEXT[1024], INHINT[512]; static size_t INCUR;   /* INALL = 전부 고름 (치면 바뀜) */
+static void inPaint(void) {
+    if (!INON || !fb) return;
+    int w = 520, h = 96, x = EX + (EW - w) / 2, y = EY + 40; if (x < 10) x = 10;
+    fill(x - 1, y - 1, w + 2, h + 2, TH.deep); fill(x, y, w, h, TH.panel);
+    drawText(FT_BOLD, x + 16, y + 8, 24, INTITLE, TH.text);
+    roundRect(x + 14, y + 38, w - 28, 30, 5, TH.accent); roundRect(x + 15, y + 39, w - 30, 28, 4, TH.bg);
+    clip(x + 20, y + 38, w - 40, 30); if (INALL && INTEXT[0]) fill(x + 23, y + 44, textW(FT_UI, INTEXT) + 2, 18, TH.accent2); int ex = drawText(FT_UI, x + 24, y + 38, 30, INTEXT, TH.text);
+    { char t[1024]; memcpy(t, INTEXT, INCUR); t[INCUR] = 0; int cx = x + 24 + textW(FT_UI, t); fill(cx, y + 44, 2, 18, TH.text); (void)ex; } noclip();
+    drawText(FT_UI, x + 16, y + 70, 22, INHINT[0] ? INHINT : "Enter = 확인 · Esc = 취소", INHINT[0] ? SY.red : TH.dim);
+    damage(x - 1, y - 1, w + 2, h + 2);
+}
+static void inOpen(int cmd, const char *title, const char *init) { INALL = 0; INON = 1; INCMD = cmd; snprintf(INTITLE, sizeof INTITLE, "%s", title); snprintf(INTEXT, sizeof INTEXT, "%s", init ? init : ""); INCUR = strlen(INTEXT); INHINT[0] = 0; paintAll(); }
+static void inClose(void) { INON = 0; paintAll(); }
+
+static void cmdRun_(int c);
+static void treeReload(void);
+static void treeBuild(void);
+static void key(KeySym ks, unsigned st, const char *txt, int tn);
+static void undoRedo(int redo);
+static char *bcopy_(size_t a, size_t b);
+static void edIns(size_t p, const char *t, size_t n, size_t cb);
+static void edDel(size_t p, size_t n, size_t cb);
+static const char *treeDirSel(void) {   /* 새 파일 · 새 폴더를 만들 곳: 고른 폴더 · 고른 파일의 폴더 · 아니면 프로젝트 */
+    static char d[4096]; if (TREESEL >= 0 && TREESEL < NTN && !TN[TREESEL].doc) { snprintf(d, sizeof d, "%s", TN[TREESEL].path); if (!TN[TREESEL].dir) { char *sl = strrchr(d, '/'); if (sl) *sl = 0; } return d; }
+    return PROJDIR;
+}
+static int nameOk(const char *n) { return *n && !strchr(n, '\\') && strcmp(n, ".") && strcmp(n, "..") && !strstr(n, "../") && n[0] != '/'; }
+static void trashPut(const char *path) {   /* freedesktop 휴지통 (~/.local/share/Trash) — 되살리기 정보도 씀 */
+    const char *h = getenv("HOME"); if (!h) { logf_("✖ HOME 이 없어 휴지통을 쓸 수 없습니다"); return; }
+    char base[4096], files[4200], info[4200]; const char *xd = getenv("XDG_DATA_HOME"); if (xd && *xd) snprintf(base, sizeof base, "%s/Trash", xd); else snprintf(base, sizeof base, "%s/.local/share/Trash", h);
+    snprintf(files, sizeof files, "%s/files", base); snprintf(info, sizeof info, "%s/info", base);
+    char mk[4300]; snprintf(mk, sizeof mk, "%s/.local", h); mkdir(mk, 0700); snprintf(mk, sizeof mk, "%s/.local/share", h); mkdir(mk, 0700); mkdir(base, 0700); mkdir(files, 0700); mkdir(info, 0700);
+    const char *bn = baseName(path); char dst[8600], inf[8700]; int k = 0;
+    do { if (k) snprintf(dst, sizeof dst, "%s/%s.%d", files, bn, k); else snprintf(dst, sizeof dst, "%s/%s", files, bn); k++; } while (access(dst, F_OK) == 0 && k < 1000);
+    snprintf(inf, sizeof inf, "%s/%s.trashinfo", info, baseName(dst));
+    if (rename(path, dst)) { logf_("✖ 휴지통으로 보내지 못했습니다: %s (%s)", relPath(path), strerror(errno)); return; }
+    FILE *f = fopen(inf, "w"); if (f) { time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); char ts[32]; strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%S", &tm); fprintf(f, "[Trash Info]\nPath=%s\nDeletionDate=%s\n", path, ts); fclose(f); }
+    logf_("[jbdev] 휴지통으로: %s", relPath(path));
+}
+static void spawnDetached(const char *dir, const char *const *argv) {
+    pid_t p = fork(); if (p == 0) { setsid(); if (fork() == 0) { int nul = open("/dev/null", O_RDWR); if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); } if (dir && chdir(dir)) _exit(127); execvp(argv[0], (char *const *)argv); _exit(127); } _exit(0); }
+    if (p > 0) waitpid(p, NULL, 0);
+}
+static void shellOpen(void) {   /* 프로젝트 폴더에서 터미널 — $TERMINAL · x-terminal-emulator · GNOME · KDE · xfce · xterm */
+    const char *t = getenv("TERMINAL"); const char *cands[] = { t, "x-terminal-emulator", "gnome-terminal", "konsole", "xfce4-terminal", "kitty", "alacritty", "xterm", NULL };
+    for (int i = 0; i < 8; i++) { if (!cands[i] || !*cands[i]) continue; char w[512]; snprintf(w, sizeof w, "command -v %s >/dev/null 2>&1", cands[i]); if (system(w) == 0) { const char *av[] = { cands[i], NULL }; spawnDetached(PROJDIR, av); logf_("[jbdev] 셸 열기: %s", cands[i]); return; } }
+    logf_("✖ 터미널 프로그램을 찾지 못했습니다 (TERMINAL 환경 변수로 정할 수 있습니다)");
+}
+static void settingsSave(void) {   /* ~/.config/JDH/dev-settings.txt — 다른 줄은 그대로 · theme= · lang= · zoom= 만 바꿈 */
+    char d[4096], p[4200]; const char *x = getenv("XDG_CONFIG_HOME"), *h = getenv("HOME"); if (x && *x) { mkdir(x, 0755); snprintf(d, sizeof d, "%s/JDH", x); } else if (h) { snprintf(d, sizeof d, "%s/.config", h); mkdir(d, 0755); snprintf(d, sizeof d, "%s/.config/JDH", h); } else return;
+    mkdir(d, 0755); snprintf(p, sizeof p, "%s/dev-settings.txt", d);
+    char *keep = NULL; size_t kn = 0; FILE *f = fopen(p, "r");
+    if (f) { char ln[1024]; while (fgets(ln, sizeof ln, f)) { if (!strncmp(ln, "theme=", 6) || !strncmp(ln, "lang=", 5) || !strncmp(ln, "zoom=", 5)) continue; size_t l = strlen(ln); keep = xrealloc(keep, kn + l + 1); memcpy(keep + kn, ln, l); kn += l; } fclose(f); }
+    f = fopen(p, "w"); if (!f) { free(keep); return; } if (kn) fwrite(keep, 1, kn, f); fprintf(f, "theme=%d\nlang=%s\nzoom=%d\n", THEME, LANGC, ZOOM); fclose(f); free(keep);
+}
+static void glyphsClear(void) { for (int i = 0; i < GCCAP; i++) if (GC_[i].key && GC_[i].px) stbtt_FreeBitmap(GC_[i].px, NULL); free(GC_); GC_ = NULL; GCN = GCCAP = 0; }
+static void zoomSet(int z) {   /* 코드 글자 크기 % (60 ~ 300) · 줄 높이도 같이 */
+    if (z < 60) z = 60; if (z > 300) z = 300; ZOOM = z; FONT_PX = 14 * z / 100; slotSet(FT_CODE, &fMono, FONT_PX);
+    LH = 22 * z / 100; ASC = (LH - FS[FT_CODE].h) / 2 + FS[FT_CODE].asc; int adv, lsb; stbtt_GetCodepointHMetrics(&fMono.info, 'M', &adv, &lsb); CW = (int)(adv * FS[FT_CODE].sc + 0.5f); if (CW < 1) CW = 1;
+    glyphsClear(); settingsSave(); paintAll();
+}
+static void lineRange(size_t *a, size_t *b) {   /* 고른 줄들 (없으면 지금 줄) — [줄 머리, 다음 줄 머리) */
+    size_t s0 = hasSelD() ? (SEL < CUR ? SEL : CUR) : CUR, s1 = hasSelD() ? (SEL < CUR ? CUR : SEL) : CUR;
+    int la = lineOf(s0), lb = lineOf(s1); if (hasSelD() && lb > la && s1 == B.ls[lb]) lb--;
+    *a = B.ls[la]; *b = lb + 1 < B.nl ? B.ls[lb + 1] : blen();
+}
+static void typeText(const char *s, size_t n);
+static void replaceRange(size_t a, size_t b, const char *t, size_t n, size_t newCur) {
+    int wm = MODIFIED; UNGROUP++; if (b > a) edDel(a, b - a, CUR); if (n) edIns(a, t, n, CUR); UNGROUP++; CUR = newCur > blen() ? blen() : newCur; SEL = (size_t)-1; WANTCOL = -1; ensureVisible(); redrawAll(); if (wm != MODIFIED) { title(); paintTabs(); }
+}
+static void eachLine(int mode) {   /* 0 = 주석 켜기/끄기 · 1 = 들여쓰기 · 2 = 내어쓰기 */
+    size_t a, b; lineRange(&a, &b); char *t = bcopy_(a, b); size_t n = b - a, cap = n * 2 + 64; char *o = xmalloc(cap); size_t on = 0;
+    int allCom = 1; for (char *ln = t; ln < t + n; ) { char *e = memchr(ln, '\n', (size_t)(t + n - ln)); char *q = ln; while (q < (e ? e : t + n) && (*q == ' ' || *q == '\t')) q++; if (q < (e ? e : t + n) && strncmp(q, "//", 2)) allCom = 0; ln = e ? e + 1 : t + n; }
+    for (char *ln = t; ln < t + n; ) {
+        char *e = memchr(ln, '\n', (size_t)(t + n - ln)); char *end = e ? e : t + n; char *q = ln; while (q < end && (*q == ' ' || *q == '\t')) q++;
+        if (on + (size_t)(end - ln) + 16 > cap) { cap = cap * 2 + (size_t)(end - ln) + 16; o = xrealloc(o, cap); }
+        if (mode == 1 && q < end) { memcpy(o + on, "    ", 4); on += 4; memcpy(o + on, ln, (size_t)(end - ln)); on += (size_t)(end - ln); }
+        else if (mode == 2) { int k = 0; char *r = ln; while (k < 4 && r < end && *r == ' ') { r++; k++; } if (!k && r < end && *r == '\t') r++; memcpy(o + on, r, (size_t)(end - r)); on += (size_t)(end - r); }
+        else if (mode == 0 && q < end) { memcpy(o + on, ln, (size_t)(q - ln)); on += (size_t)(q - ln); if (allCom) { char *r = q + 2; if (r < end && *r == ' ') r++; memcpy(o + on, r, (size_t)(end - r)); on += (size_t)(end - r); } else { memcpy(o + on, "// ", 3); on += 3; memcpy(o + on, q, (size_t)(end - q)); on += (size_t)(end - q); } }
+        else { memcpy(o + on, ln, (size_t)(end - ln)); on += (size_t)(end - ln); }
+        if (e) o[on++] = '\n'; ln = e ? e + 1 : t + n;
+    }
+    int keepSel = hasSelD(); replaceRange(a, b, o, on, a + on - (on && o[on - 1] == '\n' && b < blen() ? 1 : 0)); if (keepSel) { SEL = a; redrawAll(); }
+    free(t); free(o);
+}
+static void moveLine(int dir) {
+    size_t a, b; lineRange(&a, &b); int la = lineOf(a), lb = lineOf(b > a ? b - 1 : a);
+    if (dir < 0 && la == 0) return; if (dir > 0 && lb + 1 >= B.nl) return;
+    size_t oa = dir < 0 ? B.ls[la - 1] : a, ob = dir < 0 ? b : (lb + 2 < B.nl ? B.ls[lb + 2] : blen());
+    char *blk = bcopy_(a, b), *other = dir < 0 ? bcopy_(oa, a) : bcopy_(b, ob); size_t bn = b - a, on2 = dir < 0 ? a - oa : ob - b;
+    int noNl1 = bn && blk[bn - 1] != '\n', noNl2 = on2 && other[on2 - 1] != '\n';
+    char *o = xmalloc(bn + on2 + 2); size_t n = 0, col = CUR - a;
+    if (dir < 0) { memcpy(o, blk, bn); n = bn; if (noNl1) o[n++] = '\n'; memcpy(o + n, other, on2 - (noNl1 ? 1 : 0)); n += on2 - (noNl1 ? 1 : 0); replaceRange(oa, b, o, n, oa + col); }
+    else { memcpy(o, other, on2); n = on2; if (noNl2) o[n++] = '\n'; size_t at = n; memcpy(o + n, blk, bn - (noNl2 ? 1 : 0)); n += bn - (noNl2 ? 1 : 0); replaceRange(a, ob, o, n, a + at + col); }
+    free(blk); free(other); free(o);
+}
+static void findNext(void) {
+    if (!INTEXT[0] || CURD < 0) return; size_t n = blen(), m = strlen(INTEXT); if (m > n) return;
+    for (size_t k = 0; k < n; k++) { size_t p = (CUR + k + (hasSelD() ? 1 : 0)) % n; if (p + m > n) continue; size_t j = 0; while (j < m && bat(p + j) == INTEXT[j]) j++; if (j == m) { SEL = p; CUR = p + m; ensureVisible(); redrawAll(); return; } }
+    snprintf(STATUSMSG, sizeof STATUSMSG, "찾지 못했습니다: %s", INTEXT); drawStatus(); STATUSMSG[0] = 0;
+}
+static char FINDTXT[1024];
+static void inConfirm(void) {
+    char *t = INTEXT; while (*t == ' ') t++; size_t L = strlen(t); while (L && t[L - 1] == ' ') t[--L] = 0;
+    if (INCMD == C_FIND) { snprintf(FINDTXT, sizeof FINDTXT, "%s", t); INON = 0; paintAll(); snprintf(INTEXT, sizeof INTEXT, "%s", FINDTXT); findNext(); return; }
+    if (INCMD == C_DELETE) { INON = 0; cmdRun_(C_DELETE); return; }
+    if (INCMD == C_GOTO) { int l = atoi(t); if (l < 1 || l > B.nl) { snprintf(INHINT, sizeof INHINT, "줄 번호 (1 ~ %d)", B.nl); inPaint(); return; } INON = 0; CUR = B.ls[l - 1]; SEL = (size_t)-1; TOP = l - 1 - rows() / 2; if (TOP < 0) TOP = 0; paintAll(); return; }
+    if (!nameOk(t)) { snprintf(INHINT, sizeof INHINT, "쓸 수 없는 이름입니다: %s", t); inPaint(); return; }
+    char path[8300];
+    if (INCMD == C_RENAME) {
+        const char *src = TN[TREESEL].path; char dir[4096]; snprintf(dir, sizeof dir, "%s", src); char *sl = strrchr(dir, '/'); if (sl) *sl = 0;
+        if (strchr(t, '/')) snprintf(path, sizeof path, "%s/%s", PROJDIR, t); else snprintf(path, sizeof path, "%s/%s", dir, t);   /* / 가 있으면 프로젝트 기준 (= 옮기기) */
+        if (access(path, F_OK) == 0) { snprintf(INHINT, sizeof INHINT, "이미 있는 이름입니다: %s", t); inPaint(); return; }
+        if (rename(src, path)) { snprintf(INHINT, sizeof INHINT, "%s", strerror(errno)); inPaint(); return; }
+        for (int i = 0; i < NDOC; i++) { char **pp = i == CURD ? &PATH : &DOCS[i].path; size_t sn = strlen(src); if (*pp && !strncmp(*pp, src, sn) && ((*pp)[sn] == 0 || (*pp)[sn] == '/')) { char *np = xmalloc(strlen(path) + strlen(*pp) - sn + 1); sprintf(np, "%s%s", path, *pp + sn); free(*pp); *pp = np; } }
+        logf_("[jbdev] 이름·이동: %s → %s", relPath(src), relPath(path)); INON = 0; treeReload(); title(); paintAll(); return;
+    }
+    snprintf(path, sizeof path, "%s/%s", treeDirSel(), t);
+    if (access(path, F_OK) == 0) { snprintf(INHINT, sizeof INHINT, "이미 있는 이름입니다: %s", t); inPaint(); return; }
+    if (INCMD == C_NEWDIR) { if (mkdir(path, 0755)) { snprintf(INHINT, sizeof INHINT, "%s", strerror(errno)); inPaint(); return; } INON = 0; treeReload(); paintAll(); return; }
+    FILE *f = fopen(path, "wb"); if (!f) { snprintf(INHINT, sizeof INHINT, "%s", strerror(errno)); inPaint(); return; }
+    if (strlen(t) > 3 && !strcmp(t + strlen(t) - 3, ".jb")) fputs("Use jawbreaker call jaw;\n\nrun{\n    \n}\n", f);   /* .jb 는 뼈대 */
+    fclose(f); INON = 0; treeReload(); openDoc(path);
+}
+static void inKeyCtl(KeySym ks, unsigned st, const char *txt, int tn);
+static void inKey(KeySym ks, const char *txt, int tn) { inKeyCtl(ks, 0, txt, tn); }
+static void inKeyCtl(KeySym ks, unsigned st, const char *txt, int tn) {
+    if ((st & ControlMask) && (ks == XK_a || ks == XK_A)) { INALL = 1; INCUR = strlen(INTEXT); paintAll(); return; }
+    if (INALL && (ks == XK_BackSpace || ks == XK_Delete || (tn > 0 && (unsigned char)txt[0] >= 0x20 && !(st & ControlMask)))) { INTEXT[0] = 0; INCUR = 0; INALL = 0; if (ks == XK_BackSpace || ks == XK_Delete) { paintAll(); return; } }
+    INALL = 0; if (st & ControlMask) return;
+    size_t n = strlen(INTEXT);
+    switch (ks) {
+    case XK_Escape: inClose(); return;
+    case XK_Return: case XK_KP_Enter: inConfirm(); return;
+    case XK_BackSpace: if (INCUR) { size_t p = INCUR - 1; while (p > 0 && ((unsigned char)INTEXT[p] & 0xC0) == 0x80) p--; memmove(INTEXT + p, INTEXT + INCUR, n - INCUR + 1); INCUR = p; } break;
+    case XK_Delete: if (INCUR < n) { size_t p = INCUR + 1; while (p < n && ((unsigned char)INTEXT[p] & 0xC0) == 0x80) p++; memmove(INTEXT + INCUR, INTEXT + p, n - p + 1); } break;
+    case XK_Left: if (INCUR) { INCUR--; while (INCUR > 0 && ((unsigned char)INTEXT[INCUR] & 0xC0) == 0x80) INCUR--; } break;
+    case XK_Right: if (INCUR < n) { INCUR++; while (INCUR < n && ((unsigned char)INTEXT[INCUR] & 0xC0) == 0x80) INCUR++; } break;
+    case XK_Home: INCUR = 0; break; case XK_End: INCUR = n; break;
+    default: if (tn > 0 && (unsigned char)txt[0] >= 0x20 && n + (size_t)tn < sizeof INTEXT - 1) { memmove(INTEXT + INCUR + tn, INTEXT + INCUR, n - INCUR + 1); memcpy(INTEXT + INCUR, txt, (size_t)tn); INCUR += (size_t)tn; } else return;
+    }
+    INHINT[0] = 0; paintAll();
+}
+static void treeReload(void) {   /* 열린 폴더는 그대로 */
+    char **open = NULL; int no = 0; for (int i = 0; i < NTN; i++) if (TN[i].dir && TN[i].open && TN[i].path) { open = xrealloc(open, sizeof(char *) * (no + 1)); open[no++] = strdup(TN[i].path); }
+    int docsOpen = 0; for (int i = 0; i < NTN; i++) if (TN[i].doc && TN[i].dir) docsOpen = TN[i].open;
+    for (int i = 0; i < NTN; i++) { free(TN[i].name); free(TN[i].path); } NTN = 0; TREESEL = -1;
+    treeBuild();
+    for (int i = 0; i < NTN; i++) { if (TN[i].doc && TN[i].dir) TN[i].open = docsOpen; if (!TN[i].dir || !TN[i].path) continue; for (int k = 0; k < no; k++) if (!strcmp(open[k], TN[i].path)) TN[i].open = 1; }
+    for (int k = 0; k < no; k++) free(open[k]); free(open);
+}
+static void cmdRun_(int c) {
+    switch (c) {
+    case C_NEWFILE: inOpen(C_NEWFILE, "새 파일", ".jb"); INCUR = 0; inPaint(); return;
+    case C_NEWDIR: inOpen(C_NEWDIR, "새 폴더", ""); return;
+    case C_RENAME: if (TREESEL >= 0 && !TN[TREESEL].doc) inOpen(C_RENAME, "이름·이동 (/ 가 있으면 프로젝트 기준 경로로 옮김)", TN[TREESEL].name); return;
+    case C_DELETE: if (TREESEL >= 0 && !TN[TREESEL].doc) { const char *pth = TN[TREESEL].path; for (int i = 0; i < NDOC; i++) { const char *dp = i == CURD ? PATH : DOCS[i].path; size_t pn = strlen(pth); if (dp && !strncmp(dp, pth, pn) && (dp[pn] == 0 || dp[pn] == '/') && (i == CURD ? MODIFIED : DOCS[i].mod)) { logf_("⚠ 저장하지 않은 탭이 있어 지우지 않았습니다: %s", baseName(dp)); return; } }
+            for (int i = NDOC - 1; i >= 0; i--) { const char *dp = i == CURD ? PATH : DOCS[i].path; size_t pn = strlen(pth); if (dp && !strncmp(dp, pth, pn) && (dp[pn] == 0 || dp[pn] == '/')) closeDoc(i); }
+            char keep[4096]; snprintf(keep, sizeof keep, "%s", pth); trashPut(keep); treeReload(); paintAll(); } return;
+    case C_REFRESH: treeReload(); paintAll(); return;
+    case C_SAVE: key(XK_s, ControlMask, NULL, 0); return;
+    case C_CLOSETAB: if (CURD >= 0) closeDoc(CURD); return;
+    case C_REOPEN: if (NCLOSED) openDoc(CLOSED[--NCLOSED]); return;
+    case C_CHECK: runStart(1); return;
+    case C_EXPLORE: { const char *av[] = { "xdg-open", PROJDIR, NULL }; spawnDetached(NULL, av); return; }
+    case C_SHELL: shellOpen(); return;
+    case C_EXIT: { XEvent ev = { 0 }; ev.xclient.type = ClientMessage; ev.xclient.window = win; ev.xclient.format = 32; ev.xclient.data.l[0] = (long)aDelete; XSendEvent(dpy, win, False, 0, &ev); return; }
+    case C_UNDO: undoRedo(0); return; case C_REDO: undoRedo(1); return;
+    case C_CUT: key(XK_x, ControlMask, NULL, 0); return; case C_COPY: key(XK_c, ControlMask, NULL, 0); return; case C_PASTE: key(XK_v, ControlMask, NULL, 0); return; case C_SELALL: key(XK_a, ControlMask, NULL, 0); return;
+    case C_FIND: inOpen(C_FIND, "찾기 (F3 = 다음)", FINDTXT); return;
+    case C_FINDNEXT: snprintf(INTEXT, sizeof INTEXT, "%s", FINDTXT); findNext(); return;
+    case C_GOTO: { char t[64]; snprintf(t, sizeof t, "%d", lineOf(CUR) + 1); inOpen(C_GOTO, "줄로 이동", t); snprintf(INHINT, sizeof INHINT, "줄 번호 (1 ~ %d)", B.nl); INHINT[0] = 0; return; }
+    case C_DUP: { size_t a, b; lineRange(&a, &b); char *t = bcopy_(a, b); size_t n = b - a; int nl = n && t[n - 1] == '\n'; char *o = xmalloc(2 * n + 2); size_t on = 0; memcpy(o, t, n); on = n; if (!nl) o[on++] = '\n'; memcpy(o + on, t, n); on += n; replaceRange(a, b, o, on, CUR + n + (nl ? 0 : 1)); free(t); free(o); return; }
+    case C_DELLN: { size_t a, b; lineRange(&a, &b); if (b == blen() && a > 0 && b > a && bat(b - 1) != '\n') a--; replaceRange(a, b, "", 0, a); return; }
+    case C_UP: moveLine(-1); return; case C_DOWN: moveLine(1); return;
+    case C_COMMENT: eachLine(0); return; case C_INDENT: eachLine(1); return; case C_OUTDENT: eachLine(2); return;
+    case C_ZIN: zoomSet(ZOOM + 10); return; case C_ZOUT: zoomSet(ZOOM - 10); return; case C_ZRESET: zoomSet(100); return;
+    case C_TH0: case C_TH1: case C_TH2: THEME = c - C_TH0; themeApply(THEME); settingsSave(); { XSetWindowAttributes wa = { 0 }; wa.background_pixel = TH.bg; XChangeWindowAttributes(dpy, win, CWBackPixel, &wa); } for (int i = 0; i < NLOG; i++) { const char *t = LOGL[i].s; LOGL[i].col = !strncmp(t, "✖", 3) ? SY.red : !strncmp(t, "⚠", 3) ? SY.orange : t[0] == '[' || !strncmp(t, "▶", 3) || !strncmp(t, "■", 3) || !strncmp(t, "✔", 3) ? SY.mint : SY.code; } paintAll(); return;
+    case C_VPROJ: EXPL = !EXPL; paintAll(); return; case C_VLOG: LOGV = !LOGV; paintAll(); return;
+    }
+    if (c >= C_LANG0 && c < C_LANG0 + 5) { static const char *LC[5] = { "ko", "en", "ja", "zh-CN", "zh-TW" }; LANGC = LC[c - C_LANG0]; ACLOADED = 0; free(ACBUF); ACBUF = NULL; free(ACI); ACI = NULL; NACI = 0; settingsSave(); treeReload(); paintAll(); }
+}
+
 /* ================= 입력 · 선택 · 되돌리기 · 클립보드 ================= */
 static size_t selA(void) { return SEL < CUR ? SEL : CUR; }
 static size_t selB(void) { return SEL < CUR ? CUR : SEL; }
@@ -921,10 +1177,11 @@ static void unPush(int ins, size_t pos, const char *t, size_t n, size_t cb, size
     Undo *u = &UN[NUN++]; u->ins = ins; u->pos = pos; u->n = n; u->t = xmalloc(n + 1); memcpy(u->t, t, n); u->curBefore = cb; u->curAfter = ca; u->group = UNGROUP; UNPOS = NUN;
 }
 static void edIns(size_t p, const char *t, size_t n, size_t cb) { binsert(p, t, n); unPush(1, p, t, n, cb, p + n); }
-static void edDel(size_t p, size_t n, size_t cb) { char *t = bcopy_(p, p + n); bdelete(p, n); unPush(0, p, t, n, cb, p); free(t); }
+static void edDel(size_t p, size_t n, size_t cb) { if (RO) return; char *t = bcopy_(p, p + n); bdelete(p, n); unPush(0, p, t, n, cb, p); free(t); }
 static void redrawEdit(int wasMod) { BLINK = 1; blinkAt = nowMs(); ensureVisible(); redrawAll(); if (wasMod != MODIFIED) { title(); paintTabs(); } }
 static void delSel(void) { if (!hasSel()) { SEL = (size_t)-1; return; } size_t a = selA(), b = selB(); edDel(a, b - a, CUR); CUR = a; SEL = (size_t)-1; }
 static void typeText(const char *s, size_t n) {
+    if (RO) { snprintf(STATUSMSG, sizeof STATUSMSG, "읽기 전용 (내장 설명서) — 고칠 수 없습니다"); drawStatus(); STATUSMSG[0] = 0; return; }
     int wm = MODIFIED, nl0 = B.nl, l = lineOf(CUR), had = hasSel();
     double t = nowMs(); int word = n == 1 && s[0] != '\n' && s[0] != ' ';
     if (had || !word || t - lastTypeAt > 1000 || NUN == 0 || !UN[NUN - 1].ins || UN[NUN - 1].pos + UN[NUN - 1].n != CUR) UNGROUP++;   /* 글자를 이어 치면 한 번에 되돌림 */
@@ -933,6 +1190,7 @@ static void typeText(const char *s, size_t n) {
     if (had || B.nl != nl0 || ensureVisible()) redrawEdit(wm); else { BLINK = 1; blinkAt = nowMs(); redrawLines(l, l); if (wm != MODIFIED) title(); }
 }
 static void undoRedo(int redo) {
+    if (RO) return;
     if (redo ? UNPOS >= NUN : UNPOS <= 0) return;
     int wm = MODIFIED, g = redo ? UN[UNPOS].group : UN[UNPOS - 1].group;
     while (redo ? UNPOS < NUN && UN[UNPOS].group == g : UNPOS > 0 && UN[UNPOS - 1].group == g) {
@@ -990,7 +1248,23 @@ static void key(KeySym ks, unsigned st, const char *txt, int tn) {
     }
 }
 static void key2(KeySym ks, unsigned st, const char *txt, int tn) {
-    int ctrl = st & ControlMask, shift = st & ShiftMask, l = lineOf(CUR);
+    int ctrl = st & ControlMask, shift = st & ShiftMask, alt = st & Mod1Mask, l = lineOf(CUR);
+    if (ctrl && shift && (ks == XK_K || ks == XK_k)) { cmdRun_(C_DELLN); return; }
+    if (ctrl && shift && (ks == XK_T || ks == XK_t)) { cmdRun_(C_REOPEN); return; }
+    if (ctrl) switch (ks) {
+        case XK_n: case XK_N: cmdRun_(C_NEWFILE); return;
+        case XK_f: case XK_F: cmdRun_(C_FIND); return;
+        case XK_g: case XK_G: cmdRun_(C_GOTO); return;
+        case XK_d: case XK_D: cmdRun_(C_DUP); return;
+        case XK_slash: cmdRun_(C_COMMENT); return;
+        case XK_equal: case XK_plus: case XK_KP_Add: cmdRun_(C_ZIN); return;
+        case XK_minus: case XK_KP_Subtract: cmdRun_(C_ZOUT); return;
+        case XK_0: cmdRun_(C_ZRESET); return;
+    }
+    if (alt) switch (ks) { case XK_Up: cmdRun_(C_UP); return; case XK_Down: cmdRun_(C_DOWN); return; case XK_1: cmdRun_(C_VPROJ); return; case XK_4: cmdRun_(C_VLOG); return; }
+    if (ks == XK_F3) { cmdRun_(C_FINDNEXT); return; }
+    if (ks == XK_F7) { runStart(1); return; }
+    if ((ks == XK_Tab && hasSelD() && lineOf(SEL) != lineOf(CUR)) || ks == XK_ISO_Left_Tab) { cmdRun_(ks == XK_ISO_Left_Tab || shift ? C_OUTDENT : C_INDENT); return; }
     if (ctrl) switch (ks) {
         case XK_s: case XK_S: { int wm = MODIFIED; if (!PATH) return; if (!bsave()) logf_("✖ 저장하지 못했습니다: %s (%s)", relPath(PATH), strerror(errno)); drawStatus(); if (wm != MODIFIED) { title(); paintTabs(); paintTree(); } return; }
         case XK_w: case XK_W: if (CURD >= 0) closeDoc(CURD); return;
@@ -1069,9 +1343,27 @@ static void projOpen(const char *arg) {
     PROJDIR = dir; char p[4400]; snprintf(p, sizeof p, "%s/project.jbs", dir); FILE *f = fopen(p, "r");
     if (f) { char ln[1024]; while (fgets(ln, sizeof ln, f)) { char *e = strchr(ln, '='); if (!strncmp(ln, "name", 4) && e) { e++; while (*e == ' ') e++; e[strcspn(e, "\r\n")] = 0; if (*e) PROJNAME = strdup(e); } } fclose(f); }
     if (!PROJNAME) PROJNAME = strdup(baseName(dir));
-    NTN = 0; treeScan(dir, 0);
+    treeBuild();
+}
+static void treeBuild(void) {   /* 프로젝트 + 맨 끝 「내장 설명서」 (Windows 와 같은 차례 · 프로젝트가 열려 있으면 접음) */
+    NTN = 0; if (PROJDIR) treeScan(PROJDIR, 0);
+    static const char *ORDER[] = { "jawbreaker.jbl", "Zerver.jbl", "Store.jbl", "Locmitt.jbl", "DisPlayer.jbl", "obJector.jbl", "colliders.jbl", "Canvas.jbl", "Magellan.jbl", "soundMaster.jbl", "SeongBin.jbl", "YunMint.jbl", "jook.jbl", "Terra.jbl", "wakppuBall.jbl", "Fluwery.jbl", "SteamFunk.jbl", "GLManager.jbl", "KefRame.jbl", "PageJaw.jbl", "optix.jbl", NULL };
+    char dir[4300]; snprintf(dir, sizeof dir, "%s/docs/%s", NATDIR, LANGC); struct stat st; if (stat(dir, &st)) snprintf(dir, sizeof dir, "%s/docs/ko", NATDIR);
+    int root = -1;
+    for (int i = 0; ORDER[i]; i++) {
+        char *p = xmalloc(strlen(dir) + strlen(ORDER[i]) + 2); sprintf(p, "%s/%s", dir, ORDER[i]); if (access(p, R_OK)) { free(p); continue; }
+        if (NTN + 2 > TNCAP) { TNCAP = TNCAP ? TNCAP * 2 : 128; TN = xrealloc(TN, sizeof(TNode) * TNCAP); }
+        if (root < 0) { root = NTN; TN[NTN++] = (TNode){ strdup("내장 설명서"), NULL, 0, 1, PROJDIR == NULL, 1 }; }
+        TN[NTN++] = (TNode){ strdup(ORDER[i]), p, 1, 0, 0, 1 };
+    }
 }
 static void mouseDown(XButtonEvent *e, int *dragging, int *clicks, Time *lastClick, size_t *lastClickPos) {
+    if (MENUON >= 0) {   /* 열린 메뉴: 줄 = 명령 · 밖 = 닫기 (메뉴 단어를 다시 누르면 닫기만) */
+        int k = menuItemAt(e->x, e->y); int was = MENUON, arg0 = 0, id0 = hitAt(e->x, e->y, &arg0);
+        if (k >= 0) { if (!MI[k].off) { int c = MI[k].cmd; menuClose(); cmdRun_(c); } return; }
+        menuClose(); if (id0 == HB_MENU && arg0 == was) return; if (id0 == HB_SET && was == 3) return; if (id0 == HB_TMORE && was == 4) return;
+    }
+    if (INON) { int w = 520, x = EX + (EW - w) / 2, y = EY + 40; if (!(e->x >= x && e->x < x + w && e->y >= y && e->y < y + 96)) inClose(); return; }
     int arg = 0, id = hitAt(e->x, e->y, &arg), b = e->button;
     if (b == 4 || b == 5) {   /* 휠: 마우스가 있는 칸 */
         int d = b == 4 ? -3 : 3;
@@ -1090,8 +1382,15 @@ static void mouseDown(XButtonEvent *e, int *dragging, int *clicks, Time *lastCli
     case HB_LOGCLR: for (int i = 0; i < NLOG; i++) free(LOGL[i].s); NLOG = 0; LOGTOP = -1; paintLog(); return;
     case HB_TAB: if (arg != CURD) { docOut(); docIn(arg); paintAll(); title(); } return;
     case HB_TABX: closeDoc(arg); return;
-    case HB_TREE: { TNode *t = &TN[arg]; if (t->dir) { t->open = !t->open; paintTree(); } else openDoc(t->path); return; }
-    case HB_MENU: case HB_PROJ: case HB_SHELL: case HB_DEBUG: case HB_SET: logf_("⚠ 이 단추는 다음 단계에서 붙습니다 (리눅스판 개발 중)"); return;
+    case HB_TREE: { TNode *t = &TN[arg]; TREESEL = arg; if (t->dir) { t->open = !t->open; paintTree(); } else openDocRO(t->path, t->doc); return; }
+    case HB_MENU: { int mw = 0, x = 6; static const char *M[] = { "파일", "편집", "보기", "설정" }; for (int k = 0; k < arg; k++) x += textW(FT_UI, M[k]) + 22; (void)mw; menuOpen(arg, x, TBH - 2); return; }
+    case HB_SET: menuOpen(3, W - 260, TBH - 2); return;
+    case HB_TMORE: menuOpen(4, STW + PW_ - 230, TBH + 32); return;
+    case HB_TFILE: cmdRun_(C_NEWFILE); return; case HB_TDIR: cmdRun_(C_NEWDIR); return;
+    case HB_TREN: if (TREESEL < 0 && PATH) for (int k = 0; k < NTN; k++) if (TN[k].path && !strcmp(TN[k].path, PATH)) TREESEL = k; cmdRun_(C_RENAME); return;
+    case HB_TDEL: if (TREESEL < 0 && PATH) for (int k = 0; k < NTN; k++) if (TN[k].path && !strcmp(TN[k].path, PATH)) TREESEL = k; if (TREESEL >= 0 && !TN[TREESEL].doc) { inOpen(C_DELETE, "휴지통으로 보내겠습니까? (Enter = 지우기)", TN[TREESEL].name); } return;
+    case HB_SHELL: shellOpen(); return;
+    case HB_PROJ: case HB_DEBUG: logf_("⚠ 이 단추는 다음 단계에서 붙습니다 (리눅스판 개발 중)"); return;
     }
     if (ACON) {   /* 자동완성 목록: 줄을 누르면 넣음 · 밖을 누르면 닫음 */
         if (e->x >= ACX && e->x < ACX + AC_W && e->y >= ACY && e->y < ACY + ACH) { int r = (e->y - ACY - 2) / AC_RH; if (ACTOP + r < NACSH) { ACSEL = ACTOP + r; acAccept(); } return; }
@@ -1107,6 +1406,7 @@ static void mouseDown(XButtonEvent *e, int *dragging, int *clicks, Time *lastCli
     }
 }
 static void hoverAt(int x, int y) {
+    if (MENUON >= 0) { int k = menuItemAt(x, y); if (k != MENUHOV) { MENUHOV = k; menuPaint(); } return; }
     int arg = 0, id = hitAt(x, y, &arg); if (id == HOVER && arg == HOVERARG) return;
     int old = HOVER; HOVER = id; HOVERARG = arg;
     int area[2] = { old, id };
@@ -1114,14 +1414,15 @@ static void hoverAt(int x, int y) {
 }
 int main(int argc, char **argv) {
     double t0 = nowMs();
-    setlocale(LC_ALL, ""); XSetLocaleModifiers(""); themeApply(themeLoad());
+    setlocale(LC_ALL, ""); XSetLocaleModifiers(""); THEME_ = themeLoad(); themeApply(THEME_);
     int self = argc > 1 && !strcmp(argv[1], "--selftest"); const char *arg = argc > 1 + self ? argv[1 + self] : NULL;
     runnerFind(argv[0]); natFind(); signal(SIGPIPE, SIG_IGN);
-    { const char *lg = getenv("JDH_LANG"); if (lg && *lg) LANGC = lg; }
+    { static const char *LC[5] = { "ko", "en", "ja", "zh-CN", "zh-TW" }; for (int k = 0; k < 5; k++) if (!strcmp(SETLANG, LC[k])) LANGC = LC[k]; const char *lg = getenv("JDH_LANG"); if (lg && *lg) LANGC = lg; }
+    THEME = THEME_;
     dpy = XOpenDisplay(NULL); if (!dpy) { fputs("X 화면에 연결하지 못했습니다 (DISPLAY)\n", stderr); return 1; }
     int scr = DefaultScreen(dpy); vis = DefaultVisual(dpy, scr); depth = DefaultDepth(dpy, scr);
     if (depth != 24 && depth != 32) { fputs("24 · 32 비트 화면만 됩니다\n", stderr); return 1; }
-    fontsLoad();
+    fontsLoad(); if (SETZOOM >= 60 && SETZOOM <= 300 && SETZOOM != 100) { ZOOM = SETZOOM; FONT_PX = 14 * ZOOM / 100; slotSet(FT_CODE, &fMono, FONT_PX); LH = 22 * ZOOM / 100; ASC = (LH - FS[FT_CODE].h) / 2 + FS[FT_CODE].asc; int adv, lsb; stbtt_GetCodepointHMetrics(&fMono.info, 'M', &adv, &lsb); CW = (int)(adv * FS[FT_CODE].sc + 0.5f); }
     W = 1280; H = 800;
     XSetWindowAttributes wa = { 0 }; wa.background_pixel = TH.bg; wa.bit_gravity = NorthWestGravity;
     win = XCreateWindow(dpy, RootWindow(dpy, scr), 0, 0, (unsigned)W, (unsigned)H, 0, depth, InputOutput, vis, CWBackPixel | CWBitGravity, &wa);
@@ -1184,7 +1485,9 @@ int main(int argc, char **argv) {
                 if (xic && s == XBufferOverflow) n = 0;
                 if (xic && s == XLookupChars) ks = 0;
                 if (getenv("JBDEV_KEYLOG")) fprintf(stderr, "[key] ks=%s st=%x n=%d status=%d text=%.*s\n", ks ? XKeysymToString(ks) : "-", ev.xkey.state, n, (int)s, n > 0 ? n : 0, buf);
-                if (CURD >= 0 || (ev.xkey.state & ControlMask)) key(ks, ev.xkey.state, buf, n);
+                if (INON) { inKeyCtl(ks, ev.xkey.state, buf, n); break; }
+                if (MENUON >= 0) { if (ks == XK_Escape) menuClose(); break; }
+                if (CURD >= 0 || (ev.xkey.state & ControlMask) || ks == XK_F7 || ks == XK_F5) key(ks, ev.xkey.state, buf, n);
                 break; }
             }
         }
