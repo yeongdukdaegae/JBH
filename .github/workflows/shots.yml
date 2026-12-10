@@ -81,6 +81,14 @@ jobs:
           Add-Content "$PWD\P\main.jb" "`nrun{`n    jaw.setup(`"codes/hub.jb`");`n}`n"
           Copy-Item examples\fingers\main.jb P\fingers-rig.jb   # ModelList 손가락 리깅 그림 (0.9.8 · 함수로 만든 예제를 그대로 · func 펼치기)
           [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`nemulator`nstyler`nmodellist`nlayercake`n")
+          # (0.10.1) 메모리 시험: 200 줄 프로젝트에서 편집 · 자동완성 · 저장 · 설명서 탭 300 번 → 25 번마다 메모리 · GDI · 핸들 (늘기만 하면 누수)
+          New-Item -ItemType Directory -Force M | Out-Null
+          [IO.File]::WriteAllText("$PWD\M\project.jbs", "jbs 1`nname = MemGame`nmain = main.jb`n")
+          $ml = "Use jawbreaker call jaw;`nvar int call n = 0;`nrun{`n"; for ($i = 0; $i -lt 196; $i++) { $ml += "    n = n + $i;   // 줄 $i`n" }; $ml += "}`n"
+          [IO.File]::WriteAllText("$PWD\M\main.jb", $ml)
+          $mp = Start-Process dist\bin\jbdev.exe -ArgumentList '--no-plugins', '--memtest', "$PWD\M", "$PWD\mem", '300' -PassThru
+          if (-not $mp.WaitForExit(240000)) { $mp.Kill(); Write-Host '메모리 시험이 4분 안에 끝나지 않았습니다' }
+          if (Test-Path mem.live.log) { Get-Content mem.live.log -Encoding utf8 | Select-String 'memtest' }
           $p = Start-Process dist\bin\jbdev.exe -ArgumentList '--shots', "$PWD\P", "$PWD\shot" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error '2분 안에 끝나지 않았습니다'; exit 1 }
           if (Test-Path shot.log) { Get-Content shot.log -Encoding utf8 }

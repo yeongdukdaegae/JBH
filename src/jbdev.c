@@ -182,7 +182,7 @@ static wchar_t **TPATHS; static int NTP; static char *TISDIR;   /* TISDIR[k] = �
 static wchar_t DOCP[32][MAX_PATH]; static int NDOC;
 static HANDLE childProc, childJob;
 static DWORD childStart;
-static int SELFTEST, SHOTSONLY, EMUSHOT; static wchar_t SELFOUT[MAX_PATH];   /* EMUSHOT = --emushot: Emulator 플러그인 미리보기 · ▶ 를 탭 안에서 · 일시 정지 그림 (CI) */   /* SHOTSONLY = --shots: jdh 없이 창 그림만 */
+static int SELFTEST, SHOTSONLY, EMUSHOT, MEMTEST; static wchar_t SELFOUT[MAX_PATH];   /* EMUSHOT = --emushot: Emulator 플러그인 미리보기 · ▶ 를 탭 안에서 · 일시 정지 그림 (CI) */   /* SHOTSONLY = --shots: jdh 없이 창 그림만 */
 static UINT WM_FINDMSG;
 
 /* 열린 파일 (탭) */
@@ -385,7 +385,7 @@ static COLORREF logKind(const wchar_t *t) {
     return CR_CODE;
 }
 static void logAppend(const wchar_t *t) {
-    if (EMUSHOT && SELFOUT[0]) {   /* (0.9.6b) --emushot: 로그를 파일에도 바로 (CI 가 멈췄을 때 어디까지 갔는지 보려고) */
+    if ((EMUSHOT || MEMTEST) && SELFOUT[0]) {   /* (0.9.6b) --emushot · (0.10.1) --memtest: 로그를 파일에도 바로 (CI 가 멈췄을 때 어디까지 갔는지 보려고) */
         wchar_t lp[MAX_PATH + 16]; _snwprintf(lp, MAX_PATH + 16, L"%ls.live.log", SELFOUT); lp[MAX_PATH + 15] = 0;
         HANDLE f = CreateFileW(lp, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL);
         if (f != INVALID_HANDLE_VALUE) { int m = WideCharToMultiByte(CP_UTF8, 0, t, -1, NULL, 0, NULL, NULL); char *u = malloc(m + 1); if (u) { WideCharToMultiByte(CP_UTF8, 0, t, -1, u, m, NULL, NULL); DWORD wr; WriteFile(f, u, (DWORD)strlen(u), &wr, NULL); free(u); } CloseHandle(f); }
@@ -4461,6 +4461,37 @@ static void emuShot(void) {
 }
 /* --selftest: 열기 → 검사 → 실행 → HTML 만들기 → 자동완성 → 설명서 → 끝 (차례대로 · 자식이 끝날 때마다 다음) */
 static int stStep;
+/* (0.10.1 · 사용자: 「5 MB 에서 11 MB 로 늘어 안착 · 램 누수 우려」) --memtest <프로젝트> <로그> <횟수>: 편집 · 자동완성 · 저장 · 설명서 탭 열고 닫기 ·
+   main 다시 열기를 되풀이하며 25 번마다 메모리 (개인 · 작업 집합) · GDI · USER · 핸들 수를 로그에 — 계속 늘면 누수, 멈추면 캐시 */
+static void memLog(int it) {
+    typedef struct { DWORD cb, PageFaultCount; SIZE_T PeakWorkingSetSize, WorkingSetSize, a, b, c, d, PagefileUsage, PeakPagefileUsage, PrivateUsage; } PMCX;
+    static BOOL (WINAPI *gpmi)(HANDLE, void *, DWORD); if (!gpmi) *(FARPROC *)&gpmi = GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "K32GetProcessMemoryInfo");
+    PMCX pm; ZeroMemory(&pm, sizeof pm); pm.cb = sizeof pm; if (gpmi) gpmi(GetCurrentProcess(), &pm, sizeof pm);
+    DWORD hc = 0; GetProcessHandleCount(GetCurrentProcess(), &hc);
+    logLine(L"[memtest] %d private=%lu KB ws=%lu KB gdi=%lu user=%lu handles=%lu docs=%d", it, (unsigned long)(pm.PrivateUsage / 1024), (unsigned long)(pm.WorkingSetSize / 1024),
+        GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS), GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS), hc, NDOCS);
+}
+static void memTest(int n) {
+    wchar_t mainp[MAX_PATH]; _snwprintf(mainp, MAX_PATH, L"%ls\\main.jb", PROJ); mainp[MAX_PATH - 1] = 0;
+    stPump(800); memLog(0);
+    for (int it = 1; it <= n; it++) {
+        int k = openFile(mainp, 0); if (k < 0) break;
+        SetForegroundWindow(hMain); SetFocus(hEdit);
+        int L = GetWindowTextLengthW(hEdit); CHARRANGE cr = {L, L}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&cr);
+        SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r"); stPump(10);
+        for (const wchar_t *c = L"jaw.wa"; *c; c++) { PostMessageW(hEdit, WM_CHAR, *c, 1); stPump(8); }
+        stPump(40); acClose();
+        for (const wchar_t *c = L"itS(1);"; *c; c++) { PostMessageW(hEdit, WM_CHAR, *c, 1); stPump(4); }
+        stPump(30);
+        if (it % 3 == 0) { CURD = k; saveDoc(k); stPump(30); }
+        if (it % 5 == 0 && NDOC) { int d = openFile(DOCP[it % NDOC], 1); stPump(60); if (d >= 0 && d != k) closeDoc(d); stPump(30); }
+        if (it % 10 == 0) { SendMessageW(hEdit, EM_UNDO, 0, 0); stPump(20); }
+        if (it % 25 == 0) memLog(it);
+    }
+    stPump(500); memLog(-1);
+    /* 실행 출력처럼 로그를 많이 쌓음 (로그 창 상한 40 만 글자) */
+    for (int r = 0; r < 6; r++) { for (int q = 0; q < 1000; q++) logLine(L"출력 %d-%d  abcdefghijklmnopqrstuvwxyz 0123456789 abcdefghijklmnopqrstuvwxyz 0123456789", r, q); stPump(50); memLog(-10 - r); }
+}
 static void selftestNext(void) {
     wchar_t p[MAX_PATH + 8];
     if (SHOTSONLY && stStep < 4) stStep = 4;
@@ -5604,6 +5635,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
         else if (!wcscmp(argv[i], L"--safe")) NOPLUG = SAFE = 1;
         else if (!wcscmp(argv[i], L"--shots") && i + 2 < argc) { SELFTEST = SHOTSONLY = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }
         else if (!wcscmp(argv[i], L"--emushot") && i + 2 < argc) { SELFTEST = EMUSHOT = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }
+        else if (!wcscmp(argv[i], L"--memtest") && i + 3 < argc) { SELFTEST = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); MEMTEST = _wtoi(argv[i + 3]); i += 3; }
         else if (!wcscmp(argv[i], L"--selftest") && i + 2 < argc) { SELFTEST = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }
         else openArg = argv[i];
     }
@@ -5630,6 +5662,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     if (openArg) openProject(openArg);   /* 0.9.5a (사용자): 지난 프로젝트를 다시 열지 않고 늘 시작 창부터 — 프로젝트를 주고 열었을 때 (jdh open · 더블클릭 · 시험) 만 바로 엶 */
     if (!PROJ[0]) showWelcome(1);
     if (EMUSHOT) { if (!PROJ[0]) { DestroyWindow(hMain); return 2; } emuShot(); return 0; }
+    if (MEMTEST) { if (!PROJ[0]) { DestroyWindow(hMain); return 2; } memTest(MEMTEST); DestroyWindow(hMain); plStopAll(); return 0; }
     if (SELFTEST) { if (!PROJ[0]) { DestroyWindow(hMain); return 2; } logLine(L"[selftest] natdir=%ls docs=%d ac=%d", NATDIR, NDOC, NACI); logLine(L"[selftest] plugins loaded=%d cmds=%d panels=%d", NPLOAD, NPLC, NPLP); selftestNext(); }
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0)) handleMsg(&m);
