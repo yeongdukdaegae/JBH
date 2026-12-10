@@ -3169,6 +3169,9 @@ static int sgFrame(DrawList *dl, double frNW, double frNH) {
         if (out) for (int k = C->a; k < C->a + C->n; k++) SGskip[SGix[k]] = 1; }
     return 1;
 }
+#ifdef JB_WASM
+static double RT_FLR[6];   /* wasm: 그리기 밖 시간 나눔 없음 (JDH_FRAMELOG 는 네이티브) */
+#endif
 static void render3dIn(DrawList *dl) {
     if (!gfx_oje()) return;
     { if (LODB < 0) { const char *e = getenv("JDH_LODBUD"); LODB = e ? atol(e) : -2; } long bud = LODB == -2 ? (GLON ? 600000 : 150000) : LODB;   /* 개체 한도 (꼭짓점 · 지난 프레임) */
