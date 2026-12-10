@@ -91,6 +91,9 @@ static void fill(int x, int y, int w, int h, uint32_t c) {
     int x1 = x + w, y1 = y + h; if (x < 0) x = 0; if (y < 0) y = 0; if (x1 > W) x1 = W; if (y1 > H) y1 = H;
     for (int j = y; j < y1; j++) { uint32_t *p = fb + (size_t)j * W; for (int i = x; i < x1; i++) p[i] = c; }
 }
+static uint32_t mixT(uint32_t a, uint32_t b, int t) {   /* Windows Dev. 의 mix (t / 256) */
+    return ((((a >> 16 & 255) * (256 - t) + (b >> 16 & 255) * t) >> 8) << 16) | ((((a >> 8 & 255) * (256 - t) + (b >> 8 & 255) * t) >> 8) << 8) | (((a & 255) * (256 - t) + (b & 255) * t) >> 8);
+}
 static inline uint32_t mix(uint32_t bg, uint32_t fg, int a) {   /* a = 0 ~ 255 */
     int ia = 255 - a;
     return (((((bg >> 16) & 255) * ia + ((fg >> 16) & 255) * a) / 255) << 16) | (((((bg >> 8) & 255) * ia + ((fg >> 8) & 255) * a) / 255) << 8) | ((((bg & 255) * ia + (fg & 255) * a) / 255));
@@ -100,7 +103,7 @@ static inline uint32_t mix(uint32_t bg, uint32_t fg, int a) {   /* a = 0 ~ 255 *
 typedef struct { const unsigned char *data; size_t size; stbtt_fontinfo info; float scale; int ok; } TFont;
 static TFont fMono, fCjk;
 static int CW, LH, ASC;   /* 칸 너비 · 줄 높이 · 기준선 */
-static int FONT_PX = 15;
+static int FONT_PX = 14;   /* Windows: Consolas 14 · 줄 높이 22 */
 static int fontOpen(TFont *f, const char *path, int needHangul) {
     int fd = open(path, O_RDONLY); if (fd < 0) return 0;
     struct stat st; if (fstat(fd, &st) || st.st_size < 12) { close(fd); return 0; }
@@ -128,7 +131,7 @@ static void fontsLoad(void) {
     fMono.scale = stbtt_ScaleForPixelHeight(&fMono.info, (float)FONT_PX);
     if (fCjk.ok) fCjk.scale = stbtt_ScaleForPixelHeight(&fCjk.info, (float)FONT_PX);
     int a, d, g, adv, lsb; stbtt_GetFontVMetrics(&fMono.info, &a, &d, &g);
-    ASC = (int)(a * fMono.scale + 0.5f); LH = (int)((a - d + g) * fMono.scale + 0.5f) + 4; ASC += 2;
+    LH = 22; ASC = (LH - (int)((a - d) * fMono.scale + 0.5f)) / 2 + (int)(a * fMono.scale + 0.5f);   /* 글자를 22 px 줄 가운데에 */
     stbtt_GetCodepointHMetrics(&fMono.info, 'M', &adv, &lsb); CW = (int)(adv * fMono.scale + 0.5f); if (CW < 1) CW = 1;
 }
 static int wide(uint32_t c) {   /* 한 칸 · 두 칸 (한글 · 한자 · 가나 · 전각) */
@@ -149,14 +152,16 @@ static Glyph *glyph(uint32_t cp) {
     g->px = stbtt_GetCodepointBitmap(&f->info, 0, f->scale, (int)cp, &g->w, &g->h, &g->xo, &g->yo);
     return g;
 }
-static void drawGlyph(int x, int y, uint32_t cp, uint32_t col, int cells, int clipX1) {
+static void drawGlyph(int x, int y, uint32_t cp, uint32_t col, int cells, int clipX1, int style) {   /* style: 1 = 굵게 (한 번 더 · 1 px 옆) · 2 = 기울임 (위로 갈수록 오른쪽) */
     Glyph *g = glyph(cp); if (!g->px) return;
-    int ox = x + (cells * CW - (g->w + g->xo)) / 2 + (cells == 1 ? g->xo / 2 : 0); if (cells == 1) ox = x + g->xo; int oy = y + ASC + g->yo;
-    for (int j = 0; j < g->h; j++) {
-        int yy = oy + j; if (yy < 0 || yy >= H) continue;
-        uint32_t *row = fb + (size_t)yy * W; const unsigned char *s = g->px + (size_t)j * g->w;
-        for (int i = 0; i < g->w; i++) { int xx = ox + i; if (xx < 0 || xx >= W || xx >= clipX1 || !s[i]) continue; row[xx] = s[i] == 255 ? col : mix(row[xx], col, s[i]); }
-    }
+    int ox = cells == 1 ? x + g->xo : x + (cells * CW - g->w) / 2, oy = y + ASC + g->yo, passes = style == 1 ? 2 : 1;
+    for (int ps = 0; ps < passes; ps++)
+        for (int j = 0; j < g->h; j++) {
+            int yy = oy + j; if (yy < 0 || yy >= H) continue;
+            int sh = style == 2 ? (ASC - (yy - y)) / 4 : 0;
+            uint32_t *row = fb + (size_t)yy * W; const unsigned char *src = g->px + (size_t)j * g->w;
+            for (int i = 0; i < g->w; i++) { int xx = ox + i + ps + sh; if (xx < 0 || xx >= W || xx >= clipX1 || !src[i]) continue; row[xx] = src[i] == 255 ? col : mix(row[xx], col, src[i]); }
+        }
 }
 static uint32_t u8next(const char *s, size_t n, size_t *i) {   /* UTF-8 한 글자 (틀린 바이트는 그대로 한 글자) */
     unsigned char c = (unsigned char)s[*i];
@@ -224,19 +229,39 @@ static int bsave(void) {
 }
 
 /* ================= 코드 칸 ================= */
-enum { C_BG = 0x1e1f22, C_GUT = 0x1a1b1e, C_GUTFG = 0x5f6368, C_CURL = 0x26282c, C_TXT = 0xd6d8dc, C_KW = 0xc678dd, C_TY = 0x56b6c2, C_STR = 0x98c379, C_NUM = 0xd19a66,
-       C_COM = 0x6a737d, C_FN = 0x61afef, C_CUR = 0xffcc00, C_BAR = 0x2b2d31, C_BARFG = 0xa9adb3 };
+/* 색 — Windows Dev. (src/jbdev.c) 와 같은 값: 테마 0 기본 (흑백 회색) · 1 다크 · 2 라이트 · 글자 색은 다크 · 라이트 두 벌
+ *   bg = 편집기 · panel = 도구 창 · 막대 · panel2 = 칸 · line = 나눔 줄 · dim = 흐린 글자 · accent2 = 고른 줄 */
+typedef struct { uint32_t bg, panel, panel2, line, text, dim, accent, deep, accent2; } Theme;
+typedef struct { uint32_t mint, red, pink, yellow, violet, blue, orange, ts, com, code; } SynCol;
+#define RGB(r, g, b) (((uint32_t)(r) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(b))
+static const Theme TH_DARK = {RGB(14, 14, 16), RGB(22, 23, 26), RGB(36, 37, 41), RGB(14, 14, 16), RGB(214, 216, 221), RGB(118, 122, 130), RGB(200, 202, 208), RGB(62, 64, 70), RGB(48, 50, 55)};
+static const Theme TH_LIGHT = {RGB(255, 255, 255), RGB(246, 247, 249), RGB(222, 224, 229), RGB(235, 236, 240), RGB(28, 29, 33), RGB(104, 108, 122), RGB(40, 42, 48), RGB(64, 66, 74), RGB(214, 216, 222)};
+static const Theme TH_MONO = {RGB(30, 31, 34), RGB(43, 45, 48), RGB(57, 59, 64), RGB(30, 31, 34), RGB(223, 225, 229), RGB(134, 138, 145), RGB(206, 208, 214), RGB(78, 81, 87), RGB(67, 69, 74)};
+static const SynCol SY_DARK = {RGB(77, 226, 180), RGB(255, 107, 107), RGB(255, 93, 143), RGB(255, 209, 102), RGB(182, 156, 255), RGB(108, 182, 255), RGB(255, 166, 107), RGB(93, 88, 121), RGB(111, 106, 138), RGB(233, 230, 245)};
+static const SynCol SY_LIGHT = {RGB(10, 135, 100), RGB(214, 40, 40), RGB(208, 36, 100), RGB(168, 104, 0), RGB(104, 64, 214), RGB(20, 110, 200), RGB(196, 96, 20), RGB(150, 150, 168), RGB(128, 128, 150), RGB(28, 29, 33)};
+static Theme TH; static SynCol SY;
+static void themeApply(int t) { TH = t == 1 ? TH_DARK : t == 2 ? TH_LIGHT : TH_MONO; SY = t == 2 ? SY_LIGHT : SY_DARK; }
+static int themeLoad(void) {   /* Windows 의 %APPDATA%\JDH\dev-settings.txt 와 같은 꼴: $XDG_CONFIG_HOME/JDH/dev-settings.txt 의 theme= (JBDEV_THEME 가 먼저) */
+    const char *e = getenv("JBDEV_THEME"); if (e && *e) return atoi(e);
+    char p[4096]; const char *x = getenv("XDG_CONFIG_HOME"), *h = getenv("HOME");
+    if (x && *x) snprintf(p, sizeof p, "%s/JDH/dev-settings.txt", x); else if (h) snprintf(p, sizeof p, "%s/.config/JDH/dev-settings.txt", h); else return 0;
+    FILE *f = fopen(p, "r"); if (!f) return 0; char ln[256]; int t = 0;
+    while (fgets(ln, sizeof ln, f)) if (!strncmp(ln, "theme=", 6)) { t = atoi(ln + 6); if (t < 0 || t > 2) t = 0; }
+    fclose(f); return t;
+}
+enum { K_TEXT, K_KW, K_TYPE, K_STR, K_NUM, K_COM };   /* Windows 와 같음: 키워드 분홍 (굵게) · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석 흐린 보라 (기울임) */
+static uint32_t kindCol(int k) { return k == K_KW ? SY.pink : k == K_TYPE ? SY.mint : k == K_STR ? SY.yellow : k == K_NUM ? SY.violet : k == K_COM ? SY.com : SY.code; }
 static size_t CUR; static int WANTCOL = -1, TOP;   /* 커서 (바이트) · 원하는 칸 (위아래로 갈 때) · 맨 위 줄 */
 static int BLINK = 1; static double blinkAt;
 static int gutW(void) { int d = 1; for (int n = B.nl; n >= 10; n /= 10) d++; if (d < 3) d = 3; return (d + 2) * CW; }
 static int rows(void) { return (H - LH) / LH; }   /* 아래 한 줄 = 상태 줄 */
 static int isId(int c) { return c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c >= 0x80; }
-static uint32_t wordCol(const char *w, size_t n) {
-    static const char *KW[] = { "Use", "use", "call", "var", "func", "run", "loop", "if", "else", "for", "while", "as", "to", "link", "public", "Lib", "Type", "return", "true", "false", "obj", NULL };
-    static const char *TY[] = { "int", "float", "double", "string", "bit", "list", "compound", "matrix", "data", "cam", "spk", NULL };
-    for (int i = 0; KW[i]; i++) if (strlen(KW[i]) == n && !memcmp(KW[i], w, n)) return C_KW;
-    for (int i = 0; TY[i]; i++) if (strlen(TY[i]) == n && !memcmp(TY[i], w, n)) return C_TY;
-    return 0;
+static int wordKind(const char *w, size_t n) {
+    static const char *KW[] = { "Use", "use", "Lib", "call", "var", "public", "if", "else", "loop", "while", "run", "func", "true", "false", "as", "obj", "cam", "spk", "to", "for", "parent", "id", "Type", NULL };
+    static const char *TY[] = { "int", "float", "string", "bit", "matrix", "list", "compound", "data", NULL };
+    for (int i = 0; KW[i]; i++) if (strlen(KW[i]) == n && !memcmp(KW[i], w, n)) return K_KW;
+    for (int i = 0; TY[i]; i++) if (strlen(TY[i]) == n && !memcmp(TY[i], w, n)) return K_TYPE;
+    return K_TEXT;
 }
 static int inBlockAt(int l) {   /* 이 줄이 블록 주석 안에서 시작하나 (위쪽을 훑음 · 보이는 줄마다 이어 씀) */
     static int cacheL = -1, cacheV; static size_t cacheLen; if (cacheL >= 0 && l == cacheL && cacheLen == blen()) return cacheV;
@@ -250,30 +275,30 @@ static int inBlockAt(int l) {   /* 이 줄이 블록 주석 안에서 시작하�
     }
     cacheL = l; cacheV = in; cacheLen = blen(); return in;
 }
-static void drawLine(int l, int row, int *blockIn) {
+static void drawLine(int l, int row, int *blockIn) {   /* Windows 처럼 줄 번호 칸도 편집기 바탕 · 현재 줄은 번호만 밝게 */
     int y = row * LH, gw = gutW(); int curL = lineOf(CUR);
-    uint32_t bg = l == curL ? C_CURL : C_BG;
-    fill(0, y, gw, LH, C_GUT); fill(gw, y, W - gw, LH, bg);
+    fill(0, y, W, LH, TH.bg);
     if (l >= B.nl) { damage(0, y, W, LH); return; }
     char num[16]; int nn = snprintf(num, sizeof num, "%d", l + 1);
-    for (int i = 0; i < nn; i++) drawGlyph(gw - (nn - i + 1) * CW, y, (uint32_t)num[i], l == curL ? C_TXT : C_GUTFG, 1, gw);
+    for (int i = 0; i < nn; i++) drawGlyph(gw - (nn - i + 1) * CW, y, (uint32_t)num[i], mixT(TH.bg, TH.text, l == curL ? 170 : 80), 1, gw, 0);
     size_t s = B.ls[l], e = lineEnd(l), n = e - s;
     static char *ln; static size_t lcap; if (n + 1 > lcap) { lcap = n + 256; ln = xrealloc(ln, lcap); }
     for (size_t i = 0; i < n; i++) { ln[i] = bat(s + i); }
     ln[n] = 0;
     int x = gw + CW / 2, in = *blockIn; size_t i = 0;
     while (i < n && x < W) {
-        uint32_t col = C_TXT; size_t j = i;
-        if (in) { while (j < n && !(ln[j] == '*' && j + 1 < n && ln[j + 1] == '/')) j++; if (j < n) { j += 2; in = 0; } col = C_COM; }
-        else if (ln[i] == '/' && i + 1 < n && ln[i + 1] == '/') { j = n; col = C_COM; }
-        else if (ln[i] == '/' && i + 1 < n && ln[i + 1] == '*') { j = i + 2; while (j < n && !(ln[j] == '*' && j + 1 < n && ln[j + 1] == '/')) j++; if (j < n) j += 2; else in = 1; col = C_COM; }
-        else if (ln[i] == '"') { j = i + 1; while (j < n && ln[j] != '"') { if (ln[j] == '\\' && j + 1 < n) j++; j++; } if (j < n) j++; col = C_STR; }
-        else if (ln[i] >= '0' && ln[i] <= '9') { while (j < n && (isId((unsigned char)ln[j]) || ln[j] == '.')) j++; col = C_NUM; }
-        else if (isId((unsigned char)ln[i])) { while (j < n && isId((unsigned char)ln[j])) j++; uint32_t c = wordCol(ln + i, j - i); size_t k = j; while (k < n && ln[k] == ' ') k++; col = c ? c : (k < n && ln[k] == '(') ? C_FN : C_TXT; }
+        int k = K_TEXT; size_t j = i;
+        if (in) { while (j < n && !(ln[j] == '*' && j + 1 < n && ln[j + 1] == '/')) j++; if (j < n) { j += 2; in = 0; } k = K_COM; }
+        else if (ln[i] == '/' && i + 1 < n && ln[i + 1] == '/') { j = n; k = K_COM; }
+        else if (ln[i] == '/' && i + 1 < n && ln[i + 1] == '*') { j = i + 2; while (j < n && !(ln[j] == '*' && j + 1 < n && ln[j + 1] == '/')) j++; if (j < n) j += 2; else in = 1; k = K_COM; }
+        else if (ln[i] == '"') { j = i + 1; while (j < n && ln[j] != '"') { if (ln[j] == '\\' && j + 1 < n) j++; j++; } if (j < n) j++; k = K_STR; }
+        else if (ln[i] >= '0' && ln[i] <= '9') { while (j < n && (isId((unsigned char)ln[j]) || ln[j] == '.')) j++; k = K_NUM; }
+        else if (isId((unsigned char)ln[i])) { while (j < n && isId((unsigned char)ln[j])) j++; k = wordKind(ln + i, j - i); }
         else j = i + 1;
+        uint32_t col = kindCol(k); int style = k == K_KW ? 1 : k == K_COM ? 2 : 0;
         while (i < j && x < W) {
             uint32_t cp = u8next(ln, n, &i); if (cp == '\t') { x += 4 * CW; continue; }
-            int cells = wide(cp) ? 2 : 1; if (cp != ' ') drawGlyph(x, y, cp, col, cells, W); x += cells * CW;
+            int cells = wide(cp) ? 2 : 1; if (cp != ' ') drawGlyph(x, y, cp, col, cells, W, style); x += cells * CW;
         }
     }
     *blockIn = in;
@@ -299,19 +324,19 @@ static void drawCursor(void) {
     int l = lineOf(CUR), row = l - TOP; if (row < 0 || row >= rows()) return;
     if (!BLINK) return;
     int x = gutW() + CW / 2 + colOf(CUR) * CW, y = row * LH;
-    fill(x, y + 2, 2, LH - 4, C_CUR); damage(x, y, 2, LH);
+    fill(x, y + 3, 2, LH - 6, TH.text); damage(x, y, 2, LH);
 }
 static void drawStatus(void) {
-    int y = rows() * LH; fill(0, y, W, H - y, C_BAR);
+    int y = rows() * LH; fill(0, y, W, H - y, TH.panel); fill(0, y, W, 1, TH.deep);
     char s[512]; const char *nm = PATH ? strrchr(PATH, '/') : NULL; nm = nm ? nm + 1 : PATH ? PATH : "(새 파일)";
     int n = snprintf(s, sizeof s, " %s%s   줄 %d · 칸 %d   %d줄", nm, MODIFIED ? " ●" : "", lineOf(CUR) + 1, colOf(CUR) + 1, B.nl);
-    size_t i = 0; int x = CW / 2; while (i < (size_t)n && x < W) { uint32_t cp = u8next(s, (size_t)n, &i); int c = wide(cp) ? 2 : 1; if (cp != ' ') drawGlyph(x, y + (H - y - LH) / 2, cp, C_BARFG, c, W); x += c * CW; }
+    size_t i = 0; int x = CW / 2; while (i < (size_t)n && x < W) { uint32_t cp = u8next(s, (size_t)n, &i); int c = wide(cp) ? 2 : 1; if (cp != ' ') drawGlyph(x, y + (H - y - LH) / 2, cp, TH.dim, c, W, 0); x += c * CW; }
     damage(0, y, W, H - y);
 }
 static void redrawAll(void) {
     int in = TOP < B.nl ? inBlockAt(TOP) : 0;
     for (int r = 0; r < rows(); r++) drawLine(TOP + r, r, &in);
-    fill(0, rows() * LH, W, 0, C_BG); drawCursor(); drawStatus();
+    drawCursor(); drawStatus();
 }
 static void redrawLines(int a, int b) {   /* 줄 a ~ b 만 (주석이 이어지면 끝까지) */
     if (a < TOP) { a = TOP; }
@@ -397,14 +422,14 @@ static char *findMain(const char *arg) {
 }
 int main(int argc, char **argv) {
     double t0 = nowMs();
-    setlocale(LC_ALL, ""); XSetLocaleModifiers("");
+    setlocale(LC_ALL, ""); XSetLocaleModifiers(""); themeApply(themeLoad());
     int self = argc > 1 && !strcmp(argv[1], "--selftest"); const char *arg = argc > 1 + self ? argv[1 + self] : NULL;
     PATH = findMain(arg); bload(PATH ? PATH : "");
     dpy = XOpenDisplay(NULL); if (!dpy) { fputs("X 화면에 연결하지 못했습니다 (DISPLAY)\n", stderr); return 1; }
     int scr = DefaultScreen(dpy); vis = DefaultVisual(dpy, scr); depth = DefaultDepth(dpy, scr);
     if (depth != 24 && depth != 32) { fputs("24 · 32 비트 화면만 됩니다\n", stderr); return 1; }
     fontsLoad();
-    XSetWindowAttributes wa = { 0 }; wa.background_pixel = C_BG; wa.bit_gravity = NorthWestGravity;
+    XSetWindowAttributes wa = { 0 }; wa.background_pixel = TH.bg; wa.bit_gravity = NorthWestGravity;
     win = XCreateWindow(dpy, RootWindow(dpy, scr), 0, 0, (unsigned)W, (unsigned)H, 0, depth, InputOutput, vis, CWBackPixel | CWBitGravity, &wa);
     aDelete = XInternAtom(dpy, "WM_DELETE_WINDOW", False); aNetName = XInternAtom(dpy, "_NET_WM_NAME", False); aUtf8 = XInternAtom(dpy, "UTF8_STRING", False);
     XSetWMProtocols(dpy, win, &aDelete, 1);
