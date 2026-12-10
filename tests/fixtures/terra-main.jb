@@ -24,7 +24,17 @@ run{
     oje.setSphere([3, 30, 3], [2, 2, 2], "ball", "#ff5d8f");
     jook.setBall([3, 30, 3], 1, "ball", 0.2, true);
     var int call n = 0;
-    loop [n < 180]{ oje.waitF(1); n = n + 1; }
+    // 떨어진 공이 튀고 구르다 멈출 때까지 (180 프레임 = 3 초는 멈추기 직전이라 느린 PC 에서 아직 튀는 중일 수 있음) · 최대 600 프레임
+    var float call py = obj.ball.Ypos;
+    var int call still = 0;
+    loop [n < 600 && still < 30]{
+        oje.waitF(1); n = n + 1;
+        var float call dy = obj.ball.Ypos - py;
+        if [dy < 0]{ dy = -dy; }
+        if [dy < 0.002 && n > 60]{ still = still + 1; }
+        if [dy >= 0.002]{ still = 0; }
+        py = obj.ball.Ypos;
+    }
     var float call g = tra.heightAt("land", [obj.ball.Xpos, obj.ball.Zpos]);
     var float call d = obj.ball.Ypos - g;
     if [d > 0.8 && d < 1.3]{ print("ter ball landed"); }

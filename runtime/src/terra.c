@@ -38,7 +38,7 @@ void ter_free(Terra *T) {
     for (int i = 0; i < nTERS; i++) if (TERS[i] == T) { TERS[i] = TERS[--nTERS]; break; }
     rd_ter_gone(T);
     for (int k = 0; k < 8; k++) { ter_lay_free(&T->L[k]); free(T->G[k].px); }
-    for (int k = 0; k < T->cnx * T->cnz; k++) { free(T->ch[k].gr); free(T->ch[k].gf); free(T->ch[k].spx); }
+    for (int k = 0; k < T->cnx * T->cnz; k++) { free(T->ch[k].gr); free(T->ch[k].gf); free(T->ch[k].spx); free(T->ch[k].npx); }
     free(T->h); free(T->n); free(T->paint); free(T->splat); free(T->gtint); free(T->gsc); free(T->ch); free(T);
 }
 static inline float H(const Terra *T, int i, int j) { if (i < 0) i = 0; if (j < 0) j = 0; if (i >= T->nx) i = T->nx - 1; if (j >= T->nz) j = T->nz - 1; return T->h[(size_t)j * T->nx + i]; }

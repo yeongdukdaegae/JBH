@@ -2244,7 +2244,7 @@ static int wakCall(Node *c, Env *env, const char *n) {
     }
     RT(c, "wakppuBall 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }
-static int JOOK_ROT, JOOK_HID; int gfx_jook_rot(void) { return JOOK_ROT; }
+static int JOOK_ROT, JOOK_HID = 1; int gfx_jook_rot(void) { return JOOK_ROT; }
 int BOX_VIS; static int boxOn; static double boxGrav = 1, boxLast;
 #define BOX_G 9.8
 /* 돌림 행렬 (render.c 와 같은 차례: 크기 → Z → X → Y) · 세계 = R × 모델 · R[행 * 3 + 열] */
@@ -5929,7 +5929,7 @@ static Obj *bodyPut(Node *c, Env *env, const char *id, const double *ctr) {
 }
 static int boxCall(Node *c, Env *env, const char *n) {
     if (IS("setArcadePhysics")) { ARCADE = 1; return S_OK; }
-    if (IS("setOccludedStatic")) { JOOK_HID = evn(c->args.v[0], env) != 0; if (!JOOK_HID) FOR_OBJ(o) if (o->kind == OK_M3D && o->m3) o->m3->bhid = 0; return S_OK; }   /* (0.10.1) 카메라에서 벽 · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 (움직이는 몸끼리는 건너뜀 · 처음 끔) */   /* 유체 · 부피 · 바람 · 파열이 콜라이더에 주는 힘을 끔 (프로그램 전체) */
+    if (IS("setOccludedStatic")) { JOOK_HID = evn(c->args.v[0], env) != 0; if (!JOOK_HID) FOR_OBJ(o) if (o->kind == OK_M3D && o->m3) o->m3->bhid = 0; return S_OK; }   /* (0.10.1) 카메라에서 벽 · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 (움직이는 몸끼리는 건너뜀 · 처음 켬) */   /* 유체 · 부피 · 바람 · 파열이 콜라이더에 주는 힘을 끔 (프로그램 전체) */
     if (IS("setGravity")) { boxGrav = numArg(c->args.v[0], env); return S_OK; }
     if (IS("enableColRot")) { JOOK_ROT = evn(c->args.v[0], env) != 0; return S_OK; }   /* 모든 jook 몸의 회전 물리 켜기 · 끄기 (처음 끔) */
     if (IS("setBoxVisible")) { BOX_VIS = evn(c->args.v[0], env) != 0; redraw(); return S_OK; }
