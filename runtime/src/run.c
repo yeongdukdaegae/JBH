@@ -211,7 +211,23 @@ void rt_sleep_ms(double ms) {
 /* ---------- 환경 ---------- */
 static unsigned long ENV_ID;
 Env *env_new(Env *p) { Env *e = jb_calloc(sizeof(Env)); e->p = p; e->tk = p ? p->tk : NULL; e->id = ++ENV_ID; return e; }
-static void env_free(Env *e) { for (int i = 0; i < e->n; i++) { v_free(&e->s[i]->v); free(e->s[i]); } free(e->s); free(e->runEnvs); free(e); }
+static void env_free(Env *e) { for (int i = 0; i < e->n; i++) v_free(&e->s[i]->v); for (int i = 0; i < e->nalloc; i++) free(e->s[i]); free(e->s); free(e->runEnvs); free(e); }
+/* 환경 풀 (0.10.1 · 함수 부르기 · var 가 있는 블록) — 부를 때마다 calloc · free 하던 Env · Slot 을 스레드 (run) 마다 모아 두고 다시 씀
+ *   다시 쓸 때 새 id 를 받으므로 변수 자리 캐시 (cId) 는 예전 환경과 섞이지 않음 · 값은 돌려줄 때 모두 놓음 */
+static __thread Env *EPOOL; static __thread int EPOOL_N;
+static Env *env_take(Env *p) {
+    Env *e = EPOOL;
+    if (!e) return env_new(p);
+    EPOOL = e->p; EPOOL_N--;
+    e->p = p; e->tk = p ? p->tk : NULL; e->id = ++ENV_ID;
+    e->n = 0; e->hasSelf = 0; e->self = NULL; e->dc = NULL; e->nrun = 0;
+    return e;
+}
+static void env_give(Env *e) {
+    if (EPOOL_N >= 256 || e->cap > 64) { env_free(e); return; }
+    for (int i = 0; i < e->n; i++) v_free(&e->s[i]->v);
+    e->n = 0; e->p = EPOOL; EPOOL = e; EPOOL_N++;
+}
 Slot *env_get(Env *e, const char *n) {
     for (; e; e = e->p) for (int i = e->n - 1; i >= 0; i--) if (e->s[i]->name == n) return e->s[i];
     return NULL;
@@ -221,7 +237,9 @@ Slot *env_def(Env *e, const char *n, int ty, const int *dims, Value v) {
     Slot *s = env_own(e, n);
     if (s) { v_free(&s->v); s->ty = ty; s->v = v; return s; }
     if (e->n == e->cap) { e->cap = e->cap ? e->cap * 2 : 8; e->s = jb_realloc(e->s, sizeof(Slot*) * e->cap); }
-    s = jb_calloc(sizeof(Slot)); s->name = n; s->ty = ty; s->v = v; if (dims) { s->dims[0] = dims[0]; s->dims[1] = dims[1]; }
+    if (e->n < e->nalloc) { s = e->s[e->n]; memset(s, 0, sizeof *s); }   /* 풀에서 온 환경: 만들어 둔 칸 */
+    else { s = jb_calloc(sizeof(Slot)); e->nalloc++; }
+    s->name = n; s->ty = ty; s->v = v; if (dims) { s->dims[0] = dims[0]; s->dims[1] = dims[1]; }
     e->s[e->n++] = s; return s;
 }
 const char *env_self(Env *e) { for (; e; e = e->p) if (e->hasSelf) return e->self; return NULL; }
@@ -237,9 +255,15 @@ Slot *slot_of_slow(Info *info, const char *name, Env *env, Node *n) {
     if (info && info->kind == VK_PVAR) return gfx_pslot(name, env, n);
     /* 캐시: 같은 환경에서 변수 수가 그대로면 같은 자리 (바깥 환경은 안쪽이 도는 동안 멈춰 있어 새 변수가 생기지 않음) */
     if (n && n->cId == env->id && n->cN == env->n) return (Slot *)n->cSlot;
+    if (n && n->cIdx > 0 && n->cIdx <= env->n && env->s[n->cIdx - 1]->name == name) {   /* 맨 안쪽 환경의 같은 칸 (이름은 한 환경에 하나 → env_get 과 같은 답) */
+        Slot *s = env->s[n->cIdx - 1]; n->cId = env->id; n->cN = env->n; n->cSlot = s; return s;
+    }
     Slot *s = env_get(env, name);
     if (!s) RT(n, "변수 '%s' 을(를) 찾을 수 없습니다", name);
-    if (n) { n->cId = env->id; n->cN = env->n; n->cSlot = s; }
+    if (n) {
+        n->cId = env->id; n->cN = env->n; n->cSlot = s;
+        for (int i = 0; i < env->n; i++) if (env->s[i] == s) { n->cIdx = i + 1; break; }
+    }
     return s;
 }
 
@@ -936,7 +960,7 @@ int seq(NodeList *l, int i, Env *env) {
 int block(NodeList *l, Env *env) {
     if (!l->decl) { l->decl = 1; for (int i = 0; i < l->n; i++) if (l->v[i]->k == N_VAR && !l->v[i]->pub) { l->decl = 2; break; } }
     if (l->decl == 1) return seq(l, 0, env);
-    Env *b = env_new(env); int r = seq(l, 0, b); env_free(b); return r;
+    Env *b = env_take(env); int r = seq(l, 0, b); env_give(b); return r;
 }
 static int runIf(Node *s, Env *env) {
     for (;;) {
@@ -1072,14 +1096,14 @@ int exec(Node *s, Env *env) {
         else if (s->target == M_USER) {
             Node *def = s->tdef; Dc *dc = dcOf(env);
             if (dc->n >= 200) RT(s, "함수 호출이 너무 깊습니다 (무한 재귀?)");
-            Env *fenv = env_new(s->tmod->isLib ? lib_env(s->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = env->tk;   /* .jb 의 func 는 그 파일 (그 오브젝트) 의 변수 위에서 */
+            Env *fenv = env_take(s->tmod->isLib ? lib_env(s->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = env->tk;   /* .jb 의 func 는 그 파일 (그 오브젝트) 의 변수 위에서 */
             for (int i = 0; i < def->nparams; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(chkd(ev(s->args.v[i], env), s->args.v[i]), def->params[i].ty, def->params[i].dims));
             dc->n++;
             r = seq(&def->body, 0, fenv);
             dc->n--;
             if (r == S_RET) { v_free(&C.ret); r = S_OK; }
             if (r == S_GOTO) jb_fail(C.gotoFile, C.gotoAt, "goTo(%d): %d번째 줄의 문장을 찾을 수 없습니다 — 지금 있는 블록이나 그 바깥 블록의 문장으로만 갈 수 있습니다 (안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감)", C.gotoLine, C.gotoLine);
-            env_free(fenv);
+            env_give(fenv);
         }
         else if (s->target == M_METH) r = methCall(s, env, NULL);
         else if (s->target == M_BELONG) r = gfx_belong(s, env);
@@ -1124,7 +1148,7 @@ static Value callValue(Node *c, Env *env) {
     Node *def = c->tdef; Dc *dc = dcOf(env);
     if (dc->n >= 200) RT(c, "함수 호출이 너무 깊습니다 (무한 재귀?)");
     if (c->target == M_METH) { Value out; methCall(c, env, &out); return out; }
-    Env *fenv = env_new(c->tmod->isLib ? lib_env(c->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = NULL;
+    Env *fenv = env_take(c->tmod->isLib ? lib_env(c->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = NULL;
     for (int i = 0; i < def->nparams; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(chkd(ev(c->args.v[i], env), c->args.v[i]), def->params[i].ty, def->params[i].dims));
     const char *prevSelf = C.selfNow;
     dc->n++;
@@ -1139,7 +1163,7 @@ static Value callValue(Node *c, Env *env) {
         out = dflt(def->retTy, def->retDims);
     }
     C.ret = v_num(0);
-    env_free(fenv);
+    env_give(fenv);
     return out;
 }
 
