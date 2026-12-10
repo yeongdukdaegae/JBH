@@ -865,6 +865,7 @@ static void slice(void) {
     }
     if (rt_mono() - C.sliceT > 4) gil_yield();
 }
+void jbc_slice(void) { slice(); }   /* 컴파일된 함수 (cgen.c) 의 반복 — 8초 감시 */
 int rt_frozen_env(Tk *tk, Env *env);
 /* ---- 디버거 (--debug · JawBreaker Dev.) — 웹 판의 makeDbg 와 같은 규칙
  *   표준 입력: 시작 전에 "bp <파일> <줄>" … 다음 "go" · 멈춘 뒤 "run" · "over" · "into" · "out" · "stop" · 언제든 "bp" · "unbp" · "clear"
@@ -1148,6 +1149,17 @@ static Value callValue(Node *c, Env *env) {
     Node *def = c->tdef; Dc *dc = dcOf(env);
     if (dc->n >= 200) RT(c, "함수 호출이 너무 깊습니다 (무한 재귀?)");
     if (c->target == M_METH) { Value out; methCall(c, env, &out); return out; }
+    if (def->cfn) {   /* 컴파일된 함수 (cgen.c) — 인자 · 깊이 · 8초 감시는 아래와 같게 */
+        double sa[16], *a = def->nparams > 16 ? jb_alloc(sizeof(double) * def->nparams) : sa;
+        for (int i = 0; i < def->nparams; i++) { Value v = dcoD(chkd(ev(c->args.v[i], env), c->args.v[i]), def->params[i].ty, def->params[i].dims); a[i] = v.k == V_NUM ? v.u.n : 0; v_free(&v); }
+        dc->n++;
+        if (C.sync++ == 0) { C.syncNode = c; C.syncStart = perf_now(); }
+        extern __thread int *JBC_DN; int *pdn = JBC_DN; JBC_DN = &dc->n;
+        double r = ((double (*)(const double *))def->cfn)(a);
+        JBC_DN = pdn; dc->n--; C.sync--;
+        if (a != sa) free(a);
+        return v_num(r);
+    }
     Env *fenv = env_take(c->tmod->isLib ? lib_env(c->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = NULL;
     for (int i = 0; i < def->nparams; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(chkd(ev(c->args.v[i], env), c->args.v[i]), def->params[i].ty, def->params[i].dims));
     const char *prevSelf = C.selfNow;

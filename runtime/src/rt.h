@@ -55,6 +55,7 @@ typedef struct {
 } Ctl;
 extern __thread Ctl C;
 
+int cgen_write(const char *path); void cgen_link(void);   /* cgen.c — 컴파일러 1단계 */
 #define RT(n, ...) jb_fail((n)->file, (n)->line, __VA_ARGS__)
 Value ev(Node *e, Env *env);
 Value *ev_ref(Node *e, Env *env);         /* 복사하지 않고 읽음 (없으면 NULL) */
