@@ -1506,6 +1506,39 @@ static int cfnRegen(const char *pd, const char *gen, const char *mainArg) {
     free(x); free(y); free(cf); free(nf); return !same;
 }
 static unsigned cfnHash(const char *p) { size_t n; unsigned char *b = readAll(p, &n); unsigned h = 2166136261u; for (size_t i = 0; b && i < n; i++) { h ^= b[i]; h *= 16777619u; } free(b); return h; }
+/* (0.10.1) 프로젝트 아이콘: project.jbs 의  icon = 폴더/그림.png (또는 .ico)  — 프로젝트 폴더 안의 파일 · 없으면 예전처럼 icon.ico (EXE) · icon.png (HTML · APK)
+ *   kind 0 = ICO 가 필요 (EXE: PNG 면 PNG 를 담은 ICO 로 감쌈 · Windows Vista 이후) · 1 = PNG 가 필요 (APK: ICO 면 안의 PNG 칸을 꺼냄) · 2 = 아무거나 (HTML 파비콘) · *isPng = 돌려준 것이 PNG 인지 · *from = 쓴 파일 (안내용) */
+static int pngWH(const unsigned char *b, size_t n, int *w, int *h) { if (n < 24 || memcmp(b, "\x89PNG", 4)) return 0; *w = b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]; *h = b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]; return 1; }
+static int isIco(const unsigned char *b, size_t n) { return n >= 6 && !b[0] && !b[1] && b[2] == 1 && !b[3]; }
+static char *projField(const char *pd, const char *key);
+static unsigned char *projIcon(const char *pd, int kind, size_t *len, int *isPng, char **from) {
+    char *f = projField(pd, "icon"); unsigned char *b = NULL; size_t n = 0; *isPng = 0; *from = NULL;
+    if (f && *f) {
+        if (strstr(f, "..") || f[0] == '/' || f[0] == '\\' || strchr(f, ':')) die("project.jbs 의 icon 은 프로젝트 폴더 안의 파일입니다 (받은 값: %s)", f);
+        char *ip = fmtdup("%s/%s", pd, f); b = readAll(ip, &n); free(ip);
+        if (!b) die("project.jbs 의 icon 파일이 없습니다: %s", f);
+        int w, h; if (!pngWH(b, n, &w, &h) && !isIco(b, n)) die("아이콘은 PNG 나 ICO 그림만 씁니다: %s", f);
+        *from = f;
+    } else {
+        free(f); const char *nm = kind == 0 ? "icon.ico" : "icon.png"; char *ip = fmtdup("%s/%s", pd, nm); b = readAll(ip, &n); free(ip);
+        if (!b) return NULL; *from = xdup(nm);
+    }
+    int w, h, png = pngWH(b, n, &w, &h);
+    if (kind == 0 && png) {   /* PNG → ICO (PNG 칸 하나 · 256 이상은 0 = 256) */
+        unsigned char *o = malloc(n + 22); if (!o) die("메모리가 모자랍니다");
+        memset(o, 0, 22); o[2] = 1; o[4] = 1; o[6] = (unsigned char)(w >= 256 ? 0 : w); o[7] = (unsigned char)(h >= 256 ? 0 : h); o[10] = 1; o[12] = 32;
+        o[14] = (unsigned char)(n & 255); o[15] = (unsigned char)(n >> 8 & 255); o[16] = (unsigned char)(n >> 16 & 255); o[17] = (unsigned char)(n >> 24 & 255); o[18] = 22;
+        memcpy(o + 22, b, n); free(b); *len = n + 22; return o;
+    }
+    if (kind == 1 && !png) {   /* ICO → 안의 가장 큰 PNG 칸 */
+        int cnt = b[4] | b[5] << 8; size_t bo = 0, bn = 0; int bw = -1;
+        for (int i = 0; i < cnt && 6 + 16 * (size_t)(i + 1) <= n; i++) { const unsigned char *e = b + 6 + 16 * i; size_t sz = e[8] | e[9] << 8 | e[10] << 16 | (size_t)e[11] << 24, of = e[12] | e[13] << 8 | e[14] << 16 | (size_t)e[15] << 24; int ew = e[0] ? e[0] : 256;
+            if (of + sz <= n && sz > 8 && !memcmp(b + of, "\x89PNG", 4) && ew > bw) { bw = ew; bo = of; bn = sz; } }
+        if (bw < 0) { printf("  ⚠ %s 에 PNG 칸이 없어 APK 는 기본 아이콘을 씁니다 (PNG 로 된 아이콘을 쓰십시오)\n", *from); free(b); return NULL; }
+        unsigned char *o = malloc(bn); memcpy(o, b + bo, bn); free(b); *len = bn; *isPng = 1; return o;
+    }
+    *isPng = png; *len = n; return b;
+}
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
     char *home = homeDir(), *sdk = sdkDir();
@@ -1593,16 +1626,16 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     /* 아이콘 · 고해상도 화면 설정 (리소스 · Windows 만): 프로젝트 폴더에 icon.ico 가 있으면 그것을, 없으면 기본 아이콘 */
     char *rcarg = xdup("");
     if (TARGET == TG_WIN) {
-        char *mf = fmtdup("%s/win/app.manifest", rt), *di = fmtdup("%s/win/icon.ico", rt), *pi = fmtdup("%s/icon.ico", pd);
-        const char *ic = isFile(pi) ? pi : di; size_t ml, il;
-        unsigned char *mb = isFile(mf) ? readAll(mf, &ml) : NULL, *ib = isFile(ic) ? readAll(ic, &il) : NULL;
+        char *mf = fmtdup("%s/win/app.manifest", rt), *di = fmtdup("%s/win/icon.ico", rt), *pi = NULL;
+        size_t ml, il; int ipng; unsigned char *mb = isFile(mf) ? readAll(mf, &ml) : NULL, *ib = projIcon(pd, 0, &il, &ipng, &pi);   /* (0.10.1) project.jbs 의 icon = … (PNG · ICO) · 없으면 icon.ico */
+        const char *ic = ib ? pi : di; if (!ib && isFile(di)) ib = readAll(di, &il);
         if (mb && ib) {
-            if (il < 6 || ib[0] || ib[1] || ib[2] != 1 || ib[3]) die("아이콘 파일이 .ico 형식이 아닙니다: %s", ic);
+            if (!isIco(ib, il)) die("아이콘 파일이 .ico 형식이 아닙니다: %s", ic);
             char *p1 = fmtdup("%s/app.manifest", bd), *p2 = fmtdup("%s/icon.ico", bd), *p3 = fmtdup("%s/app.rc", bd);
             const char *rc = "1 24 \"app.manifest\"\n1 ICON \"icon.ico\"\n";
             writeAll(p1, mb, ml); writeAll(p2, ib, il); writeAll(p3, rc, strlen(rc));
             free(rcarg); rcarg = fmtdup(" \"%s\"", p3);
-            printf("  아이콘: %s\n", ic == pi ? "프로젝트의 icon.ico" : "기본 아이콘");
+            if (pi) printf("  아이콘: 프로젝트의 %s\n", pi); else printf("  아이콘: 기본 아이콘\n");
         } else printf("  ⚠ 아이콘 · 화면 설정 파일이 없어 넣지 않았습니다 (%s/win) — JDH 를 다시 설치해 주세요\n", rt);
     }
     remove(out);
@@ -2125,10 +2158,10 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
     if (netOut) *netOut = net.n > 0;
     if (grantOut) *grantOut = grant.n > 0;
     {   /* (0.10.0) 프로젝트 아이콘 (icon.png · Dev. 의 「프로젝트 아이콘」) → 파비콘 */
-        char *ip = fmtdup("%s/icon.png", pd); size_t il; unsigned char *ib = readAll(ip, &il); free(ip);
-        char *tc = ib && il > 8 && !memcmp(ib, "\x89PNG", 4) ? strstr(html.s, "</title>") : NULL;
+        size_t il; int ipng; char *ifrom = NULL; unsigned char *ib = projIcon(pd, 2, &il, &ipng, &ifrom); free(ifrom);   /* (0.10.1) project.jbs 의 icon = … (PNG · ICO) · 없으면 icon.png */
+        char *tc = ib ? strstr(html.s, "</title>") : NULL;
         if (tc) { char *e64 = b64(ib, il); Sb h4 = {0}; tc += 8; char keep = *tc; *tc = 0; sbStr(&h4, html.s); *tc = keep;
-            sbStr(&h4, "<link rel=\"icon\" type=\"image/png\" href=\"data:image/png;base64,"); sbStr(&h4, e64); sbStr(&h4, "\">"); sbStr(&h4, tc); free(html.s); html = h4; free(e64); }
+            sbStr(&h4, ipng ? "<link rel=\"icon\" type=\"image/png\" href=\"data:image/png;base64," : "<link rel=\"icon\" type=\"image/x-icon\" href=\"data:image/x-icon;base64,"); sbStr(&h4, e64); sbStr(&h4, "\">"); sbStr(&h4, tc); free(html.s); html = h4; free(e64); }
         free(ib);
     }
     free(tpl); free(js.s); free(esc.s); free(grant.s); free(net.s);
@@ -2872,9 +2905,10 @@ static int cmdBuildApk(const char *projArg, ApkOpt *o) {
         char *ip = fmtdup("%s/%s", pd, o->icon); icon = readAll(ip, &iconN); free(ip);
         if (!icon) die("아이콘 그림이 없습니다: %s", o->icon);
         if (iconN < 8 || memcmp(icon, "\x89PNG", 4)) die("아이콘은 PNG 그림만 씁니다: %s", o->icon);
-    } else {   /* (0.10.0) --icon 이 없으면 프로젝트 아이콘 (icon.png) */
-        char *ip = fmtdup("%s/icon.png", pd); icon = readAll(ip, &iconN); free(ip);
-        if (icon && (iconN < 8 || memcmp(icon, "\x89PNG", 4))) { free(icon); icon = NULL; }
+    } else {   /* (0.10.0) --icon 이 없으면 프로젝트 아이콘 — (0.10.1) project.jbs 의 icon = … (PNG · ICO 안의 PNG) · 없으면 icon.png */
+        int ipng; char *ifrom = NULL; icon = projIcon(pd, 1, &iconN, &ipng, &ifrom);
+        if (icon && !ipng) { free(icon); icon = NULL; }
+        if (icon) printf("  아이콘: 프로젝트의 %s\n", ifrom); free(ifrom);
     }
     int nf, net, grant; Sb html = gameHtml(pd, o->lang, o->ram, &nf, &net, &grant);
     if (!net && (codeConnects(pd) || codeUsesLocmitt(pd))) net = 1;   /* zer.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */

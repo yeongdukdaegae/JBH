@@ -1,5 +1,6 @@
 0.10.1
 Added
+· Build icon: icon = <file> in project.jbs (a PNG · ICO inside the project folder) is used by jdh build exe · html · apk (EXE wraps a PNG into an ICO · APK takes the largest PNG of an ICO) · the editor icon is redrawn from an SVG (win/jdh.svg)
 · New icon for the editor (JawBreaker Dev.), jdh and the installer (blue ring with a white dot · hand-drawn)
 · Text objects: up to 96 previously drawn text images are kept and reused when the same text comes back (repeating text such as FPS numbers or status labels) · the train example no longer shows the minimum FPS
 · Terrain texture baking about 15 % faster (91 → 78 ns per texel): side projections of slopes are skipped when their share is under 0.4 % · one mip level is read when the blend is at either end · image difference at most 1/255

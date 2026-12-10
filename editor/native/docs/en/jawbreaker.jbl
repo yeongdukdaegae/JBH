@@ -12,6 +12,8 @@
 //   jbs 1              (first line, required)
 //   name = Name
 //   main = main.jb     ▶ the file Run starts
+//   icon = art/icon.png  (optional) icon of EXE · HTML · APK builds — a PNG or ICO inside the project folder
+//                      without it: icon.ico (EXE) · icon.png (HTML · APK) · else the default icon
 //
 // ── Code files (.jb) ───────────────────
 //   Use jawbreaker call jaw;     use a library id under an alias

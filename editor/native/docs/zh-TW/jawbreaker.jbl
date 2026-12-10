@@ -12,6 +12,8 @@
 //   jbs 1              (第一行，必需)
 //   name = 名稱
 //   main = main.jb     ▶ 執行的預設檔案
+//   icon = art/icon.png  (選用) EXE · HTML · APK 建置的圖示 — 專案資料夾內的 PNG 或 ICO
+//                      未設定時用 icon.ico (EXE) · icon.png (HTML · APK) · 都沒有則用預設圖示
 //
 // ── 程式碼檔案 (.jb) ───────────────────
 //   Use jawbreaker call jaw;     用別名使用函式庫 id

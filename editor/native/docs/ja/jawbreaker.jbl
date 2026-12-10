@@ -12,6 +12,8 @@
 //   jbs 1              (1 行目、必須)
 //   name = 名前
 //   main = main.jb     ▶ 実行する基本ファイル
+//   icon = art/icon.png  (任意) EXE · HTML · APK ビルドのアイコン — プロジェクトフォルダ内の PNG または ICO
+//                      ない場合は icon.ico (EXE) · icon.png (HTML · APK) · それもなければ既定のアイコン
 //
 // ── コードファイル (.jb) ───────────────
 //   Use jawbreaker call jaw;     ライブラリ id をエイリアスで使う

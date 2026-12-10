@@ -12,6 +12,8 @@
 //   jbs 1              (첫 줄, 필수)
 //   name = 이름
 //   main = main.jb     ▶ 실행할 기본 파일
+//   icon = art/icon.png  (선택) EXE · HTML · APK 빌드 아이콘 — 프로젝트 폴더 안의 PNG 또는 ICO
+//                      없으면 icon.ico (EXE) · icon.png (HTML · APK) · 그것도 없으면 기본 아이콘
 //
 // ── 코드 파일 (.jb) ────────────────────
 //   Use jawbreaker call jaw;     라이브러리 id 를 별칭으로 사용
