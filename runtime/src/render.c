@@ -2338,7 +2338,7 @@ static long TER_FRAME; static long TER_BUDGET;
 void rd_ter_gone_grass(TerGrass *g) { if (g->tex) SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; for (int k = 0; k < 3; k++) { if (g->texL[k]) SDL_DestroyTexture((SDL_Texture *)g->texL[k]); g->texL[k] = NULL; } }
 static void rd_ter_fb_free(Terra *T);
 void rd_ter_gone(Terra *T) { rd_ter_fb_free(T); for (int k = 0; k < T->cnx * T->cnz; k++) { if (T->ch[k].rb) rtDel(T->ch[k].rb); T->ch[k].rb = 0; for (int g = 0; g < 8; g++) { if (T->ch[k].grb[g]) rtDel(T->ch[k].grb[g]); T->ch[k].grb[g] = 0; T->ch[k].grn[g] = 0; } T->ch[k].grk = 0; if (T->ch[k].tex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].tex); T->ch[k].tex = NULL; if (T->ch[k].otex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].otex); T->ch[k].otex = NULL; if (T->ch[k].ntex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].ntex); T->ch[k].ntex = NULL; free(T->ch[k].npx); T->ch[k].npx = NULL; } for (int g = 0; g < 8; g++) { if (T->G[g].tex) SDL_DestroyTexture((SDL_Texture *)T->G[g].tex); T->G[g].tex = NULL; } }
-#define GGEN_MS 2.0
+static double GGEN_MS = 2.0;   /* (0.10.1) 프레임에 여유가 없으면 줄임 (frPressure) */
 static double R3P[4], GPF[3];   /* GPF = 그리기 앞 (지우기 · 목록 · 시야) · 3D 뒤 (2D · UI) */   /* JDH_FRAMELOG: 3D CPU 나눔 — 0 준비 (빛 · 붙박이 목록 · 동굴) · 1 격자 고르기 · 2 물체 돌기 · 3 층 */
 static double SPK[4]; static long SPKN[4]; static double TT[6];   /* JDH_CPULOG: 0 rtBuild · 1 굽기 준비 · 2 terTex · 3 붙박이 메쉬 · 4 풀 · 5 먼 묶음 */   /* JDH_R3_STATS 끊김 분석: 0 굽기 · 1 풀 만들기 · 2 먼 풀색 · 3 그림 나무 */
 #define TER_FADE 350.0   /* ms — 조각 텍스쳐의 해상도가 바뀔 때 (흐림 ↔ 선명) 옛 그림에서 새 그림으로 서서히 (툭 바뀌어 거슬리지 않게 · GL 붙박이 지형) */
@@ -3217,6 +3217,20 @@ static int sgFrame(DrawList *dl, double frNW, double frNH) {
 #ifdef JB_WASM
 static double RT_FLR[8];   /* wasm: 그리기 밖 시간 나눔 없음 (JDH_FRAMELOG 는 네이티브) */
 #endif
+/* (0.10.1 · 사용자: 「163 유지 · 가끔 120」) 지난 프레임이 화면 주기 (모니터 주사율) 를 25 % 넘기면 다음 30 프레임은 지형 그림 올리기 · 풀 만들기 몫을 1/4 로
+   (밀린 일은 여유가 생긴 프레임에 · 한 번 놓친 프레임 뒤에 또 몰아서 하다 연달아 놓치던 것) · JDH_NOPRESS=1 끔 */
+static int FR_PRESS;
+static void frPressure(void) {
+    static double last, per = 1000.0 / 60; static int off = -1, chk; if (off < 0) off = getenv("JDH_NOPRESS") != NULL;
+    if (off) { FR_PRESS = 0; return; }
+#ifndef JB_WASM
+    if (win && (chk++ % 240) == 0) { SDL_DisplayMode dm; if (SDL_GetWindowDisplayMode(win, &dm) == 0 && dm.refresh_rate > 0) per = 1000.0 / dm.refresh_rate; }
+#else
+    (void)chk;
+#endif
+    double now = perf_now(), dt = last ? now - last : 0; last = now;
+    if (dt > per * 1.25 && dt < 1000) FR_PRESS = 30; else if (FR_PRESS) FR_PRESS--;
+}
 static void render3dIn(DrawList *dl) {
     if (!gfx_oje()) return;
     { if (LODB < 0) { const char *e = getenv("JDH_LODBUD"); LODB = e ? atol(e) : -2; } long bud = LODB == -2 ? (GLON ? 600000 : 150000) : LODB;   /* 개체 한도 (꼭짓점 · 지난 프레임) */
@@ -3228,7 +3242,7 @@ static void render3dIn(DrawList *dl) {
     cross3(C3F, up, C3R); if (dot3(C3R, C3R) < 1e-12) { double z[3] = {0, 0, -1}; cross3(C3F, z, C3R); } norm3(C3R); cross3(C3R, C3F, C3U);
     if (CAM3.roll != 0) { double r = CAM3.roll * D2R, cr = cos(r), sr = sin(r); for (int q = 0; q < 3; q++) { double R = C3R[q], U = C3U[q]; C3R[q] = R * cr + U * sr; C3U[q] = U * cr - R * sr; } }   /* YunMint rotateCam 의 z */
     C3f = (h / 2.0) / tan(CAM3.fov * D2R / 2);
-    nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; nRHO = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 640L * 640; TER_STG = TER_STG_MAX;   /* (0.10.1) 한 프레임에 굽는 양을 나눔 (새 지형에 들어설 때 한 번에 몰려 끊기지 않게) */
+    nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; nRHO = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 640L * 640; frPressure(); TER_STG = FR_PRESS ? TER_STG_MAX / 4 : TER_STG_MAX; GGEN_MS = FR_PRESS ? 0.5 : 2.0;   /* (0.10.1) 한 프레임에 굽는 양을 나눔 (새 지형에 들어설 때 한 번에 몰려 끊기지 않게) */
     hexRGB(bgNow, &EXF[0], &EXF[1], &EXF[2]);
     { extern int flu_waters(double (*w)[9], const Model3 **md, int max); nWAT = flu_waters(WAT, WMD, 8); WUND = -1;
       for (int k = 0; k < nWAT && WUND < 0; k++) if (C3E[0] >= WAT[k][0] && C3E[0] <= WAT[k][1] && C3E[2] >= WAT[k][2] && C3E[2] <= WAT[k][3] && C3E[1] < WAT[k][4]) WUND = k;

@@ -1,5 +1,6 @@
 0.10.1
 Added
+· Hitches: when the last frame overran the monitor period by 25 %, terrain texture uploads and grass generation get a quarter of their budget for the next 30 frames (catching up right after a miss used to cause more misses)
 · JawBreaker Dev. memory: the Styler plugin no longer reserves 2.6 MB (large static arrays) just by being enabled — allocated on first draw
 · Hitches: the drawing thread runs slightly higher and terrain baking · worker threads slightly lower (workers filling every core made Windows pause drawing for 15–30 ms) · JawBreaker Dev. log limit 400k → 200k characters (memory)
 · 3D optimisation (GPU): mipmaps of large terrain textures are built on the CPU and uploaded in strips with the image (the GPU used to build them all at once in the frame the upload finished) · upload per frame 1 MB → 384 KB
