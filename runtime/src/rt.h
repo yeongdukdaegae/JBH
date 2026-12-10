@@ -21,7 +21,7 @@ void rt_wait_tick(void);             /* 다음 내부 틱 (4ms) 까지 쉼 */
 void rt_wait_frame(void);            /* 다음 화면 프레임까지 쉼 */
 void rt_sleep_ms(double ms);         /* 최대 ms 쉼 */
 void rt_tick_signal(void);
-void rt_frame_signal(void);
+void rt_frame_signal(void); void rt_frame_settle(double maxMs);
 extern volatile long RT_FRAME;       /* 화면 프레임 번호 (fN) */
 
 /* ---------- 실행 ---------- */
@@ -55,6 +55,12 @@ typedef struct {
 } Ctl;
 extern __thread Ctl C;
 
+#if defined(__wasm__) || defined(__EMSCRIPTEN__)
+#define JB_TLS
+#else
+#define JB_TLS _Thread_local   /* 스레드마다 따로 (그림자 광선 캐시 등) */
+#endif
+void jb_pfor(int n, void (*fn)(void *, int, int), void *cx, int mn);   /* gfx.c 일꾼 스레드로 [0, n) 나눠 돌림 · mn 보다 적으면 한 스레드 */
 #define RT(n, ...) jb_fail((n)->file, (n)->line, __VA_ARGS__)
 Value ev(Node *e, Env *env);
 Value *ev_ref(Node *e, Env *env);         /* 복사하지 않고 읽음 (없으면 NULL) */
@@ -89,11 +95,88 @@ const char *pg_bg(void); const char *pg_fg(void); const char *pg_title(void); co
 int pg_canvas(int *w, int *h); void pg_click(const char *id);
 Value wak_query(Node *e, Env *env);   /* wak.getVunerable([x, y, z], "id") */
 Value flu_query(Node *e, Env *env);   /* fl.count("id") (Fluwery) */
+Value ter_query(Node *e, Env *env);   /* (0.10.1) tra.heightAt · slopeAt (Terra) */
 Value kef_query(Node *e, Env *env);   /* kef.event("id") (KefRame) */
 Value sfk_query(Node *e, Env *env);   /* sf.density("id", 자리) · sf.total("id") (SteamFunk) */
 /* SteamFunk (기체 · 격자): render.c 가 읽는 부분 — 칸 가운데 i 의 세계 자리 = lo + (i + 0.5) × cs · 2D 는 N[2] = 1 */
 typedef struct Gas { const char *id; struct Obj *o; int dim, N[3]; double cs, lo[3], opac; float *d, *T; char color[8], hot[8]; int hasHot; void *tex; unsigned char *px; int dirty; const unsigned char *sol; } Gas;   /* sol = 몸에 막힌 칸 (그리기: 표면까지 기체를 채움) */
 void rd_gas_gone(struct Gas *g);   /* render.c: 기체 텍스쳐를 놓음 */
+/* Terra (0.10.1 · Use Terra call tra; · obJector 하위 · 지형 · terra.c): 높이 격자 (꼭짓점 nx × nz · 세계 단위 높이 = 바닥에서) + 겹 (텍스쳐 8개까지 · 높이/경사 규칙 · 스플랫 맵 · 칠하기)
+ *   그림 = render.c 가 32 칸 조각마다 거리에 맞춘 LOD + 치마 (틈 가림) · 조각 텍스쳐는 겹을 미리 섞어 구움 (SDL 2 는 UV 반복 · 여러 겹 한 번에가 없음) · 충돌 = jook (gfx.c) */
+#define TER_CH 32
+#define TER_MAXV 1025      /* 한 변의 꼭짓점 수 한도 기본값 (tra.setTerrainLimit 로 17 ~ TER_LIMMAX) */
+#define TER_LIMMAX 4097
+extern int TER_LIM;
+typedef struct TerLay { const char *img; unsigned char *px; int w, h, tried; unsigned char *mp[12]; int mw[12], mh[12], nm; double tile; int rule; double h0, h1, s0, s1; } TerLay;
+void ter_lay_free(TerLay *L);
+typedef struct TerChunk { int ver; float ymin, ymax; void *tex; int bver, bres, seen; float *gr; int ngr, gver, ggen; float gfr; unsigned char *gf; int gfver, gfgen; unsigned rb; int rbn; unsigned rbk; void *otex; double fade0; unsigned grb[8]; int grn[8]; float grh[8]; unsigned grk; unsigned char *spx; int sres; } TerChunk;   /* (0.10.1) spx = 작은 (≤ 64) 구운 그림 사본 (먼 조각 묶음 그림을 이어 붙일 때) */   /* (0.10.1) gr = 풀 포기 (TER_GRF 개씩) · gver · ggen = 만든 때의 ver · 풀 판 */   /* ver = 데이터가 바뀔 때마다 + 1 · tex · bver · bres = render.c 가 구운 텍스쳐 */
+typedef struct TerGrass { int layer; const char *img; unsigned char *px; int w, h, tried; void *tex; void *texL[3]; double dens, h0, h1; unsigned char tint[3]; int tset; float avg[3]; int avgok; } TerGrass;   /* tint = setGrassColor (tset 0 = 흰색 = 그림 그대로) */   /* (0.10.1) 풀 — 겹 layer 의 몫만큼 자람 · img "" = 기본 풀잎 그림 · dens = 1 제곱 단위마다 포기 수 · 높이 h0 ~ h1 */
+#define TER_GRF 11   /* 풀 포기 하나 = x y z 높이 cos sin 판 번호 흔들림 위상 · 차례 (0 ~ 1 · 멀면 앞쪽 몫만 그림) · (0.10.1) 벽 기울기 tx tz (벽면 바깥쪽 · 키에 곱함) */
+typedef struct Terra { const char *id; struct Obj *o; int nx, nz; double lo[3], ext[3], dx, dz; float *h; float (*n)[3]; unsigned char *paint; TerLay L[8]; int nl; unsigned char *splat; int sw, sh; int cnx, cnz; TerChunk *ch; char color[8];
+    TerGrass G[8]; int ng, gver, gmod; double gwind[2], gwk, grange, gr0, gdem; long gfr; unsigned char *gtint; float *gsc; unsigned char *hole; int *hch; void *fb; int nfb; } Terra;   /* (0.10.1) fb = 먼 조각 묶음 (render.c) */   /* (0.10.1) hole = 동굴 입구 (칸마다 1 = 그리지 않음 · 동굴 메쉬가 대신) · hch = 조각마다 구멍 칸 수 */   /* gtint = tintGrass (꼭짓점마다 RGB + 몫) · gsc = scaleGrass (꼭짓점마다 키 배율 · 처음 1) */
+extern Terra **TERS; extern int nTERS;
+Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int nz);
+void ter_free(Terra *T);
+int ter_png(Terra *T, const unsigned char *b, size_t len);         /* 회색 높이 그림 → 높이 (그림 크기 = 격자 · 1025 넘으면 줄임) — 0 = 읽지 못함 */
+void ter_noise(Terra *T, int seed, double rough);
+void ter_dirty(Terra *T, int i0, int j0, int i1, int j1);          /* 법선 · 조각 범위 다시 · 텍스쳐 다시 굽기 */
+int ter_at(const Terra *T, double x, double z, double *y, double *n);   /* 세계 x · z 의 높이 (세계 y) · 법선 — 밖이면 0 */
+void ter_raise(Terra *T, double x, double z, double r, double amt);
+void ter_flatten(Terra *T, double x, double z, double r, double y);
+void ter_smooth(Terra *T, double x, double z, double r, double k);
+void ter_set(Terra *T, double x, double z, double y);
+void ter_paint(Terra *T, int L, double x, double z, double r, double k);
+void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out);   /* 조각 텍스쳐 (RGBA · res × res) */
+void ter_bake_prep(Terra *T); void ter_bake_pause(void); void ter_bake_resume(void); void ter_bake_step(double ms);
+int ter_bake_poll(Terra *T, int k, int res, int ver, unsigned char **px, int *rres, int *rver);   /* 뒤 스레드 굽기 */
+int ter_occluded(const Terra *T, const double *eye, const double *p);    /* 눈 → p 사이를 지형이 가림 */
+int ter_save_png(const Terra *T, const char *path, int splat);           /* (ModelList) 높이 / 칠한 겹 그림 저장 */
+int ter_png_size(const unsigned char *b, size_t len, int *w, int *h);
+/* (0.10.1) Terra 동굴 (cave.c) — 희소 16³ 조각 · 파낸 값 c (양수 = 공기) · 메쉬 · 하늘빛 · 지형 구멍 */
+typedef struct CaveCh { int ci, cj, ck; float *c; unsigned char *sky; int dirty; const char *oid; int skymax; } CaveCh;
+typedef struct Cave { const char *id; Terra *T; double cs, far; CaveCh **ch; int nch, capch; int *ht; int hcap; CaveCh *last; const char *tex[3]; double tile[3]; int ver; int solid; double bc[3], bh[3], lo; double (*rooms)[6]; int nrooms, croom; } Cave;   /* (0.10.1) solid = 지형 없는 바위 덩어리 (가운데 bc · 반 크기 bh 안이 바위) · lo = 덧붙인 바위의 가장 낮은 값 (−12 칸) · rooms = 큰 방 [x, y, z, rx, ry, rz] (cave.<id>.rooms) */   /* tex/tile: 0 벽 · 1 바닥 · 2 천장 */
+typedef double (*CaveSd)(const void *u, const double *p);   /* 모양 안 = 양수 (겉까지 거리쯤) */
+#define OPX_MAX 64   /* (0.10.1) optix 빛 (opx.setLight) — 점광 · 방향광 (원뿔) · 동굴 바위에 그림자 */
+typedef struct { double p[3], c[3], s, d[3], ang; char aim[64]; int spot; } OpxL;   /* aim = 비출 모델 id (비면 d 방향) · ang = 원뿔 전체 각 (도) */
+extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT;
+extern Cave **CAVES; extern int nCAVES; int cave_surf_open(const Terra *T, double x, double z); double cave_surf_val(const Terra *T, double x, double z); double cave_min_cs(const Terra *T);
+Cave *cave_new(const char *id, Terra *T, double cs);
+double cave_base(const Cave *C, double x, double y, double z);   /* 바탕 (지형 아래 · 바위 덩어리 안 = 양수) */
+double cave_den(const Cave *C, double base, double c);   /* 바위 밀도 = max(min(바탕, −c), −c − 8 칸) · 양수 = 바위 */
+void cave_room_add(Cave *C, const double *c, const double *r);
+Cave *cave_of(const char *id);
+CaveCh *cave_chunk(Cave *C, int ci, int cj, int ck, int make);
+void cave_apply(Cave *C, const double *lo, const double *hi, CaveSd f, const void *u, int fill, double rough, double rsz, double soft);
+double cave_val(Cave *C, double x, double y, double z);
+int cave_in(double x, double y, double z);
+int cave_skip_ter(const Terra *T, const double *p);
+int cave_holes(Terra *T);
+void cave_light(Cave *C);
+double cave_sky_pt(Cave *C, double x, double y, double z);
+double cave_sky_at(double x, double y, double z);
+struct Model3 *cave_mesh(Cave *C, CaveCh *h, double *org);
+void cave_sky_mesh(Cave *C, struct Model3 *md, const double *org);
+int cave_save(Cave *C, const char *path, const double *lo, const double *hi);
+int cave_drop(Cave *C, const double *lo, const double *hi);
+unsigned char *cave_pack(Cave *C, const double *lo, const double *hi, size_t *len);
+int jb_write_proj(const char *raw, const char *from, const unsigned char *b, size_t n, char **outPath);   /* run.c: 프로젝트 폴더에 씀 (overWriteFile 과 같은 규칙) · 0 = 쓸 수 없는 경로 */
+int cave_load(Cave *C, const unsigned char *b, size_t len);
+int cave_ray(Cave *C, const double *o, const double *d, double maxT, double *hit);
+int cave_blocked(const double *a, const double *b);   /* 눈 a → b 사이를 동굴 바위 (지형 포함) 가 막음 — 가린 동굴 조각 · 물체 건너뜀 · jook 가림 */
+extern int CAVE_VER;
+int ter_splat(Terra *T, const unsigned char *b, size_t len);   /* R G B A = 겹 1 ~ 4 */
+void ter_retex(Terra *T);   /* 겹이 바뀜 → 모든 조각 텍스쳐 다시 */
+void ter_weights(const Terra *T, int i, int j, float *w8);   /* (0.10.1) 꼭짓점 (i, j) 의 겹 몫 8 개 (합 1) */
+unsigned char *ter_grass_px(TerGrass *g, int *w, int *h);
+void ter_grass_far(Terra *T, int cx, int cz, unsigned char *out);   /* (0.10.1) 조각의 꼭짓점마다 풀 덮임 (RGB = 풀 평균 색 · A = 덮임 0 ~ 255 · 일정 이상 덮인 땅만) */   /* 풀 그림 (RGBA · 없으면 기본 풀잎) */
+int ter_grass_gen(const Terra *T, int cx, int cz, float **out, double frac);
+void ter_grass_tint(Terra *T, double x, double z, double r, const int *rgb, double k);   /* (0.10.1) tra.tintGrass */
+int ter_poly_brush(Terra *T, const double (*tris)[9], int nt, int type, double w, double v, double soft, int ease, int *box, unsigned char **mask);   /* (0.10.1) tra.polyBrush · box = 바뀐 칸 · mask = 발자국 */
+void ter_grass_clear(Terra *T, double x, double z, double r);   /* (0.10.1) tra.clearArea: 반지름 안 풀 없음 · 가장자리 부드럽게 */
+void ter_grass_scale(Terra *T, double x, double z, double r, double s);               /* (0.10.1) tra.scaleGrass */
+void ter_grass_mod(const Terra *T, const TerGrass *G, double fi, double fj, double *mul, double *sc);   /* 그 꼭짓점의 풀 색 곱 (RGB 0 ~ 1) · 키 배율 */   /* 조각의 풀 포기 (TER_GRF 개씩) — 개수 */
+void rd_ter_gone(Terra *T);   /* render.c: 조각 텍스쳐를 놓음 */
+void rd_ter_gone_grass(TerGrass *g);   /* render.c: 풀 텍스쳐를 놓음 */
 Value peer_query(Node *e, Env *env);
 void peer_close_all(void);
 int lm_stmt(Node *c, Env *env, int *st);   /* Use Locmitt call lm; (locmitt.c) */
@@ -173,11 +256,22 @@ void gfx_end(void);
 enum { OK_RECT, OK_TEXT, OK_CIRCLE, OK_POLY, OK_NONE, OK_M3D, OK_F3D };   /* M3D = obJector 의 3D 모델 · F3D = 그 면 (id_1 …) */
 /* obJector (3D · 0.9.2): 모델 = 꼭짓점 + 부분 (부분마다 삼각형 · UV · 기본 색) — 부분 k 는 오브젝트 "id_k" (색 · 투명도 · 텍스쳐) */
 typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; float (*nrm)[9]; } Part3;   /* nrm = 삼각형 모서리 법선 (0.9.8 · 부드러운 음영 · NULL = 면마다 평평) */
-typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; } Model3;   /* (0.9.8) relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
+typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; struct Model3 *lod, *col; int own; int cave; float *sky; float (*cvs)[3]; int ncvs; float cvsky; double cvEye[3]; int cvVer, cvVis; float *opl; unsigned oplKey; float (*vn)[3]; int *uq, *uqS, *uqL; int liq; float liqY; } Model3;   /* liq = Fluwery 액체 표면 · liqY = 가장 낮은 입자 높이 (기본 그리기: 이 높이를 바닥 층으로 — 그 아래 물체 (바닥 판 · 통 바닥) 는 늘 액체보다 먼저 · 먼 것부터 칠할 때 큰 바닥 삼각형이 얇은 물 위에 점점이 덧그려졌음) */   /* uq = 같은 자리 꼭짓점의 대표 (optix 광선을 한 번만) · uqS/uqL = 대표마다 무리 (CSR) */   /* vn = 꼭짓점 법선 (optix 캐시용 · 처음 쓸 때) */   /* (0.10.1) cave = 동굴 조각 (기본 그리기: 지형 층 · 언덕 가림 안 함) · sky = 꼭짓점마다 하늘빛 (해 · 둘레 빛에 곱함) */   /* (0.10.1) own = 부분 색 그대로 (면 오브젝트의 색 · 텍스쳐를 쓰지 않음 · 아주 먼 나무) · col = 부딪힘만 쓰는 모양 (현실적인 나무 = 줄기만 · NULL = 모델 그대로) */   /* (0.10.1) lod = 멀리서 쓰는 간단한 모양 (부분 수 같음 · 현실적인 나무) */   /* (0.9.8) relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;
-    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; } M3;   /* (0.9.8) cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* (0.9.8) smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; char bhid; unsigned long long *svm; unsigned svKey; int svN; unsigned rtH; int rtStill; float *slc; unsigned slcKey; int rtIn; float rtS[4]; unsigned svEvt; double swC[3], swR, swP[3]; unsigned swG; int *dvl, ndvl, cdvl; float *dvf; unsigned dvKey; unsigned char lodCur, lodPrev; double lodT0; struct Obj **vf; } M3;   /* (0.10.1) vf = 함께 쓰는 면 (tra.addScatter 나무 · 면 오브젝트를 따로 안 만듦 · md->np 개) */   /* (0.10.1) lodCur = 지금 단계 + 1 (0 아직) · lodPrev · lodT0 = 단계가 바뀐 때 (디더로 0.3 초 동안 바꿈) */   /* (0.10.1) sw = 움직이는 범위 (미리 잡은 공 · 벗어나면 다시) · dvl = 그 범위의 그림자에 걸리는 꼭짓점 목록 */   /* slc = 꼭짓점마다 optix 빛 RGB (부드러운 음영 · 캐시) */   /* (0.10.1) svm = opx.setRayTrace 꼭짓점마다 빛 보임 (빛마다 한 비트 · 캐시) */   /* (0.9.8) cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* (0.9.8) smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+/* (0.10.1) jook 폴리곤 몸 (body 4 · 움직이지 않음 · jpoly.c) — 조각 = 볼록 껍질 (상자도 꼭짓점 8 개 껍질) · 공 · 삼각형 그대로 (mesh)
+ *   l* = 모델 좌표 (모델 꼭짓점 그대로 · 크기 전) · w* = 세계 (자리 · 돌림 · 크기가 바뀌면 key 로 알고 다시) */
+typedef struct JHull { int nv, nt, ne, nn; double (*lv)[3], (*v)[3]; int (*t)[3]; int (*e)[2]; double (*pl)[4]; double (*nrm)[3]; double c[3], lo[3], hi[3]; } JHull;   /* pl = 삼각형 평면 (n · x = d · n 바깥쪽) · nrm = 서로 다른 면 법선 (SAT) */
+typedef struct JPoly { int mode; int nh; JHull *h; int ns; double (*ls)[4], (*s)[4]; int nt; double (*lt)[9], (*t)[9]; float (*tb)[6]; double key[10]; double lo[3], hi[3]; } JPoly;   /* mode 3 = 껍질 · 4 = 삼각형 · 1 · 2 = 상자/공 조각 · s = 공 (가운데 · 반지름) · t = 삼각형 · tb = 삼각형 상자 */
+JPoly *jp_new_hull(const Model3 *md, int maxPts);        /* 모델 꼭짓점의 볼록 껍질 (꼭짓점이 많으면 maxPts 방향의 끝점만) */
+JPoly *jp_new_mesh(const Model3 *md);                    /* 모델 삼각형 그대로 */
+JPoly *jp_new_parts(const Model3 *md, int many);         /* many 0 = 상자 또는 공 하나 · 1 = 높이로 나눈 여러 개 (줄기 · 수관) */
+void jp_free(JPoly *p);
+int jp_hull_build(JHull *H, double (*pts)[3], int n);    /* 점들 → 껍질 (H->lv · t) — 0 = 평평함 */
+void jp_update(JPoly *p, const double *pos, const double *rot, const double *scale);   /* 세계 모양 다시 (key 가 같으면 그대로) */
+int jp_contacts(JPoly *p, int body, const double *c, const double *R, const double *hs, double r, double *n, double *dep, double (*pts)[3], double *pd);   /* 몸 (1 상자 c · R · 반 크기 hs / 2 공 c · r) 과 닿은 점들 — n = 몸 → 폴리곤 · 0 = 안 닿음 */
 typedef struct { double eye[3], at[3], fov, light[3], amb; int orbit, drag; double yaw, pitch, dist, zoom, roll; } Cam3;   /* zoom = YunMint 카메라의 배율 · roll = 기울임 (도) */
 extern Cam3 CAM3;
 extern int BOX_VIS;   /* jook.setBoxVisible */
@@ -206,6 +300,7 @@ Model3 *m3_lathe(const double (*pr)[2], int n, int seg);
 Model3 *m3_blob(const double (*b)[4], int n, int res);
 Model3 *m3_smooth(Model3 *base, int level);   /* 0 = 부드러운 음영만 · 1 ~ 4 = Catmull-Clark (캐시) */
 Model3 *m3_plane(void);
+Model3 *m3_builtin(const char *kind);   /* (0.10.1) Terra 기본 모델 "pine" · "oak" · "bush" · "rock" (없으면 NULL) */
 int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org, double cs, double (*out)[3], int maxTri);   /* Fluwery 액체 표면 (marching tetrahedra) */
 Model3 *m3_grid(int nx, int nz, double dx, double dz);
 Model3 *m3_panel(const double (*pts)[2], int n);
@@ -252,6 +347,7 @@ typedef struct Obj {
     M3 *m3;                    /* obJector: 3D 모델 (M3D) · 면 (F3D) */
     int rAny;                  /* dis.setObjRenderable: 어디서나 그림 · 그리기 준비를 늘 해 둠 (화면 2배 범위 밖에서도 얼리지 않음) */
     int frz;                   /* render.c: 화면 2배 범위 밖에 있은 프레임 수 (얼림 — 그리기 캐시를 놓음) */
+    struct Terra *ter;         /* (0.10.1) Terra: 이 오브젝트가 지형 (빈 모델 · render.c 가 조각으로) */
     struct Gas *gas;           /* SteamFunk: 이 오브젝트가 기체 (2D = OK_NONE 오브젝트를 render.c 가 텍스쳐로 · 3D = 빈 모델을 층으로) */
     struct Soft *soft;         /* wakppuBall: 말랑함 (머티리얼 다섯째 칸) — 3D 는 모델 오브젝트에만 */
     const char *srcFile; int srcLine;   /* (0.9.6b) 만든 줄 (Emulator 「코드 열기」) */
@@ -276,6 +372,7 @@ int gfx_dis_on(void);
 int rd_open(void);
 int rd_is_open(void);
 void rd_set_bg(const char *hex);
+void rd_set_vsync(int on);   /* (0.10.1) setVsync */
 void rd_size(double *w, double *h);        /* 화면 단위 (기본 = 논리 픽셀 · dis.setResol 이면 짧은 쪽 n) */
 void rd_set_resol(int n);                  /* dis.setResol (0 = 화면에 맞춤) */
 double rd_measure(const char *t, double size);

@@ -244,6 +244,12 @@ static Node *primary(void) {
         S->p++;
         if (isOp(".")) {
             S->p++;
+            if (T()->t == T_ID && !strcmp(T()->v, "cave") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && TK(3)->t == T_OP && !strcmp(TK(3)->v, ".") && TK(4)->t == T_ID) {   /* (0.10.1) tra.cave.id.rooms · roomSizes · roomCount */
+                S->p += 2; Tok *a = T(); S->p += 2; Tok *f = T(); S->p++;
+                if (strcmp(f->v, "rooms") && strcmp(f->v, "roomSizes") && strcmp(f->v, "roomCount")) EL(f->line, "'%s.cave.%s.' 다음에는 rooms · roomSizes · roomCount 를 씁니다 (받은 값: %s)", t->v, a->v, f->v);
+                Node *c = callN(t->line, t->v, !strcmp(f->v, "rooms") ? "cave.rooms" : !strcmp(f->v, "roomSizes") ? "cave.roomSizes" : "cave.roomCount");
+                nl_push(&c->args, strN(a->v, a->line, 0)); return c;
+            }
             if (isKw("cam") || isKw("spk")) {   /* seo.cam.id.setZoom(…) · sou.spk.id.belongto(…) */
                 const char *sub = T()->v; S->p++; opx(".");
                 Tok *a = ident(!strcmp(sub, "cam") ? "카메라 id" : "스피커 id"); opx(".");

@@ -1,0 +1,37 @@
+// optix — lights (a sub-library of obJector · read-only manual · 0.10.1)
+// Point lights · spot lights (flashlight · spotlight) and shadow rays. 3D only · not in Lite.
+//
+// ── Use ───────────────────────────────
+//   Use obJector call oje;
+//   Use optix call opx;          (Use obJector first)
+//
+// ── Lights ────────────────────────────
+//   opx.setLight([x, y, z], strength, "#colour");                     point light — all directions (strength 1 ≈ one torch · reach ≈ 24 × √strength)
+//   opx.setLight([x, y, z], strength, "#colour", [dx, dy, dz], angle);   spot light — a cone in that direction (angle = full cone angle 0 – 180 · soft edge)
+//   opx.setLight([x, y, z], strength, "#colour", "id", angle);           spot light — aimed at that object (follows it when it moves)
+//   opx.clearLights();                                               remove all lights
+//   · up to 64 lights per scene · each call adds one
+//   · while any light exists, inside caves (Terra) it gets darker away from the entrances — light them with torches · flashlights
+//   · the old oje.setObjLight is legacy (still works · new code uses opx.setLight)
+//
+// ── Shadow rays ─────────────────────────
+//   opx.setRayTrace(true);        checks the path between a light and a surface with a ray; hidden places get no light from it (false = off · default off)
+//   · one ray per vertex toward each light (not per pixel · no reflections · no bounced light) — shadow edges are as soft as the vertex spacing
+//   · occluders: cave rock · terrain · objects (moving ones too)
+//   · optimisation: still objects go into a grid and results are cached · for moving objects the range they will sweep is reserved ahead, and only rays crossing it are rechecked each frame
+//   · the first frame can be slow while the caches are built
+//
+// ── Example ───────────────────────────
+//   Use obJector call oje;
+//   Use Terra call tra;
+//   Use optix call opx;
+//   run{
+//       oje.setDisplay();
+//       oje.setupObject();
+//       tra.addCave("", "deep", 0.5);
+//       tra.caveRoom("deep", [0, 0, 0], [10, 5, 10], 0.3);
+//       opx.setRayTrace(true);
+//       opx.setLight([0, -2, 0], 1, "#ff9a3c");                         torch
+//       opx.setLight([-6, 0, -6], 2, "#dfe8ff", [1, -0.3, 1], 30);        flashlight
+//       oje.setCamera([-6, 0, -8], [0, -2, 0]);
+//   }

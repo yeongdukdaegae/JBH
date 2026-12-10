@@ -1183,7 +1183,7 @@ static void findDocs(void) {   /* 내장 설명서: NATDIR\docs\<언어>\*.jbl (
     NDOC = 0; wchar_t dir[MAX_PATH], pat[MAX_PATH];
     _snwprintf(dir, MAX_PATH, L"%ls\\docs\\%ls", NATDIR, LANGCODE[LANG]); dir[MAX_PATH - 1] = 0;
     if (!dirExists(dir)) { _snwprintf(dir, MAX_PATH, L"%ls\\docs\\ko", NATDIR); dir[MAX_PATH - 1] = 0; }
-    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", L"SteamFunk.jbl", L"GLManager.jbl", L"KefRame.jbl", L"PageJaw.jbl", NULL};
+    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"Terra.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", L"SteamFunk.jbl", L"GLManager.jbl", L"KefRame.jbl", L"PageJaw.jbl", L"optix.jbl", NULL};
     for (int i = 0; ORDER[i] && NDOC < 32; i++) { _snwprintf(pat, MAX_PATH, L"%ls\\%ls", dir, ORDER[i]); pat[MAX_PATH - 1] = 0; if (fileExists(pat)) wcscpy(DOCP[NDOC++], pat); }
     plDocsAdd();   /* 플러그인이 넣은 쪽 */
 }
@@ -4695,10 +4695,11 @@ static void selftestNext(void) {
             logLine(L"[selftest] plugin tab %ls", DOCS[i].path);
             if (keep >= 0 && keep < NDOCS) { docStash(); docShow(keep); } break; }
         if (NPLS) {   /* 오른쪽 사이드바 (shots.yml 이 Styler 를 켬) — 펼친 그림 · 「프로젝트」 로 바꾼 그림 */
-            int keepS = SIDEON; { wchar_t mp[MAX_PATH]; _snwprintf(mp, MAX_PATH, L"%ls\\main.jb", PROJ); mp[MAX_PATH - 1] = 0; phOpen(mp); }   /* 코드 도식은 JB 파일로 */
-            SIDEON = 0; layout(); stPump(800);
+            int keepS = SIDEON, sk = 0; for (int k = 0; k < NPLS; k++) if (!wcscmp(PLS[k].title, L"Styler")) sk = k;   /* 패널 차례는 폴더 순서 (LayerCake 가 앞에 올 수 있음) — 이름으로 찾음 */
+            { wchar_t mp[MAX_PATH]; _snwprintf(mp, MAX_PATH, L"%ls\\main.jb", PROJ); mp[MAX_PATH - 1] = 0; phOpen(mp); }   /* 코드 도식은 JB 파일로 */
+            SIDEON = sk; layout(); stPump(800);
             _snwprintf(p, MAX_PATH + 8, L"%ls-styler.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
-            HWND kid = GetWindow(PLS[0].h, GW_CHILD);
+            HWND kid = GetWindow(PLS[sk].h, GW_CHILD);
             if (kid) { LPARAM at = MAKELPARAM(SC(10) + SC(76) + SC(30), SC(20)); SendMessageW(kid, WM_LBUTTONDOWN, MK_LBUTTON, at); SendMessageW(kid, WM_LBUTTONUP, 0, at); stPump(800);
                        _snwprintf(p, MAX_PATH + 8, L"%ls-styler-proj.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p); }
             SIDEMAX = 1; layout(); viewSync(); stPump(600);   /* 사이드바 전체화면 (편집기 · 탭 자리 · 로그는 그대로) */

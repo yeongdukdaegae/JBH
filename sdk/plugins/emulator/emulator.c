@@ -525,8 +525,8 @@ static void macWindow(void) {
 
 /* ---- (0.9.6b) 편집 — 실행기의 편집 채널 (cmd → reply) 로 고르기 · 옮기기 · 자유 시점 ---- */
 #define PW 262   /* 오른쪽 칸 폭 */
-enum { ID_ED_MOVE = 7401, ID_ED_ROT, ID_ED_SCALE, ID_ED_APPLY, ID_ED_GOTO, ID_ED_COPY, ID_ED_PATCH, ID_ED_ML, ID_ED_CAM, ID_ED_CAMOFF, ID_ED_YAW, ID_ED_PITCH, ID_ED_DIST, ID_ED_FOV, ID_ED_PIVOT, ID_ED_PCD, ID_ED_E0 = 7430, ID_ED_T0 = 7450 };
-static int EDSEQ = -1; static HWND EP[48]; static int nEP; static HWND EE[12], ET[3], ETB[4], ESEL, ETOOL[4], ECAM;
+enum { ID_ED_MOVE = 7401, ID_ED_ROT, ID_ED_SCALE, ID_ED_APPLY, ID_ED_GOTO, ID_ED_COPY, ID_ED_PATCH, ID_ED_ML, ID_ED_CAM, ID_ED_CAMOFF, ID_ED_YAW, ID_ED_PITCH, ID_ED_DIST, ID_ED_FOV, ID_ED_PIVOT, ID_ED_PCD, ID_ED_TBR, ID_ED_TBRM, ID_ED_TBRSAVE, ID_ED_E0 = 7430, ID_ED_TBRE0 = 7460, ID_ED_T0 = 7450 };
+static int EDSEQ = -1; static HWND EP[64]; static int nEP; static HWND EE[12], ET[3], ETB[4], ESEL, ETOOL[4], ECAM;
 static char SEL[128], SELKIND[16], SELFILE[260]; static int SELLINE; static double SV[12]; static int SELHB;   /* 고른 것: pos · rot · scale · 피벗 (SELHB = 몸 · 콜라이더가 있어 피벗을 쓸 수 있음) */
 static double CAMV[7]; static int CAMON;
 static HWND EPCD; static double PCDM[3];   /* (0.10.0a) 「페이지 좌표」: 2D 위치를 페이지 px 로 보이고 고침 (실행기 pcd 명령 · 페이지 x = A + B·x · y = C − B·y) */
@@ -546,10 +546,36 @@ static int ctlCmd(const char *c, char *rep, int cap) {
 }
 static HWND epAdd(const wchar_t *cls, const wchar_t *t, DWORD st, int id) {
     HWND c = CreateWindowExW(!wcscmp(cls, L"EDIT") ? WS_EX_CLIENTEDGE : 0, cls, t, WS_CHILD | st, 0, 0, 10, 10, VIEW, (HMENU)(INT_PTR)id, NULL, NULL);
-    SendMessageW(c, WM_SETFONT, (WPARAM)FONT, TRUE); if (nEP < 48) EP[nEP++] = c; return c;
+    SendMessageW(c, WM_SETFONT, (WPARAM)FONT, TRUE); if (nEP < 64) EP[nEP++] = c; return c;
 }
 static const wchar_t *ELAB[4] = { L"ED_POS", L"ED_ROT", L"ED_SCALE", L"ED_PIVOT" };
 static HWND ELBL[4], ECAML[5];
+static HWND ETBR, ETBRM, ETBRL[3], ETBRE[3], ETBRS;   /* (0.10.1) 「지형 붓」 (Terra) — 켜면 게임 화면 왼쪽 끌기 = 지형 고치기 · 「지형 저장」 = terrain\id-height.png (+ splat) + 코드 줄 복사 */
+static double getNum(HWND e, int *ok);
+static void tbrSend(void) {
+    char r[128]; if (!ETBR || SendMessageW(ETBR, BM_GETCHECK, 0, 0) != BST_CHECKED) { ctlCmd("terbrush off", r, sizeof r); return; }
+    static const char *M[7] = {"raise", "lower", "flatten", "smooth", "paint", "cavecut", "cavefill"}; int m = (int)SendMessageW(ETBRM, CB_GETCURSEL, 0, 0); if (m < 0 || m > 6) m = 0;   /* (0.10.1) 5 · 6 = 동굴 파기 · 메우기 (Terra 동굴) */
+    int ok = 1; double rad = getNum(ETBRE[0], &ok), st = getNum(ETBRE[1], &ok), ly = getNum(ETBRE[2], &ok);
+    if (!ok || !(rad > 0) || st < 0) { H->status(T(L"ED_TBRBAD")); ctlCmd("terbrush off", r, sizeof r); return; }
+    char c[160]; snprintf(c, sizeof c, "terbrush %s %g %g %d", M[m], rad, st > 1 ? 1 : st, ly < 1 ? 1 : (int)ly); ctlCmd(c, r, sizeof r);
+    if (!strncmp(r, "err", 3)) { wchar_t w[200]; MultiByteToWideChar(CP_UTF8, 0, r, -1, w, 200); w[199] = 0; H->status(w); }
+}
+static void tbrSave(void) {
+    const wchar_t *pj = H->project(); if (!pj || !*pj) { H->status(T(L"ED_TBRNOPJ")); return; }
+    char L[4096]; if (!ctlCmd("terlist", L, sizeof L)) { H->status(T(L"NOT_RUNNING")); return; }
+    wchar_t dir[MAX_PATH]; _snwprintf(dir, MAX_PATH, L"%ls\\terrain", pj); dir[MAX_PATH - 1] = 0; CreateDirectoryW(dir, NULL);
+    char d8[MAX_PATH * 3]; WideCharToMultiByte(CP_UTF8, 0, dir, -1, d8, sizeof d8, NULL, NULL);
+    char code[8192]; int n = 0, cnt = 0; code[0] = 0;
+    for (char *ln = strchr(L, '\n'); ln; ln = strchr(ln, '\n')) { ln++; char id[200]; int k = 0; while (ln[k] && ln[k] != '\t' && ln[k] != '\n' && k < 199) { id[k] = ln[k]; k++; } id[k] = 0; if (!id[0]) continue;
+        char c[1024], r[2048]; snprintf(c, sizeof c, "tersave %s %s", id, d8); ctlCmd(c, r, sizeof r);
+        if (strncmp(r, "ok", 2)) { wchar_t w[300]; MultiByteToWideChar(CP_UTF8, 0, r, -1, w, 300); w[299] = 0; H->status(w); return; }
+        for (char *q = strchr(r, '\t'); q && n < (int)sizeof code - 600; q = strchr(q, '\t')) { q++; char *e = strchr(q, '\t'); int len = e ? (int)(e - q) : (int)strlen(q); n += snprintf(code + n, sizeof code - n, "%.*s\r\n", len, q); }
+        cnt++; }
+    if (!cnt) { H->status(T(L"ED_TBRNONE")); return; }
+    wchar_t w[8192]; int wl = MultiByteToWideChar(CP_UTF8, 0, code, -1, w, 8192);
+    if (OpenClipboard(VIEW)) { EmptyClipboard(); HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, wl * sizeof(wchar_t)); if (g) { memcpy(GlobalLock(g), w, wl * sizeof(wchar_t)); GlobalUnlock(g); SetClipboardData(CF_UNICODETEXT, g); } CloseClipboard(); }
+    H->log(w); H->status(T(L"ED_TBRSAVED"));
+}
 static void edCreate(void) {
     ESEL = epAdd(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, 0);
     ETOOL[0] = epAdd(L"BUTTON", T(L"ED_T_MOVE"), BS_PUSHBUTTON, ID_ED_MOVE); ETOOL[1] = epAdd(L"BUTTON", T(L"ED_T_ROT"), BS_PUSHBUTTON, ID_ED_ROT); ETOOL[2] = epAdd(L"BUTTON", T(L"ED_T_SCALE"), BS_PUSHBUTTON, ID_ED_SCALE); ETOOL[3] = epAdd(L"BUTTON", T(L"ED_T_PIVOT"), BS_PUSHBUTTON, ID_ED_PIVOT);
@@ -563,6 +589,13 @@ static void edCreate(void) {
     for (int i = 0; i < 4; i++) { ETB[i] = epAdd(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS, ID_ED_YAW + i); }
     SendMessageW(ETB[0], TBM_SETRANGE, TRUE, MAKELPARAM(0, 360)); SendMessageW(ETB[1], TBM_SETRANGE, TRUE, MAKELPARAM(0, 178)); SendMessageW(ETB[2], TBM_SETRANGE, TRUE, MAKELPARAM(0, 1000)); SendMessageW(ETB[3], TBM_SETRANGE, TRUE, MAKELPARAM(10, 120));
     for (int k = 0; k < 3; k++) ET[k] = epAdd(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, ID_ED_T0 + k);
+    ETBR = epAdd(L"BUTTON", T(L"ED_TBR"), BS_AUTOCHECKBOX, ID_ED_TBR);
+    ETBRM = epAdd(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, ID_ED_TBRM);
+    static const wchar_t *TM[7] = { L"ED_TBR_RAISE", L"ED_TBR_LOWER", L"ED_TBR_FLAT", L"ED_TBR_SMOOTH", L"ED_TBR_PAINT", L"ED_TBR_CCUT", L"ED_TBR_CFILL" };
+    for (int i = 0; i < 7; i++) SendMessageW(ETBRM, CB_ADDSTRING, 0, (LPARAM)T(TM[i])); SendMessageW(ETBRM, CB_SETCURSEL, 0, 0);
+    static const wchar_t *TL[3] = { L"ED_TBR_R", L"ED_TBR_S", L"ED_TBR_L" }, *TV[3] = { L"4", L"0.5", L"1" };
+    for (int i = 0; i < 3; i++) { ETBRL[i] = epAdd(L"STATIC", T(TL[i]), SS_LEFT, 0); ETBRE[i] = epAdd(L"EDIT", TV[i], ES_AUTOHSCROLL | WS_TABSTOP, ID_ED_TBRE0 + i); }
+    ETBRS = epAdd(L"BUTTON", T(L"ED_TBRSAVE"), BS_PUSHBUTTON, ID_ED_TBRSAVE);
 }
 static void edLayout(int w, int h) {   /* 오른쪽 칸 (편집 중일 때만 보임) */
     int x = w - PW - 8, y = HDRH, cw = PW - 4, i = 0; (void)h;
@@ -576,7 +609,10 @@ static void edLayout(int w, int h) {   /* 오른쪽 칸 (편집 중일 때만 �
     y += 68;
     PUT(ECAM, x, y, cw - 100, 24); for (i = 0; i < nEP; i++) if (GetDlgCtrlID(EP[i]) == ID_ED_CAMOFF) PUT(EP[i], x + cw - 96, y, 92, 24); y += 30;
     for (int k = 0; k < 4; k++) { PUT(ECAML[k], x, y + 4, 60, 20); PUT(ETB[k], x + 60, y, cw - 64, 26); y += 30; }
-    PUT(ECAML[4], x, y + 4, 60, 20); for (int k = 0; k < 3; k++) PUT(ET[k], x + 60 + k * ((cw - 60) / 3), y, (cw - 60) / 3 - 4, 24);
+    PUT(ECAML[4], x, y + 4, 60, 20); for (int k = 0; k < 3; k++) PUT(ET[k], x + 60 + k * ((cw - 60) / 3), y, (cw - 60) / 3 - 4, 24); y += 36;
+    PUT(ETBR, x, y, cw / 2 - 4, 24); PUT(ETBRM, x + cw / 2, y, cw / 2 - 4, 200); y += 30;   /* (0.10.1) 지형 붓 */
+    for (int k = 0; k < 3; k++) { int cx = x + k * (cw / 3); PUT(ETBRL[k], cx, y + 4, 44, 20); PUT(ETBRE[k], cx + 44, y, cw / 3 - 48, 24); } y += 30;
+    PUT(ETBRS, x + cw / 2, y, cw / 2 - 4, 26);
 #undef PUT
 }
 static void edShow(int on) { for (int i = 0; i < nEP; i++) ShowWindow(EP[i], on ? SW_SHOW : SW_HIDE); }
@@ -761,7 +797,7 @@ static void edToggle(void) {
     if (!EDIT && !live()) { H->status(T(L"NOT_RUNNING")); return; }
     EDIT = !EDIT; char r[64];
     if (EDIT) { CT->pause = 1; ctlCmd("edit on", r, sizeof r); EDSEQ = -1; edRefresh(1); }
-    else { ctlCmd("edit off", r, sizeof r); ctlCmd("outline", r, sizeof r); }
+    else { ctlCmd("edit off", r, sizeof r); ctlCmd("outline", r, sizeof r); ctlCmd("terbrush off", r, sizeof r); if (ETBR) SendMessageW(ETBR, BM_SETCHECK, BST_UNCHECKED, 0); }
     edShow(EDIT); SetWindowTextW(BT[6], EDIT ? T(L"ED_DONE") : T(L"BTN_EDIT"));
     { RECT rc; GetClientRect(VIEW, &rc); layoutBtns(rc.right); InvalidateRect(VIEW, NULL, TRUE); }
     H->status(EDIT ? T(L"ED_ON") : T(L"ED_OFF"));
@@ -1052,6 +1088,10 @@ static LRESULT CALLBACK ViewProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_EMU_FREE: freeToggle(); return 0;
         case ID_ED_MOVE: case ID_ED_ROT: case ID_ED_SCALE: case ID_ED_PIVOT: { char r[64]; ctlCmd(LOWORD(wp) == ID_ED_MOVE ? "tool move" : LOWORD(wp) == ID_ED_ROT ? "tool rot" : LOWORD(wp) == ID_ED_PIVOT ? "tool pivot" : "tool scale", r, sizeof r); edTools(); return 0; }
         case ID_ED_APPLY: edApply(); return 0;
+        case ID_ED_TBR: tbrSend(); return 0;
+        case ID_ED_TBRM: if (HIWORD(wp) == CBN_SELCHANGE) tbrSend(); return 0;
+        case ID_ED_TBRE0: case ID_ED_TBRE0 + 1: case ID_ED_TBRE0 + 2: if (HIWORD(wp) == EN_KILLFOCUS) tbrSend(); return 0;
+        case ID_ED_TBRSAVE: tbrSave(); return 0;
         case ID_ED_PCD: if (SendMessageW(EPCD, BM_GETCHECK, 0, 0) == BST_CHECKED && SEL[0] && !strcmp(SELKIND, "2d") && !pcdNow()) H->status(T(L"ED_PCDNONE")); edRefresh(1); return 0;
         case ID_ED_GOTO: edGoto(); return 0;
         case ID_ED_COPY: edCopy(); return 0;

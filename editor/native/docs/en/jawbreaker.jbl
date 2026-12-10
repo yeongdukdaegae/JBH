@@ -220,6 +220,7 @@
 //   jaw.nowTime                     seconds since 1970-01-01 UTC → float (fraction = milliseconds · for timing)
 //   jaw.nowUtc                      the UTC offset in use (hours) → float — at first this computer's time zone (Korea = 9 · exported HTML · APK use the browser's)
 //   jaw.timeSetUtc(hours);          from then on nowYear ~ nowSecond · nowDay are UTC+hours (-14 ~ 14 · 9 = Korea · 5.5 = India · nowTime · nowMilli unchanged)
+//   jaw.setFps(n);                frames per second (1 – 1000 · default 60) — drawing, oje.waitF / frame waits and click checks all follow it · above the monitor refresh rate (e.g. 165 Hz) it stops at the refresh rate · movement timed with jaw.now stays the same at any rate
 //                                   · a client can send its jaw.nowUtc to the server so times are stamped in that person's zone
 //   read fresh every time · works inside strings too: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("text");          puts text on the clipboard (EXE · HTML · APK)

@@ -1,0 +1,34 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.orbitCamera(0, 35, 90);
+    tra.setTerrainFlat([0, 5, 0], [80, 20, 80], "land", [64, 64]);
+    tra.addLayer("land", 1, "floor.png", 4);
+    tra.addLayer("land", 2, "floor.png", 8);
+    tra.setLayerRule("land", 2, [-100, 100], [30, 90]);
+    print("ter flat " + round(tra.heightAt("land", [0, 0]) * 100) / 100.0 + " " + round(tra.slopeAt("land", [0, 0])));
+    tra.raise("land", [20, 20], 10, 6);
+    print("ter raise " + round(tra.heightAt("land", [20, 20]) * 100) / 100.0);
+    tra.flatten("land", [20, 20], 10, 0);
+    print("ter flatten " + round(tra.heightAt("land", [20, 20]) * 100) / 100.0);
+    tra.setHeight("land", [0, 0], 3);
+    print("ter set " + round(tra.heightAt("land", [0, 0]) * 100) / 100.0);
+    tra.setTerrainNoise([0, 5, 0], [80, 20, 80], "land", [128, 128], 7, 0.5);
+    tra.addLayer("land", 1, "floor.png", 4);
+    tra.paint("land", 1, [0, 0], 8, 1);
+    tra.smooth("land", [0, 0], 8, 1);
+    oje.setSphere([3, 30, 3], [2, 2, 2], "ball", "#ff5d8f");
+    jook.setBall([3, 30, 3], 1, "ball", 0.2, true);
+    var int call n = 0;
+    loop [n < 180]{ oje.waitF(1); n = n + 1; }
+    var float call g = tra.heightAt("land", [obj.ball.Xpos, obj.ball.Zpos]);
+    var float call d = obj.ball.Ypos - g;
+    if [d > 0.8 && d < 1.3]{ print("ter ball landed"); }
+    if [d <= 0.8 || d >= 1.3]{ print("ter ball off " + d); }
+    print("ter end");
+    jaw.terminate();
+}

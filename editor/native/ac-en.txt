@@ -75,6 +75,7 @@ jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker 
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · stop a file started with deBug and remove its entry
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · raise an error on purpose (kept in the id inside a deBug file)
 jawbreaker	timeSetUtc	builtin	(hours)	timeSetUtc($0);	jawbreaker · make jaw.now… UTC+hours (-14 ~ 14 · 9 = Korea)
+jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · frames per second (1 – 1000 · default 60 · up to the monitor refresh rate)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · put text on the clipboard
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · clipboard text ("" if none)
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · turn text input on (phones = on-screen keyboard)
@@ -171,6 +172,7 @@ DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · inside run{ } · b
 DisPlayer	waitF	func	(int frames)	waitF($0);	DisPlayer · wait n display frames (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · open the full-screen display · (0, 0) = bottom left
 DisPlayer	setDisplayColor	func	(string hex)	setDisplayColor("#$0");	DisPlayer · set the display color (e.g. "#1e90ff")
+DisPlayer	setVsync	func	(bit on)	setVsync($0);	DisPlayer · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
 DisPlayer	setFont	func	("path.ttf")	setFont("$0");	DisPlayer · font of text objects (.ttf · a Magellan file name works too)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · enable objects in this project
 DisPlayer	setObject	func	([x, y], "id", [width, height], color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · create or replace an object · position is its center
@@ -248,6 +250,7 @@ obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · inside run{ } · bin
 obJector	waitF	func	(int frames)	waitF($0);	obJector · wait n display frames (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · open the full-screen display · (0, 0) = bottom left
 obJector	setDisplayColor	func	(string hex)	setDisplayColor("#$0");	obJector · set the display color (e.g. "#1e90ff")
+obJector	setVsync	func	(bit on)	setVsync($0);	obJector · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
 obJector	setFont	func	("path.ttf")	setFont("$0");	obJector · font of text objects (.ttf · a Magellan file name works too)
 obJector	setupObject	func	()	setupObject();$0	obJector · enable objects in this project
 obJector	setObject	func	([x, y], "id", [width, height], color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · create or replace an object · position is its center
@@ -356,6 +359,8 @@ YunMint	cam	keyword	camera	cam.	yun.cam.name.setZoom / moveCamto / rotateCam / l
 jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D box body (attach · else a wall)
 jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · ball body
 jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · trigger (no collision)
+jook	setPolygon	func	("id", "hull" | "mesh")	setPolygon("$0", "hull");	jook · static body shaped like the model (hull · mesh)
+jook	setPolyTrigger	func	("id", "hull" | "mesh", bit)	setPolyTrigger("$0", "hull", false);	jook · trigger shaped like the model (hull · mesh)
 jook	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	jook · velocity
 jook	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	jook · x velocity
 jook	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	jook · y velocity
@@ -366,6 +371,7 @@ jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · friction (0.5 ·
 jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · anchor
 jook	setAnchorObj	func	("id", bit)	setAnchorObj("$0", true);	jook · body moved only by code (pushes others)
 jook	setGravity	func	(f)	setGravity($0);	jook · gravity scale
+jook	setOccludedStatic	func	(bit)	setOccludedStatic(true);	jook · hidden bodies collide with statics only
 jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · show body outlines
 jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · material (friction · density · restitution)
 jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · apply a material (this form when id is a variable)
@@ -401,6 +407,7 @@ Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · particle spacing fo
 Fluwery	count	func	("id") → int	count("$0")	Fluwery · number of particles (height · visual = volume ÷ spacing³)
 Fluwery	setMode	func	("id", mode)	setMode("$0", "height");	Fluwery · liquid mode ("height" default · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(["id",] distance)	setAutoSimplify($0);	Fluwery · distance simplification (lighter mode when far · default 25 · 0 = off)
+Fluwery	setClarity	func	("id", distance)	setClarity($0);	Fluwery · fluid transparency (fades to the liquid colour by the length travelled in it · visible distance · 0 = off) + underwater fog
 Fluwery	mode	func	("id") → string	mode("$0")	Fluwery · the mode in use now
 SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · box the smoke lives in (2D [x, y] · 3D [x, y, z] · same id = again)
 SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · cell size for later gases (2D default 8 px · 3D 0.25)
@@ -443,6 +450,8 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @lib	KefRame	lib			
 @lib	GLManager	lib			
 @lib	PageJaw	lib			
+@lib	Terra	lib			
+@lib	optix	lib			
 python	exec	func	("code")	exec("$0");	python · run Python code (read variables with py.get)
 python	eval	func	("expr")	eval("$0")	python · value of a Python expression
 python	set	func	("name", v)	set("$0", 0);	python · set a Python variable
@@ -498,3 +507,49 @@ PageJaw	viewingX	var	float	viewingX	PageJaw · view position X (one screen = 1)
 PageJaw	viewingY	var	float	viewingY	PageJaw · view position Y (one screen = 1)
 PageJaw	pcdX	var	int	pcdX	PageJaw · page coordinate X (px)
 PageJaw	pcdY	var	int	pcdY	PageJaw · page coordinate Y (px)
+Terra	setTerrain	builtin	([x, y, z], [w, h, d], "id", "height.png")	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · terrain from a heightmap (center · size)
+Terra	setTerrainNoise	builtin	([x, y, z], [w, h, d], "id", [nx, nz], seed, rough)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · noise-hill terrain (cells · seed · roughness 0 – 1)
+Terra	setTerrainFlat	builtin	([x, y, z], [w, h, d], "id", [nx, nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · flat terrain (cells)
+Terra	setTerrainLimit	builtin	(n)	setTerrainLimit(1025);	Terra · terrain limit (vertices per side 17 – 4097 · default 1025)
+Terra	raise	builtin	("id", [x, z], r, amount)	raise("$0", [0, 0], 5, 1);	Terra · raise inside the radius (negative = lower)
+Terra	flatten	builtin	("id", [x, z], r, y)	flatten("$0", [0, 0], 5, 0);	Terra · flatten toward world height y
+Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra · average with neighbors (strength 0 – 1)
+Terra	setHeight	builtin	("id", [x, z], y)	setHeight("$0", [0, 0], 0);	Terra · height of the nearest vertex
+Terra	addLayer	builtin	("id", n, "image.png", tile)	addLayer("$0", 1, ".png", 4);	Terra · texture layer (1 – 8 · tile = world units)
+Terra	setLayerRule	builtin	("id", n, [y0, y1], [s0, s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · cover by height · slope (degrees) rule
+Terra	setSplatMap	builtin	("id", "splat.png")	setSplatMap("$0", ".png");	Terra · splat image (R G B A = layers 1 – 4)
+Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra · paint a layer (strength 0 – 1)
+Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · color when there are no layers
+Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · ground height there (world y)
+Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · slope there (degrees)
+Terra	addScatter	builtin	("id", "kind", model, n, seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · scatter plants (built-in pine · oak · bush · rock · model id · file)
+Terra	setScatterRule	builtin	("id", "kind", [y0, y1], [s0, s1], [k0, k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · planting rule (height · slope · scale) → replants
+Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "tree", 1);	Terra · collider of planted items (0 none · 1 simplified · 2 lightly simplified · 3 realistic · 4 hyper-realistic)
+Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · plant one more there
+Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · remove every item of that kind
+Terra	clearArea	builtin	("id", [x, z], r)	clearArea("$0", [0, 0], 10);	Terra · clearing (no trees · grass)
+Terra	polyBrush	builtin	("id", "obj", "seat", [w, v], soft, "smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · shape terrain with an object (cut · fill · seat · stamp · set)
+Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · grass (layer · image "" = built-in · density · height)
+Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · grass wind (direction · strength 0 – 1)
+Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · dense-grass distance (sparser, wider clumps further out)
+Terra	setGrassColor	builtin	("id", layer, color)	setGrassColor("$0", 1, "#8fbf5a");	Terra · grass colour of a layer
+Terra	setGrassHeight	builtin	("id", layer, [h0, h1])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · grass height of a layer (world units)
+Terra	tintGrass	builtin	("id", [x, z], r, color, k)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · grass colour at a spot
+Terra	scaleGrass	builtin	("id", [x, z], r, scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · grass height scale at a spot
+Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · number planted
+Terra	addCave	builtin	("terrain", "id", cell)	addCave("", "$0", 0.5);	Terra · cave (inside a terrain · "" = rock world)
+Terra	addRockCave	builtin	("id", [x, y, z], [w, h, d], cell)	addRockCave("$0", [0, 0, 0], [40, 20, 40], 0.5);	Terra · rock-block cave (rock only inside the box)
+Terra	caveTunnel	builtin	("id", [[x, y, z], …], r, rough)	caveTunnel("$0", [[0, 0, 0], [10, -2, 0]], 1.5, 0.4);	Terra · tunnel through points
+Terra	caveRoom	builtin	("id", [x, y, z], [rx, ry, rz], rough)	caveRoom("$0", [0, 0, 0], [6, 3, 6], 0.4);	Terra · room with a flat floor
+Terra	cavePiece	builtin	("id", "kind", [x, y, z], [w, h, d], rotY)	cavePiece("$0", "hall", [0, 0, 0], [4, 3, 12], 0);	Terra · cave piece (room hall tunnel shaft ramp dome box pillar)
+Terra	caveCarve	builtin	("id", "obj", "cut", soft)	caveCarve("$0", "obj", "cut", 0.5);	Terra · carve / fill in an object's shape
+Terra	caveSystem	builtin	("id", [x, y, z], [w, h, d], seed, [rooms, branches], [rmin, rmax])	caveSystem("$0", [0, 0, 0], [90, 24, 90], 1, [8, 10], [1.6, 2.8]);	Terra · giant cave system (caverns + winding tunnels)
+Terra	caveSpikes	builtin	("id", seed, count, [min, max])	caveSpikes("$0", 1, 100, [0.8, 3]);	Terra · stalactites · stalagmites
+Terra	setCaveTexture	builtin	("id", "wall", "img.png", rep)	setCaveTexture("$0", "wall", "terra/rock.png", 4);	Terra · cave surface texture (wall floor ceiling)
+Terra	saveCave	builtin	("id", "file.cave", [lo], [hi])	saveCave("$0", "terrain/$0.cave", [-50, -50, -50], [50, 50, 50]);	Terra · save a box region
+Terra	dropCave	builtin	("id", [lo], [hi])	dropCave("$0", [-50, -50, -50], [50, 50, 50]);	Terra · unload a box region
+Terra	loadCave	builtin	("id", "file.cave")	loadCave("$0", "terrain/$0.cave");	Terra · load a saved cave
+Terra	caveAt	func	("id", [x, y, z]) → int	caveAt("$0", [0, 0, 0])	Terra · 1 when that point is carved air
+optix	setLight	builtin	([x, y, z], strength, color[, dir|"id", angle])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · light (point · direction + angle = spot)
+optix	clearLights	builtin	()	clearLights();	optix · remove all lights
+optix	setRayTrace	builtin	(bit)	setRayTrace(true);	optix · shadow rays on / off

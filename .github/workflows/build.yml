@@ -463,6 +463,48 @@ jobs:
           jdh new project Giz2 && cp tests/fixtures/gizmo2d-main.jb Giz2/main.jb
           python3 tests/emu_gizmo.py "$(command -v jawbreaker)" Giz3 crate
           python3 tests/emu_gizmo.py "$(command -v jawbreaker)" Giz2 plank
+      - name: (0.10.1) Terra 지형 붓 (terbrush · tersave · 16 비트 높이 그림 다시 읽기)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project TerGame && cp tests/fixtures/ter-main.jb TerGame/main.jb
+          python3 tests/emu_terra.py "$(command -v jawbreaker)" TerGame
+      - name: (0.10.1) Terra 심기 · 풀 · jook 폴리곤 몸 (hull · mesh · 트리거 · 콜라이더 0 / 3)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PlantGame && cp tests/fixtures/plant-main.jb PlantGame/main.jb
+          (cd PlantGame && timeout 120 jawbreaker . | tee ../plant-out.txt)
+          bad=0; for e in 'plant dome [1]' 'plant ramp [1]' 'plant trig 1' 'plant count 30 30 0' 'plant rock [1]' 'plant bush [1]' 'plant real 16' 'plant trunk [1] [1]' 'plant grass ok' 'plant ok'; do grep -qxF "$e" plant-out.txt || { echo "✖ 없음 (Terra 심기): $e"; bad=1; }; done; exit $bad
+      - name: (0.10.1) Terra polyBrush (오브젝트 모양으로 깎기 · cut · fill · seat · stamp · 직각 / 비탈)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PbGame && cp tests/fixtures/pbrush-main.jb PbGame/main.jb
+          (cd PbGame && timeout 60 jawbreaker . | tee ../pb-out.txt)
+          bad=0; for e in 'pb fill [1] [1]' 'pb soft [1]' 'pb cut [1]' 'pb stamp [1]' 'pb seat [1]' 'pb set [1] [1]' 'pb ok [1]'; do grep -qxF "$e" pb-out.txt || { echo "✖ 없음 (polyBrush): $e"; bad=1; }; done; exit $bad
+      - name: (0.10.1) Terra 동굴 (파기 · 입구 · jook 충돌 · caveAt) + Emulator 동굴 붓
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CaveGame && cp tests/fixtures/cave-main.jb CaveGame/main.jb
+          (cd CaveGame && timeout 120 jawbreaker . | tee ../cave-out.txt)
+          grep -qxF 'cave ok' cave-out.txt
+          python3 tests/emu_cave.py "$(command -v jawbreaker)" CaveGame
+      - name: (0.10.1) optix 빛 · 그림자 광선 + 바위 월드 동굴 (caveSystem · caveSpikes · rooms)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project OpxGame && cp tests/fixtures/opx-main.jb OpxGame/main.jb
+          (cd OpxGame && timeout 120 jawbreaker . | tee ../opx-out.txt)
+          grep -qxF 'opx rooms 5 at 1 0' opx-out.txt && grep -qxF 'opx ok' opx-out.txt
+      - name: (0.10.1) Fluwery 유체 투명도 (setClarity · 물 위 · 물속 · 끄기)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project ClrGame && cp tests/fixtures/clarity-main.jb ClrGame/main.jb
+          (cd ClrGame && timeout 120 jawbreaker . | tee ../clr-out.txt)
+          grep -qxF 'clarity ok visual' clr-out.txt
+      - name: (0.10.1) jook.setOccludedStatic (벽 뒤 몸은 정적끼리만)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project OcclGame && cp tests/fixtures/occl-main.jb OcclGame/main.jb
+          (cd OcclGame && timeout 120 jawbreaker . | tee ../occl-out.txt)
+          grep -qxF 'occl ok' occl-out.txt
       - name: https · wss 시험 (OpenSSL · 스스로 서명한 인증서 · 엔진 · Python · curl)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

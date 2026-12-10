@@ -75,6 +75,7 @@ void rt_speed(double k) { if (k < 0.05) k = 0.05; if (k > 16) k = 16; if (k == g
 double rt_speed_now(void) { return gSpeed; }
 static const char *const JAW_NOW_N[] = { "nowYear", "nowMonth", "nowDate", "nowDay", "nowHour", "nowMinute", "nowSecond", "nowMilli", "nowTime", "nowUtc" };
 int jaw_now_key(const char *name) { for (int i = 0; i < 10; i++) if (!strcmp(name, JAW_NOW_N[i])) return i; return -1; }
+double RT_FPS = 60;   /* (0.10.1) jaw.setFps(n): 초당 프레임 (그리기 · 프레임 기다리기 · 누름 판정이 모두 이 빠르기) · 기본 60 · 화면 주사율 (vsync) 이 위 한도 */
 /* 시간대 (0.9.1): jaw.timeSetUtc(시간) 를 하면 nowYear ~ nowSecond · nowDay 가 UTC+시간 · 안 하면 이 컴퓨터의 시간대 (jaw.nowUtc = 지금 쓰는 시차) */
 static volatile int UTC_SET; static volatile double UTC_OFF;
 #ifdef JB_WASM
@@ -162,7 +163,10 @@ volatile long RT_FRAME;
 static int FSLEEP; static volatile int FPEND, FAWAKE; static double FNEXT = 1e300; static __thread int tAwake;   /* tAwake = 이 run 이 깨어나 아직 다시 자지 않음 */
 volatile int RT_RUNACT;   /* (0.9.7a) 자지 않고 도는 run 수 — 미리보기 (--shot) 는 0 이 된 뒤 찍음 (시작 코드가 다 그린 첫 화면) */
 static void actAdd(int d) { __atomic_add_fetch(&RT_RUNACT, d, __ATOMIC_ACQ_REL); }
-static void fastAsleep(void) { if (tAwake) { tAwake = 0; __atomic_sub_fetch(&FAWAKE, 1, __ATOMIC_ACQ_REL); } }
+static int FRW_N; static volatile int FRW_PEND; static __thread int tFrAwake;
+static pthread_cond_t FRW_C = PTHREAD_COND_INITIALIZER;   /* (0.10.1) 프레임 차례가 끝남 (rt_frame_settle 이 잠들어 기다림 — 전에는 sched_yield 로 헛돌아 스크립트가 도는 동안 한 코어를 씀) */
+static void frAsleep(void) { if (tFrAwake) { tFrAwake = 0; if (__atomic_load_n(&FRW_PEND, __ATOMIC_ACQUIRE) > 0 && __atomic_sub_fetch(&FRW_PEND, 1, __ATOMIC_ACQ_REL) == 0) { pthread_mutex_lock(&Tm); pthread_cond_broadcast(&FRW_C); pthread_mutex_unlock(&Tm); } } }
+static void fastAsleep(void) { frAsleep(); if (tAwake) { tAwake = 0; __atomic_sub_fetch(&FAWAKE, 1, __ATOMIC_ACQ_REL); } }
 void rt_tick_signal(void) { pthread_mutex_lock(&Tm); tickNo++; if (RT_FAST) { FPEND = FSLEEP; FNEXT = 1e300; } pthread_cond_broadcast(&Tc); pthread_mutex_unlock(&Tm); }
 static void fastWait(double ms) {
     fastAsleep(); actAdd(-1); double end = perf_now() + ms;
@@ -184,16 +188,26 @@ void rt_fast_settle(void) {   /* 깨운 run 이 모두 돌고 다시 잘 때까�
     double t0 = rt_mono();
     while ((__atomic_load_n(&FPEND, __ATOMIC_ACQUIRE) > 0 || __atomic_load_n(&FAWAKE, __ATOMIC_ACQUIRE) > 0) && rt_mono() - t0 < 1.5) sched_yield();
 }
-void rt_frame_signal(void) { pthread_mutex_lock(&Tm); RT_FRAME++; pthread_cond_broadcast(&Fc); pthread_mutex_unlock(&Tm); }
+/* (0.10.1) 프레임 차례: 프레임을 기다리던 run (waitF 등) 을 깨운 뒤, 그 run 들이 한 바퀴 돌고 다시 기다릴 때까지 주 반복이 GIL 을 먼저 잡지 않음
+ *   (전에는 vsync 로 내보내기가 길면 주 반복이 바로 다음 그리기를 하느라 run 이 프레임을 건너뜀 → 화면은 165 인데 반복은 105) */
+void rt_frame_signal(void) { pthread_mutex_lock(&Tm); RT_FRAME++; __atomic_store_n(&FRW_PEND, FRW_N, __ATOMIC_RELEASE); pthread_cond_broadcast(&Fc); pthread_mutex_unlock(&Tm); }
+void rt_frame_settle(double maxMs) {
+    if (__atomic_load_n(&FRW_PEND, __ATOMIC_ACQUIRE) <= 0) return;
+    struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts); long ns = ts.tv_nsec + (long)(maxMs * 1e6); ts.tv_sec += ns / 1000000000L; ts.tv_nsec = ns % 1000000000L;
+    pthread_mutex_lock(&Tm);
+    while (__atomic_load_n(&FRW_PEND, __ATOMIC_ACQUIRE) > 0) if (pthread_cond_timedwait(&FRW_C, &Tm, &ts) == ETIMEDOUT) break;
+    pthread_mutex_unlock(&Tm);
+}
 static void fastAsleep(void);
 static void tswait(pthread_cond_t *cv, volatile long *ctr, double maxMs) {
     fastAsleep(); actAdd(-1);
     gil_unlock();
     pthread_mutex_lock(&Tm);
-    long t0 = *ctr;
+    long t0 = *ctr; int fr = cv == &Fc; if (fr) FRW_N++;
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
     long ns = ts.tv_nsec + (long)(maxMs * 1e6); ts.tv_sec += ns / 1000000000L; ts.tv_nsec = ns % 1000000000L;
     while (*ctr == t0) { if (pthread_cond_timedwait(cv, &Tm, &ts) == ETIMEDOUT) break; }
+    if (fr) { FRW_N--; if (*ctr != t0) tFrAwake = 1; }
     pthread_mutex_unlock(&Tm);
     actAdd(1); gil_lock();
 }
@@ -763,6 +777,7 @@ Value ev(Node *e, Env *env) {
         if (e->peerQ) return peer_query(e, env);
         if (e->wakQ) return wak_query(e, env);
         if (e->flQ) return flu_query(e, env);
+        if (e->traQ) return ter_query(e, env);
         if (e->sfQ) return sfk_query(e, env);
         if (e->kefQ) return kef_query(e, env);
         if (e->fileEx) {
@@ -1504,6 +1519,10 @@ static int writeOutB(const char *path, const unsigned char *b, size_t n) {   /* 
     FILE *f = fopen(full, "wb"); int ok = 0; if (f) { ok = fwrite(b, 1, n, f) == n; ok &= fclose(f) == 0; }
     free(full); return ok;
 }
+int jb_write_proj(const char *raw, const char *from, const unsigned char *b, size_t n, char **outPath) {
+    char *path = path_resolve(raw, from); if (!path || noWritePath(path)) { free(path); return 0; }
+    writeOutB(path, b, n); if (outPath) *outPath = path; else free(path); return 1;
+}
 static void writeOut(const char *path, const char *text) { writeOutB(path, (const unsigned char *)text, strlen(text)); }
 static const Out *outOf(const char *path) { for (int i = 0; i < nouts; i++) if (!strcmp(outs[i].path, path)) return &outs[i]; return NULL; }
 /* 난독화 (jaw.exportFile · openFile): xorshift 키 · base64 · 뒤집기 · "JBX1" */
@@ -1728,6 +1747,11 @@ int jaw_call(Node *c, Env *env) {
         if (st != S_OK) { free(t); return st; }
         Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(t); return S_OK;
     }
+    if (!strcmp(n, "setFps")) {   /* (0.10.1) jaw.setFps(n); — 초당 프레임 (1 ~ 1000 · 기본 60) · 모니터 주사율보다 높이면 주사율까지 (vsync) */
+        double f = evn(c->args.v[0], env);
+        if (!isfinite(f) || f < 1 || f > 1000) RT(c->args.v[0], "초당 프레임은 1 ~ 1000 입니다 (받은 값: %g)", f);
+        RT_FPS = f; return S_OK;
+    }
     if (!strcmp(n, "timeSetUtc")) {   /* jaw.timeSetUtc(시간); — 그 뒤의 jaw.now… 를 UTC+시간 으로 (예: 9 = 한국 · 5.5 = 인도) */
         extern void jaw_time_set_utc(double h);
         double h = evn(c->args.v[0], env);
@@ -1797,18 +1821,23 @@ void jb_run(void) {
             if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) · jaw.collectGarbage 면 캐시까지 */
             int fast = RT_FAST;   /* 빨리 감는 동안은 그리지 않음 (도착하면 그 다음 프레임부터) */
             if (rd_is_open() && !fast) rd_paint();
-            nextFrame += 1000.0 / 60; if (nextFrame < now) nextFrame = now + 1000.0 / 60;
+            nextFrame += 1000.0 / RT_FPS; if (nextFrame < now) nextFrame = now + 1000.0 / RT_FPS;
             double p1 = fst ? perf_now() : 0;
             gil_unlock();
+            rt_frame_signal();   /* (0.10.1) 내보내기 (vsync 기다림) 전에 깨움 — run 이 다음 프레임을 계산하는 동안 GPU 는 화면을 냄 */
             if (rd_is_open() && !fast) rd_present();
             if (fst) { fsPaint += p1 - p0; fsPres += perf_now() - p1; fsN++; }
-            rt_frame_signal();
+            rt_frame_settle(fast ? 1.5 : fmax(1, 1000.0 / RT_FPS));   /* 깨운 run 이 한 바퀴 돌 때까지 (최대 한 프레임) */
             gil_lock();
         }
         if (fst && perf_now() - fsT >= 2000) {
             double el = perf_now() - fsT; int nn = fsN ? fsN : 1;
-            fprintf(stderr, "[frame] %.1f fps · 틱 %.2f ms/s · 그리기 %.2f ms · 내보내기 %.2f ms\n", fsN * 1000.0 / el, fsTick * 1000.0 / el, fsPaint / nn, fsPres / nn);
-            fsT = perf_now(); fsTick = fsPaint = fsPres = 0; fsN = 0;
+            static double cpu0; double cpu = 0;
+#ifdef CLOCK_THREAD_CPUTIME_ID
+            { struct timespec ct; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ct); cpu = ct.tv_sec * 1000.0 + ct.tv_nsec / 1e6; }
+#endif
+            fprintf(stderr, "[frame] %.1f fps · 틱 %.2f ms/s · 그리기 %.2f ms · 내보내기 %.2f ms · 주 스레드 CPU %.0f%%\n", fsN * 1000.0 / el, fsTick * 1000.0 / el, fsPaint / nn, fsPres / nn, cpu0 > 0 ? (cpu - cpu0) * 100 / el : 0);
+            cpu0 = cpu; fsT = perf_now(); fsTick = fsPaint = fsPres = 0; fsN = 0;
         }
         int done = rt_alive() == 0;
         if (done && !rd_is_open()) break;
@@ -1853,11 +1882,11 @@ __attribute__((export_name("jbw_step"))) int jbw_step(void) {
     rd_poll();
     gfx_tick_loop(now - STEP_LAST); STEP_LAST = now;
     rt_tick_signal();
-    if (now >= STEP_NEXT) {
+    if (now >= STEP_NEXT - fmin(5, 300.0 / RT_FPS)) {   /* (0.10.1) 브라우저는 화면 주사 (60 Hz) 마다 부름 — 정확히 16.67 ms 를 따지면 조금 일찍 온 차례를 건너뛰어 60 · 30 이 섞여 (평균 45) 끊겨 보임 → 5 ms 일찍 와도 그림 */
         ext_frame_all(now);
         if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();
         if (rd_is_open()) { rd_paint(); rd_present(); }
-        STEP_NEXT += 1000.0 / 60; if (STEP_NEXT < now) STEP_NEXT = now + 1000.0 / 60;
+        STEP_NEXT += 1000.0 / RT_FPS; if (STEP_NEXT < now - 5) STEP_NEXT = now + 1000.0 / RT_FPS;
         rt_frame_signal();
     }
     return rt_alive() == 0 && !rd_is_open();

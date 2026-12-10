@@ -136,5 +136,21 @@
   "ED_CAMFAIL": "只有在 3D 遊戲執行時才能離開相機。",
   "ED_PCD": "頁面座標 (PageJaw)",
   "ED_PCDPOS": "頁面",
-  "ED_PCDNONE": "頁面座標僅適用於含 PageJaw 遊戲框 (addCanvas) 的 2D 遊戲"
+  "ED_PCDNONE": "頁面座標僅適用於含 PageJaw 遊戲框 (addCanvas) 的 2D 遊戲",
+  "ED_TBR": "地形筆刷",
+  "ED_TBR_RAISE": "抬高",
+  "ED_TBR_LOWER": "降低",
+  "ED_TBR_FLAT": "壓平",
+  "ED_TBR_SMOOTH": "平滑",
+  "ED_TBR_PAINT": "塗抹",
+  "ED_TBR_CCUT": "挖洞穴",
+  "ED_TBR_CFILL": "填洞穴",
+  "ED_TBR_R": "半徑",
+  "ED_TBR_S": "強度",
+  "ED_TBR_L": "圖層",
+  "ED_TBRSAVE": "儲存地形",
+  "ED_TBRSAVED": "已將地形圖片儲存到 terrain 資料夾，並把程式碼行複製到剪貼簿 (記錄中也有)",
+  "ED_TBRNONE": "沒有地形 (請先用 Terra 的 tra.setTerrain 建立)",
+  "ED_TBRNOPJ": "請先開啟專案",
+  "ED_TBRBAD": "半徑須大於 0，強度為 0 ~ 1"
 }

@@ -73,7 +73,9 @@ static void obj_compact(void) {
 }
 /* 죽은 오브젝트 (지움 · 같은 id 로 다시 만듦) 는 바로 놓지 않고 무덤에 두었다가 gfx_reap 이 화면 그리기 직전 (GIL 안) 에 놓음.
  *   전에는 영영 놓지 않아, 매 프레임 setText · setObject 를 다시 부르는 게임이 오브젝트 (+ 글자 그림) 만큼 계속 커졌음 */
-static Obj **GRAVE; static int nGrave, capGrave;
+static Obj **GRAVE; static int nGrave, capGrave; static M3 JMM0;
+static unsigned OBJ_GEN = 1;   /* (0.10.1) 오브젝트 목록 · 속성이 바뀌었을 수 있음 (만들기 · 지우기 · 명령) — 틱마다 전체를 훑던 것을 목록 캐시로 */
+static int softAny, trigAny;   /* 말랑 몸 · 트리거가 한 번이라도 생김 (없으면 틱마다 훑지 않음) */
 static int nTextObj;    /* 살아 있는 글자 오브젝트 수 — 0 이면 매 틱 fitText 를 위해 모두 훑지 않음 */
 static int actDirty = 1; /* 움직일 수 있는 오브젝트가 새로 생겼을 수 있음 → 다음 물리 틱에서 다시 훑음 */
 static void grpGone(Obj *o);
@@ -81,13 +83,13 @@ static void bury(Obj *o) {
     if (!o) return;
     if (o->m3 && (o->m3->gpar || o->m3->grp) && !o->dead) grpGone(o);   /* 묶음의 부분이 지워짐 → 묶음에서 뺌 · 묶음이 지워짐 → 풂 */
     if (o->kind == OK_TEXT && !o->dead) nTextObj--;
-    o->dead = 1;
+    o->dead = 1; OBJ_GEN++;
     if (nGrave == capGrave) { capGrave = capGrave ? capGrave * 2 : 64; GRAVE = jb_realloc(GRAVE, sizeof(Obj*) * capGrave); }
     GRAVE[nGrave++] = o;
 }
 static void obj_set(Obj *o) {
     intptr_t i = (intptr_t)hm_get(&OIDX, o->id);
-    actDirty = 1;
+    actDirty = 1; OBJ_GEN++;
     if (o->kind == OK_TEXT && (!i || ORD[i - 1] != o)) nTextObj++;
     if (i) { Obj *old = ORD[i - 1]; if (old && old != o) bury(old); ORD[i - 1] = o; return; }
     if (NORD == CAPORD) { CAPORD = CAPORD ? CAPORD * 2 : 256; ORD = jb_realloc(ORD, sizeof(Obj*) * CAPORD); }
@@ -222,6 +224,7 @@ void gfx_draw_list(DrawList *dl) {
     int n = 0;
     double cx = 0, cy = 0, cz = 1; int k = camNow(&cx, &cy, &cz);
     FOR_OBJ(o) {
+        if (o->kind == OK_F3D) continue;   /* (0.10.1) 3D 면 (id_1 …) 은 모델이 fids 로 찾아 그림 — 목록에서 빼면 매 프레임 그리기 고리 (3D · 2D) 가 나무 2 만 그루의 면 4 만 개를 건너뛰지 않아도 됨 */
         if ((offOn || sceneOn) && !live(o)) continue;
         if (renderLim > 0 && !o->ui) {
             double R = renderLim / (k ? cz : 1), dx = o->pos[0] - (k ? cx : 0), dy = o->pos[1] - (k ? cy : 0), r = R + hypot(o->scale[0], o->scale[1]) / 2;
@@ -377,11 +380,12 @@ void gfx_reap(void) {
         for (int q = 0; q < nTw && !busy; q++) if (tweens[q]->o == o) busy = 1;
         for (int q = 0; q < nAn && !busy; q++) if (anims[q]->o == o) busy = 1;
         for (int q = 0; q < nAnimObjs && !busy; q++) if (animObjs[q] == o) busy = 1;
-        for (int q = 0; q < NORD && !busy; q++) if (ORD[q] == o) busy = 1;   /* 다시 들어갔으면 (드묾) 놓지 않음 */
+        if (!busy) { intptr_t q = (intptr_t)hm_get(&OIDX, o->id); if (q && ORD[q - 1] == o) busy = 1; }   /* 다시 들어갔으면 (드묾) 놓지 않음 — (0.10.1) 전체를 훑지 않고 id 로 */
         if (busy) { GRAVE[w_++] = o; continue; }
         if (!freed) { rd_drop_hits(); freed = 1; }
-        rd_obj_gone(o);
+        rd_obj_gone(o); if (o->ter) { ter_free(o->ter); o->ter = NULL; }
         free(o->text); free(o->fitT); free(o->pts); softFree(o); free(o->hits);
+        if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m); o->m3 = NULL; }   /* (0.10.1) 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */
         if (o->an) free(o->an);
         free(o);
     }
@@ -794,7 +798,7 @@ static void checkTriggers(void) {
             if (o == t || o->ui || (o->hasTrig && !o->hasCol && o->kind == OK_NONE) || !live(o) || isAncestor(o->id, t->id) || isAncestor(t->id, o->id)) continue;
             if (trigTouch(t, o, tx, ty, tw, th, &TB, &hasTB)) hit = o->id;
         }
-        if (hit) { t->isTrig = 1; t->trigId = hit; }
+        if (hit) { t->isTrig = 1; t->trigId = hit; trigAny = 1; }
         else if (!t->trigHold) { t->isTrig = 0; t->trigId = ""; }
     }
 }
@@ -926,7 +930,7 @@ static Obj *keepRel(Obj *old, Obj *o) {
         o->colN = old->colN; o->colWith = old->colWith; o->hits = old->hits; old->hits = NULL; o->an = old->an; if (o->an) { animObjDel(old); animObjAdd(o); } old->an = NULL;
         o->ui = old->ui; o->hasNud = old->hasNud; o->nud[0] = old->nud[0]; o->nud[1] = old->nud[1]; o->btn = old->btn; o->btnSeen = old->btnSeen; o->relSeen = old->relSeen; o->bst = old->bst;
         o->cam = old->cam; o->zoom = old->zoom; o->follow = old->follow; o->spk = old->spk; o->rAny = old->rAny;
-        if (!o->soft) { o->soft = old->soft; old->soft = NULL; softBox(o); }
+        if (!o->soft) { o->soft = old->soft; old->soft = NULL; softBox(o); } if (o->soft) softAny = 1;
         shiftKids(o->id, o->pos[0] - old->pos[0], o->pos[1] - old->pos[1], NULL);
     }
     if (o->hasCol) physKick(o);
@@ -1692,6 +1696,30 @@ static void yunStep(void) {
         if (ch && i == yunMain) redraw();
     }
 }
+/* (0.10.1) optix — 빛 (obJector 하위 · Use optix call opx;) · 옛 oje.setLight / setObjLight 는 그대로 (레거시) */
+OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT;
+static int opxCall(Node *c, Env *env, const char *n) {
+    needObj(c);
+    if (IS("setLight")) {   /* opx.setLight([x, y, z], 세기, "#색"[, 방향 [dx, dy, dz] 또는 "비출 모델 id", 원뿔 각 (도)]) */
+        if (nOPX >= OPX_MAX) RT(c, "optix 빛은 %d 개까지입니다 (opx.clearLights() 로 비울 수 있음)", OPX_MAX);
+        OpxL L; memset(&L, 0, sizeof L); mat13(c->args.v[0], env, L.p);
+        L.s = numArg(c->args.v[1], env); if (!(L.s > 0 && L.s <= 1000)) RT(c->args.v[1], "빛의 세기는 0 보다 크고 1000 이하입니다 (1 = 횃불 · 받은 값: %g)", L.s);
+        char cc[8]; colorArg(c->args.v[2], env, cc); hexRgb(cc, L.c); for (int q = 0; q < 3; q++) L.c[q] /= 255;
+        if (c->args.n == 5) {
+            Value v = ev(c->args.v[3], env);
+            if (v.k == V_STR) { Obj *t = objOf(v.u.s, c->args.v[3]); (void)t; snprintf(L.aim, sizeof L.aim, "%s", v.u.s); }
+            else if (v.k == V_MAT && v.u.m->r == 1 && v.u.m->c == 3) { memcpy(L.d, v.u.m->d, sizeof L.d); double l = sqrt(L.d[0] * L.d[0] + L.d[1] * L.d[1] + L.d[2] * L.d[2]); if (l < 1e-9) { v_free(&v); RT(c->args.v[3], "방향 [dx, dy, dz] 가 0 입니다"); } for (int q = 0; q < 3; q++) L.d[q] /= l; }
+            else { char *k = kind_txt(v); RT(c->args.v[3], "방향에는 [dx, dy, dz] 나 비출 모델 id (문자열) 를 넣습니다 (받은 값: %s)", k); }
+            v_free(&v);
+            L.ang = numArg(c->args.v[4], env); if (!(L.ang > 0 && L.ang < 180)) RT(c->args.v[4], "원뿔 각은 0 보다 크고 180 보다 작은 도입니다 (전체 각 · 받은 값: %g)", L.ang);
+            L.spot = 1;
+        }
+        OPX[nOPX++] = L; OPX_VER++; redraw(); return S_OK;
+    }
+    if (IS("clearLights")) { nOPX = 0; OPX_VER++; redraw(); return S_OK; }
+    if (IS("setRayTrace")) { OPX_RT = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* 1 = 그림자 광선 (동굴 바위 · 지형 · 모델) · 0 = 그림자 없음 (빠름) */
+    RT(c, "optix 에 '%s' 명령어가 없습니다", n); return S_OK;
+}
 static void yunTarget(Node *a, Env *env, double *out) {   /* "모델 id" 또는 [x, y, z] */
     Value v = ev(a, env);
     if (v.k == V_STR) { Obj *t = objOf(v.u.s, a); if (t->kind == OK_F3D && t->m3) t = objOf(t->m3->owner, a); if (t->kind != OK_M3D || !t->m3) RT(a, "'%s' 은(는) 3D 모델이 아닙니다", t->id); out[0] = t->pos[0]; out[1] = t->pos[1]; out[2] = t->m3->z; v_free(&v); return; }
@@ -1758,7 +1786,21 @@ static int yunCall(Node *c, Env *env, const char *n) {
     }
     return S_OK;
 }
-void gfx_oje_tick(void) { if (!anyOje) return; t3Step(); ojeDrag(); yunStep(); boxStep(); }
+void gfx_oje_tick(void) { if (!anyOje) return; t3Step(); ojeDrag(); yunStep(); boxStep(); for (int t = 0; t < nTERS; t++) if (TERS[t]->ng && TERS[t]->gwk > 0 && TERS[t]->o && !TERS[t]->o->dead) { redraw(); break; } }   /* (0.10.1) 바람에 흔들리는 풀은 늘 다시 그림 */
+/* 모델 파일 읽기 (경로마다 한 번 · setModel · Terra 흩뿌리기가 같이 씀) */
+static HM ojeModels;
+static Model3 *modelFile(Node *c, Node *arg, const char *path) {
+    Model3 *md = hm_get(&ojeModels, path);
+    if (!md) {
+        char err[300]; md = m3_load(path, err, sizeof err);
+        if (!md) RT(arg, "%s", err);
+        hm_put(&ojeModels, path, md);
+        int nt = 0; for (int k = 0; k < md->np; k++) nt += md->p[k].ntri;
+        rt_sys("🧊 모델 '%s' — 꼭짓점 %d · 삼각형 %d · 부분 %d", path, md->nv, nt, md->np);
+    }
+    return md;
+}
+static void modelTex(Obj *no, Model3 *md, const char *path, Node *c);
 /* 모델의 면 오브젝트 (부분마다 "id_k") */
 static Obj *faceNew(Obj *m, int k, const char *color, Obj *old) {
     const char *fid = m->m3->fids[k];
@@ -1768,6 +1810,7 @@ static Obj *faceNew(Obj *m, int k, const char *color, Obj *old) {
     f->parent = m->id; is_add(setOf(&kids, m->id, 1), fid);
     obj_set(f); return f;
 }
+static int MP_NOFACE;
 static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double *size, const char *color, Node *c) {
     if (!*id) RT(c, "오브젝트 id 가 비어 있습니다");
     if (strchr(id, '<') || strchr(id, '>')) RT(c, "모델 id 에 < > 는 쓸 수 없습니다 (태그는 dis.tagObj · oje.tagObj 로)");
@@ -1782,11 +1825,13 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
         a->body = b->body; a->btrig = b->btrig; a->bhold = b->bhold; a->bisTrig = b->bisTrig; a->bgrav = b->bgrav; a->banch = b->banch; a->bkin = b->bkin; a->bcolN = b->bcolN;
         memcpy(a->bvel, b->bvel, sizeof a->bvel); memcpy(a->boff, b->boff, sizeof a->boff); memcpy(a->bsize, b->bsize, sizeof a->bsize);
         a->brad = b->brad; a->be = b->be; a->bmass = b->bmass; a->bfric = b->bfric; a->bfricSet = b->bfricSet; a->btrigId = b->btrigId; a->bcolWith = b->bcolWith;
-        a->bdens = b->bdens; a->brot = b->brot; a->glow = b->glow; a->lightK = b->lightK; memcpy(a->glowC, b->glowC, sizeof a->glowC); memcpy(a->lightC, b->lightC, sizeof a->lightC); memcpy(a->bcom, b->bcom, sizeof a->bcom); memcpy(a->bw, b->bw, sizeof a->bw);
+        a->poly = b->poly; a->bdens = b->bdens; a->brot = b->brot; a->glow = b->glow; a->lightK = b->lightK; memcpy(a->glowC, b->glowC, sizeof a->glowC); memcpy(a->lightC, b->lightC, sizeof a->lightC); memcpy(a->bcom, b->bcom, sizeof a->bcom); memcpy(a->bw, b->bw, sizeof a->bw);
     }
+    if (MP_NOFACE) { no->m3->nf = 0; no->m3->fids = NULL; keepRel(old, no); obj_set(no); redraw(); if (!old) born(no, c); return no; }   /* (0.10.1) 심은 나무: 면은 함께 쓰는 것 (scatFaces) */
     no->m3->nf = md->np; no->m3->fids = jb_alloc(sizeof(char *) * (md->np ? md->np : 1));
     for (int k = 0; k < md->np; k++) { char *t = jb_fmt("%s_%d", id, k + 1); no->m3->fids[k] = jb_in(t); free(t); }
     int keepCol = old && !strcmp(old->color, color);
+    if (old && old->m3 && old->m3->poly && old->m3->model != md) { extern void gfx_poly_set(Obj *o, int type); int ty = old->m3->poly->mode; no->m3->poly = NULL; gfx_poly_set(no, ty); }   /* (0.10.1) 모델이 바뀌면 폴리곤 몸도 다시 */
     keepRel(old, no); obj_set(no);
     for (int k = 0; k < md->np; k++) {
         Obj *of = obj_get(no->m3->fids[k]);
@@ -1796,6 +1841,14 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
     }
     redraw(); if (!old) born(no, c);
     return no;
+}
+static void modelTex(Obj *no, Model3 *md, const char *path, Node *c) {
+    for (int k = 0; k < md->np && k < no->m3->nf; k++) if (md->p[k].texPath) {   /* .mtl 의 map_Kd · glTF 의 baseColorTexture — 처음 만들 때만 (뒤에 바꾼 텍스쳐는 그대로) */
+        Obj *f = obj_get(no->m3->fids[k]); if (!f || f->hasTex) continue;
+        if (!proj_file(md->p[k].texPath)) { rt_sys("⚠ 모델 '%s' 의 텍스쳐 '%s' 이(가) 프로젝트에 없습니다", path, md->p[k].texPath); continue; }
+        ImgE *e = imgOf(md->p[k].texPath, c);
+        f->hasTex = 1; f->tex.ref = e->img; f->tex.path = md->p[k].texPath; f->tex.tid = NULL; f->tex.x1 = 0; f->tex.y1 = 0; f->tex.x2 = e->w; f->tex.y2 = e->h;
+    }
 }
 /* (0.9.8) 면 곡선을 바탕 (cbase) 부터 다시 만들고 m->smo 만큼 다듬음 — 0 = 면 번호가 없음 */
 static int curveRebuild(M3 *m, const float *cv, int n, int *nfaces) {
@@ -1893,7 +1946,7 @@ static void softAttach(Obj *o, const PhysMat *t) {
         softFree(o); Soft *s = jb_calloc(sizeof(Soft)); s->n = n; memcpy(s->na, na, sizeof na); s->dim = dim; s->nn = nn; s->idle = 1;
         s->deform = dfm; s->nb = nb; if (nb) { memcpy(s->bq, bq, sizeof bq); memcpy(s->brad, br, sizeof br); memcpy(s->brr, brr, sizeof brr); memcpy(s->bu, brr, sizeof brr); s->shaped = 1; }
         if (dfm) s->r = jb_calloc(sizeof(float) * 3 * nn);
-        s->u = jb_calloc(sizeof(float) * 3 * nn); s->v = jb_calloc(sizeof(float) * 3 * nn); o->soft = s; s->squash = sqk; s->want = wnt; s->dlife = dlf; s->dnocol = dnc; s->inv = inv; for (int a = 0; a < 3; a++) { s->lo[a] = -0.5; s->ext[a] = 1; }
+        s->u = jb_calloc(sizeof(float) * 3 * nn); s->v = jb_calloc(sizeof(float) * 3 * nn); softAny = 1; o->soft = s; s->squash = sqk; s->want = wnt; s->dlife = dlf; s->dnocol = dnc; s->inv = inv; for (int a = 0; a < 3; a++) { s->lo[a] = -0.5; s->ext[a] = 1; }
     }
     o->soft->blend = t->wb; o->soft->k = t->wk; o->soft->damp = t->wd; softBox(o);
     o->soft->rigid = 0; o->soft->el = 1; o->soft->yf = 0;
@@ -2045,6 +2098,7 @@ static void softHit(Obj *o, const double *dir, double speed, const double *pt) {
 static double softLast;
 static void softStep(void) {
     double now = perf_now(), dt = (now - softLast) / 1000; softLast = now;
+    if (!softAny) return;   /* (0.10.1) 말랑 몸이 없으면 틱마다 모든 오브젝트를 훑지 않음 */
     if (!(dt > 0)) return; if (dt > 0.05) dt = 0.05;
     FOR_OBJ(o) {
         Soft *s = o->soft; if (!s || s->sb || s->idle || o->dead) continue;
@@ -2189,7 +2243,7 @@ static int wakCall(Node *c, Env *env, const char *n) {
     }
     RT(c, "wakppuBall 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }
-static int JOOK_ROT; int gfx_jook_rot(void) { return JOOK_ROT; }
+static int JOOK_ROT, JOOK_HID; int gfx_jook_rot(void) { return JOOK_ROT; }
 int BOX_VIS; static int boxOn; static double boxGrav = 1, boxLast;
 #define BOX_G 9.8
 /* 돌림 행렬 (render.c 와 같은 차례: 크기 → Z → X → Y) · 세계 = R × 모델 · R[행 * 3 + 열] */
@@ -2399,8 +2453,48 @@ typedef struct {
     Obj *a, *b; int np; double n[3], ia, ib, s, Ia[9], Ib[9], mu, za[3], zb[3], zwa[3], zwb[3];
     double ra[16][3], rb[16][3], kn[16], bias[16], jn[16], jt[16][3];
 } BCt;
+static int bodyPrepPts(BCt *C, Obj *a, Obj *b, double h, double dep, double (*pts)[3], double *pd, int np);
 static int bodyPrep(BCt *C, Obj *a, Obj *b, double h) {
     double dep, pts[16][3], pd[16]; int np = bodyContacts(a, b, C->n, &dep, pts, pd); if (!np) return 0;
+    return bodyPrepPts(C, a, b, h, dep, pts, pd, np);
+}
+/* (0.10.1) Terra: 몸 (상자 = 꼭짓점 8 + 면 가운데 6 · 공 = 가운데 아래) 이 지형 아래로 들어간 점들 — n = 몸에서 지형 쪽 (지형 법선의 반대) */
+static int terPrep(BCt *C, Obj *a, Terra *T, double h) {
+    M3 *A = a->m3; double c[3], R[9], pts[16][3], pd[16], N[3] = {0, 0, 0}, dep = 0; int np = 0; bodyC(a, c); bodyR(a, R);
+    if (A->body == 2) {
+        double y, n[3]; if (!ter_at(T, c[0], c[2], &y, n)) return 0;
+        double dist = (c[1] - y) * n[1]; if (dist >= A->brad) return 0;
+        if (nCAVES && cave_skip_ter(T, c)) return 0;   /* (0.10.1) 동굴 안 · 입구 = 동굴 메쉬 몸이 맡음 */
+        for (int q = 0; q < 3; q++) { pts[0][q] = c[q] - n[q] * dist; N[q] = n[q]; } pd[0] = dep = A->brad - dist; np = 1;
+    } else if (A->body == 1) {
+        double hs[3] = {A->bsize[0] / 2, A->bsize[1] / 2, A->bsize[2] / 2};
+        for (int k = 0; k < 14; k++) {
+            double l[3], w[3];
+            if (k < 8) { l[0] = k & 1 ? hs[0] : -hs[0]; l[1] = k & 2 ? hs[1] : -hs[1]; l[2] = k & 4 ? hs[2] : -hs[2]; }
+            else { int ax = (k - 8) / 2; l[0] = l[1] = l[2] = 0; l[ax] = (k & 1) ? hs[ax] : -hs[ax]; }
+            mvR(R, l, w); double p[3] = {c[0] + w[0], c[1] + w[1], c[2] + w[2]}, y, n[3];
+            if (!ter_at(T, p[0], p[2], &y, n) || p[1] >= y) continue;
+            if (nCAVES && cave_skip_ter(T, p)) continue;
+            double d = (y - p[1]) * n[1]; memcpy(pts[np], p, sizeof p); pd[np] = d; for (int q = 0; q < 3; q++) N[q] += n[q] * (d + 1e-6); if (d > dep) dep = d; np++;
+        }
+        if (!np) return 0;
+        double L = sqrt(dot3g(N, N)); if (L < 1e-12) { N[0] = N[2] = 0; N[1] = 1; } else for (int q = 0; q < 3; q++) N[q] /= L;
+    } else return 0;
+    for (int q = 0; q < 3; q++) C->n[q] = -N[q];
+    return bodyPrepPts(C, a, T->o, h, dep, pts, pd, np);
+}
+/* (0.10.1) 폴리곤 몸 (body 4 · 움직이지 않음) 과 움직이는 상자 · 공 */
+static void polyUpd(Obj *p) { M3 *m = p->m3; double pos[3] = {p->pos[0], p->pos[1], m->z}, sc[3] = {p->scale[0], p->scale[1], m->sz}; jp_update(m->poly, pos, m->rot, sc); }
+static int polyHit(Obj *a, Obj *p, double *n, double *dep, double (*pts)[3], double *pd) {
+    M3 *A = a->m3; if (!p->m3->poly || (A->body != 1 && A->body != 2)) return 0;
+    double c[3], R[9], hs[3] = {A->bsize[0] / 2, A->bsize[1] / 2, A->bsize[2] / 2}; bodyC(a, c); bodyR(a, R);
+    return jp_contacts(p->m3->poly, A->body, c, R, hs, A->brad, n, dep, pts, pd);
+}
+static int polyPrep(BCt *C, Obj *a, Obj *p, double h) {
+    double pts[16][3], pd[16], dep; int np = polyHit(a, p, C->n, &dep, pts, pd); if (!np) return 0;
+    return bodyPrepPts(C, a, p, h, dep, pts, pd, np);
+}
+static int bodyPrepPts(BCt *C, Obj *a, Obj *b, double h, double dep, double (*pts)[3], double *pd, int np) {
     double ia = bodyInvM(a), ib = bodyInvM(b), s, *n = C->n; kefMass(a, b, &ia, &ib); s = ia + ib;
     a->m3->bcolN = boxN; a->m3->bcolWith = b->id; b->m3->bcolN = boxN; b->m3->bcolWith = a->id;
     { double p[3] = {0, 0, 0}; for (int k = 0; k < np; k++) for (int q = 0; q < 3; q++) p[q] += pts[k][q] / np; hitPair3(a, b, p); }   /* 접점 = 접점들의 평균 */
@@ -2599,6 +2693,17 @@ static Obj *grpMake(Node *c, const char *gid, Obj **ch, int n) {
     obj_set(g); born(g, c);
     if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
     grpVelOut(ch, n); redraw(); return g;
+}
+/* (0.10.1) 폴리곤 몸 붙이기 — type 0 = 뗌 · 1 = 상자/공 하나 · 2 = 여러 개 · 3 = 볼록 껍질 · 4 = 삼각형 그대로 (Terra 콜라이더 종류와 같은 번호) */
+void gfx_poly_set(Obj *o, int type) {
+    M3 *m = o->m3; if (!m) return;
+    if (m->body == 4) { jp_free(m->poly); m->poly = NULL; m->body = 0; m->banch = 0; }
+    if (type <= 0 || !m->model) return;
+    const Model3 *cm = m->model->col ? m->model->col : m->model;   /* 현실적인 나무 = 줄기만 */
+    m->poly = type == 4 ? jp_new_mesh(cm) : type == 3 ? jp_new_hull(cm, 64) : jp_new_parts(cm, type == 2);
+    m->body = 4; m->banch = 1; m->btrig = 0; m->bvel[0] = m->bvel[1] = m->bvel[2] = 0; m->boff[0] = m->boff[1] = m->boff[2] = 0;
+    polyUpd(o); for (int q = 0; q < 3; q++) m->bsize[q] = m->poly->hi[q] - m->poly->lo[q];
+    if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
 }
 static int bodyOverlapAABB(Obj *a, Obj *b) {   /* 트리거 판정 (둘레 상자끼리) */
     double ca[3], cb[3]; bodyC(a, ca); bodyC(b, cb);
@@ -3389,12 +3494,15 @@ static int wakPokeMemb(const char *id, const double *p, double f) {
 typedef struct Flu { const char *id; Model3 *md; int n, cap; double *x, *xp, *v, *lam, *dp, *rho; float *pw, *pg, *pr; int *nbr; unsigned char *nn; int *hc, *hs, *ho, hsz, reord, G[3], hmask; double glo[3], gih;
     double sp, h, h2, kp, kg, rho0, eps, wq, mass, dens, visc, ten, P[3]; char color[8]; int pour, spn; double ep[3], ev[3], rate, acc; double fI;
     float *fld; int fcap; double (*tri)[3]; int tcap; float *imp, *crn; unsigned char *slp; int nbAll; float *wup;
-    int mode, emode, lvl, lnx, lny, lnz, gx, gz, nrp, hfresh; double hg, asd, fx0, fz0, fw, fd, y0, cx, cz, vol, tv, rpt, rp[16][5]; double *hh, *hv, *hd, *hn, *spa, *hp; } Flu;   /* 0.9.6 액체 방식: mode = fl.setMode (FM_*) · emode = 지금 쓰는 방식 (거리 단순화 lvl 단계 아래) · lnx·lny·lnz = setLiquid 의 입자 격자 · 바닥 넓이 fx0 ~ fx0+fw · fz0 ~ fz0+fd · 바닥 y0
+    int mode, emode, lvl, lnx, lny, lnz, gx, gz, nrp, hfresh; double hg, asd, fx0, fz0, fw, fd, y0, cx, cz, vol, tv, rpt, rp[16][5]; double *hh, *hv, *hd, *hn, *spa, *hp; double clar; } Flu;   /* 0.9.6 액체 방식: mode = fl.setMode (FM_*) · emode = 지금 쓰는 방식 (거리 단순화 lvl 단계 아래) · lnx·lny·lnz = setLiquid 의 입자 격자 · 바닥 넓이 fx0 ~ fx0+fw · fz0 ~ fz0+fd · 바닥 y0
          · 높이장 gx × gz 칸 (cx × cz) · hh = 칸의 높이 (물 + 몸이 밀어낸 몫) · hv = 수면 빠르기 · hd = 몸이 밀어낸 높이 (지난 걸음) · hn = 이번 걸음 · vol = 물 부피 (입자가 아닐 때) · tv = 시각 · rp = visual 의 둥근 물결 [x, z, 시작, 높이, 빠르기] · asd = setAutoSimplify (id 마다 · −1 = 전체 값) */   /* slp = 조용한 걸음 수 (FLU_ZZ 이상 = 잠 · 계산 안 함) · nbAll = 다음 걸음에 잠든 입자 이웃도 다시 찾음 · wup = 벽 타고 오를 속도 (벽을 따라 위쪽 · 이 걸음) */   /* imp = 이 걸음에 벽 · 몸에 부딪힌 빠르기 (법선 × 속력 · 튀기기) */
 static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 #define FLU_NB 64          /* 입자마다 이웃 수 한도 */
 #define FLU_MAX 16000      /* 액체 하나의 입자 수 한도 */
 #define FLU_TRI 400000     /* 표면 삼각형 한도 */
+#define FLU_SHEET 17      /* 이웃 수가 이보다 적은 입자 = 얇은 물 (덩어리 속 ≈ 26 · 겉면 ≈ 17 · 한 겹 ≈ 8) */
+#define FLU_SHEETK 1.8
+#define FLU_RS 2.6        /* 표면 장의 입자 반지름 = 간격 × 이만큼 (클수록 겉면이 매끈 · 표면장력이 있는 물은 입자 하나하나의 혹이 보이지 않음 · 예전 2) */
 #define FLU_CS 0.5         /* 표면 격자 칸 = 입자 간격 × 이만큼 (작을수록 폴리곤이 많고 매끈함) */
 #define FLU_GMAX (128L * 128 * 128)   /* 표면 격자 칸 수 한도 (넘으면 칸을 키움) */
 #define FLU_ZZ 36          /* 덩어리 속 입자가 이만큼 걸음 (0.6 초) 조용하면 잠 */
@@ -3415,7 +3523,7 @@ static void fluCalib(Flu *F) {   /* 간격 sp 의 격자 가운데 입자의 밀
         double r = sqrt(d2), g = fluG(F, r); g2 += g * g;
     }
     F->rho0 = r0; F->eps = 0.15 * g2 / (r0 * r0); F->wq = fluW(F, 0.04 * F->h * F->h);
-    double Rs = 2 * F->sp, fc = 0;   /* 표면: 입자마다 (1 − r²/R²)³ 를 더한 장 · 격자 칸 가운데 값의 반 */
+    double Rs = FLU_RS * F->sp, fc = 0;   /* 표면: 입자마다 (1 − r²/R²)³ 를 더한 장 · 격자 칸 가운데 값의 반 */
     for (int z = -R; z <= R; z++) for (int y = -R; y <= R; y++) for (int x = -R; x <= R; x++) {
         double d2 = ((x + 0.5) * (x + 0.5) + (y + 0.5) * (y + 0.5) + (z + 0.5) * (z + 0.5)) * F->sp * F->sp, q = 1 - d2 / (Rs * Rs); if (q > 0) fc += q * q * q;
     }
@@ -3469,6 +3577,8 @@ static void *pfWork(void *a) {
     return NULL;
 }
 static void pforT(int n, PForFn fn, void *cx, int mn) {   /* mn = 이보다 적으면 한 스레드 */
+    static pthread_mutex_t PF_I = PTHREAD_MUTEX_INITIALIZER;   /* (0.10.1) 처음 만들기는 한 번만 — 지형 굽기 스레드와 본 스레드가 동시에 처음 부르면 일꾼이 두 벌 생겨 PF_left 가 음수 → 영원히 기다림 */
+    pthread_mutex_lock(&PF_I);
     if (PF_NT < 0) {
         const char *e = getenv("JDH_FLU_THREADS"); int c = 0;
         if (e && *e) c = atoi(e);
@@ -3482,12 +3592,17 @@ static void pforT(int n, PForFn fn, void *cx, int mn) {   /* mn = 이보다 적�
         if (c < 1) c = 1; if (c > 8) c = 8; PF_NT = 0;
         for (int k = 1; k < c; k++) { pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); if (!pthread_create(&t, &at, pfWork, (void *)(intptr_t)k)) PF_NT++; pthread_attr_destroy(&at); if (PF_NT != k) break; }
     }
+    pthread_mutex_unlock(&PF_I);
     if (!PF_NT || n <= mn) { fn(cx, 0, n); return; }
+    static pthread_mutex_t PF_U = PTHREAD_MUTEX_INITIALIZER;   /* 다른 스레드가 쓰는 중이거나 안에서 또 부르면 한 스레드로 */
+    if (pthread_mutex_trylock(&PF_U)) { fn(cx, 0, n); return; }
     pthread_mutex_lock(&PF_M); PF_fn = fn; PF_cx = cx; PF_n = n; PF_left = PF_NT; PF_gen++; pthread_cond_broadcast(&PF_C); pthread_mutex_unlock(&PF_M);
     fn(cx, 0, (int)((long long)n / (PF_NT + 1)));
     pthread_mutex_lock(&PF_M); while (PF_left) pthread_cond_wait(&PF_D, &PF_M); pthread_mutex_unlock(&PF_M);
+    pthread_mutex_unlock(&PF_U);
 }
 #endif
+void jb_pfor(int n, void (*fn)(void *, int, int), void *cx, int mn) { pforT(n, fn, cx, mn); }
 static void flNb(void *cx, int i0, int i1) {
     Flu *F = cx;
     double h2 = F->h * F->h; int rg[125][2];
@@ -3920,6 +4035,7 @@ static void flSplat(void *cx, int z0, int z1) {   /* 입자 → 장 (z 가 z0 ~ 
     for (int i = 0; i < F->n; i++) {
         const double *p = &X->px[i * 3]; int cz = (int)lround((p[2] - lo[2]) / cs); if (cz + Rc < z0 || cz - Rc >= z1) continue;
         int nn = F->nn ? F->nn[i] : 30; double wgt = nn < 8 ? 1 + boost * ((8 - nn) / 8.0) * ((8 - nn) / 8.0) : 1;
+        if (nn < FLU_SHEET) { double ws = 1 + FLU_SHEETK * (FLU_SHEET - nn) / (double)FLU_SHEET; if (ws > wgt) wgt = ws; }   /* 얇게 퍼진 물 (한두 겹): 장 값이 덩어리 겉면 값에 못 미쳐 구멍이 숭숭 → 이웃이 적을수록 조금 더 더함 */
         double D[3][16], iR = 1 / (Rs * Rs); int c0[3]; for (int a = 0; a < 3; a++) c0[a] = (int)lround((p[a] - lo[a]) / cs);
         for (int a = 0; a < 3; a++) for (int k = -Rc; k <= Rc; k++) { double d = lo[a] + (c0[a] + k) * cs - p[a]; D[a][k + Rc] = d * d * iR; }
         for (int z = -Rc; z <= Rc; z++) { int zz = c0[2] + z; if (zz < z0 || zz >= z1) continue; double qz = 1 - D[2][z + Rc]; if (qz <= 0) continue;
@@ -3930,6 +4046,18 @@ static void flSplat(void *cx, int z0, int z1) {   /* 입자 → 장 (z 가 z0 ~ 
     }
 }
 #define FLU_ICH 16   /* 등치면을 나누는 z 판 묶음 수 */
+/* 장 고르기: 입자 하나하나가 겉면에 혹으로 비치지 않게 (외부 힘 없는 물은 매끈함) 5 칸 이항 [1 4 6 4 1]/16 을 축마다 FLU_BLUR 번 · 덩어리 속 값은 그대로라 겉면 위치는 거의 같음 */
+#define FLU_BLUR 3
+typedef struct { float *f; const int *N; int ax; } FluBl;
+static void flBlur(void *cx, int a0, int a1) {   /* ax 축을 따라 · 다른 두 축 줄 a0 ~ a1 − 1 */
+    FluBl *X = cx; const int *N = X->N; int ax = X->ax, n = N[ax]; long st = ax == 0 ? 1 : ax == 1 ? N[0] : (long)N[0] * N[1];
+    int o1 = ax == 0 ? 1 : 0, o2 = ax == 2 ? 1 : 2; long s1 = o1 == 0 ? 1 : N[0], s2 = o2 == 1 ? N[0] : (long)N[0] * N[1];
+    float tmp[1024]; if (n > 1024) return;
+    for (int r = a0; r < a1; r++) { int i1 = r % N[o1], i2 = r / N[o1]; float *b = X->f + i1 * s1 + i2 * s2;
+        for (int k = 0; k < n; k++) tmp[k] = b[k * st];
+        for (int k = 0; k < n; k++) { float m2 = k > 1 ? tmp[k - 2] : 0, m1 = k > 0 ? tmp[k - 1] : 0, p1 = k + 1 < n ? tmp[k + 1] : 0, p2 = k + 2 < n ? tmp[k + 2] : 0;
+            b[k * st] = (m2 + p2 + 4 * (m1 + p1) + 6 * tmp[k]) * (1.0f / 16); } }
+}
 static double (*ISO_B[FLU_ICH])[3]; static int ISO_C[FLU_ICH], ISO_N[FLU_ICH], ISO_O[FLU_ICH];
 typedef struct { Flu *F; const float *f; int *N; double *lo, cs; float iso; int nch; } FluIso;
 static void flIso(void *cx, int c0, int c1) {
@@ -3954,7 +4082,7 @@ static void fluCap(Flu *F, int nt) {   /* 모델 칸이 늘 때만 삼각형 번
 static void fluMesh(Flu *F) {   /* 입자 → 장 (격자) → 등치면 삼각형 → 모델 (오브젝트 자리 P 기준) */
     Model3 *md = F->md; Part3 *pt = &md->p[0];
     if (!F->n) { md->nv = 0; pt->ntri = 0; md->rad = 0; return; }
-    double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30}, Rs = 2 * F->sp; const double *px = F->x;
+    double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30}, Rs = FLU_RS * F->sp; const double *px = F->x;
     for (int i = 0; i < F->n; i++) for (int a = 0; a < 3; a++) { double v = px[i * 3 + a]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
     double cs = FLU_CS * F->sp; int N[3];
     { long t0 = 1; for (int a = 0; a < 3; a++) t0 *= (long)ceil((hi[a] - lo[a] + 2 * (Rs + cs)) / cs) + 1;
@@ -3963,12 +4091,14 @@ static void fluMesh(Flu *F) {   /* 입자 → 장 (격자) → 등치면 삼각�
           for (int i = 0; i < F->n; i++) { if (F->nn[i] < 3) continue; for (int a = 0; a < 3; a++) { double v = px[i * 3 + a]; if (v < l2[a]) l2[a] = v; if (v > h2[a]) h2[a] = v; } }
           if (l2[0] < 1e29) { memcpy(lo, l2, sizeof lo); memcpy(hi, h2, sizeof hi); }
       } }
+    md->liq = 1; md->liqY = (float)lo[1];
     for (int a = 0; a < 3; a++) { lo[a] -= Rs + cs; hi[a] += Rs + cs; }
     for (;;) { long tot = 1; for (int a = 0; a < 3; a++) { N[a] = (int)ceil((hi[a] - lo[a]) / cs) + 1; tot *= N[a]; } if (tot <= FLU_GMAX) break; cs *= 1.15; }
     long tot = (long)N[0] * N[1] * N[2]; if (tot > F->fcap) { F->fcap = (int)tot; F->fld = jb_realloc(F->fld, sizeof(float) * tot); }
     memset(F->fld, 0, sizeof(float) * tot);
     FluMx X = {F, lo, cs, Rs, N, (int)ceil(Rs / cs), F->fI / 0.7 - 1, px}; if (X.Rc > 7) X.Rc = 7;
     pforT(N[2], flSplat, &X, F->n > 1500 ? 4 : 1 << 30);   /* z 판을 나눠 여러 스레드로 (스레드마다 자기 판만 씀) */
+    if (!getenv("JDH_FLUNOBLUR")) for (int it = 0; it < FLU_BLUR; it++) for (int ax = 0; ax < 3; ax++) { FluBl B = {F->fld, N, ax}; int o1 = ax == 0 ? 1 : 0, o2 = ax == 2 ? 1 : 2; pforT(N[o1] * N[o2], flBlur, &B, F->n > 1500 ? 64 : 1 << 30); }
     FluIso I = {F, F->fld, N, lo, cs, (float)F->fI, FLU_ICH};
     pforT(FLU_ICH, flIso, &I, F->n > 1500 ? 1 : 1 << 30);   /* z 판 묶음마다 등치면 (묶음마다 자기 삼각형 칸 · 여러 스레드) */
     for (int c = 0; c < FLU_ICH; c++) while (ISO_N[c] >= ISO_C[c] && ISO_C[c] < FLU_TRI) {   /* 칸이 모자란 묶음은 늘려 다시 (처음 몇 번만) */
@@ -4470,6 +4600,10 @@ static int fluCall(Node *c, Env *env, const char *n) {
         if (k < 0) { char b[64]; snprintf(b, sizeof b, "%s", m); free(m); RT(c->args.v[1], "액체 방식은 \"height\" · \"particle\" · \"visual\" 중 하나입니다 (받은 값: \"%s\")", b); }
         free(m); F->mode = k; int em = k + F->lvl; if (em > FM_VIS) em = FM_VIS; fluSetEMode(F, em); fluDraw(F); return S_OK;
     }
+    if (IS("setClarity")) {   /* (0.10.1) 유체 투명도: 물속을 지나는 길이만큼 물색으로 흐려짐 (보이는 거리 = 바닥이 거의 안 보이는 길이 · 0 = 끔) + 물속 안개 */
+        double d = numArg(c->args.v[1], env); if (!(d >= 0)) RT(c->args.v[1], "보이는 거리는 0 이상입니다 (0 = 끔 · 받은 값: %g)", d);
+        F->clar = d; redraw(); return S_OK;
+    }
     if (IS("setAutoSimplify")) { double d = numArg(c->args.v[1], env); if (!(d >= 0)) RT(c->args.v[1], "거리는 0 이상입니다 (0 = 끔 · 받은 값: %g)", d); F->asd = d; return S_OK; }
     RT(c, "Fluwery 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }
@@ -4477,6 +4611,640 @@ Value flu_query(Node *e, Env *env) {   /* fl.count("id") = 입자 수 (height ·
     char *id = strArg(e->args.v[0], env); Flu *F = fluOf(jb_in(id)); free(id);
     if (!strcmp(e->name, "mode")) return v_str(F ? FM_NAME[F->emode] : "");
     return v_num(F ? (double)(F->n + lround(F->vol / (F->sp * F->sp * F->sp))) : 0);
+}
+/* (0.10.1) render.c 가 프레임마다 읽음: setClarity 가 켜진 액체 — [x0, x1, z0, z1, 수면 높이, 흡수 (3 / 보이는 거리), r, g, b] + 모델 */
+int flu_waters(double (*w)[9], const Model3 **md, int max) {
+    int n = 0;
+    for (int q = 0; q < nFLS && n < max; q++) {
+        Flu *F = FLS[q]; if (F->clar <= 0 || F->fw <= 0 || F->fd <= 0) continue;
+        Obj *o = obj_get(F->id); if (!o || o->dead || o->off || !o->m3 || o->m3->model != F->md) continue;
+        double A = F->fw * F->fd, lv = F->y0 + (F->emode == FM_PART ? F->n * F->sp * F->sp * F->sp : F->vol) / A + (F->emode == FM_HEIGHT ? F->hg : 0);
+        unsigned r = 60, g = 120, b = 160; if (F->color[0] == '#') sscanf(F->color + 1, "%02x%02x%02x", &r, &g, &b);
+        double *W = w[n]; W[0] = F->fx0; W[1] = F->fx0 + F->fw; W[2] = F->fz0; W[3] = F->fz0 + F->fd; W[4] = lv; W[5] = 3 / F->clar; W[6] = r; W[7] = g; W[8] = b; md[n] = F->md; n++;
+    }
+    return n;
+}
+extern const unsigned char *proj_bytes(const char *path, size_t *len);
+/* ---------- Terra (0.10.1 · Use Terra call tra; · 지형 · 데이터와 계산은 terra.c · 그림은 render.c) ---------- */
+static Terra *terOf(const char *in) { Obj *o = obj_get(in); if (!o || o->dead) return NULL; for (int i = 0; i < nTERS; i++) if (TERS[i]->id == in && TERS[i]->o == o) return TERS[i]; return NULL; }
+static void terLayerN(Node *c, Env *env, Terra *T, int *k) {
+    double n = numArg(c->args.v[1], env); if (!(n >= 1 && n <= 8)) RT(c->args.v[1], "겹 번호는 1 ~ 8 입니다 (받은 값: %g)", n);
+    *k = (int)n - 1; (void)T;
+}
+static int scatCall(Node *c, Env *env, const char *n, Terra *T);
+static int caveCall(Node *c, Env *env, const char *n);
+static int terHoleAt(const Terra *T, double x, double z);
+void gfx_cave_terchanged(Terra *T, Node *c);
+static int terCall(Node *c, Env *env, const char *n) {
+    needObj(c);
+    if (!(IS("heightAt") || IS("slopeAt") || IS("scatterCount") || IS("caveAt"))) ter_bake_pause();   /* (0.10.1) 지형을 바꾸는 명령: 뒤 스레드 굽기가 끝나길 기다리고 멈춤 (다음 그리기에서 풀림) */
+    if (IS("setTerrainLimit")) {   /* 한 변의 꼭짓점 (= 높이 그림 픽셀) 수 한도 · 기본 1025 · 이미 만든 지형은 그대로 */
+        double v = numArg(c->args.v[0], env); if (!(v >= 17 && v <= TER_LIMMAX)) RT(c->args.v[0], "지형 한도는 17 ~ %d 입니다 (한 변의 꼭짓점 수 · 기본 %d · 받은 값: %g)", TER_LIMMAX, TER_MAXV, v);
+        TER_LIM = (int)v; return S_OK;
+    }
+    if (IS("setTerrain") || IS("setTerrainNoise") || IS("setTerrainFlat")) {
+        double p[3], sz[3]; mat13(c->args.v[0], env, p); mat13(c->args.v[1], env, sz);
+        if (!(sz[0] > 0 && sz[2] > 0 && sz[1] >= 0)) RT(c->args.v[1], "크기 [가로, 높이, 깊이] 는 가로 · 깊이가 0 보다 크고 높이가 0 이상입니다");
+        const char *in = jb_in(idArg(c, 2, env)); int nx = 2, nz = 2; const unsigned char *b = NULL; size_t len = 0;
+        if (IS("setTerrain")) {
+            char *path = strArg(c->args.v[3], env); b = proj_bytes(path, &len);
+            if (!b) { char m[300]; snprintf(m, sizeof m, "%s", path); free(path); RT(c->args.v[3], "높이 그림 '%s' 을(를) 찾을 수 없습니다", m); }
+            free(path); int w, h; if (!ter_png_size(b, len, &w, &h)) RT(c->args.v[3], "높이 그림을 읽을 수 없습니다 (PNG · JPG 회색 그림)");
+            nx = w > TER_LIM ? TER_LIM : w; nz = h > TER_LIM ? TER_LIM : h;
+        } else {
+            double g[2]; mat12(c->args.v[3], env, g);
+            for (int a = 0; a < 2; a++) if (!(g[a] >= 1 && g[a] <= TER_LIM - 1)) RT(c->args.v[3], "격자 [칸 x, 칸 z] 는 1 ~ %d 칸입니다 (한도는 tra.setTerrainLimit · 받은 값: %g)", TER_LIM - 1, g[a]);
+            nx = (int)lround(g[0]) + 1; nz = (int)lround(g[1]) + 1;
+        }
+        double seed = 0, rough = 0.5;
+        if (IS("setTerrainNoise")) { seed = numArg(c->args.v[4], env); rough = numArg(c->args.v[5], env); if (!(rough >= 0 && rough <= 1)) RT(c->args.v[5], "거칠기는 0 ~ 1 입니다 (받은 값: %g)", rough); }
+        Model3 *md = jb_calloc(sizeof(Model3)); md->name = "terra"; md->rad = 1e-9;
+        double one[3] = {1, 1, 1}; Obj *o = modelPut(in, md, p, one, "#ffffff", c); o->m3->banch = 1;   /* jook 에서는 움직이지 않는 몸 */
+        Terra *T = ter_new(in, p, sz, nx, nz); T->o = o; o->ter = T;
+        if (b && !ter_png(T, b, len)) RT(c->args.v[3], "높이 그림을 읽을 수 없습니다");
+        if (IS("setTerrainNoise")) ter_noise(T, (int)seed, rough);
+        redraw(); return S_OK;
+    }
+    if (IS("addCave") || IS("caveTunnel") || IS("caveRoom") || IS("cavePiece") || IS("caveCarve") || IS("setCaveTexture") || IS("loadCave") || IS("caveSystem") || IS("addRockCave") || IS("caveSpikes") || IS("saveCave") || IS("dropCave")) return caveCall(c, env, n);   /* (0.10.1) 동굴 */
+    const char *in = jb_in(idArg(c, 0, env)); Terra *T = terOf(in);
+    if (!T) RT(c->args.v[0], "지형 '%s' 이(가) 없습니다 (tra.setTerrain · setTerrainNoise · setTerrainFlat 로 먼저 만드십시오)", in);
+    if (IS("raise") || IS("flatten") || IS("smooth")) {
+        double xz[2]; mat12(c->args.v[1], env, xz); double r = numArg(c->args.v[2], env), v = numArg(c->args.v[3], env);
+        if (!(r > 0)) RT(c->args.v[2], "반지름은 0 보다 큽니다 (받은 값: %g)", r);
+        if (!isfinite(v)) RT(c->args.v[3], "값이 숫자가 아닙니다");
+        if (IS("raise")) ter_raise(T, xz[0], xz[1], r, v);
+        else if (IS("flatten")) ter_flatten(T, xz[0], xz[1], r, v);
+        else { if (!(v >= 0 && v <= 1)) RT(c->args.v[3], "세기는 0 ~ 1 입니다 (받은 값: %g)", v); ter_smooth(T, xz[0], xz[1], r, v); }
+        gfx_cave_terchanged(T, c); redraw(); return S_OK;
+    }
+    if (IS("setHeight")) { double xz[2]; mat12(c->args.v[1], env, xz); double y = numArg(c->args.v[2], env); if (!isfinite(y)) RT(c->args.v[2], "높이가 숫자가 아닙니다"); ter_set(T, xz[0], xz[1], y); gfx_cave_terchanged(T, c); redraw(); return S_OK; }
+    if (IS("addLayer")) {
+        int k; terLayerN(c, env, T, &k); char *img = strArg(c->args.v[2], env); double tile = numArg(c->args.v[3], env);
+        size_t len; if (!proj_bytes(img, &len)) { char m[300]; snprintf(m, sizeof m, "%s", img); free(img); RT(c->args.v[2], "그림 '%s' 을(를) 찾을 수 없습니다", m); }
+        if (!(tile > 0)) { free(img); RT(c->args.v[3], "반복 크기는 0 보다 큽니다 (그림 한 장이 덮는 세계 단위 · 받은 값: %g)", tile); }
+        TerLay *L = &T->L[k]; ter_lay_free(L); L->tried = 0; L->img = jb_in(img); L->tile = tile; free(img);
+        if (k + 1 > T->nl) T->nl = k + 1; ter_retex(T); redraw(); return S_OK;
+    }
+    if (IS("setLayerRule")) {
+        int k; terLayerN(c, env, T, &k); double hr[2], sr[2]; mat12(c->args.v[2], env, hr); mat12(c->args.v[3], env, sr);
+        if (!T->L[k].img) RT(c->args.v[1], "겹 %d 이(가) 없습니다 (tra.addLayer 로 먼저 만드십시오)", k + 1);
+        for (int a = 0; a < 2; a++) if (!(sr[a] >= 0 && sr[a] <= 90)) RT(c->args.v[3], "경사는 0 ~ 90 (도) 입니다 (받은 값: %g)", sr[a]);
+        TerLay *L = &T->L[k]; L->rule = 1; L->h0 = hr[0]; L->h1 = hr[1]; L->s0 = sr[0]; L->s1 = sr[1]; ter_retex(T); redraw(); return S_OK;
+    }
+    if (IS("setSplatMap")) {
+        char *path = strArg(c->args.v[1], env); size_t len; const unsigned char *b = proj_bytes(path, &len);
+        if (!b) { char m[300]; snprintf(m, sizeof m, "%s", path); free(path); RT(c->args.v[1], "스플랫 그림 '%s' 을(를) 찾을 수 없습니다", m); }
+        free(path); if (!ter_splat(T, b, len)) RT(c->args.v[1], "스플랫 그림을 읽을 수 없습니다");
+        ter_retex(T); redraw(); return S_OK;
+    }
+    if (IS("paint")) {
+        int k; terLayerN(c, env, T, &k); double xz[2]; mat12(c->args.v[2], env, xz); double r = numArg(c->args.v[3], env), v = numArg(c->args.v[4], env);
+        if (!T->L[k].img) RT(c->args.v[1], "겹 %d 이(가) 없습니다 (tra.addLayer 로 먼저 만드십시오)", k + 1);
+        if (!(r > 0)) RT(c->args.v[3], "반지름은 0 보다 큽니다 (받은 값: %g)", r);
+        if (!(v >= 0 && v <= 1)) RT(c->args.v[4], "세기는 0 ~ 1 입니다 (받은 값: %g)", v);
+        ter_paint(T, k, xz[0], xz[1], r, v); redraw(); return S_OK;
+    }
+    if (IS("setTerrainColor")) { colorArg(c->args.v[1], env, T->color); ter_retex(T); redraw(); return S_OK; }
+    if (IS("addGrass")) {   /* (0.10.1) tra.addGrass("id", 겹, "풀.png" ("" = 기본 풀잎), 촘촘함, [키 min, max]) — 겹의 몫만큼 자람 · 같은 겹을 또 부르면 바꿈 · 촘촘함 0 = 뺌 */
+        int k; terLayerN(c, env, T, &k); char *img = strArg(c->args.v[2], env); double d = numArg(c->args.v[3], env), hr[2]; mat12(c->args.v[4], env, hr);
+        if (*img && !proj_bytes(img, &(size_t){0})) { char m[300]; snprintf(m, sizeof m, "%s", img); free(img); RT(c->args.v[2], "풀 그림 '%s' 을(를) 찾을 수 없습니다 (\"\" = 기본 풀잎)", m); }
+        if (!(d >= 0 && d <= 50)) { free(img); RT(c->args.v[3], "촘촘함은 0 ~ 50 입니다 (1 제곱 단위마다 포기 수 · 받은 값: %g)", d); }
+        if (!(hr[0] > 0 && hr[1] > 0)) { free(img); RT(c->args.v[4], "풀 키 [min, max] 는 0 보다 큽니다"); }
+        int at = -1; for (int g = 0; g < 8; g++) if (T->G[g].dens > 0 && T->G[g].layer == k) at = g;
+        if (at < 0) for (int g = 0; g < 8; g++) if (!(T->G[g].dens > 0)) { at = g; break; }
+        TerGrass *G = &T->G[at]; free(G->px); G->px = NULL; G->tried = 0; if (G->tex) rd_ter_gone_grass(G);
+        G->layer = k; G->img = jb_in(img); free(img); G->dens = d; G->h0 = fmin(hr[0], hr[1]); G->h1 = fmax(hr[0], hr[1]);
+        T->ng = 0; for (int g = 0; g < 8; g++) if (T->G[g].dens > 0) T->ng++;
+        T->gver++; ter_retex(T); redraw(); return S_OK;   /* 땅 색도 풀 쪽으로 다시 구움 */
+    }
+    if (IS("setGrassWind")) { double w[2]; mat12(c->args.v[1], env, w); double k = numArg(c->args.v[2], env); if (!(k >= 0 && k <= 1)) RT(c->args.v[2], "바람 세기는 0 ~ 1 입니다 (0 = 멈춤 · 받은 값: %g)", k); T->gwind[0] = w[0]; T->gwind[1] = w[1]; T->gwk = k; redraw(); return S_OK; }
+    if (IS("setGrassRange")) { double r = numArg(c->args.v[1], env); if (!(r > 0)) RT(c->args.v[1], "풀이 보이는 거리는 0 보다 큽니다 (받은 값: %g)", r); T->grange = r; redraw(); return S_OK; }
+    if (IS("setGrassColor") || IS("setGrassHeight")) {   /* (0.10.1) 겹 하나의 풀 전체: 색 (곱 · 흰색 = 그림 그대로) · 키 [min, max] */
+        int k; terLayerN(c, env, T, &k); TerGrass *G = NULL; for (int g = 0; g < 8; g++) if (T->G[g].dens > 0 && T->G[g].layer == k) G = &T->G[g];
+        if (!G) RT(c->args.v[1], "겹 %d 에 풀이 없습니다 (tra.addGrass 로 먼저 심으십시오)", k + 1);
+        if (IS("setGrassColor")) { char cl[16]; colorArg(c->args.v[2], env, cl); unsigned r = 255, g = 255, b = 255; sscanf(cl[0] == '#' ? cl + 1 : cl, "%02x%02x%02x", &r, &g, &b); G->tint[0] = (unsigned char)r; G->tint[1] = (unsigned char)g; G->tint[2] = (unsigned char)b; G->tset = 1; ter_retex(T); }
+        else { double hr[2]; mat12(c->args.v[2], env, hr); if (!(hr[0] > 0 && hr[1] > 0)) RT(c->args.v[2], "풀 키 [min, max] 는 0 보다 큽니다"); G->h0 = fmin(hr[0], hr[1]); G->h1 = fmax(hr[0], hr[1]); T->gver++; }
+        redraw(); return S_OK;
+    }
+    if (IS("tintGrass") || IS("scaleGrass")) {   /* (0.10.1) 그 자리 (반지름 · 가장자리는 부드럽게) 의 풀만: 색 쪽으로 세기만큼 · 키 배율 쪽으로 */
+        double xz[2]; mat12(c->args.v[1], env, xz); double r = numArg(c->args.v[2], env); if (!(r > 0)) RT(c->args.v[2], "반지름은 0 보다 큽니다 (받은 값: %g)", r);
+        if (IS("tintGrass")) { char cl[16]; colorArg(c->args.v[3], env, cl); unsigned u3[3] = {255, 255, 255}; sscanf(cl[0] == '#' ? cl + 1 : cl, "%02x%02x%02x", &u3[0], &u3[1], &u3[2]); int rgb[3] = {(int)u3[0], (int)u3[1], (int)u3[2]}; double v = numArg(c->args.v[4], env);
+            if (!(v >= 0 && v <= 1)) RT(c->args.v[4], "세기는 0 ~ 1 입니다 (받은 값: %g)", v); ter_grass_tint(T, xz[0], xz[1], r, rgb, v); }
+        else { double s = numArg(c->args.v[3], env); if (!(s >= 0 && s <= 4)) RT(c->args.v[3], "키 배율은 0 ~ 4 입니다 (0 = 풀 없음 · 1 = 그대로 · 받은 값: %g)", s); ter_grass_scale(T, xz[0], xz[1], r, s); }
+        redraw(); return S_OK;
+    }
+    if (IS("polyBrush") || IS("clearArea") || IS("addScatter") || IS("setScatterRule") || IS("setScatterCollider") || IS("plant") || IS("clearScatter")) return scatCall(c, env, n, T);
+    RT(c, "Terra 에 '%s' 명령어가 없습니다", c->name); return S_OK;
+}
+/* ---- (0.10.1) Terra 흩뿌리기 (나무 · 바위 · 덤불) — 하나하나가 보통 3D 모델 오브젝트 "<지형>_<종류>_<n>" (그림 · 누르기 · obj.id.* 그대로)
+ *   모델 = 기본 ("pine" · "oak" · "bush" · "rock") · 이미 있는 3D 모델 id (그 모양 · 크기 · 면 색 · 텍스쳐를 본뜸) · 모델 파일 · 자리 = 같은 seed 면 늘 같음
+ *   규칙 (높이 · 경사 · 크기) 을 바꾸면 그 seed 로 다시 심음 · 콜라이더 = jook 폴리곤 몸 (0 없음 · 1 단순화 · 2 약한 단순화 · 3 사실화 · 4 극사실화) */
+typedef struct TerScat { const char *ter, *kind, *tmpl, *mname; Model3 *md; int builtin; double base[3], ymin, ymax, rad;
+    int count, seed, col, serial, n, cap; double h0, h1, s0, s1, k0, k1; unsigned rs; const char **ids; Model3 *pmd; const char *pmn; Obj ***pv; } TerScat;   /* (0.10.1) pv = 함께 쓰는 면 (색 칸 SCB 개 · 칸마다 md->np 개) */
+static TerScat **TSC; static int nTSC;
+typedef struct { const char *ter; double x, z, r; } TerClr;   /* (0.10.1) tra.clearArea 공터 — 흩뿌리기가 비워 둠 */
+static TerClr *TCL; static int nTCL;
+static int scatInClr(const char *ter, double x, double z, double reach) { for (int i = 0; i < nTCL; i++) if (TCL[i].ter == ter) { double dx = x - TCL[i].x, dz = z - TCL[i].z, m = TCL[i].r + reach; if (dx * dx + dz * dz < m * m) return 1; } return 0; }
+static TerScat *scatOf(const char *ter, const char *kind) { for (int i = 0; i < nTSC; i++) if (TSC[i]->ter == ter && TSC[i]->kind == kind) return TSC[i]; return NULL; }
+static unsigned scRnd(unsigned *s) { unsigned x = *s ? *s : 2463534242u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return *s = x; }
+static double scUni(unsigned *s) { return (scRnd(s) & 0xffffff) / 16777216.0; }
+static void scatDelObj(const char *id) {
+    Obj *o = obj_get(id); if (!o || o->kind != OK_M3D || !o->m3) return;
+    for (int k = 0; k < o->m3->nf; k++) { Obj *f = obj_get(o->m3->fids[k]); if (f && f->kind == OK_F3D) { IdSet *fk = setOf(&kids, o->id, 0); if (fk) is_del(fk, f->id); obj_delete(f->id); } }
+    if (o->m3->body == 4) gfx_poly_set(o, 0);
+    hm_del(&kids, o->id); obj_delete(o->id);
+}
+static void scatClear(TerScat *S) { for (int i = 0; i < S->n; i++) scatDelObj(S->ids[i]); S->n = 0; }
+static void scatTint(Obj *o, TerScat *S, unsigned *rs) {   /* JDH_SCATFACE=1 (전 방식 · 비교용): 나무마다 면 색을 조금씩 (밝기 ±18% · 잎 색) */
+    double k = 0.82 + 0.36 * scUni(rs), y = scUni(rs) - 0.5;
+    for (int p = 0; p < o->m3->nf; p++) {
+        Obj *f = obj_get(o->m3->fids[p]); if (!f || f->kind != OK_F3D) continue;
+        double q[3]; hexRgb(f->color, q); int leaf = S->md->np > 1 ? p == 1 : strcmp(S->mname, "rock") != 0;
+        double r = q[0] * k * (leaf ? 1 + 0.38 * y : 1), g = q[1] * k * (leaf ? 1 + 0.06 * y : 1), b = q[2] * k * (leaf ? 1 - 0.3 * y : 1);
+        snprintf(f->color, sizeof f->color, "#%02x%02x%02x", (int)fmin(255, r), (int)fmin(255, g), (int)fmin(255, b));
+    }
+}
+static int JDH_SCATFACE = -1;
+#define SCB_K 32
+#define SCB_Y 16
+/* (0.10.1) 심은 나무의 면 — 나무마다 면 오브젝트 (Obj + M3 ≈ 1.4 KB) 를 만들지 않고, 색 칸 (밝기 32 × 잎 색 16) 마다 한 벌을 만들어 함께 씀 */
+static Obj **scatFaces(TerScat *S, int b, double k, double y, Node *c) {
+    if (S->pmd != S->md || S->pmn != S->mname) { S->pv = jb_calloc(sizeof(Obj **) * SCB_K * SCB_Y); S->pmd = S->md; S->pmn = S->mname; }   /* 모델이 바뀜 → 새 벌 (전 벌은 아직 남은 나무가 쓸 수 있어 둠) */
+    if (S->pv[b]) return S->pv[b];
+    Model3 *md = S->md; int np = md->np ? md->np : 1; Obj **v = jb_calloc(sizeof(Obj *) * np);
+    for (int p = 0; p < md->np; p++) {
+        char *t = jb_fmt("%s_%s_face%d_%d", S->ter, S->kind, b, p + 1); Obj *f = obj_new(jb_in(t), OK_F3D); free(t);
+        f->m3 = jb_calloc(sizeof(M3)); f->m3->part = p; f->m3->model = md;
+        snprintf(f->color, sizeof f->color, "%s", md->p[p].color[0] ? md->p[p].color : "#ffffff");
+        if (S->builtin) {
+            double q[3]; hexRgb(f->color, q); int leaf = md->np > 1 ? p == 1 : strcmp(S->mname, "rock") != 0;
+            double r = q[0] * k * (leaf ? 1 + 0.38 * y : 1), g = q[1] * k * (leaf ? 1 + 0.06 * y : 1), bb = q[2] * k * (leaf ? 1 - 0.3 * y : 1);
+            snprintf(f->color, sizeof f->color, "#%02x%02x%02x", (int)fmin(255, r), (int)fmin(255, g), (int)fmin(255, bb));
+        }
+        if (md->p[p].texPath && proj_file(md->p[p].texPath)) { ImgE *e = imgOf(md->p[p].texPath, c);
+            f->hasTex = 1; f->tex.ref = e->img; f->tex.path = md->p[p].texPath; f->tex.tid = NULL; f->tex.x1 = 0; f->tex.y1 = 0; f->tex.x2 = e->w; f->tex.y2 = e->h; }
+        v[p] = f;
+    }
+    return S->pv[b] = v;
+}
+static Obj *scatPut(Node *c, TerScat *S, Terra *T, double x, double z, double k, unsigned *rs) {
+    double y, n[3]; if (!ter_at(T, x, z, &y, n)) return NULL;
+    double sc[3] = {S->base[0] * k, S->base[1] * k, S->base[2] * k}, H = (S->ymax - S->ymin) * fabs(sc[1]);
+    double pos[3] = {x, y - S->ymin * sc[1] - 0.03 * H, z};   /* 밑동이 땅에 조금 묻힘 (비탈에서 뜨지 않게) */
+    char *id = jb_fmt("%s_%s_%d", S->ter, S->kind, ++S->serial); const char *in = jb_in(id); free(id);
+    if (obj_get(in)) scatDelObj(in);
+    if (JDH_SCATFACE < 0) { const char *e = getenv("JDH_SCATFACE"); JDH_SCATFACE = e && *e == '1'; }
+    MP_NOFACE = !S->tmpl && !JDH_SCATFACE; Obj *o = modelPut(in, S->md, pos, sc, "#ffffff", c); MP_NOFACE = 0;
+    o->m3->rot[1] = scUni(rs) * 360;
+    if (!strcmp(S->mname, "rock") && S->builtin) { o->m3->rot[0] = (scUni(rs) - 0.5) * 24; o->m3->rot[2] = (scUni(rs) - 0.5) * 24; }
+    if (!o->m3->fids) {   /* 함께 쓰는 면: 기본 모델은 색 칸 (전과 같은 난수 두 개) */
+        int b = 0; double k = 1, y = 0;
+        if (S->builtin) { double u1 = scUni(rs), u2 = scUni(rs); int kb = (int)(u1 * SCB_K), yb = (int)(u2 * SCB_Y); if (kb >= SCB_K) kb = SCB_K - 1; if (yb >= SCB_Y) yb = SCB_Y - 1;
+            b = kb * SCB_Y + yb; k = 0.82 + 0.36 * (kb + 0.5) / SCB_K; y = (yb + 0.5) / SCB_Y - 0.5; }
+        o->m3->vf = scatFaces(S, b, k, y, c);
+    } else if (S->tmpl) {   /* 본뜬 모델의 면 색 · 투명도 · 텍스쳐 */
+        Obj *t = obj_get(S->tmpl);
+        if (t && t->m3) for (int p = 0; p < o->m3->nf && p < t->m3->nf; p++) {
+            Obj *f = obj_get(o->m3->fids[p]), *g = obj_get(t->m3->fids[p]); if (!f || !g) continue;
+            strcpy(f->color, g->color); f->alpha = g->alpha; f->hasTex = g->hasTex; f->tex = g->tex; f->texRot = g->texRot;
+        }
+    } else if (S->builtin) { scatTint(o, S, rs); modelTex(o, S->md, S->mname, c); }   /* 현실적인 나무 = 내장 텍스쳐 (terra/bark.png …) */
+    else modelTex(o, S->md, S->mname, c);
+    if (S->col) gfx_poly_set(o, S->col);
+    if (S->n == S->cap) { S->cap = S->cap ? S->cap * 2 : 64; S->ids = jb_realloc(S->ids, sizeof(char *) * S->cap); }
+    S->ids[S->n++] = in; return o;
+}
+static void scatPlace(Node *c, TerScat *S, Terra *T) {   /* 그 seed 로 처음부터 다시 심음 — 규칙 (높이 · 경사) 안 · 서로 겹치지 않게 (수평 반지름 × 크기) */
+    scatClear(S); S->serial = 0; unsigned rs = (unsigned)S->seed * 2654435761u + 0x9e3779b9u; if (!rs) rs = 1;
+    double (*pt)[3] = jb_alloc(sizeof(double) * 3 * (S->count ? S->count : 1)); int np = 0, tries = S->count * 30 + 50;
+    double hr = S->rad * fmax(fabs(S->base[0]), fabs(S->base[2]));
+    while (np < S->count && tries-- > 0) {
+        double x = T->lo[0] + scUni(&rs) * T->ext[0], z = T->lo[2] + scUni(&rs) * T->ext[2], k = S->k0 + (S->k1 - S->k0) * scUni(&rs), y, n[3];
+        if (!ter_at(T, x, z, &y, n)) continue;
+        double sl = acos(fmin(1, fmax(-1, n[1]))) * 180 / M_PI; if (y < S->h0 || y > S->h1 || sl < S->s0 || sl > S->s1) continue;
+        if (scatInClr(S->ter, x, z, k * hr * 0.5) || (T->hole && terHoleAt(T, x, z))) continue;   /* 공터 (가지가 반쯤 걸치는 것까지 비움) */
+        int ok = 1; for (int i = 0; i < np && ok; i++) { double dx = pt[i][0] - x, dz = pt[i][1] - z, m = (pt[i][2] + k) * hr * 0.9; if (dx * dx + dz * dz < m * m) ok = 0; }
+        if (!ok) continue;
+        pt[np][0] = x; pt[np][1] = z; pt[np][2] = k; np++;
+    }
+    for (int i = 0; i < np; i++) scatPut(c, S, T, pt[i][0], pt[i][1], pt[i][2], &rs);
+    free(pt); S->rs = rs ^ 0x5bd1e995u; redraw();
+}
+static int scatCall(Node *c, Env *env, const char *n, Terra *T) {
+    if (IS("polyBrush")) {   /* (0.10.1) tra.polyBrush("지형", "오브젝트", "cut | fill | seat | stamp | set", [폭, 값], 부드러움, "곡선") — 오브젝트 모양으로 깎기 */
+        char *oid = strArg(c->args.v[1], env), *ty = strArg(c->args.v[2], env), *es = strArg(c->args.v[5], env); const char *ID = jb_in(oid); free(oid);
+        static const char *TY[] = {"cut", "fill", "seat", "stamp", "set"}, *EA[] = {"linear", "smooth", "in", "out", "round"}; int t = -1, ea = -1;
+        for (int k = 0; k < 5; k++) if (!strcmp(ty, TY[k])) t = k; for (int k = 0; k < 5; k++) if (!strcmp(es, EA[k])) ea = k;
+        if (t < 0) { RT(c->args.v[2], "종류는 \"cut\" (파기) · \"fill\" (쌓기) · \"seat\" (앉히기) · \"stamp\" (찍기) · \"set\" (맞추기) 중 하나입니다 (받은 값: \"%s\")", ty); }
+        if (ea < 0) { RT(c->args.v[5], "곡선은 \"linear\" · \"smooth\" · \"in\" · \"out\" · \"round\" 중 하나입니다 (받은 값: \"%s\")", es); }
+        free(ty); free(es);
+        double pv[2]; mat12(c->args.v[3], env, pv); double sf = numArg(c->args.v[4], env);
+        if (!(pv[0] >= 0 && pv[0] <= 10000)) RT(c->args.v[3], "[폭, 값] 의 폭은 0 이상입니다 (받은 값: %g)", pv[0]);
+        if (!isfinite(pv[1])) RT(c->args.v[3], "[폭, 값] 의 값이 숫자가 아닙니다");
+        if (!(sf >= 0 && sf <= 1)) RT(c->args.v[4], "부드러움은 0 (직각) ~ 1 (부드러움) 입니다 (받은 값: %g)", sf);
+        Obj *o = obj_get(ID); if (!o || o->kind != OK_M3D || !o->m3 || !o->m3->model) RT(c->args.v[1], "'%s' 은(는) obJector 3D 오브젝트가 아닙니다", ID);
+        M3 *m = o->m3; JPoly *P = jp_new_mesh(m->model); if (!P || P->nt <= 0) { jp_free(P); RT(c->args.v[1], "'%s' 에 삼각형이 없습니다", ID); }
+        double pos[3] = {o->pos[0], o->pos[1], m->z}, sc[3] = {o->scale[0], o->scale[1], m->sz}; jp_update(P, pos, m->rot, sc);
+        /* 흩뿌린 것: 바뀌기 전 땅 높이를 기억 → 발자국 안은 지움 · 밖은 땅을 따라 옮김 */
+        double bx0 = 1e300, bx1 = -1e300, bz0 = 1e300, bz1 = -1e300; for (int k = 0; k < P->nt; k++) for (int e = 0; e < 3; e++) { bx0 = fmin(bx0, P->t[k][3 * e]); bx1 = fmax(bx1, P->t[k][3 * e]); bz0 = fmin(bz0, P->t[k][3 * e + 2]); bz1 = fmax(bz1, P->t[k][3 * e + 2]); }
+        double reach = pv[0] + 3 * fmax(T->dx, T->dz); int nS = 0, capS = 0; Obj **SO = NULL; double *SY = NULL;
+        for (int s = 0; s < nTSC; s++) { TerScat *S = TSC[s]; if (S->ter != T->id) continue;
+            for (int i = 0; i < S->n; i++) { Obj *so = obj_get(S->ids[i]); if (!so || !so->m3) continue; double x = so->pos[0], z = so->m3->z;
+                if (x < bx0 - reach || x > bx1 + reach || z < bz0 - reach || z > bz1 + reach) continue;
+                if (nS == capS) { capS = capS ? capS * 2 : 64; SO = jb_realloc(SO, capS * sizeof *SO); SY = jb_realloc(SY, capS * sizeof *SY); }
+                double y = 0, nn[3]; ter_at(T, x, z, &y, nn); SO[nS] = so; SY[nS++] = y; } }
+        int box[4]; unsigned char *mk = NULL; ter_poly_brush(T, (const double (*)[9])P->t, P->nt, t, pv[0], pv[1], sf, ea, box, &mk); jp_free(P); gfx_cave_terchanged(T, c);
+        int W = box[2] - box[0] + 1;
+        for (int i = 0; i < nS; i++) { Obj *so = SO[i]; double x = so->pos[0], z = so->m3->z, y = 0, nn[3];
+            int gi = (int)floor((x - T->lo[0]) / T->dx + 0.5) - box[0], gj = (int)floor((z - T->lo[2]) / T->dz + 0.5) - box[1];
+            if (t != 3 && mk && gi >= 0 && gj >= 0 && gi < W && gj <= box[3] - box[1] && mk[(size_t)gj * W + gi]) { so->pos[0] = -1e7; continue; }   /* 발자국 안 → 아래에서 지움 */
+            ter_at(T, x, z, &y, nn); if (fabs(y - SY[i]) > 1e-9) { double np[3] = {x, so->pos[1] + y - SY[i], z}; m3Set(so, 0, np); } }
+        for (int s = 0; s < nTSC; s++) { TerScat *S = TSC[s]; if (S->ter != T->id) continue; int w = 0;
+            for (int i = 0; i < S->n; i++) { Obj *so = obj_get(S->ids[i]); if (so && so->pos[0] == -1e7) { scatDelObj(S->ids[i]); continue; } S->ids[w++] = S->ids[i]; } S->n = w; }
+        free(SO); free(SY); redraw(); return S_OK;
+    }
+    const char *ter = T->id;
+    if (IS("clearArea")) {   /* 공터: 그 안의 흩뿌린 것 (모든 종류) 을 지우고 풀을 없앰 · 뒤에 다시 심어도 비워 둠 */
+        double xz[2]; mat12(c->args.v[1], env, xz); double r = numArg(c->args.v[2], env);
+        if (!(r > 0)) RT(c->args.v[2], "반지름은 0 보다 큽니다 (받은 값: %g)", r);
+        TCL = jb_realloc(TCL, sizeof(TerClr) * (nTCL + 1)); TCL[nTCL++] = (TerClr){ter, xz[0], xz[1], r};
+        for (int s = 0; s < nTSC; s++) { TerScat *S = TSC[s]; if (S->ter != ter) continue; int w = 0;
+            for (int i = 0; i < S->n; i++) { Obj *o = obj_get(S->ids[i]); double reach = o && o->m3 ? S->rad * fabs(o->scale[0]) * 0.5 : 0;
+                if (o && o->m3 && scatInClr(ter, o->pos[0], o->m3->z, reach)) scatDelObj(S->ids[i]); else S->ids[w++] = S->ids[i]; }
+            S->n = w; }
+        ter_grass_clear(T, xz[0], xz[1], r); T->gver++; redraw(); return S_OK;
+    }
+    if (IS("addScatter")) {
+        char *kind = strArg(c->args.v[1], env), *mn = strArg(c->args.v[2], env); double cnt = numArg(c->args.v[3], env), seed = numArg(c->args.v[4], env);
+        if (!*kind || strchr(kind, ' ') || strchr(kind, '<') || strchr(kind, '>')) { free(kind); free(mn); RT(c->args.v[1], "종류 이름은 빈칸 · < > 없이 씁니다 (예: \"tree\")"); }
+        if (!(cnt >= 0 && cnt <= 5000)) { free(kind); free(mn); RT(c->args.v[3], "개수는 0 ~ 5000 입니다 (받은 값: %g)", cnt); }
+        const char *kin = jb_in(kind); free(kind);
+        TerScat *S = scatOf(ter, kin);
+        if (!S) { S = jb_calloc(sizeof(TerScat)); S->ter = ter; S->kind = kin; S->h0 = -1e300; S->h1 = 1e300; S->s0 = 0; S->s1 = 35; S->k0 = 0.8; S->k1 = 1.2; S->col = 1; TSC = jb_realloc(TSC, sizeof(TerScat *) * (nTSC + 1)); TSC[nTSC++] = S; }
+        Obj *t = obj_get(mn); if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner);
+        S->tmpl = NULL; S->builtin = 0; S->base[0] = S->base[1] = S->base[2] = 1;
+        if (t && t->kind == OK_M3D && t->m3 && t->m3->model && !t->ter && !t->gas && t->m3->model->nv) { S->md = t->m3->model; S->tmpl = t->id; S->base[0] = t->scale[0]; S->base[1] = t->scale[1]; S->base[2] = t->m3->sz; }
+        else if ((S->md = m3_builtin(mn))) S->builtin = 1;
+        else {
+            const char *path = hm_get(&imgAlias, jb_in(mn)); if (!path) { const char *q = mn; while (q[0] == '.' && q[1] == '/') q += 2; path = jb_in(q); }
+            extern int jb_is_obj(const char *);
+            if (!jb_is_obj(path)) { char m[200]; snprintf(m, sizeof m, "%s", mn); free(mn); RT(c->args.v[2], "'%s' 은(는) 기본 모델 (\"pine\" · \"oak\" · \"bush\" · \"rock\" · \"realoak\" · \"realbirch\" · \"realpine\" · \"realbush\") · 3D 모델 id · 모델 파일 (.obj · .gltf · .glb · .stl · .ply) 이 아닙니다", m); }
+            S->md = modelFile(c, c->args.v[2], path); mn = (free(mn), jb_strdup(path));
+        }
+        S->mname = jb_in(mn); free(mn);
+        S->ymin = 1e300; S->ymax = -1e300; S->rad = 0;
+        for (int i = 0; i < S->md->nv; i++) { double *v = S->md->v[i]; S->ymin = fmin(S->ymin, v[1]); S->ymax = fmax(S->ymax, v[1]); S->rad = fmax(S->rad, sqrt(v[0] * v[0] + v[2] * v[2])); }
+        if (!(S->ymax >= S->ymin)) { S->ymin = S->ymax = 0; }
+        S->count = (int)cnt; S->seed = (int)seed; scatPlace(c, S, T); return S_OK;
+    }
+    char *kind = strArg(c->args.v[1], env); TerScat *S = scatOf(ter, jb_in(kind));
+    if (!S) { char m[200]; snprintf(m, sizeof m, "%s", kind); free(kind); RT(c->args.v[1], "지형 '%s' 에 흩뿌린 '%s' 이(가) 없습니다 (tra.addScatter 로 먼저)", ter, m); }
+    free(kind);
+    if (IS("setScatterRule")) {
+        double hr[2], sr[2], kr[2]; mat12(c->args.v[2], env, hr); mat12(c->args.v[3], env, sr); mat12(c->args.v[4], env, kr);
+        for (int a = 0; a < 2; a++) if (!(sr[a] >= 0 && sr[a] <= 90)) RT(c->args.v[3], "경사는 0 ~ 90 (도) 입니다 (받은 값: %g)", sr[a]);
+        for (int a = 0; a < 2; a++) if (!(kr[a] > 0)) RT(c->args.v[4], "크기 배율은 0 보다 큽니다 (받은 값: %g)", kr[a]);
+        S->h0 = fmin(hr[0], hr[1]); S->h1 = fmax(hr[0], hr[1]); S->s0 = fmin(sr[0], sr[1]); S->s1 = fmax(sr[0], sr[1]); S->k0 = fmin(kr[0], kr[1]); S->k1 = fmax(kr[0], kr[1]);
+        scatPlace(c, S, T); return S_OK;
+    }
+    if (IS("setScatterCollider")) {
+        double ty = numArg(c->args.v[2], env); if (!(ty >= 0 && ty <= 4 && ty == floor(ty))) RT(c->args.v[2], "콜라이더 종류는 0 ~ 4 입니다 (0 없음 · 1 단순화 · 2 약한 단순화 · 3 사실화 · 4 극사실화 · 받은 값: %g)", ty);
+        S->col = (int)ty; for (int i = 0; i < S->n; i++) { Obj *o = obj_get(S->ids[i]); if (o && o->m3) gfx_poly_set(o, S->col); }
+        return S_OK;
+    }
+    if (IS("plant")) {
+        double xz[2]; mat12(c->args.v[2], env, xz);
+        if (xz[0] < T->lo[0] || xz[0] > T->lo[0] + T->ext[0] || xz[1] < T->lo[2] || xz[1] > T->lo[2] + T->ext[2]) RT(c->args.v[2], "[%g, %g] 은(는) 지형 '%s' 밖입니다", xz[0], xz[1], ter);
+        unsigned rs = S->rs ? S->rs : 1; scatPut(c, S, T, xz[0], xz[1], S->k0 + (S->k1 - S->k0) * scUni(&rs), &rs); S->rs = rs; redraw(); return S_OK;
+    }
+    if (IS("clearScatter")) { scatClear(S); redraw(); return S_OK; }
+    return -1;
+}
+/* ---- (0.10.1) Terra 동굴 — tra.addCave · caveTunnel · caveRoom · cavePiece · caveCarve · setCaveTexture · loadCave · caveAt
+ *   조각마다 3D 모델 오브젝트 "<동굴>_<i>_<j>_<k>" (음수는 m) · 면 = 벽 · 바닥 · 천장 (_1 · _2 · _3) · jook 폴리곤 몸 (삼각형 그대로 · 움직이지 않음) */
+static int terHoleAt(const Terra *T, double x, double z) {
+    if (!T->hole) return 0; double fx = (x - T->lo[0]) / T->dx, fz = (z - T->lo[2]) / T->dz; if (!(fx >= 0 && fz >= 0)) return 0;
+    int i = (int)fx, j = (int)fz; if (i >= T->nx - 1 || j >= T->nz - 1) return 0; return T->hole[(size_t)j * (T->nx - 1) + i];
+}
+static const char *caveOid(Cave *C, CaveCh *h) {
+    if (!h->oid) { char b[300], n[3][16]; int v[3] = {h->ci, h->cj, h->ck}; for (int a = 0; a < 3; a++) snprintf(n[a], 16, v[a] < 0 ? "m%d" : "%d", v[a] < 0 ? -v[a] : v[a]);
+        snprintf(b, sizeof b, "%s_%s_%s_%s", C->id, n[0], n[1], n[2]); h->oid = jb_in(b); }
+    return h->oid;
+}
+static void caveTex(Cave *C, Obj *o, Node *c) {
+    for (int k = 0; k < 3 && k < o->m3->nf; k++) { Obj *f = obj_get(o->m3->fids[k]); if (!f || f->kind != OK_F3D) continue;
+        if (!C->tex[k] || !*C->tex[k]) { f->hasTex = 0; continue; }
+        ImgE *e = imgOf(C->tex[k], c); f->hasTex = 1; f->tex.ref = e->img; f->tex.path = C->tex[k]; f->tex.tid = NULL; f->tex.x1 = 0; f->tex.y1 = 0; f->tex.x2 = e->w; f->tex.y2 = e->h; }
+}
+static void caveSync(Cave *C, Node *c, int all) {   /* 바뀐 조각: 구멍 → 하늘빛 → 메쉬 · 몸 · 텍스쳐 → 남은 조각의 하늘빛 · 구멍 칸의 풀 · 흩뿌린 것 */
+    Terra *T = C->T; if (all) for (int m = 0; m < C->nch; m++) C->ch[m]->dirty = 1;
+    int nh = T ? cave_holes(T) : 0; cave_light(C);
+    for (int m = 0; m < C->nch; m++) { CaveCh *h = C->ch[m]; const char *id = caveOid(C, h); Obj *o = obj_get(id);
+        if (!h->dirty) { if (o && o->m3 && o->m3->model && o->m3->model->sky) { double org[3] = {o->pos[0], o->pos[1], o->m3->z}; cave_sky_mesh(C, o->m3->model, org); o->m3->model->cvsky = h->skymax / 255.0f; } continue; }
+        h->dirty = 0; double org[3]; Model3 *md = cave_mesh(C, h, org);
+        if (!md) { if (o) scatDelObj(id); continue; }
+        md->cvsky = h->skymax / 255.0f;
+        double one[3] = {1, 1, 1}; o = modelPut(id, md, org, one, "#ffffff", c); o->m3->smo = 1; o->m3->banch = 1;
+        caveTex(C, o, c); gfx_poly_set(o, 4);
+    }
+    if (T && nh) {   /* 입구: 풀 없앰 · 그 칸의 흩뿌린 것 지움 */
+        if (!T->gsc) { size_t n = (size_t)T->nx * T->nz; T->gsc = jb_alloc(n * sizeof(float)); for (size_t q = 0; q < n; q++) T->gsc[q] = 1; }
+        for (int j = 0; j < T->nz - 1; j++) for (int i = 0; i < T->nx - 1; i++) if (T->hole[(size_t)j * (T->nx - 1) + i]) { T->gsc[(size_t)j * T->nx + i] = T->gsc[(size_t)j * T->nx + i + 1] = T->gsc[(size_t)(j + 1) * T->nx + i] = T->gsc[(size_t)(j + 1) * T->nx + i + 1] = 0; }
+        T->gver++;
+        for (int s = 0; s < nTSC; s++) { TerScat *S = TSC[s]; if (S->ter != T->id) continue; int w = 0;
+            for (int i = 0; i < S->n; i++) { Obj *o = obj_get(S->ids[i]); if (o && o->m3 && terHoleAt(T, o->pos[0], o->m3->z)) scatDelObj(S->ids[i]); else S->ids[w++] = S->ids[i]; }
+            S->n = w; }
+    }
+    redraw();
+}
+typedef struct { double c[3], r; } CBall;
+static double sdBall(const void *u, const double *p) { const CBall *B = u; double d[3] = {p[0] - B->c[0], p[1] - B->c[1], p[2] - B->c[2]}; return B->r - sqrt(dot3g(d, d)); }
+void gfx_cave_brush(const double *p, double r, int fill) {   /* (0.10.1) Emulator 붓 — 그 자리 (지형 안) 의 동굴에 공 모양으로 파기 · 메우기 */
+    Cave *C = NULL; for (int n = 0; n < nCAVES; n++) { Cave *K = CAVES[n];
+        if (K->solid) { if (cave_base(K, p[0], p[1], p[2]) > -r) { C = K; break; } continue; }   /* 바위 덩어리: 상자 둘레 안 */
+        if (!K->T || !K->T->o || K->T->o->dead) continue; Terra *T = K->T;
+        if (p[0] >= T->lo[0] && p[0] <= T->lo[0] + T->ext[0] && p[2] >= T->lo[2] && p[2] <= T->lo[2] + T->ext[2]) { C = K; break; } }
+    if (!C) return; CBall B = {{p[0], p[1], p[2]}, r}; double lo[3] = {p[0] - r, p[1] - r, p[2] - r}, hi[3] = {p[0] + r, p[1] + r, p[2] + r};
+    cave_apply(C, lo, hi, sdBall, &B, fill, 0.35, r, 0); caveSync(C, NULL, 0);
+}
+void gfx_cave_terchanged(Terra *T, Node *c) { for (int n = 0; n < nCAVES; n++) if (CAVES[n]->T == T && CAVES[n]->nch) caveSync(CAVES[n], c, 1); }   /* 지형 높이가 바뀌면 동굴 메쉬 다시 */
+/* 모양들 (안 = 양수) */
+typedef struct { double *p; int n; double r; } CTun;
+static double sdTun(const void *u, const double *p) {
+    const CTun *t = u; double best = -1e9;
+    for (int s = 0; s + 1 < (t->n > 1 ? t->n : 2); s++) {
+        const double *a = t->p + 3 * s, *b = t->n > 1 ? t->p + 3 * (s + 1) : a; double ab[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, ap[3] = {p[0] - a[0], p[1] - a[1], p[2] - a[2]}, L = dot3g(ab, ab);
+        double k = L > 1e-12 ? fmax(0, fmin(1, dot3g(ap, ab) / L)) : 0, q[3] = {a[0] + ab[0] * k, a[1] + ab[1] * k, a[2] + ab[2] * k}, d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]};
+        double s1 = fmin(t->r - sqrt(dot3g(d, d)), p[1] - (q[1] - 0.7 * t->r));   /* 바닥은 평평하게 (반지름의 0.7 아래) */
+        if (s1 > best) best = s1;
+    }
+    return best;
+}
+typedef struct { double c[3], r[3]; } CRoom;
+static double sdRoom(const void *u, const double *p) {
+    const CRoom *R = u; double q[3]; for (int a = 0; a < 3; a++) q[a] = (p[a] - R->c[a]) / R->r[a];
+    double s = (1 - sqrt(dot3g(q, q))) * fmin(R->r[0], fmin(R->r[1], R->r[2])); return fmin(s, p[1] - (R->c[1] - 0.75 * R->r[1]));
+}
+typedef struct { int kind; double c[3], h[3], cy, sy; } CPiece;   /* kind: 0 room 1 hall 2 tunnel 3 shaft 4 ramp 5 dome 6 pillar 7 box */
+static double sdPiece(const void *u, const double *p) {
+    const CPiece *P = u; double dx = p[0] - P->c[0], dz = p[2] - P->c[2], x = dx * P->cy - dz * P->sy, z = dx * P->sy + dz * P->cy, y = p[1] - P->c[1];
+    double hw = P->h[0], hh = P->h[1], hd = P->h[2], mn = fmin(hw, fmin(hh, hd));
+    switch (P->kind) {
+    case 0: { double q[3] = {x / hw, y / hh, z / hd}; return fmin((1 - sqrt(dot3g(q, q))) * mn, y + 0.75 * hh); }
+    case 1: { double L = pow(pow(fabs(x / hw), 4) + pow(fabs(y / hh), 4) + pow(fabs(z / hd), 4), 0.25); return fmin((1 - L) * mn, y + 0.8 * hh); }
+    case 2: { double m = fmin(hw, hh), zz = fmax(fabs(z) - (hd - m), 0), q[3] = {x / hw, y / hh, zz / m}; return fmin((1 - sqrt(dot3g(q, q))) * m, y + 0.7 * hh); }
+    case 3: case 6: { double q = sqrt((x / hw) * (x / hw) + (z / hd) * (z / hd)); return fmin((1 - q) * fmin(hw, hd), hh - fabs(y)); }
+    case 4: { double cl = hw; return fmin(fmin(hw - fabs(x), hd - fabs(z)), cl - fabs(y - z * hh / hd)); }
+    case 5: { double q[3] = {x / hw, y / hh, z / hd}; return fmin((1 - sqrt(dot3g(q, q))) * mn, y); }
+    default: return fmin(hw - fabs(x), fmin(hh - fabs(y), hd - fabs(z)));
+    }
+}
+typedef struct { const double (*t)[9]; int nt; float (*bb)[6]; double band; } CMesh;
+static double triDist(const double *p, const double *t) {   /* 점 – 삼각형 거리 (Ericson) */
+    const double *a = t, *b = t + 3, *c = t + 6; double ab[3], ac[3], ap[3], q[3];
+    for (int k = 0; k < 3; k++) { ab[k] = b[k] - a[k]; ac[k] = c[k] - a[k]; ap[k] = p[k] - a[k]; }
+    double d1 = dot3g(ab, ap), d2 = dot3g(ac, ap);
+    if (d1 <= 0 && d2 <= 0) memcpy(q, a, sizeof q);
+    else { double bp[3] = {p[0] - b[0], p[1] - b[1], p[2] - b[2]}, d3 = dot3g(ab, bp), d4 = dot3g(ac, bp);
+        if (d3 >= 0 && d4 <= d3) memcpy(q, b, sizeof q);
+        else { double vc = d1 * d4 - d3 * d2;
+            if (vc <= 0 && d1 >= 0 && d3 <= 0) { double v = d1 / (d1 - d3); for (int k = 0; k < 3; k++) q[k] = a[k] + v * ab[k]; }
+            else { double cp[3] = {p[0] - c[0], p[1] - c[1], p[2] - c[2]}, d5 = dot3g(ab, cp), d6 = dot3g(ac, cp);
+                if (d6 >= 0 && d5 <= d6) memcpy(q, c, sizeof q);
+                else { double vb = d5 * d2 - d1 * d6;
+                    if (vb <= 0 && d2 >= 0 && d6 <= 0) { double w = d2 / (d2 - d6); for (int k = 0; k < 3; k++) q[k] = a[k] + w * ac[k]; }
+                    else { double va = d3 * d6 - d5 * d4;
+                        if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { double w = (d4 - d3) / ((d4 - d3) + (d5 - d6)); for (int k = 0; k < 3; k++) q[k] = b[k] + w * (c[k] - b[k]); }
+                        else { double den = 1 / (va + vb + vc), v = vb * den, w = vc * den; for (int k = 0; k < 3; k++) q[k] = a[k] + ab[k] * v + ac[k] * w; } } } } } }
+    double d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}; return sqrt(dot3g(d, d));
+}
+static double sdMesh(const void *u, const double *p) {
+    const CMesh *M = u; int cross = 0; double dmin = M->band;
+    for (int k = 0; k < M->nt; k++) { const float *b = M->bb[k]; const double *t = M->t[k];
+        if (p[0] >= b[0] && p[0] <= b[3] && p[2] >= b[2] && p[2] <= b[5] && p[1] < b[4]) {   /* 위로 쏜 선이 삼각형을 지나는지 (xz 안 · 높이 위) */
+            double x0 = t[0], z0 = t[2], x1 = t[3], z1 = t[5], x2 = t[6], z2 = t[8], den = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0 - z2);
+            if (fabs(den) > 1e-15) { double l0 = ((z1 - z2) * (p[0] - x2) + (x2 - x1) * (p[2] - z2)) / den, l1 = ((z2 - z0) * (p[0] - x2) + (x0 - x2) * (p[2] - z2)) / den, l2 = 1 - l0 - l1;
+                if (l0 >= 0 && l1 >= 0 && l2 > 0 && l0 * t[1] + l1 * t[4] + l2 * t[7] > p[1]) cross++; } }
+        if (p[0] < b[0] - dmin || p[0] > b[3] + dmin || p[1] < b[1] - dmin || p[1] > b[4] + dmin || p[2] < b[2] - dmin || p[2] > b[5] + dmin) continue;
+        double d = triDist(p, t); if (d < dmin) dmin = d;
+    }
+    return cross & 1 ? dmin : -dmin;
+}
+typedef struct { double b[3], L, r; int dir; } CCone;   /* 종유석 (dir −1: 밑동 b 에서 아래로 L) · 석순 (dir +1: 위로) */
+static double sdCone(const void *u, const double *p) {
+    const CCone *K = u; double t = (p[1] - K->b[1]) * K->dir, dx = p[0] - K->b[0], dz = p[2] - K->b[2], d = sqrt(dx * dx + dz * dz);
+    double f = 1 - t / K->L; if (f < 0) f = 0; if (f > 1) f = 1; double r = K->r * pow(f, 0.75);   /* 밑동은 굵고 끝은 뾰족 */
+    return fmin(r - d, fmin(K->L - t, t + 2 * K->r));   /* 밑동 쪽은 바위 속으로 2 반지름 */
+}
+typedef struct { char *path; unsigned char *b; size_t n; } CaveMem;   /* saveCave 로 쓴 파일 (같은 실행에서 loadCave 가 바로 읽게) */
+static CaveMem *CMEM; static int nCMEM;
+static void caveMemPut(const char *path, unsigned char *b, size_t n) {
+    for (int i = 0; i < nCMEM; i++) if (!strcmp(CMEM[i].path, path)) { free(CMEM[i].b); CMEM[i].b = b; CMEM[i].n = n; return; }
+    CMEM = jb_realloc(CMEM, sizeof(CaveMem) * (nCMEM + 1)); CMEM[nCMEM].path = jb_strdup(path); CMEM[nCMEM].b = b; CMEM[nCMEM].n = n; nCMEM++;
+}
+static const unsigned char *caveMemGet(const char *raw, const char *from, size_t *n) {
+    char *p = path_resolve(raw, from); if (!p) return NULL;
+    for (int i = 0; i < nCMEM; i++) if (!strcmp(CMEM[i].path, p)) { free(p); *n = CMEM[i].n; return CMEM[i].b; }
+    free(p); return NULL;
+}
+static double caveRnd(unsigned *st);
+static Cave *caveArg(Node *c, Env *env) {
+    char *id = strArg(c->args.v[0], env); const char *in = jb_in(id); free(id); Cave *C = cave_of(in);
+    if (!C || (C->T ? !C->T->o || C->T->o->dead : !C->solid)) RT(c->args.v[0], "동굴 '%s' 이(가) 없습니다 (tra.addCave(\"지형\", \"%s\", 칸 크기) · tra.addRockCave 로 먼저 만드십시오)", in, in);
+    return C;
+}
+static void caveBig(Node *c, Cave *C, const double *lo, const double *hi) {
+    double v = 1; for (int a = 0; a < 3; a++) v *= (hi[a] - lo[a]) / C->cs + 10;
+    if (v > 2.5e7) RT(c, "동굴 모양이 너무 큽니다 (칸 %.0f 개 · 한 번에 2500 만 칸까지 · 칸 크기를 키우거나 나누어 파십시오)", v);
+}
+static double caveRnd(unsigned *st) { *st = *st * 1664525u + 1013904223u; return (*st >> 8) / 16777216.0; }   /* caveSystem 씨앗 난수 */
+static int caveCall(Node *c, Env *env, const char *n) {
+    if (IS("addRockCave")) {   /* tra.addRockCave("동굴", [가운데], [w, h, d], 칸 크기) — 지형 없이 순수한 바위 덩어리 (상자 안 = 바위 · 파낸 곳만 보임) */
+        char *ci = strArg(c->args.v[0], env); const char *in = jb_in(ci); free(ci);
+        if (!*in || strchr(in, '<') || strchr(in, '>') || strchr(in, ' ')) RT(c->args.v[0], "동굴 id 는 빈칸 · < > 없이 씁니다");
+        double bc[3], sz[3]; mat13(c->args.v[1], env, bc); mat13(c->args.v[2], env, sz);
+        for (int a = 0; a < 3; a++) if (!(sz[a] > 0)) RT(c->args.v[2], "크기 [w, h, d] 는 0 보다 큽니다");
+        double cs = numArg(c->args.v[3], env); if (!(cs >= 0.1 && cs <= 8)) RT(c->args.v[3], "칸 크기는 0.1 ~ 8 (세계 단위) 입니다 (받은 값: %g)", cs);
+        Cave *old = cave_of(in); Terra *oT = old ? old->T : NULL; if (old) { for (int m = 0; m < old->nch; m++) if (obj_get(caveOid(old, old->ch[m]))) scatDelObj(caveOid(old, old->ch[m])); }
+        Cave *C = cave_new(in, NULL, cs); C->solid = 1; for (int a = 0; a < 3; a++) { C->bc[a] = bc[a]; C->bh[a] = sz[a] / 2; }
+        for (int p = 0; p < 3; p++) { double m = fmax(1, round(C->tile[p] / cs)); C->tile[p] = m * cs; }
+        if (oT) cave_holes(oT); redraw(); return S_OK;
+    }
+    if (IS("addCave")) {   /* tra.addCave("지형", "동굴", 칸 크기) — 같은 id 로 다시 부르면 비움 */
+        char *ti = strArg(c->args.v[0], env); int rock = !*ti; Terra *T = rock ? NULL : terOf(jb_in(ti)); free(ti);   /* 지형 "" = 바위 월드 (지형 없이 어디나 바위 · 안을 파냄) */
+        if (!T && !rock) RT(c->args.v[0], "지형이 없습니다 (tra.setTerrain · setTerrainNoise · setTerrainFlat 로 먼저 만드십시오 · 지형 없이 바위 월드는 \"\")");
+        char *ci = strArg(c->args.v[1], env); const char *in = jb_in(ci); free(ci);
+        if (!*in || strchr(in, '<') || strchr(in, '>') || strchr(in, ' ')) RT(c->args.v[1], "동굴 id 는 빈칸 · < > 없이 씁니다");
+        double cs = numArg(c->args.v[2], env); if (!(cs >= 0.1 && cs <= 8)) RT(c->args.v[2], "칸 크기는 0.1 ~ 8 (세계 단위) 입니다 (받은 값: %g)", cs);
+        Cave *old = cave_of(in); if (old) { for (int m = 0; m < old->nch; m++) if (obj_get(caveOid(old, old->ch[m]))) scatDelObj(caveOid(old, old->ch[m])); }
+        Cave *C = cave_new(in, T, cs); if (rock) C->solid = 2; for (int p = 0; p < 3; p++) { double m = fmax(1, round(C->tile[p] / cs)); C->tile[p] = m * cs; }
+        if (old && old->T) cave_holes(old->T); if (T) cave_holes(T); redraw(); return S_OK;
+    }
+    Cave *C = caveArg(c, env);
+    if (IS("caveTunnel")) {   /* ("동굴", [[x, y, z], …], 반지름, 거칠기) */
+        int np; double *pts = rowsArg(c->args.v[1], env, 3, &np, "굴 길 점은 [[x, y, z], …]"); double r = numArg(c->args.v[2], env), ro = numArg(c->args.v[3], env);
+        if (np < 1) { free(pts); RT(c->args.v[1], "굴 길에 점이 하나 이상 필요합니다"); }
+        if (!(r > 0)) { free(pts); RT(c->args.v[2], "반지름은 0 보다 큽니다 (받은 값: %g)", r); }
+        if (!(ro >= 0 && ro <= 1)) { free(pts); RT(c->args.v[3], "거칠기는 0 ~ 1 입니다 (받은 값: %g)", ro); }
+        double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300}; for (int i = 0; i < np; i++) for (int a = 0; a < 3; a++) { lo[a] = fmin(lo[a], pts[3 * i + a] - r); hi[a] = fmax(hi[a], pts[3 * i + a] + r); }
+        caveBig(c, C, lo, hi); CTun t = {pts, np, r}; cave_apply(C, lo, hi, sdTun, &t, 0, ro, r, 0); free(pts);
+        caveSync(C, c, 0); return S_OK;
+    }
+    if (IS("caveSystem")) {   /* ("동굴", [가운데], [w, h, d], 씨앗, [큰 방 수, 갈래 수], [굴 반지름 min, max]) — 거대 동굴: 큰 방들을 구불구불한 굴로 잇고 (최소 신장 나무 + 고리 몇 개) 막다른 갈래 · 큰 방에는 돌기둥 */
+        double cc[3], sz[3], nr[2], rr[2]; mat13(c->args.v[1], env, cc); mat13(c->args.v[2], env, sz); int seed = (int)numArg(c->args.v[3], env); mat12(c->args.v[4], env, nr); mat12(c->args.v[5], env, rr);
+        for (int a = 0; a < 3; a++) if (!(sz[a] > 0)) RT(c->args.v[2], "크기 [w, h, d] 는 0 보다 큽니다");
+        int NRm = (int)nr[0], NB = (int)nr[1]; if (NRm < 1 || NRm > 64) RT(c->args.v[4], "큰 방 수는 1 ~ 64 입니다 (받은 값: %d)", NRm); if (NB < 0 || NB > 128) RT(c->args.v[4], "갈래 수는 0 ~ 128 입니다 (받은 값: %d)", NB);
+        if (!(rr[0] > 0 && rr[1] >= rr[0])) RT(c->args.v[5], "굴 반지름 [min, max] 는 0 < min ≤ max 입니다");
+        if (rr[1] < C->cs * 1.5) RT(c->args.v[5], "굴 반지름이 칸 (%g) 에 비해 너무 작습니다 (칸의 1.5 배 이상)", C->cs);
+        unsigned st = (unsigned)seed * 2654435761u + 12345u;
+        #define RND() caveRnd(&st)
+        double RC[64][3], RR[64][3];
+        for (int i = 0; i < NRm; i++) { double big = rr[1] * (2.5 + 3.5 * RND());   /* 큰 방 반지름 = 굴의 2.5 ~ 6 배 */
+            RR[i][0] = big * (0.8 + 0.6 * RND()); RR[i][2] = big * (0.8 + 0.6 * RND()); RR[i][1] = fmin(big * (0.45 + 0.35 * RND()), sz[1] * 0.45);
+            for (int a = 0; a < 3; a++) { double m = fmin(RR[i][a], sz[a] * 0.45); RC[i][a] = cc[a] - sz[a] / 2 + m + (sz[a] - 2 * m) * RND(); }
+            if (!i) memcpy(RC[0], cc, 24); }   /* 첫 큰 방 = 가운데 (입구 · 시작 자리를 놓기 쉽게) */
+        if (getenv("JDH_CAVEDBG")) for (int i = 0; i < NRm; i++) fprintf(stderr, "[cave] room %d %.1f %.1f %.1f r %.1f %.1f %.1f\n", i, RC[i][0], RC[i][1], RC[i][2], RR[i][0], RR[i][1], RR[i][2]);
+        double *seg = NULL; int nseg = 0, cseg = 0;   /* 굴 마디 (a xyz · b xyz · r) */
+        #define SEG(A_, B_, R_) do { if (nseg == cseg) { cseg = cseg ? cseg * 2 : 256; seg = jb_realloc(seg, sizeof(double) * 7 * cseg); } double *q_ = seg + 7 * nseg++; memcpy(q_, A_, 24); memcpy(q_ + 3, B_, 24); q_[6] = R_; } while (0)
+        /* 구불구불한 굴: 곧은 선에 옆으로 두 번 휜 사인 + 마디마다 조금씩 흔들림 · 반지름도 조금씩 바뀜 */
+        #define WORM(A_, B_) do { double d_[3] = {B_[0] - A_[0], B_[1] - A_[1], B_[2] - A_[2]}, L_ = sqrt(dot3g(d_, d_)); double r_ = rr[0] + (rr[1] - rr[0]) * RND(); int n_ = (int)fmax(2, L_ / (1.6 * r_)); \
+            double s1_[3] = {-d_[2], 0, d_[0]}, l1_ = sqrt(dot3g(s1_, s1_)); if (l1_ < 1e-9) { s1_[0] = 1; l1_ = 1; } for (int a_ = 0; a_ < 3; a_++) s1_[a_] /= l1_; \
+            double am1_ = L_ * (0.08 + 0.12 * RND()) * (RND() < 0.5 ? -1 : 1), am2_ = fmin(L_ * 0.06, sz[1] * 0.1) * (RND() < 0.5 ? -1 : 1), ph_ = RND() * 3.14159; double prev_[3]; memcpy(prev_, A_, 24); \
+            for (int k_ = 1; k_ <= n_; k_++) { double t_ = (double)k_ / n_, w_ = sin(3.14159 * t_), p_[3]; \
+                for (int a_ = 0; a_ < 3; a_++) p_[a_] = A_[a_] + d_[a_] * t_ + s1_[a_] * am1_ * w_ * sin(3.14159 * t_ * 1.5 + ph_) + (k_ < n_ ? (RND() - 0.5) * r_ * 0.6 : 0); \
+                if (k_ < n_) p_[1] += am2_ * w_; double rk_ = r_ * (0.8 + 0.4 * RND()); SEG(prev_, p_, rk_); memcpy(prev_, p_, 24); } } while (0)
+        int in[64] = {0}; in[0] = 1;   /* 최소 신장 나무 (Prim) */
+        for (int e = 1; e < NRm; e++) { int ba = -1, bb = -1; double bd = 1e300;
+            for (int a = 0; a < NRm; a++) if (in[a]) for (int b = 0; b < NRm; b++) if (!in[b]) { double d[3] = {RC[a][0] - RC[b][0], RC[a][1] - RC[b][1], RC[a][2] - RC[b][2]}, dd = dot3g(d, d); if (dd < bd) { bd = dd; ba = a; bb = b; } }
+            in[bb] = 1; WORM(RC[ba], RC[bb]); }
+        for (int e = 0; e < NRm / 4; e++) { int a = (int)(RND() * NRm) % NRm, b = (int)(RND() * NRm) % NRm; if (a != b) WORM(RC[a], RC[b]); }   /* 고리 */
+        for (int e = 0; e < NB; e++) { int a = (int)(RND() * NRm) % NRm; double th = RND() * 6.28318, L = rr[1] * (6 + 10 * RND()), B[3] = {RC[a][0] + cos(th) * (RR[a][0] + L), RC[a][1] + (RND() - 0.5) * sz[1] * 0.3, RC[a][2] + sin(th) * (RR[a][2] + L)};   /* 막다른 갈래 */
+            for (int q = 0; q < 3; q++) B[q] = fmax(cc[q] - sz[q] / 2 + rr[1], fmin(cc[q] + sz[q] / 2 - rr[1], B[q])); WORM(RC[a], B); }
+        for (int i = 0; i < nseg; i++) { double *q = seg + 7 * i, pts[6]; memcpy(pts, q, 48); double r = q[6], lo[3], hi[3];
+            for (int a = 0; a < 3; a++) { lo[a] = fmin(pts[a], pts[3 + a]) - r; hi[a] = fmax(pts[a], pts[3 + a]) + r; }
+            CTun t = {pts, 2, r}; cave_apply(C, lo, hi, sdTun, &t, 0, 0.4, r, r * 0.5); }
+        for (int i = 0; i < NRm; i++) { CRoom R; memcpy(R.c, RC[i], 24); memcpy(R.r, RR[i], 24); double lo[3], hi[3]; cave_room_add(C, R.c, R.r); for (int a = 0; a < 3; a++) { lo[a] = R.c[a] - R.r[a]; hi[a] = R.c[a] + R.r[a]; }
+            caveBig(c, C, lo, hi); cave_apply(C, lo, hi, sdRoom, &R, 0, 0.5, fmin(R.r[0], fmin(R.r[1], R.r[2])), rr[0]);
+            int np = R.r[0] > 3 * rr[1] ? 1 + (int)(RND() * 3) : 0;   /* 넓은 방: 돌기둥 (종유석과 석순이 이어진 것) */
+            for (int k = 0; k < np; k++) { double th = RND() * 6.28318, f = 0.3 + 0.4 * RND(), pr = rr[0] * (0.5 + 0.6 * RND());
+                CPiece P = {6, {R.c[0] + cos(th) * R.r[0] * f, R.c[1], R.c[2] + sin(th) * R.r[2] * f}, {pr, R.r[1] * 1.2, pr}, 1, 0};
+                double plo[3] = {P.c[0] - pr, P.c[1] - P.h[1], P.c[2] - pr}, phi[3] = {P.c[0] + pr, P.c[1] + P.h[1], P.c[2] + pr}; cave_apply(C, plo, phi, sdPiece, &P, 1, 0.3, pr, pr); } }
+        #undef WORM
+        #undef SEG
+        #undef RND
+        free(seg); caveSync(C, c, 0); return S_OK;
+    }
+    if (IS("caveRoom")) {   /* ("동굴", [x, y, z], [rx, ry, rz], 거칠기) — 바닥은 평평 */
+        CRoom R; mat13(c->args.v[1], env, R.c); mat13(c->args.v[2], env, R.r); double ro = numArg(c->args.v[3], env);
+        for (int a = 0; a < 3; a++) if (!(R.r[a] > 0)) RT(c->args.v[2], "반지름 [rx, ry, rz] 는 0 보다 큽니다");
+        if (!(ro >= 0 && ro <= 1)) RT(c->args.v[3], "거칠기는 0 ~ 1 입니다 (받은 값: %g)", ro);
+        double lo[3], hi[3]; for (int a = 0; a < 3; a++) { lo[a] = R.c[a] - R.r[a]; hi[a] = R.c[a] + R.r[a]; }
+        caveBig(c, C, lo, hi); cave_apply(C, lo, hi, sdRoom, &R, 0, ro, fmin(R.r[0], fmin(R.r[1], R.r[2])), 0); cave_room_add(C, R.c, R.r); caveSync(C, c, 0); return S_OK;
+    }
+    if (IS("cavePiece")) {   /* ("동굴", "종류", [x, y, z], [w, h, d], 돌림 y) — 미리 만든 조각 */
+        static const char *K[] = {"room", "hall", "tunnel", "shaft", "ramp", "dome", "pillar", "box"};
+        char *k = strArg(c->args.v[1], env); int kind = -1; for (int i = 0; i < 8; i++) if (!strcmp(k, K[i])) kind = i;
+        if (kind < 0) { char m[80]; snprintf(m, sizeof m, "%s", k); free(k); RT(c->args.v[1], "조각 종류는 \"room\" · \"hall\" · \"tunnel\" · \"shaft\" · \"ramp\" · \"dome\" · \"pillar\" · \"box\" 중 하나입니다 (받은 값: \"%s\")", m); }
+        free(k); CPiece P; P.kind = kind; double sz[3]; mat13(c->args.v[2], env, P.c); mat13(c->args.v[3], env, sz); double ry = numArg(c->args.v[4], env) * M_PI / 180;
+        for (int a = 0; a < 3; a++) { if (!(sz[a] > 0)) RT(c->args.v[3], "크기 [w, h, d] 는 0 보다 큽니다"); P.h[a] = sz[a] / 2; }
+        P.cy = cos(ry); P.sy = sin(ry);
+        double R = hypot(P.h[0], P.h[2]) + (kind == 4 ? P.h[0] : 0), H = P.h[1] + (kind == 4 ? P.h[0] : 0), lo[3] = {P.c[0] - R, P.c[1] - H, P.c[2] - R}, hi[3] = {P.c[0] + R, P.c[1] + H, P.c[2] + R};
+        caveBig(c, C, lo, hi); cave_apply(C, lo, hi, sdPiece, &P, kind == 6, 0, 0, 0); if (kind == 0 || kind == 1 || kind == 5) cave_room_add(C, P.c, P.h); caveSync(C, c, 0); return S_OK;
+    }
+    if (IS("caveCarve")) {   /* ("동굴", "오브젝트", "cut | fill", 부드러움 0 ~ 1) — obJector 오브젝트 모양으로 파기 / 메우기 (오브젝트는 그대로) */
+        char *oid = strArg(c->args.v[1], env), *ty = strArg(c->args.v[2], env); const char *ID = jb_in(oid); free(oid); int fill = !strcmp(ty, "fill"), cut = !strcmp(ty, "cut"); free(ty);
+        if (!fill && !cut) RT(c->args.v[2], "종류는 \"cut\" (파기) · \"fill\" (메우기) 입니다");
+        double sf = numArg(c->args.v[3], env); if (!(sf >= 0 && sf <= 1)) RT(c->args.v[3], "부드러움은 0 ~ 1 입니다 (받은 값: %g)", sf);
+        Obj *o = obj_get(ID); if (!o || o->kind != OK_M3D || !o->m3 || !o->m3->model) RT(c->args.v[1], "'%s' 은(는) obJector 3D 오브젝트가 아닙니다", ID);
+        M3 *m = o->m3; JPoly *P = jp_new_mesh(m->model); if (!P || P->nt <= 0) { jp_free(P); RT(c->args.v[1], "'%s' 에 삼각형이 없습니다", ID); }
+        double pos[3] = {o->pos[0], o->pos[1], m->z}, sc[3] = {o->scale[0], o->scale[1], m->sz}; jp_update(P, pos, m->rot, sc);
+        CMesh M = {(const double (*)[9])P->t, P->nt, jb_alloc(sizeof(float) * 6 * P->nt), 4 * C->cs + sf * 3 * C->cs};
+        double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300};
+        for (int k = 0; k < P->nt; k++) { for (int a = 0; a < 3; a++) { M.bb[k][a] = 1e30f; M.bb[k][a + 3] = -1e30f; }
+            for (int e = 0; e < 3; e++) for (int a = 0; a < 3; a++) { double v = P->t[k][3 * e + a]; M.bb[k][a] = (float)fmin(M.bb[k][a], v); M.bb[k][a + 3] = (float)fmax(M.bb[k][a + 3], v); lo[a] = fmin(lo[a], v); hi[a] = fmax(hi[a], v); } }
+        double v = (double)P->nt; for (int a = 0; a < 3; a++) v *= (hi[a] - lo[a]) / C->cs + 10;
+        if (v > 4e9) { free(M.bb); jp_free(P); RT(c->args.v[1], "오브젝트가 너무 크거나 삼각형이 너무 많습니다 (칸 수 × 삼각형 수 %.0f · 40 억까지)", v); }
+        caveBig(c, C, lo, hi); cave_apply(C, lo, hi, sdMesh, &M, fill, 0, 0, sf * 3 * C->cs); free(M.bb); jp_free(P);
+        caveSync(C, c, 0); return S_OK;
+    }
+    if (IS("setCaveTexture")) {   /* ("동굴", "wall | floor | ceiling", "그림" ("" = 색만), 반복 크기) */
+        char *w = strArg(c->args.v[1], env), *img = strArg(c->args.v[2], env); int p = !strcmp(w, "wall") ? 0 : !strcmp(w, "floor") ? 1 : !strcmp(w, "ceiling") ? 2 : -1; free(w);
+        if (p < 0) { free(img); RT(c->args.v[1], "자리는 \"wall\" (벽) · \"floor\" (바닥) · \"ceiling\" (천장) 중 하나입니다"); }
+        double tl = numArg(c->args.v[3], env); if (!(tl > 0)) { free(img); RT(c->args.v[3], "반복 크기는 0 보다 큽니다 (그림 한 장이 덮는 세계 단위 · 받은 값: %g)", tl); }
+        if (*img && !proj_bytes(img, &(size_t){0})) { char m[300]; snprintf(m, sizeof m, "%s", img); free(img); RT(c->args.v[2], "그림 '%s' 을(를) 찾을 수 없습니다", m); }
+        C->tex[p] = jb_in(img); free(img); C->tile[p] = fmax(1, round(tl / C->cs)) * C->cs;   /* 칸 크기의 배수 (삼각형이 그림 경계에 걸치지 않게) */
+        caveSync(C, c, 1); return S_OK;
+    }
+    if (IS("loadCave")) {   /* ("동굴", "terrain/동굴.cave") — Emulator 「지형 저장」 · tra.saveCave 가 만든 파일 · 파일에 든 조각은 파일 값으로 */
+        char *path = strArg(c->args.v[1], env); size_t len; const unsigned char *b = caveMemGet(path, c->file, &len); if (!b) b = proj_bytes(path, &len);
+        if (!b) { char m[300]; snprintf(m, sizeof m, "%s", path); free(path); RT(c->args.v[1], "동굴 파일 '%s' 을(를) 찾을 수 없습니다", m); }
+        free(path); if (!cave_load(C, b, len)) RT(c->args.v[1], "동굴 파일을 읽을 수 없습니다 (.cave)");
+        caveSync(C, c, 1); return S_OK;
+    }
+    if (IS("saveCave")) {   /* ("동굴", "파일.cave", [lo x, y, z], [hi x, y, z]) — 상자와 겹치는 조각만 파일로 (나눠 저장) · 같은 실행에서 loadCave 로 다시 읽을 수 있음 */
+        char *raw = strArg(c->args.v[1], env); double lo[3], hi[3]; mat13(c->args.v[2], env, lo); mat13(c->args.v[3], env, hi);
+        for (int a = 0; a < 3; a++) if (lo[a] > hi[a]) { double t = lo[a]; lo[a] = hi[a]; hi[a] = t; }
+        size_t len; unsigned char *b = cave_pack(C, lo, hi, &len); char *path = NULL;
+        if (!jb_write_proj(raw, c->file, b, len, &path)) { free(b); char m[300]; snprintf(m, sizeof m, "%s", raw); free(raw); RT(c->args.v[1], "쓸 수 없는 경로입니다 (받은 값: \"%s\")", m); }
+        caveMemPut(path, b, len); free(path); free(raw); return S_OK;
+    }
+    if (IS("dropCave")) {   /* ("동굴", [lo], [hi]) — 상자와 겹치는 조각을 비움 (손대지 않은 바위로 · 먼 구역 내려놓기 → 나중에 loadCave) */
+        double lo[3], hi[3]; mat13(c->args.v[1], env, lo); mat13(c->args.v[2], env, hi);
+        for (int a = 0; a < 3; a++) if (lo[a] > hi[a]) { double t = lo[a]; lo[a] = hi[a]; hi[a] = t; }
+        for (int m = 0; m < C->nch; m++) { const char *id = caveOid(C, C->ch[m]); if (obj_get(id)) scatDelObj(id); }
+        cave_drop(C, lo, hi); caveSync(C, c, 1); return S_OK;
+    }
+    if (IS("caveSpikes")) {   /* ("동굴", 씨앗, 개수, [길이 min, max]) — 종유석 (천장) · 석순 (바닥) · 서로 닿으면 돌기둥 · 같은 씨앗 = 같은 자리 */
+        int seed = (int)numArg(c->args.v[1], env), cnt = (int)numArg(c->args.v[2], env); double Lr[2]; mat12(c->args.v[3], env, Lr);
+        if (cnt < 0 || cnt > 5000) RT(c->args.v[2], "개수는 0 ~ 5000 입니다 (받은 값: %d)", cnt);
+        if (!(Lr[0] > 0 && Lr[1] >= Lr[0])) RT(c->args.v[3], "길이 [min, max] 는 0 < min ≤ max 입니다");
+        if (!C->nch || !cnt) return S_OK;
+        unsigned st = (unsigned)seed * 2246822519u + 3266489917u; double cs = C->cs; int made = 0, tries = 0;
+        double (*put)[4] = jb_alloc(sizeof(double) * 4 * (cnt * 2 + 2)); int nput = 0;
+        while (made < cnt && tries < cnt * 60 + 200) { tries++;
+            CaveCh *h = C->ch[(int)(caveRnd(&st) * C->nch) % C->nch];
+            double p[3] = {(h->ci * 16 + caveRnd(&st) * 16) * cs, (h->cj * 16 + caveRnd(&st) * 16) * cs, (h->ck * 16 + caveRnd(&st) * 16) * cs};
+            if (cave_val(C, p[0], p[1], p[2]) <= 0 || cave_den(C, cave_base(C, p[0], p[1], p[2]), cave_val(C, p[0], p[1], p[2])) > -0.5 * cs) continue;   /* 파낸 공기 안에서만 */
+            double up = -1e30, dn = -1e30, lim = Lr[1] * 4 + 8 * cs; int gu = 0, gd = 0;
+            for (double t = cs * 0.5; t < lim; t += cs * 0.5) { double y = p[1] + t; if (cave_den(C, cave_base(C, p[0], y, p[2]), cave_val(C, p[0], y, p[2])) > 0) { up = y; gu = 1; break; } if (cave_base(C, p[0], y, p[2]) < 0) break; }
+            for (double t = cs * 0.5; t < lim; t += cs * 0.5) { double y = p[1] - t; if (cave_den(C, cave_base(C, p[0], y, p[2]), cave_val(C, p[0], y, p[2])) > 0) { dn = y; gd = 1; break; } }
+            if (!gu || !gd || up - dn < Lr[0] * 1.3) continue;
+            double gap = up - dn, L = Lr[0] + (Lr[1] - Lr[0]) * caveRnd(&st); L = fmin(L, gap * 0.55);
+            double rb = fmax(0.9 * cs, L * (0.13 + 0.09 * caveRnd(&st))); int near = 0;
+            for (int q = 0; q < nput && !near; q++) { double dx = put[q][0] - p[0], dz = put[q][2] - p[2]; if (dx * dx + dz * dz < pow((put[q][3] + rb) * 1.6, 2) && fabs(put[q][1] - up) < gap) near = 1; }
+            if (near) continue;
+            int both = caveRnd(&st) < 0.6; double L2 = both ? L * (0.45 + 0.45 * caveRnd(&st)) : 0;
+            if (both && L + L2 > gap - cs) { L = gap * 0.6; L2 = gap * 0.6; }   /* 닿음 = 돌기둥 */
+            CCone K = {{p[0], up, p[2]}, L, rb, -1}; double lo[3] = {p[0] - rb, up - L, p[2] - rb}, hi[3] = {p[0] + rb, up + rb * 2, p[2] + rb};
+            cave_apply(C, lo, hi, sdCone, &K, 1, 0.25, rb, 0);
+            if (both) { CCone G = {{p[0], dn, p[2]}, L2, rb * 1.25, 1}; double l2[3] = {p[0] - rb * 1.25, dn - rb * 2, p[2] - rb * 1.25}, h2[3] = {p[0] + rb * 1.25, dn + L2, p[2] + rb * 1.25}; cave_apply(C, l2, h2, sdCone, &G, 1, 0.25, rb, 0); }
+            put[nput][0] = p[0]; put[nput][1] = up; put[nput][2] = p[2]; put[nput][3] = rb; nput++; made++;
+        }
+        free(put); if (getenv("JDH_CAVEDBG")) fprintf(stderr, "[cave] spikes %d / %d tries\n", made, tries);
+        caveSync(C, c, 0); return S_OK;
+    }
+    RT(c, "Terra 에 '%s' 명령어가 없습니다", c->name); return S_OK;
+}
+Value ter_query(Node *e, Env *env) {   /* tra.heightAt("id", [x, z]) = 세계 y · slopeAt = 경사 (도) — 지형 밖은 가장자리에 맞춤 */
+    if (!strncmp(e->name, "cave.", 5)) {   /* (0.10.1) tra.cave.id.rooms · roomSizes · roomCount — 큰 방 (caveRoom · cavePiece room/hall/dome · caveSystem) */
+        char *id = strArg(e->args.v[0], env); Cave *C = cave_of(jb_in(id)); free(id);
+        if (!strcmp(e->name, "cave.roomCount")) return v_num(C ? C->nrooms : 0);
+        int off = !strcmp(e->name, "cave.roomSizes") ? 3 : 0; Value L = v_list(0);
+        for (int i = 0; C && i < C->nrooms; i++) { Value m = v_mat(1, 3); for (int a = 0; a < 3; a++) m.u.m->d[a] = C->rooms[i][off + a]; list_push(L.u.l, m); }
+        return L;
+    }
+    if (!strcmp(e->name, "caveAt")) {   /* (0.10.1) tra.caveAt("동굴", [x, y, z]) → 1 = 파낸 공기 안 */
+        char *id = strArg(e->args.v[0], env); Cave *C = cave_of(jb_in(id)); free(id); double p[3]; mat13(e->args.v[1], env, p);
+        if (!C || !C->nch) return v_num(0); double cv = cave_val(C, p[0], p[1], p[2]), D = cave_den(C, cave_base(C, p[0], p[1], p[2]), cv);
+        return v_num(cv > 0 && D < 0 ? 1 : 0);
+    }
+    char *id = strArg(e->args.v[0], env); Terra *T = terOf(jb_in(id)); free(id);
+    if (!strcmp(e->name, "scatterCount")) { char *k = strArg(e->args.v[1], env); TerScat *S = T ? scatOf(T->id, jb_in(k)) : NULL; free(k); return v_num(S ? S->n : 0); }
+    double xz[2]; mat12(e->args.v[1], env, xz); if (!T) return v_num(0);
+    double x = fmax(T->lo[0], fmin(T->lo[0] + T->ext[0], xz[0])), z = fmax(T->lo[2], fmin(T->lo[2] + T->ext[2], xz[1])), y = 0, nn[3] = {0, 1, 0};
+    ter_at(T, x, z, &y, nn);
+    if (!strcmp(e->name, "slopeAt")) return v_num(acos(fmin(1, fmax(-1, nn[1]))) * 180 / M_PI);
+    return v_num(y);
 }
 /* ---------- SteamFunk (Use SteamFunk call sf; · 기체 · 연기 · 증기 · 불꽃 · 이름은 사용자) ----------
  *   격자 (Stam 의 stable fluids): 칸마다 밀도 d · 온도 T · 속도 u — 걸음마다 ① 내뿜기 ② 힘 (부력 · 바람 · 소용돌이 살리기) ③ 속도 옮기기 (되짚어 보간)
@@ -5017,12 +5785,38 @@ static void jookUnmerge(Obj **B, int nb) {   /* 큰 상자와 부딪힌 몸: 상
         if (bo) { m->bcolWith = bo->id; bo->m3->bcolN = boxN; bo->m3->bcolWith = B[i]->id; }
     }
 }
+static int segBox(const double *a, const double *b, const double *c, const double *hf) {   /* 선분 a → b 가 축 상자 (가운데 c · 반 크기 hf) 를 지남 (끝 2% 는 뺌) */
+    double t0 = 0.0, t1 = 0.98;
+    for (int k = 0; k < 3; k++) { double d = b[k] - a[k], lo = c[k] - hf[k], hi = c[k] + hf[k];
+        if (fabs(d) < 1e-12) { if (a[k] < lo || a[k] > hi) return 0; continue; }
+        double u = (lo - a[k]) / d, v = (hi - a[k]) / d; if (u > v) { double t = u; u = v; v = t; } if (u > t0) t0 = u; if (v < t1) t1 = v; if (t0 > t1) return 0; }
+    return t0 > 1e-6;   /* 눈이 상자 안이면 가리지 않은 것으로 */
+}
+static void jookHidden(Obj **B, int nb) {   /* (0.10.1) jook.setOccludedStatic: 눈 → 몸 가운데 · 윗면이 둘 다 정적 상자 (벽) 나 지형에 막히면 가린 몸 (프레임마다 한 번) */
+    static double (*SB)[6]; static int capS; int ns = 0;
+    for (int i = 0; i < nb; i++) { Obj *o = B[i]; if (o->m3->body != 1 || bodyInvM(o) != 0 || o->m3->btrig) continue; if (ns == capS) { capS = capS ? capS * 2 : 32; SB = jb_realloc(SB, sizeof *SB * capS); } rwBodyBox(o, SB[ns], SB[ns] + 3); ns++; }
+    for (int i = 0; i < nb; i++) {
+        Obj *o = B[i]; M3 *m = o->m3; m->bhid = 0; if (bodyInvM(o) == 0 || m->btrig || m->gpar) continue;
+        double c[3], hf[3]; rwBodyBox(o, c, hf); double tp[3] = {c[0], c[1] + hf[1], c[2]}; const double *P2[2] = {c, tp}; int hid = 1;
+        for (int q = 0; q < 2 && hid; q++) {
+            int blk = 0; for (int s = 0; s < ns && !blk; s++) blk = segBox(CAM3.eye, P2[q], SB[s], SB[s] + 3);
+            int inC = nCAVES && (cave_in(CAM3.eye[0], CAM3.eye[1], CAM3.eye[2]) || cave_in(P2[q][0], P2[q][1], P2[q][2]));   /* (0.10.1) 동굴 안: 지형 높이 대신 동굴 바위로 */
+            for (int t = 0; t < nTERS && !blk && !inC; t++) { Terra *T = TERS[t]; if (T->o && !T->o->dead && live(T->o)) blk = ter_occluded(T, CAM3.eye, P2[q]); }
+            if (!blk && inC) blk = cave_blocked(CAM3.eye, P2[q]);
+            hid = blk;
+        }
+        m->bhid = (char)hid;
+    }
+}
 static void boxStep(void) {
     if (!boxOn) return;
     double now = perf_now(), dt = (now - boxLast) / 1000, rdt = dt; boxLast = now; if (dt > 0.05) dt = 0.05; if (dt <= 0) return;
     Obj **B = NULL; int nb = 0, cap = 0; static Obj **GS; static int nGS, capGS; nGS = 0;
-    static BCt *CT; static int capC;
-    FOR_OBJ(o) if (o->kind == OK_M3D && o->m3 && o->m3->body && live(o)) {
+    static BCt *CT; static int capC; static Obj **PL; static int nPL, capPL; nPL = 0;
+    static Obj **BC; static int nBC, capBC; static unsigned bcGen;   /* (0.10.1) 몸이 있는 오브젝트 목록 — 오브젝트 · 명령이 그대로면 다시 훑지 않음 */
+    if (bcGen != OBJ_GEN) { nBC = 0; FOR_OBJ(o) if (o->kind == OK_M3D && o->m3 && o->m3->body) { if (nBC == capBC) { capBC = capBC ? capBC * 2 : 64; BC = jb_realloc(BC, sizeof(Obj *) * capBC); } BC[nBC++] = o; } bcGen = OBJ_GEN; }
+    for (int bi = 0; bi < nBC; bi++) { Obj *o = BC[bi]; if (o->dead || !o->m3 || !o->m3->body || !live(o)) continue;
+        if (o->m3->body == 4) { if (o->m3->poly) { if (nPL == capPL) { capPL = capPL ? capPL * 2 : 32; PL = jb_realloc(PL, sizeof(Obj *) * capPL); } polyUpd(o); PL[nPL++] = o; } continue; }   /* (0.10.1) 폴리곤 몸 (움직이지 않음) */
         if (o->m3->body == 3) { if (!o->m3->gpar && o->m3->grp) { if (nGS == capGS) { capGS = capGS ? capGS * 2 : 8; GS = jb_realloc(GS, sizeof(Obj *) * capGS); } GS[nGS++] = o; } continue; }   /* 묶음 (맨 위만 움직임) */
         if (nb == cap) { cap = cap ? cap * 2 : 32; B = jb_realloc(B, sizeof(Obj *) * cap); } B[nb++] = o;
     }
@@ -5058,13 +5852,31 @@ static void boxStep(void) {
             if (m->brot && (m->bw[0] != 0 || m->bw[1] != 0 || m->bw[2] != 0)) { bodySpin(B[i], h); moved = 1; }
         }
         int nc = 0; Obj **P; int np = jookMerged(B, nb, &P);   /* 붙은 정적 상자는 큰 상자 하나로 */
+        if (JOOK_HID && s == 0) jookHidden(B, nb);
         char *fix = jb_alloc(np ? np : 1); for (int i = 0; i < np; i++) fix[i] = P[i]->m3->btrig || sbOf(P[i]) ? 2 : bodyInvM(P[i]) == 0;
         static Obj **TG; static int capTG; if (nGS) { if (np > capTG) { capTG = np; TG = jb_realloc(TG, sizeof(Obj *) * np); } for (int i = 0; i < np; i++) TG[i] = P[i]->m3->gpar ? grpTop(P[i]) : NULL; }
         for (int i = 0; i < np; i++) for (int j = i + 1; j < np; j++) {
             if (fix[i] == 2 || fix[j] == 2 || (fix[i] && fix[j])) continue;
+            if (JOOK_HID && !fix[i] && !fix[j] && (P[i]->m3->bhid || P[j]->m3->bhid)) continue;   /* 가려진 몸: 움직이는 몸끼리는 계산 안 함 */
             if (nGS && TG[i] && TG[i] == TG[j]) continue;   /* 같은 묶음의 부분끼리는 부딪히지 않음 */
             if (P[i]->m3->brot || P[j]->m3->brot) { if (nc == capC) { capC = capC ? capC * 2 : 16; CT = jb_realloc(CT, sizeof(BCt) * capC); } if (bodyPrep(&CT[nc], P[i], P[j], h)) nc++; }
             else bodyResolve(P[i], P[j], h);
+        }
+        if (nTERS) for (int i = 0; i < np; i++) {   /* (0.10.1) Terra 지형 */
+            if (fix[i]) continue;
+            for (int t = 0; t < nTERS; t++) {
+                Terra *T = TERS[t]; if (!T->o || T->o->dead || !live(T->o)) continue;
+                if (nc == capC) { capC = capC ? capC * 2 : 16; CT = jb_realloc(CT, sizeof(BCt) * capC); }
+                if (terPrep(&CT[nc], P[i], T, h)) nc++;
+            }
+        }
+        if (nPL) for (int i = 0; i < np; i++) {   /* (0.10.1) 폴리곤 몸 */
+            if (fix[i]) continue;
+            for (int t = 0; t < nPL; t++) {
+                if (PL[t]->m3->btrig) continue;
+                if (nc == capC) { capC = capC ? capC * 2 : 16; CT = jb_realloc(CT, sizeof(BCt) * capC); }
+                if (polyPrep(&CT[nc], P[i], PL[t], h)) nc++;
+            }
         }
         free(fix);
         for (int it = 0; it < 12 && nc; it++) for (int k = 0; k < nc; k++) bodySolve(&CT[k]);
@@ -5082,6 +5894,11 @@ static void boxStep(void) {
     for (int i = 0; i < nb; i++) {   /* 트리거 */
         M3 *m = B[i]->m3; if (!m->btrig) continue;
         const char *hit = NULL; for (int j = 0; j < nb; j++) if (j != i && !B[j]->m3->btrig && bodyOverlapAABB(B[i], B[j])) { hit = B[j]->id; break; }
+        if (hit) { m->bisTrig = 1; m->btrigId = hit; } else if (!m->bhold) { m->bisTrig = 0; m->btrigId = ""; }
+    }
+    for (int t = 0; t < nPL; t++) {   /* (0.10.1) 폴리곤 트리거: 실제 모양과 겹치는 몸 */
+        M3 *m = PL[t]->m3; if (!m->btrig) continue;
+        const char *hit = NULL; for (int j = 0; j < nb && !hit; j++) { double n3[3], dp, pp[16][3], pq[16]; if (!B[j]->m3->btrig && polyHit(B[j], PL[t], n3, &dp, pp, pq)) hit = B[j]->id; }
         if (hit) { m->bisTrig = 1; m->btrigId = hit; } else if (!m->bhold) { m->bisTrig = 0; m->btrigId = ""; }
     }
     if (nGS) grpVelOut(B, nb);   /* 부분의 Xvel 등 = 묶음에서 그 자리의 속도 */
@@ -5105,11 +5922,13 @@ static Obj *bodyPut(Node *c, Env *env, const char *id, const double *ctr) {
     if (o && o->m3 && o->m3->body == 3) RT(c, "'%s' 은(는) 묶음입니다 — 상자 · 공은 부분에 붙입니다", id);
     if (!o) { camName(id, c); o = obj_new(jb_in(id), OK_M3D); o->m3 = jb_calloc(sizeof(M3)); o->pos[0] = ctr[0]; o->pos[1] = ctr[1]; o->m3->z = ctr[2]; o->scale[0] = o->scale[1] = 1; o->m3->sz = 1; obj_set(o); born(o, c); }
     M3 *m = o->m3; m->boff[0] = ctr[0] - o->pos[0]; m->boff[1] = ctr[1] - o->pos[1]; m->boff[2] = ctr[2] - m->z;
+    if (m->body == 4) { jp_free(m->poly); m->poly = NULL; m->banch = 0; }   /* 폴리곤 몸 → 상자 · 공 */
     if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
     (void)env; return o;
 }
 static int boxCall(Node *c, Env *env, const char *n) {
-    if (IS("setArcadePhysics")) { ARCADE = 1; return S_OK; }   /* 유체 · 부피 · 바람 · 파열이 콜라이더에 주는 힘을 끔 (프로그램 전체) */
+    if (IS("setArcadePhysics")) { ARCADE = 1; return S_OK; }
+    if (IS("setOccludedStatic")) { JOOK_HID = evn(c->args.v[0], env) != 0; if (!JOOK_HID) FOR_OBJ(o) if (o->kind == OK_M3D && o->m3) o->m3->bhid = 0; return S_OK; }   /* (0.10.1) 카메라에서 벽 · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 (움직이는 몸끼리는 건너뜀 · 처음 끔) */   /* 유체 · 부피 · 바람 · 파열이 콜라이더에 주는 힘을 끔 (프로그램 전체) */
     if (IS("setGravity")) { boxGrav = numArg(c->args.v[0], env); return S_OK; }
     if (IS("enableColRot")) { JOOK_ROT = evn(c->args.v[0], env) != 0; return S_OK; }   /* 모든 jook 몸의 회전 물리 켜기 · 끄기 (처음 끔) */
     if (IS("setBoxVisible")) { BOX_VIS = evn(c->args.v[0], env) != 0; redraw(); return S_OK; }
@@ -5132,6 +5951,17 @@ static int boxCall(Node *c, Env *env, const char *n) {
         m->body = 2; m->brad = r; m->be = e; m->bgrav = evn(c->args.v[4], env) != 0; m->btrig = 0; if (m->gpar) grpCalcUp(o); redraw(); return S_OK;
     }
     if (IS("setMaterial")) { matSet(c, env); return S_OK; }
+    if (IS("setPolygon") || IS("setPolyTrigger")) {   /* (0.10.1) jook.setPolygon("id", "hull" | "mesh") — 모델 모양 그대로의 움직이지 않는 몸 · setPolyTrigger = 닿음만 알림 */
+        const char *id = idArg(c, 0, env); Obj *o = obj_get(id); if (o && o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
+        if (!o || o->kind != OK_M3D || !o->m3 || !o->m3->model || o->ter || o->gas || o->m3->grp || !o->m3->model->nv) RT(c->args.v[0], "'%s' 은(는) 모양이 있는 3D 모델이 아닙니다 (폴리곤 몸은 모델의 꼭짓점 · 삼각형으로 만듦)", id);
+        if (o->m3->gpar) RT(c->args.v[0], "'%s' 은(는) 묶음 '%s' 의 부분이라 폴리곤 몸으로 바꿀 수 없습니다 (폴리곤 몸은 움직이지 않음)", o->id, o->m3->gpar->id);
+        if (o->soft) RT(c->args.v[0], "'%s' 은(는) 말랑한 몸 (wakppuBall) 이라 폴리곤 몸으로 바꿀 수 없습니다", o->id);
+        char *k = strArg(c->args.v[1], env); int mode = !strcmp(k, "hull") ? 3 : !strcmp(k, "mesh") ? 4 : 0; free(k);
+        if (!mode) RT(c->args.v[1], "모양은 \"hull\" (볼록 껍질 · 사실화) 또는 \"mesh\" (삼각형 그대로 · 극사실화) 입니다");
+        gfx_poly_set(o, mode); M3 *m = o->m3;
+        if (IS("setPolyTrigger")) { m->btrig = 1; m->bhold = evn(c->args.v[2], env) != 0; m->bisTrig = 0; m->btrigId = ""; } else m->btrig = 0;
+        redraw(); return S_OK;
+    }
     if (IS("setObjMaterialAs") && membOf(jb_in(idArg(c, 0, env)))) { membMat(c, env); return S_OK; }   /* 고무막: setAdvMate (촘촘함 · 연결부 수 · 장력 한계) */
     if (IS("setObjMaterialAs") && fluOf(jb_in(idArg(c, 0, env)))) { fluMat(c, env); return S_OK; }   /* Fluwery 액체: 밀도 · 점성 · 표면장력 */
     if (IS("groupizeObj")) {   /* (0.9.6b) jook.groupizeObj("a", "b", …) as ("묶음") — 한 몸 (복합 강체) 으로 */
@@ -5220,6 +6050,7 @@ static void emuModel(Obj *o, Obj *par, char *out, int cap, int *L) {
 }
 static void emuBones(Obj *top, char *out, int cap, int *L);   /* (0.9.8) 그 모델 안의 뼈 (kef.setBone) — bone 줄 */
 void gfx_emu_cmd(const char *cmd, char *out, int cap) {
+    OBJ_GEN++;
     char w[8][128]; int n = 0; const char *p = cmd;
     while (*p && n < 8) { while (*p == ' ') p++; if (!*p) break; int L = 0; while (*p && *p != ' ' && L < 127) w[n][L++] = *p++; w[n][L] = 0; while (*p && *p != ' ') p++; n++; }
     out[0] = 0; if (!n) { snprintf(out, cap, "err 빈 명령"); return; }
@@ -5332,6 +6163,44 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
     }
     if (!strcmp(w[0], "gizmo")) { rd_emu_gizmo(out, cap); return; }
     if (!strcmp(w[0], "shot") && n >= 2) { const char *q = cmd; while (*q == ' ') q++; q += 4; while (*q == ' ') q++; rd_paint(); snprintf(out, cap, rd_shot(q) ? "ok" : "err 저장 못 함"); return; }   /* 지금 화면을 파일로 (시험 · 예시 그림) */
+    if (!strncmp(w[0], "ter", 3) || !strncmp(w[0], "cave", 4)) {   /* (0.10.1) Terra 붓 (Emulator 「지형 붓」)
+     *   terlist → "ok" + 줄마다 "\nid\t겹 수\t겹 1 그림…" · terbrush off · terbrush raise|lower|flatten|smooth|paint 반지름 세기 [겹 번호 (1 부터)]
+     *   tersave id 폴더 → 폴더/id-height.png (16 비트) + (칠했거나 스플랫이 있으면) id-splat.png · 답 "ok\t코드 줄\t코드 줄"
+     *   terhit X Y → 창 픽셀의 지형 점 (시험) */
+        extern int TBR_ON, TBR_MODE, TBR_L; extern double TBR_R, TBR_S; int rd_ter_hit(double x, double y, char *out, int cap);
+        if (!strcmp(w[0], "terlist")) { int L = snprintf(out, cap, "ok");
+            for (int k = 0; k < nTERS && L < cap - 200; k++) { Terra *T = TERS[k]; if (!T || !T->o || T->o->dead) continue; L += snprintf(out + L, cap - L, "\n%s\t%d", T->id, T->nl);
+                for (int i = 0; i < T->nl && L < cap - 100; i++) L += snprintf(out + L, cap - L, "\t%s", T->L[i].img ? T->L[i].img : ""); }
+            return; }
+        if (!strcmp(w[0], "terbrush") && n >= 2) {
+            if (!strcmp(w[1], "off")) { TBR_ON = 0; snprintf(out, cap, "ok"); return; }
+            static const char *M[] = {"raise", "lower", "flatten", "smooth", "paint", "cavecut", "cavefill"}; int m = -1; for (int i = 0; i < 7; i++) if (!strcmp(w[1], M[i])) m = i;
+            if (m < 0 || n < 4) { snprintf(out, cap, "err terbrush raise|lower|flatten|smooth|paint|cavecut|cavefill 반지름 세기 [겹]"); return; }
+            if (m >= 5 && !nCAVES) { snprintf(out, cap, "err 동굴이 없습니다 (tra.addCave 로 먼저 만드십시오)"); return; }
+            double r = atof(w[2]), st = atof(w[3]); if (!(r > 0) || !(st >= 0)) { snprintf(out, cap, "err 반지름 > 0 · 세기 >= 0"); return; }
+            TBR_MODE = m; TBR_R = r; TBR_S = fmin(1, st); TBR_L = n >= 5 ? atoi(w[4]) - 1 : 0; TBR_ON = 1; snprintf(out, cap, "ok"); return; }
+        if (!strcmp(w[0], "terhit") && n >= 3) { rd_ter_hit(atof(w[1]), atof(w[2]), out, cap); return; }
+        if (!strcmp(w[0], "cavelist")) { int L = snprintf(out, cap, "ok");   /* (0.10.1) 동굴: "\nid\t지형\t칸 크기\t조각 수" */
+            for (int k = 0; k < nCAVES && L < cap - 200; k++) { Cave *C = CAVES[k]; if (!C->T && !C->solid) continue; L += snprintf(out + L, cap - L, "\n%s\t%s\t%g\t%d", C->id, C->T ? C->T->id : "(바위)", C->cs, C->nch); }
+            return; }
+        if (!strcmp(w[0], "cavehit") && n >= 3) { int rd_cave_hit(double x, double y, char *out, int cap); rd_cave_hit(atof(w[1]), atof(w[2]), out, cap); return; }
+        if (!strcmp(w[0], "tersave") && n >= 3) {
+            Terra *T = NULL; for (int k = 0; k < nTERS; k++) if (TERS[k] && TERS[k]->o && !TERS[k]->o->dead && !strcmp(TERS[k]->id, w[1])) T = TERS[k];
+            if (!T) { snprintf(out, cap, "err 지형 '%s' 이(가) 없습니다", w[1]); return; }
+            const char *q = cmd; while (*q == ' ') q++; q += 7; while (*q == ' ') q++; q += strlen(w[1]); while (*q == ' ') q++;   /* 폴더 (빈칸이 있어도 됨) */
+            char path[1100]; snprintf(path, sizeof path, "%s/%s-height.png", q, T->id);
+            if (!ter_save_png(T, path, 0)) { snprintf(out, cap, "err 저장 못 함: %s", path); return; }
+            double c[3] = {T->lo[0] + T->ext[0] / 2, T->lo[1] + T->ext[1] / 2, T->lo[2] + T->ext[2] / 2};
+            int L = snprintf(out, cap, "ok\ttra.setTerrain([%g, %g, %g], [%g, %g, %g], \"%s\", \"terrain/%s-height.png\");", c[0], c[1], c[2], T->ext[0], T->ext[1], T->ext[2], T->id, T->id);
+            if (T->paint || T->splat) { snprintf(path, sizeof path, "%s/%s-splat.png", q, T->id);
+                if (!ter_save_png(T, path, 1)) { snprintf(out, cap, "err 저장 못 함: %s", path); return; }
+                L += snprintf(out + L, cap - L, "\ttra.setSplatMap(\"%s\", \"terrain/%s-splat.png\");", T->id, T->id); }
+            for (int k = 0; k < nCAVES && L < cap - 400; k++) { Cave *C = CAVES[k]; if (C->T != T || !C->nch) continue;   /* (0.10.1) 그 지형의 동굴 = <동굴>.cave + 코드 줄 */
+                snprintf(path, sizeof path, "%s/%s.cave", q, C->id); if (!cave_save(C, path, NULL, NULL)) { snprintf(out, cap, "err 저장 못 함: %s", path); return; }
+                L += snprintf(out + L, cap - L, "\ttra.addCave(\"%s\", \"%s\", %g);\ttra.loadCave(\"%s\", \"terrain/%s.cave\");", T->id, C->id, C->cs, C->id, C->id); }
+            return; }
+        snprintf(out, cap, "err terlist · terbrush · tersave · terhit · cavelist · cavehit"); return;
+    }
     if (!strcmp(w[0], "mouse") && n >= 3) {
         static const char *K[] = {"down", "move", "up", "rdown", "rup", "mdown", "mup", "wheel"}; int k = -1; for (int i = 0; i < 8; i++) if (!strcmp(w[1], K[i])) k = i;
         if (k < 0) { snprintf(out, cap, "err mouse down|move|up|rdown|rup|mdown|mup|wheel"); return; }
@@ -5531,22 +6400,10 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         const char *path = hm_get(&imgAlias, jb_in(nm)); if (!path) { const char *q = nm; while (q[0] == '.' && q[1] == '/') q += 2; path = jb_in(q); }
         extern int jb_is_obj(const char *);
         if (!jb_is_obj(path)) RT(c->args.v[3], "'%s' 은(는) 3D 모델 (.obj · .gltf · .glb · .stl · .ply) 이 아닙니다 — mag.importFile(\"모델.glb\") save as (\"%s\"); 로 이름을 붙이거나 모델 파일 경로를 씁니다", nm, nm);
-        static HM models; Model3 *md = hm_get(&models, path);
-        if (!md) {
-            char err[300]; md = m3_load(path, err, sizeof err);
-            if (!md) RT(c->args.v[3], "%s", err);
-            hm_put(&models, path, md);
-            int nt = 0; for (int k = 0; k < md->np; k++) nt += md->p[k].ntri;
-            rt_sys("🧊 모델 '%s' — 꼭짓점 %d · 삼각형 %d · 부분 %d", path, md->nv, nt, md->np);
-        }
+        Model3 *md = modelFile(c, c->args.v[3], path);
         free(nm);
         Obj *no = modelPut(id, md, pos, size, "#ffffff", c);
-        for (int k = 0; k < md->np && k < no->m3->nf; k++) if (md->p[k].texPath) {   /* .mtl 의 map_Kd · glTF 의 baseColorTexture — 처음 만들 때만 (뒤에 바꾼 텍스쳐는 그대로) */
-            Obj *f = obj_get(no->m3->fids[k]); if (!f || f->hasTex) continue;
-            if (!proj_file(md->p[k].texPath)) { rt_sys("⚠ 모델 '%s' 의 텍스쳐 '%s' 이(가) 프로젝트에 없습니다", path, md->p[k].texPath); continue; }
-            ImgE *e = imgOf(md->p[k].texPath, c);
-            f->hasTex = 1; f->tex.ref = e->img; f->tex.path = md->p[k].texPath; f->tex.tid = NULL; f->tex.x1 = 0; f->tex.y1 = 0; f->tex.x2 = e->w; f->tex.y2 = e->h;
-        }
+        modelTex(no, md, path, c);
         return S_OK;
     }
     if (IS("setCamera")) { mat13(c->args.v[0], env, CAM3.eye); mat13(c->args.v[1], env, CAM3.at); camFromEye(); CAM3.orbit = 0; redraw(); return S_OK; }
@@ -5643,12 +6500,12 @@ static void sceneKind(Node *c, int want) {
     if (!k) { *f |= (unsigned char)want; if (want == 8) anyOje = 1; }
 }
 static int gfxCallInner(Node *c, Env *env) {
-    const char *n = c->name; int T_ = c->target;
+    const char *n = c->name; int T_ = c->target; OBJ_GEN++;
     {   /* 장면 종류 검사 (정해진 뒤에만 · 정하는 것은 setDisplay · setupObject) */
-        int want = T_ == M_DIS ? (c->oje ? 8 : 4) : (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW) ? 8 : 0;
+        int want = T_ == M_DIS ? (c->oje ? 8 : (IS("setDisplayColor") || IS("setVsync") || IS("setResol") || IS("waitF")) ? 0 : 4) :   /* (0.10.1) 화면 전체 명령 (색 · vsync · 해상도 · 프레임 기다리기) 은 오브젝트를 만들지 않아 3D 장면에서도 dis. 로 씀 */ (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA || T_ == M_OPX) ? 8 : 0;
         if (want && (*skf(SCN) & 12) && (*skf(SCN) & 12) != want) sceneKind(c, want);
     }
-    if (c->oje) { int r = ojeCall(c, env, n); if (r != -999) return r; }
+    if (c->oje || (T_ == M_DIS && (*skf(SCN) & 12) == 8 && (IS("setDisplayColor") || IS("setVsync") || IS("setResol") || IS("waitF")))) { int r = ojeCall(c, env, n); if (r != -999) return r; }   /* 3D 장면의 dis. 화면 명령 = oje. 와 같게 */
     if (T_ == M_DIS && !c->oje && IS("setPoint")) return kefDisPoint(c, env);   /* (KefRame) 2D 포인트 */
     if (T_ == M_MAG) {
         if (IS("importFolder")) {
@@ -5862,6 +6719,8 @@ static int gfxCallInner(Node *c, Env *env) {
     if (T_ == M_BOX) return boxCall(c, env, n);
     if (T_ == M_WAK) return wakCall(c, env, n);
     if (T_ == M_FLW) return fluCall(c, env, n);
+    if (T_ == M_TRA) return terCall(c, env, n);
+    if (T_ == M_OPX) return opxCall(c, env, n);
     if (T_ == M_SFK) return sfkCall(c, env, n);
     if (T_ == M_KEF) return kefCall(c, env, n);
     if (T_ == M_CAM) {
@@ -6111,7 +6970,7 @@ static int gfxCallInner(Node *c, Env *env) {
         camName(id, c);
         if (s->cam || s->spk) RT(c, "카메라 · 스피커는 복제할 수 없습니다 ('%s')", s->id);
         if (obj_has(id)) RT(c->args.v[1], "'%s' 오브젝트가 이미 있습니다 — 복제는 새 id 로 만듭니다", id);
-        Obj *o = obj_new(id, s->kind); *o = *s; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL; o->soft = softDup(s->soft);
+        Obj *o = obj_new(id, s->kind); *o = *s; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL; o->soft = softDup(s->soft); if (o->soft) softAny = 1;
         o->insts = NULL; o->ninsts = 0; o->colN = 0; o->colWith = NULL; o->hits = NULL; o->isTrig = 0; o->trigId = "";
         o->text = s->text ? jb_strdup(s->text) : NULL; o->fitT = NULL; o->fitOk = 0;
         if (s->npts) { o->pts = jb_alloc(sizeof(double[2]) * s->npts); memcpy(o->pts, s->pts, sizeof(double[2]) * s->npts); }
@@ -6122,6 +6981,7 @@ static int gfxCallInner(Node *c, Env *env) {
         obj_set(o);
         if (s->kind == OK_M3D && s->m3) {   /* 3D 모델: 면 (id_k) 도 새 id 로 (색 · 투명도 · 텍스쳐 그대로) */
             o->m3 = jb_alloc(sizeof(M3)); *o->m3 = *s->m3; o->m3->fids = jb_alloc(sizeof(char *) * (s->m3->nf ? s->m3->nf : 1));
+            { M3 *m = o->m3; m->svm = NULL; m->svN = 0; m->svKey = 0; m->slc = NULL; m->slcKey = 0; m->dvl = NULL; m->ndvl = m->cdvl = 0; m->dvf = NULL; m->dvKey = 0; m->lodCur = m->lodPrev = 0; }   /* (0.10.1) 빛 · 그림자 캐시는 따로 (같이 쓰면 한쪽이 놓을 때 다른 쪽이 놓인 것을 읽음) */
             for (int k = 0; k < s->m3->nf; k++) {
                 char *t = jb_fmt("%s_%d", id, k + 1); o->m3->fids[k] = jb_in(t); free(t);
                 Obj *sf = obj_get(s->m3->fids[k]); Obj *f = faceNew(o, k, sf ? sf->color : s->color, NULL);
@@ -6147,7 +7007,7 @@ static int gfxCallInner(Node *c, Env *env) {
         hm_del(&kids, o->id); obj_delete(o->id);
         unlinkAll(o->id);
         for (int i = 0; i < o->ninsts; i++) o->insts[i]->tk->dead = 1;
-        FOR_OBJ(t) if (t->trigId == o->id) { if (!t->trigHold) { t->isTrig = 0; t->trigId = ""; } }
+        if (trigAny) FOR_OBJ(t) if (t->trigId == o->id) { if (!t->trigHold) { t->isTrig = 0; t->trigId = ""; } }
         redraw(); return S_OK;
     }
     if (IS("enableScreenScale") || IS("disableScreenScale")) { rd_screen_scale(IS("enableScreenScale")); return S_OK; }
@@ -6175,6 +7035,7 @@ static int gfxCallInner(Node *c, Env *env) {
         if (!rd_set_font(path)) RT(c->args.v[0], "글꼴 '%s' 을(를) 읽지 못했습니다 (손상되었거나 .ttf 가 아님)", path);
         gfx_font_changed(); redraw(); free(v); return S_OK;
     }
+    if (IS("setVsync")) { rd_set_vsync(evn(c->args.v[0], env) != 0); return S_OK; }   /* (0.10.1) dis · oje.setVsync(bit) */
     if (IS("setDisplayColor")) {
         char *h = strArg(c->args.v[0], env);
         if (!jb_hex_ok(h)) RT(c, "색은 헥스코드여야 합니다 (예: \"#1e90ff\") — 받은 값: \"%s\"", h);

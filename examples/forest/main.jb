@@ -1,0 +1,55 @@
+// 숲 산 (Terra 예제 · 0.10.1) — 1.6 km × 1.6 km · 겹겹이 둥근 산줄기 · 빽빽한 숲 · 호수 · 안개
+//   oje.setExRender(n) = 안개: n 밖부터 배경색으로 흐려지고 2n 밖은 그리지 않음 (먼 산줄기가 겹겹이 옅어짐 + 빨라짐)
+//   큰 지형은 glm.setGL() (GPU) 을 권장함
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use Terra call tra;
+Use Fluwery call fl;
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    glm.setGL();
+    oje.setDisplayColor("#b7c4cb");                                  // 배경 = 안개 색
+    oje.setLight([-0.4, -1, 0.5], 0.85);
+    oje.setAmbient(0.48);
+    oje.setExRender(320);                                            // 320 밖부터 안개 · 640 밖은 안 보임
+
+    // 땅: 가운데 [0, 0, 0] · 1600 × 380 × 1600
+    tra.setTerrain([0, 0, 0], [1600, 380, 1600], "land", "height.png");
+    var float call lake = tra.heightAt("land", [0, 773]) - 6;          // 호수 물 높이 (남쪽 골짜기)
+    tra.addLayer("land", 1, "terra/forest.png", 8);                    // 바탕 = 숲 바닥
+    tra.addLayer("land", 2, "terra/grass.png", 8);
+    tra.setLayerRule("land", 2, [lake + 2, lake + 40], [0, 22]);    // 물가 들판 = 풀
+    tra.addLayer("land", 3, "terra/mud.png", 6);
+    tra.setLayerRule("land", 3, [-1000, lake + 2], [0, 40]);         // 물가 · 개울 바닥 = 진흙
+    tra.addLayer("land", 4, "terra/rock.png", 20);
+    tra.setLayerRule("land", 4, [-1000, 1000], [38, 90]);           // 가파른 곳 = 바위
+
+    // 호수: Fluwery 액체 (visual = 잔물결만 · 가벼움) — setClarity = 유체 투명도: 얕은 물가는 바닥이 비치고 깊을수록 물색 · 물속은 물색 안개
+    fl.setLiquid([0, (lake - 200) / 2, 0], [1590, lake + 200, 1590], "lake", "#2c5864");
+    fl.setMode("lake", "visual");
+    fl.setClarity("lake", 25);                                       // 25 단위 물을 지나면 거의 안 보임
+
+    // 숲: 산 전체를 덮는 소나무 · 아래쪽 활엽수 · 덤불 · 바위
+    tra.addScatter("land", "pine", "realpine", 5000, 1);              // 한 종류는 5000 그루까지 — 더 빽빽하게는 이름을 달리해 한 번 더
+    tra.setScatterRule("land", "pine", [lake + 8, 1000], [0, 38], [1.4, 2.4]);
+    tra.addScatter("land", "pine2", "realpine", 5000, 7);
+    tra.setScatterRule("land", "pine2", [lake + 20, 1000], [0, 38], [1.6, 2.8]);
+    tra.addScatter("land", "oak", "realoak", 2500, 2);
+    tra.setScatterRule("land", "oak", [lake + 3, lake + 70], [0, 26], [1.2, 1.8]);
+    tra.addScatter("land", "birch", "realbirch", 2000, 5);
+    tra.setScatterRule("land", "birch", [lake + 3, lake + 100], [0, 28], [1.2, 1.7]);
+    tra.addScatter("land", "bush", "realbush", 5000, 3);
+    tra.setScatterRule("land", "bush", [lake + 2, 1000], [0, 36], [1, 2]);
+    tra.addScatter("land", "rock", "rock", 1500, 4);
+    tra.setScatterRule("land", "rock", [lake, 1000], [15, 60], [1.5, 5]);
+    print("심음 " + tra.scatterCount("land", "pine") + " " + tra.scatterCount("land", "pine2") + " " + tra.scatterCount("land", "oak") + " " + tra.scatterCount("land", "birch") + " " + tra.scatterCount("land", "bush") + " " + tra.scatterCount("land", "rock"));
+
+    // 풀: 겹 2 (물가 들판)
+    tra.addGrass("land", 2, "", 5, [0.5, 1.1]);
+    tra.setGrassWind("land", [1, 0.2], 0.2);
+
+    // 카메라: 호수 위에서 북쪽 산줄기를 봄 · 끌어서 둘러봄
+    oje.setCamera([0, lake + 18, 660], [-80, lake + 60, 0]);
+}

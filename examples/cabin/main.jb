@@ -1,0 +1,277 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use Terra call tra;
+Use Fluwery call fl;
+Use Magellan call mag;
+// 그림 한 장 = 1.4 단위 → 픽셀 (텍스쳐는 되풀이되지 않으므로 칸 하나가 그림 한 장을 넘지 않게)
+func float px(float v){
+    if [v / 1.4 * 256 > 256]{ return(256); }
+    return(v / 1.4 * 256);
+}
+// 내장 그림을 입힌 상자 — 면 1 위 · 2 x+ · 3 z- · 4 x- · 5 z+ · 6 밑 (면마다 그 면의 크기만큼 그림을 씀)
+func tile(string id, float x, float y, float z, float w, float h, float d, string t){
+    var string call f = "terra/" + t + ".png";
+    oje.setCube([x, y, z], [w, h, d], id, "#ffffff");
+    mag.setObjTexture(id + "_1", f, [0, 0], [px(w), px(d)]);
+    mag.setObjTexture(id + "_2", f, [0, 0], [px(d), px(h)]);
+    mag.setObjTexture(id + "_3", f, [0, 0], [px(w), px(h)]);
+    mag.setObjTexture(id + "_4", f, [0, 0], [px(d), px(h)]);
+    mag.setObjTexture(id + "_5", f, [0, 0], [px(w), px(h)]);
+    mag.setObjTexture(id + "_6", f, [0, 0], [px(w), px(d)]);
+}
+// 지붕 판 (윗면만 너와 · 나머지는 짙은 나무색) · x 축으로 기울임
+func roof(string id, float x, float y, float z, float w, float d, float ang){
+    oje.setCube([x, y, z], [w, 0.14, d], id, "#4b3d31");
+    oje.rotateModel(id, [ang, 0, 0], 0);
+    mag.setObjTexture(id + "_1", "terra/shingles.png", [0, 0], [256, d / 1.6 * 256]);
+}
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    glm.setGL();
+    oje.setDisplayColor("#b7c4cb");                                  // 배경 = 안개 색
+    oje.setLight([-0.4, -1, 0.5], 0.85);
+    oje.setAmbient(0.48);
+    oje.setExRender(320);                                            // 320 밖부터 안개 · 640 밖은 안 보임
+
+    // 땅: 가운데 [0, 0, 0] · 1600 × 380 × 1600
+    tra.setTerrain([0, 0, 0], [1600, 380, 1600], "land", "height.png");
+    var float call lake = tra.heightAt("land", [0, 773]) - 6;          // 호수 물 높이 (남쪽 골짜기)
+    tra.addLayer("land", 1, "terra/forest.png", 8);                    // 바탕 = 숲 바닥
+    tra.addLayer("land", 2, "terra/grass.png", 8);
+    tra.setLayerRule("land", 2, [lake + 2, lake + 40], [0, 22]);    // 물가 들판 = 풀
+    tra.addLayer("land", 3, "terra/mud.png", 6);
+    tra.setLayerRule("land", 3, [-1000, lake + 2], [0, 40]);         // 물가 · 개울 바닥 = 진흙
+    tra.addLayer("land", 4, "terra/rock.png", 20);
+    tra.setLayerRule("land", 4, [-1000, 1000], [38, 90]);           // 가파른 곳 = 바위
+
+    // 호수: Fluwery 액체 (visual = 잔물결만 · 가벼움) — setClarity = 유체 투명도: 얕은 물가는 바닥이 비치고 깊을수록 물색 · 물속은 물색 안개
+    fl.setLiquid([0, (lake - 200) / 2, 0], [1590, lake + 200, 1590], "lake", "#2c5864");
+    fl.setMode("lake", "visual");
+    fl.setClarity("lake", 25);                                       // 25 단위 물을 지나면 거의 안 보임
+
+    // 숲: 산 전체를 덮는 소나무 · 아래쪽 활엽수 · 덤불 · 바위
+    tra.addScatter("land", "pine", "realpine", 5000, 1);              // 한 종류는 5000 그루까지 — 더 빽빽하게는 이름을 달리해 한 번 더
+    tra.setScatterRule("land", "pine", [lake + 8, 1000], [0, 38], [1.4, 2.4]);
+    tra.addScatter("land", "pine2", "realpine", 5000, 7);
+    tra.setScatterRule("land", "pine2", [lake + 20, 1000], [0, 38], [1.6, 2.8]);
+    tra.addScatter("land", "oak", "realoak", 2500, 2);
+    tra.setScatterRule("land", "oak", [lake + 3, lake + 70], [0, 26], [1.2, 1.8]);
+    tra.addScatter("land", "birch", "realbirch", 2000, 5);
+    tra.setScatterRule("land", "birch", [lake + 3, lake + 100], [0, 28], [1.2, 1.7]);
+    tra.addScatter("land", "bush", "realbush", 5000, 3);
+    tra.setScatterRule("land", "bush", [lake + 2, 1000], [0, 36], [1, 2]);
+    tra.addScatter("land", "rock", "rock", 1500, 4);
+    tra.setScatterRule("land", "rock", [lake, 1000], [15, 60], [1.5, 5]);
+    print("심음 " + tra.scatterCount("land", "pine") + " " + tra.scatterCount("land", "pine2") + " " + tra.scatterCount("land", "oak") + " " + tra.scatterCount("land", "birch") + " " + tra.scatterCount("land", "bush") + " " + tra.scatterCount("land", "rock"));
+
+    // 풀: 겹 2 (물가 들판)
+    tra.addGrass("land", 2, "", 5, [0.5, 1.1]);
+    tra.setGrassWind("land", [1, 0.2], 0.2);
+
+
+    // ── 숲속 오두막: 구조물을 지형에 어울리게 ──
+    //   집터 (polyBrush seat) → 공터 (clearArea · scaleGrass) → 둘레 흙 둔덕 (raise) · 밟힌 흙 · 흙길 (겹 5 = dirt 칠하기)
+    //   벽 · 지붕은 내장 그림 (terra/logs · planks · shingles · stone) — 텍스쳐는 되풀이되지 않아 1.4 단위 칸으로 나눠 면마다 입힘
+    mag.importFile("terra/logs.png") save as ("terra/logs.png");
+    mag.importFile("terra/planks.png") save as ("terra/planks.png");
+    mag.importFile("terra/shingles.png") save as ("terra/shingles.png");
+    mag.importFile("terra/stone.png") save as ("terra/stone.png");
+    mag.importFile("terra/bark.png") save as ("terra/bark.png");
+    var float call cx = -160; var float call cz = 445;
+    var float call gy = tra.heightAt("land", [cx, cz]);
+    // 산비탈 자리: 오두막보다 조금 큰 판 (집터) 을 놓고 그 밑면에 땅을 맞춤 — 위쪽은 깎고 아래쪽은 쌓음 · 둘레 7 단위를 S 자 곡선으로 원래 비탈에 이음
+    oje.setCube([cx, gy - 0.1, cz + 0.8], [12, 0.2, 10], "pad", "#ffffff");
+    tra.polyBrush("land", "pad", "seat", [7, 0], 1, "smooth");
+    oje.removeObj("pad");
+    tra.clearArea("land", [cx, cz], 16);
+    tra.scaleGrass("land", [cx, cz], 16, 1);                             // 공터 풀은 되살림
+    tra.scaleGrass("land", [cx, cz], 6.5, 0);                            // 오두막 둘레 = 맨흙                                   // 공터
+    tra.addLayer("land", 5, "terra/dirt.png", 5);
+    tra.paint("land", 2, [cx, cz], 13, 0.7);                               // 공터 = 풀밭
+    tra.raise("land", [cx + -4.6, cz + -3.2], 1.7, 0.22);
+    tra.raise("land", [cx + 0, cz + -3.4], 1.7, 0.22);
+    tra.raise("land", [cx + 4.6, cz + -3.2], 1.7, 0.22);
+    tra.raise("land", [cx + -4.8, cz + 0], 1.7, 0.22);
+    tra.raise("land", [cx + 4.8, cz + 0], 1.7, 0.22);
+    tra.raise("land", [cx + -4.6, cz + 3.2], 1.7, 0.22);
+    tra.raise("land", [cx + -2, cz + 3.4], 1.7, 0.22);
+    tra.raise("land", [cx + 3, cz + 3.4], 1.7, 0.22);
+    tra.raise("land", [cx + 4.6, cz + 3.2], 1.7, 0.22);
+    // 오두막 둘레 = 밟힌 흙 (벽 바로 밖을 따라 칠함)
+    tra.paint("land", 5, [cx + -5.2, cz + -3.8], 2.8, 1);
+    tra.paint("land", 5, [cx + -1.8, cz + -4], 2.8, 1);
+    tra.paint("land", 5, [cx + 1.8, cz + -4], 2.8, 1);
+    tra.paint("land", 5, [cx + 5.2, cz + -3.8], 2.8, 1);
+    tra.paint("land", 5, [cx + -5.6, cz + 0], 2.8, 1);
+    tra.paint("land", 5, [cx + 5.6, cz + 0], 2.8, 1);
+    tra.paint("land", 5, [cx + -5.2, cz + 3.8], 2.8, 1);
+    tra.paint("land", 5, [cx + -2, cz + 4.2], 2.8, 1);
+    tra.paint("land", 5, [cx + 0.7, cz + 4.6], 2.8, 1);
+    tra.paint("land", 5, [cx + 3, cz + 4.2], 2.8, 1);
+    tra.paint("land", 5, [cx + 5.2, cz + 3.8], 2.8, 1);
+    tra.paint("land", 5, [cx + -6.2, cz + -1], 2.8, 1);
+    tra.paint("land", 5, [cx + 0, cz + 5.5], 2.8, 1);
+    tra.paint("land", 5, [cx + 0.70, cz + 3.60], 2.2, 1); tra.raise("land", [cx + 0.70, cz + 3.60], 1.4, -0.05); tra.clearArea("land", [cx + 0.70, cz + 3.60], 2.2); tra.scaleGrass("land", [cx + 0.70, cz + 3.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 0.78, cz + 5.60], 2.2, 1); tra.raise("land", [cx + 0.78, cz + 5.60], 1.4, -0.05); tra.clearArea("land", [cx + 0.78, cz + 5.60], 2.2); tra.scaleGrass("land", [cx + 0.78, cz + 5.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 1.01, cz + 7.60], 2.2, 1); tra.raise("land", [cx + 1.01, cz + 7.60], 1.4, -0.05); tra.clearArea("land", [cx + 1.01, cz + 7.60], 2.2); tra.scaleGrass("land", [cx + 1.01, cz + 7.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 1.38, cz + 9.60], 2.2, 1); tra.raise("land", [cx + 1.38, cz + 9.60], 1.4, -0.05); tra.clearArea("land", [cx + 1.38, cz + 9.60], 2.2); tra.scaleGrass("land", [cx + 1.38, cz + 9.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 1.88, cz + 11.60], 2.2, 1); tra.raise("land", [cx + 1.88, cz + 11.60], 1.4, -0.05); tra.clearArea("land", [cx + 1.88, cz + 11.60], 2.2); tra.scaleGrass("land", [cx + 1.88, cz + 11.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 2.48, cz + 13.60], 2.2, 1); tra.raise("land", [cx + 2.48, cz + 13.60], 1.4, -0.05); tra.clearArea("land", [cx + 2.48, cz + 13.60], 2.2); tra.scaleGrass("land", [cx + 2.48, cz + 13.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 3.17, cz + 15.60], 2.2, 1); tra.raise("land", [cx + 3.17, cz + 15.60], 1.4, -0.05); tra.clearArea("land", [cx + 3.17, cz + 15.60], 2.2); tra.scaleGrass("land", [cx + 3.17, cz + 15.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 3.89, cz + 17.60], 2.2, 1); tra.raise("land", [cx + 3.89, cz + 17.60], 1.4, -0.05); tra.clearArea("land", [cx + 3.89, cz + 17.60], 2.2); tra.scaleGrass("land", [cx + 3.89, cz + 17.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 4.63, cz + 19.60], 2.2, 1); tra.raise("land", [cx + 4.63, cz + 19.60], 1.4, -0.05); tra.clearArea("land", [cx + 4.63, cz + 19.60], 2.2); tra.scaleGrass("land", [cx + 4.63, cz + 19.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 5.35, cz + 21.60], 2.2, 1); tra.raise("land", [cx + 5.35, cz + 21.60], 1.4, -0.05); tra.clearArea("land", [cx + 5.35, cz + 21.60], 2.2); tra.scaleGrass("land", [cx + 5.35, cz + 21.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 6.00, cz + 23.60], 2.2, 1); tra.raise("land", [cx + 6.00, cz + 23.60], 1.4, -0.05); tra.clearArea("land", [cx + 6.00, cz + 23.60], 2.2); tra.scaleGrass("land", [cx + 6.00, cz + 23.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 6.56, cz + 25.60], 2.2, 1); tra.raise("land", [cx + 6.56, cz + 25.60], 1.4, -0.05); tra.clearArea("land", [cx + 6.56, cz + 25.60], 2.2); tra.scaleGrass("land", [cx + 6.56, cz + 25.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 6.99, cz + 27.60], 2.2, 1); tra.raise("land", [cx + 6.99, cz + 27.60], 1.4, -0.05); tra.clearArea("land", [cx + 6.99, cz + 27.60], 2.2); tra.scaleGrass("land", [cx + 6.99, cz + 27.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 7.25, cz + 29.60], 2.2, 1); tra.raise("land", [cx + 7.25, cz + 29.60], 1.4, -0.05); tra.clearArea("land", [cx + 7.25, cz + 29.60], 2.2); tra.scaleGrass("land", [cx + 7.25, cz + 29.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 7.31, cz + 31.60], 2.2, 1); tra.raise("land", [cx + 7.31, cz + 31.60], 1.4, -0.05); tra.clearArea("land", [cx + 7.31, cz + 31.60], 2.2); tra.scaleGrass("land", [cx + 7.31, cz + 31.60], 1.5, 0);
+    tra.paint("land", 5, [cx + 7.17, cz + 33.60], 2.2, 1); tra.raise("land", [cx + 7.17, cz + 33.60], 1.4, -0.05); tra.clearArea("land", [cx + 7.17, cz + 33.60], 2.2); tra.scaleGrass("land", [cx + 7.17, cz + 33.60], 1.5, 0);
+    tile("c1", cx - 3.5, gy - 0.05, cz - 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c2", cx - 2.1, gy - 0.05, cz - 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c3", cx - 0.7, gy - 0.05, cz - 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c4", cx + 0.7, gy - 0.05, cz - 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c5", cx + 2.1, gy - 0.05, cz - 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c6", cx + 3.5, gy - 0.05, cz - 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c7", cx - 4.25, gy - 0.05, cz - 2.1, 0.6, 0.6, 1.4, "stone");
+    tile("c8", cx - 4.25, gy - 0.05, cz - 0.7, 0.6, 0.6, 1.4, "stone");
+    tile("c9", cx - 4.25, gy - 0.05, cz + 0.7, 0.6, 0.6, 1.4, "stone");
+    tile("c10", cx - 4.25, gy - 0.05, cz + 2.1, 0.6, 0.6, 1.4, "stone");
+    tile("c11", cx - 3.5, gy - 0.05, cz + 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c12", cx - 2.1, gy - 0.05, cz + 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c13", cx - 0.7, gy - 0.05, cz + 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c14", cx + 0.7, gy - 0.05, cz + 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c15", cx + 2.1, gy - 0.05, cz + 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c16", cx + 3.5, gy - 0.05, cz + 2.85, 1.4, 0.6, 0.6, "stone");
+    tile("c17", cx + 4.25, gy - 0.05, cz - 2.1, 0.6, 0.6, 1.4, "stone");
+    tile("c18", cx + 4.25, gy - 0.05, cz - 0.7, 0.6, 0.6, 1.4, "stone");
+    tile("c19", cx + 4.25, gy - 0.05, cz + 0.7, 0.6, 0.6, 1.4, "stone");
+    tile("c20", cx + 4.25, gy - 0.05, cz + 2.1, 0.6, 0.6, 1.4, "stone");
+    tile("c21", cx - 3.5, gy + 1, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c22", cx - 3.5, gy + 2.4, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c23", cx - 2.1, gy + 1, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c24", cx - 2.1, gy + 2.4, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c25", cx - 0.7, gy + 1, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c26", cx - 0.7, gy + 2.4, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c27", cx + 0.7, gy + 1, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c28", cx + 0.7, gy + 2.4, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c29", cx + 2.1, gy + 1, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c30", cx + 2.1, gy + 2.4, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c31", cx + 3.5, gy + 1, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c32", cx + 3.5, gy + 2.4, cz - 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c33", cx - 4.2, gy + 1, cz - 2.1, 0.4, 1.4, 1.4, "logs");
+    tile("c34", cx - 4.2, gy + 2.4, cz - 2.1, 0.4, 1.4, 1.4, "logs");
+    tile("c35", cx - 4.2, gy + 1, cz - 0.7, 0.4, 1.4, 1.4, "logs");
+    tile("c36", cx - 4.2, gy + 2.4, cz - 0.7, 0.4, 1.4, 1.4, "logs");
+    tile("c37", cx - 4.2, gy + 1, cz + 0.7, 0.4, 1.4, 1.4, "logs");
+    tile("c38", cx - 4.2, gy + 2.4, cz + 0.7, 0.4, 1.4, 1.4, "logs");
+    tile("c39", cx - 4.2, gy + 1, cz + 2.1, 0.4, 1.4, 1.4, "logs");
+    tile("c40", cx - 4.2, gy + 2.4, cz + 2.1, 0.4, 1.4, 1.4, "logs");
+    tile("c41", cx + 4.2, gy + 1, cz - 2.1, 0.4, 1.4, 1.4, "logs");
+    tile("c42", cx + 4.2, gy + 2.4, cz - 2.1, 0.4, 1.4, 1.4, "logs");
+    tile("c43", cx + 4.2, gy + 1, cz - 0.7, 0.4, 1.4, 1.4, "logs");
+    tile("c44", cx + 4.2, gy + 2.4, cz - 0.7, 0.4, 1.4, 1.4, "logs");
+    tile("c45", cx + 4.2, gy + 1, cz + 0.7, 0.4, 1.4, 1.4, "logs");
+    tile("c46", cx + 4.2, gy + 2.4, cz + 0.7, 0.4, 1.4, 1.4, "logs");
+    tile("c47", cx + 4.2, gy + 1, cz + 2.1, 0.4, 1.4, 1.4, "logs");
+    tile("c48", cx + 4.2, gy + 2.4, cz + 2.1, 0.4, 1.4, 1.4, "logs");
+    tile("c49", cx - 3.5, gy + 1, cz + 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c50", cx - 3.5, gy + 2.4, cz + 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c51", cx - 2.1, gy + 1, cz + 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c52", cx - 0.7, gy + 1, cz + 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c53", cx - 0.7, gy + 2.4, cz + 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c54", cx + 2.1, gy + 1, cz + 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c55", cx + 3.5, gy + 1, cz + 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c56", cx + 3.5, gy + 2.4, cz + 2.8, 1.4, 1.4, 0.4, "logs");
+    tile("c57", cx + 0.7, gy + 2.75, cz + 2.8, 1.4, 0.7, 0.4, "logs");
+    tile("c58", cx + 0.7, gy + 1.35, cz + 2.85, 1.1, 2.1, 0.12, "planks");
+    tile("c59", cx - 2.1, gy + 1.875, cz + 2.8, 1.4, 0.35, 0.4, "logs");
+    tile("c60", cx - 2.1, gy + 2.925, cz + 2.8, 1.4, 0.35, 0.4, "logs");
+    oje.setPanel([cx - 2.65, gy + 2.1, cz + 2.82], [cx - 1.55, gy + 2.7, cz + 2.82], "glass61", "#26343a");
+    tile("c62", cx - 2.7, gy + 2.4, cz + 2.88, 0.2, 0.7, 0.12, "planks");
+    tile("c63", cx - 1.5, gy + 2.4, cz + 2.88, 0.2, 0.7, 0.12, "planks");
+    tile("c64", cx - 2.1, gy + 2.06, cz + 2.92, 1.5, 0.08, 0.3, "planks");
+    tile("c65", cx + 2.1, gy + 1.875, cz + 2.8, 1.4, 0.35, 0.4, "logs");
+    tile("c66", cx + 2.1, gy + 2.925, cz + 2.8, 1.4, 0.35, 0.4, "logs");
+    oje.setPanel([cx + 1.55, gy + 2.1, cz + 2.82], [cx + 2.65, gy + 2.7, cz + 2.82], "glass67", "#26343a");
+    tile("c68", cx + 1.5, gy + 2.4, cz + 2.88, 0.2, 0.7, 0.12, "planks");
+    tile("c69", cx + 2.7, gy + 2.4, cz + 2.88, 0.2, 0.7, 0.12, "planks");
+    tile("c70", cx + 2.1, gy + 2.06, cz + 2.92, 1.5, 0.08, 0.3, "planks");
+    tile("c71", cx - 4.25, gy + 1.7, cz - 2.85, 0.55, 2.8, 0.55, "bark");
+    tile("c72", cx - 4.25, gy + 1.7, cz + 2.85, 0.55, 2.8, 0.55, "bark");
+    tile("c73", cx + 4.25, gy + 1.7, cz - 2.85, 0.55, 2.8, 0.55, "bark");
+    tile("c74", cx + 4.25, gy + 1.7, cz + 2.85, 0.55, 2.8, 0.55, "bark");
+    tile("c75", cx - 4.2, gy + 3.275, cz - 1.913, 0.4, 0.35, 1.275, "logs");
+    tile("c76", cx - 4.2, gy + 3.275, cz - 0.638, 0.4, 0.35, 1.275, "logs");
+    tile("c77", cx - 4.2, gy + 3.275, cz + 0.638, 0.4, 0.35, 1.275, "logs");
+    tile("c78", cx - 4.2, gy + 3.275, cz + 1.913, 0.4, 0.35, 1.275, "logs");
+    tile("c79", cx + 4.2, gy + 3.275, cz - 1.913, 0.4, 0.35, 1.275, "logs");
+    tile("c80", cx + 4.2, gy + 3.275, cz - 0.638, 0.4, 0.35, 1.275, "logs");
+    tile("c81", cx + 4.2, gy + 3.275, cz + 0.638, 0.4, 0.35, 1.275, "logs");
+    tile("c82", cx + 4.2, gy + 3.275, cz + 1.913, 0.4, 0.35, 1.275, "logs");
+    tile("c83", cx - 4.2, gy + 3.625, cz - 1.367, 0.4, 0.35, 1.367, "logs");
+    tile("c84", cx - 4.2, gy + 3.625, cz, 0.4, 0.35, 1.367, "logs");
+    tile("c85", cx - 4.2, gy + 3.625, cz + 1.367, 0.4, 0.35, 1.367, "logs");
+    tile("c86", cx + 4.2, gy + 3.625, cz - 1.367, 0.4, 0.35, 1.367, "logs");
+    tile("c87", cx + 4.2, gy + 3.625, cz, 0.4, 0.35, 1.367, "logs");
+    tile("c88", cx + 4.2, gy + 3.625, cz + 1.367, 0.4, 0.35, 1.367, "logs");
+    tile("c89", cx - 4.2, gy + 3.975, cz - 1.034, 0.4, 0.35, 1.034, "logs");
+    tile("c90", cx - 4.2, gy + 3.975, cz, 0.4, 0.35, 1.034, "logs");
+    tile("c91", cx - 4.2, gy + 3.975, cz + 1.034, 0.4, 0.35, 1.034, "logs");
+    tile("c92", cx + 4.2, gy + 3.975, cz - 1.034, 0.4, 0.35, 1.034, "logs");
+    tile("c93", cx + 4.2, gy + 3.975, cz, 0.4, 0.35, 1.034, "logs");
+    tile("c94", cx + 4.2, gy + 3.975, cz + 1.034, 0.4, 0.35, 1.034, "logs");
+    tile("c95", cx - 4.2, gy + 4.325, cz - 0.525, 0.4, 0.35, 1.051, "logs");
+    tile("c96", cx - 4.2, gy + 4.325, cz + 0.525, 0.4, 0.35, 1.051, "logs");
+    tile("c97", cx + 4.2, gy + 4.325, cz - 0.525, 0.4, 0.35, 1.051, "logs");
+    tile("c98", cx + 4.2, gy + 4.325, cz + 0.525, 0.4, 0.35, 1.051, "logs");
+    tile("c99", cx - 4.2, gy + 4.675, cz, 0.4, 0.35, 1.101, "logs");
+    tile("c100", cx + 4.2, gy + 4.675, cz, 0.4, 0.35, 1.101, "logs");
+    roof("c101", cx - 4, gy + 4.824, cz - 0.567, 1.6, 1.384, -35);
+    roof("c102", cx - 2.4, gy + 4.824, cz - 0.567, 1.6, 1.384, -35);
+    roof("c103", cx - 0.8, gy + 4.824, cz - 0.567, 1.6, 1.384, -35);
+    roof("c104", cx + 0.8, gy + 4.824, cz - 0.567, 1.6, 1.384, -35);
+    roof("c105", cx + 2.4, gy + 4.824, cz - 0.567, 1.6, 1.384, -35);
+    roof("c106", cx + 4, gy + 4.824, cz - 0.567, 1.6, 1.384, -35);
+    roof("c107", cx - 4, gy + 4.03, cz - 1.7, 1.6, 1.384, -35);
+    roof("c108", cx - 2.4, gy + 4.03, cz - 1.7, 1.6, 1.384, -35);
+    roof("c109", cx - 0.8, gy + 4.03, cz - 1.7, 1.6, 1.384, -35);
+    roof("c110", cx + 0.8, gy + 4.03, cz - 1.7, 1.6, 1.384, -35);
+    roof("c111", cx + 2.4, gy + 4.03, cz - 1.7, 1.6, 1.384, -35);
+    roof("c112", cx + 4, gy + 4.03, cz - 1.7, 1.6, 1.384, -35);
+    roof("c113", cx - 4, gy + 3.237, cz - 2.833, 1.6, 1.384, -35);
+    roof("c114", cx - 2.4, gy + 3.237, cz - 2.833, 1.6, 1.384, -35);
+    roof("c115", cx - 0.8, gy + 3.237, cz - 2.833, 1.6, 1.384, -35);
+    roof("c116", cx + 0.8, gy + 3.237, cz - 2.833, 1.6, 1.384, -35);
+    roof("c117", cx + 2.4, gy + 3.237, cz - 2.833, 1.6, 1.384, -35);
+    roof("c118", cx + 4, gy + 3.237, cz - 2.833, 1.6, 1.384, -35);
+    roof("c119", cx - 4, gy + 4.824, cz + 0.567, 1.6, 1.384, 35);
+    roof("c120", cx - 2.4, gy + 4.824, cz + 0.567, 1.6, 1.384, 35);
+    roof("c121", cx - 0.8, gy + 4.824, cz + 0.567, 1.6, 1.384, 35);
+    roof("c122", cx + 0.8, gy + 4.824, cz + 0.567, 1.6, 1.384, 35);
+    roof("c123", cx + 2.4, gy + 4.824, cz + 0.567, 1.6, 1.384, 35);
+    roof("c124", cx + 4, gy + 4.824, cz + 0.567, 1.6, 1.384, 35);
+    roof("c125", cx - 4, gy + 4.03, cz + 1.7, 1.6, 1.384, 35);
+    roof("c126", cx - 2.4, gy + 4.03, cz + 1.7, 1.6, 1.384, 35);
+    roof("c127", cx - 0.8, gy + 4.03, cz + 1.7, 1.6, 1.384, 35);
+    roof("c128", cx + 0.8, gy + 4.03, cz + 1.7, 1.6, 1.384, 35);
+    roof("c129", cx + 2.4, gy + 4.03, cz + 1.7, 1.6, 1.384, 35);
+    roof("c130", cx + 4, gy + 4.03, cz + 1.7, 1.6, 1.384, 35);
+    roof("c131", cx - 4, gy + 3.237, cz + 2.833, 1.6, 1.384, 35);
+    roof("c132", cx - 2.4, gy + 3.237, cz + 2.833, 1.6, 1.384, 35);
+    roof("c133", cx - 0.8, gy + 3.237, cz + 2.833, 1.6, 1.384, 35);
+    roof("c134", cx + 0.8, gy + 3.237, cz + 2.833, 1.6, 1.384, 35);
+    roof("c135", cx + 2.4, gy + 3.237, cz + 2.833, 1.6, 1.384, 35);
+    roof("c136", cx + 4, gy + 3.237, cz + 2.833, 1.6, 1.384, 35);
+    tile("c137", cx, gy + 5.261, cz, 9.8, 0.22, 0.4, "planks");
+    tile("c138", cx + 2.6, gy + 4.161, cz - 1.3, 0.8, 0.8, 0.8, "stone");
+    tile("c139", cx + 2.6, gy + 4.961, cz - 1.3, 0.8, 0.8, 0.8, "stone");
+    tile("c140", cx + 2.6, gy + 5.761, cz - 1.3, 0.8, 0.8, 0.8, "stone");
+    tile("c141", cx - 5, gy + 0.35, cz - 1, 0.9, 0.7, 2.8, "logs");
+    tile("c142", cx - 5, gy + 1.05, cz - 1, 0.9, 0.7, 2.8, "logs");
+    tile("c143", cx + 2.4, gy + 0.4, cz + 4.2, 0.8, 0.8, 0.8, "planks");
+
+    oje.setCamera([cx + 7, gy + 4, cz + 16], [cx, gy + 1.6, cz]);
+}

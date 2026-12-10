@@ -136,5 +136,21 @@
   "ED_CAMFAIL": "3D ゲームの実行中だけカメラから離れられます。",
   "ED_PCD": "ページ座標 (PageJaw)",
   "ED_PCDPOS": "ページ",
-  "ED_PCDNONE": "ページ座標は PageJaw のゲーム枠 (addCanvas) がある 2D ゲームでのみ使えます"
+  "ED_PCDNONE": "ページ座標は PageJaw のゲーム枠 (addCanvas) がある 2D ゲームでのみ使えます",
+  "ED_TBR": "地形ブラシ",
+  "ED_TBR_RAISE": "上げる",
+  "ED_TBR_LOWER": "下げる",
+  "ED_TBR_FLAT": "平らに",
+  "ED_TBR_SMOOTH": "滑らかに",
+  "ED_TBR_PAINT": "塗る",
+  "ED_TBR_CCUT": "洞窟を掘る",
+  "ED_TBR_CFILL": "洞窟を埋める",
+  "ED_TBR_R": "半径",
+  "ED_TBR_S": "強さ",
+  "ED_TBR_L": "レイヤー",
+  "ED_TBRSAVE": "地形を保存",
+  "ED_TBRSAVED": "terrain フォルダーに地形画像を保存し、コード行をクリップボードにコピーしました (ログにもあります)",
+  "ED_TBRNONE": "地形がありません (先に Terra の tra.setTerrain で作成してください)",
+  "ED_TBRNOPJ": "先にプロジェクトを開いてください",
+  "ED_TBRBAD": "半径は 0 より大きく、強さは 0 ~ 1 です"
 }
