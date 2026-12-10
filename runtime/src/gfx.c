@@ -3571,6 +3571,7 @@ int jb_max_core(void) { return 1; }
 static int PF_NT = -1, PF_n, PF_gen, PF_left, PF_T = 1, PF_CORES, PF_USE, PF_SEEN0[257]; static PForFn PF_fn; static void *PF_cx;   /* (0.10.1) PF_USE = 쓰는 코어 수 (본 스레드 포함 · jaw.setMaxCore) · PF_T = 이번 나눔에 쓴 수 */
 static pthread_mutex_t PF_M = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t PF_C = PTHREAD_COND_INITIALIZER, PF_D = PTHREAD_COND_INITIALIZER;
 static void *pfWork(void *a) {
+    jb_thread_prio(-1);   /* (0.10.1) 일꾼은 그리는 스레드보다 낮게 (코어를 다 차지해도 그리기가 밀리지 않게) */
     int k = (int)(intptr_t)a, seen = PF_SEEN0[k];   /* 나중에 만든 일꾼이 지난 일을 다시 하지 않게 (만들 때의 번호부터) */
     for (;;) {
         pthread_mutex_lock(&PF_M); while (PF_gen == seen) pthread_cond_wait(&PF_C, &PF_M);

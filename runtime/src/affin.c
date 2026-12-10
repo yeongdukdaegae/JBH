@@ -11,6 +11,9 @@ void jb_pin_thread(const int *core, int n) {   /* n = 0 → 묶음을 풂 (모�
     if (!m) { for (int i = 0; i < nc; i++) m |= (DWORD_PTR)1 << i; }
     SetThreadAffinityMask(GetCurrentThread(), m);
 }
+/* (0.10.1 · 사용자 기록: 그리는 스레드가 아무 일도 안 하는데 25 ms 쯤 멈춤 = 굽기 · 일꾼 스레드가 코어를 다 차지해 Windows 가 한 차례 (15 ~ 30 ms) 쉬게 함)
+   lv > 0 = 그리는 스레드 (조금 높게) · lv < 0 = 뒤 일 (지형 굽기 · 일꾼 · 조금 낮게) */
+void jb_thread_prio(int lv) { SetThreadPriority(GetCurrentThread(), lv > 0 ? THREAD_PRIORITY_ABOVE_NORMAL : lv < 0 ? THREAD_PRIORITY_BELOW_NORMAL : THREAD_PRIORITY_NORMAL); }
 #else
 #define _GNU_SOURCE
 #include <sched.h>
@@ -23,8 +26,11 @@ void jb_pin_thread(const int *core, int n) {
     if (!any) for (int i = 0; i < nc && i < CPU_SETSIZE; i++) CPU_SET(i, &s);
     pthread_setaffinity_np(pthread_self(), sizeof s, &s);
 }
-int jb_thread_core(void) { return sched_getcpu(); }   /* 시험용: 지금 도는 코어 */
+int jb_thread_core(void) { return sched_getcpu(); }
+#include <sys/resource.h>
+#include <sys/syscall.h>
+void jb_thread_prio(int lv) { if (lv < 0) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 5); }   /* 리눅스: 뒤 일만 nice +5 (높이는 것은 권한이 필요) */   /* 시험용: 지금 도는 코어 */
 #endif
 #else
-typedef int jb_affin_unused;
+void jb_thread_prio(int lv) { (void)lv; }
 #endif

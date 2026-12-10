@@ -1813,7 +1813,8 @@ void jb_run(void) {
     rt_spawn(mainTask, NULL);
     /* 메인 스레드: 입력 · 내부 틱 (250 tps) · 화면 (60 fps) */
     double last = perf_now(), nextFrame = perf_now();
-    int flr = getenv("JDH_FRAMELOG") && *getenv("JDH_FRAMELOG"); double fq;   /* (0.10.1) JDH_FRAMELOG: 그리기 밖 시간 나눔 → RT_FLR */
+    int flr = getenv("JDH_FRAMELOG") && *getenv("JDH_FRAMELOG"); double fq;
+    if (!getenv("JDH_NOPRIO")) jb_thread_prio(1);   /* (0.10.1) 그리는 (주) 스레드는 조금 높게 */   /* (0.10.1) JDH_FRAMELOG: 그리기 밖 시간 나눔 → RT_FLR */
     /* JDH_FRAME_STATS=1: 2 초마다 프레임 수 · 틱 · 그리기 (GIL 안) · 내보내기 평균 ms 를 stderr 로 (성능 재기용) */
     int fst = getenv("JDH_FRAME_STATS") != NULL; double fsT = perf_now(), fsTick = 0, fsPaint = 0, fsPres = 0; int fsN = 0;
     for (;;) {

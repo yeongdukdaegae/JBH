@@ -391,7 +391,7 @@ static void logAppend(const wchar_t *t) {
         if (f != INVALID_HANDLE_VALUE) { int m = WideCharToMultiByte(CP_UTF8, 0, t, -1, NULL, 0, NULL, NULL); char *u = malloc(m + 1); if (u) { WideCharToMultiByte(CP_UTF8, 0, t, -1, u, m, NULL, NULL); DWORD wr; WriteFile(f, u, (DWORD)strlen(u), &wr, NULL); free(u); } CloseHandle(f); }
     }
     GETTEXTLENGTHEX gl0 = {GTL_NUMCHARS | GTL_PRECISE, 1200}; int n = (int)SendMessageW(hLog, EM_GETTEXTLENGTHEX, (WPARAM)&gl0, 0);   /* 글자 자리 (링크 범위와 같은 단위) */
-    if (n > 400000) { SendMessageW(hLog, EM_SETSEL, 0, n / 2); SendMessageW(hLog, EM_REPLACESEL, FALSE, (LPARAM)L"");
+    if (n > 200000) { SendMessageW(hLog, EM_SETSEL, 0, n / 2);   /* (0.10.1) 40 만 → 20 만 글자 (memtest: 로그 6000 줄에 개인 메모리 +1.3 MB) */ SendMessageW(hLog, EM_REPLACESEL, FALSE, (LPARAM)L"");
         int k = 0; for (int i = 0; i < NLK; i++) { if (LKS[i].a < n / 2) { free(LKS[i].url); continue; } LKS[i].a -= n / 2; LKS[i].b -= n / 2; LKS[k++] = LKS[i]; } NLK = k; }
     static wchar_t *carry; wchar_t *joined = NULL;   /* 나뉘어 온 ESC 줄: 끝까지 온 뒤에 */
     if (carry) { size_t a = wcslen(carry), b = wcslen(t); joined = malloc((a + b + 1) * sizeof(wchar_t)); memcpy(joined, carry, a * sizeof(wchar_t)); memcpy(joined + a, t, (b + 1) * sizeof(wchar_t)); free(carry); carry = NULL; t = joined; }

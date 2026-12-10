@@ -325,6 +325,7 @@ static TBJob TBJ[TBQ];
 #include <pthread.h>
 static pthread_mutex_t TB_M = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t TB_C = PTHREAD_COND_INITIALIZER, TB_D = PTHREAD_COND_INITIALIZER; static int TB_ON, TB_PAUSE, TB_BUSY;
 static void *tbWork(void *a) {
+    jb_thread_prio(-1);   /* (0.10.1) 뒤 굽기는 그리는 스레드보다 낮게 */
     (void)a;
     for (;;) {
         pthread_mutex_lock(&TB_M); int b = -1;
