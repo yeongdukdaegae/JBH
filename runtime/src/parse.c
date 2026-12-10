@@ -417,7 +417,7 @@ static Node *ifStmt(void) {
 }
 static Node *loopStmt(void) {
     Tok *t = &S->toks[S->p++]; Node *n = N(N_LOOP, t->line);
-    if (isOp("[") && TK(1)->t == T_KW && !strcmp(TK(1)->v, "for")) {   /* (0.10.1) loop [for (횟수)]{ } — 횟수만큼 되풀이 (n->a) */
+    if (isOp("[") && TK(1)->t == T_KW && !strcmp(TK(1)->v, "for")) {   /* (0.10.0b) loop [for (횟수)]{ } — 횟수만큼 되풀이 (n->a) */
         S->p += 2;
         if (!isOp("(")) E("loop [for (횟수)]{ } 처럼 횟수를 ( ) 안에 씁니다 (예: loop [for (10)]{ })");
         S->p++; n->a = expr(); opx(")"); opx("]");
@@ -432,7 +432,7 @@ static Node *loopStmt(void) {
     n->body = block();
     return n;
 }
-/* 복합 대입 (0.10.1): 왼쪽 += 식;  →  왼쪽 = 왼쪽 + (식);  (-= *= /= 도) — 왼쪽을 식으로 한 번 더 읽어 새 마디로 */
+/* 복합 대입 (0.10.0b): 왼쪽 += 식;  →  왼쪽 = 왼쪽 + (식);  (-= *= /= 도) — 왼쪽을 식으로 한 번 더 읽어 새 마디로 */
 static int cmpOp(void) { Tok *t = T(); if (t->t != T_OP || strlen(t->v) != 2 || t->v[1] != '=') return 0; char c = t->v[0]; return c == '+' || c == '-' || c == '*' || c == '/' ? c : 0; }
 static Node *cmpVal(int start, int line) {   /* S->p = 연산자 자리 · start = 왼쪽의 첫 토큰 */
     int at = S->p, op = cmpOp();

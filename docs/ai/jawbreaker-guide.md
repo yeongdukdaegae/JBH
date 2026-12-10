@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.9.7 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.0b (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.9.7 · 엔진 1.9.2 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦)
+> 기준: JDH 0.10.0b · 엔진 1.9.3 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦)
 
 ---
 
@@ -43,8 +43,8 @@ main = main.jb
 | 참 · 거짓 | `true` · `false` (bit) | |
 | 조건 | `if [hp > 0]{ … } else if [hp == 0]{ … } else{ … }` | `if (hp > 0)` — 조건은 **대괄호** |
 | 조건 잇기 | `[a > 0] and [b > 0]` · `or` · `xor` · `not [c]` · `&&` `\|\|` 도 됨 | |
-| 반복 | `loop [i < 10]{ … }` · `loop [for (10)]{ … }` (10 번 · 0.10.1) · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
-| 값 바꾸기 | `k = k + 1;` · `k += 1;` (`-=` `*=` `/=` · 0.10.1) | `k++` |
+| 반복 | `loop [i < 10]{ … }` · `loop [for (10)]{ … }` (10 번 · 0.10.0b) · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
+| 값 바꾸기 | `k = k + 1;` · `k += 1;` (`-=` `*=` `/=` · 0.10.0b) | `k++` |
 | 반복 탈출 · 처음으로 | `break();` · `return();` | `break;` · `continue;` |
 | 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ return(a + b); }` | `function` · `def` · `return a;` |
 | 값 돌려주기 | `return(값);` (괄호 필수) | `return 값;` |
@@ -77,7 +77,7 @@ main = main.jb
 ## 3. AI 가 자주 틀리는 것
 
 1. **조건에 소괄호** — `if (x > 0)` ✖ → `if [x > 0]` ✔. `loop` 도 같음.
-2. **`while` · `for (…)` 를 씀** — 없음. `loop [조건]{ }` · 횟수만큼은 `loop [for (10)]{ }` · 카운터는 `k += 1;` 또는 `k = k + 1;` (`++` 없음 · `+=` 는 0.10.1 부터).
+2. **`while` · `for (…)` 를 씀** — 없음. `loop [조건]{ }` · 횟수만큼은 `loop [for (10)]{ }` · 카운터는 `k += 1;` 또는 `k = k + 1;` (`++` 없음 · `+=` 는 0.10.0b 부터).
 3. **화면을 쓰기 전에 켜지 않음** — 순서: `setDisplay();` → (`setResol(720);`) → `setupObject();` → 오브젝트 만들기.
 4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
 5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:
@@ -100,7 +100,7 @@ main = main.jb
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.9.7 실행기로 확인함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.0b 실행기로 확인함).
 
 ```jb
 Use jawbreaker call jaw;
@@ -195,11 +195,17 @@ run{
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
+| KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
+| PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.9.7)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.0b · 전부는 패치노트)
 
+- **0.10.0b**: 복합 대입 `k += 1;` (`-=` `*=` `/=` · 리스트 항목 · 행렬 성분 · 오브젝트 속성 · 문자열 이어 붙이기) · 횟수 반복 `loop [for (10)]{ }` · 컴파일러 1단계 (`jdh build exe · html · apk` 가 숫자만 쓰는 값 함수를 C 로 · 결과는 같음 · `--interp` = 끔).
+- **0.10.0a**: `PageJaw` — 위에서 아래로 쌓는 스크롤 웹페이지 (`pj.addTitle` · `addText` · `addButton` · `addCanvas` …).
+- **0.10.0**: `jaw.Lang` (접속한 사람의 언어) · 실시간 문법 검사.
+- **0.9.8**: `KefRame` (키프레임 · 애니메이션 · 뼈 · `wakppuBall` 의 하위).
 - **0.9.7**: `GLManager` — `glm.setGL();` 하나로 프로젝트 전체 3D 를 GPU 로 (깊이 버퍼 · 원근 보정 텍스쳐 · 안 되면 원래 그리기).
 - **0.9.6b** (시범적 기능): `jook.groupizeObj("a", "b") as ("묶음");` · `jook.separateObj("묶음");` (여러 몸을 한 강체로) · `jook.obj.id.isTouched` · Fluwery 높이장 물방울 튐.
 - **0.9.6a**: glTF (.gltf · .glb) · STL · PLY 모델 · 예제 `examples/arcade`.
@@ -211,7 +217,7 @@ run{
 
 # 부록 — 내장 설명서 전문 (한국어 · JawBreaker Dev. 와 같음)
 
-부록 목차: jawbreaker · Zerver · Store · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager
+부록 목차: jawbreaker · Zerver · Store · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw
 
 ## 부록 · jawbreaker
 
@@ -287,6 +293,9 @@ run{
 // ── 문법 ───────────────────────────────
 //   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래)
 //   이름 = 값;
+//   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
+//                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                문자열은 += 로 이어 붙임: s += "!"; · 원래 꼴 (k = k + 1;) 도 그대로
 //   "문장 %이름% 문장"           %변수명% → 변수 값 (%별칭.변수% 도 가능, %% = % 글자)
 //   "Wild %dex[n]% appeared!"   %리스트[번호]% · %행렬[행, 열]% · %c[1][2]% 도 (대괄호 안은 식)
 //   "Wild " dex[n] " appeared!" 문자열 바로 앞뒤에 값을 붙여 쓰면 이어 붙임 (= "Wild " + dex[n] + " appeared!")
@@ -304,6 +313,8 @@ run{
 //   loop for 1000{ }             1000 밀리초 동안 반복 (시작할 때 끝날 시각을 정함 · 반복을 시작하기 전에 시간을 확인)
 //   loop [조건] for 3000{ }      조건이 참이고 3000ms 가 안 지났으면 반복
 //                                break() · return() 도 그대로 · 안에서 wait · waitF 해도 됨
+//   loop [for (10)]{ }           10 번 되풀이 (0.10.0b) — 횟수는 처음에 한 번 읽음 · 소수는 버림 · 0 이하 = 돌지 않음
+//                                break() · return() 도 그대로 (return() 도 한 번으로 셈) · 다른 조건과는 잇지 않음 · loop for ms 와 같이 써도 됨
 //
 // ── 행렬 (matrix) ──────────────────────
 //   var matrix[행, 열] call m;          float 만 들어가는 행렬 (번호는 1 부터)
@@ -411,6 +422,7 @@ run{
 //   jaw.inputText                  친 글자 → string (조합 중인 글자 포함) · jaw.inputDone → bit (Enter 를 누르면 1)
 //   jaw.setInput("");              입력 줄을 바꿈 (보통 "" 로 비움) · inputDone 을 0 으로 — Enter 뒤에는 이것을 부를 때까지 더 받지 않음
 //                                   · Ctrl+V 붙여넣기 · Ctrl+C 입력 줄 복사 · 예) if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
+//   jaw.Lang                       게임을 켠 사람의 언어 → string — ko · en · ja · zh-CN · zh-TW · 그 밖은 앞 부분 (fr · de …) · 예) if [jaw.Lang == "ko"]{ print("안녕"); }
 //   예: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("주말"); }
 //
 // ── 네트워크 · 서버 · 웹 API → Zerver.jbl (Use Zerver call zer;)
@@ -900,6 +912,28 @@ run{
 //                                  var compound call v = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 //                                  var compound call f = [[1, 3, 5], [3, 2, 5], [2, 4, 5], [4, 1, 5], [3, 1, 6], [2, 3, 6], [4, 2, 6], [1, 4, 6]];
 //                                  oje.setMesh([0, 0, 0], [1, 1, 1], "oct", v, f, "#ffd166");
+//   ── 부드러운 모델링 (0.9.8) — 아래 넷은 기본으로 부드러운 음영 · 크기로 늘림 · 같은 id 로 다시 하면 바꿈 ──
+//   oje.setShape([x, y, z], [크기 x, y, z], "id", "도형", 값, 색);
+//                                단위 상자 (-0.5 ~ 0.5) 안의 도형 · 값 = 숫자 하나 · [값, …] · 없으면 0 (빈 [] 는 쓸 수 없음 · 빠진 값은 기본)
+//                                cylinder [둘레 24] · cone [24] · pyramid [옆면 수 4] · capsule [둘레 12, 끝 비율 0.5] (크기 [1, 2, 1] 이면 끝이 둥긂)
+//                                torus [둘레 24, 관 둘레 12, 굵기 0.4] · hemisphere [12] (크기 y = x / 2 이면 반구) · wedge (쐐기 · 값 0)
+//                                icosphere [단계 0 ~ 4 · 2] (고른 삼각형 구) · stairs [계단 수 5] · tube [24, 두께 0.25] (속 빈 관)
+//                                arch [16, 두께 0.3] · roundbox [모서리 0.12, 둥근 칸 3]
+//                                · 면 = "id_1" … (cylinder 1 옆 · 2 위 · 3 아래 · wedge 1 빗면 … · roundbox 는 상자처럼 6 면)
+//   oje.setLathe([x, y, z], [크기], "id", [[반지름, 높이], …], 둘레 칸 (3 ~ 128), 색);
+//                                옆모양 선을 y 축 둘레로 돌려 만듦 (꽃병 · 병 · 체스 말) · 반지름 0 인 점 = 막힌 끝
+//   oje.setBlob([x, y, z], [크기], "id", [[x, y, z, 반지름], …], 촘촘함 (6 ~ 96), 색);
+//                                메타볼 — 공들이 녹아 이어진 모양 (값 = Σ r² / 거리² 이 1 인 곳이 표면) · 반지름이 음수면 그 자리를 파냄
+//                                · 공 좌표는 위치 기준 그대로 · 촘촘함이 클수록 매끈 · 느림 (애니메이션 24 ~ 44 · 정지 64 ~ 96)
+//                                · 같은 id 로 다시 부르면 모델 자리에 내용만 바꿈 → 프레임마다 불러 애니메이션 (메모리 안 쌓임 · 예제 metaball · slime)
+//   oje.setSurface([x, y, z], [크기], "id", 꼭짓점, 면, 색);
+//                                직접 만든 다각형 — setMesh 와 같지만 면 하나에 꼭짓점 3 개 이상 (n 각형) · 모두 한 면 "id_1" · 상자 감기 텍스쳐
+//   oje.setSmooth("id", 단계);       -1 = 평평한 면 · 0 = 부드러운 음영 · 1 ~ 4 = 세분화 (둥글게 · 단계마다 면 4 배 · 모든 모델에 됨)
+//                                · 모서리가 60 도보다 꺾인 곳은 날카롭게 남음 (원기둥 위 테두리 등)
+//   oje.setFaceCurve("id", 면, 높이, 이징);   (0.9.8) 면을 곡선으로 부풀림 — 면 = 1 부터 (setSurface · setMesh 는 적은 차례 · 큐브는 id_1 ~ 6 과 같음 · 0 = 모든 면) · 높이 = 법선 쪽 (음수 = 오목하게)
+//                                · 이징 = moveEase 와 같은 번호로 곡선 모양: 0 곧게 (뿔) · 1 in-out (종) · 2 in (뾰족) · 3 out (둥근 지붕) · 4 sin in-out · 5 sin in · 6 sin out (반구 비슷)
+//                                · 모서리는 그대로 (이웃 면과 틈 없음) · 가운데로 갈수록 둥글게 · 여러 번 부르면 겹침 · 평평이었으면 부드러운 음영으로 · 모양을 새로 만드는 명령 (프레임마다 부르지 않음)
+//                                예) oje.setCube([0, 0, 0], [1, 1, 1], "pillow", "#e07050"); oje.setFaceCurve("pillow", 0, 0.3, 1);   // 쿠션
 //   oje.setModel([x, y, z], [크기 x, y, z], "id", "모델");
 //                                .obj · .gltf · .glb · .stl · .ply 파일 — "모델" = mag.importFile("ship.obj") save as ("ship"); 의 이름 또는 프로젝트 안 경로 ("models/ship.glb")
 //                                · .mtl 의 재질마다 면 "id_1" … (Kd = 색 · map_Kd = 텍스쳐 · 그림은 프로젝트에 같이 넣음) · 재질이 없으면 "id_1" 하나
@@ -1382,7 +1416,9 @@ run{
 //                                       · 도는 중에 또 부르면 그 목표에서 더
 //   yun.cam.이름.lookAt("모델 id");     그 모델 (또는 [x, y, z]) 을 봄 — 눈은 그대로 · 따라가기는 풀림
 //   yun.cam.이름.follow("모델 id");     그 모델을 따라감 — 매 프레임 그 모델을 가운데에 두고 같은 거리 · 같은 방향 (면 id 면 그 모델 · UI 는 안 됨)
-//   yun.cam.이름.followOut();           따라가기 그만
+//   yun.cam.이름.followOut();           따라가기 · followObj 그만
+//   yun.cam.이름.followObj("id");       그 오브젝트의 피벗 (jook.setCenter) 이나 KefRame 포인트를 계속 봄 — 눈은 그대로 · 코드 · 물리 · 애니메이션으로 움직여도 따라 봄
+//   yun.followObj("id");                같은 뜻 · 메인 카메라 (yun.followOut(); 으로 풀기 · lookAt · follow · rotateCam · orbit 로 다른 것을 봐도 풀림)
 //   yun.cam.이름.setFov(도);            시야각 (5 ~ 170 · 처음 50)
 //   yun.cam.이름.orbit(좌우, 위아래, 거리);
 //                                       보는 곳을 가운데로 둘레를 돎 (oje.orbitCamera 와 같은 뜻 · 그 카메라에)
@@ -1743,5 +1779,169 @@ run{
 //       glm.setGL();
 //       oje.setDisplay();
 //       oje.setupObject();
+//   }
+```
+
+## 부록 · KefRame
+
+```jb
+// KefRame — 키프레임 · 애니메이션 · 뼈 (읽기 전용 설명서 · wakppuBall 의 하위 라이브러리)
+// 오브젝트를 키프레임 경로로 움직이고, 묶음 (파트) 을 시간 (ms) 에 맞춰 돌리고 · 옮기고 · 늘리는 애니메이션을 만듭니다.
+// ※ ModelList 플러그인이 필요합니다 — 키프레임 목록 · 초록 경로 · 아래 애니메이팅 사이드바 (타임라인) 가 플러그인에 있습니다.
+//   플러그인 없이도 실행 (EXE · HTML · APK) 은 되지만, 자리 · 시각을 손으로 모두 적어야 해서 일이 매우 많습니다.
+//
+// ── 사용 ───────────────────────────────
+//   Use DisPlayer call dis;     (또는 Use obJector call oje;)
+//   Use wakppuBall call wak;    KefRame 은 wakppuBall 의 하위 — 둘 다 있어야 함
+//   Use KefRame call kef;
+//   2D = [x, y] · 3D = [x, y, z] · 모든 명령은 기다리지 않음 (줄이 바로 다음으로)
+//
+// ── 포인트 · 키프레임 ───────────────────
+//   dis.setPoint([x, y], "id");            2D 포인트 (보이지 않음 · 다시 쓰면 옮김)
+//   oje.setPoint([x, y, z], "id");         3D 포인트 (원래 꼴 oje.setPoint("id", [x, y, z]) 도 됨)
+//   kef.setKeyFrame("id");                 포인트를 키프레임으로
+//   kef.setMiddlePoint(["a", "b"], [x, y(, z)], "id");   a 와 b 사이에 키프레임을 하나 끼움 (포인트도 같이 만듦)
+//   kef.setCurve(["a", "b", "c"], n);      세 키프레임을 지나는 곡선 y = A + B(x − C)ⁿ
+//                                    · 1 = 원 (원호) · 2 이상 = n차 곡선 · −1 = 유리곡선 · 소수 = 무리곡선 · 0 = 오류
+//                                    · 3D 는 세 점이 이루는 평면 안에서 (y = 위쪽을 그 평면에 비춘 쪽) · 그런 곡선이 없으면 오류
+//
+// ── 경로 ───────────────────────────────
+//   kef.setObjKef(["k1", "k2", …], "objid", "routeid");
+//                                    오브젝트를 경로에 묶음 — 오브젝트는 첫 키프레임에서 지금 자리만큼 떨어진 채 따라감
+//                                    · 코드 · 충돌로 오브젝트를 옮겨도 키프레임은 그대로 (떨어진 만큼은 남음)
+//   kef.outObjKef("routeid");              경로를 풂
+//   kef.moveasKef("objid", "routeid", 빠르기, 이징(, "도착 키프레임"));
+//                                    경로를 따라 움직임 — 빠르기 = 경로 접선 방향의 단위/초 (음수 = 거꾸로) · 이징 = moveEase 의 0 ~ 6
+//                                    · 도착을 빼면 끝 (거꾸로면 처음) 까지
+//   kef.telePortObj("objid", "kfid");      그 키프레임 (+ 떨어진 만큼) 으로 바로
+//   kef.setObjAnchored("id");              고정 — 물리로 움직이지도 영향받지도 않음 (경로 · 애니메이션은 움직임) · kef.outObjAnchored("id") = 풂
+//
+// ── 애니메이션 (시간 동기 · ms) ───────────
+//   kef.setAnim("objid", "animid");        그 오브젝트 (보통 묶음) 가 받는 애니메이션
+//   kef.setPoint("pointid", "animid", ms); 시각 점 (애니메이션 안의 ms · 서버 시각 아님)
+//   kef.setPointMovement("파트", ["p1", "p2"], type, …, 이징);   p1 → p2 사이의 움직임 (값은 모두 절대값 · 끝값)
+//       1 위치:  kef.setPointMovement("파트", ["p1", "p2"], 1, [시작], [끝], 이징);
+//       2 회전:  kef.setPointMovement("파트", ["p1", "p2"], 2, "축", 각도, 라디안bit, 이징);   축 = "X" · "Y" · "Z" 또는 벡터 id
+//       3 크기:  kef.setPointMovement("파트", ["p1", "p2"], 3, [시작], [끝], 이징);
+//       4 피벗:  kef.setPointMovement("파트", ["p1", "p2"], 4, [시작], [끝], 이징);   돌리는 중심 (파트 안 자리 · 처음 = jook.setCenter)
+//   kef.playAnim("objid", "animid");       재생 (끝에 닿으면 그 자세로 멈춰 있음 — stopAnim 까지)
+//                                    · 도는 중에 setSpeed 로 방향을 바꿔 다시 playAnim 하면 처음으로 튀지 않고 지금 자리에서 거꾸로 (같은 방향이면 처음부터 다시)
+//   kef.stopAnim("objid"(, "animid"));     멈춤 (animid 를 빼면 전부)
+//   kef.setSpeed(빠르기, "id");            id = 애니메이션 id 또는 파트 id · 1 = 그대로 · 음수 = 거꾸로
+//   kef.copyAnimTo("animid", "objid");     같은 애니메이션을 다른 오브젝트에
+//                                    ⚠ 파트 id 를 맞추는 것은 사용자의 몫 — 파트 이름이 다르면 원하지 않는 동작이 나옵니다
+//   kef.setAnimAnchor("objid", "animid", "파트");   애니메이션 중 그 파트는 가변체 (wak) 출렁임을 받지 않음 (팔을 들어도 손이 처지지 않게)
+//   kef.setClearMotion("animid");          (0.9.10) 모션 클리닝 — 재생할 때 키에서 꺾이는 빠르기 · 이음새 · 짧은 떨림을 부드럽게 (앞뒤 120 ms 를 평균)
+//                                    · 처음 · 끝 자세는 그대로 · 원본 키는 바뀌지 않음 · 카메라 애니메이션 (cam.*) 에도 됨
+//   kef.offClearMotion("animid");          모션 클리닝 끔 (원래 키 그대로)
+//   · 파트 id = "묶음.부분" (예: ParkHakDong.Head · ragDoll.1) — '.' 뒤의 id 로 오브젝트를 찾음 · 파트가 묶음이면 그 안을 모두 함께
+//   · 값의 틀 = setAnim 때의 자리 — 오브젝트가 물리 · 코드로 움직이면 틀도 따라감
+//   · 두 애니메이션이 같은 파트를 움직이면 나중에 시작한 쪽이 이김
+//
+// ── 카메라 키프레임 (YunMint · 0.9.8) ──
+//   kef.setAnim("cam.이름", "animid");     YunMint 카메라가 받는 애니메이션 (yun.setUpCam(); 뒤 · "cam.default" = 처음 카메라)
+//   파트는 "cam.이름" 하나 — type 1 = 눈 자리 [x, y, z] · 2 = 돌림 ("X" 위아래 · "Y" 좌우 · "Z" 기울임 · 재생을 시작할 때의 방향 기준)
+//                           3 = 배율 ([배율, 배율, 배율] · 첫 칸) · 4 = 보는 곳 [x, y, z] (있으면 돌림 대신)
+//   kef.playAnim("cam.이름", "animid");  ·  kef.stopAnim · kef.setSpeed · kef.event("cam.이름") 도 같음 (포즈는 없음)
+//   · 끝에 닿으면 그 자리에 멈춤 — 그 뒤 yun 명령으로 더 움직일 수 있음 · followObj 가 켜져 있으면 보는 방향은 followObj 가 이김
+//
+// ── 포즈 ───────────────────────────────
+//   kef.setPose("objid", "animid", ms) as ("poseid");   그 시각의 각 파트 (피벗 · 위치 · 돌림 · 크기) 를 저장
+//   kef.loadPose("objid", "poseid") for ms;              ms 동안 그 포즈로 (for 를 빼면 바로)
+//
+// ── 뼈 ─────────────────────────────────
+//   kef.setBone("부모 파트", "자식 파트"(, 강도));   두 피벗 사이를 뼈로 — 자식이 부모의 움직임을 강도만큼 따라감
+//                                    · 1 = 안 구부러짐 (처음) · 0 = 뼈 없음 · 사이 = 그만큼 휨
+//                                    · 자식이 가변체 (wak.setDeformable) 이고 wak.addBone 뼈가 있으면: 강도가 1 보다 작아 생긴 관절의 틈만큼
+//                                      그 뼈들을 끎 (관절에 가까울수록 많이) — 뿌리는 부모에 붙고 몸은 휨 (그동안 wak.moveBone 값은 덮어씀)
+//                                    · 뼈 = 계층: 애니메이션이 없어도 코드로 부모를 옮기거나 돌리면 (oje.setModelPos · setRotation · rotateObj · moveModel) 자식이 강도만큼 따라옴
+//                                      (자식이 묶음이면 안의 것 전부 · 충돌은 그대로 묶음 하나 · ModelList 노드 칸에도 부모 아래로 보임)
+//
+// ── 물리 ───────────────────────────────
+//   · 애니메이션이 도는 동안 (stopAnim 까지) 그 묶음은 움직이는 다른 몸을 밀기만 하고 밀려나지 않음
+//   · 고정된 몸 (jook.setAnchor 등) 에 닿으면 묶음 전체가 밀려남 — 뼈에 묶인 파트가 부모까지 끌고 감
+//   · 크기 (type 3) 는 충돌 크기 (상자 · 공) 에도 반영됨
+//
+// ── 벡터 (회전 축) ──────────────────────
+//   kef.setVector([x, y(, z)], "vid");             직접
+//   kef.setVectorBy(["p1", "p2"], "vid");          두 포인트 (p1 → p2)
+//   kef.setVectorOf("파트", "up" | "front" | "right", "vid");   그 파트의 위 · 앞 · 오른쪽 (파트가 돌면 따라감)
+//   kef.vec.vid.X   (Y · Z)  → float    벡터의 성분 (읽기 전용)
+//   kef.outVector("vid");                          지움
+//
+// ── 이벤트 ─────────────────────────────
+//   kef.event("objid")   → string    지난 포인트 · 키프레임 id 를 하나씩 꺼냄 (없으면 "") — 경로는 움직이는 오브젝트, 애니메이션은 받은 오브젝트
+//
+// ── 예 ─────────────────────────────────
+//   kef.setAnim("ParkHakDong", "wave");
+//   kef.setPoint("w0", "wave", 0);
+//   kef.setPoint("w1", "wave", 400);
+//   kef.setPointMovement("ParkHakDong.Arm_R", ["w0", "w1"], 2, "Z", 150, false, 1);
+//   kef.setBone("ParkHakDong.Arm_R", "ParkHakDong.Fore_R");
+//   kef.playAnim("ParkHakDong", "wave");
+//   if [kef.event("ParkHakDong") == "w1"]{ … }
+//
+// ── 아직 ───────────────────────────────
+//   래그돌 · 기록 · 루트 모션 · glTF 스킨 · IK 는 다음에 · Lite (웹 판) 에는 아직 없음
+```
+
+## 부록 · PageJaw
+
+```jb
+// PageJaw — 웹페이지 만들기 내장 라이브러리 (읽기 전용 설명서) · 위에서 아래로 쌓는 스크롤 페이지 (0.10.0a)
+//   Use PageJaw call pj;
+//
+// ── 블록 쌓기 (run{} 안 · 부른 차례대로 위에서 아래로) ──
+//   pj.addTitle("id", "제목");                 큰 제목
+//   pj.addText("id", "글");                    문단 (긴 글은 칸 너비에 맞춰 줄을 바꿈)
+//   pj.addImage("id", "그림.png", 너비);        프로젝트 안의 그림 (너비 px · 0 = 원래 크기 · 칸보다 크면 칸에 맞춤)
+//   pj.addLink("id", "글", "https://…");       누르면 브라우저로 주소를 엶
+//   pj.addButton("id", "글");                  단추 → 식 pj.isClicked("id") 로 확인
+//   pj.addSpace(높이);                         빈 칸 (px · 4000 까지 · id 없음)
+//   pj.addCanvas("id", [너비, 높이]);          게임 화면 칸 (16 ~ 4096 px · 페이지에 하나만)
+//   · 페이지 칸의 너비는 720 px (가운데 정렬) · id 는 페이지 안에서 겹치면 안 됨
+//
+// ── 바꾸기 ──
+//   pj.setText("id", "새 글");                 제목 · 글 · 링크 · 단추의 글을 바꿈 ("%변수%" 그대로 됨)
+//   pj.setColor("id", "#e5534b");              글자색 (단추는 바탕색) · "#rgb" 나 "#rrggbb"
+//   pj.removeItem("id");                       그 블록을 뺌 (없으면 아무 일도 없음)
+//   pj.clearPage();                            모두 지움
+//   pj.setPageTitle("탭 제목");                창 · 브라우저 탭의 제목
+//   pj.setPageColor("#배경", "#글자");          페이지 바탕색과 기본 글자색
+//   pj.scrollTo("id");                         그 블록이 보이게 스크롤
+//
+// ── 식 (값) ──
+//   pj.isClicked("id")    단추가 눌렸으면 1 (읽으면 한 번 지움 · 여러 번 누르면 그 횟수만큼 1)
+//   pj.viewingX · pj.viewingY   (float) 지금 보는 자리 · 처음 (맨 위 · 왼쪽) = 0, 0 · 한 화면 (창 너비 · 높이) = 1
+//                                예: 0.5 = 반 화면 내려옴 · 2 = 두 화면 내려옴
+//   pj.pcdX · pj.pcdY     (int) 페이지 좌표 (pcd) — 페이지 맨 위 · 왼쪽 = 0 · 오른쪽 · 아래로 px 가 커짐 · 보는 곳의 왼쪽 위
+//
+// ── 게임 화면 칸 (addCanvas) ──
+//   · 블록이 하나라도 있으면 페이지 모드 — DisPlayer · Canvas · obJector 화면은 addCanvas 칸 안에만 그려짐 (칸이 없으면 게임 화면 없음)
+//   · 칸 안의 좌표 · can.MouseX · Y 는 보통 게임 화면과 같음 (칸 가운데 = 0, 0)
+//
+// ── 페이지 좌표 (pcd) ──
+//   게임 좌표와 다른 좌표 체계 — 페이지 맨 위 · 왼쪽이 0, 0 이고 아래로 갈수록 y 가 커지는 정수 px
+//   · Emulator 편집 칸의 「페이지 좌표」 체크 · LayerCake / ModelList (2D) 보기 메뉴의 「페이지 좌표」 로 오브젝트 위치를 페이지 좌표로 보고 고침
+//     (표시 · 편집만 바뀜 · 코드에 적히는 값은 게임 좌표 그대로) · PageJaw 의 addCanvas 가 있는 2D 게임에서만
+//
+// ── 어디서 어떻게 보이나 ──
+//   EXE · Dev. ▶ : 창 안에 같은 배치로 그림 · 휠 · 끌기 · 스크롤 막대로 내림
+//   HTML (jdh build html) · APK : 진짜 HTML 요소 (글자 선택 · 복사 · 브라우저 스크롤)
+//   Lite (웹 판) : HTML 과 같음
+//
+// ── 예 ──
+//   Use jawbreaker call jaw;
+//   Use PageJaw call pj;
+//   run{
+//       pj.addTitle("t", "내 블로그");
+//       pj.addText("a", "안녕하세요. 아래에서 바로 게임을 해 볼 수 있습니다.");
+//       pj.addCanvas("game", [480, 270]);
+//       pj.addButton("like", "♥ 좋아요 0");
+//       var int call n = 0;
+//       loop [1]{
+//           if [pj.isClicked("like")]{ n = n + 1; pj.setText("like", "♥ 좋아요 %n%"); }
+//           jaw.wait(30);
+//       }
 //   }
 ```

@@ -212,7 +212,7 @@ void rt_sleep_ms(double ms) {
 static unsigned long ENV_ID;
 Env *env_new(Env *p) { Env *e = jb_calloc(sizeof(Env)); e->p = p; e->tk = p ? p->tk : NULL; e->id = ++ENV_ID; return e; }
 static void env_free(Env *e) { for (int i = 0; i < e->n; i++) v_free(&e->s[i]->v); for (int i = 0; i < e->nalloc; i++) free(e->s[i]); free(e->s); free(e->runEnvs); free(e); }
-/* 환경 풀 (0.10.1 · 함수 부르기 · var 가 있는 블록) — 부를 때마다 calloc · free 하던 Env · Slot 을 스레드 (run) 마다 모아 두고 다시 씀
+/* 환경 풀 (0.10.0b · 함수 부르기 · var 가 있는 블록) — 부를 때마다 calloc · free 하던 Env · Slot 을 스레드 (run) 마다 모아 두고 다시 씀
  *   다시 쓸 때 새 id 를 받으므로 변수 자리 캐시 (cId) 는 예전 환경과 섞이지 않음 · 값은 돌려줄 때 모두 놓음 */
 static __thread Env *EPOOL; static __thread int EPOOL_N;
 static Env *env_take(Env *p) {
