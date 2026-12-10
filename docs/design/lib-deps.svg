@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="820" viewBox="0 0 1520 820" font-family="Pretendard, 'Noto Sans KR', 'Malgun Gothic', 'WenQuanYi Zen Hei', sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5568"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a0aec0"/></marker></defs>
+<rect width="1520" height="820" fill="#ffffff"/>
+<text x="40" y="28" font-size="20" font-weight="700" fill="#1a202c">Jawbreaker 내장 라이브러리 종속 관계 (0.10.1)</text>
+<rect x="40" y="560" width="1380" height="96" rx="12" fill="#f7fafc" stroke="#cbd5e0" stroke-dasharray="6 4"/>
+<text x="56" y="582" font-size="14" fill="#4a5568">독립 (부모 없음)</text>
+<path d="M390,90.0 C390,160.0 110,160.0 110,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M390,90.0 C390,160.0 250,160.0 250,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M390,90.0 C390,160.0 390,160.0 390,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M390,90.0 C390,160.0 530,160.0 530,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M390,90.0 C390,160.0 670,160.0 670,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1020,90.0 C1020,160.0 250,160.0 250,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1020,90.0 C1020,160.0 390,160.0 390,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1020,90.0 C1020,160.0 530,160.0 530,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1020,90.0 C1020,160.0 670,160.0 670,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1020,90.0 C1020,160.0 810,160.0 810,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1020,90.0 C1020,160.0 950,160.0 950,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1020,90.0 C1020,160.0 1090,160.0 1090,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1020,90.0 C1020,160.0 1230,160.0 1230,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1020,90.0 C1020,160.0 1370,160.0 1370,228.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M250,270.0 C250,330.0 250,330.0 250,388.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M390,270.0 C390,330.0 390,330.0 390,388.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M530,270.0 C530,330.0 530,330.0 530,388.0" fill="none" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1090,270.0 C1090,320.0 960,320.0 960,272.0" fill="none" stroke="#a0aec0" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#b)"/>
+<text x="1030.0" y="298.0" font-size="13" fill="#718096" text-anchor="middle">몸끼리 밂</text>
+<path d="M1230,270.0 C1230,365.0 940,365.0 940,272.0" fill="none" stroke="#a0aec0" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#b)"/>
+<text x="1130.0" y="382.0" font-size="13" fill="#718096" text-anchor="middle">지형 충돌</text>
+<path d="M1392.0,610 H1478 V70 H1094.0" fill="none" stroke="#a0aec0" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#b)"/>
+<text x="1470" y="345" font-size="13" fill="#718096" text-anchor="end">GPU 로 그림</text>
+<rect x="318.0" y="50.0" width="144" height="40" rx="9" fill="#2b6cb0" stroke="#1a4971" stroke-width="1.5"/>
+<text x="390" y="75" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">DisPlayer (2D)</text>
+<rect x="948.0" y="50.0" width="144" height="40" rx="9" fill="#2b6cb0" stroke="#1a4971" stroke-width="1.5"/>
+<text x="1020" y="75" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">obJector (3D)</text>
+<rect x="48.0" y="230.0" width="124" height="40" rx="9" fill="#38a169" stroke="#276749" stroke-width="1.5"/>
+<text x="110" y="255" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">colliders</text>
+<rect x="188.0" y="230.0" width="124" height="40" rx="9" fill="#805ad5" stroke="#553c9a" stroke-width="1.5"/>
+<text x="250" y="255" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">Canvas</text>
+<rect x="328.0" y="230.0" width="124" height="40" rx="9" fill="#805ad5" stroke="#553c9a" stroke-width="1.5"/>
+<text x="390" y="255" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">Magellan</text>
+<rect x="468.0" y="230.0" width="124" height="40" rx="9" fill="#805ad5" stroke="#553c9a" stroke-width="1.5"/>
+<text x="530" y="255" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">wakppuBall</text>
+<rect x="608.0" y="230.0" width="124" height="40" rx="9" fill="#805ad5" stroke="#553c9a" stroke-width="1.5"/>
+<text x="670" y="255" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">SteamFunk</text>
+<rect x="748.0" y="230.0" width="124" height="40" rx="9" fill="#dd6b20" stroke="#9c4221" stroke-width="1.5"/>
+<text x="810" y="255" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">YunMint</text>
+<rect x="888.0" y="230.0" width="124" height="40" rx="9" fill="#dd6b20" stroke="#9c4221" stroke-width="1.5"/>
+<text x="950" y="255" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">jook</text>
+<rect x="1028.0" y="230.0" width="124" height="40" rx="9" fill="#dd6b20" stroke="#9c4221" stroke-width="1.5"/>
+<text x="1090" y="255" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">Fluwery</text>
+<rect x="1168.0" y="230.0" width="124" height="40" rx="9" fill="#dd6b20" stroke="#9c4221" stroke-width="1.5"/>
+<text x="1230" y="255" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">Terra</text>
+<rect x="1308.0" y="230.0" width="124" height="40" rx="9" fill="#dd6b20" stroke="#9c4221" stroke-width="1.5"/>
+<text x="1370" y="255" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">optix</text>
+<rect x="188.0" y="390.0" width="124" height="40" rx="9" fill="#38a169" stroke="#276749" stroke-width="1.5"/>
+<text x="250" y="415" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">SeongBin</text>
+<rect x="328.0" y="390.0" width="124" height="40" rx="9" fill="#805ad5" stroke="#553c9a" stroke-width="1.5"/>
+<text x="390" y="415" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">soundMaster</text>
+<rect x="468.0" y="390.0" width="124" height="40" rx="9" fill="#805ad5" stroke="#553c9a" stroke-width="1.5"/>
+<text x="530" y="415" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">KefRame</text>
+<rect x="88.0" y="590.0" width="124" height="40" rx="9" fill="#4a5568" stroke="#2d3748" stroke-width="1.5"/>
+<text x="150" y="615" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">jawbreaker</text>
+<rect x="324.0" y="590.0" width="124" height="40" rx="9" fill="#4a5568" stroke="#2d3748" stroke-width="1.5"/>
+<text x="386" y="615" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">Zerver</text>
+<rect x="560.0" y="590.0" width="124" height="40" rx="9" fill="#4a5568" stroke="#2d3748" stroke-width="1.5"/>
+<text x="622" y="615" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">Store</text>
+<rect x="796.0" y="590.0" width="124" height="40" rx="9" fill="#4a5568" stroke="#2d3748" stroke-width="1.5"/>
+<text x="858" y="615" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">Locmitt</text>
+<rect x="1032.0" y="590.0" width="124" height="40" rx="9" fill="#4a5568" stroke="#2d3748" stroke-width="1.5"/>
+<text x="1094" y="615" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">PageJaw</text>
+<rect x="1268.0" y="590.0" width="124" height="40" rx="9" fill="#4a5568" stroke="#2d3748" stroke-width="1.5"/>
+<text x="1330" y="615" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">GLManager</text>
+<text x="40" y="690" font-size="14" font-weight="700" fill="#2d3748">범례</text>
+<rect x="40" y="700" width="26" height="18" rx="4" fill="#2b6cb0" stroke="#1a4971"/><text x="74" y="714" font-size="14" fill="#2d3748">화면 뿌리</text>
+<rect x="210" y="700" width="26" height="18" rx="4" fill="#4a5568" stroke="#2d3748"/><text x="244" y="714" font-size="14" fill="#2d3748">독립</text>
+<rect x="380" y="700" width="26" height="18" rx="4" fill="#805ad5" stroke="#553c9a"/><text x="414" y="714" font-size="14" fill="#2d3748">2D · 3D 둘 다</text>
+<rect x="550" y="700" width="26" height="18" rx="4" fill="#38a169" stroke="#276749"/><text x="584" y="714" font-size="14" fill="#2d3748">2D 전용</text>
+<rect x="720" y="700" width="26" height="18" rx="4" fill="#dd6b20" stroke="#9c4221"/><text x="754" y="714" font-size="14" fill="#2d3748">3D 전용</text>
+<line x1="890" y1="709" x2="930" y2="709" stroke="#4a5568" stroke-width="1.6" marker-end="url(#a)"/><text x="938" y="714" font-size="14" fill="#2d3748">종속 (부모를 같은 파일에 Use)</text>
+<line x1="1180" y1="709" x2="1220" y2="709" stroke="#a0aec0" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#b)"/><text x="1228" y="714" font-size="14" fill="#2d3748">함께 쓰는 관계</text>
+<text x="40" y="780" font-size="13" fill="#718096">전체 21 · 독립 8 (뿌리 2 포함) · 종속 13 · 가장 깊은 단계 3 · 자식이 가장 많은 것 obJector 9 · DisPlayer 5   —   원본: editor/native/docs/ko/*.jbl</text>
+</svg>
