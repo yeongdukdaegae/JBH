@@ -1,5 +1,15 @@
 0.10.1
 追加
+· ユーザー定義型: Type Monster{ var int call hp = 100; … } — フィールド · 既定値 · Monster(…) で作る · m.hp で読み書き · 渡すとコピー · 実行前に型を検査
+· 関数値: var func(float) float call f = dbl; — 関数を変数 · 引数 · 戻り値 · 型のフィールドに · ライブラリの関数 (fx.half) · メソッド値 (hero.heal) も
+· 無名関数: func(float x) float { return(x * 3); } — 値が要るところならどこでも · 引数とファイル変数だけ (外の変数をつかまない)
+· zer.handle("srv", "GET /api/score", 関数) — そのキーのものを受け取るたびに関数(m) を呼ぶ · 文字を返すとそれで答える (receive ループの代わり)
+· zer.serve("srv", "/", "public"): 静的ファイル (index.html · ETag · 304 · EXE に同梱) · zer.cors("srv", "オリジン"): CORS ポリシー (事前確認はエンジンが答える)
+· zer.setHeader (Set-Cookie · Location など) · zer.getHeader · zer.getCookie — ログインセッション · リダイレクト
+· TLS: Let's Encrypt の PEM (fullchain.pem · privkey.pem) も · 1 時間ごとに証明書を読み直す (サーバーを再起動せずに更新)
+· zer.stats に処理時間 (avgMs · p95Ms · slowMs · slowPath) · 200ms を超える要求はサーバーコンソールに ⚠
+· Store: 書くとき 1 行だけ追記 (大きなコレクションも速い · 落ちても失うのは最後の 1 行だけ) · db.itemsRange · keysRange · itemAt · update · flush
+· Dev.: プラグインが Dev. を止めたら次に開くときそのプラグインを切って知らせる
 · 3D のカクつき: 大きな地形の塊の画像 (1024 · 2048) を 1 フレームで丸ごと送らず数フレームに分けて送る (フレームごと 3 MB · 送る間は前の画像) — 森のように近い地面がよく鮮明になる所で 16 MB を一度に送っていたカクつき
 · 3D 最適化 (湖 · 森): 洞窟の塊 (トンネルなど) も GPU に置いたまま · 洞窟の入口が開いた地形の塊は入口のマスだけ毎フレーム送る · モデル内容の確認を 8 バイト単位に · 長く変わらないモデルは 8 フレームごと (列車の例の湖 CPU 約 19 → 12 ms)
 · jook.setOccludedStatic が最初からオン (カメラから壁 · 地形に隠れた動く体は静的コライダーとだけぶつかる · 切るには jook.setOccludedStatic(false))
@@ -50,6 +60,7 @@
 · glm.setGL: 水辺 · 半透明の板と地形が交わる線がギザギザだったのを修正 (ピクセルごとに隠す) · 霧 (oje.setExRender) をピクセルごとに混ぜる (テクスチャ · 葉がまだらにならない · 描画呼び出しがさらに少ない) · 遠くの広葉樹は複数の塊で
 · 内蔵説明書 Terra.jbl · 自動補完
 修正
+· Store (Windows): 保存の途中でプログラムが落ちるとコレクションのファイルを丸ごと失うことがあった
 · 3D (obJector) シーンでも dis. の画面コマンド (setDisplayColor · setVsync · setResol · waitF) が使える — 以前は Brothers Burst エラーで停止 (オブジェクトを作る 2D コマンドは引き続き不可)
 · FPS: フレームを待つ実行 (waitF) を画面出力 (vsync) の前に起こし、一周するまで待つ — 画面は 165 なのにゲームループは 105 のようにフレームを飛ばす問題を修正
 · Fluwery 粒子液体 (particle): 表面が粒子ひとつずつのこぶででこぼこだった → 場を平滑化して滑らかに (表面張力のある水のように · 静まるとほぼ平ら) · 薄く広がった水が裂けて穴だらけになっていた · 通常描画で床が水の上に三角形の点として描かれていた · ねじれたセルの三角形がときどき裏返っていた
