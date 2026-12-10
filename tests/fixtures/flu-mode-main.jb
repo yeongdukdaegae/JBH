@@ -69,6 +69,7 @@ run{
     jook.setObjMaterialAs("hw", "wood");
     var float call wave = 0;
     k = 0;
+    var int call t0 = jaw.nowMinute * 60000 + jaw.nowSecond * 1000 + jaw.nowMilli;
     loop [k < 150]{
         var float call d = obj.hc.Ypos - base;
         if [d < 0]{ d = -d; }
@@ -77,6 +78,7 @@ run{
         k = k + 1;
     }
     print("flm height float " + (obj.hw.Ypos > 0.25 && obj.hw.Ypos < 0.55) + " sink " + (obj.hi.Ypos < 0.2) + " wave " + (wave > 0.016 && wave > 2 * calm));
+    print("flm diag wave " + wave + " calm " + calm + " ms " + (jaw.nowMinute * 60000 + jaw.nowSecond * 1000 + jaw.nowMilli - t0));   // 기록용 (CI 에서 물결 값 · 150 프레임 걸린 시간)
     var int call hb = fl.count("hp");
     fl.pour("hp", [9.5, 1.2, 0], [0, -1, 0], 200);
     jaw.wait(600);
