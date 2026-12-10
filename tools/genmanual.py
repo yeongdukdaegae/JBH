@@ -66,7 +66,8 @@ parsed = {n: parse(read(os.path.join(docs, n + '.jbl'))) for n in names}
 for i, n in enumerate(names, 1):
     intro = parsed[n][0]
     first = intro[0].split('—', 1)[1].strip() if intro and '—' in intro[0] else (intro[0] if intro else '')
-    first = re.sub(r'\s*\(읽기 전용 설명서\)|\s*·?\s*읽기 전용 설명서\s*·?', ' ', first).replace('( ', '(').replace(' )', ')').replace('()', '')
+    first = re.sub(r'\s*\(읽기 전용 설명서\)|\s*·?\s*읽기 전용 설명서\s*·?', ' ', first).replace('()', '')
+    first = re.sub(r'\(\s+', '(', first)
     first = re.sub(r'\s{2,}', ' ', first).strip(' ·')
     out.append('| 2.%d | %s | %s |' % (i, n, cell(first)))
 out.append('')

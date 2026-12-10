@@ -62,24 +62,24 @@ run{                              // 실행할 코드는 run 안에 (여러 개�
 | 2.1 | jawbreaker | 기본 내장 라이브러리 |
 | 2.2 | Zerver | 네트워크 · 서버 · 웹 API 내장 라이브러리 |
 | 2.3 | Store | 저장 내장 라이브러리 · 서버의 사용자 · 점수 · 기록 등을 꺼져도 남게 |
-| 2.4 | Locmitt | 같은 게임을 가진 사람끼리 주고받기 ( 0.10.0) · 서버 없이 방장이 곧 서버 |
+| 2.4 | Locmitt | 같은 게임을 가진 사람끼리 주고받기 (0.10.0) · 서버 없이 방장이 곧 서버 |
 | 2.5 | PageJaw | 웹페이지 만들기 내장 라이브러리 · 위에서 아래로 쌓는 스크롤 페이지 (0.10.0a) |
 | 2.6 | DisPlayer | 내장 디스플레이 라이브러리 |
-| 2.7 | obJector | 3D 내장 라이브러리 ( 0.9.2) · DisPlayer 의 형제 |
+| 2.7 | obJector | 3D 내장 라이브러리 (0.9.2) · DisPlayer 의 형제 |
 | 2.8 | colliders | DisPlayer 의 하위 내장 라이브러리 |
 | 2.9 | Canvas | DisPlayer 의 하위 내장 라이브러리 · 입력 · 장면 |
 | 2.10 | Magellan | DisPlayer 의 하위 내장 라이브러리 · 이미지 · 텍스쳐 |
 | 2.11 | soundMaster | Magellan 의 하위 내장 라이브러리 · 소리 |
 | 2.12 | SeongBin | Canvas 의 하위 내장 라이브러리 · 카메라 |
-| 2.13 | YunMint | obJector 의 3D 카메라 ( 0.9.2) |
-| 2.14 | jook | obJector 의 3D 충돌 ( 0.9.2) |
-| 2.15 | wakppuBall | 말랑함 ( 0.9.3c) |
-| 2.16 | KefRame | 키프레임 · 애니메이션 · 뼈 ( wakppuBall 의 하위 라이브러리) |
-| 2.17 | Fluwery | obJector 의 액체 ( 0.9.3c · 0.9.6) |
-| 2.18 | SteamFunk | 기체 · 연기 ( 0.9.5) |
-| 2.19 | Terra | 지형 내장 라이브러리 (obJector 의 하위) · 높이 + 겹 텍스쳐 · jook 충돌 (0.10.1) |
+| 2.13 | YunMint | obJector 의 3D 카메라 (0.9.2) |
+| 2.14 | jook | obJector 의 3D 충돌 (0.9.2) |
+| 2.15 | wakppuBall | 말랑함 (0.9.3c) |
+| 2.16 | KefRame | 키프레임 · 애니메이션 · 뼈 (wakppuBall 의 하위 라이브러리) |
+| 2.17 | Fluwery | obJector 의 액체 (0.9.3c · 0.9.6) |
+| 2.18 | SteamFunk | 기체 · 연기 (0.9.5) |
+| 2.19 | Terra | 지형 내장 라이브러리 (obJector 의 하위 ) · 높이 + 겹 텍스쳐 · jook 충돌 (0.10.1) |
 | 2.20 | optix | 빛 (obJector 의 하위 0.10.1) |
-| 2.21 | GLManager | GPU (OpenGL) 3D 그리기 ( 0.9.7) |
+| 2.21 | GLManager | GPU (OpenGL) 3D 그리기 (0.9.7) |
 
 ### 2.1 jawbreaker
 
