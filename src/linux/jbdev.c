@@ -224,6 +224,10 @@ static uint32_t u8next(const char *s, size_t n, size_t *i) {   /* UTF-8 한 글�
 /* ================= 글 (gap buffer · 줄 머리 색인) ================= */
 typedef struct { char *b; size_t gs, ge, cap; size_t *ls; int nl, capl; int dirtyL; } Buf;
 static Buf B; static char *PATH; static int MODIFIED;
+static unsigned VER; static double LINTDUE;   /* 고칠 때마다 +1 · 실시간 검사 할 때 (0 = 없음) */
+static int LINTLN; static unsigned LINTVER; static char LINTMSG[512];   /* 지금 문서의 검사 오류 줄 (0 = 없음) · 그때 판 · 글 */
+static double nowMs(void);
+static void edited(void) { VER++; if (PATH && (strstr(PATH, ".jb") == PATH + strlen(PATH) - 3 || strstr(PATH, ".jbl") == PATH + strlen(PATH) - 4)) LINTDUE = nowMs() + 700; }
 static size_t blen(void) { return B.cap - (B.ge - B.gs); }
 static char bat(size_t i) { return i < B.gs ? B.b[i] : B.b[i + (B.ge - B.gs)]; }
 static void gapTo(size_t p) {
@@ -245,7 +249,7 @@ static void linesRebuild(void) {
 static int lineOf(size_t p) { int lo = 0, hi = B.nl - 1; while (lo < hi) { int m = (lo + hi + 1) / 2; if (B.ls[m] <= p) lo = m; else hi = m - 1; } return lo; }
 static size_t lineEnd(int l) { return l + 1 < B.nl ? B.ls[l + 1] - 1 : blen(); }
 static void binsert(size_t p, const char *s, size_t n) {
-    gapNeed(n); gapTo(p); memcpy(B.b + B.gs, s, n); B.gs += n; MODIFIED = 1;
+    gapNeed(n); gapTo(p); memcpy(B.b + B.gs, s, n); B.gs += n; MODIFIED = 1; edited();
     if (memchr(s, '\n', n)) { linesRebuild(); return; }
     int l = lineOf(p); for (int i = l + 1; i < B.nl; i++) B.ls[i] += n;   /* 줄이 그대로면 뒤 줄 머리만 밈 */
 }
@@ -253,7 +257,7 @@ static void bdelete(size_t p, size_t n) {
     if (p + n > blen()) { n = blen() - p; }
     if (!n) return;
     int nlIn = 0; for (size_t i = p; i < p + n; i++) if (bat(i) == '\n') { nlIn = 1; break; }
-    gapTo(p); B.ge += n; MODIFIED = 1;
+    gapTo(p); B.ge += n; MODIFIED = 1; edited();
     if (nlIn) { linesRebuild(); return; }
     int l = lineOf(p); for (int i = l + 1; i < B.nl; i++) B.ls[i] -= n;
 }
@@ -359,10 +363,12 @@ static int inBlockAt(int l) {   /* 이 줄이 블록 주석 안에서 시작하�
 static void drawLine(int l, int row, int *blockIn) {   /* Windows 처럼 줄 번호 칸도 편집기 바탕 · 현재 줄은 번호만 밝게 */
     int y = EY + row * LH, gw = gutW(); int curL = lineOf(CUR); if (y >= EY + EH) return;
     clip(EX, EY, EW, EH);
-    fill(EX, y, EW, LH, TH.bg);
+    int err = LINTLN > 0 && LINTVER == VER && l == LINTLN - 1;   /* 실시간 검사 오류 줄 = 빨강 (Windows: 줄 번호 칸 mix(bg, red, 70)) */
+    fill(EX, y, EW, LH, err ? mixT(TH.bg, SY.red, 40) : TH.bg);
+    if (err) fill(EX, y, gw, LH, mixT(TH.bg, SY.red, 70));
     if (l < B.nl) {
         char num[16]; int nn = snprintf(num, sizeof num, "%d", l + 1);
-        for (int i = 0; i < nn; i++) drawGlyph(EX + gw - 12 - (nn - i) * CW, y, (uint32_t)num[i], mixT(TH.bg, TH.text, l == curL ? 170 : 80), 1, EX + gw, 0);
+        for (int i = 0; i < nn; i++) drawGlyph(EX + gw - 12 - (nn - i) * CW, y, (uint32_t)num[i], err ? SY.red : mixT(TH.bg, TH.text, l == curL ? 170 : 80), 1, EX + gw, 0);
         size_t s = B.ls[l], e = lineEnd(l), n = e - s;
         static char *ln; static size_t lcap; if (n + 1 > lcap) { lcap = n + 256; ln = xrealloc(ln, lcap); }
         for (size_t i = 0; i < n; i++) { ln[i] = bat(s + i); }
@@ -414,6 +420,7 @@ static void drawCursor(void) {
     clip(EX, EY, EW, EH); fill(x, y + 3, 2, LH - 6, TH.text); noclip(); damage(x, y, 2, LH);
 }
 static void drawStatus(void);
+static char STATUSMSG[600];   /* 상태 줄 가운데 (자동완성 설명 등 · 비면 검사 오류) */
 static void redrawEditor(void) {
     if (!fb || !win) return;
     int in = TOP < B.nl ? inBlockAt(TOP) : 0, r = rows();
@@ -439,11 +446,11 @@ static int ensureVisible(void) {   /* 화면을 옮겼으면 1 */
 /* 되돌리기 기록 · 문서 묶음 */
 typedef struct { int ins; size_t pos, n; char *t; size_t curBefore, curAfter; int group; } Undo;
 static Undo *UN; static int NUN, UNPOS, UNCAP, UNGROUP; static double lastTypeAt;
-typedef struct { Buf b; char *path; int mod; size_t cur, sel; int top, wantcol; Undo *un; int nun, unpos, uncap, ungroup; } Doc;
+typedef struct { Buf b; char *path; int mod; size_t cur, sel; int top, wantcol; Undo *un; int nun, unpos, uncap, ungroup; unsigned ver; int lintLn; unsigned lintVer; char lintMsg[512]; } Doc;
 static Doc *DOCS; static int NDOC, CURD = -1;
 static char *PROJDIR, *PROJNAME;
-static void docOut(void) { if (CURD < 0) return; Doc *d = &DOCS[CURD]; d->b = B; d->path = PATH; d->mod = MODIFIED; d->cur = CUR; d->sel = SEL; d->top = TOP; d->wantcol = WANTCOL; d->un = UN; d->nun = NUN; d->unpos = UNPOS; d->uncap = UNCAP; d->ungroup = UNGROUP; }
-static void docIn(int i) { Doc *d = &DOCS[i]; B = d->b; PATH = d->path; MODIFIED = d->mod; CUR = d->cur; SEL = d->sel; TOP = d->top; WANTCOL = d->wantcol; UN = d->un; NUN = d->nun; UNPOS = d->unpos; UNCAP = d->uncap; UNGROUP = d->ungroup; CURD = i; }
+static void docOut(void) { if (CURD < 0) return; Doc *d = &DOCS[CURD]; d->b = B; d->path = PATH; d->mod = MODIFIED; d->cur = CUR; d->sel = SEL; d->top = TOP; d->wantcol = WANTCOL; d->un = UN; d->nun = NUN; d->unpos = UNPOS; d->uncap = UNCAP; d->ungroup = UNGROUP; d->ver = VER; d->lintLn = LINTLN; d->lintVer = LINTVER; memcpy(d->lintMsg, LINTMSG, sizeof LINTMSG); }
+static void docIn(int i) { Doc *d = &DOCS[i]; B = d->b; PATH = d->path; MODIFIED = d->mod; CUR = d->cur; SEL = d->sel; TOP = d->top; WANTCOL = d->wantcol; UN = d->un; NUN = d->nun; UNPOS = d->unpos; UNCAP = d->uncap; UNGROUP = d->ungroup; VER = d->ver; LINTLN = d->lintLn; LINTVER = d->lintVer; memcpy(LINTMSG, d->lintMsg, sizeof LINTMSG); CURD = i; LINTDUE = nowMs() + 300; }
 static const char *baseName(const char *p) { const char *s = p ? strrchr(p, '/') : NULL; return s ? s + 1 : p ? p : ""; }
 static const char *relPath(const char *p) { size_t n = PROJDIR ? strlen(PROJDIR) : 0; return p && n && !strncmp(p, PROJDIR, n) && p[n] == '/' ? p + n + 1 : baseName(p); }
 
@@ -608,7 +615,9 @@ static void drawStatus(void) {
     if (!fb || !win) return;
     int y = H - SBH; fill(0, y, W, SBH, TH.panel); fill(0, y, W, 1, TH.line);
     char s[600]; snprintf(s, sizeof s, "%s  ›  %s", PROJNAME ? PROJNAME : "", PATH ? relPath(PATH) : "새 파일");
-    drawText(FT_UI, 14, y, SBH, s, TH.dim);
+    int ex = drawText(FT_UI, 14, y, SBH, s, TH.dim);
+    if (STATUSMSG[0]) drawText(FT_UI, ex + 24, y, SBH, STATUSMSG, TH.text);
+    else if (LINTLN > 0 && LINTVER == VER) { char m[600]; snprintf(m, sizeof m, "✖ %d줄: %s", LINTLN, LINTMSG); drawText(FT_UI, ex + 24, y, SBH, m, SY.red); }
     char r[128]; snprintf(r, sizeof r, "줄 %d, 열 %d", lineOf(CUR) + 1, colOf(CUR) + 1);
     int x = W - 14 - textW(FT_UI, "LF"); drawText(FT_UI, x, y, SBH, "LF", TH.dim); x -= 22 + textW(FT_UI, "UTF-8"); drawText(FT_UI, x, y, SBH, "UTF-8", TH.dim); x -= 22 + textW(FT_UI, r); drawText(FT_UI, x, y, SBH, r, TH.dim);
     damage(0, y, W, SBH);
@@ -619,11 +628,13 @@ static void title(void) {
     char t[700]; snprintf(t, sizeof t, "%sJawBreaker Dev. — %s · %s", MODIFIED ? "● " : "", PROJNAME ? PROJNAME : "", PATH ? baseName(PATH) : "새 파일");
     XChangeProperty(dpy, win, aNetName, aUtf8, 8, PropModeReplace, (unsigned char *)t, (int)strlen(t)); XStoreName(dpy, win, t);
 }
-static void openDoc(const char *path) {
-    for (int i = 0; i < NDOC; i++) if ((i == CURD ? PATH : DOCS[i].path) && !strcmp(i == CURD ? PATH : DOCS[i].path, path)) { if (i != CURD) { docOut(); docIn(i); } paintAll(); title(); return; }
+static void openDoc(const char *path0) {
+    char *rp = realpath(path0, NULL); const char *path = rp ? rp : path0;   /* 늘 절대 경로 (트리 · 검사 · 탭이 같은 글자로 비교) */
+    for (int i = 0; i < NDOC; i++) if ((i == CURD ? PATH : DOCS[i].path) && !strcmp(i == CURD ? PATH : DOCS[i].path, path)) { if (i != CURD) { docOut(); docIn(i); } paintAll(); title(); free(rp); return; }
     docOut(); DOCS = xrealloc(DOCS, sizeof(Doc) * (NDOC + 1)); memset(&DOCS[NDOC], 0, sizeof(Doc)); CURD = NDOC++;
     memset(&B, 0, sizeof B); PATH = strdup(path); bload(PATH); CUR = 0; SEL = (size_t)-1; TOP = 0; WANTCOL = -1; UN = NULL; NUN = UNPOS = UNCAP = UNGROUP = 0;
     docOut(); paintAll(); title();
+    free(rp);
 }
 static void closeDoc(int i) {
     int mod = i == CURD ? MODIFIED : DOCS[i].mod; if (mod) { logf_("⚠ %s 에 저장하지 않은 바뀐 내용이 있어 닫지 않았습니다 (Ctrl+S 로 저장한 뒤 닫으십시오)", baseName(i == CURD ? PATH : DOCS[i].path)); return; }
@@ -671,6 +682,50 @@ static void runRead(void) {
             RUNBN = 0; close(RUNFD); RUNFD = -1; int stt = 0; waitpid(RUNPID, &stt, 0); RUNPID = 0;
             logf_("■ 끝 (%s %d)", WIFSIGNALED(stt) ? "신호" : "코드", WIFSIGNALED(stt) ? WTERMSIG(stt) : WEXITSTATUS(stt)); paintToolbar();
         }
+        return;
+    }
+}
+/* 실시간 검사: 고친 뒤 0.7 초 쉬면 뒤에서 실행기 --check (JB_CHECK_SRC = 저장하지 않은 글) → 그 파일의 오류 줄 */
+static int LINTPID, LINTFD = -1; static char *LINTOUT; static size_t LINTON; static char *LINTPATH; static unsigned LINTFORVER; static double LINTSTART;
+static void lintStart(void) {
+    LINTDUE = 0; if (LINTPID || CURD < 0 || !PATH || !PROJDIR) return;
+    const char *rel = relPath(PATH); if (rel == baseName(PATH) && strncmp(PATH, PROJDIR, strlen(PROJDIR))) return;   /* 프로젝트 밖 파일은 검사하지 않음 */
+    char d[4400]; snprintf(d, sizeof d, "%s/build", PROJDIR); mkdir(d, 0755); snprintf(d, sizeof d, "%s/build/jdh", PROJDIR); mkdir(d, 0755);
+    char tmp[4400]; snprintf(tmp, sizeof tmp, "%s/build/jdh/live.jb", PROJDIR);
+    FILE *f = fopen(tmp, "wb"); if (!f) return; fwrite(B.b, 1, B.gs, f); fwrite(B.b + B.ge, 1, B.cap - B.ge, f); fclose(f);
+    char env[4400]; snprintf(env, sizeof env, "%s|build/jdh/live.jb", rel);
+    int pf[2]; if (pipe(pf)) return;
+    pid_t pid = fork();
+    if (pid == 0) {
+        int nul = open("/dev/null", O_RDONLY); if (nul >= 0) dup2(nul, 0);
+        dup2(pf[1], 1); dup2(pf[1], 2); close(pf[0]); close(pf[1]); if (chdir(PROJDIR)) _exit(127);
+        setenv("JB_CHECK_SRC", env, 1); setenv("SDL_VIDEODRIVER", "dummy", 1); setenv("SDL_AUDIODRIVER", "dummy", 1);
+        execlp(RUNNER, RUNNER, "--no-box", "--check", ".", (char *)NULL); _exit(127);
+    }
+    close(pf[1]); if (pid < 0) { close(pf[0]); return; }
+    LINTPID = pid; LINTFD = pf[0]; fcntl(LINTFD, F_SETFL, O_NONBLOCK); LINTON = 0; free(LINTPATH); LINTPATH = strdup(PATH); LINTFORVER = VER; LINTSTART = nowMs();
+}
+static void lintDone(int killed) {
+    close(LINTFD); LINTFD = -1; int st = 0; waitpid(LINTPID, &st, 0); LINTPID = 0;
+    if (killed || (WIFEXITED(st) && WEXITSTATUS(st) == 127)) return;   /* 늦음 · 실행기 없음 → 바꾸지 않음 */
+    LINTOUT = xrealloc(LINTOUT, LINTON + 1); LINTOUT[LINTON] = 0;
+    const char *rel = relPath(LINTPATH); int ln = 0; char msg[512] = "";
+    for (char *p = LINTOUT; p && *p; ) {   /* "✖ 경로:줄  글" — 이 파일의 첫 오류 */
+        char *e = strchr(p, '\n'); if (e) *e = 0;
+        if (!strncmp(p, "✖ ", 4)) { char *q = p + 4, *c = strchr(q, ':'); if (c) { size_t rl = (size_t)(c - q); int L = atoi(c + 1); if (L > 0 && rl == strlen(rel) && !strncmp(q, rel, rl)) { char *m = c + 1; while (*m >= '0' && *m <= '9') m++; while (*m == ' ') m++; ln = L; snprintf(msg, sizeof msg, "%s", m); break; } } }
+        p = e ? e + 1 : NULL;
+    }
+    for (int i = 0; i < NDOC; i++) {
+        const char *pp = i == CURD ? PATH : DOCS[i].path; if (!pp || strcmp(pp, LINTPATH)) continue;
+        if (i == CURD) { LINTLN = ln; LINTVER = LINTFORVER; snprintf(LINTMSG, sizeof LINTMSG, "%s", msg); redrawEditor(); }
+        else { DOCS[i].lintLn = ln; DOCS[i].lintVer = LINTFORVER; snprintf(DOCS[i].lintMsg, sizeof DOCS[i].lintMsg, "%s", msg); }
+    }
+}
+static void lintRead(void) {
+    for (;;) {
+        char tmp[4096]; ssize_t n = read(LINTFD, tmp, sizeof tmp);
+        if (n > 0) { if (LINTON + (size_t)n < (1 << 20)) { LINTOUT = xrealloc(LINTOUT, LINTON + (size_t)n + 1); memcpy(LINTOUT + LINTON, tmp, (size_t)n); LINTON += (size_t)n; } continue; }
+        if (n == 0) lintDone(0);
         return;
     }
 }
@@ -939,15 +994,19 @@ int main(int argc, char **argv) {
         if (!tFirst) { paintAll(); flush(); tFirst = nowMs() - t0; }
         flush();
         /* 잠: 커서 깜박임 (0.53 초) 까지만 · 그 사이에 X 이벤트나 게임 출력이 오면 바로 깸 */
-        double left = blinkAt + 530 - nowMs(); if (left < 0) left = 0;
-        fd_set rs; FD_ZERO(&rs); FD_SET(fd, &rs); int mx = fd; if (RUNFD >= 0) { FD_SET(RUNFD, &rs); if (RUNFD > mx) mx = RUNFD; }
+        if (LINTDUE && nowMs() >= LINTDUE && !LINTPID) lintStart();
+        if (LINTPID && nowMs() - LINTSTART > 10000) { kill(LINTPID, SIGKILL); lintDone(1); }   /* 10 초 넘으면 버림 */
+        double left = blinkAt + 530 - nowMs(); if (LINTDUE && LINTDUE - nowMs() < left) left = LINTDUE - nowMs(); if (left < 0) left = 0;
+        fd_set rs; FD_ZERO(&rs); FD_SET(fd, &rs); int mx = fd; if (RUNFD >= 0) { FD_SET(RUNFD, &rs); if (RUNFD > mx) mx = RUNFD; } if (LINTFD >= 0) { FD_SET(LINTFD, &rs); if (LINTFD > mx) mx = LINTFD; }
         struct timeval tv = { (long)(left / 1000), (long)((long)left % 1000) * 1000 };
         if (XPending(dpy)) continue;
         int r = select(mx + 1, &rs, NULL, NULL, &tv);
         if (r > 0 && RUNFD >= 0 && FD_ISSET(RUNFD, &rs)) runRead();
-        if (r == 0 && CURD >= 0) { BLINK = !BLINK; blinkAt = nowMs(); redrawLines(lineOf(CUR), lineOf(CUR)); }
+        if (r > 0 && LINTFD >= 0 && FD_ISSET(LINTFD, &rs)) lintRead();
+        if (r == 0 && CURD >= 0 && nowMs() - blinkAt >= 529) { BLINK = !BLINK; blinkAt = nowMs(); redrawLines(lineOf(CUR), lineOf(CUR)); }
     }
     if (RUNPID) kill(RUNPID, SIGTERM);
+    if (LINTPID) kill(LINTPID, SIGKILL);
     docOut(); for (int i = 0; i < NDOC; i++) if (DOCS[i].mod) fprintf(stderr, "저장하지 않은 바뀐 내용이 있습니다: %s\n", DOCS[i].path);
     return 0;
 }
