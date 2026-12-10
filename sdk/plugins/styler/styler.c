@@ -72,7 +72,7 @@ static wchar_t *HID[2][256]; static int NHID[2];
 typedef struct { wchar_t key[MAX_PATH], label[160]; int hidden; } AllItem; static AllItem ALL[MAXN]; static int NALL;   /* 지금 보기의 모든 노드 (숨긴 것도) */
 static wchar_t LIBHL[MAX_PATH]; static int LIBHLM = -1, HLON; static unsigned char HLN[MAXN];   /* 강조할 라이브러리 (프로젝트 = 경로 · 코드 = 별칭) · HLN = 1 쓰는 노드 · 2 그 라이브러리 */
 static HWND OPTW, OPTE, OPTL, OPTB; static RECT OPTBTN; static HBRUSH OPTBR;
-static wchar_t FOC[2][MAX_PATH];   /* 0.9.6a: 노드 우클릭 = 그 노드와 이어진 노드만 표시 (보기마다 · 키 = ALL.key) */
+static wchar_t FOC[2][MAX_PATH];   /* 노드 우클릭 = 그 노드와 이어진 노드 밖은 투명도 0.8 (위치 그대로 · 0.10.1 · 보기마다 · 키 = ALL.key) */
 static wchar_t *NKEY[MAXN];   /* 보이는 노드 → ALL 키 */
 static HWND SRCH; static WNDPROC OLDSRCH; static int FIND = -1; static HBRUSH SRCHBR;   /* 머리 줄 검색 창 · 찾은 노드 */
 static unsigned char REL[MAXN];   /* 마우스를 올린 노드와 이어진 노드 (연결 · Use) */
@@ -602,6 +602,17 @@ static void drawGroups(HDC dc) {   /* //styler.group = 이름 — 같은 이름�
         text(dc, FS, c, x0 - pd + S(8), y0 - pd - top, x1 - x0 + 2 * pd - S(16), top, N[i].grp, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
 }
+static unsigned char FON[MAXN]; static int FOCI = -1;   /* (0.10.1) 노드 우클릭: 위치는 그대로 · 그 노드와 바로 이어진 노드 밖은 투명도 0.8 (FON = 1 이어짐) */
+static int focOff(int i) { return FOCI >= 0 && !FON[i]; }
+static int focEdgeOff(int a, int b) { return FOCI >= 0 && a != FOCI && b != FOCI; }
+static void focDim(HDC dc, int y0) {   /* 이어지지 않은 상자 위에 바탕색을 80 % 로 덮음 (gdi32 GdiAlphaBlend) */
+    if (FOCI < 0) return;
+    HDC m = CreateCompatibleDC(dc); HBITMAP b = CreateCompatibleBitmap(dc, 1, 1); HGDIOBJ ob = SelectObject(m, b); SetPixel(m, 0, 0, C(JDH_C_BG));
+    BLENDFUNCTION bf = {AC_SRC_OVER, 0, 204, 0};
+    for (int i = 0; i < NN; i++) { if (!focOff(i)) continue; Node *n = &N[i]; int y = n->y + y0; if (n->y < -50000 || y > VIS1 || y + n->h < VIS0) continue;
+        GdiAlphaBlend(dc, n->x - 1, y - 1, n->w + 2, n->h + 2, m, 0, 0, 1, 1, bf); }
+    SelectObject(m, ob); DeleteObject(b); DeleteDC(m);
+}
 static int related(int e) { return HOV >= 0 && (E[e].a == HOV || E[e].b == HOV); }   /* HOV = 상자 · -1 = 없음 · -2 - i = Use 이름표 i */
 
 static void drawCode(HDC dc, int W) {
@@ -625,6 +636,7 @@ static void drawCode(HDC dc, int W) {
         Node *a = &N[E[e].a], *b = &N[E[e].b]; int lx = laneX0 + (e % 5) * S(5);
         COLORREF c = related(e) ? C(JDH_C_KEYWORD) : mixC(bg, dm, 55); int wd = related(e) ? S(2) : 1;
         if (HLON && !related(e) && !(HLN[E[e].a] && HLN[E[e].b])) c = mixC(bg, dm, 22);
+        if (focEdgeOff(E[e].a, E[e].b)) c = mixC(bg, c, 20);
         int ya = a->y + y0 + S(15) + (e % 3) * S(4), yb = b->y + y0 + S(15);
         line(dc, a->x + a->w, ya, lx, ya, c, PS_SOLID, wd); line(dc, lx, ya, lx, yb, c, PS_SOLID, wd); line(dc, lx, yb, b->x + b->w + S(5), yb, c, PS_SOLID, wd); arrowHead(dc, b->x + b->w + 1, yb, 1, c);
     }
@@ -681,6 +693,7 @@ static void drawCode(HDC dc, int W) {
             arrowHead(dc, xs, yb, 1, gc); if (lane < 4) lane++;
         }
     }
+    focDim(dc, y0);
 }
 static void drawProject(HDC dc, int W) {
     COLORREF bg = C(JDH_C_BG), pn = C(JDH_C_PANEL), tx = C(JDH_C_TEXT), dm = C(JDH_C_DIM), ln = C(JDH_C_LINE);
@@ -692,6 +705,7 @@ static void drawProject(HDC dc, int W) {
         COLORREF c = rel ? C(JDH_C_ACCENT) : mixC(bg, dm, 50); int wd = rel ? S(2) : 1;
         if (E[e].kind == 4) { c = rel ? C(JDH_C_STRING) : mixC(bg, C(JDH_C_STRING), 70); }   /* 변수를 퍼옴 = 노랑 */
         if (HLON && !rel) { c = mixC(bg, dm, 22); wd = 1; }   /* 라이브러리 강조 중: 나머지 줄은 흐리게 */
+        if (focEdgeOff(E[e].a, E[e].b)) c = mixC(bg, c, 20);
         int st = E[e].kind == 1 ? PS_DASH : E[e].kind == 2 ? PS_DOT : PS_SOLID;
         double ax = a->x + a->w / 2.0, ay = a->y + a->h / 2.0 + y0, bx = b->x + b->w / 2.0, by = b->y + b->h / 2.0 + y0, dx = bx - ax, dy = by - ay, L = sqrt(dx * dx + dy * dy); if (L < 1) continue;
         dx /= L; dy /= L; double x1, y1, x2, y2; boxExit(a, dx, dy, &x1, &y1); boxExit(b, -dx, -dy, &x2, &y2); y1 += y0; y2 += y0;
@@ -717,6 +731,7 @@ static void drawProject(HDC dc, int W) {
         wchar_t info[200]; _snwprintf(info, 200, T(L"INFO"), n->sig[0] ? n->sig : L"", n->sig[0] ? L"  " : L"", n->nlines, us, mn ? L"  main" : L"");
         text(dc, FS, ndm, n->x + S(12), y + S(26), n->w - S(18), S(18), info, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
+    focDim(dc, y0);
 }
 static void paintView(HDC dc0) {
     RECT r; GetClientRect(VW, &r); int W = r.right, Hh = r.bottom;
@@ -819,10 +834,11 @@ static void applyFilter(void) {   /* 지은 그림에서 숨긴 노드 · 검색
         for (int e = 0; e < NUE; e++) { if (UE[e].a == fi) fr[UE[e].b] = 1; else if (UE[e].b == fi) fr[UE[e].a] = 1; } }
     for (int i = 0; i < NN; i++) {
         AllItem *a = &ALL[i];
-        int keep = !a->hidden && hasI(a->label, FILTER) && (fi < 0 || fr[i]);
+        int keep = !a->hidden && hasI(a->label, FILTER);   /* (0.10.1) 우클릭은 거르지 않음 — 흐리게만 (focDim) */
         if (keep) NKEY[m] = a->key;
         map[i] = keep ? m : -1; if (keep) { if (m != i) N[m] = N[i]; m++; }
     }
+    FOCI = fi >= 0 ? map[fi] : -1; if (FOCI >= 0) for (int i = 0; i < NN; i++) if (map[i] >= 0) FON[map[i]] = fr[i];
     if (m == NN) return;
     int k = 0; for (int e = 0; e < NE; e++) { int a = map[E[e].a], b = map[E[e].b]; if (a >= 0 && b >= 0) { E[k] = E[e]; E[k].a = a; E[k].b = b; k++; } } NE = k;
     k = 0; for (int e = 0; e < NUE; e++) { int a = map[UE[e].a], b = map[UE[e].b]; if (a >= 0 && b >= 0) { UE[k].a = a; UE[k].b = b; k++; } } NUE = k;

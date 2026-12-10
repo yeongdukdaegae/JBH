@@ -37,8 +37,8 @@
   "FIND": "노드 찾기 (Ctrl+F)",
   "FIND_NONE": "Styler: '%ls' 노드가 없습니다",
   "FIND_NONE_HID": "Styler: '%ls' 노드가 없습니다 (숨긴 노드는 「표시」 → 「모두 표시」)",
-  "FOC_ON": "Styler: %ls 와 이어진 노드만 표시합니다 (다시 우클릭하면 모두)",
-  "FOC_OFF": "Styler: 모든 노드를 표시합니다",
+  "FOC_ON": "Styler: %ls 와 이어진 노드만 진하게 표시합니다 (다시 우클릭하면 모두)",
+  "FOC_OFF": "Styler: 모든 노드를 진하게 표시합니다",
   "SHOWN_ALL": "Styler: 모두 표시합니다",
   "NO_FILE": "Styler: %ls 파일을 찾지 못했습니다"
 }
