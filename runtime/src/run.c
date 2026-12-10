@@ -932,18 +932,28 @@ static void dbgPause(Node *st, Env *env) {
     pthread_mutex_unlock(&DBG_MU);
     gil_lock();
 }
-int seq(NodeList *l, int i, Env *env) {
-    for (; i < l->n; i++) {
+/* 문장마다 먼저 — 멈춤 (terminateThis) · 일시 정지 · 귀속 오브젝트의 차례 (컴파일된 몸통도 같은 것을 부름 · jbc_gate) */
+static inline int seqGate(Env *env) {
+    if (env->tk && env->tk->dead) return S_DEAD;
+    if (env->tk && env->tk->paused) {
+        while (env->tk->paused && !env->tk->dead) rt_wait_frame();
+        if (env->tk->dead) return S_DEAD;
+    }
+    if (RT_PAUSE && C.sync == 0) {   /* 일시 정지 — 다른 run · 화면은 그대로 (GIL 을 놓고 기다림) */
+        while (RT_PAUSE && !(env->tk && env->tk->dead)) rt_wait_frame();
         if (env->tk && env->tk->dead) return S_DEAD;
-        if (env->tk && env->tk->paused) {
-            while (env->tk->paused && !env->tk->dead) rt_wait_frame();
-            if (env->tk->dead) return S_DEAD;
-        }
-        if (RT_PAUSE && C.sync == 0) {   /* 일시 정지 — 다른 run · 화면은 그대로 (GIL 을 놓고 기다림) */
-            while (RT_PAUSE && !(env->tk && env->tk->dead)) rt_wait_frame();
-            if (env->tk && env->tk->dead) return S_DEAD;
-        }
-        if (C.sync == 0 && env_self(env)) { int g = gfx_seq_gate(env); if (g != S_OK) return g; }
+    }
+    if (C.sync == 0 && env_self(env)) { int g = gfx_seq_gate(env); if (g != S_OK) return g; }
+    return S_OK;
+}
+int jbc_gate(void *env) { return seqGate(env); }
+void *jbc_take(void *env) { return env_take(env); }
+void jbc_give(void *env) { env_give(env); }
+double jbc_perf(void) { return perf_now(); }
+int seq(NodeList *l, int i, Env *env) {
+    if (i == 0 && l->cb) { extern int jbc_body(int k, void *env); return jbc_body(l->cb - 1, env); }   /* 컴파일된 몸통 (cgen.c 2단계) — 함수 포인터가 아닌 직접 부르기 (wasm Asyncify 는 함수 포인터 안에서 멈추지 못함) */
+    for (; i < l->n; i++) {
+        { int g = seqGate(env); if (g != S_OK) return g; }
         if (RT_OPT.debug && C.sync == 0 && dbgHit(l->v[i], env)) dbgPause(l->v[i], env);   /* 디버거 (--debug 일 때만) */
         int r = exec(l->v[i], env);
         if (r == S_OK && C.sig) { r = C.sig; C.sig = 0; }   /* 식 안에서 부른 값 함수의 sendto · terminateThis · 귀속 해제 (문장 끝에서) */

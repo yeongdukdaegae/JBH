@@ -3,7 +3,9 @@ Added
 · Compound assignment: k += 1; · -= · *= · /= — variables · list items (l[2] += 10;) · matrix elements · object properties (obj.box.Xpos += 30;) · strings append with s += "!"; · the old k = k + 1; still works (no ++)
 · Count loop: loop [for (10)]{ } — repeat a set number of times (the count is read once · fractions dropped · 0 or less = no run) · break() · return() · combine with a time limit: loop [for (n)] for 3000{ }
 · Compiler (stage 1): jdh build exe · html · apk turn value functions that use only numbers (int · float · bit) into C and compile them with the engine — same results · error messages · lines as the interpreter · other functions stay interpreted · compiled code is not used if the code changed · --interp = off · ▶ · Emulator only with jdh run --compile (or JDH_COMPILE=1)
+· Compiler (stage 2): every run{ } and function body becomes C — if · loop · numeric var · assignments in C · command · string · list · object statements call the interpreter as is (same results · error lines) · numeric local variables become C variables · waits (wait · waitF) · multiple runs · HTML too · bodies with goTo · the debugger (--debug) stay interpreted
 Improved
+· Loops (inside run{ }): compiled, 30 million steps 1611 → 339 ms (Python 3: 2224 ms)
 · Value function calls: compiled, fib(32) 530 → 41 ms (EXE) · 3.4 → 0.56 s (HTML) · about 2× faster even without compiling (environments · variable slots are reused per call)
 · Built-in reference · autocomplete · Lite: += · loop [for (n)]
 · AI guide (docs/ai) renamed to IDE guide · regenerated for 0.10.0b (KefRame · PageJaw appendix)
