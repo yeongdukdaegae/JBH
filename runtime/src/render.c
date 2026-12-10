@@ -2443,7 +2443,12 @@ static int terStageStep(TerChunk *C) {   /* 1 = 다 올려 바꿔 끼움 */
 #endif
     if (C->tex && rtOK() && TER_FRAME - C->seen <= 2 && C->bres != r) { if (C->otex) texPut((SDL_Texture *)C->otex); C->otex = C->tex; C->fade0 = perf_now(); }   /* 해상도가 바뀌면 서서히 (terNewTex 와 같음) */
     else if (C->tex) texPut((SDL_Texture *)C->tex);
-    C->tex = C->ntex; C->ntex = NULL; if (cpuMip) SDL_SetTextureUserData((SDL_Texture *)C->tex, (void *)1); else MIP_DIRTY((SDL_Texture *)C->tex); C->bver = C->nver; C->bres = r; free(C->npx); C->npx = NULL; C->nrow = 0;
+    C->tex = C->ntex; C->ntex = NULL; 
+#ifndef JB_WASM
+    if (cpuMip) SDL_SetTextureUserData((SDL_Texture *)C->tex, (void *)1); else
+#endif
+    MIP_DIRTY((SDL_Texture *)C->tex);
+    C->bver = C->nver; C->bres = r; free(C->npx); C->npx = NULL; C->nrow = 0;
     return 1;
 }
 static SDL_Texture *terTex(Terra *T, TerChunk *C, int cx, int cz, int res) {
