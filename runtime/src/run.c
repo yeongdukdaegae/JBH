@@ -2002,7 +2002,15 @@ void jb_run(void) {
             double p1 = fst ? perf_now() : 0;
             gil_unlock();
             rt_frame_signal();   /* (0.10.1) 내보내기 (vsync 기다림) 전에 깨움 — run 이 다음 프레임을 계산하는 동안 GPU 는 화면을 냄 */
-            if (rd_is_open() && !fast) { double q0 = perf_now(); rd_present(); if (rms > 0 && perf_now() - q0 > 1 && nextFrame > perf_now()) nextFrame = perf_now(); }   /* vsync 가 실제로 기다렸으면 방금이 화면 갱신 — 다음 그림을 바로 시작 (다음 갱신까지 한 주기를 다 씀 · 다음 내보내기가 다시 갱신을 기다리므로 두 번 그리지 않음) */
+            if (rd_is_open() && !fast) { double q0 = perf_now(); rd_present(); double q1 = perf_now();
+                /* (0.10.1 · 사용자: 「그리기랑 화면 내기 겹치게」) vsync 가 박자를 잡는 동안 (jaw.setFps ≥ 모니터 주사율) 은 자체 시계로 쉬지 않고 내보내기가 돌아오면 바로 다음 그림
+                 *   — 자체 시계 (1000 / Hz) 와 실제 화면 갱신이 조금씩 어긋나 가끔 갱신을 놓치던 것 (159 ~ 163) · CPU 는 GPU 가 이 프레임을 그리는 동안 다음 프레임을 준비
+                 *   내보내기가 실제로 기다리지 않으면 (드라이버가 vsync 를 끔 등 · 간격이 주기의 0.8 배 아래) 예전처럼 시계로 · JDH_NOVSYNCLEAD=1 = 끔 */
+                static int vlOff = -1; static double lastP, emaP; if (vlOff < 0) vlOff = getenv("JDH_NOVSYNCLEAD") != NULL;
+                if (lastP > 0) { double dt = q1 - lastP; if (dt > 0 && dt < 100) emaP = emaP > 0 ? emaP * 0.9 + dt * 0.1 : dt; } lastP = q1;
+                int lead = !vlOff && rms > 0 && 1000.0 / RT_FPS <= rms * 1.02 && emaP > rms * 0.8;
+                if (lead) nextFrame = q1;
+                else if (rms > 0 && q1 - q0 > 1 && nextFrame > q1) nextFrame = q1; }   /* vsync 가 실제로 기다렸으면 방금이 화면 갱신 — 다음 그림을 바로 시작 (다음 갱신까지 한 주기를 다 씀 · 다음 내보내기가 다시 갱신을 기다리므로 두 번 그리지 않음) */
             if (fst) { fsPaint += p1 - p0; fsPres += perf_now() - p1; fsN++; }
             if (flr) fq = perf_now();
             rt_frame_settle(fast ? 1.5 : fmax(1, 1000.0 / RT_FPS));   /* 깨운 run 이 한 바퀴 돌 때까지 (최대 한 프레임) */

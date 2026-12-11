@@ -2651,7 +2651,7 @@ static Imp *impGet(const Model3 *md) {
 }
 static int impGpu(const Imp *I, const double *P, double hw, double ht, double yb, double ex, double ez, double u0, double u1, double li);
 static int impGpuM(const Imp *I, const double *M, const double *S, const double *B, const float *uv, double ls, double li);
-static M3 *IMP_M;   /* (0.10.1) 지금 그리는 물체 (칸 바뀜 섞기 상태) */
+static M3 *IMP_M; static double R3_NOW;   /* (0.10.1) 지금 그리는 물체 (칸 바뀜 섞기 상태) */
 #define IMP_FADE 250.0   /* ms */
 static void impDraw(const Imp *I, const double *P, const double *s, double ry, int al) {
     if (impOcta()) {   /* (0.10.1) 반구 팔면체: 모델 공간에서 눈 쪽 방향 → 가장 가까운 칸 · 판은 그 칸의 방향을 바라봄 (구운 그림과 같은 기하) */
@@ -2665,14 +2665,16 @@ static void impDraw(const Imp *I, const double *P, const double *s, double ry, i
         if (mm) { int nc = cj * IMP_G + ci, cc = mm->impC - 1;
             if (cc >= 0 && cc != nc) { double ec[3], en[3]; impOctDec((cc % IMP_G + 0.5) / IMP_G * 2 - 1, (cc / IMP_G + 0.5) / IMP_G * 2 - 1, ec); impOctDec((ci + 0.5) / IMP_G * 2 - 1, (cj + 0.5) / IMP_G * 2 - 1, en);
                 if (dot3(en, dm) < dot3(ec, dm) + 0.004) { ci = cc % IMP_G; cj = cc / IMP_G; nc = cc; }
-                else { mm->impP = (short)(cc + 1); mm->impT = perf_now(); } }
+                else { mm->impP = (short)(cc + 1); mm->impT = R3_NOW; } }
             mm->impC = (short)(nc + 1);
-            if (!nofade && GLON && T3_DF == 0 && mm->impP > 0 && mm->impP != mm->impC) { double el = perf_now() - mm->impT; if (el < IMP_FADE && el >= 0) { pc = mm->impP - 1; fq = el / IMP_FADE; } else mm->impP = 0; } }
+            if (!nofade && GLON && T3_DF == 0 && mm->impP > 0 && mm->impP != mm->impC) { double el = R3_NOW - mm->impT; if (el < IMP_FADE && el >= 0) { pc = mm->impP - 1; fq = el / IMP_FADE; } else mm->impP = 0; } }
         int cellI[2] = {ci, cj}, nPass = pc >= 0 ? 2 : 1; signed char df0 = T3_DF; int q = (int)fmin(15, fmax(1, floor(fq * 16)));
         for (int pass = 0; pass < nPass; pass++) {
         if (nPass == 2) { if (pass == 0) { ci = pc % IMP_G; cj = pc / IMP_G; T3_DF = (signed char)-q; } else { ci = cellI[0]; cj = cellI[1]; T3_DF = (signed char)q; } }
-        double e[3], ux[3], uy[3]; impOctDec((ci + 0.5) / IMP_G * 2 - 1, (cj + 0.5) / IMP_G * 2 - 1, e); impBasis(e, ux, uy);
-        double ew[3], uxw[3], uyw[3], *src[3] = {e, ux, uy}, *dst[3] = {ew, uxw, uyw};   /* 모델 → 세계 (y 축 +ry) */
+        static double CB[IMP_G * IMP_G][9]; static int cbOk;   /* (0.10.1) 칸마다 방향 · 오른쪽 · 위 (한 번만 셈 · 숲에서 나무 수천 그루마다 다시 세던 것) */
+        if (!cbOk) { for (int c = 0; c < IMP_G * IMP_G; c++) { impOctDec((c % IMP_G + 0.5) / IMP_G * 2 - 1, (c / IMP_G + 0.5) / IMP_G * 2 - 1, CB[c]); impBasis(CB[c], CB[c] + 3, CB[c] + 6); } cbOk = 1; }
+        const double *e = CB[cj * IMP_G + ci], *ux = e + 3, *uy = e + 6;
+        double ew[3], uxw[3], uyw[3]; const double *src[3] = {e, ux, uy}; double *dst[3] = {ew, uxw, uyw};   /* 모델 → 세계 (y 축 +ry) */
         for (int q = 0; q < 3; q++) { const double *a = src[q]; double *b = dst[q]; b[0] = a[0] * cy_ + a[2] * sy_; b[1] = a[1]; b[2] = -a[0] * sy_ + a[2] * cy_; }
         double sh = fmax(fabs(s[0]), fabs(s[2])), sv = fabs(s[1]), hw = I->rs * sh, hh = I->rs * fmax(sh, sv);
         double cw[3] = {P[0], cyW, P[2]}, d[3] = {cw[0] - C3E[0], cw[1] - C3E[1], cw[2] - C3E[2]}, z = dot3(d, C3F); if (z < NEAR3) return;
@@ -3265,7 +3267,8 @@ static int impGpuM(const Imp *I, const double *M, const double *S, const double 
         static double V[4][3] = {{-1, 0, 0}, {1, 0, 0}, {1, 1, 0}, {-1, 1, 0}}; static int T[2][3] = {{0, 1, 2}, {0, 2, 3}};
         static float UV[2][6] = {{0, 1, 1, 1, 1, 0}, {0, 1, 1, 0, 0, 0}}; static Part3 PT;
         PT.ntri = 2; PT.t = T; PT.uv = UV; IMPQ.nv = 4; IMPQ.v = V; IMPQ.np = 1; IMPQ.p = &PT; IMPQ.rad = 1.5; IMPQ.own = 1; }
-    MCe *e = mcGet(&IMPQ); if (!e || !e->n[0] || !e->buf[0]) return 0;
+    static MCe *eq; static long eqF = -1; if (eqF != TER_FRAME || !eq || eq->md != &IMPQ) { eq = mcGet(&IMPQ); eqF = TER_FRAME; }   /* (0.10.1) 판 버퍼는 프레임에 한 번만 찾음 */
+    MCe *e = eq; if (!e || !e->n[0] || !e->buf[0]) return 0;
     if (nRIT >= capRIT) { capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
     RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = e->buf[0]; R->n = e->n[0]; R->t = I->tex[0]; R->md = 1; R->cut = 1; R->df = T3_DF / 16.0f;   /* (0.10.1) 디더 섞기 (LOD · 칸 바뀜) 도 GPU 에서 */
     for (int q = 0; q < 9; q++) R->M[q] = (float)M[q];
@@ -3465,6 +3468,7 @@ static void render3dIn(DrawList *dl) {
     R3P[0] = perf_now() - r3p0; r3p0 = perf_now();
     int sgOn = sgFrame(dl, frNW, frNH);
     R3P[1] = perf_now() - r3p0; r3p0 = perf_now();
+    R3_NOW = perf_now();   /* (0.10.1) 프레임 시각 한 번 (물체마다 시계를 읽던 것 · 숲 나무 수천 그루) */
     static int ctOn = -1; if (ctOn < 0) ctOn = getenv("JDH_R3_STATS") != NULL; double ctT = ctOn ? perf_now() : 0; int ctC = 0;
     /* (0.10.1) 그릴 물체 번호 목록 (칸째 시야 밖은 뺌 · 순서는 그대로) — 수만 개를 돌며 건너뛰던 것을 볼 것만 */
     static int *VIS; static int capVIS; int nVIS = 0;
@@ -3504,7 +3508,7 @@ static void render3dIn(DrawList *dl) {
                 /* (0.10.1) 단계: 0 = 모델 그대로 · 1 = 가운데 (가지 · 잎 판 줄임) · 2 = 그림 (못 쓰면 가장 간단한 모델) — 둘레 ±10 % 는 지금 단계 그대로 (오락가락 않게)
                  *   GL: 단계가 바뀌면 LOD_FADE 동안 옛 단계와 새 단계를 서로 다른 화소에 나눠 그림 (디더 · 툭 바뀌지 않고 차츰 · 깊이는 둘 다 씀) */
                 double LPX = LOD_PX * LODK, IPX = IMP_PX * LODK;
-                int cur = m->lodCur ? m->lodCur - 1 : px >= LPX ? 0 : px >= IPX ? 1 : 2, tg = cur; double now = perf_now();
+                int cur = m->lodCur ? m->lodCur - 1 : px >= LPX ? 0 : px >= IPX ? 1 : 2, tg = cur; double now = R3_NOW;
                 if (cur == 0 && px < LPX * 0.9) tg = px < IPX * 0.9 ? 2 : 1;
                 else if (cur == 1) { if (px > LPX * 1.1) tg = 0; else if (px < IPX * 0.9) tg = 2; }
                 else if (cur == 2 && px > IPX * 1.1) tg = px > LPX * 1.1 ? 0 : 1;
