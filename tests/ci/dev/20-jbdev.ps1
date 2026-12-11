@@ -41,7 +41,7 @@ if (-not (Test-Path jbdev-shot.log)) { Write-Error '로그를 남기지 않았�
 Get-Content jbdev-shot.log -Encoding utf8
 $bad = 0
 foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
-if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=22 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=23 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac items=[1-9][0-9]* first=' -Quiet -Encoding utf8)) { Write-Host '✖ jaw. 자동완성 목록이 뜨지 않았습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac ctx var=9 exprstmt=0' -Quiet -Encoding utf8)) { Write-Host '✖ 자동완성이 앞에 쓴 것에 따라 제한되지 않았습니다 (var 뒤 = public + 형식 8 개 · 줄 가운데 = 문장 없음)'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac file lib=[1-9][0-9]* var=myScore/var top=run' -Quiet -Encoding utf8)) { Write-Host '✖ 자동완성: use objector 의 별칭 목록 · 파일 변수 (종류 var) · 블록 밖 run 이 다릅니다'; $bad++ }
