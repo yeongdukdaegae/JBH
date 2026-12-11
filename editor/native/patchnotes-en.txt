@@ -1,5 +1,6 @@
 0.10.1
 Added
+· GPU near plane: changes only in steps of two — shrinks at once, grows only after 90 frames (less front/back swapping of overlapping surfaces such as shorelines · JDH_NEARSTEP=0 = every frame)
 · Terrain around cave entrances: height · normal · carve values per cell are cached (recomputed only when terrain or caves change) instead of every frame (near the tunnel terrain 0.6 → 0.3 ms · up to 16 ms on first frames) · JDH_NOHOLECACHE=1 = every frame
 · Far tree pictures: when the viewing angle moves to another atlas cell, the old and new pictures are dither-blended over 0.25 s instead of snapping (switches only when the new cell is slightly closer, so it does not flicker at the border · GPU drawing · JDH_NOIMPFADE=1 = switch at once)
 · Far tree pictures: 1–2 texel holes between needles are filled with a neighbouring texel's colour when baking — they no longer look like see-through smudges from afar · texture detail kept (JDH_IMPHOLES=1 = off)
@@ -92,6 +93,7 @@ Added
 · glm.setGL: fixed the sawtooth line where water · translucent planes meet terrain (per-pixel hiding) · fog (oje.setExRender) is mixed per pixel (no blotchy textures · leaves · fewer draw calls) · far broadleaf trees drawn as several clumps
 · built-in manual Terra.jbl · autocomplete
 Fixed
+· Fixed translucent water suddenly flashing green: after drawing the terrain around cave entrances the "far grass colour" flag stayed on, so water planes and billboards drawn afterwards mixed in a garbage grass colour
 · Fixed on Windows: short rests between frames stretched to about 15 ms, locking light scenes (desert etc.) at 64 fps — now a high-resolution timer sleeps until 1 ms before the target and the rest is waited out by yielding (JDH_NOPSLEEP=1 = old)
 · Store (Windows): a crash in the middle of saving could lose the whole collection file
 · dis. screen commands (setDisplayColor · setVsync · setResol · waitF) now work in 3D (obJector) scenes — they used to stop with a Brothers Burst error (2D commands that create objects are still blocked)
