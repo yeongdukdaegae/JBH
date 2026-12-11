@@ -299,7 +299,7 @@ static HMODULE phPluginL(const wchar_t *idw) { char *id = w2u(idw); void *m = uP
 /* ---------- 어디서나 그리기 (cv*) ---------- */
 struct JdhCanvas { int x, y, w, h; };
 enum { CV_PANEL, CV_SIDE, CV_TAB };
-typedef struct { int kind, lw, lh, hover; char *title, icon[16]; JdhDrawFn draw; JdhInputFn input; void *ud; } CvWin;
+typedef struct { int kind, lw, lh, hover; char *title, icon[16]; JdhDrawFn draw; JdhInputFn input; void *ud; Window nat; int nx, ny, nw, nh, nmapped; } CvWin;   /* nat = cvNative 의 X 창 (게임 창을 끼울 곳) */
 static CvWin CVW[32]; static int NCVW, SIDESEL = -1, KFOCUS, CVBUSY, CVPEND, CVHOVER;   /* LEFTSEL = 왼쪽에 보이는 도구 창 (-1 = 프로젝트) · SIDESEL = 펼친 사이드바 · KFOCUS = 키를 받는 cv */
 enum { RSTW = 40, SIDEW_ = 320 };
 static int sideX0(void) { return SIDEMAXL == 2 ? STW : SIDEMAXL == 1 ? EX : W - RSTW - SIDEW_; }
@@ -332,6 +332,16 @@ static void cvPaintOne(int idx, int x, int y, int w, int h);
 static void cvRepaint(int idx);
 static int cvRect(int idx, int *x, int *y, int *w, int *h);
 static void phCvMax(int id, int on) { if (id < 1 || id > NCVW || CVW[id - 1].kind != CV_SIDE) return; if (on) SIDESEL = id - 1; SIDEMAXL = on == 2 ? 2 : on ? 1 : 0; paintAll(); }
+static void natSync(void) {   /* cvNative 창: 그 cv 가 보이면 그 자리 (cv 안 x y w h) 에 · 아니면 숨김 */
+    for (int i = 0; i < NCVW; i++) { CvWin *c = &CVW[i]; if (!c->nat) continue; int x, y, w, h, show = cvRect(i, &x, &y, &w, &h) && c->nw > 0 && c->nh > 0;
+        if (show) { int ww = c->nw < w - c->nx ? c->nw : w - c->nx, hh = c->nh < h - c->ny ? c->nh : h - c->ny; if (ww < 1 || hh < 1) show = 0; else { XMoveResizeWindow(dpy, c->nat, x + c->nx, y + c->ny, (unsigned)ww, (unsigned)hh); if (!c->nmapped) { XMapRaised(dpy, c->nat); c->nmapped = 1; } } }
+        if (!show && c->nmapped) { XUnmapWindow(dpy, c->nat); c->nmapped = 0; } }
+}
+static uintptr_t phCvNative(int id, int x, int y, int w, int h) {
+    if (id < 1 || id > NCVW || !dpy || !win) return 0; CvWin *c = &CVW[id - 1];
+    if (!c->nat) { c->nat = XCreateSimpleWindow(dpy, win, 0, 0, 16, 16, 0, 0, 0); if (!c->nat) return 0; XSelectInput(dpy, c->nat, 0); }
+    c->nx = x; c->ny = y; c->nw = w; c->nh = h; natSync(); XFlush(dpy); return (uintptr_t)c->nat;
+}
 static int phCvShown(int id) { int x, y, w, h; return id >= 1 && id <= NCVW && cvRect(id - 1, &x, &y, &w, &h); }
 static void phCvRedraw(int id) { if (id < 1 || id > NCVW) return; if (CVBUSY) { CVPEND |= 1; return; } cvRepaint(id - 1); }
 static void phCvFill(JdhCanvas *cv, int x, int y, int w, int h, JdhColor c) { if (!cv) return; fill(cv->x + x, cv->y + y, w, h, crPx(c)); }
@@ -605,7 +615,7 @@ static void plLoadAllL(void) {
     h->uFile = uFileL; h->uProject = uProjectL; h->uOpen = uOpenL; h->uComplete = uCompleteL; h->uDoc = uDocL; h->uOn = uOnL; h->uLang = uLangL; h->uTr = uTrL;
     h->uOption = uOptionL; h->uOptGet = uOptGetL; h->uSetting = uSettingL; h->uRunEnv = uRunEnvL; h->uTheme = uThemeL; h->uPlugin = uPluginL; h->uSym = uSymL;
     h->cvPanel = phCvPanel; h->cvSide = phCvSide; h->cvTab = phCvTab; h->cvShow = phCvShow; h->cvRedraw = phCvRedraw;
-    h->cvPoly = phCvPoly; h->cvRound = phCvRound; h->cvEllipse = phCvEllipse; h->cvAlpha = phCvAlpha; h->cvLineT = phCvLineT; h->cvClip = phCvClip; h->cvImage = phCvImage; h->cvScale = phCvScale; h->cvMax = phCvMax; h->cvShown = phCvShown; h->cvFont = phCvFont;
+    h->cvPoly = phCvPoly; h->cvRound = phCvRound; h->cvEllipse = phCvEllipse; h->cvAlpha = phCvAlpha; h->cvLineT = phCvLineT; h->cvClip = phCvClip; h->cvImage = phCvImage; h->cvScale = phCvScale; h->cvNative = phCvNative; h->cvMax = phCvMax; h->cvShown = phCvShown; h->cvFont = phCvFont;
     h->uTimer = uTimerL; h->uTimerStop = uTimerStopL; h->uMenu = uMenuL; h->uAsk = uAskL; h->uClipGet = uClipGetL; h->uClipSet = uClipSetL; h->uPickFile = uPickFileL;
     h->cvFill = phCvFill; h->cvFrame = phCvFrame; h->cvLine = phCvLine; h->cvText = phCvText; h->cvTextW = phCvTextW; h->cvLineH = phCvLineH;
     /* Win32 칸 (main · edit · logView · tree · panel · view · viewOn · key · paint · tabView · tabOpen · side · sideOn · sideShown · sideMax · below · belowOn) = NULL */

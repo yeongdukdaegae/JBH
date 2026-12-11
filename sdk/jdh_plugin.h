@@ -264,6 +264,7 @@ typedef struct JdhHost {
     void (*uPickFile)(int save, const char *title, const char *pattern, JdhAskFn fn, void *ud);   /* 파일 고르기 창 (pattern = "*.jb;*.txt" · NULL = 모두) → fn(고른 경로 · 취소 = NULL) */
     void (*cvMax)(int id, int on);             /* 사이드바 전체화면: 1 = 편집기 · 탭 자리를 덮음 · 2 = 프로젝트 창 · 디버그 로그까지 · 0 = 되돌림 */
     int  (*cvShown)(int id);                   /* 그 창이 지금 보이면 1 (도구 창 · 사이드바 = 펼쳐짐 · 탭 = 보는 탭) */
+    uintptr_t (*cvNative)(int id, int x, int y, int w, int h);   /* 그 창 안 (x, y, w, h) 에 OS 창을 둠 — 게임 창을 끼울 곳 (실행기의 JDH_RUN_EMBED) · Windows = HWND · 리눅스 = X11 Window · w <= 0 = 숨김 · 0 = 실패 */
 } JdhHost;
 /* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
  *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin (= 지금 판) 만 넣음 (최대 판은 필요할 때 직접) */

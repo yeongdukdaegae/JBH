@@ -4346,7 +4346,7 @@ static void *uPluginW(const char *id) { wchar_t *a = u8w(id); HMODULE m = phPlug
 static void *uSymW(void *mod, const char *name) { return mod && name ? (void *)GetProcAddress((HMODULE)mod, name) : NULL; }
 /* 어디서나 그리기 (cv*) */
 struct JdhCanvas { HDC dc; };
-typedef struct { HWND h; WNDPROC old; int kind, track; wchar_t hi; JdhDrawFn draw; JdhInputFn input; void *ud; } CvW;   /* kind 0 도구 창 · 1 사이드바 · 2 탭 */
+typedef struct { HWND h, nat; WNDPROC old; int kind, track; wchar_t hi; JdhDrawFn draw; JdhInputFn input; void *ud; } CvW;   /* nat = cvNative 창 */   /* kind 0 도구 창 · 1 사이드바 · 2 탭 */
 static CvW CVW[32]; static int NCVW;
 static int cvFind(HWND h) { for (int i = 0; i < NCVW; i++) if (CVW[i].h == h) return i; return -1; }
 typedef struct { int font, px; HFONT h; } CvF; static CvF CVF[32]; static int NCVF;   /* cvFont: (글꼴 · px) → HFONT */
@@ -4428,6 +4428,14 @@ static int cvShownW(int id) {
     if (c->kind == 2) { int v = CURD >= 0 ? plViewFor(CURD) : -1; return v >= 0 && PLV[v].h == c->h; }
     for (int k = 0; k < NPLP; k++) if (PLP[k].h == c->h) return PANON == k && !EXPL;
     return 0;
+}
+static LRESULT CALLBACK CvNatProc(HWND h, UINT m, WPARAM wp, LPARAM lp) { if (m == WM_ERASEBKGND) { RECT r; GetClientRect(h, &r); FillRect((HDC)wp, &r, (HBRUSH)GetStockObject(BLACK_BRUSH)); return 1; } return DefWindowProcW(h, m, wp, lp); }
+static uintptr_t cvNativeW(int id, int x, int y, int w, int h) {   /* 그 cv 창 안의 자식 창 (게임 창을 끼울 곳) */
+    if (id < 1 || id > NCVW) return 0; CvW *c = &CVW[id - 1];
+    if (!c->nat) { static int reg; HINSTANCE hi = GetModuleHandleW(NULL); if (!reg) { WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = CvNatProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = L"JBDevCvNative"; RegisterClassExW(&wc); reg = 1; }
+        c->nat = CreateWindowExW(0, L"JBDevCvNative", L"", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 10, 10, c->h, NULL, hi, NULL); if (!c->nat) return 0; }
+    if (w > 0 && h > 0) { MoveWindow(c->nat, x, y, w, h, TRUE); ShowWindow(c->nat, SW_SHOWNA); } else ShowWindow(c->nat, SW_HIDE);
+    return (uintptr_t)c->nat;
 }
 static void cvRedrawW(int id) { if (id >= 1 && id <= NCVW) InvalidateRect(CVW[id - 1].h, NULL, FALSE); }
 static void cvFillW(JdhCanvas *cv, int x, int y, int w, int h, JdhColor col) { if (!cv || w <= 0 || h <= 0) return; RECT r = { x, y, x + w, y + h }; SetDCBrushColor(cv->dc, (COLORREF)col); FillRect(cv->dc, &r, (HBRUSH)GetStockObject(DC_BRUSH)); }
@@ -4536,7 +4544,7 @@ static void plLoadAll(void) {
     HOST.uOption = uOptionW; HOST.uOptGet = uOptGetW; HOST.uSetting = uSettingW; HOST.uRunEnv = uRunEnvW; HOST.uTheme = uThemeW; HOST.uPlugin = uPluginW; HOST.uSym = uSymW;
     HOST.cvPanel = cvPanelW; HOST.cvSide = cvSideW; HOST.cvTab = cvTabW; HOST.cvShow = cvShowW; HOST.cvRedraw = cvRedrawW;
     HOST.cvFill = cvFillW; HOST.cvFrame = cvFrameW; HOST.cvLine = cvLineW; HOST.cvText = cvTextDraw; HOST.cvTextW = cvTextW_; HOST.cvLineH = cvLineHW;
-    HOST.cvPoly = cvPolyW; HOST.cvRound = cvRoundW; HOST.cvEllipse = cvEllipseW; HOST.cvAlpha = cvAlphaW; HOST.cvLineT = cvLineTW; HOST.cvClip = cvClipW; HOST.cvImage = cvImageW; HOST.cvScale = cvScaleW; HOST.cvMax = cvMaxW; HOST.cvShown = cvShownW; HOST.cvFont = cvFontW;
+    HOST.cvPoly = cvPolyW; HOST.cvRound = cvRoundW; HOST.cvEllipse = cvEllipseW; HOST.cvAlpha = cvAlphaW; HOST.cvLineT = cvLineTW; HOST.cvClip = cvClipW; HOST.cvImage = cvImageW; HOST.cvScale = cvScaleW; HOST.cvNative = cvNativeW; HOST.cvMax = cvMaxW; HOST.cvShown = cvShownW; HOST.cvFont = cvFontW;
     HOST.uTimer = uTimerW; HOST.uTimerStop = uTimerStopW; HOST.uMenu = uMenuW; HOST.uAsk = uAskW; HOST.uClipGet = uClipGetW; HOST.uClipSet = uClipSetW; HOST.uPickFile = uPickFileW;
     HOST.below = phBelow; HOST.belowOn = phBelowOn;   /* 폴더 아래 창 (0.9.7a) */   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
     plPrevFilter = SetUnhandledExceptionFilter(plCrashFilter);   /* (0.10.1) 플러그인이 멈추게 하면 다음에 열 때 끔 */

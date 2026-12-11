@@ -35,7 +35,7 @@
 #include "../../win/version.h"
 /* 플러그인 (jbdev_plug.c 가 채움) */
 static int CVDOC, LEFTSEL = -1, PTHEME = -1, THEMEFIRE, SIDEMAXL;   /* SIDEMAXL = 사이드바 전체화면 (1 편집기 · 2 + 프로젝트 · 로그) */
-static int plRightW(void); static void paintRight(void); static void cvStripIcons(void); static void cvPaintPanel(void); static void cvPaintTabNow(void); static void plButtonsPaint(int *bx, int by, int bh);
+static int plRightW(void); static void natSync(void); static void paintRight(void); static void cvStripIcons(void); static void cvPaintPanel(void); static void cvPaintTabNow(void); static void plButtonsPaint(int *bx, int by, int bh);
 static void plFire(int ev, const char *arg); static void plRunEnvApply(void); static void plAcAppend(void); static void plDocsTree(int *root); static int plCmdRun(int c); static int menuHidden(int cmd);
 static void plMenuCmds(void); static void plMenuPopup(void); static void plAskDone(const char *t); static void plMenuSettings(void); static void plMenuThemes(void); static void plSettingsWrite(FILE *f); static void plSettingsRead(const char *ln); static int plHasCmds(void);
 
@@ -718,7 +718,7 @@ static void acPaint(void);
 static void menuPaint(void); static void inPaint(void);
 static void overlays(void) { acPaint(); menuPaint(); inPaint(); }
 static void paintWelcome(void);
-static void paintAll(void) { if (!fb) return; if (WELCOME) { paintWelcome(); overlays(); return; } NHIT = 0; layout(); paintToolbar(); paintStrip(); paintTree(); paintTabs(); paintLog(); redrawEditor(); paintRight(); }
+static void paintAll(void) { if (!fb) return; if (WELCOME) { paintWelcome(); overlays(); return; } NHIT = 0; layout(); paintToolbar(); paintStrip(); paintTree(); paintTabs(); paintLog(); redrawEditor(); paintRight(); natSync(); }
 static void title(void) {
     if (!fb || !win) return;
     char t[700]; if (WELCOME || !PROJDIR) snprintf(t, sizeof t, "JawBreaker Dev. — (프로젝트 없음)"); else snprintf(t, sizeof t, "%sJawBreaker Dev. — %s · %s", MODIFIED ? "● " : "", PROJNAME ? PROJNAME : "", PATH ? baseName(PATH) : "새 파일");
