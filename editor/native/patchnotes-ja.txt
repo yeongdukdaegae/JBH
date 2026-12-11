@@ -1,5 +1,6 @@
 0.10.1
 追加
+· 使い終わった地形テクスチャは 4 フレーム後に再利用 — GPU が前のフレームでまだ描いているテクスチャをすぐ上書きしてドライバが待っていた途切れ (記録: GL 10 ~ 15 ms) · JDH_POOLAGE=0 = すぐ
 · dis.setFullscreen(bit) · oje.setFullscreen(bit): ゲームコードから全画面のオン · オフ (ウィンドウモードは Windows の合成のため 165 Hz で 157 ~ 162 にとどまる · 全画面は 165) · HTML はブラウザの全画面 · 汽車の例: F キー · FPS は 1 秒平均
 · 試験用 JDH_DWMFLUSH=1: ウィンドウモードで GL vsync の代わりに Windows の合成 (DWM) の拍子に合わせる (全画面はそのまま)
 · HTML も遠い木の選択を GPU で (WebGL2 · EXE と同じシェーダー計算)

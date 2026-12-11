@@ -1,5 +1,6 @@
 0.10.1
 Added
+· Released terrain textures are reused only after 4 frames — overwriting a texture the GPU was still drawing from the previous frame made the driver wait (log: GL 10–15 ms) · JDH_POOLAGE=0 = immediately
 · dis.setFullscreen(bit) · oje.setFullscreen(bit): fullscreen on · off from game code (windowed mode stays at 157–162 on 165 Hz because of Windows composition · fullscreen reaches 165) · HTML uses browser fullscreen · train example: F key · FPS averaged over 1 s
 · Test switch JDH_DWMFLUSH=1: in windowed mode, sync to the Windows compositor (DWM) instead of GL vsync (fullscreen unchanged)
 · HTML also selects far trees on the GPU (WebGL2 · same shader math as the EXE)
