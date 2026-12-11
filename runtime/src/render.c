@@ -2605,6 +2605,7 @@ static Imp *impGet(const Model3 *md) {
     I->tex[1] = impMakeTex(a1, AW / 2, IMP_C / 2); I->tex[2] = impMakeTex(a2, AW / 4, IMP_C / 4); free(a1); free(a2); free(A);
     I->ok = I->tex[0] && I->tex[1] && I->tex[2]; return I->ok ? I : NULL;
 }
+static int impGpu(const Imp *I, const double *P, double hw, double ht, double yb, double ex, double ez, double u0, double u1, double li);
 static void impDraw(const Imp *I, const double *P, const double *s, double ry, int al) {
     double ex = C3E[0] - P[0], ez = C3E[2] - P[2], el = hypot(ex, ez); if (el < 1e-9) return; ex /= el; ez /= el;
     double cy = cos(ry), sy = sin(ry), mx = ex * cy - ez * sy, mz = ex * sy + ez * cy, a = atan2(mx, mz); int k = ((int)floor(a / (2 * M_PI / IMP_N) + 0.5) % IMP_N + IMP_N) % IMP_N;
@@ -2614,6 +2615,7 @@ static void impDraw(const Imp *I, const double *P, const double *s, double ry, i
     double nn[3] = {ex * 0.55, 0.83, ez * 0.55}, li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)); li = fmin(1.3, li / 0.78);
     SDL_Color col = {(Uint8)fmin(255, 255 * li), (Uint8)fmin(255, 255 * li), (Uint8)fmin(255, 255 * li), (Uint8)al};
     double u0 = (k * IMP_C + 0.5) / (double)(IMP_C * IMP_N), u1 = ((k + 1) * IMP_C - 0.5) / (double)(IMP_C * IMP_N);
+    if (al >= 255 && impGpu(I, P, hw, ht, yb, ex, ez, u0, u1, li)) return;   /* (0.10.1) GPU 에 올려 둔 판 하나를 같은 그림끼리 한 번에 (CPU 투영 · 흘려 보내기 없음) */
     double p0[3] = {P[0] - R[0] * hw, yb, P[2] - R[2] * hw}, p1[3] = {P[0] + R[0] * hw, yb, P[2] + R[2] * hw}, p2[3] = {p1[0], yb + ht, p1[2]}, p3[3] = {p0[0], yb + ht, p0[2]};
     CV v0 = terCV(p0, u0, 0.995), v1 = terCV(p1, u1, 0.995), v2 = terCV(p2, u1, 0.005), v3 = terCV(p3, u0, 0.005);
     T3_SM = 0; T3_IMG = NULL; T3_FR = 2; T3_YMAX = (float)(yb + ht);
@@ -3145,6 +3147,30 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
     double d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}, zf = dot3(d, C3F) + md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))); if (zf > RZMAX) RZMAX = zf;
     { double dn = sqrt(dot3(d, d)) - md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))); if (dn < RZMIN) RZMIN = dn; }   /* 가까운 면 (구 표면까지 거리) */
     if (nRHO >= capRHO) { capRHO = capRHO ? capRHO * 2 : 256; RHO = jb_realloc(RHO, sizeof(RHOe) * capRHO); } RHO[nRHO].o = o; RHO[nRHO].md = md; nRHO++; RT_NM++;
+    return 1;
+}
+/* (0.10.1 · 사용자: 「먼 나무 GPU 로 한 번에 그리기」) 먼 나무 그림 (impostor) = GPU 에 한 번 올린 판 (네모 하나) + 오브젝트마다 자리 · 크기 · 방향 · 아틀라스 칸만
+ *   붙박이 모델 (md 1) 과 같은 길 → 같은 그림 (아틀라스) 끼리 인스턴스로 한 번에 그림 · 빛 = 예전 impDraw 와 같은 값 (하늘빛 자리로 맞춤) · 반투명 · 빛 오브젝트 · 기본 그리기는 예전 길 · JDH_NOIMPGPU=1 끔 */
+static Model3 IMPQ;
+static int impGpu(const Imp *I, const double *P, double hw, double ht, double yb, double ex, double ez, double u0, double u1, double li) {
+    static int off = -1; if (off < 0) off = getenv("JDH_NOIMPGPU") != NULL;
+    if (off || !rtOK() || nOLV || OJE_RMODE || T3_DF != 0) return 0;
+    if (!IMPQ.nv) {   /* 판: x −1 ~ 1 · y 0 ~ 1 · +Z 를 바라봄 (앞면 반시계) */
+        static double V[4][3] = {{-1, 0, 0}, {1, 0, 0}, {1, 1, 0}, {-1, 1, 0}}; static int T[2][3] = {{0, 1, 2}, {0, 2, 3}};
+        static float UV[2][6] = {{0, 1, 1, 1, 1, 0}, {0, 1, 1, 0, 0, 0}}; static Part3 PT;
+        PT.ntri = 2; PT.t = T; PT.uv = UV; IMPQ.nv = 4; IMPQ.v = V; IMPQ.np = 1; IMPQ.p = &PT; IMPQ.rad = 1.5; IMPQ.own = 1; }
+    MCe *e = mcGet(&IMPQ); if (!e || !e->n[0] || !e->buf[0]) return 0;
+    if (nRIT >= capRIT) { capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
+    RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = e->buf[0]; R->n = e->n[0]; R->t = I->tex[0]; R->md = 1; R->cut = 1;
+    double M[9] = {ez, 0, -ex, 0, 1, 0, ex, 0, ez};   /* 열 = 판의 x (오른쪽) · y (위) · z (눈 쪽) */
+    for (int q = 0; q < 9; q++) R->M[q] = (float)M[q];
+    R->S[0] = (float)hw; R->S[1] = (float)ht; R->S[2] = 1; R->P[0] = (float)P[0]; R->P[1] = (float)yb; R->P[2] = (float)P[2];
+    double ls = CAM3.amb + (1 - CAM3.amb) * fmax(0, ex * CAM3.light[0] + ez * CAM3.light[2]);   /* 셰이더가 판 법선 (눈 쪽) 으로 셈하는 빛 → 하늘빛 자리로 예전 값에 맞춤 */
+    double want = fmin(1.3, li); R->sky = (float)(ls > 0.01 ? want / ls : want);
+    R->col[0] = R->col[1] = R->col[2] = 1; R->col[3] = 1;
+    R->uv[0] = (float)u0; R->uv[1] = (float)(u1 - u0); R->uv[2] = 0.005f; R->uv[3] = 0.99f;
+    double d[3] = {P[0] - C3E[0], yb + ht / 2 - C3E[1], P[2] - C3E[2]}, rr = fmax(hw, ht), zf = dot3(d, C3F) + rr; if (zf > RZMAX) RZMAX = zf;
+    { double dn = sqrt(dot3(d, d)) - rr; if (dn < RZMIN) RZMIN = dn; }
     return 1;
 }
 static int rhoPick(double px, double py, const Hit3 *best, Hit3 *out) {   /* 붙박이 모델: 누른 자리의 가장 앞 앞면 삼각형 (render3dIn 과 같은 셈) */
