@@ -1,6 +1,7 @@
-// Terra — 地形の内蔵ライブラリ (obJector のサブライブラリ · 読み取り専用の説明書) · 高さ + レイヤーテクスチャ · jook 衝突 (0.10.1)
+// Terra — 地形の内蔵ライブラリ (jook のサブライブラリ — obJector → jook → Terra · 読み取り専用の説明書) · 高さ + レイヤーテクスチャ · jook 衝突 (0.10.1)
 //   Use obJector call oje;
-//   Use Terra call tra;          (先に obJector を Use · 3D のみ · Lite にはありません)
+//   Use jook call jook;
+//   Use Terra call tra;          (先に obJector · jook を Use · 3D のみ · Lite にはありません)
 //
 // ── 作成 (pos = 地形ボックスの中心 · サイズ [幅, 高さ, 奥行き] · 同じ id で再び呼ぶと作り直します) ──
 //   tra.setTerrain(pos, [w, h, d], "id", "height.png");          グレー画像 = 高さ (黒 = 底 · 白 = 最上) · 8 · 16 ビット · 画像サイズ = グリッド (上限を超えると縮小)

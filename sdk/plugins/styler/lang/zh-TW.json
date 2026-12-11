@@ -37,8 +37,8 @@
   "FIND": "尋找節點 (Ctrl+F)",
   "FIND_NONE": "Styler: 沒有名為 '%ls' 的節點",
   "FIND_NONE_HID": "Styler: 沒有名為 '%ls' 的節點 (隱藏的節點: 「顯示」→「全部顯示」)",
-  "FOC_ON": "Styler: 只顯示與 %ls 相連的節點 (再次右鍵按一下顯示全部)",
-  "FOC_OFF": "Styler: 顯示全部節點",
+  "FOC_ON": "Styler: 僅突出顯示與 %ls 相連的節點 (再次右鍵按一下恢復全部)",
+  "FOC_OFF": "Styler: 全部節點正常顯示",
   "SHOWN_ALL": "Styler: 全部顯示",
   "NO_FILE": "Styler: 找不到檔案 %ls"
 }

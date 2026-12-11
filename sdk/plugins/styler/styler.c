@@ -56,8 +56,8 @@ typedef struct { int a, b, kind; } Edge;                                  /* kin
 #define MAXN 400
 #define MAXR 3000
 #define MAXE 1200
-static Node N[MAXN]; static int NN;
-static Row R[MAXR]; static int NR;
+static Node *N; static int NN;   /* (0.10.1) N · R · ALL = 처음 그릴 때 잡음 (전에는 정적 2.6 MB 가 Styler 를 켜기만 해도 개인 메모리로 잡힘) */
+static Row *R; static int NR;
 static Edge E[MAXE]; static int NE;
 static wchar_t LIBS[24][48], LIBP[24][MAX_PATH]; static int NLIB; static RECT CHIP[24];   /* 코드: Use 한 라이브러리 (LIBP = Use "경로" 의 경로) · 이름표 자리 */
 static wchar_t HEAD[160], NOTE[200];
@@ -69,10 +69,11 @@ typedef struct { int a, b; } UEdge; static UEdge UE[MAXE]; static int NUE;  /* �
 /* 표시 설정 (머리 줄 오른쪽 구석 「표시」 · 0.9.5a · 사용자): 검색 = 이름이 맞는 노드만 · 체크를 풀면 숨김 (이번 실행 동안만) · 라이브러리 우클릭 = 그걸 쓰는 것만 강조 */
 static wchar_t FILTER[64];
 static wchar_t *HID[2][256]; static int NHID[2];
-typedef struct { wchar_t key[MAX_PATH], label[160]; int hidden; } AllItem; static AllItem ALL[MAXN]; static int NALL;   /* 지금 보기의 모든 노드 (숨긴 것도) */
+typedef struct { wchar_t key[MAX_PATH], label[160]; int hidden; } AllItem; static AllItem *ALL; static int NALL;
+static void stEnsure(void) { if (!N) N = calloc(MAXN, sizeof *N); if (!R) R = calloc(MAXR, sizeof *R); if (!ALL) ALL = calloc(MAXN, sizeof *ALL); }   /* 지금 보기의 모든 노드 (숨긴 것도) */
 static wchar_t LIBHL[MAX_PATH]; static int LIBHLM = -1, HLON; static unsigned char HLN[MAXN];   /* 강조할 라이브러리 (프로젝트 = 경로 · 코드 = 별칭) · HLN = 1 쓰는 노드 · 2 그 라이브러리 */
 static HWND OPTW, OPTE, OPTL, OPTB; static RECT OPTBTN; static HBRUSH OPTBR;
-static wchar_t FOC[2][MAX_PATH];   /* 0.9.6a: 노드 우클릭 = 그 노드와 이어진 노드만 표시 (보기마다 · 키 = ALL.key) */
+static wchar_t FOC[2][MAX_PATH];   /* 노드 우클릭 = 그 노드와 이어진 노드 밖은 투명도 0.8 (위치 그대로 · 0.10.1 · 보기마다 · 키 = ALL.key) */
 static wchar_t *NKEY[MAXN];   /* 보이는 노드 → ALL 키 */
 static HWND SRCH; static WNDPROC OLDSRCH; static int FIND = -1; static HBRUSH SRCHBR;   /* 머리 줄 검색 창 · 찾은 노드 */
 static unsigned char REL[MAXN];   /* 마우스를 올린 노드와 이어진 노드 (연결 · Use) */
@@ -205,13 +206,14 @@ static int groupAt(const wchar_t *s, wchar_t *o) {   /* //styler.group = 이름 
 static int indentOf(const wchar_t *s) { int n = 0; for (; *s == L' ' || *s == L'\t'; s++) n += *s == L'\t' ? 4 : 1; return n; }
 
 static void buildCode(void) {
+    stEnsure();
     NN = NR = NE = NLIB = NUE = NEXT_ = 0; HEAD[0] = NOTE[0] = 0;
     const wchar_t *path = H->file(); int lang = langOf(path);
     if (!path[0]) { wcscpy(NOTE, T(L"NO_TAB")); return; }
     { const wchar_t *b = wcsrchr(path, L'\\'); wcsncpy(HEAD, b ? b + 1 : path, 159); }
     if (lang < 0) { wcscpy(NOTE, T(L"NO_KIND")); return; }
     wchar_t *t = H->text(); if (!t) return;
-    static wchar_t *L[20000]; int n = splitLines(t, L, 20000);
+    static wchar_t **L; if (!L) L = malloc(20000 * sizeof *L); int n = splitLines(t, L, 20000);
     static wchar_t c[1024], name[64], sig[160], fl[96];
     int cur = -1, depth = 0, bodyDepth = 0, pyInd = -1, blockCom = 0;
     static unsigned char GT[20000]; memset(GT, 0, n);   /* goTo(숫자) 가 가리키는 줄 — 흐름 줄이 아니어도 카드에 보임 (화살표 끝) */
@@ -340,6 +342,7 @@ static int fileByRel(const wchar_t *base, const wchar_t *rel) {   /* base 폴더
 }
 static void dirOf(const wchar_t *p, wchar_t *o) { wcsncpy(o, p, MAX_PATH - 1); o[MAX_PATH - 1] = 0; wchar_t *s = wcsrchr(o, L'\\'); if (s) *s = 0; }
 static void buildProject(void) {
+    stEnsure();
     NN = NR = NE = NLIB = NUE = 0; HEAD[0] = NOTE[0] = 0;
     const wchar_t *pr = H->project(); if (!pr[0]) { wcscpy(NOTE, T(L"NO_PROJECT")); return; }
     wcsncpy(ROOT, pr, MAX_PATH - 1); RL = (int)wcslen(ROOT); while (RL && ROOT[RL - 1] == L'\\') ROOT[--RL] = 0;
@@ -357,7 +360,7 @@ static void buildProject(void) {
     static wchar_t c[1024];
     for (int i = 0; i < NN; i++) {
         int lang = langOf(N[i].path); wchar_t *t = readW(N[i].path); if (!t) continue;
-        static wchar_t *L[20000]; int n = splitLines(t, L, 20000); N[i].nlines = n;
+        static wchar_t **L; if (!L) L = malloc(20000 * sizeof *L); int n = splitLines(t, L, 20000); N[i].nlines = n;
         for (int k = 0; k < n; k++) {
             if (!N[i].grp[0]) groupAt(L[k], N[i].grp);   /* 묶음 (0.9.5a) */
             codeOnly(L[k], c, 1024, lang == 2); const wchar_t *p = skipWs(c);
@@ -380,7 +383,7 @@ static void buildProject(void) {
     for (int i = 0; i < NN; i++) {
         int lang = langOf(N[i].path); wchar_t *t = readW(N[i].path); if (!t) continue;
         wchar_t dir[MAX_PATH]; dirOf(N[i].path, dir);
-        static wchar_t *L[20000]; int n = splitLines(t, L, 20000);
+        static wchar_t **L; if (!L) L = malloc(20000 * sizeof *L); int n = splitLines(t, L, 20000);
         for (int k = 0; k < n; k++) {
             codeOnly(L[k], c, 1024, lang == 2); const wchar_t *p = skipWs(c); wchar_t q[MAX_PATH];
             if (lang == 0) {
@@ -511,7 +514,24 @@ static void placeProject(int W) {   /* 0.9.5a (사용자): main 을 가운데에
               for (int yy = by - r; yy <= by + r; yy++) for (int xx = bx - r; xx <= bx + r; xx++) {
                   if (abs(xx - bx) != r && abs(yy - by) != r) continue; int used = 0; for (int q = 0; q < k; q++) if (gx[q] == xx && gy[q] == yy) { used = 1; break; } if (used) continue;
                   double ddx = (xx - tx) * cw / (double)chh, ddy = yy - ty, dd = ddx * ddx + ddy * ddy; if (dd < bd) { bd = dd; fx = xx; fy = yy; } }
-          gx[k] = fx; gy[k] = fy; PX[i] = fx; PY[i] = fy; PS[i] = 1; N[i].x = fx * cw - bw / 2; N[i].y = fy * chh - bh / 2; } }
+          gx[k] = fx; gy[k] = fy; PX[i] = fx; PY[i] = fy; PS[i] = 1; N[i].x = fx * cw - bw / 2; N[i].y = fy * chh - bh / 2; }
+      /* (0.10.1 · 사용자: 멀리 떨어진 상자로 화면을 가로지르는 긴 줄) 다듬기: 부모만이 아니라 이어진 모든 상자 (부르기 · setup · 변수 …) 와의 거리 합이 줄면
+         그 이웃들 가운데에 가장 가까운 빈 칸으로 옮김 — 몇 번 되풀이 · main 은 그대로 */
+      for (int it = 0; it < 6; it++) { int moved = 0;
+          for (int k = 0; k < nk; k++) { int i = ord[k]; if (i == ctr) continue; double sx = 0, sy = 0; int nn = 0;
+              for (int e = 0; e < NE; e++) { int o = E[e].a == i ? E[e].b : E[e].b == i ? E[e].a : -1; if (o < 0 || o == i || !PS[o]) continue; sx += PX[o]; sy += PY[o]; nn++; }
+              if (!nn) continue;
+              double tx = sx / nn, ty = sy / nn;
+              #define EDGESUM(X, Y) ({ double t_ = 0; for (int e = 0; e < NE; e++) { int o = E[e].a == i ? E[e].b : E[e].b == i ? E[e].a : -1; if (o < 0 || o == i || !PS[o]) continue; double ddx = ((X) - PX[o]) * (double)cw / chh, ddy = (Y) - PY[o]; t_ += sqrt(ddx * ddx + ddy * ddy); } t_; })
+              double cur = EDGESUM(PX[i], PY[i]);
+              int bx = (int)floor(tx + 0.5), by = (int)floor(ty + 0.5), fx = PX[i], fy = PY[i]; double best = cur - 0.5;
+              for (int r = 0; r < 12; r++) for (int yy = by - r; yy <= by + r; yy++) for (int xx = bx - r; xx <= bx + r; xx++) {
+                  if (abs(xx - bx) != r && abs(yy - by) != r) continue; int used = 0; for (int q = 0; q < nk; q++) if (gx[q] == xx && gy[q] == yy) { used = 1; break; } if (used) continue;
+                  double c = EDGESUM(xx, yy); if (c < best) { best = c; fx = xx; fy = yy; } }
+              #undef EDGESUM
+              if (fx != PX[i] || fy != PY[i]) { gx[k] = fx; gy[k] = fy; PX[i] = fx; PY[i] = fy; moved++; } }
+          if (!moved) break; }
+      for (int k = 0; k < nk; k++) { int i = ord[k]; N[i].x = PX[i] * cw - bw / 2; N[i].y = PY[i] * chh - bh / 2; } }
     int minX = 0, maxX = 0, maxY = 0, any = 0;
     for (int i = 0; i < NN; i++) if (N[i].y > -50000) { if (!any || N[i].x < minX) minX = N[i].x; if (!any || N[i].x + bw > maxX) maxX = N[i].x + bw; if (!any || N[i].y + bh > maxY) maxY = N[i].y + bh; any = 1; }
     if (!any) { minX = -S(300); maxX = S(300); maxY = 0; }
@@ -602,6 +622,17 @@ static void drawGroups(HDC dc) {   /* //styler.group = 이름 — 같은 이름�
         text(dc, FS, c, x0 - pd + S(8), y0 - pd - top, x1 - x0 + 2 * pd - S(16), top, N[i].grp, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
 }
+static unsigned char FON[MAXN]; static int FOCI = -1;   /* (0.10.1) 노드 우클릭: 위치는 그대로 · 그 노드와 바로 이어진 노드 밖은 투명도 0.8 (FON = 1 이어짐) */
+static int focOff(int i) { return FOCI >= 0 && !FON[i]; }
+static int focEdgeOff(int a, int b) { return FOCI >= 0 && a != FOCI && b != FOCI; }
+static void focDim(HDC dc, int y0) {   /* 이어지지 않은 상자 위에 바탕색을 80 % 로 덮음 (gdi32 GdiAlphaBlend) */
+    if (FOCI < 0) return;
+    HDC m = CreateCompatibleDC(dc); HBITMAP b = CreateCompatibleBitmap(dc, 1, 1); HGDIOBJ ob = SelectObject(m, b); SetPixel(m, 0, 0, C(JDH_C_BG));
+    BLENDFUNCTION bf = {AC_SRC_OVER, 0, 204, 0};
+    for (int i = 0; i < NN; i++) { if (!focOff(i)) continue; Node *n = &N[i]; int y = n->y + y0; if (n->y < -50000 || y > VIS1 || y + n->h < VIS0) continue;
+        GdiAlphaBlend(dc, n->x - 1, y - 1, n->w + 2, n->h + 2, m, 0, 0, 1, 1, bf); }
+    SelectObject(m, ob); DeleteObject(b); DeleteDC(m);
+}
 static int related(int e) { return HOV >= 0 && (E[e].a == HOV || E[e].b == HOV); }   /* HOV = 상자 · -1 = 없음 · -2 - i = Use 이름표 i */
 
 static void drawCode(HDC dc, int W) {
@@ -625,6 +656,7 @@ static void drawCode(HDC dc, int W) {
         Node *a = &N[E[e].a], *b = &N[E[e].b]; int lx = laneX0 + (e % 5) * S(5);
         COLORREF c = related(e) ? C(JDH_C_KEYWORD) : mixC(bg, dm, 55); int wd = related(e) ? S(2) : 1;
         if (HLON && !related(e) && !(HLN[E[e].a] && HLN[E[e].b])) c = mixC(bg, dm, 22);
+        if (focEdgeOff(E[e].a, E[e].b)) c = mixC(bg, c, 20);
         int ya = a->y + y0 + S(15) + (e % 3) * S(4), yb = b->y + y0 + S(15);
         line(dc, a->x + a->w, ya, lx, ya, c, PS_SOLID, wd); line(dc, lx, ya, lx, yb, c, PS_SOLID, wd); line(dc, lx, yb, b->x + b->w + S(5), yb, c, PS_SOLID, wd); arrowHead(dc, b->x + b->w + 1, yb, 1, c);
     }
@@ -681,6 +713,7 @@ static void drawCode(HDC dc, int W) {
             arrowHead(dc, xs, yb, 1, gc); if (lane < 4) lane++;
         }
     }
+    focDim(dc, y0);
 }
 static void drawProject(HDC dc, int W) {
     COLORREF bg = C(JDH_C_BG), pn = C(JDH_C_PANEL), tx = C(JDH_C_TEXT), dm = C(JDH_C_DIM), ln = C(JDH_C_LINE);
@@ -692,6 +725,7 @@ static void drawProject(HDC dc, int W) {
         COLORREF c = rel ? C(JDH_C_ACCENT) : mixC(bg, dm, 50); int wd = rel ? S(2) : 1;
         if (E[e].kind == 4) { c = rel ? C(JDH_C_STRING) : mixC(bg, C(JDH_C_STRING), 70); }   /* 변수를 퍼옴 = 노랑 */
         if (HLON && !rel) { c = mixC(bg, dm, 22); wd = 1; }   /* 라이브러리 강조 중: 나머지 줄은 흐리게 */
+        if (focEdgeOff(E[e].a, E[e].b)) c = mixC(bg, c, 20);
         int st = E[e].kind == 1 ? PS_DASH : E[e].kind == 2 ? PS_DOT : PS_SOLID;
         double ax = a->x + a->w / 2.0, ay = a->y + a->h / 2.0 + y0, bx = b->x + b->w / 2.0, by = b->y + b->h / 2.0 + y0, dx = bx - ax, dy = by - ay, L = sqrt(dx * dx + dy * dy); if (L < 1) continue;
         dx /= L; dy /= L; double x1, y1, x2, y2; boxExit(a, dx, dy, &x1, &y1); boxExit(b, -dx, -dy, &x2, &y2); y1 += y0; y2 += y0;
@@ -717,6 +751,7 @@ static void drawProject(HDC dc, int W) {
         wchar_t info[200]; _snwprintf(info, 200, T(L"INFO"), n->sig[0] ? n->sig : L"", n->sig[0] ? L"  " : L"", n->nlines, us, mn ? L"  main" : L"");
         text(dc, FS, ndm, n->x + S(12), y + S(26), n->w - S(18), S(18), info, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
+    focDim(dc, y0);
 }
 static void paintView(HDC dc0) {
     RECT r; GetClientRect(VW, &r); int W = r.right, Hh = r.bottom;
@@ -819,10 +854,11 @@ static void applyFilter(void) {   /* 지은 그림에서 숨긴 노드 · 검색
         for (int e = 0; e < NUE; e++) { if (UE[e].a == fi) fr[UE[e].b] = 1; else if (UE[e].b == fi) fr[UE[e].a] = 1; } }
     for (int i = 0; i < NN; i++) {
         AllItem *a = &ALL[i];
-        int keep = !a->hidden && hasI(a->label, FILTER) && (fi < 0 || fr[i]);
+        int keep = !a->hidden && hasI(a->label, FILTER);   /* (0.10.1) 우클릭은 거르지 않음 — 흐리게만 (focDim) */
         if (keep) NKEY[m] = a->key;
         map[i] = keep ? m : -1; if (keep) { if (m != i) N[m] = N[i]; m++; }
     }
+    FOCI = fi >= 0 ? map[fi] : -1; if (FOCI >= 0) for (int i = 0; i < NN; i++) if (map[i] >= 0) FON[map[i]] = fr[i];
     if (m == NN) return;
     int k = 0; for (int e = 0; e < NE; e++) { int a = map[E[e].a], b = map[E[e].b]; if (a >= 0 && b >= 0) { E[k] = E[e]; E[k].a = a; E[k].b = b; k++; } } NE = k;
     k = 0; for (int e = 0; e < NUE; e++) { int a = map[UE[e].a], b = map[UE[e].b]; if (a >= 0 && b >= 0) { UE[k].a = a; UE[k].b = b; k++; } } NUE = k;
@@ -832,7 +868,7 @@ static void hlCompute(void) {   /* 우클릭한 라이브러리를 쓰는 노드
     memset(HLN, 0, sizeof HLN); HLON = 0; if (!LIBHL[0] || LIBHLM != MODE) return;
     if (MODE == 1) { int L = -1; for (int i = 0; i < NN; i++) if (!_wcsicmp(N[i].path, LIBHL)) L = i; if (L < 0) return;
         HLON = 1; HLN[L] = 2; for (int e = 0; e < NUE; e++) if (UE[e].b == L) HLN[UE[e].a] = 1; return; }
-    wchar_t *t = H->text(); if (!t) return; static wchar_t *Ls[20000]; int n = splitLines(t, Ls, 20000); size_t al = wcslen(LIBHL); static wchar_t c[1024]; int py = langOf(H->file()) == 2;
+    wchar_t *t = H->text(); if (!t) return; static wchar_t **Ls; if (!Ls) Ls = malloc(20000 * sizeof *Ls); int n = splitLines(t, Ls, 20000); size_t al = wcslen(LIBHL); static wchar_t c[1024]; int py = langOf(H->file()) == 2;
     HLON = 1;
     for (int i = 0; i < NN; i++) for (int k = N[i].line; k <= N[i].end && k < n && !HLN[i]; k++) { codeOnly(Ls[k], c, 1024, py);
         for (const wchar_t *q = c; (q = wcsstr(q, LIBHL)); q += al) if ((q == c || (!isId(q[-1]) && q[-1] != L'.')) && q[al] == L'.') { HLN[i] = 1; break; } }
@@ -854,7 +890,7 @@ static int hitNode(int x0, int y0) { int x = (int)((x0 + LEFT) / Z), y = (int)((
     if (MODE == 0) for (int i = 0; i < NR; i++) if (R[i].ext >= 0 && x >= R[i].xr.left && x < R[i].xr.right && y >= R[i].xr.top && y < R[i].xr.bottom) return -100000 - i;   /* 바깥 파일 경로 (밑줄) */
     for (int i = 0; i < NN; i++) if (N[i].y > -50000 && x >= N[i].x && x < N[i].x + N[i].w && y >= N[i].y && y < N[i].y + N[i].h) return i; return -1; }
 static void goLine(int ln) {   /* 지금 글에서 그 줄의 처음으로 (도식을 지은 뒤 글이 바뀌었을 수 있어 줄 위치만 다시 셈) */
-    wchar_t *t = H->text(); if (!t) return; static wchar_t *L[20000]; splitLines(t, L, 20000); H->free(t);
+    wchar_t *t = H->text(); if (!t) return; static wchar_t **L; if (!L) L = malloc(20000 * sizeof *L); splitLines(t, L, 20000); H->free(t);
     if (ln < 0 || !NLINE) return; if (ln >= NLINE) ln = NLINE - 1;
     int p = LSTART[ln];
     /* 그 줄이 편집기 가운데에 오게 바로 옮김 (순간이동) — 먼저 굴리고 고름 (고를 때 줄 번호 칸도 다시 그려짐) */
@@ -873,7 +909,7 @@ static void libOpenRec(const wchar_t *dir, const wchar_t *id, wchar_t *out, int 
     do { if (f.cFileName[0] == L'.') continue; wchar_t full[MAX_PATH]; _snwprintf(full, MAX_PATH, L"%ls\\%ls", dir, f.cFileName); full[MAX_PATH - 1] = 0;
         if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { if (_wcsicmp(f.cFileName, L"build") && _wcsicmp(f.cFileName, L"node_modules")) libOpenRec(full, id, out, lvl + 1); continue; }
         size_t L = wcslen(f.cFileName); if (L < 4 || _wcsicmp(f.cFileName + L - 4, L".jbl")) continue;
-        wchar_t *t = readW(full); if (!t) continue; static wchar_t *Ls[20000]; int n = splitLines(t, Ls, 20000); static wchar_t c[1024];
+        wchar_t *t = readW(full); if (!t) continue; static wchar_t **Ls; if (!Ls) Ls = malloc(20000 * sizeof *Ls); int n = splitLines(t, Ls, 20000); static wchar_t c[1024];
         for (int k = 0; k < n && !out[0]; k++) { codeOnly(Ls[k], c, 1024, 0); const wchar_t *p = skipWs(c); if (!startsW(p, L"Lib")) continue; p = skipWs(p + 3); if (!startsW(p, L"id")) continue; p = skipWs(p + 2);
             size_t m = wcslen(id); if (!wcsncmp(p, id, m) && !isId(p[m])) wcscpy(out, full); }
         free(t);

@@ -39,6 +39,7 @@ run{
     var float call d = obj.ball.Ypos - g;
     if [d > 0.8 && d < 1.3]{ print("ter ball landed"); }
     if [d <= 0.8 || d >= 1.3]{ print("ter ball off " + d); }
+    if [d <= 0.8 || d >= 1.3]{ print("ter diag n=" + n + " still=" + still + " ball=" + obj.ball.Xpos + "," + obj.ball.Ypos + "," + obj.ball.Zpos + " ground=" + g); }   // (0.10.1) Windows CI 에서만 떨어지는 까닭을 보려고
     print("ter end");
     jaw.terminate();
 }

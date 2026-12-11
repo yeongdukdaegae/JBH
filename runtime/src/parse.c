@@ -233,8 +233,9 @@ static Node *fieldChain(Node *x) {
     }
     return x;
 }
+static void dblName(Tok *t) { if (t->t == T_TYPE && t->raw[0]) { t->t = T_ID; t->v = jb_in(t->raw); } }   /* (0.10.1) 식 · 문장 머리에는 형식이 오지 않음 → 형식 낱말 = 이름 (lex.c 가 raw 를 남긴 것 · data 는 빼냄) */
 static Node *primary(void) {
-    Tok *t = T();
+    Tok *t = T(); dblName(t);
     if (t->t == T_TYPE && !strcmp(t->v, "data") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".")) return dataRef(N_DPART, t);
     if (t->t == T_INT || t->t == T_FLOAT) { S->p++; Node *n = N(N_NUM, t->line); n->num = t->num; n->isFloat = t->t == T_FLOAT; snprintf(n->raw, sizeof n->raw, "%s", t->raw); return n; }
     if (t->t == T_STR) { S->p++; return strNode(t); }
@@ -496,7 +497,7 @@ static Node *cmpVal(int start, int line) {   /* S->p = 연산자 자리 · start
     return binN(op, cur, e, line);
 }
 static Node *stmt(void) {
-    Tok *t = T();
+    Tok *t = T(); if (TK(1)->t == T_OP) dblName(t);   /* 문장 머리: double = 3; · double(…); 은 이름 · int x 같은 실수는 원래 안내 그대로 */
     if (t->t == T_KW) {
         if (!strcmp(t->v, "var")) return varDecl(0);
         if (!strcmp(t->v, "if")) return ifStmt();
@@ -686,11 +687,18 @@ static Node *top(void) {
         int sc = !strcmp(TK(2)->v, "BelongScene");
         E("%s 는 이제 경로 없이 run{ } 안에 씁니다 — 귀속시킬 파일의 run{ } 안에 %s.%s(\"%s\"); (그 파일 전체가 귀속됨)", TK(2)->v, t->v, TK(2)->v, sc ? "장면" : "id");
     }
+    if (!S->isLib && t->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && !strcmp(TK(2)->v, "setMaxCore")) return stmt();   /* (0.10.1) jaw.setMaxCore(n); 은 변수 자리 (Use 와 run 사이) 에 씀 */
     if (t->t == T_KW) {
         if (!strcmp(t->v, "Use") || !strcmp(t->v, "use")) return useStmt();
         if (!strcmp(t->v, "var")) return varDecl(1);
         if (!strcmp(t->v, "Lib")) { if (!S->isLib) E("Lib 헤더는 라이브러리(.jbl) 파일에서만 쓸 수 있습니다"); return libHeader(); }
-        if (!strcmp(t->v, "run")) { if (S->isLib) E("run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다"); S->p++; Node *n = N(N_RUN, t->line); n->body = block(); return n; }
+        if (!strcmp(t->v, "run")) { if (S->isLib) E("run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다"); S->p++; Node *n = N(N_RUN, t->line);
+            /* (0.10.1) run setCore(n){ } · run setMultiCore([a, b, …]){ } — 이 run 을 그 코어 (0 부터) 에 묶음 → 몸통 맨 앞에 숨은 명령 (__runCore · __runCores) 을 넣음 (실행기 · 컴파일러 · 디버거가 같은 길) */
+            const char *cm = NULL; Node *ca = NULL; int cl = t->line;
+            if ((LW("setCore") || LW("setMultiCore")) && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) { cm = LW("setCore") ? "__runCore" : "__runCores"; cl = T()->line; S->p++; opx("("); ca = expr(); opx(")"); }
+            n->body = block();
+            if (cm) { Node *c = callN(cl, NULL, cm); nl_push(&c->args, ca); nl_push(&n->body, NULL); memmove(n->body.v + 1, n->body.v, sizeof(Node *) * (n->body.n - 1)); n->body.v[0] = c; }
+            return n; }
         if (!strcmp(t->v, "func")) return funcDef();   /* .jb 의 func = 그 파일 안에서 부름 · 귀속된 오브젝트의 메서드 (hero.iceTea()) */
     }
     if (!S->isLib) E("코드는 run{ ... } 안에 써야 실행됩니다 (파일 최상위에는 Use, var, func, Type, run 만 쓸 수 있습니다)");

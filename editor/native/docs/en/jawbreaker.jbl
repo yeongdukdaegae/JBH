@@ -12,6 +12,8 @@
 //   jbs 1              (first line, required)
 //   name = Name
 //   main = main.jb     ▶ the file Run starts
+//   icon = art/icon.png  (optional) icon of EXE · HTML · APK builds — a PNG or ICO inside the project folder
+//                      without it: icon.ico (EXE) · icon.png (HTML · APK) · else the default icon
 //
 // ── Code files (.jb) ───────────────────
 //   Use jawbreaker call jaw;     use a library id under an alias
@@ -20,6 +22,8 @@
 //                                · no value at declaration → set it in run with name = value;
 //                                · the same declaration in another file is the same variable (same type)
 //   run{ ... }                   code runs only inside run! Several run blocks run at the same time
+//   run setCore(n){ ... }        run this block pinned to core n (from 0) — outside the PC's cores: a log line and automatic placement · HTML and Lite do not pin (plain run)
+//   run setMultiCore([a, b, …]){ ... }  run this block only on the chosen cores — numbers outside the PC's cores (or not numbers) are dropped with a log line · none left, or -1 in the list = automatic
 //                                (top-level vars are shared · use wait to order them ·
 //                                 terminate or an error in one run stops them all)
 //
@@ -67,7 +71,7 @@
 //   return(value)         in a value-returning function: return that value and leave (see Libraries)
 //
 // ── Syntax ─────────────────────────────
-//   var type call name;          types: int float string bit  (matrix · list below)
+//   var type call name;          types: int float string bit  (matrix · list below) · double = same as float
 //   name = value;
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
 //                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
@@ -227,10 +231,11 @@
 //   jaw.nowYear · jaw.nowMonth · jaw.nowDate   year · month (1 – 12) · day (1 – 31) → int
 //   jaw.nowDay                      day of the week → int (0 Sun · 1 Mon · 2 Tue · 3 Wed · 4 Thu · 5 Fri · 6 Sat)
 //   jaw.nowHour · jaw.nowMinute · jaw.nowSecond · jaw.nowMilli   hour (0 – 23) · minute · second · millisecond (0 – 999) → int
-//   jaw.nowTime                     seconds since 1970-01-01 UTC → float (fraction = milliseconds · for timing)
+//   jaw.nowTime                     seconds since 1970-01-01 UTC → float (fraction = below a second · EXE · HTML: smooth down to microseconds · for timing)
 //   jaw.nowUtc                      the UTC offset in use (hours) → float — at first this computer's time zone (Korea = 9 · exported HTML · APK use the browser's)
 //   jaw.timeSetUtc(hours);          from then on nowYear ~ nowSecond · nowDay are UTC+hours (-14 ~ 14 · 9 = Korea · 5.5 = India · nowTime · nowMilli unchanged)
 //   jaw.setFps(n);                frames per second (1 – 1000 · default 60) — drawing, oje.waitF / frame waits and click checks all follow it · above the monitor refresh rate (e.g. 165 Hz) it stops at the refresh rate · movement timed with jaw.now stays the same at any rate
+//   jaw.setMaxCore(n);            (variable position only = between Use and run) maximum number of cores the engine splits work across (main thread included) — split work: terrain texture baking · Fluwery liquid steps · liquid surface meshing · the first optix shadow pass · other commands and run blocks are placed by the OS automatically — 0 = automatic (the PC's cores · up to 8) · more than the PC has = the PC's core count · HTML is always 1
 //                                   · a client can send its jaw.nowUtc to the server so times are stamped in that person's zone
 //   read fresh every time · works inside strings too: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("text");          puts text on the clipboard (EXE · HTML · APK)
@@ -241,6 +246,7 @@
 //   jaw.setInput("");              replaces the input line (usually "" to clear) · resets inputDone — after Enter nothing more is taken until this is called
 //                                   · Ctrl+V paste · Ctrl+C copy the line · e.g. if [jaw.inputDone == 1]{ print(jaw.inputText); jaw.setInput(""); }
 //   jaw.Lang                       the player's language → string — ko · en · ja · zh-CN · zh-TW · others the first part (fr · de …) · e.g. if [jaw.Lang == "ko"]{ print("안녕"); }
+//   jaw.maxCore                    number of cores in use now → int (the value set with jaw.setMaxCore · the chosen count when automatic)
 //   e.g. if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("weekend"); }
 //
 // ── Network · servers · web APIs → Zerver.jbl (Use Zerver call zer;)

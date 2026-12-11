@@ -76,12 +76,14 @@ jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · deBug 로 띄
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 일부러 오류를 냄 (deBug 로 띄운 파일이면 그 id 에 남음)
 jawbreaker	timeSetUtc	builtin	(시간)	timeSetUtc($0);	jawbreaker · jaw.now… 를 UTC+시간 으로 (-14 ~ 14 · 9 = 한국)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 초당 프레임 (1 ~ 1000 · 기본 60 · 모니터 주사율까지)
+jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · 최대 코어 수 (Use 와 run 사이에만 · 0 = 자동 · PC 코어보다 크면 PC 코어 수)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · 클립보드에 글자를 넣음
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 클립보드의 글자 (없으면 "")
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 글자 입력 켜기 (휴대폰 = 화면 키보드)
 jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · 입력 줄을 바꿈 · inputDone 을 0 으로
 jawbreaker	inputText	var	string	inputText	jawbreaker · 친 글자 (조합 중 포함)
 jawbreaker	Lang	var	string	Lang	jawbreaker · 게임을 켠 사람의 언어 (ko · en · ja · zh-CN · zh-TW …)
+jawbreaker	maxCore	var	int	maxCore	jawbreaker · 지금 쓰는 코어 수
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · Enter 를 누르면 1
 jawbreaker	keyClick	builtin	(string 키)	keyClick("$0");	jawbreaker · 그 키를 톡 누른 것처럼 (1 프레임)
 jawbreaker	keyPush	builtin	(string 키)	keyPush("$0");	jawbreaker · 그 키를 누른 채로 둔 것처럼 (keyRlse 까지)

@@ -107,7 +107,7 @@ $fm = cmd /c "dist\bin\jdh.exe run FluMode < NUL 2>&1"; $fm
 foreach ($e in @('flm count 1280 particle', 'flm float 1 sink 1', 'flm pour 1 stop 1 none 0', 'flm hmode height 792', 'flm height float 1 sink 1 wave 1', 'flm hpour 1 stop 1', 'flm visual visual still 1 1', 'flm auto 1 keep 1 1', 'flm ok')) { if ($fm -notcontains $e) { Write-Host "✖ 없음 (Fluwery 방식): $e"; $bad++ } }
 dist\bin\jdh.exe new project FluNoLib > $null; Copy-Item tests\fixtures\flu-nolib-main.jb FluNoLib\main.jb -Force
 $fn = cmd /c "dist\bin\jdh.exe check FluNoLib 2>&1"; $fn
-if (-not $LASTEXITCODE -or -not ($fn -match 'Fluwery 는 지금은 obJector')) { Write-Host '✖ obJector 없이 Fluwery 가 검사 오류가 아닙니다'; $bad++ }
+if (-not $LASTEXITCODE -or -not ($fn -match 'Fluwery 는 jook \(obJector 하위\)')) { Write-Host '✖ obJector 없이 Fluwery 가 검사 오류가 아닙니다'; $bad++ }
 # SteamFunk (기체 · 격자 연기): 2D 연기가 올라가 뚜껑 밑에 모임 · 터뜨림이 가벼운 상자만 밂 · 흩어짐 · 3D 같은 것 · 틀린 칸 / 없는 기체 = 그 줄 오류 · DisPlayer/obJector 없이 = 검사 오류
 dist\bin\jdh.exe new project SfkGame > $null; Copy-Item tests\fixtures\sfk-main.jb SfkGame\main.jb -Force; Copy-Item tests\fixtures\sfk-bad.jb, tests\fixtures\sfk-bad2.jb SfkGame\ -Force
 $so = cmd /c "dist\bin\jdh.exe run SfkGame < NUL 2>&1"; $so
