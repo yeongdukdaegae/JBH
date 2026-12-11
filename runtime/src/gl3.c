@@ -8,6 +8,7 @@
 #include "rt.h"
 #include "gl3.h"
 #include <SDL_opengl.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stddef.h>
