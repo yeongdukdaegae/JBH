@@ -342,6 +342,25 @@ static uintptr_t phCvNative(int id, int x, int y, int w, int h) {
     if (!c->nat) { c->nat = XCreateSimpleWindow(dpy, win, 0, 0, 16, 16, 0, 0, 0); if (!c->nat) return 0; XSelectInput(dpy, c->nat, 0); }
     c->nx = x; c->ny = y; c->nw = w; c->nh = h; natSync(); XFlush(dpy); return (uintptr_t)c->nat;
 }
+typedef struct { pid_t pid; int fd, used; char *out; size_t n, cap; JdhSpawnFn fn; void *ud; } LSp;
+static LSp LSP[16];
+static int uSpawnL(const char *const *argv, const char *cwd, JdhSpawnFn fn, void *ud) {
+    if (!argv || !argv[0]) return 0; int k = -1; for (int i = 0; i < 16; i++) if (!LSP[i].used) { k = i; break; } if (k < 0) return 0;
+    int pf[2]; if (pipe(pf)) return 0; pid_t pid = fork();
+    if (pid == 0) { setpgid(0, 0); int nul = open("/dev/null", O_RDONLY); if (nul >= 0) dup2(nul, 0); dup2(pf[1], 1); dup2(pf[1], 2); close(pf[0]); close(pf[1]); if (cwd && *cwd && chdir(cwd)) _exit(127); execvp(argv[0], (char *const *)argv); _exit(127); }
+    close(pf[1]); if (pid < 0) { close(pf[0]); return 0; }
+    fcntl(pf[0], F_SETFL, O_NONBLOCK); LSP[k] = (LSp){ pid, pf[0], 1, NULL, 0, 0, fn, ud }; return k + 1;
+}
+static void uSpawnKillL(int id) { if (id >= 1 && id <= 16 && LSP[id - 1].used && LSP[id - 1].pid > 0) kill(-LSP[id - 1].pid, SIGKILL); }
+static void plSpawnFds(fd_set *rs, int *mx) { for (int i = 0; i < 16; i++) if (LSP[i].used) { FD_SET(LSP[i].fd, rs); if (LSP[i].fd > *mx) *mx = LSP[i].fd; } }
+static void plSpawnRead(fd_set *rs) {   /* 출력을 모으고 · 끝나면 fn (UI 스레드) */
+    for (int i = 0; i < 16; i++) { LSp *p = &LSP[i]; if (!p->used || !FD_ISSET(p->fd, rs)) continue; char b[4096]; ssize_t n;
+        while ((n = read(p->fd, b, sizeof b)) > 0) { if (p->n + (size_t)n + 1 > p->cap) { p->cap = (p->n + (size_t)n + 1) * 2; if (p->cap > (1 << 17)) { size_t keep = 1 << 16; if (p->n > keep) { memmove(p->out, p->out + p->n - keep, keep); p->n = keep; } p->cap = keep + (size_t)n + 4096; } p->out = xrealloc(p->out, p->cap); } memcpy(p->out + p->n, b, (size_t)n); p->n += (size_t)n; }
+        if (n == 0) { close(p->fd); int st = 0; waitpid(p->pid, &st, 0); int code = WIFEXITED(st) ? WEXITSTATUS(st) : -2; if (code == 127) code = -1;
+            if (p->out) p->out[p->n] = 0; JdhSpawnFn fn = p->fn; void *ud = p->ud; char *o = p->out; memset(p, 0, sizeof *p); if (fn) fn(code, o ? o : "", ud); free(o); if (CVPEND) { CVPEND = 0; paintAll(); } } }
+}
+static const char *uJdhPathL(void) { return JDHBIN; }
+static const char *uConfigDirL(void) { static char d[4200]; if (!d[0]) { cfgPath(d, sizeof d, "x"); char *sl = strrchr(d, '/'); if (sl) *sl = 0; } return d; }
 static int phCvShown(int id) { int x, y, w, h; return id >= 1 && id <= NCVW && cvRect(id - 1, &x, &y, &w, &h); }
 static void phCvRedraw(int id) { if (id < 1 || id > NCVW) return; if (CVBUSY) { CVPEND |= 1; return; } cvRepaint(id - 1); }
 static void phCvFill(JdhCanvas *cv, int x, int y, int w, int h, JdhColor c) { if (!cv) return; fill(cv->x + x, cv->y + y, w, h, crPx(c)); }
@@ -615,7 +634,7 @@ static void plLoadAllL(void) {
     h->uFile = uFileL; h->uProject = uProjectL; h->uOpen = uOpenL; h->uComplete = uCompleteL; h->uDoc = uDocL; h->uOn = uOnL; h->uLang = uLangL; h->uTr = uTrL;
     h->uOption = uOptionL; h->uOptGet = uOptGetL; h->uSetting = uSettingL; h->uRunEnv = uRunEnvL; h->uTheme = uThemeL; h->uPlugin = uPluginL; h->uSym = uSymL;
     h->cvPanel = phCvPanel; h->cvSide = phCvSide; h->cvTab = phCvTab; h->cvShow = phCvShow; h->cvRedraw = phCvRedraw;
-    h->cvPoly = phCvPoly; h->cvRound = phCvRound; h->cvEllipse = phCvEllipse; h->cvAlpha = phCvAlpha; h->cvLineT = phCvLineT; h->cvClip = phCvClip; h->cvImage = phCvImage; h->cvScale = phCvScale; h->cvNative = phCvNative; h->cvMax = phCvMax; h->cvShown = phCvShown; h->cvFont = phCvFont;
+    h->cvPoly = phCvPoly; h->cvRound = phCvRound; h->cvEllipse = phCvEllipse; h->cvAlpha = phCvAlpha; h->cvLineT = phCvLineT; h->cvClip = phCvClip; h->cvImage = phCvImage; h->cvScale = phCvScale; h->uSpawn = uSpawnL; h->uSpawnKill = uSpawnKillL; h->uJdhPath = uJdhPathL; h->uConfigDir = uConfigDirL; h->cvNative = phCvNative; h->cvMax = phCvMax; h->cvShown = phCvShown; h->cvFont = phCvFont;
     h->uTimer = uTimerL; h->uTimerStop = uTimerStopL; h->uMenu = uMenuL; h->uAsk = uAskL; h->uClipGet = uClipGetL; h->uClipSet = uClipSetL; h->uPickFile = uPickFileL;
     h->cvFill = phCvFill; h->cvFrame = phCvFrame; h->cvLine = phCvLine; h->cvText = phCvText; h->cvTextW = phCvTextW; h->cvLineH = phCvLineH;
     /* Win32 칸 (main · edit · logView · tree · panel · view · viewOn · key · paint · tabView · tabOpen · side · sideOn · sideShown · sideMax · below · belowOn) = NULL */

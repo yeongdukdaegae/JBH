@@ -134,6 +134,7 @@ typedef int  (*JdhInputFn)(const JdhInput *in, void *ud);           /* 1 = 다�
 typedef void (*JdhEvFnU)(int ev, const char *arg, void *ud);       /* OS 공통 사건 (arg = UTF-8) */
 typedef void (*JdhPickFn)(int index, void *ud);                     /* uMenu: 고른 줄 번호 (0 부터 · 구분선 빼고 · 안 고름 = -1) */
 typedef void (*JdhAskFn)(const char *text, void *ud);               /* uAsk: 적은 글 (UTF-8 · 취소 = NULL) */
+typedef void (*JdhSpawnFn)(int code, const char *out, void *ud);    /* uSpawn: 끝남 — 종료 코드 (못 띄움 = -1 · 끊음 = -2) · 출력 (UTF-8 · 끝 64 KB) */
 
 typedef struct JdhHost {
     int api;                       /* JDH_PLUGIN_API */
@@ -265,6 +266,10 @@ typedef struct JdhHost {
     void (*cvMax)(int id, int on);             /* 사이드바 전체화면: 1 = 편집기 · 탭 자리를 덮음 · 2 = 프로젝트 창 · 디버그 로그까지 · 0 = 되돌림 */
     int  (*cvShown)(int id);                   /* 그 창이 지금 보이면 1 (도구 창 · 사이드바 = 펼쳐짐 · 탭 = 보는 탭) */
     uintptr_t (*cvNative)(int id, int x, int y, int w, int h);   /* 그 창 안 (x, y, w, h) 에 OS 창을 둠 — 게임 창을 끼울 곳 (실행기의 JDH_RUN_EMBED) · Windows = HWND · 리눅스 = X11 Window · w <= 0 = 숨김 · 0 = 실패 */
+    int  (*uSpawn)(const char *const *argv, const char *cwd, JdhSpawnFn fn, void *ud);   /* 프로그램을 뒤에서 실행 (창 없이 · 출력을 모음 · 끝나면 UI 스레드에서 fn) · argv[0] = 실행 파일 · 번호 (0 = 실패) */
+    void (*uSpawnKill)(int id);                /* 끊음 (그 프로그램이 띄운 것까지) */
+    const char *(*uJdhPath)(void);             /* jdh 실행 파일 경로 ("" = 없음) */
+    const char *(*uConfigDir)(void);           /* 사용자 설정 폴더 (Windows %APPDATA%\\JDH · 리눅스 ~/.config/jdh) — 플러그인 자료는 그 아래 */
 } JdhHost;
 /* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
  *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin (= 지금 판) 만 넣음 (최대 판은 필요할 때 직접) */

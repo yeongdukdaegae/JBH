@@ -4522,6 +4522,39 @@ static void uClipSetW(const char *t) {
     if (!t || !OpenClipboard(hMain)) return; wchar_t *w = u8w(t); size_t n = (wcslen(w) + 1) * sizeof(wchar_t); HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, n);
     if (g) { memcpy(GlobalLock(g), w, n); GlobalUnlock(g); EmptyClipboard(); if (!SetClipboardData(CF_UNICODETEXT, g)) GlobalFree(g); } CloseClipboard(); free(w);
 }
+/* uSpawn (0.10.1 · OS 공통): 창 없이 실행 · 출력 모음 (뒤 스레드) · 끝나면 UI 스레드 (50 ms 타이머) 에서 fn */
+typedef struct { volatile LONG used, done; HANDLE job, proc; char *out; DWORD n; int code; wchar_t cmd[4096], cwd[MAX_PATH]; JdhSpawnFn fn; void *ud; } WSp;
+static WSp WSP[16]; static UINT_PTR WSPTM;
+static DWORD WINAPI spThread(LPVOID a) {
+    WSp *p = (WSp *)a; SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE}; HANDLE rd = NULL, wr = NULL; p->code = -1;
+    if (!CreatePipe(&rd, &wr, &sa, 0)) { p->done = 1; return 0; } SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+    STARTUPINFOW si; PROCESS_INFORMATION pi; ZeroMemory(&si, sizeof si); si.cb = sizeof si; ZeroMemory(&pi, sizeof pi); si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = wr; si.hStdError = wr;
+    p->job = CreateJobObjectW(NULL, NULL); { JOBOBJECT_EXTENDED_LIMIT_INFORMATION li; ZeroMemory(&li, sizeof li); li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE; SetInformationJobObject(p->job, JobObjectExtendedLimitInformation, &li, sizeof li); }
+    if (CreateProcessW(NULL, p->cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, p->cwd[0] ? p->cwd : NULL, &si, &pi)) {
+        AssignProcessToJobObject(p->job, pi.hProcess); p->proc = pi.hProcess; ResumeThread(pi.hThread); CloseHandle(pi.hThread); CloseHandle(wr); wr = NULL;
+        char b[4096]; DWORD n; while (ReadFile(rd, b, sizeof b, &n, NULL) && n) { if (p->n + n > 65536) { DWORD keep = 65536 - n; memmove(p->out, p->out + p->n - keep, keep); p->n = keep; } memcpy(p->out + p->n, b, n); p->n += n; }
+        WaitForSingleObject(pi.hProcess, INFINITE); DWORD c = 1; GetExitCodeProcess(pi.hProcess, &c); p->code = (int)c;
+    }
+    if (wr) CloseHandle(wr); CloseHandle(rd); p->out[p->n] = 0; p->done = 1; return 0;
+}
+static void CALLBACK spPoll(HWND h, UINT m, UINT_PTR id, DWORD t) {
+    (void)h; (void)m; (void)id; (void)t; int any = 0;
+    for (int i = 0; i < 16; i++) { WSp *p = &WSP[i]; if (!p->used) continue; any = 1; if (!p->done) continue;
+        if (p->proc) CloseHandle(p->proc); if (p->job) CloseHandle(p->job); JdhSpawnFn fn = p->fn; void *ud = p->ud; int code = p->code; char *o = p->out; p->out = NULL; p->proc = p->job = NULL; p->used = 0;
+        if (fn) fn(code, o ? o : "", ud); free(o); }
+    if (!any && WSPTM) { KillTimer(NULL, WSPTM); WSPTM = 0; }
+}
+static int uSpawnW(const char *const *argv, const char *cwd, JdhSpawnFn fn, void *ud) {
+    if (!argv || !argv[0]) return 0; int k = -1; for (int i = 0; i < 16; i++) if (!WSP[i].used) { k = i; break; } if (k < 0) return 0;
+    WSp *p = &WSP[k]; ZeroMemory(p, sizeof *p); p->out = malloc(65536 + 1); if (!p->out) return 0; size_t L = 0;
+    for (int a = 0; argv[a]; a++) { wchar_t *w = u8w(argv[a]); int q = !*w || wcspbrk(w, L" \t\""); L += (size_t)_snwprintf(p->cmd + L, 4095 - L, L"%ls%ls%ls%ls", a ? L" " : L"", q ? L"\"" : L"", w, q ? L"\"" : L""); free(w); if (L >= 4000) break; }
+    if (cwd && *cwd) { wchar_t *w = u8w(cwd); wcsncpy(p->cwd, w, MAX_PATH - 1); free(w); }
+    p->fn = fn; p->ud = ud; p->used = 1; HANDLE t = CreateThread(NULL, 0, spThread, p, 0, NULL); if (!t) { free(p->out); p->used = 0; return 0; } CloseHandle(t);
+    if (!WSPTM) WSPTM = SetTimer(NULL, 0, 50, spPoll); return k + 1;
+}
+static void uSpawnKillW(int id) { if (id >= 1 && id <= 16 && WSP[id - 1].used && WSP[id - 1].job) TerminateJobObject(WSP[id - 1].job, (UINT)-2); }
+static const char *uJdhPathW(void) { static char u[MAX_PATH * 3]; wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH, L"%ls\\jdh.exe", BINDIR); p[MAX_PATH - 1] = 0; if (!fileExists(p)) return ""; WideCharToMultiByte(CP_UTF8, 0, p, -1, u, (int)sizeof u, NULL, NULL); return u; }
+static const char *uConfigDirW(void) { static char u[MAX_PATH * 3]; wchar_t a[MAX_PATH], p[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); if (!n || n >= MAX_PATH - 8) return ""; _snwprintf(p, MAX_PATH, L"%ls\\JDH", a); p[MAX_PATH - 1] = 0; CreateDirectoryW(p, NULL); WideCharToMultiByte(CP_UTF8, 0, p, -1, u, (int)sizeof u, NULL, NULL); return u; }
 static void plLoadAll(void) {
     plApplyNew();
     plRemovePending();
@@ -4544,7 +4577,7 @@ static void plLoadAll(void) {
     HOST.uOption = uOptionW; HOST.uOptGet = uOptGetW; HOST.uSetting = uSettingW; HOST.uRunEnv = uRunEnvW; HOST.uTheme = uThemeW; HOST.uPlugin = uPluginW; HOST.uSym = uSymW;
     HOST.cvPanel = cvPanelW; HOST.cvSide = cvSideW; HOST.cvTab = cvTabW; HOST.cvShow = cvShowW; HOST.cvRedraw = cvRedrawW;
     HOST.cvFill = cvFillW; HOST.cvFrame = cvFrameW; HOST.cvLine = cvLineW; HOST.cvText = cvTextDraw; HOST.cvTextW = cvTextW_; HOST.cvLineH = cvLineHW;
-    HOST.cvPoly = cvPolyW; HOST.cvRound = cvRoundW; HOST.cvEllipse = cvEllipseW; HOST.cvAlpha = cvAlphaW; HOST.cvLineT = cvLineTW; HOST.cvClip = cvClipW; HOST.cvImage = cvImageW; HOST.cvScale = cvScaleW; HOST.cvNative = cvNativeW; HOST.cvMax = cvMaxW; HOST.cvShown = cvShownW; HOST.cvFont = cvFontW;
+    HOST.cvPoly = cvPolyW; HOST.cvRound = cvRoundW; HOST.cvEllipse = cvEllipseW; HOST.cvAlpha = cvAlphaW; HOST.cvLineT = cvLineTW; HOST.cvClip = cvClipW; HOST.cvImage = cvImageW; HOST.cvScale = cvScaleW; HOST.uSpawn = uSpawnW; HOST.uSpawnKill = uSpawnKillW; HOST.uJdhPath = uJdhPathW; HOST.uConfigDir = uConfigDirW; HOST.cvNative = cvNativeW; HOST.cvMax = cvMaxW; HOST.cvShown = cvShownW; HOST.cvFont = cvFontW;
     HOST.uTimer = uTimerW; HOST.uTimerStop = uTimerStopW; HOST.uMenu = uMenuW; HOST.uAsk = uAskW; HOST.uClipGet = uClipGetW; HOST.uClipSet = uClipSetW; HOST.uPickFile = uPickFileW;
     HOST.below = phBelow; HOST.belowOn = phBelowOn;   /* 폴더 아래 창 (0.9.7a) */   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
     plPrevFilter = SetUnhandledExceptionFilter(plCrashFilter);   /* (0.10.1) 플러그인이 멈추게 하면 다음에 열 때 끔 */
