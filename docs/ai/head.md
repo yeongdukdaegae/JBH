@@ -112,7 +112,7 @@ main = main.jb
 @@B@@
 ```
 
-- `glm.setGL();` 은 3D 를 GPU (OpenGL 3.3) 로 그림 (0.9.7). 지원하지 않는 PC · HTML · APK 에서는 저절로 원래 그리기. 빼도 같은 게임이 돌아감.
+- `glm.setGL();` 은 3D 를 GPU 로 그림 (0.9.7) · 0.10.0b 뒤로는 OpenGL 3.3 코어 문맥에서 2D (UI · 글자 · PageJaw 게임 칸) 까지 GPU 로. 지원하지 않는 PC · HTML · APK 에서는 저절로 원래 그리기. 빼도 같은 게임이 돌아감.
 
 ---
 

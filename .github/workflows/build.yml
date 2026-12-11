@@ -488,6 +488,21 @@ jobs:
           echo "$PY" | grep -qx 'py wss=HTTP/1.1 101 Switching Protocols first=welcome echo=132' || { echo '✖ Python wss'; bad=1; }
           [ "$CU" = 'hi GET' ] || { echo '✖ curl https'; bad=1; }
           exit $bad
+      - name: GLManager — OpenGL 3.3 코어 그리기 (Xvfb · Mesa) — 3D · PageJaw 판이 GL 없이 그린 것과 같은지
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends xvfb libgl1 libglx-mesa0 libgl1-mesa-dri >/dev/null
+          export PATH="$HOME/.local/bin:$PATH" SDL_AUDIODRIVER=dummy JDH_NO_UPDATE=1
+          Xvfb :91 -screen 0 1280x800x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:91
+          jdh new project GlTest && cp tests/fixtures/gl-main.jb GlTest/main.jb && cp tests/fixtures/oje-torus.obj tests/fixtures/oje-torus.mtl GlTest/ && cp tests/fixtures/plgtex-grid.png GlTest/oje-grid.png
+          jawbreaker --log --size 480x360 --shot gl3.png --shot-at 900 GlTest < /dev/null | tee gl3.log
+          grep -q '2D · 3D 를 GPU 로 그립니다' gl3.log || { echo '✖ OpenGL 3.3 코어로 그리지 않았습니다'; exit 1; }
+          JDH_NO_GL=1 jawbreaker --size 480x360 --shot sw.png --shot-at 900 GlTest < /dev/null > /dev/null
+          python3 tests/png_diff.py gl3.png sw.png 40 3000
+          jdh new project PjTest && sed -e 's/^Use PageJaw call pj;/Use PageJaw call pj;\nUse GLManager call glm;/' -e '0,/run{/s//run{\n    glm.setGL();/' tests/fixtures/pj-main.jb > PjTest/main.jb
+          jawbreaker --log --size 480x360 --shot pj3.png --shot-at 60 PjTest < /dev/null | tee pj3.log
+          grep -q '2D · 3D 를 GPU 로 그립니다' pj3.log
+          JDH_NO_GL=1 jawbreaker --size 480x360 --shot pjsw.png --shot-at 60 PjTest < /dev/null > /dev/null
+          python3 tests/png_diff.py pj3.png pjsw.png 40 300
       - uses: actions/upload-artifact@v4
         with:
           name: JDH-linux

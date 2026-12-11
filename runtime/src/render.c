@@ -8,6 +8,9 @@
 #include "rt.h"
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
+#ifndef JB_WASM
+#include "gl3.h"   /* GLManager: OpenGL 3.3 코어 그리기 — GR_ON 이면 아래의 SDL 그리기 함수가 gl3.c 로 */
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -401,7 +404,11 @@ static void reallyOpen(void) {
     Uint32 fl = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (RT_OPT.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) | (RT_OPT.hide || EMU_EMBED() ? SDL_WINDOW_HIDDEN : 0);   /* Emulator 탭에 끼울 창은 숨긴 채 만들어 끼운 뒤 보임 */
     const char *title = P.name && *P.name ? P.name : "Jawbreaker";
 #ifndef JB_WASM
-    if (P.gl && !getenv("JDH_NO_GL")) {   /* (0.9.7) GLManager: OpenGL 창 (깊이 24 비트) — 3.3 이 안 되면 창 · 그리기를 지우고 원래대로 (오래된 PC 가 느린 GL 1.1 로 2D 까지 그리지 않게) */
+    if (P.gl && !getenv("JDH_NO_GL") && !getenv("JDH_GL_COMPAT")) {   /* GLManager: OpenGL 3.3 코어 (gl3.c) — 2D · 3D 를 모두 GPU 로 · 안 되면 아래 (예전 호환 GL) */
+        win = gl3_open(title, RT_OPT.winW, RT_OPT.winH, fl, &ren);
+        if (win) GLON = 1;
+    }
+    if (!win && P.gl && !getenv("JDH_NO_GL")) {   /* (0.9.7) GLManager: OpenGL 창 (깊이 24 비트) — 3.3 이 안 되면 창 · 그리기를 지우고 원래대로 (오래된 PC 가 느린 GL 1.1 로 2D 까지 그리지 않게) */
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengl"); SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
         win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, RT_OPT.winW, RT_OPT.winH, fl | SDL_WINDOW_OPENGL);
         if (!win) rt_sys("GLManager: OpenGL 창을 만들 수 없어 원래 그리기로 그립니다 (%s)", SDL_GetError());
@@ -1747,6 +1754,22 @@ static void glDraw3(void) {
     if (cap < n3) { cap = n3 + 3072; VB = jb_realloc(VB, sizeof(GLV) * cap); }
     float zmax = 1;
     for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[T3O[i]]; GLV *o = &VB[i * 3]; for (int k = 0; k < 3; k++) { o[k].x = T->v[k].position.x; o[k].y = T->v[k].position.y; o[k].z = T->cz[k]; memcpy(o[k].c, &T->v[k].color, 4); o[k].u = T->v[k].tex_coord.x; o[k].v = T->v[k].tex_coord.y; if (T->cz[k] > zmax) zmax = T->cz[k]; } }
+    if (GR_ON) {   /* OpenGL 3.3 코어 (gl3.c) — 같은 묶음 · 같은 층 규칙 */
+        double n = NEAR3 * 0.5, f = zmax * 1.05 + 1;
+        gl3_draw3_begin(VB, n3, (int)C3W, (int)C3H, (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n)));
+        int lay = 0x7fffffff;
+        for (int i = 0; i < nT3B; ) {
+            const Tri3 *T0 = &T3B[T3O[i]]; SDL_Texture *t = T0->t; int L = T0->lay;
+            int op = T0->v[0].color.a == 255 && T0->v[1].color.a == 255 && T0->v[2].color.a == 255 && L != 0x30000000;
+            int j = i + 1;
+            while (j < nT3B) { const Tri3 *T = &T3B[T3O[j]]; int o2 = T->v[0].color.a == 255 && T->v[1].color.a == 255 && T->v[2].color.a == 255 && T->lay != 0x30000000; if (T->t != t || T->lay != L || o2 != op) break; j++; }
+            if (t) { SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); }   /* 예전 길과 같게 (곱하는 색을 원래대로) */
+            gl3_draw3_batch(t, i * 3, (j - i) * 3, L != lay, op); lay = L;
+            i = j;
+        }
+        gl3_draw3_end();
+        return;
+    }
     SDL_RenderFlush(ren);
     GLint prog, abuf, vp[4], atex, tex2, bs[4]; GLboolean blend = G.IsEnabled(GL_BLEND), dt = G.IsEnabled(GL_DEPTH_TEST), va = G.IsEnabled(GL_VERTEX_ARRAY), ca = G.IsEnabled(GL_COLOR_ARRAY), ta = G.IsEnabled(GL_TEXTURE_COORD_ARRAY), dm;
     G.GetIntegerv(GL_CURRENT_PROGRAM, &prog); G.GetIntegerv(GL_ARRAY_BUFFER_BINDING, &abuf); G.GetIntegerv(GL_VIEWPORT, vp); G.GetIntegerv(GL_ACTIVE_TEXTURE, &atex); G.ActiveTexture(GL_TEXTURE0); G.GetIntegerv(GL_TEXTURE_BINDING_2D, &tex2);
