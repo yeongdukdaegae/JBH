@@ -69,6 +69,7 @@ jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · 지금 �
 jawbreaker	sendto	builtin	(string 경로)	sendto("$0");	jawbreaker · 그 .jb 파일로 넘어감 — 지금 run 은 끝 (돌아오지 않음)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 가장 안쪽 loop 탈출 (loop 밖이면 if 탈출)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 가장 안쪽 loop 의 처음(조건 검사)으로
+jawbreaker	returnVal	builtin	(값)	returnVal($0);	jawbreaker · 값을 돌려주는 함수에서 그 값을 돌려주고 빠져나감 (예전 return(값) 도 됨)
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · 그 줄의 문장으로 넘어감 (지금 블록이나 바깥 블록 · 메뉴로 돌아가기 등)
 jawbreaker	label	builtin	("이름")	label("$0");	jawbreaker · 이 줄에 이름을 붙임 (goTo("이름") 으로 이 줄로 옴)
 jawbreaker	setup	builtin	(string 경로)	setup("$0");	jawbreaker · .jb 파일을 같이 실행 (기다리지 않고 다음 줄로)
@@ -82,6 +83,7 @@ jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 일부러 오�
 jawbreaker	timeSetUtc	builtin	(시간)	timeSetUtc($0);	jawbreaker · jaw.now… 를 UTC+시간 으로 (-14 ~ 14 · 9 = 한국)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 초당 프레임 (1 ~ 1000 · 기본 60 · 모니터 주사율까지)
 jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · 최대 코어 수 (Use 와 run 사이에만 · 0 = 자동 · PC 코어보다 크면 PC 코어 수)
+jawbreaker	setCoreShare	builtin	([몫, …])	setCoreShare([$0]);	jawbreaker · 코어 몫 (Use 와 run 사이에만 · run setVirtualCore(k) 들의 몫 · [] = 자동)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · 클립보드에 글자를 넣음
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 클립보드의 글자 (없으면 "")
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 글자 입력 켜기 (휴대폰 = 화면 키보드)

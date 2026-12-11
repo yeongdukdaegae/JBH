@@ -1,0 +1,23 @@
+// (0.10.1) jaw.setCoreShare (변수 자리) · run setVirtualCore(k) — 몫 75 : 25 대로 차례를 받음 · 몫 밖 번호 = 로그 + 등록 안 함
+Use jawbreaker call jaw;
+jaw.setCoreShare([75, 25]);
+var int call a = 0;
+var int call b = 0;
+var bit call stop = false;
+run setVirtualCore(0){
+    loop [stop == false]{ a = a + 1; }
+}
+run setVirtualCore(1){
+    loop [stop == false]{ b = b + 1; }
+}
+run setVirtualCore(9){
+    print("vcore outside ok");
+}
+run{
+    jaw.wait(2000);
+    stop = true;
+    var float call r = a / max(1.0, b * 1.0);
+    print("vcore ratio " + [r > 2 && r < 4.5]);
+    print("vcore ok");
+    jaw.terminate();
+}

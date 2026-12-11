@@ -178,7 +178,7 @@
 //
 // ── 객체 (메서드 · 상속 · 복제) ──
 //   귀속된 파일의 func = 그 오브젝트의 메서드 — 다른 파일에서 오브젝트id.함수(…) 로 부름
-//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ return(hp); }
+//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ returnVal(hp); }
 //     main.jb:    hero.heal(5);   var int call h = hero.getHp();
 //                                · 그 오브젝트의 변수 · obj. (자기 자신) 위에서 실행 · 값을 돌려주는 func 는 식 안에서도
 //                                · .jb 의 func 는 그 파일 안에서는 이름만으로 부름 (heal(5);)

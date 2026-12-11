@@ -311,7 +311,7 @@ Model3 *cave_mesh(Cave *C, CaveCh *h, double *org) {
     for (int p = 0; p < 3; p++) { md->p[p].ntri = B.P[p].n; md->p[p].t = B.P[p].t; md->p[p].uv = B.P[p].uv; md->p[p].nrm = B.P[p].nr; strcpy(md->p[p].color, COL[p]); }
     md->sky = jb_alloc(sizeof(float) * (B.nv ? B.nv : 1));
     for (int p = 0; p < 3; p++) md->prm[p] = m[p] * cs;   /* 그림 한 장의 세계 크기 (기본 그리기 밉맵) */
-    { int ns = nt < 32 ? nt : 32, k = 0; md->cvs = jb_alloc(sizeof(float) * 3 * (ns ? ns : 1)); md->cvVer = -1;   /* 보이는지 잴 점: 고르게 고른 삼각형 가운데 · 공기 쪽으로 0.4 칸 */
+    { int ns = nt < 32 ? nt : 32, k = 0; md->cvs = jb_alloc(sizeof(float) * 3 * (ns ? ns : 1)); md->cvVer = -1; md->cvBBv = 0;   /* 보이는지 잴 점: 고르게 고른 삼각형 가운데 · 공기 쪽으로 0.4 칸 */
       for (int s = 0; s < ns; s++) { int g = (int)((long)s * nt / ns), p = 0; while (g >= md->p[p].ntri) { g -= md->p[p].ntri; p++; }
           const int *t = md->p[p].t[g]; const float *n = md->p[p].nrm[g];
           for (int q = 0; q < 3; q++) md->cvs[k][q] = (float)(org[q] + (md->v[t[0]][q] + md->v[t[1]][q] + md->v[t[2]][q]) / 3 + (n[q] + n[3 + q] + n[6 + q]) / 3 * 0.4 * cs);

@@ -216,6 +216,13 @@ static NodeList argsList(void) {
     opx(")"); return a;
 }
 static Node *callN(int line, const char *lib, const char *name) { Node *c = N(N_CALL, line); c->lib = lib; c->name = name; return c; }
+/* (0.10.1 · 사용자) returnVal(값) = 값을 돌려주는 return(값) 의 새 이름 (return(값) 도 그대로) · 반복 처음으로 가는 return() 은 이름 그대로 */
+static Node *retVal(Node *c) {
+    if (c->name && !strcmp(c->name, "returnVal")) {
+        if (c->args.n != 1) E("returnVal 은 값 하나를 돌려줄 때 씁니다 (예: returnVal(x * 2);) — 반복 처음으로 돌아가려면 return() 을 쓰세요");
+        c->name = "return"; }
+    return c;
+}
 /* data.이름.명령어(…) — data 변수의 일부분 (getPart · setPart) */
 static Node *dataRef(int k, Tok *t) {
     S->p++; opx("."); Tok *a = ident("data 변수 이름"); opx("."); Tok *f = ident("명령어 이름 (getPart · setPart)");
@@ -303,10 +310,10 @@ static Node *primary(void) {
                 Node *c = callN(t->line, t->v, "vec."); nl_push(&c->args, strN(a->v, a->line, 0)); nl_push(&c->args, strN(strieq(w->v, "x") ? "X" : strieq(w->v, "y") ? "Y" : "Z", w->line, 0)); return c;
             }
             Tok *m = ident("명령어/변수 이름");
-            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); c->args = argsList(); return c; }
+            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); c->args = argsList(); return retVal(c); }
             Node *x = N(N_MEMBER, t->line); x->lib = t->v; x->name = m->v; return fieldChain(withIdx(x));
         }
-        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); c->args = argsList(); return fieldChain(c); }
+        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); c->args = argsList(); return fieldChain(retVal(c)); }
         Node *x = N(N_ID, t->line); x->name = t->v; return fieldChain(withIdx(x));
     }
     E("값(식)이 필요합니다 (현재: %s)", desc(t));
@@ -687,7 +694,7 @@ static Node *top(void) {
         int sc = !strcmp(TK(2)->v, "BelongScene");
         E("%s 는 이제 경로 없이 run{ } 안에 씁니다 — 귀속시킬 파일의 run{ } 안에 %s.%s(\"%s\"); (그 파일 전체가 귀속됨)", TK(2)->v, t->v, TK(2)->v, sc ? "장면" : "id");
     }
-    if (!S->isLib && t->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && !strcmp(TK(2)->v, "setMaxCore")) return stmt();   /* (0.10.1) jaw.setMaxCore(n); 은 변수 자리 (Use 와 run 사이) 에 씀 */
+    if (!S->isLib && t->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && (!strcmp(TK(2)->v, "setMaxCore") || !strcmp(TK(2)->v, "setCoreShare"))) return stmt();   /* (0.10.1) jaw.setMaxCore(n); 은 변수 자리 (Use 와 run 사이) 에 씀 */
     if (t->t == T_KW) {
         if (!strcmp(t->v, "Use") || !strcmp(t->v, "use")) return useStmt();
         if (!strcmp(t->v, "var")) return varDecl(1);
@@ -700,10 +707,10 @@ static Node *top(void) {
                 if (n->name) E("run 의 이름 (call) 은 한 번만 씁니다");
                 S->p++; if (T()->t != T_ID) E("run call 뒤에는 이름이 필요합니다 (예: run call mover { … })");
                 n->name = T()->v; S->p++;
-                if (!(LW("setCore") || LW("setMultiCore"))) break;
-                cm = LW("setCore") ? "__runCore" : "__runCores"; cl = T()->line; S->p++; opx("("); ca = expr(); opx(")"); break;
+                if (!(LW("setCore") || LW("setMultiCore") || LW("setVirtualCore"))) break;
+                cm = LW("setCore") ? "__runCore" : LW("setVirtualCore") ? "__runVCore" : "__runCores"; cl = T()->line; S->p++; opx("("); ca = expr(); opx(")"); break;
             }
-            if (!cm && (LW("setCore") || LW("setMultiCore")) && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) { cm = LW("setCore") ? "__runCore" : "__runCores"; cl = T()->line; S->p++; opx("("); ca = expr(); opx(")"); }
+            if (!cm && (LW("setCore") || LW("setMultiCore") || LW("setVirtualCore")) && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) { cm = LW("setCore") ? "__runCore" : LW("setVirtualCore") ? "__runVCore" : "__runCores"; cl = T()->line; S->p++; opx("("); ca = expr(); opx(")"); }
             if (!n->name && T()->t == T_KW && !strcmp(T()->v, "call")) { S->p++; if (T()->t != T_ID) E("run call 뒤에는 이름이 필요합니다 (예: run call mover { … })"); n->name = T()->v; S->p++; }   /* run setCore(n) call 이름 { } */
             n->body = block();
             if (cm) { Node *c = callN(cl, NULL, cm); nl_push(&c->args, ca); nl_push(&n->body, NULL); memmove(n->body.v + 1, n->body.v, sizeof(Node *) * (n->body.n - 1)); n->body.v[0] = c; }

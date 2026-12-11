@@ -178,7 +178,7 @@
 //
 // ── オブジェクト (メソッド · 継承 · 複製) ──
 //   帰属したファイルの func = そのオブジェクトのメソッド — 他のファイルから オブジェクトid.関数(…) で呼ぶ
-//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ return(hp); }
+//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ returnVal(hp); }
 //     main.jb:    hero.heal(5);   var int call h = hero.getHp();
 //                                · そのオブジェクトの変数 · obj. (自分自身) の上で実行 · 値を返す func は式の中でも使える
 //                                · .jb の func はそのファイルの中では名前だけで呼ぶ (heal(5);)

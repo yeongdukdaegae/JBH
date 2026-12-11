@@ -26,6 +26,7 @@
 //   run setMultiCore([a, b, …]){ ... }  この run を選んだコアの中だけで実行 — PC のコア外 · 数でない番号はログとともに外し · 残りがない、またはリストに -1 があれば自動
 //   run call 名前{ ... }         この run に名前 (id) — jaw.breakRun · freezeRun · reviveRun · runState で選ぶ (setCore と一緒に: run call 名前 setCore(n){ … })
 //                                · 名前がなければファイルのパス + 何番目の run かで作る固定 id xxxx-xxxx-xxxx-xxxx (毎回同じ · jaw.runId())
+//   run setVirtualCore(k){ ... }  この run を仮想コア k に登録 — jaw.setCoreShare の k 番の割合で順番を受ける (割合の外の番号 = ログ + 登録しない) · 割合を決めなければ自動 (同じだけ交互) · HTML · Lite は普通の run
 //                                (トップレベルの var は共有 · wait で順番を合わせる ·
 //                                 1 つの run で terminate/エラーが起きると全部止まる)
 //
@@ -77,7 +78,7 @@
 //                         (loop の外の if の中なら、その条件文を抜ける)
 //   return()              ループの先頭へ — 一番内側の loop の条件判定に戻る
 //                         (loop の外の if の中なら、その条件文の先頭 (条件判定) へ)
-//   return(値)            値を返す関数でその値を返して抜ける (下のライブラリを参照)
+//   returnVal(値)         値を返す関数でその値を返して抜ける (下のライブラリを参照)
 //
 // ── 文法 ───────────────────────────────
 //   var 型 call 名前;            型: int float string bit  (matrix · list は下) · double = float と同じ
@@ -159,7 +160,7 @@
 //   · 型の名前はプロジェクト全体で一つ · どの .jb · .jbl で作っても全ファイルで使える (大文字で始めるのを推奨)
 //   · フィールド名 · 型は実行前に検査 (o.hpp · o.hp = "x" は赤線) · フィールドの既定値には数値 · 文字 · [ ] · 計算 · 他の型の作成のみ
 //   · 値としてコピー — var Monster call b = o; の後 b を変えても o はそのまま · 関数に渡す · 受け取るときもコピー
-//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; returnVal(m); }      o = hurt(o, 15);
 //   · ==  != はすべてのフィールドが同じか · print · "" + o → Monster{name: "orc", hp: 80, …}
 //   · リスト(list)には入れられない → compound に入れる (var compound call ms = [m, o];)
 //       取り出すときは型の変数で受ける: var Monster call b = ms[2];   (ms[2].name のように直接は不可 — 実行するまで型が分からない)
@@ -168,12 +169,12 @@
 //   · 自分自身をフィールドに持てない (Type Node{ var Node call next; } はエラー) — 複数は compound フィールドに
 //
 // ── 関数値 (func 型 · 0.10.1) ──
-//   func float dbl(float x){ return(x * 2); }
+//   func float dbl(float x){ returnVal(x * 2); }
 //   var func(float) float call f = dbl;      関数型 = func(引数の型, …) 戻り値の型 (名前なし · 型だけ)
 //   f(3);   var float call y = f(3) * 2;     変数で呼ぶ — 文 · 式 (式の中では普通の関数と同じく待つ命令は使えない)
 //   var func(string) call h = noop;         値を返さないなら戻り値の型を書かない (式の中では呼べない)
-//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
-//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    関数を返す関数
+//   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    関数を返す関数
 //   · 入れられるもの: 名前のある func (このファイル · jaw.extends の親 · ライブラリの関数 fx.half) · メソッド値 (オブジェクトid.関数) · 無名関数 — 外の変数をつかむ関数 (クロージャ) はない
 //   · 引数 · 戻り値の型が完全に同じものだけ (実行前に検査) · 宣言するとき必ず関数を入れる (空の関数値はない)
 //   · .jb の関数は値を作った場所のファイル (オブジェクト) の変数の上で · ライブラリの関数はそのライブラリの変数の上で動く (直接呼んだのと同じ)
@@ -184,7 +185,7 @@
 //   · public 変数にはできない · 関数と同じ名前の関数型変数は不可 (f(…) が何を呼ぶか紛らわしいため)
 //   · メソッド値: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (呼ぶときそのオブジェクトのファイル · 変数の上で · オブジェクトがなくなっていれば実行エラー)
 //   · 無名関数: func(型 名前, …) 戻り型 { … }   値が要るところならどこでも — 渡す · 変数 · 型のフィールドは名前のある関数だけ
-//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
 //       中では引数とファイル変数 (一番上の var) だけ — run · 関数の中の外側の変数を使うと実行前エラー (値が要るなら引数で渡す) · print → <func(float) float>
 //   · サーバーのルートに直接: zer.handle("srv", "GET /api/score", score);  — Zerver の説明書
 //
@@ -245,6 +246,7 @@
 //   jaw.timeSetUtc(時間);           以後の nowYear ~ nowSecond · nowDay を UTC+時間 に (-14 ~ 14 · 9 = 韓国 · 5.5 = インド · nowTime · nowMilli はそのまま)
 //   jaw.setFps(n);                1 秒あたりのフレーム数 (1 ~ 1000 · 既定 60) — 描画・oje.waitF / フレーム待ち・クリック判定がすべてこの速さ · モニターのリフレッシュレート (例: 165 Hz) より高いとレートまで · jaw.now で時間に合わせた動きは速さに関係なく同じ
 //   jaw.setMaxCore(n);            (変数の位置 = Use と run の間のみ) エンジンが分担に使う最大コア数 (メインスレッドを含む) — 分担する処理: 地形画像の焼き込み · Fluwery の液体計算 · 液面メッシュ作成 · optix の影の初回計算 · その他の命令 · run は OS が自動割り当て — 0 = 自動 (PC のコア数 · 8 まで) · PC のコアより多いと PC のコア数 · HTML は常に 1
+//   jaw.setCoreShare([70, 20, 10]);  (変数の位置 = Use と run の間のみ) コア 1 つ (100) を仮想コア 0, 1, 2 … に分ける — run setVirtualCore(k) で登録した run が割合どおりに順番を受ける (run 同士は一度に一つずつ動くため) · 合計が 100 未満なら残り = 登録していない run (なければ 5) · 0 = ごく小さな割合 (止まらない) · [] = 自動 · エンジン (描画) は常に先 · 自動の割合: 画面が遅れている間、地形の焼き込みはワーカースレッドを借りない (コア 2 個以下なら半分だけ働く) · HTML は何もしない
 //                                   · クライアントの jaw.nowUtc をサーバーに送り、その人の時刻で記録することも可能
 //   読むたびに新しい値 · 文字列の中でも: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("文字");          クリップボードに文字を入れる (EXE · HTML · APK)
@@ -303,13 +305,13 @@
 //   var / func だけ定義 — 親の関数・変数をそのまま受け継ぐ
 //   func hello(string who){ ... }
 //   他のファイルで:  Use greet call g;   g.hello("x");
-//   func int add(int a, int b){ return(a + b); }
+//   func int add(int a, int b){ returnVal(a + b); }
 //                                値を返す関数 — func の後に戻り値の型 (int float string bit matrix[行, 列] list compound)
 //   他のファイルで:  var int call s = g.add(1, 2);   print(g.add(3, 4) * 2);
-//   · return(値) なしで終わると 0 / "" / 空のリスト / 0 の行列 · 文として g.add(1, 2); のように呼んでもよい (値は捨てる)
+//   · returnVal(値) なしで終わると 0 / "" / 空のリスト / 0 の行列 · 文として g.add(1, 2); のように呼んでもよい (値は捨てる)
 //   · 引数 · 返す値に list · compound · matrix[行, 列] も使える — 渡すとき · 受け取るときにコピー (関数の中で変えても渡した変数はそのまま)
-//       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; return(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ return([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
 //       var compound call p = ["ピカチュウ", 35]; p = g.hit(p, 10);  g.hit(["ゼニガメ", 44], 3); のように [ … ] を直接渡してもよい
 //     · 返ってきたリスト · compound は変数に入れるか、print · 他の関数に渡して使う (g.f()[1] のように直接取り出すことはまだできない)
 //   · 式の中で呼んだ関数は、待たずに最後まで一気に実行

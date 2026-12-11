@@ -310,7 +310,22 @@ static void bkSetup(Terra *T, int cx, int cz, int res, unsigned char *out, BkX *
 }
 #include <time.h>
 static double bkNowMs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }   /* 개발용 JDH_BAKEBENCH (굽기 속도) */
-void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) { static int bb = -1; static double bt; static long bn, bc; if (bb < 0) bb = getenv("JDH_BAKEBENCH") != NULL; double b0_ = bb ? bkNowMs() : 0; BkX X; bkSetup(T, cx, cz, res, out, &X); jb_pfor(res, bkRows, &X, 63); free((void *)X.W); free((void *)X.NZ);  if (bb) { bt += bkNowMs() - b0_; bn += (long)res * res; if (++bc % 100 == 0) fprintf(stderr, "[bake] %ld 번 · %.1f ns/텍셀\n", bc, bt * 1e6 / bn); } }
+/* (0.10.1 · 코어 몫 자동) 뒤 굽기 스레드는 화면이 밀리는 동안 (render.c frPressure) 일꾼 스레드를 빌리지 않고 혼자 16 줄씩 굽고, 코어가 2 개 이하면 그만큼 쉼 (반반) — 그리는 스레드가 코어를 받도록
+ *   (우선순위를 낮추면 코어가 적은 PC 에서 아예 못 돌아 멈추던 것 대신 · 몫으로 나눔) · JDH_NOBAKESHARE=1 끔 */
+static JB_TLS int TB_SELF;
+typedef struct { void *X; int y0; } BkOff;
+static void bkRowsOff(void *c, int a, int b) { BkOff *o = c; bkRows(o->X, o->y0 + a, o->y0 + b); }
+extern int rd_frame_press(void);
+static void bkRun(int res, void *X) {
+    static int off = -1; if (off < 0) off = getenv("JDH_NOBAKESHARE") != NULL;
+    if (off || !TB_SELF || !rd_frame_press()) { jb_pfor(res, bkRows, X, 63); return; }
+    for (int y = 0; y < res; y += 16) {
+        int y1 = y + 16 < res ? y + 16 : res; double t0 = bkNowMs(); bkRows(X, y, y1);
+        if (rd_frame_press()) { if (jb_core_count() > 2) continue; double d = bkNowMs() - t0; if (d > 4) d = 4; if (d > 0.05) { struct timespec s = {0, (long)(d * 1e6)}; nanosleep(&s, NULL); } }
+        else if (y1 < res) { jb_pfor(res - y1, bkRowsOff, &(BkOff){X, y1}, 63); break; }   /* 밀림이 풀리면 나머지는 다시 나눠서 */
+    }
+}
+void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) { static int bb = -1; static double bt; static long bn, bc; if (bb < 0) bb = getenv("JDH_BAKEBENCH") != NULL; double b0_ = bb ? bkNowMs() : 0; BkX X; bkSetup(T, cx, cz, res, out, &X); bkRun(res, &X); free((void *)X.W); free((void *)X.NZ);  if (bb) { bt += bkNowMs() - b0_; bn += (long)res * res; if (++bc % 100 == 0) fprintf(stderr, "[bake] %ld 번 · %.1f ns/텍셀\n", bc, bt * 1e6 / bn); } }
 void ter_bake_prep(Terra *T) {   /* 굽기 전에 본 스레드에서: 겹 그림 · 풀잎 그림 읽기 (뒤 스레드가 늦게 읽다 겹치지 않게) */
     for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
     for (int g = 0; g < 8; g++) if (T->G[g].dens > 0) { int w, h; ter_grass_px(&T->G[g], &w, &h); }
@@ -325,6 +340,7 @@ static TBJob TBJ[TBQ];
 #include <pthread.h>
 static pthread_mutex_t TB_M = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t TB_C = PTHREAD_COND_INITIALIZER, TB_D = PTHREAD_COND_INITIALIZER; static int TB_ON, TB_PAUSE, TB_BUSY;
 static void *tbWork(void *a) {
+    TB_SELF = 1;
     jb_thread_prio(-1);   /* (0.10.1) 뒤 굽기는 그리는 스레드보다 낮게 */
     (void)a;
     for (;;) {

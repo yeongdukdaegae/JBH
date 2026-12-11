@@ -69,6 +69,7 @@ jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · free memo
 jawbreaker	sendto	builtin	(string path)	sendto("$0");	jawbreaker · move on to that .jb file — this run ends (no coming back)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · leave the innermost loop (or the if, outside loops)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · back to the innermost loop's condition check
+jawbreaker	returnVal	builtin	(v)	returnVal($0);	jawbreaker · return the value from a value-returning function and leave it (the old return(value) still works)
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · jump to the statement on that line (current or outer block · e.g. back to a menu)
 jawbreaker	label	builtin	("name")	label("$0");	jawbreaker · name this line (goTo("name") jumps here)
 jawbreaker	setup	builtin	(string path)	setup("$0");	jawbreaker · run a .jb file alongside (continues without waiting)
@@ -82,6 +83,7 @@ jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · raise an error
 jawbreaker	timeSetUtc	builtin	(hours)	timeSetUtc($0);	jawbreaker · make jaw.now… UTC+hours (-14 ~ 14 · 9 = Korea)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · frames per second (1 – 1000 · default 60 · up to the monitor refresh rate)
 jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · maximum cores (only between Use and run · 0 = automatic · capped at the PC's core count)
+jawbreaker	setCoreShare	builtin	([n, …])	setCoreShare([$0]);	jawbreaker · core shares (only between Use and run · shares of run setVirtualCore(k) · [] = automatic)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · put text on the clipboard
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · clipboard text ("" if none)
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · turn text input on (phones = on-screen keyboard)

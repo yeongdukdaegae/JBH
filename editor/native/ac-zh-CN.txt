@@ -69,6 +69,7 @@ jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · 立即清
 jawbreaker	sendto	builtin	(string 路径)	sendto("$0");	jawbreaker · 转到该 .jb 文件 — 当前 run 结束 (不再返回)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 跳出最内层 loop (在 loop 外则跳出 if)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 回到最内层 loop 的开头 (条件检查)
+jawbreaker	returnVal	builtin	(v)	returnVal($0);	jawbreaker · 在有返回值的函数中返回该值并退出 (旧的 return(值) 仍可用)
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · 跳到该行的语句 (当前块或外层块 · 例如返回菜单)
 jawbreaker	label	builtin	("名称")	label("$0");	jawbreaker · 给这一行起名 (goTo("名称") 跳到这里)
 jawbreaker	setup	builtin	(string 路径)	setup("$0");	jawbreaker · 同时运行 .jb 文件 (不等待，直接到下一行)
@@ -82,6 +83,7 @@ jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 故意产生�
 jawbreaker	timeSetUtc	builtin	(小时)	timeSetUtc($0);	jawbreaker · jaw.now… 改为 UTC+小时 (-14 ~ 14 · 9 = 韩国)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 每秒帧数 (1 ~ 1000 · 默认 60 · 上限为显示器刷新率)
 jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · 最大核心数 (仅限 Use 与 run 之间 · 0 = 自动 · 超过电脑核心数则为电脑核心数)
+jawbreaker	setCoreShare	builtin	([n, …])	setCoreShare([$0]);	jawbreaker · 核心份额 (仅限 Use 与 run 之间 · run setVirtualCore(k) 的份额 · [] = 自动)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · 把文字放到剪贴板
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 剪贴板中的文字 (没有则 "")
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 打开文字输入 (手机 = 屏幕键盘)
