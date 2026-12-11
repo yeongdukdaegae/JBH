@@ -2574,6 +2574,21 @@ static unsigned char *impHalf(const unsigned char *s, int w, int h, double cov) 
     }
     return d;
 }
+static void impClose(unsigned char *px, int n) {   /* 닫기 (팽창 r 1 → 침식 r 1 · 바늘잎 사이 1 ~ 2 칸 구멍만) · 새로 채운 칸은 주변 불투명 칸 하나의 색 · JDH_IMPHOLES=1 = 하지 않음 */
+    static int off = -1; if (off < 0) off = getenv("JDH_IMPHOLES") != NULL; if (off) return;
+    const int R = 1; unsigned char *D = jb_calloc((size_t)n * n), *E = jb_calloc((size_t)n * n);
+    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { int on = 0;
+        for (int dy = -R; dy <= R && !on; dy++) for (int dx = -R; dx <= R; dx++) { int X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= n || Y >= n || dx * dx + dy * dy > R * R) continue; if (px[((size_t)Y * n + X) * 4 + 3] >= 128) { on = 1; break; } }
+        D[(size_t)y * n + x] = (unsigned char)on; }
+    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { int on = 1;
+        for (int dy = -R; dy <= R && on; dy++) for (int dx = -R; dx <= R; dx++) { int X = x + dx, Y = y + dy; if (dx * dx + dy * dy > R * R) continue; if (X < 0 || Y < 0 || X >= n || Y >= n || !D[(size_t)Y * n + X]) { on = 0; break; } }
+        E[(size_t)y * n + x] = (unsigned char)on; }
+    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { unsigned char *o = px + ((size_t)y * n + x) * 4; if (o[3] >= 128 || !E[(size_t)y * n + x]) continue;
+        const unsigned char *pick = NULL; int k = 0; unsigned hsh = (unsigned)(x * 73856093u ^ y * 19349663u);
+        for (int dy = -R; dy <= R; dy++) for (int dx = -R; dx <= R; dx++) { int X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= n || Y >= n) continue; const unsigned char *q = px + ((size_t)Y * n + X) * 4; if (q[3] >= 128 && (hsh % (unsigned)(++k)) == 0) pick = q; hsh = hsh * 1103515245u + 12345u; }
+        if (pick) { for (int e = 0; e < 3; e++) o[e] = pick[e]; o[3] = 255; } }   /* (사용자: 「텍스쳐는 살려라」) 평균 대신 이웃 한 칸의 색을 그대로 옮김 — 무늬가 뭉개지지 않음 */
+    free(D); free(E);
+}
 static Imp *impGet(const Model3 *md) {
     for (int i = 0; i < nIMP; i++) if (IMPS[i].md == md) return IMPS[i].ok ? &IMPS[i] : NULL;
     if (nIMP >= (int)(sizeof IMPS / sizeof IMPS[0])) return NULL;
@@ -2614,6 +2629,7 @@ static Imp *impGet(const Model3 *md) {
             }
         }
         unsigned char *h1 = impHalf(B, S, S, 0.25);   /* 가는 가지도 남게 (1/4 만 덮여도) */
+        impClose(h1, IMP_C);   /* (0.10.1 · 사용자: 「이 장면 부자연스러움」) 잎 사이 작은 구멍을 메움 — 멀리서 바늘잎 사이가 숭숭 뚫려 반투명한 얼룩처럼 보였음 */
         int ox = OC ? (k % IMP_G) * IMP_C : k * IMP_C, oy = OC ? (k / IMP_G) * IMP_C : 0;
         for (int y = 0; y < IMP_C; y++) memcpy(A + ((size_t)(oy + y) * AW + ox) * 4, h1 + (size_t)y * IMP_C * 4, IMP_C * 4);
         free(h1);
