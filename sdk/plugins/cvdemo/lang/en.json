@@ -6,7 +6,7 @@
   "MENU_INS": "cv sample: insert greeting",
   "BUTTON": "cv grid tab",
   "CLICKS": "Clicks: %d",
-  "TYPED": "Typed: %ls",
+  "TYPED": "Typed: %s",
   "HINT": "Click here and type",
   "NOFILE": "(no file)",
   "AC_DETAIL": "cv sample",

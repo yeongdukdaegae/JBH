@@ -11,6 +11,11 @@ dist\bin\jdh.exe plugin pack sdk\plugins\hello -o hello.jbp; if ($LASTEXITCODE) 
 dist\bin\jdh.exe plugin install hello.jbp --yes; if ($LASTEXITCODE) { Write-Host '✖ .jbp 를 설치하지 못했습니다'; exit 1 }
 if (-not (Test-Path "$env:APPDATA\JDH\plugins\hello\hello.dll")) { Write-Host '✖ plugins\hello\hello.dll 이 없습니다'; exit 1 }
 Set-Content "$env:APPDATA\JDH\plugins.txt" "hello" -Encoding ascii
+# (0.10.1) OS 공통 칸 (u* · cv* · UTF-8) 만 쓰는 cvdemo — 리눅스 Dev. 와 같은 소스 → 도구 창 · 사이드바 · 탭 3 개 · 명령 2 개
+dist\bin\jdh.exe plugin build sdk\plugins\cvdemo; if ($LASTEXITCODE) { Write-Host '✖ cvdemo (OS 공통 예제) 를 빌드하지 못했습니다'; exit 1 }
+dist\bin\jdh.exe plugin pack sdk\plugins\cvdemo -o cvdemo.jbp; if ($LASTEXITCODE) { Write-Host '✖ cvdemo 를 .jbp 로 묶지 못했습니다'; exit 1 }
+dist\bin\jdh.exe plugin install cvdemo.jbp --yes; if ($LASTEXITCODE) { exit 1 }
+Remove-Item cvdemo.jbp -ErrorAction SilentlyContinue
 # (0.9.9) 공식 플러그인 묶음: 설치본 plugins\*.jbp → Dev. 가 열 때 플러그인 폴더에 풂 (켜지는 않음) — forest 로 시험
 dist\bin\jdh.exe plugin build sdk\plugins\forest; if ($LASTEXITCODE) { exit 1 }
 New-Item -ItemType Directory -Force dist\plugins | Out-Null
@@ -22,7 +27,7 @@ dist\bin\jdh.exe plugin build tests\plugins\boom; if ($LASTEXITCODE) { Write-Hos
 dist\bin\jdh.exe plugin pack tests\plugins\boom -o boom.jbp; if ($LASTEXITCODE) { exit 1 }
 dist\bin\jdh.exe plugin install boom.jbp --yes; if ($LASTEXITCODE) { exit 1 }
 Remove-Item boom.jbp, "$env:APPDATA\JDH\plugins-crash.txt", "$env:APPDATA\JDH\plugins-loading.txt" -ErrorAction SilentlyContinue
-Set-Content "$env:APPDATA\JDH\plugins.txt" "hello`nboom" -Encoding ascii
+Set-Content "$env:APPDATA\JDH\plugins.txt" "hello`nboom`ncvdemo" -Encoding ascii
 $pb = Start-Process dist\bin\jbdev.exe -ArgumentList '--selftest', "$PWD\RunGame", "$PWD\jbdev-boom" -PassThru
 if (-not $pb.WaitForExit(60000)) { $pb.Kill(); Write-Host '✖ boom 플러그인으로 연 Dev. 가 1분 안에 끝나지 않았습니다'; exit 1 }
 Write-Host "boom 종료 코드: $($pb.ExitCode)"
@@ -52,7 +57,9 @@ if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] theme=[0-2] 
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] tree move ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 탐색기에서 길게 눌러 옮기지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] link ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 로그 칸의 링크 [[…]] 를 읽지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] lang ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ js · C 파일을 그 언어로 칠하지 못했습니다'; $bad++ }
-if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] plugins loaded=1 cmds=1 panels=1' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인 (hello.dll) 을 불러오지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] plugins loaded=2 cmds=3 panels=2' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인 (hello.dll · cvdemo.dll) 을 불러오지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[selftest] cv windows=3' -Quiet -Encoding utf8)) { Write-Host '✖ OS 공통 그리기 창 (cvPanel · cvSide · cvTab) 이 3 개가 아닙니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[cvdemo] 불러왔습니다 (OS 공통 · UTF-8)' -Quiet -Encoding utf8)) { Write-Host '✖ cvdemo 의 UTF-8 로그 줄 (uLog · uTr) 이 없습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[hello] 플러그인을 불러왔습니다' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인의 로그 줄이 없습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[selftest] plugin crash off=boom' -Quiet -Encoding utf8)) { Write-Host '✖ 지난번에 멈추게 한 플러그인 (boom) 을 끄지 않았습니다'; $bad++ }
 if ((Get-Content "$env:APPDATA\JDH\plugins.txt") -match 'boom') { Write-Host '✖ 멈추게 한 플러그인 (boom) 이 plugins.txt 에 남았습니다'; $bad++ }

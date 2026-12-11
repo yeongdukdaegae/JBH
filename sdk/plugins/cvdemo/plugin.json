@@ -7,5 +7,6 @@
     "api": 2,
     "jdhMin": "0.10.1",
     "dll": "cvdemo.dll",
-    "so": "cvdemo.so"
+    "so": "cvdemo.so",
+    "dylib": "cvdemo.dylib"
 }
