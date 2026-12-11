@@ -428,10 +428,12 @@ static void reallyOpen(void) {
     everOpened = 1;
 }
 int rd_is_open(void) { return opened; }
+static double RD_REFMS;   /* 모니터 한 주기 (ms) · rd_fast_vsync 가 잼 */
+double rd_refresh_ms(void) { return rd_fast_vsync() ? RD_REFMS : 0; }   /* (0.10.1) vsync 켠 빠른 모니터면 그 주기 — run.c 가 프레임 간격을 맞춤 */
 int rd_fast_vsync(void) {   /* (0.10.1) 진짜 화면 + vsync 켬 + 90 Hz 이상 (사용자: 「90 으로 하향」) — 프레임 사이 쉼을 다음 프레임 차례까지로 줄여도 되는 때 (run.c) · 헤드리스 (dummy) · vsync 끔은 0 */
 #ifndef JB_WASM
     static int cache = -1, chk; if (!opened || !ren || !RD_VSYNC) return 0;
-    if (cache < 0 || (chk++ % 240) == 0) { const char *dv = SDL_GetCurrentVideoDriver(); SDL_DisplayMode dm; cache = dv && strcmp(dv, "dummy") && strcmp(dv, "offscreen") && win && SDL_GetWindowDisplayMode(win, &dm) == 0 && dm.refresh_rate >= 90; }
+    if (cache < 0 || (chk++ % 240) == 0) { const char *dv = SDL_GetCurrentVideoDriver(); SDL_DisplayMode dm; cache = dv && strcmp(dv, "dummy") && strcmp(dv, "offscreen") && win && SDL_GetWindowDisplayMode(win, &dm) == 0 && dm.refresh_rate >= 90; if (cache) RD_REFMS = 1000.0 / dm.refresh_rate; }
     return cache;
 #else
     return 0;

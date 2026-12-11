@@ -1977,11 +1977,14 @@ void jb_run(void) {
             if (flr) { RT_FLR[6] += perf_now() - fq; fq = perf_now(); }
             if (rd_is_open() && !fast) rd_paint();
             if (flr) RT_FLR[7] += perf_now() - fq;
-            nextFrame += 1000.0 / RT_FPS; if (nextFrame < now) nextFrame = now + 1000.0 / RT_FPS;
+            /* (0.10.1 · 사용자: 「165 ↔ 120 널뛰기 · 사막」) vsync 켠 빠른 모니터면 그리는 간격을 모니터 주기보다 짧게 잡지 않음 — jaw.setFps(240) 의 4.2 ms 박자와 165 Hz 의 6.1 ms 가 어긋나 가끔 화면 갱신을 놓치던 것 · JDH_NOVSYNCPACE=1 끔 */
+            static int vpOff = -1; if (vpOff < 0) vpOff = getenv("JDH_NOVSYNCPACE") != NULL;
+            extern double rd_refresh_ms(void); double rms = vpOff ? 0 : rd_refresh_ms(), per = 1000.0 / RT_FPS; if (rms > per) per = rms;
+            nextFrame += per; if (nextFrame < now) nextFrame = now + per;
             double p1 = fst ? perf_now() : 0;
             gil_unlock();
             rt_frame_signal();   /* (0.10.1) 내보내기 (vsync 기다림) 전에 깨움 — run 이 다음 프레임을 계산하는 동안 GPU 는 화면을 냄 */
-            if (rd_is_open() && !fast) rd_present();
+            if (rd_is_open() && !fast) { double q0 = perf_now(); rd_present(); if (rms > 0 && perf_now() - q0 > 1 && nextFrame > perf_now()) nextFrame = perf_now(); }   /* vsync 가 실제로 기다렸으면 방금이 화면 갱신 — 다음 그림을 바로 시작 (다음 갱신까지 한 주기를 다 씀 · 다음 내보내기가 다시 갱신을 기다리므로 두 번 그리지 않음) */
             if (fst) { fsPaint += p1 - p0; fsPres += perf_now() - p1; fsN++; }
             if (flr) fq = perf_now();
             rt_frame_settle(fast ? 1.5 : fmax(1, 1000.0 / RT_FPS));   /* 깨운 run 이 한 바퀴 돌 때까지 (최대 한 프레임) */
