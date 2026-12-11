@@ -4,7 +4,8 @@
 #   필요: zig (ZIG 환경 변수 · 없으면 PATH 의 zig · 없으면 python3 -m ziglang) · libsdl2-dev (머리 파일만) · dpkg-deb (.deb · 없으면 건너뜀)
 #   ZIGPKG = 묶음에 넣을 zig 폴더 (대상 CPU 의 것 · CI 가 pip 로 받아 줌 · 없으면 넣지 않음 → 라이브러리 굽기 · build exe 에 zig 가 따로 필요)
 #   결과: out/linux/JDH-linux-<arch>.tar.gz · out/linux/jdh_<버전>_<amd64|arm64>.deb
-#     tar.gz 안: jdh-<버전>/{bin/jdh, bin/jawbreaker, sdk/, editor/native/, toolchain/zig/, install.sh, uninstall.sh}
+#     tar.gz 안: jdh-<버전>/{bin/jdh, bin/jawbreaker, bin/jbdev (리눅스 Dev.), share/ (아이콘 · .desktop), sdk/, editor/native/, toolchain/zig/, install.sh, uninstall.sh}
+#   리눅스 Dev. 에는 libx11-dev · libxext-dev (머리 파일만) 도 필요
 set -e
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
@@ -15,6 +16,8 @@ ARCHES=${*:-x64 arm64}
 OUT=$ROOT/out/linux; mkdir -p "$OUT"
 INC=$ROOT/build/linux/include
 [ -f "$INC/SDL2/SDL.h" ] || "$ROOT/tools/linux/sdl-headers.sh" "$INC"
+XINC=$ROOT/build/linux/xinclude
+[ -f "$XINC/X11/Xlib.h" ] || "$ROOT/tools/linux/x11-headers.sh" "$XINC"
 # 실행 성능이 먼저 (CLAUDE.md): 배포본은 -O2 · 디버그 정보 없이 (-s) — -march=x86-64-v2 · LTO 는 재 보고 정함 (아직 안 씀)
 for A in $ARCHES; do
   case $A in
@@ -32,11 +35,17 @@ for A in $ARCHES; do
   $ZIG cc -target $ZT-linux-gnu.2.28 -shared -fPIC -O0 -w -Wl,-soname,libSDL2-2.0.so.0 -o "$STUB/libSDL2-2.0.so.0" "$STUB/stub.c"
   SRCS=$(ls runtime/src/*.c | grep -v '/wasm')
   $ZIG cc -target $ZT-linux-gnu.2.28 -O2 -s -w -Iruntime/vendor -I"$INC/SDL2" -D_REENTRANT -o "$D/bin/jawbreaker" $SRCS "$STUB/libSDL2-2.0.so.0" -lm -lpthread -ldl
+  # jbdev (0.10.1 · 리눅스 Dev.): X11 을 직접 씀 — libX11 · libXext 는 그 PC 의 것 (링크용은 이름만 · SDL2 와 같은 방법)
+  for L in X11:x11 Xext:xext; do n=${L%%:*}; f=${L##*:}
+    { echo '/* 링크용 (이름만) */'; sed 's/.*/void &(void) {}/' src/linux/$f.syms; } > "$STUB/$f.c"
+    $ZIG cc -target $ZT-linux-gnu.2.28 -shared -fPIC -O0 -w -Wl,-soname,lib$n.so.6 -o "$STUB/lib$n.so.6" "$STUB/$f.c"; done
+  $ZIG cc -target $ZT-linux-gnu.2.28 -O2 -s -w -Iruntime/vendor -I"$XINC" -o "$D/bin/jbdev" src/linux/jbdev.c "$STUB/libX11.so.6" "$STUB/libXext.so.6" -lm -ldl
+  mkdir -p "$D/share"; cp runtime/win/icon.png "$D/share/jbdev.png"; cp tools/linux/jbdev.desktop "$D/share/jbdev.desktop"
   # SDK (build-win.bat 과 같은 것 + 리눅스 대상 파일)
   cp sdk/jdh.h sdk/jdh_plugin.h sdk/jdh_port.h sdk/jdh_gdi.h "$D/sdk/"
   mkdir -p "$D/sdk/bridge" "$D/sdk/libs" "$D/sdk/templates/server" "$D/sdk/apk" "$D/sdk/runtime/wasm/sdl"
   find sdk/bridge -maxdepth 1 -type f -exec cp {} "$D/sdk/bridge/" \;; cp sdk/libs/*.jbx sdk/libs/*.jbl "$D/sdk/libs/"; cp sdk/templates/server/* "$D/sdk/templates/server/"
-  for p in hello forest emulator styler modellist layercake cvdemo; do mkdir -p "$D/sdk/plugins/$p"; cp sdk/plugins/$p/*.c sdk/plugins/$p/plugin.json "$D/sdk/plugins/$p/"; [ -d sdk/plugins/$p/lang ] && cp -r sdk/plugins/$p/lang "$D/sdk/plugins/$p/"; done
+  for p in hello forest emulator styler modellist layercake; do mkdir -p "$D/sdk/plugins/$p"; cp sdk/plugins/$p/*.c sdk/plugins/$p/plugin.json "$D/sdk/plugins/$p/"; [ -d sdk/plugins/$p/lang ] && cp -r sdk/plugins/$p/lang "$D/sdk/plugins/$p/"; done
   cp editor/native/apk-tpl.json "$D/sdk/apk/"; cp runtime/wasm/sdl/SDL.h "$D/sdk/runtime/wasm/sdl/"
   cp -r runtime/src runtime/vendor "$D/sdk/runtime/"
   mkdir -p "$D/sdk/runtime/win"; cp runtime/win/app.manifest runtime/win/icon.ico "$D/sdk/runtime/win/"
@@ -54,7 +63,9 @@ for A in $ARCHES; do
   if command -v dpkg-deb >/dev/null 2>&1; then
     P=$ROOT/build/linux/$A/deb; rm -rf "${P:?}"; mkdir -p "$P/DEBIAN" "$P/opt" "$P/usr/bin"
     cp -r "$D" "$P/opt/jdh"; rm -f "$P/opt/jdh/install.sh" "$P/opt/jdh/uninstall.sh"
-    ln -s /opt/jdh/bin/jdh "$P/usr/bin/jdh"; ln -s /opt/jdh/bin/jawbreaker "$P/usr/bin/jawbreaker"
+    ln -s /opt/jdh/bin/jdh "$P/usr/bin/jdh"; ln -s /opt/jdh/bin/jawbreaker "$P/usr/bin/jawbreaker"; ln -s /opt/jdh/bin/jbdev "$P/usr/bin/jbdev"
+    mkdir -p "$P/usr/share/applications" "$P/usr/share/icons/hicolor/192x192/apps"   # 바탕화면 메뉴 · 아이콘
+    sed -e 's|@BIN@|/opt/jdh/bin|' -e 's|@ICON@|jbdev|' tools/linux/jbdev.desktop > "$P/usr/share/applications/jbdev.desktop"; cp runtime/win/icon.png "$P/usr/share/icons/hicolor/192x192/apps/jbdev.png"
     DV=$(echo "$VER" | sed 's/^\([0-9.]*\)\([a-z]\)$/\1+\2/')
     SZ=$(du -sk "$P/opt" | cut -f1)
     cat > "$P/DEBIAN/control" <<EOC
@@ -63,14 +74,15 @@ Version: $DV
 Architecture: $DEB
 Maintainer: JawBreaker
 Installed-Size: $SZ
-Depends: libc6 (>= 2.28), libsdl2-2.0-0
+Depends: libc6 (>= 2.28), libsdl2-2.0-0, libx11-6, libxext6
 Recommends: libssl3 | libssl1.1, xdg-desktop-portal | zenity
 Suggests: python3
 Section: devel
 Priority: optional
 Homepage: https://github.com/yeongdukdaegae/JBH
 Description: JawBreaker Development Helper (JDH)
- jdh command and jawbreaker runner for the Jawbreaker language and game engine.
+ jdh command, jawbreaker runner and JawBreaker Dev. (jbdev) editor for the
+ Jawbreaker language and game engine.
 EOC
     dpkg-deb --root-owner-group --build "$P" "$OUT/jdh_${DV}_$DEB.deb" >/dev/null
     echo "✔ $OUT/jdh_${DV}_$DEB.deb"

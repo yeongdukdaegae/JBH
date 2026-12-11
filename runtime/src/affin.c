@@ -28,6 +28,7 @@ void jb_pin_thread(const int *core, int n) {
 }
 int jb_thread_core(void) { return sched_getcpu(); }
 #include <sys/resource.h>
+#include <stdlib.h>
 #include <sys/syscall.h>
 void jb_thread_prio(int lv) { if (lv < 0) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 5); }   /* 리눅스: 뒤 일만 nice +5 (높이는 것은 권한이 필요) */   /* 시험용: 지금 도는 코어 */
 #endif

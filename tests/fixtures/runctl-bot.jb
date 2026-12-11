@@ -1,0 +1,7 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// runctl-main.jb 의 오브젝트 t 에 귀속 — 이 run 은 "ai.t"
+run call ai {
+    dis.BelongObj("t");
+    loop{ jaw.wait(50); }
+}

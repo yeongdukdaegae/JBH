@@ -35,7 +35,7 @@
 //   分擔工作: 在用 jaw.setup("chat.jb"); 啟動的檔案中 zer.receiveFor("srv", "chat") as ("m");  只接收該鍵 (類型 · 函式 · 通知 · HTTP 路徑 · [鍵, …])
 //   zer.reconnect("srv");   以相同位址重新連接 (斷開後 · disconnect 後也可) · 用戶端也可用 zer.receiveFor("srv", "通知") 只接收該通知
 //   zer.handle("srv", "GET /api/score", score);   (0.10.1) 每次收到該鍵 (與 receiveFor 相同 · [鍵, …]) 的內容時呼叫函式(m) — 接收迴圈由引擎代勞
-//       func string score(compound m){ return("分數 " + hits); }   func(compound) string 則用回傳的文字回答 (HTTP 200 · ask 的 reply) · func(compound) 則自己用 zer.reply · respond
+//       func string score(compound m){ returnVal("分數 " + hits); }   func(compound) string 則用回傳的文字回答 (HTTP 200 · ask 的 reply) · func(compound) 則自己用 zer.reply · respond
 //       zer.handle("srv", ["open", "close"], func(compound m){ print(m[1] + " " + m[2]); });   也可用匿名函式 · HTTP 路徑只有用 zer.route 設定後才是該名稱 (不設定則鍵不符)
 //       每個處理器一個執行 (與 run 相同 · 依序一個) · 回傳文字的處理器中不能用等待命令 (立即回答) · 斷開也不報錯而是等待 (reconnect 後繼續)
 //       用戶端也可: zer.handle("srv", "chat", onChat);  — 網頁 (Lite · HTML) 只有用戶端通知 (伺服器為 EXE)

@@ -420,6 +420,7 @@ static int inBlockAt(int l) {   /* 이 줄이 블록 주석 안에서 시작하�
     cacheL = l; cacheV = in; cacheLen = blen(); return in;
 }
 
+static const char *runIdAt(int l);   /* (0.10.1) 아래 relPath 뒤 */
 static void drawLine(int l, int row, int *blockIn) {   /* Windows 처럼 줄 번호 칸도 편집기 바탕 · 현재 줄은 번호만 밝게 */
     int y = EY + row * LH, gw = gutW(); int curL = lineOf(CUR); if (y >= EY + EH) return;
     clip(EX, EY, EW, EH);
@@ -478,6 +479,7 @@ static void drawLine(int l, int row, int *blockIn) {   /* Windows 처럼 줄 번
             }
         }
         if (sa != sb && sa <= e && sb > e) fill(x, y, CW / 2, LH, TH.accent2);   /* 줄바꿈까지 골랐음 */
+        { const char *rid = runIdAt(l); if (rid) { int rx = x + 3 * CW; for (const char *c = rid; *c && rx < X1; c++, rx += CW) drawGlyph(rx, y, (uint32_t)(unsigned char)*c, mixT(TH.bg, TH.text, 70), 1, X1, 0); } }   /* (0.10.1) run 의 자동 id */
         *blockIn = in;
     }
     noclip(); damage(EX, y, EW, LH);
@@ -541,6 +543,29 @@ static void docOut(void) { if (CURD < 0) return; Doc *d = &DOCS[CURD]; d->b = B;
 static void docIn(int i) { Doc *d = &DOCS[i]; B = d->b; PATH = d->path; MODIFIED = d->mod; CUR = d->cur; SEL = d->sel; TOP = d->top; WANTCOL = d->wantcol; UN = d->un; NUN = d->nun; UNPOS = d->unpos; UNCAP = d->uncap; UNGROUP = d->ungroup; VER = d->ver; LINTLN = d->lintLn; LINTVER = d->lintVer; memcpy(LINTMSG, d->lintMsg, sizeof LINTMSG); RO = d->ro; CVDOC = d->cv; CURD = i; if (!CVDOC) LINTDUE = nowMs() + 300; }
 static const char *baseName(const char *p) { const char *s = p ? strrchr(p, '/') : NULL; return s ? s + 1 : p ? p : ""; }
 static const char *relPath(const char *p) { size_t n = PROJDIR ? strlen(PROJDIR) : 0; return p && n && !strncmp(p, PROJDIR, n) && p[n] == '/' ? p + n + 1 : baseName(p); }
+/* (0.10.1) 이름 (run call) 이 없는 최상위 run 줄 끝에 자동 id 를 흐리게 — 실행기 rt_run_id 와 같은 값 (Windows Dev. 와 같음) */
+static int NRIDL, RIDL[512]; static char RIDT[512][24]; static unsigned RIDV = ~0u; static const char *RIDP;
+static const char *runIdAt(int l) {
+    if (!PATH || !PROJDIR) return NULL;
+    size_t pl = strlen(PATH); if (pl < 3 || strcmp(PATH + pl - 3, ".jb")) return NULL;
+    if (RIDV != VER || RIDP != PATH) {
+        RIDV = VER; RIDP = PATH; NRIDL = 0; const char *rel = relPath(PATH); int k = 0;
+        for (int ln = 0; ln < B.nl && NRIDL < 512; ln++) {
+            size_t s = B.ls[ln], e = lineEnd(ln); char t[256]; size_t n = e - s < sizeof t - 1 ? e - s : sizeof t - 1; for (size_t i = 0; i < n; i++) t[i] = bat(s + i); t[n] = 0;
+            if (n < 3 || strncmp(t, "run", 3) || isId((unsigned char)t[3])) continue;
+            int named = 0; for (char *z = t + 3; *z && *z != '{'; z++) if (!strncmp(z, "call", 4) && !isId((unsigned char)z[-1]) && !isId((unsigned char)z[4])) { named = 1; break; }
+            if (!named) {
+                unsigned long long h = 0xcbf29ce484222325ULL;
+                for (const unsigned char *c = (const unsigned char *)rel; *c; c++) { h ^= *c == '\\' ? '/' : *c; h *= 0x100000001b3ULL; }
+                char ks[24]; snprintf(ks, sizeof ks, "#%d", k); for (const unsigned char *c = (const unsigned char *)ks; *c; c++) { h ^= *c; h *= 0x100000001b3ULL; }
+                RIDL[NRIDL] = ln; snprintf(RIDT[NRIDL], 24, "%04llx-%04llx-%04llx-%04llx", (h >> 48) & 0xffff, (h >> 32) & 0xffff, (h >> 16) & 0xffff, h & 0xffff); NRIDL++;
+            }
+            k++;
+        }
+    }
+    for (int i = 0; i < NRIDL; i++) if (RIDL[i] == l) return RIDT[i];
+    return NULL;
+}
 
 /* ================= 디버그 로그 ================= */
 typedef struct { char t[9]; char *s; uint32_t col; } LogLn;
@@ -1710,6 +1735,7 @@ int main(int argc, char **argv) {
     if (self) {   /* 자가 시험: 첫 그림 · 글 넣기 · 지우기 · 스크롤의 시간과 메모리 */
         paintAll(); flush(); XSync(dpy, False); tFirst = nowMs() - t0;
         printf("[time] 시작 → 첫 화면 %.1f ms (공유 메모리 %s)\n", tFirst, useShm ? "씀" : "안 씀");
+        printf("[plug] loaded=%d\n", NLPLOAD);   /* 불러온 플러그인 수 (CI) */
         const char *shot = getenv("JBDEV_SHOT");   /* 첫 화면을 PPM 그림으로 (눈으로 확인용) */
         if (shot) { FILE *sf = fopen(shot, "wb"); if (sf) { fprintf(sf, "P6\n%d %d\n255\n", W, H); for (int q = 0; q < W * H; q++) { unsigned char px[3] = { (unsigned char)(fb[q] >> 16), (unsigned char)(fb[q] >> 8), (unsigned char)fb[q] }; fwrite(px, 1, 3, sf); } fclose(sf); } }
         memReport("첫 화면");

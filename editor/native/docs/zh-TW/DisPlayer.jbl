@@ -178,7 +178,7 @@
 //
 // ── 物件 (方法 · 繼承 · 複製) ──
 //   歸屬檔案中的 func = 該物件的方法 — 在其他檔案中用 物件id.函式(…) 呼叫
-//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ return(hp); }
+//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ returnVal(hp); }
 //     main.jb:    hero.heal(5);   var int call h = hero.getHp();
 //                                · 在該物件的變數 · obj. (自身) 上執行 · 回傳值的 func 也可用在運算式中
 //                                · .jb 的 func 在本檔案中只用名稱呼叫 (heal(5);)

@@ -11,6 +11,11 @@ Copy-Item tests\fixtures\oop-main.jb OopGame\main.jb -Force; foreach ($n in @('o
 $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
 $oo = cmd /c "dist\bin\jdh.exe run OopGame < NUL 2>&1"; $oo
 foreach ($e in @('oop twice=8', 'oop hero hp=103 get=103 x=1', 'oop slime hp=15 boss hp=490', 'oop boss cry=... slime cry=puyo', 'oop clone hp=20 x=100 ticks=1', 'oop after tag: slime=14 slime2=19 boss=488')) { if ($oo -notcontains $e) { Write-Host "✖ 없음 (객체지향): $e"; $bad++ } }
+# (0.10.1) run call 이름 · jaw.breakRun · freezeRun · reviveRun · runState · runId — 일반 코드의 run "ai" 와 오브젝트 t 의 run "ai.t" 를 따로 · 자동 id 는 Lite 와 같은 값
+dist\bin\jdh.exe new project RunCtl; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\runctl-main.jb RunCtl\main.jb -Force; Copy-Item tests\fixtures\runctl-bot.jb RunCtl\runctl-bot.jb -Force
+$rc = cmd /c "dist\bin\jdh.exe run RunCtl < NUL 2>&1"; $rc
+foreach ($e in @('rc a 0 0 2', 'rc b 0 1', 'rc c 1 0', 'rc d 2 2', 'rc id 16dd-0435-3d5c-6fcf')) { if ($rc -notcontains $e) { Write-Host "✖ 없음 (run 제어): $e"; $bad++ } }
 # 디버거 (jdh run --debug): 표준 입력으로 중단점 · 명령 → 멈춘 자리 · 변수 (웹 판 디버거와 같은 차례 — 중단점 → 다음 줄 → 들어가기 → 나가기 → 계속)
 dist\bin\jdh.exe new project DbgGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\dbg-main.jb DbgGame\main.jb -Force; Copy-Item tests\fixtures\dbg-lib.jbl DbgGame\lib\dg.jbl -Force

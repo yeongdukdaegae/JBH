@@ -57,7 +57,7 @@ static const struct { const char *n; const char *a; int r; } STRF[] = {
     {"toInt","s",TY_INT},{"toFloat","s",TY_FLOAT},{"splitStr","ss",TY_LIST},
     /* 서버 · 데이터용 (편집기의 STRF 와 같은 규칙) · 13 ~ */
     {"joinStr","ls",TY_STRING},{"toJson","a",TY_STRING},{"fromJson","s",TY_COMPOUND},{"urlEncode","s",TY_STRING},{"urlDecode","s",TY_STRING},
-    {"base64","s",TY_STRING},{"fromBase64","s",TY_STRING},{"sha256Str","s",TY_STRING},{"randomToken","i",TY_STRING},{NULL,NULL,0}};
+    {"base64","s",TY_STRING},{"fromBase64","s",TY_STRING},{"sha256Str","s",TY_STRING},{"randomToken","i",TY_STRING},{"runId","",TY_STRING},{NULL,NULL,0}};
 static int si(const char *n) { for (int i = 0; STRF[i].n; i++) if (!strcmp(STRF[i].n, n)) return i; return -1; }
 int strf_n(const char *n, const char **sig, int *rty) { int i = si(n); if (i < 0) return -1; *sig = STRF[i].a; *rty = STRF[i].r; return (int)strlen(STRF[i].a); }
 /* JS 문자열은 UTF-16 — Array.from 은 코드 포인트. 글자 = 코드 포인트 */

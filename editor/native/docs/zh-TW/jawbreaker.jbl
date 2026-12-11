@@ -24,6 +24,9 @@
 //   run{ ... }                   要執行的程式碼寫在 run 裡! 寫多個則全部同時執行
 //   run setCore(n){ ... }        將此 run 固定在第 n 號核心 (從 0 開始) 上執行 — 超出電腦核心範圍時記錄日誌並自動分配 · HTML · Lite 不固定 (一般 run)
 //   run setMultiCore([a, b, …]){ ... }  此 run 只在所選核心中執行 — 超出電腦核心範圍或不是數字的編號會記錄日誌並剔除 · 一個不剩或清單中有 -1 則自動
+//   run call 名稱{ ... }         為此 run 命名 (id) — 用於 jaw.breakRun · freezeRun · reviveRun · runState (與 setCore 一起: run call 名稱 setCore(n){ … })
+//                                · 沒有名稱時: 由檔案路徑 + 第幾個 run 產生的固定 id xxxx-xxxx-xxxx-xxxx (每次相同 · jaw.runId())
+//   run setVirtualCore(k){ ... }  將此 run 註冊到虛擬核心 k — 按 jaw.setCoreShare 第 k 個份額輪流取得執行 (份額外的編號 = 記錄日誌 + 不註冊) · 未設份額則自動 (平均輪流) · HTML · Lite 為一般 run
 //                                (最上層的 var 是共享的 · 用 wait 調整順序 ·
 //                                 一個 run 中出現 terminate/錯誤時全部停止)
 //
@@ -58,6 +61,13 @@
 //                         · 錯誤留在 id 中: id.bugOn (出錯為 1) · id.bugMsg (錯誤訊息) · id.bugLine (行) · id.bugFile (檔案) · id.running (執行中為 1)
 //                         · 日誌中顯示 ⚠ 除錯 'id' — 檔案:行 · id 是由字母 · 數字 · _ 組成的名稱 · 用同一 id 再次執行會停止之前的
 //   termDebug("id")       停止用 deBug 啟動的檔案並刪除該項 (之後 id.… 為 0 · "")
+//   breakRun("id")        停止該 id 的 run (在下一條語句結束 · 不再執行)
+//   freezeRun("id")       凍結該 id 的 run (原地停止 · wait 剩餘時間也停止)
+//   reviveRun("id")       恢復凍結的 run (從凍結處繼續 · 已停止的 run 不會恢復)
+//                         · "id" = 一般程式碼的 run · "id.物件" = 歸屬於該物件的 run (僅限有 Use DisPlayer 的檔案)
+//                         · 多個 run 同一 id 時全部 · 凍結自己後需要其他 run 來恢復
+//   runState("id")        值: 0 執行中 · 1 凍結 · 2 結束 (被停止 · 執行到底)
+//   runId()               值: 目前 run 的 id (run call 名稱 · 否則為固定十六進位)
 //   throw("訊息")         故意產生錯誤 — 在 deBug 啟動的檔案中則留在該 id，否則像一般錯誤一樣停止
 //   goTo(行)              跳到該行的陳述式並從那裡繼續 (行號是編輯器左側的數字)
 //                         · 只能跳到目前區塊或其外層區塊中的陳述式 (例如跳出 loop 回到前面)
@@ -68,7 +78,7 @@
 //                         (在 loop 之外的 if 中則跳出該條件陳述式)
 //   return()              回到迴圈開頭 — 回到最內層 loop 的條件檢查
 //                         (在 loop 之外的 if 中則回到該條件陳述式的開頭 (條件檢查))
-//   return(值)            在回傳值的函式中回傳該值並退出 (參見下面的函式庫)
+//   returnVal(值)         在回傳值的函式中回傳該值並退出 (參見下面的函式庫)
 //
 // ── 語法 ───────────────────────────────
 //   var 型別 call 名稱;          型別: int float string bit  (matrix · list 見下文) · double = 與 float 相同
@@ -150,7 +160,7 @@
 //   · 型別名稱在整個專案中唯一 · 在任何 .jb · .jbl 中建立都可在所有檔案中使用 (建議以大寫字母開頭)
 //   · 欄位名稱 · 型別在執行前檢查 (o.hpp · o.hp = "x" 會顯示紅線) · 欄位預設值只能用數字 · 文字 · [ ] · 計算 · 建立其他型別
 //   · 以值複製 — var Monster call b = o; 之後修改 b 不影響 o · 傳入函式 · 從函式回傳時也複製
-//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; returnVal(m); }      o = hurt(o, 15);
 //   · ==  != 比較所有欄位 · print · "" + o → Monster{name: "orc", hp: 80, …}
 //   · 不能放進串列(list) → 放進 compound (var compound call ms = [m, o];)
 //       取出時用型別變數接收: var Monster call b = ms[2];   (不能直接寫 ms[2].name — 執行時才知道型別)
@@ -159,12 +169,12 @@
 //   · 型別不能以自身作為欄位 (Type Node{ var Node call next; } 會報錯) — 多個請用 compound 欄位
 //
 // ── 函式值 (func 型別 · 0.10.1) ──
-//   func float dbl(float x){ return(x * 2); }
+//   func float dbl(float x){ returnVal(x * 2); }
 //   var func(float) float call f = dbl;      函式型別 = func(參數型別, …) 回傳型別 (只寫型別 · 不寫名稱)
 //   f(3);   var float call y = f(3) * 2;     透過變數呼叫 — 陳述式 · 運算式 (在運算式中與一般函式一樣不能使用等待指令)
 //   var func(string) call h = noop;         不回傳值時省略回傳型別 (不能在運算式中呼叫)
-//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
-//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    回傳函式的函式
+//   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    回傳函式的函式
 //   · 可以放入的: 有名稱的 func (本檔案 · jaw.extends 的父檔案 · 程式庫函式 fx.half) · 方法值 (物件id.函式) · 匿名函式 — 沒有捕捉外部變數的函式 (閉包)
 //   · 參數 · 回傳型別必須完全相同 (執行前檢查) · 宣告時必須放入函式 (沒有空的函式值)
 //   · .jb 的函式在建立該值的檔案 (物件) 的變數上執行 · 程式庫函式在該程式庫的變數上執行 (與直接呼叫相同)
@@ -175,7 +185,7 @@
 //   · 不能作為 public 變數 · 函式型別變數不能與函式同名 (否則 f(…) 呼叫的是哪個不清楚)
 //   · 方法值: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (呼叫時在該物件的檔案 · 變數上執行 · 物件已不存在則執行錯誤)
 //   · 匿名函式: func(型別 名稱, …) 回傳型別 { … }   需要值的地方都可以 — 傳遞 · 變數 · 型別欄位只能用有名稱的函式
-//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
 //       內部只能用參數和檔案變數 (最上層 var) — 使用 run · 函式中的外部變數會在執行前報錯 (需要值時作為參數傳入) · print → <func(float) float>
 //   · 直接掛到伺服器路由: zer.handle("srv", "GET /api/score", score);  — 見 Zerver 說明
 //
@@ -236,6 +246,7 @@
 //   jaw.timeSetUtc(小時);           之後的 nowYear ~ nowSecond · nowDay 按 UTC+小時 (-14 ~ 14 · 9 = 韓國 · 5.5 = 印度 · nowTime · nowMilli 不變)
 //   jaw.setFps(n);                每秒影格數 (1 ~ 1000 · 預設 60) — 繪製、oje.waitF / 等待影格、點擊判定都按此速度 · 高於螢幕更新率 (例: 165 Hz) 時以更新率為上限 · 用 jaw.now 按時間計算的移動與速度無關
 //   jaw.setMaxCore(n);            (僅限變數位置 = Use 與 run 之間) 引擎分擔工作所用的最大核心數 (含主執行緒) — 分擔的工作: 地形圖像烘焙 · Fluwery 液體計算 · 液面網格產生 · optix 陰影首次計算 · 其他命令與 run 由作業系統自動分配 — 0 = 自動 (電腦的核心數 · 最多 8) · 大於電腦核心數時為電腦核心數 · HTML 始終為 1
+//   jaw.setCoreShare([70, 20, 10]);  (僅限變數位置 = Use 與 run 之間) 把一個核心 (100) 分給虛擬核心 0, 1, 2 … — 用 run setVirtualCore(k) 註冊的 run 按份額輪流執行 (run 之間一次只執行一個) · 合計小於 100 時剩餘 = 未註冊的 run (否則 5) · 0 = 極小份額 (不會停) · [] = 自動 · 引擎 (繪製) 總是優先 · 自動份額: 畫面延遲期間地形烘焙不借用工作執行緒 (核心 2 個以下時只工作一半) · HTML 不做任何事
 //                                   · 也可把用戶端的 jaw.nowUtc 傳給伺服器，按那個人的時間記錄
 //   每次讀取都是新值 · 字串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("文字");          把文字放到剪貼簿 (EXE · HTML · APK)
@@ -294,13 +305,13 @@
 //   只能定義 var / func — 原樣繼承父函式庫的函式·變數
 //   func hello(string who){ ... }
 //   在其他檔案中:   Use greet call g;   g.hello("x");
-//   func int add(int a, int b){ return(a + b); }
+//   func int add(int a, int b){ returnVal(a + b); }
 //                                回傳值的函式 — func 後面寫回傳型別 (int float string bit matrix[列, 欄] list compound)
 //   在其他檔案中:   var int call s = g.add(1, 2);   print(g.add(3, 4) * 2);
-//   · 沒有 return(值) 就結束時回傳 0 / "" / 空串列 / 全 0 矩陣 · 也可以像 g.add(1, 2); 這樣作為陳述式呼叫 (值被丟棄)
+//   · 沒有 returnVal(值) 就結束時回傳 0 / "" / 空串列 / 全 0 矩陣 · 也可以像 g.add(1, 2); 這樣作為陳述式呼叫 (值被丟棄)
 //   · 參數 · 回傳值也可以是 list · compound · matrix[列, 欄] — 傳入和回傳時都會複製 (在函式內修改不影響傳入的變數)
-//       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; return(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ return([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
 //       var compound call p = ["皮卡丘", 35]; p = g.hit(p, 10);   也可以像 g.hit(["傑尼龜", 44], 3); 這樣直接傳 [ … ]
 //     · 回傳的串列 · compound 要放入變數，或交給 print · 其他函式使用 (暫時還不能像 g.f()[1] 這樣直接取出)
 //   · 在運算式中呼叫的函式不會等待，會一次執行到底

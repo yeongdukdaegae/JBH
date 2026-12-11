@@ -51,7 +51,7 @@ Windows Dev. (`src/jbdev.c`, Win32) 를 옮기지 않고 리눅스용으로 바�
 | 칸 | Win32 칸 (`main` · `edit` · `panel` · `view` · `key` · `paint` · `tabView` · `side` · `below` …) 은 NULL. OS 공통 칸 · 예전 `wchar_t` 칸 (UTF-32 → UTF-8 로 바꿔 같은 일) · OS 와 상관없는 칸 (`run` · `stop` · `running` · `hide` · `menuHide` · `relayout` · `free`) 은 있음 |
 | 파일 | `~/.config/jdh/plugins/<id>/` (jdh 와 같은 곳) · 켜진 목록 `plugins.txt` · 켜고 끄기 = 설정 메뉴 「플러그인: …」 (다음에 열 때부터) · 명령 = 「플러그인」 메뉴 |
 | 멈춤 지킴 | Windows 0.10.1 과 같음: 불러오는 중 (`plugins-loading.txt`) · 그 뒤 플러그인 코드에서 멈춤 (SIGSEGV · SIGBUS · SIGILL · SIGFPE · SIGABRT → 멈춘 주소 · 호출 스택이 그 `.so` 안인지 `dl_iterate_phdr` 로 본 범위와 비교 → `plugins-crash.txt`) → 다음에 열 때 끔 (자식도) · 로그 · 상태 줄에 알림 · `--safe` = 불러오지 않음 |
-| 예제 | `sdk/plugins/cvdemo` — OS 공통 칸만 씀 (`wchar_t` 없음): 도구 창 · 사이드바 · 격자 탭 · 명령 · 단추 · 자동완성 · 설명서 · 한글 · 이모지 입력. Windows CI (`20-jbdev`) 가 불러와 창 3 개 · UTF-8 로그 줄을 확인 |
+| 예제 | `sdk/plugins/cvdemo` (저장소에만 · 설치본에는 넣지 않음 · CI 시험용) — OS 공통 칸만 씀 (`wchar_t` 없음): 도구 창 · 사이드바 · 격자 탭 · 명령 · 단추 · 자동완성 · 설명서 · 한글 · 이모지 입력. Windows CI (`20-jbdev`) 가 불러와 창 3 개 · UTF-8 로그 줄을 확인 |
 
 잰 값 (Xvfb · 예제 프로젝트): cvdemo 를 켜고 개인 메모리 1.62 MB · 끄면 1.47 MB (+0.15 MB).
 
@@ -66,3 +66,15 @@ Forest · Styler · ModelList · LayerCake · Emulator 를 OS 공통 칸 (u* · 
 | Emulator | 단추 · 칸 · 슬라이더 · 체크 상자 = 플러그인이 cv* 로 그림 (칸을 누르면 `uAsk`) · 게임 창 = `cvNative` (Windows HWND · 리눅스 X11 창 → 실행기 `JDH_RUN_EMBED`) · 미리보기 = `uSpawn` (jdh run --shot → BMP → `cvImage`) · 제어 파일 = 파일 매핑 / `mmap` · 매크로 = 「매크로」 탭 (편집은 Dev. 편집기 · Ctrl+S 로 반영) · 오브젝트 창 = 왼쪽 도구 창 (`cvPanel`) · 해상도 = `uAsk` · 시험용 `emulator_ui` ("click <단추 글>" · "loadpt N" · "sel" · "objects") |
 
 리눅스 Dev. 가 함께 고친 것: ▶ 를 누르면 플러그인 사건 (`JDH_EV_RUN`) 을 실행기를 띄우기 **전에** 보냄 (그래야 그 실행의 `runEnv` 가 들어감 — Windows 와 같은 차례) · `hide` 가 모든 칸 (도구 막대 · 도구 창 줄 · 탭 줄 · 상태 줄 · 오른쪽 줄) 을 숨김 (Emulator 전체화면)
+
+## 5단계 — 배포 · 시험 (0.10.1)
+
+| 무엇 | 어떻게 |
+|---|---|
+| 빌드 | `tools/linux/build.sh` 가 `bin/jbdev` 를 zig 로 교차 컴파일 (x64 · arm64 · glibc 2.28) — libX11 · libXext 는 그 PC 의 것 (링크용은 이름만: `src/linux/x11.syms` · `xext.syms` · SDL2 와 같은 방법) · 머리 파일 = `tools/linux/x11-headers.sh` (libx11-dev · libxext-dev) |
+| tar.gz | `bin/jbdev` · `share/jbdev.png` · `share/jbdev.desktop` · `install.sh` 가 `~/.local/bin/jbdev` 링크 + `~/.local/share/applications/jbdev.desktop` (바탕화면 메뉴 「JawBreaker Dev.」) · `uninstall.sh` 가 지움 |
+| deb | `/opt/jdh/bin/jbdev` · `/usr/bin/jbdev` · `/usr/share/applications/jbdev.desktop` · 아이콘 · 의존 `libx11-6` · `libxext6` |
+| `jdh open [폴더 \| 파일]` | jdh 옆의 jbdev 를 터미널과 떨어뜨려 띄움 (`setsid`) · `jdh safe open` = `--safe` (플러그인 없이) |
+| CI (`linux`) | 묶음을 설치 → Xvfb → `jbdev --selftest` (그리기 시간 · 메모리) · `jdh open` 으로 창이 뜨는지 · cvdemo · Emulator `.so` 를 `jdh plugin build --linux` 로 만들어 켠 채 자가 시험 (`[plug] loaded=2` · 멈춤 기록 없음) |
+
+남은 것: 리눅스에서 Emulator 미리보기는 미리보기 실행 파일을 만드느라 zig 가 필요 — CI 묶음 (ZIGPKG) 에는 들어 있음 · 직접 빌드한 묶음에 없으면 `JDH_ZIG`.

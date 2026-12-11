@@ -232,6 +232,7 @@ const char *proj_text(const char *path);
 char *path_resolve(const char *raw, const char *fromFile);
 Module *lib_by_id(const char *id);
 Module *task_by_path(const char *path);
+const char *rt_run_id(Node *run, Module *m);   /* (0.10.1 · run.c) run call 이름 · 없으면 파일 경로 + 차례로 만든 고정 16진수 xxxx-xxxx-xxxx-xxxx */
 void jb_build(void);                      /* 불러오기 · 검사 */
 void jb_check(Module *m);
 

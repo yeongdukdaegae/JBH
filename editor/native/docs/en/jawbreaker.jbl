@@ -24,6 +24,9 @@
 //   run{ ... }                   code runs only inside run! Several run blocks run at the same time
 //   run setCore(n){ ... }        run this block pinned to core n (from 0) — outside the PC's cores: a log line and automatic placement · HTML and Lite do not pin (plain run)
 //   run setMultiCore([a, b, …]){ ... }  run this block only on the chosen cores — numbers outside the PC's cores (or not numbers) are dropped with a log line · none left, or -1 in the list = automatic
+//   run call name{ ... }         give this run a name (id) — used by jaw.breakRun · freezeRun · reviveRun · runState (with setCore: run call name setCore(n){ … })
+//                                · without a name: a fixed id xxxx-xxxx-xxxx-xxxx from the file path + which run it is (same every run · jaw.runId())
+//   run setVirtualCore(k){ ... }  register this run on virtual core k — it gets turns by share k of jaw.setCoreShare (a number outside the shares = log line, not registered) · without shares = automatic (equal turns) · HTML · Lite: plain run
 //                                (top-level vars are shared · use wait to order them ·
 //                                 terminate or an error in one run stops them all)
 //
@@ -58,6 +61,13 @@
 //                         · the error stays in id: id.bugOn (1 if one happened) · id.bugMsg (message) · id.bugLine (line) · id.bugFile (file) · id.running (1 while running)
 //                         · logged as ⚠ debug 'id' — file:line · id is a name of letters · digits · _ · the same id again stops the earlier one
 //   termDebug("id")       stop a file started with deBug and remove its entry (id.… then reads 0 · "")
+//   breakRun("id")        stop the run with that id (ends at its next statement · does not run again)
+//   freezeRun("id")       freeze the run with that id (stops where it is · remaining wait time stops too)
+//   reviveRun("id")       revive a frozen run (continues from where it froze · a stopped run is not revived)
+//                         · "id" = a run of plain code · "id.object" = a run bound to that object (only in files with Use DisPlayer)
+//                         · several runs with the same id: all of them · a run that freezes itself needs another run to revive it
+//   runState("id")        value: 0 running · 1 frozen · 2 ended (stopped · reached the end)
+//   runId()               value: id of the current run (run call name · otherwise the fixed hex id)
 //   throw("message")      raise an error on purpose — kept in the id inside a deBug file, otherwise stops like any error
 //   goTo(line)            jump to the statement on that line and continue from there (the number in the editor's gutter)
 //                         · only to a statement in the current block or a block around it (e.g. leave a loop and go back up)
@@ -68,7 +78,7 @@
 //                         (inside an if outside any loop: leaves that if)
 //   return()              back to the loop's start — the innermost loop's condition check
 //                         (inside an if outside any loop: back to that if's condition)
-//   return(value)         in a value-returning function: return that value and leave (see Libraries)
+//   returnVal(value)         in a value-returning function: return that value and leave (see Libraries)
 //
 // ── Syntax ─────────────────────────────
 //   var type call name;          types: int float string bit  (matrix · list below) · double = same as float
@@ -150,7 +160,7 @@
 //   · a type name is one per project · made in any .jb · .jbl, usable in every file (start it with a capital letter)
 //   · field names · types are checked before running (o.hpp · o.hp = "x" get a red line) · a field default may only use numbers · text · [ ] · arithmetic · making another type
 //   · copied like a value — after var Monster call b = o; changing b leaves o as it was · also copied when passed to and returned from functions
-//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; returnVal(m); }      o = hurt(o, 15);
 //   · ==  != compare every field · print · "" + o → Monster{name: "orc", hp: 80, …}
 //   · cannot go in a list → put it in a compound (var compound call ms = [m, o];)
 //       take it out into a typed variable: var Monster call b = ms[2];   (not ms[2].name directly — the type is only known when running)
@@ -159,12 +169,12 @@
 //   · a type cannot hold itself as a field (Type Node{ var Node call next; } is an error) — use a compound field for many
 //
 // ── function values (func types · 0.10.1) ──
-//   func float dbl(float x){ return(x * 2); }
+//   func float dbl(float x){ returnVal(x * 2); }
 //   var func(float) float call f = dbl;      a function type = func(parameter types, …) return type (types only, no names)
 //   f(3);   var float call y = f(3) * 2;     call through the variable — as a statement or in an expression (in an expression, like any function, it cannot wait)
 //   var func(string) call h = noop;         no return value → leave the return type out (cannot be called in an expression)
-//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
-//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    a function that returns a function
+//   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    a function that returns a function
 //   · what goes in: named funcs (this file · jaw.extends parents · library functions fx.half) · method values (objectId.function) · anonymous functions — no closures over outer variables
 //   · parameter and return types must match exactly (checked before running) · a function must be given when declared (no empty function value)
 //   · a .jb function runs on the variables of the file (object) where the value was made · a library function on its library's variables (same as calling it directly)
@@ -175,7 +185,7 @@
 //   · not as a public variable · a function-type variable cannot share its name with a function (f(…) would be ambiguous)
 //   · method values: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (runs on that object's file · variables when called · runtime error if the object is gone)
 //   · anonymous functions: func(type name, …) returnType { … }   anywhere a value goes — pass it · a variable · type fields take named functions only
-//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
 //       inside, only parameters and file variables (top-level var) — using an outer run · function variable is an error before running (pass it as a parameter) · print → <func(float) float>
 //   · straight onto a server route: zer.handle("srv", "GET /api/score", score);  — see the Zerver docs
 //
@@ -236,6 +246,7 @@
 //   jaw.timeSetUtc(hours);          from then on nowYear ~ nowSecond · nowDay are UTC+hours (-14 ~ 14 · 9 = Korea · 5.5 = India · nowTime · nowMilli unchanged)
 //   jaw.setFps(n);                frames per second (1 – 1000 · default 60) — drawing, oje.waitF / frame waits and click checks all follow it · above the monitor refresh rate (e.g. 165 Hz) it stops at the refresh rate · movement timed with jaw.now stays the same at any rate
 //   jaw.setMaxCore(n);            (variable position only = between Use and run) maximum number of cores the engine splits work across (main thread included) — split work: terrain texture baking · Fluwery liquid steps · liquid surface meshing · the first optix shadow pass · other commands and run blocks are placed by the OS automatically — 0 = automatic (the PC's cores · up to 8) · more than the PC has = the PC's core count · HTML is always 1
+//   jaw.setCoreShare([70, 20, 10]);  (variable position only = between Use and run) splits one core (100) among virtual cores 0, 1, 2 … — runs registered with run setVirtualCore(k) get turns by their share (runs take turns one at a time) · if the sum is below 100 the rest goes to unregistered runs (otherwise 5) · 0 = a tiny share (never stops) · [] = automatic · the engine (drawing) always goes first · automatic share: while frames are late, terrain baking does not borrow worker threads (with 2 cores or fewer it works half the time) · HTML: does nothing
 //                                   · a client can send its jaw.nowUtc to the server so times are stamped in that person's zone
 //   read fresh every time · works inside strings too: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("text");          puts text on the clipboard (EXE · HTML · APK)
@@ -294,13 +305,13 @@
 //   define only var / func — inherits the parent's functions and variables
 //   func hello(string who){ ... }
 //   from another file:  Use greet call g;   g.hello("x");
-//   func int add(int a, int b){ return(a + b); }
+//   func int add(int a, int b){ returnVal(a + b); }
 //                                a value-returning function — the return type follows func (int float string bit matrix[rows, cols] list compound)
 //   from another file:  var int call s = g.add(1, 2);   print(g.add(3, 4) * 2);
-//   · ending without return(value) gives 0 / "" / an empty list / a zero matrix · calling it as a statement g.add(1, 2); is fine (value dropped)
+//   · ending without returnVal(value) gives 0 / "" / an empty list / a zero matrix · calling it as a statement g.add(1, 2); is fine (value dropped)
 //   · parameters and return values can be list · compound · matrix[rows, cols] — copied when passed and returned (changing it inside leaves the caller's variable alone)
-//       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; return(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ return([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
 //       var compound call p = ["Pikachu", 35]; p = g.hit(p, 10);   a bare [ … ] works too: g.hit(["Squirtle", 44], 3);
 //     · a returned list · compound goes into a variable, print or another function (taking an item right away like g.f()[1] isn't supported yet)
 //   · a function called inside an expression runs to the end at once, without waiting

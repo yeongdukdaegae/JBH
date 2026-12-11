@@ -218,11 +218,15 @@ int gfx_cam_now(double *x, double *y, double *z) { return camNow(x, y, z); }   /
 static void toW(double x, double y, double *ox, double *oy) {
     double cx, cy, cz; if (camNow(&cx, &cy, &cz)) { *ox = cx + x / cz; *oy = cy + y / cz; } else { *ox = x; *oy = y; }
 }
+unsigned gfx_obj_gen(void) { return OBJ_GEN; }
 void gfx_draw_list(DrawList *dl) {
     static Obj **buf, **buf2; static int cap;
-    if (cap < NORD + 1) { cap = NORD + 64; buf = jb_realloc(buf, sizeof(Obj*) * cap); buf2 = jb_realloc(buf2, sizeof(Obj*) * cap); }
-    int n = 0, n2 = 0;
+    static DrawList dlC; static unsigned dlG; static Obj **TX; static int nTX, capTX; static int dlOff = -1; if (dlOff < 0) dlOff = getenv("JDH_NODLCACHE") != NULL;
     double cx = 0, cy = 0, cz = 1; int k = camNow(&cx, &cy, &cz);
+    int cacheOK = !dlOff && !offOn && !sceneOn && renderLim <= 0;   /* (0.10.1) 목록이 그대로면 (만들기 · 지우기 · 목록을 바꿀 수 있는 명령 없음) 지난 프레임 목록 그대로 — 오브젝트 2 만 개를 매 프레임 훑지 않음 */
+    if (cacheOK && dlG == OBJ_GEN && dlC.v) { for (int i = 0; i < nTX; i++) fitText(TX[i]); *dl = dlC; dl->hasCam = k; dl->camX = cx; dl->camY = cy; dl->camZ = cz; dl->gen = dlG; return; }
+    if (cap < NORD + 1) { cap = NORD + 64; buf = jb_realloc(buf, sizeof(Obj*) * cap); buf2 = jb_realloc(buf2, sizeof(Obj*) * cap); }
+    int n = 0, n2 = 0; nTX = 0;
     FOR_OBJ(o) {
         if (o->kind == OK_F3D) continue;   /* (0.10.1) 3D 면 (id_1 …) 은 모델이 fids 로 찾아 그림 — 목록에서 빼면 매 프레임 그리기 고리 (3D · 2D) 가 나무 2 만 그루의 면 4 만 개를 건너뛰지 않아도 됨 */
         if ((offOn || sceneOn) && !live(o)) continue;
@@ -230,7 +234,7 @@ void gfx_draw_list(DrawList *dl) {
             double R = renderLim / (k ? cz : 1), dx = o->pos[0] - (k ? cx : 0), dy = o->pos[1] - (k ? cy : 0), r = R + hypot(o->scale[0], o->scale[1]) / 2;
             if (dx * dx + dy * dy > r * r) continue;
         }
-        if (o->kind == OK_TEXT) fitText(o);
+        if (o->kind == OK_TEXT) { fitText(o); if (nTX == capTX) { capTX = capTX ? capTX * 2 : 32; TX = jb_realloc(TX, sizeof(Obj *) * capTX); } TX[nTX++] = o; }
         buf[n++] = o;
         if (o->ui || (o->kind != OK_M3D && o->kind != OK_NONE) || (o->gas && o->gas->dim == 2)) buf2[n2++] = o;
     }
@@ -255,6 +259,7 @@ void gfx_draw_list(DrawList *dl) {
     if (n2 == n || !layerOn) { if (n2 == n) { dl->v2 = buf; dl->n2 = n; } else { dl->v2 = buf2; dl->n2 = n2; } }   /* 레이어 정렬이 없으면 만든 순서 그대로 */
     else if (n2 <= 4096) { for (int i = 1; i < n2; i++) { Obj *x = buf2[i]; int j = i - 1; while (j >= 0 && buf2[j]->layer > x->layer) { buf2[j + 1] = buf2[j]; j--; } buf2[j + 1] = x; } dl->v2 = buf2; dl->n2 = n2; }   /* 안정 (같은 레이어 = 만든 순서) */
     else { dl->v2 = buf; dl->n2 = n; }   /* 2D 가 아주 많으면 전체 목록 (예전과 같음) */
+    if (cacheOK) { dlC = *dl; dlG = OBJ_GEN; dl->gen = dlG; } else { dlC.v = NULL; dl->gen = 0; }
 }
 
 /* ---------- 공통 ---------- */
@@ -389,10 +394,11 @@ void gfx_reap(void) {
         if (!freed) { rd_drop_hits(); freed = 1; }
         rd_obj_gone(o); if (o->ter) { ter_free(o->ter); o->ter = NULL; }
         free(o->text); free(o->fitT); free(o->pts); softFree(o); free(o->hits);
-        if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m); o->m3 = NULL; }   /* (0.10.1) 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */
+        if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m->fco); free(m); o->m3 = NULL; }   /* (0.10.1) 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */
         if (o->an) free(o->an);
         free(o);
     }
+    if (freed) OBJ_GEN++;   /* 목록 캐시가 놓은 오브젝트를 들고 있지 않게 */
     nGrave = w_;
 }
 static void hexRgb(const char *h, double *rgb) {
@@ -811,7 +817,12 @@ static int isActive(Obj *o) { return !o->anchored && (o->vel[0] != 0 || o->vel[1
 static int physOn; static double physLast, tickAcc;
 static void physStart(void) { actDirty = 1; if (physOn) return; physOn = 1; physLast = perf_now(); tickAcc = 0; }
 static void physKick(Obj *o) { actDirty = 1; if (isActive(o)) physStart(); }
-static void fitAllText(void) { if (nTextObj > 0) for (int i = 0; i < NORD; i++) if (ORD[i] && ORD[i]->kind == OK_TEXT) fitText(ORD[i]); }
+static void fitAllText(void) {   /* (0.10.1) 글자 오브젝트 목록은 오브젝트 목록이 바뀔 때만 다시 (전에는 매 틱 전체를 훑음) */
+    if (nTextObj <= 0) return;
+    static Obj **L; static int nL, capL; static unsigned g;
+    if (g != OBJ_GEN) { nL = 0; for (int i = 0; i < NORD; i++) if (ORD[i] && ORD[i]->kind == OK_TEXT) { if (nL == capL) { capL = capL ? capL * 2 : 32; L = jb_realloc(L, sizeof(Obj *) * capL); } L[nL++] = ORD[i]; } g = OBJ_GEN; }
+    for (int i = 0; i < nL; i++) if (L[i]->kind == OK_TEXT && !L[i]->dead) fitText(L[i]);
+}
 static void spatial(void);
 static double spatT;
 static int camFollow(void) {
@@ -981,7 +992,7 @@ static void startInst(Obj *o, Inst *in) {
     Module *m = task_by_path(in->path);
     for (int i = 0; i < m->ast.n; i++) {
         Node *r = m->ast.v[i]; if (r->k != N_RUN) continue;
-        Env *renv = env_new(in->env); env_add_run(in->env, renv); renv->dc = jb_calloc(sizeof(Dc));
+        Env *renv = rt_run_env(in->env, r, m); env_add_run(in->env, renv);
         IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
         const char *prev = C.selfNow;
         rt_spawn_now(instRun, a);
@@ -1017,7 +1028,7 @@ static void runSceneCode(const char *name) {
         rt_module_vars(m, env);
         for (int q = 0; q < m->ast.n; q++) {
             Node *r = m->ast.v[q]; if (r->k != N_RUN) continue;
-            Env *renv = env_new(env);
+            Env *renv = rt_run_env(env, r, m); free(renv->dc); renv->dc = NULL;
             IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
             rt_spawn_now(instRun, a);
         }
@@ -1027,8 +1038,8 @@ static void runSceneCode(const char *name) {
 }
 static void leaveScene(void) { for (int i = 0; i < nSceneInsts; i++) sceneInsts[i]->dead = 1; nSceneInsts = 0; }
 int rt_frozen_env(Tk *tk, Env *env) {
+    if (tk && tk_paused(tk)) return 1;   /* jaw.freezeRun · 팝업 장면 — 기다림 (wait) 시간도 멈춤 */
     if (!nPop) return 0;
-    if (tk && tk->paused) return 1;
     const char *s = env ? env_self(env) : NULL;
     if (s) { Obj *o = obj_get(s); if (o && !live(o)) return 1; }
     return 0;
@@ -1039,7 +1050,7 @@ int gfx_seq_gate(Env *env) {
     const char *s = env_self(env); if (!s) return S_OK;
     Obj *so = obj_get(s);
     if (so && !live(so)) {
-        while (!liveOrGone((void *)s)) { if (env->tk && env->tk->dead) return S_DEAD; rt_wait_frame(); }
+        while (!liveOrGone((void *)s)) { if (env->tk && tk_dead(env->tk)) return S_DEAD; rt_wait_frame(); }
         C.sliceT = rt_mono();
     }
     return S_OK;
@@ -1538,7 +1549,7 @@ static int waitFrames(double n0, Env *env, Node *c) {
     rt_need_async(c);
     while (n > 0) {
         rt_wait_frame();
-        if (env->tk && env->tk->dead) return S_DEAD;
+        if (env->tk && tk_dead(env->tk)) return S_DEAD;
         if (rt_frozen_env(env->tk, env)) continue;
         n--;
     }
@@ -6521,7 +6532,9 @@ static void sceneKind(Node *c, int want) {
     if (!k) { *f |= (unsigned char)want; if (want == 8) anyOje = 1; }
 }
 static int gfxCallInner(Node *c, Env *env) {
-    const char *n = c->name; int T_ = c->target; OBJ_GEN++;
+    const char *n = c->name; int T_ = c->target;
+    if (!(IS("nudgeObj") || IS("moveObj") || IS("setModelPos") || IS("moveModel") || IS("moveEase") || IS("setObjPos") || IS("setObjScale") || IS("setRotation") || IS("rotateObj") || IS("setCamera") || IS("lookAt") || IS("setFov") || IS("setText") || IS("setTextNudge") || IS("waitF")))
+        OBJ_GEN++;   /* (0.10.1) 자리 · 각도 · 시점 · 글자만 바꾸는 명령은 목록 (그리기 · 몸 후보) 을 그대로 둠 — 새 오브젝트는 obj_set, 지우기는 bury 가 따로 올림 */
     {   /* 장면 종류 검사 (정해진 뒤에만 · 정하는 것은 setDisplay · setupObject) */
         int want = T_ == M_DIS ? (c->oje ? 8 : (IS("setDisplayColor") || IS("setVsync") || IS("setResol") || IS("waitF")) ? 0 : 4) :   /* (0.10.1) 화면 전체 명령 (색 · vsync · 해상도 · 프레임 기다리기) 은 오브젝트를 만들지 않아 3D 장면에서도 dis. 로 씀 */ (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA || T_ == M_OPX) ? 8 : 0;
         if (want && (*skf(SCN) & 12) && (*skf(SCN) & 12) != want) sceneKind(c, want);
@@ -7002,7 +7015,7 @@ static int gfxCallInner(Node *c, Env *env) {
         obj_set(o);
         if (s->kind == OK_M3D && s->m3) {   /* 3D 모델: 면 (id_k) 도 새 id 로 (색 · 투명도 · 텍스쳐 그대로) */
             o->m3 = jb_alloc(sizeof(M3)); *o->m3 = *s->m3; o->m3->fids = jb_alloc(sizeof(char *) * (s->m3->nf ? s->m3->nf : 1));
-            { M3 *m = o->m3; m->svm = NULL; m->svN = 0; m->svKey = 0; m->slc = NULL; m->slcKey = 0; m->dvl = NULL; m->ndvl = m->cdvl = 0; m->dvf = NULL; m->dvKey = 0; m->lodCur = m->lodPrev = 0; }   /* (0.10.1) 빛 · 그림자 캐시는 따로 (같이 쓰면 한쪽이 놓을 때 다른 쪽이 놓인 것을 읽음) */
+            { M3 *m = o->m3; m->svm = NULL; m->svN = 0; m->svKey = 0; m->fco = NULL; m->fcg = 0; m->slc = NULL; m->slcKey = 0; m->dvl = NULL; m->ndvl = m->cdvl = 0; m->dvf = NULL; m->dvKey = 0; m->lodCur = m->lodPrev = 0; }   /* (0.10.1) 빛 · 그림자 캐시는 따로 (같이 쓰면 한쪽이 놓을 때 다른 쪽이 놓인 것을 읽음) */
             for (int k = 0; k < s->m3->nf; k++) {
                 char *t = jb_fmt("%s_%d", id, k + 1); o->m3->fids[k] = jb_in(t); free(t);
                 Obj *sf = obj_get(s->m3->fids[k]); Obj *f = faceNew(o, k, sf ? sf->color : s->color, NULL);
