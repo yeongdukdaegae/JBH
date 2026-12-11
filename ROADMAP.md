@@ -1,6 +1,9 @@
 # 업데이트 로드맵 / Update Roadmap
 
-현재 버전 / Current version: **0.10.0a**
+> 설계 철학: Python 의 간결함과 C 의 성능을, 높은 범용성으로 말미암아 모두가 쓰게 하고 싶다.
+> Design philosophy: to let everyone use the simplicity of Python and the performance of C, through high versatility.
+
+현재 버전 / Current version: **0.10.1**
 
 | 버전 | 이름 | 내용 |
 |---|---|---|
