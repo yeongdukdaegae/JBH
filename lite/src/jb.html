@@ -1411,8 +1411,11 @@ function parse(toks,file,kind){
         case 'run':
           if(kind!=='jb')throw E('run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다');
           p++;
+          {let nm=null;const callNm=()=>{if(T().t==='kw'&&T().v==='call'){if(nm)throw E('run 의 이름 (call) 은 한 번만 씁니다');p++;if(T().t!=='id')throw E('run call 뒤에는 이름이 필요합니다 (예: run call mover { … })');nm=T().v;p++;}};   // (0.10.1) run call 이름 { } — jaw.breakRun · freezeRun · reviveRun · runState
+          callNm();
           if(T().t==='id'&&(T().v==='setCore'||T().v==='setMultiCore')&&toks[p+1]&&toks[p+1].t==='op'&&toks[p+1].v==='('){p++;opx('(');expr();opx(')');}   // (0.10.1) run setCore(n){ } · run setMultiCore([…]){ } — Lite (브라우저) 는 한 스레드라 코어를 묶지 않음 (문법만 받음)
-          return N('run',t.line,{body:block()});
+          callNm();
+          return N('run',t.line,{body:block(),name:nm});}
         case 'func':return funcDef();   // .jb 의 func = 그 파일 안에서 부름 · 귀속된 오브젝트의 메서드 (hero.iceTea())
       }
     }
@@ -1564,7 +1567,8 @@ const STRF={
   base64:{a:['s'],r:'string',sig:'(s)',f:s=>b64OfBytes(new TextEncoder().encode(s)),d:'UTF-8 → base64'},
   fromBase64:{a:['s'],r:'string',sig:'(s)',f:fromB64,d:'base64 → 글자 (틀리거나 글자가 아니면 "")'},
   sha256Str:{a:['s'],r:'string',sig:'(s)',f:s=>sha256Hex(new TextEncoder().encode(s)),d:'SHA-256 (16진수 64글자)'},
-  randomToken:{a:['i'],r:'string',sig:'(n)',f:randTok,d:'안전한 난수로 만든 16진수 n 글자 (1 ~ 1024)'}
+  randomToken:{a:['i'],r:'string',sig:'(n)',f:randTok,d:'안전한 난수로 만든 16진수 n 글자 (1 ~ 1024)'},
+  runId:{a:[],r:'string',sig:'()',f:()=>'',d:'지금 run 의 id (run call 이름 · 없으면 고정 16진수 xxxx-xxxx-xxxx-xxxx)'}
 };
 function urlDec(s){   // + → 빈칸 · %XX → 바이트 · 틀린 % 는 그대로 · 결과가 UTF-8 이 아니면 원래 글자
   const b=[];const e=new TextEncoder();
@@ -1691,10 +1695,20 @@ function satHit(A,B,touch){
   }
   return [nx,ny,best,bq];
 }
+// (0.10.1) run 의 id — run call 이름 · 없으면 파일 경로 + 그 파일에서 몇 번째 run 인지로 만든 고정 16진수 xxxx-xxxx-xxxx-xxxx (실행기 run.c 의 rt_run_id 와 같은 값)
+function runIdOf(r,m){
+  if(r.name)return r.name;if(r._rid)return r._rid;
+  let k=0;for(const x of m.ast){if(x===r)break;if(x.k==='run')k++;}
+  let h=0xcbf29ce484222325n;const PR=0x100000001b3n,MK=0xffffffffffffffffn;
+  for(const b of new TextEncoder().encode(String(m.file||'').replace(/\\/g,'/')+'#'+k)){h^=BigInt(b);h=(h*PR)&MK;}
+  const x=h.toString(16).padStart(16,'0');return r._rid=x.slice(0,4)+'-'+x.slice(4,8)+'-'+x.slice(8,12)+'-'+x.slice(12);
+}
+function runIdKnown(prog,full){const s=String(full),d=s.indexOf('.'),id=d<0?s:s.slice(0,d);for(const m of prog.tasks.values())for(const r of m.ast)if(r.k==='run'&&runIdOf(r,m)===id)return true;return false;}
+const usesDis=mod=>Object.values(mod.uses||{}).some(l=>l==='DisPlayer'||l==='obJector');
 const BUILTINS={
   log:{params:['any']},print:{params:['any']},
   wait:{params:['int']},terminate:{params:[]},terminateThis:{params:[]},sendto:{params:['string']},
-  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},extends:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},throw:{params:['string']},
+  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},extends:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},breakRun:{params:['string']},freezeRun:{params:['string']},reviveRun:{params:['string']},throw:{params:['string']},
   keyClick:{params:['string']},keyPush:{params:['string']},keyRlse:{params:['string']},   // 키를 누른 것처럼 (isKeyInput 에 보임)
   setJson:{params:['string','json']},genJson:{params:['string','string']},loadJson:{params:['string','string']},   // JSON 으로 담아 두고 · 파일로 저장 · 파일에서 compound 로
   timeSetUtc:{params:['float']},copyText:{params:['string']},pasteText:{params:[]},textInput:{params:['bit']},setInput:{params:['string']},   // 시간대 · 클립보드 · 글자 입력 (C 엔진과 같음)
@@ -2150,6 +2164,14 @@ function check(mod,prog){
           if(e.args.length===2){const p2=ex(e.args[1],sc);if(!fit(e.args[1],p2,'int'))throw E(`ping 의 둘째 값은 연결번호 (int · receive 로 받은 m[2]) 입니다 — 받은 형식: ${tyTxt(p2,e.args[1])}`,e.args[1]);}
           e.peerQ=e.name;return e.ty=e.name==='peerOn'?'bit':(e.name==='stats'||e.name==='conns')?'compound':'int';
         }
+        if(e.name==='runState'&&(e.lib===null?!uf:hget(mod.uses,e.lib)==='jawbreaker')){   // (0.10.1) jaw.runState("id" · "id.오브젝트") → 0 돎 · 1 얼림 · 2 끝남
+          if(e.args.length!==1)throw E(`'runState' 은(는) 값 1개 ("id" · 오브젝트 코드는 "id.오브젝트 id") 가 필요합니다 (받은 값: ${e.args.length}개)`,e);
+          const t=ex(e.args[0],sc);if(!fit(e.args[0],t,'string'))throw E(`runState 의 값은 문자열입니다 — 받은 형식: ${tyTxt(t,e.args[0])}`,e.args[0]);
+          if(e.args[0].k==='str'){const v=String(e.args[0].v);
+            if(v.includes('.')&&!usesDis(mod))throw E('"run.오브젝트" 꼴은 오브젝트 코드의 run 을 고릅니다 — 이 파일에 Use DisPlayer (또는 obJector) 가 있어야 합니다',e.args[0]);
+            if(!runIdKnown(prog,v))throw E(`"${v.split('.')[0]}" 라는 id 의 run 이 없습니다 — run call 이름 { } 으로 이름을 붙이거나 jaw.runId() 로 자동 id 를 보십시오`,e.args[0]);}
+          e.strf='runState';return e.ty='int';
+        }
         const sf=hget(STRF,e.name);
         if(sf&&(e.lib===null?!uf:hget(mod.uses,e.lib)==='jawbreaker')){   // 문자열 함수
           if(e.args.length!==sf.a.length)throw E(`'${e.name}' 은(는) 값 ${sf.a.length}개가 필요합니다 (받은 값: ${e.args.length}개)`,e);
@@ -2278,6 +2300,11 @@ function check(mod,prog){
       const sp=hget(BUILTINS,c.name);
       if(!sp)throw E(`jawbreaker 라이브러리에 '${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(BUILTINS).join(', ')})`,c);
       params=sp.params;target={mod:'jawbreaker',name:c.name};
+      if((c.name==='breakRun'||c.name==='freezeRun'||c.name==='reviveRun')&&c.args.length===1&&c.args[0].k==='str'){   // (0.10.1) 글자로 쓴 id 는 검사 때 확인
+        const v=String(c.args[0].v);
+        if(v.includes('.')&&!usesDis(mod))throw E('"run.오브젝트" 꼴은 오브젝트 코드의 run 을 고릅니다 — 이 파일에 Use DisPlayer (또는 obJector) 가 있어야 합니다',c.args[0]);
+        if(!runIdKnown(prog,v))throw E(`"${v.split('.')[0]}" 라는 id 의 run 이 없습니다 — run call 이름 { } 으로 이름을 붙이거나 jaw.runId() 로 자동 id 를 보십시오`,c.args[0]);
+      }
     };
     const fromLib=id=>{
       const f=resolveFunc(prog,id,c.name);
@@ -3001,6 +3028,7 @@ function buildProgram(files,mainPath){
     const mod={name:'@'+path,file:path,kind:'task',isLib:false,uses:{}};
     tasks.set(path,mod);
     mod.ast=parse(lex(files[path],path),path,'jb');
+    {const seen=new Map();for(const r of mod.ast){if(r.k!=='run'||!r.name)continue;if(seen.has(r.name))throw new JBError(`run 이름 '${r.name}' 은(는) 이 파일 ${seen.get(r.name)}번째 줄에서 이미 썼습니다`,r.line,path);seen.set(r.name,r.line);}}   // (0.10.1) 한 파일 안에서는 겹치지 않게
     bindUses(mod);
     // run{ } 바로 안의 dis.BelongObj("id"); · can.BelongScene("장면"); → 이 파일 전체가 귀속
     mod.belongDecl=[];
@@ -6450,7 +6478,7 @@ async function execProgram(prog,io,ctl){
     for(;;){
       if(halted)throw halted;
       if(ctl.stop)throw STOP;
-      if(tk&&tk.dead)throw tk;
+      {const dk=tkDeadOf(tk);if(dk)throw dk;}
       {const now=performance.now();if(frozenEnv(tk,env))end+=now-last;last=now;}   // 팝업 장면이 열려 멈춘 동안은 남은 시간이 줄지 않음
       const rem=end-performance.now();if(rem<=0&&waited)break;
       await new Promise(r=>setTimeout(r,Math.max(0,Math.min(rem,50))));waited=true;
@@ -6511,6 +6539,8 @@ async function execProgram(prog,io,ctl){
           return 0;
         }
         if(e.strf==='fromJson'){const t=ev(e.args[0],env);let v;try{v=JSON.parse(t);}catch(_){throw rt(`fromJson: JSON 이 아닙니다 (${JSON.stringify(String(t).slice(0,40))})`,e);}v=jsonToJb(objPairs(v));return typeof v==='object'?v:{items:[v],comp:true};}
+        if(e.strf==='runId')return runSelf(env);   // (0.10.1) 지금 run 의 id
+        if(e.strf==='runState'){const id=String(ev(e.args[0],env));if(id.includes('.')&&e.file&&prog.tasks.get(e.file)&&!usesDis(prog.tasks.get(e.file)))throw rt('runState: "run.오브젝트" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다',e);const r=runCtl(id,3);if(r<0)throw rt(`runState: "${id.slice(0,70)}" 라는 id 의 run 이 없습니다`,e);return r;}
         if(e.strf==='randomToken'){const n=Math.trunc(ev(e.args[0],env));if(!(n>=1&&n<=1024))throw rt(`randomToken 의 글자 수는 1 ~ 1024 입니다 (받은 값: ${n})`,e);return randTok(n);}
         if(e.strf)return hget(STRF,e.strf).f(...e.args.map(a=>ev(a,env)));
         if(e.fnv)return fnvRun(e,env,true);   // (0.10.1) f(3) — 함수 형식 변수
@@ -6909,10 +6939,10 @@ async function execProgram(prog,io,ctl){
     try{
       for(const r of m.ast){
         if(r.k!=='run')continue;
-        const renv=new Env(env);inst.runEnvs.push(renv);   // run{ } 바로 안의 var 도 obj.id.변수 로 보임
+        const renv=runEnv(env,r,m);inst.runEnvs.push(renv);   // run{ } 바로 안의 var 도 obj.id.변수 로 보임 · run 마다 제 tk (jaw.breakRun …)
         renv.dc={n:0};   // 함수 호출 깊이 — run 마다 따로
         let pr0;
-        try{pr0=seq(r.body,0,renv);}catch(e){if(!(e instanceof JBSend))throw e;pr0=sendLater(e.path);}   // 귀속된 파일의 sendto
+        try{pr0=runSeq(r.body,renv);}catch(e){if(!(e instanceof JBSend))throw e;pr0=sendLater(e.path);}   // 귀속된 파일의 sendto
         if(pr0){const pr=pr0.catch(e=>e instanceof JBSend?sendLater(e.path):Promise.reject(e)).catch(e=>{if(e!==tk&&!halted)halted=e;});bg.add(pr);pr.finally(()=>bg.delete(pr));}
       }
     }catch(e){if(e!==tk){if(!halted)halted=e;throw e;}}
@@ -6930,7 +6960,7 @@ async function execProgram(prog,io,ctl){
         modVars(m,env);
         for(const r of m.ast){
           if(r.k!=='run')continue;
-          const pr0=block(r.body,env);
+          const pr0=runSeq(r.body,runEnv(env,r,m));
           if(pr0){const pr=pr0.catch(e=>{if(e!==tk&&!halted)halted=e;});bg.add(pr);pr.finally(()=>bg.delete(pr));}
         }
       }catch(e){if(e!==tk){if(!halted)halted=e;throw e;}}
@@ -6949,17 +6979,43 @@ async function execProgram(prog,io,ctl){
       const step=()=>{
         if(halted)return rej(halted);
         if(ctl.stop)return rej(STOP);
-        if(tk&&tk.dead)return rej(tk);
+        {const dk=tkDeadOf(tk);if(dk)return rej(dk);}
         if(done())return res();
         setTimeout(step,16);
       };
       step();
     });
   }
-  const tkWait=tk=>popWait(()=>!tk.paused||tk.dead,null);
+  const tkWait=tk=>popWait(()=>!tkPausedOf(tk)||!!tkDeadOf(tk),null);
+  /* (0.10.1) run 마다 제 tk (up = 바깥 파일 · 오브젝트 · deBug 의 tk) · jaw.breakRun · freezeRun · reviveRun · runState (실행기 run.c 와 같음) */
+  const RUNBRK={runBreak:true};   // 끊은 run — 그 run 만 끝 (오류 아님)
+  function tkDeadOf(tk){for(let t=tk;t;t=t.up)if(t.dead)return t.runId?RUNBRK:t;return null;}
+  function tkPausedOf(tk){for(let t=tk;t;t=t.up)if(t.paused)return true;return false;}
+  let runReg=[];
+  function runEnv(parent,r,m){
+    const e=new Env(parent);e.dc={n:0};
+    const t={dead:false,paused:false,ended:false,up:parent?parent.tk:null,runId:runIdOf(r,m)};e.tk=t;
+    runReg=runReg.filter(x=>!tkDeadOf(x.tk));runReg.push({id:t.runId,tk:t,env:e});
+    return e;
+  }
+  function runSeq(body,e){   // run 몸통 — 끊긴 것 (RUNBRK) 은 조용히 끝 · 끝나면 runState = 2
+    const fin=()=>{e.tk.ended=true;};let p;
+    try{p=seq(body,0,e);}catch(x){fin();if(x===RUNBRK)return;throw x;}
+    if(p&&p.then)return p.then(fin,x=>{fin();if(x===RUNBRK)return;throw x;});
+    fin();
+  }
+  function runCtl(full,op){   // "run" = 일반 코드의 run · "run.오브젝트" = 그 오브젝트에 귀속된 run (첫 점에서 나눔) · op 0 break · 1 freeze · 2 revive · 3 상태
+    const s=String(full),d=s.indexOf('.'),id=d<0?s:s.slice(0,d),obj=d<0?null:s.slice(d+1);let n=0,st=2;
+    for(const x of runReg){const t=x.tk;if(x.id!==id||tkDeadOf(t))continue;const so=x.env.self;if(obj!==null?so!==obj:so!==null)continue;
+      if(op===3){if(!t.ended){const v=tkPausedOf(t)?1:0;if(v<st)st=v;}continue;}
+      if(op===0)t.dead=true;else t.paused=op===1;n++;}
+    if(!runIdKnown(prog,id))return -1;
+    return op===3?st:n;
+  }
+  const runSelf=env=>{for(let t=env?env.tk:null;t;t=t.up)if(t.runId)return t.runId;return '';};
   function frozenEnv(tk,env){   // 팝업 때문에 멈춘 코드인가
+    if(tk&&tkPausedOf(tk))return true;   // jaw.freezeRun · 팝업 장면 — 기다림 시간도 멈춤
     if(!popStack.length)return false;
-    if(tk&&tk.paused)return true;
     if(env&&env.self!==null&&env.self!==undefined){const o=objects.get(env.self);if(o&&!live(o))return true;}
     return false;
   }
@@ -6990,7 +7046,7 @@ async function execProgram(prog,io,ctl){
       const step=()=>{
         if(halted)return rej(halted);
         if(ctl.stop)return rej(STOP);
-        if(tk&&tk.dead)return rej(tk);
+        {const dk=tkDeadOf(tk);if(dk)return rej(dk);}
         const o=objects.get(id);
         if(!o||live(o)){ctl.last=performance.now();return res();}
         raf(step);
@@ -7006,8 +7062,8 @@ async function execProgram(prog,io,ctl){
     for(;i<list.length;i++){
       if(halted)throw halted;
       if(ctl.stop)throw STOP;
-      if(env.tk!==null&&env.tk.dead)throw env.tk;   // 귀속된 오브젝트가 지워짐 → 그 코드도 멈춤
-      if(env.tk!==null&&env.tk.paused){const k=i,tk=env.tk;return tkWait(tk).then(()=>seq(list,k,env));}   // 팝업 장면 때문에 멈춘 장면 코드
+      if(env.tk!==null){const dk=tkDeadOf(env.tk);if(dk)throw dk;}   // 귀속된 오브젝트가 지워짐 · jaw.breakRun → 그 코드도 멈춤
+      if(env.tk!==null&&tkPausedOf(env.tk)){const k=i,tk=env.tk;return tkWait(tk).then(()=>seq(list,k,env));}   // 팝업 장면 · jaw.freezeRun   // 팝업 장면 때문에 멈춘 장면 코드
       if(env.self!==null&&(offOn||sceneOn)&&syncDepth===0){const so=objects.get(env.self);if(so&&!live(so)){const k=i;return untilLive(env.self,env.tk).then(()=>seq(list,k,env));}}
       if(DBG!==null&&syncDepth===0){   // 디버거 (에디터가 io.dbg 를 넘길 때만): 중단점 · 한 줄씩 — 값을 돌려주는 함수 안 (syncDepth) 에서는 멈추지 않음
         const st=list[i];
@@ -7155,9 +7211,9 @@ async function execProgram(prog,io,ctl){
     try{modVars(m,env);}catch(e){d.running--;dbgFail(d,e);return;}
     for(const r of m.ast){
       if(r.k!=='run')continue;
-      const renv=new Env(env);env.runEnvs.push(renv);renv.dc={n:0};d.running++;
+      const renv=runEnv(env,r,m);env.runEnvs.push(renv);d.running++;
       const end=()=>{d.running--;},bad=e=>{if(e===d.tk)return;if(e===STOP||e===TERM||e instanceof JBSend){if(!halted&&!(e instanceof JBSend))halted=e;return;}try{dbgFail(d,e);}catch(x){if(!halted)halted=x;}};
-      let p;try{p=seq(r.body,0,renv);}catch(e){bad(e);end();continue;}
+      let p;try{p=runSeq(r.body,renv);}catch(e){bad(e);end();continue;}
       if(p&&p.then)p.then(end,e=>{bad(e);end();});else end();
     }
     d.running--;
@@ -7170,9 +7226,9 @@ async function execProgram(prog,io,ctl){
     for(const r of m.ast){
       if(r.k!=='run')continue;
       let p;
-      const renv=new Env(env);env.runEnvs.push(renv);   // 실행 중 귀속되면 run{ } 바로 안의 var 도 obj.id.변수 로 보임
+      const renv=runEnv(env,r,m);env.runEnvs.push(renv);   // 실행 중 귀속되면 run{ } 바로 안의 var 도 obj.id.변수 로 보임 · run 마다 제 tk
       renv.dc={n:0};   // 함수 호출 깊이 — run 마다 따로
-      try{p=seq(r.body,0,renv);}
+      try{p=runSeq(r.body,renv);}
       catch(e){
         if(!(e instanceof JBSend)){if(!halted)halted=e;continue;}
         p=sendLater(e.path);   // sendto: 이 run 대신 그 파일 (setTimeout 뒤 — 계속 넘어가도 스택이 쌓이지 않고 탭도 멈추지 않음)
@@ -7454,13 +7510,18 @@ async function execProgram(prog,io,ctl){
           bg.add(pr);pr.finally(()=>bg.delete(pr));
           return;
         }
+        case 'breakRun':case 'freezeRun':case 'reviveRun':{   // (0.10.1) jaw.breakRun("id") 멈춤 · freezeRun 얼림 · reviveRun 되살림 ("id.오브젝트" = 그 오브젝트의 run)
+          const id=String(ev(c.args[0],env));
+          if(id.includes('.')&&c.file&&prog.tasks.get(c.file)&&!usesDis(prog.tasks.get(c.file)))throw rt(`${c.name}: "run.오브젝트" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다`,c);
+          if(runCtl(id,c.name==='breakRun'?0:c.name==='freezeRun'?1:2)<0)throw rt(`${c.name}: "${id.slice(0,70)}" 라는 id 의 run 이 없습니다 (run call 이름 { } 또는 jaw.runId())`,c);
+          return;}
         case 'termDebug':{const id=String(ev(c.args[0],env)),d=dbgs.get(id);if(d){d.tk.dead=true;dbgs.delete(id);}return;}
         case 'extends':{   // jaw.extends("부모.jb"); — run{ } 맨 위 · 부모 파일의 run{ } 들도 이 파일 (이 오브젝트) 의 변수 위에서 시작 (변수 · 함수는 검사 · 시작 때 이미 물려받음)
           const pm=prog.tasks.get(c.taskPath),root=envRoot(env);
           for(const r of pm.ast){
             if(r.k!=='run')continue;
-            const renv=new Env(root);if(root.runEnvs)root.runEnvs.push(renv);renv.dc={n:0};
-            const pr=Promise.resolve().then(()=>seq(r.body,0,renv)).catch(e=>e instanceof JBSend?sendLater(e.path):Promise.reject(e)).catch(e=>{if(e!==renv.tk&&!halted)halted=e;});
+            const renv=runEnv(root,r,pm);if(root.runEnvs)root.runEnvs.push(renv);
+            const pr=Promise.resolve().then(()=>runSeq(r.body,renv)).catch(e=>e instanceof JBSend?sendLater(e.path):Promise.reject(e)).catch(e=>{if(e!==renv.tk&&!halted)halted=e;});
             bg.add(pr);pr.finally(()=>bg.delete(pr));
           }
           return;
@@ -8239,7 +8300,7 @@ async function execProgram(prog,io,ctl){
       const step=()=>{
         if(halted)return rej(halted);
         if(ctl.stop)return rej(STOP);
-        if(tk&&tk.dead)return rej(tk);
+        {const dk=tkDeadOf(tk);if(dk)return rej(dk);}
         if(frozenEnv(tk,env)){raf(step);return;}   // 팝업 장면이 열려 멈춘 동안은 프레임을 세지 않음
         if(--n<=0){ctl.last=performance.now();return res();}
         raf(step);

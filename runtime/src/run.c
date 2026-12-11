@@ -1454,9 +1454,9 @@ const char *rt_run_id(Node *run, Module *m) {
     if (run->name) return run->name;
     if (!run->str) {
         int k = 0; for (int i = 0; i < m->ast.n && m->ast.v[i] != run; i++) if (m->ast.v[i]->k == N_RUN) k++;
-        unsigned long long h = 1469598103934665603ULL; const char *f = m->file ? m->file : "";
-        for (const unsigned char *q = (const unsigned char *)f; *q; q++) { h ^= *q == '\\' ? '/' : *q; h *= 1099511628211ULL; }
-        char ks[24]; snprintf(ks, sizeof ks, "#%d", k); for (const unsigned char *q = (const unsigned char *)ks; *q; q++) { h ^= *q; h *= 1099511628211ULL; }
+        unsigned long long h = 0xcbf29ce484222325ULL;   /* FNV-1a 64 (Lite 와 같은 값) */ const char *f = m->file ? m->file : "";
+        for (const unsigned char *q = (const unsigned char *)f; *q; q++) { h ^= *q == '\\' ? '/' : *q; h *= 0x100000001b3ULL; }
+        char ks[24]; snprintf(ks, sizeof ks, "#%d", k); for (const unsigned char *q = (const unsigned char *)ks; *q; q++) { h ^= *q; h *= 0x100000001b3ULL; }
         char o[24]; snprintf(o, sizeof o, "%04llx-%04llx-%04llx-%04llx", (h >> 48) & 0xffff, (h >> 32) & 0xffff, (h >> 16) & 0xffff, h & 0xffff);
         run->str = jb_strdup(o);
     }
