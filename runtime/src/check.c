@@ -87,7 +87,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M12}},{"setMassCenter",2,{S_,M12}},{"setMass",2,{S_,F_}},{"push",2,{S_,M12}},{"setSpin",2,{S_,F_}},{NULL}};
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
-    {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
+    {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
     {NULL}};
@@ -1086,6 +1086,11 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             sp = spec(BUILTINS, c->name);
             if (!sp) E(c, "jawbreaker 라이브러리에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(BUILTINS, "", 0));
             SETSPEC(sp, M_JAW);
+            if ((!strcmp(c->name, "breakRun") || !strcmp(c->name, "freezeRun") || !strcmp(c->name, "reviveRun")) && c->args.n == 1 && c->args.v[0] && c->args.v[0]->k == N_STR && c->args.v[0]->str) {   /* (0.10.1) 글자로 쓴 id 는 검사 때 확인 */
+                const char *id = c->args.v[0]->str; int ok = 0;
+                for (int i = 0; i < P.ntasks && !ok; i++) { Module *tm = P.tasks[i]; for (int j = 0; j < tm->ast.n && !ok; j++) if (tm->ast.v[j]->k == N_RUN && !strcmp(rt_run_id(tm->ast.v[j], tm), id)) ok = 1; }
+                if (!ok) E(c->args.v[0], "\"%s\" 라는 id 의 run 이 없습니다 — run call 이름 { } 으로 이름을 붙이거나 jaw.runId() 로 자동 id 를 보십시오", id);
+            }
         } else if (!strcmp(al, OJE_ID)) {   /* obJector: 3D 명령 + DisPlayer 와 같은 이름의 명령 (2D 는 UI) */
             static const Spec OJE_ROT = {"rotateObj",3,{S_,A_,I_}};   /* 3D 모델: [x, y, z] 축마다 (rotateModel 과 같은 뜻) · UI (2D) 는 각도 — 실행 때 오브젝트로 가름 */
             static const Spec OJE_ROT4 = {"rotateObj",4,{S_,S_,F_,I_}};   /* (0.9.3) oje.rotateObj("id", "축", 각도, 이징) for ms; — 3D 모델 · 축 하나 · 이징 0 ~ 6 (moveEase 와 같음 · 0 = 없음) */
@@ -2017,6 +2022,11 @@ void jb_build(void) {
     for (int i = 0; i < P.ntasks; i++) {   /* jaw.extends 가 돌고 도는지 */
         Module *m = P.tasks[i]; int k = 0;
         for (Module *a = m->ext; a && k < 64; a = a->ext, k++) if (a == m) jb_fail(m->file, m->extLine, "jaw.extends 가 돌고 돕니다 (부모를 따라가면 이 파일 '%s' 로 돌아옴)", m->file);
+    }
+    for (int i = 0; i < P.ntasks; i++) {   /* (0.10.1) run call 이름 — 한 파일 안에서는 겹치지 않게 (다른 파일끼리는 같은 이름 = 함께 멈춤 · 얼림) */
+        Module *m = P.tasks[i];
+        for (int a = 0; a < m->ast.n; a++) { Node *x = m->ast.v[a]; if (x->k != N_RUN || !x->name) continue;
+            for (int b = 0; b < a; b++) { Node *y = m->ast.v[b]; if (y->k == N_RUN && y->name && !strcmp(y->name, x->name)) jb_fail(m->file, x->line, "run 이름 '%s' 은(는) 이 파일 %d번째 줄에서 이미 썼습니다", x->name, y->line); } }
     }
     recCollect();   /* (0.10.1) Type — public 변수 · 함수 표보다 먼저 */
     for (int i = 0; i < P.ntasks; i++) {   /* .jb 의 func — 메서드를 다른 파일에서 찾으므로 검사 전에 모두 모음 */

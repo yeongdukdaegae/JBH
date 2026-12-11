@@ -981,7 +981,7 @@ static void startInst(Obj *o, Inst *in) {
     Module *m = task_by_path(in->path);
     for (int i = 0; i < m->ast.n; i++) {
         Node *r = m->ast.v[i]; if (r->k != N_RUN) continue;
-        Env *renv = env_new(in->env); env_add_run(in->env, renv); renv->dc = jb_calloc(sizeof(Dc));
+        Env *renv = rt_run_env(in->env, r, m); env_add_run(in->env, renv);
         IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
         const char *prev = C.selfNow;
         rt_spawn_now(instRun, a);
@@ -1017,7 +1017,7 @@ static void runSceneCode(const char *name) {
         rt_module_vars(m, env);
         for (int q = 0; q < m->ast.n; q++) {
             Node *r = m->ast.v[q]; if (r->k != N_RUN) continue;
-            Env *renv = env_new(env);
+            Env *renv = rt_run_env(env, r, m); free(renv->dc); renv->dc = NULL;
             IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
             rt_spawn_now(instRun, a);
         }
@@ -1027,8 +1027,8 @@ static void runSceneCode(const char *name) {
 }
 static void leaveScene(void) { for (int i = 0; i < nSceneInsts; i++) sceneInsts[i]->dead = 1; nSceneInsts = 0; }
 int rt_frozen_env(Tk *tk, Env *env) {
+    if (tk && tk_paused(tk)) return 1;   /* jaw.freezeRun · 팝업 장면 — 기다림 (wait) 시간도 멈춤 */
     if (!nPop) return 0;
-    if (tk && tk->paused) return 1;
     const char *s = env ? env_self(env) : NULL;
     if (s) { Obj *o = obj_get(s); if (o && !live(o)) return 1; }
     return 0;
@@ -1039,7 +1039,7 @@ int gfx_seq_gate(Env *env) {
     const char *s = env_self(env); if (!s) return S_OK;
     Obj *so = obj_get(s);
     if (so && !live(so)) {
-        while (!liveOrGone((void *)s)) { if (env->tk && env->tk->dead) return S_DEAD; rt_wait_frame(); }
+        while (!liveOrGone((void *)s)) { if (env->tk && tk_dead(env->tk)) return S_DEAD; rt_wait_frame(); }
         C.sliceT = rt_mono();
     }
     return S_OK;
@@ -1538,7 +1538,7 @@ static int waitFrames(double n0, Env *env, Node *c) {
     rt_need_async(c);
     while (n > 0) {
         rt_wait_frame();
-        if (env->tk && env->tk->dead) return S_DEAD;
+        if (env->tk && tk_dead(env->tk)) return S_DEAD;
         if (rt_frozen_env(env->tk, env)) continue;
         n--;
     }
