@@ -125,7 +125,7 @@ static TFont fMono, fCjk, fUI, fUIB;
 /* 글꼴 자리 (Windows 의 hFontCode · hFontUI · hFontBold · hFontLog 에 해당) — 큰 글꼴 파일은 같은 mmap 을 나눠 씀 */
 enum { FT_CODE, FT_UI, FT_BOLD, FT_LOG, FT_N };
 typedef struct { TFont *f; float sc, scCjk; int px, asc, h; } Slot_;
-static Slot_ FS[FT_N];
+static Slot_ FS[FT_N + 28];   /* 뒤 28 칸 = 플러그인 cvFont (크기만 다른 글꼴) */
 static int CW, LH, ASC;   /* 코드 칸 너비 · 줄 높이 · 기준선 */
 static int FONT_PX = 14;   /* Windows: Consolas 14 · 줄 높이 22 */
 static int fontOpen(TFont *f, const char *path, int needHangul) {

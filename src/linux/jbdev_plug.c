@@ -328,11 +328,21 @@ static void phCvShow(int id, int show) {
 }
 static void cvPaintOne(int idx, int x, int y, int w, int h);
 static void cvRepaint(int idx);
+static int cvRect(int idx, int *x, int *y, int *w, int *h);
+static int phCvShown(int id) { int x, y, w, h; return id >= 1 && id <= NCVW && cvRect(id - 1, &x, &y, &w, &h); }
 static void phCvRedraw(int id) { if (id < 1 || id > NCVW) return; if (CVBUSY) { CVPEND |= 1; return; } cvRepaint(id - 1); }
 static void phCvFill(JdhCanvas *cv, int x, int y, int w, int h, JdhColor c) { if (!cv) return; fill(cv->x + x, cv->y + y, w, h, crPx(c)); }
 static void phCvFrame(JdhCanvas *cv, int x, int y, int w, int h, JdhColor c) { if (!cv) return; frameRect(cv->x + x, cv->y + y, w, h, crPx(c)); }
 static void phCvLine(JdhCanvas *cv, int x0, int y0, int x1, int y1, JdhColor c) { if (!cv) return; line(cv->x + x0, cv->y + y0, cv->x + x1, cv->y + y1, 1, crPx(c)); }
-static int cvFt(int f) { return f == JDH_F_BOLD ? FT_BOLD : f == JDH_F_CODE ? FT_LOG : FT_UI; }
+static int NCVF; static int CVF[28][2];   /* cvFont: (글꼴 · px) → 칸 FT_N + k */
+static int cvFt(int f) { if (f >= 0x100 && f - 0x100 < NCVF) return FT_N + (f - 0x100); return f == JDH_F_BOLD ? FT_BOLD : f == JDH_F_CODE ? FT_LOG : FT_UI; }
+static int phCvFont(int font, int px) {
+    if (font >= 0x100) font = JDH_F_UI; if (px < 4) px = 4; if (px > 200) px = 200;
+    for (int k = 0; k < NCVF; k++) if (CVF[k][0] == font && CVF[k][1] == px) return 0x100 + k;
+    int reuse = NCVF >= 28, k = reuse ? 27 : NCVF++, base = cvFt(font); CVF[k][0] = font; CVF[k][1] = px;
+    if (reuse) glyphsClear();   /* 칸을 다시 쓰면 그려 둔 글자를 버림 (드묾) */
+    slotSet(FT_N + k, FS[base].f, px); return 0x100 + k;
+}
 static int phCvLineH(JdhCanvas *cv, int f) { (void)cv; return FS[cvFt(f)].h + 6; }
 static int phCvText(JdhCanvas *cv, int x, int y, const char *s, JdhColor c, int f) { if (!cv || !s) return x; int e = drawText(cvFt(f), cv->x + x, cv->y + y, phCvLineH(cv, f), s, crPx(c)); return e - cv->x; }
 static int phCvTextW(JdhCanvas *cv, const char *s, int f) { (void)cv; return s ? textW(cvFt(f), s) : 0; }
@@ -568,7 +578,7 @@ static void plLoadAllL(void) {
     h->uFile = uFileL; h->uProject = uProjectL; h->uOpen = uOpenL; h->uComplete = uCompleteL; h->uDoc = uDocL; h->uOn = uOnL; h->uLang = uLangL; h->uTr = uTrL;
     h->uOption = uOptionL; h->uOptGet = uOptGetL; h->uSetting = uSettingL; h->uRunEnv = uRunEnvL; h->uTheme = uThemeL; h->uPlugin = uPluginL; h->uSym = uSymL;
     h->cvPanel = phCvPanel; h->cvSide = phCvSide; h->cvTab = phCvTab; h->cvShow = phCvShow; h->cvRedraw = phCvRedraw;
-    h->cvPoly = phCvPoly; h->cvRound = phCvRound; h->cvEllipse = phCvEllipse; h->cvAlpha = phCvAlpha; h->cvLineT = phCvLineT; h->cvClip = phCvClip; h->cvImage = phCvImage; h->cvScale = phCvScale;
+    h->cvPoly = phCvPoly; h->cvRound = phCvRound; h->cvEllipse = phCvEllipse; h->cvAlpha = phCvAlpha; h->cvLineT = phCvLineT; h->cvClip = phCvClip; h->cvImage = phCvImage; h->cvScale = phCvScale; h->cvShown = phCvShown; h->cvFont = phCvFont;
     h->uTimer = uTimerL; h->uTimerStop = uTimerStopL; h->uMenu = uMenuL; h->uAsk = uAskL; h->uClipGet = uClipGetL; h->uClipSet = uClipSetL;
     h->cvFill = phCvFill; h->cvFrame = phCvFrame; h->cvLine = phCvLine; h->cvText = phCvText; h->cvTextW = phCvTextW; h->cvLineH = phCvLineH;
     /* Win32 칸 (main · edit · logView · tree · panel · view · viewOn · key · paint · tabView · tabOpen · side · sideOn · sideShown · sideMax · below · belowOn) = NULL */

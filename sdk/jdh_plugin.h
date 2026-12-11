@@ -253,12 +253,14 @@ typedef struct JdhHost {
     void (*cvClip)(JdhCanvas *cv, int x, int y, int w, int h);   /* 그 안에만 그림 · w < 0 = 풂 */
     void (*cvImage)(JdhCanvas *cv, int x, int y, int w, int h, const uint32_t *px, int pw, int ph);   /* 그림 (px = 0x00RRGGBB · pw × ph) 을 w × h 로 늘려 그림 */
     int  (*cvScale)(void);                                     /* 화면 배율 % (100 = 96 dpi) — 칸 크기를 배율에 맞출 때 */
+    int  (*cvFont)(int font, int px);                          /* JDH_F_* 를 다른 크기로 (px = 글자 높이 · 확대 · 축소) → 글꼴 번호 (cvText · cvTextW · cvLineH 의 font 에 씀) */
     int  (*uTimer)(int ms, JdhCmdFn fn, void *ud);             /* 되풀이 타이머 (UI 스레드) · 번호 (0 = 실패) */
     void (*uTimerStop)(int id);
     void (*uMenu)(const char *items, JdhPickFn fn, void *ud);  /* 마우스 자리에 작은 메뉴: "가\n나\n-\n다" (- = 구분선) → fn(고른 번호) */
     void (*uAsk)(const char *title, const char *init, JdhAskFn fn, void *ud);   /* 한 줄 입력 상자 → fn(적은 글 · 취소 = NULL) */
     char *(*uClipGet)(void);                                   /* 클립보드 글 (h->free · 없으면 NULL) */
     void (*uClipSet)(const char *text);
+    int  (*cvShown)(int id);                   /* 그 창이 지금 보이면 1 (도구 창 · 사이드바 = 펼쳐짐 · 탭 = 보는 탭) */
 } JdhHost;
 /* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
  *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin (= 지금 판) 만 넣음 (최대 판은 필요할 때 직접) */

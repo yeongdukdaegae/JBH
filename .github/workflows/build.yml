@@ -449,6 +449,18 @@ jobs:
           (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')
           jdh build exe Hi -o hi-arm --target linux-arm64 && file hi-arm | grep -q aarch64
           sudo dpkg -i out/linux/jdh_*_amd64.deb && /usr/bin/jdh version
+      - name: (0.10.1) 상호 운용 — Use c · Use cpp · Use python (리눅스 · Windows 시험과 같은 줄)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project SubGame && cp tests/fixtures/sub-m.c SubGame/lib/m.c && cp tests/fixtures/sub-v.cpp SubGame/lib/v.cpp && cp tests/fixtures/sub-main.jb SubGame/main.jb
+          timeout 600 jdh run SubGame < /dev/null 2>&1 | tee sub.txt
+          grep -qxF 'a=42 h=1.5 t=x#2 o=1 vs=55 r=ababab' sub.txt
+          grep -qxF 'is=6 fm=1.5 ch=8 tr=5 ec=[1, "x", [2, 3]] mk=[4, "n4", [4, 8]]' sub.txt
+          grep -q 'hello from C' sub.txt
+          jdh new project PyGame && cp tests/fixtures/py-calc.py PyGame/lib/calc.py && cp tests/fixtures/py-helper.py PyGame/lib/helper.py && cp tests/fixtures/py-main.jb PyGame/main.jb
+          timeout 600 jdh run PyGame < /dev/null 2>&1 | tee py.txt || true
+          for e in 'py add=5 hyp=5 hyp2=13 greet=안녕 세계1x' 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3' 'py print 7' 'py any=7 문자 c=[1, "a", 2.5] d=030201' 'py eval=[0, 1, 4, 9, 16] k=42 f=41 v3=1'; do grep -qxF "$e" py.txt || { echo "✖ Use python: $e"; exit 1; }; done
+          grep -qF 'main.jb:20  Python: ValueError: 일부러 낸 오류 (lib/calc.py:27)' py.txt
       - name: (0.9.6b) jook 묶음 · Emulator 편집 채널 (pick · list · set · 자유 시점 · 테두리)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

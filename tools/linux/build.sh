@@ -33,10 +33,10 @@ for A in $ARCHES; do
   SRCS=$(ls runtime/src/*.c | grep -v '/wasm')
   $ZIG cc -target $ZT-linux-gnu.2.28 -O2 -s -w -Iruntime/vendor -I"$INC/SDL2" -D_REENTRANT -o "$D/bin/jawbreaker" $SRCS "$STUB/libSDL2-2.0.so.0" -lm -lpthread -ldl
   # SDK (build-win.bat 과 같은 것 + 리눅스 대상 파일)
-  cp sdk/jdh.h sdk/jdh_plugin.h "$D/sdk/"
+  cp sdk/jdh.h sdk/jdh_plugin.h sdk/jdh_port.h "$D/sdk/"
   mkdir -p "$D/sdk/bridge" "$D/sdk/libs" "$D/sdk/templates/server" "$D/sdk/apk" "$D/sdk/runtime/wasm/sdl"
   find sdk/bridge -maxdepth 1 -type f -exec cp {} "$D/sdk/bridge/" \;; cp sdk/libs/*.jbx sdk/libs/*.jbl "$D/sdk/libs/"; cp sdk/templates/server/* "$D/sdk/templates/server/"
-  for p in hello forest emulator styler modellist; do mkdir -p "$D/sdk/plugins/$p"; cp sdk/plugins/$p/*.c sdk/plugins/$p/plugin.json "$D/sdk/plugins/$p/"; done
+  for p in hello forest emulator styler modellist cvdemo; do mkdir -p "$D/sdk/plugins/$p"; cp sdk/plugins/$p/*.c sdk/plugins/$p/plugin.json "$D/sdk/plugins/$p/"; [ -d sdk/plugins/$p/lang ] && cp -r sdk/plugins/$p/lang "$D/sdk/plugins/$p/"; done
   cp editor/native/apk-tpl.json "$D/sdk/apk/"; cp runtime/wasm/sdl/SDL.h "$D/sdk/runtime/wasm/sdl/"
   cp -r runtime/src runtime/vendor "$D/sdk/runtime/"
   mkdir -p "$D/sdk/runtime/win"; cp runtime/win/app.manifest runtime/win/icon.ico "$D/sdk/runtime/win/"

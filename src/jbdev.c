@@ -4349,7 +4349,15 @@ struct JdhCanvas { HDC dc; };
 typedef struct { HWND h; WNDPROC old; int kind, track; wchar_t hi; JdhDrawFn draw; JdhInputFn input; void *ud; } CvW;   /* kind 0 도구 창 · 1 사이드바 · 2 탭 */
 static CvW CVW[32]; static int NCVW;
 static int cvFind(HWND h) { for (int i = 0; i < NCVW; i++) if (CVW[i].h == h) return i; return -1; }
-static HFONT cvFont(int f) { return f == JDH_F_BOLD ? hFontBold : f == JDH_F_CODE ? hFontLog : hFontUI; }
+typedef struct { int font, px; HFONT h; } CvF; static CvF CVF[32]; static int NCVF;   /* cvFont: (글꼴 · px) → HFONT */
+static HFONT cvFont(int f) { if (f >= 0x100 && f - 0x100 < NCVF) return CVF[f - 0x100].h; return f == JDH_F_BOLD ? hFontBold : f == JDH_F_CODE ? hFontLog : hFontUI; }
+static int cvFontW(int font, int px) {
+    if (font >= 0x100) font = JDH_F_UI; if (px < 4) px = 4; if (px > 200) px = 200;
+    for (int k = 0; k < NCVF; k++) if (CVF[k].font == font && CVF[k].px == px) return 0x100 + k;
+    int k = NCVF < 32 ? NCVF++ : 31; if (CVF[k].h) DeleteObject(CVF[k].h);
+    LOGFONTW lf; ZeroMemory(&lf, sizeof lf); GetObjectW(cvFont(font), sizeof lf, &lf); lf.lfHeight = -px; lf.lfWidth = 0;
+    CVF[k].font = font; CVF[k].px = px; CVF[k].h = CreateFontIndirectW(&lf); return 0x100 + k;
+}
 static HDC cvMeasureDC(void) { static HDC m; if (!m) m = CreateCompatibleDC(NULL); return m; }
 static int cvMods(void) { return (GetKeyState(VK_SHIFT) < 0 ? JDH_MOD_SHIFT : 0) | (GetKeyState(VK_CONTROL) < 0 ? JDH_MOD_CTRL : 0) | (GetKeyState(VK_MENU) < 0 ? JDH_MOD_ALT : 0); }
 static int cvSendW(int i, JdhInput *in) { CvW *c = &CVW[i]; if (!c->input) return 0; RECT r; GetClientRect(c->h, &r); in->w = r.right; in->h = r.bottom; return c->input(in, c->ud); }
@@ -4408,6 +4416,13 @@ static void cvShowW(int id, int show) {
     if (c->kind == 2) { phTabOpen(c->h, show); return; }
     if (c->kind == 1) { phSideOn(c->h, show); return; }
     for (int k = 0; k < NPLP; k++) if (PLP[k].h == c->h) { if (show) { PANON = k; EXPL = 0; BELOWSHOW = 0; } else if (PANON == k) { PANON = -1; EXPL = 1; } layout(); InvalidateRect(hMain, NULL, FALSE); }
+}
+static int cvShownW(int id) {
+    if (id < 1 || id > NCVW) return 0; CvW *c = &CVW[id - 1];
+    if (c->kind == 1) return phSideShown(c->h);
+    if (c->kind == 2) { int v = CURD >= 0 ? plViewFor(CURD) : -1; return v >= 0 && PLV[v].h == c->h; }
+    for (int k = 0; k < NPLP; k++) if (PLP[k].h == c->h) return PANON == k && !EXPL;
+    return 0;
 }
 static void cvRedrawW(int id) { if (id >= 1 && id <= NCVW) InvalidateRect(CVW[id - 1].h, NULL, FALSE); }
 static void cvFillW(JdhCanvas *cv, int x, int y, int w, int h, JdhColor col) { if (!cv || w <= 0 || h <= 0) return; RECT r = { x, y, x + w, y + h }; SetDCBrushColor(cv->dc, (COLORREF)col); FillRect(cv->dc, &r, (HBRUSH)GetStockObject(DC_BRUSH)); }
@@ -4501,7 +4516,7 @@ static void plLoadAll(void) {
     HOST.uOption = uOptionW; HOST.uOptGet = uOptGetW; HOST.uSetting = uSettingW; HOST.uRunEnv = uRunEnvW; HOST.uTheme = uThemeW; HOST.uPlugin = uPluginW; HOST.uSym = uSymW;
     HOST.cvPanel = cvPanelW; HOST.cvSide = cvSideW; HOST.cvTab = cvTabW; HOST.cvShow = cvShowW; HOST.cvRedraw = cvRedrawW;
     HOST.cvFill = cvFillW; HOST.cvFrame = cvFrameW; HOST.cvLine = cvLineW; HOST.cvText = cvTextDraw; HOST.cvTextW = cvTextW_; HOST.cvLineH = cvLineHW;
-    HOST.cvPoly = cvPolyW; HOST.cvRound = cvRoundW; HOST.cvEllipse = cvEllipseW; HOST.cvAlpha = cvAlphaW; HOST.cvLineT = cvLineTW; HOST.cvClip = cvClipW; HOST.cvImage = cvImageW; HOST.cvScale = cvScaleW;
+    HOST.cvPoly = cvPolyW; HOST.cvRound = cvRoundW; HOST.cvEllipse = cvEllipseW; HOST.cvAlpha = cvAlphaW; HOST.cvLineT = cvLineTW; HOST.cvClip = cvClipW; HOST.cvImage = cvImageW; HOST.cvScale = cvScaleW; HOST.cvShown = cvShownW; HOST.cvFont = cvFontW;
     HOST.uTimer = uTimerW; HOST.uTimerStop = uTimerStopW; HOST.uMenu = uMenuW; HOST.uAsk = uAskW; HOST.uClipGet = uClipGetW; HOST.uClipSet = uClipSetW;
     HOST.below = phBelow; HOST.belowOn = phBelowOn;   /* 폴더 아래 창 (0.9.7a) */   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
     plPrevFilter = SetUnhandledExceptionFilter(plCrashFilter);   /* (0.10.1) 플러그인이 멈추게 하면 다음에 열 때 끔 */
@@ -4925,7 +4940,7 @@ static void selftestNext(void) {
             { wchar_t mp[MAX_PATH]; _snwprintf(mp, MAX_PATH, L"%ls\\main.jb", PROJ); mp[MAX_PATH - 1] = 0; phOpen(mp); }   /* 코드 도식은 JB 파일로 */
             SIDEON = sk; layout(); stPump(800);
             _snwprintf(p, MAX_PATH + 8, L"%ls-styler.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
-            HWND kid = GetWindow(PLS[sk].h, GW_CHILD);
+            HWND kid = GetWindow(PLS[sk].h, GW_CHILD); if (!kid) kid = PLS[sk].h;   /* (0.10.1) OS 공통 Styler = 사이드바 창 자체에 그림 */
             if (kid) { LPARAM at = MAKELPARAM(SC(10) + SC(76) + SC(30), SC(20)); SendMessageW(kid, WM_LBUTTONDOWN, MK_LBUTTON, at); SendMessageW(kid, WM_LBUTTONUP, 0, at); stPump(800);
                        _snwprintf(p, MAX_PATH + 8, L"%ls-styler-proj.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p); }
             SIDEMAX = 1; layout(); viewSync(); stPump(600);   /* 사이드바 전체화면 (편집기 · 탭 자리 · 로그는 그대로) */
