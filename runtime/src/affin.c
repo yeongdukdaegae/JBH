@@ -13,7 +13,7 @@ void jb_pin_thread(const int *core, int n) {   /* n = 0 → 묶음을 풂 (모�
 }
 /* (0.10.1 · 사용자 기록: 그리는 스레드가 아무 일도 안 하는데 25 ms 쯤 멈춤 = 굽기 · 일꾼 스레드가 코어를 다 차지해 Windows 가 한 차례 (15 ~ 30 ms) 쉬게 함)
    lv > 0 = 그리는 스레드 (조금 높게) · lv < 0 = 뒤 일 (지형 굽기 · 일꾼 · 조금 낮게) */
-void jb_thread_prio(int lv) { if (!getenv("JDH_DRAWPRIO")) return; SetThreadPriority(GetCurrentThread(), lv > 0 ? THREAD_PRIORITY_ABOVE_NORMAL : lv < 0 ? THREAD_PRIORITY_BELOW_NORMAL : THREAD_PRIORITY_NORMAL); }   /* 시범적 (JDH_DRAWPRIO=1): Windows 는 우선순위를 엄격히 지켜, 코어가 적으면 낮춘 지형 굽기를 기다리는 run · 물리가 굶어 시간이 크게 튐 (CI 2 코어: Terra 공이 튕겨 나감) */
+void jb_thread_prio(int lv) { SetThreadPriority(GetCurrentThread(), lv > 0 ? THREAD_PRIORITY_ABOVE_NORMAL : lv < 0 ? THREAD_PRIORITY_BELOW_NORMAL : THREAD_PRIORITY_NORMAL); }
 #else
 #define _GNU_SOURCE
 #include <sched.h>
@@ -29,7 +29,7 @@ void jb_pin_thread(const int *core, int n) {
 int jb_thread_core(void) { return sched_getcpu(); }
 #include <sys/resource.h>
 #include <sys/syscall.h>
-void jb_thread_prio(int lv) { if (lv < 0 && getenv("JDH_DRAWPRIO")) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 5); }   /* 리눅스: 뒤 일만 nice +5 (높이는 것은 권한이 필요) */   /* 시험용: 지금 도는 코어 */
+void jb_thread_prio(int lv) { if (lv < 0) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 5); }   /* 리눅스: 뒤 일만 nice +5 (높이는 것은 권한이 필요) */   /* 시험용: 지금 도는 코어 */
 #endif
 #else
 void jb_thread_prio(int lv) { (void)lv; }
