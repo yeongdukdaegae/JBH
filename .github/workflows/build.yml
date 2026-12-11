@@ -505,7 +505,7 @@ jobs:
           jdh new project CoreGame && cp tests/fixtures/core-main.jb CoreGame/main.jb
           (cd CoreGame && timeout 60 jawbreaker . | tee ../core-out.txt)
           grep -qxF 'core one 1' core-out.txt && grep -qxF 'core ok' core-out.txt && grep -qxF 'core pin 0' core-out.txt && grep -qxF 'core pin multi' core-out.txt && grep -qxF 'core pin auto' core-out.txt && grep -qxF 'core pin minus' core-out.txt && grep -q 'setCore 의 코어 번호가 PC 코어 밖' core-out.txt && grep -q 'setMultiCore 의 코어 번호 중' core-out.txt
-      - name: (0.10.1) jaw.setCoreShare · run setVirtualCore (코어 몫 75 : 25)
+      - name: (0.10.1) jaw.setCoreShare · run setVirtualCore (코어 몫 75 대 25)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project VcGame && cp tests/fixtures/vcore-main.jb VcGame/main.jb
