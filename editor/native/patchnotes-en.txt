@@ -1,5 +1,6 @@
 0.10.1
 Added
+· Far tree pictures use octahedral (hemi-octahedral) impostors: instead of 8 side views, 8 × 8 = 64 views over the upper hemisphere are baked, so trees seen from above or at an angle get the matching picture (JDH_IMPAZ=1 = old way)
 · Far tree pictures on the GPU: very distant trees · bushes · rocks (billboards) were projected on the CPU and streamed every frame; now one quad stays on the GPU and each tree passes only position · size · facing · atlas cell, drawn per picture in one go (glm.setGL · EXE · HTML) — train example forest: streamed triangles 8238 → 1212 · same image (translucent · mid level change · the basic renderer keeps the old path · JDH_NOIMPGPU=1 turns it off)
 · Smoother frames: on fast monitors with vsync on (90 Hz or more) the drawing interval is never shorter than the monitor period, and the next frame starts right after vsync waited — with jaw.setFps(240) set above the monitor, the two rhythms drifted and swung 165 ↔ 120 (JDH_NOVSYNCPACE=1 turns it off)
 · returnVal(value): new name for returning a value from a value-returning function (return(value) still works · return() that jumps to the start of the loop keeps its name · returnVal() without a value is a check error) — manual and autocomplete examples use returnVal
@@ -88,6 +89,7 @@ Added
 · glm.setGL: fixed the sawtooth line where water · translucent planes meet terrain (per-pixel hiding) · fog (oje.setExRender) is mixed per pixel (no blotchy textures · leaves · fewer draw calls) · far broadleaf trees drawn as several clumps
 · built-in manual Terra.jbl · autocomplete
 Fixed
+· Fixed on Windows: short rests between frames stretched to about 15 ms, locking light scenes (desert etc.) at 64 fps — now a high-resolution timer sleeps until 1 ms before the target and the rest is waited out by yielding (JDH_NOPSLEEP=1 = old)
 · Store (Windows): a crash in the middle of saving could lose the whole collection file
 · dis. screen commands (setDisplayColor · setVsync · setResol · waitF) now work in 3D (obJector) scenes — they used to stop with a Brothers Burst error (2D commands that create objects are still blocked)
 · FPS: runs waiting for a frame (waitF) are woken before the frame is presented (vsync) and get their turn — fixes game loops skipping frames (screen 165 but loop 105)
