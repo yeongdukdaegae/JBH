@@ -216,6 +216,13 @@ static NodeList argsList(void) {
     opx(")"); return a;
 }
 static Node *callN(int line, const char *lib, const char *name) { Node *c = N(N_CALL, line); c->lib = lib; c->name = name; return c; }
+/* (0.10.1 · 사용자) returnVal(값) = 값을 돌려주는 return(값) 의 새 이름 (return(값) 도 그대로) · 반복 처음으로 가는 return() 은 이름 그대로 */
+static Node *retVal(Node *c) {
+    if (c->name && !strcmp(c->name, "returnVal")) {
+        if (c->args.n != 1) E("returnVal 은 값 하나를 돌려줄 때 씁니다 (예: returnVal(x * 2);) — 반복 처음으로 돌아가려면 return() 을 쓰세요");
+        c->name = "return"; }
+    return c;
+}
 /* data.이름.명령어(…) — data 변수의 일부분 (getPart · setPart) */
 static Node *dataRef(int k, Tok *t) {
     S->p++; opx("."); Tok *a = ident("data 변수 이름"); opx("."); Tok *f = ident("명령어 이름 (getPart · setPart)");
@@ -303,10 +310,10 @@ static Node *primary(void) {
                 Node *c = callN(t->line, t->v, "vec."); nl_push(&c->args, strN(a->v, a->line, 0)); nl_push(&c->args, strN(strieq(w->v, "x") ? "X" : strieq(w->v, "y") ? "Y" : "Z", w->line, 0)); return c;
             }
             Tok *m = ident("명령어/변수 이름");
-            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); c->args = argsList(); return c; }
+            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); c->args = argsList(); return retVal(c); }
             Node *x = N(N_MEMBER, t->line); x->lib = t->v; x->name = m->v; return fieldChain(withIdx(x));
         }
-        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); c->args = argsList(); return fieldChain(c); }
+        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); c->args = argsList(); return fieldChain(retVal(c)); }
         Node *x = N(N_ID, t->line); x->name = t->v; return fieldChain(withIdx(x));
     }
     E("값(식)이 필요합니다 (현재: %s)", desc(t));

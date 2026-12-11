@@ -87,7 +87,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M12}},{"setMassCenter",2,{S_,M12}},{"setMass",2,{S_,F_}},{"push",2,{S_,M12}},{"setSpin",2,{S_,F_}},{NULL}};
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
-    {"break",0},{"return",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
+    {"break",0},{"return",0},{"returnVal",1,{A_}},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
     {NULL}};
@@ -778,7 +778,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             return e->ty = !strcmp(r, "int") ? TY_INT : TY_FLOAT;
         }
         if (uf) {
-            if (!ufd->retTy) E(e, "함수 '%s' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 'func 형식 %s(...)' 로 만들고 return(값); 으로 돌려주세요", e->name, e->name);
+            if (!ufd->retTy) E(e, "함수 '%s' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 'func 형식 %s(...)' 로 만들고 returnVal(값); 으로 돌려주세요", e->name, e->name);
             fnArgs(e, ufd, sc, ns);
             e->target = M_USER; e->tmod = uf; e->tdef = ufd;
             if (ufd->retTy == TY_MATRIX) { e->dims[0] = ufd->retDims[0]; e->dims[1] = ufd->retDims[1]; e->hasDims = 1; }
@@ -786,7 +786,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         if (e->lib && !mod_use(M, e->lib)) {   /* 오브젝트의 메서드 — 값을 돌려주는 것: hero.getHp() */
             Node *d = NULL; Module *o = methodFn(e, &d); if (!o) methErr(e);
-            if (!d->retTy) E(e, "메서드 '%s' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 'func 형식 %s(...)' 로 만들고 return(값); 으로 돌려줍니다", e->name, e->name);
+            if (!d->retTy) E(e, "메서드 '%s' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 'func 형식 %s(...)' 로 만들고 returnVal(값); 으로 돌려줍니다", e->name, e->name);
             fnArgs(e, d, sc, ns);
             e->target = M_METH; e->tmod = o; e->tdef = d;
             if (d->retTy == TY_MATRIX) { e->dims[0] = d->retDims[0]; e->dims[1] = d->retDims[1]; e->hasDims = 1; }
@@ -1144,7 +1144,7 @@ argCheck:;
 #define IS(mod, nm) (T_ == (mod) && !strcmp(c->name, nm))
     if (IS(M_JAW, "extends") && !c->extOk) E(c, "jaw.extends(\"부모.jb\"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다");
     if (IS(M_JAW, "return") && c->args.n == 1) {
-        if (!curFn) E(c, "return(값) 은 값을 돌려주는 함수(func 형식 이름(...) { }) 안에서만 씁니다");
+        if (!curFn) E(c, "returnVal(값) 은 값을 돌려주는 함수(func 형식 이름(...) { }) 안에서만 씁니다");
         if (!curFn->retTy && !*curFn->name) E(c, "이 익명 함수는 값을 돌려주지 않습니다 — func(…) 형식 { } 처럼 ) 뒤에 돌려줄 형식을 쓰세요");
         if (!curFn->retTy) E(c, "함수 '%s' 은(는) 값을 돌려주지 않습니다 — 'func 형식 %s(...)' 처럼 돌려줄 형식을 쓰세요", curFn->name, curFn->name);
         Node *a = c->args.v[0];

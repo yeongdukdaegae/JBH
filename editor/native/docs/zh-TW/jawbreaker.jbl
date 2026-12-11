@@ -69,7 +69,7 @@
 //                         (在 loop 之外的 if 中則跳出該條件陳述式)
 //   return()              回到迴圈開頭 — 回到最內層 loop 的條件檢查
 //                         (在 loop 之外的 if 中則回到該條件陳述式的開頭 (條件檢查))
-//   return(值)            在回傳值的函式中回傳該值並退出 (參見下面的函式庫)
+//   returnVal(值)         在回傳值的函式中回傳該值並退出 (參見下面的函式庫)
 //
 // ── 語法 ───────────────────────────────
 //   var 型別 call 名稱;          型別: int float string bit  (matrix · list 見下文) · double = 與 float 相同
@@ -151,7 +151,7 @@
 //   · 型別名稱在整個專案中唯一 · 在任何 .jb · .jbl 中建立都可在所有檔案中使用 (建議以大寫字母開頭)
 //   · 欄位名稱 · 型別在執行前檢查 (o.hpp · o.hp = "x" 會顯示紅線) · 欄位預設值只能用數字 · 文字 · [ ] · 計算 · 建立其他型別
 //   · 以值複製 — var Monster call b = o; 之後修改 b 不影響 o · 傳入函式 · 從函式回傳時也複製
-//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; returnVal(m); }      o = hurt(o, 15);
 //   · ==  != 比較所有欄位 · print · "" + o → Monster{name: "orc", hp: 80, …}
 //   · 不能放進串列(list) → 放進 compound (var compound call ms = [m, o];)
 //       取出時用型別變數接收: var Monster call b = ms[2];   (不能直接寫 ms[2].name — 執行時才知道型別)
@@ -160,12 +160,12 @@
 //   · 型別不能以自身作為欄位 (Type Node{ var Node call next; } 會報錯) — 多個請用 compound 欄位
 //
 // ── 函式值 (func 型別 · 0.10.1) ──
-//   func float dbl(float x){ return(x * 2); }
+//   func float dbl(float x){ returnVal(x * 2); }
 //   var func(float) float call f = dbl;      函式型別 = func(參數型別, …) 回傳型別 (只寫型別 · 不寫名稱)
 //   f(3);   var float call y = f(3) * 2;     透過變數呼叫 — 陳述式 · 運算式 (在運算式中與一般函式一樣不能使用等待指令)
 //   var func(string) call h = noop;         不回傳值時省略回傳型別 (不能在運算式中呼叫)
-//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
-//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    回傳函式的函式
+//   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    回傳函式的函式
 //   · 可以放入的: 有名稱的 func (本檔案 · jaw.extends 的父檔案 · 程式庫函式 fx.half) · 方法值 (物件id.函式) · 匿名函式 — 沒有捕捉外部變數的函式 (閉包)
 //   · 參數 · 回傳型別必須完全相同 (執行前檢查) · 宣告時必須放入函式 (沒有空的函式值)
 //   · .jb 的函式在建立該值的檔案 (物件) 的變數上執行 · 程式庫函式在該程式庫的變數上執行 (與直接呼叫相同)
@@ -176,7 +176,7 @@
 //   · 不能作為 public 變數 · 函式型別變數不能與函式同名 (否則 f(…) 呼叫的是哪個不清楚)
 //   · 方法值: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (呼叫時在該物件的檔案 · 變數上執行 · 物件已不存在則執行錯誤)
 //   · 匿名函式: func(型別 名稱, …) 回傳型別 { … }   需要值的地方都可以 — 傳遞 · 變數 · 型別欄位只能用有名稱的函式
-//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
 //       內部只能用參數和檔案變數 (最上層 var) — 使用 run · 函式中的外部變數會在執行前報錯 (需要值時作為參數傳入) · print → <func(float) float>
 //   · 直接掛到伺服器路由: zer.handle("srv", "GET /api/score", score);  — 見 Zerver 說明
 //
@@ -296,13 +296,13 @@
 //   只能定義 var / func — 原樣繼承父函式庫的函式·變數
 //   func hello(string who){ ... }
 //   在其他檔案中:   Use greet call g;   g.hello("x");
-//   func int add(int a, int b){ return(a + b); }
+//   func int add(int a, int b){ returnVal(a + b); }
 //                                回傳值的函式 — func 後面寫回傳型別 (int float string bit matrix[列, 欄] list compound)
 //   在其他檔案中:   var int call s = g.add(1, 2);   print(g.add(3, 4) * 2);
-//   · 沒有 return(值) 就結束時回傳 0 / "" / 空串列 / 全 0 矩陣 · 也可以像 g.add(1, 2); 這樣作為陳述式呼叫 (值被丟棄)
+//   · 沒有 returnVal(值) 就結束時回傳 0 / "" / 空串列 / 全 0 矩陣 · 也可以像 g.add(1, 2); 這樣作為陳述式呼叫 (值被丟棄)
 //   · 參數 · 回傳值也可以是 list · compound · matrix[列, 欄] — 傳入和回傳時都會複製 (在函式內修改不影響傳入的變數)
-//       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; return(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ return([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
 //       var compound call p = ["皮卡丘", 35]; p = g.hit(p, 10);   也可以像 g.hit(["傑尼龜", 44], 3); 這樣直接傳 [ … ]
 //     · 回傳的串列 · compound 要放入變數，或交給 print · 其他函式使用 (暫時還不能像 g.f()[1] 這樣直接取出)
 //   · 在運算式中呼叫的函式不會等待，會一次執行到底

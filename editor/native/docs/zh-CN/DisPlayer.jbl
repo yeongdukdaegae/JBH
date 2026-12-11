@@ -178,7 +178,7 @@
 //
 // ── 对象 (方法 · 继承 · 复制) ──
 //   归属文件中的 func = 该对象的方法 — 在其他文件中用 对象id.函数(…) 调用
-//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ return(hp); }
+//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ returnVal(hp); }
 //     main.jb:    hero.heal(5);   var int call h = hero.getHp();
 //                                · 在该对象的变量 · obj. (自身) 上运行 · 返回值的 func 也可用在表达式中
 //                                · .jb 的 func 在本文件中只用名称调用 (heal(5);)

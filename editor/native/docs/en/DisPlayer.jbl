@@ -178,7 +178,7 @@
 //
 // ── Objects (methods · inheritance · cloning) ──
 //   a func in a bound file = a method of that object — call it from other files as objectId.function(…)
-//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ return(hp); }
+//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ returnVal(hp); }
 //     main.jb:    hero.heal(5);   var int call h = hero.getHp();
 //                                · runs on that object's variables · obj. (itself) · a func that returns a value works in expressions too
 //                                · inside its own .jb file a func is called by name alone (heal(5);)

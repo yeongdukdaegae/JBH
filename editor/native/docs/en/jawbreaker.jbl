@@ -69,7 +69,7 @@
 //                         (inside an if outside any loop: leaves that if)
 //   return()              back to the loop's start — the innermost loop's condition check
 //                         (inside an if outside any loop: back to that if's condition)
-//   return(value)         in a value-returning function: return that value and leave (see Libraries)
+//   returnVal(value)         in a value-returning function: return that value and leave (see Libraries)
 //
 // ── Syntax ─────────────────────────────
 //   var type call name;          types: int float string bit  (matrix · list below) · double = same as float
@@ -151,7 +151,7 @@
 //   · a type name is one per project · made in any .jb · .jbl, usable in every file (start it with a capital letter)
 //   · field names · types are checked before running (o.hpp · o.hp = "x" get a red line) · a field default may only use numbers · text · [ ] · arithmetic · making another type
 //   · copied like a value — after var Monster call b = o; changing b leaves o as it was · also copied when passed to and returned from functions
-//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; returnVal(m); }      o = hurt(o, 15);
 //   · ==  != compare every field · print · "" + o → Monster{name: "orc", hp: 80, …}
 //   · cannot go in a list → put it in a compound (var compound call ms = [m, o];)
 //       take it out into a typed variable: var Monster call b = ms[2];   (not ms[2].name directly — the type is only known when running)
@@ -160,12 +160,12 @@
 //   · a type cannot hold itself as a field (Type Node{ var Node call next; } is an error) — use a compound field for many
 //
 // ── function values (func types · 0.10.1) ──
-//   func float dbl(float x){ return(x * 2); }
+//   func float dbl(float x){ returnVal(x * 2); }
 //   var func(float) float call f = dbl;      a function type = func(parameter types, …) return type (types only, no names)
 //   f(3);   var float call y = f(3) * 2;     call through the variable — as a statement or in an expression (in an expression, like any function, it cannot wait)
 //   var func(string) call h = noop;         no return value → leave the return type out (cannot be called in an expression)
-//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
-//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    a function that returns a function
+//   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    a function that returns a function
 //   · what goes in: named funcs (this file · jaw.extends parents · library functions fx.half) · method values (objectId.function) · anonymous functions — no closures over outer variables
 //   · parameter and return types must match exactly (checked before running) · a function must be given when declared (no empty function value)
 //   · a .jb function runs on the variables of the file (object) where the value was made · a library function on its library's variables (same as calling it directly)
@@ -176,7 +176,7 @@
 //   · not as a public variable · a function-type variable cannot share its name with a function (f(…) would be ambiguous)
 //   · method values: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (runs on that object's file · variables when called · runtime error if the object is gone)
 //   · anonymous functions: func(type name, …) returnType { … }   anywhere a value goes — pass it · a variable · type fields take named functions only
-//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
 //       inside, only parameters and file variables (top-level var) — using an outer run · function variable is an error before running (pass it as a parameter) · print → <func(float) float>
 //   · straight onto a server route: zer.handle("srv", "GET /api/score", score);  — see the Zerver docs
 //
@@ -296,13 +296,13 @@
 //   define only var / func — inherits the parent's functions and variables
 //   func hello(string who){ ... }
 //   from another file:  Use greet call g;   g.hello("x");
-//   func int add(int a, int b){ return(a + b); }
+//   func int add(int a, int b){ returnVal(a + b); }
 //                                a value-returning function — the return type follows func (int float string bit matrix[rows, cols] list compound)
 //   from another file:  var int call s = g.add(1, 2);   print(g.add(3, 4) * 2);
-//   · ending without return(value) gives 0 / "" / an empty list / a zero matrix · calling it as a statement g.add(1, 2); is fine (value dropped)
+//   · ending without returnVal(value) gives 0 / "" / an empty list / a zero matrix · calling it as a statement g.add(1, 2); is fine (value dropped)
 //   · parameters and return values can be list · compound · matrix[rows, cols] — copied when passed and returned (changing it inside leaves the caller's variable alone)
-//       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; return(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ return([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
 //       var compound call p = ["Pikachu", 35]; p = g.hit(p, 10);   a bare [ … ] works too: g.hit(["Squirtle", 44], 3);
 //     · a returned list · compound goes into a variable, print or another function (taking an item right away like g.f()[1] isn't supported yet)
 //   · a function called inside an expression runs to the end at once, without waiting

@@ -67,6 +67,7 @@ jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · 立即清
 jawbreaker	sendto	builtin	(string 路径)	sendto("$0");	jawbreaker · 转到该 .jb 文件 — 当前 run 结束 (不再返回)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 跳出最内层 loop (在 loop 外则跳出 if)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 回到最内层 loop 的开头 (条件检查)
+jawbreaker	returnVal	builtin	(v)	returnVal($0);	jawbreaker · 在有返回值的函数中返回该值并退出 (旧的 return(值) 仍可用)
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · 跳到该行的语句 (当前块或外层块 · 例如返回菜单)
 jawbreaker	label	builtin	("名称")	label("$0");	jawbreaker · 给这一行起名 (goTo("名称") 跳到这里)
 jawbreaker	setup	builtin	(string 路径)	setup("$0");	jawbreaker · 同时运行 .jb 文件 (不等待，直接到下一行)
