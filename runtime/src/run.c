@@ -2002,7 +2002,7 @@ void jb_run(void) {
         gil_unlock();
         int fastNow = RT_FAST && !RT_PAUSE;
         if (fastNow) rt_fast_settle();   /* (0.9.7a) 빨리 감기: 실제로 기다리지 않음 — 깨운 run 들이 돈 뒤 바로 다음 걸음 */
-        else { double pn = perf_now(), wait = rd_fast_vsync() ? fmin(4 - (pn - now), nextFrame - pn) : 4 - (pn - now);   /* 진짜 빠른 모니터 (vsync · 100 Hz 이상) 면 다음 프레임 차례까지만 · 아니면 (헤드리스 · vsync 끔 · 60 Hz) 예전처럼 4 ms — 주 스레드가 쉬지 않고 GIL 을 잡으면 스크립트 · 물리 스레드가 굶어 물리가 튐 (Windows CI) */   /* (0.10.1) 다음 프레임 차례까지만 쉼 — 전에는 내보내기 (vsync) 바로 뒤에도 4 ms 를 쉬어 165 Hz (6 ms) 에서 그리기가 2 ms 만 넘어도 다음 화면 갱신을 놓침 (165 ↔ 82 널뛰기) */
+        else { double pn = perf_now(), wait = rd_fast_vsync() ? fmin(4 - (pn - now), nextFrame - pn) : 4 - (pn - now);   /* 진짜 빠른 모니터 (vsync · 90 Hz 이상) 면 다음 프레임 차례까지만 · 아니면 (헤드리스 · vsync 끔 · 60 Hz) 예전처럼 4 ms — 주 스레드가 쉬지 않고 GIL 을 잡으면 스크립트 · 물리 스레드가 굶어 물리가 튐 (Windows CI) */   /* (0.10.1) 다음 프레임 차례까지만 쉼 — 전에는 내보내기 (vsync) 바로 뒤에도 4 ms 를 쉬어 165 Hz (6 ms) 에서 그리기가 2 ms 만 넘어도 다음 화면 갱신을 놓침 (165 ↔ 82 널뛰기) */
             if (wait > 0) { if (flr) fq = perf_now(); struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); if (flr) { double sl = perf_now() - fq; RT_FLR[4] += sl; if (sl - wait > RT_FLR[5]) RT_FLR[5] = sl - wait; } } }
         if (flr) fq = perf_now();
         gil_lock(); if (flr) RT_FLR[3] += perf_now() - fq;
