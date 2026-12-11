@@ -233,7 +233,7 @@ static Node *fieldChain(Node *x) {
     }
     return x;
 }
-static void dblName(Tok *t) { if (t->t == T_TYPE && !strcmp(t->raw, "double")) { t->t = T_ID; t->v = jb_in("double"); } }   /* (0.10.1) 식 · 문장 머리에는 형식이 오지 않음 → double = 이름 (함수 · 변수) */
+static void dblName(Tok *t) { if (t->t == T_TYPE && t->raw[0]) { t->t = T_ID; t->v = jb_in(t->raw); } }   /* (0.10.1) 식 · 문장 머리에는 형식이 오지 않음 → 형식 낱말 = 이름 (lex.c 가 raw 를 남긴 것 · data 는 빼냄) */
 static Node *primary(void) {
     Tok *t = T(); dblName(t);
     if (t->t == T_TYPE && !strcmp(t->v, "data") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".")) return dataRef(N_DPART, t);
@@ -497,7 +497,7 @@ static Node *cmpVal(int start, int line) {   /* S->p = 연산자 자리 · start
     return binN(op, cur, e, line);
 }
 static Node *stmt(void) {
-    Tok *t = T(); dblName(t);
+    Tok *t = T(); if (TK(1)->t == T_OP) dblName(t);   /* 문장 머리: double = 3; · double(…); 은 이름 · int x 같은 실수는 원래 안내 그대로 */
     if (t->t == T_KW) {
         if (!strcmp(t->v, "var")) return varDecl(0);
         if (!strcmp(t->v, "if")) return ifStmt();

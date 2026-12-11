@@ -4632,7 +4632,9 @@ static void selftestNext(void) {
         SetWindowTextW(hEdit, DOCS[CURD].text ? DOCS[CURD].text : L""); recolor(); DOCS[CURD].dirty = 0;
         {   /* (0.10.0) 실시간 검사: 세미콜론을 뺀 글 → 빨간 줄 · 저장 막힘 → 되돌리면 저장됨 */
             SetEnvironmentVariableW(L"JDH_LINTTEST", L"1");
-            int c = CURD; wchar_t *orig = _wcsdup(DOCS[c].text ? DOCS[c].text : L""); size_t on = wcslen(orig);
+            int c = CURD; wchar_t *orig = NULL;   /* 원래 글 = 디스크의 파일 (DOCS 글은 실시간 검사 타이머가 앞 시험의 글로 덮을 수 있음) */
+            { DWORD fn0 = 0; char *fb0 = readFileA(DOCS[c].path, &fn0); if (fb0) { orig = utf8ToEdit(fb0, (int)fn0); free(fb0); } }
+            if (!orig) orig = _wcsdup(DOCS[c].text ? DOCS[c].text : L""); size_t on = wcslen(orig);
             wchar_t *bad = malloc((on + 64) * sizeof(wchar_t)); _snwprintf(bad, on + 64, L"%ls\r\nvar int call zzLint = 1\r\n", orig); bad[on + 63] = 0;
             SetWindowTextW(hEdit, bad); recolor(); DOCS[c].dirty = 1; DOCS[c].ver++;
             int pre = lintNow(c, 120000);   /* 처음에는 실행기 (-live) 를 만드느라 오래 걸릴 수 있음 */
