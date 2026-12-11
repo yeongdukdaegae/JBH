@@ -1710,6 +1710,7 @@ int main(int argc, char **argv) {
     if (self) {   /* 자가 시험: 첫 그림 · 글 넣기 · 지우기 · 스크롤의 시간과 메모리 */
         paintAll(); flush(); XSync(dpy, False); tFirst = nowMs() - t0;
         printf("[time] 시작 → 첫 화면 %.1f ms (공유 메모리 %s)\n", tFirst, useShm ? "씀" : "안 씀");
+        printf("[plug] loaded=%d\n", NLPLOAD);   /* 불러온 플러그인 수 (CI) */
         const char *shot = getenv("JBDEV_SHOT");   /* 첫 화면을 PPM 그림으로 (눈으로 확인용) */
         if (shot) { FILE *sf = fopen(shot, "wb"); if (sf) { fprintf(sf, "P6\n%d %d\n255\n", W, H); for (int q = 0; q < W * H; q++) { unsigned char px[3] = { (unsigned char)(fb[q] >> 16), (unsigned char)(fb[q] >> 8), (unsigned char)fb[q] }; fwrite(px, 1, 3, sf); } fclose(sf); } }
         memReport("첫 화면");

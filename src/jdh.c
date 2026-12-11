@@ -20,6 +20,7 @@
 #include <sys/stat.h>
 #ifndef _WIN32
 #include <sys/wait.h>
+#include <fcntl.h>
 #endif
 #ifdef _WIN32
 #include <windows.h>
@@ -3382,8 +3383,23 @@ static int cmdPort(int argc, char **argv) {
          "  서버: serverSettings.json 에 \"upnp\": true 면 켤 때 열고 끌 때 닫음");
     return strcmp(sub, "help") ? 2 : 0;
 }
-static int cmdOpen(void) {
-#ifdef _WIN32
+#ifndef _WIN32
+static int devLaunch(const char *a1, const char *a2) {   /* (0.10.1) 리눅스 Dev. (jdh 옆 jbdev) 를 띄움 — 터미널과 떨어져 (setsid) */
+    char *dev = EXEDIR ? fmtdup("%s/jbdev", EXEDIR) : xdup("jbdev");
+    if (EXEDIR && access(dev, X_OK)) die("jbdev 가 없습니다: %s (리눅스 Dev. 는 0.10.1 묶음부터 들어 있습니다)", dev);
+    if (!getenv("DISPLAY") && !getenv("WAYLAND_DISPLAY")) die("화면 (DISPLAY) 이 없습니다 — 바탕화면 세션에서 실행하십시오");
+    pid_t p = fork(); if (p < 0) die("JawBreaker Dev. 를 열 수 없습니다");
+    if (p == 0) { setsid(); if (fork() == 0) { int nul = open("/dev/null", O_RDWR); if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
+            const char *av[4] = { dev, a1, a2, NULL }; if (!a1) av[1] = NULL; else if (!a2) av[2] = NULL; execv(dev, (char *const *)av); _exit(127); } _exit(0); }
+    int st = 0; waitpid(p, &st, 0); free(dev); return 0;
+}
+#endif
+static int cmdOpen(const char *arg) {
+#ifndef _WIN32
+    if (arg) { char *rp = realpath(arg, NULL); if (!rp) die("없는 경로입니다: %s", arg); devLaunch(rp, NULL); free(rp); } else devLaunch(NULL, NULL);
+    printf("✔ JawBreaker Dev. 를 열었습니다\n"); return 0;
+#else
+    (void)arg;
     char exe[MAX_PATH]; DWORD n = GetModuleFileNameA(NULL, exe, MAX_PATH);
     if (!n || n >= MAX_PATH) die("jdh 의 위치를 알 수 없습니다");
     char *sl = strrchr(exe, '\\'); if (sl) *sl = 0;
@@ -3391,8 +3407,6 @@ static int cmdOpen(void) {
     if (!isFile(dev)) die("jbdev.exe 가 없습니다: %s", dev);
     if ((INT_PTR)ShellExecuteA(NULL, "open", dev, NULL, NULL, SW_SHOWNORMAL) <= 32) die("JawBreaker Dev. 를 열 수 없습니다");
     return 0;
-#else
-    die("jdh open 은 Windows 에서만 됩니다"); return 1;
 #endif
 }
 
@@ -3639,7 +3653,7 @@ static int safeOpenDev(void) {
     if ((INT_PTR)ShellExecuteA(NULL, "open", dev, "--safe", NULL, SW_SHOWNORMAL) <= 32) die("JawBreaker Dev. 를 열 수 없습니다");
     printf("✔ 안전 모드로 JawBreaker Dev. 를 열었습니다 (플러그인을 불러오지 않음)\n"); free(dev); return 0;
 #else
-    printf("(Windows 가 아니라 Dev. 는 열지 않습니다 · 안전 모드 = jbdev.exe --safe)\n"); return 0;
+    devLaunch("--safe", NULL); printf("✔ 안전 모드로 JawBreaker Dev. 를 열었습니다 (플러그인을 불러오지 않음)\n"); return 0;
 #endif
 }
 static int safeYes(const char *q) { char b[32]; printf("%s (y/n) ", q); fflush(stdout); if (!fgets(b, sizeof b, stdin)) return 0; return b[0] == 'y' || b[0] == 'Y'; }
@@ -3700,7 +3714,7 @@ static void usage(void) {
          "  jdh apk-key [path | export <파일> | import <파일>]  APK 서명 키 (웹 판의 키 파일과 같은 꼴)\n"
          "  jdh run [프로젝트] [--main 파일.jb] [--debug] [--shot 그림.png|.bmp --shot-at ms --size WxH --hide --mute]  main (또는 그 파일) 실행 (이 창에 print · 서버는 Ctrl+C 로 끝냄 · run.bat · server.bat 이 부름 · --debug = 디버거 · --shot … = 미리보기 그림만 찍고 끝냄 · <이름>-preview.exe)\n"
          "  jdh port [open|close|list|firewall|router] [포트]  PortBreaker — 공유기 포트 포워딩 (UPnP) · 진단 (jdh port help)\n"
-         "  jdh open                         JawBreaker Dev. 열기\n"
+         "  jdh open [폴더|파일]              JawBreaker Dev. 열기 (리눅스: 그 프로젝트 · 파일로)\n"
          "  jdh update [--yes] [--repair]    새 버전 확인 · 업데이트 (변경 목록으로 바뀐 파일만 받음 · --repair = 설치된 파일을 모두 검사해 깨진 것도 고침)");
 }
 #ifdef PB_STANDALONE
@@ -3791,7 +3805,7 @@ int main(int argc, char **argv) {
     }
     const char *a = argv[1], *b = argc > 2 ? argv[2] : NULL;
     if (!strcmp(a, "version")) { puts("jdh " JDH_VERSION); return 0; }
-    if (!strcmp(a, "open")) return cmdOpen();
+    if (!strcmp(a, "open")) return cmdOpen(b);
     if (!strcmp(a, "safe")) return cmdSafe(argc, argv);
     if (!strcmp(a, "port")) return cmdPort(argc, argv);
     if (!strcmp(a, "plugin")) return cmdPlugin(argc, argv);
