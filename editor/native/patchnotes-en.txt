@@ -1,5 +1,6 @@
 0.10.1
 Added
+· Far tree pictures: when the viewing angle moves to another atlas cell, the old and new pictures are dither-blended over 0.25 s instead of snapping (switches only when the new cell is slightly closer, so it does not flicker at the border · GPU drawing · JDH_NOIMPFADE=1 = switch at once)
 · Far tree pictures: 1–2 texel holes between needles are filled with a neighbouring texel's colour when baking — they no longer look like see-through smudges from afar · texture detail kept (JDH_IMPHOLES=1 = off)
 · Far tree pictures use octahedral (hemi-octahedral) impostors: instead of 8 side views, 8 × 8 = 64 views over the upper hemisphere are baked, so trees seen from above or at an angle get the matching picture (JDH_IMPAZ=1 = old way)
 · Far tree pictures on the GPU: very distant trees · bushes · rocks (billboards) were projected on the CPU and streamed every frame; now one quad stays on the GPU and each tree passes only position · size · facing · atlas cell, drawn per picture in one go (glm.setGL · EXE · HTML) — train example forest: streamed triangles 8238 → 1212 · same image (translucent · mid level change · the basic renderer keeps the old path · JDH_NOIMPGPU=1 turns it off)

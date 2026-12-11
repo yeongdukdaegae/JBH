@@ -2642,11 +2642,26 @@ static Imp *impGet(const Model3 *md) {
 }
 static int impGpu(const Imp *I, const double *P, double hw, double ht, double yb, double ex, double ez, double u0, double u1, double li);
 static int impGpuM(const Imp *I, const double *M, const double *S, const double *B, const float *uv, double ls, double li);
+static M3 *IMP_M;   /* (0.10.1) 지금 그리는 물체 (칸 바뀜 섞기 상태) */
+#define IMP_FADE 250.0   /* ms */
 static void impDraw(const Imp *I, const double *P, const double *s, double ry, int al) {
     if (impOcta()) {   /* (0.10.1) 반구 팔면체: 모델 공간에서 눈 쪽 방향 → 가장 가까운 칸 · 판은 그 칸의 방향을 바라봄 (구운 그림과 같은 기하) */
         double cyW = P[1] + I->cy * s[1], dw[3] = {C3E[0] - P[0], C3E[1] - cyW, C3E[2] - P[2]}, dl = sqrt(dot3(dw, dw)); if (dl < 1e-9) return;
         double cy_ = cos(ry), sy_ = sin(ry), dm[3] = {(dw[0] * cy_ - dw[2] * sy_) / dl, dw[1] / dl, (dw[0] * sy_ + dw[2] * cy_) / dl};   /* 세계 → 모델 (y 축 −ry) */
         int ci, cj; impOctEnc(dm, &ci, &cj);
+        /* (0.10.1 · 사용자: 「각도 바뀔 때 그림 섞어서 넘어가게」) 칸이 바뀌면 IMP_FADE 동안 옛 칸 · 새 칸을 디더로 섞음 (GL · LOD 전환 중이 아닐 때)
+         *   칸 경계에서 떨지 않게 새 칸 방향이 지금 칸보다 조금 (0.004) 더 가까울 때만 바꿈 · JDH_NOIMPFADE=1 = 바로 바꿈 */
+        static int nofade = -1; if (nofade < 0) nofade = getenv("JDH_NOIMPFADE") != NULL;
+        M3 *mm = IMP_M; int pc = -1; double fq = 0;
+        if (mm) { int nc = cj * IMP_G + ci, cc = mm->impC - 1;
+            if (cc >= 0 && cc != nc) { double ec[3], en[3]; impOctDec((cc % IMP_G + 0.5) / IMP_G * 2 - 1, (cc / IMP_G + 0.5) / IMP_G * 2 - 1, ec); impOctDec((ci + 0.5) / IMP_G * 2 - 1, (cj + 0.5) / IMP_G * 2 - 1, en);
+                if (dot3(en, dm) < dot3(ec, dm) + 0.004) { ci = cc % IMP_G; cj = cc / IMP_G; nc = cc; }
+                else { mm->impP = (short)(cc + 1); mm->impT = perf_now(); } }
+            mm->impC = (short)(nc + 1);
+            if (!nofade && GLON && T3_DF == 0 && mm->impP > 0 && mm->impP != mm->impC) { double el = perf_now() - mm->impT; if (el < IMP_FADE && el >= 0) { pc = mm->impP - 1; fq = el / IMP_FADE; } else mm->impP = 0; } }
+        int cellI[2] = {ci, cj}, nPass = pc >= 0 ? 2 : 1; signed char df0 = T3_DF; int q = (int)fmin(15, fmax(1, floor(fq * 16)));
+        for (int pass = 0; pass < nPass; pass++) {
+        if (nPass == 2) { if (pass == 0) { ci = pc % IMP_G; cj = pc / IMP_G; T3_DF = (signed char)-q; } else { ci = cellI[0]; cj = cellI[1]; T3_DF = (signed char)q; } }
         double e[3], ux[3], uy[3]; impOctDec((ci + 0.5) / IMP_G * 2 - 1, (cj + 0.5) / IMP_G * 2 - 1, e); impBasis(e, ux, uy);
         double ew[3], uxw[3], uyw[3], *src[3] = {e, ux, uy}, *dst[3] = {ew, uxw, uyw};   /* 모델 → 세계 (y 축 +ry) */
         for (int q = 0; q < 3; q++) { const double *a = src[q]; double *b = dst[q]; b[0] = a[0] * cy_ + a[2] * sy_; b[1] = a[1]; b[2] = -a[0] * sy_ + a[2] * cy_; }
@@ -2657,14 +2672,16 @@ static void impDraw(const Imp *I, const double *P, const double *s, double ry, i
         const double AT = IMP_C * IMP_G; float uv[4] = {(float)((ci * IMP_C + 0.5) / AT), (float)((IMP_C - 1) / AT), (float)((cj * IMP_C + 0.5) / AT), (float)((IMP_C - 1) / AT)};
         double B0[3] = {cw[0] - uyw[0] * hh, cw[1] - uyw[1] * hh, cw[2] - uyw[2] * hh};
         if (al >= 255) { double M[9] = {uxw[0], uxw[1], uxw[2], uyw[0], uyw[1], uyw[2], ew[0], ew[1], ew[2]}, S2[3] = {hw, 2 * hh, 1};
-            double ls = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(ew, CAM3.light)); if (impGpuM(I, M, S2, B0, uv, ls, li)) return; }
+            double ls = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(ew, CAM3.light)); if (impGpuM(I, M, S2, B0, uv, ls, li)) continue; }
         SDL_Color col = {(Uint8)fmin(255, 255 * li), (Uint8)fmin(255, 255 * li), (Uint8)fmin(255, 255 * li), (Uint8)al};
         double p0[3], p1[3], p2[3], p3[3]; for (int q = 0; q < 3; q++) { p0[q] = B0[q] - uxw[q] * hw; p1[q] = B0[q] + uxw[q] * hw; p2[q] = p1[q] + uyw[q] * 2 * hh; p3[q] = p0[q] + uyw[q] * 2 * hh; }
         double u0 = uv[0], u1 = uv[0] + uv[1], vb = uv[2] + uv[3], vt = uv[2];
         CV v0 = terCV(p0, u0, vb), v1 = terCV(p1, u1, vb), v2 = terCV(p2, u1, vt), v3 = terCV(p3, u0, vt);
         T3_SM = 0; T3_IMG = NULL; T3_FR = 2; T3_YMAX = (float)fmax(fmax(p0[1], p1[1]), fmax(p2[1], p3[1]));
         triEmit(v0, v1, v2, col, I->tex[L], NULL); triEmit(v0, v2, v3, col, I->tex[L], NULL);
-        T3_FR = 0; return;
+        T3_FR = 0;
+        }
+        T3_DF = df0; return;
     }
     double ex = C3E[0] - P[0], ez = C3E[2] - P[2], el = hypot(ex, ez); if (el < 1e-9) return; ex /= el; ez /= el;
     double cy = cos(ry), sy = sin(ry), mx = ex * cy - ez * sy, mz = ex * sy + ez * cy, a = atan2(mx, mz); int k = ((int)floor(a / (2 * M_PI / IMP_N) + 0.5) % IMP_N + IMP_N) % IMP_N;
@@ -3219,14 +3236,14 @@ static int impGpu(const Imp *I, const double *P, double hw, double ht, double yb
 }
 static int impGpuM(const Imp *I, const double *M, const double *S, const double *B, const float *uv, double ls, double li) {
     static int off = -1; if (off < 0) off = getenv("JDH_NOIMPGPU") != NULL;
-    if (off || !rtOK() || nOLV || OJE_RMODE || T3_DF != 0) return 0;
+    if (off || !rtOK() || nOLV || OJE_RMODE) return 0;
     if (!IMPQ.nv) {   /* 판: x −1 ~ 1 · y 0 ~ 1 · +Z 를 바라봄 (앞면 반시계) */
         static double V[4][3] = {{-1, 0, 0}, {1, 0, 0}, {1, 1, 0}, {-1, 1, 0}}; static int T[2][3] = {{0, 1, 2}, {0, 2, 3}};
         static float UV[2][6] = {{0, 1, 1, 1, 1, 0}, {0, 1, 1, 0, 0, 0}}; static Part3 PT;
         PT.ntri = 2; PT.t = T; PT.uv = UV; IMPQ.nv = 4; IMPQ.v = V; IMPQ.np = 1; IMPQ.p = &PT; IMPQ.rad = 1.5; IMPQ.own = 1; }
     MCe *e = mcGet(&IMPQ); if (!e || !e->n[0] || !e->buf[0]) return 0;
     if (nRIT >= capRIT) { capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
-    RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = e->buf[0]; R->n = e->n[0]; R->t = I->tex[0]; R->md = 1; R->cut = 1;
+    RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = e->buf[0]; R->n = e->n[0]; R->t = I->tex[0]; R->md = 1; R->cut = 1; R->df = T3_DF / 16.0f;   /* (0.10.1) 디더 섞기 (LOD · 칸 바뀜) 도 GPU 에서 */
     for (int q = 0; q < 9; q++) R->M[q] = (float)M[q];
     for (int q = 0; q < 3; q++) { R->S[q] = (float)S[q]; R->P[q] = (float)B[q]; }
     double want = fmin(1.3, li); R->sky = (float)(ls > 0.01 ? want / ls : want);   /* 셰이더가 판 법선 (눈 쪽) 으로 셈하는 빛 → 하늘빛 자리로 예전 값에 맞춤 */
@@ -3504,13 +3521,13 @@ static void render3dIn(DrawList *dl) {
         if (dq) {   /* (0.10.1) LOD 디더 전환: 먼 단계를 나머지 화소에 먼저 (붙박이로 못 그리면 전환 없이 가운데에서 바꿈) */
             static int skyEnvD = -1; if (skyEnvD < 0) skyEnvD = getenv("JDH_CAVESKY") != NULL;
             T3_DF = (signed char)-dq;
-            if (impB) { double px0 = T3_PX; T3_GROUND = -1; T3_WS = 0; T3_PX = 0; impDraw(impB, P_, s, m->rot[1] * D2R, 255); T3_PX = px0; }
+            if (impB) { double px0 = T3_PX; T3_GROUND = -1; T3_WS = 0; T3_PX = 0; IMP_M = m; impDraw(impB, P_, s, m->rot[1] * D2R, 255); T3_PX = px0; }
             else if (mdB && !rtModel(o, mdB, m, s, P_, nLO, skyEnvD || nOPX > 0)) { dq = 0; }
             T3_DF = (signed char)dq;
         }
         if (!imp) { static int skyEnv0 = -1; if (skyEnv0 < 0) skyEnv0 = getenv("JDH_CAVESKY") != NULL;
             if (rtModel(o, md, m, s, P_, nLO, skyEnv0 || nOPX > 0)) { ctC = 2; continue; } }
-        if (imp) { ctC = 1; CT_N[1]++; T3_GROUND = -1; T3_WS = 0; T3_PX = 0; impDraw(imp, P_, s, m->rot[1] * D2R, o->alpha >= 0 ? o->alpha : 255); continue; }
+        if (imp) { ctC = 1; CT_N[1]++; T3_GROUND = -1; T3_WS = 0; T3_PX = 0; IMP_M = m; impDraw(imp, P_, s, m->rot[1] * D2R, o->alpha >= 0 ? o->alpha : 255); continue; }
         ctC = 2; CT_N[2]++; for (int k_ = 0; k_ < md->np; k_++) CT_N[3] += md->p[k_].ntri;
         double rx = m->rot[0] * D2R, ry = m->rot[1] * D2R, rz = m->rot[2] * D2R, cx = cos(rx), sx_ = sin(rx), cy = cos(ry), sy_ = sin(ry), cz = cos(rz), sz_ = sin(rz);
         static double (*WB)[3], (*CB)[3]; static int *VCB, capWB;   /* 모델마다 malloc 하지 않고 다시 씀 */
