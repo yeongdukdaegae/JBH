@@ -3859,7 +3859,7 @@ static void plScan(void) {
             if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {   /* .jbp 로 설치한 폴더: plugin.json 의 id · name · dll */
                 wchar_t jp[MAX_PATH]; _snwprintf(jp, MAX_PATH, L"%ls\\%ls\\plugin.json", d, f.cFileName); jp[MAX_PATH - 1] = 0;
                 DWORD jn = 0; char *js = readFileA(jp, &jn); if (!js) continue;
-                JbpInfo in; char err[200]; int bad = jbpInfoParse(js, &in, err, sizeof err); free(js); if (bad) continue;
+                JbpInfo in; char err[200]; int bad = jbpInfoParse(js, &in, err, sizeof err); free(js); if (bad || !in.dll[0]) continue;   /* 리눅스용 (.so) 만 든 것은 건너뜀 */
                 wchar_t dll[256]; MultiByteToWideChar(CP_UTF8, 0, in.dll, -1, dll, 256); for (wchar_t *q = dll; *q; q++) if (*q == L'/') *q = L'\\';
                 wcsncpy(p->name, f.cFileName, 63); MultiByteToWideChar(CP_UTF8, 0, in.name, -1, p->title, 128); p->title[127] = 0;
                 MultiByteToWideChar(CP_UTF8, 0, in.parent, -1, p->parent, 64); p->parent[63] = 0;   /* 위계: 부모 id */

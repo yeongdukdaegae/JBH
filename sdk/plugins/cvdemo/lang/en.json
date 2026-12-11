@@ -1,0 +1,17 @@
+{
+  "PANEL": "cv sample",
+  "SIDE": "Current file",
+  "TAB": "cv grid",
+  "MENU_TAB": "cv sample: open grid tab",
+  "MENU_INS": "cv sample: insert greeting",
+  "BUTTON": "cv grid tab",
+  "CLICKS": "Clicks: %d",
+  "TYPED": "Typed: %ls",
+  "HINT": "Click here and type",
+  "NOFILE": "(no file)",
+  "AC_DETAIL": "cv sample",
+  "AC_DOC": "Completion added by the cvdemo plugin",
+  "DOC": "cvdemo — draw-anywhere (cv*) sample plugin\nBuild the same source for Windows (.dll) and Linux (.so): jdh plugin build sdk/plugins/cvdemo",
+  "LOADED": "[cvdemo] loaded (cv*)",
+  "NOCANVAS": "[cvdemo] this Dev. has no cv* (0.10.1)"
+}

@@ -1,5 +1,7 @@
 /* jdh_plugin.h — JawBreaker Dev. 플러그인 (0.9.2 · C 로 만든 DLL · Windows · API 2 = 0.9.3)
  *
+ *   리눅스 (0.10.1): 같은 헤더 · ~/.config/JDH/plugins/<id>/<id>.so (jdh plugin build 가 리눅스에서는 .so) · 창 핸들 칸 (main · edit · panel · view …) 은 NULL
+ *     → 두 곳에서 도는 플러그인은 cv* (JDH_HAS_CANVAS) 로 그리고 h->main 같은 Win32 칸은 #ifdef _WIN32 안에서만
  *   플러그인 = %APPDATA%\JDH\plugins\<이름>.dll — Dev. 의 설정 창 「중요 설정」 에서 켜면 다음에 열 때부터 불러옵니다.
  *   격리가 없습니다: 플러그인은 Dev. 와 같은 프로세스 · 같은 권한으로 돕니다 (창 핸들을 받아 에디터 자체를 고칠 수도 있음).
  *   잘못된 플러그인 때문에 Dev. 가 열리지 않으면 Shift 를 누른 채 열거나 jbdev.exe --no-plugins 로 엽니다 (플러그인을 불러오지 않음).
@@ -31,7 +33,16 @@
  */
 #ifndef JDH_PLUGIN_H
 #define JDH_PLUGIN_H
+#ifdef _WIN32
 #include <windows.h>
+#else   /* (0.10.1) 리눅스 Dev. (src/linux/jbdev.c) — 같은 JdhHost 를 쓰도록 Win32 이름만 빈 꼴로 (그 칸은 리눅스에서 NULL) · 글자는 wchar_t (리눅스는 UTF-32) */
+#include <stdint.h>
+typedef void *HWND; typedef void *HDC; typedef void *HMODULE; typedef unsigned int UINT; typedef uintptr_t WPARAM; typedef intptr_t LPARAM; typedef unsigned long COLORREF;
+typedef struct { long left, top, right, bottom; } RECT;
+#ifndef RGB
+#define RGB(r, g, b) ((COLORREF)(((unsigned)(r) & 255) | (((unsigned)(g) & 255) << 8) | (((unsigned)(b) & 255) << 16)))   /* Windows 와 같은 차례 (빨강 = 낮은 바이트) */
+#endif
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,10 +52,15 @@ extern "C" {
 #endif
 
 #define JDH_PLUGIN_API 2
-#ifdef __cplusplus
-#define JDH_PLUGIN extern "C" __declspec(dllexport)   /* C++ 에서도 이름이 바뀌지 않게 (GetProcAddress 가 찾음) */
+#ifdef _WIN32
+#define JDH_EXPORT__ __declspec(dllexport)
 #else
-#define JDH_PLUGIN __declspec(dllexport)
+#define JDH_EXPORT__ __attribute__((visibility("default")))   /* 리눅스 .so — dlsym 이 찾음 */
+#endif
+#ifdef __cplusplus
+#define JDH_PLUGIN extern "C" JDH_EXPORT__   /* C++ 에서도 이름이 바뀌지 않게 (GetProcAddress · dlsym 이 찾음) */
+#else
+#define JDH_PLUGIN JDH_EXPORT__
 #endif
 
 /* 사건 (on 으로 받음) — arg 는 그 파일 · 프로젝트 경로 (없으면 L"") */
@@ -88,6 +104,25 @@ typedef void (*JdhCmdFn)(void *ud);
 typedef void (*JdhEvFn)(int ev, const wchar_t *arg, void *ud);
 typedef int  (*JdhKeyFn)(UINT msg, WPARAM wp, LPARAM lp, HWND to, void *ud);   /* (API 2) 1 = 먹음 (Dev. 는 그 키를 처리하지 않음) */
 typedef void (*JdhPaintFn)(HDC dc, const RECT *client, void *ud);              /* (API 2) 주 창 바탕 (도구 막대 · 도구 창 줄 · 머리) 을 Dev. 가 그린 뒤 */
+/* (0.10.1 · API II 에 덧붙임) 어디서나 그리기 — Dev. 가 그 창을 만들고 그림 · 플러그인은 그리기 · 입력 함수만 → 같은 소스가 Windows · 리눅스 Dev. 에서 돎 (JDH_HAS_CANVAS) */
+typedef struct JdhCanvas JdhCanvas;            /* 그리기 대상 (그리기 함수 안에서만 유효 · 좌표 = 그 창 안 · 픽셀) */
+enum { JDH_IN_DOWN = 1, JDH_IN_UP, JDH_IN_MOVE, JDH_IN_WHEEL, JDH_IN_KEY, JDH_IN_CHAR, JDH_IN_LEAVE, JDH_IN_SIZE };   /* JdhInput.kind */
+enum { JDH_MOD_SHIFT = 1, JDH_MOD_CTRL = 2, JDH_MOD_ALT = 4 };
+enum { JDH_K_ENTER = 1, JDH_K_ESC, JDH_K_BACK, JDH_K_DELETE, JDH_K_TAB, JDH_K_LEFT, JDH_K_RIGHT, JDH_K_UP, JDH_K_DOWN, JDH_K_HOME, JDH_K_END, JDH_K_PGUP, JDH_K_PGDN,
+       JDH_K_F1 = 0x100 };   /* F1 ~ F12 = JDH_K_F1 + 0 ~ 11 · 글자 키는 JDH_IN_CHAR 로 */
+enum { JDH_F_UI, JDH_F_BOLD, JDH_F_CODE };    /* 글꼴 */
+typedef struct JdhInput {
+    int kind;                /* JDH_IN_* */
+    int x, y;                /* 마우스 자리 (그 창 안) */
+    int button;              /* 1 왼쪽 · 2 가운데 · 3 오른쪽 */
+    int wheel;               /* JDH_IN_WHEEL: + 위 · − 아래 (한 칸 = 1) */
+    unsigned key;            /* JDH_IN_KEY: JDH_K_* */
+    const wchar_t *text;     /* JDH_IN_CHAR: 친 글자 (한글 입력 포함) */
+    int mods;                /* JDH_MOD_* */
+    int w, h;                /* 그 창의 크기 (늘) */
+} JdhInput;
+typedef void (*JdhDrawFn)(JdhCanvas *cv, int w, int h, void *ud);   /* 창 전체를 그림 (바탕은 Dev. 가 JDH_C_PANEL 로 칠해 둠) */
+typedef int  (*JdhInputFn)(const JdhInput *in, void *ud);           /* 1 = 다시 그림 */
 
 typedef struct JdhHost {
     int api;                       /* JDH_PLUGIN_API */
@@ -160,6 +195,19 @@ typedef struct JdhHost {
     /* ---- 폴더 아래 창 (0.9.7a · JDH_HAS_BELOW(h) 일 때만) ---- */
     HWND (*below)(const wchar_t *title);       /* 왼쪽 도구 창 줄의 폴더 아이콘 아래 아이콘으로 여는 창 (프로젝트 자리 · 제목 줄은 Dev. 가 그림 · 처음엔 숨김 · 최대 4) — 단추 · 칸 알림을 받으려면 서브클래스 */
     void (*belowOn)(HWND w, int on);           /* 쓸 수 있음 (1) · 없음 (0) — 아이콘은 플러그인 탭을 보고 있을 때만 (코드 탭에서는 아이콘 · 창 모두 안 보임) */
+    /* ---- 어디서나 그리기 (0.10.1 · JDH_HAS_CANVAS(h) 일 때만) — 창 핸들 없이 Dev. 가 그린 창 · Windows · 리눅스 같은 소스 ----
+     *   번호 (0 = 실패) 를 돌려줌 · draw 는 다시 그릴 때마다 · input 은 그 창 위의 마우스 · 그 창을 누른 뒤의 키 */
+    int  (*cvPanel)(const wchar_t *title, const wchar_t *icon, JdhDrawFn draw, JdhInputFn input, void *ud);   /* 왼쪽 도구 창 (panel 과 같은 자리) */
+    int  (*cvSide)(const wchar_t *title, const wchar_t *icon, JdhDrawFn draw, JdhInputFn input, void *ud);    /* 오른쪽 사이드바 (side 와 같은 자리) */
+    int  (*cvTab)(const wchar_t *title, JdhDrawFn draw, JdhInputFn input, void *ud);                         /* 플러그인 탭 (tabView 와 같은 자리 · cvShow 로 엶) */
+    void (*cvShow)(int id, int show);          /* 탭 = 탭 줄에 엶 (show 1 = 그 탭으로) · 도구 창 · 사이드바 = 펼침 / 접음 */
+    void (*cvRedraw)(int id);                  /* 다시 그려 달라고 (곧 draw 가 불림) */
+    void (*cvFill)(JdhCanvas *cv, int x, int y, int w, int h, unsigned long color);    /* 색 = COLORREF (RGB(r, g, b)) · h->color(JDH_C_*) */
+    void (*cvFrame)(JdhCanvas *cv, int x, int y, int w, int h, unsigned long color);   /* 테두리 (1 px) */
+    void (*cvLine)(JdhCanvas *cv, int x0, int y0, int x1, int y1, unsigned long color);
+    int  (*cvText)(JdhCanvas *cv, int x, int y, const wchar_t *s, unsigned long color, int font);   /* y = 글자 줄의 위 · 끝 x 를 돌려줌 */
+    int  (*cvTextW)(JdhCanvas *cv, const wchar_t *s, int font);   /* 글 너비 (px) */
+    int  (*cvLineH)(JdhCanvas *cv, int font);                     /* 한 줄 높이 (px) */
 } JdhHost;
 /* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
  *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin (= 지금 판) 만 넣음 (최대 판은 필요할 때 직접) */
@@ -173,6 +221,7 @@ static inline int jdhVerAtLeast__(const JdhHost *h, int A, int B, int C, wchar_t
     if (a != A) return a > A; if (b != B) return b > B; if (c != C) return c > C; return l >= L;
 }
 static inline int JDH_HAS_SETTING(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 9, 5, L'a'); }
+static inline int JDH_HAS_CANVAS(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 10, 1, 0); }   /* cv* (0.10.1) — Windows · 리눅스 Dev. 모두 */
 static inline int JDH_HAS_BELOW(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 9, 7, L'a'); }   /* below · belowOn (0.9.7a) */
 /* 이 Dev. 에 lang · tr 칸이 있는지 (0.9.5 부터 · 예전 Dev. 의 JdhHost 에는 없음 — 그 칸을 읽으면 안 됨) */
 static inline int JDH_HAS_LANG(const JdhHost *h) {
@@ -183,6 +232,7 @@ static inline int JDH_HAS_LANG(const JdhHost *h) {
     while (*v >= L'0' && *v <= L'9') c = c * 10 + *v++ - L'0';
     return a > 0 || b > 9 || (b == 9 && c >= 5);
 }
+#ifdef _WIN32
 /* 예전 Dev. (0.9.4 이하 · lang · tr 칸 없음) 에서도 언어 파일을 쓰도록: 플러그인이 제 DLL 옆의 lang\<언어>.json 을 직접 읽음
  *   언어 = %APPDATA%\JDH\dev-settings.txt 의 lang= (없으면 ko) · 찾는 차례는 Dev. 와 같음 (그 언어 → en → ko) · 한 번 읽어 둠 */
 typedef struct { int n; wchar_t **k, **v; } JdhTrTab__;
@@ -240,6 +290,12 @@ static inline const wchar_t *jdhTr(const JdhHost *h, const wchar_t *id, const wc
     if (!JDH_HAS_LANG(h) || !h->tr) { const wchar_t *t = jdhTrSelf__(key); return t ? t : def; }
     const wchar_t *t = h->tr(id, key); return t && wcscmp(t, key) ? t : def;
 }
+#else   /* 리눅스 Dev. 는 늘 tr 이 있음 (예전 Dev. 가 없음) */
+static inline const wchar_t *jdhTr(const JdhHost *h, const wchar_t *id, const wchar_t *key, const wchar_t *def) {
+    if (!JDH_HAS_LANG(h) || !h->tr) return def;
+    const wchar_t *t = h->tr(id, key); return t && wcscmp(t, key) ? t : def;
+}
+#endif
 JDH_PLUGIN int  jdh_plugin_init(const JdhHost *h);
 JDH_PLUGIN void jdh_plugin_stop(void);
 /* 위계 (0.9.3): plugin.json 의 "parent": "부모 id" — 부모가 켜져 있고 먼저 불러와져야 자식을 불러옴 (부모 init 이 0 이면 자식도 안 불러옴)

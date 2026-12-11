@@ -1,0 +1,17 @@
+{
+  "PANEL": "cv 예제",
+  "SIDE": "지금 파일",
+  "TAB": "cv 격자",
+  "MENU_TAB": "cv 예제: 격자 탭 열기",
+  "MENU_INS": "cv 예제: 인사 넣기",
+  "BUTTON": "cv 격자 탭",
+  "CLICKS": "누른 횟수: %d",
+  "TYPED": "친 글: %ls",
+  "HINT": "이 칸을 누르고 글자를 쳐 보십시오",
+  "NOFILE": "(파일 없음)",
+  "AC_DETAIL": "cv 예제",
+  "AC_DOC": "cvdemo 플러그인이 넣은 자동완성",
+  "DOC": "cvdemo — 어디서나 그리기 (cv*) 예제 플러그인\n같은 소스를 Windows (.dll) · 리눅스 (.so) 로 빌드합니다: jdh plugin build sdk/plugins/cvdemo",
+  "LOADED": "[cvdemo] 불러왔습니다 (cv*)",
+  "NOCANVAS": "[cvdemo] 이 Dev. 는 cv* (0.10.1) 를 지원하지 않습니다"
+}
