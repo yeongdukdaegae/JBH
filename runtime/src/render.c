@@ -2814,15 +2814,29 @@ static void terGrass(Terra *T, const int *LOD, int al) {
     T3_FR = 0; T->gdem = (double)demand; T->gfr = TER_FRAME; gDemCur += demand; gBud = budget;
 }
 /* (0.10.1) 동굴 입구 칸: 지형 칸을 동굴 칸 크기의 반쯤으로 잘게 나누어 땅 겉 바로 아래가 파이지 않은 작은 삼각형만 그림 (지형과 같은 텍스쳐 · 빛) */
+/* (0.10.1 · 사용자: 「159 ~ 163 오락가락」) 동굴 입구 칸의 높이 · 법선 · 파임 값 기억 — cave_surf_val 을 매 프레임 칸마다 81 번 부르던 것 (숲 터널 근처 프레임에 최대 16 ms)
+ *   열쇠 = 지형 · 칸 · 나눔 수 · 조각 ver · CAVE_VER · JDH_NOHOLECACHE=1 = 매번 셈 */
+typedef struct { const Terra *T; int ii, jj, SS, cver, kver; float y[81], n[81][3], F[81]; } HoleC;
+static HoleC *HCT[8192];
+static HoleC *holeGet(Terra *T, int ii, int jj, int SS, int cver, double cs, int hole) {
+    static int off = -1; if (off < 0) off = getenv("JDH_NOHOLECACHE") != NULL;
+    unsigned h = ((unsigned)(uintptr_t)T * 2654435761u ^ (unsigned)ii * 73856093u ^ (unsigned)jj * 19349663u) & 8191; HoleC *c = HCT[h];
+    if (!off && c && c->T == T && c->ii == ii && c->jj == jj && c->SS == SS && c->cver == cver && c->kver == CAVE_VER) return c;
+    if (!c) c = HCT[h] = jb_calloc(sizeof(HoleC));
+    c->T = T; c->ii = ii; c->jj = jj; c->SS = SS; c->cver = cver; c->kver = CAVE_VER;
+    for (int b = 0; b <= SS; b++) for (int a = 0; a <= SS; a++) { double fi = ii + (double)a / SS, fj = jj + (double)b / SS, x = T->lo[0] + fi * T->dx, z = T->lo[2] + fj * T->dz, y = 0, nn[3] = {0, 1, 0};
+        ter_at(T, x, z, &y, nn); int k = b * 9 + a; c->y[k] = (float)y; for (int q = 0; q < 3; q++) c->n[k][q] = (float)nn[q]; c->F[k] = (float)(hole ? cave_surf_val(T, x, z) - 0.35 * cs : -1); }
+    return c;
+}
 static void terHoleBlock(Terra *T, int ia, int ja, int cw, int chh, double tr, int i0, int j0, int i1, int j1, SDL_Color col, SDL_Texture *tex, int nLO, Obj **LO) {
     double cs = cave_min_cs(T); int S = cs > 0 ? (int)ceil(fmax(T->dx, T->dz) / (cs * 0.5)) : 1; if (S < 1) S = 1; if (S > 8) S = 8;
     for (int jj = j0; jj < j1; jj++) for (int ii = i0; ii < i1; ii++) {
         int hole = T->hole[(size_t)jj * (T->nx - 1) + ii];
-        int SS = hole ? S : 1;
+        int SS = hole ? S : 1; int cver = T->ch[(jj / TER_CH) * T->cnx + ii / TER_CH].ver; const HoleC *hc = holeGet(T, ii, jj, SS, cver, cs, hole);
         CV V[9][9]; double W[9][9][3], F[9][9];
         for (int b = 0; b <= SS; b++) for (int a = 0; a <= SS; a++) {
-            double fi = ii + (double)a / SS, fj = jj + (double)b / SS, x = T->lo[0] + fi * T->dx, z = T->lo[2] + fj * T->dz, y = 0, nn[3] = {0, 1, 0};
-            ter_at(T, x, z, &y, nn); F[b][a] = hole ? cave_surf_val(T, x, z) - 0.35 * cs : -1;   /* 조금 덜 잘라 입구 가장자리를 지형이 살짝 덮음 (동굴 천장 끝과 틈이 안 보이게) */ double *w = W[b][a]; w[0] = x; w[1] = y; w[2] = z; CV *v = &V[b][a]; memset(v, 0, sizeof *v);
+            double fi = ii + (double)a / SS, fj = jj + (double)b / SS, x = T->lo[0] + fi * T->dx, z = T->lo[2] + fj * T->dz; int k_ = b * 9 + a; double y = hc->y[k_], nn[3] = {hc->n[k_][0], hc->n[k_][1], hc->n[k_][2]};
+            F[b][a] = hc->F[k_];   /* 조금 덜 잘라 입구 가장자리를 지형이 살짝 덮음 (동굴 천장 끝과 틈이 안 보이게) */ double *w = W[b][a]; w[0] = x; w[1] = y; w[2] = z; CV *v = &V[b][a]; memset(v, 0, sizeof *v);
             double d[3] = {w[0] - C3E[0], w[1] - C3E[1], w[2] - C3E[2]}; v->c[0] = dot3(d, C3R); v->c[1] = dot3(d, C3U); v->c[2] = dot3(d, C3F);
             v->u = (0.5 + (fi - ia) / cw * (tr - 1)) / tr; v->v = (0.5 + (fj - ja) / chh * (tr - 1)) / tr;
             double li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)), l3[3] = {li, li, li};

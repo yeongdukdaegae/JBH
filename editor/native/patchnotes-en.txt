@@ -1,5 +1,6 @@
 0.10.1
 Added
+· Terrain around cave entrances: height · normal · carve values per cell are cached (recomputed only when terrain or caves change) instead of every frame (near the tunnel terrain 0.6 → 0.3 ms · up to 16 ms on first frames) · JDH_NOHOLECACHE=1 = every frame
 · Far tree pictures: when the viewing angle moves to another atlas cell, the old and new pictures are dither-blended over 0.25 s instead of snapping (switches only when the new cell is slightly closer, so it does not flicker at the border · GPU drawing · JDH_NOIMPFADE=1 = switch at once)
 · Far tree pictures: 1–2 texel holes between needles are filled with a neighbouring texel's colour when baking — they no longer look like see-through smudges from afar · texture detail kept (JDH_IMPHOLES=1 = off)
 · Far tree pictures use octahedral (hemi-octahedral) impostors: instead of 8 side views, 8 × 8 = 64 views over the upper hemisphere are baked, so trees seen from above or at an angle get the matching picture (JDH_IMPAZ=1 = old way)
