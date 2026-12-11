@@ -134,27 +134,65 @@ static void dRange(Node *c, Env *env, size_t n, size_t *s, size_t *e) {
 #ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 /* ---------- 차례 (FIFO) ---------- */
 static pthread_mutex_t Gm = PTHREAD_MUTEX_INITIALIZER;
-typedef struct GW { pthread_cond_t c; struct GW *next; int go; int init; } GW;
+typedef struct GW { pthread_cond_t c; struct GW *next; int go; int init; int g; } GW;
 static GW *qh, *qt; static int gOwned; static int gWaiting;
 static __thread GW myW;
+/* (0.10.1) 코어 몫 (jaw.setCoreShare · run setVirtualCore): 몫이 정해지면 차례를 FIFO 대신 "몫 대비 덜 쓴 무리" 에게 줌 (stride scheduling)
+ *   무리 g = run setVirtualCore(k) 의 k (0 …) · -1 = 등록 안 한 run · -2 = 엔진 (그리기 · 본 루프 — 늘 먼저)
+ *   g 의 가상 시간 VT[g] += 쓴 ms / 몫 → 기다리는 무리 중 VT 가 가장 작은 쪽 · 오래 쉰 무리는 지금 기준으로 당겨 와 한꺼번에 몰아 받지 않음
+ *   몫이 없으면 (자동) 예전처럼 FIFO */
+#define VC_MAX 64
+static double VC_SH[VC_MAX + 1], VC_VT[VC_MAX + 1], VC_NOW; static int VC_N;   /* [0] = 등록 안 한 run · [k + 1] = 가상 코어 k */
+static __thread int myG = -1; static __thread double myT0;
+static double vcW(int g) { return g < 0 ? VC_SH[0] : VC_SH[g + 1]; }
+static void vcCharge(void) {   /* Gm 잡은 채 · 지금 주인이 쓴 시간 */
+    if (!VC_N || myG < -1) return; double dt = rt_mono() - myT0; if (dt < 0) dt = 0;
+    int i = myG < 0 ? 0 : myG + 1; VC_VT[i] += dt / vcW(myG);
+}
+static GW *vcPick(void) {   /* Gm 잡은 채 · 기다리는 것 중 하나를 빼서 돌려줌 */
+    GW *best = NULL, *bp = NULL, *p = NULL; double bv = 0;
+    for (GW *w = qh; w; p = w, w = w->next) {
+        if (w->g < -1) { best = w; bp = p; break; }   /* 엔진 먼저 */
+        int i = w->g < 0 ? 0 : w->g + 1; double v = VC_VT[i];
+        if (!best || v < bv) { best = w; bp = p; bv = v; }
+    }
+    if (!best) return NULL;
+    if (bp) bp->next = best->next; else qh = best->next;
+    if (qt == best) qt = bp;
+    if (best->g >= -1) { int i = best->g < 0 ? 0 : best->g + 1; VC_NOW = VC_VT[i]; }   /* 기준 = 지금 차례를 받은 (가장 덜 쓴) 무리 */
+    return best;
+}
+void rt_vcore_set(int k) { myG = k; }   /* run setVirtualCore(k) · -2 = 엔진 스레드 */
 double RT_FLR[8];   /* JDH_FRAMELOG: 0 입력 · 1 물리 틱 · 2 run 기다림 (settle) · 3 GIL 기다림 · 4 잠 · 5 잠 넘침 최대 */
 void gil_lock(void) {
     pthread_mutex_lock(&Gm);
-    if (!gOwned && !qh) { gOwned = 1; pthread_mutex_unlock(&Gm); C.sliceT = rt_mono(); return; }
+    if (!gOwned && !qh) { gOwned = 1; pthread_mutex_unlock(&Gm); C.sliceT = myT0 = rt_mono(); return; }
     if (!myW.init) { pthread_cond_init(&myW.c, NULL); myW.init = 1; }
-    myW.go = 0; myW.next = NULL;
+    myW.go = 0; myW.next = NULL; myW.g = myG;
+    if (VC_N && myG >= -1) { int i = myG < 0 ? 0 : myG + 1; if (VC_VT[i] < VC_NOW - 8 / vcW(myG)) VC_VT[i] = VC_NOW - 8 / vcW(myG); }   /* 쉬다 온 무리: 8 ms 몫 이상 몰아 받지 않게 */
     if (qt) qt->next = &myW; else qh = &myW;
     qt = &myW; gWaiting++;
     while (!myW.go) pthread_cond_wait(&myW.c, &Gm);
     pthread_mutex_unlock(&Gm);
-    C.sliceT = rt_mono();
+    C.sliceT = myT0 = rt_mono();
 }
 void gil_unlock(void) {
     pthread_mutex_lock(&Gm);
-    if (qh) { GW *w = qh; qh = w->next; if (!qh) qt = NULL; gWaiting--; w->go = 1; pthread_cond_signal(&w->c); }
+    vcCharge();
+    if (qh) { GW *w; if (VC_N) w = vcPick(); else { w = qh; qh = w->next; if (!qh) qt = NULL; } gWaiting--; w->go = 1; pthread_cond_signal(&w->c); }
     else gOwned = 0;
     pthread_mutex_unlock(&Gm);
 }
+void rt_core_share(const double *sh, int n) {   /* jaw.setCoreShare — sh[k] = 가상 코어 k 의 몫 · n = 0 이면 자동 (FIFO) */
+    pthread_mutex_lock(&Gm);
+    double sum = 0; for (int k = 0; k < n && k < VC_MAX; k++) sum += sh[k];
+    VC_N = n > VC_MAX ? VC_MAX : n;
+    for (int k = 0; k < VC_N; k++) VC_SH[k + 1] = sh[k] > 0.5 ? sh[k] : 0.5;   /* 0 = 아주 작은 몫 (굶지는 않음) */
+    VC_SH[0] = 100 - sum >= 5 ? 100 - sum : 5;   /* 등록 안 한 run = 남는 몫 (없으면 5) */
+    for (int k = 0; k <= VC_MAX; k++) VC_VT[k] = 0; VC_NOW = 0;
+    pthread_mutex_unlock(&Gm);
+}
+int rt_core_share_n(void) { return VC_N; }
 int gil_waiters(void) { return gWaiting; }
 void gil_yield(void) { if (!gWaiting) { C.sliceT = rt_mono(); return; } gil_unlock(); gil_lock(); }
 /* 틱 · 프레임 신호 */
@@ -1827,6 +1865,31 @@ int jaw_call(Node *c, Env *env) {
         if (bad) { printf("⚠ %s:%d  %s — PC 코어는 0 ~ %d 입니다 · %s\n", c->file ? c->file : "", c->line, one ? "setCore 의 코어 번호가 PC 코어 밖입니다" : "setMultiCore 의 코어 번호 중 PC 코어 밖 (또는 숫자가 아닌) 것을 뺐습니다", nc - 1, nw ? "남은 코어에 묶습니다" : "자동 배정합니다"); fflush(stdout); }
         jb_pin_thread(want, nw); return S_OK;
     }
+    if (!strcmp(n, "__runVCore")) {   /* (0.10.1) run setVirtualCore(k){ } — 이 run 은 jaw.setCoreShare 의 k 번 몫으로 차례를 받음 (몫 밖의 번호 = 로그 + 등록 안 함) */
+        double f = evn(c->args.v[0], env);
+#ifndef JB_WASM
+        extern void rt_vcore_set(int); extern int rt_core_share_n(void); int nv = rt_core_share_n();
+        if (!isfinite(f) || f < 0 || f != floor(f) || (nv && f >= nv) || f >= 64) { printf("⚠ %s:%d  setVirtualCore 의 번호가 jaw.setCoreShare 의 몫 밖입니다 (0 ~ %d) · 이 run 은 등록하지 않습니다 (남는 몫)\n", c->file ? c->file : "", c->line, (nv ? nv : 64) - 1); fflush(stdout); rt_vcore_set(-1); }
+        else rt_vcore_set((int)f);
+#else
+        (void)f;
+#endif
+        return S_OK;
+    }
+    if (!strcmp(n, "setCoreShare")) {   /* (0.10.1) jaw.setCoreShare([70, 20, 10]); — 가상 코어 0, 1, 2 … 의 몫 (합 100 기준 · 남으면 등록 안 한 run 몫) · [] = 자동 */
+        Value v = ev(c->args.v[0], env); double sh[64]; int ns = 0, bad = 0;
+        if (v.k == V_NUM) { if (ns < 64) sh[ns++] = v.u.n; }
+        else if (v.k == V_MAT) for (int i = 0; i < v.u.m->r * v.u.m->c && ns < 64; i++) sh[ns++] = v.u.m->d[i];
+        else if (v.k == V_LIST) for (int i = 0; i < v.u.l->n && ns < 64; i++) { if (v.u.l->items[i].k == V_NUM) sh[ns++] = v.u.l->items[i].u.n; else bad = 1; }
+        else bad = 1;
+        v_free(&v);
+        for (int i = 0; i < ns; i++) if (!isfinite(sh[i]) || sh[i] < 0) bad = 1;
+        if (bad) RT(c->args.v[0], "코어 몫은 0 이상 숫자의 목록입니다 (예: [70, 20, 10] · 빈 목록 = 자동)");
+#ifndef JB_WASM
+        extern void rt_core_share(const double *, int); rt_core_share(sh, ns);
+#endif
+        return S_OK;
+    }
     if (!strcmp(n, "setMaxCore")) {   /* (0.10.1) jaw.setMaxCore(n); — 엔진이 나눠 쓰는 코어 수 (본 스레드 포함) · 0 = 자동 · PC 코어보다 크면 PC 코어 수 */
         double f = evn(c->args.v[0], env); extern void jb_set_max_core(int);
         if (!isfinite(f) || f < 0) RT(c->args.v[0], "코어 수는 0 (자동) 이상입니다 (받은 값: %g)", f);
@@ -1874,6 +1937,9 @@ static void mainTask(void *ud) { (void)ud; rt_run_task_here(P.main); }
 #ifndef JB_WASM
 int emu_repaint(void);
 void jb_run(void) {
+#ifndef JB_WASM
+    rt_vcore_set(-2);   /* (0.10.1) 본 루프 (그리기 · 틱) = 엔진 — 코어 몫과 상관없이 늘 먼저 */
+#endif
     rt_debug_start();
     { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; gBase = mBase = gFrozen = 0; }   /* (0.9.6b) 게임 시계 기준도 0 으로 (emu_init 의 빨리 감기 · 배속이 RT_T0 전에 기준을 잡아 시계가 음수로 굳던 것) */
     srand((unsigned)time(NULL));

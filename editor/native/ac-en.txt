@@ -77,6 +77,7 @@ jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · raise an error
 jawbreaker	timeSetUtc	builtin	(hours)	timeSetUtc($0);	jawbreaker · make jaw.now… UTC+hours (-14 ~ 14 · 9 = Korea)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · frames per second (1 – 1000 · default 60 · up to the monitor refresh rate)
 jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · maximum cores (only between Use and run · 0 = automatic · capped at the PC's core count)
+jawbreaker	setCoreShare	builtin	([n, …])	setCoreShare([$0]);	jawbreaker · core shares (only between Use and run · shares of run setVirtualCore(k) · [] = automatic)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · put text on the clipboard
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · clipboard text ("" if none)
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · turn text input on (phones = on-screen keyboard)

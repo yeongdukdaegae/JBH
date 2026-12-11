@@ -77,6 +77,7 @@ jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 故意產生�
 jawbreaker	timeSetUtc	builtin	(小時)	timeSetUtc($0);	jawbreaker · jaw.now… 改為 UTC+小時 (-14 ~ 14 · 9 = 韓國)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 每秒影格數 (1 ~ 1000 · 預設 60 · 上限為螢幕更新率)
 jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · 最大核心數 (僅限 Use 與 run 之間 · 0 = 自動 · 超過電腦核心數則為電腦核心數)
+jawbreaker	setCoreShare	builtin	([n, …])	setCoreShare([$0]);	jawbreaker · 核心份額 (僅限 Use 與 run 之間 · run setVirtualCore(k) 的份額 · [] = 自動)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · 把文字放到剪貼簿
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 剪貼簿中的文字 (沒有則 "")
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 開啟文字輸入 (手機 = 螢幕鍵盤)

@@ -3246,6 +3246,7 @@ static double RT_FLR[8];   /* wasm: 그리기 밖 시간 나눔 없음 (JDH_FRAM
 /* (0.10.1 · 사용자: 「163 유지 · 가끔 120」) 지난 프레임이 화면 주기 (모니터 주사율) 를 25 % 넘기면 다음 30 프레임은 지형 그림 올리기 · 풀 만들기 몫을 1/4 로
    (밀린 일은 여유가 생긴 프레임에 · 한 번 놓친 프레임 뒤에 또 몰아서 하다 연달아 놓치던 것) · JDH_NOPRESS=1 끔 */
 static int FR_PRESS;
+int rd_frame_press(void) { return FR_PRESS > 0; }   /* (0.10.1) 뒤 굽기가 몫을 줄일 때 (terra.c bkRun) */
 static void frPressure(void) {
     static double last, per = 1000.0 / 60; static int off = -1, chk; if (off < 0) off = getenv("JDH_NOPRESS") != NULL;
     if (off) { FR_PRESS = 0; return; }

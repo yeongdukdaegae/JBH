@@ -24,6 +24,7 @@
 //   run{ ... }                   要執行的程式碼寫在 run 裡! 寫多個則全部同時執行
 //   run setCore(n){ ... }        將此 run 固定在第 n 號核心 (從 0 開始) 上執行 — 超出電腦核心範圍時記錄日誌並自動分配 · HTML · Lite 不固定 (一般 run)
 //   run setMultiCore([a, b, …]){ ... }  此 run 只在所選核心中執行 — 超出電腦核心範圍或不是數字的編號會記錄日誌並剔除 · 一個不剩或清單中有 -1 則自動
+//   run setVirtualCore(k){ ... }  將此 run 註冊到虛擬核心 k — 按 jaw.setCoreShare 第 k 個份額輪流取得執行 (份額外的編號 = 記錄日誌 + 不註冊) · 未設份額則自動 (平均輪流) · HTML · Lite 為一般 run
 //                                (最上層的 var 是共享的 · 用 wait 調整順序 ·
 //                                 一個 run 中出現 terminate/錯誤時全部停止)
 //
@@ -236,6 +237,7 @@
 //   jaw.timeSetUtc(小時);           之後的 nowYear ~ nowSecond · nowDay 按 UTC+小時 (-14 ~ 14 · 9 = 韓國 · 5.5 = 印度 · nowTime · nowMilli 不變)
 //   jaw.setFps(n);                每秒影格數 (1 ~ 1000 · 預設 60) — 繪製、oje.waitF / 等待影格、點擊判定都按此速度 · 高於螢幕更新率 (例: 165 Hz) 時以更新率為上限 · 用 jaw.now 按時間計算的移動與速度無關
 //   jaw.setMaxCore(n);            (僅限變數位置 = Use 與 run 之間) 引擎分擔工作所用的最大核心數 (含主執行緒) — 分擔的工作: 地形圖像烘焙 · Fluwery 液體計算 · 液面網格產生 · optix 陰影首次計算 · 其他命令與 run 由作業系統自動分配 — 0 = 自動 (電腦的核心數 · 最多 8) · 大於電腦核心數時為電腦核心數 · HTML 始終為 1
+//   jaw.setCoreShare([70, 20, 10]);  (僅限變數位置 = Use 與 run 之間) 把一個核心 (100) 分給虛擬核心 0, 1, 2 … — 用 run setVirtualCore(k) 註冊的 run 按份額輪流執行 (run 之間一次只執行一個) · 合計小於 100 時剩餘 = 未註冊的 run (否則 5) · 0 = 極小份額 (不會停) · [] = 自動 · 引擎 (繪製) 總是優先 · 自動份額: 畫面延遲期間地形烘焙不借用工作執行緒 (核心 2 個以下時只工作一半) · HTML 不做任何事
 //                                   · 也可把用戶端的 jaw.nowUtc 傳給伺服器，按那個人的時間記錄
 //   每次讀取都是新值 · 字串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("文字");          把文字放到剪貼簿 (EXE · HTML · APK)

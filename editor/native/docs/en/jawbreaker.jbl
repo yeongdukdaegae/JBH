@@ -24,6 +24,7 @@
 //   run{ ... }                   code runs only inside run! Several run blocks run at the same time
 //   run setCore(n){ ... }        run this block pinned to core n (from 0) — outside the PC's cores: a log line and automatic placement · HTML and Lite do not pin (plain run)
 //   run setMultiCore([a, b, …]){ ... }  run this block only on the chosen cores — numbers outside the PC's cores (or not numbers) are dropped with a log line · none left, or -1 in the list = automatic
+//   run setVirtualCore(k){ ... }  register this run on virtual core k — it gets turns by share k of jaw.setCoreShare (a number outside the shares = log line, not registered) · without shares = automatic (equal turns) · HTML · Lite: plain run
 //                                (top-level vars are shared · use wait to order them ·
 //                                 terminate or an error in one run stops them all)
 //
@@ -236,6 +237,7 @@
 //   jaw.timeSetUtc(hours);          from then on nowYear ~ nowSecond · nowDay are UTC+hours (-14 ~ 14 · 9 = Korea · 5.5 = India · nowTime · nowMilli unchanged)
 //   jaw.setFps(n);                frames per second (1 – 1000 · default 60) — drawing, oje.waitF / frame waits and click checks all follow it · above the monitor refresh rate (e.g. 165 Hz) it stops at the refresh rate · movement timed with jaw.now stays the same at any rate
 //   jaw.setMaxCore(n);            (variable position only = between Use and run) maximum number of cores the engine splits work across (main thread included) — split work: terrain texture baking · Fluwery liquid steps · liquid surface meshing · the first optix shadow pass · other commands and run blocks are placed by the OS automatically — 0 = automatic (the PC's cores · up to 8) · more than the PC has = the PC's core count · HTML is always 1
+//   jaw.setCoreShare([70, 20, 10]);  (variable position only = between Use and run) splits one core (100) among virtual cores 0, 1, 2 … — runs registered with run setVirtualCore(k) get turns by their share (runs take turns one at a time) · if the sum is below 100 the rest goes to unregistered runs (otherwise 5) · 0 = a tiny share (never stops) · [] = automatic · the engine (drawing) always goes first · automatic share: while frames are late, terrain baking does not borrow worker threads (with 2 cores or fewer it works half the time) · HTML: does nothing
 //                                   · a client can send its jaw.nowUtc to the server so times are stamped in that person's zone
 //   read fresh every time · works inside strings too: print("%jaw.nowHour%:%jaw.nowMinute%");
 //   jaw.copyText("text");          puts text on the clipboard (EXE · HTML · APK)
