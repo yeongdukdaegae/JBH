@@ -1,4 +1,4 @@
-# Jawbreaker IDE 가이드 — 0.10.0b (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.1 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
@@ -236,6 +236,8 @@ run{
 //   jbs 1              (첫 줄, 필수)
 //   name = 이름
 //   main = main.jb     ▶ 실행할 기본 파일
+//   icon = art/icon.png  (선택) EXE · HTML · APK 빌드 아이콘 — 프로젝트 폴더 안의 PNG 또는 ICO
+//                      없으면 icon.ico (EXE) · icon.png (HTML · APK) · 그것도 없으면 기본 아이콘
 //
 // ── 코드 파일 (.jb) ────────────────────
 //   Use jawbreaker call jaw;     라이브러리 id 를 별칭으로 사용
@@ -359,6 +361,47 @@ run{
 //       var compound call party = [["피카츄", 35, [0, 0]], ["꼬부기", 44, [1, 2]]];   → party[2][1] = "꼬부기" · party[1][3] = [0, 0] (행렬)
 //       party.add(["이상해씨", 45, [3, 3]]);   party[1] = ["라이츄", 60, [0, 0]];   party[1][2] = party[1][2] - 10;
 //       var compound call bag = [];         [] = 빈 리스트 · compound
+//
+// ── 사용자 정의 타입 (Type · 0.10.1) ──
+//   Type Vec{ var float call x; var float call y; }          필드는 var 형식 call 이름; (기본값: = 값)
+//   Type Monster{
+//       var string call name = "slime";   var int call hp = 30;
+//       var Vec call pos = Vec(1.5, 2);   var list call tags = ["a"];   var compound call bag = [];
+//   }
+//   var Monster call m;                 필드마다 기본값 (적지 않으면 0 / "" / [] / 0 행렬 / 그 타입의 기본값)
+//   var Monster call o = Monster("orc", 80);   필드 차례대로 · 덜 주면 나머지는 기본값 · Monster() = 모두 기본값
+//   o.hp = o.hp - 5;   o.pos.x = 10;   o.tags[2] = "boss";   print("%o.name%");
+//   · 타입 이름은 프로젝트 전체에서 하나 · 어느 .jb · .jbl 에서 만들어도 모든 파일에서 씀 (대문자로 시작 권장)
+//   · 필드 이름 · 형식은 실행 전에 검사 (o.hpp · o.hp = "x" 는 빨간 줄) · 필드 기본값에는 숫자 · 글자 · [ ] · 계산 · 다른 타입 만들기만
+//   · 값처럼 복사 — var Monster call b = o; 뒤 b 를 바꿔도 o 는 그대로 · 함수에 넘기고 받을 때도 복사
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//   · ==  != 는 모든 필드가 같은지 · print · "" + o → Monster{name: "orc", hp: 80, …}
+//   · 리스트(list)에는 못 넣음 → compound 에 넣음 (var compound call ms = [m, o];)
+//       꺼낼 때는 타입 변수에 받음: var Monster call b = ms[2];   (ms[2].name 처럼 바로는 안 됨 — 실행해야 타입을 앎)
+//   · JSON: toJson(o) → {"name":"orc","hp":80,…} · Monster(fromJson("…")) 처럼 compound 를 넣으면 필드 이름으로 채움 (없는 필드는 기본값)
+//   · data · Store (db.set / db.get) · 네트워크로 보낼 때도 필드 이름이 붙은 JSON 으로 오감
+//   · 자기 자신을 필드로 가질 수 없음 (Type Node{ var Node call next; } 는 오류) — 여러 개는 compound 필드에
+//
+// ── 함수 값 (func 형식 · 0.10.1) ──
+//   func float dbl(float x){ return(x * 2); }
+//   var func(float) float call f = dbl;      함수 형식 = func(매개변수 형식, …) 돌려주는 형식 (이름 없이 형식만)
+//   f(3);   var float call y = f(3) * 2;     변수로 부르기 — 문장 · 식 (식 안에서는 보통 함수처럼 기다리는 명령을 못 씀)
+//   var func(string) call h = noop;         값을 돌려주지 않으면 돌려주는 형식을 비움 (식 안에서는 못 부름)
+//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    함수를 돌려주는 함수
+//   · 넣을 수 있는 것: 이름 있는 func (이 파일 · jaw.extends 부모 · 라이브러리 함수 fx.half) · 메서드 값 (오브젝트id.함수) · 익명 함수 — 바깥 변수를 잡는 함수 (클로저) 는 없음
+//   · 매개변수 · 돌려주는 형식이 정확히 같아야 넣음 (실행 전 검사) · 선언할 때 꼭 함수를 넣음 (빈 함수 값 없음)
+//   · .jb 의 함수는 값을 만든 자리의 파일 (오브젝트) 변수 위에서 · 라이브러리 함수는 그 라이브러리 변수 위에서 돎 (직접 부른 것과 같음)
+//   · 타입 필드로: Type Button{ var func(string) call onClick = noop; }   (기본값 함수 이름이 꼭 필요)
+//       부를 때는 먼저 변수에 받음: var func(string) call h = b.onClick; h("a");   (b.onClick("a") 처럼 바로는 안 됨)
+//   · ==  != 는 같은 함수인지 · print · "" + f → <func dbl(float) float>
+//   · 데이터가 아니라 코드를 가리키는 값 — 리스트 · compound · data · toJson · Store · 네트워크 · as 로는 못 보냄 (함수 필드가 있는 타입도)
+//   · public 변수로는 못 씀 · 함수와 이름이 같은 함수 형식 변수는 안 됨 (f(…) 가 무엇을 부르는지 헷갈려서)
+//   · 메서드 값: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (부를 때 그 오브젝트의 파일 · 변수 위에서 · 오브젝트가 없어졌으면 실행 오류)
+//   · 익명 함수: func(형식 이름, …) 돌려주는형식 { … }   값이 필요한 자리 어디든 — 넘기기 · 변수 · 타입 필드는 이름 있는 함수만
+//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       안에서는 매개변수와 파일 변수 (맨 위 var) 만 씀 — run · 함수 안의 바깥 변수를 쓰면 실행 전 오류 (값이 필요하면 매개변수로 넘김) · print → <func(float) float>
+//   · 서버 라우트에 바로: zer.handle("srv", "GET /api/score", score);  — Zerver 설명서
 //
 // ── data (바이트 그대로) ───────────────
 //   var data call d = 값;          무엇이든 넣을 수 있고 무엇에든 넣을 수 있는 "데이터" (바이트 묶음)
@@ -527,26 +570,45 @@ run{
 //   게임 (클라이언트): zer.connect("srv", "ws://192.168.0.5:7000"); 그다음은 위의 ask · emit · receive 그대로
 //   · APK 는 zer.connect 가 있으면 인터넷 권한 · ws:// 허용을 넣음 · https 로 연 페이지는 ws:// 에 접속하지 못함 (wss:// 필요)
 //   HTTP: 브라우저 · curl 의 요청도 받음 → m = ["http", 0, 경로, [방법, 본문, 머리], 요청번호] · zer.reply = 200 · zer.respond("srv", m[5], 404, "없음");
+//   (0.10.1) 답에 머리 붙이기 · 받은 머리 읽기 (로그인 · 쿠키 · 다른 주소로 보내기)
+//     zer.setHeader("srv", m[5], "Set-Cookie", "sid=" + 토큰 + "; HttpOnly; Secure; SameSite=Lax; Path=/");   reply · respond 앞에 (여러 번 = 여러 줄)
+//     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   다른 주소로 보내기
+//     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   정하면 엔진의 Content-Type 대신 · Cache-Control 등도
+//     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   받은 머리에서 (없으면 "" · 이름은 대소문자 무시)
+//     · Content-Length · Connection · Transfer-Encoding 은 엔진이 정함 · 값에 줄바꿈 넣기 안 됨 (오류) · 이미 답한 요청이면 아무것도 안 함
+//     · 쿠키는 정적 파일과 같은 서버 (zer.serve) 에서 쓰면 간단함 · 다른 주소의 페이지가 쿠키를 보내려면 zer.cors 에 그 주소를 적음 ("*" 로는 안 됨)
 //   일 나누기: jaw.setup("chat.jb"); 로 띄운 파일에서 zer.receiveFor("srv", "chat") as ("m");  그 키만 (종류 · 함수 · 알림 · HTTP 경로 · [키, …])
 //   zer.reconnect("srv");   같은 주소로 다시 (끊긴 뒤 · disconnect 뒤도) · 클라이언트도 zer.receiveFor("srv", "알림") 으로 그 알림만
+//   zer.handle("srv", "GET /api/score", score);   (0.10.1) 그 키 (receiveFor 와 같음 · [키, …]) 의 것을 받을 때마다 함수(m) 를 부름 — 받기 반복을 엔진이 대신
+//       func string score(compound m){ return("점수 " + hits); }   func(compound) string 이면 돌려준 글자로 답함 (HTTP 200 · ask 의 reply) · func(compound) 이면 직접 zer.reply · respond
+//       zer.handle("srv", ["open", "close"], func(compound m){ print(m[1] + " " + m[2]); });   익명 함수도 됨 · HTTP 경로는 zer.route 로 정한 것만 그 이름 (정하지 않으면 키가 맞지 않음)
+//       처리기마다 실행 하나 (run 과 같음 · 하나씩 차례로) · 글자를 돌려주는 처리기 안에서는 기다리는 명령을 못 씀 (바로 답함) · 끊겨도 오류 없이 기다림 (reconnect 하면 이어서)
+//       클라이언트도: zer.handle("srv", "chat", onChat);  — 웹 (Lite · HTML) 은 클라이언트 알림만 (서버는 EXE)
 //   서버가 보낸 { } → [["이름", 값], …] — c["이름"] 으로 꺼내고 c["이름"] = 값; 으로 바꿈 (없으면 덧붙임) · compound 에만
 //
 // ── 보안 서버 · 지키기 · API 경로 (EXE) ──
-//   zer.hostTls("srv", 7443, "cert.pfx", "비밀번호");   https · wss 로 엶 (Windows · 인증서 .pfx 는 프로젝트 파일이나 디스크) · 그 밖은 host 와 같음
+//   zer.hostTls("srv", 7443, "cert.pfx", "비밀번호");   https · wss 로 엶 (EXE · Windows · 리눅스 (OpenSSL) · 인증서는 프로젝트 파일이나 디스크) · 그 밖은 host 와 같음
+//   zer.hostTls("srv", 443, "fullchain.pem", "privkey.pem");   PEM 인증서 + 개인 키 (Let's Encrypt 가 주는 꼴 · 내용으로 구분)
+//     · 디스크에서 읽은 인증서는 한 시간마다 바뀌었는지 보고 바뀌었으면 새 접속부터 새 인증서 (서버를 다시 켜지 않음 · 못 읽으면 옛 것 그대로)
 //   zer.limit("srv", 1048576, 20);   본문 · 메시지 최대 바이트 (0 = 기본 16MB) · 보낸 곳마다 초당 새 접속 · 연결마다 초당 메시지 (0 = 제한 없음)
 //   zer.route("srv", "GET /api/score");   받을 HTTP 경로 (정하면 나머지는 404) · "/api/*" = 그 아래 모두 · 받은 것의 이름 = 이 글자 (receiveFor 의 키)
+//   zer.serve("srv", "/", "public");   그 폴더의 파일을 그 경로로 (0.10.1 · GET · HEAD) — 파일이 있으면 엔진이 바로 보냄 (JB 코드의 차례를 기다리지 않음 · 밴 · route 와 상관없음) · 없으면 지금처럼 receive 로
+//                                · 폴더/ = 폴더/index.html · 끝에 / 가 없는 폴더는 / 를 붙여 다시 (301) · ETag → 304 · 점으로 시작하는 이름 (.env 등) · .. 는 막음
+//                                · 프로젝트 폴더로 돌리면 디스크에서 (고치면 바로) · EXE 면 EXE 에 든 파일 · 여러 경로 가능 (zer.serve("srv", "/docs", "manual"))
+//   zer.cors("srv", "https://forum.example.com");   그 주소의 웹 페이지만 이 서버를 읽게 (쿠키 허용 · 여러 개는 빈칸으로) · "*" = 누구나 (기본) · "" = 끔 (같은 주소만)
+//                                · 모든 답 (정적 · reply · respond · 오류) 에 엔진이 붙임 · 미리 묻기 (OPTIONS) 는 엔진이 바로 답함
 //   zer.every("srv", "tick", 1000);   1초마다 receive 에 ["timer", 0, "tick", 0, 0] · zer.after("srv", "save", 5000); 5초 뒤 한 번 · zer.stopTimer("srv", "tick");
 //                                · 같은 이름은 바꿈 · 10ms 이상 · 서버마다 256개 · 늦으면 한 번만 (몰아서 여러 번 넣지 않음) · 일 나누기: zer.receiveFor("srv", "timer") 를 쓰는 파일
 //
 // ── 서버 설정 serverSettings.json · 서버 데이터 (모니터) ──
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
-//     host "127.0.0.1" = 이 PC 만 · maxPacket = 패킷 (HTTP 본문 · 메시지) 최대 바이트 (0 = 16MB) · perSec = 보낸 곳마다 초당 새 접속 · 연결마다 초당 메시지 · maxClients = 동시 접속 · pfx = https · wss
+//     host "127.0.0.1" = 이 PC 만 · maxPacket = 패킷 (HTTP 본문 · 메시지) 최대 바이트 (0 = 16MB) · perSec = 보낸 곳마다 초당 새 접속 · 연결마다 초당 메시지 · maxClients = 동시 접속 · pfx (+ password) 또는 cert + key (PEM) = https · wss
 //     upnp = true: PortBreaker — 켤 때 공유기에 포트를 열고 (UPnP · 2시간 · 켜진 동안 다시) 끌 때 닫음 (EXE 만 · 통신사 NAT · 이중 공유기면 안 됨 · 진단 = jdh port · Dev. ☰ 「포트 열기」)
-//     jb · node · python · php 서버가 모두 읽음 (node · python · php 는 sdk/bridge 의 serve() · pfx 는 jb · node 만)
+//     jb · node · python · php 서버가 모두 읽음 (node · python · php 는 sdk/bridge 의 serve() · pfx · cert 는 jb · node 만)
 //   zer.start("srv");   serverSettings.json 대로 서버를 엶 (EXE 만) · zer.host · hostTls 도 port · pfx 를 뺀 지키기는 이 파일을 따름
 //   식 (dis 로 모니터를 직접 그릴 때): zer.clients("srv") 접속 수 · zer.ping("srv") 평균 핑 ms · zer.ping("srv", 연결번호) 그 접속 (-1 = 아직 모름 · 2초마다 잼)
 //     zer.conns("srv") → [[연결번호, "보낸 곳", 핑, "id"], …] · zer.stats("srv") → [["이름", 값], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
-//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients 로 막음) · s["queued"] · s["uptime"] (초) · s["port"] · s["tls"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients 로 막음) · s["static"] (zer.serve 가 보낸 파일) · s["queued"] · s["uptime"] (초) · s["port"] · s["tls"] · s["tlsReloads"] (인증서를 다시 읽은 횟수) · s["avgMs"] · s["p95Ms"] (최근 요청 1024 개의 평균 · 95% 가 이 안에 답함 · ms · 받은 때부터 답할 때까지) · s["slowMs"] · s["slowPath"] (가장 느렸던 것 · 200ms 를 넘으면 콘솔에 ⚠)
 //     · 모니터: jaw.setup("monitor.jb"); 로 띄운 파일에서 jaw.wait(500) 마다 읽어 dis 로 그림 (zer.receive 가 기다리는 동안에도 돎)
 //
 // ── 서버 콘솔 · 강퇴 · 밴 (EXE · server.bat 창 · node · python · php 도우미도) ──
@@ -585,9 +647,17 @@ run{
 //   db.items("log") as ("c");             쌓인 것 모두 → compound · 식: db.length("log") (쌓인 수)
 //   db.clear("log");                      그 모음을 모두 지움 (키 · 쌓인 것 · 파일)
 //
+// ── 일부만 · 한 칸만 (글이 많은 게시판 · 긴 기록) ──
+//   db.itemsRange("log", 시작, 개수) as ("c");   쌓인 것의 일부 → compound (번호는 1 부터 · 음수 = 뒤에서: -20, 20 = 마지막 20개)
+//   db.keysRange("users", 시작, 개수) as ("k");  키 목록의 일부 (넣은 차례)
+//   db.itemAt("log", 번호) as ("v");            쌓인 것 하나 (-1 = 마지막 · 없으면 기본값)
+//   db.update("posts", "123", "views", 값);     [["이름", 값], …] 꼴 값의 한 칸만 바꿈 (없으면 덧붙임 · 키가 없으면 새로 만듦)
+//   db.flush("log");                            지금까지 쓴 것을 디스크까지 확실히 (EXE · 보통은 안 써도 됨)
+//
 // ── 어디에 저장되나 ──
-//   EXE (jdh run · 서버 EXE · 게임 EXE): 실행 폴더의 data/<모음>.json (jdh run 은 build/jdh/run/<이름>_data/data · EXE 는 <EXE 이름>_data/data)
-//     · 쓸 때는 .tmp 에 쓴 뒤 바꿔 넣음 (쓰는 도중 꺼져도 깨지지 않게) · 파일이 깨졌으면 그 줄 오류
+//   EXE (jdh run · 서버 EXE · 게임 EXE): 실행 폴더의 data/<모음>.json + data/<모음>.log (jdh run 은 build/jdh/run/<이름>_data/data · EXE 는 <EXE 이름>_data/data)
+//     · 쓸 때마다 .log 에 한 줄만 덧붙임 (모음이 커도 빠름) · .log 가 .json 보다 커지면 .json 으로 합침 (.tmp 에 쓴 뒤 바꿔 넣음)
+//     · 쓰는 도중 꺼져도 마지막 한 줄만 잃음 · 파일 가운데가 깨졌으면 그 줄 오류
 //   웹 · HTML · APK: 그 기기의 브라우저 저장 공간 (프로젝트 이름마다 따로 · 지우면 사라짐)
 //   · 모음 이름은 글자 · 숫자 · _ · - (64자까지) · 값은 JSON 으로 한 번 돌려 넣음 (행렬 → 목록 · data → 16진수 글자)
 //   · 비밀번호는 그대로 넣지 말고 sha256Str(randomToken(16) + 비밀번호) 처럼 섞어서

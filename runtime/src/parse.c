@@ -34,6 +34,9 @@ static Tok *ident(const char *what) { if (T()->t != T_ID) E("%s이(가) 필요�
 
 static Node *expr(void);
 static Node *primary(void);
+static Node *lambdaExpr(void);
+static int isFnTy(void);
+static void funcParams(Node *n);
 static NodeList block(void);
 static Node *condOr(void);
 
@@ -221,13 +224,24 @@ static Node *dataRef(int k, Tok *t) {
     if (k == N_DSET && strcmp(f->v, "setPart")) EL(f->line, !strcmp(f->v, "getPart") ? "getPart 는 값을 돌려주는 식이라 단독으로 쓸 수 없습니다 (예: var data call p = data.이름.getPart(0, 4);)" : "data 변수의 명령어는 getPart · setPart 입니다 (받은 이름: %s)", f->v);
     Node *n = N(k, t->line); n->name = a->v; n->args = argsList(); return n;
 }
+/* (0.10.1) 값.필드.필드[번호] … — 사용자 정의 타입의 필드 (검사기가 타입인지 봄) */
+static Node *fieldChain(Node *x) {
+    while (isOp(".") && TK(1)->t == T_ID) {
+        S->p++; Tok *f = ident("필드 이름");
+        if (isOp("(")) EL(f->line, "'.%s' 다음에 ( ) 를 쓸 수 없습니다 — 타입의 필드는 값이고, 함수는 %s(값) 처럼 부릅니다", f->v, f->v);
+        Node *n = N(N_FIELD, f->line); n->a = x; n->name = f->v; x = withIdx(n);
+    }
+    return x;
+}
+static void dblName(Tok *t) { if (t->t == T_TYPE && t->raw[0]) { t->t = T_ID; t->v = jb_in(t->raw); } }   /* (0.10.1) 식 · 문장 머리에는 형식이 오지 않음 → 형식 낱말 = 이름 (lex.c 가 raw 를 남긴 것 · data 는 빼냄) */
 static Node *primary(void) {
-    Tok *t = T();
+    Tok *t = T(); dblName(t);
     if (t->t == T_TYPE && !strcmp(t->v, "data") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".")) return dataRef(N_DPART, t);
     if (t->t == T_INT || t->t == T_FLOAT) { S->p++; Node *n = N(N_NUM, t->line); n->num = t->num; n->isFloat = t->t == T_FLOAT; snprintf(n->raw, sizeof n->raw, "%s", t->raw); return n; }
     if (t->t == T_STR) { S->p++; return strNode(t); }
     if (t->t == T_KW && (!strcmp(t->v, "true") || !strcmp(t->v, "false"))) { S->p++; Node *n = N(N_BOOL, t->line); n->num = !strcmp(t->v, "true"); return n; }
     if (t->t == T_OP && !strcmp(t->v, "(")) { S->p++; Node *e = expr(); opx(")"); return e; }
+    if (isFnTy()) return lambdaExpr();   /* (0.10.1) 익명 함수 */
     if (t->t == T_OP && !strcmp(t->v, "[")) { S->p++; return matLit(t); }
     if (t->t == T_KW && !strcmp(t->v, "obj")) { S->p++; Node *r = objRef(t); return r->k == N_OBJPROP || r->k == N_OBJVAR ? withIdx(r) : r; }
     if (t->t == T_KW && (!strcmp(t->v, "cam") || !strcmp(t->v, "spk"))) { S->p++; Node *r = camRef(t); return r->k == N_OBJPROP || r->k == N_OBJVAR ? withIdx(r) : r; }
@@ -290,10 +304,10 @@ static Node *primary(void) {
             }
             Tok *m = ident("명령어/변수 이름");
             if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); c->args = argsList(); return c; }
-            Node *x = N(N_MEMBER, t->line); x->lib = t->v; x->name = m->v; return withIdx(x);
+            Node *x = N(N_MEMBER, t->line); x->lib = t->v; x->name = m->v; return fieldChain(withIdx(x));
         }
-        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); c->args = argsList(); return c; }
-        Node *x = N(N_ID, t->line); x->name = t->v; return withIdx(x);
+        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); c->args = argsList(); return fieldChain(c); }
+        Node *x = N(N_ID, t->line); x->name = t->v; return fieldChain(withIdx(x));
     }
     E("값(식)이 필요합니다 (현재: %s)", desc(t));
     return NULL;
@@ -393,15 +407,50 @@ static void mDims(int *d, int isVar) {
     }
     opx("]");
 }
+/* (0.10.1) 함수 형식 func(형식, …) 돌려주는형식 → 글자 "func(int, matrix[1, 2], Vec) float" (검사기가 번호로) */
+static int isFnTy(void) { return isKw("func") && TK(1)->t == T_OP && !strcmp(TK(1)->v, "("); }
+static char *fnTyText(void);
+static char *tyText1(const char *what) {   /* 형식 하나 (함수 형식 안) */
+    if (isFnTy()) return fnTyText();
+    if (T()->t == T_TYPE) {
+        const char *v = S->toks[S->p++].v;
+        if (!strcmp(v, "matrix")) { int d[2]; mDims(d, 0); return jb_fmt("matrix[%d, %d]", d[0], d[1]); }
+        return jb_strdup(v);
+    }
+    if (T()->t == T_ID) return jb_strdup(S->toks[S->p++].v);
+    E("%s 형식이 필요합니다 (int · float · string · bit · matrix[행, 열] · list · compound · data · 타입 이름 · func(…)) (현재: %s)", what, desc(T()));
+    return NULL;
+}
+static char *fnTyText(void) {
+    S->p++; opx("(");
+    size_t cap = 64, n = 0; char *b = jb_alloc(cap); b[0] = 0;
+#define FTPUT(x) do { const char *_x = (x); size_t _l = strlen(_x); if (n + _l + 1 > cap) { cap = (n + _l + 1) * 2; b = jb_realloc(b, cap); } memcpy(b + n, _x, _l + 1); n += _l; } while (0)
+    FTPUT("func(");
+    if (!isOp(")")) for (int k = 0;; k++) {
+        char *t = tyText1("매개변수"); if (k) FTPUT(", "); FTPUT(t); free(t);
+        if (T()->t == T_ID && (TK(1)->t == T_OP && (!strcmp(TK(1)->v, ",") || !strcmp(TK(1)->v, ")")))) E("함수 형식에는 매개변수 이름을 쓰지 않습니다 — 형식만 (예: func(int, float) float)");
+        if (isOp(",")) { S->p++; continue; }
+        break;
+    }
+    opx(")"); FTPUT(")");
+    /* 돌려주는 형식 (없으면 값을 돌려주지 않는 함수) — 다음이 이름 · call 이면 없음 */
+    int ret = T()->t == T_TYPE || isFnTy() || (T()->t == T_ID && (TK(1)->t == T_ID || (TK(1)->t == T_KW && !strcmp(TK(1)->v, "call"))));
+    if (ret) { char *t = tyText1("돌려주는"); FTPUT(" "); FTPUT(t); free(t); }
+#undef FTPUT
+    return b;
+}
 static Node *varDecl(int atTop) {
     Tok *t = &S->toks[S->p++]; int pub = 0;
     if (isKw("public")) { if (!atTop) E("public 변수는 파일 최상위에서만 선언할 수 있습니다 (run{ } · func 밖)"); S->p++; pub = 1; }
-    if (T()->t != T_TYPE) E("변수 형식(int, float, string, bit, matrix, list, compound)이 필요합니다 (현재: %s)", desc(T()));
-    Node *n = N(N_VAR, t->line); n->ty = tyOf(S->toks[S->p++].v); n->pub = pub;
+    Node *n = N(N_VAR, t->line); n->pub = pub;
+    if (isFnTy()) { n->tyName = fnTyText(); n->ty = TY_NONE; }   /* (0.10.1) var func(int) int call f = dbl; */
+    else if (T()->t == T_ID && TK(1)->t == T_KW && !strcmp(TK(1)->v, "call")) { n->tyName = T()->v; n->ty = TY_NONE; S->p++; }   /* (0.10.1) var 타입이름 call 이름; */
+    else if (T()->t != T_TYPE) E("변수 형식(int, float, string, bit, matrix, list, compound · Type 으로 만든 타입)이 필요합니다 (현재: %s)", desc(T()));
+    else n->ty = tyOf(S->toks[S->p++].v);
     if (n->ty == TY_MATRIX) { mDims(n->dims, 1); n->hasDims = 1; if ((long)n->dims[0] * n->dims[1] > 100000) E("행렬이 너무 큽니다 (성분 100000개까지)"); }
     if (!isKw("call")) {
         if (n->ty == TY_MATRIX) E("'call' 이(가) 필요합니다 (예: var matrix[%d, %d] call 이름;)", n->dims[0], n->dims[1]);
-        E("'call' 이(가) 필요합니다 (예: var %s call 이름;)", ty_name(n->ty));
+        E("'call' 이(가) 필요합니다 (예: var %s call 이름;)", n->tyName ? n->tyName : ty_name(n->ty));
     }
     S->p++;
     Tok *nm = ident("변수 이름"); n->name = nm->v;
@@ -448,7 +497,7 @@ static Node *cmpVal(int start, int line) {   /* S->p = 연산자 자리 · start
     return binN(op, cur, e, line);
 }
 static Node *stmt(void) {
-    Tok *t = T();
+    Tok *t = T(); if (TK(1)->t == T_OP) dblName(t);   /* 문장 머리: double = 3; · double(…); 은 이름 · int x 같은 실수는 원래 안내 그대로 */
     if (t->t == T_KW) {
         if (!strcmp(t->v, "var")) return varDecl(0);
         if (!strcmp(t->v, "if")) return ifStmt();
@@ -488,6 +537,11 @@ static Node *stmt(void) {
         }
         if (nx->t == T_OP && !strcmp(nx->v, "[")) {
             S->p++; Node *b = N(N_ID, t->line); b->name = t->v; Node *r = withIdx(b);
+            if (isOp(".")) {   /* 리스트[번호].필드 = 값; — 검사기가 막음 (항목의 타입을 모름) */
+                r = fieldChain(r);
+                if (!isOp("=")) E("값만 단독으로 쓸 수 없습니다 — 필드에 넣으려면 '= 값;' 을 씁니다");
+                S->p++; Node *n = N(N_FASSIGN, t->line); n->a = r; n->expr = expr(); semi(); return n;
+            }
             Node *n = N(N_EASSIGN, t->line); n->a = r->a; n->b = r->b; n->c = r->c;
             if (cmpOp()) { n->expr = cmpVal(start, t->line); return n; }
             if (!isOp("=")) E("행렬 성분은 '이름[행, 열] = 값;', 리스트 항목은 '이름[번호] = 값;' 으로 넣습니다");
@@ -498,6 +552,8 @@ static Node *stmt(void) {
             Node *c = primary();
             if (c->k == N_OBJPROP && c->key >= K_ROTX && cmpOp()) { Node *e = cmpVal(start, t->line); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X += 각도; */
             if (c->k == N_OBJPROP && c->key >= K_ROTX && isOp("=")) { S->p++; Node *e = expr(); semi(); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X = 각도; · wak.obj.id.squashable = bit; */
+            if ((c->k == N_MEMBER || c->k == N_FIELD) && isOp("=")) { S->p++; Node *n = N(N_FASSIGN, t->line); n->a = c; n->expr = expr(); semi(); return n; }   /* (0.10.1) 값.필드 = 식; */
+            if (c->k == N_IDX && (c->a->k == N_MEMBER || c->a->k == N_FIELD) && isOp("=")) { S->p++; Node *n = N(N_EASSIGN, t->line); n->a = c->a; n->b = c->b; n->c = c->c; n->expr = expr(); semi(); return n; }   /* 값.필드[번호] = 식; */
             if (cmpOp()) EL(t->line, "복합 대입 (+= -= *= /=) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다");
             if (c->k != N_CALL) EL(t->line, "값만 단독으로 쓸 수 없습니다 — 명령어 호출이어야 합니다 (예: jaw.log(\"hi\");)");
             if (!strcmp(c->name, "setParent") && isOp("(")) {
@@ -572,12 +628,35 @@ static Node *funcDef(void) {
     Tok *t = &S->toks[S->p++];
     Node *n = N(N_FUNC, t->line);
     if (T()->t == T_TYPE) { n->retTy = tyOf(S->toks[S->p++].v); if (n->retTy == TY_MATRIX) mDims(n->retDims, 0); }
+    else if (isFnTy()) n->tyName = fnTyText();   /* (0.10.1) func func(int) int 이름(…) — 함수를 돌려주는 함수 */
+    else if (T()->t == T_ID && TK(1)->t == T_ID) n->tyName = S->toks[S->p++].v;   /* (0.10.1) func 타입이름 이름(…) */
     n->name = ident("함수 이름")->v; opx("(");
+    funcParams(n);
+    n->body = block();
+    return n;
+}
+/* (0.10.1) 익명 함수 (식): func(int x, string s) int { … } — 돌려주는 형식은 ) 뒤 (없으면 값을 돌려주지 않음) */
+static Node *lambdaExpr(void) {
+    Tok *t = &S->toks[S->p++]; opx("(");
+    Node *f = N(N_FUNC, t->line); f->name = "";
+    funcParams(f);
+    if (T()->t == T_TYPE) { f->retTy = tyOf(S->toks[S->p++].v); if (f->retTy == TY_MATRIX) mDims(f->retDims, 0); }
+    else if (isFnTy()) f->tyName = fnTyText();
+    else if (T()->t == T_ID) f->tyName = S->toks[S->p++].v;
+    if (!isOp("{")) E("익명 함수는 func(형식 이름, …) 돌려주는형식 { … } 로 씁니다 (현재: %s)", desc(T()));
+    f->body = block();
+    Node *n = N(N_LAMBDA, t->line); n->a = f;
+    return n;
+}
+static void funcParams(Node *n) {
     int cap = 4; n->params = jb_calloc(sizeof(Param) * cap);
     if (!isOp(")")) {
         for (;;) {
-            if (T()->t != T_TYPE) E("매개변수 형식이 필요합니다 (현재: %s)", desc(T()));
-            Param pm; memset(&pm, 0, sizeof pm); pm.ty = tyOf(S->toks[S->p++].v); if (pm.ty == TY_MATRIX) mDims(pm.dims, 0);
+            Param pm; memset(&pm, 0, sizeof pm);
+            if (isFnTy()) pm.tyName = fnTyText();   /* (0.10.1) func(float) float g */
+            else if (T()->t == T_ID && TK(1)->t == T_ID) pm.tyName = S->toks[S->p++].v;   /* (0.10.1) 타입이름 매개변수 */
+            else if (T()->t != T_TYPE) E("매개변수 형식이 필요합니다 (현재: %s)", desc(T()));
+            else { pm.ty = tyOf(S->toks[S->p++].v); if (pm.ty == TY_MATRIX) mDims(pm.dims, 0); }
             pm.name = ident("매개변수 이름")->v;
             if (n->nparams == cap) { cap *= 2; n->params = jb_realloc(n->params, sizeof(Param) * cap); }
             n->params[n->nparams++] = pm;
@@ -586,11 +665,24 @@ static Node *funcDef(void) {
         }
     }
     opx(")");
-    n->body = block();
+}
+/* (0.10.1) Type 이름{ var 형식 call 필드 (= 기본값); … } — 프로젝트 전체에서 쓰는 타입 */
+static Node *typeDef(void) {
+    Tok *t = &S->toks[S->p++]; Tok *nm = ident("타입 이름 (예: Type Monster{ … })");
+    Node *n = N(N_TYPE, t->line); n->name = nm->v;
+    if (!isOp("{")) E("타입 이름 다음에는 { 필드 } 가 옵니다 (예: Type %s{ var int call hp = 100; })", nm->v);
+    S->p++;
+    while (!isOp("}")) {
+        if (T()->t == T_EOF) EL(t->line, "'}' 이(가) 필요합니다 — Type %s{ … } 이(가) 닫히지 않았습니다", nm->v);
+        if (!isKw("var")) E("타입 안에는 필드만 씁니다 — 'var 형식 call 이름;' 또는 'var 형식 call 이름 = 기본값;' (현재: %s)", desc(T()));
+        nl_push(&n->fields, varDecl(0));
+    }
+    S->p++; if (isOp(";")) S->p++;
     return n;
 }
 static Node *top(void) {
     Tok *t = T();
+    if (t->t == T_ID && !strcmp(t->v, "Type") && TK(1)->t == T_ID) return typeDef();
     if (t->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && (!strcmp(TK(2)->v, "BelongObj") || !strcmp(TK(2)->v, "BelongScene"))) {
         int sc = !strcmp(TK(2)->v, "BelongScene");
         E("%s 는 이제 경로 없이 run{ } 안에 씁니다 — 귀속시킬 파일의 run{ } 안에 %s.%s(\"%s\"); (그 파일 전체가 귀속됨)", TK(2)->v, t->v, TK(2)->v, sc ? "장면" : "id");
@@ -609,8 +701,8 @@ static Node *top(void) {
             return n; }
         if (!strcmp(t->v, "func")) return funcDef();   /* .jb 의 func = 그 파일 안에서 부름 · 귀속된 오브젝트의 메서드 (hero.iceTea()) */
     }
-    if (!S->isLib) E("코드는 run{ ... } 안에 써야 실행됩니다 (파일 최상위에는 Use, var, func, run 만 쓸 수 있습니다)");
-    E("라이브러리 최상위에는 Lib, Use, var, func 만 쓸 수 있습니다");
+    if (!S->isLib) E("코드는 run{ ... } 안에 써야 실행됩니다 (파일 최상위에는 Use, var, func, Type, run 만 쓸 수 있습니다)");
+    E("라이브러리 최상위에는 Lib, Use, var, func, Type 만 쓸 수 있습니다");
     return NULL;
 }
 NodeList jb_parse(Tok *toks, int ntok, const char *file, int isLib) {

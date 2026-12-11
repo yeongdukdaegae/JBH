@@ -4,6 +4,7 @@
  *   브라우저 규칙을 따름: HTTP 는 서버가 CORS 를 허용해야 응답을 읽음 · https 페이지에서는 http · ws 에 못 붙음
  */
 #ifdef JB_WASM
+#include <stddef.h>
 #define NI(n) __attribute__((import_module("jbwn"), import_name(n)))
 NI("ws_open") int jbwn_ws_open(const char *url);
 NI("ws_open2") int jbwn_ws_open2(const char *url, const char *proto);
@@ -40,6 +41,11 @@ int jdh_srv_limit(int sid, int max_bytes, int per_sec) { (void)sid; (void)max_by
 int jdh_srv_ws(int sid) { (void)sid; return 0; }
 int jdh_srv_next(int sid) { (void)sid; return 0; }
 void jdh_srv_close(int sid) { (void)sid; }
+int jdh_srv_cors(int sid, const char *origins) { (void)sid; (void)origins; return 0; }
+int jdh_srv_serve(int sid, const char *pre, const char *disk, int nf, const char *const *rels, const unsigned char *const *bufs, const size_t *lens) { (void)sid; (void)pre; (void)disk; (void)nf; (void)rels; (void)bufs; (void)lens; return 0; }
+long long jdh_srv_static_count(int sid) { (void)sid; return 0; }
+int jdh_srv_timing(int sid, int *avg, int *p95, int *slow, char *path, int pn) { (void)sid; *avg = *p95 = *slow = 0; if (path && pn > 0) path[0] = 0; return 0; }
+int jdh_srv_tls_reloads(int sid) { (void)sid; return 0; }
 int jdh_req_info(int id, int what, char *out, int n) { (void)id; (void)what; if (out && n > 0) out[0] = 0; return -1; }
 int jdh_req_respond(int rid, int status, const char *headers, const void *body, int n) { (void)rid; (void)status; (void)headers; (void)body; (void)n; return 0; }
 int jdh_req_size(int rid) { (void)rid; return -1; }

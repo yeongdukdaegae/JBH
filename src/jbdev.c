@@ -454,7 +454,7 @@ static char *wideToUtf8(const wchar_t *src, DWORD *n) {
 static wchar_t *editText(void) { int L = GetWindowTextLengthW(hEdit); wchar_t *w = malloc((L + 1) * sizeof(wchar_t)); GetWindowTextW(hEdit, w, L + 1); return w; }
 
 /* ================= 색칠 (주석 · 문자열 · 키워드 · 형식 · 숫자) ================= */
-static const wchar_t *KW[] = {L"Use", L"use", L"Lib", L"call", L"var", L"public", L"if", L"else", L"loop", L"while", L"run", L"func", L"true", L"false", L"as", L"obj", L"cam", L"spk", L"to", L"for", L"parent", L"id", NULL};
+static const wchar_t *KW[] = {L"Use", L"use", L"Lib", L"call", L"var", L"public", L"if", L"else", L"loop", L"while", L"run", L"func", L"true", L"false", L"as", L"obj", L"cam", L"spk", L"to", L"for", L"parent", L"id", L"Type", NULL};
 static const wchar_t *TY[] = {L"int", L"float", L"double", L"string", L"bit", L"matrix", L"list", L"compound", L"data", NULL};
 enum { C_TEXT, C_KW, C_TYPE, C_STR, C_NUM, C_COM, C_N };
 /* 웹 판 #hl 의 색: 키워드 분홍 (굵게) · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석 흐린 보라 (기울임) */
@@ -1749,8 +1749,8 @@ static void acLoad0(void) {
     {   /* (0.9.9) 앞에 따라 나오는 것: var 뒤 = 형식 · Use 이름 / var 형식 뒤 = call */
         static const wchar_t *TY[8][2] = {{L"int", L"int "}, {L"float", L"float "}, {L"string", L"string "}, {L"bit", L"bit "}, {L"list", L"list "}, {L"compound", L"compound "}, {L"data", L"data "}, {L"matrix", L"matrix[$0] "}};
         static const wchar_t *TOP[][4] = {   /* (0.9.10) 블록 밖 줄 처음 (Lite 의 TOP_SNIPS) — @top = .jb · @topl = .jbl */
-            {L"@top", L"Use", L"Use $0", L""}, {L"@top", L"var", L"var $0", L""}, {L"@top", L"var public", L"var public $0", L""}, {L"@top", L"run", L"run{\n    $0\n}", L""},
-            {L"@topl", L"Lib", L"Lib id $0;", L""}, {L"@topl", L"Use", L"Use $0", L""}, {L"@topl", L"var", L"var $0", L""}, {L"@topl", L"var public", L"var public $0", L""}, {L"@topl", L"func", L"func $0(){\n    \n}", L""}};
+            {L"@top", L"Use", L"Use $0", L""}, {L"@top", L"var", L"var $0", L""}, {L"@top", L"var public", L"var public $0", L""}, {L"@top", L"run", L"run{\n    $0\n}", L""}, {L"@top", L"Type", L"Type $0{\n    var \n}", L""},
+            {L"@topl", L"Lib", L"Lib id $0;", L""}, {L"@topl", L"Use", L"Use $0", L""}, {L"@topl", L"var", L"var $0", L""}, {L"@topl", L"var public", L"var public $0", L""}, {L"@topl", L"func", L"func $0(){\n    \n}", L""}, {L"@topl", L"Type", L"Type $0{\n    var \n}", L""}};
         int ntop = (int)(sizeof TOP / sizeof *TOP);
         ACI = realloc(ACI, sizeof(AcItem) * (NACI + 10 + ntop));
         for (int i = 0; i < 8; i++) { AcItem it = {L"@type", (wchar_t *)TY[i][0], L"type", L"", (wchar_t *)TY[i][1], L""}; ACI[NACI++] = it; }
@@ -1824,13 +1824,17 @@ static void acSymsOf(const wchar_t *t, int mode, const wchar_t *fname, const wch
     }
     for (int i = 0; t[i]; i++) {
         if (i && acIsW(t[i - 1])) continue;
-        if (mode == 0 && (acAtKw(t, i, L"Use") || acAtKw(t, i, L"use"))) {
+        if (acAtKw(t, i, L"Type")) {   /* (0.10.1) 사용자 정의 타입 — 프로젝트 전체 · var ␣ 의 형식 목록에 */
+            int j = i + 4; if (!acWs(t, &j)) continue; wchar_t nm[64]; if (!acId(t, &j, nm, 64) || iswdigit(nm[0])) continue; acWs(t, &j); if (t[j] != L'{') continue;
+            wchar_t ins[72]; _snwprintf(ins, 72, L"%ls ", nm); ins[71] = 0; acDyn(L"@type", nm, L"type", L"Type", ins, L"");
+            if (mode != 2) { wchar_t ci[72]; _snwprintf(ci, 72, L"%ls($0)", nm); ci[71] = 0; acDyn(dst, nm, L"func", L"Type", ci, L""); }
+        } else if (mode == 0 && (acAtKw(t, i, L"Use") || acAtKw(t, i, L"use"))) {
             int j = i + 3; if (!acWs(t, &j)) continue; wchar_t lib[64], al[64]; if (!acId(t, &j, lib, 64)) continue; if (!acWs(t, &j) || !acAtKw(t, j, L"call")) continue; j += 4; acWs(t, &j); if (!acId(t, &j, al, 64)) continue;
             acCanonLib(lib); wchar_t ins[80]; _snwprintf(ins, 80, L"%ls.", al); ins[79] = 0; acDyn(dst, al, L"module", lib, ins, lib);
         } else if (acAtKw(t, i, L"var")) {
             int j = i + 3, pub = 0; if (!acWs(t, &j)) continue;
             if (acAtKw(t, j, L"public")) { pub = 1; j += 6; acWs(t, &j); }
-            wchar_t ty[64]; if (!acId(t, &j, ty, 48)) continue; int okt = 0; for (int q = 0; q < 8; q++) okt |= !wcscmp(ty, TYS[q]); if (!okt) continue;
+            wchar_t ty[64]; if (!acId(t, &j, ty, 48)) continue; int okt = iswupper(ty[0]) != 0; for (int q = 0; q < 8; q++) okt |= !wcscmp(ty, TYS[q]); if (!okt) continue;   /* (0.10.1) Type 으로 만든 형식 (대문자로 시작) 도 */
             if (t[j] == L'[' || (!wcscmp(ty, L"matrix") && (acWs(t, &j), t[j] == L'['))) { int a = j; while (t[j] && t[j] != L']' && t[j] != L'\r') j++; if (t[j] == L']') { j++; int n = j - a; if (n > 14) n = 14; size_t tl = wcslen(ty); wcsncpy(ty + tl, t + a, n); ty[tl + n] = 0; } }
             if (!acWs(t, &j) || !acAtKw(t, j, L"call")) continue; j += 4; acWs(t, &j); wchar_t nm[64]; if (!acId(t, &j, nm, 64) || iswdigit(nm[0])) continue;
             if (mode == 1 && !pub) continue;
@@ -2060,7 +2064,7 @@ static void acManual(void) {
     } else {
         int ls = s; while (ls > 0 && w[ls - 1] != L'\r') ls--; acCtx(w, ls, s, lib);
         if (!wcscmp(lib, L"*") && depth == 0) wcscpy(lib, extIs(DOCS[CURD].path, L".jbl") ? L"@topl" : L"@top");   /* 블록 밖 줄 처음 = Use · var · run (라이브러리: Lib · func) */
-        else if (!wcscmp(lib, L"*") || !wcscmp(lib, L"@expr")) acDynBlock(w, L);
+        else if (!wcscmp(lib, L"*") || !wcscmp(lib, L"@expr") || !wcscmp(lib, L"@type") || !wcscmp(lib, L"@typeO")) acDynBlock(w, L);   /* 형식 자리: 프로젝트의 Type 이름도 */
     }
     free(w);
     if (lib[0]) acShow(lib, s);
@@ -2075,7 +2079,7 @@ static void acAfterChar(wchar_t ch) {
         int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), ls = (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0), n = cr.cpMax - ls;
         if (n > 0 && n < 200 && CURD >= 0 && !DOCS[CURD].ro) { wchar_t t[208]; TEXTRANGEW tr = {{ls, cr.cpMax}, t}; int got = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); t[got < 0 ? 0 : got] = 0;
             int inStr = 0; for (int i = 0; i < got; i++) { if (!inStr && t[i] == L'/' && t[i + 1] == L'/') return; if (t[i] == L'"' && (i == 0 || t[i - 1] != L'\\')) inStr = !inStr; } if (inStr) return;
-            wchar_t lib[64]; acCtx(t, 0, got, lib); if (!wcscmp(lib, L"@lib") || !wcscmp(lib, L"@type") || !wcscmp(lib, L"@typeO") || !wcscmp(lib, L"@call")) { acClose(); acShow(lib, cr.cpMax); return; } }   /* Use ␣ · var ␣ · 이름 ␣ 뒤 */
+            wchar_t lib[64]; acCtx(t, 0, got, lib); if (!wcscmp(lib, L"@lib") || !wcscmp(lib, L"@type") || !wcscmp(lib, L"@typeO") || !wcscmp(lib, L"@call")) { acClose(); acDynReset(); if (lib[1] == L't') { int L2; wchar_t *w2 = editTextRE(&L2); acDynBlock(w2, L2); free(w2); } acShow(lib, cr.cpMax); return; } }   /* Use ␣ · var ␣ · 이름 ␣ 뒤 */
         if (wasOpen) acRefilter();
         return;
     }
@@ -4226,11 +4230,77 @@ static void plBundled(void) {
     }
     if (changed) writeFileA(lp, out, (DWORD)on);
 }
+/* (0.10.1) 플러그인이 Dev. 를 멈추게 하면 그 플러그인을 저절로 끔
+ *   ① 멈춤 처리기 (SetUnhandledExceptionFilter): 멈춘 자리부터 호출 스택을 거슬러 올라가며 (x64 unwind 정보 · 64 단까지) 처음 만나는 플러그인 DLL = 원인
+ *      → %APPDATA%\JDH\plugins-crash.txt 에 그 id 를 덧붙임 (처리기 안에서는 힙 · 잠금을 쓰지 않음: 미리 만든 경로 · 스택 버퍼 · CreateFile 만)
+ *      · Dev. 코드에서 멈췄어도 그 위에 플러그인이 부른 자리가 있으면 그 플러그인 (예: 플러그인이 잘못된 값으로 HOST 함수를 부름)
+ *      · 스택 어디에도 플러그인이 없으면 아무것도 끄지 않음 (Dev. 자체의 버그)
+ *   ② 불러오기 지킴: LoadLibrary (DllMain) · jdh_plugin_init 을 부르기 전에 plugins-loading.txt 에 id → 끝나면 지움
+ *      (처리기가 못 잡는 멈춤 · 끝없이 도는 init 을 작업 관리자로 끈 것도 다음에 앎)
+ *   다음에 열 때 (plLoadAll · 안전 모드에서도): 두 파일의 id 를 끄고 (그 자식도) plugins.txt 에 저장 · 알림 · 두 파일을 지움 — 다시 켜는 것은 「플러그인 적용」 */
+static wchar_t PLCRASH_P[MAX_PATH], PLLOAD_P[MAX_PATH];
+static LPTOP_LEVEL_EXCEPTION_FILTER plPrevFilter;
+static void plCrashPaths(void) {
+    wchar_t a[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); PLCRASH_P[0] = PLLOAD_P[0] = 0; if (!n || n >= MAX_PATH - 40) return;
+    _snwprintf(PLCRASH_P, MAX_PATH, L"%ls\\JDH\\plugins-crash.txt", a); PLCRASH_P[MAX_PATH - 1] = 0;
+    _snwprintf(PLLOAD_P, MAX_PATH, L"%ls\\JDH\\plugins-loading.txt", a); PLLOAD_P[MAX_PATH - 1] = 0;
+}
+static int plOwnerOf(DWORD64 pc) {   /* 그 주소가 든 DLL 이 불러온 플러그인이면 번호 · 아니면 -1 */
+    HMODULE m = NULL;
+    if (!pc || !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(ULONG_PTR)pc, &m) || !m) return -1;
+    for (int i = 0; i < NPLG; i++) if (PLG[i].mod == m) return i;
+    return -1;
+}
+static void plMarkName(const wchar_t *path, const wchar_t *name, int append) {   /* 한 줄 = id (UTF-8) · 처리기에서도 부름: 힙 없음 */
+    if (!path[0]) return; char u[200]; int k = WideCharToMultiByte(CP_UTF8, 0, name, -1, u, 198, NULL, NULL); if (k <= 1) return; u[k - 1] = '\n';
+    HANDLE f = CreateFileW(path, append ? FILE_APPEND_DATA : GENERIC_WRITE, 0, NULL, append ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return; DWORD wr; WriteFile(f, u, (DWORD)k, &wr, NULL); FlushFileBuffers(f); CloseHandle(f);
+}
+static LONG WINAPI plCrashFilter(EXCEPTION_POINTERS *ep) {
+    static volatile LONG once;
+    if (!InterlockedExchange(&once, 1)) {
+        int who = -1;
+#ifdef _WIN64
+        CONTEXT c = *ep->ContextRecord; NT_TIB *tib = (NT_TIB *)NtCurrentTeb();
+        DWORD64 lo = (DWORD64)(ULONG_PTR)tib->StackLimit, hi = (DWORD64)(ULONG_PTR)tib->StackBase;
+        for (int f = 0; f < 64 && c.Rip; f++) {
+            if ((who = plOwnerOf(c.Rip)) >= 0) break;
+            DWORD64 base = 0; PRUNTIME_FUNCTION fe = RtlLookupFunctionEntry(c.Rip, &base, NULL);
+            if (fe) { PVOID hd = NULL; DWORD64 est = 0; RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, c.Rip, fe, &c, &hd, &est, NULL); }
+            else { if (c.Rsp < lo || c.Rsp + 8 > hi) break; c.Rip = *(DWORD64 *)(ULONG_PTR)c.Rsp; c.Rsp += 8; }   /* 잎 함수 (unwind 정보 없음): 돌아갈 주소 = 스택 맨 위 */
+            if (c.Rsp < lo || c.Rsp > hi) break;
+        }
+#else
+        who = plOwnerOf((DWORD64)(ULONG_PTR)ep->ExceptionRecord->ExceptionAddress);   /* 32 비트: 멈춘 자리만 */
+#endif
+        if (who >= 0) plMarkName(PLCRASH_P, PLG[who].name, 1);
+        if (SELFTEST) TerminateProcess(GetCurrentProcess(), 3);   /* 시험: 오류 보고 창 없이 끝남 */
+    }
+    return plPrevFilter ? plPrevFilter(ep) : EXCEPTION_CONTINUE_SEARCH;   /* 원래대로 (Windows 오류 보고) */
+}
+static void plCrashApply(void) {   /* 지난번에 멈추게 한 플러그인을 끔 */
+    const wchar_t *ps[2] = {PLCRASH_P, PLLOAD_P}; wchar_t names[600]; names[0] = 0; int off = 0;
+    for (int j = 0; j < 2; j++) {
+        if (!ps[j][0]) continue; DWORD n = 0; char *b = readFileA(ps[j], &n); if (!b) continue;
+        for (char *ln = b, *nx; ln && *ln; ln = nx) {
+            nx = strchr(ln, '\n'); if (nx) *nx++ = 0; size_t L = strlen(ln); while (L && (ln[L - 1] == '\r' || ln[L - 1] == ' ')) ln[--L] = 0; if (!L) continue;
+            wchar_t w[64]; MultiByteToWideChar(CP_UTF8, 0, ln, -1, w, 64); w[63] = 0; int k = plFind(w);
+            if (k < 0 || !PLG[k].on) continue;
+            PLG[k].on = 0; off++; if (names[0]) wcsncat(names, L", ", 599 - wcslen(names)); wcsncat(names, PLG[k].title[0] ? PLG[k].title : PLG[k].name, 599 - wcslen(names));
+        }
+        free(b); DeleteFileW(ps[j]);
+    }
+    if (!off) return;
+    plCascadeOff(); plSaveList();   /* 부모를 끄면 자식도 */
+    if (SELFTEST) logLine(L"[selftest] plugin crash off=%ls", names);
+    msgf(MB_ICONWARNING, T(S_PL_CRASHOFF), names);
+}
 static void plLoadAll(void) {
     plApplyNew();
     plRemovePending();
     plBundled();
     plScan();
+    plCrashPaths(); plCrashApply();
     int any = 0; for (int i = 0; i < NPLG; i++) any |= PLG[i].on;
     if (!any) return;
     if (NOPLUG || GetKeyState(VK_SHIFT) < 0) { logLine(L"%ls", T(SAFE ? S_SAFE_HINT : S_PL_SAFE)); if (SAFE) status(L"%ls", T(S_SAFE_HINT)); return; }
@@ -4243,15 +4313,18 @@ static void plLoadAll(void) {
     HOST.option = phOption; HOST.optGet = phOptGet; HOST.sideMax = phSideMax;
     HOST.lang = phLang; HOST.tr = phTr; HOST.setting = phSetting;
     HOST.below = phBelow; HOST.belowOn = phBelowOn;   /* 폴더 아래 창 (0.9.7a) */   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
+    plPrevFilter = SetUnhandledExceptionFilter(plCrashFilter);   /* (0.10.1) 플러그인이 멈추게 하면 다음에 열 때 끔 */
     for (int i = 0; i < NPLG; i++) {
         Plug *p = &PLG[i]; if (!p->on) continue;
         if (p->verBad) { logLine(T(S_PL_SKIPVER), p->name, JDH_VER_W, p->range); continue; }   /* 지원 Dev. 판 밖 (0.9.5a) */
         if (p->parent[0]) { int q = plFind(p->parent); if (q < 0 || !PLG[q].mod) { logLine(T(S_PL_NOPARENT), p->name, p->parent); continue; } }   /* 위계: 부모가 먼저 (plOrder 차례) 불러와져야 */
+        plMarkName(PLLOAD_P, p->name, 0);   /* (0.10.1) 불러오는 중 — 여기서 멈추면 다음에 열 때 끔 */
         p->mod = LoadLibraryExW(p->path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);   /* 플러그인 폴더의 다른 DLL 도 찾음 */
-        if (!p->mod) { logLine(T(S_PL_FAIL), p->name, L"LoadLibrary"); continue; }
+        if (!p->mod) { DeleteFileW(PLLOAD_P); logLine(T(S_PL_FAIL), p->name, L"LoadLibrary"); continue; }
         int (*init)(const JdhHost *) = (int (*)(const JdhHost *))(void *)GetProcAddress(p->mod, "jdh_plugin_init");
-        if (!init) { logLine(T(S_PL_FAIL), p->name, L"jdh_plugin_init"); FreeLibrary(p->mod); p->mod = NULL; continue; }
-        if (!init(&HOST)) { logLine(T(S_PL_FAIL), p->name, L"init = 0"); FreeLibrary(p->mod); p->mod = NULL; continue; }
+        if (!init) { DeleteFileW(PLLOAD_P); logLine(T(S_PL_FAIL), p->name, L"jdh_plugin_init"); FreeLibrary(p->mod); p->mod = NULL; continue; }
+        int okInit = init(&HOST); DeleteFileW(PLLOAD_P);
+        if (!okInit) { logLine(T(S_PL_FAIL), p->name, L"init = 0"); FreeLibrary(p->mod); p->mod = NULL; continue; }
         p->stop = (void (*)(void))(void *)GetProcAddress(p->mod, "jdh_plugin_stop");
         NPLOAD++; logLine(T(S_PL_LOADED), p->name);
     }
@@ -4559,7 +4632,9 @@ static void selftestNext(void) {
         SetWindowTextW(hEdit, DOCS[CURD].text ? DOCS[CURD].text : L""); recolor(); DOCS[CURD].dirty = 0;
         {   /* (0.10.0) 실시간 검사: 세미콜론을 뺀 글 → 빨간 줄 · 저장 막힘 → 되돌리면 저장됨 */
             SetEnvironmentVariableW(L"JDH_LINTTEST", L"1");
-            int c = CURD; wchar_t *orig = _wcsdup(DOCS[c].text ? DOCS[c].text : L""); size_t on = wcslen(orig);
+            int c = CURD; wchar_t *orig = NULL;   /* 원래 글 = 디스크의 파일 (DOCS 글은 실시간 검사 타이머가 앞 시험의 글로 덮을 수 있음) */
+            { DWORD fn0 = 0; char *fb0 = readFileA(DOCS[c].path, &fn0); if (fb0) { orig = utf8ToEdit(fb0, (int)fn0); free(fb0); } }
+            if (!orig) orig = _wcsdup(DOCS[c].text ? DOCS[c].text : L""); size_t on = wcslen(orig);
             wchar_t *bad = malloc((on + 64) * sizeof(wchar_t)); _snwprintf(bad, on + 64, L"%ls\r\nvar int call zzLint = 1\r\n", orig); bad[on + 63] = 0;
             SetWindowTextW(hEdit, bad); recolor(); DOCS[c].dirty = 1; DOCS[c].ver++;
             int pre = lintNow(c, 120000);   /* 처음에는 실행기 (-live) 를 만드느라 오래 걸릴 수 있음 */

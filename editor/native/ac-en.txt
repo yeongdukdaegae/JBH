@@ -100,6 +100,8 @@ Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · number of queue
 Zerver	clients	func	("이름") → int	clients("$0")	Zerver · server: connections now
 Zerver	ping	func	("이름"[, 연결번호]) → int	ping("$0")	Zerver · server: ping ms (average · that connection · -1 = unknown)
 Zerver	stats	func	("이름") → compound	stats("$0")	Zerver · server data [["name", value], …] (monitor with dis)
+Zerver	getHeader	func	(머리, "이름") → string	getHeader($0)	Zerver · that header from the received HTTP headers (m[4][3] · "" if missing)
+Zerver	getCookie	func	(머리, "이름") → string	getCookie($0)	Zerver · a cookie from the received HTTP headers (m[4][3] · "" if missing)
 Zerver	conns	func	("이름") → compound	conns("$0")	Zerver · server: [[connection, "from", ping], …]
 Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · connect to an outside program (backend) over WebSocket
 Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · start an outside program and connect over stdin/stdout (EXE only)
@@ -109,17 +111,21 @@ Zerver	receive	builtin	("이름") as ("compound 변수")	receive("$0");	Zerver �
 Zerver	disconnect	builtin	("name")	disconnect("$0");	Zerver · close the backend connection
 Zerver	reconnect	builtin	("name")	reconnect("$0");	Zerver · reconnect to the same address (after a drop · also after disconnect)
 Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · wait only for that key (event name · on a server: kind · function · HTTP path) — several files can share the work
+Zerver	handle	builtin	("이름", "키" 또는 [키, …], 함수)	handle($0);	Zerver · call the function(m) each time something with that key arrives — a func(compound) string reply is sent back
 Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · open a server that accepts the clients' connect (EXE only · all addresses)
 Zerver	start	builtin	("name")	start("$0");	Zerver · open a server as serverSettings.json says (port · this PC only · certificate · max packet · per second · max clients · EXE only)
-Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · open a secure server (https · wss · .pfx certificate · Windows EXE only)
+Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · open a secure server (https · wss · .pfx or PEM (fullchain.pem, privkey.pem) · EXE only)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · protect a server: max bytes per body · message · connections · messages per second (0 = default · no limit)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · server: set the HTTP paths to accept (others 404 · "/api/*" = everything below)
+Zerver	serve	builtin	("이름", "/", "폴더")	serve($0);	Zerver · server: serve a folder's files at a path (index.html · 304 · EXE only)
+Zerver	cors	builtin	("이름", "https://…")	cors($0);	Zerver · server: web page addresses allowed to read it (CORS · "*" = anyone · "" = off)
 Zerver	every	builtin	("이름", "타이머", ms)	every($0);	Zerver · server timer: every ms, ["timer", 0, timer, 0, 0] in receive (EXE only)
 Zerver	after	builtin	("이름", "타이머", ms)	after($0);	Zerver · server timer: once after ms (EXE only)
 Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · stop a server timer
 Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · server: answer a received ask
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · server: answer a received ask with an error (that client's line fails)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · server: answer an HTTP request with that status (text for strings · JSON otherwise)
+Zerver	setHeader	builtin	("이름", 요청번호, "머리 이름", "값")	setHeader($0);	Zerver · server: add a header to the HTTP reply (Set-Cookie · Location … · several calls = several lines)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · server: send an event to one client only
 Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · server: connection gets an id (/list · /kick · /banid · banned ids are dropped)
 Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · server: kick
@@ -140,6 +146,11 @@ Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · list o
 Store	append	builtin	("모음", 값)	append($0);	Store · append at the end
 Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · everything appended
 Store	clear	builtin	("모음")	clear("$0");	Store · clear the collection
+Store	itemsRange	builtin	("모음", 시작, 개수) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · part of what was appended (from 1 · negative = from the end)
+Store	keysRange	builtin	("모음", 시작, 개수) as ("compound 변수")	keysRange("$0", 1, 20);	Store · part of the key list (from 1 · negative = from the end)
+Store	itemAt	builtin	("모음", 번호) as ("변수")	itemAt("$0", -1);	Store · one appended item (-1 = last · default if missing)
+Store	update	builtin	("모음", "키", "이름", 값)	update($0);	Store · change one field of a [[name, value], …] value
+Store	flush	builtin	("모음")	flush("$0");	Store · make sure it is on disk (EXE)
 Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · host · open a serial room (EXE · APK)
 Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · join with a serial
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · host · a room code (10 chars)

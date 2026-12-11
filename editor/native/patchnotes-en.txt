@@ -1,6 +1,16 @@
 0.10.1
 Added
 · Faster 3D draw CPU time: when the object list has not changed (no create · remove · list-changing command), the draw list · body candidates · lights · cave chunks · text list are not rescanned (commands that only change position · rotation · camera · text keep the list) · the static grid checks only its members, hidden cells spread over 4 frames · objects ahead are prefetched — train example 3D CPU about 3.1 → 1.6 ms (20,000 objects)
+· User-defined types: Type Monster{ var int call hp = 100; … } — fields · defaults · build with Monster(…) · read and write m.hp · copied when passed · type-checked before running
+· Function values: var func(float) float call f = dbl; — functions in variables · parameters · return values · type fields · library functions (fx.half) · method values (hero.heal) too
+· Anonymous functions: func(float x) float { return(x * 3); } — anywhere a value goes · only parameters and file variables (no capturing outer variables)
+· zer.handle("srv", "GET /api/score", function) — calls function(m) each time something with that key arrives · returning text answers with it (instead of a receive loop)
+· zer.serve("srv", "/", "public"): static files (index.html · ETag · 304 · bundled into the EXE) · zer.cors("srv", "origin"): CORS policy (the engine answers preflights)
+· zer.setHeader (Set-Cookie · Location, …) · zer.getHeader · zer.getCookie — login sessions · redirects
+· TLS: Let's Encrypt PEM files (fullchain.pem · privkey.pem) too · certificates are re-read every hour (renewal without restarting the server)
+· zer.stats gains handling time (avgMs · p95Ms · slowMs · slowPath) · requests over 200 ms show ⚠ in the server console
+· Store: a write appends one line (fast for big collections · a crash loses at most the last line) · db.itemsRange · keysRange · itemAt · update · flush
+· Dev.: if a plugin crashes Dev., that plugin is turned off and you are told the next time it opens
 · JawBreaker Dev.: opening a single file (Explorer "Open with" · jbdev.exe <file>) starts a plain editor without the project pane, run, check or plugins · the installer adds JawBreaker Dev. to the "Open with" list for .jb · .jbl (the default app is not changed)
 · 3D depth precision: the near plane follows the closest object of each frame (up to 1 m) instead of a fixed 0.025 m — surfaces a few cm apart (train body and window band) no longer flicker at a distance
 · 3D scene optimisation: the 2D drawing pass no longer walks every object (including tens of thousands of planted trees) each frame — only the 2D items are listed — train example 1.5 → 0.14 ms per frame
@@ -74,6 +84,7 @@ Added
 · glm.setGL: fixed the sawtooth line where water · translucent planes meet terrain (per-pixel hiding) · fog (oje.setExRender) is mixed per pixel (no blotchy textures · leaves · fewer draw calls) · far broadleaf trees drawn as several clumps
 · built-in manual Terra.jbl · autocomplete
 Fixed
+· Store (Windows): a crash in the middle of saving could lose the whole collection file
 · dis. screen commands (setDisplayColor · setVsync · setResol · waitF) now work in 3D (obJector) scenes — they used to stop with a Brothers Burst error (2D commands that create objects are still blocked)
 · FPS: runs waiting for a frame (waitF) are woken before the frame is presented (vsync) and get their turn — fixes game loops skipping frames (screen 165 but loop 105)
 · Fluwery particle liquid: the surface was lumpy with one bump per particle → the field is smoothed (like water with surface tension · almost flat once it settles) · thin spreading water tore into holes · in the software renderer the floor was painted over the water in triangle specks · triangles of twisted cells were sometimes flipped

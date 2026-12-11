@@ -100,6 +100,8 @@ Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · 쌓인 (아직 
 Zerver	clients	func	("이름") → int	clients("$0")	Zerver · 서버: 지금 접속 수
 Zerver	ping	func	("이름"[, 연결번호]) → int	ping("$0")	Zerver · 서버: 핑 ms (평균 · 그 접속 · -1 = 모름)
 Zerver	stats	func	("이름") → compound	stats("$0")	Zerver · 서버 데이터 [["이름", 값], …] (dis 로 모니터)
+Zerver	getHeader	func	(머리, "이름") → string	getHeader($0)	Zerver · 받은 HTTP 머리 (m[4][3]) 에서 그 값 (없으면 "")
+Zerver	getCookie	func	(머리, "이름") → string	getCookie($0)	Zerver · 받은 HTTP 머리 (m[4][3]) 의 쿠키 값 (없으면 "")
 Zerver	conns	func	("이름") → compound	conns("$0")	Zerver · 서버: [[연결번호, "보낸 곳", 핑], …]
 Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · 밖의 프로그램 (백엔드) 에 WebSocket 으로 연결
 Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · 밖의 프로그램을 띄워 표준 입출력으로 연결 (EXE 만)
@@ -109,17 +111,21 @@ Zerver	receive	builtin	("이름") as ("compound 변수")	receive("$0");	Zerver �
 Zerver	disconnect	builtin	("이름")	disconnect("$0");	Zerver · 백엔드 연결을 닫음
 Zerver	reconnect	builtin	("이름")	reconnect("$0");	Zerver · 같은 주소로 다시 연결 (끊긴 뒤 · disconnect 뒤도)
 Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · 그 키 (알림 이름 · 서버는 종류 · 함수 · HTTP 경로) 의 것만 기다림 — 여러 파일이 나눠 받음
+Zerver	handle	builtin	("이름", "키" 또는 [키, …], 함수)	handle($0);	Zerver · 그 키의 것을 받을 때마다 함수(m) 를 부름 — func(compound) string 이면 돌려준 글자로 답함
 Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · 서버를 열어 클라이언트의 connect 를 받음 (EXE 만 · 모든 주소)
 Zerver	start	builtin	("이름")	start("$0");	Zerver · serverSettings.json 대로 서버를 엶 (포트 · 이 PC 만 · 인증서 · 패킷 최대 · 초당 · 동시 접속 · EXE 만)
-Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx · Windows EXE 만)
+Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 보안 서버를 엶 (https · wss · 인증서 .pfx 또는 PEM (fullchain.pem, privkey.pem) · EXE 만)
 Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · 서버 지키기: 본문 · 메시지 최대 바이트 · 초당 접속 · 메시지 (0 = 기본 · 제한 없음)
 Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · 서버: 받을 HTTP 경로를 정함 (나머지는 404 · "/api/*" = 그 아래 모두)
+Zerver	serve	builtin	("이름", "/", "폴더")	serve($0);	Zerver · 서버: 폴더의 파일을 그 경로로 보냄 (index.html · 304 · EXE 만)
+Zerver	cors	builtin	("이름", "https://…")	cors($0);	Zerver · 서버: 읽어도 되는 웹 페이지 주소 (CORS · "*" = 누구나 · "" = 끔)
 Zerver	every	builtin	("이름", "타이머", ms)	every($0);	Zerver · 서버 타이머: ms 마다 receive 에 ["timer", 0, 타이머, 0, 0] (EXE 만)
 Zerver	after	builtin	("이름", "타이머", ms)	after($0);	Zerver · 서버 타이머: ms 뒤에 한 번 (EXE 만)
 Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · 서버 타이머를 멈춤
 Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · 서버: 받은 ask 에 답함
 Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · 서버: 받은 ask 에 오류로 답함 (그 클라이언트의 그 줄 오류)
 Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · 서버: HTTP 요청에 그 상태로 답함 (글자 = text · 그 밖 = JSON)
+Zerver	setHeader	builtin	("이름", 요청번호, "머리 이름", "값")	setHeader($0);	Zerver · 서버: HTTP 답에 머리를 붙임 (Set-Cookie · Location 등 · 여러 번 = 여러 줄)
 Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · 서버: 한 클라이언트에만 알림을 보냄
 Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · 서버: 연결에 id 를 붙임 (/list · /kick · /banid · 밴된 id 면 끊음)
 Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · 서버: 강퇴
@@ -140,6 +146,11 @@ Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · 키 �
 Store	append	builtin	("모음", 값)	append($0);	Store · 맨 뒤에 쌓음
 Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · 쌓인 것 모두
 Store	clear	builtin	("모음")	clear("$0");	Store · 모음을 모두 지움
+Store	itemsRange	builtin	("모음", 시작, 개수) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · 쌓인 것의 일부 (1 부터 · 음수 = 뒤에서)
+Store	keysRange	builtin	("모음", 시작, 개수) as ("compound 변수")	keysRange("$0", 1, 20);	Store · 키 목록의 일부 (1 부터 · 음수 = 뒤에서)
+Store	itemAt	builtin	("모음", 번호) as ("변수")	itemAt("$0", -1);	Store · 쌓인 것 하나 (-1 = 마지막 · 없으면 기본값)
+Store	update	builtin	("모음", "키", "이름", 값)	update($0);	Store · [[이름, 값], …] 값의 한 칸만 바꿈
+Store	flush	builtin	("모음")	flush("$0");	Store · 디스크까지 확실히 씀 (EXE)
 Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · 방장 · 일련번호 방을 엶 (EXE · APK)
 Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · 일련번호로 들어감
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 방장 · 방 코드 (10자)

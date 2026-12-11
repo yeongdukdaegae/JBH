@@ -1075,6 +1075,7 @@ Slot *gfx_ovslot(Node *e, Env *env) {
     return NULL;
 }
 /* ---------- 객체지향: 메서드 (hero.iceTea() · <태그>.iceTea()) ---------- */
+void gfx_need_obj(Node *c) { if (!objOn) RT(c, "%s", NOOBJ); }   /* (0.10.1) 메서드 값 (hero.heal) 을 부를 때 */
 int gfx_method_targets(Node *c, Env *env, const char ***ids) {
     (void)env;
     if (!objOn) RT(c, "%s", NOOBJ);

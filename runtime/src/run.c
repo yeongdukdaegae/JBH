@@ -309,7 +309,9 @@ Value co_move(Value v, int ty) {
     }
     return v;
 }
+Value rec_new(int ty);
 Value dflt(int ty, const int *dims) {
+    if (isRec(ty)) return rec_new(ty);
     switch (ty) {
     case TY_DATA: return v_data(NULL, 0);
     case TY_STRING: return v_str("");
@@ -321,6 +323,10 @@ Value dflt(int ty, const int *dims) {
 }
 static Value dynChk(Value v, Node *n) {
     int w = n->chk;
+    if (isRec(w)) {   /* (0.10.1) 항목 → 타입: 같은 타입 · compound 의 [이름, 값] 짝 */
+        Value r; if (rec_from(v, w, &r)) { v_free(&v); return r; }
+        char *k = kind_txt(v); RT(n, "항목이 %s 이(가) 아닙니다 (값: %s)", ty_name(w), k);
+    }
     if (w == TY_STRING) { if (v.k != V_STR) { char *k = kind_txt(v); RT(n, "리스트 항목이 문자열이 아닙니다 (값: %s)", k); } return v; }
     if (w == -1) { if (v.k == V_MAT || v.k == V_LIST) { char *k = kind_txt(v); RT(n, "리스트에는 숫자나 문자열만 넣을 수 있습니다 (받은 값: %s) — compound 를 쓰세요", k); } return v; }
     if (w == TY_MATRIX) {
@@ -670,8 +676,16 @@ char *evs(Node *e, Env *env) {
     if (v.k == V_STR) return v.u.s;
     char *s = fmt_any(v); v_free(&v); return s;
 }
-static Value callValue(Node *c, Env *env);
 static Env *envRoot(Env *e) { while (e->p) e = e->p; return e; }
+static Value callValue(Node *c, Env *env);
+/* (0.10.1) 함수 값: 라이브러리 함수는 그 라이브러리 변수 위 · .jb 의 함수는 값을 만든 자리의 파일 (오브젝트) 변수 위 (직접 부른 것과 같음) */
+static Env *fnEnv(const FnRef *R, Env *caller) { return R->mod->isLib ? lib_env(R->mod->name) : R->env ? (Env *)R->env : envRoot(caller); }
+static void fnBind(Value *v, Env *env) {   /* 타입 필드의 기본값 (환경 없이 만든 .jb 함수 값) → 이 자리의 파일 */
+    if (!env) return;
+    if (v->k == V_FN) { int i = (int)v->u.n; if (i >= 0 && !JB_FNS[i].env && !JB_FNS[i].obj && !JB_FNS[i].mod->isLib) { Node *d = JB_FNS[i].def; Module *m = JB_FNS[i].mod; int sg = JB_FNS[i].sig; v->u.n = fn_ref(d, m, envRoot(env), sg, NULL); } return; }
+    if (v->k == V_LIST && v->u.l->rec) for (int q = 0; q < v->u.l->n; q++) fnBind(&v->u.l->items[q], env);
+}
+static int fnvRun(Node *c, Env *env, Value *out);
 static int methCall(Node *c, Env *env, Value *out);
 /* 복사하지 않고 읽기 — 변수 · 라이브러리 변수 · obj.id.변수 · 리스트 항목 */
 Value *ev_ref(Node *e, Env *env) {
@@ -682,6 +696,7 @@ Value *ev_ref(Node *e, Env *env) {
         if (e->lnode || e->target == M_CAN || e->target == M_DIS || e->target == M_EXT || e->target == M_JAW) return NULL;
         if (e->info && e->info->kind == VK_PUBLIC) return &env_get(PUB, e->name)->v;
         { Env *le = lib_env(e->info->mod); Slot *s = le ? env_own(le, e->name) : NULL; return s ? &s->v : NULL; }
+    case N_FIELD: { Value *L = ev_ref(e->a, env); return L ? &L->u.l->items[e->fld] : NULL; }   /* (0.10.1) */
     case N_IDX:
         if (!e->c) {
             Value *L = ev_ref(e->a, env); if (!L) return NULL;
@@ -754,7 +769,26 @@ Value ev(Node *e, Env *env) {
         if (own) v_free(&tmp);
         return v_num(v);
     }
+    case N_FNREF: { Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || e->fnObj || !env ? NULL : envRoot(env), e->ty, e->fnObj); return v; }   /* (0.10.1) 함수 이름 = 함수 값 */
+    case N_FIELD: {   /* (0.10.1) 값.필드 */
+        Value *L = ev_ref(e->a, env);
+        if (L) return v_copy(L->u.l->items[e->fld]);
+        Value t = ev(e->a, env), r = t.u.l->items[e->fld]; t.u.l->items[e->fld] = v_num(0); v_free(&t); return r;
+    }
     case N_CALL: {
+        if (e->recCtor) {   /* (0.10.1) 타입이름(필드 값, …) */
+            if (e->strKey) {   /* 타입이름(compound) — [이름, 값] 짝을 이름으로 */
+                Value c = ev(e->args.v[0], env), r;
+                if (!rec_from(c, e->recCtor, &r)) { char *k = kind_txt(c); RT(e, "%s(…) — 이 값으로 %s 을(를) 만들 수 없습니다 (값: %s · 필드 이름과 형식이 맞는 [이름, 값] 짝이 필요)", ty_name(e->recCtor), ty_name(e->recCtor), k); }
+                v_free(&c); fnBind(&r, env); return r;
+            }
+            RecType *R = &JB_RECS[e->recCtor - TY_REC]; Value r = rec_new(e->recCtor);
+            for (int i = 0; i < e->args.n; i++) {
+                Value x = dcoD(chkd(ev(e->args.v[i], env), e->args.v[i]), R->f[i].ty, R->f[i].dims);
+                v_free(&r.u.l->items[i]); r.u.l->items[i] = x;
+            }
+            fnBind(&r, env); return r;
+        }
         if (e->target == M_EXT) { Value r = v_num(0); ext_invoke(e, env, &r); return r; }   /* 라이브러리 명령어의 돌려주는 값 */
         if (e->lfind) {
             Value *L = ev_ref(e->lnode, env); Value x = ev(e->args.v[0], env); int r = 0;
@@ -797,6 +831,7 @@ Value ev(Node *e, Env *env) {
             for (int i = 0; i < e->args.n; i++) v_free(&a[i]);
             return r;
         }
+        if (e->target == M_FNV) { Value out; fnvRun(e, env, &out); return out; }
         if (!e->isMath) return callValue(e, env);
         double xs[2] = {0, 0};
         for (int i = 0; i < e->args.n; i++) xs[i] = evn(e->args.v[i], env);
@@ -1019,9 +1054,16 @@ static int runLoop(Node *s, Env *env) {
 }
 int exec(Node *s, Env *env) {
     switch (s->k) {
-    case N_USE: case N_LIB: case N_FUNC: return S_OK;
+    case N_USE: case N_LIB: case N_FUNC: case N_TYPE: return S_OK;
+    case N_FASSIGN: {   /* (0.10.1) 값.필드 = 식; — 식을 먼저 (식이 변수를 바꿀 수 있음) 그다음 자리를 찾음 */
+        Value v = dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->a->hasDims ? s->a->dims : NULL);
+        Value *p = ev_ref(s->a, env);
+        if (!p) { v_free(&v); RT(s, "값을 넣을 수 있는 변수가 아닙니다"); }
+        v_free(p); *p = v; return S_OK;
+    }
     case N_VAR:
         if (s->pub) return S_OK;
+        if (isRec(s->ty)) { Value v = s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, NULL) : dflt(s->ty, s->dims); fnBind(&v, env); env_def(env, s->name, s->ty, NULL, v); return S_OK; }
         env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
         return S_OK;
     case N_DSET: {   /* data.이름.setPart(시작, 끝, 값); — 장치에 귀속돼 있으면 먼저 풂 (그 순간의 바이트를 고침) */
@@ -1137,6 +1179,7 @@ int exec(Node *s, Env *env) {
             env_give(fenv);
         }
         else if (s->target == M_METH) r = methCall(s, env, NULL);
+        else if (s->target == M_FNV) r = fnvRun(s, env, NULL);
         else if (s->target == M_BELONG) r = gfx_belong(s, env);
         else if (s->target == M_GLM) r = S_OK;   /* glm.setGL(); 은 검사 때 정함 (P.gl) */
         else r = gfx_call(s, env);
@@ -1173,6 +1216,42 @@ static int methCall(Node *c, Env *env, Value *out) {
     }
     for (int i = 0; i < np; i++) v_free(&av[i]);
     free(av); free(ids);
+    return r;
+}
+/* (0.10.1) 함수 형식 변수로 부르기 — 문장 (out = NULL · 기다리는 명령 가능) · 식 (out · 값 함수처럼 기다리지 못함) */
+static int fnvRun(Node *c, Env *env, Value *out) {
+    Slot *sl = slot_of(c->info, c->name, env, c); int fi = sl->v.k == V_FN ? (int)sl->v.u.n : -1;
+    if (fi < 0 || fi >= JB_NFNS) RT(c, "'%s' 에 함수가 들어 있지 않습니다", c->name);
+    int n = c->args.n; Value *av = jb_alloc(sizeof(Value) * (n + 1));
+    for (int i = 0; i < n; i++) av[i] = chkd(ev(c->args.v[i], env), c->args.v[i]);
+    int r = rt_fn_invoke(fi, c, av, n, env, out);
+    free(av); return r;
+}
+/* 함수 값 하나를 부름 — 값은 av (가져감) · 메서드 값은 그 오브젝트 (지금 귀속된 파일의 같은 이름 메서드) 위에서 */
+int rt_fn_invoke(int fi, Node *c, Value *av, int n, Env *env, Value *out) {
+    FnRef R = JB_FNS[fi]; Node *def = R.def; Dc *dc = dcOf(env); Env *base;
+    if (dc->n >= 200) RT(c, "함수 호출이 너무 깊습니다 (무한 재귀?)");
+    if (R.obj) {
+        gfx_need_obj(c);   /* methCall 과 같은 오류 */
+        Node *d2 = NULL; base = gfx_method_find(R.obj, def->name, &d2);
+        if (!base) RT(c, "오브젝트 '%s' 에 귀속된 파일에 메서드 '%s' 이(가) 없습니다", R.obj, def->name);
+        def = d2;
+    } else base = fnEnv(&R, env);
+    Env *fenv = env_new(base); fenv->dc = dc; fenv->tk = out ? NULL : env->tk;
+    for (int i = 0; i < def->nparams && i < n; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(av[i], def->params[i].ty, def->params[i].dims));
+    const char *prevSelf = C.selfNow; if (R.obj) C.selfNow = R.obj;
+    dc->n++;
+    if (out && C.sync++ == 0) { C.syncNode = c; C.syncStart = perf_now(); }
+    int r = seq(&def->body, 0, fenv);
+    dc->n--; if (out) C.sync--; C.selfNow = prevSelf;
+    if (r == S_GOTO) jb_fail(C.gotoFile, C.gotoAt, "goTo(%d): %d번째 줄의 문장을 찾을 수 없습니다 — 지금 있는 블록이나 그 바깥 블록의 문장으로만 갈 수 있습니다 (안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감)", C.gotoLine, C.gotoLine);
+    if (out) {
+        if (r == S_RET) *out = C.ret;
+        else { if (r == S_SEND || r == S_DEAD) C.sig = r; *out = dflt(def->retTy, def->retDims); }
+        C.ret = v_num(0); r = S_OK;
+        fnBind(out, env);
+    } else if (r == S_RET) { v_free(&C.ret); r = S_OK; }
+    env_free(fenv);
     return r;
 }
 static Value callValue(Node *c, Env *env) {
@@ -1812,9 +1891,9 @@ void jb_run(void) {
     for (int i = 0; i < P.nlibs; i++) for (int q = 0; q < P.libs[i]->ast.n; q++) if (P.libs[i]->ast.v[q]->k == N_VAR) exec(P.libs[i]->ast.v[q], LIB_ENVS[i]);
     rt_spawn(mainTask, NULL);
     /* 메인 스레드: 입력 · 내부 틱 (250 tps) · 화면 (60 fps) */
-    double last = perf_now(), nextFrame = perf_now();
+    double last = perf_now(), nextFrame = perf_now(), presMs = 0;
     int flr = getenv("JDH_FRAMELOG") && *getenv("JDH_FRAMELOG"); double fq;
-    if (!getenv("JDH_NOPRIO")) jb_thread_prio(1);   /* (0.10.1) 그리는 (주) 스레드는 조금 높게 */   /* (0.10.1) JDH_FRAMELOG: 그리기 밖 시간 나눔 → RT_FLR */
+    jb_thread_prio(1);   /* (0.10.1) 그리는 (주) 스레드를 높이는 것은 JDH_DRAWPRIO=1 일 때만 — 화면이 vsync 로 기다리지 않으면 (CI · 헤드리스 · 코어 2 개) 스크립트 · 물리 스레드를 굶겨 시간이 크게 튀고 물체가 땅을 뚫음 · 뒤 일 (지형 굽기 · 일꾼) 을 낮추는 것은 그대로 */   /* (0.10.1) JDH_FRAMELOG: 그리기 밖 시간 나눔 → RT_FLR */
     /* JDH_FRAME_STATS=1: 2 초마다 프레임 수 · 틱 · 그리기 (GIL 안) · 내보내기 평균 ms 를 stderr 로 (성능 재기용) */
     int fst = getenv("JDH_FRAME_STATS") != NULL; double fsT = perf_now(), fsTick = 0, fsPaint = 0, fsPres = 0; int fsN = 0;
     for (;;) {
@@ -1836,7 +1915,7 @@ void jb_run(void) {
             double p1 = fst ? perf_now() : 0;
             gil_unlock();
             rt_frame_signal();   /* (0.10.1) 내보내기 (vsync 기다림) 전에 깨움 — run 이 다음 프레임을 계산하는 동안 GPU 는 화면을 냄 */
-            if (rd_is_open() && !fast) rd_present();
+            { double pr0 = perf_now(); if (rd_is_open() && !fast) rd_present(); presMs = perf_now() - pr0; }   /* 내보내기에 걸린 시간 — 1 ms 를 넘으면 vsync 가 실제로 기다린 것 */
             if (fst) { fsPaint += p1 - p0; fsPres += perf_now() - p1; fsN++; }
             if (flr) fq = perf_now();
             rt_frame_settle(fast ? 1.5 : fmax(1, 1000.0 / RT_FPS));   /* 깨운 run 이 한 바퀴 돌 때까지 (최대 한 프레임) */
@@ -1857,7 +1936,7 @@ void jb_run(void) {
         gil_unlock();
         int fastNow = RT_FAST && !RT_PAUSE;
         if (fastNow) rt_fast_settle();   /* (0.9.7a) 빨리 감기: 실제로 기다리지 않음 — 깨운 run 들이 돈 뒤 바로 다음 걸음 */
-        else { double pn = perf_now(), wait = fmin(4 - (pn - now), nextFrame - pn);   /* (0.10.1) 다음 프레임 차례까지만 쉼 — 전에는 내보내기 (vsync) 바로 뒤에도 4 ms 를 쉬어 165 Hz (6 ms) 에서 그리기가 2 ms 만 넘어도 다음 화면 갱신을 놓침 (165 ↔ 82 널뛰기) */
+        else { double pn = perf_now(), wait = presMs > 1 ? fmin(4 - (pn - now), nextFrame - pn) : 4 - (pn - now);   /* vsync 가 실제로 기다렸으면 (빠른 모니터) 다음 프레임 차례까지만 · 아니면 (헤드리스 · vsync 끔) 예전처럼 4 ms — 주 스레드가 쉬지 않고 GIL 을 잡아 스크립트 · 물리 스레드를 굶기지 않게 */   /* (0.10.1) 다음 프레임 차례까지만 쉼 — 전에는 내보내기 (vsync) 바로 뒤에도 4 ms 를 쉬어 165 Hz (6 ms) 에서 그리기가 2 ms 만 넘어도 다음 화면 갱신을 놓침 (165 ↔ 82 널뛰기) */
             if (wait > 0) { if (flr) fq = perf_now(); struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); if (flr) { double sl = perf_now() - fq; RT_FLR[4] += sl; if (sl - wait > RT_FLR[5]) RT_FLR[5] = sl - wait; } } }
         if (flr) fq = perf_now();
         gil_lock(); if (flr) RT_FLR[3] += perf_now() - fq;
@@ -1925,3 +2004,21 @@ __attribute__((export_name("jbw_end"))) void jbw_end(void) {
     rd_quit();
 }
 #endif
+
+/* ---------- (0.10.1) 사용자 정의 타입: 기본값 (처음 쓸 때 한 번 계산 · 다른 타입을 품으면 그것부터) ---------- */
+static void recReady(int ty) {
+    RecType *R = &JB_RECS[ty - TY_REC];
+    if (R->state == 3) return;
+    for (int q = 0; q < R->nf; q++) {
+        RecField *f = &R->f[q];
+        f->dv = f->def ? dcoD(chkd(ev(f->def, NULL), f->def), f->ty, f->dims) : dflt(f->ty, f->dims);
+    }
+    R->state = 3;
+}
+Value rec_new(int ty) {
+    recReady(ty); RecType *R = &JB_RECS[ty - TY_REC];
+    Value r = v_list(0); r.u.l->rec = ty;
+    for (int q = 0; q < R->nf; q++) list_push(r.u.l, v_copy(R->f[q].dv));
+    return r;
+}
+void rec_ready_all(void) { for (int i = 0; i < JB_NREC; i++) recReady(TY_REC + i); }

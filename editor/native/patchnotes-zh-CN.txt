@@ -1,6 +1,16 @@
 0.10.1
 新增
 · 缩短 3D 绘制的 CPU 时间：对象列表未变化时（没有创建 · 删除 · 改变列表的命令），不再每帧重新扫描绘制列表 · 物理候选 · 光源 · 洞穴块 · 文字列表（只改位置 · 角度 · 视角 · 文字的命令保留列表）· 静态网格只检查其中的物体，上一帧隐藏的格子分 4 帧检查 · 预读后面的物体 — 火车示例 3D CPU 约 3.1 → 1.6 ms（2 万个对象）
+· 自定义类型: Type Monster{ var int call hp = 100; … } — 字段 · 默认值 · 用 Monster(…) 创建 · 用 m.hp 读写 · 传递时复制 · 运行前检查类型
+· 函数值: var func(float) float call f = dbl; — 可把函数放入变量 · 参数 · 返回值 · 类型字段 · 库函数 (fx.half) · 方法值 (hero.heal) 也可
+· 匿名函数: func(float x) float { return(x * 3); } — 需要值的地方都可以 · 只用参数和文件变量 (不捕获外部变量)
+· zer.handle("srv", "GET /api/score", 函数) — 每次收到该键的内容时调用函数(m) · 返回文字则用它回答 (代替 receive 循环)
+· zer.serve("srv", "/", "public"): 静态文件 (index.html · ETag · 304 · 打包进 EXE) · zer.cors("srv", "来源"): CORS 策略 (预检由引擎回答)
+· zer.setHeader (Set-Cookie · Location 等) · zer.getHeader · zer.getCookie — 登录会话 · 重定向
+· TLS: 也支持 Let's Encrypt 的 PEM (fullchain.pem · privkey.pem) · 每小时重新读取证书 (无需重启服务器即可更新)
+· zer.stats 新增处理时间 (avgMs · p95Ms · slowMs · slowPath) · 超过 200ms 的请求在服务器控制台显示 ⚠
+· Store: 写入时只追加一行 (大集合也快 · 崩溃最多丢最后一行) · db.itemsRange · keysRange · itemAt · update · flush
+· Dev.: 插件导致 Dev. 崩溃时, 下次打开会关闭该插件并提示
 · JawBreaker Dev.: 打开单个文件 (资源管理器「打开方式」 · jbdev.exe <文件>) 时以纯编辑器打开, 没有项目面板 · 运行 · 检查 · 插件 · 安装后 .jb · .jbl 的「打开方式」列表中加入 JawBreaker Dev. (不更改默认应用)
 · 3D 深度精度: 近裁剪面由固定 0.025 m 改为跟随每帧最近的物体 (最大 1 m) — 远处相差几厘米的重叠面 (车身与窗带等) 不再交替闪烁
 · 3D 场景优化: 2D 绘制阶段不再每帧遍历所有对象 (包括数万棵种植的树), 只收集需要 2D 绘制的对象 — 火车示例每帧 1.5 → 0.14 ms
@@ -74,6 +84,7 @@
 · glm.setGL: 修正水边 · 半透明平面与地形相交处的锯齿线 (逐像素遮挡) · 雾 (oje.setExRender) 逐像素混合 (纹理 · 树叶不再斑驳 · 绘制调用更少) · 远处阔叶树画成多个团块
 · 内置说明书 Terra.jbl · 自动补全
 修复
+· Store (Windows): 保存途中程序退出时可能丢失整个集合文件
 · 3D (obJector) 场景中也可使用 dis. 的画面命令 (setDisplayColor · setVsync · setResol · waitF) — 以前会因 Brothers Burst 错误停止 (创建对象的 2D 命令仍被禁止)
 · FPS: 在画面输出 (vsync) 前唤醒等待帧的执行 (waitF) 并等它跑完一轮 — 修复画面 165 而游戏循环只有 105 的跳帧问题
 · Fluwery 粒子液体 (particle): 表面因每个粒子一个凸起而凹凸不平 → 对场做平滑，表面光滑 (像有表面张力的水 · 静止后几乎平坦) · 薄薄铺开的水被撕裂成很多洞 · 普通绘制中地面以三角形斑点画在水面之上 · 扭曲单元的三角形有时被翻转

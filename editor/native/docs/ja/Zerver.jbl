@@ -25,26 +25,45 @@
 //   ゲーム (クライアント): zer.connect("srv", "ws://192.168.0.5:7000"); あとは上の ask · emit · receive のまま
 //   · APK は zer.connect があればインターネット権限 · ws:// 許可を入れる · https で開いたページは ws:// に接続できない (wss:// が必要)
 //   HTTP: ブラウザ · curl の要求も受ける → m = ["http", 0, パス, [メソッド, 本文, ヘッダー], 要求番号] · zer.reply = 200 · zer.respond("srv", m[5], 404, "なし");
+//   (0.10.1) 応答にヘッダーを付ける · 受けたヘッダーを読む (ログイン · Cookie · リダイレクト)
+//     zer.setHeader("srv", m[5], "Set-Cookie", "sid=" + トークン + "; HttpOnly; Secure; SameSite=Lax; Path=/");   reply · respond の前に (複数回 = 複数行)
+//     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   リダイレクト
+//     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   指定するとエンジンの Content-Type の代わり · Cache-Control なども
+//     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   受けたヘッダーから (なければ "" · 名前は大文字小文字を区別しない)
+//     · Content-Length · Connection · Transfer-Encoding はエンジンが決める · 値に改行は不可 (エラー) · 応答済みの要求なら何もしない
+//     · Cookie は静的ファイルと同じサーバー (zer.serve) で使うと簡単 · 別オリジンのページから Cookie を送るには zer.cors にそのオリジンを書く ("*" では不可)
 //   分担: jaw.setup("chat.jb"); で起動したファイルで zer.receiveFor("srv", "chat") as ("m");  そのキーだけ (種類 · 関数 · 通知 · HTTP パス · [キー, …])
 //   zer.reconnect("srv");   同じアドレスに再接続 (切れた後 · disconnect の後も) · クライアントも zer.receiveFor("srv", "通知") でその通知だけ
+//   zer.handle("srv", "GET /api/score", score);   (0.10.1) そのキー (receiveFor と同じ · [キー, …]) のものを受け取るたびに関数(m) を呼ぶ — 受け取りループをエンジンが代わりに
+//       func string score(compound m){ return("点数 " + hits); }   func(compound) string なら返した文字で答える (HTTP 200 · ask の reply) · func(compound) なら自分で zer.reply · respond
+//       zer.handle("srv", ["open", "close"], func(compound m){ print(m[1] + " " + m[2]); });   無名関数も可 · HTTP パスは zer.route で決めたものだけその名前 (決めないとキーが合わない)
+//       ハンドラーごとに実行ひとつ (run と同じ · 順番にひとつずつ) · 文字を返すハンドラーの中では待つ命令は使えない (すぐ答える) · 切れてもエラーにせず待つ (reconnect すれば続き)
+//       クライアントも: zer.handle("srv", "chat", onChat);  — Web (Lite · HTML) はクライアントの通知だけ (サーバーは EXE)
 //   サーバーが送った { } → [["名前", 値], …] — c["名前"] で取り出し c["名前"] = 値; で変更 (なければ追加) · compound のみ
 //
 // ── 安全なサーバー · 保護 · API パス (EXE) ──
-//   zer.hostTls("srv", 7443, "cert.pfx", "パスワード");   https · wss で開く (Windows · 証明書 .pfx はプロジェクトファイルかディスク) · それ以外は host と同じ
+//   zer.hostTls("srv", 7443, "cert.pfx", "パスワード");   https · wss で開く (EXE · Windows · Linux (OpenSSL) · 証明書はプロジェクトファイルかディスク) · それ以外は host と同じ
+//   zer.hostTls("srv", 443, "fullchain.pem", "privkey.pem");   PEM 証明書 + 秘密鍵 (Let's Encrypt の形式 · 内容で判別)
+//     · ディスクから読んだ証明書は 1 時間ごとに変更を確認し、変わっていれば新しい接続から新しい証明書 (再起動不要 · 読めなければ古いまま)
 //   zer.limit("srv", 1048576, 20);   本文 · メッセージの最大バイト (0 = 既定 16MB) · 送信元ごとの毎秒の新規接続 · 接続ごとの毎秒のメッセージ (0 = 制限なし)
 //   zer.route("srv", "GET /api/score");   受ける HTTP パス (決めると他は 404) · "/api/*" = その下すべて · 受け取ったものの名前 = この文字列 (receiveFor のキー)
+//   zer.serve("srv", "/", "public");   そのフォルダのファイルをそのパスで (0.10.1 · GET · HEAD) — ファイルがあればエンジンがすぐ送る (JB コードの順番を待たない · BAN · route と無関係) · なければ今まで通り receive へ
+//                                · フォルダ/ = フォルダ/index.html · 末尾に / のないフォルダは / を付けて再要求 (301) · ETag → 304 · ドットで始まる名前 (.env など) · .. は拒否
+//                                · プロジェクトフォルダで動かすとディスクから (直すとすぐ反映) · EXE なら EXE 内のファイル · 複数のパスも可 (zer.serve("srv", "/docs", "manual"))
+//   zer.cors("srv", "https://forum.example.com");   そのアドレスの Web ページだけがこのサーバーを読める (Cookie 可 · 複数は空白区切り) · "*" = 誰でも (既定) · "" = オフ (同じアドレスのみ)
+//                                · すべての応答 (静的 · reply · respond · エラー) にエンジンが付ける · 事前確認 (OPTIONS) はエンジンがすぐ応答
 //   zer.every("srv", "tick", 1000);   1 秒ごとに receive に ["timer", 0, "tick", 0, 0] · zer.after("srv", "save", 5000); 5 秒後に 1 回 · zer.stopTimer("srv", "tick");
 //                                · 同じ名前は置き換え · 10ms 以上 · サーバーごとに 256 個 · 遅れても 1 回だけ (まとめて何回も入れない) · 分担: zer.receiveFor("srv", "timer") を使うファイル
 //
 // ── サーバー設定 serverSettings.json · サーバーデータ (モニター) ──
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
-//     host "127.0.0.1" = この PC のみ · maxPacket = パケット (HTTP 本文 · メッセージ) の最大バイト (0 = 16MB) · perSec = 送信元ごとの毎秒の新規接続 · 接続ごとの毎秒のメッセージ · maxClients = 同時接続 · pfx = https · wss
+//     host "127.0.0.1" = この PC のみ · maxPacket = パケット (HTTP 本文 · メッセージ) の最大バイト (0 = 16MB) · perSec = 送信元ごとの毎秒の新規接続 · 接続ごとの毎秒のメッセージ · maxClients = 同時接続 · pfx (+ password) または cert + key (PEM) = https · wss
 //     upnp = true: PortBreaker — 起動時にルーターのポートを開き (UPnP · 2時間 · 動作中は更新) 終了時に閉じる (EXE のみ · キャリア NAT · 二重ルーターでは不可 · 診断 = jdh port · Dev. ☰ 「ポート開放」)
-//     jb · node · python · php サーバーがすべて読む (node · python · php は sdk/bridge の serve() · pfx は jb · node のみ)
+//     jb · node · python · php サーバーがすべて読む (node · python · php は sdk/bridge の serve() · pfx · cert は jb · node のみ)
 //   zer.start("srv");   serverSettings.json のとおりにサーバーを開く (EXE のみ) · zer.host · hostTls も port · pfx 以外の保護設定はこのファイルに従う
 //   式 (dis でモニターを自分で描くとき): zer.clients("srv") 接続数 · zer.ping("srv") 平均ピン ms · zer.ping("srv", 接続番号) その接続 (-1 = まだ不明 · 2 秒ごとに測る)
 //     zer.conns("srv") → [[接続番号, "送信元", ピン, "id"], …] · zer.stats("srv") → [["名前", 値], …] — s["clients"] · s["maxClients"] · s["maxPacket"] · s["perSec"] · s["ping"]
-//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients で拒否) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"]
+//       · s["received"] · s["sent"] · s["http"] · s["blocked"] (maxClients で拒否) · s["static"] (zer.serve が送ったファイル) · s["queued"] · s["uptime"] (秒) · s["port"] · s["tls"] · s["tlsReloads"] (証明書を読み直した回数) · s["avgMs"] · s["p95Ms"] (直近 1024 件の平均 · 95% がこの時間内に応答 · ms · 受信から応答まで) · s["slowMs"] · s["slowPath"] (最も遅かったもの · 200ms を超えるとコンソールに ⚠)
 //     · モニター: jaw.setup("monitor.jb"); で起動したファイルで jaw.wait(500) ごとに読み dis で描く (zer.receive が待つ間も動く)
 //
 // ── サーバーコンソール · キック · BAN (EXE · server.bat のウィンドウ · node · python · php ヘルパーも) ──

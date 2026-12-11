@@ -138,6 +138,47 @@
 //       party.add(["妙蛙种子", 45, [3, 3]]);   party[1] = ["雷丘", 60, [0, 0]];   party[1][2] = party[1][2] - 10;
 //       var compound call bag = [];         [] = 空列表 · compound
 //
+// ── 自定义类型 (Type · 0.10.1) ──
+//   Type Vec{ var float call x; var float call y; }          字段写作 var 类型 call 名称; (默认值: = 值)
+//   Type Monster{
+//       var string call name = "slime";   var int call hp = 30;
+//       var Vec call pos = Vec(1.5, 2);   var list call tags = ["a"];   var compound call bag = [];
+//   }
+//   var Monster call m;                 每个字段取默认值 (未写则为 0 / "" / [] / 0 矩阵 / 该类型的默认值)
+//   var Monster call o = Monster("orc", 80);   按字段顺序 · 不足的取默认值 · Monster() = 全部默认值
+//   o.hp = o.hp - 5;   o.pos.x = 10;   o.tags[2] = "boss";   print("%o.name%");
+//   · 类型名在整个项目中唯一 · 在任何 .jb · .jbl 中创建都可在所有文件中使用 (建议以大写字母开头)
+//   · 字段名 · 类型在运行前检查 (o.hpp · o.hp = "x" 会显示红线) · 字段默认值只能用数字 · 文字 · [ ] · 计算 · 创建其他类型
+//   · 按值复制 — var Monster call b = o; 之后修改 b 不影响 o · 传入函数 · 从函数返回时也复制
+//       func Monster hurt(Monster m, int d){ m.hp = m.hp - d; return(m); }      o = hurt(o, 15);
+//   · ==  != 比较所有字段 · print · "" + o → Monster{name: "orc", hp: 80, …}
+//   · 不能放进列表(list) → 放进 compound (var compound call ms = [m, o];)
+//       取出时用类型变量接收: var Monster call b = ms[2];   (不能直接写 ms[2].name — 运行时才知道类型)
+//   · JSON: toJson(o) → {"name":"orc","hp":80,…} · Monster(fromJson("…")) 传入 compound 时按字段名填充 (缺少的字段取默认值)
+//   · data · Store (db.set / db.get) · 网络传输时也以带字段名的 JSON 往来
+//   · 类型不能以自身作为字段 (Type Node{ var Node call next; } 会报错) — 多个请用 compound 字段
+//
+// ── 函数值 (func 类型 · 0.10.1) ──
+//   func float dbl(float x){ return(x * 2); }
+//   var func(float) float call f = dbl;      函数类型 = func(参数类型, …) 返回类型 (只写类型 · 不写名字)
+//   f(3);   var float call y = f(3) * 2;     通过变量调用 — 语句 · 表达式 (在表达式中与普通函数一样不能使用等待命令)
+//   var func(string) call h = noop;         不返回值时省略返回类型 (不能在表达式中调用)
+//   func float twice(func(float) float g, float x){ return(g(g(x))); }       twice(dbl, 3) → 12
+//   func func(float) float pick(bit big){ if [big]{ return(sq); } return(dbl); }    返回函数的函数
+//   · 可以放入的: 有名字的 func (本文件 · jaw.extends 的父文件 · 库函数 fx.half) · 方法值 (对象id.函数) · 匿名函数 — 没有捕获外部变量的函数 (闭包)
+//   · 参数 · 返回类型必须完全相同 (运行前检查) · 声明时必须放入函数 (没有空的函数值)
+//   · .jb 的函数在创建该值的文件 (对象) 的变量上运行 · 库函数在该库的变量上运行 (与直接调用相同)
+//   · 作为类型字段: Type Button{ var func(string) call onClick = noop; }   (必须有默认的函数名)
+//       调用时先放入变量: var func(string) call h = b.onClick; h("a");   (不能直接 b.onClick("a"))
+//   · ==  != 判断是否同一个函数 · print · "" + f → <func dbl(float) float>
+//   · 指向代码而不是数据 — 不能放入列表 · compound · data · toJson · Store · 网络 · as (带函数字段的类型也一样)
+//   · 不能作为 public 变量 · 函数类型变量不能与函数同名 (否则 f(…) 调用的是哪个不清楚)
+//   · 方法值: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (调用时在该对象的文件 · 变量上运行 · 对象已不存在则运行错误)
+//   · 匿名函数: func(类型 名称, …) 返回类型 { … }   需要值的地方都可以 — 传递 · 变量 · 类型字段只能用有名字的函数
+//       var func(float) float call tri = func(float x) float { return(x * 3); };     apply(func(float x) float { return(x + 1); }, 2)
+//       内部只能用参数和文件变量 (最上层 var) — 使用 run · 函数中的外部变量会在运行前报错 (需要值时作为参数传入) · print → <func(float) float>
+//   · 直接挂到服务器路由: zer.handle("srv", "GET /api/score", score);  — 见 Zerver 说明
+//
 // ── data (原样的字节) ─────────────────
 //   var data call d = 值;          什么都能放进来、也能放进任何变量的“数据” (一组字节)
 //                                · 数字 → 8 字节浮点数 · 字符串 → UTF-8 · 矩阵 · 列表 · compound → JSON 文字
