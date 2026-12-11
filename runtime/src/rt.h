@@ -375,6 +375,7 @@ int gfx_dis_on(void);
 /* ---------- 화면 (render.c) ---------- */
 int rd_open(void);
 int rd_is_open(void);
+int rd_fast_vsync(void);
 void rd_set_bg(const char *hex);
 void rd_set_vsync(int on);   /* (0.10.1) setVsync */
 void rd_size(double *w, double *h);        /* 화면 단위 (기본 = 논리 픽셀 · dis.setResol 이면 짧은 쪽 n) */
