@@ -9,6 +9,7 @@
 //   · Depth buffer — objects that go into each other · overlapping faces are drawn front-to-back per pixel (the original drawing sorts whole triangles, far ones first)
 //   · Perspective-correct textures — textures do not bend even without splitting triangles (fewer triangles)
 //   · OpenGL 3.3 core (after 0.10.0b): 2D (UI · text · images) and the PageJaw game box are batched in the same GPU context — the picture is the same as the original drawing · shaders are GLSL 330 (the same form as macOS · web)
+//   · opaque models whose shape does not change are uploaded to the GPU once and transformed · lit there (same picture · faster with many models) · floors use the depth buffer (the part of an object sunk into a floor is hidden)
 //   · without 3.3 core, the older GPU path (compatibility GL · 3D only) · without that, the original drawing · SteamFunk gas is drawn as before
 //   · oje.setAntiAliasing is not used with GPU drawing yet
 //

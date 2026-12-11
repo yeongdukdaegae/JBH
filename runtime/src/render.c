@@ -10,6 +10,8 @@
 #include <SDL.h>
 #ifndef JB_WASM
 #include "gl3.h"   /* GLManager: OpenGL 3.3 코어 그리기 — GR_ON 이면 아래의 SDL 그리기 함수가 gl3.c 로 */
+#else
+#define GR_ON 0
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -1087,6 +1089,12 @@ struct Obj *rd_pick3d(double ux, double uy, struct Obj **model) {   /* 화면 �
         if (neg && pos) continue;
         if (!best || t->lay > best->lay || (t->lay == best->lay && t->depth < best->depth)) best = t;
     }
+#ifndef JB_WASM
+    {   /* (GL 2단계) GPU 로 그린 모델: 물을 때만 그 프레임의 변환으로 삼각형을 계산 (render3dIn 의 Hit3 와 같은 규칙 · 층 0) */
+        extern int rd_pick3d_gpu(double px, double py, Hit3 *out);
+        static Hit3 g; if (rd_pick3d_gpu(px, py, &g) && (!best || g.lay > best->lay || (g.lay == best->lay && g.depth < best->depth))) best = &g;
+    }
+#endif
     if (model) *model = best ? best->model : NULL;
     return best ? best->face : NULL;
 }
@@ -1747,6 +1755,138 @@ static int glInit(void) {
     rt_sys("GLManager: 3D 를 GPU 로 그립니다 (OpenGL %s · %s)", ver, (const char *)G.GetString(GL_RENDERER));
     return 1;
 }
+/* ---------- (GL 2단계 · docs/design/gl3.md) 메쉬를 GPU 에 한 번만 — 변환 · 투영 · 빛을 셰이더로 ----------
+ *   GL 3.3 코어 (GR_ON) 에서 「모양이 바뀌지 않는 불투명 모델」 만: 말랑한 몸 · setBlob · 반투명 · 안개 (setExRender) · 그리기 범위 (setRenderMode) 는 CPU 그대로
+ *   GPU 모드에서는 바닥 층 (깊이 버퍼가 없던 때의 보완) 을 쓰지 않고 깊이 버퍼로 그림 · 누르기 (rd_pick3d) 는 물을 때만 그 모델을 CPU 로 계산 */
+#ifndef JB_WASM
+typedef struct { const Model3 *md; const void *v, *p; int nv, np; unsigned long long h; unsigned id; int *first, *count; double (*pc)[3]; long last; } GMC;
+static GMC *GMCT; static int nGMC;
+static unsigned long long gmHash(const Model3 *md) {   /* 같은 자리에 다른 모델이 생겨도 알아보게 — 꼭짓점 · 삼각형을 띄엄띄엄 (64 개씩) */
+    unsigned long long h = 1469598103934665603ULL;
+    #define HM(x) do { unsigned long long q_ = (unsigned long long)(x); h ^= q_; h *= 1099511628211ULL; } while (0)
+    HM(md->nv); HM(md->np); HM((size_t)md->v); HM((size_t)md->p);
+    int st = md->nv > 64 ? md->nv / 64 : 1;
+    for (int k = 0; k < md->nv; k += st) { double d[3]; memcpy(d, md->v[k], sizeof d); unsigned long long b[3]; memcpy(b, d, sizeof b); HM(b[0]); HM(b[1]); HM(b[2]); }
+    for (int pi = 0; pi < md->np; pi++) { const Part3 *pt = &md->p[pi]; HM(pt->ntri); HM((size_t)pt->t); HM((size_t)pt->uv); HM((size_t)pt->nrm);
+        int s2 = pt->ntri > 64 ? pt->ntri / 64 : 1; for (int t = 0; t < pt->ntri; t += s2) { HM(pt->t[t][0]); HM(pt->t[t][1]); HM(pt->t[t][2]); } }
+    #undef HM
+    return h;
+}
+static void gmFree(GMC *c) { gl3_mesh_del(c->id); free(c->first); free(c->count); free(c->pc); memset(c, 0, sizeof *c); }
+static GMC *gmGet(const Model3 *md) {
+    unsigned long long h = gmHash(md); GMC *c = NULL;
+    for (int i = 0; i < nGMC; i++) if (GMCT[i].md == md) { c = &GMCT[i]; break; }
+    if (c && c->h == h) { c->last = RT_FRAME; return c; }
+    if (c) gmFree(c);
+    else {
+        for (int i = 0; i < nGMC && !c; i++) if (!GMCT[i].md || RT_FRAME - GMCT[i].last > 600) { if (GMCT[i].md) gmFree(&GMCT[i]); c = &GMCT[i]; }   /* 600 프레임 넘게 안 쓴 것은 비움 */
+        if (!c) { GMCT = jb_realloc(GMCT, sizeof(GMC) * (nGMC + 1)); c = &GMCT[nGMC++]; memset(c, 0, sizeof *c); }
+    }
+    int nt = 0; for (int pi = 0; pi < md->np; pi++) nt += md->p[pi].ntri;
+    float *D = malloc(sizeof(float) * 11 * 3 * (size_t)(nt ? nt : 1)); if (!D) return NULL;
+    c->first = jb_alloc(sizeof(int) * (md->np + 1)); c->count = jb_alloc(sizeof(int) * (md->np + 1)); c->pc = jb_alloc(sizeof(double) * 3 * (md->np + 1));
+    int o = 0;
+    for (int pi = 0; pi < md->np; pi++) {
+        const Part3 *pt = &md->p[pi]; c->first[pi] = o / 11; c->count[pi] = pt->ntri * 3;
+        double pc[3] = {0, 0, 0};
+        for (int ti = 0; ti < pt->ntri; ti++) {
+            const double *A = md->v[pt->t[ti][0]], *B = md->v[pt->t[ti][1]], *C = md->v[pt->t[ti][2]];
+            double e1[3] = {B[0] - A[0], B[1] - A[1], B[2] - A[2]}, e2[3] = {C[0] - A[0], C[1] - A[1], C[2] - A[2]}, fn[3]; cross3(e1, e2, fn);
+            const float *uv = pt->uv ? pt->uv[ti] : NULL; double ku = 0, kv = 0;
+            if (uv) { ku = floor(fmin(uv[0], fmin(uv[2], uv[4])) + 1e-6); kv = floor(fmin(uv[1], fmin(uv[3], uv[5])) + 1e-6); }   /* 반복하는 UV: render3dIn 과 같게 0 ~ 1 칸으로 */
+            for (int q = 0; q < 3; q++) {
+                const double *V = md->v[pt->t[ti][q]]; float *w = &D[o]; o += 11;
+                for (int a = 0; a < 3; a++) { w[a] = (float)V[a]; w[3 + a] = (float)fn[a]; w[6 + a] = pt->nrm ? pt->nrm[ti][q * 3 + a] : (float)fn[a]; pc[a] += V[a]; }
+                w[9] = uv ? (float)fmax(0, fmin(1, uv[q * 2] - ku)) : 0; w[10] = uv ? (float)fmax(0, fmin(1, uv[q * 2 + 1] - kv)) : 0;
+            }
+        }
+        for (int a = 0; a < 3; a++) c->pc[pi][a] = pt->ntri ? pc[a] / (3.0 * pt->ntri) : 0;
+    }
+    c->id = gl3_mesh_new(D, o / 11); free(D);
+    if (!c->id) { gmFree(c); return NULL; }
+    c->md = md; c->v = md->v; c->p = md->p; c->nv = md->nv; c->np = md->np; c->h = h; c->last = RT_FRAME;
+    return c;
+}
+typedef struct { unsigned id; int first, count; SDL_Texture *t; Gl3Draw d; } GDraw;
+static GDraw *GDL; static int nGDL, capGDL; static Gl3Cam GCAM; static double GZMAX;
+typedef struct { Obj *o; const Model3 *md; XF3 xf; int mirror; } GPick;   /* 누르기: 이 프레임에 GPU 로 그린 모델 */
+static GPick *GPK; static int nGPK, capGPK;
+static void xfPt(const XF3 *x, const double *v, double *w) {   /* 크기 → Z → X → Y → 위치 (render3dIn 과 같은 차례) */
+    double X = v[0] * x->s[0], Y = v[1] * x->s[1], Z = v[2] * x->s[2], t;
+    t = X * x->cz - Y * x->sz; Y = X * x->sz + Y * x->cz; X = t;
+    t = Y * x->cx - Z * x->sx; Z = Y * x->sx + Z * x->cx; Y = t;
+    t = X * x->cy + Z * x->sy; Z = -X * x->sy + Z * x->cy; X = t;
+    w[0] = X + x->P[0]; w[1] = Y + x->P[1]; w[2] = Z + x->P[2];
+}
+static void xfRot(const XF3 *x, double *v) { XF3 r = *x; r.s[0] = r.s[1] = r.s[2] = 1; r.P[0] = r.P[1] = r.P[2] = 0; double o[3]; xfPt(&r, v, o); memcpy(v, o, sizeof o); }
+/* 이 모델을 GPU 로 그릴 수 있으면 그리기 목록에 넣고 1 */
+static int gpuModel(Obj *o, M3 *m, const Model3 *md, const XF3 *xf, int mirror, Obj **LO, int nLO) {
+    if (o->alpha >= 0 && o->alpha != 255) return 0;
+    for (int pi = 0; pi < md->np; pi++) {
+        Obj *fo = pi < m->nf ? gfx_obj(m->fids[pi]) : NULL;
+        if (fo && (fo->off || fo->alpha == 0)) continue;
+        if (fo && fo->alpha >= 0 && fo->alpha != 255) return 0;
+    }
+    GMC *c = gmGet(md); if (!c) return 0;
+    if (md->rad <= 0) { double rr = 1e-9; for (int k = 0; k < md->nv; k++) rr = fmax(rr, sqrt(dot3(md->v[k], md->v[k]))); ((Model3 *)md)->rad = rr; }   /* 먼 면 (깊이) 을 정할 둘레 구 */
+    float rs[9], nm[9];
+    for (int j = 0; j < 3; j++) {   /* 열 j = 축 j 를 보낸 곳 */
+        double e[3] = {j == 0, j == 1, j == 2}, w[3]; XF3 z = *xf; z.P[0] = z.P[1] = z.P[2] = 0; xfPt(&z, e, w);
+        for (int a = 0; a < 3; a++) rs[j * 3 + a] = (float)w[a];
+        double n[3] = {e[0] / (fabs(xf->s[0]) > 1e-12 ? xf->s[0] : 1e-12), e[1] / (fabs(xf->s[1]) > 1e-12 ? xf->s[1] : 1e-12), e[2] / (fabs(xf->s[2]) > 1e-12 ? xf->s[2] : 1e-12)};
+        xfRot(xf, n); for (int a = 0; a < 3; a++) nm[j * 3 + a] = (float)n[a];
+    }
+    int skip = -1; for (int L = 0; L < nLO; L++) if (LO[L] == o) skip = L;
+    for (int pi = 0; pi < md->np; pi++) {
+        Part3 *pt = &md->p[pi]; Obj *fo = pi < m->nf ? gfx_obj(m->fids[pi]) : NULL;
+        if (fo && (fo->off || fo->alpha == 0)) continue;
+        if (!pt->ntri) continue;
+        if (nGDL == capGDL) { capGDL = capGDL ? capGDL * 2 : 256; GDL = jb_realloc(GDL, sizeof(GDraw) * capGDL); }
+        GDraw *g = &GDL[nGDL++]; memset(g, 0, sizeof *g);
+        g->id = c->id; g->first = c->first[pi]; g->count = c->count[pi];
+        const char *hex = fo ? fo->color : pt->color[0] ? pt->color : o->color; int r, gg, b; hexRGB(hex, &r, &gg, &b);
+        double gk = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glow : m->glow; const double *gc = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glowC : m->glowC;
+        double uvm[8]; SDL_Texture *tex = faceTex(fo, uvm); if (!pt->uv) tex = NULL;
+        Gl3Draw *d = &g->d; memcpy(d->rs, rs, sizeof rs); memcpy(d->nm, nm, sizeof nm);
+        for (int a = 0; a < 3; a++) { d->pos[a] = (float)xf->P[a]; d->glow[a] = (float)(255 * gk * gc[a]); }
+        d->col[0] = (float)r; d->col[1] = (float)gg; d->col[2] = (float)b; d->al = 1;
+        double pcw[3]; xfPt(xf, c->pc[pi], pcw); for (int a = 0; a < 3; a++) d->pc[a] = (float)pcw[a];
+        d->smooth = m->smo > 0 && pt->nrm; d->skip = skip; d->mirror = mirror;
+        if (tex) { for (int a = 0; a < 4; a++) d->uv0[a] = (float)uvm[a]; d->uv1[0] = (float)uvm[4]; d->uv1[1] = (float)uvm[5]; d->uv1[2] = (float)uvm[6]; d->uv1[3] = (float)uvm[7]; }
+        else { d->uv0[2] = d->uv0[3] = 1; d->uv1[2] = d->uv1[3] = 1; }
+        g->t = tex;
+        if (tex) { SDL_SetTextureColorMod(tex, 255, 255, 255); SDL_SetTextureAlphaMod(tex, 255); }
+    }
+    { double R = (md->rad > 0 ? md->rad : 1) * fmax(fabs(xf->s[0]), fmax(fabs(xf->s[1]), fabs(xf->s[2]))), d[3] = {xf->P[0] - C3E[0], xf->P[1] - C3E[1], xf->P[2] - C3E[2]}; GZMAX = fmax(GZMAX, dot3(d, C3F) + R); }
+    if (nGPK == capGPK) { capGPK = capGPK ? capGPK * 2 : 64; GPK = jb_realloc(GPK, sizeof(GPick) * capGPK); }
+    GPK[nGPK].o = o; GPK[nGPK].md = md; GPK[nGPK].xf = *xf; GPK[nGPK].mirror = mirror; nGPK++;
+    return 1;
+}
+int rd_pick3d_gpu(double px, double py, Hit3 *out) {   /* 가장 앞의 면 (없으면 0) */
+    int found = 0;
+    for (int i = 0; i < nGPK; i++) {
+        GPick *g = &GPK[i]; const Model3 *md = g->md; M3 *m = g->o->m3; if (!m) continue;
+        for (int pi = 0; pi < md->np; pi++) {
+            Part3 *pt = &md->p[pi]; Obj *fo = pi < m->nf ? gfx_obj(m->fids[pi]) : NULL;
+            if (fo && (fo->off || fo->alpha == 0)) continue;
+            for (int ti = 0; ti < pt->ntri; ti++) {
+                int ix[3] = {pt->t[ti][0], pt->t[ti][1], pt->t[ti][2]}; if (g->mirror) { int q = ix[1]; ix[1] = ix[2]; ix[2] = q; }
+                double W[3][3], Cm[3][3];
+                for (int q = 0; q < 3; q++) { xfPt(&g->xf, md->v[ix[q]], W[q]); double d[3] = {W[q][0] - C3E[0], W[q][1] - C3E[1], W[q][2] - C3E[2]}; Cm[q][0] = dot3(d, C3R); Cm[q][1] = dot3(d, C3U); Cm[q][2] = dot3(d, C3F); }
+                double e1[3] = {W[1][0] - W[0][0], W[1][1] - W[0][1], W[1][2] - W[0][2]}, e2[3] = {W[2][0] - W[0][0], W[2][1] - W[0][1], W[2][2] - W[0][2]}, nn[3], toE[3] = {C3E[0] - W[0][0], C3E[1] - W[0][1], C3E[2] - W[0][2]};
+                cross3(e1, e2, nn); if (dot3(nn, toE) <= 0) continue;   /* 뒷면 */
+                if (!(Cm[0][2] > NEAR3 && Cm[1][2] > NEAR3 && Cm[2][2] > NEAR3)) continue;
+                float x[3], y[3]; for (int q = 0; q < 3; q++) { x[q] = (float)(C3W / 2 + C3f * Cm[q][0] / Cm[q][2]); y[q] = (float)(C3H / 2 - C3f * Cm[q][1] / Cm[q][2]); }
+                double d1 = (px - x[1]) * (y[0] - y[1]) - (x[0] - x[1]) * (py - y[1]), d2 = (px - x[2]) * (y[1] - y[2]) - (x[1] - x[2]) * (py - y[2]), d3 = (px - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (py - y[0]);
+                int neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0; if (neg && pos) continue;
+                float depth = (float)((Cm[0][2] + Cm[1][2] + Cm[2][2]) / 3);
+                if (!found || depth < out->depth) { found = 1; out->face = fo; out->model = g->o; memcpy(out->x, x, sizeof x); memcpy(out->y, y, sizeof y); out->depth = depth; out->lay = 0; out->ymax = (float)fmax(W[0][1], fmax(W[1][1], W[2][1])); }
+            }
+        }
+    }
+    return found;
+}
+#endif
 typedef struct { float x, y, z; Uint8 c[4]; float u, v; } GLV;
 /* T3B (층 → 먼 것부터 정렬된 T3O 차례) 를 GL 로: 층이 바뀌면 깊이를 지움 (바닥 층은 원래처럼 그 위의 것보다 먼저) · 불투명은 깊이를 씀 · 반투명은 깊이 검사만 */
 static void glDraw3(void) {
@@ -1755,9 +1895,15 @@ static void glDraw3(void) {
     float zmax = 1;
     for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[T3O[i]]; GLV *o = &VB[i * 3]; for (int k = 0; k < 3; k++) { o[k].x = T->v[k].position.x; o[k].y = T->v[k].position.y; o[k].z = T->cz[k]; memcpy(o[k].c, &T->v[k].color, 4); o[k].u = T->v[k].tex_coord.x; o[k].v = T->v[k].tex_coord.y; if (T->cz[k] > zmax) zmax = T->cz[k]; } }
     if (GR_ON) {   /* OpenGL 3.3 코어 (gl3.c) — 같은 묶음 · 같은 층 규칙 */
+        if (GZMAX > zmax) zmax = (float)GZMAX;
         double n = NEAR3 * 0.5, f = zmax * 1.05 + 1;
         gl3_draw3_begin(VB, n3, (int)C3W, (int)C3H, (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n)));
         int lay = 0x7fffffff;
+        if (nGDL) {   /* (2단계) GPU 메쉬 (불투명) 를 먼저 — 그 뒤 CPU 삼각형은 같은 깊이 버퍼에 (기체 층만 깊이를 지움) */
+            gl3_draw3_batch(NULL, 0, 0, 1, 1);
+            for (int i = 0; i < nGDL; i++) gl3_mesh_draw(GDL[i].id, GDL[i].first, GDL[i].count, GDL[i].t, &GCAM, &GDL[i].d);
+            lay = 0;
+        }
         for (int i = 0; i < nT3B; ) {
             const Tri3 *T0 = &T3B[T3O[i]]; SDL_Texture *t = T0->t; int L = T0->lay;
             int op = T0->v[0].color.a == 255 && T0->v[1].color.a == 255 && T0->v[2].color.a == 255 && L != 0x30000000;
@@ -1825,6 +1971,14 @@ static void render3dIn(DrawList *dl) {
     /* (0.9.3) 광원 오브젝트 (oje.setObjLight) — 점광 · 세기 × 색 × max(0, n·l) / (1 + (d/4)²) · 자기 자신은 비추지 않음 */
     Obj *LO[16]; int nLO = 0;
     for (int i = 0; i < dl->n && nLO < 16; i++) { Obj *o = dl->v[i]; if (o->kind == OK_M3D && o->m3 && o->m3->lightK > 0 && !o->off) LO[nLO++] = o; }
+#ifndef JB_WASM
+    nGDL = 0; nGPK = 0; GZMAX = 0;
+    if (GR_ON) {   /* GPU 메쉬의 카메라 · 빛 (CPU 계산과 같은 값) */
+        for (int a = 0; a < 3; a++) { GCAM.eye[a] = (float)C3E[a]; GCAM.r[a] = (float)C3R[a]; GCAM.u[a] = (float)C3U[a]; GCAM.f[a] = (float)C3F[a]; GCAM.light[a] = (float)CAM3.light[a]; }
+        GCAM.foc = (float)C3f; GCAM.amb = (float)CAM3.amb; GCAM.nl = nLO;
+        for (int L = 0; L < nLO; L++) { Obj *lo = LO[L]; GCAM.lp[L][0] = (float)lo->pos[0]; GCAM.lp[L][1] = (float)lo->pos[1]; GCAM.lp[L][2] = (float)lo->m3->z; for (int a = 0; a < 3; a++) GCAM.lc[L][a] = (float)(lo->m3->lightK * lo->m3->lightC[a]); }
+    }
+#endif
     int nGasQ = 0;
     for (int i = 0; i < dl->n; i++) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
@@ -1858,6 +2012,12 @@ static void render3dIn(DrawList *dl) {
         int *VC = sf && sf->comp ? VCB : NULL;   /* 갈라진 소프트바디: 꼭짓점마다 조각 → 두 조각에 걸친 삼각형은 그 가운데의 조각으로 꼭짓점을 다시 셈 (금이 생기지 않게) */
         XF3 xf = {{s[0], s[1], s[2]}, {P_[0], P_[1], P_[2]}, cos(m->rot[0] * D2R), sin(m->rot[0] * D2R), cos(m->rot[1] * D2R), sin(m->rot[1] * D2R), cos(m->rot[2] * D2R), sin(m->rot[2] * D2R)};
         double Wx[3][3], Cx[3][3];
+#ifndef JB_WASM
+        if (GR_ON && !sf && !md->relive && !OJE_RMODE && !(OJE_EXR > 0) && !getenv("JDH_GL_CPU3D")) {   /* (GL 2단계) GPU 에 둔 메쉬로 — 꼭짓점 · 삼각형 계산 없이 */
+            int mir = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);
+            if (gpuModel(o, m, md, &xf, mir, LO, nLO)) continue;
+        }
+#endif
         for (int k = 0; k < md->nv; k++) {   /* 크기 → Z → X → Y 로 돌림 → 위치 */
             double x = md->v[k][0], y = md->v[k][1], z = md->v[k][2], t;
             if (sf) { double q[3] = {(x - sf->lo[0]) / sf->ext[0], (y - sf->lo[1]) / sf->ext[1], (z - sf->lo[2]) / sf->ext[2]}, d[3]; if (VC) { VC[k] = soft_comp(sf, q); soft_at_c(sf, q, VC[k], d); } else soft_at(sf, q, d); x += d[0] * sf->ext[0]; y += d[1] * sf->ext[1]; z += d[2] * sf->ext[2]; }
@@ -1872,7 +2032,7 @@ static void render3dIn(DrawList *dl) {
         int mirror = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);   /* 크기가 음수인 축이 홀수면 앞뒤가 뒤집힘 */
         /* 바닥: 꼭짓점이 모두 같은 높이인 모델 (setPlane · 평평한 메쉬) 을 눈이 위에서 볼 때 — 깊이 버퍼가 없으므로 바닥은 그 위의 것보다 먼저 그림 (닿은 물체 아랫부분이 가려지지 않게) */
         T3_GROUND = -1;
-        if (md->nv >= 3) {
+        if (!GR_ON && md->nv >= 3) {   /* GPU (3.3 코어) 는 깊이 버퍼로 — 바닥 층을 쓰지 않음 */
             double y0 = W[0][1], y1 = y0, x0 = W[0][0], x1 = x0, z0 = W[0][2], z1 = z0;
             for (int k = 1; k < md->nv; k++) { y0 = fmin(y0, W[k][1]); y1 = fmax(y1, W[k][1]); x0 = fmin(x0, W[k][0]); x1 = fmax(x1, W[k][0]); z0 = fmin(z0, W[k][2]); z1 = fmax(z1, W[k][2]); }
             /* (0.9.8) 얇은 판 (setCube 바닥 · 납작한 그림자 원판) 도 바닥 — 두께가 가로 · 깊이의 2% 이하 · 0.25 이하면 윗면 높이 (y1) 의 바닥으로 */
@@ -1977,7 +2137,11 @@ static void render3dIn(DrawList *dl) {
         }
         if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
     }
+#ifndef JB_WASM
+    if (!nT3B && !nGDL) { if (nGasQ) gasPass(dl); return; }
+#else
     if (!nT3B) { if (nGasQ) gasPass(dl); return; }
+#endif
     if (nG3) {   /* 층: 바닥 높이를 낮은 것부터 h1 < h2 … — 바닥 k 는 2k + 1 · 그 밖의 삼각형은 2 × (꼭대기가 위에 있는 바닥 수) — 같은 층 안에서만 먼 것부터 */
         int ord[64]; for (int k = 0; k < nG3; k++) ord[k] = k;
         for (int a = 1; a < nG3; a++) for (int b = a; b > 0 && G3[ord[b - 1]] > G3[ord[b]]; b--) { int q = ord[b]; ord[b] = ord[b - 1]; ord[b - 1] = q; }
@@ -1996,7 +2160,11 @@ static void render3dIn(DrawList *dl) {
             T->lay = 2 * n;
         }
     } else { for (int i = 0; i < nT3B; i++) T3B[i].lay = T3B[i].lay == -2 ? 0x30000000 : 0; for (int i = 0; i < nH3; i++) H3[i].lay = 0; }
+#ifndef JB_WASM
+    if (getenv("JDH_3D_STATS")) fprintf(stderr, "3D %d · GPU 메쉬 %d\n", nT3B, nGDL);
+#else
     if (getenv("JDH_3D_STATS")) fprintf(stderr, "3D %d\n", nT3B);
+#endif
     triSort();   /* 층 → 깊이 (먼 것 먼저) → 넣은 차례 · 기수 정렬 (88 바이트 구조체 qsort 가 그리기의 절반이었음) */
     if (GLON) { glDraw3(); if (nGasQ) gasPass(dl); return; }
     static SDL_Vertex *VB; static int *IB; static int capVB;

@@ -14,7 +14,18 @@ SDL_Window *gl3_open(const char *title, int w, int h, Uint32 flags, SDL_Renderer
 void gl3_draw3_begin(const void *vb, int n, int w, int h, float pj0, float pj1);
 void gl3_draw3_batch(SDL_Texture *t, int first, int count, int clearDepth, int depthWrite);
 void gl3_draw3_end(void);
-const char *gl3_info(void);   /* "OpenGL 3.3 … · 그래픽 카드" */
+const char *gl3_info(void);
+/* (2단계) 메쉬를 GPU 에 한 번만: 꼭짓점 = 11 float { 모델 위치 3 · 면 법선 3 · 꼭짓점 법선 3 · UV 2 } (삼각형마다 셋) */
+unsigned gl3_mesh_new(const float *data, int nverts);
+void gl3_mesh_del(unsigned id);
+typedef struct {   /* 오브젝트 · 부분 하나 — render.c 의 CPU 빛 계산과 같은 값 */
+    float rs[9], nm[9], pos[3];   /* 세계 = rs · 모델 + pos (열 우선) · nm = 법선 (회전 · 크기의 역) */
+    float col[3], glow[3], al;    /* 바탕색 (0 ~ 255) · 발광 (255 × 세기 × 색) · 투명도 (0 ~ 1) */
+    float pc[3]; int smooth, skip, mirror;   /* pc = 부분 가운데 (점광원을 잼 · 평평) · skip = 빼는 광원 (자기 자신 · -1) · mirror = 앞뒤가 뒤집힘 */
+    float uv0[4], uv1[4];         /* faceTex 의 uvm: (x, y, w, h) · (뒤집기 u, v, 나눔 u, v) */
+} Gl3Draw;
+typedef struct { float eye[3], r[3], u[3], f[3], foc, amb, light[3]; int nl; float lp[16][3], lc[16][3]; } Gl3Cam;
+void gl3_mesh_draw(unsigned id, int first, int count, SDL_Texture *t, const Gl3Cam *c, const Gl3Draw *d);   /* "OpenGL 3.3 … · 그래픽 카드" */
 
 int gr_SetRenderDrawColor(SDL_Renderer *r, Uint8 cr, Uint8 cg, Uint8 cb, Uint8 ca);
 int gr_SetRenderDrawBlendMode(SDL_Renderer *r, SDL_BlendMode m);

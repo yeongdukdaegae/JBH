@@ -34,7 +34,7 @@ static struct {
     PFNGLBLENDFUNCSEPARATEPROC BlendFuncSeparate; PFNGLACTIVETEXTUREPROC ActiveTexture;
     PFNGLCREATESHADERPROC CreateShader; PFNGLSHADERSOURCEPROC ShaderSource; PFNGLCOMPILESHADERPROC CompileShader; PFNGLGETSHADERIVPROC GetShaderiv; PFNGLGETSHADERINFOLOGPROC GetShaderInfoLog;
     PFNGLCREATEPROGRAMPROC CreateProgram; PFNGLATTACHSHADERPROC AttachShader; PFNGLBINDATTRIBLOCATIONPROC BindAttribLocation; PFNGLLINKPROGRAMPROC LinkProgram; PFNGLGETPROGRAMIVPROC GetProgramiv;
-    PFNGLUSEPROGRAMPROC UseProgram; PFNGLGETUNIFORMLOCATIONPROC GetUniformLocation; PFNGLUNIFORM1IPROC Uniform1i; PFNGLUNIFORM1FPROC Uniform1f; PFNGLUNIFORM2FPROC Uniform2f; PFNGLUNIFORM4FPROC Uniform4f;
+    PFNGLUSEPROGRAMPROC UseProgram; PFNGLGETUNIFORMLOCATIONPROC GetUniformLocation; PFNGLUNIFORM1IPROC Uniform1i; PFNGLUNIFORM1FPROC Uniform1f; PFNGLUNIFORM2FPROC Uniform2f; PFNGLUNIFORM4FPROC Uniform4f; PFNGLUNIFORM3FPROC Uniform3f; PFNGLUNIFORM3FVPROC Uniform3fv; PFNGLUNIFORMMATRIX3FVPROC UniformMatrix3fv; PFNGLDELETEBUFFERSPROC DeleteBuffers; PFNGLDELETEVERTEXARRAYSPROC DeleteVertexArrays; void (APIENTRY *CullFace)(GLenum); void (APIENTRY *FrontFace)(GLenum);
     PFNGLGENBUFFERSPROC GenBuffers; PFNGLBINDBUFFERPROC BindBuffer; PFNGLBUFFERDATAPROC BufferData;
     PFNGLENABLEVERTEXATTRIBARRAYPROC EnableVertexAttribArray; PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer;
     PFNGLGENVERTEXARRAYSPROC GenVertexArrays; PFNGLBINDVERTEXARRAYPROC BindVertexArray;
@@ -57,6 +57,26 @@ static const char *VS3 =   /* 3D: render.c 가 투영한 화면 좌표 + 깊이 
 static const char *FS3 =
     "#version 330 core\nin vec4 vC; in vec2 vT; uniform sampler2D uS; uniform int uTex; out vec4 oC;\n"
     "void main() { vec4 c = vC; if (uTex == 1) c *= texture(uS, vT); if (c.a < 0.004) discard; oC = c; }\n";
+static const char *VSM =   /* (2단계) 메쉬: 변환 · 투영 · 빛을 GPU 로 — render.c render3dIn 의 CPU 계산과 같은 식 (크기 → Z → X → Y · 면 빛 · 점광원 · 발광 · 부드러운 음영) */
+    "#version 330 core\nlayout(location = 0) in vec3 aP; layout(location = 1) in vec3 aFN; layout(location = 2) in vec3 aVN; layout(location = 3) in vec2 aT;\n"
+    "uniform mat3 uRS, uNM; uniform vec3 uPos, uEye, uR, uU, uF; uniform float uFoc, uFl, uAmb, uAl; uniform vec2 uVp; uniform vec4 uPj;\n"
+    "uniform vec3 uLight; uniform int uNL, uSkip, uSm; uniform vec3 uLP[16], uLC[16], uPC, uCol, uGlow; uniform vec4 uUV0, uUV1;\n"
+    "out vec4 vC; out vec2 vT;\n"
+    "vec3 lit(vec3 n, vec3 at) { float l = uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLight)); vec3 c = vec3(l);\n"
+    "  for (int i = 0; i < uNL; i++) { if (i == uSkip) continue; vec3 d = uLP[i] - at; float dd = dot(d, d), dl = sqrt(dd);\n"
+    "    float f = dl < 1e-9 ? 1.0 : max(0.0, dot(n, d) / dl); c += f / (1.0 + dd / 16.0) * uLC[i]; }\n"
+    "  return c; }\n"
+    "void main() {\n"
+    "  vec3 W = uRS * aP + uPos, d = W - uEye, c = vec3(dot(d, uR), dot(d, uU), dot(d, uF));\n"
+    "  gl_Position = vec4(2.0 * uFoc * c.x / uVp.x, 2.0 * uFoc * c.y / uVp.y * uFl, c.z * uPj.x + uPj.y, c.z);\n"
+    "  vec3 n = normalize(uNM * aFN), l;\n"
+    "  if (uSm == 1) { vec3 vn = normalize(uNM * aVN); if (dot(vn, n) < 0.0) vn = -vn; l = lit(vn, W); } else l = lit(n, uPC);\n"
+    "  vC = vec4(min(vec3(255.0), uCol * l + uGlow) / 255.0, uAl);\n"
+    "  vec2 t = aT; if (uUV1.x != 0.0) t.x = 1.0 - t.x; if (uUV1.y != 0.0) t.y = 1.0 - t.y;\n"
+    "  vT = vec2((uUV0.x + t.x * uUV0.z) / uUV1.z, (uUV0.y + t.y * uUV0.w) / uUV1.w); }\n";
+static GLuint PM; static GLint UM[32];
+enum { GM_RS, GM_NM, GM_POS, GM_EYE, GM_R, GM_U, GM_F, GM_FOC, GM_FL, GM_AMB, GM_AL, GM_VP, GM_PJ, GM_LIGHT, GM_NL, GM_SKIP, GM_SM, GM_LP, GM_LC, GM_PC, GM_COL, GM_GLOW, GM_UV0, GM_UV1, GM_TEX };
+static const char *UMN[] = {"uRS", "uNM", "uPos", "uEye", "uR", "uU", "uF", "uFoc", "uFl", "uAmb", "uAl", "uVp", "uPj", "uLight", "uNL", "uSkip", "uSm", "uLP", "uLC", "uPC", "uCol", "uGlow", "uUV0", "uUV1", "uTex"};
 static GLuint P2, P3, VA2, VA3, VB2, VB3; static GLint U2vp, U2fl, U2tex, U3vp, U3pj, U3fl, U3tex;
 
 static GLuint sh(GLenum ty, const char *src) {
@@ -77,7 +97,7 @@ static int load(void) {
     L(GetString) L(GetIntegerv) L(Enable) L(Disable) L(Clear) L(ClearColor) L(ClearDepth) L(DepthMask) L(DepthFunc) L(Viewport) L(DrawArrays)
     L(GenTextures) L(DeleteTextures) L(BindTexture) L(TexImage2D) L(TexSubImage2D) L(TexParameteri) L(PixelStorei) L(ReadPixels)
     L(BlendFuncSeparate) L(ActiveTexture) L(CreateShader) L(ShaderSource) L(CompileShader) L(GetShaderiv) L(GetShaderInfoLog)
-    L(CreateProgram) L(AttachShader) L(BindAttribLocation) L(LinkProgram) L(GetProgramiv) L(UseProgram) L(GetUniformLocation) L(Uniform1i) L(Uniform1f) L(Uniform2f) L(Uniform4f)
+    L(CreateProgram) L(AttachShader) L(BindAttribLocation) L(LinkProgram) L(GetProgramiv) L(UseProgram) L(GetUniformLocation) L(Uniform1i) L(Uniform1f) L(Uniform2f) L(Uniform4f) L(Uniform3f) L(Uniform3fv) L(UniformMatrix3fv) L(DeleteBuffers) L(DeleteVertexArrays) L(CullFace) L(FrontFace)
     L(GenBuffers) L(BindBuffer) L(BufferData) L(EnableVertexAttribArray) L(VertexAttribPointer) L(GenVertexArrays) L(BindVertexArray)
     L(GenFramebuffers) L(BindFramebuffer) L(FramebufferTexture2D) L(CheckFramebufferStatus) L(DeleteFramebuffers)
 #undef L
@@ -101,7 +121,8 @@ SDL_Window *gl3_open(const char *title, int w, int h, Uint32 flags, SDL_Renderer
         if (!ver || sscanf(ver, "%d.%d", &ma, &mi) != 2 || ma * 10 + mi < 33) { rt_sys("GLManager: OpenGL %s — 3.3 이 아닙니다", ver ? ver : "?"); goto fail; }
         snprintf(INFO, sizeof INFO, "OpenGL %s · %s", ver, (const char *)F.GetString(GL_RENDERER));
     }
-    if (!(P2 = prog(VS2, FS2)) || !(P3 = prog(VS3, FS3))) goto fail;
+    if (!(P2 = prog(VS2, FS2)) || !(P3 = prog(VS3, FS3)) || !(PM = prog(VSM, FS3))) goto fail;
+    for (int i = 0; i <= GM_TEX; i++) UM[i] = F.GetUniformLocation(PM, UMN[i]);
     U2vp = F.GetUniformLocation(P2, "uVp"); U2fl = F.GetUniformLocation(P2, "uFl"); U2tex = F.GetUniformLocation(P2, "uTex");
     U3vp = F.GetUniformLocation(P3, "uVp"); U3pj = F.GetUniformLocation(P3, "uPj"); U3fl = F.GetUniformLocation(P3, "uFl"); U3tex = F.GetUniformLocation(P3, "uTex");
     F.GenVertexArrays(1, &VA2); F.GenBuffers(1, &VB2); F.BindVertexArray(VA2); F.BindBuffer(GL_ARRAY_BUFFER, VB2);
@@ -314,13 +335,14 @@ int gr_SetTextureAlphaMod(SDL_Texture *t, Uint8 a) { if (!GR_ON) return SDL_SetT
 int gr_SetTextureBlendMode(SDL_Texture *t, SDL_BlendMode m) { if (!GR_ON) return SDL_SetTextureBlendMode(t, m); GrTex *g = gt(t); if (!g) return -1; if (BN && BT == g) flush(); g->blend = m; return 0; }
 
 /* ---------- 3D (render.c 의 glDraw3 이 부름) ---------- */
-static int D3W, D3H;
+static int D3W, D3H; static float D3PJ[2];
 void gl3_draw3_begin(const void *vb, int n, int w, int h, float pj0, float pj1) {
     flush();
     int tw, th; target(&tw, &th); (void)tw; (void)th;
     D3W = w; D3H = h; F.Viewport(0, 0, w, h);
     F.UseProgram(P3); F.BindVertexArray(VA3); F.BindBuffer(GL_ARRAY_BUFFER, VB3);
     F.BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)24 * n, vb, GL_STREAM_DRAW);
+    D3PJ[0] = pj0; D3PJ[1] = pj1;
     F.Uniform2f(U3vp, (float)w, (float)h); F.Uniform4f(U3pj, pj0, pj1, 1, 1); F.Uniform1f(U3fl, TGT ? -1.0f : 1.0f);
     blendSet(SDL_BLENDMODE_BLEND); F.Enable(GL_DEPTH_TEST); F.DepthFunc(GL_LEQUAL);
     F.ActiveTexture(GL_TEXTURE0);
@@ -332,5 +354,44 @@ void gl3_draw3_batch(SDL_Texture *t, int first, int count, int clearDepth, int d
     F.BindTexture(GL_TEXTURE_2D, g ? g->id : 0); F.Uniform1i(U3tex, g ? 1 : 0);
     F.DrawArrays(GL_TRIANGLES, first, count);
 }
-void gl3_draw3_end(void) { F.DepthMask(GL_TRUE); F.Disable(GL_DEPTH_TEST); }
+void gl3_draw3_end(void) { F.DepthMask(GL_TRUE); F.Disable(GL_DEPTH_TEST); F.Disable(GL_CULL_FACE); }
+
+/* ---------- (2단계) GPU 에 둔 메쉬 ---------- */
+typedef struct { GLuint va, vb; int n; } GMesh;
+static GMesh *GM; static int NGM;
+unsigned gl3_mesh_new(const float *data, int nverts) {
+    unsigned id = 0; for (int i = 0; i < NGM; i++) if (!GM[i].va) { id = i + 1; break; }
+    if (!id) { GM = jb_realloc(GM, sizeof(GMesh) * (NGM + 1)); memset(&GM[NGM], 0, sizeof(GMesh)); id = ++NGM; }
+    GMesh *m = &GM[id - 1]; m->n = nverts;
+    F.GenVertexArrays(1, &m->va); F.GenBuffers(1, &m->vb); F.BindVertexArray(m->va); F.BindBuffer(GL_ARRAY_BUFFER, m->vb);
+    F.BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(float) * 11 * nverts, data, GL_STATIC_DRAW);
+    for (int a = 0; a < 4; a++) F.EnableVertexAttribArray(a);
+    F.VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 44, (void *)0); F.VertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 44, (void *)12);
+    F.VertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 44, (void *)24); F.VertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, 44, (void *)36);
+    return id;
+}
+void gl3_mesh_del(unsigned id) {
+    if (!id || (int)id > NGM || !GM[id - 1].va) return;
+    GMesh *m = &GM[id - 1]; F.DeleteBuffers(1, &m->vb); F.DeleteVertexArrays(1, &m->va); m->va = m->vb = 0;
+}
+void gl3_mesh_draw(unsigned id, int first, int count, SDL_Texture *t, const Gl3Cam *c, const Gl3Draw *d) {   /* gl3_draw3_begin 과 _end 사이 */
+    if (!id || (int)id > NGM || !GM[id - 1].va || count <= 0) return;
+    GrTex *g = gt(t);
+    F.UseProgram(PM); F.BindVertexArray(GM[id - 1].va);
+    F.UniformMatrix3fv(UM[GM_RS], 1, GL_FALSE, d->rs); F.UniformMatrix3fv(UM[GM_NM], 1, GL_FALSE, d->nm); F.Uniform3fv(UM[GM_POS], 1, d->pos);
+    F.Uniform3fv(UM[GM_EYE], 1, c->eye); F.Uniform3fv(UM[GM_R], 1, c->r); F.Uniform3fv(UM[GM_U], 1, c->u); F.Uniform3fv(UM[GM_F], 1, c->f);
+    F.Uniform1f(UM[GM_FOC], c->foc); F.Uniform1f(UM[GM_FL], TGT ? -1.0f : 1.0f); F.Uniform1f(UM[GM_AMB], c->amb); F.Uniform3fv(UM[GM_LIGHT], 1, c->light);
+    F.Uniform2f(UM[GM_VP], (float)D3W, (float)D3H); F.Uniform4f(UM[GM_PJ], D3PJ[0], D3PJ[1], 1, 1);
+    F.Uniform1i(UM[GM_NL], c->nl); if (c->nl) { F.Uniform3fv(UM[GM_LP], c->nl, &c->lp[0][0]); F.Uniform3fv(UM[GM_LC], c->nl, &c->lc[0][0]); }
+    F.Uniform1i(UM[GM_SKIP], d->skip); F.Uniform1i(UM[GM_SM], d->smooth); F.Uniform3fv(UM[GM_PC], 1, d->pc);
+    F.Uniform3fv(UM[GM_COL], 1, d->col); F.Uniform3fv(UM[GM_GLOW], 1, d->glow); F.Uniform1f(UM[GM_AL], d->al);
+    F.Uniform4f(UM[GM_UV0], d->uv0[0], d->uv0[1], d->uv0[2], d->uv0[3]); F.Uniform4f(UM[GM_UV1], d->uv1[0], d->uv1[1], d->uv1[2], d->uv1[3]);
+    F.Uniform1i(UM[GM_TEX], g ? 1 : 0); F.BindTexture(GL_TEXTURE_2D, g ? g->id : 0);
+    F.Enable(GL_CULL_FACE); F.CullFace(GL_BACK);   /* 뒷면 = render.c 의 dot(법선, 눈 쪽) <= 0 */
+    F.FrontFace(((d->mirror != 0) ^ (TGT != NULL)) ? GL_CW : GL_CCW);
+    F.DepthMask(GL_TRUE);
+    F.DrawArrays(GL_TRIANGLES, first, count);
+    F.Disable(GL_CULL_FACE);
+    F.UseProgram(P3); F.BindVertexArray(VA3);   /* 다음 묶음 (CPU 삼각형) 을 위해 */
+}
 #endif
