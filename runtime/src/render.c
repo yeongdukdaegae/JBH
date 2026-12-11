@@ -520,11 +520,11 @@ static void fillEllipse(double px, double py, double sw, double sh, double rot, 
 }
 #ifndef JB_WASM
 extern double RT_FLR[8];
-static double FL_PRES; static int FL_ON = -1, FL_RIT; static long FLC[8];   /* JDH_FRAMELOG: 0 텍스쳐 올림 바이트 · 1 밉맵 수 · 2 밉맵 바이트 · 3 붙박이 버퍼 바이트 · 4 텍스쳐 만들기 · 5 흘림 버퍼 바이트 · 6 굽기 수 · 7 먼 나무 그림 굽기 */
+static double FL_PRES, RD_PIN[4]; static int FL_ON = -1, FL_RIT; static long FLC[8];   /* JDH_FRAMELOG: 0 텍스쳐 올림 바이트 · 1 밉맵 수 · 2 밉맵 바이트 · 3 붙박이 버퍼 바이트 · 4 텍스쳐 만들기 · 5 흘림 버퍼 바이트 · 6 굽기 수 · 7 먼 나무 그림 굽기 */
 #define MIP_DIRTY(t) SDL_SetTextureUserData((t), NULL)   /* GL 밉맵을 다시 만들게 (텍스쳐 내용이 바뀜) */
 #else
 #define MIP_DIRTY(t) ((void)0)
-static double FL_PRES; static int FL_ON = -1, FL_RIT; static long FLC[8];
+static double FL_PRES, RD_PIN[4]; static int FL_ON = -1, FL_RIT; static long FLC[8];
 #endif
 /* (0.10.1) 투명한 칸의 색을 옆의 보이는 칸 색으로 채움 (알파는 그대로) — 선형 필터 · 밉맵에서 잎 · 풀 테두리에 흰 · 검은 테가 끼지 않게 */
 static unsigned char *rgbBleed(const unsigned char *src, int w, int h) {
@@ -2503,12 +2503,17 @@ static int terStageStep(TerChunk *C) {   /* 1 = 다 올려 바꿔 끼움 */
         static long lastMk = -100; int inPool = 0; for (int i = 0; i < nTPOOL; i++) if (TPOOLR[i] == r) { inPool = 1; break; }
         static int mkOn = -1; if (mkOn < 0) mkOn = getenv("JDH_MKLIMIT") != NULL;   /* 기본 끔 (회귀) · JDH_MKLIMIT=1 = 켬 */
         if (mkOn && !inPool && r >= 1024) { if (TER_FRAME - lastMk < 8 || FR_LATE) return 0; lastMk = TER_FRAME; }
+        static int mkSp = -1; if (mkSp < 0) mkSp = getenv("JDH_NOMKSPLIT") == NULL;   /* (0.10.1) 새 큰 텍스쳐 (풀에 없음): 한 프레임에 하나 · 만든 프레임엔 올리지 않음 (만들기 + 밉맵 자리 + 첫 줄 올림이 한 프레임에 겹쳐 지형 그림 15 ~ 18 ms 끊기던 것) · JDH_NOMKSPLIT=1 = 예전 */
+        static long mkF = -1; int fresh = mkSp && !inPool;
+        if (fresh && mkF == TER_FRAME) return 0;
         C->ntex = texGet(r); FLC[4]++; if (!C->ntex) { terStageDrop(C); return 0; }
+        if (fresh) mkF = TER_FRAME;
         SDL_SetTextureBlendMode(C->ntex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(C->ntex, SDL_ScaleModeLinear);
 #ifndef JB_WASM
         { static int noCM = -1; if (noCM < 0) noCM = getenv("JDH_NOCPUMIP") != NULL;
           C->nmip = 0; if (!noCM && rtOK() && mipAlloc((SDL_Texture *)C->ntex, r)) { free(C->nmp); C->nmp = jb_alloc(mipOff(r, mipLv(r) + 1) + 16); C->nmip = 1; } }
 #endif
+        if (fresh) return 0;   /* 올림은 다음 프레임부터 */
     }
     int lv5 = 0; while (lv5 < 5 && (f >> (lv5 + 1)) >= 1 && (r >> (lv5 + 1)) >= 1) lv5++;   /* 줄 묶음 (f 의 배수) 안에서 바로 만들 수 있는 단계 */
     while (C->nrow < r && TER_STG > 0) {
@@ -3934,8 +3939,9 @@ static void render3d(DrawList *dl) {   /* oje.setAntiAliasing(true): 3D 를 가�
         static double flMs = -1; if (flMs < 0) { const char *e = getenv("JDH_FRAMELOG_MS"); flMs = e ? atof(e) : 12; }   /* 이보다 긴 프레임은 한 줄씩 (165 Hz 한 프레임 = 6 ms) */
         if (ff && fr > flMs) fprintf(ff, "  끊김 %.0f ms (지난 프레임: 3D CPU %.1f · GL/GPU %.1f · 화면 내기 %.1f · 나머지 %.1f · 텍스쳐 올림 %ld KB · 만들기 %ld · 밉맵 %ld (%ld KB) · 붙박이 버퍼 %ld KB · 흘림 %ld KB · 굽기 %ld · 그림나무 %ld)\n", fr, prevCpu, prevGl, prevPr, fr - prevCpu - prevGl - prevPr, pc[0] >> 10, pc[4], pc[1], pc[2] >> 10, pc[3] >> 10, pc[5] >> 10, pc[6], pc[7]);
         static double pv[16]; double cv[16] = {R3_MS[0], R3_MS[1], SPK[0], SPK[1], SPK[2], SPK[3], RT_FLR[0], RT_FLR[1], RT_FLR[2], RT_FLR[3], RT_FLR[4], RT_FLR[5], R3P[0], R3P[1], R3P[2], R3P[3]}; for (int q = 0; q < 6; q++) RT_FLR[q] = 0;
+        double pin[4] = {RD_PIN[0], RD_PIN[1], RD_PIN[2], RD_PIN[3]}; RD_PIN[0] = RD_PIN[1] = RD_PIN[2] = RD_PIN[3] = 0;
         static double ttP[6], ttD[6], ttPv[6]; for (int q = 0; q < 6; q++) { ttD[q] = TT[q] - ttP[q]; ttP[q] = TT[q]; }
-        if (ff && fr > flMs) fprintf(ff, "    └ 3D: 지형 %.1f · 정렬 %.1f · 굽기 %.1f · 풀 %.1f · 풀색 %.1f · 그림나무 %.1f · 준비 %.1f · 격자 %.1f · 물체 %.1f · 층 %.1f [지형 그림 %.1f · 지형 메쉬 %.1f · 풀 %.1f · 붙박이 목록 %.1f] │ 밖: 입력 %.1f · 물리 %.1f · run 기다림 %.1f · 잠금 기다림 %.1f · 잠 %.1f (넘침 최대 %.1f) · 엔진 프레임 일 %.1f · 그리기 앞 %.1f · 2D %.1f (3D 위 표시 %.1f · 2D 물체 %.1f · UI %.1f) · 그리기 전체 %.1f\n", pv[0], pv[1], pv[2], pv[3], pv[4], pv[5], pv[12], pv[13], pv[14], pv[15], ttPv[2], ttPv[3], ttPv[4], ttPv[0], cv[6], cv[7], cv[8], cv[9], cv[10], cv[11], RT_FLR[6], GPF[0], GPF[1], GPS[0], GPS[1], GPS[2], RT_FLR[7]);
+        if (ff && fr > flMs) fprintf(ff, "    └ 3D: 지형 %.1f · 정렬 %.1f · 굽기 %.1f · 풀 %.1f · 풀색 %.1f · 그림나무 %.1f · 준비 %.1f · 격자 %.1f · 물체 %.1f · 층 %.1f [지형 그림 %.1f · 지형 메쉬 %.1f · 풀 %.1f · 붙박이 목록 %.1f] │ 밖: 입력 %.1f (이벤트 %.0f · SDL 펌프 %.1f · 처리 최대 %.1f · 마우스 이동 %.0f) · 물리 %.1f · run 기다림 %.1f · 잠금 기다림 %.1f · 잠 %.1f (넘침 최대 %.1f) · 엔진 프레임 일 %.1f · 그리기 앞 %.1f · 2D %.1f (3D 위 표시 %.1f · 2D 물체 %.1f · UI %.1f) · 그리기 전체 %.1f\n", pv[0], pv[1], pv[2], pv[3], pv[4], pv[5], pv[12], pv[13], pv[14], pv[15], ttPv[2], ttPv[3], ttPv[4], ttPv[0], cv[6], pin[0], pin[1], pin[2], pin[3], cv[7], cv[8], cv[9], cv[10], cv[11], RT_FLR[6], GPF[0], GPF[1], GPS[0], GPS[1], GPS[2], RT_FLR[7]);
         memcpy(pv, cv, sizeof pv); memcpy(ttPv, ttD, sizeof ttPv); RT_FLR[6] = RT_FLR[7] = 0;
         wN++; wSum += fr; if (fr > wMax) wMax = fr; wCpu += cpu; wGl += R3_MS[2]; wPr += FL_PRES;
         prevGl = R3_MS[2]; prevCpu = cpu; prevPr = FL_PRES; FL_PRES = 0; for (int q = 0; q < 8; q++) { pc[q] = FLC[q] - fc0[q]; fc0[q] = FLC[q]; }
@@ -5045,8 +5051,13 @@ void rd_poll(void) {
 #ifndef JB_WASM
     if (EMU_CAMAUTO && !RT_PAUSE && !EMU_EDIT && !EMU_FREE) { EMU_CAMAUTO = 0; if (EMU_CAM_ON) { EMU_CAM_ON = 0; EMU_SEQ++; } }   /* (0.9.7a) 멈춘 동안 돌린 시점 → 계속하면 게임 카메라 */
 #endif
-    SDL_Event e;
-    while (SDL_PollEvent(&e)) {
+    SDL_Event e; double hs = 0;   /* (0.10.1) JDH_FRAMELOG: 입력 시간 나눔 — SDL 펌프 (창 메시지 · 드라이버) · 이벤트 하나 처리 최대 */
+    while (1) {
+        double t0 = FL_ON > 0 ? perf_now() : 0; if (hs > 0 && t0 - hs > RD_PIN[2]) RD_PIN[2] = t0 - hs;
+        int got = SDL_PollEvent(&e);
+        if (FL_ON > 0) { hs = perf_now(); RD_PIN[1] += hs - t0; }
+        if (!got) break;
+        if (FL_ON > 0) { RD_PIN[0]++; if (e.type == SDL_MOUSEMOTION) RD_PIN[3]++; }
 #ifndef JB_WASM
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_SPACE && (e.key.keysym.mod & KMOD_ALT)) { if (!e.key.repeat) { void emu_toggle_pause(void); emu_toggle_pause(); } continue; }   /* Alt+Space = 일시 정지 (게임에는 안 넘김) */
         if (!emu_live_input() && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP || e.type == SDL_TEXTINPUT || e.type == SDL_TEXTEDITING || e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || e.type == SDL_MOUSEWHEEL || e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP)) continue;   /* 지점까지 재생하는 동안은 실제 입력을 받지 않음 */

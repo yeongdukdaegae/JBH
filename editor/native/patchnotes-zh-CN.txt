@@ -1,5 +1,6 @@
 0.10.1
 新增
+· 地形卡顿：池中没有的大地形纹理每帧最多新建一个，新建的那一帧不上传（新建 · mip 分配 · 首批行上传挤在同一帧，卡 15 ~ 18 ms · JDH_NOMKSPLIT=1 = 旧方式）· JDH_FRAMELOG 拆分输入时间（事件数 · SDL 泵 · 最长处理 · 鼠标移动）
 · 用完的地形纹理 4 帧后才重用 — 立即覆盖 GPU 上一帧仍在使用的纹理会让驱动等待（记录：GL 10 ~ 15 ms）· JDH_POOLAGE=0 = 立即
 · dis.setFullscreen(bit) · oje.setFullscreen(bit)：在游戏代码中开 · 关全屏（窗口模式因 Windows 合成在 165 Hz 下停留在 157 ~ 162 · 全屏可达 165）· HTML 使用浏览器全屏 · 火车示例：F 键 · FPS 改为 1 秒平均
 · 测试开关 JDH_DWMFLUSH=1：窗口模式下改为跟随 Windows 合成器（DWM）节奏而非 GL vsync（全屏不变）
