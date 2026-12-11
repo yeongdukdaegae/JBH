@@ -1,5 +1,6 @@
 0.10.1
 추가
+· dis.setFullscreen(bit) · oje.setFullscreen(bit): 게임 코드에서 전체 화면 켜기 · 끄기 (창 모드는 Windows 화면 합성 때문에 165 Hz 에서 157 ~ 162 에 머묾 · 전체 화면은 165) · HTML 은 브라우저 전체 화면 · 기차 예제: F 키 · FPS 1 초 평균
 · 시험용 JDH_DWMFLUSH=1: 창 모드에서 GL vsync 대신 Windows 화면 합성기 (DWM) 박자에 맞춤 (전체 화면은 그대로)
 · HTML 도 먼 나무 고르기를 GPU 로 (WebGL2 · EXE 와 같은 셰이더 식)
 · 먼 나무 고르기를 GPU 로: 나무마다 자리 · 배율 · 회전 6 개 값만 넘기고, 보는 방향 → 그림 칸 · 판 방향 · 빛은 셰이더가 셈 · 같은 그림의 먼 나무 전부를 두 번 (가까운 칸 · 이웃 칸) 에 그리고 칸 경계에서는 디더로 섞음 (상태 없이 매끄럽게) — 숲 먼 나무 CPU 1.6 → 0.9 ms (EXE 만 · HTML 은 아직 예전 길 · JDH_NOIMPBATCH=1 = 끔) · JDH_FRAMELOG_NOFINISH=1 = 기록할 때 GPU 를 기다리지 않음

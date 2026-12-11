@@ -15,6 +15,7 @@
 //   dis.setResol(720);          resolution — the short side of the screen becomes that many units (the long side follows the ratio · positions · sizes · mouse · displayX/Y) · 0 = fit the screen (default) · 16 ~ 100000
 //   dis.setDisplayColor("#hex"); set the display color as a hex code ("#000", "#1e90ff")
 //   dis.setVsync(bit); turn display-rate sync (vsync) on · off (default true · false = draws at jaw.setFps · HTML keeps the browser rate) · oje.setVsync is the same
+//   dis.setFullscreen(bit); turn fullscreen on · off (borderless · default false · same as --fullscreen at launch · HTML: the browser allows it only right after a key press or click) · oje.setFullscreen is the same
 //   dis.setFont("path.ttf");     change the font of text objects (dis.setText) — all text uses it (.ttf only)
 //                                · add the font with ☰ Open or drag and drop (tap it in the file list to preview)
 //                                · with Magellan, a name from mag.importFile("fonts/a.ttf") save as ("a"); works too: dis.setFont("a");

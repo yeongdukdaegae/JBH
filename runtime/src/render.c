@@ -441,6 +441,20 @@ int rd_fast_vsync(void) {   /* (0.10.1) 진짜 화면 + vsync 켬 + 90 Hz 이상
 }
 void rd_set_bg(const char *hex) { snprintf(bgNow, sizeof bgNow, "%s", hex); }
 /* RD_VSYNC 는 위 (창 만들기 전) */ /* (0.10.1) dis/oje.setVsync(bit) — 끄면 화면 주사율에 묶이지 않음 (jaw.setFps 까지) · HTML 은 브라우저가 늘 주사율에 맞춤 */
+/* (0.10.1 · 사용자: 「전체 화면 명령」) dis · oje.setFullscreen(bit) — 테두리 없는 전체 화면 (창 모드는 Windows 화면 합성 때문에 165 Hz 에서 157 ~ 162 에 머묾)
+ *   창이 아직 없으면 열 때 · HTML = 브라우저 전체 화면 (키 · 누르기 직후에만 브라우저가 허락) */
+#ifdef JB_WASM
+__attribute__((import_module("jbwg"), import_name("full"))) void jbwg_full(int on);
+#endif
+static volatile int FS_PEND;   /* 창 바꾸기는 그리는 (주) 스레드에서 — run 스레드에서 바로 부르면 멈춤 (X11 등) */
+void rd_set_fullscreen(int on) {
+    RT_OPT.fullscreen = on ? 1 : 0;
+#ifndef JB_WASM
+    FS_PEND = 1;
+#else
+    jbwg_full(on);
+#endif
+}
 void rd_set_vsync(int on) {
     RD_VSYNC = on ? 1 : 0;
 #ifndef JB_WASM
@@ -4481,6 +4495,9 @@ static int pageEvent(SDL_Event *e) {
 }
 #endif
 void rd_paint(void) {
+#ifndef JB_WASM
+    if (FS_PEND && win) { FS_PEND = 0; SDL_SetWindowFullscreen(win, RT_OPT.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); }
+#endif
     if (!opened || !ren) return;
 #ifndef JB_WASM
     if (pg_on()) { pagePaint(); return; }

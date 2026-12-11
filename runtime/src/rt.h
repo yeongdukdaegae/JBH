@@ -378,7 +378,8 @@ int rd_open(void);
 int rd_is_open(void);
 int rd_fast_vsync(void);
 void rd_set_bg(const char *hex);
-void rd_set_vsync(int on);   /* (0.10.1) setVsync */
+void rd_set_vsync(int on);
+void rd_set_fullscreen(int on);   /* (0.10.1) setFullscreen */   /* (0.10.1) setVsync */
 void rd_size(double *w, double *h);        /* 화면 단위 (기본 = 논리 픽셀 · dis.setResol 이면 짧은 쪽 n) */
 void rd_set_resol(int n);                  /* dis.setResol (0 = 화면에 맞춤) */
 double rd_measure(const char *t, double size);

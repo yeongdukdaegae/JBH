@@ -534,6 +534,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     },
     present() { flush(); },
     msg(t, m) { const text = cstr(m); if (io.onMessage) io.onMessage(cstr(t), text); else if (typeof alert !== 'undefined') alert(text); },
+    full(on) { try { if (!doc) return; if (on) { const el = cv || doc.documentElement; if (!doc.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {}); } else if (doc.fullscreenElement && doc.exitFullscreen) doc.exitFullscreen().catch(() => {}); } catch (e) {} },   // (0.10.1) dis.setFullscreen
     url(u) { const s = cstr(u); if (io.onUrl) io.onUrl(s); else if (typeof window !== 'undefined') try { window.open(s, '_blank', 'noopener'); } catch (e) {} },
     now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); },
     // 소리: C 의 섞기 (audio.c 의 mix) 를 WebAudio 가 1024 프레임마다 부름 · 브라우저는 사용자가 누르기 전에는 소리를 막으므로 첫 입력에 resume

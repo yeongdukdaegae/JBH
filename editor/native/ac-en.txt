@@ -178,6 +178,7 @@ DisPlayer	waitF	func	(int frames)	waitF($0);	DisPlayer · wait n display frames 
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · open the full-screen display · (0, 0) = bottom left
 DisPlayer	setDisplayColor	func	(string hex)	setDisplayColor("#$0");	DisPlayer · set the display color (e.g. "#1e90ff")
 DisPlayer	setVsync	func	(bit on)	setVsync($0);	DisPlayer · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
+DisPlayer	setFullscreen	func	(bit on)	setFullscreen($0);	DisPlayer · fullscreen on · off (windowed mode can run slightly below high refresh rates)
 DisPlayer	setFont	func	("path.ttf")	setFont("$0");	DisPlayer · font of text objects (.ttf · a Magellan file name works too)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · enable objects in this project
 DisPlayer	setObject	func	([x, y], "id", [width, height], color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · create or replace an object · position is its center
@@ -256,6 +257,7 @@ obJector	waitF	func	(int frames)	waitF($0);	obJector · wait n display frames (6
 obJector	setDisplay	func	()	setDisplay();$0	obJector · open the full-screen display · (0, 0) = bottom left
 obJector	setDisplayColor	func	(string hex)	setDisplayColor("#$0");	obJector · set the display color (e.g. "#1e90ff")
 obJector	setVsync	func	(bit on)	setVsync($0);	obJector · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
+obJector	setFullscreen	func	(bit on)	setFullscreen($0);	obJector · fullscreen on · off (same as dis.setFullscreen)
 obJector	setFont	func	("path.ttf")	setFont("$0");	obJector · font of text objects (.ttf · a Magellan file name works too)
 obJector	setupObject	func	()	setupObject();$0	obJector · enable objects in this project
 obJector	setObject	func	([x, y], "id", [width, height], color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · create or replace an object · position is its center

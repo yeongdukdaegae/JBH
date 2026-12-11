@@ -213,7 +213,7 @@ run{
     oje.setText([0, 0], "", "zone", 18, true, "#ffffff");
     oje.setTextNudge("zone", "top left");
     oje.nudgeObj("zone", [true, true], 12, 38);
-    oje.setText([0, 0], "끌기 = 돌려 보기 · 휠 / 두 손가락 / Z · X = 확대 · 축소 · R 처음 시점 · M 음악", "help", 15, false, "#eef3f6");
+    oje.setText([0, 0], "끌기 = 돌려 보기 · 휠 / 두 손가락 / Z · X = 확대 · 축소 · R 처음 시점 · M 음악 · F 전체 화면", "help", 15, false, "#eef3f6");
     oje.setTextNudge("help", "top left");
     oje.nudgeObj("help", [true, true], 12, 62);
 
@@ -224,6 +224,7 @@ run{
     sou.setVol("bgm", 110);                                          // 작게 (255 = 가장 큼)
     sou.repeatingPlay("bgm", "song", 0);
     var int call music = 1;
+    var int call full = 0;
     var int call cool = 0;
 
     // ── 카메라: 기차 앞쪽 한 점 둘레를 돎 (좌우 0 = 기차 뒤에서 앞을 봄) · 끌기 · 화살표 · 휠 ──
@@ -276,6 +277,7 @@ run{
         if [cpit < -5]{ cpit = -5; }
         if [cool > 0]{ cool = cool - 1; }
         if [jaw.isKeyInput("r") && cool == 0]{ cyaw = 0; cpit = 6; pz.setScale(1); cool = 15; }
+        if [jaw.isKeyInput("f") && cool == 0]{ full = 1 - full; oje.setFullscreen(full == 1); cool = 30; }   // F = 전체 화면 (창 모드는 Windows 화면 합성 때문에 165 Hz 에서 조금 덜 나옴)
         if [jaw.isKeyInput("m") && cool == 0]{
             music = 1 - music;
             if [music == 1]{ sou.setVol("bgm", 110); } else { sou.setVol("bgm", 0); }
@@ -304,7 +306,7 @@ run{
             oje.setCamera([cx, cy, cz], [fx, fy, fz]);
         }
         frames = frames + 1;
-        if [now - t0 >= 0.5]{
+        if [now - t0 >= 1.0]{                                           // 1 초 평균 (0.5 초는 숫자가 161 ~ 170 으로 흔들림)
             obj.fps.Text = "FPS " + round(frames / (now - t0));
             obj.zone.Text = zoneName(head);
             frames = 0;
