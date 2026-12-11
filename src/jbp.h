@@ -181,7 +181,8 @@ static uint8_t *jbpEnd(JbpOut *o, size_t *len) {
 }
 
 /* ---------- plugin.json (작은 읽기: 맨 바깥 { } 의 "키": "글" / 숫자) ---------- */
-typedef struct { char id[64], name[128], version[32], author[128], desc[512], dll[256], icon[256], parent[64], jdhMin[24], jdhMax[24]; int api; } JbpInfo;   /* parent = 부모 플러그인 id (위계 · 0.9.3 · 없으면 "") · jdhMin · jdhMax = 지원하는 Dev. 판 (0.9.5a · 없으면 제한 없음) */
+typedef struct { char id[64], name[128], version[32], author[128], desc[512], dll[256], icon[256], parent[64], jdhMin[24], jdhMax[24], so[256], dylib[256]; int api; } JbpInfo;   /* so = 리눅스 Dev. 가 불러올 .so · dylib = 맥 (0.10.1 · 없으면 dll 의 .dll → .so · .dylib) — 한 묶음에 OS 마다 하나씩 */
+/* JbpInfo: parent = 부모 플러그인 id (위계 · 0.9.3 · 없으면 "") · jdhMin · jdhMax = 지원하는 Dev. 판 (0.9.5a · 없으면 제한 없음) */
 static const char *jbpKey(const char *js, const char *key) {   /* "key" 다음 : 뒤 첫 글자 */
     size_t L = strlen(key);
     for (const char *q = js; (q = strchr(q, '"'));) {
@@ -230,13 +231,15 @@ static int jbpVerFit(const JbpInfo *in, const char *cur) {
 static int jbpInfoParse(const char *js, JbpInfo *in, char *err, int en) {
     memset(in, 0, sizeof *in);
     jbpStr(js, "id", in->id, sizeof in->id); jbpStr(js, "name", in->name, sizeof in->name); jbpStr(js, "version", in->version, sizeof in->version);
-    jbpStr(js, "author", in->author, sizeof in->author); jbpStr(js, "description", in->desc, sizeof in->desc); jbpStr(js, "dll", in->dll, sizeof in->dll); jbpStr(js, "icon", in->icon, sizeof in->icon);
+    jbpStr(js, "author", in->author, sizeof in->author); jbpStr(js, "description", in->desc, sizeof in->desc); jbpStr(js, "dll", in->dll, sizeof in->dll); jbpStr(js, "icon", in->icon, sizeof in->icon); jbpStr(js, "so", in->so, sizeof in->so); jbpStr(js, "dylib", in->dylib, sizeof in->dylib);
     { const char *q = jbpKey(js, "api"); in->api = q && *q >= '0' && *q <= '9' ? atoi(q) : 1; }
     if (!in->id[0]) { snprintf(err, en, "plugin.json 에 \"id\" 가 없습니다"); return 1; }
     for (const char *q = in->id; *q; q++) if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') || (*q >= '0' && *q <= '9') || *q == '_' || *q == '-')) { snprintf(err, en, "id 는 영문 · 숫자 · _ · - 만 씁니다: %s", in->id); return 1; }
     if (strlen(in->id) > 48 || in->id[0] == '_' || in->id[0] == '-') { snprintf(err, en, "id 가 너무 길거나 _ · - 로 시작합니다: %s", in->id); return 1; }
-    if (!in->dll[0]) { snprintf(err, en, "plugin.json 에 \"dll\" 이 없습니다"); return 1; }
-    if (!jbpSafeName(in->dll)) { snprintf(err, en, "dll 경로가 잘못되었습니다: %s", in->dll); return 1; }
+    if (!in->dll[0] && !in->so[0] && !in->dylib[0]) { snprintf(err, en, "plugin.json 에 \"dll\" (Windows) · \"so\" (리눅스) · \"dylib\" (맥) 이 없습니다"); return 1; }
+    if (in->dll[0] && !jbpSafeName(in->dll)) { snprintf(err, en, "dll 경로가 잘못되었습니다: %s", in->dll); return 1; }
+    if (in->so[0] && !jbpSafeName(in->so)) { snprintf(err, en, "so 경로가 잘못되었습니다: %s", in->so); return 1; }
+    if (in->dylib[0] && !jbpSafeName(in->dylib)) { snprintf(err, en, "dylib 경로가 잘못되었습니다: %s", in->dylib); return 1; }
     if (in->icon[0] && !jbpSafeName(in->icon)) in->icon[0] = 0;
     jbpStr(js, "parent", in->parent, sizeof in->parent);
     for (const char *q = in->parent; *q; q++) if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') || (*q >= '0' && *q <= '9') || *q == '_' || *q == '-')) { snprintf(err, en, "parent 는 플러그인 id (영문 · 숫자 · _ · -) 여야 합니다: %s", in->parent); return 1; }
@@ -256,8 +259,8 @@ static int jbpCheck(const uint8_t *z, size_t n, JbpInfo *in, int apiMax, char *e
     uint8_t *js = jbpRead(z, n, &E[ji]); if (!js) { snprintf(err, en, "plugin.json 을 읽지 못했습니다"); return 1; }
     int r = jbpInfoParse((const char *)js, in, err, en); free(js); if (r) return 1;
     if (in->api > apiMax) { snprintf(err, en, "이 플러그인은 더 새 JawBreaker Dev. 가 필요합니다 (api %d · 지금 %d)", in->api, apiMax); return 1; }
-    int has = 0; for (int i = 0; i < k; i++) if (!E[i].dir && !strcmp(E[i].name, in->dll)) has = 1;
-    if (!has) { snprintf(err, en, "plugin.json 의 dll 이 묶음 안에 없습니다: %s", in->dll); return 1; }
+    int has = 0, hasSo = 0, hasDy = 0; for (int i = 0; i < k; i++) if (!E[i].dir) { if (in->dll[0] && !strcmp(E[i].name, in->dll)) has = 1; if (in->so[0] && !strcmp(E[i].name, in->so)) hasSo = 1; if (in->dylib[0] && !strcmp(E[i].name, in->dylib)) hasDy = 1; }
+    if (!has && !hasSo && !hasDy) { snprintf(err, en, "plugin.json 의 dll · so · dylib 가 하나도 묶음 안에 없습니다: %s", in->dll[0] ? in->dll : in->so[0] ? in->so : in->dylib); return 1; }   /* OS 하나용 묶음도 됨 (하나는 있어야) */
     for (int i = 0; i < k; i++) if (!E[i].dir && E[i].method != 0 && E[i].method != 8) { snprintf(err, en, "모르는 압축 방식입니다 (%d): %s", E[i].method, E[i].name); return 1; }
     return 0;
 }

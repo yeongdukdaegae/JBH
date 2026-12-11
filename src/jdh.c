@@ -3397,14 +3397,22 @@ static int cmdOpen(void) {
 }
 
 /* ================= jdh plugin — JawBreaker Dev. 플러그인 (C 로 만든 DLL · sdk/jdh_plugin.h) =================
- *   new <이름> = 이름/이름.c · build <폴더> = 폴더/<폴더 이름>.dll (zig · x86_64-windows-gnu · -shared) · install <dll> = %APPDATA%\JDH\plugins 에 복사 · list */
+ *   new <이름> = 이름/이름.c · build <폴더> [--windows | --linux | --mac | --all] = 폴더/<폴더 이름>.dll (zig · x86_64-windows-gnu · -shared) · .so (리눅스 · cc 또는 zig · -fPIC · 0.10.1)
+ *   기본 = 지금 OS 용 · install <dll | so> = 플러그인 폴더에 복사 · list */
 #include "jbp.h"
+#ifdef __APPLE__
+int removexattr(const char *path, const char *name, int options);   /* <sys/xattr.h> (교차 컴파일 도구에 없을 때도) */
+#endif
 #define JDH_PLUGIN_API_NOW 2   /* = sdk/jdh_plugin.h 의 JDH_PLUGIN_API */
 static int jbpPutDisk(void *ud, const char *rel, const uint8_t *d, size_t len) {
     char *p = fmtdup("%s/%s", (const char *)ud, rel);
     if (!d) { mkdirs(p); free(p); return 0; }
     char *sl = strrchr(p, '/'); if (sl) { *sl = 0; mkdirs(p); *sl = '/'; }
-    FILE *f = fopen(p, "wb"); int bad = !f || (len && fwrite(d, 1, len, f) != len); if (f) fclose(f); free(p); return bad;
+    FILE *f = fopen(p, "wb"); int bad = !f || (len && fwrite(d, 1, len, f) != len); if (f) fclose(f);
+#ifdef __APPLE__
+    removexattr(p, "com.apple.quarantine", 0);   /* 맥: 인터넷에서 받은 .jbp 의 격리 표시가 풀린 파일에 남지 않게 (.dylib 를 불러오도록) */
+#endif
+    free(p); return bad;
 }
 static void packWalk(JbpOut *o, const char *root, const char *rel, int *n) {
     char *dir = *rel ? fmtdup("%s/%s", root, rel) : xdup(root); DIR *d = opendir(dir); struct dirent *e;
@@ -3432,6 +3440,13 @@ static void plSrcs(const char *d, int depth, char **srcs, int *nc, int *ncpp) {
         free(f);
     }
     closedir(dd);
+}
+static void plJsonAdd(const char *d, const char *key, const char *nm, const char *ext) {   /* plugin.json 에 "so" · "dylib" 가 없으면 "dll" 줄 뒤에 넣음 */
+    char *jp = fmtdup("%s/plugin.json", d), *k = fmtdup("\"%s\"", key); unsigned char *js = isFile(jp) ? readAll(jp, NULL) : NULL;
+    if (js && !strstr((char *)js, k)) { char *q = strstr((char *)js, "\"dll\""); if (!q) q = strstr((char *)js, "\"so\""); char *e = q ? strchr(q, '\n') : NULL;
+        if (e) { size_t at = (size_t)(e - (char *)js); char *nj = fmtdup("%.*s\n    \"%s\": \"%s%s\"%s", (int)at, (char *)js, key, nm, ext, e); char *c = nj + at; while (c > nj && (c[-1] == ' ' || c[-1] == '\r')) c--; if (c > nj && c[-1] != ',') { memmove(c + 1, c, strlen(c) + 1); *c = ','; }
+            writeAll(jp, (unsigned char *)nj, strlen(nj)); printf("  plugin.json 에 \"%s\": \"%s%s\" 를 넣었습니다\n", key, nm, ext); free(nj); } }
+    free(js); free(jp); free(k);
 }
 static int cmdPlugin(int argc, char **argv) {
     const char *b = argc > 2 ? argv[2] : NULL;
@@ -3471,7 +3486,7 @@ static int cmdPlugin(int argc, char **argv) {
             writeAll(kp, (unsigned char *)ko, strlen(ko)); writeAll(ep, (unsigned char *)en, strlen(en));
             free(ko); free(en); free(kp); free(ep); free(ld);
         }
-        char *jp = fmtdup("%s/plugin.json", nm), *js = fmtdup("{\n    \"id\": \"%s\",\n    \"name\": \"%s\",\n    \"version\": \"1.0\",\n    \"author\": \"\",\n    \"description\": \"\",\n    \"api\": %d,\n    \"jdhMin\": \"%s\",\n    \"dll\": \"%s.dll\"\n}\n", nm, nm, JDH_PLUGIN_API_NOW, JDH_VERSION, nm);
+        char *jp = fmtdup("%s/plugin.json", nm), *js = fmtdup("{\n    \"id\": \"%s\",\n    \"name\": \"%s\",\n    \"version\": \"1.0\",\n    \"author\": \"\",\n    \"description\": \"\",\n    \"api\": %d,\n    \"jdhMin\": \"%s\",\n    \"dll\": \"%s.dll\",\n    \"so\": \"%s.so\",\n    \"dylib\": \"%s.dylib\"\n}\n", nm, nm, JDH_PLUGIN_API_NOW, JDH_VERSION, nm, nm, nm);
         writeAll(jp, (unsigned char *)js, strlen(js));
         printf("✔ 만들었습니다: %s · %s\n  다음: jdh plugin build %s → jdh plugin pack %s (배포용 .jbp)\n", c, jp, nm, nm); free(js); free(jp); free(src); free(c); return 0;
     }
@@ -3485,15 +3500,44 @@ static int cmdPlugin(int argc, char **argv) {
         if (realpath(dir, full)) d = full;
 #endif
         const char *nm = baseName(d); if (!*nm) die("폴더 이름을 알 수 없습니다: %s", dir);
-        char *sdk = sdkDir(), *zig = zigCmd(), *out = fmtdup("%s/%s.dll", d, nm);
+        int tWin = 0, tLin = 0, tMac = 0; for (int i = 4; i < argc; i++) { if (!strcmp(argv[i], "--windows")) tWin = 1; else if (!strcmp(argv[i], "--linux")) tLin = 1; else if (!strcmp(argv[i], "--mac")) tMac = 1; else if (!strcmp(argv[i], "--all")) tWin = tLin = tMac = 1; }
+#ifdef _WIN32
+        if (!tWin && !tLin && !tMac) tWin = 1;
+#elif defined(__APPLE__)
+        if (!tWin && !tLin && !tMac) tMac = 1;
+#else
+        if (!tWin && !tLin && !tMac) tLin = 1;   /* 리눅스에서는 리눅스 Dev. 용 .so (0.10.1) */
+#endif
+        char *sdk = sdkDir(), *zig = zigCmd();
         char *srcs = strdup(""); int nc = 0, ncpp = 0; plSrcs(d, 0, &srcs, &nc, &ncpp);   /* 하위 폴더까지 (점으로 시작하는 폴더 제외) */
         if (!nc) die("%s 에 .c · .cpp 파일이 없습니다", dir);
-        /* C · C++ 공용: C++ 파일이 하나라도 있으면 zig c++ 로 링크 (libc++ 를 DLL 안에) · 파일마다 -x c / -x c++ 라 .c 는 C 로 컴파일됨 */
-        char *cmd = fmtdup("%s %s -target x86_64-windows-gnu -shared -O2 -I \"%s\" -o \"%s\"%s", zig, ncpp ? "c++" : "cc", sdk, out, srcs); cmd = catf(cmd, " -x none"); free(srcs);
-        cmd = catf(cmd, " -luser32 -lgdi32 -lcomctl32 -lshell32 -lole32");
         printf("  플러그인 빌드: %s (소스 %d개%s)\n", nm, nc, ncpp ? " · C++" : "");
-        if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
-        printf("✔ 만들었습니다: %s\n  다음: jdh plugin install \"%s\"\n", out, out); free(cmd); free(out); free(sdk); free(zig); return 0;
+        if (tWin) {   /* C · C++ 공용: C++ 파일이 하나라도 있으면 zig c++ 로 링크 (libc++ 를 DLL 안에) · 파일마다 -x c / -x c++ 라 .c 는 C 로 컴파일됨 */
+            char *out = fmtdup("%s/%s.dll", d, nm);
+            char *cmd = fmtdup("%s %s -target x86_64-windows-gnu -shared -O2 -I \"%s\" -o \"%s\"%s", zig, ncpp ? "c++" : "cc", sdk, out, srcs); cmd = catf(cmd, " -x none");
+            cmd = catf(cmd, " -luser32 -lgdi32 -lcomctl32 -lshell32 -lole32");
+            if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
+            printf("✔ 만들었습니다: %s (Windows Dev.)\n", out); free(cmd); free(out);
+        }
+        if (tLin) {   /* 리눅스 Dev. (0.10.1): 리눅스에서는 cc (없으면 zig) · Windows 에서는 zig 로 x86_64-linux-gnu */
+            char *out = fmtdup("%s/%s.so", d, nm), *cmd;
+#ifdef _WIN32
+            int sysCc = 0;
+#else
+            int sysCc = system(ncpp ? "command -v c++ >/dev/null 2>&1" : "command -v cc >/dev/null 2>&1") == 0;
+#endif
+            if (sysCc) cmd = fmtdup("%s -shared -fPIC -O2 -I \"%s\" -o \"%s\"%s -x none", ncpp ? "c++" : "cc", sdk, out, srcs);
+            else cmd = fmtdup("%s %s -target x86_64-linux-gnu -shared -fPIC -O2 -I \"%s\" -o \"%s\"%s -x none", zig, ncpp ? "c++" : "cc", sdk, out, srcs);
+            if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
+            printf("✔ 만들었습니다: %s (리눅스 Dev.)\n", out); free(cmd); free(out);
+            plJsonAdd(d, "so", nm, ".so");
+        }
+        if (tMac) {   /* 맥 Dev. 용 (0.10.1 · 미리): zig 로 arm64 (Apple Silicon) — zig 가 ad-hoc 서명을 넣음 */
+            char *out = fmtdup("%s/%s.dylib", d, nm), *cmd = fmtdup("%s %s -target aarch64-macos -shared -fPIC -O2 -I \"%s\" -o \"%s\"%s -x none", zig, ncpp ? "c++" : "cc", sdk, out, srcs);
+            if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
+            printf("✔ 만들었습니다: %s (맥 Dev. · arm64)\n", out); free(cmd); free(out); plJsonAdd(d, "dylib", nm, ".dylib");
+        }
+        printf("  다음: jdh plugin pack \"%s\" (배포용 .jbp · 만든 OS 용 파일을 함께 담음) · jdh plugin install <.jbp>\n", dir); free(srcs); free(sdk); free(zig); return 0;
     }
     if (b && !strcmp(b, "pack")) {   /* 폴더 → <id>.jbp (plugin.json · DLL · 그 밖의 파일 · 폴더 — 소스 · .o · .pdb · .lib 는 뺌) */
         const char *dir = argc > 3 && argv[3][0] != '-' ? argv[3] : "."; const char *out = NULL;
@@ -3501,7 +3545,13 @@ static int cmdPlugin(int argc, char **argv) {
         char *jp = fmtdup("%s/plugin.json", dir); if (!isFile(jp)) die("plugin.json 이 없습니다: %s (jdh plugin new 가 만들어 줍니다)", jp);
         unsigned char *js = readAll(jp, NULL); JbpInfo in; char err[300];
         if (jbpInfoParse((const char *)js, &in, err, sizeof err)) die("%s", err);
-        char *dp = fmtdup("%s/%s", dir, in.dll); if (!isFile(dp)) die("DLL 이 없습니다: %s (먼저 jdh plugin build %s)", dp, dir);
+        char *dp = fmtdup("%s/%s", dir, in.dll[0] ? in.dll : in.so[0] ? in.so : in.dylib), *sp = in.so[0] ? fmtdup("%s/%s", dir, in.so) : NULL, *yp = in.dylib[0] ? fmtdup("%s/%s", dir, in.dylib) : NULL;
+        int hasD = in.dll[0] && isFile(dp), hasS = sp && isFile(sp), hasY = yp && isFile(yp); free(yp);
+        if (!hasD && !hasS && !hasY) die("DLL · .so · .dylib 가 없습니다: %s (먼저 jdh plugin build %s)", dp, dir);
+        if (in.dylib[0] && !hasY) printf("※ 맥용 .dylib 가 없습니다: jdh plugin build %s --mac\n", dir);
+        if (in.dll[0] && !hasD) printf("※ Windows 용 DLL 이 없습니다 (리눅스 Dev. 에서만 돎): jdh plugin build %s --windows\n", dir);
+        if (in.so[0] && !hasS) printf("※ 리눅스용 .so 가 없습니다 (Windows Dev. 에서만 돎): jdh plugin build %s --linux\n", dir);
+        free(sp);
         JbpOut o; memset(&o, 0, sizeof o); int n = 0; packWalk(&o, dir, "", &n);
         size_t len; uint8_t *z = jbpEnd(&o, &len); char *op = out ? xdup(out) : fmtdup("%s.jbp", in.id);
         if (jbpCheck(z, len, &in, JDH_PLUGIN_API_NOW, err, sizeof err)) die("만든 묶음이 맞지 않습니다: %s", err);
@@ -3527,24 +3577,28 @@ static int cmdPlugin(int argc, char **argv) {
         }
         mkdirs(to); if (jbpExtract(z, n, jbpPutDisk, to, err, sizeof err)) die("%s", err);
         if (staged) printf("✔ 새 판을 받았습니다: %s\n  JawBreaker Dev. 가 쓰는 중이라 Dev. 를 다시 열면 바뀝니다\n", to);
+#ifdef _WIN32
         else printf("✔ %s: %s\n  JawBreaker Dev. 의 설정 → 기능 → 「중요 설정」 → 「플러그인 적용」 에서 켜면 다음에 열 때부터 불러옵니다 (이미 켜 둔 것은 그대로)\n", up ? "새 판으로 바꿨습니다" : "설치했습니다", to);
+#else
+        else printf("✔ %s: %s\n  JawBreaker Dev. (리눅스) 의 설정 메뉴 → 「플러그인: %s」 를 켜면 다음에 열 때부터 불러옵니다 (이미 켜 둔 것은 그대로)%s\n", up ? "새 판으로 바꿨습니다" : "설치했습니다", to, in.name, in.so[0] ? "" : "\n※ 이 묶음에는 리눅스용 .so 가 없습니다 (Windows Dev. 전용)");
+#endif
         free(to); free(pd); free(z); return 0;
     }
     if (b && !strcmp(b, "install")) {
-        if (argc < 4) die("파일이 필요합니다: jdh plugin install <파일.jbp | 파일.dll>");
+        if (argc < 4) die("파일이 필요합니다: jdh plugin install <파일.jbp | 파일.dll | 파일.so>");
         const char *f = argv[3]; size_t L = strlen(f);
-        if (L < 5 || strcmp(f + L - 4, ".dll") || !isFile(f)) die(".dll 파일이 아닙니다: %s", f);
+        if (((L < 5 || strcmp(f + L - 4, ".dll")) && (L < 4 || strcmp(f + L - 3, ".so"))) || !isFile(f)) die(".dll · .so 파일이 아닙니다: %s", f);
         char *pd = plugDir(); mkdirs(pd); char *to = fmtdup("%s/%s", pd, baseName(f)); copyFile(f, to);
         printf("✔ 넣었습니다: %s\n  JawBreaker Dev. 의 설정 창 「중요 설정」 에서 켜면 다음에 열 때부터 불러옵니다 (격리 없음 — 믿을 수 있는 것만)\n", to); free(to); free(pd); return 0;
     }
     if (b && !strcmp(b, "list")) {
         char *pd = plugDir(); printf("플러그인 폴더: %s\n", pd); int n = 0; DIR *dd = opendir(pd); struct dirent *e;
-        if (dd) { while ((e = readdir(dd))) { size_t L = strlen(e->d_name); if (L > 4 && !strcmp(e->d_name + L - 4, ".dll")) { printf("  %s\n", e->d_name); n++; }
+        if (dd) { while ((e = readdir(dd))) { size_t L = strlen(e->d_name); if ((L > 4 && !strcmp(e->d_name + L - 4, ".dll")) || (L > 3 && !strcmp(e->d_name + L - 3, ".so"))) { printf("  %s\n", e->d_name); n++; }
             else if (e->d_name[0] != '.' && e->d_name[0] != '_') { char *jp = fmtdup("%s/%s/plugin.json", pd, e->d_name); unsigned char *js = isFile(jp) ? readAll(jp, NULL) : NULL;
                 if (js) { JbpInfo in; char err[200]; if (!jbpInfoParse((const char *)js, &in, err, sizeof err)) printf("  %s/  — %s %s\n", e->d_name, in.name, in.version); else printf("  %s/  ✖ %s\n", e->d_name, err); n++; free(js); } free(jp); } } closedir(dd); }
         if (!n) printf("  (없음)\n"); free(pd); return 0;
     }
-    die("jdh plugin new <이름> · build <폴더> · pack <폴더> [-o 파일.jbp] · install <파일.jbp | 파일.dll> [--yes] · list");
+    die("jdh plugin new <이름> · build <폴더> [--windows | --linux | --mac | --all] · pack <폴더> [-o 파일.jbp] · install <파일.jbp | 파일.dll | 파일.so> [--yes] · list");
     return 2;
 }
 /* ================= jdh safe — 플러그인 안전 모드 (플러그인끼리 충돌해 Dev. 가 안 열릴 때) =================

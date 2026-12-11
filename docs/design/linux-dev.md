@@ -28,3 +28,32 @@ Windows Dev. (`src/jbdev.c`, Win32) 를 옮기지 않고 리눅스용으로 바�
 3. 기능 맞추기 — 실행 · 멈춤 · 디버거 · 실시간 검사 · 자동완성 · 설명서 · 시작 창 · 설정 · 자동 저장 · 서버 탭
 4. API 2 넓히기 — OS 와 상관없는 그리기 · 입력 · 공식 플러그인 (Emulator 부터)
 5. 배포 · 시험 — `jdh open` · `.desktop` · tar.gz · deb · 리눅스 CI 에서 Xvfb 로 자가 시험 · 성능 측정
+
+## 4단계 — 플러그인 (API II 에 덧붙인 OS 공통 칸 · 0.10.1)
+
+**API 3 로 나누지 않음** — API II 의 둘째 판: `JdhHost` 끝에 칸만 더함 (`api` 는 그대로 2 · 있는지는 `JDH_HAS_PORTABLE(h)` = Dev. 0.10.1 이상). 예전 플러그인 (Win32 `HWND` · `HDC` · `wchar_t`) 은 Windows Dev. 에서 그대로 돎.
+
+### OS 공통으로 만들 때 걸리는 곳과 정한 것
+
+| 걸리는 곳 | 정한 것 |
+|---|---|
+| `wchar_t` 크기 (Windows 2 바이트 UTF-16 · 리눅스 · 맥 4 바이트 UTF-32) — 한글 · 이모지 · 위치가 OS 마다 어긋남 | OS 공통 칸은 **UTF-8 `char *`** 만: `uLog` · `uStatus` · `uCommand` · `uButton` · `uText` · `uSetText` · `uSelection` · `uSelect` (위치 = UTF-8 바이트) · `uReplace` · `uFile` · `uProject` · `uOpen` · `uComplete` · `uDoc` · `uOn` (사건 arg = UTF-8) · `uLang` · `uTr` · `uOption` · `uOptGet` · `uSetting` · `uRunEnv` · `uTheme` · `uPlugin` · `uSym` · 입력 `JdhInput.text` (UTF-8 · Windows 는 surrogate 둘을 모아 한 글자로) · 언어 파일 도우미 `jdhTrU` |
+| 창 핸들 · 그리기 타입 (`HWND` · `HDC` · `RECT` · `HMODULE` · `UINT` · `WPARAM`) | 리눅스 · 맥에서는 헤더가 그 이름을 `void *` 등으로만 정의 (컴파일됨 · 그 칸은 NULL). OS 공통 플러그인은 창을 **번호**로: `cvPanel` · `cvSide` · `cvTab` + `cvShow` · `cvRedraw` · 그리기 `cvFill` · `cvFrame` · `cvLine` · `cvText` · `cvTextW` · `cvLineH` (Dev. 가 그리는 곳 · 플러그인은 그리기 · 입력 함수만) · 다른 플러그인 함수 = `uPlugin` + `uSym` (GetProcAddress · dlsym) |
+| `long` 크기 (Windows 4 · 리눅스 · 맥 8 바이트) | 색 = **`JdhColor` (`uint32_t` · 0x00BBGGRR)** — `color()` · `JdhTheme.ui` · `syn` 도 바꿈 (Windows 에서는 `unsigned long` 과 같은 4 바이트라 예전 플러그인 그대로) |
+| 파일 형식 (`.dll` · `.so` · `.dylib`) | `plugin.json` 의 `"dll"` · `"so"` · `"dylib"` — **한 `.jbp` 에 함께**, Dev. 가 제 OS 것을 고름 (하나만 든 묶음도 됨) · `jdh plugin build <폴더> --all` = zig 로 셋 다 (기본 = 지금 OS) · `plugin.json` 에 칸이 없으면 build 가 넣어 줌 |
+| 맥 서명 · 격리 | zig 가 arm64 `.dylib` 에 ad-hoc 서명을 넣음 · `jdh plugin install` 이 맥에서 푼 파일의 `com.apple.quarantine` 을 지움 (맥 Dev. 는 아직 없음 — 미리 맞춰 둠) |
+| 내보내기 표시 | `JDH_PLUGIN` = Windows `__declspec(dllexport)` · 리눅스 · 맥 `__attribute__((visibility("default")))` (C++ 는 `extern "C"` 도) |
+
+### 리눅스 Dev. 에서
+
+| 무엇 | 어떻게 |
+|---|---|
+| 칸 | Win32 칸 (`main` · `edit` · `panel` · `view` · `key` · `paint` · `tabView` · `side` · `below` …) 은 NULL. OS 공통 칸 · 예전 `wchar_t` 칸 (UTF-32 → UTF-8 로 바꿔 같은 일) · OS 와 상관없는 칸 (`run` · `stop` · `running` · `hide` · `menuHide` · `relayout` · `free`) 은 있음 |
+| 파일 | `~/.config/jdh/plugins/<id>/` (jdh 와 같은 곳) · 켜진 목록 `plugins.txt` · 켜고 끄기 = 설정 메뉴 「플러그인: …」 (다음에 열 때부터) · 명령 = 「플러그인」 메뉴 |
+| 멈춤 지킴 | Windows 0.10.1 과 같음: 불러오는 중 (`plugins-loading.txt`) · 그 뒤 플러그인 코드에서 멈춤 (SIGSEGV · SIGBUS · SIGILL · SIGFPE · SIGABRT → 멈춘 주소 · 호출 스택이 그 `.so` 안인지 `dl_iterate_phdr` 로 본 범위와 비교 → `plugins-crash.txt`) → 다음에 열 때 끔 (자식도) · 로그 · 상태 줄에 알림 · `--safe` = 불러오지 않음 |
+| 예제 | `sdk/plugins/cvdemo` — OS 공통 칸만 씀 (`wchar_t` 없음): 도구 창 · 사이드바 · 격자 탭 · 명령 · 단추 · 자동완성 · 설명서 · 한글 · 이모지 입력. Windows CI (`20-jbdev`) 가 불러와 창 3 개 · UTF-8 로그 줄을 확인 |
+
+잰 값 (Xvfb · 예제 프로젝트): cvdemo 를 켜고 개인 메모리 1.62 MB · 끄면 1.47 MB (+0.15 MB).
+
+### 다음: 공식 플러그인 옮기기
+Emulator · Styler · ModelList · LayerCake · Forest 를 OS 공통 칸으로 옮김 (Windows 에서는 지금 판이 계속 돎). 옮긴 것이 곧 제작자용 예제가 됨.
