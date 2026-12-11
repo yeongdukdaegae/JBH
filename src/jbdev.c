@@ -4388,6 +4388,10 @@ static LRESULT CALLBACK CvProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOUSEWHEEL: { POINT p; p.x = (short)LOWORD(lp); p.y = (short)HIWORD(lp); ScreenToClient(h, &p);
         in.kind = JDH_IN_WHEEL; in.x = p.x; in.y = p.y; in.wheel = GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA; if (cvSendW(i, &in)) InvalidateRect(h, NULL, FALSE); return 0; }
     case WM_GETDLGCODE: return DLGC_WANTALLKEYS | DLGC_WANTCHARS;
+    case WM_DROPFILES: {   /* 파일을 끌어 놓음 → JDH_IN_DROP (첫 파일) */
+        HDROP d = (HDROP)wp; wchar_t p[MAX_PATH * 2]; POINT pt = {0, 0};
+        if (DragQueryFileW(d, 0, p, MAX_PATH * 2)) { DragQueryPoint(d, &pt); char *u = w8u(p); in.kind = JDH_IN_DROP; in.x = pt.x; in.y = pt.y; in.text = u; if (cvSendW(i, &in)) InvalidateRect(h, NULL, FALSE); free(u); }
+        DragFinish(d); return 0; }
     case WM_KEYDOWN: {
         static const struct { UINT vk; unsigned k; } KM[] = { { VK_RETURN, JDH_K_ENTER }, { VK_ESCAPE, JDH_K_ESC }, { VK_BACK, JDH_K_BACK }, { VK_DELETE, JDH_K_DELETE }, { VK_TAB, JDH_K_TAB },
             { VK_LEFT, JDH_K_LEFT }, { VK_RIGHT, JDH_K_RIGHT }, { VK_UP, JDH_K_UP }, { VK_DOWN, JDH_K_DOWN }, { VK_HOME, JDH_K_HOME }, { VK_END, JDH_K_END }, { VK_PRIOR, JDH_K_PGUP }, { VK_NEXT, JDH_K_PGDN } };
@@ -4406,7 +4410,7 @@ static LRESULT CALLBACK CvProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 static int cvMake(HWND h, int kind, JdhDrawFn d, JdhInputFn in, void *ud) {
     if (!h || !d || NCVW >= 32) return 0; CvW *c = &CVW[NCVW]; ZeroMemory(c, sizeof *c); c->h = h; c->kind = kind; c->draw = d; c->input = in; c->ud = ud;
-    c->old = (WNDPROC)SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)CvProc); return ++NCVW;
+    c->old = (WNDPROC)SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)CvProc); DragAcceptFiles(h, TRUE); return ++NCVW;
 }
 static int cvPanelW(const char *t, const char *i, JdhDrawFn d, JdhInputFn in, void *ud) { wchar_t *a = u8w(t), *b = u8w(i && *i ? i : "\xE2\x97\x86"); int r = cvMake(phPanel(a, b), 0, d, in, ud); free(a); free(b); return r; }
 static int cvSideW(const char *t, const char *i, JdhDrawFn d, JdhInputFn in, void *ud) { wchar_t *a = u8w(t), *b = u8w(i && *i ? i : "\xE2\x97\xA7"); int r = cvMake(phSide(a, b), 1, d, in, ud); free(a); free(b); return r; }
@@ -4417,6 +4421,7 @@ static void cvShowW(int id, int show) {
     if (c->kind == 1) { phSideOn(c->h, show); return; }
     for (int k = 0; k < NPLP; k++) if (PLP[k].h == c->h) { if (show) { PANON = k; EXPL = 0; BELOWSHOW = 0; } else if (PANON == k) { PANON = -1; EXPL = 1; } layout(); InvalidateRect(hMain, NULL, FALSE); }
 }
+static void cvMaxW(int id, int on) { if (id >= 1 && id <= NCVW && CVW[id - 1].kind == 1) phSideMax(CVW[id - 1].h, on); }
 static int cvShownW(int id) {
     if (id < 1 || id > NCVW) return 0; CvW *c = &CVW[id - 1];
     if (c->kind == 1) return phSideShown(c->h);
@@ -4490,6 +4495,21 @@ static char *uClipGetW(void) {
     if (!OpenClipboard(hMain)) return NULL; char *u = NULL; HANDLE h = GetClipboardData(CF_UNICODETEXT);
     if (h) { const wchar_t *w = (const wchar_t *)GlobalLock(h); if (w) { u = w8u(w); GlobalUnlock(h); } } CloseClipboard(); return u;
 }
+static int cvKeyFirst(MSG *m) {   /* 누른 cv 창 (포커스) 에 Ctrl · Alt + 글자 · 숫자 → 플러그인 · JDH_EAT 면 Dev. 는 처리하지 않음 */
+    if (m->message != WM_KEYDOWN && m->message != WM_SYSKEYDOWN) return 0; int i = cvFind(m->hwnd); if (i < 0) return 0;
+    if (GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0) return 0;
+    WPARAM k = m->wParam; if (!((k >= 'A' && k <= 'Z') || (k >= '0' && k <= '9'))) return 0;
+    JdhInput in; ZeroMemory(&in, sizeof in); in.kind = JDH_IN_KEY; in.key = (unsigned)k; in.mods = cvMods(); int r = cvSendW(i, &in);
+    if (r & 1) InvalidateRect(CVW[i].h, NULL, FALSE); return (r & JDH_EAT) != 0;
+}
+static void uPickFileW(int save, const char *title, const char *pat, JdhAskFn fn, void *ud) {
+    if (!fn) return; wchar_t file[MAX_PATH * 2] = L"", filt[600] = L"", *t = u8w(title), *p = u8w(pat && *pat ? pat : "*.*");
+    { size_t L = 0; int n = swprintf(filt, 300, L"%ls", p); (void)n; L = wcslen(filt) + 1; wcsncpy(filt + L, p, 299); L += wcslen(p) + 1; filt[L] = 0; }   /* "이름\0무늬\0\0" — 이름 = 무늬 */
+    OPENFILENAMEW o; ZeroMemory(&o, sizeof o); o.lStructSize = sizeof o; o.hwndOwner = hMain; o.lpstrFilter = filt; o.lpstrFile = file; o.nMaxFile = MAX_PATH * 2; o.lpstrTitle = t;
+    o.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
+    int ok = save ? GetSaveFileNameW(&o) : GetOpenFileNameW(&o); free(t); free(p);
+    if (ok) { char *u = w8u(file); fn(u, ud); free(u); } else fn(NULL, ud);
+}
 static void uClipSetW(const char *t) {
     if (!t || !OpenClipboard(hMain)) return; wchar_t *w = u8w(t); size_t n = (wcslen(w) + 1) * sizeof(wchar_t); HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, n);
     if (g) { memcpy(GlobalLock(g), w, n); GlobalUnlock(g); EmptyClipboard(); if (!SetClipboardData(CF_UNICODETEXT, g)) GlobalFree(g); } CloseClipboard(); free(w);
@@ -4516,8 +4536,8 @@ static void plLoadAll(void) {
     HOST.uOption = uOptionW; HOST.uOptGet = uOptGetW; HOST.uSetting = uSettingW; HOST.uRunEnv = uRunEnvW; HOST.uTheme = uThemeW; HOST.uPlugin = uPluginW; HOST.uSym = uSymW;
     HOST.cvPanel = cvPanelW; HOST.cvSide = cvSideW; HOST.cvTab = cvTabW; HOST.cvShow = cvShowW; HOST.cvRedraw = cvRedrawW;
     HOST.cvFill = cvFillW; HOST.cvFrame = cvFrameW; HOST.cvLine = cvLineW; HOST.cvText = cvTextDraw; HOST.cvTextW = cvTextW_; HOST.cvLineH = cvLineHW;
-    HOST.cvPoly = cvPolyW; HOST.cvRound = cvRoundW; HOST.cvEllipse = cvEllipseW; HOST.cvAlpha = cvAlphaW; HOST.cvLineT = cvLineTW; HOST.cvClip = cvClipW; HOST.cvImage = cvImageW; HOST.cvScale = cvScaleW; HOST.cvShown = cvShownW; HOST.cvFont = cvFontW;
-    HOST.uTimer = uTimerW; HOST.uTimerStop = uTimerStopW; HOST.uMenu = uMenuW; HOST.uAsk = uAskW; HOST.uClipGet = uClipGetW; HOST.uClipSet = uClipSetW;
+    HOST.cvPoly = cvPolyW; HOST.cvRound = cvRoundW; HOST.cvEllipse = cvEllipseW; HOST.cvAlpha = cvAlphaW; HOST.cvLineT = cvLineTW; HOST.cvClip = cvClipW; HOST.cvImage = cvImageW; HOST.cvScale = cvScaleW; HOST.cvMax = cvMaxW; HOST.cvShown = cvShownW; HOST.cvFont = cvFontW;
+    HOST.uTimer = uTimerW; HOST.uTimerStop = uTimerStopW; HOST.uMenu = uMenuW; HOST.uAsk = uAskW; HOST.uClipGet = uClipGetW; HOST.uClipSet = uClipSetW; HOST.uPickFile = uPickFileW;
     HOST.below = phBelow; HOST.belowOn = phBelowOn;   /* 폴더 아래 창 (0.9.7a) */   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
     plPrevFilter = SetUnhandledExceptionFilter(plCrashFilter);   /* (0.10.1) 플러그인이 멈추게 하면 다음에 열 때 끔 */
     for (int i = 0; i < NPLG; i++) {
@@ -5823,6 +5843,7 @@ static void handleMsg(MSG *m) {
     if (hFind && IsDialogMessageW(hFind, m)) return;
     if (plKeyHook(m)) return;  /* 플러그인 키 훅 (API 2) */
     if (plKeyMsg(m)) return;   /* 플러그인 단축키 */
+    if (cvKeyFirst(m)) return;  /* (0.10.1) OS 공통 창이 Ctrl · Alt 조합을 먹음 (JDH_EAT) */
     if (m->message == WM_KEYDOWN) {
         int ctrl = GetKeyState(VK_CONTROL) < 0;
         if (acOpen() && m->hwnd == hEdit) {
