@@ -822,6 +822,13 @@ Value ev(Node *e, Env *env) {
             v.u.l->comp = 1; return v;
         }
         if (e->isStrf && !strcmp(e->name, "runId")) return v_str(rt_run_self(env));   /* (0.10.1) 지금 run 의 id */
+        if (e->isStrf && !strcmp(e->name, "runState")) {   /* (0.10.1) jaw.runState("id" · "id.오브젝트") — 0 돎 · 1 얼림 · 2 끝남 (끊김 · 끝까지 감 · 아직 시작 안 함) */
+            char *id = evs(e->args.v[0], env);
+            if (strchr(id, '.') && !runDisOk(e->file)) { free(id); RT(e, "runState: \"run.오브젝트\" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다"); }
+            int r = rt_run_ctl(id, 3);
+            if (r < 0) { char sh[80]; snprintf(sh, sizeof sh, "%.70s", id); free(id); RT(e, "runState: \"%s\" 라는 id 의 run 이 없습니다", sh); }
+            free(id); return v_num(r);
+        }
         if (e->isStrf && !strcmp(e->name, "randomToken")) {
             double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1024)) RT(e, "randomToken 의 글자 수는 1 ~ 1024 입니다 (받은 값: %d)", (int)n);
             return v_strown(jb_rand_token((int)n));
@@ -1422,6 +1429,7 @@ static void runThread(void *a) {
 /* run{ } 몸통을 이 스레드에서 끝까지 — sendto 면 그 파일로 넘어감 */
 int rt_run_body_thread(NodeList *body, Env *env) {
     int r = seq(body, 0, env);
+    if (env && env->tk && env->tk->runId) env->tk->ended = 1;   /* (0.10.1) jaw.runState = 2 */
     if (r == S_SEND) {
         const char *p = C.send;
         rt_sys("→ sendto %s", p);
@@ -1440,7 +1448,7 @@ static void spawnRun(NodeList *body, Env *env) { RunArg *a = jb_alloc(sizeof *a)
 /* ---- (0.10.1) run 의 id · jaw.breakRun · freezeRun · reviveRun ----
  *   run call 이름 { } = 그 이름 · 이름이 없으면 파일 경로 (프로젝트 기준) + 그 파일에서 몇 번째 run 인지로 만든 고정 16진수 16자리 (xxxx-xxxx-xxxx-xxxx · 실행할 때마다 같음)
  *   run 마다 제 Tk (up = 바깥 파일 · 오브젝트 · deBug 의 Tk) — 같은 id 의 run 이 여럿 (복제한 오브젝트 · setup 을 두 번) 이면 모두 */
-typedef struct { const char *id; Tk *tk; } RunReg;
+typedef struct { const char *id; Tk *tk; Env *env; } RunReg;   /* env = 그 run 의 환경 (귀속은 실행 중에도 바뀜 — dis.BelongObj — 그래서 오브젝트는 그때그때 env_self) */
 static RunReg *RUNS; static int NRUNS, CAPRUNS;
 const char *rt_run_id(Node *run, Module *m) {
     if (run->name) return run->name;
@@ -1459,17 +1467,26 @@ Env *rt_run_env(Env *parent, Node *run, Module *m) {
     Tk *t = jb_calloc(sizeof(Tk)); t->up = parent ? parent->tk : NULL; t->runId = jb_in(rt_run_id(run, m)); renv->tk = t;
     int w = 0; for (int i = 0; i < NRUNS; i++) if (!tk_dead(RUNS[i].tk)) RUNS[w++] = RUNS[i]; NRUNS = w;   /* 멈춘 run (제 것 · 바깥 오브젝트 · 파일이 멈춤) 은 목록에서 뺌 */
     if (NRUNS == CAPRUNS) { CAPRUNS = CAPRUNS ? CAPRUNS * 2 : 16; RUNS = jb_realloc(RUNS, sizeof(RunReg) * CAPRUNS); }
-    RUNS[NRUNS].id = t->runId; RUNS[NRUNS].tk = t; NRUNS++;
+    RUNS[NRUNS].id = t->runId; RUNS[NRUNS].tk = t; RUNS[NRUNS].env = renv; NRUNS++;
     return renv;
 }
 static int runKnown(const char *id) {   /* 프로젝트의 run 중 그 id 가 있는지 (이름 · 자동 id) */
     for (int i = 0; i < P.ntasks; i++) { Module *m = P.tasks[i]; for (int j = 0; j < m->ast.n; j++) if (m->ast.v[j]->k == N_RUN && !strcmp(rt_run_id(m->ast.v[j], m), id)) return 1; }
     return 0;
 }
-int rt_run_ctl(const char *id, int op) {
-    int n = 0;
-    for (int i = 0; i < NRUNS; i++) if (!strcmp(RUNS[i].id, id) && !tk_dead(RUNS[i].tk)) { if (op == 0) RUNS[i].tk->dead = 1; else RUNS[i].tk->paused = op == 1; n++; }
-    return n || runKnown(id) ? n : -1;
+int runDisOk(const char *file) {   /* 그 파일이 DisPlayer · obJector 를 씀 (오브젝트가 있는 코드) — 라이브러리 · 모르면 막지 않음 */
+    Module *m = file ? task_by_path(file) : NULL; if (!m) return 1;
+    for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, "DisPlayer") || !strcmp(m->uses[i].lib, "obJector")) return 1;
+    return 0;
+}
+int rt_run_ctl(const char *full, int op) {   /* full = "run" (일반 코드) · "run.오브젝트" (오브젝트 코드 · run id 에는 점이 없으므로 첫 점에서 나눔) */
+    char id[160]; snprintf(id, sizeof id, "%s", full); char *dot = strchr(id, '.'); const char *obj = NULL; if (dot) { *dot = 0; obj = dot + 1; }
+    int n = 0, st = 2;
+    for (int i = 0; i < NRUNS; i++) { Tk *t = RUNS[i].tk; const char *so = env_self(RUNS[i].env); if (strcmp(RUNS[i].id, id) || tk_dead(t) || (obj ? (!so || strcmp(so, obj)) : so != NULL)) continue;
+        if (op == 3) { if (!t->ended) { int s = tk_paused(t) ? 1 : 0; if (s < st) st = s; } continue; }   /* 여럿이면 하나라도 돌면 0 · 다 얼었으면 1 */
+        if (op == 0) t->dead = 1; else t->paused = op == 1; n++; }
+    if (!runKnown(id)) return -1;
+    return op == 3 ? st : n;
 }
 const char *rt_run_self(Env *env) { for (Tk *t = env ? env->tk : NULL; t; t = t->up) if (t->runId) return t->runId; return ""; }
 /* 파일 최상위 var 를 만들고 run{ } 들을 차례로 시작 (각 run 은 첫 기다림까지 바로 실행 — 편집기와 같음) */
@@ -1887,7 +1904,9 @@ int jaw_call(Node *c, Env *env) {
         return S_OK;
     }
     if (!strcmp(n, "breakRun") || !strcmp(n, "freezeRun") || !strcmp(n, "reviveRun")) {   /* (0.10.1) jaw.breakRun("id") 멈춤 · freezeRun 얼림 · reviveRun 되살림 (얼린 것만 · 멈춘 run 은 되살리지 않음) */
-        char *id = evs(c->args.v[0], env); int r = rt_run_ctl(id, n[0] == 'b' ? 0 : n[0] == 'f' ? 1 : 2);
+        char *id = evs(c->args.v[0], env);
+        if (strchr(id, '.') && !runDisOk(c->file)) { free(id); RT(c, "%s: \"run.오브젝트\" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다", n); }
+        int r = rt_run_ctl(id, n[0] == 'b' ? 0 : n[0] == 'f' ? 1 : 2);
         if (r < 0) { char sh[80]; snprintf(sh, sizeof sh, "%.70s", id); free(id); RT(c, "%s: \"%s\" 라는 id 의 run 이 없습니다 (run call 이름 { } 또는 jaw.runId())", n, sh); }
         free(id); return S_OK;
     }
