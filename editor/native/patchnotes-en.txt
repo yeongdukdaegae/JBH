@@ -1,5 +1,6 @@
 0.10.1
 Added
+· Faster 3D draw CPU time: when the object list has not changed (no create · remove · list-changing command), the draw list · body candidates · lights · cave chunks · text list are not rescanned (commands that only change position · rotation · camera · text keep the list) · the static grid checks only its members, hidden cells spread over 4 frames · objects ahead are prefetched — train example 3D CPU about 3.1 → 1.6 ms (20,000 objects)
 · JawBreaker Dev.: opening a single file (Explorer "Open with" · jbdev.exe <file>) starts a plain editor without the project pane, run, check or plugins · the installer adds JawBreaker Dev. to the "Open with" list for .jb · .jbl (the default app is not changed)
 · 3D depth precision: the near plane follows the closest object of each frame (up to 1 m) instead of a fixed 0.025 m — surfaces a few cm apart (train body and window band) no longer flicker at a distance
 · 3D scene optimisation: the 2D drawing pass no longer walks every object (including tens of thousands of planted trees) each frame — only the 2D items are listed — train example 1.5 → 0.14 ms per frame

@@ -363,7 +363,7 @@ void soft_at(const Soft *s, const double *q, double *d);
 int soft_comp(const Soft *s, const double *q);
 void soft_at_c(const Soft *s, const double *q, int want, double *d);   /* 그 조각 (want) 의 마디만 섞음 · 그 칸에 없으면 가장 가까운 그 조각의 마디 */   /* 그 자리가 속한 조각 (갈라지지 않았으면 0) */   /* q = 상자 안 자리 (0 ~ 1) → d = 벗어난 양 (정규화 단위) */
 /* 그리기 목록 */
-typedef struct { Obj **v; int n; int hasCam; double camX, camY, camZ; Obj **v2; int n2; } DrawList;   /* v2 = 2D 로 그릴 것만 (UI · 2D 모양 · 2D 기체 · 같은 레이어 순서) — 3D 장면의 나무 수만 그루를 2D 그리기 고리가 매 프레임 훑지 않게 (0.10.1) */
+typedef struct { Obj **v; int n; int hasCam; double camX, camY, camZ; Obj **v2; int n2; unsigned gen; } DrawList;   /* v2 = 2D 로 그릴 것만 (UI · 2D 모양 · 2D 기체 · 같은 레이어 순서) — 3D 장면의 나무 수만 그루를 2D 그리기 고리가 매 프레임 훑지 않게 (0.10.1) */
 void gfx_draw_list(DrawList *dl);
 int gfx_live(Obj *o);
 extern int GFX_SHOW_COL;
