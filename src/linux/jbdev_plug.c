@@ -211,7 +211,13 @@ static int uThemeL(const char *name, int light, const JdhColor ui[9], const JdhC
     if (SETPTHEME[0] && !strcmp(SETPTHEME, p->name)) plThemeApply(NLPT);
     return 3 + NLPT++;
 }
-static void phHideL(int pane, int hidden) { if (pane == JDH_PANE_PROJECT) EXPL = !hidden; else if (pane == JDH_PANE_LOG) LOGV = !hidden; else return; paintAll(); }
+static void clearAll_(void) { if (fb) { fill(0, 0, W, H, TH.bg); damage(0, 0, W, H); } }
+static void phHideL(int pane, int hidden) {   /* JDH_PANE_* 숨김 · 다시 보임 (프로젝트 · 로그는 숨기기 전 상태로 되돌림) */
+    static int keepE = 1, keepL = 1; if (pane < 1 || pane >= 16) return; hidden = hidden != 0; if (PHIDE[pane] == hidden) return; PHIDE[pane] = (unsigned char)hidden;
+    if (pane == JDH_PANE_PROJECT) { if (hidden) { keepE = EXPL; EXPL = 0; } else EXPL = keepE; }
+    else if (pane == JDH_PANE_LOG) { if (hidden) { keepL = LOGV; LOGV = 0; } else LOGV = keepL; }
+    clearAll_(); paintAll(); drawStatus();
+}
 typedef struct { char icon[16], *tip; JdhCmdFn fn; void *ud; } LPBtn;
 static LPBtn LPB[16]; static int NLPB;
 static int uButtonL(const char *icon, const char *tip, JdhCmdFn fn, void *ud) {
@@ -299,10 +305,13 @@ static HMODULE phPluginL(const wchar_t *idw) { char *id = w2u(idw); void *m = uP
 /* ---------- 어디서나 그리기 (cv*) ---------- */
 struct JdhCanvas { int x, y, w, h; };
 enum { CV_PANEL, CV_SIDE, CV_TAB };
-typedef struct { int kind, lw, lh, hover; char *title, icon[16]; JdhDrawFn draw; JdhInputFn input; void *ud; } CvWin;
+typedef struct { int kind, lw, lh, hover; char *title, icon[16]; JdhDrawFn draw; JdhInputFn input; void *ud; Window nat; int nx, ny, nw, nh, nmapped; } CvWin;   /* nat = cvNative 의 X 창 (게임 창을 끼울 곳) */
 static CvWin CVW[32]; static int NCVW, SIDESEL = -1, KFOCUS, CVBUSY, CVPEND, CVHOVER;   /* LEFTSEL = 왼쪽에 보이는 도구 창 (-1 = 프로젝트) · SIDESEL = 펼친 사이드바 · KFOCUS = 키를 받는 cv */
-enum { RSTW = 40, SIDEW_ = 320 };
-static int plRightW(void) { int any = 0; for (int i = 0; i < NCVW; i++) any |= CVW[i].kind == CV_SIDE; return any ? RSTW + (SIDESEL >= 0 ? SIDEW_ : 0) : 0; }
+enum { RSTW_ = 40, SIDEW_ = 320 };
+#define RSTW (PHIDE[JDH_PANE_RIGHT] ? 0 : RSTW_)
+static int sideX0(void) { return SIDEMAXL == 2 ? STW : SIDEMAXL == 1 ? EX : W - RSTW - SIDEW_; }
+static int sideH(void) { return (SIDEMAXL == 1 && LOGV ? RT_ : H - SBH) - TBH; }
+static int plRightW(void) { if (PHIDE[JDH_PANE_RIGHT]) return 0; int any = 0; for (int i = 0; i < NCVW; i++) any |= CVW[i].kind == CV_SIDE; return any ? RSTW + (SIDESEL >= 0 ? SIDEW_ : 0) : 0; }
 static int cvAdd(int kind, const char *title, const char *icon, JdhDrawFn draw, JdhInputFn input, void *ud) {
     if (!draw || NCVW >= 32) return 0; CvWin *c = &CVW[NCVW]; memset(c, 0, sizeof *c); c->kind = kind; c->title = strdup(title ? title : ""); c->draw = draw; c->input = input; c->ud = ud;
     snprintf(c->icon, sizeof c->icon, "%s", icon && *icon ? icon : "◆");
@@ -323,19 +332,163 @@ static void phCvShow(int id, int show) {
     if (id < 1 || id > NCVW) return; CvWin *c = &CVW[id - 1];
     if (c->kind == CV_TAB) { cvTabOpen(id, show); return; }
     if (c->kind == CV_PANEL) { if (show) { LEFTSEL = id - 1; EXPL = 1; } else if (LEFTSEL == id - 1) LEFTSEL = -1; }
-    else { SIDESEL = show ? id - 1 : (SIDESEL == id - 1 ? -1 : SIDESEL); }
+    else { SIDESEL = show ? id - 1 : (SIDESEL == id - 1 ? -1 : SIDESEL); if (SIDESEL < 0) SIDEMAXL = 0; }
     paintAll();
 }
 static void cvPaintOne(int idx, int x, int y, int w, int h);
 static void cvRepaint(int idx);
+static int cvRect(int idx, int *x, int *y, int *w, int *h);
+static void phCvMax(int id, int on) { if (id < 1 || id > NCVW || CVW[id - 1].kind != CV_SIDE) return; if (on) SIDESEL = id - 1; SIDEMAXL = on == 2 ? 2 : on ? 1 : 0; paintAll(); }
+static void natSync(void) {   /* cvNative 창: 그 cv 가 보이면 그 자리 (cv 안 x y w h) 에 · 아니면 숨김 */
+    for (int i = 0; i < NCVW; i++) { CvWin *c = &CVW[i]; if (!c->nat) continue; int x, y, w, h, show = cvRect(i, &x, &y, &w, &h) && c->nw > 0 && c->nh > 0;
+        if (show) { int ww = c->nw < w - c->nx ? c->nw : w - c->nx, hh = c->nh < h - c->ny ? c->nh : h - c->ny; if (ww < 1 || hh < 1) show = 0; else { XMoveResizeWindow(dpy, c->nat, x + c->nx, y + c->ny, (unsigned)ww, (unsigned)hh); if (!c->nmapped) { XMapRaised(dpy, c->nat); c->nmapped = 1; } } }
+        if (!show && c->nmapped) { XUnmapWindow(dpy, c->nat); c->nmapped = 0; } }
+}
+static uintptr_t phCvNative(int id, int x, int y, int w, int h) {
+    if (id < 1 || id > NCVW || !dpy || !win) return 0; CvWin *c = &CVW[id - 1];
+    if (!c->nat) { c->nat = XCreateSimpleWindow(dpy, win, 0, 0, 16, 16, 0, 0, 0); if (!c->nat) return 0; XSelectInput(dpy, c->nat, 0); }
+    c->nx = x; c->ny = y; c->nw = w; c->nh = h; natSync(); XFlush(dpy); return (uintptr_t)c->nat;
+}
+typedef struct { pid_t pid; int fd, used; char *out; size_t n, cap; JdhSpawnFn fn; void *ud; } LSp;
+static LSp LSP[16];
+static int uSpawnL(const char *const *argv, const char *cwd, JdhSpawnFn fn, void *ud) {
+    if (!argv || !argv[0]) return 0; int k = -1; for (int i = 0; i < 16; i++) if (!LSP[i].used) { k = i; break; } if (k < 0) return 0;
+    int pf[2]; if (pipe(pf)) return 0; pid_t pid = fork();
+    if (pid == 0) { setpgid(0, 0); int nul = open("/dev/null", O_RDONLY); if (nul >= 0) dup2(nul, 0); dup2(pf[1], 1); dup2(pf[1], 2); close(pf[0]); close(pf[1]); if (cwd && *cwd && chdir(cwd)) _exit(127); execvp(argv[0], (char *const *)argv); _exit(127); }
+    close(pf[1]); if (pid < 0) { close(pf[0]); return 0; }
+    fcntl(pf[0], F_SETFL, O_NONBLOCK); LSP[k] = (LSp){ pid, pf[0], 1, NULL, 0, 0, fn, ud }; return k + 1;
+}
+static void uSpawnKillL(int id) { if (id >= 1 && id <= 16 && LSP[id - 1].used && LSP[id - 1].pid > 0) kill(-LSP[id - 1].pid, SIGKILL); }
+static void plSpawnFds(fd_set *rs, int *mx) { for (int i = 0; i < 16; i++) if (LSP[i].used) { FD_SET(LSP[i].fd, rs); if (LSP[i].fd > *mx) *mx = LSP[i].fd; } }
+static void plSpawnRead(fd_set *rs) {   /* 출력을 모으고 · 끝나면 fn (UI 스레드) */
+    for (int i = 0; i < 16; i++) { LSp *p = &LSP[i]; if (!p->used || !FD_ISSET(p->fd, rs)) continue; char b[4096]; ssize_t n;
+        while ((n = read(p->fd, b, sizeof b)) > 0) { if (p->n + (size_t)n + 1 > p->cap) { p->cap = (p->n + (size_t)n + 1) * 2; if (p->cap > (1 << 17)) { size_t keep = 1 << 16; if (p->n > keep) { memmove(p->out, p->out + p->n - keep, keep); p->n = keep; } p->cap = keep + (size_t)n + 4096; } p->out = xrealloc(p->out, p->cap); } memcpy(p->out + p->n, b, (size_t)n); p->n += (size_t)n; }
+        if (n == 0) { close(p->fd); int st = 0; waitpid(p->pid, &st, 0); int code = WIFEXITED(st) ? WEXITSTATUS(st) : -2; if (code == 127) code = -1;
+            if (p->out) p->out[p->n] = 0; JdhSpawnFn fn = p->fn; void *ud = p->ud; char *o = p->out; memset(p, 0, sizeof *p); if (fn) fn(code, o ? o : "", ud); free(o); if (CVPEND) { CVPEND = 0; paintAll(); } } }
+}
+static const char *uJdhPathL(void) { return JDHBIN; }
+static const char *uConfigDirL(void) { static char d[4200]; if (!d[0]) { cfgPath(d, sizeof d, "x"); char *sl = strrchr(d, '/'); if (sl) *sl = 0; } return d; }
+static int phCvShown(int id) { int x, y, w, h; return id >= 1 && id <= NCVW && cvRect(id - 1, &x, &y, &w, &h); }
 static void phCvRedraw(int id) { if (id < 1 || id > NCVW) return; if (CVBUSY) { CVPEND |= 1; return; } cvRepaint(id - 1); }
 static void phCvFill(JdhCanvas *cv, int x, int y, int w, int h, JdhColor c) { if (!cv) return; fill(cv->x + x, cv->y + y, w, h, crPx(c)); }
 static void phCvFrame(JdhCanvas *cv, int x, int y, int w, int h, JdhColor c) { if (!cv) return; frameRect(cv->x + x, cv->y + y, w, h, crPx(c)); }
 static void phCvLine(JdhCanvas *cv, int x0, int y0, int x1, int y1, JdhColor c) { if (!cv) return; line(cv->x + x0, cv->y + y0, cv->x + x1, cv->y + y1, 1, crPx(c)); }
-static int cvFt(int f) { return f == JDH_F_BOLD ? FT_BOLD : f == JDH_F_CODE ? FT_LOG : FT_UI; }
+static int NCVF; static int CVF[28][2];   /* cvFont: (글꼴 · px) → 칸 FT_N + k */
+static int cvFt(int f) { if (f >= 0x100 && f - 0x100 < NCVF) return FT_N + (f - 0x100); return f == JDH_F_BOLD ? FT_BOLD : f == JDH_F_CODE ? FT_LOG : FT_UI; }
+static int phCvFont(int font, int px) {
+    if (font >= 0x100) font = JDH_F_UI; if (px < 4) px = 4; if (px > 200) px = 200;
+    for (int k = 0; k < NCVF; k++) if (CVF[k][0] == font && CVF[k][1] == px) return 0x100 + k;
+    int reuse = NCVF >= 28, k = reuse ? 27 : NCVF++, base = cvFt(font); CVF[k][0] = font; CVF[k][1] = px;
+    if (reuse) glyphsClear();   /* 칸을 다시 쓰면 그려 둔 글자를 버림 (드묾) */
+    slotSet(FT_N + k, FS[base].f, px); return 0x100 + k;
+}
 static int phCvLineH(JdhCanvas *cv, int f) { (void)cv; return FS[cvFt(f)].h + 6; }
 static int phCvText(JdhCanvas *cv, int x, int y, const char *s, JdhColor c, int f) { if (!cv || !s) return x; int e = drawText(cvFt(f), cv->x + x, cv->y + y, phCvLineH(cv, f), s, crPx(c)); return e - cv->x; }
 static int phCvTextW(JdhCanvas *cv, const char *s, int f) { (void)cv; return s ? textW(cvFt(f), s) : 0; }
+/* 그리기 더 · 타이머 · 메뉴 · 입력 · 클립보드 (0.10.1 · OS 공통) */
+static void cvClipTo(JdhCanvas *cv, int x, int y, int w, int h) {   /* 그 cv 안으로만 */
+    int x0 = cv->x, y0 = cv->y, x1 = cv->x + cv->w, y1 = cv->y + cv->h;
+    if (w >= 0) { if (cv->x + x > x0) x0 = cv->x + x; if (cv->y + y > y0) y0 = cv->y + y; if (cv->x + x + w < x1) x1 = cv->x + x + w; if (cv->y + y + h < y1) y1 = cv->y + y + h; }
+    clip(x0, y0, x1 - x0 < 0 ? 0 : x1 - x0, y1 - y0 < 0 ? 0 : y1 - y0);
+}
+static void polyFill(const int *xy, int n, uint32_t c) {   /* 짝수-홀수 규칙 · 줄마다 */
+    int ymin = 1 << 30, ymax = -(1 << 30); for (int i = 0; i < n; i++) { if (xy[2 * i + 1] < ymin) ymin = xy[2 * i + 1]; if (xy[2 * i + 1] > ymax) ymax = xy[2 * i + 1]; }
+    if (ymin < CLY0) ymin = CLY0; if (ymax >= CLY1) ymax = CLY1 - 1;
+    for (int y = ymin; y <= ymax; y++) {
+        double yc = y + 0.5, xs[512]; int k = 0;
+        for (int i = 0; i < n && k < 510; i++) { double ax = xy[2 * i], ay = xy[2 * i + 1], bx = xy[2 * ((i + 1) % n)], by = xy[2 * ((i + 1) % n) + 1]; if ((ay <= yc && by > yc) || (by <= yc && ay > yc)) xs[k++] = ax + (yc - ay) * (bx - ax) / (by - ay); }
+        for (int a = 1; a < k; a++) { double v = xs[a]; int b = a - 1; while (b >= 0 && xs[b] > v) { xs[b + 1] = xs[b]; b--; } xs[b + 1] = v; }
+        for (int a = 0; a + 1 < k; a += 2) { int x0 = (int)(xs[a] + 0.5), x1 = (int)(xs[a + 1] + 0.5); if (x1 > x0) fill(x0, y, x1 - x0, 1, c); }
+    }
+}
+static void phCvPoly(JdhCanvas *cv, const int *xy, int n, JdhColor f, JdhColor e) {
+    if (!cv || !xy || n < 2) return; if (n > 256) n = 256; int p[512]; for (int i = 0; i < n; i++) { p[2 * i] = cv->x + xy[2 * i]; p[2 * i + 1] = cv->y + xy[2 * i + 1]; }
+    if (n >= 3 && f != JDH_NOCOLOR) polyFill(p, n, crPx(f));
+    if (e != JDH_NOCOLOR) for (int i = 0; i < (n == 2 ? 1 : n); i++) line(p[2 * i], p[2 * i + 1], p[2 * ((i + 1) % n)], p[2 * ((i + 1) % n) + 1], 1, crPx(e));
+}
+static void ellFill(int x, int y, int w, int h, uint32_t c) {
+    if (w <= 0 || h <= 0) return; double rx = w / 2.0, ry = h / 2.0, cx = x + rx, cy = y + ry;
+    for (int j = 0; j < h; j++) { double dy = (y + j + 0.5 - cy) / ry, d = 1 - dy * dy; if (d < 0) continue; double hw = rx * __builtin_sqrt(d); int x0 = (int)(cx - hw + 0.5), x1 = (int)(cx + hw + 0.5); if (x1 > x0) fill(x0, y + j, x1 - x0, 1, c); }
+}
+static void phCvEllipse(JdhCanvas *cv, int x, int y, int w, int h, JdhColor f, JdhColor e) {
+    if (!cv) return; x += cv->x; y += cv->y;
+    if (f != JDH_NOCOLOR) ellFill(x, y, w, h, crPx(f));
+    if (e != JDH_NOCOLOR && w > 0 && h > 0) {   /* 테두리만 (안은 그대로) — 48 각 꺾은선 */
+        double rx = (w - 1) / 2.0, ry = (h - 1) / 2.0, cx = x + rx, cy = y + ry; int px = (int)(cx + rx + .5), py = (int)(cy + .5);
+        for (int i = 1; i <= 48; i++) { double a = i * 2 * M_PI / 48; int qx = (int)(cx + rx * cos(a) + .5), qy = (int)(cy + ry * sin(a) + .5); line(px, py, qx, qy, 1, crPx(e)); px = qx; py = qy; } }
+}
+static void phCvRound(JdhCanvas *cv, int x, int y, int w, int h, int r, JdhColor f, JdhColor e) {
+    if (!cv || w <= 0 || h <= 0) return; x += cv->x; y += cv->y;
+    if (e != JDH_NOCOLOR && f != JDH_NOCOLOR) { roundRect(x, y, w, h, r, crPx(e)); roundRect(x + 1, y + 1, w - 2, h - 2, r > 0 ? r - 1 : 0, crPx(f)); }
+    else if (f != JDH_NOCOLOR) roundRect(x, y, w, h, r, crPx(f));
+    else if (e != JDH_NOCOLOR) {   /* 테두리만: 곧은 변 + 모서리 꺾은선 */
+        uint32_t c = crPx(e); if (r * 2 > w) r = w / 2; if (r * 2 > h) r = h / 2;
+        fill(x + r, y, w - 2 * r, 1, c); fill(x + r, y + h - 1, w - 2 * r, 1, c); fill(x, y + r, 1, h - 2 * r, c); fill(x + w - 1, y + r, 1, h - 2 * r, c);
+        for (int q = 0; q < 4 && r > 0; q++) { double cx = q & 1 ? x + w - 1 - r : x + r, cy = q & 2 ? y + h - 1 - r : y + r, a0 = (q == 0 ? 2 : q == 1 ? 3 : q == 2 ? 1 : 0) * M_PI / 2; int px = (int)(cx + r * cos(a0) + .5), py = (int)(cy + r * sin(a0) + .5);
+            for (int i = 1; i <= 6; i++) { double a = a0 + i * (M_PI / 2) / 6; int qx = (int)(cx + r * cos(a) + .5), qy = (int)(cy + r * sin(a) + .5); line(px, py, qx, qy, 1, c); px = qx; py = qy; } } }
+}
+static void phCvAlpha(JdhCanvas *cv, int x, int y, int w, int h, JdhColor col, int a) {
+    if (!cv || a <= 0) return; if (a > 255) a = 255; uint32_t c = crPx(col); int x0 = cv->x + x, y0 = cv->y + y, x1 = x0 + w, y1 = y0 + h;
+    if (x0 < CLX0) x0 = CLX0; if (y0 < CLY0) y0 = CLY0; if (x1 > CLX1) x1 = CLX1; if (y1 > CLY1) y1 = CLY1; if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > W) x1 = W; if (y1 > H) y1 = H;
+    for (int j = y0; j < y1; j++) { uint32_t *p = fb + (size_t)j * W; for (int i = x0; i < x1; i++) p[i] = mix(p[i], c, a); }
+}
+static void phCvLineT(JdhCanvas *cv, int x0, int y0, int x1, int y1, int wd, JdhColor c) { if (!cv) return; line(cv->x + x0, cv->y + y0, cv->x + x1, cv->y + y1, wd < 1 ? 1 : wd, crPx(c)); }
+static void phCvClip(JdhCanvas *cv, int x, int y, int w, int h) { if (cv) cvClipTo(cv, x, y, w, h); }
+static void phCvImage(JdhCanvas *cv, int x, int y, int w, int h, const uint32_t *px, int pw, int ph) {   /* 가까운 점으로 늘림 */
+    if (!cv || !px || pw <= 0 || ph <= 0 || w <= 0 || h <= 0) return; int X0 = cv->x + x, Y0 = cv->y + y;
+    for (int j = 0; j < h; j++) { int yy = Y0 + j; if (yy < CLY0 || yy >= CLY1 || yy < 0 || yy >= H) continue; const uint32_t *row = px + (size_t)(j * ph / h) * pw; uint32_t *d = fb + (size_t)yy * W;
+        for (int i = 0; i < w; i++) { int xx = X0 + i; if (xx < CLX0 || xx >= CLX1 || xx < 0 || xx >= W) continue; d[xx] = row[i * pw / w] & 0xFFFFFF; } }
+}
+static int phCvScale(void) { return 100; }
+typedef struct { int ms; double next; JdhCmdFn fn; void *ud; } LTm;
+static LTm LTM[32]; static int NLTM;
+static int uTimerL(int ms, JdhCmdFn fn, void *ud) {
+    if (!fn) return 0; int k = -1; for (int i = 0; i < NLTM; i++) if (!LTM[i].fn) k = i; if (k < 0) { if (NLTM >= 32) return 0; k = NLTM++; }
+    LTM[k] = (LTm){ ms < 10 ? 10 : ms, nowMs() + (ms < 10 ? 10 : ms), fn, ud }; return k + 1;
+}
+static void uTimerStopL(int id) { if (id >= 1 && id <= NLTM) LTM[id - 1].fn = NULL; }
+static double plTimerLeft(void) { double m = 1e9, t = nowMs(); for (int i = 0; i < NLTM; i++) if (LTM[i].fn && LTM[i].next - t < m) m = LTM[i].next - t; return m < 0 ? 0 : m; }
+static void plTimerRun(void) { double t = nowMs(); for (int i = 0; i < NLTM; i++) if (LTM[i].fn && t >= LTM[i].next) { LTM[i].next = t + LTM[i].ms; CVBUSY = 0; LTM[i].fn(LTM[i].ud); } if (CVPEND) { CVPEND = 0; paintAll(); } }
+static int LASTMX = 200, LASTMY = 200;   /* 마우스 자리 (uMenu 를 띄울 곳) */
+static char *PMITEM[40]; static int NPMI; static JdhPickFn PMFN; static void *PMUD; static int PMWAIT;
+enum { C_PMENU0 = 650, C_PASK = 700 };
+static void uMenuL(const char *items, JdhPickFn fn, void *ud) {
+    if (!items || !fn) return; for (int i = 0; i < NPMI; i++) free(PMITEM[i]); NPMI = 0;
+    char *all = strdup(items); for (char *ln = all, *nx; ln && NPMI < 40; ln = nx) { nx = strchr(ln, '\n'); if (nx) *nx++ = 0; PMITEM[NPMI++] = strdup(ln); } free(all);
+    PMFN = fn; PMUD = ud; PMWAIT = 1; menuOpen(7, LASTMX, LASTMY);
+}
+static void plMenuPopup(void) { int k = 0; for (int i = 0; i < NPMI; i++) { if (!strcmp(PMITEM[i], "-")) msep(); else mi(PMITEM[i], "", C_PMENU0 + k++, 0, 0); } }
+static JdhAskFn ASKFN; static void *ASKUD; static int ASKWAIT;
+static void uAskL(const char *title, const char *init, JdhAskFn fn, void *ud) { if (!fn) return; ASKFN = fn; ASKUD = ud; ASKWAIT = 1; inOpen(C_PASK, title ? title : "", init ? init : ""); }
+static void plAskDone(const char *t) { if (!ASKWAIT) return; ASKWAIT = 0; ASKFN(t, ASKUD); if (CVPEND) { CVPEND = 0; paintAll(); } }
+static void plPopupTick(void) {   /* 메뉴 · 입력 상자를 고르지 않고 닫았으면 -1 · NULL */
+    if (PMWAIT && MENUON != 7) { PMWAIT = 0; PMFN(-1, PMUD); }
+    if (ASKWAIT && !INON) { ASKWAIT = 0; ASKFN(NULL, ASKUD); }
+}
+static char *uClipGetL(void) {   /* X 클립보드를 기다려 받음 (0.5 초까지) */
+    if (XGetSelectionOwner(dpy, aClip) == win) return CLIPTXT ? strndup(CLIPTXT, CLIPN) : NULL;
+    Atom prop = XInternAtom(dpy, "JBDEV_PLCLIP", False); XConvertSelection(dpy, aClip, aUtf8, prop, win, CurrentTime); XFlush(dpy);
+    double end = nowMs() + 500; XEvent ev;
+    while (nowMs() < end) { if (XCheckTypedWindowEvent(dpy, win, SelectionNotify, &ev)) {
+            if (ev.xselection.property == None) return NULL;
+            Atom ty; int fmt; unsigned long n, left; unsigned char *d = NULL; char *r = NULL;
+            if (XGetWindowProperty(dpy, win, prop, 0, 1 << 24, True, AnyPropertyType, &ty, &fmt, &n, &left, &d) == Success && d) { r = strndup((char *)d, n); XFree(d); }
+            return r; }
+        usleep(5000); }
+    return NULL;
+}
+static void uClipSetL(const char *t) { if (t) clipOwn(strdup(t), strlen(t)); }
+static void uPickFileL(int save, const char *title, const char *pat, JdhAskFn fn, void *ud) {   /* zenity 가 있으면 파일 고르기 창 · 없으면 경로를 적는 칸 */
+    if (!fn) return;
+    if (system("command -v zenity >/dev/null 2>&1") == 0) {
+        char cmd[2048], pp[512] = ""; size_t k = 0; for (const char *q = pat ? pat : ""; *q && k < sizeof pp - 2; q++) { if (*q == '\'' || *q == '"' || *q == '$' || *q == '`') continue; pp[k++] = *q == ';' ? ' ' : *q; } pp[k] = 0;
+        char tt[256]; k = 0; for (const char *q = title ? title : ""; *q && k < sizeof tt - 1; q++) if (*q != '\'' && *q != '"' && *q != '$' && *q != '`') tt[k++] = *q; tt[k] = 0;
+        snprintf(cmd, sizeof cmd, "zenity --file-selection %s --title='%s' %s%s%s 2>/dev/null", save ? "--save --confirm-overwrite" : "", tt, pp[0] ? "--file-filter='" : "", pp, pp[0] ? "'" : "");
+        FILE *p = popen(cmd, "r"); char out[4096] = ""; if (p) { if (!fgets(out, sizeof out, p)) out[0] = 0; pclose(p); } out[strcspn(out, "\n")] = 0;
+        fn(out[0] ? out : NULL, ud); if (CVPEND) { CVPEND = 0; paintAll(); } return;
+    }
+    uAskL(title ? title : (save ? "저장할 파일 경로" : "열 파일 경로"), PROJDIR ? PROJDIR : "", fn, ud);
+}
 static int cvSend(int idx, JdhInput *in) {   /* 플러그인에 입력 · 1 = 다시 그림 */
     CvWin *c = &CVW[idx]; if (!c->input) return 0; in->w = c->lw; in->h = c->lh; CVBUSY = 1; int r = c->input(in, c->ud); CVBUSY = 0; return r;
 }
@@ -349,7 +502,7 @@ static void cvPaintOne(int idx, int x, int y, int w, int h) {
 static int cvRect(int idx, int *x, int *y, int *w, int *h) {
     CvWin *c = &CVW[idx];
     if (c->kind == CV_PANEL) { if (LEFTSEL != idx || !PW_) return 0; *x = STW; *y = TBH + 36; *w = PW_ - 1; *h = RT_ - TBH - 36; return 1; }
-    if (c->kind == CV_SIDE) { if (SIDESEL != idx) return 0; *x = W - RSTW - SIDEW_ + 1; *y = TBH + 36; *w = SIDEW_ - 1; *h = H - SBH - TBH - 36; return 1; }
+    if (c->kind == CV_SIDE) { if (SIDESEL != idx) return 0; *x = sideX0() + 1; *y = TBH + 36; *w = W - RSTW - sideX0() - 1; *h = sideH() - 36; return 1; }
     if (CVDOC != idx + 1) return 0; *x = EX; *y = EY; *w = EW; *h = EH; return 1;
 }
 static void cvRepaint(int idx) { int x, y, w, h; if (cvRect(idx, &x, &y, &w, &h)) { cvPaintOne(idx, x, y, w, h); overlays(); } }
@@ -374,9 +527,9 @@ static void paintRight(void) {   /* 오른쪽 도구 창 줄 + 펼친 사이드�
         drawText(FT_BOLD, sx + 6 + (28 - textW(FT_BOLD, CVW[i].icon)) / 2, iy, 28, CVW[i].icon, sel ? TH.text : TH.dim); hit(sx + 6, iy, 28, 28, HB_CVRSTRIP, i); iy += 34; }
     damage(sx, y0, RSTW, h);
     if (SIDESEL >= 0) {
-        int x0 = W - rw; fill(x0, y0, SIDEW_, 36, TH.panel); fill(x0, y0, 1, h, TH.line); drawText(FT_BOLD, x0 + 12, y0, 36, CVW[SIDESEL].title, TH.text);
-        int bx = x0 + SIDEW_ - 32; line(bx + 6, y0 + 18, bx + 18, y0 + 18, 1, TH.dim); hit(bx, y0 + 6, 24, 24, HB_CVSIDEX, SIDESEL);   /* — 접기 */
-        damage(x0, y0, SIDEW_, 36); cvPaintOne(SIDESEL, x0 + 1, y0 + 36, SIDEW_ - 1, h - 36);
+        int x0 = sideX0(), sw = W - RSTW - x0, sh = sideH(); (void)rw; fill(x0, y0, sw, 36, TH.panel); fill(x0, y0, 1, sh, TH.line); drawText(FT_BOLD, x0 + 12, y0, 36, CVW[SIDESEL].title, TH.text);
+        int bx = x0 + sw - 32; line(bx + 6, y0 + 18, bx + 18, y0 + 18, 1, TH.dim); hit(bx, y0 + 6, 24, 24, HB_CVSIDEX, SIDESEL);   /* — 접기 */
+        damage(x0, y0, sw, 36); cvPaintOne(SIDESEL, x0 + 1, y0 + 36, sw - 1, sh - 36);
     }
 }
 static void plButtonsPaint(int *bx, int by, int bh) {   /* 도구 막대 「셸 열기」 왼쪽 */
@@ -389,7 +542,7 @@ static int cvAt(int x, int y) {   /* 그 자리의 cv (번호 · 없으면 -1) *
 }
 static int cvMods(unsigned st) { return ((st & ShiftMask) ? JDH_MOD_SHIFT : 0) | ((st & ControlMask) ? JDH_MOD_CTRL : 0) | ((st & Mod1Mask) ? JDH_MOD_ALT : 0); }
 static int cvMouse(int kind, int x, int y, int button, unsigned st) {   /* 마우스가 cv 위면 플러그인에 · 먹었으면 1 */
-    int i = cvAt(x, y);
+    LASTMX = x; LASTMY = y; int i = cvAt(x, y);
     if (kind == JDH_IN_MOVE && CVHOVER && CVHOVER - 1 != i) { JdhInput lv = { 0 }; lv.kind = JDH_IN_LEAVE; int o = CVHOVER - 1; CVHOVER = 0; if (cvSend(o, &lv)) cvRepaint(o); }
     if (i < 0) return 0;
     int cx, cy, cw, ch; cvRect(i, &cx, &cy, &cw, &ch);
@@ -403,8 +556,14 @@ static int cvMouse(int kind, int x, int y, int button, unsigned st) {   /* 마�
 }
 static int cvKey(KeySym ks, unsigned st, const char *txt, int tn) {   /* 키를 받는 cv 가 있으면 그쪽으로 (Ctrl 조합은 Dev. 가 먼저) */
     int idx = KFOCUS - 1; if (CVDOC && idx < 0) idx = CVDOC - 1;
-    if (idx < 0 || idx >= NCVW || (st & ControlMask)) return 0;
+    if (idx < 0 || idx >= NCVW) return 0;
     { int x, y, w, h; if (!cvRect(idx, &x, &y, &w, &h)) { KFOCUS = 0; return 0; } }
+    if (st & (ControlMask | Mod1Mask)) {   /* Ctrl · Alt 조합: 글자 · 숫자 키만 · 플러그인이 JDH_EAT 를 돌려주면 Dev. 는 처리하지 않음 */
+        KeySym lo = ks, up; XConvertCase(ks, &lo, &up); unsigned k = 0;
+        if (up >= XK_A && up <= XK_Z) k = 'A' + (unsigned)(up - XK_A); else if (ks >= XK_0 && ks <= XK_9) k = '0' + (unsigned)(ks - XK_0);
+        if (!k) return 0; JdhInput in = { 0 }; in.kind = JDH_IN_KEY; in.key = k; in.mods = cvMods(st);
+        int r = cvSend(idx, &in); if (r & 1) cvRepaint(idx); if (CVPEND) { CVPEND = 0; paintAll(); } return (r & JDH_EAT) != 0;
+    }
     static const struct { KeySym k; unsigned v; } KM[] = { { XK_Return, JDH_K_ENTER }, { XK_KP_Enter, JDH_K_ENTER }, { XK_Escape, JDH_K_ESC }, { XK_BackSpace, JDH_K_BACK }, { XK_Delete, JDH_K_DELETE }, { XK_Tab, JDH_K_TAB },
         { XK_Left, JDH_K_LEFT }, { XK_Right, JDH_K_RIGHT }, { XK_Up, JDH_K_UP }, { XK_Down, JDH_K_DOWN }, { XK_Home, JDH_K_HOME }, { XK_End, JDH_K_END }, { XK_Page_Up, JDH_K_PGUP }, { XK_Page_Down, JDH_K_PGDN } };
     JdhInput in = { 0 }; in.mods = cvMods(st); unsigned k = 0;
@@ -434,6 +593,7 @@ static void plSettingsRead(const char *ln) {   /* themeLoad 가 줄마다 부름
     else if (!strncmp(ln, "popt.", 5) && NSOPT < 64) { const char *eq = strchr(ln, '='); if (eq) { SOPT[NSOPT].k = strndup(ln + 5, (size_t)(eq - ln - 5)); SOPT[NSOPT].v = atoi(eq + 1); NSOPT++; } }
 }
 static int plCmdRun(int c) {   /* 플러그인 명령이면 1 */
+    if (c >= C_PMENU0 && c < C_PMENU0 + 40 && PMWAIT) { PMWAIT = 0; PMFN(c - C_PMENU0, PMUD); if (CVPEND) { CVPEND = 0; paintAll(); } return 1; }
     if (c >= C_PL0 && c < C_PL0 + NLPC) { LPC[c - C_PL0].fn(LPC[c - C_PL0].ud); return 1; }
     if (c >= C_PLON0 && c < C_PLON0 + NLPG) { LPlug *p = &LPG[c - C_PLON0]; p->on = !p->on; p->crashOff = 0; plCascadeOffL(); plSaveListL(); logf_("%s 플러그인 %s — 다음에 Dev. 를 열 때부터 %s", p->on ? "✔" : "■", p->title, p->on ? "불러옵니다" : "불러오지 않습니다"); return 1; }
     if (c >= C_OPT0 && c < C_OPT0 + NLPO) { LPOpt *o = &LPO[c - C_OPT0]; o->val = !o->val; settingsSave(); plFire(JDH_EV_OPTION, o->key); paintAll(); return 1; }
@@ -447,8 +607,8 @@ static void cvPaintTabNow(void) { if (CVDOC < 1 || CVDOC > NCVW) return; cvPaint
 static int plHit(int id, int arg) {   /* mouseDown: 플러그인 칸이면 1 */
     switch (id) {
     case HB_CVSTRIP: if (LEFTSEL == arg && EXPL) EXPL = 0; else { LEFTSEL = arg; EXPL = 1; } paintAll(); return 1;
-    case HB_CVRSTRIP: SIDESEL = SIDESEL == arg ? -1 : arg; paintAll(); return 1;
-    case HB_CVSIDEX: SIDESEL = -1; paintAll(); return 1;
+    case HB_CVRSTRIP: SIDESEL = SIDESEL == arg ? -1 : arg; SIDEMAXL = 0; paintAll(); return 1;
+    case HB_CVSIDEX: SIDESEL = -1; SIDEMAXL = 0; paintAll(); return 1;
     case HB_PLBTN: if (arg >= 0 && arg < NLPB) LPB[arg].fn(LPB[arg].ud); return 1;
     }
     return 0;
@@ -458,6 +618,7 @@ static void plHover(int a) {   /* hoverAt: 그 칸을 다시 그림 */
     else if (a == HB_PLBTN) { paintToolbar(); if (HOVER == HB_PLBTN && HOVERARG >= 0 && HOVERARG < NLPB) snprintf(STATUSMSG, sizeof STATUSMSG, "%s", LPB[HOVERARG].tip); else STATUSMSG[0] = 0; drawStatus(); }
 }
 static void plTick(void) {   /* 이벤트를 처리한 뒤: 보이는 탭이 바뀌었으면 JDH_EV_TAB · 테마 · 미뤄 둔 다시 그리기 */
+    plPopupTick();
     if (THEMEFIRE) { THEMEFIRE = 0; char a[8]; snprintf(a, sizeof a, "%d", THEME); plFire(JDH_EV_THEME, a); }
     if (!NLPE && !CVPEND) return;
     const char *now = CURD >= 0 && PATH ? PATH : "";
@@ -480,6 +641,8 @@ static void plLoadAllL(void) {
     h->uFile = uFileL; h->uProject = uProjectL; h->uOpen = uOpenL; h->uComplete = uCompleteL; h->uDoc = uDocL; h->uOn = uOnL; h->uLang = uLangL; h->uTr = uTrL;
     h->uOption = uOptionL; h->uOptGet = uOptGetL; h->uSetting = uSettingL; h->uRunEnv = uRunEnvL; h->uTheme = uThemeL; h->uPlugin = uPluginL; h->uSym = uSymL;
     h->cvPanel = phCvPanel; h->cvSide = phCvSide; h->cvTab = phCvTab; h->cvShow = phCvShow; h->cvRedraw = phCvRedraw;
+    h->cvPoly = phCvPoly; h->cvRound = phCvRound; h->cvEllipse = phCvEllipse; h->cvAlpha = phCvAlpha; h->cvLineT = phCvLineT; h->cvClip = phCvClip; h->cvImage = phCvImage; h->cvScale = phCvScale; h->uSpawn = uSpawnL; h->uSpawnKill = uSpawnKillL; h->uJdhPath = uJdhPathL; h->uConfigDir = uConfigDirL; h->cvNative = phCvNative; h->cvMax = phCvMax; h->cvShown = phCvShown; h->cvFont = phCvFont;
+    h->uTimer = uTimerL; h->uTimerStop = uTimerStopL; h->uMenu = uMenuL; h->uAsk = uAskL; h->uClipGet = uClipGetL; h->uClipSet = uClipSetL; h->uPickFile = uPickFileL;
     h->cvFill = phCvFill; h->cvFrame = phCvFrame; h->cvLine = phCvLine; h->cvText = phCvText; h->cvTextW = phCvTextW; h->cvLineH = phCvLineH;
     /* Win32 칸 (main · edit · logView · tree · panel · view · viewOn · key · paint · tabView · tabOpen · side · sideOn · sideShown · sideMax · below · belowOn) = NULL */
     plSigInstall();

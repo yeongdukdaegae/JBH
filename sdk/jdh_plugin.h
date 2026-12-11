@@ -113,7 +113,7 @@ typedef int  (*JdhKeyFn)(UINT msg, WPARAM wp, LPARAM lp, HWND to, void *ud);   /
 typedef void (*JdhPaintFn)(HDC dc, const RECT *client, void *ud);              /* (API 2) 주 창 바탕 (도구 막대 · 도구 창 줄 · 머리) 을 Dev. 가 그린 뒤 */
 /* (0.10.1 · API II 에 덧붙임) OS 공통 — 어디서나 그리기: Dev. 가 그 창을 만들고 그림 · 플러그인은 그리기 · 입력 함수만 → 같은 소스가 Windows · 리눅스 Dev. 에서 돎 (JDH_HAS_PORTABLE) */
 typedef struct JdhCanvas JdhCanvas;            /* 그리기 대상 (그리기 함수 안에서만 유효 · 좌표 = 그 창 안 · 픽셀) */
-enum { JDH_IN_DOWN = 1, JDH_IN_UP, JDH_IN_MOVE, JDH_IN_WHEEL, JDH_IN_KEY, JDH_IN_CHAR, JDH_IN_LEAVE, JDH_IN_SIZE };   /* JdhInput.kind */
+enum { JDH_IN_DOWN = 1, JDH_IN_UP, JDH_IN_MOVE, JDH_IN_WHEEL, JDH_IN_KEY, JDH_IN_CHAR, JDH_IN_LEAVE, JDH_IN_SIZE, JDH_IN_DROP };   /* JdhInput.kind · DROP = 파일을 끌어 놓음 (text = 경로 UTF-8 · x y = 놓은 자리 · 지금은 Windows Dev. 만) */
 enum { JDH_MOD_SHIFT = 1, JDH_MOD_CTRL = 2, JDH_MOD_ALT = 4 };
 enum { JDH_K_ENTER = 1, JDH_K_ESC, JDH_K_BACK, JDH_K_DELETE, JDH_K_TAB, JDH_K_LEFT, JDH_K_RIGHT, JDH_K_UP, JDH_K_DOWN, JDH_K_HOME, JDH_K_END, JDH_K_PGUP, JDH_K_PGDN,
        JDH_K_F1 = 0x100 };   /* F1 ~ F12 = JDH_K_F1 + 0 ~ 11 · 글자 키는 JDH_IN_CHAR 로 */
@@ -123,14 +123,18 @@ typedef struct JdhInput {
     int x, y;                /* 마우스 자리 (그 창 안) */
     int button;              /* 1 왼쪽 · 2 가운데 · 3 오른쪽 */
     int wheel;               /* JDH_IN_WHEEL: + 위 · − 아래 (한 칸 = 1) */
-    unsigned key;            /* JDH_IN_KEY: JDH_K_* */
+    unsigned key;            /* JDH_IN_KEY: JDH_K_* · Ctrl · Alt 와 같이 누른 글자 · 숫자 키 = 'A' ~ 'Z' · '0' ~ '9' (대문자 ASCII) */
     const char *text;        /* JDH_IN_CHAR: 친 글자 (UTF-8 · 한글 입력 · 이모지 포함) */
     int mods;                /* JDH_MOD_* */
     int w, h;                /* 그 창의 크기 (늘) */
 } JdhInput;
 typedef void (*JdhDrawFn)(JdhCanvas *cv, int w, int h, void *ud);   /* 창 전체를 그림 (바탕은 Dev. 가 JDH_C_PANEL 로 칠해 둠) */
-typedef int  (*JdhInputFn)(const JdhInput *in, void *ud);           /* 1 = 다시 그림 */
+typedef int  (*JdhInputFn)(const JdhInput *in, void *ud);           /* 1 = 다시 그림 · | JDH_EAT = 그 키를 Dev. 가 처리하지 않음 (Ctrl · Alt 조합 — 그 창을 누른 뒤) */
+#define JDH_EAT 2
 typedef void (*JdhEvFnU)(int ev, const char *arg, void *ud);       /* OS 공통 사건 (arg = UTF-8) */
+typedef void (*JdhPickFn)(int index, void *ud);                     /* uMenu: 고른 줄 번호 (0 부터 · 구분선 빼고 · 안 고름 = -1) */
+typedef void (*JdhAskFn)(const char *text, void *ud);               /* uAsk: 적은 글 (UTF-8 · 취소 = NULL) */
+typedef void (*JdhSpawnFn)(int code, const char *out, void *ud);    /* uSpawn: 끝남 — 종료 코드 (못 띄움 = -1 · 끊음 = -2) · 출력 (UTF-8 · 끝 64 KB) */
 
 typedef struct JdhHost {
     int api;                       /* JDH_PLUGIN_API */
@@ -242,6 +246,30 @@ typedef struct JdhHost {
     int  (*cvText)(JdhCanvas *cv, int x, int y, const char *s, JdhColor color, int font);   /* y = 글자 줄의 위 · 끝 x 를 돌려줌 */
     int  (*cvTextW)(JdhCanvas *cv, const char *s, int font);   /* 글 너비 (px) */
     int  (*cvLineH)(JdhCanvas *cv, int font);                  /* 한 줄 높이 (px) */
+    /* 그리기 더 (도형 · 반투명 · 자르기 · 그림) — 공식 플러그인 (Styler · ModelList · LayerCake · Emulator) 을 옮기며 */
+    void (*cvPoly)(JdhCanvas *cv, const int *xy, int n, JdhColor fill, JdhColor edge);   /* 다각형 (xy = x0 y0 x1 y1 …) · 색 JDH_NOCOLOR = 그 부분 없음 · n = 2 면 선 (edge) */
+    void (*cvRound)(JdhCanvas *cv, int x, int y, int w, int h, int r, JdhColor fill, JdhColor edge);   /* 둥근 사각형 (r = 모서리 반지름) */
+    void (*cvEllipse)(JdhCanvas *cv, int x, int y, int w, int h, JdhColor fill, JdhColor edge);
+    void (*cvAlpha)(JdhCanvas *cv, int x, int y, int w, int h, JdhColor color, int alpha);   /* 반투명 칠 (alpha 0 ~ 255) */
+    void (*cvLineT)(JdhCanvas *cv, int x0, int y0, int x1, int y1, int width, JdhColor color);   /* 굵은 선 */
+    void (*cvClip)(JdhCanvas *cv, int x, int y, int w, int h);   /* 그 안에만 그림 · w < 0 = 풂 */
+    void (*cvImage)(JdhCanvas *cv, int x, int y, int w, int h, const uint32_t *px, int pw, int ph);   /* 그림 (px = 0x00RRGGBB · pw × ph) 을 w × h 로 늘려 그림 */
+    int  (*cvScale)(void);                                     /* 화면 배율 % (100 = 96 dpi) — 칸 크기를 배율에 맞출 때 */
+    int  (*cvFont)(int font, int px);                          /* JDH_F_* 를 다른 크기로 (px = 글자 높이 · 확대 · 축소) → 글꼴 번호 (cvText · cvTextW · cvLineH 의 font 에 씀) */
+    int  (*uTimer)(int ms, JdhCmdFn fn, void *ud);             /* 되풀이 타이머 (UI 스레드) · 번호 (0 = 실패) */
+    void (*uTimerStop)(int id);
+    void (*uMenu)(const char *items, JdhPickFn fn, void *ud);  /* 마우스 자리에 작은 메뉴: "가\n나\n-\n다" (- = 구분선) → fn(고른 번호) */
+    void (*uAsk)(const char *title, const char *init, JdhAskFn fn, void *ud);   /* 한 줄 입력 상자 → fn(적은 글 · 취소 = NULL) */
+    char *(*uClipGet)(void);                                   /* 클립보드 글 (h->free · 없으면 NULL) */
+    void (*uClipSet)(const char *text);
+    void (*uPickFile)(int save, const char *title, const char *pattern, JdhAskFn fn, void *ud);   /* 파일 고르기 창 (pattern = "*.jb;*.txt" · NULL = 모두) → fn(고른 경로 · 취소 = NULL) */
+    void (*cvMax)(int id, int on);             /* 사이드바 전체화면: 1 = 편집기 · 탭 자리를 덮음 · 2 = 프로젝트 창 · 디버그 로그까지 · 0 = 되돌림 */
+    int  (*cvShown)(int id);                   /* 그 창이 지금 보이면 1 (도구 창 · 사이드바 = 펼쳐짐 · 탭 = 보는 탭) */
+    uintptr_t (*cvNative)(int id, int x, int y, int w, int h);   /* 그 창 안 (x, y, w, h) 에 OS 창을 둠 — 게임 창을 끼울 곳 (실행기의 JDH_RUN_EMBED) · Windows = HWND · 리눅스 = X11 Window · w <= 0 = 숨김 · 0 = 실패 */
+    int  (*uSpawn)(const char *const *argv, const char *cwd, JdhSpawnFn fn, void *ud);   /* 프로그램을 뒤에서 실행 (창 없이 · 출력을 모음 · 끝나면 UI 스레드에서 fn) · argv[0] = 실행 파일 · 번호 (0 = 실패) */
+    void (*uSpawnKill)(int id);                /* 끊음 (그 프로그램이 띄운 것까지) */
+    const char *(*uJdhPath)(void);             /* jdh 실행 파일 경로 ("" = 없음) */
+    const char *(*uConfigDir)(void);           /* 사용자 설정 폴더 (Windows %APPDATA%\\JDH · 리눅스 ~/.config/jdh) — 플러그인 자료는 그 아래 */
 } JdhHost;
 /* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
  *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin (= 지금 판) 만 넣음 (최대 판은 필요할 때 직접) */

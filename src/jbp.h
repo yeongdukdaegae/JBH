@@ -196,7 +196,7 @@ static int jbpStr(const char *js, const char *key, char *out, int n) {
     int k = 0;
     while (*q && *q != '"' && k < n - 4) {
         if (*q == '\\' && q[1]) { q++;
-            if (*q == 'n') out[k++] = '\n'; else if (*q == 't') out[k++] = '\t';
+            if (*q == 'n') out[k++] = '\n'; else if (*q == 't') out[k++] = '\t'; else if (*q == 'r') out[k++] = '\r'; else if (*q == 'b') out[k++] = '\b'; else if (*q == 'f') out[k++] = '\f';
             else if (*q == 'u') { unsigned c = 0; for (int i = 1; i <= 4 && q[i]; i++) { char h = q[i]; c = c * 16 + (h >= 'a' ? h - 'a' + 10 : h >= 'A' ? h - 'A' + 10 : h - '0'); } q += 4;
                 if (c < 0x80) out[k++] = (char)c; else if (c < 0x800) { out[k++] = (char)(0xC0 | c >> 6); out[k++] = (char)(0x80 | (c & 63)); } else { out[k++] = (char)(0xE0 | c >> 12); out[k++] = (char)(0x80 | ((c >> 6) & 63)); out[k++] = (char)(0x80 | (c & 63)); } }
             else out[k++] = *q;

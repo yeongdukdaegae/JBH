@@ -34,10 +34,11 @@
 #include "../jbp.h"
 #include "../../win/version.h"
 /* 플러그인 (jbdev_plug.c 가 채움) */
-static int CVDOC, LEFTSEL = -1, PTHEME = -1, THEMEFIRE;
-static int plRightW(void); static void paintRight(void); static void cvStripIcons(void); static void cvPaintPanel(void); static void cvPaintTabNow(void); static void plButtonsPaint(int *bx, int by, int bh);
+static char JDHBIN[4096];   /* jdh 실행 파일 (main 이 찾음) */
+static int CVDOC, LEFTSEL = -1, PTHEME = -1, THEMEFIRE, SIDEMAXL;   /* SIDEMAXL = 사이드바 전체화면 (1 편집기 · 2 + 프로젝트 · 로그) */
+static int plRightW(void); static void natSync(void); static void plSpawnFds(fd_set *rs, int *mx); static void plSpawnRead(fd_set *rs); static void paintRight(void); static void cvStripIcons(void); static void cvPaintPanel(void); static void cvPaintTabNow(void); static void plButtonsPaint(int *bx, int by, int bh);
 static void plFire(int ev, const char *arg); static void plRunEnvApply(void); static void plAcAppend(void); static void plDocsTree(int *root); static int plCmdRun(int c); static int menuHidden(int cmd);
-static void plMenuCmds(void); static void plMenuSettings(void); static void plMenuThemes(void); static void plSettingsWrite(FILE *f); static void plSettingsRead(const char *ln); static int plHasCmds(void);
+static void plMenuCmds(void); static void plMenuPopup(void); static void plAskDone(const char *t); static void plMenuSettings(void); static void plMenuThemes(void); static void plSettingsWrite(FILE *f); static void plSettingsRead(const char *ln); static int plHasCmds(void);
 
 static double nowMs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static void *xmalloc(size_t n) { void *p = malloc(n ? n : 1); if (!p) { fputs("메모리가 모자랍니다\n", stderr); exit(1); } return p; }
@@ -125,7 +126,7 @@ static TFont fMono, fCjk, fUI, fUIB;
 /* 글꼴 자리 (Windows 의 hFontCode · hFontUI · hFontBold · hFontLog 에 해당) — 큰 글꼴 파일은 같은 mmap 을 나눠 씀 */
 enum { FT_CODE, FT_UI, FT_BOLD, FT_LOG, FT_N };
 typedef struct { TFont *f; float sc, scCjk; int px, asc, h; } Slot_;
-static Slot_ FS[FT_N];
+static Slot_ FS[FT_N + 28];   /* 뒤 28 칸 = 플러그인 cvFont (크기만 다른 글꼴) */
 static int CW, LH, ASC;   /* 코드 칸 너비 · 줄 높이 · 기준선 */
 static int FONT_PX = 14;   /* Windows: Consolas 14 · 줄 높이 22 */
 static int fontOpen(TFont *f, const char *path, int needHangul) {
@@ -362,7 +363,12 @@ static int hasSel(void) { return hasSelD(); }
 static int BLINK = 1; static double blinkAt;
 
 /* ================= 배치 (Windows Dev. layout() 과 같은 크기 · 화면 배율 1) ================= */
-enum { TBH = 40, SBH = 26, STW = 40, TABH = 36, PHEAD = 32, PWID_ = 260 };
+static unsigned char PHIDE[16];   /* JDH_PANE_* 숨김 (플러그인 hide · Emulator 전체화면 등) */
+enum { TBH_ = 40, SBH_ = 26, STW_ = 40, TABH_ = 36, PHEAD = 32, PWID_ = 260 };
+#define TBH (PHIDE[JDH_PANE_TOOLBAR] ? 0 : TBH_)
+#define SBH (PHIDE[JDH_PANE_STATUS] ? 0 : SBH_)
+#define STW (PHIDE[JDH_PANE_STRIP] ? 0 : STW_)
+#define TABH (PHIDE[JDH_PANE_TABS] ? 0 : TABH_)
 static int WELCOME, WTAB;   /* 시작 창 (프로젝트 없음) · 그 탭 (0 프로젝트 · 1 서버) */
 static int EXPL = 1, LOGV = 1, LOGH = 220;   /* 프로젝트 도구 창 · 실행 창 보임 · 실행 창 높이 */
 static int EX, EY, EW, EH;                    /* 코드 칸 (줄 번호 포함) */
@@ -493,7 +499,7 @@ static size_t posAtCol(int l, int col) {
     return e;
 }
 static void drawCursor(void) {
-    if (!fb || !win || CVDOC) return;
+    if (!fb || !win || CVDOC || SIDEMAXL) return;
     int l = lineOf(CUR), row = l - TOP; if (row < 0 || row >= rows() || !BLINK) return;
     int x = EX + gutW() + 4 + colOf(CUR) * CW, y = EY + row * LH; if (x >= EX + EW) return;
     clip(EX, EY, EW, EH); fill(x, y + 3, 2, LH - 6, TH.text); noclip(); damage(x, y, 2, LH);
@@ -503,6 +509,7 @@ static void overlays(void);   /* 편집기를 다시 그린 뒤 그 위에 뜬 �
 static char STATUSMSG[600];   /* 상태 줄 가운데 (자동완성 설명 등 · 비면 검사 오류) */
 static void redrawEditor(void) {
     if (!fb || !win) return;
+    if (SIDEMAXL) { drawStatus(); overlays(); return; }   /* 사이드바가 덮음 */
     if (CVDOC) { cvPaintTabNow(); drawStatus(); overlays(); return; }   /* 플러그인 탭 */
     int in = TOP < B.nl ? inBlockAt(TOP) : 0, r = rows();
     for (int k = 0; k < r; k++) drawLine(TOP + k, k, &in);
@@ -511,7 +518,7 @@ static void redrawEditor(void) {
 }
 static void redrawAll(void) { redrawEditor(); }
 static void redrawLines(int a, int b) {   /* 줄 a ~ b 만 (주석이 이어지면 끝까지) */
-    if (!fb || !win || CVDOC) return;
+    if (!fb || !win || CVDOC || SIDEMAXL) return;
     if (a < TOP) { a = TOP; }
     int in = a < B.nl ? inBlockAt(a) : 0;
     for (int l = a; l < TOP + rows(); l++) { drawLine(l, l - TOP, &in); if (l >= b && !in) break; }
@@ -584,6 +591,7 @@ enum { TREE_RH = 26 };
 static int RUNPID; static int RUNFD = -1;   /* 실행 중인 게임 */
 static void iconFolder(int x, int y, uint32_t c) { frameRect(x, y + 3, 16, 11, c); fill(x, y + 1, 7, 2, c); }
 static void paintToolbar(void) {
+    if (!TBH) return;
     if (!fb || !win) return;
     fill(0, 0, W, TBH, TH.panel); fill(0, TBH - 1, W, 1, TH.line);
     static const char *MENUS[] = { "파일", "편집", "보기", "설정", "플러그인" }; int x = 6, by = 5, bh = 30, nmenu = plHasCmds() ? 5 : 4;   /* 「플러그인」 = 플러그인 명령이 있을 때 */
@@ -616,6 +624,7 @@ static void paintToolbar(void) {
     damage(0, 0, W, TBH);
 }
 static void paintStrip(void) {
+    if (!STW) return;
     if (!fb || !win) return;
     fill(0, TBH, STW, H - TBH - SBH, TH.panel); fill(STW - 1, TBH, 1, H - TBH - SBH, TH.line);
     int ix = 6, s = 28;
@@ -625,7 +634,7 @@ static void paintStrip(void) {
     damage(0, TBH, STW, H - TBH - SBH);
 }
 static void paintTree(void) {
-    if (!fb || !win) return;
+    if (!fb || !win || SIDEMAXL == 2) return;
     if (!PW_) return;
     if (LEFTSEL >= 0) { cvPaintPanel(); return; }   /* 플러그인 도구 창 */
     int x0 = STW, y0 = TBH, w = PW_, h = RT_ - TBH;
@@ -665,7 +674,8 @@ static uint32_t extCol(const char *p, char *letter) {   /* Windows 의 파일 �
 }
 static int TABX0;   /* 탭이 넘치면 왼쪽으로 밈 */
 static void paintTabs(void) {
-    if (!fb || !win) return;
+    if (!TABH) return;
+    if (!fb || !win || SIDEMAXL) return;
     int x0 = EX, y0 = TBH, w = W - EX - plRightW(); fill(x0, y0, w, TABH, TH.panel); fill(x0, y0 + TABH - 1, w, 1, TH.line);
     clip(x0, y0, w, TABH); int x = x0 - TABX0;
     for (int i = 0; i < NDOC; i++) {
@@ -683,7 +693,7 @@ static void paintTabs(void) {
     noclip(); damage(x0, y0, w, TABH);
 }
 static void paintLog(void) {
-    if (!fb || !win) return;
+    if (!fb || !win || SIDEMAXL == 2) return;
     if (!LOGV) return;
     int x0 = STW, y0 = RT_, w = W - STW - plRightW(), lh = logH();
     fill(x0, y0, w, PHEAD, TH.panel); fill(x0, y0, w, 1, TH.line); drawText(FT_BOLD, x0 + 12, y0, PHEAD, "디버그 로그", TH.text);
@@ -702,7 +712,7 @@ static void paintLog(void) {
     noclip(); damage(x0, y0, w, PHEAD + lh);
 }
 static void drawStatus(void) {
-    if (!fb || !win) return;
+    if (!fb || !win || !SBH) return;
     int y = H - SBH; fill(0, y, W, SBH, TH.panel); fill(0, y, W, 1, TH.line);
     char s[600]; snprintf(s, sizeof s, "%s  ›  %s", PROJNAME ? PROJNAME : "", PATH ? relPath(PATH) : "새 파일");
     int ex = drawText(FT_UI, 14, y, SBH, s, TH.dim);
@@ -717,7 +727,7 @@ static void acPaint(void);
 static void menuPaint(void); static void inPaint(void);
 static void overlays(void) { acPaint(); menuPaint(); inPaint(); }
 static void paintWelcome(void);
-static void paintAll(void) { if (!fb) return; if (WELCOME) { paintWelcome(); overlays(); return; } NHIT = 0; layout(); paintToolbar(); paintStrip(); paintTree(); paintTabs(); paintLog(); paintRight(); redrawEditor(); }
+static void paintAll(void) { if (!fb) return; if (WELCOME) { paintWelcome(); overlays(); return; } NHIT = 0; layout(); paintToolbar(); paintStrip(); paintTree(); paintTabs(); paintLog(); redrawEditor(); paintRight(); natSync(); }
 static void title(void) {
     if (!fb || !win) return;
     char t[700]; if (WELCOME || !PROJDIR) snprintf(t, sizeof t, "JawBreaker Dev. — (프로젝트 없음)"); else snprintf(t, sizeof t, "%sJawBreaker Dev. — %s · %s", MODIFIED ? "● " : "", PROJNAME ? PROJNAME : "", PATH ? baseName(PATH) : "새 파일");
@@ -761,6 +771,7 @@ static void runStartD(int check, int debug) {
     if (RUNPID) { logf_("⚠ 이미 실행 중입니다 — ■ 로 멈춘 뒤 다시 누르십시오"); return; }
     for (int i = 0; i < NDOC; i++) { int mod = i == CURD ? MODIFIED : DOCS[i].mod; if (mod) { if (i == CURD) bsave(); else { docOut(); int k = CURD; docIn(i); bsave(); docOut(); docIn(k); } } }   /* 실행 전에 저장 */
     if (!PROJDIR) { logf_("✖ 프로젝트 폴더가 없습니다"); return; }
+    if (!check) plFire(JDH_EV_RUN, PROJDIR);   /* 띄우기 전에 (플러그인이 이 실행의 runEnv 를 정함 — Windows Dev. 와 같은 차례) */
     int pf[2], pi[2] = { -1, -1 }; if (pipe(pf)) return; if (debug && pipe(pi)) { close(pf[0]); close(pf[1]); return; }
     pid_t pid = fork();
     if (pid == 0) {
@@ -777,7 +788,6 @@ static void runStartD(int check, int debug) {
         if (write(RUNIN, "go\n", 3) < 0) {}
     }
     logf_(check ? "✔ 검사: %s" : debug ? "▶ 디버그: %s (중단점 %d 개)" : "▶ 실행: %s", PROJNAME ? PROJNAME : PROJDIR, NBPS); paintToolbar();
-    if (!check) plFire(JDH_EV_RUN, PROJDIR);
 }
 static void openDoc(const char *path0);
 static void dbgLine(const char *t, int n) {   /* @@JBDBG 줄은 디버거 · 그 밖은 로그 */
@@ -1078,6 +1088,8 @@ static void menuBuild(int i) {
         plMenuSettings();   /* 플러그인 켜기 · 표시 설정 · 플러그인 설정 단추 */
     } else if (i == 6) {   /* 플러그인 명령 */
         plMenuCmds();
+    } else if (i == 7) {   /* 플러그인이 띄운 작은 메뉴 (uMenu) */
+        plMenuPopup();
     } else if (i == 5) {   /* 프로젝트 배지: 최근 프로젝트 · 새 프로젝트 · 폴더 열기 · 닫기 */
         recentLoad(); for (int k = 0; k < NRECENT && k < 8; k++) mi(RECENT[k], "", C_REC0 + k, PROJDIR && !strcmp(PROJDIR, RECENT[k]), 0);
         if (NRECENT) msep(); mi("새 프로젝트", "Ctrl+Shift+N", C_NEWPROJ, 0, 0); mi("폴더 열기", "Ctrl+O", C_OPENDIR, 0, 0); mi("프로젝트 닫기", "", C_CLOSEPROJ, 0, !p);
@@ -1217,6 +1229,7 @@ static void findNext(void) {
 static char FINDTXT[1024];
 static void inConfirm(void) {
     char *t = INTEXT; while (*t == ' ') t++; size_t L = strlen(t); while (L && t[L - 1] == ' ') t[--L] = 0;
+    if (INCMD == 700) { INON = 0; paintAll(); plAskDone(t); return; }   /* 플러그인 uAsk (C_PASK) */
     if (INCMD == C_FIND) { snprintf(FINDTXT, sizeof FINDTXT, "%s", t); INON = 0; paintAll(); snprintf(INTEXT, sizeof INTEXT, "%s", FINDTXT); findNext(); return; }
     if (INCMD == C_DELETE) { INON = 0; cmdRun_(C_DELETE); return; }
     if (INCMD == C_OPENDIR) { char pth[4200]; const char *hm = getenv("HOME"); if (t[0] == '~' && hm) snprintf(pth, sizeof pth, "%s%s", hm, t + 1); else snprintf(pth, sizeof pth, "%s", t); struct stat st; if (stat(pth, &st) || !S_ISDIR(st.st_mode)) { snprintf(INHINT, sizeof INHINT, "폴더가 없습니다: %s", pth); inPaint(); return; } INON = 0; projSwitch(pth); return; }
@@ -1367,7 +1380,6 @@ static void projSwitch(const char *dir) {
     char *m = findMain(PROJDIR); struct stat st; if (m && stat(m, &st) == 0) openDoc(m); free(m);
     logf_("[jbdev] 프로젝트 %s", PROJDIR); title(); paintAll();
 }
-static char JDHBIN[4096];
 static void newProject(const char *name) {   /* ~/JawBreaker/<이름> — jdh new project 가 있으면 그것 (같은 틀) · 없으면 project.jbs + main.jb */
     const char *h = getenv("HOME"); char base[4096]; snprintf(base, sizeof base, "%s/JawBreaker", h ? h : "/tmp"); mkdir(base, 0755);
     char dir[8300]; snprintf(dir, sizeof dir, "%s/%s", base, name); if (access(dir, F_OK) == 0) { logf_("✖ 이미 있는 이름입니다: %s", dir); return; }
@@ -1754,13 +1766,15 @@ int main(int argc, char **argv) {
         if (LINTDUE && nowMs() >= LINTDUE && !LINTPID) lintStart();
         autosaveTick();
         if (LINTPID && nowMs() - LINTSTART > 10000) { kill(LINTPID, SIGKILL); lintDone(1); }   /* 10 초 넘으면 버림 */
-        double left = blinkAt + 530 - nowMs(); if (LINTDUE && LINTDUE - nowMs() < left) left = LINTDUE - nowMs(); if (ASAT && AUTOSAVE && ASAT - nowMs() < left) left = ASAT - nowMs(); if (left < 0) left = 0;
-        fd_set rs; FD_ZERO(&rs); FD_SET(fd, &rs); int mx = fd; if (RUNFD >= 0) { FD_SET(RUNFD, &rs); if (RUNFD > mx) mx = RUNFD; } if (LINTFD >= 0) { FD_SET(LINTFD, &rs); if (LINTFD > mx) mx = LINTFD; }
+        double left = blinkAt + 530 - nowMs(); if (LINTDUE && LINTDUE - nowMs() < left) left = LINTDUE - nowMs(); if (ASAT && AUTOSAVE && ASAT - nowMs() < left) left = ASAT - nowMs(); { double tl = plTimerLeft(); if (tl < left) left = tl; } if (left < 0) left = 0;
+        fd_set rs; FD_ZERO(&rs); FD_SET(fd, &rs); int mx = fd; if (RUNFD >= 0) { FD_SET(RUNFD, &rs); if (RUNFD > mx) mx = RUNFD; } if (LINTFD >= 0) { FD_SET(LINTFD, &rs); if (LINTFD > mx) mx = LINTFD; } plSpawnFds(&rs, &mx);
         struct timeval tv = { (long)(left / 1000), (long)((long)left % 1000) * 1000 };
         if (XPending(dpy)) continue;
         int r = select(mx + 1, &rs, NULL, NULL, &tv);
         if (r > 0 && RUNFD >= 0 && FD_ISSET(RUNFD, &rs)) runRead();
         if (r > 0 && LINTFD >= 0 && FD_ISSET(LINTFD, &rs)) lintRead();
+        if (r > 0) plSpawnRead(&rs);
+        plTimerRun();
         if (r == 0 && CURD >= 0 && !CVDOC && nowMs() - blinkAt >= 529) { BLINK = !BLINK; blinkAt = nowMs(); redrawLines(lineOf(CUR), lineOf(CUR)); }
     }
     plStopAllL();
