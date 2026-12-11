@@ -55,5 +55,14 @@ Windows Dev. (`src/jbdev.c`, Win32) 를 옮기지 않고 리눅스용으로 바�
 
 잰 값 (Xvfb · 예제 프로젝트): cvdemo 를 켜고 개인 메모리 1.62 MB · 끄면 1.47 MB (+0.15 MB).
 
-### 다음: 공식 플러그인 옮기기
-Emulator · Styler · ModelList · LayerCake · Forest 를 OS 공통 칸으로 옮김 (Windows 에서는 지금 판이 계속 돎). 옮긴 것이 곧 제작자용 예제가 됨.
+### 공식 플러그인 옮기기 (끝)
+Forest · Styler · ModelList · LayerCake · Emulator 를 OS 공통 칸 (u* · cv*) 으로 다시 짬 — 같은 소스가 Windows · 리눅스 Dev. 에서 돎. 옮긴 것이 곧 제작자용 예제.
+
+| 플러그인 | 바꾼 것 |
+|---|---|
+| Forest | `uTheme` (예전 Windows Dev. 에서는 `theme`) |
+| Styler | 그리기 · 입력 = cv* · C# 은 뺌 (C · C++ · JS · Python 만) |
+| ModelList · LayerCake | `sdk/jdh_gdi.h` (GDI 그리기 → cv*) · 칸 고치기 = `uAsk` · 작은 메뉴 = `uMenu` · 열기 · 저장 = `uPickFile` · 재생 = `uTimer` |
+| Emulator | 단추 · 칸 · 슬라이더 · 체크 상자 = 플러그인이 cv* 로 그림 (칸을 누르면 `uAsk`) · 게임 창 = `cvNative` (Windows HWND · 리눅스 X11 창 → 실행기 `JDH_RUN_EMBED`) · 미리보기 = `uSpawn` (jdh run --shot → BMP → `cvImage`) · 제어 파일 = 파일 매핑 / `mmap` · 매크로 = 「매크로」 탭 (편집은 Dev. 편집기 · Ctrl+S 로 반영) · 오브젝트 창 = 왼쪽 도구 창 (`cvPanel`) · 해상도 = `uAsk` · 시험용 `emulator_ui` ("click <단추 글>" · "loadpt N" · "sel" · "objects") |
+
+리눅스 Dev. 가 함께 고친 것: ▶ 를 누르면 플러그인 사건 (`JDH_EV_RUN`) 을 실행기를 띄우기 **전에** 보냄 (그래야 그 실행의 `runEnv` 가 들어감 — Windows 와 같은 차례) · `hide` 가 모든 칸 (도구 막대 · 도구 창 줄 · 탭 줄 · 상태 줄 · 오른쪽 줄) 을 숨김 (Emulator 전체화면)

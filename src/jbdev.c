@@ -4712,17 +4712,13 @@ static void emuShotSave(const wchar_t *nm) {
     _snwprintf(p, MAX_PATH + 24, L"%ls-%ls.bmp", SELFOUT, nm); p[MAX_PATH + 23] = 0; saveScreenOf(hMain, p);   /* 화면에서 (다른 프로세스의 게임 창까지) */
     _snwprintf(p, MAX_PATH + 24, L"%ls-%ls-pw.bmp", SELFOUT, nm); p[MAX_PATH + 23] = 0; saveShot(p);
 }
-static BOOL CALLBACK emuFindBtn(HWND h, LPARAM lp) {
-    wchar_t c[16], t[64]; GetClassNameW(h, c, 16); GetWindowTextW(h, t, 64);
-    for (int k = 0; k < B_N; k++) if (h == hBtn[k]) return TRUE;   /* Dev. 자신의 단추 (0.9.6 메뉴 막대 「편집」 등) 는 건너뜀 — 누르면 메뉴가 열린 채 시험이 멈췄음 */
-    if (!_wcsicmp(c, L"BUTTON") && !wcscmp(t, ((const wchar_t **)lp)[0]) && IsWindowVisible(h)) { ((HWND *)lp)[1] = h; return FALSE; }
-    return TRUE;
-}
 static BOOL CALLBACK emuFindCls(HWND h, LPARAM lp) { wchar_t c[32]; GetClassNameW(h, c, 32); if (!wcscmp(c, ((const wchar_t **)lp)[0]) && IsWindowVisible(h)) { ((HWND *)lp)[1] = h; return FALSE; } return TRUE; }
-static BOOL CALLBACK emuFindTxt(HWND h, LPARAM lp) { wchar_t c[16], t[400]; GetClassNameW(h, c, 16); GetWindowTextW(h, t, 400); if (!_wcsicmp(c, L"STATIC") && wcsstr(t, ((const wchar_t **)lp)[0]) && IsWindowVisible(h)) { ((HWND *)lp)[1] = h; return FALSE; } return TRUE; }
-static int emuClick(const wchar_t *text) {   /* 플러그인 탭의 단추를 글로 찾아 누름 (BM_CLICK) */
-    void *a[2] = {(void *)text, NULL}; EnumChildWindows(hMain, emuFindBtn, (LPARAM)a);
-    if (!a[1]) return 0; SendMessageW((HWND)a[1], BM_CLICK, 0, 0); return 1;
+static int emuUi(const char *cmd, char *rep, int cap) {   /* (0.10.1) Emulator = OS 공통 칸 (cv 그림) — 단추가 Win32 창이 아니라 플러그인의 emulator_ui 로 누름 */
+    typedef int (*EUi)(const char *, char *, int); HMODULE em = phPlugin(L"emulator"); EUi f = em ? (EUi)(void *)GetProcAddress(em, "emulator_ui") : NULL;
+    return f ? f(cmd, rep, cap) : 0;
+}
+static int emuClick(const wchar_t *text) {   /* 플러그인 탭의 단추를 글로 찾아 누름 */
+    char u[200], c[220]; WideCharToMultiByte(CP_UTF8, 0, text, -1, u, sizeof u, NULL, NULL); u[sizeof u - 1] = 0; snprintf(c, sizeof c, "click %s", u); return emuUi(c, NULL, 0);
 }
 static void emuShot(void) {
     logLine(L"[emushot] plugins loaded=%d", NPLOAD);
@@ -4735,11 +4731,8 @@ static void emuShot(void) {
     while (!logHas(L"[Emulator] 게임 화면") && GetTickCount() - t0 < 240000) { stPump(500); if (!childProc && GetTickCount() - t0 > 5000) break; }
     logLine(L"[emushot] run screen=%d running=%d (%lu ms)", logHas(L"[Emulator] 게임 화면"), childProc != NULL, GetTickCount() - t0);
     stPump(2500); emuShotSave(L"run");
-    { int iv = belowVis(); if (iv) { BELOWSHOW = 1; EXPL = 0; PANON = -1; layout(); InvalidateRect(hMain, NULL, FALSE); } stPump(1200); emuShotSave(L"objects");   /* (0.9.7a) 폴더 아이콘 아래 오브젝트 창 */
-      int shown = BELOWSHOW && BELOWON >= 0 && IsWindowVisible(PLW[BELOWON].h), code = -1, keep = CURD;
-      for (int i = 0; i < NDOCS; i++) if (DOCS[i].kind == 0) { docStash(); docShow(i); stPump(300); code = belowVis() || BELOWSHOW; break; }   /* 코드 탭에서는 아이콘 · 창이 없어야 함 */
-      if (keep >= 0 && keep < NDOCS) { docStash(); docShow(keep); stPump(300); }
-      logLine(L"[emushot] objpane icon=%d shown=%d oncode=%d", iv, shown, code); }
+    { int sh = emuUi("objects", NULL, 0); stPump(1200); emuShotSave(L"objects");   /* 오브젝트 도구 창 (0.10.1 · 왼쪽 도구 창 줄 — cvPanel) */
+      logLine(L"[emushot] objpane shown=%d", sh); }
     { RECT w0; GetWindowRect(hMain, &w0); int fb = emuClick(L"전체화면"); stPump(1500); int hid = HIDEP[JDH_PANE_PROJECT] && HIDEP[JDH_PANE_LOG] && HIDEP[JDH_PANE_TABS], mx = IsZoomed(hMain); emuShotSave(L"full");   /* (0.9.7a) Emulator 전체화면 */
       int fe = emuClick(L"화면 복귀"); stPump(800); RECT w1; GetWindowRect(hMain, &w1);
       logLine(L"[emushot] full btn=%d hidden=%d max=%d end=%d back=%d", fb, hid, mx, fe, !HIDEP[JDH_PANE_PROJECT] && !HIDEP[JDH_PANE_LOG] && w1.right - w1.left == w0.right - w0.left); }
@@ -4750,19 +4743,18 @@ static void emuShot(void) {
     { MSG m; ZeroMemory(&m, sizeof m); m.hwnd = hMain; m.message = WM_SYSKEYDOWN; m.wParam = VK_SPACE; m.lParam = 0x20000001; handleMsg(&m); }
     stPump(1500); logLine(L"[emushot] savept2=%d", emuClick(L"지점 저장")); stPump(800);
     /* 실행 중에 지점 1 불러오기 (메뉴 항목과 같은 명령) → 앞 실행을 멈추고 다시 실행 → 지점에 도착한 뒤에도 계속 돎 */
-    { void *a[2] = {(void *)L"지점 저장", NULL}; EnumChildWindows(hMain, emuFindBtn, (LPARAM)a);
-      if (a[1]) PostMessageW(GetParent((HWND)a[1]), WM_COMMAND, 7201, 0);   /* ID_PT_FIRST + 1 */
+    { int lb = emuUi("loadpt 1", NULL, 0);   /* 지점 불러오기 메뉴의 「지점 1」 과 같음 */
       t0 = GetTickCount(); while (!logHas(L"지점에 도착했습니다") && GetTickCount() - t0 < 60000) stPump(300);
       int arr = logHas(L"지점에 도착했습니다"); stPump(1500);
-      logLine(L"[emushot] loadpt btn=%d arrive=%d running=%d fail=%d (%lu ms)", a[1] != NULL, arr, childProc != NULL, logHas(L"[Emulator] 실행을 시작하지 못했습니다"), GetTickCount() - t0);
+      logLine(L"[emushot] loadpt btn=%d arrive=%d running=%d fail=%d (%lu ms)", lb, arr, childProc != NULL, logHas(L"[Emulator] 실행을 시작하지 못했습니다"), GetTickCount() - t0);
       emuShotSave(L"loadpt"); }
     /* (0.9.6b) 편집: 「편집」 → 게임 창의 민트 상자 (0, 40) 를 누름 → 오른쪽 칸에 고른 것 · 손잡이 → 그림 · 「편집 끝」 */
     { int eb = emuClick(L"편집"); stPump(1200);
       void *g[2] = {(void *)L"SDL_app", NULL}; EnumChildWindows(hMain, emuFindCls, (LPARAM)g);
       if (g[1]) { RECT r; GetClientRect((HWND)g[1], &r); int mn = r.right < r.bottom ? r.right : r.bottom, x = r.right / 2, y = r.bottom / 2 - 40 * mn / 360;
         PostMessageW((HWND)g[1], WM_MOUSEMOVE, 0, MAKELPARAM(x, y)); stPump(100); PostMessageW((HWND)g[1], WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y)); stPump(100); PostMessageW((HWND)g[1], WM_LBUTTONUP, 0, MAKELPARAM(x, y)); }
-      stPump(1200); void *t[2] = {(void *)L"mint", NULL}; EnumChildWindows(hMain, emuFindTxt, (LPARAM)t);
-      logLine(L"[emushot] edit btn=%d game=%d sel=%d", eb, g[1] != NULL, t[1] != NULL); emuShotSave(L"edit");
+      stPump(1200); char sl[700] = ""; emuUi("sel", sl, sizeof sl);
+      logLine(L"[emushot] edit btn=%d game=%d sel=%d", eb, g[1] != NULL, strstr(sl, "mint") != NULL); emuShotSave(L"edit");
       logLine(L"[emushot] editoff=%d", emuClick(L"편집 끝")); stPump(500); }
     {   /* (0.10.0) 게임 화면 우클릭 = 오버레이 — 진짜 마우스 (SendInput) · 먼저 편집기에 포커스 (게임 창을 활성화하는 첫 클릭이 버려지던 것) → 민트 상자 우클릭 → 빈 곳 우클릭 = 닫기 */
         typedef int (*ECtl)(const char *, char *, int); HMODULE em = phPlugin(L"emulator"); ECtl ec = em ? (ECtl)(void *)GetProcAddress(em, "emulator_ctl") : NULL;

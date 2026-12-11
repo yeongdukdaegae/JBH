@@ -211,7 +211,13 @@ static int uThemeL(const char *name, int light, const JdhColor ui[9], const JdhC
     if (SETPTHEME[0] && !strcmp(SETPTHEME, p->name)) plThemeApply(NLPT);
     return 3 + NLPT++;
 }
-static void phHideL(int pane, int hidden) { if (pane == JDH_PANE_PROJECT) EXPL = !hidden; else if (pane == JDH_PANE_LOG) LOGV = !hidden; else return; paintAll(); }
+static void clearAll_(void) { if (fb) { fill(0, 0, W, H, TH.bg); damage(0, 0, W, H); } }
+static void phHideL(int pane, int hidden) {   /* JDH_PANE_* 숨김 · 다시 보임 (프로젝트 · 로그는 숨기기 전 상태로 되돌림) */
+    static int keepE = 1, keepL = 1; if (pane < 1 || pane >= 16) return; hidden = hidden != 0; if (PHIDE[pane] == hidden) return; PHIDE[pane] = (unsigned char)hidden;
+    if (pane == JDH_PANE_PROJECT) { if (hidden) { keepE = EXPL; EXPL = 0; } else EXPL = keepE; }
+    else if (pane == JDH_PANE_LOG) { if (hidden) { keepL = LOGV; LOGV = 0; } else LOGV = keepL; }
+    clearAll_(); paintAll(); drawStatus();
+}
 typedef struct { char icon[16], *tip; JdhCmdFn fn; void *ud; } LPBtn;
 static LPBtn LPB[16]; static int NLPB;
 static int uButtonL(const char *icon, const char *tip, JdhCmdFn fn, void *ud) {
@@ -301,10 +307,11 @@ struct JdhCanvas { int x, y, w, h; };
 enum { CV_PANEL, CV_SIDE, CV_TAB };
 typedef struct { int kind, lw, lh, hover; char *title, icon[16]; JdhDrawFn draw; JdhInputFn input; void *ud; Window nat; int nx, ny, nw, nh, nmapped; } CvWin;   /* nat = cvNative 의 X 창 (게임 창을 끼울 곳) */
 static CvWin CVW[32]; static int NCVW, SIDESEL = -1, KFOCUS, CVBUSY, CVPEND, CVHOVER;   /* LEFTSEL = 왼쪽에 보이는 도구 창 (-1 = 프로젝트) · SIDESEL = 펼친 사이드바 · KFOCUS = 키를 받는 cv */
-enum { RSTW = 40, SIDEW_ = 320 };
+enum { RSTW_ = 40, SIDEW_ = 320 };
+#define RSTW (PHIDE[JDH_PANE_RIGHT] ? 0 : RSTW_)
 static int sideX0(void) { return SIDEMAXL == 2 ? STW : SIDEMAXL == 1 ? EX : W - RSTW - SIDEW_; }
 static int sideH(void) { return (SIDEMAXL == 1 && LOGV ? RT_ : H - SBH) - TBH; }
-static int plRightW(void) { int any = 0; for (int i = 0; i < NCVW; i++) any |= CVW[i].kind == CV_SIDE; return any ? RSTW + (SIDESEL >= 0 ? SIDEW_ : 0) : 0; }
+static int plRightW(void) { if (PHIDE[JDH_PANE_RIGHT]) return 0; int any = 0; for (int i = 0; i < NCVW; i++) any |= CVW[i].kind == CV_SIDE; return any ? RSTW + (SIDESEL >= 0 ? SIDEW_ : 0) : 0; }
 static int cvAdd(int kind, const char *title, const char *icon, JdhDrawFn draw, JdhInputFn input, void *ud) {
     if (!draw || NCVW >= 32) return 0; CvWin *c = &CVW[NCVW]; memset(c, 0, sizeof *c); c->kind = kind; c->title = strdup(title ? title : ""); c->draw = draw; c->input = input; c->ud = ud;
     snprintf(c->icon, sizeof c->icon, "%s", icon && *icon ? icon : "◆");

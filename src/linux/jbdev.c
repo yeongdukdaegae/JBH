@@ -363,7 +363,12 @@ static int hasSel(void) { return hasSelD(); }
 static int BLINK = 1; static double blinkAt;
 
 /* ================= 배치 (Windows Dev. layout() 과 같은 크기 · 화면 배율 1) ================= */
-enum { TBH = 40, SBH = 26, STW = 40, TABH = 36, PHEAD = 32, PWID_ = 260 };
+static unsigned char PHIDE[16];   /* JDH_PANE_* 숨김 (플러그인 hide · Emulator 전체화면 등) */
+enum { TBH_ = 40, SBH_ = 26, STW_ = 40, TABH_ = 36, PHEAD = 32, PWID_ = 260 };
+#define TBH (PHIDE[JDH_PANE_TOOLBAR] ? 0 : TBH_)
+#define SBH (PHIDE[JDH_PANE_STATUS] ? 0 : SBH_)
+#define STW (PHIDE[JDH_PANE_STRIP] ? 0 : STW_)
+#define TABH (PHIDE[JDH_PANE_TABS] ? 0 : TABH_)
 static int WELCOME, WTAB;   /* 시작 창 (프로젝트 없음) · 그 탭 (0 프로젝트 · 1 서버) */
 static int EXPL = 1, LOGV = 1, LOGH = 220;   /* 프로젝트 도구 창 · 실행 창 보임 · 실행 창 높이 */
 static int EX, EY, EW, EH;                    /* 코드 칸 (줄 번호 포함) */
@@ -586,6 +591,7 @@ enum { TREE_RH = 26 };
 static int RUNPID; static int RUNFD = -1;   /* 실행 중인 게임 */
 static void iconFolder(int x, int y, uint32_t c) { frameRect(x, y + 3, 16, 11, c); fill(x, y + 1, 7, 2, c); }
 static void paintToolbar(void) {
+    if (!TBH) return;
     if (!fb || !win) return;
     fill(0, 0, W, TBH, TH.panel); fill(0, TBH - 1, W, 1, TH.line);
     static const char *MENUS[] = { "파일", "편집", "보기", "설정", "플러그인" }; int x = 6, by = 5, bh = 30, nmenu = plHasCmds() ? 5 : 4;   /* 「플러그인」 = 플러그인 명령이 있을 때 */
@@ -618,6 +624,7 @@ static void paintToolbar(void) {
     damage(0, 0, W, TBH);
 }
 static void paintStrip(void) {
+    if (!STW) return;
     if (!fb || !win) return;
     fill(0, TBH, STW, H - TBH - SBH, TH.panel); fill(STW - 1, TBH, 1, H - TBH - SBH, TH.line);
     int ix = 6, s = 28;
@@ -667,6 +674,7 @@ static uint32_t extCol(const char *p, char *letter) {   /* Windows 의 파일 �
 }
 static int TABX0;   /* 탭이 넘치면 왼쪽으로 밈 */
 static void paintTabs(void) {
+    if (!TABH) return;
     if (!fb || !win || SIDEMAXL) return;
     int x0 = EX, y0 = TBH, w = W - EX - plRightW(); fill(x0, y0, w, TABH, TH.panel); fill(x0, y0 + TABH - 1, w, 1, TH.line);
     clip(x0, y0, w, TABH); int x = x0 - TABX0;
@@ -704,7 +712,7 @@ static void paintLog(void) {
     noclip(); damage(x0, y0, w, PHEAD + lh);
 }
 static void drawStatus(void) {
-    if (!fb || !win) return;
+    if (!fb || !win || !SBH) return;
     int y = H - SBH; fill(0, y, W, SBH, TH.panel); fill(0, y, W, 1, TH.line);
     char s[600]; snprintf(s, sizeof s, "%s  ›  %s", PROJNAME ? PROJNAME : "", PATH ? relPath(PATH) : "새 파일");
     int ex = drawText(FT_UI, 14, y, SBH, s, TH.dim);
@@ -763,6 +771,7 @@ static void runStartD(int check, int debug) {
     if (RUNPID) { logf_("⚠ 이미 실행 중입니다 — ■ 로 멈춘 뒤 다시 누르십시오"); return; }
     for (int i = 0; i < NDOC; i++) { int mod = i == CURD ? MODIFIED : DOCS[i].mod; if (mod) { if (i == CURD) bsave(); else { docOut(); int k = CURD; docIn(i); bsave(); docOut(); docIn(k); } } }   /* 실행 전에 저장 */
     if (!PROJDIR) { logf_("✖ 프로젝트 폴더가 없습니다"); return; }
+    if (!check) plFire(JDH_EV_RUN, PROJDIR);   /* 띄우기 전에 (플러그인이 이 실행의 runEnv 를 정함 — Windows Dev. 와 같은 차례) */
     int pf[2], pi[2] = { -1, -1 }; if (pipe(pf)) return; if (debug && pipe(pi)) { close(pf[0]); close(pf[1]); return; }
     pid_t pid = fork();
     if (pid == 0) {
@@ -779,7 +788,6 @@ static void runStartD(int check, int debug) {
         if (write(RUNIN, "go\n", 3) < 0) {}
     }
     logf_(check ? "✔ 검사: %s" : debug ? "▶ 디버그: %s (중단점 %d 개)" : "▶ 실행: %s", PROJNAME ? PROJNAME : PROJDIR, NBPS); paintToolbar();
-    if (!check) plFire(JDH_EV_RUN, PROJDIR);
 }
 static void openDoc(const char *path0);
 static void dbgLine(const char *t, int n) {   /* @@JBDBG 줄은 디버거 · 그 밖은 로그 */
