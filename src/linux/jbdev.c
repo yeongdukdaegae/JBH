@@ -37,7 +37,7 @@
 static int CVDOC, LEFTSEL = -1, PTHEME = -1, THEMEFIRE;
 static int plRightW(void); static void paintRight(void); static void cvStripIcons(void); static void cvPaintPanel(void); static void cvPaintTabNow(void); static void plButtonsPaint(int *bx, int by, int bh);
 static void plFire(int ev, const char *arg); static void plRunEnvApply(void); static void plAcAppend(void); static void plDocsTree(int *root); static int plCmdRun(int c); static int menuHidden(int cmd);
-static void plMenuCmds(void); static void plMenuSettings(void); static void plMenuThemes(void); static void plSettingsWrite(FILE *f); static void plSettingsRead(const char *ln); static int plHasCmds(void);
+static void plMenuCmds(void); static void plMenuPopup(void); static void plAskDone(const char *t); static void plMenuSettings(void); static void plMenuThemes(void); static void plSettingsWrite(FILE *f); static void plSettingsRead(const char *ln); static int plHasCmds(void);
 
 static double nowMs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static void *xmalloc(size_t n) { void *p = malloc(n ? n : 1); if (!p) { fputs("메모리가 모자랍니다\n", stderr); exit(1); } return p; }
@@ -1078,6 +1078,8 @@ static void menuBuild(int i) {
         plMenuSettings();   /* 플러그인 켜기 · 표시 설정 · 플러그인 설정 단추 */
     } else if (i == 6) {   /* 플러그인 명령 */
         plMenuCmds();
+    } else if (i == 7) {   /* 플러그인이 띄운 작은 메뉴 (uMenu) */
+        plMenuPopup();
     } else if (i == 5) {   /* 프로젝트 배지: 최근 프로젝트 · 새 프로젝트 · 폴더 열기 · 닫기 */
         recentLoad(); for (int k = 0; k < NRECENT && k < 8; k++) mi(RECENT[k], "", C_REC0 + k, PROJDIR && !strcmp(PROJDIR, RECENT[k]), 0);
         if (NRECENT) msep(); mi("새 프로젝트", "Ctrl+Shift+N", C_NEWPROJ, 0, 0); mi("폴더 열기", "Ctrl+O", C_OPENDIR, 0, 0); mi("프로젝트 닫기", "", C_CLOSEPROJ, 0, !p);
@@ -1217,6 +1219,7 @@ static void findNext(void) {
 static char FINDTXT[1024];
 static void inConfirm(void) {
     char *t = INTEXT; while (*t == ' ') t++; size_t L = strlen(t); while (L && t[L - 1] == ' ') t[--L] = 0;
+    if (INCMD == 700) { INON = 0; paintAll(); plAskDone(t); return; }   /* 플러그인 uAsk (C_PASK) */
     if (INCMD == C_FIND) { snprintf(FINDTXT, sizeof FINDTXT, "%s", t); INON = 0; paintAll(); snprintf(INTEXT, sizeof INTEXT, "%s", FINDTXT); findNext(); return; }
     if (INCMD == C_DELETE) { INON = 0; cmdRun_(C_DELETE); return; }
     if (INCMD == C_OPENDIR) { char pth[4200]; const char *hm = getenv("HOME"); if (t[0] == '~' && hm) snprintf(pth, sizeof pth, "%s%s", hm, t + 1); else snprintf(pth, sizeof pth, "%s", t); struct stat st; if (stat(pth, &st) || !S_ISDIR(st.st_mode)) { snprintf(INHINT, sizeof INHINT, "폴더가 없습니다: %s", pth); inPaint(); return; } INON = 0; projSwitch(pth); return; }
@@ -1754,13 +1757,14 @@ int main(int argc, char **argv) {
         if (LINTDUE && nowMs() >= LINTDUE && !LINTPID) lintStart();
         autosaveTick();
         if (LINTPID && nowMs() - LINTSTART > 10000) { kill(LINTPID, SIGKILL); lintDone(1); }   /* 10 초 넘으면 버림 */
-        double left = blinkAt + 530 - nowMs(); if (LINTDUE && LINTDUE - nowMs() < left) left = LINTDUE - nowMs(); if (ASAT && AUTOSAVE && ASAT - nowMs() < left) left = ASAT - nowMs(); if (left < 0) left = 0;
+        double left = blinkAt + 530 - nowMs(); if (LINTDUE && LINTDUE - nowMs() < left) left = LINTDUE - nowMs(); if (ASAT && AUTOSAVE && ASAT - nowMs() < left) left = ASAT - nowMs(); { double tl = plTimerLeft(); if (tl < left) left = tl; } if (left < 0) left = 0;
         fd_set rs; FD_ZERO(&rs); FD_SET(fd, &rs); int mx = fd; if (RUNFD >= 0) { FD_SET(RUNFD, &rs); if (RUNFD > mx) mx = RUNFD; } if (LINTFD >= 0) { FD_SET(LINTFD, &rs); if (LINTFD > mx) mx = LINTFD; }
         struct timeval tv = { (long)(left / 1000), (long)((long)left % 1000) * 1000 };
         if (XPending(dpy)) continue;
         int r = select(mx + 1, &rs, NULL, NULL, &tv);
         if (r > 0 && RUNFD >= 0 && FD_ISSET(RUNFD, &rs)) runRead();
         if (r > 0 && LINTFD >= 0 && FD_ISSET(LINTFD, &rs)) lintRead();
+        plTimerRun();
         if (r == 0 && CURD >= 0 && !CVDOC && nowMs() - blinkAt >= 529) { BLINK = !BLINK; blinkAt = nowMs(); redrawLines(lineOf(CUR), lineOf(CUR)); }
     }
     plStopAllL();

@@ -4422,6 +4422,63 @@ static int cvTextDraw(JdhCanvas *cv, int x, int y, const char *s, JdhColor col, 
     HGDIOBJ of = SelectObject(cv->dc, cvFont(f)); TEXTMETRICW tm; GetTextMetricsW(cv->dc, &tm); SetTextColor(cv->dc, (COLORREF)col); SetBkMode(cv->dc, TRANSPARENT);
     TextOutW(cv->dc, x, y + (lh - tm.tmHeight) / 2, w, n); SIZE z = { 0, 0 }; GetTextExtentPoint32W(cv->dc, w, n, &z); SelectObject(cv->dc, of); free(w); return x + z.cx;
 }
+/* 그리기 더 · 타이머 · 메뉴 · 입력 · 클립보드 (0.10.1 · OS 공통) */
+static HBRUSH cvBr(HDC dc, JdhColor c) { if (c == JDH_NOCOLOR) return (HBRUSH)GetStockObject(NULL_BRUSH); SetDCBrushColor(dc, (COLORREF)c); return (HBRUSH)GetStockObject(DC_BRUSH); }
+static HPEN cvPn(HDC dc, JdhColor c) { if (c == JDH_NOCOLOR) return (HPEN)GetStockObject(NULL_PEN); SetDCPenColor(dc, (COLORREF)c); return (HPEN)GetStockObject(DC_PEN); }
+static void cvPolyW(JdhCanvas *cv, const int *xy, int n, JdhColor fill, JdhColor edge) {
+    if (!cv || !xy || n < 2) return; POINT pt[256]; if (n > 256) n = 256; for (int i = 0; i < n; i++) { pt[i].x = xy[2 * i]; pt[i].y = xy[2 * i + 1]; }
+    HGDIOBJ ob = SelectObject(cv->dc, cvBr(cv->dc, fill)), op = SelectObject(cv->dc, cvPn(cv->dc, edge));
+    if (n == 2) { MoveToEx(cv->dc, pt[0].x, pt[0].y, NULL); LineTo(cv->dc, pt[1].x, pt[1].y); } else Polygon(cv->dc, pt, n);
+    SelectObject(cv->dc, ob); SelectObject(cv->dc, op);
+}
+static void cvRoundW(JdhCanvas *cv, int x, int y, int w, int h, int r, JdhColor fill, JdhColor edge) {
+    if (!cv) return; HGDIOBJ ob = SelectObject(cv->dc, cvBr(cv->dc, fill)), op = SelectObject(cv->dc, cvPn(cv->dc, edge == JDH_NOCOLOR ? fill : edge));
+    RoundRect(cv->dc, x, y, x + w, y + h, r * 2, r * 2); SelectObject(cv->dc, ob); SelectObject(cv->dc, op);
+}
+static void cvEllipseW(JdhCanvas *cv, int x, int y, int w, int h, JdhColor fill, JdhColor edge) {
+    if (!cv) return; HGDIOBJ ob = SelectObject(cv->dc, cvBr(cv->dc, fill)), op = SelectObject(cv->dc, cvPn(cv->dc, edge == JDH_NOCOLOR ? fill : edge));
+    Ellipse(cv->dc, x, y, x + w, y + h); SelectObject(cv->dc, ob); SelectObject(cv->dc, op);
+}
+static void cvAlphaW(JdhCanvas *cv, int x, int y, int w, int h, JdhColor col, int a) {
+    if (!cv || w <= 0 || h <= 0 || a <= 0) return; if (a >= 255) { cvFillW(cv, x, y, w, h, col); return; }
+    static HDC m; static HBITMAP bm; if (!m) { m = CreateCompatibleDC(NULL); bm = CreateCompatibleBitmap(cv->dc, 1, 1); SelectObject(m, bm); }
+    SetPixel(m, 0, 0, (COLORREF)col); BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)a, 0 }; GdiAlphaBlend(cv->dc, x, y, w, h, m, 0, 0, 1, 1, bf);
+}
+static void cvLineTW(JdhCanvas *cv, int x0, int y0, int x1, int y1, int wd, JdhColor col) {
+    if (!cv) return; HPEN p = CreatePen(PS_SOLID, wd < 1 ? 1 : wd, (COLORREF)col); HGDIOBJ op = SelectObject(cv->dc, p); MoveToEx(cv->dc, x0, y0, NULL); LineTo(cv->dc, x1, y1); SelectObject(cv->dc, op); DeleteObject(p);
+}
+static void cvClipW(JdhCanvas *cv, int x, int y, int w, int h) { if (!cv) return; SelectClipRgn(cv->dc, NULL); if (w >= 0) IntersectClipRect(cv->dc, x, y, x + w, y + h); }
+static void cvImageW(JdhCanvas *cv, int x, int y, int w, int h, const uint32_t *px, int pw, int ph) {
+    if (!cv || !px || pw <= 0 || ph <= 0) return; BITMAPINFO bi; ZeroMemory(&bi, sizeof bi); bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = pw; bi.bmiHeader.biHeight = -ph; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+    SetStretchBltMode(cv->dc, COLORONCOLOR); StretchDIBits(cv->dc, x, y, w, h, 0, 0, pw, ph, px, &bi, DIB_RGB_COLORS, SRCCOPY);
+}
+static int cvScaleW(void) { return SC(100); }
+typedef struct { UINT_PTR id; JdhCmdFn fn; void *ud; } CvTm;
+static CvTm CVTM[32]; static int NCVTM;
+static void CALLBACK cvTimerProc(HWND h, UINT m, UINT_PTR id, DWORD t) { (void)h; (void)m; (void)t; for (int i = 0; i < NCVTM; i++) if (CVTM[i].id == id && CVTM[i].fn) { CVTM[i].fn(CVTM[i].ud); return; } }
+static int uTimerW(int ms, JdhCmdFn fn, void *ud) {
+    if (!fn) return 0; int k = -1; for (int i = 0; i < NCVTM; i++) if (!CVTM[i].fn) k = i; if (k < 0) { if (NCVTM >= 32) return 0; k = NCVTM++; }
+    CVTM[k].fn = fn; CVTM[k].ud = ud; CVTM[k].id = SetTimer(NULL, 0, (UINT)(ms < 10 ? 10 : ms), cvTimerProc); if (!CVTM[k].id) { CVTM[k].fn = NULL; return 0; } return k + 1;
+}
+static void uTimerStopW(int id) { if (id < 1 || id > NCVTM || !CVTM[id - 1].fn) return; KillTimer(NULL, CVTM[id - 1].id); CVTM[id - 1].fn = NULL; }
+static void uMenuW(const char *items, JdhPickFn fn, void *ud) {
+    if (!items || !fn) return; HMENU m = CreatePopupMenu(); int k = 0; wchar_t *all = u8w(items);
+    for (wchar_t *ln = all, *nx; ln; ln = nx) { nx = wcschr(ln, L'\n'); if (nx) *nx++ = 0; if (!wcscmp(ln, L"-")) AppendMenuW(m, MF_SEPARATOR, 0, NULL); else { AppendMenuW(m, MF_STRING, (UINT_PTR)(++k), ln); } }
+    free(all); POINT p; GetCursorPos(&p); SetForegroundWindow(hMain);
+    int r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, hMain, NULL); DestroyMenu(m); fn(r > 0 ? r - 1 : -1, ud);
+}
+static void uAskW(const char *title, const char *init, JdhAskFn fn, void *ud) {
+    if (!fn) return; wchar_t *t = u8w(title), *i = u8w(init); static wchar_t out[MAX_PATH * 4]; int ok = inputBox(t, i, out); free(t); free(i);
+    if (ok) { char *u = w8u(out); fn(u, ud); free(u); } else fn(NULL, ud);
+}
+static char *uClipGetW(void) {
+    if (!OpenClipboard(hMain)) return NULL; char *u = NULL; HANDLE h = GetClipboardData(CF_UNICODETEXT);
+    if (h) { const wchar_t *w = (const wchar_t *)GlobalLock(h); if (w) { u = w8u(w); GlobalUnlock(h); } } CloseClipboard(); return u;
+}
+static void uClipSetW(const char *t) {
+    if (!t || !OpenClipboard(hMain)) return; wchar_t *w = u8w(t); size_t n = (wcslen(w) + 1) * sizeof(wchar_t); HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, n);
+    if (g) { memcpy(GlobalLock(g), w, n); GlobalUnlock(g); EmptyClipboard(); if (!SetClipboardData(CF_UNICODETEXT, g)) GlobalFree(g); } CloseClipboard(); free(w);
+}
 static void plLoadAll(void) {
     plApplyNew();
     plRemovePending();
@@ -4444,6 +4501,8 @@ static void plLoadAll(void) {
     HOST.uOption = uOptionW; HOST.uOptGet = uOptGetW; HOST.uSetting = uSettingW; HOST.uRunEnv = uRunEnvW; HOST.uTheme = uThemeW; HOST.uPlugin = uPluginW; HOST.uSym = uSymW;
     HOST.cvPanel = cvPanelW; HOST.cvSide = cvSideW; HOST.cvTab = cvTabW; HOST.cvShow = cvShowW; HOST.cvRedraw = cvRedrawW;
     HOST.cvFill = cvFillW; HOST.cvFrame = cvFrameW; HOST.cvLine = cvLineW; HOST.cvText = cvTextDraw; HOST.cvTextW = cvTextW_; HOST.cvLineH = cvLineHW;
+    HOST.cvPoly = cvPolyW; HOST.cvRound = cvRoundW; HOST.cvEllipse = cvEllipseW; HOST.cvAlpha = cvAlphaW; HOST.cvLineT = cvLineTW; HOST.cvClip = cvClipW; HOST.cvImage = cvImageW; HOST.cvScale = cvScaleW;
+    HOST.uTimer = uTimerW; HOST.uTimerStop = uTimerStopW; HOST.uMenu = uMenuW; HOST.uAsk = uAskW; HOST.uClipGet = uClipGetW; HOST.uClipSet = uClipSetW;
     HOST.below = phBelow; HOST.belowOn = phBelowOn;   /* 폴더 아래 창 (0.9.7a) */   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
     plPrevFilter = SetUnhandledExceptionFilter(plCrashFilter);   /* (0.10.1) 플러그인이 멈추게 하면 다음에 열 때 끔 */
     for (int i = 0; i < NPLG; i++) {

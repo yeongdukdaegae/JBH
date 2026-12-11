@@ -3,8 +3,10 @@
     "name": "숲 테마",
     "version": "1.0",
     "author": "JawBreaker",
-    "description": "테마 모드 예제 (API 2) — 설정 창 「표시」 탭에 「숲」 테마를 넣습니다",
+    "description": "테마 모드 예제 (API 2 · OS 공통) — 설정 창 「표시」 탭 (리눅스 = 보기 메뉴) 에 「숲」 테마를 넣습니다",
     "api": 2,
     "jdhMin": "0.9.3",
-    "dll": "forest.dll"
+    "dll": "forest.dll",
+    "so": "forest.so",
+    "dylib": "forest.dylib"
 }
