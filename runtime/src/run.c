@@ -866,6 +866,13 @@ static void slice(void) {
     if (rt_mono() - C.sliceT > 4) gil_yield();
 }
 void jbc_slice(void) { slice(); }   /* 컴파일된 함수 (cgen.c) 의 반복 — 8초 감시 */
+void jbc_slice_now(void) {   /* 컴파일된 코드가 스스로 센 128 번마다 (slice 의 세기를 뺀 것) */
+    if (C.sync > 0) {
+        if (perf_now() - C.syncStart > 8000) RT(C.syncNode, "값을 돌려주는 함수가 8초 넘게 끝나지 않습니다 (무한 반복?)");
+        return;
+    }
+    if (rt_mono() - C.sliceT > 4) gil_yield();
+}
 int rt_frozen_env(Tk *tk, Env *env);
 /* ---- 디버거 (--debug · JawBreaker Dev.) — 웹 판의 makeDbg 와 같은 규칙
  *   표준 입력: 시작 전에 "bp <파일> <줄>" … 다음 "go" · 멈춘 뒤 "run" · "over" · "into" · "out" · "stop" · 언제든 "bp" · "unbp" · "clear"

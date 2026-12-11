@@ -78,6 +78,7 @@ typedef struct { Node *n; int id; } Lab;
 typedef struct { Buf *b; int fail; Info **vi; int nv; Lab lab[256]; int nlab; int labN, tmpN; } G;
 
 static int var(G *g, Info *in) { for (int i = 0; i < g->nv; i++) if (g->vi[i] == in) return i; return -1; }
+static int vInt(G *g, int v) { return g->vi[v]->ty == TY_INT; }   /* int 변수 = C 의 int32_t */
 static int newVar(G *g, Info *in) { g->vi = jb_realloc(g->vi, sizeof(Info*) * (g->nv + 1)); g->vi[g->nv] = in; return g->nv++; }
 /* 실패할 수 있는 식 (오류 · 깊이 · 감시) — 둘 다 그렇다면 왼쪽부터 계산하도록 임시 변수에 */
 static int mayFail(Node *e) {
@@ -87,8 +88,10 @@ static int mayFail(Node *e) {
     return mayFail(e->a) || mayFail(e->b);
 }
 static void expr(G *g, Node *e);
+static int iok1(G *g, Node *e);
+static void ei(G *g, Node *e);
 static void coerce(G *g, int ty, Node *e) {   /* dcoD 의 숫자 변환 */
-    if (ty == TY_INT) { bput(g->b, "jbc_i32("); expr(g, e); bput(g->b, ")"); }
+    if (ty == TY_INT) { if (iok1(g, e)) ei(g, e); else { bput(g->b, "(int32_t)jbc_i32("); expr(g, e); bput(g->b, ")"); } }
     else if (ty == TY_BIT) { bput(g->b, "(("); expr(g, e); bput(g->b, ") != 0)"); }
     else expr(g, e);
 }
@@ -102,20 +105,74 @@ static void bin(G *g, const char *fn, Node *e, int withPos) {   /* fn(왼, 오[,
     if (withPos) { bput(g->b, ", "); bstr(g->b, e->file); bput(g->b, ", %d", e->line); }
     bput(g->b, mayFail(e->a) && mayFail(e->b) ? "); })" : ")");
 }
+/* 컴파일된 값 함수 부르기 — 깊이 (dn) 는 인자로 (실행기의 dc->n 과 같은 값 · 200 이면 오류) · 인자는 왼쪽부터 · 매개변수 형식으로 (int = int32_t) */
+static void callT(G *g, Node *e, int k) {
+    Node *d = e->tdef; int t = g->tmpN++;
+    bput(g->b, "({ if (dn >= 200) jbc_fail("); bstr(g->b, e->file); bput(g->b, ", %d, \"함수 호출이 너무 깊습니다 (무한 재귀?)\"); ", e->line);
+    for (int i = 0; i < e->args.n; i++) {
+        int ty = d->params[i].ty;
+        bput(g->b, "%s _a%d_%d = ", ty == TY_INT ? "int32_t" : "double", t, i);
+        if (ty == TY_INT) coerce(g, TY_INT, e->args.v[i]);
+        else if (ty == TY_BIT) { bput(g->b, "(("); expr(g, e->args.v[i]); bput(g->b, ") != 0)"); }
+        else expr(g, e->args.v[i]);
+        bput(g->b, "; ");
+    }
+    bput(g->b, "jbc_g%d(", k);
+    for (int i = 0; i < e->args.n; i++) bput(g->b, "_a%d_%d, ", t, i);
+    bput(g->b, "dn + 1); })");
+}
+static int iok1(G *g, Node *e) {   /* int 끼리 → int32_t 로 계산할 수 있나 */
+    if (!e || e->ty != TY_INT || e->chk) return 0;
+    switch (e->k) {
+    case N_NUM: return 1;
+    case N_ID: { int v = var(g, e->info); return v >= 0 && vInt(g, v); }
+    case N_UN: return e->op == '-' && iok1(g, e->a);
+    case N_BIN: return e->op && strchr("+-*/", e->op) && e->a->ty == TY_INT && e->b->ty == TY_INT && iok1(g, e->a) && iok1(g, e->b);
+    case N_CALL: if (e->isMath || e->target != M_USER || !e->tdef || e->tdef->retTy != TY_INT) return 0;
+        { int k = fnIdx(e->tdef); return k >= 0 && FN[k].ok && e->args.n == e->tdef->nparams; }
+    }
+    return 0;
+}
+static void ei(G *g, Node *e) {
+    if (g->fail) return;
+    switch (e->k) {
+    case N_NUM: { double v = e->num; if (v == trunc(v) && v >= -2147483647.0 && v <= 2147483647.0) bput(g->b, "%d", (int)v); else bput(g->b, "(int32_t)jbc_i32(%a)", v); return; }
+    case N_ID: bput(g->b, "v%d", var(g, e->info)); return;
+    case N_UN: bput(g->b, "jbc_ineg("); ei(g, e->a); bput(g->b, ")"); return;
+    case N_BIN: {
+        const char *fn = e->op == '+' ? "jbc_iadd" : e->op == '-' ? "jbc_isub" : e->op == '*' ? "jbc_imul" : "jbc_idiv";
+        int t = g->tmpN++;
+        bput(g->b, "({ int32_t _p%d = ", t); ei(g, e->a); bput(g->b, "; int32_t _q%d = ", t); ei(g, e->b); bput(g->b, "; %s(_p%d, _q%d", fn, t, t);
+        if (e->op == '/') { bput(g->b, ", "); bstr(g->b, e->file); bput(g->b, ", %d", e->line); }
+        bput(g->b, "); })");
+        return;
+    }
+    case N_CALL: callT(g, e, fnIdx(e->tdef)); return;
+    }
+    g->fail = 1;
+}
 static void expr(G *g, Node *e) {
     if (g->fail) return;
     switch (e->k) {
     case N_NUM: bput(g->b, "%a", e->num); return;
     case N_BOOL: bput(g->b, e->num ? "1.0" : "0.0"); return;
-    case N_ID: { int v = e->chk ? -1 : var(g, e->info); if (v < 0) { g->fail = 1; return; } bput(g->b, "v%d", v); return; }
+    case N_ID: { int v = e->chk ? -1 : var(g, e->info); if (v < 0) { g->fail = 1; return; } bput(g->b, vInt(g, v) ? "(double)v%d" : "v%d", v); return; }
     case N_UN:
         if (!numExpr(e->a)) { g->fail = 1; return; }
+        if (iok1(g, e)) { bput(g->b, "(double)"); ei(g, e); return; }
         if (e->op == '!') { bput(g->b, "(("); expr(g, e->a); bput(g->b, ") == 0 ? 1.0 : 0.0)"); return; }
         if (e->op == '-') { bput(g->b, e->ty == TY_INT ? "jbc_i32(-(" : "(-("); expr(g, e->a); bput(g->b, "))"); return; }
         g->fail = 1; return;
     case N_BIN: {
         if (e->ty == TY_ANY || !numExpr(e->a) || !numExpr(e->b)) { g->fail = 1; return; }
         int I = e->ty == TY_INT;
+        if (iok1(g, e)) { bput(g->b, "(double)"); ei(g, e); return; }
+        if (strchr("<>lgen", e->op) && iok1(g, e->a) && iok1(g, e->b)) {   /* int 끼리 비교 */
+            const char *o = e->op == '<' ? "<" : e->op == '>' ? ">" : e->op == 'l' ? "<=" : e->op == 'g' ? ">=" : e->op == 'e' ? "==" : "!=";
+            int t = g->tmpN++;
+            bput(g->b, "({ int32_t _p%d = ", t); ei(g, e->a); bput(g->b, "; int32_t _q%d = ", t); ei(g, e->b); bput(g->b, "; (double)(_p%d %s _q%d); })", t, o, t);
+            return;
+        }
         switch (e->op) {
         case '&': bput(g->b, "(("); expr(g, e->a); bput(g->b, ") == 0 ? 0.0 : (("); expr(g, e->b); bput(g->b, ") != 0 ? 1.0 : 0.0))"); return;
         case '|': bput(g->b, "(("); expr(g, e->a); bput(g->b, ") != 0 ? 1.0 : (("); expr(g, e->b); bput(g->b, ") != 0 ? 1.0 : 0.0))"); return;
@@ -146,12 +203,8 @@ static void expr(G *g, Node *e) {
             int k = fnIdx(e->tdef); Node *d = e->tdef;
             if (k < 0 || !FN[k].ok || e->args.n != d->nparams) { g->fail = 1; return; }
             for (int i = 0; i < e->args.n; i++) if (!numExpr(e->args.v[i])) { g->fail = 1; return; }
-            int t = g->tmpN++;
-            bput(g->b, "({ jbc_deep("); bstr(g->b, e->file); bput(g->b, ", %d); ", e->line);
-            for (int i = 0; i < e->args.n; i++) { bput(g->b, "double _a%d_%d = ", t, i); expr(g, e->args.v[i]); bput(g->b, "; "); }
-            bput(g->b, "++*JBC_DN; double _r%d = jbc_f%d(", t, k);
-            for (int i = 0; i < e->args.n; i++) bput(g->b, "%s_a%d_%d", i ? ", " : "", t, i);
-            bput(g->b, "); --*JBC_DN; _r%d; })", t);
+            if (d->retTy == TY_INT) bput(g->b, "(double)");
+            callT(g, e, k);
             return;
         }
         g->fail = 1; return;
@@ -169,8 +222,8 @@ static void stmt(G *g, Node *s, int ind) {
     case N_VAR: {
         if (s->pub || !numT(s->ty) || s->hasDims || !s->info || (s->expr && !numExpr(s->expr))) { g->fail = 1; return; }
         int v = var(g, s->info); if (v < 0) v = newVar(g, s->info);
-        pad(g, ind); bput(g->b, "double v%d = ", v);
-        if (s->expr) coerce(g, s->ty, s->expr); else bput(g->b, "0.0");
+        pad(g, ind); bput(g->b, "%s v%d = ", vInt(g, v) ? "int32_t" : "double", v);
+        if (s->expr) coerce(g, s->ty, s->expr); else bput(g->b, "0");
         bput(g->b, ";\n"); return;
     }
     case N_ASSIGN: {
@@ -201,7 +254,7 @@ static void stmt(G *g, Node *s, int ind) {
         if (s->a) { pad(g, ind + 2); bput(g->b, "if (k%d++ >= c%d) break;\n", L, L); }
         if (s->expr) { pad(g, ind + 2); bput(g->b, "if (("); expr(g, s->expr); bput(g->b, ") == 0) break;\n"); }
         pad(g, ind + 2); bput(g->b, "{\n"); stmts(g, &s->body, ind + 3); pad(g, ind + 2); bput(g->b, "}\n");
-        pad(g, ind + 2); bput(g->b, "L%d_cont: jbc_slice();\n", L);
+        pad(g, ind + 2); bput(g->b, "L%d_cont: JBC_SL();\n", L);
         pad(g, ind + 1); bput(g->b, "}\n");
         pad(g, ind); bput(g->b, "}\n");
         pad(g, ind); bput(g->b, "L%d_end: (void)0;\n", L);
@@ -211,14 +264,14 @@ static void stmt(G *g, Node *s, int ind) {
         if (s->target == M_JAW && s->name && (!strcmp(s->name, "break") || !strcmp(s->name, "return"))) {
             if (s->ret) {
                 if (s->args.n != 1 || !numExpr(s->args.v[0]) || !numT(s->retTy)) { g->fail = 1; return; }
-                pad(g, ind); bput(g->b, "return "); coerce(g, s->retTy, s->args.v[0]); bput(g->b, ";\n"); return;
+                pad(g, ind); bput(g->b, "return "); coerce(g, s->retTy, s->args.v[0]); bput(g->b, ";\n"); return;   /* 함수의 돌려주는 형식 (int = int32_t) */
             }
             int L = labOf(g, s->jump); if (L < 0 || s->args.n) { g->fail = 1; return; }
             int isBreak = !strcmp(s->name, "break");
             pad(g, ind);
             if (isBreak) bput(g->b, "goto L%d_end;\n", L);
             else if (s->jump->k == N_LOOP) bput(g->b, "goto L%d_cont;\n", L);
-            else bput(g->b, "{ jbc_slice(); goto L%d_top; }\n", L);   /* if 의 return() = 그 if 를 다시 */
+            else bput(g->b, "{ JBC_SL(); goto L%d_top; }\n", L);   /* if 의 return() = 그 if 를 다시 */
             return;
         }
         g->fail = 1; return;
@@ -233,16 +286,13 @@ static int genFn(Buf *out, int k) {
     if (!numT(d->retTy) || d->nparams > 32) return 0;
     for (int i = 0; i < d->nparams; i++) if (!numT(d->params[i].ty) || !d->params[i].info) return 0;
     Buf b = {0}; G g = {0}; g.b = &b;
-    bput(&b, "static double jbc_f%d(", k);
-    for (int i = 0; i < d->nparams; i++) bput(&b, "%sdouble a%d", i ? ", " : "", i);
-    bput(&b, d->nparams ? ") {   /* " : "void) {   /* ");
-    bput(&b, "%s:%d %s */\n", d->file ? d->file : "", d->line, d->name);
-    for (int i = 0; i < d->nparams; i++) {
-        int v = newVar(&g, d->params[i].info); int ty = d->params[i].ty;
-        bput(&b, "    double v%d = %s(a%d)%s;\n", v, ty == TY_INT ? "jbc_i32" : ty == TY_BIT ? "(" : "", i, ty == TY_BIT ? " != 0)" : "");
-    }
+    bput(&b, "static %s jbc_g%d(", d->retTy == TY_INT ? "int32_t" : "double", k);
+    for (int i = 0; i < d->nparams; i++) bput(&b, "%s v%d, ", d->params[i].ty == TY_INT ? "int32_t" : "double", i);
+    bput(&b, "int dn) {   /* %s:%d %s — dn = 함수 깊이 (실행기의 dc->n) */\n", d->file ? d->file : "", d->line, d->name);
+    for (int i = 0; i < d->nparams; i++) newVar(&g, d->params[i].info);   /* 매개변수 = v0 … (부르는 쪽이 형식에 맞춰 넘김) */
+    bput(&b, "    (void)dn;\n");
     stmts(&g, &d->body, 1);
-    bput(&b, "    return 0.0;\n}\n");
+    bput(&b, "    return 0;\n}\n");
     free(g.vi);
     if (g.fail) { free(b.b); return 0; }
     bput(out, "%s", b.b); free(b.b); return 1;
@@ -266,7 +316,7 @@ void jbc_st(void *s, double x) { Slot *q = s; if (q->v.k == V_NUM) q->v.u.n = x;
 
 typedef struct { NodeList *l; Module *m; Node *def; int ok; } Bd;
 static Bd *BD; static int NBD;
-typedef struct { Buf *b; int dry; Info **pv; int npv; char *sp; Node **dl; int ndl; int lab; } G2;
+typedef struct { Buf *b; int dry; Info **pv; int npv; char *sp; Node **dl; int ndl; int lab, nde; } G2;   /* nde = 실행기로 넘긴 곳의 수 (문장 뒤 신호 확인이 필요한지) */
 /* sp[v] = 넘기는 마디가 건드리는 변수 — C 변수가 주인이고, 실행기 쪽 칸 (sv) 에 넘기기 전에 써 두고 돌아오면 다시 읽음 */
 
 static int ndref(G2 *g, Node *n) {
@@ -307,6 +357,35 @@ static int may2(G2 *g, Node *e) {   /* 오류 · 부작용이 있을 수 있음 
     return 1;
 }
 static void x2(G2 *g, Node *e, const char *E);
+static int isI(G2 *g, int v) { return g->pv[v]->ty == TY_INT; }   /* int 로 올린 변수 = C 의 int32_t */
+/* int 끼리의 식을 C 의 int32_t 로 (실행기의 i32(double 계산) 과 같은 값) — 아니면 0 */
+static int intOk(G2 *g, Node *e) {
+    if (!e || e->ty != TY_INT || !can2(g, e)) return 0;
+    switch (e->k) {
+    case N_NUM: return 1;
+    case N_ID: return isI(g, pidx(g, e->info));
+    case N_UN: return e->op == '-' && intOk(g, e->a);
+    case N_BIN: return strchr("+-*/", e->op) && e->a->ty == TY_INT && e->b->ty == TY_INT && intOk(g, e->a) && intOk(g, e->b);
+    }
+    return 0;
+}
+static void xi(G2 *g, Node *e, const char *E) {   /* int32_t 식 (intOk 이 아니면 jbc_i32(double)) */
+    if (!intOk(g, e)) { bput(g->b, "(int32_t)jbc_i32("); x2(g, e, E); bput(g->b, ")"); return; }
+    switch (e->k) {
+    case N_NUM: { double v = e->num; if (v == trunc(v) && v >= -2147483647.0 && v <= 2147483647.0) bput(g->b, "%d", (int)v); else bput(g->b, "(int32_t)jbc_i32(%a)", v); return; }
+    case N_ID: bput(g->b, "v%d", pidx(g, e->info)); return;
+    case N_UN: bput(g->b, "jbc_ineg("); xi(g, e->a, E); bput(g->b, ")"); return;
+    case N_BIN: {
+        const char *fn = e->op == '+' ? "jbc_iadd" : e->op == '-' ? "jbc_isub" : e->op == '*' ? "jbc_imul" : "jbc_idiv";
+        int both = may2(g, e->a) && may2(g, e->b), t = g->lab++;
+        if (both) { bput(g->b, "({ int32_t _p%d = ", t); xi(g, e->a, E); bput(g->b, "; int32_t _q%d = ", t); xi(g, e->b, E); bput(g->b, "; %s(_p%d, _q%d", fn, t, t); }
+        else { bput(g->b, "%s(", fn); xi(g, e->a, E); bput(g->b, ", "); xi(g, e->b, E); }
+        if (e->op == '/') { bput(g->b, ", "); bstr(g->b, e->file); bput(g->b, ", %d", e->line); }
+        bput(g->b, both ? "); })" : ")");
+        return;
+    }
+    }
+}
 static void bin2(G2 *g, const char *fn, Node *e, int withPos, const char *E) {
     int both = may2(g, e->a) && may2(g, e->b);
     if (both) {
@@ -320,18 +399,27 @@ static void bin2(G2 *g, const char *fn, Node *e, int withPos, const char *E) {
 static void x2(G2 *g, Node *e, const char *E) {
     if (!can2(g, e)) {
         deleg(g, e); int t = g->lab++;
-        bput(g->b, "({ "); spill(g, e, 0, NULL); bput(g->b, "double _d%d = jbc_evn(%d, %s); ", t, ndref(g, e), E); spill(g, e, 1, NULL); bput(g->b, "_d%d; })", t);
+        bput(g->b, "({ "); spill(g, e, 0, NULL); bput(g->b, "double _d%d = jbc_evn(%d, %s); dirty = 1; ", t, ndref(g, e), E); spill(g, e, 1, NULL); bput(g->b, "_d%d; })", t); g->nde++;
         return;
     }
     switch (e->k) {
     case N_NUM: bput(g->b, "%a", e->num); return;
     case N_BOOL: bput(g->b, e->num ? "1.0" : "0.0"); return;
-    case N_ID: bput(g->b, "v%d", pidx(g, e->info)); return;
+    case N_ID: { int v = pidx(g, e->info); bput(g->b, isI(g, v) ? "(double)v%d" : "v%d", v); return; }
     case N_UN:
+        if (intOk(g, e)) { bput(g->b, "(double)"); xi(g, e, E); return; }
         if (e->op == '!') { bput(g->b, "(("); x2(g, e->a, E); bput(g->b, ") == 0 ? 1.0 : 0.0)"); return; }
         bput(g->b, e->ty == TY_INT ? "jbc_i32(-(" : "(-("); x2(g, e->a, E); bput(g->b, "))"); return;
     case N_BIN: {
         int I = e->ty == TY_INT;
+        if (intOk(g, e)) { bput(g->b, "(double)"); xi(g, e, E); return; }
+        if (strchr("<>lgen", e->op) && intOk(g, e->a) && intOk(g, e->b)) {   /* int 끼리 비교 — 값이 정확하므로 같음 */
+            const char *o = e->op == '<' ? "<" : e->op == '>' ? ">" : e->op == 'l' ? "<=" : e->op == 'g' ? ">=" : e->op == 'e' ? "==" : "!=";
+            int both = may2(g, e->a) && may2(g, e->b), t = g->lab++;
+            if (both) { bput(g->b, "({ int32_t _p%d = ", t); xi(g, e->a, E); bput(g->b, "; int32_t _q%d = ", t); xi(g, e->b, E); bput(g->b, "; (double)(_p%d %s _q%d); })", t, o, t); }
+            else { bput(g->b, "(double)(("); xi(g, e->a, E); bput(g->b, ") %s (", o); xi(g, e->b, E); bput(g->b, "))"); }
+            return;
+        }
         switch (e->op) {
         case '&': bput(g->b, "(("); x2(g, e->a, E); bput(g->b, ") == 0 ? 0.0 : (("); x2(g, e->b, E); bput(g->b, ") != 0 ? 1.0 : 0.0))"); return;
         case '|': bput(g->b, "(("); x2(g, e->a, E); bput(g->b, ") != 0 ? 1.0 : (("); x2(g, e->b, E); bput(g->b, ") != 0 ? 1.0 : 0.0))"); return;
@@ -358,7 +446,7 @@ static void x2(G2 *g, Node *e, const char *E) {
     }
 }
 static void co2(G2 *g, int ty, Node *e, const char *E) {
-    if (ty == TY_INT) { bput(g->b, "jbc_i32("); x2(g, e, E); bput(g->b, ")"); }
+    if (ty == TY_INT) { xi(g, e, E); return; }   /* 받는 쪽이 int 변수 (int32_t) */
     else if (ty == TY_BIT) { bput(g->b, "(("); x2(g, e, E); bput(g->b, ") != 0)"); }
     else x2(g, e, E);
 }
@@ -391,9 +479,11 @@ static void list2(G2 *g, NodeList *l, const char *E, const char *H, int ind, int
         E = E2; H = H2;
     }
     for (int i = 0; i < l->n; i++) {
-        bput(g->b, "%*sif ((r = jbc_gate(%s)) != 0) goto %s;   /* %d */\n", ind * 4, "", E, H, l->v[i]->line);
+        /* 문 (멈춤 · 일시 정지 · 오브젝트 차례) 은 다른 run 이 돌 수 있었던 뒤 (dirty: 실행기로 넘김 · 차례 넘김) 에만 — 그 사이에는 바뀌지 않음 (GIL) */
+        bput(g->b, "%*sif (dirty) { dirty = 0; if ((r = jbc_gate(%s)) != 0) goto %s; }   /* %d */\n", ind * 4, "", E, H, l->v[i]->line);
+        int d0 = g->nde;
         st2(g, l->v[i], E, H, ind);
-        bput(g->b, "%*sif ((r = jbc_sig(r)) != 0) goto %s;\n", ind * 4, "", H);
+        if (g->nde != d0) bput(g->b, "%*sif ((r = jbc_sig(r)) != 0) goto %s;\n", ind * 4, "", H);   /* C.sig 는 실행기로 넘긴 곳에서만 생김 */
     }
     if (env) {
         Buf z = {0}; Buf *ob = g->b; g->b = &z; bput(&z, " "); nullSp(g, l); g->b = ob;   /* 이 환경을 돌려주면 그 안의 칸은 없어짐 */
@@ -409,7 +499,7 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
         if (g->sp[v]) {   /* 실행기가 칸을 만들고 (값 계산 포함) → C 로 읽음 */
             int i = ndref(g, s); deleg(g, s);
             bput(g->b, "%*s", I, ""); spill(g, s, 0, s->info);
-            bput(g->b, "r = jbc_exec(%d, %s); s%d = jbc_slot(%d, %s); v%d = jbc_ld(s%d); ", i, E, v, i, E, v, v); spill(g, s, 1, s->info); bput(g->b, "\n");
+            bput(g->b, "r = jbc_exec(%d, %s); dirty = 1; s%d = jbc_slot(%d, %s); v%d = jbc_ld(s%d); ", i, E, v, i, E, v, v); g->nde++; spill(g, s, 1, s->info); bput(g->b, "\n");
             return;
         }
         bput(g->b, "%*sv%d = ", I, "", v);
@@ -431,7 +521,7 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
             bput(g->b, "%*s}", I, "");
         }
         bput(g->b, "\n%*sgoto L%d_end;\n", I, "", L);
-        bput(g->b, "%*sL%d_h: if ((r == %d || r == %d) && jbc_jump(%d)) { if (r == %d) goto L%d_end; jbc_slice(); goto L%d_top; }\n", I, "", L, S_BREAK, S_CONT, i, S_BREAK, L, L);
+        bput(g->b, "%*sL%d_h: if ((r == %d || r == %d) && jbc_jump(%d)) { if (r == %d) goto L%d_end; JBC_SLD(); goto L%d_top; }\n", I, "", L, S_BREAK, S_CONT, i, S_BREAK, L, L);
         bput(g->b, "%*sgoto %s;\n%*sL%d_end: r = 0;\n", I, "", H, I, "", L);
         return;
     }
@@ -447,7 +537,7 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
         list2(g, &s->body, E, Hh, ind + 2, 0);
         bput(g->b, "%*sgoto L%d_c;\n", I + 8, "", L);
         bput(g->b, "%*sL%d_h: if ((r == %d || r == %d) && jbc_jump(%d)) { if (r == %d) break; goto L%d_c; }\n", I + 8, "", L, S_BREAK, S_CONT, i, S_BREAK, L);
-        bput(g->b, "%*sgoto %s;\n%*sL%d_c: jbc_slice();\n", I + 8, "", H, I + 8, "", L);
+        bput(g->b, "%*sgoto %s;\n%*sL%d_c: JBC_SLD();\n", I + 8, "", H, I + 8, "", L);
         bput(g->b, "%*s}\n%*s}\n%*sr = 0;\n", I + 4, "", I, "", I, "");
         return;
     }
@@ -458,7 +548,7 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
     }
     deleg(g, s);
     bput(g->b, "%*s", I, ""); spill(g, s, 0, NULL);
-    bput(g->b, "r = jbc_exec(%d, %s); ", ndref(g, s), E); spill(g, s, 1, NULL); bput(g->b, "\n");
+    bput(g->b, "r = jbc_exec(%d, %s); dirty = 1; ", ndref(g, s), E); spill(g, s, 1, NULL); bput(g->b, "\n"); g->nde++;
 }
 
 /* 실행기로 넘기는 마디가 이 변수를 건드리나 (조금이라도 의심되면 건드린다고 봄) */
@@ -499,9 +589,9 @@ static void cands(G2 *g, NodeList *l, Module *m) {
 }
 static void body2(G2 *g, Bd *bd, int k) {
     Node *d = bd->def; int di = d ? ndref(g, d) : 0;
-    bput(g->b, "static int jbc_b%d(void *e0) {   /* %s:%d %s */\n    int r = 0;\n", k, d ? d->file : bd->m->file, d ? d->line : (bd->l->n ? bd->l->v[0]->line : 0), d ? d->name : "run");
+    bput(g->b, "static int jbc_b%d(void *e0) {   /* %s:%d %s */\n    int r = 0, dirty = 1;\n", k, d ? d->file : bd->m->file, d ? d->line : (bd->l->n ? bd->l->v[0]->line : 0), d ? d->name : "run");
     if (g->npv) {
-        bput(g->b, "    double "); for (int i = 0; i < g->npv; i++) bput(g->b, "%sv%d = 0", i ? ", " : "", i); bput(g->b, ";\n");
+        for (int i = 0; i < g->npv; i++) bput(g->b, "    %s v%d = 0;\n", isI(g, i) ? "int32_t" : "double", i);
         bput(g->b, "    void "); for (int i = 0; i < g->npv; i++) bput(g->b, "%s*s%d = 0", i ? ", " : "", i); bput(g->b, ";\n");
         for (int i = 0; i < g->npv; i++) bput(g->b, "    (void)s%d;\n", i);
     }
@@ -546,7 +636,10 @@ static const char *HEAD =
     "typedef double (*JbcFn)(const double *a);\n"
     "typedef struct { const char *mod, *fn; JbcFn f; } JbcEnt;\n"
     "extern __thread int *JBC_DN;\n"
-    "void jbc_slice(void); void jbc_fail(const char *file, int line, const char *msg);\n"
+    "void jbc_slice(void); void jbc_slice_now(void); void jbc_fail(const char *file, int line, const char *msg);\n"
+    "static __thread unsigned jbc_ops;   /* 반복 수 — 128 번마다 8초 감시 · 차례 넘김 (실행기의 slice 와 같은 간격) */\n"
+    "#define JBC_SL() do { if (!(++jbc_ops & 127u)) jbc_slice_now(); } while (0)\n"
+    "#define JBC_SLD() do { if (!(++jbc_ops & 127u)) { jbc_slice_now(); dirty = 1; } } while (0)\n"
     "double jbc_math(const char *name, int n, double x0, double x1, int isInt, const char *file, int line);\n"
     "int jbc_gate(void *env); int jbc_sig(int r); int jbc_exec(int i, void *env); double jbc_evn(int i, void *env); int jbc_jump(int i);\n"
     "void *jbc_take(void *env); void jbc_give(void *env); double jbc_perf(void); void *jbc_pslot(void *env, int i, int p); void *jbc_slot(int i, void *env);\n"
@@ -564,7 +657,17 @@ static const char *HEAD =
     "static inline double jbc_subi(double x, double y) { return jbc_i32(x - y); }\n"
     "static inline double jbc_muli(double x, double y) { return (double)(int32_t)((uint32_t)jbc_i32(x) * (uint32_t)jbc_i32(y)); }\n"
     "static inline double jbc_divi(double x, double y, const char *f, int l) { if (y == 0) jbc_fail(f, l, \"0으로 나눌 수 없습니다\"); return jbc_i32(trunc(x / y)); }\n"
-    "static inline double jbc_mod(double x, double y, const char *f, int l) { if (y == 0) jbc_fail(f, l, \"0으로 나눈 나머지는 구할 수 없습니다\"); return fmod(x, y); }\n"
+    "static inline double jbc_mod(double x, double y, const char *f, int l) {\n"
+    "    if (y == 0) jbc_fail(f, l, \"0으로 나눈 나머지는 구할 수 없습니다\");\n"
+    "    if (x >= -9e15 && x <= 9e15 && y >= -9e15 && y <= 9e15) { long long a = (long long)x, b = (long long)y;   /* 정수끼리는 fmod 와 같은 값 (0 의 부호까지) 을 정수 나머지로 */\n"
+    "        if ((double)a == x && (double)b == y) { long long q = a % b; return q ? (double)q : (x < 0 ? -0.0 : 0.0); } }\n"
+    "    return fmod(x, y);\n"
+    "}\n"
+    "static inline int32_t jbc_iadd(int32_t x, int32_t y) { return (int32_t)((uint32_t)x + (uint32_t)y); }   /* = i32(x + y) (int 끼리) */\n"
+    "static inline int32_t jbc_isub(int32_t x, int32_t y) { return (int32_t)((uint32_t)x - (uint32_t)y); }\n"
+    "static inline int32_t jbc_imul(int32_t x, int32_t y) { return (int32_t)((uint32_t)x * (uint32_t)y); }\n"
+    "static inline int32_t jbc_ineg(int32_t x) { return (int32_t)(0u - (uint32_t)x); }\n"
+    "static inline int32_t jbc_idiv(int32_t x, int32_t y, const char *f, int l) { if (y == 0) jbc_fail(f, l, \"0으로 나눌 수 없습니다\"); return (int32_t)(uint32_t)((int64_t)x / y); }   /* = i32(trunc(x / y)) — 32비트 몫은 double 로도 정확 */\n"
     "static inline double jbc_lt(double x, double y) { return x < y; }\n"
     "static inline double jbc_gt(double x, double y) { return x > y; }\n"
     "static inline double jbc_le(double x, double y) { return x <= y; }\n"
@@ -583,13 +686,13 @@ static char *genAll(int *count) {
     Buf b = {0}; int n = 0;
     bput(&b, "%s", HEAD);
     for (int k = 0; k < NFN; k++) if (FN[k].ok) {   /* 서로 부를 수 있게 먼저 선언 */
-        Node *d = FN[k].def; bput(&b, "static double jbc_f%d(", k);
-        for (int i = 0; i < d->nparams; i++) bput(&b, "%sdouble", i ? ", " : ""); bput(&b, d->nparams ? ");\n" : "void);\n");
+        Node *d = FN[k].def; bput(&b, "static %s jbc_g%d(", d->retTy == TY_INT ? "int32_t" : "double", k);
+        for (int i = 0; i < d->nparams; i++) bput(&b, "%s, ", d->params[i].ty == TY_INT ? "int32_t" : "double"); bput(&b, "int);\n");
     }
     for (int k = 0; k < NFN; k++) if (FN[k].ok) { genFn(&b, k); n++; }
     for (int k = 0; k < NFN; k++) if (FN[k].ok) {
-        Node *d = FN[k].def; bput(&b, "static double jbc_w%d(const double *a) { (void)a; return jbc_f%d(", k, k);
-        for (int i = 0; i < d->nparams; i++) bput(&b, "%sa[%d]", i ? ", " : "", i); bput(&b, "); }\n");
+        Node *d = FN[k].def; bput(&b, "static double jbc_w%d(const double *a) { (void)a; return (double)jbc_g%d(", k, k);   /* 실행기 (callValue) 에서: 인자는 이미 매개변수 형식으로 바뀜 (dcoD) · 깊이는 dc->n */
+        for (int i = 0; i < d->nparams; i++) bput(&b, d->params[i].ty == TY_INT ? "(int32_t)a[%d], " : "a[%d], ", i); bput(&b, "*JBC_DN); }\n");
     }
     bput(&b, "const int JBC_N = %d;\nconst JbcEnt JBC_TAB[%d] = {\n", n, n ? n : 1);
     for (int k = 0; k < NFN; k++) if (FN[k].ok) { bput(&b, "    { "); bstr(&b, FN[k].m->name); bput(&b, ", "); bstr(&b, FN[k].def->name); bput(&b, ", jbc_w%d },\n", k); }
