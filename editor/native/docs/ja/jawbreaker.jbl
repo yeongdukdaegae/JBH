@@ -24,6 +24,8 @@
 //   run{ ... }                   実行するコードは run の中に! 複数書くとすべて同時に実行
 //   run setCore(n){ ... }        この run を n 番コア (0 から) に固定して実行 — PC のコア外ならログを残して自動割り当て · HTML · Lite は固定しない (普通の run)
 //   run setMultiCore([a, b, …]){ ... }  この run を選んだコアの中だけで実行 — PC のコア外 · 数でない番号はログとともに外し · 残りがない、またはリストに -1 があれば自動
+//   run call 名前{ ... }         この run に名前 (id) — jaw.breakRun · freezeRun · reviveRun · runState で選ぶ (setCore と一緒に: run call 名前 setCore(n){ … })
+//                                · 名前がなければファイルのパス + 何番目の run かで作る固定 id xxxx-xxxx-xxxx-xxxx (毎回同じ · jaw.runId())
 //                                (トップレベルの var は共有 · wait で順番を合わせる ·
 //                                 1 つの run で terminate/エラーが起きると全部止まる)
 //
@@ -58,6 +60,13 @@
 //                         · エラーは id に残る: id.bugOn (起きたら 1) · id.bugMsg (エラー文) · id.bugLine (行) · id.bugFile (ファイル) · id.running (実行中なら 1)
 //                         · ログに ⚠ デバッグ 'id' — ファイル:行 · id は英字 · 数字 · _ の名前 · 同じ id でもう一度すると前のものは止まる
 //   termDebug("id")       deBug で起動したファイルを止めて項目を消す (その後 id.… は 0 · "")
+//   breakRun("id")        その id の run を止める (次の文で終了 · 再び動かない)
+//   freezeRun("id")       その id の run を凍結 (その場で停止 · wait の残り時間も止まる)
+//   reviveRun("id")       凍結した run を再開 (凍結した所から続き · 止めた run は再開しない)
+//                         · "id" = 普通のコードの run · "id.オブジェクト" = そのオブジェクトに帰属した run (Use DisPlayer があるファイルのみ)
+//                         · 同じ id の run が複数なら全部 · 自分を凍結したら他の run が再開する必要あり
+//   runState("id")        値: 0 実行中 · 1 凍結 · 2 終了 (停止 · 最後まで実行)
+//   runId()               値: 今の run の id (run call の名前 · なければ固定の16進数)
 //   throw("メッセージ")    わざとエラーを出す — deBug で起動したファイルならその id に残り、そうでなければ通常のエラーと同じく止まる
 //   goTo(行)              その行の文へ移り、そこから続ける (行番号はエディタ左の数字)
 //                         · 現在のブロックかその外側のブロックにある文にだけ (loop を抜けて前に戻るなど)

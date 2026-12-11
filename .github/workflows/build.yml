@@ -465,6 +465,12 @@ jobs:
           jbdev --selftest DevT/main.jb 2>&1 | tee devp.txt
           grep -q '^\[mem\] 시험 끝' devp.txt && grep -qx '\[plug\] loaded=2' devp.txt; test ! -s ~/.config/jdh/plugins-crash.txt
           kill $XP
+      - name: (0.10.1) run 제어 — run call 이름 · breakRun · freezeRun · reviveRun · runState · runId ("ai" · "ai.t")
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project RunCtl && cp tests/fixtures/runctl-main.jb RunCtl/main.jb && cp tests/fixtures/runctl-bot.jb RunCtl/
+          (cd RunCtl && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rc.txt
+          for e in 'rc a 0 0 2' 'rc b 0 1' 'rc c 1 0' 'rc d 2 2' 'rc id 16dd-0435-3d5c-6fcf'; do grep -qxF "$e" rc.txt || { echo "✖ run 제어: $e"; exit 1; }; done
       - name: (0.10.1) 상호 운용 — Use c · Use cpp · Use python (리눅스 · Windows 시험과 같은 줄)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

@@ -24,6 +24,8 @@
 //   run{ ... }                   code runs only inside run! Several run blocks run at the same time
 //   run setCore(n){ ... }        run this block pinned to core n (from 0) — outside the PC's cores: a log line and automatic placement · HTML and Lite do not pin (plain run)
 //   run setMultiCore([a, b, …]){ ... }  run this block only on the chosen cores — numbers outside the PC's cores (or not numbers) are dropped with a log line · none left, or -1 in the list = automatic
+//   run call name{ ... }         give this run a name (id) — used by jaw.breakRun · freezeRun · reviveRun · runState (with setCore: run call name setCore(n){ … })
+//                                · without a name: a fixed id xxxx-xxxx-xxxx-xxxx from the file path + which run it is (same every run · jaw.runId())
 //                                (top-level vars are shared · use wait to order them ·
 //                                 terminate or an error in one run stops them all)
 //
@@ -58,6 +60,13 @@
 //                         · the error stays in id: id.bugOn (1 if one happened) · id.bugMsg (message) · id.bugLine (line) · id.bugFile (file) · id.running (1 while running)
 //                         · logged as ⚠ debug 'id' — file:line · id is a name of letters · digits · _ · the same id again stops the earlier one
 //   termDebug("id")       stop a file started with deBug and remove its entry (id.… then reads 0 · "")
+//   breakRun("id")        stop the run with that id (ends at its next statement · does not run again)
+//   freezeRun("id")       freeze the run with that id (stops where it is · remaining wait time stops too)
+//   reviveRun("id")       revive a frozen run (continues from where it froze · a stopped run is not revived)
+//                         · "id" = a run of plain code · "id.object" = a run bound to that object (only in files with Use DisPlayer)
+//                         · several runs with the same id: all of them · a run that freezes itself needs another run to revive it
+//   runState("id")        value: 0 running · 1 frozen · 2 ended (stopped · reached the end)
+//   runId()               value: id of the current run (run call name · otherwise the fixed hex id)
 //   throw("message")      raise an error on purpose — kept in the id inside a deBug file, otherwise stops like any error
 //   goTo(line)            jump to the statement on that line and continue from there (the number in the editor's gutter)
 //                         · only to a statement in the current block or a block around it (e.g. leave a loop and go back up)

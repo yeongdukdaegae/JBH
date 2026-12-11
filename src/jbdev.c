@@ -584,10 +584,54 @@ static void codeColor(const wchar_t *w, int L, LONG ca, int lg, int inB, void (*
  *   TOM (ITextDocument) 범위로 칠함 — 선택 · 스크롤을 건드리지 않고 · 되돌리기 기록에 남기지 않고 (tomSuspend) · Freeze 로 다시 그리기를 한 번만 */
 static ITextDocument *TDOC;
 static int BGLINE = -1, COMPOSING;   /* 다음에 칠할 화면 밖 줄 (-1 = 끝남) · 한글 등 조합 중 */
+/* (0.10.1) 이름 (run call) 이 없는 최상위 run 줄 끝에 그 run 의 자동 id 를 흐리게 — 실행기 rt_run_id 와 같은 값 (프로젝트 기준 경로 + 그 파일의 몇 번째 run · FNV-1a 64)
+ *   최상위 run = 줄 맨 앞 (들여쓰기 없음) 의 run · 고칠 때마다 (ver) 다시 셈 */
+static int RIDDOC = -1, RIDVER = -1, NRID; static int RIDLN[512]; static wchar_t RIDTX[512][24];
+static void ridCompute(void) {
+    if (CURD < 0) { NRID = 0; return; }
+    if (RIDDOC == CURD && RIDVER == DOCS[CURD].ver) return;
+    RIDDOC = CURD; RIDVER = DOCS[CURD].ver; NRID = 0;
+    const wchar_t *p = DOCS[CURD].path; size_t pl = wcslen(PROJ);
+    if (DOCS[CURD].kind || !extIs(p, L".jb") || !pl || _wcsnicmp(p, PROJ, pl) || (p[pl] != L'\\' && p[pl] != L'/')) return;
+    char rel[MAX_PATH * 3]; WideCharToMultiByte(CP_UTF8, 0, p + pl + 1, -1, rel, sizeof rel, NULL, NULL); rel[sizeof rel - 1] = 0;
+    int n = GetWindowTextLengthW(hEdit); wchar_t *w = malloc((n + 1) * sizeof(wchar_t)); if (!w) return; GetWindowTextW(hEdit, w, n + 1);
+    int line = 0, k = 0;
+    for (wchar_t *q = w; *q; ) {
+        wchar_t *e = q; while (*e && *e != L'\r' && *e != L'\n') e++;
+        if (e - q >= 3 && !wcsncmp(q, L"run", 3) && !(iswalnum(q[3]) || q[3] == L'_')) {
+            int named = 0; for (wchar_t *z = q + 3; z < e && *z != L'{'; z++) if (!wcsncmp(z, L"call", 4) && (z == q + 3 || !iswalnum(z[-1])) && !iswalnum(z[4])) { named = 1; break; }
+            if (!named && NRID < 512) {
+                unsigned long long hsh = 0xcbf29ce484222325ULL;
+                for (const unsigned char *c = (const unsigned char *)rel; *c; c++) { hsh ^= *c == '\\' ? '/' : *c; hsh *= 0x100000001b3ULL; }
+                char ks[24]; snprintf(ks, sizeof ks, "#%d", k); for (const unsigned char *c = (const unsigned char *)ks; *c; c++) { hsh ^= *c; hsh *= 0x100000001b3ULL; }
+                RIDLN[NRID] = line; _snwprintf(RIDTX[NRID], 24, L"%04llx-%04llx-%04llx-%04llx", (hsh >> 48) & 0xffff, (hsh >> 32) & 0xffff, (hsh >> 16) & 0xffff, hsh & 0xffff); RIDTX[NRID][23] = 0; NRID++;
+            }
+            k++;
+        }
+        if (*e == L'\r' && e[1] == L'\n') e++;
+        q = *e ? e + 1 : e; line++;
+    }
+    free(w);
+}
+static void ridPaint(HWND h) {
+    ridCompute(); if (!NRID) return;
+    RECT rc; GetClientRect(h, &rc); int first = (int)SendMessageW(h, EM_GETFIRSTVISIBLELINE, 0, 0), lh = SC(22 * ZOOM / 100);
+    HDC dc = GetDC(h); if (!dc) return;
+    for (int i = 0; i < NRID; i++) {
+        if (RIDLN[i] < first) continue;
+        int ci = (int)SendMessageW(h, EM_LINEINDEX, RIDLN[i], 0); if (ci < 0) continue;
+        int len = (int)SendMessageW(h, EM_LINELENGTH, ci, 0);
+        POINTL pt; SendMessageW(h, EM_POSFROMCHAR, (WPARAM)&pt, ci + len); if (pt.y > rc.bottom) break;
+        if (len > 0) { POINTL p0; SendMessageW(h, EM_POSFROMCHAR, (WPARAM)&p0, ci + len - 1); if (pt.x <= p0.x) pt.x = p0.x + SC(8); }
+        textAt(dc, hFontCode, mix(TH.bg, TH.text, 70), pt.x + SC(18), pt.y, rc.right - pt.x - SC(18), lh, RIDTX[i], DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    }
+    ReleaseDC(h, dc);
+}
 static LRESULT CALLBACK editSub(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR ref) {   /* 한글 등 조합 중에는 색칠하지 않음 */
     (void)id; (void)ref;
     if (msg == WM_IME_STARTCOMPOSITION) COMPOSING = 1;
     else if (msg == WM_IME_ENDCOMPOSITION) COMPOSING = 0;
+    if (msg == WM_PAINT) { LRESULT r = DefSubclassProc(h, msg, wp, lp); ridPaint(h); return r; }   /* (0.10.1) run 의 자동 id */
     return DefSubclassProc(h, msg, wp, lp);
 }
 static void tomInit(void) {

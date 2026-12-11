@@ -46,6 +46,8 @@ jawbreaker	base64	func	(s) → string	base64($0)	UTF-8 → base64
 jawbreaker	fromBase64	func	(s) → string	fromBase64($0)	base64 → 文本 (错误或不是文本则 "")
 jawbreaker	sha256Str	func	(s) → string	sha256Str($0)	SHA-256 (64 个十六进制字符)
 jawbreaker	randomToken	func	(n) → string	randomToken($0)	用安全随机数生成 n 个十六进制字符 (1 ~ 1024)
+jawbreaker	runId	func	() → string	runId()	当前 run 的 id (run call 名称 · 否则为固定十六进制 xxxx-xxxx-xxxx-xxxx)
+jawbreaker	runState	func	("id") → int	runState("$0")	run 的状态: 0 运行中 · 1 冻结 · 2 结束 ("id.对象" = 该对象的 run)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 当前年份 (如 2026)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 当前月份 (1 ~ 12)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · 今天的日期 (1 ~ 31)
@@ -73,6 +75,9 @@ jawbreaker	setup	builtin	(string 路径)	setup("$0");	jawbreaker · 同时运行
 jawbreaker	extends	builtin	(string 부모.jb)	extends("$0");	jawbreaker · 写在 run{ } 最上面 (第一行) · 继承父文件的变量 · 函数 · run{ } (同名 func 用自己的)
 jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · 同时运行 .jb 文件 · 出错也不停止, 留在 id.bugOn · bugMsg · bugLine · bugFile
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · 停止用 deBug 启动的文件并删除该项
+jawbreaker	breakRun	builtin	("id")	breakRun("$0");	jawbreaker · 停止该 id 的 run (不再运行 · "id.对象" = 该对象的 run)
+jawbreaker	freezeRun	builtin	("id")	freezeRun("$0");	jawbreaker · 冻结该 id 的 run (原地停止 · wait 时间也停止 · 用 reviveRun 继续)
+jawbreaker	reviveRun	builtin	("id")	reviveRun("$0");	jawbreaker · 恢复冻结的 run (从冻结处继续)
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 故意产生错误 (在 deBug 启动的文件中则留在该 id)
 jawbreaker	timeSetUtc	builtin	(小时)	timeSetUtc($0);	jawbreaker · jaw.now… 改为 UTC+小时 (-14 ~ 14 · 9 = 韩国)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 每秒帧数 (1 ~ 1000 · 默认 60 · 上限为显示器刷新率)
