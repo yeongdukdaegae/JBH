@@ -51,7 +51,7 @@ Windows Dev. (`src/jbdev.c`, Win32) 를 옮기지 않고 리눅스용으로 바�
 | 칸 | Win32 칸 (`main` · `edit` · `panel` · `view` · `key` · `paint` · `tabView` · `side` · `below` …) 은 NULL. OS 공통 칸 · 예전 `wchar_t` 칸 (UTF-32 → UTF-8 로 바꿔 같은 일) · OS 와 상관없는 칸 (`run` · `stop` · `running` · `hide` · `menuHide` · `relayout` · `free`) 은 있음 |
 | 파일 | `~/.config/jdh/plugins/<id>/` (jdh 와 같은 곳) · 켜진 목록 `plugins.txt` · 켜고 끄기 = 설정 메뉴 「플러그인: …」 (다음에 열 때부터) · 명령 = 「플러그인」 메뉴 |
 | 멈춤 지킴 | Windows 0.10.1 과 같음: 불러오는 중 (`plugins-loading.txt`) · 그 뒤 플러그인 코드에서 멈춤 (SIGSEGV · SIGBUS · SIGILL · SIGFPE · SIGABRT → 멈춘 주소 · 호출 스택이 그 `.so` 안인지 `dl_iterate_phdr` 로 본 범위와 비교 → `plugins-crash.txt`) → 다음에 열 때 끔 (자식도) · 로그 · 상태 줄에 알림 · `--safe` = 불러오지 않음 |
-| 예제 | `sdk/plugins/cvdemo` — OS 공통 칸만 씀 (`wchar_t` 없음): 도구 창 · 사이드바 · 격자 탭 · 명령 · 단추 · 자동완성 · 설명서 · 한글 · 이모지 입력. Windows CI (`20-jbdev`) 가 불러와 창 3 개 · UTF-8 로그 줄을 확인 |
+| 예제 | `sdk/plugins/cvdemo` (저장소에만 · 설치본에는 넣지 않음 · CI 시험용) — OS 공통 칸만 씀 (`wchar_t` 없음): 도구 창 · 사이드바 · 격자 탭 · 명령 · 단추 · 자동완성 · 설명서 · 한글 · 이모지 입력. Windows CI (`20-jbdev`) 가 불러와 창 3 개 · UTF-8 로그 줄을 확인 |
 
 잰 값 (Xvfb · 예제 프로젝트): cvdemo 를 켜고 개인 메모리 1.62 MB · 끄면 1.47 MB (+0.15 MB).
 
