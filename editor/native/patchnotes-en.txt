@@ -1,5 +1,7 @@
 0.10.1
 Added
+· HTML also selects far trees on the GPU (WebGL2 · same shader math as the EXE)
+· Drops to 120 when terrain loads: after a frame that missed its deadline, the current and next frame upload no terrain textures (not on PCs that are always late) · new big (≥ 1024) terrain textures are created at most once per 8 frames · JDH_NOLATESKIP=1 = off
 · Far-tree selection moved to the GPU: each tree passes only 6 values (position · scale · rotation); the shader works out picture cell · facing · light from the view direction · all far trees of one picture are drawn in two passes (nearest cell · neighbour cell) dither-blended at cell borders (smooth without per-tree state) — forest far-tree CPU 1.6 → 0.9 ms (EXE · HTML still uses the old path · JDH_NOIMPBATCH=1 = off) · JDH_FRAMELOG_NOFINISH=1 = log without waiting for the GPU
 · Drawing overlaps presenting: while vsync sets the pace (jaw.setFps ≥ monitor rate) the loop no longer sleeps on its own clock — as soon as present returns the next frame is prepared (CPU prepares the next frame while the GPU draws) — the own clock drifting against real refreshes made it miss one now and then (159–163) · falls back when present does not wait · JDH_NOVSYNCLEAD=1 = off · far trees: cell direction table computed once · quad buffer and frame time looked up once per frame (forest pictures 1.7 → 1.5 ms)
 · GPU near plane: changes only in steps of two — shrinks at once, grows only after 90 frames (less front/back swapping of overlapping surfaces such as shorelines · JDH_NEARSTEP=0 = every frame)
