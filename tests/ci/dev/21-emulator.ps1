@@ -1,5 +1,5 @@
 # Emulator 플러그인 (DisPlayer 실행 예시 — 미리보기 · ▶ 실행을 탭에 끼움 · 일시 정지)
-$env:JDH_HOME = ''; $env:JDH_LANG = 'ko'; $env:JDH_EXPERIMENTAL = '1'   # 「편집」 (0.9.6b) = 시범적 기능
+$env:JDH_HOME = ''; $env:JDH_LANG = 'ko'; $env:JDH_EXPERIMENTAL = '1'; $env:JDH_NOPSLEEP = '1'   # (임시 · CI 멈춤 원인 찾기)   # 「편집」 (0.9.6b) = 시범적 기능
 dist\bin\jdh.exe new project EmuGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\emu-main.jb EmuGame\main.jb -Force
 dist\bin\jdh.exe plugin build sdk\plugins\emulator; if ($LASTEXITCODE) { Write-Host '✖ Emulator 를 빌드하지 못했습니다'; exit 1 }
