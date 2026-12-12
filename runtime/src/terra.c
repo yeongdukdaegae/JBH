@@ -31,6 +31,7 @@ Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int
     ter_dirty(T, 0, 0, nx - 1, nz - 1);
     return T;
 }
+unsigned long TER_SHAPE_GEN;   /* (0.10.1) 지형 높이가 바뀔 때마다 +1 (render.c sgHidden 이 가림 결과를 다시 셈) */
 static void tbDrop(Terra *T);
 void ter_free(Terra *T) {
     if (!T) return;
@@ -51,7 +52,7 @@ void ter_dirty(Terra *T, int i0, int j0, int i1, int j1) {
     int c0 = (i0 > 0 ? i0 - 2 : 0) / TER_CH, c1 = (i1 + 1) / TER_CH, r0 = (j0 > 0 ? j0 - 2 : 0) / TER_CH, r1 = (j1 + 1) / TER_CH;
     if (c1 >= T->cnx) c1 = T->cnx - 1; if (r1 >= T->cnz) r1 = T->cnz - 1;
     for (int r = r0; r <= r1; r++) for (int c = c0; c <= c1; c++) {
-        TerChunk *C = &T->ch[r * T->cnx + c]; C->ver++;
+        TerChunk *C = &T->ch[r * T->cnx + c]; C->ver++; TER_SHAPE_GEN++;
         float lo = 1e30f, hi = -1e30f; int ia = c * TER_CH, ib = ia + TER_CH, ja = r * TER_CH, jb = ja + TER_CH; if (ib > T->nx - 1) ib = T->nx - 1; if (jb > T->nz - 1) jb = T->nz - 1;
         for (int j = ja; j <= jb; j++) for (int i = ia; i <= ib; i++) { float y = T->h[(size_t)j * T->nx + i]; if (y < lo) lo = y; if (y > hi) hi = y; }
         C->ymin = lo; C->ymax = hi;

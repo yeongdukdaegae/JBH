@@ -3403,7 +3403,7 @@ static long R3_TERT, R3_OBJ, R3_OBJD; static double R3_MS[3];   /* R3_MS = 지�
 /* (0.10.1) 붙박이 물체 격자: 움직이지 않는 모델 (심은 나무 · 바위 · 선로 마디 …) 을 48 m 칸에 묶고, 칸의 둘레 구가 시야 밖 · 그리기 범위 밖이면 칸 전체를 건너뜀
  *   매 프레임 수만 개를 하나씩 시야 검사하던 것 → 칸 수백 개 · 움직인 물체는 격자에서 빼고 하나씩 (목록 · 차례가 바뀌면 다시 만듦) · JDH_NOGRID=1 이면 끔 */
 #define SG_CS 48.0
-typedef struct { int a, n; double c[3], r, lo[3], hi[3]; int hid; double he[3]; long hf; int chid; double che[3]; long chf; double rm; long recF; int rc, rbad, ok; float *cf; } SGc;   /* cf = 칸째 그림 나무 값 (물체마다 6 · 8 프레임마다 다시 읽음) */   /* rm = 물체 반지름 최대 · recF/rc/rbad/ok = 먼 칸 그림 나무 기억 (아래 sgImpCell) */   /* chid = 동굴 안에서 볼 때 바위에 가림 */   /* hid = 지형에 가림 (he = 그때 눈) */
+typedef struct { int a, n; double c[3], r, lo[3], hi[3]; int hid; double he[3]; long hf; unsigned long hk; int chid; double che[3]; long chf; double rm; long recF; int rc, rbad, ok; float *cf; } SGc;   /* cf = 칸째 그림 나무 값 (물체마다 6 · 8 프레임마다 다시 읽음) */   /* rm = 물체 반지름 최대 · recF/rc/rbad/ok = 먼 칸 그림 나무 기억 (아래 sgImpCell) */   /* chid = 동굴 안에서 볼 때 바위에 가림 */   /* hid = 지형에 가림 (he = 그때 눈) */
 static Obj **SGo; static double (*SGp)[4]; static unsigned char *SGin, *SGdyn, *SGskip; static int *SGix, SGn, SGcap, nSGC, SGbad; static SGc *SGC; static long SGbuilds;
 static int *SGcell; static const Imp **SGimp; static const Model3 **SGmod; static int SGcellCap;
 /* (0.10.1 · 사용자: 「최적화 더」) 붙박이 물체의 GPU 그리기 항목 기억: 텍스쳐 없는 모델 (선로 · 기둥 같은 상자) 은 rtModel 이 만든 항목을 물체마다 기억해 두고
@@ -3448,8 +3448,11 @@ static void sgBuild(DrawList *dl) {
 static int sgHidden(SGc *C, double dist, double R) {
     if (dist < R * 1.2 + 4) return 0;
     double mv = sqrt((C3E[0] - C->he[0]) * (C3E[0] - C->he[0]) + (C3E[1] - C->he[1]) * (C3E[1] - C->he[1]) + (C3E[2] - C->he[2]) * (C3E[2] - C->he[2]));
-    if (TER_FRAME - C->hf < (C->hid ? 8 : 4) && mv < 0.5 + 0.005 * dist) return C->hid;
-    memcpy(C->he, C3E, sizeof C->he); C->hf = TER_FRAME;
+    /* (0.10.1 · 사용자: 「최적화 더」) 눈이 그대로고 지형 (높이 · 수) 이 그대로면 결과도 그대로 — 예전엔 4 / 8 프레임마다 광선 9 개를 다시 쏨 · 이제 32 프레임마다 (안전) · JDH_OCCOLD=1 = 예전 */
+    extern unsigned long TER_SHAPE_GEN; static int old = -1; if (old < 0) old = getenv("JDH_OCCOLD") != NULL;
+    unsigned long key = TER_SHAPE_GEN * 64 + (unsigned long)nTERS;
+    if (TER_FRAME - C->hf < (old ? (C->hid ? 8 : 4) : 32) && mv < 0.5 + 0.005 * dist && (old || C->hk == key)) return C->hid;
+    memcpy(C->he, C3E, sizeof C->he); C->hf = TER_FRAME - (old ? 0 : (long)((C - SGC) & 15)); C->hk = key;   /* 칸마다 다른 때에 (한 프레임에 몰리지 않게) */
     double y = C->hi[1];
     for (int k = 0; k < 9; k++) {
         double fx = k % 3 * 0.5, fz = k / 3 * 0.5, p[3] = {C->lo[0] + (C->hi[0] - C->lo[0]) * fx, y, C->lo[2] + (C->hi[2] - C->lo[2]) * fz}, any = 0;

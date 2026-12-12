@@ -1,5 +1,6 @@
 0.10.1
 Added
+· Fewer hill-occlusion rechecks: a cell keeps its result while the eye · terrain heights · terrain count are unchanged (was 9 rays every 4 / 8 frames · now every 32 frames · cells staggered) — forest grid 0.83 → 0.65 ms · same image · JDH_OCCOLD=1 = old
 · Static objects keep their GPU draw items: untextured static models (track · pier boxes) reuse the draw items they made for 7 of every 8 frames (rebuilt at once when a GPU buffer changes · colour changes show at most 7 frames late) — desert object CPU 0.82 → 0.35 ms · forest 2.06 → 1.71 ms · same image · JDH_NORICACHE=1 = off
 · Far trees per cell 2: a cell's tree values are kept, and 7 of every 8 frames they are pushed without reading the objects (checked again on the 8th · scale · rotation · alpha changes of static trees show at most 7 frames late) — forest object CPU 2.85 → 2.28 ms · same image · train example: double track (10 m deck · four rails · piers · tunnel radius 8 m) + an oncoming train (yellow · green) on the other track every 15–35 s · our train on the left track
 · Far trees per cell: when a whole static-grid cell is far enough to be drawn only as impostors, its trees go into the GPU batch as a cell without per-tree checks (cells whose model · alpha · tilt changed fall back) — forest object CPU 3.4 → 2.7 ms · same image · JDH_NOIMPCELL=1 = off
