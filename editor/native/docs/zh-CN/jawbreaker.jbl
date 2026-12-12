@@ -29,6 +29,10 @@
 //   run setVirtualCore(k){ ... }  将此 run 注册到虚拟核心 k — 按 jaw.setCoreShare 第 k 个份额轮流获得执行 (份额外的编号 = 记录日志 + 不注册) · 未设份额则自动 (平均轮流) · HTML · Lite 为普通 run
 //                                (顶层的 var 是共享的 · 用 wait 调整顺序 ·
 //                                 一个 run 中出现 terminate/错误时全部停止)
+//   run belongObj("id"){ ... }  (0.10.2) 只把这个 run 归属到对象 — 每当该 id 的对象创建时，以该对象为准从头单独运行 · 不能解除 (删除即停止，重新创建则从头开始)
+//                                · 该文件的顶层 var 与此 run 的 var 每个对象各自一份 (obj.id.变量) · 其他 run 在开始时运行一次 · 不能与 dis.BelongObj (整个文件归属) 混用 · run id = 名称.对象id
+//   修饰符写在 run 和 { 之间，顺序任意、可多个: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 同一个写两次 · setCore 与 setMultiCore 同用 = 错误
+//   run 内最上方: var private func 类型 名称(…){ … }  (0.10.2) 只有这个 run 使用的函数 — 其他 run · 文件看不到 · 优先于同名的文件函数 · 不能写在 if · loop · 文件顶层
 //
 // ── 命令 (jaw.命令 / 直接写命令 都可以) ───────────
 //   print(值) / log(值)   输出到调试日志

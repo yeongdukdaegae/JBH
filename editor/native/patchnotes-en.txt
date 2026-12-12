@@ -1,7 +1,11 @@
 0.10.2
 Added
+· run modifiers between run and { in any order, several at once (call · setCore / setMultiCore · setVirtualCore · belongObj)
+· run belongObj("id"){ } — binds only this run to the object (runs per object · cannot be detached · restarts when re-created)
+· var private func … at the top of a run — a function only that run uses
 · opx.setPixeLight(true) — the sun and optix lights per pixel (GPU drawing · EXE · HTML): light pools in the middle of big floors · sharp cone edges · GPU-resident drawing kept with lights (16 nearest) · with shadow rays on, those lights stay per vertex
 Improved
+· Fluwery: height mode = shallow water equations (SWE · water really flows and spreads · wave speed from depth) · particle mode = vorticity confinement (Macklin & Müller PBF) · waves from the momentum of falling water · even stream thickness · real sink-size example (setSpacing down to 0.01)
 · Styler: right-clicking a node dims the others to 0.9 transparency · no hover highlight · that node's arrows drawn on top, thick, in the accent colour
 
 0.10.1

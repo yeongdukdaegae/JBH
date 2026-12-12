@@ -1859,6 +1859,12 @@ static Module *loadTask(const char *path) {
             if (mod->nbelong < 16) { mod->belong[mod->nbelong].scene = scene; mod->belong[mod->nbelong].id = jb_in(id); mod->nbelong++; }
         }
     }
+    {   /* (0.10.2) run belongObj("id") { } — 이 run 하나만 귀속 (scene 2) · 파일 전체 귀속 (dis.BelongObj) 과 함께 쓰지 않음 */
+        int fileB = 0; for (int q = 0; q < mod->nbelong; q++) if (mod->belong[q].scene == 0) fileB = 1;
+        for (int i = 0; i < mod->ast.n; i++) { Node *r = mod->ast.v[i]; if (r->k != N_RUN || !r->str) continue;
+            if (fileB) jb_fail(path, r->line, "이 파일은 dis.BelongObj 로 파일 전체가 귀속되어 있어 run belongObj 를 함께 쓸 수 없습니다 — 둘 중 하나만 쓰세요");
+            if (mod->nbelong < 16) { mod->belong[mod->nbelong].scene = 2; mod->belong[mod->nbelong].id = jb_in(r->str); mod->nbelong++; } }
+    }
     for (int i = 0; i < mod->ast.n; i++) {   /* jaw.extends("부모.jb"); — run{ } 맨 위 · 파일마다 하나 (자리가 틀리면 검사에서 알림) */
         Node *r = mod->ast.v[i]; if (r->k != N_RUN || !r->body.n) continue;
         for (int q = 1; q < r->body.n; q++) { Node *x = r->body.v[q]; if (x->k == N_CALL && x->lib && !strcmp(x->name, "extends") && mod_use(mod, x->lib) && !strcmp(mod_use(mod, x->lib), "jawbreaker"))
@@ -2086,10 +2092,10 @@ void jb_build(void) {
     for (int i = 0; i < P.ntasks; i++) {
         Module *m = P.tasks[i]; bd[i].file = m->file;
         for (int q = 0; q < m->nbelong; q++) {
-            if (m->belong[q].scene) { belongAdd(&P.sceneBelongs, &P.nsceneBelongs, m->belong[q].id, m->file); m->sceneBound = 1; continue; }
+            if (m->belong[q].scene == 1) { belongAdd(&P.sceneBelongs, &P.nsceneBelongs, m->belong[q].id, m->file); m->sceneBound = 1; continue; }
             int dup = 0; for (int k = 0; k < bd[i].n; k++) if (!strcmp(bd[i].ids[k], m->belong[q].id)) dup = 1;
             if (!dup && bd[i].n < 16) bd[i].ids[bd[i].n++] = m->belong[q].id;
-            if (!strcmp(m->file, P.main)) continue;
+            if (!strcmp(m->file, P.main) && m->belong[q].scene != 2) continue;   /* (0.10.2) run belongObj 는 처음 파일에서도 오브젝트마다 */
             belongAdd(&P.belongs, &P.nbelongs, m->belong[q].id, m->file);
         }
     }

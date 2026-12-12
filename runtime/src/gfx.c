@@ -988,10 +988,10 @@ static Inst *initInst(Obj *o, const char *path) {
 typedef struct { NodeList *body; Env *env; } IR;
 static void instRun(void *a) { IR r = *(IR *)a; free(a); C.selfNow = env_self(r.env); rt_run_body_thread(r.body, r.env); }
 static void startInst(Obj *o, Inst *in) {
-    (void)o;
-    Module *m = task_by_path(in->path);
+    Module *m = task_by_path(in->path); int rb = 0; for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_RUN && m->ast.v[i]->str) rb = 1;
     for (int i = 0; i < m->ast.n; i++) {
         Node *r = m->ast.v[i]; if (r->k != N_RUN) continue;
+        if (rb && (!r->str || strcmp(r->str, o->id))) continue;   /* (0.10.2) run belongObj 가 있는 파일: 그 오브젝트의 run 만 (나머지 run 은 처음에 한 번) */
         Env *renv = rt_run_env(in->env, r, m); env_add_run(in->env, renv);
         IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
         const char *prev = C.selfNow;
@@ -1027,7 +1027,7 @@ static void runSceneCode(const char *name) {
         const char *prev = C.selfNow;
         rt_module_vars(m, env);
         for (int q = 0; q < m->ast.n; q++) {
-            Node *r = m->ast.v[q]; if (r->k != N_RUN) continue;
+            Node *r = m->ast.v[q]; if (r->k != N_RUN || r->str) continue;
             Env *renv = rt_run_env(env, r, m); free(renv->dc); renv->dc = NULL;
             IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
             rt_spawn_now(instRun, a);

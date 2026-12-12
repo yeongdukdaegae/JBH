@@ -29,6 +29,10 @@
 //   run setVirtualCore(k){ ... }  この run を仮想コア k に登録 — jaw.setCoreShare の k 番の割合で順番を受ける (割合の外の番号 = ログ + 登録しない) · 割合を決めなければ自動 (同じだけ交互) · HTML · Lite は普通の run
 //                                (トップレベルの var は共有 · wait で順番を合わせる ·
 //                                 1 つの run で terminate/エラーが起きると全部止まる)
+//   run belongObj("id"){ ... }  (0.10.2) この run だけをオブジェクトに帰属 — その id のオブジェクトができるたびにそのオブジェクト基準で最初から別々に実行 · 外せない (消すと止まり、作り直すと最初から)
+//                                · そのファイルの最上位 var · この run の var はオブジェクトごとに別 (obj.id.変数) · ほかの run は最初に一度 · dis.BelongObj (ファイル全体の帰属) とは併用不可 · run id = 名前.オブジェクトid
+//   修飾子は run と { の間に順不同で複数: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 同じものを二度 · setCore と setMultiCore の併用 = エラー
+//   run の中の一番上: var private func 型 名前(…){ … }  (0.10.2) この run だけが使う関数 — ほかの run · ファイルからは見えない · 同名のファイル関数より優先 · if · loop · ファイル最上位には書けない
 //
 // ── コマンド (jaw.コマンド / コマンドだけ、どちらも可) ──
 //   print(値) / log(値)   デバッグログに出力

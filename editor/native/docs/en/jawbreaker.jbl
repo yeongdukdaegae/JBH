@@ -29,6 +29,10 @@
 //   run setVirtualCore(k){ ... }  register this run on virtual core k — it gets turns by share k of jaw.setCoreShare (a number outside the shares = log line, not registered) · without shares = automatic (equal turns) · HTML · Lite: plain run
 //                                (top-level vars are shared · use wait to order them ·
 //                                 terminate or an error in one run stops them all)
+//   run belongObj("id"){ ... }  (0.10.2) binds only this run to the object — runs from the start for each object with that id, on its own · cannot be detached (stops when removed, restarts when re-created)
+//                                · the file's top-level vars and this run's vars are per object (obj.id.var) · other runs run once at start · cannot be mixed with dis.BelongObj (whole-file binding) · run id = name.objectid
+//   modifiers go between run and { in any order: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — the same one twice · setCore with setMultiCore = error
+//   at the top of a run: var private func type name(…){ … }  (0.10.2) a function only this run uses — invisible to other runs and files · wins over a file function of the same name · not inside if · loop · not at file top level
 //
 // ── Commands (jaw.command or just command) ──
 //   print(value) / log(value)  print to the debug log

@@ -1,7 +1,11 @@
 0.10.2
 新增
+· run 修饰符写在 run 和 { 之间，顺序任意、可多个 (call · setCore / setMultiCore · setVirtualCore · belongObj)
+· run belongObj("id"){ } — 只把这个 run 归属到对象 (每个对象单独运行 · 不能解除 · 重新创建则从头开始)
+· run 最上方的 var private func … — 只有该 run 使用的函数
 · opx.setPixeLight(true) — 按像素计算太阳和 optix 光 (GPU 绘制 · EXE · HTML): 大地面中间的光斑 · 锥形边缘清晰 · 有光时仍保持 GPU 常驻绘制 (最近的 16 个光) · 开启阴影光线时这些光按顶点
 改进
+· Fluwery: 高度场方式 = 浅水方程 (SWE · 水真正流动扩散 · 波速随深度) · 粒子方式 = 涡量约束 (Macklin & Müller PBF) · 落水动量产生波纹 · 水流粗细均匀 · 真实洗手池尺寸示例 (setSpacing 可到 0.01)
 · Styler: 右键节点时其他节点透明度 0.9 · 鼠标悬停不高亮 · 该节点的箭头用强调色加粗显示在其他节点之上
 
 0.10.1

@@ -1552,7 +1552,7 @@ int rt_run_task_here(const char *path) {
     Env *env = env_new(NULL);
     rt_module_vars(m, env);
     for (int i = 0; i < m->ast.n; i++) {
-        Node *r = m->ast.v[i]; if (r->k != N_RUN) continue;
+        Node *r = m->ast.v[i]; if (r->k != N_RUN || r->str) continue;   /* (0.10.2) run belongObj = 오브젝트가 생길 때만 */
         Env *renv = rt_run_env(env, r, m); env_add_run(env, renv);
         spawnRun(&r->body, renv);
     }
@@ -1591,7 +1591,7 @@ static void debugThread(void *a) {   /* 파일 최상위 var 를 만들고 (오�
     rt_module_vars(m, env);
     JB_CATCH = NULL;
     for (int i = 0; i < m->ast.n; i++) {
-        Node *rn = m->ast.v[i]; if (rn->k != N_RUN) continue;
+        Node *rn = m->ast.v[i]; if (rn->k != N_RUN || rn->str) continue;
         Env *renv = rt_run_env(env, rn, m); env_add_run(env, renv);
         DbgRun *ra = jb_alloc(sizeof *ra); ra->body = &rn->body; ra->env = renv; ra->d = x.d; x.d->running++;
         rt_spawn_now(debugRun, ra);
@@ -1616,7 +1616,7 @@ static void debugThread(void *a) {
     rt_module_vars(m, env);
     co_catch(NULL, NULL);
     for (int i = 0; i < m->ast.n; i++) {
-        Node *rn = m->ast.v[i]; if (rn->k != N_RUN) continue;
+        Node *rn = m->ast.v[i]; if (rn->k != N_RUN || rn->str) continue;
         Env *renv = rt_run_env(env, rn, m); env_add_run(env, renv);
         DbgRun *ra = jb_alloc(sizeof *ra); ra->body = &rn->body; ra->env = renv; ra->d = x->d; x->d->running++;
         rt_spawn_now(debugRun, ra);
@@ -1996,7 +1996,7 @@ int jaw_call(Node *c, Env *env) {
     if (!strcmp(n, "extends")) {   /* jaw.extends("부모.jb"); — run{ } 맨 위 · 부모 파일의 run{ } 들도 이 파일 (이 오브젝트) 의 변수 위에서 시작 (변수 · 함수는 검사 · 시작 때 이미 물려받음) */
         Module *pm = task_by_path(c->taskPath); Env *root = envRoot(env);
         for (int i = 0; i < pm->ast.n; i++) {
-            Node *rn = pm->ast.v[i]; if (rn->k != N_RUN) continue;
+            Node *rn = pm->ast.v[i]; if (rn->k != N_RUN || rn->str) continue;
             Env *renv = rt_run_env(root, rn, pm); env_add_run(root, renv);
             RunArg *a = jb_alloc(sizeof *a); a->body = &rn->body; a->env = renv; rt_spawn_now(extThread, a);
         }

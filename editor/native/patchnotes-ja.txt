@@ -1,7 +1,11 @@
 0.10.2
 追加
+· run の修飾子を run と { の間に順不同で複数 (call · setCore / setMultiCore · setVirtualCore · belongObj)
+· run belongObj("id"){ } — この run だけをオブジェクトに帰属 (オブジェクトごとに実行 · 外せない · 作り直すと最初から)
+· run の一番上の var private func … — その run だけが使う関数
 · opx.setPixeLight(true) — 太陽と optix の光を画素ごとに計算 (GPU 描画 · EXE · HTML): 大きな床の真ん中の光だまり · 円錐の境目がくっきり · 光があっても GPU 常駐描画のまま (近い光 16 個) · 影の光線をオンにするとその光は頂点ごと
 改善
+· Fluwery: 高さ場方式 = 浅水方程式 (SWE · 水が実際に流れて広がる · 深さに応じた波の速さ) · 粒子方式 = 渦の保持 (Macklin & Müller PBF) · 落ちる水の運動量で波 · 水流の太さを均一に · 実寸の洗面台の例 (setSpacing 0.01 まで)
 · Styler: ノードを右クリックすると他のノードは透明度 0.9 · マウスを乗せても強調しない · そのノードの矢印は強調色で太く他のノードの上に
 
 0.10.1

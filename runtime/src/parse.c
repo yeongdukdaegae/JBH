@@ -448,6 +448,7 @@ static char *fnTyText(void) {
 }
 static Node *varDecl(int atTop) {
     Tok *t = &S->toks[S->p++]; int pub = 0;
+    if (T()->t == T_ID && !strcmp(T()->v, "private")) E("var private func … 는 run{ } 바로 아래에만 씁니다 (그 run 만 쓰는 함수 · if · loop · 파일 최상위에는 못 씀)");
     if (isKw("public")) { if (!atTop) E("public 변수는 파일 최상위에서만 선언할 수 있습니다 (run{ } · func 밖)"); S->p++; pub = 1; }
     Node *n = N(N_VAR, t->line); n->pub = pub;
     if (isFnTy()) { n->tyName = fnTyText(); n->ty = TY_NONE; }   /* (0.10.1) var func(int) int call f = dbl; */
@@ -687,6 +688,17 @@ static Node *typeDef(void) {
     S->p++; if (isOp(";")) S->p++;
     return n;
 }
+static NodeList PRIV;   /* (0.10.2) run 전용 함수 — run 뒤에 파일 함수로 붙임 */
+static void privRename(Node *x, const char **on, const char **nn, int k) {
+    if (!x) return;
+    if ((x->k == N_CALL && !x->lib) || (x->k == N_FNREF && !x->fnObj) || x->k == N_ID) for (int r = 0; r < k; r++) if (x->name == on[r]) { x->name = nn[r]; break; }
+    privRename(x->a, on, nn, k); privRename(x->b, on, nn, k); privRename(x->c, on, nn, k); privRename(x->expr, on, nn, k); privRename(x->ms, on, nn, k);
+    privRename(x->relChild, on, nn, k); privRename(x->relParent, on, nn, k); privRename(x->saveAs, on, nn, k); privRename(x->toExpr, on, nn, k); privRename(x->forExpr, on, nn, k); privRename(x->easeExpr, on, nn, k);
+    for (int q = 0; q < x->args.n; q++) privRename(x->args.v[q], on, nn, k);
+    for (int q = 0; q < x->body.n; q++) privRename(x->body.v[q], on, nn, k);
+    for (int q = 0; q < x->then.n; q++) privRename(x->then.v[q], on, nn, k);
+    for (int q = 0; q < x->els.n; q++) privRename(x->els.v[q], on, nn, k);
+}
 static Node *top(void) {
     Tok *t = T();
     if (t->t == T_ID && !strcmp(t->v, "Type") && TK(1)->t == T_ID) return typeDef();
@@ -700,20 +712,43 @@ static Node *top(void) {
         if (!strcmp(t->v, "var")) return varDecl(1);
         if (!strcmp(t->v, "Lib")) { if (!S->isLib) E("Lib 헤더는 라이브러리(.jbl) 파일에서만 쓸 수 있습니다"); return libHeader(); }
         if (!strcmp(t->v, "run")) { if (S->isLib) E("run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다"); S->p++; Node *n = N(N_RUN, t->line);
-            /* (0.10.1) run setCore(n){ } · run setMultiCore([a, b, …]){ } — 이 run 을 그 코어 (0 부터) 에 묶음 → 몸통 맨 앞에 숨은 명령 (__runCore · __runCores) 을 넣음 (실행기 · 컴파일러 · 디버거가 같은 길) */
-            const char *cm = NULL; Node *ca = NULL; int cl = t->line;
-            for (int pass = 0; pass < 2; pass++) {   /* (0.10.1) run call 이름 { } — 이 run 의 id (jaw.breakRun · freezeRun · reviveRun) · setCore 앞이나 뒤 */
-                if (!(T()->t == T_KW && !strcmp(T()->v, "call"))) break;
-                if (n->name) E("run 의 이름 (call) 은 한 번만 씁니다");
-                S->p++; if (T()->t != T_ID) E("run call 뒤에는 이름이 필요합니다 (예: run call mover { … })");
-                n->name = T()->v; S->p++;
-                if (!(LW("setCore") || LW("setMultiCore") || LW("setVirtualCore"))) break;
-                cm = LW("setCore") ? "__runCore" : LW("setVirtualCore") ? "__runVCore" : "__runCores"; cl = T()->line; S->p++; opx("("); ca = expr(); opx(")"); break;
+            /* (0.10.2 · 사용자: 「run 복합 · belongObj 로 처음에 귀속 · 뗄 순 없음」) run 과 { 사이 수식어를 아무 순서로 여러 개:
+             *   call 이름 · setCore(n) / setMultiCore([…]) (둘 중 하나) · setVirtualCore(k) · belongObj("id") — 같은 것을 두 번 쓰면 오류
+             *   코어 수식어 → 몸통 맨 앞에 숨은 명령 (__runCore · __runCores · __runVCore) · belongObj → n->str (이 run 하나만 그 오브젝트에 귀속 · 오브젝트마다 따로 실행) */
+            NodeList hid = {0}; int hasCore = 0, hasV = 0;
+            for (;;) {
+                if (T()->t == T_KW && !strcmp(T()->v, "call")) { if (n->name) E("run 의 이름 (call) 은 한 번만 씁니다"); S->p++; if (T()->t != T_ID) E("run call 뒤에는 이름이 필요합니다 (예: run call mover { … })"); n->name = T()->v; S->p++; continue; }
+                if ((LW("setCore") || LW("setMultiCore") || LW("setVirtualCore") || LW("belongObj")) && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) {
+                    if (LW("belongObj")) { if (n->str) E("run 의 belongObj 는 한 번만 씁니다"); S->p++; opx("("); if (T()->t != T_STR) E("belongObj 에는 오브젝트 id 를 따옴표 문자열 하나로 씁니다 (예: run belongObj(\"hero\") { … })");
+                        if (!*T()->v) E("belongObj 의 id 가 비어 있습니다"); if (strchr(T()->v, '<')) E("belongObj 에는 태그(\"<태그>\")가 아니라 오브젝트 id 를 씁니다");
+                        n->str = (char *)T()->v; S->p++; opx(")"); continue; }
+                    int isV = LW("setVirtualCore");
+                    if (isV) { if (hasV) E("run 의 setVirtualCore 는 한 번만 씁니다"); hasV = 1; } else { if (hasCore) E("코어 수식어 (setCore · setMultiCore) 는 run 하나에 하나만 씁니다"); hasCore = 1; }
+                    const char *cm = LW("setCore") ? "__runCore" : isV ? "__runVCore" : "__runCores"; int cl = T()->line; S->p++; opx("("); Node *ca = expr(); opx(")");
+                    Node *c = callN(cl, NULL, cm); nl_push(&c->args, ca); nl_push(&hid, c); continue;
+                }
+                break;
             }
-            if (!cm && (LW("setCore") || LW("setMultiCore") || LW("setVirtualCore")) && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) { cm = LW("setCore") ? "__runCore" : LW("setVirtualCore") ? "__runVCore" : "__runCores"; cl = T()->line; S->p++; opx("("); ca = expr(); opx(")"); }
-            if (!n->name && T()->t == T_KW && !strcmp(T()->v, "call")) { S->p++; if (T()->t != T_ID) E("run call 뒤에는 이름이 필요합니다 (예: run call mover { … })"); n->name = T()->v; S->p++; }   /* run setCore(n) call 이름 { } */
-            n->body = block();
-            if (cm) { Node *c = callN(cl, NULL, cm); nl_push(&c->args, ca); nl_push(&n->body, NULL); memmove(n->body.v + 1, n->body.v, sizeof(Node *) * (n->body.n - 1)); n->body.v[0] = c; }
+            /* (0.10.2 · 사용자: 「run 아래 var private 으로 run 만 쓰는 함수」) run 몸통 바로 아래 var private func … = 이 run 안에서만 부르는 함수
+             *   → 파일 함수로 올리되 이름을 '이름@줄' 로 바꾸고, 이 run (과 그 함수들) 안의 부르기만 그 이름으로 바꿈 (다른 run · 파일에서는 안 보임) */
+            opx("{"); NodeList b = {0}, pf = {0};
+            while (!isOp("}")) {
+                if (T()->t == T_EOF) EL(S->toks[S->p > 0 ? S->p - 1 : 0].line, "'}' 이(가) 필요합니다 — 블록이 닫히지 않았습니다");
+                if (isKw("var") && TK(1)->t == T_ID && !strcmp(TK(1)->v, "private")) {
+                    if (!(TK(2)->t == T_KW && !strcmp(TK(2)->v, "func"))) E("var private 뒤에는 func 만 씁니다 — run 전용 함수 (예: var private func int dbl(int x){ returnVal(x * 2); })");
+                    S->p += 2; Node *f = funcDef(); nl_push(&pf, f); continue;
+                }
+                nl_push(&b, stmt());
+            }
+            S->p++; n->body = b;
+            if (pf.n) {
+                const char *on[64], *nn[64]; int k = 0;
+                for (int q = 0; q < pf.n && k < 64; q++) { Node *f = pf.v[q]; for (int r = 0; r < k; r++) if (on[r] == f->name) EL(f->line, "run 전용 함수 '%s' 이(가) 이 run 에 두 번 있습니다", f->name);
+                    char buf[256]; snprintf(buf, sizeof buf, "%s@%d", f->name, f->line); on[k] = f->name; nn[k] = jb_in(buf); f->name = nn[k]; k++; }
+                for (int q = 0; q < n->body.n; q++) privRename(n->body.v[q], on, nn, k);
+                for (int q = 0; q < pf.n; q++) { Node *f = pf.v[q]; for (int r = 0; r < f->body.n; r++) privRename(f->body.v[r], on, nn, k); f->pub = 0; nl_push(&PRIV, f); }
+            }
+            for (int q = hid.n - 1; q >= 0; q--) { nl_push(&n->body, NULL); memmove(n->body.v + 1, n->body.v, sizeof(Node *) * (n->body.n - 1)); n->body.v[0] = hid.v[q]; }
             return n; }
         if (!strcmp(t->v, "func")) return funcDef();   /* .jb 의 func = 그 파일 안에서 부름 · 귀속된 오브젝트의 메서드 (hero.iceTea()) */
     }
@@ -724,7 +759,7 @@ static Node *top(void) {
 NodeList jb_parse(Tok *toks, int ntok, const char *file, int isLib) {
     PS st = {toks, ntok, 0, file, isLib, 0}; PS *prev = S; S = &st;
     NodeList ast = {0};
-    while (T()->t != T_EOF) { nl_push(&ast, top()); st.nast++; }
+    while (T()->t != T_EOF) { nl_push(&ast, top()); st.nast++; for (int q = 0; q < PRIV.n; q++) nl_push(&ast, PRIV.v[q]); PRIV.n = 0; }
     S = prev;
     return ast;
 }
