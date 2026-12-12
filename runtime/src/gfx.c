@@ -3988,9 +3988,11 @@ static void fluPourSpawn(Flu *F, double h) {   /* 붓기 (모든 방식 같음) 
         if (L < 1e-9) { d[0] = 0; d[1] = -1; d[2] = 0; L = 1; } for (int a = 0; a < 3; a++) d[a] /= L;
         double t[3] = {fabs(d[1]) < 0.9 ? 0 : 1, fabs(d[1]) < 0.9 ? 1 : 0, 0}; cross3(d, t, u); double ul = sqrt(dot3g(u, u)); for (int a = 0; a < 3; a++) u[a] /= ul; cross3(d, u, w);
         int k = 0, tot = (int)F->acc;
+        /* (0.10.2) 원판 반지름 = 초당 개수 · 속도에 맞는 굵기 (입자 하나 = sp³ 부피) — 예전에는 늘 1.2 sp 라 많이 부으면 9 배쯤 겹쳐 서로 밀어내며 꼭지 밑에 둥근 덩어리가 생겼음 */
+        double vs = L > 1e-6 ? L : 1, R0 = sqrt(F->rate * F->sp * F->sp * F->sp / (M_PI * vs)); if (R0 < 1.2 * F->sp || getenv("JDH_OLDPOUR")) R0 = 1.2 * F->sp;
         while (F->acc >= 1 && F->n < FLU_MAX) {   /* 이 걸음에 낸 것들은 흐르는 쪽으로 나눠 놓음 (한 점에 겹치면 서로 세게 밀어내 튐) · 원판 위는 해바라기 꼴 */
             F->acc -= 1; fluGrow(F, F->n + 1); int i = F->n++; F->spn++;
-            double an = F->spn * 2.39996323, rr = 1.2 * F->sp * sqrt((F->spn % 7 + 0.5) / 7.0), along = L * h * (k + 0.5) / (tot > 0 ? tot : 1); k++;
+            double an = F->spn * 2.39996323, rr = R0 * sqrt((F->spn % 7 + 0.5) / 7.0), along = L * h * (k + 0.5) / (tot > 0 ? tot : 1); k++;
             for (int a = 0; a < 3; a++) { F->x[i * 3 + a] = F->ep[a] + (u[a] * cos(an) + w[a] * sin(an)) * rr + d[a] * along; F->v[i * 3 + a] = F->ev[a]; } F->slp[i] = 0; F->nn[i] = 5;   /* 5 = 물줄기 (그림에서 조금만 키움 · 높이장 방식에서는 이웃을 세지 않음) */
         }
     }
@@ -4105,10 +4107,30 @@ static void flIsoCopy(void *cx, int c0, int c1) {
     FluIso *X = cx; Flu *F = X->F; Model3 *md = F->md;
     for (int c = c0; c < c1; c++) { double (*o)[3] = md->v + (long)ISO_O[c] * 3, (*b)[3] = ISO_B[c]; for (int k = 0; k < ISO_N[c] * 3; k++) { o[k][0] = b[k][0] - F->P[0]; o[k][1] = b[k][1] - F->P[1]; o[k][2] = b[k][2] - F->P[2]; } }
 }
+/* (0.10.2 · 사용자: 「물 깨지는 거」) 등치면 꼭짓점 법선 = 장의 기울기 (− ∇f · 삼선형 · 중심 차분) — 면마다 평평하게 칠해 삼각형이 깨진 듯 보이던 것 */
+typedef struct { Flu *F; const float *f; const int *N; const double *lo; double cs; int t0; } FluNr;
+static double flSample(const FluNr *X, double x, double y, double z) {
+    const int *N = X->N; double u = (x - X->lo[0]) / X->cs, v = (y - X->lo[1]) / X->cs, w = (z - X->lo[2]) / X->cs;
+    int i = (int)floor(u), j = (int)floor(v), k = (int)floor(w); if (i < 0) i = 0; if (j < 0) j = 0; if (k < 0) k = 0; if (i > N[0] - 2) i = N[0] - 2; if (j > N[1] - 2) j = N[1] - 2; if (k > N[2] - 2) k = N[2] - 2;
+    double a = u - i, b = v - j, c = w - k; if (a < 0) a = 0; if (a > 1) a = 1; if (b < 0) b = 0; if (b > 1) b = 1; if (c < 0) c = 0; if (c > 1) c = 1;
+    const float *f = X->f; long sx = 1, sy = N[0], sz = (long)N[0] * N[1], o = i + j * sy + k * sz;
+    double c00 = f[o] * (1 - a) + f[o + sx] * a, c10 = f[o + sy] * (1 - a) + f[o + sy + sx] * a, c01 = f[o + sz] * (1 - a) + f[o + sz + sx] * a, c11 = f[o + sz + sy] * (1 - a) + f[o + sz + sy + sx] * a;
+    return (c00 * (1 - b) + c10 * b) * (1 - c) + (c01 * (1 - b) + c11 * b) * c;
+}
+static void flNormals(void *cx, int t0, int t1) {
+    FluNr *X = cx; Flu *F = X->F; Model3 *md = F->md; double h = X->cs;
+    for (int t = t0; t < t1; t++) { const double (*v)[3] = (const double (*)[3])(md->v + (long)t * 3); float *N = md->p[0].nrm[t];
+        double e1[3] = {v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]}, e2[3] = {v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]}, fn[3]; cross3(e1, e2, fn);
+        for (int q = 0; q < 3; q++) { double x = v[q][0] + F->P[0], y = v[q][1] + F->P[1], z = v[q][2] + F->P[2];
+            double g[3] = {flSample(X, x - h, y, z) - flSample(X, x + h, y, z), flSample(X, x, y - h, z) - flSample(X, x, y + h, z), flSample(X, x, y, z - h) - flSample(X, x, y, z + h)}, l = sqrt(dot3g(g, g));
+            if (l < 1e-12 || dot3g(g, fn) <= 0) { double lf = sqrt(dot3g(fn, fn)); if (lf < 1e-12) lf = 1; for (int k = 0; k < 3; k++) g[k] = fn[k] / lf; l = 1; }
+            for (int k = 0; k < 3; k++) N[q * 3 + k] = (float)(g[k] / l); } }
+}
 static void fluCap(Flu *F, int nt) {   /* 모델 칸이 늘 때만 삼각형 번호 · UV 를 채움 (늘 같은 값) */
     Model3 *md = F->md; Part3 *pt = &md->p[0]; if (nt <= F->tcap) return;
     int c2 = F->tcap ? F->tcap : 1024; while (c2 < nt) c2 *= 2;
     md->v = jb_realloc(md->v, sizeof(double) * 3 * (c2 * 3 + 1)); pt->t = jb_realloc(pt->t, sizeof(int) * 3 * (c2 + 1)); pt->uv = jb_realloc(pt->uv, sizeof(float) * 6 * (c2 + 1));
+    pt->nrm = jb_realloc(pt->nrm, sizeof(float) * 9 * (c2 + 1));   /* (0.10.2) 꼭짓점 법선 (부드러운 음영) */
     for (int k = F->tcap; k < c2; k++) { pt->t[k][0] = k * 3; pt->t[k][1] = k * 3 + 1; pt->t[k][2] = k * 3 + 2; for (int q = 0; q < 6; q++) pt->uv[k][q] = 0; }
     F->tcap = c2;
 }
@@ -4141,6 +4163,8 @@ static void fluMesh(Flu *F) {   /* 입자 → 장 (격자) → 등치면 삼각�
     fluCap(F, nt);
     pforT(FLU_ICH, flIsoCopy, &I, F->n > 1500 ? 1 : 1 << 30);   /* 오브젝트 자리 기준으로 모델에 (묶음마다 자기 자리 · 여러 스레드) */
     md->nv = nt * 3; pt->ntri = nt; md->rad = 0;
+    if (!getenv("JDH_FLUFLAT")) { FluNr R = {F, F->fld, N, lo, cs, 0}; pforT(nt, flNormals, &R, nt > 4000 ? 512 : 1 << 30); }
+    else for (int t = 0; t < nt; t++) { const double (*v)[3] = (const double (*)[3])(md->v + (long)t * 3); double e1[3] = {v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]}, e2[3] = {v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]}, m[3]; cross3(e1, e2, m); double l = sqrt(dot3g(m, m)); if (l < 1e-12) l = 1; for (int q = 0; q < 9; q++) pt->nrm[t][q] = (float)(m[q % 3] / l); }
 }
 
 /* ---- Fluwery 액체 방식 (0.9.6 · fl.setMode("id", "height" | "particle" | "visual") · 기본 height) ----
@@ -4445,6 +4469,8 @@ static void fluTri(Flu *F, int *nt, const double *a, const double *b, const doub
     if (dot3g(n, want) < 0) { const double *t = b; b = c; c = t; }
     fluCap(F, *nt + 1); double (*o)[3] = F->md->v + (long)*nt * 3; const double *p[3] = {a, b, c};
     for (int q = 0; q < 3; q++) for (int k = 0; k < 3; k++) o[q][k] = p[q][k] - F->P[k];
+    { double e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]}, m[3]; cross3(e1, e2, m); double l = sqrt(dot3g(m, m)); if (l < 1e-12) l = 1;
+      float *N = F->md->p[0].nrm[*nt]; for (int q = 0; q < 3; q++) for (int k = 0; k < 3; k++) N[q * 3 + k] = (float)(m[k] / l); }
     (*nt)++;
 }
 static void flhMesh(Flu *F) {   /* height · visual 그림: 날고 있는 물방울 (등치면) + 수면 (곱게 나눈 격자) + 옆 네 면 + 바닥 */
@@ -4562,7 +4588,7 @@ static void fluMake(Node *c, const char *in, const double *p, const double *sz, 
     }
     F->sp = FLU_SP; fluCalib(F); F->mass = F->dens * F->sp * F->sp * F->sp;   /* 입자 하나의 질량 = 밀도 × 간격³ (jook 의 질량 = 밀도 × 부피 와 같은 단위) */
     double one[3] = {1, 1, 1}; memcpy(F->P, p, sizeof F->P); snprintf(F->color, sizeof F->color, "%s", color);
-    Obj *o = modelPut(in, F->md, p, one, color, c); (void)o;
+    Obj *o = modelPut(in, F->md, p, one, color, c); if (o && o->m3) o->m3->smo = 1;   /* (0.10.2) 부드러운 음영 (꼭짓점 법선) */
     F->n = 0; F->pour = 0; F->acc = 0; F->vol = 0; F->nrp = 0; F->tv = 0;
     int nx = (int)floor(sz[0] / F->sp + 1e-9), ny = (int)floor(sz[1] / F->sp + 1e-9), nz = (int)floor(sz[2] / F->sp + 1e-9);
     F->lnx = nx; F->lny = ny; F->lnz = nz; F->fx0 = p[0] - sz[0] / 2; F->fz0 = p[2] - sz[2] / 2; F->y0 = p[1] - sz[1] / 2; F->fw = nx * F->sp; F->fd = nz * F->sp;

@@ -148,7 +148,7 @@ run{
         if [cool == 0 && jaw.isKeyInput("space")]{ drop(n); n = n + 1; cool = 12; }
         if [cool == 0 && jaw.isKeyInput("f")]{
             tap = !tap; cool = 15;
-            if [tap]{ fl.pour("pool", [0, 2.05, 0.6], [0, -1.5, 0], 500); } else { fl.stopPour("pool"); }
+            if [tap]{ fl.pour("pool", [0, 2.05, 0.6], [0, -3, 0], 140); } else { fl.stopPour("pool"); }
         }
         var int call pick = 0;
         if [jaw.isKeyInput("1")]{ pick = 1; }
