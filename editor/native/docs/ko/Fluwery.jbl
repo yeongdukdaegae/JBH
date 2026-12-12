@@ -15,7 +15,7 @@
 //   fl.pour("id", [x, y, z], [vx, vy, vz], 초당);
 //                                    수도꼭지 — 그 자리에서 그 속도로 초당 몇 개씩 입자를 더 부음 (액체 id 가 있어야 함)
 //   fl.stopPour("id");               붓기 멈춤
-//   fl.setSpacing(간격);             이후 setLiquid 의 입자 간격 (0.03 ~ 1 · 처음 0.12) — 작을수록 곱지만 무거움
+//   fl.setSpacing(간격);             이후 setLiquid 의 입자 간격 (0.01 ~ 1 · 처음 0.12) — 작을수록 곱지만 무거움
 //   fl.count("id")                   값 · 입자 수 (int · 없으면 0)
 //   oje.removeObj("id");             액체 지우기
 //

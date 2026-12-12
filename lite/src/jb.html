@@ -4500,7 +4500,7 @@ async function execProgram(prog,io,ctl){
       if(!sz.every(v=>v>=0))throw rt('크기는 0 이상입니다',A[1]);
       fluMake(c,idArg(c,2,env),p,sz,parseColor(ev(A[3],env),A[3]));return;
     }
-    if(n==='setSpacing'){const s=num(0);if(!(s>=0.03&&s<=1))throw rt(`입자 간격은 0.03 ~ 1 입니다 (받은 값: ${fmtAny(s)})`,A[0]);FLU_SP=s;return;}
+    if(n==='setSpacing'){const s=num(0);if(!(s>=0.01&&s<=1))throw rt(`입자 간격은 0.01 ~ 1 입니다 (받은 값: ${fmtAny(s)})`,A[0]);FLU_SP=s;return;}
     if(n==='setFluidMate'){
       const t=matOf(c,env,0),v=num(1),s=num(2);
       if(!(v>=0&&v<=1))throw rt(`점성은 0 ~ 1 입니다 (받은 값: ${fmtAny(v)})`,A[1]);
@@ -10470,7 +10470,7 @@ const FLW_SRC=`// Fluwery — obJector 의 액체 (읽기 전용 설명서 · 0.
 //   fl.pour("id", [x, y, z], [vx, vy, vz], 초당);
 //                                    수도꼭지 — 그 자리에서 그 속도로 초당 몇 개씩 입자를 더 부음 (액체 id 가 있어야 함)
 //   fl.stopPour("id");               붓기 멈춤
-//   fl.setSpacing(간격);             이후 setLiquid 의 입자 간격 (0.03 ~ 1 · 처음 0.12) — 작을수록 곱지만 무거움
+//   fl.setSpacing(간격);             이후 setLiquid 의 입자 간격 (0.01 ~ 1 · 처음 0.12) — 작을수록 곱지만 무거움
 //   fl.count("id")                   값 · 입자 수 (int · 없으면 0)
 //   oje.removeObj("id");             액체 지우기
 //
@@ -10510,7 +10510,7 @@ const FLW_SRC_EN=`// Fluwery — liquids for obJector (read-only manual · 0.9.3
 //   fl.pour("id", [x, y, z], [vx, vy, vz], perSecond);
 //                                    a tap — adds that many particles per second at that spot with that velocity (the liquid id must exist)
 //   fl.stopPour("id");               stop pouring
-//   fl.setSpacing(spacing);          particle spacing for later setLiquid calls (0.03 ~ 1 · default 0.12) — smaller = finer but heavier
+//   fl.setSpacing(spacing);          particle spacing for later setLiquid calls (0.01 ~ 1 · default 0.12) — smaller = finer but heavier
 //   fl.count("id")                   value · number of particles (int · 0 if none)
 //   oje.removeObj("id");             remove the liquid
 //

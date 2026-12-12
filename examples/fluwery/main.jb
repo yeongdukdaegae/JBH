@@ -26,7 +26,7 @@ func fill(int k, int m){   // 물통을 다시 채움 (같은 id 로 다시 = �
     var string call color = "#3a8cff";
     if [k == 2]{ color = "#e0a030"; }
     if [k == 3]{ color = "#c8ccd4"; }
-    fl.setLiquid([0, 0.3, 0], [2.3, 0.5, 2.3], "pool", color);
+    fl.setLiquid([0, 0.075, 0], [0.575, 0.125, 0.575], "pool", color);
     if [k == 1]{ jook.setObjMaterialAs("pool", "water"); }
     if [k == 2]{ jook.setObjMaterialAs("pool", "honey"); }
     if [k == 3]{ jook.setObjMaterialAs("pool", "mercury"); }
@@ -36,26 +36,26 @@ func drop(int n){   // n 번째 물건 (8 개를 돌려 씀 · 같은 칸의 옛
     var string call id = "t" + (n % 8);
     if [n >= 8]{ oje.removeObj(id); }
     var int call kind = n % 4;
-    var float call x = random(-0.7, 0.7);
-    var float call z = random(-0.7, 0.7);
+    var float call x = random(-0.17, 0.17);
+    var float call z = random(-0.17, 0.17);
     if [kind == 0]{   // 나무 상자 (밀도 0.5 = 반쯤 잠겨 뜸)
-        oje.setCube([x, 2.2, z], [0.4, 0.4, 0.4], id, "#d9a35b");
-        jook.setBox([x, 2.2, z], [0.4, 0.4, 0.4], id, 0.1, true);
+        oje.setCube([x, 0.55, z], [0.1, 0.1, 0.1], id, "#d9a35b");
+        jook.setBox([x, 0.55, z], [0.1, 0.1, 0.1], id, 0.1, true);
         jook.setObjMaterialAs(id, "wood");
     }
     if [kind == 1]{   // 코르크 공 (밀도 0.2 = 거의 떠 있음)
-        oje.setSphere([x, 2.2, z], [0.36, 0.36, 0.36], id, "#f0d9a8");
-        jook.setBall([x, 2.2, z], 0.18, id, 0.2, true);
+        oje.setSphere([x, 0.55, z], [0.09, 0.09, 0.09], id, "#f0d9a8");
+        jook.setBall([x, 0.55, z], 0.045, id, 0.2, true);
         jook.setObjMaterialAs(id, "cork");
     }
     if [kind == 2]{   // 쇠공 (밀도 7.8 = 가라앉음 · 수은에서는 뜸)
-        oje.setSphere([x, 2.2, z], [0.3, 0.3, 0.3], id, "#9aa0aa");
-        jook.setBall([x, 2.2, z], 0.15, id, 0.1, true);
+        oje.setSphere([x, 0.55, z], [0.075, 0.075, 0.075], id, "#9aa0aa");
+        jook.setBall([x, 0.55, z], 0.0375, id, 0.1, true);
         jook.setObjMaterialAs(id, "iron");
     }
     if [kind == 3]{   // 고무공 (밀도 1.1 = 천천히 가라앉음)
-        oje.setSphere([x, 2.2, z], [0.32, 0.32, 0.32], id, "#ff5d8f");
-        jook.setBall([x, 2.2, z], 0.16, id, 0.6, true);
+        oje.setSphere([x, 0.55, z], [0.08, 0.08, 0.08], id, "#ff5d8f");
+        jook.setBall([x, 0.55, z], 0.04, id, 0.6, true);
         jook.setObjMaterialAs(id, "rubber");
     }
 }
@@ -92,10 +92,10 @@ func layout(){   // 화면 크기 · 방향에 맞춰 버튼 배치 (가로 = �
     oje.setObjPos("info", [-w / 2 + 20, h / 2 - 44]);
     if [wide]{
         obj.help.Text = "Space 떨구기 · F 수도꼭지 · M 방식 · 1 물 · 2 꿀 · 3 수은 · R 처음대로 · 빈 곳 끌기 = 돌려 보기";
-        oje.orbitCamera(-20, 32, 5.2);
+        oje.orbitCamera(-20, 32, 1.3);
     } else {
         obj.help.Text = "버튼으로 떨구기 · 빈 곳 끌기 = 돌려 보기";
-        oje.orbitCamera(-20, 38, 8);
+        oje.orbitCamera(-20, 38, 2);
     }
 }
 run{
@@ -105,23 +105,23 @@ run{
     oje.setDisplayColor("#1b1e25");
     oje.setLight([-0.4, 1, 0.6], 1);
     oje.setAmbient(0.45);
-    oje.setCamera([0, 2.5, 4.5], [0, 0.4, 0]);
+    oje.setCamera([0, 0.625, 1.125], [0, 0.1, 0]);
     oje.orbitDrag(1);
     // 액체: "water" · "honey" · "mercury" 는 실제 액체 이름 (밀도 · 점성 · 표면장력이 정해져 있음 · 머티리얼을 만들 필요 없음)
     //   직접 만들려면: jook.setMaterial("mine", 0, 밀도, 0); fl.setFluidMate("mine", 점성, 표면장력);
-    fl.setSpacing(0.07);   // 입자 간격 — 작을수록 입자가 많아 매끈 (물통 하나 ≈ 7200 개 · particle 방식일 때)
+    fl.setSpacing(0.02);   // 입자 간격 — 작을수록 입자가 많아 매끈 (세면대 하나 ≈ 5200 개 · particle 방식일 때)
     jook.setMaterial("wood", 0.5, 0.5, 0.1);
     jook.setMaterial("cork", 0.5, 0.2, 0.2);
     jook.setMaterial("iron", 0.5, 7.8, 0.1);
     jook.setMaterial("rubber", 0.8, 1.1, 0.6);
     oje.setPlane([0, 0, 0], [30, 1, 30], "floor", "#2c313b");
     jook.setBox([0, -0.5, 0], [30, 1, 30], "ground", 0.1, false);
-    wall("wl", -1.3, 0.55, 0, 0.2, 1.1, 2.8);
-    wall("wr", 1.3, 0.55, 0, 0.2, 1.1, 2.8);
-    wall("wb", 0, 0.55, -1.3, 2.4, 1.1, 0.2);
-    wall("wf", 0, 0.55, 1.3, 2.4, 1.1, 0.2);
+    wall("wl", -0.325, 0.1375, 0, 0.05, 0.275, 0.7);
+    wall("wr", 0.325, 0.1375, 0, 0.05, 0.275, 0.7);
+    wall("wb", 0, 0.1375, -0.325, 0.6, 0.275, 0.05);
+    wall("wf", 0, 0.1375, 0.325, 0.6, 0.275, 0.05);
     oje.setObjAlpha("wf", 60);   // 앞 벽은 유리처럼
-    oje.setCube([0, 2.15, 0.6], [0.12, 0.12, 0.3], "tap", "#c8ccd4");   // 수도꼭지
+    oje.setCube([0, 0.5375, 0.15], [0.03, 0.03, 0.075], "tap", "#c8ccd4");   // 수도꼭지 (실제 세면대 크기 · 통 60 cm · 중력 9.8 m/s²)
     oje.setText([0, 0], "", "help", 18, false, "#c8c8c8");
     oje.setTextNudge("help", "top left");
     oje.setText([0, 0], "", "info", 18, false, "#ffd166");
@@ -148,7 +148,7 @@ run{
         if [cool == 0 && jaw.isKeyInput("space")]{ drop(n); n = n + 1; cool = 12; }
         if [cool == 0 && jaw.isKeyInput("f")]{
             tap = !tap; cool = 15;
-            if [tap]{ fl.pour("pool", [0, 2.05, 0.6], [0, -3, 0], 140); } else { fl.stopPour("pool"); }
+            if [tap]{ fl.pour("pool", [0, 0.52, 0.15], [0, -1, 0], 150); } else { fl.stopPour("pool"); }
         }
         var int call pick = 0;
         if [jaw.isKeyInput("1")]{ pick = 1; }

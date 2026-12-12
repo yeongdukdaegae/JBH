@@ -15,7 +15,7 @@
 //   fl.pour("id", [x, y, z], [vx, vy, vz], perSecond);
 //                                    a tap — adds that many particles per second at that spot with that velocity (the liquid id must exist)
 //   fl.stopPour("id");               stop pouring
-//   fl.setSpacing(spacing);          particle spacing for later setLiquid calls (0.03 ~ 1 · default 0.12) — smaller = finer but heavier
+//   fl.setSpacing(spacing);          particle spacing for later setLiquid calls (0.01 ~ 1 · default 0.12) — smaller = finer but heavier
 //   fl.count("id")                   value · number of particles (int · 0 if none)
 //   oje.removeObj("id");             remove the liquid
 //
