@@ -3511,7 +3511,7 @@ static int wakPokeMemb(const char *id, const double *p, double f) {
 typedef struct Flu { const char *id; Model3 *md; int n, cap; double *x, *xp, *v, *lam, *dp, *rho; float *pw, *pg, *pr; int *nbr; unsigned char *nn; int *hc, *hs, *ho, hsz, reord, G[3], hmask; double glo[3], gih;
     double sp, h, h2, kp, kg, rho0, eps, wq, mass, dens, visc, ten, P[3]; char color[8]; int pour, spn; double ep[3], ev[3], rate, acc; double fI;
     float *fld; int fcap; double (*tri)[3]; int tcap; float *imp, *crn; unsigned char *slp; int nbAll; float *wup;
-    int mode, emode, lvl, lnx, lny, lnz, gx, gz, nrp, hfresh; double hg, asd, fx0, fz0, fw, fd, y0, cx, cz, vol, tv, rpt, rp[16][5]; double *hh, *hv, *hd, *hn, *spa, *hp; double clar; } Flu;   /* 0.9.6 액체 방식: mode = fl.setMode (FM_*) · emode = 지금 쓰는 방식 (거리 단순화 lvl 단계 아래) · lnx·lny·lnz = setLiquid 의 입자 격자 · 바닥 넓이 fx0 ~ fx0+fw · fz0 ~ fz0+fd · 바닥 y0
+    int mode, emode, lvl, lnx, lny, lnz, gx, gz, nrp, hfresh; double hg, asd, fx0, fz0, fw, fd, y0, cx, cz, vol, tv, rpt, rp[16][5]; double *hh, *hv, *hd, *hn, *spa, *hp; double clar; double *su, *sw; } Flu;   /* 0.9.6 액체 방식: mode = fl.setMode (FM_*) · emode = 지금 쓰는 방식 (거리 단순화 lvl 단계 아래) · lnx·lny·lnz = setLiquid 의 입자 격자 · 바닥 넓이 fx0 ~ fx0+fw · fz0 ~ fz0+fd · 바닥 y0
          · 높이장 gx × gz 칸 (cx × cz) · hh = 칸의 높이 (물 + 몸이 밀어낸 몫) · hv = 수면 빠르기 · hd = 몸이 밀어낸 높이 (지난 걸음) · hn = 이번 걸음 · vol = 물 부피 (입자가 아닐 때) · tv = 시각 · rp = visual 의 둥근 물결 [x, z, 시작, 높이, 빠르기] · asd = setAutoSimplify (id 마다 · −1 = 전체 값) */   /* slp = 조용한 걸음 수 (FLU_ZZ 이상 = 잠 · 계산 안 함) · nbAll = 다음 걸음에 잠든 입자 이웃도 다시 찾음 · wup = 벽 타고 오를 속도 (벽을 따라 위쪽 · 이 걸음) */   /* imp = 이 걸음에 벽 · 몸에 부딪힌 빠르기 (법선 × 속력 · 튀기기) */
 static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 #define FLU_NB 64          /* 입자마다 이웃 수 한도 */
@@ -3527,7 +3527,7 @@ static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 static inline double fluW(const Flu *F, double r2) { if (r2 >= F->h2) return 0; double q = F->h2 - r2; return F->kp * q * q * q; }
 static inline double fluG(const Flu *F, double r) { if (r >= F->h || r <= 1e-12) return 0; double q = F->h - r; return F->kg * q * q; }   /* spiky 기울기 크기 (r̂ 방향) */
 static Flu *fluOf(const char *id) { for (int q = 0; q < nFLS; q++) if (FLS[q]->id == id) return FLS[q]; return NULL; }
-static void fluFree(Flu *F) { free(F->spa); free(F->hp); free(F->hh); free(F->hv); free(F->hd); free(F->hn); free(F->x); free(F->xp); free(F->v); free(F->lam); free(F->dp); free(F->rho); free(F->nbr); free(F->pw); free(F->pg); free(F->pr); free(F->nn); free(F->hc); free(F->hs); free(F->ho); free(F->fld); free(F->tri); free(F->imp); free(F->crn); free(F->slp); free(F->wup); free(F); }
+static void fluFree(Flu *F) { free(F->su); free(F->sw); free(F->spa); free(F->hp); free(F->hh); free(F->hv); free(F->hd); free(F->hn); free(F->x); free(F->xp); free(F->v); free(F->lam); free(F->dp); free(F->rho); free(F->nbr); free(F->pw); free(F->pg); free(F->pr); free(F->nn); free(F->hc); free(F->hs); free(F->ho); free(F->fld); free(F->tri); free(F->imp); free(F->crn); free(F->slp); free(F->wup); free(F); }
 static void fluGrow(Flu *F, int need) {
     if (need <= F->cap) return; int c = F->cap ? F->cap : 256; while (c < need) c *= 2; if (c > FLU_MAX) c = FLU_MAX; F->cap = c;
     F->x = jb_realloc(F->x, sizeof(double) * 3 * c); F->xp = jb_realloc(F->xp, sizeof(double) * 3 * c); F->v = jb_realloc(F->v, sizeof(double) * 3 * c); F->dp = jb_realloc(F->dp, sizeof(double) * 3 * c);
@@ -3903,6 +3903,28 @@ static void flXsph(void *cx, int i0, int i1) {
         memcpy(&F->dp[i * 3], dv, sizeof dv);
     }
 }
+/* (0.10.2 · 사용자: 「소용돌이 · 맥클린 & 뮬러 PBD」) 소용돌이 살리기 (vorticity confinement · Macklin & Müller 2013 5 절): ω_i = Σ (v_j − v_i) × ∇W_ij · η = Σ |ω_j| ∇W_ij · N = η / |η| · f = ε (N × ω_i)
+ *   PBF 의 위치 보정 · XSPH 가 작은 소용돌이를 뭉개는 것을 되살림 (물이 휘감기며 도는 모양) · JDH_NOVORT=1 = 끔 */
+static float *FL_OM; static int FL_OMN;
+static void flVort1(void *cx, int i0, int i1) {
+    FluCx *X = cx; Flu *F = X->F; double ir = X->ir;
+    for (int i = i0; i < i1; i++) { float *o = &FL_OM[i * 4]; o[0] = o[1] = o[2] = o[3] = 0; if (F->slp[i] >= FLU_ZZ) continue;
+        const double *p = &F->x[i * 3], *vi = &F->v[i * 3]; int *L = &F->nbr[i * FLU_NB]; double w[3] = {0, 0, 0};
+        for (int u = 0; u < F->nn[i]; u++) { int j = L[u]; const double *q = &F->x[j * 3]; double d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); if (r < 1e-9 || r >= F->h) continue;
+            double g = fluG(F, r) * ir / r, gW[3] = {d[0] * g, d[1] * g, d[2] * g}, dv[3] = {F->v[j * 3] - vi[0], F->v[j * 3 + 1] - vi[1], F->v[j * 3 + 2] - vi[2]};
+            w[0] += dv[1] * gW[2] - dv[2] * gW[1]; w[1] += dv[2] * gW[0] - dv[0] * gW[2]; w[2] += dv[0] * gW[1] - dv[1] * gW[0]; }
+        o[0] = (float)w[0]; o[1] = (float)w[1]; o[2] = (float)w[2]; o[3] = (float)sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]); }
+}
+static void flVort2(void *cx, int i0, int i1) {
+    FluCx *X = cx; Flu *F = X->F; double ir = X->ir, eps = X->pr, h = X->h;   /* pr 자리 = ε (이 걸음만) */
+    for (int i = i0; i < i1; i++) { const float *oi = &FL_OM[i * 4]; if (F->slp[i] >= FLU_ZZ || oi[3] < 1e-6) continue;
+        const double *p = &F->x[i * 3]; int *L = &F->nbr[i * FLU_NB]; double et[3] = {0, 0, 0};
+        for (int u = 0; u < F->nn[i]; u++) { int j = L[u]; const double *q = &F->x[j * 3]; double d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); if (r < 1e-9 || r >= F->h) continue;
+            double g = fluG(F, r) * ir / r * FL_OM[j * 4 + 3]; for (int a = 0; a < 3; a++) et[a] += d[a] * g; }
+        double el = sqrt(et[0] * et[0] + et[1] * et[1] + et[2] * et[2]); if (el < 1e-9) continue; for (int a = 0; a < 3; a++) et[a] /= el;
+        double f[3] = {et[1] * oi[2] - et[2] * oi[1], et[2] * oi[0] - et[0] * oi[2], et[0] * oi[1] - et[1] * oi[0]};
+        for (int a = 0; a < 3; a++) F->v[i * 3 + a] += h * eps * f[a]; }
+}
 static void flAdh(void *cx, int i0, int i1) {
     FluCx *X = cx; Flu *F = X->F; double ad = X->ad, hh = X->hh, pr = X->pr, h = X->h; int nb = X->nb;
     for (int i = i0; i < i1; i++) {
@@ -4055,6 +4077,9 @@ static void fluSub(Flu *F, Obj **B, int nb, double h) {
     double c = 0.02 + 0.5 * F->visc;   /* XSPH 점성: 이웃 속도 쪽으로 */
     pfor(n, flXsph, &X);
     for (int i = 0; i < n * 3; i++) { F->v[i] += c * F->dp[i]; F->x[i] = F->xp[i]; }
+    if (!getenv("JDH_NOVORT")) { if (n > FL_OMN) { FL_OMN = n * 2; FL_OM = jb_realloc(FL_OM, sizeof(float) * 4 * FL_OMN); }
+        static double ve = -1; if (ve < 0) { const char *e = getenv("JDH_VORT"); ve = e ? atof(e) : 1.0; }
+        FluCx V = X; V.pr = ve * F->sp * 6 * (1 - fmin(0.9, F->visc)); pfor(n, flVort1, &V); pfor(n, flVort2, &V); }   /* ε = 입자 간격 × 6 m/s (점성이 크면 줄임) */
     { double vm = 4 * F->h / h; if (vm < 20) vm = 20; double vm2 = vm * vm;   /* 안전: 한 걸음에 h 의 4 배보다 빨리 날아가지 않음 (겹쳐 생긴 입자가 터지듯 튀는 것 막음) */
       for (int i = 0; i < n; i++) { double *v = &F->v[i * 3], s2 = dot3g(v, v); if (s2 > vm2) { double k = vm / sqrt(s2); v[0] *= k; v[1] *= k; v[2] *= k; } } }
     if (F->ten > 0) {   /* 부착 (벽 타고 오름 · 적심): 몸 겉에서 h 안의 입자를 겉 쪽으로 당김 (세기 = 표면장력 × (0.4 + 점성) · 가운데 h/2 에서 가장 셈) + 벽 따라 미끄러짐을 점성만큼 줄임 */
@@ -4201,6 +4226,7 @@ static void flhGrid(Flu *F) {   /* 바닥 넓이 → 높이장 칸 (긴 변 ≈ 
     int gx = (int)lround(F->fw / ct), gz = (int)lround(F->fd / ct); if (gx < 1) gx = 1; if (gz < 1) gz = 1; if (gx > FLH_MAXG) gx = FLH_MAXG; if (gz > FLH_MAXG) gz = FLH_MAXG;
     if (!F->hh || gx * gz > F->gx * F->gz) { size_t b = sizeof(double) * gx * gz; F->hh = jb_realloc(F->hh, b); F->hv = jb_realloc(F->hv, b); F->hd = jb_realloc(F->hd, b); F->hn = jb_realloc(F->hn, b); F->hp = jb_realloc(F->hp, b); }
     F->gx = gx; F->gz = gz; F->cx = F->fw / gx; F->cz = F->fd / gz;
+    F->su = jb_realloc(F->su, sizeof(double) * (gx + 1) * gz); F->sw = jb_realloc(F->sw, sizeof(double) * gx * (gz + 1)); memset(F->su, 0, sizeof(double) * (gx + 1) * gz); memset(F->sw, 0, sizeof(double) * gx * (gz + 1));   /* (0.10.2) SWE 칸 면 빠르기 */
     F->spa = jb_realloc(F->spa, sizeof(double) * 2 * (gx + gz)); memset(F->spa, 0, sizeof(double) * 2 * (gx + gz));   /* 넘침: 가장자리 칸마다 넘친 부피 (물방울 하나만큼 모이면 냄) */
     memset(F->hh, 0, sizeof(double) * gx * gz); memset(F->hv, 0, sizeof(double) * gx * gz); memset(F->hd, 0, sizeof(double) * gx * gz); memset(F->hp, 0, sizeof(double) * gx * gz); F->hg = 0; F->hfresh = 1;
 }
@@ -4331,7 +4357,43 @@ static void flhForces(Flu *F, Obj **B, int nb, double h) {   /* 물 → 몸 (hei
         M3 *m = k->o->m3; if (m->brot) { double q = exp(-h * 2 * fr * (0.5 + F->visc)); for (int a = 0; a < 3; a++) m->bw[a] *= q; }
     }
 }
-static void flhWave(Flu *F, double h) {   /* 파동 방정식 (얕은 물: 빠르기 √(g × 깊이)) · 가장자리 = 벽 (되튐) · 부피 그대로 · 점성만큼 잦아듦 */
+/* (0.10.2 · 사용자: 「SWE」) 얕은 물 방정식 (보존형 · 엇갈린 격자): 칸 = 수면 높이 H (평균 깊이 dep 위) · 칸 사이 면 = 수평 빠르기 u (x) · w (z)
+ *   ∂u/∂t + (u·∇)u = −g ∂H/∂x − 마찰 · ∂H/∂t = −∇·((dep + H) u) — 물이 실제로 흘러 퍼지고 (운동량 · 이류), 깊이에 따라 물결 빠르기 √(g D) · 벽 = 면 빠르기 0 (부피 그대로)
+ *   몸 · 떨어진 물이 주는 세로 빠르기 (hv) 는 짧게 (0.08 초) 수면을 밀어 올리고 / 누르고 사라짐 → SWE 가 물결로 퍼뜨림 · JDH_OLDWAVE2=1 = 예전 파동 방정식 */
+static void flhSWE(Flu *F, double h) {
+    int gx = F->gx, gz = F->gz; double g = BOX_G * fabs(boxGrav), dep = fmax(0.002, F->vol / (F->fw * F->fd)), cx = F->cx, cz = F->cz, dm = fmin(cx, cz), *H = F->hh, *V = F->hv, *U = F->su, *W = F->sw;
+    double vmax = 0, hmax = 0; for (int c = 0; c < gx * gz; c++) if (H[c] > hmax) hmax = H[c];
+    for (int f = 0; f < (gx + 1) * gz; f++) if (fabs(U[f]) > vmax) vmax = fabs(U[f]); for (int f = 0; f < gx * (gz + 1); f++) if (fabs(W[f]) > vmax) vmax = fabs(W[f]);
+    int ns = (int)ceil((sqrt(g * (dep + hmax)) + vmax) * h / (0.35 * dm)); if (ns < 1) ns = 1; if (ns > 24) ns = 24;
+    double dt = h / ns, fr = exp(-dt * (0.15 + 6 * F->visc)), vs = exp(-dt / 0.08);
+    static double *Un, *Wn; static int capU, capW; int nU = (gx + 1) * gz, nW = gx * (gz + 1); if (nU > capU) { capU = nU; Un = jb_realloc(Un, sizeof(double) * nU); } if (nW > capW) { capW = nW; Wn = jb_realloc(Wn, sizeof(double) * nW); }
+    #define UF(i, j) U[(i) + (j) * (gx + 1)]
+    #define WF(i, j) W[(i) + (j) * gx]
+    for (int s = 0; s < ns; s++) {
+        for (int c = 0; c < gx * gz; c++) { H[c] += dt * V[c]; V[c] *= vs; }   /* 세로 빠르기 → 수면 (짧게 · 합 = V × 0.08) */
+        /* 운동량: 압력 (수면 기울기) + 이류 (위쪽 바람 방향) + 마찰 */
+        for (int j = 0; j < gz; j++) for (int i = 0; i <= gx; i++) { double u = UF(i, j); if (i == 0 || i == gx) { Un[i + j * (gx + 1)] = 0; continue; }
+            double wa = 0.25 * (WF(i - 1, j) + WF(i, j) + WF(i - 1, j + 1) + WF(i, j + 1));
+            double dux = u > 0 ? (u - UF(i - 1, j)) / cx : (UF(i + 1, j) - u) / cx, duz = wa > 0 ? (j > 0 ? (u - UF(i, j - 1)) / cz : 0) : (j < gz - 1 ? (UF(i, j + 1) - u) / cz : 0);
+            double nu = u - dt * (g * (H[i + j * gx] - H[i - 1 + j * gx]) / cx + u * dux + wa * duz); Un[i + j * (gx + 1)] = nu * fr; }
+        for (int j = 0; j <= gz; j++) for (int i = 0; i < gx; i++) { double w = WF(i, j); if (j == 0 || j == gz) { Wn[i + j * gx] = 0; continue; }
+            double ua = 0.25 * (UF(i, j - 1) + UF(i + 1, j - 1) + UF(i, j) + UF(i + 1, j));
+            double dwz = w > 0 ? (w - WF(i, j - 1)) / cz : (WF(i, j + 1) - w) / cz, dwx = ua > 0 ? (i > 0 ? (w - WF(i - 1, j)) / cx : 0) : (i < gx - 1 ? (WF(i + 1, j) - w) / cx : 0);
+            double nw = w - dt * (g * (H[i + j * gx] - H[i + (j - 1) * gx]) / cz + w * dwz + ua * dwx); Wn[i + j * gx] = nw * fr; }
+        memcpy(U, Un, sizeof(double) * nU); memcpy(W, Wn, sizeof(double) * nW);
+        /* 부피: 위쪽 바람 깊이로 흐름 (마른 칸에서는 나가지 않음) */
+        for (int j = 0; j < gz; j++) for (int i = 0; i < gx; i++) { int c = i + j * gx; double D = fmax(0, dep + H[c]);
+            double ul = UF(i, j), ur = UF(i + 1, j), wb = WF(i, j), wf = WF(i, j + 1);
+            double fl = ul * (ul > 0 ? (i > 0 ? fmax(0, dep + H[c - 1]) : 0) : D), frx = ur * (ur > 0 ? D : (i < gx - 1 ? fmax(0, dep + H[c + 1]) : 0));
+            double fb = wb * (wb > 0 ? (j > 0 ? fmax(0, dep + H[c - gx]) : 0) : D), ff = wf * (wf > 0 ? D : (j < gz - 1 ? fmax(0, dep + H[c + gx]) : 0));
+            F->hn[c] = H[c] - dt * ((frx - fl) / cx + (ff - fb) / cz); }
+        memcpy(H, F->hn, sizeof(double) * gx * gz);
+    }
+    #undef UF
+    #undef WF
+}
+static void flhWave(Flu *F, double h) {
+    if (F->su && F->sw && !getenv("JDH_OLDWAVE2")) { flhSWE(F, h); return; }   /* 파동 방정식 (얕은 물: 빠르기 √(g × 깊이)) · 가장자리 = 벽 (되튐) · 부피 그대로 · 점성만큼 잦아듦 */
     int gx = F->gx, gz = F->gz; double g = BOX_G * fabs(boxGrav), dep = fmax(0.005, F->vol / (F->fw * F->fd)), c2 = g * dep, dm = fmin(F->cx, F->cz);
     int ns = (int)ceil(sqrt(c2) * h / (0.45 * dm)); if (ns < 1) ns = 1; if (ns > 8) { ns = 8; double cm = 0.45 * dm * ns / h; c2 = cm * cm; }
     double dt = h / ns, damp = exp(-dt * (0.25 + 6 * F->visc)), kx = c2 * dt / (F->cx * F->cx), kz = c2 * dt / (F->cz * F->cz), kv = 0.03 * (1 + 3 * F->visc), *H = F->hh, *V = F->hv;
