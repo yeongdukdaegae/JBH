@@ -3562,6 +3562,13 @@ static void frPressure(void) {
     { static int ls = -1; static double lr; if (ls < 0) ls = getenv("JDH_LATESKIP") == NULL;   /* (사용자: 「다시 162 권으로 회귀」) 기본 끔 · JDH_LATESKIP=1 = 켬 */ int late = dt > per * 1.08 && dt < 1000; lr = lr * 0.97 + (late ? 0.03 : 0);   /* 늘 늦는 PC (느린 GPU · HTML) 는 건너뛰지 않음 — 안 그러면 지형이 영영 안 올라감 */
       if (!ls && late && lr < 0.3) FR_LATE = 2; else if (FR_LATE) FR_LATE--; }
 }
+static void cbRun(void *x, int a, int b) {   /* 동굴 가림 광선 (일꾼 스레드) — 물체 자리 · 모델 반지름 (LOD 고르기 전 모델) · 결과를 SGcb · SGcf · SGce 에 */
+    struct { DrawList *dl; int *L; } *X = x;
+    for (int q = a; q < b; q++) { int i = X->L[q]; const Obj *o = X->dl->v[i]; const M3 *m = o->m3; const Model3 *md = m->model;
+        double P[3] = {o->pos[0], o->pos[1], m->z}, r = md->rad > 0 ? md->rad : 0, top[3] = {P[0], P[1] + r * fabs(o->scale[1]), P[2]};
+        int hid = cave_blocked(C3E, P) && cave_blocked(C3E, top);
+        SGcb[i] = (unsigned char)hid; SGcf[i] = TER_FRAME - (i & 3); SGce[i][0] = (float)C3E[0]; SGce[i][1] = (float)C3E[1]; SGce[i][2] = (float)C3E[2]; }
+}
 static void render3dIn(DrawList *dl) {
     if (!gfx_oje()) return;
     { if (LODB < 0) { const char *e = getenv("JDH_LODBUD"); LODB = e ? atol(e) : -2; } long bud = LODB == -2 ? (GLON ? 600000 : 150000) : LODB;   /* 개체 한도 (꼭짓점 · 지난 프레임) */
@@ -3627,6 +3634,18 @@ static void render3dIn(DrawList *dl) {
     if (capVIS < dl->n + 1) { capVIS = dl->n + 1024; VIS = jb_realloc(VIS, sizeof(int) * capVIS); }
     if (sgOn) { for (int i = 0; i < dl->n; i++) if (!SGskip[i]) VIS[nVIS++] = i; R3_OBJD += dl->n - nVIS; }
     else { for (int i = 0; i < dl->n; i++) VIS[i] = i; nVIS = dl->n; }
+    /* (0.10.1 · 사용자: 「최적화 더」) 동굴 · 터널 안: 붙박이 물체마다 바위 가림 광선 두 개 (가운데 · 꼭대기) — 다시 볼 차례인 것만 모아 일꾼 스레드로 한꺼번에 (결과는 같은 SGcb 에)
+     *   예전: 그리기 줄에서 하나씩 (달리는 기차가 터널에 들어가면 수백 개가 매 프레임) · JDH_NOCBPAR=1 = 예전 */
+    { static int off = -1; if (off < 0) off = getenv("JDH_NOCBPAR") != NULL;
+      if (!off && nCAVES && !noCC && CAVE_CAM && sgOn && NOCC_ == 0) {
+        static int *CBL; static int capCBL; int nCBL = 0; if (capCBL < nVIS + 1) { capCBL = nVIS + 1024; CBL = jb_realloc(CBL, sizeof(int) * capCBL); }
+        for (int vq = 0; vq < nVIS; vq++) { int i = VIS[vq]; if (i >= SGcap || !SGin[i] || SGdyn[i]) continue; const Obj *o = dl->v[i];
+            if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->m3->model->cave || o->alpha == 0) continue;
+            if (SGcf[i] > TER_FRAME - (SGcb[i] ? 8 : 4)) { double dx = C3E[0] - SGce[i][0], dy = C3E[1] - SGce[i][1], dz = C3E[2] - SGce[i][2], ex = o->pos[0] - C3E[0], ez = o->m3->z - C3E[2], tl = 0.25 + 0.005 * sqrt(ex * ex + ez * ez);
+                if (dx * dx + dy * dy + dz * dz < tl * tl) continue; }
+            CBL[nCBL++] = i; }
+        if (nCBL >= 32) { struct { DrawList *dl; int *L; } X = {dl, CBL}; jb_pfor(nCBL, cbRun, &X, 16); }
+      } }
     for (int vq = 0; vq < nVIS; vq++) { int i = VIS[vq];
         if (vq + 8 < nVIS) { const char *po = (const char *)dl->v[VIS[vq + 8]]; __builtin_prefetch(po); __builtin_prefetch(po + 64); __builtin_prefetch(po + offsetof(Obj, m3)); }   /* (0.10.1) 앞 물체 미리 읽기 */
         if (ctOn) { double t_ = perf_now(); CT_MS[ctC] += t_ - ctT; ctT = t_; } ctC = 0; T3_DF = 0;
