@@ -1,0 +1,8 @@
+Use jawbreaker call jaw;
+
+run{
+    loop [for (3)]{ print("A"); wait(500); }
+}
+run{
+    loop [for (3)]{ print("B"); wait(700); }
+}

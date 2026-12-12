@@ -1,0 +1,16 @@
+Use jawbreaker call jaw;
+
+var int call score = 7;
+var int call lv = 3;
+var int call hp = 40;
+
+run{
+    print("점수 " + score);
+    print("Lv." lv "  HP " hp * 2);
+    print("점수 %score%점");
+    print("진행 100%%");
+    var string call s = "Jaw";
+    s += "!";
+    print(s);
+    print("" + 3.5);
+}

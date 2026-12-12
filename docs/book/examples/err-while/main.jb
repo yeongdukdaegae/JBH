@@ -1,0 +1,5 @@
+Use jawbreaker call jaw;
+run{
+    var int call k = 0;
+    while [k < 3]{ k += 1; }
+}

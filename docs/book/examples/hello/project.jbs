@@ -1,0 +1,3 @@
+jbs 1
+name = hello
+main = main.jb

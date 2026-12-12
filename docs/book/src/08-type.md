@@ -2,24 +2,12 @@
 
 `Type` 으로 여러 값을 묶은 나만의 형식을 만듭니다 (0.10.1).
 
-```jb
-Type Vec{ var float call x; var float call y; }
+@@RUN type@@
 
-Type Monster{
-    var string call name = "slime";
-    var int call hp = 30;
-    var Vec call pos = Vec(1.5, 2);
-    var list call tags = ["a"];
-}
+- `var Monster call m;` 은 모든 필드가 기본값인 몬스터입니다.
+- `b = o;` 뒤 `b.hp = 1;` 을 해도 `o.hp` 는 75 그대로입니다. 타입은 값처럼 복사되기 때문입니다.
 
-run{
-    var Monster call o = Monster("orc", 80);   // 필드 차례대로 · 덜 주면 나머지는 기본값
-    o.hp = o.hp - 5;
-    o.pos.x = 10;
-    print("%o.name%");
-    print(o);          // Monster{name: "orc", hp: 75, …}
-}
-```
+> **팁** 타입이 값처럼 복사된다는 점은 여러 run 이 동시에 돌 때 특히 안전합니다. 각 run 이 자기 복사본을 고치므로 서로의 값을 덮어쓰지 않습니다.
 
 ## 규칙
 

@@ -4,18 +4,12 @@ run 에 이름을 붙이면 다른 run 에서 그 run 을 멈추거나 얼렸다
 
 ## 이름 붙이기
 
-```jb
-run call physics{
-    loop{ /* 물리 계산 */ wait(10); }
-}
+@@RUN runs@@
 
-run{
-    wait(3000);
-    freezeRun("physics");     // 그 자리에서 얼림 (wait 남은 시간도 멈춤)
-    wait(1000);
-    reviveRun("physics");     // 얼린 자리부터 이어서
-}
-```
+- `counter` 는 0.3 초마다 수를 셉니다. 0.7 초 뒤 다른 run 이 얼리면 그 자리에서 멈추고 (`runState` = 1), 1 초 뒤 되살리면 멈춘 다음 수부터 이어서 셉니다 (`runState` = 0).
+- 얼린 동안에는 `wait` 의 남은 시간도 멈춥니다.
+
+> **팁** 메뉴를 연 동안 게임 로직만 멈추고 싶을 때 `freezeRun` 이 편합니다. 처음부터 다시 시작해야 하는 일이라면 `breakRun` 으로 끝내고 새로 띄웁니다.
 
 | 명령 | 동작 |
 |---|---|

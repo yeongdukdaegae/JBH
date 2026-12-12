@@ -1,0 +1,1 @@
+✖ main.jb:3  string 값을 int 변수 'x' 에 넣을 수 없습니다

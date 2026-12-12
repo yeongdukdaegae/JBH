@@ -1,0 +1,3 @@
+keys=300:left:d,900:left:u
+at=1300
+size=960x540

@@ -2,20 +2,7 @@
 
 Jaw 코드 파일 (`.jb`) 의 맨 위 단계에는 네 가지만 올 수 있습니다: `Use` · `var` · `func` · `run`.
 
-```jb
-Use jawbreaker call jaw;          // 라이브러리를 별칭으로
-
-var int call score = 0;           // 파일 변수
-
-func int add(int a, int b){       // 함수
-    returnVal(a + b);
-}
-
-run{                              // 실행할 코드
-    score = add(1, 2);
-    print("점수 %score%");
-}
-```
+@@RUN skeleton@@
 
 ## Use — 라이브러리 켜기
 
@@ -34,14 +21,11 @@ dis.setDisplay();
 - `run` 을 여러 개 쓰면 **모두 동시에** 실행됩니다. 맨 위의 `var` 는 run 들이 함께 씁니다.
 - 한 run 에서 `terminate()` 를 부르거나 오류가 나면 프로그램 전체가 멈춥니다. 그 run 하나만 끝내려면 `terminateThis()` 를 씁니다.
 
-```jb
-run{
-    loop{ print("A"); wait(500); }
-}
-run{
-    loop{ print("B"); wait(700); }
-}
-```
+@@RUN tworuns@@
+
+두 run 이 동시에 돌기 때문에 A 와 B 가 기다리는 시간에 맞춰 번갈아 찍힙니다.
+
+> **팁** 맨 위의 `var` 는 모든 run 이 함께 씁니다. 두 run 이 같은 변수를 바꾼다면 `wait` 로 순서를 맞추거나, 한 run 만 그 변수를 바꾸게 나누십시오.
 
 run 에 이름을 붙이고 멈추거나 얼리는 방법, 코어를 지정하는 방법은 11 장 (run 제어와 코어) 에서 다룹니다.
 

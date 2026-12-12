@@ -5,7 +5,7 @@
 | 라이브러리 쓰기 | `Use DisPlayer call dis;` | `import` · `#include` |
 | 변수 | `var int call hp = 10;` | `int hp = 10;` · `let` · `const` |
 | 형식 | `int` `float` `string` `bit` `list` `compound` `matrix[행, 열]` `data` | `bool` · `array` |
-| 조건 | `if [hp > 0]{ … } else{ … }` | `if (hp > 0)` — 조건은 **대괄호** |
+| 조건 | `if [hp > 0]{ … } else{ … }` (기본 꼴) | `if (hp > 0)` 도 동작하지만 대괄호를 권함 |
 | 반복 | `loop [i < 10]{ }` · `loop [for (10)]{ }` · `loop{ }` · `loop for 1000{ }` | `while` · `for (…)` |
 | 값 바꾸기 | `k += 1;` · `k = k + 1;` | `k++` |
 | 반복 탈출 · 처음으로 | `break();` · `return();` | `break;` · `continue;` |

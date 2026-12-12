@@ -1,0 +1,14 @@
+Use jawbreaker call jaw;
+
+func compound hit(compound mon, int dmg){
+    mon[2] = mon[2] - dmg;
+    returnVal(mon);
+}
+
+run{
+    var compound call p = ["피카츄", 35];
+    hit(p, 10);
+    print(p);          // 그대로
+    p = hit(p, 10);
+    print(p);          // 바뀜
+}

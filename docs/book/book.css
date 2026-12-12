@@ -104,3 +104,20 @@ table.reftab td.note { color: var(--muted); font-size: 7.9pt; background: #fafbf
 .code .nf, .ic .nf { color: #1c1f24; font-weight: 700; }
 .code .nc, .ic .nc { color: #1f6f6b; }
 .code .o, .code .p, .ic .o, .ic .p { color: #4a505c; }
+
+/* 실행 결과 · 실행 화면 · 팁 */
+.console { margin: -3mm 0 5mm; break-inside: avoid; }
+.console .ctitle { font-family: 'NanumBarunGothic', sans-serif; font-size: 7.5pt; color: #9aa6b8; background: #1b2230;
+  padding: 1.2mm 4mm; border-radius: 3px 3px 0 0; letter-spacing: .08em; }
+.console pre { margin: 0; background: #11161f; color: #d9f2e6; padding: 3mm 4mm; border-radius: 0 0 3px 3px;
+  font-family: 'JetBrains Mono', 'NanumGothicCoding', monospace; font-size: 7.9pt; line-height: 1.55; white-space: pre-wrap; }
+figure.screen { margin: 3mm 0 6mm; break-inside: avoid; }
+figure.screen img { width: 100%; border-radius: 4px; border: 1px solid #c9cdd4; box-shadow: 0 1.5mm 3mm rgba(0,0,0,.18); display: block; }
+blockquote.tip, blockquote.warn { font-size: 9.2pt; break-inside: avoid; }
+blockquote.tip { border-left-color: #2f7d4f; background: #f1f8f3; }
+blockquote.warn { border-left-color: #b8571e; background: #fdf3ec; }
+blockquote .bl { display: inline-block; font-size: 8pt; color: #fff; padding: 0 2mm; border-radius: 2px; margin-right: 2mm; }
+blockquote.tip .bl { background: #2f7d4f; } blockquote.warn .bl { background: #b8571e; }
+
+pre.code.short { break-inside: avoid; }
+.console .ctitle { letter-spacing: .02em; }

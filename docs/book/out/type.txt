@@ -1,0 +1,5 @@
+Monster{name: "slime", hp: 30, pos: Vec{x: 1.5, y: 2}, tags: ["a"]}
+orc
+Monster{name: "orc", hp: 75, pos: Vec{x: 10, y: 2}, tags: ["a"]}
+75
+{"name":"orc","hp":75,"pos":{"x":10,"y":2},"tags":["a"]}

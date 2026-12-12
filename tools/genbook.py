@@ -60,7 +60,8 @@ def hl(code, lang='jb'):
         try: lx = get_lexer_by_name(lang)
         except Exception: lx = None
     body = highlight(code, lx, FMT) if lx else html.escape(code)
-    return '<pre class="code"><code>%s</code></pre>' % body.rstrip('\n')
+    short = ' short' if code.count('\n') < 28 else ''
+    return '<pre class="code%s"><code>%s</code></pre>' % (short, body.rstrip('\n'))
 def hl_inline(code):
     return '<code class="ic">%s</code>' % highlight(code, JAW, FMT).rstrip('\n')
 
@@ -72,10 +73,28 @@ def md(text, base):
     holes = []
     def keep(h):
         holes.append(h); return '\n\n@@HOLE%d@@\n\n' % (len(holes) - 1)
+    EXD = os.path.join(OUT, 'examples')
+    def ex_code(n): return '```jb\n' + read(os.path.join(EXD, n, 'main.jb')).rstrip('\n') + '\n```'
+    def console(arg):
+        n, _, label = arg.partition('|')
+        t = read(os.path.join(OUT, 'out', n + '.txt')).rstrip('\n')
+        title = ('검사 결과' if n.startswith('err-') else '실행 결과') + ((' · ' + html.escape(label)) if label else '')
+        return keep('<div class="console"><div class="ctitle">%s</div><pre>%s</pre></div>' % (title, html.escape(t)))
+    def screen(arg):
+        n, _, cap = arg.partition('|')
+        import base64
+        b64 = base64.b64encode(open(os.path.join(OUT, 'img', n + '.png'), 'rb').read()).decode()
+        return keep('<figure class="screen"><img src="data:image/png;base64,%s"><figcaption>실행 화면 · %s</figcaption></figure>' % (b64, html.escape(cap)))
+    text = re.sub(r'^@@RUN (\S+)@@\s*$', lambda m: ex_code(m.group(1)) + '\n\n@@CONSOLE ' + m.group(1) + '@@', text, flags=re.M)
+    text = re.sub(r'^@@CODE (\S+)@@\s*$', lambda m: ex_code(m.group(1)), text, flags=re.M)
+    text = re.sub(r'^@@FILE (\S+)@@\s*$', lambda m: read(os.path.join(EXD, m.group(1))).rstrip('\n'), text, flags=re.M)
     text = FENCE.sub(lambda m: keep(hl(m.group(2), m.group(1))), text)
+    text = re.sub(r'^@@CONSOLE (.+?)@@\s*$', lambda m: console(m.group(1)), text, flags=re.M)
+    text = re.sub(r'^@@SCREEN (.+?)@@\s*$', lambda m: screen(m.group(1)), text, flags=re.M)
     text = re.sub(r'^@@FIGURE (\S+)@@\s*$', lambda m: keep(FIGURES[m.group(1)]()), text, flags=re.M)
     out = markdown.markdown(text, extensions=['tables', 'attr_list'])
     out = re.sub(r'<p>@@HOLE(\d+)@@</p>', lambda m: holes[int(m.group(1))], out)
+    out = re.sub(r'<blockquote>\s*<p><strong>(팁|주의)</strong>', lambda m: '<blockquote class="%s"><p><strong class="bl">%s</strong>' % ('tip' if m.group(1) == '팁' else 'warn', m.group(1)), out)
     return out
 
 # ---------- 그림: 라이브러리 지도 (SVG) ----------

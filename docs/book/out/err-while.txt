@@ -1,0 +1,1 @@
+✖ main.jb:4  while 은 loop 로 바뀌었습니다 — 'loop [조건]{ }' 형태로 쓰세요

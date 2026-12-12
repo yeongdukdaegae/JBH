@@ -1,0 +1,10 @@
+counter 1
+counter 2
+counter 3
+얼림 · 상태 1
+되살림 · 상태 0
+counter 4
+counter 5
+counter 6
+counter 7
+counter 8

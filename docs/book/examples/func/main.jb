@@ -1,0 +1,25 @@
+Use jawbreaker call jaw;
+
+func hello(string who){
+    print("안녕, " + who);
+}
+
+func int add(int a, int b){
+    returnVal(a + b);
+}
+
+func float dbl(float x){ returnVal(x * 2); }
+func float twice(func(float) float g, float x){ returnVal(g(g(x))); }
+
+run{
+    hello("Jaw");
+    var int call s = add(1, 2);
+    print(s);
+    print(add(3, 4) * 2);
+
+    var func(float) float call f = dbl;
+    print(f(3));
+    print(twice(dbl, 3));
+    var func(float) float call tri = func(float x) float { returnVal(x * 3); };
+    print(tri(2));
+}

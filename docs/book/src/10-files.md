@@ -17,30 +17,29 @@
 
 `lib/` 폴더에 `.jbl` 파일을 두고, 맨 위에 `Lib id 이름;` 을 씁니다. 라이브러리에는 `var` 와 `func` 만 둡니다.
 
-```jb
-// lib/greet.jbl
-Lib id greet parent base;
-
-func hello(string who){
-    print("안녕, " + who);
-}
-
-func int add(int a, int b){
-    returnVal(a + b);
-}
-```
+`lib/base.jbl`
 
 ```jb
-// main.jb
-Use greet call g;
-
-run{
-    g.hello("x");
-    var int call s = g.add(1, 2);
-}
+@@FILE lib-demo/lib/base.jbl@@
 ```
 
-- `parent base` 는 선택입니다. 부모 라이브러리의 함수와 변수를 그대로 물려받습니다.
+`lib/greet.jbl`
+
+```jb
+@@FILE lib-demo/lib/greet.jbl@@
+```
+
+`main.jb`
+
+```jb
+@@FILE lib-demo/main.jb@@
+```
+
+@@CONSOLE lib-demo@@
+
+- `parent base` 는 선택입니다. 부모 라이브러리의 함수와 변수를 그대로 물려받습니다. 그래서 `greet` 를 `g` 로 불러와도 부모 `base` 의 `shout` 를 `g.shout(…)` 으로 부를 수 있습니다.
+
+> **팁** 공통 함수를 부모 라이브러리에 두고, 기능별 라이브러리가 그것을 물려받게 나누면 파일이 많아져도 같은 코드를 되풀이하지 않습니다.
 
 ## 오브젝트에 붙은 파일 (2D)
 

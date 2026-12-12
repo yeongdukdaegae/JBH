@@ -1,0 +1,9 @@
+Lib id greet parent base;
+
+func hello(string who){
+    print("안녕, " + who);
+}
+
+func int add(int a, int b){
+    returnVal(a + b);
+}

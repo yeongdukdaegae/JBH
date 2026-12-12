@@ -1,0 +1,23 @@
+Use jawbreaker call jaw;
+
+run{
+    print(sin(30));
+    print(sqrt(2));
+    print(round(2.6));
+    print(min(3, 8));
+    print(strLen("가나다"));
+    print(subStr("Jawbreaker", 4, 5));
+    print(toInt(" 42 ") + 1);
+    var list call a = splitStr("a,b,c", ",");
+    print(a);
+    var list call parts = ["a", 1];
+    print(joinStr(parts, "|"));
+
+    jaw.setJson("save", [3, "Lee", [10, 20]]);
+    jaw.genJson("save/s.json", "save");
+    var compound call sav;
+    if [jaw.fileExists("save/s.json")]{
+        jaw.loadJson("save/s.json", "sav");
+        print(sav[2]);
+    }
+}

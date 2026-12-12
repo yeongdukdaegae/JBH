@@ -1,0 +1,3 @@
+jbs 1
+name = boxes3d
+main = main.jb

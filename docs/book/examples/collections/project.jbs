@@ -1,0 +1,3 @@
+jbs 1
+name = collections
+main = main.jb

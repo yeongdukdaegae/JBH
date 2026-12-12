@@ -1,0 +1,19 @@
+Use jawbreaker call jaw;
+
+run call counter{
+    var int call k = 0;
+    loop [k < 8]{
+        k += 1;
+        print("counter %k%");
+        wait(300);
+    }
+}
+
+run{
+    wait(700);
+    freezeRun("counter");
+    print("얼림 · 상태 " + runState("counter"));
+    wait(1000);
+    reviveRun("counter");
+    print("되살림 · 상태 " + runState("counter"));
+}

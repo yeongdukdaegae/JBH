@@ -1,0 +1,12 @@
+Use jawbreaker call jaw;          // 라이브러리를 별칭으로
+
+var int call score = 0;           // 파일 변수
+
+func int add(int a, int b){       // 함수
+    returnVal(a + b);
+}
+
+run{                              // 실행할 코드
+    score = add(1, 2);
+    print("점수 %score%");
+}

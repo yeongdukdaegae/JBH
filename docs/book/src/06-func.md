@@ -2,21 +2,7 @@
 
 함수는 `func` 로 만듭니다. 값을 돌려주는 함수는 `func` 다음에 돌려줄 형식을 적고, `returnVal(값)` 으로 돌려줍니다.
 
-```jb
-func hello(string who){
-    print("안녕, " + who);
-}
-
-func int add(int a, int b){
-    returnVal(a + b);
-}
-
-run{
-    hello("Jaw");
-    var int call s = add(1, 2);
-    print(add(3, 4) * 2);
-}
-```
+@@RUN func@@
 
 - 돌려줄 형식에는 `int` · `float` · `string` · `bit` · `matrix[행, 열]` · `list` · `compound` · 타입이 올 수 있습니다.
 - `returnVal(값)` 없이 끝나면 그 형식의 기본값 (0 · "" · 빈 리스트 · 0 행렬) 을 돌려줍니다.
@@ -27,16 +13,11 @@ run{
 
 리스트 · compound · 행렬 · 타입을 넘기거나 돌려받을 때는 **복사** 됩니다. 함수 안에서 바꿔도 넘긴 변수는 그대로입니다.
 
-```jb
-func compound hit(compound mon, int dmg){
-    mon[2] = mon[2] - dmg;
-    returnVal(mon);
-}
-run{
-    var compound call p = ["피카츄", 35];
-    p = hit(p, 10);      // 돌려받은 값을 다시 넣어야 바뀜
-}
-```
+@@RUN copyarg@@
+
+첫 번째 `hit(p, 10);` 은 복사본만 바꾸고 버리므로 `p` 는 그대로입니다. 돌려받은 값을 `p = hit(p, 10);` 으로 다시 넣어야 바뀝니다.
+
+> **팁** 함수 안에서 바꾼 값을 밖에서도 쓰려면 "돌려받아 다시 넣기" 가 기본 꼴입니다. 여러 run 이 같은 값을 함께 써야 한다면 `public` 변수를 씁니다.
 
 ## 식 안의 함수는 기다리지 않음
 

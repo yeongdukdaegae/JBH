@@ -1,0 +1,24 @@
+Use jawbreaker call jaw;
+
+Type Vec{ var float call x; var float call y; }
+
+Type Monster{
+    var string call name = "slime";
+    var int call hp = 30;
+    var Vec call pos = Vec(1.5, 2);
+    var list call tags = ["a"];
+}
+
+run{
+    var Monster call m;
+    print(m);
+    var Monster call o = Monster("orc", 80);
+    o.hp = o.hp - 5;
+    o.pos.x = 10;
+    print("%o.name%");
+    print(o);
+    var Monster call b = o;
+    b.hp = 1;
+    print(o.hp);
+    print(toJson(o));
+}

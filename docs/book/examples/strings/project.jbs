@@ -1,0 +1,3 @@
+jbs 1
+name = strings
+main = main.jb

@@ -1,0 +1,9 @@
+Use jawbreaker call jaw;
+Use greet call g;
+
+run{
+    g.hello("x");
+    var int call s = g.add(1, 2);
+    print(s);
+    g.shout("부모 함수");
+}

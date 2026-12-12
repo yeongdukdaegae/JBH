@@ -1,0 +1,31 @@
+Use jawbreaker call jaw;
+
+var int call hp = 0;
+
+run{
+    if [hp > 0]{
+        print("살아 있음");
+    } else if [hp == 0]{
+        print("쓰러짐");
+    } else{
+        print("?");
+    }
+
+    var int call k = 0;
+    loop [k < 3]{
+        print(k);
+        k += 1;
+    }
+
+    loop [for (2)]{
+        print("두 번");
+    }
+
+    var int call n = 0;
+    loop{
+        n += 1;
+        if [n == 2]{ return(); }    // 2 는 건너뜀 (continue)
+        if [n > 4]{ break(); }      // 5 에서 끝
+        print("n = %n%");
+    }
+}
