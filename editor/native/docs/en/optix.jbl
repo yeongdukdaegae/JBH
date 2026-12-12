@@ -16,6 +16,7 @@
 //
 // ── Shadow rays ─────────────────────────
 //   opx.setRayTrace(true);        checks the path between a light and a surface with a ray; hidden places get no light from it (false = off · default off)
+//   opx.setPixeLight(true);      computes the sun and lights per pixel — light pools in the middle of big faces and sharp cone edges (GPU drawing glm.setGL · EXE · HTML · software drawing unchanged · with shadow rays on, lights stay per vertex · false = off · default off)
 //   · one ray per vertex toward each light (not per pixel · no reflections · no bounced light) — shadow edges are as soft as the vertex spacing
 //   · occluders: cave rock · terrain · objects (moving ones too)
 //   · optimisation: still objects go into a grid and results are cached · for moving objects the range they will sweep is reserved ahead, and only rays crossing it are rechecked each frame

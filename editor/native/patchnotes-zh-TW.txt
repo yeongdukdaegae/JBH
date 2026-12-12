@@ -1,3 +1,9 @@
+0.10.2
+新增
+· opx.setPixeLight(true) — 按像素計算太陽和 optix 光 (GPU 繪製 · EXE · HTML): 大地面中間的光斑 · 錐形邊緣清晰 · 有光時仍保持 GPU 常駐繪製 (最近的 16 個光) · 開啟陰影光線時這些光按頂點
+改進
+· Styler: 右鍵節點時其他節點透明度 0.9 · 滑鼠懸停不強調 · 該節點的箭頭用強調色加粗顯示在其他節點之上
+
 0.10.1
 新增
 · Terra (Use Terra call tra; · jook 的子庫) — 3D 地形：高度圖 (8 · 16 位) · 柏林雜訊 · 平地 · 用程式碼雕刻 (raise · flatten · smooth · setHeight) · tra.setTerrainLimit · heightAt · slopeAt · jook 的方塊 · 球能站在地形上並滾動

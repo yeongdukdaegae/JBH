@@ -1,3 +1,9 @@
+0.10.2
+Added
+· opx.setPixeLight(true) — the sun and optix lights per pixel (GPU drawing · EXE · HTML): light pools in the middle of big floors · sharp cone edges · GPU-resident drawing kept with lights (16 nearest) · with shadow rays on, those lights stay per vertex
+Improved
+· Styler: right-clicking a node dims the others to 0.9 transparency · no hover highlight · that node's arrows drawn on top, thick, in the accent colour
+
 0.10.1
 Added
 · Terra (Use Terra call tra; · sub-library of jook) — 3D terrain: height images (8 · 16 bit) · Perlin noise · flat ground · sculpting in code (raise · flatten · smooth · setHeight) · tra.setTerrainLimit · heightAt · slopeAt · jook boxes and balls stand and roll on terrain

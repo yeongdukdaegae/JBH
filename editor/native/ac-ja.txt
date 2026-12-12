@@ -566,3 +566,4 @@ Terra	caveAt	func	("id", [x, y, z]) → int	caveAt("$0", [0, 0, 0])	Terra · そ
 optix	setLight	builtin	([x, y, z], strength, color[, dir|"id", angle])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 光 (点光源 · 方向 + 角度 = スポット)
 optix	clearLights	builtin	()	clearLights();	optix · 光をすべて消す
 optix	setRayTrace	builtin	(bit)	setRayTrace(true);	optix · 影の光線 オン / オフ
+optix	setPixeLight	builtin	(bit)	setPixeLight(true);	optix · 画素ごとの光 オン / オフ

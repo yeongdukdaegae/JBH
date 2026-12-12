@@ -1,3 +1,9 @@
+0.10.2
+추가
+· opx.setPixeLight(true) — 해 · optix 빛을 화소마다 계산 (GPU 그리기 · EXE · HTML): 큰 바닥 한가운데의 빛 웅덩이 · 원뿔 경계가 또렷함 · 빛이 있어도 GPU 상주 그리기를 그대로 씀 (가까운 빛 16 개) · 그림자 광선을 켜면 그 빛은 꼭짓점
+개선
+· Styler: 노드 우클릭 때 다른 노드는 투명도 0.9 · 마우스를 올려도 강조하지 않음 · 그 노드의 화살표는 강조색 · 굵게 다른 노드 위에
+
 0.10.1
 추가
 · Terra (Use Terra call tra; · jook 의 하위 라이브러리) — 3D 지형: 높이 그림 (8 · 16 비트) · 펄린 잡음 · 평평한 땅 · 코드로 깎기 (raise · flatten · smooth · setHeight) · tra.setTerrainLimit · heightAt · slopeAt · jook 상자 · 공이 지형 위에 서고 굴러감

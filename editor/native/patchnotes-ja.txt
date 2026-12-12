@@ -1,3 +1,9 @@
+0.10.2
+追加
+· opx.setPixeLight(true) — 太陽と optix の光を画素ごとに計算 (GPU 描画 · EXE · HTML): 大きな床の真ん中の光だまり · 円錐の境目がくっきり · 光があっても GPU 常駐描画のまま (近い光 16 個) · 影の光線をオンにするとその光は頂点ごと
+改善
+· Styler: ノードを右クリックすると他のノードは透明度 0.9 · マウスを乗せても強調しない · そのノードの矢印は強調色で太く他のノードの上に
+
 0.10.1
 追加
 · Terra (Use Terra call tra; · jook のサブライブラリ) — 3D 地形: 高さ画像 (8 · 16 ビット) · パーリンノイズ · 平らな地面 · コードで削る (raise · flatten · smooth · setHeight) · tra.setTerrainLimit · heightAt · slopeAt · jook の箱 · 球が地形に立ち転がる
