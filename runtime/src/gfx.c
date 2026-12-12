@@ -4109,7 +4109,7 @@ static void flSplat(void *cx, int z0, int z1) {   /* 입자 → 장 (z 가 z0 ~ 
         const double *p = pS; int cz = (int)lround((p[2] - lo[2]) / cs); if (cz + Rc < z0 || cz - Rc >= z1) continue;
         int nn = nn0; double wgt = nn < 8 ? 1 + boost * ((8 - nn) / 8.0) * ((8 - nn) / 8.0) : 1;
         if (nn < FLU_SHEET) { double ws = 1 + FLU_SHEETK * (FLU_SHEET - nn) / (double)FLU_SHEET; if (ws > wgt) wgt = ws; }   /* 얇게 퍼진 물 (한두 겹): 장 값이 덩어리 겉면 값에 못 미쳐 구멍이 숭숭 → 이웃이 적을수록 조금 더 더함 */
-        if (ns > 1 || (nn0 < 12 && F->pour)) { static double kw = -1; if (kw < 0) { const char *e = getenv("JDH_T_W"); kw = e ? atof(e) : 0.45; } wgt = kw; }   /* (0.10.2 · 사용자: 「청양고추 모양」) 물줄기 점은 늘 같은 간격 (반 칸) · 같은 무게 → 굵기가 고름 (빠르기마다 무게를 바꾸면 위는 굵고 아래는 뾰족했음) */   /* 높이장 · 보이기만 방식의 물줄기는 이웃이 없어 (입자 사이를 밀지 않음) 조금 더 무겁게 */   /* 늘인 점마다 무게를 나눔 (빠를수록 가늘게 · 실제 물줄기처럼 아래로 갈수록 좁아짐) */
+        if (ns > 1 || (nn0 < 12 && F->pour)) { double vv2 = F->v ? sqrt(F->v[i * 3] * F->v[i * 3] + F->v[i * 3 + 1] * F->v[i * 3 + 1] + F->v[i * 3 + 2] * F->v[i * 3 + 2]) : 1; wgt = 0.35 * fmax(1.6, vv2); }   /* (0.10.2 · 「청양고추 모양」 · 「물에 닿으면 자연스러운 접합」) 물줄기 점은 늘 같은 간격 (반 칸) · 무게 ∝ 빠르기 (빠를수록 입자 사이가 벌어지므로 줄기 1 m 당 양이 고르게 — 예전엔 아래 끝이 등치면 아래로 떨어져 수면 위에서 끊겼음) */
         double D[3][16], iR = 1 / (Rs * Rs); int c0[3]; for (int a = 0; a < 3; a++) c0[a] = (int)lround((p[a] - lo[a]) / cs);
         for (int a = 0; a < 3; a++) for (int k = -Rc; k <= Rc; k++) { double d = lo[a] + (c0[a] + k) * cs - p[a]; D[a][k + Rc] = d * d * iR; }
         for (int z = -Rc; z <= Rc; z++) { int zz = c0[2] + z; if (zz < z0 || zz >= z1) continue; double qz = 1 - D[2][z + Rc]; if (qz <= 0) continue;
@@ -4187,7 +4187,7 @@ static void fluMesh(Flu *F) {   /* 입자 → 장 (격자) → 등치면 삼각�
           if (l2[0] < 1e29) { memcpy(lo, l2, sizeof lo); memcpy(hi, h2, sizeof hi); }
       } }
     md->liq = 1; md->liqY = (float)lo[1];
-    for (int a = 0; a < 3; a++) { lo[a] -= Rs + cs; hi[a] += Rs + cs; }
+    for (int a = 0; a < 3; a++) { double mg = Rs + cs + (getenv("JDH_FLUNOBLUR") ? 0 : 2 * FLU_BLUR * cs); lo[a] -= mg; hi[a] += mg; }   /* (0.10.2) 흐림 (이항 5 칸 × FLU_BLUR) 이 격자 밖을 0 으로 봐서 끝 (물줄기 아래 끝 · 튄 방울) 이 깎이던 것 — 그만큼 여유 */
     for (;;) { long tot = 1; for (int a = 0; a < 3; a++) { N[a] = (int)ceil((hi[a] - lo[a]) / cs) + 1; tot *= N[a]; } if (tot <= FLU_GMAX) break; cs *= 1.15; }
     long tot = (long)N[0] * N[1] * N[2]; if (tot > F->fcap) { F->fcap = (int)tot; F->fld = jb_realloc(F->fld, sizeof(float) * tot); }
     memset(F->fld, 0, sizeof(float) * tot);
@@ -4454,7 +4454,7 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
         }
         int gone = x[1] < -60; double mg = fmax(0.1, 2 * fmax(F->cx, F->cz));   /* (0.9.6b) 바닥 넓이 둘레 2 칸 (≥ 0.1) 도 안으로 (액체와 벽 사이 틈에 물방울이 고여 남던 것 → 가장자리 칸의 물이 됨) */
         if (!gone && F->nn[i] != 3 && x[0] >= F->fx0 - mg && x[0] <= F->fx0 + F->fw + mg && x[2] >= F->fz0 - mg && x[2] <= F->fz0 + F->fd + mg && v[1] <= 0) {
-            double S = F->emode == FM_HEIGHT ? F->y0 + flhS(F, x[0], x[2]) + F->hg : flhLevel(F);
+            double S = F->emode == FM_HEIGHT ? F->y0 + (getenv("JDH_OLDMERGE") ? flhS(F, x[0], x[2]) : fmin(flhS(F, x[0], x[2]), flhSmooth(F, F->hh, x[0], x[2]) + flhSmooth(F, F->hp, x[0], x[2]))) + F->hg : flhLevel(F);   /* (0.10.2) 그려진 수면 (매끈하게 한 것) 아래로 들어간 뒤에 합침 — 물줄기 끝이 수면 위에서 끊겨 보이던 것 */
             double vs = -v[1]; unsigned hs = (unsigned)i * 2654435761u ^ (unsigned)(F->tv * 977.0) * 40503u ^ (unsigned)F->n * 2246822519u; double u1 = (hs & 0xffff) / 65535.0, u2 = ((hs >> 16) & 0xffff) / 65535.0;
             if (x[1] <= S && F->emode == FM_HEIGHT && F->nn[i] != 1 && vs > 1.2 && u1 < fmin(0.55, (vs - 1.2) * 0.3) * (1 - 0.85 * fmin(1, F->visc)) * fmin(1, F->sp / 0.07)) {   /* (0.10.2) 튀는 몫은 입자 크기에 비례 (작은 세면대에서 2 cm 입자가 왕관처럼 튀면 물줄기 끝에 혹이 생겼음 · 실제 물방울은 mm) */   /* (0.9.6b) 물줄기가 수면을 세게 때림 → 일부는 물방울로 튀어 오름 (왕관처럼 바깥 · 위로 · 빠를수록 많이 · 끈적이면 적게) · 다시 떨어지면 물이 됨 (양 그대로) */
                 double an = u2 * 6.2832, out = vs * (0.18 + 0.22 * u1 / 0.55), up = vs * (0.22 + 0.28 * u2);
