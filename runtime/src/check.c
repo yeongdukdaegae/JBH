@@ -87,7 +87,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M12}},{"setMassCenter",2,{S_,M12}},{"setMass",2,{S_,F_}},{"push",2,{S_,M12}},{"setSpin",2,{S_,F_}},{NULL}};
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
-    {"break",0},{"return",0},{"returnVal",1,{A_}},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
+    {"break",0},{"return",0},{"returnVal",1,{A_}},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
     {NULL}};
@@ -125,6 +125,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
 int is_builtin_lib(const char *l) {
     return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID) || !strcmp(l, OPX_ID);
 }
+static int usesDis(Module *m) { for (int i = 0; m && i < m->nuses; i++) if (!strcmp(m->uses[i].lib, DIS_ID) || !strcmp(m->uses[i].lib, OJE_ID)) return 1; return 0; }   /* (0.10.1) "run.오브젝트" = 오브젝트가 있는 파일만 */
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
 int mod_uses_lib(Module *m, const char *lib) { for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, lib)) return 1; return 0; }
 
@@ -748,6 +749,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             for (int i = 0; i < 2; i++) { int t = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], t, TY_STRING)) E(e->args.v[i], "%s 의 %s 값은 문자열입니다 — 받은 형식: %s", e->name, i ? "둘째" : "첫째", tyTxt(t, e->args.v[i])); }
             e->peerQ = 1; return e->ty = TY_STRING;
         }
+        if (jaw && !strcmp(e->name, "runState")) {   /* (0.10.1) jaw.runState("id" · "id.오브젝트") → int */
+            if (e->args.n != 1) E(e, "'runState' 은(는) 값 1개 (\"id\" · 오브젝트 코드는 \"id.오브젝트 id\") 가 필요합니다 (받은 값: %d개)", e->args.n);
+            { int t = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], t, TY_STRING)) E(e->args.v[0], "runState 의 값은 문자열입니다 — 받은 형식: %s", tyTxt(t, e->args.v[0])); }
+            if (e->args.v[0]->k == N_STR && e->args.v[0]->str) { char id[160]; snprintf(id, sizeof id, "%s", e->args.v[0]->str); { char *d = strchr(id, '.'); if (d) { *d = 0; if (!usesDis(M)) E(e->args.v[0], "\"run.오브젝트\" 꼴은 오브젝트 코드의 run 을 고릅니다 — 이 파일에 Use DisPlayer (또는 obJector) 가 있어야 합니다"); } } int ok = 0;
+                for (int i = 0; i < P.ntasks && !ok; i++) { Module *tm = P.tasks[i]; for (int j = 0; j < tm->ast.n && !ok; j++) if (tm->ast.v[j]->k == N_RUN && !strcmp(rt_run_id(tm->ast.v[j], tm), id)) ok = 1; }
+                if (!ok) E(e->args.v[0], "\"%s\" 라는 id 의 run 이 없습니다 — run call 이름 { } 으로 이름을 붙이거나 jaw.runId() 로 자동 id 를 보십시오", id); }
+            e->isStrf = 1; return e->ty = TY_INT;
+        }
         const char *sig; int sr; int sn = strf_n(e->name, &sig, &sr);
         if (sn >= 0 && jaw) {
             if (e->args.n != sn) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, sn, e->args.n);
@@ -1088,6 +1097,11 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             sp = spec(BUILTINS, c->name);
             if (!sp) E(c, "jawbreaker 라이브러리에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(BUILTINS, "", 0));
             SETSPEC(sp, M_JAW);
+            if ((!strcmp(c->name, "breakRun") || !strcmp(c->name, "freezeRun") || !strcmp(c->name, "reviveRun")) && c->args.n == 1 && c->args.v[0] && c->args.v[0]->k == N_STR && c->args.v[0]->str) {   /* (0.10.1) 글자로 쓴 id 는 검사 때 확인 */
+                char id[160]; snprintf(id, sizeof id, "%s", c->args.v[0]->str); { char *d = strchr(id, '.'); if (d) { *d = 0; if (!usesDis(M)) E(c->args.v[0], "\"run.오브젝트\" 꼴은 오브젝트 코드의 run 을 고릅니다 — 이 파일에 Use DisPlayer (또는 obJector) 가 있어야 합니다"); } } int ok = 0;   /* "run.오브젝트" 는 run 부분만 */
+                for (int i = 0; i < P.ntasks && !ok; i++) { Module *tm = P.tasks[i]; for (int j = 0; j < tm->ast.n && !ok; j++) if (tm->ast.v[j]->k == N_RUN && !strcmp(rt_run_id(tm->ast.v[j], tm), id)) ok = 1; }
+                if (!ok) E(c->args.v[0], "\"%s\" 라는 id 의 run 이 없습니다 — run call 이름 { } 으로 이름을 붙이거나 jaw.runId() 로 자동 id 를 보십시오", id);
+            }
         } else if (!strcmp(al, OJE_ID)) {   /* obJector: 3D 명령 + DisPlayer 와 같은 이름의 명령 (2D 는 UI) */
             static const Spec OJE_ROT = {"rotateObj",3,{S_,A_,I_}};   /* 3D 모델: [x, y, z] 축마다 (rotateModel 과 같은 뜻) · UI (2D) 는 각도 — 실행 때 오브젝트로 가름 */
             static const Spec OJE_ROT4 = {"rotateObj",4,{S_,S_,F_,I_}};   /* (0.9.3) oje.rotateObj("id", "축", 각도, 이징) for ms; — 3D 모델 · 축 하나 · 이징 0 ~ 6 (moveEase 와 같음 · 0 = 없음) */
@@ -2019,6 +2033,11 @@ void jb_build(void) {
     for (int i = 0; i < P.ntasks; i++) {   /* jaw.extends 가 돌고 도는지 */
         Module *m = P.tasks[i]; int k = 0;
         for (Module *a = m->ext; a && k < 64; a = a->ext, k++) if (a == m) jb_fail(m->file, m->extLine, "jaw.extends 가 돌고 돕니다 (부모를 따라가면 이 파일 '%s' 로 돌아옴)", m->file);
+    }
+    for (int i = 0; i < P.ntasks; i++) {   /* (0.10.1) run call 이름 — 한 파일 안에서는 겹치지 않게 (다른 파일끼리는 같은 이름 = 함께 멈춤 · 얼림) */
+        Module *m = P.tasks[i];
+        for (int a = 0; a < m->ast.n; a++) { Node *x = m->ast.v[a]; if (x->k != N_RUN || !x->name) continue;
+            for (int b = 0; b < a; b++) { Node *y = m->ast.v[b]; if (y->k == N_RUN && y->name && !strcmp(y->name, x->name)) jb_fail(m->file, x->line, "run 이름 '%s' 은(는) 이 파일 %d번째 줄에서 이미 썼습니다", x->name, y->line); } }
     }
     recCollect();   /* (0.10.1) Type — public 변수 · 함수 표보다 먼저 */
     for (int i = 0; i < P.ntasks; i++) {   /* .jb 의 func — 메서드를 다른 파일에서 찾으므로 검사 전에 모두 모음 */

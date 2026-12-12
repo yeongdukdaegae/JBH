@@ -25,7 +25,9 @@ void rt_frame_signal(void); void rt_frame_settle(double maxMs);
 extern volatile long RT_FRAME;       /* 화면 프레임 번호 (fN) */
 
 /* ---------- 실행 ---------- */
-typedef struct Tk { volatile int dead, paused; } Tk;
+typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; } Tk;   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (0.10.1 · jaw.breakRun · freezeRun · reviveRun) */
+static inline int tk_dead(const Tk *t) { for (; t; t = t->up) if (t->dead) return 1; return 0; }
+static inline int tk_paused(const Tk *t) { for (; t; t = t->up) if (t->paused) return 1; return 0; }
 typedef struct Slot { const char *name; int ty; int dims[2]; Value v; } Slot;
 typedef struct Dc { int n; } Dc;
 typedef struct Env {
@@ -82,6 +84,10 @@ static inline Slot *slot_of(Info *info, const char *name, Env *env, Node *n) {
 }
 /* 밖의 프로그램 (백엔드) — peer.c */
 int peer_stmt(Node *c, Env *env, int *st);
+Env *rt_run_env(Env *parent, Node *run, Module *m);   /* (0.10.1) run{ } 하나의 환경 — 제 Tk (바깥에 이어짐) · id 등록 */
+int rt_run_ctl(const char *id, int op);
+int runDisOk(const char *file);   /* 그 파일이 DisPlayer · obJector 를 씀 ("run.오브젝트" 꼴) */   /* 0 break · 1 freeze · 2 revive · 3 상태 (0 돎 · 1 얼림 · 2 끝남) → 0 ~ 2 이 바꾼 run 수 · (-1 = 그런 run 이 없음) · id = "run" (일반 코드의 run) · "run.오브젝트" (그 오브젝트에 귀속된 run · 첫 점에서 나눔) */
+const char *rt_run_self(Env *env);                    /* 지금 run 의 id ("" = run 밖) */
 void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);

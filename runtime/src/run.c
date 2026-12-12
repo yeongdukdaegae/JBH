@@ -878,6 +878,14 @@ Value ev(Node *e, Env *env) {
             if (v.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, v); v = l; }
             v.u.l->comp = 1; return v;
         }
+        if (e->isStrf && !strcmp(e->name, "runId")) return v_str(rt_run_self(env));   /* (0.10.1) 지금 run 의 id */
+        if (e->isStrf && !strcmp(e->name, "runState")) {   /* (0.10.1) jaw.runState("id" · "id.오브젝트") — 0 돎 · 1 얼림 · 2 끝남 (끊김 · 끝까지 감 · 아직 시작 안 함) */
+            char *id = evs(e->args.v[0], env);
+            if (strchr(id, '.') && !runDisOk(e->file)) { free(id); RT(e, "runState: \"run.오브젝트\" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다"); }
+            int r = rt_run_ctl(id, 3);
+            if (r < 0) { char sh[80]; snprintf(sh, sizeof sh, "%.70s", id); free(id); RT(e, "runState: \"%s\" 라는 id 의 run 이 없습니다", sh); }
+            free(id); return v_num(r);
+        }
         if (e->isStrf && !strcmp(e->name, "randomToken")) {
             double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1024)) RT(e, "randomToken 의 글자 수는 1 ~ 1024 입니다 (받은 값: %d)", (int)n);
             return v_strown(jb_rand_token((int)n));
@@ -1046,14 +1054,14 @@ static void dbgPause(Node *st, Env *env) {
 }
 /* 문장마다 먼저 — 멈춤 (terminateThis) · 일시 정지 · 귀속 오브젝트의 차례 (컴파일된 몸통도 같은 것을 부름 · jbc_gate) */
 static inline int seqGate(Env *env) {
-    if (env->tk && env->tk->dead) return S_DEAD;
-    if (env->tk && env->tk->paused) {
-        while (env->tk->paused && !env->tk->dead) rt_wait_frame();
-        if (env->tk->dead) return S_DEAD;
+    if (env->tk && tk_dead(env->tk)) return S_DEAD;
+    if (env->tk && tk_paused(env->tk)) {   /* 팝업 장면 · jaw.freezeRun */
+        while (tk_paused(env->tk) && !tk_dead(env->tk)) rt_wait_frame();
+        if (tk_dead(env->tk)) return S_DEAD;
     }
     if (RT_PAUSE && C.sync == 0) {   /* 일시 정지 — 다른 run · 화면은 그대로 (GIL 을 놓고 기다림) */
-        while (RT_PAUSE && !(env->tk && env->tk->dead)) rt_wait_frame();
-        if (env->tk && env->tk->dead) return S_DEAD;
+        while (RT_PAUSE && !(env->tk && tk_dead(env->tk))) rt_wait_frame();
+        if (env->tk && tk_dead(env->tk)) return S_DEAD;
     }
     if (C.sync == 0 && env_self(env)) { int g = gfx_seq_gate(env); if (g != S_OK) return g; }
     return S_OK;
@@ -1478,6 +1486,7 @@ static void runThread(void *a) {
 /* run{ } 몸통을 이 스레드에서 끝까지 — sendto 면 그 파일로 넘어감 */
 int rt_run_body_thread(NodeList *body, Env *env) {
     int r = seq(body, 0, env);
+    if (env && env->tk && env->tk->runId) env->tk->ended = 1;   /* (0.10.1) jaw.runState = 2 */
     if (r == S_SEND) {
         const char *p = C.send;
         rt_sys("→ sendto %s", p);
@@ -1493,6 +1502,50 @@ void rt_module_vars(Module *m, Env *env) {
 }
 static void extThread(void *a) { RunArg r = *(RunArg *)a; free(a); C.selfNow = env_self(r.env); rt_run_body_thread(r.body, r.env); }
 static void spawnRun(NodeList *body, Env *env) { RunArg *a = jb_alloc(sizeof *a); a->body = body; a->env = env; rt_spawn_now(runThread, a); }
+/* ---- (0.10.1) run 의 id · jaw.breakRun · freezeRun · reviveRun ----
+ *   run call 이름 { } = 그 이름 · 이름이 없으면 파일 경로 (프로젝트 기준) + 그 파일에서 몇 번째 run 인지로 만든 고정 16진수 16자리 (xxxx-xxxx-xxxx-xxxx · 실행할 때마다 같음)
+ *   run 마다 제 Tk (up = 바깥 파일 · 오브젝트 · deBug 의 Tk) — 같은 id 의 run 이 여럿 (복제한 오브젝트 · setup 을 두 번) 이면 모두 */
+typedef struct { const char *id; Tk *tk; Env *env; } RunReg;   /* env = 그 run 의 환경 (귀속은 실행 중에도 바뀜 — dis.BelongObj — 그래서 오브젝트는 그때그때 env_self) */
+static RunReg *RUNS; static int NRUNS, CAPRUNS;
+const char *rt_run_id(Node *run, Module *m) {
+    if (run->name) return run->name;
+    if (!run->str) {
+        int k = 0; for (int i = 0; i < m->ast.n && m->ast.v[i] != run; i++) if (m->ast.v[i]->k == N_RUN) k++;
+        unsigned long long h = 0xcbf29ce484222325ULL;   /* FNV-1a 64 (Lite 와 같은 값) */ const char *f = m->file ? m->file : "";
+        for (const unsigned char *q = (const unsigned char *)f; *q; q++) { h ^= *q == '\\' ? '/' : *q; h *= 0x100000001b3ULL; }
+        char ks[24]; snprintf(ks, sizeof ks, "#%d", k); for (const unsigned char *q = (const unsigned char *)ks; *q; q++) { h ^= *q; h *= 0x100000001b3ULL; }
+        char o[24]; snprintf(o, sizeof o, "%04llx-%04llx-%04llx-%04llx", (h >> 48) & 0xffff, (h >> 32) & 0xffff, (h >> 16) & 0xffff, h & 0xffff);
+        run->str = jb_strdup(o);
+    }
+    return run->str;
+}
+Env *rt_run_env(Env *parent, Node *run, Module *m) {
+    Env *renv = env_new(parent); renv->dc = jb_calloc(sizeof(Dc));
+    Tk *t = jb_calloc(sizeof(Tk)); t->up = parent ? parent->tk : NULL; t->runId = jb_in(rt_run_id(run, m)); renv->tk = t;
+    int w = 0; for (int i = 0; i < NRUNS; i++) if (!tk_dead(RUNS[i].tk)) RUNS[w++] = RUNS[i]; NRUNS = w;   /* 멈춘 run (제 것 · 바깥 오브젝트 · 파일이 멈춤) 은 목록에서 뺌 */
+    if (NRUNS == CAPRUNS) { CAPRUNS = CAPRUNS ? CAPRUNS * 2 : 16; RUNS = jb_realloc(RUNS, sizeof(RunReg) * CAPRUNS); }
+    RUNS[NRUNS].id = t->runId; RUNS[NRUNS].tk = t; RUNS[NRUNS].env = renv; NRUNS++;
+    return renv;
+}
+static int runKnown(const char *id) {   /* 프로젝트의 run 중 그 id 가 있는지 (이름 · 자동 id) */
+    for (int i = 0; i < P.ntasks; i++) { Module *m = P.tasks[i]; for (int j = 0; j < m->ast.n; j++) if (m->ast.v[j]->k == N_RUN && !strcmp(rt_run_id(m->ast.v[j], m), id)) return 1; }
+    return 0;
+}
+int runDisOk(const char *file) {   /* 그 파일이 DisPlayer · obJector 를 씀 (오브젝트가 있는 코드) — 라이브러리 · 모르면 막지 않음 */
+    Module *m = file ? task_by_path(file) : NULL; if (!m) return 1;
+    for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, "DisPlayer") || !strcmp(m->uses[i].lib, "obJector")) return 1;
+    return 0;
+}
+int rt_run_ctl(const char *full, int op) {   /* full = "run" (일반 코드) · "run.오브젝트" (오브젝트 코드 · run id 에는 점이 없으므로 첫 점에서 나눔) */
+    char id[160]; snprintf(id, sizeof id, "%s", full); char *dot = strchr(id, '.'); const char *obj = NULL; if (dot) { *dot = 0; obj = dot + 1; }
+    int n = 0, st = 2;
+    for (int i = 0; i < NRUNS; i++) { Tk *t = RUNS[i].tk; const char *so = env_self(RUNS[i].env); if (strcmp(RUNS[i].id, id) || tk_dead(t) || (obj ? (!so || strcmp(so, obj)) : so != NULL)) continue;
+        if (op == 3) { if (!t->ended) { int s = tk_paused(t) ? 1 : 0; if (s < st) st = s; } continue; }   /* 여럿이면 하나라도 돌면 0 · 다 얼었으면 1 */
+        if (op == 0) t->dead = 1; else t->paused = op == 1; n++; }
+    if (!runKnown(id)) return -1;
+    return op == 3 ? st : n;
+}
+const char *rt_run_self(Env *env) { for (Tk *t = env ? env->tk : NULL; t; t = t->up) if (t->runId) return t->runId; return ""; }
 /* 파일 최상위 var 를 만들고 run{ } 들을 차례로 시작 (각 run 은 첫 기다림까지 바로 실행 — 편집기와 같음) */
 int rt_run_task_here(const char *path) {
     Module *m = task_by_path(path);
@@ -1500,7 +1553,7 @@ int rt_run_task_here(const char *path) {
     rt_module_vars(m, env);
     for (int i = 0; i < m->ast.n; i++) {
         Node *r = m->ast.v[i]; if (r->k != N_RUN) continue;
-        Env *renv = env_new(env); env_add_run(env, renv); renv->dc = jb_calloc(sizeof(Dc));
+        Env *renv = rt_run_env(env, r, m); env_add_run(env, renv);
         spawnRun(&r->body, renv);
     }
     return S_OK;
@@ -1539,7 +1592,7 @@ static void debugThread(void *a) {   /* 파일 최상위 var 를 만들고 (오�
     JB_CATCH = NULL;
     for (int i = 0; i < m->ast.n; i++) {
         Node *rn = m->ast.v[i]; if (rn->k != N_RUN) continue;
-        Env *renv = env_new(env); renv->tk = x.d->tk; env_add_run(env, renv); renv->dc = jb_calloc(sizeof(Dc));
+        Env *renv = rt_run_env(env, rn, m); env_add_run(env, renv);
         DbgRun *ra = jb_alloc(sizeof *ra); ra->body = &rn->body; ra->env = renv; ra->d = x.d; x.d->running++;
         rt_spawn_now(debugRun, ra);
     }
@@ -1564,7 +1617,7 @@ static void debugThread(void *a) {
     co_catch(NULL, NULL);
     for (int i = 0; i < m->ast.n; i++) {
         Node *rn = m->ast.v[i]; if (rn->k != N_RUN) continue;
-        Env *renv = env_new(env); renv->tk = x->d->tk; env_add_run(env, renv); renv->dc = jb_calloc(sizeof(Dc));
+        Env *renv = rt_run_env(env, rn, m); env_add_run(env, renv);
         DbgRun *ra = jb_alloc(sizeof *ra); ra->body = &rn->body; ra->env = renv; ra->d = x->d; x->d->running++;
         rt_spawn_now(debugRun, ra);
     }
@@ -1596,7 +1649,7 @@ void rt_setup_task(const char *path) { SetupArg *a = jb_alloc(sizeof *a); a->pat
 int rt_wait_until(int (*pred)(void *), void *ud, Env *env, int countFrozen) {
     (void)countFrozen;
     while (!pred(ud)) {
-        if (env && env->tk && env->tk->dead) return S_DEAD;
+        if (env && env->tk && tk_dead(env->tk)) return S_DEAD;
         rt_wait_tick();
     }
     return S_OK;
@@ -1684,7 +1737,7 @@ static int doSleep(double ms, Env *env, Node *c) {
     double end = perf_now() + (ms > 0 ? (double)i32(ms) : 0), last = perf_now(); int waited = 0;
     if (ms > 0 && (double)i32(ms) < 0) end = perf_now();
     for (;;) {
-        if (env->tk && env->tk->dead) return S_DEAD;
+        if (env->tk && tk_dead(env->tk)) return S_DEAD;
         double now = perf_now(); if (rt_frozen_env(env->tk, env)) end += now - last; last = now;
         double rem = end - perf_now(); if (rem <= 0 && waited) break;
         double w = rem < 0 ? 0 : rem > 50 ? 50 : rem; if (w < SLEEP_MIN) w = SLEEP_MIN;
@@ -1932,12 +1985,19 @@ int jaw_call(Node *c, Env *env) {
         rt_debug_task(c->taskPath, jb_in(c->saveAs->str));
         return S_OK;
     }
+    if (!strcmp(n, "breakRun") || !strcmp(n, "freezeRun") || !strcmp(n, "reviveRun")) {   /* (0.10.1) jaw.breakRun("id") 멈춤 · freezeRun 얼림 · reviveRun 되살림 (얼린 것만 · 멈춘 run 은 되살리지 않음) */
+        char *id = evs(c->args.v[0], env);
+        if (strchr(id, '.') && !runDisOk(c->file)) { free(id); RT(c, "%s: \"run.오브젝트\" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다", n); }
+        int r = rt_run_ctl(id, n[0] == 'b' ? 0 : n[0] == 'f' ? 1 : 2);
+        if (r < 0) { char sh[80]; snprintf(sh, sizeof sh, "%.70s", id); free(id); RT(c, "%s: \"%s\" 라는 id 의 run 이 없습니다 (run call 이름 { } 또는 jaw.runId())", n, sh); }
+        free(id); return S_OK;
+    }
     if (!strcmp(n, "termDebug")) { char *id = evs(c->args.v[0], env); rt_debug_term(jb_in(id)); free(id); return S_OK; }
     if (!strcmp(n, "extends")) {   /* jaw.extends("부모.jb"); — run{ } 맨 위 · 부모 파일의 run{ } 들도 이 파일 (이 오브젝트) 의 변수 위에서 시작 (변수 · 함수는 검사 · 시작 때 이미 물려받음) */
         Module *pm = task_by_path(c->taskPath); Env *root = envRoot(env);
         for (int i = 0; i < pm->ast.n; i++) {
             Node *rn = pm->ast.v[i]; if (rn->k != N_RUN) continue;
-            Env *renv = env_new(root); env_add_run(root, renv); renv->dc = jb_calloc(sizeof(Dc));
+            Env *renv = rt_run_env(root, rn, pm); env_add_run(root, renv);
             RunArg *a = jb_alloc(sizeof *a); a->body = &rn->body; a->env = renv; rt_spawn_now(extThread, a);
         }
         return S_OK;

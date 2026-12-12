@@ -24,6 +24,8 @@
 //   run{ ... }                   要运行的代码写在 run 里! 写多个则全部同时运行
 //   run setCore(n){ ... }        将此 run 固定在第 n 号核心 (从 0 开始) 上运行 — 超出电脑核心范围时记录日志并自动分配 · HTML · Lite 不固定 (普通 run)
 //   run setMultiCore([a, b, …]){ ... }  此 run 只在所选核心中运行 — 超出电脑核心范围或不是数字的编号会记录日志并剔除 · 一个不剩或列表中有 -1 则自动
+//   run call 名称{ ... }         给此 run 命名 (id) — 用于 jaw.breakRun · freezeRun · reviveRun · runState (与 setCore 一起: run call 名称 setCore(n){ … })
+//                                · 没有名称时: 由文件路径 + 第几个 run 生成的固定 id xxxx-xxxx-xxxx-xxxx (每次相同 · jaw.runId())
 //   run setVirtualCore(k){ ... }  将此 run 注册到虚拟核心 k — 按 jaw.setCoreShare 第 k 个份额轮流获得执行 (份额外的编号 = 记录日志 + 不注册) · 未设份额则自动 (平均轮流) · HTML · Lite 为普通 run
 //                                (顶层的 var 是共享的 · 用 wait 调整顺序 ·
 //                                 一个 run 中出现 terminate/错误时全部停止)
@@ -59,6 +61,13 @@
 //                         · 错误留在 id 中: id.bugOn (出错为 1) · id.bugMsg (错误信息) · id.bugLine (行) · id.bugFile (文件) · id.running (运行中为 1)
 //                         · 日志中显示 ⚠ 调试 'id' — 文件:行 · id 是由字母 · 数字 · _ 组成的名称 · 用同一 id 再次运行会停止之前的
 //   termDebug("id")       停止用 deBug 启动的文件并删除该项 (之后 id.… 为 0 · "")
+//   breakRun("id")        停止该 id 的 run (在下一条语句结束 · 不再运行)
+//   freezeRun("id")       冻结该 id 的 run (原地停止 · wait 剩余时间也停止)
+//   reviveRun("id")       恢复冻结的 run (从冻结处继续 · 已停止的 run 不会恢复)
+//                         · "id" = 普通代码的 run · "id.对象" = 归属于该对象的 run (仅限有 Use DisPlayer 的文件)
+//                         · 多个 run 同一 id 时全部 · 冻结自己后需要其他 run 来恢复
+//   runState("id")        值: 0 运行中 · 1 冻结 · 2 结束 (被停止 · 运行到底)
+//   runId()               值: 当前 run 的 id (run call 名称 · 否则为固定十六进制)
 //   throw("消息")         故意产生错误 — 在 deBug 启动的文件中则留在该 id，否则像普通错误一样停止
 //   goTo(行)              跳到该行的语句并从那里继续 (行号是编辑器左侧的数字)
 //                         · 只能跳到当前块或其外层块中的语句 (例如跳出 loop 回到前面)

@@ -46,6 +46,8 @@ jawbreaker	base64	func	(s) → string	base64($0)	UTF-8 → base64
 jawbreaker	fromBase64	func	(s) → string	fromBase64($0)	base64 → 文字列 (誤りか文字でなければ "")
 jawbreaker	sha256Str	func	(s) → string	sha256Str($0)	SHA-256 (16 進数 64 文字)
 jawbreaker	randomToken	func	(n) → string	randomToken($0)	安全な乱数で作る 16 進数 n 文字 (1 ~ 1024)
+jawbreaker	runId	func	() → string	runId()	今の run の id (run call の名前 · なければ固定の16進数 xxxx-xxxx-xxxx-xxxx)
+jawbreaker	runState	func	("id") → int	runState("$0")	run の状態: 0 実行中 · 1 凍結 · 2 終了 ("id.オブジェクト" = そのオブジェクトの run)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 現在の年 (2026 など)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 現在の月 (1 ~ 12)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · 今日の日 (1 ~ 31)
@@ -74,6 +76,9 @@ jawbreaker	setup	builtin	(string パス)	setup("$0");	jawbreaker · .jb ファ�
 jawbreaker	extends	builtin	(string 부모.jb)	extends("$0");	jawbreaker · run{ } の先頭 (最初の行) に · 親ファイルの変数 · 関数 · run{ } を受け継ぐ (同じ名前の func は自分のもの)
 jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · .jb ファイルを同時に実行 · エラーでも止まらず id.bugOn · bugMsg · bugLine · bugFile に残す
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · deBug で起動したファイルを止めて項目を消す
+jawbreaker	breakRun	builtin	("id")	breakRun("$0");	jawbreaker · その id の run を止める (再び動かない · "id.オブジェクト" = そのオブジェクトの run)
+jawbreaker	freezeRun	builtin	("id")	freezeRun("$0");	jawbreaker · その id の run を凍結 (その場で停止 · wait の時間も止まる · reviveRun で続き)
+jawbreaker	reviveRun	builtin	("id")	reviveRun("$0");	jawbreaker · 凍結した run を再開 (凍結した所から続き)
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · わざとエラーを出す (deBug で起動したファイルならその id に残る)
 jawbreaker	timeSetUtc	builtin	(時間)	timeSetUtc($0);	jawbreaker · jaw.now… を UTC+時間 に (-14 ~ 14 · 9 = 韓国)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 1 秒あたりのフレーム数 (1 ~ 1000 · 既定 60 · モニターのレートまで)
