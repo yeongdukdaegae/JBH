@@ -183,6 +183,7 @@ DisPlayer	waitF	func	(int フレーム)	waitF($0);	DisPlayer · 画面のフレ�
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 画面いっぱいのディスプレイを開く · (0, 0) = 左下
 DisPlayer	setDisplayColor	func	(string 16 進)	setDisplayColor("#$0");	DisPlayer · ディスプレイの色を設定 (例: "#1e90ff")
 DisPlayer	setVsync	func	(bit オン)	setVsync($0);	DisPlayer · 画面リフレッシュ同期 (vsync) のオン · オフ (既定オン · オフ = jaw.setFps のぶん描く · HTML はブラウザ任せ)
+DisPlayer	setFullscreen	func	(bit オン)	setFullscreen($0);	DisPlayer · 全画面のオン · オフ (ウィンドウモードは高リフレッシュレートで少し下回ることがある)
 DisPlayer	setFont	func	("パス.ttf")	setFont("$0");	DisPlayer · 文字オブジェクトのフォント (.ttf · Magellan があればファイルの名前も可)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · このプロジェクトでオブジェクト機能を有効にする
 DisPlayer	setObject	func	([x, y], "id", [幅, 高さ], 色)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · オブジェクトを作成または上書き · 位置は中心
@@ -261,6 +262,7 @@ obJector	waitF	func	(int フレーム)	waitF($0);	obJector · 画面のフレー
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 画面いっぱいのディスプレイを開く · (0, 0) = 左下
 obJector	setDisplayColor	func	(string 16 進)	setDisplayColor("#$0");	obJector · ディスプレイの色を設定 (例: "#1e90ff")
 obJector	setVsync	func	(bit オン)	setVsync($0);	obJector · 画面リフレッシュ同期 (vsync) のオン · オフ (既定オン · オフ = jaw.setFps のぶん描く · HTML はブラウザ任せ)
+obJector	setFullscreen	func	(bit オン)	setFullscreen($0);	obJector · 全画面のオン · オフ (dis.setFullscreen と同じ)
 obJector	setFont	func	("パス.ttf")	setFont("$0");	obJector · 文字オブジェクトのフォント (.ttf · Magellan があればファイルの名前も可)
 obJector	setupObject	func	()	setupObject();$0	obJector · このプロジェクトでオブジェクト機能を有効にする
 obJector	setObject	func	([x, y], "id", [幅, 高さ], 色)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · オブジェクトを作成または上書き · 位置は中心

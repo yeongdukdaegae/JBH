@@ -1,4 +1,5 @@
-// 고가철도 기차 (Terra 예제 · 0.10.1) — 6 km 를 달리며 여섯 군계를 지나감: 사막 → 초원 (땅 위) → 호수 (다리) → 숲 (짧은 터널) → 산비탈 굽잇길 → 설원
+// 고가철도 기차 (Terra 예제 · 0.10.1) — 복선 6 km 를 달리며 여섯 군계를 지나감: 사막 → 초원 (땅 위) → 호수 (다리) → 숲 (짧은 터널) → 산비탈 굽잇길 → 설원
+//   복선: 내 기차는 왼쪽 선로 (뒤에서 볼 때 · 좌측 통행) · 맞은편 선로로 반대쪽 기차가 드문드문 (15 ~ 35 초 쉬고 앞에서 다가옴)
 //   지형 6 조각 (1000 × 600 × 1600 · terrain/<군계>-height.png 16 비트 + -splat.png) · 선로는 다리 기둥 위 · 땅 위 · 산비탈 턱 · 터널 (Terra 동굴) · 카메라 = 기차 뒤에서 따라감
 //   왼쪽 위 = FPS · 끝까지 가면 처음으로 · glm.setGL() (GPU) 권장
 //   끌기 = 기차 둘레로 돌려 보기 · 휠 / 두 손가락 / Z · X = 확대 · 축소 (lib/pinchzoom.jbl) · R = 처음 시점 · M = 음악 끄기 / 켜기
@@ -54,8 +55,8 @@ func land(string id, float cx){
     tra.setLayerRule(id, 5, [-1000, 1000], [30, 90]);
     tra.setSplatMap(id, "terrain/" + id + "-splat.png");
 }
-// 기차 한 칸 (몸 · 창 띠 · 지붕) — x = 칸 가운데
-func car(int i, float x){
+// 기차 한 칸 (몸 · 창 띠 · 지붕) — p = 이름 앞 ("car" 내 기차 · "ocar" 반대쪽) · x = 칸 가운데 · lane = 선로 가운데에서 옆으로 (m · + = 왼쪽)
+func car(string p, int i, float x, float lane){
     var float call x0 = x - 7.5;
     var float call x1 = x + 7.5;
     var float call dx = 15;
@@ -63,15 +64,26 @@ func car(int i, float x){
     var float call dy = trackY(x1) - trackY(x0);
     var float call yaw = atan2(0 - dz, dx);
     var float call pit = atan2(dy, sqrt(dx * dx + dz * dz));
-    var float call mx = x;
-    var float call mz = (trackZ(x0) + trackZ(x1)) / 2;
+    var float call hl = sqrt(dx * dx + dz * dz);
+    var float call mx = x - dz / hl * lane;
+    var float call mz = (trackZ(x0) + trackZ(x1)) / 2 + dx / hl * lane;
     var float call my = (trackY(x0) + trackY(x1)) / 2;
-    oje.setModelPos("car" + i, [mx, my + 2.4, mz]);
-    oje.setRotation("car" + i, [0, yaw, pit]);
-    oje.setModelPos("win" + i, [mx, my + 3.0, mz]);
-    oje.setRotation("win" + i, [0, yaw, pit]);
-    oje.setModelPos("roof" + i, [mx, my + 4.35, mz]);
-    oje.setRotation("roof" + i, [0, yaw, pit]);
+    oje.setModelPos(p + i, [mx, my + 2.4, mz]);
+    oje.setRotation(p + i, [0, yaw, pit]);
+    oje.setModelPos(p + "w" + i, [mx, my + 3.0, mz]);
+    oje.setRotation(p + "w" + i, [0, yaw, pit]);
+    oje.setModelPos(p + "r" + i, [mx, my + 4.35, mz]);
+    oje.setRotation(p + "r" + i, [0, yaw, pit]);
+}
+// 반대쪽 기차를 치워 둠 (보이지 않는 곳)
+func park(){
+    var int call k = 0;
+    loop [k < 4]{
+        oje.setModelPos("ocar" + k, [0, -900, k * 20]);
+        oje.setModelPos("ocarw" + k, [0, -900, k * 20]);
+        oje.setModelPos("ocarr" + k, [0, -900, k * 20]);
+        k = k + 1;
+    }
 }
 run{
     oje.setDisplay();
@@ -91,10 +103,10 @@ run{
     land("forest", 500);
     land("mountain", 1500);
     land("tundra", 2500);
-    // ── 숲 능선 아래 짧은 터널 (Terra 동굴 · 선로를 따라 반지름 5.5 m) ──
+    // ── 숲 능선 아래 짧은 터널 (Terra 동굴 · 선로를 따라 반지름 8 m · 복선) ──
     tra.addCave("forest", "tunnel", 1);
     // 점 = x 360 … 580 (10 m 마다) 의 [x, trackY + 3, trackZ]
-    tra.caveTunnel("tunnel", [[360, 60.8, 165.2], [370, 61.4, 165.9], [380, 62.0, 166.5], [390, 62.6, 167.0], [400, 63.3, 167.4], [410, 64.0, 167.8], [420, 64.7, 168.1], [430, 65.4, 168.2], [440, 66.1, 168.4], [450, 66.8, 168.4], [460, 67.6, 168.3], [470, 68.4, 168.2], [480, 69.2, 168.0], [490, 70.0, 167.8], [500, 70.9, 167.5], [510, 71.7, 167.1], [520, 72.6, 166.6], [530, 73.5, 166.1], [540, 74.5, 165.6], [550, 75.4, 165.0], [560, 76.4, 164.3], [570, 77.5, 163.6], [580, 78.5, 162.8]], 5.5, 0.15);
+    tra.caveTunnel("tunnel", [[360, 60.8, 165.2], [370, 61.4, 165.9], [380, 62.0, 166.5], [390, 62.6, 167.0], [400, 63.3, 167.4], [410, 64.0, 167.8], [420, 64.7, 168.1], [430, 65.4, 168.2], [440, 66.1, 168.4], [450, 66.8, 168.4], [460, 67.6, 168.3], [470, 68.4, 168.2], [480, 69.2, 168.0], [490, 70.0, 167.8], [500, 70.9, 167.5], [510, 71.7, 167.1], [520, 72.6, 166.6], [530, 73.5, 166.1], [540, 74.5, 165.6], [550, 75.4, 165.0], [560, 76.4, 164.3], [570, 77.5, 163.6], [580, 78.5, 162.8]], 8, 0.15);
     oje.setPlane([-500, 0, 0], [998, 0, 1598], "water", "#2f6a9c");   // 호수 물 (높이 0)
     oje.setObjAlpha("water_1", 175);
 
@@ -157,7 +169,7 @@ run{
     tra.setScatterCollider("tundra", "rock", 0);
     tra.setScatterRule("tundra", "rock", [-100, 600], [0, 50], [1.5, 4]);
 
-    // ── 고가 선로: 20 m 마디 (상판 · 레일 둘) + 40 m 마다 기둥 ──
+    // ── 고가 복선: 20 m 마디 (상판 하나 · 선로 둘 = 레일 넷) + 40 m 마다 기둥 · 선로 가운데는 ±2.4 m ──
     var int call i = 0;
     var float call x = -2990;
     loop [x < 2990]{
@@ -177,34 +189,46 @@ run{
         var float call mz = (z0 + z1) / 2;
         var float call nx = (0 - dz) / hl;
         var float call nz = 20 / hl;
-        oje.setCube([mx, my, mz], [L + 0.3, 1, 5.2], "deck" + i, "#8d8880");
+        oje.setCube([mx, my, mz], [L + 0.3, 1, 10], "deck" + i, "#8d8880");
         oje.setRotation("deck" + i, [0, yaw, pit]);
-        oje.setCube([mx + nx * 0.8, my + 0.62, mz + nz * 0.8], [L + 0.3, 0.24, 0.22], "railA" + i, "#4a4641");
-        oje.setRotation("railA" + i, [0, yaw, pit]);
-        oje.setCube([mx - nx * 0.8, my + 0.62, mz - nz * 0.8], [L + 0.3, 0.24, 0.22], "railB" + i, "#4a4641");
-        oje.setRotation("railB" + i, [0, yaw, pit]);
+        var int call r = 0;
+        loop [r < 4]{                                                // 레일: 3.2 · 1.6 · −1.6 · −3.2 (선로 가운데 ±2.4 에서 ±0.8)
+            var float call o = 3.2;
+            if [r == 1]{ o = 1.6; }
+            if [r == 2]{ o = -1.6; }
+            if [r == 3]{ o = -3.2; }
+            oje.setCube([mx + nx * o, my + 0.62, mz + nz * o], [L + 0.3, 0.24, 0.22], "rail" + r + "_" + i, "#4a4641");
+            oje.setRotation("rail" + r + "_" + i, [0, yaw, pit]);
+            r = r + 1;
+        }
         if [i % 2 == 0]{
             var float call g = tra.heightAt(zone(x), [x, z0]);
             if [y0 - 0.5 - g > 1.5]{
-                oje.setCube([x, (g - 2 + y0 - 0.5) / 2, z0], [2.4, y0 + 1.5 - g, 3.8], "pil" + i, "#a29c93");
+                oje.setCube([x, (g - 2 + y0 - 0.5) / 2, z0], [2.4, y0 + 1.5 - g, 8.4], "pil" + i, "#a29c93");
                 oje.setRotation("pil" + i, [0, yaw, 0]);
             }
         }
-        if [mx < 380 || mx > 560]{ tra.clearArea(zone(x), [mx, mz], 12); }   // 터널 위 능선의 나무는 둠                        // 선로 밑은 나무를 비움 (기차에 가지가 닿지 않게)
+        if [mx < 380 || mx > 560]{ tra.clearArea(zone(x), [mx, mz], 15); }   // 터널 위 능선의 나무는 둠                        // 선로 밑은 나무를 비움 (기차에 가지가 닿지 않게)
         i = i + 1;
         x = x1;
     }
 
-    // ── 기차: 기관차 + 객차 셋 (몸 · 창 띠 · 지붕) ──
+    // ── 기차: 기관차 + 객차 셋 (몸 · 창 띠 · 지붕) · 내 기차 (빨강 + 파랑) · 반대쪽 기차 (노랑 + 초록) ──
     var int call k = 0;
     loop [k < 4]{
         var string call col = "#2f5d8a";
         if [k == 0]{ col = "#b8402f"; }
         oje.setCube([0, 0, 0], [15.4, 3.4, 3.0], "car" + k, col);
-        oje.setCube([0, 0, 0], [15.5, 0.8, 3.06], "win" + k, "#d9e2e8");
-        oje.setCube([0, 0, 0], [15.0, 0.5, 2.6], "roof" + k, "#3b3e42");
+        oje.setCube([0, 0, 0], [15.5, 0.8, 3.06], "carw" + k, "#d9e2e8");
+        oje.setCube([0, 0, 0], [15.0, 0.5, 2.6], "carr" + k, "#3b3e42");
+        col = "#3f7a4e";
+        if [k == 0]{ col = "#d9a628"; }
+        oje.setCube([0, 0, 0], [15.4, 3.4, 3.0], "ocar" + k, col);
+        oje.setCube([0, 0, 0], [15.5, 0.8, 3.06], "ocarw" + k, "#d9e2e8");
+        oje.setCube([0, 0, 0], [15.0, 0.5, 2.6], "ocarr" + k, "#3b3e42");
         k = k + 1;
     }
+    park();
 
     // ── FPS · 지금 군계 (왼쪽 위) ──
     oje.setText([0, 0], "FPS --", "fps", 22, true, "#ffffff");
@@ -213,7 +237,7 @@ run{
     oje.setText([0, 0], "", "zone", 18, true, "#ffffff");
     oje.setTextNudge("zone", "top left");
     oje.nudgeObj("zone", [true, true], 12, 38);
-    oje.setText([0, 0], "끌기 = 돌려 보기 · 휠 / 두 손가락 / Z · X = 확대 · 축소 · R 처음 시점 · M 음악", "help", 15, false, "#eef3f6");
+    oje.setText([0, 0], "끌기 = 돌려 보기 · 휠 / 두 손가락 / Z · X = 확대 · 축소 · R 처음 시점 · M 음악 · F 전체 화면", "help", 15, false, "#eef3f6");
     oje.setTextNudge("help", "top left");
     oje.nudgeObj("help", [true, true], 12, 62);
 
@@ -224,6 +248,7 @@ run{
     sou.setVol("bgm", 110);                                          // 작게 (255 = 가장 큼)
     sou.repeatingPlay("bgm", "song", 0);
     var int call music = 1;
+    var int call full = 0;
     var int call cool = 0;
 
     // ── 카메라: 기차 앞쪽 한 점 둘레를 돎 (좌우 0 = 기차 뒤에서 앞을 봄) · 끌기 · 화살표 · 휠 ──
@@ -241,6 +266,9 @@ run{
     var float call last = jaw.nowTime;
     var float call t0 = last;
     var int call frames = 0;
+    var float call ox = 0;                                           // 반대쪽 기관차 가운데 x (on = 1 일 때)
+    var int call on = 0;
+    var float call nextOn = last + 6;                                // 처음엔 6 초 뒤
     loop{
         var float call now = jaw.nowTime;
         var float call dt = now - last;
@@ -248,11 +276,31 @@ run{
         if [dt > 0.1]{ dt = 0.1; }
         var float call sl = trackZ(head + 1) - trackZ(head);
         head = head + speed * dt / sqrt(1 + sl * sl);                // 굽은 곳에서도 같은 빠르기
-        if [head > 2900]{ head = -2900; }
+        if [head > 2900]{ head = -2900; if [on == 1]{ on = 0; park(); nextOn = now + 8; } }
         k = 0;
         loop [k < 4]{
-            car(k, head - k * 16.2);
+            car("car", k, head - k * 16.2, -2.4);
             k = k + 1;
+        }
+        // 반대쪽 기차: 쉬다가 앞쪽 1.3 ~ 1.9 km 에서 나타나 다가와 지나감 · 뒤로 멀어지면 다시 쉼
+        if [on == 0 && now > nextOn]{
+            ox = head + random(1300, 1900);
+            if [ox + 60 < 2900]{ on = 1; } else { nextOn = now + 5; }   // 선로 끝 가까이면 조금 뒤에
+        }
+        if [on == 1]{
+            var float call so = trackZ(ox + 1) - trackZ(ox);
+            ox = ox - 40 * dt / sqrt(1 + so * so);
+            if [ox < head - 600 || ox < -2900]{
+                on = 0;
+                park();
+                nextOn = now + random(15, 35);
+            } else {
+                k = 0;
+                loop [k < 4]{
+                    car("ocar", k, ox + k * 16.2, 2.4);
+                    k = k + 1;
+                }
+            }
         }
         // 카메라: 끌기 = 돌리기 · 휠 / 두 손가락 / Z · X = 확대 · 축소 · R = 처음 시점
         pz.update();
@@ -276,6 +324,7 @@ run{
         if [cpit < -5]{ cpit = -5; }
         if [cool > 0]{ cool = cool - 1; }
         if [jaw.isKeyInput("r") && cool == 0]{ cyaw = 0; cpit = 6; pz.setScale(1); cool = 15; }
+        if [jaw.isKeyInput("f") && cool == 0]{ full = 1 - full; oje.setFullscreen(full == 1); cool = 30; }   // F = 전체 화면 (창 모드는 Windows 화면 합성 때문에 165 Hz 에서 조금 덜 나옴)
         if [jaw.isKeyInput("m") && cool == 0]{
             music = 1 - music;
             if [music == 1]{ sou.setVol("bgm", 110); } else { sou.setVol("bgm", 0); }
@@ -304,7 +353,7 @@ run{
             oje.setCamera([cx, cy, cz], [fx, fy, fz]);
         }
         frames = frames + 1;
-        if [now - t0 >= 0.5]{
+        if [now - t0 >= 1.0]{                                           // 1 초 평균 (0.5 초는 숫자가 161 ~ 170 으로 흔들림)
             obj.fps.Text = "FPS " + round(frames / (now - t0));
             obj.zone.Text = zoneName(head);
             frames = 0;

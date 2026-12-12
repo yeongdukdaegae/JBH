@@ -22,6 +22,7 @@
 #include <unistd.h>
 #ifdef _WIN32
 #include <direct.h>
+#include <windows.h>
 #define mkdir(p, m) _mkdir(p)
 #endif
 
@@ -255,6 +256,24 @@ static void tswait(pthread_cond_t *cv, volatile long *ctr, double maxMs) {
 }
 void rt_wait_tick(void) { tswait(&Tc, &tickNo, 20); }
 void rt_wait_frame(void) { tswait(&Fc, &RT_FRAME, 100); }
+/* (0.10.1 · 사용자 frame.txt: 「사막 120 · 드문드문 드롭」) 정밀하게 쉼 — Windows 는 nanosleep 이 짧은 쉼도 타이머 한 칸 (최대 약 15 ms) 까지 늘려
+   그릴 것이 적은 장면이 64 fps 에 묶였음 (기록: 잠 13.7 · 넘침 최대 11.8 ms). 고해상도 대기 타이머로 목표 1 ms 앞까지 자고 나머지는 양보하며 기다림 · JDH_NOPSLEEP=1 = 예전 */
+static void psleep(double ms) {
+    if (ms <= 0) return;
+#ifdef _WIN32
+    static int off = -1; if (off < 0) off = getenv("JDH_NOPSLEEP") != NULL;
+    /* (0.10.1) Emulator 탭에 끼운 창은 예전처럼 (Windows 는 다른 프로세스의 부모 창과 입력 대기열을 함께 써서 · 바쁜 기다림이 Dev. 쪽 메시지를 붙잡아 CI 의 Emulator 시험이 멈췄음) */
+    if (!off && !emu_embedded()) {
+        static __thread HANDLE tm; static __thread int tried;
+        if (!tm && !tried) { tried = 1; tm = CreateWaitableTimerExW(NULL, NULL, 0x00000002 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, 0x1F0003 /* TIMER_ALL_ACCESS */); if (!tm) tm = CreateWaitableTimerW(NULL, TRUE, NULL); }
+        double end = perf_now() + ms, lead = ms - 1.0;
+        if (tm && lead > 0) { LARGE_INTEGER due; due.QuadPart = -(LONGLONG)(lead * 10000.0); if (SetWaitableTimer(tm, &due, 0, NULL, NULL, FALSE)) WaitForSingleObject(tm, (DWORD)(lead + 20)); }
+        while (perf_now() < end) { if (end - perf_now() > 0.3) Sleep(0); else YieldProcessor(); }   /* 남은 1 ms 이하만 (Sleep(0) = 같은 우선순위의 다른 스레드에 양보) */
+        return;
+    }
+#endif
+    struct timespec t = {(time_t)(ms / 1000), (long)(fmod(ms, 1000) * 1e6)}; nanosleep(&t, NULL);
+}
 void rt_sleep_ms(double ms) {
     if (RT_FAST && ms > 0 && !RT_PAUSE) { fastWait(ms); return; }   /* (0.9.7a) 빨리 감는 중: 깰 시각을 알리고 다음 걸음까지 */
     fastAsleep(); if (ms > 0) actAdd(-1); gil_unlock();
@@ -2037,11 +2056,22 @@ void jb_run(void) {
             if (flr) { RT_FLR[6] += perf_now() - fq; fq = perf_now(); }
             if (rd_is_open() && !fast) rd_paint();
             if (flr) RT_FLR[7] += perf_now() - fq;
-            nextFrame += 1000.0 / RT_FPS; if (nextFrame < now) nextFrame = now + 1000.0 / RT_FPS;
+            /* (0.10.1 · 사용자: 「165 ↔ 120 널뛰기 · 사막」) vsync 켠 빠른 모니터면 그리는 간격을 모니터 주기보다 짧게 잡지 않음 — jaw.setFps(240) 의 4.2 ms 박자와 165 Hz 의 6.1 ms 가 어긋나 가끔 화면 갱신을 놓치던 것 · JDH_NOVSYNCPACE=1 끔 */
+            static int vpOff = -1; if (vpOff < 0) vpOff = getenv("JDH_NOVSYNCPACE") != NULL;
+            extern double rd_refresh_ms(void); double rms = vpOff ? 0 : rd_refresh_ms(), per = 1000.0 / RT_FPS; if (rms > per) per = rms;
+            nextFrame += per; if (nextFrame < now) nextFrame = now + per;
             double p1 = fst ? perf_now() : 0;
             gil_unlock();
             rt_frame_signal();   /* (0.10.1) 내보내기 (vsync 기다림) 전에 깨움 — run 이 다음 프레임을 계산하는 동안 GPU 는 화면을 냄 */
-            if (rd_is_open() && !fast) rd_present();
+            if (rd_is_open() && !fast) { double q0 = perf_now(); rd_present(); double q1 = perf_now();
+                /* (0.10.1 · 사용자: 「그리기랑 화면 내기 겹치게」) vsync 가 박자를 잡는 동안 (jaw.setFps ≥ 모니터 주사율) 은 자체 시계로 쉬지 않고 내보내기가 돌아오면 바로 다음 그림
+                 *   — 자체 시계 (1000 / Hz) 와 실제 화면 갱신이 조금씩 어긋나 가끔 갱신을 놓치던 것 (159 ~ 163) · CPU 는 GPU 가 이 프레임을 그리는 동안 다음 프레임을 준비
+                 *   내보내기가 실제로 기다리지 않으면 (드라이버가 vsync 를 끔 등 · 간격이 주기의 0.8 배 아래) 예전처럼 시계로 · JDH_NOVSYNCLEAD=1 = 끔 */
+                static int vlOff = -1; static double lastP, emaP; if (vlOff < 0) vlOff = getenv("JDH_NOVSYNCLEAD") != NULL;
+                if (lastP > 0) { double dt = q1 - lastP; if (dt > 0 && dt < 100) emaP = emaP > 0 ? emaP * 0.9 + dt * 0.1 : dt; } lastP = q1;
+                int lead = !vlOff && rms > 0 && 1000.0 / RT_FPS <= rms * 1.02 && emaP > rms * 0.8;
+                if (lead) nextFrame = q1;
+                else if (rms > 0 && q1 - q0 > 1 && nextFrame > q1) nextFrame = q1; }   /* vsync 가 실제로 기다렸으면 방금이 화면 갱신 — 다음 그림을 바로 시작 (다음 갱신까지 한 주기를 다 씀 · 다음 내보내기가 다시 갱신을 기다리므로 두 번 그리지 않음) */
             if (fst) { fsPaint += p1 - p0; fsPres += perf_now() - p1; fsN++; }
             if (flr) fq = perf_now();
             rt_frame_settle(fast ? 1.5 : fmax(1, 1000.0 / RT_FPS));   /* 깨운 run 이 한 바퀴 돌 때까지 (최대 한 프레임) */
@@ -2063,7 +2093,7 @@ void jb_run(void) {
         int fastNow = RT_FAST && !RT_PAUSE;
         if (fastNow) rt_fast_settle();   /* (0.9.7a) 빨리 감기: 실제로 기다리지 않음 — 깨운 run 들이 돈 뒤 바로 다음 걸음 */
         else { double pn = perf_now(), wait = rd_fast_vsync() ? fmin(4 - (pn - now), nextFrame - pn) : 4 - (pn - now);   /* 진짜 빠른 모니터 (vsync · 90 Hz 이상) 면 다음 프레임 차례까지만 · 아니면 (헤드리스 · vsync 끔 · 60 Hz) 예전처럼 4 ms — 주 스레드가 쉬지 않고 GIL 을 잡으면 스크립트 · 물리 스레드가 굶어 물리가 튐 (Windows CI) */   /* (0.10.1) 다음 프레임 차례까지만 쉼 — 전에는 내보내기 (vsync) 바로 뒤에도 4 ms 를 쉬어 165 Hz (6 ms) 에서 그리기가 2 ms 만 넘어도 다음 화면 갱신을 놓침 (165 ↔ 82 널뛰기) */
-            if (wait > 0) { if (flr) fq = perf_now(); struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); if (flr) { double sl = perf_now() - fq; RT_FLR[4] += sl; if (sl - wait > RT_FLR[5]) RT_FLR[5] = sl - wait; } } }
+            if (wait > 0) { if (flr) fq = perf_now(); psleep(wait); if (flr) { double sl = perf_now() - fq; RT_FLR[4] += sl; if (sl - wait > RT_FLR[5]) RT_FLR[5] = sl - wait; } } }
         if (flr) fq = perf_now();
         gil_lock(); if (flr) RT_FLR[3] += perf_now() - fq;
         if (fastNow) { double g = perf_now(); rt_fast_step(rt_fast_next(g)); }
