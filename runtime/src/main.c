@@ -264,8 +264,9 @@ static void readJbs(const char *pickMain) {
                 char *v = eq + 1; while (*v == ' ' || *v == '\t') v++;
                 if (kl == 4 && !strncmp(k, "name", 4)) P.name = jb_strdup(v);
                 else if (kl == 4 && !strncmp(k, "main", 4)) P.main = jb_strdup(v);
-                else if (kl == 2 && !strncmp(k, "id", 2)) {}   /* 프로젝트 일련번호 (Emulator 의 매크로 · 지점 자리 · 0.9.3) — 실행에는 안 씀 */
-                else { k[kl] = 0; jb_fail(jbs, ln, "알 수 없는 항목 '%s' (사용 가능: name, main)", k); }
+                else if (kl == 2 && !strncmp(k, "id", 2)) {}
+                else if (kl == 4 && !strncmp(k, "icon", 4)) {}   /* 빌드 아이콘 (jdh build exe/html/apk · 0.10.1) — 실행에는 안 씀 */   /* 프로젝트 일련번호 (Emulator 의 매크로 · 지점 자리 · 0.9.3) — 실행에는 안 씀 */
+                else { k[kl] = 0; jb_fail(jbs, ln, "알 수 없는 항목 '%s' (사용 가능: name, main, icon)", k); }
             }
         }
         free(line);
@@ -354,6 +355,11 @@ static void checkSrcOverride(void) {
     { char *w = t; for (char *q = t; *q; q++) if (!(*q == '\r' && q[1] == '\n')) *w++ = *q; *w = 0; L = (size_t)(w - t); }
     SrcFile *f = proj_file(rel); if (f) { f->text = t; f->len = L; extern const char *JB_CHECK_REL; JB_CHECK_REL = f->path; }
 }
+#ifdef _WIN32
+/* (0.10.1) 노트북 (내장 + 외장 그래픽) 에서 Windows 가 이 EXE 를 내장 그래픽에 두지 않도록 — NVIDIA Optimus · AMD PowerXpress 가 읽는 표시 */
+__declspec(dllexport) unsigned long NvOptimusEnablement = 1;
+__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+#endif
 int main(int argc, char **argv) {
     {   /* 실행 파일이 있는 폴더 (기본 글꼴 찾기) */
 #ifndef _WIN32

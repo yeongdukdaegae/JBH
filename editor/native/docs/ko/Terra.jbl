@@ -1,6 +1,7 @@
-// Terra — 지형 내장 라이브러리 (obJector 의 하위 · 읽기 전용 설명서) · 높이 + 겹 텍스쳐 · jook 충돌 (0.10.1)
+// Terra — 지형 내장 라이브러리 (jook 의 하위 — obJector → jook → Terra · 읽기 전용 설명서) · 높이 + 겹 텍스쳐 · jook 충돌 (0.10.1)
 //   Use obJector call oje;
-//   Use Terra call tra;          (obJector 를 먼저 Use · 3D 만 · Lite 에는 없음)
+//   Use jook call jook;
+//   Use Terra call tra;          (obJector · jook 을 먼저 Use · 3D 만 · Lite 에는 없음)
 //
 // ── 만들기 (pos = 지형 상자의 가운데 · 크기 [가로, 높이, 깊이] · 같은 id 로 또 부르면 새로 만듦) ──
 //   tra.setTerrain(pos, [w, h, d], "id", "높이.png");          회색 그림 = 높이 (검정 = 바닥 · 흰색 = 맨 위) · 8 · 16 비트 · 그림 크기 = 격자 (한도 넘으면 줄임)

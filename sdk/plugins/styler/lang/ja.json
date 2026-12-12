@@ -37,8 +37,8 @@
   "FIND": "ノード検索 (Ctrl+F)",
   "FIND_NONE": "Styler: '%ls' のノードはありません",
   "FIND_NONE_HID": "Styler: '%ls' のノードはありません (非表示のノードは「表示」→「すべて表示」)",
-  "FOC_ON": "Styler: %ls とつながるノードだけ表示します (もう一度右クリックですべて)",
-  "FOC_OFF": "Styler: すべてのノードを表示します",
+  "FOC_ON": "Styler: %ls とつながるノードだけ濃く表示します (もう一度右クリックですべて)",
+  "FOC_OFF": "Styler: すべてのノードを通常表示します",
   "SHOWN_ALL": "Styler: すべて表示します",
   "NO_FILE": "Styler: ファイル %ls が見つかりません"
 }

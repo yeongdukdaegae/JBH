@@ -46,6 +46,8 @@ jawbreaker	base64	func	(s) → string	base64($0)	UTF-8 → base64
 jawbreaker	fromBase64	func	(s) → string	fromBase64($0)	base64 → 글자 (틀리거나 글자가 아니면 "")
 jawbreaker	sha256Str	func	(s) → string	sha256Str($0)	SHA-256 (16진수 64글자)
 jawbreaker	randomToken	func	(n) → string	randomToken($0)	안전한 난수로 만든 16진수 n 글자 (1 ~ 1024)
+jawbreaker	runId	func	() → string	runId()	지금 run 의 id (run call 이름 · 없으면 고정 16진수 xxxx-xxxx-xxxx-xxxx)
+jawbreaker	runState	func	("id") → int	runState("$0")	run 의 상태: 0 돎 · 1 얼림 · 2 끝남 ("id.오브젝트" = 그 오브젝트 코드의 run)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 지금 연도 (2026 꼴)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 지금 월 (1 ~ 12)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · 오늘 날짜 (1 ~ 31)
@@ -67,21 +69,28 @@ jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · 지금 �
 jawbreaker	sendto	builtin	(string 경로)	sendto("$0");	jawbreaker · 그 .jb 파일로 넘어감 — 지금 run 은 끝 (돌아오지 않음)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 가장 안쪽 loop 탈출 (loop 밖이면 if 탈출)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 가장 안쪽 loop 의 처음(조건 검사)으로
+jawbreaker	returnVal	builtin	(값)	returnVal($0);	jawbreaker · 값을 돌려주는 함수에서 그 값을 돌려주고 빠져나감 (예전 return(값) 도 됨)
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · 그 줄의 문장으로 넘어감 (지금 블록이나 바깥 블록 · 메뉴로 돌아가기 등)
 jawbreaker	label	builtin	("이름")	label("$0");	jawbreaker · 이 줄에 이름을 붙임 (goTo("이름") 으로 이 줄로 옴)
 jawbreaker	setup	builtin	(string 경로)	setup("$0");	jawbreaker · .jb 파일을 같이 실행 (기다리지 않고 다음 줄로)
 jawbreaker	extends	builtin	(string 부모.jb)	extends("$0");	jawbreaker · run{ } 맨 위 (첫 줄) 에 · 부모 파일의 변수 · 함수 · run{ } 을 물려받음 (같은 이름의 func 는 내 것)
 jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · .jb 파일을 같이 실행 · 오류가 나도 멈추지 않고 id.bugOn · bugMsg · bugLine · bugFile 에 남김
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · deBug 로 띄운 파일을 멈추고 항목을 지움
+jawbreaker	breakRun	builtin	("id")	breakRun("$0");	jawbreaker · 그 id 의 run 을 멈춤 (다시 돌지 않음 · "id.오브젝트" = 그 오브젝트 코드의 run)
+jawbreaker	freezeRun	builtin	("id")	freezeRun("$0");	jawbreaker · 그 id 의 run 을 얼림 (그 자리에서 멈춤 · wait 시간도 멈춤 · reviveRun 으로 이어서)
+jawbreaker	reviveRun	builtin	("id")	reviveRun("$0");	jawbreaker · 얼린 run 을 되살림 (얼린 자리부터 이어서)
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 일부러 오류를 냄 (deBug 로 띄운 파일이면 그 id 에 남음)
 jawbreaker	timeSetUtc	builtin	(시간)	timeSetUtc($0);	jawbreaker · jaw.now… 를 UTC+시간 으로 (-14 ~ 14 · 9 = 한국)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 초당 프레임 (1 ~ 1000 · 기본 60 · 모니터 주사율까지)
+jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · 최대 코어 수 (Use 와 run 사이에만 · 0 = 자동 · PC 코어보다 크면 PC 코어 수)
+jawbreaker	setCoreShare	builtin	([몫, …])	setCoreShare([$0]);	jawbreaker · 코어 몫 (Use 와 run 사이에만 · run setVirtualCore(k) 들의 몫 · [] = 자동)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · 클립보드에 글자를 넣음
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 클립보드의 글자 (없으면 "")
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 글자 입력 켜기 (휴대폰 = 화면 키보드)
 jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · 입력 줄을 바꿈 · inputDone 을 0 으로
 jawbreaker	inputText	var	string	inputText	jawbreaker · 친 글자 (조합 중 포함)
 jawbreaker	Lang	var	string	Lang	jawbreaker · 게임을 켠 사람의 언어 (ko · en · ja · zh-CN · zh-TW …)
+jawbreaker	maxCore	var	int	maxCore	jawbreaker · 지금 쓰는 코어 수
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · Enter 를 누르면 1
 jawbreaker	keyClick	builtin	(string 키)	keyClick("$0");	jawbreaker · 그 키를 톡 누른 것처럼 (1 프레임)
 jawbreaker	keyPush	builtin	(string 키)	keyPush("$0");	jawbreaker · 그 키를 누른 채로 둔 것처럼 (keyRlse 까지)
@@ -174,6 +183,7 @@ DisPlayer	waitF	func	(int 프레임)	waitF($0);	DisPlayer · 화면 프레임 n 
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래
 DisPlayer	setDisplayColor	func	(string 헥스)	setDisplayColor("#$0");	DisPlayer · 디스플레이 색 설정 (예: "#1e90ff")
 DisPlayer	setVsync	func	(bit 켬)	setVsync($0);	DisPlayer · 화면 주사율 맞춤 (vsync) 켜기 · 끄기 (기본 켬 · 끄면 jaw.setFps 만큼 그림 · HTML 은 브라우저가 정함)
+DisPlayer	setFullscreen	func	(bit 켬)	setFullscreen($0);	DisPlayer · 전체 화면 켜기 · 끄기 (창 모드는 높은 주사율에서 조금 덜 나올 수 있음)
 DisPlayer	setFont	func	("경로.ttf")	setFont("$0");	DisPlayer · 글자 오브젝트의 글꼴 (.ttf · Magellan 이 있으면 파일 이름도)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · 이 프로젝트에서 오브젝트 기능을 켬
 DisPlayer	setObject	func	([x, y], "id", [가로, 세로], 색)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · 오브젝트를 만들거나 덮어씀 · 위치는 가운데
@@ -252,6 +262,7 @@ obJector	waitF	func	(int 프레임)	waitF($0);	obJector · 화면 프레임 n �
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래
 obJector	setDisplayColor	func	(string 헥스)	setDisplayColor("#$0");	obJector · 디스플레이 색 설정 (예: "#1e90ff")
 obJector	setVsync	func	(bit 켬)	setVsync($0);	obJector · 화면 주사율 맞춤 (vsync) 켜기 · 끄기 (기본 켬 · 끄면 jaw.setFps 만큼 그림 · HTML 은 브라우저가 정함)
+obJector	setFullscreen	func	(bit 켬)	setFullscreen($0);	obJector · 전체 화면 켜기 · 끄기 (dis.setFullscreen 과 같음)
 obJector	setFont	func	("경로.ttf")	setFont("$0");	obJector · 글자 오브젝트의 글꼴 (.ttf · Magellan 이 있으면 파일 이름도)
 obJector	setupObject	func	()	setupObject();$0	obJector · 이 프로젝트에서 오브젝트 기능을 켬
 obJector	setObject	func	([x, y], "id", [가로, 세로], 색)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 오브젝트를 만들거나 덮어씀 · 위치는 가운데

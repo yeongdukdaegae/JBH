@@ -15,6 +15,7 @@
 //   dis.setResol(720);          分辨率 — 把屏幕短边设为该单位数 (长边按比例 · 位置 · 大小 · 鼠标 · displayX/Y 全部) · 0 = 适应屏幕 (默认) · 16 ~ 100000
 //   dis.setDisplayColor("#hex"); 用十六进制颜色码设置显示画面颜色 ("#000", "#1e90ff")
 //   dis.setVsync(bit); 开 · 关屏幕刷新同步 (vsync) (默认 true · false = 按 jaw.setFps 绘制 · HTML 保持浏览器刷新率) · oje.setVsync 相同
+//   dis.setFullscreen(bit); 开 · 关全屏（无边框全屏 · 默认 false · 与启动时的 --fullscreen 相同 · HTML 仅在按键 · 点击后浏览器才允许）· oje.setFullscreen 相同
 //   dis.setFont("路径.ttf");      更改文本对象 (dis.setText) 的字体 — 所有文字都换成新字体 (仅限 .ttf)
 //                                · 字体通过打开 · 拖放放入项目 (在文件列表中点击可预览)
 //                                · 使用 Magellan 时也可以用 mag.importFile("fonts/a.ttf") save as ("a"); 起的名称: dis.setFont("a");
@@ -178,7 +179,7 @@
 //
 // ── 对象 (方法 · 继承 · 复制) ──
 //   归属文件中的 func = 该对象的方法 — 在其他文件中用 对象id.函数(…) 调用
-//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ return(hp); }
+//     player.jb:  var int call hp = 100;   func heal(int n){ hp = hp + n; }   func int getHp(){ returnVal(hp); }
 //     main.jb:    hero.heal(5);   var int call h = hero.getHp();
 //                                · 在该对象的变量 · obj. (自身) 上运行 · 返回值的 func 也可用在表达式中
 //                                · .jb 的 func 在本文件中只用名称调用 (heal(5);)

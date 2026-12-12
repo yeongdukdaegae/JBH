@@ -37,8 +37,8 @@
   "FIND": "Find node (Ctrl+F)",
   "FIND_NONE": "Styler: no node named '%ls'",
   "FIND_NONE_HID": "Styler: no node named '%ls' (hidden nodes: View → Show all)",
-  "FOC_ON": "Styler: showing only nodes connected to %ls (right-click again for all)",
-  "FOC_OFF": "Styler: showing all nodes",
+  "FOC_ON": "Styler: highlighting nodes connected to %ls, others faded (right-click again for all)",
+  "FOC_OFF": "Styler: all nodes shown normally",
   "SHOWN_ALL": "Styler: showing everything",
   "NO_FILE": "Styler: file %ls was not found"
 }

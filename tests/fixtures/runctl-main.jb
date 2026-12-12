@@ -1,0 +1,26 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// (0.10.1) run call 이름 · jaw.breakRun · freezeRun · reviveRun · runState · runId — "ai" = 일반 코드의 run · "ai.t" = 오브젝트 t 에 귀속된 run (runctl-bot.jb)
+run call ai {
+    loop{ jaw.wait(50); }
+}
+run call short {
+    jaw.wait(10);
+}
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "t", [20, 20], "#4de2b4");
+    jaw.wait(300);
+    print("rc a " + jaw.runState("ai") + " " + jaw.runState("ai.t") + " " + jaw.runState("short"));
+    jaw.freezeRun("ai.t");
+    print("rc b " + jaw.runState("ai") + " " + jaw.runState("ai.t"));
+    jaw.reviveRun("ai.t");
+    jaw.freezeRun("ai");
+    print("rc c " + jaw.runState("ai") + " " + jaw.runState("ai.t"));
+    jaw.breakRun("ai");
+    jaw.breakRun("ai.t");
+    print("rc d " + jaw.runState("ai") + " " + jaw.runState("ai.t"));
+    print("rc id " + jaw.runId());
+    jaw.terminate();
+}

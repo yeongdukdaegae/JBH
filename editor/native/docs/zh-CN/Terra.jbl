@@ -1,6 +1,7 @@
-// Terra — 地形内置库 (obJector 的子库 · 只读说明书) · 高度 + 图层纹理 · jook 碰撞 (0.10.1)
+// Terra — 地形内置库 (jook 的子库 — obJector → jook → Terra · 只读说明书) · 高度 + 图层纹理 · jook 碰撞 (0.10.1)
 //   Use obJector call oje;
-//   Use Terra call tra;          (先 Use obJector · 仅 3D · Lite 中没有)
+//   Use jook call jook;
+//   Use Terra call tra;          (先 Use obJector 与 jook · 仅 3D · Lite 中没有)
 //
 // ── 创建 (pos = 地形盒的中心 · 尺寸 [宽, 高, 深] · 用同一 id 再次调用会重新创建) ──
 //   tra.setTerrain(pos, [w, h, d], "id", "height.png");          灰度图 = 高度 (黑 = 底 · 白 = 顶) · 8 或 16 位 · 图片尺寸 = 网格 (超过上限会缩小)

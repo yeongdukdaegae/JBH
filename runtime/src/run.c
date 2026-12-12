@@ -22,6 +22,7 @@
 #include <unistd.h>
 #ifdef _WIN32
 #include <direct.h>
+#include <windows.h>
 #define mkdir(p, m) _mkdir(p)
 #endif
 
@@ -99,7 +100,10 @@ void jaw_time_set_utc(double h) { UTC_OFF = h; UTC_SET = 1; }
 double jaw_now(int k) {
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
     long ms = ts.tv_nsec / 1000000;
-    if (k == 8) return (double)ts.tv_sec + ms / 1000.0;
+    if (k == 8) {   /* (0.10.1) 처음 한 번 잰 실제 시각 + 단조 시계 (마이크로초 아래까지) — 밀리초로 자르면 165 Hz 에서 프레임 간격이 6 · 7 ms 로 번갈아 움직임이 떨리고, Windows 의 실제 시각은 더 거칠 수 있음 */
+        static double base = -1, m0; struct timespec mt; clock_gettime(CLOCK_MONOTONIC, &mt); double m = mt.tv_sec + mt.tv_nsec / 1e9;
+        if (base < 0 || fabs(base + (m - m0) - (ts.tv_sec + ts.tv_nsec / 1e9)) > 1.0) { base = ts.tv_sec + ts.tv_nsec / 1e9; m0 = m; }   /* 시계를 고친 경우 (1 초 넘게 어긋남) 다시 맞춤 */
+        return base + (m - m0); }
     if (k == 7) return (double)ms;
     time_t t = ts.tv_sec; struct tm m;
     if (k == 9) return UTC_SET ? UTC_OFF : localOff(t);
@@ -131,26 +135,65 @@ static void dRange(Node *c, Env *env, size_t n, size_t *s, size_t *e) {
 #ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 /* ---------- 차례 (FIFO) ---------- */
 static pthread_mutex_t Gm = PTHREAD_MUTEX_INITIALIZER;
-typedef struct GW { pthread_cond_t c; struct GW *next; int go; int init; } GW;
+typedef struct GW { pthread_cond_t c; struct GW *next; int go; int init; int g; } GW;
 static GW *qh, *qt; static int gOwned; static int gWaiting;
 static __thread GW myW;
+/* (0.10.1) 코어 몫 (jaw.setCoreShare · run setVirtualCore): 몫이 정해지면 차례를 FIFO 대신 "몫 대비 덜 쓴 무리" 에게 줌 (stride scheduling)
+ *   무리 g = run setVirtualCore(k) 의 k (0 …) · -1 = 등록 안 한 run · -2 = 엔진 (그리기 · 본 루프 — 늘 먼저)
+ *   g 의 가상 시간 VT[g] += 쓴 ms / 몫 → 기다리는 무리 중 VT 가 가장 작은 쪽 · 오래 쉰 무리는 지금 기준으로 당겨 와 한꺼번에 몰아 받지 않음
+ *   몫이 없으면 (자동) 예전처럼 FIFO */
+#define VC_MAX 64
+static double VC_SH[VC_MAX + 1], VC_VT[VC_MAX + 1], VC_NOW; static int VC_N;   /* [0] = 등록 안 한 run · [k + 1] = 가상 코어 k */
+static __thread int myG = -1; static __thread double myT0;
+static double vcW(int g) { return g < 0 ? VC_SH[0] : VC_SH[g + 1]; }
+static void vcCharge(void) {   /* Gm 잡은 채 · 지금 주인이 쓴 시간 */
+    if (!VC_N || myG < -1) return; double dt = rt_mono() - myT0; if (dt < 0) dt = 0;
+    int i = myG < 0 ? 0 : myG + 1; VC_VT[i] += dt / vcW(myG);
+}
+static GW *vcPick(void) {   /* Gm 잡은 채 · 기다리는 것 중 하나를 빼서 돌려줌 */
+    GW *best = NULL, *bp = NULL, *p = NULL; double bv = 0;
+    for (GW *w = qh; w; p = w, w = w->next) {
+        if (w->g < -1) { best = w; bp = p; break; }   /* 엔진 먼저 */
+        int i = w->g < 0 ? 0 : w->g + 1; double v = VC_VT[i];
+        if (!best || v < bv) { best = w; bp = p; bv = v; }
+    }
+    if (!best) return NULL;
+    if (bp) bp->next = best->next; else qh = best->next;
+    if (qt == best) qt = bp;
+    if (best->g >= -1) { int i = best->g < 0 ? 0 : best->g + 1; VC_NOW = VC_VT[i]; }   /* 기준 = 지금 차례를 받은 (가장 덜 쓴) 무리 */
+    return best;
+}
+void rt_vcore_set(int k) { myG = k; }   /* run setVirtualCore(k) · -2 = 엔진 스레드 */
+double RT_FLR[8];   /* JDH_FRAMELOG: 0 입력 · 1 물리 틱 · 2 run 기다림 (settle) · 3 GIL 기다림 · 4 잠 · 5 잠 넘침 최대 */
 void gil_lock(void) {
     pthread_mutex_lock(&Gm);
-    if (!gOwned && !qh) { gOwned = 1; pthread_mutex_unlock(&Gm); C.sliceT = rt_mono(); return; }
+    if (!gOwned && !qh) { gOwned = 1; pthread_mutex_unlock(&Gm); C.sliceT = myT0 = rt_mono(); return; }
     if (!myW.init) { pthread_cond_init(&myW.c, NULL); myW.init = 1; }
-    myW.go = 0; myW.next = NULL;
+    myW.go = 0; myW.next = NULL; myW.g = myG;
+    if (VC_N && myG >= -1) { int i = myG < 0 ? 0 : myG + 1; if (VC_VT[i] < VC_NOW - 8 / vcW(myG)) VC_VT[i] = VC_NOW - 8 / vcW(myG); }   /* 쉬다 온 무리: 8 ms 몫 이상 몰아 받지 않게 */
     if (qt) qt->next = &myW; else qh = &myW;
     qt = &myW; gWaiting++;
     while (!myW.go) pthread_cond_wait(&myW.c, &Gm);
     pthread_mutex_unlock(&Gm);
-    C.sliceT = rt_mono();
+    C.sliceT = myT0 = rt_mono();
 }
 void gil_unlock(void) {
     pthread_mutex_lock(&Gm);
-    if (qh) { GW *w = qh; qh = w->next; if (!qh) qt = NULL; gWaiting--; w->go = 1; pthread_cond_signal(&w->c); }
+    vcCharge();
+    if (qh) { GW *w; if (VC_N) w = vcPick(); else { w = qh; qh = w->next; if (!qh) qt = NULL; } gWaiting--; w->go = 1; pthread_cond_signal(&w->c); }
     else gOwned = 0;
     pthread_mutex_unlock(&Gm);
 }
+void rt_core_share(const double *sh, int n) {   /* jaw.setCoreShare — sh[k] = 가상 코어 k 의 몫 · n = 0 이면 자동 (FIFO) */
+    pthread_mutex_lock(&Gm);
+    double sum = 0; for (int k = 0; k < n && k < VC_MAX; k++) sum += sh[k];
+    VC_N = n > VC_MAX ? VC_MAX : n;
+    for (int k = 0; k < VC_N; k++) VC_SH[k + 1] = sh[k] > 0.5 ? sh[k] : 0.5;   /* 0 = 아주 작은 몫 (굶지는 않음) */
+    VC_SH[0] = 100 - sum >= 5 ? 100 - sum : 5;   /* 등록 안 한 run = 남는 몫 (없으면 5) */
+    for (int k = 0; k <= VC_MAX; k++) VC_VT[k] = 0; VC_NOW = 0;
+    pthread_mutex_unlock(&Gm);
+}
+int rt_core_share_n(void) { return VC_N; }
 int gil_waiters(void) { return gWaiting; }
 void gil_yield(void) { if (!gWaiting) { C.sliceT = rt_mono(); return; } gil_unlock(); gil_lock(); }
 /* 틱 · 프레임 신호 */
@@ -213,6 +256,24 @@ static void tswait(pthread_cond_t *cv, volatile long *ctr, double maxMs) {
 }
 void rt_wait_tick(void) { tswait(&Tc, &tickNo, 20); }
 void rt_wait_frame(void) { tswait(&Fc, &RT_FRAME, 100); }
+/* (0.10.1 · 사용자 frame.txt: 「사막 120 · 드문드문 드롭」) 정밀하게 쉼 — Windows 는 nanosleep 이 짧은 쉼도 타이머 한 칸 (최대 약 15 ms) 까지 늘려
+   그릴 것이 적은 장면이 64 fps 에 묶였음 (기록: 잠 13.7 · 넘침 최대 11.8 ms). 고해상도 대기 타이머로 목표 1 ms 앞까지 자고 나머지는 양보하며 기다림 · JDH_NOPSLEEP=1 = 예전 */
+static void psleep(double ms) {
+    if (ms <= 0) return;
+#ifdef _WIN32
+    static int off = -1; if (off < 0) off = getenv("JDH_NOPSLEEP") != NULL;
+    /* (0.10.1) Emulator 탭에 끼운 창은 예전처럼 (Windows 는 다른 프로세스의 부모 창과 입력 대기열을 함께 써서 · 바쁜 기다림이 Dev. 쪽 메시지를 붙잡아 CI 의 Emulator 시험이 멈췄음) */
+    if (!off && !emu_embedded()) {
+        static __thread HANDLE tm; static __thread int tried;
+        if (!tm && !tried) { tried = 1; tm = CreateWaitableTimerExW(NULL, NULL, 0x00000002 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, 0x1F0003 /* TIMER_ALL_ACCESS */); if (!tm) tm = CreateWaitableTimerW(NULL, TRUE, NULL); }
+        double end = perf_now() + ms, lead = ms - 1.0;
+        if (tm && lead > 0) { LARGE_INTEGER due; due.QuadPart = -(LONGLONG)(lead * 10000.0); if (SetWaitableTimer(tm, &due, 0, NULL, NULL, FALSE)) WaitForSingleObject(tm, (DWORD)(lead + 20)); }
+        while (perf_now() < end) { if (end - perf_now() > 0.3) Sleep(0); else YieldProcessor(); }   /* 남은 1 ms 이하만 (Sleep(0) = 같은 우선순위의 다른 스레드에 양보) */
+        return;
+    }
+#endif
+    struct timespec t = {(time_t)(ms / 1000), (long)(fmod(ms, 1000) * 1e6)}; nanosleep(&t, NULL);
+}
 void rt_sleep_ms(double ms) {
     if (RT_FAST && ms > 0 && !RT_PAUSE) { fastWait(ms); return; }   /* (0.9.7a) 빨리 감는 중: 깰 시각을 알리고 다음 걸음까지 */
     fastAsleep(); if (ms > 0) actAdd(-1); gil_unlock();
@@ -817,6 +878,14 @@ Value ev(Node *e, Env *env) {
             if (v.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, v); v = l; }
             v.u.l->comp = 1; return v;
         }
+        if (e->isStrf && !strcmp(e->name, "runId")) return v_str(rt_run_self(env));   /* (0.10.1) 지금 run 의 id */
+        if (e->isStrf && !strcmp(e->name, "runState")) {   /* (0.10.1) jaw.runState("id" · "id.오브젝트") — 0 돎 · 1 얼림 · 2 끝남 (끊김 · 끝까지 감 · 아직 시작 안 함) */
+            char *id = evs(e->args.v[0], env);
+            if (strchr(id, '.') && !runDisOk(e->file)) { free(id); RT(e, "runState: \"run.오브젝트\" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다"); }
+            int r = rt_run_ctl(id, 3);
+            if (r < 0) { char sh[80]; snprintf(sh, sizeof sh, "%.70s", id); free(id); RT(e, "runState: \"%s\" 라는 id 의 run 이 없습니다", sh); }
+            free(id); return v_num(r);
+        }
         if (e->isStrf && !strcmp(e->name, "randomToken")) {
             double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1024)) RT(e, "randomToken 의 글자 수는 1 ~ 1024 입니다 (받은 값: %d)", (int)n);
             return v_strown(jb_rand_token((int)n));
@@ -850,6 +919,7 @@ Value ev(Node *e, Env *env) {
         if (e->target == M_JAW && e->key == 11) return v_num(ti_done());     /* jaw.inputDone */
         if (e->target == M_JAW && e->key >= 14 && e->key <= 17) return v_num(pg_view(e->key - 14));   /* (0.10.0a) pj.viewingX · viewingY · pcdX · pcdY */
         if (e->target == M_JAW && e->key == 13) return v_str(jaw_lang());   /* (0.10.0) jaw.Lang */
+        if (e->target == M_JAW && e->key == 18) { extern int jb_max_core(void); return v_num(jb_max_core()); }   /* (0.10.1) jaw.maxCore */
         if (e->target == M_JAW && e->key == 12) { extern int gfx_jook_rot(void); return v_num(gfx_jook_rot()); }   /* jook.isColRotEnabled */
         if (e->target == M_JAW) return v_num(jaw_now(e->key));
         if (e->info && e->info->kind == VK_PUBLIC) return v_copy(env_get(PUB, e->name)->v);
@@ -984,14 +1054,14 @@ static void dbgPause(Node *st, Env *env) {
 }
 /* 문장마다 먼저 — 멈춤 (terminateThis) · 일시 정지 · 귀속 오브젝트의 차례 (컴파일된 몸통도 같은 것을 부름 · jbc_gate) */
 static inline int seqGate(Env *env) {
-    if (env->tk && env->tk->dead) return S_DEAD;
-    if (env->tk && env->tk->paused) {
-        while (env->tk->paused && !env->tk->dead) rt_wait_frame();
-        if (env->tk->dead) return S_DEAD;
+    if (env->tk && tk_dead(env->tk)) return S_DEAD;
+    if (env->tk && tk_paused(env->tk)) {   /* 팝업 장면 · jaw.freezeRun */
+        while (tk_paused(env->tk) && !tk_dead(env->tk)) rt_wait_frame();
+        if (tk_dead(env->tk)) return S_DEAD;
     }
     if (RT_PAUSE && C.sync == 0) {   /* 일시 정지 — 다른 run · 화면은 그대로 (GIL 을 놓고 기다림) */
-        while (RT_PAUSE && !(env->tk && env->tk->dead)) rt_wait_frame();
-        if (env->tk && env->tk->dead) return S_DEAD;
+        while (RT_PAUSE && !(env->tk && tk_dead(env->tk))) rt_wait_frame();
+        if (env->tk && tk_dead(env->tk)) return S_DEAD;
     }
     if (C.sync == 0 && env_self(env)) { int g = gfx_seq_gate(env); if (g != S_OK) return g; }
     return S_OK;
@@ -1416,6 +1486,7 @@ static void runThread(void *a) {
 /* run{ } 몸통을 이 스레드에서 끝까지 — sendto 면 그 파일로 넘어감 */
 int rt_run_body_thread(NodeList *body, Env *env) {
     int r = seq(body, 0, env);
+    if (env && env->tk && env->tk->runId) env->tk->ended = 1;   /* (0.10.1) jaw.runState = 2 */
     if (r == S_SEND) {
         const char *p = C.send;
         rt_sys("→ sendto %s", p);
@@ -1427,10 +1498,54 @@ int rt_run_body_thread(NodeList *body, Env *env) {
 }
 void rt_module_vars(Module *m, Env *env) {
     if (m->ext) rt_module_vars(m->ext, env);   /* 부모 먼저 · 내가 같은 이름을 다시 선언하면 같은 자리에 내 값 */
-    for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_VAR) exec(m->ast.v[i], env);
+    for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_VAR || m->ast.v[i]->k == N_CALL) exec(m->ast.v[i], env);   /* N_CALL = 최상위 jaw.setMaxCore (0.10.1) */
 }
 static void extThread(void *a) { RunArg r = *(RunArg *)a; free(a); C.selfNow = env_self(r.env); rt_run_body_thread(r.body, r.env); }
 static void spawnRun(NodeList *body, Env *env) { RunArg *a = jb_alloc(sizeof *a); a->body = body; a->env = env; rt_spawn_now(runThread, a); }
+/* ---- (0.10.1) run 의 id · jaw.breakRun · freezeRun · reviveRun ----
+ *   run call 이름 { } = 그 이름 · 이름이 없으면 파일 경로 (프로젝트 기준) + 그 파일에서 몇 번째 run 인지로 만든 고정 16진수 16자리 (xxxx-xxxx-xxxx-xxxx · 실행할 때마다 같음)
+ *   run 마다 제 Tk (up = 바깥 파일 · 오브젝트 · deBug 의 Tk) — 같은 id 의 run 이 여럿 (복제한 오브젝트 · setup 을 두 번) 이면 모두 */
+typedef struct { const char *id; Tk *tk; Env *env; } RunReg;   /* env = 그 run 의 환경 (귀속은 실행 중에도 바뀜 — dis.BelongObj — 그래서 오브젝트는 그때그때 env_self) */
+static RunReg *RUNS; static int NRUNS, CAPRUNS;
+const char *rt_run_id(Node *run, Module *m) {
+    if (run->name) return run->name;
+    if (!run->str) {
+        int k = 0; for (int i = 0; i < m->ast.n && m->ast.v[i] != run; i++) if (m->ast.v[i]->k == N_RUN) k++;
+        unsigned long long h = 0xcbf29ce484222325ULL;   /* FNV-1a 64 (Lite 와 같은 값) */ const char *f = m->file ? m->file : "";
+        for (const unsigned char *q = (const unsigned char *)f; *q; q++) { h ^= *q == '\\' ? '/' : *q; h *= 0x100000001b3ULL; }
+        char ks[24]; snprintf(ks, sizeof ks, "#%d", k); for (const unsigned char *q = (const unsigned char *)ks; *q; q++) { h ^= *q; h *= 0x100000001b3ULL; }
+        char o[24]; snprintf(o, sizeof o, "%04llx-%04llx-%04llx-%04llx", (h >> 48) & 0xffff, (h >> 32) & 0xffff, (h >> 16) & 0xffff, h & 0xffff);
+        run->str = jb_strdup(o);
+    }
+    return run->str;
+}
+Env *rt_run_env(Env *parent, Node *run, Module *m) {
+    Env *renv = env_new(parent); renv->dc = jb_calloc(sizeof(Dc));
+    Tk *t = jb_calloc(sizeof(Tk)); t->up = parent ? parent->tk : NULL; t->runId = jb_in(rt_run_id(run, m)); renv->tk = t;
+    int w = 0; for (int i = 0; i < NRUNS; i++) if (!tk_dead(RUNS[i].tk)) RUNS[w++] = RUNS[i]; NRUNS = w;   /* 멈춘 run (제 것 · 바깥 오브젝트 · 파일이 멈춤) 은 목록에서 뺌 */
+    if (NRUNS == CAPRUNS) { CAPRUNS = CAPRUNS ? CAPRUNS * 2 : 16; RUNS = jb_realloc(RUNS, sizeof(RunReg) * CAPRUNS); }
+    RUNS[NRUNS].id = t->runId; RUNS[NRUNS].tk = t; RUNS[NRUNS].env = renv; NRUNS++;
+    return renv;
+}
+static int runKnown(const char *id) {   /* 프로젝트의 run 중 그 id 가 있는지 (이름 · 자동 id) */
+    for (int i = 0; i < P.ntasks; i++) { Module *m = P.tasks[i]; for (int j = 0; j < m->ast.n; j++) if (m->ast.v[j]->k == N_RUN && !strcmp(rt_run_id(m->ast.v[j], m), id)) return 1; }
+    return 0;
+}
+int runDisOk(const char *file) {   /* 그 파일이 DisPlayer · obJector 를 씀 (오브젝트가 있는 코드) — 라이브러리 · 모르면 막지 않음 */
+    Module *m = file ? task_by_path(file) : NULL; if (!m) return 1;
+    for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, "DisPlayer") || !strcmp(m->uses[i].lib, "obJector")) return 1;
+    return 0;
+}
+int rt_run_ctl(const char *full, int op) {   /* full = "run" (일반 코드) · "run.오브젝트" (오브젝트 코드 · run id 에는 점이 없으므로 첫 점에서 나눔) */
+    char id[160]; snprintf(id, sizeof id, "%s", full); char *dot = strchr(id, '.'); const char *obj = NULL; if (dot) { *dot = 0; obj = dot + 1; }
+    int n = 0, st = 2;
+    for (int i = 0; i < NRUNS; i++) { Tk *t = RUNS[i].tk; const char *so = env_self(RUNS[i].env); if (strcmp(RUNS[i].id, id) || tk_dead(t) || (obj ? (!so || strcmp(so, obj)) : so != NULL)) continue;
+        if (op == 3) { if (!t->ended) { int s = tk_paused(t) ? 1 : 0; if (s < st) st = s; } continue; }   /* 여럿이면 하나라도 돌면 0 · 다 얼었으면 1 */
+        if (op == 0) t->dead = 1; else t->paused = op == 1; n++; }
+    if (!runKnown(id)) return -1;
+    return op == 3 ? st : n;
+}
+const char *rt_run_self(Env *env) { for (Tk *t = env ? env->tk : NULL; t; t = t->up) if (t->runId) return t->runId; return ""; }
 /* 파일 최상위 var 를 만들고 run{ } 들을 차례로 시작 (각 run 은 첫 기다림까지 바로 실행 — 편집기와 같음) */
 int rt_run_task_here(const char *path) {
     Module *m = task_by_path(path);
@@ -1438,7 +1553,7 @@ int rt_run_task_here(const char *path) {
     rt_module_vars(m, env);
     for (int i = 0; i < m->ast.n; i++) {
         Node *r = m->ast.v[i]; if (r->k != N_RUN) continue;
-        Env *renv = env_new(env); env_add_run(env, renv); renv->dc = jb_calloc(sizeof(Dc));
+        Env *renv = rt_run_env(env, r, m); env_add_run(env, renv);
         spawnRun(&r->body, renv);
     }
     return S_OK;
@@ -1477,7 +1592,7 @@ static void debugThread(void *a) {   /* 파일 최상위 var 를 만들고 (오�
     JB_CATCH = NULL;
     for (int i = 0; i < m->ast.n; i++) {
         Node *rn = m->ast.v[i]; if (rn->k != N_RUN) continue;
-        Env *renv = env_new(env); renv->tk = x.d->tk; env_add_run(env, renv); renv->dc = jb_calloc(sizeof(Dc));
+        Env *renv = rt_run_env(env, rn, m); env_add_run(env, renv);
         DbgRun *ra = jb_alloc(sizeof *ra); ra->body = &rn->body; ra->env = renv; ra->d = x.d; x.d->running++;
         rt_spawn_now(debugRun, ra);
     }
@@ -1502,7 +1617,7 @@ static void debugThread(void *a) {
     co_catch(NULL, NULL);
     for (int i = 0; i < m->ast.n; i++) {
         Node *rn = m->ast.v[i]; if (rn->k != N_RUN) continue;
-        Env *renv = env_new(env); renv->tk = x->d->tk; env_add_run(env, renv); renv->dc = jb_calloc(sizeof(Dc));
+        Env *renv = rt_run_env(env, rn, m); env_add_run(env, renv);
         DbgRun *ra = jb_alloc(sizeof *ra); ra->body = &rn->body; ra->env = renv; ra->d = x->d; x->d->running++;
         rt_spawn_now(debugRun, ra);
     }
@@ -1534,7 +1649,7 @@ void rt_setup_task(const char *path) { SetupArg *a = jb_alloc(sizeof *a); a->pat
 int rt_wait_until(int (*pred)(void *), void *ud, Env *env, int countFrozen) {
     (void)countFrozen;
     while (!pred(ud)) {
-        if (env && env->tk && env->tk->dead) return S_DEAD;
+        if (env && env->tk && tk_dead(env->tk)) return S_DEAD;
         rt_wait_tick();
     }
     return S_OK;
@@ -1622,7 +1737,7 @@ static int doSleep(double ms, Env *env, Node *c) {
     double end = perf_now() + (ms > 0 ? (double)i32(ms) : 0), last = perf_now(); int waited = 0;
     if (ms > 0 && (double)i32(ms) < 0) end = perf_now();
     for (;;) {
-        if (env->tk && env->tk->dead) return S_DEAD;
+        if (env->tk && tk_dead(env->tk)) return S_DEAD;
         double now = perf_now(); if (rt_frozen_env(env->tk, env)) end += now - last; last = now;
         double rem = end - perf_now(); if (rem <= 0 && waited) break;
         double w = rem < 0 ? 0 : rem > 50 ? 50 : rem; if (w < SLEEP_MIN) w = SLEEP_MIN;
@@ -1808,6 +1923,50 @@ int jaw_call(Node *c, Env *env) {
         if (st != S_OK) { free(t); return st; }
         Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(t); return S_OK;
     }
+    if (!strcmp(n, "__runCore") || !strcmp(n, "__runCores")) {   /* (0.10.1) run setCore(n){ } · run setMultiCore([…]){ } — 이 run 의 스레드를 그 코어에 묶음 (0 부터 · PC 코어 밖 = 로그 + 자동) */
+        Value v = ev(c->args.v[0], env); int want[256], nw = 0, bad = 0, autoAll = 0, one = n[8] == 'e' && n[9] == 0;   /* "__runCore" · setMultiCore 목록에 -1 = 자동 배정 */
+        int nc = jb_core_count();
+        #define CORE_ADD(x) do { double q_ = (x); if (isfinite(q_) && q_ >= 0 && q_ < nc && q_ == floor(q_)) { if (nw < 256) want[nw++] = (int)q_; } else bad++; } while (0)
+        if (v.k == V_NUM) CORE_ADD(v.u.n);
+        else if (v.k == V_MAT) for (int i = 0; i < v.u.m->r * v.u.m->c; i++) { if (v.u.m->d[i] == -1) autoAll = 1; else CORE_ADD(v.u.m->d[i]); }
+        else if (v.k == V_LIST) for (int i = 0; i < v.u.l->n; i++) { if (v.u.l->items[i].k == V_NUM && v.u.l->items[i].u.n == -1) autoAll = 1; else if (v.u.l->items[i].k == V_NUM) CORE_ADD(v.u.l->items[i].u.n); else bad++; }
+        else bad++;
+        #undef CORE_ADD
+        v_free(&v);
+        if (autoAll) { jb_pin_thread(NULL, 0); return S_OK; }   /* 목록에 -1 → 이 run 은 자동 (다른 번호 · 잘못된 번호는 보지 않음) */
+        if (bad) { printf("⚠ %s:%d  %s — PC 코어는 0 ~ %d 입니다 · %s\n", c->file ? c->file : "", c->line, one ? "setCore 의 코어 번호가 PC 코어 밖입니다" : "setMultiCore 의 코어 번호 중 PC 코어 밖 (또는 숫자가 아닌) 것을 뺐습니다", nc - 1, nw ? "남은 코어에 묶습니다" : "자동 배정합니다"); fflush(stdout); }
+        jb_pin_thread(want, nw); return S_OK;
+    }
+    if (!strcmp(n, "__runVCore")) {   /* (0.10.1) run setVirtualCore(k){ } — 이 run 은 jaw.setCoreShare 의 k 번 몫으로 차례를 받음 (몫 밖의 번호 = 로그 + 등록 안 함) */
+        double f = evn(c->args.v[0], env);
+#ifndef JB_WASM
+        extern void rt_vcore_set(int); extern int rt_core_share_n(void); int nv = rt_core_share_n();
+        if (!isfinite(f) || f < 0 || f != floor(f) || (nv && f >= nv) || f >= 64) { printf("⚠ %s:%d  setVirtualCore 의 번호가 jaw.setCoreShare 의 몫 밖입니다 (0 ~ %d) · 이 run 은 등록하지 않습니다 (남는 몫)\n", c->file ? c->file : "", c->line, (nv ? nv : 64) - 1); fflush(stdout); rt_vcore_set(-1); }
+        else rt_vcore_set((int)f);
+#else
+        (void)f;
+#endif
+        return S_OK;
+    }
+    if (!strcmp(n, "setCoreShare")) {   /* (0.10.1) jaw.setCoreShare([70, 20, 10]); — 가상 코어 0, 1, 2 … 의 몫 (합 100 기준 · 남으면 등록 안 한 run 몫) · [] = 자동 */
+        Value v = ev(c->args.v[0], env); double sh[64]; int ns = 0, bad = 0;
+        if (v.k == V_NUM) { if (ns < 64) sh[ns++] = v.u.n; }
+        else if (v.k == V_MAT) for (int i = 0; i < v.u.m->r * v.u.m->c && ns < 64; i++) sh[ns++] = v.u.m->d[i];
+        else if (v.k == V_LIST) for (int i = 0; i < v.u.l->n && ns < 64; i++) { if (v.u.l->items[i].k == V_NUM) sh[ns++] = v.u.l->items[i].u.n; else bad = 1; }
+        else bad = 1;
+        v_free(&v);
+        for (int i = 0; i < ns; i++) if (!isfinite(sh[i]) || sh[i] < 0) bad = 1;
+        if (bad) RT(c->args.v[0], "코어 몫은 0 이상 숫자의 목록입니다 (예: [70, 20, 10] · 빈 목록 = 자동)");
+#ifndef JB_WASM
+        extern void rt_core_share(const double *, int); rt_core_share(sh, ns);
+#endif
+        return S_OK;
+    }
+    if (!strcmp(n, "setMaxCore")) {   /* (0.10.1) jaw.setMaxCore(n); — 엔진이 나눠 쓰는 코어 수 (본 스레드 포함) · 0 = 자동 · PC 코어보다 크면 PC 코어 수 */
+        double f = evn(c->args.v[0], env); extern void jb_set_max_core(int);
+        if (!isfinite(f) || f < 0) RT(c->args.v[0], "코어 수는 0 (자동) 이상입니다 (받은 값: %g)", f);
+        jb_set_max_core(f > 4096 ? 4096 : (int)f); return S_OK;
+    }
     if (!strcmp(n, "setFps")) {   /* (0.10.1) jaw.setFps(n); — 초당 프레임 (1 ~ 1000 · 기본 60) · 모니터 주사율보다 높이면 주사율까지 (vsync) */
         double f = evn(c->args.v[0], env);
         if (!isfinite(f) || f < 1 || f > 1000) RT(c->args.v[0], "초당 프레임은 1 ~ 1000 입니다 (받은 값: %g)", f);
@@ -1826,12 +1985,19 @@ int jaw_call(Node *c, Env *env) {
         rt_debug_task(c->taskPath, jb_in(c->saveAs->str));
         return S_OK;
     }
+    if (!strcmp(n, "breakRun") || !strcmp(n, "freezeRun") || !strcmp(n, "reviveRun")) {   /* (0.10.1) jaw.breakRun("id") 멈춤 · freezeRun 얼림 · reviveRun 되살림 (얼린 것만 · 멈춘 run 은 되살리지 않음) */
+        char *id = evs(c->args.v[0], env);
+        if (strchr(id, '.') && !runDisOk(c->file)) { free(id); RT(c, "%s: \"run.오브젝트\" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다", n); }
+        int r = rt_run_ctl(id, n[0] == 'b' ? 0 : n[0] == 'f' ? 1 : 2);
+        if (r < 0) { char sh[80]; snprintf(sh, sizeof sh, "%.70s", id); free(id); RT(c, "%s: \"%s\" 라는 id 의 run 이 없습니다 (run call 이름 { } 또는 jaw.runId())", n, sh); }
+        free(id); return S_OK;
+    }
     if (!strcmp(n, "termDebug")) { char *id = evs(c->args.v[0], env); rt_debug_term(jb_in(id)); free(id); return S_OK; }
     if (!strcmp(n, "extends")) {   /* jaw.extends("부모.jb"); — run{ } 맨 위 · 부모 파일의 run{ } 들도 이 파일 (이 오브젝트) 의 변수 위에서 시작 (변수 · 함수는 검사 · 시작 때 이미 물려받음) */
         Module *pm = task_by_path(c->taskPath); Env *root = envRoot(env);
         for (int i = 0; i < pm->ast.n; i++) {
             Node *rn = pm->ast.v[i]; if (rn->k != N_RUN) continue;
-            Env *renv = env_new(root); env_add_run(root, renv); renv->dc = jb_calloc(sizeof(Dc));
+            Env *renv = rt_run_env(root, rn, pm); env_add_run(root, renv);
             RunArg *a = jb_alloc(sizeof *a); a->body = &rn->body; a->env = renv; rt_spawn_now(extThread, a);
         }
         return S_OK;
@@ -1850,6 +2016,9 @@ static void mainTask(void *ud) { (void)ud; rt_run_task_here(P.main); }
 #ifndef JB_WASM
 int emu_repaint(void);
 void jb_run(void) {
+#ifndef JB_WASM
+    rt_vcore_set(-2);   /* (0.10.1) 본 루프 (그리기 · 틱) = 엔진 — 코어 몫과 상관없이 늘 먼저 */
+#endif
     rt_debug_start();
     { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; gBase = mBase = gFrozen = 0; }   /* (0.9.6b) 게임 시계 기준도 0 으로 (emu_init 의 빨리 감기 · 배속이 RT_T0 전에 기준을 잡아 시계가 음수로 굳던 것) */
     srand((unsigned)time(NULL));
@@ -1868,28 +2037,46 @@ void jb_run(void) {
     rt_spawn(mainTask, NULL);
     /* 메인 스레드: 입력 · 내부 틱 (250 tps) · 화면 (60 fps) */
     double last = perf_now(), nextFrame = perf_now();
+    int flr = getenv("JDH_FRAMELOG") && *getenv("JDH_FRAMELOG"); double fq;
+    if (getenv("JDH_DRAWPRIO")) jb_thread_prio(1);   /* (0.10.1) 그리는 (주) 스레드를 높이는 것은 JDH_DRAWPRIO=1 일 때만 — 화면이 vsync 로 기다리지 않으면 (CI · 헤드리스 · 코어 2 개) 스크립트 · 물리 스레드를 굶겨 시간이 크게 튀고 물체가 땅을 뚫음 · 뒤 일 (지형 굽기 · 일꾼) 을 낮추는 것은 그대로 */   /* (0.10.1) JDH_FRAMELOG: 그리기 밖 시간 나눔 → RT_FLR */
     /* JDH_FRAME_STATS=1: 2 초마다 프레임 수 · 틱 · 그리기 (GIL 안) · 내보내기 평균 ms 를 stderr 로 (성능 재기용) */
     int fst = getenv("JDH_FRAME_STATS") != NULL; double fsT = perf_now(), fsTick = 0, fsPaint = 0, fsPres = 0; int fsN = 0;
     for (;;) {
         double now = perf_now();
-        rd_poll();
-        gfx_tick_loop(now - last); last = now;
+        if (flr) fq = perf_now(); rd_poll(); if (flr) { RT_FLR[0] += perf_now() - fq; fq = perf_now(); }
+        gfx_tick_loop(now - last); last = now; if (flr) RT_FLR[1] += perf_now() - fq;
         if (fst) fsTick += perf_now() - now;
         rt_tick_signal();
         if (now >= nextFrame || emu_repaint()) {
             double p0 = fst ? perf_now() : 0;
+            if (flr) fq = perf_now();
             ext_frame_all(now);
             if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) · jaw.collectGarbage 면 캐시까지 */
             int fast = RT_FAST;   /* 빨리 감는 동안은 그리지 않음 (도착하면 그 다음 프레임부터) */
+            if (flr) { RT_FLR[6] += perf_now() - fq; fq = perf_now(); }
             if (rd_is_open() && !fast) rd_paint();
-            nextFrame += 1000.0 / RT_FPS; if (nextFrame < now) nextFrame = now + 1000.0 / RT_FPS;
+            if (flr) RT_FLR[7] += perf_now() - fq;
+            /* (0.10.1 · 사용자: 「165 ↔ 120 널뛰기 · 사막」) vsync 켠 빠른 모니터면 그리는 간격을 모니터 주기보다 짧게 잡지 않음 — jaw.setFps(240) 의 4.2 ms 박자와 165 Hz 의 6.1 ms 가 어긋나 가끔 화면 갱신을 놓치던 것 · JDH_NOVSYNCPACE=1 끔 */
+            static int vpOff = -1; if (vpOff < 0) vpOff = getenv("JDH_NOVSYNCPACE") != NULL;
+            extern double rd_refresh_ms(void); double rms = vpOff ? 0 : rd_refresh_ms(), per = 1000.0 / RT_FPS; if (rms > per) per = rms;
+            nextFrame += per; if (nextFrame < now) nextFrame = now + per;
             double p1 = fst ? perf_now() : 0;
             gil_unlock();
             rt_frame_signal();   /* (0.10.1) 내보내기 (vsync 기다림) 전에 깨움 — run 이 다음 프레임을 계산하는 동안 GPU 는 화면을 냄 */
-            if (rd_is_open() && !fast) rd_present();
+            if (rd_is_open() && !fast) { double q0 = perf_now(); rd_present(); double q1 = perf_now();
+                /* (0.10.1 · 사용자: 「그리기랑 화면 내기 겹치게」) vsync 가 박자를 잡는 동안 (jaw.setFps ≥ 모니터 주사율) 은 자체 시계로 쉬지 않고 내보내기가 돌아오면 바로 다음 그림
+                 *   — 자체 시계 (1000 / Hz) 와 실제 화면 갱신이 조금씩 어긋나 가끔 갱신을 놓치던 것 (159 ~ 163) · CPU 는 GPU 가 이 프레임을 그리는 동안 다음 프레임을 준비
+                 *   내보내기가 실제로 기다리지 않으면 (드라이버가 vsync 를 끔 등 · 간격이 주기의 0.8 배 아래) 예전처럼 시계로 · JDH_NOVSYNCLEAD=1 = 끔 */
+                static int vlOff = -1; static double lastP, emaP; if (vlOff < 0) vlOff = getenv("JDH_NOVSYNCLEAD") != NULL;
+                if (lastP > 0) { double dt = q1 - lastP; if (dt > 0 && dt < 100) emaP = emaP > 0 ? emaP * 0.9 + dt * 0.1 : dt; } lastP = q1;
+                int lead = !vlOff && rms > 0 && 1000.0 / RT_FPS <= rms * 1.02 && emaP > rms * 0.8;
+                if (lead) nextFrame = q1;
+                else if (rms > 0 && q1 - q0 > 1 && nextFrame > q1) nextFrame = q1; }   /* vsync 가 실제로 기다렸으면 방금이 화면 갱신 — 다음 그림을 바로 시작 (다음 갱신까지 한 주기를 다 씀 · 다음 내보내기가 다시 갱신을 기다리므로 두 번 그리지 않음) */
             if (fst) { fsPaint += p1 - p0; fsPres += perf_now() - p1; fsN++; }
+            if (flr) fq = perf_now();
             rt_frame_settle(fast ? 1.5 : fmax(1, 1000.0 / RT_FPS));   /* 깨운 run 이 한 바퀴 돌 때까지 (최대 한 프레임) */
-            gil_lock();
+            if (flr) { RT_FLR[2] += perf_now() - fq; fq = perf_now(); }
+            gil_lock(); if (flr) RT_FLR[3] += perf_now() - fq;
         }
         if (fst && perf_now() - fsT >= 2000) {
             double el = perf_now() - fsT; int nn = fsN ? fsN : 1;
@@ -1905,8 +2092,10 @@ void jb_run(void) {
         gil_unlock();
         int fastNow = RT_FAST && !RT_PAUSE;
         if (fastNow) rt_fast_settle();   /* (0.9.7a) 빨리 감기: 실제로 기다리지 않음 — 깨운 run 들이 돈 뒤 바로 다음 걸음 */
-        else { double wait = 4 - (perf_now() - now); if (wait > 0) { struct timespec t = {0, (long)(wait * 1e6)}; nanosleep(&t, NULL); } }
-        gil_lock();
+        else { double pn = perf_now(), wait = rd_fast_vsync() ? fmin(4 - (pn - now), nextFrame - pn) : 4 - (pn - now);   /* 진짜 빠른 모니터 (vsync · 90 Hz 이상) 면 다음 프레임 차례까지만 · 아니면 (헤드리스 · vsync 끔 · 60 Hz) 예전처럼 4 ms — 주 스레드가 쉬지 않고 GIL 을 잡으면 스크립트 · 물리 스레드가 굶어 물리가 튐 (Windows CI) */   /* (0.10.1) 다음 프레임 차례까지만 쉼 — 전에는 내보내기 (vsync) 바로 뒤에도 4 ms 를 쉬어 165 Hz (6 ms) 에서 그리기가 2 ms 만 넘어도 다음 화면 갱신을 놓침 (165 ↔ 82 널뛰기) */
+            if (wait > 0) { if (flr) fq = perf_now(); psleep(wait); if (flr) { double sl = perf_now() - fq; RT_FLR[4] += sl; if (sl - wait > RT_FLR[5]) RT_FLR[5] = sl - wait; } } }
+        if (flr) fq = perf_now();
+        gil_lock(); if (flr) RT_FLR[3] += perf_now() - fq;
         if (fastNow) { double g = perf_now(); rt_fast_step(rt_fast_next(g)); }
     }
     ext_stop_all();

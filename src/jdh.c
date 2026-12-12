@@ -20,6 +20,7 @@
 #include <sys/stat.h>
 #ifndef _WIN32
 #include <sys/wait.h>
+#include <fcntl.h>
 #endif
 #ifdef _WIN32
 #include <windows.h>
@@ -1536,6 +1537,39 @@ static int cfnRegen(const char *pd, const char *gen, const char *mainArg) {
     free(x); free(y); free(cf); free(nf); return !same;
 }
 static unsigned cfnHash(const char *p) { size_t n; unsigned char *b = readAll(p, &n); unsigned h = 2166136261u; for (size_t i = 0; b && i < n; i++) { h ^= b[i]; h *= 16777619u; } free(b); return h; }
+/* (0.10.1) 프로젝트 아이콘: project.jbs 의  icon = 폴더/그림.png (또는 .ico)  — 프로젝트 폴더 안의 파일 · 없으면 예전처럼 icon.ico (EXE) · icon.png (HTML · APK)
+ *   kind 0 = ICO 가 필요 (EXE: PNG 면 PNG 를 담은 ICO 로 감쌈 · Windows Vista 이후) · 1 = PNG 가 필요 (APK: ICO 면 안의 PNG 칸을 꺼냄) · 2 = 아무거나 (HTML 파비콘) · *isPng = 돌려준 것이 PNG 인지 · *from = 쓴 파일 (안내용) */
+static int pngWH(const unsigned char *b, size_t n, int *w, int *h) { if (n < 24 || memcmp(b, "\x89PNG", 4)) return 0; *w = b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]; *h = b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]; return 1; }
+static int isIco(const unsigned char *b, size_t n) { return n >= 6 && !b[0] && !b[1] && b[2] == 1 && !b[3]; }
+static char *projField(const char *pd, const char *key);
+static unsigned char *projIcon(const char *pd, int kind, size_t *len, int *isPng, char **from) {
+    char *f = projField(pd, "icon"); unsigned char *b = NULL; size_t n = 0; *isPng = 0; *from = NULL;
+    if (f && *f) {
+        if (strstr(f, "..") || f[0] == '/' || f[0] == '\\' || strchr(f, ':')) die("project.jbs 의 icon 은 프로젝트 폴더 안의 파일입니다 (받은 값: %s)", f);
+        char *ip = fmtdup("%s/%s", pd, f); b = readAll(ip, &n); free(ip);
+        if (!b) die("project.jbs 의 icon 파일이 없습니다: %s", f);
+        int w, h; if (!pngWH(b, n, &w, &h) && !isIco(b, n)) die("아이콘은 PNG 나 ICO 그림만 씁니다: %s", f);
+        *from = f;
+    } else {
+        free(f); const char *nm = kind == 0 ? "icon.ico" : "icon.png"; char *ip = fmtdup("%s/%s", pd, nm); b = readAll(ip, &n); free(ip);
+        if (!b) return NULL; *from = xdup(nm);
+    }
+    int w, h, png = pngWH(b, n, &w, &h);
+    if (kind == 0 && png) {   /* PNG → ICO (PNG 칸 하나 · 256 이상은 0 = 256) */
+        unsigned char *o = malloc(n + 22); if (!o) die("메모리가 모자랍니다");
+        memset(o, 0, 22); o[2] = 1; o[4] = 1; o[6] = (unsigned char)(w >= 256 ? 0 : w); o[7] = (unsigned char)(h >= 256 ? 0 : h); o[10] = 1; o[12] = 32;
+        o[14] = (unsigned char)(n & 255); o[15] = (unsigned char)(n >> 8 & 255); o[16] = (unsigned char)(n >> 16 & 255); o[17] = (unsigned char)(n >> 24 & 255); o[18] = 22;
+        memcpy(o + 22, b, n); free(b); *len = n + 22; return o;
+    }
+    if (kind == 1 && !png) {   /* ICO → 안의 가장 큰 PNG 칸 */
+        int cnt = b[4] | b[5] << 8; size_t bo = 0, bn = 0; int bw = -1;
+        for (int i = 0; i < cnt && 6 + 16 * (size_t)(i + 1) <= n; i++) { const unsigned char *e = b + 6 + 16 * i; size_t sz = e[8] | e[9] << 8 | e[10] << 16 | (size_t)e[11] << 24, of = e[12] | e[13] << 8 | e[14] << 16 | (size_t)e[15] << 24; int ew = e[0] ? e[0] : 256;
+            if (of + sz <= n && sz > 8 && !memcmp(b + of, "\x89PNG", 4) && ew > bw) { bw = ew; bo = of; bn = sz; } }
+        if (bw < 0) { printf("  ⚠ %s 에 PNG 칸이 없어 APK 는 기본 아이콘을 씁니다 (PNG 로 된 아이콘을 쓰십시오)\n", *from); free(b); return NULL; }
+        unsigned char *o = malloc(bn); memcpy(o, b + bo, bn); free(b); *len = bn; *isPng = 1; return o;
+    }
+    *isPng = png; *len = n; return b;
+}
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
     char *home = homeDir(), *sdk = sdkDir();
@@ -1623,16 +1657,16 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     /* 아이콘 · 고해상도 화면 설정 (리소스 · Windows 만): 프로젝트 폴더에 icon.ico 가 있으면 그것을, 없으면 기본 아이콘 */
     char *rcarg = xdup("");
     if (TARGET == TG_WIN) {
-        char *mf = fmtdup("%s/win/app.manifest", rt), *di = fmtdup("%s/win/icon.ico", rt), *pi = fmtdup("%s/icon.ico", pd);
-        const char *ic = isFile(pi) ? pi : di; size_t ml, il;
-        unsigned char *mb = isFile(mf) ? readAll(mf, &ml) : NULL, *ib = isFile(ic) ? readAll(ic, &il) : NULL;
+        char *mf = fmtdup("%s/win/app.manifest", rt), *di = fmtdup("%s/win/icon.ico", rt), *pi = NULL;
+        size_t ml, il; int ipng; unsigned char *mb = isFile(mf) ? readAll(mf, &ml) : NULL, *ib = projIcon(pd, 0, &il, &ipng, &pi);   /* (0.10.1) project.jbs 의 icon = … (PNG · ICO) · 없으면 icon.ico */
+        const char *ic = ib ? pi : di; if (!ib && isFile(di)) ib = readAll(di, &il);
         if (mb && ib) {
-            if (il < 6 || ib[0] || ib[1] || ib[2] != 1 || ib[3]) die("아이콘 파일이 .ico 형식이 아닙니다: %s", ic);
+            if (!isIco(ib, il)) die("아이콘 파일이 .ico 형식이 아닙니다: %s", ic);
             char *p1 = fmtdup("%s/app.manifest", bd), *p2 = fmtdup("%s/icon.ico", bd), *p3 = fmtdup("%s/app.rc", bd);
             const char *rc = "1 24 \"app.manifest\"\n1 ICON \"icon.ico\"\n";
             writeAll(p1, mb, ml); writeAll(p2, ib, il); writeAll(p3, rc, strlen(rc));
             free(rcarg); rcarg = fmtdup(" \"%s\"", p3);
-            printf("  아이콘: %s\n", ic == pi ? "프로젝트의 icon.ico" : "기본 아이콘");
+            if (pi) printf("  아이콘: 프로젝트의 %s\n", pi); else printf("  아이콘: 기본 아이콘\n");
         } else printf("  ⚠ 아이콘 · 화면 설정 파일이 없어 넣지 않았습니다 (%s/win) — JDH 를 다시 설치해 주세요\n", rt);
     }
     remove(out);
@@ -2155,10 +2189,10 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
     if (netOut) *netOut = net.n > 0;
     if (grantOut) *grantOut = grant.n > 0;
     {   /* (0.10.0) 프로젝트 아이콘 (icon.png · Dev. 의 「프로젝트 아이콘」) → 파비콘 */
-        char *ip = fmtdup("%s/icon.png", pd); size_t il; unsigned char *ib = readAll(ip, &il); free(ip);
-        char *tc = ib && il > 8 && !memcmp(ib, "\x89PNG", 4) ? strstr(html.s, "</title>") : NULL;
+        size_t il; int ipng; char *ifrom = NULL; unsigned char *ib = projIcon(pd, 2, &il, &ipng, &ifrom); free(ifrom);   /* (0.10.1) project.jbs 의 icon = … (PNG · ICO) · 없으면 icon.png */
+        char *tc = ib ? strstr(html.s, "</title>") : NULL;
         if (tc) { char *e64 = b64(ib, il); Sb h4 = {0}; tc += 8; char keep = *tc; *tc = 0; sbStr(&h4, html.s); *tc = keep;
-            sbStr(&h4, "<link rel=\"icon\" type=\"image/png\" href=\"data:image/png;base64,"); sbStr(&h4, e64); sbStr(&h4, "\">"); sbStr(&h4, tc); free(html.s); html = h4; free(e64); }
+            sbStr(&h4, ipng ? "<link rel=\"icon\" type=\"image/png\" href=\"data:image/png;base64," : "<link rel=\"icon\" type=\"image/x-icon\" href=\"data:image/x-icon;base64,"); sbStr(&h4, e64); sbStr(&h4, "\">"); sbStr(&h4, tc); free(html.s); html = h4; free(e64); }
         free(ib);
     }
     free(tpl); free(js.s); free(esc.s); free(grant.s); free(net.s);
@@ -2902,9 +2936,10 @@ static int cmdBuildApk(const char *projArg, ApkOpt *o) {
         char *ip = fmtdup("%s/%s", pd, o->icon); icon = readAll(ip, &iconN); free(ip);
         if (!icon) die("아이콘 그림이 없습니다: %s", o->icon);
         if (iconN < 8 || memcmp(icon, "\x89PNG", 4)) die("아이콘은 PNG 그림만 씁니다: %s", o->icon);
-    } else {   /* (0.10.0) --icon 이 없으면 프로젝트 아이콘 (icon.png) */
-        char *ip = fmtdup("%s/icon.png", pd); icon = readAll(ip, &iconN); free(ip);
-        if (icon && (iconN < 8 || memcmp(icon, "\x89PNG", 4))) { free(icon); icon = NULL; }
+    } else {   /* (0.10.0) --icon 이 없으면 프로젝트 아이콘 — (0.10.1) project.jbs 의 icon = … (PNG · ICO 안의 PNG) · 없으면 icon.png */
+        int ipng; char *ifrom = NULL; icon = projIcon(pd, 1, &iconN, &ipng, &ifrom);
+        if (icon && !ipng) { free(icon); icon = NULL; }
+        if (icon) printf("  아이콘: 프로젝트의 %s\n", ifrom); free(ifrom);
     }
     int nf, net, grant; Sb html = gameHtml(pd, o->lang, o->ram, &nf, &net, &grant);
     if (!net && (codeConnects(pd) || codeUsesLocmitt(pd))) net = 1;   /* zer.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */
@@ -3348,8 +3383,23 @@ static int cmdPort(int argc, char **argv) {
          "  서버: serverSettings.json 에 \"upnp\": true 면 켤 때 열고 끌 때 닫음");
     return strcmp(sub, "help") ? 2 : 0;
 }
-static int cmdOpen(void) {
-#ifdef _WIN32
+#ifndef _WIN32
+static int devLaunch(const char *a1, const char *a2) {   /* (0.10.1) 리눅스 Dev. (jdh 옆 jbdev) 를 띄움 — 터미널과 떨어져 (setsid) */
+    char *dev = EXEDIR ? fmtdup("%s/jbdev", EXEDIR) : xdup("jbdev");
+    if (EXEDIR && access(dev, X_OK)) die("jbdev 가 없습니다: %s (리눅스 Dev. 는 0.10.1 묶음부터 들어 있습니다)", dev);
+    if (!getenv("DISPLAY") && !getenv("WAYLAND_DISPLAY")) die("화면 (DISPLAY) 이 없습니다 — 바탕화면 세션에서 실행하십시오");
+    pid_t p = fork(); if (p < 0) die("JawBreaker Dev. 를 열 수 없습니다");
+    if (p == 0) { setsid(); if (fork() == 0) { int nul = open("/dev/null", O_RDWR); if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
+            const char *av[4] = { dev, a1, a2, NULL }; if (!a1) av[1] = NULL; else if (!a2) av[2] = NULL; execv(dev, (char *const *)av); _exit(127); } _exit(0); }
+    int st = 0; waitpid(p, &st, 0); free(dev); return 0;
+}
+#endif
+static int cmdOpen(const char *arg) {
+#ifndef _WIN32
+    if (arg) { char *rp = realpath(arg, NULL); if (!rp) die("없는 경로입니다: %s", arg); devLaunch(rp, NULL); free(rp); } else devLaunch(NULL, NULL);
+    printf("✔ JawBreaker Dev. 를 열었습니다\n"); return 0;
+#else
+    (void)arg;
     char exe[MAX_PATH]; DWORD n = GetModuleFileNameA(NULL, exe, MAX_PATH);
     if (!n || n >= MAX_PATH) die("jdh 의 위치를 알 수 없습니다");
     char *sl = strrchr(exe, '\\'); if (sl) *sl = 0;
@@ -3357,20 +3407,26 @@ static int cmdOpen(void) {
     if (!isFile(dev)) die("jbdev.exe 가 없습니다: %s", dev);
     if ((INT_PTR)ShellExecuteA(NULL, "open", dev, NULL, NULL, SW_SHOWNORMAL) <= 32) die("JawBreaker Dev. 를 열 수 없습니다");
     return 0;
-#else
-    die("jdh open 은 Windows 에서만 됩니다"); return 1;
 #endif
 }
 
 /* ================= jdh plugin — JawBreaker Dev. 플러그인 (C 로 만든 DLL · sdk/jdh_plugin.h) =================
- *   new <이름> = 이름/이름.c · build <폴더> = 폴더/<폴더 이름>.dll (zig · x86_64-windows-gnu · -shared) · install <dll> = %APPDATA%\JDH\plugins 에 복사 · list */
+ *   new <이름> = 이름/이름.c · build <폴더> [--windows | --linux | --mac | --all] = 폴더/<폴더 이름>.dll (zig · x86_64-windows-gnu · -shared) · .so (리눅스 · cc 또는 zig · -fPIC · 0.10.1)
+ *   기본 = 지금 OS 용 · install <dll | so> = 플러그인 폴더에 복사 · list */
 #include "jbp.h"
+#ifdef __APPLE__
+int removexattr(const char *path, const char *name, int options);   /* <sys/xattr.h> (교차 컴파일 도구에 없을 때도) */
+#endif
 #define JDH_PLUGIN_API_NOW 2   /* = sdk/jdh_plugin.h 의 JDH_PLUGIN_API */
 static int jbpPutDisk(void *ud, const char *rel, const uint8_t *d, size_t len) {
     char *p = fmtdup("%s/%s", (const char *)ud, rel);
     if (!d) { mkdirs(p); free(p); return 0; }
     char *sl = strrchr(p, '/'); if (sl) { *sl = 0; mkdirs(p); *sl = '/'; }
-    FILE *f = fopen(p, "wb"); int bad = !f || (len && fwrite(d, 1, len, f) != len); if (f) fclose(f); free(p); return bad;
+    FILE *f = fopen(p, "wb"); int bad = !f || (len && fwrite(d, 1, len, f) != len); if (f) fclose(f);
+#ifdef __APPLE__
+    removexattr(p, "com.apple.quarantine", 0);   /* 맥: 인터넷에서 받은 .jbp 의 격리 표시가 풀린 파일에 남지 않게 (.dylib 를 불러오도록) */
+#endif
+    free(p); return bad;
 }
 static void packWalk(JbpOut *o, const char *root, const char *rel, int *n) {
     char *dir = *rel ? fmtdup("%s/%s", root, rel) : xdup(root); DIR *d = opendir(dir); struct dirent *e;
@@ -3398,6 +3454,13 @@ static void plSrcs(const char *d, int depth, char **srcs, int *nc, int *ncpp) {
         free(f);
     }
     closedir(dd);
+}
+static void plJsonAdd(const char *d, const char *key, const char *nm, const char *ext) {   /* plugin.json 에 "so" · "dylib" 가 없으면 "dll" 줄 뒤에 넣음 */
+    char *jp = fmtdup("%s/plugin.json", d), *k = fmtdup("\"%s\"", key); unsigned char *js = isFile(jp) ? readAll(jp, NULL) : NULL;
+    if (js && !strstr((char *)js, k)) { char *q = strstr((char *)js, "\"dll\""); if (!q) q = strstr((char *)js, "\"so\""); char *e = q ? strchr(q, '\n') : NULL;
+        if (e) { size_t at = (size_t)(e - (char *)js); char *nj = fmtdup("%.*s\n    \"%s\": \"%s%s\"%s", (int)at, (char *)js, key, nm, ext, e); char *c = nj + at; while (c > nj && (c[-1] == ' ' || c[-1] == '\r')) c--; if (c > nj && c[-1] != ',') { memmove(c + 1, c, strlen(c) + 1); *c = ','; }
+            writeAll(jp, (unsigned char *)nj, strlen(nj)); printf("  plugin.json 에 \"%s\": \"%s%s\" 를 넣었습니다\n", key, nm, ext); free(nj); } }
+    free(js); free(jp); free(k);
 }
 static int cmdPlugin(int argc, char **argv) {
     const char *b = argc > 2 ? argv[2] : NULL;
@@ -3437,7 +3500,7 @@ static int cmdPlugin(int argc, char **argv) {
             writeAll(kp, (unsigned char *)ko, strlen(ko)); writeAll(ep, (unsigned char *)en, strlen(en));
             free(ko); free(en); free(kp); free(ep); free(ld);
         }
-        char *jp = fmtdup("%s/plugin.json", nm), *js = fmtdup("{\n    \"id\": \"%s\",\n    \"name\": \"%s\",\n    \"version\": \"1.0\",\n    \"author\": \"\",\n    \"description\": \"\",\n    \"api\": %d,\n    \"jdhMin\": \"%s\",\n    \"dll\": \"%s.dll\"\n}\n", nm, nm, JDH_PLUGIN_API_NOW, JDH_VERSION, nm);
+        char *jp = fmtdup("%s/plugin.json", nm), *js = fmtdup("{\n    \"id\": \"%s\",\n    \"name\": \"%s\",\n    \"version\": \"1.0\",\n    \"author\": \"\",\n    \"description\": \"\",\n    \"api\": %d,\n    \"jdhMin\": \"%s\",\n    \"dll\": \"%s.dll\",\n    \"so\": \"%s.so\",\n    \"dylib\": \"%s.dylib\"\n}\n", nm, nm, JDH_PLUGIN_API_NOW, JDH_VERSION, nm, nm, nm);
         writeAll(jp, (unsigned char *)js, strlen(js));
         printf("✔ 만들었습니다: %s · %s\n  다음: jdh plugin build %s → jdh plugin pack %s (배포용 .jbp)\n", c, jp, nm, nm); free(js); free(jp); free(src); free(c); return 0;
     }
@@ -3451,15 +3514,44 @@ static int cmdPlugin(int argc, char **argv) {
         if (realpath(dir, full)) d = full;
 #endif
         const char *nm = baseName(d); if (!*nm) die("폴더 이름을 알 수 없습니다: %s", dir);
-        char *sdk = sdkDir(), *zig = zigCmd(), *out = fmtdup("%s/%s.dll", d, nm);
+        int tWin = 0, tLin = 0, tMac = 0; for (int i = 4; i < argc; i++) { if (!strcmp(argv[i], "--windows")) tWin = 1; else if (!strcmp(argv[i], "--linux")) tLin = 1; else if (!strcmp(argv[i], "--mac")) tMac = 1; else if (!strcmp(argv[i], "--all")) tWin = tLin = tMac = 1; }
+#ifdef _WIN32
+        if (!tWin && !tLin && !tMac) tWin = 1;
+#elif defined(__APPLE__)
+        if (!tWin && !tLin && !tMac) tMac = 1;
+#else
+        if (!tWin && !tLin && !tMac) tLin = 1;   /* 리눅스에서는 리눅스 Dev. 용 .so (0.10.1) */
+#endif
+        char *sdk = sdkDir(), *zig = zigCmd();
         char *srcs = strdup(""); int nc = 0, ncpp = 0; plSrcs(d, 0, &srcs, &nc, &ncpp);   /* 하위 폴더까지 (점으로 시작하는 폴더 제외) */
         if (!nc) die("%s 에 .c · .cpp 파일이 없습니다", dir);
-        /* C · C++ 공용: C++ 파일이 하나라도 있으면 zig c++ 로 링크 (libc++ 를 DLL 안에) · 파일마다 -x c / -x c++ 라 .c 는 C 로 컴파일됨 */
-        char *cmd = fmtdup("%s %s -target x86_64-windows-gnu -shared -O2 -I \"%s\" -o \"%s\"%s", zig, ncpp ? "c++" : "cc", sdk, out, srcs); cmd = catf(cmd, " -x none"); free(srcs);
-        cmd = catf(cmd, " -luser32 -lgdi32 -lcomctl32 -lshell32 -lole32");
         printf("  플러그인 빌드: %s (소스 %d개%s)\n", nm, nc, ncpp ? " · C++" : "");
-        if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
-        printf("✔ 만들었습니다: %s\n  다음: jdh plugin install \"%s\"\n", out, out); free(cmd); free(out); free(sdk); free(zig); return 0;
+        if (tWin) {   /* C · C++ 공용: C++ 파일이 하나라도 있으면 zig c++ 로 링크 (libc++ 를 DLL 안에) · 파일마다 -x c / -x c++ 라 .c 는 C 로 컴파일됨 */
+            char *out = fmtdup("%s/%s.dll", d, nm);
+            char *cmd = fmtdup("%s %s -target x86_64-windows-gnu -shared -O2 -I \"%s\" -o \"%s\"%s", zig, ncpp ? "c++" : "cc", sdk, out, srcs); cmd = catf(cmd, " -x none");
+            cmd = catf(cmd, " -luser32 -lgdi32 -lcomctl32 -lshell32 -lole32");
+            if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
+            printf("✔ 만들었습니다: %s (Windows Dev.)\n", out); free(cmd); free(out);
+        }
+        if (tLin) {   /* 리눅스 Dev. (0.10.1): 리눅스에서는 cc (없으면 zig) · Windows 에서는 zig 로 x86_64-linux-gnu */
+            char *out = fmtdup("%s/%s.so", d, nm), *cmd;
+#ifdef _WIN32
+            int sysCc = 0;
+#else
+            int sysCc = system(ncpp ? "command -v c++ >/dev/null 2>&1" : "command -v cc >/dev/null 2>&1") == 0;
+#endif
+            if (sysCc) cmd = fmtdup("%s -shared -fPIC -O2 -I \"%s\" -o \"%s\"%s -x none", ncpp ? "c++" : "cc", sdk, out, srcs);
+            else cmd = fmtdup("%s %s -target x86_64-linux-gnu -shared -fPIC -O2 -I \"%s\" -o \"%s\"%s -x none", zig, ncpp ? "c++" : "cc", sdk, out, srcs);
+            if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
+            printf("✔ 만들었습니다: %s (리눅스 Dev.)\n", out); free(cmd); free(out);
+            plJsonAdd(d, "so", nm, ".so");
+        }
+        if (tMac) {   /* 맥 Dev. 용 (0.10.1 · 미리): zig 로 arm64 (Apple Silicon) — zig 가 ad-hoc 서명을 넣음 */
+            char *out = fmtdup("%s/%s.dylib", d, nm), *cmd = fmtdup("%s %s -target aarch64-macos -shared -fPIC -O2 -I \"%s\" -o \"%s\"%s -x none", zig, ncpp ? "c++" : "cc", sdk, out, srcs);
+            if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
+            printf("✔ 만들었습니다: %s (맥 Dev. · arm64)\n", out); free(cmd); free(out); plJsonAdd(d, "dylib", nm, ".dylib");
+        }
+        printf("  다음: jdh plugin pack \"%s\" (배포용 .jbp · 만든 OS 용 파일을 함께 담음) · jdh plugin install <.jbp>\n", dir); free(srcs); free(sdk); free(zig); return 0;
     }
     if (b && !strcmp(b, "pack")) {   /* 폴더 → <id>.jbp (plugin.json · DLL · 그 밖의 파일 · 폴더 — 소스 · .o · .pdb · .lib 는 뺌) */
         const char *dir = argc > 3 && argv[3][0] != '-' ? argv[3] : "."; const char *out = NULL;
@@ -3467,7 +3559,13 @@ static int cmdPlugin(int argc, char **argv) {
         char *jp = fmtdup("%s/plugin.json", dir); if (!isFile(jp)) die("plugin.json 이 없습니다: %s (jdh plugin new 가 만들어 줍니다)", jp);
         unsigned char *js = readAll(jp, NULL); JbpInfo in; char err[300];
         if (jbpInfoParse((const char *)js, &in, err, sizeof err)) die("%s", err);
-        char *dp = fmtdup("%s/%s", dir, in.dll); if (!isFile(dp)) die("DLL 이 없습니다: %s (먼저 jdh plugin build %s)", dp, dir);
+        char *dp = fmtdup("%s/%s", dir, in.dll[0] ? in.dll : in.so[0] ? in.so : in.dylib), *sp = in.so[0] ? fmtdup("%s/%s", dir, in.so) : NULL, *yp = in.dylib[0] ? fmtdup("%s/%s", dir, in.dylib) : NULL;
+        int hasD = in.dll[0] && isFile(dp), hasS = sp && isFile(sp), hasY = yp && isFile(yp); free(yp);
+        if (!hasD && !hasS && !hasY) die("DLL · .so · .dylib 가 없습니다: %s (먼저 jdh plugin build %s)", dp, dir);
+        if (in.dylib[0] && !hasY) printf("※ 맥용 .dylib 가 없습니다: jdh plugin build %s --mac\n", dir);
+        if (in.dll[0] && !hasD) printf("※ Windows 용 DLL 이 없습니다 (리눅스 Dev. 에서만 돎): jdh plugin build %s --windows\n", dir);
+        if (in.so[0] && !hasS) printf("※ 리눅스용 .so 가 없습니다 (Windows Dev. 에서만 돎): jdh plugin build %s --linux\n", dir);
+        free(sp);
         JbpOut o; memset(&o, 0, sizeof o); int n = 0; packWalk(&o, dir, "", &n);
         size_t len; uint8_t *z = jbpEnd(&o, &len); char *op = out ? xdup(out) : fmtdup("%s.jbp", in.id);
         if (jbpCheck(z, len, &in, JDH_PLUGIN_API_NOW, err, sizeof err)) die("만든 묶음이 맞지 않습니다: %s", err);
@@ -3493,24 +3591,28 @@ static int cmdPlugin(int argc, char **argv) {
         }
         mkdirs(to); if (jbpExtract(z, n, jbpPutDisk, to, err, sizeof err)) die("%s", err);
         if (staged) printf("✔ 새 판을 받았습니다: %s\n  JawBreaker Dev. 가 쓰는 중이라 Dev. 를 다시 열면 바뀝니다\n", to);
+#ifdef _WIN32
         else printf("✔ %s: %s\n  JawBreaker Dev. 의 설정 → 기능 → 「중요 설정」 → 「플러그인 적용」 에서 켜면 다음에 열 때부터 불러옵니다 (이미 켜 둔 것은 그대로)\n", up ? "새 판으로 바꿨습니다" : "설치했습니다", to);
+#else
+        else printf("✔ %s: %s\n  JawBreaker Dev. (리눅스) 의 설정 메뉴 → 「플러그인: %s」 를 켜면 다음에 열 때부터 불러옵니다 (이미 켜 둔 것은 그대로)%s\n", up ? "새 판으로 바꿨습니다" : "설치했습니다", to, in.name, in.so[0] ? "" : "\n※ 이 묶음에는 리눅스용 .so 가 없습니다 (Windows Dev. 전용)");
+#endif
         free(to); free(pd); free(z); return 0;
     }
     if (b && !strcmp(b, "install")) {
-        if (argc < 4) die("파일이 필요합니다: jdh plugin install <파일.jbp | 파일.dll>");
+        if (argc < 4) die("파일이 필요합니다: jdh plugin install <파일.jbp | 파일.dll | 파일.so>");
         const char *f = argv[3]; size_t L = strlen(f);
-        if (L < 5 || strcmp(f + L - 4, ".dll") || !isFile(f)) die(".dll 파일이 아닙니다: %s", f);
+        if (((L < 5 || strcmp(f + L - 4, ".dll")) && (L < 4 || strcmp(f + L - 3, ".so"))) || !isFile(f)) die(".dll · .so 파일이 아닙니다: %s", f);
         char *pd = plugDir(); mkdirs(pd); char *to = fmtdup("%s/%s", pd, baseName(f)); copyFile(f, to);
         printf("✔ 넣었습니다: %s\n  JawBreaker Dev. 의 설정 창 「중요 설정」 에서 켜면 다음에 열 때부터 불러옵니다 (격리 없음 — 믿을 수 있는 것만)\n", to); free(to); free(pd); return 0;
     }
     if (b && !strcmp(b, "list")) {
         char *pd = plugDir(); printf("플러그인 폴더: %s\n", pd); int n = 0; DIR *dd = opendir(pd); struct dirent *e;
-        if (dd) { while ((e = readdir(dd))) { size_t L = strlen(e->d_name); if (L > 4 && !strcmp(e->d_name + L - 4, ".dll")) { printf("  %s\n", e->d_name); n++; }
+        if (dd) { while ((e = readdir(dd))) { size_t L = strlen(e->d_name); if ((L > 4 && !strcmp(e->d_name + L - 4, ".dll")) || (L > 3 && !strcmp(e->d_name + L - 3, ".so"))) { printf("  %s\n", e->d_name); n++; }
             else if (e->d_name[0] != '.' && e->d_name[0] != '_') { char *jp = fmtdup("%s/%s/plugin.json", pd, e->d_name); unsigned char *js = isFile(jp) ? readAll(jp, NULL) : NULL;
                 if (js) { JbpInfo in; char err[200]; if (!jbpInfoParse((const char *)js, &in, err, sizeof err)) printf("  %s/  — %s %s\n", e->d_name, in.name, in.version); else printf("  %s/  ✖ %s\n", e->d_name, err); n++; free(js); } free(jp); } } closedir(dd); }
         if (!n) printf("  (없음)\n"); free(pd); return 0;
     }
-    die("jdh plugin new <이름> · build <폴더> · pack <폴더> [-o 파일.jbp] · install <파일.jbp | 파일.dll> [--yes] · list");
+    die("jdh plugin new <이름> · build <폴더> [--windows | --linux | --mac | --all] · pack <폴더> [-o 파일.jbp] · install <파일.jbp | 파일.dll | 파일.so> [--yes] · list");
     return 2;
 }
 /* ================= jdh safe — 플러그인 안전 모드 (플러그인끼리 충돌해 Dev. 가 안 열릴 때) =================
@@ -3551,7 +3653,7 @@ static int safeOpenDev(void) {
     if ((INT_PTR)ShellExecuteA(NULL, "open", dev, "--safe", NULL, SW_SHOWNORMAL) <= 32) die("JawBreaker Dev. 를 열 수 없습니다");
     printf("✔ 안전 모드로 JawBreaker Dev. 를 열었습니다 (플러그인을 불러오지 않음)\n"); free(dev); return 0;
 #else
-    printf("(Windows 가 아니라 Dev. 는 열지 않습니다 · 안전 모드 = jbdev.exe --safe)\n"); return 0;
+    devLaunch("--safe", NULL); printf("✔ 안전 모드로 JawBreaker Dev. 를 열었습니다 (플러그인을 불러오지 않음)\n"); return 0;
 #endif
 }
 static int safeYes(const char *q) { char b[32]; printf("%s (y/n) ", q); fflush(stdout); if (!fgets(b, sizeof b, stdin)) return 0; return b[0] == 'y' || b[0] == 'Y'; }
@@ -3604,7 +3706,7 @@ static void usage(void) {
          "  jdh lib add <.jbx> [프로젝트]    프로젝트의 lib/ 에 적용\n"
          "  jdh lib list [프로젝트]          적용된 라이브러리 보기\n"
          "  jdh lib remove <id> [프로젝트]   프로젝트에서 빼기\n"
-         "  jdh build exe [프로젝트] [-o 파일]  Windows 실행 파일 만들기 (라이브러리 포함)\n"
+         "  jdh build exe [프로젝트] [-o 파일] [--console]  Windows 실행 파일 만들기 (라이브러리 포함 · --console = 디버그 창 같이)\n"
          "  jdh check [프로젝트] [파일]      실행하지 않고 검사만 — JB · C · C++ · js · py · json · C# (오류는 ✖ 파일:줄 · 파일을 주면 그 파일만)\n"
          "  jdh build html [프로젝트] [-o 파일] [--lang ko] [--ram auto|MB]  브라우저에서 따로 여는 HTML 만들기\n"
          "  jdh build apk [프로젝트] [-o 파일] [--label 앱 이름] [--pkg com.example.game] [--version-code N] [--version-name 1.0]\n"
@@ -3612,7 +3714,7 @@ static void usage(void) {
          "  jdh apk-key [path | export <파일> | import <파일>]  APK 서명 키 (웹 판의 키 파일과 같은 꼴)\n"
          "  jdh run [프로젝트] [--main 파일.jb] [--debug] [--shot 그림.png|.bmp --shot-at ms --size WxH --hide --mute]  main (또는 그 파일) 실행 (이 창에 print · 서버는 Ctrl+C 로 끝냄 · run.bat · server.bat 이 부름 · --debug = 디버거 · --shot … = 미리보기 그림만 찍고 끝냄 · <이름>-preview.exe)\n"
          "  jdh port [open|close|list|firewall|router] [포트]  PortBreaker — 공유기 포트 포워딩 (UPnP) · 진단 (jdh port help)\n"
-         "  jdh open                         JawBreaker Dev. 열기\n"
+         "  jdh open [폴더|파일]              JawBreaker Dev. 열기 (리눅스: 그 프로젝트 · 파일로)\n"
          "  jdh update [--yes] [--repair]    새 버전 확인 · 업데이트 (변경 목록으로 바뀐 파일만 받음 · --repair = 설치된 파일을 모두 검사해 깨진 것도 고침)");
 }
 #ifdef PB_STANDALONE
@@ -3703,7 +3805,7 @@ int main(int argc, char **argv) {
     }
     const char *a = argv[1], *b = argc > 2 ? argv[2] : NULL;
     if (!strcmp(a, "version")) { puts("jdh " JDH_VERSION); return 0; }
-    if (!strcmp(a, "open")) return cmdOpen();
+    if (!strcmp(a, "open")) return cmdOpen(b);
     if (!strcmp(a, "safe")) return cmdSafe(argc, argv);
     if (!strcmp(a, "port")) return cmdPort(argc, argv);
     if (!strcmp(a, "plugin")) return cmdPlugin(argc, argv);
@@ -3760,7 +3862,8 @@ int main(int argc, char **argv) {
     if (!strcmp(a, "apk-key")) return cmdApkKey(b, argc > 3 ? argv[3] : NULL);
     if (!strcmp(a, "build") && b && !strcmp(b, "exe")) {
         const char *pj = NULL, *out = NULL;
-        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--interp")) CFN_OFF = 1; else pj = argv[i]; }
+        int con = 0;   /* (0.10.1) --console: 디버그 창 (콘솔 · print · 오류) 이 같이 뜨는 EXE (Dev. 이 빌드 전에 물음) */
+        for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--interp")) CFN_OFF = 1; else if (!strcmp(argv[i], "--console")) con = 1; else pj = argv[i]; }
         {   /* 서버 프로젝트 (server.bat): jb 면 콘솔 창 + (dis 를 쓰면) 모니터 창 · node · python 은 EXE 로 만들 수 없음 */
             const char *pd = projDir(pj); int srv = isServerProj(pd);
             const char *nj = nonJbMain(pd, NULL);
@@ -3777,7 +3880,8 @@ int main(int argc, char **argv) {
                     if (!CFN_PATH) printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n");
                 } else printf("  ⚠ 다른 OS 용이라 값 함수 컴파일을 건너뜁니다 (실행기가 해석 · 결과는 같음)\n");
             }
-            return cmdBuildExe(pj, out, srv, NULL);
+            if (con && !srv) printf("  디버그 창 (콘솔) 이 같이 뜨는 EXE 로 만듭니다 (print · 오류가 그 창에 보임)\n");
+            return cmdBuildExe(pj, out, srv || con, NULL);
         }
     }
     if (!strcmp(a, "lib") && b) {

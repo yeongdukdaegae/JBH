@@ -432,7 +432,7 @@ jobs:
           restore-keys: zigcache-linux-
       - name: 도구 (SDL2 머리 파일 · zig — 묶음에 넣을 x64 · arm64 zig 도 pip 로)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsdl2-dev >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsdl2-dev libx11-dev libxext-dev xvfb x11-utils >/dev/null
           python3 -m pip install -q ziglang==0.17.1 -t zig-x64 --no-deps
           python3 -m pip download -q ziglang==0.17.1 --no-deps --only-binary=:all: --platform manylinux_2_17_aarch64 -d whl
           mkdir zig-arm64 && python3 -m zipfile -e whl/*.whl zig-arm64 && chmod +x zig-arm64/ziglang/zig
@@ -449,6 +449,40 @@ jobs:
           (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')
           jdh build exe Hi -o hi-arm --target linux-arm64 && file hi-arm | grep -q aarch64
           sudo dpkg -i out/linux/jdh_*_amd64.deb && /usr/bin/jdh version
+      - name: (0.10.1) 리눅스 Dev. — 묶음의 jbdev · jdh open · 자가 시험 (그리기 시간 · 메모리) · 플러그인 (cvdemo · Emulator .so)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" LC_ALL=C.UTF-8
+          test -x "$HOME/.local/bin/jbdev" && grep -q "Exec=.*/bin/jbdev" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/jbdev.desktop"
+          test -x /usr/bin/jbdev && test -f /usr/share/applications/jbdev.desktop
+          Xvfb :91 -screen 0 1400x900x24 >/dev/null 2>&1 & XP=$!; export DISPLAY=:91; sleep 1
+          jdh new project DevT
+          jbdev --selftest DevT/main.jb 2>&1 | tee devt.txt
+          grep -q '^\[mem\] 시험 끝' devt.txt && grep -q '^\[time\] 창 전체 다시 그리기' devt.txt
+          jdh open DevT; sleep 2; xwininfo -root -tree | grep -q 'JawBreaker Dev' || { echo "✖ jdh open 으로 Dev. 창이 열리지 않았습니다"; exit 1; }
+          pkill -x jbdev || true
+          for p in cvdemo emulator; do jdh plugin build sdk/plugins/$p --linux && jdh plugin pack sdk/plugins/$p -o $p.jbp && jdh plugin install $p.jbp --yes; done
+          printf 'cvdemo\nemulator\n' > ~/.config/jdh/plugins.txt
+          jbdev --selftest DevT/main.jb 2>&1 | tee devp.txt
+          grep -q '^\[mem\] 시험 끝' devp.txt && grep -qx '\[plug\] loaded=2' devp.txt; test ! -s ~/.config/jdh/plugins-crash.txt
+          kill $XP
+      - name: (0.10.1) run 제어 — run call 이름 · breakRun · freezeRun · reviveRun · runState · runId ("ai" · "ai.t")
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project RunCtl && cp tests/fixtures/runctl-main.jb RunCtl/main.jb && cp tests/fixtures/runctl-bot.jb RunCtl/
+          (cd RunCtl && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rc.txt
+          for e in 'rc a 0 0 2' 'rc b 0 1' 'rc c 1 0' 'rc d 2 2' 'rc id 16dd-0435-3d5c-6fcf'; do grep -qxF "$e" rc.txt || { echo "✖ run 제어: $e"; exit 1; }; done
+      - name: (0.10.1) 상호 운용 — Use c · Use cpp · Use python (리눅스 · Windows 시험과 같은 줄)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project SubGame && cp tests/fixtures/sub-m.c SubGame/lib/m.c && cp tests/fixtures/sub-v.cpp SubGame/lib/v.cpp && cp tests/fixtures/sub-main.jb SubGame/main.jb
+          timeout 600 jdh run SubGame < /dev/null 2>&1 | tee sub.txt
+          grep -qxF 'a=42 h=1.5 t=x#2 o=1 vs=55 r=ababab' sub.txt
+          grep -qxF 'is=6 fm=1.5 ch=8 tr=5 ec=[1, "x", [2, 3]] mk=[4, "n4", [4, 8]]' sub.txt
+          grep -q 'hello from C' sub.txt
+          jdh new project PyGame && cp tests/fixtures/py-calc.py PyGame/lib/calc.py && cp tests/fixtures/py-helper.py PyGame/lib/helper.py && cp tests/fixtures/py-main.jb PyGame/main.jb
+          timeout 600 jdh run PyGame < /dev/null 2>&1 | tee py.txt || true
+          for e in 'py add=5 hyp=5 hyp2=13 greet=안녕 세계1x' 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3' 'py print 7' 'py any=7 문자 c=[1, "a", 2.5] d=030201' 'py eval=[0, 1, 4, 9, 16] k=42 f=41 v3=1'; do grep -qxF "$e" py.txt || { echo "✖ Use python: $e"; exit 1; }; done
+          grep -qF 'main.jb:20  Python: ValueError: 일부러 낸 오류 (lib/calc.py:27)' py.txt
       - name: (0.9.6b) jook 묶음 · Emulator 편집 채널 (pick · list · set · 자유 시점 · 테두리)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -499,6 +533,18 @@ jobs:
           jdh new project ClrGame && cp tests/fixtures/clarity-main.jb ClrGame/main.jb
           (cd ClrGame && timeout 120 jawbreaker . | tee ../clr-out.txt)
           grep -qxF 'clarity ok visual' clr-out.txt
+      - name: (0.10.1) jaw.setMaxCore · jaw.maxCore (코어 수 · 0 = 자동 · PC 코어까지)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CoreGame && cp tests/fixtures/core-main.jb CoreGame/main.jb
+          (cd CoreGame && timeout 60 jawbreaker . | tee ../core-out.txt)
+          grep -qxF 'core one 1' core-out.txt && grep -qxF 'core ok' core-out.txt && grep -qxF 'core pin 0' core-out.txt && grep -qxF 'core pin multi' core-out.txt && grep -qxF 'core pin auto' core-out.txt && grep -qxF 'core pin minus' core-out.txt && grep -q 'setCore 의 코어 번호가 PC 코어 밖' core-out.txt && grep -q 'setMultiCore 의 코어 번호 중' core-out.txt
+      - name: (0.10.1) jaw.setCoreShare · run setVirtualCore (코어 몫 75 대 25)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project VcGame && cp tests/fixtures/vcore-main.jb VcGame/main.jb
+          (cd VcGame && timeout 60 jawbreaker . | tee ../vc-out.txt)
+          grep -qxF 'vcore ratio [1]' vc-out.txt && grep -qxF 'vcore ok' vc-out.txt && grep -qxF 'vcore outside ok' vc-out.txt
       - name: (0.10.1) jook.setOccludedStatic (벽 뒤 몸은 정적끼리만)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

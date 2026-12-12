@@ -46,6 +46,8 @@ jawbreaker	base64	func	(s) → string	base64($0)	UTF-8 → base64
 jawbreaker	fromBase64	func	(s) → string	fromBase64($0)	base64 → 文字列 (誤りか文字でなければ "")
 jawbreaker	sha256Str	func	(s) → string	sha256Str($0)	SHA-256 (16 進数 64 文字)
 jawbreaker	randomToken	func	(n) → string	randomToken($0)	安全な乱数で作る 16 進数 n 文字 (1 ~ 1024)
+jawbreaker	runId	func	() → string	runId()	今の run の id (run call の名前 · なければ固定の16進数 xxxx-xxxx-xxxx-xxxx)
+jawbreaker	runState	func	("id") → int	runState("$0")	run の状態: 0 実行中 · 1 凍結 · 2 終了 ("id.オブジェクト" = そのオブジェクトの run)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 現在の年 (2026 など)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 現在の月 (1 ~ 12)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · 今日の日 (1 ~ 31)
@@ -67,21 +69,28 @@ jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · 今すぐ
 jawbreaker	sendto	builtin	(string パス)	sendto("$0");	jawbreaker · その .jb ファイルへ移る — 現在の run は終了 (戻りません)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 一番内側の loop を抜ける (loop の外なら if を抜ける)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 一番内側の loop の先頭 (条件判定) へ
+jawbreaker	returnVal	builtin	(v)	returnVal($0);	jawbreaker · 値を返す関数でその値を返して抜ける (以前の return(値) も可)
 jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · その行の文へジャンプ (現在のブロックか外側のブロック · メニューに戻るときなど)
 jawbreaker	label	builtin	("名前")	label("$0");	jawbreaker · この行に名前を付ける (goTo("名前") でこの行へ)
 jawbreaker	setup	builtin	(string パス)	setup("$0");	jawbreaker · .jb ファイルを同時に実行 (待たずに次の行へ)
 jawbreaker	extends	builtin	(string 부모.jb)	extends("$0");	jawbreaker · run{ } の先頭 (最初の行) に · 親ファイルの変数 · 関数 · run{ } を受け継ぐ (同じ名前の func は自分のもの)
 jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · .jb ファイルを同時に実行 · エラーでも止まらず id.bugOn · bugMsg · bugLine · bugFile に残す
 jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · deBug で起動したファイルを止めて項目を消す
+jawbreaker	breakRun	builtin	("id")	breakRun("$0");	jawbreaker · その id の run を止める (再び動かない · "id.オブジェクト" = そのオブジェクトの run)
+jawbreaker	freezeRun	builtin	("id")	freezeRun("$0");	jawbreaker · その id の run を凍結 (その場で停止 · wait の時間も止まる · reviveRun で続き)
+jawbreaker	reviveRun	builtin	("id")	reviveRun("$0");	jawbreaker · 凍結した run を再開 (凍結した所から続き)
 jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · わざとエラーを出す (deBug で起動したファイルならその id に残る)
 jawbreaker	timeSetUtc	builtin	(時間)	timeSetUtc($0);	jawbreaker · jaw.now… を UTC+時間 に (-14 ~ 14 · 9 = 韓国)
 jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 1 秒あたりのフレーム数 (1 ~ 1000 · 既定 60 · モニターのレートまで)
+jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · 最大コア数 (Use と run の間のみ · 0 = 自動 · PC のコア数を超えると PC のコア数)
+jawbreaker	setCoreShare	builtin	([n, …])	setCoreShare([$0]);	jawbreaker · コアの割合 (Use と run の間のみ · run setVirtualCore(k) の割合 · [] = 自動)
 jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · クリップボードに文字を入れる
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · クリップボードの文字 (なければ "")
 jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 文字入力をオン (スマホ = 画面キーボード)
 jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · 入力行を置き換える · inputDone を 0 に
 jawbreaker	inputText	var	string	inputText	jawbreaker · 打った文字 (変換中を含む)
 jawbreaker	Lang	var	string	Lang	jawbreaker · ゲームを起動した人の言語 (ko · en · ja · zh-CN · zh-TW …)
+jawbreaker	maxCore	var	int	maxCore	jawbreaker · いま使っているコア数
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · Enter で 1
 jawbreaker	keyClick	builtin	(string キー)	keyClick("$0");	jawbreaker · そのキーを軽く押したように (1 フレーム)
 jawbreaker	keyPush	builtin	(string キー)	keyPush("$0");	jawbreaker · そのキーを押したままにしたように (keyRlse まで)
@@ -174,6 +183,7 @@ DisPlayer	waitF	func	(int フレーム)	waitF($0);	DisPlayer · 画面のフレ�
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 画面いっぱいのディスプレイを開く · (0, 0) = 左下
 DisPlayer	setDisplayColor	func	(string 16 進)	setDisplayColor("#$0");	DisPlayer · ディスプレイの色を設定 (例: "#1e90ff")
 DisPlayer	setVsync	func	(bit オン)	setVsync($0);	DisPlayer · 画面リフレッシュ同期 (vsync) のオン · オフ (既定オン · オフ = jaw.setFps のぶん描く · HTML はブラウザ任せ)
+DisPlayer	setFullscreen	func	(bit オン)	setFullscreen($0);	DisPlayer · 全画面のオン · オフ (ウィンドウモードは高リフレッシュレートで少し下回ることがある)
 DisPlayer	setFont	func	("パス.ttf")	setFont("$0");	DisPlayer · 文字オブジェクトのフォント (.ttf · Magellan があればファイルの名前も可)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · このプロジェクトでオブジェクト機能を有効にする
 DisPlayer	setObject	func	([x, y], "id", [幅, 高さ], 色)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · オブジェクトを作成または上書き · 位置は中心
@@ -252,6 +262,7 @@ obJector	waitF	func	(int フレーム)	waitF($0);	obJector · 画面のフレー
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 画面いっぱいのディスプレイを開く · (0, 0) = 左下
 obJector	setDisplayColor	func	(string 16 進)	setDisplayColor("#$0");	obJector · ディスプレイの色を設定 (例: "#1e90ff")
 obJector	setVsync	func	(bit オン)	setVsync($0);	obJector · 画面リフレッシュ同期 (vsync) のオン · オフ (既定オン · オフ = jaw.setFps のぶん描く · HTML はブラウザ任せ)
+obJector	setFullscreen	func	(bit オン)	setFullscreen($0);	obJector · 全画面のオン · オフ (dis.setFullscreen と同じ)
 obJector	setFont	func	("パス.ttf")	setFont("$0");	obJector · 文字オブジェクトのフォント (.ttf · Magellan があればファイルの名前も可)
 obJector	setupObject	func	()	setupObject();$0	obJector · このプロジェクトでオブジェクト機能を有効にする
 obJector	setObject	func	([x, y], "id", [幅, 高さ], 色)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · オブジェクトを作成または上書き · 位置は中心
