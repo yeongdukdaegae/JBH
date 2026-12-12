@@ -262,12 +262,13 @@ static void psleep(double ms) {
     if (ms <= 0) return;
 #ifdef _WIN32
     static int off = -1; if (off < 0) off = getenv("JDH_NOPSLEEP") != NULL;
-    if (!off) {
+    /* (0.10.1) Emulator 탭에 끼운 창은 예전처럼 (Windows 는 다른 프로세스의 부모 창과 입력 대기열을 함께 써서 · 바쁜 기다림이 Dev. 쪽 메시지를 붙잡아 CI 의 Emulator 시험이 멈췄음) */
+    if (!off && !emu_embedded()) {
         static __thread HANDLE tm; static __thread int tried;
         if (!tm && !tried) { tried = 1; tm = CreateWaitableTimerExW(NULL, NULL, 0x00000002 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, 0x1F0003 /* TIMER_ALL_ACCESS */); if (!tm) tm = CreateWaitableTimerW(NULL, TRUE, NULL); }
         double end = perf_now() + ms, lead = ms - 1.0;
         if (tm && lead > 0) { LARGE_INTEGER due; due.QuadPart = -(LONGLONG)(lead * 10000.0); if (SetWaitableTimer(tm, &due, 0, NULL, NULL, FALSE)) WaitForSingleObject(tm, (DWORD)(lead + 20)); }
-        while (perf_now() < end) { if (end - perf_now() > 0.3) SwitchToThread(); else YieldProcessor(); }
+        while (perf_now() < end) { if (end - perf_now() > 0.3) Sleep(0); else YieldProcessor(); }   /* 남은 1 ms 이하만 (Sleep(0) = 같은 우선순위의 다른 스레드에 양보) */
         return;
     }
 #endif
