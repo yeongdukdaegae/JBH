@@ -1,0 +1,29 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use GLManager call glm;
+// 3D 뼈대: 바닥 위에 상자를 쌓고 Space 로 공을 던짐 (GPU 그리기 켬)
+run{
+    glm.setGL();
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#20242c");
+    oje.setLight([-0.5, 1, 0.4], 1);
+    oje.setCamera([0, 5, 14], [0, 1, 0]);
+    oje.setCube([0, -0.5, 0], [20, 1, 20], "floor", "#3a3f4b");
+    jook.setBox([0, -0.5, 0], [20, 1, 20], "floor", 0, false);
+    jook.setAnchor("floor", true);
+    var int call k = 0;
+    loop [k < 3]{
+        oje.setCube([0, 0.5 + k, 0], [1, 1, 1], "c" + k, "#ffd166");
+        jook.setBox([0, 0.5 + k, 0], [1, 1, 1], "c" + k, 0.2, true);
+        k = k + 1;
+    }
+    oje.setSphere([-6, 1, 0], [1.2, 1.2, 1.2], "ball", "#ff5d8f");
+    jook.setBall([-6, 1, 0], 0.6, "ball", 0.5, true);
+    loop{
+        if [jaw.isKeyInput("space")]{ jook.setVelocity("ball", [12, 3, 0]); }
+        oje.waitF(1);
+    }
+}
