@@ -12,6 +12,9 @@
  *   앱 id = 아래 DRPC_APP_ID 한 곳 (공식 id 가 정해지면 여기만 바꿈) · 시험 · 직접 만든 앱 = 환경 변수 JDH_DISCORD_APP_ID 가 먼저
  *   디스코드 개발자 포털 설정은 README.md
  */
+#if !defined(_WIN32) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE   /* pthread_tryjoin_np (glibc) — 없으면 새 gcc 가 오류로 멈춤 */
+#endif
 #include "jdh_plugin.h"
 #include <time.h>
 #ifdef _WIN32
