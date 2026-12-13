@@ -3567,10 +3567,14 @@ static int rtLightsU(float *o) {
 }
 static void metalCol(const M3 *m, const double *P, const double *n, const double *base, double *out) {
     double v[3] = {P[0] - C3E[0], P[1] - C3E[1], P[2] - C3E[2]}; norm3(v); double d = dot3(v, n), r[3] = {v[0] - 2 * d * n[0], v[1] - 2 * d * n[1], v[2] - 2 * d * n[2]};
-    int br, bgg, bb; hexRGB(bgNow, &br, &bgg, &bb); double sky[3] = {br * 1.15 + 40, bgg * 1.15 + 45, bb * 1.15 + 55}, gr[3] = {br * 0.55 + 38, bgg * 0.55 + 36, bb * 0.55 + 32};
+    int br, bgg, bb; hexRGB(bgNow, &br, &bgg, &bb); double sky[3] = {br * 0.4 + 175, bgg * 0.4 + 175, bb * 0.4 + 175}, gr[3] = {br * 0.5 + 62, bgg * 0.5 + 62, bb * 0.5 + 62};   /* (0.10.2) 사실적 투명 반사와 같은 밝은 하늘빛 */
     double t = fmax(0, fmin(1, (r[1] + 0.6) / 1.0)); t = t * t * (3 - 2 * t);
     double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}; norm3(L); double sp = pow(fmax(0, dot3(r, L)), 60) * 320 + pow(fmax(0, dot3(r, L)), 8) * 40;
-    for (int q = 0; q < 3; q++) { double env = gr[q] + (sky[q] - gr[q]) * t, refl = m->metalC[q] * (env + sp); out[q] = fmin(255, base[q] * (1 - m->metal) + refl * m->metal); }
+    double lg[3] = {0, 0, 0};   /* optix 빛이 금속에 비친 반짝임 */
+    for (int i = 0; i < nOPX; i++) { const OpxL *L2 = &OPX[i]; double dl[3] = {L2->p[0] - P[0], L2->p[1] - P[1], L2->p[2] - P[2]}, dd = dot3(dl, dl), R2 = 576 * L2->s; if (dd > R2 || dd < 1e-10) continue;
+        double s2 = dot3(r, dl) / sqrt(dd); if (s2 <= 0) continue; double kk = 1 - dd / R2, g = (pow(s2, 300) * 2.5 + pow(s2, 24) * 0.4) * kk * kk / (1 + dd * 0.05) * 255;
+        for (int q = 0; q < 3; q++) lg[q] += L2->c[q] * L2->s * g * 3; }
+    for (int q = 0; q < 3; q++) { double env = gr[q] + (sky[q] - gr[q]) * t, refl = m->metalC[q] * (env + sp + lg[q]); out[q] = fmin(255, base[q] * (1 - m->metal) + refl * m->metal); }
 }
 static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const double *P_, int nLO, int skyOn) {
     static int noM = -1; if (noM < 0) noM = getenv("JDH_NORTM") != NULL;

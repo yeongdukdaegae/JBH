@@ -55,6 +55,7 @@ func drop(int n){   // n 번째 물건 (8 개를 돌려 씀 · 같은 칸의 옛
         oje.setSphere([x, 0.55, z], [0.075, 0.075, 0.075], id, "#9aa0aa");
         jook.setBall([x, 0.55, z], 0.0375, id, 0.1, true);
         jook.setObjMaterialAs(id, "iron");
+        opx.setObjMetal(id, 0.85, "#d0d4dc");   // 쇠 = 주변과 조명을 비추는 금속
     }
     if [kind == 3]{   // 고무공 (밀도 1.1 = 천천히 가라앉음)
         oje.setSphere([x, 0.55, z], [0.08, 0.08, 0.08], id, "#ff5d8f");
@@ -130,6 +131,7 @@ run{
     wall("wf", 0, 0.1375, 0.325, 0.6, 0.275, 0.05);
     oje.setObjAlpha("wf", 60);   // 앞 벽은 유리처럼
     oje.setCube([0, 0.5375, 0.15], [0.03, 0.03, 0.075], "tap", "#c8ccd4");   // 수도꼭지 (실제 세면대 크기 · 통 60 cm · 중력 9.8 m/s²)
+    opx.setObjMetal("tap", 0.9, "#e4e8ee");   // 크롬 수도꼭지
     oje.setText([0, 0], "", "help", 18, false, "#c8c8c8");
     oje.setTextNudge("help", "top left");
     oje.setText([0, 0], "", "info", 18, false, "#ffd166");
