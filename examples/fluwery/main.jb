@@ -107,7 +107,12 @@ run{
     oje.setupObject();
     oje.setDisplayColor("#1b1e25");
     oje.setLight([-0.4, 1, 0.6], 1);
-    oje.setAmbient(0.45);
+    oje.setAmbient(0.3);
+    // 물 위 뒤쪽의 조명 (빛나는 공) — 화소 단위 빛 · 물 겉면에 선명하게 비침
+    oje.setShape([0.05, 0.42, -0.2], [0.035, 0.035, 0.035], "lamp", "icosphere", 2, "#fff1d6");
+    oje.setLight("lamp", 1, "#fff1d6");
+    opx.setLight([0.05, 0.42, -0.2], 0.35, "#fff1d6");
+    opx.setPixeLight(true);
     oje.setCamera([0, 0.625, 1.125], [0, 0.1, 0]);
     oje.orbitDrag(1);
     // 액체: "water" · "honey" · "mercury" 는 실제 액체 이름 (밀도 · 점성 · 표면장력이 정해져 있음 · 머티리얼을 만들 필요 없음)
