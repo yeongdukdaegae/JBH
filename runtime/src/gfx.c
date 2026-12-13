@@ -3511,7 +3511,7 @@ static int wakPokeMemb(const char *id, const double *p, double f) {
 typedef struct Flu { const char *id; Model3 *md; int n, cap; double *x, *xp, *v, *lam, *dp, *rho; float *pw, *pg, *pr; int *nbr; unsigned char *nn; int *hc, *hs, *ho, hsz, reord, G[3], hmask; double glo[3], gih;
     double sp, h, h2, kp, kg, rho0, eps, wq, mass, dens, visc, ten, P[3]; char color[8]; int pour, spn; double ep[3], ev[3], rate, acc; double fI;
     float *fld; int fcap; double (*tri)[3]; int tcap; float *imp, *crn; unsigned char *slp; int nbAll; float *wup;
-    int mode, emode, lvl, lnx, lny, lnz, gx, gz, nrp, hfresh; double hg, asd, fx0, fz0, fw, fd, y0, cx, cz, vol, tv, rpt, rp[16][5]; double *hh, *hv, *hd, *hn, *spa, *hp; double clar; double *su, *sw; double *hf, *hq, of0, oclr, ofm; int omet, uclar; } Flu;   /* 0.9.6 액체 방식: mode = fl.setMode (FM_*) · emode = 지금 쓰는 방식 (거리 단순화 lvl 단계 아래) · lnx·lny·lnz = setLiquid 의 입자 격자 · 바닥 넓이 fx0 ~ fx0+fw · fz0 ~ fz0+fd · 바닥 y0
+    int mode, emode, lvl, lnx, lny, lnz, gx, gz, nrp, hfresh; double hg, asd, fx0, fz0, fw, fd, y0, cx, cz, vol, tv, rpt, rp[16][5]; double *hh, *hv, *hd, *hn, *spa, *hp; double clar; double *su, *sw; double *hf, *hq, of0, oclr, ofm; int omet, uclar; double jx, jz, ja, jt; } Flu;   /* 0.9.6 액체 방식: mode = fl.setMode (FM_*) · emode = 지금 쓰는 방식 (거리 단순화 lvl 단계 아래) · lnx·lny·lnz = setLiquid 의 입자 격자 · 바닥 넓이 fx0 ~ fx0+fw · fz0 ~ fz0+fd · 바닥 y0
          · 높이장 gx × gz 칸 (cx × cz) · hh = 칸의 높이 (물 + 몸이 밀어낸 몫) · hv = 수면 빠르기 · hd = 몸이 밀어낸 높이 (지난 걸음) · hn = 이번 걸음 · vol = 물 부피 (입자가 아닐 때) · tv = 시각 · rp = visual 의 둥근 물결 [x, z, 시작, 높이, 빠르기] · asd = setAutoSimplify (id 마다 · −1 = 전체 값) */   /* slp = 조용한 걸음 수 (FLU_ZZ 이상 = 잠 · 계산 안 함) · nbAll = 다음 걸음에 잠든 입자 이웃도 다시 찾음 · wup = 벽 타고 오를 속도 (벽을 따라 위쪽 · 이 걸음) */   /* imp = 이 걸음에 벽 · 몸에 부딪힌 빠르기 (법선 × 속력 · 튀기기) */
 static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 #define FLU_NB 64          /* 입자마다 이웃 수 한도 */
@@ -4155,13 +4155,15 @@ static void fluDrops(Flu *F, int *nt) {
     enum { DS = 8, DR = 4 };
     for (int i = 0; i < F->n; i++) { if (F->nn[i] != 1) continue;
         const double *x = &F->x[i * 3], *v = &F->v[i * 3]; double vv = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        unsigned h = (unsigned)i * 2654435761u; double r = 0.0025 + 0.0025 * ((h >> 8) & 255) / 255.0, st = 1 + fmin(2.5, vv * 0.012 / r);
+        unsigned h = (unsigned)i * 2654435761u; double r = 0.0025 + 0.0025 * ((h >> 8) & 255) / 255.0, st = 1 + fmin(0.3, vv * 0.0015 / r);   /* (0.10.2 · 「알갱이 모양이 중력 무시」) 작은 물방울은 표면장력으로 거의 공 (쌀알처럼 길게 늘이던 것) · 빠를 때만 살짝 */
+        double ob = 1 - 0.14 * (r / 0.005);   /* 크면 아래위로 살짝 납작 (공기 · 무게) */
         double t[3] = {0, 1, 0}; if (vv > 1e-6) for (int a = 0; a < 3; a++) t[a] = v[a] / vv;
         double ref[3] = {fabs(t[1]) < 0.9 ? 0 : 1, fabs(t[1]) < 0.9 ? 1 : 0, 0}, u[3], w[3]; cross3(t, ref, u); double ul = sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]); for (int a = 0; a < 3; a++) u[a] /= ul; cross3(t, u, w);
         double P[DR + 1][DS][6];
         for (int j = 0; j <= DR; j++) { double th = M_PI * j / DR, cz = cos(th), sz = sin(th);
             for (int k = 0; k < DS; k++) { double ph = 6.283185307 * k / DS, cx = cos(ph) * sz, cy = sin(ph) * sz;
-                for (int a = 0; a < 3; a++) { double nrm = u[a] * cx + w[a] * cy + t[a] * cz; P[j][k][a + 3] = nrm; P[j][k][a] = x[a] + (u[a] * cx + w[a] * cy) * r + t[a] * cz * r * st - t[a] * r * (st - 1); } } }   /* 뒤로 늘어진 꼬리 */
+                for (int a = 0; a < 3; a++) { double nrm = u[a] * cx + w[a] * cy + t[a] * cz; P[j][k][a + 3] = nrm; P[j][k][a] = x[a] + (u[a] * cx + w[a] * cy) * r + t[a] * cz * r * st; }
+                P[j][k][1] = x[1] + (P[j][k][1] - x[1]) * ob; P[j][k][4] /= ob; { double nl = sqrt(P[j][k][3] * P[j][k][3] + P[j][k][4] * P[j][k][4] + P[j][k][5] * P[j][k][5]); for (int a = 3; a < 6; a++) P[j][k][a] /= nl; } } }
         for (int j = 0; j < DR; j++) for (int k = 0; k < DS; k++) { int k1 = (k + 1) % DS;
             const double *a0 = P[j][k], *a1 = P[j][k1], *b0 = P[j + 1][k], *b1 = P[j + 1][k1];
             if (j > 0) fluTriS(F, nt, a0, b0, a1, a0 + 3, b0 + 3, a1 + 3, 0, 0, 0);
@@ -4536,7 +4538,10 @@ static void flhImpact(Flu *F, const double *x, const double *v) {
     {   /* (0.10.2 · 사용자: 「쏟아지는 부분은 힘이 주입되니 파동이 생겨야 함」) 실제 물줄기가 때리는 힘은 일정하지 않고 떨림 (난류 · 끌려 들어간 공기 방울) → 누르는 세기를 초당 ≈ 7 번 출렁이게 (+ 방울마다 흔들림) 해서 그 자리에서 둥근 물결이 계속 퍼져 나감 (JDH_STEADYJET=1 끔) */
         static int steady = -1; if (steady < 0) steady = getenv("JDH_STEADYJET") != NULL;
         if (!steady) { unsigned hs = (unsigned)(F->tv * 1000.0) * 2654435761u ^ (unsigned)(x[0] * 9973.0) * 40503u; double rn = (hs & 0xffff) / 65535.0;
-            double fl = 1 + 0.75 * sin(6.283185307 * 7.0 * F->tv) + 0.45 * sin(6.283185307 * 11.3 * F->tv + 1.7) + 0.5 * (rn - 0.5); dv *= fl < 0 ? 0 : fl; }
+            double fl = 1 + 0.75 * sin(6.283185307 * 7.0 * F->tv) + 0.45 * sin(6.283185307 * 11.3 * F->tv + 1.7) + 0.2 * (rn - 0.5); dv *= fl < 0 ? 0 : fl; }
+        /* (0.10.2 · 「동심원으로 퍼지게」) 때리는 자리 · 세기를 기억 → 그림 (flhMesh) 이 그 자리를 가운데로 하는 잔물결 고리를 수면에 더함 */
+        double wq = fmin(1, q * vs2 / (ca * 0.02)); if (F->ja < 1e-6) { F->jx = x[0]; F->jz = x[2]; } else { F->jx += (x[0] - F->jx) * 0.1; F->jz += (x[2] - F->jz) * 0.1; }
+        F->ja = fmin(1, F->ja + 0.06 * wq); F->jt = F->tv;
     }
     {   /* 가운데 둘레 (반지름 2.5 칸) 를 고르게 누르고 그 바깥 고리를 올림 (합 0) — 한 칸만 누르고 네 이웃을 올리면 닿는 자리에 뾰족한 혹이 생겼음 */
         double wd[7][7], wu[7][7], sd = 0, su = 0;
@@ -4689,6 +4694,7 @@ static void flhPile(Flu *F, double h) {   /* (0.9.7a) 쌓인 물 hp → 물결 �
 /* (0.10.2 · 사용자: 「물은 현실성 극대화」) 거품: 떨어진 물 · 튄 곳 · 빠르게 오르내리는 수면 (부서지는 물결) 에서 생겨, 물 흐름 (SWE 빠르기) 을 따라 떠가며
    터져 사라짐 (물 ≈ 2 초에 1/e · 머티리얼마다 다름) — 그림은 수면 꼭짓점을 희게 (JDH_NOFOAM=1 끔) */
 static void flhFoam(Flu *F, double h) {
+    if (F->ja > 0) { F->ja *= exp(-h / 0.12); if (F->ja < 1e-4) F->ja = 0; }   /* 물줄기가 멈추면 고리도 0.1 초 남짓에 잦아듦 */
     if (!F->hf || F->ofm <= 0) return; static int off = -1; if (off < 0) off = getenv("JDH_NOFOAM") != NULL; if (off) { memset(F->hf, 0, sizeof(double) * F->gx * F->gz); return; }
     int gx = F->gx, gz = F->gz, n = gx * gz; double cx = F->cx, cz = F->cz, *Q = F->hn;   /* hn 은 걸음 사이에 비어 있음 (그림 때만 씀) */
     for (int c = 0; c < n; c++) { double vz = fabs(F->hv[c]); if (vz > 0.25) F->hf[c] += F->ofm * (vz - 0.25) * h * 1.6; }   /* 빠르게 솟는 수면 = 부서짐 */
@@ -4741,6 +4747,17 @@ static void flhMesh(Flu *F) {   /* height · visual 그림: 날고 있는 물방
     if (F->emode == FM_VIS) flvSurf(F, sx, sz, Y);
     else { for (int c = 0; c < F->gx * F->gz; c++) F->hn[c] = F->hh[c] + F->hp[c]; }   /* hn = 그림용 수면 (물결 + 쌓인 몫 · 걸음 사이에는 안 씀) */
     if (F->emode != FM_VIS) for (int j = 0; j <= sz; j++) for (int i = 0; i <= sx; i++) Y[i + j * (sx + 1)] = y0 + flhSmooth(F, F->hn, F->fx0 + F->fw * i / sx, F->fz0 + F->fd * j / sz) + F->hg;
+    {   /* (0.10.2 · 사용자: 「동심원으로 퍼지게」) 물줄기가 때리는 자리의 잔물결 고리 — 모세관-중력파 (ω² = g·k + (σ/ρ)·k³ · 물 λ ≈ 4 cm → 약 7 Hz · 속도 0.27 m/s)
+           높이 ∝ 세기 / √거리 · 점성으로 바깥에서 사라짐 · 가운데 (물줄기 굵기 안) 는 없음 — 거친 계산 격자 (≈ 1.4 cm) 로는 고리가 안 보여 그림에서 더함 (JDH_NORINGS=1 끔) */
+        static int nor = -1; if (nor < 0) nor = getenv("JDH_NORINGS") != NULL;
+        if (!nor && F->emode == FM_HEIGHT && F->ja > 1e-4) {
+            double lam = 0.04, k = 6.283185307 / lam, g = 9.8, sg = 7.3e-5 * (F->ten > 0 ? F->ten / 0.45 : 1), om = sqrt(g * k + sg * k * k * k);
+            double A = 0.0022 * F->ja * (1 - 0.8 * fmin(1, F->visc)), r0 = 0.6 * lam, rd = 0.22 * (1 - 0.7 * fmin(1, F->visc));
+            for (int j = 0; j <= sz; j++) for (int i = 0; i <= sx; i++) { double x = F->fx0 + F->fw * i / sx - F->jx, z = F->fz0 + F->fd * j / sz - F->jz, r = sqrt(x * x + z * z);
+                if (r < 0.25 * r0 || r > 4 * rd) continue; double w = (r < r0 ? (r - 0.25 * r0) / (0.75 * r0) : 1) * sqrt(r0 / fmax(r, r0)) * exp(-r / rd);
+                Y[i + j * (sx + 1)] += A * w * sin(k * r - om * F->tv); }
+        }
+    }
     for (int c = 0; c < nvx; c++) if (Y[c] < mn) Y[c] = mn;
     if (F->emode == FM_HEIGHT && F->clar <= 0 && !getenv("JDH_NOSTREAMCLIP")) {   /* 비치는 물 (setClarity) 이면 물속 물줄기도 보임 */   /* (0.10.2 · 「물 닿기 전 뭉쳐지는 게 그럼」) 물줄기 · 물방울 겉면 중 수면 아래 (물속) 삼각형은 버림 — 깊이 버퍼 없는 기본 그리기에서 물속 끝 (둥근 머리) 이 수면 위에 덧그려져 혹처럼 보였음 */
         int w = 0; Part3 *pt = &md->p[0];
