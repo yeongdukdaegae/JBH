@@ -15,6 +15,7 @@
 //   dis.setResol(720);          解像度 — 画面の短い辺をその単位数に (長い辺は比率どおり · 位置 · 大きさ · マウス · displayX/Y すべて) · 0 = 画面に合わせる (既定) · 16 ~ 100000
 //   dis.setDisplayColor("#hex"); ディスプレイの色を 16 進カラーコードで設定 ("#000", "#1e90ff")
 //   dis.setVsync(bit); 画面リフレッシュ同期 (vsync) のオン · オフ (既定 true · false = jaw.setFps のぶん描く · HTML はブラウザのリフレッシュレートのまま) · oje.setVsync も同じ
+//   dis.setFullscreen(bit); 全画面のオン · オフ (枠なし全画面 · 既定 false · 起動時の --fullscreen と同じ · HTML はキー · クリック直後のみブラウザが許可) · oje.setFullscreen も同じ
 //   dis.setFont("パス.ttf");      文字オブジェクト (dis.setText) のフォントを変える — すべての文字が新しいフォントに (.ttf のみ)
 //                                · フォントは 開く · ドラッグ＆ドロップ でプロジェクトに入れる (ファイル一覧で押すとプレビュー)
 //                                · Magellan を使うなら mag.importFile("fonts/a.ttf") save as ("a"); で付けた名前も可: dis.setFont("a");

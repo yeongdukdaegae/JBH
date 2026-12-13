@@ -988,10 +988,10 @@ static Inst *initInst(Obj *o, const char *path) {
 typedef struct { NodeList *body; Env *env; } IR;
 static void instRun(void *a) { IR r = *(IR *)a; free(a); C.selfNow = env_self(r.env); rt_run_body_thread(r.body, r.env); }
 static void startInst(Obj *o, Inst *in) {
-    (void)o;
-    Module *m = task_by_path(in->path);
+    Module *m = task_by_path(in->path); int rb = 0; for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_RUN && m->ast.v[i]->str) rb = 1;
     for (int i = 0; i < m->ast.n; i++) {
         Node *r = m->ast.v[i]; if (r->k != N_RUN) continue;
+        if (rb && (!r->str || strcmp(r->str, o->id))) continue;   /* (0.10.2) run belongObj 가 있는 파일: 그 오브젝트의 run 만 (나머지 run 은 처음에 한 번) */
         Env *renv = rt_run_env(in->env, r, m); env_add_run(in->env, renv);
         IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
         const char *prev = C.selfNow;
@@ -1027,7 +1027,7 @@ static void runSceneCode(const char *name) {
         const char *prev = C.selfNow;
         rt_module_vars(m, env);
         for (int q = 0; q < m->ast.n; q++) {
-            Node *r = m->ast.v[q]; if (r->k != N_RUN) continue;
+            Node *r = m->ast.v[q]; if (r->k != N_RUN || r->str) continue;
             Env *renv = rt_run_env(env, r, m); free(renv->dc); renv->dc = NULL;
             IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
             rt_spawn_now(instRun, a);
@@ -1713,7 +1713,7 @@ static void yunStep(void) {
     }
 }
 /* (0.10.1) optix — 빛 (obJector 하위 · Use optix call opx;) · 옛 oje.setLight / setObjLight 는 그대로 (레거시) */
-OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT;
+OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX; double OPX_TR = 1;
 static int opxCall(Node *c, Env *env, const char *n) {
     needObj(c);
     if (IS("setLight")) {   /* opx.setLight([x, y, z], 세기, "#색"[, 방향 [dx, dy, dz] 또는 "비출 모델 id", 원뿔 각 (도)]) */
@@ -1733,6 +1733,23 @@ static int opxCall(Node *c, Env *env, const char *n) {
         OPX[nOPX++] = L; OPX_VER++; redraw(); return S_OK;
     }
     if (IS("clearLights")) { nOPX = 0; OPX_VER++; redraw(); return S_OK; }
+    if (IS("setRealTransp")) {   /* (0.10.2) 사실적 투명: 두께만큼 흡수 · 굴절 · 산란 · 한 몸 안의 경계 · 접합부 색 없음 (깊이 버퍼 그리기) */
+        Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK;
+        if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        o->m3->rtr = numArg(c->args.v[1], env) != 0; redraw(); return S_OK;
+    }
+    if (IS("setObjMetal")) {   /* (0.10.2) opx.setObjMetal("id", 반사율 0 ~ 1, 색) — 주변 (하늘 · 땅) 을 비추는 금속 + 금속 색 반짝임 · 0 = 끔 */
+        Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
+        if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        double k = numArg(c->args.v[1], env); if (!(k >= 0 && k <= 1)) RT(c->args.v[1], "반사율은 0 ~ 1 입니다 (받은 값: %g)", k);
+        char cc[8]; colorArg(c->args.v[2], env, cc); double q[3]; hexRgb(cc, q);
+        o->m3->metal = k; for (int i = 0; i < 3; i++) o->m3->metalC[i] = q[i] / 255.0; redraw(); return S_OK;
+    }
+    if (IS("setRealTransRate")) {   /* (0.10.2) 사실적 투명의 투명한 정도: 1 = 유리처럼 (기본) · 0 = 불투명 (두께만큼 흡수 · 산란이 세짐) */
+        double r = numArg(c->args.v[0], env); if (!(r >= 0 && r <= 1)) RT(c->args.v[0], "투명 비율은 0 ~ 1 입니다 (받은 값: %g)", r);
+        OPX_TR = r; redraw(); return S_OK;
+    }
+    if (IS("setPixeLight")) { OPX_PX = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* (0.10.2) 1 = 해 · optix 빛을 화소마다 (GPU 그리기 · 그림자 광선을 켜면 그 빛은 꼭짓점 그대로) */
     if (IS("setRayTrace")) { OPX_RT = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* 1 = 그림자 광선 (동굴 바위 · 지형 · 모델) · 0 = 그림자 없음 (빠름) */
     RT(c, "optix 에 '%s' 명령어가 없습니다", n); return S_OK;
 }
@@ -3510,7 +3527,7 @@ static int wakPokeMemb(const char *id, const double *p, double f) {
 typedef struct Flu { const char *id; Model3 *md; int n, cap; double *x, *xp, *v, *lam, *dp, *rho; float *pw, *pg, *pr; int *nbr; unsigned char *nn; int *hc, *hs, *ho, hsz, reord, G[3], hmask; double glo[3], gih;
     double sp, h, h2, kp, kg, rho0, eps, wq, mass, dens, visc, ten, P[3]; char color[8]; int pour, spn; double ep[3], ev[3], rate, acc; double fI;
     float *fld; int fcap; double (*tri)[3]; int tcap; float *imp, *crn; unsigned char *slp; int nbAll; float *wup;
-    int mode, emode, lvl, lnx, lny, lnz, gx, gz, nrp, hfresh; double hg, asd, fx0, fz0, fw, fd, y0, cx, cz, vol, tv, rpt, rp[16][5]; double *hh, *hv, *hd, *hn, *spa, *hp; double clar; } Flu;   /* 0.9.6 액체 방식: mode = fl.setMode (FM_*) · emode = 지금 쓰는 방식 (거리 단순화 lvl 단계 아래) · lnx·lny·lnz = setLiquid 의 입자 격자 · 바닥 넓이 fx0 ~ fx0+fw · fz0 ~ fz0+fd · 바닥 y0
+    int mode, emode, lvl, lnx, lny, lnz, gx, gz, nrp, hfresh; double hg, asd, fx0, fz0, fw, fd, y0, cx, cz, vol, tv, rpt, rp[16][5]; double *hh, *hv, *hd, *hn, *spa, *hp; double clar; double *su, *sw; double *hf, *hq, of0, oclr, ofm; int omet, uclar; double jx, jz, ja, jt; } Flu;   /* 0.9.6 액체 방식: mode = fl.setMode (FM_*) · emode = 지금 쓰는 방식 (거리 단순화 lvl 단계 아래) · lnx·lny·lnz = setLiquid 의 입자 격자 · 바닥 넓이 fx0 ~ fx0+fw · fz0 ~ fz0+fd · 바닥 y0
          · 높이장 gx × gz 칸 (cx × cz) · hh = 칸의 높이 (물 + 몸이 밀어낸 몫) · hv = 수면 빠르기 · hd = 몸이 밀어낸 높이 (지난 걸음) · hn = 이번 걸음 · vol = 물 부피 (입자가 아닐 때) · tv = 시각 · rp = visual 의 둥근 물결 [x, z, 시작, 높이, 빠르기] · asd = setAutoSimplify (id 마다 · −1 = 전체 값) */   /* slp = 조용한 걸음 수 (FLU_ZZ 이상 = 잠 · 계산 안 함) · nbAll = 다음 걸음에 잠든 입자 이웃도 다시 찾음 · wup = 벽 타고 오를 속도 (벽을 따라 위쪽 · 이 걸음) */   /* imp = 이 걸음에 벽 · 몸에 부딪힌 빠르기 (법선 × 속력 · 튀기기) */
 static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 #define FLU_NB 64          /* 입자마다 이웃 수 한도 */
@@ -3526,7 +3543,7 @@ static Flu **FLS; static int nFLS; static double FLU_SP = 0.12;
 static inline double fluW(const Flu *F, double r2) { if (r2 >= F->h2) return 0; double q = F->h2 - r2; return F->kp * q * q * q; }
 static inline double fluG(const Flu *F, double r) { if (r >= F->h || r <= 1e-12) return 0; double q = F->h - r; return F->kg * q * q; }   /* spiky 기울기 크기 (r̂ 방향) */
 static Flu *fluOf(const char *id) { for (int q = 0; q < nFLS; q++) if (FLS[q]->id == id) return FLS[q]; return NULL; }
-static void fluFree(Flu *F) { free(F->spa); free(F->hp); free(F->hh); free(F->hv); free(F->hd); free(F->hn); free(F->x); free(F->xp); free(F->v); free(F->lam); free(F->dp); free(F->rho); free(F->nbr); free(F->pw); free(F->pg); free(F->pr); free(F->nn); free(F->hc); free(F->hs); free(F->ho); free(F->fld); free(F->tri); free(F->imp); free(F->crn); free(F->slp); free(F->wup); free(F); }
+static void fluFree(Flu *F) { free(F->hq); free(F->hf); free(F->su); free(F->sw); free(F->spa); free(F->hp); free(F->hh); free(F->hv); free(F->hd); free(F->hn); free(F->x); free(F->xp); free(F->v); free(F->lam); free(F->dp); free(F->rho); free(F->nbr); free(F->pw); free(F->pg); free(F->pr); free(F->nn); free(F->hc); free(F->hs); free(F->ho); free(F->fld); free(F->tri); free(F->imp); free(F->crn); free(F->slp); free(F->wup); free(F); }
 static void fluGrow(Flu *F, int need) {
     if (need <= F->cap) return; int c = F->cap ? F->cap : 256; while (c < need) c *= 2; if (c > FLU_MAX) c = FLU_MAX; F->cap = c;
     F->x = jb_realloc(F->x, sizeof(double) * 3 * c); F->xp = jb_realloc(F->xp, sizeof(double) * 3 * c); F->v = jb_realloc(F->v, sizeof(double) * 3 * c); F->dp = jb_realloc(F->dp, sizeof(double) * 3 * c);
@@ -3902,6 +3919,28 @@ static void flXsph(void *cx, int i0, int i1) {
         memcpy(&F->dp[i * 3], dv, sizeof dv);
     }
 }
+/* (0.10.2 · 사용자: 「소용돌이 · 맥클린 & 뮬러 PBD」) 소용돌이 살리기 (vorticity confinement · Macklin & Müller 2013 5 절): ω_i = Σ (v_j − v_i) × ∇W_ij · η = Σ |ω_j| ∇W_ij · N = η / |η| · f = ε (N × ω_i)
+ *   PBF 의 위치 보정 · XSPH 가 작은 소용돌이를 뭉개는 것을 되살림 (물이 휘감기며 도는 모양) · JDH_NOVORT=1 = 끔 */
+static float *FL_OM; static int FL_OMN;
+static void flVort1(void *cx, int i0, int i1) {
+    FluCx *X = cx; Flu *F = X->F; double ir = X->ir;
+    for (int i = i0; i < i1; i++) { float *o = &FL_OM[i * 4]; o[0] = o[1] = o[2] = o[3] = 0; if (F->slp[i] >= FLU_ZZ) continue;
+        const double *p = &F->x[i * 3], *vi = &F->v[i * 3]; int *L = &F->nbr[i * FLU_NB]; double w[3] = {0, 0, 0};
+        for (int u = 0; u < F->nn[i]; u++) { int j = L[u]; const double *q = &F->x[j * 3]; double d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); if (r < 1e-9 || r >= F->h) continue;
+            double g = fluG(F, r) * ir / r, gW[3] = {d[0] * g, d[1] * g, d[2] * g}, dv[3] = {F->v[j * 3] - vi[0], F->v[j * 3 + 1] - vi[1], F->v[j * 3 + 2] - vi[2]};
+            w[0] += dv[1] * gW[2] - dv[2] * gW[1]; w[1] += dv[2] * gW[0] - dv[0] * gW[2]; w[2] += dv[0] * gW[1] - dv[1] * gW[0]; }
+        o[0] = (float)w[0]; o[1] = (float)w[1]; o[2] = (float)w[2]; o[3] = (float)sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]); }
+}
+static void flVort2(void *cx, int i0, int i1) {
+    FluCx *X = cx; Flu *F = X->F; double ir = X->ir, eps = X->pr, h = X->h;   /* pr 자리 = ε (이 걸음만) */
+    for (int i = i0; i < i1; i++) { const float *oi = &FL_OM[i * 4]; if (F->slp[i] >= FLU_ZZ || oi[3] < 1e-6) continue;
+        const double *p = &F->x[i * 3]; int *L = &F->nbr[i * FLU_NB]; double et[3] = {0, 0, 0};
+        for (int u = 0; u < F->nn[i]; u++) { int j = L[u]; const double *q = &F->x[j * 3]; double d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]}, r = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); if (r < 1e-9 || r >= F->h) continue;
+            double g = fluG(F, r) * ir / r * FL_OM[j * 4 + 3]; for (int a = 0; a < 3; a++) et[a] += d[a] * g; }
+        double el = sqrt(et[0] * et[0] + et[1] * et[1] + et[2] * et[2]); if (el < 1e-9) continue; for (int a = 0; a < 3; a++) et[a] /= el;
+        double f[3] = {et[1] * oi[2] - et[2] * oi[1], et[2] * oi[0] - et[0] * oi[2], et[0] * oi[1] - et[1] * oi[0]};
+        for (int a = 0; a < 3; a++) F->v[i * 3 + a] += h * eps * f[a]; }
+}
 static void flAdh(void *cx, int i0, int i1) {
     FluCx *X = cx; Flu *F = X->F; double ad = X->ad, hh = X->hh, pr = X->pr, h = X->h; int nb = X->nb;
     for (int i = i0; i < i1; i++) {
@@ -3987,9 +4026,13 @@ static void fluPourSpawn(Flu *F, double h) {   /* 붓기 (모든 방식 같음) 
         if (L < 1e-9) { d[0] = 0; d[1] = -1; d[2] = 0; L = 1; } for (int a = 0; a < 3; a++) d[a] /= L;
         double t[3] = {fabs(d[1]) < 0.9 ? 0 : 1, fabs(d[1]) < 0.9 ? 1 : 0, 0}; cross3(d, t, u); double ul = sqrt(dot3g(u, u)); for (int a = 0; a < 3; a++) u[a] /= ul; cross3(d, u, w);
         int k = 0, tot = (int)F->acc;
+        /* (0.10.2) 원판 반지름 = 초당 개수 · 속도에 맞는 굵기 (입자 하나 = sp³ 부피) — 예전에는 늘 1.2 sp 라 많이 부으면 9 배쯤 겹쳐 서로 밀어내며 꼭지 밑에 둥근 덩어리가 생겼음 */
+        double vs = L > 1e-6 ? L : 1, R0 = sqrt(F->rate * F->sp * F->sp * F->sp / (M_PI * vs)); if (R0 < 1.2 * F->sp || getenv("JDH_OLDPOUR")) R0 = 1.2 * F->sp;
         while (F->acc >= 1 && F->n < FLU_MAX) {   /* 이 걸음에 낸 것들은 흐르는 쪽으로 나눠 놓음 (한 점에 겹치면 서로 세게 밀어내 튐) · 원판 위는 해바라기 꼴 */
             F->acc -= 1; fluGrow(F, F->n + 1); int i = F->n++; F->spn++;
-            double an = F->spn * 2.39996323, rr = 1.2 * F->sp * sqrt((F->spn % 7 + 0.5) / 7.0), along = L * h * (k + 0.5) / (tot > 0 ? tot : 1); k++;
+            double an = F->spn * 2.39996323, rr = R0 * sqrt((F->spn % 7 + 0.5) / 7.0);
+            if (F->emode != 0 && !getenv("JDH_OLDSTREAM")) rr = 0;   /* (0.10.2 · 사용자: 「물줄기가 젤리 같음 · 이 높이에 중력이면 직선」) 높이장 · 보이기만: 물줄기 입자는 서로 밀지 않으므로 한 줄 (축) 위에 냄 — 원판에 흩뿌리면 겉면이 울퉁불퉁 출렁여 보였음 · 굵기는 그림에서 */
+            double along = L * h * (k + 0.5) / (tot > 0 ? tot : 1); k++;
             for (int a = 0; a < 3; a++) { F->x[i * 3 + a] = F->ep[a] + (u[a] * cos(an) + w[a] * sin(an)) * rr + d[a] * along; F->v[i * 3 + a] = F->ev[a]; } F->slp[i] = 0; F->nn[i] = 5;   /* 5 = 물줄기 (그림에서 조금만 키움 · 높이장 방식에서는 이웃을 세지 않음) */
         }
     }
@@ -4013,6 +4056,12 @@ static void fluSub(Flu *F, Obj **B, int nb, double h) {
         fluSolid(F, B, nb, h, it == 3, 0);
     }
     for (int i = 0; i < n; i++) for (int a = 0; a < 3; a++) F->v[i * 3 + a] = (F->xp[i * 3 + a] - F->x[i * 3 + a]) / h;
+    if ((F->pour || F->spn) && !getenv("JDH_NOSTREAMDAMP")) {   /* (0.10.2 · 사용자: 「옆 속도 줄여」) 공중의 물줄기 (이웃 적음 · 아무것에도 안 닿음 · 붓는 쪽으로 움직임) 는 붓는 방향에 수직인 속도를 줄임 — 실제 물줄기처럼 곧게 (입자끼리 미는 힘 · 표면장력이 쌓여 S 자로 휘던 것) */
+        double d[3] = {F->ev[0], F->ev[1], F->ev[2]}, L = sqrt(dot3g(d, d)); if (L < 1e-9) { d[0] = 0; d[1] = -1; d[2] = 0; L = 1; } for (int a = 0; a < 3; a++) d[a] /= L;
+        double k = exp(-10.0 * h);
+        for (int i = 0; i < n; i++) { if (F->nn[i] >= 12) continue; float *im = &F->imp[i * 3]; if (im[0] != 0 || im[1] != 0 || im[2] != 0) continue;
+            double *v = &F->v[i * 3], vd = v[0] * d[0] + v[1] * d[1] + v[2] * d[2], vv = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (vv < 1e-6 || vd < 0.5 * vv) continue;
+            for (int a = 0; a < 3; a++) { double pa = v[a] - vd * d[a]; v[a] = vd * d[a] + pa * k; } } }
     {   /* 튀기기: 벽 · 바닥 · 몸에 빠르게 부딪힌 입자는 그 빠르기의 일부로 되튀고 옆으로 흩어짐 (점성이 크면 덜 · 덩어리 속은 압력이 받으므로 겉 입자일수록 더) */
         double e = 0.42 * (1 - F->visc) * (1 - F->visc);
         for (int i = 0; i < n; i++) {
@@ -4046,6 +4095,9 @@ static void fluSub(Flu *F, Obj **B, int nb, double h) {
     double c = 0.02 + 0.5 * F->visc;   /* XSPH 점성: 이웃 속도 쪽으로 */
     pfor(n, flXsph, &X);
     for (int i = 0; i < n * 3; i++) { F->v[i] += c * F->dp[i]; F->x[i] = F->xp[i]; }
+    if (!getenv("JDH_NOVORT")) { if (n > FL_OMN) { FL_OMN = n * 2; FL_OM = jb_realloc(FL_OM, sizeof(float) * 4 * FL_OMN); }
+        static double ve = -1; if (ve < 0) { const char *e = getenv("JDH_VORT"); ve = e ? atof(e) : 1.0; }
+        FluCx V = X; V.pr = ve * F->sp * 6 * (1 - fmin(0.9, F->visc)); pfor(n, flVort1, &V); pfor(n, flVort2, &V); }   /* ε = 입자 간격 × 6 m/s (점성이 크면 줄임) */
     { double vm = 4 * F->h / h; if (vm < 20) vm = 20; double vm2 = vm * vm;   /* 안전: 한 걸음에 h 의 4 배보다 빨리 날아가지 않음 (겹쳐 생긴 입자가 터지듯 튀는 것 막음) */
       for (int i = 0; i < n; i++) { double *v = &F->v[i * 3], s2 = dot3g(v, v); if (s2 > vm2) { double k = vm / sqrt(s2); v[0] *= k; v[1] *= k; v[2] *= k; } } }
     if (F->ten > 0) {   /* 부착 (벽 타고 오름 · 적심): 몸 겉에서 h 안의 입자를 겉 쪽으로 당김 (세기 = 표면장력 × (0.4 + 점성) · 가운데 h/2 에서 가장 셈) + 벽 따라 미끄러짐을 점성만큼 줄임 */
@@ -4061,20 +4113,124 @@ static void fluSub(Flu *F, Obj **B, int nb, double h) {
     if (w != n) F->nbAll = 1;   /* 번호가 바뀜 → 이웃 목록 다시 */
     F->n = w;
 }
-typedef struct { Flu *F; double *lo, cs, Rs; int *N, Rc; double boost; const double *px; } FluMx;
+/* (0.10.2 · 「물줄기가 젤리 같음 · 이 높이에 중력이면 직선 · 실제 물 사진 따라」) 수도꼭지 물줄기 (사진 · 연속 방정식): 유리 기둥처럼 매끈하고 곧으며
+   떨어질수록 빨라지는 만큼 가늘어짐 — 단면 넓이 × 빠르기 = 붓는 양 → 반지름 r = √(붓는 양 / (π · 빠르기))
+   높이장 · 보이기만 방식에서 아직 아무것에도 닿지 않은 물줄기 입자 (nn 5) 는 장에 찍지 않고, 입자 차례 (= 낸 차례) 를 이은 선을 따라 둥근 기둥을 만듦 (입자가 휘면 기둥도 휨 · JDH_OLDSTREAM=1 예전) */
+static void fluTriS(Flu *F, int *nt, const double *a, const double *b, const double *c, const double *na, const double *nb_, const double *nc, double fa, double fb, double fc);
+static int fluCoh(const Flu *F, int i) {
+    static int off = -1; if (off < 0) off = getenv("JDH_OLDSTREAM") != NULL;
+    return !off && F->emode != 0 && F->nn && F->nn[i] == 5 && F->v;
+}
+static void fluStreamOut(Flu *F, int *nt, double (*P)[4], int m) {   /* 점 m 개 (아래 → 위 · 낸 차례) 를 이은 둥근 기둥 · 반지름은 점마다 */
+    enum { SEG = 16 };
+    static double (*Q)[4]; static int cq; if (m + 2 > cq) { cq = m + 64; Q = jb_realloc(Q, sizeof(double) * 4 * cq); }
+    memcpy(Q, P, sizeof(double) * 4 * m);   /* 고르게: 이웃 평균 (끝 점은 그대로) */
+    for (int k = 1; k + 1 < m; k++) for (int a = 0; a < 4; a++) Q[k][a] = 0.25 * P[k - 1][a] + 0.5 * P[k][a] + 0.25 * P[k + 1][a];
+    /* (0.10.2 · 사용자: 「떨어지는 도중의 물줄기도 현실적으로」) 고른 간격으로 다시 나눔 (아래쪽 입자 간격 ≈ 2 cm 은 물결보다 성김) — 꼭지 (위 끝) 부터 잰 길이 sv */
+    static double (*U)[5]; static int cu; double L = 0; for (int k = m - 1; k > 0; k--) L += sqrt((Q[k][0] - Q[k - 1][0]) * (Q[k][0] - Q[k - 1][0]) + (Q[k][1] - Q[k - 1][1]) * (Q[k][1] - Q[k - 1][1]) + (Q[k][2] - Q[k - 1][2]) * (Q[k][2] - Q[k - 1][2]));
+    double ds = fmax(0.0025, Q[m - 1][3] * 0.5); int nu = (int)(L / ds) + 2; if (nu > 800) { nu = 800; ds = L / (nu - 2); } if (nu < 2) nu = 2;
+    if (nu > cu) { cu = nu + 64; U = jb_realloc(U, sizeof(double) * 5 * cu); }
+    { int k = m - 1; double acc = 0, seg = 0; int u = 0;
+      for (double sv = 0; u < nu; sv += ds) { while (k > 0) { seg = sqrt((Q[k][0] - Q[k - 1][0]) * (Q[k][0] - Q[k - 1][0]) + (Q[k][1] - Q[k - 1][1]) * (Q[k][1] - Q[k - 1][1]) + (Q[k][2] - Q[k - 1][2]) * (Q[k][2] - Q[k - 1][2])); if (acc + seg >= sv || k == 1) break; acc += seg; k--; }
+          double t = seg > 1e-9 ? fmin(1, fmax(0, (sv - acc) / seg)) : 0; if (k == 0) t = 0; int k0 = k, k1 = k > 0 ? k - 1 : 0;
+          for (int a = 0; a < 4; a++) U[u][a] = Q[k0][a] + (Q[k1][a] - Q[k0][a]) * t; U[u][4] = fmin(sv, L); u++; if (sv >= L) break; }
+      nu = u; }
+    if (nu < 2) return;
+    static int calm = -1; if (calm < 0) calm = getenv("JDH_CALMSTREAM") != NULL;
+    double tv = F->tv, rate = F->rate > 1 ? F->rate : 140, v0 = sqrt(F->ev[0] * F->ev[0] + F->ev[1] * F->ev[1] + F->ev[2] * F->ev[2]); if (v0 < 0.3) v0 = 0.3; (void)rate;
+    double prevU[3] = {1, 0, 0}; int have = 0;
+    static double (*R)[SEG][6]; static int cr; if (nu > cr) { cr = nu + 64; R = jb_realloc(R, sizeof(double) * 6 * SEG * cr); }
+    for (int k = 0; k < nu; k++) {
+        double t[3]; int k0 = k > 0 ? k - 1 : k, k1 = k + 1 < nu ? k + 1 : k; for (int a = 0; a < 3; a++) t[a] = U[k1][a] - U[k0][a];   /* 아래로 향함 (U[0] = 꼭지) */
+        double tl = sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]); if (tl < 1e-9) { t[0] = 0; t[1] = -1; t[2] = 0; tl = 1; } for (int a = 0; a < 3; a++) t[a] /= tl;
+        double u[3]; if (!have) { double ref[3] = {fabs(t[1]) < 0.9 ? 0 : 1, fabs(t[1]) < 0.9 ? 1 : 0, 0}; cross3(t, ref, u); have = 1; }
+        else { double pr = prevU[0] * t[0] + prevU[1] * t[1] + prevU[2] * t[2]; for (int a = 0; a < 3; a++) u[a] = prevU[a] - pr * t[a]; }   /* 비틀림 없이 옮김 */
+        double ul = sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]); if (ul < 1e-9) { u[0] = 1; u[1] = 0; u[2] = 0; ul = 1; } for (int a = 0; a < 3; a++) u[a] /= ul; memcpy(prevU, u, sizeof u);
+        double w[3]; cross3(t, u, w);
+        /* 실제 물줄기 (사진): 꼭지에서는 매끈 → 떨어질수록 겉에 잔물결 (표면장력이 키우는 굵기 출렁임 · 파장 ≈ 9 × 반지름) 이 커지며 물과 같이 아래로 흐름
+           + 꼭지 구멍 모양 때문에 단면이 살짝 납작해졌다 돌아오는 출렁임 (2 갈래 · 길이 따라 돎) — 시간에 따라 흘러 반사 줄이 반짝임 */
+        double r0 = U[k][3], sv = U[k][4], vh = sqrt(v0 * v0 + 2 * 9.8 * fmax(0, sv)), tsec = sv > 0 ? (vh - v0) / 9.8 : 0, lam = 9.0 * r0;
+        double grow = calm ? 0 : fmin(0.16, 0.012 + 0.9 * tsec * tsec + 0.25 * tsec), ph = 6.283185307 * (sv / lam) - 6.283185307 * tv * vh / lam;
+        double amp1 = grow * (0.6 * sin(ph) + 0.4 * sin(1.7 * ph + 1.3)), amp2 = calm ? 0 : fmin(0.08, 0.02 + 0.5 * tsec) * cos(sv / (14 * r0) * 6.283185307 - tv * 3.1);
+        double dr = grow * 6.283185307 / lam * (0.6 * cos(ph) + 0.68 * cos(1.7 * ph + 1.3)) * r0;   /* 길이 방향 기울기 (법선용) */
+        for (int j = 0; j < SEG; j++) { double an = j * 6.283185307 / SEG, c = cos(an), sn = sin(an), rr = r0 * (1 + amp1 + amp2 * cos(2 * an)); double nr[3];
+            for (int a = 0; a < 3; a++) nr[a] = u[a] * c + w[a] * sn - t[a] * dr;
+            double nl = sqrt(nr[0] * nr[0] + nr[1] * nr[1] + nr[2] * nr[2]); for (int a = 0; a < 3; a++) { R[k][j][a + 3] = nr[a] / nl; R[k][j][a] = U[k][a] + (u[a] * c + w[a] * sn) * rr; } }
+    }
+    for (int k = 0; k + 1 < nu; k++) for (int j = 0; j < SEG; j++) { int j1 = (j + 1) % SEG;
+        const double *a0 = R[k][j], *a1 = R[k][j1], *b0 = R[k + 1][j], *b1 = R[k + 1][j1];
+        fluTriS(F, nt, a0, b0, a1, a0 + 3, b0 + 3, a1 + 3, 0, 0, 0); fluTriS(F, nt, a1, b0, b1, a1 + 3, b0 + 3, b1 + 3, 0, 0, 0); }
+    for (int e = 0; e < 2; e++) { int k = e ? nu - 1 : 0, kk = e ? nu - 2 : 1; double c[3] = {U[k][0], U[k][1], U[k][2]}, nn[3];   /* 끝 마개 */
+        for (int a = 0; a < 3; a++) nn[a] = U[k][a] - U[kk][a]; double l = sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]); if (l < 1e-9) continue; for (int a = 0; a < 3; a++) nn[a] /= l;
+        for (int j = 0; j < SEG; j++) { int j1 = (j + 1) % SEG; fluTriS(F, nt, c, R[k][j], R[k][j1], nn, R[k][j] + 3, R[k][j1] + 3, 0, 0, 0); } }
+}
+static double fluDropK(void) { static double k = -1; if (k < 0) { const char *e = getenv("JDH_SPLASH"); k = e ? atof(e) : 0.35; } return k; }   /* 이어진 물줄기의 튀는 몫 (보통 물방울 대비) */
+/* (0.10.2) 튄 물방울: 반지름 2.5 ~ 5 mm 의 작은 방울 · 날아가는 쪽으로 빠르기만큼 늘임 (사진 속 물방울 꼬리) — 입자 하나 (간격³) 의 물이지만 그림은 실제 방울 크기 */
+static void fluDrops(Flu *F, int *nt) {
+    static int off = -1; if (off < 0) off = getenv("JDH_OLDSTREAM") != NULL; if (off || !F->nn || !F->v || F->emode == 0) return;
+    enum { DS = 8, DR = 4 };
+    for (int i = 0; i < F->n; i++) { if (F->nn[i] != 1) continue;
+        const double *x = &F->x[i * 3], *v = &F->v[i * 3]; double vv = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        unsigned h = (unsigned)i * 2654435761u; double r = 0.0025 + 0.0025 * ((h >> 8) & 255) / 255.0, st = 1 + fmin(0.3, vv * 0.0015 / r);   /* (0.10.2 · 「알갱이 모양이 중력 무시」) 작은 물방울은 표면장력으로 거의 공 (쌀알처럼 길게 늘이던 것) · 빠를 때만 살짝 */
+        double ob = 1 - 0.14 * (r / 0.005);   /* 크면 아래위로 살짝 납작 (공기 · 무게) */
+        double t[3] = {0, 1, 0}; if (vv > 1e-6) for (int a = 0; a < 3; a++) t[a] = v[a] / vv;
+        double ref[3] = {fabs(t[1]) < 0.9 ? 0 : 1, fabs(t[1]) < 0.9 ? 1 : 0, 0}, u[3], w[3]; cross3(t, ref, u); double ul = sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]); for (int a = 0; a < 3; a++) u[a] /= ul; cross3(t, u, w);
+        double P[DR + 1][DS][6];
+        for (int j = 0; j <= DR; j++) { double th = M_PI * j / DR, cz = cos(th), sz = sin(th);
+            for (int k = 0; k < DS; k++) { double ph = 6.283185307 * k / DS, cx = cos(ph) * sz, cy = sin(ph) * sz;
+                for (int a = 0; a < 3; a++) { double nrm = u[a] * cx + w[a] * cy + t[a] * cz; P[j][k][a + 3] = nrm; P[j][k][a] = x[a] + (u[a] * cx + w[a] * cy) * r + t[a] * cz * r * st; }
+                P[j][k][1] = x[1] + (P[j][k][1] - x[1]) * ob; P[j][k][4] /= ob; { double nl = sqrt(P[j][k][3] * P[j][k][3] + P[j][k][4] * P[j][k][4] + P[j][k][5] * P[j][k][5]); for (int a = 3; a < 6; a++) P[j][k][a] /= nl; } } }
+        for (int j = 0; j < DR; j++) for (int k = 0; k < DS; k++) { int k1 = (k + 1) % DS;
+            const double *a0 = P[j][k], *a1 = P[j][k1], *b0 = P[j + 1][k], *b1 = P[j + 1][k1];
+            if (j > 0) fluTriS(F, nt, a0, b0, a1, a0 + 3, b0 + 3, a1 + 3, 0, 0, 0);
+            if (j < DR - 1) fluTriS(F, nt, a1, b0, b1, a1 + 3, b0 + 3, b1 + 3, 0, 0, 0); }
+    }
+}
+static void fluStream(Flu *F, int *nt) {
+    int n = F->n, m = 0; if (!F->v || !F->nn) return;
+    static double (*P)[4]; static int cap; if (n + 2 > cap) { cap = n + 64; P = jb_realloc(P, sizeof(double) * 4 * cap); }
+    double q = F->sp * F->sp * F->sp, rate = F->rate > 1 ? F->rate : 140, v0 = sqrt(F->ev[0] * F->ev[0] + F->ev[1] * F->ev[1] + F->ev[2] * F->ev[2]); if (v0 < 0.3) v0 = 0.3;
+    double Rb = 0.8 * sqrt(rate * q / (M_PI * v0));   /* (0.10.2 · 사용자: 「또 고추처럼」) 굵기는 거의 고르게: 꼭지 바로 아래만 살짝 좁아지고 (최소 0.85 배) 그 아래는 같은 굵기 */
+    #define SRAD(vv) (Rb * fmax(0.85, sqrt(v0 / fmax(v0, (vv)))))
+    for (int i = 0; i < n; i++) { if (!fluCoh(F, i)) continue; const double *x = &F->x[i * 3], *v = &F->v[i * 3]; double vv = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (vv < 0.05) vv = 0.05;
+        if (m && hypot(hypot(x[0] - P[m - 1][0], x[1] - P[m - 1][1]), x[2] - P[m - 1][2]) > 0.25 + 0.2 * vv) { if (m >= 2) fluStreamOut(F, nt, P, m); m = 0; }   /* 끊긴 곳 (붓기를 멈췄다 다시) = 따로 */
+        P[m][0] = x[0]; P[m][1] = x[1]; P[m][2] = x[2]; P[m][3] = SRAD(vv); m++; }
+    if (m >= 2) {   /* 아래 끝: 수면 아래로 조금 더 (불투명한 물이면 물속 몫은 잘림 · 끝 마개가 수면 위에 둥글게 보이지 않게) */
+        double d[3] = {P[0][0] - P[1][0], P[0][1] - P[1][1], P[0][2] - P[1][2]}, l = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        if (l > 1e-9) { memmove(P + 1, P, sizeof(double) * 4 * m); for (int a = 0; a < 3; a++) P[0][a] = P[1][a] + d[a] / l * 4 * F->sp; P[0][3] = P[1][3]; m++; } }
+    if (F->pour && m) {   /* 꼭지 끝까지 */
+        double L = sqrt(F->ev[0] * F->ev[0] + F->ev[1] * F->ev[1] + F->ev[2] * F->ev[2]); if (L < 1e-6) L = 1;
+        P[m][0] = F->ep[0]; P[m][1] = F->ep[1]; P[m][2] = F->ep[2]; P[m][3] = SRAD(L); m++; }
+    #undef SRAD
+    if (m >= 2) fluStreamOut(F, nt, P, m);
+}
+typedef struct { Flu *F; double *lo, cs, Rs; int *N, Rc; double boost; const double *px; double tr2; } FluMx;
 static void flSplat(void *cx, int z0, int z1) {   /* 입자 → 장 (z 가 z0 ~ z1 − 1 인 판만) · 튄 물방울: 이웃이 적은 입자는 더 크게 더해 혼자서도 겉면이 생김 (원래는 덩어리 겉면 값에 못 미쳐 안 보였음) */
     FluMx *X = cx; Flu *F = X->F; double *lo = X->lo, cs = X->cs, Rs = X->Rs, boost = X->boost; int *N = X->N, Rc = X->Rc;
     for (int i = 0; i < F->n; i++) {
-        const double *p = &X->px[i * 3]; int cz = (int)lround((p[2] - lo[2]) / cs); if (cz + Rc < z0 || cz - Rc >= z1) continue;
-        int nn = F->nn ? F->nn[i] : 30; double wgt = nn < 8 ? 1 + boost * ((8 - nn) / 8.0) * ((8 - nn) / 8.0) : 1;
+        /* (0.10.2) 공중의 물줄기 입자는 속도 반대쪽으로 늘여 찍음 (다음 입자까지의 간격만큼 · 최대 8 점) — 빨라질수록 입자 사이가 벌어져 물줄기가 중간에 사라지던 것 */
+        int nn0 = F->nn ? F->nn[i] : 30, ns = 1; double sv[3] = {0, 0, 0};
+        if (fluCoh(F, i)) continue;   /* (0.10.2) 이어진 물줄기는 fluStream 이 매끈한 기둥으로 그림 */
+        if (nn0 == 7 && F->emode != 0 && !getenv("JDH_OLDSTREAM")) continue;
+        if (nn0 == 1 && F->emode != 0 && !getenv("JDH_OLDSTREAM")) continue;   /* 튄 물방울은 fluDrops 가 작은 방울로 그림 (2 cm 입자 덩어리가 혹처럼 보였음) */   /* 물속으로 파고든 물줄기 (물속 · 수면 위로 둥근 혹이 비치던 것) */
+        if (nn0 < 12 && F->v && (F->pour || F->spn) && !getenv("JDH_NOSTREAK")) { const double *v = &F->v[i * 3]; double vv = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            if (vv > 0.2) { double rt = F->rate > 1 ? F->rate : 140, Ls = fmin(vv * 7 / rt, 0.6); ns = (int)ceil(Ls / (0.5 * F->sp)); if (ns > 24) ns = 24; if (ns < 1) ns = 1; for (int a = 0; a < 3; a++) sv[a] = -v[a] / vv * Ls / ns; } }
+        for (int si = 0; si < ns; si++) {
+        double pS[3] = {X->px[i * 3] + sv[0] * si, X->px[i * 3 + 1] + sv[1] * si, X->px[i * 3 + 2] + sv[2] * si};
+        if (si && F->pour) { double e[3] = {pS[0] - F->ep[0], pS[1] - F->ep[1], pS[2] - F->ep[2]}, d[3] = {F->ev[0], F->ev[1], F->ev[2]}; if (e[0] * d[0] + e[1] * d[1] + e[2] * d[2] < 0) break; }   /* 꼭지 위로는 늘이지 않음 */
+        const double *p = pS; int cz = (int)lround((p[2] - lo[2]) / cs); if (cz + Rc < z0 || cz - Rc >= z1) continue;
+        int nn = nn0; double wgt = nn < 8 ? 1 + boost * ((8 - nn) / 8.0) * ((8 - nn) / 8.0) : 1;
         if (nn < FLU_SHEET) { double ws = 1 + FLU_SHEETK * (FLU_SHEET - nn) / (double)FLU_SHEET; if (ws > wgt) wgt = ws; }   /* 얇게 퍼진 물 (한두 겹): 장 값이 덩어리 겉면 값에 못 미쳐 구멍이 숭숭 → 이웃이 적을수록 조금 더 더함 */
-        double D[3][16], iR = 1 / (Rs * Rs); int c0[3]; for (int a = 0; a < 3; a++) c0[a] = (int)lround((p[a] - lo[a]) / cs);
+        if (ns > 1 || (nn0 < 12 && F->pour)) { double vv2 = F->v ? sqrt(F->v[i * 3] * F->v[i * 3] + F->v[i * 3 + 1] * F->v[i * 3 + 1] + F->v[i * 3 + 2] * F->v[i * 3 + 2]) : 1; wgt = 0.35 * fmax(1.6, vv2); }   /* (0.10.2 · 「청양고추 모양」 · 「물에 닿으면 자연스러운 접합」) 물줄기 점은 늘 같은 간격 (반 칸) · 무게 ∝ 빠르기 (빠를수록 입자 사이가 벌어지므로 줄기 1 m 당 양이 고르게 — 예전엔 아래 끝이 등치면 아래로 떨어져 수면 위에서 끊겼음) */
+        double iR = 1 / (Rs * Rs);
+        double D[3][16]; int c0[3]; for (int a = 0; a < 3; a++) c0[a] = (int)lround((p[a] - lo[a]) / cs);
         for (int a = 0; a < 3; a++) for (int k = -Rc; k <= Rc; k++) { double d = lo[a] + (c0[a] + k) * cs - p[a]; D[a][k + Rc] = d * d * iR; }
         for (int z = -Rc; z <= Rc; z++) { int zz = c0[2] + z; if (zz < z0 || zz >= z1) continue; double qz = 1 - D[2][z + Rc]; if (qz <= 0) continue;
             for (int y = -Rc; y <= Rc; y++) { int yy = c0[1] + y; if (yy < 0 || yy >= N[1]) continue; double qy = qz - D[1][y + Rc]; if (qy <= 0) continue;
                 float *row = F->fld + N[0] * (yy + (long)N[1] * zz);
                 for (int x = -Rc; x <= Rc; x++) { int xx = c0[0] + x; if (xx < 0 || xx >= N[0]) continue; double q = qy - D[0][x + Rc]; if (q > 0) row[xx] += (float)(wgt * q * q * q); }
             } }
+        }
     }
 }
 #define FLU_ICH 16   /* 등치면을 나누는 z 판 묶음 수 */
@@ -4104,10 +4260,31 @@ static void flIsoCopy(void *cx, int c0, int c1) {
     FluIso *X = cx; Flu *F = X->F; Model3 *md = F->md;
     for (int c = c0; c < c1; c++) { double (*o)[3] = md->v + (long)ISO_O[c] * 3, (*b)[3] = ISO_B[c]; for (int k = 0; k < ISO_N[c] * 3; k++) { o[k][0] = b[k][0] - F->P[0]; o[k][1] = b[k][1] - F->P[1]; o[k][2] = b[k][2] - F->P[2]; } }
 }
+/* (0.10.2 · 사용자: 「물 깨지는 거」) 등치면 꼭짓점 법선 = 장의 기울기 (− ∇f · 삼선형 · 중심 차분) — 면마다 평평하게 칠해 삼각형이 깨진 듯 보이던 것 */
+typedef struct { Flu *F; const float *f; const int *N; const double *lo; double cs; int t0; } FluNr;
+static double flSample(const FluNr *X, double x, double y, double z) {
+    const int *N = X->N; double u = (x - X->lo[0]) / X->cs, v = (y - X->lo[1]) / X->cs, w = (z - X->lo[2]) / X->cs;
+    int i = (int)floor(u), j = (int)floor(v), k = (int)floor(w); if (i < 0) i = 0; if (j < 0) j = 0; if (k < 0) k = 0; if (i > N[0] - 2) i = N[0] - 2; if (j > N[1] - 2) j = N[1] - 2; if (k > N[2] - 2) k = N[2] - 2;
+    double a = u - i, b = v - j, c = w - k; if (a < 0) a = 0; if (a > 1) a = 1; if (b < 0) b = 0; if (b > 1) b = 1; if (c < 0) c = 0; if (c > 1) c = 1;
+    const float *f = X->f; long sx = 1, sy = N[0], sz = (long)N[0] * N[1], o = i + j * sy + k * sz;
+    double c00 = f[o] * (1 - a) + f[o + sx] * a, c10 = f[o + sy] * (1 - a) + f[o + sy + sx] * a, c01 = f[o + sz] * (1 - a) + f[o + sz + sx] * a, c11 = f[o + sz + sy] * (1 - a) + f[o + sz + sy + sx] * a;
+    return (c00 * (1 - b) + c10 * b) * (1 - c) + (c01 * (1 - b) + c11 * b) * c;
+}
+static void flNormals(void *cx, int t0, int t1) {
+    FluNr *X = cx; Flu *F = X->F; Model3 *md = F->md; double h = X->cs;
+    for (int t = t0; t < t1; t++) { const double (*v)[3] = (const double (*)[3])(md->v + (long)t * 3); float *N = md->p[0].nrm[t];
+        double e1[3] = {v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]}, e2[3] = {v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]}, fn[3]; cross3(e1, e2, fn);
+        for (int q = 0; q < 3; q++) { double x = v[q][0] + F->P[0], y = v[q][1] + F->P[1], z = v[q][2] + F->P[2];
+            double g[3] = {flSample(X, x - h, y, z) - flSample(X, x + h, y, z), flSample(X, x, y - h, z) - flSample(X, x, y + h, z), flSample(X, x, y, z - h) - flSample(X, x, y, z + h)}, l = sqrt(dot3g(g, g));
+            if (l < 1e-12 || dot3g(g, fn) <= 0) { double lf = sqrt(dot3g(fn, fn)); if (lf < 1e-12) lf = 1; for (int k = 0; k < 3; k++) g[k] = fn[k] / lf; l = 1; }
+            for (int k = 0; k < 3; k++) N[q * 3 + k] = (float)(g[k] / l); } }
+}
 static void fluCap(Flu *F, int nt) {   /* 모델 칸이 늘 때만 삼각형 번호 · UV 를 채움 (늘 같은 값) */
     Model3 *md = F->md; Part3 *pt = &md->p[0]; if (nt <= F->tcap) return;
     int c2 = F->tcap ? F->tcap : 1024; while (c2 < nt) c2 *= 2;
     md->v = jb_realloc(md->v, sizeof(double) * 3 * (c2 * 3 + 1)); pt->t = jb_realloc(pt->t, sizeof(int) * 3 * (c2 + 1)); pt->uv = jb_realloc(pt->uv, sizeof(float) * 6 * (c2 + 1));
+    pt->nrm = jb_realloc(pt->nrm, sizeof(float) * 9 * (c2 + 1));   /* (0.10.2) 꼭짓점 법선 (부드러운 음영) */
+    pt->fm = jb_realloc(pt->fm, sizeof(float) * 3 * (c2 + 1));   /* (0.10.2) 꼭짓점 거품 */
     for (int k = F->tcap; k < c2; k++) { pt->t[k][0] = k * 3; pt->t[k][1] = k * 3 + 1; pt->t[k][2] = k * 3 + 2; for (int q = 0; q < 6; q++) pt->uv[k][q] = 0; }
     F->tcap = c2;
 }
@@ -4124,11 +4301,11 @@ static void fluMesh(Flu *F) {   /* 입자 → 장 (격자) → 등치면 삼각�
           if (l2[0] < 1e29) { memcpy(lo, l2, sizeof lo); memcpy(hi, h2, sizeof hi); }
       } }
     md->liq = 1; md->liqY = (float)lo[1];
-    for (int a = 0; a < 3; a++) { lo[a] -= Rs + cs; hi[a] += Rs + cs; }
+    for (int a = 0; a < 3; a++) { double mg = Rs + cs + (getenv("JDH_FLUNOBLUR") ? 0 : 2 * FLU_BLUR * cs); lo[a] -= mg; hi[a] += mg; }   /* (0.10.2) 흐림 (이항 5 칸 × FLU_BLUR) 이 격자 밖을 0 으로 봐서 끝 (물줄기 아래 끝 · 튄 방울) 이 깎이던 것 — 그만큼 여유 */
     for (;;) { long tot = 1; for (int a = 0; a < 3; a++) { N[a] = (int)ceil((hi[a] - lo[a]) / cs) + 1; tot *= N[a]; } if (tot <= FLU_GMAX) break; cs *= 1.15; }
     long tot = (long)N[0] * N[1] * N[2]; if (tot > F->fcap) { F->fcap = (int)tot; F->fld = jb_realloc(F->fld, sizeof(float) * tot); }
     memset(F->fld, 0, sizeof(float) * tot);
-    FluMx X = {F, lo, cs, Rs, N, (int)ceil(Rs / cs), F->fI / 0.7 - 1, px}; if (X.Rc > 7) X.Rc = 7;
+    FluMx X = {F, lo, cs, Rs, N, (int)ceil(Rs / cs), F->fI / 0.7 - 1, px, 0}; if (X.Rc > 7) X.Rc = 7;
     pforT(N[2], flSplat, &X, F->n > 1500 ? 4 : 1 << 30);   /* z 판을 나눠 여러 스레드로 (스레드마다 자기 판만 씀) */
     if (!getenv("JDH_FLUNOBLUR")) for (int it = 0; it < FLU_BLUR; it++) for (int ax = 0; ax < 3; ax++) { FluBl B = {F->fld, N, ax}; int o1 = ax == 0 ? 1 : 0, o2 = ax == 2 ? 1 : 2; pforT(N[o1] * N[o2], flBlur, &B, F->n > 1500 ? 64 : 1 << 30); }
     FluIso I = {F, F->fld, N, lo, cs, (float)F->fI, FLU_ICH};
@@ -4139,7 +4316,9 @@ static void fluMesh(Flu *F) {   /* 입자 → 장 (격자) → 등치면 삼각�
     int nt = 0; for (int c = 0; c < FLU_ICH; c++) { ISO_O[c] = nt; if (nt + ISO_N[c] > FLU_TRI) ISO_N[c] = FLU_TRI - nt; nt += ISO_N[c]; }
     fluCap(F, nt);
     pforT(FLU_ICH, flIsoCopy, &I, F->n > 1500 ? 1 : 1 << 30);   /* 오브젝트 자리 기준으로 모델에 (묶음마다 자기 자리 · 여러 스레드) */
-    md->nv = nt * 3; pt->ntri = nt; md->rad = 0;
+    md->nv = nt * 3; pt->ntri = nt; md->rad = 0; if (pt->fm && nt) memset(pt->fm, 0, sizeof(float) * 3 * nt);
+    if (!getenv("JDH_FLUFLAT")) { FluNr R = {F, F->fld, N, lo, cs, 0}; pforT(nt, flNormals, &R, nt > 4000 ? 512 : 1 << 30); }
+    else for (int t = 0; t < nt; t++) { const double (*v)[3] = (const double (*)[3])(md->v + (long)t * 3); double e1[3] = {v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]}, e2[3] = {v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]}, m[3]; cross3(e1, e2, m); double l = sqrt(dot3g(m, m)); if (l < 1e-12) l = 1; for (int q = 0; q < 9; q++) pt->nrm[t][q] = (float)(m[q % 3] / l); }
 }
 
 /* ---- Fluwery 액체 방식 (0.9.6 · fl.setMode("id", "height" | "particle" | "visual") · 기본 height) ----
@@ -4161,7 +4340,10 @@ static void flhGrid(Flu *F) {   /* 바닥 넓이 → 높이장 칸 (긴 변 ≈ 
     int gx = (int)lround(F->fw / ct), gz = (int)lround(F->fd / ct); if (gx < 1) gx = 1; if (gz < 1) gz = 1; if (gx > FLH_MAXG) gx = FLH_MAXG; if (gz > FLH_MAXG) gz = FLH_MAXG;
     if (!F->hh || gx * gz > F->gx * F->gz) { size_t b = sizeof(double) * gx * gz; F->hh = jb_realloc(F->hh, b); F->hv = jb_realloc(F->hv, b); F->hd = jb_realloc(F->hd, b); F->hn = jb_realloc(F->hn, b); F->hp = jb_realloc(F->hp, b); }
     F->gx = gx; F->gz = gz; F->cx = F->fw / gx; F->cz = F->fd / gz;
-    F->spa = jb_realloc(F->spa, sizeof(double) * 2 * (gx + gz)); memset(F->spa, 0, sizeof(double) * 2 * (gx + gz));   /* 넘침: 가장자리 칸마다 넘친 부피 (물방울 하나만큼 모이면 냄) */
+    F->su = jb_realloc(F->su, sizeof(double) * (gx + 1) * gz); F->sw = jb_realloc(F->sw, sizeof(double) * gx * (gz + 1)); memset(F->su, 0, sizeof(double) * (gx + 1) * gz); memset(F->sw, 0, sizeof(double) * gx * (gz + 1));   /* (0.10.2) SWE 칸 면 빠르기 */
+    F->spa = jb_realloc(F->spa, sizeof(double) * 2 * (gx + gz)); memset(F->spa, 0, sizeof(double) * 2 * (gx + gz));
+    F->hf = jb_realloc(F->hf, sizeof(double) * gx * gz); memset(F->hf, 0, sizeof(double) * gx * gz);
+    F->hq = jb_realloc(F->hq, sizeof(double) * gx * gz); memset(F->hq, 0, sizeof(double) * gx * gz);   /* (0.10.2) 물줄기가 누르는 압력 (수두 m · 수면이 그만큼 파임) */   /* (0.10.2) 거품 (칸마다 덮인 몫 0 ~ 1) */   /* 넘침: 가장자리 칸마다 넘친 부피 (물방울 하나만큼 모이면 냄) */
     memset(F->hh, 0, sizeof(double) * gx * gz); memset(F->hv, 0, sizeof(double) * gx * gz); memset(F->hd, 0, sizeof(double) * gx * gz); memset(F->hp, 0, sizeof(double) * gx * gz); F->hg = 0; F->hfresh = 1;
 }
 static inline int flhIn(const Flu *F, double x, double z) { return x >= F->fx0 && x <= F->fx0 + F->fw && z >= F->fz0 && z <= F->fz0 + F->fd; }
@@ -4229,6 +4411,7 @@ static void flhSplash(Flu *F, const BCache *k, double S, double spd) {   /* 빠�
         if (!flhIn(F, x[0], x[2])) continue; int c = flhCol(F, x[0], x[2]); if (F->hh[c] * ca < 2 * q) continue;
         double up = spd * (0.35 + 0.2 * ((s * 7) % 5) / 4.0), v[3] = {cos(an) * spd * 0.22, up, sin(an) * spd * 0.22};
         F->hh[c] -= q / ca; F->vol -= q; flhAddPart(F, x, v); if (F->n) F->nn[F->n - 1] = 1;   /* nn 1 = 튄 물방울 (밖에 떨어져도 물은 돌아옴) */
+        if (F->hf) F->hf[c] += F->ofm * fmin(1, 0.25 * spd);   /* (0.10.2) 거품 */
     }
 }
 static void flhDisplace(Flu *F, Obj **B, int nb, double h) {   /* 몸 → 물 (한쪽 · 힘 없음): 쉬는 수면 아래로 잠긴 높이 D (칸마다) 의 바뀐 몫 → 그 칸이 솟거나 꺼짐 (물결) · 잠긴 부피 ÷ 넓이 = 전체 수면이 오름 (hg) */
@@ -4291,7 +4474,46 @@ static void flhForces(Flu *F, Obj **B, int nb, double h) {   /* 물 → 몸 (hei
         M3 *m = k->o->m3; if (m->brot) { double q = exp(-h * 2 * fr * (0.5 + F->visc)); for (int a = 0; a < 3; a++) m->bw[a] *= q; }
     }
 }
-static void flhWave(Flu *F, double h) {   /* 파동 방정식 (얕은 물: 빠르기 √(g × 깊이)) · 가장자리 = 벽 (되튐) · 부피 그대로 · 점성만큼 잦아듦 */
+/* (0.10.2 · 사용자: 「SWE」) 얕은 물 방정식 (보존형 · 엇갈린 격자): 칸 = 수면 높이 H (평균 깊이 dep 위) · 칸 사이 면 = 수평 빠르기 u (x) · w (z)
+ *   ∂u/∂t + (u·∇)u = −g ∂H/∂x − 마찰 · ∂H/∂t = −∇·((dep + H) u) — 물이 실제로 흘러 퍼지고 (운동량 · 이류), 깊이에 따라 물결 빠르기 √(g D) · 벽 = 면 빠르기 0 (부피 그대로)
+ *   몸 · 떨어진 물이 주는 세로 빠르기 (hv) 는 짧게 (0.08 초) 수면을 밀어 올리고 / 누르고 사라짐 → SWE 가 물결로 퍼뜨림 · JDH_OLDWAVE2=1 = 예전 파동 방정식 */
+static void flhSWE(Flu *F, double h) {
+    int gx = F->gx, gz = F->gz; double g = BOX_G * fabs(boxGrav), dep = fmax(0.002, F->vol / (F->fw * F->fd)), cx = F->cx, cz = F->cz, dm = fmin(cx, cz), *H = F->hh, *V = F->hv, *U = F->su, *W = F->sw;
+    double vmax = 0, hmax = 0; for (int c = 0; c < gx * gz; c++) if (H[c] > hmax) hmax = H[c];
+    for (int f = 0; f < (gx + 1) * gz; f++) if (fabs(U[f]) > vmax) vmax = fabs(U[f]); for (int f = 0; f < gx * (gz + 1); f++) if (fabs(W[f]) > vmax) vmax = fabs(W[f]);
+    int ns = (int)ceil((sqrt(g * (dep + hmax)) + vmax) * h / (0.35 * dm)); if (ns < 1) ns = 1; if (ns > 24) ns = 24;
+    double dt = h / ns, fr = exp(-dt * (0.15 + 6 * F->visc)), vs = exp(-dt / 0.08);
+    static double *Un, *Wn; static int capU, capW; int nU = (gx + 1) * gz, nW = gx * (gz + 1); if (nU > capU) { capU = nU; Un = jb_realloc(Un, sizeof(double) * nU); } if (nW > capW) { capW = nW; Wn = jb_realloc(Wn, sizeof(double) * nW); }
+    #define UF(i, j) U[(i) + (j) * (gx + 1)]
+    #define WF(i, j) W[(i) + (j) * gx]
+    double *Q = F->hq; if (Q) { double qk = exp(-h / 0.1); for (int c = 0; c < gx * gz; c++) Q[c] *= qk; }
+    #define HP(c) (H[c] + (Q ? Q[c] : 0))   /* 압력 수두를 더한 수면 (물줄기가 누르는 자리) */
+    for (int s = 0; s < ns; s++) {
+        for (int c = 0; c < gx * gz; c++) { H[c] += dt * V[c]; V[c] *= vs; }   /* 세로 빠르기 → 수면 (짧게 · 합 = V × 0.08) */
+        /* 운동량: 압력 (수면 기울기) + 이류 (위쪽 바람 방향) + 마찰 */
+        for (int j = 0; j < gz; j++) for (int i = 0; i <= gx; i++) { double u = UF(i, j); if (i == 0 || i == gx) { Un[i + j * (gx + 1)] = 0; continue; }
+            double wa = 0.25 * (WF(i - 1, j) + WF(i, j) + WF(i - 1, j + 1) + WF(i, j + 1));
+            double dux = u > 0 ? (u - UF(i - 1, j)) / cx : (UF(i + 1, j) - u) / cx, duz = wa > 0 ? (j > 0 ? (u - UF(i, j - 1)) / cz : 0) : (j < gz - 1 ? (UF(i, j + 1) - u) / cz : 0);
+            double nu = u - dt * (g * (HP(i + j * gx) - HP(i - 1 + j * gx)) / cx + u * dux + wa * duz); Un[i + j * (gx + 1)] = nu * fr; }
+        for (int j = 0; j <= gz; j++) for (int i = 0; i < gx; i++) { double w = WF(i, j); if (j == 0 || j == gz) { Wn[i + j * gx] = 0; continue; }
+            double ua = 0.25 * (UF(i, j - 1) + UF(i + 1, j - 1) + UF(i, j) + UF(i + 1, j));
+            double dwz = w > 0 ? (w - WF(i, j - 1)) / cz : (WF(i, j + 1) - w) / cz, dwx = ua > 0 ? (i > 0 ? (w - WF(i - 1, j)) / cx : 0) : (i < gx - 1 ? (WF(i + 1, j) - w) / cx : 0);
+            double nw = w - dt * (g * (HP(i + j * gx) - HP(i + (j - 1) * gx)) / cz + w * dwz + ua * dwx); Wn[i + j * gx] = nw * fr; }
+        memcpy(U, Un, sizeof(double) * nU); memcpy(W, Wn, sizeof(double) * nW);
+        /* 부피: 위쪽 바람 깊이로 흐름 (마른 칸에서는 나가지 않음) */
+        for (int j = 0; j < gz; j++) for (int i = 0; i < gx; i++) { int c = i + j * gx; double D = fmax(0, dep + H[c]);
+            double ul = UF(i, j), ur = UF(i + 1, j), wb = WF(i, j), wf = WF(i, j + 1);
+            double fl = ul * (ul > 0 ? (i > 0 ? fmax(0, dep + H[c - 1]) : 0) : D), frx = ur * (ur > 0 ? D : (i < gx - 1 ? fmax(0, dep + H[c + 1]) : 0));
+            double fb = wb * (wb > 0 ? (j > 0 ? fmax(0, dep + H[c - gx]) : 0) : D), ff = wf * (wf > 0 ? D : (j < gz - 1 ? fmax(0, dep + H[c + gx]) : 0));
+            F->hn[c] = H[c] - dt * ((frx - fl) / cx + (ff - fb) / cz); }
+        memcpy(H, F->hn, sizeof(double) * gx * gz);
+    }
+    #undef UF
+    #undef WF
+    #undef HP
+}
+static void flhWave(Flu *F, double h) {
+    if (F->su && F->sw && !getenv("JDH_OLDWAVE2")) { flhSWE(F, h); return; }   /* 파동 방정식 (얕은 물: 빠르기 √(g × 깊이)) · 가장자리 = 벽 (되튐) · 부피 그대로 · 점성만큼 잦아듦 */
     int gx = F->gx, gz = F->gz; double g = BOX_G * fabs(boxGrav), dep = fmax(0.005, F->vol / (F->fw * F->fd)), c2 = g * dep, dm = fmin(F->cx, F->cz);
     int ns = (int)ceil(sqrt(c2) * h / (0.45 * dm)); if (ns < 1) ns = 1; if (ns > 8) { ns = 8; double cm = 0.45 * dm * ns / h; c2 = cm * cm; }
     double dt = h / ns, damp = exp(-dt * (0.25 + 6 * F->visc)), kx = c2 * dt / (F->cx * F->cx), kz = c2 * dt / (F->cz * F->cz), kv = 0.03 * (1 + 3 * F->visc), *H = F->hh, *V = F->hv;
@@ -4321,6 +4543,49 @@ static void flvRipples(Flu *F, int nb, double h) {   /* visual: 몸이 수면을
         int q = F->nrp; if (q >= 16) { double old = 1e30; q = 0; for (int r = 0; r < 16; r++) if (F->rp[r][2] < old) { old = F->rp[r][2]; q = r; } } else F->nrp++;
         F->rp[q][0] = k->c[0]; F->rp[q][1] = k->c[2]; F->rp[q][2] = F->tv; F->rp[q][3] = amp * (1 - 0.7 * F->visc); F->rp[q][4] = cw;
     }
+}
+/* (0.10.2 · 사용자: 「입자를 표면 말고 더 아래에서 퍼지게」) 물에 꽂힌 물줄기 (잠긴 제트): 수면을 지나면서 바로 물이 되지 않고 물속으로 파고들며
+   둘레 물에 끌려 느려지고 (끌림 τ 0.07 초 · 끈적일수록 빨리) 옆으로 퍼짐 (잃은 빠르기의 0.35) → 느려지거나 (0.3 m/s) 바닥에 닿으면 그 자리에서 물이 됨
+   들어가는 순간: 운동량 q·v / (칸 넓이 · 깊이) 로 그 자리를 누름 + 거품 — 수면에서 한꺼번에 합쳐져 위에 뭉치던 것 (JDH_NOPLUNGE=1 끔) */
+static void flhImpact(Flu *F, const double *x, const double *v, int stream) {
+    double q = F->sp * F->sp * F->sp, ca = F->cx * F->cz; int c = flhCol(F, x[0], x[2]), ix = c % F->gx, jz = c / F->gx;
+    static double RK = -1; if (RK < 0) { const char *e = getenv("JDH_RIPPLE"); RK = e ? atof(e) : 2.5; }   /* (0.10.2 · 「잔물결 좀 더 보이게」) 물줄기가 끌고 들어간 공기 · 둘레 물까지 함께 밀리는 몫 */
+    double Dp = fmax(F->hh[c] + F->vol / (F->fw * F->fd), 2 * F->sp), vs2 = fmin(8.0, fmax(0, -v[1])), dv = -fmin(0.6 * RK, RK * q * vs2 / (ca * Dp));
+    {   /* (0.10.2 · 사용자: 「쏟아지는 부분은 힘이 주입되니 파동이 생겨야 함」) 실제 물줄기가 때리는 힘은 일정하지 않고 떨림 (난류 · 끌려 들어간 공기 방울) → 누르는 세기를 초당 ≈ 7 번 출렁이게 (+ 방울마다 흔들림) 해서 그 자리에서 둥근 물결이 계속 퍼져 나감 (JDH_STEADYJET=1 끔) */
+        static int steady = -1; if (steady < 0) steady = getenv("JDH_STEADYJET") != NULL;
+        if (!steady) { unsigned hs = (unsigned)(F->tv * 1000.0) * 2654435761u ^ (unsigned)(x[0] * 9973.0) * 40503u; double rn = (hs & 0xffff) / 65535.0;
+            double fl = 1 + 0.75 * sin(6.283185307 * 7.0 * F->tv) + 0.45 * sin(6.283185307 * 11.3 * F->tv + 1.7) + 0.2 * (rn - 0.5); dv *= fl < 0 ? 0 : fl; }
+        /* (0.10.2 · 「동심원으로 퍼지게」) 때리는 자리 · 세기를 기억 → 그림 (flhMesh) 이 그 자리를 가운데로 하는 잔물결 고리를 수면에 더함 */
+        if (stream) {   /* 이어진 물줄기만 (튀었다 다른 곳에 떨어지는 방울이 섞이면 고리 가운데가 물줄기에서 벗어났음) */
+            double wq = fmin(1, q * vs2 / (ca * 0.02)); if (F->ja < 1e-6) { F->jx = x[0]; F->jz = x[2]; } else { F->jx += (x[0] - F->jx) * 0.3; F->jz += (x[2] - F->jz) * 0.3; }
+            F->ja = fmin(1, F->ja + 0.06 * wq); F->jt = F->tv; }
+    }
+    {   /* 가운데 둘레 (반지름 2.5 칸) 를 고르게 누르고 그 바깥 고리를 올림 (합 0) — 한 칸만 누르고 네 이웃을 올리면 닿는 자리에 뾰족한 혹이 생겼음 */
+        double wd[7][7], wu[7][7], sd = 0, su = 0;
+        for (int b = -3; b <= 3; b++) for (int a = -3; a <= 3; a++) { int i2 = ix + a, j2 = jz + b; double r = sqrt((double)(a * a + b * b)); int in = i2 >= 0 && j2 >= 0 && i2 < F->gx && j2 < F->gz;
+            wd[b + 3][a + 3] = in && r <= 1.2 ? (1 - r / 1.5) : 0; wu[b + 3][a + 3] = in && r > 1.2 && r <= 2.6 ? 1 - fabs(r - 1.9) / 0.8 : 0; sd += wd[b + 3][a + 3]; su += wu[b + 3][a + 3]; }
+        if (sd > 0 && su > 0) for (int b = -3; b <= 3; b++) for (int a = -3; a <= 3; a++) { int cc = ix + a + (jz + b) * F->gx;
+            if (wd[b + 3][a + 3] > 0) F->hv[cc] += dv * wd[b + 3][a + 3] / sd; if (wu[b + 3][a + 3] > 0) F->hv[cc] -= dv * wu[b + 3][a + 3] / su; }
+        /* (0.10.2 · 사용자: 「저 부분에는 포스가 주입되니 반영해서 표면 변형」) 물줄기 압력: 운동량 q·v 를 누르는 넓이 · g 로 나눈 수두를 쌓고 (0.1 초에 1/e 로 빠짐)
+           SWE 의 기울기가 (수면 + 압력 수두) 를 쓰므로 계속 붓는 동안 그 자리가 오목하게 파이고 둘레가 솟은 채로 유지됨 (깊이 ≤ 물 깊이 × 0.5 · 2.5 cm) — JDH_NOJETP=1 끔 */
+        static int nojp = -1; if (nojp < 0) nojp = getenv("JDH_NOJETP") != NULL;
+        if (F->hq && !nojp && sd > 0) { double g = BOX_G * fabs(boxGrav); if (g < 1e-6) g = 9.8; static double JK = -1; if (JK < 0) { const char *e = getenv("JDH_JETP"); JK = e ? atof(e) : 1.0; } double Ad = sd * ca, dq = JK * q * vs2 / (Ad * g), cap = fmin(0.003, 0.3 * Dp);   /* (0.10.2) 실제 물줄기 밑은 몇 mm 만 파임 (2.5 cm 이면 앞쪽 둔덕이 물줄기 끝을 가려 물줄기가 고리 뒤에 꽂혀 보였음) */
+            for (int b = -3; b <= 3; b++) for (int a = -3; a <= 3; a++) if (wd[b + 3][a + 3] > 0) { int cc = ix + a + (jz + b) * F->gx; F->hq[cc] = fmin(cap * wd[b + 3][a + 3] / wd[3][3], F->hq[cc] + dq * wd[b + 3][a + 3]); } }
+    }
+    if (F->hf && F->ofm > 0 && vs2 > 0.6) { double fa = F->ofm * (vs2 - 0.6) * q / ca * 0.12;   /* (0.10.2 · 「끝에 동그란 것」) 엷은 기포만 (흰 덩어리로 보이던 것) */
+        for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { int i2 = ix + a, j2 = jz + b; if (i2 >= 0 && j2 >= 0 && i2 < F->gx && j2 < F->gz) F->hf[i2 + j2 * F->gx] += fa * (a || b ? 0.5 : 1); } }
+}
+static int flhPlunge(Flu *F, int i, double *x, double *v, double S, double h) {   /* 1 = 아직 물속을 지나는 중 (물이 되지 않음) */
+    static int off = -1; if (off < 0) off = getenv("JDH_NOPLUNGE") != NULL; if (off) return 0;
+    if (F->nn[i] != 7) { flhImpact(F, x, v, F->nn[i] == 5); F->nn[i] = 7; F->slp[i] = 0; }
+    double k = 1 - exp(-h / (0.07 / (1 + 4 * F->visc))), dvy = -v[1] * k;
+    unsigned hs = (unsigned)i * 2654435761u ^ (unsigned)(F->tv * 613.0) * 40503u; double an = (hs & 0xffff) / 65535.0 * 6.2832;
+    for (int a = 0; a < 3; a++) v[a] -= v[a] * k;
+    v[0] += cos(an) * dvy * 0.35; v[2] += sin(an) * dvy * 0.35;
+    double sp2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+    if (sp2 < 0.09 || x[1] < F->y0 + 1.2 * F->sp || ++F->slp[i] > 240) return 0;
+    if (v[1] > -0.05) v[1] = -0.05;   /* 바깥 if (v[1] ≤ 0) 를 지나게 */
+    return 1;
 }
 static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기 · 물방울: 떨어지다 몸에 막히고, 바닥 넓이 안에서 수면에 닿으면 물이 됨 (밖에서 오래 멈춰 있으면 사라짐) */
     double g = BOX_G * boxGrav, q = F->sp * F->sp * F->sp, ca = F->cx * F->cz, pr = 0.5 * F->sp, ev = 0, mp = F->dens * q; int w = 0;
@@ -4352,14 +4617,16 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
         }
         int gone = x[1] < -60; double mg = fmax(0.1, 2 * fmax(F->cx, F->cz));   /* (0.9.6b) 바닥 넓이 둘레 2 칸 (≥ 0.1) 도 안으로 (액체와 벽 사이 틈에 물방울이 고여 남던 것 → 가장자리 칸의 물이 됨) */
         if (!gone && F->nn[i] != 3 && x[0] >= F->fx0 - mg && x[0] <= F->fx0 + F->fw + mg && x[2] >= F->fz0 - mg && x[2] <= F->fz0 + F->fd + mg && v[1] <= 0) {
-            double S = F->emode == FM_HEIGHT ? F->y0 + flhS(F, x[0], x[2]) + F->hg : flhLevel(F);
+            double S = F->emode == FM_HEIGHT ? F->y0 + (getenv("JDH_OLDMERGE") ? flhS(F, x[0], x[2]) : fmin(flhS(F, x[0], x[2]), flhSmooth(F, F->hh, x[0], x[2]) + flhSmooth(F, F->hp, x[0], x[2]))) + F->hg : flhLevel(F);   /* (0.10.2) 그려진 수면 (매끈하게 한 것) 아래로 들어간 뒤에 합침 — 물줄기 끝이 수면 위에서 끊겨 보이던 것 */
             double vs = -v[1]; unsigned hs = (unsigned)i * 2654435761u ^ (unsigned)(F->tv * 977.0) * 40503u ^ (unsigned)F->n * 2246822519u; double u1 = (hs & 0xffff) / 65535.0, u2 = ((hs >> 16) & 0xffff) / 65535.0;
-            if (x[1] <= S && F->emode == FM_HEIGHT && F->nn[i] != 1 && vs > 1.2 && u1 < fmin(0.55, (vs - 1.2) * 0.3) * (1 - 0.85 * fmin(1, F->visc))) {   /* (0.9.6b) 물줄기가 수면을 세게 때림 → 일부는 물방울로 튀어 오름 (왕관처럼 바깥 · 위로 · 빠를수록 많이 · 끈적이면 적게) · 다시 떨어지면 물이 됨 (양 그대로) */
+            if (x[1] <= S && F->emode == FM_HEIGHT && F->nn[i] != 1 && vs > 1.2 && u1 < fmin(0.55, (vs - 1.2) * 0.3) * (1 - 0.85 * fmin(1, F->visc)) * (F->nn[i] == 5 && !getenv("JDH_OLDSTREAM") ? fluDropK() : fmin(1, F->sp / 0.07))) {   /* (0.10.2 · 「튀기는 것도」) 이어진 물줄기도 튐 — 방울은 실제 크기 (mm) 로 따로 그림 (fluDrops) */   /* (0.10.2) 튀는 몫은 입자 크기에 비례 (작은 세면대에서 2 cm 입자가 왕관처럼 튀면 물줄기 끝에 혹이 생겼음 · 실제 물방울은 mm) */   /* (0.9.6b) 물줄기가 수면을 세게 때림 → 일부는 물방울로 튀어 오름 (왕관처럼 바깥 · 위로 · 빠를수록 많이 · 끈적이면 적게) · 다시 떨어지면 물이 됨 (양 그대로) */
                 double an = u2 * 6.2832, out = vs * (0.18 + 0.22 * u1 / 0.55), up = vs * (0.22 + 0.28 * u2);
                 v[0] = v[0] * 0.3 + cos(an) * out; v[2] = v[2] * 0.3 + sin(an) * out; v[1] = up; x[1] = S + 0.3 * F->sp; F->nn[i] = 1; F->slp[i] = 0;
                 int c = flhCol(F, x[0], x[2]), ix = c % F->gx, jz = c / F->gx, nn = 0, nb4[4]; double dv = fmin(3, vs) * 0.02;   /* 때린 자리는 살짝 꺼지고 이웃은 그만큼 오름 (합 0 · 부피 그대로) */
                 if (ix > 0) nb4[nn++] = c - 1; if (ix < F->gx - 1) nb4[nn++] = c + 1; if (jz > 0) nb4[nn++] = c - F->gx; if (jz < F->gz - 1) nb4[nn++] = c + F->gx;
                 if (nn) { F->hv[c] -= dv; for (int u = 0; u < nn; u++) F->hv[nb4[u]] += dv / nn; }
+            } else
+            if (x[1] <= S && F->emode == FM_HEIGHT && !getenv("JDH_OLDMERGE") && (getenv("JDH_NOPLUNGE") ? x[1] > S - 5.0 * F->sp : flhPlunge(F, i, x, v, S, h))) {   /* (0.10.2 · 사용자: 「물에 닿으면 물방울이 사라짐」) 수면 아래 한 칸까지는 그대로 (빠르기 그대로 · 느리게 하면 수면 위에 혹처럼 쌓였음) → 그림에서 수면으로 스며들어 녹아듦 (닿는 순간 사라지던 것) */
             } else
             if (x[1] <= S) {   /* 물이 됨 */
                 F->vol += q; gone = 1;
@@ -4367,19 +4634,27 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
                     int c = flhCol(F, x[0], x[2]), ix = c % F->gx, jz = c / F->gx; int nearB = 0;
                     for (int b = -1; b <= 1 && !nearB; b++) for (int a = -1; a <= 1; a++) { int i2 = ix + a, j2 = jz + b; if (i2 >= 0 && j2 >= 0 && i2 < F->gx && j2 < F->gz && F->hd[i2 + j2 * F->gx] > 0) { nearB = 1; break; } }
                     if (nearB) { ev += q; goto merged; }   /* (0.9.6b) 몸 밑 · 바로 옆 칸 (몸을 타고 흘러내린 물): 물 전체에 고루 — 그 칸에 쌓이면 수면이 몸 둘레에만 솟아 무거운 액체 (수은) 에서 몸이 튀어 오름 */
-                    {   /* (0.9.7a) 떨어진 물은 먼저 그 자리에 쌓임 (hp · 둥근 둔덕 · 반지름 ≈ 0.12) → flhPile 이 천천히 물결 장으로 풂: 물줄기가 떨어지는 곳이 가장 높음
+                    static int oldPile = -1; if (oldPile < 0) oldPile = getenv("JDH_OLDPILE") != NULL;
+                    if (oldPile) {   /* (0.9.7a) 떨어진 물은 먼저 그 자리에 쌓임 (hp · 둥근 둔덕 · 반지름 ≈ 0.12) → flhPile 이 천천히 물결 장으로 풂: 물줄기가 떨어지는 곳이 가장 높음
                            가운데는 떨어진 빠르기만큼 덜 쌓임 (물줄기 힘이 누름 · 4 m/s 에서 가운데 몫 절반) */
-                        int R = (int)ceil(0.12 / fmin(F->cx, F->cz)); if (R < 2) R = 2; if (R > 6) R = 6;
-                        double Rr = R + 0.5, pc = 0.5 * fmin(1, -v[1] / 4), W[13][13], sw = 0;
+                        int R = (int)ceil(fmax(0.06, 1.7 * F->sp) / fmin(F->cx, F->cz)); if (R < 2) R = 2; if (R > 6) R = 6;
+                        double Rr = R + 0.5, pc = fmin(0.95, -v[1] / 3), W[13][13], sw = 0;
                         for (int b = -R; b <= R; b++) for (int a = -R; a <= R; a++) {
                             double r2 = (a * a + b * b) / (Rr * Rr), w = r2 < 1 ? (1 - r2) * (1 - r2) * (1 - pc * exp(-r2 * 8)) : 0; int i2 = ix + a, j2 = jz + b;
                             if (i2 < 0 || j2 < 0 || i2 >= F->gx || j2 >= F->gz) w = 0; W[b + R][a + R] = w; sw += w;
                         }
                         if (sw <= 0) F->hp[c] += q / ca; else for (int b = -R; b <= R; b++) for (int a = -R; a <= R; a++) if (W[b + R][a + R] > 0) F->hp[ix + a + (jz + b) * F->gx] += W[b + R][a + R] / sw * q / ca;
-                    }
-                    int nn = 0, nb4[4]; double dv = fmax(-3, v[1]) * 0.03;   /* 떨어진 빠르기만큼 살짝 눌러 (이웃은 그만큼 올림 · 합 0) 물결 */
+                    }   /* (0.10.2 · 사용자: 「물 닿기 전 뭉쳐지는 게 매우 그럼」) 둔덕을 쌓지 않음: 부피는 물 전체 (vol) 로 · 떨어진 힘 (아래 운동량) 이 그 자리를 오목하게 누르고 둘레로 물결 — 실제 물줄기 밑은 솟지 않고 파임 */
+                    /* (0.10.2 · 사용자: 「흘러들어갈 때 질량 등 고려해 파동」) 운동량: 방울 (부피 q · 빠르기 vs) 이 칸의 물기둥 (넓이 ca × 깊이 D) 을 누름 → 수면 빠르기 −q·vs / (ca·D) · 이웃은 그만큼 올림 (합 0 = 부피 그대로) — 예전 고정 0.03 × 빠르기 */
+                    double Dp = fmax(F->hh[c], 2 * F->sp), vs2 = fmin(8.0, fmax(0, -v[1])), dv = getenv("JDH_OLDWAVE") ? fmax(-3, v[1]) * 0.03 : -fmin(0.6, q * vs2 / (ca * Dp));
+                    int nn = 0, nb4[4];
                     if (ix > 0) nb4[nn++] = c - 1; if (ix < F->gx - 1) nb4[nn++] = c + 1; if (jz > 0) nb4[nn++] = c - F->gx; if (jz < F->gz - 1) nb4[nn++] = c + F->gx;
+                    if (F->nn[i] == 7) { dv = 0; vs2 = 0; }   /* 잠긴 물줄기: 들어갈 때 이미 누름 */
                     if (nn) { F->hv[c] += dv; for (int u = 0; u < nn; u++) F->hv[nb4[u]] -= dv / nn; }
+                    if (F->hf && F->ofm > 0 && vs2 > 0.6) {   /* (0.10.2) 거품: 떨어진 물이 공기를 끌고 들어감 (빠를수록 · 둘레 3 × 3) */
+                        double fa = F->ofm * (vs2 - 0.6) * q / ca * 0.45;
+                        for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { int i2 = ix + a, j2 = jz + b; if (i2 >= 0 && j2 >= 0 && i2 < F->gx && j2 < F->gz) F->hf[i2 + j2 * F->gx] += fa * (a || b ? 0.5 : 1); }
+                    }
                     merged:;
                 } else if (F->rpt <= 0 && F->nrp < 16) { double *r = F->rp[F->nrp++]; r[0] = x[0]; r[1] = x[2]; r[2] = F->tv; r[3] = 0.008; r[4] = 0.8; F->rpt = 0.12; }
             } else {   /* (0.9.6b) 수면 위 (몸 위 등) 에서 0.5 초 넘게 멈춤 → 그 칸의 물이 됨 (쌓여 남지 않게 · 양 그대로) */
@@ -4433,21 +4708,53 @@ static void flhPile(Flu *F, double h) {   /* (0.9.7a) 쌓인 물 hp → 물결 �
     double k = 1 - exp(-h / (0.35 * (1 + 3 * F->visc))), cap = 0.12; int G = F->gx * F->gz;
     for (int c = 0; c < G; c++) { double p = F->hp[c]; if (p == 0) continue; double t = p * k; if (p - t > cap) t = p - cap; F->hp[c] -= t; F->hh[c] += t; }
 }
+/* (0.10.2 · 사용자: 「물은 현실성 극대화」) 거품: 떨어진 물 · 튄 곳 · 빠르게 오르내리는 수면 (부서지는 물결) 에서 생겨, 물 흐름 (SWE 빠르기) 을 따라 떠가며
+   터져 사라짐 (물 ≈ 2 초에 1/e · 머티리얼마다 다름) — 그림은 수면 꼭짓점을 희게 (JDH_NOFOAM=1 끔) */
+static void flhFoam(Flu *F, double h) {
+    if (F->ja > 0) { F->ja *= exp(-h / 0.12); if (F->ja < 1e-4) F->ja = 0; }   /* 물줄기가 멈추면 고리도 0.1 초 남짓에 잦아듦 */
+    if (!F->hf || F->ofm <= 0) return; static int off = -1; if (off < 0) off = getenv("JDH_NOFOAM") != NULL; if (off) { memset(F->hf, 0, sizeof(double) * F->gx * F->gz); return; }
+    int gx = F->gx, gz = F->gz, n = gx * gz; double cx = F->cx, cz = F->cz, *Q = F->hn;   /* hn 은 걸음 사이에 비어 있음 (그림 때만 씀) */
+    for (int c = 0; c < n; c++) { double vz = fabs(F->hv[c]); if (vz > 0.25) F->hf[c] += F->ofm * (vz - 0.25) * h * 1.6; }   /* 빠르게 솟는 수면 = 부서짐 */
+    for (int j = 0; j < gz; j++) for (int i = 0; i < gx; i++) {   /* 떠감: 칸 가운데 빠르기로 거꾸로 따라가 읽음 (반 라그랑주) */
+        double u = F->su ? 0.5 * (F->su[i + j * (gx + 1)] + F->su[i + 1 + j * (gx + 1)]) : 0, w = F->sw ? 0.5 * (F->sw[i + j * gx] + F->sw[i + (j + 1) * gx]) : 0;
+        double px = i - u * h / cx, pz = j - w * h / cz; if (px < 0) px = 0; if (pz < 0) pz = 0; if (px > gx - 1) px = gx - 1; if (pz > gz - 1) pz = gz - 1;
+        int i0 = (int)px, j0 = (int)pz, i1 = i0 + 1 < gx ? i0 + 1 : i0, j1 = j0 + 1 < gz ? j0 + 1 : j0; double tx = px - i0, tz = pz - j0;
+        Q[i + j * gx] = (F->hf[i0 + j0 * gx] * (1 - tx) + F->hf[i1 + j0 * gx] * tx) * (1 - tz) + (F->hf[i0 + j1 * gx] * (1 - tx) + F->hf[i1 + j1 * gx] * tx) * tz;
+    }
+    double dk = exp(-h / (2.0 * F->ofm + 0.2)), df = 0.06;   /* 터짐 · 조금 퍼짐 */
+    for (int j = 0; j < gz; j++) for (int i = 0; i < gx; i++) { int c = i + j * gx; double s = 0; int k = 0;
+        if (i > 0) { s += Q[c - 1]; k++; } if (i < gx - 1) { s += Q[c + 1]; k++; } if (j > 0) { s += Q[c - gx]; k++; } if (j < gz - 1) { s += Q[c + gx]; k++; }
+        double v = Q[c] + (k ? df * (s / k - Q[c]) : 0); v *= dk; F->hf[c] = v > 1.5 ? 1.5 : v < 0 ? 0 : v; }
+}
 static void flhSub(Flu *F, Obj **B, int nb, double h) {   /* height · visual 의 한 걸음 (1/60 초) */
     F->tv += h; fluPourSpawn(F, h);
     if (F->emode == FM_HEIGHT) { flhDisplace(F, B, nb, h); if (!ARCADE) flhForces(F, B, nb, h); flhSpill(F, nb, h); flhPile(F, h);   /* ARCADE: 물이 몸을 안 밂 (몸이 물결을 만드는 것은 그대로) */  flhWave(F, h); }
     else flvRipples(F, nb, h);
     flhParts(F, nb, h);
+    if (F->emode == FM_HEIGHT) flhFoam(F, h);
 }
 static void fluTri(Flu *F, int *nt, const double *a, const double *b, const double *c, const double *want) {   /* 삼각형 하나 (앞면이 want 쪽으로) */
     double e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]}, n[3]; cross3(e1, e2, n);
     if (dot3g(n, want) < 0) { const double *t = b; b = c; c = t; }
     fluCap(F, *nt + 1); double (*o)[3] = F->md->v + (long)*nt * 3; const double *p[3] = {a, b, c};
     for (int q = 0; q < 3; q++) for (int k = 0; k < 3; k++) o[q][k] = p[q][k] - F->P[k];
+    { double e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]}, m[3]; cross3(e1, e2, m); double l = sqrt(dot3g(m, m)); if (l < 1e-12) l = 1;
+      float *N = F->md->p[0].nrm[*nt]; for (int q = 0; q < 3; q++) for (int k = 0; k < 3; k++) N[q * 3 + k] = (float)(m[k] / l); }
+    F->md->p[0].fm[*nt][0] = F->md->p[0].fm[*nt][1] = F->md->p[0].fm[*nt][2] = 0;
+    (*nt)++;
+}
+/* (0.10.2) 수면 삼각형: 꼭짓점마다 법선 (물결 기울기 · 반사가 물결을 따라 흐름) + 거품 */
+static void fluTriS(Flu *F, int *nt, const double *a, const double *b, const double *c, const double *na, const double *nb_, const double *nc, double fa, double fb, double fc) {
+    double e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]}, n[3]; cross3(e1, e2, n);
+    if (n[0] * (na[0] + nb_[0] + nc[0]) + n[1] * (na[1] + nb_[1] + nc[1]) + n[2] * (na[2] + nb_[2] + nc[2]) < 0) { const double *t = b; b = c; c = t; t = nb_; nb_ = nc; nc = t; double f = fb; fb = fc; fc = f; }   /* 앞면 = 꼭짓점 법선 쪽 */
+    fluCap(F, *nt + 1); double (*o)[3] = F->md->v + (long)*nt * 3; const double *p[3] = {a, b, c}, *nn[3] = {na, nb_, nc}; double ff[3] = {fa, fb, fc};
+    float *N = F->md->p[0].nrm[*nt], *Fm = F->md->p[0].fm[*nt];
+    for (int q = 0; q < 3; q++) { for (int k = 0; k < 3; k++) { o[q][k] = p[q][k] - F->P[k]; N[q * 3 + k] = (float)nn[q][k]; } Fm[q] = (float)(ff[q] > 1 ? 1 : ff[q]); }
     (*nt)++;
 }
 static void flhMesh(Flu *F) {   /* height · visual 그림: 날고 있는 물방울 (등치면) + 수면 (곱게 나눈 격자) + 옆 네 면 + 바닥 */
     fluMesh(F); Model3 *md = F->md; int nt = md->p[0].ntri;
+    fluStream(F, &nt); fluDrops(F, &nt); md->p[0].ntri = nt;
     if (F->vol <= 0 || F->fw <= 0 || F->fd <= 0) { md->nv = nt * 3; return; }
     int sx, sz;
     if (F->emode == FM_VIS) { double r = F->fw / F->fd; sx = r >= 1 ? 48 : (int)fmax(2, lround(48 * r)); sz = r >= 1 ? (int)fmax(2, lround(48 / r)) : 48; }
@@ -4457,13 +4764,44 @@ static void flhMesh(Flu *F) {   /* height · visual 그림: 날고 있는 물방
     if (F->emode == FM_VIS) flvSurf(F, sx, sz, Y);
     else { for (int c = 0; c < F->gx * F->gz; c++) F->hn[c] = F->hh[c] + F->hp[c]; }   /* hn = 그림용 수면 (물결 + 쌓인 몫 · 걸음 사이에는 안 씀) */
     if (F->emode != FM_VIS) for (int j = 0; j <= sz; j++) for (int i = 0; i <= sx; i++) Y[i + j * (sx + 1)] = y0 + flhSmooth(F, F->hn, F->fx0 + F->fw * i / sx, F->fz0 + F->fd * j / sz) + F->hg;
+    {   /* (0.10.2 · 사용자: 「동심원으로 퍼지게」) 물줄기가 때리는 자리의 잔물결 고리 — 모세관-중력파 (ω² = g·k + (σ/ρ)·k³ · 물 λ ≈ 4 cm → 약 7 Hz · 속도 0.27 m/s)
+           높이 ∝ 세기 / √거리 · 점성으로 바깥에서 사라짐 · 가운데 (물줄기 굵기 안) 는 없음 — 거친 계산 격자 (≈ 1.4 cm) 로는 고리가 안 보여 그림에서 더함 (JDH_NORINGS=1 끔) */
+        static int nor = -1; if (nor < 0) nor = getenv("JDH_NORINGS") != NULL;
+        if (!nor && F->emode == FM_HEIGHT && F->ja > 1e-4) {
+            double lam = 0.04, k = 6.283185307 / lam, g = 9.8, sg = 7.3e-5 * (F->ten > 0 ? F->ten / 0.45 : 1), om = sqrt(g * k + sg * k * k * k);
+            double A = 0.0010 * F->ja * (1 - 0.8 * fmin(1, F->visc)), r0 = 0.6 * lam, rd = 0.22 * (1 - 0.7 * fmin(1, F->visc));
+            for (int j = 0; j <= sz; j++) for (int i = 0; i <= sx; i++) { double x = F->fx0 + F->fw * i / sx - F->jx, z = F->fz0 + F->fd * j / sz - F->jz, r = sqrt(x * x + z * z);
+                if (r < 0.25 * r0 || r > 4 * rd) continue; double w = (r < r0 ? (r - 0.25 * r0) / (0.75 * r0) : 1) * sqrt(r0 / fmax(r, r0)) * exp(-r / rd);
+                Y[i + j * (sx + 1)] += A * w * sin(k * r - om * F->tv); }
+        }
+    }
     for (int c = 0; c < nvx; c++) if (Y[c] < mn) Y[c] = mn;
-    double up[3] = {0, 1, 0}, dn[3] = {0, -1, 0};
+    if (F->emode == FM_HEIGHT && F->clar <= 0 && !getenv("JDH_NOSTREAMCLIP")) {   /* (0.10.2 · 사용자: 「물은 왼쪽이 자연스러워」) 사실적 투명에서도 물속 물줄기를 남김 (잘라 낸 판 991dd6f 되돌림) */   /* 비치는 물 (setClarity) 이면 물속 물줄기도 보임 */   /* (0.10.2 · 「물 닿기 전 뭉쳐지는 게 그럼」) 물줄기 · 물방울 겉면 중 수면 아래 (물속) 삼각형은 버림 — 깊이 버퍼 없는 기본 그리기에서 물속 끝 (둥근 머리) 이 수면 위에 덧그려져 혹처럼 보였음 */
+        int w = 0; Part3 *pt = &md->p[0];
+        for (int k = 0; k < nt; k++) { double (*v)[3] = md->v + (long)k * 3; int below = 1;
+            for (int q = 0; q < 3 && below; q++) { double x = v[q][0] + F->P[0], y = v[q][1] + F->P[1], z = v[q][2] + F->P[2];
+                if (!flhIn(F, x, z) || y > y0 + flhSmooth(F, F->hn, x, z) + F->hg - 0.25 * F->sp) below = 0; }
+            if (below) continue;
+            if (w != k) { memcpy(md->v + (long)w * 3, v, sizeof(double) * 9); memcpy(pt->nrm[w], pt->nrm[k], sizeof(float) * 9); memcpy(pt->fm[w], pt->fm[k], sizeof(float) * 3); }
+            w++; }
+        nt = w; pt->ntri = nt;
+    }
+    double dn[3] = {0, -1, 0};
     #define FV(i, j, o) double o[3] = {F->fx0 + F->fw * (i) / sx, Y[(i) + (j) * (sx + 1)], F->fz0 + F->fd * (j) / sz}
+    static int flatS = -1; if (flatS < 0) flatS = getenv("JDH_FLATWAVE") != NULL;
+    double dx = F->fw / sx, dz = F->fd / sz;
+    #define VN(i, j, o) double o[3]; { int i0_ = (i) > 0 ? (i) - 1 : (i), i1_ = (i) < sx ? (i) + 1 : (i), j0_ = (j) > 0 ? (j) - 1 : (j), j1_ = (j) < sz ? (j) + 1 : (j); \
+        o[0] = flatS ? 0 : -(Y[i1_ + (j) * (sx + 1)] - Y[i0_ + (j) * (sx + 1)]) / ((i1_ - i0_) * dx); o[1] = 1; o[2] = flatS ? 0 : -(Y[(i) + j1_ * (sx + 1)] - Y[(i) + j0_ * (sx + 1)]) / ((j1_ - j0_) * dz); \
+        double l_ = sqrt(o[0] * o[0] + 1 + o[2] * o[2]); o[0] /= l_; o[1] /= l_; o[2] /= l_; }
+    #define FM(i, j) (F->hf && F->emode == FM_HEIGHT ? flhAt(F, F->hf, F->fx0 + F->fw * (i) / sx, F->fz0 + F->fd * (j) / sz) : 0)
     for (int j = 0; j < sz; j++) for (int i = 0; i < sx; i++) {
         FV(i, j, a); FV(i + 1, j, b); FV(i, j + 1, c); FV(i + 1, j + 1, d);
-        fluTri(F, &nt, a, c, b, up); fluTri(F, &nt, b, c, d, up);
+        VN(i, j, na); VN(i + 1, j, nb_); VN(i, j + 1, nc); VN(i + 1, j + 1, nd);
+        double fa = FM(i, j), fb = FM(i + 1, j), fc = FM(i, j + 1), fd = FM(i + 1, j + 1);
+        fluTriS(F, &nt, a, c, b, na, nc, nb_, fa, fc, fb); fluTriS(F, &nt, b, c, d, nb_, nc, nd, fb, fc, fd);
     }
+    #undef VN
+    #undef FM
     for (int s = 0; s < 4; s++) {   /* 옆 네 면 (바닥 y0 에서 수면까지) */
         int alongX = s < 2, m = alongX ? sx : sz; double out[3] = {s == 2 ? -1 : s == 3 ? 1 : 0, 0, s == 0 ? -1 : s == 1 ? 1 : 0};
         for (int t = 0; t < m; t++) {
@@ -4555,13 +4893,14 @@ static void fluMake(Node *c, const char *in, const double *p, const double *sz, 
     if (!F) {
         F = jb_calloc(sizeof(Flu)); F->id = in; F->visc = 0.02; F->ten = 0.6;   /* 머티리얼이 없으면 물 */
         F->mode = F->emode = FM_HEIGHT; F->asd = -1;   /* 0.9.6: 기본 = 높이장 (사용자) · 거리 단순화 = 전체 값 */
-        Model3 *md = jb_calloc(sizeof(Model3)); md->name = "liquid"; md->np = 1; md->p = jb_calloc(sizeof(Part3)); F->md = md;
+        Model3 *md = jb_calloc(sizeof(Model3)); md->name = "liquid"; md->wat = 1; md->np = 1; md->p = jb_calloc(sizeof(Part3)); F->md = md;
         FLS = jb_realloc(FLS, sizeof(Flu *) * (nFLS + 1)); FLS[nFLS++] = F;
         F->dens = 1;   /* 머티리얼이 없으면 밀도 1 (물) */
+        F->of0 = 0.02; F->ofm = 1; md->wat = 1; md->wf0 = 0.02f;   /* (0.10.2) 빛 · 거품은 물 (비침은 setClarity 또는 머티리얼 "water") */
     }
     F->sp = FLU_SP; fluCalib(F); F->mass = F->dens * F->sp * F->sp * F->sp;   /* 입자 하나의 질량 = 밀도 × 간격³ (jook 의 질량 = 밀도 × 부피 와 같은 단위) */
     double one[3] = {1, 1, 1}; memcpy(F->P, p, sizeof F->P); snprintf(F->color, sizeof F->color, "%s", color);
-    Obj *o = modelPut(in, F->md, p, one, color, c); (void)o;
+    Obj *o = modelPut(in, F->md, p, one, color, c); if (o && o->m3) o->m3->smo = 1;   /* (0.10.2) 부드러운 음영 (꼭짓점 법선) */
     F->n = 0; F->pour = 0; F->acc = 0; F->vol = 0; F->nrp = 0; F->tv = 0;
     int nx = (int)floor(sz[0] / F->sp + 1e-9), ny = (int)floor(sz[1] / F->sp + 1e-9), nz = (int)floor(sz[2] / F->sp + 1e-9);
     F->lnx = nx; F->lny = ny; F->lnz = nz; F->fx0 = p[0] - sz[0] / 2; F->fz0 = p[2] - sz[2] / 2; F->y0 = p[1] - sz[1] / 2; F->fw = nx * F->sp; F->fd = nz * F->sp;
@@ -4585,21 +4924,28 @@ static void fluMake(Node *c, const char *in, const double *p, const double *sz, 
 }
 /* 실제 액체 (머티리얼을 만들지 않고 이름으로 · 같은 이름의 머티리얼을 만들면 그것이 먼저)
  *   밀도 = g/cm³ · 점성 = log10(점도 mPa·s) / 4 (물 1 → 0 · 꿀 10⁴ → 1) 에 가깝게 · 표면장력 = 물 72 mN/m → 0.6 · 수은 485 → 1 (그 사이 로그) */
-typedef struct { const char *en, *ko; double d, v, t; } FluKind;
+/* (0.10.2) 빛: f0 = 바로 볼 때 반사 ((n − 1) / (n + 1))² (물 n 1.333 → 0.02 · 기름 1.47 → 0.036) · clar = 보이는 거리 (m · 0 = 안 비침: 우유 · 피 · 수은)
+ *   fm = 거품 (물 1 · 끈적이거나 금속이면 0) · met = 금속 (수은: 거의 거울 · 반사 0.75) */
+typedef struct { const char *en, *ko; double d, v, t, f0, clar, fm; int met; } FluKind;
 static const FluKind FLK[] = {
-    {"water", "물", 1.0, 0.02, 0.45}, {"seawater", "바닷물", 1.025, 0.03, 0.46}, {"oil", "기름", 0.92, 0.45, 0.32}, {"honey", "꿀", 1.42, 0.95, 0.55},
-    {"mercury", "수은", 13.53, 0.03, 1.0}, {"milk", "우유", 1.03, 0.08, 0.5}, {"alcohol", "알코올", 0.79, 0.03, 0.22}, {"glycerin", "글리세린", 1.26, 0.8, 0.6},
-    {"blood", "피", 1.06, 0.15, 0.55}, {NULL, NULL, 0, 0, 0}};
+    {"water", "물", 1.0, 0.02, 0.45, 0.02, 3.0, 1.0, 0}, {"seawater", "바닷물", 1.025, 0.03, 0.46, 0.021, 1.2, 1.3, 0}, {"oil", "기름", 0.92, 0.45, 0.32, 0.036, 0.6, 0.15, 0},
+    {"honey", "꿀", 1.42, 0.95, 0.55, 0.04, 0.12, 0, 0}, {"mercury", "수은", 13.53, 0.03, 1.0, 0.75, 0, 0, 1}, {"milk", "우유", 1.03, 0.08, 0.5, 0.022, 0, 0.5, 0},
+    {"alcohol", "알코올", 0.79, 0.03, 0.22, 0.023, 3.0, 0.4, 0}, {"glycerin", "글리세린", 1.26, 0.8, 0.6, 0.036, 2.0, 0.05, 0},
+    {"blood", "피", 1.06, 0.15, 0.55, 0.025, 0, 0.3, 0}, {NULL, NULL, 0, 0, 0, 0, 0, 0, 0}};
+static void fluOpt(Flu *F, double f0, double clar, double fm, int met) {   /* 머티리얼의 빛 · 거품 → 모델 (그림이 읽음) */
+    F->of0 = f0; F->oclr = clar; F->ofm = fm; F->omet = met;   /* oclr = 실제 보이는 거리 (지금은 기록만 · 비침은 setClarity 로 켬) */
+    if (F->md) { F->md->wat = met ? 2 : 1; F->md->wf0 = (float)f0; }
+}
 static void fluMat(Node *c, Env *env) {   /* jook.setObjMaterialAs("액체", "머티리얼") — 밀도 · 점성 · 표면장력 */
     Flu *F = fluOf(jb_in(idArg(c, 0, env)));
     char *nm = strArg(c->args.v[1], env); const char *in = jb_in(nm); int user = 0; for (int i = 0; i < nPMats; i++) if (PMATS[i].id == in) user = 1;
     if (!user) for (const FluKind *k = FLK; k->en; k++) if (!strcmp(nm, k->en) || !strcmp(nm, k->ko)) {
-        F->visc = k->v; F->ten = k->t; F->dens = k->d; F->mass = k->d * F->sp * F->sp * F->sp; free(nm); return;
+        F->visc = k->v; F->ten = k->t; F->dens = k->d; F->mass = k->d * F->sp * F->sp * F->sp; fluOpt(F, k->f0, k->clar, k->fm, k->met); free(nm); return;
     }
     free(nm);
     PhysMat *t = matOf(c, env, 1);
     F->visc = t->fl ? t->fvisc : 0.02; F->ten = t->fl ? t->ften : 0.6;
-    F->dens = t->d; F->mass = t->d * F->sp * F->sp * F->sp;
+    F->dens = t->d; F->mass = t->d * F->sp * F->sp * F->sp; fluOpt(F, 0.03, F->uclar ? F->clar : 0, fmax(0, 1 - F->visc * 1.5), 0);   /* 직접 만든 머티리얼: 거품은 묽을수록 · 비침은 setClarity 로 */
 }
 static int fluCall(Node *c, Env *env, const char *n) {
     needObj(c);
@@ -4609,7 +4955,7 @@ static int fluCall(Node *c, Env *env, const char *n) {
         const char *in = jb_in(idArg(c, 2, env)); char color[8]; colorArg(c->args.v[3], env, color);
         fluMake(c, in, p, sz, color); return S_OK;
     }
-    if (IS("setSpacing")) { double s = numArg(c->args.v[0], env); if (!(s >= 0.03 && s <= 1)) RT(c->args.v[0], "입자 간격은 0.03 ~ 1 입니다 (받은 값: %g)", s); FLU_SP = s; return S_OK; }
+    if (IS("setSpacing")) { double s = numArg(c->args.v[0], env); if (!(s >= 0.01 && s <= 1)) RT(c->args.v[0], "입자 간격은 0.01 ~ 1 입니다 (받은 값: %g)", s); FLU_SP = s; return S_OK; }
     if (IS("setFluidMate")) {
         PhysMat *t = matOf(c, env, 0); double v = numArg(c->args.v[1], env), s = numArg(c->args.v[2], env);
         if (!(v >= 0 && v <= 1)) RT(c->args.v[1], "점성은 0 ~ 1 입니다 (받은 값: %g)", v);
@@ -4634,7 +4980,7 @@ static int fluCall(Node *c, Env *env, const char *n) {
     }
     if (IS("setClarity")) {   /* (0.10.1) 유체 투명도: 물속을 지나는 길이만큼 물색으로 흐려짐 (보이는 거리 = 바닥이 거의 안 보이는 길이 · 0 = 끔) + 물속 안개 */
         double d = numArg(c->args.v[1], env); if (!(d >= 0)) RT(c->args.v[1], "보이는 거리는 0 이상입니다 (0 = 끔 · 받은 값: %g)", d);
-        F->clar = d; redraw(); return S_OK;
+        F->clar = d; F->uclar = 1; redraw(); return S_OK;
     }
     if (IS("setAutoSimplify")) { double d = numArg(c->args.v[1], env); if (!(d >= 0)) RT(c->args.v[1], "거리는 0 이상입니다 (0 = 끔 · 받은 값: %g)", d); F->asd = d; return S_OK; }
     RT(c, "Fluwery 에 '%s' 명령어가 없습니다", c->name); return S_OK;
@@ -6309,7 +6655,9 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         const char *id = idArg(c, 2, env); char color[8]; colorArg(c->args.v[3], env, color);
         static Model3 *sph; if (!sph) sph = m3_sphere(16);
         if (IS("setPlane")) size[1] = 1;
-        modelPut(id, IS("setSphere") ? sph : m3_plane(), pos, size, color, c); return S_OK;
+        modelPut(id, IS("setSphere") ? sph : m3_plane(), pos, size, color, c);
+        if (IS("setSphere")) { Obj *o = obj_get(jb_in(id)); if (o && o->m3 && !o->m3->smo) o->m3->smo = 1; }   /* (0.10.2) 공은 기본으로 부드러운 음영 (면이 보이지 않게) */
+        return S_OK;
     }
     if (IS("setPanel")) {   /* 판 (양면 · 부분 1 앞 · 2 뒤) — 두 점이 마주 보는 꼭짓점인 직사각형
                                  · 앞 (id_1) = 1점이 왼아래 · 2점이 오른위로 보이는 쪽 · 그림은 그 쪽에서 바로 (위 = 1점 → 2점 쪽)
@@ -6536,10 +6884,10 @@ static int gfxCallInner(Node *c, Env *env) {
     if (!(IS("nudgeObj") || IS("moveObj") || IS("setModelPos") || IS("moveModel") || IS("moveEase") || IS("setObjPos") || IS("setObjScale") || IS("setRotation") || IS("rotateObj") || IS("setCamera") || IS("lookAt") || IS("setFov") || IS("setText") || IS("setTextNudge") || IS("waitF")))
         OBJ_GEN++;   /* (0.10.1) 자리 · 각도 · 시점 · 글자만 바꾸는 명령은 목록 (그리기 · 몸 후보) 을 그대로 둠 — 새 오브젝트는 obj_set, 지우기는 bury 가 따로 올림 */
     {   /* 장면 종류 검사 (정해진 뒤에만 · 정하는 것은 setDisplay · setupObject) */
-        int want = T_ == M_DIS ? (c->oje ? 8 : (IS("setDisplayColor") || IS("setVsync") || IS("setResol") || IS("waitF")) ? 0 : 4) :   /* (0.10.1) 화면 전체 명령 (색 · vsync · 해상도 · 프레임 기다리기) 은 오브젝트를 만들지 않아 3D 장면에서도 dis. 로 씀 */ (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA || T_ == M_OPX) ? 8 : 0;
+        int want = T_ == M_DIS ? (c->oje ? 8 : (IS("setDisplayColor") || IS("setVsync") || IS("setFullscreen") || IS("setResol") || IS("waitF")) ? 0 : 4) :   /* (0.10.1) 화면 전체 명령 (색 · vsync · 해상도 · 프레임 기다리기) 은 오브젝트를 만들지 않아 3D 장면에서도 dis. 로 씀 */ (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA || T_ == M_OPX) ? 8 : 0;
         if (want && (*skf(SCN) & 12) && (*skf(SCN) & 12) != want) sceneKind(c, want);
     }
-    if (c->oje || (T_ == M_DIS && (*skf(SCN) & 12) == 8 && (IS("setDisplayColor") || IS("setVsync") || IS("setResol") || IS("waitF")))) { int r = ojeCall(c, env, n); if (r != -999) return r; }   /* 3D 장면의 dis. 화면 명령 = oje. 와 같게 */
+    if (c->oje || (T_ == M_DIS && (*skf(SCN) & 12) == 8 && (IS("setDisplayColor") || IS("setVsync") || IS("setFullscreen") || IS("setResol") || IS("waitF")))) { int r = ojeCall(c, env, n); if (r != -999) return r; }   /* 3D 장면의 dis. 화면 명령 = oje. 와 같게 */
     if (T_ == M_DIS && !c->oje && IS("setPoint")) return kefDisPoint(c, env);   /* (KefRame) 2D 포인트 */
     if (T_ == M_MAG) {
         if (IS("importFolder")) {
@@ -7069,7 +7417,8 @@ static int gfxCallInner(Node *c, Env *env) {
         if (!rd_set_font(path)) RT(c->args.v[0], "글꼴 '%s' 을(를) 읽지 못했습니다 (손상되었거나 .ttf 가 아님)", path);
         gfx_font_changed(); redraw(); free(v); return S_OK;
     }
-    if (IS("setVsync")) { rd_set_vsync(evn(c->args.v[0], env) != 0); return S_OK; }   /* (0.10.1) dis · oje.setVsync(bit) */
+    if (IS("setVsync")) { rd_set_vsync(evn(c->args.v[0], env) != 0); return S_OK; }
+    if (IS("setFullscreen")) { rd_set_fullscreen(evn(c->args.v[0], env) != 0); return S_OK; }   /* (0.10.1) dis · oje.setFullscreen(bit) */   /* (0.10.1) dis · oje.setVsync(bit) */
     if (IS("setDisplayColor")) {
         char *h = strArg(c->args.v[0], env);
         if (!jb_hex_ok(h)) RT(c, "색은 헥스코드여야 합니다 (예: \"#1e90ff\") — 받은 값: \"%s\"", h);

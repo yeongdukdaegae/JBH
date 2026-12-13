@@ -267,7 +267,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     if (g3.prog) return true; if (!gl || !g3.v2) return false;
     const VS = '#version 300 es\nlayout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec2 aT; layout(location=3) in vec4 aF; layout(location=4) in vec3 aW; uniform vec2 uVp; uniform vec4 uPj; out vec4 vC; out vec2 vT; out vec4 vF; out vec3 vW;\n'
       + 'void main() { float z = aP.z; gl_Position = vec4((aP.x / uVp.x * 2.0 - 1.0) * z, (1.0 - aP.y / uVp.y * 2.0) * z, z * uPj.x + uPj.y, z); vC = aC; vT = aT; vF = aF; vW = aW; }\n';
-    const FS = '#version 300 es\nprecision highp float; in vec4 vC; in vec2 vT; in vec4 vF; in vec3 vW; out vec4 oC; uniform sampler2D uS; uniform int uTex; uniform vec2 uTz; uniform float uLb, uDf;\n'
+    const FS = '#version 300 es\nprecision highp float; in vec4 vC; in vec2 vT; in vec4 vF; in vec3 vW; out vec4 oC; uniform sampler2D uS; uniform int uTex; uniform vec2 uTz; uniform float uLb, uDf;\n#define DFX 0.0\n#define CIN vC\n'
       + 'uniform int uWn, uWu; uniform vec3 uEye; uniform vec4 uWb[4]; uniform vec4 uWl[4]; uniform vec3 uWc[4];\n'
       + 'float wat(out vec3 wc) { wc = vec3(0.0); if (uWn == 0) return 0.0; vec3 d = vW - uEye; float dist = length(d), L = 0.0, lv = 0.0, ka = 0.0; int j = uWu;\n'
       + '  if (j < 0) for (int k = 0; k < 4; k++) if (j < 0 && k < uWn && vW.x >= uWb[k].x && vW.x <= uWb[k].y && vW.z >= uWb[k].z && vW.z <= uWb[k].w && vW.y < uWl[k].x) j = k;\n'
@@ -276,39 +276,59 @@ function makeGfx(io, memOf, cstr, alloc) {
       + '  if (uWu < 0) { float dy = uEye.y - vW.y; L = dy > 1e-6 ? dist * (lv - vW.y) / dy : dist; }\n'
       + '  else { float dy = vW.y - uEye.y; L = (vW.y < lv || dy <= 0.661 * dist) ? dist : dist * (lv - uEye.y) / dy; }\n'
       + '  return 1.0 - exp(-ka * clamp(L, 0.0, dist)); }\n'
-      + 'void main() { if (uDf != 0.0) { float dh = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (uDf > 0.0 ? dh >= uDf : dh < -uDf) discard; }\n'
-      + '  vec4 c = vC; if (uTex >= 1) c *= texture(uS, vT, uTex == 2 ? uLb + 0.75 : uLb); if (uTex == 2) { vec2 g = vT * uTz; float md = max(dot(dFdx(g), dFdx(g)), dot(dFdy(g), dFdy(g))), lod = max(0.0, 0.5 * log2(max(md, 1e-8)) + 0.75); c.a *= 1.0 + lod * 0.25; if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; vec3 wc; float w = wat(wc); if (uWu >= 0) c.rgb = mix(mix(c.rgb, vF.rgb, vF.a), wc, w); else c.rgb = mix(mix(c.rgb, wc, w), vF.rgb, vF.a); oC = c; }\n';
+      + 'void main() { float df_ = uDf + DFX; if (df_ != 0.0) { float dh = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (df_ > 0.0 ? dh >= df_ : dh < -df_) discard; }\n'
+      + '  vec4 c = CIN; if (uTex >= 1) c *= texture(uS, vT, uTex == 2 ? uLb + 0.75 : uLb); if (uTex == 2) { vec2 g = vT * uTz; float md = max(dot(dFdx(g), dFdx(g)), dot(dFdy(g), dFdy(g))), lod = max(0.0, 0.5 * log2(max(md, 1e-8)) + 0.75); c.a *= 1.0 + lod * 0.25; if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; vec3 wc; float w = wat(wc); if (uWu >= 0) c.rgb = mix(mix(c.rgb, vF.rgb, vF.a), wc, w); else c.rgb = mix(mix(c.rgb, wc, w), vF.rgb, vF.a); oC = c; }\n';
     const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) { console.warn('GLManager 셰이더:', gl.getShaderInfoLog(x)); return null; } return x; };
-    const v = sh(gl.VERTEX_SHADER, VS), f = v && sh(gl.FRAGMENT_SHADER, FS); if (!f) return false;
+    const FSp = FS.replace('void main() { float df_ = uDf + DFX;', 'uniform int uRtM; uniform sampler2D uRtD; uniform vec2 uRtV;\nvoid main() { if (uRtM > 0) { float zf = texture(uRtD, gl_FragCoord.xy / uRtV).b; bool fr = zf > 0.0 && 1.0 / gl_FragCoord.w < zf * 0.9999; if ((uRtM == 1 && fr) || (uRtM == 2 && !fr)) discard; } float df_ = uDf + DFX;');   // (0.10.2) 투명체 앞 / 뒤 반투명 나눔
+    const v = sh(gl.VERTEX_SHADER, VS), f = v && sh(gl.FRAGMENT_SHADER, FSp); if (!f) return false;
     const p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('GLManager 링크:', gl.getProgramInfoLog(p)); return false; }
-    for (const n of ['uVp', 'uPj', 'uS', 'uTex', 'uTz', 'uLb', 'uDf', 'uWn', 'uWu', 'uEye', 'uWb', 'uWl', 'uWc']) g3.U[n] = gl.getUniformLocation(p, n);
+    for (const n of ['uVp', 'uPj', 'uS', 'uTex', 'uTz', 'uLb', 'uDf', 'uWn', 'uWu', 'uEye', 'uWb', 'uWl', 'uWc', 'uRtM', 'uRtD', 'uRtV']) g3.U[n] = gl.getUniformLocation(p, n);
     g3.vao = gl.createVertexArray(); gl.bindVertexArray(g3.vao); g3.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, g3.vb);
     const A = (l, n, t, nm, o) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, t, nm, 40, o); };
     A(0, 3, gl.FLOAT, false, 0); A(1, 4, gl.UNSIGNED_BYTE, true, 12); A(2, 2, gl.FLOAT, false, 16); A(3, 4, gl.UNSIGNED_BYTE, true, 24); A(4, 3, gl.FLOAT, false, 28);
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-    gl.useProgram(p); gl.uniform1i(g3.U.uS, 0); gl.useProgram(prog);
+    gl.useProgram(p); gl.uniform1i(g3.U.uS, 0); gl.uniform1i(g3.U.uRtD, 3); gl.uniform1i(g3.U.uRtM, 0); gl.useProgram(prog);
     const ae = gl.getExtension('EXT_texture_filter_anisotropic'); if (ae) g3.an = Math.min(8, gl.getParameter(ae.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
     // (0.10.1) 붙박이 지형: 조각 꼭짓점 (세계 자리 · 빛 · 먼 풀밭색 · 28 바이트) 은 GPU 버퍼에 그대로 · 카메라 · 안개는 uniform (render.c glDrawRet 와 같은 식)
     // 붙박이 모델 (uMd 1): 모델 공간 꼭짓점 · aC = 면 법선 · aF = 부드러운 법선 (바이트) · 빛은 여기서 (render.c VS2 와 같은 식)
     const VS2 = '#version 300 es\nlayout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec2 aT; layout(location=3) in vec4 aF; uniform vec2 uVp; uniform vec4 uPj; uniform vec3 uE, uR, uU, uFw; uniform float uFl; uniform vec4 uCol;\n'
-      + 'uniform int uMd; uniform mat3 uM; uniform vec3 uMs, uMp, uGl, uLt; uniform float uAmb, uSky, uSm; uniform vec4 uUv;\n'
+      + 'uniform int uMd; uniform mat3 uM; uniform vec3 uMs, uMp, uGl, uLt; uniform float uAmb, uSky, uSm; uniform vec4 uUv, uIm;\n'
       + 'layout(location=4) in vec3 iM0; layout(location=5) in vec3 iM1; layout(location=6) in vec3 iM2; layout(location=7) in vec3 iS; layout(location=8) in vec3 iP; layout(location=9) in vec4 iC; layout(location=10) in vec4 iG; layout(location=11) in vec4 iU;\n'
-      + 'out vec4 vC; out vec2 vT; out vec3 vW; out vec4 vG; out vec3 vL;\n'
-      + 'void main() { mat3 M_ = uM; vec3 S_ = uMs, P_ = uMp, G_ = uGl; vec4 C_ = uCol, U_ = uUv; float K_ = uSky; if (uMd == 3) { M_ = mat3(iM0, iM1, iM2); S_ = iS; P_ = iP; C_ = iC; G_ = iG.rgb; K_ = iG.a; U_ = iU; } vec3 wp = aP; if (uMd == 1 || uMd == 3) wp = M_ * (aP * S_) + P_;\n'
+      + 'out vec4 vC; out vec2 vT; out vec3 vW; out vec4 vG; out vec3 vL; out float vDf; out vec3 vN; out vec4 vB; out vec4 vK; out float vPx; uniform int uPx;\n'
+      + 'void main() { vDf = 0.0; vN = vec3(0.0, 1.0, 0.0); vB = vec4(0.0); vK = vec4(0.0); vPx = 0.0; float iLi = 1.0; vec2 iT = vec2(0.0); mat3 M_ = uM; vec3 S_ = uMs, P_ = uMp, G_ = uGl; vec4 C_ = uCol, U_ = uUv; float K_ = uSky; if (uMd == 3) { M_ = mat3(iM0, iM1, iM2); S_ = iS; P_ = iP; C_ = iC; G_ = iG.rgb; K_ = iG.a; U_ = iU; } vec3 wp = aP; if (uMd == 1 || uMd == 3) wp = M_ * (aP * S_) + P_;\n'
+      // (0.10.1) uMd 4 = 먼 나무 그림 한 번에 (render.c VS2 와 같은 식 · 나무마다 iP 자리 · iS (가로 · 세로 배율 · y 회전) · uIm = 반지름 · 가운데 높이 · 칸 수 · 0 가까운 칸 / 1 이웃 칸)
+      + '  if (uMd == 4) { vec3 c = iP + vec3(0.0, uIm.y * iS.y, 0.0); vec3 dw = normalize(uE - c); float cr = cos(iS.z), sr = sin(iS.z);\n'
+      + '    vec3 dm = vec3(dw.x * cr - dw.z * sr, dw.y, dw.x * sr + dw.z * cr); float ss = max(abs(dm.x) + max(dm.y, 0.0) + abs(dm.z), 1e-6); vec2 pp = dm.xz / ss;\n'
+      + '    vec2 g = clamp((vec2(pp.x + pp.y, pp.x - pp.y) + 1.0) * 0.5 * uIm.z - 0.5, 0.0, uIm.z - 1.0), n = clamp(floor(g + 0.5), 0.0, uIm.z - 1.0), f = g - n, cl = n; float wn = 1.0 - max(abs(f.x), abs(f.y));\n'
+      + '    if (uIm.w > 0.5) { vec2 sd = abs(f.x) > abs(f.y) ? vec2(sign(f.x), 0.0) : vec2(0.0, sign(f.y)); cl = clamp(n + sd, 0.0, uIm.z - 1.0); vDf = (cl.x == n.x && cl.y == n.y) ? -1.0 : -wn; } else vDf = wn > 0.999 ? 0.0 : wn;\n'
+      + '    vec2 cu = (cl + 0.5) / uIm.z * 2.0 - 1.0; float ex = (cu.x + cu.y) * 0.5, ez = (cu.x - cu.y) * 0.5; vec3 e = normalize(vec3(ex, max(0.0, 1.0 - abs(ex) - abs(ez)), ez));\n'
+      + '    vec3 up = abs(e.y) > 0.999 ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0), ux = normalize(cross(up, e)), uy = normalize(cross(e, ux));\n'
+      + '    vec3 ew = vec3(e.x * cr + e.z * sr, e.y, -e.x * sr + e.z * cr), uxw = vec3(ux.x * cr + ux.z * sr, ux.y, -ux.x * sr + ux.z * cr), uyw = vec3(uy.x * cr + uy.z * sr, uy.y, -uy.x * sr + uy.z * cr);\n'
+      + '    float sh = iS.x, hw = uIm.x * sh, hh = uIm.x * max(sh, iS.y); wp = c - uyw * hh + uxw * (aP.x * hw) + uyw * (aP.y * 2.0 * hh);\n'
+      + '    vec3 nn = vec3(ew.x * 0.55, 0.83, ew.z * 0.55); iLi = min(1.3, (uAmb + (1.0 - uAmb) * max(0.0, dot(nn, uLt))) / 0.78);\n'
+      + '    float AT = uIm.z * 128.0; iT = vec2((cl.x * 128.0 + 0.5 + 127.0 * aT.x) / AT, (cl.y * 128.0 + 0.5 + 127.0 * aT.y) / AT); }\n'
       + '  if (uMd == 2) { float h = aF.y * uMs.x; bool tp = aT.y < 0.5; vec3 b = aP; if (tp) b.y -= h; float fd = clamp((uMs.y - length(b - uE)) / (0.25 * uMs.y), 0.0, 1.0);\n'
       + '    if (tp) { float hh = h * fd, sw = uMp.z * hh * (0.6 * sin(uMs.z * 1.9 + aF.x * 6.2831853) + 0.4 * sin(uMs.z * 3.1 + aF.x * 10.681415)); wp = vec3(aP.x + uMp.x * sw, b.y + hh, aP.z + uMp.y * sw); } }\n'
       + '  vec3 d = wp - uE; float cz = dot(d, uFw); gl_Position = vec4(2.0 * uFl * dot(d, uR) / uVp.x, 2.0 * uFl * dot(d, uU) / uVp.y, cz * uPj.x + uPj.y, cz); vW = wp;\n'
       + '  if (uMd == 1 || uMd == 3) { vec3 nf = normalize(M_ * ((aC.xyz * 2.0 - 1.0) / S_)), n = nf; if (uSm > 0.5) { vec3 ns = normalize(M_ * ((aF.xyz * 2.0 - 1.0) / S_)); n = dot(ns, nf) < 0.0 ? -ns : ns; }\n'
-      + '    float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt))) * K_; vL = vec3(li); vC = vec4(min(C_.rgb * li + G_, vec3(1.0)), C_.a); vT = vec2(U_.x + U_.y * aT.x, U_.z + U_.w * aT.y); vG = vec4(0.0); }\n'
-      + '  else { vL = aC.rgb; vC = vec4(min(aC.rgb * uCol.rgb, vec3(1.0)), uCol.a); vT = aT; vG = uMd == 2 ? vec4(0.0) : vec4(aF.rgb * aF.a, aF.a); } }\n';
-    const FS2 = FS.replace('in vec4 vF;', 'vec4 vF; in vec4 vG; in vec3 vL; uniform float uExr, uGn; uniform vec3 uExf;').replace('void main() {', 'void shade() {')
-      + 'void main() { float dist = length(vW - uEye), A = 0.0; if (uExr > 0.0 && dist > uExr) A = min(1.0, (dist - uExr) / uExr); vec3 gc = uExf; float F = A;\n'
+      + '    float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt))) * K_; vL = vec3(li); vC = vec4(min(C_.rgb * li + G_, vec3(1.0)), C_.a); vT = vec2(U_.x + U_.y * aT.x, U_.z + U_.w * aT.y); vG = vec4(0.0); if (uPx > 0) { vPx = 1.0; vN = n; vB = C_; vK = vec4(G_, K_); } }\n'
+      + '  else if (uMd == 4) { vL = vec3(iLi); vC = vec4(min(vec3(iLi) * uCol.rgb, vec3(1.0)), uCol.a); vT = iT; vG = vec4(0.0); }\n'
+      + '  else { vL = aC.rgb; vC = vec4(min(aC.rgb * uCol.rgb, vec3(1.0)), uCol.a); vT = aT; vG = uMd == 2 ? vec4(0.0) : vec4(aF.rgb * aF.a, aF.a); if (uPx > 0) { vPx = 2.0; vB = uCol; } } }\n';
+    const FS2 = FS.replace('#define DFX 0.0', 'in float vDf;\n#define DFX vDf').replace('in vec4 vF;', 'vec4 vF; in vec4 vG; in vec3 vL; uniform float uExr, uGn; uniform vec3 uExf; in vec3 vN; in vec4 vB; in vec4 vK; in float vPx; uniform vec3 uLt; uniform float uAmb; uniform int uLn; uniform vec4 uLp[16], uLc[16], uLd[16];').replace('#define CIN vC', 'vec4 C0;\n#define CIN C0').replace('void main() {', 'void shade() {')
+      // (0.10.2) opx.setPixeLight — render.c FSM2 의 pxL · pxLit 와 같은 식
+      + 'vec3 pxL(vec3 n) { vec3 lc = vec3(0.0); for (int k = 0; k < 16; k++) { if (k >= uLn) break; vec3 d = uLp[k].xyz - vW; float dd = dot(d, d); if (dd > uLp[k].w) continue;\n'
+      + '    float dl = sqrt(dd), f = dl < 1e-6 ? 1.0 : max(0.0, dot(n, d) / dl); if (f <= 0.0) continue; float kk = 1.0 - dd / uLp[k].w; f *= 2.4 * uLc[k].w / (1.0 + dd / (16.0 * uLc[k].w)) * kk * kk;\n'
+      + '    if (uLd[k].w > -1.5 && dl > 1e-6) { float ca = -dot(d, uLd[k].xyz) / dl, c0 = uLd[k].w; if (ca <= c0) continue; float c1 = cos(acos(c0) * 0.7); if (ca < c1) { float t = (ca - c0) / (c1 - c0); f *= t * t * (3.0 - 2.0 * t); } }\n'
+      + '    lc += f * uLc[k].rgb; } return lc; }\n'
+      + 'vec4 pxLit() { if (vPx < 1.5) { vec3 n = normalize(vN); float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt))) * vK.a; return vec4(min(vB.rgb * (vec3(li) + pxL(n)) + vK.rgb, vec3(1.0)), vB.a); }\n'
+      + '  vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, uEye - vW) < 0.0) n = -n; return vec4(min(vC.rgb + vB.rgb * pxL(n), vec3(1.0)), vC.a); }\n'
+      + 'void main() { C0 = vC; if (vPx > 0.5 && uLn > 0 || vPx > 0.5 && vPx < 1.5) C0 = pxLit(); float dist = length(vW - uEye), A = 0.0; if (uExr > 0.0 && dist > uExr) A = min(1.0, (dist - uExr) / uExr); vec3 gc = uExf; float F = A;\n'
       + '  if (uGn > 0.0 && vG.a > 0.002) { float t = clamp((dist - 0.45 * uGn) / (0.5 * uGn), 0.0, 1.0); t = t * t * (3.0 - 2.0 * t); float g = t * vG.a;\n'
       + '    if (g > 0.0) { vec3 G3 = min(vG.rgb / vG.a * vL, vec3(1.0)); float B = 1.0 - (1.0 - g) * (1.0 - A); gc = (G3 * g * (1.0 - A) + uExf * A) / B; F = B; } }\n'
       + '  vF = vec4(gc, F); shade(); }\n';
     const v2 = sh(gl.VERTEX_SHADER, VS2), f2 = v2 && sh(gl.FRAGMENT_SHADER, FS2);
     if (f2) { const p2 = gl.createProgram(); gl.attachShader(p2, v2); gl.attachShader(p2, f2); gl.linkProgram(p2);
-      if (gl.getProgramParameter(p2, gl.LINK_STATUS)) { for (const n of ['uVp', 'uPj', 'uS', 'uTex', 'uTz', 'uLb', 'uDf', 'uWn', 'uWu', 'uEye', 'uWb', 'uWl', 'uWc', 'uE', 'uR', 'uU', 'uFw', 'uFl', 'uCol', 'uExr', 'uGn', 'uExf', 'uMd', 'uM', 'uMs', 'uMp', 'uGl', 'uLt', 'uAmb', 'uSky', 'uSm', 'uUv']) g3.U2[n] = gl.getUniformLocation(p2, n);
+      if (gl.getProgramParameter(p2, gl.LINK_STATUS)) { for (const n of ['uVp', 'uPj', 'uS', 'uTex', 'uTz', 'uLb', 'uDf', 'uWn', 'uWu', 'uEye', 'uWb', 'uWl', 'uWc', 'uE', 'uR', 'uU', 'uFw', 'uFl', 'uCol', 'uExr', 'uGn', 'uExf', 'uMd', 'uM', 'uMs', 'uMp', 'uGl', 'uLt', 'uAmb', 'uSky', 'uSm', 'uUv', 'uIm', 'uPx', 'uLn', 'uLp', 'uLc', 'uLd']) g3.U2[n] = gl.getUniformLocation(p2, n);
         gl.useProgram(p2); gl.uniform1i(g3.U2.uS, 0); gl.useProgram(prog); g3.p2 = p2; g3.vao2 = gl.createVertexArray(); } else console.warn('GLManager 링크 (지형):', gl.getProgramInfoLog(p2)); }
     g3.prog = p; return true;
   }
@@ -318,13 +338,14 @@ function makeGfx(io, memOf, cstr, alloc) {
   }
   function g3Ret(ip, n, up) {   // 붙박이 지형을 먼저 그림 (깊이 지우고 · 불투명)
     flush(); if (!g3Init() || !g3.p2) return;
-    const RIF = 36, F = new Float32Array(memOf().buffer, up, 80), I = new Float32Array(memOf().buffer, ip, n * RIF), U = g3.U2, w = F[0] || W, h = F[1] || H;
+    const RIF = 36, F = new Float32Array(memOf().buffer, up, 280), I = new Float32Array(memOf().buffer, ip, n * RIF), U = g3.U2, w = F[0] || W, h = F[1] || H;
     gl.useProgram(g3.p2); gl.bindVertexArray(g3.vao2); gl.viewport(0, 0, w, h);
     gl.uniform2f(U.uVp, w, h); gl.uniform4f(U.uPj, F[2], F[3], 1, 1); gl.uniform1f(U.uLb, 0.0);
     const nw = F[4] | 0; gl.uniform1i(U.uWn, nw); gl.uniform1i(U.uWu, F[5] | 0); gl.uniform3f(U.uEye, F[6], F[7], F[8]);
     if (nw) { gl.uniform4fv(U.uWb, F.subarray(12, 28)); gl.uniform4fv(U.uWl, F.subarray(28, 44)); gl.uniform3fv(U.uWc, F.subarray(44, 56)); }
     gl.uniform3f(U.uE, F[6], F[7], F[8]); gl.uniform3f(U.uR, F[56], F[57], F[58]); gl.uniform3f(U.uU, F[59], F[60], F[61]); gl.uniform3f(U.uFw, F[62], F[63], F[64]); gl.uniform1f(U.uFl, F[65]);
     gl.uniform1f(U.uExr, F[66]); gl.uniform3f(U.uExf, F[67], F[68], F[69]); gl.uniform3f(U.uLt, F[70], F[71], F[72]); gl.uniform1f(U.uAmb, F[73]);
+    { const ln = F[75] | 0; gl.uniform1i(U.uPx, F[74] | 0); gl.uniform1i(U.uLn, ln); if (ln) { gl.uniform4fv(U.uLp, F.subarray(80, 80 + ln * 4)); gl.uniform4fv(U.uLc, F.subarray(144, 144 + ln * 4)); gl.uniform4fv(U.uLd, F.subarray(208, 208 + ln * 4)); } }
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.POLYGON_OFFSET_FILL);
     for (let l = 0; l < 4; l++) gl.enableVertexAttribArray(l);
     let bound = -1, cull = -1, bB = null, tmB = -1, mdB = -1, gnB = -1, dfB = -99, skyB = -1, smB = -1;   // (0.10.1) 앞 항목과 같은 것은 다시 보내지 않음 (C 쪽에서 버퍼 · 텍스쳐끼리 정렬)
@@ -356,6 +377,14 @@ function makeGfx(io, memOf, cstr, alloc) {
       const c = md === 1 ? 1 + (I[o + 34] | 0) : 0; if (c !== cull) { if (!c) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(c === 1 ? gl.CCW : gl.CW); } cull = c; }
       const fade = I[o + 6] < 0.999;   // (0.10.1) 지형 텍스쳐 바뀜: 옛 그림 위에 새 그림을 겹쳐 서서히
       if (fade) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
+      if (md === 4 && g3.impb) {   // (0.10.1) 먼 나무 한 번에: iP (8) · iS (7) 만 · 두 번 (가까운 칸 · 이웃 칸 디더)
+        gl.bindBuffer(gl.ARRAY_BUFFER, g3.impb); bB = null; const io = I[o + 12] | 0, ni = I[o + 13] | 0;
+        gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 3, gl.FLOAT, false, 24, io * 24); gl.vertexAttribDivisor(8, 1);
+        gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 3, gl.FLOAT, false, 24, io * 24 + 12); gl.vertexAttribDivisor(7, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 28, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 28, 24); bB = b;
+        if (dfB !== 0) { dfB = 0; gl.uniform1f(U.uDf, 0); }
+        for (let ps = 0; ps < 2; ps++) { gl.uniform4f(U.uIm, I[o + 9], I[o + 10], I[o + 11], ps); gl.drawArraysInstanced(gl.TRIANGLES, 0, cnt, ni); }
+        gl.vertexAttribDivisor(8, 0); gl.disableVertexAttribArray(8); gl.vertexAttribDivisor(7, 0); gl.disableVertexAttribArray(7); continue; }
       if (gn >= 2) { const SZ = [3, 3, 3, 3, 3, 4, 4, 4], OF = [0, 3, 6, 9, 12, 15, 19, 23]; gl.bindBuffer(gl.ARRAY_BUFFER, g3.ins); bB = null;
         for (let q = 0; q < 8; q++) { gl.enableVertexAttribArray(4 + q); gl.vertexAttribPointer(4 + q, SZ[q], gl.FLOAT, false, 108, (gof[i] * 27 + OF[q]) * 4); gl.vertexAttribDivisor(4 + q, 1); }
         gl.drawArraysInstanced(gl.TRIANGLES, 0, cnt, gn);
@@ -366,19 +395,136 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.uniform1i(U.uMd, 0); gl.uniform1f(U.uDf, 0);
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H);
   }
+  // (0.10.2) opx.setRealTransp — render.c rtGLFront / rtGLComp 와 같은 식 (WebGL2): 3D 를 장면 판 (색 · 깊이 텍스쳐) 에 그린 뒤 투명체 두께 · 앞면과 합성해 화면에
+  const rt = { ok: -1, w: 0, h: 0, active: false, nf: 0, nb: 0 };
+  function rtInit() {
+    if (rt.ok >= 0) return rt.ok; rt.ok = 0;
+    if (!g3Init() || !gl.getExtension('EXT_color_buffer_float')) return 0;
+    rt.f32 = !!gl.getExtension('EXT_float_blend');
+    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) { console.warn('사실적 투명 셰이더:', gl.getShaderInfoLog(x)); return null; } return x; };
+    const mk = (vs, fs) => { const v = sh(gl.VERTEX_SHADER, vs), f = v && sh(gl.FRAGMENT_SHADER, fs); if (!f) return null; const p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p); return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null; };
+    const VS = '#version 300 es\nlayout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec4 aN; layout(location=3) in vec4 aB; layout(location=4) in float aS; uniform vec2 uVp; uniform vec4 uPj; out vec4 vC; out vec4 vN; out vec4 vB; out float vZ; out float vS;\n'
+      + 'void main() { float z = aP.z; gl_Position = vec4((aP.x / uVp.x * 2.0 - 1.0) * z, (1.0 - aP.y / uVp.y * 2.0) * z, z * uPj.x + uPj.y, z); vC = aC; vN = aN; vB = aB; vZ = z; vS = aS; }\n';
+    const FSF = '#version 300 es\nprecision highp float; in vec4 vC; in vec4 vN; in vec4 vB; in float vZ; in float vS; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;\n'
+      + 'void main() { o0 = vec4(vN.x, vN.y, vZ, vN.w); o1 = vC; o2 = vB; }\n';
+    const FST = '#version 300 es\nprecision highp float; in vec4 vC; in vec4 vN; in vec4 vB; in float vZ; in float vS; uniform highp sampler2D uSD; out vec4 o;\n'
+      + 'void main() { float d = texelFetch(uSD, ivec2(gl_FragCoord.xy), 0).r; if (gl_FragCoord.z > d + 1e-6) discard; o = vec4(vS > 0.0 ? -vZ : vZ, vS > 0.0 ? 1.0 : -1.0, 0.0, 0.0); }\n';
+    const VSQ = '#version 300 es\nlayout(location=0) in vec2 aQ; void main() { gl_Position = vec4(aQ, 0.0, 1.0); }\n';
+    const FSC = '#version 300 es\nprecision highp float; uniform sampler2D uSC, uTH, uFN, uFC, uFB, uMR; uniform float uMRo; uniform highp sampler2D uSD; uniform vec2 uVp, uAB; uniform float uF, uTr; uniform vec3 uUp, uLc, uSk, uGr; uniform int uLn; uniform vec4 uLq[16]; out vec4 o;\n'
+      + 'float lz(float d) { return uAB.y / ((2.0 * d - 1.0) - uAB.x); }\n'
+      + 'void main() { vec2 px = gl_FragCoord.xy, uv = px / uVp; float dS = texture(uSD, uv).r; gl_FragDepth = dS; vec4 sc = texture(uSC, uv); vec4 fn = texture(uFN, uv); float z0 = fn.z, zs = lz(dS);\n'
+      + ' if (z0 <= 0.0 || z0 > zs * 1.0001) { if (sc.a <= 0.0) discard; o = sc; return; }\n'
+      + ' vec4 t4 = texture(uTH, uv); float th = t4.r, op = floor(t4.g + 0.5); if (op > 0.0) th += op * zs; th = max(th, 0.0);\n'
+      + ' vec2 nn = vec2(0.0); float k = 0.0; for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { vec4 q = texture(uFN, (px + vec2(float(dx), float(dy))) / uVp); if (q.z > 0.0 && abs(q.z - z0) < z0 * 0.05) { nn += q.xy; k += 1.0; } }\n'
+      + ' nn /= max(k, 1.0); vec3 n = normalize(vec3(nn, -sqrt(max(0.0, 1.0 - dot(nn, nn)))));\n'
+      + ' vec3 v = vec3((px.x - uVp.x * 0.5) / uF, (px.y - uVp.y * 0.5) / uF, 1.0); float ct = abs(dot(n, v)) / length(v), e = 1.0 - ct, sch = 0.1 + 0.9 * e * e * e * e;\n'
+      + ' vec4 S = texture(uFC, uv), B = texture(uFB, uv); float sg = fn.w, a0 = B.a; float Fv = a0 < 0.999 ? max(0.0, (S.a - a0) / (1.0 - a0)) : 0.0, F = min(1.0, max(Fv, sch));\n'
+      + ' float sh = 0.33 * min(th, 0.3 / max(sg, 1e-3)) * uF / z0; vec2 off = clamp(n.xy * sh, vec2(-48.0), vec2(48.0)); vec2 su = (px + off) / uVp; vec4 bg = sc;\n'
+      + ' if (su.x >= 0.0 && su.y >= 0.0 && su.x <= 1.0 && su.y <= 1.0 && lz(texture(uSD, su).r) > z0) bg = texture(uSC, su);\n'
+      + ' vec3 dd = v / length(v), rr = reflect(dd, n); float upr = dot(rr, uUp), tt = smoothstep(0.0, 1.0, clamp((upr + 0.6) / 1.0, 0.0, 1.0)), hz = pow(1.0 - abs(upr), 3.0) * 0.35;\n'
+      + ' float spd = max(dot(rr, uLc), 0.0), spc = pow(spd, 200.0) * 2.5 + pow(spd, 12.0) * 0.35; vec3 Rc = mix(uGr, uSk, tt) + hz; vec3 P0 = v * z0; float hit = 0.0; vec3 hc = vec3(0.0);\n'
+      + ' float sp0 = 0.0; for (int k2 = 1; k2 <= 24; k2++) { if (rr.z <= -0.95) break; float st = z0 * 0.03 * pow(float(k2), 1.35); vec3 Q = P0 + rr * st; if (Q.z < 0.05) break; vec2 sp2 = vec2(uVp.x * 0.5 + uF * Q.x / Q.z, uVp.y * 0.5 + uF * Q.y / Q.z);\n'
+      + '   if (sp2.x < 0.0 || sp2.y < 0.0 || sp2.x >= uVp.x || sp2.y >= uVp.y) break; float zq = lz(texture(uSD, sp2 / uVp).r);\n'
+      + '   if (Q.z > zq) { float lo = sp0, hi = st; for (int b = 0; b < 6; b++) { float md = (lo + hi) * 0.5; vec3 Qm = P0 + rr * md; if (Qm.z < 0.05) { lo = md; continue; } vec2 sm = vec2(uVp.x * 0.5 + uF * Qm.x / Qm.z, uVp.y * 0.5 + uF * Qm.y / Qm.z); if (Qm.z > lz(texture(uSD, sm / uVp).r)) hi = md; else lo = md; }\n'
+      + '     Q = P0 + rr * hi; sp2 = vec2(uVp.x * 0.5 + uF * Q.x / Q.z, uVp.y * 0.5 + uF * Q.y / Q.z); zq = lz(texture(uSD, sp2 / uVp).r); if (Q.z - zq < (st - sp0) * 0.35 + z0 * 0.06) { vec4 h4 = texture(uSC, sp2 / uVp); if (h4.a < 0.25) break;\n'
+      + '     float ed = min(min(sp2.x, uVp.x - 1.0 - sp2.x), min(sp2.y, uVp.y - 1.0 - sp2.y)) / 40.0; hit = min(1.0, ed) * clamp(float(24 - k2) / 6.0, 0.0, 1.0); hc = h4.rgb / max(h4.a, 1e-3); break; } } sp0 = st; }\n'
+      + ' vec3 lg = vec3(0.0); for (int li = 0; li < 8; li++) { if (li >= uLn) break; vec4 a = uLq[li * 2], b2 = uLq[li * 2 + 1]; vec3 dl3 = a.xyz - P0; float dd = dot(dl3, dl3); if (dd > a.w || dd < 1e-8) continue; float s2 = dot(rr, dl3) / sqrt(dd); if (s2 <= 0.0) continue; float kk = 1.0 - dd / a.w; lg += b2.rgb * (pow(s2, 900.0) * 90.0 + pow(s2, 90.0) * 0.9) * kk * kk / (1.0 + dd * 0.05); }\n'
+      + ' if (sg < 0.0) { vec3 Rm = min(vec3(20.0), Rc * 0.5 * (1.0 - hit) + hc * hit + spc + lg); if (sg < -1.5 && uMRo > 0.5) Rm = texture(uMR, uv).rgb + spc + lg; vec4 s0 = texture(uSC, uv); o = vec4(min(vec3(1.0), mix(s0.rgb / max(s0.a, 1e-3), B.rgb * Rm, a0)), 1.0); return; }\n'
+      + ' Rc = min(vec3(20.0), (Rc * (1.0 - hit) + hc * hit) * 0.7 + S.rgb * 0.3 + spc + lg);\n'
+      + ' float tr = max(uTr, 0.02), sk = 0.15 + 0.85 * (1.0 - tr), sa = sg * 0.125 / tr, T = exp(-sa * th), mx = max(B.r, max(B.g, B.b)); vec3 h = mx > 1e-4 ? B.rgb / mx : vec3(1.0); vec3 Tc = exp(-sa * th * (0.4 + 1.2 * (1.0 - h))); vec3 R = Rc;\n'
+      + ' float oa = (1.0 - F) * (bg.a * T + (1.0 - T) * sk) + F; o = vec4(min(vec3(oa), (1.0 - F) * (bg.rgb * Tc + B.rgb * (1.0 - T) * sk) + F * R), oa); }\n';
+    rt.pf = mk(VS, FSF); rt.pt = mk(VS, FST); rt.pc = mk(VSQ, FSC);
+    if (!rt.pf || !rt.pt || !rt.pc) return 0;
+    rt.uf = { vp: gl.getUniformLocation(rt.pf, 'uVp'), pj: gl.getUniformLocation(rt.pf, 'uPj') }; rt.ut = { vp: gl.getUniformLocation(rt.pt, 'uVp'), pj: gl.getUniformLocation(rt.pt, 'uPj') };
+    rt.uc = {}; for (const n of ['uVp', 'uAB', 'uF', 'uTr', 'uUp', 'uLc', 'uSk', 'uGr', 'uLn', 'uLq', 'uMRo']) rt.uc[n] = gl.getUniformLocation(rt.pc, n);
+    gl.useProgram(rt.pt); gl.uniform1i(gl.getUniformLocation(rt.pt, 'uSD'), 4);
+    gl.useProgram(rt.pc); ['uSC', 'uSD', 'uTH', 'uFN', 'uFC', 'uFB'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(rt.pc, n), 4 + i)); gl.uniform1i(gl.getUniformLocation(rt.pc, 'uMR'), 10); gl.useProgram(prog);
+    rt.vb = gl.createBuffer(); rt.vao = gl.createVertexArray(); gl.bindVertexArray(rt.vao); gl.bindBuffer(gl.ARRAY_BUFFER, rt.vb);
+    const A = (l, n, t, nm, o) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, t, nm, 40, o); };
+    A(0, 3, gl.FLOAT, false, 0); A(1, 4, gl.UNSIGNED_BYTE, true, 12); A(2, 4, gl.FLOAT, false, 16); A(3, 4, gl.UNSIGNED_BYTE, true, 32); A(4, 1, gl.FLOAT, false, 36);
+    rt.qb = gl.createBuffer(); rt.qvao = gl.createVertexArray(); gl.bindVertexArray(rt.qvao); gl.bindBuffer(gl.ARRAY_BUFFER, rt.qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    rt.fbS = gl.createFramebuffer(); rt.fbF = gl.createFramebuffer(); rt.fbT = gl.createFramebuffer(); rt.t = {};
+    rt.ok = 1; return 1;
+  }
+  function rtSize(w, h) {
+    if (rt.w === w && rt.h === h) return true;
+    const T = (k, ifm, fm, ty) => { if (rt.t[k]) gl.deleteTexture(rt.t[k]); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, ifm, w, h, 0, fm, ty, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); rt.t[k] = t; };
+    gl.activeTexture(gl.TEXTURE4);
+    T('SC', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); T('SD', gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); T('FN', gl.RGBA32F, gl.RGBA, gl.FLOAT); T('FC', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); T('FB', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    T('FD', gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); if (rt.f32) T('TH', gl.RGBA32F, gl.RGBA, gl.FLOAT); else T('TH', gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
+    gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+    const F = (fb, cs, d) => { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); cs.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, d, 0); return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; };
+    const ok = F(rt.fbS, [rt.t.SC], rt.t.SD) && F(rt.fbF, [rt.t.FN, rt.t.FC, rt.t.FB], rt.t.FD) && F(rt.fbT, [rt.t.TH], null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!ok) { console.warn('사실적 투명: 판을 만들지 못해 보통 반투명으로 그립니다'); rt.ok = 0; return false; }
+    rt.w = w; rt.h = h; return true;
+  }
+  function g3RtFront(vp, nf, nb, up) {   // 1 = 이 프레임은 투명체를 따로 (장면 판에 그리기 시작)
+    flush(); if (!rtInit()) return 0;
+    const F = new Float32Array(memOf().buffer, up, 364), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; if (!rtSize(w, h)) return 0;
+    gl.bindVertexArray(rt.vao); gl.bindBuffer(gl.ARRAY_BUFFER, rt.vb); gl.bufferData(gl.ARRAY_BUFFER, u8().subarray(vp, vp + (nf + nb) * 40), gl.STREAM_DRAW);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbF); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]); gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);
+    gl.useProgram(rt.pf); gl.uniform2f(rt.uf.vp, F[0] || w, F[1] || h); gl.uniform4f(rt.uf.pj, F[2], F[3], 1, 1); if (nf) gl.drawArrays(gl.TRIANGLES, 0, nf);
+    // 장면 판: 투명하게 비움 → 붙박이 · 흘려 보내는 3D 가 여기에 (알파 = 미리 곱한 꼴) · 합성할 때 원래 화면 (배경 · 2D) 위에 얹음
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbS); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, rt.t.FN); gl.activeTexture(gl.TEXTURE0);
+    rt.active = true; rt.nf = nf; rt.nb = nb; rt.mro = F[362]; rt.F = F.slice(0, 4); rt.tr = F[76]; rt.rf = F.slice(280, 292); rt.lt = F.slice(296, 361); return 1;
+  }
+  function g3RtComp() {   // 두께 → 화면에 합성 (깊이도 장면 깊이로)
+    const w = rt.w, h = rt.h, F = rt.F;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbT); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, rt.t.SD);
+    gl.useProgram(rt.pt); gl.uniform2f(rt.ut.vp, F[0] || w, F[1] || h); gl.uniform4f(rt.ut.pj, F[2], F[3], 1, 1); gl.bindVertexArray(rt.vao); gl.drawArrays(gl.TRIANGLES, 0, rt.nf + rt.nb);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+    ['SC', 'SD', 'TH', 'FN', 'FC', 'FB'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE4 + i); gl.bindTexture(gl.TEXTURE_2D, rt.t[k]); });
+    gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, rt.mro > 0.5 && mr.tc ? mr.tc : null); gl.activeTexture(gl.TEXTURE0);   // (0.10.2) 평면 거울 그림
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
+    gl.useProgram(rt.pc); gl.uniform1f(rt.uc.uMRo, rt.mro > 0.5 && mr.tc ? 1 : 0); gl.uniform2f(rt.uc.uVp, w, h); gl.uniform2f(rt.uc.uAB, F[2], F[3]); gl.uniform1f(rt.uc.uF, rt.f3); gl.uniform1f(rt.uc.uTr, rt.tr > 0 || rt.tr === 0 ? rt.tr : 1); const rf = rt.rf; gl.uniform3f(rt.uc.uUp, rf[0], rf[1], rf[2]); gl.uniform3f(rt.uc.uLc, rf[3], rf[4], rf[5]); gl.uniform3f(rt.uc.uSk, rf[6], rf[7], rf[8]); gl.uniform3f(rt.uc.uGr, rf[9], rf[10], rf[11]); { const lt = rt.lt, nl = lt[0] | 0, L4 = new Float32Array(64); for (let i = 0; i < nl; i++) { const b = 1 + i * 8; L4[i * 8] = lt[b]; L4[i * 8 + 1] = lt[b + 1]; L4[i * 8 + 2] = lt[b + 2]; L4[i * 8 + 3] = lt[b + 6]; L4[i * 8 + 4] = lt[b + 3]; L4[i * 8 + 5] = lt[b + 4]; L4[i * 8 + 6] = lt[b + 5]; } gl.uniform1i(rt.uc.uLn, nl); if (nl) gl.uniform4fv(rt.uc.uLq, L4.subarray(0, nl * 8)); } gl.bindVertexArray(rt.qvao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (let i = 4; i < 11; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, rt.t.FN); gl.activeTexture(gl.TEXTURE0);
+    rt.active = false;
+  }
+  // (0.10.2) 평면 반사: 거울 건너편 카메라로 그리는 동안 이 판에 (색 · 깊이) — 합성에서 거울 화소가 그대로 가져감
+  const mr = { fb: null, tc: null, td: null, w: 0, h: 0 };
+  function g3Mir(on, r, g, b) {
+    flush();
+    if (!on) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); return 1; }
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    if (!mr.fb) { mr.fb = gl.createFramebuffer(); mr.tc = gl.createTexture(); mr.td = gl.createTexture(); }
+    if (mr.w !== w || mr.h !== h) {
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, mr.tc); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindTexture(gl.TEXTURE_2D, mr.td); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, mr.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, mr.tc, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, mr.td, 0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); mr.fb = null; mr.tc = null; return 0; }
+      mr.w = w; mr.h = h; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, mr.fb); gl.viewport(0, 0, w, h); gl.clearColor(r / 255, g / 255, b / 255, 1); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    return 1;
+  }
   function g3Draw(vbp, nvx, bp, nb, up) {
     flush(); if (!g3Init()) return;
-    const m = u8(), F = new Float32Array(memOf().buffer, up, 64), B = new Int32Array(memOf().buffer, bp, nb * 4), U = g3.U;
+    const m = u8(), F = new Float32Array(memOf().buffer, up, 80), B = new Int32Array(memOf().buffer, bp, nb * 4), U = g3.U;
     const w = F[0] || W, h = F[1] || H;
     gl.useProgram(g3.prog); gl.bindVertexArray(g3.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g3.vb); gl.bufferData(gl.ARRAY_BUFFER, m.subarray(vbp, vbp + nvx * 40), gl.STREAM_DRAW);
     gl.viewport(0, 0, w, h); gl.uniform2f(U.uVp, w, h); gl.uniform4f(U.uPj, F[2], F[3], 1, 1); gl.uniform1f(U.uLb, 0.0);
     const nw = F[4] | 0; gl.uniform1i(U.uWn, nw); gl.uniform1i(U.uWu, F[5] | 0); gl.uniform3f(U.uEye, F[6], F[7], F[8]);
     if (nw) { gl.uniform4fv(U.uWb, F.subarray(12, 28)); gl.uniform4fv(U.uWl, F.subarray(28, 44)); gl.uniform3fv(U.uWc, F.subarray(44, 56)); }
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    const rtOn = rt.active; rt.f3 = F[65];
+    for (let pass = 0; pass < (rtOn ? 2 : 1); pass++) {
+    if (pass) { g3RtComp(); gl.useProgram(g3.prog); gl.bindVertexArray(g3.vao); gl.viewport(0, 0, w, h); gl.uniform2f(U.uRtV, w, h); }
+    else gl.uniform2f(U.uRtV, w, h);
     let bound = -1;
     for (let i = 0; i < nb; i++) {
       const first = B[i * 4], cnt = B[i * 4 + 1], tid = B[i * 4 + 2], fl = B[i * 4 + 3];
-      if (fl & 8) { gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); }
+      if (pass && !(fl & 512)) continue;   // 합성 뒤에는 투명체 앞의 반투명만
+      if ((fl & 8) && !pass) { gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); }
       gl.depthMask(!!(fl & 1));
       if (fl & 4) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 4); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       const t = tid > 0 ? texs[tid] : null;
@@ -388,8 +534,11 @@ function makeGfx(io, memOf, cstr, alloc) {
         gl.uniform2f(U.uTz, ti.w, ti.h);
       }
       gl.uniform1i(U.uTex, t ? ((fl & 2) ? 2 : 1) : 0); gl.uniform1f(U.uDf, (((fl >> 4) & 31) - 16) / 16);   // (0.10.1) LOD 디더 전환
+      gl.uniform1i(U.uRtM, (fl & 512) ? (pass ? 2 : 1) : 0);
       gl.drawArrays(gl.TRIANGLES, first, cnt);
     }
+    }
+    gl.uniform1i(U.uRtM, 0);
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.uniform1f(U.uDf, 0);
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H);
   }
@@ -493,6 +642,9 @@ function makeGfx(io, memOf, cstr, alloc) {
     rbuf(old, p, n) { return gl ? g3Buf(old, p, n) : 0; },
     rdel(id) { if (gl && g3.rb[id]) { gl.deleteBuffer(g3.rb[id]); g3.rb[id] = null; } },
     gl3r(ip, n, up) { if (gl) g3Ret(ip, n, up); },
+    gl3t(vp, nf, nb, up) { return gl ? g3RtFront(vp, nf, nb, up) : 0; },
+    mir(on, r, g, b) { return gl && g3.v2 ? g3Mir(on, r, g, b) : 0; },
+    gl3i(ip, n) { if (gl && g3Init() && g3.p2) { if (!g3.impb) g3.impb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, g3.impb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(memOf().buffer, ip, n * 6), gl.STREAM_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, vb); } },   // (0.10.1) 먼 나무 인스턴스 (6 float)
     clear(r, g, b, a) { if (!gl) return; nv = ni = 0; gl.viewport(0, 0, W, H); gl.clearColor(r / 255, g / 255, b / 255, a / 255); gl.clear(gl.COLOR_BUFFER_BIT); },
     geom(tex, vp, n, ip, k, mr, mg, mb, ma) {
       if (!gl) return;
@@ -513,6 +665,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     },
     present() { flush(); },
     msg(t, m) { const text = cstr(m); if (io.onMessage) io.onMessage(cstr(t), text); else if (typeof alert !== 'undefined') alert(text); },
+    full(on) { try { if (!doc) return; if (on) { const el = cv || doc.documentElement; if (!doc.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {}); } else if (doc.fullscreenElement && doc.exitFullscreen) doc.exitFullscreen().catch(() => {}); } catch (e) {} },   // (0.10.1) dis.setFullscreen
     url(u) { const s = cstr(u); if (io.onUrl) io.onUrl(s); else if (typeof window !== 'undefined') try { window.open(s, '_blank', 'noopener'); } catch (e) {} },
     now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); },
     // 소리: C 의 섞기 (audio.c 의 mix) 를 WebAudio 가 1024 프레임마다 부름 · 브라우저는 사용자가 누르기 전에는 소리를 막으므로 첫 입력에 resume

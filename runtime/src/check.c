@@ -52,7 +52,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 typedef struct { const char *name; int n; int p[6]; } Spec;
 enum { I_ = TY_INT, F_ = TY_FLOAT, S_ = TY_STRING, B_ = TY_BIT, M12 = TY_MAT12, M13 = TY_MAT13, CP = TY_COMPOUND, C_ = TY_COLOR, L_ = TY_LIST, A_ = TY_ANY, J_ = TY_JSON };
 static const Spec DIS_FUNCS[] = {
-    {"waitF",1,{I_}},{"setDisplay",0},{"setDisplayColor",1,{S_}},{"setVsync",1,{B_}},{"setFont",1,{S_}},{"setupObject",0},
+    {"waitF",1,{I_}},{"setDisplay",0},{"setDisplayColor",1,{S_}},{"setVsync",1,{B_}},{"setFullscreen",1,{B_}},{"setFont",1,{S_}},{"setupObject",0},
     {"setObject",4,{M12,S_,M12,C_}},{"setObjScale",2,{S_,M12}},{"setObjPos",2,{S_,M12}},
     {"getVar",2,{S_,S_}},{"moveObj",1,{S_}},{"moveEase",3,{S_,M12,I_}},
     {"setText",6,{M12,S_,S_,F_,B_,C_}},{"nudgeObj",4,{S_,M12,F_,F_}},{"setTextNudge",2,{S_,S_}},{"setObjNudge",2,{S_,S_}},
@@ -404,7 +404,7 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};
 static const Spec RWIND2 = {"setWind",6,{M12,M12,M12,F_,I_,B_}}, RWIND3 = {"setWind",6,{M13,M13,M13,F_,I_,B_}};   /* 구역 바람: 지점1, 지점2, 방향, 강도, 지속 ms, 통과 */   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
-static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{NULL}};   /* optix (0.10.1) */
+static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{"setPixeLight",1,{B_}},{"setRealTransp",2,{S_,B_}},{"setRealTransRate",1,{F_}},{"setObjMetal",3,{S_,F_,C_}},{NULL}};   /* optix (0.10.1) */
 static const Spec OPX_SPOT = {"setLight",5,{M13,F_,C_,A_,F_}};
 static const Spec TRA_FUNCS[] = {{"setTerrainLimit",1,{I_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
     {"raise",4,{S_,M12,F_,F_}},{"flatten",4,{S_,M12,F_,F_}},{"smooth",4,{S_,M12,F_,F_}},{"setHeight",3,{S_,M12,F_}},
@@ -1890,6 +1890,12 @@ static Module *loadTask(const char *path) {
             if (mod->nbelong < 16) { mod->belong[mod->nbelong].scene = scene; mod->belong[mod->nbelong].id = jb_in(id); mod->nbelong++; }
         }
     }
+    {   /* (0.10.2) run belongObj("id") { } — 이 run 하나만 귀속 (scene 2) · 파일 전체 귀속 (dis.BelongObj) 과 함께 쓰지 않음 */
+        int fileB = 0; for (int q = 0; q < mod->nbelong; q++) if (mod->belong[q].scene == 0) fileB = 1;
+        for (int i = 0; i < mod->ast.n; i++) { Node *r = mod->ast.v[i]; if (r->k != N_RUN || !r->str) continue;
+            if (fileB) jb_fail(path, r->line, "이 파일은 dis.BelongObj 로 파일 전체가 귀속되어 있어 run belongObj 를 함께 쓸 수 없습니다 — 둘 중 하나만 쓰세요");
+            if (mod->nbelong < 16) { mod->belong[mod->nbelong].scene = 2; mod->belong[mod->nbelong].id = jb_in(r->str); mod->nbelong++; } }
+    }
     for (int i = 0; i < mod->ast.n; i++) {   /* jaw.extends("부모.jb"); — run{ } 맨 위 · 파일마다 하나 (자리가 틀리면 검사에서 알림) */
         Node *r = mod->ast.v[i]; if (r->k != N_RUN || !r->body.n) continue;
         for (int q = 1; q < r->body.n; q++) { Node *x = r->body.v[q]; if (x->k == N_CALL && x->lib && !strcmp(x->name, "extends") && mod_use(mod, x->lib) && !strcmp(mod_use(mod, x->lib), "jawbreaker"))
@@ -2117,10 +2123,10 @@ void jb_build(void) {
     for (int i = 0; i < P.ntasks; i++) {
         Module *m = P.tasks[i]; bd[i].file = m->file;
         for (int q = 0; q < m->nbelong; q++) {
-            if (m->belong[q].scene) { belongAdd(&P.sceneBelongs, &P.nsceneBelongs, m->belong[q].id, m->file); m->sceneBound = 1; continue; }
+            if (m->belong[q].scene == 1) { belongAdd(&P.sceneBelongs, &P.nsceneBelongs, m->belong[q].id, m->file); m->sceneBound = 1; continue; }
             int dup = 0; for (int k = 0; k < bd[i].n; k++) if (!strcmp(bd[i].ids[k], m->belong[q].id)) dup = 1;
             if (!dup && bd[i].n < 16) bd[i].ids[bd[i].n++] = m->belong[q].id;
-            if (!strcmp(m->file, P.main)) continue;
+            if (!strcmp(m->file, P.main) && m->belong[q].scene != 2) continue;   /* (0.10.2) run belongObj 는 처음 파일에서도 오브젝트마다 */
             belongAdd(&P.belongs, &P.nbelongs, m->belong[q].id, m->file);
         }
     }

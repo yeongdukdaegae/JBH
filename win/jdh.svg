@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <!-- JawBreaker Dev. 아이콘 (사용자 손그림을 벡터로 옮김 · 0.10.1) -->
-  <circle cx="128" cy="128" r="116.5" fill="none" stroke="#153b9d" stroke-width="12"/>
-  <circle cx="128" cy="128" r="104" fill="none" stroke="#133488" stroke-width="13"/>
-  <circle cx="128" cy="128" r="91.5" fill="none" stroke="#0e2b78" stroke-width="12"/>
-  <circle cx="188.2" cy="42.9" r="20" fill="#0a2a70"/>
-  <circle cx="188.2" cy="42.9" r="18.2" fill="#ffffff"/>
+  <!-- JawBreaker Dev. 아이콘 (사용자 그림을 벡터로 옮김 · 0.10.2 · 검은 바탕) -->
+  <rect x="0" y="0" width="256" height="256" fill="#000000"/>
+  <circle cx="128" cy="128" r="109.3" fill="none" stroke="#255ff5" stroke-width="9.4"/>
+  <circle cx="128" cy="128" r="98.3" fill="none" stroke="#2152d3" stroke-width="12.9"/>
+  <circle cx="128" cy="128" r="85.8" fill="none" stroke="#1138a1" stroke-width="12.3"/>
+  <circle cx="185" cy="48.2" r="16.9" fill="#ffffff"/>
 </svg>

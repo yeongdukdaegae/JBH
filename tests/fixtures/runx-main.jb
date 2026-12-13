@@ -1,0 +1,27 @@
+// (0.10.2) run 수식어 겹쳐 쓰기 (call · setCore · belongObj · setVirtualCore) · run 전용 함수 (var private func) · run belongObj = 이 run 만 오브젝트마다 (뗄 수 없음 · 다시 만들면 처음부터)
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+var int call hits = 0;
+run call ai setCore(0) belongObj("hero") setVirtualCore(0) {
+    var private func int dbl(int x){ returnVal(x * 2); }
+    var private func say(string s){ print("[" + s + "]"); }
+    var int call life = dbl(5);
+    hits = hits + 1;
+    say("hero x " + obj.Xpos + " life " + life + " hits " + hits);
+    loop{ jaw.wait(50); }
+}
+run {
+    var private func int dbl(int x){ returnVal(x * 3); }
+    dis.setDisplay();
+    dis.setupObject();
+    print("main dbl " + dbl(2));
+    dis.setObject([10, 0], "hero", [10, 10], "#ffffff");
+    jaw.wait(300);
+    print("state " + jaw.runState("ai.hero"));
+    dis.removeObj("hero");
+    jaw.wait(100);
+    dis.setObject([40, 0], "hero", [10, 10], "#ffffff");
+    jaw.wait(300);
+    print("main hits " + hits + " life " + obj.hero.life);
+    jaw.terminate();
+}

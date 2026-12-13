@@ -1,0 +1,6 @@
+{
+  "OPT_ON": "Show status on Discord (Discord RPC)",
+  "OPT_FILE": "Show the file name on Discord",
+  "OPT_PROJECT": "Show the project name on Discord",
+  "CARD_IDLE": "Idle"
+}
