@@ -102,7 +102,7 @@ def main():
     def step(cmds, cond, msg):
         n = len(fk.acts()); send(*cmds); ok = wait(lambda: len(fk.acts()) > n and cond(fk.acts()[-1][0]['args']['activity']), 8); check(ok, msg)
     step(['file /work/MyGame/notes.xyz'], lambda a: a['assets']['large_image'] == 'jaw' and a['details'] == 'Editing notes.xyz', '목록에 없는 확장자 → jaw 아이콘')
-    step(['file /work/MyGame/tool.py'], lambda a: a['assets']['large_image'] == 'py' and a['assets']['large_text'] == 'Python', '.py → py · Python')
+    step(['file /work/MyGame/tool.py'], lambda a: a['assets']['large_image'] == 'jaw' and a['assets']['large_text'] == 'Python', '.py → jaw 그림 · 이름 Python')
     step(['opt discord.file 0'], lambda a: a['details'] == 'Editing a Python file', '파일 이름 숨김 → Editing a Python file')
     step(['opt discord.project 0'], lambda a: a['state'] == 'In a project', '프로젝트 이름 숨김 → In a project')
     step(['opt discord.file 1', 'opt discord.project 1', 'run'], lambda a: a['details'] == 'Running MyGame', '실행 중 → Running MyGame')

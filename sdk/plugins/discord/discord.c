@@ -56,13 +56,13 @@ static unsigned long myPid(void) { return (unsigned long)getpid(); }
 static char PROJ[512]; static long long PROJ_T; static int RUNNING;
 static const char *baseOf(const char *p) { const char *b = p; for (const char *q = p; *q; q++) if (*q == '/' || *q == '\\') b = q + 1; return b; }
 typedef struct { const char *ext, *key, *name; } Lang;
-static const Lang LANGS[] = {   /* 확장자 → 포털에 올린 그림 키 · 마우스를 올리면 보일 언어 이름 */
+static const Lang LANGS[] = {   /* 확장자 → 포털에 올린 그림 키 · 마우스를 올리면 보일 언어 이름 (그림이 없는 언어 = jaw 그림 · 이름은 그 언어) */
     {".jb", "jb", "Jawbreaker"}, {".jbl", "jb", "Jawbreaker"}, {".jbs", "jbs", "Jawbreaker"},
     {".c", "c", "C"}, {".h", "c", "C"},
     {".cpp", "cpp", "C++"}, {".hpp", "cpp", "C++"}, {".cc", "cpp", "C++"}, {".cxx", "cpp", "C++"}, {".hh", "cpp", "C++"},
-    {".py", "py", "Python"}, {".js", "js", "JavaScript"}, {".mjs", "js", "JavaScript"}, {".ts", "ts", "TypeScript"},
-    {".json", "json", "JSON"}, {".md", "md", "Markdown"}, {".txt", "txt", "Text"}, {".bat", "bat", "Batch"}, {".cmd", "bat", "Batch"},
-    {".cs", "cs", "C#"}, {".php", "php", "PHP"}, {".html", "html", "HTML"}, {".css", "css", "CSS"}, {NULL, NULL, NULL}};
+    {".py", "jaw", "Python"}, {".js", "jaw", "JavaScript"}, {".mjs", "jaw", "JavaScript"}, {".ts", "jaw", "TypeScript"},
+    {".json", "jaw", "JSON"}, {".md", "jaw", "Markdown"}, {".txt", "jaw", "Text"}, {".bat", "jaw", "Batch"}, {".cmd", "jaw", "Batch"},
+    {".cs", "jaw", "C#"}, {".php", "jaw", "PHP"}, {".html", "jaw", "HTML"}, {".css", "jaw", "CSS"}, {NULL, NULL, NULL}};
 static const Lang *langOf(const char *file) {
     const char *b = baseOf(file), *dot = strrchr(b, '.'); if (!dot) return NULL;
     char e[16]; size_t n = strlen(dot); if (n >= sizeof e) return NULL;
