@@ -4776,8 +4776,7 @@ static void flhMesh(Flu *F) {   /* height · visual 그림: 날고 있는 물방
         }
     }
     for (int c = 0; c < nvx; c++) if (Y[c] < mn) Y[c] = mn;
-    Obj *rto_ = obj_get(F->id); int rtr_ = rto_ && rto_->m3 && rto_->m3->rtr;   /* (0.10.2 · 사용자: 「기둥 위치가 이상」) 사실적 투명이면 물속 물줄기가 수면 아래 기둥으로 비쳐 보였음 → 잘라 냄 (물에 합쳐짐) */
-    if (F->emode == FM_HEIGHT && (F->clar <= 0 || rtr_) && !getenv("JDH_NOSTREAMCLIP")) {   /* 비치는 물 (setClarity) 이면 물속 물줄기도 보임 */   /* (0.10.2 · 「물 닿기 전 뭉쳐지는 게 그럼」) 물줄기 · 물방울 겉면 중 수면 아래 (물속) 삼각형은 버림 — 깊이 버퍼 없는 기본 그리기에서 물속 끝 (둥근 머리) 이 수면 위에 덧그려져 혹처럼 보였음 */
+    if (F->emode == FM_HEIGHT && F->clar <= 0 && !getenv("JDH_NOSTREAMCLIP")) {   /* (0.10.2 · 사용자: 「물은 왼쪽이 자연스러워」) 사실적 투명에서도 물속 물줄기를 남김 (잘라 낸 판 991dd6f 되돌림) */   /* 비치는 물 (setClarity) 이면 물속 물줄기도 보임 */   /* (0.10.2 · 「물 닿기 전 뭉쳐지는 게 그럼」) 물줄기 · 물방울 겉면 중 수면 아래 (물속) 삼각형은 버림 — 깊이 버퍼 없는 기본 그리기에서 물속 끝 (둥근 머리) 이 수면 위에 덧그려져 혹처럼 보였음 */
         int w = 0; Part3 *pt = &md->p[0];
         for (int k = 0; k < nt; k++) { double (*v)[3] = md->v + (long)k * 3; int below = 1;
             for (int q = 0; q < 3 && below; q++) { double x = v[q][0] + F->P[0], y = v[q][1] + F->P[1], z = v[q][2] + F->P[2];

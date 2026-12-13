@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Realistic transparency surface reflection: follows the reflected direction through the on-screen scene (screen-space reflection), else sky · ground · horizon light + sun glint — software · GL · HTML
 · opx.setRealTransRate(0 ~ 1): how see-through realistic transparency is (less for honey · 0.12 in the water example) · opx.setObjMetal("id", rate, colour): metal reflecting the surroundings + glint
 · opx.setRealTransp("id", bit): realistic transparent objects — colour-wise absorption by thickness · scattering · refraction · Fresnel reflection · no boundaries or joint colour inside one body (fluid) (clear like glass · software drawing + GPU drawing glm.setGL + HTML · on in the water example)
 · Software depth buffer (without GLManager): 3D is now rasterised on the CPU with a per-pixel depth test — fixes walls, shorelines and dam faces that broke up because far-to-near painting got the order wrong (perspective-correct · bilinear textures · split across worker threads · JDH_NODEPTH=1 = old way)
