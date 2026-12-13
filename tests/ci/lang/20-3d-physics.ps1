@@ -101,7 +101,7 @@ foreach ($e in @('wak5 old back 1 clay dent 1 goo flat 1', 'wak5 rock 1 sb 1 pie
 dist\bin\jdh.exe new project FluGame > $null; Copy-Item tests\fixtures\flu-main.jb FluGame\main.jb -Force; Copy-Item tests\fixtures\flu-bad.jb, tests\fixtures\flu-bad2.jb FluGame\ -Force
 $fo = cmd /c "dist\bin\jdh.exe run FluGame < NUL 2>&1"; $fo
 foreach ($e in @('flu count 1280', 'flu float 1 sink 1', 'flu pour 1 stop 1 none 0', 'flu bad 11', 'flu ok')) { if ($fo -notcontains $e) { Write-Host "✖ 없음 (Fluwery): $e"; $bad++ } }
-if (@($fo | Where-Object { "$_" -like '입자 간격은 0.03 ~ 1*' }).Count -lt 1 -or @($fo | Where-Object { "$_" -like "액체 'nope'*" }).Count -lt 1) { Write-Host '✖ Fluwery 오류 줄이 없습니다'; $bad++ }
+if (@($fo | Where-Object { "$_" -like '입자 간격은 0.01 ~ 1*' }).Count -lt 1 -or @($fo | Where-Object { "$_" -like "액체 'nope'*" }).Count -lt 1) { Write-Host '✖ Fluwery 오류 줄이 없습니다'; $bad++ }
 dist\bin\jdh.exe new project FluMode > $null; Copy-Item tests\fixtures\flu-mode-main.jb FluMode\main.jb -Force
 $fm = cmd /c "dist\bin\jdh.exe run FluMode < NUL 2>&1"; $fm
 foreach ($e in @('flm count 1280 particle', 'flm float 1 sink 1', 'flm pour 1 stop 1 none 0', 'flm hmode height 792', 'flm height float 1 sink 1 wave 1', 'flm hpour 1 stop 1', 'flm visual visual still 1 1', 'flm auto 1 keep 1 1', 'flm ok')) { if ($fm -notcontains $e) { Write-Host "✖ 없음 (Fluwery 방식): $e"; $bad++ } }
