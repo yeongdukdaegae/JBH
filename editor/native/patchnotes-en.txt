@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Fluwery stream (height · visual): a straight, smooth column from the tap to the surface like a real faucet stream — it narrows as it falls by continuity (cross-section × speed = pour rate) · drawn along the particle chain so it bends with it · the underwater end is not drawn (was a jelly-like lumpy blob of particles · JDH_OLDSTREAM=1)
 · Fluwery: a stream entering the water no longer merges at the surface — it plunges, is slowed by the surrounding water, spreads sideways and becomes water at that depth (its momentum pushes the surface and makes foam on entry) — it used to clump on the surface
 · Fluwery water shape: no mound under the stream (volume goes to the whole pool · the impact pushes a dip) and the underwater part of the stream is not drawn — the stream end looked like a round blob just above the surface · surface vertex normals follow the wave slope · foam (from falling water, splashes and breaking waves, drifts with the flow and pops) · reflectance per liquid name (water 2 % · oil 4 % · mercury = metallic mirror)
 · run modifiers between run and { in any order, several at once (call · setCore / setMultiCore · setVirtualCore · belongObj)
