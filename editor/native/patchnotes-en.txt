@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Flat metal (reflectivity 0.5 or more) = a real mirror: the scene is drawn once more from the camera mirrored behind it and shown as is — including the back of objects and things off screen (default drawing · GL · HTML · the largest visible mirror only · 3D is drawn twice meanwhile · JDH_NOMIRROR=1 turns it off) · curved metal keeps screen-space reflection
 · Example mirror: a mirror-polished metal plate (reflectivity 1) in a dark room reflects the objects and the bulb · arrow keys · W S move the bulb · Q E turn the plate (GL) · the fluwery example now draws with GL
 · Metal (opx.setObjMetal) reflects per pixel — like a mirror that follows the scene on screen (default drawing · GL · HTML) · reflectivity 0.9 – 1 gives small, sharp light glints · screen-space reflection now narrows down the hit point so objects are no longer stretched or reflected twice
 · Dev. live syntax check: when something missing shows up only on the next line (e.g. a blank line after var int call) the red line goes on the earlier line · fixed a red background left on text typed after fixing an error · the editor caret and selection stay after Alt+Tab
