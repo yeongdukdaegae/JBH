@@ -1,5 +1,6 @@
 0.10.2
 Added
+· File icons: .jb · .jbl (blue J) · .jbs (green J) · .c · .h (yellow C) · .cpp · .hpp (yellow C with ++) — shown when JawBreaker Dev. is chosen as the default app in "Open with" (installer · images in win/icons · square versions too)
 · Example damascus: a Damascus steel knife — steel reflection at reflectivity 0.5 over a wavy pattern image · the flat blade reflects a softbox behind the camera as a bright band (GL) · textured metal now mixes its reflection over the texture (default drawing · GL · HTML)
 · Flat metal (reflectivity 0.5 or more) = a real mirror: the scene is drawn once more from the camera mirrored behind it and shown as is — including the back of objects and things off screen (default drawing · GL · HTML · the largest visible mirror only · 3D is drawn twice meanwhile · JDH_NOMIRROR=1 turns it off) · curved metal keeps screen-space reflection
 · Example mirror: a mirror-polished metal plate (reflectivity 1) in a dark room reflects the objects and the bulb · arrow keys · W S move the bulb · Q E turn the plate (GL) · the fluwery example now draws with GL

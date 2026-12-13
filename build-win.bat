@@ -19,6 +19,8 @@ rem PortBreaker.exe — jdh 없이 따로 받는 포트 포워딩 도구 (jdh po
 %CC% -O2 -static -Wall -DPB_STANDALONE -o dist\bin\PortBreaker.exe src\jdh.c runtime\src\upnp.c build\app.res.o -lshell32 -lwinhttp -lncrypt -lws2_32 || exit /b 1
 %CC% -O2 -static -Wall -mwindows -o dist\bin\jbdev.exe src\jbdev.c build\app.res.o -lcomctl32 -lcomdlg32 -lshell32 -lole32 -lgdi32 -luser32 -ladvapi32 -lwinmm || exit /b 1
 xcopy /e /i /q /y editor\native\docs dist\editor\native\docs >nul || exit /b 1
+if not exist dist\bin\icons mkdir dist\bin\icons
+copy /y win\icons\*.ico dist\bin\icons\ >nul || exit /b 1
 copy /y editor\native\ac-*.txt dist\editor\native\ >nul || exit /b 1
 copy /y editor\native\patchnotes-*.txt dist\editor\native\ >nul || exit /b 1
 if not exist dist\sdk\html mkdir dist\sdk\html
