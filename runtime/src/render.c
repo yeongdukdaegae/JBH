@@ -2426,7 +2426,7 @@ static int rtGLInit(void) {
         " vec4 t4 = texture2D(uTH, uv); float th = t4.r; float op = floor(t4.g + 0.5); if (op > 0.0) th += op * zs; th = max(th, 0.0);\n"
         " vec2 nn = vec2(0.0); float k = 0.0; for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { vec4 q = texture2D(uFN, (px + vec2(float(dx), float(dy))) / uVp); if (q.z > 0.0 && abs(q.z - z0) < z0 * 0.05) { nn += q.xy; k += 1.0; } }\n"
         " nn /= max(k, 1.0); vec3 n = vec3(nn, -sqrt(max(0.0, 1.0 - dot(nn, nn)))); n = normalize(n);\n"
-        " vec3 v = vec3((px.x - uVp.x * 0.5) / uF, (px.y - uVp.y * 0.5) / uF, 1.0); float ct = abs(dot(n, v)) / length(v), e = 1.0 - ct, sch = 0.03 + 0.97 * e * e * e * e * e;\n"
+        " vec3 v = vec3((px.x - uVp.x * 0.5) / uF, (px.y - uVp.y * 0.5) / uF, 1.0); float ct = abs(dot(n, v)) / length(v), e = 1.0 - ct, sch = 0.05 + 0.95 * e * e * e * e * e;\n"
         " vec4 S = texture2D(uFC, uv), B = texture2D(uFB, uv); float sg = fn.w, a0 = B.a; float Fv = a0 < 0.999 ? max(0.0, (S.a - a0) / (1.0 - a0)) : 0.0, F = min(1.0, max(Fv, sch));\n"
         " float sh = 0.33 * min(th, 0.3 / max(sg, 1e-3)) * uF / z0; vec2 o = clamp(n.xy * sh, vec2(-48.0), vec2(48.0)); vec2 su = (px + o) / uVp; vec3 bg = texture2D(uSC, uv).rgb;\n"
         " if (su.x >= 0.0 && su.y >= 0.0 && su.x <= 1.0 && su.y <= 1.0 && lz(texture2D(uSD, su).r) > z0) bg = texture2D(uSC, su).rgb;\n"
@@ -3554,7 +3554,7 @@ static void rtReflU(float *o) {
     double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}; norm3(L); o[0] = (float)C3R[1]; o[1] = (float)C3U[1]; o[2] = (float)C3F[1];
     o[3] = (float)dot3(L, C3R); o[4] = (float)dot3(L, C3U); o[5] = (float)dot3(L, C3F);
     int br, bgg, bb; hexRGB(bgNow, &br, &bgg, &bb); float B3[3] = {(float)br, (float)bgg, (float)bb};
-    for (int c = 0; c < 3; c++) { o[6 + c] = fminf(1, (B3[c] * 1.15f + 45) / 255); o[9 + c] = (B3[c] * 0.55f + 36) / 255; }
+    for (int c = 0; c < 3; c++) { o[6 + c] = fminf(1, (B3[c] * 0.45f + 150) / 255); o[9 + c] = (B3[c] * 0.5f + 62) / 255; }   /* (0.10.2 · 사용자: 「사실적인 유체는 겉면 반사로 테두리가 보여야」) 어두운 배경에서도 밝은 하늘빛을 비춤 */
 }
 static void metalCol(const M3 *m, const double *P, const double *n, const double *base, double *out) {
     double v[3] = {P[0] - C3E[0], P[1] - C3E[1], P[2] - C3E[2]}; norm3(v); double d = dot3(v, n), r[3] = {v[0] - 2 * d * n[0], v[1] - 2 * d * n[1], v[2] - 2 * d * n[2]};
@@ -4396,7 +4396,7 @@ static void dbComp(void *cx, int i0, int i1) {
         }
         float nl = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); if (nl > 1e-6f) { n[0] /= nl; n[1] /= nl; n[2] /= nl; } else { n[0] = n[1] = 0; n[2] = -1; }
         float vx = ((x + 0.5f) / DB_SX - C3W / 2) / C3f, vy = -((y + 0.5f) / DB_SX - C3H / 2) / C3f, vl = sqrtf(vx * vx + vy * vy + 1);
-        float ct = fabsf(n[0] * vx + n[1] * vy + n[2]) / vl, k = 1 - ct, sch = 0.03f + 0.97f * k * k * k * k * k;
+        float ct = fabsf(n[0] * vx + n[1] * vy + n[2]) / vl, k = 1 - ct, sch = 0.05f + 0.95f * k * k * k * k * k;
         const unsigned char *S8 = (const unsigned char *)&RFc[q]; float S[3] = {S8[0] / 255.0f, S8[1] / 255.0f, S8[2] / 255.0f}, Av = S8[3] / 255.0f, a0 = RFa0[q] / 255.0f;
         float Fv = a0 < 0.999f ? fmaxf(0, (Av - a0) / (1 - a0)) : 0, F = fmaxf(Fv, sch); if (F > 1) F = 1;
         /* 굴절: 법선의 화면 쪽 성분 × 두께 (η 1.33) — 비켜 본 곳이 투명체 앞에 있으면 제자리 */
