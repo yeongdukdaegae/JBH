@@ -30,7 +30,7 @@ In MyGame
 | `jbs` | .jbs (프로젝트 파일) |
 | `c` | .c · .h |
 | `cpp` | .cpp · .hpp · .cc · .cxx · .hh |
-| `jaw` | 기본 (Jaw 로고 · 검은 바탕) — 목록에 없는 파일 · 탭 없음 · 프로젝트 없음 |
+| `jaw` | 기본 (Jaw 로고 · 검은 바탕) — .py · .js · .json 등 전용 그림이 없는 언어 (마우스를 올리면 그 언어 이름) · 목록에 없는 파일 · 탭 없음 · 프로젝트 없음 |
 
 `jb` · `jbs` · `c` · `cpp` 그림은 `win/icons/*-sq.svg` (정사각형 판) · `jaw` 는 `win/jdh.svg` 를 512 px 로 그린 것.
 
