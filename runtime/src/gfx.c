@@ -4131,16 +4131,19 @@ static void fluStreamOut(Flu *F, int *nt, double (*P)[4], int m) {   /* 점 m �
 static void fluStream(Flu *F, int *nt) {
     int n = F->n, m = 0; if (!F->v || !F->nn) return;
     static double (*P)[4]; static int cap; if (n + 2 > cap) { cap = n + 64; P = jb_realloc(P, sizeof(double) * 4 * cap); }
-    double q = F->sp * F->sp * F->sp, rate = F->rate > 1 ? F->rate : 140;
+    double q = F->sp * F->sp * F->sp, rate = F->rate > 1 ? F->rate : 140, v0 = sqrt(F->ev[0] * F->ev[0] + F->ev[1] * F->ev[1] + F->ev[2] * F->ev[2]); if (v0 < 0.3) v0 = 0.3;
+    double Rb = 0.8 * sqrt(rate * q / (M_PI * v0));   /* (0.10.2 · 사용자: 「또 고추처럼」) 굵기는 거의 고르게: 꼭지 바로 아래만 살짝 좁아지고 (최소 0.85 배) 그 아래는 같은 굵기 */
+    #define SRAD(vv) (Rb * fmax(0.85, sqrt(v0 / fmax(v0, (vv)))))
     for (int i = 0; i < n; i++) { if (!fluCoh(F, i)) continue; const double *x = &F->x[i * 3], *v = &F->v[i * 3]; double vv = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (vv < 0.05) vv = 0.05;
         if (m && hypot(hypot(x[0] - P[m - 1][0], x[1] - P[m - 1][1]), x[2] - P[m - 1][2]) > 0.25 + 0.2 * vv) { if (m >= 2) fluStreamOut(F, nt, P, m); m = 0; }   /* 끊긴 곳 (붓기를 멈췄다 다시) = 따로 */
-        P[m][0] = x[0]; P[m][1] = x[1]; P[m][2] = x[2]; P[m][3] = sqrt(rate * q / (M_PI * vv)); m++; }
+        P[m][0] = x[0]; P[m][1] = x[1]; P[m][2] = x[2]; P[m][3] = SRAD(vv); m++; }
     if (m >= 2) {   /* 아래 끝: 수면 아래로 조금 더 (불투명한 물이면 물속 몫은 잘림 · 끝 마개가 수면 위에 둥글게 보이지 않게) */
         double d[3] = {P[0][0] - P[1][0], P[0][1] - P[1][1], P[0][2] - P[1][2]}, l = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
         if (l > 1e-9) { memmove(P + 1, P, sizeof(double) * 4 * m); for (int a = 0; a < 3; a++) P[0][a] = P[1][a] + d[a] / l * 4 * F->sp; P[0][3] = P[1][3]; m++; } }
     if (F->pour && m) {   /* 꼭지 끝까지 */
         double L = sqrt(F->ev[0] * F->ev[0] + F->ev[1] * F->ev[1] + F->ev[2] * F->ev[2]); if (L < 1e-6) L = 1;
-        P[m][0] = F->ep[0]; P[m][1] = F->ep[1]; P[m][2] = F->ep[2]; P[m][3] = sqrt(rate * q / (M_PI * L)); m++; }
+        P[m][0] = F->ep[0]; P[m][1] = F->ep[1]; P[m][2] = F->ep[2]; P[m][3] = SRAD(L); m++; }
+    #undef SRAD
     if (m >= 2) fluStreamOut(F, nt, P, m);
 }
 typedef struct { Flu *F; double *lo, cs, Rs; int *N, Rc; double boost; const double *px; double tr2; } FluMx;
