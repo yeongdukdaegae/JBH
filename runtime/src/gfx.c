@@ -4533,6 +4533,11 @@ static void flhImpact(Flu *F, const double *x, const double *v) {
     double q = F->sp * F->sp * F->sp, ca = F->cx * F->cz; int c = flhCol(F, x[0], x[2]), ix = c % F->gx, jz = c / F->gx;
     static double RK = -1; if (RK < 0) { const char *e = getenv("JDH_RIPPLE"); RK = e ? atof(e) : 2.5; }   /* (0.10.2 · 「잔물결 좀 더 보이게」) 물줄기가 끌고 들어간 공기 · 둘레 물까지 함께 밀리는 몫 */
     double Dp = fmax(F->hh[c] + F->vol / (F->fw * F->fd), 2 * F->sp), vs2 = fmin(8.0, fmax(0, -v[1])), dv = -fmin(0.6 * RK, RK * q * vs2 / (ca * Dp));
+    {   /* (0.10.2 · 사용자: 「쏟아지는 부분은 힘이 주입되니 파동이 생겨야 함」) 실제 물줄기가 때리는 힘은 일정하지 않고 떨림 (난류 · 끌려 들어간 공기 방울) → 누르는 세기를 초당 ≈ 7 번 출렁이게 (+ 방울마다 흔들림) 해서 그 자리에서 둥근 물결이 계속 퍼져 나감 (JDH_STEADYJET=1 끔) */
+        static int steady = -1; if (steady < 0) steady = getenv("JDH_STEADYJET") != NULL;
+        if (!steady) { unsigned hs = (unsigned)(F->tv * 1000.0) * 2654435761u ^ (unsigned)(x[0] * 9973.0) * 40503u; double rn = (hs & 0xffff) / 65535.0;
+            double fl = 1 + 0.75 * sin(6.283185307 * 7.0 * F->tv) + 0.45 * sin(6.283185307 * 11.3 * F->tv + 1.7) + 0.5 * (rn - 0.5); dv *= fl < 0 ? 0 : fl; }
+    }
     {   /* 가운데 둘레 (반지름 2.5 칸) 를 고르게 누르고 그 바깥 고리를 올림 (합 0) — 한 칸만 누르고 네 이웃을 올리면 닿는 자리에 뾰족한 혹이 생겼음 */
         double wd[7][7], wu[7][7], sd = 0, su = 0;
         for (int b = -3; b <= 3; b++) for (int a = -3; a <= 3; a++) { int i2 = ix + a, j2 = jz + b; double r = sqrt((double)(a * a + b * b)); int in = i2 >= 0 && j2 >= 0 && i2 < F->gx && j2 < F->gz;

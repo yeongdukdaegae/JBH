@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Fluwery: the stream's impact force now fluctuates like a real one (≈ 7 and 11 pulses per second + per-drop jitter): waves keep forming where it pours and spread over the whole surface (JDH_STEADYJET=1 off)
 · Fluwery falling stream: smooth near the tap, then surface ripples grow as it falls (surface-tension thickness waves · wavelength ≈ 9 × radius) and travel down with the water + a slight flattening wobble of the cross-section · reflections shimmer along the ripples (JDH_CALMSTREAM=1 off)
 · Fluwery jet force: the landing spot gets a pressure head (momentum ÷ pressed area ÷ g), so while pouring the surface there stays dimpled with a raised ring around it (depth ≤ half the water depth · 2.5 cm · JDH_JETP=k strength · JDH_NOJETP=1 off) — the spot used to look raised
 · Fluwery splash drops (height · visual): drawn separately as real-size 2–5 mm droplets, stretched along their flight like a tail · a continuous stream splashes again where it lands (0.35× the usual · JDH_SPLASH=k) · drops that fall back make ripples
