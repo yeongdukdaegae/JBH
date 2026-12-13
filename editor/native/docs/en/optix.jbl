@@ -23,7 +23,7 @@
 //   opx.setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);   spark — a per-pixel glowing disc (additive colour blending) that lights its surroundings meanwhile (radius · strength · fade-in ms · fade-out ms · disappears by itself)
 //   opx.setSpark([0, 1, 0], [0, -1, 0], 60, "#ffb040", 0.2, 1.5, 60, 900);   directional spark — after [x, y, z] a direction [dx, dy, dz] or "model id" + cone angle (degrees · total) — same as opx.setLight · a 3D light cone that way (bright in the middle, fading to the edges and the end) + cone light
 //   opx.setObjBlend("ghost", true);   adds the object's colour onto what is behind it (light · fire · ghost-like see-through · false = normal)
-//   opx.setObjGlow("orb", 0.6, true);   the object's surface glows in its own colour and lights its surroundings from there (strength = same formula as opx.setLight · follows the object · false = off)
+//   opx.setObjGlow("orb", 0.6, true);   the object's surface glows in its own colour and lights its surroundings from there (strength = same formula as opx.setLight · 0 = fluorescent (surface glows, lights nothing around) · follows the object · false = off)
 //   · one ray per vertex toward each light (not per pixel · no reflections · no bounced light) — shadow edges are as soft as the vertex spacing
 //   · occluders: cave rock · terrain · objects (moving ones too)
 //   · optimisation: still objects go into a grid and results are cached · for moving objects the range they will sweep is reserved ahead, and only rays crossing it are rechecked each frame

@@ -572,4 +572,4 @@ optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · 사실적 �
 optix	setObjMetal	builtin	("id", 반사율, 색)	setObjMetal("id", 0.9, "#e8b860");	opx · 금속 (반사율 · 색)
 optix	setSpark	builtin	([x,y,z], [방향], 각, 색, 반지름, 세기, 켜짐ms, 꺼짐ms)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 불꽃 (빛 + 둘레 비춤)
 optix	setObjBlend	builtin	("id", bit)	setObjBlend("id", true);	opx · 색 더해 섞기
-optix	setObjGlow	builtin	("id", 세기, bit)	setObjGlow("id", 0.6, true);	opx · 오브젝트를 광원처럼 (발광 + 둘레 비춤)
+optix	setObjGlow	builtin	("id", 세기, bit)	setObjGlow("id", 0.6, true);	opx · 오브젝트를 광원처럼 (0 = 형광)

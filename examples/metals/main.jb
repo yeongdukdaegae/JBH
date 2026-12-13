@@ -41,6 +41,12 @@ run{
     oje.setSphere([0, 0.75, 0], [0.18, 0.18, 0.18], "ghost", "#1c5ca8");
     opx.setObjBlend("ghost", true);
 
+    // 빛나는 구슬 (opx.setObjGlow) — 주황 = 세기 0.5 로 둘레 금속을 비춤 · 초록 = 세기 0 (형광 · 겉면만 빛나고 둘레는 비추지 않음)
+    oje.setSphere([-1.55, 0.12, 0.4], [0.12, 0.12, 0.12], "lampOrb", "#ff8a30");
+    opx.setObjGlow("lampOrb", 0.5, true);
+    oje.setSphere([1.55, 0.12, 0.4], [0.12, 0.12, 0.12], "neonOrb", "#5dff7a");
+    opx.setObjGlow("neonOrb", 0, true);
+
     // 조명: 위 왼쪽 등 (반짝임)
     oje.setShape([-0.8, 1.6, 0.9], [0.05, 0.05, 0.05], "lamp", "icosphere", 2, "#fff1d6");
     oje.setLight("lamp", 1, "#fff1d6");
