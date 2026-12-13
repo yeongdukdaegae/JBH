@@ -4486,11 +4486,12 @@ static void flvRipples(Flu *F, int nb, double h) {   /* visual: 몸이 수면을
    들어가는 순간: 운동량 q·v / (칸 넓이 · 깊이) 로 그 자리를 누름 + 거품 — 수면에서 한꺼번에 합쳐져 위에 뭉치던 것 (JDH_NOPLUNGE=1 끔) */
 static void flhImpact(Flu *F, const double *x, const double *v) {
     double q = F->sp * F->sp * F->sp, ca = F->cx * F->cz; int c = flhCol(F, x[0], x[2]), ix = c % F->gx, jz = c / F->gx;
-    double Dp = fmax(F->hh[c] + F->vol / (F->fw * F->fd), 2 * F->sp), vs2 = fmin(8.0, fmax(0, -v[1])), dv = -fmin(0.6, q * vs2 / (ca * Dp));
+    static double RK = -1; if (RK < 0) { const char *e = getenv("JDH_RIPPLE"); RK = e ? atof(e) : 2.5; }   /* (0.10.2 · 「잔물결 좀 더 보이게」) 물줄기가 끌고 들어간 공기 · 둘레 물까지 함께 밀리는 몫 */
+    double Dp = fmax(F->hh[c] + F->vol / (F->fw * F->fd), 2 * F->sp), vs2 = fmin(8.0, fmax(0, -v[1])), dv = -fmin(0.6 * RK, RK * q * vs2 / (ca * Dp));
     {   /* 가운데 둘레 (반지름 2.5 칸) 를 고르게 누르고 그 바깥 고리를 올림 (합 0) — 한 칸만 누르고 네 이웃을 올리면 닿는 자리에 뾰족한 혹이 생겼음 */
         double wd[7][7], wu[7][7], sd = 0, su = 0;
         for (int b = -3; b <= 3; b++) for (int a = -3; a <= 3; a++) { int i2 = ix + a, j2 = jz + b; double r = sqrt((double)(a * a + b * b)); int in = i2 >= 0 && j2 >= 0 && i2 < F->gx && j2 < F->gz;
-            wd[b + 3][a + 3] = in && r <= 1.6 ? (1 - r / 1.8) : 0; wu[b + 3][a + 3] = in && r > 1.6 && r <= 3.2 ? 1 - fabs(r - 2.4) / 0.9 : 0; sd += wd[b + 3][a + 3]; su += wu[b + 3][a + 3]; }
+            wd[b + 3][a + 3] = in && r <= 1.2 ? (1 - r / 1.5) : 0; wu[b + 3][a + 3] = in && r > 1.2 && r <= 2.6 ? 1 - fabs(r - 1.9) / 0.8 : 0; sd += wd[b + 3][a + 3]; su += wu[b + 3][a + 3]; }
         if (sd > 0 && su > 0) for (int b = -3; b <= 3; b++) for (int a = -3; a <= 3; a++) { int cc = ix + a + (jz + b) * F->gx;
             if (wd[b + 3][a + 3] > 0) F->hv[cc] += dv * wd[b + 3][a + 3] / sd; if (wu[b + 3][a + 3] > 0) F->hv[cc] -= dv * wu[b + 3][a + 3] / su; }
     }
