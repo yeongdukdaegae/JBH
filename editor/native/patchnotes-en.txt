@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Fluwery jet force: the landing spot gets a pressure head (momentum ÷ pressed area ÷ g), so while pouring the surface there stays dimpled with a raised ring around it (depth ≤ half the water depth · 2.5 cm · JDH_JETP=k strength · JDH_NOJETP=1 off) — the spot used to look raised
 · Fluwery splash drops (height · visual): drawn separately as real-size 2–5 mm droplets, stretched along their flight like a tail · a continuous stream splashes again where it lands (0.35× the usual · JDH_SPLASH=k) · drops that fall back make ripples
 · Fluwery stream impact: a continuous stream no longer throws splash drops (2 cm particles looked like a lump) and the foam is a faint froth · the impact presses a 1.2-cell disc evenly instead of one cell (a sharp bump formed there) · entrained air and surrounding water are pushed too, so ripples spread (×2.5)
 · Fluwery stream (height · visual): a straight, smooth column from the tap to the surface like a real faucet stream — nearly even thickness (only slightly narrower just below the tap · no pepper shape with a fat top and a pointed bottom) · drawn along the particle chain so it bends with it · the underwater end is not drawn (was a jelly-like lumpy blob of particles · JDH_OLDSTREAM=1)
