@@ -1,6 +1,6 @@
 0.10.2
 新增
-· opx.setSpark([x, y, z], 颜色, 半径, 强度, 亮起 ms, 熄灭 ms) — 逐像素发光的火花 (叠加) + 期间照亮周围的光 · 加上方向 ([x, y, z] 后的 [dx, dy, dz] 或 "模型 id") 会变成向该方向拉长的光束 + 圆锥光 · opx.setObjBlend("id", bit) — 把对象颜色叠加到后面 (默认绘制 · GL · HTML) · 示例 metals: 多种颜色的金属 (金 · 银 · 铜 · 黄铜 · 铬 · 玫瑰金 · 钛 · 钴) + 火花 + 叠加的幽灵球
+· opx.setSpark([x, y, z], 颜色, 半径, 强度, 亮起 ms, 熄灭 ms) — 逐像素发光的火花 (叠加) + 期间照亮周围的光 · 加上方向 ([x, y, z] 后的 [dx, dy, dz] 或 "模型 id" + 圆锥角) 会变成向该方向拉长的光束 + 圆锥光 · opx.setObjBlend("id", bit) — 把对象颜色叠加到后面 (默认绘制 · GL · HTML) · 示例 metals: 多种颜色的金属 (金 · 银 · 铜 · 黄铜 · 铬 · 玫瑰金 · 钛 · 钴) + 火花 + 叠加的幽灵球
 · 官方插件 Discord RPC：在 Discord 个人资料显示「JawBreaker · Editing <文件> · In <项目>」以及语言图标和经过时间 (只与本机 Discord 应用进行本地 IPC · Discord 关闭时安静地重试 · 设置「显示」页有开启 · 文件名 · 项目名复选框 · Windows · Linux)
 · 文件图标：.jb · .jbl (蓝色 J) · .jbs (绿色 J) · .c · .h (黄色 C) · .cpp · .hpp (黄色 C 加 ++) — 在“打开方式”中把 JawBreaker Dev. 设为默认时显示 (安装程序 · 图片在 win/icons · 也有正方形版)
 · 示例 damascus：大马士革钢刀 — 在波纹图案上叠加反射率 0.5 的钢反射 · 平整刀面映出相机后方的灯箱亮带 (GL) · 给金属贴图时反射叠在图案之上 (默认绘制 · GL · HTML)
@@ -198,7 +198,7 @@
 0.9.5b
 新增
 · SteamFunk 喷流: 刚从发射点出来的气体沿同一方向快速笔直流动的地方横向混合更少，保持浓而细的气流 (总量不变 · 约 0.7 秒后或撞到顶棚 · 墙壁散开后仍像以前一样扩散)
-· SteamFunk 区域风: sf.setWind([点1], [点2], [方向], 强度, 持续ms, 穿过) — 在两点之间的盒子里按强度 (风压) 吹 · 推动 jook 身体 · colliders · 气体 · 液体 · 持续 0 = 永久 · 穿过 false = 物体后面是风影 (旧的 sf.setWind("id", [速度]) 照旧)
+· SteamFunk 区域风: sf.setWind([点1], [点2], [方向], 角度, 强度, 持续ms, 穿过) — 在两点之间的盒子里按强度 (风压) 吹 · 推动 jook 身体 · colliders · 气体 · 液体 · 持续 0 = 永久 · 穿过 false = 物体后面是风影 (旧的 sf.setWind("id", [速度]) 照旧)
 · jook.setAnchorObj("id", true): 物理不移动、只由代码 (setModelPos · moveEase) 移动的身体 — 以移动的速度推动并载运其他身体 (平台 · 门 · 升降机)
 · Fluwery 真实液体: 不用材质直接用名字 (water · seawater · oil · honey · mercury · milk · alcohol · glycerin · blood · 也可用韩文名) — 密度 · 粘性 · 表面张力按真实值 · 没有材质的液体 = 水 (表面张力变大)
 · Fluwery 溅起: 快速撞击的水流 · 水滴部分反弹散开, 快速落下的物体周围溅起皇冠状水花 · 单独的小水滴也看得见

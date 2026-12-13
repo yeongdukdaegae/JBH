@@ -4665,7 +4665,7 @@ static void sparkEmit(void) {
         memcpy(ax, C3R, sizeof ax); memcpy(ay, C3U, sizeof ay); memcpy(c0, S->p, sizeof c0);
         double dd[3]; if (sparkDir(S, dd)) {   /* 방향 있는 불꽃: 화면에서 그 방향으로 늘어난 빛줄기 (앞쪽으로 치우침) */
             double u = dot3(dd, C3R), v = dot3(dd, C3U), l = sqrt(u * u + v * v);
-            if (l > 0.05) { u /= l; v /= l; for (int q = 0; q < 3; q++) { ax[q] = C3R[q] * u + C3U[q] * v; ay[q] = -C3R[q] * v + C3U[q] * u; } ra = r * (1 + 1.8 * l); rb = r * (1 - 0.45 * l); }
+            if (l > 0.05) { u /= l; v /= l; for (int q = 0; q < 3; q++) { ax[q] = C3R[q] * u + C3U[q] * v; ay[q] = -C3R[q] * v + C3U[q] * u; } double w = fmax(0.25, sin(S->ang * M_PI / 360)); ra = r * (1 + 1.8 * l); rb = r * (1 - l * (1 - w)); }   /* 좁은 원뿔 = 가는 빛줄기 */
             for (int q = 0; q < 3; q++) c0[q] += dd[q] * r * 0.8;
         }
         for (int k = 0; k < 4; k++) for (int q = 0; q < 3; q++) P[k][q] = c0[q] + ax[q] * sx[k] * ra + ay[q] * sy[k] * rb;
@@ -4678,7 +4678,7 @@ static void render3d(DrawList *dl) {
     double now = perf_now(); sparkTick(now); int n0 = nOPX; SPK_NL = 0;
     for (int i = 0; i < nSPKS && nOPX < OPX_MAX; i++) { const OpxSpark *S = &SPKS[i]; double e = sparkEnv(S, now); if (e <= 0.01) continue;
         OpxL L; memset(&L, 0, sizeof L); memcpy(L.p, S->p, sizeof L.p); memcpy(L.c, S->c, sizeof L.c); L.s = S->str * e * 0.5;
-        if (S->dir) { L.spot = 1; L.ang = 100; memcpy(L.d, S->d, sizeof L.d); memcpy(L.aim, S->aim, sizeof L.aim); L.s *= 1.6; }   /* 방향 = 원뿔 빛 (전체 100°) · 앞으로 모이는 만큼 조금 세게 */
+        if (S->dir) { L.spot = 1; L.ang = S->ang; memcpy(L.d, S->d, sizeof L.d); memcpy(L.aim, S->aim, sizeof L.aim); }   /* 방향 = 원뿔 빛 (opx.setLight 와 같음) */
         OPX[nOPX++] = L; SPK_NL++; }
     if (SPK_NL) OPX_VER++;
     render3dB(dl);
