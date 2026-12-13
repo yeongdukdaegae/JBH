@@ -417,7 +417,7 @@ static void buildProject(void) {
     /* 라이브러리 (Lib id 가 있는 .jbl · Use 로 쓰인 파일) 는 계층에 넣지 않음 — 아래 「라이브러리」 칸에 화살표 없이 · 쓴 쪽 상자에는 Use 수 */
     for (int i = 0; i < NN; i++) N[i].lib = libId[i][0] != 0;
     for (int e = 0; e < NE; e++) if (E[e].kind == 0) { N[E[e].b].lib = 1; N[E[e].a].nuse++; if (NUE < MAXE) { UE[NUE].a = E[e].a; UE[NUE].b = E[e].b; NUE++; } }
-    { int m = 0; for (int e = 0; e < NE; e++) if (!N[E[e].a].lib && !N[E[e].b].lib && E[e].kind != 0 && (O_VAR || E[e].kind != 4)) E[m++] = E[e]; NE = m; }
+    { int m = 0; for (int e = 0; e < NE; e++) if (!N[E[e].a].lib && !N[E[e].b].lib && E[e].kind != 0) E[m++] = E[e]; NE = m; }   /* (0.10.2) 변수 줄 (kind 4) 은 배치에는 쓰고 그리기 전에 뺌 (projVarOff) — 표시를 바꿔도 자리가 그대로 */
     if (mainN >= 0 && N[mainN].lib) N[mainN].lib = 0;
     for (int e = 0; e < NE; e++) { N[E[e].a].nout++; N[E[e].b].nin++; }
     /* 단계: main → (없으면 들어오는 것이 없는 파일들) 에서 넓이 우선 */
@@ -903,7 +903,7 @@ static void rebuild(void) {
     if (!VWW) return;
     HOV = -1; FIND = -1; memset(REL, 0, sizeof REL);
     optRead();
-    if (MODE == 0) { buildCode(); applyFilter(); placeCode(VWW - SBW); } else { buildProject(); applyFilter(); placeProject(VWW - SBW); }
+    if (MODE == 0) { buildCode(); applyFilter(); placeCode(VWW - SBW); } else { buildProject(); placeProject(VWW - SBW); applyFilter(); MAINN = NN ? N[0].lane : -1; if (!O_VAR) { int m = 0; for (int e = 0; e < NE; e++) if (E[e].kind != 4) E[m++] = E[e]; NE = m; } }   /* (0.10.2 · 사용자: 표시에 따라 배치가 달라짐) 숨김 · 검색 · 변수 줄과 상관없이 전부로 배치한 뒤 거름 */
     hlCompute();
     if (CENTER) { CENTER = 0; centerMain(); } else clampTop(); redraw();
 }
