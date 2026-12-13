@@ -545,6 +545,53 @@ static unsigned char *rgbBleed(const unsigned char *src, int w, int h) {
     for (size_t i = 0; i < n; i++) if (!m[i]) for (int c = 0; c < 3; c++) p[i * 4 + c] = (unsigned char)(aw > 0 ? av[c] / aw : 128);
     free(m); free(m2); return p;
 }
+#ifndef JB_WASM
+/* (0.10.2) 소프트웨어 깊이 버퍼: 3D 삼각형을 CPU 로 칠하려면 텍스쳐 픽셀이 필요 — SDL 텍스쳐는 GPU 에만 있으므로 올릴 때 사본을 둠 (GLManager 가 켜져 있으면 두지 않음) */
+typedef struct { SDL_Texture *t; int w, h; uint32_t *px; } DbMir;
+static DbMir *DBM; static int DBMcap, DBMn;
+static int DB_ON = -1;   /* -1 = 아직 모름 · JDH_NODEPTH=1 이면 0 */
+static int dbOn(void) { if (DB_ON < 0) DB_ON = getenv("JDH_NODEPTH") ? 0 : 1; return DB_ON && !GLON; }
+static unsigned dbHash(const void *t) { uintptr_t k = (uintptr_t)t; k ^= k >> 17; k *= 0x9E3779B1u; return (unsigned)(k ^ (k >> 15)); }
+static DbMir *dbFind(SDL_Texture *t) {
+    if (!DBMcap || !t) return NULL;
+    for (unsigned h = dbHash(t) & (DBMcap - 1);; h = (h + 1) & (DBMcap - 1)) { if (DBM[h].t == t) return &DBM[h]; if (!DBM[h].t) return NULL; }
+}
+static DbMir *dbSlot(SDL_Texture *t) {
+    if ((DBMn + 1) * 2 > DBMcap) {
+        int oc = DBMcap; DbMir *o = DBM; DBMcap = oc ? oc * 2 : 256; DBM = jb_calloc((size_t)DBMcap * sizeof(DbMir)); DBMn = 0;
+        for (int i = 0; i < oc; i++) if (o[i].t && o[i].t != (SDL_Texture *)1) { DbMir *d = dbSlot(o[i].t); *d = o[i]; }
+        free(o);
+    }
+    unsigned h = dbHash(t) & (DBMcap - 1);
+    while (DBM[h].t && DBM[h].t != t) h = (h + 1) & (DBMcap - 1);
+    if (!DBM[h].t) { DBM[h].t = t; DBMn++; }
+    return &DBM[h];
+}
+static int dbUpd(SDL_Texture *t, const SDL_Rect *rc, const void *px, int pitch) {
+    if (t && px && dbOn()) {
+        Uint32 f; int a, w, h;
+        if (!SDL_QueryTexture(t, &f, &a, &w, &h) && f == SDL_PIXELFORMAT_ABGR8888 && w > 0 && h > 0) {
+            DbMir *m = dbSlot(t);
+            if (!m->px || m->w != w || m->h != h) { free(m->px); m->px = jb_calloc((size_t)w * h * 4); m->w = w; m->h = h; }
+            int x0 = rc ? rc->x : 0, y0 = rc ? rc->y : 0, rw = rc ? rc->w : w, rh = rc ? rc->h : h;
+            if (x0 >= 0 && y0 >= 0 && x0 + rw <= w && y0 + rh <= h)
+                for (int y = 0; y < rh; y++) memcpy(m->px + (size_t)(y0 + y) * w + x0, (const char *)px + (size_t)y * pitch, (size_t)rw * 4);
+        }
+    }
+    return SDL_UpdateTexture(t, rc, px, pitch);
+}
+static void dbDel(SDL_Texture *t) {
+    DbMir *m = dbFind(t);
+    if (m) {   /* 지운 칸 뒤의 이어진 칸을 다시 넣음 (열린 주소법) */
+        free(m->px); unsigned h = (unsigned)(m - DBM); DBM[h].t = NULL; DBM[h].px = NULL; DBMn--;
+        for (unsigned j = (h + 1) & (DBMcap - 1); DBM[j].t; j = (j + 1) & (DBMcap - 1)) { DbMir e = DBM[j]; DBM[j].t = NULL; DBM[j].px = NULL; DBMn--; DbMir *d = dbSlot(e.t); *d = e; }
+    }
+    SDL_DestroyTexture(t);
+}
+#define SDL_UpdateTexture(t, r, p, q) dbUpd((t), (r), (p), (q))
+#define SDL_DestroyTexture(t) dbDel(t)
+static int dbDraw(void); int jb_max_core(void);
+#endif
 static SDL_Texture *imgTex(Img *im) {
     if (im->tex) return im->tex;
     if (!imgLoad(im)) return NULL;
@@ -4041,6 +4088,9 @@ static void render3dIn(DrawList *dl) {
         { static int nf = -1; if (nf < 0) nf = getenv("JDH_FRAMELOG_NOFINISH") != NULL; if (FL_ON > 0 && G.Finish && !nf) G.Finish(); }   /* (0.10.1) NOFINISH = GPU 를 기다리지 않고 기록 (실제 흐름 그대로 · GL 칸은 보내는 시간만) */   /* JDH_FRAMELOG: GPU 가 다 그릴 때까지 기다려 GL 시간 = 실제 GPU 시간 */
 #endif
         R3_MS[2] += perf_now() - m0; if (nGasQ) gasPass(dl); return; }
+#ifndef JB_WASM
+    if (dbOn()) { double m0 = perf_now(); int ok = dbDraw(); R3_MS[2] += perf_now() - m0; if (ok) { if (nGasQ) gasPass(dl); return; } }
+#endif
     static SDL_Vertex *VB; static int *IB; static int capVB;
     if (capVB < nT3B * 3) { capVB = nT3B * 3 + 256; VB = jb_realloc(VB, sizeof(SDL_Vertex) * capVB); IB = jb_realloc(IB, sizeof(int) * capVB); for (int i = 0; i < capVB; i++) IB[i] = i; }
     for (int i = 0; i < nT3B; ) {   /* 같은 텍스쳐가 이어지는 동안 한 번에 */
@@ -4052,6 +4102,115 @@ static void render3dIn(DrawList *dl) {
     }
     if (nGasQ) gasPass(dl);   /* SteamFunk 기체는 물체를 다 그린 뒤 (먼 기체부터) */
 }
+#ifndef JB_WASM
+/* (0.10.2) 소프트웨어 깊이 버퍼 — GLManager 없이 3D 를 CPU 로 칠함: 화소마다 카메라 깊이를 비교해 가까운 것만 (먼 것부터 칠하는 차례가 틀려 벽 · 물가가 깨지던 것)
+ *   원근 보정 (1/z 로 색 · UV 보간) · 텍스쳐 쌍선형 · 반투명은 정렬 차례대로 섞되 깊이를 쓰지 않음 · 같은 깊이 (안개 덧칠) 는 통과
+ *   가로 띠 (8 줄) 를 번갈아 일꾼에게 — 같은 화소는 한 일꾼만 칠하므로 차례가 지켜짐 · 결과는 미리 곱한 알파 판 하나로 화면에 */
+typedef struct { float x[3], y[3], w[3], c[3][4], u[3], v[3]; int y0, y1, op; const DbMir *m; } DbTri;
+static DbTri *DBT_; static int DBTcap, DBTn;
+static float *DBZ; static uint32_t *DBC; static int DBW, DBH, DBcap, DBNI;
+static SDL_Texture *DBTX; static int DBTXW, DBTXH;
+static inline void dbTex(const DbMir *m, float u, float v, float *o) {
+    float fx = u * m->w - 0.5f, fy = v * m->h - 0.5f; int x0 = (int)floorf(fx), y0 = (int)floorf(fy); float ax = fx - x0, ay = fy - y0;
+    int x1 = x0 + 1, y1 = y0 + 1; if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 >= m->w) x1 = m->w - 1; if (y1 >= m->h) y1 = m->h - 1; if (x0 >= m->w) x0 = m->w - 1; if (y0 >= m->h) y0 = m->h - 1;
+    const unsigned char *p00 = (const unsigned char *)(m->px + (size_t)y0 * m->w + x0), *p10 = (const unsigned char *)(m->px + (size_t)y0 * m->w + x1),
+        *p01 = (const unsigned char *)(m->px + (size_t)y1 * m->w + x0), *p11 = (const unsigned char *)(m->px + (size_t)y1 * m->w + x1);
+    float w00 = (1 - ax) * (1 - ay), w10 = ax * (1 - ay), w01 = (1 - ax) * ay, w11 = ax * ay;
+    for (int k = 0; k < 4; k++) o[k] = (p00[k] * w00 + p10[k] * w10 + p01[k] * w01 + p11[k] * w11) * (1.0f / 255);
+}
+static void dbBand(void *cx, int i0, int i1) {
+    (void)cx;
+    for (int it = i0; it < i1; it++) {
+        for (int ti = 0; ti < DBTn; ti++) {
+            const DbTri *T = &DBT_[ti];
+            for (int band = (T->y0 >> 3); (band << 3) <= T->y1; band++) {
+                if (band % DBNI != it) continue;
+                int ya = band << 3, yb = ya + 7; if (ya < T->y0) ya = T->y0; if (yb > T->y1) yb = T->y1;
+                float x0 = T->x[0], y0 = T->y[0], x1 = T->x[1], y1 = T->y[1], x2 = T->x[2], y2 = T->y[2];
+                float area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0), ia = 1.0f / area;
+                float xmn = fminf(x0, fminf(x1, x2)), xmx = fmaxf(x0, fmaxf(x1, x2));
+                int xa = (int)floorf(xmn), xb = (int)ceilf(xmx); if (xa < 0) xa = 0; if (xb > DBW - 1) xb = DBW - 1;
+                /* 위-왼쪽 규칙: 경계가 겹치는 이웃 삼각형을 두 번 칠하지 않게 (반투명 물에 줄이 생김) */
+                int tl0 = (y2 - y1 < 0) || (y2 == y1 && x2 - x1 > 0), tl1 = (y0 - y2 < 0) || (y0 == y2 && x0 - x2 > 0), tl2 = (y1 - y0 < 0) || (y1 == y0 && x1 - x0 > 0);
+                for (int y = ya; y <= yb; y++) {
+                    float py = y + 0.5f, *zr = DBZ + (size_t)y * DBW; uint32_t *cr = DBC + (size_t)y * DBW;
+                    for (int x = xa; x <= xb; x++) {
+                        float px = x + 0.5f;
+                        float e0 = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1), e1 = (x0 - x2) * (py - y2) - (y0 - y2) * (px - x2), e2 = (x1 - x0) * (py - y0) - (y1 - y0) * (px - x0);
+                        if (e0 < 0 || e1 < 0 || e2 < 0) continue;
+                        if ((e0 == 0 && !tl0) || (e1 == 0 && !tl1) || (e2 == 0 && !tl2)) continue;
+                        float b0 = e0 * ia, b1 = e1 * ia, b2 = e2 * ia;
+                        float w = b0 * T->w[0] + b1 * T->w[1] + b2 * T->w[2];
+                        if (w < zr[x] * 0.9999f) continue;   /* 뒤 (조금 뒤까지는 통과 = 덧칠 · 같은 면) */
+                        float q0 = b0 * T->w[0] / w, q1 = b1 * T->w[1] / w, q2 = b2 * T->w[2] / w, c[4];
+                        for (int k = 0; k < 4; k++) c[k] = q0 * T->c[0][k] + q1 * T->c[1][k] + q2 * T->c[2][k];
+                        if (T->m) { float t[4]; dbTex(T->m, q0 * T->u[0] + q1 * T->u[1] + q2 * T->u[2], q0 * T->v[0] + q1 * T->v[1] + q2 * T->v[2], t); for (int k = 0; k < 4; k++) c[k] *= t[k]; }
+                        float a = c[3]; if (a <= 0.002f) continue;
+                        if (a > 1) a = 1;
+                        unsigned char *d = (unsigned char *)&cr[x]; float ia2 = 1 - a;
+                        d[0] = (unsigned char)(c[0] * a * 255 + d[0] * ia2 + 0.5f); d[1] = (unsigned char)(c[1] * a * 255 + d[1] * ia2 + 0.5f);
+                        d[2] = (unsigned char)(c[2] * a * 255 + d[2] * ia2 + 0.5f); d[3] = (unsigned char)(a * 255 + d[3] * ia2 + 0.5f);
+                        if (T->op && a >= 0.5f) zr[x] = w;
+                    }
+                }
+            }
+        }
+    }
+}
+/* 0 = 그리지 못함 (원래 SDL 그리기로) */
+static int dbDraw(void) {
+    int tw, th; SDL_Texture *tg = SDL_GetRenderTarget(ren);
+    if (tg) { if (SDL_QueryTexture(tg, NULL, NULL, &tw, &th)) return 0; } else if (SDL_GetRendererOutputSize(ren, &tw, &th)) return 0;
+    float sx = 1, sy = 1; SDL_RenderGetScale(ren, &sx, &sy); if (sx <= 0 || sy <= 0) return 0;
+    if (tw <= 0 || th <= 0 || (long)tw * th > 16L * 1024 * 1024) return 0;
+    if ((long)tw * th > DBcap) { DBcap = tw * th; DBZ = jb_realloc(DBZ, sizeof(float) * DBcap); DBC = jb_realloc(DBC, 4 * (size_t)DBcap); }
+    DBW = tw; DBH = th;
+    memset(DBZ, 0, sizeof(float) * (size_t)tw * th); memset(DBC, 0, 4 * (size_t)tw * th);
+    if (nT3B > DBTcap) { DBTcap = nT3B + 1024; DBT_ = jb_realloc(DBT_, sizeof(DbTri) * DBTcap); }
+    DBTn = 0;
+    for (int i = 0; i < nT3B; i++) {
+        const Tri3 *S = &T3B[T3O[i]]; DbTri *T = &DBT_[DBTn];
+        int bad = 0; float ymn = 1e30f, ymx = -1e30f;
+        for (int k = 0; k < 3; k++) {
+            T->x[k] = S->v[k].position.x * sx; T->y[k] = S->v[k].position.y * sy;
+            float z = S->cz[k] > 1e-6f ? S->cz[k] : (S->depth > 1e-6f ? S->depth : 0); if (z <= 0) bad = 1; T->w[k] = z > 0 ? 1.0f / z : 0;
+            T->c[k][0] = S->v[k].color.r * (1.0f / 255); T->c[k][1] = S->v[k].color.g * (1.0f / 255); T->c[k][2] = S->v[k].color.b * (1.0f / 255); T->c[k][3] = S->v[k].color.a * (1.0f / 255);
+            T->u[k] = S->v[k].tex_coord.x; T->v[k] = S->v[k].tex_coord.y;
+            ymn = fminf(ymn, T->y[k]); ymx = fmaxf(ymx, T->y[k]);
+        }
+        if (bad) continue;
+        float area = (T->x[1] - T->x[0]) * (T->y[2] - T->y[0]) - (T->y[1] - T->y[0]) * (T->x[2] - T->x[0]);
+        if (fabsf(area) < 1e-6f) continue;
+        if (area < 0) {   /* 시계 방향으로 맞춤 (가장자리 식의 부호) */
+            float t; t = T->x[1]; T->x[1] = T->x[2]; T->x[2] = t; t = T->y[1]; T->y[1] = T->y[2]; T->y[2] = t; t = T->w[1]; T->w[1] = T->w[2]; T->w[2] = t;
+            t = T->u[1]; T->u[1] = T->u[2]; T->u[2] = t; t = T->v[1]; T->v[1] = T->v[2]; T->v[2] = t;
+            for (int k = 0; k < 4; k++) { t = T->c[1][k]; T->c[1][k] = T->c[2][k]; T->c[2][k] = t; }
+        }
+        T->y0 = (int)floorf(ymn); T->y1 = (int)ceilf(ymx); if (T->y0 < 0) T->y0 = 0; if (T->y1 > th - 1) T->y1 = th - 1;
+        if (T->y0 > T->y1) continue;
+        T->m = NULL;
+        if (S->t) { T->m = dbFind(S->t); if (T->m && !T->m->px) T->m = NULL; }
+        T->op = S->v[0].color.a == 255 && S->v[1].color.a == 255 && S->v[2].color.a == 255 && S->lay != 0x30000000;
+        DBTn++;
+    }
+    DBNI = 2 * jb_max_core(); if (DBNI < 1) DBNI = 1;
+    jb_pfor(DBNI, dbBand, NULL, 1);
+    if (!DBTX || DBTXW != tw || DBTXH != th) {
+        if (DBTX) SDL_DestroyTexture(DBTX);
+        DBTX = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, tw, th); DBTXW = tw; DBTXH = th;
+        if (!DBTX) return 0;
+        SDL_BlendMode bm = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+        if (SDL_SetTextureBlendMode(DBTX, bm)) SDL_SetTextureBlendMode(DBTX, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(DBTX, SDL_ScaleModeNearest);
+    }
+    void *pp; int pitch;
+    if (SDL_LockTexture(DBTX, NULL, &pp, &pitch)) return 0;
+    for (int y = 0; y < th; y++) memcpy((char *)pp + (size_t)y * pitch, DBC + (size_t)y * tw, (size_t)tw * 4);
+    SDL_UnlockTexture(DBTX);
+    SDL_FRect dr = {0, 0, tw / sx, th / sy}; SDL_RenderCopyF(ren, DBTX, NULL, &dr);
+    return 1;
+}
+#endif
 static SDL_Texture *AAT; static int AAW, AAH;
 static void render3d(DrawList *dl) {   /* oje.setAntiAliasing(true): 3D 를 가로 · 세로 2 배 판에 그린 뒤 줄여서 (선형 = 2×2 평균) 화면에 — 모서리 계단이 부드러워짐 */
 #ifndef JB_WASM   /* HTML · APK 는 WebGL 이 이미 안티에일리어싱 (antialias: true) */

@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Software depth buffer (without GLManager): 3D is now rasterised on the CPU with a per-pixel depth test — fixes walls, shorelines and dam faces that broke up because far-to-near painting got the order wrong (perspective-correct · bilinear textures · split across worker threads · JDH_NODEPTH=1 = old way)
 · Fluwery: the ring centre now follows only where the continuous stream lands (splash drops landing elsewhere shifted the rings away from the stream) · the stream dimple is at most 3 mm deep · ripple height 1 mm
 · Fluwery: ripples spread from the stream's landing spot as concentric rings (capillary-gravity waves · water λ ≈ 4 cm · about 7 Hz · 0.27 m/s · fading with distance · JDH_NORINGS=1 off) · splash drops are nearly round as surface tension makes them (big ones slightly flattened) — they used to stretch like rice grains
 · Fluwery: the stream's impact force now fluctuates like a real one (≈ 7 and 11 pulses per second + per-drop jitter): waves keep forming where it pours and spread over the whole surface (JDH_STEADYJET=1 off)
