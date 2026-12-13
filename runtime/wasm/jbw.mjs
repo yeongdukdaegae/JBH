@@ -535,7 +535,9 @@ function makeGfx(io, memOf, cstr, alloc) {
       }
       gl.uniform1i(U.uTex, t ? ((fl & 2) ? 2 : 1) : 0); gl.uniform1f(U.uDf, (((fl >> 4) & 31) - 16) / 16);   // (0.10.1) LOD 디더 전환
       gl.uniform1i(U.uRtM, (fl & 512) ? (pass ? 2 : 1) : 0);
+      if (fl & 2048) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE);   // (0.10.2) 더해 섞기 (setObjBlend · 불꽃)
       gl.drawArrays(gl.TRIANGLES, first, cnt);
+      if (fl & 2048) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
     }
     gl.uniform1i(U.uRtM, 0);

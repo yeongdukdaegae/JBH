@@ -1713,6 +1713,7 @@ static void yunStep(void) {
     }
 }
 /* (0.10.1) optix — 빛 (obJector 하위 · Use optix call opx;) · 옛 oje.setLight / setObjLight 는 그대로 (레거시) */
+OpxSpark SPKS[SPARK_MAX]; int nSPKS;
 OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX; double OPX_TR = 1;
 static int opxCall(Node *c, Env *env, const char *n) {
     needObj(c);
@@ -1733,6 +1734,24 @@ static int opxCall(Node *c, Env *env, const char *n) {
         OPX[nOPX++] = L; OPX_VER++; redraw(); return S_OK;
     }
     if (IS("clearLights")) { nOPX = 0; OPX_VER++; redraw(); return S_OK; }
+    if (IS("setSpark")) {   /* (0.10.2) opx.setSpark([x, y, z], "#색", 반지름, 세기, 켜지는 ms, 꺼지는 ms) — 화소마다 빛나는 불꽃 (가산 블렌딩) + 그동안 둘레를 비춤 · 끝나면 저절로 사라짐 */
+        OpxSpark S; memset(&S, 0, sizeof S); mat13(c->args.v[0], env, S.p);
+        char cc[8]; colorArg(c->args.v[1], env, cc); hexRgb(cc, S.c); for (int q = 0; q < 3; q++) S.c[q] /= 255;
+        S.rad = numArg(c->args.v[2], env); if (!(S.rad > 0 && S.rad <= 1e5)) RT(c->args.v[2], "불꽃 반지름은 0 보다 큽니다 (받은 값: %g)", S.rad);
+        S.str = numArg(c->args.v[3], env); if (!(S.str > 0 && S.str <= 1000)) RT(c->args.v[3], "불꽃 세기는 0 보다 크고 1000 이하입니다 (받은 값: %g)", S.str);
+        double g = numArg(c->args.v[4], env), d = numArg(c->args.v[5], env);
+        if (!(g >= 0 && g <= 600000)) RT(c->args.v[4], "켜지는 시간은 0 ~ 600000 ms 입니다 (받은 값: %g)", g);
+        if (!(d >= 0 && d <= 600000)) RT(c->args.v[5], "꺼지는 시간은 0 ~ 600000 ms 입니다 (받은 값: %g)", d);
+        if (g + d < 1) RT(c->args.v[5], "켜지는 시간 + 꺼지는 시간이 0 이면 보이지 않습니다");
+        S.gen = (int)g; S.dem = (int)d; S.t0 = perf_now();
+        if (nSPKS >= SPARK_MAX) { memmove(SPKS, SPKS + 1, sizeof(OpxSpark) * (SPARK_MAX - 1)); nSPKS--; }   /* 가득하면 가장 오래된 것을 뺌 */
+        SPKS[nSPKS++] = S; redraw(); return S_OK;
+    }
+    if (IS("setObjBlend")) {   /* (0.10.2) opx.setObjBlend("id", bit) — 그 오브젝트의 색을 뒤에 더함 (가산 블렌딩 · 빛 · 불 · 유령) · false = 보통 */
+        Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
+        if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        o->m3->blend = numArg(c->args.v[1], env) != 0; redraw(); return S_OK;
+    }
     if (IS("setRealTransp")) {   /* (0.10.2) 사실적 투명: 두께만큼 흡수 · 굴절 · 산란 · 한 몸 안의 경계 · 접합부 색 없음 (깊이 버퍼 그리기) */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK;
         if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);

@@ -570,3 +570,5 @@ optix	setPixeLight	builtin	(bit)	setPixeLight(true);	optix · per-pixel light on
 optix	setRealTransp	builtin	("id", bit)	setRealTransp("id", true);	opx · realistic transparency (absorption · refraction · scattering) on / off
 optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · realistic transparency see-through rate (0 ~ 1)
 optix	setObjMetal	builtin	("id", rate, colour)	setObjMetal("id", 0.9, "#e8b860");	opx · metal (reflect rate · colour)
+optix	setSpark	builtin	([x,y,z], colour, radius, strength, inMs, outMs)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · spark (glow + lights around)
+optix	setObjBlend	builtin	("id", bit)	setObjBlend("id", true);	opx · additive colour blending

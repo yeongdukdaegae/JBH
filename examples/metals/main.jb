@@ -1,0 +1,76 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use GLManager call glm;
+// 여러 색의 금속 — 금 · 은 · 구리 · 황동 · 크롬 · 로즈골드 · 티타늄 · 코발트
+// 공은 각 금속 · 아래 판은 같은 금속 거울 · 가운데 유령 공 = opx.setObjBlend (색을 더해 섞음 · 뒤가 비침)
+// 몇 초마다 공 위에서 불꽃 (opx.setSpark) 이 튀며 둘레 금속을 비춤
+// 빈 곳 끌기 = 돌려 보기 · Space = 불꽃 · R = 처음대로
+
+func float px(int i){ returnVal(-1.05 + (i % 4) * 0.7); }
+func float pz(int i){ returnVal(-0.35 + (i / 4) * 0.7); }
+
+run{
+    oje.setDisplay();
+    glm.setGL();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#101216");
+    oje.setLight([-0.4, 1, 0.5], 0.4);
+    oje.setAmbient(0.28);
+    opx.setPixeLight(true);
+
+    // 바닥 · 뒷벽
+    oje.setCube([0, -0.05, 0], [4, 0.1, 2.6], "floor", "#2a2b30");
+    oje.setCube([0, 1.2, -1.3], [4, 2.5, 0.05], "wall", "#1f2026");
+
+    var list call names = ["gold", "silver", "copper", "brass", "chrome", "rosegold", "titanium", "cobalt"];
+    var list call cols = ["#ffc44a", "#e8eaef", "#e0814f", "#d8b25a", "#f2f5fa", "#f0a890", "#8da6c8", "#5c7cd6"];
+    var list call refl = [0.85, 0.9, 0.8, 0.75, 0.97, 0.82, 0.7, 0.78];
+    var int call i = 0;
+    loop [for (8)]{
+        var string call n = names[i + 1];
+        oje.setSphere([px(i), 0.2, pz(i)], [0.2, 0.2, 0.2], n, cols[i + 1]);
+        opx.setObjMetal(n, refl[i + 1], cols[i + 1]);
+        oje.setCube([px(i), 0.005, pz(i)], [0.6, 0.01, 0.6], n + "_pad", cols[i + 1]);
+        opx.setObjMetal(n + "_pad", 0.6, cols[i + 1]);
+        i = i + 1;
+    }
+
+    // 가운데 위의 유령 공 (가산 블렌딩) — 금속에 비침
+    oje.setSphere([0, 0.75, 0], [0.18, 0.18, 0.18], "ghost", "#1c5ca8");
+    opx.setObjBlend("ghost", true);
+
+    // 조명: 위 왼쪽 등 (반짝임)
+    oje.setShape([-0.8, 1.6, 0.9], [0.05, 0.05, 0.05], "lamp", "icosphere", 2, "#fff1d6");
+    oje.setLight("lamp", 1, "#fff1d6");
+    opx.setLight([-0.8, 1.6, 0.9], 0.45, "#fff1d6");
+
+    oje.setText([0, 0], "빈 곳 끌기 = 돌려 보기 · Space = 불꽃 · R = 처음대로", "help", 16, false, "#c8c8c8");
+    oje.setTextNudge("help", "top left");
+    oje.setObjPos("help", [-oje.displayX / 2 + 20, oje.displayY / 2 - 14]);
+    oje.setCamera([0, 1.35, 2.1], [0, 0.15, 0]);
+    oje.orbitDrag(1);
+
+    var list call sparkCols = ["#ffb040", "#ff6a2a", "#fff2c0", "#60c8ff"];
+    var int call cool = 0;
+    var int call k = 0;
+    var float call last = jaw.nowTime;
+    loop{
+        if [cool > 0]{ cool = cool - 1; }
+        var float call t = jaw.nowTime;
+        // 유령 공은 천천히 떠다님
+        oje.setModelPos("ghost", [0.9 * sin(t * 0.6), 0.75 + 0.12 * sin(t * 1.7), 0.35 * cos(t * 0.6)]);
+        var bit call fire = t - last > 2.2;
+        if [cool == 0 && jaw.isKeyInput("space")]{ fire = true; cool = 10; }
+        if [cool == 0 && jaw.isKeyInput("r")]{ oje.setCamera([0, 1.35, 2.1], [0, 0.15, 0]); cool = 15; }
+        if [fire]{
+            last = t;
+            var int call j = k % 8;
+            opx.setSpark([px(j), 0.5, pz(j)], sparkCols[k % 4 + 1], 0.2, 1.6, 60, 900);
+            opx.setSpark([px(j) + 0.08, 0.6, pz(j) - 0.05], sparkCols[(k + 2) % 4 + 1], 0.08, 1.2, 30, 500);
+            k = k + 1;
+        }
+        oje.waitF(1);
+    }
+}
