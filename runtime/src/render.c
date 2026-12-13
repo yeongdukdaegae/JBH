@@ -1273,7 +1273,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
         if (T3_WS) {   /* 수면: 비스듬히 볼수록 진하게 (프레넬) · 바로 내려다보면 물속이 비침 */
             double e1[3], e2[3], nn[3]; for (int q = 0; q < 3; q++) { e1[q] = b->c[q] - a->c[q]; e2[q] = c->c[q] - a->c[q]; } cross3(e1, e2, nn);
             double ln = sqrt(dot3(nn, nn)) * sqrt(dot3(s[i]->c, s[i]->c)), ct = ln > 1e-12 ? fabs(dot3(nn, s[i]->c)) / ln : 1, k = 1 - ct, fr = 0.18 + 0.72 * k * k * k;
-            if (T3_SM && s[i]->fo > 0) fr = fr + (1 - fr) * fmin(1, s[i]->fo * 1.3);   /* (0.10.2) 거품은 안 비침 */
+            if (T3_SM && s[i]->fo > 0) fr = fr + (1 - fr) * fmin(1, s[i]->fo * 0.5);   /* (0.10.2) 거품은 안 비침 */
             cc.a = (Uint8)(col.a * fr + 0.5);
         }
         T->v[i].color = cc;
@@ -1523,7 +1523,7 @@ static void watShade(const Model3 *md, const double *w, const double *n, int r, 
     for (int q = 0; q < 3; q++) { double base = bc[q] < 8 ? 8 : bc[q], env = sk[q] * (0.55 + 0.45 * sun);
         if (md->wat == 2) l3[q] = l3[q] * 0.18 + fr * env / 255 * 1.1 + sp * 2.2 * 255 / base;   /* 금속: 반사색 = 하늘 × 바탕색 */
         else l3[q] = l3[q] * (1 - fr) + fr * env / base + sp * 255 / base;
-        if (fo > 0) { double fw = fo * (1 - 0.6 * fr); l3[q] = l3[q] * (1 - fw) + fw * 235 / base * (0.35 + 0.65 * li); }   /* 거품: 흰색 (빛 받은 만큼) */
+        if (fo > 0) { double fw = 0.5 * fo * (1 - 0.6 * fr); l3[q] = l3[q] * (1 - fw) + fw * 235 / base * (0.35 + 0.65 * li); }   /* 거품: 흰색 (빛 받은 만큼) */
     }
 }
 static void opxAdd(const double *w, const double *nn, const float *vis, double *lc) {
@@ -3958,7 +3958,7 @@ static void render3dIn(DrawList *dl) {
                 int alT = al;
                 if (md->wat && WATSH && al < 255) {   /* (0.10.2) 물: 비스듬히 볼수록 덜 비침 (프레넬 · 슐리크) · 거품은 안 비침 */
                     double vv[3] = {C3E[0] - (W[ia][0] + W[ib][0] + W[ic][0]) / 3, C3E[1] - (W[ia][1] + W[ib][1] + W[ic][1]) / 3, C3E[2] - (W[ia][2] + W[ib][2] + W[ic][2]) / 3}; norm3(vv);
-                    double fr = watFres(fabs(dot3(nn, vv)), md->wf0 > 0 ? md->wf0 : 0.02), fo = pt->fm ? fmax(pt->fm[ti][0], fmax(pt->fm[ti][1], pt->fm[ti][2])) : 0; fr = fr + (1 - fr) * fo;
+                    double fr = watFres(fabs(dot3(nn, vv)), md->wf0 > 0 ? md->wf0 : 0.02), fo = pt->fm ? fmax(pt->fm[ti][0], fmax(pt->fm[ti][1], pt->fm[ti][2])) : 0; fr = fr + (1 - fr) * 0.5 * fo;
                     alT = (int)(al + (255 - al) * fr);
                 }
                 SDL_Color col = {(Uint8)fmin(255, cr), (Uint8)fmin(255, cg), (Uint8)fmin(255, cb), (Uint8)alT};
