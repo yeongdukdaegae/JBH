@@ -4106,26 +4106,46 @@ static int fluCoh(const Flu *F, int i) {
     return !off && F->emode != 0 && F->nn && F->nn[i] == 5 && F->v;
 }
 static void fluStreamOut(Flu *F, int *nt, double (*P)[4], int m) {   /* 점 m 개 (아래 → 위 · 낸 차례) 를 이은 둥근 기둥 · 반지름은 점마다 */
-    enum { SEG = 14 };
+    enum { SEG = 16 };
     static double (*Q)[4]; static int cq; if (m + 2 > cq) { cq = m + 64; Q = jb_realloc(Q, sizeof(double) * 4 * cq); }
     memcpy(Q, P, sizeof(double) * 4 * m);   /* 고르게: 이웃 평균 (끝 점은 그대로) */
     for (int k = 1; k + 1 < m; k++) for (int a = 0; a < 4; a++) Q[k][a] = 0.25 * P[k - 1][a] + 0.5 * P[k][a] + 0.25 * P[k + 1][a];
+    /* (0.10.2 · 사용자: 「떨어지는 도중의 물줄기도 현실적으로」) 고른 간격으로 다시 나눔 (아래쪽 입자 간격 ≈ 2 cm 은 물결보다 성김) — 꼭지 (위 끝) 부터 잰 길이 sv */
+    static double (*U)[5]; static int cu; double L = 0; for (int k = m - 1; k > 0; k--) L += sqrt((Q[k][0] - Q[k - 1][0]) * (Q[k][0] - Q[k - 1][0]) + (Q[k][1] - Q[k - 1][1]) * (Q[k][1] - Q[k - 1][1]) + (Q[k][2] - Q[k - 1][2]) * (Q[k][2] - Q[k - 1][2]));
+    double ds = fmax(0.0025, Q[m - 1][3] * 0.5); int nu = (int)(L / ds) + 2; if (nu > 800) { nu = 800; ds = L / (nu - 2); } if (nu < 2) nu = 2;
+    if (nu > cu) { cu = nu + 64; U = jb_realloc(U, sizeof(double) * 5 * cu); }
+    { int k = m - 1; double acc = 0, seg = 0; int u = 0;
+      for (double sv = 0; u < nu; sv += ds) { while (k > 0) { seg = sqrt((Q[k][0] - Q[k - 1][0]) * (Q[k][0] - Q[k - 1][0]) + (Q[k][1] - Q[k - 1][1]) * (Q[k][1] - Q[k - 1][1]) + (Q[k][2] - Q[k - 1][2]) * (Q[k][2] - Q[k - 1][2])); if (acc + seg >= sv || k == 1) break; acc += seg; k--; }
+          double t = seg > 1e-9 ? fmin(1, fmax(0, (sv - acc) / seg)) : 0; if (k == 0) t = 0; int k0 = k, k1 = k > 0 ? k - 1 : 0;
+          for (int a = 0; a < 4; a++) U[u][a] = Q[k0][a] + (Q[k1][a] - Q[k0][a]) * t; U[u][4] = fmin(sv, L); u++; if (sv >= L) break; }
+      nu = u; }
+    if (nu < 2) return;
+    static int calm = -1; if (calm < 0) calm = getenv("JDH_CALMSTREAM") != NULL;
+    double tv = F->tv, rate = F->rate > 1 ? F->rate : 140, v0 = sqrt(F->ev[0] * F->ev[0] + F->ev[1] * F->ev[1] + F->ev[2] * F->ev[2]); if (v0 < 0.3) v0 = 0.3; (void)rate;
     double prevU[3] = {1, 0, 0}; int have = 0;
-    static double (*R)[SEG][6]; static int cr; if (m > cr) { cr = m + 64; R = jb_realloc(R, sizeof(double) * 6 * SEG * cr); }
-    for (int k = 0; k < m; k++) {
-        double t[3]; int k0 = k > 0 ? k - 1 : k, k1 = k + 1 < m ? k + 1 : k; for (int a = 0; a < 3; a++) t[a] = Q[k1][a] - Q[k0][a];
-        double tl = sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]); if (tl < 1e-9) { t[0] = 0; t[1] = 1; t[2] = 0; tl = 1; } for (int a = 0; a < 3; a++) t[a] /= tl;
+    static double (*R)[SEG][6]; static int cr; if (nu > cr) { cr = nu + 64; R = jb_realloc(R, sizeof(double) * 6 * SEG * cr); }
+    for (int k = 0; k < nu; k++) {
+        double t[3]; int k0 = k > 0 ? k - 1 : k, k1 = k + 1 < nu ? k + 1 : k; for (int a = 0; a < 3; a++) t[a] = U[k1][a] - U[k0][a];   /* 아래로 향함 (U[0] = 꼭지) */
+        double tl = sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]); if (tl < 1e-9) { t[0] = 0; t[1] = -1; t[2] = 0; tl = 1; } for (int a = 0; a < 3; a++) t[a] /= tl;
         double u[3]; if (!have) { double ref[3] = {fabs(t[1]) < 0.9 ? 0 : 1, fabs(t[1]) < 0.9 ? 1 : 0, 0}; cross3(t, ref, u); have = 1; }
         else { double pr = prevU[0] * t[0] + prevU[1] * t[1] + prevU[2] * t[2]; for (int a = 0; a < 3; a++) u[a] = prevU[a] - pr * t[a]; }   /* 비틀림 없이 옮김 */
         double ul = sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]); if (ul < 1e-9) { u[0] = 1; u[1] = 0; u[2] = 0; ul = 1; } for (int a = 0; a < 3; a++) u[a] /= ul; memcpy(prevU, u, sizeof u);
         double w[3]; cross3(t, u, w);
-        for (int j = 0; j < SEG; j++) { double an = j * 6.283185307 / SEG, c = cos(an), sn = sin(an); for (int a = 0; a < 3; a++) { double nr = u[a] * c + w[a] * sn; R[k][j][a + 3] = nr; R[k][j][a] = Q[k][a] + nr * Q[k][3]; } }
+        /* 실제 물줄기 (사진): 꼭지에서는 매끈 → 떨어질수록 겉에 잔물결 (표면장력이 키우는 굵기 출렁임 · 파장 ≈ 9 × 반지름) 이 커지며 물과 같이 아래로 흐름
+           + 꼭지 구멍 모양 때문에 단면이 살짝 납작해졌다 돌아오는 출렁임 (2 갈래 · 길이 따라 돎) — 시간에 따라 흘러 반사 줄이 반짝임 */
+        double r0 = U[k][3], sv = U[k][4], vh = sqrt(v0 * v0 + 2 * 9.8 * fmax(0, sv)), tsec = sv > 0 ? (vh - v0) / 9.8 : 0, lam = 9.0 * r0;
+        double grow = calm ? 0 : fmin(0.16, 0.012 + 0.9 * tsec * tsec + 0.25 * tsec), ph = 6.283185307 * (sv / lam) - 6.283185307 * tv * vh / lam;
+        double amp1 = grow * (0.6 * sin(ph) + 0.4 * sin(1.7 * ph + 1.3)), amp2 = calm ? 0 : fmin(0.08, 0.02 + 0.5 * tsec) * cos(sv / (14 * r0) * 6.283185307 - tv * 3.1);
+        double dr = grow * 6.283185307 / lam * (0.6 * cos(ph) + 0.68 * cos(1.7 * ph + 1.3)) * r0;   /* 길이 방향 기울기 (법선용) */
+        for (int j = 0; j < SEG; j++) { double an = j * 6.283185307 / SEG, c = cos(an), sn = sin(an), rr = r0 * (1 + amp1 + amp2 * cos(2 * an)); double nr[3];
+            for (int a = 0; a < 3; a++) nr[a] = u[a] * c + w[a] * sn - t[a] * dr;
+            double nl = sqrt(nr[0] * nr[0] + nr[1] * nr[1] + nr[2] * nr[2]); for (int a = 0; a < 3; a++) { R[k][j][a + 3] = nr[a] / nl; R[k][j][a] = U[k][a] + (u[a] * c + w[a] * sn) * rr; } }
     }
-    for (int k = 0; k + 1 < m; k++) for (int j = 0; j < SEG; j++) { int j1 = (j + 1) % SEG;
+    for (int k = 0; k + 1 < nu; k++) for (int j = 0; j < SEG; j++) { int j1 = (j + 1) % SEG;
         const double *a0 = R[k][j], *a1 = R[k][j1], *b0 = R[k + 1][j], *b1 = R[k + 1][j1];
         fluTriS(F, nt, a0, b0, a1, a0 + 3, b0 + 3, a1 + 3, 0, 0, 0); fluTriS(F, nt, a1, b0, b1, a1 + 3, b0 + 3, b1 + 3, 0, 0, 0); }
-    for (int e = 0; e < 2; e++) { int k = e ? m - 1 : 0, kk = e ? m - 2 : 1; double c[3] = {Q[k][0], Q[k][1], Q[k][2]}, nn[3];   /* 끝 마개 */
-        for (int a = 0; a < 3; a++) nn[a] = Q[k][a] - Q[kk][a]; double l = sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]); if (l < 1e-9) continue; for (int a = 0; a < 3; a++) nn[a] /= l;
+    for (int e = 0; e < 2; e++) { int k = e ? nu - 1 : 0, kk = e ? nu - 2 : 1; double c[3] = {U[k][0], U[k][1], U[k][2]}, nn[3];   /* 끝 마개 */
+        for (int a = 0; a < 3; a++) nn[a] = U[k][a] - U[kk][a]; double l = sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]); if (l < 1e-9) continue; for (int a = 0; a < 3; a++) nn[a] /= l;
         for (int j = 0; j < SEG; j++) { int j1 = (j + 1) % SEG; fluTriS(F, nt, c, R[k][j], R[k][j1], nn, R[k][j] + 3, R[k][j1] + 3, 0, 0, 0); } }
 }
 static double fluDropK(void) { static double k = -1; if (k < 0) { const char *e = getenv("JDH_SPLASH"); k = e ? atof(e) : 0.35; } return k; }   /* 이어진 물줄기의 튀는 몫 (보통 물방울 대비) */
