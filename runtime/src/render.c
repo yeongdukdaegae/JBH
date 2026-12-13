@@ -4704,7 +4704,10 @@ static void render3d(DrawList *dl) {
         OpxL L; memset(&L, 0, sizeof L); memcpy(L.p, S->p, sizeof L.p); memcpy(L.c, S->c, sizeof L.c); L.s = S->str * e * 0.5;
         if (S->dir) { L.spot = 1; L.ang = S->ang; memcpy(L.d, S->d, sizeof L.d); memcpy(L.aim, S->aim, sizeof L.aim); }   /* 방향 = 원뿔 빛 (opx.setLight 와 같음) */
         OPX[nOPX++] = L; SPK_NL++; }
-    if (SPK_NL) OPX_VER++;
+    for (int i = 0; i < nOGLOW && nOPX < OPX_MAX; i++) {   /* (0.10.2) opx.setObjGlow — 오브젝트 자리의 점광 (따라 움직임 · 진짜 빛처럼 동굴 어둠도 켬) */
+        Obj *o = gfx_obj(jb_in(OGLOW_ID[i])); if (!o || !o->m3 || o->off) continue;
+        OpxL L; memset(&L, 0, sizeof L); L.p[0] = o->pos[0]; L.p[1] = o->pos[1]; L.p[2] = o->m3->z; int R_, G_, B_; hexRGB(o->color, &R_, &G_, &B_); L.c[0] = R_ / 255.0; L.c[1] = G_ / 255.0; L.c[2] = B_ / 255.0; L.s = OGLOW_S[i]; OPX[nOPX++] = L; }
+    if (nOPX != n0) OPX_VER++;
     render3dB(dl);
     if (nOPX != n0) { nOPX = n0; OPX_VER++; } SPK_NL = 0;
     if (nSPKS) jdh__redraw();   /* 불꽃이 남아 있는 동안 계속 다시 그림 */

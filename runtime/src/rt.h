@@ -149,6 +149,8 @@ typedef struct { double p[3], c[3], s, d[3], ang; char aim[64]; int spot; } OpxL
 typedef struct { double p[3], c[3], rad, str, t0, d[3], ang; int gen, dem, dir; char aim[64]; } OpxSpark;   /* dir = 방향이 있음 (d 또는 aim 쪽으로 · 빛은 원뿔 · 빛 조각은 그쪽으로 늘어남) */   /* (0.10.2) opx.setSpark — 자리 · 색 (0 ~ 1) · 반지름 · 세기 · 시작 (perf_now ms) · 켜지는 · 꺼지는 시간 (ms) */
 #define SPARK_MAX 512
 extern OpxSpark SPKS[SPARK_MAX]; extern int nSPKS;
+#define OGLOW_MAX 64
+extern char OGLOW_ID[OGLOW_MAX][64]; extern double OGLOW_S[OGLOW_MAX]; extern int nOGLOW;   /* (0.10.2) opx.setObjGlow — 겉면이 빛나고 둘레를 비추는 오브젝트 (세기 = opx.setLight 와 같은 식) */
 extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX; extern double OPX_TR;   /* (0.10.2) opx.setRealTransRate (1 = 유리처럼 · 0 = 불투명) */
 extern Cave **CAVES; extern int nCAVES; int cave_surf_open(const Terra *T, double x, double z); double cave_surf_val(const Terra *T, double x, double z); double cave_min_cs(const Terra *T);
 Cave *cave_new(const char *id, Terra *T, double cs);

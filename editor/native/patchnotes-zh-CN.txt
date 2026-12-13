@@ -1,5 +1,6 @@
 0.10.2
 新增
+· opx.setObjGlow("id", 强度, bit) — 对象表面以自身颜色发光并成为照亮周围的光源 (强度 = 与 opx.setLight 相同的公式 · 默认绘制 · GL · HTML)
 · opx.setSpark([x, y, z], 颜色, 半径, 强度, 亮起 ms, 熄灭 ms) — 逐像素发光的火花 (叠加) + 期间照亮周围的光 · 加上方向 ([x, y, z] 后的 [dx, dy, dz] 或 "模型 id" + 圆锥角) 会变成该方向的 3D 光锥 (中间亮 · 边缘和末端渐暗) + 圆锥光 · opx.setObjBlend("id", bit) — 把对象颜色叠加到后面 (默认绘制 · GL · HTML) · 示例 metals: 多种颜色的金属 (金 · 银 · 铜 · 黄铜 · 铬 · 玫瑰金 · 钛 · 钴) + 火花 + 叠加的幽灵球
 · 球 (oje.setSphere) 更平滑: 32 段 + 增加一档距离细节 · 真实透明和金属反射改用顶点法线 (无面片纹 · 默认绘制 · GL · HTML)
 · 官方插件 Discord RPC：在 Discord 个人资料显示「JawBreaker · Editing <文件> · In <项目>」以及语言图标和经过时间 (只与本机 Discord 应用进行本地 IPC · Discord 关闭时安静地重试 · 设置「显示」页有开启 · 文件名 · 项目名复选框 · Windows · Linux)

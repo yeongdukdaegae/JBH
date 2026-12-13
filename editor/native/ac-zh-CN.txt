@@ -572,3 +572,4 @@ optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · 真实透�
 optix	setObjMetal	builtin	("id", 反射率, 颜色)	setObjMetal("id", 0.9, "#e8b860");	opx · 金属 (反射率 · 颜色)
 optix	setSpark	builtin	([x,y,z], [方向], 角度, 颜色, 半径, 强度, 亮起ms, 熄灭ms)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 照亮周围)
 optix	setObjBlend	builtin	("id", bit)	setObjBlend("id", true);	opx · 颜色叠加混合
+optix	setObjGlow	builtin	("id", 强度, bit)	setObjGlow("id", 0.6, true);	opx · 把对象变成光源 (发光 + 照亮周围)
