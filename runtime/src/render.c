@@ -1192,7 +1192,7 @@ Model3 *m3_cube(void) {
     }
     return &M;
 }
-typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay, seq; float cz[3]; unsigned char fr, gd, fg[3][4]; signed char df; unsigned char rt, a0, bc[3], bl; float sg; } Tri3;   /* (0.10.1) fr = GL 에서 차례가 상관없음 (1 = 불투명 · 2 = 잘라내는 텍스쳐 (투명 / 불투명뿐 · 내장 잎)) → 텍스쳐끼리 모아 한 번에 */   /* cz = 꼭짓점의 카메라 깊이 (GLManager 의 깊이 버퍼 · 원근 보정) */   /* seq = 넣은 차례 (깊이가 같으면 먼저 넣은 것부터 — 안개 덧칠이 제 면 바로 뒤에) */   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
+typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay, seq; float cz[3]; unsigned char fr, gd, fg[3][4]; signed char df; unsigned char rt, a0, bc[3], bl, hv; float sg; float vn[3][3]; } Tri3;   /* (0.10.1) fr = GL 에서 차례가 상관없음 (1 = 불투명 · 2 = 잘라내는 텍스쳐 (투명 / 불투명뿐 · 내장 잎)) → 텍스쳐끼리 모아 한 번에 */   /* cz = 꼭짓점의 카메라 깊이 (GLManager 의 깊이 버퍼 · 원근 보정) */   /* seq = 넣은 차례 (깊이가 같으면 먼저 넣은 것부터 — 안개 덧칠이 제 면 바로 뒤에) */   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
 /* 누르기 (can.obj.id.isMouseTouched · 버튼): 그린 앞면 삼각형 (화면 픽셀) 과 그 면 · 모델 */
 typedef struct { struct Obj *face, *model; float x[3], y[3], depth, ymax; int lay; } Hit3;   /* lay = 그리는 층 (바닥은 그 위의 것보다 먼저 그리므로 누르기도 위의 것이 이김) */
 static Hit3 *H3; static int nH3, capH3;
@@ -1254,7 +1254,7 @@ static int MIRP, MIRON; static unsigned MRTEX; static double MPW[4], MPC[4]; sta
 static inline double dot3(const double *a, const double *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 static inline void cross3(const double *a, const double *b, double *o) { o[0] = a[1] * b[2] - a[2] * b[1]; o[1] = a[2] * b[0] - a[0] * b[2]; o[2] = a[0] * b[1] - a[1] * b[0]; }
 static inline void norm3(double *a) { double L = sqrt(dot3(a, a)); if (L > 1e-12) { a[0] /= L; a[1] /= L; a[2] /= L; } }
-typedef struct { double c[3]; double u, v; float l[3]; float g[4]; float fo; } CV;   /* (0.10.1) g = 먼 풀 색 (RGB 0 ~ 255) + 몫 (0 ~ 1) · T3_GRS 일 때만 읽음 */   /* 카메라 공간 꼭짓점 + UV · l = 꼭짓점의 빛 (0.9.8 부드러운 음영 · T3_SM 일 때만) */
+typedef struct { double c[3]; double u, v; float l[3]; float g[4]; float fo; float wn[3]; } CV;   /* (0.10.1) g = 먼 풀 색 (RGB 0 ~ 255) + 몫 (0 ~ 1) · T3_GRS 일 때만 읽음 */   /* 카메라 공간 꼭짓점 + UV · l = 꼭짓점의 빛 (0.9.8 부드러운 음영 · T3_SM 일 때만) */
 static int T3_SM; static float T3_GLA[3]; static int T3_FR;   /* T3_FR = 넣는 삼각형의 fr (지형 1 · 내장 terra/ 텍스쳐 2) */   /* (0.9.8) 부드러운 음영: 색 = 바탕색 × 꼭짓점 빛 + 발광 */
 #define NEAR3 0.05
 /* oje.setExRender (0.9.3c): 눈에서 EXR 넘게 떨어진 곳부터 배경색 안개가 점점 짙어짐 (3 × EXR 에서 가장 짙음 · 80%) · 텍스쳐는 거리에 따라 흐린 단계 (imgTexLod) · 덜 잘게 나눔 */
@@ -1265,6 +1265,12 @@ static int T3_GASV; static int T3_GC[6];   /* SteamFunk 층을 넣는 동안: �
 /* (0.10.1) 유체 투명도 (Fluwery fl.setClarity): 물속을 지난 길이 L 만큼 물색으로 — 흐림 = 1 − e^(−흡수 · L) · 카메라가 물속이면 물색 안개 */
 static double WAT[8][9]; static const Model3 *WMD[8]; static int nWAT, WUND = -1, T3_WS, WTJ = -1;
 static void sparkEmit(void); static int SPK_NL;   /* (0.10.2) 이번 프레임에 불꽃이 잠깐 더한 optix 빛 수 (동굴 어둠은 진짜 빛만) */
+static int T3_VN;   /* (0.10.2) 넣는 꼭짓점에 세계 법선 (CV.wn) 이 있음 → 사실적 투명 · 금속 반사가 면마다가 아니라 부드럽게 */
+static void rtVN(const Tri3 *T, int q, const float *P, float fx, float fy, float *nx, float *ny) {   /* (0.10.2) 꼭짓점 법선 (카메라 공간 · 눈 쪽) — 없으면 면 법선 */
+    if (!T->hv) { *nx = fx; *ny = fy; return; }
+    const float *w = T->vn[q]; float x = (float)(w[0] * C3R[0] + w[1] * C3R[1] + w[2] * C3R[2]), y = (float)(w[0] * C3U[0] + w[1] * C3U[1] + w[2] * C3U[2]), z = (float)(w[0] * C3F[0] + w[1] * C3F[1] + w[2] * C3F[2]), l = sqrtf(x * x + y * y + z * z);
+    if (l < 1e-9f) { *nx = fx; *ny = fy; return; } x /= l; y /= l; z /= l; if (x * P[0] + y * P[1] + z * P[2] > 0) { x = -x; y = -y; } *nx = x; *ny = y;
+}
 static int T3_RTR, T3_RTB, T3_A0, T3_BL; static float T3_SG; static unsigned char T3_BC[3];   /* (0.10.2) T3_BL = 더해 섞기 (opx.setObjBlend · 불꽃) */
 static void rtReflU(float *o); static int rtLightsU(float *o);   /* (0.10.2) opx.setRealTransp: 이 물체 삼각형 = 사실적 투명 (1 앞면 · 2 뒷면) · SG = 흡수 계수 (1/거리) */
 static double watFog(const double *c, double dist) {   /* 카메라 공간 점 c → 물 흐림 (0 ~ 1) · WTC = 그 물의 색 */
@@ -1305,7 +1311,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
     if (t && T3_IMG && !GLON && T3_PX > 0 && !(OJE_EXR > 0 && T3_ND > OJE_EXR)) {   /* (0.10.1) 기본 그리기 밉맵: 화면에서 작은 모델 (반지름 화소) 은 줄인 텍스쳐 (GL 은 밉맵이 자동) */
         int L = T3_PX < 45 ? 3 : T3_PX < 100 ? 2 : T3_PX < 200 ? 1 : 0; if (L) t = imgTexLod(T3_IMG, L);   /* (더 세게: 바위 · 먼 모델 반짝임) */
     }
-    Tri3 *T = triPush(); T->bl = (unsigned char)T3_BL; T->rt = (unsigned char)(T3_RTR ? (T3_RTB ? 2 : 1) : 0); T->sg = T3_SG; T->a0 = (unsigned char)T3_A0; memcpy(T->bc, T3_BC, 3); T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3); T->fr = (unsigned char)(t ? T3_FR : 1);
+    Tri3 *T = triPush(); T->bl = (unsigned char)T3_BL; T->hv = (unsigned char)(T3_VN != 0); if (T3_VN) { const CV *sv[3] = {a, b, c}; for (int q = 0; q < 3; q++) memcpy(T->vn[q], sv[q]->wn, sizeof T->vn[q]); } T->rt = (unsigned char)(T3_RTR ? (T3_RTB ? 2 : 1) : 0); T->sg = T3_SG; T->a0 = (unsigned char)T3_A0; memcpy(T->bc, T3_BC, 3); T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3); T->fr = (unsigned char)(t ? T3_FR : 1);
     for (int i = 0; i < 3; i++) {
         T->v[i].position.x = (float)(C3W / 2 + C3f * s[i]->c[0] / s[i]->c[2]); T->v[i].position.y = (float)(C3H / 2 - C3f * s[i]->c[1] / s[i]->c[2]);
         SDL_Color cb = col;
@@ -1338,7 +1344,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
         for (int i = 0; i < 3; i++) { O->v[i].color.r = (Uint8)(gc[i][0] + 0.5); O->v[i].color.g = (Uint8)(gc[i][1] + 0.5); O->v[i].color.b = (Uint8)(gc[i][2] + 0.5); O->v[i].color.a = (Uint8)(fg[i] * base.v[i].color.a + 0.5); }   /* T 는 triPush 가 늘리면 옛 자리 — base 를 씀 */
     }
 }
-static CV cvLerp(const CV *a, const CV *b, double k) { CV r; r.fo = (float)(a->fo + (b->fo - a->fo) * k); for (int q = 0; q < 3; q++) { r.c[q] = a->c[q] + (b->c[q] - a->c[q]) * k; r.l[q] = (float)(a->l[q] + (b->l[q] - a->l[q]) * k); } r.u = a->u + (b->u - a->u) * k; r.v = a->v + (b->v - a->v) * k; for (int q = 0; q < 4; q++) r.g[q] = (float)(a->g[q] + (b->g[q] - a->g[q]) * k); return r; }
+static CV cvLerp(const CV *a, const CV *b, double k) { CV r; r.fo = (float)(a->fo + (b->fo - a->fo) * k); for (int q = 0; q < 3; q++) { r.c[q] = a->c[q] + (b->c[q] - a->c[q]) * k; r.l[q] = (float)(a->l[q] + (b->l[q] - a->l[q]) * k); } r.u = a->u + (b->u - a->u) * k; r.v = a->v + (b->v - a->v) * k; for (int q = 0; q < 4; q++) r.g[q] = (float)(a->g[q] + (b->g[q] - a->g[q]) * k); for (int q = 0; q < 3; q++) r.wn[q] = (float)(a->wn[q] + (b->wn[q] - a->wn[q]) * k); return r; }
 /* 삼각형 하나 (카메라 공간): 가까운 면 (z = NEAR3) 으로 자르고 · 텍스쳐면 화면 크기만큼 잘게 나눠 (원근을 흉내) 넣음 */
 /* 잘게 나눔 (0.9.2 · 원근 기준): SDL_RenderGeometry 는 삼각형 안의 텍스쳐를 평면 그대로 펴므로 (원근 보정 없음) 가까운 쪽 · 먼 쪽 거리가 많이 다른 변을 반으로 나눔
  *   변마다 「진짜 가운데 (3D 가운데를 투영)」 와 「화면에서 두 끝의 가운데」 가 몇 픽셀 어긋나는지 (= 텍스쳐가 휘는 정도) 를 재서 1 픽셀이 넘으면 나눔 —
@@ -2488,7 +2494,7 @@ static int rtGLFront(int w, int h, double n, double f) {   /* 0 = 이 프레임�
         float a[3] = {P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]}, b[3] = {P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]};
         float nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0], l = sqrtf(nx * nx + ny * ny + nz * nz); if (l < 1e-12f) l = 1; nx /= l; ny /= l; nz /= l;
         if (nx * P[0][0] + ny * P[0][1] + nz * P[0][2] > 0) { nx = -nx; ny = -ny; }
-        for (int q = 0; q < 3; q++) { RTV *o = &V[k++]; o->x = T->v[q].position.x; o->y = T->v[q].position.y; o->z = P[q][2]; memcpy(o->c, &T->v[q].color, 4); o->n[0] = nx; o->n[1] = ny; o->n[2] = 0; o->n[3] = T->sg;
+        for (int q = 0; q < 3; q++) { RTV *o = &V[k++]; o->x = T->v[q].position.x; o->y = T->v[q].position.y; o->z = P[q][2]; memcpy(o->c, &T->v[q].color, 4); rtVN(T, q, P[q], nx, ny, &o->n[0], &o->n[1]); o->n[2] = 0; o->n[3] = T->sg;
             o->b[0] = T->bc[0]; o->b[1] = T->bc[1]; o->b[2] = T->bc[2]; o->b[3] = T->a0; o->sd = pass == 1 ? 1.0f : -1.0f; }
         if (pass == 1) rtNF = k;
     }
@@ -2644,7 +2650,7 @@ static void glDraw3(void) {
             float a[3] = {P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]}, bb[3] = {P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]};
             float nx = a[1] * bb[2] - a[2] * bb[1], ny = a[2] * bb[0] - a[0] * bb[2], nz = a[0] * bb[1] - a[1] * bb[0], l = sqrtf(nx * nx + ny * ny + nz * nz); if (l < 1e-12f) l = 1; nx /= l; ny /= l; nz /= l;
             if (nx * P[0][0] + ny * P[0][1] + nz * P[0][2] > 0) { nx = -nx; ny = -ny; }
-            for (int q = 0; q < 3; q++) { RTV *o = &V[k++]; o->x = T->v[q].position.x; o->y = T->v[q].position.y; o->z = P[q][2]; memcpy(o->c, &T->v[q].color, 4); o->n[0] = nx; o->n[1] = ny; o->n[2] = 0; o->n[3] = T->sg;
+            for (int q = 0; q < 3; q++) { RTV *o = &V[k++]; o->x = T->v[q].position.x; o->y = T->v[q].position.y; o->z = P[q][2]; memcpy(o->c, &T->v[q].color, 4); rtVN(T, q, P[q], nx, ny, &o->n[0], &o->n[1]); o->n[2] = 0; o->n[3] = T->sg;
                 o->b[0] = T->bc[0]; o->b[1] = T->bc[1]; o->b[2] = T->bc[2]; o->b[3] = T->a0; o->sd = pass == 1 ? 1.0f : -1.0f; }
             if (pass == 1) nf = k; }
         rtj = jbwg_gl3t(V, nf, k - nf, U); } }
@@ -3958,10 +3964,10 @@ static void render3dIn(DrawList *dl) {
         if (sf) md = softMesh(md, sf);
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z};
         if (!sf && md->np == 1 && md->name && !strcmp(md->name, "sphere") && md->nv > 7 * 13) {   /* 작게 보이는 공은 낮은 해상도 공으로 (LOD) — 작은 공 20개가 매 프레임 삼각형 2만 개였음 */
-            static Model3 *LODS[3]; static const int SEG[3] = {7, 10, 13};
+            static Model3 *LODS[4]; static const int SEG[4] = {8, 12, 18, 24};
             double d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}, z = dot3(d, C3F), R = 0.5 * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])));
             double px = z > NEAR3 ? R * C3f / z : 1e9;   /* 화면 반지름 (화소) */
-            int L = px < 8 ? 0 : px < 20 ? 1 : px < 45 ? 2 : -1;
+            int L = px < 8 ? 0 : px < 20 ? 1 : px < 45 ? 2 : px < 90 ? 3 : -1;
             if (L >= 0) { if (!LODS[L]) LODS[L] = m3_sphere(SEG[L]); if (LODS[L]->nv < md->nv) md = LODS[L]; }
         }
         const Imp *imp = NULL, *impB = NULL; const Model3 *mdB = NULL; int dq = 0; double lpx = 0; T3_PX = 0;   /* impB · mdB = LOD 디더 전환의 먼 단계 · dq = 가까운 단계가 차지하는 화소 (1 ~ 15 / 16) */
@@ -4262,11 +4268,11 @@ static void render3dIn(DrawList *dl) {
                         else if (nOLV) { if (svm) for (int L = 0; L < nOLV; L++) ovis[L] = opxVb(svm, wi[q], L, W[wi[q]]); opxAdd(W[wi[q]], vn, ovp, l3); }
                         if (md->wat && WATSH) { double fo = pt->fm ? pt->fm[ti][kk[q]] : 0; watShade(md, W[wi[q]], vn, r, g, b, li, fo, l3); cvp[q]->fo = (float)fo; }   /* (0.10.2) 물: 하늘 반사 (프레넬) + 햇빛 반짝임 */
                         if (m->metal > 0 && !T3_RTR) { double bs[3] = {r * l3[0], g * l3[1], b * l3[2]}, mo[3]; metalCol(m, W[wi[q]], vn, bs, mo); l3[0] = mo[0] / fmax(r, 1); l3[1] = mo[1] / fmax(g, 1); l3[2] = mo[2] / fmax(b, 1); }   /* 금속 = 꼭짓점마다 */
-                        for (int qq = 0; qq < 3; qq++) cvp[q]->l[qq] = (float)l3[qq];
+                        for (int qq = 0; qq < 3; qq++) { cvp[q]->l[qq] = (float)l3[qq]; cvp[q]->wn[qq] = (float)vn[qq]; }
                     }
                     SDL_Color bc = {(Uint8)r, (Uint8)g, (Uint8)b, (Uint8)alT}; col = bc;
                     for (int qq = 0; qq < 3; qq++) T3_GLA[qq] = (float)(255 * gk * gc[qq]);
-                    T3_SM = 1;
+                    T3_SM = 1; T3_VN = T3_RTR;
                 }
                 A.u = uv ? uv[ka * 2] : 0; A.v = uv ? uv[ka * 2 + 1] : 0; B.u = uv ? uv[kb * 2] : 0; B.v = uv ? uv[kb * 2 + 1] : 0; Cv.u = uv ? uv[kc * 2] : 0; Cv.v = uv ? uv[kc * 2 + 1] : 0;
                 if (tex && uv) {   /* 반복하는 UV (1 을 넘음 · .obj 의 타일 바닥 등): 삼각형마다 0 ~ 1 칸으로 옮기고 넘치는 것은 끝에 맞춤 (SDL 2 는 반복이 없음) */
@@ -4276,7 +4282,7 @@ static void render3dIn(DrawList *dl) {
                 T3_YMAX = (float)fmax(W[ia][1], fmax(W[ib][1], W[ic][1]));
                 if (md->cave && tex) { double z = (Cm[ia][2] + Cm[ib][2] + Cm[ic][2]) / 3; T3_PX = z > NEAR3 ? md->prm[pi < 3 ? pi : 0] * C3f / z : 0; }   /* (0.10.1) 동굴 = 삼각형마다 밉맵 (그림 한 장이 화면에서 130 · 60 화소보다 작으면 줄인 그림) */
                 triEmit(A, B, Cv, col, tex && uv ? tex : NULL, tex && uv ? uvm : NULL);
-                T3_SM = 0;
+                T3_SM = 0; T3_VN = 0;
             }
         }
         T3_FR = 0;
@@ -4332,7 +4338,7 @@ static void render3dIn(DrawList *dl) {
 /* (0.10.2) 소프트웨어 깊이 버퍼 — GLManager 없이 3D 를 CPU 로 칠함: 화소마다 카메라 깊이를 비교해 가까운 것만 (먼 것부터 칠하는 차례가 틀려 벽 · 물가가 깨지던 것)
  *   원근 보정 (1/z 로 색 · UV 보간) · 텍스쳐 쌍선형 · 반투명은 정렬 차례대로 섞되 깊이를 쓰지 않음 · 같은 깊이 (안개 덧칠) 는 통과
  *   가로 띠 (8 줄) 를 번갈아 일꾼에게 — 같은 화소는 한 일꾼만 칠하므로 차례가 지켜짐 · 결과는 미리 곱한 알파 판 하나로 화면에 */
-typedef struct { float x[3], y[3], w[3], c[3][4], u[3], v[3], n[3], sg, a0; int y0, y1, op, rt, bl; unsigned char bc[3]; const DbMir *m; } DbTri;
+typedef struct { float x[3], y[3], w[3], c[3][4], u[3], v[3], n[3], sg, a0; int y0, y1, op, rt, bl, hv; float vn[3][2]; unsigned char bc[3]; const DbMir *m; } DbTri;
 static DbTri *DBT_; static int DBTcap, DBTn;
 static float *DBZ; static uint32_t *DBC; static int DBW, DBH, DBcap, DBNI;
 static SDL_Texture *DBTX; static int DBTXW, DBTXH;
@@ -4378,7 +4384,7 @@ static void dbTri(const DbTri *T, int pass, int ya, int yb) {
                 if (w > RFw[q]) {
                     float q0 = b0 * T->w[0] / w, q1 = b1 * T->w[1] / w, q2 = b2 * T->w[2] / w; unsigned char *d = (unsigned char *)&RFc[q];
                     for (int k = 0; k < 4; k++) { float c = q0 * T->c[0][k] + q1 * T->c[1][k] + q2 * T->c[2][k]; d[k] = (unsigned char)(fminf(1, fmaxf(0, c)) * 255 + 0.5f); }
-                    RFw[q] = w; RFn[q * 3] = T->n[0]; RFn[q * 3 + 1] = T->n[1]; RFn[q * 3 + 2] = T->n[2]; RFsg[q] = T->sg; RFa0[q] = T->a0; { unsigned char *e = (unsigned char *)&RFb[q]; e[0] = T->bc[0]; e[1] = T->bc[1]; e[2] = T->bc[2]; e[3] = 255; }
+                    RFw[q] = w; if (T->hv) { float ax = q0 * T->vn[0][0] + q1 * T->vn[1][0] + q2 * T->vn[2][0], ay = q0 * T->vn[0][1] + q1 * T->vn[1][1] + q2 * T->vn[2][1], az = -sqrtf(fmaxf(0, 1 - ax * ax - ay * ay)), l = sqrtf(ax * ax + ay * ay + az * az); RFn[q * 3] = ax / l; RFn[q * 3 + 1] = ay / l; RFn[q * 3 + 2] = az / l; } else { RFn[q * 3] = T->n[0]; RFn[q * 3 + 1] = T->n[1]; RFn[q * 3 + 2] = T->n[2]; } RFsg[q] = T->sg; RFa0[q] = T->a0; { unsigned char *e = (unsigned char *)&RFb[q]; e[0] = T->bc[0]; e[1] = T->bc[1]; e[2] = T->bc[2]; e[3] = 255; }
                 }
                 continue;
             }
@@ -4532,6 +4538,7 @@ static int dbDraw(void) {
             float nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0], l = sqrtf(nx * nx + ny * ny + nz * nz);
             if (l < 1e-12f) l = 1; nx /= l; ny /= l; nz /= l; if (nx * P[0][0] + ny * P[0][1] + nz * P[0][2] > 0) { nx = -nx; ny = -ny; nz = -nz; }
             T->n[0] = nx; T->n[1] = ny; T->n[2] = nz; nrt++;
+            T->hv = S->hv; if (S->hv) { for (int k = 0; k < 3; k++) rtVN(S, k, P[k], nx, ny, &T->vn[k][0], &T->vn[k][1]); if (area < 0) { float t0 = T->vn[1][0], t1 = T->vn[1][1]; T->vn[1][0] = T->vn[2][0]; T->vn[1][1] = T->vn[2][1]; T->vn[2][0] = t0; T->vn[2][1] = t1; } }   /* (0.10.2) 꼭짓점 법선 (위에서 1 · 2 를 바꿨으면 같이) */
         }
         DBTn++;
     }
@@ -4661,17 +4668,34 @@ static void sparkEmit(void) {
         SPKT = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, N, N); if (!SPKT) return; SDL_UpdateTexture(SPKT, NULL, px, N * 4); }
     double now = perf_now(); int fr = T3_FR, sm = T3_SM; Img *im = T3_IMG; T3_FR = 0; T3_SM = 0; T3_IMG = NULL; T3_RTR = 0; T3_DF = 0; T3_BL = 1;
     for (int i = 0; i < nSPKS; i++) { const OpxSpark *S = &SPKS[i]; double e = sparkEnv(S, now) * fmin(1, S->str); if (e <= 0.002) continue;
-        double r = S->rad, P[4][3], ax[3], ay[3], c0[3], ra = r, rb = r; static const double sx[4] = {-1, -1, 1, 1}, sy[4] = {1, -1, -1, 1};
-        memcpy(ax, C3R, sizeof ax); memcpy(ay, C3U, sizeof ay); memcpy(c0, S->p, sizeof c0);
-        double dd[3]; if (sparkDir(S, dd)) {   /* 방향 있는 불꽃: 화면에서 그 방향으로 늘어난 빛줄기 (앞쪽으로 치우침) */
-            double u = dot3(dd, C3R), v = dot3(dd, C3U), l = sqrt(u * u + v * v);
-            if (l > 0.05) { u /= l; v /= l; for (int q = 0; q < 3; q++) { ax[q] = C3R[q] * u + C3U[q] * v; ay[q] = -C3R[q] * v + C3U[q] * u; } double w = fmax(0.25, sin(S->ang * M_PI / 360)); ra = r * (1 + 1.8 * l); rb = r * (1 - l * (1 - w)); }   /* 좁은 원뿔 = 가는 빛줄기 */
-            for (int q = 0; q < 3; q++) c0[q] += dd[q] * r * 0.8;
-        }
-        for (int k = 0; k < 4; k++) for (int q = 0; q < 3; q++) P[k][q] = c0[q] + ax[q] * sx[k] * ra + ay[q] * sy[k] * rb;
+        double r = S->rad, P[4][3]; static const double sx[4] = {-1, -1, 1, 1}, sy[4] = {1, -1, -1, 1};
+        double dd[3]; int dir = sparkDir(S, dd), dk = dir ? 1 : 0;
+        double rr = dir ? r * 0.6 : r;   /* 가운데 동그란 빛 (방향이 있으면 작게 · 원뿔이 따로) */
+        for (int k = 0; k < 4; k++) for (int q = 0; q < 3; q++) P[k][q] = S->p[q] + (C3R[q] * sx[k] + C3U[q] * sy[k]) * rr;
         CV a = terCV(P[0], 0, 0), b = terCV(P[1], 0, 1), c = terCV(P[2], 1, 1), d = terCV(P[3], 1, 0);
         double k = fmax(1, S->str); SDL_Color col = {(Uint8)fmin(255, S->c[0] * 255 * k), (Uint8)fmin(255, S->c[1] * 255 * k), (Uint8)fmin(255, S->c[2] * 255 * k), (Uint8)fmin(255, e * 255)};
-        triEmit(a, b, c, col, SPKT, NULL); triEmit(a, c, d, col, SPKT, NULL); }
+        triEmit(a, b, c, col, SPKT, NULL); triEmit(a, c, d, col, SPKT, NULL);
+        if (dk) {   /* 방향 있는 불꽃 = 꼭짓점이 불꽃 자리인 3D 원뿔 (원뿔 각 그대로) · 꼭짓점에서 밝고 끝으로 갈수록 어두워짐 (더해 섞기) · 한 겹 */
+            double ex[3], ey[3]; { double t[3] = {fabs(dd[1]) < 0.9 ? 0 : 1, fabs(dd[1]) < 0.9 ? 1 : 0, 0}; ex[0] = dd[1] * t[2] - dd[2] * t[1]; ex[1] = dd[2] * t[0] - dd[0] * t[2]; ex[2] = dd[0] * t[1] - dd[1] * t[0];
+                double l = sqrt(dot3(ex, ex)); for (int q = 0; q < 3; q++) ex[q] /= l; ey[0] = dd[1] * ex[2] - dd[2] * ex[1]; ey[1] = dd[2] * ex[0] - dd[0] * ex[2]; ey[2] = dd[0] * ex[1] - dd[1] * ex[0]; }
+            double L = r * 4; T3_SM = 1; enum { NS = 32, NR = 6 };   /* 한 겹 · 둘레 32 × 길이 6 칸으로 잘게 나눔 */
+            double h = S->ang * M_PI / 360, R = L * fmin(3, tan(h)), ch = cos(atan2(R, L)), sh = sin(atan2(R, L));
+            SDL_Color cc = col; cc.a = (Uint8)fmin(255, e * 255 * 0.45);
+            /* 꼭짓점 밝기 = (1 − 길이 비율) × |면 · 시선|^1.5 — 시선과 마주 보는 면 (화면의 원뿔 가운데) 은 밝고 옆으로 비껴 보이는 가장자리는 0 (빛 덩어리를 지나는 길이가 짧음) */
+            static double PV[NR + 1][NS + 1][3], LV[NR + 1][NS + 1];
+            for (int a = 0; a <= NS; a++) { double an = 2 * M_PI * a / NS, ca = cos(an), sa = sin(an), nr[3];
+                for (int q = 0; q < 3; q++) nr[q] = (ex[q] * ca + ey[q] * sa) * ch - dd[q] * sh;
+                for (int t = 0; t <= NR; t++) { double f = (double)t / NR, *P = PV[t][a];
+                    for (int q = 0; q < 3; q++) P[q] = S->p[q] + dd[q] * L * f + (ex[q] * ca + ey[q] * sa) * R * f;
+                    double v[3] = {C3E[0] - P[0], C3E[1] - P[1], C3E[2] - P[2]}, vl = sqrt(dot3(v, v)); double m = vl > 1e-9 ? fabs(dot3(nr, v)) / vl : 1;
+                    LV[t][a] = (1 - f) * pow(m, 1.5); } }
+            for (int t = 0; t < NR; t++) for (int a = 0; a < NS; a++) {
+                CV A = terCV(PV[t][a], 0.5, 0.5), B = terCV(PV[t + 1][a], 0.5, 0.5), C = terCV(PV[t + 1][a + 1], 0.5, 0.5), D = terCV(PV[t][a + 1], 0.5, 0.5);
+                A.l[0] = A.l[1] = A.l[2] = (float)LV[t][a]; B.l[0] = B.l[1] = B.l[2] = (float)LV[t + 1][a]; C.l[0] = C.l[1] = C.l[2] = (float)LV[t + 1][a + 1]; D.l[0] = D.l[1] = D.l[2] = (float)LV[t][a + 1];
+                triEmit(A, B, C, cc, NULL, NULL); if (t) triEmit(A, C, D, cc, NULL, NULL); }   /* t = 0 줄은 꼭짓점 하나라 삼각형 하나 */
+            T3_SM = 0;
+        }
+    }
     T3_FR = fr; T3_SM = sm; T3_IMG = im; T3_BL = 0;
 }
 static void render3d(DrawList *dl) {

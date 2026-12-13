@@ -6679,7 +6679,7 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         needObj(c);
         double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
         const char *id = idArg(c, 2, env); char color[8]; colorArg(c->args.v[3], env, color);
-        static Model3 *sph; if (!sph) sph = m3_sphere(16);
+        static Model3 *sph; if (!sph) sph = m3_sphere(32);   /* (0.10.2) 32 칸 — 가까이서도 테두리가 둥글게 */
         if (IS("setPlane")) size[1] = 1;
         modelPut(id, IS("setSphere") ? sph : m3_plane(), pos, size, color, c);
         if (IS("setSphere")) { Obj *o = obj_get(jb_in(id)); if (o && o->m3 && !o->m3->smo) o->m3->smo = 1; }   /* (0.10.2) 공은 기본으로 부드러운 음영 (면이 보이지 않게) */
