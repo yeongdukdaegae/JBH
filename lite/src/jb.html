@@ -1364,9 +1364,14 @@ function parse(toks,file,kind){
     const params=funcParams();let retTy=null,retDims=null;
     if(T().t==='type'){retTy=toks[p++].v;if(retTy==='matrix')retDims=fnMDims();}
     else if(isFnTy())retTy=fnTyText();
-    else if(T().t==='id')retTy=toks[p++].v;
-    if(!isOp('{'))throw E(`익명 함수는 func(형식 이름, …) 돌려주는형식 { … } 로 씁니다 (현재: ${desc(T())})`);
-    const f=N('func',t.line,{name:'',params,retTy,retDims,body:block()});
+    else if(T().t==='id'&&!(T().v==='ref'&&toks[p+1]&&toks[p+1].t==='op'&&toks[p+1].v==='('))retTy=toks[p++].v;
+    const refN=[];
+    if(T().t==='id'&&T().v==='ref'&&toks[p+1]&&toks[p+1].t==='op'&&toks[p+1].v==='('){   // (0.10.1) ref(a, b) — 바깥 변수를 함께 씀
+      p+=2;
+      for(;;){if(T().t!=='id')throw E('ref( ) 안에는 바깥 변수 이름을 씁니다 (예: ref(count))');if(refN.includes(T().v))throw E(`ref 에 '${T().v}' 이(가) 두 번 있습니다`);refN.push(toks[p++].v);if(isOp(',')){p++;continue;}opx(')');break;}
+    }
+    if(!isOp('{'))throw E(`익명 함수는 func(형식 이름, …) 돌려주는형식 [ref(바깥 변수, …)] { … } 로 씁니다 (현재: ${desc(T())})`);
+    const f=N('func',t.line,{name:'',params,retTy,retDims,refN,body:block()});
     return N('lambda',t.line,{fn:f});
   }
   function funcParams(){
@@ -1774,9 +1779,25 @@ function check(mod,prog){
   if(pm&&pm.globals)for(const [n,i] of pm.globals)gs.set(n,{...i,inh:true});   // jaw.extends: 부모 파일의 변수를 물려받음 (내가 같은 형식으로 다시 선언하면 내 값)
   if(!isLib&&runs===0&&!mod.bound&&!mod.sceneBound)throw E('run{ } 블록이 없습니다 — 실행할 코드는 run{ ... } 안에 써야 합니다',{line:1});
   let curLine=1;
-  let lamSc=[];   // (0.10.1) 익명 함수를 검사하는 동안: 바깥 (run · 함수) 범위 — 쓰면 오류 (클로저 없음)
+  // (0.10.1) 클로저: 익명 함수를 검사하는 동안 바깥 (run · 함수 · 바깥 익명 함수) 의 변수를 쓰면 붙잡음 — 실행기 check.c 의 lamCap 과 같음
+  let LAM=null;
+  const lamCap=(L,n)=>{
+    const c=L.caps.get(n);if(c)return c;
+    let o=null;for(let i=L.outer.length-1;i>=0&&!o;i--)o=L.outer[i].get(n)||null;
+    if(!o&&L.parent)o=lamCap(L.parent,n);
+    if(!o)return null;
+    const isRef=L.f.refN.includes(n);
+    if(isRef&&o.cap===1)throw new JBError(`바깥 익명 함수가 값으로 복사한 변수 '${n}' 는 ref 로 붙잡을 수 없습니다 — 바깥 익명 함수에서도 ref(${n}) 로 붙잡습니다`,curLine,mod.file);
+    if(isRef&&o.param&&o.ty==='string')throw new JBError(`string 매개변수 '${n}' 는 바꿀 수 없어 ref 로 붙잡을 수 없습니다 (값으로 붙잡으면 읽을 수 있습니다)`,curLine,mod.file);
+    const ci={...o,kind:'local',mod:mod.name,cap:isRef?2:1,used:true};
+    L.caps.set(n,ci);L.f.caps.push({name:n,ref:isRef});
+    return ci;
+  };
+  const capRO=(at,i)=>{if(i&&i.cap===1)throw E(`바깥 변수 '${i.name}' 는 이 익명 함수에 값으로 복사되어 읽기만 합니다 — 바꾸려면 ref(${i.name}) 로 붙잡습니다 (예: func() int ref(${i.name}) { … })`,at);};
+  const capROroot=x=>{let r=x;while(r&&(r.k==='field'||r.k==='idx'))r=r.base;if(r&&r.k==='id')capRO(x,r.info);};
   const look=(n,sc)=>{
-    for(let i=sc.length-1;i>=0;i--){const v=sc[i].get(n);if(v)return v;}
+    for(let i=sc.length-1;i>=(LAM?1:0);i--){const v=sc[i].get(n);if(v)return v;}
+    if(LAM){const c=lamCap(LAM,n);if(c)return c;const v=sc.length?sc[0].get(n):null;if(v)return v;}   // 익명 함수 안: 매개변수 · 안쪽 → 바깥 (붙잡음) → 파일 변수
     const v=isLib&&mod.parentId?resolveVar(prog,mod.parentId,n):null;
     const pv=v||prog.publics.get(n);if(pv)return pv;   // 그다음 프로젝트 전체 public 변수
     if(mod.bound){   // 귀속된 파일: 부모 오브젝트의 변수
@@ -1784,7 +1805,6 @@ function check(mod,prog){
       if(i&&i.clash)throw new JBError(`부모 변수 '${n}' 의 형식이 파일마다 달라 정할 수 없습니다 (${i.file} · ${i.clash})`,curLine,mod.file);
       if(i){i.used=true;return i;}
     }
-    for(const m of lamSc)if(m.get(n))throw new JBError(`익명 함수 안에서는 바깥 변수 '${n}' 를 쓸 수 없습니다 — 파일 변수 · 매개변수만 씀 (값이 필요하면 매개변수로 넘깁니다)`,curLine,mod.file);   // (0.10.1)
     return null;
   };
   let objCtx=false;   // setObject · setObjPos · setObjScale 의 인자를 검사하는 중
@@ -2054,10 +2074,17 @@ function check(mod,prog){
           fnClash(e,q.name,q.ty);
           q.info={name:q.name,ty:q.ty,kind:'local',mod:mod.name,param:true,dims:q.dims};fs.set(q.name,q.info);
         }
-        const pSc=lamSc,pFn=curFn,pRun=runK,pObj=objCtx;
-        lamSc=[...sc.slice(1),...pSc];curFn=f;runK=-1;objCtx=false;
-        try{body(f.body,[sc[0],fs],[]);}
-        finally{lamSc=pSc;curFn=pFn;runK=pRun;objCtx=pObj;}
+        const pFn=curFn,pRun=runK,pObj=objCtx,pL=LAM;
+        f.caps=[];if(!f.refN)f.refN=[];
+        const L={f,outer:sc.slice(1),caps:new Map(),parent:LAM};LAM=L;curLine=f.line;
+        try{
+          for(const r of f.refN){   // ref(이름): 바깥 (run · 함수) 의 변수여야 함
+            if(fs.has(r))throw E(`ref(${r}): 매개변수는 ref 로 붙잡지 않습니다`,e);
+            if(!lamCap(L,r)){if(sc.length&&sc[0].get(r))throw E(`ref(${r}): 파일 변수 (맨 위 var) 는 원래 함께 씀 — ref 가 필요 없습니다`,e);throw E(`ref(${r}): 바깥 (run · 함수) 에 그런 변수가 없습니다`,e);}
+          }
+          curFn=f;runK=-1;objCtx=false;
+          body(f.body,[sc[0],fs],[]);
+        }finally{LAM=pL;curFn=pFn;runK=pRun;objCtx=pObj;}
         return fnRefNode(e,{mod:mod.name,def:f,task:!isLib});
       }
       case 'field':{   // (0.10.1) 값.필드
@@ -2320,6 +2347,7 @@ function check(mod,prog){
       else throw E(`함수 '${c.name}' 을(를) 찾을 수 없습니다`,c);
     }else{
       const li=listOf(c.lib,sc);
+      if(li&&c.name!=='find')capRO(c,li);   // (0.10.1) 값으로 붙잡은 리스트는 add · insert · remove · clear 못 함
       if(li){   // 리스트.add(값) · insert(번호, 값) · remove(번호) · clear()
         const LM={add:['v'],insert:['i','v'],remove:['i'],clear:[]};
         if(c.name==='find')throw E(`${c.lib}.find(값) 은(는) 번호를 돌려주는 값이라 식 안에서 씁니다 (예: var int call k = ${c.lib}.find(3);)`,c);
@@ -2771,7 +2799,7 @@ function check(mod,prog){
         curLine=s.line;
         const t=ex(s.target,sc);
         if(s.target.k!=='field')throw E("'=' 앞에는 변수 · 필드가 옵니다 (예: hero.hp = 10;)",s);
-        fieldRoot(s.target);
+        fieldRoot(s.target);capROroot(s.target);
         if(isL(t)&&s.expr.k==='mat'){s.expr.asList=true;s.expr.comp=t==='compound';}
         const vt=ex(s.expr,sc),w=`필드 '${s.target.name}'`;
         if(t==='matrix')needMat(s.expr,vt,s.target.dims,w);
@@ -2809,6 +2837,7 @@ function check(mod,prog){
         curLine=s.line;
         const i=look(s.name,sc);
         if(!i)throw E(`변수 '${s.name}' 이(가) 선언되지 않았습니다 (var 로 먼저 만드세요)`,s);
+        capRO(s,i);
         if(i.param&&i.ty==='string')throw E(`string 매개변수 '${s.name}' 의 값은 바꿀 수 없습니다`,s);
         if(isL(i.ty)&&s.expr.k==='mat'){s.expr.asList=true;s.expr.comp=i.ty==='compound';}
         if(i.ty==='list'&&s.expr.k==='call')s.expr.splitOK=true;
@@ -2820,7 +2849,7 @@ function check(mod,prog){
         s.info=i;s.ty=i.ty;s.dims=i.dims;return;
       }
       case 'eassign':{   // m[행, 열] = 값;   obj.id.Position[1, 1] = 값;   list[번호] = 값;
-        const bt=ex(s.target,sc);
+        const bt=ex(s.target,sc);capROroot(s.target);
         if(s.target.k==='field')fieldRoot(s.target);
         if(bt==='any'&&s.j!==null){   // c[2][1, 2] = 값;
           idxCheck(s,sc,null);const t=ex(s.expr,sc);
@@ -6492,7 +6521,8 @@ async function execProgram(prog,io,ctl){
       case 'num':case 'str':return e.v;
       case 'bool':return e.v?1:0;
       case 'id':return slotOf(e.info,e.name,env,e).v;
-      case 'fnref':return fnRef(e.fdef,e.fmod,e.flib,e.flib||e.fobj||!env?null:envRoot(env),e.ty,e.fobj);   // (0.10.1) 함수 이름 = 함수 값
+      case 'fnref':if(e.fdef.caps&&e.fdef.caps.length)return cloMake(e,env);   // (0.10.1) 클로저
+        return fnRef(e.fdef,e.fmod,e.flib,e.flib||e.fobj||!env?null:envRoot(env),e.ty,e.fobj);   // (0.10.1) 함수 이름 = 함수 값
       case 'dpart':{const b=dataBytes(slotOf(e.info,e.name,env,e).v),[s,t]=dRange(env,e.args,b.length);return {bytes:b.slice(s,t)};}   // data.이름.getPart(시작, 끝)
       case 'mat':{
         if(e.asList){const it=e.rows[0].map(x=>own(ev(x,env)));return e.comp?{items:it,comp:true}:{items:it};}
@@ -8214,6 +8244,12 @@ async function execProgram(prog,io,ctl){
     if(!isFnV(R))throw rt(`'${c.name}' 에 함수가 들어 있지 않습니다`,c);
     return fnInvoke(R,c,c.args.map(a=>ev(a,env)),env,val);
   }
+  // (0.10.1) 클로저 만들기: 붙잡은 칸 = 새 환경 (위 = 파일 · 라이브러리) · 값 복사는 제 칸 (깊은 복사) · ref 는 바깥 칸 객체를 그대로 — 실행기 run.c 의 cloMake 와 같음
+  function cloMake(e,env){
+    const f=e.fdef,base=e.flib?envs.get(e.fmod):envRoot(env),ce=new Env(base);ce.tk=null;
+    for(const c of f.caps){const sl=env.get(c.name);if(!sl)throw rt(`익명 함수가 붙잡을 바깥 변수 '${c.name}' 를 찾지 못했습니다`,e);ce.m.set(c.name,c.ref?sl:{ty:sl.ty,v:deepCopy(sl.v)});}
+    return {fnv:1,def:f,mod:e.fmod,lib:e.flib,env:ce,sig:e.ty,obj:null,clo:true};
+  }
   // 함수 값 하나를 부름 — 값은 av · 메서드 값은 그 오브젝트 (지금 귀속된 파일의 같은 이름 메서드) 위에서 — 실행기 run.c 의 rt_fn_invoke 와 같음
   function fnInvoke(R,c,av,env,val){
     let def=R.def,base;const dc=dcOf(env);
@@ -8223,7 +8259,7 @@ async function execProgram(prog,io,ctl){
       const fm=methFind(R.obj,def.name);
       if(!fm)throw rt(`오브젝트 '${R.obj}' 에 귀속된 파일에 메서드 '${def.name}' 이(가) 없습니다`,c);
       def=fm.def;base=fm.env;
-    }else base=R.lib?envs.get(R.mod):R.env||envRoot(env);   // 라이브러리 함수 · 익명 함수는 그 라이브러리 변수 위
+    }else base=R.clo?R.env:R.lib?envs.get(R.mod):R.env||envRoot(env);   // 클로저 = 붙잡은 칸 · 라이브러리 함수 · 익명 함수는 그 라이브러리 변수 위
     const fenv=new Env(base);fenv.dc=dc;
     def.params.forEach((p,i)=>fenv.def(p.name,p.ty,dco(av[i],p.ty,p.dims,dflt(p.ty,p.dims))));
     const prevSelf=selfNow;if(R.obj)selfNow=R.obj;

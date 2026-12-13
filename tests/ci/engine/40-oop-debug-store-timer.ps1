@@ -16,6 +16,11 @@ dist\bin\jdh.exe new project RunCtl; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\runctl-main.jb RunCtl\main.jb -Force; Copy-Item tests\fixtures\runctl-bot.jb RunCtl\runctl-bot.jb -Force
 $rc = cmd /c "dist\bin\jdh.exe run RunCtl < NUL 2>&1"; $rc
 foreach ($e in @('rc a 0 0 2', 'rc b 0 1', 'rc c 1 0', 'rc d 2 2', 'rc id 16dd-0435-3d5c-6fcf')) { if ($rc -notcontains $e) { Write-Host "✖ 없음 (run 제어): $e"; $bad++ } }
+# (0.10.1) 클로저 — 값 복사 · ref(이름) · 중첩 · 카운터 (웹 시험과 같은 줄)
+dist\bin\jdh.exe new project CloGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\closure-main.jb CloGame\main.jb -Force
+$cl = cmd /c "dist\bin\jdh.exe run CloGame < NUL 2>&1"; $cl
+foreach ($e in @('v1 11', 'v2 hi kim', 'r1 3 count=3', 'r2 11', 'n1 10', 'm1 3 1', 'l1 600')) { if ($cl -notcontains $e) { Write-Host "✖ 없음 (클로저): $e"; $bad++ } }
 # 디버거 (jdh run --debug): 표준 입력으로 중단점 · 명령 → 멈춘 자리 · 변수 (웹 판 디버거와 같은 차례 — 중단점 → 다음 줄 → 들어가기 → 나가기 → 계속)
 dist\bin\jdh.exe new project DbgGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\dbg-main.jb DbgGame\main.jb -Force; Copy-Item tests\fixtures\dbg-lib.jbl DbgGame\lib\dg.jbl -Force

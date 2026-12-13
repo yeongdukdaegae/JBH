@@ -471,6 +471,12 @@ jobs:
           jdh new project RunCtl && cp tests/fixtures/runctl-main.jb RunCtl/main.jb && cp tests/fixtures/runctl-bot.jb RunCtl/
           (cd RunCtl && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rc.txt
           for e in 'rc a 0 0 2' 'rc b 0 1' 'rc c 1 0' 'rc d 2 2' 'rc id 16dd-0435-3d5c-6fcf'; do grep -qxF "$e" rc.txt || { echo "✖ run 제어: $e"; exit 1; }; done
+      - name: (0.10.1) 클로저 — 값 복사 · ref(이름) · 중첩 · 카운터
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CloGame && cp tests/fixtures/closure-main.jb CloGame/main.jb
+          (cd CloGame && timeout 120 jawbreaker . < /dev/null 2>&1) | tee clo.txt
+          for e in 'v1 11' 'v2 hi kim' 'r1 3 count=3' 'r2 11' 'n1 10' 'm1 3 1' 'l1 600'; do grep -qxF "$e" clo.txt || { echo "✖ 클로저: $e"; exit 1; }; done
       - name: (0.10.1) 상호 운용 — Use c · Use cpp · Use python (리눅스 · Windows 시험과 같은 줄)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
