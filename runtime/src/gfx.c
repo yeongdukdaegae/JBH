@@ -4128,6 +4128,26 @@ static void fluStreamOut(Flu *F, int *nt, double (*P)[4], int m) {   /* 점 m �
         for (int a = 0; a < 3; a++) nn[a] = Q[k][a] - Q[kk][a]; double l = sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]); if (l < 1e-9) continue; for (int a = 0; a < 3; a++) nn[a] /= l;
         for (int j = 0; j < SEG; j++) { int j1 = (j + 1) % SEG; fluTriS(F, nt, c, R[k][j], R[k][j1], nn, R[k][j] + 3, R[k][j1] + 3, 0, 0, 0); } }
 }
+static double fluDropK(void) { static double k = -1; if (k < 0) { const char *e = getenv("JDH_SPLASH"); k = e ? atof(e) : 0.35; } return k; }   /* 이어진 물줄기의 튀는 몫 (보통 물방울 대비) */
+/* (0.10.2) 튄 물방울: 반지름 2.5 ~ 5 mm 의 작은 방울 · 날아가는 쪽으로 빠르기만큼 늘임 (사진 속 물방울 꼬리) — 입자 하나 (간격³) 의 물이지만 그림은 실제 방울 크기 */
+static void fluDrops(Flu *F, int *nt) {
+    static int off = -1; if (off < 0) off = getenv("JDH_OLDSTREAM") != NULL; if (off || !F->nn || !F->v || F->emode == 0) return;
+    enum { DS = 8, DR = 4 };
+    for (int i = 0; i < F->n; i++) { if (F->nn[i] != 1) continue;
+        const double *x = &F->x[i * 3], *v = &F->v[i * 3]; double vv = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        unsigned h = (unsigned)i * 2654435761u; double r = 0.0025 + 0.0025 * ((h >> 8) & 255) / 255.0, st = 1 + fmin(2.5, vv * 0.012 / r);
+        double t[3] = {0, 1, 0}; if (vv > 1e-6) for (int a = 0; a < 3; a++) t[a] = v[a] / vv;
+        double ref[3] = {fabs(t[1]) < 0.9 ? 0 : 1, fabs(t[1]) < 0.9 ? 1 : 0, 0}, u[3], w[3]; cross3(t, ref, u); double ul = sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]); for (int a = 0; a < 3; a++) u[a] /= ul; cross3(t, u, w);
+        double P[DR + 1][DS][6];
+        for (int j = 0; j <= DR; j++) { double th = M_PI * j / DR, cz = cos(th), sz = sin(th);
+            for (int k = 0; k < DS; k++) { double ph = 6.283185307 * k / DS, cx = cos(ph) * sz, cy = sin(ph) * sz;
+                for (int a = 0; a < 3; a++) { double nrm = u[a] * cx + w[a] * cy + t[a] * cz; P[j][k][a + 3] = nrm; P[j][k][a] = x[a] + (u[a] * cx + w[a] * cy) * r + t[a] * cz * r * st - t[a] * r * (st - 1); } } }   /* 뒤로 늘어진 꼬리 */
+        for (int j = 0; j < DR; j++) for (int k = 0; k < DS; k++) { int k1 = (k + 1) % DS;
+            const double *a0 = P[j][k], *a1 = P[j][k1], *b0 = P[j + 1][k], *b1 = P[j + 1][k1];
+            if (j > 0) fluTriS(F, nt, a0, b0, a1, a0 + 3, b0 + 3, a1 + 3, 0, 0, 0);
+            if (j < DR - 1) fluTriS(F, nt, a1, b0, b1, a1 + 3, b0 + 3, b1 + 3, 0, 0, 0); }
+    }
+}
 static void fluStream(Flu *F, int *nt) {
     int n = F->n, m = 0; if (!F->v || !F->nn) return;
     static double (*P)[4]; static int cap; if (n + 2 > cap) { cap = n + 64; P = jb_realloc(P, sizeof(double) * 4 * cap); }
@@ -4153,7 +4173,8 @@ static void flSplat(void *cx, int z0, int z1) {   /* 입자 → 장 (z 가 z0 ~ 
         /* (0.10.2) 공중의 물줄기 입자는 속도 반대쪽으로 늘여 찍음 (다음 입자까지의 간격만큼 · 최대 8 점) — 빨라질수록 입자 사이가 벌어져 물줄기가 중간에 사라지던 것 */
         int nn0 = F->nn ? F->nn[i] : 30, ns = 1; double sv[3] = {0, 0, 0};
         if (fluCoh(F, i)) continue;   /* (0.10.2) 이어진 물줄기는 fluStream 이 매끈한 기둥으로 그림 */
-        if (nn0 == 7 && F->emode != 0 && !getenv("JDH_OLDSTREAM")) continue;   /* 물속으로 파고든 물줄기 (물속 · 수면 위로 둥근 혹이 비치던 것) */
+        if (nn0 == 7 && F->emode != 0 && !getenv("JDH_OLDSTREAM")) continue;
+        if (nn0 == 1 && F->emode != 0 && !getenv("JDH_OLDSTREAM")) continue;   /* 튄 물방울은 fluDrops 가 작은 방울로 그림 (2 cm 입자 덩어리가 혹처럼 보였음) */   /* 물속으로 파고든 물줄기 (물속 · 수면 위로 둥근 혹이 비치던 것) */
         if (nn0 < 12 && F->v && (F->pour || F->spn) && !getenv("JDH_NOSTREAK")) { const double *v = &F->v[i * 3]; double vv = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
             if (vv > 0.2) { double rt = F->rate > 1 ? F->rate : 140, Ls = fmin(vv * 7 / rt, 0.6); ns = (int)ceil(Ls / (0.5 * F->sp)); if (ns > 24) ns = 24; if (ns < 1) ns = 1; for (int a = 0; a < 3; a++) sv[a] = -v[a] / vv * Ls / ns; } }
         for (int si = 0; si < ns; si++) {
@@ -4542,7 +4563,7 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
         if (!gone && F->nn[i] != 3 && x[0] >= F->fx0 - mg && x[0] <= F->fx0 + F->fw + mg && x[2] >= F->fz0 - mg && x[2] <= F->fz0 + F->fd + mg && v[1] <= 0) {
             double S = F->emode == FM_HEIGHT ? F->y0 + (getenv("JDH_OLDMERGE") ? flhS(F, x[0], x[2]) : fmin(flhS(F, x[0], x[2]), flhSmooth(F, F->hh, x[0], x[2]) + flhSmooth(F, F->hp, x[0], x[2]))) + F->hg : flhLevel(F);   /* (0.10.2) 그려진 수면 (매끈하게 한 것) 아래로 들어간 뒤에 합침 — 물줄기 끝이 수면 위에서 끊겨 보이던 것 */
             double vs = -v[1]; unsigned hs = (unsigned)i * 2654435761u ^ (unsigned)(F->tv * 977.0) * 40503u ^ (unsigned)F->n * 2246822519u; double u1 = (hs & 0xffff) / 65535.0, u2 = ((hs >> 16) & 0xffff) / 65535.0;
-            if (x[1] <= S && F->emode == FM_HEIGHT && F->nn[i] != 1 && (F->nn[i] != 5 || getenv("JDH_OLDSTREAM")) && vs > 1.2 && u1 < fmin(0.55, (vs - 1.2) * 0.3) * (1 - 0.85 * fmin(1, F->visc)) * fmin(1, F->sp / 0.07)) {   /* (0.10.2) 튀는 몫은 입자 크기에 비례 (작은 세면대에서 2 cm 입자가 왕관처럼 튀면 물줄기 끝에 혹이 생겼음 · 실제 물방울은 mm) */   /* (0.9.6b) 물줄기가 수면을 세게 때림 → 일부는 물방울로 튀어 오름 (왕관처럼 바깥 · 위로 · 빠를수록 많이 · 끈적이면 적게) · 다시 떨어지면 물이 됨 (양 그대로) */
+            if (x[1] <= S && F->emode == FM_HEIGHT && F->nn[i] != 1 && vs > 1.2 && u1 < fmin(0.55, (vs - 1.2) * 0.3) * (1 - 0.85 * fmin(1, F->visc)) * (F->nn[i] == 5 && !getenv("JDH_OLDSTREAM") ? fluDropK() : fmin(1, F->sp / 0.07))) {   /* (0.10.2 · 「튀기는 것도」) 이어진 물줄기도 튐 — 방울은 실제 크기 (mm) 로 따로 그림 (fluDrops) */   /* (0.10.2) 튀는 몫은 입자 크기에 비례 (작은 세면대에서 2 cm 입자가 왕관처럼 튀면 물줄기 끝에 혹이 생겼음 · 실제 물방울은 mm) */   /* (0.9.6b) 물줄기가 수면을 세게 때림 → 일부는 물방울로 튀어 오름 (왕관처럼 바깥 · 위로 · 빠를수록 많이 · 끈적이면 적게) · 다시 떨어지면 물이 됨 (양 그대로) */
                 double an = u2 * 6.2832, out = vs * (0.18 + 0.22 * u1 / 0.55), up = vs * (0.22 + 0.28 * u2);
                 v[0] = v[0] * 0.3 + cos(an) * out; v[2] = v[2] * 0.3 + sin(an) * out; v[1] = up; x[1] = S + 0.3 * F->sp; F->nn[i] = 1; F->slp[i] = 0;
                 int c = flhCol(F, x[0], x[2]), ix = c % F->gx, jz = c / F->gx, nn = 0, nb4[4]; double dv = fmin(3, vs) * 0.02;   /* 때린 자리는 살짝 꺼지고 이웃은 그만큼 오름 (합 0 · 부피 그대로) */
@@ -4676,7 +4697,7 @@ static void fluTriS(Flu *F, int *nt, const double *a, const double *b, const dou
 }
 static void flhMesh(Flu *F) {   /* height · visual 그림: 날고 있는 물방울 (등치면) + 수면 (곱게 나눈 격자) + 옆 네 면 + 바닥 */
     fluMesh(F); Model3 *md = F->md; int nt = md->p[0].ntri;
-    fluStream(F, &nt); md->p[0].ntri = nt;
+    fluStream(F, &nt); fluDrops(F, &nt); md->p[0].ntri = nt;
     if (F->vol <= 0 || F->fw <= 0 || F->fd <= 0) { md->nv = nt * 3; return; }
     int sx, sz;
     if (F->emode == FM_VIS) { double r = F->fw / F->fd; sx = r >= 1 ? 48 : (int)fmax(2, lround(48 * r)); sz = r >= 1 ? (int)fmax(2, lround(48 / r)) : 48; }
