@@ -1,6 +1,6 @@
 0.10.2
 新增
-· opx.setSpark([x, y, z], 颜色, 半径, 强度, 亮起 ms, 熄灭 ms) — 逐像素发光的火花 (叠加) + 期间照亮周围的光 · opx.setObjBlend("id", bit) — 把对象颜色叠加到后面 (默认绘制 · GL · HTML) · 示例 metals: 多种颜色的金属 (金 · 银 · 铜 · 黄铜 · 铬 · 玫瑰金 · 钛 · 钴) + 火花 + 叠加的幽灵球
+· opx.setSpark([x, y, z], 颜色, 半径, 强度, 亮起 ms, 熄灭 ms) — 逐像素发光的火花 (叠加) + 期间照亮周围的光 · 加上方向 ([x, y, z] 后的 [dx, dy, dz] 或 "模型 id") 会变成向该方向拉长的光束 + 圆锥光 · opx.setObjBlend("id", bit) — 把对象颜色叠加到后面 (默认绘制 · GL · HTML) · 示例 metals: 多种颜色的金属 (金 · 银 · 铜 · 黄铜 · 铬 · 玫瑰金 · 钛 · 钴) + 火花 + 叠加的幽灵球
 · 官方插件 Discord RPC：在 Discord 个人资料显示「JawBreaker · Editing <文件> · In <项目>」以及语言图标和经过时间 (只与本机 Discord 应用进行本地 IPC · Discord 关闭时安静地重试 · 设置「显示」页有开启 · 文件名 · 项目名复选框 · Windows · Linux)
 · 文件图标：.jb · .jbl (蓝色 J) · .jbs (绿色 J) · .c · .h (黄色 C) · .cpp · .hpp (黄色 C 加 ++) — 在“打开方式”中把 JawBreaker Dev. 设为默认时显示 (安装程序 · 图片在 win/icons · 也有正方形版)
 · 示例 damascus：大马士革钢刀 — 在波纹图案上叠加反射率 0.5 的钢反射 · 平整刀面映出相机后方的灯箱亮带 (GL) · 给金属贴图时反射叠在图案之上 (默认绘制 · GL · HTML)

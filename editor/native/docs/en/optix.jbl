@@ -21,6 +21,7 @@
 //   opx.setRealTransRate(0.3);     how see-through realistic transparency is (1 = like glass · default · towards 0 absorption and scattering grow with thickness until opaque — honey etc. · applies to every realistic transparent object · 0 ~ 1)
 //   opx.setObjMetal("ball", 0.9, "#e8b860");   metal — reflects the surroundings (sky · ground) tinted by the metal colour + sun glint (reflect rate 0 ~ 1 · 0 = off · colour = gold · copper · silver …)
 //   opx.setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);   spark — a per-pixel glowing disc (additive colour blending) that lights its surroundings meanwhile (radius · strength · fade-in ms · fade-out ms · disappears by itself)
+//   opx.setSpark([0, 1, 0], [0, -1, 0], "#ffb040", 0.2, 1.5, 60, 900);   directional spark — after [x, y, z] a direction [dx, dy, dz] or "model id" (like lights) · a streak stretched that way + cone light (100° total)
 //   opx.setObjBlend("ghost", true);   adds the object's colour onto what is behind it (light · fire · ghost-like see-through · false = normal)
 //   · one ray per vertex toward each light (not per pixel · no reflections · no bounced light) — shadow edges are as soft as the vertex spacing
 //   · occluders: cave rock · terrain · objects (moving ones too)

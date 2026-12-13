@@ -4,7 +4,7 @@ Use optix call opx;
 Use GLManager call glm;
 // 여러 색의 금속 — 금 · 은 · 구리 · 황동 · 크롬 · 로즈골드 · 티타늄 · 코발트
 // 공은 각 금속 · 아래 판은 같은 금속 거울 · 가운데 유령 공 = opx.setObjBlend (색을 더해 섞음 · 뒤가 비침)
-// 몇 초마다 공 위에서 불꽃 (opx.setSpark) 이 튀며 둘레 금속을 비춤
+// 몇 초마다 공 위에서 불꽃 (opx.setSpark) 이 튀며 둘레 금속을 비춤 · 하나는 방향 [0, -1, 0] (아래로 내리쬐는 원뿔 빛)
 // 빈 곳 끌기 = 돌려 보기 · Space = 불꽃 · R = 처음대로
 
 func float px(int i){ returnVal(-1.05 + (i % 4) * 0.7); }
@@ -69,6 +69,7 @@ run{
             var int call j = k % 8;
             opx.setSpark([px(j), 0.5, pz(j)], sparkCols[k % 4 + 1], 0.2, 1.6, 60, 900);
             opx.setSpark([px(j) + 0.08, 0.6, pz(j) - 0.05], sparkCols[(k + 2) % 4 + 1], 0.08, 1.2, 30, 500);
+            opx.setSpark([px(j), 0.45, pz(j)], [0, -1, 0], "#ffd080", 0.15, 2, 40, 700);   // 방향 있는 불꽃: 아래 (공 · 판) 쪽으로 내리쬠
             k = k + 1;
         }
         oje.waitF(1);

@@ -49,7 +49,7 @@ static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? T
 #define FLW_NEED "Fluwery 는 jook (obJector 하위) 의 하위 라이브러리라 이 파일에 'Use obJector call 별칭;' 과 'Use jook call 별칭;' 도 필요합니다"
 #define PJ_ID "PageJaw"   /* 웹페이지 만들기 (0.10.0a · Use PageJaw call pj; · page.c · 이름은 사용자) */
 #define ZER_ID "Zerver"   /* 네트워크 · 서버 (엔진 1.8 · Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (M_JAW · peer.c) */
-typedef struct { const char *name; int n; int p[6]; } Spec;
+typedef struct { const char *name; int n; int p[8]; } Spec;
 enum { I_ = TY_INT, F_ = TY_FLOAT, S_ = TY_STRING, B_ = TY_BIT, M12 = TY_MAT12, M13 = TY_MAT13, CP = TY_COMPOUND, C_ = TY_COLOR, L_ = TY_LIST, A_ = TY_ANY, J_ = TY_JSON };
 static const Spec DIS_FUNCS[] = {
     {"waitF",1,{I_}},{"setDisplay",0},{"setDisplayColor",1,{S_}},{"setVsync",1,{B_}},{"setFullscreen",1,{B_}},{"setFont",1,{S_}},{"setupObject",0},
@@ -390,6 +390,7 @@ static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};
 static const Spec RWIND2 = {"setWind",6,{M12,M12,M12,F_,I_,B_}}, RWIND3 = {"setWind",6,{M13,M13,M13,F_,I_,B_}};   /* 구역 바람: 지점1, 지점2, 방향, 강도, 지속 ms, 통과 */   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
 static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{"setPixeLight",1,{B_}},{"setRealTransp",2,{S_,B_}},{"setRealTransRate",1,{F_}},{"setObjMetal",3,{S_,F_,C_}},{"setSpark",6,{M13,C_,F_,F_,I_,I_}},{"setObjBlend",2,{S_,B_}},{NULL}};   /* optix (0.10.1) */
 static const Spec OPX_SPOT = {"setLight",5,{M13,F_,C_,A_,F_}};
+static const Spec OPX_SPARK7 = {"setSpark",7,{M13,A_,C_,F_,F_,I_,I_}};   /* (0.10.2) 방향 있는 불꽃: [x, y, z], [dx, dy, dz] 또는 "모델 id", 색, … */
 static const Spec TRA_FUNCS[] = {{"setTerrainLimit",1,{I_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
     {"raise",4,{S_,M12,F_,F_}},{"flatten",4,{S_,M12,F_,F_}},{"smooth",4,{S_,M12,F_,F_}},{"setHeight",3,{S_,M12,F_}},
     {"addLayer",4,{S_,I_,S_,F_}},{"setLayerRule",4,{S_,I_,M12,M12}},{"setSplatMap",2,{S_,S_}},{"paint",5,{S_,I_,M12,F_,F_}},{"setTerrainColor",2,{S_,C_}},
@@ -1025,6 +1026,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             sp = spec(OPX_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "optix 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(OPX_FUNCS, pre, 0)); }
             if (!strcmp(c->name, "setLight") && c->args.n == 5) sp = &OPX_SPOT;
+            if (!strcmp(c->name, "setSpark") && c->args.n == 7) sp = &OPX_SPARK7;
+            if (!strcmp(c->name, "setSpark") && c->args.n != 6 && c->args.n != 7) E(c, "'setSpark' 은(는) 값 6개 ([x, y, z], \"#색\", 반지름, 세기, 켜지는 ms, 꺼지는 ms) 또는 7개 ([x, y, z] 뒤에 방향 [dx, dy, dz] 또는 \"모델 id\") 가 필요합니다 (받은 값: %d개)", c->args.n);
             if (!strcmp(c->name, "setLight") && c->args.n != 3 && c->args.n != 5) E(c, "'setLight' 은(는) 값 3개 (점광: [x, y, z], 세기, \"#색\") 또는 5개 (방향광: … , 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
             SETSPEC(sp, M_OPX);
         } else if (!strcmp(al, TRA_ID)) {

@@ -570,5 +570,5 @@ optix	setPixeLight	builtin	(bit)	setPixeLight(true);	optix · 빛을 화소마�
 optix	setRealTransp	builtin	("id", bit)	setRealTransp("id", true);	opx · 사실적 투명 (흡수 · 굴절 · 산란) 켜기 / 끄기
 optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · 사실적 투명 비치는 정도 (0 ~ 1)
 optix	setObjMetal	builtin	("id", 반사율, 색)	setObjMetal("id", 0.9, "#e8b860");	opx · 금속 (반사율 · 색)
-optix	setSpark	builtin	([x,y,z], 색, 반지름, 세기, 켜짐ms, 꺼짐ms)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 불꽃 (빛 + 둘레 비춤)
+optix	setSpark	builtin	([x,y,z], [방향], 색, 반지름, 세기, 켜짐ms, 꺼짐ms)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 불꽃 (빛 + 둘레 비춤)
 optix	setObjBlend	builtin	("id", bit)	setObjBlend("id", true);	opx · 색 더해 섞기

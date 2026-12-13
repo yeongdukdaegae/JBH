@@ -1736,13 +1736,19 @@ static int opxCall(Node *c, Env *env, const char *n) {
     if (IS("clearLights")) { nOPX = 0; OPX_VER++; redraw(); return S_OK; }
     if (IS("setSpark")) {   /* (0.10.2) opx.setSpark([x, y, z], "#색", 반지름, 세기, 켜지는 ms, 꺼지는 ms) — 화소마다 빛나는 불꽃 (가산 블렌딩) + 그동안 둘레를 비춤 · 끝나면 저절로 사라짐 */
         OpxSpark S; memset(&S, 0, sizeof S); mat13(c->args.v[0], env, S.p);
-        char cc[8]; colorArg(c->args.v[1], env, cc); hexRgb(cc, S.c); for (int q = 0; q < 3; q++) S.c[q] /= 255;
-        S.rad = numArg(c->args.v[2], env); if (!(S.rad > 0 && S.rad <= 1e5)) RT(c->args.v[2], "불꽃 반지름은 0 보다 큽니다 (받은 값: %g)", S.rad);
-        S.str = numArg(c->args.v[3], env); if (!(S.str > 0 && S.str <= 1000)) RT(c->args.v[3], "불꽃 세기는 0 보다 크고 1000 이하입니다 (받은 값: %g)", S.str);
-        double g = numArg(c->args.v[4], env), d = numArg(c->args.v[5], env);
-        if (!(g >= 0 && g <= 600000)) RT(c->args.v[4], "켜지는 시간은 0 ~ 600000 ms 입니다 (받은 값: %g)", g);
-        if (!(d >= 0 && d <= 600000)) RT(c->args.v[5], "꺼지는 시간은 0 ~ 600000 ms 입니다 (받은 값: %g)", d);
-        if (g + d < 1) RT(c->args.v[5], "켜지는 시간 + 꺼지는 시간이 0 이면 보이지 않습니다");
+        int o = c->args.n == 7;   /* 7 개 = [x, y, z] 뒤에 방향 (빛처럼 [dx, dy, dz] 또는 "모델 id") */
+        if (o) { Value v = ev(c->args.v[1], env);
+            if (v.k == V_STR) { Obj *t = objOf(v.u.s, c->args.v[1]); (void)t; snprintf(S.aim, sizeof S.aim, "%s", v.u.s); }
+            else if (v.k == V_MAT && v.u.m->r == 1 && v.u.m->c == 3) { memcpy(S.d, v.u.m->d, sizeof S.d); double l = sqrt(S.d[0] * S.d[0] + S.d[1] * S.d[1] + S.d[2] * S.d[2]); if (l < 1e-9) { v_free(&v); RT(c->args.v[1], "방향 [dx, dy, dz] 가 0 입니다"); } for (int q = 0; q < 3; q++) S.d[q] /= l; }
+            else { char *k = kind_txt(v); RT(c->args.v[1], "방향에는 [dx, dy, dz] 나 모델 id (문자열) 를 넣습니다 (받은 값: %s)", k); }
+            v_free(&v); S.dir = 1; }
+        char cc[8]; colorArg(c->args.v[1 + o], env, cc); hexRgb(cc, S.c); for (int q = 0; q < 3; q++) S.c[q] /= 255;
+        S.rad = numArg(c->args.v[2 + o], env); if (!(S.rad > 0 && S.rad <= 1e5)) RT(c->args.v[2 + o], "불꽃 반지름은 0 보다 큽니다 (받은 값: %g)", S.rad);
+        S.str = numArg(c->args.v[3 + o], env); if (!(S.str > 0 && S.str <= 1000)) RT(c->args.v[3 + o], "불꽃 세기는 0 보다 크고 1000 이하입니다 (받은 값: %g)", S.str);
+        double g = numArg(c->args.v[4 + o], env), d = numArg(c->args.v[5 + o], env);
+        if (!(g >= 0 && g <= 600000)) RT(c->args.v[4 + o], "켜지는 시간은 0 ~ 600000 ms 입니다 (받은 값: %g)", g);
+        if (!(d >= 0 && d <= 600000)) RT(c->args.v[5 + o], "꺼지는 시간은 0 ~ 600000 ms 입니다 (받은 값: %g)", d);
+        if (g + d < 1) RT(c->args.v[5 + o], "켜지는 시간 + 꺼지는 시간이 0 이면 보이지 않습니다");
         S.gen = (int)g; S.dem = (int)d; S.t0 = perf_now();
         if (nSPKS >= SPARK_MAX) { memmove(SPKS, SPKS + 1, sizeof(OpxSpark) * (SPARK_MAX - 1)); nSPKS--; }   /* 가득하면 가장 오래된 것을 뺌 */
         SPKS[nSPKS++] = S; redraw(); return S_OK;

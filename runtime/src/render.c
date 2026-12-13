@@ -4650,14 +4650,25 @@ static void render3dB(DrawList *dl);
 static double sparkEnv(const OpxSpark *S, double now) { double t = now - S->t0; if (t < 0) return 0; if (t < S->gen) return t / S->gen; t -= S->gen; return S->dem > 0 ? fmax(0, 1 - t / S->dem) : (t <= 0 ? 1 : 0); }
 static void sparkTick(double now) { int k = 0; for (int i = 0; i < nSPKS; i++) if (now - SPKS[i].t0 < SPKS[i].gen + SPKS[i].dem) SPKS[k++] = SPKS[i]; nSPKS = k; }
 static SDL_Texture *SPKT;
+static int sparkDir(const OpxSpark *S, double *d) {   /* 방향 (단위) · 모델 id 면 지금 그 모델 쪽 · 없으면 0 */
+    if (!S->dir) return 0;
+    if (S->aim[0]) { Obj *t = gfx_obj(jb_in(S->aim)); if (!t || !t->m3) return 0; double v[3] = {t->pos[0] - S->p[0], t->pos[1] - S->p[1], t->m3->z - S->p[2]}, l = sqrt(dot3(v, v)); if (l < 1e-9) return 0; for (int q = 0; q < 3; q++) d[q] = v[q] / l; return 1; }
+    memcpy(d, S->d, sizeof S->d); return 1;
+}
 static void sparkEmit(void) {
     if (!nSPKS) return;
     if (!SPKT) { enum { N = 64 }; static uint32_t px[N * N]; for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { double dx = (x + 0.5) / N * 2 - 1, dy = (y + 0.5) / N * 2 - 1, r = sqrt(dx * dx + dy * dy), a = r >= 1 ? 0 : exp(-r * r * 2.6) * sqrt(1 - r) * 0.75 + (r < 0.22 ? (0.22 - r) / 0.22 : 0); int A = (int)(fmin(1, a) * 255 + 0.5); px[y * N + x] = 0x00ffffffu | ((uint32_t)A << 24); }
         SPKT = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, N, N); if (!SPKT) return; SDL_UpdateTexture(SPKT, NULL, px, N * 4); }
     double now = perf_now(); int fr = T3_FR, sm = T3_SM; Img *im = T3_IMG; T3_FR = 0; T3_SM = 0; T3_IMG = NULL; T3_RTR = 0; T3_DF = 0; T3_BL = 1;
     for (int i = 0; i < nSPKS; i++) { const OpxSpark *S = &SPKS[i]; double e = sparkEnv(S, now) * fmin(1, S->str); if (e <= 0.002) continue;
-        double r = S->rad, P[4][3]; static const double sx[4] = {-1, -1, 1, 1}, sy[4] = {1, -1, -1, 1};
-        for (int k = 0; k < 4; k++) for (int q = 0; q < 3; q++) P[k][q] = S->p[q] + (C3R[q] * sx[k] + C3U[q] * sy[k]) * r;
+        double r = S->rad, P[4][3], ax[3], ay[3], c0[3], ra = r, rb = r; static const double sx[4] = {-1, -1, 1, 1}, sy[4] = {1, -1, -1, 1};
+        memcpy(ax, C3R, sizeof ax); memcpy(ay, C3U, sizeof ay); memcpy(c0, S->p, sizeof c0);
+        double dd[3]; if (sparkDir(S, dd)) {   /* 방향 있는 불꽃: 화면에서 그 방향으로 늘어난 빛줄기 (앞쪽으로 치우침) */
+            double u = dot3(dd, C3R), v = dot3(dd, C3U), l = sqrt(u * u + v * v);
+            if (l > 0.05) { u /= l; v /= l; for (int q = 0; q < 3; q++) { ax[q] = C3R[q] * u + C3U[q] * v; ay[q] = -C3R[q] * v + C3U[q] * u; } ra = r * (1 + 1.8 * l); rb = r * (1 - 0.45 * l); }
+            for (int q = 0; q < 3; q++) c0[q] += dd[q] * r * 0.8;
+        }
+        for (int k = 0; k < 4; k++) for (int q = 0; q < 3; q++) P[k][q] = c0[q] + ax[q] * sx[k] * ra + ay[q] * sy[k] * rb;
         CV a = terCV(P[0], 0, 0), b = terCV(P[1], 0, 1), c = terCV(P[2], 1, 1), d = terCV(P[3], 1, 0);
         double k = fmax(1, S->str); SDL_Color col = {(Uint8)fmin(255, S->c[0] * 255 * k), (Uint8)fmin(255, S->c[1] * 255 * k), (Uint8)fmin(255, S->c[2] * 255 * k), (Uint8)fmin(255, e * 255)};
         triEmit(a, b, c, col, SPKT, NULL); triEmit(a, c, d, col, SPKT, NULL); }
@@ -4666,7 +4677,9 @@ static void sparkEmit(void) {
 static void render3d(DrawList *dl) {
     double now = perf_now(); sparkTick(now); int n0 = nOPX; SPK_NL = 0;
     for (int i = 0; i < nSPKS && nOPX < OPX_MAX; i++) { const OpxSpark *S = &SPKS[i]; double e = sparkEnv(S, now); if (e <= 0.01) continue;
-        OpxL L; memset(&L, 0, sizeof L); memcpy(L.p, S->p, sizeof L.p); memcpy(L.c, S->c, sizeof L.c); L.s = S->str * e * 0.5; OPX[nOPX++] = L; SPK_NL++; }
+        OpxL L; memset(&L, 0, sizeof L); memcpy(L.p, S->p, sizeof L.p); memcpy(L.c, S->c, sizeof L.c); L.s = S->str * e * 0.5;
+        if (S->dir) { L.spot = 1; L.ang = 100; memcpy(L.d, S->d, sizeof L.d); memcpy(L.aim, S->aim, sizeof L.aim); L.s *= 1.6; }   /* 방향 = 원뿔 빛 (전체 100°) · 앞으로 모이는 만큼 조금 세게 */
+        OPX[nOPX++] = L; SPK_NL++; }
     if (SPK_NL) OPX_VER++;
     render3dB(dl);
     if (nOPX != n0) { nOPX = n0; OPX_VER++; } SPK_NL = 0;
