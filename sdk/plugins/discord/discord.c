@@ -26,7 +26,7 @@
 #include <sys/un.h>
 #endif
 
-#define DRPC_APP_ID "000000000000000000"   /* ★ 공식 디스코드 앱 (이름 JawBreaker) 의 Application ID — 포털에서 만든 뒤 여기만 바꿈 */
+#define DRPC_APP_ID "1581695457908883488"   /* ★ 공식 디스코드 앱 (이름 JawBreaker) 의 Application ID — 바꿀 때는 여기만 */
 #define DRPC_RETRY_MS 15000                /* 디스코드가 없을 때 다시 시도하는 간격 */
 #define DRPC_MIN_GAP_MS 4000               /* SET_ACTIVITY 사이 최소 간격 (20 초에 5 번 제한 안쪽) */
 
@@ -57,7 +57,7 @@ static char PROJ[512]; static long long PROJ_T; static int RUNNING;
 static const char *baseOf(const char *p) { const char *b = p; for (const char *q = p; *q; q++) if (*q == '/' || *q == '\\') b = q + 1; return b; }
 typedef struct { const char *ext, *key, *name; } Lang;
 static const Lang LANGS[] = {   /* 확장자 → 포털에 올린 그림 키 · 마우스를 올리면 보일 언어 이름 */
-    {".jb", "jb", "Jawbreaker"}, {".jbl", "jb", "Jawbreaker"}, {".jbs", "jb", "Jawbreaker"},
+    {".jb", "jb", "Jawbreaker"}, {".jbl", "jb", "Jawbreaker"}, {".jbs", "jbs", "Jawbreaker"},
     {".c", "c", "C"}, {".h", "c", "C"},
     {".cpp", "cpp", "C++"}, {".hpp", "cpp", "C++"}, {".cc", "cpp", "C++"}, {".cxx", "cpp", "C++"}, {".hh", "cpp", "C++"},
     {".py", "py", "Python"}, {".js", "js", "JavaScript"}, {".mjs", "js", "JavaScript"}, {".ts", "ts", "TypeScript"},

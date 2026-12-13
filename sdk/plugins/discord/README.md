@@ -26,13 +26,14 @@ In MyGame
 
 | 키 | 파일 |
 |---|---|
-| `jb` | .jb · .jbl · .jbs (Jawbreaker) |
+| `jb` | .jb · .jbl (Jawbreaker) |
+| `jbs` | .jbs (프로젝트 파일) |
 | `c` | .c · .h |
 | `cpp` | .cpp · .hpp · .cc · .cxx · .hh |
 | `py` · `js` · `ts` · `json` · `md` · `txt` · `bat` · `cs` · `php` · `html` · `css` | 그 언어 |
 | `jaw` | 기본 (Jaw 로고 · 검은 바탕) — 목록에 없는 파일 · 탭 없음 · 프로젝트 없음 |
 
-`jb` · `c` · `cpp` 그림은 저장소의 `win/icons/*-sq.png` (정사각형 판), `jaw` 는 `win/jdh.png` 를 쓰면 됩니다.
+`jb` · `jbs` · `c` · `cpp` 그림은 `win/icons/*-sq.svg` (정사각형 판) · `jaw` 는 `win/jdh.svg` 를 512 px 로 그린 것.
 
 ## 빌드
 
