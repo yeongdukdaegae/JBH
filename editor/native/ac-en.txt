@@ -572,4 +572,4 @@ optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · realistic t
 optix	setObjMetal	builtin	("id", rate, colour)	setObjMetal("id", 0.9, "#e8b860");	opx · metal (reflect rate · colour)
 optix	setSpark	builtin	([x,y,z], [dir], angle, colour, radius, strength, inMs, outMs)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · spark (glow + lights around)
 optix	setObjBlend	builtin	("id", bit)	setObjBlend("id", true);	opx · additive colour blending
-optix	setObjGlow	builtin	("id", strength, bit)	setObjGlow("id", 0.6, true);	opx · object as a light source (0 = fluorescent)
+optix	setObjGlow	builtin	("id", strength, bit)	setObjGlow("id", 0.6, true);	opx · object as a light source (-1 ~ 0 = fluorescent)

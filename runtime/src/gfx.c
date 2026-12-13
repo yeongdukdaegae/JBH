@@ -1758,12 +1758,12 @@ static int opxCall(Node *c, Env *env, const char *n) {
     if (IS("setObjGlow")) {   /* (0.10.2) opx.setObjGlow("id", 세기, bit) — 오브젝트 겉면이 제 색으로 빛나고 (발광) 그 자리에서 둘레를 비춤 (opx.setLight 와 같은 세기 식 · 닿는 거리 24 √세기) · false = 끔 */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
         if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
-        double s = numArg(c->args.v[1], env); if (!(s >= 0 && s <= 1000)) RT(c->args.v[1], "빛의 세기는 0 ~ 1000 입니다 (0 = 형광 · 겉면만 빛나고 둘레는 비추지 않음 · 1 = 횃불 · 받은 값: %g)", s);
+        double s = numArg(c->args.v[1], env); if (!(s >= -1 && s <= 1000)) RT(c->args.v[1], "빛의 세기는 -1 ~ 1000 입니다 (0 = 형광 · -1 쪽으로 갈수록 형광이 줄어 -1 = 보통 물체 · 0 보다 크면 둘레도 비춤 · 1 = 횃불 · 받은 값: %g)", s);
         int on = numArg(c->args.v[2], env) != 0, k = -1;
         for (int i = 0; i < nOGLOW; i++) if (!strcmp(OGLOW_ID[i], o->id)) k = i;
         if (on) { if (k < 0) { if (nOGLOW >= OGLOW_MAX) RT(c, "빛나는 오브젝트는 %d 개까지입니다", OGLOW_MAX); k = nOGLOW++; snprintf(OGLOW_ID[k], sizeof OGLOW_ID[k], "%s", o->id); } OGLOW_S[k] = s;
-            double q[3]; hexRgb(o->color, q); o->m3->glow = s <= 0 ? 0.75 : fmin(1, 0.45 + 0.55 * fmin(1, s));   /* 0 = 형광 (밝게 빛나지만 빛은 안 냄) */ for (int j = 0; j < 3; j++) o->m3->glowC[j] = q[j] / 255.0; }   /* 겉면 = 제 색으로 발광 */
-        else { if (k >= 0) { memmove(OGLOW_ID + k, OGLOW_ID + k + 1, sizeof OGLOW_ID[0] * (nOGLOW - k - 1)); memmove(OGLOW_S + k, OGLOW_S + k + 1, sizeof(double) * (nOGLOW - k - 1)); nOGLOW--; } o->m3->glow = 0; }
+            double q[3]; hexRgb(o->color, q); o->m3->fluo = fmin(1, 1 + s); o->m3->glow = s > 0 ? 0.12 * fmin(1, s) : 0;   /* -1 ~ 0 = 형광 정도 (0 = 빛 · 그늘 없이 제 색 그대로 · -1 = 보통) · 0 보다 크면 조금 더 밝게 + 둘레를 비춤 */ for (int j = 0; j < 3; j++) o->m3->glowC[j] = q[j] / 255.0; }   /* 겉면 = 제 색으로 발광 */
+        else { if (k >= 0) { memmove(OGLOW_ID + k, OGLOW_ID + k + 1, sizeof OGLOW_ID[0] * (nOGLOW - k - 1)); memmove(OGLOW_S + k, OGLOW_S + k + 1, sizeof(double) * (nOGLOW - k - 1)); nOGLOW--; } o->m3->glow = 0; o->m3->fluo = 0; }
         OPX_VER++; redraw(); return S_OK;
     }
     if (IS("setObjBlend")) {   /* (0.10.2) opx.setObjBlend("id", bit) — 그 오브젝트의 색을 뒤에 더함 (가산 블렌딩 · 빛 · 불 · 유령) · false = 보통 */
