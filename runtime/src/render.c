@@ -2430,7 +2430,8 @@ static int rtGLInit(void) {
         " vec4 S = texture2D(uFC, uv), B = texture2D(uFB, uv); float sg = fn.w, a0 = B.a; float Fv = a0 < 0.999 ? max(0.0, (S.a - a0) / (1.0 - a0)) : 0.0, F = min(1.0, max(Fv, sch));\n"
         " float sh = 0.33 * min(th, 0.3 / max(sg, 1e-3)) * uF / z0; vec2 o = clamp(n.xy * sh, vec2(-48.0), vec2(48.0)); vec2 su = (px + o) / uVp; vec3 bg = texture2D(uSC, uv).rgb;\n"
         " if (su.x >= 0.0 && su.y >= 0.0 && su.x <= 1.0 && su.y <= 1.0 && lz(texture2D(uSD, su).r) > z0) bg = texture2D(uSC, su).rgb;\n"
-        " vec3 dd = v / length(v), rr = reflect(dd, n); float upr = dot(rr, uUp), tt = smoothstep(0.0, 1.0, clamp((upr + 0.6) / 1.0, 0.0, 1.0)), hz = pow(1.0 - abs(upr), 3.0) * 0.35;\n"" float spd = max(dot(rr, uLc), 0.0), spc = pow(spd, 200.0) * 2.5 + pow(spd, 12.0) * 0.35; vec3 Rc = mix(uGr, uSk, tt) + hz; vec3 P0 = v * z0; float hit = 0.0; vec3 hc = vec3(0.0);\n"" for (int k2 = 1; k2 <= 20; k2++) { if (rr.z <= -0.95) break; float st = z0 * 0.035 * pow(float(k2), 1.35); vec3 Q = P0 + rr * st; if (Q.z < 0.05) break; vec2 sp2 = vec2(uVp.x * 0.5 + uF * Q.x / Q.z, uVp.y * 0.5 + uF * Q.y / Q.z);\n""   if (sp2.x < 0.0 || sp2.y < 0.0 || sp2.x >= uVp.x || sp2.y >= uVp.y) break; float zq = lz(texture2D(uSD, sp2 / uVp).r); if (Q.z > zq && Q.z - zq < st * 0.6 + z0 * 0.03) { vec4 h4 = texture2D(uSC, sp2 / uVp); if (h4.a < 0.25) break;\n""     float ed = min(min(sp2.x, uVp.x - 1.0 - sp2.x), min(sp2.y, uVp.y - 1.0 - sp2.y)) / 40.0; hit = min(1.0, ed) * (1.0 - float(k2 - 1) / 20.0); hc = h4.rgb / max(h4.a, 1e-3); break; } }\n"" vec3 lg = vec3(0.0); for (int li = 0; li < 8; li++) { if (li >= uLn) break; vec4 a = uLq[li * 2], b2 = uLq[li * 2 + 1]; vec3 dl3 = a.xyz - P0; float dd = dot(dl3, dl3); if (dd > a.w || dd < 1e-8) continue; float s2 = dot(rr, dl3) / sqrt(dd); if (s2 <= 0.0) continue; float kk = 1.0 - dd / a.w; lg += b2.rgb * (pow(s2, 900.0) * 90.0 + pow(s2, 90.0) * 0.9) * kk * kk / (1.0 + dd * 0.05); }\n"
+        " vec3 dd = v / length(v), rr = reflect(dd, n); float upr = dot(rr, uUp), tt = smoothstep(0.0, 1.0, clamp((upr + 0.6) / 1.0, 0.0, 1.0)), hz = pow(1.0 - abs(upr), 3.0) * 0.35;\n"" float spd = max(dot(rr, uLc), 0.0), spc = pow(spd, 200.0) * 2.5 + pow(spd, 12.0) * 0.35; vec3 Rc = mix(uGr, uSk, tt) + hz; vec3 P0 = v * z0; float hit = 0.0; vec3 hc = vec3(0.0);\n"" float sp0 = 0.0; for (int k2 = 1; k2 <= 24; k2++) { if (rr.z <= -0.95) break; float st = z0 * 0.03 * pow(float(k2), 1.35); vec3 Q = P0 + rr * st; if (Q.z < 0.05) break; vec2 sp2 = vec2(uVp.x * 0.5 + uF * Q.x / Q.z, uVp.y * 0.5 + uF * Q.y / Q.z);\n""   if (sp2.x < 0.0 || sp2.y < 0.0 || sp2.x >= uVp.x || sp2.y >= uVp.y) break; float zq = lz(texture2D(uSD, sp2 / uVp).r);\n""   if (Q.z > zq) { float lo = sp0, hi = st; for (int b = 0; b < 6; b++) { float md = (lo + hi) * 0.5; vec3 Qm = P0 + rr * md; if (Qm.z < 0.05) { lo = md; continue; } vec2 sm = vec2(uVp.x * 0.5 + uF * Qm.x / Qm.z, uVp.y * 0.5 + uF * Qm.y / Qm.z); if (Qm.z > lz(texture2D(uSD, sm / uVp).r)) hi = md; else lo = md; }\n""     Q = P0 + rr * hi; sp2 = vec2(uVp.x * 0.5 + uF * Q.x / Q.z, uVp.y * 0.5 + uF * Q.y / Q.z); zq = lz(texture2D(uSD, sp2 / uVp).r); if (Q.z - zq < (st - sp0) * 0.35 + z0 * 0.012) { vec4 h4 = texture2D(uSC, sp2 / uVp); if (h4.a < 0.25) break;\n""     float ed = min(min(sp2.x, uVp.x - 1.0 - sp2.x), min(sp2.y, uVp.y - 1.0 - sp2.y)) / 40.0; hit = min(1.0, ed) * (1.0 - float(k2 - 1) / 24.0); hc = h4.rgb / max(h4.a, 1e-3); break; } } sp0 = st; }\n"" vec3 lg = vec3(0.0); for (int li = 0; li < 8; li++) { if (li >= uLn) break; vec4 a = uLq[li * 2], b2 = uLq[li * 2 + 1]; vec3 dl3 = a.xyz - P0; float dd = dot(dl3, dl3); if (dd > a.w || dd < 1e-8) continue; float s2 = dot(rr, dl3) / sqrt(dd); if (s2 <= 0.0) continue; float kk = 1.0 - dd / a.w; lg += b2.rgb * (pow(s2, 900.0) * 90.0 + pow(s2, 90.0) * 0.9) * kk * kk / (1.0 + dd * 0.05); }\n"
+        " if (sg < 0.0) { vec3 Rm = min(vec3(20.0), Rc * 0.5 * (1.0 - hit) + hc * hit + spc + lg); gl_FragColor = vec4(min(vec3(1.0), mix(S.rgb, B.rgb * Rm, a0)), 1.0); return; }\n"
         " Rc = min(vec3(20.0), (Rc * (1.0 - hit) + hc * hit) * 0.7 + S.rgb * 0.3 + spc + lg);\n"
         " float tr = max(uTr, 0.02), sk = 0.15 + 0.85 * (1.0 - tr), sa = sg * 0.125 / tr, T = exp(-sa * th), mx = max(B.r, max(B.g, B.b)); vec3 h = mx > 1e-4 ? B.rgb / mx : vec3(1.0); vec3 Tc = exp(-sa * th * (0.4 + 1.2 * (1.0 - h))); vec3 R = Rc;\n"
         " gl_FragColor = vec4((1.0 - F) * (bg * Tc + B.rgb * (1.0 - T) * sk) + F * R, 1.0); }\n";
@@ -3571,8 +3572,10 @@ static void metalCol(const M3 *m, const double *P, const double *n, const double
     double t = fmax(0, fmin(1, (r[1] + 0.6) / 1.0)); t = t * t * (3 - 2 * t);
     double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}; norm3(L); double sp = pow(fmax(0, dot3(r, L)), 60) * 320 + pow(fmax(0, dot3(r, L)), 8) * 40;
     double lg[3] = {0, 0, 0};   /* optix 빛이 금속에 비친 반짝임 */
+    /* (0.10.2) 반사율 0.9 ~ 1 = 거울처럼 닦은 금속: 넓은 번짐을 줄이고 빛이 작고 또렷한 상으로 (1 이면 번짐 거의 없음) */
+    double q = fmax(0, fmin(1, (m->metal - 0.9) / 0.1)), ex = 300 + 2700 * q, ka = 2.5 * (1 + 5 * q), kb = 0.4 * (1 - 0.9 * q);
     for (int i = 0; i < nOPX; i++) { const OpxL *L2 = &OPX[i]; double dl[3] = {L2->p[0] - P[0], L2->p[1] - P[1], L2->p[2] - P[2]}, dd = dot3(dl, dl), R2 = 576 * L2->s; if (dd > R2 || dd < 1e-10) continue;
-        double s2 = dot3(r, dl) / sqrt(dd); if (s2 <= 0) continue; double kk = 1 - dd / R2, g = (pow(s2, 300) * 2.5 + pow(s2, 24) * 0.4) * kk * kk / (1 + dd * 0.05) * 255;
+        double s2 = dot3(r, dl) / sqrt(dd); if (s2 <= 0) continue; double kk = 1 - dd / R2, g = (pow(s2, ex) * ka + pow(s2, 24) * kb) * kk * kk / (1 + dd * 0.05) * 255;
         for (int q = 0; q < 3; q++) lg[q] += L2->c[q] * L2->s * g * 3; }
     for (int q = 0; q < 3; q++) { double env = gr[q] + (sky[q] - gr[q]) * t, refl = m->metalC[q] * (env + sp + lg[q]); out[q] = fmin(255, base[q] * (1 - m->metal) + refl * m->metal); }
 }
@@ -4050,9 +4053,9 @@ static void render3dIn(DrawList *dl) {
         /* 바닥: 꼭짓점이 모두 같은 높이인 모델 (setPlane · 평평한 메쉬) 을 눈이 위에서 볼 때 — 깊이 버퍼가 없으므로 바닥은 그 위의 것보다 먼저 그림 (닿은 물체 아랫부분이 가려지지 않게) */
         T3_GROUND = -1; T3_WS = 0; for (int k = 0; k < nWAT; k++) if (WMD[k] == md) T3_WS = 1;
 #ifndef JB_WASM
-        T3_RTR = m->rtr && (GLON || dbOn());
+        T3_RTR = (m->rtr || m->metal > 0) && (GLON || dbOn());   /* (0.10.2) 금속도 이 길로 — 화소마다 반사 (거울) */
 #else
-        T3_RTR = m->rtr && GLON;   /* HTML: WebGL2 (jbw.mjs rt) */
+        T3_RTR = (m->rtr || m->metal > 0) && GLON;   /* HTML: WebGL2 (jbw.mjs rt) */
 #endif
         static int skyEnv = -1; if (skyEnv < 0) skyEnv = getenv("JDH_CAVESKY") != NULL;   /* 동굴 하늘빛 어둠 = optix 빛을 쓸 때만 (opx.setLight) · JDH_CAVESKY=1 = 개발용으로 늘 켬 */
         int skyOn = skyEnv || nOPX > 0;
@@ -4146,7 +4149,9 @@ static void render3dIn(DrawList *dl) {
             const char *hex = fo && !md->own ? fo->color : pt->color[0] ? pt->color : o->color;
             int al = fo && fo->alpha >= 0 ? fo->alpha : 255; if (o->alpha >= 0) al = al * o->alpha / 255;
             int r, g, b; hexRGB(hex, &r, &g, &b);
-            if (T3_RTR) { double L0 = fmax(1e-3, md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])))); T3_SG = (float)(-log(1 - fmin(al, 247) / 255.0) / L0); T3_A0 = al;
+            if (T3_RTR && !m->rtr) {   /* 거울 금속: 흡수 자리 = −1 (표시) · 몸 색 자리 = 금속 색 · 알파 자리 = 반사율 */
+                T3_SG = -1; T3_A0 = (int)lrint(fmin(1, m->metal) * 255); for (int q = 0; q < 3; q++) T3_BC[q] = (unsigned char)fmin(255, m->metalC[q] * 255); }
+            else if (T3_RTR) { double L0 = fmax(1e-3, md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])))); T3_SG = (float)(-log(1 - fmin(al, 247) / 255.0) / L0); T3_A0 = al;
                 double li = CAM3.amb + (1 - CAM3.amb) * 0.65; T3_BC[0] = (unsigned char)fmin(255, r * li); T3_BC[1] = (unsigned char)fmin(255, g * li); T3_BC[2] = (unsigned char)fmin(255, b * li); }   /* 산란 색 = 몸 색 × 고른 빛 (면 방향과 상관없이) */
             double uvm[8]; SDL_Texture *tex = md->own ? NULL : faceTex(fo, uvm);
             T3_FR = tex && fo && fo->tex.path && !strncmp(fo->tex.path, "terra/", 6) ? 2 : 0;   /* 내장 텍스쳐 (잎 · 껍질 = 투명 / 불투명뿐) */
@@ -4171,7 +4176,7 @@ static void render3dIn(DrawList *dl) {
                 cross3(e1, e2, nn);
                 double toE[3] = {C3E[0] - W[ia][0], C3E[1] - W[ia][1], C3E[2] - W[ia][2]};
                 if (dot3(nn, toE) <= 0) {   /* 뒷면 (정규화 전에 — 방향만 봄) */
-                    if (T3_RTR) {   /* (0.10.2) 사실적 투명: 뒷면 = 두께 (빛 계산 없음) */
+                    if (T3_RTR && m->rtr) {   /* (0.10.2) 사실적 투명: 뒷면 = 두께 (빛 계산 없음) · 거울 금속은 앞면만 */
                         CV A, B, Cv; memset(&A, 0, sizeof A); memset(&B, 0, sizeof B); memset(&Cv, 0, sizeof Cv); memcpy(A.c, Cm[ia], sizeof A.c); memcpy(B.c, Cm[ib], sizeof B.c); memcpy(Cv.c, Cm[ic], sizeof Cv.c);
                         SDL_Color c0 = {0, 0, 0, 255}; int sm0 = T3_SM, ws0 = T3_WS; T3_SM = 0; T3_WS = 0; T3_RTB = 1; triEmit(A, B, Cv, c0, NULL, NULL); T3_RTB = 0; T3_SM = sm0; T3_WS = ws0;
                     }
@@ -4420,24 +4425,37 @@ static void dbComp(void *cx, int i0, int i1) {
         const unsigned char *B8 = (const unsigned char *)&DBC2[sq];
         const unsigned char *C8 = (const unsigned char *)&RFb[q]; float Bc[3] = {C8[0] / 255.0f, C8[1] / 255.0f, C8[2] / 255.0f};
         /* (0.10.2 · 사용자: 「표면 경계 반사도」) 반사 = 반사 방향으로 화면 속 장면을 따라가 닿은 곳 (화면 공간 반사) · 못 찾으면 하늘 / 땅 (배경색) + 해 반짝임 */
-        float Rc[3]; { float d[3] = {vx / vl, vy / vl, 1 / vl}, dn = d[0] * n[0] + d[1] * n[1] + d[2] * n[2], r[3] = {d[0] - 2 * dn * n[0], d[1] - 2 * dn * n[1], d[2] - 2 * dn * n[2]};
+        float Rc[3], Rm[3]; { float d[3] = {vx / vl, vy / vl, 1 / vl}, dn = d[0] * n[0] + d[1] * n[1] + d[2] * n[2], r[3] = {d[0] - 2 * dn * n[0], d[1] - 2 * dn * n[1], d[2] - 2 * dn * n[2]};
             float up = r[0] * DB_UP[0] + r[1] * DB_UP[1] + r[2] * DB_UP[2], t = fmaxf(0, fminf(1, (up + 0.6f) / 1.0f)); t = t * t * (3 - 2 * t);
             float sp = r[0] * DB_L[0] + r[1] * DB_L[1] + r[2] * DB_L[2]; sp = sp > 0 ? powf(sp, 200) * 2.5f + powf(sp, 12) * 0.35f : 0;
             float hz = 1 - fabsf(up); hz = hz * hz * hz * 0.35f;   /* 지평선 쪽이 밝음 (하늘빛이 비스듬히 들어옴) */
             for (int c = 0; c < 3; c++) Rc[c] = DB_GR[c] + (DB_SK[c] - DB_GR[c]) * t + hz;
             float P0[3] = {vx * zf, vy * zf, zf}; float hit = 0, hc[3] = {0, 0, 0};
-            for (int k2 = 1; k2 <= 20 && r[2] > -0.95f; k2++) { float st = zf * 0.035f * powf((float)k2, 1.35f), Q[3] = {P0[0] + r[0] * st, P0[1] + r[1] * st, P0[2] + r[2] * st};
+            /* (0.10.2) 화면 공간 반사: 앞으로 걸어가다 장면 뒤로 들어가면 그 사이를 반씩 좁혀 겉면을 찾음 (물체가 늘어나거나 두 번 비치지 않게) */
+            #define DBZAT(QQ, PX, PY, ZZ) do { float lx_ = C3W / 2 + C3f * (QQ)[0] / (QQ)[2], ly_ = C3H / 2 - C3f * (QQ)[1] / (QQ)[2]; PX = (int)(lx_ * DB_SX); PY = (int)(ly_ * DB_SX); \
+                ZZ = (PX < 0 || PY < 0 || PX >= DBW || PY >= DBH || DBZ2[(size_t)PY * DBW + PX] <= 0) ? 1e30f : 1 / DBZ2[(size_t)PY * DBW + PX]; } while (0)
+            float sp0 = 0;
+            for (int k2 = 1; k2 <= 24 && r[2] > -0.95f; k2++) { float st = zf * 0.03f * powf((float)k2, 1.35f), Q[3] = {P0[0] + r[0] * st, P0[1] + r[1] * st, P0[2] + r[2] * st};
                 if (Q[2] < 0.05f) break; float lx = C3W / 2 + C3f * Q[0] / Q[2], ly = C3H / 2 - C3f * Q[1] / Q[2]; int px = (int)(lx * DB_SX), py = (int)(ly * DB_SX);
                 if (px < 0 || py < 0 || px >= DBW || py >= DBH) break;
-                size_t t2 = (size_t)py * DBW + px; if (DBZ2[t2] <= 0) continue; float zs2 = 1 / DBZ2[t2];
-                if (Q[2] > zs2 && Q[2] - zs2 < st * 0.6f + zf * 0.03f) { const unsigned char *H8 = (const unsigned char *)&DBC2[t2]; if (H8[3] < 64) break;
-                    float ed = fminf(fminf((float)px, (float)(DBW - 1 - px)), fminf((float)py, (float)(DBH - 1 - py))) / (40 * DB_SX); hit = fminf(1, ed) * (1 - (k2 - 1) / 20.0f);
-                    for (int c = 0; c < 3; c++) hc[c] = H8[c] / (float)H8[3]; break; } }
+                size_t t2 = (size_t)py * DBW + px; if (DBZ2[t2] <= 0) { sp0 = st; continue; } float zs2 = 1 / DBZ2[t2];
+                if (Q[2] > zs2) { float lo = sp0, hi = st; for (int b = 0; b < 6; b++) { float md = (lo + hi) * 0.5f, Qm[3] = {P0[0] + r[0] * md, P0[1] + r[1] * md, P0[2] + r[2] * md}; int mx_, my_; float zm;
+                        if (Qm[2] < 0.05f) { lo = md; continue; } DBZAT(Qm, mx_, my_, zm); if (Qm[2] > zm) hi = md; else lo = md; }
+                    Q[0] = P0[0] + r[0] * hi; Q[1] = P0[1] + r[1] * hi; Q[2] = P0[2] + r[2] * hi; DBZAT(Q, px, py, zs2);
+                    if (zs2 < 1e29f && Q[2] - zs2 < (st - sp0) * 0.35f + zf * 0.012f) { t2 = (size_t)py * DBW + px; const unsigned char *H8 = (const unsigned char *)&DBC2[t2]; if (H8[3] < 64) break;
+                        float ed = fminf(fminf((float)px, (float)(DBW - 1 - px)), fminf((float)py, (float)(DBH - 1 - py))) / (40 * DB_SX); hit = fminf(1, ed) * (1 - (k2 - 1) / 24.0f);
+                        for (int c = 0; c < 3; c++) hc[c] = H8[c] / (float)H8[3]; break; } }
+                sp0 = st; }
+            #undef DBZAT
             float lg[3] = {0, 0, 0};   /* optix 빛이 겉면에 비친 반짝임 (반사 방향 · 빛 쪽) */
             for (int li = 0; li < (int)DB_LT[0]; li++) { const float *Lq = DB_LT + 1 + li * 8; float dx = Lq[0] - P0[0], dy = Lq[1] - P0[1], dz = Lq[2] - P0[2], dd = dx * dx + dy * dy + dz * dz; if (dd > Lq[6] || dd < 1e-8f) continue;
                 float dl = sqrtf(dd), s2 = (r[0] * dx + r[1] * dy + r[2] * dz) / dl; if (s2 <= 0) continue; float kk = 1 - dd / Lq[6], g = (powf(s2, 900) * 90 + powf(s2, 90) * 0.9f) * kk * kk / (1 + dd * 0.05f);   /* 빛이 비친 자리는 아주 밝음 (프레넬을 곱해도 하얗게) */
                 for (int c = 0; c < 3; c++) lg[c] += Lq[3 + c] * g; }
-            for (int c = 0; c < 3; c++) Rc[c] = fminf(20.0f, (Rc[c] * (1 - hit) + hc[c] * hit) * 0.7f + S[c] * 0.3f + sp + lg[c]); }   /* 앞면 빛 (물 겉 음영) 을 조금 섞어 잔물결이 보이게 */
+            for (int c = 0; c < 3; c++) Rm[c] = fminf(20.0f, Rc[c] * 0.5f * (1 - hit) + hc[c] * hit + sp + lg[c]);   /* (0.10.2) 거울 금속: 장면을 그대로 비춤 (못 찾으면 어두운 하늘빛) */
+            for (int c = 0; c < 3; c++) Rc[c] = fminf(20.0f, (Rc[c] * (1 - hit) + hc[c] * hit) * 0.7f + S[c] * 0.3f + sp + lg[c]); }
+        if (RFsg[q] < 0) {   /* (0.10.2 · 사용자: 「더 사실적인 거울 느낌 금속」) 금속 = 화소마다 반사 (화면 속 방 · 빛) × 금속 색 · 비치지 않음 */
+            unsigned char *d = (unsigned char *)&DBC[q];
+            for (int c = 0; c < 3; c++) { float v = S[c] * (1 - a0) + Bc[c] * Rm[c] * a0; d[c] = (unsigned char)(fminf(1, fmaxf(0, v)) * 255 + 0.5f); } d[3] = 255; continue; }   /* 앞면 빛 (물 겉 음영) 을 조금 섞어 잔물결이 보이게 */
         float tr = (float)fmax(0.02, OPX_TR), sk = 0.15f + 0.85f * (1 - tr), sg = RFsg[q], sa = sg * 0.125f / tr, T = expf(-sa * th), mx = fmaxf(Bc[0], fmaxf(Bc[1], Bc[2])), o[4];   /* 유리처럼: 흡수 · 산란은 알파가 뜻하는 것의 1/4 (사용자: 「에어로겔 같음 · 색 좀 빼고」) */
         for (int c = 0; c < 3; c++) {   /* 색별 흡수: 몸 색에서 약한 성분일수록 빨리 사라짐 (물 = 빨강부터) · 산란 = 몸 색 · 반사 = 앞면 빛 (하늘 · 반짝임) 쪽으로 밝게 */
             float h = mx > 1e-4f ? Bc[c] / mx : 1, Tc = expf(-sa * th * (0.4f + 1.2f * (1 - h))), R = Rc[c];

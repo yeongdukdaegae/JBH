@@ -28,9 +28,11 @@ static const char *desc(Tok *t) {
 #define E(...) jb_fail(S->file, T()->line, __VA_ARGS__)
 #define EL(l, ...) jb_fail(S->file, (l), __VA_ARGS__)
 static Node *N(int k, int line) { return node_new(k, line, S->file); }
-static Tok *opx(const char *v) { if (!isOp(v)) E("'%s' 이(가) 필요합니다 (현재: %s)", v, desc(T())); return &S->toks[S->p++]; }
+/* (0.10.2) 빠진 것이 다음 줄 토큰에서 드러나면 (예: 'var int call ' 뒤 빈 줄 · 다음 줄 run) 오류 줄은 앞 토큰의 줄 (빨간 줄이 엉뚱한 줄에 가지 않게) */
+static int missLine(void) { int cur = T()->line; if (S->p > 0 && S->toks[S->p - 1].line < cur) return S->toks[S->p - 1].line; return cur; }
+static Tok *opx(const char *v) { if (!isOp(v)) EL(missLine(), "'%s' 이(가) 필요합니다 (현재: %s)", v, desc(T())); return &S->toks[S->p++]; }
 static void semi(void) { if (!isOp(";")) EL(S->toks[S->p > 0 ? S->p - 1 : 0].line, "문장 끝에 ';' 이(가) 필요합니다"); S->p++; }
-static Tok *ident(const char *what) { if (T()->t != T_ID) E("%s이(가) 필요합니다 (현재: %s)", what, desc(T())); return &S->toks[S->p++]; }
+static Tok *ident(const char *what) { if (T()->t != T_ID) EL(missLine(), "%s이(가) 필요합니다 (현재: %s)", what, desc(T())); return &S->toks[S->p++]; }
 
 static Node *expr(void);
 static Node *primary(void);

@@ -867,9 +867,10 @@ function parse(toks,file,kind){
   const E=(m,line)=>new JBError(m,line??T().line,file);
   const desc=t=>t.t==='eof'?'파일 끝':t.t==='str'?'문자열':`'${t.v}'`;
   const N=(k,line,o)=>Object.assign({k,line,file},o);
-  function opx(v){if(!isOp(v))throw E(`'${v}' 이(가) 필요합니다 (현재: ${desc(T())})`);return toks[p++];}
+  const missLine=()=>(p>0&&toks[p-1].line<T().line)?toks[p-1].line:T().line;   // (0.10.2) 빠진 것이 다음 줄에서 드러나면 앞 토큰의 줄
+  function opx(v){if(!isOp(v))throw E(`'${v}' 이(가) 필요합니다 (현재: ${desc(T())})`,missLine());return toks[p++];}
   function semi(){if(!isOp(';'))throw E(`문장 끝에 ';' 이(가) 필요합니다`,toks[p-1].line);p++;}
-  function ident(what){if(T().t!=='id')throw E(`${what}이(가) 필요합니다 (현재: ${desc(T())})`);return toks[p++];}
+  function ident(what){if(T().t!=='id')throw E(`${what}이(가) 필요합니다 (현재: ${desc(T())})`,missLine());return toks[p++];}
 
   // "...%이름%..." → "" + 이름 + "..." (%% 는 % 글자)
   function strNode(t){

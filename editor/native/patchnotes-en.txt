@@ -1,6 +1,8 @@
 0.10.2
 Added
-· Example laser: shine a laser pointer at a metal plate in a dark room — the beam bounces at the mirror angle and marks the wall · glints on the plate · arrow keys aim · Q E turn the plate (GL) · the fluwery example now draws with GL
+· Example mirror: a mirror-polished metal plate (reflectivity 1) in a dark room reflects the objects and the bulb · arrow keys · W S move the bulb · Q E turn the plate (GL) · the fluwery example now draws with GL
+· Metal (opx.setObjMetal) reflects per pixel — like a mirror that follows the scene on screen (default drawing · GL · HTML) · reflectivity 0.9 – 1 gives small, sharp light glints · screen-space reflection now narrows down the hit point so objects are no longer stretched or reflected twice
+· Dev. live syntax check: when something missing shows up only on the next line (e.g. a blank line after var int call) the red line goes on the earlier line · fixed a red background left on text typed after fixing an error · the editor caret and selection stay after Alt+Tab
 · Spheres (oje.setSphere) use smooth shading by default · the low-detail spheres used at a distance are denser (faces showed as stripes)
 · optix lights now reflect on realistic transparent surfaces — up to 8 nearby lights as sharp glints on every ripple (software · GL · HTML)
 · Realistic transparency surface reflection: follows the reflected direction through the on-screen scene (screen-space reflection), else sky · ground · horizon light + sun glint — software · GL · HTML

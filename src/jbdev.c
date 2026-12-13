@@ -2532,7 +2532,8 @@ static DWORD WINAPI lintThread(LPVOID a) { LintRes *r = lintRun((LintJob *)a); I
 static void lintMark(void) {
     if (!hEdit || !TDOC || CURD < 0 || DOCS[CURD].kind) return;
     int want = lintable(CURD) && DOCS[CURD].lintLn > 0 ? DOCS[CURD].lintLn - 1 : -1;
-    if (want < 0 && LINTMARKED < 0) return;
+    /* (0.10.2) 빨간 줄일 때 친 글자는 빨간 배경을 물려받고, 지운 뒤에도 입력 위치 서식에 남아 다음에 친 글자가 빨개짐 (오류 없음인데 'Pos' 만 빨감)
+       → 이른 return 없이 늘 문서 전체 배경을 지우고 입력 위치 서식도 지움 */
     COLORING = 1; DWORD em = (DWORD)SendMessageW(hEdit, EM_SETEVENTMASK, 0, 0); long fz = 0;
     TDOC->lpVtbl->Undo(TDOC, tomSuspend, NULL); TDOC->lpVtbl->Freeze(TDOC, &fz);
     GETTEXTLENGTHEX gl = {GTL_NUMCHARS | GTL_PRECISE, 1200}; long all = (long)SendMessageW(hEdit, EM_GETTEXTLENGTHEX, (WPARAM)&gl, 0);
@@ -2546,6 +2547,8 @@ static void lintMark(void) {
         LINTMARKED = want;
     }
     TDOC->lpVtbl->Unfreeze(TDOC, &fz); TDOC->lpVtbl->Undo(TDOC, tomResume, NULL);
+    { CHARRANGE cs; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cs);   /* 입력 위치 (빈 선택) 의 배경 서식 = 자동 — 다음에 치는 글자가 빨간 배경을 물려받지 않게 */
+      if (cs.cpMin == cs.cpMax) { CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_BACKCOLOR; cf.dwEffects = CFE_AUTOBACKCOLOR; SendMessageW(hEdit, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf); } }
     SendMessageW(hEdit, EM_SETEVENTMASK, 0, em); COLORING = 0;
     if (hGut) InvalidateRect(hGut, NULL, FALSE);
 }
@@ -5625,6 +5628,12 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_FINDMSG && WM_FINDMSG) { onFindMsg((FINDREPLACEW*)lp); return 0; }
     switch (msg) {
     case WM_SIZE: layout(); return 0;
+    case WM_ACTIVATE: {   /* (0.10.2) 알트탭으로 나갔다 오면 포커스가 창 자체로 가서 편집기 커서 · 선택이 사라진 것처럼 보이고 다음 클릭에 풀림 → 떠날 때 포커스를 기억했다가 돌아오면 그대로 (선택 · 커서 위치 유지) */
+        static HWND focSave;
+        if (LOWORD(wp) == WA_INACTIVE) { acClose(); HWND f = GetFocus(); if (f && IsChild(h, f)) focSave = f; }
+        else if (!HIWORD(wp) && focSave && IsWindow(focSave) && IsWindowVisible(focSave) && IsChild(h, focSave)) { SetFocus(focSave); return 0; }
+        break;
+    }
     case WM_APP + 77: devRestart(); return 0;   /* 쓰던 플러그인의 새 판을 놓은 뒤 「예」 = 다시 엶 (0.9.7a) */
     case WM_DROPFILES: {   /* .jbp = 플러그인 설치 · 그 밖 = 프로젝트로 복사 (탐색기 폴더 위 = 그 폴더 · 0.9.6) */
         HDROP hd = (HDROP)wp; dropFiles(hd, 0, 0); DragFinish(hd); return 0;
@@ -5802,7 +5811,6 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (SELFTEST && !EMUSHOT) selftestNext();
         return 0;
     }
-    case WM_ACTIVATE: if (LOWORD(wp) == WA_INACTIVE) acClose(); break;
     case WM_CLOSE: if (!askSaveAll()) return 0; cmdStop(); DestroyWindow(h); return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;
     }
