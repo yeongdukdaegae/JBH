@@ -567,3 +567,4 @@ optix	setLight	builtin	([x, y, z], strength, color[, dir|"id", angle])	setLight(
 optix	clearLights	builtin	()	clearLights();	optix · 清除所有光
 optix	setRayTrace	builtin	(bit)	setRayTrace(true);	optix · 阴影光线 开 / 关
 optix	setPixeLight	builtin	(bit)	setPixeLight(true);	optix · 逐像素光照 开 / 关
+optix	setRealTransp	builtin	("id", bit)	setRealTransp("id", true);	opx · 真实透明 (吸收 · 折射 · 散射) 开 / 关

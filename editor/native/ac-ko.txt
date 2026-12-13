@@ -567,3 +567,4 @@ optix	setLight	builtin	([x, y, z], strength, color[, dir|"id", angle])	setLight(
 optix	clearLights	builtin	()	clearLights();	optix · 빛 모두 지우기
 optix	setRayTrace	builtin	(bit)	setRayTrace(true);	optix · 그림자 광선 켜기 / 끄기
 optix	setPixeLight	builtin	(bit)	setPixeLight(true);	optix · 빛을 화소마다 켜기 / 끄기
+optix	setRealTransp	builtin	("id", bit)	setRealTransp("id", true);	opx · 사실적 투명 (흡수 · 굴절 · 산란) 켜기 / 끄기
