@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Fluwery: a stream entering the water no longer merges at the surface — it plunges, is slowed by the surrounding water, spreads sideways and becomes water at that depth (its momentum pushes the surface and makes foam on entry) — it used to clump on the surface
 · Fluwery water shape: no mound under the stream (volume goes to the whole pool · the impact pushes a dip) and the underwater part of the stream is not drawn — the stream end looked like a round blob just above the surface · surface vertex normals follow the wave slope · foam (from falling water, splashes and breaking waves, drifts with the flow and pops) · reflectance per liquid name (water 2 % · oil 4 % · mercury = metallic mirror)
 · run modifiers between run and { in any order, several at once (call · setCore / setMultiCore · setVirtualCore · belongObj)
 · run belongObj("id"){ } — binds only this run to the object (runs per object · cannot be detached · restarts when re-created)
