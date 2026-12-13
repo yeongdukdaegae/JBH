@@ -4,6 +4,7 @@ Use jook call jook;
 Use Fluwery call fl;
 Use Canvas call can;
 Use optix call opx;
+Use GLManager call glm;
 // 물통 (Fluwery 예제) — 액체가 출렁이고, jook 몸은 밀도대로 뜨거나 가라앉음
 //   액체 방식 (M 으로 바꿈): height = 높이장 (기본 · 가벼움 · 물결 · 부력) → particle = 입자 (PBF · 튀고 쏟아짐 · 무거움) → visual = 보이기만 (몸은 그냥 가라앉음)
 //   Space = 물건 하나 떨굼 (나무 상자 · 코르크 공 · 쇠공 · 고무공 차례) · F = 수도꼭지 켜기 / 끄기 · 1 물 · 2 꿀 · 3 수은 (액체 머티리얼)
@@ -104,6 +105,7 @@ func layout(){   // 화면 크기 · 방향에 맞춰 버튼 배치 (가로 = �
 }
 run{
     oje.setDisplay();
+    glm.setGL();
     oje.setResol(720);
     oje.setupObject();
     oje.setDisplayColor("#1b1e25");

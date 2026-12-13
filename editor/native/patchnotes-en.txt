@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Example laser: shine a laser pointer at a metal plate in a dark room — the beam bounces at the mirror angle and marks the wall · glints on the plate · arrow keys aim · Q E turn the plate (GL) · the fluwery example now draws with GL
 · Spheres (oje.setSphere) use smooth shading by default · the low-detail spheres used at a distance are denser (faces showed as stripes)
 · optix lights now reflect on realistic transparent surfaces — up to 8 nearby lights as sharp glints on every ripple (software · GL · HTML)
 · Realistic transparency surface reflection: follows the reflected direction through the on-screen scene (screen-space reflection), else sky · ground · horizon light + sun glint — software · GL · HTML
