@@ -1,6 +1,7 @@
 /* Emulator 연결 (0.9.3 · JawBreaker Dev. 의 공식 플러그인 Emulator 가 씀 · 네이티브만)
  *   환경 변수 (Dev. 가 ▶ 실행 때 플러그인의 runEnv 로 넘김 · 없으면 아무것도 안 함):
  *     JDH_RUN_EMBED  = 부모 창 HWND (10진수) — 게임 창을 그 창 안에 끼움 (Windows) · 부모 크기를 따라감
+ *                      리눅스 (0.10.1) = 부모 X11 창 id (Dev. 의 cvNative) — X11 로 끼움 (libX11 은 dlopen · SDL 은 x11 로)
  *     JDH_RUN_CTRL   = 제어 파일 (8 KB · 메모리에 펼쳐 공유) — 일시 정지 · 재생 배속 · 매크로 실행 / 중지 · 게임 시각
  *     JDH_RUN_REC    = 입력 기록 파일 (덧붙여 씀) — 한 줄 = "ms d|u 키" (ms = 첫 프레임부터의 게임 시각)
  *     JDH_RUN_PLAY   = 재생할 입력 (같은 형식) · JDH_RUN_PLAYTO = 그 시각에 재생을 끝내고 이어서 실행 (지점 불러오기)
@@ -57,6 +58,17 @@ static unsigned long long SEED;
 static char *DATA;
 #ifdef _WIN32
 static HWND PARENT, CHILD; static int lastW = -1, lastH = -1;
+#elif defined(__linux__) && !defined(JB_WASM) && !defined(__ANDROID__)
+#define EMU_X11 1   /* (0.10.1) 리눅스 Dev. 의 Emulator 탭에 끼움 */
+#include <dlfcn.h>
+#include <SDL.h>
+typedef struct SDL_SysWMinfo { SDL_version version; int subsystem; union { struct { void *display; unsigned long window; } x11; unsigned char dummy[64]; } info; } SDL_SysWMinfo;   /* SDL_syswm.h 의 그 꼴 (X11 머리 파일 없이) */
+extern SDL_bool SDLCALL SDL_GetWindowWMInfo(SDL_Window *window, SDL_SysWMinfo *info);
+typedef struct { int x, y, width, height, border_width, depth; void *visual; unsigned long root; int c_class, bit_gravity, win_gravity, backing_store; unsigned long backing_planes, backing_pixel; int save_under; unsigned long colormap; int map_installed, map_state; long all_event_masks, your_event_mask, do_not_propagate_mask; int override_redirect; void *screen; } XWA_;
+static struct { void *dpy; unsigned long par, child; int (*reparent)(void *, unsigned long, unsigned long, int, int); int (*getAttr)(void *, unsigned long, XWA_ *); int (*resize)(void *, unsigned long, unsigned, unsigned);
+                int (*mapRaised)(void *, unsigned long); int (*flush)(void *); int (*focus)(void *, unsigned long, int, unsigned long); void *(*errh)(void *); } XE;
+static int lastW = -1, lastH = -1, XBAD;
+static int xeErr(void *d, void *e) { (void)d; (void)e; XBAD = 1; return 0; }   /* 부모 창이 사라지면 BadWindow — 끝내지 않고 표시만 */
 #endif
 static char macroHeld[32][120]; static int nMacroHeld;
 
@@ -120,6 +132,8 @@ void emu_init(void) {
 #ifdef _WIN32
     if ((v = getenv("JDH_RUN_EMBED")) && *v) PARENT = (HWND)(uintptr_t)strtoull(v, NULL, 10);
     if (PARENT && !IsWindow(PARENT)) PARENT = NULL;
+#elif defined(EMU_X11)
+    if ((v = getenv("JDH_RUN_EMBED")) && *v) { XE.par = strtoul(v, NULL, 10); if (XE.par) setenv("SDL_VIDEODRIVER", "x11", 1); }   /* 끼우려면 X11 (Wayland 세션에서도 XWayland) */
 #endif
     if (CT) CT->replaying = REPLAY;
     if (REPLAY) rt_fast(1);   /* (0.9.6b) 지점까지 빨리 감기 — 실제 시간을 기다리지 않음 */
@@ -129,6 +143,8 @@ void emu_init(void) {
 int emu_embedded(void) {
 #ifdef _WIN32
     return PARENT != NULL;
+#elif defined(EMU_X11)
+    return XE.par != 0;
 #else
     return 0;
 #endif
@@ -151,6 +167,8 @@ void emu_ptr(int kind, double x, double y) {   /* kind 0 움직임 · 1 누름 �
     char k[96]; snprintf(k, sizeof k, "%s@%.1f;%.1f", kind ? "click" : "move", x, y); rec(kind != 2, k);
 #ifdef _WIN32
     if (kind == 1 && CHILD) SetFocus(CHILD);   /* 끼운 창 — 누르면 키보드도 게임으로 */
+#elif defined(EMU_X11)
+    if (kind == 1 && XE.child && XE.focus) { XE.focus(XE.dpy, XE.child, 1 /* RevertToPointerRoot */, 0 /* CurrentTime */); XE.flush(XE.dpy); }
 #endif
 }
 void emu_window(void *sdlWindow) {
@@ -166,6 +184,20 @@ void emu_window(void *sdlWindow) {
     RECT r; GetClientRect(PARENT, &r); lastW = r.right; lastH = r.bottom;
     SetWindowPos(CHILD, HWND_TOP, 0, 0, r.right, r.bottom, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     SDL_ShowWindow((SDL_Window *)sdlWindow);
+#elif defined(EMU_X11)
+    if (!XE.par || !sdlWindow) return;
+    SDL_SysWMinfo wi; memset(&wi, 0, sizeof wi); SDL_VERSION(&wi.version);
+    if (!SDL_GetWindowWMInfo((SDL_Window *)sdlWindow, &wi) || wi.subsystem != 2 /* SDL_SYSWM_X11 */) { XE.par = 0; SDL_ShowWindow((SDL_Window *)sdlWindow); return; }
+    void *lib = dlopen("libX11.so.6", RTLD_NOW | RTLD_GLOBAL); if (!lib) { XE.par = 0; SDL_ShowWindow((SDL_Window *)sdlWindow); return; }
+    XE.reparent = (int (*)(void *, unsigned long, unsigned long, int, int))dlsym(lib, "XReparentWindow"); XE.getAttr = (int (*)(void *, unsigned long, XWA_ *))dlsym(lib, "XGetWindowAttributes");
+    XE.resize = (int (*)(void *, unsigned long, unsigned, unsigned))dlsym(lib, "XResizeWindow"); XE.mapRaised = (int (*)(void *, unsigned long))dlsym(lib, "XMapRaised"); XE.flush = (int (*)(void *))dlsym(lib, "XFlush");
+    XE.focus = (int (*)(void *, unsigned long, int, unsigned long))dlsym(lib, "XSetInputFocus"); XE.errh = (void *(*)(void *))dlsym(lib, "XSetErrorHandler");
+    if (!XE.reparent || !XE.getAttr || !XE.resize || !XE.mapRaised || !XE.flush) { XE.par = 0; SDL_ShowWindow((SDL_Window *)sdlWindow); return; }
+    if (XE.errh) XE.errh((void *)xeErr);
+    XE.dpy = wi.info.x11.display; XE.child = wi.info.x11.window;
+    XWA_ a; memset(&a, 0, sizeof a); if (!XE.getAttr(XE.dpy, XE.par, &a)) { XE.par = 0; SDL_ShowWindow((SDL_Window *)sdlWindow); return; }
+    XE.reparent(XE.dpy, XE.child, XE.par, 0, 0); lastW = a.width; lastH = a.height; XE.resize(XE.dpy, XE.child, (unsigned)(a.width > 0 ? a.width : 1), (unsigned)(a.height > 0 ? a.height : 1));
+    SDL_ShowWindow((SDL_Window *)sdlWindow); XE.mapRaised(XE.dpy, XE.child); XE.flush(XE.dpy);
 #else
     (void)sdlWindow;
 #endif
@@ -221,6 +253,12 @@ void emu_poll(void) {
         if (!IsWindow(PARENT)) { fflush(stdout); _exit(0); }   /* 탭 (부모 창) 이 닫힘 */
         RECT r; GetClientRect(PARENT, &r);
         if (r.right != lastW || r.bottom != lastH) { lastW = r.right; lastH = r.bottom; SetWindowPos(CHILD, NULL, 0, 0, r.right, r.bottom, SWP_NOZORDER | SWP_NOACTIVATE); }
+    }
+#elif defined(EMU_X11)
+    if (XE.par && XE.child) {   /* 부모 (Dev. 의 cvNative) 크기를 따라감 · 부모가 사라지면 끝 */
+        XWA_ a; memset(&a, 0, sizeof a); XBAD = 0;
+        if (!XE.getAttr(XE.dpy, XE.par, &a) || XBAD) { fflush(stdout); _exit(0); }
+        if (a.width != lastW || a.height != lastH) { lastW = a.width; lastH = a.height; XE.resize(XE.dpy, XE.child, (unsigned)(a.width > 0 ? a.width : 1), (unsigned)(a.height > 0 ? a.height : 1)); XE.flush(XE.dpy); }
     }
 #endif
 }

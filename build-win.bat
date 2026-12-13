@@ -34,6 +34,8 @@ copy /y editor\native\apk-tpl.json dist\sdk\apk\apk-tpl.json >nul || exit /b 1
 if not exist dist\sdk mkdir dist\sdk
 copy /y sdk\jdh.h dist\sdk\jdh.h >nul || exit /b 1
 copy /y sdk\jdh_plugin.h dist\sdk\jdh_plugin.h >nul || exit /b 1
+copy /y sdk\jdh_port.h dist\sdk\jdh_port.h >nul || exit /b 1
+copy /y sdk\jdh_gdi.h dist\sdk\jdh_gdi.h >nul || exit /b 1
 if not exist dist\sdk\plugins\hello mkdir dist\sdk\plugins\hello
 copy /y sdk\plugins\hello\hello.c dist\sdk\plugins\hello\hello.c >nul || exit /b 1
 copy /y sdk\plugins\hello\plugin.json dist\sdk\plugins\hello\plugin.json >nul || exit /b 1

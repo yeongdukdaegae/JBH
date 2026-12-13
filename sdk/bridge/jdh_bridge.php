@@ -175,7 +175,7 @@ final class JdhBridge {
         $maxPacket = min((int)($C['maxPacket'] ?? 0) ?: 16777216, 16777216);
         $this->port = $port;
         $this->settings = ['port' => $port, 'host' => $host, 'maxPacket' => $maxPacket, 'perSec' => (int)($C['perSec'] ?? 0), 'maxClients' => (int)($C['maxClients'] ?? 0), 'tls' => false];
-        if (!empty($C['pfx'])) self::out('⚠ serverSettings.json 의 pfx (https · wss) 는 PHP 도우미에서 쓰지 않습니다 — node 서버를 쓰거나 앞에 https 서버 (nginx 등) 를 두십시오');
+        if (!empty($C['pfx']) || !empty($C['cert'])) self::out('⚠ serverSettings.json 의 pfx · cert (https · wss) 는 PHP 도우미에서 쓰지 않습니다 — node 서버를 쓰거나 앞에 https 서버 (nginx 등) 를 두십시오');
         $this->banFile = getcwd() . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR . 'bans.json';
         $this->bansLoad();
         $addr = (strpos($host, ':') !== false ? "[$host]" : $host) . ':' . $port;
@@ -335,7 +335,7 @@ function jdh_settings(?string $file = null): ?array {
     $S = json_decode($t);
     if (json_last_error() !== JSON_ERROR_NONE) throw new \RuntimeException('serverSettings.json 을 읽지 못했습니다 — { "port": 7000 } 꼴의 JSON 이어야 합니다 (' . json_last_error_msg() . ')');
     if (!($S instanceof \stdClass)) throw new \RuntimeException('serverSettings.json 은 { } 꼴이어야 합니다');
-    $S = (array)$S; $KEYS = ['port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password', 'upnp'];
+    $S = (array)$S; $KEYS = ['port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password', 'cert', 'key', 'upnp'];
     foreach (array_keys($S) as $k) if (!in_array($k, $KEYS, true)) throw new \RuntimeException("serverSettings.json 에 모르는 항목 '$k' 이(가) 있습니다 (" . implode(' · ', $KEYS) . ')');
     foreach (['maxPacket', 'perSec', 'maxClients'] as $k) if (isset($S[$k]) && !((is_int($S[$k]) || is_float($S[$k])) && $S[$k] >= 0)) throw new \RuntimeException("serverSettings.json 의 $k 는 0 이상의 수입니다 (0 = 기본 · 제한 없음)");
     if (isset($S['upnp']) && !is_bool($S['upnp'])) throw new \RuntimeException('serverSettings.json 의 upnp 는 true 또는 false 입니다');

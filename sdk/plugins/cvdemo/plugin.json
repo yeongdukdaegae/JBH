@@ -1,0 +1,12 @@
+{
+    "id": "cvdemo",
+    "name": "cvdemo",
+    "version": "1.0",
+    "author": "JawBreaker",
+    "description": "어디서나 그리기 (cv*) 예제 — 같은 소스가 Windows · 리눅스 Dev. 에서 돎: 도구 창 · 사이드바 · 플러그인 탭 · 명령 · 단추 · 자동완성",
+    "api": 2,
+    "jdhMin": "0.10.1",
+    "dll": "cvdemo.dll",
+    "so": "cvdemo.so",
+    "dylib": "cvdemo.dylib"
+}

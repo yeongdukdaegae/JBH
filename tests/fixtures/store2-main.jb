@@ -1,0 +1,31 @@
+Use jawbreaker call jaw;
+Use Store call db;
+// 저장 (Store) 0.10.1 — 일부만 · 한 칸만 · 큰 모음 (EXE 는 .log 가 커지면 .json 으로 합침) · 웹 · EXE 같은 줄
+run{
+    db.clear("big"); db.clear("q"); db.clear("u");
+    var int call i = 0;
+    loop [i < 1500]{
+        db.set("big", "k" + i, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" + i);
+        i = i + 1;
+    }
+    db.set("big", "k7", "seven");
+    db.remove("big", "k8");
+    db.append("q", 10); db.append("q", 20); db.append("q", 30); db.append("q", 40);
+    var compound call r = [];
+    db.itemsRange("q", 2, 2) as ("r"); print("ir=" + r);
+    db.itemsRange("q", -2, 5) as ("r"); print("neg=" + r);
+    db.keysRange("big", 7, 3) as ("r"); print("kr=" + r);
+    var int call v = 0;
+    db.itemAt("q", -1) as ("v"); print("at=" + v);
+    db.itemAt("q", 9) as ("v"); print("at9=" + v);
+    var compound call p1 = [["title", "hi"], ["views", 1]];
+    db.set("u", "post1", p1);
+    db.update("u", "post1", "views", 2);
+    db.update("u", "post1", "likes", 5);
+    db.update("u", "post2", "views", 7);
+    var compound call c = [];
+    db.get("u", "post1") as ("c"); print("u1=" + c);
+    db.get("u", "post2") as ("c"); print("u2=" + c);
+    db.flush("u");
+    print("big=" + db.count("big"));
+}

@@ -81,27 +81,30 @@ function stdio() {
 
 // 서버 설정 serverSettings.json (지금 폴더 · server.bat 이 서버 폴더로 옮겨 둠) — 없으면 null · 틀리면 오류
 //   {"port": 7000, "host": "0.0.0.0", "maxPacket": 1048576, "perSec": 20, "maxClients": 100, "pfx": "", "password": "", "upnp": false}
+//   (0.10.1) "cert": "fullchain.pem", "key": "privkey.pem" = PEM 인증서 (Let's Encrypt) — pfx 대신 · 파일이 바뀌면 한 시간 안에 다시 읽음
 //   upnp = true: PortBreaker — 켤 때 공유기에 포트를 엶 (jdh port open … --hold 를 같이 띄움 · 이 서버가 끝나면 그쪽이 닫음 · JDH 가 깔린 PC 에서)
 function settings(file = path.join(process.cwd(), 'serverSettings.json')) {
   let t; try { t = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
   let S; try { S = JSON.parse(t.replace(/^\uFEFF/, '')); } catch (e) { throw new Error('serverSettings.json 을 읽지 못했습니다 — { "port": 7000 } 꼴의 JSON 이어야 합니다 (' + e.message + ')'); }
   if (!S || typeof S !== 'object' || Array.isArray(S)) throw new Error('serverSettings.json 은 { } 꼴이어야 합니다');
-  const KEYS = ['port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password', 'upnp'];
+  const KEYS = ['port', 'host', 'maxPacket', 'perSec', 'maxClients', 'pfx', 'password', 'cert', 'key', 'upnp'];
   for (const k of Object.keys(S)) if (!KEYS.includes(k)) throw new Error(`serverSettings.json 에 모르는 항목 '${k}' 이(가) 있습니다 (${KEYS.join(' · ')})`);
   for (const k of ['maxPacket', 'perSec', 'maxClients']) if (S[k] !== undefined && !(typeof S[k] === 'number' && S[k] >= 0)) throw new Error(`serverSettings.json 의 ${k} 는 0 이상의 수입니다 (0 = 기본 · 제한 없음)`);
   if (S.upnp !== undefined && typeof S.upnp !== 'boolean') throw new Error('serverSettings.json 의 upnp 는 true 또는 false 입니다');
   if (S.port !== undefined && !(Number.isInteger(S.port) && S.port >= 1 && S.port <= 65535)) throw new Error('serverSettings.json 의 port 는 1 ~ 65535 입니다');
+  if (S.cert && S.pfx) throw new Error('serverSettings.json 에 pfx 와 cert 를 같이 쓸 수 없습니다 — .pfx 하나 또는 cert (PEM 인증서) + key (PEM 개인 키)');
+  if (!S.cert !== !S.key) throw new Error('serverSettings.json 의 cert (PEM 인증서) 와 key (PEM 개인 키) 는 같이 씁니다 (예: "cert": "fullchain.pem", "key": "privkey.pem")');
   return S;
 }
 
 // WebSocket + HTTP 서버 (zer.connect) — serverSettings.json 이 있으면 그대로 (opt 가 이김) · 없으면 127.0.0.1:7000
 //   maxPacket = HTTP 본문 · 메시지 최대 바이트 (0 = 16MB · 넘으면 413 · 1009 로 닫음) · perSec = IP 마다 초당 새 접속 · 연결마다 초당 메시지 (넘으면 끊음 · 1008)
-//   maxClients = 동시 WebSocket 접속 (넘으면 503) · pfx (+ password) = https · wss
+//   maxClients = 동시 WebSocket 접속 (넘으면 503) · pfx (+ password) 또는 cert + key (PEM) = https · wss
 function serve(opt = {}) {
   const S = opt.settings === false ? null : settings(), C = Object.assign({}, S || {}, opt);
   const b = new Bridge(), port = C.port || 7000, host = C.host || (S ? '0.0.0.0' : '127.0.0.1');
   const maxPacket = Math.min(C.maxPacket || 16777216, 16777216), perSec = C.perSec || 0, maxClients = C.maxClients || 0;
-  b.port = port; b.settings = { port, host, maxPacket, perSec, maxClients, tls: !!C.pfx };
+  b.port = port; b.settings = { port, host, maxPacket, perSec, maxClients, tls: !!(C.pfx || C.cert) };
   b.banFile = path.join(process.cwd(), 'data', 'bans.json'); b._bansLoad();
   const ipOf = sock => String(sock.remoteAddress || '').replace(/^::ffff:/, '');
   const rate = new Map(); let rateSec = 0;   // IP 마다 이번 초의 새 접속 수
@@ -122,7 +125,13 @@ function serve(opt = {}) {
       } catch (e) { const out = Buffer.from(String(e && e.message || e), 'utf8'); r.writeHead(500, { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': out.length }); r.end(out); }
     });
   };
-  const srv = C.pfx ? https.createServer({ pfx: fs.readFileSync(C.pfx), passphrase: C.password || '' }, handler) : http.createServer(handler);
+  const tlsOpt = () => C.cert ? { cert: fs.readFileSync(C.cert), key: fs.readFileSync(C.key) } : { pfx: fs.readFileSync(C.pfx), passphrase: C.password || '' };
+  const tls = !!(C.pfx || C.cert), srv = tls ? https.createServer(tlsOpt(), handler) : http.createServer(handler);
+  if (tls) {   // (0.10.1) 한 시간마다 인증서 파일이 바뀌었는지 보고 바뀌었으면 새 접속부터 새 인증서 (못 읽으면 옛 것 그대로)
+    const mt = () => [C.cert || C.pfx, C.key].filter(Boolean).map(f => { try { return fs.statSync(f).mtimeMs; } catch { return -1; } }).join(',');
+    let last = mt();
+    setInterval(() => { const m = mt(); if (m === last) return; try { srv.setSecureContext(tlsOpt()); last = m; console.log('🔒 인증서를 다시 읽었습니다'); } catch (e) {} }, 3600e3).unref();
+  }
   if (perSec) srv.on('connection', sock => {   // IP 마다 초당 새 접속
     const now = Math.floor(Date.now() / 1000); if (now !== rateSec) { rate.clear(); rateSec = now; }
     const ip = sock.remoteAddress || '', n = (rate.get(ip) || 0) + 1; rate.set(ip, n);
@@ -168,7 +177,7 @@ function serve(opt = {}) {
     sock.on('error', () => {});
   });
   srv.listen(port, host);
-  if (S) console.log(`⇄ serverSettings.json — maxPacket ${maxPacket} · perSec ${perSec} · maxClients ${maxClients}${host === '127.0.0.1' ? ' · 이 PC 만 (127.0.0.1)' : ''}${C.pfx ? ' · https · wss' : ''}`);
+  if (S) console.log(`⇄ serverSettings.json — maxPacket ${maxPacket} · perSec ${perSec} · maxClients ${maxClients}${host === '127.0.0.1' ? ' · 이 PC 만 (127.0.0.1)' : ''}${C.pfx || C.cert ? ' · https · wss' : ''}`);
   b.server = srv;
   if (opt.console !== false && process.stdin) {   // 서버 콘솔 (server.bat 창) — 표준 입력 한 줄씩
     let cb = ''; process.stdin.setEncoding('utf8');

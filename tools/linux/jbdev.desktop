@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=JawBreaker Dev.
+GenericName=JawBreaker Editor
+Comment=JawBreaker code editor (JDH)
+Exec=@BIN@/jbdev %f
+Icon=@ICON@
+Terminal=false
+Categories=Development;IDE;
+StartupWMClass=jbdev
+Keywords=jawbreaker;jdh;game;editor;

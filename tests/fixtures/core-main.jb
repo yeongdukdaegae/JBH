@@ -1,0 +1,19 @@
+// (0.10.1) jaw.setMaxCore (변수 자리 = Use 와 run 사이) · jaw.maxCore · run setCore · run setMultiCore (99 = 로그 + 자동 · 목록의 -1 = 자동)
+Use jawbreaker call jaw;
+jaw.setMaxCore(1);
+run{
+    print("core one " + jaw.maxCore);
+    print("core ok");
+}
+run setCore(0){
+    print("core pin 0");
+}
+run setMultiCore([0, 99]){
+    print("core pin multi");
+}
+run setCore(99){
+    print("core pin auto");
+}
+run setMultiCore([1, -1]){
+    print("core pin minus");
+}

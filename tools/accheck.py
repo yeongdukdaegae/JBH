@@ -19,7 +19,7 @@ TABLES = {'DisPlayer': ['DIS_FUNCS'], 'Canvas': ['CAN_FUNCS'], 'obJector': ['OJE
           'soundMaster': ['SND_FUNCS'], 'SeongBin': ['CAM_FUNCS'], 'YunMint': ['YUN_FUNCS'], 'jook': ['BOX_FUNCS'],
           'colliders': ['COL_FUNCS'], 'Zerver': ['ZER_FUNCS'], 'Locmitt': ['LM_FUNCS'], 'Store': ['STORE_FUNCS'],
           'Fluwery': ['FLW_FUNCS'], 'GLManager': ['GLM_FUNCS'], 'SteamFunk': ['SFK_FUNCS2', 'SFK_FUNCS3'],
-          'wakppuBall': ['WAK_FUNCS2', 'WAK_FUNCS3'], 'jawbreaker': ['BUILTINS']}
+          'wakppuBall': ['WAK_FUNCS2', 'WAK_FUNCS3'], 'jawbreaker': ['BUILTINS'], 'Terra': ['TRA_FUNCS'], 'optix': ['OPX_FUNCS']}
 ALIAS = {'repatPart', 'setColider', 'setVulnerable'}   # 틀린 철자도 받는 별칭 (목록에는 한 가지만)
 
 bad = 0; seen = {}
@@ -32,7 +32,7 @@ for lang in ['ko', 'en', 'ja', 'zh-CN', 'zh-TW']:
     for r in rows:
         if len(r) > 2 and r[2] in ('func', 'builtin'): have.setdefault(r[0], set()).add(r[1].split('.')[-1])
     for lib, names in TABLES.items():
-        need = set().union(*[tab(n) or set() for n in names]) - ALIAS
+        need = {x for x in set().union(*[tab(n) or set() for n in names]) - ALIAS if not x.startswith("__")}   # __runCore 등 = run setCore 의 숨은 명령 (자동완성에 없음)
         for n in sorted(need - have.get(lib, set())): print('✖ ac-%s.txt: %s.%s 가 없습니다' % (lang, lib, n)); bad += 1
     seen[lang] = {(r[0], r[1]) for r in rows}
 for lang, s in seen.items():

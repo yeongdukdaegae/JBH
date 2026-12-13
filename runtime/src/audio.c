@@ -15,7 +15,7 @@ extern int stb_vorbis_decode_memory(const unsigned char *mem, int len, int *chan
 extern const unsigned char *proj_bytes(const char *path, size_t *len);
 
 #define DEV_RATE 48000
-typedef struct Buf { const char *path; short *pcm; long frames; int ch, rate; volatile int state; /* 0 대기 · 1 됨 · 2 실패 */ int live; double lastUse; struct Buf *next; } Buf;
+typedef struct Buf { const char *path; short *pcm; long frames; int ch, rate; int stream; const unsigned char *src; size_t slen; volatile int state; /* 0 대기 · 1 됨 · 2 실패 */ int live; double lastUse; struct Buf *next; } Buf;
 typedef struct Voice {
     Buf *b; double pos;                 /* 소리 프레임 */
     int loop; double ls, le;            /* 반복 구간 (프레임) */
@@ -23,6 +23,7 @@ typedef struct Voice {
     double fi, fo;                      /* 페이드 (장치 프레임) */
     double brkAt, brkLen, brkFrom;      /* break 의 페이드 아웃 */
     int stopped; int pending; double off; struct Voice *next; struct Spk *k; int gen;
+    drmp3 *dec; short *sb; long sbase, sn; short prev[2];   /* (0.10.1) 긴 mp3: 소리마다 풀면서 재생 (4096 프레임씩) · prev = 바로 앞 프레임 (보간) */
 } Voice;
 struct Spk { const char *id; double v, vTarget, vRate; int fin, fout; double space, pan; int gen; Voice *voices; };
 static SDL_AudioDeviceID dev; static int auOk, auTried;
@@ -36,7 +37,11 @@ static void decodeOne(Buf *b) {
     short *pcm = NULL; long frames = 0; int ch = 0, rate = 0;
     if (d) {
         if (!strcmp(e, "wav")) { unsigned int c, r; drwav_uint64 n; pcm = drwav_open_memory_and_read_pcm_frames_s16(d, len, &c, &r, &n, NULL); ch = (int)c; rate = (int)r; frames = (long)n; }
-        else if (!strcmp(e, "mp3")) { drmp3_config cf; drmp3_uint64 n; pcm = drmp3_open_memory_and_read_pcm_frames_s16(d, len, &cf, &n, NULL); ch = (int)cf.channels; rate = (int)cf.sampleRate; frames = (long)n; }
+        else if (!strcmp(e, "mp3")) {
+            drmp3 m; int st = 0;   /* (0.10.1) 20 초 넘는 mp3 는 미리 다 풀지 않고 재생하며 풂 (6 분 음악: 약 64 MB → 수십 KB) */
+            if (drmp3_init_memory(&m, d, len, NULL)) { drmp3_uint64 nf = drmp3_get_pcm_frame_count(&m); if (m.sampleRate > 0 && nf > 20ull * m.sampleRate) { st = 1; ch = (int)m.channels; rate = (int)m.sampleRate; frames = (long)nf; } drmp3_uninit(&m); }
+            if (st) { SDL_LockMutex(mx); b->stream = 1; b->src = d; b->slen = len; b->pcm = NULL; b->frames = frames; b->ch = ch > 2 ? 2 : ch; b->rate = rate; b->state = 1; SDL_UnlockMutex(mx); return; }
+            drmp3_config cf; drmp3_uint64 n; pcm = drmp3_open_memory_and_read_pcm_frames_s16(d, len, &cf, &n, NULL); ch = (int)cf.channels; rate = (int)cf.sampleRate; frames = (long)n; }
         else if (!strcmp(e, "ogg")) { int c, r; short *o; int n = stb_vorbis_decode_memory(d, (int)len, &c, &r, &o); if (n > 0) { pcm = o; ch = c; rate = r; frames = n; } }
     }
     SDL_LockMutex(mx);
@@ -47,10 +52,10 @@ static void decodeOne(Buf *b) {
 }
 /* 긴 소리 (20 초 이상) 는 합쳐 300 초까지만 — 오래 안 쓴 것부터 버림 */
 static void trimLong(Buf *keep) {
-    double tot = 0; for (Buf *b = bufs; b; b = b->next) if (b->state == 1 && b->frames >= 20.0 * b->rate) tot += (double)b->frames / b->rate;
+    double tot = 0; for (Buf *b = bufs; b; b = b->next) if (b->state == 1 && !b->stream && b->frames >= 20.0 * b->rate) tot += (double)b->frames / b->rate;
     while (tot > 300) {
         Buf *old = NULL;
-        for (Buf *b = bufs; b; b = b->next) if (b != keep && b->state == 1 && b->frames >= 20.0 * b->rate && !b->live && (!old || b->lastUse < old->lastUse)) old = b;
+        for (Buf *b = bufs; b; b = b->next) if (b != keep && b->state == 1 && !b->stream && b->frames >= 20.0 * b->rate && !b->live && (!old || b->lastUse < old->lastUse)) old = b;
         if (!old) break;
         tot -= (double)old->frames / old->rate; free(old->pcm); old->pcm = NULL; old->state = 0;
     }
@@ -79,6 +84,18 @@ static double voiceGain(Voice *v, double t) {   /* 소리 하나의 페이드 */
     if (v->brkAt >= 0) { double k = (t - v->brkAt) / v->brkLen; g = v->brkFrom * fmax(0, 1 - k); }
     return g;
 }
+static void sFetch(Voice *v, Buf *b, long i, short o[2]) {   /* 긴 mp3 의 프레임 i (L, R) */
+    if (!v->dec) { v->dec = malloc(sizeof(drmp3)); v->sb = malloc(sizeof(short) * 4096 * 2); if (!v->dec || !v->sb || !drmp3_init_memory(v->dec, b->src, b->slen, NULL)) { free(v->dec); v->dec = NULL; o[0] = o[1] = 0; return; } v->sbase = 0; v->sn = 0; v->prev[0] = v->prev[1] = 0; }
+    if (i == v->sbase - 1 && v->sbase > 0) { o[0] = v->prev[0]; o[1] = v->prev[1]; return; }
+    if (i < v->sbase || i >= v->sbase + v->sn) {
+        if (i == v->sbase + v->sn && v->sn > 0) { int c = b->ch; v->prev[0] = v->sb[(v->sn - 1) * c]; v->prev[1] = v->sb[(v->sn - 1) * c + (c > 1)]; }
+        else { drmp3_seek_to_pcm_frame(v->dec, (drmp3_uint64)i); v->prev[0] = v->prev[1] = 0; }
+        v->sbase = i; v->sn = (long)drmp3_read_pcm_frames_s16(v->dec, 4096, v->sb);
+        if (v->sn <= 0) { v->sn = 0; o[0] = o[1] = 0; return; }
+    }
+    long j = (i - v->sbase) * b->ch; o[0] = v->sb[j]; o[1] = b->ch > 1 ? v->sb[j + 1] : v->sb[j];
+}
+static void voiceFree(Voice *v) { if (v->dec) { drmp3_uninit(v->dec); free(v->dec); } free(v->sb); free(v); }
 static float masterG = 1;   /* (0.10.0) JB_MASTER_VOL */
 static void mix(void *u, Uint8 *stream, int bytes) {
     (void)u;
@@ -107,7 +124,8 @@ static void mix(void *u, Uint8 *stream, int bytes) {
                     if (i1 >= b->frames) i1 = b->frames - 1;
                     if (i0 >= b->frames) i0 = b->frames - 1;
                     float L, R;
-                    if (b->ch == 1) { L = R = (float)((b->pcm[i0] * (1 - fr) + b->pcm[i1] * fr) / 32768.0); }
+                    if (b->stream) { short a0[2], a1[2]; sFetch(v, b, i0, a0); sFetch(v, b, i1, a1); L = (float)((a0[0] * (1 - fr) + a1[0] * fr) / 32768.0); R = (float)((a0[1] * (1 - fr) + a1[1] * fr) / 32768.0); }
+                    else if (b->ch == 1) { L = R = (float)((b->pcm[i0] * (1 - fr) + b->pcm[i1] * fr) / 32768.0); }
                     else { L = (float)((b->pcm[i0 * 2] * (1 - fr) + b->pcm[i1 * 2] * fr) / 32768.0); R = (float)((b->pcm[i0 * 2 + 1] * (1 - fr) + b->pcm[i1 * 2 + 1] * fr) / 32768.0); }
                     double g = voiceGain(v, t);
                     /* 스피커 볼륨 (페이드) */
@@ -123,7 +141,7 @@ static void mix(void *u, Uint8 *stream, int bytes) {
                     v->pos += step;
                 }
             }
-            if (v->stopped) { if (!v->pending && b->live > 0) b->live--; *pv = v->next; free(v); continue; }
+            if (v->stopped) { if (!v->pending && b->live > 0) b->live--; *pv = v->next; voiceFree(v); continue; }
             pv = &v->next;
         }
         if (k->vRate != 0) { k->v += k->vRate * n; if ((k->vRate > 0 && k->v >= k->vTarget) || (k->vRate < 0 && k->v <= k->vTarget)) { k->v = k->vTarget; k->vRate = 0; } }

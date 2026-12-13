@@ -1,0 +1,73 @@
+// 산속 동굴 (Terra 예제 · 0.10.1) — 언덕 비탈의 입구 → 내려가는 굴 → 기둥이 선 큰 방 → 비탈길 → 아래 방
+//   동굴은 땅 안을 3D 칸으로 파냄 (tra.addCave · caveTunnel · caveRoom · cavePiece) · 땅 겉에 입구 구멍이 저절로 남
+//   동굴 안은 햇빛이 입구에서 멀수록 어두워짐 · 횃불 = setObjLight (점광) · 벽 뒤의 칸 · 오브젝트는 그리지 않음
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use Terra call tra;
+Use jook call jook;
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    glm.setGL();
+    oje.setDisplayColor("#b9cfe0");
+    oje.setLight([-0.5, -1, 0.3], 0.95);
+    oje.setAmbient(0.4);
+
+    // 언덕: 잡음 땅 + 가운데를 크게 올림
+    tra.setTerrainNoise([0, 0, 0], [240, 80, 240], "land", [240, 240], 11, 0.45);
+    tra.raise("land", [0, 10], 70, 30);
+    tra.addLayer("land", 1, "terra/grass.png", 6);
+    tra.addLayer("land", 2, "terra/rock.png", 10);
+    tra.setLayerRule("land", 2, [-1000, 1000], [34, 90]);
+    tra.addLayer("land", 3, "terra/dirt.png", 5);
+    tra.addGrass("land", 1, "", 5, [0.4, 0.9]);
+    tra.addScatter("land", "pine", "realpine", 260, 1);
+    tra.setScatterRule("land", "pine", [-1000, 1000], [0, 30], [0.7, 1.2]);
+    tra.addScatter("land", "rock", "rock", 60, 2);
+    tra.setScatterRule("land", "rock", [-1000, 1000], [18, 60], [1, 2.5]);
+
+    // 입구: 언덕 남쪽 비탈 (z = -40) · 앞에 흙길
+    var float call ey = tra.heightAt("land", [0, -40]);
+    tra.clearArea("land", [0, -46], 7);
+    tra.paint("land", 3, [0, -44], 4, 1);
+    tra.paint("land", 3, [0, -52], 3, 1);
+
+    // 동굴 (칸 0.5)
+    tra.addCave("land", "c1", 0.5);
+    tra.setCaveTexture("c1", "floor", "terra/gravel.png", 4);
+    tra.caveTunnel("c1", [[0, ey + 0.5, -42], [0, ey - 1.5, -34], [1, ey - 4, -24], [0, ey - 6, -14]], 2.4, 0.35);
+    tra.caveRoom("c1", [0, ey - 6, -2], [11, 5, 10], 0.4);                         // 큰 방
+    tra.cavePiece("c1", "pillar", [-4, ey - 6, 0], [1.6, 12, 1.6], 0.3);
+    tra.cavePiece("c1", "pillar", [5, ey - 6, -4], [1.2, 12, 1.2], 0.3);
+    tra.cavePiece("c1", "ramp", [7, ey - 9, 9], [3, 4, 9], 0.2);                   // 아래로 내려가는 비탈길
+    tra.caveRoom("c1", [7, ey - 12, 20], [6, 3.5, 6], 0.4);                         // 아래 방
+    print("동굴 " + tra.caveAt("c1", [0, ey - 6, -2]) + " " + tra.caveAt("c1", [7, ey - 12, 20]));
+
+    // 횃불: 막대 + 불꽃 (자체 발광 + 점광)
+    var int call k = 1;
+    var list call tx = [-2.2, 2.2, -8, 8, 4, 10];
+    var list call tz = [-28, -20, -4, 2, 18, 22];
+    var list call ty = [ey - 3.2, ey - 4.7, ey - 6.7, ey - 6.7, ey - 12.7, ey - 12.7];
+    loop [k <= 6]{
+        oje.setCube([tx[k], ty[k], tz[k]], [0.14, 0.9, 0.14], "stick" + k, "#4a3020");
+        oje.setSphere([tx[k], ty[k] + 0.6, tz[k]], [0.28, 0.4, 0.28], "fire" + k, "#ffb347");
+        oje.setLight("fire" + k, 1, "#ffb347");
+        oje.setObjLight("fire" + k, 3, "#ff9a3c");
+        k = k + 1;
+    }
+
+    // 굴러 들어가는 돌 (동굴 벽 · 바닥과 부딪힘)
+    oje.setSphere([0, ey + 1.5, -38], [0.8, 0.8, 0.8], "stone", "#8a8178");
+    jook.setBall([0, ey + 1.5, -38], 0.4, "stone", 0.2, true);
+
+    // 카메라: 굴 안에서 큰 방 쪽으로
+    oje.setCamera([0.5, ey - 3.6, -24], [0, ey - 6, -2]);
+
+    // 횃불이 일렁임
+    loop{
+        k = 1;
+        loop [k <= 6]{ oje.setObjLight("fire" + k, 2.6 + random(0, 0.9), "#ff9a3c"); k = k + 1; }
+        jaw.wait(90);
+    }
+}

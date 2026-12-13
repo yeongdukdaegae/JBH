@@ -1,3 +1,41 @@
+0.10.1
+追加
+· Terra (Use Terra call tra; · jook のサブライブラリ) — 3D 地形: 高さ画像 (8 · 16 ビット) · パーリンノイズ · 平らな地面 · コードで削る (raise · flatten · smooth · setHeight) · tra.setTerrainLimit · heightAt · slopeAt · jook の箱 · 球が地形に立ち転がる
+· 地形テクスチャ層 1 ~ 8: 高さ · 傾斜ルール · スプラット画像 · 塗り · 遠いほどミップマップ · 繰り返し模様を目立たなく · 内蔵画像 "terra/<名前>.png" (草 · 土 · 砂 · 岩 · 雪 … · 丸太 · 板 · こけら · 石)
+· 植え付け · 草: tra.addScatter (内蔵 · リアルな木 realoak · realbirch · realpine · realbush · 岩 · モデル) · setScatterRule · setScatterCollider (0 ~ 4) · addGrass (風 · 距離 · 色 · 高さ · tintGrass · scaleGrass · 壁の草 · 遠くの草原色) · tra.clearArea (空き地)
+· tra.polyBrush: obJector オブジェクトの形で地形を削る · 盛る · 据える · 押す (柔らかさ 0 = 直角 ~ 1 · 曲線 5 種)
+· 洞窟 (Terra): addCave (地形内 · 岩の世界) · caveTunnel · caveRoom · cavePiece · caveCarve · caveSystem (巨大洞窟) · caveSpikes · 保存 · 読み込み · jook 衝突 · 見えない塊と岩の陰の物体は描かない
+· Emulator 編集欄「地形ブラシ」(上げる · 下げる · 平ら · なめらか · 塗る · 洞窟を掘る · 埋める · 地形保存)
+· optix (Use optix call opx;): 点光源 · スポットライト (懐中電灯) · opx.setRayTrace(true) = 影の光線 (動く物は通過範囲だけ再計算)
+· Fluwery の透明度 fl.setClarity (水中の距離でにごる · 水中の霧 · 水面の角度)
+· jook.setPolygon · setPolyTrigger (モデルの形そのままの体 · トリガー) · jook.setOccludedStatic (隠れた動く体は静的コライダーとだけ · 最初から有効)
+· ライブラリ構成: obJector → jook → Terra · Fluwery (同じファイルに Use obJector と Use jook が必要)
+· 言語: ユーザー定義型 (Type) · 関数値 · 無名関数 · returnVal(値) (return(値) もそのまま) · 変数型 double (float と同じ)
+· run 制御: run call 名前{ } · jaw.breakRun · freezeRun · reviveRun · runState · runId() · Dev. は名前のない run の自動 id を薄く表示
+· コア: jaw.setMaxCore(n) · jaw.maxCore · run setCore(n) · run setMultiCore([…]) · jaw.setCoreShare([…]) + run setVirtualCore(k) (1 コアの取り分)
+· 画面: jaw.setFps(n) (1 ~ 1000 · 既定 60) · dis / oje.setVsync · dis / oje.setFullscreen · 3D シーンでも dis. の画面命令
+· glm.setGL: HTML · APK でも GPU (WebGL2) · 地形 · モデル · 草 · 遠くの木を GPU に置いて描く · 同じモデルはインスタンシング · すべてのテクスチャにミップマップ · 霧 · 水際はピクセルごと · 深度精度をシーンに合わせる
+· 遠くの木 · 茂み · 岩: オクタヘドラルインポスター (上から見ても合う角度 · GPU がセルを選ぶ) · モデル ↔ 絵 · 角度の切り替えをディザで混ぜる · 多すぎると遠いものから絵に
+· サーバー: zer.handle · zer.serve (静的ファイル) · zer.cors · setHeader · getHeader · getCookie · Let's Encrypt PEM (1 時間ごとに再読み込み) · zer.stats の処理時間
+· Store: 書くたびに 1 行追記 (速い · 落ちても最後の 1 行だけ失う) · itemsRange · keysRange · itemAt · update · flush
+· JawBreaker Dev.: Linux 版 (x64 · arm64 · deb · デスクトップメニュー · jdh open) · プラグインの OS 共通欄 (cv* · .jbp に dll · so · dylib · Styler · ModelList · LayerCake · Emulator · forest が Linux でも)
+· JawBreaker Dev.: ファイル 1 つだけ開く (素のエディタ ·「プログラムから開く」) · Dev. を止めたプラグインは次回オフ · 新アイコン · ビルドアイコン (project.jbs の icon =) · Styler の goTo 矢印 · 右クリックで他を薄く · 箱の配置を整える
+· 例: river · mountain · forest · cabin · bigcave · dambreak · train (複線の高架鉄道 · 6 つのバイオーム · 対向列車 · トンネル · 視点回転 · 音楽 · F 全画面)
+· 内蔵マニュアル Terra · optix · 自動補完 (5 言語)
+改善
+· 3D CPU (列車の例): 固定物体の 48 m グリッド · 丘 · 岩の陰のセルを省く · 変わらない一覧は走査しない · 遠くの木をセル単位で · 描画項目を再利用 · トンネルの遮蔽光線を複数コアで · 2D 段階を分離 · 地形焼き付けを複数スレッドで (森のモデル CPU 22 → 約 2 ms · 3D CPU 全体で数 ms)
+· カクつき: 地形画像をフレームごとに分けて転送 · ミップマップを CPU で用意 · テクスチャを 4 フレーム後に再利用 · 大きな新テクスチャは 1 フレームに 1 つ · 遅れている間は仕事を減らす · 見えなくなった塊も保持 · HTML は焼き付けをフレームごとに分割
+· フレームの拍子: vsync が拍子を取るとき画面出力と次の描画を重ねる · 速いモニター (90 Hz 以上) で休みを短く · Windows の精密スリープ · jaw.nowTime をマイクロ秒で · フレーム待ちの間メインスレッドは眠る · ティックの CPU を削減 (165 Hz 全画面で 164 ~ 165 · ユーザーの PC)
+· メモリ: 植えた木の面記録を共有 (約 120 MB 減) · 長い mp3 は再生しながら展開 · Styler の 2.6 MB は最初の描画時に · ログ上限 20 万文字
+· 診断: JDH_FRAMELOG (遅いフレームの内訳 · NOFINISH) · JDH_FRAME_STATS · JDH_R3_STATS
+修正
+· Windows: Emulator タブに埋め込んだゲームで精密スリープが Dev. を止めていた · 描くものが少ない場面が 64 fps に固定されていた
+· 3D: 別の地形 · トンネルに入るときのちらつき · 半透明の水が緑に点滅 · 遠くで数 cm 重なった面が交互に見える · 水際のギザギザ · 草原の縁の明るい線 · 地形 · 木の段階が急に変わる
+· メモリリーク: 消した · 作り直した 3D オブジェクトの記録 (24 万回作り直し 1.1 GB → 50 MB)
+· FPS: waitF が画面更新を飛ばしていた · HTML で 60 と 30 が混ざる · HTML の地形が 1 ~ 2 秒止まる
+· Fluwery 粒子の水: 表面のでこぼこ · 薄い所の穴
+· Store (Windows): 保存中に落ちるとコレクションファイルを失うことがあった
+
 0.10.0b
 追加
 · 複合代入: k += 1; · -= · *= · /= — 変数 · リスト項目 (l[2] += 10;) · 行列の成分 · オブジェクト属性 (obj.box.Xpos += 30;) · 文字列は s += "!"; で連結 · 従来の k = k + 1; もそのまま (++ はなし)

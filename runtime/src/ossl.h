@@ -22,6 +22,9 @@ typedef struct {
     void *(*d2i_PKCS12)(void **, const unsigned char **, long); int (*PKCS12_parse)(void *, const char *, void **, void **, void **); void (*PKCS12_free)(void *);
     void (*X509_free)(void *); void (*EVP_PKEY_free)(void *); int (*sk_num)(const void *); void *(*sk_value)(const void *, int); void (*sk_free)(void *);
     void (*ERR_clear)(void);
+    /* libcrypto (0.10.1): PEM (인증서 체인 · 개인 키) */
+    void *(*BIO_new_mem_buf)(const void *, int); int (*BIO_free)(void *);
+    void *(*PEM_read_bio_X509)(void *, void **, void *, void *); void *(*PEM_read_bio_PrivateKey)(void *, void **, void *, void *);
 } OsslApi;
 static OsslApi OS;
 static pthread_mutex_t OSMU = PTHREAD_MUTEX_INITIALIZER;
@@ -46,6 +49,7 @@ static int osslLoad(void) {
             OSF(set1_host, s, "SSL_set1_host"); OSF(get_verify_result, s, "SSL_get_verify_result");
             OSF(d2i_PKCS12, c, "d2i_PKCS12"); OSF(PKCS12_parse, c, "PKCS12_parse"); OSF(PKCS12_free, c, "PKCS12_free"); OSF(X509_free, c, "X509_free"); OSF(EVP_PKEY_free, c, "EVP_PKEY_free");
             OSF(sk_num, c, "OPENSSL_sk_num"); OSF(sk_value, c, "OPENSSL_sk_value"); OSF(sk_free, c, "OPENSSL_sk_free"); OSF(ERR_clear, c, "ERR_clear_error");
+            OSF(BIO_new_mem_buf, c, "BIO_new_mem_buf"); OSF(BIO_free, c, "BIO_free"); OSF(PEM_read_bio_X509, c, "PEM_read_bio_X509"); OSF(PEM_read_bio_PrivateKey, c, "PEM_read_bio_PrivateKey");
 #undef OSF
             OS.ok = !miss;
         }
@@ -142,5 +146,24 @@ static void *tsServerCtx(const unsigned char *pfx, size_t n, const char *pw) {
     if (cert) OS.X509_free(cert);
     if (key) OS.EVP_PKEY_free(key);
     OS.ERR_clear();
+    return ctx;
+}
+/* (0.10.1) PEM — cert = 서버 인증서 다음에 중간 인증서들 (Let's Encrypt 의 fullchain.pem) · key = 개인 키 (PKCS#8 · RSA · EC · 암호 없음) */
+static void *tsServerCtxPem(const unsigned char *cert, size_t cn, const unsigned char *key, size_t kn) {
+    if (!osslLoad() || cn > 0x7fffffff || kn > 0x7fffffff) return NULL;
+    void *bc = OS.BIO_new_mem_buf(cert, (int)cn), *bk = OS.BIO_new_mem_buf(key, (int)kn);
+    void *leaf = bc ? OS.PEM_read_bio_X509(bc, NULL, NULL, NULL) : NULL, *pk = bk ? OS.PEM_read_bio_PrivateKey(bk, NULL, NULL, (void *)"") : NULL;
+    void *ctx = leaf && pk ? OS.CTX_new(OS.TLS_server_method()) : NULL;
+    if (ctx) {
+        OS.CTX_ctrl(ctx, 123, 0x0303, NULL);
+        int ok = OS.CTX_use_certificate(ctx, leaf) == 1 && OS.CTX_use_PrivateKey(ctx, pk) == 1 && OS.CTX_check_private_key(ctx) == 1;
+        for (void *x; ok && (x = OS.PEM_read_bio_X509(bc, NULL, NULL, NULL)); ) if (OS.CTX_ctrl(ctx, 14 /* SSL_CTRL_EXTRA_CHAIN_CERT */, 0, x) != 1) { OS.X509_free(x); ok = 0; }   /* 넘긴 중간 인증서는 ctx 가 가짐 */
+        if (!ok) { OS.CTX_free(ctx); ctx = NULL; }
+    }
+    if (leaf) OS.X509_free(leaf);
+    if (pk) OS.EVP_PKEY_free(pk);
+    if (bc) OS.BIO_free(bc);
+    if (bk) OS.BIO_free(bk);
+    OS.ERR_clear();   /* 체인 끝의 "더 없음" 오류 */
     return ctx;
 }

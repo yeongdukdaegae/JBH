@@ -69,6 +69,12 @@ Name: "desktopicon"; Description: "바탕 화면에 JawBreaker Dev. 바로 가�
 
 [Registry]
 Root: HKCU; Subkey: "Environment"; ValueType: string; ValueName: "JDH_HOME"; ValueData: "{app}"; Flags: uninsdeletevalue
+; (0.10.1) 「연결 프로그램」 목록에 JawBreaker Dev. (기본 앱은 바꾸지 않음) — 파일 하나를 열면 프로젝트 없이 순정 편집기로
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Source"; ValueType: string; ValueName: ""; ValueData: "JawBreaker 코드"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Source\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\bin\jbdev.exe,0"
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Source\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\jbdev.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\.jb\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.Source"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.jbl\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.Source"; ValueData: ""; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{app}\bin\jbdev.exe"; Description: "JawBreaker Dev. 실행"; Flags: nowait postinstall skipifsilent

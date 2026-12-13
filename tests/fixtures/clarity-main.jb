@@ -1,0 +1,23 @@
+// (0.10.1) Fluwery fl.setClarity — 유체 투명도 (물 위 · 물속 · GL 없이 기본 그리기) 가 오류 없이 그려지는지
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Fluwery call fl;
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setPlane([0, 0, 0], [12, 0, 12], "floor", "#c8b48a");
+    oje.setCube([0, 0.4, 0], [0.8, 0.8, 0.8], "rock", "#a04030");
+    fl.setLiquid([0, 0.75, 0], [4, 1.5, 3], "pool", "#2a7090");
+    fl.setMode("pool", "visual");
+    fl.setClarity("pool", 3);
+    oje.setCamera([3, 3, 5], [0, 0.3, 0]);
+    var int call n = 0;
+    loop [n < 30]{ oje.waitF(1); n = n + 1; }
+    oje.setCamera([1, 0.6, 1], [-1, 0.4, -1]);                     // 물속
+    loop [n < 60]{ oje.waitF(1); n = n + 1; }
+    fl.setClarity("pool", 0);                                      // 끄기
+    loop [n < 70]{ oje.waitF(1); n = n + 1; }
+    print("clarity ok " + fl.mode("pool"));
+    jaw.terminate();
+}

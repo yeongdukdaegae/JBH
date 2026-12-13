@@ -1,0 +1,40 @@
+Use jawbreaker call jaw;
+Use fx call fx;
+
+// (0.10.1) 함수 값 (이름 있는 func 만 · 바깥 변수를 잡지 않음) — EXE (CI) 와 웹 시험이 같은 줄
+Type Button{
+    var string call label = "ok";
+    var func(string) call onClick = noop;
+}
+var int call hits = 0;
+
+func noop(string who){ }
+func shout(string who){ hits = hits + 1; print("fn click " + who + " hits=" + hits); }
+func float dbl(float x){ return(x * 2); }
+func float sq(float x){ return(x * x); }
+func func(float) float pick(bit big){
+    if [big]{ return(sq); }
+    return(dbl);
+}
+func float twice(func(float) float g, float x){ return(g(g(x))); }
+func slow(string w){ jaw.wait(20); print("fn waited " + w); }
+
+run{
+    var func(float) float call f = dbl;
+    print("fn call=" + f(3) + " twice=" + twice(sq, 3));
+    f = pick(true);
+    print("fn pick=" + f(5) + " eq=" + (f == sq) + " " + (f == dbl));
+    print("fn show=" + f + " lib=" + fx.half);
+    var list call ys = fx.mapList([1, 2, 3], dbl);
+    print("fn map=" + ys + " half=" + fx.mapList([4], fx.half) + " calls=" + fx.calls);
+    var Button call b;
+    var func(string) call h = b.onClick;
+    h("a");
+    b.onClick = shout;
+    h = b.onClick;
+    h("b");
+    fx.each(["c", "d"], shout);
+    var func(string) call s = slow;
+    s("x");
+    print("fn done hits=" + hits);
+}

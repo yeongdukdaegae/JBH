@@ -1,0 +1,36 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Fluwery call fl;
+// 둑 터짐 시험: 물통 (입자 방식) 의 앞벽 = 둑 → 1.5 초 뒤 둑을 치움 → 물이 바닥으로 쏟아져 흐름
+func wall(string id, float x, float y, float z, float w, float h, float d, string c){
+    oje.setCube([x, y, z], [w, h, d], id, c);
+    jook.setBox([x, y, z], [w, h, d], id, 0.1, false);
+    jook.setAnchor(id, true);
+}
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([3.2, 2.6, 4.2], [0.9, 0.2, 0]);
+    oje.setCube([1.5, -0.05, 0], [8, 0.1, 4], "floor", "#8a8f86");
+    jook.setBox([1.5, -0.5, 0], [8, 1, 4], "ground", 0.1, false);
+    jook.setAnchor("ground", true);
+    wall("wl", -1.1, 0.6, 0, 0.2, 1.2, 1.4, "#55606e");
+    wall("wb", -0.45, 0.6, -0.8, 1.5, 1.2, 0.2, "#55606e");
+    wall("wf", -0.45, 0.6, 0.8, 1.5, 1.2, 0.2, "#55606e");
+    wall("dam", 0.2, 0.6, 0, 0.1, 1.2, 1.4, "#b07a3a");
+    jook.setMaterial("water", 0, 1, 0);
+    fl.setFluidMate("water", 0.1, 0.3);
+    fl.setSpacing(0.07);
+    fl.setLiquid([-0.45, 0.45, 0], [1.1, 0.9, 1.38], "res", "#3a8cff");
+    jook.setObjMaterialAs("res", "water");
+    fl.setMode("res", "particle");
+    fl.setAutoSimplify("res", 0);
+    var int call n0 = fl.count("res");
+    print("dam count " + n0);
+    jaw.wait(1500);
+    oje.removeObj("dam");
+    print("dam open");
+    jaw.wait(2500);
+    print("dam after " + fl.count("res") + " same " + (fl.count("res") == n0) + " mode " + fl.mode("res"));
+}

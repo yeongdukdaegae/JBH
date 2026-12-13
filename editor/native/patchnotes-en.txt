@@ -1,3 +1,41 @@
+0.10.1
+Added
+· Terra (Use Terra call tra; · sub-library of jook) — 3D terrain: height images (8 · 16 bit) · Perlin noise · flat ground · sculpting in code (raise · flatten · smooth · setHeight) · tra.setTerrainLimit · heightAt · slopeAt · jook boxes and balls stand and roll on terrain
+· Terrain texture layers 1–8: height · slope rules · splat images · painting · stronger mipmaps far away · less visible tiling · built-in images "terra/<name>.png" (grass · dirt · sand · rock · snow … · logs · planks · shingles · stone)
+· Planting · grass: tra.addScatter (built-in and realistic trees realoak · realbirch · realpine · realbush · rocks · models) · setScatterRule · setScatterCollider (0–4) · addGrass (wind · range · colour · height · tintGrass · scaleGrass · wall grass · far meadow colour) · tra.clearArea (clearings)
+· tra.polyBrush: cut · fill · seat · stamp terrain with the shape of an obJector object (softness 0 = right angle … 1 · 5 curves)
+· Caves (Terra): addCave (inside terrain · rock world) · caveTunnel · caveRoom · cavePiece · caveCarve · caveSystem (giant caves) · caveSpikes · save · load · jook collision · hidden chunks and objects behind rock are not drawn
+· Emulator edit pane 「terrain brush」 (raise · lower · flatten · smooth · paint · dig · fill caves · save terrain)
+· optix (Use optix call opx;): point and spot lights (torch) · opx.setRayTrace(true) = shadow rays (movers only recheck their swept range)
+· Fluwery clarity fl.setClarity (fades with the path under water · underwater fog · surface angle)
+· jook.setPolygon · setPolyTrigger (bodies and triggers shaped like the model) · jook.setOccludedStatic (hidden moving bodies collide only with static colliders · on by default)
+· Library structure: obJector → jook → Terra · Fluwery (the file needs Use obJector and Use jook)
+· Language: user-defined types (Type) · function values · anonymous functions · returnVal(value) (return(value) still works) · variable type double (same as float)
+· Run control: run call name{ } · jaw.breakRun · freezeRun · reviveRun · runState · runId() · Dev. shows the automatic id of unnamed runs faintly
+· Cores: jaw.setMaxCore(n) · jaw.maxCore · run setCore(n) · run setMultiCore([…]) · jaw.setCoreShare([…]) + run setVirtualCore(k) (shares of one core)
+· Screen: jaw.setFps(n) (1–1000 · default 60) · dis / oje.setVsync · dis / oje.setFullscreen · dis. screen commands in 3D scenes too
+· glm.setGL: GPU (WebGL2) in HTML · APK as well · terrain · models · grass · far trees kept on the GPU · instancing for repeated models · mipmaps for every texture · fog and shorelines per pixel · depth precision fitted to the scene
+· Far trees · bushes · rocks: octahedral impostors (right view from above too · the GPU picks the cell) · dithered crossfade between model ↔ impostor and between angles · when a view holds too many, far ones become impostors first
+· Server: zer.handle · zer.serve (static files) · zer.cors · setHeader · getHeader · getCookie · Let's Encrypt PEM (reloaded every hour) · request timing in zer.stats
+· Store: appends one line per write (fast · a crash loses only the last line) · itemsRange · keysRange · itemAt · update · flush
+· JawBreaker Dev.: Linux edition (x64 · arm64 · deb · desktop menu · jdh open) · OS-common plugin API (cv* · .jbp with dll · so · dylib · Styler · ModelList · LayerCake · Emulator · forest also on Linux)
+· JawBreaker Dev.: open a single file (plain editor · in 「Open with」) · a plugin that froze Dev. is turned off next time · new icon · build icon (icon = in project.jbs) · Styler goTo arrows · right-click dims others · tidier box layout
+· Examples: river · mountain · forest · cabin · bigcave · dambreak · train (double-track viaduct · six biomes · oncoming train · tunnel · orbit view · music · F fullscreen)
+· Built-in reference Terra · optix · autocomplete (5 languages)
+Improved
+· 3D CPU (train example): 48 m grid for static objects · cells behind hills and rock skipped · lists not rescanned when unchanged · far trees passed per cell · draw items reused · tunnel occlusion rays on several cores · separate 2D pass · terrain baking on several threads (forest model CPU 22 → about 2 ms · whole 3D CPU a few ms)
+· Hitches: terrain images uploaded in slices per frame · mipmaps built on the CPU · textures reused after 4 frames · at most one big new texture per frame · less work while frames lag · chunks out of view kept · HTML bakes a slice per frame
+· Frame pacing: present overlaps the next frame while vsync paces · shorter rest on fast monitors (90 Hz +) · precise sleep on Windows · jaw.nowTime in microseconds · main thread sleeps while waiting for a frame · less tick CPU (164–165 at 165 Hz fullscreen · user's PC)
+· Memory: planted trees share face records (about 120 MB less) · long mp3 decoded while playing · Styler's 2.6 MB taken on first draw · log capped at 200 000 characters
+· Diagnostics: JDH_FRAMELOG (slow frames broken down · NOFINISH) · JDH_FRAME_STATS · JDH_R3_STATS
+Fixed
+· Windows: precise sleep froze Dev. when the game was embedded in the Emulator tab · light scenes stuck at 64 fps
+· 3D: flicker when entering another terrain or a tunnel · translucent water flashing green · faces a few cm apart alternating far away · jagged shorelines · bright rims at meadow edges · terrain and tree levels popping
+· Memory leak: records of removed or re-created 3D objects (re-creating 240 000 times 1.1 GB → 50 MB)
+· FPS: waitF skipping screen refreshes · HTML mixing 60 and 30 · HTML terrain freezing for 1–2 s
+· Fluwery particle water: lumpy surface · holes in thin sheets
+· Store (Windows): a crash while saving could lose the collection file
+
 0.10.0b
 Added
 · Compound assignment: k += 1; · -= · *= · /= — variables · list items (l[2] += 10;) · matrix elements · object properties (obj.box.Xpos += 30;) · strings append with s += "!"; · the old k = k + 1; still works (no ++)

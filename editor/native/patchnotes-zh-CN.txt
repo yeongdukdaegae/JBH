@@ -1,3 +1,41 @@
+0.10.1
+新增
+· Terra (Use Terra call tra; · jook 的子库) — 3D 地形：高度图 (8 · 16 位) · 柏林噪声 · 平地 · 用代码雕刻 (raise · flatten · smooth · setHeight) · tra.setTerrainLimit · heightAt · slopeAt · jook 的方块 · 球能站在地形上并滚动
+· 地形纹理层 1 ~ 8：高度 · 坡度规则 · 混合图 · 涂抹 · 越远 mipmap 越强 · 减少重复花纹 · 内置图片 "terra/<名称>.png" (草 · 土 · 沙 · 岩 · 雪 … · 原木 · 木板 · 木瓦 · 石墙)
+· 种植 · 草：tra.addScatter (内置及写实树 realoak · realbirch · realpine · realbush · 岩石 · 模型) · setScatterRule · setScatterCollider (0 ~ 4) · addGrass (风 · 距离 · 颜色 · 高度 · tintGrass · scaleGrass · 墙面草 · 远处草地色) · tra.clearArea (空地)
+· tra.polyBrush：用 obJector 物体的形状削 · 填 · 安放 · 压印地形 (柔和度 0 = 直角 ~ 1 · 5 种曲线)
+· 洞穴 (Terra)：addCave (地形内 · 岩石世界) · caveTunnel · caveRoom · cavePiece · caveCarve · caveSystem (巨型洞穴) · caveSpikes · 保存 · 加载 · jook 碰撞 · 看不见的块和岩石后的物体不绘制
+· Emulator 编辑栏「地形笔刷」(抬高 · 降低 · 抹平 · 平滑 · 涂抹 · 挖 · 填洞穴 · 保存地形)
+· optix (Use optix call opx;)：点光 · 聚光灯 (手电筒) · opx.setRayTrace(true) = 阴影射线 (运动物体只重算经过范围)
+· Fluwery 透明度 fl.setClarity (随水中路程变浑 · 水下雾 · 水面角度)
+· jook.setPolygon · setPolyTrigger (按模型形状的身体 · 触发器) · jook.setOccludedStatic (被遮挡的运动身体只与静态碰撞体碰撞 · 默认开启)
+· 库结构：obJector → jook → Terra · Fluwery (同一文件需要 Use obJector 和 Use jook)
+· 语言：自定义类型 (Type) · 函数值 · 匿名函数 · returnVal(值) (return(值) 仍可用) · 变量类型 double (同 float)
+· run 控制：run call 名称{ } · jaw.breakRun · freezeRun · reviveRun · runState · runId() · Dev. 以淡色显示无名 run 的自动 id
+· 核心：jaw.setMaxCore(n) · jaw.maxCore · run setCore(n) · run setMultiCore([…]) · jaw.setCoreShare([…]) + run setVirtualCore(k) (分配一个核心的份额)
+· 画面：jaw.setFps(n) (1 ~ 1000 · 默认 60) · dis / oje.setVsync · dis / oje.setFullscreen · 3D 场景中也可用 dis. 画面命令
+· glm.setGL：HTML · APK 也用 GPU (WebGL2) · 地形 · 模型 · 草 · 远处树常驻 GPU · 相同模型实例化 · 所有纹理 mipmap · 雾 · 水边按像素 · 深度精度适配场景
+· 远处树 · 灌木 · 岩石：八面体贴图替身 (从上方看也对 · GPU 选格) · 模型 ↔ 贴图 · 角度切换用抖动混合 · 太多时从远处开始换成贴图
+· 服务器：zer.handle · zer.serve (静态文件) · zer.cors · setHeader · getHeader · getCookie · Let's Encrypt PEM (每小时重新读取) · zer.stats 处理时间
+· Store：每次写入追加一行 (快 · 崩溃只丢最后一行) · itemsRange · keysRange · itemAt · update · flush
+· JawBreaker Dev.：Linux 版 (x64 · arm64 · deb · 桌面菜单 · jdh open) · 插件跨系统接口 (cv* · .jbp 含 dll · so · dylib · Styler · ModelList · LayerCake · Emulator · forest 在 Linux 上也可用)
+· JawBreaker Dev.：只打开单个文件 (纯编辑器 ·「打开方式」列表) · 让 Dev. 卡住的插件下次自动关闭 · 新图标 · 构建图标 (project.jbs 的 icon =) · Styler goTo 箭头 · 右键淡化其他 · 整理方框位置
+· 示例：river · mountain · forest · cabin · bigcave · dambreak · train (复线高架铁路 · 六种生物群系 · 对向列车 · 隧道 · 旋转视角 · 音乐 · F 全屏)
+· 内置手册 Terra · optix · 自动补全 (5 种语言)
+改进
+· 3D CPU (火车示例)：静态物体 48 m 网格 · 跳过山丘 · 岩石后的格子 · 列表不变就不重扫 · 远处树按格子处理 · 复用绘制项 · 隧道遮挡射线多核计算 · 2D 阶段分离 · 地形烘焙多线程 (森林模型 CPU 22 → 约 2 ms · 3D CPU 总共几 ms)
+· 卡顿：地形图片每帧分片上传 · mipmap 在 CPU 预先生成 · 纹理 4 帧后复用 · 每帧最多新建一个大纹理 · 落后时减少工作 · 暂时看不见的块保留 · HTML 每帧分片烘焙
+· 帧节奏：vsync 控制节奏时画面输出与下一帧准备重叠 · 高刷新率显示器 (90 Hz 以上) 缩短休息 · Windows 精确休眠 · jaw.nowTime 精确到微秒 · 等待帧时主线程休眠 · 减少 tick 的 CPU (165 Hz 全屏 164 ~ 165 · 用户电脑)
+· 内存：种植的树共享面记录 (约少 120 MB) · 长 mp3 边播边解码 · Styler 的 2.6 MB 在首次绘制时才占用 · 日志上限 20 万字
+· 诊断：JDH_FRAMELOG (慢帧分解 · NOFINISH) · JDH_FRAME_STATS · JDH_R3_STATS
+修复
+· Windows：嵌入 Emulator 标签页的游戏中精确休眠让 Dev. 卡住 · 内容少的场景被锁在 64 fps
+· 3D：进入其他地形 · 隧道时闪烁 · 半透明水闪绿 · 远处相距几 cm 的面交替显示 · 水边锯齿 · 草地边缘亮边 · 地形 · 树的级别突然切换
+· 内存泄漏：删除或重建的 3D 物体的记录 (重建 24 万次 1.1 GB → 50 MB)
+· FPS：waitF 跳过画面刷新 · HTML 60 与 30 混在一起 · HTML 地形卡住 1 ~ 2 秒
+· Fluwery 粒子水：表面凹凸 · 薄处破洞
+· Store (Windows)：保存中崩溃可能丢失集合文件
+
 0.10.0b
 新增
 · 复合赋值: k += 1; · -= · *= · /= — 变量 · 列表项 (l[2] += 10;) · 矩阵元素 · 对象属性 (obj.box.Xpos += 30;) · 字符串用 s += "!"; 拼接 · 原来的 k = k + 1; 照样可用 (没有 ++)

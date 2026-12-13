@@ -1,3 +1,41 @@
+0.10.1
+추가
+· Terra (Use Terra call tra; · jook 의 하위 라이브러리) — 3D 지형: 높이 그림 (8 · 16 비트) · 펄린 잡음 · 평평한 땅 · 코드로 깎기 (raise · flatten · smooth · setHeight) · tra.setTerrainLimit · heightAt · slopeAt · jook 상자 · 공이 지형 위에 서고 굴러감
+· 지형 텍스쳐 겹 1 ~ 8: 높이 · 경사 규칙 · 스플랫 그림 · 칠하기 · 멀수록 밉맵 · 같은 무늬 되풀이 줄이기 · 내장 그림 "terra/<이름>.png" (풀 · 흙 · 모래 · 바위 · 눈 … · 통나무 · 널빤지 · 너와 · 돌담)
+· 심기 · 풀: tra.addScatter (기본 · 현실적인 나무 realoak · realbirch · realpine · realbush · 바위 · 모델) · setScatterRule · setScatterCollider (0 ~ 4) · addGrass (바람 · 거리 · 색 · 키 · tintGrass · scaleGrass · 벽 풀 · 먼 풀밭색) · tra.clearArea (공터)
+· tra.polyBrush: obJector 오브젝트 모양으로 지형 깎기 · 쌓기 · 앉히기 · 찍기 (부드러움 0 = 직각 ~ 1 · 곡선 5 가지)
+· 동굴 (Terra): addCave (지형 안 · 바위 월드) · caveTunnel · caveRoom · cavePiece · caveCarve · caveSystem (거대 동굴) · caveSpikes · 저장 · 불러오기 · jook 충돌 · 보이지 않는 조각 · 바위 뒤 물체는 그리지 않음
+· Emulator 편집 칸 「지형 붓」 (올리기 · 내리기 · 평평 · 부드럽게 · 칠하기 · 동굴 파기 · 메우기 · 지형 저장)
+· optix (Use optix call opx;): 점광 · 방향광 (손전등) · opx.setRayTrace(true) = 그림자 광선 (움직이는 것은 지나갈 범위만 다시 계산)
+· Fluwery 물 투명도 fl.setClarity (물속 길이만큼 흐려짐 · 물속 안개 · 수면 반사각)
+· jook.setPolygon · setPolyTrigger (모델 모양 그대로의 몸 · 트리거) · jook.setOccludedStatic (가린 움직이는 몸은 정적 콜라이더와만 · 처음부터 켜짐)
+· 라이브러리 구조: obJector → jook → Terra · Fluwery (같은 파일에 Use obJector · Use jook 필요)
+· 언어: 사용자 정의 타입 (Type) · 함수 값 · 익명 함수 · returnVal(값) (return(값) 도 그대로) · 변수 형식 double (float 와 같음)
+· run 제어: run call 이름{ } · jaw.breakRun · freezeRun · reviveRun · runState · runId() · Dev. 는 이름 없는 run 에 자동 id 를 흐리게 보여 줌
+· 코어: jaw.setMaxCore(n) · jaw.maxCore · run setCore(n) · run setMultiCore([…]) · jaw.setCoreShare([…]) + run setVirtualCore(k) (코어 하나의 몫 나누기)
+· 화면: jaw.setFps(n) (1 ~ 1000 · 기본 60) · dis / oje.setVsync · dis / oje.setFullscreen · 3D 장면에서도 dis. 화면 명령
+· glm.setGL: HTML · APK 도 GPU (WebGL2) · 지형 · 모델 · 풀 · 먼 나무를 GPU 에 올려 두고 그림 · 같은 모델은 인스턴싱 · 모든 텍스쳐 밉맵 · 안개 · 물가 픽셀마다 · 깊이 정밀도를 장면에 맞춤
+· 먼 나무 · 덤불 · 바위: 옥타헤드랄 그림 (위에서 봐도 맞는 각도 · GPU 가 칸을 고름) · 모델 ↔ 그림 · 각도가 바뀔 때 디더로 섞어 넘어감 · 화면에 너무 많으면 먼 것부터 그림으로
+· 서버: zer.handle · zer.serve (정적 파일) · zer.cors · setHeader · getHeader · getCookie · Let's Encrypt PEM (한 시간마다 다시 읽음) · zer.stats 처리 시간
+· Store: 한 줄씩 덧붙여 저장 (빠름 · 꺼져도 마지막 한 줄만 잃음) · itemsRange · keysRange · itemAt · update · flush
+· JawBreaker Dev.: 리눅스판 (x64 · arm64 · deb · 바탕화면 메뉴 · jdh open) · 플러그인 OS 공통 칸 (cv* · .jbp 에 dll · so · dylib · Styler · ModelList · LayerCake · Emulator · forest 가 리눅스에서도)
+· JawBreaker Dev.: 파일 하나만 열기 (순정 편집기 · 「연결 프로그램」 목록) · 멈추게 한 플러그인은 다음에 열 때 끔 · 새 아이콘 · 빌드 아이콘 (project.jbs 의 icon =) · Styler goTo 화살표 · 우클릭 흐리게 · 상자 자리 다듬기
+· 예제: river · mountain · forest · cabin · bigcave · dambreak · train (복선 고가철도 · 여섯 군계 · 반대쪽 기차 · 터널 · 돌려 보기 · 음악 · F 전체 화면)
+· 내장 설명서 Terra · optix · 자동완성 (5개 언어)
+개선
+· 3D CPU (기차 예제 기준): 붙박이 물체 48 m 격자 · 언덕 · 바위 뒤 칸 건너뜀 · 목록이 그대로면 다시 훑지 않음 · 먼 나무 칸째 넘기기 · 그리기 항목 기억 · 터널 가림 광선을 여러 코어로 · 2D 단계 따로 · 지형 굽기 여러 스레드 (숲 모델 CPU 22 → 약 2 ms · 전체 3D CPU 수 ms 안)
+· 끊김: 지형 그림을 프레임마다 나눠 올림 · 밉맵을 CPU 에서 미리 · 텍스쳐 다시 쓰기 (4 프레임 뒤) · 큰 텍스쳐는 한 프레임에 하나 · 밀릴 때 일 줄이기 · 안 보이던 조각 유지 · HTML 은 굽기를 프레임마다 나눔
+· 프레임 박자: vsync 가 잡을 때 화면 내기와 다음 그림을 겹침 · 빠른 모니터 (90 Hz 이상) 에서 쉼 줄임 · Windows 정밀 잠 · jaw.nowTime 마이크로초 · 프레임을 기다리는 동안 주 스레드가 잠듦 · 틱 CPU 줄임 (165 Hz 전체 화면에서 164 ~ 165 · 사용자 PC)
+· 메모리: 심은 나무 면 기록 함께 씀 (약 120 MB 줄어듦) · 긴 mp3 는 재생하며 풂 · Styler 2.6 MB 를 처음 그릴 때 · 로그 상한 20 만 글자
+· 진단: JDH_FRAMELOG (느린 프레임 나눠 적기 · NOFINISH) · JDH_FRAME_STATS · JDH_R3_STATS
+고침
+· Windows: Emulator 탭에 끼운 게임에서 정밀 잠이 Dev. 를 멈추게 하던 것 · 그릴 것이 적은 장면이 64 fps 에 묶이던 것
+· 3D: 다른 지형 · 터널에 들어갈 때 깜빡임 · 반투명 물이 초록으로 깜빡이던 것 · 멀리서 몇 cm 겹친 면이 번갈아 보이던 것 · 물가 톱니 · 풀밭 가장자리 밝은 테 · 지형 · 나무 단계가 툭 바뀌던 것
+· 메모리 누수: 지우거나 다시 만든 3D 오브젝트의 기록 (24 만 번 다시 만들기 1.1 GB → 50 MB)
+· FPS: waitF 가 화면 갱신을 건너뛰던 것 · HTML 이 60 · 30 섞여 끊겨 보이던 것 · HTML 지형이 1 ~ 2 초씩 멈추던 것
+· Fluwery 입자 물 겉면이 울퉁불퉁 · 구멍 숭숭하던 것
+· Store (Windows): 저장 중 꺼지면 모음 파일을 잃을 수 있던 것
+
 0.10.0b
 추가
 · 복합 대입: k += 1; · -= · *= · /= — 변수 · 리스트 항목 (l[2] += 10;) · 행렬 성분 · 오브젝트 속성 (obj.box.Xpos += 30;) · 문자열은 s += "!"; 로 이어 붙임 · 예전 k = k + 1; 도 그대로 (++ 는 없음)

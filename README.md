@@ -55,6 +55,10 @@ A single `native/Hello.c` is compiled to WebAssembly for the web (Dev. runs · H
 `jdh lib build` compiles it for the web, checks that the declaration (`jdl.json`) matches the commands · values · argument types, and packs it into a `.jbx`. A `lore.md` in the library folder becomes its manual — opening the `.jbx` in the editor shows it (more pages can go in `doc/`).
 The compiler (zig) comes with the installer. When you build yourself, put zig in `dist\toolchain\zig` or point to it with the environment variable `JDH_ZIG`.
 
+## Update roadmap
+
+The per-version plan is in [ROADMAP.md](ROADMAP.md).
+
 ## AI use
 
 This project was made with the help of AI (Claude).

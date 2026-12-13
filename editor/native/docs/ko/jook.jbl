@@ -17,6 +17,10 @@
 //   jook.setTrigger([x, y, z], [가로, 높이, 깊이], "id", hold);
 //                                    부딪히지 않는 판정 상자 — 다른 몸이 겹치면 obj.id.IsTrigged = 1 · obj.id.TriggedId = 그 id
 //                                    · hold false = 겹친 동안만 1 · true = obj.id.IsTrigged = 0; 으로 풀 때까지 1
+//   jook.setPolygon("id", "hull" | "mesh");   (0.10.1) 3D 모델 모양 그대로의 움직이지 않는 몸 — "hull" = 볼록 껍질 (빠름)
+//                                    · "mesh" = 삼각형 그대로 (오목한 곳 · 굴 · 다리 아래도 · 느림) · 모델을 옮기거나 돌리면 따라감
+//   jook.setPolyTrigger("id", "hull" | "mesh", hold);
+//                                    같은 모양의 판정 몸 — 부딪히지 않고 obj.id.IsTrigged · TriggedId 만 (setTrigger 와 같음)
 //
 // ── 움직임 ─────────────────────────────
 //   jook.setVelocity("id", [x, y, z]); 속도 · jook.setVelocityX / Y / Z("id", 값) 은 한 축만
@@ -27,6 +31,7 @@
 //   jook.setAnchorObj("id", true);    코드로만 움직이는 몸 — 물리가 옮기지 않고 (중력 · 부딪힘 X) setModelPos · moveEase 로 옮긴 빠르기로
 //                                    다른 몸을 밀고 실어 나름 (발판 · 문 · 승강기) · false = 풀기 (그 빠르기로 이어서 움직임)
 //   jook.setGravity(배율);            중력 배율 — 1 = 9.8 단위/초² (처음) · 0 = 무중력 · 음수 = 위로
+//   jook.setOccludedStatic(true);     카메라에서 벽 (움직이지 않는 상자) · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 — 가린 몸끼리 · 가린 몸과 보이는 몸 사이는 계산하지 않아 빠름 (처음 true · 끄려면 false · 가운데와 윗면이 둘 다 막히면 가림 · 공 · 폴리곤은 가리개가 아님)
 //   jook.setBoxVisible(true);         몸 테두리 보이기 (초록 · 트리거는 노랑)
 //
 // ── 머티리얼 · 무게 중심 (회전 물리) ──

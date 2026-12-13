@@ -6,7 +6,7 @@ set -eu
 H=$(cd "$(dirname "$0")" && pwd); S=$H/../src
 ZIG=${ZIG:-zig}; WASM_OPT=${WASM_OPT:-wasm-opt}
 O=$(mktemp -d); trap 'rm -rf "$O"' EXIT
-SRC="lex parse cgen cfn_none check value builtins store page run main gfx peer locmitt clip textin emu oje render audio py vendor_impl ext_none wasm wasm_sdl wasm_net"
+SRC="lex parse cgen cfn_none check value builtins store page terra cave assets jpoly run main gfx peer locmitt clip textin emu oje render audio py vendor_impl ext_none wasm wasm_sdl wasm_net"
 # CFN = jawbreaker --cgen 이 만든 C (컴파일된 값 함수 · 컴파일러 1단계) — 있으면 cfn_none.c 대신
 CFN=${CFN:-}
 src() { if [ "$1" = cfn_none ] && [ -n "$CFN" ]; then echo "$CFN"; else echo "$S/$1.c"; fi; }

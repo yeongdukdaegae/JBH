@@ -1,0 +1,27 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use fx call fx;
+
+// (0.10.1) 함수 값 2 · 3단계 — 메서드 값 (오브젝트id.함수) · 익명 함수 (바깥 변수를 잡지 않음) — EXE (CI) 와 웹 시험이 같은 줄
+var int call base = 10;
+func float apply(func(float) float g, float x){ return(g(x)); }
+
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "oopHero", [40, 40], "#ffffff");
+    jaw.wait(100);
+    var func(int) call heal = oopHero.iceTea;
+    heal(7);
+    var func() int call hp = oopHero.getHp;
+    print("fn2 heal hp=" + hp() + " show=" + heal + " eq=" + (heal == oopHero.iceTea));
+    var func(float) float call tri = func(float x) float { return(x * 3); };
+    print("fn2 lambda=" + tri(2) + " apply=" + apply(func(float x) float { return(x + base); }, 1) + " show=" + tri);
+    var list call ys = fx.mapList([1, 2], func(float v) float { return(v * v + base); });
+    print("fn2 map=" + ys);
+    var func(string) call say = func(string w){ base = base + 1; print("fn2 say " + w + " base=" + base); };
+    say("a");
+    fx.each(["b", "c"], say);
+    print("fn2 done base=" + base);
+    jaw.terminate();
+}

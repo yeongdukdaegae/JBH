@@ -1,4 +1,4 @@
-# Jawbreaker IDE 가이드 — 0.10.0b (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.1 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
@@ -112,7 +112,7 @@ main = main.jb
 @@B@@
 ```
 
-- `glm.setGL();` 은 3D 를 GPU 로 그림 (0.9.7) · 0.10.0b 뒤로는 OpenGL 3.3 코어 문맥에서 2D (UI · 글자 · PageJaw 게임 칸) 까지 GPU 로. 지원하지 않는 PC · HTML · APK 에서는 저절로 원래 그리기. 빼도 같은 게임이 돌아감.
+- `glm.setGL();` 은 3D 를 GPU 로 그림 (0.9.7) · 0.10.1 뒤로는 OpenGL 3.3 코어 문맥에서 2D (UI · 글자 · PageJaw 게임 칸) 까지 GPU 로 (맥 = 코어 4.1 · HTML · APK = WebGL2). 지원하지 않는 PC 에서는 저절로 호환 GL → 원래 그리기. 빼도 같은 게임이 돌아감.
 
 ---
 
@@ -131,7 +131,7 @@ main = main.jb
 | YunMint | `Use YunMint call yun;` | 3D 카메라 | obJector |
 | jook | `Use jook call jook;` | 3D 물리 (상자 · 공 · 회전 · 머티리얼 · 아케이드) | obJector |
 | wakppuBall | `Use wakppuBall call wak;` | 말랑한 몸 · 부서짐 · 소성 변형 | DisPlayer / obJector |
-| Fluwery | `Use Fluwery call fl;` | 3D 액체 (높이장 · 입자 · 보이기만) | obJector |
+| Fluwery | `Use Fluwery call fl;` | 3D 액체 (높이장 · 입자 · 보이기만) | jook (obJector → jook) |
 | SteamFunk | `Use SteamFunk call sf;` | 기체 · 연기 · 바람 | DisPlayer / obJector |
 | GLManager | `Use GLManager call glm;` | GPU 3D 그리기 (0.9.7) | — |
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
