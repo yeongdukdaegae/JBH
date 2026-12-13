@@ -742,7 +742,7 @@ int peer_stmt(Node *c, Env *env, int *st) {
         char *nm = evs(c->args.v[0], env); peerOf(nm, c);
         Value kv = ev(c->args.v[1], env), fv = ev(c->args.v[2], env); int nk = kv.k == V_LIST ? kv.u.l->n : 1;
         if (!nk) RT(c->args.v[1], "zer.handle 의 키가 비었습니다 (예: \"GET /api/score\" · \"chat\" · [\"open\", \"close\"])");
-        HArg *h = jb_calloc(sizeof *h); h->nm = nm; h->nk = nk; h->keys = jb_alloc(sizeof(char *) * nk); h->fi = (int)fv.u.n; h->c = c; h->self = C.selfNow;
+        HArg *h = jb_calloc(sizeof *h); h->nm = nm; h->nk = nk; h->keys = jb_alloc(sizeof(char *) * nk); h->fi = (int)fv.u.n; fn_retain(h->fi);   /* (0.10.1) 클로저면 붙잡아 둠 (라우트는 서버가 끝날 때까지) */ h->c = c; h->self = C.selfNow;
         for (int q = 0; q < nk; q++) { Value x = kv.k == V_LIST ? kv.u.l->items[q] : kv; h->keys[q] = x.k == V_STR ? jb_strdup(x.u.s) : fmt_any(x); }
         v_free(&kv);
         Env *root = env; while (root->p) root = root->p;

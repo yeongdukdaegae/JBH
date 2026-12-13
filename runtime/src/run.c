@@ -267,7 +267,8 @@ void rt_sleep_ms(double ms) {
 /* ---------- 환경 ---------- */
 static unsigned long ENV_ID;
 Env *env_new(Env *p) { Env *e = jb_calloc(sizeof(Env)); e->p = p; e->tk = p ? p->tk : NULL; e->id = ++ENV_ID; return e; }
-static void env_free(Env *e) { for (int i = 0; i < e->n; i++) v_free(&e->s[i]->v); for (int i = 0; i < e->nalloc; i++) free(e->s[i]); free(e->s); free(e->runEnvs); free(e); }
+static void env_free(Env *e) {
+    for (int i = 0; i < e->n; i++) { if (e->s[i]->pins > 0) { e->s[i]->orphan = 1; if (i < e->nalloc) e->s[i] = NULL; continue; } v_free(&e->s[i]->v); }   /* (0.10.1) ref 로 붙잡힌 칸은 클로저에 넘김 (환경만 놓음) */ for (int i = 0; i < e->nalloc; i++) free(e->s[i]); free(e->s); free(e->runEnvs); free(e); }
 /* 환경 풀 (0.10.0b · 함수 부르기 · var 가 있는 블록) — 부를 때마다 calloc · free 하던 Env · Slot 을 스레드 (run) 마다 모아 두고 다시 씀
  *   다시 쓸 때 새 id 를 받으므로 변수 자리 캐시 (cId) 는 예전 환경과 섞이지 않음 · 값은 돌려줄 때 모두 놓음 */
 static __thread Env *EPOOL; static __thread int EPOOL_N;
@@ -281,7 +282,7 @@ static Env *env_take(Env *p) {
 }
 static void env_give(Env *e) {
     if (EPOOL_N >= 256 || e->cap > 64) { env_free(e); return; }
-    for (int i = 0; i < e->n; i++) v_free(&e->s[i]->v);
+    for (int i = 0; i < e->n; i++) { if (e->s[i]->pins > 0) { e->s[i]->orphan = 1; e->s[i] = jb_calloc(sizeof(Slot)); continue; } v_free(&e->s[i]->v); }   /* (0.10.1) ref 로 붙잡힌 칸은 클로저에 넘기고 새 칸으로 (다시 쓸 때 클로저의 값을 덮지 않게) */
     e->n = 0; e->p = EPOOL; EPOOL = e; EPOOL_N++;
 }
 Slot *env_get(Env *e, const char *n) {
@@ -717,7 +718,33 @@ char *evs(Node *e, Env *env) {
 static Env *envRoot(Env *e) { while (e->p) e = e->p; return e; }
 static Value callValue(Node *c, Env *env);
 /* (0.10.1) 함수 값: 라이브러리 함수는 그 라이브러리 변수 위 · .jb 의 함수는 값을 만든 자리의 파일 (오브젝트) 변수 위 (직접 부른 것과 같음) */
-static Env *fnEnv(const FnRef *R, Env *caller) { return R->mod->isLib ? lib_env(R->mod->name) : R->env ? (Env *)R->env : envRoot(caller); }
+static Env *fnEnv(const FnRef *R, Env *caller) { return R->rc > 0 ? (Env *)R->env : R->mod->isLib ? lib_env(R->mod->name) : R->env ? (Env *)R->env : envRoot(caller); }   /* 클로저 = 붙잡은 칸 (그 위 = 파일 · 라이브러리) */
+/* (0.10.1) 클로저 만들기: 붙잡은 칸 = 새 환경 (위 = 파일 · 라이브러리) · 값 복사는 제 칸 · ref 는 바깥 칸을 그대로 (그 환경을 붙잡아 둠) */
+static Slot *slotWhere(Env *e, const char *n, Env **owner) { for (; e; e = e->p) for (int i = e->n - 1; i >= 0; i--) if (e->s[i]->name == n) { *owner = e; return e->s[i]; } return NULL; }
+static void cloFree(FnRef *r);
+static Value cloMake(Node *e, Env *env) {
+    JB_CLO_FREE = cloFree;
+    Node *f = e->tdef; Env *base = e->tmod->isLib ? lib_env(e->tmod->name) : envRoot(env);
+    Env *ce = env_new(base); ce->tk = NULL;
+    for (int i = 0; i < f->ncap; i++) if (!f->capRef[i]) {
+        Env *ow; Slot *s = slotWhere(env, f->capN[i], &ow); if (!s) RT(e, "익명 함수가 붙잡을 바깥 변수 '%s' 를 찾지 못했습니다", f->capN[i]);
+        env_def(ce, f->capN[i], s->ty, s->dims, v_copy(s->v));
+    }
+    int np = 0; void **pins = NULL;
+    for (int i = 0; i < f->ncap; i++) if (f->capRef[i]) {
+        Env *ow; Slot *s = slotWhere(env, f->capN[i], &ow); if (!s) RT(e, "익명 함수가 ref 로 붙잡을 바깥 변수 '%s' 를 찾지 못했습니다", f->capN[i]);
+        if (ce->n == ce->cap) { ce->cap = ce->cap ? ce->cap * 2 : 8; ce->s = jb_realloc(ce->s, sizeof(Slot *) * ce->cap); }
+        ce->s[ce->n++] = s; s->pins++; (void)ow;   /* 바깥 칸을 함께 씀 (ce->nalloc 밖 = 이 환경의 것이 아님) */
+        pins = jb_realloc(pins, sizeof(void *) * (np + 1)); pins[np++] = s;
+    }
+    Value v; v.k = V_FN; v.u.n = fn_clo(f, e->tmod, ce, e->ty, pins, np); return v;
+}
+static void cloFree(FnRef *r) {   /* fn_release 가 rc 0 에서 부름 */
+    Env *ce = r->env;
+    if (ce) { for (int i = 0; i < ce->nalloc && i < ce->n; i++) v_free(&ce->s[i]->v); for (int i = 0; i < ce->nalloc; i++) free(ce->s[i]); free(ce->s); free(ce); }
+    for (int i = 0; i < r->npins; i++) { Slot *s = r->pins[i]; if (--s->pins == 0 && s->orphan) { v_free(&s->v); free(s); } }   /* 마지막 클로저가 놓으면 그 칸도 */
+    free(r->pins);
+}
 static void fnBind(Value *v, Env *env) {   /* 타입 필드의 기본값 (환경 없이 만든 .jb 함수 값) → 이 자리의 파일 */
     if (!env) return;
     if (v->k == V_FN) { int i = (int)v->u.n; if (i >= 0 && !JB_FNS[i].env && !JB_FNS[i].obj && !JB_FNS[i].mod->isLib) { Node *d = JB_FNS[i].def; Module *m = JB_FNS[i].mod; int sg = JB_FNS[i].sig; v->u.n = fn_ref(d, m, envRoot(env), sg, NULL); } return; }
@@ -807,7 +834,8 @@ Value ev(Node *e, Env *env) {
         if (own) v_free(&tmp);
         return v_num(v);
     }
-    case N_FNREF: { Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || e->fnObj || !env ? NULL : envRoot(env), e->ty, e->fnObj); return v; }   /* (0.10.1) 함수 이름 = 함수 값 */
+    case N_FNREF: { if (e->tdef && e->tdef->ncap) return cloMake(e, env);   /* (0.10.1) 클로저 */
+        Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || e->fnObj || !env ? NULL : envRoot(env), e->ty, e->fnObj); return v; }   /* (0.10.1) 함수 이름 = 함수 값 */
     case N_FIELD: {   /* (0.10.1) 값.필드 */
         Value *L = ev_ref(e->a, env);
         if (L) return v_copy(L->u.l->items[e->fld]);
@@ -1275,6 +1303,7 @@ static int fnvRun(Node *c, Env *env, Value *out) {
 }
 /* 함수 값 하나를 부름 — 값은 av (가져감) · 메서드 값은 그 오브젝트 (지금 귀속된 파일의 같은 이름 메서드) 위에서 */
 int rt_fn_invoke(int fi, Node *c, Value *av, int n, Env *env, Value *out) {
+    fn_retain(fi);   /* (0.10.1) 도는 동안 클로저가 지워지지 않게 (몸통이 그 변수를 바꿔도) */
     FnRef R = JB_FNS[fi]; Node *def = R.def; Dc *dc = dcOf(env); Env *base;
     if (dc->n >= 200) RT(c, "함수 호출이 너무 깊습니다 (무한 재귀?)");
     if (R.obj) {
@@ -1298,6 +1327,7 @@ int rt_fn_invoke(int fi, Node *c, Value *av, int n, Env *env, Value *out) {
         fnBind(out, env);
     } else if (r == S_RET) { v_free(&C.ret); r = S_OK; }
     env_free(fenv);
+    fn_release(fi);
     return r;
 }
 static Value callValue(Node *c, Env *env) {

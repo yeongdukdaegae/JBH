@@ -229,9 +229,27 @@ static void methErr(Node *c) {
 }
 #define EL(l, ...) jb_fail(M->file, (l), __VA_ARGS__)
 
-static __thread InfoMap **lamSc; static __thread int lamN;   /* (0.10.1) 익명 함수를 검사하는 동안: 바깥 (run · 함수) 범위 — 쓰면 오류 */
+/* (0.10.1) 클로저: 익명 함수를 검사하는 동안 — 바깥 (run · 함수 · 바깥 익명 함수) 의 변수를 쓰면 붙잡음 (값 복사 · ref 면 함께 씀) */
+typedef struct LamCtx { Node *f; InfoMap **outer; int nouter; InfoMap *caps; struct LamCtx *parent; } LamCtx;
+static __thread LamCtx *LAM;
+static void capRO(Node *at, Info *i);
+static Info *lamCap(LamCtx *L, const char *n) {
+    Info *c = im_get(L->caps, n); if (c) return c;
+    Info *o = NULL; for (int i = L->nouter - 1; i >= 0 && !o; i--) o = im_get(L->outer[i], n);
+    if (!o && L->parent) o = lamCap(L->parent, n);
+    if (!o) return NULL;
+    int isRef = 0; for (int q = 0; q < L->f->nref; q++) if (!strcmp(L->f->refN[q], n)) isRef = 1;
+    if (isRef && o->cap == 1) jb_fail(M->file, curLine, "바깥 익명 함수가 값으로 복사한 변수 '%s' 는 ref 로 붙잡을 수 없습니다 — 바깥 익명 함수에서도 ref(%s) 로 붙잡습니다", n, n);
+    if (isRef && o->param && o->ty == TY_STRING) jb_fail(M->file, curLine, "string 매개변수 '%s' 는 바꿀 수 없어 ref 로 붙잡을 수 없습니다 (값으로 붙잡으면 읽을 수 있습니다)", n);
+    c = info_new(o->name, o->ty, o->hasDims ? o->dims : NULL); c->kind = VK_LOCAL; c->mod = M->name; c->cap = isRef ? 2 : 1; c->file = o->file; c->line = o->line; c->used = 1;
+    im_set(L->caps, c);
+    Node *f = L->f; f->capN = jb_realloc(f->capN, sizeof(char *) * (f->ncap + 1)); f->capRef = jb_realloc(f->capRef, f->ncap + 1);
+    f->capN[f->ncap] = o->name; f->capRef[f->ncap] = (char)isRef; f->ncap++;
+    return c;
+}
 static Info *look(const char *n, InfoMap **sc, int ns) {
-    for (int i = ns - 1; i >= 0; i--) { Info *v = im_get(sc[i], n); if (v) return v; }
+    for (int i = ns - 1; i >= (LAM ? 1 : 0); i--) { Info *v = im_get(sc[i], n); if (v) return v; }
+    if (LAM) { Info *c = lamCap(LAM, n); if (c) return c; Info *v = ns > 0 ? im_get(sc[0], n) : NULL; if (v) return v; }   /* (0.10.1) 익명 함수 안: 매개변수 · 안쪽 → 바깥 (붙잡음) → 파일 변수 */
     Info *v = M->isLib && M->parentId ? resolveVar(M->parentId, n) : NULL;
     Info *pv = v ? v : publicOf(n); if (pv) return pv;
     if (M->bound) {
@@ -239,8 +257,6 @@ static Info *look(const char *n, InfoMap **sc, int ns) {
         if (i && i->clash) jb_fail(M->file, curLine, "부모 변수 '%s' 의 형식이 파일마다 달라 정할 수 없습니다 (%s · %s)", n, i->file, i->clash);
         if (i) { i->used = 1; return i; }
     }
-    for (int i = 0; i < lamN; i++) if (im_get(lamSc[i], n))   /* (0.10.1) 익명 함수 안에서 바깥 (run · 함수) 의 변수 */
-        jb_fail(M->file, curLine, "익명 함수 안에서는 바깥 변수 '%s' 를 쓸 수 없습니다 — 파일 변수 · 매개변수만 씀 (값이 필요하면 매개변수로 넘깁니다)", n);
     return NULL;
 }
 static int ex(Node *e, InfoMap **sc, int ns);
@@ -936,7 +952,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         else if ((sp = spec(BUILTINS, c->name))) SETSPEC(sp, M_JAW);
         else E(c, "함수 '%s' 을(를) 찾을 수 없습니다", c->name);
     } else {
-        Info *li = listOf(c->lib, sc, ns);
+        Info *li = listOf(c->lib, sc, ns); if (li && strcmp(c->name, "find")) capRO(c, li);   /* (0.10.1) 값으로 붙잡은 리스트는 add · insert · remove · clear 못 함 */
         if (li) {
             if (!strcmp(c->name, "find")) E(c, "%s.find(값) 은(는) 번호를 돌려주는 값이라 식 안에서 씁니다 (예: var int call k = %s.find(3);)", c->lib, c->lib);
             const char *ps = !strcmp(c->name, "add") ? "v" : !strcmp(c->name, "insert") ? "iv" : !strcmp(c->name, "remove") ? "i" : !strcmp(c->name, "clear") ? "" : NULL;
@@ -1493,6 +1509,10 @@ argCheck:;
 }
 
 /* (0.10.1) 필드에 넣을 때: 맨 앞이 변수여야 함 (함수가 돌려준 값 · 리스트 항목의 필드는 넣어도 남지 않음) */
+static void capRO(Node *at, Info *i) {   /* (0.10.1) 값으로 붙잡은 바깥 변수는 읽기만 */
+    if (i && i->cap == 1) E(at, "바깥 변수 '%s' 는 이 익명 함수에 값으로 복사되어 읽기만 합니다 — 바꾸려면 ref(%s) 로 붙잡습니다 (예: func() int ref(%s) { … })", i->name, i->name, i->name);
+}
+static void capROroot(Node *x) { Node *r = x; while (r && (r->k == N_FIELD || r->k == N_IDX)) r = r->a; if (r && r->k == N_ID) capRO(x, r->info); }
 static void fieldRoot(Node *x) {
     Node *r = x; while (r->k == N_FIELD || r->k == N_IDX) r = r->a;
     if (r->k != N_ID) E(x, "필드에 넣으려면 맨 앞이 변수여야 합니다 (함수가 돌려준 값 · 리스트 항목은 먼저 변수에 받습니다)");
@@ -1551,6 +1571,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         curLine = s->line;
         Info *i = look(s->name, sc, ns);
         if (!i) E(s, "변수 '%s' 이(가) 선언되지 않았습니다 (var 로 먼저 만드세요)", s->name);
+        capRO(s, i);
         if (i->param && i->ty == TY_STRING) E(s, "string 매개변수 '%s' 의 값은 바꿀 수 없습니다", s->name);
         if (isL(i->ty) && s->expr->k == N_MAT) { s->expr->asList = 1; s->expr->comp = i->ty == TY_COMPOUND; }
         if (i->ty == TY_LIST && s->expr->k == N_CALL) s->expr->splitOK = 1;
@@ -1562,7 +1583,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         s->info = i; s->ty = i->ty; return;
     }
     case N_EASSIGN: {
-        int bt = ex(s->a, sc, ns);
+        int bt = ex(s->a, sc, ns); capROroot(s->a);
         if (s->a->k == N_FIELD) fieldRoot(s->a);
         if (bt == TY_ANY && s->c) {
             idxCheck(s, sc, ns, NULL); int t = ex(s->expr, sc, ns);
@@ -1592,7 +1613,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         curLine = s->line;
         int t = ex(s->a, sc, ns);
         if (s->a->k != N_FIELD) E(s, "'=' 앞에는 변수 · 필드가 옵니다 (예: hero.hp = 10;)");
-        fieldRoot(s->a);
+        fieldRoot(s->a); capROroot(s->a);
         if (isL(t) && s->expr->k == N_MAT) { s->expr->asList = 1; s->expr->comp = t == TY_COMPOUND; }
         int vt = ex(s->expr, sc, ns);
         char w[160]; snprintf(w, sizeof w, "필드 '%s'", s->a->name);
@@ -1699,15 +1720,24 @@ static void lambdaCheck(Node *e, InfoMap **sc, int ns) {
         Info *in = info_new(p->name, p->ty, p->ty == TY_MATRIX ? p->dims : NULL); in->kind = VK_LOCAL; in->mod = M->name; in->param = 1;
         p->info = in; im_set(fs, in);
     }
-    InfoMap **pSc = lamSc; int pN = lamN; Node *pFn = curFn; int pRun = runK, pObj = objCtx;
-    InfoMap **outer = jb_alloc(sizeof(InfoMap *) * (ns + pN + 1)); int no = 0;
-    for (int i = 1; i < ns; i++) outer[no++] = sc[i];
-    for (int i = 0; i < pN; i++) outer[no++] = pSc[i];
-    lamSc = outer; lamN = no; curFn = f; runK = -1; objCtx = 0;
+    Node *pFn = curFn; int pRun = runK, pObj = objCtx;
+    LamCtx L; memset(&L, 0, sizeof L); L.f = f; L.caps = im_new(); L.parent = LAM;
+    L.outer = jb_alloc(sizeof(InfoMap *) * (ns + 1)); for (int i = 1; i < ns; i++) L.outer[L.nouter++] = sc[i];   /* 바깥 범위 (파일 변수 sc[0] 은 빼고 — 원래 함께 씀) */
+    f->ncap = 0;
+    LamCtx *pL = LAM; LAM = &L;
+    curLine = f->line;
+    for (int q = 0; q < f->nref; q++) {   /* ref(이름): 바깥 (run · 함수) 의 변수여야 함 */
+        if (im_get(fs, f->refN[q])) E(e, "ref(%s): 매개변수는 ref 로 붙잡지 않습니다", f->refN[q]);
+        if (!lamCap(&L, f->refN[q])) {
+            if (ns > 0 && im_get(sc[0], f->refN[q])) E(e, "ref(%s): 파일 변수 (맨 위 var) 는 원래 함께 씀 — ref 가 필요 없습니다", f->refN[q]);
+            E(e, "ref(%s): 바깥 (run · 함수) 에 그런 변수가 없습니다", f->refN[q]);
+        }
+    }
+    curFn = f; runK = -1; objCtx = 0;
     InfoMap *sc2[2] = {sc[0], fs};
     body(&f->body, sc2, 2, NULL, 0);
-    lamSc = pSc; lamN = pN; curFn = pFn; runK = pRun; objCtx = pObj;
-    free(outer);
+    LAM = pL; curFn = pFn; runK = pRun; objCtx = pObj;
+    free(L.outer);
     fnRefNode(e, M, f);
 }
 void jb_check(Module *mod) {

@@ -28,7 +28,7 @@ extern volatile long RT_FRAME;       /* 화면 프레임 번호 (fN) */
 typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; } Tk;   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (0.10.1 · jaw.breakRun · freezeRun · reviveRun) */
 static inline int tk_dead(const Tk *t) { for (; t; t = t->up) if (t->dead) return 1; return 0; }
 static inline int tk_paused(const Tk *t) { for (; t; t = t->up) if (t->paused) return 1; return 0; }
-typedef struct Slot { const char *name; int ty; int dims[2]; Value v; } Slot;
+typedef struct Slot { const char *name; int ty; int dims[2]; Value v; int pins, orphan; } Slot;   /* pins = (0.10.1) ref 로 이 칸을 붙잡은 클로저 수 · orphan = 환경은 놓였고 클로저만 이 칸을 가짐 */
 typedef struct Dc { int n; } Dc;
 typedef struct Env {
     struct Env *p;

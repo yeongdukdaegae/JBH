@@ -647,10 +647,22 @@ static Node *lambdaExpr(void) {
     Tok *t = &S->toks[S->p++]; opx("(");
     Node *f = N(N_FUNC, t->line); f->name = "";
     funcParams(f);
+#define REFCL (T()->t == T_ID && !strcmp(T()->v, "ref") && TK(1)->t == T_OP && !strcmp(TK(1)->v, "("))
     if (T()->t == T_TYPE) { f->retTy = tyOf(S->toks[S->p++].v); if (f->retTy == TY_MATRIX) mDims(f->retDims, 0); }
     else if (isFnTy()) f->tyName = fnTyText();
-    else if (T()->t == T_ID) f->tyName = S->toks[S->p++].v;
-    if (!isOp("{")) E("익명 함수는 func(형식 이름, …) 돌려주는형식 { … } 로 씁니다 (현재: %s)", desc(T()));
+    else if (T()->t == T_ID && !REFCL) f->tyName = S->toks[S->p++].v;
+    if (REFCL) {   /* (0.10.1) ref(a, b) — 바깥 변수를 함께 씀 (붙잡은 쪽에서 바꾸면 바깥도 바뀜) */
+        S->p += 2;
+        for (;;) {
+            if (T()->t != T_ID) E("ref( ) 안에는 바깥 변수 이름을 씁니다 (예: ref(count))");
+            for (int q = 0; q < f->nref; q++) if (!strcmp(f->refN[q], T()->v)) E("ref 에 '%s' 이(가) 두 번 있습니다", T()->v);
+            f->refN = jb_realloc(f->refN, sizeof(char *) * (f->nref + 1)); f->refN[f->nref++] = T()->v; S->p++;
+            if (isOp(",")) { S->p++; continue; }
+            opx(")"); break;
+        }
+    }
+#undef REFCL
+    if (!isOp("{")) E("익명 함수는 func(형식 이름, …) 돌려주는형식 [ref(바깥 변수, …)] { … } 로 씁니다 (현재: %s)", desc(T()));
     f->body = block();
     Node *n = N(N_LAMBDA, t->line); n->a = f;
     return n;
