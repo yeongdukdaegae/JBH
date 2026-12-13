@@ -568,3 +568,5 @@ optix	clearLights	builtin	()	clearLights();	optix · remove all lights
 optix	setRayTrace	builtin	(bit)	setRayTrace(true);	optix · shadow rays on / off
 optix	setPixeLight	builtin	(bit)	setPixeLight(true);	optix · per-pixel light on / off
 optix	setRealTransp	builtin	("id", bit)	setRealTransp("id", true);	opx · realistic transparency (absorption · refraction · scattering) on / off
+optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · realistic transparency see-through rate (0 ~ 1)
+optix	setObjMetal	builtin	("id", rate, colour)	setObjMetal("id", 0.9, "#e8b860");	opx · metal (reflect rate · colour)

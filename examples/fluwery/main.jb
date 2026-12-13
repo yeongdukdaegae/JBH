@@ -33,6 +33,7 @@ func fill(int k, int m){   // 물통을 다시 채움 (같은 id 로 다시 = �
     if [k == 3]{ jook.setObjMaterialAs("pool", "mercury"); }
     fl.setMode("pool", mname(m));
     opx.setRealTransp("pool", k != 3);   // 물 · 꿀 = 유리처럼 투명 (두께 · 굴절 · 반사) · 수은은 금속
+    if [k == 2]{ opx.setRealTransRate(0.12); } else { opx.setRealTransRate(1.0); }   // 꿀은 덜 비침
 }
 func drop(int n){   // n 번째 물건 (8 개를 돌려 씀 · 같은 칸의 옛 물건은 지움)
     var string call id = "t" + (n % 8);

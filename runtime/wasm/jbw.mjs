@@ -410,7 +410,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     const FST = '#version 300 es\nprecision highp float; in vec4 vC; in vec4 vN; in vec4 vB; in float vZ; in float vS; uniform highp sampler2D uSD; out vec4 o;\n'
       + 'void main() { float d = texelFetch(uSD, ivec2(gl_FragCoord.xy), 0).r; if (gl_FragCoord.z > d + 1e-6) discard; o = vec4(vS > 0.0 ? -vZ : vZ, vS > 0.0 ? 1.0 : -1.0, 0.0, 0.0); }\n';
     const VSQ = '#version 300 es\nlayout(location=0) in vec2 aQ; void main() { gl_Position = vec4(aQ, 0.0, 1.0); }\n';
-    const FSC = '#version 300 es\nprecision highp float; uniform sampler2D uSC, uTH, uFN, uFC, uFB; uniform highp sampler2D uSD; uniform vec2 uVp, uAB; uniform float uF; out vec4 o;\n'
+    const FSC = '#version 300 es\nprecision highp float; uniform sampler2D uSC, uTH, uFN, uFC, uFB; uniform highp sampler2D uSD; uniform vec2 uVp, uAB; uniform float uF, uTr; out vec4 o;\n'
       + 'float lz(float d) { return uAB.y / ((2.0 * d - 1.0) - uAB.x); }\n'
       + 'void main() { vec2 px = gl_FragCoord.xy, uv = px / uVp; float dS = texture(uSD, uv).r; gl_FragDepth = dS; vec4 sc = texture(uSC, uv); vec4 fn = texture(uFN, uv); float z0 = fn.z, zs = lz(dS);\n'
       + ' if (z0 <= 0.0 || z0 > zs * 1.0001) { if (sc.a <= 0.0) discard; o = sc; return; }\n'
@@ -421,12 +421,12 @@ function makeGfx(io, memOf, cstr, alloc) {
       + ' vec4 S = texture(uFC, uv), B = texture(uFB, uv); float sg = fn.w, a0 = B.a; float Fv = a0 < 0.999 ? max(0.0, (S.a - a0) / (1.0 - a0)) : 0.0, F = min(1.0, max(Fv, sch));\n'
       + ' float sh = 0.33 * min(th, 0.3 / max(sg, 1e-3)) * uF / z0; vec2 off = clamp(n.xy * sh, vec2(-48.0), vec2(48.0)); vec2 su = (px + off) / uVp; vec4 bg = sc;\n'
       + ' if (su.x >= 0.0 && su.y >= 0.0 && su.x <= 1.0 && su.y <= 1.0 && lz(texture(uSD, su).r) > z0) bg = texture(uSC, su);\n'
-      + ' float sa = sg * 0.125, T = exp(-sa * th), mx = max(B.r, max(B.g, B.b)); vec3 h = mx > 1e-4 ? B.rgb / mx : vec3(1.0); vec3 Tc = exp(-sa * th * (0.4 + 1.2 * (1.0 - h))); vec3 R = min(vec3(1.0), S.rgb * 0.75 + 0.25);\n'
-      + ' float oa = (1.0 - F) * (bg.a * T + (1.0 - T) * 0.15) + F; o = vec4(min(vec3(oa), (1.0 - F) * (bg.rgb * Tc + B.rgb * (1.0 - T) * 0.15) + F * R), oa); }\n';
+      + ' float tr = max(uTr, 0.02), sk = 0.15 + 0.85 * (1.0 - tr), sa = sg * 0.125 / tr, T = exp(-sa * th), mx = max(B.r, max(B.g, B.b)); vec3 h = mx > 1e-4 ? B.rgb / mx : vec3(1.0); vec3 Tc = exp(-sa * th * (0.4 + 1.2 * (1.0 - h))); vec3 R = min(vec3(1.0), S.rgb * 0.75 + 0.25);\n'
+      + ' float oa = (1.0 - F) * (bg.a * T + (1.0 - T) * sk) + F; o = vec4(min(vec3(oa), (1.0 - F) * (bg.rgb * Tc + B.rgb * (1.0 - T) * sk) + F * R), oa); }\n';
     rt.pf = mk(VS, FSF); rt.pt = mk(VS, FST); rt.pc = mk(VSQ, FSC);
     if (!rt.pf || !rt.pt || !rt.pc) return 0;
     rt.uf = { vp: gl.getUniformLocation(rt.pf, 'uVp'), pj: gl.getUniformLocation(rt.pf, 'uPj') }; rt.ut = { vp: gl.getUniformLocation(rt.pt, 'uVp'), pj: gl.getUniformLocation(rt.pt, 'uPj') };
-    rt.uc = {}; for (const n of ['uVp', 'uAB', 'uF']) rt.uc[n] = gl.getUniformLocation(rt.pc, n);
+    rt.uc = {}; for (const n of ['uVp', 'uAB', 'uF', 'uTr']) rt.uc[n] = gl.getUniformLocation(rt.pc, n);
     gl.useProgram(rt.pt); gl.uniform1i(gl.getUniformLocation(rt.pt, 'uSD'), 4);
     gl.useProgram(rt.pc); ['uSC', 'uSD', 'uTH', 'uFN', 'uFC', 'uFB'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(rt.pc, n), 4 + i)); gl.useProgram(prog);
     rt.vb = gl.createBuffer(); rt.vao = gl.createVertexArray(); gl.bindVertexArray(rt.vao); gl.bindBuffer(gl.ARRAY_BUFFER, rt.vb);
@@ -453,7 +453,7 @@ function makeGfx(io, memOf, cstr, alloc) {
   }
   function g3RtFront(vp, nf, nb, up) {   // 1 = 이 프레임은 투명체를 따로 (장면 판에 그리기 시작)
     flush(); if (!rtInit()) return 0;
-    const F = new Float32Array(memOf().buffer, up, 64), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; if (!rtSize(w, h)) return 0;
+    const F = new Float32Array(memOf().buffer, up, 80), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; if (!rtSize(w, h)) return 0;
     gl.bindVertexArray(rt.vao); gl.bindBuffer(gl.ARRAY_BUFFER, rt.vb); gl.bufferData(gl.ARRAY_BUFFER, u8().subarray(vp, vp + (nf + nb) * 40), gl.STREAM_DRAW);
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbF); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]); gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);
@@ -462,7 +462,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbS); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, rt.t.FN); gl.activeTexture(gl.TEXTURE0);
-    rt.active = true; rt.nf = nf; rt.nb = nb; rt.F = F.slice(0, 4); return 1;
+    rt.active = true; rt.nf = nf; rt.nb = nb; rt.F = F.slice(0, 4); rt.tr = F[76]; return 1;
   }
   function g3RtComp() {   // 두께 → 화면에 합성 (깊이도 장면 깊이로)
     const w = rt.w, h = rt.h, F = rt.F;
@@ -472,7 +472,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
     ['SC', 'SD', 'TH', 'FN', 'FC', 'FB'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE4 + i); gl.bindTexture(gl.TEXTURE_2D, rt.t[k]); }); gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
-    gl.useProgram(rt.pc); gl.uniform2f(rt.uc.uVp, w, h); gl.uniform2f(rt.uc.uAB, F[2], F[3]); gl.uniform1f(rt.uc.uF, rt.f3); gl.bindVertexArray(rt.qvao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.useProgram(rt.pc); gl.uniform2f(rt.uc.uVp, w, h); gl.uniform2f(rt.uc.uAB, F[2], F[3]); gl.uniform1f(rt.uc.uF, rt.f3); gl.uniform1f(rt.uc.uTr, rt.tr > 0 || rt.tr === 0 ? rt.tr : 1); gl.bindVertexArray(rt.qvao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (let i = 4; i < 10; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, rt.t.FN); gl.activeTexture(gl.TEXTURE0);
     rt.active = false;
