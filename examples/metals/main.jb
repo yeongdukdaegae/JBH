@@ -5,7 +5,7 @@ Use GLManager call glm;
 // 여러 색의 금속 — 금 · 은 · 구리 · 황동 · 크롬 · 로즈골드 · 티타늄 · 코발트
 // 공은 각 금속 · 아래 판은 같은 금속 거울 · 가운데 유령 공 = opx.setObjBlend (색을 더해 섞음 · 뒤가 비침)
 // 몇 초마다 공 위에서 불꽃 (opx.setSpark) 이 튀며 둘레 금속을 비춤 · 하나는 방향 [0, -1, 0] · 원뿔 70° (아래로 내리쬐는 빛)
-// 빈 곳 끌기 = 돌려 보기 · Space = 불꽃 · R = 처음대로
+// 빈 곳 끌기 = 돌려 보기 · Space = 불꽃 · 방향키 = 렌즈 옮기기 (Shift + ↑ ↓ = 앞뒤) · R = 처음대로
 
 func float px(int i){ returnVal(-1.05 + (i % 4) * 0.7); }
 func float pz(int i){ returnVal(-0.35 + (i / 4) * 0.7); }
@@ -47,17 +47,22 @@ run{
     oje.setSphere([1.55, 0.12, 0.4], [0.12, 0.12, 0.12], "neonOrb", "#5dff7a");
     opx.setObjGlow("neonOrb", 0, true);
 
-    // 투명한 유리구슬 (opx.setRealTransp) — 앞쪽 가운데 · 뒤의 금속판이 굴절되어 비치고 겉면은 하늘 · 조명을 비춤
-    oje.setSphere([0, 0.2, 0.95], [0.4, 0.4, 0.4], "glass", "#e6f4ff");
-    oje.setObjAlpha("glass", 70);
-    opx.setRealTransp("glass", true);
+    // 유리 볼록렌즈 (oje.setLathe 로 옆모양을 돌려 만든 3D 렌즈 + opx.setRealTransp) — 카메라 쪽을 보고 서 있음 · 뒤의 금속판이 굴절되어 비침 · 방향키로 옮김
+    oje.setLathe([0, 0.45, 0.9], [0.55, 0.55, 0.55], "lens", [[0, -0.1], [0.05, -0.099], [0.1, -0.0961], [0.15, -0.0913], [0.2, -0.0845], [0.25, -0.0757], [0.3, -0.0649], [0.35, -0.052], [0.4, -0.0369], [0.45, -0.0196], [0.5, 0], [0.45, 0.0196], [0.4, 0.0369], [0.35, 0.052], [0.3, 0.0649], [0.25, 0.0757], [0.2, 0.0845], [0.15, 0.0913], [0.1, 0.0961], [0.05, 0.099], [0, 0.1]], 64, "#e6f4ff");
+    oje.setRotation("lens", [90, 0, 0]);   // 렌즈 축 (y) 을 카메라 쪽 (z) 으로
+    oje.setSmooth("lens", 0);
+    oje.setObjAlpha("lens", 70);
+    opx.setRealTransp("lens", true);
+    var float call lx = 0;
+    var float call ly = 0.45;
+    var float call lz = 0.9;
 
     // 조명: 위 왼쪽 등 (반짝임)
     oje.setShape([-0.8, 1.6, 0.9], [0.05, 0.05, 0.05], "lamp", "icosphere", 2, "#fff1d6");
     oje.setLight("lamp", 1, "#fff1d6");
     opx.setLight([-0.8, 1.6, 0.9], 0.45, "#fff1d6");
 
-    oje.setText([0, 0], "빈 곳 끌기 = 돌려 보기 · Space = 불꽃 · R = 처음대로", "help", 16, false, "#c8c8c8");
+    oje.setText([0, 0], "빈 곳 끌기 = 돌려 보기 · Space = 불꽃 · 방향키 = 렌즈 (Shift + ↑↓ 앞뒤) · R = 처음대로", "help", 16, false, "#c8c8c8");
     oje.setTextNudge("help", "top left");
     oje.setObjPos("help", [-oje.displayX / 2 + 20, oje.displayY / 2 - 14]);
     oje.setCamera([0, 1.35, 2.1], [0, 0.15, 0]);
@@ -74,7 +79,18 @@ run{
         oje.setModelPos("ghost", [0.9 * sin(t * 0.6), 0.75 + 0.12 * sin(t * 1.7), 0.35 * cos(t * 0.6)]);
         var bit call fire = t - last > 2.2;
         if [cool == 0 && jaw.isKeyInput("space")]{ fire = true; cool = 10; }
-        if [cool == 0 && jaw.isKeyInput("r")]{ oje.setCamera([0, 1.35, 2.1], [0, 0.15, 0]); cool = 15; }
+        if [cool == 0 && jaw.isKeyInput("r")]{ oje.setCamera([0, 1.35, 2.1], [0, 0.15, 0]); lx = 0; ly = 0.45; lz = 0.9; cool = 15; }
+        // 렌즈 옮기기: ← → = 좌우 · ↑ ↓ = 위아래 · Shift + ↑ ↓ = 앞뒤
+        if [jaw.isKeyInput("left")]{ lx = lx - 0.01; }
+        if [jaw.isKeyInput("right")]{ lx = lx + 0.01; }
+        if [jaw.isKeyInput("shift")]{
+            if [jaw.isKeyInput("up")]{ lz = lz - 0.01; }
+            if [jaw.isKeyInput("down")]{ lz = lz + 0.01; }
+        } else {
+            if [jaw.isKeyInput("up")]{ ly = ly + 0.01; }
+            if [jaw.isKeyInput("down")]{ ly = max(0.12, ly - 0.01); }
+        }
+        oje.setModelPos("lens", [lx, ly, lz]);
         if [fire]{
             last = t;
             var int call j = k % 8;
