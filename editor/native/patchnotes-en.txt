@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Spheres (oje.setSphere) use smooth shading by default · the low-detail spheres used at a distance are denser (faces showed as stripes)
 · optix lights now reflect on realistic transparent surfaces — up to 8 nearby lights as sharp glints on every ripple (software · GL · HTML)
 · Realistic transparency surface reflection: follows the reflected direction through the on-screen scene (screen-space reflection), else sky · ground · horizon light + sun glint — software · GL · HTML
 · opx.setRealTransRate(0 ~ 1): how see-through realistic transparency is (less for honey · 0.12 in the water example) · opx.setObjMetal("id", rate, colour): metal reflecting the surroundings + glint

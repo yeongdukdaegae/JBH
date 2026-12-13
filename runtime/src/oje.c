@@ -43,6 +43,11 @@ Model3 *m3_sphere(int seg) {
         if (i < seg - 1) mbTri(&b, P, a, c, c + 1, t1);   /* 남극 줄은 c · c+1 이 한 점 */
         if (i) mbTri(&b, P, a, c + 1, a + 1, t2);          /* 북극 줄은 a · a+1 이 한 점 */
     }
+    for (int pi = 0; pi < m->np; pi++) {   /* (0.10.2 · 사용자: 「저 구 세세하게」) 부드러운 음영용 꼭짓점 법선 = 중심에서 꼭짓점 방향 */
+        Part3 *pt = &m->p[pi]; if (!pt->ntri || pt->nrm) continue; pt->nrm = jb_alloc(sizeof(float) * 9 * pt->ntri);
+        for (int t = 0; t < pt->ntri; t++) for (int k = 0; k < 3; k++) { const double *v = m->v[pt->t[t][k]]; double l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (l < 1e-12) l = 1;
+            for (int q = 0; q < 3; q++) pt->nrm[t][k * 3 + q] = (float)(v[q] / l); }
+    }
     return m;
 }
 /* 패널 — XY 위에 선 얇은 판 (앞 = +Z · 뒤 = -Z · 양쪽 다 보임) · 한 변 1 · 부분 1 앞면 · 2 뒷면 · 그림은 어느 쪽에서 봐도 바로 (위 = +Y)

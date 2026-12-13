@@ -3939,7 +3939,7 @@ static void render3dIn(DrawList *dl) {
         if (sf) md = softMesh(md, sf);
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z};
         if (!sf && md->np == 1 && md->name && !strcmp(md->name, "sphere") && md->nv > 7 * 13) {   /* 작게 보이는 공은 낮은 해상도 공으로 (LOD) — 작은 공 20개가 매 프레임 삼각형 2만 개였음 */
-            static Model3 *LODS[3]; static const int SEG[3] = {6, 8, 11};
+            static Model3 *LODS[3]; static const int SEG[3] = {7, 10, 13};
             double d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}, z = dot3(d, C3F), R = 0.5 * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])));
             double px = z > NEAR3 ? R * C3f / z : 1e9;   /* 화면 반지름 (화소) */
             int L = px < 8 ? 0 : px < 20 ? 1 : px < 45 ? 2 : -1;
