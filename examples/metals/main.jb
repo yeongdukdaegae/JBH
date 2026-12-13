@@ -47,6 +47,11 @@ run{
     oje.setSphere([1.55, 0.12, 0.4], [0.12, 0.12, 0.12], "neonOrb", "#5dff7a");
     opx.setObjGlow("neonOrb", 0, true);
 
+    // 투명한 유리구슬 (opx.setRealTransp) — 앞쪽 가운데 · 뒤의 금속판이 굴절되어 비치고 겉면은 하늘 · 조명을 비춤
+    oje.setSphere([0, 0.2, 0.95], [0.4, 0.4, 0.4], "glass", "#e6f4ff");
+    oje.setObjAlpha("glass", 70);
+    opx.setRealTransp("glass", true);
+
     // 조명: 위 왼쪽 등 (반짝임)
     oje.setShape([-0.8, 1.6, 0.9], [0.05, 0.05, 0.05], "lamp", "icosphere", 2, "#fff1d6");
     oje.setLight("lamp", 1, "#fff1d6");
