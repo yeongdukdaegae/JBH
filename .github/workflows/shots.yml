@@ -79,6 +79,10 @@ jobs:
             [IO.File]::WriteAllText("$PWD\P\codes\w$k.jb", "use jawbreaker call jaw;`nrun{`n$vs    print(`"w$k`");`n}`n") }
           [IO.File]::WriteAllText("$PWD\P\codes\hub.jb", "use jawbreaker call jaw;`nrun{`n$ws}`n")
           Add-Content "$PWD\P\main.jb" "`nrun{`n    jaw.setup(`"codes/hub.jb`");`n}`n"
+          # (0.10.2 · 사용자: 줄이 상자를 지나가고 얽힘) 엇갈리는 줄: room → w5 w6 w7 v2 v3 boss · main → room
+          $rs = ''; foreach ($f in @('w5', 'w6', 'w7', 'v2', 'v3', 'boss')) { $rs += "    setup(`"codes/$f.jb`");`n" }
+          [IO.File]::WriteAllText("$PWD\P\codes\room.jb", "use jawbreaker call jaw;`nrun{`n$rs}`n")
+          Add-Content "$PWD\P\main.jb" "`nrun{`n    jaw.setup(`"codes/room.jb`");`n}`n"
           Copy-Item examples\fingers\main.jb P\fingers-rig.jb   # ModelList 손가락 리깅 그림 (0.9.8 · 함수로 만든 예제를 그대로 · func 펼치기)
           [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`nemulator`nstyler`nmodellist`nlayercake`n")
           # (0.10.1) 메모리 시험: 200 줄 프로젝트에서 편집 · 자동완성 · 저장 · 설명서 탭 300 번 → 25 번마다 메모리 · GDI · 핸들 (늘기만 하면 누수)

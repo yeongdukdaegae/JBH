@@ -513,22 +513,44 @@ static void placeProject(int W) {   /* 0.9.5a (사용자): main 을 가운데에
                   if (abs(xx - bx) != r && abs(yy - by) != r) continue; int used = 0; for (int q = 0; q < k; q++) if (gx[q] == xx && gy[q] == yy) { used = 1; break; } if (used) continue;
                   double ddx = (xx - tx) * cw / (double)chh, ddy = yy - ty, dd = ddx * ddx + ddy * ddy; if (dd < bd) { bd = dd; fx = xx; fy = yy; } }
           gx[k] = fx; gy[k] = fy; PX[i] = fx; PY[i] = fy; PS[i] = 1; N[i].x = fx * cw - bw / 2; N[i].y = fy * chh - bh / 2; }
-      /* (0.10.1 · 사용자: 멀리 떨어진 상자로 화면을 가로지르는 긴 줄) 다듬기: 부모만이 아니라 이어진 모든 상자 (부르기 · setup · 변수 …) 와의 거리 합이 줄면
-         그 이웃들 가운데에 가장 가까운 빈 칸으로 옮김 — 몇 번 되풀이 · main 은 그대로 */
-      for (int it = 0; it < 6; it++) { int moved = 0;
+      /* (0.10.1 · 사용자: 멀리 떨어진 상자로 화면을 가로지르는 긴 줄) 다듬기 → (0.10.2 · 사용자: 줄이 다른 상자를 지나가고 서로 얽힘)
+         상자마다 이어진 줄의 값 = 길이 + 지나가는 다른 상자 × 2.5 + 다른 줄과 엇갈림 × 1.2 — 더 작은 빈 칸이 있으면 옮김 (몇 번 되풀이 · main 은 그대로) */
+      { static int UA[MAXR], UB[MAXR]; int nu = 0;   /* 겹친 줄 (부르기 · setup · 변수 …) 은 한 번만 */
+        for (int e = 0; e < NE; e++) { int a = E[e].a, b = E[e].b; if (a == b || a < 0 || b < 0 || !PS[a] || !PS[b]) continue; if (a > b) { int t = a; a = b; b = t; }
+            int dup = 0; for (int q = 0; q < nu; q++) if (UA[q] == a && UB[q] == b) { dup = 1; break; } if (!dup && nu < MAXR) { UA[nu] = a; UB[nu] = b; nu++; } }
+        static short OCC[160][160]; for (int yy = 0; yy < 160; yy++) for (int xx = 0; xx < 160; xx++) OCC[yy][xx] = -1;
+        #define OCCAT(X, Y) ((X) + 80 >= 0 && (X) + 80 < 160 && (Y) + 80 >= 0 && (Y) + 80 < 160 ? OCC[(Y) + 80][(X) + 80] : -1)
+        for (int k = 0; k < nk; k++) { int i = ord[k]; if (PX[i] + 80 >= 0 && PX[i] + 80 < 160 && PY[i] + 80 >= 0 && PY[i] + 80 < 160) OCC[PY[i] + 80][PX[i] + 80] = (short)i; }
+        double sxk = (double)cw / chh, hx = bw * 0.5 / cw + 0.04, hy = bh * 0.5 / chh + 0.04;   /* 상자 반 너비 · 높이 (칸 단위) */
+        for (int it = 0; it < 10; it++) { int moved = 0;
           for (int k = 0; k < nk; k++) { int i = ord[k]; if (i == ctr) continue; double sx = 0, sy = 0; int nn = 0;
-              for (int e = 0; e < NE; e++) { int o = E[e].a == i ? E[e].b : E[e].b == i ? E[e].a : -1; if (o < 0 || o == i || !PS[o]) continue; sx += PX[o]; sy += PY[o]; nn++; }
-              if (!nn) continue;
-              double tx = sx / nn, ty = sy / nn;
-              #define EDGESUM(X, Y) ({ double t_ = 0; for (int e = 0; e < NE; e++) { int o = E[e].a == i ? E[e].b : E[e].b == i ? E[e].a : -1; if (o < 0 || o == i || !PS[o]) continue; double ddx = ((X) - PX[o]) * (double)cw / chh, ddy = (Y) - PY[o]; t_ += sqrt(ddx * ddx + ddy * ddy); } t_; })
-              double cur = EDGESUM(PX[i], PY[i]);
-              int bx = (int)floor(tx + 0.5), by = (int)floor(ty + 0.5), fx = PX[i], fy = PY[i]; double best = cur - 0.5;
-              for (int r = 0; r < 12; r++) for (int yy = by - r; yy <= by + r; yy++) for (int xx = bx - r; xx <= bx + r; xx++) {
-                  if (abs(xx - bx) != r && abs(yy - by) != r) continue; int used = 0; for (int q = 0; q < nk; q++) if (gx[q] == xx && gy[q] == yy) { used = 1; break; } if (used) continue;
-                  double c = EDGESUM(xx, yy); if (c < best) { best = c; fx = xx; fy = yy; } }
-              #undef EDGESUM
-              if (fx != PX[i] || fy != PY[i]) { gx[k] = fx; gy[k] = fy; PX[i] = fx; PY[i] = fy; moved++; } }
+            for (int q = 0; q < nu; q++) { int o = UA[q] == i ? UB[q] : UB[q] == i ? UA[q] : -1; if (o < 0) continue; sx += PX[o]; sy += PY[o]; nn++; }
+            if (!nn) continue;
+            double cost[1]; int fx = PX[i], fy = PY[i]; double best = 1e18;
+            for (int pass = 0; pass < 2; pass++) {
+              int bx = pass ? (int)floor(sx / nn + 0.5) : PX[i], by = pass ? (int)floor(sy / nn + 0.5) : PY[i];
+              for (int r = 0; r < (pass ? 6 : 3); r++) for (int yy = by - r; yy <= by + r; yy++) for (int xx = bx - r; xx <= bx + r; xx++) {
+                if (abs(xx - bx) != r && abs(yy - by) != r) continue;
+                int oc = OCCAT(xx, yy); if (oc >= 0 && oc != i) continue; if (xx + 80 < 0 || xx + 80 >= 160 || yy + 80 < 0 || yy + 80 >= 160) continue;
+                double c = 0;
+                for (int q = 0; q < nu; q++) { int o = UA[q] == i ? UB[q] : UB[q] == i ? UA[q] : -1; if (o < 0) continue;
+                    double ax = xx, ay = yy, ox = PX[o], oy = PY[o], ddx = (ax - ox) * sxk, ddy = ay - oy; c += sqrt(ddx * ddx + ddy * ddy);
+                    int x0 = (int)fmin(ax, ox), x1 = (int)fmax(ax, ox), y0 = (int)fmin(ay, oy), y1 = (int)fmax(ay, oy);   /* 지나가는 상자 */
+                    for (int cy_ = y0; cy_ <= y1; cy_++) for (int cx_ = x0; cx_ <= x1; cx_++) { int b = OCCAT(cx_, cy_); if (b < 0 || b == i || b == o) continue;
+                        double t0 = 0, t1 = 1, dxs = ox - ax, dys = oy - ay, p[4] = {-dxs, dxs, -dys, dys}, qv[4] = {ax - (cx_ - hx), (cx_ + hx) - ax, ay - (cy_ - hy), (cy_ + hy) - ay}; int hit = 1;
+                        for (int e = 0; e < 4 && hit; e++) { if (fabs(p[e]) < 1e-12) { if (qv[e] < 0) hit = 0; } else { double t = qv[e] / p[e]; if (p[e] < 0) { if (t > t0) t0 = t; } else { if (t < t1) t1 = t; } if (t0 > t1) hit = 0; } }
+                        if (hit) c += 2.5; }
+                    for (int w = 0; w < nu; w++) { int a2 = UA[w], b2 = UB[w]; if (a2 == i || b2 == i || a2 == o || b2 == o) continue;   /* 엇갈림 */
+                        double px1 = PX[a2], py1 = PY[a2], px2 = PX[b2], py2 = PY[b2];
+                        double d1 = (ox - ax) * (py1 - ay) - (oy - ay) * (px1 - ax), d2 = (ox - ax) * (py2 - ay) - (oy - ay) * (px2 - ax), d3 = (px2 - px1) * (ay - py1) - (py2 - py1) * (ax - px1), d4 = (px2 - px1) * (oy - py1) - (py2 - py1) * (ox - px1);
+                        if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) c += 1.2; } }
+                if (xx == PX[i] && yy == PY[i]) c -= 0.3;   /* 그대로 있기를 조금 더 좋아함 (흔들림 없게) */
+                if (c < best) { best = c; fx = xx; fy = yy; } } }
+            (void)cost;
+            if (fx != PX[i] || fy != PY[i]) { if (OCCAT(PX[i], PY[i]) == i) OCC[PY[i] + 80][PX[i] + 80] = -1; OCC[fy + 80][fx + 80] = (short)i; gx[k] = fx; gy[k] = fy; PX[i] = fx; PY[i] = fy; moved++; } }
           if (!moved) break; }
+        #undef OCCAT
+      }
       for (int k = 0; k < nk; k++) { int i = ord[k]; N[i].x = PX[i] * cw - bw / 2; N[i].y = PY[i] * chh - bh / 2; } }
     int minX = 0, maxX = 0, maxY = 0, any = 0;
     for (int i = 0; i < NN; i++) if (N[i].y > -50000) { if (!any || N[i].x < minX) minX = N[i].x; if (!any || N[i].x + bw > maxX) maxX = N[i].x + bw; if (!any || N[i].y + bh > maxY) maxY = N[i].y + bh; any = 1; }
