@@ -1,0 +1,11 @@
+{
+    "id": "discord",
+    "name": "Discord RPC",
+    "version": "1.0",
+    "author": "JawBreaker",
+    "description": "디스코드 상태 표시 (Rich Presence) — 편집 중인 파일 · 프로젝트를 디스코드 프로필의 활동에 보여 줌 · PC 의 디스코드 앱과 로컬 IPC 로만 (인터넷 · SDK 없음)",
+    "api": 2,
+    "jdhMin": "0.10.1",
+    "dll": "discord.dll",
+    "so": "discord.so"
+}
