@@ -454,7 +454,7 @@ static char *wideToUtf8(const wchar_t *src, DWORD *n) {
 static wchar_t *editText(void) { int L = GetWindowTextLengthW(hEdit); wchar_t *w = malloc((L + 1) * sizeof(wchar_t)); GetWindowTextW(hEdit, w, L + 1); return w; }
 
 /* ================= 색칠 (주석 · 문자열 · 키워드 · 형식 · 숫자) ================= */
-static const wchar_t *KW[] = {L"Use", L"use", L"Lib", L"call", L"var", L"public", L"if", L"else", L"loop", L"while", L"run", L"func", L"true", L"false", L"as", L"obj", L"cam", L"spk", L"to", L"for", L"parent", L"id", L"Type", NULL};
+static const wchar_t *KW[] = {L"Use", L"use", L"Lib", L"call", L"var", L"public", L"private", L"if", L"else", L"loop", L"while", L"run", L"func", L"true", L"false", L"as", L"obj", L"cam", L"spk", L"to", L"for", L"parent", L"id", L"Type", NULL};
 static const wchar_t *TY[] = {L"int", L"float", L"double", L"string", L"bit", L"matrix", L"list", L"compound", L"data", NULL};
 enum { C_TEXT, C_KW, C_TYPE, C_STR, C_NUM, C_COM, C_N };
 /* 웹 판 #hl 의 색: 키워드 분홍 (굵게) · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석 흐린 보라 (기울임) */

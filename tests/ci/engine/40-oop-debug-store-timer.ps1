@@ -21,6 +21,11 @@ dist\bin\jdh.exe new project CloGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\closure-main.jb CloGame\main.jb -Force
 $cl = cmd /c "dist\bin\jdh.exe run CloGame < NUL 2>&1"; $cl
 foreach ($e in @('v1 11', 'v2 hi kim', 'r1 3 count=3', 'r2 11', 'n1 10', 'm1 3 1', 'l1 600')) { if ($cl -notcontains $e) { Write-Host "✖ 없음 (클로저): $e"; $bad++ } }
+# (0.10.1) var private — run 안에서만 · obj.id 로 못 읽음 · 일반 변수는 그대로
+dist\bin\jdh.exe new project PrivGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\privvar-main.jb PrivGame\main.jb -Force; Copy-Item tests\fixtures\privvar-bot.jb PrivGame\privvar-bot.jb -Force
+$pv = cmd /c "dist\bin\jdh.exe run PrivGame < NUL 2>&1"; $pv
+foreach ($e in @('pv secret 43', 'pv hp 7 me main')) { if ($pv -notcontains $e) { Write-Host "✖ 없음 (private): $e"; $bad++ } }
 # 디버거 (jdh run --debug): 표준 입력으로 중단점 · 명령 → 멈춘 자리 · 변수 (웹 판 디버거와 같은 차례 — 중단점 → 다음 줄 → 들어가기 → 나가기 → 계속)
 dist\bin\jdh.exe new project DbgGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\dbg-main.jb DbgGame\main.jb -Force; Copy-Item tests\fixtures\dbg-lib.jbl DbgGame\lib\dg.jbl -Force

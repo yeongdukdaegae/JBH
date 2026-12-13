@@ -477,6 +477,12 @@ jobs:
           jdh new project CloGame && cp tests/fixtures/closure-main.jb CloGame/main.jb
           (cd CloGame && timeout 120 jawbreaker . < /dev/null 2>&1) | tee clo.txt
           for e in 'v1 11' 'v2 hi kim' 'r1 3 count=3' 'r2 11' 'n1 10' 'm1 3 1' 'l1 600'; do grep -qxF "$e" clo.txt || { echo "✖ 클로저: $e"; exit 1; }; done
+      - name: (0.10.1) var private — run 안에서만 · obj.id 로 못 읽음
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PrivGame && cp tests/fixtures/privvar-main.jb PrivGame/main.jb && cp tests/fixtures/privvar-bot.jb PrivGame/
+          (cd PrivGame && timeout 120 jawbreaker . < /dev/null 2>&1) | tee pv.txt
+          for e in 'pv secret 43' 'pv hp 7 me main'; do grep -qxF "$e" pv.txt || { echo "✖ private: $e"; exit 1; }; done
       - name: (0.10.1) 상호 운용 — Use c · Use cpp · Use python (리눅스 · Windows 시험과 같은 줄)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

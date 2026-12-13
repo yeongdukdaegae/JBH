@@ -1,0 +1,11 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// privvar-main.jb 의 오브젝트 t 에 귀속 — secret 은 private (obj.t.secret 은 검사 오류)
+run{
+    dis.BelongObj("t");
+    var int call hp = 7;
+    var private int call secret = 42;
+    secret = secret + 1;
+    print("pv secret " + secret);
+    loop{ jaw.wait(50); }
+}

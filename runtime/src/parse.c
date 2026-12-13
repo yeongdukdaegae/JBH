@@ -447,9 +447,11 @@ static char *fnTyText(void) {
     return b;
 }
 static Node *varDecl(int atTop) {
-    Tok *t = &S->toks[S->p++]; int pub = 0;
+    Tok *t = &S->toks[S->p++]; int pub = 0, priv = 0;
     if (isKw("public")) { if (!atTop) E("public 변수는 파일 최상위에서만 선언할 수 있습니다 (run{ } · func 밖)"); S->p++; pub = 1; }
-    Node *n = N(N_VAR, t->line); n->pub = pub;
+    else if (LW("private") && (TK(1)->t == T_TYPE || (TK(1)->t == T_ID && TK(2)->t == T_KW && !strcmp(TK(2)->v, "call")) || (TK(1)->t == T_KW && !strcmp(TK(1)->v, "func")))) {   /* (0.10.1) var private 형식 call 이름 */
+        if (atTop) E("private 변수는 run{ } 안에서만 선언할 수 있습니다 (파일 최상위 · func 안에서는 못 씀)"); S->p++; priv = 1; }
+    Node *n = N(N_VAR, t->line); n->pub = pub; n->priv = priv;
     if (isFnTy()) { n->tyName = fnTyText(); n->ty = TY_NONE; }   /* (0.10.1) var func(int) int call f = dbl; */
     else if (T()->t == T_ID && TK(1)->t == T_KW && !strcmp(TK(1)->v, "call")) { n->tyName = T()->v; n->ty = TY_NONE; S->p++; }   /* (0.10.1) var 타입이름 call 이름; */
     else if (T()->t != T_TYPE) E("변수 형식(int, float, string, bit, matrix, list, compound · Type 으로 만든 타입)이 필요합니다 (현재: %s)", desc(T()));

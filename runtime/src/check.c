@@ -1537,6 +1537,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
     case N_USE: case N_LIB: return;
     case N_VAR: {
         if (s->tyName && !s->ty) E(s, "타입 '%s' 이(가) 없습니다 (Type %s{ … } 로 만듭니다)", s->tyName, s->tyName);
+        if (s->priv && (M->isLib || runK < 0 || curFn)) E(s, "private 변수 '%s' 은(는) run{ } 안에서만 선언할 수 있습니다 (func · 익명 함수 · 라이브러리 안에서는 못 씀)", s->name);
         InfoMap *cur = sc[ns - 1];
         Info *old_ = im_get(cur, s->name);
         if (old_ && !(old_->inh && ns == 1)) E(s, "'%s' 은(는) 이미 같은 범위에 선언되어 있습니다", s->name);
@@ -2131,7 +2132,7 @@ void jb_build(void) {
             for (int q = 0; q < a->ast.n; q++) { Node *s = a->ast.v[q]; if (s->k == N_VAR && !s->pub) { ov = jb_realloc(ov, sizeof(OV) * (nov + 1)); ov[nov].s = s; ov[nov].runK = -1; nov++; } }
         int rk = 0;
         for (int q = 0; q < m->ast.n; q++) { Node *r = m->ast.v[q]; if (r->k != N_RUN) continue;
-            for (int k = 0; k < r->body.n; k++) { Node *s = r->body.v[k]; if (s->k == N_VAR && !s->pub) { ov = jb_realloc(ov, sizeof(OV) * (nov + 1)); ov[nov].s = s; ov[nov].runK = rk; nov++; } }
+            for (int k = 0; k < r->body.n; k++) { Node *s = r->body.v[k]; if (s->k == N_VAR && !s->pub && !s->priv) {   /* (0.10.1) private 은 obj.id 로 못 읽음 */ ov = jb_realloc(ov, sizeof(OV) * (nov + 1)); ov[nov].s = s; ov[nov].runK = rk; nov++; } }
             rk++; }
         for (int q = 0; q < nov; q++) {
             Node *s = ov[q].s;

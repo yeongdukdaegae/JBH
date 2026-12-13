@@ -183,6 +183,7 @@ struct Node {
     NodeList body, then, els; int hasEls;
     int elseIf;
     int pub;
+    int priv;   /* (0.10.1) var private — run 안에서만 · obj.id 로 못 읽음 · 같은 run 에서 다시 실행되면 오류 */
     Param *params; int nparams;
     const char *alias, *libId, *parent;
     const char *tyName; int fld, recCtor;   /* (0.10.1) var · func 의 사용자 정의 타입 이름 · N_FIELD 의 필드 번호 · 타입 이름(…) = 만들기 (TY_REC + 번호) */

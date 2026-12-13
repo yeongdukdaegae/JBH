@@ -21,6 +21,8 @@
 //   var public 型 call 名前;     プロジェクト全体 (すべての .jb · .jbl) で共有する変数
 //                                · 宣言時に値は入れられない → run の中で 名前 = 値;
 //                                · 他のファイルでも同じ宣言を書けば同じ変数 (型は同じであること)
+//   var private 型 call 名前 = 値;   run の中だけ · obj.id.名前 で読めない (帰属したオブジェクトのコードの隠し変数)
+//                                · その run で一度だけ宣言 — ループ · goTo でこの行が再実行されるとエラー
 //   run{ ... }                   実行するコードは run の中に! 複数書くとすべて同時に実行
 //   run setCore(n){ ... }        この run を n 番コア (0 から) に固定して実行 — PC のコア外ならログを残して自動割り当て · HTML · Lite は固定しない (普通の run)
 //   run setMultiCore([a, b, …]){ ... }  この run を選んだコアの中だけで実行 — PC のコア外 · 数でない番号はログとともに外し · 残りがない、またはリストに -1 があれば自動
@@ -175,7 +177,7 @@
 //   var func(string) call h = noop;         値を返さないなら戻り値の型を書かない (式の中では呼べない)
 //   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
 //   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    関数を返す関数
-//   · 入れられるもの: 名前のある func (このファイル · jaw.extends の親 · ライブラリの関数 fx.half) · メソッド値 (オブジェクトid.関数) · 無名関数 — 外の変数をつかむ関数 (クロージャ) はない
+//   · 入れられるもの: 名前のある func (このファイル · jaw.extends の親 · ライブラリの関数 fx.half) · メソッド値 (オブジェクトid.関数) · 無名関数 — 外側の変数を捕まえるクロージャも可 (下の無名関数)
 //   · 引数 · 戻り値の型が完全に同じものだけ (実行前に検査) · 宣言するとき必ず関数を入れる (空の関数値はない)
 //   · .jb の関数は値を作った場所のファイル (オブジェクト) の変数の上で · ライブラリの関数はそのライブラリの変数の上で動く (直接呼んだのと同じ)
 //   · 型のフィールドに: Type Button{ var func(string) call onClick = noop; }   (既定値の関数名が必要)
@@ -186,7 +188,10 @@
 //   · メソッド値: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (呼ぶときそのオブジェクトのファイル · 変数の上で · オブジェクトがなくなっていれば実行エラー)
 //   · 無名関数: func(型 名前, …) 戻り型 { … }   値が要るところならどこでも — 渡す · 変数 · 型のフィールドは名前のある関数だけ
 //       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
-//       中では引数とファイル変数 (一番上の var) だけ — run · 関数の中の外側の変数を使うと実行前エラー (値が要るなら引数で渡す) · print → <func(float) float>
+//       外側 (run · 関数) の変数を使うと捕まえる (クロージャ) — 作った瞬間の値をコピー (後で外側を変えてもそのまま · ループ内で作ってもそれぞれその時の値)
+//       値で捕まえた変数は読むだけ — 変えるには ref(名前, …) で捕まえる: 外側と同じ枠を共有 (変えると外側も変わる · 外側の関数が終わっても残る)
+//       var int call count = 0;   var func() int call next = func() int ref(count) { count = count + 1; returnVal(count); };
+//       · ファイル変数 (一番上の var) は元から共有 (ref 不要) · 引数 · string 引数は ref 不可 · print → <func(float) float>
 //   · サーバーのルートに直接: zer.handle("srv", "GET /api/score", score);  — Zerver の説明書
 //
 // ── data (バイトそのまま) ─────────────

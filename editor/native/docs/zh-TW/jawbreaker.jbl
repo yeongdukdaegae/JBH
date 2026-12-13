@@ -21,6 +21,8 @@
 //   var public 型別 call 名稱;   整個專案 (所有 .jb · .jbl) 共用的變數
 //                                · 宣告時不能賦值 → 在 run 中寫 名稱 = 值;
 //                                · 在其他檔案中寫相同的宣告就是同一個變數 (型別必須相同)
+//   var private 型別 call 名稱 = 值;   僅在 run 內 · 無法用 obj.id.名稱 讀取 (歸屬物件程式碼的隱藏變數)
+//                                · 每個 run 只宣告一次 — 迴圈 · goTo 使此行再次執行則報錯
 //   run{ ... }                   要執行的程式碼寫在 run 裡! 寫多個則全部同時執行
 //   run setCore(n){ ... }        將此 run 固定在第 n 號核心 (從 0 開始) 上執行 — 超出電腦核心範圍時記錄日誌並自動分配 · HTML · Lite 不固定 (一般 run)
 //   run setMultiCore([a, b, …]){ ... }  此 run 只在所選核心中執行 — 超出電腦核心範圍或不是數字的編號會記錄日誌並剔除 · 一個不剩或清單中有 -1 則自動
@@ -175,7 +177,7 @@
 //   var func(string) call h = noop;         不回傳值時省略回傳型別 (不能在運算式中呼叫)
 //   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
 //   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    回傳函式的函式
-//   · 可以放入的: 有名稱的 func (本檔案 · jaw.extends 的父檔案 · 程式庫函式 fx.half) · 方法值 (物件id.函式) · 匿名函式 — 沒有捕捉外部變數的函式 (閉包)
+//   · 可以放入的: 有名稱的 func (本檔案 · jaw.extends 的父檔案 · 程式庫函式 fx.half) · 方法值 (物件id.函式) · 匿名函式 — 也支援捕獲外部變數的閉包 (見下方匿名函式)
 //   · 參數 · 回傳型別必須完全相同 (執行前檢查) · 宣告時必須放入函式 (沒有空的函式值)
 //   · .jb 的函式在建立該值的檔案 (物件) 的變數上執行 · 程式庫函式在該程式庫的變數上執行 (與直接呼叫相同)
 //   · 作為型別欄位: Type Button{ var func(string) call onClick = noop; }   (必須有預設的函式名稱)
@@ -186,7 +188,10 @@
 //   · 方法值: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (呼叫時在該物件的檔案 · 變數上執行 · 物件已不存在則執行錯誤)
 //   · 匿名函式: func(型別 名稱, …) 回傳型別 { … }   需要值的地方都可以 — 傳遞 · 變數 · 型別欄位只能用有名稱的函式
 //       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
-//       內部只能用參數和檔案變數 (最上層 var) — 使用 run · 函式中的外部變數會在執行前報錯 (需要值時作為參數傳入) · print → <func(float) float>
+//       使用外部 (run · 函式) 的變數即捕獲 (閉包) — 建立時複製其值 (之後外部改變也不受影響 · 在迴圈中建立則各自保存當時的值)
+//       按值捕獲的變數唯讀 — 要修改請用 ref(名稱, …) 捕獲: 與外部共用同一格 (修改後外部也變 · 外部函式結束後仍保留)
+//       var int call count = 0;   var func() int call next = func() int ref(count) { count = count + 1; returnVal(count); };
+//       · 檔案變數 (頂層 var) 本來就共用 (無需 ref) · 參數 · string 參數不能 ref · print → <func(float) float>
 //   · 直接掛到伺服器路由: zer.handle("srv", "GET /api/score", score);  — 見 Zerver 說明
 //
 // ── data (原樣的位元組) ───────────────

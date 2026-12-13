@@ -1137,6 +1137,14 @@ int exec(Node *s, Env *env) {
     }
     case N_VAR:
         if (s->pub) return S_OK;
+        if (s->priv) {   /* (0.10.1) var private: 같은 run 에서 이 선언이 다시 실행되면 오류 (반복문 · goTo) */
+            Tk *t = env->tk; while (t && !t->runId) t = t->up;
+            if (t) { for (int q = 0; q < t->nprivDone; q++) if (t->privDone[q] == s) RT(s, "private 변수 '%s' 은(는) 한 run 에서 한 번만 선언합니다 — 이 줄이 다시 실행되었습니다 (반복문 · goTo 밖으로 옮깁니다)", s->name);
+                t->privDone = jb_realloc(t->privDone, sizeof(Node *) * (t->nprivDone + 1)); t->privDone[t->nprivDone++] = s; }
+            Slot *sl = env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
+            if (isRec(s->ty)) fnBind(&sl->v, env);
+            sl->priv = 1; return S_OK;
+        }
         if (isRec(s->ty)) { Value v = s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, NULL) : dflt(s->ty, s->dims); fnBind(&v, env); env_def(env, s->name, s->ty, NULL, v); return S_OK; }
         env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
         return S_OK;

@@ -21,6 +21,8 @@
 //   var public type call name;   a variable shared by the whole project (every .jb · .jbl)
 //                                · no value at declaration → set it in run with name = value;
 //                                · the same declaration in another file is the same variable (same type)
+//   var private type call name = v;   only inside run · not readable as obj.id.name (a hidden variable of object code)
+//                                · declared once per run — running this line again (loop · goTo) is an error
 //   run{ ... }                   code runs only inside run! Several run blocks run at the same time
 //   run setCore(n){ ... }        run this block pinned to core n (from 0) — outside the PC's cores: a log line and automatic placement · HTML and Lite do not pin (plain run)
 //   run setMultiCore([a, b, …]){ ... }  run this block only on the chosen cores — numbers outside the PC's cores (or not numbers) are dropped with a log line · none left, or -1 in the list = automatic
@@ -175,7 +177,7 @@
 //   var func(string) call h = noop;         no return value → leave the return type out (cannot be called in an expression)
 //   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
 //   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    a function that returns a function
-//   · what goes in: named funcs (this file · jaw.extends parents · library functions fx.half) · method values (objectId.function) · anonymous functions — no closures over outer variables
+//   · what goes in: named funcs (this file · jaw.extends parents · library functions fx.half) · method values (objectId.function) · anonymous functions — closures that capture outer variables work too (see anonymous functions below)
 //   · parameter and return types must match exactly (checked before running) · a function must be given when declared (no empty function value)
 //   · a .jb function runs on the variables of the file (object) where the value was made · a library function on its library's variables (same as calling it directly)
 //   · as a type field: Type Button{ var func(string) call onClick = noop; }   (a default function name is required)
@@ -186,7 +188,10 @@
 //   · method values: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (runs on that object's file · variables when called · runtime error if the object is gone)
 //   · anonymous functions: func(type name, …) returnType { … }   anywhere a value goes — pass it · a variable · type fields take named functions only
 //       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
-//       inside, only parameters and file variables (top-level var) — using an outer run · function variable is an error before running (pass it as a parameter) · print → <func(float) float>
+//       using an outer (run · function) variable captures it (closure) — its value is copied when the function is made (later changes outside do not affect it · each loop pass keeps its own value)
+//       a value-captured variable is read-only — to change it capture it with ref(name, …): it shares the same slot as outside (changes show outside · it lives on after the outer function ends)
+//       var int call count = 0;   var func() int call next = func() int ref(count) { count = count + 1; returnVal(count); };
+//       · file variables (top-level var) are always shared (no ref needed) · parameters and string parameters cannot be ref · print → <func(float) float>
 //   · straight onto a server route: zer.handle("srv", "GET /api/score", score);  — see the Zerver docs
 //
 // ── data (raw bytes) ───────────────────
