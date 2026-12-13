@@ -4531,7 +4531,7 @@ static void flvRipples(Flu *F, int nb, double h) {   /* visual: 몸이 수면을
 /* (0.10.2 · 사용자: 「입자를 표면 말고 더 아래에서 퍼지게」) 물에 꽂힌 물줄기 (잠긴 제트): 수면을 지나면서 바로 물이 되지 않고 물속으로 파고들며
    둘레 물에 끌려 느려지고 (끌림 τ 0.07 초 · 끈적일수록 빨리) 옆으로 퍼짐 (잃은 빠르기의 0.35) → 느려지거나 (0.3 m/s) 바닥에 닿으면 그 자리에서 물이 됨
    들어가는 순간: 운동량 q·v / (칸 넓이 · 깊이) 로 그 자리를 누름 + 거품 — 수면에서 한꺼번에 합쳐져 위에 뭉치던 것 (JDH_NOPLUNGE=1 끔) */
-static void flhImpact(Flu *F, const double *x, const double *v) {
+static void flhImpact(Flu *F, const double *x, const double *v, int stream) {
     double q = F->sp * F->sp * F->sp, ca = F->cx * F->cz; int c = flhCol(F, x[0], x[2]), ix = c % F->gx, jz = c / F->gx;
     static double RK = -1; if (RK < 0) { const char *e = getenv("JDH_RIPPLE"); RK = e ? atof(e) : 2.5; }   /* (0.10.2 · 「잔물결 좀 더 보이게」) 물줄기가 끌고 들어간 공기 · 둘레 물까지 함께 밀리는 몫 */
     double Dp = fmax(F->hh[c] + F->vol / (F->fw * F->fd), 2 * F->sp), vs2 = fmin(8.0, fmax(0, -v[1])), dv = -fmin(0.6 * RK, RK * q * vs2 / (ca * Dp));
@@ -4540,8 +4540,9 @@ static void flhImpact(Flu *F, const double *x, const double *v) {
         if (!steady) { unsigned hs = (unsigned)(F->tv * 1000.0) * 2654435761u ^ (unsigned)(x[0] * 9973.0) * 40503u; double rn = (hs & 0xffff) / 65535.0;
             double fl = 1 + 0.75 * sin(6.283185307 * 7.0 * F->tv) + 0.45 * sin(6.283185307 * 11.3 * F->tv + 1.7) + 0.2 * (rn - 0.5); dv *= fl < 0 ? 0 : fl; }
         /* (0.10.2 · 「동심원으로 퍼지게」) 때리는 자리 · 세기를 기억 → 그림 (flhMesh) 이 그 자리를 가운데로 하는 잔물결 고리를 수면에 더함 */
-        double wq = fmin(1, q * vs2 / (ca * 0.02)); if (F->ja < 1e-6) { F->jx = x[0]; F->jz = x[2]; } else { F->jx += (x[0] - F->jx) * 0.1; F->jz += (x[2] - F->jz) * 0.1; }
-        F->ja = fmin(1, F->ja + 0.06 * wq); F->jt = F->tv;
+        if (stream) {   /* 이어진 물줄기만 (튀었다 다른 곳에 떨어지는 방울이 섞이면 고리 가운데가 물줄기에서 벗어났음) */
+            double wq = fmin(1, q * vs2 / (ca * 0.02)); if (F->ja < 1e-6) { F->jx = x[0]; F->jz = x[2]; } else { F->jx += (x[0] - F->jx) * 0.3; F->jz += (x[2] - F->jz) * 0.3; }
+            F->ja = fmin(1, F->ja + 0.06 * wq); F->jt = F->tv; }
     }
     {   /* 가운데 둘레 (반지름 2.5 칸) 를 고르게 누르고 그 바깥 고리를 올림 (합 0) — 한 칸만 누르고 네 이웃을 올리면 닿는 자리에 뾰족한 혹이 생겼음 */
         double wd[7][7], wu[7][7], sd = 0, su = 0;
@@ -4552,7 +4553,7 @@ static void flhImpact(Flu *F, const double *x, const double *v) {
         /* (0.10.2 · 사용자: 「저 부분에는 포스가 주입되니 반영해서 표면 변형」) 물줄기 압력: 운동량 q·v 를 누르는 넓이 · g 로 나눈 수두를 쌓고 (0.1 초에 1/e 로 빠짐)
            SWE 의 기울기가 (수면 + 압력 수두) 를 쓰므로 계속 붓는 동안 그 자리가 오목하게 파이고 둘레가 솟은 채로 유지됨 (깊이 ≤ 물 깊이 × 0.5 · 2.5 cm) — JDH_NOJETP=1 끔 */
         static int nojp = -1; if (nojp < 0) nojp = getenv("JDH_NOJETP") != NULL;
-        if (F->hq && !nojp && sd > 0) { double g = BOX_G * fabs(boxGrav); if (g < 1e-6) g = 9.8; static double JK = -1; if (JK < 0) { const char *e = getenv("JDH_JETP"); JK = e ? atof(e) : 2.0; } double Ad = sd * ca, dq = JK * q * vs2 / (Ad * g), cap = fmin(0.025, 0.5 * Dp);
+        if (F->hq && !nojp && sd > 0) { double g = BOX_G * fabs(boxGrav); if (g < 1e-6) g = 9.8; static double JK = -1; if (JK < 0) { const char *e = getenv("JDH_JETP"); JK = e ? atof(e) : 1.0; } double Ad = sd * ca, dq = JK * q * vs2 / (Ad * g), cap = fmin(0.003, 0.3 * Dp);   /* (0.10.2) 실제 물줄기 밑은 몇 mm 만 파임 (2.5 cm 이면 앞쪽 둔덕이 물줄기 끝을 가려 물줄기가 고리 뒤에 꽂혀 보였음) */
             for (int b = -3; b <= 3; b++) for (int a = -3; a <= 3; a++) if (wd[b + 3][a + 3] > 0) { int cc = ix + a + (jz + b) * F->gx; F->hq[cc] = fmin(cap * wd[b + 3][a + 3] / wd[3][3], F->hq[cc] + dq * wd[b + 3][a + 3]); } }
     }
     if (F->hf && F->ofm > 0 && vs2 > 0.6) { double fa = F->ofm * (vs2 - 0.6) * q / ca * 0.12;   /* (0.10.2 · 「끝에 동그란 것」) 엷은 기포만 (흰 덩어리로 보이던 것) */
@@ -4560,7 +4561,7 @@ static void flhImpact(Flu *F, const double *x, const double *v) {
 }
 static int flhPlunge(Flu *F, int i, double *x, double *v, double S, double h) {   /* 1 = 아직 물속을 지나는 중 (물이 되지 않음) */
     static int off = -1; if (off < 0) off = getenv("JDH_NOPLUNGE") != NULL; if (off) return 0;
-    if (F->nn[i] != 7) { flhImpact(F, x, v); F->nn[i] = 7; F->slp[i] = 0; }
+    if (F->nn[i] != 7) { flhImpact(F, x, v, F->nn[i] == 5); F->nn[i] = 7; F->slp[i] = 0; }
     double k = 1 - exp(-h / (0.07 / (1 + 4 * F->visc))), dvy = -v[1] * k;
     unsigned hs = (unsigned)i * 2654435761u ^ (unsigned)(F->tv * 613.0) * 40503u; double an = (hs & 0xffff) / 65535.0 * 6.2832;
     for (int a = 0; a < 3; a++) v[a] -= v[a] * k;
@@ -4752,7 +4753,7 @@ static void flhMesh(Flu *F) {   /* height · visual 그림: 날고 있는 물방
         static int nor = -1; if (nor < 0) nor = getenv("JDH_NORINGS") != NULL;
         if (!nor && F->emode == FM_HEIGHT && F->ja > 1e-4) {
             double lam = 0.04, k = 6.283185307 / lam, g = 9.8, sg = 7.3e-5 * (F->ten > 0 ? F->ten / 0.45 : 1), om = sqrt(g * k + sg * k * k * k);
-            double A = 0.0022 * F->ja * (1 - 0.8 * fmin(1, F->visc)), r0 = 0.6 * lam, rd = 0.22 * (1 - 0.7 * fmin(1, F->visc));
+            double A = 0.0010 * F->ja * (1 - 0.8 * fmin(1, F->visc)), r0 = 0.6 * lam, rd = 0.22 * (1 - 0.7 * fmin(1, F->visc));
             for (int j = 0; j <= sz; j++) for (int i = 0; i <= sx; i++) { double x = F->fx0 + F->fw * i / sx - F->jx, z = F->fz0 + F->fd * j / sz - F->jz, r = sqrt(x * x + z * z);
                 if (r < 0.25 * r0 || r > 4 * rd) continue; double w = (r < r0 ? (r - 0.25 * r0) / (0.75 * r0) : 1) * sqrt(r0 / fmax(r, r0)) * exp(-r / rd);
                 Y[i + j * (sx + 1)] += A * w * sin(k * r - om * F->tv); }
