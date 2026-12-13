@@ -1,10 +1,18 @@
 /* tests/discord_host.c — Discord RPC 플러그인 시험용 가짜 Dev. (리눅스)
- *   discord.so 를 불러 JdhHost (OS 공통 칸) 를 넘기고, 표준 입력의 줄대로 사건을 보냄:
+ *   discord.so (Windows = discord.dll) 를 불러 JdhHost (OS 공통 칸) 를 넘기고, 표준 입력의 줄대로 사건을 보냄:
  *     proj <경로> · file <경로 (\n = 줄바꿈)> · notab · opt <키> <0|1> · run · runend · sleep <ms> · close
  *   tests/discord_rpc.py 가 가짜 디스코드 IPC 서버와 함께 돌림 */
 #include "jdh_plugin.h"
-#include <dlfcn.h>
 #include <time.h>
+#ifdef _WIN32   /* Windows: discord.dll (LoadLibrary) · 리눅스: discord.so (dlopen) */
+#define dlopen(p, f) ((void *)LoadLibraryA(p))
+#define dlsym(h, n) ((void *)GetProcAddress((HMODULE)(h), n))
+static const char *dlerror(void) { static char b[32]; snprintf(b, sizeof b, "error %lu", (unsigned long)GetLastError()); return b; }
+static void msleep(int ms) { Sleep((DWORD)ms); }
+#else
+#include <dlfcn.h>
+static void msleep(int ms) { struct timespec t = {ms / 1000, (long)(ms % 1000) * 1000000L}; nanosleep(&t, NULL); }
+#endif
 static char FILE_[1024], PROJ_[1024]; static JdhEvFnU EVF; static void *EVU;
 static struct { char k[64]; int v; } OPT[8]; static int NOPT;
 static const char *uFile(void) { return FILE_; }
@@ -31,7 +39,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(line, "opt")) { char k[64]; int v = 0; if (sscanf(a, "%63s %d", k, &v) == 2) { for (int i = 0; i < NOPT; i++) if (!strcmp(OPT[i].k, k)) OPT[i].v = v; EVF(JDH_EV_OPTION, k, EVU); } }
         else if (!strcmp(line, "run")) EVF(JDH_EV_RUN, PROJ_, EVU);
         else if (!strcmp(line, "runend")) EVF(JDH_EV_RUNEND, "0", EVU);
-        else if (!strcmp(line, "sleep")) { int ms = atoi(a); struct timespec t = {ms / 1000, (long)(ms % 1000) * 1000000L}; nanosleep(&t, NULL); }
+        else if (!strcmp(line, "sleep")) msleep(atoi(a));
         else if (!strcmp(line, "close")) { EVF(JDH_EV_CLOSE, "", EVU); if (stop) stop(); printf("host done\n"); fflush(stdout); return 0; }
     }
     if (stop) stop();

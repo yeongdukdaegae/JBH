@@ -4,7 +4,8 @@
 sdk/plugins/discord 의 discord.so 를 불러 사건을 보낸 뒤 받은 프레임을 확인:
   프레임 모양 (opcode · 길이 LE) · 핸드셰이크 · JSON 이 올바른지 (파일 이름의 따옴표 · 역슬래시 · 줄바꿈 · 한글 이스케이프) ·
   큰 아이콘 (확장자) · 개인정보 체크 상자 · 실행 중 · 닫을 때 activity null · 디스코드를 나중에 켜도 다시 붙는지 · 빈도 (4 초 간격)
-쓰는 법: python3 tests/discord_rpc.py [jdh 실행 파일]   (기본: runtime/../jdh 또는 PATH 의 jdh)"""
+쓰는 법: python3 tests/discord_rpc.py [jdh 실행 파일]   (기본: runtime/../jdh 또는 PATH 의 jdh)
+  Windows: 가짜 디스코드 = 이름 있는 파이프 \\.\pipe\discord-ipc-0 (ctypes) · 미리 만든 DRPC_LIB (discord.dll) · DRPC_HOST (discord_host.exe) 를 씀"""
 import json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUG = os.path.join(ROOT, 'sdk', 'plugins', 'discord')
@@ -23,11 +24,32 @@ def build(jdh):
     subprocess.check_call(['cc', '-shared', '-fPIC', '-O2', '-Wall', '-I', os.path.join(ROOT, 'sdk'), '-o', so, os.path.join(PLUG, 'discord.c'), '-lpthread'])
     return so
 
+WIN = os.name == 'nt'
+class Pipe:   # Windows 이름 있는 파이프 하나 (ctypes · 바이트 모드)
+    def __init__(self, h): self.h = h
+    def recv(self, n):
+        import ctypes; k = ctypes.windll.kernel32; b = ctypes.create_string_buffer(n); r = ctypes.c_ulong(0)
+        if not k.ReadFile(self.h, b, n, ctypes.byref(r), None) or r.value == 0: return b''
+        return b.raw[:r.value]
+    def sendall(self, data):
+        import ctypes; k = ctypes.windll.kernel32; w = ctypes.c_ulong(0)
+        if not k.WriteFile(self.h, data, len(data), ctypes.byref(w), None): raise OSError('WriteFile')
+    def close(self):
+        import ctypes; k = ctypes.windll.kernel32; k.DisconnectNamedPipe(self.h); k.CloseHandle(self.h)
 class Fake:   # 가짜 디스코드: 프레임을 모으고 핸드셰이크에 READY 로 답함
     def __init__(self, path):
-        self.path = path; self.frames = []; self.conns = 0; self.lock = threading.Lock()
-        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); self.s.bind(path); self.s.listen(4); self.s.settimeout(0.2); self.stop = False
+        self.path = path; self.frames = []; self.conns = 0; self.lock = threading.Lock(); self.stop = False
+        if WIN: threading.Thread(target=self.wloop, daemon=True).start(); return
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); self.s.bind(path); self.s.listen(4); self.s.settimeout(0.2)
         threading.Thread(target=self.loop, daemon=True).start()
+    def wloop(self):   # 파이프 하나씩 만들어 붙기를 기다림 (끊기면 다시)
+        import ctypes; k = ctypes.windll.kernel32; k.CreateNamedPipeW.restype = ctypes.c_void_p
+        while not self.stop:
+            h = k.CreateNamedPipeW(r'\\.\pipe\discord-ipc-0', 3, 0, 255, 65536, 65536, 0, None)   # DUPLEX · BYTE · WAIT
+            if not h or h == ctypes.c_void_p(-1).value: time.sleep(0.2); continue
+            ok = k.ConnectNamedPipe(ctypes.c_void_p(h), None) or k.GetLastError() == 535   # ERROR_PIPE_CONNECTED
+            if not ok: k.CloseHandle(ctypes.c_void_p(h)); continue
+            self.conns += 1; c = Pipe(ctypes.c_void_p(h)); self.serve(c); c.close()
     def loop(self):
         while not self.stop:
             try: c, _ = self.s.accept()
@@ -54,7 +76,9 @@ class Fake:   # 가짜 디스코드: 프레임을 모으고 핸드셰이크에 R
         except (EOFError, OSError): pass
     def acts(self):
         with self.lock: return [(js, t) for op, js, t in self.frames if op == 1 and js.get('cmd') == 'SET_ACTIVITY']
-    def close(self): self.stop = True; self.s.close()
+    def close(self):
+        self.stop = True
+        if not WIN: self.s.close()
 
 def wait(fn, sec):
     t = time.time()
@@ -65,11 +89,13 @@ def wait(fn, sec):
 
 def main():
     jdh = sys.argv[1] if len(sys.argv) > 1 else (shutil.which('jdh') or os.path.join(ROOT, 'jdh'))
-    so = build(jdh); check(os.path.exists(so), 'discord.so 빌드')
-    host = os.path.join(tempfile.gettempdir(), 'jdh-discord-host')
-    subprocess.check_call(['cc', '-O1', '-I', os.path.join(ROOT, 'sdk'), '-o', host, os.path.join(ROOT, 'tests', 'discord_host.c'), '-ldl'])
+    so = os.environ.get('DRPC_LIB') or build(jdh); check(os.path.exists(so), 'discord 플러그인 빌드 (%s)' % os.path.basename(so))
+    host = os.environ.get('DRPC_HOST')
+    if not host:
+        host = os.path.join(tempfile.gettempdir(), 'jdh-discord-host')
+        subprocess.check_call(['cc', '-O1', '-I', os.path.join(ROOT, 'sdk'), '-o', host, os.path.join(ROOT, 'tests', 'discord_host.c'), '-ldl'])
     rt = tempfile.mkdtemp(prefix='drpc-'); env = dict(os.environ, XDG_RUNTIME_DIR=rt, TMPDIR=rt, JDH_DISCORD_APP_ID='123456789012345678')
-    p = subprocess.Popen([host, so], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True)
+    p = subprocess.Popen([host, so], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True, encoding='utf-8')
     def send(*lines):
         for l in lines: p.stdin.write(l + '\n')
         p.stdin.flush()

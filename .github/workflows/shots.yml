@@ -20,6 +20,14 @@ jobs:
           Expand-Archive mingw.zip -DestinationPath mingw
           $dir = (Get-ChildItem mingw -Directory | Select-Object -First 1).FullName
           "MINGW=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: (0.10.2) Discord RPC — Windows 이름 있는 파이프 (가짜 디스코드 · 프레임 · JSON · 다시 연결 · 닫기)
+        shell: pwsh
+        run: |
+          & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -shared -I sdk -o drpc.dll sdk\plugins\discord\discord.c; if ($LASTEXITCODE) { exit 1 }
+          & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O1 -I sdk -o drpc-host.exe tests\discord_host.c; if ($LASTEXITCODE) { exit 1 }
+          $env:DRPC_LIB = "$PWD\drpc.dll"; $env:DRPC_HOST = "$PWD\drpc-host.exe"; $env:PYTHONUTF8 = '1'
+          python tests\discord_rpc.py | Tee-Object drpc.txt
+          if (-not (Select-String -Path drpc.txt -Pattern '^discord rpc ok$' -Quiet)) { exit 1 }
       - name: jbdev.exe 빌드 · 창 그림
         shell: pwsh
         run: |
@@ -68,6 +76,11 @@ jobs:
           & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -shared -I sdk -o "$pd\layercake\layercake.dll" sdk\plugins\layercake\layercake.c -luser32 -lgdi32 -lcomctl32; if ($LASTEXITCODE) { exit 1 }
           Copy-Item sdk\plugins\layercake\plugin.json "$pd\layercake\plugin.json"
           Copy-Item -Recurse sdk\plugins\layercake\lang "$pd\layercake\lang"
+          # Discord RPC (0.10.2 · 디스코드가 없는 러너 → 조용히 다시 시도만 · Dev. 는 평소처럼)
+          New-Item -ItemType Directory -Force "$pd\discord" | Out-Null
+          & "$env:MINGW\bin\x86_64-w64-mingw32-clang.exe" -O2 -shared -I sdk -o "$pd\discord\discord.dll" sdk\plugins\discord\discord.c; if ($LASTEXITCODE) { exit 1 }
+          Copy-Item sdk\plugins\discord\plugin.json "$pd\discord\plugin.json"
+          Copy-Item -Recurse sdk\plugins\discord\lang "$pd\discord\lang"
           [IO.File]::WriteAllText("$PWD\P\lib\util.jbl", "Lib id util;`n`nfunc int twice(int a){`n    return(a * 2);`n}`n")
           [IO.File]::WriteAllText("$PWD\P\enemy.jb", "Use jawbreaker call jaw;`nUse util call u;`n`nfunc move(int s){`n    loop [s > 0]{`n        s = s - 1;`n    }`n}`n`nrun{`n    move(3);`n    if [obj.hero.hp < 50]{`n        print(`"weak`");`n    }`n    sendto(`"codes/boss.jb`");`n}`n")
           # Styler: //styler.group = boss → boss · ui 를 사각형으로 묶음 (0.9.5a) · jaw. 없이 쓴 setup · sendto · 소문자 use · 하위 폴더 (codes\) 도 연결로 (enemy → codes/boss → codes/ui)
@@ -80,7 +93,7 @@ jobs:
           [IO.File]::WriteAllText("$PWD\P\codes\hub.jb", "use jawbreaker call jaw;`nrun{`n$ws}`n")
           Add-Content "$PWD\P\main.jb" "`nrun{`n    jaw.setup(`"codes/hub.jb`");`n}`n"
           Copy-Item examples\fingers\main.jb P\fingers-rig.jb   # ModelList 손가락 리깅 그림 (0.9.8 · 함수로 만든 예제를 그대로 · func 펼치기)
-          [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`nemulator`nstyler`nmodellist`nlayercake`n")
+          [IO.File]::WriteAllText("$env:APPDATA\JDH\plugins.txt", "forest`nemulator`nstyler`nmodellist`nlayercake`ndiscord`n")
           # (0.10.1) 메모리 시험: 200 줄 프로젝트에서 편집 · 자동완성 · 저장 · 설명서 탭 300 번 → 25 번마다 메모리 · GDI · 핸들 (늘기만 하면 누수)
           New-Item -ItemType Directory -Force M | Out-Null
           [IO.File]::WriteAllText("$PWD\M\project.jbs", "jbs 1`nname = MemGame`nmain = main.jb`n")
