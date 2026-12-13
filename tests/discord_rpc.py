@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Discord RPC 플러그인 시험 (디스코드 없이 · 리눅스)
+r"""Discord RPC 플러그인 시험 (디스코드 없이 · 리눅스)
 가짜 디스코드 IPC 서버 ($XDG_RUNTIME_DIR/discord-ipc-0 유닉스 소켓) 를 띄우고, 가짜 Dev. (tests/discord_host.c) 로
 sdk/plugins/discord 의 discord.so 를 불러 사건을 보낸 뒤 받은 프레임을 확인:
   프레임 모양 (opcode · 길이 LE) · 핸드셰이크 · JSON 이 올바른지 (파일 이름의 따옴표 · 역슬래시 · 줄바꿈 · 한글 이스케이프) ·
