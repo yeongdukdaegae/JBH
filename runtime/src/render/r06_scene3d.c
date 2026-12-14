@@ -1,6 +1,6 @@
 /* render/r06_scene3d.c — 3D 장면 그리기 (render3dIn — 오브젝트 · 지형 · 동굴 · 투영)
  * render.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
-static int MBBon; static double MBB[4], MBBe;   /* 거울 그림에서 거울이 차지하는 화면 칸 */
+/* MBBon · MBB · MBBe = r02_tri3d.c (r03 의 거울 그림 가위에서도 씀) */
 static void render3dIn(DrawList *dl) {
     RT_MTL = 0;
     if (!gfx_oje()) return;

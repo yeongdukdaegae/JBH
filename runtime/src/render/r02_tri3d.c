@@ -58,6 +58,7 @@ static float T3_YMAX; static int T3_GROUND;   /* 지금 넣는 삼각형의 ymax
 static double C3R[3], C3U[3], C3F[3], C3E[3], C3f, C3W, C3H;
 /* (0.10.2 · 사용자: 「평면 반사 넣어줘」) 평평한 거울 금속: 거울 건너편 카메라로 장면을 한 번 더 그려 (MIRP) 거울 화소에 그대로 붙임
  *   MPW = 거울 평면 (세계 · n·X = d · n 은 카메라 쪽) · MPC = 같은 평면 (거울 카메라 공간 · 그 뒤쪽을 자름) · MIRO = 거울 오브젝트 · MRC = 기본 그리기의 거울 그림 */
+static int MBBon; static double MBB[4], MBBe;   /* 거울 그림에서 거울이 차지하는 화면 칸 */
 static int MIRP, MIRON; static unsigned MRTEX; static double MPW[4], MPC[4]; static const void *MIRO; static const void *MIRS[256]; static int nMIRS;   /* (0.10.2) MIRS = 거울과 같은 평면의 금속 (같이 진짜 거울로) */
 static int mirIn(const void *o) { if (o == MIRO) return 1; for (int i = 0; i < nMIRS; i++) if (MIRS[i] == o) return 1; return 0; } static uint32_t *MRC; static int MRW, MRH, MRCcap;
 static inline double dot3(const double *a, const double *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }

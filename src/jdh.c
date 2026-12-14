@@ -1996,6 +1996,18 @@ static const char *uiLang(void) {
 /* HTML · APK 의 엔진 (C 엔진 wasm · runtime/wasm) — 라이브러리 (.jbx · Use c · cpp) 가 없으면 미리 만든 SDK 의 wasm/jbw.wasm,
  *   있으면 EXE 처럼 엔진 소스 + 라이브러리 C + 표를 wasm32-wasi 로 같이 컴파일하고 wasm-opt --asyncify (runtime/wasm/build.sh 와 같은 설정)
  *   돌려줌: wasm 파일 경로 · 같은 라이브러리면 다시 컴파일하지 않음 (build/jdh/wasm/game.wasm.key) */
+/* 폴더 안의 .c · .h 전부 (하위 폴더 포함) 의 이름 · 크기 · 수정 시각 → 해시 (엔진 캐시 열쇠) */
+static unsigned srcTreeHash(const char *dir, int depth) {
+    unsigned h = 2166136261u; DIR *d = opendir(dir); if (!d || depth > 4) { if (d) closedir(d); return h; }
+    struct dirent *e; while ((e = readdir(d))) { const char *n = e->d_name; if (n[0] == '.') continue;
+        char *p = fmtdup("%s/%s", dir, n); struct stat st;
+        if (!stat(p, &st)) { unsigned x = 0;
+            if (S_ISDIR(st.st_mode)) x = srcTreeHash(p, depth + 1);
+            else if (endsWith(n, ".c") || endsWith(n, ".h") || endsWith(n, ".inc")) { char *k = fmtdup("%s %lld %lld", n, (long long)st.st_size, (long long)st.st_mtime); for (const char *c = k; *c; c++) x = (x ^ (unsigned char)*c) * 16777619u; free(k); }
+            h += x * 2654435761u; }   /* 더하기 = 읽는 순서와 상관없음 */
+        free(p); }
+    closedir(d); return h;
+}
 static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
@@ -2056,6 +2068,7 @@ static char *gameWasm(const char *pd) {
     char *key = fmtdup("jdh %s\nsdk %s\nwasm\n", JDH_VERSION, sdk);
     if (cfn) key = catf(key, "cfn %08x\n", cfnHash(cfn));
     for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
+    key = catf(key, "rt %08x\n", srcTreeHash(rtsrc, 0));   /* (0.10.2) 실행기 소스가 바뀌면 다시 컴파일 (예전: 판 번호 · 라이브러리만 봐서 고친 엔진이 HTML 에 안 들어감) */
     { size_t kl = 0; unsigned char *kb = isFile(kp) && isFile(out) ? readAll(kp, &kl) : NULL;
       if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) { free(kb); printf("  게임 엔진 (wasm): 라이브러리가 그대로라 다시 컴파일하지 않음\n"); return out; } free(kb); }
     char **objsrc; int *objlib, nobj; char *genp = genExtTable(bd, jbx, nj, &objsrc, &objlib, &nobj);

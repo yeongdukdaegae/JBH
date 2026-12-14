@@ -1,5 +1,6 @@
 0.10.2
 Added
+- HTML: mirror pass on the GPU too (incl. light-source objects and metal per-vertex light) · the mirror pass paints only the screen area the mirror covers (EXE · HTML)
 - optix mirror pass faster: reflected objects stay on the GPU (the shader drops what is behind the mirror) · mirror search computed once per object · smooth objects light each vertex once
 - GL: light objects and metals in mirrors are lit per vertex on the GPU instead of per pixel (same look as the old CPU vertex lighting · small GPU cost · JDH_PIXLIGHTS=1 = per pixel) · the Hi-Z skip behind glass is off by default (it was slower on a real PC)
 - GL: scenes with light objects (oje.setLight) stay on the GPU and the light is computed per pixel in the shader (before: every object's vertex lighting ran on the CPU each frame) · metals seen in mirrors get reflections and glints on the GPU · the empty-area skip behind glass now replays the original steps (no stair patterns) and is on again
@@ -54,6 +55,8 @@ Added
 Improved
 · Fluwery: height mode = shallow water equations (SWE · water really flows and spreads · wave speed from depth) · particle mode = vorticity confinement (Macklin & Müller PBF) · waves from the momentum of falling water · even stream thickness · real sink-size example (setSpacing down to 0.01)
 · Styler: right-clicking a node dims the others to 0.9 transparency · no hover highlight · that node's arrows drawn on top, thick, in the accent colour
+Fixed
+- jdh build html: a previously compiled game engine was reused even after the runner source changed (only the version and libraries were compared)
 
 0.10.1
 Added
