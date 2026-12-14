@@ -272,7 +272,7 @@ static struct {
     void (APIENTRY *CopyTexSubImage2D)(GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei); void (APIENTRY *ClearColor)(GLfloat, GLfloat, GLfloat, GLfloat); GLenum (APIENTRY *GetError)(void); void (APIENTRY *GetFloatv)(GLenum, GLfloat *);
     void (APIENTRY *DrawBuffers)(GLsizei, const GLenum *); void (APIENTRY *Scissor)(GLint, GLint, GLsizei, GLsizei);   /* (0.10.2 · 최적화) 여러 판에 한 번에 (없으면 예전처럼 네 번) */
 } GX;
-static int RTG = -1, rtMRT = -1; static GLuint rtFbo, rtT[12], rtPF, rtPF4, rtPT, rtPC, rtVb, rtQb; static int rtW, rtH, rtNM_, rtNG_, rtBB[4];   /* rtBB = 유리 · 금속이 차지하는 화면 칸 (GL 아래쪽 원점 · x0 y0 x1 y1) — 합성은 이 칸만 */   /* rtNG_ = 유리 (금속 아닌) 앞면 삼각형 수 — 0 이면 두께 · 뒷면 판을 건너뜀 */ static GLint rtUf[4], rtUt[3], rtUc[8], rtUr[4], rtUl[2];
+static int RTG = -1, rtMRT = -1; static GLuint rtFbo, rtT[12], rtPF, rtPF4, rtPT, rtPC, rtVb, rtQb, rtHZ, rtPH; static int rtHW, rtHH, rtHon = -1;   /* (0.10.2 · 최적화) HZ = 8×8 칸마다 둘레 ±8 화소의 가장 가까운 깊이 — 빈 칸은 빛을 크게 건너뜀 (그림은 같음) */ static int rtW, rtH, rtNM_, rtNG_, rtBB[4];   /* rtBB = 유리 · 금속이 차지하는 화면 칸 (GL 아래쪽 원점 · x0 y0 x1 y1) — 합성은 이 칸만 */   /* rtNG_ = 유리 (금속 아닌) 앞면 삼각형 수 — 0 이면 두께 · 뒷면 판을 건너뜀 */ static GLint rtUf[4], rtUt[3], rtUc[8], rtUr[4], rtUl[2];
 enum { RT_FN, RT_FC, RT_FB, RT_FD, RT_TH, RT_SC, RT_SD, RT_MN, RT_MB, RT_MC, RT_BN, RT_FX };   /* BN = 맨 앞 뒷면 (방향 · 깊이) · FX = 앞면 굴절률 */   /* MC = 맨 앞 금속의 반사까지 끝난 색 (유리 너머로 비칠 때 그대로) */   /* (0.10.2) MN · MB = 맨 앞 금속 (유리에 가려져도) */
 static GLuint rtProg(const char *vs, const char *fs, int quad) {
     GLuint v = glSh(GL_VERTEX_SHADER, vs), f = v ? glSh(GL_FRAGMENT_SHADER, fs) : 0; if (!f) return 0;
@@ -295,7 +295,7 @@ static int rtGLInit(void) {
     static const char *FST = "#version 120\nvarying vec4 vC, vN, vB; varying float vZ, vS; uniform sampler2D uSD; uniform vec2 uVp2;\n"
         "void main() { if (vN.w < 0.0) discard; float d = texture2D(uSD, gl_FragCoord.xy / uVp2).r; if (gl_FragCoord.z > d + 1e-6) discard; gl_FragColor = vec4(vS > 0.0 ? -vZ : vZ, vS > 0.0 ? 1.0 : -1.0, 0.0, 0.0); }\n";
     static const char *VSQ = "#version 120\nattribute vec2 aQ; void main() { gl_Position = vec4(aQ, 0.0, 1.0); }\n";
-    static const char *FSC = "#version 120\nuniform sampler2D uSC, uSD, uTH, uFN, uFC, uFB, uMR, uMN, uMB, uMC, uBN, uFX; uniform float uMRo, uPh; uniform vec2 uVp; uniform vec2 uAB; uniform float uF, uTr; uniform vec3 uUp, uLc, uSk, uGr; uniform int uLn; uniform vec4 uLq[16];\n"
+    static const char *FSC = "#version 120\nuniform sampler2D uSC, uSD, uTH, uFN, uFC, uFB, uMR, uMN, uMB, uMC, uBN, uFX, uHZ; uniform float uMRo, uPh; uniform vec3 uHS; uniform vec2 uVp; uniform vec2 uAB; uniform float uF, uTr; uniform vec3 uUp, uLc, uSk, uGr; uniform int uLn; uniform vec4 uLq[16];\n"
         "float lz(float d) { return uAB.y / ((2.0 * d - 1.0) - uAB.x); }\n"
         "vec4 tFN(vec2 p) { return uPh > 0.5 ? texture2D(uMN, p) : texture2D(uFN, p); } vec4 tFC(vec2 p) { return uPh > 0.5 ? texture2D(uMB, p) : texture2D(uFC, p); } vec4 tFB(vec2 p) { return uPh > 0.5 ? texture2D(uMB, p) : texture2D(uFB, p); }\n"
         "vec3 colAt(vec2 p) { vec3 c = texture2D(uSC, p).rgb; vec4 fs = texture2D(uMN, p); float zq = lz(texture2D(uSD, p).r); if (fs.z > 0.0 && fs.z < zq + fs.z * 0.02) c = texture2D(uMC, p).rgb; return c; }\n"
@@ -306,7 +306,8 @@ static int rtGLInit(void) {
         "  { float Le = got ? L : min(th, z0 * 3.0); for (int q = 1; q <= 8; q++) { vec3 Qq = P0 + t1 * (Le * float(q) / 8.0); if (Qq.z < 0.05) break; vec2 sq = (uVp * 0.5 + uF * Qq.xy / Qq.z) / uVp; if (sq.x < 0.0 || sq.y < 0.0 || sq.x > 1.0 || sq.y > 1.0) break; if (Qq.z >= lz(texture2D(uSD, sq).r)) { su = sq; od = t1; return 1.0; } } }     if (!got) { if (b == 0) P0 += t1 * min(th, z0 * 3.0); ok = true; break; } P0 += t1 * L; vec3 N = dot(t1, nb) > 0.0 ? -nb : nb; vec3 t2 = refract(t1, N, eta); if (dot(t2, t2) > 1e-6) { t1 = t2; ok = true; } else t1 = reflect(t1, N); }\n"
         "  if (!ok) return -1.0; }\n"
         " od = t1; float sA = 0.0, sB = -1.0, st = 0.0, ds = z0 * 0.01; vec2 lp = uVp * 0.5 + uF * P0.xy / P0.z; { float h = z0 * 0.01; vec3 Qh = P0 + t1 * h; if (Qh.z > 0.05) { vec2 fh = uVp * 0.5 + uF * Qh.xy / Qh.z; float m0 = (abs(fh.x - lp.x) + abs(fh.y - lp.y)) / h; if (m0 > 1e-6) ds = clamp(2.0 / m0, z0 * 1e-4, z0 * 2.0); } }\n"
-        " for (int it = 0; it < 400; it++) { float tn = st + ds; vec3 Qk = P0 + t1 * tn; if (Qk.z < 0.05) break; vec2 fp = uVp * 0.5 + uF * Qk.xy / Qk.z; float mv = abs(fp.x - lp.x) + abs(fp.y - lp.y); if (mv > 3.0 && ds > z0 * 1e-4) { ds *= 0.5; continue; }\n"
+        " for (int it = 0; it < 400; it++) { if (uHS.z > 0.5) { float tb = st + ds * 4.0; vec3 Qb = P0 + t1 * tb; if (Qb.z > 0.05) { vec2 fb = uVp * 0.5 + uF * Qb.xy / Qb.z; if (abs(fb.x - lp.x) <= 8.0 && abs(fb.y - lp.y) <= 8.0 && fb.x >= 0.0 && fb.y >= 0.0 && fb.x <= uVp.x && fb.y <= uVp.y) { float tm = texture2D(uHZ, (floor(lp / 8.0) + 0.5) / uHS.xy).r; if (max((P0 + t1 * st).z, Qb.z) < tm) { st = tb; lp = fb; su = fb / uVp; sA = st; continue; } } } }\n"
+        "  float tn = st + ds; vec3 Qk = P0 + t1 * tn; if (Qk.z < 0.05) break; vec2 fp = uVp * 0.5 + uF * Qk.xy / Qk.z; float mv = abs(fp.x - lp.x) + abs(fp.y - lp.y); if (mv > 3.0 && ds > z0 * 1e-4) { ds *= 0.5; continue; }\n"
         "  if (fp.x < 0.0 || fp.y < 0.0 || fp.x > uVp.x || fp.y > uVp.y) break; st = tn; lp = fp; su = fp / uVp; if (Qk.z >= lz(texture2D(uSD, su).r)) { sB = st; break; } sA = st; if (mv < 1.5) ds *= min(2.0, 2.2 / max(mv, 0.05)); if (st > z0 * 200.0) break; }\n"
         " if (sB > 0.0) { for (int k = 0; k < 6; k++) { float sm = (sA + sB) * 0.5; vec3 Qm = P0 + t1 * sm; vec2 sk = (uVp * 0.5 + uF * Qm.xy / Qm.z) / uVp; if (Qm.z >= lz(texture2D(uSD, sk).r)) { sB = sm; su = sk; } else sA = sm; } } return sB > 0.0 ? 1.0 : 0.0; }\n"
         "vec3 c4(vec2 p, float fr) { vec2 o = vec2(max(fr * 0.5, 0.5)) / uVp; return 0.25 * (colAt(p + o) + colAt(p - o) + colAt(p + vec2(o.x, -o.y)) + colAt(p + vec2(-o.x, o.y))); }\n"   /* (0.10.2 · 최적화) 색 갈라짐 = 네 곳 평균의 차이만 (색마다 16 곳을 다시 섞지 않음) */
@@ -333,6 +334,9 @@ static int rtGLInit(void) {
         " float tr = max(uTr, 0.02), sk = 0.15 + 0.85 * (1.0 - tr), sa = sg * 0.125 / tr, T = exp(-sa * th), mx = max(B.r, max(B.g, B.b)); vec3 h = mx > 1e-4 ? B.rgb / mx : vec3(1.0); vec3 Tc = exp(-sa * th * (0.4 + 1.2 * (1.0 - h))); vec3 R = Rc;\n"
         " gl_FragColor = vec4((1.0 - F) * (bg * Tc + B.rgb * (1.0 - T) * sk) + F * R + (op > 0.0 ? 0.0 : 0.08 * clamp(1.0 - th / 0.2, 0.0, 1.0)) * R, 1.0); }\n";   /* (0.10.2) 닫힌 유리: 겉면 코팅처럼 반사를 조금 더 (렌즈 · 구슬에서도 반사가 보이게) */
     rtPF = rtProg(VS, FSF, 0); *(void **)&GX.DrawBuffers = SDL_GL_GetProcAddress("glDrawBuffers"); *(void **)&GX.Scissor = SDL_GL_GetProcAddress("glScissor"); rtPF4 = GX.DrawBuffers && !getenv("JDH_NOMRT") ? rtProg(VS, FSF4, 0) : 0; rtPT = rtProg(VS, FST, 0); rtPC = rtProg(VSQ, FSC, 1);
+    { static const char *FSH = "#version 120\nuniform sampler2D uSD; uniform vec2 uVp, uAB;\nfloat lz(float d) { return uAB.y / ((2.0 * d - 1.0) - uAB.x); }\n"
+        "void main() { vec2 o = floor(gl_FragCoord.xy) * 8.0 - 8.0; float m = 1e30; for (int y = 0; y < 24; y++) for (int x = 0; x < 24; x++) { vec2 p = o + vec2(float(x), float(y)) + 0.5; if (p.x < 0.0 || p.y < 0.0 || p.x > uVp.x || p.y > uVp.y) continue; float d = texture2D(uSD, p / uVp).r; m = min(m, d >= 1.0 ? 1e30 : lz(d)); } gl_FragColor = vec4(m, 0.0, 0.0, 1.0); }\n";
+      rtPH = getenv("JDH_NOHIZ") ? 0 : rtProg(VSQ, FSH, 1); }
     if (!rtPF || !rtPT || !rtPC) { rt_sys("GLManager: 사실적 투명 셰이더를 만들지 못해 보통 반투명으로 그립니다"); return 0; }
     const char *nf[2] = {"uVp", "uPj"}; for (int i = 0; i < 2; i++) { rtUf[i] = G.GetUniformLocation(rtPF, nf[i]); rtUt[i] = G.GetUniformLocation(rtPT, nf[i]); }
     rtUf[2] = G.GetUniformLocation(rtPF, "uM"); rtUt[2] = G.GetUniformLocation(rtPT, "uVp2"); rtUf[3] = G.GetUniformLocation(rtPC, "uTr"); rtUr[0] = G.GetUniformLocation(rtPC, "uUp"); rtUr[1] = G.GetUniformLocation(rtPC, "uLc"); rtUr[2] = G.GetUniformLocation(rtPC, "uSk"); rtUr[3] = G.GetUniformLocation(rtPC, "uGr"); rtUl[0] = G.GetUniformLocation(rtPC, "uLn"); rtUl[1] = G.GetUniformLocation(rtPC, "uLq");
@@ -341,7 +345,8 @@ static int rtGLInit(void) {
     G.UseProgram(rtPT); G.Uniform1i(G.GetUniformLocation(rtPT, "uSD"), 4);
     G.UseProgram(rtPC); for (int i = 0; i < 6; i++) { static const char *sn[6] = {"uSC", "uSD", "uTH", "uFN", "uFC", "uFB"}; G.Uniform1i(G.GetUniformLocation(rtPC, sn[i]), 4 + i); } G.Uniform1i(G.GetUniformLocation(rtPC, "uMR"), 10); G.Uniform1i(G.GetUniformLocation(rtPC, "uMN"), 11); G.Uniform1i(G.GetUniformLocation(rtPC, "uMB"), 12); G.Uniform1i(G.GetUniformLocation(rtPC, "uMC"), 13); G.Uniform1i(G.GetUniformLocation(rtPC, "uBN"), 14); G.Uniform1i(G.GetUniformLocation(rtPC, "uFX"), 15);
     G.UseProgram((GLuint)pv);
-    GX.GenFramebuffers(1, &rtFbo); GX.GenTextures(12, rtT); G.GenBuffers(1, &rtVb); G.GenBuffers(1, &rtQb);
+    GX.GenFramebuffers(1, &rtFbo); GX.GenTextures(12, rtT); GX.GenTextures(1, &rtHZ);
+    if (rtPH) { G.UseProgram(rtPH); G.Uniform1i(G.GetUniformLocation(rtPH, "uSD"), 4); G.UseProgram(rtPC); G.Uniform1i(G.GetUniformLocation(rtPC, "uHZ"), 3); G.UseProgram((GLuint)pv); } G.GenBuffers(1, &rtVb); G.GenBuffers(1, &rtQb);
     float q[6] = {-1, -1, 3, -1, -1, 3}; GLint ab; G.GetIntegerv(GL_ARRAY_BUFFER_BINDING, &ab); G.BindBuffer(GL_ARRAY_BUFFER, rtQb); G.BufferData(GL_ARRAY_BUFFER, sizeof q, q, GL_STATIC_DRAW); G.BindBuffer(GL_ARRAY_BUFFER, (GLuint)ab);
     RTG = 1; return 1;
 }
@@ -354,8 +359,11 @@ static int rtGLSize(int w, int h) {   /* 판 텍스쳐 (창 크기가 바뀌면 
         G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, fl); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, fl);
         G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         if (FM[i] == GL_DEPTH_COMPONENT) G.TexParameteri(GL_TEXTURE_2D, 0x884C /* COMPARE_MODE */, GL_NONE); }
+    rtHW = (w + 7) / 8; rtHH = (h + 7) / 8; G.BindTexture(GL_TEXTURE_2D, rtHZ); G.TexImage2D(GL_TEXTURE_2D, 0, 0x8814, rtHW, rtHH, 0, GL_RGBA, GL_FLOAT, NULL);
+    G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     G.BindTexture(GL_TEXTURE_2D, (GLuint)ob); G.ActiveTexture(GL_TEXTURE0);
     GLint of; G.GetIntegerv(0x8CA6, &of); GX.BindFramebuffer(0x8D40, rtFbo);
+    if (rtPH) { GX.FramebufferTexture2D(0x8D40, 0x8D00, GL_TEXTURE_2D, 0, 0); GX.FramebufferTexture2D(0x8D40, 0x8CE0, GL_TEXTURE_2D, rtHZ, 0); rtHon = GX.CheckFramebufferStatus(0x8D40) == 0x8CD5; }
     GX.FramebufferTexture2D(0x8D40, 0x8D00, GL_TEXTURE_2D, rtT[RT_FD], 0); GX.FramebufferTexture2D(0x8D40, 0x8CE0, GL_TEXTURE_2D, rtT[RT_FN], 0); int ok1 = GX.CheckFramebufferStatus(0x8D40) == 0x8CD5;
     GX.FramebufferTexture2D(0x8D40, 0x8D00, GL_TEXTURE_2D, 0, 0); GX.FramebufferTexture2D(0x8D40, 0x8CE0, GL_TEXTURE_2D, rtT[RT_TH], 0); int ok2 = GX.CheckFramebufferStatus(0x8D40) == 0x8CD5;
     GX.BindFramebuffer(0x8D40, (GLuint)of);
@@ -444,10 +452,16 @@ static void rtGLComp(int w, int h, double n, double f) {   /* 장면 베끼기 �
     G.UseProgram(rtPT); G.Uniform2f(rtUt[0], (float)w, (float)h); G.Uniform4f(rtUt[1], (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n)), 1, 1); G.Uniform2f(rtUt[2], (float)w, (float)h);
     G.BindBuffer(GL_ARRAY_BUFFER, rtVb); rtAttr(1); G.DrawArrays(GL_TRIANGLES, 0, rtNF + rtNB); rtAttr(0);
     }
+    if (rtPH && rtHon > 0 && rtNG_ > 0) {   /* (0.10.2 · 최적화) 칸마다 가장 가까운 장면 깊이 (유리 너머 따라가기가 빈 칸을 건너뜀) */
+        GX.BindFramebuffer(0x8D40, rtFbo); GX.FramebufferTexture2D(0x8D40, 0x8D00, GL_TEXTURE_2D, 0, 0); GX.FramebufferTexture2D(0x8D40, 0x8CE0, GL_TEXTURE_2D, rtHZ, 0);
+        G.Viewport(0, 0, rtHW, rtHH); G.Disable(GL_BLEND); G.Disable(GL_DEPTH_TEST); G.UseProgram(rtPH);
+        G.Uniform2f(G.GetUniformLocation(rtPH, "uVp"), (float)w, (float)h); G.Uniform2f(G.GetUniformLocation(rtPH, "uAB"), (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n)));
+        G.BindBuffer(GL_ARRAY_BUFFER, rtQb); G.EnableVertexAttribArray(1); G.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8, (void *)0); G.DrawArrays(GL_TRIANGLES, 0, 3); G.DisableVertexAttribArray(1); }
     GX.BindFramebuffer(0x8D40, (GLuint)of); GX.ClearColor(cc[0], cc[1], cc[2], cc[3]); G.Viewport(0, 0, w, h);
     static const int TX[6] = {RT_SC, RT_SD, RT_TH, RT_FN, RT_FC, RT_FB}; for (int i = 0; i < 6; i++) { G.ActiveTexture(GL_TEXTURE4 + i); G.BindTexture(GL_TEXTURE_2D, rtT[TX[i]]); }
+    G.ActiveTexture(GL_TEXTURE3); G.BindTexture(GL_TEXTURE_2D, rtHZ);
     G.ActiveTexture(GL_TEXTURE0); G.Disable(GL_BLEND); G.Disable(GL_DEPTH_TEST);
-    G.UseProgram(rtPC); G.Uniform2f(rtUc[0], (float)w, (float)h); G.Uniform2f(rtUc[1], (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n))); G.Uniform1f(rtUc[2], (float)C3f); G.Uniform1f(rtUf[3], (float)OPX_TR); { float R12[12]; rtReflU(R12); G.Uniform3f(rtUr[0], R12[0], R12[1], R12[2]); G.Uniform3f(rtUr[1], R12[3], R12[4], R12[5]); G.Uniform3f(rtUr[2], R12[6], R12[7], R12[8]); G.Uniform3f(rtUr[3], R12[9], R12[10], R12[11]); float LT[65]; int nl = rtLightsU(LT); float L4[64]; for (int i = 0; i < nl; i++) { memcpy(L4 + i * 8, LT + 1 + i * 8, 3 * 4); L4[i * 8 + 3] = LT[1 + i * 8 + 6]; memcpy(L4 + i * 8 + 4, LT + 1 + i * 8 + 3, 3 * 4); L4[i * 8 + 7] = 0; } G.Uniform1i(rtUl[0], nl); if (nl) G.Uniform4fv(rtUl[1], nl * 2, L4); }
+    G.UseProgram(rtPC); G.Uniform3f(G.GetUniformLocation(rtPC, "uHS"), (float)rtHW, (float)rtHH, rtPH && rtHon > 0 && rtNG_ > 0 ? 1.0f : 0.0f); G.Uniform2f(rtUc[0], (float)w, (float)h); G.Uniform2f(rtUc[1], (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n))); G.Uniform1f(rtUc[2], (float)C3f); G.Uniform1f(rtUf[3], (float)OPX_TR); { float R12[12]; rtReflU(R12); G.Uniform3f(rtUr[0], R12[0], R12[1], R12[2]); G.Uniform3f(rtUr[1], R12[3], R12[4], R12[5]); G.Uniform3f(rtUr[2], R12[6], R12[7], R12[8]); G.Uniform3f(rtUr[3], R12[9], R12[10], R12[11]); float LT[65]; int nl = rtLightsU(LT); float L4[64]; for (int i = 0; i < nl; i++) { memcpy(L4 + i * 8, LT + 1 + i * 8, 3 * 4); L4[i * 8 + 3] = LT[1 + i * 8 + 6]; memcpy(L4 + i * 8 + 4, LT + 1 + i * 8 + 3, 3 * 4); L4[i * 8 + 7] = 0; } G.Uniform1i(rtUl[0], nl); if (nl) G.Uniform4fv(rtUl[1], nl * 2, L4); }
     G.ActiveTexture(GL_TEXTURE0 + 10); G.BindTexture(GL_TEXTURE_2D, MIRON ? (GLuint)MRTEX : 0); G.ActiveTexture(GL_TEXTURE0 + 11); G.BindTexture(GL_TEXTURE_2D, rtT[RT_MN]); G.ActiveTexture(GL_TEXTURE0 + 12); G.BindTexture(GL_TEXTURE_2D, rtT[RT_MB]); G.ActiveTexture(GL_TEXTURE0 + 14); G.BindTexture(GL_TEXTURE_2D, rtT[RT_BN]); G.ActiveTexture(GL_TEXTURE0 + 15); G.BindTexture(GL_TEXTURE_2D, rtT[RT_FX]); G.ActiveTexture(GL_TEXTURE0); G.Uniform1f(G.GetUniformLocation(rtPC, "uMRo"), MIRON ? 1.0f : 0.0f);   /* (0.10.2) 평면 거울 그림 */
     G.BindBuffer(GL_ARRAY_BUFFER, rtQb); G.EnableVertexAttribArray(1); G.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8, (void *)0);
     { GLint uph = G.GetUniformLocation(rtPC, "uPh");

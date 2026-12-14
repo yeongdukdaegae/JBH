@@ -71,7 +71,8 @@ static void mirPass(DrawList *dl) {
       if (CAM3.zoom > 0 && CAM3.zoom != 1) for (int q = 0; q < 3; q++) C3E[q] = CAM3.at[q] + (CAM3.eye[q] - CAM3.at[q]) / CAM3.zoom;
       for (int q = 0; q < 3; q++) C3F[q] = CAM3.at[q] - CAM3.eye[q]; norm3(C3F); }
     if (!mirFind(dl)) return;
-    if (GLON) { if (!mrGLBegin((int)C3W, (int)C3H)) return; MIRP = 1; render3dIn(dl); MIRP = 0; mrGLEnd(); MIRON = 1; }
+    if (GLON) { if (!mrGLBegin((int)C3W, (int)C3H)) return; double t0_ = perf_now(); MIRP = 1; render3dIn(dl); MIRP = 0; mrGLEnd(); MIRON = 1;
+        { static int dbg = -1; static double acc; static int n; if (dbg < 0) dbg = getenv("JDH_T_MIRMS") != NULL; if (dbg) { acc += perf_now() - t0_; if (++n == 120) { fprintf(stderr, "[mirms] %.2f\n", acc / n); acc = 0; n = 0; } } } }
     else { MIRP = 1; render3dIn(dl); MIRP = 0; MIRON = MRC && MRW > 0; }
 #endif
 }

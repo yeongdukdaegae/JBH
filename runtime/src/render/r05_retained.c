@@ -65,14 +65,15 @@ static int rtLightsU(float *o) {
 }
 static void metalCol(const M3 *m, const double *P, const double *n, const double *base, double *out) {
     double v[3] = {P[0] - C3E[0], P[1] - C3E[1], P[2] - C3E[2]}; norm3(v); double d = dot3(v, n), r[3] = {v[0] - 2 * d * n[0], v[1] - 2 * d * n[1], v[2] - 2 * d * n[2]};
-    int br, bgg, bb; hexRGB(bgNow, &br, &bgg, &bb); double sky[3] = {br * 0.4 + 175, bgg * 0.4 + 175, bb * 0.4 + 175}, gr[3] = {br * 0.5 + 62, bgg * 0.5 + 62, bb * 0.5 + 62};   /* (0.10.2) 사실적 투명 반사와 같은 밝은 하늘빛 */
+    static char bgK[16]; static int br, bgg, bb; if (strncmp(bgK, bgNow, 15)) { hexRGB(bgNow, &br, &bgg, &bb); snprintf(bgK, sizeof bgK, "%s", bgNow); }   /* (0.10.2 · 최적화) 배경색 글자를 꼭짓점마다 풀지 않음 */
+    double sky[3] = {br * 0.4 + 175, bgg * 0.4 + 175, bb * 0.4 + 175}, gr[3] = {br * 0.5 + 62, bgg * 0.5 + 62, bb * 0.5 + 62};   /* (0.10.2) 사실적 투명 반사와 같은 밝은 하늘빛 */
     double t = fmax(0, fmin(1, (r[1] + 0.6) / 1.0)); t = t * t * (3 - 2 * t);
-    double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}; norm3(L); double sp = pow(fmax(0, dot3(r, L)), 60) * 320 + pow(fmax(0, dot3(r, L)), 8) * 40;
+    double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}; norm3(L); double rl = fmax(0, dot3(r, L)), r2 = rl * rl, r4 = r2 * r2, r8 = r4 * r4, sp = (rl > 0.85 ? exp(60 * log(rl)) * 320 : 0) + r8 * 40;   /* (0.10.2 · 최적화) pow 대신 곱셈 · 0.85^60 ≈ 6e-5 아래는 버림 */
     double lg[3] = {0, 0, 0};   /* optix 빛이 금속에 비친 반짝임 */
     /* (0.10.2) 반사율 0.9 ~ 1 = 거울처럼 닦은 금속: 넓은 번짐을 줄이고 빛이 작고 또렷한 상으로 (1 이면 번짐 거의 없음) */
     double q = fmax(0, fmin(1, (m->metal - 0.9) / 0.1)), ex = 300 + 2700 * q, ka = 2.5 * (1 + 5 * q), kb = 0.4 * (1 - 0.9 * q);
     for (int i = 0; i < nOPX; i++) { const OpxL *L2 = &OPX[i]; double dl[3] = {L2->p[0] - P[0], L2->p[1] - P[1], L2->p[2] - P[2]}, dd = dot3(dl, dl), R2 = 576 * L2->s; if (dd > R2 || dd < 1e-10) continue;
-        double s2 = dot3(r, dl) / sqrt(dd); if (s2 <= 0) continue; double kk = 1 - dd / R2, g = (pow(s2, ex) * ka + pow(s2, 24) * kb) * kk * kk / (1 + dd * 0.05) * 255;
+        double s2 = dot3(r, dl) / sqrt(dd); if (s2 <= 0.6) continue; double ls = log(s2), kk = 1 - dd / R2, g = (exp(ex * ls) * ka + exp(24 * ls) * kb) * kk * kk / (1 + dd * 0.05) * 255;   /* (0.10.2 · 최적화) 0.6^24 ≈ 5e-6 아래는 버림 · log 한 번 */
         for (int q = 0; q < 3; q++) lg[q] += L2->c[q] * L2->s * g * 3; }
     for (int q = 0; q < 3; q++) { double env = gr[q] + (sky[q] - gr[q]) * t, refl = m->metalC[q] * (env + sp + lg[q]); out[q] = fmin(255, base[q] * (1 - m->metal) + refl * m->metal); }
 }
