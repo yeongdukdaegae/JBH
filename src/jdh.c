@@ -431,6 +431,7 @@ static const char *HOSTFN[][2] = {
     {"ws_open", "network"}, {"ws_state", "network|server"}, {"ws_send", "network|server"}, {"ws_peek", "network|server"}, {"ws_recv", "network|server"}, {"ws_close", "network|server"},   /* | = 둘 중 하나 (서버가 받은 WebSocket 도 같은 함수) */
     {"srv_listen", "server"}, {"srv_listen_tls", "server"}, {"srv_port", "server"}, {"srv_limit", "server"}, {"srv_close", "server"}, {"srv_next", "server"}, {"srv_ws", "server"},
     {"req_info", "server"}, {"req_size", "server"}, {"req_read", "server"}, {"req_respond", "server"},
+    {"jaw_setup", NULL}, {"jaw_send", NULL}, {"jaw_wait", NULL}, {"jaw_var", NULL}, {"jaw_house", NULL},   /* (0.10.2) JawHelper */
     {NULL, NULL}
 };
 /* 가져다 쓰는 host 함수가 모두 있는 것이고 그 권한이 선언에 있는지 — 문제마다 msg 를 부름 */
@@ -1137,6 +1138,14 @@ static SrcLib *srcLibs(const char *pd, int *count, int allowCs) {
         }
         free(tx);
     }
+    for (int i = 0; i < pl.n; i++) {   /* (0.10.2) JAW_MAIN 이 있는 .c · .cpp = 흐름 (jaw.setup · sendto · setUpJaw · 시작 파일) — Use c 가 없어도 컴파일해 넣음 */
+        const char *pp = pl.path[i]; if (!endsWith(pp, ".c") && !endsWith(pp, ".cpp")) continue;
+        int dup = 0; for (int k = 0; k < n; k++) if (!strcmp(v[k].path, pp)) dup = 1;
+        if (dup || !okRelPath(pp)) continue;
+        char *fp = fmtdup("%s/%s", pd, pp); char *tx = (char *)readAll(fp, NULL); free(fp); if (!tx) continue;
+        if (strstr(tx, "JAW_MAIN")) { v = realloc(v, sizeof(SrcLib) * (n + 1)); v[n].path = xdup(pp); v[n].id = srcId(pp); v[n].jbx = NULL; v[n].cs = 0; n++; }
+        free(tx);
+    }
     for (int k = 0; k < n; k++) {
         SrcLib *S = &v[k];
         if (S->cs) { csBuild(pd, S); continue; }
@@ -1209,7 +1218,7 @@ static SrcLib *srcLibs(const char *pd, int *count, int allowCs) {
             cmds = catf(cmds, "%s\"%s\":{\"params\":[%s]%s%s%s}", nf ? "," : "", name, jp, *jr ? ",\"returns\":\"" : "", jr, *jr ? "\"" : "");
             nf++; free(jp); free(wp); free(wc); free(proto);
         }
-        if (!nf) die("%s: JB_EXPORT 를 붙인 함수가 없습니다 — Jawbreaker 에서 부를 함수 앞에 JB_EXPORT 를 붙이세요 (#include \"jdh.h\")", S->path);
+        if (!nf && !strstr(t, "JAW_MAIN")) die("%s: JB_EXPORT 를 붙인 함수가 없습니다 — Jawbreaker 에서 부를 함수 앞에 JB_EXPORT 를 붙이세요 (#include \"jdh.h\")", S->path);
         mkdirs(dir); char *nd = fmtdup("%s/native", dir); mkdirs(nd);
         char *man = fmtdup("{\"jdl\":1,\"id\":\"%s\",\"version\":\"0\",\"permissions\":[\"draw\",\"objects.read\",\"objects.write\",\"files.read\",\"network\",\"server\"],\"requires\":{\"engine\":\">=1.8\"},\"commands\":{%s},\"native\":[\"native/%s\",\"native/jb_wrap.c\"]}", S->id, cmds, base);
         char *p1 = fmtdup("%s/jdl.json", dir), *p2 = fmtdup("%s/%s", nd, base), *p3 = fmtdup("%s/jb_wrap.c", nd);
@@ -1352,10 +1361,10 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
         const char *id = jgets(j, "id"); if (!id) die("%s 의 선언에 id 가 없습니다", jbx[li]);
         int isCs = jgets(j, "lang") && !strcmp(jgets(j, "lang"), "cs");   /* C# 하위 언어: wasm 없음 (EXE 만) */
         if (!we && !isCs) die("%s 에 컴파일된 구현(lib.wasm)이 없습니다 — jdh lib build 로 다시 구워 주세요", jbx[li]);
-        int hasInit = 0, hasFrame = 0, hasStop = 0;
+        int hasInit = 0, hasFrame = 0, hasStop = 0, hasMain = 0;
         if (we) { int nx; WExp *ex = wasmExports(we->data, we->len, &nx);
             if (hostCheck(jget(j, "permissions"), exeHostMsg, jbx[li])) die("라이브러리 '%s' 가 선언하지 않은 권한의 기능을 씁니다 — jdh lib build 로 다시 구워 주세요", id);
-            for (int q = 0; q < nx; q++) { if (!strcmp(ex[q].name, "jdh_init")) hasInit = 1; if (!strcmp(ex[q].name, "jdh_frame")) hasFrame = 1; if (!strcmp(ex[q].name, "jdh_stop")) hasStop = 1; } }
+            for (int q = 0; q < nx; q++) { if (!strcmp(ex[q].name, "jdh_init")) hasInit = 1; if (!strcmp(ex[q].name, "jdh_frame")) hasFrame = 1; if (!strcmp(ex[q].name, "jdh_stop")) hasStop = 1; if (!strcmp(ex[q].name, "jdh_main")) hasMain = 1; } }
         int nsrc = 0;
         for (int q = 0; q < ne; q++) {
             if (strncmp(en[q].name, "native/", 7) || !(endsWith(en[q].name, ".c") || endsWith(en[q].name, ".cpp")) || strchr(en[q].name + 7, '/') || strstr(en[q].name, "..")) continue;
@@ -1409,6 +1418,7 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
         if (hasInit) gen = catf(gen, "void jdh_x%d_init(void);\n", li);
         if (hasFrame) gen = catf(gen, "void jdh_x%d_frame(double);\n", li);
         if (hasStop) gen = catf(gen, "void jdh_x%d_stop(void);\n", li);
+        if (hasMain) gen = catf(gen, "void jdh_x%d_main(void);\n", li);
         gen = catf(gen, "static const JdhCmd cmds_%d[] = {\n%s    {0}\n};\nstatic const JdhVal vals_%d[] = {\n%s    {0}\n};\n", li, ct, li, vt);
         char *lt = xdup("");   /* lang/<언어>.json → {"ko", "…", …, NULL} (jdh_tr) */
         for (int q = 0; q < ne; q++) {
@@ -1420,7 +1430,7 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
         if (*lt) gen = catf(gen, "static const char *const lang_%d[] = {%s0};\n", li, lt);
         char *idl = cstrLit(id), *fi = hasInit ? fmtdup("jdh_x%d_init", li) : xdup("0"), *ff = hasFrame ? fmtdup("jdh_x%d_frame", li) : xdup("0"), *fs = hasStop ? fmtdup("jdh_x%d_stop", li) : xdup("0");
         char *lp = *lt ? fmtdup("lang_%d", li) : xdup("0");
-        tbl = catf(tbl, "    {%s, cmds_%d, %d, vals_%d, %d, %s, %s, %s, %s},\n", idl, li, nc, li, nv, fi, ff, fs, lp); free(lp); free(lt);
+        tbl = catf(tbl, "    {%s, cmds_%d, %d, vals_%d, %d, %s, %s, %s, %s, %s},\n", idl, li, nc, li, nv, fi, ff, fs, lp, hasMain ? fmtdup("jdh_x%d_main", li) : "0"); free(lp); free(lt);
         printf("  라이브러리 %s %s — C 파일 %d개\n", id, jgets(j, "version") ? jgets(j, "version") : "", nsrc);
     }
     gen = catf(gen, "const JdhLib JDH_LIBS[] = {\n%s    {0}\n};\nconst int JDH_NLIBS = %d;\n", tbl, nj);
@@ -1704,9 +1714,11 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
  *   콘솔 판 실행기를 build/jdh/run-base.exe 에 두고 (라이브러리가 바뀔 때만 다시 컴파일) 프로젝트를 붙여 build/jdh/run/<이름>.exe 로 실행
  *   print 는 이 창에 나옴 · 서버처럼 계속 도는 프로그램은 Ctrl+C 로 끝냄 · 돌려주는 값 = 프로그램의 종료 코드 */
 static char *projField(const char *pd, const char *key);
+static int pyFlowFile(const char *pd, const char *rel);
 /* main 이 JB 가 아닌 서버 (server.js · server.py · server.php) — jdh run 은 node · python · php 로 돌림 · jdh check 는 건너뜀 */
 static const char *nonJbMain(const char *pd, const char *mainArg) {
     const char *m = mainArg ? mainArg : projField(pd, "main");
+    if (m && endsWith(m, ".py")) { char *r = xdup(m); char *q = r; while (q[0] == '.' && q[1] == '/') q += 2; int fl = pyFlowFile(pd, q); free(r); if (fl) return NULL; }   /* (0.10.2) JawHelper 를 쓰는 .py = 게임의 시작 파일 (흐름) */
     return m && (endsWith(m, ".js") || endsWith(m, ".mjs") || endsWith(m, ".cjs") || endsWith(m, ".py") || endsWith(m, ".php")) ? m : NULL;
 }
 static int RUN_DEBUG; static char RUN_PASS[1200]; static int RUN_PREVIEW; static int RUN_COMPILE;   /* --compile = 값 함수를 C 로 (컴파일러 1단계) */   /* 미리보기 (--shot · --hide …) = 실행기에 그대로 · 실행 파일은 <이름>-preview.exe (▶ 실행과 안 부딪침) */
@@ -2577,7 +2589,35 @@ static int codeUsesWord(const char *pd, const char *w);
 /* 코드 (.jb · .jbl) 가 Use Locmitt 을 쓰는지 — EXE 는 그때만 WebRTC (libdatachannel) 를 붙임 · APK 는 INTERNET 권한 */
 static int codeUsesLocmitt(const char *pd) { return codeUsesWord(pd, "Locmitt"); }
 /* Use python (안쪽 · "파일.py") — EXE 만 (실행기 안의 CPython) */
-static int codeUsesPython(const char *pd) { return codeUsesWord(pd, "python"); }
+static void projScanAll(const char *pd, PList *pl) { int k = KEEP_SRV; KEEP_SRV = 1; projScan(pd, "", pl); KEEP_SRV = k; }   /* 서버 쪽으로 빼는 .py 도 (흐름 찾기용) */
+/* (0.10.2) 파이썬 파일 흐름: JawHelper 를 import 하는 .py · jaw.setup / sendto("….py") · 시작 파일 (project.jbs 의 main) 이 .py */
+static int pyFlowFile(const char *pd, const char *rel) {
+    if (!endsWith(rel, ".py") || !strncmp(rel, "lib/site/", 9) || !strncmp(rel, "build/", 6)) return 0;
+    char *fp = fmtdup("%s/%s", pd, rel); char *t = (char *)readAll(fp, NULL); free(fp); int r = t && strstr(t, "JawHelper"); free(t);
+    if (r) return 1;
+    PList pl = { NULL, 0 }; projScanAll(pd, &pl);
+    for (int i = 0; i < pl.n && !r; i++) {
+        const char *fn = pl.path[i];
+        if (!endsWith(fn, ".jb") && !endsWith(fn, ".jbs") && !endsWith(fn, ".py") && !endsWith(fn, ".c") && !endsWith(fn, ".cpp")) continue;
+        char *f2 = fmtdup("%s/%s", pd, fn); char *t2 = (char *)readAll(f2, NULL); free(f2); if (!t2) continue;
+        for (char *q = t2; !r && (q = strstr(q, rel)); q++) {
+            char *ls = q; while (ls > t2 && ls[-1] != '\n') ls--;
+            static const char *K[] = {"setup(", "sendto(", "setUpJaw(", "sendJaw(", NULL};
+            for (int k = 0; K[k] && !r; k++) { char *h = strstr(ls, K[k]); if (h && h < q) r = 1; }
+            if (endsWith(fn, ".jbs") && !strncmp(ls, "main", 4)) r = 1;
+        }
+        free(t2);
+    }
+    for (int i = 0; i < pl.n; i++) free(pl.path[i]);
+    free(pl.path); return r;
+}
+static int codeUsesPython(const char *pd) {
+    if (codeUsesWord(pd, "python")) return 1;
+    PList pl = { NULL, 0 }; projScanAll(pd, &pl); int r = 0;
+    for (int i = 0; i < pl.n && !r; i++) r = pyFlowFile(pd, pl.path[i]);
+    for (int i = 0; i < pl.n; i++) free(pl.path[i]);
+    free(pl.path); return r;
+}
 /* Use python 모듈 그래프: .jb · .jbl 의 Use python "경로" → 그 .py 들의 import / from … import (상대 . 포함) 를 따라감
    찾는 곳 = 실행기와 같음 (가져오는 파일의 폴더 · Use 한 파일들의 폴더 · 프로젝트 맨 위 · lib/) · 꾸러미는 __init__.py 도
    importlib · __import__ 처럼 실행 때 정해지는 이름은 못 봄 */
@@ -2631,6 +2671,8 @@ static void pyModules(const char *pd, PList *out) {
         }
         free(t);
     }
+    PList fl = { NULL, 0 }; projScanAll(pd, &fl);
+    for (int i = 0; i < fl.n; i++) if (pyFlowFile(pd, fl.path[i])) { pyAdd(out, fl.path[i]); char *dd = pyDirOf(fl.path[i]); pyAdd(&roots, dd); free(dd); }   /* (0.10.2) 흐름으로 실행하는 .py */
     pyAdd(&roots, ""); pyAdd(&roots, "lib");
     for (int i = 0; i < out->n; i++) {   /* 넓이 먼저: out 이 늘어나는 동안 계속 */
         char *fp = fmtdup("%s/%s", pd, out->path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;

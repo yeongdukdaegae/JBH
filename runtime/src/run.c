@@ -1534,6 +1534,89 @@ static char *callDup(const char *fn, const char *args) {   /* → malloc 한 JSO
     char *j = def->retTy ? json_of(res) : jb_strdup("0"); v_free(&res);
     return j;
 }
+/* ---- (0.10.2) JawHelper: C · 파이썬 파일을 .jb 처럼 실행 (jaw.setup · sendto · setUpJaw · sendJaw) ----
+ *   흐름 하나 = 스레드 하나 (run 과 같음 · 전역 잠금 아래) · C 는 JAW_MAIN 함수 · 파이썬은 파일 맨 위부터
+ *   sendJaw: 이 흐름은 여기서 끝나고 그 파일로 넘어감 (C 는 setjmp · longjmp · 파이썬은 예외) */
+int rt_foreign_kind(const char *p) {
+    size_t L = p ? strlen(p) : 0;
+    if (L > 3 && !strcmp(p + L - 3, ".py")) return 1;
+    if ((L > 2 && !strcmp(p + L - 2, ".c")) || (L > 4 && !strcmp(p + L - 4, ".cpp"))) return 2;
+    return 0;
+}
+static const JdhLib *cflowLib(const char *path) {   /* jdh 가 정한 이름 (src_ + 경로의 영문 · 숫자 밖은 _) */
+    char *id = jb_fmt("src_%s", path); for (char *q = id + 4; *q; q++) if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') || (*q >= '0' && *q <= '9'))) *q = '_';
+    const JdhLib *r = NULL; for (int i = 0; i < JDH_NLIBS; i++) if (!strcmp(JDH_LIBS[i].id, id)) r = &JDH_LIBS[i];
+    free(id); return r;
+}
+#ifndef JB_WASM
+#include <setjmp.h>
+static __thread jmp_buf *CFLOW_J; static __thread const char *CFLOW_TO;
+#endif
+static int runForeign(const char *path) {
+    for (;;) {
+        const char *next = NULL;
+        if (rt_foreign_kind(path) == 1) next = py_flow(path);
+        else {
+#ifdef JB_WASM
+            jb_fail(path, 0, "C 파일을 흐름으로 실행하는 것 (JAW_MAIN) 은 아직 EXE 에서만 됩니다");
+#else
+            const JdhLib *L = cflowLib(path);
+            if (!L || !L->main) jb_fail(path, 0, "C 파일 '%s' 을(를) 실행할 수 없습니다 — JAW_MAIN { } 이 있어야 하고, jdh run (· build) 으로 실행해야 EXE 에 컴파일되어 들어갑니다", path);
+            jmp_buf j; jmp_buf *sv = CFLOW_J; CFLOW_J = &j; const char *svc = EXT_CUR;
+            if (!setjmp(j)) { EXT_CUR = L->id; L->main(); } else next = CFLOW_TO;
+            CFLOW_J = sv; EXT_CUR = svc;
+#endif
+        }
+        if (!next) return S_OK;
+        rt_sys("→ sendJaw %s", next);
+        if (!rt_foreign_kind(next)) return rt_run_task_here(next);
+        path = next;
+    }
+}
+/* C · 파이썬이 준 경로 → 프로젝트 파일 (프로젝트 맨 위 기준 · .jb 는 검사 때 읽어 둔 것만) */
+static const char *flowPath(const char *raw, const char *what) {
+    char *n = path_resolve(raw ? raw : "", "");
+    if (!n || !proj_file(n)) { char sh[200]; snprintf(sh, sizeof sh, "%.180s", raw ? raw : ""); free(n); jb_fail("", 0, "%s: 프로젝트에 '%s' 파일이 없습니다", what, sh); }
+    const char *p = proj_file(n)->path; free(n);
+    if (!rt_foreign_kind(p)) {
+        size_t L = strlen(p); if (L < 3 || strcmp(p + L - 3, ".jb")) jb_fail("", 0, "%s: .jb · .py · .c · .cpp 파일만 실행할 수 있습니다 (%s)", what, p);
+        if (!task_by_path(p)) jb_fail("", 0, "%s(\"%s\"): 검사 때 찾지 못한 .jb 파일입니다 — 경로를 따옴표 안의 글자 상수로 적어야 실행 전에 검사됩니다", what, p);
+    }
+    return p;
+}
+void jdh_jaw_setup(const char *raw) {
+    const char *p = flowPath(raw, "setUpJaw");
+    if (rt_alive() >= 4096) jb_fail("", 0, "setUpJaw 으로 동시에 실행 중인 파일이 너무 많습니다");
+    rt_sys("⇉ setUpJaw %s", p); rt_setup_task(p);
+}
+void jdh_jaw_send(const char *raw) {
+    const char *p = flowPath(raw, "sendJaw");
+#ifndef JB_WASM
+    if (!CFLOW_J) jb_fail("", 0, "sendJaw 는 jaw.setup · sendto 로 실행한 C 파일 (JAW_MAIN) 의 흐름 안에서만 씁니다 — JB 가 부른 C 함수 안에서는 못 씀");
+    CFLOW_TO = p; longjmp(*CFLOW_J, 1);
+#else
+    (void)p; jb_fail("", 0, "sendJaw 는 아직 EXE 에서만 됩니다");
+#endif
+}
+void jdh_jaw_wait(double ms) { if (!(ms >= 0)) ms = 0; rt_sleep_ms(ms); }   /* 차례를 놓고 기다림 (jaw.wait 와 같음 · 집 변수는 놓을 때 · 받을 때 맞춤) */
+void *jdh_jaw_var(const char *name, int kind, int rows, int cols) {   /* kind: 1 int · 2 float · 3 bit · 4 matrix */
+    static const char *KN[] = {"", "int", "float", "bit", "matrix"};
+    int ty, r, c; void *p;
+    if (!HOUSE) jb_fail("", 0, "jawVar(\"%s\"): 변수 집이 없습니다 — JB 에서 jaw.setVarHouse(공유 버퍼); 를 먼저 씁니다", name ? name : "");
+    if (!name || !house_find(name, &ty, &r, &c, &p)) jb_fail("", 0, "jawVar(\"%s\"): 집에 그 변수가 없습니다 — JB 의 var house … call %s 이 먼저 실행되어야 합니다", name ? name : "", name ? name : "");
+    int want = ty == TY_INT ? 1 : ty == TY_FLOAT ? 2 : ty == TY_BIT ? 3 : 4;
+    if (kind && kind != want) jb_fail("", 0, "jawVar(\"%s\"): 집의 '%s' 은(는) %s 입니다 (%s 로 가져오려 함)", name, name, ty == TY_MATRIX ? "matrix" : KN[want], kind >= 1 && kind <= 4 ? KN[kind] : "?");
+    if (want == 4 && (rows || cols) && (rows != r || cols != c)) jb_fail("", 0, "jawVar(\"%s\"): 집의 '%s' 은(는) matrix[%d, %d] 입니다 (matrix[%d, %d] 로 가져오려 함)", name, name, r, c, rows, cols);
+    return p;
+}
+void *jdh_jaw_house(int bytes, int *n) {   /* 집이 없으면 만듦 (파이썬 · C 가 시작 파일일 때) · 있으면 그것 */
+    if (!HOUSE) {
+        if (!(bytes >= 1 && bytes <= 1073741824)) jb_fail("", 0, "jawHouse 의 크기는 1 ~ 1073741824 바이트입니다 (받은 값: %d)", bytes);
+        Value v = v_data_own(jb_calloc((size_t)bytes), (size_t)bytes); v.u.dt->shared = 1; HOUSE = v.u.dt;
+    }
+    if (n) *n = (int)HOUSE->n;
+    return HOUSE->b;
+}
 int jdh_call(const char *fn, const char *args, char *out, int n) {
     char *j = callDup(fn, args); if (!j) return -1;
     int L = (int)strlen(j); if (out && n > 0) { int k = L < n - 1 ? L : n - 1; memcpy(out, j, k); out[k] = 0; }
@@ -1694,7 +1777,9 @@ int rt_run_ctl(const char *full, int op) {   /* full = "run" (일반 코드) · 
 }
 const char *rt_run_self(Env *env) { for (Tk *t = env ? env->tk : NULL; t; t = t->up) if (t->runId) return t->runId; return ""; }
 /* 파일 최상위 var 를 만들고 run{ } 들을 차례로 시작 (각 run 은 첫 기다림까지 바로 실행 — 편집기와 같음) */
+static int runForeign(const char *path);
 int rt_run_task_here(const char *path) {
+    if (rt_foreign_kind(path)) return runForeign(path);   /* (0.10.2) .py · .c · .cpp = 그 언어의 흐름 */
     Module *m = task_by_path(path);
     Env *env = env_new(NULL);
     rt_module_vars(m, env);

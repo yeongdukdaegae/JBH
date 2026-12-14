@@ -19,9 +19,15 @@ typedef struct {
     const JdhVal *vals; int nvals;
     void (*init)(void); void (*frame)(double dt); void (*stop)(void);
     const char *const *lang;   /* 보이는 글 (0.9.5): {"ko", "{…json…}", "en", …, NULL} · 없으면 NULL — jdh 가 .jbx 의 lang/<언어>.json 으로 만듦 */
+    void (*main)(void);   /* (0.10.2) JAW_MAIN — jaw.setup · sendto (· JawHelper 의 setUpJaw · sendJaw) 로 이 C 파일을 흐름으로 실행할 때 · 없으면 NULL */
 } JdhLib;
 extern const JdhLib JDH_LIBS[];
 extern const int JDH_NLIBS;
 void jdh_log(const char *text);
 void jdh_error(const char *text);
+/* (0.10.2) JawHelper — C · 파이썬 파일이 다른 파일을 실행 · 기다림 · 변수 집 */
+void jdh_jaw_setup(const char *path); void jdh_jaw_send(const char *path); void jdh_jaw_wait(double ms);
+void *jdh_jaw_var(const char *name, int kind, int rows, int cols); void *jdh_jaw_house(int bytes, int *n);
+int rt_foreign_kind(const char *path);   /* 1 = .py · 2 = .c · .cpp · 0 = 그 밖 (.jb) */
+const char *py_flow(const char *path);   /* py.c — 파이썬 파일을 흐름으로 (sendJaw 면 그 경로 · 끝나면 NULL) */
 #endif

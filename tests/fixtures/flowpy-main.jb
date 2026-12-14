@@ -1,0 +1,10 @@
+Use jawbreaker call jaw;
+var data call house = jaw.share(256);
+run {
+    jaw.setVarHouse(house);
+    var house float call x = 0;
+    var house matrix[1, 3] call pos = [0, 0, 0];
+    jaw.setup("ai/brain.py");
+    loop [x < 7.5]{ jaw.wait(5); }
+    print("jb x " + x + " pos " + pos);
+}

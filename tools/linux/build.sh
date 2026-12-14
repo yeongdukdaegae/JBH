@@ -42,7 +42,7 @@ for A in $ARCHES; do
   $ZIG cc -target $ZT-linux-gnu.2.28 -O2 -s -w -Iruntime/vendor -I"$XINC" -o "$D/bin/jbdev" src/linux/jbdev.c "$STUB/libX11.so.6" "$STUB/libXext.so.6" -lm -ldl
   mkdir -p "$D/share"; cp runtime/win/icon.png "$D/share/jbdev.png"; cp tools/linux/jbdev.desktop "$D/share/jbdev.desktop"
   # SDK (build-win.bat 과 같은 것 + 리눅스 대상 파일)
-  cp sdk/jdh.h sdk/jdh_plugin.h sdk/jdh_port.h sdk/jdh_gdi.h "$D/sdk/"
+  cp sdk/jdh.h sdk/JawHelper.h sdk/jdh_plugin.h sdk/jdh_port.h sdk/jdh_gdi.h "$D/sdk/"
   mkdir -p "$D/sdk/bridge" "$D/sdk/libs" "$D/sdk/templates/server" "$D/sdk/apk" "$D/sdk/runtime/wasm/sdl"
   find sdk/bridge -maxdepth 1 -type f -exec cp {} "$D/sdk/bridge/" \;; cp sdk/libs/*.jbx sdk/libs/*.jbl "$D/sdk/libs/"; cp sdk/templates/server/* "$D/sdk/templates/server/"
   for p in hello forest emulator styler modellist layercake; do mkdir -p "$D/sdk/plugins/$p"; cp sdk/plugins/$p/*.c sdk/plugins/$p/plugin.json "$D/sdk/plugins/$p/"; [ -d sdk/plugins/$p/lang ] && cp -r sdk/plugins/$p/lang "$D/sdk/plugins/$p/"; done

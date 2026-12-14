@@ -225,6 +225,7 @@ static const char *HELPER =
 "def _dec(t):\n"
 "    return json.loads(t, object_hook=_hook)\n"
 "def _err(e):\n"
+"    if type(e).__name__ == '_JawSend': return 'esendJaw 는 jaw.setup · sendto 로 실행한 파이썬 파일의 흐름 안에서만 씁니다 (JB 가 부른 파이썬 함수 안에서는 못 씀)'\n"
 "    w = ''\n"
 "    m = str(e)\n"
 "    if isinstance(e, SyntaxError) and e.filename:\n"
@@ -258,6 +259,35 @@ static const char *HELPER =
 "    return _dec(r[1:])\n"
 "_jbm.read_text = _read_text; _jbm.read_bytes = _read; _jbm.log = _log; _jbm.call = _call\n"
 "sys.modules['jb'] = _jbm\n"
+"class _JawSend(BaseException):\n"
+"    def __init__(self, t): BaseException.__init__(self, t); self.target = t\n"
+"def _hr(op, a):\n"
+"    r = _host(op, a)\n"
+"    if r[:1] == 'e': raise RuntimeError(r[1:])\n"
+"    return r[1:]\n"
+"def _setUpJaw(path): _hr('setup', str(path))\n"
+"def _sendJaw(path): raise _JawSend(_hr('send', str(path)))\n"
+"def _jawWait(ms=0): _hr('wait', repr(float(ms)))\n"
+"def _jawVar(name):\n"
+"    import ctypes\n"
+"    k, r, c, a = _hr('var', str(name)).split(',')\n"
+"    k, r, c, a = int(k), int(r), int(c), int(a)\n"
+"    if k == 1: return ctypes.c_int32.from_address(a)\n"
+"    if k == 2: return ctypes.c_double.from_address(a)\n"
+"    if k == 3: return ctypes.c_bool.from_address(a)\n"
+"    arr = (ctypes.c_double * (r * c)).from_address(a)\n"
+"    try:\n"
+"        import numpy\n"
+"        return numpy.ctypeslib.as_array(arr).reshape(r, c)\n"
+"    except ImportError:\n"
+"        return memoryview(arr).cast('B').cast('d', (r, c))\n"
+"def _jawHouse(size=65536):\n"
+"    a, n = _hr('house', str(int(size))).split(',')\n"
+"    return _mv(int(a), int(n))\n"
+"_jh = types.ModuleType('JawHelper')\n"
+"_jh.__doc__ = 'JawBreaker 와 파일 주고받기 (setUpJaw · sendJaw · jawWait · jawVar · jawHouse)'\n"
+"_jh.setUpJaw = _setUpJaw; _jh.sendJaw = _sendJaw; _jh.jawWait = _jawWait; _jh.jawVar = _jawVar; _jh.jawHouse = _jawHouse\n"
+"sys.modules['JawHelper'] = _jh\n"
 "def _jb(op, a, b, c):\n"
 "    try:\n"
 "        if op == 'src': _SRC[a] = b.replace('\\r\\n', '\\n'); return 'n'\n"
@@ -276,6 +306,13 @@ static const char *HELPER =
 "            f = getattr(_MODS[a], b, None)\n"
 "            if not callable(f): return 'e' + b + ' 은(는) ' + a + ' 에서 부를 수 있는 함수가 아닙니다'\n"
 "            return _enc(f(*_dec(c)))\n"
+"        if op == 'flow':\n"
+"            m = types.ModuleType('__main__'); m.__file__ = a; m.__dict__['__builtins__'] = __builtins__\n"
+"            try:\n"
+"                exec(compile(_SRC[a], a, 'exec'), m.__dict__)\n"
+"            except _JawSend as s:\n"
+"                return 's' + s.target\n"
+"            return 'n'\n"
 "        if op == 'path':\n"
 "            if a not in sys.path: sys.path.insert(0, a)\n"
 "            importlib.invalidate_caches(); return 'n'\n"
@@ -333,7 +370,7 @@ static PyO (*pGet)(PyO, const char *); static PyO (*pCallO)(PyO, PyO); static Py
 static PyO (*pStr)(const char *, ptrdiff_t); static const char *(*pUtf8)(PyO, ptrdiff_t *);   /* Py_ssize_t = 포인터 크기 (Windows 의 long 은 32비트) */ static void (*pDec)(PyO); static void (*pErrPrint)(void);
 static PyO (*pTupGet)(PyO, ptrdiff_t); static PyO (*pBytes)(const char *, ptrdiff_t); static int (*pDictSet)(PyO, const char *, PyO);
 typedef struct { const char *name; void *meth; int flags; const char *doc; } PyMDef;
-static PyO (*pCFunc)(PyMDef *, PyO, PyO);
+static PyO (*pCFunc)(PyMDef *, PyO, PyO); static void (*pRestore)(void *);
 static PyO FN;   /* 도우미 _jb(op, a, b, c) */
 
 static char *pyOp(const char *op, const char *a, const char *b, const char *c) {   /* → malloc 한 꼬리표 글자 */
@@ -397,12 +434,32 @@ static char *siteDir(void) {
     if (unpackTo("lib/site/", dst)) return dst;
     free(dst); return NULL;
 }
+/* (0.10.2) JawHelper 의 엔진 쪽 */
+static void gil_unlock_ms(double ms) { jdh_jaw_wait(ms); }
+static PyO pyTag(char k, const char *v) { char *t = jb_fmt("%c%s", k, v); PyO o = pStr(t, (ptrdiff_t)strlen(t)); free(t); return o; }
+static const char *flowPathPy(const char *raw) {   /* sendJaw 의 대상 (run.c 의 flowPath 와 같은 검사) — 넘어가기는 파이썬 예외로 */
+    char *n = path_resolve(raw ? raw : "", "");
+    if (!n || !proj_file(n)) { char sh[200]; snprintf(sh, sizeof sh, "%.180s", raw ? raw : ""); free(n); jb_fail("", 0, "sendJaw: 프로젝트에 '%s' 파일이 없습니다", sh); }
+    const char *p = proj_file(n)->path; free(n);
+    if (!rt_foreign_kind(p)) { size_t L = strlen(p); if (L < 3 || strcmp(p + L - 3, ".jb")) jb_fail("", 0, "sendJaw: .jb · .py · .c · .cpp 파일만 실행할 수 있습니다 (%s)", p);
+        if (!task_by_path(p)) jb_fail("", 0, "sendJaw(\"%s\"): 검사 때 찾지 못한 .jb 파일입니다 — 경로를 따옴표 안의 글자 상수로 적어야 실행 전에 검사됩니다", p); }
+    return p;
+}
 /* jb 모듈이 부르는 엔진 쪽: _host("read", 경로) → bytes ("" = 없음) · _host("call", "이름\0[JSON]") → "j…" / "e…" */
 extern char *jdh__call_safe(const char *fn, const char *args);
 static PyO hostFn(PyO self, PyO args) {
     (void)self;
     ptrdiff_t on = 0, an = 0; const char *op = pUtf8(pTupGet(args, 0), &on), *a = pUtf8(pTupGet(args, 1), &an);
     if (!op || !a) return pStr("", 0);
+    if (!strcmp(op, "setup")) { jdh_jaw_setup(a); return pStr("n", 1); }   /* (0.10.2) JawHelper — 틀리면 jb_fail (파이썬 오류가 아니라 게임 오류) */
+    if (!strcmp(op, "send")) { const char *p = flowPathPy(a); return pyTag('s', p); }
+    if (!strcmp(op, "wait")) { void *ts = pSave(); gil_unlock_ms(strtod(a, NULL)); pRestore(ts); return pStr("n", 1); }   /* 파이썬 잠금을 먼저 놓고 (다른 흐름 · JB 가 파이썬을 부를 수 있게) */
+    if (!strcmp(op, "var")) {
+        extern int house_find(const char *, int *, int *, int *, void **); int ty, r, c; void *p;
+        jdh_jaw_var(a, 0, 0, 0); house_find(a, &ty, &r, &c, &p);
+        char b[96]; snprintf(b, sizeof b, "n%d,%d,%d,%.0f", ty == TY_INT ? 1 : ty == TY_FLOAT ? 2 : ty == TY_BIT ? 3 : 4, r, c, (double)(uintptr_t)p); return pStr(b, (ptrdiff_t)strlen(b));
+    }
+    if (!strcmp(op, "house")) { int n = 0; void *p = jdh_jaw_house(atoi(a), &n); char b[64]; snprintf(b, sizeof b, "n%.0f,%d", (double)(uintptr_t)p, n); return pStr(b, (ptrdiff_t)strlen(b)); }
     if (!strcmp(op, "read")) { size_t n = 0; const unsigned char *b = proj_bytes(a, &n); return b ? pBytes((const char *)b, (ptrdiff_t)n) : pStr("", 0); }
     const char *js = a + strlen(a) + 1; if (js > a + an) js = "[]";
     char *r = jdh__call_safe(a, js); PyO o = pStr(r, (ptrdiff_t)strlen(r)); free(r); return o;
@@ -448,7 +505,7 @@ static int backendBoot(char **why) {
     S(pAddMod, "PyImport_AddModule"); S(pModDict, "PyModule_GetDict"); S(pRun, "PyRun_StringFlags"); S(pGet, "PyDict_GetItemString");
     S(pCallO, "PyObject_CallObject"); S(pTupNew, "PyTuple_New"); S(pTupSet, "PyTuple_SetItem"); S(pStr, "PyUnicode_FromStringAndSize");
     S(pUtf8, "PyUnicode_AsUTF8AndSize"); S(pDec, "Py_DecRef"); S(pErrPrint, "PyErr_Print");
-    S(pTupGet, "PyTuple_GetItem"); S(pBytes, "PyBytes_FromStringAndSize"); S(pDictSet, "PyDict_SetItemString"); S(pCFunc, "PyCFunction_NewEx");
+    S(pTupGet, "PyTuple_GetItem"); S(pBytes, "PyBytes_FromStringAndSize"); S(pDictSet, "PyDict_SetItemString"); S(pCFunc, "PyCFunction_NewEx"); S(pRestore, "PyEval_RestoreThread");
 #undef S
 #ifndef _WIN32
     setenv("PYTHONUTF8", "1", 1); setenv("PYTHONIOENCODING", "utf-8", 1); setenv("PYTHONDONTWRITEBYTECODE", "1", 1);
@@ -497,6 +554,18 @@ void py_start(void) {
 }
 
 
+/* (0.10.2) 파이썬 파일을 흐름으로 (jaw.setup · sendto · setUpJaw · sendJaw · 시작 파일) — 파일 맨 위부터 · sendJaw 면 그 경로 */
+const char *py_flow(const char *path) {
+    pyEnsure();
+    char *r = pyOp("flow", path, "", "");
+    if (r[0] == 's') { const char *p = jb_in(r + 1); free(r); return p; }
+    if (r[0] == 'e') {
+        char *m = r + 1, *o = strrchr(m, '('); int ln = 0; char file[512] = "";
+        if (o && o > m && o[-1] == ' ' && r[strlen(r) - 1] == ')') { char *c = strrchr(o, ':'); if (c && sscanf(c + 1, "%d", &ln) == 1 && c - o - 1 < (int)sizeof file) { memcpy(file, o + 1, c - o - 1); file[c - o - 1] = 0; o[-1] = 0; } }
+        jb_fail(*file ? file : path, ln, "Python: %s", m);
+    }
+    free(r); return NULL;
+}
 /* ── 인자 → JSON · 돌려받은 꼬리표 → JdhArg ── */
 static void jstr(char **b, size_t *n, size_t *cap, const char *s) {
 #define PUTC(c) do { if (*n + 8 >= *cap) { *cap = *cap * 2 + 64; *b = jb_realloc(*b, *cap); } (*b)[(*n)++] = (c); } while (0)

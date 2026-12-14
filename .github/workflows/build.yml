@@ -509,6 +509,16 @@ jobs:
           jdh new project HouseGame && cp tests/fixtures/house-main.jb HouseGame/main.jb
           (cd HouseGame && timeout 60 jawbreaker . | tee ../house.txt)
           for e in 'pre 41' 'hv 93 5 1 [1, 9, 3]' 'raw 93 5 1 9' 'loop 282 96' 'back 500' 'sp 0' 'cross 40'; do grep -qxF "$e" house.txt || { echo "✖ 없음 (var house): $e"; exit 1; }; done
+          jdh new project FlowC && cp tests/fixtures/flowc-phys.c FlowC/phys.c && cp tests/fixtures/flowc-tail.py FlowC/tail.py && cp tests/fixtures/flowc-end.jb FlowC/end.jb && cp tests/fixtures/flowc-main.jb FlowC/main.jb
+          timeout 600 jdh run FlowC < /dev/null 2>&1 | tee flowc.txt || true
+          for e in 'jb x 1 hp 60' '[src_phys_c] c flow done' 'end.jb' 'tail.py ran'; do grep -qxF "$e" flowc.txt || { echo "✖ 없음 (C 흐름): $e"; exit 1; }; done
+          if grep -q 'never' flowc.txt; then echo '✖ sendJaw 뒤가 실행됨'; exit 1; fi
+          jdh new project FlowPy && mkdir -p FlowPy/ai FlowPy/scenes && cp tests/fixtures/flowpy-main.jb FlowPy/main.jb && cp tests/fixtures/flowpy-brain.py FlowPy/ai/brain.py && cp tests/fixtures/flowpy-boss.jb FlowPy/scenes/boss.jb && cp tests/fixtures/flowpy-end.py FlowPy/end.py
+          timeout 600 jdh run FlowPy < /dev/null 2>&1 | tee flowpy.txt || true
+          for e in 'py start __main__' 'jb x 7.5 pos [0, 7, 0]' 'py x 7.5' 'end.py ran' 'boss on'; do grep -qxF "$e" flowpy.txt || { echo "✖ 없음 (파이썬 흐름): $e"; exit 1; }; done
+          jdh new project FlowStart && cp tests/fixtures/flowstart.py FlowStart/start.py && cp tests/fixtures/flowstart-game.jb FlowStart/game.jb && echo 'main = start.py' >> FlowStart/project.jbs
+          timeout 600 jdh run FlowStart < /dev/null 2>&1 | tee flowst.txt || true
+          for e in 'start.py 64' 'game.jb' 'start done'; do grep -qxF "$e" flowst.txt || { echo "✖ 없음 (.py 시작 파일): $e"; exit 1; }; done
           jdh new project ShbGame && cp tests/fixtures/shbuf-m.c ShbGame/lib/m.c && cp tests/fixtures/shbuf-ai.py ShbGame/lib/ai.py && cp tests/fixtures/shbuf-main.jb ShbGame/main.jb
           timeout 600 jdh run ShbGame < /dev/null 2>&1 | tee shb.txt || true
           for e in 'c 2 2 32' 'alias 9 peek 9' 'npsum 14.5' 'py 32 u8 74' 'i32 -7' 'part 1.5'; do grep -qxF "$e" shb.txt || { echo "✖ 없음 (공유 버퍼): $e"; exit 1; }; done

@@ -1889,6 +1889,31 @@ static void findTask(Node *c, void *ud) {
     if (c->args.v[0]->k != N_STR) jb_fail(f->m->file, c->line, "%s 경로는 따옴표 안의 문자열 상수여야 합니다 (예: jaw.%s(\"tools/a.jb\");)", c->name, c->name);
     f->v = jb_realloc(f->v, sizeof(Node*) * (f->n + 1)); f->v[f->n++] = c;
 }
+/* (0.10.2) .py · .c · .cpp 를 흐름으로 실행 — 그 파일 안의 setUpJaw("…") · sendJaw("…") 글자 상수를 따라가 .jb 를 미리 읽어 검사 */
+static const char **FSEEN; static int NFSEEN;
+static Module *loadTask(const char *path);
+static void foreignScan(const char *path) {
+    for (int i = 0; i < NFSEEN; i++) if (!strcmp(FSEEN[i], path)) return;
+    FSEEN = jb_realloc(FSEEN, sizeof(char *) * (NFSEEN + 1)); FSEEN[NFSEEN++] = jb_in(path);
+    const char *t = proj_text(path); if (!t) return;
+    int line = 1;
+    for (const char *q = t; *q; q++) {
+        if (*q == '\n') { line++; continue; }
+        int k = !strncmp(q, "setUpJaw", 8) ? 8 : !strncmp(q, "sendJaw", 7) ? 7 : 0;
+        if (!k || (q > t && (isalnum((unsigned char)q[-1]) || q[-1] == '_'))) continue;
+        const char *e = q + k; while (*e == ' ' || *e == '\t') e++;
+        if (*e != '(') continue; e++; while (*e == ' ' || *e == '\t') e++;
+        if (*e != '"' && *e != '\'') continue;
+        char qc = *e++; const char *s0 = e; while (*e && *e != qc && *e != '\n') e++; if (*e != qc) continue;
+        char *raw = jb_fmt("%.*s", (int)(e - s0), s0), *n = path_resolve(raw, "");
+        if (!n || !proj_file(n)) jb_fail(path, line, "%.*s: 프로젝트에 '%s' 파일이 없습니다", k, q, raw);
+        const char *p = proj_file(n)->path; size_t L = strlen(p);
+        if (rt_foreign_kind(p)) foreignScan(p);
+        else if (L > 3 && !strcmp(p + L - 3, ".jb")) loadTask(p);
+        else jb_fail(path, line, "%.*s 는 .jb · .py · .c · .cpp 파일만 실행할 수 있습니다: %s", k, q, p);
+        free(raw); free(n);
+    }
+}
 static Module *loadTask(const char *path) {
     Module *have = task_by_path(path); if (have) return have;
     Module *mod = jb_calloc(sizeof(Module)); mod->name = jb_in(jb_fmt("@%s", path)); mod->file = proj_file(path)->path; mod->isLib = 0;
@@ -1944,7 +1969,9 @@ static Module *loadTask(const char *path) {
         Node *c = f.v[i]; const char *raw = c->args.v[0]->str; char *n = path_resolve(raw, path);
         if (!n) jb_fail(path, c->line, "경로가 프로젝트 폴더 밖을 가리킵니다: %s", raw);
         if (!proj_file(n)) jb_fail(path, c->line, "프로젝트에 '%s' 파일이 없습니다", n);
-        size_t L = strlen(n); if (L < 3 || strcmp(n + L - 3, ".jb")) jb_fail(path, c->line, "%s 는 .jb 코드 파일만 실행할 수 있습니다: %s", c->name, n);
+        size_t L = strlen(n);
+        if (rt_foreign_kind(n) && strcmp(c->name, "deBug")) { c->taskPath = proj_file(n)->path; foreignScan(c->taskPath); continue; }   /* (0.10.2) 파이썬 · C 파일 = 그 언어의 흐름 */
+        if (L < 3 || strcmp(n + L - 3, ".jb")) jb_fail(path, c->line, "%s 는 .jb (· .py · .c · .cpp) 파일만 실행할 수 있습니다: %s", c->name, n);
         c->taskPath = proj_file(n)->path;
         if (!strcmp(c->name, "deBug")) {   /* jaw.deBug("파일.jb") save as ("id"); — id 는 식 id.bugLine … 에 쓰므로 이름 꼴의 글자 상수 */
             if (!c->saveAs || c->saveAs->k != N_STR) jb_fail(path, c->line, "deBug 는 save as (\"id\") 로 이름을 정합니다 (예: jaw.deBug(\"tools/a.jb\") save as (\"a\");)");
@@ -2081,7 +2108,7 @@ static void recCollect(void) {
 const char *JB_CHECK_REL;   /* main.c 의 checkSrcOverride 가 정함 */
 void jb_build(void) {
     if (!proj_file(P.main)) jb_fail("", 1, "실행할 .jb 파일이 없습니다: %s", P.main);
-    loadTask(P.main);
+    if (rt_foreign_kind(P.main)) foreignScan(P.main); else loadTask(P.main);   /* (0.10.2) 시작 파일이 .py · .c 일 수 있음 */
     for (int i = 0; i < P.nfiles; i++) {
         const char *f = P.files[i].path; size_t L = strlen(f);
         if (L < 3 || strcmp(f + L - 3, ".jb") || task_by_path(f)) continue;
