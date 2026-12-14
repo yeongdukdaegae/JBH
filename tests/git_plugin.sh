@@ -3,7 +3,7 @@
 #   새 HOME: 설치본 bin/../plugins/git 을 Dev. 가 처음 열 때 풀고 켜는지 · 임시 저장소에서 스테이지 (네모 누름) · 메시지 · Ctrl+Enter 커밋
 #   이름 · 이메일이 없으면 안내 → 넣은 뒤 커밋이 들어가는지 (git log)
 set -e
-JB="$1"; T=$(mktemp -d); export HOME="$T/home" LC_ALL=C.UTF-8; mkdir -p "$HOME"
+JB="$1"; T=$(mktemp -d); export HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config" LC_ALL=C.UTF-8; mkdir -p "$HOME"
 P="$T/P"; mkdir -p "$P"; cd "$P"
 printf 'jbs 1\nname = P\nmain = main.jb\n' > project.jbs; printf 'Use jawbreaker call jaw;\nrun { print("a"); }\n' > main.jb
 git init -q; git -c user.name=t -c user.email=t@t add -A; git -c user.name=t -c user.email=t@t commit -qm init
