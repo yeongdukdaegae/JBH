@@ -72,7 +72,7 @@ static void metalCol(const M3 *m, const double *P, const double *n, const double
     double lg[3] = {0, 0, 0};   /* optix 빛이 금속에 비친 반짝임 */
     /* (0.10.2) 반사율 0.9 ~ 1 = 거울처럼 닦은 금속: 넓은 번짐을 줄이고 빛이 작고 또렷한 상으로 (1 이면 번짐 거의 없음) */
     double q = fmax(0, fmin(1, (m->metal - 0.9) / 0.1)), ex = 300 + 2700 * q, ka = 2.5 * (1 + 5 * q), kb = 0.4 * (1 - 0.9 * q);
-    for (int i = 0; i < nOPX; i++) { const OpxL *L2 = &OPX[i]; double dl[3] = {L2->p[0] - P[0], L2->p[1] - P[1], L2->p[2] - P[2]}, dd = dot3(dl, dl), R2 = 576 * L2->s; if (dd > R2 || dd < 1e-10) continue;
+    for (int i = 0; i < nOPX; i++) { if (i < 64 && !((OPM >> i) & 1)) continue; const OpxL *L2 = &OPX[i]; double dl[3] = {L2->p[0] - P[0], L2->p[1] - P[1], L2->p[2] - P[2]}, dd = dot3(dl, dl), R2 = 576 * L2->s; if (dd > R2 || dd < 1e-10) continue;
         double s2 = dot3(r, dl) / sqrt(dd); if (s2 <= 0.6) continue; double ls = log(s2), kk = 1 - dd / R2, g = (exp(ex * ls) * ka + exp(24 * ls) * kb) * kk * kk / (1 + dd * 0.05) * 255;   /* (0.10.2 · 최적화) 0.6^24 ≈ 5e-6 아래는 버림 · log 한 번 */
         for (int q = 0; q < 3; q++) lg[q] += L2->c[q] * L2->s * g * 3; }
     for (int q = 0; q < 3; q++) { double env = gr[q] + (sky[q] - gr[q]) * t, refl = m->metalC[q] * (env + sp + lg[q]); out[q] = fmin(255, base[q] * (1 - m->metal) + refl * m->metal); }

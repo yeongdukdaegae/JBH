@@ -342,7 +342,7 @@ static void softLatP(const Soft *sf, const double *q, int comp, double *x) {
    보이는 것만: 뒷면 · 아직 붙어 있어 서로 가리는 면 (두 쪽 꼭짓점이 거의 같은 자리) · 그리기 범위 밖은 넣지 않음 · 색 = 오브젝트 색을 조금 어둡게 (속살) */
 /* (0.10.1) optix 빛 (opx.setLight) — 그 프레임의 풀이: 방향 (비출 모델) · 원뿔 · 닿는 거리 */
 typedef struct { double p[3], c[3], s, r2, d[3], c0, c1; int spot; } OLx;
-static OLx OLV[OPX_MAX]; static int nOLV; static unsigned OLKEY;
+static OLx OLV[OPX_MAX]; static int nOLV; static unsigned OLKEY; static unsigned long long OLM = ~0ull, OPM = ~0ull;   /* (0.10.2 · 사용자: 「빛 강도 일정 이하는 생략」) 이 물체 둘레에서 색 한 단계 (1/255) 도 못 바꾸는 빛은 건너뜀 */
 /* (0.10.2) opx.setPixeLight(1): GPU 그리기에서 해 · optix 빛을 화소마다 — 빛이 있어도 붙박이 (GPU 상주) 길을 씀 · 그림자 광선 (setRayTrace) 이 켜지면 그 빛은 원래 꼭짓점 길 */
 #define PXN 16
 static int PXON(void) { static int off = -1; if (off < 0) off = getenv("JDH_NOPIXEL") != NULL; return OPX_PX && OPX_SHADER && GLON && !OPX_RT && !off
@@ -395,7 +395,7 @@ static void watShade(const Model3 *md, const double *w, const double *n, int r, 
     }
 }
 static void opxAdd(const double *w, const double *nn, const float *vis, double *lc) {
-    for (int L = 0; L < nOLV; L++) { if (vis && vis[L] <= 0) continue; double f = opxF(&OLV[L], w, nn); if (f <= 0) continue; if (vis) f *= vis[L]; for (int q = 0; q < 3; q++) lc[q] += f * OLV[L].c[q]; }
+    for (int L = 0; L < nOLV; L++) { if ((L < 64 && !((OLM >> L) & 1)) || (vis && vis[L] <= 0)) continue; double f = opxF(&OLV[L], w, nn); if (f <= 0) continue; if (vis) f *= vis[L]; for (int q = 0; q < 3; q++) lc[q] += f * OLV[L].c[q]; }
 }
 /* ---- (0.10.1) opx.setRayTrace(1): 그림자 광선 — 빛 → 점 선분이 동굴 바위 · 지형 · 3D 모델 삼각형에 막히는지
    최적화 (켰을 때 기준): 빛이 닿는 거리 안의 모델만 · 균일 격자 + 3D DDA + 메일박스 · 가리개가 그대로면 격자 다시 쓰기 · 결과는 꼭짓점마다 캐시 (빛 · 가리개 · 동굴이 바뀔 때만) ---- */

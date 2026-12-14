@@ -229,6 +229,13 @@ static void render3dIn(DrawList *dl) {
         T3_BL = m->blend ? 1 : 0; if (T3_BL) T3_RTR = 0;   /* (0.10.2) opx.setObjBlend = 색 더해 섞기 (발광처럼 · 뒤가 비침) */
         static int skyEnv = -1; if (skyEnv < 0) skyEnv = getenv("JDH_CAVESKY") != NULL;   /* 동굴 하늘빛 어둠 = optix 빛을 쓸 때만 (opx.setLight) · JDH_CAVESKY=1 = 개발용으로 늘 켬 */
         int skyOn = skyEnv || nOPX > SPK_NL;
+        static int noLM = -1; if (noLM < 0) noLM = getenv("JDH_NOLMASK") != NULL; OLM = OPM = ~0ull;
+        if (!noLM && (nOLV || nOPX)) { double Rr = md->rad * sqrt(fmax(s[0] * s[0], fmax(s[1] * s[1], s[2] * s[2]))) * 1.001 + 1e-6;   /* (0.10.2 · 「빛 강도 일정 이하는 생략」) 물체 둘레 공에서 가장 가까운 거리로 최대 세기를 잡아 1/255 아래면 이 물체는 그 빛을 계산하지 않음 */
+            for (int L = 0; L < nOLV && L < 64; L++) { const OLx *O = &OLV[L]; double d[3] = {O->p[0] - P_[0], O->p[1] - P_[1], O->p[2] - P_[2]}, dm = fmax(0, sqrt(dot3(d, d)) - Rr), d2 = dm * dm;
+                double k = d2 >= O->r2 ? 0 : 1 - d2 / O->r2, mc = fmax(O->c[0], fmax(O->c[1], O->c[2])), f = O->s > 0 ? 2.4 * O->s / (1 + d2 / (16 * O->s)) * k * k * mc : 0; if (f < 1.0 / 255) OLM &= ~(1ull << L); }
+            if (m->metal > 0) { double q = fmax(0, fmin(1, (m->metal - 0.9) / 0.1)), kab = 2.5 * (1 + 5 * q) + 0.4 * (1 - 0.9 * q), mm = fmax(m->metalC[0], fmax(m->metalC[1], m->metalC[2])) * m->metal;
+                for (int L = 0; L < nOPX && L < 64; L++) { const OpxL *O = &OPX[L]; double d[3] = {O->p[0] - P_[0], O->p[1] - P_[1], O->p[2] - P_[2]}, dm = fmax(0, sqrt(dot3(d, d)) - Rr), d2 = dm * dm, R2 = 576 * O->s;
+                    double k = d2 >= R2 ? 0 : 1 - d2 / R2, mc = fmax(O->c[0], fmax(O->c[1], O->c[2])), g = kab * k * k / (1 + d2 * 0.05) * 255 * mc * O->s * 3 * mm; if (g < 1) OPM &= ~(1ull << L); } } }
         DYNON = 1; float ovis[OPX_MAX], *ovp = NULL; const float *opl = NULL; const unsigned long long *svm = NULL;   /* optix: 동굴 조각 = 꼭짓점마다 빛 (캐시) · 물체 = setRayTrace 면 꼭짓점마다 빛 보임 비트 (캐시) */
         if (nOLV) { if (OPX_RT && !sf) { double R2 = md->rad * md->rad * dot3(s, s); int nearL = 0;
                 for (int L = 0; L < nOLV && !nearL; L++) { double d[3] = {OLV[L].p[0] - P_[0], OLV[L].p[1] - P_[1], OLV[L].p[2] - P_[2]}, r = sqrt(OLV[L].r2) + sqrt(R2); if (dot3(d, d) < r * r) nearL = 1; }
@@ -445,7 +452,7 @@ static void render3dIn(DrawList *dl) {
         T3_FR = 0;
         if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
     }
-    sparkEmit();
+    OLM = OPM = ~0ull; sparkEmit();
     T3_DF = 0; T3_RTR = 0; T3_BL = 0; R3P[2] = perf_now() - r3p0; r3p0 = perf_now();
     if (!nT3B && !nRIT) { if (nGasQ && !MIRP) gasPass(dl); return; }
     if (nG3) {   /* 층: 바닥 높이를 낮은 것부터 h1 < h2 … — 바닥 k 는 2k + 1 · 그 밖의 삼각형은 2 × (꼭대기가 위에 있는 바닥 수) — 같은 층 안에서만 먼 것부터 */
