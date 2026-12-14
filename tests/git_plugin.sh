@@ -8,11 +8,15 @@ P="$T/P"; mkdir -p "$P"; cd "$P"
 printf 'jbs 1\nname = P\nmain = main.jb\n' > project.jbs; printf 'Use jawbreaker call jaw;\nrun { print("a"); }\n' > main.jb
 git init -q; git -c user.name=t -c user.email=t@t add -A; git -c user.name=t -c user.email=t@t commit -qm init
 printf 'Use jawbreaker call jaw;\nrun { print("b"); }\n' > main.jb; echo new > added.jb
-Xvfb :94 -screen 0 1400x900x24 >/dev/null 2>&1 & XP=$!; export DISPLAY=:94; sleep 1
-run() { "$JB" "$P/main.jb" > "$T/dev.log" 2>&1 & DP=$!; sleep 3; W=$(xdotool search --name "JawBreaker Dev" | head -1); xdotool windowactivate "$W" 2>/dev/null || true; sleep 0.5; }
+Xvfb :94 -screen 0 1400x900x24 >/dev/null 2>&1 & XP=$!; export DISPLAY=:94
+for i in $(seq 50); do xwininfo -root >/dev/null 2>&1 && break; sleep 0.2; done
+run() { "$JB" "$P/main.jb" > "$T/dev.log" 2>&1 & DP=$!; W=""
+  for i in $(seq 60); do W=$(xdotool search --name "JawBreaker Dev" 2>/dev/null | head -1); [ -n "$W" ] && break; sleep 0.25; done
+  [ -n "$W" ] || { echo "✖ Dev. 창이 뜨지 않았습니다"; cat "$T/dev.log"; exit 1; }
+  sleep 2.5; xdotool windowactivate "$W" 2>/dev/null || true; sleep 0.5; }
 stop() { kill $DP 2>/dev/null || true; wait $DP 2>/dev/null || true; }
 run
-grep -qx git "$HOME/.config/jdh/plugins.txt" || { echo "✖ git 이 켜지지 않았습니다"; cat "$T/dev.log"; exit 1; }
+grep -qx git "$HOME/.config/jdh/plugins.txt" 2>/dev/null || { echo "✖ git 이 켜지지 않았습니다"; ls -la "$(dirname "$(readlink -f "$JB")")/../plugins" "$HOME/.config/jdh" 2>&1; cat "$T/dev.log"; exit 1; }
 sleep 0.1
 stop; ls "$HOME/.config/jdh/plugins/git/git.so" >/dev/null || { echo "✖ 묶음을 풀지 않았습니다"; exit 1; }
 git config --global user.name Tester; git config --global user.email t@example.com
