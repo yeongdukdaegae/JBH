@@ -1657,6 +1657,121 @@ __attribute__((export_name("jbw_py_call"))) char *jbw_py_call(const char *fn, co
 }
 __attribute__((export_name("jbw_py_fail"))) char *jbw_py_fail(void) { PY_TRY = 0; callRestore(); return callErr(); }
 #endif
+/* ---- (0.10.2) JawHelper 의 jawCall — C · 파이썬이 엔진 명령을 바로 ("라이브러리.명령", JSON 인자) ----
+ *   "DisPlayer.setObjPos" · 별칭 ("dis.setObjPos" — jawUse("DisPlayer", "dis") 로 정한 것)
+ *   인자 형식 (JSON 글자에서): 따옴표 = string · true / false = bit · 점 · e 가 없는 숫자 = int · 있으면 float · 숫자 배열 = matrix[1, n] · 숫자 배열의 배열 = matrix[r, c] · 그 밖 = compound
+ *   명령 + 인자 형식마다 한 번만 검사 (JB 코드 조각) 하고 다시 씀 — 값을 돌려주는 명령이면 그 값을 JSON 으로 */
+typedef struct { const char *id, *al; } JUse;
+static JUse *JUSES; static int NJUSE;
+void jdh_jaw_use(const char *id, const char *alias) {
+    if (!id || !alias || !*id || !*alias) return;
+    for (int i = 0; i < NJUSE; i++) if (!strcmp(JUSES[i].al, alias)) { JUSES[i].id = jb_in(id); return; }
+    JUSES = jb_realloc(JUSES, sizeof(JUse) * (NJUSE + 1)); JUSES[NJUSE].id = jb_in(id); JUSES[NJUSE].al = jb_in(alias); NJUSE++;
+}
+typedef struct { const char *key; Module *m; int val, na; } Snip;
+static Snip *SNIPS; static int NSNIP;
+static const char *jsSkip(const char *p) {   /* 값 하나 건너뜀 */
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    if (*p == '"') { p++; while (*p && *p != '"') { if (*p == '\\' && p[1]) p++; p++; } return *p ? p + 1 : p; }
+    if (*p == '[' || *p == '{') { int d = 0; char q = 0; for (; *p; p++) { if (q) { if (*p == '\\' && p[1]) p++; else if (*p == '"') q = 0; continue; } if (*p == '"') q = 1; else if (*p == '[' || *p == '{') d++; else if (*p == ']' || *p == '}') { if (--d == 0) return p + 1; } } return p; }
+    while (*p && *p != ',' && *p != ']') p++; return p;
+}
+static void jsType(const char *a, const char *e, char *o, size_t on) {   /* 값 하나의 JB 형식 */
+    while (a < e && (*a == ' ' || *a == '\t' || *a == '\n' || *a == '\r')) a++;
+    if (*a == '"') { snprintf(o, on, "string"); return; }
+    if (*a == 't' || *a == 'f') { snprintf(o, on, "bit"); return; }
+    if (*a == '[') {   /* 숫자만 → 행렬 · 아니면 compound */
+        int rows = 0, cols = -1, cur = 0, depth = 0, nested = 0, ok = 1, any = 0;
+        for (const char *p = a; p < e && ok; p++) {
+            if (*p == '[') { depth++; if (depth == 2) { nested = 1; cur = 0; any = 0; } if (depth > 2) ok = 0; }
+            else if (*p == ']') { if (depth == 2) { cur += any; if (cols < 0) cols = cur; else if (cols != cur) ok = 0; rows++; } else if (depth == 1 && !nested) { cur += any; rows = 1; cols = cur; } depth--; }
+            else if (*p == ',') { if ((depth == 2) || (depth == 1 && !nested)) { cur += any; any = 0; } }
+            else if (*p == '-' || *p == '.' || (*p >= '0' && *p <= '9') || *p == 'e' || *p == 'E' || *p == '+') any = 1;
+            else if (*p != ' ' && *p != '\t' && *p != '\n' && *p != '\r') ok = 0;
+        }
+        if (ok && rows > 0 && cols > 0) snprintf(o, on, "matrix[%d, %d]", rows, cols); else snprintf(o, on, "compound");
+        return;
+    }
+    for (const char *p = a; p < e; p++) if (*p == '.' || *p == 'e' || *p == 'E') { snprintf(o, on, "float"); return; }
+    snprintf(o, on, "int");
+}
+static Snip *snipOf(const char *cmd, const char *args) {
+    const char *dot = strchr(cmd, '.');
+    if (!dot || dot == cmd) jb_fail("", 0, "jawCall(\"%s\"): \"라이브러리.명령\" 꼴로 적습니다 (예: \"DisPlayer.setObjPos\")", cmd);
+    char lib[128]; snprintf(lib, sizeof lib, "%.*s", (int)(dot - cmd), cmd);
+    const char *id = lib; for (int i = 0; i < NJUSE; i++) if (!strcmp(JUSES[i].al, lib)) id = JUSES[i].id;
+    char *tys = jb_strdup(""), *decl = jb_strdup(""), *call = jb_strdup(""); int na = 0;
+    const char *p = args; while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    if (*p == '[') { p++;
+        for (;;) { while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++; if (!*p || *p == ']') break;
+            const char *e = jsSkip(p); char ty[48]; jsType(p, e, ty, sizeof ty);
+            char *t2 = jb_fmt("%s%s;", tys, ty); free(tys); tys = t2;
+            t2 = jb_fmt("%svar %s call __a%d;\n", decl, ty, na); free(decl); decl = t2;
+            t2 = jb_fmt("%s%s__a%d", call, na ? ", " : "", na); free(call); call = t2; na++;
+            p = e; while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++; if (*p == ',') p++; }
+    }
+    char *key = jb_fmt("%s|%s(%s)", id, dot + 1, tys); free(tys);
+    for (int i = 0; i < NSNIP; i++) if (!strcmp(SNIPS[i].key, key)) { free(key); free(decl); free(call); return &SNIPS[i]; }
+    Module *m = NULL; int val = 1;
+    {   /* 값을 돌려주는 명령인지 먼저 (안 되면 문장으로) */
+        char *src = jb_fmt("Use %s call __L;\n%srun{ var compound call __jr = [__L.%s(%s)]; }\n", id, decl, dot + 1, call);
+#ifndef JB_WASM
+        jmp_buf jb; jmp_buf *prev = JB_CATCH; JB_CATCH = &jb;
+        if (!setjmp(jb)) m = jb_snippet(src);
+        JB_CATCH = prev;
+#endif
+        free(src);
+    }
+    if (!m) { val = 0; char *src = jb_fmt("Use %s call __L;\n%srun{ __L.%s(%s); }\n", id, decl, dot + 1, call); m = jb_snippet(src); free(src); }
+    free(decl); free(call);
+    SNIPS = jb_realloc(SNIPS, sizeof(Snip) * (NSNIP + 1)); SNIPS[NSNIP] = (Snip){key, m, val, na}; return &SNIPS[NSNIP++];
+}
+static Value jsToTy(Value v, int ty) {   /* JSON 값 → 그 칸의 형식 (행렬은 리스트에서) */
+    if (ty != TY_MATRIX || v.k != V_LIST) return v;
+    List *L = v.u.l; int r = L->n, c = 1, nested = r && L->items[0].k == V_LIST;
+    if (nested) c = L->items[0].u.l->n; else { c = r; r = 1; }
+    Value m = v_mat(r, c);
+    for (int i = 0; i < r; i++) for (int j = 0; j < c; j++) {
+        Value x = nested ? (L->items[i].k == V_LIST && j < L->items[i].u.l->n ? L->items[i].u.l->items[j] : v_num(0)) : L->items[j];
+        m.u.m->d[i * c + j] = x.k == V_NUM ? x.u.n : 0;
+    }
+    v_free(&v); return m;
+}
+char *rt_jaw_call(const char *cmd, const char *args) {   /* → JSON (값) 또는 NULL (문장) · 오류는 jb_fail */
+    Snip *s = snipOf(cmd ? cmd : "", args && *args ? args : "[]");
+    Env *env = env_new(NULL); rt_module_vars(s->m, env);
+    if (s->na) {
+        Value a; if (json_parse(args, &a) <= 0 || a.k != V_LIST) jb_fail("", 0, "jawCall(\"%s\"): 인자는 JSON 배열입니다 (받은 것: %.60s)", cmd, args);
+        for (int i = 0; i < s->na && i < a.u.l->n; i++) {
+            char nm[16]; snprintf(nm, sizeof nm, "__a%d", i); Slot *sl = env_get(env, jb_in(nm)); if (!sl) continue;
+            Value x = jsToTy(v_copy(a.u.l->items[i]), sl->ty);
+            if (sl->ty == TY_BIT && x.k == V_NUM) x.u.n = x.u.n != 0;
+            v_free(&sl->v); sl->v = x;
+        }
+        v_free(&a);
+    }
+    Node *run = NULL; for (int i = 0; i < s->m->ast.n; i++) if (s->m->ast.v[i]->k == N_RUN) run = s->m->ast.v[i];
+    Env *renv = env_new(env); renv->tk = NULL;
+    const char *svExt = EXT_CUR; seq(&run->body, 0, renv); EXT_CUR = svExt;
+    char *out = NULL;
+    if (s->val) { Slot *r = env_get(renv, jb_in("__jr")); if (r && r->v.k == V_LIST && r->v.u.l->n) out = json_of(r->v.u.l->items[0]); }
+    env_free(renv); env_free(env);
+    return out;
+}
+int jdh_jaw_cmd(const char *cmd, const char *args, char *out, int n) {   /* C: 오류는 게임 오류 · 돌려준 값 (JSON) 을 out 에 · 길이 (없으면 0) */
+    char *j = rt_jaw_call(cmd, args); int L = j ? (int)strlen(j) : 0;
+    if (out && n > 0) { snprintf(out, (size_t)n, "%s", j ? j : ""); }
+    free(j); return L;
+}
+#ifndef JB_WASM
+char *jdh__jawcall_safe(const char *cmd, const char *args) {   /* 파이썬: 오류를 "e…" 로 */
+    callSave(); jmp_buf jb; jmp_buf *prev = JB_CATCH; JB_CATCH = &jb;
+    if (setjmp(jb)) { JB_CATCH = prev; callRestore(); return callErr(); }
+    char *j = rt_jaw_call(cmd, args); JB_CATCH = prev;
+    if (!j) return jb_strdup("n");
+    char *r = jb_fmt("j%s", j); free(j); return r;
+}
+#endif
 
 #ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 /* ---------- 실행 (스레드) ---------- */

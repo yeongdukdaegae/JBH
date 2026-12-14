@@ -83,6 +83,13 @@ JDH__IMPORT(jaw_send) void jdh_jaw_send(const char *path);
 JDH__IMPORT(jaw_wait) void jdh_jaw_wait(double ms);
 JDH__IMPORT(jaw_var) void *jdh_jaw_var(const char *name, int kind, int rows, int cols);
 JDH__IMPORT(jaw_house) void *jdh_jaw_house(int bytes, int *n);
+/* 엔진 명령을 바로 — jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · 별칭은 jawUse("DisPlayer", "dis") 뒤 "dis.setObjPos"
+ *   값을 돌려주는 명령: jawGet("DisPlayer.getObjX", "[\"hero\"]", out, n) → out = 그 값의 JSON · 형식이 틀리면 게임 오류 (JB 와 같은 문구) */
+JDH__IMPORT(jaw_cmd) int jdh_jaw_cmd(const char *cmd, const char *args_json, char *out, int n);
+JDH__IMPORT(jaw_use) void jdh_jaw_use(const char *lib, const char *alias);
+#define jawCall(cmd, args_json) ((void)jdh_jaw_cmd((cmd), (args_json), 0, 0))
+#define jawGet(cmd, args_json, out, n) jdh_jaw_cmd((cmd), (args_json), (out), (n))
+#define jawUse(lib, alias) jdh_jaw_use((lib), (alias))
 #define setUpJaw(path) jdh_jaw_setup(path)
 #define sendJaw(path) jdh_jaw_send(path)
 #define jawWait(ms) jdh_jaw_wait(ms)

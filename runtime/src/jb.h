@@ -240,6 +240,7 @@ const char *proj_text(const char *path);
 char *path_resolve(const char *raw, const char *fromFile);
 Module *lib_by_id(const char *id);
 Module *task_by_path(const char *path);
+Module *jb_snippet(const char *src);   /* (0.10.2) JawHelper 의 jawCall */
 int rt_foreign_kind(const char *path);   /* (0.10.2) 1 = .py · 2 = .c · .cpp · 0 = 그 밖 */
 const char *rt_run_id(Node *run, Module *m);   /* (0.10.1 · run.c) run call 이름 · 없으면 파일 경로 + 차례로 만든 고정 16진수 xxxx-xxxx-xxxx-xxxx */
 void jb_build(void);                      /* 불러오기 · 검사 */

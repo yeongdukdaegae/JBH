@@ -519,6 +519,13 @@ jobs:
           jdh new project FlowStart && cp tests/fixtures/flowstart.py FlowStart/start.py && cp tests/fixtures/flowstart-game.jb FlowStart/game.jb && echo 'main = start.py' >> FlowStart/project.jbs
           timeout 600 jdh run FlowStart < /dev/null 2>&1 | tee flowst.txt || true
           for e in 'start.py 64' 'game.jb' 'start done'; do grep -qxF "$e" flowst.txt || { echo "✖ 없음 (.py 시작 파일): $e"; exit 1; }; done
+          jdh new project JcC && cp tests/fixtures/jawcall-eff.c JcC/eff.c && cp tests/fixtures/jawcall-main.jb JcC/main.jb
+          timeout 600 jdh run JcC < /dev/null 2>&1 | tee jcc.txt || true
+          for e in 'hi from C' '[src_eff_c] tok len 8' '[src_eff_c] state 2' 'jb side 2'; do grep -qxF "$e" jcc.txt || { echo "✖ 없음 (C jawCall): $e"; exit 1; }; done
+          jdh new project JcPy && cp tests/fixtures/jawcallpy-main.jb JcPy/main.jb && cp tests/fixtures/jawcallpy-cmd.py JcPy/cmd.py
+          timeout 600 jdh run JcPy < /dev/null 2>&1 | tee jcpy.txt || true
+          for e in 'hi from py' 'tok 8' 'alias ok' 'state 0' 'state2 2' 'jb done 100 side 2'; do grep -qxF "$e" jcpy.txt || { echo "✖ 없음 (파이썬 jaw): $e"; exit 1; }; done
+          grep -qF "err 'wait' 의 1번째 값은 int 형식이어야 합니다" jcpy.txt
           jdh new project ShbGame && cp tests/fixtures/shbuf-m.c ShbGame/lib/m.c && cp tests/fixtures/shbuf-ai.py ShbGame/lib/ai.py && cp tests/fixtures/shbuf-main.jb ShbGame/main.jb
           timeout 600 jdh run ShbGame < /dev/null 2>&1 | tee shb.txt || true
           for e in 'c 2 2 32' 'alias 9 peek 9' 'npsum 14.5' 'py 32 u8 74' 'i32 -7' 'part 1.5'; do grep -qxF "$e" shb.txt || { echo "✖ 없음 (공유 버퍼): $e"; exit 1; }; done

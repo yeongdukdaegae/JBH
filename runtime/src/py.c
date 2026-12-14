@@ -284,9 +284,22 @@ static const char *HELPER =
 "def _jawHouse(size=65536):\n"
 "    a, n = _hr('house', str(int(size))).split(',')\n"
 "    return _mv(int(a), int(n))\n"
+"class _JawCmd:\n"
+"    __slots__ = ('_p',)\n"
+"    def __init__(self, p): object.__setattr__(self, '_p', p)\n"
+"    def __getattr__(self, n):\n"
+"        if n.startswith('__'): raise AttributeError(n)\n"
+"        return _JawCmd(self._p + '.' + n if self._p else n)\n"
+"    def __call__(self, *args):\n"
+"        r = _host('cmd', self._p + '\\x00' + json.dumps([_j(x) for x in args], ensure_ascii=False))\n"
+"        if r[:1] == 'e': raise RuntimeError(r[1:])\n"
+"        return None if r == 'n' else _dec(r[1:])\n"
+"class _Jaw(_JawCmd):\n"
+"    def use(self, lib, alias): _hr('use', str(lib) + '\\x00' + str(alias))\n"
+"    def call(self, cmd, *args): return _JawCmd(str(cmd))(*args)\n"
 "_jh = types.ModuleType('JawHelper')\n"
 "_jh.__doc__ = 'JawBreaker 와 파일 주고받기 (setUpJaw · sendJaw · jawWait · jawVar · jawHouse)'\n"
-"_jh.setUpJaw = _setUpJaw; _jh.sendJaw = _sendJaw; _jh.jawWait = _jawWait; _jh.jawVar = _jawVar; _jh.jawHouse = _jawHouse\n"
+"_jh.setUpJaw = _setUpJaw; _jh.sendJaw = _sendJaw; _jh.jawWait = _jawWait; _jh.jawVar = _jawVar; _jh.jawHouse = _jawHouse; _jh.jaw = _Jaw('')\n"
 "sys.modules['JawHelper'] = _jh\n"
 "def _jb(op, a, b, c):\n"
 "    try:\n"
@@ -459,6 +472,8 @@ static PyO hostFn(PyO self, PyO args) {
         jdh_jaw_var(a, 0, 0, 0); house_find(a, &ty, &r, &c, &p);
         char b[96]; snprintf(b, sizeof b, "n%d,%d,%d,%.0f", ty == TY_INT ? 1 : ty == TY_FLOAT ? 2 : ty == TY_BIT ? 3 : 4, r, c, (double)(uintptr_t)p); return pStr(b, (ptrdiff_t)strlen(b));
     }
+    if (!strcmp(op, "use")) { extern void jdh_jaw_use(const char *, const char *); const char *al = a + strlen(a) + 1; if (al > a + an) al = ""; jdh_jaw_use(a, al); return pStr("n", 1); }
+    if (!strcmp(op, "cmd")) { extern char *jdh__jawcall_safe(const char *, const char *); const char *js = a + strlen(a) + 1; if (js > a + an) js = "[]"; char *r = jdh__jawcall_safe(a, js); PyO o = pStr(r, (ptrdiff_t)strlen(r)); free(r); return o; }
     if (!strcmp(op, "house")) { int n = 0; void *p = jdh_jaw_house(atoi(a), &n); char b[64]; snprintf(b, sizeof b, "n%.0f,%d", (double)(uintptr_t)p, n); return pStr(b, (ptrdiff_t)strlen(b)); }
     if (!strcmp(op, "read")) { size_t n = 0; const unsigned char *b = proj_bytes(a, &n); return b ? pBytes((const char *)b, (ptrdiff_t)n) : pStr("", 0); }
     const char *js = a + strlen(a) + 1; if (js > a + an) js = "[]";

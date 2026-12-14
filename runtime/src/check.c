@@ -2105,6 +2105,15 @@ static void recCollect(void) {
     for (int m = 0; m < nm; m++) recWalk(&ms[m]->ast, ms[m]->file);
     free(ms);
 }
+/* (0.10.2) JawHelper 의 jawCall — 짧은 JB 코드 (Use · var · run{ 명령 }) 하나를 실행 중에 검사 (오류는 jb_fail) */
+Module *jb_snippet(const char *src) {
+    Module *saveM = M; int sr = runK, sn = runN; Node *sf = curFn; int so = objCtx;
+    Module *mod = jb_calloc(sizeof(Module)); mod->name = jb_in("@JawHelper"); mod->file = "JawHelper"; mod->isLib = 0;
+    int nt; Tok *t = jb_lex(src, mod->file, &nt); mod->ast = jb_parse(t, nt, mod->file, 0);
+    bindUses(mod); jb_check(mod);
+    M = saveM; runK = sr; runN = sn; curFn = sf; objCtx = so;
+    return mod;
+}
 const char *JB_CHECK_REL;   /* main.c 의 checkSrcOverride 가 정함 */
 void jb_build(void) {
     if (!proj_file(P.main)) jb_fail("", 1, "실행할 .jb 파일이 없습니다: %s", P.main);
