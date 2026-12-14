@@ -6,7 +6,7 @@
 /* (0.10.1) 붙박이 지형 (Sodium 식): 조각 꼭짓점을 세계 자리로 GPU 버퍼에 한 번 올리고 (LOD · 데이터 · 빛이 바뀔 때만 다시) 매 프레임은 카메라 · 안개만 넘김
  *   CPU 가 매 프레임 지형 삼각형을 투영 · 정렬 · 올리던 것을 없앰 · 동굴 입구 칸 · 빛 오브젝트 · optix 빛 · 반투명 지형은 원래 길 · JDH_NORETAIN=1 이면 끔 */
 typedef struct { float x, y, z; Uint8 l[4]; float u, v; Uint8 g[4]; } RV;
-typedef struct { unsigned buf; int n; SDL_Texture *t; float col[4], gn; int md, cut, smo, mir; float M[9], S[3], P[3], gl[3], sky, uv[4], df, zk; int io, ni; float im[3]; } RItem;   /* md 1 = 붙박이 모델 (모델 공간 꼭짓점 · M 회전 · S 크기 · P 자리 · 빛은 셰이더) */
+typedef struct { unsigned buf; int n; SDL_Texture *t; float col[4], gn; int md, cut, smo, mir; float M[9], S[3], P[3], gl[3], sky, uv[4], df, zk; int io, ni; float im[3]; float mt[4]; } RItem;   /* mt = 금속 (색 rgb · 반사율 · 0 = 금속 아님) — 거울 그림의 금속을 GPU 로 (0.10.2) */   /* md 1 = 붙박이 모델 (모델 공간 꼭짓점 · M 회전 · S 크기 · P 자리 · 빛은 셰이더) */
 static RItem *RIT; static int nRIT, capRIT; static double RZMAX, RZMIN = 1e30;
 static void rzBox(const double *lo, const double *hi) {   /* 상자까지 가장 가까운 거리 → RZMIN (카메라가 안에 있으면 0) */
     double dd = 0; for (int q = 0; q < 3; q++) { double v = C3E[q] < lo[q] ? lo[q] - C3E[q] : C3E[q] > hi[q] ? C3E[q] - hi[q] : 0; dd += v * v; }
@@ -98,7 +98,7 @@ static int glInit(void) {
         "void main() { float z = aP.z; gl_Position = vec4((aP.x * uPj.z / uVp.x * 2.0 - 1.0) * z, (1.0 - aP.y * uPj.w / uVp.y * 2.0) * z, z * uPj.x + uPj.y, z); vC = aC; vT = aT; vF = aF; vW = aW; }\n";
     static const char *FSH1 = "#version 120\nvarying vec4 vC; varying vec2 vT; varying vec4 vF; varying vec3 vW; const float vDf = 0.0;\n";
     static const char *FSH2 = "#version 120\nvarying vec4 vC; varying vec2 vT; varying vec3 vW; varying vec4 vG; varying vec3 vL; varying float vDf; vec4 vF; uniform float uExr, uGn; uniform vec3 uExf;\n"
-        "varying vec3 vN; varying vec4 vB; varying vec4 vK; varying float vPx; uniform vec3 uLt; uniform float uAmb; uniform int uLn; uniform vec4 uLp[16], uLc[16], uLd[16];\n";
+        "varying vec3 vN; varying vec4 vB; varying vec4 vK; varying float vPx; uniform vec3 uLt; uniform float uAmb; uniform int uLn; uniform vec4 uLp[16], uLc[16], uLd[16]; uniform vec4 uMt; uniform vec3 uMk, uMg; uniform int uLon; uniform vec4 uLo[16], uLoC[16];\n";
     static const char *FS =
         "uniform sampler2D uS; uniform int uTex; uniform vec2 uTs, uTz; uniform float uDf; vec4 C0;\n"
         "uniform int uWn, uWu; uniform vec3 uEye; uniform vec4 uWb[4]; uniform vec4 uWl[4]; uniform vec3 uWc[4];\n"
@@ -118,16 +118,24 @@ static int glInit(void) {
         "vec3 pxL(vec3 n) { vec3 lc = vec3(0.0); for (int k = 0; k < 16; k++) { if (k >= uLn) break; vec3 d = uLp[k].xyz - vW; float dd = dot(d, d); if (dd > uLp[k].w) continue;\n"
         "    float dl = sqrt(dd), f = dl < 1e-6 ? 1.0 : max(0.0, dot(n, d) / dl); if (f <= 0.0) continue; float kk = 1.0 - dd / uLp[k].w; f *= 2.4 * uLc[k].w / (1.0 + dd / (16.0 * uLc[k].w)) * kk * kk;\n"
         "    if (uLd[k].w > -1.5 && dl > 1e-6) { float ca = -dot(d, uLd[k].xyz) / dl, c0 = uLd[k].w; if (ca <= c0) continue; float c1 = cos(acos(c0) * 0.7); if (ca < c1) { float t = (ca - c0) / (c1 - c0); f *= t * t * (3.0 - 2.0 * t); } }\n"
-        "    lc += f * uLc[k].rgb; } return lc; }\n"
-        "vec4 pxLit() { if (vPx < 1.5) { vec3 n = normalize(vN); float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt))) * vK.a; return vec4(min(vB.rgb * (vec3(li) + pxL(n)) + vK.rgb, vec3(1.0)), vB.a); }\n"
+        "    lc += f * uLc[k].rgb; }\n"
+        "  for (int k = 0; k < 16; k++) { if (k >= uLon) break; vec3 d = uLo[k].xyz - vW; float dd = dot(d, d), dl = sqrt(dd), f = dl < 1e-9 ? 1.0 : max(0.0, dot(n, d) / dl); lc += f * uLo[k].w / (1.0 + dd / 16.0) * uLoC[k].rgb; }\n"   /* 광원 오브젝트 (예전 빛) — CPU 와 같은 식 */
+        "  return lc; }\n"
+        /* (0.10.2 · 「꼭짓점 빛 GPU 로」) 금속 (거울 그림): metalCol 과 같은 식을 화소마다 — 하늘 · 땅 반사 + 해 반짝임 + optix 빛 반짝임 */
+        "vec3 mtl(vec3 n, vec3 base) { vec3 v = normalize(vW - uEye), r = reflect(v, n); float t = clamp((r.y + 0.6) / 1.0, 0.0, 1.0); t = t * t * (3.0 - 2.0 * t);\n"
+        "  float rl = max(0.0, dot(r, uLt)), r2 = rl * rl, r4 = r2 * r2, sp = (rl > 0.85 ? pow(rl, 60.0) * 320.0 : 0.0) + r4 * r4 * 40.0; float q = clamp((uMt.w - 0.9) / 0.1, 0.0, 1.0), ex = 300.0 + 2700.0 * q, ka = 2.5 * (1.0 + 5.0 * q), kb = 0.4 * (1.0 - 0.9 * q); vec3 lg = vec3(0.0);\n"
+        "  for (int k = 0; k < 16; k++) { if (k >= uLn) break; vec3 dl = uLp[k].xyz - vW; float dd = dot(dl, dl), R2 = 576.0 * uLc[k].w; if (dd > R2 || dd < 1e-10) continue; float s2 = dot(r, dl) / sqrt(dd); if (s2 <= 0.6) continue; float kk = 1.0 - dd / R2;\n"
+        "    lg += uLc[k].rgb * uLc[k].w * (pow(s2, ex) * ka + pow(s2, 24.0) * kb) * kk * kk / (1.0 + dd * 0.05) * 3.0; }\n"
+        "  return min(vec3(1.0), base * (1.0 - uMt.w) + uMt.rgb * (mix(uMg, uMk, t) + vec3(sp / 255.0) + lg) * uMt.w); }\n"
+        "vec4 pxLit() { if (vPx < 1.5) { vec3 n = normalize(vN); float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt))) * vK.a; vec3 bc = min(vB.rgb * (vec3(li) + pxL(n)) + vK.rgb, vec3(1.0)); if (uMt.w > 0.0) bc = mtl(n, bc); return vec4(bc, vB.a); }\n"
         "  vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, uEye - vW) < 0.0) n = -n; return vec4(min(vC.rgb + vB.rgb * pxL(n), vec3(1.0)), vC.a); }\n"
-        "void main() { C0 = vC; if (vPx > 0.5 && uLn > 0 || vPx > 0.5 && vPx < 1.5) C0 = pxLit(); float dist = length(vW - uEye), A = 0.0; if (uExr > 0.0 && dist > uExr) A = min(1.0, (dist - uExr) / uExr); vec3 gc = uExf; float F = A;\n"
+        "void main() { C0 = vC; if (vPx > 0.5 && (uLn > 0 || uLon > 0) || vPx > 0.5 && vPx < 1.5) C0 = pxLit(); float dist = length(vW - uEye), A = 0.0; if (uExr > 0.0 && dist > uExr) A = min(1.0, (dist - uExr) / uExr); vec3 gc = uExf; float F = A;\n"
         "  if (uGn > 0.0 && vG.a > 0.002) { float t = clamp((dist - 0.45 * uGn) / (0.5 * uGn), 0.0, 1.0); t = t * t * (3.0 - 2.0 * t); float g = t * vG.a;\n"
         "    if (g > 0.0) { vec3 G3 = min(vG.rgb / vG.a * vL, vec3(1.0)); float B = 1.0 - (1.0 - g) * (1.0 - A); gc = (G3 * g * (1.0 - A) + uExf * A) / B; F = B; } }\n"
         "  vF = vec4(gc, F); shade(); }\n";
     static const char *VS2 =
         "#version 120\nattribute vec3 aP; attribute vec4 aC; attribute vec2 aT; attribute vec4 aF; uniform vec2 uVp; uniform vec4 uPj; uniform vec3 uE, uR, uU, uFw; uniform float uFl; uniform vec4 uCol;\n"
-        "uniform int uMd; uniform mat3 uM; uniform vec3 uMs, uMp, uGl, uLt; uniform float uAmb, uSky, uSm; uniform vec4 uUv, uIm;\n"
+        "uniform int uMd; uniform mat3 uM; uniform vec3 uMs, uMp, uGl, uLt; uniform float uAmb, uSky, uSm; uniform vec4 uUv, uIm, uMt; uniform int uLon;\n"
         "attribute vec3 iM0, iM1, iM2, iS, iP; attribute vec4 iC, iG, iU;\n"
         "varying vec4 vC; varying vec2 vT; varying vec3 vW; varying vec4 vG; varying vec3 vL; varying float vDf; varying vec3 vN; varying vec4 vB; varying vec4 vK; varying float vPx; uniform int uPx;\n"
         "void main() { vDf = 0.0; vN = vec3(0.0, 1.0, 0.0); vB = vec4(0.0); vK = vec4(0.0); vPx = 0.0; float iLi = 1.0; vec2 iT = vec2(0.0); mat3 M_ = uM; vec3 S_ = uMs, P_ = uMp, G_ = uGl; vec4 C_ = uCol, U_ = uUv; float K_ = uSky; if (uMd == 3) { M_ = mat3(iM0, iM1, iM2); S_ = iS; P_ = iP; C_ = iC; G_ = iG.rgb; K_ = iG.a; U_ = iU; } vec3 wp = aP; if (uMd == 1 || uMd == 3) wp = M_ * (aP * S_) + P_;\n"
@@ -147,7 +155,7 @@ static int glInit(void) {
         "    if (tp) { float hh = h * fd, sw = uMp.z * hh * (0.6 * sin(uMs.z * 1.9 + aF.x * 6.2831853) + 0.4 * sin(uMs.z * 3.1 + aF.x * 10.681415)); wp = vec3(aP.x + uMp.x * sw, b.y + hh, aP.z + uMp.y * sw); } }\n"
         "  vec3 d = wp - uE; float cz = dot(d, uFw); gl_Position = vec4(2.0 * uFl * dot(d, uR) / uVp.x, 2.0 * uFl * dot(d, uU) / uVp.y, cz * uPj.x + uPj.y, cz); vW = wp;\n"
         "  if (uMd == 1 || uMd == 3) { vec3 nf = normalize(M_ * ((aC.xyz * 2.0 - 1.0) / S_)), n = nf; if (uSm > 0.5) { vec3 ns = normalize(M_ * ((aF.xyz * 2.0 - 1.0) / S_)); n = dot(ns, nf) < 0.0 ? -ns : ns; }\n"
-        "    float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt))) * K_; vL = vec3(li); vC = vec4(min(C_.rgb * li + G_, vec3(1.0)), C_.a); vT = vec2(U_.x + U_.y * aT.x, U_.z + U_.w * aT.y); vG = vec4(0.0); if (uPx > 0) { vPx = 1.0; vN = n; vB = C_; vK = vec4(G_, K_); } }\n"
+        "    float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt))) * K_; vL = vec3(li); vC = vec4(min(C_.rgb * li + G_, vec3(1.0)), C_.a); vT = vec2(U_.x + U_.y * aT.x, U_.z + U_.w * aT.y); vG = vec4(0.0); if (uPx > 0 || uMt.w > 0.0 || uLon > 0) { vPx = 1.0; vN = n; vB = C_; vK = vec4(G_, K_); } }\n"
         "  else if (uMd == 4) { vL = vec3(iLi); vC = vec4(min(vec3(iLi) * uCol.rgb, vec3(1.0)), uCol.a); vT = iT; vG = vec4(0.0); }\n"
         "  else { vL = aC.rgb; vC = vec4(min(aC.rgb * uCol.rgb, vec3(1.0)), uCol.a); vT = aT; vG = uMd == 2 ? vec4(0.0) : vec4(aF.rgb * aF.a, aF.a); if (uPx > 0) { vPx = 2.0; vB = uCol; } } }\n";
     char *fs1 = jb_alloc(strlen(FSH1) + strlen(FS) + strlen(FSM1) + 1), *fs2 = jb_alloc(strlen(FSH2) + strlen(FS) + strlen(FSM2) + 1);
@@ -201,6 +209,9 @@ static void glDrawRet(int w, int h, double n, double f) {   /* 붙박이 지형 
     G.Uniform1f(G.GetUniformLocation(p, "uExr"), (float)OJE_EXR); G.Uniform3f(G.GetUniformLocation(p, "uExf"), (float)(EXF[0] / 255.0), (float)(EXF[1] / 255.0), (float)(EXF[2] / 255.0));
     glWatU(p);
     GLint uDf = G.GetUniformLocation(p, "uDf"), uCol = G.GetUniformLocation(p, "uCol"), uGn = G.GetUniformLocation(p, "uGn"), uTex = G.GetUniformLocation(p, "uTex"), uTs = G.GetUniformLocation(p, "uTs"), uTz = G.GetUniformLocation(p, "uTz");
+    G.Uniform1i(G.GetUniformLocation(p, "uLon"), nLOU); if (nLOU) { G.Uniform4fv(G.GetUniformLocation(p, "uLo"), nLOU, LOU); G.Uniform4fv(G.GetUniformLocation(p, "uLoC"), nLOU, LOUC); }
+    GLint uMt = G.GetUniformLocation(p, "uMt"); float mtB[4] = {0, 0, 0, 0}; G.Uniform4f(uMt, 0, 0, 0, 0);
+    { float R12[12]; rtReflU(R12); G.Uniform3f(G.GetUniformLocation(p, "uMk"), R12[6], R12[7], R12[8]); G.Uniform3f(G.GetUniformLocation(p, "uMg"), R12[9], R12[10], R12[11]); }   /* 금속 하늘 · 땅빛 (metalCol 과 같은 값) */
     GLint uMd = G.GetUniformLocation(p, "uMd"), uM = G.GetUniformLocation(p, "uM"), uMs = G.GetUniformLocation(p, "uMs"), uMp = G.GetUniformLocation(p, "uMp"), uGl = G.GetUniformLocation(p, "uGl"), uSky = G.GetUniformLocation(p, "uSky"), uSm = G.GetUniformLocation(p, "uSm"), uUv = G.GetUniformLocation(p, "uUv");
     G.Uniform3f(G.GetUniformLocation(p, "uLt"), (float)CAM3.light[0], (float)CAM3.light[1], (float)CAM3.light[2]); G.Uniform1f(G.GetUniformLocation(p, "uAmb"), (float)CAM3.amb);
     { float lp[PXN * 4], lc[PXN * 4], ld[PXN * 4]; int ln = pxLights(lp, lc, ld); G.Uniform1i(G.GetUniformLocation(p, "uPx"), PXON()); G.Uniform1i(G.GetUniformLocation(p, "uLn"), ln);
@@ -213,7 +224,7 @@ static void glDrawRet(int w, int h, double n, double f) {   /* 붙박이 지형 
     static int *GRP, *GOF, capGR; static float *IB; static int capIB; int nIB = 0;
     if (glInsOK) { if (capGR < nRIT) { capGR = nRIT + 256; GRP = jb_realloc(GRP, sizeof(int) * capGR); GOF = jb_realloc(GOF, sizeof(int) * capGR); }
         for (int i = 0; i < nRIT; ) { const RItem *R = &RIT[i]; int j = i + 1;
-            if (R->md == 1 && R->df == 0 && R->col[3] >= 0.999f) while (j < nRIT) { const RItem *Q = &RIT[j]; if (Q->md != 1 || Q->buf != R->buf || Q->t != R->t || Q->cut != R->cut || Q->smo != R->smo || Q->mir != R->mir || Q->df != 0 || Q->col[3] < 0.999f) break; j++; }
+            if (R->md == 1 && R->df == 0 && R->col[3] >= 0.999f && R->mt[3] == 0) while (j < nRIT) { const RItem *Q = &RIT[j]; if (Q->md != 1 || Q->mt[3] != 0 || Q->buf != R->buf || Q->t != R->t || Q->cut != R->cut || Q->smo != R->smo || Q->mir != R->mir || Q->df != 0 || Q->col[3] < 0.999f) break; j++; }
             if (j - i < 2) { GRP[i] = 1; i++; continue; }
             GRP[i] = j - i; GOF[i] = nIB; if (capIB < (nIB + j - i) * 27) { capIB = (nIB + j - i) * 27 * 2 + 1024; IB = jb_realloc(IB, sizeof(float) * capIB); }
             for (int k = i; k < j; k++) { const RItem *Q = &RIT[k]; float *o = IB + (size_t)nIB * 27; memcpy(o, Q->M, 9 * 4); memcpy(o + 9, Q->S, 12); memcpy(o + 12, Q->P, 12); memcpy(o + 15, Q->col, 16); memcpy(o + 19, Q->gl, 12); o[22] = Q->sky; memcpy(o + 23, Q->uv, 16); nIB++; if (k > i) GRP[k] = 0; }
@@ -233,6 +244,7 @@ static void glDrawRet(int w, int h, double n, double f) {   /* 붙박이 지형 
         if (memcmp(colB, R->col, sizeof colB)) { G.Uniform4f(uCol, R->col[0], R->col[1], R->col[2], R->col[3]); memcpy(colB, R->col, sizeof colB); }
         if (R->gn != gnB) { G.Uniform1f(uGn, R->gn); gnB = R->gn; } { int mv = gn >= 2 ? 3 : R->md; if (mv != mdB) { G.Uniform1i(uMd, mv); mdB = mv; } } if (R->df != dfB) { G.Uniform1f(uDf, R->df); dfB = R->df; }
         if (R->md && (float)R->smo != smB) { G.Uniform1f(uSm, (float)R->smo); smB = (float)R->smo; }
+        if (memcmp(mtB, R->mt, sizeof mtB)) { G.Uniform4f(uMt, R->mt[0], R->mt[1], R->mt[2], R->mt[3]); memcpy(mtB, R->mt, sizeof mtB); }
         if (R->md && gn < 2) { G.UniformMatrix3fv(uM, 1, GL_FALSE, R->M); G.Uniform3f(uMs, R->S[0], R->S[1], R->S[2]); G.Uniform3f(uMp, R->P[0], R->P[1], R->P[2]);
             if (memcmp(glB, R->gl, sizeof glB)) { G.Uniform3f(uGl, R->gl[0], R->gl[1], R->gl[2]); memcpy(glB, R->gl, sizeof glB); }
             if (R->sky != skyB) { G.Uniform1f(uSky, R->sky); skyB = R->sky; } if ((float)R->smo != smB) { G.Uniform1f(uSm, (float)R->smo); smB = (float)R->smo; }
@@ -258,7 +270,7 @@ static void glDrawRet(int w, int h, double n, double f) {   /* 붙박이 지형 
         if (R->col[3] < 0.999f) G.DepthMask(GL_TRUE);
     }
     if (tB && tOK) SDL_GL_UnbindTexture(tB);
-    G.DisableVertexAttribArray(GLA_F); G.Disable(GL_CULL_FACE); G.FrontFace(GL_CCW); G.Uniform1i(uMd, 0); G.Uniform1f(uDf, 0);
+    G.DisableVertexAttribArray(GLA_F); G.Disable(GL_CULL_FACE); G.FrontFace(GL_CCW); G.Uniform4f(uMt, 0, 0, 0, 0); G.Uniform1i(uMd, 0); G.Uniform1f(uDf, 0);
     FL_RIT = nRIT; nRIT = 0;
 }
 typedef struct { float x, y, z; Uint8 c[4]; float u, v; Uint8 f[4]; float wx, wy, wz; } GLV;
@@ -306,7 +318,7 @@ static int rtGLInit(void) {
         "  { float Le = got ? L : min(th, z0 * 3.0); for (int q = 1; q <= 8; q++) { vec3 Qq = P0 + t1 * (Le * float(q) / 8.0); if (Qq.z < 0.05) break; vec2 sq = (uVp * 0.5 + uF * Qq.xy / Qq.z) / uVp; if (sq.x < 0.0 || sq.y < 0.0 || sq.x > 1.0 || sq.y > 1.0) break; if (Qq.z >= lz(texture2D(uSD, sq).r)) { su = sq; od = t1; return 1.0; } } }     if (!got) { if (b == 0) P0 += t1 * min(th, z0 * 3.0); ok = true; break; } P0 += t1 * L; vec3 N = dot(t1, nb) > 0.0 ? -nb : nb; vec3 t2 = refract(t1, N, eta); if (dot(t2, t2) > 1e-6) { t1 = t2; ok = true; } else t1 = reflect(t1, N); }\n"
         "  if (!ok) return -1.0; }\n"
         " od = t1; float sA = 0.0, sB = -1.0, st = 0.0, ds = z0 * 0.01; vec2 lp = uVp * 0.5 + uF * P0.xy / P0.z; { float h = z0 * 0.01; vec3 Qh = P0 + t1 * h; if (Qh.z > 0.05) { vec2 fh = uVp * 0.5 + uF * Qh.xy / Qh.z; float m0 = (abs(fh.x - lp.x) + abs(fh.y - lp.y)) / h; if (m0 > 1e-6) ds = clamp(2.0 / m0, z0 * 1e-4, z0 * 2.0); } }\n"
-        " for (int it = 0; it < 400; it++) { if (uHS.z > 0.5) { float tb = st + ds * 4.0; vec3 Qb = P0 + t1 * tb; if (Qb.z > 0.05) { vec2 fb = uVp * 0.5 + uF * Qb.xy / Qb.z; if (abs(fb.x - lp.x) <= 8.0 && abs(fb.y - lp.y) <= 8.0 && fb.x >= 10.0 && fb.y >= 10.0 && fb.x <= uVp.x - 10.0 && fb.y <= uVp.y - 10.0 && lp.x >= 10.0 && lp.y >= 10.0 && lp.x <= uVp.x - 10.0 && lp.y <= uVp.y - 10.0) { float tm = texture2D(uHZ, (floor(lp / 8.0) + 0.5) / uHS.xy).r; if (max((P0 + t1 * st).z, Qb.z) < tm) { st = tb; lp = fb; su = fb / uVp; sA = st; continue; } } } }\n"
+        " for (int it = 0; it < 400; it++) { if (uHS.z > 0.5 && lp.x >= 0.0 && lp.y >= 0.0 && lp.x <= uVp.x && lp.y <= uVp.y) { float tm = texture2D(uHZ, (floor(lp / 8.0) + 0.5) / uHS.xy).r; float st2 = st, ds2 = ds; vec2 lp2 = lp; for (int k = 0; k < 8; k++) { float tn = st2 + ds2; vec3 Qs = P0 + t1 * tn; if (Qs.z < 0.05) break; vec2 fs = uVp * 0.5 + uF * Qs.xy / Qs.z; float ms = abs(fs.x - lp2.x) + abs(fs.y - lp2.y); if (ms > 3.0 && ds2 > z0 * 1e-4) { ds2 *= 0.5; continue; } if (fs.x < 0.0 || fs.y < 0.0 || fs.x > uVp.x || fs.y > uVp.y || abs(fs.x - lp.x) > 8.0 || abs(fs.y - lp.y) > 8.0 || Qs.z >= tm) break; st2 = tn; lp2 = fs; if (ms < 1.5) ds2 *= min(2.0, 2.2 / max(ms, 0.05)); if (st2 > z0 * 200.0) break; } if (st2 > st) { st = st2; lp = lp2; ds = ds2; su = lp / uVp; sA = st; continue; } }\n"
         "  float tn = st + ds; vec3 Qk = P0 + t1 * tn; if (Qk.z < 0.05) break; vec2 fp = uVp * 0.5 + uF * Qk.xy / Qk.z; float mv = abs(fp.x - lp.x) + abs(fp.y - lp.y); if (mv > 3.0 && ds > z0 * 1e-4) { ds *= 0.5; continue; }\n"
         "  if (fp.x < 0.0 || fp.y < 0.0 || fp.x > uVp.x || fp.y > uVp.y) break; st = tn; lp = fp; su = fp / uVp; if (Qk.z >= lz(texture2D(uSD, su).r)) { sB = st; break; } sA = st; if (mv < 1.5) ds *= min(2.0, 2.2 / max(mv, 0.05)); if (st > z0 * 200.0) break; }\n"
         " if (sB > 0.0) { for (int k = 0; k < 6; k++) { float sm = (sA + sB) * 0.5; vec3 Qm = P0 + t1 * sm; vec2 sk = (uVp * 0.5 + uF * Qm.xy / Qm.z) / uVp; if (Qm.z >= lz(texture2D(uSD, sk).r)) { sB = sm; su = sk; } else sA = sm; } } return sB > 0.0 ? 1.0 : 0.0; }\n"
@@ -336,7 +348,7 @@ static int rtGLInit(void) {
     rtPF = rtProg(VS, FSF, 0); *(void **)&GX.DrawBuffers = SDL_GL_GetProcAddress("glDrawBuffers"); *(void **)&GX.Scissor = SDL_GL_GetProcAddress("glScissor"); rtPF4 = GX.DrawBuffers && !getenv("JDH_NOMRT") ? rtProg(VS, FSF4, 0) : 0; rtPT = rtProg(VS, FST, 0); rtPC = rtProg(VSQ, FSC, 1);
     { static const char *FSH = "#version 120\nuniform sampler2D uSD; uniform vec2 uVp, uAB;\nfloat lz(float d) { return uAB.y / ((2.0 * d - 1.0) - uAB.x); }\n"
         "void main() { vec2 o = floor(gl_FragCoord.xy) * 8.0 - 8.0; float m = 1e30; for (int y = 0; y < 24; y++) for (int x = 0; x < 24; x++) { vec2 p = o + vec2(float(x), float(y)) + 0.5; if (p.x < 0.0 || p.y < 0.0 || p.x > uVp.x || p.y > uVp.y) continue; float d = texture2D(uSD, p / uVp).r; m = min(m, lz(d)); } gl_FragColor = vec4(m, 0.0, 0.0, 1.0); }\n";
-      rtPH = getenv("JDH_HIZ") ? rtProg(VSQ, FSH, 1) : 0;   /* 기본 끔 (렌즈 가장자리에 계단 무늬 · 원인 미확인) */ }
+      rtPH = getenv("JDH_NOHIZ") ? 0 : rtProg(VSQ, FSH, 1);   /* 건너뛸 때도 원래 걸음을 그대로 흉내 냄 (깊이 읽기만 생략 · 결과 같음) */ }
     if (!rtPF || !rtPT || !rtPC) { rt_sys("GLManager: 사실적 투명 셰이더를 만들지 못해 보통 반투명으로 그립니다"); return 0; }
     const char *nf[2] = {"uVp", "uPj"}; for (int i = 0; i < 2; i++) { rtUf[i] = G.GetUniformLocation(rtPF, nf[i]); rtUt[i] = G.GetUniformLocation(rtPT, nf[i]); }
     rtUf[2] = G.GetUniformLocation(rtPF, "uM"); rtUt[2] = G.GetUniformLocation(rtPT, "uVp2"); rtUf[3] = G.GetUniformLocation(rtPC, "uTr"); rtUr[0] = G.GetUniformLocation(rtPC, "uUp"); rtUr[1] = G.GetUniformLocation(rtPC, "uLc"); rtUr[2] = G.GetUniformLocation(rtPC, "uSk"); rtUr[3] = G.GetUniformLocation(rtPC, "uGr"); rtUl[0] = G.GetUniformLocation(rtPC, "uLn"); rtUl[1] = G.GetUniformLocation(rtPC, "uLq");

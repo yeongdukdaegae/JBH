@@ -79,8 +79,10 @@ static void metalCol(const M3 *m, const double *P, const double *n, const double
 }
 static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const double *P_, int nLO, int skyOn) {
     static int noM = -1; if (noM < 0) noM = getenv("JDH_NORTM") != NULL;
-    static int noC = -1; if (noC < 0) noC = getenv("JDH_NOCAVERT") != NULL;   /* (0.10.1) 동굴 조각도 GPU 에 올려 둠 (예전: 매 프레임 CPU 로 · 빛 · 하늘빛이 있으면 위 조건으로 원래 길) · JDH_NOCAVERT=1 = 예전 */
-    if (noM || !rtOK() || nLO || OLVX || ((m->rtr || m->metal > 0) && OPX_SHADER) || m->blend || m->fluo > 0 || (md->cave && noC) || md->relive || OJE_RMODE || md->nv < 3) return 0;
+    static int noC = -1; if (noC < 0) noC = getenv("JDH_NOCAVERT") != NULL;
+    static int noLG = -1; if (noLG < 0) noLG = getenv("JDH_NOLOGPU") != NULL;   /* (0.10.2) 광원 오브젝트가 있어도 붙박이 (빛은 셰이더가 화소마다) · JDH_NOLOGPU=1 = 예전 (전부 CPU) */
+    static int noMtl = -1; if (noMtl < 0) noMtl = getenv("JDH_NOGPUMTL") != NULL;   /* (0.10.2 · 「꼭짓점 빛 GPU 로」) 거울 그림의 금속 = 붙박이 + 셰이더 반사 · JDH_NOGPUMTL=1 = 예전 (CPU) */   /* (0.10.1) 동굴 조각도 GPU 에 올려 둠 (예전: 매 프레임 CPU 로 · 빛 · 하늘빛이 있으면 위 조건으로 원래 길) · JDH_NOCAVERT=1 = 예전 */
+    if (noM || !rtOK() || (nLO && noLG) || OLVX || ((m->rtr || (m->metal > 0 && (!MIRP || noMtl))) && OPX_SHADER) || m->blend || m->fluo > 0 || (md->cave && noC) || md->relive || OJE_RMODE || md->nv < 3) return 0;
     if (skyOn && md->sky) return 0;
     if (!s[0] || !s[1] || !s[2]) return 0;
     for (int k = 0; k < nWAT; k++) if (WMD[k] == md) return 0;
@@ -100,6 +102,7 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
         R->cut = tex && fo && fo->tex.path && !strncmp(fo->tex.path, "terra/", 6); R->df = T3_DF / 16.0f;
         R->col[0] = r / 255.0f; R->col[1] = g / 255.0f; R->col[2] = b / 255.0f; R->col[3] = 1; { static int dbg = -1; if (dbg < 0) dbg = getenv("JDH_RTDBG") != NULL; if (dbg) { R->col[0] = md->own ? 0 : 1; R->col[1] = md->lod ? 0 : 1; R->col[2] = md->own; R->t = NULL; } }
         for (int q = 0; q < 3; q++) { R->gl[q] = (float)(gk * gc[q]); R->S[q] = (float)s[q]; R->P[q] = (float)P_[q]; } for (int q = 0; q < 9; q++) R->M[q] = (float)Mm[q]; R->sky = (float)skyO;
+        if (m->metal > 0) { for (int q = 0; q < 3; q++) R->mt[q] = (float)m->metalC[q]; R->mt[3] = (float)m->metal; RT_MTL = 1; }
         if (tex) { double w = uvm[6] > 0 ? uvm[6] : 1, h = uvm[7] > 0 ? uvm[7] : 1;
             if (uvm[4]) { R->uv[0] = (float)((uvm[0] + uvm[2]) / w); R->uv[1] = (float)(-uvm[2] / w); } else { R->uv[0] = (float)(uvm[0] / w); R->uv[1] = (float)(uvm[2] / w); }
             if (uvm[5]) { R->uv[2] = (float)((uvm[1] + uvm[3]) / h); R->uv[3] = (float)(-uvm[3] / h); } else { R->uv[2] = (float)(uvm[1] / h); R->uv[3] = (float)(uvm[3] / h); } }
