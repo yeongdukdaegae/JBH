@@ -270,6 +270,10 @@
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //
 // ── ネットワーク · サーバー · Web API → Zerver.jbl (Use Zerver call zer;)
+//   (0.10.2) 共有バッファ — var data call b = jaw.share(バイト数);   0 で埋めた固定サイズの data · プログラム終了まで場所が変わらない
+//                                · C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) にコピーなしで同じメモリとして渡る · コピー (var data call c = b;) も同じバイト
+//   data.b.f64(i) · i32(i) · u8(i) · size()    i 番目の 8 バイト実数 · 4 バイト整数 · 1 バイト (式の中 · このマシンのバイト順)
+//   data.b.setF64(i, 値); · setI32 · setU8     その場所に書く (共有バッファなら共有する全員がすぐ見る) · 共有バッファはサイズを変える setPart を使えない
 //
 // ── C · C++ 下位言語 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
@@ -290,6 +294,21 @@
 //   · HTML · APK = Pyodide (ブラウザ用 CPython 3.13) をゲーム HTML にそのまま入れる (+約 7 MB · オフライン · 最初の数秒 「Python …」) · Lite では不可 (チェックエラー)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(パス) (プロジェクトのファイル · 無ければ FileNotFoundError) · jb.log(…) (ログ) · jb.call("別名.関数", 引数…) (Use した .jbl の func を呼ぶ · その関数のエラー = Python の RuntimeError)
 //   · pip パッケージ = lib/site/ フォルダ (sys.path · pip install --target lib/site パッケージ) — 丸ごとゲームに入る · 純 Python パッケージはどこでも · C 拡張 (numpy など) は EXE (Windows 用ホイール) のみ
+//
+// ── 変数の家 · JS · 他の言語のファイルを実行 (0.10.2 · EXE) ──
+//   jaw.setVarHouse(b);            共有バッファ b を変数の家に (一度だけ) — var house int call hp = 100;  (run の中 · int · float · bit · matrix[行, 列])
+//                                · 家の変数は普通の変数のように使いバッファの中に住む · C · Python · JS が名前で同じ場所を読み書き · 同じ名前 · 同じ型の再宣言は同じ場所 (値はそのまま)
+//   Use js "lib/x.js" call m;      JS ファイルのトップレベル function (モジュールなら export function) をコマンドに — 値は Python と同じ規則 · 共有バッファ = ArrayBuffer
+//   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp ファイルも .jb のように実行 (フロー · プロジェクトのどのフォルダでも) · project.jbs の main も .py · .js · .c にできる
+//                                · .c · .cpp は JAW_MAIN { … } から · .py · .js はファイルの先頭から · C · JS は jdh run · build で (実行器に一緒にコンパイル)
+//   JawHelper — C: #include "JawHelper.h" · Python: from JawHelper import … · JS: import { … } from "JawHelper"
+//     setUpJaw("ファイル") = jaw.setup  ·  sendJaw("ファイル") = jaw.sendto (このフローは終わる)  ·  jawWait(ms) = jaw.wait (長いループに必ず)
+//     jawVar("hp") 家の変数 (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(名前, 行, 列) → ポインタ · Python: .value · 行列は numpy · JS: 型付き配列 [0])
+//     jawHouse(バイト) 家 (なければ作る · 開始ファイルが C · Python · JS のとき)
+//     エンジンのコマンドを直接: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (値 = JSON) · jawUse("DisPlayer", "dis")
+//                     Python · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("ライブラリ.コマンド", …)
+//   · フローは run のように自分のスレッド · 一度に一つだけ動く (グローバルロック) · 家の変数は順番が変わるとき · C · Python · JS を呼ぶ前後に同期
+//   · JS エンジン (QuickJS) は JS を使うゲームにだけ入る (+約 0.7 MB) · HTML · APK · Lite ではまだ使えない
 //
 // ── JSON の保存 ────────────────────────
 //   jaw.setJson("id", 値);           値を id で保持 (その時点のコピー) — 数値 · 文字列 · 行列 · リスト · compound

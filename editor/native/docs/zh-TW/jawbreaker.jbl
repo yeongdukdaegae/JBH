@@ -270,6 +270,10 @@
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //
 // ── 網路 · 伺服器 · Web API → Zerver.jbl (Use Zerver call zer;)
+//   (0.10.2) 共享緩衝區 — var data call b = jaw.share(位元組數);   填 0 的固定大小 data · 直到程式結束位置都不變
+//                                · 以同一塊記憶體無複製傳給 C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) · 副本 (var data call c = b;) 也是同樣的位元組
+//   data.b.f64(i) · i32(i) · u8(i) · size()    第 i 個 8 位元組實數 · 4 位元組整數 · 1 位元組 (運算式中 · 本機位元組順序)
+//   data.b.setF64(i, 值); · setI32 · setU8     原地寫入 (共享緩衝區則共用的各方立刻看到) · 共享緩衝區不能用改變大小的 setPart
 //
 // ── C · C++ 子語言 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
@@ -290,6 +294,21 @@
 //   · HTML · APK = 把 Pyodide (瀏覽器用 CPython 3.13) 直接放進遊戲 HTML (+約 7 MB · 離線 · 開頭幾秒 「Python …」) · Lite 不支援 (檢查錯誤)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(路徑) (專案檔案 · 不存在 = FileNotFoundError) · jb.log(…) (日誌) · jb.call("別名.函式", 參數…) (呼叫 Use 的 .jbl 的 func · 該函式的錯誤 = Python RuntimeError)
 //   · pip 套件 = lib/site/ 資料夾 (sys.path · pip install --target lib/site 套件) — 整個放進遊戲 · 純 Python 套件到處可用 · C 擴充 (numpy 等) 僅 EXE (Windows wheel)
+//
+// ── 變數之家 · JS · 執行其他語言的檔案 (0.10.2 · EXE) ──
+//   jaw.setVarHouse(b);            把共享緩衝區 b 設為變數之家 (只一次) — var house int call hp = 100;  (run 中 · int · float · bit · matrix[列, 行])
+//                                · 家變數像一般變數一樣用, 但住在緩衝區裡 · C · Python · JS 依名字讀寫同一位置 · 同名同型別再次宣告 = 同一位置 (值不變)
+//   Use js "lib/x.js" call m;      JS 檔案頂層 function (模組則 export function) 作為命令 — 值的規則與 Python 相同 · 共享緩衝區 = ArrayBuffer
+//   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp 檔案也像 .jb 一樣執行 (流程 · 專案任意資料夾) · project.jbs 的 main 也可以是 .py · .js · .c
+//                                · .c · .cpp 從 JAW_MAIN { … } 開始 · .py · .js 從檔案開頭 · C · JS 需用 jdh run · build (編譯進執行器)
+//   JawHelper — C: #include "JawHelper.h" · Python: from JawHelper import … · JS: import { … } from "JawHelper"
+//     setUpJaw("檔案") = jaw.setup  ·  sendJaw("檔案") = jaw.sendto (此流程結束)  ·  jawWait(ms) = jaw.wait (長迴圈裡務必加)
+//     jawVar("hp") 家變數 (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(名字, 列, 行) → 指標 · Python: .value · 矩陣用 numpy · JS: 型別陣列 [0])
+//     jawHouse(位元組) 家 (沒有就建立 · 起始檔案是 C · Python · JS 時)
+//     直接呼叫引擎命令: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (值 = JSON) · jawUse("DisPlayer", "dis")
+//                     Python · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("函式庫.命令", …)
+//   · 流程像 run 一樣有自己的執行緒 · 一次只執行一個 (全域鎖) · 家變數在輪換時以及呼叫 C · Python · JS 前後同步
+//   · JS 引擎 (QuickJS) 只放進使用 JS 的遊戲 (+約 0.7 MB) · HTML · APK · Lite 暫不支援
 //
 // ── 儲存 JSON ──────────────────────────
 //   jaw.setJson("id", 值);           把值以 id 存起來 (當時的副本) — 數字 · 字串 · 矩陣 · 串列 · compound

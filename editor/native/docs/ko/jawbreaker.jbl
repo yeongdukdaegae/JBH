@@ -270,6 +270,10 @@
 //   예: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("주말"); }
 //
 // ── 네트워크 · 서버 · 웹 API → Zerver.jbl (Use Zerver call zer;)
+//   (0.10.2) 공유 버퍼 — var data call b = jaw.share(바이트 수);   0 으로 채운 고정 크기 data · 프로그램이 끝날 때까지 자리가 그대로
+//                                · C (jb_buf) · 파이썬 (memoryview) · JS (ArrayBuffer) 에 복사 없이 같은 메모리로 넘어감 · 복사본 (var data call c = b;) 도 같은 바이트
+//   data.b.f64(i) · i32(i) · u8(i) · size()    i 번째 8바이트 실수 · 4바이트 정수 · 1바이트 (식 안에서 · 이 기계의 바이트 차례)
+//   data.b.setF64(i, 값); · setI32 · setU8     그 자리에 씀 (공유 버퍼면 함께 쓰는 쪽 모두 바로 봄) · 공유 버퍼는 크기를 바꾸는 setPart 를 못 씀
 //
 // ── C · C++ 하위 언어 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
@@ -290,6 +294,21 @@
 //   · HTML · APK = Pyodide (브라우저용 CPython 3.13) 를 게임 HTML 에 그대로 넣음 (+약 7 MB · 인터넷 없이 · 처음 몇 초 「Python …」) · Lite 에서는 안 됨 (검사 오류)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(경로) (프로젝트 파일 · 없으면 FileNotFoundError) · jb.log(…) (로그) · jb.call("별칭.함수", 인자…) (Use 한 .jbl 의 func 를 부름 · 그 함수의 오류 = 파이썬 RuntimeError)
 //   · pip 꾸러미 = lib/site/ 폴더 (sys.path · pip install --target lib/site 꾸러미) — 통째로 게임에 들어감 · 순수 파이썬 꾸러미만 어디서나 · C 확장 (numpy 등) 은 EXE (Windows 용 휠) 에서만
+//
+// ── 변수 집 · JS · 다른 언어 파일 실행 (0.10.2 · EXE) ──
+//   jaw.setVarHouse(b);            공유 버퍼 b 를 변수 집으로 (한 번만) — var house int call hp = 100;  (run 안 · int · float · bit · matrix[행, 열])
+//                                · 집 변수는 보통 변수처럼 쓰고 버퍼 안에 삶 · C · 파이썬 · JS 가 이름으로 같은 자리를 읽고 씀 · 같은 이름 · 같은 형식이면 다시 선언해도 같은 자리 (값 그대로)
+//   Use js "lib/x.js" call m;      JS 파일의 맨 위 function (모듈이면 export function) 을 명령어로 — 값은 파이썬과 같은 규칙 · 공유 버퍼 = ArrayBuffer
+//   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp 파일도 .jb 처럼 실행 (흐름 · 프로젝트 어느 폴더든) · project.jbs 의 main 도 .py · .js · .c 가 됨
+//                                · .c · .cpp 는 JAW_MAIN { … } 부터 · .py · .js 는 파일 맨 위부터 · C · JS 는 jdh run · build 로 (실행기에 같이 컴파일)
+//   JawHelper — C: #include "JawHelper.h" · 파이썬: from JawHelper import … · JS: import { … } from "JawHelper"
+//     setUpJaw("파일")  = jaw.setup  ·  sendJaw("파일") = jaw.sendto (이 흐름은 끝)  ·  jawWait(ms) = jaw.wait (오래 도는 반복문에 꼭)
+//     jawVar("hp") 집 변수 (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(이름, 행, 열) → 포인터 · 파이썬: .value · 행렬은 numpy · JS: 형식 배열 [0])
+//     jawHouse(바이트) 집 (없으면 만듦 · 시작 파일이 C · 파이썬 · JS 일 때)
+//     엔진 명령 바로: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (값 = JSON) · jawUse("DisPlayer", "dis")
+//                     파이썬 · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("라이브러리.명령", …)
+//   · 흐름은 run 처럼 제 스레드 · 한 번에 하나만 돎 (전역 잠금) · 집 변수는 차례가 바뀔 때 · C · 파이썬 · JS 를 부르기 앞뒤에 맞춤
+//   · JS 엔진 (QuickJS) 은 JS 를 쓰는 게임에만 들어감 (+약 0.7 MB) · HTML · APK · Lite 에서는 아직 안 됨
 //
 // ── JSON 저장 ──────────────────────────
 //   jaw.setJson("id", 값);           값을 id 로 담아 둠 (그때의 복사본) — 숫자 · 문자열 · 행렬 · 리스트 · compound

@@ -2,6 +2,11 @@
 Added
 · Closures: anonymous functions capture outer (run · function) variables — the value is copied when made (read-only) · func() int ref(count) { … } shares the same slot as outside (counters · totals)
 · var private type call name; — only inside run · not readable via obj.id · running the declaration again in the same run is an error
+· shared buffer: jaw.share(bytes) — the same memory as C (jb_buf) · Python (memoryview) · JS (ArrayBuffer), no copy · data.b.f64 · i32 · u8 · size · setF64 · setI32 · setU8
+· variable house: jaw.setVarHouse(shared buffer) · var house type call name — C · Python · JS read and write house variables in place by name
+· JS sub-language: Use js "lib/x.js" call m; (QuickJS · added only to games that use JS)
+· run files in other languages: jaw.setup · sendto take .py · .js · .c · .cpp too (flows) · also as the start file · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
+· engine commands directly: C jawCall · jawGet · jawUse · Python · JS jaw.library.command(…)
 · Official plugin Discord RPC: shows "JawBreaker · Editing <file> · In <project>" with a language icon and elapsed time on your Discord profile (local IPC with the Discord app only · retries quietly when Discord is closed · Display tab: on · file name · project name check boxes · Windows · Linux)
 · File icons: .jb · .jbl (blue J) · .jbs (green J) · .c · .h (yellow C) · .cpp · .hpp (yellow C with ++) — shown when JawBreaker Dev. is chosen as the default app in "Open with" (installer · images in win/icons · square versions too)
 · Example damascus: a Damascus steel knife — steel reflection at reflectivity 0.5 over a wavy pattern image · the flat blade reflects a softbox behind the camera as a bright band (GL) · textured metal now mixes its reflection over the texture (default drawing · GL · HTML)

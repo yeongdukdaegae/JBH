@@ -2,6 +2,11 @@
 新增
 · 闭包: 匿名函数捕获外部 (run · 函数) 变量 — 创建时复制其值 (只读) · func() int ref(count) { … } 与外部共用同一格 (计数器 · 累计)
 · var private 类型 call 名称; — 仅在 run 内 · 无法通过 obj.id 读取 · 在同一 run 中再次执行声明则报错
+· 共享缓冲区: jaw.share(字节数) — 与 C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) 无复制共用内存 · data.b.f64 · i32 · u8 · size · setF64 · setI32 · setU8
+· 变量之家: jaw.setVarHouse(共享缓冲区) · var house 类型 call 名字 — C · Python · JS 按名字原地读写家变量
+· JS 子语言: Use js "lib/x.js" call m; (QuickJS · 只放进使用 JS 的游戏)
+· 运行其他语言的文件: jaw.setup · sendto 也接受 .py · .js · .c · .cpp (流程) · 也可作起始文件 · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
+· 直接调用引擎命令: C jawCall · jawGet · jawUse · Python · JS jaw.库.命令(…)
 · 官方插件 Discord RPC：在 Discord 个人资料显示「JawBreaker · Editing <文件> · In <项目>」以及语言图标和经过时间 (只与本机 Discord 应用进行本地 IPC · Discord 关闭时安静地重试 · 设置「显示」页有开启 · 文件名 · 项目名复选框 · Windows · Linux)
 · 文件图标：.jb · .jbl (蓝色 J) · .jbs (绿色 J) · .c · .h (黄色 C) · .cpp · .hpp (黄色 C 加 ++) — 在“打开方式”中把 JawBreaker Dev. 设为默认时显示 (安装程序 · 图片在 win/icons · 也有正方形版)
 · 示例 damascus：大马士革钢刀 — 在波纹图案上叠加反射率 0.5 的钢反射 · 平整刀面映出相机后方的灯箱亮带 (GL) · 给金属贴图时反射叠在图案之上 (默认绘制 · GL · HTML)

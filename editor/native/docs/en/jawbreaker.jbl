@@ -270,6 +270,10 @@
 //   e.g. if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("weekend"); }
 //
 // ── Network · servers · web APIs → Zerver.jbl (Use Zerver call zer;)
+//   (0.10.2) shared buffer — var data call b = jaw.share(bytes);   zero-filled fixed-size data · stays at the same place until the program ends
+//                                · goes to C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) as the same memory, no copy · copies (var data call c = b;) share the bytes
+//   data.b.f64(i) · i32(i) · u8(i) · size()    the i-th 8-byte float · 4-byte int · byte (in expressions · this machine's byte order)
+//   data.b.setF64(i, v); · setI32 · setU8     write in place (everyone sharing the buffer sees it at once) · a shared buffer cannot use a size-changing setPart
 //
 // ── C · C++ sub-languages (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
@@ -290,6 +294,21 @@
 //   · HTML · APK = Pyodide (CPython 3.13 for browsers) embedded in the game HTML (+about 7 MB · works offline · a few seconds of 「Python …」 at start) · not in Lite (check error)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(path) (project files · missing = FileNotFoundError) · jb.log(…) (log) · jb.call("alias.func", args…) (calls a func of a Used .jbl · its error = Python RuntimeError)
 //   · pip packages = the lib/site/ folder (sys.path · pip install --target lib/site package) — goes into the game whole · pure-Python packages work everywhere · C extensions (numpy etc.) only in EXE (Windows wheels)
+//
+// ── variable house · JS · running files in other languages (0.10.2 · EXE) ──
+//   jaw.setVarHouse(b);            make shared buffer b the variable house (once) — var house int call hp = 100;  (inside run · int · float · bit · matrix[rows, cols])
+//                                · house variables work like normal ones but live in the buffer · C · Python · JS read and write the same place by name · same name + same type again = same place (value kept)
+//   Use js "lib/x.js" call m;      top-level functions of a JS file (export function in a module) as commands — values follow the Python rules · shared buffer = ArrayBuffer
+//   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp files run like .jb (a flow · any folder of the project) · project.jbs main may be .py · .js · .c too
+//                                · .c · .cpp start at JAW_MAIN { … } · .py · .js from the top of the file · C · JS need jdh run · build (compiled into the runtime)
+//   JawHelper — C: #include "JawHelper.h" · Python: from JawHelper import … · JS: import { … } from "JawHelper"
+//     setUpJaw("file") = jaw.setup  ·  sendJaw("file") = jaw.sendto (this flow ends)  ·  jawWait(ms) = jaw.wait (put it in long loops)
+//     jawVar("hp") house variable (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(name, rows, cols) → pointer · Python: .value · matrix = numpy · JS: typed array [0])
+//     jawHouse(bytes) the house (made if missing · when the start file is C · Python · JS)
+//     engine commands directly: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (value = JSON) · jawUse("DisPlayer", "dis")
+//                     Python · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("library.command", …)
+//   · each flow has its own thread like a run · only one runs at a time (global lock) · house variables sync when turns change and around C · Python · JS calls
+//   · the JS engine (QuickJS) is added only to games that use JS (+about 0.7 MB) · not yet in HTML · APK · Lite
 //
 // ── Saving JSON ────────────────────────
 //   jaw.setJson("id", value);        keep a value under id (a copy at that moment) — number · string · matrix · list · compound
