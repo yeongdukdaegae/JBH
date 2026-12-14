@@ -26,7 +26,7 @@ static Info *info_new(const char *name, int ty, const int *dims) {
 /* 사용자 라이브러리 (JDH): 실행기와 함께 컴파일된 것 */
 const JdhLib *py_lib_find(const char *id);   /* py.c — Use python (안쪽 "python" · 파일 "py:경로") */
 static const JdhLib *ext_find(const char *id) { for (int i = 0; i < JDH_NLIBS; i++) if (!strcmp(JDH_LIBS[i].id, id)) return &JDH_LIBS[i]; return id ? py_lib_find(id) : NULL; }
-static int ext_ty(int t) { return t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? TY_FLOAT : t == JDH_T_BIT ? TY_BIT : t == JDH_T_COLOR ? TY_COLOR : t == JDH_T_MAT12 ? TY_MAT12 : t == JDH_T_LIST ? TY_LIST : t == JDH_T_MAT ? TY_MATRIX : t == JDH_T_COMPOUND ? TY_COMPOUND : t == JDH_T_ANY ? TY_ANY : TY_STRING; }
+static int ext_ty(int t) { return t == JDH_T_BUF ? TY_DATA : t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? TY_FLOAT : t == JDH_T_BIT ? TY_BIT : t == JDH_T_COLOR ? TY_COLOR : t == JDH_T_MAT12 ? TY_MAT12 : t == JDH_T_LIST ? TY_LIST : t == JDH_T_MAT ? TY_MATRIX : t == JDH_T_COMPOUND ? TY_COMPOUND : t == JDH_T_ANY ? TY_ANY : TY_STRING; }
 #define DIS_ID "DisPlayer"
 #define COL_ID "colliders"
 #define CAN_ID "Canvas"
@@ -450,6 +450,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     case N_BOOL: return e->ty = TY_BIT;
     case N_DPART: {   /* data.이름.getPart(시작, 끝) → data (0 부터 · 끝은 빠짐) */
         dataVar(e, sc, ns);
+        if (e->str) {   /* (0.10.2) data.이름.f64(번호) · i32 · u8 · size() — 몇 번째 값 (바이트 = 번호 × 크기) */
+            int sz = !strcmp(e->str, "size");
+            if (e->args.n != (sz ? 0 : 1)) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->str, sz ? 0 : 1, e->args.n);
+            if (!sz) idxInt(e->args.v[0], ex(e->args.v[0], sc, ns), e->str, 0);
+            return e->ty = !strcmp(e->str, "f64") ? TY_FLOAT : TY_INT;
+        }
         if (e->args.n != 2) E(e, "'getPart' 은(는) 값 2개가 필요합니다 (받은 값: %d개)", e->args.n);
         for (int i = 0; i < 2; i++) idxInt(e->args.v[i], ex(e->args.v[i], sc, ns), "getPart", i);
         return e->ty = TY_DATA;
@@ -764,6 +770,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (e->args.n != 2) E(e, "'%s' 은(는) 값 2개 (머리 글자 m[4][3], \"이름\") 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             for (int i = 0; i < 2; i++) { int t = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], t, TY_STRING)) E(e->args.v[i], "%s 의 %s 값은 문자열입니다 — 받은 형식: %s", e->name, i ? "둘째" : "첫째", tyTxt(t, e->args.v[i])); }
             e->peerQ = 1; return e->ty = TY_STRING;
+        }
+        if (jaw && !strcmp(e->name, "share")) {   /* (0.10.2) jaw.share(바이트 수) → 공유 버퍼 data */
+            if (e->args.n != 1) E(e, "'share' 은(는) 값 1개 (바이트 수) 가 필요합니다 (받은 값: %d개)", e->args.n);
+            idxInt(e->args.v[0], ex(e->args.v[0], sc, ns), "share", 0);
+            if (e->args.v[0]->k == N_NUM && !(e->args.v[0]->num >= 1 && e->args.v[0]->num <= 1073741824)) E(e->args.v[0], "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다");
+            e->isStrf = 1; return e->ty = TY_DATA;
         }
         if (jaw && !strcmp(e->name, "runState")) {   /* (0.10.1) jaw.runState("id" · "id.오브젝트") → int */
             if (e->args.n != 1) E(e, "'runState' 은(는) 값 1개 (\"id\" · 오브젝트 코드는 \"id.오브젝트 id\") 가 필요합니다 (받은 값: %d개)", e->args.n);
@@ -1564,6 +1576,13 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
     }
     case N_DSET: {   /* data.이름.setPart(시작, 끝, 값); */
         curLine = s->line; dataVar(s, sc, ns);
+        if (s->str) {   /* (0.10.2) data.이름.setF64(번호, 값) · setI32 · setU8 */
+            if (s->args.n != 2) E(s, "'%s' 은(는) 값 2개 (번호, 값) 가 필요합니다 (받은 값: %d개)", s->str, s->args.n);
+            idxInt(s->args.v[0], ex(s->args.v[0], sc, ns), s->str, 0);
+            int t = ex(s->args.v[1], sc, ns), w = !strcmp(s->str, "setF64") ? TY_FLOAT : TY_INT;
+            if (!fit(s->args.v[1], t, w)) E(s->args.v[1], "'%s' 의 둘째 값은 %s 입니다 (받은 형식: %s)", s->str, w == TY_FLOAT ? "float" : "int", tyTxt(t, s->args.v[1]));
+            return;
+        }
         if (s->args.n != 3) E(s, "'setPart' 은(는) 값 3개가 필요합니다 (받은 값: %d개)", s->args.n);
         for (int i = 0; i < 2; i++) idxInt(s->args.v[i], ex(s->args.v[i], sc, ns), "setPart", i);
         ex(s->args.v[2], sc, ns); return;

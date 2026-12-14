@@ -157,13 +157,14 @@ static void lwarn(Lib *L, const char *fmt, ...) { va_list ap; va_start(ap, fmt);
 static int inSet(const char *s, const char **set) { for (; *set; set++) if (!strcmp(s, *set)) return 1; return 0; }
 /* 인자 형식 — 하나짜리 (int · float · string · bit · color · mat12) · 리스트 "[int, string]" (정해진 개수) · "[int, ...]" (몇 개든 · 0개도)
  *   · 행렬 "matrix[2, 3]" (크기 자리에 ... 를 쓰면 아무 크기) — 에디터의 jbxPT 와 같은 규칙 */
-enum { PK_INT = 1, PK_FLOAT, PK_STRING, PK_BIT, PK_COLOR, PK_MAT12, PK_LIST, PK_MAT, PK_JSON };   /* PK_JSON = compound 인자 (엔진 1.8 · C 에는 JSON 글자) */
+enum { PK_INT = 1, PK_FLOAT, PK_STRING, PK_BIT, PK_COLOR, PK_MAT12, PK_LIST, PK_MAT, PK_JSON, PK_ANY_, PK_BUF };   /* PK_BUF (0.10.2) = 공유 버퍼 "buffer" (C: void * · int 바이트 수) — 실행기의 JDH_T_BUF 와 같은 번호 */   /* PK_JSON = compound 인자 (엔진 1.8 · C 에는 JSON 글자) */
 typedef struct { int k, n, var, el[8], r, c; } PTy;
-#define PT_HELP "int · float · string · bit · color · mat12 · compound (JSON 글자 · 엔진 1.8) · [int, float] (리스트 · 항목은 int · float · string · bit 를 8개까지) · [int, ...] (몇 개든) · matrix[2, 3] (행렬 · 크기 자리에 ... 를 쓰면 아무 크기)"
+#define PT_HELP "int · float · string · bit · color · mat12 · compound (JSON 글자 · 엔진 1.8) · buffer (공유 버퍼 · void * · int 바이트 수 · 0.10.2) · [int, float] (리스트 · 항목은 int · float · string · bit 를 8개까지) · [int, ...] (몇 개든) · matrix[2, 3] (행렬 · 크기 자리에 ... 를 쓰면 아무 크기)"
 static int ptCode(const char *t, size_t n) {
     static const char *nm[] = { "int", "float", "string", "bit", "color", "mat12" };
     for (int i = 0; i < 6; i++) if (strlen(nm[i]) == n && !strncmp(t, nm[i], n)) return i + 1;
     if (n == 8 && !strncmp(t, "compound", 8)) return PK_JSON;
+    if (n == 6 && !strncmp(t, "buffer", 6)) return PK_BUF;
     return 0;
 }
 static const char *ptSkip(const char *p) { while (*p == ' ' || *p == '\t') p++; return p; }
@@ -208,11 +209,12 @@ static int ptParse(const char *s, PTy *o) {
     o->k = PK_LIST; return 1;
 }
 /* 이 인자가 C 에서 몇 칸인지 (EXE 의 JdhArg 칸 · wasm 의 인자) */
-static int ptSlots(const PTy *t) { return t->k == PK_MAT12 ? 2 : t->k == PK_LIST ? (t->var ? 2 : t->n) : t->k == PK_MAT ? 1 + !t->r + !t->c : 1; }
+static int ptSlots(const PTy *t) { return t->k == PK_MAT12 || t->k == PK_BUF ? 2 : t->k == PK_LIST ? (t->var ? 2 : t->n) : t->k == PK_MAT ? 1 + !t->r + !t->c : 1; }
 static const char *ptCty(int k) { return k == PK_FLOAT ? "double" : k == PK_STRING || k == PK_COLOR || k == PK_JSON ? "const char *" : "int"; }
 /* C 의 인자 꼴 (안내 문구용) */
 static char *ptProto(const PTy *t, char *b, size_t n) {
     if (t->k == PK_MAT12) snprintf(b, n, "double x, double y");
+    else if (t->k == PK_BUF) snprintf(b, n, "void *buf, int bytes");
     else if (t->k == PK_LIST && t->var) snprintf(b, n, "%s, int n", t->el[0] == PK_FLOAT ? "const double *items" : t->el[0] == PK_STRING ? "const char *const *items" : "const int *items");
     else if (t->k == PK_LIST) { b[0] = 0; for (int i = 0; i < t->n; i++) { size_t L = strlen(b); snprintf(b + L, n - L, "%s%s", i ? ", " : "", ptCty(t->el[i])); } }
     else if (t->k == PK_MAT) snprintf(b, n, "const double *m%s%s", t->r ? "" : ", int rows", t->c ? "" : ", int cols");
@@ -1101,7 +1103,8 @@ static const char *cType(char *t, int ret) {
     if (!strcmp(t, "bool") || !strcmp(t, "_Bool")) return "bit";
     if (!strcmp(t, "double")) return "float";
     if (!strcmp(t, "const char*") || !strcmp(t, "char const*") || !strcmp(t, "const char *")) return "string";
-    if (!strcmp(t, "jb_json")) return "compound";   /* JSON 글자 ↔ compound (jdh.h) */
+    if (!strcmp(t, "jb_json")) return "compound";
+    if (!ret && !strcmp(t, "jb_buf")) return "buffer";   /* (0.10.2) 공유 버퍼 (jaw.share) — 복사 없이 같은 메모리 */   /* JSON 글자 ↔ compound (jdh.h) */
     if (!ret && !strcmp(t, "jb_ints")) return "@int";      /* 뒤에 int 개수 → [int, ...] */
     if (!ret && !strcmp(t, "jb_floats")) return "@float";
     if (!ret && !strcmp(t, "jb_strs")) return "@string";
@@ -1178,7 +1181,7 @@ static SrcLib *srcLibs(const char *pd, int *count, int allowCs) {
             for (int q = 0; q < nty; q++) {
                 char tyc[256]; snprintf(tyc, sizeof tyc, "%s", tys[q]); squash(tyc);
                 const char *jt = cType(tys[q], 0);
-                if (!jt) die("%s:%d  '%s' 의 %d번째 인자 형식 '%s' 은(는) 쓸 수 없습니다 (int · bool · double · const char * · jb_ints · jb_floats · jb_strs + int 개수 · jb_matrix + int 행 · int 열 · jb_json)", S->path, line, name, q + 1, tyc);
+                if (!jt) die("%s:%d  '%s' 의 %d번째 인자 형식 '%s' 은(는) 쓸 수 없습니다 (int · bool · double · const char * · jb_ints · jb_floats · jb_strs + int 개수 · jb_matrix + int 행 · int 열 · jb_json · jb_buf)", S->path, line, name, q + 1, tyc);
                 if (np >= 8) die("%s:%d  '%s' 의 인자는 8개까지입니다", S->path, line, name);
                 const char *sep = np ? "," : "", *ws = nw ? ", " : "";
                 if (jt[0] == '@') {   /* 배열 + 개수 · 행렬 + 행 · 열 */
@@ -1189,6 +1192,7 @@ static SrcLib *srcLibs(const char *pd, int *count, int allowCs) {
                     else { jp = catf(jp, "%s\"[%s, ...]\"", sep, jt + 1); wp = catf(wp, "%s%s a%d, int a%d", ws, ct, nw, nw + 1); wc = catf(wc, "%sa%d, a%d", ws, nw, nw + 1); nw += 2; q += 1; }
                     np++; continue;
                 }
+                if (!strcmp(jt, "buffer")) { jp = catf(jp, "%s\"buffer\"", sep); wp = catf(wp, "%svoid *a%d, int a%d", ws, nw, nw + 1); wc = catf(wc, "%s(jb_buf){a%d, a%d}", ws, nw, nw + 1); nw += 2; np++; continue; }
                 const char *jc = !strcmp(jt, "float") ? "double" : !strcmp(jt, "string") || !strcmp(jt, "compound") ? "const char *" : "int";
                 jp = catf(jp, "%s\"%s\"", sep, jt);
                 wp = catf(wp, "%s%s a%d", ws, jc, nw);
@@ -1375,7 +1379,8 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
                 char els[64] = "0"; if (pt.k == PK_LIST) { els[0] = 0; for (int e = 0; e < pt.n; e++) snprintf(els + strlen(els), sizeof els - strlen(els), "%s%d", e ? ", " : "", pt.el[e]); }
                 codes = catf(codes, "%s{%d, %d, %d, {%s}, %d, %d}", a ? ", " : "", pt.k, pt.n, pt.var, els, pt.r, pt.c);
                 const char *sep = k ? ", " : "";
-                if (pt.k == PK_MAT12) { proto = catf(proto, "%sdouble, double", sep); call = catf(call, "%sa[%d].d, a[%d].d", sep, k, k + 1); k += 2; }
+                if (pt.k == PK_BUF) { proto = catf(proto, "%svoid *, int", sep); call = catf(call, "%s(void *)a[%d].p, a[%d].i", sep, k, k + 1); k += 2; }
+                else if (pt.k == PK_MAT12) { proto = catf(proto, "%sdouble, double", sep); call = catf(call, "%sa[%d].d, a[%d].d", sep, k, k + 1); k += 2; }
                 else if (pt.k == PK_LIST && pt.var) {
                     const char *pty = pt.el[0] == PK_FLOAT ? "const double *" : pt.el[0] == PK_STRING ? "const char *const *" : "const int *";
                     proto = catf(proto, "%s%s, int", sep, pty); call = catf(call, "%s(%s)a[%d].p, a[%d].i", sep, pty, k, k + 1); k += 2;

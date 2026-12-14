@@ -34,7 +34,7 @@ typedef struct List List;
 typedef struct Mat Mat;
 typedef struct Data Data;
 typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; } u; } Value;
-struct Data { unsigned char *b; size_t n; int rc; };   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
+struct Data { unsigned char *b; size_t n; int rc; int shared; };   /* shared (0.10.2): jaw.share 로 만든 공유 버퍼 — 크기 고정 · 자리가 안 바뀜 · 프로그램이 끝날 때까지 안 지움 · 복사본도 같은 바이트 */   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
 struct Mat { int r, c; double *d; };
 struct List { int n, cap; Value *items; int comp; int rec; };   /* rec: (0.10.1) 사용자 정의 타입 (TY_REC + 번호 · 0 = 아님) — items = 필드 (선언한 차례) */
 

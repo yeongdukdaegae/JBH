@@ -635,6 +635,17 @@ static void ext_invoke(Node *c, Env *env, Value *ret) {
                 a[k++].p = m->d; if (!pt->r) a[k++].i = m->r; if (!pt->c) a[k++].i = m->c;
                 keep[nk++] = v; break;
             }
+            case JDH_T_BUF: {   /* (0.10.2) 공유 버퍼 — C: 주소 · 바이트 수 (복사 없음) · 파이썬: memoryview (꼬리표 JSON 에 주소) */
+                if (v.k != V_DATA || !v.u.dt->shared) { char *kt = v.k == V_DATA ? jb_strdup("일반 data (복사본이라 고친 것이 안 보임)") : kind_txt(v); RT(an, "'%s' 의 %d번째 값은 공유 버퍼 (jaw.share 로 만든 data) 여야 합니다 (받은 값: %s)", c->name, i + 1, kt); }
+                if (v.u.dt->n > 2147483647u) RT(an, "'%s' 의 %d번째 공유 버퍼가 2GB 를 넘습니다", c->name, i + 1);
+#ifdef JB_WASM   /* HTML · APK 의 Pyodide: 아직 복사 (bytes) */
+                if (cm->py) { char *h = data_hex_all(v); tmp[nt] = jb_fmt("{\"\\u0001d\":\"%s\"}", h); free(h); a[k++].s = tmp[nt++]; }
+#else
+                if (cm->py) { tmp[nt] = jb_fmt("{\"\\u0001m\":[%.0f,%d]}", (double)(uintptr_t)v.u.dt->b, (int)v.u.dt->n); a[k++].s = tmp[nt++]; }
+#endif
+                else { a[k].p = v.u.dt->b; a[k + 1].i = (int)v.u.dt->n; k += 2; }
+                v_free(&v); break;   /* 공유 버퍼는 안 지워지므로 주소가 계속 맞음 */
+            }
             case JDH_T_COMPOUND:   /* compound 인자 (엔진 1.8) — C 에는 JSON 글자 */
                 if (v.k != V_LIST) { char *kt = kind_txt(v); RT(an, "'%s' 의 %d번째 값은 compound 여야 합니다 (받은 값: %s)", c->name, i + 1, kt); }
                 tmp[nt] = json_of(v); a[k++].s = tmp[nt++]; v_free(&v); break;
@@ -816,7 +827,17 @@ Value ev(Node *e, Env *env) {
     case N_BOOL: return v_num(e->num ? 1 : 0);
     case N_ID: return v_copy(slot_of(e->info, e->name, env, e)->v);
     case N_DPART: {   /* data.이름.getPart(시작, 끝) */
-        Slot *sl = slot_of(e->info, e->name, env, e); size_t n; int own; unsigned char *b = data_bytes(sl->v, &n, &own);
+        Slot *sl = slot_of(e->info, e->name, env, e);
+        if (e->str) {   /* (0.10.2) f64 · i32 · u8 · size — 번호 = 몇 번째 값 (바이트 = 번호 × 크기 · 그 기계의 바이트 차례) */
+            Data *d = sl->v.u.dt;
+            if (!strcmp(e->str, "size")) return v_num((double)d->n);
+            int w = e->str[0] == 'f' ? 8 : e->str[0] == 'i' ? 4 : 1; double ix = dIdx(e->args.v[0], env);
+            if (ix < 0 || (ix + 1) * w > (double)d->n) RT(e, "data.%s.%s(%.0f): 번호가 범위 밖입니다 (0 ~ %zu)", e->name, e->str, ix, d->n / w ? d->n / w - 1 : 0);
+            size_t o = (size_t)ix * w;
+            if (w == 8) { double x; memcpy(&x, d->b + o, 8); return v_num(x); }
+            if (w == 4) { int32_t x; memcpy(&x, d->b + o, 4); return v_num(x); }
+            return v_num(d->b[o]);
+        } size_t n; int own; unsigned char *b = data_bytes(sl->v, &n, &own);
         size_t s0, e0; dRange(e, env, n, &s0, &e0); Value r = v_data(b + s0, e0 - s0); if (own) free(b); return r;
     }
     case N_MAT: {
@@ -905,6 +926,10 @@ Value ev(Node *e, Env *env) {
             free(t);
             if (v.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, v); v = l; }
             v.u.l->comp = 1; return v;
+        }
+        if (e->isStrf && !strcmp(e->name, "share")) {   /* (0.10.2) 공유 버퍼 — 0 으로 채운 고정 크기 · 16바이트 맞춤 */
+            double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1073741824)) RT(e, "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다 (받은 값: %.0f)", n);
+            Value v = v_data_own(jb_calloc((size_t)n), (size_t)n); v.u.dt->shared = 1; return v;
         }
         if (e->isStrf && !strcmp(e->name, "runId")) return v_str(rt_run_self(env));   /* (0.10.1) 지금 run 의 id */
         if (e->isStrf && !strcmp(e->name, "runState")) {   /* (0.10.1) jaw.runState("id" · "id.오브젝트") — 0 돎 · 1 얼림 · 2 끝남 (끊김 · 끝까지 감 · 아직 시작 안 함) */
@@ -1168,10 +1193,27 @@ int exec(Node *s, Env *env) {
         env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
         return S_OK;
     case N_DSET: {   /* data.이름.setPart(시작, 끝, 값); — 장치에 귀속돼 있으면 먼저 풂 (그 순간의 바이트를 고침) */
+        if (s->str) {   /* (0.10.2) setF64 · setI32 · setU8 — 그 자리를 고침 (공유 버퍼면 같이 쓰는 모두가 봄 · 아니면 나눠 쓰는 중일 때 새로 만듦) */
+            Slot *sl = slot_of(s->info, s->name, env, s); Data *d = sl->v.u.dt;
+            int w = s->str[3] == 'F' ? 8 : s->str[3] == 'I' ? 4 : 1; double ix = dIdx(s->args.v[0], env);
+            if (ix < 0 || (ix + 1) * w > (double)d->n) RT(s, "data.%s.%s(%.0f, …): 번호가 범위 밖입니다 (0 ~ %zu)", s->name, s->str, ix, d->n / w ? d->n / w - 1 : 0);
+            Value x = chkd(ev(s->args.v[1], env), s->args.v[1]); double xv = x.k == V_NUM ? x.u.n : 0; v_free(&x);
+            if (d->rc > 1 && !d->shared) { unsigned char *o = jb_alloc(d->n ? d->n : 1); memcpy(o, d->b, d->n); size_t n = d->n; v_free(&sl->v); sl->v = v_data_own(o, n); d = sl->v.u.dt; }
+            size_t o = (size_t)ix * w;
+            if (w == 8) memcpy(d->b + o, &xv, 8);
+            else if (w == 4) { int32_t y = (int32_t)(xv != xv ? 0 : xv > 2147483647.0 ? 2147483647 : xv < -2147483648.0 ? (-2147483647 - 1) : (int64_t)xv); memcpy(d->b + o, &y, 4); }
+            else d->b[o] = (unsigned char)((int64_t)xv & 255);
+            return S_OK;
+        }
         Value t = ev(s->args.v[2], env), v = to_data(t); v_free(&t);
         Slot *sl = slot_of(s->info, s->name, env, s);
         Data *d = sl->v.u.dt; size_t a, e; dRange(s, env, d->n, &a, &e);
         size_t k = v.u.dt->n, m = a + k + (d->n - e);
+        if (d->shared) {   /* 공유 버퍼: 크기 고정 · 같은 자리에 씀 */
+            if (m != d->n) { v_free(&v); RT(s, "data.%s 은(는) 공유 버퍼 (jaw.share) 라 크기를 바꿀 수 없습니다 — setPart 는 같은 길이로만 씁니다 (%zu 바이트 자리에 %zu 바이트)", s->name, e - a, k); }
+            if (k) memcpy(d->b + a, v.u.dt->b, k);
+            v_free(&v); return S_OK;
+        }
         if (d->rc == 1 && v.u.dt != d) {   /* 혼자 쓰는 바이트: 그 자리에서 고침 (같은 길이면 복사 없음) */
             if (m > d->n) d->b = jb_realloc(d->b, m);
             if (m != d->n) memmove(d->b + a + k, d->b + e, d->n - e);

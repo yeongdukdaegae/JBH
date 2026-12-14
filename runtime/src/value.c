@@ -41,7 +41,7 @@ void v_free(Value *v) {
 #else
     case V_STR: free(v->u.s); break;
 #endif
-    case V_DATA: if (--v->u.dt->rc <= 0) { free(v->u.dt->b); free(v->u.dt); } break;
+    case V_DATA: if (--v->u.dt->rc <= 0 && !v->u.dt->shared) { free(v->u.dt->b); free(v->u.dt); } break;   /* 공유 버퍼는 C · 파이썬이 포인터를 들고 있을 수 있어 안 지움 */
     case V_FN: fn_release((int)v->u.n); break;   /* (0.10.1) 클로저: 마지막이면 붙잡은 값을 놓음 */
     case V_MAT: free(v->u.m->d); free(v->u.m); break;
     case V_LIST: for (int i = 0; i < v->u.l->n; i++) v_free(&v->u.l->items[i]); free(v->u.l->items); free(v->u.l); break;

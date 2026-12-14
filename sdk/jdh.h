@@ -210,6 +210,9 @@ typedef const double *jb_floats;
 typedef const char *const *jb_strs;
 typedef const double *jb_matrix;
 typedef const char *jb_json;
+/* (0.10.2) 공유 버퍼: JB 의 jaw.share(바이트 수) 로 만든 data — 복사 없이 같은 메모리 (p = 시작 · n = 바이트 수)
+ *   p 는 프로그램이 끝날 때까지 같은 자리라 저장해 두고 다음 호출에서 써도 됨 · 크기는 안 바뀜 */
+typedef struct { void *p; int n; } jb_buf;
 #if defined(__wasm__) && !defined(JDH_IN_ENGINE)
 #include <stdlib.h>
 /* 엔진이 문자열 · 리스트 · 행렬 인자를 넣어 두는 자리 (명령마다 비움 · 8바이트 맞춤) — 건드리지 않아도 됩니다

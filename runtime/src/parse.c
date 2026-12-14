@@ -227,11 +227,14 @@ static Node *retVal(Node *c) {
 }
 /* data.이름.명령어(…) — data 변수의 일부분 (getPart · setPart) */
 static Node *dataRef(int k, Tok *t) {
-    S->p++; opx("."); Tok *a = ident("data 변수 이름"); opx("."); Tok *f = ident("명령어 이름 (getPart · setPart)");
+    S->p++; opx("."); Tok *a = ident("data 변수 이름"); opx("."); Tok *f = ident("명령어 이름 (getPart · setPart · f64 · i32 · u8 · size · setF64 · setI32 · setU8)");
     if (!isOp("(")) EL(f->line, "'data.%s.%s' 다음에는 ( ) 가 필요합니다", a->v, f->v);
-    if (k == N_DPART && strcmp(f->v, "getPart")) EL(f->line, !strcmp(f->v, "setPart") ? "setPart 는 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 문장으로 씁니다 (data.이름.setPart(시작, 끝, 값);)" : "data 변수의 명령어는 getPart · setPart 입니다 (받은 이름: %s)", f->v);
-    if (k == N_DSET && strcmp(f->v, "setPart")) EL(f->line, !strcmp(f->v, "getPart") ? "getPart 는 값을 돌려주는 식이라 단독으로 쓸 수 없습니다 (예: var data call p = data.이름.getPart(0, 4);)" : "data 변수의 명령어는 getPart · setPart 입니다 (받은 이름: %s)", f->v);
-    Node *n = N(k, t->line); n->name = a->v; n->args = argsList(); return n;
+    static const char *GET[] = {"getPart", "f64", "i32", "u8", "size", NULL}, *SET[] = {"setPart", "setF64", "setI32", "setU8", NULL};
+    int g = -1, st = -1; for (int i = 0; GET[i]; i++) if (!strcmp(f->v, GET[i])) g = i; for (int i = 0; SET[i]; i++) if (!strcmp(f->v, SET[i])) st = i;
+    if (g < 0 && st < 0) EL(f->line, "data 변수의 명령어는 getPart · setPart · f64 · i32 · u8 · size · setF64 · setI32 · setU8 입니다 (받은 이름: %s)", f->v);
+    if (k == N_DPART && g < 0) EL(f->line, "%s 는 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 문장으로 씁니다 (data.이름.%s(…);)", f->v, f->v);
+    if (k == N_DSET && st < 0) EL(f->line, "%s 는 값을 돌려주는 식이라 단독으로 쓸 수 없습니다 (예: var %s call v = data.이름.%s(…);)", f->v, !strcmp(f->v, "f64") ? "float" : !strcmp(f->v, "getPart") ? "data" : "int", f->v);
+    Node *n = N(k, t->line); n->name = a->v; n->str = (g > 0 || st > 0) ? f->v : NULL; n->args = argsList(); return n;
 }
 /* (0.10.1) 값.필드.필드[번호] … — 사용자 정의 타입의 필드 (검사기가 타입인지 봄) */
 static Node *fieldChain(Node *x) {

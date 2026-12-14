@@ -35,6 +35,7 @@ static int hintParam(char *h) {
     if (!strcmp(h, "float")) return JDH_T_FLOAT;
     if (!strcmp(h, "str")) return JDH_T_STRING;
     if (!strcmp(h, "bool")) return JDH_T_BIT;
+    if (!strcmp(h, "memoryview")) return JDH_T_BUF;   /* (0.10.2) 공유 버퍼 (jaw.share) — 같은 메모리 */
     return JDH_T_ANY;
 }
 static int pre(const char *h, const char *p) { size_t n = strlen(p); return !strncmp(h, p, n) && (!h[n] || h[n] == '['); }
@@ -210,8 +211,19 @@ static const char *HELPER =
 "    if isinstance(v, (bytes, bytearray, memoryview)): return 'd' + bytes(v).hex()\n"
 "    if not hasattr(v, '__len__') and hasattr(v, 'item'): return _enc(v.item())\n"
 "    return 'j' + json.dumps(_j(v), ensure_ascii=False)\n"
+"_MV = {}\n"
+"def _mv(a, n):\n"
+"    k = (a, n)\n"
+"    if k not in _MV:\n"
+"        import ctypes\n"
+"        _MV[k] = memoryview((ctypes.c_ubyte * n).from_address(a)).cast('B')\n"
+"    return _MV[k]\n"
+"def _hook(d):\n"
+"    if '\\x01d' in d: return bytes.fromhex(d['\\x01d'])\n"
+"    if '\\x01m' in d: return _mv(int(d['\\x01m'][0]), int(d['\\x01m'][1]))\n"
+"    return d\n"
 "def _dec(t):\n"
-"    return json.loads(t, object_hook=lambda d: bytes.fromhex(d['\\x01d']) if '\\x01d' in d else d)\n"
+"    return json.loads(t, object_hook=_hook)\n"
 "def _err(e):\n"
 "    w = ''\n"
 "    m = str(e)\n"
