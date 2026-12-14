@@ -1570,6 +1570,7 @@ static unsigned char *projIcon(const char *pd, int kind, size_t *len, int *isPng
     }
     *isPng = png; *len = n; return b;
 }
+static int hasBytes(const unsigned char *b, size_t n, const char *k) { size_t m = strlen(k); for (size_t i = 0; i + m <= n; i++) if (b[i] == (unsigned char)k[0] && !memcmp(b + i, k, m)) return 1; return 0; }
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
     char *home = homeDir(), *sdk = sdkDir();
@@ -1684,6 +1685,13 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
         : fmtdup("%s %s %s -O2 -s -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -o \"%s\"%s \"%s\"%s \"%s\"%s -lm -lpthread -ldl",   /* 리눅스: SDL2 · OpenSSL · 파이썬은 실행 때 그 PC 의 것 */
             zig, anyCpp ? "c++" : "cc", tg, rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, sdla, rtcLibs);
     if (run(cmd) || !isFile(cout)) die("실행 파일을 만들지 못했습니다 (위 메시지를 확인하세요)");
+    if (TARGET == TG_WIN) {   /* (0.10.2) 링커가 EXE 옆에 남기는 가져오기 .lib (GPU 선택 표시 내보내기 때문 · 실행에 필요 없음) 지우기 */
+        char *dir = xdup(cout); char *sl = (char *)baseName(dir); if (sl > dir) sl[-1] = 0; else strcpy(dir, ".");
+        DIR *d = opendir(dir); struct dirent *e;
+        if (d) { while ((e = readdir(d))) { if (!endsWith(e->d_name, ".lib")) continue; char *lp = fmtdup("%s/%s", dir, e->d_name); size_t ln; unsigned char *lb = readAll(lp, &ln);
+                int imp = lb && ln > 8 && !memcmp(lb, "!<arch>", 7) && hasBytes(lb, ln, "__IMPORT_DESCRIPTOR_") && hasBytes(lb, ln, "NvOptimusEnablement");
+                free(lb); if (imp) remove(lp); free(lp); } closedir(d); }
+        free(dir); }
     if (base) { char *kp = fmtdup("%s.key", base); writeAll(kp, key, strlen(key)); free(kp); copyFile(base, out); }
     /* 3. 프로젝트 붙이기 */
     appendPayload(out, pd);
