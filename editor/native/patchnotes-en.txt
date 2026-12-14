@@ -1,5 +1,6 @@
 0.10.2
 Added
+· PortBreaker.exe now opens a dark window like JawBreaker Dev. instead of a console (port · TCP/UDP · check · open/stop · open permanently · close · list · allow in firewall · router page · log) — with arguments it is still a command-line tool
 · Mirror pass optimised: objects behind the mirror or reflecting outside the mirror’s screen area are left out of the mirror image
 · Realistic transparency: scenes without glass (metal only) skip the thickness and back-face passes (GL · HTML)
 · 2D layer over 3D: 2D objects made with dis. in a 3D scene now form a 2D layer drawn over the 3D view and work exactly as in a 2D scene (coordinates · layers · colliders · SeongBin camera · Canvas) — this used to be a Brothers Burst error · 2D made with oje. stays UI

@@ -3763,10 +3763,18 @@ static int pbMenu(void) {
         }
     }
 }
+#ifdef _WIN32
+#include "pbgui.inc"   /* (0.10.2) 인자 없이 열면 창 (콘솔 대신) */
+#endif
 int main(int argc, char **argv) {
 #ifdef _WIN32
-    SetConsoleOutputCP(65001); SetConsoleCP(65001);
     { char me[MAX_PATH]; DWORD mn = GetModuleFileNameA(NULL, me, MAX_PATH); if (mn && mn < MAX_PATH) { char *sl = strrchr(me, '\\'); if (sl) { *sl = 0; EXEDIR = xdup(me); } } }
+    if (argc < 2 && !getenv("PB_CONSOLE")) return pbGui();
+    {   /* 창 프로그램 (-mwindows) — 출력이 파이프 · 파일로 넘어오면 그대로, 아니면 부른 콘솔에 붙어서 찍음 */
+        DWORD t = GetFileType(GetStdHandle(STD_OUTPUT_HANDLE));
+        if ((t == FILE_TYPE_UNKNOWN || t == FILE_TYPE_CHAR) && (GetConsoleWindow() || AttachConsole(ATTACH_PARENT_PROCESS) || (argc < 2 && AllocConsole()))) {
+            if (!freopen("CONOUT$", "w", stdout)) {} if (!freopen("CONOUT$", "w", stderr)) {} if (GetFileType(GetStdHandle(STD_INPUT_HANDLE)) != FILE_TYPE_PIPE && !freopen("CONIN$", "r", stdin)) {} } }
+    SetConsoleOutputCP(65001); SetConsoleCP(65001);
 #endif
     if (argc < 2) return pbMenu();
     if (!strcmp(argv[1], "version") || !strcmp(argv[1], "--version")) { puts("PortBreaker " JDH_VERSION); return 0; }
