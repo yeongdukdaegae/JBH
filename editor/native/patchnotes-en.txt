@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Mirror pass optimised: objects behind the mirror or reflecting outside the mirror’s screen area are left out of the mirror image
 · Realistic transparency: scenes without glass (metal only) skip the thickness and back-face passes (GL · HTML)
 · 2D layer over 3D: 2D objects made with dis. in a 3D scene now form a 2D layer drawn over the 3D view and work exactly as in a 2D scene (coordinates · layers · colliders · SeongBin camera · Canvas) — this used to be a Brothers Burst error · 2D made with oje. stays UI
 · GL / HTML realistic transparency optimised further: front metal reuses its phase-1 colour (not shaded twice) · prep buffers (normals · colours · index · metal) drawn in one pass with multiple render targets (old path where unsupported) · dispersion reduced where the image is stretched (lens rim) — no rainbow streaks

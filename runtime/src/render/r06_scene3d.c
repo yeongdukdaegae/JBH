@@ -1,5 +1,6 @@
 /* render/r06_scene3d.c — 3D 장면 그리기 (render3dIn — 오브젝트 · 지형 · 동굴 · 투영)
  * render.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
+static int MBBon; static double MBB[4], MBBe;   /* 거울 그림에서 거울이 차지하는 화면 칸 */
 static void render3dIn(DrawList *dl) {
     if (!gfx_oje()) return;
     if (!MIRP) { if (LODB < 0) { const char *e = getenv("JDH_LODBUD"); LODB = e ? atol(e) : -2; } long bud = LODB == -2 ? (GLON ? 600000 : 150000) : LODB;   /* 개체 한도 (꼭짓점 · 지난 프레임) */
@@ -15,6 +16,15 @@ static void render3dIn(DrawList *dl) {
         const double *N = MPW; double e = dot3(N, C3E) - N[3]; for (int q = 0; q < 3; q++) C3E[q] -= 2 * e * N[q];
         double *A[3] = {C3R, C3U, C3F}; for (int k = 0; k < 3; k++) { double t = dot3(N, A[k]); for (int q = 0; q < 3; q++) A[k][q] -= 2 * t * N[q]; }
         MPC[0] = dot3(N, C3R); MPC[1] = dot3(N, C3U); MPC[2] = dot3(N, C3F); MPC[3] = dot3(N, C3E) - N[3] - 1e-3;
+        /* (0.10.2 · 최적화) 거울이 차지하는 화면 칸 (거울 면 위 점은 비친 눈에서도 같은 자리) — 이 칸 밖이나 거울 뒤쪽 물체는 거울 그림에 안 넣음 */
+        MBBon = !getenv("JDH_NOMIRCULL"); MBB[0] = MBB[1] = 1e30; MBB[2] = MBB[3] = -1e30;
+        for (int k = -1; k < nMIRS && MBBon; k++) { const Obj *mo = k < 0 ? (const Obj *)MIRO : (const Obj *)MIRS[k]; if (!mo || !mo->m3 || !mo->m3->model) { MBBon = 0; break; }
+            Model3 *mm = mo->m3->model; if (mm->rad <= 0) { double r = 1e-9; for (int q = 0; q < mm->nv; q++) r = fmax(r, sqrt(dot3(mm->v[q], mm->v[q]))); mm->rad = r; }
+            double R = mm->rad * fmax(fabs(mo->scale[0]), fmax(fabs(mo->scale[1]), fabs(mo->m3->sz))), d[3] = {mo->pos[0] - C3E[0], mo->pos[1] - C3E[1], mo->m3->z - C3E[2]};
+            double cz = dot3(d, C3F); if (cz < R + NEAR3) { MBBon = 0; break; }
+            double sx = C3W / 2 + C3f * dot3(d, C3R) / cz, sy = C3H / 2 - C3f * dot3(d, C3U) / cz, r = R * C3f / cz * 1.25 + 2;
+            MBB[0] = fmin(MBB[0], sx - r); MBB[1] = fmin(MBB[1], sy - r); MBB[2] = fmax(MBB[2], sx + r); MBB[3] = fmax(MBB[3], sy + r); }
+        MBBe = dot3(N, C3E) - N[3];
     }
     if (MIRP) { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_STG = 0; GGEN_MS = 0; }   /* 거울 그림: 프레임 세기 · 굽기 · 올리기 없음 (본 그림 몫) */
     else { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 640L * 640; frPressure(); TER_STG = FR_LATE ? 0 : FR_PRESS ? TER_STG_MAX / 4 : TER_STG_MAX; GGEN_MS = FR_PRESS ? 0.5 : 2.0; }   /* (0.10.1) 한 프레임에 굽는 양을 나눔 (새 지형에 들어설 때 한 번에 몰려 끊기지 않게) */
@@ -110,6 +120,10 @@ static void render3dIn(DrawList *dl) {
             double cc[3] = {dot3(d, C3R), dot3(d, C3U), dot3(d, C3F)}; int out = cc[2] < NEAR3 - R;
             for (int k = 0; k < 4 && !out; k++) if (frPlane(k, cc) < -R * (k < 2 ? frNW : frNH)) out = 1;
             if (!out && cc[2] > R && R * C3f / cc[2] < 0.6) out = 1;
+            if (!out && MIRP && MBBon) {   /* (0.10.2 · 최적화) 거울 그림: 거울 뒤쪽 (비친 눈 쪽) 물체 · 거울 칸 밖 물체는 뺌 */
+                double dp = dot3(MPW, P_) - MPW[3]; if ((MBBe > 0 ? dp : -dp) > R) out = 1;
+                else if (cc[2] > R + NEAR3) { double sx = C3W / 2 + C3f * cc[0] / cc[2], sy = C3H / 2 - C3f * cc[1] / cc[2], r = R * C3f / (cc[2] - R) + 2;
+                    if (sx + r < MBB[0] || sx - r > MBB[2] || sy + r < MBB[1] || sy - r > MBB[3]) out = 1; } }
             if (out) { R3_OBJD++; continue; }
             if (cc[2] > NEAR3) T3_PX = R * C3f / cc[2];
             if (md->lod && cc[2] > NEAR3) { double px = R * C3f / cc[2];
