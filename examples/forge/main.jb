@@ -1,10 +1,11 @@
 Use jawbreaker call jaw;
 Use obJector call oje;
+Use jook call jook;
 Use optix call opx;
 Use GLManager call glm;
 Use Magellan call mag;
 // 대장간 — 다마스커스강 단조. 화로에 넣어 달구고 (F) 모루 위에서 망치로 두드려 (Space) 늘리고, 길어지면 접어서 (G) 겹을 늘림
-// 뜨거운 쇠는 제 빛으로 빛나고 (opx.setObjGlow) 둘레를 비춤 · 두드리면 불티 (oje.setParticle) · 식으면 (750 °C 아래) 두드려도 늘지 않음
+// 뜨거운 쇠는 제 빛으로 빛나고 (opx.setObjGlow) 둘레를 비춤 · 두드리면 불티 (oje.setParticle · 바닥 · 모루에 튕김) · 식으면 (750 °C 아래) 두드려도 늘지 않음
 // 빈 곳 끌기 = 돌려 보기 · F = 화로에 넣기 / 꺼내기 · Space = 망치 · G = 접기 · Q = 물에 담금 · E = 에칭 (무늬) · R = 처음대로
 
 // 쇠 온도 (°C) → 빛나는 색 (어두운 빨강 → 주황 → 노랑 → 흰빛)
@@ -90,6 +91,9 @@ run{
     var int call layers = 7;
     var bit call inForge = false;
     var bit call etched = false;
+    // 불티가 부딪히는 몸 (setParticle 의 콜라이더 bit) — 움직이지 않는 폴리곤 몸
+    jook.setPolygon("floor", "hull"); jook.setPolygon("wall", "hull"); jook.setPolygon("stump", "hull");
+    jook.setPolygon("anvFoot", "hull"); jook.setPolygon("anvWaist", "hull"); jook.setPolygon("anvil", "hull"); jook.setPolygon("forge", "hull");
     oje.setCube([0.02, 0.84 + H / 2, 0], [L, H, W], "bar", "#5d6068");
     oje.setCube([0.02, -50, 0], [L, H, W], "barE", "#ffffff");
     setTex(L, layers);
@@ -144,12 +148,12 @@ run{
             else {
                 if [temp < 900]{ msg = "너무 식어서 접을 수 없습니다 — 화로에 넣어 달구세요 (F)"; msgT = 120; }
                 else { L = L / 2; H = H * 2; layers = layers * 2; etched = false; barSet(L, H, W, false, false); setTex(L, layers);
-                    oje.setParticle([0.02, 0.86 + H, 0], "", [0.012, 0.012, 0.012], true, 40, 1.6, hotCol(temp)); }
+                    oje.setParticle([0.02, 0.86 + H, 0], "", [0.012, 0.012, 0.012], true, true, 40, 1.6, hotCol(temp)); }
             }
         }
         if [cool == 0 && jaw.isKeyInput("q") && !inForge]{   // 물에 담금 — 빨리 식힘 (김이 오름)
             cool = 20;
-            if [temp > 120]{ oje.setParticle([0.02, 0.86 + H, 0], "", [0.03, 0.03, 0.03], false, 40 + round(temp / 20), 0.35, "#d8dde4"); }
+            if [temp > 120]{ oje.setParticle([0.02, 0.86 + H, 0], "", [0.03, 0.03, 0.03], false, false, 40 + round(temp / 20), 0.35, "#d8dde4"); }
             temp = 25;
         }
         if [cool == 0 && jaw.isKeyInput("e") && !inForge]{   // 에칭 — 식은 쇠를 산에 담가 겹 무늬를 드러냄
@@ -181,11 +185,11 @@ run{
                     H = max(0.006, H * (1 - f)); W = W * (1 + f * 0.12); L = v / (H * W);
                     etched = false; barSet(L, H, W, false, false); setTex(L, layers);
                     temp = temp - 12;
-                    oje.setParticle([0.05, 0.84 + H, 0.06], "", [0.01, 0.01, 0.01], true, 24 + round(60 * g), 1.2 + 2.2 * g, hotCol(temp + 150));
+                    oje.setParticle([0.05, 0.84 + H, 0.06], "", [0.01, 0.01, 0.01], true, true, 24 + round(60 * g), 1.2 + 2.2 * g, hotCol(temp + 150));
                     opx.setSpark([0.05, 0.86 + H, 0.06], "#ffb060", 0.05, 0.6 * g + 0.2, 30, 160);
                 }
                 else {
-                    oje.setParticle([0.05, 0.84 + H, 0.06], "", [0.006, 0.006, 0.006], true, 6, 0.8, "#9a9aa0");
+                    oje.setParticle([0.05, 0.84 + H, 0.06], "", [0.006, 0.006, 0.006], true, true, 6, 0.8, "#9a9aa0");
                     msg = "쇠가 식어서 늘어나지 않습니다 — 화로에 넣어 달구세요 (F)"; msgT = 120;
                 }
             }

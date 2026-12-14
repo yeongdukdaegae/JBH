@@ -146,7 +146,7 @@ static void ptcStep(int dim) {   /* 이 차원의 입자를 지난 프레임부�
         if (q->dim == dim) { q->age += (float)dt; if (q->age >= q->life) continue;
             if (q->grav) q->v[1] -= g * (float)dt; for (int c = 0; c < 3; c++) { q->v[c] *= dr; q->p[c] += q->v[c] * (float)dt; } }
         if (k != i) PTCL[k] = *q; k++; }
-    nPTCL = k;
+    nPTCL = k; gfx_ptc_collide(dim, dt);
 }
 static float ptcFade(const Ptc *q) { float t = q->age / q->life; return t < 0.6f ? 1.0f : fmaxf(0, 1 - (t - 0.6f) / 0.4f); }
 static void ptcEmit3(void) {

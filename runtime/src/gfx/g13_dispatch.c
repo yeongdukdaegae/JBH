@@ -8,9 +8,9 @@ static double ptcRnd(void) { PTC_RNG ^= PTC_RNG << 13; PTC_RNG ^= PTC_RNG >> 17;
 static int ptcCmd(Node *c, Env *env, int dim) {
     double P[3] = {0, 0, 0}, S[3] = {1, 1, 1};
     if (dim == 3) { mat13(c->args.v[0], env, P); mat13(c->args.v[2], env, S); } else { mat12(c->args.v[0], env, P); mat12(c->args.v[2], env, S); }
-    char *tid = strArg(c->args.v[1], env); int grav = numArg(c->args.v[3], env) != 0; double cn = numArg(c->args.v[4], env), force = numArg(c->args.v[5], env);
-    char cc[8]; colorArg(c->args.v[6], env, cc); double q3[3]; hexRgb(cc, q3); int r = (int)q3[0], g = (int)q3[1], b = (int)q3[2];
-    if (!(cn >= 0)) RT(c->args.v[4], "입자 개수는 0 이상이어야 합니다 (받은 값 %g)", cn);
+    char *tid = strArg(c->args.v[1], env); int grav = numArg(c->args.v[3], env) != 0, col = numArg(c->args.v[4], env) != 0; double cn = numArg(c->args.v[5], env), force = numArg(c->args.v[6], env);
+    char cc[8]; colorArg(c->args.v[7], env, cc); double q3[3]; hexRgb(cc, q3); int r = (int)q3[0], g = (int)q3[1], b = (int)q3[2];
+    if (!(cn >= 0)) RT(c->args.v[5], "입자 개수는 0 이상이어야 합니다 (받은 값 %g)", cn);
     void *img = NULL; float uv[4] = {0, 0, 1, 1};
     if (*tid) { TexDef *d = hm_get(&texDefs, jb_in(tid)); if (!d) RT(c->args.v[1], "'%s' 은(는) 텍스쳐 이름이 아닙니다 (mag.setasTexture 로 만든 이름 · 기본 점은 \"\")", tid);
         ImgE *e = imgOf(d->path, c); img = e->img; if (e->w > 0 && e->h > 0) { uv[0] = (float)(fmin(d->x1, d->x2) / e->w); uv[1] = (float)(fmin(d->y1, d->y2) / e->h); uv[2] = (float)(fmax(d->x1, d->x2) / e->w); uv[3] = (float)(fmax(d->y1, d->y2) / e->h); } }
@@ -20,7 +20,7 @@ static int ptcCmd(Node *c, Env *env, int dim) {
         double sp = force * (0.5 + 0.5 * ptcRnd());
         for (int k = 0; k < 3; k++) { q->p[k] = (float)P[k]; q->v[k] = (float)(d[k] * sp); }
         q->age = 0; q->life = (float)(0.8 + 0.6 * ptcRnd()); q->s[0] = (float)S[0]; q->s[1] = (float)S[1]; memcpy(q->uv, uv, sizeof uv);
-        q->c[0] = (unsigned char)r; q->c[1] = (unsigned char)g; q->c[2] = (unsigned char)b; q->dim = (unsigned char)dim; q->grav = (unsigned char)grav; q->img = img; }
+        q->c[0] = (unsigned char)r; q->c[1] = (unsigned char)g; q->c[2] = (unsigned char)b; q->dim = (unsigned char)dim; q->grav = (unsigned char)grav; q->col = (unsigned char)col; q->img = img; }
     free(tid); redraw(); return S_OK;
 }
 static int ojeCall(Node *c, Env *env, const char *n) {

@@ -91,7 +91,7 @@
 //   oje.setRenderDistance(100);                 draw distance (units · starts at 100 · 0 = no limit) — skip far things in wide or endless maps
 //   oje.setExRender(12);                       fade distance (3D) — beyond 12 units things fade into fog (background colour) and textures blur · beyond 24 (2×) nothing is drawn · 0 = off (default)
 //   oje.setAntiAliasing(true);                 anti-aliasing (3D) — smooths jagged edges (EXE = draws at 2× and shrinks · HTML · APK always on) · false = off (default)
-//   oje.setParticle([x, y, z], "texture id", [size x, size y, size z], gravity bit, count, force, "#colour");   3D particles — small camera-facing cards (sparks · dust · steam · they do not collide with the floor)
+//   oje.setParticle([x, y, z], "texture id", [size x, size y, size z], gravity bit, collider bit, count, force, "#colour");   3D particles — small camera-facing cards (sparks · dust · steam · they do not collide with the floor)
 //   YunMint: yun.cam.name.follow("model id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (see the YunMint manual) — SeongBin cannot be used in a 3D scene
 //
 // ── Clicking ────────────────────────────

@@ -451,3 +451,62 @@ static int bodyOverlapAABB(Obj *a, Obj *b) {   /* 트리거 판정 (둘레 상�
     for (int q = 0; q < 3; q++) { double ha = a->m3->body == 2 ? a->m3->brad : a->m3->bsize[q] / 2, hb = b->m3->body == 2 ? b->m3->brad : b->m3->bsize[q] / 2; if (fabs(cb[q] - ca[q]) > ha + hb) return 0; }
     return 1;
 }
+
+/* ---- (0.10.2) 입자 · 콜라이더 (setParticle 의 interferedWithCollider) ----
+ * 3D: jook 몸 (상자 1 · 공 2 · 폴리곤 4 = 감싸는 상자) + Terra 지형 · 2D: colliders 사각형 (돌린 각도 포함)
+ * 이번 프레임에 지나간 선분 (p − v·dt → p) 으로 검사 — 빠른 불티가 얇은 바닥을 뚫지 않게
+ * 닿으면 그 면 바로 밖으로 놓고, 면 방향 속도는 0.35 로 튕기고 옆 속도는 0.6 (마찰) · 입자 전체를 감싸는 상자와 닿는 물체만 봄 */
+static void ptcBounce(float *v, const double *n) {
+    double vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2]; if (vn >= 0) return;
+    for (int k = 0; k < 3; k++) { double t = v[k] - vn * n[k]; v[k] = (float)(t * 0.6 - vn * n[k] * 0.35); }
+}
+/* 선분 a → b (몸 안 좌표) 과 상자 [-h, h] — 처음 닿는 t · 면 축 · 부호 (a 가 이미 안이면 가장 얕은 면) */
+static int ptcSegBox(const double *a, const double *b, const double *h, double *tOut, int *axOut, double *sgOut) {
+    double t0 = 0, t1 = 1; int ax = -1; double sg = 0;
+    for (int k = 0; k < 3; k++) { double d = b[k] - a[k];
+        if (fabs(d) < 1e-12) { if (a[k] < -h[k] || a[k] > h[k]) return 0; continue; }
+        double u0 = (-h[k] - a[k]) / d, u1 = (h[k] - a[k]) / d, s = -1; if (u0 > u1) { double w = u0; u0 = u1; u1 = w; s = 1; }
+        if (u0 > t0) { t0 = u0; ax = k; sg = d > 0 ? -1 : 1; (void)s; } if (u1 < t1) t1 = u1; if (t0 > t1) return 0; }
+    if (ax < 0) {   /* 처음부터 안: 가장 얕은 면 밖으로 */
+        double best = 1e30; for (int k = 0; k < 3; k++) { double e = h[k] - fabs(b[k]); if (e < best) { best = e; ax = k; sg = b[k] < 0 ? -1 : 1; } }
+        *tOut = -1; *axOut = ax; *sgOut = sg; return 1; }
+    *tOut = t0; *axOut = ax; *sgOut = sg; return 1;
+}
+void gfx_ptc_collide(int dim, double dt) {
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f}; int any = 0;
+    for (int i = 0; i < nPTCL; i++) { const Ptc *q = &PTCL[i]; if (q->dim != dim || !q->col) continue; any = 1;
+        for (int k = 0; k < 3; k++) { float a = q->p[k], b = q->p[k] - q->v[k] * (float)dt; float l = a < b ? a : b, u = a < b ? b : a; if (l < lo[k]) lo[k] = l; if (u > hi[k]) hi[k] = u; } }
+    if (!any) return;
+    static Obj **C; static int capC; int nC = 0;
+    for (int j = 0; j < NORD; j++) { Obj *o = ORD[j]; if (!o || o->dead || o->off) continue;
+        if (dim == 3) { M3 *m = o->m3; if (o->kind != OK_M3D || !m || !(m->body == 1 || m->body == 2 || m->body == 4) || m->btrig || m->bisTrig) continue;
+            if (m->body == 4) { if (!m->poly) continue; if (m->poly->lo[0] > hi[0] || m->poly->hi[0] < lo[0] || m->poly->lo[1] > hi[1] || m->poly->hi[1] < lo[1] || m->poly->lo[2] > hi[2] || m->poly->hi[2] < lo[2]) continue; }
+            else { double r = m->body == 2 ? m->brad : 0.5 * sqrt(m->bsize[0] * m->bsize[0] + m->bsize[1] * m->bsize[1] + m->bsize[2] * m->bsize[2]);
+                double c[3] = {o->pos[0], o->pos[1], m->z}, rr = r + sqrt(m->boff[0] * m->boff[0] + m->boff[1] * m->boff[1] + m->boff[2] * m->boff[2]);
+                if (c[0] - rr > hi[0] || c[0] + rr < lo[0] || c[1] - rr > hi[1] || c[1] + rr < lo[1] || c[2] - rr > hi[2] || c[2] + rr < lo[2]) continue; } }
+        else { if (!o->hasCol || o->m3) continue; double cx = o->pos[0] + o->colOff[0], cy = o->pos[1] + o->colOff[1], rr = 0.5 * hypot(o->colSize[0], o->colSize[1]);
+            if (cx - rr > hi[0] || cx + rr < lo[0] || cy - rr > hi[1] || cy + rr < lo[1]) continue; }
+        if (nC == capC) { capC = capC ? capC * 2 : 64; C = realloc(C, sizeof *C * capC); } C[nC++] = o; }
+    int ter = dim == 3 && nTERS > 0; if (!nC && !ter) return;
+    for (int i = 0; i < nPTCL; i++) { Ptc *q = &PTCL[i]; if (q->dim != dim || !q->col) continue; float *p = q->p, *v = q->v;
+        double pa[3] = {p[0] - v[0] * dt, p[1] - v[1] * dt, p[2] - v[2] * dt};   /* 이번 프레임 시작 위치 */
+        for (int j = 0; j < nC; j++) { Obj *o = C[j]; M3 *m = o->m3;
+            if (dim == 3 && m->body == 2) { double c[3] = {o->pos[0] + m->boff[0], o->pos[1] + m->boff[1], m->z + m->boff[2]}, d[3] = {p[0] - c[0], p[1] - c[1], p[2] - c[2]}, L = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+                if (L >= m->brad || L < 1e-9) continue; double n[3] = {d[0] / L, d[1] / L, d[2] / L}; for (int k = 0; k < 3; k++) p[k] = (float)(c[k] + n[k] * (m->brad + 1e-4)); ptcBounce(v, n); continue; }
+            double R[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}, ctr[3], hs[3];
+            if (dim == 2) { double a = o->angle * 0.017453292519943295, cs = cos(a), sn = sin(a); R[0] = cs; R[1] = -sn; R[3] = sn; R[4] = cs;
+                ctr[0] = o->pos[0] + o->colOff[0]; ctr[1] = o->pos[1] + o->colOff[1]; ctr[2] = 0; hs[0] = fabs(o->colSize[0]) / 2; hs[1] = fabs(o->colSize[1]) / 2; hs[2] = 1e9; }
+            else if (m->body == 4) { for (int k = 0; k < 3; k++) { ctr[k] = (m->poly->lo[k] + m->poly->hi[k]) / 2; hs[k] = (m->poly->hi[k] - m->poly->lo[k]) / 2; } }
+            else { rotMat(m->rot, R); double w[3]; mvR(R, m->boff, w); ctr[0] = o->pos[0] + w[0]; ctr[1] = o->pos[1] + w[1]; ctr[2] = m->z + w[2]; for (int k = 0; k < 3; k++) hs[k] = fabs(m->bsize[k]) / 2; }
+            double la[3], lb[3], da[3] = {pa[0] - ctr[0], pa[1] - ctr[1], pa[2] - ctr[2]}, db[3] = {p[0] - ctr[0], p[1] - ctr[1], p[2] - ctr[2]};
+            for (int k = 0; k < 3; k++) { la[k] = R[k] * da[0] + R[3 + k] * da[1] + R[6 + k] * da[2]; lb[k] = R[k] * db[0] + R[3 + k] * db[1] + R[6 + k] * db[2]; }   /* Rᵀ · d */
+            double t; int ax; double sg; if (!ptcSegBox(la, lb, hs, &t, &ax, &sg)) continue;
+            double hp[3]; if (t < 0) memcpy(hp, lb, sizeof hp); else for (int k = 0; k < 3; k++) hp[k] = la[k] + (lb[k] - la[k]) * t;
+            hp[ax] = sg * (hs[ax] + 1e-4);   /* 면 바로 밖 */
+            double w[3]; mvR(R, hp, w); for (int k = 0; k < 3; k++) { p[k] = (float)(ctr[k] + w[k]); pa[k] = p[k]; }
+            double n[3] = {R[ax] * sg, R[3 + ax] * sg, R[6 + ax] * sg}; ptcBounce(v, n); }
+        if (ter) for (int t = 0; t < nTERS; t++) { double y, n[3]; if (!ter_at(TERS[t], p[0], p[2], &y, n)) continue; if (p[1] >= y) continue;
+            double L = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); if (L < 1e-9) { n[0] = n[2] = 0; n[1] = 1; L = 1; } for (int k = 0; k < 3; k++) n[k] /= L;
+            p[1] = (float)y; ptcBounce(v, n); }
+    }
+}
