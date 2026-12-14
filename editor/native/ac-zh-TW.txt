@@ -569,6 +569,7 @@ optix	setRayTrace	builtin	(bit)	setRayTrace(true);	optix · 陰影光線 開 / �
 optix	setPixeLight	builtin	(bit)	setPixeLight(true);	optix · 逐像素光照 開 / 關
 optix	setRealTransp	builtin	("id", bit)	setRealTransp("id", true);	opx · 真實透明 (吸收 · 折射 · 散射) 開 / 關
 optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · 真實透明透光程度 (0 ~ 1)
+optix	setObjRefract	builtin	(string, float)	setObjRefract("id", 1.5);	opx · 真實透明折射率 (1 ~ 3 · 玻璃 1.5)
 optix	setObjMetal	builtin	("id", 反射率, 顏色)	setObjMetal("id", 0.9, "#e8b860");	opx · 金屬 (反射率 · 顏色)
 optix	setSpark	builtin	([x,y,z], [方向], 角度, 顏色, 半徑, 強度, 亮起ms, 熄滅ms)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 照亮周圍)
 optix	setObjBlend	builtin	("id", bit)	setObjBlend("id", true);	opx · 顏色疊加混合

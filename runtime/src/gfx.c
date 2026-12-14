@@ -1776,6 +1776,12 @@ static int opxCall(Node *c, Env *env, const char *n) {
         if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
         o->m3->rtr = numArg(c->args.v[1], env) != 0; redraw(); return S_OK;
     }
+    if (IS("setObjRefract")) {   /* (0.10.2) opx.setObjRefract("id", 굴절률) — 사실적 투명 물체의 굴절률 (1 = 안 꺾임 · 물 1.33 · 유리 1.5 · 다이아몬드 2.42 · 기본 1.4) · 색 갈라짐도 이 값을 따름 */
+        Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c); if (!o) return S_OK;
+        if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        double v = numArg(c->args.v[1], env); if (!(v >= 1 && v <= 3)) RT(c, "optix: 굴절률은 1 ~ 3 이어야 합니다 (받은 값 %g)", v);
+        o->m3->ior = (float)v; redraw(); return S_OK;
+    }
     if (IS("setObjMetal")) {   /* (0.10.2) opx.setObjMetal("id", 반사율 0 ~ 1, 색) — 주변 (하늘 · 땅) 을 비추는 금속 + 금속 색 반짝임 · 0 = 끔 */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
         if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
