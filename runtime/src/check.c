@@ -86,7 +86,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
     {"setCollider",5,{M12,M12,S_,F_,B_}},{"setColider",5,{M12,M12,S_,F_,B_}},
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M12}},{"setMassCenter",2,{S_,M12}},{"setMass",2,{S_,F_}},{"push",2,{S_,M12}},{"setSpin",2,{S_,F_}},{NULL}};
-static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
+static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"setVarHouse",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
     {"break",0},{"return",0},{"returnVal",1,{A_}},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
@@ -1184,6 +1184,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
 argCheck:;
     int T_ = c->target;
 #define IS(mod, nm) (T_ == (mod) && !strcmp(c->name, nm))
+    if (IS(M_JAW, "setVarHouse") && c->args.n == 1) { int t = ex(c->args.v[0], sc, ns); if (t != TY_ANY && t != TY_DATA) E(c->args.v[0], "setVarHouse 에는 공유 버퍼 (var data call 이름 = jaw.share(바이트 수);) 를 넣습니다 — 받은 형식: %s", tyTxt(t, c->args.v[0])); }
     if (IS(M_JAW, "extends") && !c->extOk) E(c, "jaw.extends(\"부모.jb\"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다");
     if (IS(M_JAW, "return") && c->args.n == 1) {
         if (!curFn) E(c, "returnVal(값) 은 값을 돌려주는 함수(func 형식 이름(...) { }) 안에서만 씁니다");
@@ -1549,6 +1550,11 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
     case N_USE: case N_LIB: return;
     case N_VAR: {
         if (s->tyName && !s->ty) E(s, "타입 '%s' 이(가) 없습니다 (Type %s{ … } 로 만듭니다)", s->tyName, s->tyName);
+        if (s->house) {   /* (0.10.2) 크기가 정해진 숫자 형식만 (버퍼 안 자리가 고정) */
+            if (M->isLib || runK < 0 || curFn) E(s, "house 변수 '%s' 은(는) run{ } 안에서만 선언할 수 있습니다 (func · 익명 함수 · 라이브러리 안에서는 못 씀)", s->name);
+            if (!(s->ty == TY_INT || s->ty == TY_FLOAT || s->ty == TY_BIT || (s->ty == TY_MATRIX && s->hasDims && s->dims[0] > 0 && s->dims[1] > 0)))
+                E(s, "house 변수는 int · float · bit · matrix[행, 열] (크기를 적은 것) 만 됩니다 — '%s' 은(는) %s (글자 · 리스트처럼 크기가 바뀌는 값은 버퍼에 자리를 고정할 수 없습니다)", s->name, ty_name(s->ty));
+        }
         if (s->priv && (M->isLib || runK < 0 || curFn)) E(s, "private 변수 '%s' 은(는) run{ } 안에서만 선언할 수 있습니다 (func · 익명 함수 · 라이브러리 안에서는 못 씀)", s->name);
         InfoMap *cur = sc[ns - 1];
         Info *old_ = im_get(cur, s->name);
