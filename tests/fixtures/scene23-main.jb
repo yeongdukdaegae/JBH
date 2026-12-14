@@ -1,7 +1,7 @@
 Use jawbreaker call jaw;
 Use DisPlayer call dis;
 Use Canvas call can;
-// 장면마다 2D / 3D (Brothers Burst) — 처음 장면 "menu" 는 2D (DisPlayer) · "three" 장면은 3D (obJector · scene23-three.jb)
+// 장면마다 2D / 3D (Brothers Burst · 0.10.2: 3D 장면의 dis. = 3D 위 2D 층 · 2D 장면의 oje. 는 여전히 오류) — 처음 장면 "menu" 는 2D (DisPlayer) · "three" 장면은 3D (obJector · scene23-three.jb)
 run{
     can.setUpScene();
     can.nameScene("menu");
@@ -10,6 +10,10 @@ run{
     dis.setDisplayColor("#202020");
     dis.setObject([0, 0], "box2", [100, 100], "#ff0000");
     print("scene23 2d ok");
+    jaw.deBug("scene23-ojebad.jb") save as ("ob");   // (0.10.2) 2D 장면의 oje. = 여전히 Brothers Burst
+    jaw.wait(200);
+    print(ob.bugMsg);
+    print("scene23 burst2 " + ob.bugOn);
     can.setScene("three");
     can.sendtoScene("three");
     jaw.wait(4000);   // 3D 장면 run 이 deBug 두 줄 · burst 줄을 다 찍을 때까지 (CI 는 처음 시작이 느림 · 2초로는 모자란 때가 있었음)

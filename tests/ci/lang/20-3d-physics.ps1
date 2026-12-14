@@ -72,10 +72,10 @@ if (Test-Path mdl.png) {
   $bm.Dispose()
 } else { Write-Host '✖ 모델 형식 화면을 저장하지 못했습니다 (mdl.png)'; $bad++ }
 # 장면마다 2D / 3D (Brothers Burst): 2D 장면 → 3D 장면 → 2D 로 돌아옴 · 3D 장면에서 dis · SeongBin 은 그 줄 오류 (jaw.deBug 로 잡음)
-dist\bin\jdh.exe new project Scene23 > $null; Copy-Item tests\fixtures\scene23-main.jb Scene23\main.jb -Force; Copy-Item tests\fixtures\scene23-three.jb, tests\fixtures\scene23-bad.jb, tests\fixtures\scene23-seo.jb Scene23\ -Force
+dist\bin\jdh.exe new project Scene23 > $null; Copy-Item tests\fixtures\scene23-main.jb Scene23\main.jb -Force; Copy-Item tests\fixtures\scene23-three.jb, tests\fixtures\scene23-bad.jb, tests\fixtures\scene23-seo.jb, tests\fixtures\scene23-ojebad.jb Scene23\ -Force
 $so = cmd /c "dist\bin\jdh.exe run Scene23 < NUL 2>&1"; $so
-foreach ($e in @('scene23 2d ok', 'scene23 3d ok', 'scene23 burst 1 1', 'scene23 now three', 'scene23 back menu 100')) { if ($so -notcontains $e) { Write-Host "✖ 없음 (장면 2D/3D): $e"; $bad++ } }
-if (@($so | Where-Object { "$_" -like 'Brothers Burst*dis.setObject*' }).Count -ne 1 -or @($so | Where-Object { "$_" -like 'Brothers Burst*seo.setUpCam*' }).Count -ne 1) { Write-Host '✖ 3D 장면에서 dis · SeongBin 이 Brothers Burst 로 멈추지 않았습니다'; $bad++ }
+foreach ($e in @('scene23 2d ok', 'scene23 3d ok', 'scene23 burst 0 0', 'scene23 burst2 1', 'scene23 now three', 'scene23 back menu 100')) { if ($so -notcontains $e) { Write-Host "✖ 없음 (장면 2D/3D): $e"; $bad++ } }
+if (@($so | Where-Object { "$_" -like 'Brothers Burst*oje.setCube*' }).Count -ne 1) { Write-Host '✖ 2D 장면에서 oje 가 Brothers Burst 로 멈추지 않았습니다'; $bad++ }   # (0.10.2) 3D 장면의 dis · SeongBin 은 3D 위 2D 층 (오류 아님)
 # wakppuBall (말랑함): 머티리얼 다섯째 칸 · 떨어져 부딪힘 · poke · 말랑하지 않은 것에 poke · 분할 9 = 그 줄 오류 · Use wakppuBall 없이 다섯째 칸 = 검사 오류
 dist\bin\jdh.exe new project WakGame > $null; Copy-Item tests\fixtures\wak-main.jb WakGame\main.jb -Force; Copy-Item tests\fixtures\wak-bad.jb, tests\fixtures\wak-bad2.jb WakGame\ -Force
 $wo = cmd /c "dist\bin\jdh.exe run WakGame < NUL 2>&1"; $wo

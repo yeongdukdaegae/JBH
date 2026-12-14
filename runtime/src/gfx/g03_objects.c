@@ -69,7 +69,7 @@ static void startInst(Obj *o, Inst *in) {
 static int spawnDepth;
 static void born(Obj *o, Node *n) {
     if (n && !o->srcFile) { o->srcFile = n->file; o->srcLine = n->line; }
-    if ((*skf(SCN) & 8) && o->kind < OK_M3D) o->ui = 1;   /* obJector (3D) 장면: 2D 는 UI 로만 */
+    if ((*skf(SCN) & 8) && o->kind < OK_M3D && !(n && !n->oje && n->target == M_DIS)) o->ui = 1;   /* obJector (3D) 장면: oje. 로 만든 2D 는 UI · (0.10.2) dis. 로 만든 2D 는 3D 위 2D 층 (2D 장면과 같게 · 카메라 · 충돌) */
     if (sceneOn && !o->hasScenes) scenesSet1(o, curScene);
     adopt(o);
     Belong *b = NULL; for (int i = 0; i < P.nbelongs; i++) if (!strcmp(P.belongs[i].id, o->id)) b = &P.belongs[i];

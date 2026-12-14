@@ -2,6 +2,7 @@
 //   Use obJector call oje;
 //   · It cannot be used together with DisPlayer in the same scene (Brothers Burst — each scene is either 2D or 3D · different scenes of one project may use different ones · see Canvas scenes) · colliders · SeongBin cannot be used in a 3D scene either
 //   · 2D exists only as UI: 2D objects made with oje.setText · setObject · setObjCyl · setObjPlg are fixed to the screen (drawn over the 3D scene)
+//   · (0.10.2) 2D layer over 3D: 2D objects made with dis. in a 3D scene form a 2D layer drawn over the 3D view — they behave exactly as in a 2D scene (2D coordinates · layers · colliders · SeongBin camera · Canvas touch) · 2D made with oje. stays UI · make the scene 3D first with oje.setDisplay(); then dis.setupObject(); (oje. commands in a 2D scene are still Brothers Burst)
 //   · Commands with the same names as DisPlayer work as they are (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
 //   · Sub-libraries: Canvas (clicking 3D · buttons) · Magellan (face textures · naming 3D model files) · YunMint (3D camera · instead of SeongBin) · soundMaster (3D positioned sound)
 //   · EXE · HTML · APK · web edition (Lite)

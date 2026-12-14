@@ -230,9 +230,11 @@ static int ojeCall(Node *c, Env *env, const char *n) {
     return -999;
 }
 /* Brothers Burst: 한 장면은 2D (DisPlayer · colliders · SeongBin) 아니면 3D (obJector · jook · YunMint) — 다른 장면은 상관없음 */
+static int OVL2D;   /* 3D 장면에서 2D 층을 쓴 적 있음 */
 static const char *sceneNm(void) { return !sceneOn ? "처음 장면" : curScene < nSceneNames && sceneNames[curScene] && *sceneNames[curScene] ? sceneNames[curScene] : "처음 장면"; }
 static void sceneKind(Node *c, int want) {
     unsigned char *f = skf(SCN); int k = *f & 12;
+    if (k == 8 && want == 4) { OVL2D = 1; return; }   /* (0.10.2 · 2D 층) 3D 장면 위의 2D 층: dis. · colliders · SeongBin 은 2D 장면처럼 (3D 위에 그림) */
     if (k && k != want) RT(c, "Brothers Burst — 장면 '%s' 은(는) %s 장면입니다. '%s.%s' 은(는) %s 명령이라 같은 장면에서 쓸 수 없습니다 (DisPlayer 와 obJector 는 형제라 한 장면에 하나만 · 다른 장면에서 쓰세요: can.setScene · can.sendtoScene)",
         sceneNm(), k == 4 ? "2D (DisPlayer)" : "3D (obJector)", c->lib ? c->lib : "", c->name, want == 4 ? "2D" : "3D");
     if (!k) { *f |= (unsigned char)want; if (want == 8) anyOje = 1; }

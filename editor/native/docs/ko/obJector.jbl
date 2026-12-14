@@ -2,6 +2,7 @@
 //   Use obJector call oje;
 //   · DisPlayer 와는 같은 장면에서 같이 쓸 수 없습니다 (Brothers Burst — 장면마다 2D 아니면 3D · 다른 장면이면 한 프로젝트에 같이 있어도 됨 · Canvas 장면 참고) · 3D 장면에서는 colliders · SeongBin 도 안 됨
 //   · 2D 는 UI 로만: oje.setText · setObject · setObjCyl · setObjPlg 로 만든 2D 오브젝트는 화면에 고정 (3D 위에 그림)
+//   · (0.10.2) 3D 위 2D 층: 3D 장면에서 dis. 로 만든 2D 오브젝트는 3D 위의 2D 층 — 2D 장면과 똑같이 (2D 좌표 · 레이어 · colliders 충돌 · SeongBin 카메라 · Canvas 누르기) · oje. 로 만든 2D 는 지금처럼 UI · 장면은 먼저 oje.setDisplay(); 로 3D 로 정한 뒤 dis.setupObject(); (2D 장면에서 oje. 명령은 여전히 Brothers Burst)
 //   · DisPlayer 와 같은 이름의 명령은 그대로 씀 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
 //   · 하위 라이브러리: Canvas (3D 누르기 · 버튼) · Magellan (면 텍스쳐 · 3D 모델 이름 붙이기) · YunMint (3D 카메라 · SeongBin 대신) · soundMaster (3D 위치 소리)
 //   · EXE · HTML · APK · 웹 판 (Lite) 모두

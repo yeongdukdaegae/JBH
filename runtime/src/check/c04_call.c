@@ -238,7 +238,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!sp) E(c, "DisPlayer 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(DIS_FUNCS, "", 0));
             SETSPEC(sp, M_DIS);
         } else if (!strcmp(al, COL_ID)) {
-            if (mod_uses_lib(M, OJE_ID)) E(c, "colliders 는 DisPlayer 전용입니다 — obJector (3D) 와는 쓸 수 없습니다");
+            /* (0.10.2) obJector 와 같은 파일도 됨 — 3D 장면 위의 2D 층 (dis. 오브젝트끼리) */
             needDis(c, "colliders 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다");
             if (!strcmp(c->name, "setColliderof")) E(c, "setColliderof 는 setLink 로 바뀌었습니다 — dis.setLink(\"id1\", \"id2\"); (둘이 묶여 같이 움직임)");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);

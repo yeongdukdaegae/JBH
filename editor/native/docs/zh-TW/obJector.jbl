@@ -2,6 +2,7 @@
 //   Use obJector call oje;
 //   · 同一場景中不能與 DisPlayer 同時使用 (Brothers Burst — 每個場景只能是 2D 或 3D · 不同場景可以在同一專案中分別使用 · 見 Canvas 場景) · 3D 場景中也不能用 colliders · SeongBin
 //   · 2D 只能作為 UI: 用 oje.setText · setObject · setObjCyl · setObjPlg 建立的 2D 物件固定在螢幕上 (畫在 3D 之上)
+//   · (0.10.2) 3D 之上的 2D 層: 在 3D 場景中用 dis. 建立的 2D 物件組成畫在 3D 之上的 2D 層 — 與 2D 場景完全相同 (2D 座標 · 圖層 · colliders 碰撞 · SeongBin 相機 · Canvas 觸控) · 用 oje. 建立的 2D 仍是 UI · 先用 oje.setDisplay(); 把場景設為 3D 再 dis.setupObject(); (2D 場景中的 oje. 命令仍然 Brothers Burst)
 //   · 與 DisPlayer 同名的指令照常使用 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
 //   · 下級函式庫: Canvas (點擊 3D · 按鈕) · Magellan (面紋理 · 給 3D 模型命名) · YunMint (3D 相機 · 代替 SeongBin) · soundMaster (3D 位置聲音)
 //   · EXE · HTML · APK · 網頁版 (Lite) 皆可
