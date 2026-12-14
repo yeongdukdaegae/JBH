@@ -58,6 +58,7 @@ Improved
 · Fluwery: height mode = shallow water equations (SWE · water really flows and spreads · wave speed from depth) · particle mode = vorticity confinement (Macklin & Müller PBF) · waves from the momentum of falling water · even stream thickness · real sink-size example (setSpacing down to 0.01)
 · Styler: right-clicking a node dims the others to 0.9 transparency · no hover highlight · that node's arrows drawn on top, thick, in the accent colour
 Fixed
+- optix: rays traced through glass that passed behind an object counted as hitting it — objects such as balls looked stretched backwards along the refracted light (the depth buffer has no thickness · now only just behind the surface counts, rays further behind keep going · EXE · HTML · software)
 - jdh build html: a previously compiled game engine was reused even after the runner source changed (only the version and libraries were compared)
 
 0.10.1

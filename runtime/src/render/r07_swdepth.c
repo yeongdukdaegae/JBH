@@ -104,6 +104,7 @@ static void dbEnv(const float *r, float *o) {   /* (0.10.2) 화면 밖으로 나
 }
 /* (0.10.2) 굴절 빛 따라가기: 앞면 (n) 에서 꺾임 → 닫힌 몸이면 안쪽 면 (뒷면 · 튕기면 앞면) 을 실제 깊이 · 방향으로 찾아 다시 꺾여 나감 (못 나가면 안에서 튕김 · 4 번까지)
    → 화면에서 약 2 화소씩 장면 깊이에 닿을 때까지. 돌려줌 1 닿음 · 0 못 닿음 (fx/fy = 마지막 자리) · −1 안에 갇힘 */
+static int DB_NOTHICK = -1;
 static int dbTrace(const float *d, const float *Pf, const float *n, float eta, int open, float th, float zf, float *ofx, float *ofy, float *od) {
     float e = 1 / eta, ci = -(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]), kk = 1 - e * e * (1 - ci * ci), t1[3], P0[3] = {Pf[0], Pf[1], Pf[2]};
     if (kk < 0) kk = 0; for (int c = 0; c < 3; c++) t1[c] = e * d[c] + (e * ci - sqrtf(kk)) * n[c];
@@ -138,8 +139,9 @@ static int dbTrace(const float *d, const float *Pf, const float *n, float eta, i
             else for (int c = 0; c < 3; c++) t1[c] -= 2 * dn * N[c];   /* 안에서 전반사 */
         }
         if (!ok) return -1; }
+    if (DB_NOTHICK < 0) DB_NOTHICK = getenv("JDH_NOTHICK") != NULL;
     if (od) { od[0] = t1[0]; od[1] = t1[1]; od[2] = t1[2]; }
-    float sA = 0, sB = -1, st = 0, ds = zf * 0.01f, lx = (C3W / 2 + C3f * P0[0] / P0[2]) * DB_SX, ly = (C3H / 2 - C3f * P0[1] / P0[2]) * DB_SX;
+    int beh = 0; float sA = 0, sB = -1, st = 0, ds = zf * 0.01f, lx = (C3W / 2 + C3f * P0[0] / P0[2]) * DB_SX, ly = (C3H / 2 - C3f * P0[1] / P0[2]) * DB_SX;
     if (!DB_OLDSTEP) { float h = zf * 0.01f, Qh[3] = {P0[0] + t1[0] * h, P0[1] + t1[1] * h, P0[2] + t1[2] * h};   /* (0.10.2 · 최적화) 첫 걸음을 화면에서 2 화소가 되게 바로 잡음 (아주 작은 걸음부터 두 배씩 늘리지 않음) */
         if (Qh[2] > 0.05f) { float m0 = (fabsf((C3W / 2 + C3f * Qh[0] / Qh[2]) * DB_SX - lx) + fabsf((C3H / 2 - C3f * Qh[1] / Qh[2]) * DB_SX - ly)) / h; if (m0 > 1e-6f) ds = fminf(fmaxf(2.0f / m0, zf * 1e-4f), zf * 2); } }
     if (od && !DB_NOHINT && DBHINT > 0) {   /* (0.10.2 · 최적화) 왼쪽 화소가 닿은 거리의 85 % 부터 — 그 사이 두 곳 (1/3 · 2/3) 이 장면 앞이면 건너뜀 (얇은 물체를 놓치지 않게 확인) */
@@ -153,12 +155,13 @@ static int dbTrace(const float *d, const float *Pf, const float *n, float eta, i
         if (mv > 3.0f && ds > zf * 1e-4f) { ds *= 0.5f; continue; }
         int px = (int)lrintf(fx), py = (int)lrintf(fy); if (px < 0 || py < 0 || px >= DBW || py >= DBH) break;
         st = tn; lx = fx; ly = fy; *ofx = fx - 0.5f; *ofy = fy - 0.5f;
-        float zz = DBZ2[(size_t)py * DBW + px]; if (zz > 0 && Qk[2] >= 1 / zz) { sB = st; break; }
+        float zz = DBZ2[(size_t)py * DBW + px]; if (zz > 0 && Qk[2] >= 1 / zz) { if (DB_NOTHICK || Qk[2] - 1 / zz <= fmaxf(fabsf(t1[2]) * ds * 2 + zf * 0.002f, 0.06f / zz)) { sB = st; break; } beh = 1; }   /* (0.10.2 · 「허상」) 물체 뒤로 지나간 빛은 닿은 게 아님 (깊이 판에 두께가 없어 물체가 꺾인 빛 방향으로 늘어나 보였음) */
         sA = st; if (DB_OLDSTEP) { if (mv < 1.0f) ds *= 2; } else if (mv < 1.5f) ds *= fminf(2.0f, 2.2f / fmaxf(mv, 0.05f)); if (st > zf * 200) break; }   /* 걸음 ≈ 2 화소로 맞춤 */
     if (sB > 0) for (int k = 0; k < 6; k++) { float sm = (sA + sB) * 0.5f, Qm[3] = {P0[0] + t1[0] * sm, P0[1] + t1[1] * sm, P0[2] + t1[2] * sm}; if (Qm[2] < 0.05f) break;
         float fx = (C3W / 2 + C3f * Qm[0] / Qm[2]) * DB_SX, fy = (C3H / 2 - C3f * Qm[1] / Qm[2]) * DB_SX; int px = (int)lrintf(fx), py = (int)lrintf(fy); if (px < 0 || py < 0 || px >= DBW || py >= DBH) break;
         float zz = DBZ2[(size_t)py * DBW + px]; if (zz > 0 && Qm[2] >= 1 / zz) { sB = sm; *ofx = fx - 0.5f; *ofy = fy - 0.5f; } else sA = sm; }
     if (od) DBHINT = sB > 0 ? sB : 0;
+    if (sB <= 0 && beh && !DB_NOTHICK && Pf[2] > 0.05f) { *ofx = (C3W / 2 + C3f * Pf[0] / Pf[2]) * DB_SX - 0.5f; *ofy = (C3H / 2 - C3f * Pf[1] / Pf[2]) * DB_SX - 0.5f; return 1; }   /* 물체 뒤로만 지나가고 못 닿음 = 그 뒤는 화면에 없음 → 꺾이지 않은 자리 색 (물체가 늘어나 보이거나 어두운 테가 생기지 않게) */
     return sB > 0;
 }
 /* (0.10.2) 유리 너머 색 한 자리: 둘레 4 화소 (금속이면 반사까지 끝난 색) + 폭 rr 만큼 섞기 (둘레보다 훨씬 밝은 반짝임은 그대로) */
