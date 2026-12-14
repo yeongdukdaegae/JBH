@@ -1,6 +1,6 @@
 /* render/r02_tri3d.c — 3D 삼각형 (Tri3) 모으기 · 정렬 · 잘라내기 · 부드러운 몸 메쉬 · optix 빛 계산 · 그림자 광선
  * render.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
-typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay, seq; float cz[3]; unsigned char fr, gd, fg[3][4]; signed char df; unsigned char rt, a0, bc[3], bl, hv; float sg; float vn[3][3]; float ior; } Tri3;   /* (0.10.1) fr = GL 에서 차례가 상관없음 (1 = 불투명 · 2 = 잘라내는 텍스쳐 (투명 / 불투명뿐 · 내장 잎)) → 텍스쳐끼리 모아 한 번에 */   /* cz = 꼭짓점의 카메라 깊이 (GLManager 의 깊이 버퍼 · 원근 보정) */   /* seq = 넣은 차례 (깊이가 같으면 먼저 넣은 것부터 — 안개 덧칠이 제 면 바로 뒤에) */   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
+typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay, seq; float cz[3]; unsigned char fr, gd, fg[3][4]; signed char df; unsigned char rt, a0, bc[3], bl, hv; float sg; float vn[3][3]; float ior; unsigned short ro; unsigned char rl; } Tri3;   /* (0.10.1) fr = GL 에서 차례가 상관없음 (1 = 불투명 · 2 = 잘라내는 텍스쳐 (투명 / 불투명뿐 · 내장 잎)) → 텍스쳐끼리 모아 한 번에 */   /* cz = 꼭짓점의 카메라 깊이 (GLManager 의 깊이 버퍼 · 원근 보정) */   /* seq = 넣은 차례 (깊이가 같으면 먼저 넣은 것부터 — 안개 덧칠이 제 면 바로 뒤에) */   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
 /* 누르기 (can.obj.id.isMouseTouched · 버튼): 그린 앞면 삼각형 (화면 픽셀) 과 그 면 · 모델 */
 typedef struct { struct Obj *face, *model; float x[3], y[3], depth, ymax; int lay; } Hit3;   /* lay = 그리는 층 (바닥은 그 위의 것보다 먼저 그리므로 누르기도 위의 것이 이김) */
 static Hit3 *H3; static int nH3, capH3;
@@ -81,7 +81,8 @@ static void rtVN(const Tri3 *T, int q, const float *P, float fx, float fy, float
     const float *w = T->vn[q]; float x = (float)(w[0] * C3R[0] + w[1] * C3R[1] + w[2] * C3R[2]), y = (float)(w[0] * C3U[0] + w[1] * C3U[1] + w[2] * C3U[2]), z = (float)(w[0] * C3F[0] + w[1] * C3F[1] + w[2] * C3F[2]), l = sqrtf(x * x + y * y + z * z);
     if (l < 1e-9f) { *nx = fx; *ny = fy; return; } x /= l; y /= l; z /= l; if (x * P[0] + y * P[1] + z * P[2] > 0) { x = -x; y = -y; } *nx = x; *ny = y;
 }
-static int T3_RTR, T3_RTB, T3_A0, T3_BL; static float T3_SG, T3_IOR = 1.4f; static unsigned char T3_BC[3];   /* (0.10.2) T3_BL = 더해 섞기 (opx.setObjBlend · 불꽃) */
+static int T3_RTR, T3_RTB, T3_A0, T3_BL, T3_RO, RT_LAYERS, RT_LAYER, RO_N;   /* (0.10.2) T3_RO = 이 프레임 투명체 번호 (겹친 유리 두 겹) · RT_LAYER 0 앞 / 1 뒤 */
+static float T3_SG, T3_IOR = 1.4f; static unsigned char T3_BC[3];   /* (0.10.2) T3_BL = 더해 섞기 (opx.setObjBlend · 불꽃) */
 static void rtReflU(float *o); static int rtLightsU(float *o);   /* (0.10.2) opx.setRealTransp: 이 물체 삼각형 = 사실적 투명 (1 앞면 · 2 뒷면) · SG = 흡수 계수 (1/거리) */
 static double watFog(const double *c, double dist) {   /* 카메라 공간 점 c → 물 흐림 (0 ~ 1) · WTC = 그 물의 색 */
     double P[3]; for (int q = 0; q < 3; q++) P[q] = C3E[q] + c[0] * C3R[q] + c[1] * C3U[q] + c[2] * C3F[q];
@@ -121,7 +122,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
     if (t && T3_IMG && !GLON && T3_PX > 0 && !(OJE_EXR > 0 && T3_ND > OJE_EXR)) {   /* (0.10.1) 기본 그리기 밉맵: 화면에서 작은 모델 (반지름 화소) 은 줄인 텍스쳐 (GL 은 밉맵이 자동) */
         int L = T3_PX < 45 ? 3 : T3_PX < 100 ? 2 : T3_PX < 200 ? 1 : 0; if (L) t = imgTexLod(T3_IMG, L);   /* (더 세게: 바위 · 먼 모델 반짝임) */
     }
-    Tri3 *T = triPush(); T->bl = (unsigned char)T3_BL; T->hv = (unsigned char)(T3_VN != 0); if (T3_VN) { const CV *sv[3] = {a, b, c}; for (int q = 0; q < 3; q++) memcpy(T->vn[q], sv[q]->wn, sizeof T->vn[q]); } T->rt = (unsigned char)(T3_RTR ? (T3_RTB ? 2 : 1) : 0); T->sg = T3_SG; T->ior = T3_IOR; T->a0 = (unsigned char)T3_A0; memcpy(T->bc, T3_BC, 3); T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3); T->fr = (unsigned char)(t ? T3_FR : 1);
+    Tri3 *T = triPush(); T->ro = (unsigned short)T3_RO; T->rl = 0; T->bl = (unsigned char)T3_BL; T->hv = (unsigned char)(T3_VN != 0); if (T3_VN) { const CV *sv[3] = {a, b, c}; for (int q = 0; q < 3; q++) memcpy(T->vn[q], sv[q]->wn, sizeof T->vn[q]); } T->rt = (unsigned char)(T3_RTR ? (T3_RTB ? 2 : 1) : 0); T->sg = T3_SG; T->ior = T3_IOR; T->a0 = (unsigned char)T3_A0; memcpy(T->bc, T3_BC, 3); T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3); T->fr = (unsigned char)(t ? T3_FR : 1);
     for (int i = 0; i < 3; i++) {
         T->v[i].position.x = (float)(C3W / 2 + C3f * s[i]->c[0] / s[i]->c[2]); T->v[i].position.y = (float)(C3H / 2 - C3f * s[i]->c[1] / s[i]->c[2]);
         SDL_Color cb = col;

@@ -497,16 +497,16 @@ function makeGfx(io, memOf, cstr, alloc) {
   }
   function rtSize(w, h) {
     if (rt.w === w && rt.h === h) return true;
-    const T = (k, ifm, fm, ty) => { if (rt.t[k]) gl.deleteTexture(rt.t[k]); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, ifm, w, h, 0, fm, ty, null); const fl = k === 'SC' || k === 'MC' ? gl.LINEAR : gl.NEAREST;   // 비칠 색은 부드럽게 섞어 읽음
+    const T = (k, ifm, fm, ty) => { if (rt.t[k]) gl.deleteTexture(rt.t[k]); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, ifm, w, h, 0, fm, ty, null); const fl = k === 'SC' || k === 'SC2' || k === 'MC' ? gl.LINEAR : gl.NEAREST;   // 비칠 색은 부드럽게 섞어 읽음
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, fl); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, fl); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); rt.t[k] = t; };
     gl.activeTexture(gl.TEXTURE4);
-    T('SC', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); T('SD', gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); T('FN', gl.RGBA32F, gl.RGBA, gl.FLOAT); T('FC', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); T('FB', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    T('SC', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); T('SD', gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); T('SC2', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); T('SD2', gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); T('FN', gl.RGBA32F, gl.RGBA, gl.FLOAT); T('FC', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); T('FB', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
     T('FD', gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); T('MN', gl.RGBA32F, gl.RGBA, gl.FLOAT); T('MB', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); T('MD', gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); T('MC', gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); T('BN', gl.RGBA32F, gl.RGBA, gl.FLOAT); T('BD', gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); T('FX', gl.RGBA32F, gl.RGBA, gl.FLOAT); if (rt.f32) T('TH', gl.RGBA32F, gl.RGBA, gl.FLOAT); else T('TH', gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
     rt.hw = (w + 7) >> 3; rt.hh = (h + 7) >> 3; if (rt.hz) gl.deleteTexture(rt.hz); rt.hz = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, rt.hz); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, rt.hw, rt.hh, 0, gl.RED, gl.FLOAT, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
     const F = (fb, cs, d) => { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); cs.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, d, 0); return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; };
-    const ok = F(rt.fbS, [rt.t.SC], rt.t.SD) && F(rt.fbF, [rt.t.FN, rt.t.FC, rt.t.FB, rt.t.FX], rt.t.FD) && F(rt.fbT, [rt.t.TH], null) && F(rt.fbM, [rt.t.MN, null, rt.t.MB], rt.t.MD) && F(rt.fbC, [rt.t.MC], null) && F(rt.fbB, [rt.t.BN], rt.t.BD);
+    if (!rt.fbS2) rt.fbS2 = gl.createFramebuffer(); const ok = F(rt.fbS, [rt.t.SC], rt.t.SD) && F(rt.fbS2, [rt.t.SC2], rt.t.SD2) && F(rt.fbF, [rt.t.FN, rt.t.FC, rt.t.FB, rt.t.FX], rt.t.FD) && F(rt.fbT, [rt.t.TH], null) && F(rt.fbM, [rt.t.MN, null, rt.t.MB], rt.t.MD) && F(rt.fbC, [rt.t.MC], null) && F(rt.fbB, [rt.t.BN], rt.t.BD);
     if (!rt.fbH) rt.fbH = gl.createFramebuffer(); rt.hok = rt.ph ? F(rt.fbH, [rt.hz], null) : false;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     if (!ok) { console.warn('사실적 투명: 판을 만들지 못해 보통 반투명으로 그립니다'); rt.ok = 0; return false; }
@@ -515,19 +515,33 @@ function makeGfx(io, memOf, cstr, alloc) {
   function g3RtFront(vp, nf, nb, up) {   // 1 = 이 프레임은 투명체를 따로 (장면 판에 그리기 시작)
     flush(); if (!rtInit()) return 0;
     const F = new Float32Array(memOf().buffer, up, 364), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; if (!rtSize(w, h)) return 0;
-    const nm = F[363] | 0; gl.bindVertexArray(rt.vao); gl.bindBuffer(gl.ARRAY_BUFFER, rt.vb); gl.bufferData(gl.ARRAY_BUFFER, u8().subarray(vp, vp + (nf + nb + nm) * 40), gl.STREAM_DRAW);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbF); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]); gl.viewport(0, 0, w, h);
-    gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);
-    gl.useProgram(rt.pf); gl.uniform2f(rt.uf.vp, F[0] || w, F[1] || h); gl.uniform4f(rt.uf.pj, F[2], F[3], 1, 1); if (nf) gl.drawArrays(gl.TRIANGLES, 0, nf);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbB); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (nb) gl.drawArrays(gl.TRIANGLES, nf, nb);   // (0.10.2) 맨 앞 뒷면 (방향 · 깊이)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbM); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE, gl.COLOR_ATTACHMENT2]); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (nm) gl.drawArrays(gl.TRIANGLES, nf + nb, nm);   // (0.10.2) 맨 앞 금속만 (유리에 가려져도) → MN · MB
+    const nm = F[363] | 0; rt.near = u8().slice(vp, vp + (nf + nb + nm) * 40); rtBufs(rt.near, nf, nb, nm, F, w, h);
     // 장면 판: 투명하게 비움 → 붙박이 · 흘려 보내는 3D 가 여기에 (알파 = 미리 곱한 꼴) · 합성할 때 원래 화면 (배경 · 2D) 위에 얹음
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbS); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, rt.t.FN); gl.activeTexture(gl.TEXTURE0);
     rt.active = true; rt.nf = nf; rt.nb = nb; rt.mro = F[362]; rt.F = F.slice(0, 4); rt.tr = F[76]; rt.rf = F.slice(280, 292); rt.lt = F.slice(296, 361); rt.nm = nm; return 1;
   }
-  function g3RtComp() {   // 두께 → 화면에 합성 (깊이도 장면 깊이로)
+  // (0.10.2) 겹친 유리: 뒤 층 꼭짓점을 받아 둠 (합성 때 먼저 장면에 넣음)
+  function g3RtFar(vp, nf, nb, nm) { rt.far = nf > 0 && vp ? { d: u8().slice(vp, vp + (nf + nb + nm) * 40), nf, nb, nm } : null; }
+  function rtBufs(data, nf, nb, nm, F, w, h) {   // 앞면 · 뒷면 · 금속 판 (투명체 하나 층)
+    gl.bindVertexArray(rt.vao); gl.bindBuffer(gl.ARRAY_BUFFER, rt.vb); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbF); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]); gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);
+    gl.useProgram(rt.pf); gl.uniform2f(rt.uf.vp, F[0] || w, F[1] || h); gl.uniform4f(rt.uf.pj, F[2], F[3], 1, 1); if (nf) gl.drawArrays(gl.TRIANGLES, 0, nf);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbB); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (nb) gl.drawArrays(gl.TRIANGLES, nf, nb);   // (0.10.2) 맨 앞 뒷면 (방향 · 깊이)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbM); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE, gl.COLOR_ATTACHMENT2]); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (nm) gl.drawArrays(gl.TRIANGLES, nf + nb, nm);   // (0.10.2) 맨 앞 금속만 (유리에 가려져도) → MN · MB
+  }
+  function g3RtComp() {   // (0.10.2) 겹친 유리: 뒤 층을 장면 판 (SC2) 에 먼저 합성 → 장면 판 바꿔 끼움 → 앞 층 판을 다시 만들어 화면에 합성
+    if (rt.far) { const fr = rt.far, sv = { nf: rt.nf, nb: rt.nb, nm: rt.nm }, F = new Float32Array(4); F.set(rt.F);
+      rtBufs(fr.d, fr.nf, fr.nb, fr.nm, F, rt.w, rt.h); rt.nf = fr.nf; rt.nb = fr.nb; rt.nm = fr.nm;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbS2); gl.viewport(0, 0, rt.w, rt.h); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      g3RtComp1(rt.fbS2);
+      [rt.t.SC, rt.t.SC2] = [rt.t.SC2, rt.t.SC]; [rt.t.SD, rt.t.SD2] = [rt.t.SD2, rt.t.SD]; [rt.fbS, rt.fbS2] = [rt.fbS2, rt.fbS];
+      rt.nf = sv.nf; rt.nb = sv.nb; rt.nm = sv.nm; rtBufs(rt.near, sv.nf, sv.nb, sv.nm, F, rt.w, rt.h); rt.far = null; }
+    g3RtComp1(null);
+  }
+  function g3RtComp1(target) {   // 두께 → 화면 (또는 target 판) 에 합성 (깊이도 장면 깊이로)
     const w = rt.w, h = rt.h, F = rt.F;
     if (rt.nf - rt.nm > 0) {   // (0.10.2 · 최적화) 유리가 없으면 두께 판을 건너뜀 (금속만 = 쓰지 않음)
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbT); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
@@ -537,7 +551,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     if (hz) {   // (0.10.2 · 최적화) 칸마다 가장 가까운 장면 깊이
       gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbH); gl.viewport(0, 0, rt.hw, rt.hh); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, rt.t.SD); gl.useProgram(rt.ph); gl.uniform2f(rt.uh.vp, w, h); gl.uniform2f(rt.uh.ab, F[2], F[3]); gl.bindVertexArray(rt.qvao); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, w, h);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, hz ? rt.hz : null);
     ['SC', 'SD', 'TH', 'FN', 'FC', 'FB'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE4 + i); gl.bindTexture(gl.TEXTURE_2D, rt.t[k]); });
     gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, rt.mro > 0.5 && mr.tc ? mr.tc : null); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, rt.t.MN); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, rt.t.MB); gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, rt.t.BN); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, rt.t.FX); gl.activeTexture(gl.TEXTURE0);   // (0.10.2) 평면 거울 그림 · 맨 앞 금속
@@ -545,7 +559,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.useProgram(rt.pc); gl.uniform3f(rt.uc.uHS, rt.hw || 1, rt.hh || 1, hz ? 1 : 0); gl.uniform1f(rt.uc.uMRo, rt.mro > 0.5 && mr.tc ? 1 : 0); gl.uniform2f(rt.uc.uVp, w, h); gl.uniform2f(rt.uc.uAB, F[2], F[3]); gl.uniform1f(rt.uc.uF, rt.f3); gl.uniform1f(rt.uc.uTr, rt.tr > 0 || rt.tr === 0 ? rt.tr : 1); const rf = rt.rf; gl.uniform3f(rt.uc.uUp, rf[0], rf[1], rf[2]); gl.uniform3f(rt.uc.uLc, rf[3], rf[4], rf[5]); gl.uniform3f(rt.uc.uSk, rf[6], rf[7], rf[8]); gl.uniform3f(rt.uc.uGr, rf[9], rf[10], rf[11]); { const lt = rt.lt, nl = lt[0] | 0, L4 = new Float32Array(64); for (let i = 0; i < nl; i++) { const b = 1 + i * 8; L4[i * 8] = lt[b]; L4[i * 8 + 1] = lt[b + 1]; L4[i * 8 + 2] = lt[b + 2]; L4[i * 8 + 3] = lt[b + 6]; L4[i * 8 + 4] = lt[b + 3]; L4[i * 8 + 5] = lt[b + 4]; L4[i * 8 + 6] = lt[b + 5]; } gl.uniform1i(rt.uc.uLn, nl); if (nl) gl.uniform4fv(rt.uc.uLq, L4.subarray(0, nl * 8)); } gl.bindVertexArray(rt.qvao);
     if (rt.nm > 0) {   // (0.10.2) 1 단계: 맨 앞 금속의 반사 · 반짝임까지 끝난 색 → MC (유리 너머로 비칠 때 그대로)
       gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbC); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.uniform1f(rt.uc.uPh, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST); }
     gl.uniform1f(rt.uc.uPh, 0); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, rt.t.MC); gl.activeTexture(gl.TEXTURE0); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (let i = 4; i < 16; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, rt.t.FN); gl.activeTexture(gl.TEXTURE0);
@@ -709,6 +723,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     rdel(id) { if (gl && g3.rb[id]) { gl.deleteBuffer(g3.rb[id]); g3.rb[id] = null; } },
     gl3r(ip, n, up) { if (gl) g3Ret(ip, n, up); },
     gl3t(vp, nf, nb, up) { return gl ? g3RtFront(vp, nf, nb, up) : 0; },
+    gl3t2(vp, nf, nb, nm) { if (gl) g3RtFar(vp, nf, nb, nm); },
     mir(on, r, g, b) { return gl && g3.v2 ? g3Mir(on, r, g, b) : 0; },
     gl3i(ip, n) { if (gl && g3Init() && g3.p2) { if (!g3.impb) g3.impb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, g3.impb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(memOf().buffer, ip, n * 6), gl.STREAM_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, vb); } },   // (0.10.1) 먼 나무 인스턴스 (6 float)
     clear(r, g, b, a) { if (!gl) return; nv = ni = 0; gl.viewport(0, 0, W, H); gl.clearColor(r / 255, g / 255, b / 255, a / 255); gl.clear(gl.COLOR_BUFFER_BIT); },

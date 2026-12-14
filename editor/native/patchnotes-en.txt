@@ -1,5 +1,6 @@
 0.10.2
 Added
+- optix: overlapping realistic transparent objects are computed in two layers — the back glass is composited first and the front glass refracts it (depends on the distance between them · EXE · HTML · JDH_NOGLASS2=1 = old)
 - optix: opx.setRefraction(bit, "id") — turns light bending of realistic transparent objects on/off ("" = all)
 - HTML: mirror pass on the GPU too (incl. light-source objects and metal per-vertex light) · the mirror pass paints only the screen area the mirror covers (EXE · HTML)
 - optix mirror pass faster: reflected objects stay on the GPU (the shader drops what is behind the mirror) · mirror search computed once per object · smooth objects light each vertex once

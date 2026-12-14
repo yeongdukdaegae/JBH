@@ -30,13 +30,14 @@ run{
     var list call names = ["gold", "silver", "copper", "brass", "chrome", "rosegold", "titanium", "cobalt"];
     var list call cols = ["#ffc44a", "#e8eaef", "#e0814f", "#d8b25a", "#f2f5fa", "#f0a890", "#8da6c8", "#5c7cd6"];
     var list call refl = [0.85, 0.9, 0.8, 0.75, 0.97, 0.82, 0.7, 0.78];
+    var list call padc = ["#745e2f", "#6c6c6e", "#684431", "#655736", "#6f7072", "#6f534a", "#49525f", "#364265"];   // 판 색 (공 색을 어둡게)
     var int call i = 0;
     loop [for (8)]{
         var string call n = names[i + 1];
         oje.setSphere([px(i), 0.11, pz(i)], [0.2, 0.2, 0.2], n, cols[i + 1]);   // 판 (윗면 0.01) 위에 닿게 — 예전 0.2 는 공이 0.1 떠서 거울 속 모습이 떨어져 보였음
         opx.setObjMetal(n, refl[i + 1], cols[i + 1]);
-        oje.setCube([px(i), 0.005, pz(i)], [0.6, 0.01, 0.6], n + "_pad", cols[i + 1]);
-        opx.setObjMetal(n + "_pad", 0.6, cols[i + 1]);
+        oje.setCube([px(i), 0.005, pz(i)], [0.6, 0.01, 0.6], n + "_pad", padc[i + 1]);
+        // (0.10.2) 판은 거울이 아닌 보통 판 — 거울 판이면 공의 허상 (거울 건너편 모습) 이 판 아래에 생김
         i = i + 1;
     }
 

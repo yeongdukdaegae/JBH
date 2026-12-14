@@ -54,6 +54,21 @@ static void ritSort(void) {
 }
 static int rtOK(void); static unsigned rtUp(unsigned old, const RV *v, int n); static void rtDel(unsigned b);
 static unsigned long RT_BGEN;   /* (0.10.1) GPU 버퍼를 지우거나 다시 채울 때마다 +1 — 기억한 그리기 항목 (SGri) 이 낡은 버퍼를 쓰지 않게 */
+/* (0.10.2 · 「두 겹 유리」) 화면에서 겹친 유리: 앞 유리 (가장 가까운 면이 더 앞) 뒤에 있는 유리는 뒤 층 (1) — 뒤 층을 먼저 합성해 장면에 넣고, 앞 층이 그 위를 꺾어 봄 (거리에 따라 달라짐) */
+static void rtLayers(void) {
+    RT_LAYERS = 0; RT_LAYER = 0; static int off = -1; if (off < 0) off = getenv("JDH_NOGLASS2") != NULL; if (off) return;
+    enum { NO = 64 }; float B[NO][5]; int nb = 0; unsigned short id[NO];
+    for (int i = 0; i < nT3B; i++) { Tri3 *T = &T3B[i]; T->rl = 0; if (T->rt != 1 || T->sg < 0 || !T->ro) continue;
+        int k = 0; while (k < nb && id[k] != T->ro) k++; if (k == nb) { if (nb == NO) continue; id[nb] = T->ro; B[nb][0] = B[nb][1] = 1e9f; B[nb][2] = B[nb][3] = -1e9f; B[nb][4] = 1e9f; nb++; }
+        for (int q = 0; q < 3; q++) { float x = T->v[q].position.x, y = T->v[q].position.y; if (x < B[k][0]) B[k][0] = x; if (y < B[k][1]) B[k][1] = y; if (x > B[k][2]) B[k][2] = x; if (y > B[k][3]) B[k][3] = y; float z = T->cz[q] > 1e-6f ? T->cz[q] : T->depth; if (z < B[k][4]) B[k][4] = z; } }
+    if (nb < 2) return;
+    unsigned char lay[NO] = {0}; int any = 0;
+    for (int a = 0; a < nb; a++) for (int b = 0; b < nb; b++) if (a != b && B[b][4] < B[a][4] && B[a][0] < B[b][2] && B[b][0] < B[a][2] && B[a][1] < B[b][3] && B[b][1] < B[a][3]) { lay[a] = 1; any = 1; break; }
+    if (!any) return;
+    for (int i = 0; i < nT3B; i++) { Tri3 *T = &T3B[i]; if (!T->rt || T->sg < 0 || !T->ro) continue; for (int k = 0; k < nb; k++) if (id[k] == T->ro) { T->rl = lay[k]; break; } }
+    RT_LAYERS = 1;
+}
+#define RT_SKIP(T) (RT_LAYERS && ((T)->rl != RT_LAYER || (RT_LAYER == 1 && (T)->sg < 0)))   /* 뒤 층 = 유리만 · 금속은 앞 층 */
 #ifndef JB_WASM
 #include <SDL_opengl.h>
 static struct {
@@ -404,11 +419,11 @@ static void rtAttr(int on) {
 }
 static int rtNF, rtNB;   /* 앞면 · 뒷면 꼭짓점 수 (rtVb = 앞면 다음 뒷면) */
 static int rtGLFront(int w, int h, double n, double f) {   /* 0 = 이 프레임은 보통 반투명으로 */
-    int nr = 0; for (int i = 0; i < nT3B; i++) if (T3B[i].rt) nr++;
+    int nr = 0; for (int i = 0; i < nT3B; i++) if (T3B[i].rt && !RT_SKIP(&T3B[i])) nr++;
     if (!nr || !rtGLInit() || !rtGLSize(w, h)) return 0;
     static RTV *V; static int cap; if (cap < nr * 3) { cap = nr * 3 + 3072; V = jb_realloc(V, sizeof(RTV) * cap); }
     int k = 0;
-    for (int pass = 1; pass <= 2; pass++) for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[i]; if (T->rt != pass) continue;
+    for (int pass = 1; pass <= 2; pass++) for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[i]; if (T->rt != pass || RT_SKIP(T)) continue;
         float P[3][3]; for (int q = 0; q < 3; q++) { float z = T->cz[q] > 1e-6f ? T->cz[q] : T->depth; P[q][0] = (T->v[q].position.x - C3W / 2) * z / C3f; P[q][1] = -(T->v[q].position.y - C3H / 2) * z / C3f; P[q][2] = z; }
         float a[3] = {P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]}, b[3] = {P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]};
         float nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0], l = sqrtf(nx * nx + ny * ny + nz * nz); if (l < 1e-12f) l = 1; nx /= l; ny /= l; nz /= l;
@@ -423,7 +438,7 @@ static int rtGLFront(int w, int h, double n, double f) {   /* 0 = 이 프레임�
         int X0 = (int)floorf(x0) - 6, X1 = (int)ceilf(x1) + 6, Y0 = h - ((int)ceilf(y1) + 6), Y1 = h - ((int)floorf(y0) - 6);
         rtBB[0] = X0 < 0 ? 0 : X0; rtBB[1] = Y0 < 0 ? 0 : Y0; rtBB[2] = X1 > w ? w : X1; rtBB[3] = Y1 > h ? h : Y1;
         if (getenv("JDH_NORTSCISSOR") || rtBB[2] <= rtBB[0] || rtBB[3] <= rtBB[1]) { rtBB[0] = 0; rtBB[1] = 0; rtBB[2] = w; rtBB[3] = h; } }
-    int m0 = k, nm = 0; for (int i = 0; i < nT3B; i++) if (T3B[i].rt == 1 && T3B[i].sg < 0) nm++;   /* (0.10.2) 금속 앞면을 한 번 더 (유리 뒤 금속의 반사용) */
+    int m0 = k, nm = 0; for (int i = 0; i < nT3B; i++) if (T3B[i].rt == 1 && T3B[i].sg < 0 && !RT_SKIP(&T3B[i])) nm++;   /* (0.10.2) 금속 앞면을 한 번 더 (유리 뒤 금속의 반사용) */
     if (nm) { if (cap < k + nm * 3) { cap = k + nm * 3 + 3072; V = jb_realloc(V, sizeof(RTV) * cap); } for (int j = 0; j < rtNF; j += 3) if (V[j].n[3] < 0) { memcpy(&V[k], &V[j], sizeof(RTV) * 3); k += 3; } }
     int rtNM = k - m0; rtNM_ = rtNM; rtNG_ = rtNF / 3 - rtNM / 3;
     GLint of; G.GetIntegerv(0x8CA6, &of); GLfloat cc[4]; GX.GetFloatv(GL_COLOR_CLEAR_VALUE, cc);   /* SDL 이 지우는 색을 기억하므로 되돌림 */
@@ -526,7 +541,7 @@ static void glDraw3(void) {
           if (X1 > X0 && Y1 > Y0) { G.GetIntegerv(GL_SCISSOR_BOX, scB); G.Enable(GL_SCISSOR_TEST); GX.Scissor(X0, Y0, X1 - X0, Y1 - Y0); scOn = 1; } } }
     G.Enable(GL_BLEND); G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); G.Enable(GL_DEPTH_TEST); G.DepthFunc(GL_LEQUAL);
     if (ret) { ritSort(); glDrawRet(w, h, n, f); }
-    int rtg = rtGLFront(w, h, n, f);   /* (0.10.2) 사실적 투명 앞면 판 (없으면 0) */
+    rtLayers(); int rtg = rtGLFront(w, h, n, f);   /* (0.10.2) 사실적 투명 앞면 판 (없으면 0) · 겹친 유리는 앞 층 판 */
     G.UseProgram(glProg); G.Uniform2f(glUvp, (float)w, (float)h); G.Uniform4f(glUpj, (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n)), 1, 1);
     { int nw = nWAT > 4 ? 4 : nWAT; G.Uniform1i(glUwn, nw); G.Uniform1i(glUwu, WUND < 4 ? WUND : -1); G.Uniform3f(glUeye, (float)C3E[0], (float)C3E[1], (float)C3E[2]);   /* (0.10.1) 물 흐림은 셰이더가 픽셀마다 */
       float wb[16], wl[16], wc[12]; for (int k = 0; k < nw; k++) { for (int q = 0; q < 4; q++) wb[k * 4 + q] = (float)WAT[k][q]; wl[k * 4] = (float)WAT[k][4]; wl[k * 4 + 1] = (float)WAT[k][5]; wl[k * 4 + 2] = wl[k * 4 + 3] = 0; for (int q = 0; q < 3; q++) wc[k * 3 + q] = (float)(WAT[k][6 + q] / 255); }
@@ -540,7 +555,8 @@ static void glDraw3(void) {
     G.Uniform2f(glUrtv, (float)w, (float)h); G.Uniform1i(glUrtm, 0);
     int lay = ret ? 0 : 0x7fffffff;   /* 붙박이 지형을 그렸으면 깊이는 이미 지움 (같은 층 0) */
     for (int pass = 0; pass < (rtg ? 2 : 1); pass++) {   /* (0.10.2) 투명체가 있으면: 0 = 불투명 + 투명체 앞면 뒤의 반투명 → 합성 → 1 = 앞면 앞의 반투명 */
-    if (pass) { rtGLComp(w, h, n, f); G.UseProgram(glProg); G.BindBuffer(GL_ARRAY_BUFFER, glVbo);
+    if (pass) { if (RT_LAYERS) { RT_LAYER = 1; if (rtGLFront(w, h, n, f)) rtGLComp(w, h, n, f); RT_LAYER = 0; rtGLFront(w, h, n, f); }   /* 뒤 층 유리를 먼저 장면에 합성 → 앞 층 판을 다시 만듦 */
+        rtGLComp(w, h, n, f); G.UseProgram(glProg); G.BindBuffer(GL_ARRAY_BUFFER, glVbo);
     G.EnableVertexAttribArray(GLA_P); G.EnableVertexAttribArray(GLA_C); G.EnableVertexAttribArray(GLA_T); G.EnableVertexAttribArray(GLA_F); G.EnableVertexAttribArray(GLA_W); G.VertexAttribPointer(GLA_W, 3, GL_FLOAT, GL_FALSE, sizeof(GLV), (void *)offsetof(GLV, wx));
     G.VertexAttribPointer(GLA_F, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(GLV), (void *)offsetof(GLV, f));
     G.VertexAttribPointer(GLA_P, 3, GL_FLOAT, GL_FALSE, sizeof(GLV), (void *)0); G.VertexAttribPointer(GLA_C, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(GLV), (void *)offsetof(GLV, c)); G.VertexAttribPointer(GLA_T, 2, GL_FLOAT, GL_FALSE, sizeof(GLV), (void *)offsetof(GLV, u));
@@ -592,6 +608,7 @@ __attribute__((import_module("jbwg"), import_name("rdel"))) void jbwg_rdel(int i
 __attribute__((import_module("jbwg"), import_name("gl3r"))) void jbwg_gl3r(const float *it, int n, const float *u);
 __attribute__((import_module("jbwg"), import_name("gl3i"))) void jbwg_gl3i(const float *ib, int n);
 __attribute__((import_module("jbwg"), import_name("gl3t"))) int jbwg_gl3t(const void *v, int nf, int nb, const float *u);
+__attribute__((import_module("jbwg"), import_name("gl3t2"))) void jbwg_gl3t2(const void *v, int nf, int nb, int nm);   /* (0.10.2) 겹친 유리의 뒤 층 (합성 때 먼저) */
 __attribute__((import_module("jbwg"), import_name("mir"))) int jbwg_mir(int on, int r, int g, int b);   /* (0.10.2) 평면 반사 그림 판 (1 = 켜고 비움 · 0 = 화면으로) */   /* (0.10.2) opx.setRealTransp — 1 = JS 가 맡음 */
 typedef struct { float x, y, z; Uint8 c[4]; float n[4]; Uint8 b[4]; float sd; } RTV;
 static int rtOK(void) { static int ok = -1; if (ok < 0) { const char *e = getenv("JDH_NORETAIN"); ok = !(e && *e == '1'); } static int mr = -1; if (mr < 0) { const char *e = getenv("JDH_NOMIRRT"); mr = !(e && *e == '1'); } return GLON && ok && (!MIRP || mr); }
@@ -626,9 +643,11 @@ static void glDraw3(void) {
         if (X0 < 0) X0 = 0; if (Y0 < 0) Y0 = 0; if (X1 > w_) X1 = w_; if (Y1 > h_) Y1 = h_; if (X1 > X0 && Y1 > Y0) { U[378] = 1; U[379] = (float)X0; U[380] = (float)Y0; U[381] = (float)(X1 - X0); U[382] = (float)(Y1 - Y0); } }
     if (nLOU) { memcpy(U + 384, LOU, sizeof(float) * 4 * nLOU); memcpy(U + 448, LOUC, sizeof(float) * 4 * nLOU); }
     int rtj = 0;   /* (0.10.2) 투명체: 앞면 · 뒷면을 JS 로 (받으면 보통 묶음에서 빼고 반투명 묶음에 512 표시) */
-    { int nr = 0; for (int i = 0; i < nT3B; i++) if (T3B[i].rt) nr++;
+    rtLayers();   /* (0.10.2) 겹친 유리: 뒤 층 (1) 을 먼저 gl3t2 로 → 앞 층 (0) 을 gl3t 로 */
+    if (!RT_LAYERS) jbwg_gl3t2(NULL, 0, 0, 0);
+    for (int LY = RT_LAYERS ? 1 : 0; LY >= 0; LY--) { RT_LAYER = LY; int nr = 0; for (int i = 0; i < nT3B; i++) if (T3B[i].rt && !RT_SKIP(&T3B[i])) nr++;
       if (nr) { static RTV *V; static int vc; if (vc < nr * 3) { vc = nr * 3 + 3072; V = jb_realloc(V, sizeof(RTV) * vc); } int k = 0, nf = 0;
-        for (int pass = 1; pass <= 2; pass++) for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[i]; if (T->rt != pass) continue;
+        for (int pass = 1; pass <= 2; pass++) for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[i]; if (T->rt != pass || RT_SKIP(T)) continue;
             float P[3][3]; for (int q = 0; q < 3; q++) { float z = T->cz[q] > 1e-6f ? T->cz[q] : T->depth; P[q][0] = (T->v[q].position.x - C3W / 2) * z / C3f; P[q][1] = -(T->v[q].position.y - C3H / 2) * z / C3f; P[q][2] = z; }
             float a[3] = {P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]}, bb[3] = {P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]};
             float nx = a[1] * bb[2] - a[2] * bb[1], ny = a[2] * bb[0] - a[0] * bb[2], nz = a[0] * bb[1] - a[1] * bb[0], l = sqrtf(nx * nx + ny * ny + nz * nz); if (l < 1e-12f) l = 1; nx /= l; ny /= l; nz /= l;
@@ -639,7 +658,9 @@ static void glDraw3(void) {
         int nb = k - nf, nm = 0; for (int j = 0; j < nf; j++) if (V[j].n[3] < 0) nm++;   /* (0.10.2) 금속 앞면을 한 번 더 (유리 뒤 금속의 반사용) */
         if (nm) { if (vc < k + nm) { vc = k + nm + 3072; V = jb_realloc(V, sizeof(RTV) * vc); } for (int j = 0; j < nf; j += 3) if (V[j].n[3] < 0) { memcpy(&V[k], &V[j], sizeof(RTV) * 3); k += 3; } }
         U[363] = (float)(k - nf - nb);
-        rtj = jbwg_gl3t(V, nf, nb, U); } }
+        if (LY == 1) jbwg_gl3t2(V, nf, nb, k - nf - nb); else rtj = jbwg_gl3t(V, nf, nb, U); }
+      else if (LY == 1) jbwg_gl3t2(NULL, 0, 0, 0); }
+    RT_LAYER = 0;
     int nb = 0, lay = nRIT ? 0 : 0x7fffffff;   /* 붙박이 지형을 먼저 그리면 깊이는 그쪽에서 지움 */
     for (int i = 0; i < nT3B; ) {   /* 묶음: 처음 · 개수 · 텍스쳐 id · 표시 (1 깊이 씀 · 2 잘라내기 · 4 바닥 판 · 8 이 앞에서 깊이 지움) */
         const Tri3 *T0 = &T3B[T3O[i]]; SDL_Texture *t = T0->t; int L = T0->lay;
