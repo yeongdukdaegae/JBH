@@ -416,8 +416,18 @@ static void render3dIn(DrawList *dl) {
                 int ka = mirror ? 0 : 0, kb = mirror ? 2 : 1, kc = mirror ? 1 : 2;
                 if (smP) {   /* 모서리 법선 → 세계 (크기로 나눈 뒤 모델과 같은 차례로 돌림) → 빛 */
                     CV *cvp[3] = {&A, &B, &Cv}; int kk[3] = {ka, kb, kc}, wi[3] = {ia, ib, ic};
+                    /* (0.10.2 · 최적화) 같은 꼭짓점 · 같은 모서리 법선이면 이 물체 안에서 빛을 한 번만 셈 (매끈한 공 = 꼭짓점마다 삼각형 6 개가 나눔) · JDH_NOVLC=1 = 모서리마다 */
+                    static int vlcOff = -1; if (vlcOff < 0) vlcOff = getenv("JDH_NOVLC") != NULL;
+                    static float *VLN, *VLL; static unsigned *VLS; static unsigned VLG; static int VLcap;
+                    int vlc = !vlcOff && !mdSky && !(md->wat && WATSH);
+                    if (vlc) { if (md->nv > VLcap) { VLcap = md->nv; VLN = jb_realloc(VLN, sizeof(float) * 3 * VLcap); VLL = jb_realloc(VLL, sizeof(float) * 6 * VLcap); VLS = jb_realloc(VLS, sizeof(unsigned) * VLcap); memset(VLS, 0, sizeof(unsigned) * VLcap); VLG = 0; }
+                        static const void *VLo; static int VLti = -1, VLp = -1; if (VLo != (const void *)o || ti <= VLti || pi != VLp) { if (++VLG == 0) { memset(VLS, 0, sizeof(unsigned) * VLcap); VLG = 1; } VLo = o; VLp = pi; } VLti = ti; }
                     for (int q = 0; q < 3; q++) {
-                        const float *N = pt->nrm[ti] + kk[q] * 3; double x = N[0] / (fabs(s[0]) > 1e-12 ? s[0] : 1e-12), y = N[1] / (fabs(s[1]) > 1e-12 ? s[1] : 1e-12), z = N[2] / (fabs(s[2]) > 1e-12 ? s[2] : 1e-12), t;
+                        const float *N = pt->nrm[ti] + kk[q] * 3;
+                        if (vlc) { int vi = wi[q]; float sg = 0;
+                            if (VLS[vi] == VLG && VLN[vi * 3] == N[0] && VLN[vi * 3 + 1] == N[1] && VLN[vi * 3 + 2] == N[2]) { const float *c = VLL + vi * 6;
+                                double vn[3] = {c[3], c[4], c[5]}; sg = dot3(vn, nn) < 0 ? -1.f : 1.f;
+                                if (sg > 0) { for (int qq = 0; qq < 3; qq++) { cvp[q]->l[qq] = c[qq]; cvp[q]->wn[qq] = c[3 + qq]; } continue; } } } double x = N[0] / (fabs(s[0]) > 1e-12 ? s[0] : 1e-12), y = N[1] / (fabs(s[1]) > 1e-12 ? s[1] : 1e-12), z = N[2] / (fabs(s[2]) > 1e-12 ? s[2] : 1e-12), t;
                         t = x * xf.cz - y * xf.sz; y = x * xf.sz + y * xf.cz; x = t;
                         t = y * xf.cx - z * xf.sx; z = y * xf.sx + z * xf.cx; y = t;
                         t = x * xf.cy + z * xf.sy; z = -x * xf.sy + z * xf.cy; x = t;
@@ -436,6 +446,7 @@ static void render3dIn(DrawList *dl) {
                         if (m->metal > 0 && !T3_RTR) { double bs[3] = {r * l3[0], g * l3[1], b * l3[2]}, mo[3]; metalCol(m, W[wi[q]], vn, bs, mo); l3[0] = mo[0] / fmax(r, 1); l3[1] = mo[1] / fmax(g, 1); l3[2] = mo[2] / fmax(b, 1); }   /* 금속 = 꼭짓점마다 */
                         if (m->fluo > 0) for (int qq = 0; qq < 3; qq++) l3[qq] = l3[qq] * (1 - m->fluo) + m->fluo;   /* (0.10.2) 형광 */
                         for (int qq = 0; qq < 3; qq++) { cvp[q]->l[qq] = (float)l3[qq]; cvp[q]->wn[qq] = (float)vn[qq]; }
+                        if (vlc) { int vi = wi[q]; VLS[vi] = VLG; memcpy(VLN + vi * 3, N, sizeof(float) * 3); for (int qq = 0; qq < 3; qq++) { VLL[vi * 6 + qq] = (float)l3[qq]; VLL[vi * 6 + 3 + qq] = (float)vn[qq]; } }
                     }
                     SDL_Color bc = {(Uint8)r, (Uint8)g, (Uint8)b, (Uint8)alT}; col = bc;
                     for (int qq = 0; qq < 3; qq++) T3_GLA[qq] = (float)(255 * gk * gc[qq]);

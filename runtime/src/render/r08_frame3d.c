@@ -12,21 +12,30 @@ static int mirFind(DrawList *dl) {
         M3 *m = o->m3; Model3 *md = m->model; int nt = 0; for (int p = 0; p < md->np; p++) nt += md->p[p].ntri; if (nt < 1 || nt > 20000) continue;
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z}, Mm[9]; rtXf(m, Mm);
         double ed[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}; if (dot3(ed, C3F) <= 0) continue;   /* 카메라 뒤 */
-        #define MW(k, out) do { double v0 = md->v[k][0] * s[0], v1 = md->v[k][1] * s[1], v2 = md->v[k][2] * s[2]; for (int j = 0; j < 3; j++) out[j] = P_[j] + v0 * Mm[j] + v1 * Mm[3 + j] + v2 * Mm[6 + j]; } while (0)
-        double n0[3] = {0, 0, 0}, amax = 0, at = 0;
-        for (int p = 0; p < md->np; p++) for (int t = 0; t < md->p[p].ntri; t++) { const int *T = md->p[p].t[t]; double A[3], B[3], C[3]; MW(T[0], A); MW(T[1], B); MW(T[2], C);
-            double u[3] = {B[0] - A[0], B[1] - A[1], B[2] - A[2]}, v[3] = {C[0] - A[0], C[1] - A[1], C[2] - A[2]}, n[3]; cross3(u, v, n); double a = sqrt(dot3(n, n)); at += a; if (a > amax) { amax = a; for (int j = 0; j < 3; j++) n0[j] = n[j] / a; } }
-        if (amax <= 0) continue;
-        for (int sg = 0; sg < 2; sg++) { double nn[3] = {sg ? -n0[0] : n0[0], sg ? -n0[1] : n0[1], sg ? -n0[2] : n0[2]}, ag = 0, dmax = -1e30;
+        /* (0.10.2 · 최적화) 평평한지 · 면 방향은 크기를 곱한 모델 공간에서 한 번만 셈 (회전 · 자리와 상관없음) — 물체 · 모델 · 크기가 같으면 지난 결과에 회전 · 자리만 곱함 (JDH_NOMIRCACHE=1 = 매 프레임) */
+        typedef struct { const void *o; const void *md; int nv; double k[3]; signed char ok[2]; double ns[2][3], dk[2], ag[2]; } MfC; static MfC MFC[1024]; static int mfOff = -1; if (mfOff < 0) mfOff = getenv("JDH_NOMIRCACHE") != NULL;
+        MfC *mc = &MFC[((uintptr_t)o >> 4) & 1023];
+        if (mfOff || mc->o != o || mc->md != md || mc->nv != md->nv || memcmp(mc->k, s, sizeof s)) {
+            mc->o = o; mc->md = md; mc->nv = md->nv; memcpy(mc->k, s, sizeof s); mc->ok[0] = mc->ok[1] = 0;
+            #define MW(k, out) do { out[0] = md->v[k][0] * s[0]; out[1] = md->v[k][1] * s[1]; out[2] = md->v[k][2] * s[2]; } while (0)
+            double n0[3] = {0, 0, 0}, amax = 0, at = 0;
             for (int p = 0; p < md->np; p++) for (int t = 0; t < md->p[p].ntri; t++) { const int *T = md->p[p].t[t]; double A[3], B[3], C[3]; MW(T[0], A); MW(T[1], B); MW(T[2], C);
-                double u[3] = {B[0] - A[0], B[1] - A[1], B[2] - A[2]}, v[3] = {C[0] - A[0], C[1] - A[1], C[2] - A[2]}, n[3]; cross3(u, v, n); double a = sqrt(dot3(n, n)); if (a <= 0) continue;
-                if (dot3(n, nn) / a > 0.999 || dot3(n, nn) / a < -0.999) { if (dot3(n, nn) > 0) ag += a; double d0 = dot3(nn, A); if (d0 > dmax) dmax = d0; } }
-            if (ag < 0.35 * at) continue;
+                double u[3] = {B[0] - A[0], B[1] - A[1], B[2] - A[2]}, v[3] = {C[0] - A[0], C[1] - A[1], C[2] - A[2]}, n[3]; cross3(u, v, n); double a = sqrt(dot3(n, n)); at += a; if (a > amax) { amax = a; for (int j = 0; j < 3; j++) n0[j] = n[j] / a; } }
+            if (amax > 0) for (int sg = 0; sg < 2; sg++) { double nn[3] = {sg ? -n0[0] : n0[0], sg ? -n0[1] : n0[1], sg ? -n0[2] : n0[2]}, ag = 0, dmax = -1e30;
+                for (int p = 0; p < md->np; p++) for (int t = 0; t < md->p[p].ntri; t++) { const int *T = md->p[p].t[t]; double A[3], B[3], C[3]; MW(T[0], A); MW(T[1], B); MW(T[2], C);
+                    double u[3] = {B[0] - A[0], B[1] - A[1], B[2] - A[2]}, v[3] = {C[0] - A[0], C[1] - A[1], C[2] - A[2]}, n[3]; cross3(u, v, n); double a = sqrt(dot3(n, n)); if (a <= 0) continue;
+                    if (dot3(n, nn) / a > 0.999 || dot3(n, nn) / a < -0.999) { if (dot3(n, nn) > 0) ag += a; double d0 = dot3(nn, A); if (d0 > dmax) dmax = d0; } }
+                if (ag < 0.35 * at) continue;
+                mc->ok[sg] = 1; memcpy(mc->ns[sg], nn, sizeof nn); mc->dk[sg] = dmax; mc->ag[sg] = ag; }
+            #undef MW
+        }
+        for (int sg = 0; sg < 2; sg++) { if (!mc->ok[sg]) continue; const double *ns = mc->ns[sg]; double nn[3];
+            for (int j = 0; j < 3; j++) nn[j] = ns[0] * Mm[j] + ns[1] * Mm[3 + j] + ns[2] * Mm[6 + j];
+            double dmax = dot3(nn, P_) + mc->dk[sg], ag = mc->ag[sg];
             double e = dot3(nn, C3E) - dmax; if (e <= 1e-4) continue;   /* 카메라가 이 면의 앞에 있어야 */
             double dd = dot3(ed, ed), sc = ag / fmax(dd, 1e-6);
             if (nC < 512) { CO[nC] = o; CP[nC][0] = nn[0]; CP[nC][1] = nn[1]; CP[nC][2] = nn[2]; CP[nC][3] = dmax; nC++; }
             if (sc > best) { best = sc; found = 1; MIRO = o; MPW[0] = nn[0]; MPW[1] = nn[1]; MPW[2] = nn[2]; MPW[3] = dmax; } }
-        #undef MW
     }
     if (found) for (int i = 0; i < nC && nMIRS < 256; i++) if (CO[i] != MIRO && dot3(CP[i], MPW) > 0.999 && fabs(CP[i][3] - MPW[3]) < 0.01 + 0.002 * fabs(MPW[3])) { int dup = 0; for (int j = 0; j < nMIRS; j++) dup |= MIRS[j] == CO[i]; if (!dup) MIRS[nMIRS++] = CO[i]; }   /* 같은 평면의 다른 금속도 같은 거울 그림을 씀 */
     return found;

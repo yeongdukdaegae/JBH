@@ -82,6 +82,8 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
     static int noC = -1; if (noC < 0) noC = getenv("JDH_NOCAVERT") != NULL;
     static int noLG = -1; if (noLG < 0) noLG = getenv("JDH_NOLOGPU") != NULL;   /* (0.10.2) 광원 오브젝트가 있어도 붙박이 (빛은 셰이더가 화소마다) · JDH_NOLOGPU=1 = 예전 (전부 CPU) */
     static int noMtl = -1; if (noMtl < 0) noMtl = getenv("JDH_NOGPUMTL") != NULL;   /* (0.10.2 · 「꼭짓점 빛 GPU 로」) 거울 그림의 금속 = 붙박이 + 셰이더 반사 · JDH_NOGPUMTL=1 = 예전 (CPU) */   /* (0.10.1) 동굴 조각도 GPU 에 올려 둠 (예전: 매 프레임 CPU 로 · 빛 · 하늘빛이 있으면 위 조건으로 원래 길) · JDH_NOCAVERT=1 = 예전 */
+    static int rtwhy = -1; if (rtwhy < 0) rtwhy = getenv("JDH_T_RTWHY") != NULL; if (rtwhy) { static long W[12]; static int fr; static double t0; int why = noM ? 0 : !rtOK() ? 1 : (nLO && noLG) ? 2 : OLVX ? 3 : (m->rtr && OPX_SHADER) ? 4 : (m->metal > 0 && (!MIRP || noMtl) && OPX_SHADER) ? 5 : m->blend ? 6 : m->fluo > 0 ? 7 : md->nv < 3 ? 8 : (skyOn && md->sky) ? 9 : 11;
+        W[why] += md->nv; if (perf_now() - t0 > 2000) { t0 = perf_now(); fprintf(stderr, "[rtwhy] noM %ld rtOK %ld LO %ld OLVX %ld rtr %ld metal %ld blend %ld fluo %ld nv %ld sky %ld ok/other %ld (verts/2s)\n", W[0],W[1],W[2],W[3],W[4],W[5],W[6],W[7],W[8],W[9],W[11]); memset(W,0,sizeof W); } (void)fr; }
     if (noM || !rtOK() || (nLO && noLG) || OLVX || ((m->rtr || (m->metal > 0 && (!MIRP || noMtl))) && OPX_SHADER) || m->blend || m->fluo > 0 || (md->cave && noC) || md->relive || OJE_RMODE || md->nv < 3) return 0;
     if (skyOn && md->sky) return 0;
     if (!s[0] || !s[1] || !s[2]) return 0;
