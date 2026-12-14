@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Realistic transparency: scenes without glass (metal only) skip the thickness and back-face passes (GL · HTML)
 · 2D layer over 3D: 2D objects made with dis. in a 3D scene now form a 2D layer drawn over the 3D view and work exactly as in a 2D scene (coordinates · layers · colliders · SeongBin camera · Canvas) — this used to be a Brothers Burst error · 2D made with oje. stays UI
 · GL / HTML realistic transparency optimised further: front metal reuses its phase-1 colour (not shaded twice) · prep buffers (normals · colours · index · metal) drawn in one pass with multiple render targets (old path where unsupported) · dispersion reduced where the image is stretched (lens rim) — no rainbow streaks
 · GL / HTML realistic transparency optimised: refraction march starts at a 2-pixel step · flat mirror metals skip the screen-space reflection march · dispersion from 4-tap averages instead of re-blurring 16 taps per channel · blur skipped when not needed — about a quarter less GPU time in the lens scene

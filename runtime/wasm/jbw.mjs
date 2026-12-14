@@ -502,9 +502,10 @@ function makeGfx(io, memOf, cstr, alloc) {
   }
   function g3RtComp() {   // 두께 → 화면에 합성 (깊이도 장면 깊이로)
     const w = rt.w, h = rt.h, F = rt.F;
+    if (rt.nf - rt.nm > 0) {   // (0.10.2 · 최적화) 유리가 없으면 두께 판을 건너뜀 (금속만 = 쓰지 않음)
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbT); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, rt.t.SD);
-    gl.useProgram(rt.pt); gl.uniform2f(rt.ut.vp, F[0] || w, F[1] || h); gl.uniform4f(rt.ut.pj, F[2], F[3], 1, 1); gl.bindVertexArray(rt.vao); gl.drawArrays(gl.TRIANGLES, 0, rt.nf + rt.nb);
+    gl.useProgram(rt.pt); gl.uniform2f(rt.ut.vp, F[0] || w, F[1] || h); gl.uniform4f(rt.ut.pj, F[2], F[3], 1, 1); gl.bindVertexArray(rt.vao); gl.drawArrays(gl.TRIANGLES, 0, rt.nf + rt.nb); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
     ['SC', 'SD', 'TH', 'FN', 'FC', 'FB'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE4 + i); gl.bindTexture(gl.TEXTURE_2D, rt.t[k]); });
     gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, rt.mro > 0.5 && mr.tc ? mr.tc : null); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, rt.t.MN); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, rt.t.MB); gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, rt.t.BN); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, rt.t.FX); gl.activeTexture(gl.TEXTURE0);   // (0.10.2) 평면 거울 그림 · 맨 앞 금속
