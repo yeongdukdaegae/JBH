@@ -331,7 +331,7 @@ static void render3dIn(DrawList *dl) {
             int r, g, b; hexRGB(hex, &r, &g, &b);
             if (T3_RTR && !m->rtr) {   /* 거울 금속: 흡수 자리 = −1 (표시) · 몸 색 자리 = 금속 색 · 알파 자리 = 반사율 */
                 T3_SG = MIRON && mirIn(o) ? -2 : -1; T3_A0 = (int)lrint(fmin(1, m->metal) * 255); for (int q = 0; q < 3; q++) T3_BC[q] = (unsigned char)fmin(255, m->metalC[q] * 255); }
-            else if (T3_RTR) { double L0 = fmax(1e-3, md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])))); T3_SG = (float)(-log(1 - fmin(al, 247) / 255.0) / L0); T3_A0 = al; T3_IOR = m->ior > 0 ? m->ior : 1.4f;
+            else if (T3_RTR) { double L0 = fmax(1e-3, md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])))); T3_SG = (float)(-log(1 - fmin(al, 247) / 255.0) / L0); T3_A0 = al; T3_IOR = (m->refr == 2 || (m->refr == 0 && !OPX_REFR)) ? 1.0f : m->ior > 0 ? m->ior : 1.4f;
                 double li = CAM3.amb + (1 - CAM3.amb) * 0.65; T3_BC[0] = (unsigned char)fmin(255, r * li); T3_BC[1] = (unsigned char)fmin(255, g * li); T3_BC[2] = (unsigned char)fmin(255, b * li); }   /* 산란 색 = 몸 색 × 고른 빛 (면 방향과 상관없이) */
             double uvm[8]; SDL_Texture *tex = md->own ? NULL : faceTex(fo, uvm);
             T3_FR = tex && fo && fo->tex.path && !strncmp(fo->tex.path, "terra/", 6) ? 2 : 0;   /* 내장 텍스쳐 (잎 · 껍질 = 투명 / 불투명뿐) */

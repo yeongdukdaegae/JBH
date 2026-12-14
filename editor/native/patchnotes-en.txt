@@ -1,5 +1,6 @@
 0.10.2
 Added
+- optix: opx.setRefraction(bit, "id") — turns light bending of realistic transparent objects on/off ("" = all)
 - HTML: mirror pass on the GPU too (incl. light-source objects and metal per-vertex light) · the mirror pass paints only the screen area the mirror covers (EXE · HTML)
 - optix mirror pass faster: reflected objects stay on the GPU (the shader drops what is behind the mirror) · mirror search computed once per object · smooth objects light each vertex once
 - GL: light objects and metals in mirrors are lit per vertex on the GPU instead of per pixel (same look as the old CPU vertex lighting · small GPU cost · JDH_PIXLIGHTS=1 = per pixel) · the Hi-Z skip behind glass is off by default (it was slower on a real PC)

@@ -139,7 +139,7 @@ static void yunStep(void) {
 /* (0.10.1) optix — 빛 (obJector 하위 · Use optix call opx;) · 옛 oje.setLight / setObjLight 는 그대로 (레거시) */
 OpxSpark SPKS[SPARK_MAX]; int nSPKS;
 char OGLOW_ID[OGLOW_MAX][64]; double OGLOW_S[OGLOW_MAX]; int nOGLOW;
-OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, OPX_SHADER = 1; double OPX_TR = 1;
+OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, OPX_SHADER = 1, OPX_REFR = 1; double OPX_TR = 1;
 static int opxCall(Node *c, Env *env, const char *n) {
     needObj(c);
     if (IS("setLight")) {   /* opx.setLight([x, y, z], 세기, "#색"[, 방향 [dx, dy, dz] 또는 "비출 모델 id", 원뿔 각 (도)]) */
@@ -205,6 +205,13 @@ static int opxCall(Node *c, Env *env, const char *n) {
         if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
         double v = numArg(c->args.v[1], env); if (!(v >= 1 && v <= 3)) RT(c, "optix: 굴절률은 1 ~ 3 이어야 합니다 (받은 값 %g)", v);
         o->m3->ior = (float)v; redraw(); return S_OK;
+    }
+    if (IS("setRefraction")) {   /* (0.10.2) opx.setRefraction(bit, "id") — 사실적 투명 물체의 빛 꺾임 켜기 · 끄기 (끄면 굴절률 1 = 곧게 지나감) · id 가 "" 이면 전체 (모든 물체의 따로 정한 값도 지움) */
+        int on = numArg(c->args.v[0], env) != 0; const char *id = c->args.n > 1 ? idArg(c, 1, env) : "";
+        if (!id || !*id) { OPX_REFR = on; FOR_OBJ(q) if (q->m3) q->m3->refr = 0; redraw(); return S_OK; }
+        Obj *o = objOf(id, c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c); if (!o) return S_OK;
+        if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        o->m3->refr = on ? 1 : 2; redraw(); return S_OK;
     }
     if (IS("setObjMetal")) {   /* (0.10.2) opx.setObjMetal("id", 반사율 0 ~ 1, 색) — 주변 (하늘 · 땅) 을 비추는 금속 + 금속 색 반짝임 · 0 = 끔 */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);

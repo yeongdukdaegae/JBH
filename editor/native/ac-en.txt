@@ -570,6 +570,7 @@ optix	setPixeLight	builtin	(bit)	setPixeLight(true);	optix · per-pixel light on
 optix	setRealTransp	builtin	("id", bit)	setRealTransp("id", true);	opx · realistic transparency (absorption · refraction · scattering) on / off
 optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · realistic transparency see-through rate (0 ~ 1)
 optix	setObjRefract	builtin	(string, float)	setObjRefract("id", 1.5);	opx · realistic transparency refractive index (1 ~ 3 · glass 1.5)
+optix	setRefraction	builtin	(bit, string)	setRefraction(false, "id");	opx · refraction on/off ("" = all)
 optix	setShader	builtin	(bit)	setShader(false);	opx · realistic light on / off (default 1)
 optix	isShader	var	bit	isShader	opx · realistic light is on (bit)
 optix	setObjMetal	builtin	("id", rate, colour)	setObjMetal("id", 0.9, "#e8b860");	opx · metal (reflect rate · colour)
