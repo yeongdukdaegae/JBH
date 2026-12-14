@@ -1,5 +1,6 @@
 0.10.2
 Added
+- GL: light objects and metals in mirrors are lit per vertex on the GPU instead of per pixel (same look as the old CPU vertex lighting · small GPU cost · JDH_PIXLIGHTS=1 = per pixel) · the Hi-Z skip behind glass is off by default (it was slower on a real PC)
 - GL: scenes with light objects (oje.setLight) stay on the GPU and the light is computed per pixel in the shader (before: every object's vertex lighting ran on the CPU each frame) · metals seen in mirrors get reflections and glints on the GPU · the empty-area skip behind glass now replays the original steps (no stair patterns) and is on again
 - optix: lights too weak to change a colour step (1/255) around an object are skipped for it · the Hi-Z skip behind glass is off by default (it made stair patterns at lens edges)
 - Realistic transparency (GL · HTML): rays through glass skip empty screen areas using a per-8×8-tile nearest-depth map · lighter metal colour in the mirror pass (same image)

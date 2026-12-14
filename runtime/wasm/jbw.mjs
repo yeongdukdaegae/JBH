@@ -514,7 +514,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbT); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, rt.t.SD);
     gl.useProgram(rt.pt); gl.uniform2f(rt.ut.vp, F[0] || w, F[1] || h); gl.uniform4f(rt.ut.pj, F[2], F[3], 1, 1); gl.bindVertexArray(rt.vao); gl.drawArrays(gl.TRIANGLES, 0, rt.nf + rt.nb); }
-    const hz = rt.hok && rt.nf - rt.nm > 0;   // (0.10.2) 건너뛸 때도 원래 걸음을 그대로 (깊이 읽기만 생략)
+    const hz = false && rt.hok && rt.nf - rt.nm > 0;   // (0.10.2) 기본 끔 — 사용자 PC 에서 켜면 느렸음
     if (hz) {   // (0.10.2 · 최적화) 칸마다 가장 가까운 장면 깊이
       gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbH); gl.viewport(0, 0, rt.hw, rt.hh); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, rt.t.SD); gl.useProgram(rt.ph); gl.uniform2f(rt.uh.vp, w, h); gl.uniform2f(rt.uh.ab, F[2], F[3]); gl.bindVertexArray(rt.qvao); gl.drawArrays(gl.TRIANGLES, 0, 3); }
