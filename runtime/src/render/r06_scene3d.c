@@ -334,7 +334,15 @@ static void render3dIn(DrawList *dl) {
                 if (dot3(nn, toE) <= 0) {   /* 뒷면 (정규화 전에 — 방향만 봄) */
                     if (T3_RTR && m->rtr) {   /* (0.10.2) 사실적 투명: 뒷면 = 두께 (빛 계산 없음) · 거울 금속은 앞면만 */
                         CV A, B, Cv; memset(&A, 0, sizeof A); memset(&B, 0, sizeof B); memset(&Cv, 0, sizeof Cv); memcpy(A.c, Cm[ia], sizeof A.c); memcpy(B.c, Cm[ib], sizeof B.c); memcpy(Cv.c, Cm[ic], sizeof Cv.c);
-                        SDL_Color c0 = {0, 0, 0, 255}; int sm0 = T3_SM, ws0 = T3_WS; T3_SM = 0; T3_WS = 0; T3_RTB = 1; triEmit(A, B, Cv, c0, NULL, NULL); T3_RTB = 0; T3_SM = sm0; T3_WS = ws0;
+                        int vn0 = T3_VN; T3_VN = 0;
+                        if (smP && !getenv("JDH_FLATBACK")) {   /* (0.10.2 · 「미세한 깨짐」) 뒷면도 매끈한 법선 (나가는 빛이 삼각형마다 꺾여 렌즈 속에 톱니 · 칸이 생김) */
+                            CV *cvp[3] = {&A, &B, &Cv}; int kk[3] = {0, mirror ? 2 : 1, mirror ? 1 : 2};
+                            for (int q = 0; q < 3; q++) { const float *N = pt->nrm[ti] + kk[q] * 3; double x = N[0] / (fabs(s[0]) > 1e-12 ? s[0] : 1e-12), y = N[1] / (fabs(s[1]) > 1e-12 ? s[1] : 1e-12), z = N[2] / (fabs(s[2]) > 1e-12 ? s[2] : 1e-12), t;
+                                t = x * xf.cz - y * xf.sz; y = x * xf.sz + y * xf.cz; x = t; t = y * xf.cx - z * xf.sx; z = y * xf.sx + z * xf.cx; y = t; t = x * xf.cy + z * xf.sy; z = -x * xf.sy + z * xf.cy; x = t;
+                                double vn[3] = {x, y, z}; norm3(vn); if (dot3(vn, nn) < 0) { vn[0] = -vn[0]; vn[1] = -vn[1]; vn[2] = -vn[2]; }
+                                for (int qq = 0; qq < 3; qq++) cvp[q]->wn[qq] = (float)vn[qq]; }
+                            T3_VN = 1; }
+                        SDL_Color c0 = {0, 0, 0, 255}; int sm0 = T3_SM, ws0 = T3_WS; T3_SM = 0; T3_WS = 0; T3_RTB = 1; triEmit(A, B, Cv, c0, NULL, NULL); T3_RTB = 0; T3_SM = sm0; T3_WS = ws0; T3_VN = vn0;
                     }
                     continue;
                 }

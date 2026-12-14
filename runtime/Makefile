@@ -16,7 +16,7 @@ else
   EXE = jawbreaker
 endif
 
-$(EXE): $(SRC) src/jb.h src/rt.h
+$(EXE): $(SRC) $(wildcard src/*/*.c) src/jb.h src/rt.h   # src/*/*.c = render · gfx · check · run 의 조각 (포함만 됨 · 바뀌면 다시 빌드)
 	$(CC) $(CFLAGS) $(WARN) -Ivendor $(SDL_CFLAGS) -pthread -o $@ $(SRC) $(SDL_LIBS) -lm -ldl
 
 check: $(EXE)

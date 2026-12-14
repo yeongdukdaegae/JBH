@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Realistic transparency / metal reflection optimised: refraction traces green once (red, blue and pupil blur derived from the offset) and the front metal layer is computed once — software frame about 410 → 160 ms · GL and HTML trace 1 ray instead of 5 · jagged teeth / cell pattern inside lenses removed (smooth back-face normals · exit point from the real back depth)
 · Realistic transparency: alpha (setObjAlpha) controls how blurry / hazy a lens is (lower = sharper) · refracted rays leaving the screen use sky / ground colour (no streaks at lens edges) · dispersion limited to 3 px · metal seen in metal uses its finished reflection colour (silver ball bottom no longer white) · less default blur
 · opx.setShader(bit) · opx.isShader — turn realistic light (realistic transparency · refraction · metal reflections · mirrors · per-pixel light) on or off at once (default on · for slow PCs)
 · opx.setObjRefract("id", index) — refractive index of realistic transparent objects (water 1.33 · glass 1.5 · diamond 2.42) · realistic refraction: bends again at the real back face · total internal reflection · dispersion (rainbow edges) · blur from the pupil size (software · GL · HTML)
