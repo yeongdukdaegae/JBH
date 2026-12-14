@@ -60,11 +60,11 @@ static const Spec DIS_FUNCS[] = {
     {"escParent",1,{S_}},{"splitParent",1,{S_}},{"setObjLayer",2,{S_,I_}},{"ascendObjLayer",2,{S_,I_}},{"setTxtContent",2,{S_,S_}},{"tagObj",2,{S_,S_}},
     {"setObjCyl",4,{M12,S_,F_,C_}},{"setObjPlg",6,{M12,M12,M12,M12,S_,C_}},{"setObjAlpha",2,{S_,I_}},
     {"disableObj",1,{S_}},{"enableObj",1,{S_}},{"setObjRenderable",1,{S_}},{"setObjRenderableOut",1,{S_}},{"setObjColor",2,{S_,C_}},{"setObjOverlay",3,{S_,C_,I_}},{"setGlow",3,{S_,C_,F_}},
-    {"rotateObj",3,{S_,F_,I_}},{"setRenderLimit",1,{I_}},{"setTilemap",2,{M12,S_}},{NULL}};
+    {"rotateObj",3,{S_,F_,I_}},{"setRenderLimit",1,{I_}},{"setTilemap",2,{M12,S_}},{"setParticle",7,{M12,S_,M12,B_,I_,F_,C_}},{NULL}};
 static const Spec CAN_FUNCS[] = {{"setUi",1,{S_}},{"setasButton",1,{S_}},{"bindInput",1,{S_}},{"setUpScene",0},{"nameScene",1,{S_}},{"setScene",1,{S_}},
     {"sendtoScene",1,{S_}},{"popupScene",1,{S_}},{"closeScene",0},{"obj.setExistableScene",2,{S_,S_}},{NULL}};
 /* obJector 의 3D 명령 (나머지 이름은 DisPlayer 와 같은 명령 — 만든 2D 오브젝트는 모두 UI) · 실행은 M_DIS 와 같은 길 (gfx.c) */
-static const Spec OJE_FUNCS[] = {{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
+static const Spec OJE_FUNCS[] = {{"setParticle",7,{M13,S_,M13,B_,I_,F_,C_}},{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
     {"setLight",2,{M13,F_}},{"setAmbient",1,{F_}},{"setObjLight",3,{S_,F_,C_}},{"setPoint",2,{S_,M13}},{"setModelPos",2,{S_,M13}},{"moveModel",3,{S_,M13,I_}},{"moveEase",3,{S_,M13,I_}},{"rotateModel",3,{S_,M13,I_}},{"setRotation",2,{S_,M13}},
     {"setModelScale",2,{S_,M13}},{"setModel",4,{M13,M13,S_,S_}},{"setSphere",4,{M13,M13,S_,C_}},{"setPlane",4,{M13,M13,S_,C_}},{"setMesh",6,{M13,M13,S_,CP,CP,C_}},{"setShape",6,{M13,M13,S_,S_,A_,C_}},{"setLathe",6,{M13,M13,S_,CP,I_,C_}},{"setBlob",6,{M13,M13,S_,CP,I_,C_}},{"setSurface",6,{M13,M13,S_,CP,CP,C_}},{"setSmooth",2,{S_,I_}},{"setFaceCurve",4,{S_,I_,F_,I_}},{"setRenderMode",1,{S_}},{"setRenderDistance",1,{I_}},{"setExRender",1,{I_}},{"setAntiAliasing",1,{B_}},
     {"setPanel",4,{A_,A_,S_,C_}},{"setPolyPanel",6,{M12,M12,M12,M12,S_,C_}},{NULL}};

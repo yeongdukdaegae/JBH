@@ -74,7 +74,7 @@ static double exFog(double dist) { double d = OJE_EXR; if (d <= 0 || dist <= d) 
 static int T3_GASV; static int T3_GC[6];   /* SteamFunk 층을 넣는 동안: 꼭짓점마다 투명도 · 색 (CV 의 u · v) */
 /* (0.10.1) 유체 투명도 (Fluwery fl.setClarity): 물속을 지난 길이 L 만큼 물색으로 — 흐림 = 1 − e^(−흡수 · L) · 카메라가 물속이면 물색 안개 */
 static double WAT[8][9]; static const Model3 *WMD[8]; static int nWAT, WUND = -1, T3_WS, WTJ = -1;
-static void sparkEmit(void); static int SPK_NL;   /* (0.10.2) 이번 프레임에 불꽃이 잠깐 더한 optix 빛 수 (동굴 어둠은 진짜 빛만) */
+static void sparkEmit(void); static void ptcEmit3(void); static void ptcDraw2(void); static int SPK_NL;   /* (0.10.2) 이번 프레임에 불꽃이 잠깐 더한 optix 빛 수 (동굴 어둠은 진짜 빛만) */
 static int T3_VN;   /* (0.10.2) 넣는 꼭짓점에 세계 법선 (CV.wn) 이 있음 → 사실적 투명 · 금속 반사가 면마다가 아니라 부드럽게 */
 static void rtVN(const Tri3 *T, int q, const float *P, float fx, float fy, float *nx, float *ny) {   /* (0.10.2) 꼭짓점 법선 (카메라 공간 · 눈 쪽) — 없으면 면 법선 */
     if (!T->hv) { *nx = fx; *ny = fy; return; }

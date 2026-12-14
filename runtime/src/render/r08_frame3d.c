@@ -131,6 +131,45 @@ static void sparkEmit(void) {
     }
     T3_FR = fr; T3_SM = sm; T3_IMG = im; T3_BL = 0;
 }
+/* (0.10.2) dis/oje.setParticle — 입자: 프레임마다 움직임 (힘 · 중력 · 공기 저항 조금) · 끝 40 % 동안 흐려짐 · 3D = 카메라를 보는 판 · 2D = 화면 판 */
+static SDL_Texture *PTCT;
+static SDL_Texture *ptcDefTex(void) {
+    if (!PTCT) { enum { N = 32 }; static uint32_t px[N * N]; for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { double dx = (x + 0.5) / N * 2 - 1, dy = (y + 0.5) / N * 2 - 1, r = sqrt(dx * dx + dy * dy), a = r >= 1 ? 0 : pow(1 - r * r, 1.6);
+            px[y * N + x] = 0x00ffffffu | ((uint32_t)(a * 255 + 0.5) << 24); }
+        PTCT = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, N, N); if (PTCT) { SDL_SetTextureBlendMode(PTCT, SDL_BLENDMODE_BLEND); SDL_UpdateTexture(PTCT, NULL, px, N * 4); } }
+    return PTCT;
+}
+static void ptcStep(int dim) {   /* 이 차원의 입자를 지난 프레임부터 지금까지 움직이고 다 된 것은 뺌 */
+    static double last[4]; double now = perf_now(), dt = last[dim] > 0 ? (now - last[dim]) / 1000.0 : 0; last[dim] = now; if (dt > 0.1) dt = 0.1;
+    if (dt <= 0) return; int k = 0; float g = dim == 3 ? 9.8f : 980.0f, dr = (float)exp(-0.6 * dt);
+    for (int i = 0; i < nPTCL; i++) { Ptc *q = &PTCL[i];
+        if (q->dim == dim) { q->age += (float)dt; if (q->age >= q->life) continue;
+            if (q->grav) q->v[1] -= g * (float)dt; for (int c = 0; c < 3; c++) { q->v[c] *= dr; q->p[c] += q->v[c] * (float)dt; } }
+        if (k != i) PTCL[k] = *q; k++; }
+    nPTCL = k;
+}
+static float ptcFade(const Ptc *q) { float t = q->age / q->life; return t < 0.6f ? 1.0f : fmaxf(0, 1 - (t - 0.6f) / 0.4f); }
+static void ptcEmit3(void) {
+    if (!nPTCL) return; if (!MIRP) ptcStep(3);
+    int fr = T3_FR, sm = T3_SM; Img *im = T3_IMG; T3_FR = 0; T3_SM = 0; T3_IMG = NULL; T3_RTR = 0; T3_DF = 0; T3_BL = 0;
+    for (int i = 0; i < nPTCL; i++) { const Ptc *q = &PTCL[i]; if (q->dim != 3) continue; float a = ptcFade(q); if (a <= 0.004f) continue;
+        SDL_Texture *t = q->img ? imgTex((Img *)q->img) : ptcDefTex(); if (!t) continue;
+        double P[4][3]; static const double sx[4] = {-1, -1, 1, 1}, sy[4] = {1, -1, -1, 1};
+        for (int k = 0; k < 4; k++) for (int c = 0; c < 3; c++) P[k][c] = q->p[c] + (C3R[c] * sx[k] * q->s[0] + C3U[c] * sy[k] * q->s[1]) * 0.5;
+        CV A = terCV(P[0], q->uv[0], q->uv[1]), B = terCV(P[1], q->uv[0], q->uv[3]), C = terCV(P[2], q->uv[2], q->uv[3]), D = terCV(P[3], q->uv[2], q->uv[1]);
+        SDL_Color col = {q->c[0], q->c[1], q->c[2], (Uint8)(a * 255)}; triEmit(A, B, C, col, t, NULL); triEmit(A, C, D, col, t, NULL); }
+    T3_FR = fr; T3_SM = sm; T3_IMG = im;
+}
+static void ptcDraw2(void) {
+    if (!nPTCL) return; ptcStep(2);
+    for (int i = 0; i < nPTCL; i++) { const Ptc *q = &PTCL[i]; if (q->dim != 2) continue; float a = ptcFade(q); if (a <= 0.004f) continue;
+        SDL_Texture *t = q->img ? imgTex((Img *)q->img) : ptcDefTex(); if (!t) continue;
+        SDL_Vertex v[4]; static const float cx[4] = {-1, 1, 1, -1}, cy[4] = {1, 1, -1, -1}; int idx[6] = {0, 1, 2, 0, 2, 3};
+        float uu[4] = {q->uv[0], q->uv[2], q->uv[2], q->uv[0]}, vv[4] = {q->uv[1], q->uv[1], q->uv[3], q->uv[3]};
+        for (int k = 0; k < 4; k++) { w2s(q->p[0] + cx[k] * q->s[0] * 0.5, q->p[1] + cy[k] * q->s[1] * 0.5, &v[k].position.x, &v[k].position.y);
+            v[k].color.r = q->c[0]; v[k].color.g = q->c[1]; v[k].color.b = q->c[2]; v[k].color.a = (Uint8)(a * 255); v[k].tex_coord.x = uu[k]; v[k].tex_coord.y = vv[k]; }
+        SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); SDL_RenderGeometry(ren, t, v, 4, idx, 6); }
+}
 static void render3d(DrawList *dl) {
     double now = perf_now(); sparkTick(now); int n0 = nOPX; SPK_NL = 0;
     for (int i = 0; i < nSPKS && nOPX < OPX_MAX; i++) { const OpxSpark *S = &SPKS[i]; double e = sparkEnv(S, now); if (e <= 0.01) continue;

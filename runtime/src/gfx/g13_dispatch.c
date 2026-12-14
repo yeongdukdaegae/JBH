@@ -1,6 +1,30 @@
 /* gfx/g13_dispatch.c — 명령 나눠 보내기 (ojeCall · gfxCallInner)
  * gfx.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
+/* (0.10.2) dis.setParticle([x, y], "텍스쳐 id", [가로, 세로], 중력 bit, 개수, 힘, "#색") · oje.setParticle([x, y, z], "텍스쳐 id", [가로, 세로, 깊이], …)
+ *   한 자리에서 개수만큼 사방으로 (힘 = 처음 속도 · 단위/초 · 0.5 ~ 1 배로 흩음) · 중력 1 = 아래로 떨어짐 · 수명 0.8 ~ 1.4 초 · 끝의 40 % 동안 흐려짐
+ *   텍스쳐 id = mag.setasTexture 로 만든 이름 · "" = 기본 (부드러운 점) · 색 = 텍스쳐에 곱함 */
+static unsigned PTC_RNG = 0x9e3779b9u;
+static double ptcRnd(void) { PTC_RNG ^= PTC_RNG << 13; PTC_RNG ^= PTC_RNG >> 17; PTC_RNG ^= PTC_RNG << 5; return (PTC_RNG & 0xffffff) / 16777216.0; }
+static int ptcCmd(Node *c, Env *env, int dim) {
+    double P[3] = {0, 0, 0}, S[3] = {1, 1, 1};
+    if (dim == 3) { mat13(c->args.v[0], env, P); mat13(c->args.v[2], env, S); } else { mat12(c->args.v[0], env, P); mat12(c->args.v[2], env, S); }
+    char *tid = strArg(c->args.v[1], env); int grav = numArg(c->args.v[3], env) != 0; double cn = numArg(c->args.v[4], env), force = numArg(c->args.v[5], env);
+    char cc[8]; colorArg(c->args.v[6], env, cc); double q3[3]; hexRgb(cc, q3); int r = (int)q3[0], g = (int)q3[1], b = (int)q3[2];
+    if (!(cn >= 0)) RT(c->args.v[4], "입자 개수는 0 이상이어야 합니다 (받은 값 %g)", cn);
+    void *img = NULL; float uv[4] = {0, 0, 1, 1};
+    if (*tid) { TexDef *d = hm_get(&texDefs, jb_in(tid)); if (!d) RT(c->args.v[1], "'%s' 은(는) 텍스쳐 이름이 아닙니다 (mag.setasTexture 로 만든 이름 · 기본 점은 \"\")", tid);
+        ImgE *e = imgOf(d->path, c); img = e->img; if (e->w > 0 && e->h > 0) { uv[0] = (float)(fmin(d->x1, d->x2) / e->w); uv[1] = (float)(fmin(d->y1, d->y2) / e->h); uv[2] = (float)(fmax(d->x1, d->x2) / e->w); uv[3] = (float)(fmax(d->y1, d->y2) / e->h); } }
+    int n = (int)cn; if (n > PTC_MAX) n = PTC_MAX;
+    for (int i = 0; i < n; i++) { Ptc *q; if (nPTCL < PTC_MAX) q = &PTCL[nPTCL++]; else q = &PTCL[(int)(ptcRnd() * PTC_MAX) % PTC_MAX];   /* 가득 차면 아무거나 바꿈 */
+        double d[3]; if (dim == 3) { double z = ptcRnd() * 2 - 1, a = ptcRnd() * 6.283185307, rr = sqrt(fmax(0, 1 - z * z)); d[0] = rr * cos(a); d[1] = z; d[2] = rr * sin(a); } else { double a = ptcRnd() * 6.283185307; d[0] = cos(a); d[1] = sin(a); d[2] = 0; }
+        double sp = force * (0.5 + 0.5 * ptcRnd());
+        for (int k = 0; k < 3; k++) { q->p[k] = (float)P[k]; q->v[k] = (float)(d[k] * sp); }
+        q->age = 0; q->life = (float)(0.8 + 0.6 * ptcRnd()); q->s[0] = (float)S[0]; q->s[1] = (float)S[1]; memcpy(q->uv, uv, sizeof uv);
+        q->c[0] = (unsigned char)r; q->c[1] = (unsigned char)g; q->c[2] = (unsigned char)b; q->dim = (unsigned char)dim; q->grav = (unsigned char)grav; q->img = img; }
+    free(tid); redraw(); return S_OK;
+}
 static int ojeCall(Node *c, Env *env, const char *n) {
+    if (IS("setParticle")) return ptcCmd(c, env, 3);
     if (IS("setCube")) {
         needObj(c);
         double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
@@ -786,6 +810,7 @@ static int gfxCallInner(Node *c, Env *env) {
         return S_OK;
     }
     if (IS("setupObject")) { sceneKind(c, c->oje ? 8 : 4); *skf(SCN) |= 2; rt_sys(c->oje ? "obJector: 오브젝트 기능 활성화" : "DisPlayer: 오브젝트 기능 활성화"); return S_OK; }
+    if (IS("setParticle")) return ptcCmd(c, env, 2);
     if (IS("setObject")) {
         needObj(c);
         const char *id = idArg(c, 1, env);

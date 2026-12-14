@@ -138,6 +138,7 @@ static void yunStep(void) {
 }
 /* (0.10.1) optix — 빛 (obJector 하위 · Use optix call opx;) · 옛 oje.setLight / setObjLight 는 그대로 (레거시) */
 OpxSpark SPKS[SPARK_MAX]; int nSPKS;
+Ptc PTCL[PTC_MAX]; int nPTCL;
 char OGLOW_ID[OGLOW_MAX][64]; double OGLOW_S[OGLOW_MAX]; int nOGLOW;
 OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, OPX_SHADER = 1, OPX_REFR = 1; double OPX_TR = 1;
 static int opxCall(Node *c, Env *env, const char *n) {

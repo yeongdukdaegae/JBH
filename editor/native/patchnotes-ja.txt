@@ -1,5 +1,6 @@
 0.10.2
 追加
+- DisPlayer · obJector: dis.setParticle([x, y], "テクスチャ id", [大きさ], 重力, 個数, 力, "#色") · oje.setParticle([x, y, z], …) — 粒 (火花 · ほこり · 湯気) を一度にまく · 例 forge (鍛冶場 · ダマスカス鍛造 · エッチング)
 - optix: リアルな透明物体が画面で重なると二層で計算 — 奥のガラスを先に合成し手前のガラスがそれを屈折させて見る (間の距離で変わる · EXE · HTML · JDH_NOGLASS2=1 = 以前)
 - optix: opx.setRefraction(bit, "id") — リアルな透明物体の屈折をオン/オフ ("" = 全体)
 - HTML: 鏡の描画も GPU に (光源オブジェクト · 金属の頂点ライト含む) · 鏡の描画は鏡が見える画面範囲だけ塗る (EXE · HTML)

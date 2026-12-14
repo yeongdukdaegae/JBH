@@ -148,6 +148,10 @@ typedef double (*CaveSd)(const void *u, const double *p);   /* 모양 안 = 양�
 typedef struct { double p[3], c[3], s, d[3], ang; char aim[64]; int spot; } OpxL;   /* aim = 비출 모델 id (비면 d 방향) · ang = 원뿔 전체 각 (도) */
 typedef struct { double p[3], c[3], rad, str, t0, d[3], ang; int gen, dem, dir; char aim[64]; } OpxSpark;   /* dir = 방향이 있음 (d 또는 aim 쪽으로 · 빛은 원뿔 · 빛 조각은 그쪽으로 늘어남) */   /* (0.10.2) opx.setSpark — 자리 · 색 (0 ~ 1) · 반지름 · 세기 · 시작 (perf_now ms) · 켜지는 · 꺼지는 시간 (ms) */
 #define SPARK_MAX 512
+/* (0.10.2) dis/oje.setParticle — 한 번에 뿌리는 입자 (위치 · 속도 · 남은 수명 · 크기 · 색 · 텍스쳐 칸) · 그리기 쪽이 프레임마다 움직임 */
+typedef struct { float p[3], v[3], age, life, s[2], uv[4]; unsigned char c[3], dim, grav; void *img; } Ptc;
+#define PTC_MAX 16384
+extern Ptc PTCL[PTC_MAX]; extern int nPTCL;
 extern OpxSpark SPKS[SPARK_MAX]; extern int nSPKS;
 #define OGLOW_MAX 64
 extern char OGLOW_ID[OGLOW_MAX][64]; extern double OGLOW_S[OGLOW_MAX]; extern int nOGLOW;   /* (0.10.2) opx.setObjGlow — 겉면이 빛나고 둘레를 비추는 오브젝트 (세기 = opx.setLight 와 같은 식) */

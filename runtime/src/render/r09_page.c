@@ -135,6 +135,7 @@ static void gamePaint(void) {
         }
         drawO(dl.v2[i], vx, vy, vw, vh, 0);
     }
+    ptcDraw2();   /* (0.10.2) dis.setParticle 입자 (오브젝트 위) */
     while (xi < xn) xdraw(XO[xi++], TX_d * TX_z);
     xpaint(XW_OWN, TX_d * TX_z);   /* 자체 층: 오브젝트 위 · UI 아래 */
     { double t_ = perf_now(); GPS[1] = t_ - gs0; gs0 = t_; }

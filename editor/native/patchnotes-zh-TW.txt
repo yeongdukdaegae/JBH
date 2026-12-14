@@ -1,5 +1,6 @@
 0.10.2
 新增
+- DisPlayer · obJector: dis.setParticle([x, y], "材質 id", [大小], 重力, 數量, 力, "#顏色") · oje.setParticle([x, y, z], …) — 一次撒出粒子 (火花 · 灰塵 · 蒸氣) · 範例 forge (鐵匠鋪 · 大馬士革鋼鍛造 · 蝕刻)
 - optix: 真實透明物體在畫面上重疊時按兩層計算 — 先合成後面的玻璃, 前面的玻璃再對其折射 (隨兩者距離變化 · EXE · HTML · JDH_NOGLASS2=1 = 舊方式)
 - optix: opx.setRefraction(bit, "id") — 開關真實透明物體的光線折射 ("" = 全部)
 - HTML: 鏡像繪製也交給 GPU (含光源物體 · 金屬頂點光照) · 鏡像只繪製鏡子所在的螢幕區域 (EXE · HTML)

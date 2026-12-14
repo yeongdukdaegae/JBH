@@ -1,5 +1,6 @@
 0.10.2
 Added
+- DisPlayer · obJector: dis.setParticle([x, y], "texture id", [size], gravity, count, force, "#colour") · oje.setParticle([x, y, z], …) — burst of particles (sparks · dust · steam) · example forge (smithy · damascus forging · etching)
 - optix: overlapping realistic transparent objects are computed in two layers — the back glass is composited first and the front glass refracts it (depends on the distance between them · EXE · HTML · JDH_NOGLASS2=1 = old)
 - optix: opx.setRefraction(bit, "id") — turns light bending of realistic transparent objects on/off ("" = all)
 - HTML: mirror pass on the GPU too (incl. light-source objects and metal per-vertex light) · the mirror pass paints only the screen area the mirror covers (EXE · HTML)
