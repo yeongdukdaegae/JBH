@@ -530,6 +530,9 @@ jobs:
           timeout 900 jdh run JsGame < /dev/null 2>&1 | tee jsg.txt || true
           for e in 'add 5 hi kim' 'stats [["n", 3], ["sum", 6]]' 'poke 16 42.5' 'js flow 2' 'jb hp 70 pos [0, 7, 0]' 'cmd from js' 'tok 4' 'end.py' 'side.jb'; do grep -qxF "$e" jsg.txt || { echo "✖ 없음 (JS): $e"; exit 1; }; done
           if grep -q '^never' jsg.txt; then echo '✖ sendJaw 뒤가 실행됨 (JS)'; exit 1; fi
+          jdh new project JsInl && cp tests/fixtures/jsinl-main.jb JsInl/main.jb
+          timeout 900 jdh run JsInl < /dev/null 2>&1 | tee jsinl.txt || true
+          for e in 'inl 82 ["a", "b", "c"] 2.5 5' 'buf 77'; do grep -qxF "$e" jsinl.txt || { echo "✖ 없음 (js.eval): $e"; exit 1; }; done
           jdh new project ShbGame && cp tests/fixtures/shbuf-m.c ShbGame/lib/m.c && cp tests/fixtures/shbuf-ai.py ShbGame/lib/ai.py && cp tests/fixtures/shbuf-main.jb ShbGame/main.jb
           timeout 600 jdh run ShbGame < /dev/null 2>&1 | tee shb.txt || true
           for e in 'c 2 2 32' 'alias 9 peek 9' 'npsum 14.5' 'py 32 u8 74' 'i32 -7' 'part 1.5'; do grep -qxF "$e" shb.txt || { echo "✖ 없음 (공유 버퍼): $e"; exit 1; }; done

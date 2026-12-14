@@ -298,7 +298,7 @@
 // ── 變數之家 · JS · 執行其他語言的檔案 (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            把共享緩衝區 b 設為變數之家 (只一次) — var house int call hp = 100;  (run 中 · int · float · bit · matrix[列, 行])
 //                                · 家變數像一般變數一樣用, 但住在緩衝區裡 · C · Python · JS 依名字讀寫同一位置 · 同名同型別再次宣告 = 同一位置 (值不變)
-//   Use js "lib/x.js" call m;      JS 檔案頂層 function (模組則 export function) 作為命令 — 值的規則與 Python 相同 · 共享緩衝區 = ArrayBuffer
+//   Use js "lib/x.js" call m;      JS 檔案頂層 function (模組則 export function) 作為命令 — 值的規則與 Python 相同 · 共享緩衝區 = ArrayBuffer · Use js call js;  js.exec("程式碼")  js.eval("運算式") → 值  js.set("名字", 值)  js.get("名字")
 //   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp 檔案也像 .jb 一樣執行 (流程 · 專案任意資料夾) · project.jbs 的 main 也可以是 .py · .js · .c
 //                                · .c · .cpp 從 JAW_MAIN { … } 開始 · .py · .js 從檔案開頭 · C · JS 需用 jdh run · build (編譯進執行器)
 //   JawHelper — C: #include "JawHelper.h" · Python: from JawHelper import … · JS: import { … } from "JawHelper"

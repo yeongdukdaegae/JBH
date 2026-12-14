@@ -298,7 +298,7 @@
 // ── 変数の家 · JS · 他の言語のファイルを実行 (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            共有バッファ b を変数の家に (一度だけ) — var house int call hp = 100;  (run の中 · int · float · bit · matrix[行, 列])
 //                                · 家の変数は普通の変数のように使いバッファの中に住む · C · Python · JS が名前で同じ場所を読み書き · 同じ名前 · 同じ型の再宣言は同じ場所 (値はそのまま)
-//   Use js "lib/x.js" call m;      JS ファイルのトップレベル function (モジュールなら export function) をコマンドに — 値は Python と同じ規則 · 共有バッファ = ArrayBuffer
+//   Use js "lib/x.js" call m;      JS ファイルのトップレベル function (モジュールなら export function) をコマンドに — 値は Python と同じ規則 · 共有バッファ = ArrayBuffer · Use js call js;  js.exec("コード")  js.eval("式") → 値  js.set("名前", 値)  js.get("名前")
 //   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp ファイルも .jb のように実行 (フロー · プロジェクトのどのフォルダでも) · project.jbs の main も .py · .js · .c にできる
 //                                · .c · .cpp は JAW_MAIN { … } から · .py · .js はファイルの先頭から · C · JS は jdh run · build で (実行器に一緒にコンパイル)
 //   JawHelper — C: #include "JawHelper.h" · Python: from JawHelper import … · JS: import { … } from "JawHelper"

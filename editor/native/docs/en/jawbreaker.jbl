@@ -298,7 +298,7 @@
 // ── variable house · JS · running files in other languages (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            make shared buffer b the variable house (once) — var house int call hp = 100;  (inside run · int · float · bit · matrix[rows, cols])
 //                                · house variables work like normal ones but live in the buffer · C · Python · JS read and write the same place by name · same name + same type again = same place (value kept)
-//   Use js "lib/x.js" call m;      top-level functions of a JS file (export function in a module) as commands — values follow the Python rules · shared buffer = ArrayBuffer
+//   Use js "lib/x.js" call m;      top-level functions of a JS file (export function in a module) as commands — values follow the Python rules · shared buffer = ArrayBuffer · Use js call js;  js.exec("code")  js.eval("expr") → value  js.set("name", v)  js.get("name")
 //   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp files run like .jb (a flow · any folder of the project) · project.jbs main may be .py · .js · .c too
 //                                · .c · .cpp start at JAW_MAIN { … } · .py · .js from the top of the file · C · JS need jdh run · build (compiled into the runtime)
 //   JawHelper — C: #include "JawHelper.h" · Python: from JawHelper import … · JS: import { … } from "JawHelper"

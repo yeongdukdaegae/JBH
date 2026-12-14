@@ -15,8 +15,8 @@
 
 #ifndef JB_JS
 const JdhLib *js_lib_find(const char *id) {
-    if (strncmp(id, "js:", 3)) return NULL;
-    jb_fail("", 0, "Use js \"%s\": JS 하위 언어는 jdh run (· jdh build) 으로 실행합니다 — 실행기에 JS 엔진 (QuickJS) 을 같이 컴파일해 넣습니다", id + 3);
+    if (strcmp(id, "js") && strncmp(id, "js:", 3)) return NULL;
+    jb_fail("", 0, "Use js%s%s%s: JS 하위 언어는 jdh run (· jdh build) 으로 실행합니다 — 실행기에 JS 엔진 (QuickJS) 을 같이 컴파일해 넣습니다", id[2] ? " \"" : "", id[2] ? id + 3 : "", id[2] ? "\"" : "");
     return NULL;
 }
 const char *js_flow(const char *path) { jb_fail(path, 0, "JS 파일 (%s) 은 jdh run (· jdh build) 으로 실행합니다 — 실행기에 JS 엔진 (QuickJS) 을 같이 컴파일해 넣습니다", path); return NULL; }
@@ -58,7 +58,7 @@ static const char *PRELUDE =
 "  jawHouse: (n = 65536) => N.house(n | 0),\n"
 "  jaw: mk('')\n"
 "};\n"
-"globalThis.JawHelper = H;\n"
+"globalThis.JawHelper = H; globalThis.__jbenc = enc; globalThis.__jbdec = dec;\n"
 "globalThis.require = n => { if (n === 'JawHelper') return H; throw new Error('require(\"' + n + '\"): JawHelper 만 됩니다 (다른 파일은 import)'); };\n"
 "globalThis.__jbcall = (name, json) => { const m = globalThis.__jbmod; const f = (m && m[name]) || globalThis[name];\n"
 "  if (typeof f !== 'function') return 'e' + name + ' 은(는) 부를 수 있는 함수가 아닙니다 (맨 위의 function · export function)'; return enc(f(...dec(json))); };\n"
@@ -204,7 +204,45 @@ static void scanFns(JsMod *m, const char *src) {   /* 맨 위 단계 function �
         q++;
     }
 }
+/* ── Use js call j;  j.exec("코드");  j.eval("식") → 값  j.set("이름", 값);  j.get("이름") → 값 (파이썬의 py.exec · eval · set · get 과 같음 · 실행기 안의 JS 하나) ── */
+static JdhLib INL; static JdhCmd INLC[4]; static JsVM *IVM;
+static void jsInline(const JdhArg *a, JdhArg *o) {
+    const JdhCmd *cm = jdh__cmd(); if (!IVM) IVM = vmNew();
+    JSContext *c = IVM->cx; JSValue r;
+    const char *code = a[0].s ? a[0].s : "";
+    if (!strcmp(cm->name, "exec") || !strcmp(cm->name, "eval")) r = JS_Eval(c, code, strlen(code), !strcmp(cm->name, "exec") ? "<js.exec>" : "<js.eval>", JS_EVAL_TYPE_GLOBAL);
+    else if (!strcmp(cm->name, "set")) {
+        JSValue g = JS_GetGlobalObject(c), d = JS_GetPropertyStr(c, g, "__jbdec"); char *w = jb_fmt("[%s]", a[1].s && *a[1].s ? a[1].s : "null");
+        JSValue arg = JS_NewString(c, w); free(w); JSValue arr = JS_Call(c, d, JS_UNDEFINED, 1, &arg); JS_FreeValue(c, arg); JS_FreeValue(c, d);
+        if (JS_IsException(arr)) r = arr; else { JS_SetPropertyStr(c, g, code, JS_GetPropertyUint32(c, arr, 0)); JS_FreeValue(c, arr); r = JS_UNDEFINED; }
+        JS_FreeValue(c, g);
+    } else {   /* get */
+        JSValue g = JS_GetGlobalObject(c); JSAtom at = JS_NewAtom(c, code); int has = JS_HasProperty(c, g, at); JS_FreeAtom(c, at);
+        if (has <= 0) { JS_FreeValue(c, g); jdh__raw_fail(jb_fmt("JS 변수 '%s' 이(가) 없습니다 (js.exec 나 js.set 으로 먼저 만듭니다)", code)); }
+        r = JS_GetPropertyStr(c, g, code); JS_FreeValue(c, g);
+    }
+    if (JS_IsException(r)) { int line; char file[512]; char *t = excText(IVM, NULL, "<js>", &line, file, sizeof file); jdh__raw_fail(jb_fmt("JS: %s", t)); }
+    pump(IVM);
+    if (!cm->rt) { JS_FreeValue(c, r); return; }
+    JSValue g = JS_GetGlobalObject(c), e = JS_GetPropertyStr(c, g, "__jbenc"); JSValue t = JS_Call(c, e, JS_UNDEFINED, 1, &r);
+    JS_FreeValue(c, r); JS_FreeValue(c, e); JS_FreeValue(c, g);
+    if (JS_IsException(t)) { int line; char file[512]; char *m = excText(IVM, NULL, "<js>", &line, file, sizeof file); jdh__raw_fail(jb_fmt("JS: %s", m)); }
+    const char *ts = JS_ToCString(c, t); free(JLAST); JLAST = jb_strdup(ts ? ts : "n"); if (ts) JS_FreeCString(c, ts); JS_FreeValue(c, t);
+    o->s = JLAST;
+}
 const JdhLib *js_lib_find(const char *id) {
+    if (!strcmp(id, "js")) {
+        if (!INL.id) {
+            static const char *nm[4] = {"exec", "eval", "set", "get"};
+            for (int i = 0; i < 4; i++) { INLC[i].name = nm[i]; INLC[i].call = jsInline; INLC[i].py = 1; }
+            INLC[0].np = 1; INLC[0].p[0].t = JDH_T_STRING; INLC[0].npmin = 1;
+            INLC[1].np = 1; INLC[1].p[0].t = JDH_T_STRING; INLC[1].npmin = 1; INLC[1].rt = JDH_T_ANY;
+            INLC[2].np = 2; INLC[2].p[0].t = JDH_T_STRING; INLC[2].p[1].t = JDH_T_ANY; INLC[2].npmin = 2;
+            INLC[3].np = 1; INLC[3].p[0].t = JDH_T_STRING; INLC[3].npmin = 1; INLC[3].rt = JDH_T_ANY;
+            INL.id = "js"; INL.cmds = INLC; INL.ncmds = 4;
+        }
+        return &INL;
+    }
     if (strncmp(id, "js:", 3)) return NULL;
     for (int i = 0; i < NJMODS; i++) if (!strcmp(JMODS[i]->lib.id, id)) return &JMODS[i]->lib;
     const char *path = id + 3, *src = proj_text(path);

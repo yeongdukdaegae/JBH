@@ -298,7 +298,7 @@
 // ── 변수 집 · JS · 다른 언어 파일 실행 (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            공유 버퍼 b 를 변수 집으로 (한 번만) — var house int call hp = 100;  (run 안 · int · float · bit · matrix[행, 열])
 //                                · 집 변수는 보통 변수처럼 쓰고 버퍼 안에 삶 · C · 파이썬 · JS 가 이름으로 같은 자리를 읽고 씀 · 같은 이름 · 같은 형식이면 다시 선언해도 같은 자리 (값 그대로)
-//   Use js "lib/x.js" call m;      JS 파일의 맨 위 function (모듈이면 export function) 을 명령어로 — 값은 파이썬과 같은 규칙 · 공유 버퍼 = ArrayBuffer
+//   Use js "lib/x.js" call m;      JS 파일의 맨 위 function (모듈이면 export function) 을 명령어로 — 값은 파이썬과 같은 규칙 · 공유 버퍼 = ArrayBuffer · Use js call js;  js.exec("코드")  js.eval("식") → 값  js.set("이름", 값)  js.get("이름")
 //   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp 파일도 .jb 처럼 실행 (흐름 · 프로젝트 어느 폴더든) · project.jbs 의 main 도 .py · .js · .c 가 됨
 //                                · .c · .cpp 는 JAW_MAIN { … } 부터 · .py · .js 는 파일 맨 위부터 · C · JS 는 jdh run · build 로 (실행기에 같이 컴파일)
 //   JawHelper — C: #include "JawHelper.h" · 파이썬: from JawHelper import … · JS: import { … } from "JawHelper"

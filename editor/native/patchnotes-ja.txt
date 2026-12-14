@@ -4,7 +4,7 @@
 · var private 型 call 名前; — run の中だけ · obj.id で読めない · 同じ run で再実行されるとエラー
 · 共有バッファ: jaw.share(バイト数) — C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) とコピーなしで同じメモリ · data.b.f64 · i32 · u8 · size · setF64 · setI32 · setU8
 · 変数の家: jaw.setVarHouse(共有バッファ) · var house 型 call 名前 — 家の変数を C · Python · JS が名前で同じ場所から読み書き
-· JS 下位言語: Use js "lib/x.js" call m; (QuickJS · JS を使うゲームにだけ入る)
+· JS 下位言語: Use js "lib/x.js" call m; (QuickJS · JS を使うゲームにだけ入る) · js.exec · eval · set · get
 · 他の言語のファイルを実行: jaw.setup · sendto が .py · .js · .c · .cpp も (フロー) · 開始ファイルにも · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
 · エンジンのコマンドを直接: C jawCall · jawGet · jawUse · Python · JS jaw.ライブラリ.コマンド(…)
 · 公式プラグイン Discord RPC: Discord のプロフィールに「JawBreaker · Editing <ファイル> · In <プロジェクト>」と言語アイコン · 経過時間 (PC の Discord アプリとローカル IPC のみ · Discord が閉じていれば静かに再試行 · 設定「表示」タブに表示 · ファイル名 · プロジェクト名のチェック · Windows · Linux)

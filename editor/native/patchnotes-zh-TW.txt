@@ -4,7 +4,7 @@
 · var private 型別 call 名稱; — 僅在 run 內 · 無法透過 obj.id 讀取 · 在同一 run 中再次執行宣告則報錯
 · 共享緩衝區: jaw.share(位元組數) — 與 C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) 無複製共用記憶體 · data.b.f64 · i32 · u8 · size · setF64 · setI32 · setU8
 · 變數之家: jaw.setVarHouse(共享緩衝區) · var house 型別 call 名字 — C · Python · JS 依名字原地讀寫家變數
-· JS 子語言: Use js "lib/x.js" call m; (QuickJS · 只放進使用 JS 的遊戲)
+· JS 子語言: Use js "lib/x.js" call m; (QuickJS · 只放進使用 JS 的遊戲) · js.exec · eval · set · get
 · 執行其他語言的檔案: jaw.setup · sendto 也接受 .py · .js · .c · .cpp (流程) · 也可作起始檔案 · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
 · 直接呼叫引擎命令: C jawCall · jawGet · jawUse · Python · JS jaw.函式庫.命令(…)
 · 官方外掛 Discord RPC：在 Discord 個人檔案顯示「JawBreaker · Editing <檔案> · In <專案>」以及語言圖示和經過時間 (只與本機 Discord 應用程式進行本機 IPC · Discord 關閉時安靜地重試 · 設定「顯示」頁有開啟 · 檔案名稱 · 專案名稱核取方塊 · Windows · Linux)
