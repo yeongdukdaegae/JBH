@@ -1,5 +1,6 @@
 0.10.2
 Added
+· GL / HTML realistic transparency optimised: refraction march starts at a 2-pixel step · flat mirror metals skip the screen-space reflection march · dispersion from 4-tap averages instead of re-blurring 16 taps per channel · blur skipped when not needed — about a quarter less GPU time in the lens scene
 · Realistic transparency ray tracing optimised further (same resolution): flat mirror metals skip the screen-space reflection march · refraction rays start at a 2-pixel step and continue from the left neighbour’s hit distance (gap checked) — software frame about 165 → 110 ms
 · Realistic transparency / metal reflection optimised: refraction traces green once (red, blue and pupil blur derived from the offset) and the front metal layer is computed once — software frame about 410 → 160 ms · GL and HTML trace 1 ray instead of 5 · jagged teeth / cell pattern inside lenses removed (smooth back-face normals · exit point from the real back depth)
 · Realistic transparency: alpha (setObjAlpha) controls how blurry / hazy a lens is (lower = sharper) · refracted rays leaving the screen use sky / ground colour (no streaks at lens edges) · dispersion limited to 3 px · metal seen in metal uses its finished reflection colour (silver ball bottom no longer white) · less default blur
