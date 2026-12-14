@@ -227,7 +227,8 @@ static void dbComp(void *cx, int i0, int i1) {
             float f = 0; const int ox[4] = {1, -1, 0, 0}, oy[4] = {0, 0, 1, -1};
             for (int j = 0; j < 4; j++) { int xx = x + ox[j], yy = y + oy[j]; if (xx < 0 || yy < 0 || xx >= DBW || yy >= DBH) continue; size_t r = (size_t)yy * DBW + xx;
                 if (!(RFw[r] > 0) || HX[r] < 0 || fabsf(RFw[r] - wf) > wf * 0.05f) continue; float dx_ = HX[r] - fsx, dy_ = HY[r] - fsy, dd = sqrtf(dx_ * dx_ + dy_ * dy_); if (dd > f) f = dd; }
-            float rr = fmaxf(fminf(fmaxf(f * 0.5f, coc), 24.0f), 3.0f * RFa0_[q] / 255.0f), cr[3], cg[3], cb[3];   /* (0.10.2 · 「투명도로 조절」) 최소 흐림 = 3 × 불투명도 (알파 70 ≈ 0.8 화소 · 알파 낮을수록 선명) */
+            float rr = fmaxf(fminf(fmaxf(f * 0.5f, coc), 24.0f), 3.0f * RFa0_[q] / 255.0f), cr[3], cg[3], cb[3];
+            { float kf = 1; if (f > 3) { float t_ = fminf(1, (f - 3) / 7); kf = 1 - t_ * t_ * (3 - 2 * t_); } fsxr = fsx + (fsxr - fsx) * kf; fsyr = fsy + (fsyr - fsy) * kf; fsxb = fsx + (fsxb - fsx) * kf; fsyb = fsy + (fsyb - fsy) * kf; }   /* (0.10.2) 크게 늘어나는 곳 (렌즈 가장자리) 은 색 갈라짐을 줄임 — 무지개 빗살 */   /* (0.10.2 · 「투명도로 조절」) 최소 흐림 = 3 × 불투명도 (알파 70 ≈ 0.8 화소 · 알파 낮을수록 선명) */
             dbSampleBG(fsx, fsy, wf, rr, cg); BG[1] = cg[1];
             if (fsxr >= 0) { dbSampleBG(fsxr, fsyr, wf, rr, cr); BG[0] = cr[0]; } else BG[0] = cg[0];
             if (fsxb >= 0) { dbSampleBG(fsxb, fsyb, wf, rr, cb); BG[2] = cb[2]; } else BG[2] = cg[2]; }
