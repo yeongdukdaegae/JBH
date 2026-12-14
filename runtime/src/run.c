@@ -641,6 +641,9 @@ static void ext_invoke(Node *c, Env *env, Value *ret) {
                     if (ty == TY_BIT) j = jb_strdup(d != 0 ? "true" : "false");
                     else if (ty == TY_FLOAT || d != d || d - floor(d) != 0 || fabs(d) > 9e15) { j = isfinite(d) ? jb_fmt("%.17g", d) : jb_strdup(d != d ? "NaN" : d > 0 ? "Infinity" : "-Infinity"); if (isfinite(d) && !strpbrk(j, ".eE")) { char *x = jb_fmt("%s.0", j); free(j); j = x; } }
                     else j = jb_fmt("%.0f", d); }
+#ifndef JB_WASM
+                else if (v.k == V_DATA && v.u.dt->shared) j = jb_fmt("{\"\\u0001m\":[%.0f,%d]}", (double)(uintptr_t)v.u.dt->b, (int)v.u.dt->n);   /* (0.10.2) 공유 버퍼 = 같은 메모리 (파이썬 memoryview · JS ArrayBuffer) */
+#endif
                 else if (v.k == V_DATA) { char *h = data_hex_all(v); j = jb_fmt("{\"\\u0001d\":\"%s\"}", h); free(h); }
                 else j = json_of(v);
                 v_free(&v); tmp[nt] = j; a[k++].s = tmp[nt++]; break;
@@ -744,8 +747,8 @@ static Value ext_ret(Node *e, const char *lib, const char *name, int ty, JdhArg 
     if (ty == JDH_T_FLOAT) return v_num(o.d);
     return v_num(ty == JDH_T_BIT ? (o.i != 0) : o.i);
 }
-void py_start(void);
-static void ext_init_all(void) { py_start(); for (int i = 0; i < JDH_NLIBS; i++) if (JDH_LIBS[i].init) { EXT_CUR = JDH_LIBS[i].id; JDH_LIBS[i].init(); } }
+void py_start(void); void js_start(void);
+static void ext_init_all(void) { py_start(); js_start(); for (int i = 0; i < JDH_NLIBS; i++) if (JDH_LIBS[i].init) { EXT_CUR = JDH_LIBS[i].id; JDH_LIBS[i].init(); } }
 static void ext_frame_all(double now) {
     static double last = -1; double dt = last < 0 ? 0 : now - last; last = now;
     for (int i = 0; i < JDH_NLIBS; i++) if (JDH_LIBS[i].frame) { EXT_CUR = JDH_LIBS[i].id; JDH_LIBS[i].frame(dt); }
@@ -1541,6 +1544,7 @@ int rt_foreign_kind(const char *p) {
     size_t L = p ? strlen(p) : 0;
     if (L > 3 && !strcmp(p + L - 3, ".py")) return 1;
     if ((L > 2 && !strcmp(p + L - 2, ".c")) || (L > 4 && !strcmp(p + L - 4, ".cpp"))) return 2;
+    if (L > 3 && (!strcmp(p + L - 3, ".js") || !strcmp(p + L - 4, ".mjs"))) return 3;   /* (0.10.2) JS (QuickJS · js.c) */
     return 0;
 }
 static const JdhLib *cflowLib(const char *path) {   /* jdh 가 정한 이름 (src_ + 경로의 영문 · 숫자 밖은 _) */
@@ -1556,6 +1560,7 @@ static int runForeign(const char *path) {
     for (;;) {
         const char *next = NULL;
         if (rt_foreign_kind(path) == 1) next = py_flow(path);
+        else if (rt_foreign_kind(path) == 3) { extern const char *js_flow(const char *); next = js_flow(path); }
         else {
 #ifdef JB_WASM
             jb_fail(path, 0, "C 파일을 흐름으로 실행하는 것 (JAW_MAIN) 은 아직 EXE 에서만 됩니다");

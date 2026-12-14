@@ -964,12 +964,16 @@ typedef struct { char **path; int n; } PList;
 static int KEEP_SRV;   /* node · python · php 서버 EXE: 서버 쪽 파일도 넣음 (실행기가 풀어서 node · python · php 로 돌림) */
 static int KEEP_PY;    /* Use python: .py 는 게임 코드 (실행기 안의 파이썬이 돌림) */
 static char *PY_BUNDLE;   /* build exe: SDK 의 python/ 을 "__python/…" 로 같이 붙임 (실행기가 처음 실행 때 <EXE 이름>_data/python 에 풂) */
+static int KEEP_JS; static PList JS_MODS;   /* (0.10.2) JS 하위 언어: Use js · 흐름 .js · 그 파일들이 import 하는 .js — 이것만 게임에 들어감 */
+static int codeUsesJs(const char *pd); static void jsModules(const char *pd, PList *out);
+static int jsIsMod(const char *rel) { for (int i = 0; i < JS_MODS.n; i++) if (!strcmp(JS_MODS.path[i], rel)) return 1; return 0; }
 static PList PY_MODS;   /* Use python 의 모듈 (Use 한 .py + 그 파일들이 import 하는 프로젝트 .py) — 이것만 게임에 들어감 · 서버 쪽 .py 는 따로 */
 static int pyIsMod(const char *rel) { for (int i = 0; i < PY_MODS.n; i++) if (!strcmp(PY_MODS.path[i], rel)) return 1; return 0; }
 static int srvSide(const char *n, const char *rel) {
     if (KEEP_SRV) return endsWith(n, ".bat") || endsWith(n, ".cmd") || endsWith(n, ".sh") || endsWith(n, ".pyc");
     if (KEEP_PY && !strncmp(rel, "lib/site/", 9)) return endsWith(n, ".pyc");   /* lib/site/ = pip 꾸러미 (sys.path) · 통째로 */
     if (KEEP_PY && endsWith(n, ".py")) return !pyIsMod(rel);
+    if (KEEP_JS && (endsWith(n, ".js") || endsWith(n, ".mjs"))) return !jsIsMod(rel);
     static const char *X[] = {".js", ".mjs", ".cjs", ".ts", ".py", ".pyc", ".php", ".bat", ".cmd", ".sh", NULL};
     for (int i = 0; X[i]; i++) if (endsWith(n, X[i])) return 1;
     return 0;
@@ -1624,9 +1628,15 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
 #endif
         }
     }
+    int useJs = codeUsesJs(pd);
+    if (useJs) {
+        jsModules(pd, &JS_MODS); KEEP_JS = 1;
+        printf("  Use js — JS 엔진 (QuickJS) 을 실행기에 같이 넣고, .js %d 개 (Use js · 흐름 · 그 파일들이 import 하는 것) 를 넣습니다\n", JS_MODS.n);
+        for (int i = 0; i < JS_MODS.n; i++) printf("    · %s\n", JS_MODS.path[i]);
+    }
     char *key = NULL;
     if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) · WebRTC 가 같으면 */
-        key = fmtdup("jdh %s\nsdk %s\n%s\nrtc %d\ntarget %d\n", JDH_VERSION, sdk, console ? "console" : "window", useRtc, TARGET);
+        key = fmtdup("jdh %s\nsdk %s\n%s\nrtc %d\njs %d\ntarget %d\n", JDH_VERSION, sdk, console ? "console" : "window", useRtc, useJs, TARGET);
         if (CFN_PATH) key = catf(key, "cfn %08x\n", cfnHash(CFN_PATH));
         for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
         char *kp = fmtdup("%s.key", base); size_t kl = 0;
@@ -1690,6 +1700,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     printf("  실행기를 컴파일합니다 (처음에는 1분쯤 걸릴 수 있습니다)…\n");
     int anyCpp = useRtc; for (int q = 0; q < nobj; q++) if (endsWith(objsrc[q], ".cpp")) anyCpp = 1;   /* C++ 가 있으면 libc++ 와 같이 링크 (libdatachannel 도 C++) */
     char *rtcArg = useRtc ? fmtdup(" -DJB_RTC -I\"%s\"", rtcInc) : xdup("");
+    if (useJs) rtcArg = catf(rtcArg, " -DJB_JS");   /* (0.10.2) js.c · qjs_*.c (QuickJS) */
     char *rtcLibs = useRtc ? fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\" -liphlpapi -lbcrypt", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib) : xdup("");
     if (useRtc) printf("  WebRTC (Locmitt 의 코드 교환) 를 같이 붙입니다\n");
     if (TARGET != TG_WIN && useRtc) { free(rtcLibs); rtcLibs = fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\"", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib); }
@@ -1714,11 +1725,11 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
  *   콘솔 판 실행기를 build/jdh/run-base.exe 에 두고 (라이브러리가 바뀔 때만 다시 컴파일) 프로젝트를 붙여 build/jdh/run/<이름>.exe 로 실행
  *   print 는 이 창에 나옴 · 서버처럼 계속 도는 프로그램은 Ctrl+C 로 끝냄 · 돌려주는 값 = 프로그램의 종료 코드 */
 static char *projField(const char *pd, const char *key);
-static int pyFlowFile(const char *pd, const char *rel);
+static int pyFlowFile(const char *pd, const char *rel); static int jsFlowFile(const char *pd, const char *rel);
 /* main 이 JB 가 아닌 서버 (server.js · server.py · server.php) — jdh run 은 node · python · php 로 돌림 · jdh check 는 건너뜀 */
 static const char *nonJbMain(const char *pd, const char *mainArg) {
     const char *m = mainArg ? mainArg : projField(pd, "main");
-    if (m && endsWith(m, ".py")) { char *r = xdup(m); char *q = r; while (q[0] == '.' && q[1] == '/') q += 2; int fl = pyFlowFile(pd, q); free(r); if (fl) return NULL; }   /* (0.10.2) JawHelper 를 쓰는 .py = 게임의 시작 파일 (흐름) */
+    if (m && (endsWith(m, ".py") || endsWith(m, ".js") || endsWith(m, ".mjs"))) { char *r = xdup(m); char *q = r; while (q[0] == '.' && q[1] == '/') q += 2; int fl = pyFlowFile(pd, q) || jsFlowFile(pd, q); free(r); if (fl) return NULL; }   /* JawHelper 를 쓰는 .js 도 */   /* (0.10.2) JawHelper 를 쓰는 .py = 게임의 시작 파일 (흐름) */
     return m && (endsWith(m, ".js") || endsWith(m, ".mjs") || endsWith(m, ".cjs") || endsWith(m, ".py") || endsWith(m, ".php")) ? m : NULL;
 }
 static int RUN_DEBUG; static char RUN_PASS[1200]; static int RUN_PREVIEW; static int RUN_COMPILE;   /* --compile = 값 함수를 C 로 (컴파일러 1단계) */   /* 미리보기 (--shot · --hide …) = 실행기에 그대로 · 실행 파일은 <이름>-preview.exe (▶ 실행과 안 부딪침) */
@@ -2591,14 +2602,17 @@ static int codeUsesLocmitt(const char *pd) { return codeUsesWord(pd, "Locmitt");
 /* Use python (안쪽 · "파일.py") — EXE 만 (실행기 안의 CPython) */
 static void projScanAll(const char *pd, PList *pl) { int k = KEEP_SRV; KEEP_SRV = 1; projScan(pd, "", pl); KEEP_SRV = k; }   /* 서버 쪽으로 빼는 .py 도 (흐름 찾기용) */
 /* (0.10.2) 파이썬 파일 흐름: JawHelper 를 import 하는 .py · jaw.setup / sendto("….py") · 시작 파일 (project.jbs 의 main) 이 .py */
-static int pyFlowFile(const char *pd, const char *rel) {
-    if (!endsWith(rel, ".py") || !strncmp(rel, "lib/site/", 9) || !strncmp(rel, "build/", 6)) return 0;
+static int flowFile(const char *pd, const char *rel);
+static int pyFlowFile(const char *pd, const char *rel) { return endsWith(rel, ".py") && flowFile(pd, rel); }
+static int jsFlowFile(const char *pd, const char *rel) { return (endsWith(rel, ".js") || endsWith(rel, ".mjs")) && flowFile(pd, rel); }
+static int flowFile(const char *pd, const char *rel) {
+    if (!strncmp(rel, "lib/site/", 9) || !strncmp(rel, "build/", 6)) return 0;
     char *fp = fmtdup("%s/%s", pd, rel); char *t = (char *)readAll(fp, NULL); free(fp); int r = t && strstr(t, "JawHelper"); free(t);
     if (r) return 1;
     PList pl = { NULL, 0 }; projScanAll(pd, &pl);
     for (int i = 0; i < pl.n && !r; i++) {
         const char *fn = pl.path[i];
-        if (!endsWith(fn, ".jb") && !endsWith(fn, ".jbs") && !endsWith(fn, ".py") && !endsWith(fn, ".c") && !endsWith(fn, ".cpp")) continue;
+        if (!endsWith(fn, ".jb") && !endsWith(fn, ".jbs") && !endsWith(fn, ".py") && !endsWith(fn, ".js") && !endsWith(fn, ".mjs") && !endsWith(fn, ".c") && !endsWith(fn, ".cpp")) continue;
         char *f2 = fmtdup("%s/%s", pd, fn); char *t2 = (char *)readAll(f2, NULL); free(f2); if (!t2) continue;
         for (char *q = t2; !r && (q = strstr(q, rel)); q++) {
             char *ls = q; while (ls > t2 && ls[-1] != '\n') ls--;
@@ -2610,6 +2624,61 @@ static int pyFlowFile(const char *pd, const char *rel) {
     }
     for (int i = 0; i < pl.n; i++) free(pl.path[i]);
     free(pl.path); return r;
+}
+static char *pyNdup(const char *s, size_t n); static void pyAdd(PList *l, const char *rel); static char *pyDirOf(const char *rel);
+/* (0.10.2) JS 하위 언어를 쓰는지 (Use js · 흐름 .js) · 넣을 .js (Use js 한 것 · 흐름 · 그 파일들의 import / require 를 따라감) */
+static int codeUsesJs(const char *pd) {
+    if (codeUsesWord(pd, "js")) return 1;
+    PList pl = { NULL, 0 }; projScanAll(pd, &pl); int r = 0;
+    for (int i = 0; i < pl.n && !r; i++) r = jsFlowFile(pd, pl.path[i]);
+    for (int i = 0; i < pl.n; i++) free(pl.path[i]);
+    free(pl.path); return r;
+}
+static void jsAddPath(const char *pd, const char *from, const char *spec, PList *out) {
+    if (!strcmp(spec, "JawHelper")) return;
+    char *rel; if (!strncmp(spec, "./", 2) || !strncmp(spec, "../", 3)) { char *d = pyDirOf(from); rel = *d ? fmtdup("%s/%s", d, spec) : xdup(spec); free(d); } else rel = xdup(spec);
+    /* ./ · ../ 풀기 */
+    char *o = xalloc(strlen(rel) + 1); o[0] = 0;
+    for (char *tok = strtok(rel, "/"); tok; tok = strtok(NULL, "/")) {
+        if (!strcmp(tok, ".")) continue;
+        if (!strcmp(tok, "..")) { char *sl = strrchr(o, '/'); if (sl) *sl = 0; else o[0] = 0; continue; }
+        if (*o) strcat(o, "/"); strcat(o, tok);
+    }
+    free(rel);
+    char *f = fmtdup("%s/%s", pd, o);
+    if (!isFile(f)) { free(f); char *w = fmtdup("%s.js", o); free(o); o = w; f = fmtdup("%s/%s", pd, o); }
+    if (isFile(f) && okRelPath(o)) pyAdd(out, o);
+    free(f); free(o);
+}
+static void jsModules(const char *pd, PList *out) {
+    PList pl = { NULL, 0 }; projScanAll(pd, &pl);
+    for (int i = 0; i < pl.n; i++) {
+        const char *fn = pl.path[i];
+        if (jsFlowFile(pd, fn)) pyAdd(out, fn);
+        if (!endsWith(fn, ".jb") && !endsWith(fn, ".jbl")) continue;
+        char *fp = fmtdup("%s/%s", pd, fn); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
+        for (char *q = t; (q = strstr(q, "Use")); q += 3) {   /* Use js "경로" */
+            char *e = q + 3; if (*e != ' ' && *e != '\t') continue; while (*e == ' ' || *e == '\t') e++;
+            if (strncmp(e, "js", 2) || (e[2] != ' ' && e[2] != '\t')) continue; e += 2; while (*e == ' ' || *e == '\t') e++;
+            if (*e != '"') continue; char *s0 = ++e; while (*e && *e != '"' && *e != '\n') e++; if (*e != '"') continue;
+            char *rel = pyNdup(s0, e - s0); char *r = rel; while (r[0] == '.' && r[1] == '/') r += 2; jsAddPath(pd, "", r, out); free(rel);
+        }
+        free(t);
+    }
+    for (int i = 0; i < out->n; i++) {   /* import … from "x" · import "x" · require("x") — 넓이 먼저 */
+        char *fp = fmtdup("%s/%s", pd, out->path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
+        char *from = xdup(out->path[i]);
+        for (char *q = t; *q; q++) {
+            int hit = (!strncmp(q, "from", 4) && !isalnum((unsigned char)q[4])) || (!strncmp(q, "import", 6) && !isalnum((unsigned char)q[6])) || !strncmp(q, "require(", 8);
+            if (!hit || (q > t && (isalnum((unsigned char)q[-1]) || q[-1] == '_' || q[-1] == '.'))) continue;
+            char *e = q + (q[0] == 'f' ? 4 : q[0] == 'i' ? 6 : 8); while (*e == ' ' || *e == '\t' || *e == '(') e++;
+            if (*e != '"' && *e != '\'') continue; char c = *e++; char *s0 = e; while (*e && *e != c && *e != '\n') e++; if (*e != c) continue;
+            char *spec = pyNdup(s0, e - s0); jsAddPath(pd, from, spec, out); free(spec);
+        }
+        free(from); free(t);
+    }
+    for (int i = 0; i < pl.n; i++) free(pl.path[i]);
+    free(pl.path);
 }
 static int codeUsesPython(const char *pd) {
     if (codeUsesWord(pd, "python")) return 1;

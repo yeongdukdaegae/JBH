@@ -25,7 +25,8 @@ static Info *info_new(const char *name, int ty, const int *dims) {
 #include "jdh_native.h"
 /* 사용자 라이브러리 (JDH): 실행기와 함께 컴파일된 것 */
 const JdhLib *py_lib_find(const char *id);   /* py.c — Use python (안쪽 "python" · 파일 "py:경로") */
-static const JdhLib *ext_find(const char *id) { for (int i = 0; i < JDH_NLIBS; i++) if (!strcmp(JDH_LIBS[i].id, id)) return &JDH_LIBS[i]; return id ? py_lib_find(id) : NULL; }
+const JdhLib *js_lib_find(const char *id);   /* js.c — Use js "경로" (안쪽 "js:경로") */
+static const JdhLib *ext_find(const char *id) { for (int i = 0; i < JDH_NLIBS; i++) if (!strcmp(JDH_LIBS[i].id, id)) return &JDH_LIBS[i]; if (!id) return NULL; const JdhLib *p = py_lib_find(id); return p ? p : js_lib_find(id); }
 static int ext_ty(int t) { return t == JDH_T_BUF ? TY_DATA : t == JDH_T_INT ? TY_INT : t == JDH_T_FLOAT ? TY_FLOAT : t == JDH_T_BIT ? TY_BIT : t == JDH_T_COLOR ? TY_COLOR : t == JDH_T_MAT12 ? TY_MAT12 : t == JDH_T_LIST ? TY_LIST : t == JDH_T_MAT ? TY_MATRIX : t == JDH_T_COMPOUND ? TY_COMPOUND : t == JDH_T_ANY ? TY_ANY : TY_STRING; }
 #define DIS_ID "DisPlayer"
 #define COL_ID "colliders"
@@ -1162,6 +1163,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         } else if (ext_find(al)) {
             const JdhLib *xl = ext_find(al); const JdhCmd *xc = NULL;
             for (int q = 0; q < xl->ncmds; q++) if (!strcmp(xl->cmds[q].name, c->name)) xc = &xl->cmds[q];
+            if (!xc && !strncmp(xl->id, "js:", 3)) E(c, "%s 에 맨 위 단계의 function %s(...) 이(가) 없습니다 (이름이 _ 로 시작하면 부를 수 없음)", xl->id + 3, c->name);
             if (!xc && !strncmp(xl->id, "py:", 3)) E(c, "%s 에 맨 위 단계의 def %s(...) 이(가) 없습니다 (이름이 _ 로 시작하면 부를 수 없음)", xl->id + 3, c->name);
             if (!xc) E(c, "라이브러리 '%s' 에 '%s' 명령어가 없습니다", xl->id, c->name);
             np = xc->np; for (int i = 0; i < np; i++) params[i] = ext_ty(xc->p[i].t);
@@ -1910,7 +1912,7 @@ static void foreignScan(const char *path) {
         const char *p = proj_file(n)->path; size_t L = strlen(p);
         if (rt_foreign_kind(p)) foreignScan(p);
         else if (L > 3 && !strcmp(p + L - 3, ".jb")) loadTask(p);
-        else jb_fail(path, line, "%.*s 는 .jb · .py · .c · .cpp 파일만 실행할 수 있습니다: %s", k, q, p);
+        else jb_fail(path, line, "%.*s 는 .jb · .py · .js · .c · .cpp 파일만 실행할 수 있습니다: %s", k, q, p);
         free(raw); free(n);
     }
 }
@@ -1971,7 +1973,7 @@ static Module *loadTask(const char *path) {
         if (!proj_file(n)) jb_fail(path, c->line, "프로젝트에 '%s' 파일이 없습니다", n);
         size_t L = strlen(n);
         if (rt_foreign_kind(n) && strcmp(c->name, "deBug")) { c->taskPath = proj_file(n)->path; foreignScan(c->taskPath); continue; }   /* (0.10.2) 파이썬 · C 파일 = 그 언어의 흐름 */
-        if (L < 3 || strcmp(n + L - 3, ".jb")) jb_fail(path, c->line, "%s 는 .jb (· .py · .c · .cpp) 파일만 실행할 수 있습니다: %s", c->name, n);
+        if (L < 3 || strcmp(n + L - 3, ".jb")) jb_fail(path, c->line, "%s 는 .jb (· .py · .js · .c · .cpp) 파일만 실행할 수 있습니다: %s", c->name, n);
         c->taskPath = proj_file(n)->path;
         if (!strcmp(c->name, "deBug")) {   /* jaw.deBug("파일.jb") save as ("id"); — id 는 식 id.bugLine … 에 쓰므로 이름 꼴의 글자 상수 */
             if (!c->saveAs || c->saveAs->k != N_STR) jb_fail(path, c->line, "deBug 는 save as (\"id\") 로 이름을 정합니다 (예: jaw.deBug(\"tools/a.jb\") save as (\"a\");)");

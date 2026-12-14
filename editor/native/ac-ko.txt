@@ -48,6 +48,8 @@ jawbreaker	sha256Str	func	(s) → string	sha256Str($0)	SHA-256 (16진수 64글�
 jawbreaker	randomToken	func	(n) → string	randomToken($0)	안전한 난수로 만든 16진수 n 글자 (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	지금 run 의 id (run call 이름 · 없으면 고정 16진수 xxxx-xxxx-xxxx-xxxx)
 jawbreaker	runState	func	("id") → int	runState("$0")	run 의 상태: 0 돎 · 1 얼림 · 2 끝남 ("id.오브젝트" = 그 오브젝트 코드의 run)
+jawbreaker	setVarHouse	builtin	(공유 버퍼)	setVarHouse($0);	jawbreaker · 공유 버퍼 (jaw.share) 를 변수 집으로 — var house 변수 · C · 파이썬 · JS 가 같은 메모리 (한 번만)
+jawbreaker	share	func	(바이트 수) → data	share($0)	공유 버퍼 (0 으로 채움 · 크기 고정 · C jb_buf · 파이썬 memoryview · JS ArrayBuffer 와 복사 없이 같은 메모리)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 지금 연도 (2026 꼴)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 지금 월 (1 ~ 12)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · 오늘 날짜 (1 ~ 31)
