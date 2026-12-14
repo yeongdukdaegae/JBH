@@ -2410,8 +2410,8 @@ static struct {
     GLenum (APIENTRY *CheckFramebufferStatus)(GLenum); void (APIENTRY *GenTextures)(GLsizei, GLuint *); void (APIENTRY *DeleteTextures)(GLsizei, const GLuint *);
     void (APIENTRY *CopyTexSubImage2D)(GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei); void (APIENTRY *ClearColor)(GLfloat, GLfloat, GLfloat, GLfloat); GLenum (APIENTRY *GetError)(void); void (APIENTRY *GetFloatv)(GLenum, GLfloat *);
 } GX;
-static int RTG = -1; static GLuint rtFbo, rtT[7], rtPF, rtPT, rtPC, rtVb, rtQb; static int rtW, rtH; static GLint rtUf[4], rtUt[3], rtUc[8], rtUr[4], rtUl[2];
-enum { RT_FN, RT_FC, RT_FB, RT_FD, RT_TH, RT_SC, RT_SD };
+static int RTG = -1; static GLuint rtFbo, rtT[9], rtPF, rtPT, rtPC, rtVb, rtQb; static int rtW, rtH; static GLint rtUf[4], rtUt[3], rtUc[8], rtUr[4], rtUl[2];
+enum { RT_FN, RT_FC, RT_FB, RT_FD, RT_TH, RT_SC, RT_SD, RT_MN, RT_MB };   /* (0.10.2) MN · MB = 맨 앞 금속 (유리에 가려져도) */
 static GLuint rtProg(const char *vs, const char *fs, int quad) {
     GLuint v = glSh(GL_VERTEX_SHADER, vs), f = v ? glSh(GL_FRAGMENT_SHADER, fs) : 0; if (!f) return 0;
     GLuint p = G.CreateProgram(); G.AttachShader(p, v); G.AttachShader(p, f);
@@ -2431,7 +2431,7 @@ static int rtGLInit(void) {
     static const char *FST = "#version 120\nvarying vec4 vC, vN, vB; varying float vZ, vS; uniform sampler2D uSD; uniform vec2 uVp2;\n"
         "void main() { float d = texture2D(uSD, gl_FragCoord.xy / uVp2).r; if (gl_FragCoord.z > d + 1e-6) discard; gl_FragColor = vec4(vS > 0.0 ? -vZ : vZ, vS > 0.0 ? 1.0 : -1.0, 0.0, 0.0); }\n";
     static const char *VSQ = "#version 120\nattribute vec2 aQ; void main() { gl_Position = vec4(aQ, 0.0, 1.0); }\n";
-    static const char *FSC = "#version 120\nuniform sampler2D uSC, uSD, uTH, uFN, uFC, uFB, uMR; uniform float uMRo; uniform vec2 uVp; uniform vec2 uAB; uniform float uF, uTr; uniform vec3 uUp, uLc, uSk, uGr; uniform int uLn; uniform vec4 uLq[16];\n"
+    static const char *FSC = "#version 120\nuniform sampler2D uSC, uSD, uTH, uFN, uFC, uFB, uMR, uMN, uMB; uniform float uMRo; uniform vec2 uVp; uniform vec2 uAB; uniform float uF, uTr; uniform vec3 uUp, uLc, uSk, uGr; uniform int uLn; uniform vec4 uLq[16];\n"
         "float lz(float d) { return uAB.y / ((2.0 * d - 1.0) - uAB.x); }\n"
         "void main() { vec2 px = gl_FragCoord.xy, uv = px / uVp; vec4 fn = texture2D(uFN, uv); if (fn.z <= 0.0) discard; float z0 = fn.z, zs = lz(texture2D(uSD, uv).r); if (z0 > zs * 1.0001) discard;\n"
         " vec4 t4 = texture2D(uTH, uv); float th = t4.r; float op = floor(t4.g + 0.5); if (op > 0.0) th += op * zs; th = max(th, 0.0);\n"
@@ -2441,7 +2441,7 @@ static int rtGLInit(void) {
         " vec4 S = texture2D(uFC, uv), B = texture2D(uFB, uv); float sg = fn.w, a0 = B.a; float Fv = a0 < 0.999 ? max(0.0, (S.a - a0) / (1.0 - a0)) : 0.0, F = min(1.0, max(Fv, sch));\n"
         " vec3 dI = v / length(v), t1 = refract(dI, n, 0.7143), O = v * z0, D = t1; if (op <= 0.0) { O = v * z0 + t1 * min(th, z0 * 3.0); vec3 n2 = normalize(n - 2.0 * dot(n, t1) * t1); D = refract(t1, -n2, 1.4); if (dot(D, D) < 1e-6) D = t1; }\n"
         " vec2 su = uv; for (int k = 1; k <= 32; k++) { vec3 Qk = O + D * (z0 * 0.03 * pow(float(k), 1.6)); if (Qk.z < 0.05) break; vec2 sk = (uVp * 0.5 + uF * Qk.xy / Qk.z) / uVp; if (sk.x < 0.0 || sk.y < 0.0 || sk.x > 1.0 || sk.y > 1.0) break; su = sk; if (Qk.z >= lz(texture2D(uSD, sk).r)) break; } vec3 bg = texture2D(uSC, uv).rgb;\n"
-        " if (su.x >= 0.0 && su.y >= 0.0 && su.x <= 1.0 && su.y <= 1.0 && lz(texture2D(uSD, su).r) > z0) { bg = texture2D(uSC, su).rgb; vec4 fs = texture2D(uFN, su); if (fs.z > z0 && fs.w < 0.0) { vec4 Bs = texture2D(uFB, su); vec3 rm = (fs.w < -1.5 && uMRo > 0.5) ? texture2D(uMR, su).rgb : (uSk + uGr) * 0.25; bg = mix(bg, Bs.rgb * rm, Bs.a); } }\n"   /* (0.10.2) 비친 곳이 금속이면 반사까지 끝난 색 */
+        " if (su.x >= 0.0 && su.y >= 0.0 && su.x <= 1.0 && su.y <= 1.0 && lz(texture2D(uSD, su).r) > z0) { bg = texture2D(uSC, su).rgb; vec4 fs = texture2D(uMN, su); float zs2 = lz(texture2D(uSD, su).r); if (fs.z > z0 && abs(fs.z - zs2) < fs.z * 0.02) { vec4 Bs = texture2D(uMB, su); vec3 rm; if (fs.w < -1.5 && uMRo > 0.5) rm = texture2D(uMR, su).rgb; else { vec3 nm = vec3(fs.xy, -sqrt(max(0.0, 1.0 - dot(fs.xy, fs.xy)))), vm = normalize(vec3((su.x - 0.5) * uVp.x / uF, (su.y - 0.5) * uVp.y / uF, 1.0)), rr2 = reflect(vm, nm); float t2 = smoothstep(0.0, 1.0, clamp(dot(rr2, uUp) + 0.6, 0.0, 1.0)); rm = mix(uGr, uSk, t2) * 0.5; } bg = mix(bg, Bs.rgb * rm, Bs.a); } }\n"   /* (0.10.2) 비친 곳이 금속이면 반사까지 끝난 색 */
         " vec3 dd = v / length(v), rr = reflect(dd, n); float upr = dot(rr, uUp), tt = smoothstep(0.0, 1.0, clamp((upr + 0.6) / 1.0, 0.0, 1.0)), hz = pow(1.0 - abs(upr), 3.0) * 0.35;\n"" float spd = max(dot(rr, uLc), 0.0), spc = pow(spd, 200.0) * 2.5 + pow(spd, 12.0) * 0.35; vec3 Rc = mix(uGr, uSk, tt) + hz; vec3 P0 = v * z0; float hit = 0.0; vec3 hc = vec3(0.0);\n"" float sp0 = 0.0; for (int k2 = 1; k2 <= 24; k2++) { if (rr.z <= -0.95) break; float st = z0 * 0.03 * pow(float(k2), 1.35); vec3 Q = P0 + rr * st; if (Q.z < 0.05) break; vec2 sp2 = vec2(uVp.x * 0.5 + uF * Q.x / Q.z, uVp.y * 0.5 + uF * Q.y / Q.z);\n""   if (sp2.x < 0.0 || sp2.y < 0.0 || sp2.x >= uVp.x || sp2.y >= uVp.y) break; float zq = lz(texture2D(uSD, sp2 / uVp).r);\n""   if (Q.z > zq) { float lo = sp0, hi = st; for (int b = 0; b < 6; b++) { float md = (lo + hi) * 0.5; vec3 Qm = P0 + rr * md; if (Qm.z < 0.05) { lo = md; continue; } vec2 sm = vec2(uVp.x * 0.5 + uF * Qm.x / Qm.z, uVp.y * 0.5 + uF * Qm.y / Qm.z); if (Qm.z > lz(texture2D(uSD, sm / uVp).r)) hi = md; else lo = md; }\n""     Q = P0 + rr * hi; sp2 = vec2(uVp.x * 0.5 + uF * Q.x / Q.z, uVp.y * 0.5 + uF * Q.y / Q.z); zq = lz(texture2D(uSD, sp2 / uVp).r); if (Q.z - zq < (st - sp0) * 0.35 + z0 * 0.06) { vec4 h4 = texture2D(uSC, sp2 / uVp); if (h4.a < 0.25) break;\n""     float ed = min(min(sp2.x, uVp.x - 1.0 - sp2.x), min(sp2.y, uVp.y - 1.0 - sp2.y)) / 40.0; hit = min(1.0, ed) * clamp(float(24 - k2) / 6.0, 0.0, 1.0); hc = h4.rgb / max(h4.a, 1e-3); break; } } sp0 = st; }\n"" vec3 lg = vec3(0.0); for (int li = 0; li < 8; li++) { if (li >= uLn) break; vec4 a = uLq[li * 2], b2 = uLq[li * 2 + 1]; vec3 dl3 = a.xyz - P0; float dd = dot(dl3, dl3); if (dd > a.w || dd < 1e-8) continue; float s2 = dot(rr, dl3) / sqrt(dd); if (s2 <= 0.0) continue; float kk = 1.0 - dd / a.w; lg += b2.rgb * (pow(s2, 900.0) * 90.0 + pow(s2, 90.0) * 0.9) * kk * kk / (1.0 + dd * 0.05); }\n"
         " if (sg < 0.0) { vec3 Rm = min(vec3(20.0), Rc * 0.5 * (1.0 - hit) + hc * hit + spc + lg); if (sg < -1.5 && uMRo > 0.5) Rm = texture2D(uMR, uv).rgb + spc + lg; gl_FragColor = vec4(min(vec3(1.0), mix(texture2D(uSC, uv).rgb, B.rgb * Rm, a0)), 1.0); return; }\n"
         " Rc = min(vec3(20.0), (Rc * (1.0 - hit) + hc * hit) * 0.7 + S.rgb * 0.3 + spc + lg);\n"
@@ -2454,18 +2454,18 @@ static int rtGLInit(void) {
     const char *nc[8] = {"uVp", "uAB", "uF", "uSC", "uSD", "uTH", "uFN", "uFC"}; for (int i = 0; i < 8; i++) rtUc[i] = G.GetUniformLocation(rtPC, nc[i]);
     GLint pv; G.GetIntegerv(GL_CURRENT_PROGRAM, &pv);
     G.UseProgram(rtPT); G.Uniform1i(G.GetUniformLocation(rtPT, "uSD"), 4);
-    G.UseProgram(rtPC); for (int i = 0; i < 6; i++) { static const char *sn[6] = {"uSC", "uSD", "uTH", "uFN", "uFC", "uFB"}; G.Uniform1i(G.GetUniformLocation(rtPC, sn[i]), 4 + i); } G.Uniform1i(G.GetUniformLocation(rtPC, "uMR"), 10);
+    G.UseProgram(rtPC); for (int i = 0; i < 6; i++) { static const char *sn[6] = {"uSC", "uSD", "uTH", "uFN", "uFC", "uFB"}; G.Uniform1i(G.GetUniformLocation(rtPC, sn[i]), 4 + i); } G.Uniform1i(G.GetUniformLocation(rtPC, "uMR"), 10); G.Uniform1i(G.GetUniformLocation(rtPC, "uMN"), 11); G.Uniform1i(G.GetUniformLocation(rtPC, "uMB"), 12);
     G.UseProgram((GLuint)pv);
-    GX.GenFramebuffers(1, &rtFbo); GX.GenTextures(7, rtT); G.GenBuffers(1, &rtVb); G.GenBuffers(1, &rtQb);
+    GX.GenFramebuffers(1, &rtFbo); GX.GenTextures(9, rtT); G.GenBuffers(1, &rtVb); G.GenBuffers(1, &rtQb);
     float q[6] = {-1, -1, 3, -1, -1, 3}; GLint ab; G.GetIntegerv(GL_ARRAY_BUFFER_BINDING, &ab); G.BindBuffer(GL_ARRAY_BUFFER, rtQb); G.BufferData(GL_ARRAY_BUFFER, sizeof q, q, GL_STATIC_DRAW); G.BindBuffer(GL_ARRAY_BUFFER, (GLuint)ab);
     RTG = 1; return 1;
 }
 static int rtGLSize(int w, int h) {   /* 판 텍스쳐 (창 크기가 바뀌면 다시) */
     if (rtW == w && rtH == h) return 1;
-    static const GLint IF[7] = {0x8814, GL_RGBA8, GL_RGBA8, 0x81A6, 0x8814, GL_RGBA8, 0x81A6}; static const GLenum FM[7] = {GL_RGBA, GL_RGBA, GL_RGBA, GL_DEPTH_COMPONENT, GL_RGBA, GL_RGBA, GL_DEPTH_COMPONENT};
-    static const GLenum TY[7] = {GL_FLOAT, GL_UNSIGNED_BYTE, GL_UNSIGNED_BYTE, GL_UNSIGNED_INT, GL_FLOAT, GL_UNSIGNED_BYTE, GL_UNSIGNED_INT};
+    static const GLint IF[9] = {0x8814, GL_RGBA8, GL_RGBA8, 0x81A6, 0x8814, GL_RGBA8, 0x81A6, 0x8814, GL_RGBA8}; static const GLenum FM[9] = {GL_RGBA, GL_RGBA, GL_RGBA, GL_DEPTH_COMPONENT, GL_RGBA, GL_RGBA, GL_DEPTH_COMPONENT, GL_RGBA, GL_RGBA};
+    static const GLenum TY[9] = {GL_FLOAT, GL_UNSIGNED_BYTE, GL_UNSIGNED_BYTE, GL_UNSIGNED_INT, GL_FLOAT, GL_UNSIGNED_BYTE, GL_UNSIGNED_INT, GL_FLOAT, GL_UNSIGNED_BYTE};
     G.ActiveTexture(GL_TEXTURE4); GLint ob; G.GetIntegerv(GL_TEXTURE_BINDING_2D, &ob);
-    for (int i = 0; i < 7; i++) { G.BindTexture(GL_TEXTURE_2D, rtT[i]); G.TexImage2D(GL_TEXTURE_2D, 0, IF[i], w, h, 0, FM[i], TY[i], NULL);
+    for (int i = 0; i < 9; i++) { G.BindTexture(GL_TEXTURE_2D, rtT[i]); G.TexImage2D(GL_TEXTURE_2D, 0, IF[i], w, h, 0, FM[i], TY[i], NULL);
         G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         if (FM[i] == GL_DEPTH_COMPONENT) G.TexParameteri(GL_TEXTURE_2D, 0x884C /* COMPARE_MODE */, GL_NONE); }
@@ -2501,6 +2501,9 @@ static int rtGLFront(int w, int h, double n, double f) {   /* 0 = 이 프레임�
         if (pass == 1) rtNF = k;
     }
     rtNB = k - rtNF;
+    int m0 = k, nm = 0; for (int i = 0; i < nT3B; i++) if (T3B[i].rt == 1 && T3B[i].sg < 0) nm++;   /* (0.10.2) 금속 앞면을 한 번 더 (유리 뒤 금속의 반사용) */
+    if (nm) { if (cap < k + nm * 3) { cap = k + nm * 3 + 3072; V = jb_realloc(V, sizeof(RTV) * cap); } for (int j = 0; j < rtNF; j += 3) if (V[j].n[3] < 0) { memcpy(&V[k], &V[j], sizeof(RTV) * 3); k += 3; } }
+    int rtNM = k - m0;
     GLint of; G.GetIntegerv(0x8CA6, &of); GLfloat cc[4]; GX.GetFloatv(GL_COLOR_CLEAR_VALUE, cc);   /* SDL 이 지우는 색을 기억하므로 되돌림 */
     G.BindBuffer(GL_ARRAY_BUFFER, rtVb); G.BufferData(GL_ARRAY_BUFFER, sizeof(RTV) * k, V, GL_STREAM_DRAW);
     GX.BindFramebuffer(0x8D40, rtFbo); GX.FramebufferTexture2D(0x8D40, 0x8D00, GL_TEXTURE_2D, rtT[RT_FD], 0); G.Viewport(0, 0, w, h);
@@ -2510,6 +2513,11 @@ static int rtGLFront(int w, int h, double n, double f) {   /* 0 = 이 프레임�
         static const int TX[3] = {RT_FN, RT_FC, RT_FB}; GX.FramebufferTexture2D(0x8D40, 0x8CE0, GL_TEXTURE_2D, rtT[TX[m]], 0);
         GX.ClearColor(0, 0, 0, 0); if (!m) { G.DepthMask(GL_TRUE); G.ClearDepth(1); G.Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); G.DepthFunc(GL_LESS); } else { G.Clear(GL_COLOR_BUFFER_BIT); G.DepthMask(GL_FALSE); G.DepthFunc(GL_LEQUAL); }
         G.Uniform1i(rtUf[2], m); if (rtNF) G.DrawArrays(GL_TRIANGLES, 0, rtNF);
+    }
+    for (int m = 0; m < 3; m += 2) {   /* 맨 앞 금속만: 0 법선 → MN · 2 몸 색 · 반사율 → MB */
+        GX.FramebufferTexture2D(0x8D40, 0x8CE0, GL_TEXTURE_2D, rtT[m ? RT_MB : RT_MN], 0); GX.ClearColor(0, 0, 0, 0);
+        if (!m) { G.DepthMask(GL_TRUE); G.ClearDepth(1); G.Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); G.DepthFunc(GL_LESS); } else { G.Clear(GL_COLOR_BUFFER_BIT); G.DepthMask(GL_FALSE); G.DepthFunc(GL_LEQUAL); }
+        G.Uniform1i(rtUf[2], m); if (rtNM) G.DrawArrays(GL_TRIANGLES, m0, rtNM);
     }
     rtAttr(0); GX.BindFramebuffer(0x8D40, (GLuint)of); GX.ClearColor(cc[0], cc[1], cc[2], cc[3]); G.Viewport(0, 0, w, h); G.DepthMask(GL_TRUE); G.DepthFunc(GL_LEQUAL); G.Enable(GL_BLEND);
     G.ActiveTexture(GL_TEXTURE3); G.BindTexture(GL_TEXTURE_2D, rtT[RT_FN]); G.ActiveTexture(GL_TEXTURE0);   /* 보통 반투명이 앞면 뒤 / 앞을 가름 (uRtD) */
@@ -2529,7 +2537,7 @@ static void rtGLComp(int w, int h, double n, double f) {   /* 장면 베끼기 �
     static const int TX[6] = {RT_SC, RT_SD, RT_TH, RT_FN, RT_FC, RT_FB}; for (int i = 0; i < 6; i++) { G.ActiveTexture(GL_TEXTURE4 + i); G.BindTexture(GL_TEXTURE_2D, rtT[TX[i]]); }
     G.ActiveTexture(GL_TEXTURE0); G.Disable(GL_BLEND); G.Disable(GL_DEPTH_TEST);
     G.UseProgram(rtPC); G.Uniform2f(rtUc[0], (float)w, (float)h); G.Uniform2f(rtUc[1], (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n))); G.Uniform1f(rtUc[2], (float)C3f); G.Uniform1f(rtUf[3], (float)OPX_TR); { float R12[12]; rtReflU(R12); G.Uniform3f(rtUr[0], R12[0], R12[1], R12[2]); G.Uniform3f(rtUr[1], R12[3], R12[4], R12[5]); G.Uniform3f(rtUr[2], R12[6], R12[7], R12[8]); G.Uniform3f(rtUr[3], R12[9], R12[10], R12[11]); float LT[65]; int nl = rtLightsU(LT); float L4[64]; for (int i = 0; i < nl; i++) { memcpy(L4 + i * 8, LT + 1 + i * 8, 3 * 4); L4[i * 8 + 3] = LT[1 + i * 8 + 6]; memcpy(L4 + i * 8 + 4, LT + 1 + i * 8 + 3, 3 * 4); L4[i * 8 + 7] = 0; } G.Uniform1i(rtUl[0], nl); if (nl) G.Uniform4fv(rtUl[1], nl * 2, L4); }
-    G.ActiveTexture(GL_TEXTURE0 + 10); G.BindTexture(GL_TEXTURE_2D, MIRON ? (GLuint)MRTEX : 0); G.ActiveTexture(GL_TEXTURE0); G.Uniform1f(G.GetUniformLocation(rtPC, "uMRo"), MIRON ? 1.0f : 0.0f);   /* (0.10.2) 평면 거울 그림 */
+    G.ActiveTexture(GL_TEXTURE0 + 10); G.BindTexture(GL_TEXTURE_2D, MIRON ? (GLuint)MRTEX : 0); G.ActiveTexture(GL_TEXTURE0 + 11); G.BindTexture(GL_TEXTURE_2D, rtT[RT_MN]); G.ActiveTexture(GL_TEXTURE0 + 12); G.BindTexture(GL_TEXTURE_2D, rtT[RT_MB]); G.ActiveTexture(GL_TEXTURE0); G.Uniform1f(G.GetUniformLocation(rtPC, "uMRo"), MIRON ? 1.0f : 0.0f);   /* (0.10.2) 평면 거울 그림 */
     G.BindBuffer(GL_ARRAY_BUFFER, rtQb); G.EnableVertexAttribArray(1); G.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8, (void *)0); G.DrawArrays(GL_TRIANGLES, 0, 3); G.DisableVertexAttribArray(1);
     G.Enable(GL_BLEND); G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); G.Enable(GL_DEPTH_TEST); G.DepthFunc(GL_LEQUAL);
     G.ActiveTexture(GL_TEXTURE3); G.BindTexture(GL_TEXTURE_2D, rtT[RT_FN]); G.ActiveTexture(GL_TEXTURE0);
@@ -2655,7 +2663,10 @@ static void glDraw3(void) {
             for (int q = 0; q < 3; q++) { RTV *o = &V[k++]; o->x = T->v[q].position.x; o->y = T->v[q].position.y; o->z = P[q][2]; memcpy(o->c, &T->v[q].color, 4); rtVN(T, q, P[q], nx, ny, &o->n[0], &o->n[1]); o->n[2] = 0; o->n[3] = T->sg;
                 o->b[0] = T->bc[0]; o->b[1] = T->bc[1]; o->b[2] = T->bc[2]; o->b[3] = T->a0; o->sd = pass == 1 ? 1.0f : -1.0f; }
             if (pass == 1) nf = k; }
-        rtj = jbwg_gl3t(V, nf, k - nf, U); } }
+        int nb = k - nf, nm = 0; for (int j = 0; j < nf; j++) if (V[j].n[3] < 0) nm++;   /* (0.10.2) 금속 앞면을 한 번 더 (유리 뒤 금속의 반사용) */
+        if (nm) { if (vc < k + nm) { vc = k + nm + 3072; V = jb_realloc(V, sizeof(RTV) * vc); } for (int j = 0; j < nf; j += 3) if (V[j].n[3] < 0) { memcpy(&V[k], &V[j], sizeof(RTV) * 3); k += 3; } }
+        U[363] = (float)(k - nf - nb);
+        rtj = jbwg_gl3t(V, nf, nb, U); } }
     int nb = 0, lay = nRIT ? 0 : 0x7fffffff;   /* 붙박이 지형을 먼저 그리면 깊이는 그쪽에서 지움 */
     for (int i = 0; i < nT3B; ) {   /* 묶음: 처음 · 개수 · 텍스쳐 id · 표시 (1 깊이 씀 · 2 잘라내기 · 4 바닥 판 · 8 이 앞에서 깊이 지움) */
         const Tri3 *T0 = &T3B[T3O[i]]; SDL_Texture *t = T0->t; int L = T0->lay;
@@ -4348,7 +4359,7 @@ static float *DBZ; static uint32_t *DBC; static int DBW, DBH, DBcap, DBNI;
 static SDL_Texture *DBTX; static int DBTXW, DBTXH;
 /* (0.10.2) 사실적 투명 (opx.setRealTransp) 화소 판: 맨 앞 앞면 (깊이 · 색 · 법선 · 흡수) + 앞면 · 뒷면 깊이 합 / 수 → 두께 = Σ뒤 − Σ앞 (+ 가려진 쪽은 불투명 깊이까지)
  *   삼각형 차례와 상관없이 더하기만 하므로 한 몸 안의 겹친 면 (물줄기 · 수면 이음새) 에 경계 · 접합부 색이 생기지 않음 */
-static float *RFw, *RFn, *RFsg, *RFa0, *RSF, *RSB; static uint32_t *RFc, *RFb, *DBC2; static float *DBZ2; static unsigned char *RNF, *RNB; static int RFcap, DB_RT;
+static float *RFw, *RFn, *RFsg, *RFa0, *RSF, *RSB, *RMw, *RMn, *RMsg; static uint32_t *RFc, *RFb, *DBC2, *RMb;   /* RM* = 맨 앞 금속 (유리에 가려져도) — 유리 너머 금속의 반사 */ static float *DBZ2; static unsigned char *RNF, *RNB; static int RFcap, DB_RT;
 static inline void dbTex(const DbMir *m, float u, float v, float *o) {
     float fx = u * m->w - 0.5f, fy = v * m->h - 0.5f; int x0 = (int)floorf(fx), y0 = (int)floorf(fy); float ax = fx - x0, ay = fy - y0;
     int x1 = x0 + 1, y1 = y0 + 1; if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 >= m->w) x1 = m->w - 1; if (y1 >= m->h) y1 = m->h - 1; if (x0 >= m->w) x0 = m->w - 1; if (y0 >= m->h) y0 = m->h - 1;
@@ -4385,6 +4396,10 @@ static void dbTri(const DbTri *T, int pass, int ya, int yb) {
                 float z = 1.0f / w;
                 if (T->rt == 2) { RSB[q] += z; if (RNB[q] < 255) RNB[q]++; continue; }
                 RSF[q] += z; if (RNF[q] < 255) RNF[q]++;
+                if (T->sg < 0 && w > RMw[q]) {   /* (0.10.2) 맨 앞 금속 따로 (유리 뒤에 있어도) */
+                    float q0 = b0 * T->w[0] / w, q1 = b1 * T->w[1] / w, q2 = b2 * T->w[2] / w; RMw[q] = w; RMsg[q] = T->sg;
+                    if (T->hv) { RMn[q * 2] = q0 * T->vn[0][0] + q1 * T->vn[1][0] + q2 * T->vn[2][0]; RMn[q * 2 + 1] = q0 * T->vn[0][1] + q1 * T->vn[1][1] + q2 * T->vn[2][1]; } else { RMn[q * 2] = T->n[0]; RMn[q * 2 + 1] = T->n[1]; }
+                    unsigned char *e = (unsigned char *)&RMb[q]; e[0] = T->bc[0]; e[1] = T->bc[1]; e[2] = T->bc[2]; e[3] = (unsigned char)T->a0; }
                 if (w > RFw[q]) {
                     float q0 = b0 * T->w[0] / w, q1 = b1 * T->w[1] / w, q2 = b2 * T->w[2] / w; unsigned char *d = (unsigned char *)&RFc[q];
                     for (int k = 0; k < 4; k++) { float c = q0 * T->c[0][k] + q1 * T->c[1][k] + q2 * T->c[2][k]; d[k] = (unsigned char)(fminf(1, fmaxf(0, c)) * 255 + 0.5f); }
@@ -4463,9 +4478,13 @@ static void dbComp(void *cx, int i0, int i1) {
             sx_ = px; sy_ = py; float zz = DBZ2[(size_t)py * DBW + px]; if (zz > 0 && Qk[2] >= 1 / zz) break; } }
         if (sx_ >= 0 && sy_ >= 0 && sx_ < DBW && sy_ < DBH) { size_t t = (size_t)sy_ * DBW + sx_; if (DBZ2[t] < wf) sq = t; }
         const unsigned char *B8 = (const unsigned char *)&DBC2[sq]; float BG[3] = {B8[0] / 255.0f, B8[1] / 255.0f, B8[2] / 255.0f};
-        if (sq != q && RNF[sq] && RFsg[sq] < 0 && RFw[sq] < wf) {   /* (0.10.2) 비친 곳이 금속이면 반사까지 끝난 색으로 (바탕색 그대로면 너무 밝음) */
-            const unsigned char *M8 = (const unsigned char *)&RFb[sq]; float am = RFa0[sq] / 255.0f, rm[3];
-            for (int c = 0; c < 3; c++) rm[c] = RFsg[sq] < -1.5f && MIRON && MRC && MRW == DBW && MRH == DBH ? ((const unsigned char *)&MRC[sq])[c] / 255.0f : (DB_SK[c] + DB_GR[c]) * 0.25f;
+        if (sq != q && RMw[sq] > 0 && RMw[sq] < wf && DBZ2[sq] > 0 && fabsf(1 / RMw[sq] - 1 / DBZ2[sq]) < 0.02f / RMw[sq]) {   /* (0.10.2) 비친 곳이 금속이면 (유리에 가려진 금속도) 반사까지 끝난 색으로 */
+            const unsigned char *M8 = (const unsigned char *)&RMb[sq]; float am = M8[3] / 255.0f, rm[3];
+            if (RMsg[sq] < -1.5f && MIRON && MRC && MRW == DBW && MRH == DBH) for (int c = 0; c < 3; c++) rm[c] = ((const unsigned char *)&MRC[sq])[c] / 255.0f;
+            else { int sx2 = (int)(sq % DBW), sy2 = (int)(sq / DBW); float mx2 = RMn[sq * 2], my2 = RMn[sq * 2 + 1], mz2 = -sqrtf(fmaxf(0, 1 - mx2 * mx2 - my2 * my2));
+                float ux = ((sx2 + 0.5f) / DB_SX - C3W / 2) / C3f, uy = -((sy2 + 0.5f) / DB_SX - C3H / 2) / C3f, ul = sqrtf(ux * ux + uy * uy + 1), d2[3] = {ux / ul, uy / ul, 1 / ul}, dn = d2[0] * mx2 + d2[1] * my2 + d2[2] * mz2;
+                float r2[3] = {d2[0] - 2 * dn * mx2, d2[1] - 2 * dn * my2, d2[2] - 2 * dn * mz2}, up = r2[0] * DB_UP[0] + r2[1] * DB_UP[1] + r2[2] * DB_UP[2], t = fmaxf(0, fminf(1, up + 0.6f)); t = t * t * (3 - 2 * t);
+                for (int c = 0; c < 3; c++) rm[c] = (DB_GR[c] + (DB_SK[c] - DB_GR[c]) * t) * 0.5f; }
             for (int c = 0; c < 3; c++) BG[c] = BG[c] * (1 - am) + M8[c] / 255.0f * rm[c] * am; }
         const unsigned char *C8 = (const unsigned char *)&RFb[q]; float Bc[3] = {C8[0] / 255.0f, C8[1] / 255.0f, C8[2] / 255.0f};
         /* (0.10.2 · 사용자: 「표면 경계 반사도」) 반사 = 반사 방향으로 화면 속 장면을 따라가 닿은 곳 (화면 공간 반사) · 못 찾으면 하늘 / 땅 (배경색) + 해 반짝임 */
@@ -4564,9 +4583,9 @@ static int dbDraw(void) {
     DBNI = 2 * jb_max_core(); if (DBNI < 1) DBNI = 1;
     DB_RT = nrt > 0; size_t np = (size_t)tw * th;
     if (DB_RT) {
-        if ((long)np > RFcap) { RFcap = (int)np; RFw = jb_realloc(RFw, 4 * np); RFn = jb_realloc(RFn, 12 * np); RFsg = jb_realloc(RFsg, 4 * np); RFa0 = jb_realloc(RFa0, 4 * np); RSF = jb_realloc(RSF, 4 * np); RSB = jb_realloc(RSB, 4 * np);
+        if ((long)np > RFcap) { RFcap = (int)np; RFw = jb_realloc(RFw, 4 * np); RFn = jb_realloc(RFn, 12 * np); RFsg = jb_realloc(RFsg, 4 * np); RFa0 = jb_realloc(RFa0, 4 * np); RSF = jb_realloc(RSF, 4 * np); RSB = jb_realloc(RSB, 4 * np); RMw = jb_realloc(RMw, 4 * np); RMn = jb_realloc(RMn, 8 * np); RMsg = jb_realloc(RMsg, 4 * np); RMb = jb_realloc(RMb, 4 * np);
             RFc = jb_realloc(RFc, 4 * np); RFb = jb_realloc(RFb, 4 * np); DBC2 = jb_realloc(DBC2, 4 * np); DBZ2 = jb_realloc(DBZ2, 4 * np); RNF = jb_realloc(RNF, np); RNB = jb_realloc(RNB, np); }
-        memset(RFw, 0, 4 * np); memset(RSF, 0, 4 * np); memset(RSB, 0, 4 * np); memset(RNF, 0, np); memset(RNB, 0, np);
+        memset(RFw, 0, 4 * np); memset(RMw, 0, 4 * np); memset(RSF, 0, 4 * np); memset(RSB, 0, 4 * np); memset(RNF, 0, np); memset(RNB, 0, np);
     }
     DB_PASS = 1; jb_pfor(DBNI, dbBand, NULL, 1);
     if (MIRP) {   /* (0.10.2) 거울 그림: 화면에 내지 않고 MRC 로 (빈 곳 = 배경색) */
