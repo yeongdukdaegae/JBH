@@ -129,7 +129,7 @@ static LRESULT CALLBACK pgProc(HWND hw, UINT msg, WPARAM wp, LPARAM lp) {
                    "예) 마인크래프트 자바판 25565 TCP · 베드락판 19132 UDP\n"
                    "진단 = 이 PC · 공유기 · 인터넷 주소 · 방화벽을 확인 · 열기 = 이 창을 연 동안만 · 영구로 열기 = 닫기를 누를 때까지\n");
         return 0; }
-    case WM_SIZE: pgLayout(LOWORD(lp), HIWORD(lp)); return 0;
+    case WM_SIZE: pgLayout(LOWORD(lp), HIWORD(lp)); InvalidateRect(hw, NULL, FALSE); return 0;   /* (창 크기를 바꾸면 전체를 다시 그림 — 예전 그림이 남던 것) */
     case WM_GETMINMAXINFO: { MINMAXINFO *mi = (MINMAXINFO *)lp; mi->ptMinTrackSize.x = pgS(560); mi->ptMinTrackSize.y = pgS(420); return 0; }
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: {
@@ -160,7 +160,11 @@ static LRESULT CALLBACK pgProc(HWND hw, UINT msg, WPARAM wp, LPARAM lp) {
         if (c == pgPort) { SetBkColor(dc, RGB(30, 31, 35)); return (LRESULT)pgBrEdit; }
         SetBkColor(dc, PG_PANEL); return (LRESULT)pgBrPanel; }
     case WM_DRAWITEM: pgDrawBtn((DRAWITEMSTRUCT *)lp); return TRUE;
-    case WM_SETCURSOR: { for (int i = PG_TCP; i < PG_N; i++) if (pgBtn[i]) InvalidateRect(pgBtn[i], NULL, FALSE); break; }
+    case WM_SETCURSOR: {   /* 단추 위에 올린 것이 바뀔 때만 그 두 단추를 다시 그림 (예전: 마우스를 움직일 때마다 모든 단추 → 깜빡임) */
+        static HWND hot; HWND h = (HWND)wp; int isB = 0; for (int i = PG_TCP; i < PG_N; i++) if (pgBtn[i] == h) isB = 1;
+        if (!isB) h = NULL;
+        if (h != hot) { if (hot) InvalidateRect(hot, NULL, FALSE); if (h) InvalidateRect(h, NULL, FALSE); hot = h; }
+        break; }
     case WM_COMMAND: {
         int id = LOWORD(wp);
         if (id == PG_TCP || id == PG_UDP) { pgUdp = id == PG_UDP; InvalidateRect(pgBtn[PG_TCP], NULL, FALSE); InvalidateRect(pgBtn[PG_UDP], NULL, FALSE); return 0; }
@@ -189,11 +193,12 @@ static int pbGui(void) {
     pgFont = pgMk(13, FW_NORMAL, L"Segoe UI"); pgBold = pgMk(13, FW_SEMIBOLD, L"Segoe UI"); pgBrand = pgMk(18, FW_BOLD, L"Segoe UI"); pgMono = pgMk(13, FW_NORMAL, L"Consolas");
     pgBrBg = CreateSolidBrush(PG_BG); pgBrPanel = CreateSolidBrush(PG_PANEL); pgBrEdit = CreateSolidBrush(RGB(30, 31, 35));
     WNDCLASSEXW wc = {sizeof wc}; wc.lpfnWndProc = pgProc; wc.hInstance = GetModuleHandleW(NULL); wc.lpszClassName = L"PortBreakerWnd"; wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-    wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(1)); wc.hIconSm = wc.hIcon; wc.hbrBackground = pgBrBg; RegisterClassExW(&wc);
-    HWND hw = CreateWindowExW(0, wc.lpszClassName, L"PortBreaker", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, pgS(720), pgS(560), NULL, NULL, wc.hInstance, NULL);
+    wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(1)); wc.hIconSm = wc.hIcon; wc.hbrBackground = NULL; wc.style = CS_HREDRAW | CS_VREDRAW; RegisterClassExW(&wc);
+    HWND hw = CreateWindowExW(0, wc.lpszClassName, L"PortBreaker", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, pgS(720), pgS(560), NULL, NULL, wc.hInstance, NULL);
     if (!hw) return 1;
     CloseHandle(CreateThread(NULL, 0, pgReader, NULL, 0, NULL));
-    ShowWindow(hw, SW_SHOWNORMAL); UpdateWindow(hw); SetFocus(pgPort); SendMessageW(pgPort, EM_SETSEL, 0, -1);
+    ShowWindow(hw, SW_SHOWNORMAL); UpdateWindow(hw);
+    if (getenv("PB_SHOTMAX")) ShowWindow(hw, SW_MAXIMIZE);   /* CI: 최대화한 창 그림 (크기를 바꾼 뒤 예전 그림이 남던 버그 확인) */ SetFocus(pgPort); SendMessageW(pgPort, EM_SETSEL, 0, -1);
     { const char *shot = getenv("PB_SHOT"); if (shot && *shot) SetTimer(hw, 1, 2500, NULL); }   /* CI 화면 찍기 */
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0) > 0) {
