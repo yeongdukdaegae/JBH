@@ -7,6 +7,8 @@
 · JS 子語言: Use js "lib/x.js" call m; (QuickJS · 只放進使用 JS 的遊戲) · js.exec · eval · set · get
 · 執行其他語言的檔案: jaw.setup · sendto 也接受 .py · .js · .c · .cpp (流程) · 也可作起始檔案 · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
 · 直接呼叫引擎命令: C jawCall · jawGet · jawUse · Python · JS jaw.函式庫.命令(…)
+· 官方外掛 Git (預設開啟): 已改檔案 · 差異 · 暫存 · 提交 (Ctrl+Enter) · Push · Pull · Fetch · 分支 · 連接遠端 · 從 Git 取得 (clone) · 建立儲存庫 · 專案樹顏色 (M · A · U · !) · 狀態列分支 — 使用電腦上安裝的 git
+· 外掛 API 2 新增 (0.10.2): uTreeMark · uStatusSlot · uOpenProject · JDH_EV_FOCUS · Ctrl+Enter 也傳給 cv 視窗
 · 官方外掛 Discord RPC：在 Discord 個人檔案顯示「JawBreaker · Editing <檔案> · In <專案>」以及語言圖示和經過時間 (只與本機 Discord 應用程式進行本機 IPC · Discord 關閉時安靜地重試 · 設定「顯示」頁有開啟 · 檔案名稱 · 專案名稱核取方塊 · Windows · Linux)
 · 檔案圖示：.jb · .jbl (藍色 J) · .jbs (綠色 J) · .c · .h (黃色 C) · .cpp · .hpp (黃色 C 加 ++) — 在「開啟檔案」中把 JawBreaker Dev. 設為預設時顯示 (安裝程式 · 圖片在 win/icons · 也有正方形版)
 · 範例 damascus：大馬士革鋼刀 — 在波紋圖案上疊加反射率 0.5 的鋼反射 · 平整刀面映出相機後方的燈箱亮帶 (GL) · 給金屬貼圖時反射疊在圖案之上 (預設繪製 · GL · HTML)

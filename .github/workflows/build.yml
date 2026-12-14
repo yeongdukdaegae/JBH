@@ -294,7 +294,7 @@ jobs:
           Get-ChildItem plugins-out | ForEach-Object { Write-Host "$($_.Name) $($_.Length) 바이트" }
           # 0.9.9 공식 플러그인은 설치본에 넣음 (dist\plugins\*.jbp → 설치 파일 · jdh update · Dev. 가 처음 열 때 플러그인 폴더에 풂 · 켜지는 않음)
           New-Item -ItemType Directory -Force dist\plugins | Out-Null
-          foreach ($n in 'emulator', 'styler', 'modellist', 'layercake', 'discord') { Copy-Item "plugins-out\$n.jbp" "dist\plugins\$n.jbp" }
+          foreach ($n in 'emulator', 'styler', 'modellist', 'layercake', 'discord', 'git') { Copy-Item "plugins-out\$n.jbp" "dist\plugins\$n.jbp" }
       - uses: actions/upload-artifact@v4
         with:
           name: JDH-plugins
@@ -432,7 +432,7 @@ jobs:
           restore-keys: zigcache-linux-
       - name: 도구 (SDL2 머리 파일 · zig — 묶음에 넣을 x64 · arm64 zig 도 pip 로)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsdl2-dev libx11-dev libxext-dev xvfb x11-utils >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsdl2-dev libx11-dev libxext-dev xvfb x11-utils xdotool >/dev/null
           python3 -m pip install -q ziglang==0.17.1 -t zig-x64 --no-deps
           python3 -m pip download -q ziglang==0.17.1 --no-deps --only-binary=:all: --platform manylinux_2_17_aarch64 -d whl
           mkdir zig-arm64 && python3 -m zipfile -e whl/*.whl zig-arm64 && chmod +x zig-arm64/ziglang/zig
@@ -465,6 +465,11 @@ jobs:
           jbdev --selftest DevT/main.jb 2>&1 | tee devp.txt
           grep -q '^\[mem\] 시험 끝' devp.txt && grep -qx '\[plug\] loaded=2' devp.txt; test ! -s ~/.config/jdh/plugins-crash.txt
           kill $XP
+      - name: (0.10.2) Git 플러그인 — 설치본 묶음으로 처음 열 때 켜짐 · 트리 표시 · 스테이지 · Ctrl+Enter 커밋 · 이름 · 이메일 안내
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" LC_ALL=C.UTF-8
+          bash tests/git_plugin.sh "$(command -v jbdev)" | tee gitp.txt
+          grep -qx 'git plugin ok' gitp.txt
       - name: (0.10.2) Discord RPC 플러그인 — 가짜 디스코드 IPC 서버로 프레임 · JSON 이스케이프 · 다시 연결 · 개인정보 · 닫기
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH"

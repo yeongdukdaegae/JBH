@@ -38,6 +38,36 @@ static int plInListL(const char *list, const char *nm) {
     for (const char *q = list; (q = strstr(q, nm)); q += L) if ((q == list || q[-1] == '\n') && (q[L] == '\r' || q[L] == '\n' || !q[L])) return 1;
     return 0;
 }
+/* (0.10.2) 공식 플러그인 묶음 (설치본 bin/../plugins/<id>/) 을 플러그인 폴더에 풂 — Windows 의 plBundled 와 같음
+ *   기록 plugins/_bundled.txt (한 줄 = id) · 처음 보는 것 = 넣음 (git 은 켬) · 이미 있는 것 = 새 판으로 바꿈 · 지운 것은 되살리지 않음 */
+static int cpTree(const char *src, const char *dst) {
+    struct stat st; if (stat(src, &st)) return 0;
+    if (S_ISDIR(st.st_mode)) { mkdir(dst, 0755); DIR *d = opendir(src); struct dirent *e; if (!d) return 0;
+        while ((e = readdir(d))) { if (e->d_name[0] == '.') continue; char a[4400], b[4400]; snprintf(a, sizeof a, "%s/%s", src, e->d_name); snprintf(b, sizeof b, "%s/%s", dst, e->d_name); cpTree(a, b); }
+        closedir(d); return 1; }
+    FILE *i = fopen(src, "rb"); if (!i) return 0; FILE *o = fopen(dst, "wb"); if (!o) { fclose(i); return 0; }
+    char buf[65536]; size_t n; while ((n = fread(buf, 1, sizeof buf, i)) > 0) fwrite(buf, 1, n, o);
+    fclose(i); fclose(o); chmod(dst, st.st_mode & 0777); return 1;
+}
+static void plBundledL(void) {
+    char self[3800]; ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1); if (n <= 0) return; self[n] = 0;
+    char *sl = strrchr(self, '/'); if (!sl) return; *sl = 0;
+    char bd[4000]; snprintf(bd, sizeof bd, "%s/../plugins", self); DIR *d = opendir(bd); if (!d) return;
+    char pd[4200], rec[4300]; cfgPath(pd, sizeof pd, "plugins"); mkdir(pd, 0755); snprintf(rec, sizeof rec, "%s/_bundled.txt", pd);
+    char *seenL = slurp(rec, NULL); struct dirent *e; FILE *rf = NULL;
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        char src[4400], dst[4400]; snprintf(src, sizeof src, "%s/%s", bd, e->d_name); snprintf(dst, sizeof dst, "%s/%s", pd, e->d_name);
+        struct stat st; if (stat(src, &st) || !S_ISDIR(st.st_mode)) continue;
+        int seen = plInListL(seenL, e->d_name), have = !stat(dst, &st);
+        if (!seen) {
+            if (!have) { cpTree(src, dst); logf_("[jbdev] 공식 플러그인을 넣었습니다: %s", e->d_name);
+                if (!strcmp(e->d_name, "git")) { char lp[4200]; cfgPath(lp, sizeof lp, "plugins.txt"); char *l = slurp(lp, NULL); if (!plInListL(l, "git")) { FILE *f = fopen(lp, "a"); if (f) { fputs("git\n", f); fclose(f); } } free(l); } }
+            if (!rf) rf = fopen(rec, "a"); if (rf) fprintf(rf, "%s\n", e->d_name);
+        } else if (have) cpTree(src, dst);   /* 새 판 */
+    }
+    if (rf) fclose(rf); closedir(d); free(seenL);
+}
 static int plFindL(const char *id) { for (int i = 0; i < NLPG; i++) if (!strcmp(LPG[i].id, id)) return i; return -1; }
 static int lpCmp(const void *a, const void *b) { return strcmp(((const LPlug *)a)->id, ((const LPlug *)b)->id); }
 static void plScanL(void) {
@@ -367,6 +397,20 @@ static void plSpawnRead(fd_set *rs) {   /* 출력을 모으고 · 끝나면 fn (
             if (p->out) p->out[p->n] = 0; JdhSpawnFn fn = p->fn; void *ud = p->ud; char *o = p->out; memset(p, 0, sizeof *p); if (fn) fn(code, o ? o : "", ud); free(o); if (CVPEND) { CVPEND = 0; paintAll(); } } }
 }
 static const char *uJdhPathL(void) { return JDHBIN; }
+/* (0.10.2) uTreeMark · uStatusSlot · uOpenProject */
+static void uTreeMarkL(const char *rel, JdhColor c, const char *badge) {
+    if (!rel) { for (int i = 0; i < NTMK; i++) free(TMK[i].path); NTMK = 0; paintTree(); return; }
+    char ab[4600]; if (rel[0] == '/') snprintf(ab, sizeof ab, "%s", rel); else snprintf(ab, sizeof ab, "%s/%s", PROJDIR ? PROJDIR : "", rel);
+    char *abs = strdup(ab);
+    size_t L = strlen(abs); while (L > 1 && abs[L - 1] == '/') abs[--L] = 0;
+    int k = -1; for (int i = 0; i < NTMK; i++) if (!strcmp(TMK[i].path, abs)) k = i;
+    if (c == JDH_NOCOLOR) { if (k >= 0) { free(TMK[k].path); TMK[k] = TMK[--NTMK]; } free(abs); paintTree(); return; }
+    if (k < 0) { TMK = xrealloc(TMK, sizeof(TMark) * (NTMK + 1)); k = NTMK++; TMK[k].path = abs; } else free(abs);
+    TMK[k].col = crPx(c); snprintf(TMK[k].badge, sizeof TMK[k].badge, "%s", badge ? badge : "");
+    paintTree();
+}
+static void uStatusSlotL(const char *t) { snprintf(PLSLOT, sizeof PLSLOT, "%s", t ? t : ""); drawStatus(); }
+static int uOpenProjectL(const char *dir) { if (!dir || !*dir) return 0; struct stat st; if (stat(dir, &st) || !S_ISDIR(st.st_mode)) return 0; projOpen(dir); return 1; }
 static const char *uConfigDirL(void) { static char d[4200]; if (!d[0]) { cfgPath(d, sizeof d, "x"); char *sl = strrchr(d, '/'); if (sl) *sl = 0; } return d; }
 static int phCvShown(int id) { int x, y, w, h; return id >= 1 && id <= NCVW && cvRect(id - 1, &x, &y, &w, &h); }
 static void phCvRedraw(int id) { if (id < 1 || id > NCVW) return; if (CVBUSY) { CVPEND |= 1; return; } cvRepaint(id - 1); }
@@ -560,7 +604,7 @@ static int cvKey(KeySym ks, unsigned st, const char *txt, int tn) {   /* 키를 
     { int x, y, w, h; if (!cvRect(idx, &x, &y, &w, &h)) { KFOCUS = 0; return 0; } }
     if (st & (ControlMask | Mod1Mask)) {   /* Ctrl · Alt 조합: 글자 · 숫자 키만 · 플러그인이 JDH_EAT 를 돌려주면 Dev. 는 처리하지 않음 */
         KeySym lo = ks, up; XConvertCase(ks, &lo, &up); unsigned k = 0;
-        if (up >= XK_A && up <= XK_Z) k = 'A' + (unsigned)(up - XK_A); else if (ks >= XK_0 && ks <= XK_9) k = '0' + (unsigned)(ks - XK_0);
+        if (up >= XK_A && up <= XK_Z) k = 'A' + (unsigned)(up - XK_A); else if (ks >= XK_0 && ks <= XK_9) k = '0' + (unsigned)(ks - XK_0); else if (ks == XK_Return || ks == XK_KP_Enter) k = JDH_K_ENTER;   /* (0.10.2) Ctrl+Enter 도 */
         if (!k) return 0; JdhInput in = { 0 }; in.kind = JDH_IN_KEY; in.key = k; in.mods = cvMods(st);
         int r = cvSend(idx, &in); if (r & 1) cvRepaint(idx); if (CVPEND) { CVPEND = 0; paintAll(); } return (r & JDH_EAT) != 0;
     }
@@ -626,7 +670,7 @@ static void plTick(void) {   /* 이벤트를 처리한 뒤: 보이는 탭이 바
     if (CVPEND) { CVPEND = 0; paintAll(); }
 }
 static void plLoadAllL(void) {
-    plScanL(); cfgPath(PLCRASHP, sizeof PLCRASHP, "plugins-crash.txt"); cfgPath(PLLOADP, sizeof PLLOADP, "plugins-loading.txt"); plCrashApplyL();
+    plBundledL(); plScanL(); cfgPath(PLCRASHP, sizeof PLCRASHP, "plugins-crash.txt"); cfgPath(PLLOADP, sizeof PLLOADP, "plugins-loading.txt"); plCrashApplyL();
     int any = 0; for (int i = 0; i < NLPG; i++) any |= LPG[i].on;
     if (!any) return;
     if (NOPLUG) { logf_("안전 모드 — 플러그인을 불러오지 않았습니다"); return; }
@@ -641,7 +685,7 @@ static void plLoadAllL(void) {
     h->uFile = uFileL; h->uProject = uProjectL; h->uOpen = uOpenL; h->uComplete = uCompleteL; h->uDoc = uDocL; h->uOn = uOnL; h->uLang = uLangL; h->uTr = uTrL;
     h->uOption = uOptionL; h->uOptGet = uOptGetL; h->uSetting = uSettingL; h->uRunEnv = uRunEnvL; h->uTheme = uThemeL; h->uPlugin = uPluginL; h->uSym = uSymL;
     h->cvPanel = phCvPanel; h->cvSide = phCvSide; h->cvTab = phCvTab; h->cvShow = phCvShow; h->cvRedraw = phCvRedraw;
-    h->cvPoly = phCvPoly; h->cvRound = phCvRound; h->cvEllipse = phCvEllipse; h->cvAlpha = phCvAlpha; h->cvLineT = phCvLineT; h->cvClip = phCvClip; h->cvImage = phCvImage; h->cvScale = phCvScale; h->uSpawn = uSpawnL; h->uSpawnKill = uSpawnKillL; h->uJdhPath = uJdhPathL; h->uConfigDir = uConfigDirL; h->cvNative = phCvNative; h->cvMax = phCvMax; h->cvShown = phCvShown; h->cvFont = phCvFont;
+    h->cvPoly = phCvPoly; h->cvRound = phCvRound; h->cvEllipse = phCvEllipse; h->cvAlpha = phCvAlpha; h->cvLineT = phCvLineT; h->cvClip = phCvClip; h->cvImage = phCvImage; h->cvScale = phCvScale; h->uSpawn = uSpawnL; h->uSpawnKill = uSpawnKillL; h->uJdhPath = uJdhPathL; h->uConfigDir = uConfigDirL; h->uTreeMark = uTreeMarkL; h->uStatusSlot = uStatusSlotL; h->uOpenProject = uOpenProjectL; h->cvNative = phCvNative; h->cvMax = phCvMax; h->cvShown = phCvShown; h->cvFont = phCvFont;
     h->uTimer = uTimerL; h->uTimerStop = uTimerStopL; h->uMenu = uMenuL; h->uAsk = uAskL; h->uClipGet = uClipGetL; h->uClipSet = uClipSetL; h->uPickFile = uPickFileL;
     h->cvFill = phCvFill; h->cvFrame = phCvFrame; h->cvLine = phCvLine; h->cvText = phCvText; h->cvTextW = phCvTextW; h->cvLineH = phCvLineH;
     /* Win32 칸 (main · edit · logView · tree · panel · view · viewOn · key · paint · tabView · tabOpen · side · sideOn · sideShown · sideMax · below · belowOn) = NULL */

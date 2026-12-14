@@ -7,6 +7,8 @@
 · JS 하위 언어: Use js "lib/x.js" call m; (QuickJS · JS 를 쓰는 게임에만 들어감) · js.exec · eval · set · get
 · 다른 언어 파일 실행: jaw.setup · sendto 가 .py · .js · .c · .cpp 도 (흐름) · 시작 파일도 · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
 · 엔진 명령 바로: C jawCall · jawGet · jawUse · 파이썬 · JS jaw.라이브러리.명령(…)
+· 공식 플러그인 Git (기본으로 켜짐): 바뀐 파일 · 차이 · 스테이지 · 커밋 (Ctrl+Enter) · Push · Pull · Fetch · 브랜치 · 원격 연결 · Git 에서 가져오기 (clone) · 저장소 만들기 · 프로젝트 트리 색 (M · A · U · !) · 상태 줄 브랜치 — PC 에 설치된 git 을 씀
+· 플러그인 API 2 덧붙임 (0.10.2): uTreeMark · uStatusSlot · uOpenProject · JDH_EV_FOCUS · cv 창에 Ctrl+Enter 도 넘김
 · 공식 플러그인 Discord RPC: 디스코드 프로필에 「JawBreaker · Editing <파일> · In <프로젝트>」 와 언어 아이콘 · 경과 시간 (PC 의 디스코드 앱과 로컬 IPC 로만 · 디스코드가 꺼져 있으면 조용히 다시 시도 · 설정 「표시」 탭에 켜기 · 파일 이름 · 프로젝트 이름 체크 상자 · Windows · 리눅스)
 · 파일 아이콘: .jb · .jbl (파란 J) · .jbs (초록 J) · .c · .h (노란 C) · .cpp · .hpp (노란 C 와 ++) — 「연결 프로그램」에서 JawBreaker Dev. 를 기본으로 고르면 이 아이콘으로 보임 (설치 파일 · 그림 = win/icons · 정사각형 판도 같이)
 · 예제 damascus: 다마스커스강 칼 — 물결 무늬 그림 위에 반사율 0.5 의 강철 반사 · 평평한 날에 카메라 뒤 조명판이 밝은 띠로 비침 (GL) · 금속에 텍스쳐를 입히면 무늬 위에 반사가 섞임 (기본 그리기 · GL · HTML)

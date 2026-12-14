@@ -7,6 +7,8 @@
 · JS 子语言: Use js "lib/x.js" call m; (QuickJS · 只放进使用 JS 的游戏) · js.exec · eval · set · get
 · 运行其他语言的文件: jaw.setup · sendto 也接受 .py · .js · .c · .cpp (流程) · 也可作起始文件 · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
 · 直接调用引擎命令: C jawCall · jawGet · jawUse · Python · JS jaw.库.命令(…)
+· 官方插件 Git (默认开启): 已改文件 · 差异 · 暂存 · 提交 (Ctrl+Enter) · Push · Pull · Fetch · 分支 · 连接远程 · 从 Git 获取 (clone) · 创建仓库 · 项目树颜色 (M · A · U · !) · 状态栏分支 — 使用电脑上安装的 git
+· 插件 API 2 新增 (0.10.2): uTreeMark · uStatusSlot · uOpenProject · JDH_EV_FOCUS · Ctrl+Enter 也传给 cv 窗口
 · 官方插件 Discord RPC：在 Discord 个人资料显示「JawBreaker · Editing <文件> · In <项目>」以及语言图标和经过时间 (只与本机 Discord 应用进行本地 IPC · Discord 关闭时安静地重试 · 设置「显示」页有开启 · 文件名 · 项目名复选框 · Windows · Linux)
 · 文件图标：.jb · .jbl (蓝色 J) · .jbs (绿色 J) · .c · .h (黄色 C) · .cpp · .hpp (黄色 C 加 ++) — 在“打开方式”中把 JawBreaker Dev. 设为默认时显示 (安装程序 · 图片在 win/icons · 也有正方形版)
 · 示例 damascus：大马士革钢刀 — 在波纹图案上叠加反射率 0.5 的钢反射 · 平整刀面映出相机后方的灯箱亮带 (GL) · 给金属贴图时反射叠在图案之上 (默认绘制 · GL · HTML)

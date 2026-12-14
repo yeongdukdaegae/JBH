@@ -77,7 +77,8 @@ enum { JDH_EV_PROJECT = 1,   /* 프로젝트를 엶 (arg = 폴더) */
        JDH_EV_THEME,         /* 테마를 바꿈 (arg = L"0" 기본 · L"1" 다크 · L"2" 라이트 · L"3" 부터 = theme() 로 넣은 테마) */
        JDH_EV_CLOSE,         /* Dev. 를 닫음 */
        JDH_EV_TAB,           /* (API 2) 보이는 탭이 바뀜 (arg = 경로 · 탭 없음 = L"") — view() 의 창은 이때 h->text() 로 다시 읽음 */
-       JDH_EV_OPTION };      /* (0.9.3c) 설정 「표시」 탭에서 option() 체크 상자를 바꿈 (arg = 키) */
+       JDH_EV_OPTION,        /* (0.9.3c) 설정 「표시」 탭에서 option() 체크 상자를 바꿈 (arg = 키) */
+       JDH_EV_FOCUS };       /* (0.10.2) Dev. 창으로 돌아옴 (다른 프로그램에서 · arg = "") — 밖에서 바뀐 파일 · Git 상태를 다시 읽을 때 */
 /* 색 (color 로 받음 · COLORREF) — PANEL2 부터 API 2 */
 enum { JDH_C_BG, JDH_C_PANEL, JDH_C_TEXT, JDH_C_DIM, JDH_C_ACCENT, JDH_C_LINE,
        JDH_C_PANEL2, JDH_C_DEEP, JDH_C_ACCENT2,
@@ -129,7 +130,7 @@ typedef struct JdhInput {
     int w, h;                /* 그 창의 크기 (늘) */
 } JdhInput;
 typedef void (*JdhDrawFn)(JdhCanvas *cv, int w, int h, void *ud);   /* 창 전체를 그림 (바탕은 Dev. 가 JDH_C_PANEL 로 칠해 둠) */
-typedef int  (*JdhInputFn)(const JdhInput *in, void *ud);           /* 1 = 다시 그림 · | JDH_EAT = 그 키를 Dev. 가 처리하지 않음 (Ctrl · Alt 조합 — 그 창을 누른 뒤) */
+typedef int  (*JdhInputFn)(const JdhInput *in, void *ud);           /* 1 = 다시 그림 · | JDH_EAT = 그 키를 Dev. 가 처리하지 않음 (Ctrl · Alt 조합 — 글자 · 숫자 · (0.10.2) Enter — 그 창을 누른 뒤) */
 #define JDH_EAT 2
 typedef void (*JdhEvFnU)(int ev, const char *arg, void *ud);       /* OS 공통 사건 (arg = UTF-8) */
 typedef void (*JdhPickFn)(int index, void *ud);                     /* uMenu: 고른 줄 번호 (0 부터 · 구분선 빼고 · 안 고름 = -1) */
@@ -270,6 +271,10 @@ typedef struct JdhHost {
     void (*uSpawnKill)(int id);                /* 끊음 (그 프로그램이 띄운 것까지) */
     const char *(*uJdhPath)(void);             /* jdh 실행 파일 경로 ("" = 없음) */
     const char *(*uConfigDir)(void);           /* 사용자 설정 폴더 (Windows %APPDATA%\\JDH · 리눅스 ~/.config/jdh) — 플러그인 자료는 그 아래 */
+    /* ---- (0.10.2) JDH_HAS_GITAPI(h) 일 때만 — 끝에만 덧붙임 ---- */
+    void (*uTreeMark)(const char *path, JdhColor color, const char *badge);   /* 프로젝트 트리 항목에 색 · 오른쪽 글자 (M · A 등) — path = 프로젝트 기준 (/ 로 가름) · NULL = 모두 지움 · color JDH_NOCOLOR = 그 항목만 지움 · 폴더는 안에 표시가 있으면 같은 색 */
+    void (*uStatusSlot)(const char *text);     /* 상태 줄 오른쪽에 플러그인 칸 하나 ("" = 지움 · 플러그인마다 하나) */
+    int  (*uOpenProject)(const char *dir);     /* 그 폴더를 프로젝트로 엶 (1 = 엶 · 0 = 못 엶) */
 } JdhHost;
 /* plugin.json 의 지원 판 (0.9.5a):  "jdhMin": "0.9.5", "jdhMax": "0.10"  — 이 Dev. 판이 밖이면 Dev. 가 불러오지 않고 「플러그인 적용」 칸에 「지원 안 함」
  *   jdhMax 는 적은 자리까지만 견줌 ("0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) · 둘 다 없으면 제한 없음 · jdh plugin new 는 jdhMin (= 지금 판) 만 넣음 (최대 판은 필요할 때 직접) */
@@ -284,6 +289,7 @@ static inline int jdhVerAtLeast__(const JdhHost *h, int A, int B, int C, wchar_t
 }
 static inline int JDH_HAS_SETTING(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 9, 5, L'a'); }
 static inline int JDH_HAS_PORTABLE(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 10, 1, 0); }   /* OS 공통 칸 u* · cv* (0.10.1) — Windows · 리눅스 Dev. 모두 */
+static inline int JDH_HAS_GITAPI(const JdhHost *h) { return h && h->api >= 2 && jdhVerAtLeast__(h, 0, 10, 2, 0); }   /* uTreeMark · uStatusSlot · uOpenProject · JDH_EV_FOCUS (0.10.2) */
 #define JDH_HAS_CANVAS JDH_HAS_PORTABLE
 /* OS 공통 언어 파일: T("키") — 예전 Dev. 면 키 그대로 */
 static inline const char *jdhTrU(const JdhHost *h, const char *id, const char *key) { const char *r = JDH_HAS_PORTABLE(h) && h->uTr ? h->uTr(id, key) : NULL; return r && *r ? r : key; }

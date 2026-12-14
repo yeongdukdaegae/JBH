@@ -7,6 +7,8 @@
 · JS 下位言語: Use js "lib/x.js" call m; (QuickJS · JS を使うゲームにだけ入る) · js.exec · eval · set · get
 · 他の言語のファイルを実行: jaw.setup · sendto が .py · .js · .c · .cpp も (フロー) · 開始ファイルにも · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
 · エンジンのコマンドを直接: C jawCall · jawGet · jawUse · Python · JS jaw.ライブラリ.コマンド(…)
+· 公式プラグイン Git (既定でオン): 変更ファイル · 差分 · ステージ · コミット (Ctrl+Enter) · Push · Pull · Fetch · ブランチ · リモート接続 · Git から取得 (clone) · リポジトリ作成 · プロジェクトツリーの色 (M · A · U · !) · ステータスバーのブランチ — PC の git を使う
+· プラグイン API 2 の追加 (0.10.2): uTreeMark · uStatusSlot · uOpenProject · JDH_EV_FOCUS · cv ウィンドウに Ctrl+Enter も渡す
 · 公式プラグイン Discord RPC: Discord のプロフィールに「JawBreaker · Editing <ファイル> · In <プロジェクト>」と言語アイコン · 経過時間 (PC の Discord アプリとローカル IPC のみ · Discord が閉じていれば静かに再試行 · 設定「表示」タブに表示 · ファイル名 · プロジェクト名のチェック · Windows · Linux)
 · ファイルアイコン: .jb · .jbl (青い J) · .jbs (緑の J) · .c · .h (黄色い C) · .cpp · .hpp (黄色い C と ++) — 「プログラムから開く」で JawBreaker Dev. を既定にするとこのアイコンで表示 (インストーラー · 画像 = win/icons · 正方形版も)
 · 例 damascus: ダマスカス鋼の包丁 — 波模様の画像の上に反射率 0.5 の鋼の反射 · 平らな刃にカメラ後ろの照明板が明るい帯として映る (GL) · 金属にテクスチャを貼ると模様の上に反射が混ざる (標準描画 · GL · HTML)

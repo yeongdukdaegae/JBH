@@ -1,0 +1,12 @@
+{
+    "id": "git",
+    "name": "Git",
+    "version": "1.0",
+    "author": "JawBreaker",
+    "description": "Git — 바뀐 파일 · 차이 · 스테이지 · 커밋 · Push · Pull · 브랜치 · 저장소 만들기 · 가져오기 (PC 의 git 을 씀 · Windows · 리눅스 같은 소스)",
+    "api": 2,
+    "jdhMin": "0.10.2",
+    "dll": "git.dll",
+    "so": "git.so",
+    "dylib": "git.dylib"
+}
