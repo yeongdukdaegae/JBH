@@ -1,0 +1,353 @@
+/* render/r07_swdepth.c — 기본 그리기 깊이 버퍼 (dbDraw) · 사실적 투명 · 굴절 · 금속 합성 (dbComp · dbTrace)
+ * render.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
+#ifndef JB_WASM
+/* (0.10.2) 소프트웨어 깊이 버퍼 — GLManager 없이 3D 를 CPU 로 칠함: 화소마다 카메라 깊이를 비교해 가까운 것만 (먼 것부터 칠하는 차례가 틀려 벽 · 물가가 깨지던 것)
+ *   원근 보정 (1/z 로 색 · UV 보간) · 텍스쳐 쌍선형 · 반투명은 정렬 차례대로 섞되 깊이를 쓰지 않음 · 같은 깊이 (안개 덧칠) 는 통과
+ *   가로 띠 (8 줄) 를 번갈아 일꾼에게 — 같은 화소는 한 일꾼만 칠하므로 차례가 지켜짐 · 결과는 미리 곱한 알파 판 하나로 화면에 */
+typedef struct { float x[3], y[3], w[3], c[3][4], u[3], v[3], n[3], sg, a0; int y0, y1, op, rt, bl, hv; float vn[3][2]; unsigned char bc[3]; const DbMir *m; float ior; } DbTri;
+static DbTri *DBT_; static int DBTcap, DBTn;
+static float *DBZ; static uint32_t *DBC; static int DBW, DBH, DBcap, DBNI;
+static SDL_Texture *DBTX; static int DBTXW, DBTXH;
+/* (0.10.2) 사실적 투명 (opx.setRealTransp) 화소 판: 맨 앞 앞면 (깊이 · 색 · 법선 · 흡수) + 앞면 · 뒷면 깊이 합 / 수 → 두께 = Σ뒤 − Σ앞 (+ 가려진 쪽은 불투명 깊이까지)
+ *   삼각형 차례와 상관없이 더하기만 하므로 한 몸 안의 겹친 면 (물줄기 · 수면 이음새) 에 경계 · 접합부 색이 생기지 않음 */
+static float *RBw, *RBn, *RFior, *HXr, *HYr, *HXb, *HYb, *HCc;   /* (0.10.2) RB = 맨 앞 뒷면 (깊이 · 방향) · RFior = 앞면 굴절률 · H?r/b = 빨강 · 파랑이 닿은 곳 · HCc = 눈동자 흐림 */
+static float *RFw, *RFn, *RFsg, *RFa0, *RSF, *RSB, *RMw, *RMn, *RMsg, *RMa0; static uint32_t *RFc, *RFb, *DBC2, *RMb, *MCB; static int DBPH, DB_GLASS; static float *HX, *HY; static uint32_t *HEC; static int DB_MC; static uint32_t *SAT; static int SATW;   /* (0.10.2) HX/HY = 굴절이 닿은 곳 (2 단계) · SAT = 비칠 색의 누적 합 (확대된 곳은 넓게 섞어 읽음 · 줄무늬 없앰) */   /* MCB = 맨 앞 금속의 반사까지 끝난 색 (1 단계) · DBPH 1 = 그 단계 */   /* RM* = 맨 앞 금속 (유리에 가려져도) — 유리 너머 금속의 반사 */ static float *DBZ2; static unsigned char *RNF, *RNB; static int RFcap, DB_RT;
+static inline void dbTex(const DbMir *m, float u, float v, float *o) {
+    float fx = u * m->w - 0.5f, fy = v * m->h - 0.5f; int x0 = (int)floorf(fx), y0 = (int)floorf(fy); float ax = fx - x0, ay = fy - y0;
+    int x1 = x0 + 1, y1 = y0 + 1; if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 >= m->w) x1 = m->w - 1; if (y1 >= m->h) y1 = m->h - 1; if (x0 >= m->w) x0 = m->w - 1; if (y0 >= m->h) y0 = m->h - 1;
+    const unsigned char *p00 = (const unsigned char *)(m->px + (size_t)y0 * m->w + x0), *p10 = (const unsigned char *)(m->px + (size_t)y0 * m->w + x1),
+        *p01 = (const unsigned char *)(m->px + (size_t)y1 * m->w + x0), *p11 = (const unsigned char *)(m->px + (size_t)y1 * m->w + x1);
+    float w00 = (1 - ax) * (1 - ay), w10 = ax * (1 - ay), w01 = (1 - ax) * ay, w11 = ax * ay;
+    for (int k = 0; k < 4; k++) o[k] = (p00[k] * w00 + p10[k] * w10 + p01[k] * w01 + p11[k] * w11) * (1.0f / 255);
+}
+static inline void dbBlend(uint32_t *px, const float *c, float a) {
+    unsigned char *d = (unsigned char *)px; float ia2 = 1 - a;
+    d[0] = (unsigned char)(c[0] * a * 255 + d[0] * ia2 + 0.5f); d[1] = (unsigned char)(c[1] * a * 255 + d[1] * ia2 + 0.5f);
+    d[2] = (unsigned char)(c[2] * a * 255 + d[2] * ia2 + 0.5f); d[3] = (unsigned char)(a * 255 + d[3] * ia2 + 0.5f);
+}
+/* 단계: 1 = 불투명 · 2 = 사실적 투명 모으기 · 3 = 반투명 (투명체 앞면 뒤) · 5 = 반투명 (투명체 앞면 앞) */
+static void dbTri(const DbTri *T, int pass, int ya, int yb) {
+    float x0 = T->x[0], y0 = T->y[0], x1 = T->x[1], y1 = T->y[1], x2 = T->x[2], y2 = T->y[2];
+    float area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0), ia = 1.0f / area;
+    float xmn = fminf(x0, fminf(x1, x2)), xmx = fmaxf(x0, fmaxf(x1, x2));
+    int xa = (int)floorf(xmn), xb = (int)ceilf(xmx); if (xa < 0) xa = 0; if (xb > DBW - 1) xb = DBW - 1;
+    /* 위-왼쪽 규칙: 경계가 겹치는 이웃 삼각형을 두 번 칠하지 않게 (반투명 물에 줄이 생김) */
+    int tl0 = (y2 - y1 < 0) || (y2 == y1 && x2 - x1 > 0), tl1 = (y0 - y2 < 0) || (y0 == y2 && x0 - x2 > 0), tl2 = (y1 - y0 < 0) || (y1 == y0 && x1 - x0 > 0);
+    for (int y = ya; y <= yb; y++) {
+        float py = y + 0.5f; size_t row = (size_t)y * DBW; float *zr = DBZ + row; uint32_t *cr = DBC + row;
+        for (int x = xa; x <= xb; x++) {
+            float px = x + 0.5f;
+            float e0 = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1), e1 = (x0 - x2) * (py - y2) - (y0 - y2) * (px - x2), e2 = (x1 - x0) * (py - y0) - (y1 - y0) * (px - x0);
+            if (e0 < 0 || e1 < 0 || e2 < 0) continue;
+            if ((e0 == 0 && !tl0) || (e1 == 0 && !tl1) || (e2 == 0 && !tl2)) continue;
+            float b0 = e0 * ia, b1 = e1 * ia, b2 = e2 * ia;
+            float w = b0 * T->w[0] + b1 * T->w[1] + b2 * T->w[2];
+            if (w < zr[x] * 0.9999f) continue;   /* 뒤 (조금 뒤까지는 통과 = 덧칠 · 같은 면) */
+            size_t q = row + x;
+            if (pass == 2) {
+                float z = 1.0f / w;
+                if (T->rt == 2) { RSB[q] += z; if (RNB[q] < 255) RNB[q]++;
+                    if (w > RBw[q]) { RBw[q] = w; float q0 = b0 * T->w[0] / w, q1 = b1 * T->w[1] / w, q2 = b2 * T->w[2] / w;   /* (0.10.2) 맨 앞 뒷면의 깊이 · 방향 (빛이 나가는 면) */
+                        if (T->hv) { float ax = q0 * T->vn[0][0] + q1 * T->vn[1][0] + q2 * T->vn[2][0], ay = q0 * T->vn[0][1] + q1 * T->vn[1][1] + q2 * T->vn[2][1], az = -sqrtf(fmaxf(0, 1 - ax * ax - ay * ay)), l = sqrtf(ax * ax + ay * ay + az * az); RBn[q * 3] = ax / l; RBn[q * 3 + 1] = ay / l; RBn[q * 3 + 2] = az / l; }
+                        else { RBn[q * 3] = T->n[0]; RBn[q * 3 + 1] = T->n[1]; RBn[q * 3 + 2] = T->n[2]; } }
+                    continue; }
+                if (T->sg >= 0) { RSF[q] += z; if (RNF[q] < 255) RNF[q]++; }   /* (0.10.2) 금속 겉면은 유리 두께에 넣지 않음 (뒤에 금속이 있으면 열린 면으로 잘못 셈) */
+                if (T->sg < 0 && w > RMw[q]) {   /* (0.10.2) 맨 앞 금속 따로 (유리 뒤에 있어도) */
+                    float q0 = b0 * T->w[0] / w, q1 = b1 * T->w[1] / w, q2 = b2 * T->w[2] / w; RMw[q] = w; RMsg[q] = T->sg;
+                    if (T->hv) { float ax = q0 * T->vn[0][0] + q1 * T->vn[1][0] + q2 * T->vn[2][0], ay = q0 * T->vn[0][1] + q1 * T->vn[1][1] + q2 * T->vn[2][1], az = -sqrtf(fmaxf(0, 1 - ax * ax - ay * ay)), l = sqrtf(ax * ax + ay * ay + az * az); RMn[q * 3] = ax / l; RMn[q * 3 + 1] = ay / l; RMn[q * 3 + 2] = az / l; }
+                    else { RMn[q * 3] = T->n[0]; RMn[q * 3 + 1] = T->n[1]; RMn[q * 3 + 2] = T->n[2]; }
+                    unsigned char *e = (unsigned char *)&RMb[q]; e[0] = T->bc[0]; e[1] = T->bc[1]; e[2] = T->bc[2]; e[3] = 255; RMa0[q] = T->a0; }
+                if (w > RFw[q]) {
+                    float q0 = b0 * T->w[0] / w, q1 = b1 * T->w[1] / w, q2 = b2 * T->w[2] / w; unsigned char *d = (unsigned char *)&RFc[q];
+                    for (int k = 0; k < 4; k++) { float c = q0 * T->c[0][k] + q1 * T->c[1][k] + q2 * T->c[2][k]; d[k] = (unsigned char)(fminf(1, fmaxf(0, c)) * 255 + 0.5f); }
+                    RFw[q] = w; if (T->hv) { float ax = q0 * T->vn[0][0] + q1 * T->vn[1][0] + q2 * T->vn[2][0], ay = q0 * T->vn[0][1] + q1 * T->vn[1][1] + q2 * T->vn[2][1], az = -sqrtf(fmaxf(0, 1 - ax * ax - ay * ay)), l = sqrtf(ax * ax + ay * ay + az * az); RFn[q * 3] = ax / l; RFn[q * 3 + 1] = ay / l; RFn[q * 3 + 2] = az / l; } else { RFn[q * 3] = T->n[0]; RFn[q * 3 + 1] = T->n[1]; RFn[q * 3 + 2] = T->n[2]; } RFsg[q] = T->sg; RFa0[q] = T->a0; RFior[q] = T->ior; { unsigned char *e = (unsigned char *)&RFb[q]; e[0] = T->bc[0]; e[1] = T->bc[1]; e[2] = T->bc[2]; e[3] = 255; }
+                }
+                continue;
+            }
+            if (pass == 3 && DB_RT && RFw[q] > 0 && w >= RFw[q]) continue;
+            if (pass == 5 && !(RFw[q] > 0 && w >= RFw[q])) continue;
+            float q0 = b0 * T->w[0] / w, q1 = b1 * T->w[1] / w, q2 = b2 * T->w[2] / w, c[4];
+            for (int k = 0; k < 4; k++) c[k] = q0 * T->c[0][k] + q1 * T->c[1][k] + q2 * T->c[2][k];
+            if (T->m) { float t[4]; dbTex(T->m, q0 * T->u[0] + q1 * T->u[1] + q2 * T->u[2], q0 * T->v[0] + q1 * T->v[1] + q2 * T->v[2], t); for (int k = 0; k < 4; k++) c[k] *= t[k]; }
+            float a = c[3]; if (a <= 0.002f) continue;
+            if (a > 1) a = 1;
+            if (T->bl) { unsigned char *d = (unsigned char *)&cr[x]; for (int k = 0; k < 3; k++) { int v = d[k] + (int)(fminf(1, fmaxf(0, c[k])) * a * 255 + 0.5f); d[k] = (unsigned char)(v > 255 ? 255 : v); } continue; }   /* (0.10.2) 더해 섞기 */
+            dbBlend(&cr[x], c, a);
+            if (T->op && a >= 0.5f) zr[x] = w;
+        }
+    }
+}
+static int DB_PASS;
+static void dbBand(void *cx, int i0, int i1) {
+    (void)cx;
+    for (int it = i0; it < i1; it++) {
+        static const int P1[3] = {1, 2, 3}; int np = DB_PASS == 5 ? 1 : (DB_RT ? 3 : 2);
+        for (int pi = 0; pi < np; pi++) {
+            int pass = DB_PASS == 5 ? 5 : (DB_RT ? P1[pi] : (pi ? 3 : 1));
+            for (int ti = 0; ti < DBTn; ti++) {
+                const DbTri *T = &DBT_[ti];
+                if (pass == 1 ? ((T->rt && T->sg >= 0) || !T->op) : pass == 2 ? !T->rt : (T->rt || T->op)) continue;   /* 금속 (sg < 0) 은 불투명으로도 (바탕색) */
+                for (int band = (T->y0 >> 3); (band << 3) <= T->y1; band++) {
+                    if (band % DBNI != it) continue;
+                    int ya = band << 3, yb = ya + 7; if (ya < T->y0) ya = T->y0; if (yb > T->y1) yb = T->y1;
+                    dbTri(T, pass, ya, yb);
+                }
+            }
+        }
+    }
+}
+/* 투명체 합성: 뒤 (굴절로 비켜 본 배경) × 색별 투과 + 산란 (몸 색) · 프레넬 반사 */
+static float DB_SX, DB_UP[3], DB_L[3], DB_SK[3], DB_GR[3], DB_LT[65];   /* (0.10.2) 반사: 카메라 공간 위 · 해 방향 · 하늘 / 땅 색 (0 ~ 1) */
+static void dbEnv(const float *r, float *o) {   /* (0.10.2) 화면 밖으로 나간 빛 = 하늘 / 땅 (방향으로) */
+    float up = r[0] * DB_UP[0] + r[1] * DB_UP[1] + r[2] * DB_UP[2], t = fmaxf(0, fminf(1, up + 0.6f)); t = t * t * (3 - 2 * t); float hz = 1 - fabsf(up); hz = hz * hz * hz * 0.35f;
+    for (int c = 0; c < 3; c++) o[c] = fminf(1, (DB_GR[c] + (DB_SK[c] - DB_GR[c]) * t + hz) * 0.6f);
+}
+/* (0.10.2) 굴절 빛 따라가기: 앞면 (n) 에서 꺾임 → 닫힌 몸이면 안쪽 면 (뒷면 · 튕기면 앞면) 을 실제 깊이 · 방향으로 찾아 다시 꺾여 나감 (못 나가면 안에서 튕김 · 4 번까지)
+   → 화면에서 약 2 화소씩 장면 깊이에 닿을 때까지. 돌려줌 1 닿음 · 0 못 닿음 (fx/fy = 마지막 자리) · −1 안에 갇힘 */
+static int dbTrace(const float *d, const float *Pf, const float *n, float eta, int open, float th, float zf, float *ofx, float *ofy, float *od) {
+    float e = 1 / eta, ci = -(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]), kk = 1 - e * e * (1 - ci * ci), t1[3], P0[3] = {Pf[0], Pf[1], Pf[2]};
+    if (kk < 0) kk = 0; for (int c = 0; c < 3; c++) t1[c] = e * d[c] + (e * ci - sqrtf(kk)) * n[c];
+    *ofx = -1; *ofy = -1;
+    if (!open) { int ok = 0;
+        for (int b = 0; b < 4 && !ok; b++) {
+            int toBack = t1[2] >= 0; const float *W = toBack ? RBw : RFw, *NN = toBack ? RBn : RFn; float L = fmaxf(th, zf * 0.002f), nb[3] = {0, 0, -1}; int got = 0;
+            for (int it = 0; it < 3; it++) { float Q[3] = {P0[0] + t1[0] * L, P0[1] + t1[1] * L, P0[2] + t1[2] * L}; if (Q[2] < 0.05f) break;
+                int px = (int)((C3W / 2 + C3f * Q[0] / Q[2]) * DB_SX), py = (int)((C3H / 2 - C3f * Q[1] / Q[2]) * DB_SX); if (px < 0 || py < 0 || px >= DBW || py >= DBH) break;
+                size_t r = (size_t)py * DBW + px; if (!(W[r] > 0)) break; float zb = 1 / W[r], V[3] = {((px + 0.5f) / DB_SX - C3W / 2) / C3f * zb, -((py + 0.5f) / DB_SX - C3H / 2) / C3f * zb, zb};
+                nb[0] = NN[r * 3]; nb[1] = NN[r * 3 + 1]; nb[2] = NN[r * 3 + 2]; got = 1;
+                float dn = t1[0] * nb[0] + t1[1] * nb[1] + t1[2] * nb[2]; if (fabsf(dn) < 1e-3f) break;
+                float L2 = ((V[0] - P0[0]) * nb[0] + (V[1] - P0[1]) * nb[1] + (V[2] - P0[2]) * nb[2]) / dn; L = fmaxf(0, fminf(L2, zf * 3)); }
+            if (!got) { if (b == 0) { float L0 = fminf(th, zf * 3); for (int c = 0; c < 3; c++) P0[c] += t1[c] * L0; } ok = 1; break; }   /* 안쪽 면을 못 찾음 = 꺾지 않고 그대로 */
+            for (int c = 0; c < 3; c++) P0[c] += t1[c] * L;
+            float N[3] = {nb[0], nb[1], nb[2]}, dn = t1[0] * N[0] + t1[1] * N[1] + t1[2] * N[2]; if (dn > 0) { N[0] = -N[0]; N[1] = -N[1]; N[2] = -N[2]; dn = -dn; }
+            float c2 = -dn, k2 = 1 - eta * eta * (1 - c2 * c2);
+            if (k2 >= 0) { for (int c = 0; c < 3; c++) t1[c] = eta * t1[c] + (eta * c2 - sqrtf(k2)) * N[c]; ok = 1; }
+            else for (int c = 0; c < 3; c++) t1[c] -= 2 * dn * N[c];   /* 안에서 전반사 */
+        }
+        if (!ok) return -1; }
+    if (od) { od[0] = t1[0]; od[1] = t1[1]; od[2] = t1[2]; }
+    float sA = 0, sB = -1, st = 0, ds = zf * 0.01f, lx = (C3W / 2 + C3f * P0[0] / P0[2]) * DB_SX, ly = (C3H / 2 - C3f * P0[1] / P0[2]) * DB_SX;
+    for (int it = 0; it < 400; it++) { float tn = st + ds, Qk[3] = {P0[0] + t1[0] * tn, P0[1] + t1[1] * tn, P0[2] + t1[2] * tn}; if (Qk[2] < 0.05f) break;
+        float fx = (C3W / 2 + C3f * Qk[0] / Qk[2]) * DB_SX, fy = (C3H / 2 - C3f * Qk[1] / Qk[2]) * DB_SX, mv = fabsf(fx - lx) + fabsf(fy - ly);
+        if (mv > 3.0f && ds > zf * 1e-4f) { ds *= 0.5f; continue; }
+        int px = (int)lrintf(fx), py = (int)lrintf(fy); if (px < 0 || py < 0 || px >= DBW || py >= DBH) break;
+        st = tn; lx = fx; ly = fy; *ofx = fx - 0.5f; *ofy = fy - 0.5f;
+        float zz = DBZ2[(size_t)py * DBW + px]; if (zz > 0 && Qk[2] >= 1 / zz) { sB = st; break; }
+        sA = st; if (mv < 1.0f) ds *= 2; if (st > zf * 200) break; }
+    if (sB > 0) for (int k = 0; k < 6; k++) { float sm = (sA + sB) * 0.5f, Qm[3] = {P0[0] + t1[0] * sm, P0[1] + t1[1] * sm, P0[2] + t1[2] * sm}; if (Qm[2] < 0.05f) break;
+        float fx = (C3W / 2 + C3f * Qm[0] / Qm[2]) * DB_SX, fy = (C3H / 2 - C3f * Qm[1] / Qm[2]) * DB_SX; int px = (int)lrintf(fx), py = (int)lrintf(fy); if (px < 0 || py < 0 || px >= DBW || py >= DBH) break;
+        float zz = DBZ2[(size_t)py * DBW + px]; if (zz > 0 && Qm[2] >= 1 / zz) { sB = sm; *ofx = fx - 0.5f; *ofy = fy - 0.5f; } else sA = sm; }
+    return sB > 0;
+}
+/* (0.10.2) 유리 너머 색 한 자리: 둘레 4 화소 (금속이면 반사까지 끝난 색) + 폭 rr 만큼 섞기 (둘레보다 훨씬 밝은 반짝임은 그대로) */
+static void dbSampleBG(float fx, float fy, float wf, float rr, float *o) {
+    int sx = (int)lrintf(fx + 0.5f), sy = (int)lrintf(fy + 0.5f); if (sx < 0) sx = 0; if (sy < 0) sy = 0; if (sx >= DBW) sx = DBW - 1; if (sy >= DBH) sy = DBH - 1;
+    { const unsigned char *c8 = (const unsigned char *)&DBC2[(size_t)sy * DBW + sx]; for (int c = 0; c < 3; c++) o[c] = c8[c] / 255.0f; }
+    if (fx < 0 || fy < 0 || fx >= DBW - 1 || fy >= DBH - 1) return;
+    int ix = (int)fx, iy = (int)fy; float ax = fx - ix, ay = fy - iy, acc[3] = {0, 0, 0}, wsum = 0;
+    for (int j = 0; j < 4; j++) { size_t t = (size_t)(iy + (j >> 1)) * DBW + ix + (j & 1); if (!(DBZ2[t] < wf)) continue; float w_ = ((j & 1) ? ax : 1 - ax) * ((j >> 1) ? ay : 1 - ay); if (w_ <= 0) continue;
+        const unsigned char *c8 = (const unsigned char *)&DBC2[t]; if (RMw[t] > 0 && RMw[t] < wf && DBZ2[t] > 0 && fabsf(1 / RMw[t] - 1 / DBZ2[t]) < 0.02f / RMw[t]) c8 = (const unsigned char *)&MCB[t];
+        for (int c = 0; c < 3; c++) acc[c] += c8[c] / 255.0f * w_; wsum += w_; }
+    if (wsum > 1e-4f) for (int c = 0; c < 3; c++) o[c] = acc[c] / wsum;
+    if (!SAT || rr <= 0.6f) return;
+    int x0 = (int)floorf(fx + 0.5f - rr), x1 = (int)floorf(fx + 0.5f + rr), y0 = (int)floorf(fy + 0.5f - rr), y1 = (int)floorf(fy + 0.5f + rr);
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > DBW - 1) x1 = DBW - 1; if (y1 > DBH - 1) y1 = DBH - 1; if (x1 < x0 || y1 < y0) return;
+    float cnt = (float)((x1 - x0 + 1) * (y1 - y0 + 1)), m = fminf(1, rr - 0.6f), bl[3];
+    for (int c = 0; c < 3; c++) { const uint32_t *A = SAT + (size_t)c * SATW * (DBH + 1);
+        double sm = (double)A[(size_t)(y1 + 1) * SATW + x1 + 1] - A[(size_t)y0 * SATW + x1 + 1] - A[(size_t)(y1 + 1) * SATW + x0] + A[(size_t)y0 * SATW + x0]; bl[c] = (float)(sm / cnt) / 255.0f; }
+    float dl = (0.3f * (o[0] - bl[0]) + 0.59f * (o[1] - bl[1]) + 0.11f * (o[2] - bl[2]) - 0.15f) / 0.2f; dl = fmaxf(0, fminf(1, dl)); m *= 1 - dl * dl * (3 - 2 * dl);
+    for (int c = 0; c < 3; c++) o[c] += (bl[c] - o[c]) * m;
+}
+static void dbComp(void *cx, int i0, int i1) {
+    (void)cx;
+    const int M1 = DBPH == 1; const float *RFw_ = M1 ? RMw : RFw, *RFn_ = M1 ? RMn : RFn, *RFsg_ = M1 ? RMsg : RFsg, *RFa0_ = M1 ? RMa0 : RFa0; const uint32_t *RFb_ = M1 ? RMb : RFb, *RFc_ = M1 ? RMb : RFc;   /* (0.10.2) 1 단계 = 맨 앞 금속 층으로 같은 계산 */
+    for (int y = i0; y < i1; y++) for (int x = 0; x < DBW; x++) {
+        size_t q = (size_t)y * DBW + x; if (M1 ? !(RMw[q] > 0) : (!RNF[q] && !(RFw_[q] > 0))) continue;
+        float wf = RFw_[q], zf = 1.0f / wf, zo = DBZ2[q] > 0 ? 1.0f / DBZ2[q] : -1;
+        float th = RSB[q] - RSF[q];
+        int open = RNF[q] - RNB[q];
+        if (open > 0) th += open * (zo > 0 ? zo : zf + 3.0f / fmaxf(RFsg_[q], 1e-3f));
+        if (th < 0) th = 0;
+        float n[3] = {0, 0, 0}; int nn = 0;   /* 법선 = 둘레 3×3 평균 (면마다 꺾이지 않게) */
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+            int xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= DBW || yy >= DBH) continue;
+            size_t r = (size_t)yy * DBW + xx; if (!(RFw_[r] > 0) || fabsf(RFw_[r] - wf) > wf * 0.05f) continue;
+            n[0] += RFn_[r * 3]; n[1] += RFn_[r * 3 + 1]; n[2] += RFn_[r * 3 + 2]; nn++;
+        }
+        float nl = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); if (nl > 1e-6f) { n[0] /= nl; n[1] /= nl; n[2] /= nl; } else { n[0] = n[1] = 0; n[2] = -1; }
+        float vx = ((x + 0.5f) / DB_SX - C3W / 2) / C3f, vy = -((y + 0.5f) / DB_SX - C3H / 2) / C3f, vl = sqrtf(vx * vx + vy * vy + 1);
+        float ct = fabsf(n[0] * vx + n[1] * vy + n[2]) / vl, k = 1 - ct, sch = 0.1f + 0.9f * k * k * k * k;   /* (0.10.2 · 「반사 좀 더 진하게 · 실제 물처럼」) */
+        const unsigned char *S8 = (const unsigned char *)&RFc_[q]; float S[3] = {S8[0] / 255.0f, S8[1] / 255.0f, S8[2] / 255.0f}, Av = S8[3] / 255.0f, a0 = RFa0_[q] / 255.0f;
+        float Fv = a0 < 0.999f ? fmaxf(0, (Av - a0) / (1 - a0)) : 0, F = fmaxf(Fv, sch); if (F > 1) F = 1;
+        /* 굴절: 법선의 화면 쪽 성분 × 두께 (η 1.33) — 비켜 본 곳이 투명체 앞에 있으면 제자리 */
+        /* (0.10.2 · 「현실적 유리구슬」) 굴절 = 앞면에서 꺾여 (η 1.4) 두께만큼 지나 뒷면 (구처럼 대칭인 현) 에서 다시 꺾여 나간 빛이 닿는 장면 — 구슬은 뒤가 뒤집혀 보임 · 열린 면 (물) 은 꺾인 빛이 바로 바닥에 */
+        int sx_ = x, sy_ = y; size_t sq = q; float fsx = -1, fsy = -1, fsxr = -1, fsyr = -1, fsxb = -1, fsyb = -1, coc = 0; int trap = 0;   /* fsx/fsy = 닿은 곳 (초록 · 소수) · r/b = 빨강 · 파랑 (색 갈라짐) · coc = 눈동자 크기만큼의 흐림 (화소) */
+        if (DBPH == 2) {   /* (0.10.2 · 「실제 왜곡」) 실제 앞면 · 뒷면 방향으로 꺾고 (안에서 못 나가면 다시 튕김) 장면까지 따라감 — 색마다 굴절률 조금 다르게 · 눈동자 가장자리에서 본 것과의 차이 = 흐림 */
+            float d[3] = {vx / vl, vy / vl, 1 / vl}, P0[3] = {vx * zf, vy * zf, zf}, eta = RFior[q] > 0.5f ? RFior[q] : 1.4f, dsp = (eta - 1) * 0.03f, od[3] = {0, 0, 1}, hz = RFa0[q] / 255.0f;   /* hz = 불투명도 (setObjAlpha) — 낮을수록 선명 · 높을수록 뿌옇게 */
+            int rg = dbTrace(d, P0, n, eta, open > 0, th, zf, &fsx, &fsy, od);
+            if (rg < 0) { HX[q] = -2; HY[q] = -2; continue; }
+            if (rg == 0) { float e3[3]; dbEnv(od, e3); HX[q] = -3; HY[q] = -3; unsigned char *ec = (unsigned char *)&HEC[q]; for (int c = 0; c < 3; c++) ec[c] = (unsigned char)(e3[c] * 255 + 0.5f); ec[3] = 255; continue; }   /* (0.10.2) 화면 밖으로 나감 = 하늘 / 땅 (화면 가장자리 한 줄을 늘이지 않음) */
+            if (dbTrace(d, P0, n, eta - dsp, open > 0, th, zf, &fsxr, &fsyr, NULL) <= 0) { fsxr = fsx; fsyr = fsy; }
+            if (dbTrace(d, P0, n, eta + dsp, open > 0, th, zf, &fsxb, &fsyb, NULL) <= 0) { fsxb = fsx; fsyb = fsy; }
+            { float *X2[2] = {&fsxr, &fsxb}, *Y2[2] = {&fsyr, &fsyb}; for (int k = 0; k < 2; k++) { float dx_ = *X2[k] - fsx, dy_ = *Y2[k] - fsy, l = sqrtf(dx_ * dx_ + dy_ * dy_); if (l > 3) { *X2[k] = fsx + dx_ * 3 / l; *Y2[k] = fsy + dy_ * 3 / l; } } }   /* 색 갈라짐은 3 화소까지 (경계에서 색마다 다른 물체에 닿아 무지개 조각이 생기지 않게) */
+            if (hz > 0.02f) for (int ax = 0; ax < 2; ax++) { float A = zf * 0.0015f, e3[3] = {ax ? 0 : A, ax ? A : 0, 0}, d2[3] = {P0[0] - e3[0], P0[1] - e3[1], P0[2]}, l2 = sqrtf(d2[0] * d2[0] + d2[1] * d2[1] + d2[2] * d2[2]), hx, hy;
+                for (int c = 0; c < 3; c++) d2[c] /= l2;
+                if (fsx >= 0 && dbTrace(d2, P0, n, eta, open > 0, th, zf, &hx, &hy, NULL) > 0 && hx >= 0) { float dd = sqrtf((hx - fsx) * (hx - fsx) + (hy - fsy) * (hy - fsy)); if (dd > coc) coc = dd; } }
+            HX[q] = fsx; HY[q] = fsy; HXr[q] = fsxr; HYr[q] = fsyr; HXb[q] = fsxb; HYb[q] = fsyb; HCc[q] = coc * hz * 3; continue; }   /* 눈동자 흐림 × 불투명도 */   /* 2 단계: 닿은 곳만 적어 둠 */
+        if (DBPH == 0 && DB_GLASS) { fsx = HX[q]; fsy = HY[q]; fsxr = HXr[q]; fsyr = HYr[q]; fsxb = HXb[q]; fsyb = HYb[q]; coc = HCc[q]; trap = fsx < -1.5f && fsx > -2.5f; if (fsx >= -0.5f) { sx_ = (int)floorf(fsx + 0.5f); sy_ = (int)floorf(fsy + 0.5f); } else { sx_ = -1; sy_ = -1; } }
+        if (sx_ >= 0 && sy_ >= 0 && sx_ < DBW && sy_ < DBH) { size_t t = (size_t)sy_ * DBW + sx_; if (DBZ2[t] < wf) sq = t; }
+        const unsigned char *B8 = (const unsigned char *)&DBC2[sq]; float BG[3] = {B8[0] / 255.0f, B8[1] / 255.0f, B8[2] / 255.0f};
+        if (!DBPH && DB_GLASS && fsx >= 0 && (sq != q || sx_ == x)) {   /* (0.10.2) 닿은 곳 둘레를 섞어 읽음: 폭 = 이웃 화소와 닿은 곳 차이 (확대) · 눈동자 흐림 중 큰 것 · 색마다 제 자리에서 (색 갈라짐) · 금속은 반사까지 끝난 색 */
+            float f = 0; const int ox[4] = {1, -1, 0, 0}, oy[4] = {0, 0, 1, -1};
+            for (int j = 0; j < 4; j++) { int xx = x + ox[j], yy = y + oy[j]; if (xx < 0 || yy < 0 || xx >= DBW || yy >= DBH) continue; size_t r = (size_t)yy * DBW + xx;
+                if (!(RFw[r] > 0) || HX[r] < 0 || fabsf(RFw[r] - wf) > wf * 0.05f) continue; float dx_ = HX[r] - fsx, dy_ = HY[r] - fsy, dd = sqrtf(dx_ * dx_ + dy_ * dy_); if (dd > f) f = dd; }
+            float rr = fmaxf(fminf(fmaxf(f * 0.5f, coc), 24.0f), 3.0f * RFa0_[q] / 255.0f), cr[3], cg[3], cb[3];   /* (0.10.2 · 「투명도로 조절」) 최소 흐림 = 3 × 불투명도 (알파 70 ≈ 0.8 화소 · 알파 낮을수록 선명) */
+            dbSampleBG(fsx, fsy, wf, rr, cg); BG[1] = cg[1];
+            if (fsxr >= 0) { dbSampleBG(fsxr, fsyr, wf, rr, cr); BG[0] = cr[0]; } else BG[0] = cg[0];
+            if (fsxb >= 0) { dbSampleBG(fsxb, fsyb, wf, rr, cb); BG[2] = cb[2]; } else BG[2] = cg[2]; }
+        const unsigned char *C8 = (const unsigned char *)&RFb_[q]; float Bc[3] = {C8[0] / 255.0f, C8[1] / 255.0f, C8[2] / 255.0f};
+        /* (0.10.2 · 사용자: 「표면 경계 반사도」) 반사 = 반사 방향으로 화면 속 장면을 따라가 닿은 곳 (화면 공간 반사) · 못 찾으면 하늘 / 땅 (배경색) + 해 반짝임 */
+        float Rc[3], Rm[3], RMX[3]; { float d[3] = {vx / vl, vy / vl, 1 / vl}, dn = d[0] * n[0] + d[1] * n[1] + d[2] * n[2], r[3] = {d[0] - 2 * dn * n[0], d[1] - 2 * dn * n[1], d[2] - 2 * dn * n[2]};
+            float up = r[0] * DB_UP[0] + r[1] * DB_UP[1] + r[2] * DB_UP[2], t = fmaxf(0, fminf(1, (up + 0.6f) / 1.0f)); t = t * t * (3 - 2 * t);
+            float sp = r[0] * DB_L[0] + r[1] * DB_L[1] + r[2] * DB_L[2]; sp = sp > 0 ? powf(sp, 200) * 2.5f + powf(sp, 12) * 0.35f : 0;
+            float hz = 1 - fabsf(up); hz = hz * hz * hz * 0.35f;   /* 지평선 쪽이 밝음 (하늘빛이 비스듬히 들어옴) */
+            for (int c = 0; c < 3; c++) Rc[c] = DB_GR[c] + (DB_SK[c] - DB_GR[c]) * t + hz;
+            float P0[3] = {vx * zf, vy * zf, zf}; float hit = 0, hc[3] = {0, 0, 0};
+            /* (0.10.2) 화면 공간 반사: 앞으로 걸어가다 장면 뒤로 들어가면 그 사이를 반씩 좁혀 겉면을 찾음 (물체가 늘어나거나 두 번 비치지 않게) */
+            #define DBZAT(QQ, PX, PY, ZZ) do { float lx_ = C3W / 2 + C3f * (QQ)[0] / (QQ)[2], ly_ = C3H / 2 - C3f * (QQ)[1] / (QQ)[2]; PX = (int)(lx_ * DB_SX); PY = (int)(ly_ * DB_SX); \
+                ZZ = (PX < 0 || PY < 0 || PX >= DBW || PY >= DBH || DBZ2[(size_t)PY * DBW + PX] <= 0) ? 1e30f : 1 / DBZ2[(size_t)PY * DBW + PX]; } while (0)
+            float sp0 = 0;
+            for (int k2 = 1; k2 <= 24 && r[2] > -0.95f; k2++) { float st = zf * 0.03f * powf((float)k2, 1.35f), Q[3] = {P0[0] + r[0] * st, P0[1] + r[1] * st, P0[2] + r[2] * st};
+                if (Q[2] < 0.05f) break; float lx = C3W / 2 + C3f * Q[0] / Q[2], ly = C3H / 2 - C3f * Q[1] / Q[2]; int px = (int)(lx * DB_SX), py = (int)(ly * DB_SX);
+                if (px < 0 || py < 0 || px >= DBW || py >= DBH) break;
+                size_t t2 = (size_t)py * DBW + px; if (DBZ2[t2] <= 0) { sp0 = st; continue; } float zs2 = 1 / DBZ2[t2];
+                if (Q[2] > zs2) { float lo = sp0, hi = st; for (int b = 0; b < 6; b++) { float md = (lo + hi) * 0.5f, Qm[3] = {P0[0] + r[0] * md, P0[1] + r[1] * md, P0[2] + r[2] * md}; int mx_, my_; float zm;
+                        if (Qm[2] < 0.05f) { lo = md; continue; } DBZAT(Qm, mx_, my_, zm); if (Qm[2] > zm) hi = md; else lo = md; }
+                    Q[0] = P0[0] + r[0] * hi; Q[1] = P0[1] + r[1] * hi; Q[2] = P0[2] + r[2] * hi; DBZAT(Q, px, py, zs2);
+                    if (zs2 < 1e29f && Q[2] - zs2 < (st - sp0) * 0.35f + zf * 0.06f) { t2 = (size_t)py * DBW + px; const unsigned char *H8 = (const unsigned char *)&DBC2[t2]; if (H8[3] < 64) break;
+                        if (DBPH == 0 && DB_MC && RMw[t2] > 0 && DBZ2[t2] > 0 && fabsf(1 / RMw[t2] - 1 / DBZ2[t2]) < 0.02f / RMw[t2]) H8 = (const unsigned char *)&MCB[t2];   /* (0.10.2) 비친 것이 금속이면 반사까지 끝난 색 (은 공 아래가 하얗던 것) */
+                        float ed = fminf(fminf((float)px, (float)(DBW - 1 - px)), fminf((float)py, (float)(DBH - 1 - py))) / (40 * DB_SX); hit = fminf(1, ed) * fminf(1, fmaxf(0, (24 - k2) / 6.0f));   /* (0.10.2) 끝 몇 걸음만 흐려짐 (예전: 멀수록 계속 흐려 반사가 깨져 보임) */
+                        for (int c = 0; c < 3; c++) hc[c] = H8[c] / (float)H8[3]; break; } }
+                sp0 = st; }
+            #undef DBZAT
+            float lg[3] = {0, 0, 0};   /* optix 빛이 겉면에 비친 반짝임 (반사 방향 · 빛 쪽) */
+            for (int li = 0; li < (int)DB_LT[0]; li++) { const float *Lq = DB_LT + 1 + li * 8; float dx = Lq[0] - P0[0], dy = Lq[1] - P0[1], dz = Lq[2] - P0[2], dd = dx * dx + dy * dy + dz * dz; if (dd > Lq[6] || dd < 1e-8f) continue;
+                float dl = sqrtf(dd), s2 = (r[0] * dx + r[1] * dy + r[2] * dz) / dl; if (s2 <= 0) continue; float kk = 1 - dd / Lq[6], g = (powf(s2, 900) * 90 + powf(s2, 90) * 0.9f) * kk * kk / (1 + dd * 0.05f);   /* 빛이 비친 자리는 아주 밝음 (프레넬을 곱해도 하얗게) */
+                for (int c = 0; c < 3; c++) lg[c] += Lq[3 + c] * g; }
+            for (int c = 0; c < 3; c++) { Rm[c] = fminf(20.0f, Rc[c] * 0.5f * (1 - hit) + hc[c] * hit + sp + lg[c]); RMX[c] = sp + lg[c]; }   /* (0.10.2) 거울 금속: 장면을 그대로 비춤 (못 찾으면 어두운 하늘빛) */
+            for (int c = 0; c < 3; c++) Rc[c] = fminf(20.0f, (Rc[c] * (1 - hit) + hc[c] * hit) * 0.7f + S[c] * 0.3f + sp + lg[c]); }
+        if (RFsg_[q] < -1.5f && MIRON && MRC && MRW == DBW && MRH == DBH) {   /* 평면 거울: 거울 건너편에서 그린 그림을 그대로 (+ 빛 반짝임) */
+            const unsigned char *M8 = (const unsigned char *)&MRC[q];
+            for (int c = 0; c < 3; c++) Rm[c] = M8[c] / 255.0f + RMX[c]; }
+        if (RFsg_[q] < 0) {   /* (0.10.2 · 사용자: 「더 사실적인 거울 느낌 금속」) 금속 = 화소마다 반사 (화면 속 방 · 빛) × 금속 색 · 비치지 않음 */
+            unsigned char *d = (unsigned char *)&DBC[q];
+            const unsigned char *S0 = (const unsigned char *)&DBC2[q];   /* 바탕 = 장면에 그려진 금속 (텍스쳐 · 빛) */
+            if (M1) d = (unsigned char *)&MCB[q];   /* 1 단계: 유리가 비출 금속 색만 따로 */
+            for (int c = 0; c < 3; c++) { float v = S0[c] / 255.0f * (1 - a0) + Bc[c] * Rm[c] * a0; d[c] = (unsigned char)(fminf(1, fmaxf(0, v)) * 255 + 0.5f); } d[3] = 255; continue; }   /* 앞면 빛 (물 겉 음영) 을 조금 섞어 잔물결이 보이게 */
+        if (trap) for (int c = 0; c < 3; c++) BG[c] = Rc[c] * 0.8f;
+        if (!DBPH && DB_GLASS && HX[q] < -2.5f) { const unsigned char *ec = (const unsigned char *)&HEC[q]; for (int c = 0; c < 3; c++) BG[c] = ec[c] / 255.0f; }   /* (0.10.2) 안에서 계속 전반사 = 둘레 반사가 보임 */
+        float tr = (float)fmax(0.02, OPX_TR), sk = 0.15f + 0.85f * (1 - tr), sg = RFsg_[q], sa = sg * 0.125f / tr, T = expf(-sa * th), mx = fmaxf(Bc[0], fmaxf(Bc[1], Bc[2])), o[4];   /* 유리처럼: 흡수 · 산란은 알파가 뜻하는 것의 1/4 (사용자: 「에어로겔 같음 · 색 좀 빼고」) */
+        for (int c = 0; c < 3; c++) {   /* 색별 흡수: 몸 색에서 약한 성분일수록 빨리 사라짐 (물 = 빨강부터) · 산란 = 몸 색 · 반사 = 앞면 빛 (하늘 · 반짝임) 쪽으로 밝게 */
+            float h = mx > 1e-4f ? Bc[c] / mx : 1, Tc = expf(-sa * th * (0.4f + 1.2f * (1 - h))), R = Rc[c];
+            o[c] = (1 - F) * (BG[c] * Tc + Bc[c] * (1 - T) * sk) + F * R + (open > 0 ? 0 : 0.08f * fmaxf(0, fminf(1, 1 - th / 0.2f))) * R;
+        }
+        o[3] = (1 - F) * (B8[3] / 255.0f * T + (1 - T) * sk) + F;
+        { static int dbg = -1; if (dbg < 0) dbg = getenv("JDH_T_RTDBG") ? atoi(getenv("JDH_T_RTDBG")) : 0;
+          if (dbg == 1) { float g = fminf(1, sg * th / 3); o[0] = o[1] = o[2] = g; o[3] = 1; } else if (dbg == 2) { o[0] = RNF[q] * 0.25f; o[1] = RNB[q] * 0.25f; o[2] = open > 0 ? 1 : 0; o[3] = 1; } else if (dbg == 3) { o[0] = n[0] * 0.5f + 0.5f; o[1] = n[1] * 0.5f + 0.5f; o[2] = -n[2]; o[3] = 1; } }
+        unsigned char *d = (unsigned char *)&DBC[q];
+        for (int c = 0; c < 4; c++) { float v = o[c]; if (c < 3 && v > o[3]) v = o[3]; d[c] = (unsigned char)(fminf(1, fmaxf(0, v)) * 255 + 0.5f); }
+    }
+}
+/* 0 = 그리지 못함 (원래 SDL 그리기로) */
+static int dbDraw(void) {
+    int tw, th; SDL_Texture *tg = SDL_GetRenderTarget(ren);
+    if (tg) { if (SDL_QueryTexture(tg, NULL, NULL, &tw, &th)) return 0; } else if (SDL_GetRendererOutputSize(ren, &tw, &th)) return 0;
+    float sx = 1, sy = 1; SDL_RenderGetScale(ren, &sx, &sy); if (sx <= 0 || sy <= 0) return 0;
+    if (tw <= 0 || th <= 0 || (long)tw * th > 16L * 1024 * 1024) return 0;
+    if ((long)tw * th > DBcap) { DBcap = tw * th; DBZ = jb_realloc(DBZ, sizeof(float) * DBcap); DBC = jb_realloc(DBC, 4 * (size_t)DBcap); }
+    DBW = tw; DBH = th;
+    memset(DBZ, 0, sizeof(float) * (size_t)tw * th); memset(DBC, 0, 4 * (size_t)tw * th);
+    if (nT3B > DBTcap) { DBTcap = nT3B + 1024; DBT_ = jb_realloc(DBT_, sizeof(DbTri) * DBTcap); }
+    DBTn = 0; int nrt = 0, ngl = 0, nmt = 0;
+    for (int i = 0; i < nT3B; i++) {
+        const Tri3 *S = &T3B[T3O[i]]; DbTri *T = &DBT_[DBTn];
+        int bad = 0; float ymn = 1e30f, ymx = -1e30f;
+        for (int k = 0; k < 3; k++) {
+            T->x[k] = S->v[k].position.x * sx; T->y[k] = S->v[k].position.y * sy;
+            float z = S->cz[k] > 1e-6f ? S->cz[k] : (S->depth > 1e-6f ? S->depth : 0); if (z <= 0) bad = 1; T->w[k] = z > 0 ? 1.0f / z : 0;
+            T->c[k][0] = S->v[k].color.r * (1.0f / 255); T->c[k][1] = S->v[k].color.g * (1.0f / 255); T->c[k][2] = S->v[k].color.b * (1.0f / 255); T->c[k][3] = S->v[k].color.a * (1.0f / 255);
+            T->u[k] = S->v[k].tex_coord.x; T->v[k] = S->v[k].tex_coord.y;
+            ymn = fminf(ymn, T->y[k]); ymx = fmaxf(ymx, T->y[k]);
+        }
+        if (bad) continue;
+        float area = (T->x[1] - T->x[0]) * (T->y[2] - T->y[0]) - (T->y[1] - T->y[0]) * (T->x[2] - T->x[0]);
+        if (fabsf(area) < 1e-6f) continue;
+        if (area < 0) {   /* 시계 방향으로 맞춤 (가장자리 식의 부호) */
+            float t; t = T->x[1]; T->x[1] = T->x[2]; T->x[2] = t; t = T->y[1]; T->y[1] = T->y[2]; T->y[2] = t; t = T->w[1]; T->w[1] = T->w[2]; T->w[2] = t;
+            t = T->u[1]; T->u[1] = T->u[2]; T->u[2] = t; t = T->v[1]; T->v[1] = T->v[2]; T->v[2] = t;
+            for (int k = 0; k < 4; k++) { t = T->c[1][k]; T->c[1][k] = T->c[2][k]; T->c[2][k] = t; }
+        }
+        T->y0 = (int)floorf(ymn); T->y1 = (int)ceilf(ymx); if (T->y0 < 0) T->y0 = 0; if (T->y1 > th - 1) T->y1 = th - 1;
+        if (T->y0 > T->y1) continue;
+        T->m = NULL;
+        if (S->t) { T->m = dbFind(S->t); if (T->m && !T->m->px) T->m = NULL; }
+        T->op = S->v[0].color.a == 255 && S->v[1].color.a == 255 && S->v[2].color.a == 255 && S->lay != 0x30000000 && !S->bl;
+        T->rt = S->rt; T->sg = S->sg; T->a0 = S->a0; memcpy(T->bc, S->bc, 3); T->bl = S->bl; T->ior = S->ior;
+        if (T->rt) {   /* 카메라 공간 면 법선 (눈 쪽) */
+            float P[3][3]; for (int k = 0; k < 3; k++) { float z = S->cz[k] > 1e-6f ? S->cz[k] : S->depth; P[k][0] = (S->v[k].position.x - C3W / 2) * z / C3f; P[k][1] = -(S->v[k].position.y - C3H / 2) * z / C3f; P[k][2] = z; }
+            float a[3] = {P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]}, b[3] = {P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]};
+            float nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0], l = sqrtf(nx * nx + ny * ny + nz * nz);
+            if (l < 1e-12f) l = 1; nx /= l; ny /= l; nz /= l; if (nx * P[0][0] + ny * P[0][1] + nz * P[0][2] > 0) { nx = -nx; ny = -ny; nz = -nz; }
+            T->n[0] = nx; T->n[1] = ny; T->n[2] = nz; nrt++; if (T->sg >= 0) ngl++; else nmt++;
+            T->hv = S->hv; if (S->hv) { for (int k = 0; k < 3; k++) rtVN(S, k, P[k], nx, ny, &T->vn[k][0], &T->vn[k][1]); if (area < 0) { float t0 = T->vn[1][0], t1 = T->vn[1][1]; T->vn[1][0] = T->vn[2][0]; T->vn[1][1] = T->vn[2][1]; T->vn[2][0] = t0; T->vn[2][1] = t1; } }   /* (0.10.2) 꼭짓점 법선 (위에서 1 · 2 를 바꿨으면 같이) */
+        }
+        DBTn++;
+    }
+    DBNI = 2 * jb_max_core(); if (DBNI < 1) DBNI = 1;
+    DB_RT = nrt > 0; DB_GLASS = ngl > 0; size_t np = (size_t)tw * th;
+    if (DB_RT) {
+        if ((long)np > RFcap) { RFcap = (int)np; RFw = jb_realloc(RFw, 4 * np); RFn = jb_realloc(RFn, 12 * np); RFsg = jb_realloc(RFsg, 4 * np); RFa0 = jb_realloc(RFa0, 4 * np); RSF = jb_realloc(RSF, 4 * np); RSB = jb_realloc(RSB, 4 * np); RMw = jb_realloc(RMw, 4 * np); RMn = jb_realloc(RMn, 12 * np); RMa0 = jb_realloc(RMa0, 4 * np); MCB = jb_realloc(MCB, 4 * np); RBw = jb_realloc(RBw, 4 * np); RBn = jb_realloc(RBn, 12 * np); RFior = jb_realloc(RFior, 4 * np); RMsg = jb_realloc(RMsg, 4 * np); RMb = jb_realloc(RMb, 4 * np);
+            RFc = jb_realloc(RFc, 4 * np); RFb = jb_realloc(RFb, 4 * np); DBC2 = jb_realloc(DBC2, 4 * np); DBZ2 = jb_realloc(DBZ2, 4 * np); RNF = jb_realloc(RNF, np); RNB = jb_realloc(RNB, np); }
+        memset(RFw, 0, 4 * np); memset(RMw, 0, 4 * np); memset(RBw, 0, 4 * np); memset(RSF, 0, 4 * np); memset(RSB, 0, 4 * np); memset(RNF, 0, np); memset(RNB, 0, np);
+    }
+    DB_PASS = 1; jb_pfor(DBNI, dbBand, NULL, 1);
+    if (MIRP) {   /* (0.10.2) 거울 그림: 화면에 내지 않고 MRC 로 (빈 곳 = 배경색) */
+        if ((long)np > MRCcap) { MRCcap = (int)np; MRC = jb_realloc(MRC, 4 * np); } MRW = tw; MRH = th;
+        int br, bg_, bb; hexRGB(bgNow, &br, &bg_, &bb);
+        for (size_t q = 0; q < np; q++) { const unsigned char *c = (const unsigned char *)&DBC[q]; unsigned char *d = (unsigned char *)&MRC[q]; int ia = 255 - c[3];
+            d[0] = (unsigned char)(c[0] + br * ia / 255); d[1] = (unsigned char)(c[1] + bg_ * ia / 255); d[2] = (unsigned char)(c[2] + bb * ia / 255); d[3] = 255; }
+        return 1;
+    }
+    if (DB_RT) {
+        memcpy(DBC2, DBC, 4 * np); memcpy(DBZ2, DBZ, 4 * np); DB_SX = sx;
+        { float R12[12]; rtReflU(R12); memcpy(DB_UP, R12, 12); memcpy(DB_L, R12 + 3, 12); memcpy(DB_SK, R12 + 6, 12); memcpy(DB_GR, R12 + 9, 12); rtLightsU(DB_LT); }
+        DB_MC = 0; if (!DB_GLASS && nmt) { DBPH = 1; jb_pfor(th, dbComp, NULL, 64); DBPH = 0; DB_MC = 1; }   /* (0.10.2) 금속만: 금속에 비친 금속도 반사까지 끝난 색 */
+        if (DB_GLASS) { DBPH = 1; jb_pfor(th, dbComp, NULL, 64); DB_MC = 1; DBPH = 2;   /* (0.10.2) 유리가 있으면 먼저 맨 앞 금속 층의 반사 색 → 굴절이 닿은 곳 → 비칠 색의 누적 합 */
+            static size_t HXcap; if (np > HXcap) { HXcap = np; HX = jb_realloc(HX, 4 * np); HY = jb_realloc(HY, 4 * np); HEC = jb_realloc(HEC, 4 * np); HXr = jb_realloc(HXr, 4 * np); HYr = jb_realloc(HYr, 4 * np); HXb = jb_realloc(HXb, 4 * np); HYb = jb_realloc(HYb, 4 * np); HCc = jb_realloc(HCc, 4 * np); SAT = jb_realloc(SAT, 4 * 3 * (size_t)(tw + 1) * (th + 1)); }
+            for (size_t q = 0; q < np; q++) HX[q] = -1;
+            jb_pfor(th, dbComp, NULL, 64); DBPH = 0;
+            SATW = tw + 1; size_t pl = (size_t)SATW * (th + 1);
+            for (int c = 0; c < 3; c++) { uint32_t *A = SAT + c * pl; memset(A, 0, 4 * (size_t)SATW); }
+            for (int y = 0; y < th; y++) { uint32_t row[3] = {0, 0, 0}; for (int c = 0; c < 3; c++) SAT[c * pl + (size_t)(y + 1) * SATW] = 0;
+                for (int x = 0; x < tw; x++) { size_t t = (size_t)y * tw + x; const unsigned char *c8 = (const unsigned char *)&DBC2[t];
+                    if (RMw[t] > 0 && DBZ2[t] > 0 && fabsf(1 / RMw[t] - 1 / DBZ2[t]) < 0.02f / RMw[t]) c8 = (const unsigned char *)&MCB[t];
+                    for (int c = 0; c < 3; c++) { row[c] += c8[c]; SAT[c * pl + (size_t)(y + 1) * SATW + x + 1] = SAT[c * pl + (size_t)y * SATW + x + 1] + row[c]; } } } }   /* (0.10.2) 유리가 있으면 먼저 맨 앞 금속 층의 반사 색 */
+        jb_pfor(th, dbComp, NULL, 64);
+        DB_PASS = 5; jb_pfor(DBNI, dbBand, NULL, 1);
+    }
+    if (!DBTX || DBTXW != tw || DBTXH != th) {
+        if (DBTX) SDL_DestroyTexture(DBTX);
+        DBTX = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, tw, th); DBTXW = tw; DBTXH = th;
+        if (!DBTX) return 0;
+        SDL_BlendMode bm = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
+        if (SDL_SetTextureBlendMode(DBTX, bm)) SDL_SetTextureBlendMode(DBTX, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(DBTX, SDL_ScaleModeNearest);
+    }
+    void *pp; int pitch;
+    if (SDL_LockTexture(DBTX, NULL, &pp, &pitch)) return 0;
+    for (int y = 0; y < th; y++) memcpy((char *)pp + (size_t)y * pitch, DBC + (size_t)y * tw, (size_t)tw * 4);
+    SDL_UnlockTexture(DBTX);
+    SDL_FRect dr = {0, 0, tw / sx, th / sy}; SDL_RenderCopyF(ren, DBTX, NULL, &dr);
+    return 1;
+}
+#endif
