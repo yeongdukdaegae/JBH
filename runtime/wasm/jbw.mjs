@@ -433,7 +433,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       + ' if (sg < 0.0) { vec3 Rm = min(vec3(20.0), Rc * 0.5 * (1.0 - hit) + hc * hit + spc + lg); if (sg < -1.5 && uMRo > 0.5) Rm = texture(uMR, uv).rgb + spc + lg; vec4 s0 = texture(uSC, uv); o = vec4(min(vec3(1.0), mix(s0.rgb / max(s0.a, 1e-3), B.rgb * Rm, a0)), 1.0); return; }\n'
       + ' Rc = min(vec3(20.0), (Rc * (1.0 - hit) + hc * hit) * 0.7 + S.rgb * 0.3 + spc + lg);\n'
       + ' float tr = max(uTr, 0.02), sk = 0.15 + 0.85 * (1.0 - tr), sa = sg * 0.125 / tr, T = exp(-sa * th), mx = max(B.r, max(B.g, B.b)); vec3 h = mx > 1e-4 ? B.rgb / mx : vec3(1.0); vec3 Tc = exp(-sa * th * (0.4 + 1.2 * (1.0 - h))); vec3 R = Rc;\n'
-      + ' float oa = (1.0 - F) * (bg.a * T + (1.0 - T) * sk) + F; o = vec4(min(vec3(oa), (1.0 - F) * (bg.rgb * Tc + B.rgb * (1.0 - T) * sk) + F * R + (op > 0.0 ? 0.0 : 0.08) * R), oa); }\n';
+      + ' float oa = (1.0 - F) * (bg.a * T + (1.0 - T) * sk) + F; o = vec4(min(vec3(oa), (1.0 - F) * (bg.rgb * Tc + B.rgb * (1.0 - T) * sk) + F * R + (op > 0.0 ? 0.0 : 0.08 * clamp(1.0 - th / 0.2, 0.0, 1.0)) * R), oa); }\n';
     rt.pf = mk(VS, FSF); rt.pt = mk(VS, FST); rt.pc = mk(VSQ, FSC);
     if (!rt.pf || !rt.pt || !rt.pc) return 0;
     rt.uf = { vp: gl.getUniformLocation(rt.pf, 'uVp'), pj: gl.getUniformLocation(rt.pf, 'uPj') }; rt.ut = { vp: gl.getUniformLocation(rt.pt, 'uVp'), pj: gl.getUniformLocation(rt.pt, 'uPj') };
