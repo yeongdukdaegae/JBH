@@ -56,6 +56,13 @@ run{
     oje.setObjAlpha("lens", 70);
     opx.setRealTransp("lens", true);
     opx.setObjRefract("lens", 1.5);   // 유리 굴절률 (물 1.33 · 다이아몬드 2.42)
+    // 선명한 렌즈: 같은 유리 · 알파 (불투명도) 를 낮추면 흐림 · 뿌연 정도가 줄어 맑게 보임
+    oje.setLathe([0.45, 0.42, 0.85], [0.45, 0.45, 0.45], "lens2", [[0, -0.06], [0.05, -0.05962], [0.1, -0.05849], [0.15, -0.0566], [0.2, -0.05395], [0.25, -0.05054], [0.3, -0.04637], [0.35, -0.04143], [0.4, -0.03573], [0.45, -0.02925], [0.5, -0.022], [0.5, 0.022], [0.45, 0.02925], [0.4, 0.03573], [0.35, 0.04143], [0.3, 0.04637], [0.25, 0.05054], [0.2, 0.05395], [0.15, 0.0566], [0.1, 0.05849], [0.05, 0.05962], [0, 0.06]], 64, "#e6f4ff");
+    oje.setRotation("lens2", [90, 0, 0]);
+    oje.setSmooth("lens2", 0);
+    oje.setObjAlpha("lens2", 12);
+    opx.setRealTransp("lens2", true);
+    opx.setObjRefract("lens2", 1.5);
     var float call lx = -0.35;
     var float call ly = 0.45;
     var float call lz = 0.9;
@@ -67,6 +74,11 @@ run{
 
     oje.setText([0, 0], "끌기 = 돌려 보기 · 두 손가락 / 휠 / Z · X = 확대 · Space = 불꽃 · 방향키 = 렌즈 (Shift + ↑↓ 앞뒤) · L = 사실적 빛 · R = 처음대로", "help", 16, false, "#c8c8c8");
     oje.setTextNudge("help", "top left");
+    oje.setText([0, 0], "FPS", "fps", 16, false, "#9fe0a0");   // 프레임 수 (0.5 초마다)
+    oje.setTextNudge("fps", "top right");
+    oje.setObjPos("fps", [oje.displayX / 2 - 20, oje.displayY / 2 - 14]);
+    var int call frames = 0;
+    var float call fpsT = jaw.nowTime;
     oje.setObjPos("help", [-oje.displayX / 2 + 20, oje.displayY / 2 - 14]);
     // 카메라: 끌기 = 돌리기 · 두 손가락 오므림 · 벌림 / 휠 / Z · X = 확대 · 축소
     pch.setRange(0.4, 4);
@@ -84,6 +96,8 @@ run{
     loop{
         if [cool > 0]{ cool = cool - 1; }
         var float call t = jaw.nowTime;
+        frames = frames + 1;
+        if [t - fpsT >= 0.5]{ obj.fps.Text = "FPS " + round(frames / (t - fpsT)); frames = 0; fpsT = t; }
         // 유령 공은 천천히 떠다님
         oje.setModelPos("ghost", [0.9 * sin(t * 0.6), 0.75 + 0.12 * sin(t * 1.7), 0.35 * cos(t * 0.6)]);
         var bit call fire = t - last > 2.2;

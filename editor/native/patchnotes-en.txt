@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Realistic transparency: alpha (setObjAlpha) controls how blurry / hazy a lens is (lower = sharper) · refracted rays leaving the screen use sky / ground colour (no streaks at lens edges) · dispersion limited to 3 px · metal seen in metal uses its finished reflection colour (silver ball bottom no longer white) · less default blur
 · opx.setShader(bit) · opx.isShader — turn realistic light (realistic transparency · refraction · metal reflections · mirrors · per-pixel light) on or off at once (default on · for slow PCs)
 · opx.setObjRefract("id", index) — refractive index of realistic transparent objects (water 1.33 · glass 1.5 · diamond 2.42) · realistic refraction: bends again at the real back face · total internal reflection · dispersion (rainbow edges) · blur from the pupil size (software · GL · HTML)
 · Realistic refraction: light bends at the front, crosses the thickness, bends again at the back and is traced into the scene — glass marbles show the background upside down · water shows where the bent ray hits the floor (default drawing · GL · HTML) · all metal on the same plane uses the real (planar) mirror — no broken reflections across several metal plates · glass convex lens in the metals example (oje.setLathe · arrow keys move it)
