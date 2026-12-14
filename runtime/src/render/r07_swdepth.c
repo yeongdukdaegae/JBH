@@ -125,6 +125,11 @@ static int dbTrace(const float *d, const float *Pf, const float *n, float eta, i
                     L2 = L + (zq - Q[2]) / t1[2]; }
                 else L2 = ((V[0] - P0[0]) * nb[0] + (V[1] - P0[1]) * nb[1] + (V[2] - P0[2]) * nb[2]) / dn;
                 L = fmaxf(0, fminf(L2, zf * 3)); }
+            {   /* (0.10.2 · 「렌즈에 닿은 물체 깨짐」) 유리 안을 지나는 동안 장면 물체에 먼저 닿으면 거기서 멈춤 (물체가 유리 속 · 유리에 닿음) */
+                float Le = got ? L : fminf(th, zf * 3); static int NOIN = -1; if (NOIN < 0) NOIN = getenv("JDH_T_NOIN") != NULL;
+                for (int q = 1; q <= 8 && !NOIN; q++) { float tq = Le * q / 8, Qq[3] = {P0[0] + t1[0] * tq, P0[1] + t1[1] * tq, P0[2] + t1[2] * tq}; if (Qq[2] < 0.05f) break;
+                    float fx = (C3W / 2 + C3f * Qq[0] / Qq[2]) * DB_SX, fy = (C3H / 2 - C3f * Qq[1] / Qq[2]) * DB_SX; int px = (int)fx, py = (int)fy; if (px < 0 || py < 0 || px >= DBW || py >= DBH) break;
+                    float zz = DBZ2[(size_t)py * DBW + px]; if (zz > 0 && Qq[2] >= 1 / zz) { *ofx = fx - 0.5f; *ofy = fy - 0.5f; if (od) { od[0] = t1[0]; od[1] = t1[1]; od[2] = t1[2]; DBHINT = 0; } return 1; } } }
             if (!got) { if (b == 0) { float L0 = fminf(th, zf * 3); for (int c = 0; c < 3; c++) P0[c] += t1[c] * L0; } ok = 1; break; }   /* 안쪽 면을 못 찾음 = 꺾지 않고 그대로 */
             for (int c = 0; c < 3; c++) P0[c] += t1[c] * L;
             float N[3] = {nb[0], nb[1], nb[2]}, dn = t1[0] * N[0] + t1[1] * N[1] + t1[2] * N[2]; if (dn > 0) { N[0] = -N[0]; N[1] = -N[1]; N[2] = -N[2]; dn = -dn; }
@@ -163,7 +168,7 @@ static void dbSampleBG(float fx, float fy, float wf, float rr, float *o) {
     if (fx < 0 || fy < 0 || fx >= DBW - 1 || fy >= DBH - 1) return;
     int ix = (int)fx, iy = (int)fy; float ax = fx - ix, ay = fy - iy, acc[3] = {0, 0, 0}, wsum = 0;
     for (int j = 0; j < 4; j++) { size_t t = (size_t)(iy + (j >> 1)) * DBW + ix + (j & 1); if (!(DBZ2[t] < wf)) continue; float w_ = ((j & 1) ? ax : 1 - ax) * ((j >> 1) ? ay : 1 - ay); if (w_ <= 0) continue;
-        const unsigned char *c8 = (const unsigned char *)&DBC2[t]; if (RMw[t] > 0 && RMw[t] < wf && DBZ2[t] > 0 && fabsf(1 / RMw[t] - 1 / DBZ2[t]) < 0.02f / RMw[t]) c8 = (const unsigned char *)&MCB[t];
+        const unsigned char *c8 = (const unsigned char *)&DBC2[t]; if (RMw[t] > 0 && RMw[t] < wf && (DBZ2[t] <= 0 || 1 / RMw[t] < 1 / DBZ2[t] + 0.02f / RMw[t])) c8 = (const unsigned char *)&MCB[t];
         for (int c = 0; c < 3; c++) acc[c] += c8[c] / 255.0f * w_; wsum += w_; }
     if (wsum > 1e-4f) for (int c = 0; c < 3; c++) o[c] = acc[c] / wsum;
     if (!SAT || rr <= 0.6f) return;
