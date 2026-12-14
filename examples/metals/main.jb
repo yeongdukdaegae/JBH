@@ -2,6 +2,8 @@ Use jawbreaker call jaw;
 Use obJector call oje;
 Use optix call opx;
 Use GLManager call glm;
+Use Canvas call can;
+Use pinchzoom call pch;   // lib/pinchzoom.jbl — 두 손가락 · 휠 확대
 // 여러 색의 금속 — 금 · 은 · 구리 · 황동 · 크롬 · 로즈골드 · 티타늄 · 코발트
 // 공은 각 금속 · 아래 판은 같은 금속 거울 · 가운데 유령 공 = opx.setObjBlend (색을 더해 섞음 · 뒤가 비침)
 // 몇 초마다 공 위에서 불꽃 (opx.setSpark) 이 튀며 둘레 금속을 비춤 · 하나는 방향 [0, -1, 0] · 원뿔 70° (아래로 내리쬐는 빛)
@@ -63,11 +65,17 @@ run{
     oje.setLight("lamp", 1, "#fff1d6");
     opx.setLight([-0.8, 1.6, 0.9], 0.45, "#fff1d6");
 
-    oje.setText([0, 0], "빈 곳 끌기 = 돌려 보기 · Space = 불꽃 · 방향키 = 렌즈 (Shift + ↑↓ 앞뒤) · R = 처음대로", "help", 16, false, "#c8c8c8");
+    oje.setText([0, 0], "끌기 = 돌려 보기 · 두 손가락 / 휠 / Z · X = 확대 · Space = 불꽃 · 방향키 = 렌즈 (Shift + ↑↓ 앞뒤) · L = 사실적 빛 · R = 처음대로", "help", 16, false, "#c8c8c8");
     oje.setTextNudge("help", "top left");
     oje.setObjPos("help", [-oje.displayX / 2 + 20, oje.displayY / 2 - 14]);
-    oje.setCamera([0, 1.35, 2.1], [0, 0.15, 0]);
-    oje.orbitDrag(1);
+    // 카메라: 끌기 = 돌리기 · 두 손가락 오므림 · 벌림 / 휠 / Z · X = 확대 · 축소
+    pch.setRange(0.4, 4);
+    var float call cyaw = 0;
+    var float call cpit = 29.7;
+    var float call cdist = 2.42;
+    var float call mx = 0;
+    var float call my = 0;
+    var int call held = 0;
 
     var list call sparkCols = ["#ffb040", "#ff6a2a", "#fff2c0", "#60c8ff"];
     var int call cool = 0;
@@ -80,7 +88,25 @@ run{
         oje.setModelPos("ghost", [0.9 * sin(t * 0.6), 0.75 + 0.12 * sin(t * 1.7), 0.35 * cos(t * 0.6)]);
         var bit call fire = t - last > 2.2;
         if [cool == 0 && jaw.isKeyInput("space")]{ fire = true; cool = 10; }
-        if [cool == 0 && jaw.isKeyInput("r")]{ oje.setCamera([0, 1.35, 2.1], [0, 0.15, 0]); lx = -0.35; ly = 0.45; lz = 0.9; cool = 15; }
+        if [cool == 0 && jaw.isKeyInput("r")]{ cyaw = 0; cpit = 29.7; pch.setScale(1); lx = -0.35; ly = 0.45; lz = 0.9; cool = 15; }
+        if [cool == 0 && jaw.isKeyInput("l")]{ opx.setShader(!opx.isShader); cool = 15; }   // L = 사실적 빛 켜기 · 끄기
+        pch.update();
+        if [jaw.isKeyInput("z")]{ pch.setScale(pch.scale * 1.02); }
+        if [jaw.isKeyInput("x")]{ pch.setScale(pch.scale / 1.02); }
+        if [pch.pinching == 1]{ held = 0; }
+        if [can.ScreenClicked && pch.pinching == 0]{
+            if [held == 1]{
+                cyaw = cyaw - (can.MouseX - mx) * 0.4;
+                cpit = cpit - (can.MouseY - my) * 0.4;
+            }
+            held = 1;
+            mx = can.MouseX;
+            my = can.MouseY;
+        } else { held = 0; }
+        if [cpit > 85]{ cpit = 85; }
+        if [cpit < 3]{ cpit = 3; }
+        var float call cd = cdist / pch.scale;
+        oje.setCamera([cd * cos(cpit) * sin(cyaw), 0.15 + cd * sin(cpit), cd * cos(cpit) * cos(cyaw)], [0, 0.15, 0]);
         // 렌즈 옮기기: ← → = 좌우 · ↑ ↓ = 위아래 · Shift + ↑ ↓ = 앞뒤
         if [jaw.isKeyInput("left")]{ lx = lx - 0.01; }
         if [jaw.isKeyInput("right")]{ lx = lx + 0.01; }

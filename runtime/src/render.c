@@ -1537,7 +1537,7 @@ typedef struct { double p[3], c[3], s, r2, d[3], c0, c1; int spot; } OLx;
 static OLx OLV[OPX_MAX]; static int nOLV; static unsigned OLKEY;
 /* (0.10.2) opx.setPixeLight(1): GPU 그리기에서 해 · optix 빛을 화소마다 — 빛이 있어도 붙박이 (GPU 상주) 길을 씀 · 그림자 광선 (setRayTrace) 이 켜지면 그 빛은 원래 꼭짓점 길 */
 #define PXN 16
-static int PXON(void) { static int off = -1; if (off < 0) off = getenv("JDH_NOPIXEL") != NULL; return OPX_PX && GLON && !OPX_RT && !off
+static int PXON(void) { static int off = -1; if (off < 0) off = getenv("JDH_NOPIXEL") != NULL; return OPX_PX && OPX_SHADER && GLON && !OPX_RT && !off
 ; }
 #define OLVX (nOLV && !PXON())
 static int pxLights(float *lp, float *lc, float *ld) {   /* 눈에서 가까운 빛 PXN 개 → 셰이더 (자리 · 닿는 거리² | 색 · 세기 | 방향 · 원뿔 cos (-2 = 점광)) */
@@ -3639,7 +3639,7 @@ static void metalCol(const M3 *m, const double *P, const double *n, const double
 static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const double *P_, int nLO, int skyOn) {
     static int noM = -1; if (noM < 0) noM = getenv("JDH_NORTM") != NULL;
     static int noC = -1; if (noC < 0) noC = getenv("JDH_NOCAVERT") != NULL;   /* (0.10.1) 동굴 조각도 GPU 에 올려 둠 (예전: 매 프레임 CPU 로 · 빛 · 하늘빛이 있으면 위 조건으로 원래 길) · JDH_NOCAVERT=1 = 예전 */
-    if (noM || !rtOK() || nLO || OLVX || m->rtr || m->metal > 0 || m->blend || m->fluo > 0 || (md->cave && noC) || md->relive || OJE_RMODE || md->nv < 3) return 0;
+    if (noM || !rtOK() || nLO || OLVX || ((m->rtr || m->metal > 0) && OPX_SHADER) || m->blend || m->fluo > 0 || (md->cave && noC) || md->relive || OJE_RMODE || md->nv < 3) return 0;
     if (skyOn && md->sky) return 0;
     if (!s[0] || !s[1] || !s[2]) return 0;
     for (int k = 0; k < nWAT; k++) if (WMD[k] == md) return 0;
@@ -4117,9 +4117,9 @@ static void render3dIn(DrawList *dl) {
         /* 바닥: 꼭짓점이 모두 같은 높이인 모델 (setPlane · 평평한 메쉬) 을 눈이 위에서 볼 때 — 깊이 버퍼가 없으므로 바닥은 그 위의 것보다 먼저 그림 (닿은 물체 아랫부분이 가려지지 않게) */
         T3_GROUND = -1; T3_WS = 0; for (int k = 0; k < nWAT; k++) if (WMD[k] == md) T3_WS = 1;
 #ifndef JB_WASM
-        T3_RTR = (m->rtr || m->metal > 0) && (GLON || dbOn()) && !MIRP;   /* (0.10.2) 금속도 이 길로 — 화소마다 반사 (거울) */
+        T3_RTR = (m->rtr || m->metal > 0) && (GLON || dbOn()) && !MIRP && OPX_SHADER;   /* (0.10.2) 금속도 이 길로 — 화소마다 반사 (거울) */
 #else
-        T3_RTR = (m->rtr || m->metal > 0) && GLON && !MIRP;   /* HTML: WebGL2 (jbw.mjs rt) */
+        T3_RTR = (m->rtr || m->metal > 0) && GLON && !MIRP && OPX_SHADER;   /* HTML: WebGL2 (jbw.mjs rt) */
 #endif
         T3_BL = m->blend ? 1 : 0; if (T3_BL) T3_RTR = 0;   /* (0.10.2) opx.setObjBlend = 색 더해 섞기 (발광처럼 · 뒤가 비침) */
         static int skyEnv = -1; if (skyEnv < 0) skyEnv = getenv("JDH_CAVESKY") != NULL;   /* 동굴 하늘빛 어둠 = optix 빛을 쓸 때만 (opx.setLight) · JDH_CAVESKY=1 = 개발용으로 늘 켬 */
@@ -4775,7 +4775,7 @@ static void mrGLEnd(void) { GX.BindFramebuffer(0x8D40, (GLuint)mrPrev); }
 /* 거울 그림 한 번 (본 그림 전) — 성공하면 MIRON = 1 */
 static void mirPass(DrawList *dl) {
     MIRON = 0; MIRO = NULL;
-    if (MIRP) return;
+    if (MIRP || !OPX_SHADER) return;
 #ifdef JB_WASM
     if (!GLON) return;
     { int w, h; pixSize(&w, &h); C3W = w; C3H = h; memcpy(C3E, CAM3.eye, sizeof C3E);

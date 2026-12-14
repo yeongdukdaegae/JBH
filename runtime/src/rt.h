@@ -151,7 +151,7 @@ typedef struct { double p[3], c[3], rad, str, t0, d[3], ang; int gen, dem, dir; 
 extern OpxSpark SPKS[SPARK_MAX]; extern int nSPKS;
 #define OGLOW_MAX 64
 extern char OGLOW_ID[OGLOW_MAX][64]; extern double OGLOW_S[OGLOW_MAX]; extern int nOGLOW;   /* (0.10.2) opx.setObjGlow — 겉면이 빛나고 둘레를 비추는 오브젝트 (세기 = opx.setLight 와 같은 식) */
-extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX; extern double OPX_TR;   /* (0.10.2) opx.setRealTransRate (1 = 유리처럼 · 0 = 불투명) */
+extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX, OPX_SHADER; extern double OPX_TR;   /* OPX_SHADER = opx.setShader (사실적 빛 · 기본 1) */   /* (0.10.2) opx.setRealTransRate (1 = 유리처럼 · 0 = 불투명) */
 extern Cave **CAVES; extern int nCAVES; int cave_surf_open(const Terra *T, double x, double z); double cave_surf_val(const Terra *T, double x, double z); double cave_min_cs(const Terra *T);
 Cave *cave_new(const char *id, Terra *T, double cs);
 double cave_base(const Cave *C, double x, double y, double z);   /* 바탕 (지형 아래 · 바위 덩어리 안 = 양수) */

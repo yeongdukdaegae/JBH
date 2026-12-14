@@ -388,7 +388,7 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};
 static const Spec RWIND2 = {"setWind",6,{M12,M12,M12,F_,I_,B_}}, RWIND3 = {"setWind",6,{M13,M13,M13,F_,I_,B_}};   /* 구역 바람: 지점1, 지점2, 방향, 강도, 지속 ms, 통과 */   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
-static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{"setPixeLight",1,{B_}},{"setRealTransp",2,{S_,B_}},{"setRealTransRate",1,{F_}},{"setObjRefract",2,{S_,F_}},{"setObjMetal",3,{S_,F_,C_}},{"setSpark",6,{M13,C_,F_,F_,I_,I_}},{"setObjBlend",2,{S_,B_}},{"setObjGlow",3,{S_,F_,B_}},{NULL}};   /* optix (0.10.1) */
+static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{"setPixeLight",1,{B_}},{"setRealTransp",2,{S_,B_}},{"setRealTransRate",1,{F_}},{"setObjRefract",2,{S_,F_}},{"setShader",1,{B_}},{"setObjMetal",3,{S_,F_,C_}},{"setSpark",6,{M13,C_,F_,F_,I_,I_}},{"setObjBlend",2,{S_,B_}},{"setObjGlow",3,{S_,F_,B_}},{NULL}};   /* optix (0.10.1) */
 static const Spec OPX_SPOT = {"setLight",5,{M13,F_,C_,A_,F_}};
 static const Spec OPX_SPARK8 = {"setSpark",8,{M13,A_,F_,C_,F_,F_,I_,I_}};   /* (0.10.2) 방향 있는 불꽃: [x, y, z], [dx, dy, dz] 또는 "모델 id", 원뿔 각, 색, … (빛과 같음) */
 static const Spec TRA_FUNCS[] = {{"setTerrainLimit",1,{I_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
@@ -549,6 +549,10 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         if (!al && !look(e->lib, sc, ns)) { Node *d = NULL; Module *o = methodFn(e, &d); if (o) { fnRefNode(e, o, d); e->fnObj = e->lib; return e->ty; } }   /* (0.10.1) hero.heal = 오브젝트의 메서드 값 */
         if (!al) aliasErr(e->lib, e);
+        if (!strcmp(al, OPX_ID)) {   /* (0.10.2) opx.isShader = 사실적 빛 켜짐 (opx.setShader) */
+            if (!strcmp(e->name, "isShader")) { e->target = M_JAW; e->key = 19; return e->ty = TY_BIT; }
+            E(e, "optix 에 값 '%s' 이(가) 없습니다 (사용 가능: isShader · 명령어는 %s.%s(...) 로 호출)", e->name, e->lib, e->name);
+        }
         if (!strcmp(al, "jawbreaker")) {   /* jaw.nowYear … (지금 시각) — 편집기의 JAW_VARS 와 같게 */
             int k = jaw_now_key(e->name);
             if (!strcmp(e->name, "inputText")) { e->target = M_JAW; e->key = 10; return e->ty = TY_STRING; }   /* jaw.textInput 의 글자 (textin.c) */
