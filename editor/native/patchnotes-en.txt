@@ -1,5 +1,6 @@
 0.10.2
 Added
+· Realistic light composite runs only over the screen area of glass and metal instead of the whole screen (GL) · metals example: up to 240 fps (was capped at 60) · balls now rest on the pads (they floated, so their mirror images looked like detached ghosts)
 · PortBreaker.exe now opens a dark window like JawBreaker Dev. instead of a console (port · TCP/UDP · check · open/stop · open permanently · close · list · allow in firewall · router page · log) — with arguments it is still a command-line tool
 · Mirror pass optimised: objects behind the mirror or reflecting outside the mirror’s screen area are left out of the mirror image
 · Realistic transparency: scenes without glass (metal only) skip the thickness and back-face passes (GL · HTML)

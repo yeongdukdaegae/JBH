@@ -18,6 +18,7 @@ run{
     oje.setResol(720);
     oje.setupObject();
     oje.setDisplayColor("#101216");
+    jaw.setFps(240);   // 초당 240 프레임까지 (모니터 주사율이 위 한도 · 기본 60)
     oje.setLight([-0.4, 1, 0.5], 0.4);
     oje.setAmbient(0.28);
     opx.setPixeLight(true);
@@ -32,7 +33,7 @@ run{
     var int call i = 0;
     loop [for (8)]{
         var string call n = names[i + 1];
-        oje.setSphere([px(i), 0.2, pz(i)], [0.2, 0.2, 0.2], n, cols[i + 1]);
+        oje.setSphere([px(i), 0.11, pz(i)], [0.2, 0.2, 0.2], n, cols[i + 1]);   // 판 (윗면 0.01) 위에 닿게 — 예전 0.2 는 공이 0.1 떠서 거울 속 모습이 떨어져 보였음
         opx.setObjMetal(n, refl[i + 1], cols[i + 1]);
         oje.setCube([px(i), 0.005, pz(i)], [0.6, 0.01, 0.6], n + "_pad", cols[i + 1]);
         opx.setObjMetal(n + "_pad", 0.6, cols[i + 1]);
