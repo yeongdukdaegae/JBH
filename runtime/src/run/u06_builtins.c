@@ -1,0 +1,358 @@
+/* run/u06_builtins.c — jawbreaker · 리스트 명령 (파일 · 잠 · jaw_call)
+ * run.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
+/* ---------- jawbreaker · 리스트 명령 ---------- */
+static Out *outs; static int nouts;
+static struct { const char *id; Value v; } *jsons; static int njsons;
+static const char *outText(const char *path) { for (int i = 0; i < nouts; i++) if (!strcmp(outs[i].path, path)) return outs[i].text; return NULL; }
+int rt_file_exists(const char *path) {
+    if (outText(path) || proj_file(path)) return 1;
+    size_t L = strlen(path);
+    for (int i = 0; i < nouts; i++) if (!strncmp(outs[i].path, path, L) && outs[i].path[L] == '/') return 1;
+    for (int i = 0; i < P.nfiles; i++) if (!strncmp(P.files[i].path, path, L) && P.files[i].path[L] == '/') return 1;
+    return 0;
+}
+static int jsonPathOk(const char *p) {   /* ^([\p{L}\p{N}_-]+/)*[\p{L}\p{N}_-]+\.json$ */
+    size_t L = strlen(p); if (L < 6 || strcmp(p + L - 5, ".json")) return 0;
+    const char *seg = p;
+    for (const char *q = p; ; q++) {
+        if (*q == '/' || q == p + L - 5) {
+            if (q == seg) return 0;
+            if (q == p + L - 5) break;
+            seg = q + 1; continue;
+        }
+        unsigned char c = (unsigned char)*q;
+        if (!(c == '_' || c == '-' || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c >= 0x80)) return 0;
+    }
+    return 1;
+}
+/* jaw.overWriteFile 로 쓸 수 없는 프로젝트 경로 (코드 · 프로젝트 파일 · 사용자 라이브러리) — 편집기의 noWritePath 와 같음 */
+static int noWritePath(const char *p) {
+    if (!p || !strncmp(p, "ext/", 4)) return 1;
+    const char *x = strrchr(p, '.'); if (!x || strchr(x, '/')) return 0;
+    return !strcasecmp(x, ".jb") || !strcasecmp(x, ".jbl") || !strcasecmp(x, ".jbs") || !strcasecmp(x, ".jbx");
+}
+static int writeOutB(const char *path, const unsigned char *b, size_t n) {   /* 1 = 파일에 씀 */
+    int k = -1; for (int i = 0; i < nouts; i++) if (!strcmp(outs[i].path, path)) k = i;
+    if (k < 0) { outs = jb_realloc(outs, sizeof(Out) * (nouts + 1)); k = nouts++; outs[k].path = jb_strdup(path); outs[k].text = NULL; }
+    free(outs[k].text); outs[k].text = jb_alloc(n + 1); if (n) memcpy(outs[k].text, b, n); outs[k].text[n] = 0; outs[k].len = n;
+    char *full = jb_fmt("%s/%s", P.root, path);
+    for (char *q = full + strlen(P.root) + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(full, 0755); *q = '/'; }
+    FILE *f = fopen(full, "wb"); int ok = 0; if (f) { ok = fwrite(b, 1, n, f) == n; ok &= fclose(f) == 0; }
+    free(full); return ok;
+}
+int jb_write_proj(const char *raw, const char *from, const unsigned char *b, size_t n, char **outPath) {
+    char *path = path_resolve(raw, from); if (!path || noWritePath(path)) { free(path); return 0; }
+    writeOutB(path, b, n); if (outPath) *outPath = path; else free(path); return 1;
+}
+static void writeOut(const char *path, const char *text) { writeOutB(path, (const unsigned char *)text, strlen(text)); }
+static const Out *outOf(const char *path) { for (int i = 0; i < nouts; i++) if (!strcmp(outs[i].path, path)) return &outs[i]; return NULL; }
+/* 난독화 (jaw.exportFile · openFile): xorshift 키 · base64 · 뒤집기 · "JBX1" */
+static void keyStream(unsigned char *k, size_t n) { uint32_t x = 0x6A62786Bu; for (size_t i = 0; i < n; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; k[i] = (unsigned char)((x ^ (uint32_t)(i * 131)) & 255); } }
+static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+static char *obf(const char *t) {
+    size_t n = strlen(t); unsigned char *k = jb_alloc(n + 1), *b = jb_alloc(n + 1); keyStream(k, n);
+    for (size_t i = 0; i < n; i++) b[i] = (unsigned char)t[i] ^ k[i];
+    size_t on = 4 * ((n + 2) / 3); char *o = jb_alloc(on + 5); size_t q = 0;
+    for (size_t i = 0; i < n; i += 3) {
+        uint32_t v = b[i] << 16 | (i + 1 < n ? b[i+1] << 8 : 0) | (i + 2 < n ? b[i+2] : 0);
+        o[q++] = B64[v >> 18 & 63]; o[q++] = B64[v >> 12 & 63]; o[q++] = i + 1 < n ? B64[v >> 6 & 63] : '='; o[q++] = i + 2 < n ? B64[v & 63] : '=';
+    }
+    char *r = jb_alloc(on + 5); memcpy(r, "JBX1", 4); for (size_t i = 0; i < q; i++) r[4 + i] = o[q - 1 - i]; r[4 + q] = 0;
+    free(k); free(b); free(o); return r;
+}
+static char *deobf(const char *t0) {
+    while (*t0 == ' ' || *t0 == '\n' || *t0 == '\r' || *t0 == '\t') t0++;
+    if (strncmp(t0, "JBX1", 4)) return jb_strdup(t0);
+    char *s = jb_strdup(t0 + 4); size_t L = strlen(s); while (L && (s[L-1] == ' ' || s[L-1] == '\n' || s[L-1] == '\r')) s[--L] = 0;
+    for (size_t i = 0; i < L / 2; i++) { char c = s[i]; s[i] = s[L-1-i]; s[L-1-i] = c; }
+    unsigned char *b = jb_alloc(L + 1); size_t n = 0; uint32_t acc = 0; int bits = 0;
+    for (size_t i = 0; i < L; i++) { const char *p = strchr(B64, s[i]); if (!p || !s[i]) continue; acc = acc << 6 | (uint32_t)(p - B64); bits += 6; if (bits >= 8) { bits -= 8; b[n++] = (unsigned char)(acc >> bits & 255); } }
+    unsigned char *k = jb_alloc(n + 1); keyStream(k, n);
+    for (size_t i = 0; i < n; i++) b[i] ^= k[i];
+    b[n] = 0; free(k); free(s); return (char *)b;
+}
+static int needAsync(Node *c) {
+    if (C.sync > 0) RT(c, "값을 돌려주는 함수 안에서는 기다리는 명령(wait · dis.waitF · moveObj … for · sendto)을 쓸 수 없습니다");
+    return 1;
+}
+int rt_need_async(Node *c) { return needAsync(c); }
+static double SLEEP_MIN = 0;
+static int doSleep(double ms, Env *env, Node *c) {
+    needAsync(c);
+    double end = perf_now() + (ms > 0 ? (double)i32(ms) : 0), last = perf_now(); int waited = 0;
+    if (ms > 0 && (double)i32(ms) < 0) end = perf_now();
+    for (;;) {
+        if (env->tk && tk_dead(env->tk)) return S_DEAD;
+        double now = perf_now(); if (rt_frozen_env(env->tk, env)) end += now - last; last = now;
+        double rem = end - perf_now(); if (rem <= 0 && waited) break;
+        double w = rem < 0 ? 0 : rem > 50 ? 50 : rem; if (w < SLEEP_MIN) w = SLEEP_MIN;
+        rt_sleep_ms(w); waited = 1;
+    }
+    C.sliceT = rt_mono();
+    return S_OK;
+}
+int rt_peer_sleep(double ms, Env *env, Node *c) { return doSleep(ms, env, c); }
+int jaw_call(Node *c, Env *env) {
+    C.selfNow = env_self(env);
+    const char *n = c->name;
+    if (c->store) { int st = S_OK; if (store_stmt(c, env, &st)) return S_OK; }   /* Use Store call db; */
+    if (c->page) { int st = S_OK; if (page_stmt(c, env, &st)) return S_OK; }   /* Use PageJaw call pj; (0.10.0a) */
+    if (c->lm) { int st = S_OK; if (lm_stmt(c, env, &st)) return st; RT(c, "Locmitt 에 '%s' 명령어가 없습니다", n); }   /* Use Locmitt call lm; (locmitt.c) */
+    if (c->target == M_JAW) {   /* break() · return() 은 아래의 긴 이름 비교를 거치지 않음 (뜻은 아래와 같음) */
+        if (!c->jawJump) c->jawJump = !strcmp(n, "break") ? 1 : !strcmp(n, "return") ? 2 : 3;
+        if (c->jawJump < 3) {
+            if (c->ret) { C.ret = dcoD(chkd(ev(c->args.v[0], env), c->args.v[0]), c->retTy, c->retDims); return S_RET; }
+            C.jump = c->jump; return c->jawJump == 1 ? S_BREAK : S_CONT;
+        }
+    }
+    if (c->target == M_JAW && !c->notPeer) { int st; if (peer_stmt(c, env, &st)) return st; c->notPeer = 1; }   /* 밖의 프로그램 (백엔드) */
+    if (c->target == M_LIST) {
+        Value *L = ev_ref(c->lnode, env);
+        if (!strcmp(n, "add")) { Value v = v_own(chkd(ev(c->args.v[0], env), c->args.v[0])); L = ev_ref(c->lnode, env); list_push(L->u.l, v); return S_OK; }
+        if (!strcmp(n, "insert")) {
+            double i = chkd(ev(c->args.v[0], env), c->args.v[0]).u.n; L = ev_ref(c->lnode, env);
+            int k = lix(i, L->u.l, c, 1);
+            Value v = v_own(chkd(ev(c->args.v[1], env), c->args.v[1])); L = ev_ref(c->lnode, env);
+            list_push(L->u.l, v_num(0)); if (k > L->u.l->n - 1) k = L->u.l->n - 1;
+            memmove(&L->u.l->items[k + 1], &L->u.l->items[k], sizeof(Value) * (L->u.l->n - 1 - k)); L->u.l->items[k] = v;
+            return S_OK;
+        }
+        if (!strcmp(n, "remove")) {
+            double i = chkd(ev(c->args.v[0], env), c->args.v[0]).u.n; L = ev_ref(c->lnode, env);
+            int k = lix(i, L->u.l, c, 0);
+            v_free(&L->u.l->items[k]); memmove(&L->u.l->items[k], &L->u.l->items[k + 1], sizeof(Value) * (L->u.l->n - 1 - k)); L->u.l->n--;
+            return S_OK;
+        }
+        if (!strcmp(n, "clear")) { for (int i = 0; i < L->u.l->n; i++) v_free(&L->u.l->items[i]); L->u.l->n = 0; return S_OK; }
+        return S_OK;
+    }
+    if (!strcmp(n, "log") || !strcmp(n, "print")) {
+        Value *r = ev_ref(c->args.v[0], env); char *s;
+        if (r && !c->args.v[0]->chk) s = fmt_val(*r, c->args.v[0]->ty);
+        else { Value v = chkd(ev(c->args.v[0], env), c->args.v[0]); s = fmt_val(v, c->args.v[0]->ty); v_free(&v); }
+        if (strchr(s, 0x1d)) { char *t = jb_link_term(s); free(s); s = t; }   /* 링크 [[…]] → 터미널 링크 (OSC 8) + 색 */
+        gil_unlock(); fputs(s, stdout); fputc('\n', stdout); fflush(stdout); gil_lock();
+        free(s); return S_OK;
+    }
+    if (!strcmp(n, "wait")) { double ms = chkd(ev(c->args.v[0], env), c->args.v[0]).u.n; return doSleep(ms, env, c); }
+    if (!strcmp(n, "keyClick") || !strcmp(n, "keyPush") || !strcmp(n, "keyRlse")) {
+        char *k = evs(c->args.v[0], env); char kb[64]; key_canon(k, kb, sizeof kb); free(k);
+        if (!*kb) RT(c->args.v[0], "키 이름이 비어 있습니다");
+        extern void in_virtual_key(const char *k, int mode);
+        in_virtual_key(kb, !strcmp(n, "keyClick") ? 0 : !strcmp(n, "keyPush") ? 1 : 2);
+        return S_OK;
+    }
+    if (!strcmp(n, "setJson")) {
+        char *id = evs(c->args.v[0], env);
+        if (!*id) RT(c->args.v[0], "JSON id 가 비어 있습니다");
+        Value v = ev(c->args.v[1], env); const char *iid = jb_in(id); free(id);
+        for (int i = 0; i < njsons; i++) if (jsons[i].id == iid) { v_free(&jsons[i].v); jsons[i].v = v; return S_OK; }
+        jsons = jb_realloc(jsons, sizeof(*jsons) * (njsons + 1)); jsons[njsons].id = iid; jsons[njsons].v = v; njsons++;
+        return S_OK;
+    }
+    if (!strcmp(n, "genJson")) {
+        char *raw = evs(c->args.v[0], env), *id = evs(c->args.v[1], env), *path = path_resolve(raw, c->file);
+        if (!path || !jsonPathOk(path)) RT(c->args.v[0], "genJson 의 경로는 이름.json 형태여야 합니다 (폴더/이름.json 가능 · 받은 값: \"%s\")", raw);
+        const char *iid = jb_in(id); int k = -1; for (int i = 0; i < njsons; i++) if (jsons[i].id == iid) k = i;
+        if (k < 0) RT(c->args.v[1], "JSON '%s' 이(가) 없습니다 (먼저 jaw.setJson(\"%s\", 값);)", id, id);
+        char *txt = json_of(jsons[k].v); writeOut(path, txt); free(txt);
+        rt_sys("💾 %s ← JSON '%s'", path, id);
+        free(raw); free(id); free(path); return S_OK;
+    }
+    if (!strcmp(n, "exportFile")) {
+        char *raw = evs(c->args.v[0], env), *name = evs(c->args.v[1], env), *path = path_resolve(raw, c->file);
+        if (!*name) { free(name); name = jb_strdup("file.jbx"); }
+        if (!path || !jsonPathOk(path)) RT(c->args.v[0], "exportFile 의 경로는 이름.json 형태여야 합니다 (받은 값: \"%s\")", raw);
+        const char *txt = outText(path); if (!txt) txt = proj_text(path);
+        if (!txt) RT(c->args.v[0], "프로젝트에 '%s' 파일이 없습니다", path);
+        char *o = obf(txt);
+        const char *b = strrchr(name, '/'); b = b ? b + 1 : name;   /* 내려받기 = 지금 폴더에 그 이름으로 */
+#ifndef JB_WASM
+        /* 저장 창 (취소하면 저장 안 함 · 리눅스에서 고르기 창이 없으면 지금 폴더에 그 이름으로) */
+        char sp[4096]; gil_unlock(); int picked = jb_win_pick(1, b, sp, sizeof sp); gil_lock();
+        if (!picked) { rt_sys("📤 %s 저장 취소", b); free(o); free(raw); free(name); free(path); return S_OK; }
+        if (picked > 0) b = sp;
+#endif
+        FILE *f = fopen(b, "wb"); if (f) { fputs(o, f); fclose(f); }
+        rt_sys("📤 %s → %s (난독화)", path, b);
+        free(o); free(raw); free(name); free(path); return S_OK;
+    }
+    if (!strcmp(n, "copyFileData")) {   /* jaw.copyFileData("경로") as ("data 변수") — 프로젝트 파일의 바이트 (이번 실행에서 쓴 것도) */
+        char *raw = evs(c->args.v[0], env); Value d;
+        {
+            char *path = path_resolve(raw, c->file); int ok = path && !jbxPath(path);
+            const Out *o = ok ? outOf(path) : NULL; size_t n = 0; const unsigned char *b = NULL;
+            if (o) d = v_data((const unsigned char *)o->text, o->len);
+            else if (ok && (b = proj_bytes(path, &n))) d = v_data(b, n);
+            else RT(c->args.v[0], "프로젝트에 '%s' 파일이 없습니다", path ? path : raw);
+            free(path);
+        }
+        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = d;
+        free(raw); return S_OK;
+    }
+    if (!strcmp(n, "overWriteFile")) {   /* jaw.overWriteFile(값, "경로") — 값의 바이트로 덮어씀 (genJson 과 같은 곳) */
+        Value t = ev(c->args.v[0], env), v = to_data(t); v_free(&t); char *raw = evs(c->args.v[1], env);
+        char *path = path_resolve(raw, c->file);
+        if (noWritePath(path))
+            RT(c->args.v[1], "overWriteFile 로 쓸 수 없는 경로입니다 — 코드 (.jb · .jbl) · project.jbs · 라이브러리 (.jbx) 는 안 됨 (받은 값: \"%s\")", raw);
+        writeOutB(path, v.u.dt->b, v.u.dt->n);
+        rt_sys("💾 %s ← %zu B", path, v.u.dt->n);
+        v_free(&v); free(raw); free(path); return S_OK;
+    }
+    if (!strcmp(n, "openFile")) {
+        char *raw = evs(c->args.v[0], env), *path = path_resolve(raw, c->file);
+        if (!path || !jsonPathOk(path)) RT(c->args.v[0], "openFile 의 경로는 이름.json 형태여야 합니다 (받은 값: \"%s\")", raw);
+        needAsync(c);
+        /* 파일 고르기: 터미널에서 경로를 입력 (없으면 취소) — 환경 변수 JB_OPEN_FILE 이 있으면 그 파일 */
+        char line[4096] = "";
+        const char *envp = getenv("JB_OPEN_FILE");
+        gil_unlock();
+        if (envp) snprintf(line, sizeof line, "%s", envp);
+#ifdef _WIN32
+        else if (!jb_win_pick(0, NULL, line, sizeof line)) line[0] = 0;   /* Windows: 열기 창 */
+#elif !defined(JB_WASM)
+        else { int pk = jb_win_pick(0, NULL, line, sizeof line);   /* 리눅스: 포털 · zenity · kdialog — 없으면 터미널에서 경로 입력 */
+            if (pk == 0) line[0] = 0;
+            else if (pk < 0) { line[0] = 0; if (isatty(0)) { fprintf(stderr, "📥 jaw.openFile(\"%s\") — 열 파일 경로 (빈 줄 = 취소): ", path); fflush(stderr); if (!fgets(line, sizeof line, stdin)) line[0] = 0; } } }
+#else
+        else if (isatty(0)) { fprintf(stderr, "📥 jaw.openFile(\"%s\") — 열 파일 경로 (빈 줄 = 취소): ", path); fflush(stderr); if (!fgets(line, sizeof line, stdin)) line[0] = 0; }
+#endif
+        gil_lock();
+        size_t L = strlen(line); while (L && (line[L-1] == '\n' || line[L-1] == '\r')) line[--L] = 0;
+        if (*line) {
+            FILE *f = fopen(line, "rb");
+            if (f) {
+                fseek(f, 0, SEEK_END); long fl = ftell(f); fseek(f, 0, SEEK_SET);
+                char *b = jb_alloc(fl + 1); size_t rr = fread(b, 1, fl, f); b[rr] = 0; fclose(f);
+                char *t = deobf(b); Value tmp; int ok = json_parse(t, &tmp);
+                if (ok == 1) { v_free(&tmp); writeOut(path, t); rt_sys("📥 %s → %s", line, path); }
+                else if (ok == -1) { writeOut(path, t); rt_sys("📥 %s → %s", line, path); }
+                else rt_sys("📥 %s: 읽을 수 없는 파일 (JSON 이 아님)", line);
+                free(t); free(b);
+            }
+        }
+        free(raw); free(path); return S_OK;
+    }
+    if (!strcmp(n, "loadJson")) {
+        char *raw = evs(c->args.v[0], env), *path = path_resolve(raw, c->file);
+        if (!path || !jsonPathOk(path)) RT(c->args.v[0], "loadJson 의 경로는 이름.json 형태여야 합니다 (받은 값: \"%s\")", raw);
+        const char *txt = outText(path); if (!txt) txt = proj_text(path);
+        if (!txt) RT(c->args.v[0], "프로젝트에 '%s' 파일이 없습니다", path);
+        Value v; int ok = json_parse(txt, &v);
+        if (ok == 0) RT(c->args.v[0], "'%s' 은(는) 올바른 JSON 이 아닙니다", path);
+        if (ok < 0) RT(c->args.v[0], "'%s' 에 { } (객체)가 있습니다 — loadJson 은 [ ] · 숫자 · 문자열 · true/false · null 만 읽습니다", path);
+        if (v.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, v); v = l; }
+        Slot *sl = slot_of(c->jinfo, c->jname, env, c);
+        v_free(&sl->v); sl->v = v;
+        rt_sys("📂 %s → %s", path, c->jname);
+        free(raw); free(path); return S_OK;
+    }
+    if (!strcmp(n, "terminate")) { fflush(stdout); au_stop_all(); _exit(0); }
+    if (!strcmp(n, "collectGarbage")) { RT_GC_REQ = 1; return S_OK; }   /* 다음 그리기 직전에 정리 (그리는 스레드에서 · 텍스쳐는 그 스레드만 지울 수 있음) */
+    if (!strcmp(n, "terminateThis")) return S_DEAD;   /* 이 run{ } 하나만 끝 (0.9.3b · 함수 안이면 C.sig 로 run 까지 올라감 · 다른 run · 화면은 계속) */
+    if (!strcmp(n, "sendto")) { C.send = c->taskPath; return S_SEND; }
+    if (!strcmp(n, "goTo")) { C.gotoLine = i32(evn(c->args.v[0], env)); C.gotoFile = c->file; C.gotoAt = c->line; return S_GOTO; }
+    if (!strcmp(n, "label")) return S_OK;
+    if (!strcmp(n, "break") || !strcmp(n, "return")) {
+        if (c->ret) { C.ret = dcoD(chkd(ev(c->args.v[0], env), c->args.v[0]), c->retTy, c->retDims); return S_RET; }
+        C.jump = c->jump; return !strcmp(n, "break") ? S_BREAK : S_CONT;
+    }
+    if (!strcmp(n, "textInput")) { ti_enable(evn(c->args.v[0], env) != 0); return S_OK; }   /* jaw.textInput(1); — 글자 입력 켜기 (휴대폰 = 화면 키보드) */
+    if (!strcmp(n, "setInput")) { char *t = evs(c->args.v[0], env); ti_set(t); free(t); return S_OK; }   /* jaw.setInput("글자"); — 입력 줄을 바꿈 · inputDone 을 0 으로 */
+    if (!strcmp(n, "copyText")) {   /* jaw.copyText("글자"); — 클립보드에 (clip.c · 못 넣어도 멈추지 않음) */
+        char *t = evs(c->args.v[0], env); extern int jb_clip_set(const char *s); jb_clip_set(t); free(t); return S_OK;
+    }
+    if (!strcmp(n, "pasteText")) {   /* jaw.pasteText() as ("s"); — 클립보드의 글자 (없거나 못 읽으면 "" · HTML 은 브라우저가 허락을 물음) */
+        rt_need_async(c);
+        extern char *jb_clip_get(Env *env, Node *c, int *st); int st = S_OK; char *t = jb_clip_get(env, c, &st);
+        if (st != S_OK) { free(t); return st; }
+        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(t); return S_OK;
+    }
+    if (!strcmp(n, "__runCore") || !strcmp(n, "__runCores")) {   /* (0.10.1) run setCore(n){ } · run setMultiCore([…]){ } — 이 run 의 스레드를 그 코어에 묶음 (0 부터 · PC 코어 밖 = 로그 + 자동) */
+        Value v = ev(c->args.v[0], env); int want[256], nw = 0, bad = 0, autoAll = 0, one = n[8] == 'e' && n[9] == 0;   /* "__runCore" · setMultiCore 목록에 -1 = 자동 배정 */
+        int nc = jb_core_count();
+        #define CORE_ADD(x) do { double q_ = (x); if (isfinite(q_) && q_ >= 0 && q_ < nc && q_ == floor(q_)) { if (nw < 256) want[nw++] = (int)q_; } else bad++; } while (0)
+        if (v.k == V_NUM) CORE_ADD(v.u.n);
+        else if (v.k == V_MAT) for (int i = 0; i < v.u.m->r * v.u.m->c; i++) { if (v.u.m->d[i] == -1) autoAll = 1; else CORE_ADD(v.u.m->d[i]); }
+        else if (v.k == V_LIST) for (int i = 0; i < v.u.l->n; i++) { if (v.u.l->items[i].k == V_NUM && v.u.l->items[i].u.n == -1) autoAll = 1; else if (v.u.l->items[i].k == V_NUM) CORE_ADD(v.u.l->items[i].u.n); else bad++; }
+        else bad++;
+        #undef CORE_ADD
+        v_free(&v);
+        if (autoAll) { jb_pin_thread(NULL, 0); return S_OK; }   /* 목록에 -1 → 이 run 은 자동 (다른 번호 · 잘못된 번호는 보지 않음) */
+        if (bad) { printf("⚠ %s:%d  %s — PC 코어는 0 ~ %d 입니다 · %s\n", c->file ? c->file : "", c->line, one ? "setCore 의 코어 번호가 PC 코어 밖입니다" : "setMultiCore 의 코어 번호 중 PC 코어 밖 (또는 숫자가 아닌) 것을 뺐습니다", nc - 1, nw ? "남은 코어에 묶습니다" : "자동 배정합니다"); fflush(stdout); }
+        jb_pin_thread(want, nw); return S_OK;
+    }
+    if (!strcmp(n, "__runVCore")) {   /* (0.10.1) run setVirtualCore(k){ } — 이 run 은 jaw.setCoreShare 의 k 번 몫으로 차례를 받음 (몫 밖의 번호 = 로그 + 등록 안 함) */
+        double f = evn(c->args.v[0], env);
+#ifndef JB_WASM
+        extern void rt_vcore_set(int); extern int rt_core_share_n(void); int nv = rt_core_share_n();
+        if (!isfinite(f) || f < 0 || f != floor(f) || (nv && f >= nv) || f >= 64) { printf("⚠ %s:%d  setVirtualCore 의 번호가 jaw.setCoreShare 의 몫 밖입니다 (0 ~ %d) · 이 run 은 등록하지 않습니다 (남는 몫)\n", c->file ? c->file : "", c->line, (nv ? nv : 64) - 1); fflush(stdout); rt_vcore_set(-1); }
+        else rt_vcore_set((int)f);
+#else
+        (void)f;
+#endif
+        return S_OK;
+    }
+    if (!strcmp(n, "setCoreShare")) {   /* (0.10.1) jaw.setCoreShare([70, 20, 10]); — 가상 코어 0, 1, 2 … 의 몫 (합 100 기준 · 남으면 등록 안 한 run 몫) · [] = 자동 */
+        Value v = ev(c->args.v[0], env); double sh[64]; int ns = 0, bad = 0;
+        if (v.k == V_NUM) { if (ns < 64) sh[ns++] = v.u.n; }
+        else if (v.k == V_MAT) for (int i = 0; i < v.u.m->r * v.u.m->c && ns < 64; i++) sh[ns++] = v.u.m->d[i];
+        else if (v.k == V_LIST) for (int i = 0; i < v.u.l->n && ns < 64; i++) { if (v.u.l->items[i].k == V_NUM) sh[ns++] = v.u.l->items[i].u.n; else bad = 1; }
+        else bad = 1;
+        v_free(&v);
+        for (int i = 0; i < ns; i++) if (!isfinite(sh[i]) || sh[i] < 0) bad = 1;
+        if (bad) RT(c->args.v[0], "코어 몫은 0 이상 숫자의 목록입니다 (예: [70, 20, 10] · 빈 목록 = 자동)");
+#ifndef JB_WASM
+        extern void rt_core_share(const double *, int); rt_core_share(sh, ns);
+#endif
+        return S_OK;
+    }
+    if (!strcmp(n, "setMaxCore")) {   /* (0.10.1) jaw.setMaxCore(n); — 엔진이 나눠 쓰는 코어 수 (본 스레드 포함) · 0 = 자동 · PC 코어보다 크면 PC 코어 수 */
+        double f = evn(c->args.v[0], env); extern void jb_set_max_core(int);
+        if (!isfinite(f) || f < 0) RT(c->args.v[0], "코어 수는 0 (자동) 이상입니다 (받은 값: %g)", f);
+        jb_set_max_core(f > 4096 ? 4096 : (int)f); return S_OK;
+    }
+    if (!strcmp(n, "setFps")) {   /* (0.10.1) jaw.setFps(n); — 초당 프레임 (1 ~ 1000 · 기본 60) · 모니터 주사율보다 높이면 주사율까지 (vsync) */
+        double f = evn(c->args.v[0], env);
+        if (!isfinite(f) || f < 1 || f > 1000) RT(c->args.v[0], "초당 프레임은 1 ~ 1000 입니다 (받은 값: %g)", f);
+        RT_FPS = f; return S_OK;
+    }
+    if (!strcmp(n, "timeSetUtc")) {   /* jaw.timeSetUtc(시간); — 그 뒤의 jaw.now… 를 UTC+시간 으로 (예: 9 = 한국 · 5.5 = 인도) */
+        extern void jaw_time_set_utc(double h);
+        double h = evn(c->args.v[0], env);
+        if (!isfinite(h) || h < -14 || h > 14) RT(c->args.v[0], "시차는 -14 ~ 14 시간입니다 (받은 값: %g)", h);
+        jaw_time_set_utc(h); return S_OK;
+    }
+    if (!strcmp(n, "throw")) { char *m = evs(c->args.v[0], env); RT(c, "%s", m); }   /* throw("메시지"); — 일부러 오류 (deBug 로 띄운 파일이면 그 항목에 남음) */
+    if (!strcmp(n, "deBug")) {   /* jaw.deBug("파일.jb") save as ("id"); — setup 처럼 띄우되 오류가 나도 전체를 멈추지 않고 id 에 남김 */
+        if (rt_alive() >= 4096) RT(c, "setup 으로 동시에 실행 중인 파일이 너무 많습니다");
+        rt_sys("⇉ deBug %s (%s)", c->taskPath, c->saveAs->str);
+        rt_debug_task(c->taskPath, jb_in(c->saveAs->str));
+        return S_OK;
+    }
+    if (!strcmp(n, "breakRun") || !strcmp(n, "freezeRun") || !strcmp(n, "reviveRun")) {   /* (0.10.1) jaw.breakRun("id") 멈춤 · freezeRun 얼림 · reviveRun 되살림 (얼린 것만 · 멈춘 run 은 되살리지 않음) */
+        char *id = evs(c->args.v[0], env);
+        if (strchr(id, '.') && !runDisOk(c->file)) { free(id); RT(c, "%s: \"run.오브젝트\" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다", n); }
+        int r = rt_run_ctl(id, n[0] == 'b' ? 0 : n[0] == 'f' ? 1 : 2);
+        if (r < 0) { char sh[80]; snprintf(sh, sizeof sh, "%.70s", id); free(id); RT(c, "%s: \"%s\" 라는 id 의 run 이 없습니다 (run call 이름 { } 또는 jaw.runId())", n, sh); }
+        free(id); return S_OK;
+    }
+    if (!strcmp(n, "termDebug")) { char *id = evs(c->args.v[0], env); rt_debug_term(jb_in(id)); free(id); return S_OK; }
+    if (!strcmp(n, "extends")) {   /* jaw.extends("부모.jb"); — run{ } 맨 위 · 부모 파일의 run{ } 들도 이 파일 (이 오브젝트) 의 변수 위에서 시작 (변수 · 함수는 검사 · 시작 때 이미 물려받음) */
+        Module *pm = task_by_path(c->taskPath); Env *root = envRoot(env);
+        for (int i = 0; i < pm->ast.n; i++) {
+            Node *rn = pm->ast.v[i]; if (rn->k != N_RUN || rn->str) continue;
+            Env *renv = rt_run_env(root, rn, pm); env_add_run(root, renv);
+            RunArg *a = jb_alloc(sizeof *a); a->body = &rn->body; a->env = renv; rt_spawn_now(extThread, a);
+        }
+        return S_OK;
+    }
+    if (!strcmp(n, "setup")) {
+        if (rt_alive() >= 4096) RT(c, "setup 으로 동시에 실행 중인 파일이 너무 많습니다");
+        rt_sys("⇉ setup %s", c->taskPath);
+        rt_setup_task(c->taskPath);
+        return S_OK;
+    }
+    return S_OK;
+}
+

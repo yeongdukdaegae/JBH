@@ -10,7 +10,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def read(p):
     with open(os.path.join(root, p), encoding='utf-8') as f: return f.read()
 
-jdh = read('src/jdh.c'); chk = read('runtime/src/check.c')
+jdh = read('src/jdh.c'); chk = read('runtime/src/check.c') + ''.join(read('runtime/src/check/' + f) for f in sorted(__import__('os').listdir('runtime/src/check')) if f.endswith('.c'))   # check.c 는 조각 (check/*.c) 을 포함만 함
 builtin = re.findall(r'"(\w+)"', re.search(r'static const char \*BUILTIN\[\] = \{(.*?)NULL', jdh).group(1))
 def tab(name):
     m = re.search(r'static const Spec ' + name + r'\[\] = \{(.*?)\{NULL\}\};', chk, re.S)
