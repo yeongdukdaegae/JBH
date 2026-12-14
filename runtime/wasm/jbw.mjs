@@ -421,7 +421,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       + ' vec4 S = texture(uFC, uv), B = texture(uFB, uv); float sg = fn.w, a0 = B.a; float Fv = a0 < 0.999 ? max(0.0, (S.a - a0) / (1.0 - a0)) : 0.0, F = min(1.0, max(Fv, sch));\n'
       + ' vec3 dI = v / length(v), t1 = refract(dI, n, 0.7143), O = v * z0, D = t1; if (op <= 0.0) { O = v * z0 + t1 * min(th, z0 * 3.0); vec3 n2 = normalize(n - 2.0 * dot(n, t1) * t1); D = refract(t1, -n2, 1.4); if (dot(D, D) < 1e-6) D = t1; }\n'
       + ' vec2 su = uv; for (int k = 1; k <= 32; k++) { vec3 Qk = O + D * (z0 * 0.03 * pow(float(k), 1.6)); if (Qk.z < 0.05) break; vec2 sk = (uVp * 0.5 + uF * Qk.xy / Qk.z) / uVp; if (sk.x < 0.0 || sk.y < 0.0 || sk.x > 1.0 || sk.y > 1.0) break; su = sk; if (Qk.z >= lz(texture(uSD, sk).r)) break; } vec4 bg = sc;\n'
-      + ' if (su.x >= 0.0 && su.y >= 0.0 && su.x <= 1.0 && su.y <= 1.0 && lz(texture(uSD, su).r) > z0) bg = texture(uSC, su);\n'
+      + ' if (su.x >= 0.0 && su.y >= 0.0 && su.x <= 1.0 && su.y <= 1.0 && lz(texture(uSD, su).r) > z0) { bg = texture(uSC, su); vec4 fs = texture(uFN, su); if (fs.z > z0 && fs.w < 0.0) { vec4 Bs = texture(uFB, su); vec3 rm = (fs.w < -1.5 && uMRo > 0.5) ? texture(uMR, su).rgb : (uSk + uGr) * 0.25; bg.rgb = mix(bg.rgb, Bs.rgb * rm, Bs.a); } }\n'
       + ' vec3 dd = v / length(v), rr = reflect(dd, n); float upr = dot(rr, uUp), tt = smoothstep(0.0, 1.0, clamp((upr + 0.6) / 1.0, 0.0, 1.0)), hz = pow(1.0 - abs(upr), 3.0) * 0.35;\n'
       + ' float spd = max(dot(rr, uLc), 0.0), spc = pow(spd, 200.0) * 2.5 + pow(spd, 12.0) * 0.35; vec3 Rc = mix(uGr, uSk, tt) + hz; vec3 P0 = v * z0; float hit = 0.0; vec3 hc = vec3(0.0);\n'
       + ' float sp0 = 0.0; for (int k2 = 1; k2 <= 24; k2++) { if (rr.z <= -0.95) break; float st = z0 * 0.03 * pow(float(k2), 1.35); vec3 Q = P0 + rr * st; if (Q.z < 0.05) break; vec2 sp2 = vec2(uVp.x * 0.5 + uF * Q.x / Q.z, uVp.y * 0.5 + uF * Q.y / Q.z);\n'
@@ -433,7 +433,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       + ' if (sg < 0.0) { vec3 Rm = min(vec3(20.0), Rc * 0.5 * (1.0 - hit) + hc * hit + spc + lg); if (sg < -1.5 && uMRo > 0.5) Rm = texture(uMR, uv).rgb + spc + lg; vec4 s0 = texture(uSC, uv); o = vec4(min(vec3(1.0), mix(s0.rgb / max(s0.a, 1e-3), B.rgb * Rm, a0)), 1.0); return; }\n'
       + ' Rc = min(vec3(20.0), (Rc * (1.0 - hit) + hc * hit) * 0.7 + S.rgb * 0.3 + spc + lg);\n'
       + ' float tr = max(uTr, 0.02), sk = 0.15 + 0.85 * (1.0 - tr), sa = sg * 0.125 / tr, T = exp(-sa * th), mx = max(B.r, max(B.g, B.b)); vec3 h = mx > 1e-4 ? B.rgb / mx : vec3(1.0); vec3 Tc = exp(-sa * th * (0.4 + 1.2 * (1.0 - h))); vec3 R = Rc;\n'
-      + ' float oa = (1.0 - F) * (bg.a * T + (1.0 - T) * sk) + F; o = vec4(min(vec3(oa), (1.0 - F) * (bg.rgb * Tc + B.rgb * (1.0 - T) * sk) + F * R), oa); }\n';
+      + ' float oa = (1.0 - F) * (bg.a * T + (1.0 - T) * sk) + F; o = vec4(min(vec3(oa), (1.0 - F) * (bg.rgb * Tc + B.rgb * (1.0 - T) * sk) + F * R + (op > 0.0 ? 0.0 : 0.08) * R), oa); }\n';
     rt.pf = mk(VS, FSF); rt.pt = mk(VS, FST); rt.pc = mk(VSQ, FSC);
     if (!rt.pf || !rt.pt || !rt.pc) return 0;
     rt.uf = { vp: gl.getUniformLocation(rt.pf, 'uVp'), pj: gl.getUniformLocation(rt.pf, 'uPj') }; rt.ut = { vp: gl.getUniformLocation(rt.pt, 'uVp'), pj: gl.getUniformLocation(rt.pt, 'uPj') };
