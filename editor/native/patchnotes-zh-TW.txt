@@ -1,5 +1,6 @@
 0.10.2
 新增
+- 簡寫: 10 個字母以上的命令也可寫成第一個單字 (set · get · is · add …) + 其餘首字母 — oje.setOC = setObjColor · opx.setBM = setBlendMode · 長名稱照常可用 (EXE · HTML · Lite)
 - 色彩校正（DisPlayer · obJector）：setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#顏色, 強度) · setVignette(強度, 起點) · resetColor — dis. 作用於 2D 畫面，oje. 作用於 3D 畫面（GPU · HTML · 預設繪製）
 - 混合方式（optix）：opx.setBlendMode(n, "id") — 0 普通 · 1 相加 · 2 相乘 · 3 濾色 · 4 疊加 · 5 相減 · 6 僅顏色 · 7 僅亮度 · id 為空則全部
 - 光效（optix）：opx.setBloom(bit) 泛光 · opx.setAO(bit) 環境光遮蔽 · opx.setShadow(bit) 太陽陰影貼圖（GPU 繪製 · 泛光在 HTML 中也有）

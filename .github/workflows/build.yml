@@ -609,6 +609,12 @@ jobs:
           jdh new project ColGame && cp tests/fixtures/color-main.jb ColGame/main.jb
           (cd ColGame && timeout 120 jawbreaker . | tee ../col-out.txt)
           grep -qxF 'color set' col-out.txt && grep -qxF 'color ok' col-out.txt
+      - name: (0.10.2) 준말 (oje.setOC · opx.setBM · jaw.setMC)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project AbbrGame && cp tests/fixtures/abbr-main.jb AbbrGame/main.jb
+          (cd AbbrGame && timeout 120 jawbreaker . | tee ../abbr-out.txt)
+          grep -qxF 'abbr ok' abbr-out.txt
       - name: (0.10.1) Fluwery 유체 투명도 (setClarity · 물 위 · 물속 · 끄기)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

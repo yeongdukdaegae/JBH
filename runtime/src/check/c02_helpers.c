@@ -78,8 +78,15 @@ static const char *tyTxt(int t, Node *e) {
     return ty_name(t);
 }
 static int isNumA(Node *e, int t, int w) { if (t == TY_ANY) { e->chk = w ? w : TY_FLOAT; return 1; } return isNum(t); }
+/* (0.10.2) float 자리에 들어가는 정수 계산은 소수로 — var float g = 64 / 128; 이 0 이 아니라 0.5 (int 자리는 예전처럼 정수 나눗셈) */
+static void promoteF(Node *e) {
+    if (!e || e->ty != TY_INT) return;
+    if (e->k == N_BIN && strchr("+-*/%", e->op)) { e->ty = TY_FLOAT; promoteF(e->a); promoteF(e->b); }
+    else if (e->k == N_UN && e->op == '-') { e->ty = TY_FLOAT; promoteF(e->a); }
+}
 static int fit(Node *e, int t, int to) {
     if (t == TY_ANY) { if (to == TY_MATRIX) return 0; e->chk = to; return 1; }
+    if (to == TY_FLOAT && t == TY_INT && e && !getenv("JDH_INTDIV")) promoteF(e);
     if (to == TY_INT && t == TY_FLOAT && e && e->anyInt) return 1;
     return assignable(to, t);
 }

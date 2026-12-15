@@ -85,6 +85,7 @@
 //   return()              반복문 처음으로 — 가장 안쪽 loop 의 조건 검사로 돌아감
 //                         (loop 밖의 if 안이면 그 조건문 처음(조건 검사)으로)
 //   returnVal(값)         값을 돌려주는 함수에서 그 값을 돌려주고 빠져나감 (아래 라이브러리 참고)
+//   준말 (0.10.2): 10 글자 이상 명령은 첫 낱말 + 나머지 낱말 첫 글자로도 씀 — oje.setOC = oje.setObjColor · opx.setBM = opx.setBlendMode · jaw.setMC = jaw.setMaxCore (긴 이름도 그대로 됨 · 표: tools/abbr.json)
 //
 // ── 문법 ───────────────────────────────
 //   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래) · double = float 와 같음

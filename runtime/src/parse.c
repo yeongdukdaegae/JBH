@@ -1,6 +1,7 @@
 /* 파서 — 편집기의 parse() 를 그대로 옮김 */
 #include "jb.h"
 #include <string.h>
+#include <strings.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <ctype.h>
@@ -221,7 +222,8 @@ static Node *callN(int line, const char *lib, const char *name) { Node *c = N(N_
 /* (0.10.1 · 사용자) returnVal(값) = 값을 돌려주는 return(값) 의 새 이름 (return(값) 도 그대로) · 반복 처음으로 가는 return() 은 이름 그대로 */
 static Node *retVal(Node *c) {
     if (c->name && !strcmp(c->name, "returnVal")) {
-        if (c->args.n != 1) E("returnVal 은 값 하나를 돌려줄 때 씁니다 (예: returnVal(x * 2);) — 반복 처음으로 돌아가려면 return() 을 쓰세요");
+        if (c->args.n == 0) { c->name = "__leave"; return c; }   /* (0.10.2) returnVal(); = 값 없는 함수에서 바로 빠져나감 */
+        if (c->args.n != 1) E("returnVal 은 값 하나를 돌려줄 때 씁니다 (예: returnVal(x * 2);) — 값 없이 함수를 끝내려면 returnVal(); · 반복 처음으로 돌아가려면 return() 을 쓰세요");
         c->name = "return"; }
     return c;
 }
@@ -324,7 +326,13 @@ static Node *primary(void) {
     E("값(식)이 필요합니다 (현재: %s)", desc(t));
     return NULL;
 }
+static Node *condUnit(void);
 static Node *unary(void) {
+    if (T()->t == T_ID && !strcmp(T()->v, "not") && !getenv("JDH_OLDNOT")) {   /* (0.10.2) not 을 값 계산에서도 — var bit b = not [x > 1]; · not done */
+        Tok *o = &S->toks[S->p++];
+        Node *x = (T()->t == T_OP && (!strcmp(T()->v, "[") || !strcmp(T()->v, "("))) ? condUnit() : unary();
+        return unN('!', x, o->line);
+    }
     if (T()->t == T_OP && (!strcmp(T()->v, "-") || !strcmp(T()->v, "!"))) { Tok *o = &S->toks[S->p++]; return unN(o->v[0], unary(), o->line); }
     return primary();
 }
@@ -359,6 +367,21 @@ static Node *binL(int l) {
     }
 }
 static Node *expr(void) { return binL(0); }
+/* (0.10.2) [ ] 안에서도 and · or · xor · nand · nor · not — if [a and b]{ } = if [a] and [b]{ } */
+static Node *inJoin(int lv) {
+    if (lv == 3) { if (LW("not")) { Tok *o = &S->toks[S->p++]; return unN('!', inJoin(3), o->line); } return expr(); }
+    Node *a = inJoin(lv + 1);
+    for (;;) {
+        Tok *t = T(); if (t->t != T_ID) return a;
+        const char *w = t->v; int ok = lv == 0 ? (!strcmp(w, "or") || !strcmp(w, "nor")) : lv == 1 ? !strcmp(w, "xor") : (!strcmp(w, "and") || !strcmp(w, "nand"));
+        if (!ok) return a;
+        S->p++; Node *b = inJoin(lv + 1);
+        if (lv == 2) { a = binN('&', a, b, t->line); if (w[0] == 'n') a = unN('!', a, t->line); }
+        else if (lv == 0) { a = binN('|', a, b, t->line); if (w[0] == 'n') a = unN('!', a, t->line); }
+        else a = binN('n', unN('!', unN('!', a, t->line), t->line), unN('!', unN('!', b, t->line), t->line), t->line);
+    }
+}
+static Node *inOr(void) { return getenv("JDH_OLDNOT") ? expr() : inJoin(0); }
 static Node *condUnit(void) {
     if (LW("not")) { Tok *o = &S->toks[S->p++]; return unN('!', condUnit(), o->line); }
     if (isOp("(") && ((TK(1)->t == T_OP && !strcmp(TK(1)->v, "[")) ||
@@ -368,7 +391,7 @@ static Node *condUnit(void) {
     const char *close;
     if (isOp("[")) close = "]"; else if (isOp("(")) close = ")";
     else { E("조건은 [ ] 안에 써야 합니다 (현재: %s)", desc(T())); return NULL; }
-    S->p++; Node *e = expr(); opx(close); return e;
+    S->p++; Node *e = inOr(); opx(close); return e;
 }
 static Node *boolN(Node *e) { return unN('!', unN('!', e, e->line), e->line); }
 static Node *condJoin(Node *(*next)(void), const char **words) {
@@ -796,7 +819,25 @@ static Node *top(void) {
     E("라이브러리 최상위에는 Lib, Use, var, func, Type 만 쓸 수 있습니다");
     return NULL;
 }
+#include "abbr.h"
+/* (0.10.2) 준말: 'Use 라이브러리 call 별칭;' 을 모아 두고 '별칭.준말' 토큰을 원래 이름으로 바꿈 (검사 · 실행 · 식 안 값 함수 모두 같은 이름을 봄) */
+static void abbrExpand(Tok *t, int n) {
+    const char *al[32], *lb[32]; int na = 0;
+    for (int i = 0; i + 3 < n && na < 32; i++) {
+        if (t[i].t != T_KW || (strcmp(t[i].v, "Use") && strcmp(t[i].v, "use")) || t[i + 1].t != T_ID) continue;
+        for (int k = i + 2; k < n && k < i + 5; k++) if (t[k].t == T_KW && !strcmp(t[k].v, "call") && k + 1 < n && t[k + 1].t == T_ID) { lb[na] = t[i + 1].v; al[na++] = t[k + 1].v; break; }
+    }
+    if (!na) return;
+    for (int i = 0; i + 2 < n; i++) {
+        if (t[i].t != T_ID || t[i + 1].t != T_OP || strcmp(t[i + 1].v, ".") || t[i + 2].t != T_ID || (i > 0 && t[i - 1].t == T_OP && !strcmp(t[i - 1].v, "."))) continue;
+        for (int a = 0; a < na; a++) if (!strcmp(al[a], t[i].v)) {
+            for (int r = 0; JB_ABBR[r][0]; r++) if (!strcasecmp(JB_ABBR[r][0], lb[a]) && !strcmp(JB_ABBR[r][1], t[i + 2].v)) { t[i + 2].v = JB_ABBR[r][2]; break; }
+            break;
+        }
+    }
+}
 NodeList jb_parse(Tok *toks, int ntok, const char *file, int isLib) {
+    if (!getenv("JDH_NOABBR")) abbrExpand(toks, ntok);
     PS st = {toks, ntok, 0, file, isLib, 0}; PS *prev = S; S = &st;
     NodeList ast = {0};
     while (T()->t != T_EOF) { nl_push(&ast, top()); st.nast++; for (int q = 0; q < PRIV.n; q++) nl_push(&ast, PRIV.v[q]); PRIV.n = 0; }

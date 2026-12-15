@@ -260,6 +260,7 @@ int jaw_call(Node *c, Env *env) {
     if (!strcmp(n, "sendto")) { C.send = c->taskPath; return S_SEND; }
     if (!strcmp(n, "goTo")) { C.gotoLine = i32(evn(c->args.v[0], env)); C.gotoFile = c->file; C.gotoAt = c->line; return S_GOTO; }
     if (!strcmp(n, "label")) return S_OK;
+    if (n[0] == '_' && !strcmp(n, "__leave")) { v_free(&C.ret); C.ret = v_num(0); return S_RET; }   /* (0.10.2) returnVal(); */
     if (!strcmp(n, "break") || !strcmp(n, "return")) {
         if (c->ret) { C.ret = dcoD(chkd(ev(c->args.v[0], env), c->args.v[0]), c->retTy, c->retDims); return S_RET; }
         C.jump = c->jump; return !strcmp(n, "break") ? S_BREAK : S_CONT;

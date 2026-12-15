@@ -268,7 +268,8 @@ static int scatCall(Node *c, Env *env, const char *n, Terra *T) {
         const char *kin = jb_in(kind); free(kind);
         TerScat *S = scatOf(ter, kin);
         if (!S) { S = jb_calloc(sizeof(TerScat)); S->ter = ter; S->kind = kin; S->h0 = -1e300; S->h1 = 1e300; S->s0 = 0; S->s1 = 35; S->k0 = 0.8; S->k1 = 1.2; S->col = 1; TSC = jb_realloc(TSC, sizeof(TerScat *) * (nTSC + 1)); TSC[nTSC++] = S; }
-        Obj *t = obj_get(mn); if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner);
+        Obj *t = obj_get(jb_in(mn));   /* (0.10.2) id 는 jb_in 으로 (OIDX 는 같은 포인터로 찾음) — setMesh · setCube 등 직접 만든 모델도 본으로 */
+        if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner);
         S->tmpl = NULL; S->builtin = 0; S->base[0] = S->base[1] = S->base[2] = 1;
         if (t && t->kind == OK_M3D && t->m3 && t->m3->model && !t->ter && !t->gas && t->m3->model->nv) { S->md = t->m3->model; S->tmpl = t->id; S->base[0] = t->scale[0]; S->base[1] = t->scale[1]; S->base[2] = t->m3->sz; }
         else if ((S->md = m3_builtin(mn))) S->builtin = 1;

@@ -1,5 +1,6 @@
 0.10.2
 追加
+- 短縮形: 10 文字以上の命令は最初の単語 (set · get · is · add …) + 残りの頭文字でも書けます — oje.setOC = setObjColor · opx.setBM = setBlendMode · 長い名前もそのまま (EXE · HTML · Lite)
 - 色補正 (DisPlayer · obJector): setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#色, 強さ) · setVignette(強さ, 開始) · resetColor — dis. は 2D 画面、oje. は 3D 画面に適用 (GPU · HTML · 標準描画)
 - 合成方式 (optix): opx.setBlendMode(n, "id") — 0 通常 · 1 加算 · 2 乗算 · 3 スクリーン · 4 オーバーレイ · 5 減算 · 6 色のみ · 7 明るさのみ · id が空なら全体
 - 光の効果 (optix): opx.setBloom(bit) ブルーム · opx.setAO(bit) アンビエントオクルージョン · opx.setShadow(bit) 太陽のシャドウマップ (GPU 描画 · ブルームは HTML でも)

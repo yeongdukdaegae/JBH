@@ -85,6 +85,7 @@
 //   return()              回到迴圈開頭 — 回到最內層 loop 的條件檢查
 //                         (在 loop 之外的 if 中則回到該條件陳述式的開頭 (條件檢查))
 //   returnVal(值)         在回傳值的函式中回傳該值並退出 (參見下面的函式庫)
+//   簡寫 (0.10.2): 10 個字母以上的命令也可寫成第一個單字 + 其餘單字的首字母 — oje.setOC = oje.setObjColor · opx.setBM = opx.setBlendMode · jaw.setMC = jaw.setMaxCore (長名稱照常可用 · 表: tools/abbr.json)
 //
 // ── 語法 ───────────────────────────────
 //   var 型別 call 名稱;          型別: int float string bit  (matrix · list 見下文) · double = 與 float 相同

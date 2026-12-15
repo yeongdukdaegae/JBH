@@ -657,7 +657,9 @@ static int gfxCallInner(Node *c, Env *env) {
         keepRel(old, no); camName(id, c); obj_set(no); redraw(); if (!old) born(no, c); return S_OK;
     }
     if (IS("setObjAlpha")) {
-        Obj *o = objOf(idArg(c, 0, env), c); double av = floor(numArg(c->args.v[1], env) + 0.5); if (!isfinite(av)) av = 0;
+        Obj *o = objOf(idArg(c, 0, env), c); double av0 = numArg(c->args.v[1], env);
+        if (c->args.v[1]->ty == TY_FLOAT && !c->args.v[1]->anyInt) av0 *= 255;   /* (0.10.2) 소수 = 0 ~ 1 (0.5 = 반투명) · 정수 = 0 ~ 255 (예전 그대로) */
+        double av = floor(av0 + 0.5); if (!isfinite(av)) av = 0;
         int a = av < 0 ? 0 : av > 255 ? 255 : (int)av; double ms = tweenMs(c, env);
         if (ms > 0) { double to[1] = {a}; return tween(o, 2, to, 1, ms, env, c); }
         if ((o->alpha < 0 ? 255 : o->alpha) != a) { o->alpha = a; redraw(); }

@@ -85,6 +85,7 @@
 //   return()              back to the loop's start — the innermost loop's condition check
 //                         (inside an if outside any loop: back to that if's condition)
 //   returnVal(value)         in a value-returning function: return that value and leave (see Libraries)
+//   Shorthand (0.10.2): commands of 10+ letters can also be written as the first word + initials of the rest — oje.setOC = oje.setObjColor · opx.setBM = opx.setBlendMode · jaw.setMC = jaw.setMaxCore (long names still work · table: tools/abbr.json)
 //
 // ── Syntax ─────────────────────────────
 //   var type call name;          types: int float string bit  (matrix · list below) · double = same as float

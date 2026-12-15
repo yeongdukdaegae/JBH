@@ -283,6 +283,11 @@ argCheck:;
 #define IS(mod, nm) (T_ == (mod) && !strcmp(c->name, nm))
     if (IS(M_JAW, "setVarHouse") && c->args.n == 1) { int t = ex(c->args.v[0], sc, ns); if (t != TY_ANY && t != TY_DATA) E(c->args.v[0], "setVarHouse 에는 공유 버퍼 (var data call 이름 = jaw.share(바이트 수);) 를 넣습니다 — 받은 형식: %s", tyTxt(t, c->args.v[0])); }
     if (IS(M_JAW, "extends") && !c->extOk) E(c, "jaw.extends(\"부모.jb\"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다");
+    if (IS(M_JAW, "__leave")) {   /* (0.10.2) returnVal(); — 값 없는 함수를 중간에 끝냄 */
+        if (!curFn) E(c, "returnVal(); 은 함수(func 이름(...) { }) 안에서 그 함수를 끝낼 때 씁니다 — run{ } 하나를 끝내려면 jaw.terminateThis();");
+        if (curFn->retTy) E(c, "값을 돌려주는 함수는 returnVal(값); 으로 끝냅니다");
+        return;
+    }
     if (IS(M_JAW, "return") && c->args.n == 1) {
         if (!curFn) E(c, "returnVal(값) 은 값을 돌려주는 함수(func 형식 이름(...) { }) 안에서만 씁니다");
         if (!curFn->retTy && !*curFn->name) E(c, "이 익명 함수는 값을 돌려주지 않습니다 — func(…) 형식 { } 처럼 ) 뒤에 돌려줄 형식을 쓰세요");
@@ -587,8 +592,10 @@ argCheck:;
         if (!tg) E(c, "%s() 는 반복문(loop)이나 조건문(if) 안에서만 쓸 수 있습니다", c->name);
         c->jump = tg; c->jumpIsBreak = !strcmp(c->name, "break"); if (tg->k == N_IF) tg->jumpTarget = 1;
     }
-    if (IS(M_DIS, "setObjAlpha") && c->args.v[1]->k == N_NUM && (c->args.v[1]->num < 0 || c->args.v[1]->num > 255))
-        E(c->args.v[1], "투명도는 0 (안 보임) ~ 255 (불투명) 입니다 (받은 값: %s)", c->args.v[1]->raw);
+    if (IS(M_DIS, "setObjAlpha") && c->args.v[1]->k == N_NUM && c->args.v[1]->ty == TY_FLOAT && (c->args.v[1]->num < 0 || c->args.v[1]->num > 1))
+        E(c->args.v[1], "투명도는 소수면 0 (안 보임) ~ 1 (불투명), 정수면 0 ~ 255 입니다 (받은 값: %s)", c->args.v[1]->raw);
+    if (IS(M_DIS, "setObjAlpha") && c->args.v[1]->k == N_NUM && c->args.v[1]->ty != TY_FLOAT && (c->args.v[1]->num < 0 || c->args.v[1]->num > 255))
+        E(c->args.v[1], "투명도는 0 (안 보임) ~ 255 (불투명) 입니다 · 소수로 쓰면 0 ~ 1 (받은 값: %s)", c->args.v[1]->raw);
     if (IS(M_DIS, "setObjCyl") && c->args.v[2]->k == N_NUM && c->args.v[2]->num < 0)
         E(c->args.v[2], "반지름은 0 이상이어야 합니다 (받은 값: %s)", c->args.v[2]->raw);
     if (IS(M_DIS, "tagObj") && c->args.v[1]->k == N_STR && (!*c->args.v[1]->str || strchr(c->args.v[1]->str, '<') || strchr(c->args.v[1]->str, '>')))

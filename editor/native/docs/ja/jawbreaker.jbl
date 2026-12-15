@@ -85,6 +85,7 @@
 //   return()              ループの先頭へ — 一番内側の loop の条件判定に戻る
 //                         (loop の外の if の中なら、その条件文の先頭 (条件判定) へ)
 //   returnVal(値)         値を返す関数でその値を返して抜ける (下のライブラリを参照)
+//   短縮形 (0.10.2): 10 文字以上の命令は最初の単語 + 残りの単語の頭文字でも書けます — oje.setOC = oje.setObjColor · opx.setBM = opx.setBlendMode · jaw.setMC = jaw.setMaxCore (長い名前もそのまま使えます · 表: tools/abbr.json)
 //
 // ── 文法 ───────────────────────────────
 //   var 型 call 名前;            型: int float string bit  (matrix · list は下) · double = float と同じ

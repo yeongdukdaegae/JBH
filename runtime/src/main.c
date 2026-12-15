@@ -242,6 +242,7 @@ static void readJbs(const char *pickMain) {
     const char *src = proj_text(jbs);
     int ver = -1, ln = 0;
     const char *p = src;
+    if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;   /* (0.10.2) BOM 있는 UTF-8 (메모장 · PowerShell 이 붙임) */
     while (*p) {
         const char *e = strchr(p, '\n'); if (!e) e = p + strlen(p);
         ln++;
