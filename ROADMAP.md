@@ -14,6 +14,8 @@
 
 ### 세부 계획 (진행 중 · 바뀔 수 있음)
 
+0.x.y 패치는 다음 판 (0.x+1.0) 의 하위 기능입니다. 예: 0.10.2 의 기능은 0.11 에 포함됩니다.
+
 | 버전 | 들어갈 기능 |
 |---|---|
 | 0.10.2 | 셰이더, 장면 편집기, 레코딩 (뮤직비디오 등 영상 렌더링) |
@@ -31,6 +33,8 @@
 | 0.12 | Smart Automated | Machine learning, math & science simulation functions |
 
 ### Detailed plan (in progress, subject to change)
+
+0.x.y patches are sub-features of the next version (0.x+1.0). For example, 0.10.2 features are part of 0.11.
 
 | Version | Features |
 |---|---|
