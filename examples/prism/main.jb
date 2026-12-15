@@ -1,0 +1,81 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use optix call opx;
+Use GLManager call glm;
+// 프리즘 방 — 굴절률이 다른 투명 물체 셋 (물 1.33 · 유리 1.5 · 다이아몬드 2.42) 뒤로 줄무늬 벽이 휘어 보임
+// 가운데 빛 구슬이 둘레를 비추고 (opx.setObjGlow), 위에서 원뿔 불꽃 (opx.setSpark 방향 · 각도) 이 내리쬐며
+// 불티 (oje.setParticle) 는 바닥 · 받침에 튕김
+// 끌기 = 돌려 보기 · Space = 불꽃 · G = 굴절 켜기/끄기 (opx.setRefraction) · L = 사실적 빛 (opx.setShader)
+
+func stripe(int i){
+    string c = "#e9e4d8";
+    if [i % 2 == 1]{ c = "#2b3140"; }
+    oje.setCube([-1.6 + i * 0.2, 0.9, -1.1], [0.2, 1.8, 0.04], "st" + i, c);
+}
+func glass(string id, float x, float ior, string col, int alpha){
+    oje.setSphere([x, 0.42, 0], [0.5, 0.5, 0.5], id, col);
+    oje.setObjAlpha(id, alpha);
+    opx.setRealTransp(id, true);
+    opx.setObjRefract(id, ior);
+    oje.setCube([x, 0.08, 0], [0.34, 0.16, 0.34], id + "_base", "#3b3d45");
+    jook.setPolygon(id + "_base", "hull");
+}
+
+run{
+    oje.setDisplay();
+    glm.setGL();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#0f1115");
+    jaw.setFps(240);
+    oje.setLight([-0.3, 1, 0.6], 0.5);
+    oje.setAmbient(0.3);
+    opx.setPixeLight(true);
+
+    oje.setCube([0, -0.05, 0], [4, 0.1, 3], "floor", "#24262c");
+    jook.setPolygon("floor", "hull");
+    int i = 0;
+    loop [for (17)]{ stripe(i); i = i + 1; }
+
+    glass("water", -0.9, 1.33, "#cfe8ff", 40);
+    glass("crown", 0, 1.5, "#ffffff", 30);
+    glass("diamond", 0.9, 2.42, "#f4f7ff", 20);
+
+    oje.setSphere([0, 0.95, 0.55], [0.1, 0.1, 0.1], "orb", "#ffb347");
+    opx.setObjGlow("orb", 0.6, true);
+
+    oje.setCamera([0, 0.75, 2.4], [0, 0.45, 0]);
+    oje.orbitDrag(1);
+    oje.setText([0, 0], "끌기 = 돌려 보기 · Space = 불꽃 · G = 굴절 · L = 사실적 빛", "help", 15, false, "#c9d1dc");
+    oje.setTextNudge("help", "top left");
+    oje.setObjPos("help", [-oje.displayX / 2 + 14, oje.displayY / 2 - 12]);
+    oje.setText([0, 0], "", "state", 15, false, "#9fe0a0");
+    oje.setTextNudge("state", "top right");
+    oje.setObjPos("state", [oje.displayX / 2 - 14, oje.displayY / 2 - 12]);
+
+    bit refr = true;
+    bit shade = true;
+    float last = jaw.nowTime;
+    float fpsT = last;
+    int frames = 0;
+    loop{
+        float t = jaw.nowTime;
+        frames = frames + 1;
+        oje.setModelPos("orb", [0.7 * sin(t * 0.8), 0.95, 0.55 + 0.15 * cos(t * 0.8)]);
+        if [jaw.isKeyInput("space")] or [t - last > 2.5]{
+            last = t;
+            opx.setSpark([0, 1.25, 0], [0, -1, 0], 40, "#fff0c8", 0.08, 0.9, 40, 400);
+            oje.setParticle([0, 1.2, 0], "", [0.01, 0.01, 0.01], true, true, 60, 1.4, "#ffd080");
+            jaw.wait(120);
+        }
+        if [jaw.isKeyInput("g")]{ refr = !refr; opx.setRefraction(refr, ""); jaw.wait(200); }
+        if [jaw.isKeyInput("l")]{ shade = !shade; opx.setShader(shade); jaw.wait(200); }
+        if [t - fpsT >= 1.0]{
+            obj.state.Text = "FPS " + round(frames / (t - fpsT)) + " · 굴절 " + refr + " · 사실적 빛 " + opx.isShader;
+            frames = 0;
+            fpsT = t;
+        }
+        oje.waitF(1);
+    }
+}

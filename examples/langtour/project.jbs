@@ -1,0 +1,3 @@
+jbs 1
+name = LangTour
+main = main.jb
