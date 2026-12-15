@@ -1,5 +1,7 @@
 0.10.2
 추가
+- 색 보정 (DisPlayer · obJector): setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#색, 세기) · setVignette(세기, 시작) · resetColor — dis. 는 2D 화면, oje. 는 3D 화면에 적용 (GPU · HTML · 기본 그리기)
+- 섞기 방식 (optix): opx.setBlendMode(n, "id") — 0 보통 · 1 더하기 · 2 곱하기 · 3 스크린 · 4 오버레이 · 5 빼기 · 6 색만 · 7 밝기만 · id 를 비우면 전체
 - 빛 효과 (optix): opx.setBloom(bit) 블룸 · opx.setAO(bit) 둘레 가림 · opx.setShadow(bit) 해 그림자 지도 (GPU 그리기 · 블룸은 HTML 도)
 - 하늘 · 시간대 (Terra): tra.setSun(각도, 반지름, 세기, "그림") · tra.setMoon(…) — 하늘색 · 노을 · 밤 별 · 해/달 쪽 빛 · 안개색이 각도를 따름 · 값 없이 부르면 없앰
 - Recorder (Emulator 하위 공식 플러그인): 도구 막대 ⏺ → 매크로 · 해상도 · 화질 · fps · 저장 위치를 고르고 「● 녹화」 — 화면에 보이지 않게 게임 시계로 프레임마다 정확히 녹화 · 「■ 중지」까지 · Windows = MP4 (H.264) · 리눅스 = AVI (MJPEG) · 소리 없음 · 설정은 프로젝트/emulator/recorder.json

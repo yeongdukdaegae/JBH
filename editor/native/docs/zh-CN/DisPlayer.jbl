@@ -17,6 +17,10 @@
 //   dis.setVsync(bit); 开 · 关屏幕刷新同步 (vsync) (默认 true · false = 按 jaw.setFps 绘制 · HTML 保持浏览器刷新率) · oje.setVsync 相同
 //   dis.setParticle([x, y], "纹理 id", [大小 x, 大小 y], 重力 bit, 碰撞体 bit, 数量, 力, "#颜色");   一次撒出粒子 (火花 · 灰尘 · 蒸汽) — 按力向四面飞出 · 0.8 ~ 1.4 秒后消失 (纹理 "" = 圆点 · 纹理 id = 用 mag.setasTexture 做的) · 碰撞体 bit = 开启时碰撞并弹开 (2D = colliders · 3D = jook 物体 · 地形)
 //   dis.setFullscreen(bit); 开 · 关全屏（无边框全屏 · 默认 false · 与启动时的 --fullscreen 相同 · HTML 仅在按键 · 点击后浏览器才允许）· oje.setFullscreen 相同
+//   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 颜色校正 — 亮度 · 对比度 · 饱和度 (1 = 不变 · 0 ~ 4 · 饱和度 0 = 黑白)
+//   dis.setWarmth(0.5); 色温 (−1 偏冷 ~ 1 偏暖 · 0 = 不变) · dis.setGamma(1.2); 伽马 (0.2 ~ 5 · 1 = 不变)
+//   dis.setTint("#ff8040", 0.3); 叠加颜色 (颜色 · 强度 0 ~ 1) · dis.setVignette(0.6, 0.5); 边缘变暗 (强度 0 ~ 1 · 起始距离 0 = 中心 ~ 1 = 角落)
+//   dis.resetColor(); 关闭全部颜色校正 — dis. 作用到 2D 对象 (UI 不变) · oje. 只作用于 3D 场景 (上面的 2D · UI 不变) · 没有 GPU (glm.setGL · HTML) 时用 CPU 处理 (较慢)
 //   dis.setFont("路径.ttf");      更改文本对象 (dis.setText) 的字体 — 所有文字都换成新字体 (仅限 .ttf)
 //                                · 字体通过打开 · 拖放放入项目 (在文件列表中点击可预览)
 //                                · 使用 Magellan 时也可以用 mag.importFile("fonts/a.ttf") save as ("a"); 起的名称: dis.setFont("a");

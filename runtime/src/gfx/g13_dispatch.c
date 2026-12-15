@@ -263,8 +263,27 @@ static void sceneKind(Node *c, int want) {
         sceneNm(), k == 4 ? "2D (DisPlayer)" : "3D (obJector)", c->lib ? c->lib : "", c->name, want == 4 ? "2D" : "3D");
     if (!k) { *f |= (unsigned char)want; if (want == 8) anyOje = 1; }
 }
+ColGrade CGR[2] = {{0, 1, 1, 1, 0, 1, {1, 1, 1}, 0, 0, 0.75f}, {0, 1, 1, 1, 0, 1, {1, 1, 1}, 0, 0, 0.75f}};
+static int cgName(const char *n) { return !strcmp(n, "setBright") || !strcmp(n, "setContrast") || !strcmp(n, "setSaturation") || !strcmp(n, "setWarmth") || !strcmp(n, "setGamma") || !strcmp(n, "setTint") || !strcmp(n, "setVignette") || !strcmp(n, "resetColor"); }
+static int cgCmd(Node *c, Env *env, int k) {   /* (0.10.2) 색 보정 — dis. = 2D 판 (UI 는 그대로) · oje. = 3D 장면 */
+    const char *n = c->name; ColGrade *G = &CGR[k];
+#define CGV(i, lo, hi, what) ({ double v_ = evn(c->args.v[i], env); if (!(v_ >= lo && v_ <= hi)) RT(c->args.v[i], "%s 은(는) %g ~ %g 입니다 (지금 %g)", what, (double)(lo), (double)(hi), v_); (float)v_; })
+    if (IS("resetColor")) { ColGrade d = {0, 1, 1, 1, 0, 1, {1, 1, 1}, 0, 0, 0.75f}; *G = d; }
+    else if (IS("setBright")) G->b = CGV(0, 0, 4, "밝기");
+    else if (IS("setContrast")) G->c = CGV(0, 0, 4, "대비");
+    else if (IS("setSaturation")) G->s = CGV(0, 0, 4, "채도");
+    else if (IS("setWarmth")) G->w = CGV(0, -1, 1, "색온도");
+    else if (IS("setGamma")) G->g = CGV(0, 0.2, 5, "감마");
+    else if (IS("setTint")) { char *h = strArg(c->args.v[0], env); if (!jb_hex_ok(h)) RT(c, "색은 헥스코드여야 합니다 (예: \"#ffcc88\") — 받은 값: \"%s\"", h);
+        double rgb[3]; hexRgb(h, rgb); free(h); for (int q = 0; q < 3; q++) G->t[q] = (float)(rgb[q] / 255); G->tk = CGV(1, 0, 1, "색 입히기 세기"); }
+    else if (IS("setVignette")) { G->vk = CGV(0, 0, 1, "가장자리 어둡게 세기"); G->vr = CGV(1, 0, 1.5, "가장자리 시작 거리"); }
+#undef CGV
+    G->on = G->b != 1 || G->c != 1 || G->s != 1 || G->w != 0 || G->g != 1 || G->tk > 0 || G->vk > 0;
+    redraw(); return S_OK;
+}
 static int gfxCallInner(Node *c, Env *env) {
     const char *n = c->name; int T_ = c->target;
+    if (T_ == M_DIS && cgName(n)) return cgCmd(c, env, c->oje ? 1 : 0);
     if (!(IS("nudgeObj") || IS("moveObj") || IS("setModelPos") || IS("moveModel") || IS("moveEase") || IS("setObjPos") || IS("setObjScale") || IS("setRotation") || IS("rotateObj") || IS("setCamera") || IS("lookAt") || IS("setFov") || IS("setText") || IS("setTextNudge") || IS("waitF")))
         OBJ_GEN++;   /* (0.10.1) 자리 · 각도 · 시점 · 글자만 바꾸는 명령은 목록 (그리기 · 몸 후보) 을 그대로 둠 — 새 오브젝트는 obj_set, 지우기는 bury 가 따로 올림 */
     {   /* 장면 종류 검사 (정해진 뒤에만 · 정하는 것은 setDisplay · setupObject) */

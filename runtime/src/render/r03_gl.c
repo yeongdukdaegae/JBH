@@ -86,7 +86,8 @@ static struct {
     PFNGLENABLEVERTEXATTRIBARRAYPROC EnableVertexAttribArray; PFNGLDISABLEVERTEXATTRIBARRAYPROC DisableVertexAttribArray; PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer;
     void (APIENTRY *VertexAttribDivisor)(GLuint, GLuint); void (APIENTRY *DrawArraysInstanced)(GLenum, GLint, GLsizei, GLsizei);   /* (0.10.1) 없을 수 있음 (그러면 하나씩) */
 } G;
-static GLint glUrtm, glUrtd, glUrtv; static GLuint glProg, glProg2, glVbo; static float glAniso; static GLint glUdf, glUtz, glUvp, glUpj, glUtex, glUts, glUwn, glUwu, glUeye, glUwb, glUwl, glUwc;
+static GLint glUrtm, glUrtd, glUrtv; static GLuint glProg, glProg2, glVbo; static float glAniso; static GLint glUbm, glUbd, glUbv; static GLuint bmT; static int bmW, bmH; static void (APIENTRY *glBlendEq)(GLenum);
+static GLint glUdf, glUtz, glUvp, glUpj, glUtex, glUts, glUwn, glUwu, glUeye, glUwb, glUwl, glUwc;
 #define GLA_P 1   /* 1 · 6 · 7: NVIDIA 호환 프로파일에서 고정 기능 배열 (0 꼭짓점 · 3 색 · 8 텍스쳐) 과 겹치지 않는 번호 */
 #define GLA_C 6
 #define GLA_T 7
@@ -116,6 +117,11 @@ static int glInit(void) {
         "varying vec3 vN; varying vec4 vB; varying vec4 vK; varying float vPx; uniform vec3 uLt; uniform float uAmb; uniform int uLn; uniform vec4 uLp[16], uLc[16], uLd[16]; uniform vec4 uMt; uniform vec3 uMk, uMg; uniform int uLon; uniform vec4 uLo[16], uLoC[16];\n";
     static const char *FS =
         "uniform sampler2D uS; uniform int uTex; uniform vec2 uTs, uTz; uniform float uDf; vec4 C0;\n"
+        "uniform int uBm; uniform sampler2D uBd; uniform vec2 uBv;\n"   /* (0.10.2) 섞기 방식 (opx.setBlendMode) · uBd = 그리기 전 화면 (오버레이 · 색만 · 밝기만) */
+        "vec4 bmo(vec4 c) { if (uBm <= 0) return c; if (uBm == 1 || uBm == 3 || uBm == 5) return vec4(c.rgb * c.a, c.a); if (uBm == 2) return vec4(mix(vec3(1.0), c.rgb, c.a), 1.0);\n"
+        "  vec3 d = texture2D(uBd, gl_FragCoord.xy / uBv).rgb, s = c.rgb, r; vec3 Y = vec3(0.299, 0.587, 0.114); float ld = dot(d, Y), ls = dot(s, Y);\n"
+        "  if (uBm == 4) r = mix(2.0 * d * s, 1.0 - 2.0 * (1.0 - d) * (1.0 - s), step(0.5, d)); else if (uBm == 6) r = s + (ld - ls); else r = d + (ls - ld);\n"
+        "  return vec4(clamp(r, 0.0, 1.0), c.a); }\n"
         "uniform int uWn, uWu; uniform vec3 uEye; uniform vec4 uWb[4]; uniform vec4 uWl[4]; uniform vec3 uWc[4];\n"
         "float wat(out vec3 wc) { wc = vec3(0.0); if (uWn == 0) return 0.0; vec3 d = vW - uEye; float dist = length(d), L = 0.0, lv = 0.0, ka = 0.0; int j = uWu;\n"
         "  if (j < 0) for (int k = 0; k < 4; k++) if (j < 0 && k < uWn && vW.x >= uWb[k].x && vW.x <= uWb[k].y && vW.z >= uWb[k].z && vW.z <= uWb[k].w && vW.y < uWl[k].x) j = k;\n"
@@ -125,7 +131,7 @@ static int glInit(void) {
         "  else { float dy = vW.y - uEye.y; L = (vW.y < lv || dy <= 0.661 * dist) ? dist : dist * (lv - uEye.y) / dy; }\n"
         "  return 1.0 - exp(-ka * clamp(L, 0.0, dist)); }\n"
         "void shade() { float df_ = uDf + vDf; if (df_ != 0.0) { float dh = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (df_ > 0.0 ? dh >= df_ : dh < -df_) discard; }\n"
-        "  vec4 c = C0; if (uTex >= 1) c *= uTex == 2 ? texture2D(uS, vT * uTs, 0.75) : texture2D(uS, vT * uTs); if (uTex == 2) { vec2 g = vT * uTs * uTz; float md = max(dot(dFdx(g), dFdx(g)), dot(dFdy(g), dFdy(g))), lod = max(0.0, 0.5 * log2(max(md, 1e-8)) + 0.75); c.a *= 1.0 + lod * 0.25; if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; vec3 wc; float w = wat(wc); if (uWu >= 0) c.rgb = mix(mix(c.rgb, vF.rgb, vF.a), wc, w); else c.rgb = mix(mix(c.rgb, wc, w), vF.rgb, vF.a); gl_FragColor = c; }\n";
+        "  vec4 c = C0; if (uTex >= 1) c *= uTex == 2 ? texture2D(uS, vT * uTs, 0.75) : texture2D(uS, vT * uTs); if (uTex == 2) { vec2 g = vT * uTs * uTz; float md = max(dot(dFdx(g), dFdx(g)), dot(dFdy(g), dFdy(g))), lod = max(0.0, 0.5 * log2(max(md, 1e-8)) + 0.75); c.a *= 1.0 + lod * 0.25; if (c.a < 0.5) discard; c.a = 1.0; } if (c.a < 0.004) discard; vec3 wc; float w = wat(wc); if (uWu >= 0) c.rgb = mix(mix(c.rgb, vF.rgb, vF.a), wc, w); else c.rgb = mix(mix(c.rgb, wc, w), vF.rgb, vF.a); gl_FragColor = bmo(c); }\n";
     static const char *FSM1 = "uniform int uRtM; uniform sampler2D uRtD; uniform vec2 uRtV;\nvoid main() { if (uRtM > 0) { float zf = texture2D(uRtD, gl_FragCoord.xy / uRtV).b; bool f = zf > 0.0 && 1.0 / gl_FragCoord.w < zf * 0.9999; if ((uRtM == 1 && f) || (uRtM == 2 && !f)) discard; } C0 = vC; shade(); }\n";
     /* (0.10.1) 붙박이 지형: 조각 꼭짓점 (세계 자리 · 빛 · 먼 풀밭색) 은 GPU 에 한 번 올려 두고 카메라만 넘김 — 안개 · 먼 풀밭은 픽셀마다 (projPush 와 같은 식) */
     static const char *FSM2 =
@@ -195,6 +201,7 @@ static int glInit(void) {
         G.LinkProgram(glProg2); GLint ok2 = 0; G.GetProgramiv(glProg2, GL_LINK_STATUS, &ok2); if (!ok2) glProg2 = 0;
         else { GLint pv2; G.GetIntegerv(GL_CURRENT_PROGRAM, &pv2); G.UseProgram(glProg2); G.Uniform1i(G.GetUniformLocation(glProg2, "uS"), 0); G.UseProgram((GLuint)pv2); } } }
     free(fs1); free(fs2);
+    glUbm = G.GetUniformLocation(glProg, "uBm"); glUbd = G.GetUniformLocation(glProg, "uBd"); glUbv = G.GetUniformLocation(glProg, "uBv"); *(void **)&glBlendEq = SDL_GL_GetProcAddress("glBlendEquation");
     glUdf = G.GetUniformLocation(glProg, "uDf"); glUvp = G.GetUniformLocation(glProg, "uVp"); glUpj = G.GetUniformLocation(glProg, "uPj"); glUtex = G.GetUniformLocation(glProg, "uTex"); glUts = G.GetUniformLocation(glProg, "uTs"); glUtz = G.GetUniformLocation(glProg, "uTz"); glUwn = G.GetUniformLocation(glProg, "uWn"); glUwu = G.GetUniformLocation(glProg, "uWu"); glUeye = G.GetUniformLocation(glProg, "uEye"); glUwb = G.GetUniformLocation(glProg, "uWb"); glUwl = G.GetUniformLocation(glProg, "uWl"); glUwc = G.GetUniformLocation(glProg, "uWc");
     glUrtm = G.GetUniformLocation(glProg, "uRtM"); glUrtd = G.GetUniformLocation(glProg, "uRtD"); glUrtv = G.GetUniformLocation(glProg, "uRtV");
     GLint pv; G.GetIntegerv(GL_CURRENT_PROGRAM, &pv); G.UseProgram(glProg); G.Uniform1i(G.GetUniformLocation(glProg, "uS"), 0); G.Uniform1i(glUrtd, 3); G.Uniform1i(glUrtm, 0); G.UseProgram((GLuint)pv);
@@ -711,6 +718,59 @@ static void shGL(int w, int h, double n, double f) {
     G.Enable(GL_DEPTH_TEST); if (sc) G.Enable(GL_SCISSOR_TEST);
     G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 }
+#ifndef JB_WASM
+/* (0.10.2) 색 보정 (dis. · oje. setBright · setContrast · setSaturation · setWarmth · setGamma · setTint · setVignette) — 화면을 베껴 한 번에 고쳐 그림 */
+static GLuint cgP, cgT; static int cgW, cgH, cgOK = -1;
+static int cgGL(const ColGrade *C) {
+    if (cgOK == 0) return 0;
+    if (cgOK < 0) { cgOK = 0; if (!rtGLInit()) return 0;
+        static const char *VSQ = "#version 120\nattribute vec2 aQ; void main() { gl_Position = vec4(aQ, 0.0, 1.0); }\n";
+        static const char *F = "#version 120\nuniform sampler2D uS; uniform vec4 uVp, uA, uB; uniform vec3 uT;\n"
+            "void main() { vec2 uv = (gl_FragCoord.xy - uVp.xy) / uVp.zw; vec3 c = texture2D(uS, uv).rgb * uA.x; c = (c - 0.5) * uA.y + 0.5;\n"
+            "  float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, uA.z); c *= vec3(1.0 + 0.2 * uA.w, 1.0 + 0.03 * uA.w, 1.0 - 0.2 * uA.w);\n"
+            "  c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / uB.x)); c = mix(c, c * uT, uB.y); float d = length(uv - 0.5) * 1.41421; c *= 1.0 - uB.z * smoothstep(uB.w, uB.w + 0.6, d);\n"
+            "  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }\n";
+        cgP = rtProg(VSQ, F, 1); if (!cgP) return 0; GX.GenTextures(1, &cgT); cgOK = 1; }
+    SDL_RenderFlush(ren);
+    GLint vp[4], prog, ab, tb, at; G.GetIntegerv(GL_VIEWPORT, vp); if (vp[2] < 1 || vp[3] < 1) return 0;
+    G.GetIntegerv(GL_CURRENT_PROGRAM, &prog); G.GetIntegerv(GL_ARRAY_BUFFER_BINDING, &ab); G.GetIntegerv(GL_ACTIVE_TEXTURE, &at);
+    GLboolean bl = G.IsEnabled(GL_BLEND), dt = G.IsEnabled(GL_DEPTH_TEST), sc = G.IsEnabled(GL_SCISSOR_TEST);
+    G.ActiveTexture(GL_TEXTURE0); G.GetIntegerv(GL_TEXTURE_BINDING_2D, &tb);
+    G.BindTexture(GL_TEXTURE_2D, cgT);
+    if (cgW != vp[2] || cgH != vp[3]) { G.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, vp[2], vp[3], 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); cgW = vp[2]; cgH = vp[3]; }
+    GX.CopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, vp[0], vp[1], vp[2], vp[3]);
+    G.Disable(GL_BLEND); G.Disable(GL_DEPTH_TEST); G.Disable(GL_SCISSOR_TEST);
+    G.UseProgram(cgP); G.Uniform1i(G.GetUniformLocation(cgP, "uS"), 0); G.Uniform4f(G.GetUniformLocation(cgP, "uVp"), (float)vp[0], (float)vp[1], (float)vp[2], (float)vp[3]);
+    G.Uniform4f(G.GetUniformLocation(cgP, "uA"), C->b, C->c, C->s, C->w); G.Uniform4f(G.GetUniformLocation(cgP, "uB"), C->g, C->tk, C->vk, C->vr); G.Uniform3f(G.GetUniformLocation(cgP, "uT"), C->t[0], C->t[1], C->t[2]);
+    G.BindBuffer(GL_ARRAY_BUFFER, rtQb); G.EnableVertexAttribArray(1); G.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8, (void *)0);
+    G.DrawArrays(GL_TRIANGLES, 0, 3); G.DisableVertexAttribArray(1);
+    G.BindTexture(GL_TEXTURE_2D, (GLuint)tb); G.ActiveTexture((GLenum)at); G.BindBuffer(GL_ARRAY_BUFFER, (GLuint)ab); G.UseProgram((GLuint)prog);
+    if (bl) G.Enable(GL_BLEND); if (dt) G.Enable(GL_DEPTH_TEST); if (sc) G.Enable(GL_SCISSOR_TEST);
+    return 1;
+}
+#endif
+/* (0.10.2) 섞기 방식: 1 더하기 · 2 곱하기 · 3 스크린 · 5 빼기 = 고정 섞기 (셰이더가 알파를 미리 곱함) · 4 오버레이 · 6 색만 · 7 밝기만 = 그리기 전 화면을 복사해 셰이더에서 섞음 */
+static int bmSet(int m) {
+    if (m <= 0 || m > 7) { G.Uniform1i(glUbm, 0); return 0; }
+    if (m == 5 && !glBlendEq) m = 1;
+    if ((m == 4 || m >= 6) && !rtGLInit()) m = 0;
+    G.Uniform1i(glUbm, m); if (!m) return 0;
+    if (m == 1) G.BlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE);
+    else if (m == 2) G.BlendFuncSeparate(GL_DST_COLOR, GL_ZERO, GL_ZERO, GL_ONE);
+    else if (m == 3) G.BlendFuncSeparate(GL_ONE_MINUS_DST_COLOR, GL_ONE, GL_ZERO, GL_ONE);
+    else if (m == 5) { glBlendEq(0x800B); G.BlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE); }   /* GL_FUNC_REVERSE_SUBTRACT = 화면 − 색 */
+    else {
+        GLint vp[4]; G.GetIntegerv(GL_VIEWPORT, vp); int w = vp[2], h = vp[3]; if (w < 1 || h < 1) { G.Uniform1i(glUbm, 0); return 0; }
+        if (!bmT) GX.GenTextures(1, &bmT);
+        G.ActiveTexture(GL_TEXTURE0 + 15); G.BindTexture(GL_TEXTURE_2D, bmT);
+        if (bmW != w || bmH != h) { G.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST); bmW = w; bmH = h; }
+        GX.CopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, vp[0], vp[1], w, h); G.ActiveTexture(GL_TEXTURE0);
+        G.Uniform1i(glUbd, 15); G.Uniform2f(glUbv, (float)w, (float)h);
+    }
+    return m;
+}
+static void bmReset(void) { if (glBlendEq) glBlendEq(0x8006); G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); }
 static void glDraw3(void) {
     impFlushGpu();
     static GLV *VB; static int cap; int n3 = nT3B * 3;
@@ -775,9 +835,9 @@ static void glDraw3(void) {
         }
         G.Uniform1i(glUrtm, rtg && !op ? (pass ? 2 : 1) : 0);
         G.Uniform1i(glUtex, t ? (cut ? 2 : 1) : 0); G.Uniform2f(glUts, tw, th); G.Uniform1f(glUdf, T0->df / 16.0f);
-        if (T0->bl) G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);   /* (0.10.2) 더해 섞기 (setObjBlend · 불꽃) */
+        int bm = bmSet(T0->bl);   /* (0.10.2) 섞기 방식 (setBlendMode · setObjBlend · 불꽃 = 더하기) */
         G.DrawArrays(GL_TRIANGLES, i * 3, (j - i) * 3); R3_BAT++;
-        if (T0->bl) G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        if (bm) bmReset();
         if (t) SDL_GL_UnbindTexture(t);
         i = j;
     }
@@ -866,7 +926,7 @@ static void glDraw3(void) {
         int j = i + 1;
         while (j < nT3B) { const Tri3 *T = &T3B[T3O[j]]; if (rtj && T->rt && T->sg >= 0) break; if (T->bl != T0->bl) break; int o2 = T->v[0].color.a == 255 && T->v[1].color.a == 255 && T->v[2].color.a == 255 && T->lay != 0x30000000 && !T->bl; if (T->t != t || T->lay != L || o2 != op || (o2 && T->fr == 2) != cut || T->gd != T0->gd || T->df != T0->df) break; j++; }
         if (bcap < (nb + 1) * 4) { bcap = (nb + 1) * 4 + 1024; BT = jb_realloc(BT, sizeof(int) * bcap); }
-        int *b = &BT[nb * 4]; b[0] = i * 3; b[1] = (j - i) * 3; b[2] = t ? jbw_tex_id(t) : 0; b[3] = (op ? 1 : 0) | (cut ? 2 : 0) | (T0->gd ? 4 : 0) | (L != lay ? 8 : 0) | (((T0->df + 16) & 31) << 4) | (rtj && !op ? 512 : 0) | (T0->bl ? 2048 : 0); lay = L;
+        int *b = &BT[nb * 4]; b[0] = i * 3; b[1] = (j - i) * 3; b[2] = t ? jbw_tex_id(t) : 0; b[3] = (op ? 1 : 0) | (cut ? 2 : 0) | (T0->gd ? 4 : 0) | (L != lay ? 8 : 0) | (((T0->df + 16) & 31) << 4) | (rtj && !op ? 512 : 0) | ((T0->bl & 7) << 12); lay = L;
         nb++; R3_BAT++; i = j;
     }
     if (nRIT) {   /* 붙박이 지형: [버퍼 · 꼭짓점 수 · 텍스쳐 · 색 rgba · 풀 거리] */

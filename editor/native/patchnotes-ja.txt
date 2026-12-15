@@ -1,5 +1,7 @@
 0.10.2
 追加
+- 色補正 (DisPlayer · obJector): setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#色, 強さ) · setVignette(強さ, 開始) · resetColor — dis. は 2D 画面、oje. は 3D 画面に適用 (GPU · HTML · 標準描画)
+- 合成方式 (optix): opx.setBlendMode(n, "id") — 0 通常 · 1 加算 · 2 乗算 · 3 スクリーン · 4 オーバーレイ · 5 減算 · 6 色のみ · 7 明るさのみ · id が空なら全体
 - 光の効果 (optix): opx.setBloom(bit) ブルーム · opx.setAO(bit) アンビエントオクルージョン · opx.setShadow(bit) 太陽のシャドウマップ (GPU 描画 · ブルームは HTML でも)
 - 空 · 時間帯 (Terra): tra.setSun(角度, 半径, 強さ, "画像") · tra.setMoon(…) — 空の色 · 夕焼け · 夜の星 · 太陽/月からの光 · 霧の色が角度に従う · 値なしで呼ぶと消える
 - Recorder (Emulator の子・公式プラグイン): ツールバー ⏺ → マクロ · 解像度 · 画質 · fps · 保存先を選んで「● 録画」 — 画面に表示せず、ゲーム時計でフレームごとに正確に録画 · 「■ 停止」まで · Windows = MP4 (H.264) · Linux = AVI (MJPEG) · 音声なし · 設定は プロジェクト/emulator/recorder.json

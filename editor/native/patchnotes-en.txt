@@ -1,5 +1,7 @@
 0.10.2
 Added
+- Colour grading (DisPlayer · obJector): setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#colour, strength) · setVignette(strength, start) · resetColor — dis. applies to the 2D screen, oje. to the 3D screen (GPU · HTML · default drawing)
+- Blend modes (optix): opx.setBlendMode(n, "id") — 0 normal · 1 add · 2 multiply · 3 screen · 4 overlay · 5 subtract · 6 colour only · 7 brightness only · empty id = everything
 - Light effects (optix): opx.setBloom(bit) bloom · opx.setAO(bit) ambient occlusion · opx.setShadow(bit) sun shadow map (GPU drawing · bloom also in HTML)
 - Sky · time of day (Terra): tra.setSun(angle, radius, strength, "image") · tra.setMoon(…) — sky colour · sunset · stars at night · light from the sun/moon · fog colour follow the angle · call with no values to remove
 - Recorder (official Emulator sub-plugin): toolbar ⏺ → choose macro · resolution · quality · fps · save location and "● Record" — records off-screen, frame-exact on the game clock, until "■ Stop" · Windows = MP4 (H.264) · Linux = AVI (MJPEG) · no audio · settings in project/emulator/recorder.json

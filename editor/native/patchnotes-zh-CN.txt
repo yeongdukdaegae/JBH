@@ -1,5 +1,7 @@
 0.10.2
 新增
+- 色彩校正（DisPlayer · obJector）：setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#颜色, 强度) · setVignette(强度, 起点) · resetColor — dis. 作用于 2D 画面，oje. 作用于 3D 画面（GPU · HTML · 默认绘制）
+- 混合方式（optix）：opx.setBlendMode(n, "id") — 0 普通 · 1 相加 · 2 相乘 · 3 滤色 · 4 叠加 · 5 相减 · 6 仅颜色 · 7 仅亮度 · id 为空则全部
 - 光效（optix）：opx.setBloom(bit) 泛光 · opx.setAO(bit) 环境光遮蔽 · opx.setShadow(bit) 太阳阴影贴图（GPU 绘制 · 泛光在 HTML 中也有）
 - 天空 · 时间段（Terra）：tra.setSun(角度, 半径, 强度, "图片") · tra.setMoon(…) — 天空颜色 · 晚霞 · 夜晚星星 · 来自太阳/月亮的光 · 雾色随角度变化 · 不带参数调用即去掉
 - Recorder（Emulator 子插件 · 官方）：工具栏 ⏺ → 选择宏 · 分辨率 · 画质 · fps · 保存位置后「● 录制」— 不在屏幕上显示，按游戏时钟逐帧精确录制 · 直到「■ 停止」· Windows = MP4 (H.264) · Linux = AVI (MJPEG) · 无声音 · 设置保存在 项目/emulator/recorder.json

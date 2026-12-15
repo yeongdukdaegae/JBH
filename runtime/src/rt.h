@@ -159,7 +159,9 @@ void gfx_ptc_collide(int dim, double dt);   /* (0.10.2) setParticle 의 interfer
 extern OpxSpark SPKS[SPARK_MAX]; extern int nSPKS;
 #define OGLOW_MAX 64
 extern char OGLOW_ID[OGLOW_MAX][64]; extern double OGLOW_S[OGLOW_MAX]; extern int nOGLOW;   /* (0.10.2) opx.setObjGlow — 겉면이 빛나고 둘레를 비추는 오브젝트 (세기 = opx.setLight 와 같은 식) */
-extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX, OPX_SHADER, OPX_REFR, OPX_BLOOM, OPX_AO, OPX_SHADOW;
+extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX, OPX_SHADER, OPX_REFR, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_BLEND;
+typedef struct { int on; float b, c, s, w, g, t[3], tk, vk, vr; } ColGrade; extern ColGrade CGR[2];   /* (0.10.2) 색 보정: [0] = dis. (2D 오브젝트 뒤 · UI 앞) · [1] = oje. (3D 뒤) */
+#define M3BM(m) ((m)->blend == 8 ? 0 : (m)->blend ? (m)->blend : OPX_BLEND)   /* (0.10.2) 섞기 방식: blend 0 = 전체 값 따름 · 1–7 = 방식 · 8 = 따로 보통 */
 typedef struct { int on; double ang, rad, str; char tex[256]; } SkyBody; extern SkyBody SKY_SUN, SKY_MOON;   /* (0.10.2) tra.setSun · setMoon (하늘 · 시간대) */ extern double OPX_TR;   /* OPX_SHADER = opx.setShader (사실적 빛 · 기본 1) */   /* (0.10.2) opx.setRealTransRate (1 = 유리처럼 · 0 = 불투명) */
 extern Cave **CAVES; extern int nCAVES; int cave_surf_open(const Terra *T, double x, double z); double cave_surf_val(const Terra *T, double x, double z); double cave_min_cs(const Terra *T);
 Cave *cave_new(const char *id, Terra *T, double cs);

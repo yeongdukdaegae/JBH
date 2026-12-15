@@ -144,6 +144,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "optix 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(OPX_FUNCS, pre, 0)); }
             if (!strcmp(c->name, "setLight") && c->args.n == 5) sp = &OPX_SPOT;
             if (!strcmp(c->name, "setSpark") && c->args.n == 8) sp = &OPX_SPARK8;
+            if ((!strcmp(c->name, "setBlendMode") || !strcmp(c->name, "setBlentMode")) && c->args.n == 1) sp = &OPX_BM1[0];
             if (!strcmp(c->name, "setSpark") && c->args.n != 6 && c->args.n != 8) E(c, "'setSpark' 은(는) 값 6개 ([x, y, z], \"#색\", 반지름, 세기, 켜지는 ms, 꺼지는 ms) 또는 8개 ([x, y, z] 뒤에 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
             if (!strcmp(c->name, "setLight") && c->args.n != 3 && c->args.n != 5) E(c, "'setLight' 은(는) 값 3개 (점광: [x, y, z], 세기, \"#색\") 또는 5개 (방향광: … , 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
             SETSPEC(sp, M_OPX);

@@ -71,7 +71,15 @@ static void dbTri(const DbTri *T, int pass, int ya, int yb) {
             if (T->m) { float t[4]; dbTex(T->m, q0 * T->u[0] + q1 * T->u[1] + q2 * T->u[2], q0 * T->v[0] + q1 * T->v[1] + q2 * T->v[2], t); for (int k = 0; k < 4; k++) c[k] *= t[k]; }
             float a = c[3]; if (a <= 0.002f) continue;
             if (a > 1) a = 1;
-            if (T->bl) { unsigned char *d = (unsigned char *)&cr[x]; for (int k = 0; k < 3; k++) { int v = d[k] + (int)(fminf(1, fmaxf(0, c[k])) * a * 255 + 0.5f); d[k] = (unsigned char)(v > 255 ? 255 : v); } continue; }   /* (0.10.2) 더해 섞기 */
+            if (T->bl) { unsigned char *d = (unsigned char *)&cr[x]; float D[3], S[3], R[3]; for (int k = 0; k < 3; k++) { D[k] = d[k] / 255.0f; S[k] = fminf(1, fmaxf(0, c[k])); }   /* (0.10.2) 섞기 방식 (setBlendMode) — GL 과 같은 식 */
+                float ld = 0.299f * D[0] + 0.587f * D[1] + 0.114f * D[2], ls = 0.299f * S[0] + 0.587f * S[1] + 0.114f * S[2];
+                for (int k = 0; k < 3; k++) { float r;
+                    switch (T->bl) { case 1: r = D[k] + S[k] * a; break; case 2: r = D[k] * (1 - a + S[k] * a); break; case 3: r = D[k] + S[k] * a * (1 - D[k]); break; case 5: r = D[k] - S[k] * a; break;
+                        case 4: r = D[k] < 0.5f ? 2 * D[k] * S[k] : 1 - 2 * (1 - D[k]) * (1 - S[k]); r = D[k] + (fminf(1, fmaxf(0, r)) - D[k]) * a; break;
+                        case 6: r = S[k] + ld - ls; r = D[k] + (fminf(1, fmaxf(0, r)) - D[k]) * a; break;
+                        default: r = D[k] + ls - ld; r = D[k] + (fminf(1, fmaxf(0, r)) - D[k]) * a; break; }
+                    R[k] = r; }
+                for (int k = 0; k < 3; k++) { int v = (int)(fminf(1, fmaxf(0, R[k])) * 255 + 0.5f); d[k] = (unsigned char)v; } continue; }
             dbBlend(&cr[x], c, a);
             if (T->op && a >= 0.5f) zr[x] = w;
         }

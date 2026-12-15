@@ -603,6 +603,12 @@ jobs:
           jdh new project SkyGame && cp tests/fixtures/sky-main.jb SkyGame/main.jb
           (cd SkyGame && timeout 120 jawbreaker . | tee ../sky-out.txt)
           grep -qxF 'sky day' sky-out.txt && grep -qxF 'sky night' sky-out.txt && grep -qxF 'sky ok' sky-out.txt
+      - name: (0.10.2) 색 보정 · 섞기 방식 (setBright … resetColor · opx.setBlendMode)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project ColGame && cp tests/fixtures/color-main.jb ColGame/main.jb
+          (cd ColGame && timeout 120 jawbreaker . | tee ../col-out.txt)
+          grep -qxF 'color set' col-out.txt && grep -qxF 'color ok' col-out.txt
       - name: (0.10.1) Fluwery 유체 투명도 (setClarity · 물 위 · 물속 · 끄기)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

@@ -186,6 +186,14 @@ DisPlayer	waitF	func	(int 幀)	waitF($0);	DisPlayer · 等待 n 個畫面幀 (60
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 開啟鋪滿螢幕的顯示畫面 · (0, 0) = 左下
 DisPlayer	setDisplayColor	func	(string 十六進位制)	setDisplayColor("#$0");	DisPlayer · 設定顯示畫面顏色 (例: "#1e90ff")
 DisPlayer	setVsync	func	(bit 開)	setVsync($0);	DisPlayer · 開 · 關螢幕更新同步 (vsync) (預設開 · 關 = 依 jaw.setFps 繪製 · HTML 由瀏覽器決定)
+DisPlayer	setBright	func	(float)	setBright($0);	DisPlayer · 色彩校正 · 亮度 (1 = 不變)
+DisPlayer	setContrast	func	(float)	setContrast($0);	DisPlayer · 色彩校正 · 對比 (1 = 不變)
+DisPlayer	setSaturation	func	(float)	setSaturation($0);	DisPlayer · 色彩校正 · 飽和度 (1 = 不變 · 0 = 黑白)
+DisPlayer	setWarmth	func	(float)	setWarmth($0);	DisPlayer · 色彩校正 · 色溫 (−1 ~ 1)
+DisPlayer	setGamma	func	(float)	setGamma($0);	DisPlayer · 色彩校正 · 伽瑪 (1 = 不變)
+DisPlayer	setTint	func	(color, float)	setTint("$0", 0.3);	DisPlayer · 色彩校正 · 疊加顏色 (顏色 · 強度)
+DisPlayer	setVignette	func	(float, float)	setVignette($0, 0.5);	DisPlayer · 色彩校正 · 邊緣變暗 (強度 · 起始距離)
+DisPlayer	resetColor	func	()	resetColor();$0	DisPlayer · 色彩校正 · 關閉全部色彩校正
 DisPlayer	setParticle	func	([x, y], string id, [sx, sy], bit 重力, bit 碰撞體, int 數量, float 力, color 顏色)	setParticle([$0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · 撒出粒子 (火花 · 灰塵) — 重力 · 數量 · 力 · 顏色
 DisPlayer	setFullscreen	func	(bit 開)	setFullscreen($0);	DisPlayer · 全螢幕開 · 關（視窗模式在高更新率下可能略低）
 DisPlayer	setFont	func	("路徑.ttf")	setFont("$0");	DisPlayer · 文字物件的字型 (.ttf · 有 Magellan 時也可以寫檔名稱)
@@ -266,6 +274,14 @@ obJector	waitF	func	(int 幀)	waitF($0);	obJector · 等待 n 個畫面幀 (60fp
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 開啟鋪滿螢幕的顯示畫面 · (0, 0) = 左下
 obJector	setDisplayColor	func	(string 十六進位制)	setDisplayColor("#$0");	obJector · 設定顯示畫面顏色 (例: "#1e90ff")
 obJector	setVsync	func	(bit 開)	setVsync($0);	obJector · 開 · 關螢幕更新同步 (vsync) (預設開 · 關 = 依 jaw.setFps 繪製 · HTML 由瀏覽器決定)
+obJector	setBright	func	(float)	setBright($0);	obJector · 色彩校正 · 亮度 (1 = 不變)
+obJector	setContrast	func	(float)	setContrast($0);	obJector · 色彩校正 · 對比 (1 = 不變)
+obJector	setSaturation	func	(float)	setSaturation($0);	obJector · 色彩校正 · 飽和度 (1 = 不變 · 0 = 黑白)
+obJector	setWarmth	func	(float)	setWarmth($0);	obJector · 色彩校正 · 色溫 (−1 ~ 1)
+obJector	setGamma	func	(float)	setGamma($0);	obJector · 色彩校正 · 伽瑪 (1 = 不變)
+obJector	setTint	func	(color, float)	setTint("$0", 0.3);	obJector · 色彩校正 · 疊加顏色 (顏色 · 強度)
+obJector	setVignette	func	(float, float)	setVignette($0, 0.5);	obJector · 色彩校正 · 邊緣變暗 (強度 · 起始距離)
+obJector	resetColor	func	()	resetColor();$0	obJector · 色彩校正 · 關閉全部色彩校正
 obJector	setParticle	func	([x, y, z], string id, [sx, sy, sz], bit 重力, bit 碰撞體, int 數量, float 力, color 顏色)	setParticle([$0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · 撒出粒子 (火花 · 灰塵) — 重力 · 數量 · 力 · 顏色
 obJector	setFullscreen	func	(bit 開)	setFullscreen($0);	obJector · 全螢幕開 · 關（與 dis.setFullscreen 相同）
 obJector	setFont	func	("路徑.ttf")	setFont("$0");	obJector · 文字物件的字型 (.ttf · 有 Magellan 時也可以寫檔名稱)
@@ -586,4 +602,5 @@ optix	isShader	var	bit	isShader	opx · 真實光照已開啟 (bit)
 optix	setObjMetal	builtin	("id", 反射率, 顏色)	setObjMetal("id", 0.9, "#e8b860");	opx · 金屬 (反射率 · 顏色)
 optix	setSpark	builtin	([x,y,z], [方向], 角度, 顏色, 半徑, 強度, 亮起ms, 熄滅ms)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 照亮周圍)
 optix	setObjBlend	builtin	("id", bit)	setObjBlend("id", true);	opx · 顏色疊加混合
+optix	setBlendMode	builtin	(int, string)	setBlendMode($0, "id");	opx · 混合模式 (0 ~ 7 · "" = 全部)
 optix	setObjGlow	builtin	("id", 強度, bit)	setObjGlow("id", 0.6, true);	opx · 把物件變成光源 (-1 ~ 0 = 螢光)

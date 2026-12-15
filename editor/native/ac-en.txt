@@ -186,6 +186,14 @@ DisPlayer	waitF	func	(int frames)	waitF($0);	DisPlayer · wait n display frames 
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · open the full-screen display · (0, 0) = bottom left
 DisPlayer	setDisplayColor	func	(string hex)	setDisplayColor("#$0");	DisPlayer · set the display color (e.g. "#1e90ff")
 DisPlayer	setVsync	func	(bit on)	setVsync($0);	DisPlayer · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
+DisPlayer	setBright	func	(float)	setBright($0);	DisPlayer · colour grading · brightness (1 = unchanged)
+DisPlayer	setContrast	func	(float)	setContrast($0);	DisPlayer · colour grading · contrast (1 = unchanged)
+DisPlayer	setSaturation	func	(float)	setSaturation($0);	DisPlayer · colour grading · saturation (1 = unchanged · 0 = grey)
+DisPlayer	setWarmth	func	(float)	setWarmth($0);	DisPlayer · colour grading · colour temperature (−1 ~ 1)
+DisPlayer	setGamma	func	(float)	setGamma($0);	DisPlayer · colour grading · gamma (1 = unchanged)
+DisPlayer	setTint	func	(color, float)	setTint("$0", 0.3);	DisPlayer · colour grading · colour tint (colour · strength)
+DisPlayer	setVignette	func	(float, float)	setVignette($0, 0.5);	DisPlayer · colour grading · darker edges (strength · start)
+DisPlayer	resetColor	func	()	resetColor();$0	DisPlayer · colour grading · turn all grading off
 DisPlayer	setParticle	func	([x, y], string id, [sx, sy], bit gravity, bit collider, int count, float force, color colour)	setParticle([$0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · burst of particles (sparks · dust) — gravity · count · force · colour
 DisPlayer	setFullscreen	func	(bit on)	setFullscreen($0);	DisPlayer · fullscreen on · off (windowed mode can run slightly below high refresh rates)
 DisPlayer	setFont	func	("path.ttf")	setFont("$0");	DisPlayer · font of text objects (.ttf · a Magellan file name works too)
@@ -266,6 +274,14 @@ obJector	waitF	func	(int frames)	waitF($0);	obJector · wait n display frames (6
 obJector	setDisplay	func	()	setDisplay();$0	obJector · open the full-screen display · (0, 0) = bottom left
 obJector	setDisplayColor	func	(string hex)	setDisplayColor("#$0");	obJector · set the display color (e.g. "#1e90ff")
 obJector	setVsync	func	(bit on)	setVsync($0);	obJector · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
+obJector	setBright	func	(float)	setBright($0);	obJector · colour grading · brightness (1 = unchanged)
+obJector	setContrast	func	(float)	setContrast($0);	obJector · colour grading · contrast (1 = unchanged)
+obJector	setSaturation	func	(float)	setSaturation($0);	obJector · colour grading · saturation (1 = unchanged · 0 = grey)
+obJector	setWarmth	func	(float)	setWarmth($0);	obJector · colour grading · colour temperature (−1 ~ 1)
+obJector	setGamma	func	(float)	setGamma($0);	obJector · colour grading · gamma (1 = unchanged)
+obJector	setTint	func	(color, float)	setTint("$0", 0.3);	obJector · colour grading · colour tint (colour · strength)
+obJector	setVignette	func	(float, float)	setVignette($0, 0.5);	obJector · colour grading · darker edges (strength · start)
+obJector	resetColor	func	()	resetColor();$0	obJector · colour grading · turn all grading off
 obJector	setParticle	func	([x, y, z], string id, [sx, sy, sz], bit gravity, bit collider, int count, float force, color colour)	setParticle([$0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · burst of particles (sparks · dust) — gravity · count · force · colour
 obJector	setFullscreen	func	(bit on)	setFullscreen($0);	obJector · fullscreen on · off (same as dis.setFullscreen)
 obJector	setFont	func	("path.ttf")	setFont("$0");	obJector · font of text objects (.ttf · a Magellan file name works too)
@@ -586,4 +602,5 @@ optix	isShader	var	bit	isShader	opx · realistic light is on (bit)
 optix	setObjMetal	builtin	("id", rate, colour)	setObjMetal("id", 0.9, "#e8b860");	opx · metal (reflect rate · colour)
 optix	setSpark	builtin	([x,y,z], [dir], angle, colour, radius, strength, inMs, outMs)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · spark (glow + lights around)
 optix	setObjBlend	builtin	("id", bit)	setObjBlend("id", true);	opx · additive colour blending
+optix	setBlendMode	builtin	(int, string)	setBlendMode($0, "id");	opx · blend mode (0 ~ 7 · "" = all)
 optix	setObjGlow	builtin	("id", strength, bit)	setObjGlow("id", 0.6, true);	opx · object as a light source (-1 ~ 0 = fluorescent)

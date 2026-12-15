@@ -20,7 +20,7 @@ TABLES = {'DisPlayer': ['DIS_FUNCS'], 'Canvas': ['CAN_FUNCS'], 'obJector': ['OJE
           'colliders': ['COL_FUNCS'], 'Zerver': ['ZER_FUNCS'], 'Locmitt': ['LM_FUNCS'], 'Store': ['STORE_FUNCS'],
           'Fluwery': ['FLW_FUNCS'], 'GLManager': ['GLM_FUNCS'], 'SteamFunk': ['SFK_FUNCS2', 'SFK_FUNCS3'],
           'wakppuBall': ['WAK_FUNCS2', 'WAK_FUNCS3'], 'jawbreaker': ['BUILTINS'], 'Terra': ['TRA_FUNCS'], 'optix': ['OPX_FUNCS']}
-ALIAS = {'repatPart', 'setColider', 'setVulnerable'}   # 틀린 철자도 받는 별칭 (목록에는 한 가지만)
+ALIAS = {'repatPart', 'setColider', 'setVulnerable', 'setBlentMode'}   # 틀린 철자도 받는 별칭 (목록에는 한 가지만)
 
 bad = 0; seen = {}
 for lang in ['ko', 'en', 'ja', 'zh-CN', 'zh-TW']:

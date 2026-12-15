@@ -240,7 +240,7 @@ static void render3dIn(DrawList *dl) {
 #else
         T3_RTR = (m->rtr || m->metal > 0) && GLON && !MIRP && OPX_SHADER;   /* HTML: WebGL2 (jbw.mjs rt) */
 #endif
-        T3_BL = m->blend ? 1 : 0; if (T3_BL) T3_RTR = 0;
+        T3_BL = M3BM(m); if (T3_BL) T3_RTR = 0;
         { T3_RO = T3_RTR ? (++RO_N & 0xffff) : 0; if (!T3_RO && T3_RTR) T3_RO = ++RO_N; }   /* (0.10.2) 투명체 번호 (겹친 유리 두 겹 나누기) */   /* (0.10.2) opx.setObjBlend = 색 더해 섞기 (발광처럼 · 뒤가 비침) */
         static int skyEnv = -1; if (skyEnv < 0) skyEnv = getenv("JDH_CAVESKY") != NULL;   /* 동굴 하늘빛 어둠 = optix 빛을 쓸 때만 (opx.setLight) · JDH_CAVESKY=1 = 개발용으로 늘 켬 */
         int skyOn = skyEnv || nOPX > SPK_NL || skyOnNow();   /* (0.10.2) 해 · 달이 있으면 동굴 안은 어두움 */
