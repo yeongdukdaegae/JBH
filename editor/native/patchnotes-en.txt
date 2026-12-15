@@ -1,5 +1,6 @@
 0.10.2
 Added
+- Short variable declarations: int a = 5; · float b; · matrix[2, 2] m; · public int hp; (no var · call · the old form still works)
 - Dev. · Lite: escapes such as \n · \t · \" inside strings are highlighted in mint
 - Dev.: the editor no longer switches to overtype (Insert key ignored · typing in the middle replaced the next character)
 - Language: digits(x) — number of digits in the integer part (12345 → 5 · sign and fraction ignored · 0 → 1) · EXE · HTML · Lite

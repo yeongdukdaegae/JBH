@@ -86,6 +86,7 @@
 //
 // ── 문법 ───────────────────────────────
 //   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래) · double = float 와 같음
+//   형식 이름; · 형식 이름 = 값;      짧게 (var · call 생략) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 이름 형식은 var … call 로)
 //   이름 = 값;
 //   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
 //                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;

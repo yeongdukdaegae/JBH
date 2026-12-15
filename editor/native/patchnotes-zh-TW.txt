@@ -1,5 +1,6 @@
 0.10.2
 新增
+- 簡短變數宣告: int a = 5; · float b; · matrix[2, 2] m; · public int hp; (省略 var · call · 舊寫法照常可用)
 - Dev. · Lite: 字串中的 \n · \t · \" 等跳脫字元以薄荷色醒目提示
 - Dev.: 編輯器不再進入覆寫模式 (忽略 Insert 鍵 · 在中間輸入會取代後面的字元)
 - 語言: digits(x) — 數字整數部分的位數 (12345 → 5 · 忽略符號和小數 · 0 → 1) · EXE · HTML · Lite

@@ -86,6 +86,7 @@
 //
 // ── 语法 ───────────────────────────────
 //   var 类型 call 名称;          类型: int float string bit  (matrix · list 见下文) · double = 与 float 相同
+//   类型 名称; · 类型 名称 = 值;      简写 (省略 var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 定义的类型用 var … call)
 //   名称 = 值;
 //   名称 += 值;                  复合赋值 (0.10.0b) — 等同于 名称 = 名称 + 值; · -= *= /= 也可以
 //                                列表项 · 矩阵元素 · obj.id.Xpos 也可以: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;

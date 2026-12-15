@@ -86,6 +86,7 @@
 //
 // ── 文法 ───────────────────────────────
 //   var 型 call 名前;            型: int float string bit  (matrix · list は下) · double = float と同じ
+//   型 名前; · 型 名前 = 値;          短い書き方 (var · call 省略) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type で作った型は var … call)
 //   名前 = 値;
 //   名前 += 値;                  複合代入 (0.10.0b) — 名前 = 名前 + 値; と同じ · -= *= /= も
 //                                リストの項目 · 行列の成分 · obj.id.Xpos も: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;

@@ -448,8 +448,17 @@ static char *fnTyText(void) {
 #undef FTPUT
     return b;
 }
-static Node *varDecl(int atTop) {
-    Tok *t = &S->toks[S->p++]; int pub = 0;
+static Node *varDeclX(int atTop, int sh);
+static Node *varDecl(int atTop) { return varDeclX(atTop, 0); }
+/* (0.10.2) 짧은 선언: int a; · int a = 5; · matrix[2, 2] m; · public int a; (파일 최상위) — var 형식 call 이름 과 같음 */
+static int shortDeclAt(void) {
+    int k = 0; if (isKw("public")) k = 1;
+    Tok *a = TK(k); if (a->t != T_TYPE) return 0;
+    Tok *b = TK(k + 1); if (b->t == T_ID) { Tok *c = TK(k + 2); return c->t == T_OP && (!strcmp(c->v, "=") || !strcmp(c->v, ";")); }
+    return !strcmp(a->v, "matrix") && b->t == T_OP && !strcmp(b->v, "[");
+}
+static Node *varDeclX(int atTop, int sh) {
+    Tok *t = sh ? T() : &S->toks[S->p++]; int pub = 0;
     if (T()->t == T_ID && !strcmp(T()->v, "private")) E("var private func … 는 run{ } 바로 아래에만 씁니다 (그 run 만 쓰는 함수 · if · loop · 파일 최상위에는 못 씀)");
     if (isKw("public")) { if (!atTop) E("public 변수는 파일 최상위에서만 선언할 수 있습니다 (run{ } · func 밖)"); S->p++; pub = 1; }
     Node *n = N(N_VAR, t->line); n->pub = pub;
@@ -458,11 +467,12 @@ static Node *varDecl(int atTop) {
     else if (T()->t != T_TYPE) E("변수 형식(int, float, string, bit, matrix, list, compound · Type 으로 만든 타입)이 필요합니다 (현재: %s)", desc(T()));
     else n->ty = tyOf(S->toks[S->p++].v);
     if (n->ty == TY_MATRIX) { mDims(n->dims, 1); n->hasDims = 1; if ((long)n->dims[0] * n->dims[1] > 100000) E("행렬이 너무 큽니다 (성분 100000개까지)"); }
+    if (!sh) {
     if (!isKw("call")) {
         if (n->ty == TY_MATRIX) E("'call' 이(가) 필요합니다 (예: var matrix[%d, %d] call 이름;)", n->dims[0], n->dims[1]);
         E("'call' 이(가) 필요합니다 (예: var %s call 이름;)", n->tyName ? n->tyName : ty_name(n->ty));
     }
-    S->p++;
+    S->p++; }
     Tok *nm = ident("변수 이름"); n->name = nm->v;
     if (isOp("=")) {
         if (pub) E("public 변수는 선언할 때 값을 넣을 수 없습니다 — run{ } 안에서 '%s = 값;' 으로 넣으세요", nm->v);
@@ -507,9 +517,11 @@ static Node *cmpVal(int start, int line) {   /* S->p = 연산자 자리 · start
     return binN(op, cur, e, line);
 }
 static Node *stmt(void) {
-    Tok *t = T(); if (TK(1)->t == T_OP) dblName(t);   /* 문장 머리: double = 3; · double(…); 은 이름 · int x 같은 실수는 원래 안내 그대로 */
+    Tok *t = T(); if (t->t == T_TYPE && shortDeclAt()) return varDeclX(0, 1);   /* (0.10.2) int a = 5; · matrix[2, 2] m; */
+    if (TK(1)->t == T_OP) dblName(t);   /* 문장 머리: double = 3; · double(…); 은 이름 · int x 같은 실수는 원래 안내 그대로 */
     if (t->t == T_KW) {
         if (!strcmp(t->v, "var")) return varDecl(0);
+        if (!strcmp(t->v, "public") && shortDeclAt()) return varDeclX(0, 1);   /* 안에서는 varDeclX 가 public 을 막음 */
         if (!strcmp(t->v, "if")) return ifStmt();
         if (!strcmp(t->v, "loop")) return loopStmt();
         if (!strcmp(t->v, "while")) E("while 은 loop 로 바뀌었습니다 — 'loop [조건]{ }' 형태로 쓰세요");
@@ -537,7 +549,8 @@ static Node *stmt(void) {
         if (!isOp("(")) EL(m->line, "'<%s>.%s' 다음에는 ( ) 가 필요합니다 (예: <%s>.%s();)", tg->v, m->v, tg->v, m->v);
         Node *c = callN(t->line, jb_in(jb_fmt("<%s>", tg->v)), m->v); c->args = argsList(); c->tagCall = 1; semi(); return c;
     }
-    if (t->t == T_TYPE) E("변수는 'var %s call 이름;' 형태로 만듭니다", t->v);
+    if (t->t == T_TYPE && shortDeclAt()) return varDeclX(0, 1);   /* (0.10.2) int a = 5; */
+    if (t->t == T_TYPE) E("변수는 '%s 이름;' · '%s 이름 = 값;' (또는 'var %s call 이름;') 형태로 만듭니다", t->v, t->v, t->v);
     if (t->t == T_ID) {
         Tok *nx = TK(1);
         int start = S->p;
@@ -704,6 +717,7 @@ static void privRename(Node *x, const char **on, const char **nn, int k) {
 static Node *top(void) {
     Tok *t = T();
     if (t->t == T_ID && !strcmp(t->v, "Type") && TK(1)->t == T_ID) return typeDef();
+    if (t->t == T_TYPE && shortDeclAt()) return varDeclX(1, 1);   /* (0.10.2) 파일 최상위 int a = 5; */
     if (t->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && (!strcmp(TK(2)->v, "BelongObj") || !strcmp(TK(2)->v, "BelongScene"))) {
         int sc = !strcmp(TK(2)->v, "BelongScene");
         E("%s 는 이제 경로 없이 run{ } 안에 씁니다 — 귀속시킬 파일의 run{ } 안에 %s.%s(\"%s\"); (그 파일 전체가 귀속됨)", TK(2)->v, t->v, TK(2)->v, sc ? "장면" : "id");
@@ -712,6 +726,7 @@ static Node *top(void) {
     if (t->t == T_KW) {
         if (!strcmp(t->v, "Use") || !strcmp(t->v, "use")) return useStmt();
         if (!strcmp(t->v, "var")) return varDecl(1);
+        if (!strcmp(t->v, "public") && shortDeclAt()) return varDeclX(1, 1);
         if (!strcmp(t->v, "Lib")) { if (!S->isLib) E("Lib 헤더는 라이브러리(.jbl) 파일에서만 쓸 수 있습니다"); return libHeader(); }
         if (!strcmp(t->v, "run")) { if (S->isLib) E("run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다"); S->p++; Node *n = N(N_RUN, t->line);
             /* (0.10.2 · 사용자: 「run 복합 · belongObj 로 처음에 귀속 · 뗄 순 없음」) run 과 { 사이 수식어를 아무 순서로 여러 개:

@@ -1,5 +1,6 @@
 0.10.2
 新增
+- 简短变量声明: int a = 5; · float b; · matrix[2, 2] m; · public int hp; (省略 var · call · 旧写法照常可用)
 - Dev. · Lite: 字符串中的 \n · \t · \" 等转义以薄荷色高亮
 - Dev.: 编辑器不再进入改写模式 (忽略 Insert 键 · 在中间输入会替换后面的字符)
 - 语言: digits(x) — 数字整数部分的位数 (12345 → 5 · 忽略符号和小数 · 0 → 1) · EXE · HTML · Lite
