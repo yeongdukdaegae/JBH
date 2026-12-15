@@ -4604,8 +4604,15 @@ static int uTimerW(int ms, JdhCmdFn fn, void *ud) {
 }
 static void uTimerStopW(int id) { if (id < 1 || id > NCVTM || !CVTM[id - 1].fn) return; KillTimer(NULL, CVTM[id - 1].id); CVTM[id - 1].fn = NULL; }
 static void uMenuW(const char *items, JdhPickFn fn, void *ud) {
-    if (!items || !fn) return; HMENU m = CreatePopupMenu(); int k = 0; wchar_t *all = u8w(items);
-    for (wchar_t *ln = all, *nx; ln; ln = nx) { nx = wcschr(ln, L'\n'); if (nx) *nx++ = 0; if (!wcscmp(ln, L"-")) AppendMenuW(m, MF_SEPARATOR, 0, NULL); else { AppendMenuW(m, MF_STRING, (UINT_PTR)(++k), ln); } }
+    /* (0.10.2) 플러그인 메뉴도 Dev. 메뉴와 같은 어두운 그림 (menuNew · 테마 색) · 줄 앞 「✓ 」 = 체크 표시 · 「● 」「■ 」「▶ 」 = 아이콘 칸 */
+    if (!items || !fn) return; HMENU m = menuNew(); int k = 0; wchar_t *all = u8w(items);
+    for (wchar_t *ln = all, *nx; ln; ln = nx) { nx = wcschr(ln, L'\n'); if (nx) *nx++ = 0;
+        if (!wcscmp(ln, L"-")) { menuSep(m); continue; }
+        int chk = 0; wchar_t ic[4] = {0};
+        if (!wcsncmp(ln, L"\u2713 ", 2)) { chk = 1; ln += 2; }
+        else if ((ln[0] == L'\u25cf' || ln[0] == L'\u25a0' || ln[0] == L'\u25b6') && ln[1] == L' ') { ic[0] = ln[0]; ln += 2; }
+        while (*ln == L' ') ln++;
+        ++k; if (NMIT < 96) menuAdd(m, k, ic, ln, NULL, chk); else AppendMenuW(m, MF_STRING, (UINT_PTR)k, ln); }
     free(all); POINT p; GetCursorPos(&p); SetForegroundWindow(hMain);
     int r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, hMain, NULL); DestroyMenu(m); fn(r > 0 ? r - 1 : -1, ud);
 }

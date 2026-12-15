@@ -1,6 +1,7 @@
 0.10.2
 追加
 - Recorder (Emulator の子・公式プラグイン): ツールバー ⏺ → マクロ · 解像度 · 画質 · fps · 保存先を選んで「● 録画」 — 画面に表示せず、ゲーム時計でフレームごとに正確に録画 · 「■ 停止」まで · Windows = MP4 (H.264) · Linux = AVI (MJPEG) · 音声なし · 設定は プロジェクト/emulator/recorder.json
+- プラグインのメニュー (Recorder · Emulator の地点 · 速度 · シーンなど) も Dev. のメニューと同じダークテーマで表示 · チェックは強調色の ✓
 - 実行器: --record ファイル [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max] (jdh run もそのまま渡す)
 - Emulator: ゲーム画面だけの全画面 (ヘッダーのボタン · F11 · Esc で戻る) — 試験的機能なしでも
 - Emulator: 地点 · マクロをプロジェクトフォルダ (プロジェクト/emulator/points · macros) に保存 · 地点は point.json (ゲーム時刻 · シード · 速度 · 解像度 · 入力数 …) · 以前の地点は初回に移動
