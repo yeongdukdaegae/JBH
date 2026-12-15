@@ -1,6 +1,13 @@
 /* render/r06_scene3d.c — 3D 장면 그리기 (render3dIn — 오브젝트 · 지형 · 동굴 · 투영)
  * render.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
 /* MBBon · MBB · MBBe = r02_tri3d.c (r03 의 거울 그림 가위에서도 씀) */
+static void terStgFrame(void) {   /* (0.10.2 · 「터레인 흐리게 깨짐」) 올림 몫 = 프레임 시간에 비례 (느린 PC 는 한 프레임에 더 올림 · 384 KB 고정이면 3 fps 에서 2048 조각 하나에 1 분) */
+    static double last; double now = perf_now(), dt = last > 0 ? now - last : 16; last = now; if (dt > 250) dt = 250;
+    long base = FR_LATE ? 0 : FR_PRESS ? TER_STG_MAX / 4 : TER_STG_MAX, byT = dt > 16 ? (long)(dt * (24 << 10)) : 0;
+    static int old = -1; if (old < 0) old = getenv("JDH_OLDSTG") != NULL; if (old) byT = 0;
+    TER_STG = base > byT ? base : byT; if (TER_STG > (12L << 20)) TER_STG = 12L << 20;
+    TER_STGB = old ? 0 : (2L << 20) + byT;
+}
 static void render3dIn(DrawList *dl) {
     RT_MTL = 0; RO_N = 0;
     if (!gfx_oje()) return;
@@ -28,7 +35,7 @@ static void render3dIn(DrawList *dl) {
         MBBe = dot3(N, C3E) - N[3];
     }
     if (MIRP) { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_STG = 0; GGEN_MS = 0; }   /* 거울 그림: 프레임 세기 · 굽기 · 올리기 없음 (본 그림 몫) */
-    else { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 640L * 640; frPressure(); TER_STG = FR_LATE ? 0 : FR_PRESS ? TER_STG_MAX / 4 : TER_STG_MAX; GGEN_MS = FR_PRESS ? 0.5 : 2.0; }   /* (0.10.1) 한 프레임에 굽는 양을 나눔 (새 지형에 들어설 때 한 번에 몰려 끊기지 않게) */
+    else { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 640L * 640; frPressure(); terStgFrame(); GGEN_MS = FR_PRESS ? 0.5 : 2.0; }   /* (0.10.1) 한 프레임에 굽는 양을 나눔 (새 지형에 들어설 때 한 번에 몰려 끊기지 않게) */
     WATSH = !getenv("JDH_NOWATSH");
     hexRGB(bgNow, &EXF[0], &EXF[1], &EXF[2]);
     if (!MIRP) skyFrame();   /* (0.10.2) 하늘: 빛 · 안개색 */

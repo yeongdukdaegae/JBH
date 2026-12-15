@@ -308,7 +308,7 @@ typedef struct { float x, y, z; Uint8 c[4]; float n[4]; Uint8 b[4]; float sd; } 
 static struct {
     void (APIENTRY *GenFramebuffers)(GLsizei, GLuint *); void (APIENTRY *BindFramebuffer)(GLenum, GLuint); void (APIENTRY *FramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint);
     GLenum (APIENTRY *CheckFramebufferStatus)(GLenum); void (APIENTRY *GenTextures)(GLsizei, GLuint *); void (APIENTRY *DeleteTextures)(GLsizei, const GLuint *);
-    void (APIENTRY *CopyTexSubImage2D)(GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei); void (APIENTRY *ClearColor)(GLfloat, GLfloat, GLfloat, GLfloat); GLenum (APIENTRY *GetError)(void); void (APIENTRY *GetFloatv)(GLenum, GLfloat *);
+    void (APIENTRY *CopyTexSubImage2D)(GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei); void (APIENTRY *ClearColor)(GLfloat, GLfloat, GLfloat, GLfloat); GLenum (APIENTRY *GetError)(void); void (APIENTRY *GetFloatv)(GLenum, GLfloat *); void (APIENTRY *ColorMask)(GLboolean, GLboolean, GLboolean, GLboolean);
     void (APIENTRY *DrawBuffers)(GLsizei, const GLenum *); void (APIENTRY *Scissor)(GLint, GLint, GLsizei, GLsizei);   /* (0.10.2 · 최적화) 여러 판에 한 번에 (없으면 예전처럼 네 번) */
 } GX;
 static int RTG = -1, rtMRT = -1; static GLuint rtFbo, rtT[12], rtPF, rtPF4, rtPT, rtPC, rtVb, rtQb, rtHZ, rtPH; static int rtHW, rtHH, rtHon = -1;   /* (0.10.2 · 최적화) HZ = 8×8 칸마다 둘레 ±8 화소의 가장 가까운 깊이 — 빈 칸은 빛을 크게 건너뜀 (그림은 같음) */ static int rtW, rtH, rtNM_, rtNG_, rtBB[4];   /* rtBB = 유리 · 금속이 차지하는 화면 칸 (GL 아래쪽 원점 · x0 y0 x1 y1) — 합성은 이 칸만 */   /* rtNG_ = 유리 (금속 아닌) 앞면 삼각형 수 — 0 이면 두께 · 뒷면 판을 건너뜀 */ static GLint rtUf[4], rtUt[3], rtUc[8], rtUr[4], rtUl[2];
@@ -323,7 +323,7 @@ static int rtGLInit(void) {
     if (RTG >= 0) return RTG; RTG = 0;
     if (getenv("JDH_NORTGL")) return 0;
 #define GXP(n) if (!(*(void **)&GX.n = SDL_GL_GetProcAddress("gl" #n))) return 0;
-    GXP(GenFramebuffers) GXP(BindFramebuffer) GXP(FramebufferTexture2D) GXP(CheckFramebufferStatus) GXP(GenTextures) GXP(DeleteTextures) GXP(CopyTexSubImage2D) GXP(ClearColor) GXP(GetError) GXP(GetFloatv)
+    GXP(GenFramebuffers) GXP(BindFramebuffer) GXP(FramebufferTexture2D) GXP(CheckFramebufferStatus) GXP(GenTextures) GXP(DeleteTextures) GXP(CopyTexSubImage2D) GXP(ClearColor) GXP(GetError) GXP(GetFloatv) GXP(ColorMask)
 #undef GXP
     static const char *VS = "#version 120\nattribute vec3 aP; attribute vec4 aC; attribute vec4 aN; attribute vec4 aB; attribute float aS; uniform vec2 uVp; uniform vec4 uPj; varying vec4 vC, vN, vB; varying float vZ, vS;\n"
         "void main() { float z = aP.z; gl_Position = vec4((aP.x * uPj.z / uVp.x * 2.0 - 1.0) * z, (1.0 - aP.y * uPj.w / uVp.y * 2.0) * z, z * uPj.x + uPj.y, z); vC = aC; vN = aN; vB = aB; vZ = z; vS = aS; }\n";
@@ -619,6 +619,98 @@ static void aoGL(int w, int h, double n, double f) {
     G.Enable(GL_DEPTH_TEST); if (sc) G.Enable(GL_SCISSOR_TEST);
     G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 }
+/* (0.10.2) opx.setShadow — 해 그림자 지도: 빛 쪽 카메라로 붙박이 장면 깊이를 그림 → 화면 깊이로 각 점의 자리를 되살려 비교 (3×3 PCF) → 빛 받은 몫만 곱해서 어둡게
+ *   덮는 범위 = 카메라 앞 반지름 (기본 90 · JDH_SHR) · 지도 크기 (기본 2048 · JDH_SHS) · 흘려 보내는 삼각형은 그림자를 드리우지 않음 · JDH_NOSHADOW=1 끔 · JDH_SHDBG=1 그림자만 */
+static GLuint shFbo, shT[2], shDT, shP; static int shOK = -1, shS, shDW, shDH, shOn;
+static double shE[3], shR[3], shU[3], shF[3], shFl, shN, shFr, shRad, shCc[3];
+static int shInit(void) {
+    if (shOK >= 0) return shOK; shOK = 0; if (!rtGLInit()) return 0;
+    static const char *VSQ = "#version 120\nattribute vec2 aQ; void main() { gl_Position = vec4(aQ, 0.0, 1.0); }\n";
+    static const char *FS = "#version 120\nuniform sampler2D uD, uL; uniform vec2 uVp, uAB, uLAB; uniform float uF, uLf, uS, uA, uK, uRad, uTx, uDb;\n"
+        "uniform vec3 uE, uR, uU, uFw, uLE, uLR, uLU, uLF, uLd, uCc;\n"
+        "float lz(float d) { return uAB.y / ((2.0 * d - 1.0) - uAB.x); }\n"
+        "float llz(float d) { return uLAB.y / ((2.0 * d - 1.0) - uLAB.x); }\n"
+        "vec3 vp(vec2 p) { p = floor(p) + 0.5; float z = lz(texture2D(uD, p / uVp).r); return vec3((p - uVp * 0.5) / uF * z, z); }\n"
+        "void main() { vec2 px = floor(gl_FragCoord.xy) + 0.5; float d0 = texture2D(uD, px / uVp).r; if (d0 >= 0.99999) { gl_FragColor = vec4(1.0); return; }\n"
+        " vec3 P = vp(px), a1 = vp(px + vec2(1.0, 0.0)) - P, a2 = P - vp(px - vec2(1.0, 0.0)), b1 = vp(px + vec2(0.0, 1.0)) - P, b2 = P - vp(px - vec2(0.0, 1.0));\n"
+        " vec3 Px = abs(a1.z) < abs(a2.z) ? a1 : a2, Py = abs(b1.z) < abs(b2.z) ? b1 : b2; vec3 n = normalize(cross(Px, Py)); if (n.z > 0.0) n = -n;\n"
+        " vec3 W = uE + uR * P.x + uU * P.y + uFw * P.z, N = normalize(uR * n.x + uU * n.y + uFw * n.z); float nl = dot(N, uLd);\n"
+        " if (nl <= 0.0) { gl_FragColor = uDb > 1.5 ? vec4(1.0,1.0,0.0,1.0) : vec4(1.0); return; }\n"
+        " vec3 hd = W - uCc; float ed = smoothstep(0.75, 1.0, length(hd - uLd * dot(hd, uLd)) / uRad); if (ed >= 1.0) { gl_FragColor = uDb > 1.5 ? vec4(1.0,0.0,1.0,1.0) : vec4(1.0); return; }\n"
+        " vec3 d = W - uLE; float cz = dot(d, uLF); vec2 uv = (vec2(dot(d, uLR), dot(d, uLU)) * uLf / cz + 0.5 * uS) / uS;\n"
+        " if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) { gl_FragColor = uDb > 1.5 ? vec4(0.0,1.0,1.0,1.0) : vec4(1.0); return; }\n"
+        " float tn = sqrt(max(0.0, 1.0 - nl * nl)) / max(nl, 0.05); float b = uTx * (1.5 + min(tn, 8.0) * 1.2);\n"
+        " float vis = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { float sd = llz(texture2D(uL, uv + vec2(float(i), float(j)) / uS).r); vis += cz - b <= sd ? 1.0 : 0.0; }\n"
+        " if (uDb > 1.5) { float sd = llz(texture2D(uL, uv).r); gl_FragColor = vec4(vis / 9.0, fract(cz / 5.0), fract(sd / 5.0), 1.0); return; }\n"
+        " vis = mix(vis / 9.0, 1.0, ed); float k = uK * nl; float f = (uA + (1.0 - uA) * k * vis) / max(1e-3, uA + (1.0 - uA) * k);\n"
+        " gl_FragColor = vec4(vec3(clamp(f, 0.0, 1.0)), 1.0); }\n";
+    shP = rtProg(VSQ, FS, 1); if (!shP) return 0;
+    GX.GenFramebuffers(1, &shFbo); GX.GenTextures(2, shT); GX.GenTextures(1, &shDT); shOK = 1; return 1;
+}
+static void shTexDepth(GLuint t, int w, int h) {
+    G.BindTexture(GL_TEXTURE_2D, t); G.TexImage2D(GL_TEXTURE_2D, 0, 0x81A6, w, h, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
+    G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, 0x884C, GL_NONE);
+    G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+/* 붙박이 목록을 빛 카메라로 한 번 더 그림 (glDrawRet 은 목록을 비우므로 개수를 되돌림) */
+static void shMap(int w, int h) {
+    shOn = 0;
+    if (!OPX_SHADOW || MIRP || !nRIT) return;
+    { static int off = -1; if (off < 0) off = getenv("JDH_NOSHADOW") != NULL; if (off) return; }
+    double L[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return; for (int q = 0; q < 3; q++) L[q] /= ll;
+    if (!shInit()) return;
+    { const char *e = getenv("JDH_SHS"); int S = e ? atoi(e) : 2048; if (S < 256) S = 256; if (S > 8192) S = 8192;
+      if (S != shS) { shS = S; G.ActiveTexture(GL_TEXTURE0); shTexDepth(shT[0], S, S);
+          G.BindTexture(GL_TEXTURE_2D, shT[1]); G.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, S, S, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+          G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST); G.BindTexture(GL_TEXTURE_2D, 0); } }
+    { const char *e = getenv("JDH_SHR"); shRad = e ? atof(e) : 90; if (shRad < 2) shRad = 2; }
+    const double D = 2000; double up[3] = {0, 1, 0};
+    for (int q = 0; q < 3; q++) { shCc[q] = C3E[q] + C3F[q] * shRad * 0.7; shF[q] = -L[q]; }
+    cross3(shF, up, shR); if (dot3(shR, shR) < 1e-8) { double z[3] = {0, 0, -1}; cross3(shF, z, shR); } norm3(shR); cross3(shR, shF, shU);
+    { double tx = shRad * 2 / shS, cr = dot3(shCc, shR), cu = dot3(shCc, shU);   /* 지도 칸에 맞춰 중심을 붙임 (카메라가 움직여도 그림자 가장자리가 흔들리지 않게) */
+      double dr = floor(cr / tx) * tx - cr, du = floor(cu / tx) * tx - cu; for (int q = 0; q < 3; q++) shCc[q] += shR[q] * dr + shU[q] * du; }
+    for (int q = 0; q < 3; q++) shE[q] = shCc[q] + L[q] * D;
+    shFl = shS * 0.5 * D / shRad; shN = D - 1000; shFr = D + 1500;
+    double sE[3], sR[3], sU[3], sF[3], sf = C3f, sW = C3W, sH = C3H; memcpy(sE, C3E, 24); memcpy(sR, C3R, 24); memcpy(sU, C3U, 24); memcpy(sF, C3F, 24);
+    memcpy(C3E, shE, 24); memcpy(C3R, shR, 24); memcpy(C3U, shU, 24); memcpy(C3F, shF, 24); C3f = shFl; C3W = C3H = shS;
+    GLint of; G.GetIntegerv(0x8CA6, &of); GLboolean sc = G.IsEnabled(GL_SCISSOR_TEST); if (sc) G.Disable(GL_SCISSOR_TEST);
+    GX.BindFramebuffer(0x8D40, shFbo); GX.FramebufferTexture2D(0x8D40, 0x8CE0, GL_TEXTURE_2D, shT[1], 0); GX.FramebufferTexture2D(0x8D40, 0x8D00, GL_TEXTURE_2D, shT[0], 0);
+    if (GX.CheckFramebufferStatus(0x8D40) == 0x8CD5) {
+        G.Viewport(0, 0, shS, shS); GX.ColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        { int keep = nRIT; glDrawRet(shS, shS, shN, shFr); nRIT = keep; }
+        GX.ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); shOn = 1;
+    }
+    GX.BindFramebuffer(0x8D40, (GLuint)of); G.Viewport(0, 0, w, h);
+    if (sc) G.Enable(GL_SCISSOR_TEST);
+    memcpy(C3E, sE, 24); memcpy(C3R, sR, 24); memcpy(C3U, sU, 24); memcpy(C3F, sF, 24); C3f = sf; C3W = sW; C3H = sH;
+}
+/* 화면 쪽: 깊이로 자리를 되살려 지도와 비교 → 곱하기 */
+static void shGL(int w, int h, double n, double f) {
+    if (!shOn || w < 16 || h < 16) return; shOn = 0;
+    if (shDW != w || shDH != h) { shDW = w; shDH = h; G.ActiveTexture(GL_TEXTURE0); shTexDepth(shDT, w, h); }
+    GLboolean sc = G.IsEnabled(GL_SCISSOR_TEST);
+    G.ActiveTexture(GL_TEXTURE0); G.BindTexture(GL_TEXTURE_2D, shDT); GX.CopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+    G.ActiveTexture(GL_TEXTURE1); G.BindTexture(GL_TEXTURE_2D, shT[0]); G.ActiveTexture(GL_TEXTURE0);
+    G.Disable(GL_DEPTH_TEST); G.Disable(GL_SCISSOR_TEST); G.DepthMask(GL_FALSE);
+    G.Enable(GL_BLEND); if (getenv("JDH_SHDBG")) G.BlendFuncSeparate(GL_ONE, GL_ZERO, GL_ZERO, GL_ONE); else G.BlendFuncSeparate(GL_DST_COLOR, GL_ZERO, GL_ZERO, GL_ONE);
+    G.BindBuffer(GL_ARRAY_BUFFER, rtQb); G.EnableVertexAttribArray(1); G.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8, (void *)0);
+    GLuint p = shP; G.UseProgram(p);
+    #define U1(nm, v) G.Uniform1f(G.GetUniformLocation(p, nm), (float)(v))
+    #define U3(nm, a) G.Uniform3f(G.GetUniformLocation(p, nm), (float)(a)[0], (float)(a)[1], (float)(a)[2])
+    G.Uniform1i(G.GetUniformLocation(p, "uD"), 0); G.Uniform1i(G.GetUniformLocation(p, "uL"), 1);
+    G.Uniform2f(G.GetUniformLocation(p, "uVp"), (float)w, (float)h); G.Uniform2f(G.GetUniformLocation(p, "uAB"), (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n)));
+    G.Uniform2f(G.GetUniformLocation(p, "uLAB"), (float)((shFr + shN) / (shFr - shN)), (float)(-2 * shFr * shN / (shFr - shN)));
+    { const char *e = getenv("JDH_SHDBG"); U1("uDb", e ? atof(e) : 0); } U1("uF", C3f); U1("uLf", shFl); U1("uS", shS); U1("uRad", shRad); U1("uTx", shRad * 2 / shS);
+    { double ll = sqrt(dot3(CAM3.light, CAM3.light)), Ld[3] = {-CAM3.light[0] / ll, -CAM3.light[1] / ll, -CAM3.light[2] / ll}; U1("uA", CAM3.amb); U1("uK", ll); U3("uLd", Ld); }
+    U3("uE", C3E); U3("uR", C3R); U3("uU", C3U); U3("uFw", C3F); U3("uLE", shE); U3("uLR", shR); U3("uLU", shU); U3("uLF", shF); U3("uCc", shCc);
+    #undef U1
+    #undef U3
+    G.DrawArrays(GL_TRIANGLES, 0, 3);
+    G.DisableVertexAttribArray(1);
+    G.ActiveTexture(GL_TEXTURE1); G.BindTexture(GL_TEXTURE_2D, 0); G.ActiveTexture(GL_TEXTURE0); G.BindTexture(GL_TEXTURE_2D, 0);
+    G.Enable(GL_DEPTH_TEST); if (sc) G.Enable(GL_SCISSOR_TEST);
+    G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+}
 static void glDraw3(void) {
     impFlushGpu();
     static GLV *VB; static int cap; int n3 = nT3B * 3;
@@ -643,7 +735,7 @@ static void glDraw3(void) {
           if (X0 < 0) X0 = 0; if (Y0 < 0) Y0 = 0; if (X1 > w) X1 = w; if (Y1 > h) Y1 = h;
           if (X1 > X0 && Y1 > Y0) { G.GetIntegerv(GL_SCISSOR_BOX, scB); G.Enable(GL_SCISSOR_TEST); GX.Scissor(X0, Y0, X1 - X0, Y1 - Y0); scOn = 1; } } }
     G.Enable(GL_BLEND); G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); G.Enable(GL_DEPTH_TEST); G.DepthFunc(GL_LEQUAL);
-    if (ret) { ritSort(); glDrawRet(w, h, n, f); }
+    if (ret) { ritSort(); shMap(w, h); glDrawRet(w, h, n, f); }
     rtLayers(); int rtg = rtGLFront(w, h, n, f);   /* (0.10.2) 사실적 투명 앞면 판 (없으면 0) · 겹친 유리는 앞 층 판 */
     G.UseProgram(glProg); G.Uniform2f(glUvp, (float)w, (float)h); G.Uniform4f(glUpj, (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n)), 1, 1);
     { int nw = nWAT > 4 ? 4 : nWAT; G.Uniform1i(glUwn, nw); G.Uniform1i(glUwu, WUND < 4 ? WUND : -1); G.Uniform3f(glUeye, (float)C3E[0], (float)C3E[1], (float)C3E[2]);   /* (0.10.1) 물 흐림은 셰이더가 픽셀마다 */
@@ -692,7 +784,7 @@ static void glDraw3(void) {
     }
     G.Disable(GL_POLYGON_OFFSET_FILL);
     G.DisableVertexAttribArray(GLA_P); G.DisableVertexAttribArray(GLA_C); G.DisableVertexAttribArray(GLA_T); G.DisableVertexAttribArray(GLA_F); G.DisableVertexAttribArray(GLA_W);
-    aoGL(w, h, n, f); blGL(w, h);
+    shGL(w, h, n, f); aoGL(w, h, n, f); blGL(w, h);
     G.BindBuffer(GL_ARRAY_BUFFER, (GLuint)abuf); G.UseProgram((GLuint)prog);
     G.DepthMask(dm); if (!dt) G.Disable(GL_DEPTH_TEST);
     G.BlendFuncSeparate((GLenum)bs[0], (GLenum)bs[1], (GLenum)bs[2], (GLenum)bs[3]); if (!blend) G.Disable(GL_BLEND);
