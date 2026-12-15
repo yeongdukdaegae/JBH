@@ -1372,6 +1372,7 @@ JDH_PLUGIN int emulator_ui(const char *c, char *rep, int cap) {   /* (0.10.1) �
     if (!strcmp(c, "sel")) { if (rep && cap) snprintf(rep, (size_t)cap, "%s", SELLAB); return SEL[0] != 0; }
     if (!strcmp(c, "objects")) { if (!OBJP) return 0; H->cvShow(OBJP, 1); return H->cvShown(OBJP); }
     if (!strcmp(c, "pause")) { togglePause(); return 1; }
+    if (!strncmp(c, "scene ", 6)) { scRefresh(); int k = atoi(c + 6); if (k < 0 || k >= NSC) return 0; scPick(k, NULL); return 1; }   /* (0.10.2) CI: 왼쪽 아래 장면 메뉴의 k 번째 */
     return 0;
 }
 JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {

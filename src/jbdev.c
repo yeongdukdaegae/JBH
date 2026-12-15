@@ -4861,6 +4861,14 @@ static void emuShot(void) {
     while (!logHas(L"[Emulator] 게임 화면") && GetTickCount() - t0 < 240000) { stPump(500); if (!childProc && GetTickCount() - t0 > 5000) break; }
     logLine(L"[emushot] run screen=%d running=%d (%lu ms)", logHas(L"[Emulator] 게임 화면"), childProc != NULL, GetTickCount() - t0);
     stPump(2500); emuShotSave(L"run");
+    if (GetEnvironmentVariableW(L"JDH_EMULAY", NULL, 0)) {   /* (0.10.2) 층 목록 · 장면 보기: 멈춤 → 오브젝트 창 (오브젝트 / 캔버스 층) → 장면 1 (멈춘 장면) → 다시 지금 장면 */
+        { MSG m; ZeroMemory(&m, sizeof m); m.hwnd = hMain; m.message = WM_SYSKEYDOWN; m.wParam = VK_SPACE; m.lParam = 0x20000001; handleMsg(&m); }
+        stPump(1500); int sh = emuUi("objects", NULL, 0); stPump(1500); emuShotSave(L"layers");
+        int s1 = emuUi("scene 1", NULL, 0); stPump(1500); emuShotSave(L"scene");
+        int s0 = emuUi("scene 0", NULL, 0); stPump(1200); emuShotSave(L"scene0");
+        logLine(L"[emushot] layers pane=%d scene1=%d scene0=%d", sh, s1, s0);
+        goto emuEnd;
+    }
     { int sh = emuUi("objects", NULL, 0); stPump(1200); emuShotSave(L"objects");   /* 오브젝트 도구 창 (0.10.1 · 왼쪽 도구 창 줄 — cvPanel) */
       logLine(L"[emushot] objpane shown=%d", sh); }
     { RECT w0; GetWindowRect(hMain, &w0); int fb = emuClick(L"전체화면"); stPump(1500); int hid = HIDEP[JDH_PANE_PROJECT] && HIDEP[JDH_PANE_LOG] && HIDEP[JDH_PANE_TABS], mx = IsZoomed(hMain); emuShotSave(L"full");   /* (0.9.7a) Emulator 전체화면 */
@@ -4917,6 +4925,7 @@ static void emuShot(void) {
                 ec("mouse wheel -6", r, sizeof r); stPump(1200); char st[256] = ""; ec("state", st, sizeof st);
                 emuShotSave(L"camfree"); int cb = emuClick(L"카메라 맞추기"); stPump(800); char st2[256] = ""; ec("state", st2, sizeof st2);
                 logLine(L"[emushot] camfree btn=%d mouse=%d fit=%d state=%hs back=%hs", cf, m1, cb, st, st2); } emuClick(L"화면 복귀"); stPump(800); } }
+emuEnd:
     cmdStop(); stPump(1500);
     wchar_t p[MAX_PATH + 8]; int Lg = GetWindowTextLengthW(hLog); wchar_t *w = malloc((Lg + 1) * sizeof(wchar_t)); GetWindowTextW(hLog, w, Lg + 1);
     DWORD m; char *b = wideToUtf8(w, &m); _snwprintf(p, MAX_PATH + 8, L"%ls.log", SELFOUT); p[MAX_PATH + 7] = 0; writeFileA(p, b, m); free(w); free(b);
