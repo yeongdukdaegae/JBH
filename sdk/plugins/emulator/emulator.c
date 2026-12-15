@@ -308,6 +308,7 @@ static void ptUpgrade(void) {   /* 예전 지점 (at.txt · seed.txt) → point.
         ptWrite(k, at, when, seed, 0, 0); rmFile(a); rmFile(sd);
     }
 }
+static int CURPT;   /* (0.10.2) 마지막으로 저장 · 불러온 지점 — 지점 메뉴에서 ✓ + 열릴 때 선택 */
 static void savePoint(void) {
     if (!live()) { H->uStatus(T("PT_ONLYRUN")); return; }
     if (CT->replaying) { H->uStatus(T("PT_REPLAYING")); return; }
@@ -320,7 +321,7 @@ static void savePoint(void) {
     rp(a, "session/base"); ptPath(b, k, "base"); if (exists(a)) copyTree(a, b); else mkdirs(b);
     char seed[40] = ""; { rp(a, "session/seed.txt"); char *q = readA(a, NULL); if (q) { int i = 0; while (i < 39 && q[i] >= '0' && q[i] <= '9') { seed[i] = q[i]; i++; } seed[i] = 0; free(q); } }
     char ws[40]; nowStr(ws, sizeof ws, "%Y-%m-%d %H:%M:%S");
-    ptWrite(k, at, ws, seed, wasPaused, CT->frames);
+    ptWrite(k, at, ws, seed, wasPaused, CT->frames); CURPT = k;
     CT->pause = wasPaused;
     char m[300]; snprintf(m, sizeof m, T("PT_SAVED"), k, at / 1000); H->uStatus(m); logf_("[Emulator] %s", m);
 }
@@ -338,7 +339,7 @@ static void loadPoint(int k) {
     ptPath(a, k, "inputs.txt"); rp(b, "session/rec.txt"); copyFile(a, b);
     { char *js = ptJson(k), seed[40] = ""; if (js) { jStr(js, "seed", seed, sizeof seed); free(js); } rp(b, "session/seed.txt"); writeA(b, seed, strlen(seed)); }
     rp(b, "session/base"); delTree(b); ptPath(a, k, "base"); copyTree(a, b);
-    LOADPT = k;
+    LOADPT = k; CURPT = k;
     if (!H->run()) {   /* 앞 실행을 막 끝낸 직후에는 편집기가 아직 바쁠 수 있음 — 0.25 초마다 다시 (≤ 3 초) */
         LOADPT = 0;
         if (RETRYN < 12) { RETRYPT = k; RETRYN++; tmSet(TM_RETRYPT, 250, retryPtTick); return; }
@@ -359,7 +360,7 @@ static void pointMenu(void) {
     if (!projRoot()) return;
     char m[4096]; size_t n = 0; int k = 0, any = 0; m[0] = 0;
     for (int i = 1; i <= MAXPT; i++) { double at; char when[64]; if (!ptInfo(i, &at, when, 64)) continue; any = 1;
-        char t[200]; snprintf(t, sizeof t, T("PT_ITEM"), i, at / 1000, when); n += (size_t)snprintf(m + n, sizeof m - n, "%s%s", k ? "\n" : "", t); PTMAP[k++] = i; }
+        char t[200]; snprintf(t, sizeof t, T("PT_ITEM"), i, at / 1000, when); n += (size_t)snprintf(m + n, sizeof m - n, "%s%s%s", k ? "\n" : "", i == CURPT ? "✓ " : "", t); PTMAP[k++] = i; }
     if (!any) { n += (size_t)snprintf(m + n, sizeof m - n, "%s", T("PT_NONE")); PTMAP[k++] = 0; }
     else { n += (size_t)snprintf(m + n, sizeof m - n, "\n-");
         for (int i = 1; i <= MAXPT; i++) { if (!ptInfo(i, NULL, NULL, 0)) continue; char t[80]; snprintf(t, sizeof t, T("PT_N"), i); n += (size_t)snprintf(m + n, sizeof m - n, "\n%s · %s", T("DEL"), t); PTMAP[k++] = 100 + i; }
@@ -1118,7 +1119,7 @@ static void scPick(int i, void *ud) {
 }
 static void scMenu(void) {
     if (!SCON || !NSC) { H->uStatus(T("SC_NONE")); return; } char m[4096]; int L = 0;
-    for (int i = 0; i < NSC && L < 3900; i++) L += snprintf(m + L, sizeof m - L, "%s%s%s%s", i ? "\n" : "", i == scView() ? "● " : "", SCNM[i], !strcmp(SCST[i], "now") ? T("SC_TAG_NOW") : !strcmp(SCST[i], "popup") ? T("SC_TAG_POP") : "");
+    for (int i = 0; i < NSC && L < 3900; i++) L += snprintf(m + L, sizeof m - L, "%s%s%s%s", i ? "\n" : "", i == scView() ? "✓ " : "", SCNM[i], !strcmp(SCST[i], "now") ? T("SC_TAG_NOW") : !strcmp(SCST[i], "popup") ? T("SC_TAG_POP") : "");
     H->uMenu(m, scPick, NULL);
 }
 static void drawObj(JdhCanvas *cv, int w, int h, void *ud) {

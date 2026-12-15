@@ -4603,18 +4603,19 @@ static int uTimerW(int ms, JdhCmdFn fn, void *ud) {
     CVTM[k].fn = fn; CVTM[k].ud = ud; CVTM[k].id = SetTimer(NULL, 0, (UINT)(ms < 10 ? 10 : ms), cvTimerProc); if (!CVTM[k].id) { CVTM[k].fn = NULL; return 0; } return k + 1;
 }
 static void uTimerStopW(int id) { if (id < 1 || id > NCVTM || !CVTM[id - 1].fn) return; KillTimer(NULL, CVTM[id - 1].id); CVTM[id - 1].fn = NULL; }
+static int UMSEL = -1;   /* (0.10.2) uMenu 가 열릴 때 미리 선택할 줄 (구분선 포함 위치) — WM_ENTERIDLE 에서 MN_SELECTITEM */
 static void uMenuW(const char *items, JdhPickFn fn, void *ud) {
     /* (0.10.2) 플러그인 메뉴도 Dev. 메뉴와 같은 어두운 그림 (menuNew · 테마 색) · 줄 앞 「✓ 」 = 체크 표시 · 「● 」「■ 」「▶ 」 = 아이콘 칸 */
-    if (!items || !fn) return; HMENU m = menuNew(); int k = 0; wchar_t *all = u8w(items);
-    for (wchar_t *ln = all, *nx; ln; ln = nx) { nx = wcschr(ln, L'\n'); if (nx) *nx++ = 0;
+    if (!items || !fn) return; HMENU m = menuNew(); int k = 0, pos = 0; wchar_t *all = u8w(items); UMSEL = -1;
+    for (wchar_t *ln = all, *nx; ln; ln = nx, pos++) { nx = wcschr(ln, L'\n'); if (nx) *nx++ = 0;
         if (!wcscmp(ln, L"-")) { menuSep(m); continue; }
         int chk = 0; wchar_t ic[4] = {0};
-        if (!wcsncmp(ln, L"\u2713 ", 2)) { chk = 1; ln += 2; }
+        if (!wcsncmp(ln, L"\u2713 ", 2)) { chk = 1; ln += 2; if (UMSEL < 0) UMSEL = pos; }
         else if ((ln[0] == L'\u25cf' || ln[0] == L'\u25a0' || ln[0] == L'\u25b6') && ln[1] == L' ') { ic[0] = ln[0]; ln += 2; }
         while (*ln == L' ') ln++;
         ++k; if (NMIT < 96) menuAdd(m, k, ic, ln, NULL, chk); else AppendMenuW(m, MF_STRING, (UINT_PTR)k, ln); }
     free(all); POINT p; GetCursorPos(&p); SetForegroundWindow(hMain);
-    int r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, hMain, NULL); DestroyMenu(m); fn(r > 0 ? r - 1 : -1, ud);
+    int r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, hMain, NULL); UMSEL = -1; DestroyMenu(m); fn(r > 0 ? r - 1 : -1, ud);
 }
 static void uAskW(const char *title, const char *init, JdhAskFn fn, void *ud) {
     if (!fn) return; wchar_t *t = u8w(title), *i = u8w(init); static wchar_t out[MAX_PATH * 4]; int ok = inputBox(t, i, out); free(t); free(i);
@@ -5768,6 +5769,9 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         EndPaint(h, &ps); return 0;
     }
     case WM_CTLCOLORLISTBOX: { HDC dc = (HDC)wp; SetBkColor(dc, TH.panel2); SetTextColor(dc, TH.text); return (LRESULT)brPanel2; }
+    case WM_ENTERIDLE:   /* (0.10.2) 플러그인 메뉴: 체크된 줄 (지금 값 · 지금 지점) 을 열리자마자 선택 상태로 */
+        if (wp == MSGF_MENU && UMSEL >= 0 && lp) { int k = UMSEL; UMSEL = -1; SendMessageW((HWND)lp, 0x01E5 /* MN_SELECTITEM */, (WPARAM)k, 0); }
+        break;
     case WM_MEASUREITEM: {
         MEASUREITEMSTRUCT *m = (MEASUREITEMSTRUCT *)lp;
         if (m->CtlType == ODT_MENU) { menuMeasure(m); return TRUE; }
