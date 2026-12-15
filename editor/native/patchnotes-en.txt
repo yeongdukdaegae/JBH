@@ -1,7 +1,7 @@
 0.10.2
 Added
 - Recorder (official Emulator sub-plugin): toolbar ⏺ → choose macro · resolution · quality · fps · save location and "● Record" — records off-screen, frame-exact on the game clock, until "■ Stop" · Windows = MP4 (H.264) · Linux = AVI (MJPEG) · no audio · settings in project/emulator/recorder.json
-- Plugin menus (Recorder · Emulator points · speed · scenes …) now use the same dark themed look as Dev. menus · checks drawn as an accent ✓
+- Plugin menus (Recorder · Emulator points · speed · scenes …) now use the same dark themed look as Dev. menus · checks drawn as an accent ✓ · on open the current value (in Emulator the last saved or loaded point) is already selected
 - Runner: --record file [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max] (passed through by jdh run)
 - Emulator: game-only fullscreen (header button · F11 · Esc to return) — no experimental switch needed
 - Emulator: points and macros are saved in the project folder (project/emulator/points · macros) · a point is point.json (game time · seed · speed · resolution · input count …) · old points are moved on first open

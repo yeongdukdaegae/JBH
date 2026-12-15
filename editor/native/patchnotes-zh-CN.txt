@@ -1,7 +1,7 @@
 0.10.2
 新增
 - Recorder（Emulator 子插件 · 官方）：工具栏 ⏺ → 选择宏 · 分辨率 · 画质 · fps · 保存位置后「● 录制」— 不在屏幕上显示，按游戏时钟逐帧精确录制 · 直到「■ 停止」· Windows = MP4 (H.264) · Linux = AVI (MJPEG) · 无声音 · 设置保存在 项目/emulator/recorder.json
-- 插件菜单（Recorder · Emulator 存档点 · 速度 · 场景等）也使用与 Dev. 菜单相同的深色主题 · 勾选显示为强调色 ✓
+- 插件菜单（Recorder · Emulator 存档点 · 速度 · 场景等）也使用与 Dev. 菜单相同的深色主题 · 勾选显示为强调色 ✓ · 打开时当前值（Emulator 为最后保存 · 读取的存档点）所在行已选中
 - 运行器：--record 文件 [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max]（jdh run 也原样传递）
 - Emulator：仅游戏画面的全屏（标题栏按钮 · F11 · Esc 返回）— 无需试验性功能
 - Emulator：存档点 · 宏保存在项目文件夹（项目/emulator/points · macros）· 存档点为 point.json（游戏时刻 · 种子 · 速度 · 分辨率 · 输入数 …）· 旧存档点在首次打开时迁移
