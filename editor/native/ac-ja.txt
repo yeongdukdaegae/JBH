@@ -20,6 +20,7 @@ jawbreaker	abs	func	(x)	abs($0)	絶対値
 jawbreaker	floor	func	(x)	floor($0)	切り捨て → int
 jawbreaker	ceil	func	(x)	ceil($0)	切り上げ → int
 jawbreaker	round	func	(x)	round($0)	四捨五入 → int
+jawbreaker	digits	func	(x)	digits($0)	桁数 (整数部分) → int
 jawbreaker	min	func	(a, b)	min($0)	2 つのうち小さい値
 jawbreaker	max	func	(a, b)	max($0)	2 つのうち大きい値
 jawbreaker	random	func	(a, b)	random($0)	random(a, b) = a 以上 b 未満のランダムな浮動小数点数

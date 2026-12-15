@@ -20,6 +20,7 @@ jawbreaker	abs	func	(x)	abs($0)	절댓값
 jawbreaker	floor	func	(x)	floor($0)	내림 → int
 jawbreaker	ceil	func	(x)	ceil($0)	올림 → int
 jawbreaker	round	func	(x)	round($0)	반올림 → int
+jawbreaker	digits	func	(x)	digits($0)	자릿수 (정수 부분) → int
 jawbreaker	min	func	(a, b)	min($0)	둘 중 작은 값
 jawbreaker	max	func	(a, b)	max($0)	둘 중 큰 값
 jawbreaker	random	func	(a, b)	random($0)	random(a, b) = a 이상 b 미만의 무작위 실수

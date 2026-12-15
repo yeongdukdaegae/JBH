@@ -175,10 +175,11 @@ ok(/cm=1\/1/.test(acr),'multi-line /* */ comment colored across lines');
   await pg.evaluate(()=>{if(!files['project.jbs'])files['project.jbs']='jbs 1\nname = L\nmain = main.jb\n';files['main.jb']='Use jawbreaker call jaw;\nrun {\n}\n';projectOpen=true;openFile('main.jb');
     ta.value='Use jawbreaker call jaw;\nrun {\n  jaw.log(jaw.Lang)\n}\n';onInput();});
   await pg.waitForTimeout(900);
-  const r=await pg.evaluate(async()=>{const el=errLine,sv=await flushSave();const bl=LINT_BLOCKED;
-    ta.value='Use jawbreaker call jaw;\nrun {\n  jaw.log(jaw.Lang);\n}\n';onInput();lintNow();return {el,sv,bl,el2:errLine,lang:jawLang(),bad2:!!jbLintAll()};});
+  const r=await pg.evaluate(async()=>{const el0=errLine,sv=await flushSave();const bl=LINT_BLOCKED,el=errLine;
+    ta.value='Use jawbreaker call jaw;\nrun {\n  jaw.log(jaw.Lang);\n}\n';onInput();lintNow();return {el0,el,sv,bl,el2:errLine,lang:jawLang(),bad2:!!jbLintAll(),dg:[12345,0,-987.6,9,10].map(MATH.digits.f).join(',')};});
   console.log('  lint:',JSON.stringify(r));
-  ok(r.el===3&&r.sv===false&&r.bl&&r.el2===0&&!r.bad2,'live JB syntax check (red line · save blocked)');
+  ok(r.el0===0&&r.el===3&&r.sv===false&&r.bl&&r.el2===0&&!r.bad2,'JB syntax check on save only (no red line while typing · red line + save blocked on save)');
+  ok(r.dg==='5,1,3,1,2','digits(x)');
   ok(/^(ko|en|ja|zh-CN|zh-TW|[a-z]{2,3})$/.test(r.lang),'jaw.Lang');
 }
 console.log(errs.length?errs.join('\n'):'no page errors');

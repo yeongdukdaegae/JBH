@@ -216,6 +216,7 @@
 //   sqrt(x) pow(a, b) ln(x) log10(x)   pi()
 //   abs(x) min(a, b) max(a, b)         都是 int 則結果為 int
 //   floor(x) ceil(x) round(x)          → int
+//   digits(x)                          → int · 整數部分的位數 (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   random(a, b)                       a 以上、b 以下 (不含 b) 的隨機浮點數
 //   無法計算的值 (sqrt(-1), asin(2) …) 會產生執行階段錯誤
 //   矩陣之間的 + - 等運算目前還沒有 (元素之間可以)

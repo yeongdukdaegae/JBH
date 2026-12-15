@@ -20,6 +20,7 @@ jawbreaker	abs	func	(x)	abs($0)	絕對值
 jawbreaker	floor	func	(x)	floor($0)	向下取整 → int
 jawbreaker	ceil	func	(x)	ceil($0)	向上取整 → int
 jawbreaker	round	func	(x)	round($0)	四捨五入 → int
+jawbreaker	digits	func	(x)	digits($0)	位數 (整數部分) → int
 jawbreaker	min	func	(a, b)	min($0)	兩者中較小的值
 jawbreaker	max	func	(a, b)	max($0)	兩者中較大的值
 jawbreaker	random	func	(a, b)	random($0)	random(a, b) = a 以上、b 以下 (不含 b) 的隨機浮點數

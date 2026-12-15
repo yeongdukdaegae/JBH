@@ -216,6 +216,7 @@
 //   sqrt(x) pow(a, b) ln(x) log10(x)   pi()
 //   abs(x) min(a, b) max(a, b)         int 끼리면 int
 //   floor(x) ceil(x) round(x)          → int
+//   digits(x)                          → int · 정수 부분의 자릿수 (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   random(a, b)                       a 이상 b 미만의 무작위 실수
 //   계산할 수 없는 값(sqrt(-1), asin(2) …)은 실행 오류
 //   행렬끼리 + - 같은 계산은 아직 없음 (성분끼리는 가능)

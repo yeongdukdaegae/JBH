@@ -1,5 +1,8 @@
 0.10.2
 Added
+- Language: digits(x) — number of digits in the integer part (12345 → 5 · sign and fraction ignored · 0 → 1) · EXE · HTML · Lite
+- Dev.: %name% · %alias.var% inside strings are highlighted (same as Lite)
+- Lite: the red-line (syntax error) check runs only when saving
 - Dev.: the red-line (syntax error) check runs only when saving — not while typing or when opening a tab (autosave checks in the background first)
 - Styler: folding the sidebar frees all drawing data (rebuilt when shown again)
 - Terra: layer (snow · rock · grass …) borders are computed finely inside cells and blended along the texture — clean borders instead of grid stairs · blurry bands (JDH_OLDBLEND=1 = old)

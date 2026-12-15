@@ -20,6 +20,7 @@ jawbreaker	abs	func	(x)	abs($0)	absolute value
 jawbreaker	floor	func	(x)	floor($0)	round down → int
 jawbreaker	ceil	func	(x)	ceil($0)	round up → int
 jawbreaker	round	func	(x)	round($0)	round → int
+jawbreaker	digits	func	(x)	digits($0)	digit count (integer part) → int
 jawbreaker	min	func	(a, b)	min($0)	the smaller of two
 jawbreaker	max	func	(a, b)	max($0)	the larger of two
 jawbreaker	random	func	(a, b)	random($0)	random(a, b) = random number from a up to (not including) b

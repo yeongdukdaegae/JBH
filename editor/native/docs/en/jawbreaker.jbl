@@ -216,6 +216,7 @@
 //   sqrt(x) pow(a, b) ln(x) log10(x)   pi()
 //   abs(x) min(a, b) max(a, b)         int when all values are ints
 //   floor(x) ceil(x) round(x)          → int
+//   digits(x)                          → int · digits in the integer part (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   random(a, b)                       random number from a up to (not including) b
 //   values that can't be calculated (sqrt(-1), asin(2) …) are run errors
 //   no matrix-to-matrix + - yet (elements can be calculated)

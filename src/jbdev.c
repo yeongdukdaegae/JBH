@@ -694,7 +694,13 @@ static void colorLines(int la, int lb) {
     for (int i = 0; i < L;) {
         wchar_t c = w[i];
         if (c == L'/' && i + 1 < L && w[i + 1] == L'/') { int j = i; while (j < L && w[j] != L'\r' && w[j] != L'\n') j++; PAINT(i, j, C_COM); i = j; continue; }
-        if (c == L'"') { int j = i + 1; while (j < L && w[j] != L'"' && w[j] != L'\r' && w[j] != L'\n') { if (w[j] == L'\\' && j + 1 < L) j++; j++; } if (j < L && w[j] == L'"') j++; PAINT(i, j, C_STR); i = j; continue; }
+        if (c == L'"') { int j = i + 1; while (j < L && w[j] != L'"' && w[j] != L'\r' && w[j] != L'\n') { if (w[j] == L'\\' && j + 1 < L) j++; j++; } if (j < L && w[j] == L'"') j++; PAINT(i, j, C_STR);
+            for (int k = i + 1; k < j - 1; k++) {   /* (0.10.2) "…%이름%…" 의 %이름% · %별칭.변수% 를 강조 (웹 판 Lite 와 같게 · %% = % 글자라 건너뜀) */
+                if (w[k] != L'%') continue; if (w[k + 1] == L'%') { k++; continue; }
+                int q = k + 1, dots = 0; if (!(iswalpha(w[q]) || w[q] == L'_' || w[q] > 0x7f)) continue;
+                while (q < j && (iswalnum(w[q]) || w[q] == L'_' || w[q] > 0x7f || (w[q] == L'.' && !dots && q + 1 < j && (iswalpha(w[q + 1]) || w[q + 1] == L'_' || w[q + 1] > 0x7f)))) { if (w[q] == L'.') dots++; q++; }
+                if (q < j && w[q] == L'%') { PAINT(k, q + 1, C_KW); k = q; } }
+            i = j; continue; }
         if (c == L'[' && i + 1 < L && w[i + 1] == L'[') {   /* 링크 [[주소|색]] (웹 판 urlish 와 거의 같게: 빈칸 · 따옴표 · 쉼표 · 대괄호 없음 + . 또는 :) */
             int j = i + 2, dot = 0; while (j + 1 < L && !(w[j] == L']' && w[j + 1] == L']') && w[j] > L' ' && w[j] != L'"' && w[j] != L',' && w[j] != L'[' && w[j] != L']') { if (w[j] == L'.' || w[j] == L':') dot = 1; j++; }
             if (dot && j + 1 < L && w[j] == L']' && w[j + 1] == L']') { PAINT(i, j + 2, C_STR); i = j + 2; continue; }
