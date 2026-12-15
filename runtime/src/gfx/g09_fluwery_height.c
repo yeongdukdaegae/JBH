@@ -192,7 +192,7 @@ static void flhSWE(Flu *F, double h) {
     #undef HP
 }
 static void flhWave(Flu *F, double h) {
-    if (F->su && F->sw && !getenv("JDH_OLDWAVE2")) { flhSWE(F, h); return; }   /* 파동 방정식 (얕은 물: 빠르기 √(g × 깊이)) · 가장자리 = 벽 (되튐) · 부피 그대로 · 점성만큼 잦아듦 */
+    if (F->su && F->sw && !ENVON("JDH_OLDWAVE2")) { flhSWE(F, h); return; }   /* 파동 방정식 (얕은 물: 빠르기 √(g × 깊이)) · 가장자리 = 벽 (되튐) · 부피 그대로 · 점성만큼 잦아듦 */
     int gx = F->gx, gz = F->gz; double g = BOX_G * fabs(boxGrav), dep = fmax(0.005, F->vol / (F->fw * F->fd)), c2 = g * dep, dm = fmin(F->cx, F->cz);
     int ns = (int)ceil(sqrt(c2) * h / (0.45 * dm)); if (ns < 1) ns = 1; if (ns > 8) { ns = 8; double cm = 0.45 * dm * ns / h; c2 = cm * cm; }
     double dt = h / ns, damp = exp(-dt * (0.25 + 6 * F->visc)), kx = c2 * dt / (F->cx * F->cx), kz = c2 * dt / (F->cz * F->cz), kv = 0.03 * (1 + 3 * F->visc), *H = F->hh, *V = F->hv;
@@ -296,16 +296,16 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
         }
         int gone = x[1] < -60; double mg = fmax(0.1, 2 * fmax(F->cx, F->cz));   /* (0.9.6b) 바닥 넓이 둘레 2 칸 (≥ 0.1) 도 안으로 (액체와 벽 사이 틈에 물방울이 고여 남던 것 → 가장자리 칸의 물이 됨) */
         if (!gone && F->nn[i] != 3 && x[0] >= F->fx0 - mg && x[0] <= F->fx0 + F->fw + mg && x[2] >= F->fz0 - mg && x[2] <= F->fz0 + F->fd + mg && v[1] <= 0) {
-            double S = F->emode == FM_HEIGHT ? F->y0 + (getenv("JDH_OLDMERGE") ? flhS(F, x[0], x[2]) : fmin(flhS(F, x[0], x[2]), flhSmooth(F, F->hh, x[0], x[2]) + flhSmooth(F, F->hp, x[0], x[2]))) + F->hg : flhLevel(F);   /* (0.10.2) 그려진 수면 (매끈하게 한 것) 아래로 들어간 뒤에 합침 — 물줄기 끝이 수면 위에서 끊겨 보이던 것 */
+            double S = F->emode == FM_HEIGHT ? F->y0 + (ENVON("JDH_OLDMERGE") ? flhS(F, x[0], x[2]) : fmin(flhS(F, x[0], x[2]), flhSmooth(F, F->hh, x[0], x[2]) + flhSmooth(F, F->hp, x[0], x[2]))) + F->hg : flhLevel(F);   /* (0.10.2) 그려진 수면 (매끈하게 한 것) 아래로 들어간 뒤에 합침 — 물줄기 끝이 수면 위에서 끊겨 보이던 것 */
             double vs = -v[1]; unsigned hs = (unsigned)i * 2654435761u ^ (unsigned)(F->tv * 977.0) * 40503u ^ (unsigned)F->n * 2246822519u; double u1 = (hs & 0xffff) / 65535.0, u2 = ((hs >> 16) & 0xffff) / 65535.0;
-            if (x[1] <= S && F->emode == FM_HEIGHT && F->nn[i] != 1 && vs > 1.2 && u1 < fmin(0.55, (vs - 1.2) * 0.3) * (1 - 0.85 * fmin(1, F->visc)) * (F->nn[i] == 5 && !getenv("JDH_OLDSTREAM") ? fluDropK() : fmin(1, F->sp / 0.07))) {   /* (0.10.2 · 「튀기는 것도」) 이어진 물줄기도 튐 — 방울은 실제 크기 (mm) 로 따로 그림 (fluDrops) */   /* (0.10.2) 튀는 몫은 입자 크기에 비례 (작은 세면대에서 2 cm 입자가 왕관처럼 튀면 물줄기 끝에 혹이 생겼음 · 실제 물방울은 mm) */   /* (0.9.6b) 물줄기가 수면을 세게 때림 → 일부는 물방울로 튀어 오름 (왕관처럼 바깥 · 위로 · 빠를수록 많이 · 끈적이면 적게) · 다시 떨어지면 물이 됨 (양 그대로) */
+            if (x[1] <= S && F->emode == FM_HEIGHT && F->nn[i] != 1 && vs > 1.2 && u1 < fmin(0.55, (vs - 1.2) * 0.3) * (1 - 0.85 * fmin(1, F->visc)) * (F->nn[i] == 5 && !ENVON("JDH_OLDSTREAM") ? fluDropK() : fmin(1, F->sp / 0.07))) {   /* (0.10.2 · 「튀기는 것도」) 이어진 물줄기도 튐 — 방울은 실제 크기 (mm) 로 따로 그림 (fluDrops) */   /* (0.10.2) 튀는 몫은 입자 크기에 비례 (작은 세면대에서 2 cm 입자가 왕관처럼 튀면 물줄기 끝에 혹이 생겼음 · 실제 물방울은 mm) */   /* (0.9.6b) 물줄기가 수면을 세게 때림 → 일부는 물방울로 튀어 오름 (왕관처럼 바깥 · 위로 · 빠를수록 많이 · 끈적이면 적게) · 다시 떨어지면 물이 됨 (양 그대로) */
                 double an = u2 * 6.2832, out = vs * (0.18 + 0.22 * u1 / 0.55), up = vs * (0.22 + 0.28 * u2);
                 v[0] = v[0] * 0.3 + cos(an) * out; v[2] = v[2] * 0.3 + sin(an) * out; v[1] = up; x[1] = S + 0.3 * F->sp; F->nn[i] = 1; F->slp[i] = 0;
                 int c = flhCol(F, x[0], x[2]), ix = c % F->gx, jz = c / F->gx, nn = 0, nb4[4]; double dv = fmin(3, vs) * 0.02;   /* 때린 자리는 살짝 꺼지고 이웃은 그만큼 오름 (합 0 · 부피 그대로) */
                 if (ix > 0) nb4[nn++] = c - 1; if (ix < F->gx - 1) nb4[nn++] = c + 1; if (jz > 0) nb4[nn++] = c - F->gx; if (jz < F->gz - 1) nb4[nn++] = c + F->gx;
                 if (nn) { F->hv[c] -= dv; for (int u = 0; u < nn; u++) F->hv[nb4[u]] += dv / nn; }
             } else
-            if (x[1] <= S && F->emode == FM_HEIGHT && !getenv("JDH_OLDMERGE") && (getenv("JDH_NOPLUNGE") ? x[1] > S - 5.0 * F->sp : flhPlunge(F, i, x, v, S, h))) {   /* (0.10.2 · 사용자: 「물에 닿으면 물방울이 사라짐」) 수면 아래 한 칸까지는 그대로 (빠르기 그대로 · 느리게 하면 수면 위에 혹처럼 쌓였음) → 그림에서 수면으로 스며들어 녹아듦 (닿는 순간 사라지던 것) */
+            if (x[1] <= S && F->emode == FM_HEIGHT && !ENVON("JDH_OLDMERGE") && (ENVON("JDH_NOPLUNGE") ? x[1] > S - 5.0 * F->sp : flhPlunge(F, i, x, v, S, h))) {   /* (0.10.2 · 사용자: 「물에 닿으면 물방울이 사라짐」) 수면 아래 한 칸까지는 그대로 (빠르기 그대로 · 느리게 하면 수면 위에 혹처럼 쌓였음) → 그림에서 수면으로 스며들어 녹아듦 (닿는 순간 사라지던 것) */
             } else
             if (x[1] <= S) {   /* 물이 됨 */
                 F->vol += q; gone = 1;
@@ -434,7 +434,7 @@ static void fluTriS(Flu *F, int *nt, const double *a, const double *b, const dou
 static void flhMesh(Flu *F) {   /* height · visual 그림: 날고 있는 물방울 (등치면) + 수면 (곱게 나눈 격자) + 옆 네 면 + 바닥 */
     fluMesh(F); Model3 *md = F->md; int nt = md->p[0].ntri;
     fluStream(F, &nt); fluDrops(F, &nt); md->p[0].ntri = nt;
-    if (F->vol <= 0 || F->fw <= 0 || F->fd <= 0) { md->nv = nt * 3; return; }
+    if (F->vol <= 0 || F->fw <= 0 || F->fd <= 0) { md->nv = nt * 3; md->bbV = NULL; return; }
     int sx, sz;
     if (F->emode == FM_VIS) { double r = F->fw / F->fd; sx = r >= 1 ? 48 : (int)fmax(2, lround(48 * r)); sz = r >= 1 ? (int)fmax(2, lround(48 / r)) : 48; }
     else { int sub = (int)ceil(64.0 / (F->gx > F->gz ? F->gx : F->gz)); if (sub < 1) sub = 1; if (sub > 4) sub = 4; sx = F->gx * sub; sz = F->gz * sub; }
@@ -455,7 +455,7 @@ static void flhMesh(Flu *F) {   /* height · visual 그림: 날고 있는 물방
         }
     }
     for (int c = 0; c < nvx; c++) if (Y[c] < mn) Y[c] = mn;
-    if (F->emode == FM_HEIGHT && F->clar <= 0 && !getenv("JDH_NOSTREAMCLIP")) {   /* (0.10.2 · 사용자: 「물은 왼쪽이 자연스러워」) 사실적 투명에서도 물속 물줄기를 남김 (잘라 낸 판 991dd6f 되돌림) */   /* 비치는 물 (setClarity) 이면 물속 물줄기도 보임 */   /* (0.10.2 · 「물 닿기 전 뭉쳐지는 게 그럼」) 물줄기 · 물방울 겉면 중 수면 아래 (물속) 삼각형은 버림 — 깊이 버퍼 없는 기본 그리기에서 물속 끝 (둥근 머리) 이 수면 위에 덧그려져 혹처럼 보였음 */
+    if (F->emode == FM_HEIGHT && F->clar <= 0 && !ENVON("JDH_NOSTREAMCLIP")) {   /* (0.10.2 · 사용자: 「물은 왼쪽이 자연스러워」) 사실적 투명에서도 물속 물줄기를 남김 (잘라 낸 판 991dd6f 되돌림) */   /* 비치는 물 (setClarity) 이면 물속 물줄기도 보임 */   /* (0.10.2 · 「물 닿기 전 뭉쳐지는 게 그럼」) 물줄기 · 물방울 겉면 중 수면 아래 (물속) 삼각형은 버림 — 깊이 버퍼 없는 기본 그리기에서 물속 끝 (둥근 머리) 이 수면 위에 덧그려져 혹처럼 보였음 */
         int w = 0; Part3 *pt = &md->p[0];
         for (int k = 0; k < nt; k++) { double (*v)[3] = md->v + (long)k * 3; int below = 1;
             for (int q = 0; q < 3 && below; q++) { double x = v[q][0] + F->P[0], y = v[q][1] + F->P[1], z = v[q][2] + F->P[2];
@@ -491,7 +491,7 @@ static void flhMesh(Flu *F) {   /* height · visual 그림: 날고 있는 물방
     }
     { double a[3] = {F->fx0, y0, F->fz0}, b[3] = {F->fx0 + F->fw, y0, F->fz0}, c[3] = {F->fx0, y0, F->fz0 + F->fd}, d[3] = {F->fx0 + F->fw, y0, F->fz0 + F->fd}; fluTri(F, &nt, a, b, c, dn); fluTri(F, &nt, b, d, c, dn); }
     #undef FV
-    md->nv = nt * 3; md->p[0].ntri = nt; md->rad = 0;
+    md->nv = nt * 3; md->p[0].ntri = nt; md->rad = 0; md->bbV = NULL;
 }
 static void fluDraw(Flu *F) { if (F->emode == FM_PART) fluMesh(F); else flhMesh(F); }
 static void fluToHF(Flu *F) {   /* 입자 → 높이장 (칸마다 입자 수 × 간격³ · 두 번 고르게 · 부피 그대로) */

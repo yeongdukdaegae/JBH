@@ -722,7 +722,7 @@ static void membMake(Node *c, const char *in, const double *p, const double *wd,
         x[0] = M->x0 + i * M->dx; x[1] = p[1]; x[2] = M->z0 + j * M->dz; memcpy(&M->xp[a * 3], x, sizeof(double) * 3); M->v[a * 3] = M->v[a * 3 + 1] = M->v[a * 3 + 2] = 0;
         M->pin[a] = M->inv || i == 0 || j == 0 || i == nx || j == nz;   /* setSelfResist 0 = 불변 강체: 모든 마디를 고정 (평평한 판 그대로) */
     }
-    for (int q = 0; q < M->np; q++) { md->v[q][0] = M->x[q * 3] - p[0]; md->v[q][1] = 0; md->v[q][2] = M->x[q * 3 + 2] - p[2]; }
+    for (int q = 0; q < M->np; q++) { md->v[q][0] = M->x[q * 3] - p[0]; md->v[q][1] = 0; md->v[q][2] = M->x[q * 3 + 2] - p[2]; } md->bbV = NULL;
     md->rad = 0;
     if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
 }

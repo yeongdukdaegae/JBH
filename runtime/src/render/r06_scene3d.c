@@ -101,6 +101,9 @@ static void render3dIn(DrawList *dl) {
         if (MIRP && mirIn(dl->v[i])) continue;   /* 거울 그림: 거울 자신은 빼고 */
         if (vq + 8 < nVIS) { const char *po = (const char *)dl->v[VIS[vq + 8]]; __builtin_prefetch(po); __builtin_prefetch(po + 64); __builtin_prefetch(po + offsetof(Obj, m3)); }   /* (0.10.1) 앞 물체 미리 읽기 */
         if (ctOn) { double t_ = perf_now(); CT_MS[ctC] += t_ - ctT; ctT = t_; } ctC = 0; T3_DF = 0;
+        { static int on = -1; if (on < 0) on = getenv("JDH_OBJMS") != NULL; if (on) {   /* (0.10.2) 시험용: 물체마다 CPU ms (240 프레임 평균 · 거울 그림은 한 줄) */ static const char *ln; static double tl, acc[64]; static const char *nm[64]; static int nn, fr; double t_ = perf_now();
+            if (ln) { int k; for (k = 0; k < nn && nm[k] != ln; k++); if (k == nn && nn < 64) nm[nn++] = ln; if (k < 64) acc[k] += t_ - tl; }
+            ln = MIRP ? "(거울 그림)" : dl->v[i]->id; tl = t_; if (vq == 0 && !MIRP && ++fr % 240 == 0) { for (int k = 0; k < nn; k++) if (acc[k] / 240 > 0.05) fprintf(stderr, "[obj] %s %.2f\n", nm[k], acc[k] / 240); fprintf(stderr, "--\n"); memset(acc, 0, sizeof acc); } } }
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
         if (o->ter && !terVis) continue;
         if (o->m3->model->cave && !noCC && !cvOn[i]) { R3_OBJD++; continue; }   /* (0.10.1) 바위 뒤 동굴 조각 */
@@ -308,7 +311,10 @@ static void render3dIn(DrawList *dl) {
         if (md->cave) T3_GROUND = GLON ? -1 : -3;   /* 동굴 = 지형 층 (기본 그리기 · 지형과 깊이로 섞임) */
         else if (md->nv >= 3) {
             double y0 = W[0][1], y1 = y0, x0 = W[0][0], x1 = x0, z0 = W[0][2], z1 = z0;
-            for (int k = 1; k < md->nv; k++) { y0 = fmin(y0, W[k][1]); y1 = fmax(y1, W[k][1]); x0 = fmin(x0, W[k][0]); x1 = fmax(x1, W[k][0]); z0 = fmin(z0, W[k][2]); z1 = fmax(z1, W[k][2]); }
+            if (!m->rot[0] && !m->rot[1] && !m->rot[2] && !sf && md->bbN == md->nv && md->bbV == (const void *)md->v && !ENVON("JDH_NOBBC")) {   /* (0.10.2 · 최적화) 돌리지 않은 물체: 모델 상자 (캐시) × 크기 + 자리 — 꼭짓점을 매 프레임 다 훑지 않음 */
+                for (int a = 0; a < 3; a++) { double u = md->bbl[a] * s[a], v = md->bbh[a] * s[a], lo = u < v ? u : v, hi = u < v ? v : u; if (a == 0) { x0 = P_[0] + lo; x1 = P_[0] + hi; } else if (a == 1) { y0 = P_[1] + lo; y1 = P_[1] + hi; } else { z0 = P_[2] + lo; z1 = P_[2] + hi; } } }
+            else { for (int k = 1; k < md->nv; k++) { const double *w = W[k]; y0 = w[1] < y0 ? w[1] : y0; y1 = w[1] > y1 ? w[1] : y1; x0 = w[0] < x0 ? w[0] : x0; x1 = w[0] > x1 ? w[0] : x1; z0 = w[2] < z0 ? w[2] : z0; z1 = w[2] > z1 ? w[2] : z1; }
+                if (!sf && md->bbV != (const void *)md->v) { double l[3] = {md->v[0][0], md->v[0][1], md->v[0][2]}, h[3] = {l[0], l[1], l[2]}; for (int k = 1; k < md->nv; k++) for (int a = 0; a < 3; a++) { double q = md->v[k][a]; if (q < l[a]) l[a] = q; if (q > h[a]) h[a] = q; } memcpy(md->bbl, l, sizeof l); memcpy(md->bbh, h, sizeof h); md->bbN = md->nv; md->bbV = (const void *)md->v; } }
             /* (0.9.8) 얇은 판 (setCube 바닥 · 납작한 그림자 원판) 도 바닥 — 두께가 가로 · 깊이의 2% 이하 · 0.25 이하면 윗면 높이 (y1) 의 바닥으로 */
             double th = y1 - y0, sp = fmin(x1 - x0, z1 - z0);
             if ((th <= 1e-4 * (1 + fabs(y0)) || (th <= 0.02 * sp && th <= 0.25)) && C3E[1] > y1) {
@@ -360,7 +366,8 @@ static void render3dIn(DrawList *dl) {
                     if (T3_RTR && m->rtr) {   /* (0.10.2) 사실적 투명: 뒷면 = 두께 (빛 계산 없음) · 거울 금속은 앞면만 */
                         CV A, B, Cv; memset(&A, 0, sizeof A); memset(&B, 0, sizeof B); memset(&Cv, 0, sizeof Cv); memcpy(A.c, Cm[ia], sizeof A.c); memcpy(B.c, Cm[ib], sizeof B.c); memcpy(Cv.c, Cm[ic], sizeof Cv.c);
                         int vn0 = T3_VN; T3_VN = 0;
-                        if (smP && !getenv("JDH_FLATBACK")) {   /* (0.10.2 · 「미세한 깨짐」) 뒷면도 매끈한 법선 (나가는 빛이 삼각형마다 꺾여 렌즈 속에 톱니 · 칸이 생김) */
+                        static int flatB = -1; if (flatB < 0) flatB = getenv("JDH_FLATBACK") != NULL;
+                        if (smP && !flatB) {   /* (0.10.2 · 「미세한 깨짐」) 뒷면도 매끈한 법선 (나가는 빛이 삼각형마다 꺾여 렌즈 속에 톱니 · 칸이 생김) */
                             CV *cvp[3] = {&A, &B, &Cv}; int kk[3] = {0, mirror ? 2 : 1, mirror ? 1 : 2};
                             for (int q = 0; q < 3; q++) { const float *N = pt->nrm[ti] + kk[q] * 3; double x = N[0] / (fabs(s[0]) > 1e-12 ? s[0] : 1e-12), y = N[1] / (fabs(s[1]) > 1e-12 ? s[1] : 1e-12), z = N[2] / (fabs(s[2]) > 1e-12 ? s[2] : 1e-12), t;
                                 t = x * xf.cz - y * xf.sz; y = x * xf.sz + y * xf.cz; x = t; t = y * xf.cx - z * xf.sx; z = y * xf.sx + z * xf.cx; y = t; t = x * xf.cy + z * xf.sy; z = -x * xf.sy + z * xf.cy; x = t;
