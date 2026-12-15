@@ -1,0 +1,406 @@
+/* gfx/g04_objector.c — obJector 3D · optix 명령 (opxCall) · jook 머리
+ * gfx.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
+/* ---------- obJector (3D · 0.9.2) — DisPlayer 의 형제 (같이 못 씀) · 오브젝트 표는 같이 씀 (태그 · 귀속 코드 · cloneObj · removeObj · obj.id.…)
+ *   모델 = OK_M3D (위치 = pos[0..1] + m3->z · 크기 = scale[0..1] + m3->sz · 돌림 m3->rot (도 · Z → X → Y 차례)) · 면 = OK_F3D 오브젝트 "id_k" (색 · 투명도 · 텍스쳐)
+ *   그리기는 render.c 의 render3d (투영 · 뒷면 감추기 · 깊이 정렬 · 빛) · 2D 는 UI 로만 (born) */
+Cam3 CAM3 = {{0, 2, 6}, {0, 0, 0}, 50, {-0.4, 1, 0.6}, 0.35, 1, 0, 30, 20, 6.5, 1};
+int gfx_oje(void) { return (*skf(SCN) & 8) != 0; }   /* 지금 장면이 3D (obJector) 장면인지 */
+int OJE_RMODE = 0; double OJE_RDIST = 100; double OJE_EXR = 0; int OJE_AA = 0;   /* 그리기 범위 (oje.setRenderMode · setRenderDistance) · setExRender = 흐리게 시작하는 거리 (0 = 끔) */
+Obj *gfx_obj(const char *id) { return obj_get(id); }
+static void mat13(Node *a, Env *env, double *out) {
+    Value v = ev(a, env);
+    if (v.k != V_MAT || v.u.m->r != 1 || v.u.m->c != 3) { char *k = kind_txt(v); RT(a, "matrix[1, 3] 행렬 ([x, y, z]) 이 필요합니다 (받은 값: %s)", k); }
+    out[0] = v.u.m->d[0]; out[1] = v.u.m->d[1]; out[2] = v.u.m->d[2]; v_free(&v);
+}
+/* (0.9.8) 숫자 몇 개 — 숫자 하나 · [a, b, …] 행렬 · 리스트 (setShape 의 값) */
+static int numsArg(Node *a, Env *env, double *out, int max) {
+    Value v = ev(a, env); int n = 0;
+    if (v.k == V_NUM) out[n++] = v.u.n;
+    else if (v.k == V_MAT) { for (int i = 0; i < v.u.m->r * v.u.m->c && n < max; i++) out[n++] = v.u.m->d[i]; }
+    else if (v.k == V_LIST) { for (int i = 0; i < v.u.l->n && n < max; i++) { if (v.u.l->items[i].k != V_NUM) { v_free(&v); RT(a, "값 리스트의 %d 번째가 숫자가 아닙니다", i + 1); } out[n++] = v.u.l->items[i].u.n; } }
+    else { char *k = kind_txt(v); RT(a, "값은 숫자 · [숫자, …] 입니다 (받은 값: %s)", k); }
+    v_free(&v); return n;
+}
+/* (0.9.8) compound [[a, b, …], …] — 줄마다 k 개 (malloc · 줄 수 *n) */
+static double *rowsArg(Node *a, Env *env, int k, int *n, const char *what) {
+    Value v = ev(a, env);
+    if (v.k == V_MAT && v.u.m->c == k) { double *o = malloc(sizeof(double) * k * (v.u.m->r ? v.u.m->r : 1)); memcpy(o, v.u.m->d, sizeof(double) * k * v.u.m->r); *n = v.u.m->r; v_free(&v); return o; }
+    if (v.k != V_LIST) { char *t = kind_txt(v); RT(a, "%s 의 compound ([[…], …]) 입니다 (받은 값: %s)", what, t); }
+    double *o = malloc(sizeof(double) * k * (v.u.l->n ? v.u.l->n : 1)); *n = v.u.l->n;
+    for (int i = 0; i < v.u.l->n; i++) {
+        Value *x = &v.u.l->items[i];
+        if (x->k == V_MAT && x->u.m->r * x->u.m->c == k) { memcpy(o + i * k, x->u.m->d, sizeof(double) * k); continue; }
+        if (x->k == V_LIST && x->u.l->n == k) { int ok = 1; for (int q = 0; q < k; q++) { if (x->u.l->items[q].k != V_NUM) ok = 0; else o[i * k + q] = x->u.l->items[q].u.n; } if (ok) continue; }
+        free(o); v_free(&v); RT(a, "%s 입니다 — %d 번째가 숫자 %d 개가 아닙니다", what, i + 1, k);
+    }
+    v_free(&v); return o;
+}
+static void camOrbitK(Cam3 *k) {
+    double y = k->yaw * D2R, p = k->pitch * D2R;
+    k->eye[0] = k->at[0] + k->dist * cos(p) * sin(y); k->eye[1] = k->at[1] + k->dist * sin(p); k->eye[2] = k->at[2] + k->dist * cos(p) * cos(y);
+}
+static void camFromEyeK(Cam3 *k) {
+    double dx = k->eye[0] - k->at[0], dy = k->eye[1] - k->at[1], dz = k->eye[2] - k->at[2], d = sqrt(dx * dx + dy * dy + dz * dz);
+    if (d < 1e-9) d = 1e-9;
+    k->dist = d; k->pitch = asin(fmax(-1, fmin(1, dy / d))) / D2R; k->yaw = atan2(dx, dz) / D2R;
+}
+static void camOrbitApply(void) { camOrbitK(&CAM3); }
+static void camFromEye(void) { camFromEyeK(&CAM3); }
+/* 이동 · 돌림 트윈 (ms) */
+typedef struct { const char *id; int prop, ease; double from[3], to[3], start, ms; } T3;   /* prop 0 = 위치 · 1 = 돌림 */
+static T3 *T3S; static int nT3, capT3;
+static int kBoneKids(Obj *o);
+static void kBoneFollow(Obj *o, const double *p0, const double *r0, int depth);
+static void m3Set(Obj *o, int prop, const double *v) {   /* 코드로 위치 · 돌림 (setObjPos · setRotation · rotateObj · 이징) — 뼈 자식 (kef.setBone) 이 관절 둘레로 따라옴 (0.9.8) */
+    double p0[3] = {o->pos[0], o->pos[1], o->m3->z}, r0[3]; memcpy(r0, o->m3->rot, sizeof r0);
+    if (prop == 0) { o->pos[0] = v[0]; o->pos[1] = v[1]; o->m3->z = v[2]; } else memcpy(o->m3->rot, v, sizeof(double) * 3);
+    if (kBoneKids(o)) kBoneFollow(o, p0, r0, 0);
+}
+static void t3Add(Obj *o, int prop, const double *to, double ms) {
+    for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == prop) T3S[i--] = T3S[--nT3];
+    if (ms <= 0) { m3Set(o, prop, to); redraw(); return; }
+    if (nT3 == capT3) { capT3 = capT3 ? capT3 * 2 : 16; T3S = jb_realloc(T3S, sizeof(T3) * capT3); }
+    T3 *t = &T3S[nT3++]; t->id = o->id; t->prop = prop; t->ease = 0; t->start = perf_now(); t->ms = ms; memcpy(t->to, to, sizeof t->to);
+    if (prop == 0) { t->from[0] = o->pos[0]; t->from[1] = o->pos[1]; t->from[2] = o->m3->z; } else memcpy(t->from, o->m3->rot, sizeof t->from);
+}
+static void t3Step(void) {
+    double now = perf_now();
+    for (int i = 0; i < nT3; i++) {
+        T3 *t = &T3S[i]; Obj *o = obj_get(t->id); if (!o || o->kind != OK_M3D) { T3S[i--] = T3S[--nT3]; continue; }
+        double k = (now - t->start) / t->ms; if (k > 1) k = 1;
+        if (t->ease && k < 1) k = jb_ease(t->ease, k);
+        double v[3]; for (int q = 0; q < 3; q++) v[q] = t->from[q] + (t->to[q] - t->from[q]) * k;
+        m3Set(o, t->prop, v); redraw();
+        if (k >= 1) T3S[i--] = T3S[--nT3];
+    }
+}
+/* 화면을 누른 채 끌면 카메라가 가운데 (보는 곳) 를 돎 — 블렌더식 턴테이블 · 물체가 마우스를 따라 돎 */
+static void ojeDrag(void) {
+    static int held; static double lx, ly;
+    if (!CAM3.drag || !rd_is_open()) { held = 0; return; }
+    if (!in_clicked()) { held = 0; return; }
+    double mx, my; in_mouse(&mx, &my);
+    if (held && (mx != lx || my != ly)) {
+        CAM3.yaw -= (mx - lx) * 0.4; CAM3.pitch = fmax(-89, fmin(89, CAM3.pitch - (my - ly) * 0.4));
+        CAM3.orbit = 1; camOrbitApply(); redraw();
+    }
+    held = 1; lx = mx; ly = my;
+}
+/* YunMint — obJector 의 3D 카메라 (SeongBin 과 같은 이름 + rotateCam · lookAt · setFov · orbit)
+ *   followObj (0.9.8) = 눈은 그대로 · 매 프레임 그 오브젝트의 피벗 (또는 KefRame 포인트) 을 봄 — followOut · 다른 것을 보면 (lookAt · follow · rotateCam · orbit) 풀림
+ *   메인 카메라 = CAM3 그 자체 (oje.setCamera · orbitCamera · orbitDrag 도 메인 카메라에) · 다른 카메라는 사본 · 빛 · 주변광 · 끌기는 카메라와 따로 (바꿔도 그대로) */
+typedef struct { const char *name; Cam3 c; const char *follow, *look; double mf[3], mt[3], ms0, mms; int mv; double rf[3], rt[3], rs0, rms; int rv; } Yun;
+static Yun *YUN; static int nYun, capYun, yunMain = -1, yunOn;
+static Cam3 *ycam(int i) { return i == yunMain ? &CAM3 : &YUN[i].c; }
+static void lookAngles(Cam3 *k, double *a) {   /* 보는 방향의 [위아래, 좌우, 기울임] (도) */
+    double f[3] = {k->at[0] - k->eye[0], k->at[1] - k->eye[1], k->at[2] - k->eye[2]}, L = sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]); if (L < 1e-9) L = 1e-9;
+    a[0] = asin(fmax(-1, fmin(1, f[1] / L))) / D2R; a[1] = atan2(f[0], f[2]) / D2R; a[2] = k->roll;
+}
+static void lookSet(Cam3 *k, const double *a) {
+    double f[3] = {k->at[0] - k->eye[0], k->at[1] - k->eye[1], k->at[2] - k->eye[2]}, L = sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]); if (L < 1e-9) L = 1;
+    double p = fmax(-89.9, fmin(89.9, a[0])) * D2R, y = a[1] * D2R;
+    k->at[0] = k->eye[0] + L * cos(p) * sin(y); k->at[1] = k->eye[1] + L * sin(p); k->at[2] = k->eye[2] + L * cos(p) * cos(y); k->roll = a[2];
+    camFromEyeK(k);
+}
+static void rotMat(const double *rot, double *R);
+static int yunLookPt(const char *id, double *p) {   /* 오브젝트의 피벗 (jook.setCenter · ModelList 피벗) — 면이면 그 모델 · KefRame 포인트는 그 자리 */
+    Obj *t = obj_get(id); if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner); if (!t || t->kind != OK_M3D || !t->m3) return 0;
+    double R[9], l[3] = {t->m3->boff[0] + t->m3->bcom[0], t->m3->boff[1] + t->m3->bcom[1], t->m3->boff[2] + t->m3->bcom[2]}, w[3]; rotMat(t->m3->rot, R);
+    for (int a = 0; a < 3; a++) w[a] = R[a * 3] * l[0] + R[a * 3 + 1] * l[1] + R[a * 3 + 2] * l[2];
+    p[0] = t->pos[0] + w[0]; p[1] = t->pos[1] + w[1]; p[2] = t->m3->z + w[2]; return 1;
+}
+static int yunLook(Node *c, Env *env, int i, Node *a) {   /* followObj ("id") · followOut (a = NULL) */
+    Yun *y = &YUN[i]; if (!a) { y->look = NULL; y->follow = NULL; return S_OK; }
+    char *tid = strArg(a, env); Obj *g = objOf(tid, a); free(tid);
+    if (g->kind != OK_M3D && g->kind != OK_F3D) RT(a, "followObj 는 3D 오브젝트 · 포인트만 봅니다 ('%s' 은(는) UI)", g->id);
+    y->look = g->id; y->follow = NULL; y->rv = 0; (void)c;
+    Cam3 *k = ycam(i); double at[3]; if (yunLookPt(g->id, at)) { memcpy(k->at, at, sizeof at); camFromEyeK(k); if (i == yunMain) redraw(); }
+    return S_OK;
+}
+static void yunMoveTo(Cam3 *k, const double *e) { for (int q = 0; q < 3; q++) { k->at[q] += e[q] - k->eye[q]; k->eye[q] = e[q]; } }
+static void yunStep(void) {
+    if (!yunOn) return;
+    double now = perf_now();
+    for (int i = 0; i < nYun; i++) {
+        Yun *y = &YUN[i]; Cam3 *k = ycam(i); int ch = 0;
+        if (y->mv) { double t = (now - y->ms0) / y->mms; if (t > 1) t = 1; double e[3]; for (int q = 0; q < 3; q++) e[q] = y->mf[q] + (y->mt[q] - y->mf[q]) * t; yunMoveTo(k, e); camFromEyeK(k); ch = 1; if (t >= 1) y->mv = 0; }
+        if (y->rv) { double t = (now - y->rs0) / y->rms; if (t > 1) t = 1; double a[3]; for (int q = 0; q < 3; q++) a[q] = y->rf[q] + (y->rt[q] - y->rf[q]) * t; lookSet(k, a); ch = 1; if (t >= 1) y->rv = 0; }
+        if (y->follow) {   /* 따라가기: 보는 곳 = 그 모델 · 눈은 같은 만큼 움직임 */
+            Obj *t = obj_get(y->follow); if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner);
+            if (t && t->kind == OK_M3D && t->m3) {
+                double at[3] = {t->pos[0], t->pos[1], t->m3->z};
+                if (at[0] != k->at[0] || at[1] != k->at[1] || at[2] != k->at[2]) { for (int q = 0; q < 3; q++) { k->eye[q] += at[q] - k->at[q]; k->at[q] = at[q]; } ch = 1; }
+            }
+        }
+        if (y->look) { double at[3]; if (yunLookPt(y->look, at) && (at[0] != k->at[0] || at[1] != k->at[1] || at[2] != k->at[2])) { double d = 0; for (int q = 0; q < 3; q++) d += (at[q] - k->eye[q]) * (at[q] - k->eye[q]); if (d > 1e-12) { memcpy(k->at, at, sizeof at); camFromEyeK(k); ch = 1; } } }
+        if (ch && i == yunMain) redraw();
+    }
+}
+/* (0.10.1) optix — 빛 (obJector 하위 · Use optix call opx;) · 옛 oje.setLight / setObjLight 는 그대로 (레거시) */
+OpxSpark SPKS[SPARK_MAX]; int nSPKS;
+Ptc PTCL[PTC_MAX]; int nPTCL;
+char OGLOW_ID[OGLOW_MAX][64]; double OGLOW_S[OGLOW_MAX]; int nOGLOW;
+OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, OPX_SHADER = 1, OPX_REFR = 1; double OPX_TR = 1;
+static int opxCall(Node *c, Env *env, const char *n) {
+    needObj(c);
+    if (IS("setLight")) {   /* opx.setLight([x, y, z], 세기, "#색"[, 방향 [dx, dy, dz] 또는 "비출 모델 id", 원뿔 각 (도)]) */
+        if (nOPX >= OPX_MAX) RT(c, "optix 빛은 %d 개까지입니다 (opx.clearLights() 로 비울 수 있음)", OPX_MAX);
+        OpxL L; memset(&L, 0, sizeof L); mat13(c->args.v[0], env, L.p);
+        L.s = numArg(c->args.v[1], env); if (!(L.s > 0 && L.s <= 1000)) RT(c->args.v[1], "빛의 세기는 0 보다 크고 1000 이하입니다 (1 = 횃불 · 받은 값: %g)", L.s);
+        char cc[8]; colorArg(c->args.v[2], env, cc); hexRgb(cc, L.c); for (int q = 0; q < 3; q++) L.c[q] /= 255;
+        if (c->args.n == 5) {
+            Value v = ev(c->args.v[3], env);
+            if (v.k == V_STR) { Obj *t = objOf(v.u.s, c->args.v[3]); (void)t; snprintf(L.aim, sizeof L.aim, "%s", v.u.s); }
+            else if (v.k == V_MAT && v.u.m->r == 1 && v.u.m->c == 3) { memcpy(L.d, v.u.m->d, sizeof L.d); double l = sqrt(L.d[0] * L.d[0] + L.d[1] * L.d[1] + L.d[2] * L.d[2]); if (l < 1e-9) { v_free(&v); RT(c->args.v[3], "방향 [dx, dy, dz] 가 0 입니다"); } for (int q = 0; q < 3; q++) L.d[q] /= l; }
+            else { char *k = kind_txt(v); RT(c->args.v[3], "방향에는 [dx, dy, dz] 나 비출 모델 id (문자열) 를 넣습니다 (받은 값: %s)", k); }
+            v_free(&v);
+            L.ang = numArg(c->args.v[4], env); if (!(L.ang > 0 && L.ang < 180)) RT(c->args.v[4], "원뿔 각은 0 보다 크고 180 보다 작은 도입니다 (전체 각 · 받은 값: %g)", L.ang);
+            L.spot = 1;
+        }
+        OPX[nOPX++] = L; OPX_VER++; redraw(); return S_OK;
+    }
+    if (IS("clearLights")) { nOPX = 0; OPX_VER++; redraw(); return S_OK; }
+    if (IS("setSpark")) {   /* (0.10.2) opx.setSpark([x, y, z], "#색", 반지름, 세기, 켜지는 ms, 꺼지는 ms) — 화소마다 빛나는 불꽃 (가산 블렌딩) + 그동안 둘레를 비춤 · 끝나면 저절로 사라짐 */
+        OpxSpark S; memset(&S, 0, sizeof S); mat13(c->args.v[0], env, S.p);
+        int o = c->args.n == 8 ? 2 : 0;   /* 8 개 = [x, y, z] 뒤에 방향 (빛처럼 [dx, dy, dz] 또는 "모델 id") + 원뿔 각 (도 · 전체) */
+        if (o) { Value v = ev(c->args.v[1], env);
+            if (v.k == V_STR) { Obj *t = objOf(v.u.s, c->args.v[1]); (void)t; snprintf(S.aim, sizeof S.aim, "%s", v.u.s); }
+            else if (v.k == V_MAT && v.u.m->r == 1 && v.u.m->c == 3) { memcpy(S.d, v.u.m->d, sizeof S.d); double l = sqrt(S.d[0] * S.d[0] + S.d[1] * S.d[1] + S.d[2] * S.d[2]); if (l < 1e-9) { v_free(&v); RT(c->args.v[1], "방향 [dx, dy, dz] 가 0 입니다"); } for (int q = 0; q < 3; q++) S.d[q] /= l; }
+            else { char *k = kind_txt(v); RT(c->args.v[1], "방향에는 [dx, dy, dz] 나 모델 id (문자열) 를 넣습니다 (받은 값: %s)", k); }
+            v_free(&v); S.dir = 1;
+            S.ang = numArg(c->args.v[2], env); if (!(S.ang > 0 && S.ang < 180)) RT(c->args.v[2], "원뿔 각은 0 보다 크고 180 보다 작은 도입니다 (전체 각 · 받은 값: %g)", S.ang); }
+        char cc[8]; colorArg(c->args.v[1 + o], env, cc); hexRgb(cc, S.c); for (int q = 0; q < 3; q++) S.c[q] /= 255;
+        S.rad = numArg(c->args.v[2 + o], env); if (!(S.rad > 0 && S.rad <= 1e5)) RT(c->args.v[2 + o], "불꽃 반지름은 0 보다 큽니다 (받은 값: %g)", S.rad);
+        S.str = numArg(c->args.v[3 + o], env); if (!(S.str > 0 && S.str <= 1000)) RT(c->args.v[3 + o], "불꽃 세기는 0 보다 크고 1000 이하입니다 (받은 값: %g)", S.str);
+        double g = numArg(c->args.v[4 + o], env), d = numArg(c->args.v[5 + o], env);
+        if (!(g >= 0 && g <= 600000)) RT(c->args.v[4 + o], "켜지는 시간은 0 ~ 600000 ms 입니다 (받은 값: %g)", g);
+        if (!(d >= 0 && d <= 600000)) RT(c->args.v[5 + o], "꺼지는 시간은 0 ~ 600000 ms 입니다 (받은 값: %g)", d);
+        if (g + d < 1) RT(c->args.v[5 + o], "켜지는 시간 + 꺼지는 시간이 0 이면 보이지 않습니다");
+        S.gen = (int)g; S.dem = (int)d; S.t0 = perf_now();
+        if (nSPKS >= SPARK_MAX) { memmove(SPKS, SPKS + 1, sizeof(OpxSpark) * (SPARK_MAX - 1)); nSPKS--; }   /* 가득하면 가장 오래된 것을 뺌 */
+        SPKS[nSPKS++] = S; redraw(); return S_OK;
+    }
+    if (IS("setObjGlow")) {   /* (0.10.2) opx.setObjGlow("id", 세기, bit) — 오브젝트 겉면이 제 색으로 빛나고 (발광) 그 자리에서 둘레를 비춤 (opx.setLight 와 같은 세기 식 · 닿는 거리 24 √세기) · false = 끔 */
+        Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
+        if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        double s = numArg(c->args.v[1], env); if (!(s >= -1 && s <= 1000)) RT(c->args.v[1], "빛의 세기는 -1 ~ 1000 입니다 (0 = 형광 · -1 쪽으로 갈수록 형광이 줄어 -1 = 보통 물체 · 0 보다 크면 둘레도 비춤 · 1 = 횃불 · 받은 값: %g)", s);
+        int on = numArg(c->args.v[2], env) != 0, k = -1;
+        for (int i = 0; i < nOGLOW; i++) if (!strcmp(OGLOW_ID[i], o->id)) k = i;
+        if (on) { if (k < 0) { if (nOGLOW >= OGLOW_MAX) RT(c, "빛나는 오브젝트는 %d 개까지입니다", OGLOW_MAX); k = nOGLOW++; snprintf(OGLOW_ID[k], sizeof OGLOW_ID[k], "%s", o->id); } OGLOW_S[k] = s;
+            double q[3]; hexRgb(o->color, q); o->m3->fluo = fmin(1, 1 + s); o->m3->glow = s > 0 ? 0.12 * fmin(1, s) : 0;   /* -1 ~ 0 = 형광 정도 (0 = 빛 · 그늘 없이 제 색 그대로 · -1 = 보통) · 0 보다 크면 조금 더 밝게 + 둘레를 비춤 */ for (int j = 0; j < 3; j++) o->m3->glowC[j] = q[j] / 255.0; }   /* 겉면 = 제 색으로 발광 */
+        else { if (k >= 0) { memmove(OGLOW_ID + k, OGLOW_ID + k + 1, sizeof OGLOW_ID[0] * (nOGLOW - k - 1)); memmove(OGLOW_S + k, OGLOW_S + k + 1, sizeof(double) * (nOGLOW - k - 1)); nOGLOW--; } o->m3->glow = 0; o->m3->fluo = 0; }
+        OPX_VER++; redraw(); return S_OK;
+    }
+    if (IS("setObjBlend")) {   /* (0.10.2) opx.setObjBlend("id", bit) — 그 오브젝트의 색을 뒤에 더함 (가산 블렌딩 · 빛 · 불 · 유령) · false = 보통 */
+        Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
+        if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        o->m3->blend = numArg(c->args.v[1], env) != 0; redraw(); return S_OK;
+    }
+    if (IS("setRealTransp")) {   /* (0.10.2) 사실적 투명: 두께만큼 흡수 · 굴절 · 산란 · 한 몸 안의 경계 · 접합부 색 없음 (깊이 버퍼 그리기) */
+        Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK;
+        if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        o->m3->rtr = numArg(c->args.v[1], env) != 0; redraw(); return S_OK;
+    }
+    if (IS("setObjRefract")) {   /* (0.10.2) opx.setObjRefract("id", 굴절률) — 사실적 투명 물체의 굴절률 (1 = 안 꺾임 · 물 1.33 · 유리 1.5 · 다이아몬드 2.42 · 기본 1.4) · 색 갈라짐도 이 값을 따름 */
+        Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c); if (!o) return S_OK;
+        if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        double v = numArg(c->args.v[1], env); if (!(v >= 1 && v <= 3)) RT(c, "optix: 굴절률은 1 ~ 3 이어야 합니다 (받은 값 %g)", v);
+        o->m3->ior = (float)v; redraw(); return S_OK;
+    }
+    if (IS("setRefraction")) {   /* (0.10.2) opx.setRefraction(bit, "id") — 사실적 투명 물체의 빛 꺾임 켜기 · 끄기 (끄면 굴절률 1 = 곧게 지나감) · id 가 "" 이면 전체 (모든 물체의 따로 정한 값도 지움) */
+        int on = numArg(c->args.v[0], env) != 0; const char *id = c->args.n > 1 ? idArg(c, 1, env) : "";
+        if (!id || !*id) { OPX_REFR = on; FOR_OBJ(q) if (q->m3) q->m3->refr = 0; redraw(); return S_OK; }
+        Obj *o = objOf(id, c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c); if (!o) return S_OK;
+        if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        o->m3->refr = on ? 1 : 2; redraw(); return S_OK;
+    }
+    if (IS("setObjMetal")) {   /* (0.10.2) opx.setObjMetal("id", 반사율 0 ~ 1, 색) — 주변 (하늘 · 땅) 을 비추는 금속 + 금속 색 반짝임 · 0 = 끔 */
+        Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
+        if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        double k = numArg(c->args.v[1], env); if (!(k >= 0 && k <= 1)) RT(c->args.v[1], "반사율은 0 ~ 1 입니다 (받은 값: %g)", k);
+        char cc[8]; colorArg(c->args.v[2], env, cc); double q[3]; hexRgb(cc, q);
+        o->m3->metal = k; for (int i = 0; i < 3; i++) o->m3->metalC[i] = q[i] / 255.0; redraw(); return S_OK;
+    }
+    if (IS("setRealTransRate")) {   /* (0.10.2) 사실적 투명의 투명한 정도: 1 = 유리처럼 (기본) · 0 = 불투명 (두께만큼 흡수 · 산란이 세짐) */
+        double r = numArg(c->args.v[0], env); if (!(r >= 0 && r <= 1)) RT(c->args.v[0], "투명 비율은 0 ~ 1 입니다 (받은 값: %g)", r);
+        OPX_TR = r; redraw(); return S_OK;
+    }
+    if (IS("setShader")) { OPX_SHADER = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* (0.10.2) opx.setShader(bit) — 사실적 빛 (사실적 투명 · 굴절 · 금속 반사 · 거울 · 화소 빛) 켜기 · 끄기 (기본 1) · 끄면 보통 반투명 · 보통 색 */
+    if (IS("setPixeLight")) { OPX_PX = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* (0.10.2) 1 = 해 · optix 빛을 화소마다 (GPU 그리기 · 그림자 광선을 켜면 그 빛은 꼭짓점 그대로) */
+    if (IS("setRayTrace")) { OPX_RT = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* 1 = 그림자 광선 (동굴 바위 · 지형 · 모델) · 0 = 그림자 없음 (빠름) */
+    RT(c, "optix 에 '%s' 명령어가 없습니다", n); return S_OK;
+}
+static void yunTarget(Node *a, Env *env, double *out) {   /* "모델 id" 또는 [x, y, z] */
+    Value v = ev(a, env);
+    if (v.k == V_STR) { Obj *t = objOf(v.u.s, a); if (t->kind == OK_F3D && t->m3) t = objOf(t->m3->owner, a); if (t->kind != OK_M3D || !t->m3) RT(a, "'%s' 은(는) 3D 모델이 아닙니다", t->id); out[0] = t->pos[0]; out[1] = t->pos[1]; out[2] = t->m3->z; v_free(&v); return; }
+    if (v.k == V_MAT && v.u.m->r == 1 && v.u.m->c == 3) { memcpy(out, v.u.m->d, sizeof(double) * 3); v_free(&v); return; }
+    char *k = kind_txt(v); RT(a, "lookAt 에는 모델 id (문자열) 나 [x, y, z] 를 넣습니다 (받은 값: %s)", k);
+}
+static int yunCall(Node *c, Env *env, const char *n) {
+    if (IS("setUpCam")) {
+        if (!yunOn) { yunOn = 1; capYun = 8; YUN = jb_calloc(sizeof(Yun) * capYun); YUN[0].name = jb_in("default"); YUN[0].c = CAM3; nYun = 1; yunMain = 0; rt_sys("YunMint: 3D 카메라 기능 활성화 (cam.default)"); }
+        return S_OK;
+    }
+    if (!yunOn) RT(c, "카메라 기능이 꺼져 있습니다 — 먼저 %s.setUpCam(); 을 실행하십시오", c->lib);
+    if (!c->sub && IS("followObj")) return yunLook(c, env, yunMain, c->args.v[0]);   /* yun.followObj("id") = 메인 카메라 */
+    if (!c->sub && IS("followOut")) return yunLook(c, env, yunMain, NULL);
+    char *nm = strArg(c->args.v[0], env);
+    if (!*nm || strpbrk(nm, "<>.")) RT(c->args.v[0], "카메라 이름이 올바르지 않습니다 (비어 있거나 < > . 이 들어감): \"%s\"", nm);
+    const char *id = jb_in(nm); free(nm);
+    int i = -1; for (int q = 0; q < nYun; q++) if (YUN[q].name == id) i = q;
+    if (IS("setCam")) {
+        if (i >= 0) RT(c->args.v[0], "카메라 '%s' 이(가) 이미 있습니다", id);
+        if (nYun == capYun) { capYun *= 2; YUN = jb_realloc(YUN, sizeof(Yun) * capYun); }
+        memset(&YUN[nYun], 0, sizeof(Yun)); YUN[nYun].name = id; YUN[nYun].c = CAM3; YUN[nYun].c.zoom = 1; nYun++;
+        return S_OK;
+    }
+    if (i < 0) RT(c->args.v[0], "카메라 '%s' 이(가) 없습니다 (%s.setCam(\"%s\"); 으로 먼저 만드십시오)", id, c->lib, id);
+    Yun *y = &YUN[i]; Cam3 *k = ycam(i);
+    if (IS("setMainCamas")) {
+        if (i != yunMain) {
+            Cam3 g = CAM3; YUN[yunMain].c = CAM3; CAM3 = y->c; yunMain = i;
+            memcpy(CAM3.light, g.light, sizeof g.light); CAM3.amb = g.amb; CAM3.drag = g.drag;   /* 빛 · 끌기는 카메라와 따로 */
+            redraw();
+        }
+        return S_OK;
+    }
+    if (IS("setZoom")) { double z = numArg(c->args.v[1], env); if (!(z > 0)) { char *s = fmt_any(v_num(z)); RT(c->args.v[1], "배율은 0 보다 커야 합니다 (받은 값: %s)", s); } k->zoom = z; if (i == yunMain) redraw(); return S_OK; }
+    if (IS("moveCamto")) {
+        double to[3]; mat13(c->args.v[1], env, to); double ms = c->forExpr ? numArg(c->forExpr, env) : 0;
+        if (!(ms >= 0)) { char *s = fmt_any(v_num(ms)); RT(c->forExpr, "이동 시간은 0 이상이어야 합니다 (받은 값: %s)", s); }
+        y->follow = NULL;
+        if (ms == 0) { y->mv = 0; yunMoveTo(k, to); camFromEyeK(k); if (i == yunMain) redraw(); return S_OK; }
+        memcpy(y->mf, k->eye, sizeof y->mf); memcpy(y->mt, to, sizeof y->mt); y->ms0 = perf_now(); y->mms = ms; y->mv = 1; return S_OK;
+    }
+    if (IS("rotateCam")) {
+        double d[3]; mat13(c->args.v[1], env, d); double ms = c->forExpr ? numArg(c->forExpr, env) : 0;
+        if (!(ms >= 0)) { char *s = fmt_any(v_num(ms)); RT(c->forExpr, "돌리는 시간은 0 이상이어야 합니다 (받은 값: %s)", s); }
+        y->look = NULL; double a[3]; if (y->rv) memcpy(a, y->rt, sizeof a); else lookAngles(k, a);   /* 도는 중이면 그 목표에서 더 */
+        double to[3] = {fmax(-89.9, fmin(89.9, a[0] + d[0])), a[1] + d[1], a[2] + d[2]};
+        if (ms == 0) { y->rv = 0; lookSet(k, to); if (i == yunMain) redraw(); return S_OK; }
+        lookAngles(k, y->rf); memcpy(y->rt, to, sizeof y->rt); y->rs0 = perf_now(); y->rms = ms; y->rv = 1; return S_OK;
+    }
+    if (IS("follow")) {
+        char *tid = strArg(c->args.v[1], env); Obj *g = objOf(tid, c->args.v[1]); free(tid);
+        if (g->kind != OK_M3D && g->kind != OK_F3D) RT(c->args.v[1], "YunMint 카메라는 3D 모델만 따라갑니다 ('%s' 은(는) UI)", g->id);
+        y->follow = g->id; y->look = NULL; return S_OK;
+    }
+    if (IS("followOut")) return yunLook(c, env, i, NULL);
+    if (IS("followObj")) return yunLook(c, env, i, c->args.v[1]);
+    if (IS("lookAt")) { double t[3]; yunTarget(c->args.v[1], env, t); y->follow = NULL; y->look = NULL; y->rv = 0; memcpy(k->at, t, sizeof t); camFromEyeK(k); if (i == yunMain) redraw(); return S_OK; }
+    if (IS("setFov")) { double f = numArg(c->args.v[1], env); if (!(f >= 5 && f <= 170)) RT(c->args.v[1], "시야각은 5 ~ 170 도입니다"); k->fov = f; if (i == yunMain) redraw(); return S_OK; }
+    if (IS("orbit")) {
+        double yw = numArg(c->args.v[1], env), p = numArg(c->args.v[2], env), d = numArg(c->args.v[3], env);
+        if (!(d > 0)) RT(c->args.v[3], "거리는 0 보다 커야 합니다");
+        y->mv = y->rv = 0; y->look = NULL; k->yaw = yw; k->pitch = fmax(-89, fmin(89, p)); k->dist = d; k->orbit = 1; camOrbitK(k); if (i == yunMain) redraw(); return S_OK;
+    }
+    return S_OK;
+}
+void gfx_oje_tick(void) { if (!anyOje) return; t3Step(); ojeDrag(); yunStep(); boxStep(); for (int t = 0; t < nTERS; t++) if (TERS[t]->ng && TERS[t]->gwk > 0 && TERS[t]->o && !TERS[t]->o->dead) { redraw(); break; } }   /* (0.10.1) 바람에 흔들리는 풀은 늘 다시 그림 */
+/* 모델 파일 읽기 (경로마다 한 번 · setModel · Terra 흩뿌리기가 같이 씀) */
+static HM ojeModels;
+static Model3 *modelFile(Node *c, Node *arg, const char *path) {
+    Model3 *md = hm_get(&ojeModels, path);
+    if (!md) {
+        char err[300]; md = m3_load(path, err, sizeof err);
+        if (!md) RT(arg, "%s", err);
+        hm_put(&ojeModels, path, md);
+        int nt = 0; for (int k = 0; k < md->np; k++) nt += md->p[k].ntri;
+        rt_sys("🧊 모델 '%s' — 꼭짓점 %d · 삼각형 %d · 부분 %d", path, md->nv, nt, md->np);
+    }
+    return md;
+}
+static void modelTex(Obj *no, Model3 *md, const char *path, Node *c);
+/* 모델의 면 오브젝트 (부분마다 "id_k") */
+static Obj *faceNew(Obj *m, int k, const char *color, Obj *old) {
+    const char *fid = m->m3->fids[k];
+    Obj *f = obj_new(fid, OK_F3D); f->m3 = jb_calloc(sizeof(M3)); f->m3->owner = m->id; f->m3->part = k; f->m3->model = m->m3->model;
+    strcpy(f->color, color);
+    if (old && old->kind == OK_F3D) { f->hasTex = old->hasTex; f->tex = old->tex; f->texRot = old->texRot; f->alpha = old->alpha; f->tags = old->tags; f->ntags = old->ntags; f->btn = old->btn; f->bst = old->bst; f->an = old->an; if (f->an) { animObjDel(old); animObjAdd(f); } old->an = NULL; }
+    f->parent = m->id; is_add(setOf(&kids, m->id, 1), fid);
+    obj_set(f); return f;
+}
+static int MP_NOFACE;
+static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double *size, const char *color, Node *c) {
+    if (!*id) RT(c, "오브젝트 id 가 비어 있습니다");
+    if (strchr(id, '<') || strchr(id, '>')) RT(c, "모델 id 에 < > 는 쓸 수 없습니다 (태그는 dis.tagObj · oje.tagObj 로)");
+    camName(id, c);
+    Obj *old = obj_get(id);
+    if (old && old->kind != OK_M3D) RT(c, "'%s' 은(는) 이미 3D 모델이 아닌 오브젝트입니다", id);
+    Obj *no = obj_new(id, OK_M3D); no->m3 = jb_calloc(sizeof(M3)); no->m3->model = md;
+    no->pos[0] = pos[0]; no->pos[1] = pos[1]; no->m3->z = pos[2]; no->scale[0] = size[0]; no->scale[1] = size[1]; no->m3->sz = size[2];
+    strcpy(no->color, color);
+    if (old && old->m3) {   /* 같은 id 로 다시 만들어도 돌림 · jook 몸은 그대로 */
+        M3 *a = no->m3, *b = old->m3; memcpy(a->rot, b->rot, sizeof a->rot);
+        a->body = b->body; a->btrig = b->btrig; a->bhold = b->bhold; a->bisTrig = b->bisTrig; a->bgrav = b->bgrav; a->banch = b->banch; a->bkin = b->bkin; a->bcolN = b->bcolN;
+        memcpy(a->bvel, b->bvel, sizeof a->bvel); memcpy(a->boff, b->boff, sizeof a->boff); memcpy(a->bsize, b->bsize, sizeof a->bsize);
+        a->brad = b->brad; a->be = b->be; a->bmass = b->bmass; a->bfric = b->bfric; a->bfricSet = b->bfricSet; a->btrigId = b->btrigId; a->bcolWith = b->bcolWith;
+        a->poly = b->poly; a->bdens = b->bdens; a->brot = b->brot; a->glow = b->glow; a->lightK = b->lightK; memcpy(a->glowC, b->glowC, sizeof a->glowC); memcpy(a->lightC, b->lightC, sizeof a->lightC); memcpy(a->bcom, b->bcom, sizeof a->bcom); memcpy(a->bw, b->bw, sizeof a->bw);
+    }
+    if (MP_NOFACE) { no->m3->nf = 0; no->m3->fids = NULL; keepRel(old, no); obj_set(no); redraw(); if (!old) born(no, c); return no; }   /* (0.10.1) 심은 나무: 면은 함께 쓰는 것 (scatFaces) */
+    no->m3->nf = md->np; no->m3->fids = jb_alloc(sizeof(char *) * (md->np ? md->np : 1));
+    for (int k = 0; k < md->np; k++) { char *t = jb_fmt("%s_%d", id, k + 1); no->m3->fids[k] = jb_in(t); free(t); }
+    int keepCol = old && !strcmp(old->color, color);
+    if (old && old->m3 && old->m3->poly && old->m3->model != md) { extern void gfx_poly_set(Obj *o, int type); int ty = old->m3->poly->mode; no->m3->poly = NULL; gfx_poly_set(no, ty); }   /* (0.10.1) 모델이 바뀌면 폴리곤 몸도 다시 */
+    keepRel(old, no); obj_set(no);
+    for (int k = 0; k < md->np; k++) {
+        Obj *of = obj_get(no->m3->fids[k]);
+        const char *fc = keepCol && of && of->kind == OK_F3D ? of->color : (md->p[k].color[0] && !old && !strcmp(color, "#ffffff") ? md->p[k].color : color);
+        char fcb[8]; strcpy(fcb, fc);
+        faceNew(no, k, fcb, of);
+    }
+    redraw(); if (!old) born(no, c);
+    return no;
+}
+static void modelTex(Obj *no, Model3 *md, const char *path, Node *c) {
+    for (int k = 0; k < md->np && k < no->m3->nf; k++) if (md->p[k].texPath) {   /* .mtl 의 map_Kd · glTF 의 baseColorTexture — 처음 만들 때만 (뒤에 바꾼 텍스쳐는 그대로) */
+        Obj *f = obj_get(no->m3->fids[k]); if (!f || f->hasTex) continue;
+        if (!proj_file(md->p[k].texPath)) { rt_sys("⚠ 모델 '%s' 의 텍스쳐 '%s' 이(가) 프로젝트에 없습니다", path, md->p[k].texPath); continue; }
+        ImgE *e = imgOf(md->p[k].texPath, c);
+        f->hasTex = 1; f->tex.ref = e->img; f->tex.path = md->p[k].texPath; f->tex.tid = NULL; f->tex.x1 = 0; f->tex.y1 = 0; f->tex.x2 = e->w; f->tex.y2 = e->h;
+    }
+}
+/* (0.9.8) 면 곡선을 바탕 (cbase) 부터 다시 만들고 m->smo 만큼 다듬음 — 0 = 면 번호가 없음 */
+static int curveRebuild(M3 *m, const float *cv, int n, int *nfaces) {
+    extern Model3 *m3_bulges(Model3 *base, const float *cv, int n, int coarse, int *nfaces);
+    int lv = m->smo - 1; Model3 *nb = m3_bulges(m->cbase, cv, n, lv >= 1, nfaces); if (!nb) return 0;
+    if (lv >= 1) { m->base = nb; m->model = m3_smooth(nb, lv); } else { m->model = nb; m->base = NULL; }
+    return 1;
+}
+static Obj *modelOf(Node *c, Env *env) {
+    Obj *o = objOf(idArg(c, 0, env), c);
+    if (o->kind != OK_M3D) RT(c, "'%s' 은(는) 3D 모델이 아닙니다 (oje.setCube 등으로 만든 것만)", o->id);
+    return o;
+}
+/* ---------- jook — obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) ----------
+ *   몸 (body) = 3D 모델에 붙은 상자 (축에 맞춘 · 돌림 무시) 또는 공 · 모델이 없으면 보이지 않는 벽 (움직이지 않음)
+ *   질량 = 부피 (setMass 로 바꿈) · 묶어둔 몸 · 보이지 않는 몸 = 질량 무한 · 부딪히면 충격량 (탄성계수 = 두 몸 중 큰 값) · 중력 9.8 단위/초² × setGravity */
+static void matSet(Node *c, Env *env) {
+    char *id = strArg(c->args.v[0], env); if (!*id) RT(c->args.v[0], "머티리얼 id 가 비어 있습니다");
+    double f = numArg(c->args.v[1], env), d = numArg(c->args.v[2], env), e = numArg(c->args.v[3], env);
+    if (!(f >= 0) || !isfinite(f)) RT(c->args.v[1], "마찰계수는 0 이상입니다 (0 = 미끄러움)");
+    if (!(d > 0) || !isfinite(d)) RT(c->args.v[2], "밀도는 0 보다 커야 합니다");
+    if (!(e >= 0 && e <= 1)) RT(c->args.v[3], "반발계수는 0 ~ 1 입니다");
+    int wn = 0, wl = 0; double w[7] = {0, 0, 0, 0, 0, 1, 0};
+    if (c->args.n >= 5) {   /* wakppuBall 다섯째 칸 [분할, 블렌딩, 강성, 감쇠(, 변형 경향성, 탄성, 변형 마찰)] — 검사기가 그 파일에 Use wakppuBall 이 있을 때만 받음 */
+        Node *a = c->args.v[4]; Value L = ev(a, env);
+        if (L.k != V_LIST || L.u.l->n < 4 || L.u.l->n > 7) { char *k = kind_txt(L); RT(a, "말랑함 칸은 [분할, 블렌딩, 강성, 감쇠] 네 수 (+ 변형 경향성, 탄성, 변형 마찰 · 7개까지) 입니다 (받은 값: %s)", k); }
+        wl = L.u.l->n;
+        for (int q = 0; q < wl; q++) { Value x = L.u.l->items[q]; if (x.k != V_NUM || !isfinite(x.u.n)) { char *k = fmt_any(x); RT(a, "말랑함 칸 %d번째가 수가 아닙니다 (받은 값: %s)", q + 1, k); } w[q] = x.u.n; }
+        v_free(&L);
+        if (w[0] != floor(w[0]) || w[0] < 1 || w[0] > 8) RT(a, "분할은 1 ~ 8 의 정수입니다 (1 = 말랑함 없음 · 받은 값: %g)", w[0]);
+        static const char *WN[7] = {"분할", "블렌딩", "강성", "감쇠", "변형 경향성", "탄성", "변형 마찰"};
+        for (int q = 1; q < 7; q++) if (!(w[q] >= 0 && w[q] <= 1)) RT(a, "%s 은(는) 0 ~ 1 입니다 (받은 값: %g)", WN[q], w[q]);
+        wn = (int)w[0];
+    }
+    const char *in = jb_in(id); free(id);
+    PhysMat *m = NULL; for (int i = 0; i < nPMats; i++) if (PMATS[i].id == in) m = &PMATS[i];
+    if (!m) { PMATS = jb_realloc(PMATS, sizeof(PhysMat) * (nPMats + 1)); m = &PMATS[nPMats++]; memset(m, 0, sizeof *m); m->id = in; }
+    m->f = f; m->d = d; m->e = e; m->wn = wn; m->wb = w[1]; m->wk = w[2]; m->wd = w[3]; m->wx = wl >= 5; m->wt = w[4]; m->we = w[5]; m->wf = w[6];
+}
+static PhysMat *matOf(Node *c, Env *env, int k) {
+    char *id = strArg(c->args.v[k], env); const char *in = jb_in(id);
+    for (int i = 0; i < nPMats; i++) if (PMATS[i].id == in) { free(id); return &PMATS[i]; }
+    RT(c->args.v[k], "머티리얼 '%s' 이(가) 없습니다 (setMaterial(\"%s\", 마찰, 밀도, 반발계수); 로 먼저 만드십시오)", id, id);
+    return NULL;
+}

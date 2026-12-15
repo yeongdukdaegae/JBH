@@ -1,0 +1,122 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use GLManager call glm;
+// 전구로 금속판 비추기 — 어두운 방 · 거울처럼 닦은 강철판 (반사율 1) 에 전구가 선명하게 비침
+// 방향키 = 전구 옮기기 (좌우 · 위아래) · W · S = 앞뒤 · Q · E = 금속판 돌리기 · Space = 자동으로 움직이기 · L = 전구 켜고 끄기 · 빈 곳 끌기 = 돌려 보기 · R = 처음대로
+
+var float call cx = 0.5;    // 금속판 가운데 (오른쪽에서 왼쪽 방을 비스듬히 비춤)
+var float call cy = 0.6;
+var float call cz = -0.6;
+var float call pw = 0.6;    // 금속판 반 폭 · 반 높이
+var float call ph = 0.4;
+var float call tilt = 0;    // 금속판을 뒤로 젖힌 각 (도)
+
+run{
+    oje.setDisplay();
+    glm.setGL();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#07080b");
+    oje.setLight([-0.3, 1, 0.5], 0.12);
+    oje.setAmbient(0.1);
+    opx.setPixeLight(true);
+
+    // 방: 바닥 · 뒷벽 · 옆벽 (무광)
+    oje.setCube([-0.4, -0.05, 0.55], [4.0, 0.1, 3.9], "floor", "#3a3530");
+    oje.setCube([-0.4, 1.1, -1.45], [4.0, 2.2, 0.1], "back", "#c9c4bb");
+    oje.setCube([1.65, 1.1, 0.55], [0.1, 2.2, 3.9], "side", "#b8b3aa");
+    oje.setCube([-2.45, 1.1, 0.55], [0.1, 2.2, 3.9], "lwall", "#8fa3b8");
+    // 거울에 비칠 물건들
+    oje.setSphere([-0.9, 0.18, -0.2], [0.36, 0.36, 0.36], "ball", "#d84a3a");
+    oje.setCube([-1.5, 0.25, 0.3], [0.5, 0.5, 0.5], "box", "#c89a5a");
+    oje.setShape([-1.0, 0.3, -1.0], [0.3, 0.6, 0.3], "vase", "cylinder", 24, "#3a7bd5");
+
+    // 금속판 (거울처럼 닦은 강철 · 반사율 1) + 받침
+    // 앞면 = 24 × 16 칸으로 나눈 평면 (금속 반사를 꼭짓점마다 계산하므로 잘게 나눌수록 반짝임이 또렷) · 뒤는 얇은 판
+    var compound call v = [];
+    var compound call f = [];
+    var int call i = 0;
+    loop [i <= 16]{
+        var int call j = 0;
+        loop [j <= 24]{ v.add([0, i * 0.0625 - 0.5, j * (1 / 24.0) - 0.5]); j = j + 1; }
+        i = i + 1;
+    }
+    i = 0;
+    loop [i < 16]{
+        var int call j = 0;
+        loop [j < 24]{
+            var int call a = i * 25 + j + 1;
+            f.add([a + 1, a, a + 25, a + 26]);
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    oje.setMesh([cx, cy, cz], [1, ph * 2, pw * 2], "plate", v, f, "#eef1f5");
+    opx.setObjMetal("plate", 1, "#f2f4f8");
+    oje.setCube([cx, cy, cz], [0.015, ph * 2, pw * 2], "plateBack", "#3a3d42");
+    oje.setCube([cx, 0.1, cz], [0.25, 0.2, 0.25], "stand", "#2a2c30");
+
+    // 전구 (빛나는 유리알 + 소켓 · 전선)
+    oje.setSphere([0, 0, 0], [0.07, 0.09, 0.07], "bulb", "#fff4dc");
+    oje.setLight("bulb", 1, "#fff4dc");
+    oje.setShape([0, 0, 0], [0.035, 0.04, 0.035], "socket", "cylinder", 16, "#2a2c30");
+    oje.setCube([0, 0, 0], [0.006, 1, 0.006], "cord", "#111214");
+
+    oje.setText([0, 0], "방향키 = 전구 옮기기 · W · S = 앞뒤 · Q · E = 금속판 돌리기 · Space = 자동 · L = 전구 · 끌기 = 돌려 보기 · R = 처음대로", "help", 16, false, "#c8c8c8");
+    oje.setTextNudge("help", "top left");
+    oje.setObjPos("help", [-oje.displayX / 2 + 20, oje.displayY / 2 - 14]);
+    oje.setCamera([-0.2, 1.3, 3.0], [0, 0.6, -0.4]);
+    oje.orbitDrag(1);
+
+    var float call bx = -0.6;   // 전구 자리
+    var float call by = 1.1;
+    var float call bz = 0.2;
+    var float call pang = 225;   // 금속판이 바라보는 방향 (도)
+    var bit call auto = true;
+    var bit call on = true;
+    var int call cool = 0;
+    var float call t0 = jaw.nowTime;
+    loop{
+        if [cool > 0]{ cool = cool - 1; }
+        if [jaw.isKeyInput("left") || jaw.isKeyInput("a")]{ bx = bx - 0.01; auto = false; }
+        if [jaw.isKeyInput("right") || jaw.isKeyInput("d")]{ bx = bx + 0.01; auto = false; }
+        if [jaw.isKeyInput("up")]{ by = by + 0.01; auto = false; }
+        if [jaw.isKeyInput("down")]{ by = by - 0.01; auto = false; }
+        if [jaw.isKeyInput("w")]{ bz = bz - 0.01; auto = false; }
+        if [jaw.isKeyInput("s")]{ bz = bz + 0.01; auto = false; }
+        if [jaw.isKeyInput("q")]{ pang = pang + 0.6; }
+        if [jaw.isKeyInput("e")]{ pang = pang - 0.6; }
+        if [cool == 0 && jaw.isKeyInput("space")]{ auto = !auto; cool = 15; }
+        if [cool == 0 && jaw.isKeyInput("l")]{ on = !on; cool = 15; }
+        if [cool == 0 && jaw.isKeyInput("r")]{ bx = -0.6; by = 1.1; bz = 0.2; pang = 225; auto = true; on = true; cool = 15; oje.setCamera([-0.2, 1.3, 3.0], [0, 0.6, -0.4]); }
+        if [auto]{
+            var float call tt = jaw.nowTime - t0;
+            bx = -0.6 + 0.5 * sin(tt * 25);
+            by = 1.05 + 0.25 * sin(tt * 41);
+            bz = 0.2 + 0.35 * cos(tt * 25);
+        }
+        if [by < 0.15]{ by = 0.15; }
+        if [by > 2.0]{ by = 2.0; }
+        oje.setRotation("plate", [0, pang, tilt]);
+        oje.setRotation("plateBack", [0, pang, tilt]);
+        var float call nx = cos(tilt) * cos(pang);   // 법선 (젖힌 만큼 위를 봄)
+        var float call ny = sin(tilt);
+        var float call nz = 0 - cos(tilt) * sin(pang);
+        oje.setModelPos("plateBack", [cx - nx * 0.009, cy - ny * 0.009, cz - nz * 0.009]);
+        // 전구 · 소켓 · 천장에서 내려온 전선
+        oje.setModelPos("bulb", [bx, by, bz]);
+        oje.setModelPos("socket", [bx, by + 0.06, bz]);
+        var float call cl = 2.2 - (by + 0.08);
+        oje.setModelPos("cord", [bx, by + 0.08 + cl / 2, bz]);
+        oje.setModelScale("cord", [0.006, cl, 0.006]);
+        opx.clearLights();
+        if [on]{
+            oje.setLight("bulb", 1, "#fff4dc");
+            opx.setLight([bx, by, bz], 0.3, "#fff1d8");
+        } else {
+            oje.setLight("bulb", 0, "#fff4dc");
+        }
+        oje.waitF(1);
+    }
+}

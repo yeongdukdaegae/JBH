@@ -31,11 +31,13 @@ WizardStyle=modern
 Source: "..\dist\bin\jdh.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "..\dist\bin\jbdev.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "..\dist\bin\PortBreaker.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "..\dist\bin\icons\*.ico"; DestDir: "{app}\bin\icons"; Flags: ignoreversion
 Source: "..\dist\editor\native\*"; DestDir: "{app}\editor\native"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\sdk\html\*"; DestDir: "{app}\sdk\html"; Flags: ignoreversion
 Source: "..\dist\sdk\apk\*"; DestDir: "{app}\sdk\apk"; Flags: ignoreversion
 Source: "..\dist\sdk\wasm\*"; DestDir: "{app}\sdk\wasm"; Flags: ignoreversion
 Source: "..\dist\sdk\jdh.h"; DestDir: "{app}\sdk"; Flags: ignoreversion
+Source: "..\dist\sdk\JawHelper.h"; DestDir: "{app}\sdk"; Flags: ignoreversion
 Source: "..\dist\sdk\bridge\*"; DestDir: "{app}\sdk\bridge"; Flags: ignoreversion
 Source: "..\dist\sdk\libs\*"; DestDir: "{app}\sdk\libs"; Flags: ignoreversion
 Source: "..\dist\sdk\templates\server\*"; DestDir: "{app}\sdk\templates\server"; Flags: ignoreversion
@@ -75,6 +77,28 @@ Root: HKCU; Subkey: "Software\Classes\JawBreaker.Source\DefaultIcon"; ValueType:
 Root: HKCU; Subkey: "Software\Classes\JawBreaker.Source\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\jbdev.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Classes\.jb\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.Source"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Classes\.jbl\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.Source"; ValueData: ""; Flags: uninsdeletevalue
+; (0.10.2) 파일 종류마다 아이콘 (jb · jbs · c · cpp) — 「연결 프로그램」에서 JawBreaker Dev. 를 기본으로 고르면 이 아이콘으로 보임
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Jb"; ValueType: string; ValueName: ""; ValueData: "JawBreaker 코드"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Jb\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\bin\icons\jb.ico"
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Jb\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\jbdev.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\.jb\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.Jb"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.jbl\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.Jb"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Jbs"; ValueType: string; ValueName: ""; ValueData: "JawBreaker 프로젝트"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Jbs\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\bin\icons\jbs.ico"
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Jbs\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\jbdev.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\.jbs\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.Jbs"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.C"; ValueType: string; ValueName: ""; ValueData: "C 코드"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.C\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\bin\icons\c.ico"
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.C\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\jbdev.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\.c\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.C"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.h\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.C"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Cpp"; ValueType: string; ValueName: ""; ValueData: "C++ 코드"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Cpp\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\bin\icons\cpp.ico"
+Root: HKCU; Subkey: "Software\Classes\JawBreaker.Cpp\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\jbdev.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\.cpp\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.Cpp"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.cc\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.Cpp"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.cxx\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.Cpp"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.hpp\OpenWithProgids"; ValueType: string; ValueName: "JawBreaker.Cpp"; ValueData: ""; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{app}\bin\jbdev.exe"; Description: "JawBreaker Dev. 실행"; Flags: nowait postinstall skipifsilent

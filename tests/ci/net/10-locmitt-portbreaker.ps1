@@ -44,9 +44,15 @@ $pc = cmd /c "dist\bin\jdh.exe port 7400 2>&1"; $pc
 if (-not ($pc | Where-Object { "$_" -match 'STUN\)\s+198\.51\.100\.7' })) { Write-Host '✖ PortBreaker 진단: 공인 주소 (STUN) 가 없습니다'; $bad++ }
 if (-not ($pc | Where-Object { "$_" -like '*jdh port open 7400*' })) { Write-Host '✖ PortBreaker 진단: 포워딩할 수 있다는 결론이 없습니다'; $bad++ }
 # 따로 받는 PortBreaker.exe — 같은 진단 · 메뉴 (인자 없이: 포트 → 진단 → 끝)
-$ps = cmd /c "dist\bin\PortBreaker.exe 7400 2>&1"; $ps
+# (0.10.2) PortBreaker.exe 는 창 프로그램 — 명령줄 글은 출력을 파일로 받아 확인 · 메뉴 = PB_CONSOLE=1
+function PbRun([string[]]$a, [string]$inp) {
+  $o = "$PWD\pb-out.txt"; $e = "$PWD\pb-err.txt"; $p = @{ FilePath = 'dist\bin\PortBreaker.exe'; Wait = $true; NoNewWindow = $true; RedirectStandardOutput = $o; RedirectStandardError = $e }
+  if ($a) { $p.ArgumentList = $a }
+  if ($inp) { Set-Content "$PWD\pb-in.txt" $inp -NoNewline -Encoding ascii; $p.RedirectStandardInput = "$PWD\pb-in.txt" }
+  Start-Process @p; Get-Content $o, $e -Encoding utf8 }
+$ps = PbRun @('7400'); $ps
 if (-not ($ps | Where-Object { "$_" -like '*PortBreaker open 7400*' })) { Write-Host '✖ PortBreaker.exe 진단 결론이 없습니다'; $bad++ }
-$pm = "7401`n1`n1`n0`n" | & dist\bin\PortBreaker.exe 2>&1; $pm | Select-Object -Last 12
+$env:PB_CONSOLE = '1'; $pm = PbRun $null "7401`n1`n1`n0`n"; Remove-Item Env:PB_CONSOLE; $pm | Select-Object -Last 12
 if (-not ($pm | Where-Object { "$_" -like '*PortBreaker open 7401*' })) { Write-Host '✖ PortBreaker.exe 메뉴 진단이 없습니다'; $bad++ }
 $po = cmd /c "dist\bin\jdh.exe port open 7400 2>&1"; $po
 $pl = cmd /c "dist\bin\jdh.exe port list 2>&1"; $pl

@@ -367,7 +367,8 @@ static int pure2(G2 *g, Node *s);
 static int pureL(G2 *g, NodeList *l) { for (int i = 0; i < l->n; i++) if (!pure2(g, l->v[i])) return 0; return 1; }
 static int pure2(G2 *g, Node *s) {
     switch (s->k) {
-    case N_VAR: { int v = s->pub ? -1 : pidx(g, s->info); return v >= 0 && !g->sp[v]; }
+    case N_VAR: { if (s->priv) return 0;   /* (0.10.1) private = 실행기 (다시 실행 검사) */
+        int v = s->pub ? -1 : pidx(g, s->info); return v >= 0 && !g->sp[v]; }
     case N_ASSIGN: return pidx(g, s->info) >= 0 && numExpr(s->expr);
     case N_IF: return pureL(g, &s->then) && (!s->hasEls || (s->elseIf ? pure2(g, s->els.v[0]) : pureL(g, &s->els)));
     case N_LOOP: case N_RUN: return pureL(g, &s->body);

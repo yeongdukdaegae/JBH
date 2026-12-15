@@ -18,7 +18,7 @@ static const struct { const char *n; int a; const char *r; } MATH[] = {
     {"sin",1,"float"},{"cos",1,"float"},{"tan",1,"float"},{"asin",1,"float"},{"acos",1,"float"},{"atan",1,"float"},{"atan2",2,"float"},
     {"sinRad",1,"float"},{"cosRad",1,"float"},{"tanRad",1,"float"},{"asinRad",1,"float"},{"acosRad",1,"float"},{"atanRad",1,"float"},{"atan2Rad",2,"float"},
     {"sqrt",1,"float"},{"pow",2,"float"},{"ln",1,"float"},{"log10",1,"float"},{"abs",1,"same"},{"floor",1,"int"},{"ceil",1,"int"},{"round",1,"int"},
-    {"min",2,"num"},{"max",2,"num"},{"random",2,"float"},{"pi",0,"float"},{NULL,0,NULL}};
+    {"min",2,"num"},{"max",2,"num"},{"random",2,"float"},{"pi",0,"float"},{"digits",1,"int"},{NULL,0,NULL}};
 /* random(a, b) 의 [0, 1) — xorshift64* · 씨는 처음 쓸 때 안전한 난수 (jb_rand_token) 로 (예전: time(NULL) + rand() — 같은 초에 켠 프로그램이 같은 수열 · Windows 는 32768 가지뿐) */
 char *jb_rand_token(int n);
 static double jb_rand01(void) {
@@ -46,6 +46,8 @@ double math_call(const char *n, double *x) {
     case 23: return isnan(x[0]) || isnan(x[1]) ? NAN : x[0] > x[1] ? x[0] : x[1];
     case 24: return x[0] + (x[1] - x[0]) * jb_rand01();
     case 25: return M_PI;
+    case 26: {   /* (0.10.2) digits(x) — 정수 부분의 자릿수 (부호 · 소수는 빼고 · 0 = 1) */
+        double v = fabs(x[0]); if (!isfinite(v)) return 0; v = floor(v); int d = 1; while (v >= 10) { v = floor(v / 10); d++; } return d; }
     }
     return 0;
 }

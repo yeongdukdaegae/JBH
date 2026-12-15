@@ -15,10 +15,12 @@ if not exist dist\editor mkdir dist\editor
 if not exist build mkdir build
 %RC% win\app.rc -O coff -o build\app.res.o || exit /b 1
 %CC% -O2 -static -Wall -o dist\bin\jdh.exe src\jdh.c runtime\src\upnp.c build\app.res.o -lshell32 -lwinhttp -lncrypt -lws2_32 || exit /b 1
-rem PortBreaker.exe — jdh 없이 따로 받는 포트 포워딩 도구 (jdh port 와 같은 코드 · 인자 없이 열면 메뉴)
-%CC% -O2 -static -Wall -DPB_STANDALONE -o dist\bin\PortBreaker.exe src\jdh.c runtime\src\upnp.c build\app.res.o -lshell32 -lwinhttp -lncrypt -lws2_32 || exit /b 1
+rem PortBreaker.exe — jdh 없이 따로 받는 포트 포워딩 도구 (jdh port 와 같은 코드 · 인자 없이 열면 창 · 0.10.2 · 콘솔 창 없음)
+%CC% -O2 -static -Wall -mwindows -DPB_STANDALONE -o dist\bin\PortBreaker.exe src\jdh.c runtime\src\upnp.c build\app.res.o -lshell32 -lwinhttp -lncrypt -lws2_32 -lgdi32 -luser32 -lcomctl32 || exit /b 1
 %CC% -O2 -static -Wall -mwindows -o dist\bin\jbdev.exe src\jbdev.c build\app.res.o -lcomctl32 -lcomdlg32 -lshell32 -lole32 -lgdi32 -luser32 -ladvapi32 -lwinmm || exit /b 1
 xcopy /e /i /q /y editor\native\docs dist\editor\native\docs >nul || exit /b 1
+if not exist dist\bin\icons mkdir dist\bin\icons
+copy /y win\icons\*.ico dist\bin\icons\ >nul || exit /b 1
 copy /y editor\native\ac-*.txt dist\editor\native\ >nul || exit /b 1
 copy /y editor\native\patchnotes-*.txt dist\editor\native\ >nul || exit /b 1
 if not exist dist\sdk\html mkdir dist\sdk\html
@@ -33,6 +35,7 @@ if not exist dist\sdk\apk mkdir dist\sdk\apk
 copy /y editor\native\apk-tpl.json dist\sdk\apk\apk-tpl.json >nul || exit /b 1
 if not exist dist\sdk mkdir dist\sdk
 copy /y sdk\jdh.h dist\sdk\jdh.h >nul || exit /b 1
+copy /y sdk\JawHelper.h dist\sdk\JawHelper.h >nul || exit /b 1
 copy /y sdk\jdh_plugin.h dist\sdk\jdh_plugin.h >nul || exit /b 1
 copy /y sdk\jdh_port.h dist\sdk\jdh_port.h >nul || exit /b 1
 copy /y sdk\jdh_gdi.h dist\sdk\jdh_gdi.h >nul || exit /b 1

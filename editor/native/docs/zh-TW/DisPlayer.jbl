@@ -15,6 +15,7 @@
 //   dis.setResol(720);          解析度 — 把螢幕短邊設為該單位數 (長邊按比例 · 位置 · 大小 · 滑鼠 · displayX/Y 全部) · 0 = 適應螢幕 (預設) · 16 ~ 100000
 //   dis.setDisplayColor("#hex"); 用十六進位制顏色碼設定顯示畫面顏色 ("#000", "#1e90ff")
 //   dis.setVsync(bit); 開 · 關螢幕更新同步 (vsync) (預設 true · false = 依 jaw.setFps 繪製 · HTML 維持瀏覽器更新率) · oje.setVsync 相同
+//   dis.setParticle([x, y], "材質 id", [大小 x, 大小 y], 重力 bit, 碰撞體 bit, 數量, 力, "#顏色");   一次撒出粒子 (火花 · 灰塵 · 蒸氣) — 依力向四面飛出 · 0.8 ~ 1.4 秒後消失 (材質 "" = 圓點 · 材質 id = 用 mag.setasTexture 做的) · 碰撞體 bit = 開啟時碰撞並彈開 (2D = colliders · 3D = jook 物體 · 地形)
 //   dis.setFullscreen(bit); 開 · 關全螢幕（無邊框全螢幕 · 預設 false · 與啟動時的 --fullscreen 相同 · HTML 僅在按鍵 · 點擊後瀏覽器才允許）· oje.setFullscreen 相同
 //   dis.setFont("路徑.ttf");      更改文字物件 (dis.setText) 的字型 — 所有文字都換成新字型 (僅限 .ttf)
 //                                · 字型透過開啟 · 拖放放入專案 (在檔案清單中點選可預覽)

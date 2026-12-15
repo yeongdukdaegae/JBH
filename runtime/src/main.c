@@ -275,10 +275,10 @@ static void readJbs(const char *pickMain) {
     if (ver < 0) jb_fail(jbs, 1, "프로젝트 파일에 'jbs 1' 줄이 필요합니다");
     /* 실행할 파일: 지정한 .jb → project.jbs 의 main → main.jb (편집기의 pickMain) */
     char *m = NULL;
-    if (pickMain) { char *n = normPath(pickMain); if (n && proj_file(n) && endsWith(n, ".jb")) m = n; else jb_fail("", 1, "실행할 .jb 파일이 없습니다: %s", pickMain); }
+    if (pickMain) { char *n = normPath(pickMain); if (n && proj_file(n) && (endsWith(n, ".jb") || rt_foreign_kind(n))) m = n; else jb_fail("", 1, "실행할 .jb 파일이 없습니다: %s", pickMain); }
     if (!m && P.main) { char *n = normPath(P.main); if (n && proj_file(n)) m = n; }
     if (!m && proj_file("main.jb")) m = jb_strdup("main.jb");
-    if (!m || !endsWith(m, ".jb")) jb_fail("", 1, "실행할 .jb 파일이 없습니다: %s", m ? m : (P.main ? P.main : "main.jb"));
+    if (!m || !(endsWith(m, ".jb") || rt_foreign_kind(m))) jb_fail("", 1, "실행할 .jb (· .py · .c) 파일이 없습니다: %s", m ? m : (P.main ? P.main : "main.jb"));
     P.main = proj_file(m)->path;
 }
 

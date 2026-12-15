@@ -1,0 +1,20 @@
+Use jawbreaker call jaw;
+Use c "lib/m.c" call m;
+Use python "lib/ai.py" call ai;
+run {
+    var data call buf = jaw.share(32);
+    data.buf.setF64(0, 1.5);
+    m.step(buf, 0.5);
+    print("c " + data.buf.f64(0) + " " + data.buf.f64(3) + " " + data.buf.size());
+    var data call alias = buf;
+    data.alias.setF64(1, 9);
+    print("alias " + data.buf.f64(1) + " peek " + m.peek(1));
+    print("npsum " + ai.npsum(buf));
+    var int call n = ai.bump(buf, 31);
+    print("py " + n + " u8 " + data.buf.u8(31));
+    data.buf.setI32(0, -7);
+    print("i32 " + data.buf.i32(0));
+    data.buf.setPart(8, 16, data.buf.getPart(16, 24));
+    print("part " + data.buf.f64(1));
+    data.buf.setPart(0, 4, data.buf.getPart(0, 2));
+}

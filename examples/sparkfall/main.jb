@@ -1,0 +1,48 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+Use Canvas call can;
+// 불티 폭포 (2D) — dis.setParticle 의 알갱이가 선반 (콜라이더) 에 튕기며 떨어짐
+// 위 가운데 불꽃이 0.15 초마다 터짐 · 화면을 누르면 그 자리에서 터짐 · C = 콜라이더 켜기/끄기 (끄면 선반을 뚫고 지나감)
+
+int bursts = 0;
+bit hit = true;
+// 선반 하나 = 그림 + 같은 크기의 콜라이더
+func shelf(string id, float x, float y, float w, string c){
+    dis.setObject([x, y], id, [w, 14], c);
+    col.setCollider([x, y], [w, 14], id, 0.4, false);
+}
+// 터질 때마다 색을 돌려 가며 고르는 함수 (클로저 · ref)
+func func() string palette(){
+    int k = 0;
+    var list call cs = ["#ffd166", "#ff9f1c", "#ff5d3a", "#ffe8a3"];
+    returnVal(func() string ref(k) { k = k + 1; if [k > 4]{ k = 1; } returnVal(cs[k]); });
+}
+
+run{
+    dis.setDisplay();
+    dis.setDisplayColor("#101218");
+    dis.setupObject();
+    shelf("s1", -220, 120, 260, "#3a3f4b");
+    shelf("s2", 180, 20, 300, "#3a3f4b");
+    shelf("s3", -120, -100, 340, "#3a3f4b");
+    shelf("floor", 0, -300, 1400, "#252a33");
+    dis.setText([0, 0], "", "info", 18, false, "#9fe0a0");
+    dis.setTextNudge("info", "top left");
+    obj.info.Xpos = -dis.displayX / 2 + 16;
+    obj.info.Ypos = dis.displayY / 2 - 14;
+    var func() string call next = palette();
+    float t0 = jaw.nowTime;
+    loop{
+        float t = jaw.nowTime;
+        if [t - t0 >= 0.15]{
+            t0 = t;
+            dis.setParticle([-200 + 60 * sin(t * 1.3), 300], "", [6, 6], true, hit, 40, 260, next());
+            bursts = bursts + 1;
+        }
+        if [can.ScreenClicked]{ dis.setParticle([can.MouseX, can.MouseY], "", [8, 8], true, hit, 120, 420, "#7fd8ff"); }
+        if [jaw.isKeyInput("c")]{ hit = !hit; jaw.wait(150); }
+        obj.info.Text = "불꽃 " + bursts + "번 · 콜라이더 " + hit + " (C) · 누르면 터짐";
+        dis.waitF(1);
+    }
+}

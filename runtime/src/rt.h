@@ -3,6 +3,7 @@
 #define RT_H
 #include "jb.h"
 #include <pthread.h>
+#define ENVON(n) (__extension__ ({ static int v_ = -1; if (v_ < 0) v_ = getenv(n) != NULL; v_; }))   /* (0.10.2) 시험용 환경 변수: 처음 한 번만 읽음 (입자 · 삼각형마다 getenv 가 느림) */
 
 /* ---------- 옵션 ---------- */
 typedef struct { int winW, winH, fullscreen, checkOnly, mute, sysLog; const char *shot; double shotAt; const char *keys; int box, debug, hide; } RtOpt;   /* debug = --debug (JawBreaker Dev. 의 디버거 · run.c 의 dbgCheck) */
@@ -17,6 +18,8 @@ void gil_lock(void);
 void gil_unlock(void);
 int gil_waiters(void);
 void gil_yield(void);
+void house_flush(void); void house_load(void);   /* (0.10.2) 변수 집: JB 칸 → 버퍼 · 버퍼 → JB 칸 (C · 파이썬을 부르기 전 · 뒤 · 차례가 바뀔 때) */
+int house_find(const char *name, int *ty, int *r, int *c, void **p);   /* 집 변수의 자리 (없으면 0) */
 void rt_wait_tick(void);             /* 다음 내부 틱 (4ms) 까지 쉼 */
 void rt_wait_frame(void);            /* 다음 화면 프레임까지 쉼 */
 void rt_sleep_ms(double ms);         /* 최대 ms 쉼 */
@@ -25,10 +28,10 @@ void rt_frame_signal(void); void rt_frame_settle(double maxMs);
 extern volatile long RT_FRAME;       /* 화면 프레임 번호 (fN) */
 
 /* ---------- 실행 ---------- */
-typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; } Tk;   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (0.10.1 · jaw.breakRun · freezeRun · reviveRun) */
+typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; struct Node **privDone; int nprivDone; } Tk;   /* privDone = (0.10.1) 이 run 에서 이미 실행한 var private 선언 */   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (0.10.1 · jaw.breakRun · freezeRun · reviveRun) */
 static inline int tk_dead(const Tk *t) { for (; t; t = t->up) if (t->dead) return 1; return 0; }
 static inline int tk_paused(const Tk *t) { for (; t; t = t->up) if (t->paused) return 1; return 0; }
-typedef struct Slot { const char *name; int ty; int dims[2]; Value v; } Slot;
+typedef struct Slot { const char *name; int ty; int dims[2]; Value v; int pins, orphan, priv, house; } Slot;   /* house = (0.10.2) var house 칸 번호 + 1 (0 = 아님) */   /* priv = (0.10.1) var private (obj.id 로 못 찾음) */   /* pins = (0.10.1) ref 로 이 칸을 붙잡은 클로저 수 · orphan = 환경은 놓였고 클로저만 이 칸을 가짐 */
 typedef struct Dc { int n; } Dc;
 typedef struct Env {
     struct Env *p;
@@ -146,7 +149,17 @@ typedef struct Cave { const char *id; Terra *T; double cs, far; CaveCh **ch; int
 typedef double (*CaveSd)(const void *u, const double *p);   /* 모양 안 = 양수 (겉까지 거리쯤) */
 #define OPX_MAX 64   /* (0.10.1) optix 빛 (opx.setLight) — 점광 · 방향광 (원뿔) · 동굴 바위에 그림자 */
 typedef struct { double p[3], c[3], s, d[3], ang; char aim[64]; int spot; } OpxL;   /* aim = 비출 모델 id (비면 d 방향) · ang = 원뿔 전체 각 (도) */
-extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT;
+typedef struct { double p[3], c[3], rad, str, t0, d[3], ang; int gen, dem, dir; char aim[64]; } OpxSpark;   /* dir = 방향이 있음 (d 또는 aim 쪽으로 · 빛은 원뿔 · 빛 조각은 그쪽으로 늘어남) */   /* (0.10.2) opx.setSpark — 자리 · 색 (0 ~ 1) · 반지름 · 세기 · 시작 (perf_now ms) · 켜지는 · 꺼지는 시간 (ms) */
+#define SPARK_MAX 512
+/* (0.10.2) dis/oje.setParticle — 한 번에 뿌리는 입자 (위치 · 속도 · 남은 수명 · 크기 · 색 · 텍스쳐 칸) · 그리기 쪽이 프레임마다 움직임 */
+typedef struct { float p[3], v[3], age, life, s[2], uv[4]; unsigned char c[3], dim, grav, col; void *img; } Ptc;
+#define PTC_MAX 16384
+extern Ptc PTCL[PTC_MAX]; extern int nPTCL;
+void gfx_ptc_collide(int dim, double dt);   /* (0.10.2) setParticle 의 interferedWithCollider: 이 차원의 입자를 콜라이더 (3D = jook 몸 · 지형 · 2D = colliders) 밖으로 밀고 튕김 */
+extern OpxSpark SPKS[SPARK_MAX]; extern int nSPKS;
+#define OGLOW_MAX 64
+extern char OGLOW_ID[OGLOW_MAX][64]; extern double OGLOW_S[OGLOW_MAX]; extern int nOGLOW;   /* (0.10.2) opx.setObjGlow — 겉면이 빛나고 둘레를 비추는 오브젝트 (세기 = opx.setLight 와 같은 식) */
+extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX, OPX_SHADER, OPX_REFR; extern double OPX_TR;   /* OPX_SHADER = opx.setShader (사실적 빛 · 기본 1) */   /* (0.10.2) opx.setRealTransRate (1 = 유리처럼 · 0 = 불투명) */
 extern Cave **CAVES; extern int nCAVES; int cave_surf_open(const Terra *T, double x, double z); double cave_surf_val(const Terra *T, double x, double z); double cave_min_cs(const Terra *T);
 Cave *cave_new(const char *id, Terra *T, double cs);
 double cave_base(const Cave *C, double x, double y, double z);   /* 바탕 (지형 아래 · 바위 덩어리 안 = 양수) */
@@ -265,12 +278,12 @@ void gfx_end(void);
 /* ---------- 오브젝트 ---------- */
 enum { OK_RECT, OK_TEXT, OK_CIRCLE, OK_POLY, OK_NONE, OK_M3D, OK_F3D };   /* M3D = obJector 의 3D 모델 · F3D = 그 면 (id_1 …) */
 /* obJector (3D · 0.9.2): 모델 = 꼭짓점 + 부분 (부분마다 삼각형 · UV · 기본 색) — 부분 k 는 오브젝트 "id_k" (색 · 투명도 · 텍스쳐) */
-typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; float (*nrm)[9]; } Part3;   /* nrm = 삼각형 모서리 법선 (0.9.8 · 부드러운 음영 · NULL = 면마다 평평) */
-typedef struct Model3 { const char *name; int nv; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; struct Model3 *lod, *col; int own; int cave; float *sky; float (*cvs)[3]; int ncvs; float cvsky; double cvEye[3]; int cvVer, cvVis; int cvCam; float *opl; unsigned oplKey; float (*vn)[3]; int *uq, *uqS, *uqL; int liq; float liqY;  float cvBB[6]; int cvBBv; } Model3;   /* liq = Fluwery 액체 표면 · liqY = 가장 낮은 입자 높이 (기본 그리기: 이 높이를 바닥 층으로 — 그 아래 물체 (바닥 판 · 통 바닥) 는 늘 액체보다 먼저 · 먼 것부터 칠할 때 큰 바닥 삼각형이 얇은 물 위에 점점이 덧그려졌음) */   /* uq = 같은 자리 꼭짓점의 대표 (optix 광선을 한 번만) · uqS/uqL = 대표마다 무리 (CSR) */   /* vn = 꼭짓점 법선 (optix 캐시용 · 처음 쓸 때) */   /* (0.10.1) cave = 동굴 조각 (기본 그리기: 지형 층 · 언덕 가림 안 함) · sky = 꼭짓점마다 하늘빛 (해 · 둘레 빛에 곱함) */   /* (0.10.1) own = 부분 색 그대로 (면 오브젝트의 색 · 텍스쳐를 쓰지 않음 · 아주 먼 나무) · col = 부딪힘만 쓰는 모양 (현실적인 나무 = 줄기만 · NULL = 모델 그대로) */   /* (0.10.1) lod = 멀리서 쓰는 간단한 모양 (부분 수 같음 · 현실적인 나무) */   /* (0.9.8) relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
+typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; float (*nrm)[9]; float (*fm)[3]; } Part3;   /* nrm = 삼각형 모서리 법선 (0.9.8 · 부드러운 음영 · NULL = 면마다 평평) */
+typedef struct Model3 { const char *name; int nv; int bbN; const void *bbV; double bbl[3], bbh[3]; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; struct Model3 *lod, *col; int own; int cave; float *sky; float (*cvs)[3]; int ncvs; float cvsky; double cvEye[3]; int cvVer, cvVis; int cvCam; float *opl; unsigned oplKey; float (*vn)[3]; int *uq, *uqS, *uqL; int liq, wat; float liqY, wf0;  float cvBB[6]; int cvBBv; } Model3;   /* liq = Fluwery 액체 표면 · liqY = 가장 낮은 입자 높이 (기본 그리기: 이 높이를 바닥 층으로 — 그 아래 물체 (바닥 판 · 통 바닥) 는 늘 액체보다 먼저 · 먼 것부터 칠할 때 큰 바닥 삼각형이 얇은 물 위에 점점이 덧그려졌음) */   /* uq = 같은 자리 꼭짓점의 대표 (optix 광선을 한 번만) · uqS/uqL = 대표마다 무리 (CSR) */   /* vn = 꼭짓점 법선 (optix 캐시용 · 처음 쓸 때) */   /* (0.10.1) cave = 동굴 조각 (기본 그리기: 지형 층 · 언덕 가림 안 함) · sky = 꼭짓점마다 하늘빛 (해 · 둘레 빛에 곱함) */   /* (0.10.1) own = 부분 색 그대로 (면 오브젝트의 색 · 텍스쳐를 쓰지 않음 · 아주 먼 나무) · col = 부딪힘만 쓰는 모양 (현실적인 나무 = 줄기만 · NULL = 모델 그대로) */   /* (0.10.1) lod = 멀리서 쓰는 간단한 모양 (부분 수 같음 · 현실적인 나무) */   /* (0.9.8) relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;
-    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; char bhid; unsigned long long *svm; unsigned svKey; int svN; unsigned rtH; int rtStill; float *slc; unsigned slcKey; int rtIn; float rtS[4]; unsigned svEvt; double swC[3], swR, swP[3]; unsigned swG; int *dvl, ndvl, cdvl; float *dvf; unsigned dvKey; unsigned char lodCur, lodPrev; double lodT0; short impC, impP; double impT; struct Obj **vf; struct Obj **fco; unsigned fcg; } M3;   /* (0.10.1) fco = 면 오브젝트 주소 캐시 (fcg = 그때의 오브젝트 목록 세대 · gfx_obj_gen) */   /* (0.10.1) vf = 함께 쓰는 면 (tra.addScatter 나무 · 면 오브젝트를 따로 안 만듦 · md->np 개) */   /* (0.10.1) lodCur = 지금 단계 + 1 (0 아직) · lodPrev · lodT0 = 단계가 바뀐 때 (디더로 0.3 초 동안 바꿈) */   /* (0.10.1) sw = 움직이는 범위 (미리 잡은 공 · 벗어나면 다시) · dvl = 그 범위의 그림자에 걸리는 꼭짓점 목록 */   /* slc = 꼭짓점마다 optix 빛 RGB (부드러운 음영 · 캐시) */   /* (0.10.1) svm = opx.setRayTrace 꼭짓점마다 빛 보임 (빛마다 한 비트 · 캐시) */   /* (0.9.8) cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* (0.9.8) smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; char bhid; unsigned long long *svm; unsigned svKey; int svN; unsigned rtH; int rtStill; float *slc; unsigned slcKey; int rtIn; float rtS[4]; unsigned svEvt; double swC[3], swR, swP[3]; unsigned swG; int *dvl, ndvl, cdvl; float *dvf; unsigned dvKey; unsigned char lodCur, lodPrev; double lodT0; short impC, impP; double impT; struct Obj **vf; struct Obj **fco; unsigned fcg; unsigned char rtr, refr; float ior; double metal, metalC[3], fluo; int blend;   /* fluo = 형광 정도 0 ~ 1 (빛 · 그늘을 무시하고 제 색 그대로 · opx.setObjGlow) */ } M3;   /* (0.10.2) metal = opx.setObjMetal 반사율 (0 = 끔) · metalC = 금속 색 (0 ~ 1) */   /* (0.10.1) fco = 면 오브젝트 주소 캐시 (fcg = 그때의 오브젝트 목록 세대 · gfx_obj_gen) */   /* (0.10.1) vf = 함께 쓰는 면 (tra.addScatter 나무 · 면 오브젝트를 따로 안 만듦 · md->np 개) */   /* (0.10.1) lodCur = 지금 단계 + 1 (0 아직) · lodPrev · lodT0 = 단계가 바뀐 때 (디더로 0.3 초 동안 바꿈) */   /* (0.10.1) sw = 움직이는 범위 (미리 잡은 공 · 벗어나면 다시) · dvl = 그 범위의 그림자에 걸리는 꼭짓점 목록 */   /* slc = 꼭짓점마다 optix 빛 RGB (부드러운 음영 · 캐시) */   /* (0.10.1) svm = opx.setRayTrace 꼭짓점마다 빛 보임 (빛마다 한 비트 · 캐시) */   /* (0.9.8) cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* (0.9.8) smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* (0.9.6b) gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* (0.9.3) glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
 /* (0.10.1) jook 폴리곤 몸 (body 4 · 움직이지 않음 · jpoly.c) — 조각 = 볼록 껍질 (상자도 꼭짓점 8 개 껍질) · 공 · 삼각형 그대로 (mesh)
  *   l* = 모델 좌표 (모델 꼭짓점 그대로 · 크기 전) · w* = 세계 (자리 · 돌림 · 크기가 바뀌면 key 로 알고 다시) */
 typedef struct JHull { int nv, nt, ne, nn; double (*lv)[3], (*v)[3]; int (*t)[3]; int (*e)[2]; double (*pl)[4]; double (*nrm)[3]; double c[3], lo[3], hi[3]; } JHull;   /* pl = 삼각형 평면 (n · x = d · n 바깥쪽) · nrm = 서로 다른 면 법선 (SAT) */

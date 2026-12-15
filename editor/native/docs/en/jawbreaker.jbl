@@ -21,6 +21,8 @@
 //   var public type call name;   a variable shared by the whole project (every .jb · .jbl)
 //                                · no value at declaration → set it in run with name = value;
 //                                · the same declaration in another file is the same variable (same type)
+//   var private type call name = v;   only inside run · not readable as obj.id.name (a hidden variable of object code)
+//                                · declared once per run — running this line again (loop · goTo) is an error
 //   run{ ... }                   code runs only inside run! Several run blocks run at the same time
 //   run setCore(n){ ... }        run this block pinned to core n (from 0) — outside the PC's cores: a log line and automatic placement · HTML and Lite do not pin (plain run)
 //   run setMultiCore([a, b, …]){ ... }  run this block only on the chosen cores — numbers outside the PC's cores (or not numbers) are dropped with a log line · none left, or -1 in the list = automatic
@@ -29,6 +31,10 @@
 //   run setVirtualCore(k){ ... }  register this run on virtual core k — it gets turns by share k of jaw.setCoreShare (a number outside the shares = log line, not registered) · without shares = automatic (equal turns) · HTML · Lite: plain run
 //                                (top-level vars are shared · use wait to order them ·
 //                                 terminate or an error in one run stops them all)
+//   run belongObj("id"){ ... }  (0.10.2) binds only this run to the object — runs from the start for each object with that id, on its own · cannot be detached (stops when removed, restarts when re-created)
+//                                · the file's top-level vars and this run's vars are per object (obj.id.var) · other runs run once at start · cannot be mixed with dis.BelongObj (whole-file binding) · run id = name.objectid
+//   modifiers go between run and { in any order: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — the same one twice · setCore with setMultiCore = error
+//   at the top of a run: var private func type name(…){ … }  (0.10.2) a function only this run uses — invisible to other runs and files · wins over a file function of the same name · not inside if · loop · not at file top level
 //
 // ── Commands (jaw.command or just command) ──
 //   print(value) / log(value)  print to the debug log
@@ -82,6 +88,7 @@
 //
 // ── Syntax ─────────────────────────────
 //   var type call name;          types: int float string bit  (matrix · list below) · double = same as float
+//   type name; · type name = value;   short form (no var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type-named types use var … call)
 //   name = value;
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
 //                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
@@ -175,7 +182,7 @@
 //   var func(string) call h = noop;         no return value → leave the return type out (cannot be called in an expression)
 //   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
 //   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    a function that returns a function
-//   · what goes in: named funcs (this file · jaw.extends parents · library functions fx.half) · method values (objectId.function) · anonymous functions — no closures over outer variables
+//   · what goes in: named funcs (this file · jaw.extends parents · library functions fx.half) · method values (objectId.function) · anonymous functions — closures that capture outer variables work too (see anonymous functions below)
 //   · parameter and return types must match exactly (checked before running) · a function must be given when declared (no empty function value)
 //   · a .jb function runs on the variables of the file (object) where the value was made · a library function on its library's variables (same as calling it directly)
 //   · as a type field: Type Button{ var func(string) call onClick = noop; }   (a default function name is required)
@@ -186,7 +193,10 @@
 //   · method values: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (runs on that object's file · variables when called · runtime error if the object is gone)
 //   · anonymous functions: func(type name, …) returnType { … }   anywhere a value goes — pass it · a variable · type fields take named functions only
 //       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
-//       inside, only parameters and file variables (top-level var) — using an outer run · function variable is an error before running (pass it as a parameter) · print → <func(float) float>
+//       using an outer (run · function) variable captures it (closure) — its value is copied when the function is made (later changes outside do not affect it · each loop pass keeps its own value)
+//       a value-captured variable is read-only — to change it capture it with ref(name, …): it shares the same slot as outside (changes show outside · it lives on after the outer function ends)
+//       var int call count = 0;   var func() int call next = func() int ref(count) { count = count + 1; returnVal(count); };
+//       · file variables (top-level var) are always shared (no ref needed) · parameters and string parameters cannot be ref · print → <func(float) float>
 //   · straight onto a server route: zer.handle("srv", "GET /api/score", score);  — see the Zerver docs
 //
 // ── data (raw bytes) ───────────────────
@@ -212,6 +222,7 @@
 //   sqrt(x) pow(a, b) ln(x) log10(x)   pi()
 //   abs(x) min(a, b) max(a, b)         int when all values are ints
 //   floor(x) ceil(x) round(x)          → int
+//   digits(x)                          → int · digits in the integer part (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   random(a, b)                       random number from a up to (not including) b
 //   values that can't be calculated (sqrt(-1), asin(2) …) are run errors
 //   no matrix-to-matrix + - yet (elements can be calculated)
@@ -261,6 +272,10 @@
 //   e.g. if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("weekend"); }
 //
 // ── Network · servers · web APIs → Zerver.jbl (Use Zerver call zer;)
+//   (0.10.2) shared buffer — var data call b = jaw.share(bytes);   zero-filled fixed-size data · stays at the same place until the program ends
+//                                · goes to C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) as the same memory, no copy · copies (var data call c = b;) share the bytes
+//   data.b.f64(i) · i32(i) · u8(i) · size()    the i-th 8-byte float · 4-byte int · byte (in expressions · this machine's byte order)
+//   data.b.setF64(i, v); · setI32 · setU8     write in place (everyone sharing the buffer sees it at once) · a shared buffer cannot use a size-changing setPart
 //
 // ── C · C++ sub-languages (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
@@ -281,6 +296,21 @@
 //   · HTML · APK = Pyodide (CPython 3.13 for browsers) embedded in the game HTML (+about 7 MB · works offline · a few seconds of 「Python …」 at start) · not in Lite (check error)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(path) (project files · missing = FileNotFoundError) · jb.log(…) (log) · jb.call("alias.func", args…) (calls a func of a Used .jbl · its error = Python RuntimeError)
 //   · pip packages = the lib/site/ folder (sys.path · pip install --target lib/site package) — goes into the game whole · pure-Python packages work everywhere · C extensions (numpy etc.) only in EXE (Windows wheels)
+//
+// ── variable house · JS · running files in other languages (0.10.2 · EXE) ──
+//   jaw.setVarHouse(b);            make shared buffer b the variable house (once) — var house int call hp = 100;  (inside run · int · float · bit · matrix[rows, cols])
+//                                · house variables work like normal ones but live in the buffer · C · Python · JS read and write the same place by name · same name + same type again = same place (value kept)
+//   Use js "lib/x.js" call m;      top-level functions of a JS file (export function in a module) as commands — values follow the Python rules · shared buffer = ArrayBuffer · Use js call js;  js.exec("code")  js.eval("expr") → value  js.set("name", v)  js.get("name")
+//   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp files run like .jb (a flow · any folder of the project) · project.jbs main may be .py · .js · .c too
+//                                · .c · .cpp start at JAW_MAIN { … } · .py · .js from the top of the file · C · JS need jdh run · build (compiled into the runtime)
+//   JawHelper — C: #include "JawHelper.h" · Python: from JawHelper import … · JS: import { … } from "JawHelper"
+//     setUpJaw("file") = jaw.setup  ·  sendJaw("file") = jaw.sendto (this flow ends)  ·  jawWait(ms) = jaw.wait (put it in long loops)
+//     jawVar("hp") house variable (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(name, rows, cols) → pointer · Python: .value · matrix = numpy · JS: typed array [0])
+//     jawHouse(bytes) the house (made if missing · when the start file is C · Python · JS)
+//     engine commands directly: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (value = JSON) · jawUse("DisPlayer", "dis")
+//                     Python · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("library.command", …)
+//   · each flow has its own thread like a run · only one runs at a time (global lock) · house variables sync when turns change and around C · Python · JS calls
+//   · the JS engine (QuickJS) is added only to games that use JS (+about 0.7 MB) · not yet in HTML · APK · Lite
 //
 // ── Saving JSON ────────────────────────
 //   jaw.setJson("id", value);        keep a value under id (a copy at that moment) — number · string · matrix · list · compound

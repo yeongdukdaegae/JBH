@@ -1,0 +1,17 @@
+Use jawbreaker call jaw;
+Use js "lib/m.js" call m;
+var data call house = jaw.share(64);
+run {
+    print("add " + m.add(2, 3) + " " + m.greet("kim"));
+    var compound call s = m.stats([1, 2, 3]);
+    print("stats " + s);
+    var data call b = jaw.share(16);
+    var int call n = m.poke(b);
+    print("poke " + n + " " + data.b.f64(1));
+    jaw.setVarHouse(house);
+    var house int call hp = 100;
+    var house matrix[1, 3] call pos = [0, 0, 0];
+    jaw.setup("flow.js");
+    loop [hp > 70]{ jaw.wait(5); }
+    print("jb hp " + hp + " pos " + pos);
+}

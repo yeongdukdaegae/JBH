@@ -1,0 +1,4 @@
+Use obJector call oje;
+run{
+    oje.setCube([0, 0, 0], [1, 1, 1], "flat3", "#ffffff");
+}

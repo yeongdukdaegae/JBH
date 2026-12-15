@@ -2,6 +2,7 @@
 //   Use obJector call oje;
 //   · 同じシーンでは DisPlayer と一緒に使えません (Brothers Burst — シーンごとに 2D か 3D · 別のシーンなら一つのプロジェクトに両方あってもよい · Canvas のシーン参照) · 3D シーンでは colliders · SeongBin も使えません
 //   · 2D は UI としてのみ: oje.setText · setObject · setObjCyl · setObjPlg で作った 2D オブジェクトは画面に固定 (3D の上に描く)
+//   · (0.10.2) 3D の上の 2D 層: 3D シーンで dis. で作った 2D オブジェクトは 3D の上の 2D 層 — 2D シーンと同じ (2D 座標 · レイヤー · colliders の衝突 · SeongBin カメラ · Canvas のタッチ) · oje. で作った 2D は今まで通り UI · 先に oje.setDisplay(); でシーンを 3D にしてから dis.setupObject(); (2D シーンでの oje. 命令は従来通り Brothers Burst)
 //   · DisPlayer と同じ名前の命令はそのまま使える (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
 //   · 下位ライブラリ: Canvas (3D のクリック · ボタン) · Magellan (面のテクスチャ · 3D モデルの名前付け) · YunMint (3D カメラ · SeongBin の代わり) · soundMaster (3D 位置の音)
 //   · EXE · HTML · APK · Web 版 (Lite) すべて
@@ -90,6 +91,7 @@
 //   oje.setRenderDistance(100);                 描画距離 (単位 · 最初は 100 · 0 = 無制限) — 広いマップ · 無限マップで遠いものを省いて速く
 //   oje.setExRender(12);                       ぼかし描画 (3D) — 12 単位より遠いものは霧 (背景色) にだんだん溶け、テクスチャはぼやける · 24 (2倍) より遠いものは描かない · 0 = オフ (最初)
 //   oje.setAntiAliasing(true);                 アンチエイリアス (3D) — 角のギザギザをなめらかに (EXE = 2倍で描いて縮小 · HTML · APK は常にオン) · false = オフ (最初)
+//   oje.setParticle([x, y, z], "テクスチャ id", [大きさ x, 大きさ y, 大きさ z], 重力 bit, コライダー bit, 個数, 力, "#色");   3D の粒 — いつも画面を向く小さな板 (火花 · ほこり · 湯気 · 床とはぶつからない)
 //   YunMint: yun.cam.名前.follow("モデル id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (YunMint の説明書) — SeongBin は 3D シーンでは使えない
 //
 // ── クリック ───────────────────────────

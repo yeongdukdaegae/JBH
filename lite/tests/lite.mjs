@@ -104,6 +104,7 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   want(lg,'wakppuBall',['wak bad 1','wak ok']);ok(lg.some(x=>x.includes("'hard'")&&x.includes('말랑하지 않습니다')),'Lite wakppuBall: poke on a hard object');ok(lg.some(x=>x.includes('분할은 1 ~ 8')),'Lite wakppuBall: split 9');
   lg=await runMain('Dbl','Use jawbreaker call jaw;\nvar double call g = 1.5;\nfunc double half(double x){ return(x / 2); }\nrun{\n    var double call a = 7;\n    a = a / 2;\n    print("dbl " + a + " " + half(g));\n}\n',{});ok(lg.includes('dbl 3.5 0.75'),'Lite double = float (0.10.1) '+lg.slice(-2).join(' | '));
   lg=await runMain('RetVal','Use jawbreaker call jaw;\nfunc int dbl(int n){ returnVal(n * 2); }\nfunc int old(int n){ return(n + 1); }\nrun{\n    var int call i = 0;\n    var int call s = 0;\n    loop [i < 6]{ i = i + 1; if [i % 2 == 0]{ return(); } s = s + i; }\n    print("rv " + dbl(21) + " " + old(1) + " " + s);\n}\n',{});ok(lg.includes('rv 42 2 9'),'returnVal(값) · return(값) · return() (반복 처음)',lg);
+  lg=await runMain('ShortVar','Use jawbreaker call jaw;\nint top = 7;\nfloat half = 0.5;\nrun{\n    int a = 5;\n    float b;\n    string s = "x";\n    list l = [1, 2, 3];\n    matrix[2, 2] m;\n    double d = 2.25;\n    var int call old = 3;\n    b = a * half;\n    print("sd " + a + " " + b + " " + s + a + " " + top + " " + l[1] + " " + d + " " + old);\n}\n',{});ok(lg.includes('sd 5 2.5 x5 7 1 2.25 3'),'Lite short var decl int a = 5; (0.10.2) '+lg.slice(-2).join(' | '));
   lg=await runMain('RunCore','Use jawbreaker call jaw;\nrun setCore(2){\n    print("rc a");\n}\nrun setMultiCore([0, 99]){\n    print("rc b");\n}\nrun setVirtualCore(1){\n    print("rc c");\n}\n',{});ok(lg.includes('rc a')&&lg.includes('rc b')&&lg.includes('rc c'),'Lite run setCore · setMultiCore (문법만 · 0.10.1) '+lg.slice(-2).join(' | '));
   lg=await runMain('WakNoLib',fx('wak-nolib-main.jb'),{});ok(lg.some(x=>x.includes('wakppuBall 이 있어야')),'Lite wakppuBall: fifth slot without Use wakppuBall');
   lg=await runWait('Wak3',fx('wak3-main.jb'),{'wak3-bad.jb':fx('wak3-bad.jb')},12000);
@@ -175,10 +176,11 @@ ok(/cm=1\/1/.test(acr),'multi-line /* */ comment colored across lines');
   await pg.evaluate(()=>{if(!files['project.jbs'])files['project.jbs']='jbs 1\nname = L\nmain = main.jb\n';files['main.jb']='Use jawbreaker call jaw;\nrun {\n}\n';projectOpen=true;openFile('main.jb');
     ta.value='Use jawbreaker call jaw;\nrun {\n  jaw.log(jaw.Lang)\n}\n';onInput();});
   await pg.waitForTimeout(900);
-  const r=await pg.evaluate(async()=>{const el=errLine,sv=await flushSave();const bl=LINT_BLOCKED;
-    ta.value='Use jawbreaker call jaw;\nrun {\n  jaw.log(jaw.Lang);\n}\n';onInput();lintNow();return {el,sv,bl,el2:errLine,lang:jawLang(),bad2:!!jbLintAll()};});
+  const r=await pg.evaluate(async()=>{const el0=errLine,sv=await flushSave();const bl=LINT_BLOCKED,el=errLine;
+    ta.value='Use jawbreaker call jaw;\nrun {\n  jaw.log(jaw.Lang);\n}\n';onInput();lintNow();return {el0,el,sv,bl,el2:errLine,lang:jawLang(),bad2:!!jbLintAll(),dg:[12345,0,-987.6,9,10].map(MATH.digits.f).join(',')};});
   console.log('  lint:',JSON.stringify(r));
-  ok(r.el===3&&r.sv===false&&r.bl&&r.el2===0&&!r.bad2,'live JB syntax check (red line · save blocked)');
+  ok(r.el0===0&&r.el===3&&r.sv===false&&r.bl&&r.el2===0&&!r.bad2,'JB syntax check on save only (no red line while typing · red line + save blocked on save)');
+  ok(r.dg==='5,1,3,1,2','digits(x)');
   ok(/^(ko|en|ja|zh-CN|zh-TW|[a-z]{2,3})$/.test(r.lang),'jaw.Lang');
 }
 console.log(errs.length?errs.join('\n'):'no page errors');

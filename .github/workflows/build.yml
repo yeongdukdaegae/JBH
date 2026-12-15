@@ -294,7 +294,7 @@ jobs:
           Get-ChildItem plugins-out | ForEach-Object { Write-Host "$($_.Name) $($_.Length) 바이트" }
           # 0.9.9 공식 플러그인은 설치본에 넣음 (dist\plugins\*.jbp → 설치 파일 · jdh update · Dev. 가 처음 열 때 플러그인 폴더에 풂 · 켜지는 않음)
           New-Item -ItemType Directory -Force dist\plugins | Out-Null
-          foreach ($n in 'emulator', 'styler', 'modellist', 'layercake') { Copy-Item "plugins-out\$n.jbp" "dist\plugins\$n.jbp" }
+          foreach ($n in 'emulator', 'styler', 'modellist', 'layercake', 'discord', 'git') { Copy-Item "plugins-out\$n.jbp" "dist\plugins\$n.jbp" }
       - uses: actions/upload-artifact@v4
         with:
           name: JDH-plugins
@@ -432,7 +432,7 @@ jobs:
           restore-keys: zigcache-linux-
       - name: 도구 (SDL2 머리 파일 · zig — 묶음에 넣을 x64 · arm64 zig 도 pip 로)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsdl2-dev libx11-dev libxext-dev xvfb x11-utils >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libsdl2-dev libx11-dev libxext-dev xvfb x11-utils xdotool >/dev/null
           python3 -m pip install -q ziglang==0.17.1 -t zig-x64 --no-deps
           python3 -m pip download -q ziglang==0.17.1 --no-deps --only-binary=:all: --platform manylinux_2_17_aarch64 -d whl
           mkdir zig-arm64 && python3 -m zipfile -e whl/*.whl zig-arm64 && chmod +x zig-arm64/ziglang/zig
@@ -465,12 +465,40 @@ jobs:
           jbdev --selftest DevT/main.jb 2>&1 | tee devp.txt
           grep -q '^\[mem\] 시험 끝' devp.txt && grep -qx '\[plug\] loaded=2' devp.txt; test ! -s ~/.config/jdh/plugins-crash.txt
           kill $XP
+      - name: (0.10.2) Git 플러그인 — 설치본 묶음으로 처음 열 때 켜짐 · 트리 표시 · 스테이지 · Ctrl+Enter 커밋 · 이름 · 이메일 안내
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" LC_ALL=C.UTF-8
+          bash tests/git_plugin.sh "$(command -v jbdev)" | tee gitp.txt
+          grep -qx 'git plugin ok' gitp.txt
+      - name: (0.10.2) Discord RPC 플러그인 — 가짜 디스코드 IPC 서버로 프레임 · JSON 이스케이프 · 다시 연결 · 개인정보 · 닫기
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH"
+          python3 tests/discord_rpc.py "$(command -v jdh)" | tee drpc.txt
+          grep -qx 'discord rpc ok' drpc.txt
       - name: (0.10.1) run 제어 — run call 이름 · breakRun · freezeRun · reviveRun · runState · runId ("ai" · "ai.t")
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project RunCtl && cp tests/fixtures/runctl-main.jb RunCtl/main.jb && cp tests/fixtures/runctl-bot.jb RunCtl/
           (cd RunCtl && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rc.txt
           for e in 'rc a 0 0 2' 'rc b 0 1' 'rc c 1 0' 'rc d 2 2' 'rc id 16dd-0435-3d5c-6fcf'; do grep -qxF "$e" rc.txt || { echo "✖ run 제어: $e"; exit 1; }; done
+      - name: (0.10.2) 클로저 — 값 복사 · ref(이름) · 중첩 · 카운터
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CloGame && cp tests/fixtures/closure-main.jb CloGame/main.jb
+          (cd CloGame && timeout 120 jawbreaker . < /dev/null 2>&1) | tee clo.txt
+          for e in 'v1 11' 'v2 hi kim' 'r1 3 count=3' 'r2 11' 'n1 10' 'm1 3 1' 'l1 600'; do grep -qxF "$e" clo.txt || { echo "✖ 클로저: $e"; exit 1; }; done
+      - name: (0.10.2) var private — run 안에서만 · obj.id 로 못 읽음
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PrivGame && cp tests/fixtures/privvar-main.jb PrivGame/main.jb && cp tests/fixtures/privvar-bot.jb PrivGame/
+          (cd PrivGame && timeout 120 jawbreaker . < /dev/null 2>&1) | tee pv.txt
+          for e in 'pv secret 43' 'pv hp 7 me main'; do grep -qxF "$e" pv.txt || { echo "✖ private: $e"; exit 1; }; done
+      - name: (0.10.2) run 확장 — 수식어 겹쳐 쓰기 · var private func · run belongObj
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project RunX && cp tests/fixtures/runx-main.jb RunX/main.jb
+          (cd RunX && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rx.txt
+          for e in 'main dbl 6' '[hero x 10 life 10 hits 1]' 'state 0' '[hero x 40 life 10 hits 1]' 'main hits 0 life 10'; do grep -qxF "$e" rx.txt || { echo "✖ run 확장: $e"; exit 1; }; done
       - name: (0.10.1) 상호 운용 — Use c · Use cpp · Use python (리눅스 · Windows 시험과 같은 줄)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -483,6 +511,37 @@ jobs:
           timeout 600 jdh run PyGame < /dev/null 2>&1 | tee py.txt || true
           for e in 'py add=5 hyp=5 hyp2=13 greet=안녕 세계1x' 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3' 'py print 7' 'py any=7 문자 c=[1, "a", 2.5] d=030201' 'py eval=[0, 1, 4, 9, 16] k=42 f=41 v3=1'; do grep -qxF "$e" py.txt || { echo "✖ Use python: $e"; exit 1; }; done
           grep -qF 'main.jb:20  Python: ValueError: 일부러 낸 오류 (lib/calc.py:27)' py.txt
+          jdh new project HouseGame && cp tests/fixtures/house-main.jb HouseGame/main.jb
+          (cd HouseGame && timeout 60 jawbreaker . | tee ../house.txt)
+          for e in 'pre 41' 'hv 93 5 1 [1, 9, 3]' 'raw 93 5 1 9' 'loop 282 96' 'back 500' 'sp 0' 'cross 40'; do grep -qxF "$e" house.txt || { echo "✖ 없음 (var house): $e"; exit 1; }; done
+          jdh new project FlowC && cp tests/fixtures/flowc-phys.c FlowC/phys.c && cp tests/fixtures/flowc-tail.py FlowC/tail.py && cp tests/fixtures/flowc-end.jb FlowC/end.jb && cp tests/fixtures/flowc-main.jb FlowC/main.jb
+          timeout 600 jdh run FlowC < /dev/null 2>&1 | tee flowc.txt || true
+          for e in 'jb x 1 hp 60' '[src_phys_c] c flow done' 'end.jb' 'tail.py ran'; do grep -qxF "$e" flowc.txt || { echo "✖ 없음 (C 흐름): $e"; exit 1; }; done
+          if grep -q 'never' flowc.txt; then echo '✖ sendJaw 뒤가 실행됨'; exit 1; fi
+          jdh new project FlowPy && mkdir -p FlowPy/ai FlowPy/scenes && cp tests/fixtures/flowpy-main.jb FlowPy/main.jb && cp tests/fixtures/flowpy-brain.py FlowPy/ai/brain.py && cp tests/fixtures/flowpy-boss.jb FlowPy/scenes/boss.jb && cp tests/fixtures/flowpy-end.py FlowPy/end.py
+          timeout 600 jdh run FlowPy < /dev/null 2>&1 | tee flowpy.txt || true
+          for e in 'py start __main__' 'jb x 7.5 pos [0, 7, 0]' 'py x 7.5' 'end.py ran' 'boss on'; do grep -qxF "$e" flowpy.txt || { echo "✖ 없음 (파이썬 흐름): $e"; exit 1; }; done
+          jdh new project FlowStart && cp tests/fixtures/flowstart.py FlowStart/start.py && cp tests/fixtures/flowstart-game.jb FlowStart/game.jb && echo 'main = start.py' >> FlowStart/project.jbs
+          timeout 600 jdh run FlowStart < /dev/null 2>&1 | tee flowst.txt || true
+          for e in 'start.py 64' 'game.jb' 'start done'; do grep -qxF "$e" flowst.txt || { echo "✖ 없음 (.py 시작 파일): $e"; exit 1; }; done
+          jdh new project JcC && cp tests/fixtures/jawcall-eff.c JcC/eff.c && cp tests/fixtures/jawcall-main.jb JcC/main.jb
+          timeout 600 jdh run JcC < /dev/null 2>&1 | tee jcc.txt || true
+          for e in 'hi from C' '[src_eff_c] tok len 8' '[src_eff_c] state 2' 'jb side 2'; do grep -qxF "$e" jcc.txt || { echo "✖ 없음 (C jawCall): $e"; exit 1; }; done
+          jdh new project JcPy && cp tests/fixtures/jawcallpy-main.jb JcPy/main.jb && cp tests/fixtures/jawcallpy-cmd.py JcPy/cmd.py
+          timeout 600 jdh run JcPy < /dev/null 2>&1 | tee jcpy.txt || true
+          for e in 'hi from py' 'tok 8' 'alias ok' 'state 0' 'state2 2' 'jb done 100 side 2'; do grep -qxF "$e" jcpy.txt || { echo "✖ 없음 (파이썬 jaw): $e"; exit 1; }; done
+          grep -qF "err 'wait' 의 1번째 값은 int 형식이어야 합니다" jcpy.txt
+          jdh new project JsGame && mkdir -p JsGame/lib && cp tests/fixtures/js-main.jb JsGame/main.jb && cp tests/fixtures/js-m.js JsGame/lib/m.js && cp tests/fixtures/js-flow.js JsGame/flow.js && cp tests/fixtures/js-side.jb JsGame/side.jb && cp tests/fixtures/js-end.py JsGame/end.py
+          timeout 900 jdh run JsGame < /dev/null 2>&1 | tee jsg.txt || true
+          for e in 'add 5 hi kim' 'stats [["n", 3], ["sum", 6]]' 'poke 16 42.5' 'js flow 2' 'jb hp 70 pos [0, 7, 0]' 'cmd from js' 'tok 4' 'end.py' 'side.jb'; do grep -qxF "$e" jsg.txt || { echo "✖ 없음 (JS): $e"; exit 1; }; done
+          if grep -q '^never' jsg.txt; then echo '✖ sendJaw 뒤가 실행됨 (JS)'; exit 1; fi
+          jdh new project JsInl && cp tests/fixtures/jsinl-main.jb JsInl/main.jb
+          timeout 900 jdh run JsInl < /dev/null 2>&1 | tee jsinl.txt || true
+          for e in 'inl 82 ["a", "b", "c"] 2.5 5' 'buf 77'; do grep -qxF "$e" jsinl.txt || { echo "✖ 없음 (js.eval): $e"; exit 1; }; done
+          jdh new project ShbGame && cp tests/fixtures/shbuf-m.c ShbGame/lib/m.c && cp tests/fixtures/shbuf-ai.py ShbGame/lib/ai.py && cp tests/fixtures/shbuf-main.jb ShbGame/main.jb
+          timeout 600 jdh run ShbGame < /dev/null 2>&1 | tee shb.txt || true
+          for e in 'c 2 2 32' 'alias 9 peek 9' 'npsum 14.5' 'py 32 u8 74' 'i32 -7' 'part 1.5'; do grep -qxF "$e" shb.txt || { echo "✖ 없음 (공유 버퍼): $e"; exit 1; }; done
+          grep -qF '공유 버퍼 (jaw.share) 라 크기를 바꿀 수 없습니다' shb.txt
       - name: (0.9.6b) jook 묶음 · Emulator 편집 채널 (pick · list · set · 자유 시점 · 테두리)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
