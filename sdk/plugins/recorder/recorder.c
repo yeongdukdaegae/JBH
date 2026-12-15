@@ -208,40 +208,29 @@ static void stop(void) {
 }
 
 /* ── 메뉴 ── */
-static void pickMac(int i, void *ud) { (void)ud; if (i < 0) return; MAC = i; cfgSave(); }
-static void pickRes(int i, void *ud) { (void)ud; if (i < 0 || i >= NRES) return; RES = i; cfgSave(); }
-static void pickQ(int i, void *ud) { (void)ud; if (i < 0 || i >= NQ) return; Q = i; cfgSave(); }
-static void pickFps(int i, void *ud) { (void)ud; if (i < 0 || i >= NFPS) return; FPSI = i; cfgSave(); }
 static void pickOut(const char *p, void *ud) {
     (void)ud; if (!p || !*p) return; snprintf(OUTP, PN, "%s", p);
     char *dot = strrchr(OUTP, '.'); if (!dot || dot < baseOf(OUTP)) strncat(OUTP, defExt(), PN - strlen(OUTP) - 1);
     cfgSave();
 }
-static void subMenu(int which) {
-    char b[4096]; int n = 0; b[0] = 0;
-    #define ADD(s) n += snprintf(b + n, sizeof b - (size_t)n, "%s%s", n ? "\n" : "", s)
-    char t[256];
-    if (which == 0) { for (int k = 0; k <= NMAC; k++) { char l[200]; macLabel(k, l, sizeof l); snprintf(t, sizeof t, "%s%s", k == MAC ? "✓ " : "   ", l); ADD(t); } H->uMenu(b, pickMac, NULL); }
-    else if (which == 1) { for (int i = 0; i < NRES; i++) { char l[200]; resLabel(i, l, sizeof l); snprintf(t, sizeof t, "%s%s", i == RES ? "✓ " : "   ", l); ADD(t); } H->uMenu(b, pickRes, NULL); }
-    else if (which == 2) { for (int i = 0; i < NQ; i++) { snprintf(t, sizeof t, "%s%s (%d kbps)", i == Q ? "✓ " : "   ", qLabel(i), KBPS[i]); ADD(t); } H->uMenu(b, pickQ, NULL); }
-    else if (which == 3) { for (int i = 0; i < NFPS; i++) { snprintf(t, sizeof t, "%s%d fps", i == FPSI ? "✓ " : "   ", FPS[i]); ADD(t); } H->uMenu(b, pickFps, NULL); }
-    #undef ADD
-}
 static void mainPick(int i, void *ud) {
-    (void)ud;
-    switch (i) {
-    case 0: if (SPAWN) stop(); else start(); break;
-    case 1: subMenu(0); break; case 2: subMenu(1); break; case 3: subMenu(2); break; case 4: subMenu(3); break;
-    case 5: H->uPickFile(1, T("PICK_TITLE"),
+    /* (0.10.2) 한 메뉴 · 하위 메뉴는 옆에 붙어 펼침 (줄 앞 탭) — 번호 = 고를 수 있는 줄 순서:
+     * 0 녹화 · 매크로 (NMAC+1) · 해상도 (NRES) · 화질 (NQ) · fps (NFPS) · 저장 위치 · 기본 위치로 */
+    (void)ud; if (i < 0) return;
+    if (i == 0) { if (SPAWN) stop(); else start(); return; }
+    i--; if (i <= NMAC) { MAC = i; cfgSave(); return; }
+    i -= NMAC + 1; if (i < NRES) { RES = i; cfgSave(); return; }
+    i -= NRES; if (i < NQ) { Q = i; cfgSave(); return; }
+    i -= NQ; if (i < NFPS) { FPSI = i; cfgSave(); return; }
+    i -= NFPS;
+    if (i == 0) H->uPickFile(1, T("PICK_TITLE"),
 #ifdef _WIN32
                          "*.mp4;*.avi",
 #else
                          "*.avi",
 #endif
-                         pickOut, NULL); break;
-    case 6: OUTP[0] = 0; cfgSave(); break;
-    default: break;
-    }
+                         pickOut, NULL);
+    else if (i == 1) { OUTP[0] = 0; cfgSave(); }
 }
 static void onButton(void *ud) {
     (void)ud; cfgLoad();
@@ -250,13 +239,17 @@ static void onButton(void *ud) {
     if (SPAWN) { int sec = (int)(GAMEMS / 1000); snprintf(t, sizeof t, "■ %s  (%d:%02d)", T("STOP"), sec / 60, sec % 60); } else snprintf(t, sizeof t, "● %s", T("RECORD"));
     ADD(t); ADD("-");
     macLabel(MAC, l, sizeof l); snprintf(t, sizeof t, "%s: %s", T("MAC"), l); ADD(t);
+    for (int k = 0; k <= NMAC; k++) { macLabel(k, l, sizeof l); snprintf(t, sizeof t, "\t%s%s", k == MAC ? "✓ " : "", l); ADD(t); }
     resLabel(RES, l, sizeof l); snprintf(t, sizeof t, "%s: %s", T("RES"), l); ADD(t);
+    for (int i = 0; i < NRES; i++) { resLabel(i, l, sizeof l); snprintf(t, sizeof t, "\t%s%s", i == RES ? "✓ " : "", l); ADD(t); }
     snprintf(t, sizeof t, "%s: %s", T("QUALITY"), qLabel(Q)); ADD(t);
+    for (int i = 0; i < NQ; i++) { snprintf(t, sizeof t, "\t%s%s (%d kbps)", i == Q ? "✓ " : "", qLabel(i), KBPS[i]); ADD(t); }
     snprintf(t, sizeof t, "fps: %d", FPS[FPSI]); ADD(t);
+    for (int i = 0; i < NFPS; i++) { snprintf(t, sizeof t, "\t%s%d fps", i == FPSI ? "✓ " : "", FPS[i]); ADD(t); }
+    ADD("-");
     snprintf(t, sizeof t, "%s: %s", T("OUTPUT"), *OUTP ? OUTP : T("OUT_DEF")); ADD(t);
     ADD(T("OUT_RESET"));
     #undef ADD
-    /* 구분선은 번호를 세지 않음 → 0 녹화 · 1 매크로 · 2 해상도 · 3 화질 · 4 fps · 5 저장 위치 · 6 기본 위치로 */
     H->uMenu(b, mainPick, NULL);
 }
 static void onEvent(int ev, const char *arg, void *ud) {

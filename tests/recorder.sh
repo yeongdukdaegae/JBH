@@ -14,7 +14,7 @@ cat > "$W/jdh" <<'EOS'
 p="$2"; shift 2; cd "$p" && exec jawbreaker "$@" .
 EOS
 chmod +x "$W/jdh"
-printf 'proj %s\npicks 1 1\nclick\npicks 4 1\nclick\npicks 0\nclick\nsleep 6000\npicks 0\nclick\nwait 60000\nclose\n' "$W/g" | (cd "$W" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 120 "$W/host" "$W/recorder.so" "$W/jdh" "$W/cfg") > "$W/out.txt" 2>&1 || true
+printf 'proj %s\npicks 2\nclick\npicks 18\nclick\npicks 0\nclick\nsleep 6000\npicks 0\nclick\nwait 60000\nclose\n' "$W/g" | (cd "$W" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 120 "$W/host" "$W/recorder.so" "$W/jdh" "$W/cfg") > "$W/out.txt" 2>&1 || true
 grep -v '^\[menu\]\|^\[/menu\]' "$W/out.txt" | uniq | tail -12
 python3 - "$W" <<'EOP'
 import sys, os, glob, json, struct, io
@@ -31,11 +31,9 @@ if f:
     i = d.find(b'avih'); us, = struct.unpack('<I', d[i+8:i+12]); n, = struct.unpack('<I', d[i+24:i+28])
     check(abs(us - 33333) < 5, 'fps 30 (%d µs)' % us); check(n >= 30, '프레임 %d' % n)
     check(b'MJPG' in d[:400], 'MJPG')
-    frames = []; p = d.find(b'movi')
-    while True:
-        p = d.find(b'00dc', p + 4)
-        if p < 0: break
-        L, = struct.unpack('<I', d[p+4:p+8]); frames.append(d[p+8:p+8+L]); p += 8 + L
+    frames = []; p = d.find(b'movi') + 4; ie = d.rfind(b'idx1')   # movi 의 덩어리를 차례로 (홀수 길이는 1 바이트 채움) · idx1 앞까지
+    while 0 < p < ie and d[p:p+4] == b'00dc':
+        L, = struct.unpack('<I', d[p+4:p+8]); frames.append(d[p+8:p+8+L]); p += 8 + L + (L & 1)
     check(len(frames) == n, 'idx 프레임 수 %d = %d' % (len(frames), n))
     try:
         from PIL import Image

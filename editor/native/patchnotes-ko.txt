@@ -1,7 +1,7 @@
 0.10.2
 추가
 - Recorder (Emulator 하위 공식 플러그인): 도구 막대 ⏺ → 매크로 · 해상도 · 화질 · fps · 저장 위치를 고르고 「● 녹화」 — 화면에 보이지 않게 게임 시계로 프레임마다 정확히 녹화 · 「■ 중지」까지 · Windows = MP4 (H.264) · 리눅스 = AVI (MJPEG) · 소리 없음 · 설정은 프로젝트/emulator/recorder.json
-- 플러그인 메뉴 (Recorder · Emulator 지점 · 속도 · 장면 등) 도 Dev. 메뉴와 같은 어두운 테마로 그림 · 체크 표시는 강조색 ✓ · 열리면 지금 값 (Emulator 는 마지막으로 저장 · 불러온 지점) 줄이 선택된 상태
+- 플러그인 메뉴 (Recorder · Emulator 지점 · 속도 · 장면 등) 도 Dev. 메뉴와 같은 어두운 테마로 그림 · 체크 표시는 강조색 ✓ · 하위 메뉴는 열린 메뉴 옆에 붙어 펼쳐짐 (플러그인 uMenu: 줄 앞 탭) · 열리면 지금 값 (Emulator 는 마지막으로 저장 · 불러온 지점) 줄이 선택된 상태
 - 실행기: --record 파일 [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max] (jdh run 도 그대로 넘김)
 - Emulator: 게임 화면 전체화면 (머리 단추 · F11 · Esc = 돌아옴) — 시범적 기능 없이도
 - Emulator: 지점 · 매크로를 프로젝트 폴더 (프로젝트/emulator/points · macros) 에 저장 · 지점은 point.json (게임 시각 · 시드 · 속도 · 해상도 · 입력 수 …) · 예전 지점은 처음 열 때 옮김
