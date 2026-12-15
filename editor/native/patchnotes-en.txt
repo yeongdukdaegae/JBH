@@ -1,5 +1,7 @@
 0.10.2
 Added
+- Dev. · Lite: escapes such as \n · \t · \" inside strings are highlighted in mint
+- Dev.: the editor no longer switches to overtype (Insert key ignored · typing in the middle replaced the next character)
 - Language: digits(x) — number of digits in the integer part (12345 → 5 · sign and fraction ignored · 0 → 1) · EXE · HTML · Lite
 - Dev.: %name% · %alias.var% inside strings are highlighted (same as Lite)
 - Lite: the red-line (syntax error) check runs only when saving

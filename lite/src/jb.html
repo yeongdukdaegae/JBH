@@ -11783,7 +11783,7 @@ function highlight(src){
   return src.replace(re,(m,cm,st,lk,num,id,other,off)=>{
     if(cm)return `<span class="c">${esc(cm)}</span>`;
     if(lk)return urlish(lk.slice(2,-2).split('|')[0])?`<span class="u">${esc(lk)}</span>`:esc(lk);   // 링크 [[주소|색]]
-    if(st)return `<span class="s">${esc(st).replace(PCT,(q,n)=>n?`<span class="p">${q}</span>`:q)}</span>`;
+    if(st)return `<span class="s">${esc(st).replace(PCT,(q,n)=>n?`<span class="p">${q}</span>`:q).replace(/\\(?:&amp;|&lt;|&gt;|.)/g,q=>`<span class="t">${q}</span>`)}</span>`;   // (0.10.2) \n 등 이스케이프 = 민트
     if(num)return `<span class="n">${num}</span>`;
     if(id){
       if(KW.has(id))return `<span class="k">${id}</span>`;

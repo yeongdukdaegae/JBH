@@ -695,7 +695,8 @@ static void colorLines(int la, int lb) {
         wchar_t c = w[i];
         if (c == L'/' && i + 1 < L && w[i + 1] == L'/') { int j = i; while (j < L && w[j] != L'\r' && w[j] != L'\n') j++; PAINT(i, j, C_COM); i = j; continue; }
         if (c == L'"') { int j = i + 1; while (j < L && w[j] != L'"' && w[j] != L'\r' && w[j] != L'\n') { if (w[j] == L'\\' && j + 1 < L) j++; j++; } if (j < L && w[j] == L'"') j++; PAINT(i, j, C_STR);
-            for (int k = i + 1; k < j - 1; k++) {   /* (0.10.2) "…%이름%…" 의 %이름% · %별칭.변수% 를 강조 (웹 판 Lite 와 같게 · %% = % 글자라 건너뜀) */
+            for (int k = i + 1; k < j - 1; k++) {   /* (0.10.2) "…%이름%…" 의 %이름% · %별칭.변수% 를 강조 (웹 판 Lite 와 같게 · %% = % 글자라 건너뜀) · \n \t \" \\ 같은 이스케이프는 민트 */
+                if (w[k] == L'\\' && k + 1 < j) { PAINT(k, k + 2, C_TYPE); k++; continue; }
                 if (w[k] != L'%') continue; if (w[k + 1] == L'%') { k++; continue; }
                 int q = k + 1, dots = 0; if (!(iswalpha(w[q]) || w[q] == L'_' || w[q] > 0x7f)) continue;
                 while (q < j && (iswalnum(w[q]) || w[q] == L'_' || w[q] > 0x7f || (w[q] == L'.' && !dots && q + 1 < j && (iswalpha(w[q + 1]) || w[q + 1] == L'_' || w[q + 1] > 0x7f)))) { if (w[q] == L'.') dots++; q++; }
@@ -6032,6 +6033,9 @@ static void handleMsg(MSG *m) {
     if (m->message == WM_SYSKEYDOWN && m->hwnd == hEdit && (m->wParam == VK_UP || m->wParam == VK_DOWN)) { edMove(m->wParam == VK_UP ? -1 : 1); return; }
     if (m->message == WM_SYSCHAR && m->hwnd == hEdit) return;   /* Alt+글자의 삑 소리 없음 */
     if (m->message == WM_MOUSEWHEEL && m->hwnd == hEdit && (GET_KEYSTATE_WPARAM(m->wParam) & MK_CONTROL)) { zoomSet(ZOOM + (GET_WHEEL_DELTA_WPARAM(m->wParam) > 0 ? 10 : -10)); return; }   /* Ctrl+휠 = 글자 크기 (RichEdit 자체 확대 대신) */
+    if (m->message == WM_KEYDOWN && m->hwnd == hEdit && m->wParam == VK_INSERT && GetKeyState(VK_SHIFT) >= 0 && GetKeyState(VK_CONTROL) >= 0) return;   /* (0.10.2) Insert = 덮어쓰기 모드 켜기 — 쓰지 않음 (중간에 친 글자가 뒤 글자를 지우던 것) */
+    if (m->message == WM_CHAR && m->hwnd == hEdit && TDOC) {   /* 어떤 길로든 덮어쓰기 모드가 켜져 있으면 끔 (끼워 넣기만) */
+        ITextSelection *ts = NULL; if (TDOC->lpVtbl->GetSelection(TDOC, &ts) == S_OK && ts) { long fl = 0; if (ts->lpVtbl->GetFlags(ts, &fl) == S_OK && (fl & tomSelOvertype)) ts->lpVtbl->SetFlags(ts, fl & ~tomSelOvertype); ts->lpVtbl->Release(ts); } }
     if (m->message == WM_CHAR && m->hwnd == hEdit && m->wParam == L' ' && GetKeyState(VK_CONTROL) < 0) return;
     if (m->message == WM_CHAR && m->hwnd == hEdit && m->wParam == L'}' && autoDedent()) return;   /* 줄 첫머리의 '}' 는 한 단계 내어씀 */   /* Ctrl+Space 의 빈칸은 넣지 않음 */
     if (m->message == WM_KEYDOWN && m->hwnd == hEdit && ((GetKeyState(VK_CONTROL) < 0 && m->wParam == 'V') || (GetKeyState(VK_SHIFT) < 0 && m->wParam == VK_INSERT))) { SendMessageW(hEdit, EM_PASTESPECIAL, CF_UNICODETEXT, 0); return; }   /* 붙여 넣기는 글자만 */
