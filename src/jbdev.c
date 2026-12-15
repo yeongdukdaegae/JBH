@@ -3698,7 +3698,7 @@ static LRESULT CALLBACK WelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             /* (0.10.2) 오른쪽: ⠿ 끌어서 옮기기 · … 메뉴 (이름 변경 · 에디터에서 지우기) */
             for (int b = 0; b < 2; b++) { int bx = welBtnX(x0, rw, b), by = y + SC(12); int on = i == WHOVER && WHBTN == b;
                 if (on || (WDRAG >= 0 && b == 0 && k == WDRAG)) roundRect(dc, bx, by, SC(28), SC(28), SC(6), TH.deep, TH.deep);
-                textAt(dc, b ? hFontBold : hFontUI, i == WHOVER || k == WDRAG ? TH.text : TH.dim, bx, by, SC(28), SC(28), b ? L"\x2026" : L"\x2807", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
+                textAt(dc, b ? hFontBold : hFontUI, i == WHOVER || k == WDRAG ? TH.text : TH.dim, bx, by, SC(28), SC(28), b ? L"\x2026" : L"\x2261", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
         }
         BitBlt(wdc, 0, 0, W, H, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
         EndPaint(h, &ps); return 0;
