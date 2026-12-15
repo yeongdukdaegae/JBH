@@ -159,7 +159,7 @@ static void uiLangApply(void) {
 enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_DEBUG, B_DCONT, B_DOVER, B_DINTO, B_DOUT, B_RENAMEB, B_DELB, B_MOREB, B_MFILE, B_MEDIT, B_MVIEW, B_MSET, B_N };   /* B_DEBUG = 🐞 · B_D* = 멈췄을 때 실행 창 머리의 계속 · 다음 줄 · 들어가기 · 나가기 */   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
        ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_M_IMPORT, ID_M_ZIP, ID_IN_EDIT = 400, ID_IN_TYPE,
-       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_PORT, ID_C_SRVPHP, ID_C_PICON,
+       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_PORT, ID_C_SRVPHP, ID_C_PICON, ID_C_PRENAME,
        ID_R_FIRST = 700,
        ID_D_FIRST = 600 };
 #define WM_APP_OUT (WM_APP + 1)   /* 자식의 출력 (lParam = wchar_t* · 받은 쪽이 free) */
@@ -3633,12 +3633,32 @@ static int WHOVER = -1;
 static int WTAB;   /* (0.10.0) 시작 창 왼쪽 탭: 0 프로젝트 · 1 서버 (server.bat · server.sh 가 있는 폴더) */
 static int isSrvDir(const wchar_t *d) { wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH, L"%ls\\server.bat", d); p[MAX_PATH - 1] = 0; if (fileExists(p)) return 1; _snwprintf(p, MAX_PATH, L"%ls\\server.sh", d); p[MAX_PATH - 1] = 0; return fileExists(p); }
 static int welVis(int *vis) { int n = 0; for (int i = 0; i < NRECENT; i++) if (isSrvDir(RECENT[i]) == (WTAB == 1)) vis[n++] = i; return n; }
+static int WHBTN = -1, WDRAG = -1;   /* (0.10.2) 마우스가 올라간 줄 단추 (0 ⠿ · 1 …) · 끌고 있는 줄 (보이는 순서) */
+static int welBtnX(int x0, int rw, int b) { return x0 + rw - SC(64) + b * SC(34); }
+static int welBtnAt(int W, int x, int y) {   /* 그 점이 어느 줄 단추인지 (-1 = 아님) */
+    int x0 = WSIDE + SC(24), rw = W - x0 - SC(24), top = SC(76); if (y < top) return -1; int yy = (y - top) % SC(56);
+    if (yy < SC(12) || yy >= SC(40)) return -1; for (int b = 0; b < 2; b++) { int bx = welBtnX(x0, rw, b); if (x >= bx && x < bx + SC(28)) return b; } return -1; }
 static int welRow(int y) { int top = SC(76); if (y < top) return -1; int vis[12], nv = welVis(vis), k = (y - top) / SC(56); return k < nv ? vis[k] : -1; }
 /* 왼쪽 아래 줄 (아래에서 위로): Snacks Found. (링크) · ⚙ 설정 · ♪ 지금 재생 */
 #define WEL_SNACK_Y(H) ((H) - SC(30))
 #define WEL_SET_Y(H) ((H) - SC(66))
 #define WEL_PLAY_Y(H) ((H) - SC(100))
 static void showWelcome(int on);
+static void welRename(int k) {   /* (0.10.2) 프로젝트 폴더 이름 바꾸기 (닫힌 프로젝트만) · 목록 경로도 바꿈 */
+    if (PROJ[0] && !_wcsicmp(PROJ, RECENT[k])) { msgf(MB_ICONWARNING, L"%ls", T(S_PREN_OPEN)); return; }
+    wchar_t old[MAX_PATH], name[MAX_PATH] = L"", cur[MAX_PATH]; wcscpy(old, RECENT[k]); wcsncpy(cur, baseName(old), MAX_PATH - 1); cur[MAX_PATH - 1] = 0;
+    if (!inputBox(T(S_PRENAME), cur, name) || !name[0] || !wcscmp(name, baseName(old))) return;
+    if (wcspbrk(name, L"\\/:*?\"<>|") || !wcscmp(name, L".") || !wcscmp(name, L"..")) { msgf(MB_ICONERROR, T(S_BADNAME), name); return; }
+    wchar_t nw[MAX_PATH]; wcscpy(nw, old); wchar_t *sl = wcsrchr(nw, L'\\'); if (!sl) return; sl[1] = 0;
+    if (wcslen(nw) + wcslen(name) >= MAX_PATH) return; wcscat(nw, name);
+    if (!MoveFileW(old, nw)) { msgf(MB_ICONERROR, T(S_PREN_FAIL), name); return; }
+    wcscpy(RECENT[k], nw); recentSave(); InvalidateRect(hWel, NULL, FALSE);
+}
+static void welMore(HWND h, int k) {   /* … 단추 메뉴: 이름 변경 · 에디터에서 지우기 */
+    HMENU m = menuNew(); menuAdd(m, ID_C_PRENAME, L"\x270E", T(S_PRENAME), NULL, 0); menuAdd(m, ID_C_FORGET, L"\x2715", T(S_RM_EDITOR), NULL, 0); POINT pt; GetCursorPos(&pt);
+    int r2 = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTBUTTON, pt.x, pt.y, 0, hMain, NULL); DestroyMenu(m);
+    if (r2 == ID_C_FORGET) { recentForget(k); WHOVER = -1; InvalidateRect(h, NULL, FALSE); } else if (r2 == ID_C_PRENAME) welRename(k);
+}
 static LRESULT CALLBACK WelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_PAINT: {
@@ -3673,16 +3693,33 @@ static LRESULT CALLBACK WelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (!projIconDraw(dc, RECENT[i], x0, y + SC(10), SC(32))) {   /* 프로젝트 아이콘 (icon.png) · 없으면 머리글자 */
                 roundRect(dc, x0, y + SC(10), SC(32), SC(32), SC(6), TH.deep, TH.deep);
                 textAt(dc, hFontBold, TH.text, x0, y + SC(10), SC(32), SC(32), ini, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
-            textAt(dc, hFontBold, TH.text, x0 + SC(44), y + SC(8), rw - SC(52), SC(20), nm, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
-            textAt(dc, hFontSmall, TH.dim, x0 + SC(44), y + SC(28), rw - SC(52), SC(18), RECENT[i], DT_LEFT | DT_SINGLELINE | DT_PATH_ELLIPSIS);
+            textAt(dc, hFontBold, TH.text, x0 + SC(44), y + SC(8), rw - SC(52) - SC(72), SC(20), nm, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
+            textAt(dc, hFontSmall, TH.dim, x0 + SC(44), y + SC(28), rw - SC(52) - SC(72), SC(18), RECENT[i], DT_LEFT | DT_SINGLELINE | DT_PATH_ELLIPSIS);
+            /* (0.10.2) 오른쪽: ⠿ 끌어서 옮기기 · … 메뉴 (이름 변경 · 에디터에서 지우기) */
+            for (int b = 0; b < 2; b++) { int bx = welBtnX(x0, rw, b), by = y + SC(12); int on = i == WHOVER && WHBTN == b;
+                if (on || (WDRAG >= 0 && b == 0 && k == WDRAG)) roundRect(dc, bx, by, SC(28), SC(28), SC(6), TH.deep, TH.deep);
+                textAt(dc, b ? hFontBold : hFontUI, i == WHOVER || k == WDRAG ? TH.text : TH.dim, bx, by, SC(28), SC(28), b ? L"\x2026" : L"\x2807", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
         }
         BitBlt(wdc, 0, 0, W, H, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
         EndPaint(h, &ps); return 0;
     }
     case WM_SIZE: { RECT r; GetClientRect(h, &r); MoveWindow(hBtn[B_WOPEN], r.right - SC(24) - SC(96), SC(24), SC(96), SC(30), TRUE); MoveWindow(hBtn[B_WNEW], r.right - SC(24) - SC(96) * 2 - SC(8) - SC(40), SC(24), SC(136), SC(30), TRUE); return 0; }
-    case WM_MOUSEMOVE: { int k = GET_X_LPARAM(lp) > WSIDE ? welRow(GET_Y_LPARAM(lp)) : -1; if (k != WHOVER) { WHOVER = k; InvalidateRect(h, NULL, FALSE); }
+    case WM_MOUSEMOVE: { RECT cr; GetClientRect(h, &cr);
+        if (WDRAG >= 0) {   /* 끌기: 마우스가 있는 자리로 줄을 옮김 (보이는 목록 안 · RECENT 순서를 바꿈) */
+            int vis[12], nv = welVis(vis), t = (GET_Y_LPARAM(lp) - SC(76)) / SC(56); if (GET_Y_LPARAM(lp) < SC(76)) t = 0; if (t > nv - 1) t = nv - 1;
+            if (t >= 0 && t != WDRAG) { int a = vis[WDRAG], b = vis[t]; wchar_t tmp[MAX_PATH]; wcscpy(tmp, RECENT[a]);
+                if (a < b) for (int i = a; i < b; i++) wcscpy(RECENT[i], RECENT[i + 1]); else for (int i = a; i > b; i--) wcscpy(RECENT[i], RECENT[i - 1]);
+                wcscpy(RECENT[b], tmp); WDRAG = t; WHOVER = b; InvalidateRect(h, NULL, FALSE); }
+            return 0; }
+        int k = GET_X_LPARAM(lp) > WSIDE ? welRow(GET_Y_LPARAM(lp)) : -1, bt = k >= 0 ? welBtnAt(cr.right, GET_X_LPARAM(lp), GET_Y_LPARAM(lp)) : -1;
+        if (k != WHOVER || bt != WHBTN) { WHOVER = k; WHBTN = bt; InvalidateRect(h, NULL, FALSE); }
+        SetCursor(LoadCursorW(NULL, bt == 0 ? IDC_SIZENS : IDC_ARROW));
         TRACKMOUSEEVENT te = {sizeof te, TME_LEAVE, h, 0}; TrackMouseEvent(&te); return 0; }
-    case WM_MOUSELEAVE: if (WHOVER >= 0) { WHOVER = -1; InvalidateRect(h, NULL, FALSE); } return 0;
+    case WM_MOUSELEAVE: if (WHOVER >= 0 && WDRAG < 0) { WHOVER = -1; WHBTN = -1; InvalidateRect(h, NULL, FALSE); } return 0;
+    case WM_LBUTTONDOWN: { RECT cr; GetClientRect(h, &cr); int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
+        if (x > WSIDE && welRow(y) >= 0 && welBtnAt(cr.right, x, y) == 0) { WDRAG = (y - SC(76)) / SC(56); SetCapture(h); SetCursor(LoadCursorW(NULL, IDC_SIZENS)); InvalidateRect(h, NULL, FALSE); }
+        return 0; }
+    case WM_CAPTURECHANGED: if (WDRAG >= 0) { WDRAG = -1; recentSave(); InvalidateRect(h, NULL, FALSE); } return 0;
     case WM_LBUTTONUP: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp); RECT r; GetClientRect(h, &r);
         if (x < WSIDE) {
@@ -3692,7 +3729,11 @@ static LRESULT CALLBACK WelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (AMBOPEN && y >= WEL_PLAY_Y(r.bottom) && y < WEL_PLAY_Y(r.bottom) + SC(28)) { ambPauseToggle(); return 0; }
             return 0;
         }
-        int k = x > WSIDE ? welRow(y) : -1; if (k >= 0) { wchar_t d[MAX_PATH]; wcscpy(d, RECENT[k]); SendMessageW(hMain, WM_COMMAND, ID_R_FIRST + k, 0); }
+        if (WDRAG >= 0) { ReleaseCapture(); return 0; }   /* 끌기 끝 (WM_CAPTURECHANGED 가 저장) */
+        int k = x > WSIDE ? welRow(y) : -1; if (k < 0) return 0;
+        int bt = welBtnAt(r.right, x, y); if (bt == 0) return 0;
+        if (bt == 1) { welMore(h, k); return 0; }
+        { wchar_t d[MAX_PATH]; wcscpy(d, RECENT[k]); SendMessageW(hMain, WM_COMMAND, ID_R_FIRST + k, 0); }
         return 0;
     }
     case WM_RBUTTONUP: { int k = GET_X_LPARAM(lp) > WSIDE ? welRow(GET_Y_LPARAM(lp)) : -1; if (k < 0) return 0;

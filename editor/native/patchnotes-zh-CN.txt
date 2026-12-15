@@ -1,5 +1,8 @@
 0.10.2
 新增
+- Terra: 图层 (雪 · 岩石 · 草 …) 边界在格内细算并沿纹理混合 — 干净的边界代替网格阶梯 · 模糊带 (JDH_OLDBLEND=1 = 旧)
+- Dev.: 开始画面项目右侧加 ⠿ (拖动排序) · … (重命名 · 从编辑器中移除)
+- Styler: 节点 · 行表按需分配 (减少项目视图内存)
 - DisPlayer · obJector: dis.setParticle([x, y], "纹理 id", [大小], 重力, 碰撞体, 数量, 力, "#颜色") · oje.setParticle([x, y, z], …) — 一次撒出粒子 (火花 · 灰尘 · 蒸汽) · 示例 forge (铁匠铺 · 大马士革钢锻造 · 蚀刻)
 - optix: 真实透明物体在画面上重叠时按两层计算 — 先合成后面的玻璃, 前面的玻璃再对其折射 (随两者距离变化 · EXE · HTML · JDH_NOGLASS2=1 = 旧方式)
 - optix: opx.setRefraction(bit, "id") — 开关真实透明物体的光线折射 ("" = 全部)
