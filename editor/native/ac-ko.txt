@@ -551,12 +551,14 @@ Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra ·
 Terra	setHeight	builtin	("id", [x, z], y)	setHeight("$0", [0, 0], 0);	Terra · 가장 가까운 꼭짓점의 높이
 Terra	addLayer	builtin	("id", n, "image.png", tile)	addLayer("$0", 1, ".png", 4);	Terra · 텍스쳐 겹 (1 ~ 8 · 반복 = 세계 단위)
 Terra	setLayerRule	builtin	("id", n, [y0, y1], [s0, s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · 높이 · 경사 (도) 규칙으로 덮음
+Terra	setCliffTexture	builtin	("id", "img", slope)	setCliffTexture("$0", "terra/rock.png", 40);	Terra · 가파른 곳 (절벽 · 벽) 을 그림으로 덮음
 Terra	setSplatMap	builtin	("id", "splat.png")	setSplatMap("$0", ".png");	Terra · 스플랫 그림 (R G B A = 겹 1 ~ 4)
 Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra · 겹을 칠함 (세기 0 ~ 1)
 Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · 겹이 없을 때의 색
 Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · 그 자리의 땅 높이 (세계 y)
 Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · 그 자리의 경사 (도)
 Terra	addScatter	builtin	("id", "kind", model, n, seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 흩뿌려 심기 (기본 pine · oak · bush · rock · 모델 id · 파일)
+Terra	setPoliageMipmap	builtin	("kind", level, "img")	setPoliageMipmap("$0", 3, "far.png");	Terra · 먼 거리 밉맵 단계를 사용자 그림으로 (setPMM)
 Terra	setScatterRule	builtin	("id", "kind", [y0, y1], [s0, s1], [k0, k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 심기 규칙 (높이 · 경사 · 크기 배율) → 다시 심음
 Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "tree", 1);	Terra · 심은 것의 콜라이더 (0 없음 · 1 단순화 · 2 약한 단순화 · 3 사실화 · 4 극사실화)
 Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · 그 자리에 하나 더 심기

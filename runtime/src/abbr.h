@@ -169,6 +169,7 @@ static const char *const JB_ABBR[][3] = {
     {"Terra", "caveS", "caveSystem"},
     {"Terra", "caveSp", "caveSpikes"},
     {"Terra", "setCT", "setCaveTexture"},
+    {"Terra", "setPMM", "setPoliageMipmap"},
     {"optix", "clearL", "clearLights"},
     {"optix", "setRT", "setRayTrace"},
     {"optix", "setPL", "setPixeLight"},

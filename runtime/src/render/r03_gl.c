@@ -219,10 +219,27 @@ static int glInit(void) {
 static int rtOK(void) { static int off = -1; if (off < 0) off = getenv("JDH_NORETAIN") != NULL; static int mr = -1; if (mr < 0) mr = getenv("JDH_NOMIRRT") == NULL; return GLON && glProg2 && !off && (!MIRP || mr); }   /* 거울 그림 = 모두 흘려 보냄 (거울 면으로 자르기 위해) */
 static unsigned rtUp(unsigned old, const RV *v, int n) { if (old) RT_BGEN++; GLuint b = old; if (!b) G.GenBuffers(1, &b); GLint ab; G.GetIntegerv(GL_ARRAY_BUFFER_BINDING, &ab); G.BindBuffer(GL_ARRAY_BUFFER, b); G.BufferData(GL_ARRAY_BUFFER, sizeof(RV) * n, v, GL_STATIC_DRAW); FLC[3] += (long)sizeof(RV) * n; G.BindBuffer(GL_ARRAY_BUFFER, (GLuint)ab); return b; }
 static void rtDel(unsigned b) { GLuint x = b; RT_BGEN++; if (x && glProg2) G.DeleteBuffers(1, &x); }
+static void umipApply(SDL_Texture *t) {   /* (0.10.2) tra.setPoliageMipmap: 밉맵 단계 lv 이하를 사용자 그림으로 (GenerateMipmap 바로 뒤 · 묶인 텍스쳐) */
+    for (int i = 0; i < nUMP; i++) { Img *im = UMP[i].im, *u = UMP[i].u; if (!(im->tex == t || im->up == t) || !imgLoad(u) || !u->px) continue;
+        int W = 0, H = 0; SDL_QueryTexture(t, NULL, NULL, &W, &H); if (W < 1 || H < 1) return;
+        for (int L = UMP[i].lv; (W >> L) >= 1 || (H >> L) >= 1; L++) {
+            int w = W >> L, h = H >> L; if (w < 1) w = 1; if (h < 1) h = 1; unsigned char *b = jb_alloc((size_t)w * h * 4);
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {   /* 상자 평균으로 줄임 (알파 곱해 섞음) */
+                int x0 = x * u->w / w, x1 = (x + 1) * u->w / w, y0 = y * u->h / h, y1 = (y + 1) * u->h / h; if (x1 <= x0) x1 = x0 + 1; if (y1 <= y0) y1 = y0 + 1;
+                double s[4] = {0, 0, 0, 0}; int n = 0;
+                for (int yy = y0; yy < y1 && yy < u->h; yy++) for (int xx = x0; xx < x1 && xx < u->w; xx++) { const unsigned char *c = u->px + ((size_t)yy * u->w + xx) * 4; double a = c[3]; s[0] += c[0] * a; s[1] += c[1] * a; s[2] += c[2] * a; s[3] += a; n++; }
+                unsigned char *d = b + ((size_t)y * w + x) * 4; for (int k = 0; k < 3; k++) d[k] = (unsigned char)(s[3] > 0 ? s[k] / s[3] + 0.5 : 0); d[3] = (unsigned char)(n ? s[3] / n + 0.5 : 0);
+            }
+            G.TexImage2D(GL_TEXTURE_2D, L, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, b); free(b);
+            if (w == 1 && h == 1) break;
+        }
+        return;
+    }
+}
 static void glBindTx(SDL_Texture *t, GLuint prog, GLint utz, float *tw, float *th) {   /* SDL 텍스쳐를 묶고 밉맵 (처음 · 다시 구운 뒤 한 번) */
     SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); *tw = *th = 1;
     if (SDL_GL_BindTexture(t, tw, th)) { *tw = *th = 0; return; } G.UseProgram(prog);
-    if (SDL_GetTextureUserData(t) != (void *)1) { G.GenerateMipmap(GL_TEXTURE_2D); SDL_SetTextureUserData(t, (void *)1); { int qw = 0, qh = 0; SDL_QueryTexture(t, NULL, NULL, &qw, &qh); FLC[1]++; FLC[2] += (long)qw * qh * 4; } }
+    if (SDL_GetTextureUserData(t) != (void *)1) { G.GenerateMipmap(GL_TEXTURE_2D); if (nUMP) umipApply(t); SDL_SetTextureUserData(t, (void *)1); { int qw = 0, qh = 0; SDL_QueryTexture(t, NULL, NULL, &qw, &qh); FLC[1]++; FLC[2] += (long)qw * qh * 4; } }
     G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); if (glAniso > 0) G.TexParameterf(GL_TEXTURE_2D, 0x84FE, glAniso);
     int qw = 1, qh = 1; SDL_QueryTexture(t, NULL, NULL, &qw, &qh); if (utz >= 0) G.Uniform2f(utz, (float)qw / (*tw > 0 ? *tw : 1), (float)qh / (*th > 0 ? *th : 1));
 }
@@ -829,7 +846,7 @@ static void glDraw3(void) {
         float tw = 1, th = 1;
         if (t) { SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); if (SDL_GL_BindTexture(t, &tw, &th)) t = NULL; else G.UseProgram(glProg); }
         if (t) {   /* (0.10.1) 밉맵: 화면에서 보이는 크기대로 줄인 단계를 GPU 가 골라 씀 (풀 · 잎도) · 텍스쳐를 처음 쓰거나 다시 구웠을 때 한 번 만듦 */
-            if (SDL_GetTextureUserData(t) != (void *)1) { G.GenerateMipmap(GL_TEXTURE_2D); SDL_SetTextureUserData(t, (void *)1); { int qw = 0, qh = 0; SDL_QueryTexture(t, NULL, NULL, &qw, &qh); FLC[1]++; FLC[2] += (long)qw * qh * 4; } }
+            if (SDL_GetTextureUserData(t) != (void *)1) { G.GenerateMipmap(GL_TEXTURE_2D); if (nUMP) umipApply(t); SDL_SetTextureUserData(t, (void *)1); { int qw = 0, qh = 0; SDL_QueryTexture(t, NULL, NULL, &qw, &qh); FLC[1]++; FLC[2] += (long)qw * qh * 4; } }
             G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); if (glAniso > 0) G.TexParameterf(GL_TEXTURE_2D, 0x84FE, glAniso);
             int qw = 1, qh = 1; SDL_QueryTexture(t, NULL, NULL, &qw, &qh); G.Uniform2f(glUtz, (float)qw / (tw > 0 ? tw : 1), (float)qh / (th > 0 ? th : 1));
         }

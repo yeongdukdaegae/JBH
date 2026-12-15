@@ -1,5 +1,10 @@
 0.10.2
 追加
+- 崖テクスチャ (Terra): tra.setCliffTexture("id", "画像", 傾斜) — その傾斜より急な所を横から投影した画像で覆う (伸びない)
+- 遠距離ミップマップ (Terra): tra.setPoliageMipmap("種類", 段階, "画像") · 略語 setPMM — 散布した草 · 木のテクスチャがそのミップマップ段階からユーザー画像に (GPU · ソフトウェア · 遠くの絵の木すべて)
+- 自作モデル (モデルファイル · setMesh などの手本モデル) を散布しても組み込みの木と同じく絵の木 · 段階ブレンド · GPU まとめ描画を使う · setMesh のモデルも散布の手本に使える
+- 言語: 一つの [ ] の中で and · or · not を混ぜて書ける ([a and b]) · not を値の計算にも · 実数の場所 (float 変数 · 引数) での整数の割り算は小数に (64 / 128 = 0.5) · 値のない関数を途中で抜ける returnVal(); · setObjAlpha に 0 ~ 1 の小数 (整数は従来通り 0 ~ 255) · BOM 付き UTF-8 の project.jbs を読める
+- 修正: チャンクの多い大きな地形 (山の例など) で近くの地面テクスチャがぼやけたまま (32 px) だった — 焼き上がった絵が使われる前に焼きキューから押し出され、焼き直しを繰り返していた
 - 短縮形: 10 文字以上の命令は最初の単語 (set · get · is · add …) + 残りの頭文字でも書けます — oje.setOC = setObjColor · opx.setBM = setBlendMode · 長い名前もそのまま (EXE · HTML · Lite)
 - 色補正 (DisPlayer · obJector): setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#色, 強さ) · setVignette(強さ, 開始) · resetColor — dis. は 2D 画面、oje. は 3D 画面に適用 (GPU · HTML · 標準描画)
 - 合成方式 (optix): opx.setBlendMode(n, "id") — 0 通常 · 1 加算 · 2 乗算 · 3 スクリーン · 4 オーバーレイ · 5 減算 · 6 色のみ · 7 明るさのみ · id が空なら全体

@@ -216,7 +216,7 @@ static void impOctEnc(const double *d, int *ci, int *cj) {
 static void impBasis(const double *e, double *ux, double *uy) {   /* 보는 방향 e 에 수직인 오른쪽 · 위 (위가 되도록 세계 y 를 기준 · 바로 위에서면 −z) */
     double up[3] = {0, 1, 0}; if (fabs(e[1]) > 0.999) { up[0] = 0; up[1] = 0; up[2] = -1; }
     cross3(up, e, ux); norm3(ux); cross3(e, ux, uy); norm3(uy); }
-static Imp IMPS[24]; static int nIMP;
+static Imp IMPS[24]; static int nIMP; static Imp *impBake(Imp *I, const Model3 *md);
 static Img *impTexImg(const char *path) {
     static const char *P[16]; static Img *I[16]; static int n;
     for (int i = 0; i < n; i++) if (!strcmp(P[i], path)) return I[i];
@@ -252,10 +252,17 @@ static void impClose(unsigned char *px, int n) {   /* 닫기 (팽창 r 1 → 침
         if (pick) { for (int e = 0; e < 3; e++) o[e] = pick[e]; o[3] = 255; } }   /* (사용자: 「텍스쳐는 살려라」) 평균 대신 이웃 한 칸의 색을 그대로 옮김 — 무늬가 뭉개지지 않음 */
     free(D); free(E);
 }
+static Img *umipPath(const char *path) {   /* (0.10.2) setPoliageMipmap 이 걸린 그림이면 그 사용자 그림 (그림 나무는 멀리서만 보이므로 처음부터 그것으로 구움) */
+    for (int i = 0; i < nUMP; i++) if (UMP[i].im->path && !strcmp(UMP[i].im->path, path) && imgLoad(UMP[i].u)) return UMP[i].u; return NULL; }
 static Imp *impGet(const Model3 *md) {
-    for (int i = 0; i < nIMP; i++) if (IMPS[i].md == md) return IMPS[i].ok ? &IMPS[i] : NULL;
+    if (IMP_DIRTY) {   /* 사용자 밉맵이 바뀜 → 이미 구운 그림 나무를 같은 자리에서 다시 (가리키는 곳이 그대로라 캐시가 깨지지 않음) */
+        IMP_DIRTY = 0; for (int i = 0; i < nIMP; i++) { for (int q = 0; q < 3; q++) if (IMPS[i].tex[q]) { SDL_DestroyTexture(IMPS[i].tex[q]); IMPS[i].tex[q] = NULL; } IMPS[i].ok = -1; } }
+    for (int i = 0; i < nIMP; i++) if (IMPS[i].md == md) { if (IMPS[i].ok >= 0) return IMPS[i].ok ? &IMPS[i] : NULL; return impBake(&IMPS[i], md); }
     if (nIMP >= (int)(sizeof IMPS / sizeof IMPS[0])) return NULL;
-    Imp *I = &IMPS[nIMP++]; I->md = md; I->ok = 0;
+    return impBake(&IMPS[nIMP++], md);
+}
+static Imp *impBake(Imp *I, const Model3 *md) {
+    I->md = md; I->ok = 0;
     double rxz = 0, y0 = 1e30, y1 = -1e30; for (int k = 0; k < md->nv; k++) { rxz = fmax(rxz, hypot(md->v[k][0], md->v[k][2])); y0 = fmin(y0, md->v[k][1]); y1 = fmax(y1, md->v[k][1]); }
     if (!(y1 > y0)) return NULL;
     double hs = fmax(rxz, (y1 - y0) / 2) * 1.02; I->hs = hs; I->y0 = y0;
@@ -270,7 +277,7 @@ static Imp *impGet(const Model3 *md) {
         double L[3] = {-0.3 * ux[0] + 0.5 * e[0], 0.8 - 0.3 * ux[1] + 0.5 * e[1], -0.3 * ux[2] + 0.5 * e[2]}; norm3(L);
         for (int i = 0; i < S * S; i++) Z[i] = -1e30f; memset(B, 0, (size_t)S * S * 4);
         for (int pi = 0; pi < md->np; pi++) {
-            const Part3 *pt = &md->p[pi]; Img *im = pt->texPath ? impTexImg(pt->texPath) : NULL; int cr = 255, cg = 255, cb = 255; if (pt->color[0]) hexRGB(pt->color, &cr, &cg, &cb);
+            const Part3 *pt = &md->p[pi]; Img *im = pt->texPath ? impTexImg(pt->texPath) : NULL; { Img *uu = pt->texPath && nUMP ? umipPath(pt->texPath) : NULL; if (uu) im = uu; } int cr = 255, cg = 255, cb = 255; if (pt->color[0]) hexRGB(pt->color, &cr, &cg, &cb);
             for (int ti = 0; ti < pt->ntri; ti++) {
                 const double *P[3] = {md->v[pt->t[ti][0]], md->v[pt->t[ti][1]], md->v[pt->t[ti][2]]}; double X[3], Y[3], D[3];
                 for (int q = 0; q < 3; q++) { double r[3] = {P[q][0] - c0[0], P[q][1] - c0[1], P[q][2] - c0[2]}; X[q] = (dot3(r, ux) + half) / (2 * half) * S; Y[q] = (1 - (dot3(r, uy) + half) / (2 * half)) * S; D[q] = dot3(r, e); }

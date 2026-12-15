@@ -18,6 +18,7 @@
 // ── Texture layers (1 – 8 · layer 1 = base) ──
 //   tra.addLayer("id", n, "image.png", tile);          tile = world units one copy of the image covers
 //   tra.setLayerRule("id", n, [y0, y1], [slope0, slope1]);   the layer covers world heights y0 – y1 and slopes (degrees · 0 = flat · 90 = wall) in range (soft edges · higher numbers on top)
+//   tra.setCliffTexture("id", "image", slope);   (0.10.2) covers places steeper than slope (degrees · cliffs · walls) with that image — projected from the side, so it does not stretch · uses one free layer slot (needs a ground layer from tra.addLayer first) · "" = off
 //   tra.setSplatMap("id", "splat.png");        R G B A = share of layers 1 – 4 (stretched over the whole terrain · on top of the rules)
 //   tra.paint("id", n, [x, z], radius, strength);   paints that layer (strength 0 – 1 · on top of everything)
 //   tra.setTerrainColor("id", "#7a6a50");      color when there are no layers (also used for a layer whose image could not be read)
@@ -30,6 +31,8 @@
 //                                    · count 0 – 5000 · same seed = always the same spots · calling again with the same kind replants
 //                                    · planted items are ordinary 3D models — id = <terrain>_<kind>_<n> (e.g. land_pine_3) · built-ins vary their colors a little
 //                                    · planted ones get no face objects (id_1 …) — face colours · textures are shared within a kind (saves memory · to paint one, use a model made separately with oje.setModel)
+//   tra.setPoliageMipmap("kind", level, "image");   (0.10.2 · shorthand setPMM) when a scattered kind's texture gets far enough to reach mipmap level (1 = half size · 2 = quarter …) it is drawn with that image — far tree impostors too · a project image path also works instead of a kind · other kinds sharing the same texture change as well
+//                                    · hand-made models (model files · template models) planted with addScatter now get the built-in trees' optimisations: impostors when far · crossfade between levels · GPU batching (JDH_NOSCATLOD=1 = off)
 //   tra.setScatterRule("id", "kind", [y0, y1], [slope0, slope1], [scale0, scale1]);
 //                                    plants only within that world height · slope (degrees) and picks a scale in between → replants at once (default = any height · slope 0 – 35 · scale 0.8 – 1.2)
 //   tra.setScatterCollider("id", "kind", type);   0 none · 1 simplified (one box · default) · 2 lightly simplified (several boxes by height)

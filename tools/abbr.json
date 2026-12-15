@@ -204,7 +204,8 @@
 "caveTunnel": "caveT",
 "caveSystem": "caveS",
 "caveSpikes": "caveSp",
-"setCaveTexture": "setCT"
+"setCaveTexture": "setCT",
+"setPoliageMipmap": "setPMM"
 },
 "optix": {
 "clearLights": "clearL",

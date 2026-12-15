@@ -123,7 +123,7 @@ void ter_lay_free(TerLay *L);
 typedef struct TerChunk { int ver; float ymin, ymax; void *tex; int bver, bres, seen; float *gr; int ngr, gver, ggen; float gfr; unsigned char *gf; int gfver, gfgen; unsigned rb; int rbn; unsigned rbk; void *otex; double fade0; unsigned grb[8]; int grn[8]; float grh[8]; unsigned grk; unsigned char *spx; int sres; void *ntex; unsigned char *npx; int nres, nver, nrow, nearF; unsigned char *nmp; int nmip; } TerChunk;   /* nearF = 그릴 거리 안에 있던 마지막 프레임 (시야 밖이어도 · 화면 돌릴 때 버리지 않게) */   /* (0.10.1) ntex · npx = 여러 프레임에 나눠 올리는 중인 큰 그림 (nrow 줄까지 올림) */   /* (0.10.1) spx = 작은 (≤ 64) 구운 그림 사본 (먼 조각 묶음 그림을 이어 붙일 때) */   /* (0.10.1) gr = 풀 포기 (TER_GRF 개씩) · gver · ggen = 만든 때의 ver · 풀 판 */   /* ver = 데이터가 바뀔 때마다 + 1 · tex · bver · bres = render.c 가 구운 텍스쳐 */
 typedef struct TerGrass { int layer; const char *img; unsigned char *px; int w, h, tried; void *tex; void *texL[3]; double dens, h0, h1; unsigned char tint[3]; int tset; float avg[3]; int avgok; } TerGrass;   /* tint = setGrassColor (tset 0 = 흰색 = 그림 그대로) */   /* (0.10.1) 풀 — 겹 layer 의 몫만큼 자람 · img "" = 기본 풀잎 그림 · dens = 1 제곱 단위마다 포기 수 · 높이 h0 ~ h1 */
 #define TER_GRF 11   /* 풀 포기 하나 = x y z 높이 cos sin 판 번호 흔들림 위상 · 차례 (0 ~ 1 · 멀면 앞쪽 몫만 그림) · (0.10.1) 벽 기울기 tx tz (벽면 바깥쪽 · 키에 곱함) */
-typedef struct Terra { const char *id; struct Obj *o; int nx, nz; double lo[3], ext[3], dx, dz; float *h; float (*n)[3]; unsigned char *paint; TerLay L[8]; int nl; unsigned char *splat; int sw, sh; int cnx, cnz; TerChunk *ch; char color[8];
+typedef struct Terra { const char *id; struct Obj *o; int cliff1; double cliffS; int nx, nz; double lo[3], ext[3], dx, dz; float *h; float (*n)[3]; unsigned char *paint; TerLay L[8]; int nl; unsigned char *splat; int sw, sh; int cnx, cnz; TerChunk *ch; char color[8];
     TerGrass G[8]; int ng, gver, gmod; double gwind[2], gwk, grange, gr0, gdem; long gfr; unsigned char *gtint; float *gsc; unsigned char *hole; int *hch; void *fb; int nfb; } Terra;   /* (0.10.1) fb = 먼 조각 묶음 (render.c) */   /* (0.10.1) hole = 동굴 입구 (칸마다 1 = 그리지 않음 · 동굴 메쉬가 대신) · hch = 조각마다 구멍 칸 수 */   /* gtint = tintGrass (꼭짓점마다 RGB + 몫) · gsc = scaleGrass (꼭짓점마다 키 배율 · 처음 1) */
 extern Terra **TERS; extern int nTERS;
 Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int nz);
@@ -406,6 +406,7 @@ void rd_size(double *w, double *h);        /* 화면 단위 (기본 = 논리 픽
 void rd_set_resol(int n);                  /* dis.setResol (0 = 화면에 맞춤) */
 double rd_measure(const char *t, double size);
 int rd_set_font(const char *path);
+void rd_user_mip(void *img, int lv, void *user);   /* (0.10.2) tra.setPoliageMipmap */
 Img *rd_image(const char *path, int *w, int *h, int *failed);
 void rd_poll(void);
 void rd_paint(void);

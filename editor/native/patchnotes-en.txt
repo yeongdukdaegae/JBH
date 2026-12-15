@@ -1,5 +1,10 @@
 0.10.2
 Added
+- Cliff texture (Terra): tra.setCliffTexture("id", "image", slope) — places steeper than the slope get the image, projected from the side (no stretching)
+- Far mipmaps (Terra): tra.setPoliageMipmap("kind", level, "image") · shorthand setPMM — a scattered grass/tree texture switches to your image from that mipmap level on (GPU · software · far impostors)
+- Hand-made models (model files · template models such as setMesh) planted with addScatter get the built-in trees' optimisations: impostors · level crossfade · GPU batching · setMesh models are accepted as scatter templates
+- Language: and · or · not inside one [ ] ([a and b]) · not in value expressions · integer division in float places (float variables · arguments) gives decimals (64 / 128 = 0.5) · returnVal(); leaves a function that returns no value · setObjAlpha takes 0 – 1 decimals (integers still 0 – 255) · project.jbs saved as UTF-8 with BOM is read
+- Fix: on large terrains with many chunks (mountain example …) the nearby ground texture stayed blurry (32 px) — finished bakes were pushed out of the bake queue before use and baked again and again
 - Shorthand: commands of 10+ letters can also be written as the first word (set · get · is · add …) + initials of the rest — oje.setOC = setObjColor · opx.setBM = setBlendMode · long names still work (EXE · HTML · Lite)
 - Colour grading (DisPlayer · obJector): setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#colour, strength) · setVignette(strength, start) · resetColor — dis. applies to the 2D screen, oje. to the 3D screen (GPU · HTML · default drawing)
 - Blend modes (optix): opx.setBlendMode(n, "id") — 0 normal · 1 add · 2 multiply · 3 screen · 4 overlay · 5 subtract · 6 colour only · 7 brightness only · empty id = everything

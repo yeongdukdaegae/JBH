@@ -551,12 +551,14 @@ Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra ·
 Terra	setHeight	builtin	("id", [x, z], y)	setHeight("$0", [0, 0], 0);	Terra · 最近顶点的高度
 Terra	addLayer	builtin	("id", n, "image.png", tile)	addLayer("$0", 1, ".png", 4);	Terra · 纹理图层 (1 ~ 8 · 重复 = 世界单位)
 Terra	setLayerRule	builtin	("id", n, [y0, y1], [s0, s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · 按高度 · 坡度 (度) 规则覆盖
+Terra	setCliffTexture	builtin	("id", "img", slope)	setCliffTexture("$0", "terra/rock.png", 40);	Terra · 用图片覆盖陡峭处 (悬崖 · 墙)
 Terra	setSplatMap	builtin	("id", "splat.png")	setSplatMap("$0", ".png");	Terra · splat 图片 (R G B A = 图层 1 ~ 4)
 Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra · 涂抹图层 (强度 0 ~ 1)
 Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · 没有图层时的颜色
 Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · 该位置的地面高度 (世界 y)
 Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · 该位置的坡度 (度)
 Terra	addScatter	builtin	("id", "kind", model, n, seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 散布种植 (内置 pine · oak · bush · rock · 模型 id · 文件)
+Terra	setPoliageMipmap	builtin	("kind", level, "img")	setPoliageMipmap("$0", 3, "far.png");	Terra · 远处 mipmap 级别改用自定义图片 (setPMM)
 Terra	setScatterRule	builtin	("id", "kind", [y0, y1], [s0, s1], [k0, k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 种植规则 (高度 · 坡度 · 倍率) → 重新种植
 Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "tree", 1);	Terra · 种植物的碰撞体 (0 无 · 1 简化 · 2 轻度简化 · 3 写实 · 4 超写实)
 Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · 在该位置再种一个

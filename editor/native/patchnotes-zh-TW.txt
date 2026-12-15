@@ -1,5 +1,10 @@
 0.10.2
 新增
+- 懸崖紋理 (Terra): tra.setCliffTexture("id", "圖片", 坡度) — 比該坡度更陡的地方用從側面投影的圖片覆蓋 (不會拉伸)
+- 遠距離 mipmap (Terra): tra.setPoliageMipmap("種類", 級別, "圖片") · 簡寫 setPMM — 散布的草 · 樹紋理從該 mipmap 級別起改用自訂圖片 (GPU · 軟體繪製 · 遠處圖片樹)
+- 自製模型 (模型檔 · setMesh 等範本模型) 散布後也像內建樹一樣使用圖片樹 · 級別混合 · GPU 批次繪製 · setMesh 模型也可作為散布範本
+- 語言: 一個 [ ] 內可混用 and · or · not ([a and b]) · not 可用於值計算 · 浮點位置 (float 變數 · 參數) 的整數除法得到小數 (64 / 128 = 0.5) · returnVal(); 可提前結束無回傳值的函式 · setObjAlpha 接受 0 ~ 1 小數 (整數仍為 0 ~ 255) · 可讀取帶 BOM 的 UTF-8 project.jbs
+- 修正: 區塊很多的大地形 (山範例等) 中近處地面紋理一直模糊 (32 px) — 烘焙好的圖片在使用前被擠出烘焙佇列並反覆重新烘焙
 - 簡寫: 10 個字母以上的命令也可寫成第一個單字 (set · get · is · add …) + 其餘首字母 — oje.setOC = setObjColor · opx.setBM = setBlendMode · 長名稱照常可用 (EXE · HTML · Lite)
 - 色彩校正（DisPlayer · obJector）：setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#顏色, 強度) · setVignette(強度, 起點) · resetColor — dis. 作用於 2D 畫面，oje. 作用於 3D 畫面（GPU · HTML · 預設繪製）
 - 混合方式（optix）：opx.setBlendMode(n, "id") — 0 普通 · 1 相加 · 2 相乘 · 3 濾色 · 4 疊加 · 5 相減 · 6 僅顏色 · 7 僅亮度 · id 為空則全部

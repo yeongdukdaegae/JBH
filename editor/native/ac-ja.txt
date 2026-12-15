@@ -551,12 +551,14 @@ Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra ·
 Terra	setHeight	builtin	("id", [x, z], y)	setHeight("$0", [0, 0], 0);	Terra · 最も近い頂点の高さ
 Terra	addLayer	builtin	("id", n, "image.png", tile)	addLayer("$0", 1, ".png", 4);	Terra · テクスチャレイヤー (1 ~ 8 · 繰り返し = ワールド単位)
 Terra	setLayerRule	builtin	("id", n, [y0, y1], [s0, s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · 高さ · 傾斜 (度) のルールで覆う
+Terra	setCliffTexture	builtin	("id", "img", slope)	setCliffTexture("$0", "terra/rock.png", 40);	Terra · 急な所 (崖 · 壁) を画像で覆う
 Terra	setSplatMap	builtin	("id", "splat.png")	setSplatMap("$0", ".png");	Terra · スプラット画像 (R G B A = レイヤー 1 ~ 4)
 Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra · レイヤーを塗る (強さ 0 ~ 1)
 Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · レイヤーがないときの色
 Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · その位置の地面の高さ (ワールド y)
 Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · その位置の傾斜 (度)
 Terra	addScatter	builtin	("id", "kind", model, n, seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 散布して植える (組み込み pine · oak · bush · rock · モデル id · ファイル)
+Terra	setPoliageMipmap	builtin	("kind", level, "img")	setPoliageMipmap("$0", 3, "far.png");	Terra · 遠くのミップマップ段階をユーザー画像に (setPMM)
 Terra	setScatterRule	builtin	("id", "kind", [y0, y1], [s0, s1], [k0, k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 植えるルール (高さ · 傾斜 · 倍率) → 植え直し
 Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "tree", 1);	Terra · 植えたもののコライダー (0 なし · 1 単純化 · 2 弱い単純化 · 3 写実 · 4 超写実)
 Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · その位置にもうひとつ植える

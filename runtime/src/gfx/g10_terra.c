@@ -11,8 +11,10 @@ static int caveCall(Node *c, Env *env, const char *n);
 static int terHoleAt(const Terra *T, double x, double z);
 void gfx_cave_terchanged(Terra *T, Node *c);
 SkyBody SKY_SUN, SKY_MOON;
+static int scatMipCmd(Node *c, Env *env);
 static int terCall(Node *c, Env *env, const char *n) {
     needObj(c);
+    if (IS("setPoliageMipmap")) return scatMipCmd(c, env);
     if (IS("setSun") || IS("setMoon")) {   /* (0.10.2) 하늘 · 시간대: 각도 (0 = 동쪽 지평선 · 90 = 가장 높이 · 180 = 서쪽 · 그 너머 = 지평선 아래) · 원반 반지름 (각도) · 빛 세기 · 그림 (없어도 됨) · 비우면 없앰 */
         SkyBody *b = IS("setSun") ? &SKY_SUN : &SKY_MOON;
         if (c->args.n == 0) { b->on = 0; redraw(); return S_OK; }
@@ -78,6 +80,18 @@ static int terCall(Node *c, Env *env, const char *n) {
         for (int a = 0; a < 2; a++) if (!(sr[a] >= 0 && sr[a] <= 90)) RT(c->args.v[3], "경사는 0 ~ 90 (도) 입니다 (받은 값: %g)", sr[a]);
         TerLay *L = &T->L[k]; L->rule = 1; L->h0 = hr[0]; L->h1 = hr[1]; L->s0 = sr[0]; L->s1 = sr[1]; ter_retex(T); redraw(); return S_OK;
     }
+    if (IS("setCliffTexture")) {   /* (0.10.2) tra.setCliffTexture("id", "그림", 경사) — 절벽 · 벽 (경사 이상) 에 그 그림 · "" = 끔 */
+        char *img = strArg(c->args.v[1], env); double sl = numArg(c->args.v[2], env);
+        if (!(sl >= 0 && sl <= 90)) { free(img); RT(c->args.v[2], "경사는 0 ~ 90 (도) 입니다 (받은 값: %g)", sl); }
+        if (!*img) { if (T->cliff1) { ter_lay_free(&T->L[T->cliff1 - 1]); T->L[T->cliff1 - 1].img = NULL; T->cliff1 = 0; } free(img); ter_retex(T); redraw(); return S_OK; }
+        size_t len; if (!proj_bytes(img, &len)) { char m[300]; snprintf(m, sizeof m, "%s", img); free(img); RT(c->args.v[1], "그림 '%s' 을(를) 찾을 수 없습니다", m); }
+        int k = T->cliff1 - 1; if (k < 0) for (int q = 7; q >= 0; q--) if (!T->L[q].img) { k = q; break; }
+        if (k < 0) { free(img); RT(c, "겹 8 개가 모두 차 있어 절벽 그림을 넣을 수 없습니다"); }
+        double tile = -1; for (int q = 0; q < 8; q++) if (T->L[q].img && q != k) { tile = T->L[q].tile; break; }
+        if (tile < 0) { free(img); RT(c, "절벽 그림 아래에 깔 바닥 겹이 없습니다 — tra.addLayer 로 먼저 겹을 만드십시오"); }
+        TerLay *L = &T->L[k]; ter_lay_free(L); L->tried = 0; L->img = jb_in(img); L->tile = tile; L->rule = 0; free(img);
+        T->cliff1 = k + 1; T->cliffS = sl; if (k + 1 > T->nl) T->nl = k + 1; ter_retex(T); redraw(); return S_OK;
+    }
     if (IS("setSplatMap")) {
         char *path = strArg(c->args.v[1], env); size_t len; const unsigned char *b = proj_bytes(path, &len);
         if (!b) { char m[300]; snprintf(m, sizeof m, "%s", path); free(path); RT(c->args.v[1], "스플랫 그림 '%s' 을(를) 찾을 수 없습니다", m); }
@@ -133,6 +147,41 @@ typedef struct { const char *ter; double x, z, r; } TerClr;   /* (0.10.1) tra.cl
 static TerClr *TCL; static int nTCL;
 static int scatInClr(const char *ter, double x, double z, double reach) { for (int i = 0; i < nTCL; i++) if (TCL[i].ter == ter) { double dx = x - TCL[i].x, dz = z - TCL[i].z, m = TCL[i].r + reach; if (dx * dx + dz * dz < m * m) return 1; } return 0; }
 static TerScat *scatOf(const char *ter, const char *kind) { for (int i = 0; i < nTSC; i++) if (TSC[i]->ter == ter && TSC[i]->kind == kind) return TSC[i]; return NULL; }
+/* (0.10.2) 직접 만든 나무 · 풀숲 (모델 파일 · 본뜬 모델) 도 기본 나무처럼: 멀면 그림 나무 (임포스터 · GPU 묶음) · 단계 바뀔 때 섞기 — lod 를 자기 자신으로
+ *   본뜬 모델은 면 색 · 텍스쳐가 면 오브젝트에 있어서, 그 색 · 그림을 부분에 옮긴 사본을 씀 (그림 나무를 구울 때 부분 색 · texPath 를 봄) · JDH_NOSCATLOD=1 = 예전 */
+static void scatLod(TerScat *S) {
+    static int off = -1; if (off < 0) off = getenv("JDH_NOSCATLOD") != NULL; if (off || S->builtin || !S->md || S->md->lod) return;
+    if (!S->tmpl) { S->md->lod = S->md; return; }
+    Obj *t = obj_get(S->tmpl); if (!t || !t->m3) return;
+    Model3 *cp = jb_alloc(sizeof(Model3)); *cp = *S->md; cp->p = jb_alloc(sizeof(Part3) * (cp->np ? cp->np : 1)); memcpy(cp->p, S->md->p, sizeof(Part3) * cp->np);
+    cp->rad = 0; cp->bbN = 0; cp->bbV = NULL; cp->sky = NULL; cp->cvs = NULL; cp->ncvs = 0; cp->opl = NULL; cp->oplKey = 0; cp->vn = NULL; cp->uq = cp->uqS = cp->uqL = NULL; cp->cvBBv = 0; cp->relive = 0; cp->name = NULL;
+    for (int k = 0; k < cp->np && k < t->m3->nf; k++) { Obj *g = obj_get(t->m3->fids[k]); if (!g) continue;
+        snprintf(cp->p[k].color, sizeof cp->p[k].color, "%s", g->color); cp->p[k].texPath = g->hasTex && g->tex.path ? g->tex.path : NULL; }
+    cp->lod = cp; S->md = cp;
+}
+/* (0.10.2) tra.setPoliageMipmap("종류 또는 그림", 단계, "그림"): 멀어져 밉맵 단계가 그 이상이 되면 (GL 1 = 가로세로 1/2 · 기본 그리기 = 흐린 단계) 지정한 그림으로 */
+static const char *imgPathOf(const char *s) { const char *p = hm_get(&imgAlias, jb_in(s)); if (p) return p; while (s[0] == '.' && s[1] == '/') s += 2; return jb_in(s); }
+static int scatMipCmd(Node *c, Env *env) {
+    char *id = strArg(c->args.v[0], env); double lv = numArg(c->args.v[1], env); char *tx = strArg(c->args.v[2], env);
+    if (!(lv >= 1 && lv <= 12)) { free(id); free(tx); RT(c->args.v[1], "밉맵 단계는 1 ~ 12 입니다 (받은 값: %g · 1 = 가로세로 1/2 크기부터)", lv); }
+    const char *up = imgPathOf(tx); free(tx);
+    if (!proj_file(up)) { char m[200]; snprintf(m, sizeof m, "%s", up); free(id); RT(c->args.v[2], "그림 '%s' 이(가) 프로젝트에 없습니다", m); }
+    ImgE *ue = imgOf(up, c->args.v[2]); if (ue->failed) { free(id); return S_OK; }
+    Img *tg[64]; int nt = 0; const char *kin = jb_in(id);
+    #define TG_ADD(I) do { Img *I_ = (I); int d_ = 0; for (int q_ = 0; q_ < nt; q_++) d_ |= tg[q_] == I_; if (I_ && !d_ && nt < 64) tg[nt++] = I_; } while (0)
+    for (int i = 0; i < nTSC; i++) { TerScat *S = TSC[i]; if (S->kind != kin || !S->md) continue;
+        for (int k = 0; k < S->md->np; k++) if (S->md->p[k].texPath && proj_file(S->md->p[k].texPath)) TG_ADD(imgOf(S->md->p[k].texPath, c)->img);
+        Obj *t = S->tmpl ? obj_get(S->tmpl) : NULL;
+        if (t && t->m3) for (int k = 0; k < t->m3->nf; k++) { Obj *g = obj_get(t->m3->fids[k]); if (g && g->hasTex) TG_ADD((Img *)g->tex.ref); }
+    }
+    int scat = 0; for (int i = 0; i < nTSC; i++) scat |= TSC[i]->kind == kin;
+    if (!nt && !scat) { const char *ip = imgPathOf(id); if (proj_file(ip)) TG_ADD(imgOf(ip, c->args.v[0])->img); }
+    #undef TG_ADD
+    if (!nt) { char m[200]; snprintf(m, sizeof m, "%s", id); free(id); RT(c->args.v[0], scat ? "흩뿌림 종류 '%s' 에 텍스쳐가 없습니다 (텍스쳐를 입힌 모델만 밉맵을 바꿀 수 있습니다)" : "'%s' 은(는) tra.addScatter 의 종류도 프로젝트 그림도 아닙니다", m); }
+    free(id);
+    for (int i = 0; i < nt; i++) rd_user_mip(tg[i], (int)lv, ue->img);
+    redraw(); return S_OK;
+}
 static unsigned scRnd(unsigned *s) { unsigned x = *s ? *s : 2463534242u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return *s = x; }
 static double scUni(unsigned *s) { return (scRnd(s) & 0xffffff) / 16777216.0; }
 static void scatDelObj(const char *id) {
@@ -279,7 +328,7 @@ static int scatCall(Node *c, Env *env, const char *n, Terra *T) {
             if (!jb_is_obj(path)) { char m[200]; snprintf(m, sizeof m, "%s", mn); free(mn); RT(c->args.v[2], "'%s' 은(는) 기본 모델 (\"pine\" · \"oak\" · \"bush\" · \"rock\" · \"realoak\" · \"realbirch\" · \"realpine\" · \"realbush\") · 3D 모델 id · 모델 파일 (.obj · .gltf · .glb · .stl · .ply) 이 아닙니다", m); }
             S->md = modelFile(c, c->args.v[2], path); mn = (free(mn), jb_strdup(path));
         }
-        S->mname = jb_in(mn); free(mn);
+        S->mname = jb_in(mn); free(mn); scatLod(S);
         S->ymin = 1e300; S->ymax = -1e300; S->rad = 0;
         for (int i = 0; i < S->md->nv; i++) { double *v = S->md->v[i]; S->ymin = fmin(S->ymin, v[1]); S->ymax = fmax(S->ymax, v[1]); S->rad = fmax(S->rad, sqrt(v[0] * v[0] + v[2] * v[2])); }
         if (!(S->ymax >= S->ymin)) { S->ymin = S->ymax = 0; }

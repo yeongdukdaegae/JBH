@@ -1,5 +1,10 @@
 0.10.2
 추가
+- 절벽 텍스쳐 (Terra): tra.setCliffTexture("id", "그림", 경사) — 그 경사보다 가파른 곳을 옆에서 투영한 그림으로 덮음 (늘어나지 않음)
+- 먼 거리 밉맵 (Terra): tra.setPoliageMipmap("종류", 단계, "그림") · 준말 setPMM — 흩뿌린 풀 · 나무의 텍스쳐가 그 밉맵 단계부터 사용자 그림으로 (GPU · 기본 그리기 · 먼 그림 나무 모두)
+- 직접 만든 모델 (모델 파일 · setMesh 등 본뜬 모델) 을 흩뿌려도 기본 나무처럼 먼 그림 나무 · 단계 섞기 · GPU 묶음 그리기를 씀 · setMesh 로 만든 모델도 흩뿌리기 본으로 받음
+- 언어: [ ] 안에서 and · or · not 섞어 쓰기 ([a and b]) · not 을 값 계산에도 · 실수 자리 (float 변수 · 인자) 의 정수 나눗셈은 소수로 (64 / 128 = 0.5) · 값 없는 함수를 중간에 끝내는 returnVal(); · setObjAlpha 에 0 ~ 1 소수 (정수는 예전처럼 0 ~ 255) · BOM 붙은 UTF-8 project.jbs 를 읽음
+- 고침: 조각이 많은 큰 지형 (산 예제 등) 에서 가까운 땅 텍스쳐가 흐린 채 (32 px) 머물던 것 — 다 구운 그림이 쓰이기 전에 굽기 큐에서 밀려 버려지고 다시 굽기를 되풀이했음
 - 준말: 10 글자 이상 명령은 첫 낱말(set · get · is · add …) + 나머지 낱말 첫 글자로도 씀 — oje.setOC = setObjColor · opx.setBM = setBlendMode · 긴 이름도 그대로 (EXE · HTML · Lite)
 - 색 보정 (DisPlayer · obJector): setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#색, 세기) · setVignette(세기, 시작) · resetColor — dis. 는 2D 화면, oje. 는 3D 화면에 적용 (GPU · HTML · 기본 그리기)
 - 섞기 방식 (optix): opx.setBlendMode(n, "id") — 0 보통 · 1 더하기 · 2 곱하기 · 3 스크린 · 4 오버레이 · 5 빼기 · 6 색만 · 7 밝기만 · id 를 비우면 전체

@@ -197,7 +197,7 @@ static double band(double x, double a, double b, double f) {   /* a ~ b 안 = 1 
 /* (0.10.2) 무게를 격자 사이 아무 곳 (gi · gj = 격자 칸 단위 · 소수) 에서 — 굽기가 텍셀마다 불러 겹 경계가 격자를 따라 계단 · 마름모로 잘리지 않게
  *   y = 그 점의 세계 높이 · sl = 경사 (도) · pm = 칠한 몫 8 개 (0 ~ 255 · 꼭짓점 사이를 섞은 값 · NULL = 없음) */
 static void wAt(const Terra *T, double gi, double gj, double y, double sl, const double *pm, float *w) {
-    int first = -1; for (int k = 0; k < 8; k++) if (T->L[k].img) { first = k; break; }
+    int first = -1; for (int k = 0; k < 8; k++) if (T->L[k].img && k != T->cliff1 - 1) { first = k; break; }
     for (int k = 0; k < 8; k++) w[k] = 0; if (first < 0) return;
     w[first] = 1;
     double fh = fmax(0.02 * T->ext[1], 1e-6);
@@ -213,6 +213,10 @@ static void wAt(const Terra *T, double gi, double gj, double y, double sl, const
         if (sum > 1e-6) { double a = fmin(1, sum); for (int m = 0; m < 8; m++) w[m] *= (float)(1 - a); for (int c = 0; c < 4; c++) w[c] += (float)(a * s[c] / sum); }
     }
     if (pm) { double s = 0; for (int m = 0; m < 8; m++) s += pm[m]; if (s > 0.5) { double a = fmin(1, s / 255.0); for (int m = 0; m < 8; m++) w[m] = (float)(w[m] * (1 - a) + pm[m] / 255.0); } }
+    if (T->cliff1) {   /* (0.10.2) tra.setCliffTexture — 경사가 정한 값 이상인 벽은 맨 위에 그 그림 (옆에서 비춘 텍스쳐 · 칠하기 · 스플랫보다 위) */
+        int k = T->cliff1 - 1; double a = band(sl, T->cliffS, 90, 3);
+        if (a > 0) { for (int m = 0; m < 8; m++) w[m] *= (float)(1 - a); w[k] += (float)a; }
+    }
     double s = 0; for (int m = 0; m < 8; m++) { if (!T->L[m].img) w[m] = 0; s += w[m]; }
     if (s > 1e-6) for (int m = 0; m < 8; m++) w[m] = (float)(w[m] / s); else w[first] = 1;
 }
@@ -369,7 +373,11 @@ void ter_bake_prep(Terra *T) {   /* 굽기 전에 본 스레드에서: 겹 그�
  *   지형을 바꾸거나 지우는 명령 (terCall · ter_free) 은 ter_bake_pause 로 굽는 중인 일이 끝나길 기다리고 새 일을 멈춤 (다음 그리기에서 다시 풀림) */
 #define TBQ 48
 typedef struct { Terra *T; int k, res, ver, st; unsigned char *px; long seen; } TBJob;   /* seen = 마지막으로 물어본 차례 (안 보이게 된 조각의 일이 칸을 막지 않게 오래된 것부터 비움) */
-static long TB_TICK;   /* st 0 빈칸 · 1 기다림 · 2 굽는 중 · 3 다 됨 */
+static long TB_TICK;
+/* (0.10.2) 다 구운 그림은 기다리는 일보다 TB_KEEP3 번 더 묻는 동안 둠 — 조각이 많은 큰 지형 (산 · 1000 조각 넘게 묻는 프레임) 에서 큐가 늘 차 있어,
+ *   다 구운 2048 그림이 그 조각이 다시 묻기 전에 밀려 버려지고 다시 굽기를 되풀이함 (가까운 땅이 32 px 흐린 그림에 머묾) · JDH_TBKEEP=0 = 예전 */
+#define TB_KEEP3 tbKeep3()
+static long tbKeep3(void) { static long v = -1; if (v < 0) { const char *e = getenv("JDH_TBKEEP"); v = e ? atol(e) : 64L * 48; } return v; }   /* st 0 빈칸 · 1 기다림 · 2 굽는 중 · 3 다 됨 */
 static TBJob TBJ[TBQ];
 #if !defined(__wasm__) && !defined(__EMSCRIPTEN__) && !defined(JB_COOPBAKE)
 #include <pthread.h>
@@ -393,8 +401,8 @@ int ter_bake_poll(Terra *T, int k, int res, int ver, unsigned char **px, int *rr
     if (!TB_ON) { const char *e = getenv("JDH_SYNCBAKE"); if (e && *e == '1') return -1; pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); if (pthread_create(&t, &at, tbWork, NULL)) return -1; TB_ON = 1; }
     pthread_mutex_lock(&TB_M); int r = 0, fr = -1, me = -1;
     TB_TICK++; int old = -1;
-    for (int i = 0; i < TBQ; i++) { if (TBJ[i].st && TBJ[i].T == T && TBJ[i].k == k) { me = i; break; } if (!TBJ[i].st && fr < 0) fr = i; if ((TBJ[i].st == 1 || TBJ[i].st == 3) && (old < 0 || TBJ[i].seen < TBJ[old].seen)) old = i; }
-    if (me < 0 && fr < 0 && old >= 0 && TB_TICK - TBJ[old].seen > 4 * TBQ) { free(TBJ[old].px); TBJ[old].px = NULL; TBJ[old].st = 0; fr = old; }   /* 칸이 다 찼으면 오래 안 물어본 일을 비움 */
+    for (int i = 0; i < TBQ; i++) { if (TBJ[i].st && TBJ[i].T == T && TBJ[i].k == k) { me = i; break; } if (!TBJ[i].st && fr < 0) fr = i; if ((TBJ[i].st == 1 || TBJ[i].st == 3) && (old < 0 || TBJ[i].seen + (TBJ[i].st == 3 ? TB_KEEP3 : 0) < TBJ[old].seen + (TBJ[old].st == 3 ? TB_KEEP3 : 0))) old = i; }
+    if (me < 0 && fr < 0 && old >= 0 && TB_TICK - TBJ[old].seen > 4 * TBQ + (TBJ[old].st == 3 ? TB_KEEP3 : 0)) { free(TBJ[old].px); TBJ[old].px = NULL; TBJ[old].st = 0; fr = old; }   /* 칸이 다 찼으면 오래 안 물어본 일을 비움 — 다 구운 것은 훨씬 오래 둠 */
     if (me >= 0) TBJ[me].seen = TB_TICK; else if (fr >= 0) TBJ[fr].seen = TB_TICK;
     if (me >= 0 && TBJ[me].st == 3) { *px = TBJ[me].px; *rres = TBJ[me].res; *rver = TBJ[me].ver; TBJ[me].st = 0; TBJ[me].px = NULL; r = 1; }
     else if (me >= 0 && TBJ[me].st == 1) { TBJ[me].res = res; TBJ[me].ver = ver; }
@@ -426,8 +434,8 @@ int ter_bake_poll(Terra *T, int k, int res, int ver, unsigned char **px, int *rr
     { const char *e = getenv("JDH_SYNCBAKE"); if (e && *e == '1') return -1; }
     int r = 0, fr = -1, me = -1;
     TB_TICK++; int old = -1;
-    for (int i = 0; i < TBQ; i++) { if (TBJ[i].st && TBJ[i].T == T && TBJ[i].k == k) { me = i; break; } if (!TBJ[i].st && fr < 0) fr = i; if ((TBJ[i].st == 1 || TBJ[i].st == 3) && (old < 0 || TBJ[i].seen < TBJ[old].seen)) old = i; }
-    if (me < 0 && fr < 0 && old >= 0 && TB_TICK - TBJ[old].seen > 4 * TBQ) { free(TBJ[old].px); TBJ[old].px = NULL; TBJ[old].st = 0; fr = old; }   /* 칸이 다 찼으면 오래 안 물어본 일을 비움 */
+    for (int i = 0; i < TBQ; i++) { if (TBJ[i].st && TBJ[i].T == T && TBJ[i].k == k) { me = i; break; } if (!TBJ[i].st && fr < 0) fr = i; if ((TBJ[i].st == 1 || TBJ[i].st == 3) && (old < 0 || TBJ[i].seen + (TBJ[i].st == 3 ? TB_KEEP3 : 0) < TBJ[old].seen + (TBJ[old].st == 3 ? TB_KEEP3 : 0))) old = i; }
+    if (me < 0 && fr < 0 && old >= 0 && TB_TICK - TBJ[old].seen > 4 * TBQ + (TBJ[old].st == 3 ? TB_KEEP3 : 0)) { free(TBJ[old].px); TBJ[old].px = NULL; TBJ[old].st = 0; fr = old; }   /* 칸이 다 찼으면 오래 안 물어본 일을 비움 — 다 구운 것은 훨씬 오래 둠 */
     if (me >= 0) TBJ[me].seen = TB_TICK; else if (fr >= 0) TBJ[fr].seen = TB_TICK;
     if (me >= 0 && TBJ[me].st == 3) { *px = TBJ[me].px; *rres = TBJ[me].res; *rver = TBJ[me].ver; TBJ[me].st = 0; TBJ[me].px = NULL; r = 1; }
     else if (me >= 0 && TBJ[me].st == 1) { TBJ[me].res = res; TBJ[me].ver = ver; }
