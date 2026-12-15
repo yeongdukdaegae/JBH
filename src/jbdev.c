@@ -3698,7 +3698,9 @@ static LRESULT CALLBACK WelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             /* (0.10.2) 오른쪽: ⠿ 끌어서 옮기기 · … 메뉴 (이름 변경 · 에디터에서 지우기) */
             for (int b = 0; b < 2; b++) { int bx = welBtnX(x0, rw, b), by = y + SC(12); int on = i == WHOVER && WHBTN == b;
                 if (on || (WDRAG >= 0 && b == 0 && k == WDRAG)) roundRect(dc, bx, by, SC(28), SC(28), SC(6), TH.deep, TH.deep);
-                textAt(dc, b ? hFontBold : hFontUI, i == WHOVER || k == WDRAG ? TH.text : TH.dim, bx, by, SC(28), SC(28), b ? L"\x2026" : L"\x2261", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
+                COLORREF fc = i == WHOVER || k == WDRAG ? TH.text : TH.dim; int cx = bx + SC(14), cy = by + SC(14), d = SC(3) > 2 ? SC(3) : 2;   /* 글자 대신 직접 그림 — 글꼴 밑줄 위치와 상관없이 단추 한가운데 */
+                if (b) for (int q = -1; q <= 1; q++) roundRect(dc, cx + q * SC(6) - d / 2, cy - d / 2, d, d, d, fc, fc);   /* … 점 셋 (가로 · 가운데) */
+                else for (int q = -1; q <= 1; q++) fillRect(dc, cx - SC(6), cy + q * SC(4) - (SC(2) > 1 ? SC(2) : 1) / 2, SC(12), SC(2) > 1 ? SC(2) : 1, fc); }   /* ≡ 줄 셋 */
         }
         BitBlt(wdc, 0, 0, W, H, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
         EndPaint(h, &ps); return 0;

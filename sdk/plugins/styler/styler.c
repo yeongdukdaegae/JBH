@@ -26,6 +26,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#ifdef _WIN32
+#include <malloc.h>   /* _heapmin */
+#endif
 
 static const JdhHost *H;
 static const wchar_t *T(const wchar_t *key) {   /* 보이는 글 = lang/<언어>.json (uTr · UTF-8) → 안에서는 wchar_t (한 번 바꾼 것은 둠) */
@@ -1069,9 +1072,17 @@ static int onInput(const JdhInput *in, void *ud) {
     return 0;
 }
 static int WASSHOWN;
+static void stFree(void) {   /* (0.10.2) 사이드바를 접으면 그림 재료를 모두 놓음 (다시 펼치면 새로 지음) — 열든 닫든 메모리가 그대로이던 것 */
+    free(N); N = NULL; free(R); R = NULL; free(ALL); ALL = NULL; free(LBUF); LBUF = NULL;
+    CAPN = CAPR = CAPALL = LCAP = 0; NN = NR = NALL = NE = NUE = 0; memset(NKEY, 0, sizeof NKEY); FIND = -1;
+#ifdef _WIN32
+    _heapmin();   /* 놓은 큰 덩어리를 OS 에 돌려줌 */
+#endif
+}
 static void tick(void *ud) {   /* 250 ms 마다: 펼쳐진 것을 알아챔 · 고친 뒤 0.7 초 쉬면 다시 그림 (코드 보기) */
     (void)ud; int sh = H->cvShown(SIDE);
     if (sh && !WASSHOWN) { WASSHOWN = 1; LASTSUM = textSum(); rebuild(); return; }
+    if (!sh && WASSHOWN) stFree();
     WASSHOWN = sh; if (!sh || MODE != 0) return;
     unsigned long s = textSum(); if (s != LASTSUM) { LASTSUM = s; QUIET = 0; DIRTY = 1; } else if (DIRTY && ++QUIET >= 3) { DIRTY = 0; rebuild(); }
 }
