@@ -1,5 +1,9 @@
 /* check/c05_stmt.c — 문장 · 몸통 · 람다 검사 · jb_check
  * check.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
+static void capRO(Node *at, Info *i) {   /* (0.10.1) 값으로 붙잡은 바깥 변수는 읽기만 */
+    if (i && i->cap == 1) E(at, "바깥 변수 '%s' 는 이 익명 함수에 값으로 복사되어 읽기만 합니다 — 바꾸려면 ref(%s) 로 붙잡습니다 (예: func() int ref(%s) { … })", i->name, i->name, i->name);
+}
+static void capROroot(Node *x) { Node *r = x; while (r && (r->k == N_FIELD || r->k == N_IDX)) r = r->a; if (r && r->k == N_ID) capRO(x, r->info); }
 static void fieldRoot(Node *x) {
     Node *r = x; while (r->k == N_FIELD || r->k == N_IDX) r = r->a;
     if (r->k != N_ID) E(x, "필드에 넣으려면 맨 앞이 변수여야 합니다 (함수가 돌려준 값 · 리스트 항목은 먼저 변수에 받습니다)");
@@ -24,6 +28,12 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
     case N_USE: case N_LIB: return;
     case N_VAR: {
         if (s->tyName && !s->ty) E(s, "타입 '%s' 이(가) 없습니다 (Type %s{ … } 로 만듭니다)", s->tyName, s->tyName);
+        if (s->house) {   /* (0.10.2) 크기가 정해진 숫자 형식만 (버퍼 안 자리가 고정) */
+            if (M->isLib || runK < 0 || curFn) E(s, "house 변수 '%s' 은(는) run{ } 안에서만 선언할 수 있습니다 (func · 익명 함수 · 라이브러리 안에서는 못 씀)", s->name);
+            if (!(s->ty == TY_INT || s->ty == TY_FLOAT || s->ty == TY_BIT || (s->ty == TY_MATRIX && s->hasDims && s->dims[0] > 0 && s->dims[1] > 0)))
+                E(s, "house 변수는 int · float · bit · matrix[행, 열] (크기를 적은 것) 만 됩니다 — '%s' 은(는) %s (글자 · 리스트처럼 크기가 바뀌는 값은 버퍼에 자리를 고정할 수 없습니다)", s->name, ty_name(s->ty));
+        }
+        if (s->priv && (M->isLib || runK < 0 || curFn)) E(s, "private 변수 '%s' 은(는) run{ } 안에서만 선언할 수 있습니다 (func · 익명 함수 · 라이브러리 안에서는 못 씀)", s->name);
         InfoMap *cur = sc[ns - 1];
         Info *old_ = im_get(cur, s->name);
         if (old_ && !(old_->inh && ns == 1)) E(s, "'%s' 은(는) 이미 같은 범위에 선언되어 있습니다", s->name);
@@ -50,6 +60,13 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
     }
     case N_DSET: {   /* data.이름.setPart(시작, 끝, 값); */
         curLine = s->line; dataVar(s, sc, ns);
+        if (s->str) {   /* (0.10.2) data.이름.setF64(번호, 값) · setI32 · setU8 */
+            if (s->args.n != 2) E(s, "'%s' 은(는) 값 2개 (번호, 값) 가 필요합니다 (받은 값: %d개)", s->str, s->args.n);
+            idxInt(s->args.v[0], ex(s->args.v[0], sc, ns), s->str, 0);
+            int t = ex(s->args.v[1], sc, ns), w = !strcmp(s->str, "setF64") ? TY_FLOAT : TY_INT;
+            if (!fit(s->args.v[1], t, w)) E(s->args.v[1], "'%s' 의 둘째 값은 %s 입니다 (받은 형식: %s)", s->str, w == TY_FLOAT ? "float" : "int", tyTxt(t, s->args.v[1]));
+            return;
+        }
         if (s->args.n != 3) E(s, "'setPart' 은(는) 값 3개가 필요합니다 (받은 값: %d개)", s->args.n);
         for (int i = 0; i < 2; i++) idxInt(s->args.v[i], ex(s->args.v[i], sc, ns), "setPart", i);
         ex(s->args.v[2], sc, ns); return;
@@ -58,6 +75,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         curLine = s->line;
         Info *i = look(s->name, sc, ns);
         if (!i) E(s, "변수 '%s' 이(가) 선언되지 않았습니다 (var 로 먼저 만드세요)", s->name);
+        capRO(s, i);
         if (i->param && i->ty == TY_STRING) E(s, "string 매개변수 '%s' 의 값은 바꿀 수 없습니다", s->name);
         if (isL(i->ty) && s->expr->k == N_MAT) { s->expr->asList = 1; s->expr->comp = i->ty == TY_COMPOUND; }
         if (i->ty == TY_LIST && s->expr->k == N_CALL) s->expr->splitOK = 1;
@@ -69,7 +87,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         s->info = i; s->ty = i->ty; return;
     }
     case N_EASSIGN: {
-        int bt = ex(s->a, sc, ns);
+        int bt = ex(s->a, sc, ns); capROroot(s->a);
         if (s->a->k == N_FIELD) fieldRoot(s->a);
         if (bt == TY_ANY && s->c) {
             idxCheck(s, sc, ns, NULL); int t = ex(s->expr, sc, ns);
@@ -99,7 +117,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         curLine = s->line;
         int t = ex(s->a, sc, ns);
         if (s->a->k != N_FIELD) E(s, "'=' 앞에는 변수 · 필드가 옵니다 (예: hero.hp = 10;)");
-        fieldRoot(s->a);
+        fieldRoot(s->a); capROroot(s->a);
         if (isL(t) && s->expr->k == N_MAT) { s->expr->asList = 1; s->expr->comp = t == TY_COMPOUND; }
         int vt = ex(s->expr, sc, ns);
         char w[160]; snprintf(w, sizeof w, "필드 '%s'", s->a->name);
@@ -206,15 +224,24 @@ static void lambdaCheck(Node *e, InfoMap **sc, int ns) {
         Info *in = info_new(p->name, p->ty, p->ty == TY_MATRIX ? p->dims : NULL); in->kind = VK_LOCAL; in->mod = M->name; in->param = 1;
         p->info = in; im_set(fs, in);
     }
-    InfoMap **pSc = lamSc; int pN = lamN; Node *pFn = curFn; int pRun = runK, pObj = objCtx;
-    InfoMap **outer = jb_alloc(sizeof(InfoMap *) * (ns + pN + 1)); int no = 0;
-    for (int i = 1; i < ns; i++) outer[no++] = sc[i];
-    for (int i = 0; i < pN; i++) outer[no++] = pSc[i];
-    lamSc = outer; lamN = no; curFn = f; runK = -1; objCtx = 0;
+    Node *pFn = curFn; int pRun = runK, pObj = objCtx;
+    LamCtx L; memset(&L, 0, sizeof L); L.f = f; L.caps = im_new(); L.parent = LAM;
+    L.outer = jb_alloc(sizeof(InfoMap *) * (ns + 1)); for (int i = 1; i < ns; i++) L.outer[L.nouter++] = sc[i];   /* 바깥 범위 (파일 변수 sc[0] 은 빼고 — 원래 함께 씀) */
+    f->ncap = 0;
+    LamCtx *pL = LAM; LAM = &L;
+    curLine = f->line;
+    for (int q = 0; q < f->nref; q++) {   /* ref(이름): 바깥 (run · 함수) 의 변수여야 함 */
+        if (im_get(fs, f->refN[q])) E(e, "ref(%s): 매개변수는 ref 로 붙잡지 않습니다", f->refN[q]);
+        if (!lamCap(&L, f->refN[q])) {
+            if (ns > 0 && im_get(sc[0], f->refN[q])) E(e, "ref(%s): 파일 변수 (맨 위 var) 는 원래 함께 씀 — ref 가 필요 없습니다", f->refN[q]);
+            E(e, "ref(%s): 바깥 (run · 함수) 에 그런 변수가 없습니다", f->refN[q]);
+        }
+    }
+    curFn = f; runK = -1; objCtx = 0;
     InfoMap *sc2[2] = {sc[0], fs};
     body(&f->body, sc2, 2, NULL, 0);
-    lamSc = pSc; lamN = pN; curFn = pFn; runK = pRun; objCtx = pObj;
-    free(outer);
+    LAM = pL; curFn = pFn; runK = pRun; objCtx = pObj;
+    free(L.outer);
     fnRefNode(e, M, f);
 }
 void jb_check(Module *mod) {

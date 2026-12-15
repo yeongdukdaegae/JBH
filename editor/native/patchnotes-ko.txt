@@ -39,6 +39,15 @@
 · opx.setObjGlow("id", 세기, bit) — 오브젝트 겉면이 제 색으로 빛나고 둘레를 비추는 광원이 됨 (세기 = opx.setLight 와 같은 식 · -1 ~ 0 = 형광 (0 이 가장 선명 · -1 = 보통) · 기본 그리기 · GL · HTML)
 · opx.setSpark([x, y, z], 색, 반지름, 세기, 켜지는 ms, 꺼지는 ms) — 화소마다 빛나는 불꽃 (더해 섞기) + 그동안 둘레를 비추는 빛 · 방향을 넣으면 ([x, y, z] 뒤 [dx, dy, dz] 또는 "모델 id" + 원뿔 각) 그 방향의 3D 빛 원뿔 (가운데가 밝고 가장자리 · 끝으로 흐려짐) + 원뿔 빛 · opx.setObjBlend("id", bit) — 오브젝트 색을 뒤에 더해 섞기 (기본 그리기 · GL · HTML) · 예제 metals: 여러 색의 금속 (금 · 은 · 구리 · 황동 · 크롬 · 로즈골드 · 티타늄 · 코발트) + 불꽃 + 섞인 유령 공 + 빛나는 구슬 (광원 · 형광)
 · 공 (oje.setSphere) 을 더 매끄럽게: 32 칸 + 거리별 단계 추가 · 사실적 투명 · 금속 반사가 꼭짓점 법선으로 (면 무늬 없음 · 기본 그리기 · GL · HTML)
+· 클로저: 익명 함수가 바깥 (run · 함수) 변수를 붙잡음 — 만드는 순간의 값을 복사 (읽기만) · func() int ref(count) { … } 는 바깥과 같은 칸을 함께 씀 (카운터 · 누적)
+· var private 형식 call 이름; — run 안에서만 · obj.id 로 못 읽음 · 같은 run 에서 다시 실행되면 오류
+· 공유 버퍼: jaw.share(바이트 수) — C (jb_buf) · 파이썬 (memoryview) · JS (ArrayBuffer) 와 복사 없이 같은 메모리 · data.b.f64 · i32 · u8 · size · setF64 · setI32 · setU8
+· 변수 집: jaw.setVarHouse(공유 버퍼) · var house 형식 call 이름 — 집 변수를 C · 파이썬 · JS 가 이름으로 같은 자리에서 읽고 씀
+· JS 하위 언어: Use js "lib/x.js" call m; (QuickJS · JS 를 쓰는 게임에만 들어감) · js.exec · eval · set · get
+· 다른 언어 파일 실행: jaw.setup · sendto 가 .py · .js · .c · .cpp 도 (흐름) · 시작 파일도 · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
+· 엔진 명령 바로: C jawCall · jawGet · jawUse · 파이썬 · JS jaw.라이브러리.명령(…)
+· 공식 플러그인 Git (기본으로 켜짐): 바뀐 파일 · 차이 · 스테이지 · 커밋 (Ctrl+Enter) · Push · Pull · Fetch · 브랜치 · 원격 연결 · Git 에서 가져오기 (clone) · 저장소 만들기 · 프로젝트 트리 색 (M · A · U · !) · 상태 줄 브랜치 — PC 에 설치된 git 을 씀
+· 플러그인 API 2 덧붙임 (0.10.2): uTreeMark · uStatusSlot · uOpenProject · JDH_EV_FOCUS · cv 창에 Ctrl+Enter 도 넘김
 · 공식 플러그인 Discord RPC: 디스코드 프로필에 「JawBreaker · Editing <파일> · In <프로젝트>」 와 언어 아이콘 · 경과 시간 (PC 의 디스코드 앱과 로컬 IPC 로만 · 디스코드가 꺼져 있으면 조용히 다시 시도 · 설정 「표시」 탭에 켜기 · 파일 이름 · 프로젝트 이름 체크 상자 · Windows · 리눅스)
 · 파일 아이콘: .jb · .jbl (파란 J) · .jbs (초록 J) · .c · .h (노란 C) · .cpp · .hpp (노란 C 와 ++) — 「연결 프로그램」에서 JawBreaker Dev. 를 기본으로 고르면 이 아이콘으로 보임 (설치 파일 · 그림 = win/icons · 정사각형 판도 같이)
 · 예제 damascus: 다마스커스강 칼 — 물결 무늬 그림 위에 반사율 0.5 의 강철 반사 · 평평한 날에 카메라 뒤 조명판이 밝은 띠로 비침 (GL) · 금속에 텍스쳐를 입히면 무늬 위에 반사가 섞임 (기본 그리기 · GL · HTML)

@@ -119,7 +119,9 @@ int rt_run_ctl(const char *full, int op) {   /* full = "run" (일반 코드) · 
 }
 const char *rt_run_self(Env *env) { for (Tk *t = env ? env->tk : NULL; t; t = t->up) if (t->runId) return t->runId; return ""; }
 /* 파일 최상위 var 를 만들고 run{ } 들을 차례로 시작 (각 run 은 첫 기다림까지 바로 실행 — 편집기와 같음) */
+static int runForeign(const char *path);
 int rt_run_task_here(const char *path) {
+    if (rt_foreign_kind(path)) return runForeign(path);   /* (0.10.2) .py · .c · .cpp = 그 언어의 흐름 */
     Module *m = task_by_path(path);
     Env *env = env_new(NULL);
     rt_module_vars(m, env);

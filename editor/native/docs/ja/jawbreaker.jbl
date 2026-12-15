@@ -21,6 +21,8 @@
 //   var public 型 call 名前;     プロジェクト全体 (すべての .jb · .jbl) で共有する変数
 //                                · 宣言時に値は入れられない → run の中で 名前 = 値;
 //                                · 他のファイルでも同じ宣言を書けば同じ変数 (型は同じであること)
+//   var private 型 call 名前 = 値;   run の中だけ · obj.id.名前 で読めない (帰属したオブジェクトのコードの隠し変数)
+//                                · その run で一度だけ宣言 — ループ · goTo でこの行が再実行されるとエラー
 //   run{ ... }                   実行するコードは run の中に! 複数書くとすべて同時に実行
 //   run setCore(n){ ... }        この run を n 番コア (0 から) に固定して実行 — PC のコア外ならログを残して自動割り当て · HTML · Lite は固定しない (普通の run)
 //   run setMultiCore([a, b, …]){ ... }  この run を選んだコアの中だけで実行 — PC のコア外 · 数でない番号はログとともに外し · 残りがない、またはリストに -1 があれば自動
@@ -180,7 +182,7 @@
 //   var func(string) call h = noop;         値を返さないなら戻り値の型を書かない (式の中では呼べない)
 //   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
 //   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    関数を返す関数
-//   · 入れられるもの: 名前のある func (このファイル · jaw.extends の親 · ライブラリの関数 fx.half) · メソッド値 (オブジェクトid.関数) · 無名関数 — 外の変数をつかむ関数 (クロージャ) はない
+//   · 入れられるもの: 名前のある func (このファイル · jaw.extends の親 · ライブラリの関数 fx.half) · メソッド値 (オブジェクトid.関数) · 無名関数 — 外側の変数を捕まえるクロージャも可 (下の無名関数)
 //   · 引数 · 戻り値の型が完全に同じものだけ (実行前に検査) · 宣言するとき必ず関数を入れる (空の関数値はない)
 //   · .jb の関数は値を作った場所のファイル (オブジェクト) の変数の上で · ライブラリの関数はそのライブラリの変数の上で動く (直接呼んだのと同じ)
 //   · 型のフィールドに: Type Button{ var func(string) call onClick = noop; }   (既定値の関数名が必要)
@@ -191,7 +193,10 @@
 //   · メソッド値: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (呼ぶときそのオブジェクトのファイル · 変数の上で · オブジェクトがなくなっていれば実行エラー)
 //   · 無名関数: func(型 名前, …) 戻り型 { … }   値が要るところならどこでも — 渡す · 変数 · 型のフィールドは名前のある関数だけ
 //       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
-//       中では引数とファイル変数 (一番上の var) だけ — run · 関数の中の外側の変数を使うと実行前エラー (値が要るなら引数で渡す) · print → <func(float) float>
+//       外側 (run · 関数) の変数を使うと捕まえる (クロージャ) — 作った瞬間の値をコピー (後で外側を変えてもそのまま · ループ内で作ってもそれぞれその時の値)
+//       値で捕まえた変数は読むだけ — 変えるには ref(名前, …) で捕まえる: 外側と同じ枠を共有 (変えると外側も変わる · 外側の関数が終わっても残る)
+//       var int call count = 0;   var func() int call next = func() int ref(count) { count = count + 1; returnVal(count); };
+//       · ファイル変数 (一番上の var) は元から共有 (ref 不要) · 引数 · string 引数は ref 不可 · print → <func(float) float>
 //   · サーバーのルートに直接: zer.handle("srv", "GET /api/score", score);  — Zerver の説明書
 //
 // ── data (バイトそのまま) ─────────────
@@ -267,6 +272,10 @@
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //
 // ── ネットワーク · サーバー · Web API → Zerver.jbl (Use Zerver call zer;)
+//   (0.10.2) 共有バッファ — var data call b = jaw.share(バイト数);   0 で埋めた固定サイズの data · プログラム終了まで場所が変わらない
+//                                · C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) にコピーなしで同じメモリとして渡る · コピー (var data call c = b;) も同じバイト
+//   data.b.f64(i) · i32(i) · u8(i) · size()    i 番目の 8 バイト実数 · 4 バイト整数 · 1 バイト (式の中 · このマシンのバイト順)
+//   data.b.setF64(i, 値); · setI32 · setU8     その場所に書く (共有バッファなら共有する全員がすぐ見る) · 共有バッファはサイズを変える setPart を使えない
 //
 // ── C · C++ 下位言語 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
@@ -287,6 +296,21 @@
 //   · HTML · APK = Pyodide (ブラウザ用 CPython 3.13) をゲーム HTML にそのまま入れる (+約 7 MB · オフライン · 最初の数秒 「Python …」) · Lite では不可 (チェックエラー)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(パス) (プロジェクトのファイル · 無ければ FileNotFoundError) · jb.log(…) (ログ) · jb.call("別名.関数", 引数…) (Use した .jbl の func を呼ぶ · その関数のエラー = Python の RuntimeError)
 //   · pip パッケージ = lib/site/ フォルダ (sys.path · pip install --target lib/site パッケージ) — 丸ごとゲームに入る · 純 Python パッケージはどこでも · C 拡張 (numpy など) は EXE (Windows 用ホイール) のみ
+//
+// ── 変数の家 · JS · 他の言語のファイルを実行 (0.10.2 · EXE) ──
+//   jaw.setVarHouse(b);            共有バッファ b を変数の家に (一度だけ) — var house int call hp = 100;  (run の中 · int · float · bit · matrix[行, 列])
+//                                · 家の変数は普通の変数のように使いバッファの中に住む · C · Python · JS が名前で同じ場所を読み書き · 同じ名前 · 同じ型の再宣言は同じ場所 (値はそのまま)
+//   Use js "lib/x.js" call m;      JS ファイルのトップレベル function (モジュールなら export function) をコマンドに — 値は Python と同じ規則 · 共有バッファ = ArrayBuffer · Use js call js;  js.exec("コード")  js.eval("式") → 値  js.set("名前", 値)  js.get("名前")
+//   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp ファイルも .jb のように実行 (フロー · プロジェクトのどのフォルダでも) · project.jbs の main も .py · .js · .c にできる
+//                                · .c · .cpp は JAW_MAIN { … } から · .py · .js はファイルの先頭から · C · JS は jdh run · build で (実行器に一緒にコンパイル)
+//   JawHelper — C: #include "JawHelper.h" · Python: from JawHelper import … · JS: import { … } from "JawHelper"
+//     setUpJaw("ファイル") = jaw.setup  ·  sendJaw("ファイル") = jaw.sendto (このフローは終わる)  ·  jawWait(ms) = jaw.wait (長いループに必ず)
+//     jawVar("hp") 家の変数 (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(名前, 行, 列) → ポインタ · Python: .value · 行列は numpy · JS: 型付き配列 [0])
+//     jawHouse(バイト) 家 (なければ作る · 開始ファイルが C · Python · JS のとき)
+//     エンジンのコマンドを直接: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (値 = JSON) · jawUse("DisPlayer", "dis")
+//                     Python · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("ライブラリ.コマンド", …)
+//   · フローは run のように自分のスレッド · 一度に一つだけ動く (グローバルロック) · 家の変数は順番が変わるとき · C · Python · JS を呼ぶ前後に同期
+//   · JS エンジン (QuickJS) は JS を使うゲームにだけ入る (+約 0.7 MB) · HTML · APK · Lite ではまだ使えない
 //
 // ── JSON の保存 ────────────────────────
 //   jaw.setJson("id", 値);           値を id で保持 (その時点のコピー) — 数値 · 文字列 · 行列 · リスト · compound

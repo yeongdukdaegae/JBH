@@ -134,6 +134,13 @@ int jaw_call(Node *c, Env *env) {
         gil_unlock(); fputs(s, stdout); fputc('\n', stdout); fflush(stdout); gil_lock();
         free(s); return S_OK;
     }
+    if (!strcmp(n, "setVarHouse")) {   /* (0.10.2) 이 공유 버퍼를 변수 집으로 (한 번만 · 같은 버퍼는 다시 써도 됨) */
+        Value v = chkd(ev(c->args.v[0], env), c->args.v[0]);
+        if (v.k != V_DATA || !v.u.dt->shared) { v_free(&v); RT(c, "setVarHouse 에는 공유 버퍼 (jaw.share 로 만든 data) 만 넣습니다 — 일반 data 는 자리가 바뀔 수 있어 C · 파이썬과 나눌 수 없습니다"); }
+        if (HOUSE && HOUSE != v.u.dt) { v_free(&v); RT(c, "변수 집은 하나만 씁니다 — 이미 다른 공유 버퍼가 집입니다"); }
+        if (!HOUSE) { HOUSE = v.u.dt; HOUSE->rc++; }
+        v_free(&v); return S_OK;
+    }
     if (!strcmp(n, "wait")) { double ms = chkd(ev(c->args.v[0], env), c->args.v[0]).u.n; return doSleep(ms, env, c); }
     if (!strcmp(n, "keyClick") || !strcmp(n, "keyPush") || !strcmp(n, "keyRlse")) {
         char *k = evs(c->args.v[0], env); char kb[64]; key_canon(k, kb, sizeof kb); free(k);

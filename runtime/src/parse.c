@@ -227,11 +227,14 @@ static Node *retVal(Node *c) {
 }
 /* data.이름.명령어(…) — data 변수의 일부분 (getPart · setPart) */
 static Node *dataRef(int k, Tok *t) {
-    S->p++; opx("."); Tok *a = ident("data 변수 이름"); opx("."); Tok *f = ident("명령어 이름 (getPart · setPart)");
+    S->p++; opx("."); Tok *a = ident("data 변수 이름"); opx("."); Tok *f = ident("명령어 이름 (getPart · setPart · f64 · i32 · u8 · size · setF64 · setI32 · setU8)");
     if (!isOp("(")) EL(f->line, "'data.%s.%s' 다음에는 ( ) 가 필요합니다", a->v, f->v);
-    if (k == N_DPART && strcmp(f->v, "getPart")) EL(f->line, !strcmp(f->v, "setPart") ? "setPart 는 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 문장으로 씁니다 (data.이름.setPart(시작, 끝, 값);)" : "data 변수의 명령어는 getPart · setPart 입니다 (받은 이름: %s)", f->v);
-    if (k == N_DSET && strcmp(f->v, "setPart")) EL(f->line, !strcmp(f->v, "getPart") ? "getPart 는 값을 돌려주는 식이라 단독으로 쓸 수 없습니다 (예: var data call p = data.이름.getPart(0, 4);)" : "data 변수의 명령어는 getPart · setPart 입니다 (받은 이름: %s)", f->v);
-    Node *n = N(k, t->line); n->name = a->v; n->args = argsList(); return n;
+    static const char *GET[] = {"getPart", "f64", "i32", "u8", "size", NULL}, *SET[] = {"setPart", "setF64", "setI32", "setU8", NULL};
+    int g = -1, st = -1; for (int i = 0; GET[i]; i++) if (!strcmp(f->v, GET[i])) g = i; for (int i = 0; SET[i]; i++) if (!strcmp(f->v, SET[i])) st = i;
+    if (g < 0 && st < 0) EL(f->line, "data 변수의 명령어는 getPart · setPart · f64 · i32 · u8 · size · setF64 · setI32 · setU8 입니다 (받은 이름: %s)", f->v);
+    if (k == N_DPART && g < 0) EL(f->line, "%s 는 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 문장으로 씁니다 (data.이름.%s(…);)", f->v, f->v);
+    if (k == N_DSET && st < 0) EL(f->line, "%s 는 값을 돌려주는 식이라 단독으로 쓸 수 없습니다 (예: var %s call v = data.이름.%s(…);)", f->v, !strcmp(f->v, "f64") ? "float" : !strcmp(f->v, "getPart") ? "data" : "int", f->v);
+    Node *n = N(k, t->line); n->name = a->v; n->str = (g > 0 || st > 0) ? f->v : NULL; n->args = argsList(); return n;
 }
 /* (0.10.1) 값.필드.필드[번호] … — 사용자 정의 타입의 필드 (검사기가 타입인지 봄) */
 static Node *fieldChain(Node *x) {
@@ -458,10 +461,14 @@ static int shortDeclAt(void) {
     return !strcmp(a->v, "matrix") && b->t == T_OP && !strcmp(b->v, "[");
 }
 static Node *varDeclX(int atTop, int sh) {
-    Tok *t = sh ? T() : &S->toks[S->p++]; int pub = 0;
-    if (T()->t == T_ID && !strcmp(T()->v, "private")) E("var private func … 는 run{ } 바로 아래에만 씁니다 (그 run 만 쓰는 함수 · if · loop · 파일 최상위에는 못 씀)");
+    Tok *t = sh ? T() : &S->toks[S->p++]; int pub = 0, priv = 0;
+    if (LW("private") && TK(1)->t == T_KW && !strcmp(TK(1)->v, "func") && !(TK(2)->t == T_OP && !strcmp(TK(2)->v, "("))) E("var private func … 는 run{ } 바로 아래에만 씁니다 (그 run 만 쓰는 함수 · if · loop · 파일 최상위에는 못 씀)");   /* (0.10.2) run 전용 함수 — run 몸통에서 따로 읽음 · var private 형식 call 이름 (변수) 은 아래 */
     if (isKw("public")) { if (!atTop) E("public 변수는 파일 최상위에서만 선언할 수 있습니다 (run{ } · func 밖)"); S->p++; pub = 1; }
-    Node *n = N(N_VAR, t->line); n->pub = pub;
+    else if (LW("private") && (TK(1)->t == T_TYPE || (TK(1)->t == T_ID && TK(2)->t == T_KW && !strcmp(TK(2)->v, "call")) || (TK(1)->t == T_KW && !strcmp(TK(1)->v, "func")))) {   /* (0.10.1) var private 형식 call 이름 */
+        if (atTop) E("private 변수는 run{ } 안에서만 선언할 수 있습니다 (파일 최상위 · func 안에서는 못 씀)"); S->p++; priv = 1; }
+    int house = 0;
+    if (!pub && !priv && LW("house") && (TK(1)->t == T_TYPE)) { if (atTop) E("house 변수는 run{ } 안에서만 선언할 수 있습니다 (파일 최상위 · func 안에서는 못 씀)"); S->p++; house = 1; }   /* (0.10.2) var house 형식 call 이름 */
+    Node *n = N(N_VAR, t->line); n->pub = pub; n->priv = priv; n->house = house;
     if (isFnTy()) { n->tyName = fnTyText(); n->ty = TY_NONE; }   /* (0.10.1) var func(int) int call f = dbl; */
     else if (T()->t == T_ID && TK(1)->t == T_KW && !strcmp(TK(1)->v, "call")) { n->tyName = T()->v; n->ty = TY_NONE; S->p++; }   /* (0.10.1) var 타입이름 call 이름; */
     else if (T()->t != T_TYPE) E("변수 형식(int, float, string, bit, matrix, list, compound · Type 으로 만든 타입)이 필요합니다 (현재: %s)", desc(T()));
@@ -627,6 +634,11 @@ static Node *useStmt(void) {
         int cpp = !strcmp(lib->v, "cpp"), cs = !strcmp(lib->v, "cs");
         if (cs ? !(L > 3 && !strcmp(x + L - 3, ".cs")) : cpp ? !(L > 4 && !strcmp(x + L - 4, ".cpp")) : !(L > 2 && !strcmp(x + L - 2, ".c"))) E("Use %s 에는 %s 파일을 적습니다 (받은 것: \"%s\")", lib->v, cs ? ".cs" : cpp ? ".cpp" : ".c", x);
         libId = srcLibId(x);
+    } else if (!strcmp(lib->v, "js") && T()->t == T_STR) {   /* (0.10.2) Use js "lib/x.js" call al; — JS 파일의 function 을 명령어로 (js.c · QuickJS) */
+        Tok *ps = &S->toks[S->p++]; const char *x = ps->v; size_t L = strlen(x);
+        if (!((L > 3 && !strcmp(x + L - 3, ".js")) || (L > 4 && !strcmp(x + L - 4, ".mjs")))) E("Use js 에는 .js 파일을 적습니다 (받은 것: \"%s\")", x);
+        while (x[0] == '.' && x[1] == '/') x += 2;
+        char *id = jb_fmt("js:%s", x); libId = jb_in(id); free(id);
     } else if (!strcmp(lib->v, "python") && T()->t == T_STR) {   /* Use python "lib/x.py" call al; — 파이썬 파일의 def 를 명령어로 (py.c) */
         Tok *ps = &S->toks[S->p++]; const char *x = ps->v; size_t L = strlen(x);
         if (!(L > 3 && !strcmp(x + L - 3, ".py"))) E("Use python 에는 .py 파일을 적습니다 (받은 것: \"%s\")", x);
@@ -663,10 +675,22 @@ static Node *lambdaExpr(void) {
     Tok *t = &S->toks[S->p++]; opx("(");
     Node *f = N(N_FUNC, t->line); f->name = "";
     funcParams(f);
+#define REFCL (T()->t == T_ID && !strcmp(T()->v, "ref") && TK(1)->t == T_OP && !strcmp(TK(1)->v, "("))
     if (T()->t == T_TYPE) { f->retTy = tyOf(S->toks[S->p++].v); if (f->retTy == TY_MATRIX) mDims(f->retDims, 0); }
     else if (isFnTy()) f->tyName = fnTyText();
-    else if (T()->t == T_ID) f->tyName = S->toks[S->p++].v;
-    if (!isOp("{")) E("익명 함수는 func(형식 이름, …) 돌려주는형식 { … } 로 씁니다 (현재: %s)", desc(T()));
+    else if (T()->t == T_ID && !REFCL) f->tyName = S->toks[S->p++].v;
+    if (REFCL) {   /* (0.10.1) ref(a, b) — 바깥 변수를 함께 씀 (붙잡은 쪽에서 바꾸면 바깥도 바뀜) */
+        S->p += 2;
+        for (;;) {
+            if (T()->t != T_ID) E("ref( ) 안에는 바깥 변수 이름을 씁니다 (예: ref(count))");
+            for (int q = 0; q < f->nref; q++) if (!strcmp(f->refN[q], T()->v)) E("ref 에 '%s' 이(가) 두 번 있습니다", T()->v);
+            f->refN = jb_realloc(f->refN, sizeof(char *) * (f->nref + 1)); f->refN[f->nref++] = T()->v; S->p++;
+            if (isOp(",")) { S->p++; continue; }
+            opx(")"); break;
+        }
+    }
+#undef REFCL
+    if (!isOp("{")) E("익명 함수는 func(형식 이름, …) 돌려주는형식 [ref(바깥 변수, …)] { … } 로 씁니다 (현재: %s)", desc(T()));
     f->body = block();
     Node *n = N(N_LAMBDA, t->line); n->a = f;
     return n;
@@ -751,8 +775,7 @@ static Node *top(void) {
             opx("{"); NodeList b = {0}, pf = {0};
             while (!isOp("}")) {
                 if (T()->t == T_EOF) EL(S->toks[S->p > 0 ? S->p - 1 : 0].line, "'}' 이(가) 필요합니다 — 블록이 닫히지 않았습니다");
-                if (isKw("var") && TK(1)->t == T_ID && !strcmp(TK(1)->v, "private")) {
-                    if (!(TK(2)->t == T_KW && !strcmp(TK(2)->v, "func"))) E("var private 뒤에는 func 만 씁니다 — run 전용 함수 (예: var private func int dbl(int x){ returnVal(x * 2); })");
+                if (isKw("var") && TK(1)->t == T_ID && !strcmp(TK(1)->v, "private") && TK(2)->t == T_KW && !strcmp(TK(2)->v, "func") && !(TK(3)->t == T_OP && !strcmp(TK(3)->v, "("))) {   /* var private func 이름(…) = run 전용 함수 · var private func(…) 형식 call 이름 = private 변수 (stmt) */
                     S->p += 2; Node *f = funcDef(); nl_push(&pf, f); continue;
                 }
                 nl_push(&b, stmt());

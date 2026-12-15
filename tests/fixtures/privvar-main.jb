@@ -1,0 +1,12 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// (0.10.1) var private — run 안에서만 · obj.id 로 못 읽음 (privvar-bot.jb 의 secret) · 일반 변수 hp 는 obj.t.hp 로 읽음
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "t", [20, 20], "#4de2b4");
+    var private string call me = "main";
+    jaw.wait(200);
+    print("pv hp " + obj.t.hp + " me " + me);
+    jaw.terminate();
+}

@@ -18,6 +18,8 @@ void gil_lock(void);
 void gil_unlock(void);
 int gil_waiters(void);
 void gil_yield(void);
+void house_flush(void); void house_load(void);   /* (0.10.2) 변수 집: JB 칸 → 버퍼 · 버퍼 → JB 칸 (C · 파이썬을 부르기 전 · 뒤 · 차례가 바뀔 때) */
+int house_find(const char *name, int *ty, int *r, int *c, void **p);   /* 집 변수의 자리 (없으면 0) */
 void rt_wait_tick(void);             /* 다음 내부 틱 (4ms) 까지 쉼 */
 void rt_wait_frame(void);            /* 다음 화면 프레임까지 쉼 */
 void rt_sleep_ms(double ms);         /* 최대 ms 쉼 */
@@ -26,10 +28,10 @@ void rt_frame_signal(void); void rt_frame_settle(double maxMs);
 extern volatile long RT_FRAME;       /* 화면 프레임 번호 (fN) */
 
 /* ---------- 실행 ---------- */
-typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; } Tk;   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (0.10.1 · jaw.breakRun · freezeRun · reviveRun) */
+typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; struct Node **privDone; int nprivDone; } Tk;   /* privDone = (0.10.1) 이 run 에서 이미 실행한 var private 선언 */   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (0.10.1 · jaw.breakRun · freezeRun · reviveRun) */
 static inline int tk_dead(const Tk *t) { for (; t; t = t->up) if (t->dead) return 1; return 0; }
 static inline int tk_paused(const Tk *t) { for (; t; t = t->up) if (t->paused) return 1; return 0; }
-typedef struct Slot { const char *name; int ty; int dims[2]; Value v; } Slot;
+typedef struct Slot { const char *name; int ty; int dims[2]; Value v; int pins, orphan, priv, house; } Slot;   /* house = (0.10.2) var house 칸 번호 + 1 (0 = 아님) */   /* priv = (0.10.1) var private (obj.id 로 못 찾음) */   /* pins = (0.10.1) ref 로 이 칸을 붙잡은 클로저 수 · orphan = 환경은 놓였고 클로저만 이 칸을 가짐 */
 typedef struct Dc { int n; } Dc;
 typedef struct Env {
     struct Env *p;

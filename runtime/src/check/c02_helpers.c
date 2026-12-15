@@ -41,9 +41,27 @@ static void methErr(Node *c) {
 }
 #define EL(l, ...) jb_fail(M->file, (l), __VA_ARGS__)
 
-static __thread InfoMap **lamSc; static __thread int lamN;   /* (0.10.1) 익명 함수를 검사하는 동안: 바깥 (run · 함수) 범위 — 쓰면 오류 */
+/* (0.10.1) 클로저: 익명 함수를 검사하는 동안 — 바깥 (run · 함수 · 바깥 익명 함수) 의 변수를 쓰면 붙잡음 (값 복사 · ref 면 함께 씀) */
+typedef struct LamCtx { Node *f; InfoMap **outer; int nouter; InfoMap *caps; struct LamCtx *parent; } LamCtx;
+static __thread LamCtx *LAM;
+static void capRO(Node *at, Info *i);
+static Info *lamCap(LamCtx *L, const char *n) {
+    Info *c = im_get(L->caps, n); if (c) return c;
+    Info *o = NULL; for (int i = L->nouter - 1; i >= 0 && !o; i--) o = im_get(L->outer[i], n);
+    if (!o && L->parent) o = lamCap(L->parent, n);
+    if (!o) return NULL;
+    int isRef = 0; for (int q = 0; q < L->f->nref; q++) if (!strcmp(L->f->refN[q], n)) isRef = 1;
+    if (isRef && o->cap == 1) jb_fail(M->file, curLine, "바깥 익명 함수가 값으로 복사한 변수 '%s' 는 ref 로 붙잡을 수 없습니다 — 바깥 익명 함수에서도 ref(%s) 로 붙잡습니다", n, n);
+    if (isRef && o->param && o->ty == TY_STRING) jb_fail(M->file, curLine, "string 매개변수 '%s' 는 바꿀 수 없어 ref 로 붙잡을 수 없습니다 (값으로 붙잡으면 읽을 수 있습니다)", n);
+    c = info_new(o->name, o->ty, o->hasDims ? o->dims : NULL); c->kind = VK_LOCAL; c->mod = M->name; c->cap = isRef ? 2 : 1; c->file = o->file; c->line = o->line; c->used = 1;
+    im_set(L->caps, c);
+    Node *f = L->f; f->capN = jb_realloc(f->capN, sizeof(char *) * (f->ncap + 1)); f->capRef = jb_realloc(f->capRef, f->ncap + 1);
+    f->capN[f->ncap] = o->name; f->capRef[f->ncap] = (char)isRef; f->ncap++;
+    return c;
+}
 static Info *look(const char *n, InfoMap **sc, int ns) {
-    for (int i = ns - 1; i >= 0; i--) { Info *v = im_get(sc[i], n); if (v) return v; }
+    for (int i = ns - 1; i >= (LAM ? 1 : 0); i--) { Info *v = im_get(sc[i], n); if (v) return v; }
+    if (LAM) { Info *c = lamCap(LAM, n); if (c) return c; Info *v = ns > 0 ? im_get(sc[0], n) : NULL; if (v) return v; }   /* (0.10.1) 익명 함수 안: 매개변수 · 안쪽 → 바깥 (붙잡음) → 파일 변수 */
     Info *v = M->isLib && M->parentId ? resolveVar(M->parentId, n) : NULL;
     Info *pv = v ? v : publicOf(n); if (pv) return pv;
     if (M->bound) {
@@ -51,8 +69,6 @@ static Info *look(const char *n, InfoMap **sc, int ns) {
         if (i && i->clash) jb_fail(M->file, curLine, "부모 변수 '%s' 의 형식이 파일마다 달라 정할 수 없습니다 (%s · %s)", n, i->file, i->clash);
         if (i) { i->used = 1; return i; }
     }
-    for (int i = 0; i < lamN; i++) if (im_get(lamSc[i], n))   /* (0.10.1) 익명 함수 안에서 바깥 (run · 함수) 의 변수 */
-        jb_fail(M->file, curLine, "익명 함수 안에서는 바깥 변수 '%s' 를 쓸 수 없습니다 — 파일 변수 · 매개변수만 씀 (값이 필요하면 매개변수로 넘깁니다)", n);
     return NULL;
 }
 static int ex(Node *e, InfoMap **sc, int ns);

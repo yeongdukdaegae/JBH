@@ -18,6 +18,7 @@ void list_push(List *l, Value v) {
 Value v_copy(Value v) {
     switch (v.k) {
     case V_DATA: v.u.dt->rc++; return v;   /* 바이트는 바뀌지 않으므로 나눠 씀 (setPart 는 rc 를 보고 새로 만듦) */
+    case V_FN: fn_retain((int)v.u.n); return v;   /* (0.10.1) 클로저 = 나눠 씀 (rc) */
     case V_STR: return v_str(v.u.s);
     case V_MAT: { Value m = v_mat(v.u.m->r, v.u.m->c); memcpy(m.u.m->d, v.u.m->d, sizeof(double) * v.u.m->r * v.u.m->c); return m; }
     case V_LIST: {
@@ -40,7 +41,8 @@ void v_free(Value *v) {
 #else
     case V_STR: free(v->u.s); break;
 #endif
-    case V_DATA: if (--v->u.dt->rc <= 0) { free(v->u.dt->b); free(v->u.dt); } break;
+    case V_DATA: if (--v->u.dt->rc <= 0 && !v->u.dt->shared) { free(v->u.dt->b); free(v->u.dt); } break;   /* 공유 버퍼는 C · 파이썬이 포인터를 들고 있을 수 있어 안 지움 */
+    case V_FN: fn_release((int)v->u.n); break;   /* (0.10.1) 클로저: 마지막이면 붙잡은 값을 놓음 */
     case V_MAT: free(v->u.m->d); free(v->u.m); break;
     case V_LIST: for (int i = 0; i < v->u.l->n; i++) v_free(&v->u.l->items[i]); free(v->u.l->items); free(v->u.l); break;
     }
@@ -375,9 +377,29 @@ int fn_sig(int np, const int *pt, const int (*pd)[2], int ret, const int *rd) {
     S->txt = b.s;
     return TY_FN + JB_NSIG++;
 }
+/* (0.10.1) 클로저: 붙잡은 값 (env = 그 칸들) 이 있는 함수 값 — rc 로 나눠 쓰고 0 이 되면 지움 (빈 자리는 다시 씀) */
+static int *FNFREE; static int NFNFREE, CAPFNFREE;
+void (*JB_CLO_FREE)(FnRef *r);   /* run.c 가 정함 — 칸 놓기 · ref 로 붙잡은 바깥 환경 풀기 */
+int fn_clo(Node *def, struct Module *mod, void *env, int sig, void **pins, int npins) {
+    int i;
+    if (NFNFREE) i = FNFREE[--NFNFREE];
+    else { if (JB_NFNS % 64 == 0) JB_FNS = jb_realloc(JB_FNS, sizeof(FnRef) * (JB_NFNS + 64)); i = JB_NFNS++; }
+    JB_FNS[i].def = def; JB_FNS[i].mod = mod; JB_FNS[i].env = env; JB_FNS[i].sig = sig; JB_FNS[i].obj = NULL; JB_FNS[i].rc = 1; JB_FNS[i].pins = pins; JB_FNS[i].npins = npins;
+    return i;
+}
+void fn_retain(int i) { if (i >= 0 && i < JB_NFNS && JB_FNS[i].rc > 0) JB_FNS[i].rc++; }
+void fn_release(int i) {
+    if (i < 0 || i >= JB_NFNS || JB_FNS[i].rc <= 0) return;
+    if (--JB_FNS[i].rc > 0) return;
+    if (JB_CLO_FREE) JB_CLO_FREE(&JB_FNS[i]);
+    JB_FNS[i].def = NULL; JB_FNS[i].env = NULL; JB_FNS[i].pins = NULL; JB_FNS[i].npins = 0;
+    if (NFNFREE == CAPFNFREE) { CAPFNFREE = CAPFNFREE ? CAPFNFREE * 2 : 16; FNFREE = jb_realloc(FNFREE, sizeof(int) * CAPFNFREE); }
+    FNFREE[NFNFREE++] = i;
+}
 int fn_ref(Node *def, struct Module *mod, void *env, int sig, const char *obj) {
-    for (int i = 0; i < JB_NFNS; i++) if (JB_FNS[i].def == def && JB_FNS[i].env == env && (JB_FNS[i].obj == obj || (JB_FNS[i].obj && obj && !strcmp(JB_FNS[i].obj, obj)))) return i;
+    for (int i = 0; i < JB_NFNS; i++) if (JB_FNS[i].rc == 0 && JB_FNS[i].def == def && JB_FNS[i].env == env && (JB_FNS[i].obj == obj || (JB_FNS[i].obj && obj && !strcmp(JB_FNS[i].obj, obj)))) return i;
     if (JB_NFNS % 64 == 0) JB_FNS = jb_realloc(JB_FNS, sizeof(FnRef) * (JB_NFNS + 64));
+    JB_FNS[JB_NFNS].rc = 0; JB_FNS[JB_NFNS].pins = NULL; JB_FNS[JB_NFNS].npins = 0;
     JB_FNS[JB_NFNS].def = def; JB_FNS[JB_NFNS].mod = mod; JB_FNS[JB_NFNS].env = env; JB_FNS[JB_NFNS].sig = sig; JB_FNS[JB_NFNS].obj = obj ? jb_intern(obj, strlen(obj)) : NULL;   /* 오브젝트 표는 고유화한 글자로 찾음 */
     return JB_NFNS++;
 }

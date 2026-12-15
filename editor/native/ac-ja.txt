@@ -49,6 +49,8 @@ jawbreaker	sha256Str	func	(s) → string	sha256Str($0)	SHA-256 (16 進数 64 文
 jawbreaker	randomToken	func	(n) → string	randomToken($0)	安全な乱数で作る 16 進数 n 文字 (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	今の run の id (run call の名前 · なければ固定の16進数 xxxx-xxxx-xxxx-xxxx)
 jawbreaker	runState	func	("id") → int	runState("$0")	run の状態: 0 実行中 · 1 凍結 · 2 終了 ("id.オブジェクト" = そのオブジェクトの run)
+jawbreaker	setVarHouse	builtin	(共有バッファ)	setVarHouse($0);	jawbreaker · 共有バッファ (jaw.share) を変数の家に — var house 変数 · C · Python · JS が同じメモリ (一度だけ)
+jawbreaker	share	func	(バイト数) → data	share($0)	共有バッファ (0 で埋める · サイズ固定 · C jb_buf · Python memoryview · JS ArrayBuffer とコピーなしで同じメモリ)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 現在の年 (2026 など)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 現在の月 (1 ~ 12)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · 今日の日 (1 ~ 31)

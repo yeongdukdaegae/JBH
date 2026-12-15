@@ -71,6 +71,33 @@ JDH__IMPORT(call) int jdh_call(const char *fn, const char *args_json, char *out,
 JDH__IMPORT(lang) int jdh_lang(char *out, int n);
 JDH__IMPORT(tr) int jdh_tr(const char *key, char *out, int n);
 
+/* (0.10.2) JawHelper — C 파일을 .jb 처럼 실행 (흐름) · 다른 파일 실행 · 변수 집 (JawHelper.h 를 include 해도 같음)
+ *   JAW_MAIN { … }            jaw.setup("x.c") · jaw.sendto("x.c") · setUpJaw("x.c") · 시작 파일 (project.jbs main = x.c) 로 실행될 때 여기부터
+ *   setUpJaw("파일");         그 파일 (.jb · .py · .c · .cpp · 프로젝트 맨 위 기준) 을 같이 실행 — jaw.setup 과 같음
+ *   sendJaw("파일");          그 파일로 넘어감 — 이 흐름 (JAW_MAIN) 은 여기서 끝 (돌아오지 않음 · jaw.sendto 와 같음)
+ *   jawWait(ms);              차례를 놓고 기다림 (jaw.wait 와 같음) — 오래 도는 반복문에 넣어야 게임이 멈추지 않음
+ *   jawVarInt("hp") · jawVarFloat · jawVarBit · jawVarMatrix("pos", 행, 열)   JB 의 var house 변수 자리 (주소 · 복사 없음)
+ *   jawHouse(바이트 수)       변수 집 (jb_buf) — 없으면 만듦 (C 가 시작 파일일 때) */
+JDH__IMPORT(jaw_setup) void jdh_jaw_setup(const char *path);
+JDH__IMPORT(jaw_send) void jdh_jaw_send(const char *path);
+JDH__IMPORT(jaw_wait) void jdh_jaw_wait(double ms);
+JDH__IMPORT(jaw_var) void *jdh_jaw_var(const char *name, int kind, int rows, int cols);
+JDH__IMPORT(jaw_house) void *jdh_jaw_house(int bytes, int *n);
+/* 엔진 명령을 바로 — jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · 별칭은 jawUse("DisPlayer", "dis") 뒤 "dis.setObjPos"
+ *   값을 돌려주는 명령: jawGet("DisPlayer.getObjX", "[\"hero\"]", out, n) → out = 그 값의 JSON · 형식이 틀리면 게임 오류 (JB 와 같은 문구) */
+JDH__IMPORT(jaw_cmd) int jdh_jaw_cmd(const char *cmd, const char *args_json, char *out, int n);
+JDH__IMPORT(jaw_use) void jdh_jaw_use(const char *lib, const char *alias);
+#define jawCall(cmd, args_json) ((void)jdh_jaw_cmd((cmd), (args_json), 0, 0))
+#define jawGet(cmd, args_json, out, n) jdh_jaw_cmd((cmd), (args_json), (out), (n))
+#define jawUse(lib, alias) jdh_jaw_use((lib), (alias))
+#define setUpJaw(path) jdh_jaw_setup(path)
+#define sendJaw(path) jdh_jaw_send(path)
+#define jawWait(ms) jdh_jaw_wait(ms)
+#define jawVarInt(name) ((int *)jdh_jaw_var((name), 1, 0, 0))
+#define jawVarFloat(name) ((double *)jdh_jaw_var((name), 2, 0, 0))
+#define jawVarBit(name) ((unsigned char *)jdh_jaw_var((name), 3, 0, 0))
+#define jawVarMatrix(name, rows, cols) ((double *)jdh_jaw_var((name), 4, (rows), (cols)))
+
 /* ---- 아래는 선언(jdl.json)의 "permissions" 에 적은 것만 쓸 수 있습니다 (안 적고 쓰면 jdh lib check 가 오류) ----
  *   좌표 · 크기는 오브젝트와 같은 화면 단위: (0, 0) = 화면 가운데 · 위쪽이 + · 카메라를 따름
  *   색은 "#rgb" · "#rrggbb" (오브젝트의 Color 와 같은 꼴)
@@ -179,6 +206,7 @@ JDH__IMPORT(req_respond) int jdh_req_respond(int rid, int status, const char *he
 #define JDH_INIT() JDH__EXPORT(jdh_init) void jdh_init(void)
 #define JDH_FRAME(dt) JDH__EXPORT(jdh_frame) void jdh_frame(double dt)
 #define JDH_STOP() JDH__EXPORT(jdh_stop) void jdh_stop(void)
+#define JAW_MAIN JDH__EXPORT(jdh_main) void jdh_main(void)
 #else
 /* EXE: 여러 라이브러리가 한 실행 파일에 들어가므로 이름 앞에 라이브러리 표시(JDH_LIB · jdh build exe 가 정함)를 붙임 */
 #ifndef JDH_LIB
@@ -194,6 +222,7 @@ JDH__IMPORT(req_respond) int jdh_req_respond(int rid, int status, const char *he
 #define JDH_INIT() void JDH__H2(JDH_LIB, init)(void)
 #define JDH_FRAME(dt) void JDH__H2(JDH_LIB, frame)(double dt)
 #define JDH_STOP() void JDH__H2(JDH_LIB, stop)(void)
+#define JAW_MAIN void JDH__H2(JDH_LIB, main)(void)
 #endif
 
 #include <stdlib.h>
@@ -210,6 +239,10 @@ typedef const double *jb_floats;
 typedef const char *const *jb_strs;
 typedef const double *jb_matrix;
 typedef const char *jb_json;
+/* (0.10.2) 공유 버퍼: JB 의 jaw.share(바이트 수) 로 만든 data — 복사 없이 같은 메모리 (p = 시작 · n = 바이트 수)
+ *   p 는 프로그램이 끝날 때까지 같은 자리라 저장해 두고 다음 호출에서 써도 됨 · 크기는 안 바뀜 */
+typedef struct { void *p; int n; } jb_buf;
+static inline jb_buf jawHouse(int bytes) { jb_buf b; b.p = jdh_jaw_house(bytes, &b.n); return b; }
 #if defined(__wasm__) && !defined(JDH_IN_ENGINE)
 #include <stdlib.h>
 /* 엔진이 문자열 · 리스트 · 행렬 인자를 넣어 두는 자리 (명령마다 비움 · 8바이트 맞춤) — 건드리지 않아도 됩니다

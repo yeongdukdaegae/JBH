@@ -11,6 +11,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     case N_BOOL: return e->ty = TY_BIT;
     case N_DPART: {   /* data.이름.getPart(시작, 끝) → data (0 부터 · 끝은 빠짐) */
         dataVar(e, sc, ns);
+        if (e->str) {   /* (0.10.2) data.이름.f64(번호) · i32 · u8 · size() — 몇 번째 값 (바이트 = 번호 × 크기) */
+            int sz = !strcmp(e->str, "size");
+            if (e->args.n != (sz ? 0 : 1)) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->str, sz ? 0 : 1, e->args.n);
+            if (!sz) idxInt(e->args.v[0], ex(e->args.v[0], sc, ns), e->str, 0);
+            return e->ty = !strcmp(e->str, "f64") ? TY_FLOAT : TY_INT;
+        }
         if (e->args.n != 2) E(e, "'getPart' 은(는) 값 2개가 필요합니다 (받은 값: %d개)", e->args.n);
         for (int i = 0; i < 2; i++) idxInt(e->args.v[i], ex(e->args.v[i], sc, ns), "getPart", i);
         return e->ty = TY_DATA;
@@ -329,6 +335,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (e->args.n != 2) E(e, "'%s' 은(는) 값 2개 (머리 글자 m[4][3], \"이름\") 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             for (int i = 0; i < 2; i++) { int t = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], t, TY_STRING)) E(e->args.v[i], "%s 의 %s 값은 문자열입니다 — 받은 형식: %s", e->name, i ? "둘째" : "첫째", tyTxt(t, e->args.v[i])); }
             e->peerQ = 1; return e->ty = TY_STRING;
+        }
+        if (jaw && !strcmp(e->name, "share")) {   /* (0.10.2) jaw.share(바이트 수) → 공유 버퍼 data */
+            if (e->args.n != 1) E(e, "'share' 은(는) 값 1개 (바이트 수) 가 필요합니다 (받은 값: %d개)", e->args.n);
+            idxInt(e->args.v[0], ex(e->args.v[0], sc, ns), "share", 0);
+            if (e->args.v[0]->k == N_NUM && !(e->args.v[0]->num >= 1 && e->args.v[0]->num <= 1073741824)) E(e->args.v[0], "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다");
+            e->isStrf = 1; return e->ty = TY_DATA;
         }
         if (jaw && !strcmp(e->name, "runState")) {   /* (0.10.1) jaw.runState("id" · "id.오브젝트") → int */
             if (e->args.n != 1) E(e, "'runState' 은(는) 값 1개 (\"id\" · 오브젝트 코드는 \"id.오브젝트 id\") 가 필요합니다 (받은 값: %d개)", e->args.n);

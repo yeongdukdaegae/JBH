@@ -34,7 +34,7 @@ typedef struct List List;
 typedef struct Mat Mat;
 typedef struct Data Data;
 typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; } u; } Value;
-struct Data { unsigned char *b; size_t n; int rc; };   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
+struct Data { unsigned char *b; size_t n; int rc; int shared; };   /* shared (0.10.2): jaw.share 로 만든 공유 버퍼 — 크기 고정 · 자리가 안 바뀜 · 프로그램이 끝날 때까지 안 지움 · 복사본도 같은 바이트 */   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
 struct Mat { int r, c; double *d; };
 struct List { int n, cap; Value *items; int comp; int rec; };   /* rec: (0.10.1) 사용자 정의 타입 (TY_REC + 번호 · 0 = 아님) — items = 필드 (선언한 차례) */
 
@@ -85,9 +85,12 @@ int rec_from(Value v, int ty, Value *out);
 typedef struct { int np; int *pt; int (*pd)[2]; int ret; int rd[2]; char *txt; } FnSig;   /* 매개변수 형식 · 행렬 크기 · 돌려주는 형식 (0 = 없음) · 보이는 글자 */
 extern FnSig *JB_SIGS; extern int JB_NSIG;
 int fn_sig(int np, const int *pt, const int (*pd)[2], int ret, const int *rd);   /* → TY_FN + 번호 */
-typedef struct { Node *def; struct Module *mod; void *env; int sig; const char *obj; } FnRef;   /* env: .jb 의 func 는 만든 자리의 파일 (오브젝트) 변수 · 라이브러리는 NULL · obj: 오브젝트의 메서드 (hero.heal) 면 그 오브젝트 id */
+typedef struct { Node *def; struct Module *mod; void *env; int sig; const char *obj; int rc; void **pins; int npins; } FnRef;   /* rc: (0.10.1 클로저) 0 = 늘 있는 함수 · 1 이상 = 붙잡은 값이 있는 함수 (값이 몇 개 · 0 이 되면 지움) · pins = ref 로 붙잡은 바깥 환경 */   /* env: .jb 의 func 는 만든 자리의 파일 (오브젝트) 변수 · 라이브러리는 NULL · obj: 오브젝트의 메서드 (hero.heal) 면 그 오브젝트 id */
 extern FnRef *JB_FNS; extern int JB_NFNS;
-int fn_ref(Node *def, struct Module *mod, void *env, int sig, const char *obj);   /* 같은 것은 같은 번호 */
+int fn_ref(Node *def, struct Module *mod, void *env, int sig, const char *obj);
+int fn_clo(Node *def, struct Module *mod, void *env, int sig, void **pins, int npins);   /* (0.10.1) 클로저 → 번호 (rc = 1) */
+void fn_retain(int i); void fn_release(int i);
+extern void (*JB_CLO_FREE)(FnRef *r);   /* 같은 것은 같은 번호 */
 int ty_has_fn(int ty);   /* 함수 형식이거나 함수 필드를 품은 타입 (저장 · 전송 못 함) */   /* 같은 타입 · compound 의 [이름, 값] 짝 → 타입 (안 맞으면 0 · v 는 그대로) */
 
 /* ---------- AST ---------- */
@@ -110,6 +113,7 @@ typedef struct Info {
     int kind; const char *mod; int runK; int param;
     const char *file, *clash; int line; int used;
     int inh;   /* jaw.extends 로 물려받은 파일 변수 (같은 형식으로 다시 선언 가능) */
+    int cap;   /* (0.10.1) 익명 함수가 붙잡은 바깥 변수: 1 = 값 복사 (읽기만) · 2 = ref (함께 씀) */
 } Info;
 /* 명령의 대상 */
 enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH, M_YUN, M_BOX, M_WAK, M_FLW, M_SFK, M_GLM, M_KEF, M_TRA, M_OPX, M_FNV };   /* M_FNV = (0.10.1) 함수 형식 변수로 부르기 f(3) */   /* M_KEF = KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위) */   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
@@ -172,11 +176,15 @@ struct Node {
     int oje;                          /* obJector 별칭으로 부른 명령 (만든 2D 오브젝트는 UI) */
     int extOk, tagCall;   /* jaw.extends 가 run{ } 맨 위 · <태그>.메서드(…) */
     /* 문장 */
+    const char **capN; char *capRef; int ncap;   /* (0.10.1) 익명 함수가 붙잡는 바깥 변수 (이름 · ref 면 1) — 검사기가 정함 */
+    const char **refN; int nref;                 /* (0.10.1) func(…) 형식 ref(a, b) { } 의 이름들 */
     Node *expr;                       /* var init · assign · eassign · oassign 값 · if cond · loop cond */
     Node *ms;
     NodeList body, then, els; int hasEls;
     int elseIf;
     int pub;
+    int house;  /* (0.10.2) var house — 변수 집 (jaw.setVarHouse 의 공유 버퍼) 안에 사는 변수 */
+    int priv;   /* (0.10.1) var private — run 안에서만 · obj.id 로 못 읽음 · 같은 run 에서 다시 실행되면 오류 */
     Param *params; int nparams;
     const char *alias, *libId, *parent;
     const char *tyName; int fld, recCtor;   /* (0.10.1) var · func 의 사용자 정의 타입 이름 · N_FIELD 의 필드 번호 · 타입 이름(…) = 만들기 (TY_REC + 번호) */
@@ -232,6 +240,8 @@ const char *proj_text(const char *path);
 char *path_resolve(const char *raw, const char *fromFile);
 Module *lib_by_id(const char *id);
 Module *task_by_path(const char *path);
+Module *jb_snippet(const char *src);   /* (0.10.2) JawHelper 의 jawCall */
+int rt_foreign_kind(const char *path);   /* (0.10.2) 1 = .py · 2 = .c · .cpp · 0 = 그 밖 */
 const char *rt_run_id(Node *run, Module *m);   /* (0.10.1 · run.c) run call 이름 · 없으면 파일 경로 + 차례로 만든 고정 16진수 xxxx-xxxx-xxxx-xxxx */
 void jb_build(void);                      /* 불러오기 · 검사 */
 void jb_check(Module *m);

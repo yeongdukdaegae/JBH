@@ -21,6 +21,8 @@
 //   var public 类型 call 名称;   整个项目 (所有 .jb · .jbl) 共用的变量
 //                                · 声明时不能赋值 → 在 run 中写 名称 = 值;
 //                                · 在其他文件中写相同的声明就是同一个变量 (类型必须相同)
+//   var private 类型 call 名称 = 值;   仅在 run 内 · 无法用 obj.id.名称 读取 (归属对象代码的隐藏变量)
+//                                · 每个 run 只声明一次 — 循环 · goTo 使此行再次执行则报错
 //   run{ ... }                   要运行的代码写在 run 里! 写多个则全部同时运行
 //   run setCore(n){ ... }        将此 run 固定在第 n 号核心 (从 0 开始) 上运行 — 超出电脑核心范围时记录日志并自动分配 · HTML · Lite 不固定 (普通 run)
 //   run setMultiCore([a, b, …]){ ... }  此 run 只在所选核心中运行 — 超出电脑核心范围或不是数字的编号会记录日志并剔除 · 一个不剩或列表中有 -1 则自动
@@ -180,7 +182,7 @@
 //   var func(string) call h = noop;         不返回值时省略返回类型 (不能在表达式中调用)
 //   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
 //   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    返回函数的函数
-//   · 可以放入的: 有名字的 func (本文件 · jaw.extends 的父文件 · 库函数 fx.half) · 方法值 (对象id.函数) · 匿名函数 — 没有捕获外部变量的函数 (闭包)
+//   · 可以放入的: 有名字的 func (本文件 · jaw.extends 的父文件 · 库函数 fx.half) · 方法值 (对象id.函数) · 匿名函数 — 也支持捕获外部变量的闭包 (见下方匿名函数)
 //   · 参数 · 返回类型必须完全相同 (运行前检查) · 声明时必须放入函数 (没有空的函数值)
 //   · .jb 的函数在创建该值的文件 (对象) 的变量上运行 · 库函数在该库的变量上运行 (与直接调用相同)
 //   · 作为类型字段: Type Button{ var func(string) call onClick = noop; }   (必须有默认的函数名)
@@ -191,7 +193,10 @@
 //   · 方法值: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (调用时在该对象的文件 · 变量上运行 · 对象已不存在则运行错误)
 //   · 匿名函数: func(类型 名称, …) 返回类型 { … }   需要值的地方都可以 — 传递 · 变量 · 类型字段只能用有名字的函数
 //       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
-//       内部只能用参数和文件变量 (最上层 var) — 使用 run · 函数中的外部变量会在运行前报错 (需要值时作为参数传入) · print → <func(float) float>
+//       使用外部 (run · 函数) 的变量即捕获 (闭包) — 创建时复制其值 (之后外部改变也不受影响 · 在循环中创建则各自保存当时的值)
+//       按值捕获的变量只读 — 要修改请用 ref(名称, …) 捕获: 与外部共用同一格 (修改后外部也变 · 外部函数结束后仍保留)
+//       var int call count = 0;   var func() int call next = func() int ref(count) { count = count + 1; returnVal(count); };
+//       · 文件变量 (顶层 var) 本来就共用 (无需 ref) · 参数 · string 参数不能 ref · print → <func(float) float>
 //   · 直接挂到服务器路由: zer.handle("srv", "GET /api/score", score);  — 见 Zerver 说明
 //
 // ── data (原样的字节) ─────────────────
@@ -267,6 +272,10 @@
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("周末"); }
 //
 // ── 网络 · 服务器 · Web API → Zerver.jbl (Use Zerver call zer;)
+//   (0.10.2) 共享缓冲区 — var data call b = jaw.share(字节数);   填 0 的固定大小 data · 直到程序结束位置都不变
+//                                · 以同一块内存无复制传给 C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) · 副本 (var data call c = b;) 也是同样的字节
+//   data.b.f64(i) · i32(i) · u8(i) · size()    第 i 个 8 字节实数 · 4 字节整数 · 1 字节 (表达式中 · 本机字节序)
+//   data.b.setF64(i, 值); · setI32 · setU8     原地写入 (共享缓冲区则共用的各方立刻看到) · 共享缓冲区不能用改变大小的 setPart
 //
 // ── C · C++ 子语言 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
@@ -287,6 +296,21 @@
 //   · HTML · APK = 把 Pyodide (浏览器用 CPython 3.13) 直接放进游戏 HTML (+约 7 MB · 离线 · 开头几秒 「Python …」) · Lite 不支持 (检查错误)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(路径) (项目文件 · 不存在 = FileNotFoundError) · jb.log(…) (日志) · jb.call("别名.函数", 参数…) (调用 Use 的 .jbl 的 func · 该函数的错误 = Python RuntimeError)
 //   · pip 包 = lib/site/ 文件夹 (sys.path · pip install --target lib/site 包) — 整个放进游戏 · 纯 Python 包到处可用 · C 扩展 (numpy 等) 仅 EXE (Windows 轮子)
+//
+// ── 变量之家 · JS · 运行其他语言的文件 (0.10.2 · EXE) ──
+//   jaw.setVarHouse(b);            把共享缓冲区 b 设为变量之家 (只一次) — var house int call hp = 100;  (run 中 · int · float · bit · matrix[行, 列])
+//                                · 家变量像普通变量一样用, 但住在缓冲区里 · C · Python · JS 按名字读写同一位置 · 同名同类型再次声明 = 同一位置 (值不变)
+//   Use js "lib/x.js" call m;      JS 文件顶层 function (模块则 export function) 作为命令 — 值的规则与 Python 相同 · 共享缓冲区 = ArrayBuffer · Use js call js;  js.exec("代码")  js.eval("表达式") → 值  js.set("名字", 值)  js.get("名字")
+//   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp 文件也像 .jb 一样运行 (流程 · 项目任意文件夹) · project.jbs 的 main 也可以是 .py · .js · .c
+//                                · .c · .cpp 从 JAW_MAIN { … } 开始 · .py · .js 从文件开头 · C · JS 需用 jdh run · build (编译进运行器)
+//   JawHelper — C: #include "JawHelper.h" · Python: from JawHelper import … · JS: import { … } from "JawHelper"
+//     setUpJaw("文件") = jaw.setup  ·  sendJaw("文件") = jaw.sendto (此流程结束)  ·  jawWait(ms) = jaw.wait (长循环里务必加)
+//     jawVar("hp") 家变量 (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(名字, 行, 列) → 指针 · Python: .value · 矩阵用 numpy · JS: 类型数组 [0])
+//     jawHouse(字节) 家 (没有就创建 · 起始文件是 C · Python · JS 时)
+//     直接调用引擎命令: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (值 = JSON) · jawUse("DisPlayer", "dis")
+//                     Python · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("库.命令", …)
+//   · 流程像 run 一样有自己的线程 · 一次只运行一个 (全局锁) · 家变量在轮换时以及调用 C · Python · JS 前后同步
+//   · JS 引擎 (QuickJS) 只放进使用 JS 的游戏 (+约 0.7 MB) · HTML · APK · Lite 暂不支持
 //
 // ── 保存 JSON ──────────────────────────
 //   jaw.setJson("id", 值);           把值以 id 存起来 (当时的副本) — 数字 · 字符串 · 矩阵 · 列表 · compound

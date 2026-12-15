@@ -40,6 +40,14 @@ static int plRightW(void); static void natSync(void); static void plSpawnFds(fd_
 static void plFire(int ev, const char *arg); static void plRunEnvApply(void); static void plAcAppend(void); static void plDocsTree(int *root); static int plCmdRun(int c); static int menuHidden(int cmd);
 static void plMenuCmds(void); static void plMenuPopup(void); static void plAskDone(const char *t); static void plMenuSettings(void); static void plMenuThemes(void); static void plSettingsWrite(FILE *f); static void plSettingsRead(const char *ln); static int plHasCmds(void);
 
+/* (0.10.2) 플러그인 표시: 트리 항목 색 · 글자 (uTreeMark) · 상태 줄 칸 (uStatusSlot) */
+typedef struct { char *path; uint32_t col; char badge[8]; } TMark;
+static TMark *TMK; static int NTMK; static char PLSLOT[160];
+static int tmarkOf(const char *p, int dir) {
+    if (!p || !NTMK) return -1; size_t L = strlen(p);
+    for (int i = 0; i < NTMK; i++) { if (!strcmp(TMK[i].path, p)) return i; if (dir && !strncmp(TMK[i].path, p, L) && TMK[i].path[L] == '/') return i; }
+    return -1;
+}
 static double nowMs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static void *xmalloc(size_t n) { void *p = malloc(n ? n : 1); if (!p) { fputs("메모리가 모자랍니다\n", stderr); exit(1); } return p; }
 static void *xrealloc(void *p, size_t n) { p = realloc(p, n ? n : 1); if (!p) { fputs("메모리가 모자랍니다\n", stderr); exit(1); } return p; }
@@ -400,7 +408,7 @@ static void triRight(int x, int y, int s, uint32_t c) { for (int j = 0; j < s; j
 /* ================= 문서 (탭) ================= */
 static int isId(int c) { return c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c >= 0x80; }
 static int wordKind(const char *w, size_t n) {
-    static const char *KW[] = { "Use", "use", "Lib", "call", "var", "public", "if", "else", "loop", "while", "run", "func", "true", "false", "as", "obj", "cam", "spk", "to", "for", "parent", "id", "Type", NULL };
+    static const char *KW[] = { "Use", "use", "Lib", "call", "var", "public", "private", "if", "else", "loop", "while", "run", "func", "true", "false", "as", "obj", "cam", "spk", "to", "for", "parent", "id", "Type", NULL };
     static const char *TY[] = { "int", "float", "double", "string", "bit", "matrix", "list", "compound", "data", NULL };
     for (int i = 0; KW[i]; i++) if (strlen(KW[i]) == n && !memcmp(KW[i], w, n)) return K_KW;
     for (int i = 0; TY[i]; i++) if (strlen(TY[i]) == n && !memcmp(TY[i], w, n)) return K_TYPE;
@@ -682,8 +690,9 @@ static void paintTree(void) {
         int sel = (!t->dir && t->path && PATH && !strcmp(t->path, PATH)) || vis[TREETOP + r] == TREESEL;
         if (sel) fill(x0, y, w - 1, TREE_RH, TH.accent2); else if (HOVER == HB_TREE && HOVERARG == vis[TREETOP + r]) fill(x0, y, w - 1, TREE_RH, TH.panel2);
         if (t->depth > 0) { int lx = ind - 10; fill(lx, y, 1, TREE_RH / 2, TH.panel2); fill(lx, y + TREE_RH / 2, 8, 1, TH.panel2); if (TREETOP + r + 1 < nv && TN[vis[TREETOP + r + 1]].depth >= t->depth) fill(lx, y + TREE_RH / 2, 1, TREE_RH / 2, TH.panel2); }
-        if (t->dir) { if (t->open) { line(ind - 1, y + 11, ind + 3, y + 15, 1, TH.dim); line(ind + 3, y + 15, ind + 7, y + 11, 1, TH.dim); } else { line(ind + 1, y + 9, ind + 5, y + 13, 1, TH.dim); line(ind + 5, y + 13, ind + 1, y + 17, 1, TH.dim); } iconFolder(ind + 12, y + 4, TH.dim); drawText(FT_UI, ind + 34, y, TREE_RH, t->name, TH.text); }
-        else { drawText(FT_UI, ind + 8, y, TREE_RH, t->doc ? "?" : "<>", TH.dim); drawText(FT_UI, ind + 30, y, TREE_RH, t->name, TH.text); }
+        if (t->dir) { if (t->open) { line(ind - 1, y + 11, ind + 3, y + 15, 1, TH.dim); line(ind + 3, y + 15, ind + 7, y + 11, 1, TH.dim); } else { line(ind + 1, y + 9, ind + 5, y + 13, 1, TH.dim); line(ind + 5, y + 13, ind + 1, y + 17, 1, TH.dim); } iconFolder(ind + 12, y + 4, TH.dim); { int mk = tmarkOf(t->path, 1); drawText(FT_UI, ind + 34, y, TREE_RH, t->name, mk >= 0 ? TMK[mk].col : TH.text); } }
+        else { int mk = tmarkOf(t->path, 0); drawText(FT_UI, ind + 8, y, TREE_RH, t->doc ? "?" : "<>", TH.dim); drawText(FT_UI, ind + 30, y, TREE_RH, t->name, mk >= 0 ? TMK[mk].col : TH.text);
+            if (mk >= 0 && TMK[mk].badge[0]) drawText(FT_UI, x0 + w - 14 - textW(FT_UI, TMK[mk].badge), y, TREE_RH, TMK[mk].badge, TMK[mk].col); }
         hit(x0, y, w - 1, TREE_RH, HB_TREE, vis[TREETOP + r]);
     }
     noclip(); damage(x0, y0, w, h);
@@ -746,6 +755,7 @@ static void drawStatus(void) {
     if (CVDOC) { damage(0, y, W, SBH); return; }   /* 플러그인 탭: 줄 · 열 없음 */
     char r[128]; snprintf(r, sizeof r, "줄 %d, 열 %d", lineOf(CUR) + 1, colOf(CUR) + 1);
     int x = W - 14 - textW(FT_UI, "LF"); drawText(FT_UI, x, y, SBH, "LF", TH.dim); x -= 22 + textW(FT_UI, "UTF-8"); drawText(FT_UI, x, y, SBH, "UTF-8", TH.dim); x -= 22 + textW(FT_UI, r); drawText(FT_UI, x, y, SBH, r, TH.dim);
+    if (PLSLOT[0]) { x -= 22 + textW(FT_UI, PLSLOT); drawText(FT_UI, x, y, SBH, PLSLOT, TH.text); }   /* (0.10.2) 플러그인 칸 (Git 브랜치 등) */
     damage(0, y, W, SBH);
 }
 static void acPaint(void);
@@ -1757,7 +1767,7 @@ int main(int argc, char **argv) {
             case Expose: damage(ev.xexpose.x, ev.xexpose.y, ev.xexpose.width, ev.xexpose.height); break;
             case ConfigureNotify: if (ev.xconfigure.width != W || ev.xconfigure.height != H) { fbMake(ev.xconfigure.width, ev.xconfigure.height); paintAll(); } break;
             case ClientMessage: if ((Atom)ev.xclient.data.l[0] == aDelete) running = 0; break;
-            case FocusIn: if (xic) XSetICFocus(xic); break;
+            case FocusIn: if (xic) XSetICFocus(xic); { static double lastF; double nw = nowMs(); if (ev.xfocus.mode == NotifyNormal && nw - lastF > 1500) { lastF = nw; plFire(JDH_EV_FOCUS, ""); } } break;   /* (0.10.2) 돌아옴 (1.5초에 한 번까지) */
             case FocusOut: if (xic) XUnsetICFocus(xic); break;
             case ButtonPress: mouseDown(&ev.xbutton, &dragging, &clicks, &lastClick, &lastClickPos); break;
             case ButtonRelease: dragging = 0; cvMouse(JDH_IN_UP, ev.xbutton.x, ev.xbutton.y, (int)ev.xbutton.button, ev.xbutton.state); break;

@@ -39,6 +39,15 @@
 · opx.setObjGlow("id", 強度, bit) — 物件表面以自身顏色發光並成為照亮周圍的光源 (強度 = 與 opx.setLight 相同的公式 · -1 ~ 0 = 螢光 (0 最鮮豔 · -1 = 普通) · 預設繪製 · GL · HTML)
 · opx.setSpark([x, y, z], 顏色, 半徑, 強度, 亮起 ms, 熄滅 ms) — 逐像素發光的火花 (疊加) + 期間照亮周圍的光 · 加上方向 ([x, y, z] 後的 [dx, dy, dz] 或 "模型 id" + 圓錐角) 會變成該方向的 3D 光錐 (中間亮 · 邊緣和末端漸暗) + 圓錐光 · opx.setObjBlend("id", bit) — 把物件顏色疊加到後面 (預設繪製 · GL · HTML) · 範例 metals: 多種顏色的金屬 (金 · 銀 · 銅 · 黃銅 · 鉻 · 玫瑰金 · 鈦 · 鈷) + 火花 + 疊加的幽靈球 + 發光球 (光源 · 螢光)
 · 球 (oje.setSphere) 更平滑: 32 段 + 增加一檔距離細節 · 真實透明和金屬反射改用頂點法線 (無面片紋 · 預設繪製 · GL · HTML)
+· 閉包: 匿名函式捕獲外部 (run · 函式) 變數 — 建立時複製其值 (唯讀) · func() int ref(count) { … } 與外部共用同一格 (計數器 · 累計)
+· var private 型別 call 名稱; — 僅在 run 內 · 無法透過 obj.id 讀取 · 在同一 run 中再次執行宣告則報錯
+· 共享緩衝區: jaw.share(位元組數) — 與 C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) 無複製共用記憶體 · data.b.f64 · i32 · u8 · size · setF64 · setI32 · setU8
+· 變數之家: jaw.setVarHouse(共享緩衝區) · var house 型別 call 名字 — C · Python · JS 依名字原地讀寫家變數
+· JS 子語言: Use js "lib/x.js" call m; (QuickJS · 只放進使用 JS 的遊戲) · js.exec · eval · set · get
+· 執行其他語言的檔案: jaw.setup · sendto 也接受 .py · .js · .c · .cpp (流程) · 也可作起始檔案 · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
+· 直接呼叫引擎命令: C jawCall · jawGet · jawUse · Python · JS jaw.函式庫.命令(…)
+· 官方外掛 Git (預設開啟): 已改檔案 · 差異 · 暫存 · 提交 (Ctrl+Enter) · Push · Pull · Fetch · 分支 · 連接遠端 · 從 Git 取得 (clone) · 建立儲存庫 · 專案樹顏色 (M · A · U · !) · 狀態列分支 — 使用電腦上安裝的 git
+· 外掛 API 2 新增 (0.10.2): uTreeMark · uStatusSlot · uOpenProject · JDH_EV_FOCUS · Ctrl+Enter 也傳給 cv 視窗
 · 官方外掛 Discord RPC：在 Discord 個人檔案顯示「JawBreaker · Editing <檔案> · In <專案>」以及語言圖示和經過時間 (只與本機 Discord 應用程式進行本機 IPC · Discord 關閉時安靜地重試 · 設定「顯示」頁有開啟 · 檔案名稱 · 專案名稱核取方塊 · Windows · Linux)
 · 檔案圖示：.jb · .jbl (藍色 J) · .jbs (綠色 J) · .c · .h (黃色 C) · .cpp · .hpp (黃色 C 加 ++) — 在「開啟檔案」中把 JawBreaker Dev. 設為預設時顯示 (安裝程式 · 圖片在 win/icons · 也有正方形版)
 · 範例 damascus：大馬士革鋼刀 — 在波紋圖案上疊加反射率 0.5 的鋼反射 · 平整刀面映出相機後方的燈箱亮帶 (GL) · 給金屬貼圖時反射疊在圖案之上 (預設繪製 · GL · HTML)

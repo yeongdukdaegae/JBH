@@ -36,7 +36,7 @@ static Slot *instSlot(Obj *o, const char *name) {
     for (int i = 0; i < o->ninsts; i++) {
         Inst *in = o->insts[i];
         for (int q = 0; q < in->env->n; q++) if (in->env->s[q]->name == name) return in->env->s[q];
-        for (int r = 0; r < in->env->nrun; r++) { Env *re = in->env->runEnvs[r]; for (int q = 0; q < re->n; q++) if (re->s[q]->name == name) return re->s[q]; }
+        for (int r = 0; r < in->env->nrun; r++) { Env *re = in->env->runEnvs[r]; for (int q = 0; q < re->n; q++) if (re->s[q]->name == name && !re->s[q]->priv) return re->s[q]; }   /* (0.10.1) private 은 obj.id 로 못 찾음 */
     }
     return NULL;
 }

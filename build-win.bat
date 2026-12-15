@@ -35,6 +35,7 @@ if not exist dist\sdk\apk mkdir dist\sdk\apk
 copy /y editor\native\apk-tpl.json dist\sdk\apk\apk-tpl.json >nul || exit /b 1
 if not exist dist\sdk mkdir dist\sdk
 copy /y sdk\jdh.h dist\sdk\jdh.h >nul || exit /b 1
+copy /y sdk\JawHelper.h dist\sdk\JawHelper.h >nul || exit /b 1
 copy /y sdk\jdh_plugin.h dist\sdk\jdh_plugin.h >nul || exit /b 1
 copy /y sdk\jdh_port.h dist\sdk\jdh_port.h >nul || exit /b 1
 copy /y sdk\jdh_gdi.h dist\sdk\jdh_gdi.h >nul || exit /b 1

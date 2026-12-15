@@ -186,6 +186,9 @@ static void ext_invoke(Node *c, Env *env, Value *ret) {
                     if (ty == TY_BIT) j = jb_strdup(d != 0 ? "true" : "false");
                     else if (ty == TY_FLOAT || d != d || d - floor(d) != 0 || fabs(d) > 9e15) { j = isfinite(d) ? jb_fmt("%.17g", d) : jb_strdup(d != d ? "NaN" : d > 0 ? "Infinity" : "-Infinity"); if (isfinite(d) && !strpbrk(j, ".eE")) { char *x = jb_fmt("%s.0", j); free(j); j = x; } }
                     else j = jb_fmt("%.0f", d); }
+#ifndef JB_WASM
+                else if (v.k == V_DATA && v.u.dt->shared) j = jb_fmt("{\"\\u0001m\":[%.0f,%d]}", (double)(uintptr_t)v.u.dt->b, (int)v.u.dt->n);   /* (0.10.2) 공유 버퍼 = 같은 메모리 (파이썬 memoryview · JS ArrayBuffer) */
+#endif
                 else if (v.k == V_DATA) { char *h = data_hex_all(v); j = jb_fmt("{\"\\u0001d\":\"%s\"}", h); free(h); }
                 else j = json_of(v);
                 v_free(&v); tmp[nt] = j; a[k++].s = tmp[nt++]; break;
@@ -220,6 +223,17 @@ static void ext_invoke(Node *c, Env *env, Value *ret) {
                 a[k++].p = m->d; if (!pt->r) a[k++].i = m->r; if (!pt->c) a[k++].i = m->c;
                 keep[nk++] = v; break;
             }
+            case JDH_T_BUF: {   /* (0.10.2) 공유 버퍼 — C: 주소 · 바이트 수 (복사 없음) · 파이썬: memoryview (꼬리표 JSON 에 주소) */
+                if (v.k != V_DATA || !v.u.dt->shared) { char *kt = v.k == V_DATA ? jb_strdup("일반 data (복사본이라 고친 것이 안 보임)") : kind_txt(v); RT(an, "'%s' 의 %d번째 값은 공유 버퍼 (jaw.share 로 만든 data) 여야 합니다 (받은 값: %s)", c->name, i + 1, kt); }
+                if (v.u.dt->n > 2147483647u) RT(an, "'%s' 의 %d번째 공유 버퍼가 2GB 를 넘습니다", c->name, i + 1);
+#ifdef JB_WASM   /* HTML · APK 의 Pyodide: 아직 복사 (bytes) */
+                if (cm->py) { char *h = data_hex_all(v); tmp[nt] = jb_fmt("{\"\\u0001d\":\"%s\"}", h); free(h); a[k++].s = tmp[nt++]; }
+#else
+                if (cm->py) { tmp[nt] = jb_fmt("{\"\\u0001m\":[%.0f,%d]}", (double)(uintptr_t)v.u.dt->b, (int)v.u.dt->n); a[k++].s = tmp[nt++]; }
+#endif
+                else { a[k].p = v.u.dt->b; a[k + 1].i = (int)v.u.dt->n; k += 2; }
+                v_free(&v); break;   /* 공유 버퍼는 안 지워지므로 주소가 계속 맞음 */
+            }
             case JDH_T_COMPOUND:   /* compound 인자 (엔진 1.8) — C 에는 JSON 글자 */
                 if (v.k != V_LIST) { char *kt = kind_txt(v); RT(an, "'%s' 의 %d번째 값은 compound 여야 합니다 (받은 값: %s)", c->name, i + 1, kt); }
                 tmp[nt] = json_of(v); a[k++].s = tmp[nt++]; v_free(&v); break;
@@ -230,7 +244,9 @@ static void ext_invoke(Node *c, Env *env, Value *ret) {
     }
     JdhArg o; memset(&o, 0, sizeof o);
     EXT_CUR = c->extLib; EXT_NODE = c; EXT_CMD = cm; EXT_NA = na;
+    if (HOUSE) house_flush();
     cm->call(a, &o);
+    if (HOUSE) house_load();   /* C · 파이썬이 고친 집 변수 */
     if (ret) *ret = ext_ret(c, c->extLib, cm->name, cm->rt, o);   /* 인자를 풀기 전에 (받은 글자를 그대로 돌려줄 수 있음) */
     EXT_NODE = NULL;
     for (int i = 0; i < nt; i++) free(tmp[i]);
@@ -276,8 +292,8 @@ static Value ext_ret(Node *e, const char *lib, const char *name, int ty, JdhArg 
     if (ty == JDH_T_FLOAT) return v_num(o.d);
     return v_num(ty == JDH_T_BIT ? (o.i != 0) : o.i);
 }
-void py_start(void);
-static void ext_init_all(void) { py_start(); for (int i = 0; i < JDH_NLIBS; i++) if (JDH_LIBS[i].init) { EXT_CUR = JDH_LIBS[i].id; JDH_LIBS[i].init(); } }
+void py_start(void); void js_start(void);
+static void ext_init_all(void) { py_start(); js_start(); for (int i = 0; i < JDH_NLIBS; i++) if (JDH_LIBS[i].init) { EXT_CUR = JDH_LIBS[i].id; JDH_LIBS[i].init(); } }
 static void ext_frame_all(double now) {
     static double last = -1; double dt = last < 0 ? 0 : now - last; last = now;
     for (int i = 0; i < JDH_NLIBS; i++) if (JDH_LIBS[i].frame) { EXT_CUR = JDH_LIBS[i].id; JDH_LIBS[i].frame(dt); }

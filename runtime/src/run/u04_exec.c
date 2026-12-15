@@ -152,14 +152,64 @@ int exec(Node *s, Env *env) {
     }
     case N_VAR:
         if (s->pub) return S_OK;
+        if (s->house) {   /* (0.10.2) var house: 같은 이름 · 같은 형식이면 같은 자리를 다시 씀 (값 그대로 · 초기값은 처음 한 번) */
+            if (!HOUSE) RT(s, "house 변수 '%s' 을(를) 만들기 전에 jaw.setVarHouse(공유 버퍼); 가 필요합니다", s->name);
+            int r = s->ty == TY_MATRIX ? s->dims[0] : 1, c = s->ty == TY_MATRIX ? s->dims[1] : 1, hi = -1;
+            for (int i = 0; i < NHV; i++) if (!strcmp(HV[i].name, s->name)) hi = i;
+            if (hi >= 0 && (HV[hi].ty != s->ty || HV[hi].r != r || HV[hi].c != c)) RT(s, "집에 이미 '%s' 이(가) 다른 형식으로 있습니다 (%s) — 같은 이름은 같은 형식으로만 씁니다", s->name, ty_name(HV[hi].ty));
+            if (hi < 0) {
+                int sz = s->ty == TY_INT ? 4 : s->ty == TY_BIT ? 1 : 8 * r * c, off = (HTOP + 7) & ~7;
+                if ((size_t)off + sz > HOUSE->n) RT(s, "변수 집이 가득 찼습니다 (%zu 바이트) — jaw.share 의 크기를 늘립니다 ('%s' 에 %d 바이트가 더 필요)", HOUSE->n, s->name, (int)((size_t)off + sz - HOUSE->n));
+                HV = jb_realloc(HV, sizeof(HVar) * (NHV + 1)); HV[NHV] = (HVar){jb_in(s->name), s->ty, r, c, off}; hi = NHV++; HTOP = off + sz;
+                Value v0 = s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims);
+                for (int i = 0; i < r * c; i++) hvPut(&HV[hi], i, v0.k == V_MAT ? v0.u.m->d[i] : v0.k == V_NUM ? v0.u.n : 0);
+                v_free(&v0);
+            }
+            Value v = s->ty == TY_MATRIX ? v_mat(r, c) : v_num(0);
+            Slot *sl = env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, v);
+            if (sl->house) houseUnreg(sl);
+            if (NHR == HRCAP) { HRCAP = HRCAP ? HRCAP * 2 : 16; HR = jb_realloc(HR, sizeof(HReg) * HRCAP); }
+            HR[NHR] = (HReg){sl, hi, jb_alloc(sizeof(double) * r * c)}; sl->house = ++NHR;
+            for (int i = 0; i < r * c; i++) { double x = hvGet(&HV[hi], i); HR[NHR - 1].sh[i] = x; slotSetNum(sl, i, x); }
+            return S_OK;
+        }
+        if (s->priv) {   /* (0.10.1) var private: 같은 run 에서 이 선언이 다시 실행되면 오류 (반복문 · goTo) */
+            Tk *t = env->tk; while (t && !t->runId) t = t->up;
+            if (t) { for (int q = 0; q < t->nprivDone; q++) if (t->privDone[q] == s) RT(s, "private 변수 '%s' 은(는) 한 run 에서 한 번만 선언합니다 — 이 줄이 다시 실행되었습니다 (반복문 · goTo 밖으로 옮깁니다)", s->name);
+                t->privDone = jb_realloc(t->privDone, sizeof(Node *) * (t->nprivDone + 1)); t->privDone[t->nprivDone++] = s; }
+            Slot *sl = env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
+            if (isRec(s->ty)) fnBind(&sl->v, env);
+            sl->priv = 1; return S_OK;
+        }
         if (isRec(s->ty)) { Value v = s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, NULL) : dflt(s->ty, s->dims); fnBind(&v, env); env_def(env, s->name, s->ty, NULL, v); return S_OK; }
         env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
         return S_OK;
     case N_DSET: {   /* data.이름.setPart(시작, 끝, 값); — 장치에 귀속돼 있으면 먼저 풂 (그 순간의 바이트를 고침) */
+        if (s->str) {   /* (0.10.2) setF64 · setI32 · setU8 — 그 자리를 고침 (공유 버퍼면 같이 쓰는 모두가 봄 · 아니면 나눠 쓰는 중일 때 새로 만듦) */
+            Slot *sl = slot_of(s->info, s->name, env, s); Data *d = sl->v.u.dt;
+            int w = s->str[3] == 'F' ? 8 : s->str[3] == 'I' ? 4 : 1; double ix = dIdx(s->args.v[0], env);
+            if (ix < 0 || (ix + 1) * w > (double)d->n) RT(s, "data.%s.%s(%.0f, …): 번호가 범위 밖입니다 (0 ~ %zu)", s->name, s->str, ix, d->n / w ? d->n / w - 1 : 0);
+            Value x = chkd(ev(s->args.v[1], env), s->args.v[1]); double xv = x.k == V_NUM ? x.u.n : 0; v_free(&x);
+            if (d->rc > 1 && !d->shared) { unsigned char *o = jb_alloc(d->n ? d->n : 1); memcpy(o, d->b, d->n); size_t n = d->n; v_free(&sl->v); sl->v = v_data_own(o, n); d = sl->v.u.dt; }
+            size_t o = (size_t)ix * w;
+            if (d == HOUSE) house_flush();
+            if (w == 8) memcpy(d->b + o, &xv, 8);
+            else if (w == 4) { int32_t y = (int32_t)(xv != xv ? 0 : xv > 2147483647.0 ? 2147483647 : xv < -2147483648.0 ? (-2147483647 - 1) : (int64_t)xv); memcpy(d->b + o, &y, 4); }
+            else d->b[o] = (unsigned char)((int64_t)xv & 255);
+            if (d == HOUSE) house_load();   /* 집 버퍼를 직접 고침: 집 변수에 바로 보이게 */
+            return S_OK;
+        }
         Value t = ev(s->args.v[2], env), v = to_data(t); v_free(&t);
         Slot *sl = slot_of(s->info, s->name, env, s);
         Data *d = sl->v.u.dt; size_t a, e; dRange(s, env, d->n, &a, &e);
         size_t k = v.u.dt->n, m = a + k + (d->n - e);
+        if (d->shared) {   /* 공유 버퍼: 크기 고정 · 같은 자리에 씀 */
+            if (d == HOUSE) house_flush();
+            if (m != d->n) { v_free(&v); RT(s, "data.%s 은(는) 공유 버퍼 (jaw.share) 라 크기를 바꿀 수 없습니다 — setPart 는 같은 길이로만 씁니다 (%zu 바이트 자리에 %zu 바이트)", s->name, e - a, k); }
+            if (k) memcpy(d->b + a, v.u.dt->b, k);
+            if (d == HOUSE) house_load();
+            v_free(&v); return S_OK;
+        }
         if (d->rc == 1 && v.u.dt != d) {   /* 혼자 쓰는 바이트: 그 자리에서 고침 (같은 길이면 복사 없음) */
             if (m > d->n) d->b = jb_realloc(d->b, m);
             if (m != d->n) memmove(d->b + a + k, d->b + e, d->n - e);
@@ -318,6 +368,7 @@ static int fnvRun(Node *c, Env *env, Value *out) {
 }
 /* 함수 값 하나를 부름 — 값은 av (가져감) · 메서드 값은 그 오브젝트 (지금 귀속된 파일의 같은 이름 메서드) 위에서 */
 int rt_fn_invoke(int fi, Node *c, Value *av, int n, Env *env, Value *out) {
+    fn_retain(fi);   /* (0.10.1) 도는 동안 클로저가 지워지지 않게 (몸통이 그 변수를 바꿔도) */
     FnRef R = JB_FNS[fi]; Node *def = R.def; Dc *dc = dcOf(env); Env *base;
     if (dc->n >= 200) RT(c, "함수 호출이 너무 깊습니다 (무한 재귀?)");
     if (R.obj) {
@@ -341,6 +392,7 @@ int rt_fn_invoke(int fi, Node *c, Value *av, int n, Env *env, Value *out) {
         fnBind(out, env);
     } else if (r == S_RET) { v_free(&C.ret); r = S_OK; }
     env_free(fenv);
+    fn_release(fi);
     return r;
 }
 static Value callValue(Node *c, Env *env) {
@@ -411,6 +463,91 @@ static char *callDup(const char *fn, const char *args) {   /* → malloc 한 JSO
     char *j = def->retTy ? json_of(res) : jb_strdup("0"); v_free(&res);
     return j;
 }
+/* ---- (0.10.2) JawHelper: C · 파이썬 파일을 .jb 처럼 실행 (jaw.setup · sendto · setUpJaw · sendJaw) ----
+ *   흐름 하나 = 스레드 하나 (run 과 같음 · 전역 잠금 아래) · C 는 JAW_MAIN 함수 · 파이썬은 파일 맨 위부터
+ *   sendJaw: 이 흐름은 여기서 끝나고 그 파일로 넘어감 (C 는 setjmp · longjmp · 파이썬은 예외) */
+int rt_foreign_kind(const char *p) {
+    size_t L = p ? strlen(p) : 0;
+    if (L > 3 && !strcmp(p + L - 3, ".py")) return 1;
+    if ((L > 2 && !strcmp(p + L - 2, ".c")) || (L > 4 && !strcmp(p + L - 4, ".cpp"))) return 2;
+    if (L > 3 && (!strcmp(p + L - 3, ".js") || !strcmp(p + L - 4, ".mjs"))) return 3;   /* (0.10.2) JS (QuickJS · js.c) */
+    return 0;
+}
+static const JdhLib *cflowLib(const char *path) {   /* jdh 가 정한 이름 (src_ + 경로의 영문 · 숫자 밖은 _) */
+    char *id = jb_fmt("src_%s", path); for (char *q = id + 4; *q; q++) if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') || (*q >= '0' && *q <= '9'))) *q = '_';
+    const JdhLib *r = NULL; for (int i = 0; i < JDH_NLIBS; i++) if (!strcmp(JDH_LIBS[i].id, id)) r = &JDH_LIBS[i];
+    free(id); return r;
+}
+#ifndef JB_WASM
+#include <setjmp.h>
+static __thread jmp_buf *CFLOW_J; static __thread const char *CFLOW_TO;
+#endif
+static int runForeign(const char *path) {
+    for (;;) {
+        const char *next = NULL;
+        if (rt_foreign_kind(path) == 1) next = py_flow(path);
+        else if (rt_foreign_kind(path) == 3) { extern const char *js_flow(const char *); next = js_flow(path); }
+        else {
+#ifdef JB_WASM
+            jb_fail(path, 0, "C 파일을 흐름으로 실행하는 것 (JAW_MAIN) 은 아직 EXE 에서만 됩니다");
+#else
+            const JdhLib *L = cflowLib(path);
+            if (!L || !L->main) jb_fail(path, 0, "C 파일 '%s' 을(를) 실행할 수 없습니다 — JAW_MAIN { } 이 있어야 하고, jdh run (· build) 으로 실행해야 EXE 에 컴파일되어 들어갑니다", path);
+            jmp_buf j; jmp_buf *sv = CFLOW_J; CFLOW_J = &j; const char *svc = EXT_CUR;
+            if (!setjmp(j)) { EXT_CUR = L->id; L->main(); } else next = CFLOW_TO;
+            CFLOW_J = sv; EXT_CUR = svc;
+#endif
+        }
+        if (!next) return S_OK;
+        rt_sys("→ sendJaw %s", next);
+        if (!rt_foreign_kind(next)) return rt_run_task_here(next);
+        path = next;
+    }
+}
+/* C · 파이썬이 준 경로 → 프로젝트 파일 (프로젝트 맨 위 기준 · .jb 는 검사 때 읽어 둔 것만) */
+static const char *flowPath(const char *raw, const char *what) {
+    char *n = path_resolve(raw ? raw : "", "");
+    if (!n || !proj_file(n)) { char sh[200]; snprintf(sh, sizeof sh, "%.180s", raw ? raw : ""); free(n); jb_fail("", 0, "%s: 프로젝트에 '%s' 파일이 없습니다", what, sh); }
+    const char *p = proj_file(n)->path; free(n);
+    if (!rt_foreign_kind(p)) {
+        size_t L = strlen(p); if (L < 3 || strcmp(p + L - 3, ".jb")) jb_fail("", 0, "%s: .jb · .py · .c · .cpp 파일만 실행할 수 있습니다 (%s)", what, p);
+        if (!task_by_path(p)) jb_fail("", 0, "%s(\"%s\"): 검사 때 찾지 못한 .jb 파일입니다 — 경로를 따옴표 안의 글자 상수로 적어야 실행 전에 검사됩니다", what, p);
+    }
+    return p;
+}
+void jdh_jaw_setup(const char *raw) {
+    const char *p = flowPath(raw, "setUpJaw");
+    if (rt_alive() >= 4096) jb_fail("", 0, "setUpJaw 으로 동시에 실행 중인 파일이 너무 많습니다");
+    rt_sys("⇉ setUpJaw %s", p); rt_setup_task(p);
+}
+void jdh_jaw_send(const char *raw) {
+    const char *p = flowPath(raw, "sendJaw");
+#ifndef JB_WASM
+    if (!CFLOW_J) jb_fail("", 0, "sendJaw 는 jaw.setup · sendto 로 실행한 C 파일 (JAW_MAIN) 의 흐름 안에서만 씁니다 — JB 가 부른 C 함수 안에서는 못 씀");
+    CFLOW_TO = p; longjmp(*CFLOW_J, 1);
+#else
+    (void)p; jb_fail("", 0, "sendJaw 는 아직 EXE 에서만 됩니다");
+#endif
+}
+void jdh_jaw_wait(double ms) { if (!(ms >= 0)) ms = 0; rt_sleep_ms(ms); }   /* 차례를 놓고 기다림 (jaw.wait 와 같음 · 집 변수는 놓을 때 · 받을 때 맞춤) */
+void *jdh_jaw_var(const char *name, int kind, int rows, int cols) {   /* kind: 1 int · 2 float · 3 bit · 4 matrix */
+    static const char *KN[] = {"", "int", "float", "bit", "matrix"};
+    int ty, r, c; void *p;
+    if (!HOUSE) jb_fail("", 0, "jawVar(\"%s\"): 변수 집이 없습니다 — JB 에서 jaw.setVarHouse(공유 버퍼); 를 먼저 씁니다", name ? name : "");
+    if (!name || !house_find(name, &ty, &r, &c, &p)) jb_fail("", 0, "jawVar(\"%s\"): 집에 그 변수가 없습니다 — JB 의 var house … call %s 이 먼저 실행되어야 합니다", name ? name : "", name ? name : "");
+    int want = ty == TY_INT ? 1 : ty == TY_FLOAT ? 2 : ty == TY_BIT ? 3 : 4;
+    if (kind && kind != want) jb_fail("", 0, "jawVar(\"%s\"): 집의 '%s' 은(는) %s 입니다 (%s 로 가져오려 함)", name, name, ty == TY_MATRIX ? "matrix" : KN[want], kind >= 1 && kind <= 4 ? KN[kind] : "?");
+    if (want == 4 && (rows || cols) && (rows != r || cols != c)) jb_fail("", 0, "jawVar(\"%s\"): 집의 '%s' 은(는) matrix[%d, %d] 입니다 (matrix[%d, %d] 로 가져오려 함)", name, name, r, c, rows, cols);
+    return p;
+}
+void *jdh_jaw_house(int bytes, int *n) {   /* 집이 없으면 만듦 (파이썬 · C 가 시작 파일일 때) · 있으면 그것 */
+    if (!HOUSE) {
+        if (!(bytes >= 1 && bytes <= 1073741824)) jb_fail("", 0, "jawHouse 의 크기는 1 ~ 1073741824 바이트입니다 (받은 값: %d)", bytes);
+        Value v = v_data_own(jb_calloc((size_t)bytes), (size_t)bytes); v.u.dt->shared = 1; HOUSE = v.u.dt;
+    }
+    if (n) *n = (int)HOUSE->n;
+    return HOUSE->b;
+}
 int jdh_call(const char *fn, const char *args, char *out, int n) {
     char *j = callDup(fn, args); if (!j) return -1;
     int L = (int)strlen(j); if (out && n > 0) { int k = L < n - 1 ? L : n - 1; memcpy(out, j, k); out[k] = 0; }
@@ -450,5 +587,120 @@ __attribute__((export_name("jbw_py_call"))) char *jbw_py_call(const char *fn, co
     return callRes(fn, j);
 }
 __attribute__((export_name("jbw_py_fail"))) char *jbw_py_fail(void) { PY_TRY = 0; callRestore(); return callErr(); }
+#endif
+/* ---- (0.10.2) JawHelper 의 jawCall — C · 파이썬이 엔진 명령을 바로 ("라이브러리.명령", JSON 인자) ----
+ *   "DisPlayer.setObjPos" · 별칭 ("dis.setObjPos" — jawUse("DisPlayer", "dis") 로 정한 것)
+ *   인자 형식 (JSON 글자에서): 따옴표 = string · true / false = bit · 점 · e 가 없는 숫자 = int · 있으면 float · 숫자 배열 = matrix[1, n] · 숫자 배열의 배열 = matrix[r, c] · 그 밖 = compound
+ *   명령 + 인자 형식마다 한 번만 검사 (JB 코드 조각) 하고 다시 씀 — 값을 돌려주는 명령이면 그 값을 JSON 으로 */
+typedef struct { const char *id, *al; } JUse;
+static JUse *JUSES; static int NJUSE;
+void jdh_jaw_use(const char *id, const char *alias) {
+    if (!id || !alias || !*id || !*alias) return;
+    for (int i = 0; i < NJUSE; i++) if (!strcmp(JUSES[i].al, alias)) { JUSES[i].id = jb_in(id); return; }
+    JUSES = jb_realloc(JUSES, sizeof(JUse) * (NJUSE + 1)); JUSES[NJUSE].id = jb_in(id); JUSES[NJUSE].al = jb_in(alias); NJUSE++;
+}
+typedef struct { const char *key; Module *m; int val, na; } Snip;
+static Snip *SNIPS; static int NSNIP;
+static const char *jsSkip(const char *p) {   /* 값 하나 건너뜀 */
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    if (*p == '"') { p++; while (*p && *p != '"') { if (*p == '\\' && p[1]) p++; p++; } return *p ? p + 1 : p; }
+    if (*p == '[' || *p == '{') { int d = 0; char q = 0; for (; *p; p++) { if (q) { if (*p == '\\' && p[1]) p++; else if (*p == '"') q = 0; continue; } if (*p == '"') q = 1; else if (*p == '[' || *p == '{') d++; else if (*p == ']' || *p == '}') { if (--d == 0) return p + 1; } } return p; }
+    while (*p && *p != ',' && *p != ']') p++; return p;
+}
+static void jsType(const char *a, const char *e, char *o, size_t on) {   /* 값 하나의 JB 형식 */
+    while (a < e && (*a == ' ' || *a == '\t' || *a == '\n' || *a == '\r')) a++;
+    if (*a == '"') { snprintf(o, on, "string"); return; }
+    if (*a == 't' || *a == 'f') { snprintf(o, on, "bit"); return; }
+    if (*a == '[') {   /* 숫자만 → 행렬 · 아니면 compound */
+        int rows = 0, cols = -1, cur = 0, depth = 0, nested = 0, ok = 1, any = 0;
+        for (const char *p = a; p < e && ok; p++) {
+            if (*p == '[') { depth++; if (depth == 2) { nested = 1; cur = 0; any = 0; } if (depth > 2) ok = 0; }
+            else if (*p == ']') { if (depth == 2) { cur += any; if (cols < 0) cols = cur; else if (cols != cur) ok = 0; rows++; } else if (depth == 1 && !nested) { cur += any; rows = 1; cols = cur; } depth--; }
+            else if (*p == ',') { if ((depth == 2) || (depth == 1 && !nested)) { cur += any; any = 0; } }
+            else if (*p == '-' || *p == '.' || (*p >= '0' && *p <= '9') || *p == 'e' || *p == 'E' || *p == '+') any = 1;
+            else if (*p != ' ' && *p != '\t' && *p != '\n' && *p != '\r') ok = 0;
+        }
+        if (ok && rows > 0 && cols > 0) snprintf(o, on, "matrix[%d, %d]", rows, cols); else snprintf(o, on, "compound");
+        return;
+    }
+    for (const char *p = a; p < e; p++) if (*p == '.' || *p == 'e' || *p == 'E') { snprintf(o, on, "float"); return; }
+    snprintf(o, on, "int");
+}
+static Snip *snipOf(const char *cmd, const char *args) {
+    const char *dot = strchr(cmd, '.');
+    if (!dot || dot == cmd) jb_fail("", 0, "jawCall(\"%s\"): \"라이브러리.명령\" 꼴로 적습니다 (예: \"DisPlayer.setObjPos\")", cmd);
+    char lib[128]; snprintf(lib, sizeof lib, "%.*s", (int)(dot - cmd), cmd);
+    const char *id = lib; for (int i = 0; i < NJUSE; i++) if (!strcmp(JUSES[i].al, lib)) id = JUSES[i].id;
+    char *tys = jb_strdup(""), *decl = jb_strdup(""), *call = jb_strdup(""); int na = 0;
+    const char *p = args; while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    if (*p == '[') { p++;
+        for (;;) { while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++; if (!*p || *p == ']') break;
+            const char *e = jsSkip(p); char ty[48]; jsType(p, e, ty, sizeof ty);
+            char *t2 = jb_fmt("%s%s;", tys, ty); free(tys); tys = t2;
+            t2 = jb_fmt("%svar %s call __a%d;\n", decl, ty, na); free(decl); decl = t2;
+            t2 = jb_fmt("%s%s__a%d", call, na ? ", " : "", na); free(call); call = t2; na++;
+            p = e; while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++; if (*p == ',') p++; }
+    }
+    char *key = jb_fmt("%s|%s(%s)", id, dot + 1, tys); free(tys);
+    for (int i = 0; i < NSNIP; i++) if (!strcmp(SNIPS[i].key, key)) { free(key); free(decl); free(call); return &SNIPS[i]; }
+    Module *m = NULL; int val = 1;
+    {   /* 값을 돌려주는 명령인지 먼저 (안 되면 문장으로) */
+        char *src = jb_fmt("Use %s call __L;\n%srun{ var compound call __jr = [__L.%s(%s)]; }\n", id, decl, dot + 1, call);
+#ifndef JB_WASM
+        jmp_buf jb; jmp_buf *prev = JB_CATCH; JB_CATCH = &jb;
+        if (!setjmp(jb)) m = jb_snippet(src);
+        JB_CATCH = prev;
+#endif
+        free(src);
+    }
+    if (!m) { val = 0; char *src = jb_fmt("Use %s call __L;\n%srun{ __L.%s(%s); }\n", id, decl, dot + 1, call); m = jb_snippet(src); free(src); }
+    free(decl); free(call);
+    SNIPS = jb_realloc(SNIPS, sizeof(Snip) * (NSNIP + 1)); SNIPS[NSNIP] = (Snip){key, m, val, na}; return &SNIPS[NSNIP++];
+}
+static Value jsToTy(Value v, int ty) {   /* JSON 값 → 그 칸의 형식 (행렬은 리스트에서) */
+    if (ty != TY_MATRIX || v.k != V_LIST) return v;
+    List *L = v.u.l; int r = L->n, c = 1, nested = r && L->items[0].k == V_LIST;
+    if (nested) c = L->items[0].u.l->n; else { c = r; r = 1; }
+    Value m = v_mat(r, c);
+    for (int i = 0; i < r; i++) for (int j = 0; j < c; j++) {
+        Value x = nested ? (L->items[i].k == V_LIST && j < L->items[i].u.l->n ? L->items[i].u.l->items[j] : v_num(0)) : L->items[j];
+        m.u.m->d[i * c + j] = x.k == V_NUM ? x.u.n : 0;
+    }
+    v_free(&v); return m;
+}
+char *rt_jaw_call(const char *cmd, const char *args) {   /* → JSON (값) 또는 NULL (문장) · 오류는 jb_fail */
+    Snip *s = snipOf(cmd ? cmd : "", args && *args ? args : "[]");
+    Env *env = env_new(NULL); rt_module_vars(s->m, env);
+    if (s->na) {
+        Value a; if (json_parse(args, &a) <= 0 || a.k != V_LIST) jb_fail("", 0, "jawCall(\"%s\"): 인자는 JSON 배열입니다 (받은 것: %.60s)", cmd, args);
+        for (int i = 0; i < s->na && i < a.u.l->n; i++) {
+            char nm[16]; snprintf(nm, sizeof nm, "__a%d", i); Slot *sl = env_get(env, jb_in(nm)); if (!sl) continue;
+            Value x = jsToTy(v_copy(a.u.l->items[i]), sl->ty);
+            if (sl->ty == TY_BIT && x.k == V_NUM) x.u.n = x.u.n != 0;
+            v_free(&sl->v); sl->v = x;
+        }
+        v_free(&a);
+    }
+    Node *run = NULL; for (int i = 0; i < s->m->ast.n; i++) if (s->m->ast.v[i]->k == N_RUN) run = s->m->ast.v[i];
+    Env *renv = env_new(env); renv->tk = NULL;
+    const char *svExt = EXT_CUR; seq(&run->body, 0, renv); EXT_CUR = svExt;
+    char *out = NULL;
+    if (s->val) { Slot *r = env_get(renv, jb_in("__jr")); if (r && r->v.k == V_LIST && r->v.u.l->n) out = json_of(r->v.u.l->items[0]); }
+    env_free(renv); env_free(env);
+    return out;
+}
+int jdh_jaw_cmd(const char *cmd, const char *args, char *out, int n) {   /* C: 오류는 게임 오류 · 돌려준 값 (JSON) 을 out 에 · 길이 (없으면 0) */
+    char *j = rt_jaw_call(cmd, args); int L = j ? (int)strlen(j) : 0;
+    if (out && n > 0) { snprintf(out, (size_t)n, "%s", j ? j : ""); }
+    free(j); return L;
+}
+#ifndef JB_WASM
+char *jdh__jawcall_safe(const char *cmd, const char *args) {   /* 파이썬: 오류를 "e…" 로 */
+    callSave(); jmp_buf jb; jmp_buf *prev = JB_CATCH; JB_CATCH = &jb;
+    if (setjmp(jb)) { JB_CATCH = prev; callRestore(); return callErr(); }
+    char *j = rt_jaw_call(cmd, args); JB_CATCH = prev;
+    if (!j) return jb_strdup("n");
+    char *r = jb_fmt("j%s", j); free(j); return r;
+}
 #endif
 

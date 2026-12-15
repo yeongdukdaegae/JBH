@@ -454,7 +454,7 @@ static char *wideToUtf8(const wchar_t *src, DWORD *n) {
 static wchar_t *editText(void) { int L = GetWindowTextLengthW(hEdit); wchar_t *w = malloc((L + 1) * sizeof(wchar_t)); GetWindowTextW(hEdit, w, L + 1); return w; }
 
 /* ================= 색칠 (주석 · 문자열 · 키워드 · 형식 · 숫자) ================= */
-static const wchar_t *KW[] = {L"Use", L"use", L"Lib", L"call", L"var", L"public", L"if", L"else", L"loop", L"while", L"run", L"func", L"true", L"false", L"as", L"obj", L"cam", L"spk", L"to", L"for", L"parent", L"id", L"Type", NULL};
+static const wchar_t *KW[] = {L"Use", L"use", L"Lib", L"call", L"var", L"public", L"private", L"if", L"else", L"loop", L"while", L"run", L"func", L"true", L"false", L"as", L"obj", L"cam", L"spk", L"to", L"for", L"parent", L"id", L"Type", NULL};
 static const wchar_t *TY[] = {L"int", L"float", L"double", L"string", L"bit", L"matrix", L"list", L"compound", L"data", NULL};
 enum { C_TEXT, C_KW, C_TYPE, C_STR, C_NUM, C_COM, C_N };
 /* 웹 판 #hl 의 색: 키워드 분홍 (굵게) · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석 흐린 보라 (기울임) */
@@ -2243,6 +2243,14 @@ static void iconFile(HDC dc, int x, int y, int sz, const wchar_t *p) {
     }
 }
 static HTREEITEM DROPHI;   /* 끌어 놓을 곳 (강조) */
+/* (0.10.2) 플러그인 표시: 트리 항목 색 · 글자 (uTreeMark) · 상태 줄 칸 (uStatusSlot) */
+typedef struct { wchar_t *path; COLORREF col; wchar_t badge[8]; } TMark;
+static TMark *TMK; static int NTMK; static wchar_t PLSLOT[160];
+static int tmarkOf(const wchar_t *p, int dir) {
+    if (!p || !NTMK) return -1; size_t L = wcslen(p);
+    for (int i = 0; i < NTMK; i++) { if (!_wcsicmp(TMK[i].path, p)) return i; if (dir && !_wcsnicmp(TMK[i].path, p, L) && TMK[i].path[L] == L'\\') return i; }
+    return -1;
+}
 static LRESULT treeDraw(NMTVCUSTOMDRAW *cd) {
     HDC dc = cd->nmcd.hdc; RECT rc = cd->nmcd.rc; HTREEITEM it = (HTREEITEM)cd->nmcd.dwItemSpec; int k = (int)cd->nmcd.lItemlParam;
     if (rc.bottom <= rc.top) return CDRF_SKIPDEFAULT;
@@ -2270,7 +2278,9 @@ static LRESULT treeDraw(NMTVCUSTOMDRAW *cd) {
     if (isDir) iconFolder(dc, ix, iy, ic, open);
     else iconFile(dc, ix, iy, ic, k >= 0 && k < NTP ? TPATHS[k] : txt);
     int tx = ix + ic + SC(6);
-    textAt(dc, hFontUI, k < 0 ? TH.dim : TH.text, tx, rc.top, rc.right - tx - SC(4), rc.bottom - rc.top, txt, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+    int mk = k >= 0 && k < NTP ? tmarkOf(TPATHS[k], isDir) : -1, bw = 0;
+    if (mk >= 0 && TMK[mk].badge[0] && !isDir) { bw = textW(dc, hFontUI, TMK[mk].badge) + SC(10); textAt(dc, hFontUI, TMK[mk].col, rc.right - bw, rc.top, bw - SC(6), rc.bottom - rc.top, TMK[mk].badge, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX); }
+    textAt(dc, hFontUI, mk >= 0 ? TMK[mk].col : k < 0 ? TH.dim : TH.text, tx, rc.top, rc.right - tx - SC(4) - bw, rc.bottom - rc.top, txt, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     return CDRF_SKIPDEFAULT;
 }
 /* ---- 탐색기 마우스: 누름 = 열기 · 폴더는 펼치기/접기 · 누른 채 움직이거나 길게 누르면 (0.45초) 끌어서 옮김 · 코드 칸에 놓으면 경로 (0.9.6) ---- */
@@ -2409,6 +2419,7 @@ static LRESULT CALLBACK PathProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             wchar_t lc[48]; _snwprintf(lc, 48, T(S_LNCOL), ln + 1, col + 1); lc[47] = 0; _snwprintf(right, 96, L"%ls     UTF-8     LF", lc); right[95] = 0; }
         int rw = textW(dc, hFontUI, right);
         textAt(dc, hFontUI, TH.dim, W - SC(14) - rw, 0, rw, H, right, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        if (PLSLOT[0]) { int sw = textW(dc, hFontUI, PLSLOT); rw += sw + SC(24); textAt(dc, hFontUI, TH.text, W - SC(14) - rw, 0, sw, H, PLSLOT, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX); }   /* (0.10.2) 플러그인 칸 */
         if (STATUS[0] && W - SC(40) - rw > x) textAt(dc, hFontUI, TH.dim, x, 0, W - SC(40) - rw - x, H, STATUS, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         EndPaint(h, &ps); return 0;
     }
@@ -4316,6 +4327,11 @@ static void plBundled(void) {
             CreateDirectoryW(ds.dir, NULL);
             if (jbpExtract((const uint8_t *)z, n, jbpPutWin, &ds, err, sizeof err)) { plDelTree(ds.dir); RemoveDirectoryW(ds.dir); }
             else if (!have) { wchar_t wn[128], wv[32]; MultiByteToWideChar(CP_UTF8, 0, in.name, -1, wn, 128); wn[127] = 0; MultiByteToWideChar(CP_UTF8, 0, in.version, -1, wv, 32); wv[31] = 0; logLine(T(S_PL_BUNDLED), wn, wv); }
+            if (put && !have && !seen && !strcmp(in.id, "git") && dirExists(ds.dir)) {   /* (0.10.2) Git 은 처음 넣을 때 켬 (켜진 목록에 폴더 이름) */
+                wchar_t lp2[MAX_PATH]; plListPath(lp2); DWORD ln2 = 0; char *l2 = lp2[0] ? readFileA(lp2, &ln2) : NULL;
+                if (lp2[0] && !plInList(l2, L"git")) { size_t L2 = l2 ? strlen(l2) : 0; char *nb = malloc(L2 + 8); if (nb) { memcpy(nb, l2 ? l2 : "", L2); if (L2 && nb[L2 - 1] != '\n') nb[L2++] = '\n'; memcpy(nb + L2, "git\n", 4); writeFileA(lp2, nb, (DWORD)(L2 + 4)); free(nb); } }
+                free(l2);
+            }
         }
         if (!seen || old != crc) changed = 1;
         if (on < (int)sizeof out - 100) on += snprintf(out + on, sizeof out - on, "%s %08x\n", in.id, crc);
@@ -4604,8 +4620,8 @@ static char *uClipGetW(void) {
 static int cvKeyFirst(MSG *m) {   /* 누른 cv 창 (포커스) 에 Ctrl · Alt + 글자 · 숫자 → 플러그인 · JDH_EAT 면 Dev. 는 처리하지 않음 */
     if (m->message != WM_KEYDOWN && m->message != WM_SYSKEYDOWN) return 0; int i = cvFind(m->hwnd); if (i < 0) return 0;
     if (GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0) return 0;
-    WPARAM k = m->wParam; if (!((k >= 'A' && k <= 'Z') || (k >= '0' && k <= '9'))) return 0;
-    JdhInput in; ZeroMemory(&in, sizeof in); in.kind = JDH_IN_KEY; in.key = (unsigned)k; in.mods = cvMods(); int r = cvSendW(i, &in);
+    WPARAM k = m->wParam; if (!((k >= 'A' && k <= 'Z') || (k >= '0' && k <= '9') || k == VK_RETURN)) return 0;   /* (0.10.2) + Enter (Ctrl+Enter = 커밋 등) */
+    JdhInput in; ZeroMemory(&in, sizeof in); in.kind = JDH_IN_KEY; in.key = k == VK_RETURN ? JDH_K_ENTER : (unsigned)k; in.mods = cvMods(); int r = cvSendW(i, &in);
     if (r & 1) InvalidateRect(CVW[i].h, NULL, FALSE); return (r & JDH_EAT) != 0;
 }
 static void uPickFileW(int save, const char *title, const char *pat, JdhAskFn fn, void *ud) {
@@ -4652,6 +4668,22 @@ static int uSpawnW(const char *const *argv, const char *cwd, JdhSpawnFn fn, void
 }
 static void uSpawnKillW(int id) { if (id >= 1 && id <= 16 && WSP[id - 1].used && WSP[id - 1].job) TerminateJobObject(WSP[id - 1].job, (UINT)-2); }
 static const char *uJdhPathW(void) { static char u[MAX_PATH * 3]; wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH, L"%ls\\jdh.exe", BINDIR); p[MAX_PATH - 1] = 0; if (!fileExists(p)) return ""; WideCharToMultiByte(CP_UTF8, 0, p, -1, u, (int)sizeof u, NULL, NULL); return u; }
+/* (0.10.2) uTreeMark · uStatusSlot · uOpenProject */
+static void uTreeMarkW(const char *rel, JdhColor c, const char *badge) {
+    if (!rel) { for (int i = 0; i < NTMK; i++) free(TMK[i].path); NTMK = 0; if (hTree) InvalidateRect(hTree, NULL, FALSE); return; }
+    wchar_t *wr = u8w(rel); for (wchar_t *q = wr; *q; q++) if (*q == L'/') *q = L'\\';
+    wchar_t full[MAX_PATH * 2]; if (wr[0] && wr[1] == L':') _snwprintf(full, MAX_PATH * 2, L"%ls", wr); else _snwprintf(full, MAX_PATH * 2, L"%ls\\%ls", PROJ, wr); full[MAX_PATH * 2 - 1] = 0; free(wr);
+    size_t L = wcslen(full); while (L > 3 && full[L - 1] == L'\\') full[--L] = 0;
+    int k = -1; for (int i = 0; i < NTMK; i++) if (!_wcsicmp(TMK[i].path, full)) k = i;
+    if (c == JDH_NOCOLOR) { if (k >= 0) { free(TMK[k].path); TMK[k] = TMK[--NTMK]; } }
+    else {
+        if (k < 0) { TMK = realloc(TMK, sizeof(TMark) * (NTMK + 1)); k = NTMK++; TMK[k].path = _wcsdup(full); }
+        TMK[k].col = (COLORREF)c; wchar_t *wb = u8w(badge ? badge : ""); wcsncpy(TMK[k].badge, wb, 7); TMK[k].badge[7] = 0; free(wb);
+    }
+    if (hTree) InvalidateRect(hTree, NULL, FALSE);
+}
+static void uStatusSlotW(const char *t) { wchar_t *w = u8w(t ? t : ""); wcsncpy(PLSLOT, w, 159); PLSLOT[159] = 0; free(w); if (hPath) InvalidateRect(hPath, NULL, FALSE); }
+static int uOpenProjectW(const char *dir) { if (!dir || !*dir) return 0; wchar_t *w = u8w(dir); for (wchar_t *q = w; *q; q++) if (*q == L'/') *q = L'\\'; DWORD a = GetFileAttributesW(w); int ok = a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) && openProject(w); free(w); return ok; }
 static const char *uConfigDirW(void) { static char u[MAX_PATH * 3]; wchar_t a[MAX_PATH], p[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); if (!n || n >= MAX_PATH - 8) return ""; _snwprintf(p, MAX_PATH, L"%ls\\JDH", a); p[MAX_PATH - 1] = 0; CreateDirectoryW(p, NULL); WideCharToMultiByte(CP_UTF8, 0, p, -1, u, (int)sizeof u, NULL, NULL); return u; }
 static void plLoadAll(void) {
     plApplyNew();
@@ -4675,7 +4707,7 @@ static void plLoadAll(void) {
     HOST.uOption = uOptionW; HOST.uOptGet = uOptGetW; HOST.uSetting = uSettingW; HOST.uRunEnv = uRunEnvW; HOST.uTheme = uThemeW; HOST.uPlugin = uPluginW; HOST.uSym = uSymW;
     HOST.cvPanel = cvPanelW; HOST.cvSide = cvSideW; HOST.cvTab = cvTabW; HOST.cvShow = cvShowW; HOST.cvRedraw = cvRedrawW;
     HOST.cvFill = cvFillW; HOST.cvFrame = cvFrameW; HOST.cvLine = cvLineW; HOST.cvText = cvTextDraw; HOST.cvTextW = cvTextW_; HOST.cvLineH = cvLineHW;
-    HOST.cvPoly = cvPolyW; HOST.cvRound = cvRoundW; HOST.cvEllipse = cvEllipseW; HOST.cvAlpha = cvAlphaW; HOST.cvLineT = cvLineTW; HOST.cvClip = cvClipW; HOST.cvImage = cvImageW; HOST.cvScale = cvScaleW; HOST.uSpawn = uSpawnW; HOST.uSpawnKill = uSpawnKillW; HOST.uJdhPath = uJdhPathW; HOST.uConfigDir = uConfigDirW; HOST.cvNative = cvNativeW; HOST.cvMax = cvMaxW; HOST.cvShown = cvShownW; HOST.cvFont = cvFontW;
+    HOST.cvPoly = cvPolyW; HOST.cvRound = cvRoundW; HOST.cvEllipse = cvEllipseW; HOST.cvAlpha = cvAlphaW; HOST.cvLineT = cvLineTW; HOST.cvClip = cvClipW; HOST.cvImage = cvImageW; HOST.cvScale = cvScaleW; HOST.uSpawn = uSpawnW; HOST.uSpawnKill = uSpawnKillW; HOST.uJdhPath = uJdhPathW; HOST.uTreeMark = uTreeMarkW; HOST.uStatusSlot = uStatusSlotW; HOST.uOpenProject = uOpenProjectW; HOST.uConfigDir = uConfigDirW; HOST.cvNative = cvNativeW; HOST.cvMax = cvMaxW; HOST.cvShown = cvShownW; HOST.cvFont = cvFontW;
     HOST.uTimer = uTimerW; HOST.uTimerStop = uTimerStopW; HOST.uMenu = uMenuW; HOST.uAsk = uAskW; HOST.uClipGet = uClipGetW; HOST.uClipSet = uClipSetW; HOST.uPickFile = uPickFileW;
     HOST.below = phBelow; HOST.belowOn = phBelowOn;   /* 폴더 아래 창 (0.9.7a) */   /* 언어 파일 (0.9.5) */   /* 표시 설정 · 사이드바 전체화면 (0.9.3c) */
     plPrevFilter = SetUnhandledExceptionFilter(plCrashFilter);   /* (0.10.1) 플러그인이 멈추게 하면 다음에 열 때 끔 */
@@ -5681,6 +5713,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SIZE: layout(); return 0;
     case WM_ACTIVATE: {   /* (0.10.2) 알트탭으로 나갔다 오면 포커스가 창 자체로 가서 편집기 커서 · 선택이 사라진 것처럼 보이고 다음 클릭에 풀림 → 떠날 때 포커스를 기억했다가 돌아오면 그대로 (선택 · 커서 위치 유지) */
         static HWND focSave;
+        if (LOWORD(wp) != WA_INACTIVE && !HIWORD(wp)) { static DWORD lastF; DWORD nw = GetTickCount(); if (nw - lastF > 1500) { lastF = nw; plFire(JDH_EV_FOCUS, L""); } }   /* (0.10.2) 돌아옴 (1.5초에 한 번까지) */
         if (LOWORD(wp) == WA_INACTIVE) { acClose(); HWND f = GetFocus(); if (f && IsChild(h, f)) focSave = f; }
         else if (!HIWORD(wp) && focSave && IsWindow(focSave) && IsWindowVisible(focSave) && IsChild(h, focSave)) { SetFocus(focSave); return 0; }
         break;

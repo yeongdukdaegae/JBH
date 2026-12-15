@@ -54,7 +54,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         else if ((sp = spec(BUILTINS, c->name))) SETSPEC(sp, M_JAW);
         else E(c, "함수 '%s' 을(를) 찾을 수 없습니다", c->name);
     } else {
-        Info *li = listOf(c->lib, sc, ns);
+        Info *li = listOf(c->lib, sc, ns); if (li && strcmp(c->name, "find")) capRO(c, li);   /* (0.10.1) 값으로 붙잡은 리스트는 add · insert · remove · clear 못 함 */
         if (li) {
             if (!strcmp(c->name, "find")) E(c, "%s.find(값) 은(는) 번호를 돌려주는 값이라 식 안에서 씁니다 (예: var int call k = %s.find(3);)", c->lib, c->lib);
             const char *ps = !strcmp(c->name, "add") ? "v" : !strcmp(c->name, "insert") ? "iv" : !strcmp(c->name, "remove") ? "i" : !strcmp(c->name, "clear") ? "" : NULL;
@@ -254,6 +254,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         } else if (ext_find(al)) {
             const JdhLib *xl = ext_find(al); const JdhCmd *xc = NULL;
             for (int q = 0; q < xl->ncmds; q++) if (!strcmp(xl->cmds[q].name, c->name)) xc = &xl->cmds[q];
+            if (!xc && !strncmp(xl->id, "js:", 3)) E(c, "%s 에 맨 위 단계의 function %s(...) 이(가) 없습니다 (이름이 _ 로 시작하면 부를 수 없음)", xl->id + 3, c->name);
             if (!xc && !strncmp(xl->id, "py:", 3)) E(c, "%s 에 맨 위 단계의 def %s(...) 이(가) 없습니다 (이름이 _ 로 시작하면 부를 수 없음)", xl->id + 3, c->name);
             if (!xc) E(c, "라이브러리 '%s' 에 '%s' 명령어가 없습니다", xl->id, c->name);
             np = xc->np; for (int i = 0; i < np; i++) params[i] = ext_ty(xc->p[i].t);
@@ -276,6 +277,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
 argCheck:;
     int T_ = c->target;
 #define IS(mod, nm) (T_ == (mod) && !strcmp(c->name, nm))
+    if (IS(M_JAW, "setVarHouse") && c->args.n == 1) { int t = ex(c->args.v[0], sc, ns); if (t != TY_ANY && t != TY_DATA) E(c->args.v[0], "setVarHouse 에는 공유 버퍼 (var data call 이름 = jaw.share(바이트 수);) 를 넣습니다 — 받은 형식: %s", tyTxt(t, c->args.v[0])); }
     if (IS(M_JAW, "extends") && !c->extOk) E(c, "jaw.extends(\"부모.jb\"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다");
     if (IS(M_JAW, "return") && c->args.n == 1) {
         if (!curFn) E(c, "returnVal(값) 은 값을 돌려주는 함수(func 형식 이름(...) { }) 안에서만 씁니다");

@@ -132,6 +132,7 @@ static void dRange(Node *c, Env *env, size_t n, size_t *s, size_t *e) {
     if (a < 0) a = 0; if (a > (double)n) a = (double)n; if (b > (double)n) b = (double)n; if (b < a) b = a;
     *s = (size_t)a; *e = (size_t)b;
 }
+static Data *HOUSE;   /* (0.10.2) 변수 집 (아래 house_*) */
 #ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 /* ---------- 차례 (FIFO) ---------- */
 static pthread_mutex_t Gm = PTHREAD_MUTEX_INITIALIZER;
@@ -165,7 +166,9 @@ static GW *vcPick(void) {   /* Gm 잡은 채 · 기다리는 것 중 하나를 �
 }
 void rt_vcore_set(int k) { myG = k; }   /* run setVirtualCore(k) · -2 = 엔진 스레드 */
 double RT_FLR[8];   /* JDH_FRAMELOG: 0 입력 · 1 물리 틱 · 2 run 기다림 (settle) · 3 GIL 기다림 · 4 잠 · 5 잠 넘침 최대 */
-void gil_lock(void) {
+static void gil_lock_(void);
+void gil_lock(void) { gil_lock_(); if (HOUSE) house_load(); }   /* (0.10.2) 차례를 받으면 집 변수를 버퍼에서 다시 읽음 (다른 흐름 · C · 파이썬이 고쳤을 수 있음) */
+static void gil_lock_(void) {
     pthread_mutex_lock(&Gm);
     if (!gOwned && !qh) { gOwned = 1; pthread_mutex_unlock(&Gm); C.sliceT = myT0 = rt_mono(); return; }
     if (!myW.init) { pthread_cond_init(&myW.c, NULL); myW.init = 1; }
@@ -178,6 +181,7 @@ void gil_lock(void) {
     C.sliceT = myT0 = rt_mono();
 }
 void gil_unlock(void) {
+    if (HOUSE) house_flush();   /* (0.10.2) 차례를 놓기 전에 고친 집 변수를 버퍼에 씀 */
     pthread_mutex_lock(&Gm);
     vcCharge();
     if (qh) { GW *w; if (VC_N) w = vcPick(); else { w = qh; qh = w->next; if (!qh) qt = NULL; } gWaiting--; w->go = 1; pthread_cond_signal(&w->c); }
@@ -283,10 +287,47 @@ void rt_sleep_ms(double ms) {
 }
 
 #endif
+/* ---------- (0.10.2) 변수 집 — jaw.setVarHouse 의 공유 버퍼 안에 사는 변수 (var house)
+ *   JB 쪽은 보통 칸 (Slot.v) 을 그대로 쓰고, C · 파이썬을 부르기 전 · 뒤와 차례 (GIL) 가 바뀔 때 버퍼와 맞춤 (house_flush · house_load)
+ *   버퍼 자리: int = 4바이트 정수 · float = 8바이트 실수 · bit = 1바이트 · matrix[r, c] = 실수 r×c 개 (행 순서) — 8바이트 맞춤 */
+typedef struct { const char *name; int ty, r, c, off; } HVar;
+typedef struct { Slot *s; int v; double *sh; } HReg;   /* sh = 마지막으로 맞춘 값 (바뀐 칸만 버퍼에 씀) */
+static HVar *HV; static int NHV, HTOP; static HReg *HR; static int NHR, HRCAP;
+static int hvN(const HVar *h) { return h->ty == TY_MATRIX ? h->r * h->c : 1; }
+static double hvGet(const HVar *h, int i) {
+    unsigned char *p = HOUSE->b + h->off;
+    if (h->ty == TY_INT) { int32_t x; memcpy(&x, p, 4); return x; }
+    if (h->ty == TY_BIT) return p[0] != 0;
+    double x; memcpy(&x, p + 8 * i, 8); return x;
+}
+static void hvPut(const HVar *h, int i, double x) {
+    unsigned char *p = HOUSE->b + h->off;
+    if (h->ty == TY_INT) { int32_t y = (int32_t)(x != x ? 0 : x > 2147483647.0 ? 2147483647 : x < -2147483648.0 ? (-2147483647 - 1) : (int64_t)x); memcpy(p, &y, 4); }
+    else if (h->ty == TY_BIT) p[0] = x != 0 && x == x;
+    else memcpy(p + 8 * i, &x, 8);
+}
+static double slotNum(Slot *s, int i) { return s->v.k == V_MAT ? s->v.u.m->d[i] : s->v.k == V_NUM ? s->v.u.n : 0; }
+static void slotSetNum(Slot *s, int i, double x) { if (s->v.k == V_MAT) s->v.u.m->d[i] = x; else s->v.u.n = x; }
+void house_flush(void) {
+    for (int k = 0; k < NHR; k++) { HReg *r = &HR[k]; if (!r->s) continue; HVar *h = &HV[r->v]; int n = hvN(h);
+        if (r->s->v.k == V_MAT && r->s->v.u.m->r * r->s->v.u.m->c != n) continue;
+        for (int i = 0; i < n; i++) { double x = slotNum(r->s, i); if (memcmp(&x, &r->sh[i], 8)) { hvPut(h, i, x); r->sh[i] = hvGet(h, i); } } }
+}
+void house_load(void) {
+    for (int k = 0; k < NHR; k++) { HReg *r = &HR[k]; if (!r->s) continue; HVar *h = &HV[r->v]; int n = hvN(h);
+        if (r->s->v.k == V_MAT && r->s->v.u.m->r * r->s->v.u.m->c != n) continue;
+        for (int i = 0; i < n; i++) { double x = hvGet(h, i); r->sh[i] = x; slotSetNum(r->s, i, x); } }
+}
+int house_find(const char *name, int *ty, int *r, int *c, void **p) {
+    for (int i = 0; i < NHV; i++) if (!strcmp(HV[i].name, name)) { if (ty) *ty = HV[i].ty; if (r) *r = HV[i].r; if (c) *c = HV[i].c; if (p) *p = HOUSE->b + HV[i].off; return 1; }
+    return 0;
+}
+static void houseUnreg(Slot *s) { int k = s->house - 1; if (k >= 0 && k < NHR && HR[k].s == s) { house_flush();  HR[k].s = NULL; free(HR[k].sh); HR[k].sh = NULL; house_load(); } s->house = 0; }   /* 놓기 전에 고친 값을 쓰고, 같은 이름의 다른 칸을 새 값으로 */
 /* ---------- 환경 ---------- */
 static unsigned long ENV_ID;
 Env *env_new(Env *p) { Env *e = jb_calloc(sizeof(Env)); e->p = p; e->tk = p ? p->tk : NULL; e->id = ++ENV_ID; return e; }
-static void env_free(Env *e) { for (int i = 0; i < e->n; i++) v_free(&e->s[i]->v); for (int i = 0; i < e->nalloc; i++) free(e->s[i]); free(e->s); free(e->runEnvs); free(e); }
+static void env_free(Env *e) {
+    for (int i = 0; i < e->n; i++) { if (e->s[i]->house) houseUnreg(e->s[i]); if (e->s[i]->pins > 0) { e->s[i]->orphan = 1; if (i < e->nalloc) e->s[i] = NULL; continue; } v_free(&e->s[i]->v); }   /* (0.10.1) ref 로 붙잡힌 칸은 클로저에 넘김 (환경만 놓음) */ for (int i = 0; i < e->nalloc; i++) free(e->s[i]); free(e->s); free(e->runEnvs); free(e); }
 /* 환경 풀 (0.10.0b · 함수 부르기 · var 가 있는 블록) — 부를 때마다 calloc · free 하던 Env · Slot 을 스레드 (run) 마다 모아 두고 다시 씀
  *   다시 쓸 때 새 id 를 받으므로 변수 자리 캐시 (cId) 는 예전 환경과 섞이지 않음 · 값은 돌려줄 때 모두 놓음 */
 static __thread Env *EPOOL; static __thread int EPOOL_N;
@@ -300,7 +341,7 @@ static Env *env_take(Env *p) {
 }
 static void env_give(Env *e) {
     if (EPOOL_N >= 256 || e->cap > 64) { env_free(e); return; }
-    for (int i = 0; i < e->n; i++) v_free(&e->s[i]->v);
+    for (int i = 0; i < e->n; i++) { if (e->s[i]->house) houseUnreg(e->s[i]); if (e->s[i]->pins > 0) { e->s[i]->orphan = 1; e->s[i] = jb_calloc(sizeof(Slot)); continue; } v_free(&e->s[i]->v); }   /* (0.10.1) ref 로 붙잡힌 칸은 클로저에 넘기고 새 칸으로 (다시 쓸 때 클로저의 값을 덮지 않게) */
     e->n = 0; e->p = EPOOL; EPOOL = e; EPOOL_N++;
 }
 Slot *env_get(Env *e, const char *n) {

@@ -37,7 +37,33 @@ char *evs(Node *e, Env *env) {
 static Env *envRoot(Env *e) { while (e->p) e = e->p; return e; }
 static Value callValue(Node *c, Env *env);
 /* (0.10.1) 함수 값: 라이브러리 함수는 그 라이브러리 변수 위 · .jb 의 함수는 값을 만든 자리의 파일 (오브젝트) 변수 위 (직접 부른 것과 같음) */
-static Env *fnEnv(const FnRef *R, Env *caller) { return R->mod->isLib ? lib_env(R->mod->name) : R->env ? (Env *)R->env : envRoot(caller); }
+static Env *fnEnv(const FnRef *R, Env *caller) { return R->rc > 0 ? (Env *)R->env : R->mod->isLib ? lib_env(R->mod->name) : R->env ? (Env *)R->env : envRoot(caller); }   /* 클로저 = 붙잡은 칸 (그 위 = 파일 · 라이브러리) */
+/* (0.10.1) 클로저 만들기: 붙잡은 칸 = 새 환경 (위 = 파일 · 라이브러리) · 값 복사는 제 칸 · ref 는 바깥 칸을 그대로 (그 환경을 붙잡아 둠) */
+static Slot *slotWhere(Env *e, const char *n, Env **owner) { for (; e; e = e->p) for (int i = e->n - 1; i >= 0; i--) if (e->s[i]->name == n) { *owner = e; return e->s[i]; } return NULL; }
+static void cloFree(FnRef *r);
+static Value cloMake(Node *e, Env *env) {
+    JB_CLO_FREE = cloFree;
+    Node *f = e->tdef; Env *base = e->tmod->isLib ? lib_env(e->tmod->name) : envRoot(env);
+    Env *ce = env_new(base); ce->tk = NULL;
+    for (int i = 0; i < f->ncap; i++) if (!f->capRef[i]) {
+        Env *ow; Slot *s = slotWhere(env, f->capN[i], &ow); if (!s) RT(e, "익명 함수가 붙잡을 바깥 변수 '%s' 를 찾지 못했습니다", f->capN[i]);
+        env_def(ce, f->capN[i], s->ty, s->dims, v_copy(s->v));
+    }
+    int np = 0; void **pins = NULL;
+    for (int i = 0; i < f->ncap; i++) if (f->capRef[i]) {
+        Env *ow; Slot *s = slotWhere(env, f->capN[i], &ow); if (!s) RT(e, "익명 함수가 ref 로 붙잡을 바깥 변수 '%s' 를 찾지 못했습니다", f->capN[i]);
+        if (ce->n == ce->cap) { ce->cap = ce->cap ? ce->cap * 2 : 8; ce->s = jb_realloc(ce->s, sizeof(Slot *) * ce->cap); }
+        ce->s[ce->n++] = s; s->pins++; (void)ow;   /* 바깥 칸을 함께 씀 (ce->nalloc 밖 = 이 환경의 것이 아님) */
+        pins = jb_realloc(pins, sizeof(void *) * (np + 1)); pins[np++] = s;
+    }
+    Value v; v.k = V_FN; v.u.n = fn_clo(f, e->tmod, ce, e->ty, pins, np); return v;
+}
+static void cloFree(FnRef *r) {   /* fn_release 가 rc 0 에서 부름 */
+    Env *ce = r->env;
+    if (ce) { for (int i = 0; i < ce->nalloc && i < ce->n; i++) v_free(&ce->s[i]->v); for (int i = 0; i < ce->nalloc; i++) free(ce->s[i]); free(ce->s); free(ce); }
+    for (int i = 0; i < r->npins; i++) { Slot *s = r->pins[i]; if (--s->pins == 0 && s->orphan) { v_free(&s->v); free(s); } }   /* 마지막 클로저가 놓으면 그 칸도 */
+    free(r->pins);
+}
 static void fnBind(Value *v, Env *env) {   /* 타입 필드의 기본값 (환경 없이 만든 .jb 함수 값) → 이 자리의 파일 */
     if (!env) return;
     if (v->k == V_FN) { int i = (int)v->u.n; if (i >= 0 && !JB_FNS[i].env && !JB_FNS[i].obj && !JB_FNS[i].mod->isLib) { Node *d = JB_FNS[i].def; Module *m = JB_FNS[i].mod; int sg = JB_FNS[i].sig; v->u.n = fn_ref(d, m, envRoot(env), sg, NULL); } return; }
@@ -90,7 +116,17 @@ Value ev(Node *e, Env *env) {
     case N_BOOL: return v_num(e->num ? 1 : 0);
     case N_ID: return v_copy(slot_of(e->info, e->name, env, e)->v);
     case N_DPART: {   /* data.이름.getPart(시작, 끝) */
-        Slot *sl = slot_of(e->info, e->name, env, e); size_t n; int own; unsigned char *b = data_bytes(sl->v, &n, &own);
+        Slot *sl = slot_of(e->info, e->name, env, e);
+        if (e->str) {   /* (0.10.2) f64 · i32 · u8 · size — 번호 = 몇 번째 값 (바이트 = 번호 × 크기 · 그 기계의 바이트 차례) */
+            Data *d = sl->v.u.dt; if (d == HOUSE) house_flush();   /* 집 버퍼를 직접 읽음: 고친 집 변수를 먼저 씀 */
+            if (!strcmp(e->str, "size")) return v_num((double)d->n);
+            int w = e->str[0] == 'f' ? 8 : e->str[0] == 'i' ? 4 : 1; double ix = dIdx(e->args.v[0], env);
+            if (ix < 0 || (ix + 1) * w > (double)d->n) RT(e, "data.%s.%s(%.0f): 번호가 범위 밖입니다 (0 ~ %zu)", e->name, e->str, ix, d->n / w ? d->n / w - 1 : 0);
+            size_t o = (size_t)ix * w;
+            if (w == 8) { double x; memcpy(&x, d->b + o, 8); return v_num(x); }
+            if (w == 4) { int32_t x; memcpy(&x, d->b + o, 4); return v_num(x); }
+            return v_num(d->b[o]);
+        } size_t n; int own; unsigned char *b = data_bytes(sl->v, &n, &own);
         size_t s0, e0; dRange(e, env, n, &s0, &e0); Value r = v_data(b + s0, e0 - s0); if (own) free(b); return r;
     }
     case N_MAT: {
@@ -127,7 +163,8 @@ Value ev(Node *e, Env *env) {
         if (own) v_free(&tmp);
         return v_num(v);
     }
-    case N_FNREF: { Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || e->fnObj || !env ? NULL : envRoot(env), e->ty, e->fnObj); return v; }   /* (0.10.1) 함수 이름 = 함수 값 */
+    case N_FNREF: { if (e->tdef && e->tdef->ncap) return cloMake(e, env);   /* (0.10.1) 클로저 */
+        Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || e->fnObj || !env ? NULL : envRoot(env), e->ty, e->fnObj); return v; }   /* (0.10.1) 함수 이름 = 함수 값 */
     case N_FIELD: {   /* (0.10.1) 값.필드 */
         Value *L = ev_ref(e->a, env);
         if (L) return v_copy(L->u.l->items[e->fld]);
@@ -178,6 +215,10 @@ Value ev(Node *e, Env *env) {
             free(t);
             if (v.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, v); v = l; }
             v.u.l->comp = 1; return v;
+        }
+        if (e->isStrf && !strcmp(e->name, "share")) {   /* (0.10.2) 공유 버퍼 — 0 으로 채운 고정 크기 · 16바이트 맞춤 */
+            double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1073741824)) RT(e, "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다 (받은 값: %.0f)", n);
+            Value v = v_data_own(jb_calloc((size_t)n), (size_t)n); v.u.dt->shared = 1; return v;
         }
         if (e->isStrf && !strcmp(e->name, "runId")) return v_str(rt_run_self(env));   /* (0.10.1) 지금 run 의 id */
         if (e->isStrf && !strcmp(e->name, "runState")) {   /* (0.10.1) jaw.runState("id" · "id.오브젝트") — 0 돎 · 1 얼림 · 2 끝남 (끊김 · 끝까지 감 · 아직 시작 안 함) */

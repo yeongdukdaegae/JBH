@@ -3,7 +3,7 @@
  */
 #ifndef JDH_NATIVE_H
 #define JDH_NATIVE_H
-enum { JDH_T_INT = 1, JDH_T_FLOAT, JDH_T_STRING, JDH_T_BIT, JDH_T_COLOR, JDH_T_MAT12, JDH_T_LIST, JDH_T_MAT, JDH_T_COMPOUND, JDH_T_ANY };   /* ANY = Python 하위 언어 전용 (JSON 글자로 주고받음 · 꼬리표는 py.c) */   /* COMPOUND = 값 전용 (C 는 JSON 글자를 돌려줌) */
+enum { JDH_T_INT = 1, JDH_T_FLOAT, JDH_T_STRING, JDH_T_BIT, JDH_T_COLOR, JDH_T_MAT12, JDH_T_LIST, JDH_T_MAT, JDH_T_COMPOUND, JDH_T_ANY, JDH_T_BUF };   /* BUF (0.10.2) = 공유 버퍼 (jaw.share) — C: void * · int 바이트 수 (2칸) · 파이썬: memoryview */   /* ANY = Python 하위 언어 전용 (JSON 글자로 주고받음 · 꼬리표는 py.c) */   /* COMPOUND = 값 전용 (C 는 JSON 글자를 돌려줌) */
 /* 인자 한 칸 — mat12 는 d 두 칸 (x, y) · 리스트 [a, b] 는 항목마다 한 칸 · [형식, ...] 는 p (배열) · i (개수) · 행렬은 p (행 순서로 행 × 열) 뒤에 크기를 ... 로 쓴 것만 i (행 · 열) */
 typedef union { int i; double d; const char *s; const void *p; } JdhArg;
 /* 인자 형식 — LIST: el[0 .. n-1] (var = 1 이면 [el[0], ...]) · MAT: r · c (0 = ... 아무 크기) */
@@ -19,9 +19,15 @@ typedef struct {
     const JdhVal *vals; int nvals;
     void (*init)(void); void (*frame)(double dt); void (*stop)(void);
     const char *const *lang;   /* 보이는 글 (0.9.5): {"ko", "{…json…}", "en", …, NULL} · 없으면 NULL — jdh 가 .jbx 의 lang/<언어>.json 으로 만듦 */
+    void (*main)(void);   /* (0.10.2) JAW_MAIN — jaw.setup · sendto (· JawHelper 의 setUpJaw · sendJaw) 로 이 C 파일을 흐름으로 실행할 때 · 없으면 NULL */
 } JdhLib;
 extern const JdhLib JDH_LIBS[];
 extern const int JDH_NLIBS;
 void jdh_log(const char *text);
 void jdh_error(const char *text);
+/* (0.10.2) JawHelper — C · 파이썬 파일이 다른 파일을 실행 · 기다림 · 변수 집 */
+void jdh_jaw_setup(const char *path); void jdh_jaw_send(const char *path); void jdh_jaw_wait(double ms);
+void *jdh_jaw_var(const char *name, int kind, int rows, int cols); void *jdh_jaw_house(int bytes, int *n);
+int rt_foreign_kind(const char *path);   /* 1 = .py · 2 = .c · .cpp · 0 = 그 밖 (.jb) */
+const char *py_flow(const char *path);   /* py.c — 파이썬 파일을 흐름으로 (sendJaw 면 그 경로 · 끝나면 NULL) */
 #endif

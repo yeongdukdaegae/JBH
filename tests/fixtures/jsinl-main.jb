@@ -1,0 +1,15 @@
+Use jawbreaker call jaw;
+Use js call js;
+run {
+    js.exec("let k = 40; function twice(x) { return x * 2; }");
+    var int call a = js.eval("twice(k) + 2");
+    js.set("names", ["a", "b"]);
+    var compound call l = js.eval("names.concat(['c'])");
+    js.set("n", 5);
+    var float call f = js.eval("n / 2");
+    print("inl " + a + " " + l + " " + f + " " + js.get("n"));
+    var data call b = jaw.share(8);
+    js.set("buf", b);
+    js.exec("new Uint8Array(buf)[0] = 77;");
+    print("buf " + data.b.u8(0));
+}
