@@ -552,7 +552,7 @@ jobs:
       - name: (0.10.2) Emulator 층 목록 · 장면 보기 (layercode · scenes · sceneview · 장면 멈춤)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
-          jdh new project LayGame && cp tests/fixtures/layers-main.jb LayGame/main.jb
+          jdh new project LayGame && cp tests/fixtures/emulay-main.jb LayGame/main.jb
           python3 tests/emu_layers.py "$(command -v jawbreaker)" LayGame | tee lay-out.txt
           grep -qx 'emu layers ok' lay-out.txt
       - name: (0.9.6b) Emulator 편집 손잡이 · 오른쪽 위 도구 메뉴 · 피벗 (3D · 2D)
