@@ -4814,6 +4814,21 @@ static void saveShotOf(HWND hw, const wchar_t *path) {
     free(px); SelectObject(mdc, old); DeleteObject(bm); DeleteDC(mdc); ReleaseDC(NULL, sc);
 }
 static void saveShot(const wchar_t *path) { saveShotOf(hMain, path); }
+/* (0.10.2) CI: 플러그인 단추의 팝업 메뉴 (uMenu = TrackPopupMenu) 까지 — 화면에서 바로 (창 + 오른쪽 · 아래 여유) · 메뉴 안의 타이머에서 찍고 EndMenu */
+static wchar_t MENUSHOT[MAX_PATH + 16];
+static void CALLBACK menuShotTimer(HWND hw, UINT m, UINT_PTR id, DWORD t) {
+    (void)hw; (void)m; (void)t; KillTimer(NULL, id);
+    RECT r; GetWindowRect(hMain, &r); r.right += 120; r.bottom += 40; int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN); if (r.right > sw) r.right = sw; if (r.bottom > sh) r.bottom = sh; if (r.left < 0) r.left = 0; if (r.top < 0) r.top = 0;
+    int w = r.right - r.left, h = r.bottom - r.top; HDC sc = GetDC(NULL), mdc = CreateCompatibleDC(sc); HBITMAP bm = CreateCompatibleBitmap(sc, w, h); HGDIOBJ old = SelectObject(mdc, bm);
+    BitBlt(mdc, 0, 0, w, h, sc, r.left, r.top, SRCCOPY);
+    BITMAPINFOHEADER bi; ZeroMemory(&bi, sizeof bi); bi.biSize = sizeof bi; bi.biWidth = w; bi.biHeight = h; bi.biPlanes = 1; bi.biBitCount = 24; bi.biCompression = BI_RGB;
+    DWORD row = ((w * 3 + 3) & ~3), sz = row * h; char *px = malloc(sz); GetDIBits(mdc, bm, 0, h, px, (BITMAPINFO*)&bi, DIB_RGB_COLORS);
+    BITMAPFILEHEADER fh; ZeroMemory(&fh, sizeof fh); fh.bfType = 0x4D42; fh.bfOffBits = sizeof fh + sizeof bi; fh.bfSize = fh.bfOffBits + sz;
+    HANDLE f = CreateFileW(MENUSHOT, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f != INVALID_HANDLE_VALUE) { DWORD wr; WriteFile(f, &fh, sizeof fh, &wr, NULL); WriteFile(f, &bi, sizeof bi, &wr, NULL); WriteFile(f, px, sz, &wr, NULL); CloseHandle(f); }
+    free(px); SelectObject(mdc, old); DeleteObject(bm); DeleteDC(mdc); ReleaseDC(NULL, sc);
+    EndMenu();
+}
 /* 시험용: 창을 띄워 그림만 남기고 닫음 (설정 · APK) */
 static void shotDialog(HWND d, const wchar_t *suffix) {
     ShowWindow(d, SW_SHOWNOACTIVATE); UpdateWindow(d);
@@ -5127,6 +5142,11 @@ static void selftestNext(void) {
             _snwprintf(p, MAX_PATH + 8, L"%ls-emu.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
             logLine(L"[selftest] plugin tab %ls", DOCS[i].path);
             if (keep >= 0 && keep < NDOCS) { docStash(); docShow(keep); } break; }
+        for (int i = 0; i < NPLB; i++) if (!wcscmp(PLB[i].tip, L"Recorder") && PLB[i].fn && PLB[i].h) {   /* (0.10.2) Recorder 단추 → 녹화 메뉴 (팝업) 를 띄운 채 그림 */
+            RECT br; GetWindowRect(PLB[i].h, &br); SetCursorPos((br.left + br.right) / 2, br.bottom - 4); SetForegroundWindow(hMain); stPump(300);
+            _snwprintf(MENUSHOT, MAX_PATH + 16, L"%ls-recmenu.bmp", SELFOUT); MENUSHOT[MAX_PATH + 15] = 0;
+            SetTimer(NULL, 0, 900, menuShotTimer); PLB[i].fn(PLB[i].ud);
+            logLine(L"[selftest] recorder menu shot=%d", GetFileAttributesW(MENUSHOT) != INVALID_FILE_ATTRIBUTES); break; }
         if (NPLS) {   /* 오른쪽 사이드바 (shots.yml 이 Styler 를 켬) — 펼친 그림 · 「프로젝트」 로 바꾼 그림 */
             int keepS = SIDEON, sk = 0; for (int k = 0; k < NPLS; k++) if (!wcscmp(PLS[k].title, L"Styler")) sk = k;   /* 패널 차례는 폴더 순서 (LayerCake 가 앞에 올 수 있음) — 이름으로 찾음 */
             { wchar_t mp[MAX_PATH]; _snwprintf(mp, MAX_PATH, L"%ls\\main.jb", PROJ); mp[MAX_PATH - 1] = 0; phOpen(mp); }   /* 코드 도식은 JB 파일로 */
