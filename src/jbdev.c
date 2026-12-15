@@ -4823,7 +4823,7 @@ static void saveShotOf(HWND hw, const wchar_t *path) {
 }
 static void saveShot(const wchar_t *path) { saveShotOf(hMain, path); }
 /* (0.10.2) CI: 플러그인 단추의 팝업 메뉴 (uMenu = TrackPopupMenu) 까지 — 화면에서 바로 (창 + 오른쪽 · 아래 여유) · 메뉴 안의 타이머에서 찍고 EndMenu */
-static wchar_t MENUSHOT[MAX_PATH + 16];
+static wchar_t MENUSHOT[MAX_PATH + 16]; static int MSNEXT;   /* MSNEXT > 0: 찍은 뒤 키로 n 번째 줄을 골라 하위 메뉴를 열고 한 번 더 찍음 (-recsub) */
 static void CALLBACK menuShotTimer(HWND hw, UINT m, UINT_PTR id, DWORD t) {
     (void)hw; (void)m; (void)t; KillTimer(NULL, id);
     RECT r; GetWindowRect(hMain, &r); r.right += 120; r.bottom += 40; int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN); if (r.right > sw) r.right = sw; if (r.bottom > sh) r.bottom = sh; if (r.left < 0) r.left = 0; if (r.top < 0) r.top = 0;
@@ -4835,6 +4835,12 @@ static void CALLBACK menuShotTimer(HWND hw, UINT m, UINT_PTR id, DWORD t) {
     HANDLE f = CreateFileW(MENUSHOT, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f != INVALID_HANDLE_VALUE) { DWORD wr; WriteFile(f, &fh, sizeof fh, &wr, NULL); WriteFile(f, &bi, sizeof bi, &wr, NULL); WriteFile(f, px, sz, &wr, NULL); CloseHandle(f); }
     free(px); SelectObject(mdc, old); DeleteObject(bm); DeleteDC(mdc); ReleaseDC(NULL, sc);
+    if (MSNEXT > 0) {   /* 아래 화살표 n 번 + Enter (SendInput) → 플러그인이 하위 메뉴를 띄움 → 0.9 초 뒤 그 메뉴를 찍음 */
+        int n = MSNEXT; MSNEXT = 0; INPUT in[40]; int k = 0; ZeroMemory(in, sizeof in);
+        for (int i = 0; i < n && k < 36; i++) { in[k].type = INPUT_KEYBOARD; in[k++].ki.wVk = VK_DOWN; in[k].type = INPUT_KEYBOARD; in[k].ki.wVk = VK_DOWN; in[k++].ki.dwFlags = KEYEVENTF_KEYUP; }
+        in[k].type = INPUT_KEYBOARD; in[k++].ki.wVk = VK_RETURN; in[k].type = INPUT_KEYBOARD; in[k].ki.wVk = VK_RETURN; in[k++].ki.dwFlags = KEYEVENTF_KEYUP;
+        size_t L = wcslen(MENUSHOT); if (L > 12 && !wcscmp(MENUSHOT + L - 12, L"-recmenu.bmp")) wcscpy(MENUSHOT + L - 12, L"-recsub.bmp");
+        SetTimer(NULL, 0, 900, menuShotTimer); SendInput((UINT)k, in, sizeof(INPUT)); return; }
     EndMenu();
 }
 /* 시험용: 창을 띄워 그림만 남기고 닫음 (설정 · APK) */
@@ -5153,8 +5159,10 @@ static void selftestNext(void) {
         for (int i = 0; i < NPLB; i++) if (!wcscmp(PLB[i].tip, L"Recorder") && PLB[i].fn && PLB[i].h) {   /* (0.10.2) Recorder 단추 → 녹화 메뉴 (팝업) 를 띄운 채 그림 */
             RECT br; GetWindowRect(PLB[i].h, &br); SetCursorPos((br.left + br.right) / 2, br.bottom - 4); SetForegroundWindow(hMain); stPump(300);
             _snwprintf(MENUSHOT, MAX_PATH + 16, L"%ls-recmenu.bmp", SELFOUT); MENUSHOT[MAX_PATH + 15] = 0;
+            MSNEXT = 5;   /* 녹화 · 매크로 · 해상도 · 화질 · fps → fps 하위 메뉴 (지금 값 ✓ 줄이 선택된 채 열려야 함) */
             SetTimer(NULL, 0, 900, menuShotTimer); PLB[i].fn(PLB[i].ud);
-            logLine(L"[selftest] recorder menu shot=%d", GetFileAttributesW(MENUSHOT) != INVALID_FILE_ATTRIBUTES); break; }
+            { DWORD t0 = GetTickCount(); while (GetTickCount() - t0 < 2500 && GetFileAttributesW(MENUSHOT) == INVALID_FILE_ATTRIBUTES) stPump(100); }
+            logLine(L"[selftest] recorder menu shot=%d sub=%d", 1, GetFileAttributesW(MENUSHOT) != INVALID_FILE_ATTRIBUTES); break; }
         if (NPLS) {   /* 오른쪽 사이드바 (shots.yml 이 Styler 를 켬) — 펼친 그림 · 「프로젝트」 로 바꾼 그림 */
             int keepS = SIDEON, sk = 0; for (int k = 0; k < NPLS; k++) if (!wcscmp(PLS[k].title, L"Styler")) sk = k;   /* 패널 차례는 폴더 순서 (LayerCake 가 앞에 올 수 있음) — 이름으로 찾음 */
             { wchar_t mp[MAX_PATH]; _snwprintf(mp, MAX_PATH, L"%ls\\main.jb", PROJ); mp[MAX_PATH - 1] = 0; phOpen(mp); }   /* 코드 도식은 JB 파일로 */
