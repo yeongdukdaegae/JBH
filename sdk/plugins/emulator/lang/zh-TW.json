@@ -159,5 +159,22 @@
   "MAC_OK": "✔ 沒有問題",
   "MAC_SAVEHINT": "在編輯器中修改後按 Ctrl+S 儲存，這裡會立即更新。",
   "RES_ASK": "寬×高 像素 (例: 1280x720 · 0 = 符合分頁)",
-  "EMU_PAUSE_CMD": "Emulator 暫停 / 繼續"
+  "EMU_PAUSE_CMD": "Emulator 暫停 / 繼續",
+  "OBJ_TEXT": "文字",
+  "LAY_OBJ": "物件層",
+  "LAY_UI": "畫布層 (UI)",
+  "LAY_EDIT": "編輯",
+  "LAY_APPLY": "套用到原始碼",
+  "LAY_NOLC": "沒有 LayerCake 外掛程式 — 請在 「重要設定」 → 「套用外掛程式」 中開啟。",
+  "LAY_OPENED": "已開啟%s (%s · 物件 %d 個)。編輯後請按 「套用到原始碼」。",
+  "LAY_NOED": "請先按層的 「編輯」 在 ModelList · LayerCake 中開啟。",
+  "LAY_APPLIED": "套用到原始碼: 已修改 %d 個物件 (%d 個找不到建立檔案)。",
+  "SC_LABEL": "場景:",
+  "SC_FIRST": "第一個場景",
+  "SC_NONE": "沒有場景 (僅限使用 can.setUpScene 的遊戲)。",
+  "SC_FROZEN": "正在檢視場景 「%s」 — 不是目前場景，處於凍結狀態。",
+  "SC_NOW": "已回到目前場景 「%s」。",
+  "SC_FROZEN_TAG": "凍結的場景 — 不是目前場景",
+  "SC_TAG_NOW": "  (目前)",
+  "SC_TAG_POP": "  (在彈出場景下凍結)"
 }

@@ -159,5 +159,22 @@
   "MAC_OK": "✔ 問題なし",
   "MAC_SAVEHINT": "エディタで編集して Ctrl+S で保存すると、すぐここに反映されます。",
   "RES_ASK": "幅×高さ (ピクセル · 例: 1280x720 · 0 = タブに合わせる)",
-  "EMU_PAUSE_CMD": "Emulator 一時停止 / 再開"
+  "EMU_PAUSE_CMD": "Emulator 一時停止 / 再開",
+  "OBJ_TEXT": "文字",
+  "LAY_OBJ": "オブジェクト層",
+  "LAY_UI": "キャンバス層 (UI)",
+  "LAY_EDIT": "編集",
+  "LAY_APPLY": "ソースに適用",
+  "LAY_NOLC": "LayerCake プラグインがありません — 「重要な設定」 → 「プラグインの適用」 でオンにしてください。",
+  "LAY_OPENED": "%s を %s で開きました (オブジェクト %d 個)。編集後 「ソースに適用」 を押してください。",
+  "LAY_NOED": "先に層の 「編集」 を押して ModelList · LayerCake で開いてください。",
+  "LAY_APPLIED": "ソースに適用: オブジェクト %d 個を変更しました (作成ファイルが見つからないもの %d 個)。",
+  "SC_LABEL": "シーン:",
+  "SC_FIRST": "最初のシーン",
+  "SC_NONE": "シーンがありません (can.setUpScene を使うゲームのみ)。",
+  "SC_FROZEN": "シーン 「%s」 を表示中 — 現在のシーンではないため停止状態です。",
+  "SC_NOW": "現在のシーン 「%s」 に戻りました。",
+  "SC_FROZEN_TAG": "停止中のシーン — 現在のシーンではありません",
+  "SC_TAG_NOW": "  (現在)",
+  "SC_TAG_POP": "  (ポップアップの下で停止)"
 }

@@ -549,6 +549,12 @@ jobs:
           python3 tests/emu_edit.py "$(command -v jawbreaker)" GrpGame | tee grp-out.txt
           bad=0; for e in 'grp ab vx=1 b vx=1 x=-7.25' 'grp ab vx=1 a-b=1.5' 'grp bell y=0.8 gap=4 tilt=1' 'grp pq dz=0 moved=1 r stay=1' 'grp ell fell=1 touched=0'; do grep -qxF "$e" grp-out.txt || { echo "✖ 없음 (jook 묶음): $e"; bad=1; }; done
           grep -q '^✖' grp-out.txt && bad=1; exit $bad
+      - name: (0.10.2) Emulator 층 목록 · 장면 보기 (layercode · scenes · sceneview · 장면 멈춤)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project LayGame && cp tests/fixtures/layers-main.jb LayGame/main.jb
+          python3 tests/emu_layers.py "$(command -v jawbreaker)" LayGame | tee lay-out.txt
+          grep -qx 'emu layers ok' lay-out.txt
       - name: (0.9.6b) Emulator 편집 손잡이 · 오른쪽 위 도구 메뉴 · 피벗 (3D · 2D)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

@@ -159,5 +159,22 @@
   "MAC_OK": "✔ No problems",
   "MAC_SAVEHINT": "Edit it in the editor and press Ctrl+S — it shows here right away.",
   "RES_ASK": "Width×height in pixels (e.g. 1280x720 · 0 = fit the tab)",
-  "EMU_PAUSE_CMD": "Emulator pause / resume"
+  "EMU_PAUSE_CMD": "Emulator pause / resume",
+  "OBJ_TEXT": "Text",
+  "LAY_OBJ": "Object layer",
+  "LAY_UI": "Canvas layer (UI)",
+  "LAY_EDIT": "Edit",
+  "LAY_APPLY": "Apply to source",
+  "LAY_NOLC": "The LayerCake plugin is not available — turn it on in 「Important」 → 「Apply plugins」.",
+  "LAY_OPENED": "Opened %s in %s (%d objects). Edit, then press 「Apply to source」.",
+  "LAY_NOED": "First press 「Edit」 on a layer to open it in ModelList or LayerCake.",
+  "LAY_APPLIED": "Apply to source: changed %d objects (%d without a source file).",
+  "SC_LABEL": "Scene:",
+  "SC_FIRST": "First scene",
+  "SC_NONE": "No scenes (only games that use can.setUpScene).",
+  "SC_FROZEN": "Viewing scene 「%s」 — it is not the active scene, so it is frozen.",
+  "SC_NOW": "Back to the current scene 「%s」.",
+  "SC_FROZEN_TAG": "Frozen scene — not the active scene",
+  "SC_TAG_NOW": "  (now)",
+  "SC_TAG_POP": "  (frozen under a popup)"
 }

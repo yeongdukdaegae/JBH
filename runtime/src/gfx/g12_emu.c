@@ -15,6 +15,7 @@ int EMU_CAM_ON, EMU_FREE; Cam3 EMU_CAM; const char *EMU_OUTLINE; int EMU_EDIT, E
 /* (0.9.7a) 오버레이 (게임 화면 우클릭) · 다중 선택 (가운데 클릭) · 발광 (오브젝트 창) — render.c 가 그림
  *   ovl on|off · msel [id…] (바꿈) · msel+ id (넣거나 뺌) · glow [id…] (그 오브젝트 + 하위 · 빈 것 = 끔) · mlreq = ModelList 열기 요청 횟수 (오버레이 단추) */
 int EMU_OVL, EMU_MLREQ, EMU_EDITP, EMU_PREVTOOL, EMU_NMSEL, EMU_NGLOW; const char *EMU_MSEL[32], *EMU_GLOW[32];   /* EDIT = 편집 모드 (마우스 · 키를 게임 대신 손잡이로) · TOOL 0 옮기기 1 크기 2 돌리기 · SEQ = 바뀐 횟수 (플러그인이 다시 읽음) */
+static int emuListed(Obj *o) { return !o->dead && o->kind != OK_F3D && !o->cam && o->id[0] != '\x01' && o->kind != OK_NONE; }
 static void emuInfo(Obj *o, char *out, int cap) {
     const char *k = o->kind == OK_M3D ? (o->m3 && o->m3->grp ? "group" : "3d") : "2d";
     double z = o->m3 ? o->m3->z : 0, sz = o->m3 ? o->m3->sz : 1, r[3] = {0, 0, o->kind == OK_M3D ? 0 : o->angle};
@@ -23,8 +24,37 @@ static void emuInfo(Obj *o, char *out, int cap) {
     if (o->m3) memcpy(cm, o->m3->bcom, sizeof cm); else { cm[0] = o->cCom[0]; cm[1] = o->cCom[1]; }
     snprintf(out, cap, "%s\t%s\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%g\t%s\t%d\t%s\t%d\t%g\t%g\t%g", o->id, k, o->pos[0], o->pos[1], z, o->scale[0], o->scale[1], sz, r[0], r[1], r[2],
         o->srcFile ? o->srcFile : "", o->srcLine, o->m3 && o->m3->gpar ? o->m3->gpar->id : "", hb, cm[0], cm[1], cm[2]);
+    /* (0.10.2) 층 · 장면: 18 = 캔버스 (UI) 층이면 1 · 19 = 레이어 · 20 = 있을 수 있는 장면 번호 (쉼표 · -1 = 모든 장면 · 빈 칸 = 장면 기능 없음 또는 모든 장면) · 21 = 2D 모양 (rect text circle poly none) */
+    size_t L = strlen(out); if ((int)L >= cap - 120) return;
+    L += (size_t)snprintf(out + L, cap - L, "\t%d\t%d\t", o->ui ? 1 : 0, o->layer);
+    for (int i = 0; i < o->nscenes && o->hasScenes && (int)L < cap - 40; i++) L += (size_t)snprintf(out + L, cap - L, "%s%d", i ? "," : "", o->scenes[i]);
+    static const char *K2[] = {"rect", "text", "circle", "poly", "none", "3d", "face"};
+    snprintf(out + L, cap - L, "\t%s", o->kind >= 0 && o->kind <= OK_F3D ? K2[o->kind] : "none");
 }
-static int emuListed(Obj *o) { return !o->dead && o->kind != OK_F3D && !o->cam && o->id[0] != '\x01' && o->kind != OK_NONE; }
+/* (0.10.2) Emulator 장면 보기: 게임은 그대로 두고 그림만 다른 장면으로 (render.c 가 rd_paint 앞뒤로 gfx_view_begin · end) */
+int EMU_VSC = -1;
+static char VBG[8];
+int gfx_view_begin(void) { if (EMU_VSC < 0 || !sceneOn || EMU_VSC >= sceneN + 1 || EMU_VSC == curScene) return -1; int k = curScene; memcpy(VBG, bgColor, 8); curScene = EMU_VSC; sceneBg(); return k; }
+void gfx_view_end(int k) { if (k >= 0) { curScene = k; memcpy(bgColor, VBG, 8); rd_set_bg(bgColor); } }
+const char *gfx_view_frozen(void) {   /* 보는 장면이 지금 켜진 장면이 아니면 그 이름 (멈춤 표시) · 아니면 NULL */
+    if (EMU_VSC < 0 || !sceneOn || EMU_VSC == curScene || EMU_VSC > sceneN) return NULL;
+    return EMU_VSC < nSceneNames && sceneNames[EMU_VSC] && *sceneNames[EMU_VSC] ? sceneNames[EMU_VSC] : "처음 장면";
+}
+static int emuInScene(Obj *o, int sc) { if (!sceneOn || sc < 0 || !o->hasScenes) return 1; for (int i = 0; i < o->nscenes; i++) if (o->scenes[i] == -1 || o->scenes[i] == sc) return 1; return 0; }
+/* (0.10.2) 층을 LayerCake (2D) 가 읽는 DisPlayer 코드로 — 사각형 · 글자 (테두리 상자) · 원 · 다각형 · 레이어 · 돌림 */
+static void emuLayerCode(int ui, int sc, char *out, int cap) {
+    int L = snprintf(out, cap, "ok\ndis.setupObject();");
+    FOR_OBJ(o) {
+        if (!emuListed(o) || o->kind > OK_POLY || (o->ui ? 1 : 0) != ui || !emuInScene(o, sc) || L >= cap - 400) continue;
+        const char *c = o->color[0] ? o->color : "#d0d0d0"; double w = fabs(o->scale[0]), h = fabs(o->scale[1]);
+        if (o->kind == OK_TEXT && (w < 1e-9 || h < 1e-9)) { double sz = fabs(o->size) > 0 ? fabs(o->size) : 1; int n = o->text ? (int)strlen(o->text) : 4; w = sz * 0.6 * (n > 0 ? n : 1); h = sz; }
+        if (o->kind == OK_CIRCLE) L += snprintf(out + L, cap - L, "\ndis.setObjCyl([%g, %g], \"%s\", %g, \"%s\");", o->pos[0], o->pos[1], o->id, w / 2, c);
+        else if (o->kind == OK_POLY && o->npts >= 3 && o->npts <= 4) { L += snprintf(out + L, cap - L, "\ndis.setObjPlg("); for (int k = 0; k < o->npts; k++) L += snprintf(out + L, cap - L, "[%g, %g], ", o->pos[0] + o->pts[k][0], o->pos[1] + o->pts[k][1]); L += snprintf(out + L, cap - L, "\"%s\", \"%s\");", o->id, c); }
+        else L += snprintf(out + L, cap - L, "\ndis.setObject([%g, %g], \"%s\", [%g, %g], \"%s\");", o->pos[0], o->pos[1], o->id, w, h, c);
+        if (o->layer) L += snprintf(out + L, cap - L, "\ndis.setObjLayer(\"%s\", %d);", o->id, o->layer);
+        if (fabs(o->angle) > 1e-9) L += snprintf(out + L, cap - L, "\ndis.rotateObj(\"%s\", %g, 0);", o->id, o->angle);
+    }
+}
 /* ModelList 줄: node	id	종류	위 묶음	x y z	rx ry rz	sx sy sz	색	몸 (0 없음 1 상자 2 공 3 묶음)	몸 크기 x y z	반지름	몸 어긋남 x y z
  *              face	주인 id	번호	면 id	색	텍스쳐 경로 (세계 좌표 · 종류 = group · cube · sphere · plane · model:이름) */
 static void emuModel(Obj *o, Obj *par, char *out, int cap, int *L) {
@@ -49,6 +79,20 @@ void gfx_emu_cmd(const char *cmd, char *out, int cap) {
         if (!hit) { DrawList dl; gfx_draw_list(&dl); for (int i = dl.n - 1; i >= 0 && !hit; i--) { Obj *o = dl.v[i]; if (o->kind >= OK_M3D || o->kind == OK_NONE) continue; double ax = wx, ay = wy; if (o->ui) { ax = ux; ay = uy; } if (inObj(o, ax, ay)) hit = o; } }
         int L = snprintf(out, cap, "ok");
         for (Obj *o = hit; o && L < cap - 1; o = o->m3 ? o->m3->gpar : NULL) L += snprintf(out + L, cap - L, "\t%s", o->id);
+        return;
+    }
+    if (!strcmp(w[0], "scenes")) {   /* (0.10.2) "ok\t켜짐 (0 · 1)\t지금 번호\t보는 번호 (-1)" + 줄마다 "번호\t이름\t종류 (2d · 3d · -)\t상태 (now · popup = 팝업 밑에 멈춤 · idle)" */
+        int L = snprintf(out, cap, "ok\t%d\t%d\t%d", sceneOn, curScene, EMU_VSC);
+        if (sceneOn) for (int k = 0; k <= sceneN && L < cap - 200; k++) {
+            int f = *skf(k) & 12, st = k == curScene ? 1 : 0; for (int i = 0; i < nPop; i++) if (popStack[i]->scene == k) st = 2;
+            L += snprintf(out + L, cap - L, "\n%d\t%s\t%s\t%s", k, k < nSceneNames && sceneNames[k] ? sceneNames[k] : "", f == 8 ? "3d" : f == 4 ? "2d" : "-", st == 1 ? "now" : st == 2 ? "popup" : "idle"); }
+        return;
+    }
+    if (!strcmp(w[0], "sceneview") && n >= 2) { EMU_VSC = !strcmp(w[1], "off") ? -1 : atoi(w[1]); if (sceneOn && EMU_VSC > sceneN) EMU_VSC = -1; EMU_SEQ++; redraw(); snprintf(out, cap, "ok\t%d", EMU_VSC); return; }
+    if (!strcmp(w[0], "layercode") && n >= 2) { emuLayerCode(!strcmp(w[1], "ui"), n >= 3 ? atoi(w[2]) : (sceneOn ? curScene : -1), out, cap); return; }
+    if (!strcmp(w[0], "layermodel")) {   /* (0.10.2) 오브젝트 층의 3D 오브젝트 전부 (맨 위 묶음 · 낱개) → ModelList */
+        int sc = n >= 2 ? atoi(w[1]) : (sceneOn ? curScene : -1), L = snprintf(out, cap, "ok");
+        FOR_OBJ(o) { if (!emuListed(o) || o->kind != OK_M3D || !o->m3 || o->m3->gpar || o->ter || o->gas || !emuInScene(o, sc) || L >= cap - 800) continue; emuModel(o, NULL, out, cap, &L); }
         return;
     }
     if (!strcmp(w[0], "info") && n >= 2) { Obj *o = obj_get(jb_in(w[1])); if (!o) { snprintf(out, cap, "err 없음"); return; } int L = snprintf(out, cap, "ok\n"); emuInfo(o, out + L, cap - L); return; }

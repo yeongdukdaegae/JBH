@@ -1,5 +1,6 @@
 0.10.2
 Added
+- Emulator layer list: split the paused frame (0 s too) into an "Objects" layer and a "Canvas (UI)" layer; edit objects in ModelList (3D) / LayerCake (2D) and the canvas in LayerCake separately · "Apply to source" writes into the creating line · scene menu (bottom left) views other scenes ("Frozen scene" shown when not active)
 - Short variable declarations: int a = 5; · float b; · matrix[2, 2] m; · public int hp; (no var · call · the old form still works)
 - Dev. · Lite: escapes such as \n · \t · \" inside strings are highlighted in mint
 - Dev.: the editor no longer switches to overtype (Insert key ignored · typing in the middle replaced the next character)

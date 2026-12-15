@@ -159,5 +159,22 @@
   "MAC_OK": "✔ 문제 없음",
   "MAC_SAVEHINT": "편집기에서 고친 뒤 Ctrl+S 로 저장하면 여기에 바로 반영됩니다.",
   "RES_ASK": "가로×세로 픽셀 (예: 1280x720 · 0 = 탭에 맞춤)",
-  "EMU_PAUSE_CMD": "Emulator 일시 정지 / 계속"
+  "EMU_PAUSE_CMD": "Emulator 일시 정지 / 계속",
+  "OBJ_TEXT": "글자",
+  "LAY_OBJ": "오브젝트 층",
+  "LAY_UI": "캔버스 층 (UI)",
+  "LAY_EDIT": "편집",
+  "LAY_APPLY": "소스에 적용",
+  "LAY_NOLC": "LayerCake 플러그인이 없습니다 — 「중요 설정」 → 「플러그인 적용」 에서 켜세요.",
+  "LAY_OPENED": "%s 을(를) %s 에서 열었습니다 (오브젝트 %d 개). 고친 뒤 「소스에 적용」 을 누르세요.",
+  "LAY_NOED": "먼저 층의 「편집」 을 눌러 ModelList · LayerCake 에서 여세요.",
+  "LAY_APPLIED": "소스에 적용: 오브젝트 %d 개를 고쳤습니다 (만든 파일을 못 찾은 것 %d 개).",
+  "SC_LABEL": "장면:",
+  "SC_FIRST": "처음 장면",
+  "SC_NONE": "장면이 없습니다 (can.setUpScene 을 쓴 게임만).",
+  "SC_FROZEN": "장면 「%s」 을(를) 봅니다 — 지금 켜진 장면이 아니라 멈춘 상태입니다.",
+  "SC_NOW": "지금 장면 「%s」 으로 돌아왔습니다.",
+  "SC_FROZEN_TAG": "멈춘 장면 — 지금 켜진 장면이 아닙니다",
+  "SC_TAG_NOW": "  (지금)",
+  "SC_TAG_POP": "  (팝업 밑 멈춤)"
 }
