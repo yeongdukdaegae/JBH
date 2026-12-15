@@ -16,10 +16,10 @@
 
 | 버전 | 들어갈 기능 |
 |---|---|
-| 0.10.2 | 셰이더, 장면 편집기, 레코딩 (화면 녹화) |
+| 0.10.2 | 셰이더, 장면 편집기, 레코딩 (뮤직비디오 등 영상 렌더링) |
 | 0.11 | Dev. 맥 · 리눅스판, Git 지원, 플러그인 API 2 (모든 OS 공통), run 코어 지정 (`run setCore` · `setMultiCore`) |
 | 0.12 | 행렬 개편 · 고윳값 (`docs/design/matrix-0.12.md`), 동적 함수 `dynFunc` (`docs/design/dynfunc.md`), 머신러닝 |
-| 0.13 | 렌더리스 (화면이 필요 없을 때의 공통 상태), Emulator 매크로 · 렌더리스 녹화 · 영상 렌더링, 에셋필드, JS 상호운용 |
+| 0.13 | 렌더리스 (화면이 필요 없을 때의 공통 상태), 매크로 기반 렌더리스 녹화, 에셋필드, JS 상호운용 |
 
 ## English
 
@@ -34,7 +34,7 @@
 
 | Version | Features |
 |---|---|
-| 0.10.2 | Shaders, scene editor, recording (screen capture) |
+| 0.10.2 | Shaders, scene editor, recording (video rendering, e.g. music videos) |
 | 0.11 | Dev. for macOS and Linux, Git support, plugin API 2 (all OSes), run core control (`run setCore`, `setMultiCore`) |
 | 0.12 | Matrix redesign and eigenvalues, dynamic functions `dynFunc`, machine learning |
-| 0.13 | Renderless (shared no-screen state), Emulator macros, renderless recording and video rendering, Asset Field, JS interop |
+| 0.13 | Renderless (shared no-screen state), macro-driven renderless recording, Asset Field, JS interop |
