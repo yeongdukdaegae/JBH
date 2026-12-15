@@ -31,13 +31,14 @@ static void render3dIn(DrawList *dl) {
     else { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 640L * 640; frPressure(); TER_STG = FR_LATE ? 0 : FR_PRESS ? TER_STG_MAX / 4 : TER_STG_MAX; GGEN_MS = FR_PRESS ? 0.5 : 2.0; }   /* (0.10.1) 한 프레임에 굽는 양을 나눔 (새 지형에 들어설 때 한 번에 몰려 끊기지 않게) */
     WATSH = !getenv("JDH_NOWATSH");
     hexRGB(bgNow, &EXF[0], &EXF[1], &EXF[2]);
+    if (!MIRP) skyFrame();   /* (0.10.2) 하늘: 빛 · 안개색 */
     { extern int flu_waters(double (*w)[9], const Model3 **md, int max); nWAT = flu_waters(WAT, WMD, 8); WUND = -1;
       for (int k = 0; k < nWAT && WUND < 0; k++) if (C3E[0] >= WAT[k][0] && C3E[0] <= WAT[k][1] && C3E[2] >= WAT[k][2] && C3E[2] <= WAT[k][3] && C3E[1] < WAT[k][4]) WUND = k;
       if (WUND >= 0 && !MIRP) {   /* 물속: 배경 = 물색 (조금 어둡게) */
           SDL_SetRenderDrawColor(ren, (Uint8)(WAT[WUND][6] * 0.7), (Uint8)(WAT[WUND][7] * 0.7), (Uint8)(WAT[WUND][8] * 0.7), 255);
           SDL_FRect R = {0, 0, (float)w, (float)h}; SDL_RenderFillRectF(ren, &R);
           for (int q = 0; q < 3; q++) WAT[WUND][6 + q] *= 0.7;
-      } }
+      } else if (!MIRP) skyDraw(); }
     /* (0.9.3) 광원 오브젝트 (oje.setObjLight) — 점광 · 세기 × 색 × max(0, n·l) / (1 + (d/4)²) · 자기 자신은 비추지 않음 */
     Obj *LO[16]; int nLO = 0;
     /* (0.10.1) 목록이 그대로면 (dl->gen) 빛 · 동굴 조각 자리만 기억해 두고 그것만 봄 — 나무 2 만 그루를 매 프레임 세 번 훑던 것 */
@@ -235,7 +236,7 @@ static void render3dIn(DrawList *dl) {
         T3_BL = m->blend ? 1 : 0; if (T3_BL) T3_RTR = 0;
         { T3_RO = T3_RTR ? (++RO_N & 0xffff) : 0; if (!T3_RO && T3_RTR) T3_RO = ++RO_N; }   /* (0.10.2) 투명체 번호 (겹친 유리 두 겹 나누기) */   /* (0.10.2) opx.setObjBlend = 색 더해 섞기 (발광처럼 · 뒤가 비침) */
         static int skyEnv = -1; if (skyEnv < 0) skyEnv = getenv("JDH_CAVESKY") != NULL;   /* 동굴 하늘빛 어둠 = optix 빛을 쓸 때만 (opx.setLight) · JDH_CAVESKY=1 = 개발용으로 늘 켬 */
-        int skyOn = skyEnv || nOPX > SPK_NL;
+        int skyOn = skyEnv || nOPX > SPK_NL || skyOnNow();   /* (0.10.2) 해 · 달이 있으면 동굴 안은 어두움 */
         static int noLM = -1; if (noLM < 0) noLM = getenv("JDH_NOLMASK") != NULL; OLM = OPM = ~0ull;
         if (!noLM && (nOLV || nOPX)) { double Rr = md->rad * sqrt(fmax(s[0] * s[0], fmax(s[1] * s[1], s[2] * s[2]))) * 1.001 + 1e-6;   /* (0.10.2 · 「빛 강도 일정 이하는 생략」) 물체 둘레 공에서 가장 가까운 거리로 최대 세기를 잡아 1/255 아래면 이 물체는 그 빛을 계산하지 않음 */
             for (int L = 0; L < nOLV && L < 64; L++) { const OLx *O = &OLV[L]; double d[3] = {O->p[0] - P_[0], O->p[1] - P_[1], O->p[2] - P_[2]}, dm = fmax(0, sqrt(dot3(d, d)) - Rr), d2 = dm * dm;

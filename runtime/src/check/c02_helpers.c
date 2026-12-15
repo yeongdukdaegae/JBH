@@ -216,10 +216,11 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};
 static const Spec RWIND2 = {"setWind",6,{M12,M12,M12,F_,I_,B_}}, RWIND3 = {"setWind",6,{M13,M13,M13,F_,I_,B_}};   /* 구역 바람: 지점1, 지점2, 방향, 강도, 지속 ms, 통과 */   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
-static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{"setPixeLight",1,{B_}},{"setRealTransp",2,{S_,B_}},{"setRealTransRate",1,{F_}},{"setObjRefract",2,{S_,F_}},{"setRefraction",2,{B_,S_}},{"setShader",1,{B_}},{"setObjMetal",3,{S_,F_,C_}},{"setSpark",6,{M13,C_,F_,F_,I_,I_}},{"setObjBlend",2,{S_,B_}},{"setObjGlow",3,{S_,F_,B_}},{"setBloom",1,{B_}},{NULL}};   /* optix (0.10.1) */
+static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{"setPixeLight",1,{B_}},{"setRealTransp",2,{S_,B_}},{"setRealTransRate",1,{F_}},{"setObjRefract",2,{S_,F_}},{"setRefraction",2,{B_,S_}},{"setShader",1,{B_}},{"setObjMetal",3,{S_,F_,C_}},{"setSpark",6,{M13,C_,F_,F_,I_,I_}},{"setObjBlend",2,{S_,B_}},{"setObjGlow",3,{S_,F_,B_}},{"setBloom",1,{B_}},{"setAO",1,{B_}},{"setShadow",1,{B_}},{NULL}};   /* optix (0.10.1) */
 static const Spec OPX_SPOT = {"setLight",5,{M13,F_,C_,A_,F_}};
 static const Spec OPX_SPARK8 = {"setSpark",8,{M13,A_,F_,C_,F_,F_,I_,I_}};   /* (0.10.2) 방향 있는 불꽃: [x, y, z], [dx, dy, dz] 또는 "모델 id", 원뿔 각, 색, … (빛과 같음) */
-static const Spec TRA_FUNCS[] = {{"setTerrainLimit",1,{I_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
+static const Spec TRA_SKY[4] = {{"setSun",3,{F_,F_,F_}},{"setSun",0,{0}},{"setMoon",3,{F_,F_,F_}},{"setMoon",0,{0}}};   /* (0.10.2) 해 · 달: 그림 없이 3개 · 비우면 없앰 */
+static const Spec TRA_FUNCS[] = {{"setSun",4,{F_,F_,F_,S_}},{"setMoon",4,{F_,F_,F_,S_}},{"setTerrainLimit",1,{I_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
     {"raise",4,{S_,M12,F_,F_}},{"flatten",4,{S_,M12,F_,F_}},{"smooth",4,{S_,M12,F_,F_}},{"setHeight",3,{S_,M12,F_}},
     {"addLayer",4,{S_,I_,S_,F_}},{"setLayerRule",4,{S_,I_,M12,M12}},{"setSplatMap",2,{S_,S_}},{"paint",5,{S_,I_,M12,F_,F_}},{"setTerrainColor",2,{S_,C_}},
     {"addScatter",5,{S_,S_,S_,I_,I_}},{"setScatterRule",5,{S_,S_,M12,M12,M12}},{"setScatterCollider",3,{S_,S_,I_}},{"plant",3,{S_,S_,M12}},{"clearScatter",2,{S_,S_}},

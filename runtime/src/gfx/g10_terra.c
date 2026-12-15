@@ -10,8 +10,20 @@ static int scatCall(Node *c, Env *env, const char *n, Terra *T);
 static int caveCall(Node *c, Env *env, const char *n);
 static int terHoleAt(const Terra *T, double x, double z);
 void gfx_cave_terchanged(Terra *T, Node *c);
+SkyBody SKY_SUN, SKY_MOON;
 static int terCall(Node *c, Env *env, const char *n) {
     needObj(c);
+    if (IS("setSun") || IS("setMoon")) {   /* (0.10.2) 하늘 · 시간대: 각도 (0 = 동쪽 지평선 · 90 = 가장 높이 · 180 = 서쪽 · 그 너머 = 지평선 아래) · 원반 반지름 (각도) · 빛 세기 · 그림 (없어도 됨) · 비우면 없앰 */
+        SkyBody *b = IS("setSun") ? &SKY_SUN : &SKY_MOON;
+        if (c->args.n == 0) { b->on = 0; redraw(); return S_OK; }
+        double a = numArg(c->args.v[0], env), r = numArg(c->args.v[1], env), s = numArg(c->args.v[2], env);
+        if (!isfinite(a)) RT(c->args.v[0], "각도가 숫자가 아닙니다");
+        if (!(r >= 0 && r <= 45)) RT(c->args.v[1], "원반 반지름은 0 ~ 45 도입니다 (받은 값: %g)", r);
+        if (!(s >= 0 && s <= 10)) RT(c->args.v[2], "빛 세기는 0 ~ 10 입니다 (받은 값: %g)", s);
+        b->ang = fmod(a, 360); if (b->ang < 0) b->ang += 360; b->rad = r; b->str = s; b->tex[0] = 0;
+        if (c->args.n >= 4) { char *p = strArg(c->args.v[3], env); snprintf(b->tex, sizeof b->tex, "%s", p); free(p); }
+        b->on = 1; redraw(); return S_OK;
+    }
     if (!(IS("heightAt") || IS("slopeAt") || IS("scatterCount") || IS("caveAt"))) ter_bake_pause();   /* (0.10.1) 지형을 바꾸는 명령: 뒤 스레드 굽기가 끝나길 기다리고 멈춤 (다음 그리기에서 풀림) */
     if (IS("setTerrainLimit")) {   /* 한 변의 꼭짓점 (= 높이 그림 픽셀) 수 한도 · 기본 1025 · 이미 만든 지형은 그대로 */
         double v = numArg(c->args.v[0], env); if (!(v >= 17 && v <= TER_LIMMAX)) RT(c->args.v[0], "지형 한도는 17 ~ %d 입니다 (한 변의 꼭짓점 수 · 기본 %d · 받은 값: %g)", TER_LIMMAX, TER_MAXV, v);

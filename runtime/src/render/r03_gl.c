@@ -569,6 +569,56 @@ static void blGL(int w, int h) {
     G.Viewport(0, 0, w, h); G.Enable(GL_DEPTH_TEST); if (sc) G.Enable(GL_SCISSOR_TEST);
     G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 }
+/* (0.10.2) opx.setAO — 화면 공간 둘레 가림: 깊이를 베껴 화소마다 둘레 12 곳 (반지름 0.6 m · 돌린 나선) 을 보고 가려진 만큼 어둡게 → 반 크기 판 → 화면에 곱해 섞음 (하늘 · 먼 곳은 그대로) */
+static GLuint aoFbo, aoT[3], aoP, aoPC; static int aoW, aoH, aoOK = -1;
+static int aoInit(void) {
+    if (aoOK >= 0) return aoOK; aoOK = 0; if (!rtGLInit()) return 0;
+    static const char *VSQ = "#version 120\nattribute vec2 aQ; void main() { gl_Position = vec4(aQ, 0.0, 1.0); }\n";
+    static const char *FA = "#version 120\nuniform sampler2D uD; uniform vec2 uVp, uAB, uDst; uniform float uF, uR, uK;\n"
+        "float lz(float d) { return uAB.y / ((2.0 * d - 1.0) - uAB.x); }\n"
+        "vec3 vp(vec2 p) { p = floor(p) + 0.5; float z = lz(texture2D(uD, p / uVp).r); return vec3((p - uVp * 0.5) / uF * z, z); }\n"   /* 화소 한가운데 (깊이와 자리가 어긋나면 비스듬한 면에 줄무늬) */
+        "void main() { vec2 px = floor(gl_FragCoord.xy / uDst * uVp) + 0.5; float d0 = texture2D(uD, px / uVp).r; if (d0 >= 0.99999) { gl_FragColor = vec4(1.0); return; }\n"
+        " vec3 P = vp(px), a1 = vp(px + vec2(1.0, 0.0)) - P, a2 = P - vp(px - vec2(1.0, 0.0)), b1 = vp(px + vec2(0.0, 1.0)) - P, b2 = P - vp(px - vec2(0.0, 1.0));\n"
+        " vec3 Px = abs(a1.z) < abs(a2.z) ? a1 : a2, Py = abs(b1.z) < abs(b2.z) ? b1 : b2; vec3 n = normalize(cross(Px, Py)); if (n.z > 0.0) n = -n;\n"   /* 깊이 차가 작은 쪽 이웃으로 법선 (가장자리 · 계단 줄무늬 없게) */
+        " if (uK < 0.0) { gl_FragColor = vec4(fract(P.z / 4.0), fract(P.z), n.y * 0.5 + 0.5, 1.0); return; }\n"
+        " float rp = uR * uF / P.z; if (rp < 1.5) { gl_FragColor = vec4(1.0); return; } rp = min(rp, 120.0);\n"
+        " float an = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); float ao = 0.0;\n"
+        " for (int i = 0; i < 12; i++) { float t = (float(i) + 0.5) / 12.0, a = an + float(i) * 2.3999632; vec2 o = vec2(cos(a), sin(a)) * rp * t; vec3 Q = vp(px + o), v = Q - P; float vv = dot(v, v);\n"
+        "  ao += max(0.0, dot(v, n) - 0.004 * P.z) / (vv + 0.01) * (1.0 - smoothstep(uR * uR, 4.0 * uR * uR, vv)); }\n"
+        " ao = clamp(1.0 - uK * uR * ao / 12.0, 0.0, 1.0); ao = ao * ao; ao = mix(ao, 1.0, smoothstep(60.0, 120.0, P.z)); gl_FragColor = vec4(vec3(ao), 1.0); }\n";
+    static const char *FC = "#version 120\nuniform sampler2D uS; uniform vec2 uSrc, uDst;\n"   /* 4 곳 평균 (반 크기 · 무늬 지움) 후 곱하기 */
+        "void main() { vec2 uv = gl_FragCoord.xy / uDst, h = 1.0 / uSrc; float a = 0.25 * (texture2D(uS, uv + vec2(-h.x, -h.y)).r + texture2D(uS, uv + vec2(h.x, -h.y)).r + texture2D(uS, uv + vec2(-h.x, h.y)).r + texture2D(uS, uv + h).r); gl_FragColor = vec4(vec3(a), 1.0); }\n";
+    aoP = rtProg(VSQ, FA, 1); aoPC = rtProg(VSQ, FC, 1); if (!aoP || !aoPC) return 0;
+    GX.GenFramebuffers(1, &aoFbo); GX.GenTextures(3, aoT); aoOK = 1; return 1;
+}
+static void aoGL(int w, int h, double n, double f) {
+    if (!OPX_AO || MIRP || w < 16 || h < 16 || !aoInit()) return;
+    { static int off = -1; if (off < 0) off = getenv("JDH_NOAO") != NULL; if (off) return; }
+    int hw = (w + 1) / 2, hh = (h + 1) / 2;
+    if (aoW != w || aoH != h) { aoW = w; aoH = h; G.ActiveTexture(GL_TEXTURE0);
+        G.BindTexture(GL_TEXTURE_2D, aoT[0]); G.TexImage2D(GL_TEXTURE_2D, 0, 0x81A6, w, h, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
+        G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, 0x884C, GL_NONE);
+        G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        G.BindTexture(GL_TEXTURE_2D, aoT[1]); G.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, hw, hh, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+        G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); }
+    GLint of; G.GetIntegerv(0x8CA6, &of); GLboolean sc = G.IsEnabled(GL_SCISSOR_TEST);
+    G.ActiveTexture(GL_TEXTURE0); G.BindTexture(GL_TEXTURE_2D, aoT[0]); GX.CopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+    G.Disable(GL_DEPTH_TEST); G.Disable(GL_BLEND); G.Disable(GL_SCISSOR_TEST); G.DepthMask(GL_FALSE);
+    G.BindBuffer(GL_ARRAY_BUFFER, rtQb); G.EnableVertexAttribArray(1); G.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8, (void *)0);
+    GX.BindFramebuffer(0x8D40, aoFbo); GX.FramebufferTexture2D(0x8D40, 0x8CE0, GL_TEXTURE_2D, aoT[1], 0); G.Viewport(0, 0, hw, hh);
+    G.UseProgram(aoP); G.Uniform1i(G.GetUniformLocation(aoP, "uD"), 0); G.Uniform2f(G.GetUniformLocation(aoP, "uVp"), (float)w, (float)h); G.Uniform2f(G.GetUniformLocation(aoP, "uDst"), (float)hw, (float)hh);
+    G.Uniform2f(G.GetUniformLocation(aoP, "uAB"), (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n))); G.Uniform1f(G.GetUniformLocation(aoP, "uF"), (float)C3f);
+    { const char *e = getenv("JDH_AOR"), *k = getenv("JDH_AOK"); G.Uniform1f(G.GetUniformLocation(aoP, "uR"), e ? (float)atof(e) : 0.6f); G.Uniform1f(G.GetUniformLocation(aoP, "uK"), k ? (float)atof(k) : 2.0f); }
+    G.DrawArrays(GL_TRIANGLES, 0, 3);
+    GX.BindFramebuffer(0x8D40, (GLuint)of); G.Viewport(0, 0, w, h);
+    G.Enable(GL_BLEND); if (getenv("JDH_AODBG")) G.BlendFuncSeparate(GL_ONE, GL_ZERO, GL_ZERO, GL_ONE); else G.BlendFuncSeparate(GL_DST_COLOR, GL_ZERO, GL_ZERO, GL_ONE);   /* 곱하기 (JDH_AODBG = 가림만 보기) */
+    G.UseProgram(aoPC); G.BindTexture(GL_TEXTURE_2D, aoT[1]); G.Uniform1i(G.GetUniformLocation(aoPC, "uS"), 0); G.Uniform2f(G.GetUniformLocation(aoPC, "uSrc"), (float)hw, (float)hh); G.Uniform2f(G.GetUniformLocation(aoPC, "uDst"), (float)w, (float)h);
+    G.DrawArrays(GL_TRIANGLES, 0, 3);
+    G.DisableVertexAttribArray(1); G.BindTexture(GL_TEXTURE_2D, 0);
+    G.Enable(GL_DEPTH_TEST); if (sc) G.Enable(GL_SCISSOR_TEST);
+    G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+}
 static void glDraw3(void) {
     impFlushGpu();
     static GLV *VB; static int cap; int n3 = nT3B * 3;
@@ -642,7 +692,7 @@ static void glDraw3(void) {
     }
     G.Disable(GL_POLYGON_OFFSET_FILL);
     G.DisableVertexAttribArray(GLA_P); G.DisableVertexAttribArray(GLA_C); G.DisableVertexAttribArray(GLA_T); G.DisableVertexAttribArray(GLA_F); G.DisableVertexAttribArray(GLA_W);
-    blGL(w, h);
+    aoGL(w, h, n, f); blGL(w, h);
     G.BindBuffer(GL_ARRAY_BUFFER, (GLuint)abuf); G.UseProgram((GLuint)prog);
     G.DepthMask(dm); if (!dt) G.Disable(GL_DEPTH_TEST);
     G.BlendFuncSeparate((GLenum)bs[0], (GLenum)bs[1], (GLenum)bs[2], (GLenum)bs[3]); if (!blend) G.Disable(GL_BLEND);
