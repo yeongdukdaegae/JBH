@@ -37,6 +37,9 @@
 //                                    · realistic trees (real…) collide with the trunk only (leaves · side branches let things through)
 //   tra.plant("id", "kind", [x, z]);        one more at that spot (ignores the rule · snapped to the ground)
 //   tra.clearScatter("id", "kind");         removes every item of that kind
+//   tra.setSun(60, 2, 1, "");     sun — angle (0 = east horizon · 90 = highest · 180 = west · 180 ~ 360 = below the horizon = night) · disc radius (0 ~ 45 degrees) · light strength (0 ~ 10) · image (optional)
+//                                sky colour · red horizon at sunset · light direction · brightness · fog colour follow the angle · tra.setSun(); = no sun
+//   tra.setMoon(250, 1.5, 0.3, "");   moon — same values as the sun · weak light from the moon at night + stars · tra.setMoon(); = no moon
 //   tra.clearArea("id", [x, z], radius);   clearing — removes scattered things (all kinds) inside and the grass (soft edge) · stays empty when you plant again with addScatter · setScatterRule (plant still plants) · for houses · paths · yards
 //
 // ── Shaping with an object (0.10.1) ──

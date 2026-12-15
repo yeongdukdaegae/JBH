@@ -546,6 +546,8 @@ Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "t
 Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · その位置にもうひとつ植える
 Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · その種類をすべて消す
 Terra	clearArea	builtin	("id", [x, z], r)	clearArea("$0", [0, 0], 10);	Terra · 空き地 (木 · 草なし)
+Terra	setSun	builtin	(angle, rad, str, "tex")	setSun(60, 2, 1, "");	Terra · 太陽 (角度 · 半径 · 強さ · 画像)
+Terra	setMoon	builtin	(angle, rad, str, "tex")	setMoon(250, 1.5, 0.3, "");	Terra · 月 (角度 · 半径 · 強さ · 画像)
 Terra	polyBrush	builtin	("id", "obj", "seat", [w, v], soft, "smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · オブジェクトの形で地形を削る (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (レイヤー · 画像 "" = 組み込み · 密度 · 高さ)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草の風 (向き · 強さ 0 ~ 1)
@@ -577,6 +579,9 @@ optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · リアル�
 optix	setObjRefract	builtin	(string, float)	setObjRefract("id", 1.5);	opx · リアルな透明の屈折率 (1 ~ 3 · ガラス 1.5)
 optix	setRefraction	builtin	(bit, string)	setRefraction(false, "id");	opx · 屈折オン/オフ ("" = 全体)
 optix	setShader	builtin	(bit)	setShader(false);	opx · リアルな光のオン · オフ (既定 1)
+optix	setBloom	builtin	(bit)	setBloom(true);	opx · ブルーム (明るい所がにじむ)
+optix	setAO	builtin	(bit)	setAO(true);	opx · アンビエントオクルージョン
+optix	setShadow	builtin	(bit)	setShadow(true);	opx · 太陽の影
 optix	isShader	var	bit	isShader	opx · リアルな光がオン (bit)
 optix	setObjMetal	builtin	("id", 反射率, 色)	setObjMetal("id", 0.9, "#e8b860");	opx · 金属 (反射率 · 色)
 optix	setSpark	builtin	([x,y,z], [方向], 角度, 色, 半径, 強さ, 点灯ms, 消灯ms)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 周りを照らす)

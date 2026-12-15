@@ -1,5 +1,7 @@
 0.10.2
 新增
+- 光效（optix）：opx.setBloom(bit) 泛光 · opx.setAO(bit) 環境光遮蔽 · opx.setShadow(bit) 太陽陰影貼圖（GPU 繪製 · 泛光在 HTML 中也有）
+- 天空 · 時段（Terra）：tra.setSun(角度, 半徑, 強度, "圖片") · tra.setMoon(…) — 天空顏色 · 晚霞 · 夜晚星星 · 來自太陽/月亮的光 · 霧色隨角度變化 · 不帶參數呼叫即去掉
 - Recorder（Emulator 子外掛 · 官方）：工具列 ⏺ → 選擇巨集 · 解析度 · 畫質 · fps · 儲存位置後「● 錄製」— 不在螢幕上顯示，依遊戲時鐘逐幀精確錄製 · 直到「■ 停止」· Windows = MP4 (H.264) · Linux = AVI (MJPEG) · 無聲音 · 設定儲存在 專案/emulator/recorder.json
 - 外掛選單（Recorder · Emulator 存檔點 · 速度 · 場景等）也使用與 Dev. 選單相同的深色主題 · 勾選顯示為強調色 ✓ · 子選單在已開啟選單旁展開（外掛 uMenu：行首 Tab）· 開啟時目前的值（Emulator 為最後儲存 · 讀取的存檔點）所在列已選取
 - 執行器：--record 檔案 [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max]（jdh run 也原樣傳遞）
@@ -85,6 +87,7 @@
 · Fluwery: 高度場方式 = 淺水方程 (SWE · 水真正流動擴散 · 波速隨深度) · 粒子方式 = 渦量約束 (Macklin & Müller PBF) · 落水動量產生波紋 · 水流粗細均勻 · 真實洗手台尺寸範例 (setSpacing 可到 0.01)
 · Styler: 右鍵節點時其他節點透明度 0.9 · 滑鼠懸停不強調 · 該節點的箭頭用強調色加粗顯示在其他節點之上
 修復
+- 地形紋理模糊糊成一片的問題：依幀時間上傳更多大塊地形圖 · 模糊的區塊優先 · 提高烘焙解析度 · 關閉故意多模糊一級的處理
 - jdh build exe: 刪除 Windows EXE 旁邊殘留的 assets.lib (連結器副產物 · 執行不需要)
 - optix: 透過玻璃追蹤光線時把從物體後面穿過的光當作擊中物體 — 球等物體的像沿折射光方向向後拉長 (深度緩衝沒有厚度 · 現在只把表面緊後方算作擊中, 更靠後的光繼續追蹤 · EXE · HTML · 軟體繪製)
 - jdh build html: 執行器原始碼改變後仍沿用先前編譯的遊戲引擎的問題 (只比較了版本號和函式庫)

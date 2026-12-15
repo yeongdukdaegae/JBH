@@ -546,6 +546,8 @@ Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "t
 Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · 在該位置再種一個
 Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · 刪除該種類的全部
 Terra	clearArea	builtin	("id", [x, z], r)	clearArea("$0", [0, 0], 10);	Terra · 空地 (清除樹 · 草)
+Terra	setSun	builtin	(angle, rad, str, "tex")	setSun(60, 2, 1, "");	Terra · 太陽 (角度 · 半徑 · 強度 · 圖片)
+Terra	setMoon	builtin	(angle, rad, str, "tex")	setMoon(250, 1.5, 0.3, "");	Terra · 月亮 (角度 · 半徑 · 強度 · 圖片)
 Terra	polyBrush	builtin	("id", "obj", "seat", [w, v], soft, "smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 用物體形狀塑造地形 (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (圖層 · 圖片 "" = 內建 · 密度 · 高度)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草的風 (方向 · 強度 0 ~ 1)
@@ -577,6 +579,9 @@ optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · 真實透�
 optix	setObjRefract	builtin	(string, float)	setObjRefract("id", 1.5);	opx · 真實透明折射率 (1 ~ 3 · 玻璃 1.5)
 optix	setRefraction	builtin	(bit, string)	setRefraction(false, "id");	opx · 折射開關 ("" = 全部)
 optix	setShader	builtin	(bit)	setShader(false);	opx · 真實光照開 · 關 (預設 1)
+optix	setBloom	builtin	(bit)	setBloom(true);	opx · 泛光 (亮處暈開)
+optix	setAO	builtin	(bit)	setAO(true);	opx · 環境光遮蔽
+optix	setShadow	builtin	(bit)	setShadow(true);	opx · 太陽陰影
 optix	isShader	var	bit	isShader	opx · 真實光照已開啟 (bit)
 optix	setObjMetal	builtin	("id", 反射率, 顏色)	setObjMetal("id", 0.9, "#e8b860");	opx · 金屬 (反射率 · 顏色)
 optix	setSpark	builtin	([x,y,z], [方向], 角度, 顏色, 半徑, 強度, 亮起ms, 熄滅ms)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 照亮周圍)

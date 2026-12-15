@@ -597,6 +597,12 @@ jobs:
           jdh new project OpxGame && cp tests/fixtures/opx-main.jb OpxGame/main.jb
           (cd OpxGame && timeout 120 jawbreaker . | tee ../opx-out.txt)
           grep -qxF 'opx rooms 5 at 1 0' opx-out.txt && grep -qxF 'opx ok' opx-out.txt
+      - name: (0.10.2) 하늘 · 시간대 (tra.setSun / setMoon) + 블룸 · AO · 그림자 켜기/끄기
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project SkyGame && cp tests/fixtures/sky-main.jb SkyGame/main.jb
+          (cd SkyGame && timeout 120 jawbreaker . | tee ../sky-out.txt)
+          grep -qxF 'sky day' sky-out.txt && grep -qxF 'sky night' sky-out.txt && grep -qxF 'sky ok' sky-out.txt
       - name: (0.10.1) Fluwery 유체 투명도 (setClarity · 물 위 · 물속 · 끄기)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

@@ -546,6 +546,8 @@ Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "t
 Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · 그 자리에 하나 더 심기
 Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · 그 종류를 모두 지움
 Terra	clearArea	builtin	("id", [x, z], r)	clearArea("$0", [0, 0], 10);	Terra · 공터 (나무 · 풀 비움)
+Terra	setSun	builtin	(angle, rad, str, "tex")	setSun(60, 2, 1, "");	Terra · 해 (각도 · 반지름 · 세기 · 그림)
+Terra	setMoon	builtin	(angle, rad, str, "tex")	setMoon(250, 1.5, 0.3, "");	Terra · 달 (각도 · 반지름 · 세기 · 그림)
 Terra	polyBrush	builtin	("id", "obj", "seat", [w, v], soft, "smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 오브젝트 모양으로 깎기 (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 풀 (겹 · 그림 "" = 기본 · 촘촘함 · 키)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 풀 바람 (방향 · 세기 0 ~ 1)
@@ -577,6 +579,9 @@ optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · 사실적 �
 optix	setObjRefract	builtin	(string, float)	setObjRefract("id", 1.5);	opx · 사실적 투명 굴절률 (1 ~ 3 · 유리 1.5)
 optix	setRefraction	builtin	(bit, string)	setRefraction(false, "id");	opx · 빛 꺾임 켜기 · 끄기 ("" = 전체)
 optix	setShader	builtin	(bit)	setShader(false);	opx · 사실적 빛 켜기 · 끄기 (기본 1)
+optix	setBloom	builtin	(bit)	setBloom(true);	opx · 블룸 (밝은 곳 번짐)
+optix	setAO	builtin	(bit)	setAO(true);	opx · 둘레 가림 (AO)
+optix	setShadow	builtin	(bit)	setShadow(true);	opx · 해 그림자
 optix	isShader	var	bit	isShader	opx · 사실적 빛 켜짐 (bit)
 optix	setObjMetal	builtin	("id", 반사율, 색)	setObjMetal("id", 0.9, "#e8b860");	opx · 금속 (반사율 · 색)
 optix	setSpark	builtin	([x,y,z], [방향], 각, 색, 반지름, 세기, 켜짐ms, 꺼짐ms)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 불꽃 (빛 + 둘레 비춤)

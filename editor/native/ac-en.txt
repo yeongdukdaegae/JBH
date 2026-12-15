@@ -546,6 +546,8 @@ Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "t
 Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · plant one more there
 Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · remove every item of that kind
 Terra	clearArea	builtin	("id", [x, z], r)	clearArea("$0", [0, 0], 10);	Terra · clearing (no trees · grass)
+Terra	setSun	builtin	(angle, rad, str, "tex")	setSun(60, 2, 1, "");	Terra · sun (angle · radius · strength · image)
+Terra	setMoon	builtin	(angle, rad, str, "tex")	setMoon(250, 1.5, 0.3, "");	Terra · moon (angle · radius · strength · image)
 Terra	polyBrush	builtin	("id", "obj", "seat", [w, v], soft, "smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · shape terrain with an object (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · grass (layer · image "" = built-in · density · height)
 Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · grass wind (direction · strength 0 – 1)
@@ -577,6 +579,9 @@ optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · realistic t
 optix	setObjRefract	builtin	(string, float)	setObjRefract("id", 1.5);	opx · realistic transparency refractive index (1 ~ 3 · glass 1.5)
 optix	setRefraction	builtin	(bit, string)	setRefraction(false, "id");	opx · refraction on/off ("" = all)
 optix	setShader	builtin	(bit)	setShader(false);	opx · realistic light on / off (default 1)
+optix	setBloom	builtin	(bit)	setBloom(true);	opx · bloom (bright areas glow)
+optix	setAO	builtin	(bit)	setAO(true);	opx · ambient occlusion
+optix	setShadow	builtin	(bit)	setShadow(true);	opx · sun shadows
 optix	isShader	var	bit	isShader	opx · realistic light is on (bit)
 optix	setObjMetal	builtin	("id", rate, colour)	setObjMetal("id", 0.9, "#e8b860");	opx · metal (reflect rate · colour)
 optix	setSpark	builtin	([x,y,z], [dir], angle, colour, radius, strength, inMs, outMs)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · spark (glow + lights around)
