@@ -1,5 +1,11 @@
 0.10.2
 新增
+- Recorder（Emulator 子外掛 · 官方）：工具列 ⏺ → 選擇巨集 · 解析度 · 畫質 · fps · 儲存位置後「● 錄製」— 不在螢幕上顯示，依遊戲時鐘逐幀精確錄製 · 直到「■ 停止」· Windows = MP4 (H.264) · Linux = AVI (MJPEG) · 無聲音 · 設定儲存在 專案/emulator/recorder.json
+- 外掛選單（Recorder · Emulator 存檔點 · 速度 · 場景等）也使用與 Dev. 選單相同的深色主題 · 勾選顯示為強調色 ✓ · 子選單在已開啟選單旁展開（外掛 uMenu：行首 Tab）· 開啟時目前的值（Emulator 為最後儲存 · 讀取的存檔點）所在列已選取
+- 執行器：--record 檔案 [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max]（jdh run 也原樣傳遞）
+- Emulator：僅遊戲畫面的全螢幕（標題列按鈕 · F11 · Esc 返回）— 不需試驗性功能
+- Emulator：存檔點 · 巨集儲存在專案資料夾（專案/emulator/points · macros）· 存檔點為 point.json（遊戲時刻 · 種子 · 速度 · 解析度 · 輸入數 …）· 舊存檔點在首次開啟時搬移
+- Emulator 圖層列表：將暫停時刻（含 0 秒）的畫面分為「物件」層與「畫布(UI)」層 · 物件層於 ModelList(3D) / LayerCake(2D) 編輯，畫布層於 LayerCake 單獨編輯 · 「套用到原始碼」直接寫入建立該物件的行 · 左下場景選單可檢視其他場景（非目前場景時顯示「凍結的場景」）
 - 簡短變數宣告: int a = 5; · float b; · matrix[2, 2] m; · public int hp; (省略 var · call · 舊寫法照常可用)
 - Dev. · Lite: 字串中的 \n · \t · \" 等跳脫字元以薄荷色醒目提示
 - Dev.: 編輯器不再進入覆寫模式 (忽略 Insert 鍵 · 在中間輸入會取代後面的字元)

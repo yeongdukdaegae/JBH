@@ -1,0 +1,23 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+// (0.10.2) Emulator 층 목록 · 장면 보기 시험 (tests/emu_layers.py) — 처음 장면 "field" (오브젝트 2 + 캔버스 글자) · 둘째 장면 "pause" (판 하나)
+run{
+    can.setUpScene();
+    can.nameScene("field");
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setDisplayColor("#203040");
+    dis.setObject([-200, 0], "hero", [80, 80], "#ff6040");
+    dis.setObjCyl([150, 50], "coin", 30, "#ffd040");
+    dis.setObjLayer("coin", 3);
+    dis.setText([0, 200], "점수 0", "score", 30, false, "#ffffff");
+    can.setUi("score");
+    can.setScene("pause");
+    can.sendtoScene("pause");
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "panel", [400, 300], "#4080ff");
+    can.sendtoScene("field");
+    print("layers ready");
+}

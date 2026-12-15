@@ -1890,6 +1890,7 @@ JDH_PLUGIN int modellist_open(const char *text, const wchar_t *from) {
 }
 /* 다른 플러그인 · 시험: 코드 글 (UTF-8) → 노드 (지금 것을 바꿈) · 지금 노드 → 코드 (full 1 = 파일 꼴 · 돌려준 글은 modellist_free) */
 JDH_PLUGIN int modellist_code_in(const char *code) { if (!H || !code) return 0; dimFor(code); snap(); NN = 0; SELN = -1; int g = parseCode(code); afterParse(g, L"code"); return g; }
+JDH_PLUGIN int modellist_show(int on) { if (!H || !SIDE) return 0; H->cvShow(SIDE, on != 0); if (PREV) InvalidateRect(PREV, NULL, TRUE); return 1; }   /* (0.10.2) 다른 플러그인 (Emulator 층 편집) 이 패널을 펼침 */
 JDH_PLUGIN char *modellist_code_out(int full) { Buf b = {0}; emitAll(&b, full, NULL); return b.s; }
 JDH_PLUGIN void modellist_free(void *p) { free(p); }
 JDH_PLUGIN int modellist_kef(int kef, int anim, const char *animId, int ms) {   /* (0.9.8 KefRame) 「키프레임」 칸 · 애니메이팅 칸 켜기 · 고를 애니메이션 · 시각 — 시험 · 다른 플러그인 · 돌려줌 = 키프레임 수 */

@@ -100,6 +100,9 @@ void jaw_time_set_utc(double h) { UTC_OFF = h; UTC_SET = 1; }
 double jaw_now(int k) {
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
     long ms = ts.tv_nsec / 1000000;
+#ifndef JB_WASM
+    if (k == 8 && RT_REC) { static double rb = -1; if (rb < 0) rb = ts.tv_sec + ts.tv_nsec / 1e9 - perf_now() / 1000; return rb + perf_now() / 1000; }   /* (0.10.2) 녹화 중 = 게임 시계 (걸음 시계로 빨리 그려도 영상 속 시간이 맞게) */
+#endif
     if (k == 8) {   /* (0.10.1) 처음 한 번 잰 실제 시각 + 단조 시계 (마이크로초 아래까지) — 밀리초로 자르면 165 Hz 에서 프레임 간격이 6 · 7 ms 로 번갈아 움직임이 떨리고, Windows 의 실제 시각은 더 거칠 수 있음 */
         static double base = -1, m0; struct timespec mt; clock_gettime(CLOCK_MONOTONIC, &mt); double m = mt.tv_sec + mt.tv_nsec / 1e9;
         if (base < 0 || fabs(base + (m - m0) - (ts.tv_sec + ts.tv_nsec / 1e9)) > 1.0) { base = ts.tv_sec + ts.tv_nsec / 1e9; m0 = m; }   /* 시계를 고친 경우 (1 초 넘게 어긋남) 다시 맞춤 */

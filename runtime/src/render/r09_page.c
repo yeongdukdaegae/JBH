@@ -358,7 +358,18 @@ void rd_paint(void) {
         if (on) { double t0 = perf_now(); R3_MS[2] = 0; memset(TT, 0, sizeof TT); gamePaint(); fprintf(cf, "%.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f\n", t0, perf_now() - t0, R3_MS[2], R3_MS[0], R3_MS[1], SPK[1], SPK[2], SPK[3], TT[0], TT[1], TT[2], TT[3], TT[4], TT[5]); return; }
     }
 #endif
-    gamePaint();
+    {   /* (0.10.2) Emulator 장면 보기: 그림만 고른 장면으로 · 지금 켜진 장면이 아니면 왼쪽 위에 「장면 멈춤」 */
+        extern int gfx_view_begin(void); extern void gfx_view_end(int); extern const char *gfx_view_frozen(void);
+        const char *fz = gfx_view_frozen(); int vk = gfx_view_begin();
+        gamePaint();
+        gfx_view_end(vk);
+#ifndef JB_WASM
+        if (fz) { static TextImg ti; char *t = jb_fmt("■ 장면 멈춤 — %s", fz); textImgMake(&ti, t, 18, "#ffffff", 0, 1, 1); free(t);
+            if (ti.tex) { int pw, ph; pixSize(&pw, &ph); (void)ph; float k = (float)fmax(1, pw / 1280.0), x = 8 * k, y = 8 * k;
+                SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(ren, 40, 90, 170, 215); SDL_FRect b = {x, y, (float)ti.W + 16 * k, (float)ti.H + 8 * k}; SDL_RenderFillRectF(ren, &b);
+                SDL_FRect d = {x + 8 * k, y + 4 * k, (float)ti.W, (float)ti.H}; SDL_SetTextureAlphaMod(ti.tex, 255); SDL_RenderCopyF(ren, ti.tex, NULL, &d); } }
+#endif
+    }
 }
 void rd_present(void) { if (opened && ren) { double t = FL_ON > 0 ? perf_now() : 0; SDL_RenderPresent(ren);
 #if defined(_WIN32) && !defined(JB_WASM)
@@ -367,6 +378,13 @@ void rd_present(void) { if (opened && ren) { double t = FL_ON > 0 ? perf_now() :
       if (dm && !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN)) dwmFlush(); }
 #endif
     if (FL_ON > 0) FL_PRES += perf_now() - t; } }
+unsigned char *rd_read_pixels(int *pw, int *ph) {
+    if (!opened || !ren) return NULL;
+    int w, h; SDL_GetRendererOutputSize(ren, &w, &h); if (w <= 0 || h <= 0) return NULL;
+    unsigned char *px = jb_alloc((size_t)w * h * 4);
+    if (SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_ABGR8888, px, w * 4)) { free(px); return NULL; }
+    *pw = w; *ph = h; return px;
+}
 int rd_shot(const char *png) {
     if (!opened || !ren) return 0;
     int w, h; SDL_GetRendererOutputSize(ren, &w, &h);   /* 창 전체 (PageJaw 게임 칸이 있어도) */

@@ -1,0 +1,12 @@
+{
+    "id": "recorder",
+    "name": "Recorder",
+    "version": "1.0",
+    "author": "JawBreaker",
+    "description": "Emulator 하위 — 게임을 화면에 보이지 않고 영상으로 녹화 (매크로 · 화질 · fps · 저장 위치) · Windows = MP4 (H.264) · 리눅스 = AVI (MJPEG)",
+    "api": 2,
+    "jdhMin": "0.10.2",
+    "parent": "emulator",
+    "dll": "recorder.dll",
+    "so": "recorder.so"
+}

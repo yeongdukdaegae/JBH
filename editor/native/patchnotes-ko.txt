@@ -1,5 +1,11 @@
 0.10.2
 추가
+- Recorder (Emulator 하위 공식 플러그인): 도구 막대 ⏺ → 매크로 · 해상도 · 화질 · fps · 저장 위치를 고르고 「● 녹화」 — 화면에 보이지 않게 게임 시계로 프레임마다 정확히 녹화 · 「■ 중지」까지 · Windows = MP4 (H.264) · 리눅스 = AVI (MJPEG) · 소리 없음 · 설정은 프로젝트/emulator/recorder.json
+- 플러그인 메뉴 (Recorder · Emulator 지점 · 속도 · 장면 등) 도 Dev. 메뉴와 같은 어두운 테마로 그림 · 체크 표시는 강조색 ✓ · 하위 메뉴는 열린 메뉴 옆에 붙어 펼쳐짐 (플러그인 uMenu: 줄 앞 탭) · 열리면 지금 값 (Emulator 는 마지막으로 저장 · 불러온 지점) 줄이 선택된 상태
+- 실행기: --record 파일 [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max] (jdh run 도 그대로 넘김)
+- Emulator: 게임 화면 전체화면 (머리 단추 · F11 · Esc = 돌아옴) — 시범적 기능 없이도
+- Emulator: 지점 · 매크로를 프로젝트 폴더 (프로젝트/emulator/points · macros) 에 저장 · 지점은 point.json (게임 시각 · 시드 · 속도 · 해상도 · 입력 수 …) · 예전 지점은 처음 열 때 옮김
+- Emulator 층 목록: 멈춘 시점(0초도)의 화면을 「오브젝트」와 「캔버스(UI)」 층으로 나눠 보고, 오브젝트 층은 ModelList(3D) · LayerCake(2D), 캔버스 층은 LayerCake 에서 따로 편집 · 「소스에 적용」으로 만든 줄에 직접 씀 · 왼쪽 아래 장면 메뉴로 다른 장면 보기 (지금 켜진 장면이 아니면 「장면 멈춤」 표시)
 - 짧은 변수 선언: int a = 5; · float b; · matrix[2, 2] m; · public int hp; (var · call 생략 · 예전 문법도 그대로)
 - Dev. · Lite: 문자열 안 \n · \t · \" 같은 이스케이프를 민트색으로 강조
 - Dev.: 에디터가 덮어쓰기 모드로 바뀌지 않음 (Insert 키 무시 · 중간에 친 글자가 뒤 글자를 지우던 것)

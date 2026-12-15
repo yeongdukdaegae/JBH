@@ -1407,7 +1407,7 @@ static HWND mkBtn(HWND parent, int id, const wchar_t *text, int style) {
     SetWindowLongPtrW(b, GWLP_USERDATA, style); SendMessageW(b, WM_SETFONT, (WPARAM)hFontBold, TRUE); return b;
 }
 /* 메뉴 (☰ · 탐색기 오른쪽 단추) — 어두운 바탕 · 아이콘 · 단축키 */
-typedef struct { wchar_t icon[8], text[160], hint[24]; int check, sep; } MItem;
+typedef struct { wchar_t icon[8], text[160], hint[24]; int check, sep, sub; } MItem;
 static MItem MIT[96]; static int NMIT;
 static void menuAdd(HMENU m, int id, const wchar_t *icon, const wchar_t *text, const wchar_t *hint, int check) {
     if (NMIT >= 96) return; MItem *it = &MIT[NMIT++]; ZeroMemory(it, sizeof *it);
@@ -1436,6 +1436,9 @@ static void menuDraw(DRAWITEMSTRUCT *d) {
         else { int hw = 0; if (it->hint[0]) { hw = textW(dc, hFontSmall, it->hint) + SC(10); }
             textAt(dc, hFontBold, TH.accent, r.left, r.top, w - SC(12) - hw, h, L"✓", DT_RIGHT | DT_VCENTER | DT_SINGLELINE); }
     }
+    if (it->sub) {   /* (0.10.2) 하위 메뉴 화살표: 우리 색으로 그리고 시스템 (검은) 화살표는 가림 */
+        textAt(dc, hFontBold, dis ? mix(TH.panel, TH.text, 80) : TH.dim, r.left, r.top, w - SC(12), h, L"\u203a", DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        ExcludeClipRect(dc, r.left, r.top, r.right, r.bottom); }
 }
 /* ----- 작은 창 (설정 · APK · 이름 입력) ----- */
 typedef struct { int done, result; int (*onCmd)(HWND d, int id, int code); } DlgCtx;
@@ -4603,11 +4606,34 @@ static int uTimerW(int ms, JdhCmdFn fn, void *ud) {
     CVTM[k].fn = fn; CVTM[k].ud = ud; CVTM[k].id = SetTimer(NULL, 0, (UINT)(ms < 10 ? 10 : ms), cvTimerProc); if (!CVTM[k].id) { CVTM[k].fn = NULL; return 0; } return k + 1;
 }
 static void uTimerStopW(int id) { if (id < 1 || id > NCVTM || !CVTM[id - 1].fn) return; KillTimer(NULL, CVTM[id - 1].id); CVTM[id - 1].fn = NULL; }
+static int UMSEL = -1;   /* (0.10.2) uMenu 가 열릴 때 미리 선택할 줄 (구분선 포함 위치) — WM_ENTERIDLE 에서 MN_SELECTITEM */
+static HMENU UMSUBM[16]; static int UMSUBP[16], NUMSUB; static HMENU UMPEND;   /* 하위 메뉴마다 체크된 줄 · 열린 하위 메뉴 (WM_INITMENUPOPUP) */
 static void uMenuW(const char *items, JdhPickFn fn, void *ud) {
-    if (!items || !fn) return; HMENU m = CreatePopupMenu(); int k = 0; wchar_t *all = u8w(items);
-    for (wchar_t *ln = all, *nx; ln; ln = nx) { nx = wcschr(ln, L'\n'); if (nx) *nx++ = 0; if (!wcscmp(ln, L"-")) AppendMenuW(m, MF_SEPARATOR, 0, NULL); else { AppendMenuW(m, MF_STRING, (UINT_PTR)(++k), ln); } }
+    /* (0.10.2) 플러그인 메뉴도 Dev. 메뉴와 같은 어두운 그림 (menuNew · 테마 색) · 줄 앞 「✓ 」 = 체크 표시 · 「● 」「■ 」「▶ 」 = 아이콘 칸
+     * 줄 앞의 탭 = 바로 위 줄의 하위 메뉴 (열린 메뉴 옆에 붙어 펼쳐짐 · 탭 수 = 깊이 ≤ 3) · 하위 메뉴를 가진 줄은 고를 수 없고 번호도 안 셈 (번호 = 고를 수 있는 줄 순서) */
+    if (!items || !fn) return; HMENU m = menuNew(); int k = 0; wchar_t *all = u8w(items); UMSEL = -1; NUMSUB = 0; UMPEND = NULL;
+    wchar_t *L[200]; int nl = 0;
+    for (wchar_t *ln = all, *nx; ln && nl < 200; ln = nx) { nx = wcschr(ln, L'\n'); if (nx) *nx++ = 0; L[nl++] = ln; }
+    HMENU stk[4] = {m, NULL, NULL, NULL}; int posn[4] = {0, 0, 0, 0};
+    for (int li = 0; li < nl; li++) {
+        wchar_t *ln = L[li]; int d = 0; while (*ln == L'\t' && d < 3) { ln++; d++; } while (d > 0 && !stk[d]) d--;
+        int dn = 0; if (li + 1 < nl) { wchar_t *q = L[li + 1]; while (*q == L'\t' && dn < 3) { q++; dn++; } }
+        HMENU cur = stk[d]; int pos = posn[d]++;
+        for (int z = d + 1; z < 4; z++) stk[z] = NULL;
+        if (!wcscmp(ln, L"-")) { menuSep(cur); continue; }
+        int chk = 0; wchar_t ic[4] = {0};
+        if (!wcsncmp(ln, L"✓ ", 2)) { chk = 1; ln += 2;
+            if (d == 0) { if (UMSEL < 0) UMSEL = pos; }
+            else { int f = 0; for (int z = 0; z < NUMSUB; z++) if (UMSUBM[z] == cur) f = 1; if (!f && NUMSUB < 16) { UMSUBM[NUMSUB] = cur; UMSUBP[NUMSUB++] = pos; } } }
+        else if ((ln[0] == L'●' || ln[0] == L'■' || ln[0] == L'▶') && ln[1] == L' ') { ic[0] = ln[0]; ln += 2; }
+        while (*ln == L' ') ln++;
+        if (dn > d && d < 3 && NMIT < 96) {   /* 하위 메뉴를 가진 줄 */
+            HMENU sm = CreatePopupMenu(); MENUINFO mi; ZeroMemory(&mi, sizeof mi); mi.cbSize = sizeof mi; mi.fMask = MIM_BACKGROUND; mi.hbrBack = brPanel; SetMenuInfo(sm, &mi);
+            MItem *it = &MIT[NMIT++]; ZeroMemory(it, sizeof *it); wcsncpy(it->icon, ic, 7); wcsncpy(it->text, ln, 159); it->sub = 1;
+            AppendMenuW(cur, MF_OWNERDRAW | MF_POPUP, (UINT_PTR)sm, (LPCWSTR)it); stk[d + 1] = sm; posn[d + 1] = 0; continue; }
+        ++k; if (NMIT < 96) menuAdd(cur, k, ic, ln, NULL, chk); else AppendMenuW(cur, MF_STRING, (UINT_PTR)k, ln); }
     free(all); POINT p; GetCursorPos(&p); SetForegroundWindow(hMain);
-    int r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, hMain, NULL); DestroyMenu(m); fn(r > 0 ? r - 1 : -1, ud);
+    int r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, hMain, NULL); UMSEL = -1; NUMSUB = 0; UMPEND = NULL; DestroyMenu(m); fn(r > 0 ? r - 1 : -1, ud);
 }
 static void uAskW(const char *title, const char *init, JdhAskFn fn, void *ud) {
     if (!fn) return; wchar_t *t = u8w(title), *i = u8w(init); static wchar_t out[MAX_PATH * 4]; int ok = inputBox(t, i, out); free(t); free(i);
@@ -4814,6 +4840,27 @@ static void saveShotOf(HWND hw, const wchar_t *path) {
     free(px); SelectObject(mdc, old); DeleteObject(bm); DeleteDC(mdc); ReleaseDC(NULL, sc);
 }
 static void saveShot(const wchar_t *path) { saveShotOf(hMain, path); }
+/* (0.10.2) CI: 플러그인 단추의 팝업 메뉴 (uMenu = TrackPopupMenu) 까지 — 화면에서 바로 (창 + 오른쪽 · 아래 여유) · 메뉴 안의 타이머에서 찍고 EndMenu */
+static wchar_t MENUSHOT[MAX_PATH + 16]; static int MSNEXT;   /* MSNEXT > 0: 찍은 뒤 키로 n 번째 줄을 골라 하위 메뉴를 열고 한 번 더 찍음 (-recsub) */
+static void CALLBACK menuShotTimer(HWND hw, UINT m, UINT_PTR id, DWORD t) {
+    (void)hw; (void)m; (void)t; KillTimer(NULL, id);
+    RECT r; GetWindowRect(hMain, &r); r.right += 120; r.bottom += 40; int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN); if (r.right > sw) r.right = sw; if (r.bottom > sh) r.bottom = sh; if (r.left < 0) r.left = 0; if (r.top < 0) r.top = 0;
+    int w = r.right - r.left, h = r.bottom - r.top; HDC sc = GetDC(NULL), mdc = CreateCompatibleDC(sc); HBITMAP bm = CreateCompatibleBitmap(sc, w, h); HGDIOBJ old = SelectObject(mdc, bm);
+    BitBlt(mdc, 0, 0, w, h, sc, r.left, r.top, SRCCOPY);
+    BITMAPINFOHEADER bi; ZeroMemory(&bi, sizeof bi); bi.biSize = sizeof bi; bi.biWidth = w; bi.biHeight = h; bi.biPlanes = 1; bi.biBitCount = 24; bi.biCompression = BI_RGB;
+    DWORD row = ((w * 3 + 3) & ~3), sz = row * h; char *px = malloc(sz); GetDIBits(mdc, bm, 0, h, px, (BITMAPINFO*)&bi, DIB_RGB_COLORS);
+    BITMAPFILEHEADER fh; ZeroMemory(&fh, sizeof fh); fh.bfType = 0x4D42; fh.bfOffBits = sizeof fh + sizeof bi; fh.bfSize = fh.bfOffBits + sz;
+    HANDLE f = CreateFileW(MENUSHOT, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f != INVALID_HANDLE_VALUE) { DWORD wr; WriteFile(f, &fh, sizeof fh, &wr, NULL); WriteFile(f, &bi, sizeof bi, &wr, NULL); WriteFile(f, px, sz, &wr, NULL); CloseHandle(f); }
+    free(px); SelectObject(mdc, old); DeleteObject(bm); DeleteDC(mdc); ReleaseDC(NULL, sc);
+    if (MSNEXT > 0) {   /* 아래 화살표 n 번 + → (SendInput) → 옆에 붙은 하위 메뉴가 펼쳐짐 → 0.9 초 뒤 찍음 */
+        int n = MSNEXT; MSNEXT = 0; INPUT in[40]; int k = 0; ZeroMemory(in, sizeof in);
+        for (int i = 0; i < n && k < 36; i++) { in[k].type = INPUT_KEYBOARD; in[k++].ki.wVk = VK_DOWN; in[k].type = INPUT_KEYBOARD; in[k].ki.wVk = VK_DOWN; in[k++].ki.dwFlags = KEYEVENTF_KEYUP; }
+        in[k].type = INPUT_KEYBOARD; in[k++].ki.wVk = VK_RIGHT; in[k].type = INPUT_KEYBOARD; in[k].ki.wVk = VK_RIGHT; in[k++].ki.dwFlags = KEYEVENTF_KEYUP;   /* → = 옆에 붙은 하위 메뉴 펼침 */
+        size_t L = wcslen(MENUSHOT); if (L > 12 && !wcscmp(MENUSHOT + L - 12, L"-recmenu.bmp")) wcscpy(MENUSHOT + L - 12, L"-recsub.bmp");
+        SetTimer(NULL, 0, 900, menuShotTimer); SendInput((UINT)k, in, sizeof(INPUT)); return; }
+    EndMenu();
+}
 /* 시험용: 창을 띄워 그림만 남기고 닫음 (설정 · APK) */
 static void shotDialog(HWND d, const wchar_t *suffix) {
     ShowWindow(d, SW_SHOWNOACTIVATE); UpdateWindow(d);
@@ -4861,10 +4908,18 @@ static void emuShot(void) {
     while (!logHas(L"[Emulator] 게임 화면") && GetTickCount() - t0 < 240000) { stPump(500); if (!childProc && GetTickCount() - t0 > 5000) break; }
     logLine(L"[emushot] run screen=%d running=%d (%lu ms)", logHas(L"[Emulator] 게임 화면"), childProc != NULL, GetTickCount() - t0);
     stPump(2500); emuShotSave(L"run");
+    if (GetEnvironmentVariableW(L"JDH_EMULAY", NULL, 0)) {   /* (0.10.2) 층 목록 · 장면 보기: 멈춤 → 오브젝트 창 (오브젝트 / 캔버스 층) → 장면 1 (멈춘 장면) → 다시 지금 장면 */
+        { MSG m; ZeroMemory(&m, sizeof m); m.hwnd = hMain; m.message = WM_SYSKEYDOWN; m.wParam = VK_SPACE; m.lParam = 0x20000001; handleMsg(&m); }
+        stPump(1500); int sh = emuUi("objects", NULL, 0); stPump(1500); emuShotSave(L"layers");
+        int s1 = emuUi("scene 1", NULL, 0); stPump(1500); emuShotSave(L"scene");
+        int s0 = emuUi("scene 0", NULL, 0); stPump(1200); emuShotSave(L"scene0");
+        logLine(L"[emushot] layers pane=%d scene1=%d scene0=%d", sh, s1, s0);
+        goto emuEnd;
+    }
     { int sh = emuUi("objects", NULL, 0); stPump(1200); emuShotSave(L"objects");   /* 오브젝트 도구 창 (0.10.1 · 왼쪽 도구 창 줄 — cvPanel) */
       logLine(L"[emushot] objpane shown=%d", sh); }
-    { RECT w0; GetWindowRect(hMain, &w0); int fb = emuClick(L"전체화면"); stPump(1500); int hid = HIDEP[JDH_PANE_PROJECT] && HIDEP[JDH_PANE_LOG] && HIDEP[JDH_PANE_TABS], mx = IsZoomed(hMain); emuShotSave(L"full");   /* (0.9.7a) Emulator 전체화면 */
-      int fe = emuClick(L"화면 복귀"); stPump(800); RECT w1; GetWindowRect(hMain, &w1);
+    { RECT w0; GetWindowRect(hMain, &w0); int fb = emuClick(L"전체화면"); stPump(1500); int hid = HIDEP[JDH_PANE_PROJECT] && HIDEP[JDH_PANE_LOG] && HIDEP[JDH_PANE_TABS], mx = 0; { RECT wr; GetWindowRect(hMain, &wr); MONITORINFO mi; mi.cbSize = sizeof mi; GetMonitorInfoW(MonitorFromWindow(hMain, MONITOR_DEFAULTTONEAREST), &mi); mx = wr.left <= mi.rcMonitor.left && wr.top <= mi.rcMonitor.top && wr.right >= mi.rcMonitor.right && wr.bottom >= mi.rcMonitor.bottom; } emuShotSave(L"full");   /* (0.9.7a) Emulator 전체화면 · (0.10.2) 게임 화면만 모니터 가득 (머리 단추도 숨김) */
+      int fe = emuUi("full", NULL, 0) == 0; stPump(800); RECT w1; GetWindowRect(hMain, &w1);
       logLine(L"[emushot] full btn=%d hidden=%d max=%d end=%d back=%d", fb, hid, mx, fe, !HIDEP[JDH_PANE_PROJECT] && !HIDEP[JDH_PANE_LOG] && w1.right - w1.left == w0.right - w0.left); }
     { MSG m; ZeroMemory(&m, sizeof m); m.hwnd = hMain; m.message = WM_SYSKEYDOWN; m.wParam = VK_SPACE; m.lParam = 0x20000001; handleMsg(&m); }   /* Alt+Space (Dev. 쪽 포커스 · 플러그인 키 훅) */
     stPump(1500); emuShotSave(L"pause");
@@ -4917,6 +4972,7 @@ static void emuShot(void) {
                 ec("mouse wheel -6", r, sizeof r); stPump(1200); char st[256] = ""; ec("state", st, sizeof st);
                 emuShotSave(L"camfree"); int cb = emuClick(L"카메라 맞추기"); stPump(800); char st2[256] = ""; ec("state", st2, sizeof st2);
                 logLine(L"[emushot] camfree btn=%d mouse=%d fit=%d state=%hs back=%hs", cf, m1, cb, st, st2); } emuClick(L"화면 복귀"); stPump(800); } }
+emuEnd:
     cmdStop(); stPump(1500);
     wchar_t p[MAX_PATH + 8]; int Lg = GetWindowTextLengthW(hLog); wchar_t *w = malloc((Lg + 1) * sizeof(wchar_t)); GetWindowTextW(hLog, w, Lg + 1);
     DWORD m; char *b = wideToUtf8(w, &m); _snwprintf(p, MAX_PATH + 8, L"%ls.log", SELFOUT); p[MAX_PATH + 7] = 0; writeFileA(p, b, m); free(w); free(b);
@@ -5118,6 +5174,13 @@ static void selftestNext(void) {
             _snwprintf(p, MAX_PATH + 8, L"%ls-emu.bmp", SELFOUT); p[MAX_PATH + 7] = 0; saveShot(p);
             logLine(L"[selftest] plugin tab %ls", DOCS[i].path);
             if (keep >= 0 && keep < NDOCS) { docStash(); docShow(keep); } break; }
+        for (int i = 0; i < NPLB; i++) if (!wcscmp(PLB[i].tip, L"Recorder") && PLB[i].fn && PLB[i].h) {   /* (0.10.2) Recorder 단추 → 녹화 메뉴 (팝업) 를 띄운 채 그림 */
+            RECT br; GetWindowRect(PLB[i].h, &br); SetCursorPos((br.left + br.right) / 2, br.bottom - 4); SetForegroundWindow(hMain); stPump(300);
+            _snwprintf(MENUSHOT, MAX_PATH + 16, L"%ls-recmenu.bmp", SELFOUT); MENUSHOT[MAX_PATH + 15] = 0;
+            MSNEXT = 5;   /* 녹화 · 매크로 · 해상도 · 화질 · fps → fps 하위 메뉴 (지금 값 ✓ 줄이 선택된 채 열려야 함) */
+            SetTimer(NULL, 0, 900, menuShotTimer); PLB[i].fn(PLB[i].ud);
+            { DWORD t0 = GetTickCount(); while (GetTickCount() - t0 < 2500 && GetFileAttributesW(MENUSHOT) == INVALID_FILE_ATTRIBUTES) stPump(100); }
+            logLine(L"[selftest] recorder menu shot=%d sub=%d", 1, GetFileAttributesW(MENUSHOT) != INVALID_FILE_ATTRIBUTES); break; }
         if (NPLS) {   /* 오른쪽 사이드바 (shots.yml 이 Styler 를 켬) — 펼친 그림 · 「프로젝트」 로 바꾼 그림 */
             int keepS = SIDEON, sk = 0; for (int k = 0; k < NPLS; k++) if (!wcscmp(PLS[k].title, L"Styler")) sk = k;   /* 패널 차례는 폴더 순서 (LayerCake 가 앞에 올 수 있음) — 이름으로 찾음 */
             { wchar_t mp[MAX_PATH]; _snwprintf(mp, MAX_PATH, L"%ls\\main.jb", PROJ); mp[MAX_PATH - 1] = 0; phOpen(mp); }   /* 코드 도식은 JB 파일로 */
@@ -5732,6 +5795,13 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         EndPaint(h, &ps); return 0;
     }
     case WM_CTLCOLORLISTBOX: { HDC dc = (HDC)wp; SetBkColor(dc, TH.panel2); SetTextColor(dc, TH.text); return (LRESULT)brPanel2; }
+    case WM_INITMENUPOPUP: if (NUMSUB) UMPEND = (HMENU)wp; break;
+    case WM_ENTERIDLE:   /* (0.10.2) 플러그인 메뉴: 체크된 줄 (지금 값 · 지금 지점) 을 열리자마자 선택 상태로 · 하위 메뉴도 펼쳐질 때 */
+        if (wp == MSGF_MENU && UMSEL >= 0 && lp) { int k = UMSEL; UMSEL = -1; SendMessageW((HWND)lp, 0x01E5 /* MN_SELECTITEM */, (WPARAM)k, 0); }
+        if (wp == MSGF_MENU && UMPEND) { HMENU sm = UMPEND; UMPEND = NULL; int k = -1; for (int z = 0; z < NUMSUB; z++) if (UMSUBM[z] == sm) k = UMSUBP[z];
+            if (k >= 0) for (HWND w = FindWindowExW(NULL, NULL, L"#32768", NULL); w; w = FindWindowExW(NULL, w, L"#32768", NULL))
+                if (IsWindowVisible(w) && (HMENU)SendMessageW(w, 0x01E1 /* MN_GETHMENU */, 0, 0) == sm) { SendMessageW(w, 0x01E5, (WPARAM)k, 0); break; } }
+        break;
     case WM_MEASUREITEM: {
         MEASUREITEMSTRUCT *m = (MEASUREITEMSTRUCT *)lp;
         if (m->CtlType == ODT_MENU) { menuMeasure(m); return TRUE; }

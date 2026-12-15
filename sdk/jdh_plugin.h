@@ -259,7 +259,7 @@ typedef struct JdhHost {
     int  (*cvFont)(int font, int px);                          /* JDH_F_* 를 다른 크기로 (px = 글자 높이 · 확대 · 축소) → 글꼴 번호 (cvText · cvTextW · cvLineH 의 font 에 씀) */
     int  (*uTimer)(int ms, JdhCmdFn fn, void *ud);             /* 되풀이 타이머 (UI 스레드) · 번호 (0 = 실패) */
     void (*uTimerStop)(int id);
-    void (*uMenu)(const char *items, JdhPickFn fn, void *ud);  /* 마우스 자리에 작은 메뉴: "가\n나\n-\n다" (- = 구분선) → fn(고른 번호) */
+    void (*uMenu)(const char *items, JdhPickFn fn, void *ud);  /* 마우스 자리에 작은 메뉴: "가\n나\n-\n다" (- = 구분선) → fn(고른 번호) · (0.10.2) 줄 앞 탭 = 위 줄의 하위 메뉴 (옆에 붙어 펼침 · 번호는 고를 수 있는 줄만) · 「✓ 」 = 체크 (열 때 선택) */
     void (*uAsk)(const char *title, const char *init, JdhAskFn fn, void *ud);   /* 한 줄 입력 상자 → fn(적은 글 · 취소 = NULL) */
     char *(*uClipGet)(void);                                   /* 클립보드 글 (h->free · 없으면 NULL) */
     void (*uClipSet)(const char *text);

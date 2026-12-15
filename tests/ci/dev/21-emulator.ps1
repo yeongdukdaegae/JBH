@@ -26,8 +26,10 @@ $a = [double]$tp.Matches[0].Groups[1].Value; $b = [double]$t1.Matches[0].Groups[
 Write-Host "일시 정지 $a 초 · 지점 1 $b 초 · 지점 2 $c 초"
 if ([math]::Abs($b - $a) -gt 0.25) { Write-Host '✖ 일시 정지 중에 게임 시각이 흘렀습니다'; exit 1 }
 if ($c - $b -lt 0.7) { Write-Host '✖ 계속한 뒤 게임 시각이 늘지 않았습니다'; exit 1 }
-$pt = Get-ChildItem "$env:APPDATA\JDH\emulator" -Recurse -Filter at.txt -ErrorAction SilentlyContinue
-if (@($pt).Count -lt 2) { Write-Host '✖ 지점 파일 (points\N\at.txt) 이 2개가 아닙니다'; exit 1 }
+$pt = Get-ChildItem "EmuGame\emulator\points" -Recurse -Filter point.json -ErrorAction SilentlyContinue   # (0.10.2) 지점 = 프로젝트/emulator/points/N/point.json
+if (@($pt).Count -lt 2) { Write-Host '✖ 지점 파일 (프로젝트\emulator\points\N\point.json) 이 2개가 아닙니다'; exit 1 }
+$pj = Get-Content $pt[0].FullName -Raw -Encoding utf8 | ConvertFrom-Json
+if ($pj.format -ne 'jdh-emulator-point' -or $null -eq $pj.gameTimeMs -or $null -eq $pj.seed) { Write-Host "✖ point.json 모양이 다릅니다: $($pj | ConvertTo-Json -Compress)"; exit 1 }
 # 실행 중에 지점 1 불러오기 → 앞 실행을 멈추고 다시 실행 → 지점에 도착 → 멈추지 않고 계속 돎 (0.9.6: 불러오면 굳던 것)
 if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] loadpt btn=1 arrive=1 running=1 fail=0' -Quiet -Encoding utf8)) { Write-Host '✖ 지점 불러오기 뒤 지점에 도착해 계속 돌지 않았습니다'; exit 1 }
 # (0.9.6b) 편집: 「편집」 단추 → 게임 창을 누르면 오른쪽 칸에 고른 오브젝트 (mint) · 「편집 끝」
@@ -37,5 +39,5 @@ if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] edit btn=
 Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] rclick' -Encoding utf8 | ForEach-Object { Write-Host $_.Line }
 if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] rclick game=1 state=ok 1 \w+ \S+ \d+ \d 1 .* close=ok \d \w+ \S* ?\d+ \d 0 ' -Quiet -Encoding utf8)) { Write-Host '::warning::게임 화면 우클릭으로 오버레이가 열리지 않았거나 닫히지 않았습니다 (jbdev-shot-emu-ovl.bmp 참고)' }
 if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[emushot] objpane shown=1' -Quiet -Encoding utf8)) { Write-Host '✖ 오브젝트 창 (왼쪽 도구 창 줄) 이 열리지 않았습니다'; exit 1 }
-if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[emushot] full btn=1 hidden=1 max=1 end=1 back=1' -Quiet -Encoding utf8)) { Write-Host '✖ Emulator 전체화면 (칸 숨김 · 창 최대화 · 화면 복귀) 이 맞지 않습니다'; exit 1 }
+if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[emushot] full btn=1 hidden=1 max=1 end=1 back=1' -Quiet -Encoding utf8)) { Write-Host '✖ Emulator 전체화면 (칸 숨김 · 모니터 가득 · 화면 복귀) 이 맞지 않습니다'; exit 1 }
 if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[emushot] editoff=1' -Quiet -Encoding utf8)) { Write-Host '✖ 「편집 끝」 단추가 없습니다'; exit 1 }
