@@ -1,5 +1,6 @@
 0.10.2
 Added
+- Dev.: the red-line (syntax error) check runs only when saving — not while typing or when opening a tab (autosave checks in the background first)
 - Styler: folding the sidebar frees all drawing data (rebuilt when shown again)
 - Terra: layer (snow · rock · grass …) borders are computed finely inside cells and blended along the texture — clean borders instead of grid stairs · blurry bands (JDH_OLDBLEND=1 = old)
 - Dev.: welcome screen projects get ⠿ (drag to reorder) · … (Rename · Remove from editor) on the right

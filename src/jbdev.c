@@ -974,12 +974,14 @@ static int askSaveAll(void) { if (CURD >= 0) docStash(); for (int i = 0; i < NDO
 #define TIMER_AUTOSAVE 7
 #define SNACKS_URL L"https://yeongdukdaegae.github.io/JBH/"
 static void autosaveArm(void) { if (!hMain) return; KillTimer(hMain, TIMER_AUTOSAVE); if (AUTOSAVE > 0) SetTimer(hMain, TIMER_AUTOSAVE, (UINT)AUTOSAVE * 60000u, NULL); }
+static int ASPEND; static int autosaveNow(void);
 static int autosaveNow(void) {   /* 고친 글 파일만 조용히 저장 (실패해도 창 없이 · 다음 차례에 다시) */
     int n = 0;
     for (int i = 0; i < NDOCS; i++) {
         if (DOCS[i].ro || DOCS[i].kind || !DOCS[i].dirty) continue;
         if (i == CURD) { if (COMPOSING) continue; docStash(); }
-        if (lintable(i) && (DOCS[i].lintVer != DOCS[i].ver || DOCS[i].lintLn > 0)) continue;   /* (0.10.0) 검사를 통과한 글만 (오류 · 아직 검사 전 = 건너뜀 · 멈추지 않게 기다리지 않음) */
+        if (lintable(i) && DOCS[i].lintVer != DOCS[i].ver) { if (i == CURD) { ASPEND = 1; lintStart(i); } continue; }   /* (0.10.2) 아직 검사 전 = 뒤에서 검사 → 끝나면 (lintDone) 다시 자동 저장 */
+        if (lintable(i) && DOCS[i].lintLn > 0) continue;   /* (0.10.0) 검사를 통과한 글만 (오류 · 아직 검사 전 = 건너뜀 · 멈추지 않게 기다리지 않음) */
         DWORD len; char *b = wideToUtf8(DOCS[i].text, &len); int ok = writeFileA(DOCS[i].path, b, len); free(b);
         if (ok) { DOCS[i].dirty = 0; tabLabel(i); plFire(JDH_EV_SAVE, DOCS[i].path); n++; }
     }
@@ -2581,7 +2583,7 @@ static void lintStart(int i) {
     LintJob *j = lintJob(i, L"live.jb", 90000); if (!j) { LINTBUSY = 0; return; }   /* 처음 한 번은 실행기를 만드느라 오래 걸림 */
     HANDLE t = CreateThread(NULL, 0, lintThread, j, 0, NULL); if (t) CloseHandle(t); else { free(j->cmd); free(j->env); free(j->text); free(j); LINTBUSY = 0; }
 }
-static void lintDone(LintRes *r) { lintApply(r); if (LINTAGAIN) { LINTAGAIN = 0; lintStart(CURD); } }
+static void lintDone(LintRes *r) { lintApply(r); if (LINTAGAIN) { LINTAGAIN = 0; lintStart(CURD); } else if (ASPEND) { ASPEND = 0; autosaveNow(); } }
 /* 저장 직전: 지금 글을 검사한 결과가 없으면 기다려서 검사 (≤ waitMs · 넘으면 -1 = 막지 않음) */
 static int lintNow(int i, DWORD waitMs) {
     if (!lintable(i)) return 0;
@@ -2598,8 +2600,7 @@ static int lintNow(int i, DWORD waitMs) {
 }
 static void lintShown(int i) {   /* 탭을 보일 때: SetWindowText 로 서식이 지워졌으니 다시 칠함 */
     LINTMARKED = -1; if (!lintable(i)) return;
-    if (DOCS[i].lintVer == DOCS[i].ver) { lintMark(); if (DOCS[i].lintLn > 0) status(T(S_LINT_ERR), baseName(DOCS[i].path), DOCS[i].lintLn, DOCS[i].lintMsg); }
-    else lintStart(i);
+    if (DOCS[i].lintVer == DOCS[i].ver) { lintMark(); if (DOCS[i].lintLn > 0) status(T(S_LINT_ERR), baseName(DOCS[i].path), DOCS[i].lintLn, DOCS[i].lintMsg); }   /* (0.10.2) 탭을 열 때 새로 검사하지 않음 (저장할 때만) */
 }
 /* ================= 실행 (run.bat · jdh) — 출력은 로그 칸으로 ================= */
 static DWORD WINAPI readerThread(LPVOID arg) {
@@ -3699,7 +3700,7 @@ static LRESULT CALLBACK WelProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             for (int b = 0; b < 2; b++) { int bx = welBtnX(x0, rw, b), by = y + SC(12); int on = i == WHOVER && WHBTN == b;
                 if (on || (WDRAG >= 0 && b == 0 && k == WDRAG)) roundRect(dc, bx, by, SC(28), SC(28), SC(6), TH.deep, TH.deep);
                 COLORREF fc = i == WHOVER || k == WDRAG ? TH.text : TH.dim; int cx = bx + SC(14), cy = by + SC(14), d = SC(3) > 2 ? SC(3) : 2;   /* 글자 대신 직접 그림 — 글꼴 밑줄 위치와 상관없이 단추 한가운데 */
-                if (b) for (int q = -1; q <= 1; q++) roundRect(dc, cx + q * SC(6) - d / 2, cy - d / 2, d, d, d, fc, fc);   /* … 점 셋 (가로 · 가운데) */
+                if (b) for (int q = -1; q <= 1; q++) fillRect(dc, cx + q * SC(6) - d / 2, cy - d / 2, d, d, fc);   /* … 점 셋 (가로 · 가운데) */
                 else for (int q = -1; q <= 1; q++) fillRect(dc, cx - SC(6), cy + q * SC(4) - (SC(2) > 1 ? SC(2) : 1) / 2, SC(12), SC(2) > 1 ? SC(2) : 1, fc); }   /* ≡ 줄 셋 */
         }
         BitBlt(wdc, 0, 0, W, H, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc);
@@ -5801,7 +5802,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_M_RENAME: cmdRename(); return 0;
         case ID_M_DELETE: cmdDelete(); return 0;
         case ID_EDIT:
-            if (HIWORD(wp) == EN_CHANGE && !COLORING && CURD >= 0) { DOCS[CURD].ver++; if (lintable(CURD)) SetTimer(h, TIMER_LINT, 700, NULL); if (!DOCS[CURD].dirty) { DOCS[CURD].dirty = 1; tabLabel(CURD); } SetTimer(h, TIMER_COLOR, 80, NULL); InvalidateRect(hGut, NULL, FALSE); InvalidateRect(hTabs, NULL, FALSE); }
+            if (HIWORD(wp) == EN_CHANGE && !COLORING && CURD >= 0) { DOCS[CURD].ver++;   /* (0.10.2) 빨간 줄 검사는 저장할 때만 (사용자: 「저장하고 나서 발동」 · 전에는 0.7 초 쉬면) */ if (!DOCS[CURD].dirty) { DOCS[CURD].dirty = 1; tabLabel(CURD); } SetTimer(h, TIMER_COLOR, 80, NULL); InvalidateRect(hGut, NULL, FALSE); InvalidateRect(hTabs, NULL, FALSE); }
             if (HIWORD(wp) == EN_VSCROLL || HIWORD(wp) == EN_UPDATE) InvalidateRect(hGut, NULL, FALSE);
             return 0;
         case ID_AC: if (HIWORD(wp) == LBN_DBLCLK) acAccept(); else if (HIWORD(wp) == LBN_SELCHANGE) { int k = (int)SendMessageW(hAc, LB_GETCURSEL, 0, 0); if (k >= 0 && k < nAcShown) { AcItem *a = acAt(acShown[k]); status(L"%ls %ls — %ls", a->label, a->detail, a->doc); } } return 0;
