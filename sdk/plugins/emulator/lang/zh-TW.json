@@ -1,5 +1,5 @@
 {
-  "ID_ADDED": "[Emulator] 已在 project.jbs 中加入專案序號 (id) — 巨集 · 存檔點以此編號儲存在專案資料夾之外",
+  "ID_ADDED": "[Emulator] 已在 project.jbs 中加入專案編號 (id) — 執行記錄以此編號保存在專案外 (設定資料夾) · 存檔點和巨集在 專案/emulator",
   "TIMEOUT": "逾時 (3分鐘) — 該專案可能不開啟畫面。\r\n",
   "NO_JDH": "無法執行 jdh.exe: %s",
   "SHOT_FAIL": "無法擷取畫面 (結束代碼 %d) — 請確認是否像 dis.setDisplay(); 那樣開啟畫面。",
@@ -118,7 +118,7 @@
   "ED_PIVOT": "樞軸",
   "BTN_FULL": "全螢幕",
   "BTN_UNFULL": "還原",
-  "FULL_ON": "已全螢幕 — 按「還原」或 Esc 返回。",
+  "FULL_ON": "遊戲畫面全螢幕 — 按 F11 或 Esc 返回。",
   "FULL_OFF": "已離開全螢幕。",
   "TS_LABEL": "時間點",
   "TS_TOTAL": "/ %.1f 秒",
@@ -176,5 +176,7 @@
   "SC_NOW": "已回到目前場景 「%s」。",
   "SC_FROZEN_TAG": "凍結的場景 — 不是目前場景",
   "SC_TAG_NOW": "  (目前)",
-  "SC_TAG_POP": "  (在彈出場景下凍結)"
+  "SC_TAG_POP": "  (在彈出場景下凍結)",
+  "FULL_HINT": "全螢幕 — ▶ 執行後只有遊戲畫面佔滿顯示器 · F11 · Esc = 返回",
+  "PT_MOVED": "已將存檔點和巨集移到專案資料夾 (emulator/)"
 }

@@ -294,7 +294,7 @@ jobs:
           Get-ChildItem plugins-out | ForEach-Object { Write-Host "$($_.Name) $($_.Length) 바이트" }
           # 0.9.9 공식 플러그인은 설치본에 넣음 (dist\plugins\*.jbp → 설치 파일 · jdh update · Dev. 가 처음 열 때 플러그인 폴더에 풂 · 켜지는 않음)
           New-Item -ItemType Directory -Force dist\plugins | Out-Null
-          foreach ($n in 'emulator', 'styler', 'modellist', 'layercake', 'discord', 'git') { Copy-Item "plugins-out\$n.jbp" "dist\plugins\$n.jbp" }
+          foreach ($n in 'emulator', 'styler', 'modellist', 'layercake', 'discord', 'git', 'recorder') { Copy-Item "plugins-out\$n.jbp" "dist\plugins\$n.jbp" }
       - uses: actions/upload-artifact@v4
         with:
           name: JDH-plugins
@@ -475,6 +475,11 @@ jobs:
           set -e; export PATH="$HOME/.local/bin:$PATH"
           python3 tests/discord_rpc.py "$(command -v jdh)" | tee drpc.txt
           grep -qx 'discord rpc ok' drpc.txt
+      - name: (0.10.2) Recorder 플러그인 — 가짜 Dev. 로 메뉴 (매크로 · fps) → 녹화 → 중지 · AVI (MJPEG) 프레임 · 매크로로 움직였는지
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH"
+          bash tests/recorder.sh | tee recp.txt
+          grep -qx 'recorder ok' recp.txt
       - name: (0.10.1) run 제어 — run call 이름 · breakRun · freezeRun · reviveRun · runState · runId ("ai" · "ai.t")
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

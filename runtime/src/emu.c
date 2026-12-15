@@ -47,6 +47,7 @@ typedef struct {   /* 제어 파일 (Emulator 의 emulator.c 와 같은 배치) 
     volatile int cmdDone;   /* 실행기: 답 (reply) 을 쓴 뒤 cmdSeq 와 같게 */
     char cmd[1024];         /* pick · info · list · set · cam · outline · collider (gfx.c gfx_emu_cmd) */
     char reply[32768];
+    volatile int fullReq;   /* (0.10.2) 끼운 게임 창에서 F11 → 1 늘림 (플러그인이 전체화면 켬 / 끔) */
 } EmuCtl;
 static EmuCtl *CT; static int lastSeq, lastStop, REPAINT;
 int emu_repaint(void) { int r = REPAINT; REPAINT = 0; return r; }   /* 편집 명령 뒤 한 번 다시 그림 (일시 정지 중에는 게임 시계가 멈춰 화면을 그리지 않으므로) */
@@ -262,6 +263,7 @@ void emu_poll(void) {
     }
 #endif
 }
+void emu_full_req(void) { if (CT && emu_embedded()) CT->fullReq++; }   /* (0.10.2) F11 (render.c) */
 void emu_pause_set(int on) { on = on ? 1 : 0; rt_pause(on); if (CT) CT->pause = on; }   /* (0.9.7a) 오버레이를 열면 멈춤 · 닫으면 되돌림 */
 /* 일시 정지 켬 / 끔 (Alt+Space) — 제어 파일에도 (플러그인 단추가 같은 상태를 보게) */
 void emu_toggle_pause(void) {
@@ -305,5 +307,6 @@ void emu_window(void *w) { (void)w; }
 void emu_poll(void) {}
 void emu_toggle_pause(void) {}
 void emu_pause_set(int on) { (void)on; }
+void emu_full_req(void) {}
 void emu_copy_tree(const char *src, const char *dst) { (void)src; (void)dst; }
 #endif

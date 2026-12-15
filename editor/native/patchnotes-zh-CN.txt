@@ -1,5 +1,9 @@
 0.10.2
 新增
+- Recorder（Emulator 子插件 · 官方）：工具栏 ⏺ → 选择宏 · 分辨率 · 画质 · fps · 保存位置后「● 录制」— 不在屏幕上显示，按游戏时钟逐帧精确录制 · 直到「■ 停止」· Windows = MP4 (H.264) · Linux = AVI (MJPEG) · 无声音 · 设置保存在 项目/emulator/recorder.json
+- 运行器：--record 文件 [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max]（jdh run 也原样传递）
+- Emulator：仅游戏画面的全屏（标题栏按钮 · F11 · Esc 返回）— 无需试验性功能
+- Emulator：存档点 · 宏保存在项目文件夹（项目/emulator/points · macros）· 存档点为 point.json（游戏时刻 · 种子 · 速度 · 分辨率 · 输入数 …）· 旧存档点在首次打开时迁移
 - Emulator 图层列表：将暂停时刻（含 0 秒）的画面分为“对象”层和“画布(UI)”层 · 对象层在 ModelList(3D) / LayerCake(2D) 中编辑，画布层在 LayerCake 中单独编辑 · “应用到源码”直接写入创建该对象的行 · 左下场景菜单可查看其他场景（非当前场景时显示“冻结的场景”）
 - 简短变量声明: int a = 5; · float b; · matrix[2, 2] m; · public int hp; (省略 var · call · 旧写法照常可用)
 - Dev. · Lite: 字符串中的 \n · \t · \" 等转义以薄荷色高亮

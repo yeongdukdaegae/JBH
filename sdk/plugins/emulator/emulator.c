@@ -47,7 +47,7 @@ static uint32_t *SHOT; static int SW, SH;   /* 미리보기 그림 (0x00RRGGBB) 
 static char MSGT[2048];                /* 그림 대신 보일 글 */
 static char WHEN[160];                 /* 찍은 시각 · 실행 상태 */
 static int BUSY, AGAIN;
-static char BMP[PN], CTLF[PN], ROOT[PN];
+static char BMP[PN], CTLF[PN], ROOT[PN], PROOT[PN];   /* ROOT = 설정 폴더/emulator/<id> (실행 기록 · 제어) · PROOT = 프로젝트/emulator (지점 · 매크로 · 0.10.2) */
 static int SPEED = 100, RUNNING, LOADPT, RESW, RESH;
 static int LASTW, LASTH;               /* 탭 크기 (마지막 그림) */
 
@@ -110,6 +110,7 @@ static void copyTree(const char *src, const char *dst);
 static void cpCb(const char *name, int dir, long long sz, void *ud) { (void)sz; CpCtx *c = ud; char a[PN], b[PN]; pjoin(a, c->src, name); pjoin(b, c->dst, name); if (dir) copyTree(a, b); else copyFile(a, b); }
 static void copyTree(const char *src, const char *dst) { mkdirs(dst); CpCtx c = { src, dst }; dirEach(src, cpCb, &c); }
 static void rp(char *o, const char *fmt, ...) { char t[PN]; va_list ap; va_start(ap, fmt); vsnprintf(t, sizeof t, fmt, ap); va_end(ap); snprintf(o, PN, "%s/%s", ROOT, t); }
+static void pp(char *o, const char *fmt, ...) { char t[PN]; va_list ap; va_start(ap, fmt); vsnprintf(t, sizeof t, fmt, ap); va_end(ap); snprintf(o, PN, "%s/%s", PROOT, t); }   /* 프로젝트/emulator/… */
 static void nowStr(char *o, int n, const char *fmt) { time_t t = time(NULL); struct tm *m = localtime(&t); if (m) strftime(o, (size_t)n, fmt, m); else o[0] = 0; }
 static unsigned long long rnd64(void) {
     static unsigned long long x; int loc; x ^= (unsigned long long)time(NULL) * 6364136223846793005ULL ^ (unsigned long long)clock() << 20 ^ (unsigned long long)(uintptr_t)&loc ^ ((unsigned long long)pidNow() << 32);
@@ -118,7 +119,7 @@ static unsigned long long rnd64(void) {
 
 /* ---- 제어 파일 (runtime/src/emu.c 의 EmuCtl 과 같은 배치 · Windows = 파일 매핑 · 그 밖 = mmap) ---- */
 typedef struct { int magic; volatile int pause, paused, macroSeq, macroStop, macroRun; volatile double vt; volatile int replaying, pid, frames, speed; char macro[8192];
-    volatile int cmdSeq, cmdDone; char cmd[1024]; char reply[32768]; } EmuCtl;
+    volatile int cmdSeq, cmdDone; char cmd[1024]; char reply[32768]; volatile int fullReq; } EmuCtl;   /* fullReq (0.10.2) = 게임 창에서 F11 */
 static EmuCtl *CT;
 static void ctlMap(void) {
     if (CT) return;
@@ -161,6 +162,7 @@ static void tmKill(int k) { if (TMS[k].id) { H->uTimerStop(TMS[k].id); TMS[k].id
 
 /* ---- 프로젝트 일련번호 (project.jbs 의 id = 16자리 16진수 · 없으면 넣음) → ROOT = 설정 폴더/emulator/<id> ---- */
 static const char *proj(void) { const char *p = H->uProject ? H->uProject() : ""; return p ? p : ""; }
+static void ptUpgrade(void);
 static int projRoot(void) {
     const char *pj = proj(); if (!*pj) return 0;
     char jp[PN]; pjoin(jp, pj, "project.jbs");
@@ -180,6 +182,12 @@ static int projRoot(void) {
     free(s);
     const char *cd = H->uConfigDir ? H->uConfigDir() : ""; if (!cd || !*cd) return 0;
     snprintf(ROOT, sizeof ROOT, "%s/emulator/%s", cd, id); mkdirs(ROOT);
+    snprintf(PROOT, sizeof PROOT, "%s/emulator", pj);
+    {   /* (0.10.2) 지점 · 매크로는 프로젝트 폴더에 (옮기거나 다른 PC 로 복사해도 같이) — 예전 위치 (설정 폴더) 에 있던 것은 한 번 옮김 */
+        static const char *K[2] = { "points", "macros" }; int moved = 0;
+        for (int i = 0; i < 2; i++) { char a[PN], b[PN]; rp(a, "%s", K[i]); pp(b, "%s", K[i]); if (attrOf(a) == 1 && !exists(b)) { copyTree(a, b); delTree(a); moved = 1; } }
+        if (moved) { ptUpgrade(); H->uLog(T("PT_MOVED")); }
+    }
     return 1;
 }
 
@@ -275,12 +283,30 @@ static void speedMenu(void) {   /* 「배속」 단추 → 고르기 */
     for (int i = 0; i < NSPD; i++) n += (size_t)snprintf(m + n, sizeof m - n, "%s%g×%s%s", SPDS[i] == SPEED ? "✓ " : "", SPDS[i] / 100.0, SPDS[i] == 100 ? T("NORMAL") : "", i + 1 < NSPD ? "\n" : "");
     H->uMenu(m, spdPick, NULL);
 }
-static void ptPath(char *o, int k, const char *rest) { if (rest[0]) rp(o, "points/%d/%s", k, rest); else rp(o, "points/%d", k); }
+static void ptPath(char *o, int k, const char *rest) { if (rest[0]) pp(o, "points/%d/%s", k, rest); else pp(o, "points/%d", k); }
+/* (0.10.2) 지점 = points/N/point.json (게임 시각 · 저장 시각 · 난수 씨 · 배속 · 프레임 · 해상도 …) + inputs.txt (입력) + base/ (처음 파일 상태) */
+static int jNum(const char *s, const char *key, double *v) { char k[64]; snprintf(k, sizeof k, "\"%s\"", key); const char *q = strstr(s, k); if (!q) return 0; q = strchr(q + strlen(k), ':'); if (!q) return 0; *v = atof(q + 1); return 1; }
+static int jStr(const char *s, const char *key, char *o, int on) { char k[64]; snprintf(k, sizeof k, "\"%s\"", key); const char *q = strstr(s, k); o[0] = 0; if (!q) return 0; q = strchr(q + strlen(k), ':'); if (!q) return 0; q = strchr(q, '"'); if (!q) return 0; q++; int i = 0; while (*q && *q != '"' && i < on - 1) o[i++] = *q++; o[i] = 0; return 1; }
+static char *ptJson(int k) { char p[PN]; ptPath(p, k, "point.json"); return readA(p, NULL); }
 static int ptInfo(int k, double *at, char *when, int wn) {   /* 0 = 없음 */
-    char p[PN]; ptPath(p, k, "at.txt"); char *s = readA(p, NULL); if (!s) return 0;
-    if (at) *at = atof(s);
-    if (when) { char *t = strchr(s, '\n'); when[0] = 0; if (t) { t++; char *e = strchr(t, '\n'); if (e) *e = 0; snprintf(when, wn, "%s", t); } }
+    char *s = ptJson(k); if (!s) return 0;
+    double v = 0; jNum(s, "gameTimeMs", &v); if (at) *at = v;
+    if (when) jStr(s, "savedAt", when, wn);
     free(s); return 1;
+}
+static void ptWrite(int k, double at, const char *when, const char *seed, int paused, int frames) {
+    char p[PN], b[2048]; ptPath(p, k, "point.json");
+    int n = snprintf(b, sizeof b, "{\n  \"format\": \"jdh-emulator-point\",\n  \"version\": 1,\n  \"point\": %d,\n  \"gameTimeMs\": %.1f,\n  \"savedAt\": \"%s\",\n  \"seed\": \"%s\",\n  \"speed\": %g,\n  \"paused\": %s,\n  \"frames\": %d,\n  \"resolution\": [%d, %d],\n  \"inputs\": \"inputs.txt\",\n  \"files\": \"base\"\n}\n",
+        k, at, when, seed, SPEED / 100.0, paused ? "true" : "false", frames, RESW, RESH);
+    writeA(p, b, (size_t)n);
+}
+static void ptUpgrade(void) {   /* 예전 지점 (at.txt · seed.txt) → point.json */
+    for (int k = 1; k <= MAXPT; k++) {
+        char a[PN], sd[PN]; ptPath(a, k, "at.txt"); char *s = readA(a, NULL); if (!s) continue;
+        double at = atof(s); char when[64] = ""; char *t = strchr(s, '\n'); if (t) { t++; char *e = strchr(t, '\n'); if (e) *e = 0; snprintf(when, sizeof when, "%s", t); } free(s);
+        ptPath(sd, k, "seed.txt"); char *q = readA(sd, NULL); char seed[40] = ""; if (q) { int i = 0; while (i < 39 && q[i] >= '0' && q[i] <= '9') { seed[i] = q[i]; i++; } seed[i] = 0; free(q); }
+        ptWrite(k, at, when, seed, 0, 0); rmFile(a); rmFile(sd);
+    }
 }
 static void savePoint(void) {
     if (!live()) { H->uStatus(T("PT_ONLYRUN")); return; }
@@ -291,10 +317,10 @@ static void savePoint(void) {
     double at = CT->vt;
     char dir[PN], a[PN], b[PN]; ptPath(dir, k, ""); delTree(dir); mkdirs(dir);
     rp(a, "session/rec.txt"); ptPath(b, k, "inputs.txt"); copyFile(a, b);
-    rp(a, "session/seed.txt"); ptPath(b, k, "seed.txt"); copyFile(a, b);
     rp(a, "session/base"); ptPath(b, k, "base"); if (exists(a)) copyTree(a, b); else mkdirs(b);
-    char ws[40]; nowStr(ws, sizeof ws, "%m-%d %H:%M:%S"); char t[160]; int n = snprintf(t, sizeof t, "%.1f\n%s\n", at, ws);
-    ptPath(b, k, "at.txt"); writeA(b, t, (size_t)n);
+    char seed[40] = ""; { rp(a, "session/seed.txt"); char *q = readA(a, NULL); if (q) { int i = 0; while (i < 39 && q[i] >= '0' && q[i] <= '9') { seed[i] = q[i]; i++; } seed[i] = 0; free(q); } }
+    char ws[40]; nowStr(ws, sizeof ws, "%Y-%m-%d %H:%M:%S");
+    ptWrite(k, at, ws, seed, wasPaused, CT->frames);
     CT->pause = wasPaused;
     char m[300]; snprintf(m, sizeof m, T("PT_SAVED"), k, at / 1000); H->uStatus(m); logf_("[Emulator] %s", m);
 }
@@ -310,7 +336,7 @@ static void loadPoint(int k) {
     ptPath(a, k, "work"); delTree(a); ptPath(b, k, "base"); copyTree(b, a);   /* 지점의 파일 = 처음 상태에서 다시 */
     rp(a, "session"); mkdirs(a);
     ptPath(a, k, "inputs.txt"); rp(b, "session/rec.txt"); copyFile(a, b);
-    ptPath(a, k, "seed.txt"); rp(b, "session/seed.txt"); copyFile(a, b);
+    { char *js = ptJson(k), seed[40] = ""; if (js) { jStr(js, "seed", seed, sizeof seed); free(js); } rp(b, "session/seed.txt"); writeA(b, seed, strlen(seed)); }
     rp(b, "session/base"); delTree(b); ptPath(a, k, "base"); copyTree(a, b);
     LOADPT = k;
     if (!H->run()) {   /* 앞 실행을 막 끝낸 직후에는 편집기가 아직 바쁠 수 있음 — 0.25 초마다 다시 (≤ 3 초) */
@@ -322,7 +348,7 @@ static void loadPoint(int k) {
     char m[300]; snprintf(m, sizeof m, T("PT_GOTO"), k, at / 1000); H->uStatus(m); logf_("[Emulator] %s", m);
 }
 static int PTMAP[32];
-static void delAllPick(int i, void *ud) { (void)ud; if (i == 1) { char d[PN]; rp(d, "points"); delTree(d); H->uStatus(T("PT_DELETED_ALL")); } }
+static void delAllPick(int i, void *ud) { (void)ud; if (i == 1) { char d[PN]; pp(d, "points"); delTree(d); H->uStatus(T("PT_DELETED_ALL")); } }
 static void ptPick(int i, void *ud) {
     (void)ud; if (i < 0 || i >= 32) return; int v = PTMAP[i];
     if (v > 0 && v <= MAXPT) loadPoint(v);
@@ -455,11 +481,11 @@ static void slider(JdhCanvas *cv, HitTab *t, int x, int y, int w, int h, int id,
 }
 static int slPos(const Hit *h, const Sl *s, int mx) { int x0 = h->x + S(6), x1 = h->x + h->w - S(6); if (x1 <= x0) return s->min; double f = (double)(mx - x0) / (x1 - x0); if (f < 0) f = 0; if (f > 1) f = 1; return s->min + (int)lround(f * (s->max - s->min)); }
 
-/* ---- 매크로 (「매크로」 탭 · 파일 = 설정 폴더/emulator/<id>/macros/N.txt · 편집은 Dev. 편집기) ---- */
+/* ---- 매크로 (「매크로」 탭 · 파일 = 프로젝트/emulator/macros/N.txt (0.10.2 · 예전 = 설정 폴더) · 편집은 Dev. 편집기) ---- */
 #define NMAC 5
 static int MSEL = 0, MRECING = -1, MRUNNING = -1, MIDLE; static double MREC0; static char MERR[400]; static char *MTEXT; static int MSCR;
 static void mredraw(void) { if (MACT) H->cvRedraw(MACT); }
-static void macPath(char *o, int k) { rp(o, "macros/%d.txt", k + 1); }
+static void macPath(char *o, int k) { pp(o, "macros/%d.txt", k + 1); }
 static char *macLoad(int k) { if (!ROOT[0]) return NULL; char p[PN]; macPath(p, k); return readA(p, NULL); }
 static void macName(int k, char *o, int on) {
     char *s = macLoad(k); snprintf(o, on, T("MAC_EMPTY_N"), k + 1);
@@ -576,7 +602,7 @@ static int macCheck(void) {
 }
 static void macOpen(void) {   /* 편집기 탭으로 (없으면 틀을 씀) — Ctrl+S 로 저장하면 이 탭에 반영 (JDH_EV_SAVE) */
     if (!projRoot()) { H->uStatus(T("OPEN_PROJECT")); return; }
-    char p[PN]; rp(p, "macros"); mkdirs(p); macPath(p, MSEL);
+    char p[PN]; pp(p, "macros"); mkdirs(p); macPath(p, MSEL);
     if (!exists(p)) { const char *t = T("MAC_TPL"); size_t L = strlen(t); char *o = malloc(L + 2), *d = o; for (const char *q = t; *q; q++) if (*q != '\r') *d++ = *q; *d++ = '\n'; *d = 0; writeA(p, o, (size_t)(d - o)); free(o); macShow(MSEL); }
     if (H->uOpen) H->uOpen(p);
 }
@@ -596,7 +622,7 @@ static void macRec(int k) {
     if (MRECING == k) {   /* 녹화 끝 */
         double t1 = live() ? CT->vt : MREC0; MRECING = -1;
         char *code = recToCode(MREC0, t1, k);
-        if (code) { char p[PN]; rp(p, "macros"); mkdirs(p); macPath(p, k); writeA(p, code, strlen(code)); free(code); }
+        if (code) { char p[PN]; pp(p, "macros"); mkdirs(p); macPath(p, k); writeA(p, code, strlen(code)); free(code); }
         macShow(k); snprintf(MERR, sizeof MERR, "%s", T("REC_SAVED")); mredraw(); return;
     }
     if (!live()) { snprintf(MERR, sizeof MERR, "%s", T("REC_NEEDRUN")); mredraw(); return; }
@@ -953,17 +979,20 @@ static void freeToggle(void) {   /* 카메라 벗어나기: 게임 카메라를 
     char r[128]; if (!ctlCmd(FREEC ? "cam off" : "cam free", r, sizeof r) || strncmp(r, "ok", 2)) { H->uStatus(T("ED_CAMFAIL")); return; }
     FREEC = !FREEC; H->uStatus(T(FREEC ? "ST_CAMFREE" : "ST_CAMFIT")); if (EDIT) edRefresh(1); redraw();
 }
-static void fullToggle(void) {   /* 전체화면: Dev. 의 칸을 숨기고 이 탭만 (다시 누르거나 Esc · F11) */
+static void fullToggle(void) {   /* (0.10.2) 전체화면 = 게임 화면만 모니터 가득 (Dev. 의 칸 · 머리 단추 모두 숨김) · F11 (게임 창에서도) · Esc (Dev. 쪽) 로 돌아옴 */
     static const int P[] = { JDH_PANE_TOOLBAR, JDH_PANE_STRIP, JDH_PANE_PROJECT, JDH_PANE_TABS, JDH_PANE_LOG, JDH_PANE_STATUS, JDH_PANE_RIGHT };
     if (!H->hide) return; FULL = !FULL;
     if (FULL) H->cvShow(TAB, 1);   /* Emulator 탭을 띄운 채 */
 #ifdef _WIN32
-    static WINDOWPLACEMENT wp0; static int had;   /* 창도 화면 가득 (끝내면 원래 크기 · 자리) — Windows 만 */
-    if (FULL && H->main) { wp0.length = sizeof wp0; had = GetWindowPlacement(H->main, &wp0); ShowWindow(H->main, SW_MAXIMIZE); }
+    static WINDOWPLACEMENT wp0; static LONG_PTR st0; static int had;   /* 테두리 없는 창으로 그 모니터 가득 (끝내면 원래 모양 · 크기 · 자리) */
+    if (FULL && H->main) { wp0.length = sizeof wp0; had = GetWindowPlacement(H->main, &wp0); st0 = GetWindowLongPtrW(H->main, GWL_STYLE);
+        MONITORINFO mi; mi.cbSize = sizeof mi; GetMonitorInfoW(MonitorFromWindow(H->main, MONITOR_DEFAULTTONEAREST), &mi);
+        SetWindowLongPtrW(H->main, GWL_STYLE, (st0 & ~(LONG_PTR)(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU)) | WS_POPUP);
+        SetWindowPos(H->main, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW); }
 #endif
     for (int i = 0; i < (int)(sizeof P / sizeof *P); i++) H->hide(P[i], FULL);
 #ifdef _WIN32
-    if (!FULL && had && H->main) { SetWindowPlacement(H->main, &wp0); had = 0; }
+    if (!FULL && had && H->main) { SetWindowLongPtrW(H->main, GWL_STYLE, st0); SetWindowPos(H->main, NULL, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER); SetWindowPlacement(H->main, &wp0); had = 0; }
 #endif
     H->uStatus(FULL ? T("FULL_ON") : T("FULL_OFF")); redraw();
 }
@@ -1135,7 +1164,7 @@ static void mlPoll(void) {   /* 오버레이의 ModelList 단추 (실행기의 �
 }
 
 /* ---- 탭 그리기 · 입력 ---- */
-static int HDRH(void) { return S(EXPON ? 86 : 52); }
+static int HDRH(void) { return FULL ? 0 : S(EXPON ? 86 : 52); }
 static const char *BTK[NBTN] = { "BTN_RESHOOT", "BTN_PTSAVE", "BTN_PTLOAD", "BTN_MACRO", "PAUSE", "BTN_SPEED1", "BTN_EDIT", "BTN_FULL", "BTN_CAMFREE" };
 static const char *btLabel(int i, char *buf, int n) {
     switch (i) {
@@ -1178,21 +1207,29 @@ static void drawTab(JdhCanvas *cv, int w, int h, void *ud) {
     (void)ud; HitTab *t = &HTAB; t->n = 0; LH = H->cvLineH(cv, JDH_F_UI);
     int lw = LASTW, lh = LASTH; LASTW = w; LASTH = h;
     H->cvFill(cv, 0, 0, w, h, C(JDH_C_BG));
-    /* 머리 단추 (오른쪽부터: 다시 찍기 · 지점 불러오기 · 지점 저장 · 매크로 생성 · 일시 정지 · 배속 · 편집) */
-    static const int ord[7] = { 0, 2, 1, 3, 4, 5, 6 }; int bw[NBTN], need = 0; char sb[NBTN][64]; const char *lab[NBTN];
+    if (FULL) {   /* (0.10.2) 전체화면: 게임 화면만 (머리 · 여백 없음) */
+        H->cvFill(cv, 0, 0, w, h, 0);
+        if (RUNNING) { int nx = 0, ny = 0, nw = w, nh = h; if (RESW > 0 && RESH > 0) { nx = w > RESW ? (w - RESW) / 2 : 0; ny = h > RESH ? (h - RESH) / 2 : 0; nw = RESW; nh = RESH; }
+            natPlace(NATSHOWN, nx, ny, nw, nh); if (!NATSHOWN) wrapText(cv, S(24), S(24), w - S(48), h, T("RUN_HINT"), C(JDH_C_DIM), JDH_F_UI); }
+        else { natPlace(0, 0, 0, 0, 0);
+            if (SHOT) { double k = (double)w / SW; if ((double)h / SH < k) k = (double)h / SH; int dw = (int)(SW * k), dh = (int)(SH * k); H->cvImage(cv, (w - dw) / 2, (h - dh) / 2, dw, dh, SHOT, SW, SH); }
+            wrapText(cv, S(24), S(24), w - S(48), S(80), T("FULL_HINT"), C(JDH_C_DIM), JDH_F_UI); }
+        return;
+    }
+    /* 머리 단추 (오른쪽부터: 다시 찍기 · 지점 불러오기 · 지점 저장 · 매크로 생성 · 일시 정지 · 배속 · 전체화면 · 편집) */
+    static const int ord[8] = { 0, 2, 1, 3, 4, 5, 7, 6 }; int bw[NBTN], need = 0; char sb[NBTN][64]; const char *lab[NBTN];
     for (int i = 0; i < NBTN; i++) { lab[i] = btLabel(i, sb[i], sizeof sb[i]); bw[i] = S(i == 2 ? 108 : 92); int tw = H->cvTextW(cv, lab[i], JDH_F_UI) + S(20); if (tw > bw[i]) bw[i] = tw; }
-    for (int j = 0; j < 7; j++) { int k = ord[j]; if (k >= 6 && !EXPON) continue; need += bw[k] + S(6); }
+    for (int j = 0; j < 8; j++) { int k = ord[j]; if (k == 6 && !EXPON) continue; need += bw[k] + S(6); }
     double sc = 1; int room = w - S(12) - S(140); if (need > room && need > 0) { sc = (double)room / need; if (sc < 0.7) sc = 0.7; }   /* 좁으면 단추를 줄여 머리 글이 잘리지 않게 */
     int x = w - S(12);
-    for (int j = 0; j < 7; j++) { int k = ord[j]; if (k >= 6 && !EXPON) continue; int b = (int)(bw[k] * sc); x -= b; tbtn(cv, x, S(10), b, S(30), W_BT + k, lab[k], k == 0 ? !BUSY : 1, (k == 4 && live() && CT->pause) || (k == 6 && EDIT)); x -= S(6); }
+    for (int j = 0; j < 8; j++) { int k = ord[j]; if (k == 6 && !EXPON) continue; int b = (int)(bw[k] * sc); x -= b; tbtn(cv, x, S(10), b, S(30), W_BT + k, lab[k], k == 0 ? !BUSY : 1, (k == 4 && live() && CT->pause) || (k == 6 && EDIT) || (k == 7 && FULL)); x -= S(6); }
     int btnl = x;
     textIn(cv, S(12), S(10), S(116), S(30), T("TAB"), C(JDH_C_TEXT), JDH_F_BOLD, 0);
     if (btnl - S(8) > S(130)) textIn(cv, S(130), S(10), btnl - S(8) - S(130), S(30), WHEN, RUNNING ? C(JDH_C_ACCENT) : C(JDH_C_DIM), JDH_F_UI, 0);
-    if (EXPON) {   /* 둘째 줄: 시점 슬라이더 · 초 칸 · 끝 시각 · 카메라 벗어나기 · 전체화면 */
-        int y = S(50), fw = (int)fmax(S(92), H->cvTextW(cv, lab[7], JDH_F_UI) + S(20)), cfw = (int)fmax(S(120), H->cvTextW(cv, lab[8], JDH_F_UI) + S(20));
-        tbtn(cv, w - S(12) - fw, y, fw, S(28), W_BT + 7, lab[7], 1, FULL);
-        tbtn(cv, w - S(12) - fw - S(6) - cfw, y, cfw, S(28), W_BT + 8, lab[8], 1, FREEC);
-        int right = w - S(12) - fw - S(6) - cfw - S(8);
+    if (EXPON) {   /* 둘째 줄: 시점 슬라이더 · 초 칸 · 끝 시각 · 카메라 벗어나기 (전체화면은 0.10.2 부터 첫 줄) */
+        int y = S(50), cfw = (int)fmax(S(120), H->cvTextW(cv, lab[8], JDH_F_UI) + S(20));
+        tbtn(cv, w - S(12) - cfw, y, cfw, S(28), W_BT + 8, lab[8], 1, FREEC);
+        int right = w - S(12) - cfw - S(8);
         textIn(cv, S(12), y, S(58), S(28), T("TS_LABEL"), C(JDH_C_DIM), JDH_F_UI, 0);
         int tw = right - S(72) - S(6) - S(76) - S(6) - S(110); if (tw < S(60)) tw = S(60);
         { double tk[64]; for (int i = 0; i < NMT; i++) tk[i] = MTICK[i] / 100; slider(cv, t, S(72), y, tw, S(28), W_TSL, &TSL, tk, NMT); }
@@ -1274,7 +1311,7 @@ static int keyCommon(const JdhInput *in) {   /* Alt+Space = 일시 정지 · F11
     if (sp && (in->mods & JDH_MOD_ALT) && live()) { togglePause(); return 1 | JDH_EAT; }
     if (in->kind != JDH_IN_KEY) return 0;
     if (FULL && in->key == JDH_K_ESC) { fullToggle(); return 1; }
-    if (EXPON && in->key == JDH_K_F1 + 10) { fullToggle(); return 1; }
+    if (in->key == JDH_K_F1 + 10) { fullToggle(); return 1; }
     return 0;
 }
 static int inTab(const JdhInput *in, void *ud) {
@@ -1306,6 +1343,7 @@ static void tick(void *ud) {   /* 0.2초마다: 실행 상태 → 글 · 단추 
     if (!RUNNING) return;
     if (!H->running()) { onRunEnd(); return; }
     if (!live()) return;
+    { static int lastFR = -1; if (lastFR < 0 || CT->fullReq < lastFR) lastFR = CT->fullReq; if (CT->fullReq != lastFR) { lastFR = CT->fullReq; fullToggle(); } }   /* (0.10.2) 게임 창에서 F11 */
     if (CT->frames > 0 && !NATSHOWN) { NATSHOWN = 1; redraw(); H->uLog(T("LOG_EMBED")); }
     char w[200];
     if (CT->replaying) snprintf(w, sizeof w, T("ST_REPLAY"), CT->vt / 1000);
@@ -1346,7 +1384,7 @@ static int samePath(const char *a, const char *b) {
 }
 static void onEvent(int ev, const char *arg, void *ud) {
     (void)ud;
-    if (ev == JDH_EV_PROJECT) { ROOT[0] = 0; free(SHOT); SHOT = NULL; WHEN[0] = 0; free(MTEXT); MTEXT = NULL; MERR[0] = 0; H->cvShow(TAB, 0); capture(); mredraw(); }   /* 늘 있는 탭 */
+    if (ev == JDH_EV_PROJECT) { ROOT[0] = 0; PROOT[0] = 0; free(SHOT); SHOT = NULL; WHEN[0] = 0; free(MTEXT); MTEXT = NULL; MERR[0] = 0; H->cvShow(TAB, 0); capture(); mredraw(); }   /* 늘 있는 탭 */
     else if (ev == JDH_EV_SAVE) {
         char mp[PN]; if (ROOT[0]) { macPath(mp, MSEL); if (arg && samePath(arg, mp)) { free(MTEXT); MTEXT = macLoad(MSEL); macCheck(); mredraw(); return; } }   /* 매크로 파일 = 그 탭에 반영 */
         if (!RUNNING) tmSet(TM_RESHOT, 1500, reshotTick);   /* 조금 뒤에 (▶ 가 저장한 바로 뒤라면 실행과 부딪치지 않게) */
@@ -1360,11 +1398,23 @@ static int onKeyW(UINT msg, WPARAM wp, LPARAM lp, HWND to, void *ud) {   /* Dev.
     (void)to; (void)ud;
     if (msg == WM_SYSKEYDOWN && wp == VK_SPACE && live()) { if (!(lp & 0x40000000)) togglePause(); return 1; }
     if (FULL && msg == WM_KEYDOWN && wp == VK_ESCAPE) { fullToggle(); return 1; }
-    if (EXPON && msg == WM_KEYDOWN && wp == VK_F11 && (FULL || H->cvShown(TAB))) { fullToggle(); return 1; }
+    if (msg == WM_KEYDOWN && wp == VK_F11 && (FULL || H->cvShown(TAB))) { fullToggle(); return 1; }
     return 0;
 }
 #endif
 JDH_PLUGIN int emulator_ctl(const char *c, char *rep, int cap) { return ctlCmd(c, rep, cap); }   /* 실행 중인 게임에 제어 명령 (tool · sel · edit …) — 시험 · 다른 플러그인 */
+/* (0.10.2) Recorder (하위 플러그인) 가 씀: 이 프로젝트의 매크로 k (1 ~ 5) 를 실행기 입력 줄 ("ms d|u 키") 로 — 돌려줌 = 길이 · 없음 0 · 오류 -1 (err) · 칸이 작음 -2 */
+JDH_PLUGIN int emulator_macro_keys(int k, char *out, int cap, char *err, int en) {
+    if (err && en > 0) err[0] = 0; if (out && cap > 0) out[0] = 0;
+    if (k < 1 || k > NMAC || !projRoot()) return 0;
+    char *src = macLoad(k - 1); if (!src || !*src) { free(src); return 0; }
+    char e[400] = ""; char *c = macCompile(src, e, sizeof e); free(src);
+    if (!c) { if (err && en > 0) snprintf(err, (size_t)en, "%s", e); return -1; }
+    int n = (int)strlen(c); if (n + 1 > cap) { free(c); return -2; }
+    memcpy(out, c, (size_t)n + 1); free(c); return n;
+}
+JDH_PLUGIN void emulator_macro_name(int k, char *out, int cap) { if (!out || cap <= 0) return; out[0] = 0; if (k < 1 || k > NMAC || !projRoot()) return; macName(k - 1, out, cap); }   /* 메뉴 글 (첫 줄 주석) */
+JDH_PLUGIN int emulator_res(int *w, int *h) { if (w) *w = RESW; if (h) *h = RESH; return RESW > 0 && RESH > 0; }   /* 설정의 「Emulator 화면」 해상도 (0 = 탭에 맞춤) */
 JDH_PLUGIN int emulator_ui(const char *c, char *rep, int cap) {   /* (0.10.1) 탭을 손 대신 — "click <단추 글>" · "loadpt N" · "sel" (고른 것 글) · "objects" (오브젝트 창을 엶 · 보이면 1) — 시험 */
     if (!H || !c) return 0; if (rep && cap) rep[0] = 0;
     if (!strncmp(c, "click ", 6)) { for (int i = 0; i < HTAB.n; i++) { int id = HTAB.h[i].id; if (id > 0 && id < 200 && !strcmp(LBL[id], c + 6)) { tabAct(id); return 1; } } return 0; }
@@ -1372,6 +1422,7 @@ JDH_PLUGIN int emulator_ui(const char *c, char *rep, int cap) {   /* (0.10.1) �
     if (!strcmp(c, "sel")) { if (rep && cap) snprintf(rep, (size_t)cap, "%s", SELLAB); return SEL[0] != 0; }
     if (!strcmp(c, "objects")) { if (!OBJP) return 0; H->cvShow(OBJP, 1); return H->cvShown(OBJP); }
     if (!strcmp(c, "pause")) { togglePause(); return 1; }
+    if (!strcmp(c, "full")) { fullToggle(); return FULL; }   /* (0.10.2) CI: 전체화면 켜기 / 끄기 (켜면 머리 단추가 숨으므로 손 대신) · 돌려준 값 = 지금 전체화면인지 */
     if (!strncmp(c, "scene ", 6)) { scRefresh(); int k = atoi(c + 6); if (k < 0 || k >= NSC) return 0; scPick(k, NULL); return 1; }   /* (0.10.2) CI: 왼쪽 아래 장면 메뉴의 k 번째 */
     return 0;
 }

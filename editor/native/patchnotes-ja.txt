@@ -1,5 +1,9 @@
 0.10.2
 追加
+- Recorder (Emulator の子・公式プラグイン): ツールバー ⏺ → マクロ · 解像度 · 画質 · fps · 保存先を選んで「● 録画」 — 画面に表示せず、ゲーム時計でフレームごとに正確に録画 · 「■ 停止」まで · Windows = MP4 (H.264) · Linux = AVI (MJPEG) · 音声なし · 設定は プロジェクト/emulator/recorder.json
+- 実行器: --record ファイル [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max] (jdh run もそのまま渡す)
+- Emulator: ゲーム画面だけの全画面 (ヘッダーのボタン · F11 · Esc で戻る) — 試験的機能なしでも
+- Emulator: 地点 · マクロをプロジェクトフォルダ (プロジェクト/emulator/points · macros) に保存 · 地点は point.json (ゲーム時刻 · シード · 速度 · 解像度 · 入力数 …) · 以前の地点は初回に移動
 - Emulator レイヤー一覧: 停止した時点(0 秒も)の画面を「オブジェクト」と「キャンバス(UI)」に分けて表示 · オブジェクトは ModelList(3D) / LayerCake(2D)、キャンバスは LayerCake で別々に編集 · 「ソースに適用」で作成行へ直接書き込み · 左下のシーンメニューで他のシーンを表示(アクティブでなければ「停止中のシーン」)
 - 短い変数宣言: int a = 5; · float b; · matrix[2, 2] m; · public int hp; (var · call 省略 · 従来の書き方もそのまま)
 - Dev. · Lite: 文字列中の \n · \t · \" などのエスケープをミント色で強調

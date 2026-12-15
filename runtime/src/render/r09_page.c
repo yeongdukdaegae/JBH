@@ -378,6 +378,13 @@ void rd_present(void) { if (opened && ren) { double t = FL_ON > 0 ? perf_now() :
       if (dm && !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN)) dwmFlush(); }
 #endif
     if (FL_ON > 0) FL_PRES += perf_now() - t; } }
+unsigned char *rd_read_pixels(int *pw, int *ph) {
+    if (!opened || !ren) return NULL;
+    int w, h; SDL_GetRendererOutputSize(ren, &w, &h); if (w <= 0 || h <= 0) return NULL;
+    unsigned char *px = jb_alloc((size_t)w * h * 4);
+    if (SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_ABGR8888, px, w * 4)) { free(px); return NULL; }
+    *pw = w; *ph = h; return px;
+}
 int rd_shot(const char *png) {
     if (!opened || !ren) return 0;
     int w, h; SDL_GetRendererOutputSize(ren, &w, &h);   /* 창 전체 (PageJaw 게임 칸이 있어도) */

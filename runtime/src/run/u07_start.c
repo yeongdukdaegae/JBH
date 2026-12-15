@@ -76,6 +76,7 @@ void jb_run(void) {
             fprintf(stderr, "[frame] %.1f fps · 틱 %.2f ms/s · 그리기 %.2f ms · 내보내기 %.2f ms · 주 스레드 CPU %.0f%%\n", fsN * 1000.0 / el, fsTick * 1000.0 / el, fsPaint / nn, fsPres / nn, cpu0 > 0 ? (cpu - cpu0) * 100 / el : 0);
             cpu0 = cpu; fsT = perf_now(); fsTick = fsPaint = fsPres = 0; fsN = 0;
         }
+        if (RT_REC && rec_step()) break;   /* (0.10.2) Recorder: 프레임 시각이면 그려서 영상에 · 중지 · 길이 끝 = 실행 끝 */
         int done = rt_alive() == 0;
         if (done && !rd_is_open()) break;
         gil_unlock();
@@ -85,8 +86,9 @@ void jb_run(void) {
             if (wait > 0) { if (flr) fq = perf_now(); psleep(wait); if (flr) { double sl = perf_now() - fq; RT_FLR[4] += sl; if (sl - wait > RT_FLR[5]) RT_FLR[5] = sl - wait; } } }
         if (flr) fq = perf_now();
         gil_lock(); if (flr) RT_FLR[3] += perf_now() - fq;
-        if (fastNow) { double g = perf_now(); rt_fast_step(rt_fast_next(g)); }
+        if (fastNow) { double g = perf_now(), st = rt_fast_next(g); if (RT_REC) { double u = rec_until(g); if (u > 1e-6 && u < st) st = u; } rt_fast_step(st); }   /* 녹화: 프레임 시각에 정확히 멈춤 */
     }
+    rec_end();
     ext_stop_all();
     gfx_end();
     gil_unlock();

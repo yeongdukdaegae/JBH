@@ -410,6 +410,9 @@ void rd_present(void);
 void rd_screen_scale(int on);
 void rd_quit(void);
 int rd_shot(const char *png);
+unsigned char *rd_read_pixels(int *w, int *h);   /* (0.10.2) 지금 그린 화면 (RGBA · 창 전체) — 녹화 (rec.c) · free 로 놓음 */
+extern int RT_REC;                          /* (0.10.2) Recorder 녹화 중 (rec.c) */
+int rec_arg(const char *a, const char *v); void rec_init(void); double rec_until(double now); int rec_step(void); void rec_end(void);
 /* 입력 */
 typedef struct { double dx, dy, ux, uy, t; long f, df; } Click;
 int in_key(const char *canon);

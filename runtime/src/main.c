@@ -343,6 +343,7 @@ static void usage(const char *a0) {
         "  --mute            소리 끔\n"
         "  --shot 파일.png --shot-at ms   그 시각의 화면을 PNG 로 저장하고 끝 (테스트용)\n"
         "  --keys \"ms:키:d|u,…\"   그 시각에 키를 누르고 뗌 (테스트용)\n"
+        "  --record 파일.mp4 [--rec-fps n --rec-kbps n --rec-macro 키.txt --rec-stop 파일 --rec-status 파일 --rec-max ms]   숨긴 창을 영상으로 (Recorder)\n"
         "  --log             시스템 메시지(귀속 · 장면 등)도 찍음\n", a0);
 }
 /* (0.10.0) Dev. 의 실시간 검사: JB_CHECK_SRC="프로젝트 기준 경로|임시 파일" — 그 파일만 저장하지 않은 글 (임시 파일) 로 바꿔서 검사 */
@@ -385,6 +386,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--shot") && i + 1 < argc) RT_OPT.shot = argv[++i];
         else if (!strcmp(a, "--shot-at") && i + 1 < argc) RT_OPT.shotAt = atof(argv[++i]);
         else if (!strcmp(a, "--keys") && i + 1 < argc) RT_OPT.keys = argv[++i];
+        else if (!strncmp(a, "--rec", 5) && i + 1 < argc && rec_arg(a, argv[i + 1])) i++;   /* (0.10.2) Recorder 녹화 (rec.c) */
         else if (!strcmp(a, "--hide")) RT_OPT.hide = 1;   /* 창을 숨긴 채 (--shot 과 함께 · Dev. 의 Emulator 플러그인 미리보기) */
         else if (a[0] == '-') { usage(argv[0]); return 2; }
         else target = a;
@@ -397,6 +399,7 @@ int main(int argc, char **argv) {
     timeBeginPeriod(1);   /* 1ms 타이머 (틱 · 프레임 간격) */
 #endif
     emu_init();   /* Emulator (JDH_RUN_* · 없으면 아무것도 안 함) */
+    rec_init();   /* (0.10.2) --record: 걸음 시계 · 매크로 */
     char *exe = selfExe();
     if (!target && exe && loadPayload(exe)) {   /* 편집기에서 EXE 로 변환한 게임 */
         RT_OPT.box = !noBox;
