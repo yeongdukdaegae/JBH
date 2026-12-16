@@ -55,19 +55,45 @@ static void put(int x, int y, C3 c, double a) {
     p[0] += (float)((c.r - p[0]) * a); p[1] += (float)((c.g - p[1]) * a); p[2] += (float)((c.b - p[2]) * a); p[3] = (float)(p[3] + (1 - p[3]) * a);
 }
 static void fill(const float *n, C3 a, C3 b) { for (int i = 0; i < N * N; i++) { C3 c = mix(a, b, n[i]); IMG[i * 4] = c.r; IMG[i * 4 + 1] = c.g; IMG[i * 4 + 2] = c.b; IMG[i * 4 + 3] = 1; } }
+static int SPANOFF;   /* JDH_ASSETSPAN=0 = 예전 (상자 전체) */
 static void line(double x0, double y0, double x1, double y1, double w, C3 c, double a) {   /* 굵기 w · 끝이 둥근 선 (부드러운 가장자리) */
     double mnx = fmin(x0, x1) - w - 1, mxx = fmax(x0, x1) + w + 1, mny = fmin(y0, y1) - w - 1, mxy = fmax(y0, y1) + w + 1, dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
-    for (int y = (int)floor(mny); y <= (int)ceil(mxy); y++) for (int x = (int)floor(mnx); x <= (int)ceil(mxx); x++) {
+    double rq = w * 0.5 + 0.5, Lq = sqrt(L2);
+    for (int y = (int)floor(mny); y <= (int)ceil(mxy); y++) {
+        int xa = (int)floor(mnx), xb = (int)ceil(mxx);
+        if (!SPANOFF) {   /* (0.10.2) 이 줄에서 선 (둥근 끝 포함) 에 닿는 x 범위만 · 판정은 아래 그대로 (여유 1 칸) */
+            double py = y + 0.5 - y0, lo = 1e30, hi = -1e30, e;
+            if (fabs(py) < rq) { e = sqrt(rq * rq - py * py); lo = fmin(lo, -e); hi = fmax(hi, e); }
+            if (fabs(py - dy) < rq) { e = sqrt(rq * rq - (py - dy) * (py - dy)); lo = fmin(lo, dx - e); hi = fmax(hi, dx + e); }
+            if (L2 > 0) { double a0 = -1e30, a1 = 1e30, c, u0, u1;
+                /* t ∈ [0,1]: px·dx ∈ [−py·dy, L2 − py·dy] · 수직 거리: px·dy ∈ [py·dx − rq·L, py·dx + rq·L] */
+                #define IV(k, l0, l1) { c = (k); if (c != 0) { u0 = (l0) / c; u1 = (l1) / c; if (u0 > u1) { double t_ = u0; u0 = u1; u1 = t_; } a0 = fmax(a0, u0); a1 = fmin(a1, u1); } else if ((l0) > 0 || (l1) < 0) a1 = -1e30; }
+                IV(dx, -py * dy, L2 - py * dy) IV(dy, py * dx - rq * Lq, py * dx + rq * Lq)
+                #undef IV
+                if (a0 <= a1) { lo = fmin(lo, a0); hi = fmax(hi, a1); } }
+            if (lo > hi) continue;
+            int v0 = (int)floor(x0 + lo - 0.5) - 1, v1 = (int)ceil(x0 + hi - 0.5) + 1; if (v0 > xa) xa = v0; if (v1 < xb) xb = v1;
+        }
+        for (int x = xa; x <= xb; x++) {
         double px = x + 0.5 - x0, py = y + 0.5 - y0, t = L2 > 0 ? clamp01((px * dx + py * dy) / L2) : 0, ex = px - t * dx, ey = py - t * dy, e2 = ex * ex + ey * ey, rr = w * 0.5 + 0.5; if (e2 >= rr * rr) continue; double d = sqrt(e2) - w * 0.5;
         put(x, y, c, a * clamp01(0.5 - d));
-    }
+    } }
 }
 static void ellipse(double cx, double cy, double rx, double ry, double ang, C3 c, double a) {
     double R = fmax(rx, ry) + 1, ca = cos(ang), sa = sin(ang);
-    for (int y = (int)floor(cy - R); y <= (int)ceil(cy + R); y++) for (int x = (int)floor(cx - R); x <= (int)ceil(cx + R); x++) {
+    double mr0 = fmin(rx, ry), lm = 1 + 0.5 / mr0, qa = ca * ca / (rx * rx) + sa * sa / (ry * ry), qb0 = 2 * ca * sa * (1 / (rx * rx) - 1 / (ry * ry)), qc0 = sa * sa / (rx * rx) + ca * ca / (ry * ry);
+    for (int y = (int)floor(cy - R); y <= (int)ceil(cy + R); y++) {
+        int xa = (int)floor(cx - R), xb = (int)ceil(cx + R);
+        if (!SPANOFF) {   /* (0.10.2) 이 줄이 타원과 겹치는 x 범위만 (이차식 근 · 여유 1 칸) */
+            double py = y + 0.5 - cy, qb = qb0 * py, qc = qc0 * py * py - lm * lm, D = qb * qb - 4 * qa * qc;
+            if (D < 0) continue;
+            double sD = sqrt(D), r0 = (-qb - sD) / (2 * qa), r1 = (-qb + sD) / (2 * qa);
+            int v0 = (int)floor(cx + r0 - 0.5) - 1, v1 = (int)ceil(cx + r1 - 0.5) + 1; if (v0 > xa) xa = v0; if (v1 < xb) xb = v1;
+        }
+        for (int x = xa; x <= xb; x++) {
         double px = x + 0.5 - cx, py = y + 0.5 - cy, u = (px * ca + py * sa) / rx, v = (-px * sa + py * ca) / ry, u2 = u * u + v * v, mr = fmin(rx, ry), lim = 1 + 0.5 / mr; if (u2 >= lim * lim) continue; double d = (sqrt(u2) - 1) * mr;
         put(x, y, c, a * clamp01(0.5 - d));
-    }
+    } }
 }
 static void grain(unsigned seed, double amt) { RS = seed | 1; for (int i = 0; i < N * N; i++) { double k = 1 + amt * (rnd() - 0.5) * 2; for (int q = 0; q < 3; q++) IMG[i * 4 + q] *= (float)k; } }
 static void shade(const float *n, double lo, double hi) { for (int i = 0; i < N * N; i++) { double k = lo + (hi - lo) * n[i]; for (int q = 0; q < 3; q++) IMG[i * 4 + q] *= (float)k; } }
@@ -307,6 +333,7 @@ int jb_asset_make(const char *path) {
     const char *nm = path + 6, *dot = strrchr(nm, '.'); if (!dot || strcmp(dot, ".png")) return 0;
     int ix = -1; for (int i = 0; NAMES[i]; i++) if ((size_t)(dot - nm) == strlen(NAMES[i]) && !strncmp(nm, NAMES[i], dot - nm)) ix = i;
     if (ix < 0) return 0;
+    { const char *e = getenv("JDH_ASSETSPAN"); SPANOFF = e && *e == '0'; }
     N = ix <= 7 && !getenv("JDH_ASSET256") ? 1024 : 256; SC = N / 256.0;   /* (0.10.2) 지형 그림 8 가지만 1024 */
     IMG = jb_calloc(sizeof(float) * N * N * 4); A = jb_alloc(sizeof(float) * N * N); B = jb_alloc(sizeof(float) * N * N); Cn = jb_alloc(sizeof(float) * N * N); LG = jb_alloc(sizeof(float) * N * N);
     switch (ix) {

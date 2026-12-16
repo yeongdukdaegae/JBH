@@ -132,7 +132,7 @@ static int glInit(void) {
         "vec3 tdet() { vec3 dx = dFdx(vW), dy = dFdy(vW), an = abs(cross(dx, dy)); bool top = an.y >= max(an.x, an.z), sx = an.x > an.z;\n"
         "  vec2 p = top ? vW.xz : (sx ? vec2(vW.z, -vW.y) : vec2(vW.x, -vW.y)), px = top ? dx.xz : (sx ? vec2(dx.z, -dx.y) : vec2(dx.x, -dx.y)), py = top ? dy.xz : (sx ? vec2(dy.z, -dy.y) : vec2(dy.x, -dy.y)); float m2 = max(dot(px, px), dot(py, py));\n"
         "  float dist = length(vW - uEye); if (dist > uTdH.z) return vec3(1.0); vec2 wu = vec2((vW.x - uTdO.x) * uTdO.z, (vW.z - uTdO.y) * uTdO.w); if (uTdH.x < 0.0) { vec2 nn = 0.5 / -uTdH.xy; wu = (floor(wu * nn) + 0.5) / nn; } else wu += uTdH.xy; vec4 w0 = texture2D(uTW0, wu), w1 = texture2D(uTW1, wu); vec3 hi = vec3(0.0), lo = vec3(0.0);\n"
-        "  #define TL(k, S, W) if (uTdT[k].y > 0.0) { vec2 uv = p * uTdT[k].x; float al = 0.5 * log2(max(m2 * uTdT[k].x * uTdT[k].x * uTdT[k].y * uTdT[k].y, 1e-10)), lb = log2(max(uTdT[k].y * uTdT[k].x / uTdB, 1e-6)); vec3 h = texture2D(S, uv).rgb; hi += W * h; lo += W * (lb > al + 0.2 ? texture2D(S, uv, lb - al).rgb : h); }\n"
+        "  #define TL(k, S, W) if (uTdT[k].y > 0.0 && W > 0.004) { vec2 uv = p * uTdT[k].x; float al = 0.5 * log2(max(m2 * uTdT[k].x * uTdT[k].x * uTdT[k].y * uTdT[k].y, 1e-10)), lb = log2(max(uTdT[k].y * uTdT[k].x / uTdB, 1e-6)); vec3 h = texture2D(S, uv).rgb; hi += W * h; lo += W * (lb > al + 0.2 ? texture2D(S, uv, lb - al).rgb : h); }\n"
         "  TL(0, uTL0, w0.r) TL(1, uTL1, w0.g) TL(2, uTL2, w0.b) TL(3, uTL3, w0.a) TL(4, uTL4, w1.r) TL(5, uTL5, w1.g) TL(6, uTL6, w1.b) TL(7, uTL7, w1.a) \n"
         "  #undef TL\n"
         "  if (uTdH.w > 0.5) return uTdH.w < 1.5 ? hi : uTdH.w < 2.5 ? lo : uTdH.w < 3.5 ? w0.rgb : vec3(w0.a, w1.r, w1.g);\n"

@@ -26,6 +26,7 @@ static inline void dbBlend(uint32_t *px, const float *c, float a) {
     d[2] = (unsigned char)(c[2] * a * 255 + d[2] * ia2 + 0.5f); d[3] = (unsigned char)(a * 255 + d[3] * ia2 + 0.5f);
 }
 /* 단계: 1 = 불투명 · 2 = 사실적 투명 모으기 · 3 = 반투명 (투명체 앞면 뒤) · 5 = 반투명 (투명체 앞면 앞) */
+static int DB_SPAN = 1;
 static void dbTri(const DbTri *T, int pass, int ya, int yb) {
     float x0 = T->x[0], y0 = T->y[0], x1 = T->x[1], y1 = T->y[1], x2 = T->x[2], y2 = T->y[2];
     float area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0), ia = 1.0f / area;
@@ -35,7 +36,18 @@ static void dbTri(const DbTri *T, int pass, int ya, int yb) {
     int tl0 = (y2 - y1 < 0) || (y2 == y1 && x2 - x1 > 0), tl1 = (y0 - y2 < 0) || (y0 == y2 && x0 - x2 > 0), tl2 = (y1 - y0 < 0) || (y1 == y0 && x1 - x0 > 0);
     for (int y = ya; y <= yb; y++) {
         float py = y + 0.5f; size_t row = (size_t)y * DBW; float *zr = DBZ + row; uint32_t *cr = DBC + row;
-        for (int x = xa; x <= xb; x++) {
+        int xs = xa, xe = xb;
+        if (DB_SPAN) {   /* (0.10.2) 이 줄에서 세 변 안쪽인 x 범위만 (경계 판정은 아래에서 그대로 · 여유 1 칸) */
+            float lo = -1e30f, hi = 1e30f; int no = 0;
+            #define DBE(xi, yi, xj, yj) { float A = -((yj) - (yi)), B = ((xj) - (xi)) * (py - (yi)) - A * (xi) + A * 0.5f; \
+                if (A > 1e-3f) { float t = -B / A; if (t > lo) lo = t; } else if (A < -1e-3f) { float t = -B / A; if (t < hi) hi = t; } }
+            DBE(x1, y1, x2, y2) DBE(x2, y2, x0, y0) DBE(x0, y0, x1, y1)
+            #undef DBE
+            (void)no; if (lo > hi + 2) continue;
+            if (lo > -1e29f) { int v = (int)floorf(lo) - 1; if (v > xs) xs = v; }
+            if (hi < 1e29f) { int v = (int)ceilf(hi) + 1; if (v < xe) xe = v; }
+        }
+        for (int x = xs; x <= xe; x++) {
             float px = x + 0.5f;
             float e0 = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1), e1 = (x0 - x2) * (py - y2) - (y0 - y2) * (px - x2), e2 = (x1 - x0) * (py - y0) - (y1 - y0) * (px - x0);
             if (e0 < 0 || e1 < 0 || e2 < 0) continue;
@@ -355,7 +367,7 @@ static int dbDraw(void) {
         DBTn++;
     }
     DBNI = 2 * jb_max_core(); if (DBNI < 1) DBNI = 1;
-    if (DB_PLANEX < 0) { DB_PLANEX = getenv("JDH_PLANEX") != NULL; DB_OLDSTEP = getenv("JDH_OLDSTEP") != NULL; DB_NOHINT = getenv("JDH_NOHINT") != NULL; } DB_RT = nrt > 0; DB_GLASS = ngl > 0; size_t np = (size_t)tw * th;
+    if (DB_PLANEX < 0) { DB_SPAN = getenv("JDH_NODBSPAN") == NULL; DB_PLANEX = getenv("JDH_PLANEX") != NULL; DB_OLDSTEP = getenv("JDH_OLDSTEP") != NULL; DB_NOHINT = getenv("JDH_NOHINT") != NULL; } DB_RT = nrt > 0; DB_GLASS = ngl > 0; size_t np = (size_t)tw * th;
     if (DB_RT) {
         if ((long)np > RFcap) { RFcap = (int)np; RFw = jb_realloc(RFw, 4 * np); RFn = jb_realloc(RFn, 12 * np); RFsg = jb_realloc(RFsg, 4 * np); RFa0 = jb_realloc(RFa0, 4 * np); RSF = jb_realloc(RSF, 4 * np); RSB = jb_realloc(RSB, 4 * np); RMw = jb_realloc(RMw, 4 * np); RMn = jb_realloc(RMn, 12 * np); RMa0 = jb_realloc(RMa0, 4 * np); MCB = jb_realloc(MCB, 4 * np); RBw = jb_realloc(RBw, 4 * np); RBn = jb_realloc(RBn, 12 * np); RFior = jb_realloc(RFior, 4 * np); RMsg = jb_realloc(RMsg, 4 * np); RMb = jb_realloc(RMb, 4 * np);
             RFc = jb_realloc(RFc, 4 * np); RFb = jb_realloc(RFb, 4 * np); DBC2 = jb_realloc(DBC2, 4 * np); DBZ2 = jb_realloc(DBZ2, 4 * np); RNF = jb_realloc(RNF, np); RNB = jb_realloc(RNB, np); }
