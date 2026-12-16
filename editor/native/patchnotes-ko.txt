@@ -6,6 +6,7 @@
 · 변수 집: jaw.setVarHouse(공유 버퍼) · var house 형식 call 이름 — 집 변수를 C · 파이썬 · JS 가 이름으로 같은 자리에서 읽고 씀
 · JS 하위 언어: Use js "lib/x.js" call m; (QuickJS · JS 를 쓰는 게임에만 들어감) · js.exec · eval · set · get
 · 다른 언어 파일 실행: jaw.setup · sendto 가 .py · .js · .c · .cpp 도 (흐름) · 시작 파일도 · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
+· 전송: jaw.transmittToOther("id", "내용") · 받기 jaw.isTmed("id") (bit) · jaw.TmCn("id") (string) — C · 파이썬 · JS 도 JawHelper 의 transmittToOther · isTransmitted · transmittContent 로 같은 우편함
 · 엔진 명령 바로: C jawCall · jawGet · jawUse · 파이썬 · JS jaw.라이브러리.명령(…)
 · 공식 플러그인 Git (기본으로 켜짐): 바뀐 파일 · 차이 · 스테이지 · 커밋 (Ctrl+Enter) · Push · Pull · Fetch · 브랜치 · 원격 연결 · Git 에서 가져오기 (clone) · 저장소 만들기 · 프로젝트 트리 색 (M · A · U · !) · 상태 줄 브랜치 — PC 에 설치된 git 을 씀
 · 플러그인 API 2 덧붙임 (0.10.2): uTreeMark · uStatusSlot · uOpenProject · JDH_EV_FOCUS · cv 창에 Ctrl+Enter 도 넘김

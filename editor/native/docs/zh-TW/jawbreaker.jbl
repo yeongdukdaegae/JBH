@@ -305,6 +305,8 @@
 //     setUpJaw("檔案") = jaw.setup  ·  sendJaw("檔案") = jaw.sendto (此流程結束)  ·  jawWait(ms) = jaw.wait (長迴圈裡務必加)
 //     jawVar("hp") 家變數 (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(名字, 列, 行) → 指標 · Python: .value · 矩陣用 numpy · JS: 型別陣列 [0])
 //     jawHouse(位元組) 家 (沒有就建立 · 起始檔案是 C · Python · JS 時)
+//     傳送: transmittToOther("id", "內容") · isTransmitted("id") (bit · 有未讀) · transmittContent("id") (string · 最新內容 · 讀取後 isTransmitted = 0 · 未收到則 "")
+//           JB: jaw.transmittToOther("id", "內容"); · jaw.isTmed("id") · jaw.TmCn("id") — 所有語言 · 所有檔案共用一個郵箱 (每個 id 保留最新一則)
 //     直接呼叫引擎命令: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (值 = JSON) · jawUse("DisPlayer", "dis")
 //                     Python · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("函式庫.命令", …)
 //   · 流程像 run 一樣有自己的執行緒 · 一次只執行一個 (全域鎖) · 家變數在輪換時以及呼叫 C · Python · JS 前後同步

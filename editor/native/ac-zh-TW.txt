@@ -50,6 +50,9 @@ jawbreaker	runId	func	() → string	runId()	目前 run 的 id (run call 名稱 �
 jawbreaker	runState	func	("id") → int	runState("$0")	run 的狀態: 0 執行中 · 1 凍結 · 2 結束 ("id.物件" = 該物件的 run)
 jawbreaker	setVarHouse	builtin	(共享緩衝區)	setVarHouse($0);	jawbreaker · 把共享緩衝區 (jaw.share) 設為變數之家 — var house 變數 · C · Python · JS 使用同一塊記憶體 (只一次)
 jawbreaker	share	func	(位元組數) → data	share($0)	共享緩衝區 (填 0 · 大小固定 · 與 C jb_buf · Python memoryview · JS ArrayBuffer 無複製共用記憶體)
+jawbreaker	transmittToOther	builtin	("id", "內容")	transmittToOther("$0", "");	jawbreaker · 傳送 — 其他檔案 · C · Python · JS 用 isTmed · TmCn (isTransmitted · transmittContent) 接收 (每個 id 最新一則)
+jawbreaker	isTmed	func	("id") → bit	isTmed("$0")	接收: 有未讀則為 1
+jawbreaker	TmCn	func	("id") → string	TmCn("$0")	接收: 最新內容 (標為已讀 · 未收到則 "")
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 目前年份 (如 2026)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 目前月份 (1 ~ 12)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · 今天的日期 (1 ~ 31)

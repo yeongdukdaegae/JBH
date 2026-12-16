@@ -50,6 +50,9 @@ jawbreaker	runId	func	() → string	runId()	id of the current run (run call name
 jawbreaker	runState	func	("id") → int	runState("$0")	state of a run: 0 running · 1 frozen · 2 ended ("id.object" = that object's run)
 jawbreaker	setVarHouse	builtin	(shared buffer)	setVarHouse($0);	jawbreaker · make the shared buffer (jaw.share) the variable house — var house variables · C · Python · JS use the same memory (once)
 jawbreaker	share	func	(bytes) → data	share($0)	shared buffer (zero-filled · fixed size · same memory as C jb_buf · Python memoryview · JS ArrayBuffer, no copy)
+jawbreaker	transmittToOther	builtin	("id", "text")	transmittToOther("$0", "");	jawbreaker · transmit — other files · C · Python · JS receive it with isTmed · TmCn (isTransmitted · transmittContent) (latest per id)
+jawbreaker	isTmed	func	("id") → bit	isTmed("$0")	receive: 1 if something unread came
+jawbreaker	TmCn	func	("id") → string	TmCn("$0")	receive: the latest text (marks it read · "" if nothing came)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · current year (like 2026)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · current month (1 – 12)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · day of the month (1 – 31)

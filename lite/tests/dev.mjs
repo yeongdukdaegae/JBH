@@ -484,6 +484,8 @@ await pg.evaluate(()=>{for(const n of ['debug-bad.jb','debug-idx.jb','debug-loop
  ok(R.pw===0&&R.a&&R.b===null,'fix: checking a .js file does not run its code (pwned='+R.pw+')');
  ok(R.c===null,'fix: .ts type annotations are not syntax errors');
  ok(R.d===2,'fix: js error line found without running code: '+R.d);}
+{const L=await run('Use jawbreaker call jaw;\nrun{\n    print(jaw.isTmed("a") + " [" + jaw.TmCn("a") + "]");\n    jaw.transmittToOther("a", "hi");\n    print(jaw.isTmed("a") + " " + jaw.TmCn("a") + " " + jaw.isTmed("a") + " " + jaw.TmCn("a"));\n}\n');
+ ok(L.includes('0 []')&&L.includes('1 hi 0 hi'),'transmit: jaw.transmittToOther · isTmed · TmCn (0.10.2): '+L.join('|'));}
 {await pg.evaluate(()=>{openSettings();});await pg.waitForTimeout(300);
  const t=await pg.evaluate(()=>{const p=document.querySelector('pre.patch');return p?p.textContent:'';});
  ok(/^\d+\.\d+\.\d+/.test(t)&&t.includes("\n0.8.9\n")&&t.includes('deBug')&&t.includes('Zerver')&&t.includes('Store'),'patch notes at the bottom of the settings: '+t.slice(0,40));

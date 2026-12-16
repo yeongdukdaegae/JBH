@@ -299,7 +299,11 @@ static const char *HELPER =
 "    def call(self, cmd, *args): return _JawCmd(str(cmd))(*args)\n"
 "_jh = types.ModuleType('JawHelper')\n"
 "_jh.__doc__ = 'JawBreaker 와 파일 주고받기 (setUpJaw · sendJaw · jawWait · jawVar · jawHouse)'\n"
+"def _transmittToOther(i, m): _hr('tmsend', str(i) + '\\x00' + str(m))\n"
+"def _isTransmitted(i): return _host('tmed', str(i)) == '1'\n"
+"def _transmittContent(i): return _host('tmcn', str(i))\n"
 "_jh.setUpJaw = _setUpJaw; _jh.sendJaw = _sendJaw; _jh.jawWait = _jawWait; _jh.jawVar = _jawVar; _jh.jawHouse = _jawHouse; _jh.jaw = _Jaw('')\n"
+"_jh.transmittToOther = _transmittToOther; _jh.isTransmitted = _isTransmitted; _jh.transmittContent = _transmittContent\n"
 "sys.modules['JawHelper'] = _jh\n"
 "def _jb(op, a, b, c):\n"
 "    try:\n"
@@ -466,6 +470,9 @@ static PyO hostFn(PyO self, PyO args) {
     if (!op || !a) return pStr("", 0);
     if (!strcmp(op, "setup")) { jdh_jaw_setup(a); return pStr("n", 1); }   /* (0.10.2) JawHelper — 틀리면 jb_fail (파이썬 오류가 아니라 게임 오류) */
     if (!strcmp(op, "send")) { const char *p = flowPathPy(a); return pyTag('s', p); }
+    if (!strcmp(op, "tmsend")) { const char *m = a + strlen(a) + 1; if (m > a + an) m = ""; jdh_jaw_transmit(a, m); return pStr("n", 1); }   /* (0.10.2) 전송 */
+    if (!strcmp(op, "tmed")) return pStr(jdh_jaw_tmed(a) ? "1" : "0", 1);
+    if (!strcmp(op, "tmcn")) { const char *r = jdh_jaw_tmcn(a); return pStr(r, (ptrdiff_t)strlen(r)); }
     if (!strcmp(op, "wait")) { void *ts = pSave(); gil_unlock_ms(strtod(a, NULL)); pRestore(ts); return pStr("n", 1); }   /* 파이썬 잠금을 먼저 놓고 (다른 흐름 · JB 가 파이썬을 부를 수 있게) */
     if (!strcmp(op, "var")) {
         extern int house_find(const char *, int *, int *, int *, void **); int ty, r, c; void *p;

@@ -976,6 +976,9 @@ Value ev(Node *e, Env *env) {
             double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1073741824)) RT(e, "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다 (받은 값: %.0f)", n);
             Value v = v_data_own(jb_calloc((size_t)n), (size_t)n); v.u.dt->shared = 1; return v;
         }
+        if (e->isStrf && (!strcmp(e->name, "isTmed") || !strcmp(e->name, "TmCn"))) {   /* (0.10.2) 전송 받기 */
+            char *id = evs(e->args.v[0], env); Value v = e->name[0] == 'i' ? v_num(jdh_jaw_tmed(id)) : v_str(jdh_jaw_tmcn(id)); free(id); return v;
+        }
         if (e->isStrf && !strcmp(e->name, "runId")) return v_str(rt_run_self(env));   /* (0.10.1) 지금 run 의 id */
         if (e->isStrf && !strcmp(e->name, "runState")) {   /* (0.10.1) jaw.runState("id" · "id.오브젝트") — 0 돎 · 1 얼림 · 2 끝남 (끊김 · 끝까지 감 · 아직 시작 안 함) */
             char *id = evs(e->args.v[0], env);
@@ -1602,6 +1605,26 @@ void jdh_jaw_send(const char *raw) {
 #else
     (void)p; jb_fail("", 0, "sendJaw 는 아직 EXE 에서만 됩니다");
 #endif
+}
+/* (0.10.2) 전송 — jaw.transmittToOther("id", "내용") · 모든 언어 (JB · C · 파이썬 · JS) 가 같은 우편함 (전역 잠금 안)
+ *   받기: isTransmitted / jaw.isTmed (bit) = 아직 읽지 않은 것이 있음 · transmittContent / jaw.TmCn (string) = 가장 최근 내용 ("" = 온 적 없음) · 읽으면 isTmed 는 0 */
+typedef struct { char *id, *msg, *rd; int fresh; } TmBox;
+static TmBox *TMS; static int NTM, CTM;
+static TmBox *tmFind(const char *id, int make) {
+    for (int i = 0; i < NTM; i++) if (!strcmp(TMS[i].id, id)) return &TMS[i];
+    if (!make) return NULL;
+    if (NTM >= 65536) jb_fail("", 0, "transmittToOther: 전송 id 가 너무 많습니다 (65536 개까지)");
+    if (NTM == CTM) { CTM = CTM ? CTM * 2 : 16; TMS = realloc(TMS, sizeof *TMS * CTM); }
+    TmBox *t = &TMS[NTM++]; t->id = jb_strdup(id); t->msg = NULL; t->rd = NULL; t->fresh = 0; return t;
+}
+void jdh_jaw_transmit(const char *id, const char *msg) {
+    if (!id || !*id) jb_fail("", 0, "transmittToOther: 전송 id 가 비었습니다");
+    TmBox *t = tmFind(id, 1); free(t->msg); t->msg = jb_strdup(msg ? msg : ""); t->fresh = 1;
+}
+int jdh_jaw_tmed(const char *id) { TmBox *t = id ? tmFind(id, 0) : NULL; return t && t->fresh; }
+const char *jdh_jaw_tmcn(const char *id) {   /* 돌려준 글자는 같은 id 를 다시 읽을 때까지 그대로 */
+    TmBox *t = id ? tmFind(id, 0) : NULL; if (!t) return "";
+    free(t->rd); t->rd = jb_strdup(t->msg ? t->msg : ""); t->fresh = 0; return t->rd;
 }
 void jdh_jaw_wait(double ms) { if (!(ms >= 0)) ms = 0; rt_sleep_ms(ms); }   /* 차례를 놓고 기다림 (jaw.wait 와 같음 · 집 변수는 놓을 때 · 받을 때 맞춤) */
 void *jdh_jaw_var(const char *name, int kind, int rows, int cols) {   /* kind: 1 int · 2 float · 3 bit · 4 matrix */
@@ -2343,6 +2366,11 @@ int jaw_call(Node *c, Env *env) {
         rt_sys("⇉ deBug %s (%s)", c->taskPath, c->saveAs->str);
         rt_debug_task(c->taskPath, jb_in(c->saveAs->str));
         return S_OK;
+    }
+    if (!strcmp(n, "transmittToOther")) {   /* (0.10.2) jaw.transmittToOther("id", "내용"); — C · 파이썬 · JS · 다른 JB 파일이 isTmed · TmCn 으로 받음 */
+        char *id = evs(c->args.v[0], env), *m = evs(c->args.v[1], env);
+        if (!*id) { free(id); free(m); RT(c, "transmittToOther: 전송 id 가 비었습니다"); }
+        jdh_jaw_transmit(id, m); free(id); free(m); return S_OK;
     }
     if (!strcmp(n, "breakRun") || !strcmp(n, "freezeRun") || !strcmp(n, "reviveRun")) {   /* (0.10.1) jaw.breakRun("id") 멈춤 · freezeRun 얼림 · reviveRun 되살림 (얼린 것만 · 멈춘 run 은 되살리지 않음) */
         char *id = evs(c->args.v[0], env);

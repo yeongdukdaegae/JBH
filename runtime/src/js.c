@@ -1,7 +1,7 @@
 /* JS 하위 언어 (0.10.2) — QuickJS (runtime/vendor/quickjs) 를 실행기 안에서
  *   Use js "lib/x.js" call al;   → al.함수(…) 로 그 파일의 함수 (맨 위 function · export function) 를 부름 (값은 JSON · 파이썬과 같은 꼬리표)
  *   jaw.setup("x.js") · sendto · setUpJaw · sendJaw · 시작 파일 = 흐름 (파일 맨 위부터 · 흐름마다 제 JS 런타임)
- *   JawHelper: import { setUpJaw, sendJaw, jawWait, jawVar, jawHouse, jaw } from "JawHelper";  (· require("JawHelper") · 전역 JawHelper)
+ *   JawHelper: import { setUpJaw, sendJaw, jawWait, jawVar, jawHouse, jaw, transmittToOther, isTransmitted, transmittContent } from "JawHelper";  (· require("JawHelper") · 전역 JawHelper)
  *   공유 버퍼 (jaw.share) = ArrayBuffer (복사 없음) · 변수 집 = 형식 배열 (Int32Array · Float64Array · Uint8Array)
  *   QuickJS 는 jdh 가 JS 를 쓰는 게임에만 넣음 (-DJB_JS) — 없으면 아래 stub 이 알림 */
 #include "jb.h"
@@ -56,6 +56,9 @@ static const char *PRELUDE =
 "  jawVar: n => { const r = N.varbuf(String(n)), k = r[0], b = r[3];\n"
 "    return k === 1 ? new Int32Array(b, 0, 1) : k === 2 ? new Float64Array(b, 0, 1) : k === 3 ? new Uint8Array(b, 0, 1) : new Float64Array(b, 0, r[1] * r[2]); },\n"
 "  jawHouse: (n = 65536) => N.house(n | 0),\n"
+"  transmittToOther: (i, m) => { N.tmsend(String(i), String(m)); },\n"
+"  isTransmitted: i => N.tmed(String(i)),\n"
+"  transmittContent: i => N.tmcn(String(i)),\n"
 "  jaw: mk('')\n"
 "};\n"
 "globalThis.JawHelper = H; globalThis.__jbenc = enc; globalThis.__jbdec = dec;\n"
@@ -76,6 +79,9 @@ static const char *flowPathJs(const char *raw) {   /* sendJaw 의 대상 (run.c 
     return p;
 }
 static JSValue nSend(JSContext *c, JSValueConst t, int n, JSValueConst *a) { (void)t; const char *s = n ? JS_ToCString(c, a[0]) : NULL; const char *p = flowPathJs(s); if (s) JS_FreeCString(c, s); return JS_NewString(c, p); }
+static JSValue nTmSend(JSContext *c, JSValueConst t, int n, JSValueConst *a) { (void)t; if (n < 2) return JS_UNDEFINED; const char *x = JS_ToCString(c, a[0]), *y = JS_ToCString(c, a[1]); if (x && y) jdh_jaw_transmit(x, y); if (x) JS_FreeCString(c, x); if (y) JS_FreeCString(c, y); return JS_UNDEFINED; }   /* (0.10.2) 전송 */
+static JSValue nTmed(JSContext *c, JSValueConst t, int n, JSValueConst *a) { (void)t; const char *x = n ? JS_ToCString(c, a[0]) : NULL; int r = jdh_jaw_tmed(x); if (x) JS_FreeCString(c, x); return JS_NewBool(c, r); }
+static JSValue nTmcn(JSContext *c, JSValueConst t, int n, JSValueConst *a) { (void)t; const char *x = n ? JS_ToCString(c, a[0]) : NULL; JSValue r = JS_NewString(c, jdh_jaw_tmcn(x)); if (x) JS_FreeCString(c, x); return r; }
 static JSValue nWait(JSContext *c, JSValueConst t, int n, JSValueConst *a) { (void)t; double ms = 0; if (n) JS_ToFloat64(c, &ms, a[0]); jdh_jaw_wait(ms); return JS_UNDEFINED; }
 static JSValue extBuf(JSContext *c, void *p, size_t len) { return JS_NewArrayBuffer(c, (uint8_t *)p, len, NULL, NULL, 0); }   /* 지우는 함수 없음 = 엔진의 메모리 그대로 (복사 없음) */
 static JSValue nVarbuf(JSContext *c, JSValueConst t, int n, JSValueConst *a) {
@@ -102,7 +108,7 @@ static char *jsLoadName(const char *name) {   /* import "x.js" 의 이름 → �
 }
 static JSModuleDef *jsLoader(JSContext *c, const char *name, void *op) {
     (void)op; const char *src; char *path = NULL;
-    if (!strcmp(name, "JawHelper")) src = "const H = globalThis.JawHelper; export const setUpJaw = H.setUpJaw, sendJaw = H.sendJaw, jawWait = H.jawWait, jawVar = H.jawVar, jawHouse = H.jawHouse, jaw = H.jaw; export default H;";
+    if (!strcmp(name, "JawHelper")) src = "const H = globalThis.JawHelper; export const setUpJaw = H.setUpJaw, sendJaw = H.sendJaw, jawWait = H.jawWait, jawVar = H.jawVar, jawHouse = H.jawHouse, jaw = H.jaw, transmittToOther = H.transmittToOther, isTransmitted = H.isTransmitted, transmittContent = H.transmittContent; export default H;";
     else { path = jsLoadName(name); src = path ? proj_text(path) : NULL; }
     if (!src) { JS_ThrowReferenceError(c, "import \"%s\": 프로젝트에 그 파일이 없습니다", name); free(path); return NULL; }
     JSValue fv = JS_Eval(c, src, strlen(src), path ? proj_file(path)->path : name, JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
@@ -117,7 +123,7 @@ static JsVM *vmNew(void) {
     JS_SetModuleLoaderFunc(v->rt, NULL, jsLoader, NULL);
     v->cx = JS_NewContext(v->rt);
     JSValue g = JS_GetGlobalObject(v->cx), o = JS_NewObject(v->cx);
-    fn(v->cx, o, "print", nPrint, 1); fn(v->cx, o, "setup", nSetup, 1); fn(v->cx, o, "send", nSend, 1); fn(v->cx, o, "wait", nWait, 1);
+    fn(v->cx, o, "print", nPrint, 1); fn(v->cx, o, "setup", nSetup, 1); fn(v->cx, o, "send", nSend, 1); fn(v->cx, o, "wait", nWait, 1); fn(v->cx, o, "tmsend", nTmSend, 2); fn(v->cx, o, "tmed", nTmed, 1); fn(v->cx, o, "tmcn", nTmcn, 1);
     fn(v->cx, o, "varbuf", nVarbuf, 1); fn(v->cx, o, "house", nHouse, 1); fn(v->cx, o, "mem", nMem, 2); fn(v->cx, o, "use", nUse, 2); fn(v->cx, o, "cmd", nCmd, 2);
     JS_SetPropertyStr(v->cx, g, "__jbn", o); JS_FreeValue(v->cx, g);
     JSValue r = JS_Eval(v->cx, PRELUDE, strlen(PRELUDE), "<JawHelper>", JS_EVAL_TYPE_GLOBAL);

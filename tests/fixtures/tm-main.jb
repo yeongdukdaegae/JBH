@@ -1,0 +1,17 @@
+Use jawbreaker call jaw;
+run {
+    jaw.transmittToOther("toC", "JB→C");
+    jaw.transmittToOther("toPy", "JB→파이썬");
+    jaw.transmittToOther("toJs", "JB→JS");
+    jaw.setup("w.c");
+    jaw.setup("w.py");
+    jaw.setup("w.js");
+    var int call got = 0;
+    loop (500) {
+        if (jaw.isTmed("fromC")) { print("JB 받음: " + jaw.TmCn("fromC")); got = got + 1; }
+        if (jaw.isTmed("fromPy")) { print("JB 받음: " + jaw.TmCn("fromPy")); got = got + 1; }
+        if (jaw.isTmed("fromJs")) { print("JB 받음: " + jaw.TmCn("fromJs")); got = got + 1; }
+        if (got == 3) { print("끝 " + jaw.isTmed("fromC")); jaw.terminate(); }
+        jaw.wait(10);
+    }
+}

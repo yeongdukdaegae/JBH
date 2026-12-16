@@ -81,6 +81,11 @@ JDH__IMPORT(tr) int jdh_tr(const char *key, char *out, int n);
 JDH__IMPORT(jaw_setup) void jdh_jaw_setup(const char *path);
 JDH__IMPORT(jaw_send) void jdh_jaw_send(const char *path);
 JDH__IMPORT(jaw_wait) void jdh_jaw_wait(double ms);
+/* 전송 (0.10.2) — 모든 언어 같은 우편함: transmittToOther("id", "내용"); · isTransmitted("id") = 아직 읽지 않은 것이 있음 (1 · 0)
+ *   transmittContent("id") = 가장 최근 내용 ("" = 온 적 없음 · 읽으면 isTransmitted 는 0 · 돌려준 글자는 같은 id 를 다시 읽을 때까지 그대로) · JB 는 jaw.isTmed · jaw.TmCn */
+JDH__IMPORT(jaw_transmit) void jdh_jaw_transmit(const char *id, const char *msg);
+JDH__IMPORT(jaw_tmed) int jdh_jaw_tmed(const char *id);
+JDH__IMPORT(jaw_tmcn) const char *jdh_jaw_tmcn(const char *id);
 JDH__IMPORT(jaw_var) void *jdh_jaw_var(const char *name, int kind, int rows, int cols);
 JDH__IMPORT(jaw_house) void *jdh_jaw_house(int bytes, int *n);
 /* 엔진 명령을 바로 — jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · 별칭은 jawUse("DisPlayer", "dis") 뒤 "dis.setObjPos"
@@ -93,6 +98,9 @@ JDH__IMPORT(jaw_use) void jdh_jaw_use(const char *lib, const char *alias);
 #define setUpJaw(path) jdh_jaw_setup(path)
 #define sendJaw(path) jdh_jaw_send(path)
 #define jawWait(ms) jdh_jaw_wait(ms)
+#define transmittToOther(id, msg) jdh_jaw_transmit((id), (msg))
+#define isTransmitted(id) jdh_jaw_tmed(id)
+#define transmittContent(id) jdh_jaw_tmcn(id)
 #define jawVarInt(name) ((int *)jdh_jaw_var((name), 1, 0, 0))
 #define jawVarFloat(name) ((double *)jdh_jaw_var((name), 2, 0, 0))
 #define jawVarBit(name) ((unsigned char *)jdh_jaw_var((name), 3, 0, 0))

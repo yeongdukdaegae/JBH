@@ -6,6 +6,7 @@ Added
 · variable house: jaw.setVarHouse(shared buffer) · var house type call name — C · Python · JS read and write house variables in place by name
 · JS sub-language: Use js "lib/x.js" call m; (QuickJS · added only to games that use JS) · js.exec · eval · set · get
 · run files in other languages: jaw.setup · sendto take .py · .js · .c · .cpp too (flows) · also as the start file · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
+· transmit: jaw.transmittToOther("id", "text") · receive with jaw.isTmed("id") (bit) · jaw.TmCn("id") (string) — C · Python · JS use the same mailbox through JawHelper's transmittToOther · isTransmitted · transmittContent
 · engine commands directly: C jawCall · jawGet · jawUse · Python · JS jaw.library.command(…)
 · official Git plugin (on by default): changed files · diff · stage · commit (Ctrl+Enter) · Push · Pull · Fetch · branches · connect remote · clone · create repository · project tree colors (M · A · U · !) · branch in the status bar — uses the git installed on the PC
 · plugin API 2 additions (0.10.2): uTreeMark · uStatusSlot · uOpenProject · JDH_EV_FOCUS · Ctrl+Enter is passed to cv windows too

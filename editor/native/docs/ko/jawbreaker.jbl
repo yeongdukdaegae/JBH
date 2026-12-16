@@ -305,6 +305,8 @@
 //     setUpJaw("파일")  = jaw.setup  ·  sendJaw("파일") = jaw.sendto (이 흐름은 끝)  ·  jawWait(ms) = jaw.wait (오래 도는 반복문에 꼭)
 //     jawVar("hp") 집 변수 (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(이름, 행, 열) → 포인터 · 파이썬: .value · 행렬은 numpy · JS: 형식 배열 [0])
 //     jawHouse(바이트) 집 (없으면 만듦 · 시작 파일이 C · 파이썬 · JS 일 때)
+//     전송: transmittToOther("id", "내용") · isTransmitted("id") (bit · 아직 읽지 않은 것이 있음) · transmittContent("id") (string · 가장 최근 내용 · 읽으면 isTransmitted = 0 · 온 적 없으면 "")
+//           JB 는 jaw.transmittToOther("id", "내용"); · jaw.isTmed("id") · jaw.TmCn("id") — 모든 언어 · 모든 파일이 같은 우편함 (id 마다 가장 최근 것 하나)
 //     엔진 명령 바로: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (값 = JSON) · jawUse("DisPlayer", "dis")
 //                     파이썬 · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("라이브러리.명령", …)
 //   · 흐름은 run 처럼 제 스레드 · 한 번에 하나만 돎 (전역 잠금) · 집 변수는 차례가 바뀔 때 · C · 파이썬 · JS 를 부르기 앞뒤에 맞춤

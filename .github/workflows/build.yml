@@ -542,6 +542,9 @@ jobs:
           timeout 600 jdh run ShbGame < /dev/null 2>&1 | tee shb.txt || true
           for e in 'c 2 2 32' 'alias 9 peek 9' 'npsum 14.5' 'py 32 u8 74' 'i32 -7' 'part 1.5'; do grep -qxF "$e" shb.txt || { echo "✖ 없음 (공유 버퍼): $e"; exit 1; }; done
           grep -qF '공유 버퍼 (jaw.share) 라 크기를 바꿀 수 없습니다' shb.txt
+          jdh new project TmGame && cp tests/fixtures/tm-main.jb TmGame/main.jb && cp tests/fixtures/tm-w.c TmGame/w.c && cp tests/fixtures/tm-w.py TmGame/w.py && cp tests/fixtures/tm-w.js TmGame/w.js
+          timeout 900 jdh run TmGame < /dev/null 2>&1 | tee tm.txt || true
+          for e in '파이썬 받음: True JB→파이썬 False' 'JS 받음: true JB→JS false' '[src_w_c] C 받음 전: 1' '[src_w_c] JB→C' '[src_w_c] C 받음 뒤: 0' 'JB 받음: C→JB' 'JB 받음: 파이썬→JB' 'JB 받음: JS→JB' '끝 0'; do grep -qxF "$e" tm.txt || { echo "✖ 없음 (전송): $e"; exit 1; }; done
       - name: (0.9.6b) jook 묶음 · Emulator 편집 채널 (pick · list · set · 자유 시점 · 테두리)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

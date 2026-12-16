@@ -1719,7 +1719,7 @@ const usesDis=mod=>Object.values(mod.uses||{}).some(l=>l==='DisPlayer'||l==='obJ
 const BUILTINS={
   log:{params:['any']},print:{params:['any']},
   wait:{params:['int']},terminate:{params:[]},terminateThis:{params:[]},sendto:{params:['string']},
-  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},extends:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},breakRun:{params:['string']},freezeRun:{params:['string']},reviveRun:{params:['string']},throw:{params:['string']},
+  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},extends:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},breakRun:{params:['string']},transmittToOther:{params:['string','string']},freezeRun:{params:['string']},reviveRun:{params:['string']},throw:{params:['string']},
   keyClick:{params:['string']},keyPush:{params:['string']},keyRlse:{params:['string']},   // 키를 누른 것처럼 (isKeyInput 에 보임)
   setJson:{params:['string','json']},genJson:{params:['string','string']},loadJson:{params:['string','string']},   // JSON 으로 담아 두고 · 파일로 저장 · 파일에서 compound 로
   timeSetUtc:{params:['float']},copyText:{params:['string']},pasteText:{params:[]},textInput:{params:['bit']},setInput:{params:['string']},   // 시간대 · 클립보드 · 글자 입력 (C 엔진과 같음)
@@ -2196,6 +2196,11 @@ function check(mod,prog){
           if(!fit(e.args[0],pt,'string'))throw E(`${e.name} 에는 연결 이름(문자열)을 넣습니다 (예: "p") — 받은 형식: ${tyTxt(pt,e.args[0])}`,e.args[0]);
           if(e.args.length===2){const p2=ex(e.args[1],sc);if(!fit(e.args[1],p2,'int'))throw E(`ping 의 둘째 값은 연결번호 (int · receive 로 받은 m[2]) 입니다 — 받은 형식: ${tyTxt(p2,e.args[1])}`,e.args[1]);}
           e.peerQ=e.name;return e.ty=e.name==='peerOn'?'bit':(e.name==='stats'||e.name==='conns')?'compound':'int';
+        }
+        if((e.name==='isTmed'||e.name==='TmCn')&&(e.lib===null?!uf:hget(mod.uses,e.lib)==='jawbreaker')){   // (0.10.2) 전송 받기: jaw.isTmed("id") → bit · jaw.TmCn("id") → string (가장 최근 · 읽음으로)
+          if(e.args.length!==1)throw E(`'${e.name}' 은(는) 값 1개 ("전송 id") 가 필요합니다 (받은 값: ${e.args.length}개)`,e);
+          const t=ex(e.args[0],sc);if(!fit(e.args[0],t,'string'))throw E(`${e.name} 의 값은 문자열 (전송 id) 입니다 — 받은 형식: ${tyTxt(t,e.args[0])}`,e.args[0]);
+          e.strf=e.name;return e.ty=e.name==='isTmed'?'bit':'string';
         }
         if(e.name==='runState'&&(e.lib===null?!uf:hget(mod.uses,e.lib)==='jawbreaker')){   // (0.10.1) jaw.runState("id" · "id.오브젝트") → 0 돎 · 1 얼림 · 2 끝남
           if(e.args.length!==1)throw E(`'runState' 은(는) 값 1개 ("id" · 오브젝트 코드는 "id.오브젝트 id") 가 필요합니다 (받은 값: ${e.args.length}개)`,e);
@@ -6576,6 +6581,8 @@ async function execProgram(prog,io,ctl){
           return 0;
         }
         if(e.strf==='fromJson'){const t=ev(e.args[0],env);let v;try{v=JSON.parse(t);}catch(_){throw rt(`fromJson: JSON 이 아닙니다 (${JSON.stringify(String(t).slice(0,40))})`,e);}v=jsonToJb(objPairs(v));return typeof v==='object'?v:{items:[v],comp:true};}
+        if(e.strf==='isTmed'){const m=TMS.get(String(ev(e.args[0],env)));return m&&m.fresh?1:0;}   // (0.10.2) 전송 받기
+        if(e.strf==='TmCn'){const m=TMS.get(String(ev(e.args[0],env)));if(!m)return '';m.fresh=false;return m.msg;}
         if(e.strf==='runId')return runSelf(env);   // (0.10.1) 지금 run 의 id
         if(e.strf==='runState'){const id=String(ev(e.args[0],env));if(id.includes('.')&&e.file&&prog.tasks.get(e.file)&&!usesDis(prog.tasks.get(e.file)))throw rt('runState: "run.오브젝트" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다',e);const r=runCtl(id,3);if(r<0)throw rt(`runState: "${id.slice(0,70)}" 라는 id 의 run 이 없습니다`,e);return r;}
         if(e.strf==='randomToken'){const n=Math.trunc(ev(e.args[0],env));if(!(n>=1&&n<=1024))throw rt(`randomToken 의 글자 수는 1 ~ 1024 입니다 (받은 값: ${n})`,e);return randTok(n);}
@@ -7244,7 +7251,7 @@ async function execProgram(prog,io,ctl){
   }
   // 파일 최상위 var 를 먼저 만들고, run{ } 블록들은 동시에 실행 (변수는 공유)
   /* jaw.deBug: setup 처럼 띄우되 오류는 그 항목에 (run.c 의 debugThread · debugRun 과 같음) · termDebug = tk.dead */
-  const dbgs=new Map();
+  const dbgs=new Map(),TMS=new Map();   // TMS: (0.10.2) 전송 우편함 (id → {msg, fresh})
   function dbgFail(d,e){
     if(!(e instanceof JBError))throw e;
     if(!d.on){d.on=true;d.msg=String(e.message);d.file=e.file||'';d.line=e.line||0;}
@@ -7553,6 +7560,11 @@ async function execProgram(prog,io,ctl){
           const pr=Promise.resolve().then(()=>runDebug(c.taskPath,d)).catch(e=>{if(!halted)halted=e;});
           bg.add(pr);pr.finally(()=>bg.delete(pr));
           return;
+        }
+        case 'transmittToOther':{   // (0.10.2) jaw.transmittToOther("id", "내용"); — 다른 파일이 jaw.isTmed · jaw.TmCn 으로 받음
+          const id=String(ev(c.args[0],env)),m=String(ev(c.args[1],env));if(!id)throw rt('transmittToOther: 전송 id 가 비었습니다',c);
+          if(!TMS.has(id)&&TMS.size>=65536)throw rt('transmittToOther: 전송 id 가 너무 많습니다 (65536 개까지)',c);
+          TMS.set(id,{msg:m,fresh:true});return;
         }
         case 'breakRun':case 'freezeRun':case 'reviveRun':{   // (0.10.1) jaw.breakRun("id") 멈춤 · freezeRun 얼림 · reviveRun 되살림 ("id.오브젝트" = 그 오브젝트의 run)
           const id=String(ev(c.args[0],env));
