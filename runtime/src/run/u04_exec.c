@@ -91,6 +91,66 @@ static inline int seqGate(Env *env) {
     return S_OK;
 }
 int jbc_gate(void *env) { return seqGate(env); }
+/* (3단계) 컴파일된 몸통의 문 — 귀속 여부를 몸통마다 기억 (env_self 를 문장마다 끝까지 따라가지 않음 · 실행 중 BelongObj 하면 JBC_BGEN 이 바뀌어 다시 봄) */
+int JBC_BGEN;
+int jbc_gate2(void *ev, int *bd) {
+    Env *env = ev;
+    if (*bd != -2 && *bd != JBC_BGEN) *bd = env_self(env) ? -2 : JBC_BGEN;
+    if (*bd == -2) return seqGate(env);
+    if (env->tk && tk_dead(env->tk)) return S_DEAD;
+    if (env->tk && tk_paused(env->tk)) { while (tk_paused(env->tk) && !tk_dead(env->tk)) rt_wait_frame(); if (tk_dead(env->tk)) return S_DEAD; }
+    if (RT_PAUSE && C.sync == 0) { while (RT_PAUSE && !(env->tk && tk_dead(env->tk))) rt_wait_frame(); if (env->tk && tk_dead(env->tk)) return S_DEAD; }
+    return S_OK;
+}
+/* (3단계) 리스트 빠른 길 — 숫자 항목이면 바로 · 아니면 *ok = 0 (오류를 내지 않음: 컴파일된 쪽이 그 식 · 문장을 실행기로 다시) */
+extern Node *jbc_nd(int i);
+static int jbcChkN(int w, double *x) {   /* dynChk 의 숫자 쪽 (w = 0 이면 확인 없음) */
+    if (!w || w == TY_FLOAT || w == TY_BIT || w == -1) return 1;
+    if (w == TY_INT) { *x = trunc(*x); return 1; }
+    return 0;
+}
+double jbc_lget(int i, void *env, double ix, int *ok) {
+    if (!*ok) return 0;
+    Node *e = jbc_nd(i); Value *L = ev_ref(e->a, env);
+    if (!L || L->k != V_LIST || !(ix >= 1 && ix <= L->u.l->n)) { *ok = 0; return 0; }
+    Value *it = &L->u.l->items[(int)ix - 1];
+    if (it->k != V_NUM) { *ok = 0; return 0; }
+    double x = it->u.n; if (!jbcChkN(e->chk, &x)) { *ok = 0; return 0; }
+    return x;
+}
+double jbc_chkn(int i, double x, int *ok) { if (*ok && !jbcChkN(jbc_nd(i)->chk, &x)) *ok = 0; return x; }
+int jbc_lset(int i, void *env, double ix, double x) {
+    Node *s = jbc_nd(i); Value *L = ev_refw(s->a, env);
+    if (!L || L->k != V_LIST || !(ix >= 1 && isfinite(ix) && ix <= L->u.l->n)) return 0;
+    if (!jbcChkN(s->expr->chk, &x)) return 0;
+    l_mut(L); Value *it = &L->u.l->items[(int)ix - 1]; v_free(it); *it = v_num(x); return 1;
+}
+static double *jbcMat(Node *a, void *env, double r, double c) {   /* 행렬 칸 (범위 밖 · 행렬 아님 = NULL) */
+    Value *m = ev_ref(a, env); if (!m || m->k != V_MAT) return NULL;
+    if (!(r >= 1 && r <= m->u.m->r && c >= 1 && c <= m->u.m->c)) return NULL;
+    return &m->u.m->d[((int)r - 1) * m->u.m->c + (int)c - 1];
+}
+double jbc_mget(int i, void *env, double r, double c, int *ok) {
+    if (!*ok) return 0;
+    Node *e = jbc_nd(i); double *p = jbcMat(e->a, env, r, c); if (!p) { *ok = 0; return 0; }
+    double x = *p; if (!jbcChkN(e->chk, &x)) { *ok = 0; return 0; }
+    return x;
+}
+int jbc_mset(int i, void *env, double r, double c, double x) {
+    Node *s = jbc_nd(i); if (!jbcChkN(s->expr->chk, &x)) return 0;
+    double *p = jbcMat(s->a, env, r, c); if (!p) return 0;
+    *p = x; return 1;
+}
+void *jbc_lzs(void *env, int i, double x) {   /* sp = 2 변수: 실행기가 읽을 칸을 지금 환경에 (있으면 값만) */
+    Node *d = jbc_nd(i); Slot *s = env_own((Env *)env, d->name);
+    if (s) { v_free(&s->v); s->v = v_num(x); return s; }
+    return env_def((Env *)env, d->name, d->ty, NULL, v_num(x));
+}
+int jbc_goto(int li) {   /* seq 의 S_GOTO 와 같음: 이 목록에서 그 줄 (같은 파일) 을 찾으면 그 번호 · 없으면 -1 */
+    extern NodeList *jbc_nl(int i); NodeList *l = jbc_nl(li);
+    for (int q = 0; q < l->n; q++) if (l->v[q]->line == C.gotoLine && l->v[q]->file == C.gotoFile) { slice(); return q; }
+    return -1;
+}
 void *jbc_take(void *env) { return env_take(env); }
 void jbc_give(void *env) { env_give(env); }
 double jbc_perf(void) { return perf_now(); }

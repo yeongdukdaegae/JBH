@@ -166,7 +166,7 @@ int gfx_belong(Node *c, Env *env) {
     if (!objOn) RT(c, "%s", NOOBJ);
     Obj *o = objOf(c->args.v[0]->str, c);
     Env *root = env; while (root->p) root = root->p;
-    root->hasSelf = 1; root->self = o->id; C.selfNow = o->id;
+    root->hasSelf = 1; root->self = o->id; C.selfNow = o->id; { extern int JBC_BGEN; JBC_BGEN++; }   /* (3단계) 컴파일된 몸통이 귀속을 다시 봄 */
     int has = 0; for (int i = 0; i < o->ninsts; i++) if (o->insts[i]->env == root) has = 1;
     if (!has) {
         Inst *in = jb_calloc(sizeof(Inst)); in->path = c->file; in->env = root; in->tk = jb_calloc(sizeof(Tk)); in->rt = 1;

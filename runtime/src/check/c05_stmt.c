@@ -56,6 +56,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         Info *i = info_new(s->name, s->ty, s->hasDims ? s->dims : NULL);
         i->kind = ns == 1 ? (M->isLib ? VK_GLOBAL : VK_TVAR) : (!M->isLib && runK >= 0 && ns == 2) ? VK_RVAR : VK_LOCAL;
         i->mod = M->name; i->runK = runK; i->file = M->file; i->line = s->line;
+        if (s->house) i->capd = 1;   /* (0.10.2) 버퍼 안 변수 — 컴파일러가 C 변수로 올리지 않음 */
         s->info = i; im_set(cur, i); return;
     }
     case N_DSET: {   /* data.이름.setPart(시작, 끝, 값); */

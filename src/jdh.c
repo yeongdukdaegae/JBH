@@ -1555,6 +1555,29 @@ static int cfnRegen(const char *pd, const char *gen, const char *mainArg) {
     if (!same) { remove(cf); rename(nf, cf); } else remove(nf);
     free(x); free(y); free(cf); free(nf); return !same;
 }
+/* (3단계) 컴파일된 코드 준비: 이 PC 에서 도는 실행기 (run-base) 로 cfn.c 를 만듦 — 다른 OS 대상 (--target) 이면 잠깐 이 PC 대상으로 바꿔 만든 뒤 되돌림
+ *   (cfn.c 는 OS 와 무관한 C · 숫자는 16진 실수로 적어 어느 libc 로 만들어도 글자가 같음 · 해시가 다르면 실행기가 해석하므로 안전) · 돌려줌 = cfn.c (없으면 NULL) */
+static int cmdBuildExe(const char *proj, const char *outPath, int console, const char *keepBase);
+static char *cfnPrep(const char *pd) {
+    int sv = TARGET;
+#ifdef _WIN32
+    TARGET = TG_WIN;
+#elif defined(__aarch64__)
+    TARGET = TG_LINUX_ARM64;
+#else
+    TARGET = TG_LINUX_X64;
+#endif
+    if (sv != TARGET) printf("  다른 OS 대상 — 이 PC 용 실행기로 먼저 컴파일한 뒤 대상용으로 만듭니다\n");
+    char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd); mkdirs(rd);
+    char *tmp = fmtdup("%s/%s%s", rd, projName(pd), EXT());
+    CFN_PATH = cfnHas(cf) ? cf : NULL;
+    cmdBuildExe(pd, tmp, 1, base);
+    cfnRegen(pd, base, NULL);
+    CFN_PATH = NULL; TARGET = sv;
+    free(base); free(rd); free(tmp);
+    if (cfnHas(cf)) return cf;
+    printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n"); free(cf); return NULL;
+}
 static unsigned cfnHash(const char *p) { size_t n; unsigned char *b = readAll(p, &n); unsigned h = 2166136261u; for (size_t i = 0; b && i < n; i++) { h ^= b[i]; h *= 16777619u; } free(b); return h; }
 /* (0.10.1) 프로젝트 아이콘: project.jbs 의  icon = 폴더/그림.png (또는 .ico)  — 프로젝트 폴더 안의 파일 · 없으면 예전처럼 icon.ico (EXE) · icon.png (HTML · APK)
  *   kind 0 = ICO 가 필요 (EXE: PNG 면 PNG 를 담은 ICO 로 감쌈 · Windows Vista 이후) · 1 = PNG 가 필요 (APK: ICO 면 안의 PNG 칸을 꺼냄) · 2 = 아무거나 (HTML 파비콘) · *isPng = 돌려준 것이 PNG 인지 · *from = 쓴 파일 (안내용) */
@@ -2083,15 +2106,7 @@ static char *gameWasm(const char *pd) {
       for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
     char *cfn = NULL;   /* 컴파일러 1단계: 값 함수를 C 로 바꿔 엔진과 같이 (jdh build exe 와 같음 · --interp = 끔) */
     if (!CFN_OFF && nonJbMain(pd, NULL) == NULL) {
-        if (hostRuns()) {
-            char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd); mkdirs(rd);
-            char *tmp = fmtdup("%s/%s%s", rd, projName(pd), EXT());
-            CFN_PATH = cfnHas(cf) ? cf : NULL;
-            cmdBuildExe(pd, tmp, 1, base);
-            cfnRegen(pd, base, NULL);
-            CFN_PATH = NULL;
-            if (cfnHas(cf)) cfn = cf; else printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n");
-        } else printf("  ⚠ 이 PC 에서 돌릴 실행기가 없어 값 함수 컴파일을 건너뜁니다 (실행기가 해석 · 결과는 같음)\n");
+        cfn = cfnPrep(pd);
     }
     if (!nj && !cfn) {   /* 라이브러리 · 컴파일된 함수 없음: 미리 만든 엔진 */
         const char *e = getenv("JDH_WASM"); char *w = e && *e ? xdup(e) : fmtdup("%s/wasm/jbw.wasm", sdk);
@@ -4016,15 +4031,7 @@ int main(int argc, char **argv) {
             if (nj) { KEEP_SRV = 1; srv = 1; printf("  %s 서버 — 콘솔 EXE 가 프로젝트 파일을 <이름>_data/ 에 풀고 그 PC 의 %s 로 돌립니다 (상호 운용 · %s 가 깔려 있어야 함)\n", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js", endsWith(nj, ".py") ? "python" : endsWith(nj, ".php") ? "php" : "node", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js"); }
             if (srv) printf("  서버 프로젝트 — 콘솔 창이 있는 EXE 로 만듭니다 (serverSettings.json 은 EXE 옆의 것을 먼저 읽음)\n");
             if (!nj && !CFN_OFF) {   /* 컴파일러 1단계: 이 PC 에서 도는 실행기 (jdh run 과 같은 run-base) 로 값 함수를 C 로 바꾼 뒤 같이 컴파일 */
-                if (hostRuns()) {
-                    char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd); mkdirs(rd);
-                    char *tmp = fmtdup("%s/%s%s", rd, projName(pd), EXT());
-                    CFN_PATH = cfnHas(cf) ? cf : NULL;
-                    cmdBuildExe(pd, tmp, 1, base);
-                    cfnRegen(pd, base, NULL);
-                    CFN_PATH = cfnHas(cf) ? cf : NULL;
-                    if (!CFN_PATH) printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n");
-                } else printf("  ⚠ 다른 OS 용이라 값 함수 컴파일을 건너뜁니다 (실행기가 해석 · 결과는 같음)\n");
+                CFN_PATH = cfnPrep(pd);
             }
             if (con && !srv) printf("  디버그 창 (콘솔) 이 같이 뜨는 EXE 로 만듭니다 (print · 오류가 그 창에 보임)\n");
             return cmdBuildExe(pj, out, srv || con, NULL);

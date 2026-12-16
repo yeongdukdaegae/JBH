@@ -1,0 +1,84 @@
+// 컴파일러 3단계 시험 — 파일 변수 · 리스트 항목 빠른 길 · goTo (실행기와 같은 줄이어야 함 · tests/ci/lang/50-compiler.ps1)
+Use jawbreaker call jaw;
+
+var int call g = 0;
+var float call gf = 0.5;
+var public int call pc;
+var list call L = [1, 2.5, "x", 4];
+var list call A = [1.9, 2.9, 3, 4];
+
+func int sumL(int w){
+    var int call s = 0;
+    var int call k = 0;
+    loop [k < 4]{
+        k += 1;
+        s = s + A[k] * w;
+    }
+    return(s);
+}
+
+run{
+    var int call i = 0;
+    pc = 0;
+    loop [i < 100000]{
+        i += 1;
+        g += 1;
+        gf = gf + i * 0.25;
+        pc += 2;
+    }
+    print("g=" + g + " gf=" + gf + " pc=" + pc);
+    g = 2147483647;
+    g += 1;
+    print("gwrap=" + g);
+    var list call N = [0, 0, 0, 0, 0];
+    var int call k = 0;
+    var float call t = 0;
+    loop [k < 50000]{
+        k += 1;
+        var int call q = k % 5 + 1;
+        N[q] = N[q] + 1.5;
+        t = t + N[q];
+    }
+    print("N=" + N + " t=" + t);
+    var int call a = 0;
+    a = L[2];
+    print("a=" + a);
+    var float call b = L[1] + L[2];
+    print("b=" + b);
+    print("s=" + (L[3] + L[1]));
+    L[4] = L[4] * 10;
+    L[3] = L[1] + 1;
+    print("L=" + L);
+    var list call M = [1, "y", 3];
+    var int call c = 5;
+    var int call r = 0;
+    loop [r < 3]{
+        r += 1;
+        M[r] = M[r] + c;
+    }
+    print("M=" + M + " c=" + c);
+    print("sum=" + sumL(1));
+    var int call n = 0;
+    n += 1;
+    if [n < 4]{ goTo(62); }
+    print("goto n=" + n);
+    var int call m = 0;
+    loop [true]{
+        m += 1;
+        if [m > 2]{ goTo(71); }
+    }
+    print("never");
+    print("after m=" + m);
+    var matrix[3, 4] call mm;
+    var int call y = 0;
+    loop [y < 3000]{
+        y += 1;
+        var int call rr = y % 3 + 1;
+        var int call cc2 = y % 4 + 1;
+        mm[rr, cc2] = mm[rr, cc2] + y * 0.5;
+    }
+    print("mm=" + mm[1, 1] + " " + mm[3, 4] + " " + (mm[2, 2] + mm[2, 3]));
+    var list call E = [1, 2];
+    print("E=" + E[3]);
+
+}

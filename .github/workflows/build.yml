@@ -504,6 +504,19 @@ jobs:
           jdh new project RunX && cp tests/fixtures/runx-main.jb RunX/main.jb
           (cd RunX && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rx.txt
           for e in 'main dbl 6' '[hero x 10 life 10 hits 1]' 'state 0' '[hero x 40 life 10 hits 1]' 'main hits 0 life 10'; do grep -qxF "$e" rx.txt || { echo "✖ run 확장: $e"; exit 1; }; done
+      - name: (0.10.2) 컴파일러 3단계 — 파일 변수 · 리스트 · 행렬 빠른 길 · goTo (컴파일 = 실행기) · 다른 OS 대상도 컴파일
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project Cg3Game && cp tests/fixtures/cgen3-main.jb Cg3Game/main.jb
+          jdh build exe Cg3Game -o cg3 2>&1 | tee cg3-build.txt
+          grep -q '함수 몸통 [1-9][0-9]* 개를 C 로' cg3-build.txt || { echo '✖ 3단계: 몸통이 컴파일되지 않음'; exit 1; }
+          JDH_CGEN_STAT=1 ./cg3 --no-box < /dev/null > cg3-c.txt 2>&1 || true
+          grep -q '\[cgen\] 이어 붙임' cg3-c.txt || { echo '✖ 3단계: 컴파일된 코드가 붙지 않음'; cat cg3-c.txt; exit 1; }
+          sed -i '/^\[cgen\]/d' cg3-c.txt; JDH_INTERP=1 ./cg3 --no-box < /dev/null > cg3-i.txt 2>&1 || true
+          cat cg3-c.txt; diff cg3-i.txt cg3-c.txt || { echo '✖ 3단계: 컴파일한 것과 실행기의 결과가 다름'; exit 1; }
+          for e in 'goto n=4' 'after m=3' 'M=[6, "y5", 8] c=5' 'mm=188250 188125 374875'; do grep -qxF "$e" cg3-c.txt || { echo "✖ 3단계: $e"; exit 1; }; done
+          rm -rf Cg3Game/build; jdh build exe Cg3Game -o cg3-arm --target linux-arm64 2>&1 | tee cg3-arm.txt
+          grep -q '다른 OS 대상' cg3-arm.txt && grep -q '컴파일된 값 함수를 같이 넣습니다' cg3-arm.txt || { echo '✖ 3단계: 다른 OS 대상에서 컴파일되지 않음'; exit 1; }
       - name: (0.10.1) 상호 운용 — Use c · Use cpp · Use python (리눅스 · Windows 시험과 같은 줄)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

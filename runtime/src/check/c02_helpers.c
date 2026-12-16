@@ -53,6 +53,7 @@ static Info *lamCap(LamCtx *L, const char *n) {
     int isRef = 0; for (int q = 0; q < L->f->nref; q++) if (!strcmp(L->f->refN[q], n)) isRef = 1;
     if (isRef && o->cap == 1) jb_fail(M->file, curLine, "바깥 익명 함수가 값으로 복사한 변수 '%s' 는 ref 로 붙잡을 수 없습니다 — 바깥 익명 함수에서도 ref(%s) 로 붙잡습니다", n, n);
     if (isRef && o->param && o->ty == TY_STRING) jb_fail(M->file, curLine, "string 매개변수 '%s' 는 바꿀 수 없어 ref 로 붙잡을 수 없습니다 (값으로 붙잡으면 읽을 수 있습니다)", n);
+    o->capd = 1;
     c = info_new(o->name, o->ty, o->hasDims ? o->dims : NULL); c->kind = VK_LOCAL; c->mod = M->name; c->cap = isRef ? 2 : 1; c->file = o->file; c->line = o->line; c->used = 1;
     im_set(L->caps, c);
     Node *f = L->f; f->capN = jb_realloc(f->capN, sizeof(char *) * (f->ncap + 1)); f->capRef = jb_realloc(f->capRef, f->ncap + 1);
