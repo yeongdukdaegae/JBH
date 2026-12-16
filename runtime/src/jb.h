@@ -36,7 +36,7 @@ typedef struct Data Data;
 typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; } u; } Value;
 struct Data { unsigned char *b; size_t n; int rc; int shared; };   /* shared (0.10.2): jaw.share 로 만든 공유 버퍼 — 크기 고정 · 자리가 안 바뀜 · 프로그램이 끝날 때까지 안 지움 · 복사본도 같은 바이트 */   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
 struct Mat { int r, c; double *d; };
-struct List { int n, cap; Value *items; int comp; int rec; };   /* rec: (0.10.1) 사용자 정의 타입 (TY_REC + 번호 · 0 = 아님) — items = 필드 (선언한 차례) */
+struct List { int n, cap; Value *items; int comp; int rec; int rc; };   /* rc (0.10.2): 이 리스트를 나눠 쓰는 다른 값의 수 (복사 지연 · 바꾸기 전에 l_mut) */   /* rec: (0.10.1) 사용자 정의 타입 (TY_REC + 번호 · 0 = 아님) — items = 필드 (선언한 차례) */
 
 Value v_num(double n);
 Value v_str(const char *s);
@@ -44,6 +44,7 @@ Value v_strown(char *s);
 Value v_list(int comp);
 Value v_mat(int r, int c);
 Value v_copy(Value v);          /* 안쪽까지 복사 (JS deepCopy) */
+List *l_mut(Value *v);         /* (0.10.2) 바꾸기 전에: 나눠 쓰는 리스트면 이 값만 따로 복사 (복사 지연) */
 Value v_own(Value v);           /* 리스트에 넣을 때: ev 가 만든 값을 그대로 가짐 (복사 없음) */
 void v_free(Value *v);
 int v_eq(Value a, Value b);     /* JS: a===b || deepEq */

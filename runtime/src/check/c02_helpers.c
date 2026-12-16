@@ -78,8 +78,15 @@ static const char *tyTxt(int t, Node *e) {
     return ty_name(t);
 }
 static int isNumA(Node *e, int t, int w) { if (t == TY_ANY) { e->chk = w ? w : TY_FLOAT; return 1; } return isNum(t); }
+/* (0.10.2) float 자리에 들어가는 정수 계산은 소수로 — var float g = 64 / 128; 이 0 이 아니라 0.5 (int 자리는 예전처럼 정수 나눗셈) */
+static void promoteF(Node *e) {
+    if (!e || e->ty != TY_INT) return;
+    if (e->k == N_BIN && strchr("+-*/%", e->op)) { e->ty = TY_FLOAT; promoteF(e->a); promoteF(e->b); }
+    else if (e->k == N_UN && e->op == '-') { e->ty = TY_FLOAT; promoteF(e->a); }
+}
 static int fit(Node *e, int t, int to) {
     if (t == TY_ANY) { if (to == TY_MATRIX) return 0; e->chk = to; return 1; }
+    if (to == TY_FLOAT && t == TY_INT && e && !getenv("JDH_INTDIV")) promoteF(e);
     if (to == TY_INT && t == TY_FLOAT && e && e->anyInt) return 1;
     return assignable(to, t);
 }
@@ -216,12 +223,15 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};
 static const Spec RWIND2 = {"setWind",6,{M12,M12,M12,F_,I_,B_}}, RWIND3 = {"setWind",6,{M13,M13,M13,F_,I_,B_}};   /* 구역 바람: 지점1, 지점2, 방향, 강도, 지속 ms, 통과 */   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
-static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{"setPixeLight",1,{B_}},{"setRealTransp",2,{S_,B_}},{"setRealTransRate",1,{F_}},{"setObjRefract",2,{S_,F_}},{"setRefraction",2,{B_,S_}},{"setShader",1,{B_}},{"setObjMetal",3,{S_,F_,C_}},{"setSpark",6,{M13,C_,F_,F_,I_,I_}},{"setObjBlend",2,{S_,B_}},{"setObjGlow",3,{S_,F_,B_}},{NULL}};   /* optix (0.10.1) */
+static const Spec OPX_BM1[] = {{"setBlendMode",1,{I_}},{NULL}};   /* (0.10.2) 값 1개 = 전체 */
+static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{"setPixeLight",1,{B_}},{"setRealTransp",2,{S_,B_}},{"setRealTransRate",1,{F_}},{"setObjRefract",2,{S_,F_}},{"setRefraction",2,{B_,S_}},{"setBlendMode",2,{I_,S_}},{"setBlentMode",2,{I_,S_}},{"setShader",1,{B_}},{"setObjMetal",3,{S_,F_,C_}},{"setSpark",6,{M13,C_,F_,F_,I_,I_}},{"setObjBlend",2,{S_,B_}},{"setObjGlow",3,{S_,F_,B_}},{"setBloom",1,{B_}},{"setAO",1,{B_}},{"setShadow",1,{B_}},{NULL}};   /* optix (0.10.1) */
 static const Spec OPX_SPOT = {"setLight",5,{M13,F_,C_,A_,F_}};
 static const Spec OPX_SPARK8 = {"setSpark",8,{M13,A_,F_,C_,F_,F_,I_,I_}};   /* (0.10.2) 방향 있는 불꽃: [x, y, z], [dx, dy, dz] 또는 "모델 id", 원뿔 각, 색, … (빛과 같음) */
-static const Spec TRA_FUNCS[] = {{"setTerrainLimit",1,{I_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
+static const Spec TRA_SKY[4] = {{"setSun",3,{F_,F_,F_}},{"setSun",0,{0}},{"setMoon",3,{F_,F_,F_}},{"setMoon",0,{0}}};   /* (0.10.2) 해 · 달: 그림 없이 3개 · 비우면 없앰 */
+static const Spec TRA_SET5 = {"setTerrain",5,{M13,M13,S_,S_,F_}};   /* (0.10.2) 칸 크기 = 그림 픽셀 하나가 덮는 세계 단위 */
+static const Spec TRA_FUNCS[] = {{"setSun",4,{F_,F_,F_,S_}},{"setMoon",4,{F_,F_,F_,S_}},{"setTerrainLimit",1,{I_}},{"setSquareMode",1,{B_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
     {"raise",4,{S_,M12,F_,F_}},{"flatten",4,{S_,M12,F_,F_}},{"smooth",4,{S_,M12,F_,F_}},{"setHeight",3,{S_,M12,F_}},
-    {"addLayer",4,{S_,I_,S_,F_}},{"setLayerRule",4,{S_,I_,M12,M12}},{"setSplatMap",2,{S_,S_}},{"paint",5,{S_,I_,M12,F_,F_}},{"setTerrainColor",2,{S_,C_}},
+    {"addLayer",4,{S_,I_,S_,F_}},{"setLayerRule",4,{S_,I_,M12,M12}},{"setCliffTexture",3,{S_,S_,F_}},{"setPoliageMipmap",3,{S_,I_,S_}},{"setSplatMap",2,{S_,S_}},{"paint",5,{S_,I_,M12,F_,F_}},{"setTerrainColor",2,{S_,C_}},
     {"addScatter",5,{S_,S_,S_,I_,I_}},{"setScatterRule",5,{S_,S_,M12,M12,M12}},{"setScatterCollider",3,{S_,S_,I_}},{"plant",3,{S_,S_,M12}},{"clearScatter",2,{S_,S_}},
     {"addGrass",5,{S_,I_,S_,F_,M12}},{"setGrassWind",3,{S_,M12,F_}},{"setGrassRange",2,{S_,F_}},{"clearArea",3,{S_,M12,F_}},{"polyBrush",6,{S_,S_,S_,M12,F_,S_}},{"addCave",3,{S_,S_,F_}},{"caveTunnel",4,{S_,CP,F_,F_}},{"caveRoom",4,{S_,M13,M13,F_}},{"caveSystem",6,{S_,M13,M13,I_,M12,M12}},{"addRockCave",4,{S_,M13,M13,F_}},{"caveSpikes",4,{S_,I_,I_,M12}},{"saveCave",4,{S_,S_,M13,M13}},{"dropCave",3,{S_,M13,M13}},{"cavePiece",5,{S_,S_,M13,M13,F_}},{"caveCarve",4,{S_,S_,S_,F_}},{"setCaveTexture",4,{S_,S_,S_,F_}},{"loadCave",2,{S_,S_}},{"setGrassColor",3,{S_,I_,C_}},{"setGrassHeight",3,{S_,I_,M12}},{"tintGrass",5,{S_,M12,F_,C_,F_}},{"scaleGrass",4,{S_,M12,F_,F_}},{NULL}};   /* Terra (0.10.1 · 3D 만) */
 static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{"setMode",2,{S_,S_}},{"setAutoSimplify",1,{F_}},{"setClarity",2,{S_,F_}},{NULL}};   /* Fluwery (3D 만) */

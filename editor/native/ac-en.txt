@@ -1,584 +1,695 @@
-jawbreaker	sin	func	(x)	sin($0)	sine (angle in degrees)
-jawbreaker	cos	func	(x)	cos($0)	cosine (angle in degrees)
-jawbreaker	tan	func	(x)	tan($0)	tangent (angle in degrees)
-jawbreaker	asin	func	(x)	asin($0)	arcsine → degrees (value -1 to 1)
-jawbreaker	acos	func	(x)	acos($0)	arccosine → degrees (value -1 to 1)
-jawbreaker	atan	func	(x)	atan($0)	arctangent → degrees
-jawbreaker	atan2	func	(a, b)	atan2($0)	atan2(y, x) → degrees (direction)
-jawbreaker	sinRad	func	(x)	sinRad($0)	sine (angle in radians)
-jawbreaker	cosRad	func	(x)	cosRad($0)	cosine (angle in radians)
-jawbreaker	tanRad	func	(x)	tanRad($0)	tangent (angle in radians)
-jawbreaker	asinRad	func	(x)	asinRad($0)	arcsine → radians
-jawbreaker	acosRad	func	(x)	acosRad($0)	arccosine → radians
-jawbreaker	atanRad	func	(x)	atanRad($0)	arctangent → radians
-jawbreaker	atan2Rad	func	(a, b)	atan2Rad($0)	atan2(y, x) → radians
-jawbreaker	sqrt	func	(x)	sqrt($0)	square root (0 or more)
-jawbreaker	pow	func	(a, b)	pow($0)	pow(a, b) = a to the power b
-jawbreaker	ln	func	(x)	ln($0)	natural log (value above 0)
-jawbreaker	log10	func	(x)	log10($0)	base-10 log (value above 0)
-jawbreaker	abs	func	(x)	abs($0)	absolute value
-jawbreaker	floor	func	(x)	floor($0)	round down → int
-jawbreaker	ceil	func	(x)	ceil($0)	round up → int
-jawbreaker	round	func	(x)	round($0)	round → int
-jawbreaker	digits	func	(x)	digits($0)	digit count (integer part) → int
-jawbreaker	min	func	(a, b)	min($0)	the smaller of two
-jawbreaker	max	func	(a, b)	max($0)	the larger of two
-jawbreaker	random	func	(a, b)	random($0)	random(a, b) = random number from a up to (not including) b
+jawbreaker	sin	func	(float.x)	sin($0)	sine (angle in degrees)
+jawbreaker	cos	func	(float.x)	cos($0)	cosine (angle in degrees)
+jawbreaker	tan	func	(float.x)	tan($0)	tangent (angle in degrees)
+jawbreaker	asin	func	(float.x)	asin($0)	arcsine → degrees (value -1 to 1)
+jawbreaker	acos	func	(float.x)	acos($0)	arccosine → degrees (value -1 to 1)
+jawbreaker	atan	func	(float.x)	atan($0)	arctangent → degrees
+jawbreaker	atan2	func	(float.a, float.b)	atan2($0)	atan2(y, x) → degrees (direction)
+jawbreaker	sinRad	func	(float.x)	sinRad($0)	sine (angle in radians)
+jawbreaker	cosRad	func	(float.x)	cosRad($0)	cosine (angle in radians)
+jawbreaker	tanRad	func	(float.x)	tanRad($0)	tangent (angle in radians)
+jawbreaker	asinRad	func	(float.x)	asinRad($0)	arcsine → radians
+jawbreaker	acosRad	func	(float.x)	acosRad($0)	arccosine → radians
+jawbreaker	atanRad	func	(float.x)	atanRad($0)	arctangent → radians
+jawbreaker	atan2Rad	func	(float.a, float.b)	atan2Rad($0)	atan2(y, x) → radians
+jawbreaker	sqrt	func	(float.x)	sqrt($0)	square root (0 or more)
+jawbreaker	pow	func	(float.a, float.b)	pow($0)	pow(a, b) = a to the power b
+jawbreaker	ln	func	(float.x)	ln($0)	natural log (value above 0)
+jawbreaker	log10	func	(float.x)	log10($0)	base-10 log (value above 0)
+jawbreaker	abs	func	(float.x)	abs($0)	absolute value
+jawbreaker	floor	func	(float.x)	floor($0)	round down → int
+jawbreaker	ceil	func	(float.x)	ceil($0)	round up → int
+jawbreaker	round	func	(float.x)	round($0)	round → int
+jawbreaker	digits	func	(float.x)	digits($0)	digit count (integer part) → int
+jawbreaker	min	func	(float.a, float.b)	min($0)	the smaller of two
+jawbreaker	max	func	(float.a, float.b)	max($0)	the larger of two
+jawbreaker	random	func	(float.a, float.b)	random($0)	random(a, b) = random number from a up to (not including) b
 jawbreaker	pi	func	()	pi($0)	pi 3.14159…
-jawbreaker	strLen	func	(s) → int	strLen($0)	number of characters
-jawbreaker	subStr	func	(s, from, n) → string	subStr($0)	n characters starting at character from
-jawbreaker	charAt	func	(s, n) → string	charAt($0)	the n-th character ("" if none)
-jawbreaker	findStr	func	(s, t) → int	findStr($0)	position of the first t (0 if none)
-jawbreaker	replaceStr	func	(s, old, new) → string	replaceStr($0)	replace every old with new
-jawbreaker	upperStr	func	(s) → string	upperStr($0)	to upper case (A-Z)
-jawbreaker	lowerStr	func	(s) → string	lowerStr($0)	to lower case (a-z)
-jawbreaker	trimStr	func	(s) → string	trimStr($0)	remove spaces · line breaks at both ends
-jawbreaker	startsWith	func	(s, t) → bit	startsWith($0)	1 if s starts with t
-jawbreaker	endsWith	func	(s, t) → bit	endsWith($0)	1 if s ends with t
-jawbreaker	toInt	func	(s) → int	toInt($0)	string → int (0 if not a number)
-jawbreaker	toFloat	func	(s) → float	toFloat($0)	string → float (0 if not a number)
-jawbreaker	splitStr	func	(s, sep) → list	splitStr($0)	a list split by sep — only straight into a list variable
-jawbreaker	joinStr	func	(list, sep) → string	joinStr($0)	join list · compound items with sep
-jawbreaker	toJson	func	(v) → string	toJson($0)	value → JSON text (same form as genJson)
-jawbreaker	fromJson	func	(s) → compound	fromJson($0)	JSON text → compound ({ } → [["name", value], …] · [value] if the outside is not an array)
-jawbreaker	urlEncode	func	(s) → string	urlEncode($0)	make it safe for a URL (%XX)
-jawbreaker	urlDecode	func	(s) → string	urlDecode($0)	decode %XX · + (bad parts stay)
-jawbreaker	base64	func	(s) → string	base64($0)	UTF-8 → base64
-jawbreaker	fromBase64	func	(s) → string	fromBase64($0)	base64 → text ("" if wrong or not text)
-jawbreaker	sha256Str	func	(s) → string	sha256Str($0)	SHA-256 (64 hex characters)
-jawbreaker	randomToken	func	(n) → string	randomToken($0)	n hex characters from a secure random source (1 ~ 1024)
+jawbreaker	strLen	func	(string.text) → int	strLen($0)	number of characters
+jawbreaker	subStr	func	(string.text, int.from, int.n) → string	subStr($0)	n characters starting at character from
+jawbreaker	charAt	func	(string.text, int.n) → string	charAt($0)	the n-th character ("" if none)
+jawbreaker	findStr	func	(string.text, string.text2) → int	findStr($0)	position of the first t (0 if none)
+jawbreaker	replaceStr	func	(string.text, string.old, string.new) → string	replaceStr($0)	replace every old with new
+jawbreaker	upperStr	func	(string.text) → string	upperStr($0)	to upper case (A-Z)
+jawbreaker	lowerStr	func	(string.text) → string	lowerStr($0)	to lower case (a-z)
+jawbreaker	trimStr	func	(string.text) → string	trimStr($0)	remove spaces · line breaks at both ends
+jawbreaker	startsWith	func	(string.text, string.text2) → bit	startsWith($0)	1 if s starts with t
+jawbreaker	endsWith	func	(string.text, string.text2) → bit	endsWith($0)	1 if s ends with t
+jawbreaker	toInt	func	(string.text) → int	toInt($0)	string → int (0 if not a number)
+jawbreaker	toFloat	func	(string.text) → float	toFloat($0)	string → float (0 if not a number)
+jawbreaker	splitStr	func	(string.text, string.sep) → list	splitStr($0)	a list split by sep — only straight into a list variable
+jawbreaker	joinStr	func	(list.items, string.sep) → string	joinStr($0)	join list · compound items with sep
+jawbreaker	toJson	func	(any.value) → string	toJson($0)	value → JSON text (same form as genJson)
+jawbreaker	fromJson	func	(string.text) → compound	fromJson($0)	JSON text → compound ({ } → [["name", value], …] · [value] if the outside is not an array)
+jawbreaker	urlEncode	func	(string.text) → string	urlEncode($0)	make it safe for a URL (%XX)
+jawbreaker	urlDecode	func	(string.text) → string	urlDecode($0)	decode %XX · + (bad parts stay)
+jawbreaker	base64	func	(string.text) → string	base64($0)	UTF-8 → base64
+jawbreaker	fromBase64	func	(string.text) → string	fromBase64($0)	base64 → text ("" if wrong or not text)
+jawbreaker	sha256Str	func	(string.text) → string	sha256Str($0)	SHA-256 (64 hex characters)
+jawbreaker	randomToken	func	(int.n) → string	randomToken($0)	n hex characters from a secure random source (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	id of the current run (run call name · otherwise a fixed hex id xxxx-xxxx-xxxx-xxxx)
-jawbreaker	runState	func	("id") → int	runState("$0")	state of a run: 0 running · 1 frozen · 2 ended ("id.object" = that object's run)
-jawbreaker	setVarHouse	builtin	(shared buffer)	setVarHouse($0);	jawbreaker · make the shared buffer (jaw.share) the variable house — var house variables · C · Python · JS use the same memory (once)
-jawbreaker	share	func	(bytes) → data	share($0)	shared buffer (zero-filled · fixed size · same memory as C jb_buf · Python memoryview · JS ArrayBuffer, no copy)
+jawbreaker	runState	func	(string.id) → int	runState("$0")	state of a run: 0 running · 1 frozen · 2 ended ("id.object" = that object's run)
+jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · make the shared buffer (jaw.share) the variable house — var house variables · C · Python · JS use the same memory (once)
+jawbreaker	share	func	(any.bytes) → data	share($0)	shared buffer (zero-filled · fixed size · same memory as C jb_buf · Python memoryview · JS ArrayBuffer, no copy)
+jawbreaker	nowYear	var	int	nowYear	jawbreaker · current year (like 2026)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · current year (like 2026)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · current month (1 – 12)
+jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · current month (1 – 12)
+jawbreaker	nowDate	var	int	nowDate	jawbreaker · day of the month (1 – 31)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · day of the month (1 – 31)
 jawbreaker	nowDay	var	int	nowDay	jawbreaker · day of the week (0 Sun · 1 Mon … 6 Sat)
+jawbreaker	nowDay	var	int	nowDay	jawbreaker · day of the week (0 Sun · 1 Mon … 6 Sat)
+jawbreaker	nowHour	var	int	nowHour	jawbreaker · current hour (0 – 23)
 jawbreaker	nowHour	var	int	nowHour	jawbreaker · current hour (0 – 23)
 jawbreaker	nowMinute	var	int	nowMinute	jawbreaker · current minute (0 – 59)
+jawbreaker	nowMinute	var	int	nowMinute	jawbreaker · current minute (0 – 59)
+jawbreaker	nowSecond	var	int	nowSecond	jawbreaker · current second (0 – 59)
 jawbreaker	nowSecond	var	int	nowSecond	jawbreaker · current second (0 – 59)
 jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · current millisecond (0 – 999)
+jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · current millisecond (0 – 999)
+jawbreaker	nowTime	var	float	nowTime	jawbreaker · seconds since 1970-01-01 UTC (fraction = milliseconds)
 jawbreaker	nowTime	var	float	nowTime	jawbreaker · seconds since 1970-01-01 UTC (fraction = milliseconds)
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · UTC offset in use (hours · at first this computer's zone)
-jawbreaker	isKeyInput	func	("key") → bit	isKeyInput("$0")	jawbreaker · 1 while that key is held ("a", "space", "up" …)
-jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · 1 if that file (folder) is in the project
-jawbreaker	log	builtin	(value)	log($0);	jawbreaker · print to the debug log
-jawbreaker	print	builtin	(value)	print($0);	jawbreaker · print to the debug log
-jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · wait ms milliseconds
+jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · UTC offset in use (hours · at first this computer's zone)
+jawbreaker	isKeyInput	func	(string.key) → bit	isKeyInput("$0")	jawbreaker · 1 while that key is held ("a", "space", "up" …)
+jawbreaker	fileExists	func	(string.path) → bit	fileExists("$0")	jawbreaker · 1 if that file (folder) is in the project
+jawbreaker	log	builtin	(any.value)	log($0);	jawbreaker · print to the debug log
+jawbreaker	print	builtin	(any.value)	print($0);	jawbreaker · print to the debug log
+jawbreaker	wait	builtin	(int.ms)	wait($0);	jawbreaker · wait ms milliseconds
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · end everything that is running
 jawbreaker	terminateThis	builtin	()	terminateThis();$0	jawbreaker · end only this run{ } block
 jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · free memory now (drops caches)
-jawbreaker	sendto	builtin	(string path)	sendto("$0");	jawbreaker · move on to that .jb file — this run ends (no coming back)
+jawbreaker	sendto	builtin	(string.path)	sendto("$0");	jawbreaker · move on to that .jb file — this run ends (no coming back)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · leave the innermost loop (or the if, outside loops)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · back to the innermost loop's condition check
-jawbreaker	returnVal	builtin	(v)	returnVal($0);	jawbreaker · return the value from a value-returning function and leave it (the old return(value) still works)
-jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · jump to the statement on that line (current or outer block · e.g. back to a menu)
-jawbreaker	label	builtin	("name")	label("$0");	jawbreaker · name this line (goTo("name") jumps here)
-jawbreaker	setup	builtin	(string path)	setup("$0");	jawbreaker · run a .jb file alongside (continues without waiting)
-jawbreaker	extends	builtin	(string 부모.jb)	extends("$0");	jawbreaker · at the top (first line) of run{ } · inherit the parent file's variables · functions · run{ } (my func of the same name wins)
-jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · run a .jb file alongside · errors do not stop the program and stay in id.bugOn · bugMsg · bugLine · bugFile
-jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · stop a file started with deBug and remove its entry
-jawbreaker	breakRun	builtin	("id")	breakRun("$0");	jawbreaker · stop the run with that id (it does not run again · "id.object" = that object's run)
-jawbreaker	freezeRun	builtin	("id")	freezeRun("$0");	jawbreaker · freeze the run with that id (stops where it is · wait time stops too · reviveRun continues it)
-jawbreaker	reviveRun	builtin	("id")	reviveRun("$0");	jawbreaker · revive a frozen run (continues from where it froze)
-jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · raise an error on purpose (kept in the id inside a deBug file)
-jawbreaker	timeSetUtc	builtin	(hours)	timeSetUtc($0);	jawbreaker · make jaw.now… UTC+hours (-14 ~ 14 · 9 = Korea)
-jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · frames per second (1 – 1000 · default 60 · up to the monitor refresh rate)
-jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · maximum cores (only between Use and run · 0 = automatic · capped at the PC's core count)
-jawbreaker	setCoreShare	builtin	([n, …])	setCoreShare([$0]);	jawbreaker · core shares (only between Use and run · shares of run setVirtualCore(k) · [] = automatic)
-jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · put text on the clipboard
+jawbreaker	returnVal	builtin	(any.value)	returnVal($0);	jawbreaker · return the value from a value-returning function and leave it (the old return(value) still works)
+jawbreaker	goTo	builtin	(int.line)	goTo($0);	jawbreaker · jump to the statement on that line (current or outer block · e.g. back to a menu)
+jawbreaker	label	builtin	(string.name)	label("$0");	jawbreaker · name this line (goTo("name") jumps here)
+jawbreaker	setup	builtin	(string.path)	setup("$0");	jawbreaker · run a .jb file alongside (continues without waiting)
+jawbreaker	extends	builtin	(string.parent)	extends("$0");	jawbreaker · at the top (first line) of run{ } · inherit the parent file's variables · functions · run{ } (my func of the same name wins)
+jawbreaker	deBug	builtin	(string.path) save as ("id")	deBug("$0");	jawbreaker · run a .jb file alongside · errors do not stop the program and stay in id.bugOn · bugMsg · bugLine · bugFile
+jawbreaker	termDebug	builtin	(string.id)	termDebug("$0");	jawbreaker · stop a file started with deBug and remove its entry
+jawbreaker	breakRun	builtin	(string.id)	breakRun("$0");	jawbreaker · stop the run with that id (it does not run again · "id.object" = that object's run)
+jawbreaker	freezeRun	builtin	(string.id)	freezeRun("$0");	jawbreaker · freeze the run with that id (stops where it is · wait time stops too · reviveRun continues it)
+jawbreaker	reviveRun	builtin	(string.id)	reviveRun("$0");	jawbreaker · revive a frozen run (continues from where it froze)
+jawbreaker	throw	builtin	(string.message)	throw("$0");	jawbreaker · raise an error on purpose (kept in the id inside a deBug file)
+jawbreaker	timeSetUtc	builtin	(float.hours)	timeSetUtc($0);	jawbreaker · make jaw.now… UTC+hours (-14 ~ 14 · 9 = Korea)
+jawbreaker	setFps	builtin	(float.n)	setFps($0);	jawbreaker · frames per second (1 – 1000 · default 60 · up to the monitor refresh rate)
+jawbreaker	setMaxCore	builtin	(int.n)	setMaxCore($0);	jawbreaker · maximum cores (only between Use and run · 0 = automatic · capped at the PC's core count)
+jawbreaker	setCoreShare	builtin	([int.share, …])	setCoreShare([$0]);	jawbreaker · core shares (only between Use and run · shares of run setVirtualCore(k) · [] = automatic)
+jawbreaker	copyText	builtin	(string.text)	copyText($0);	jawbreaker · put text on the clipboard
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · clipboard text ("" if none)
-jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · turn text input on (phones = on-screen keyboard)
-jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · replace the input line · reset inputDone
+jawbreaker	textInput	builtin	(bit.on)	textInput(1);	jawbreaker · turn text input on (phones = on-screen keyboard)
+jawbreaker	setInput	builtin	(string.text)	setInput("$0");	jawbreaker · replace the input line · reset inputDone
+jawbreaker	inputText	var	string	inputText	jawbreaker · typed text (incl. composing)
 jawbreaker	inputText	var	string	inputText	jawbreaker · typed text (incl. composing)
 jawbreaker	Lang	var	string	Lang	jawbreaker · the player's language (ko · en · ja · zh-CN · zh-TW …)
+jawbreaker	Lang	var	string	Lang	jawbreaker · the player's language (ko · en · ja · zh-CN · zh-TW …)
+jawbreaker	maxCore	var	int	maxCore	jawbreaker · number of cores in use now
 jawbreaker	maxCore	var	int	maxCore	jawbreaker · number of cores in use now
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · 1 after Enter
-jawbreaker	keyClick	builtin	(string key)	keyClick("$0");	jawbreaker · act as if the key was tapped (1 frame)
-jawbreaker	keyPush	builtin	(string key)	keyPush("$0");	jawbreaker · act as if the key is held (until keyRlse)
-jawbreaker	keyRlse	builtin	(string key)	keyRlse("$0");	jawbreaker · release a key pressed with keyPush · keyClick
-jawbreaker	setJson	builtin	("id", value)	setJson($0);	jawbreaker · keep a value as JSON (anything, e.g. a compound · copied at that moment)
-jawbreaker	genJson	builtin	("path.json", "id")	genJson($0);	jawbreaker · save the kept JSON to a file
-jawbreaker	loadJson	builtin	("path.json", "variable")	loadJson($0);	jawbreaker · read a JSON file into a compound variable
-jawbreaker	copyFileData	builtin	("path") as ("data var")	copyFileData("$0");	jawbreaker · put a project file's bytes into a data variable
-jawbreaker	overWriteFile	builtin	(value, "path")	overWriteFile($0);	jawbreaker · overwrite a file with the bytes of the value (same place as genJson)
-jawbreaker	exportFile	builtin	("path.json", "file name")	exportFile($0);	jawbreaker · download that file to the device, obfuscated
-jawbreaker	openFile	builtin	("path.json")	openFile("$0");	jawbreaker · choose a file on the device and bring it to that path (waits until chosen)
-Zerver	peerOn	func	("이름") → bit	peerOn("$0")	Zerver · 1 while connected to the backend
-Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · number of queued events not yet received
-Zerver	clients	func	("이름") → int	clients("$0")	Zerver · server: connections now
-Zerver	ping	func	("이름"[, 연결번호]) → int	ping("$0")	Zerver · server: ping ms (average · that connection · -1 = unknown)
-Zerver	stats	func	("이름") → compound	stats("$0")	Zerver · server data [["name", value], …] (monitor with dis)
-Zerver	getHeader	func	(머리, "이름") → string	getHeader($0)	Zerver · that header from the received HTTP headers (m[4][3] · "" if missing)
-Zerver	getCookie	func	(머리, "이름") → string	getCookie($0)	Zerver · a cookie from the received HTTP headers (m[4][3] · "" if missing)
-Zerver	conns	func	("이름") → compound	conns("$0")	Zerver · server: [[connection, "from", ping], …]
-Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · connect to an outside program (backend) over WebSocket
-Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · start an outside program and connect over stdin/stdout (EXE only)
-Zerver	emit	builtin	("이름", "알림", 값)	emit($0);	Zerver · send an event to the backend
-Zerver	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	Zerver · call a backend function and wait for the answer (up to 10 s)
-Zerver	receive	builtin	("이름") as ("compound 변수")	receive("$0");	Zerver · wait for the next event from the backend → [name, value]
-Zerver	disconnect	builtin	("name")	disconnect("$0");	Zerver · close the backend connection
-Zerver	reconnect	builtin	("name")	reconnect("$0");	Zerver · reconnect to the same address (after a drop · also after disconnect)
-Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · wait only for that key (event name · on a server: kind · function · HTTP path) — several files can share the work
-Zerver	handle	builtin	("이름", "키" 또는 [키, …], 함수)	handle($0);	Zerver · call the function(m) each time something with that key arrives — a func(compound) string reply is sent back
-Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · open a server that accepts the clients' connect (EXE only · all addresses)
-Zerver	start	builtin	("name")	start("$0");	Zerver · open a server as serverSettings.json says (port · this PC only · certificate · max packet · per second · max clients · EXE only)
-Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · open a secure server (https · wss · .pfx or PEM (fullchain.pem, privkey.pem) · EXE only)
-Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · protect a server: max bytes per body · message · connections · messages per second (0 = default · no limit)
-Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · server: set the HTTP paths to accept (others 404 · "/api/*" = everything below)
-Zerver	serve	builtin	("이름", "/", "폴더")	serve($0);	Zerver · server: serve a folder's files at a path (index.html · 304 · EXE only)
-Zerver	cors	builtin	("이름", "https://…")	cors($0);	Zerver · server: web page addresses allowed to read it (CORS · "*" = anyone · "" = off)
-Zerver	every	builtin	("이름", "타이머", ms)	every($0);	Zerver · server timer: every ms, ["timer", 0, timer, 0, 0] in receive (EXE only)
-Zerver	after	builtin	("이름", "타이머", ms)	after($0);	Zerver · server timer: once after ms (EXE only)
-Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · stop a server timer
-Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · server: answer a received ask
-Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · server: answer a received ask with an error (that client's line fails)
-Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · server: answer an HTTP request with that status (text for strings · JSON otherwise)
-Zerver	setHeader	builtin	("이름", 요청번호, "머리 이름", "값")	setHeader($0);	Zerver · server: add a header to the HTTP reply (Set-Cookie · Location … · several calls = several lines)
-Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · server: send an event to one client only
-Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · server: connection gets an id (/list · /kick · /banid · banned ids are dropped)
-Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · server: kick
-Zerver	banIp	builtin	("이름", "IP" 또는 연결번호)	banIp($0);	Zerver · server: IP ban (data/bans.json)
-Zerver	banId	builtin	("이름", "id" 또는 연결번호)	banId($0);	Zerver · server: id ban (data/bans.json)
-Zerver	unban	builtin	("이름", "IP 또는 id")	unban($0);	Zerver · server: lift a ban
-Zerver	idOf	func	("이름", 연결번호) → string	idOf($0)	Zerver · server: the id set by setId
-Zerver	bans	func	("이름") → compound	bans("$0")	Zerver · server: ban list [["ip" or "id", value], …]
-Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · call a web API with GET → string = body · int = status · compound = [status, body]
-Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · call a web API (method · address · body · headers) → string = body · int = status · compound = [status, body]
-Store	has	func	("모음", "키") → bit	has("$0", "")	Store · 1 if the key exists
-Store	count	func	("모음") → int	count("$0")	Store · number of keys
-Store	length	func	("모음") → int	length("$0")	Store · number appended
-Store	set	builtin	("모음", "키", 값)	set($0);	Store · put a value under a key (replaces)
-Store	get	builtin	("모음", "키") as ("변수")	get($0);	Store · read (default if missing)
-Store	remove	builtin	("모음", "키")	remove($0);	Store · delete a key
-Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · list of keys
-Store	append	builtin	("모음", 값)	append($0);	Store · append at the end
-Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · everything appended
-Store	clear	builtin	("모음")	clear("$0");	Store · clear the collection
-Store	itemsRange	builtin	("모음", 시작, 개수) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · part of what was appended (from 1 · negative = from the end)
-Store	keysRange	builtin	("모음", 시작, 개수) as ("compound 변수")	keysRange("$0", 1, 20);	Store · part of the key list (from 1 · negative = from the end)
-Store	itemAt	builtin	("모음", 번호) as ("변수")	itemAt("$0", -1);	Store · one appended item (-1 = last · default if missing)
-Store	update	builtin	("모음", "키", "이름", 값)	update($0);	Store · change one field of a [[name, value], …] value
-Store	flush	builtin	("모음")	flush("$0");	Store · make sure it is on disk (EXE)
-Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · host · open a serial room (EXE · APK)
-Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · join with a serial
+jawbreaker	inputDone	var	bit	inputDone	jawbreaker · 1 after Enter
+jawbreaker	keyClick	builtin	(string.key)	keyClick("$0");	jawbreaker · act as if the key was tapped (1 frame)
+jawbreaker	keyPush	builtin	(string.key)	keyPush("$0");	jawbreaker · act as if the key is held (until keyRlse)
+jawbreaker	keyRlse	builtin	(string.key)	keyRlse("$0");	jawbreaker · release a key pressed with keyPush · keyClick
+jawbreaker	setJson	builtin	(string.id, json.value)	setJson($0);	jawbreaker · keep a value as JSON (anything, e.g. a compound · copied at that moment)
+jawbreaker	genJson	builtin	(string.path, string.id)	genJson($0);	jawbreaker · save the kept JSON to a file
+jawbreaker	loadJson	builtin	(string.path, string.variable)	loadJson($0);	jawbreaker · read a JSON file into a compound variable
+jawbreaker	copyFileData	builtin	(string.path) as ("data var")	copyFileData("$0");	jawbreaker · put a project file's bytes into a data variable
+jawbreaker	overWriteFile	builtin	(any.value, string.path)	overWriteFile($0);	jawbreaker · overwrite a file with the bytes of the value (same place as genJson)
+jawbreaker	exportFile	builtin	(string.path, string.fileName)	exportFile($0);	jawbreaker · download that file to the device, obfuscated
+jawbreaker	openFile	builtin	(string.path)	openFile("$0");	jawbreaker · choose a file on the device and bring it to that path (waits until chosen)
+Zerver	peerOn	func	(string.name) → bit	peerOn("$0")	Zerver · 1 while connected to the backend
+Zerver	peerMsgs	func	(string.name) → int	peerMsgs("$0")	Zerver · number of queued events not yet received
+Zerver	clients	func	(string.name) → int	clients("$0")	Zerver · server: connections now
+Zerver	ping	func	(string.name[, int.conn]) → int	ping("$0")	Zerver · server: ping ms (average · that connection · -1 = unknown)
+Zerver	stats	func	(string.name) → compound	stats("$0")	Zerver · server data [["name", value], …] (monitor with dis)
+Zerver	getHeader	func	(compound.headers, string.name) → string	getHeader($0)	Zerver · that header from the received HTTP headers (m[4][3] · "" if missing)
+Zerver	getCookie	func	(compound.headers, string.name) → string	getCookie($0)	Zerver · a cookie from the received HTTP headers (m[4][3] · "" if missing)
+Zerver	conns	func	(string.name) → compound	conns("$0")	Zerver · server: [[connection, "from", ping], …]
+Zerver	connect	builtin	(string.name, string.ws)	connect($0);	Zerver · connect to an outside program (backend) over WebSocket
+Zerver	spawn	builtin	(string.name, string.command, json.arg)	spawn($0);	Zerver · start an outside program and connect over stdin/stdout (EXE only)
+Zerver	emit	builtin	(string.name, string.event, any.value)	emit($0);	Zerver · send an event to the backend
+Zerver	ask	builtin	(string.name, string.func, json.arg) as ("변수")	ask($0);	Zerver · call a backend function and wait for the answer (up to 10 s)
+Zerver	receive	builtin	(string.name) as ("compound 변수")	receive("$0");	Zerver · wait for the next event from the backend → [name, value]
+Zerver	disconnect	builtin	(string.name)	disconnect("$0");	Zerver · close the backend connection
+Zerver	reconnect	builtin	(string.name)	reconnect("$0");	Zerver · reconnect to the same address (after a drop · also after disconnect)
+Zerver	receiveFor	builtin	(string.name, string.keyOrList) as ("compound 변수")	receiveFor($0);	Zerver · wait only for that key (event name · on a server: kind · function · HTTP path) — several files can share the work
+Zerver	handle	builtin	(string.name, string.keyOrList, string.func)	handle($0);	Zerver · call the function(m) each time something with that key arrives — a func(compound) string reply is sent back
+Zerver	host	builtin	(string.name, int.port)	host($0);	Zerver · open a server that accepts the clients' connect (EXE only · all addresses)
+Zerver	start	builtin	(string.name)	start("$0");	Zerver · open a server as serverSettings.json says (port · this PC only · certificate · max packet · per second · max clients · EXE only)
+Zerver	hostTls	builtin	(string.name, int.port, string.certPfx, string.password)	hostTls($0);	Zerver · open a secure server (https · wss · .pfx or PEM (fullchain.pem, privkey.pem) · EXE only)
+Zerver	limit	builtin	(string.name, int.maxBytes, int.perSec)	limit($0);	Zerver · protect a server: max bytes per body · message · connections · messages per second (0 = default · no limit)
+Zerver	route	builtin	(string.name, string.gETPath)	route($0);	Zerver · server: set the HTTP paths to accept (others 404 · "/api/*" = everything below)
+Zerver	serve	builtin	(string.name, string.text, string.folder)	serve($0);	Zerver · server: serve a folder's files at a path (index.html · 304 · EXE only)
+Zerver	cors	builtin	(string.name, string.https)	cors($0);	Zerver · server: web page addresses allowed to read it (CORS · "*" = anyone · "" = off)
+Zerver	every	builtin	(string.name, string.timer, int.ms)	every($0);	Zerver · server timer: every ms, ["timer", 0, timer, 0, 0] in receive (EXE only)
+Zerver	after	builtin	(string.name, string.timer, int.ms)	after($0);	Zerver · server timer: once after ms (EXE only)
+Zerver	stopTimer	builtin	(string.name, string.timer)	stopTimer($0);	Zerver · stop a server timer
+Zerver	reply	builtin	(string.name, int.request, any.value)	reply($0);	Zerver · server: answer a received ask
+Zerver	replyErr	builtin	(string.name, int.request, string.message)	replyErr($0);	Zerver · server: answer a received ask with an error (that client's line fails)
+Zerver	respond	builtin	(string.name, int.request, int.status, any.value)	respond($0);	Zerver · server: answer an HTTP request with that status (text for strings · JSON otherwise)
+Zerver	setHeader	builtin	(string.name, int.request, string.headerName, string.value)	setHeader($0);	Zerver · server: add a header to the HTTP reply (Set-Cookie · Location … · several calls = several lines)
+Zerver	emitTo	builtin	(string.name, int.conn, string.event, any.value)	emitTo($0);	Zerver · server: send an event to one client only
+Zerver	setId	builtin	(string.name, int.conn, string.id)	setId($0);	Zerver · server: connection gets an id (/list · /kick · /banid · banned ids are dropped)
+Zerver	kick	builtin	(string.name, int.conn)	kick($0);	Zerver · server: kick
+Zerver	banIp	builtin	(string.name, string.ipOrConn)	banIp($0);	Zerver · server: IP ban (data/bans.json)
+Zerver	banId	builtin	(string.name, string.idOrConn)	banId($0);	Zerver · server: id ban (data/bans.json)
+Zerver	unban	builtin	(string.name, string.iPOrId)	unban($0);	Zerver · server: lift a ban
+Zerver	idOf	func	(string.name, int.conn) → string	idOf($0)	Zerver · server: the id set by setId
+Zerver	bans	func	(string.name) → compound	bans("$0")	Zerver · server: ban list [["ip" or "id", value], …]
+Zerver	get	builtin	(string.address) as ("변수")	get("$0");	Zerver · call a web API with GET → string = body · int = status · compound = [status, body]
+Zerver	request	builtin	(string.method, string.address, any.body, string.headers) as ("변수")	request($0);	Zerver · call a web API (method · address · body · headers) → string = body · int = status · compound = [status, body]
+Store	has	func	(string.collection, string.key) → bit	has("$0", "")	Store · 1 if the key exists
+Store	count	func	(string.collection) → int	count("$0")	Store · number of keys
+Store	length	func	(string.collection) → int	length("$0")	Store · number appended
+Store	set	builtin	(string.collection, string.key, any.value)	set($0);	Store · put a value under a key (replaces)
+Store	get	builtin	(string.collection, string.key) as ("변수")	get($0);	Store · read (default if missing)
+Store	remove	builtin	(string.collection, string.key)	remove($0);	Store · delete a key
+Store	keys	builtin	(string.collection) as ("compound 변수")	keys("$0");	Store · list of keys
+Store	append	builtin	(string.collection, any.value)	append($0);	Store · append at the end
+Store	items	builtin	(string.collection) as ("compound 변수")	items("$0");	Store · everything appended
+Store	clear	builtin	(string.collection)	clear("$0");	Store · clear the collection
+Store	itemsRange	builtin	(string.collection, int.start, int.count) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · part of what was appended (from 1 · negative = from the end)
+Store	keysRange	builtin	(string.collection, int.start, int.count) as ("compound 변수")	keysRange("$0", 1, 20);	Store · part of the key list (from 1 · negative = from the end)
+Store	itemAt	builtin	(string.collection, int.number) as ("변수")	itemAt("$0", -1);	Store · one appended item (-1 = last · default if missing)
+Store	update	builtin	(string.collection, string.key, string.name, any.value)	update($0);	Store · change one field of a [[name, value], …] value
+Store	flush	builtin	(string.collection)	flush("$0");	Store · make sure it is on disk (EXE)
+Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · host · open a serial room (EXE · APK)
+Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · join with a serial
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · host · a room code (10 chars)
-Locmitt	answer	builtin	("코드") as ("string 변수")	answer($0);	Locmitt · guest · ask with a code → reply code
-Locmitt	accept	builtin	("답신 코드")	accept($0);	Locmitt · host · let the reply code in
-Locmitt	send	builtin	(값)	send($0);	Locmitt · send to everyone
-Locmitt	sendTo	builtin	(번호, 값)	sendTo($0);	Locmitt · send to one person
+Locmitt	answer	builtin	(string.code) as ("string 변수")	answer($0);	Locmitt · guest · ask with a code → reply code
+Locmitt	accept	builtin	(string.replyCode)	accept($0);	Locmitt · host · let the reply code in
+Locmitt	send	builtin	(any.value)	send($0);	Locmitt · send to everyone
+Locmitt	sendTo	builtin	(int.number, any.value)	sendTo($0);	Locmitt · send to one person
 Locmitt	receive	builtin	() as ("compound 변수")	receive() as ("$0");	Locmitt · receive → [kind, number, value]
 Locmitt	leave	builtin	()	leave();	Locmitt · leave (host = close the room)
-Locmitt	kick	builtin	(번호)	kick($0);	Locmitt · host · remove someone
+Locmitt	kick	builtin	(int.number)	kick($0);	Locmitt · host · remove someone
+Locmitt	on	var	bit	on	Locmitt · 1 if in a room
 Locmitt	on	var	bit	on	Locmitt · 1 if in a room
 Locmitt	isHost	var	bit	isHost	Locmitt · 1 if the host
+Locmitt	isHost	var	bit	isHost	Locmitt · 1 if the host
+Locmitt	me	var	int	me	Locmitt · my number (host = 1)
 Locmitt	me	var	int	me	Locmitt · my number (host = 1)
 Locmitt	count	var	int	count	Locmitt · people in the room
+Locmitt	count	var	int	count	Locmitt · people in the room
+Locmitt	msgs	var	int	msgs	Locmitt · queued
 Locmitt	msgs	var	int	msgs	Locmitt · queued
 Locmitt	serial	var	string	serial	Locmitt · serial (host)
+Locmitt	serial	var	string	serial	Locmitt · serial (host)
+Locmitt	netSerial	var	string	netSerial	Locmitt · internet serial (UPnP · EXE)
 Locmitt	netSerial	var	string	netSerial	Locmitt · internet serial (UPnP · EXE)
 Locmitt	code	var	string	code	Locmitt · the host's room code
+Locmitt	code	var	string	code	Locmitt · the host's room code
+Locmitt	peers	var	compound	peers	Locmitt · numbers in the room
 Locmitt	peers	var	compound	peers	Locmitt · numbers in the room
 Locmitt	direct	var	int	direct	Locmitt · guests connected directly
-DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · inside run{ } · binds this whole file to an object (runs when the object is created)
-DisPlayer	waitF	func	(int frames)	waitF($0);	DisPlayer · wait n display frames (60fps ≈ 16.7ms)
+Locmitt	direct	var	int	direct	Locmitt · guests connected directly
+DisPlayer	BelongObj	func	(string.id)	BelongObj("$0");	DisPlayer · inside run{ } · binds this whole file to an object (runs when the object is created)
+DisPlayer	waitF	func	(int.frames)	waitF($0);	DisPlayer · wait n display frames (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · open the full-screen display · (0, 0) = bottom left
-DisPlayer	setDisplayColor	func	(string hex)	setDisplayColor("#$0");	DisPlayer · set the display color (e.g. "#1e90ff")
-DisPlayer	setVsync	func	(bit on)	setVsync($0);	DisPlayer · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
-DisPlayer	setParticle	func	([x, y], string id, [sx, sy], bit gravity, bit collider, int count, float force, color colour)	setParticle([$0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · burst of particles (sparks · dust) — gravity · count · force · colour
-DisPlayer	setFullscreen	func	(bit on)	setFullscreen($0);	DisPlayer · fullscreen on · off (windowed mode can run slightly below high refresh rates)
-DisPlayer	setFont	func	("path.ttf")	setFont("$0");	DisPlayer · font of text objects (.ttf · a Magellan file name works too)
+DisPlayer	setDisplayColor	func	(string.hex)	setDisplayColor("#$0");	DisPlayer · set the display color (e.g. "#1e90ff")
+DisPlayer	setVsync	func	(bit.on)	setVsync($0);	DisPlayer · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
+DisPlayer	setBright	func	(float.bright)	setBright($0);	DisPlayer · colour grading · brightness (1 = unchanged)
+DisPlayer	setContrast	func	(float.contrast)	setContrast($0);	DisPlayer · colour grading · contrast (1 = unchanged)
+DisPlayer	setSaturation	func	(float.saturation)	setSaturation($0);	DisPlayer · colour grading · saturation (1 = unchanged · 0 = grey)
+DisPlayer	setWarmth	func	(float.warmth)	setWarmth($0);	DisPlayer · colour grading · colour temperature (−1 ~ 1)
+DisPlayer	setGamma	func	(float.gamma)	setGamma($0);	DisPlayer · colour grading · gamma (1 = unchanged)
+DisPlayer	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	DisPlayer · colour grading · colour tint (colour · strength)
+DisPlayer	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	DisPlayer · colour grading · darker edges (strength · start)
+DisPlayer	resetColor	func	()	resetColor();$0	DisPlayer · colour grading · turn all grading off
+DisPlayer	setParticle	func	([float.posX, float.posY], string.id, [float.sx, float.sy], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · burst of particles (sparks · dust) — gravity · count · force · colour
+DisPlayer	setFullscreen	func	(bit.on)	setFullscreen($0);	DisPlayer · fullscreen on · off (windowed mode can run slightly below high refresh rates)
+DisPlayer	setFont	func	(string.path)	setFont("$0");	DisPlayer · font of text objects (.ttf · a Magellan file name works too)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · enable objects in this project
-DisPlayer	setObject	func	([x, y], "id", [width, height], color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · create or replace an object · position is its center
-DisPlayer	setObjScale	func	("id", [width, height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · resize · obj.Xscale / obj.Yscale = current values
-DisPlayer	setObjPos	func	("id", [x, y])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · move · obj.Xpos / obj.Ypos = current values
-DisPlayer	getVar	func	("id", "name") as variable	getVar("$0", "coord") as ;	DisPlayer · read coord · scale · color · "scale[1, 2]" into a variable
-DisPlayer	moveObj	func	("id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · move to [x, y] over ms (waits until done · without for it jumps)
-DisPlayer	moveEase	func	("id", [x, y], type) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · move to [x, y] with a curve (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · waits)
-DisPlayer	setText	func	([x, y], "text", "id", size, outline, color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · text object · change the text with obj.id.Text · outline is true/false
-DisPlayer	nudgeObj	func	("id", [left, up], x gap, y gap)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · snap to a screen edge · [true, true] = top left, [false, false] = bottom right
-DisPlayer	setTextNudge	func	("id", "anchor")	setTextNudge("$0", "left");	DisPlayer · text position anchor · "center" · "left" · "right" · "top" · "bottom" · "top left" …
-DisPlayer	setObjNudge	func	("id", "anchor")	setObjNudge("$0", "left");	DisPlayer · object position anchor (pivot) · with "left" the left end stays put when the size changes (HP bars …)
+DisPlayer	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · create or replace an object · position is its center
+DisPlayer	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · resize · obj.Xscale / obj.Yscale = current values
+DisPlayer	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · move · obj.Xpos / obj.Ypos = current values
+DisPlayer	getVar	func	(string.id, string.name) as variable	getVar("$0", "coord") as ;	DisPlayer · read coord · scale · color · "scale[1, 2]" into a variable
+DisPlayer	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · move to [x, y] over ms (waits until done · without for it jumps)
+DisPlayer	moveEase	func	(string.id, [float.posX, float.posY], int.type) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · move to [x, y] with a curve (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · waits)
+DisPlayer	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · text object · change the text with obj.id.Text · outline is true/false
+DisPlayer	nudgeObj	func	(string.id, [float.left, float.up], float.xGap, float.yGap)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · snap to a screen edge · [true, true] = top left, [false, false] = bottom right
+DisPlayer	setTextNudge	func	(string.id, string.anchor)	setTextNudge("$0", "left");	DisPlayer · text position anchor · "center" · "left" · "right" · "top" · "bottom" · "top left" …
+DisPlayer	setObjNudge	func	(string.id, string.anchor)	setObjNudge("$0", "left");	DisPlayer · object position anchor (pivot) · with "left" the left end stays put when the size changes (HP bars …)
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · show the [screenX, screenY] corner label (default)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · hide the [screenX, screenY] corner label
-DisPlayer	setResol	func	(int 짧은 쪽)	setResol($0);	DisPlayer · resolution — the short side of the screen becomes that many units · 0 = fit the screen (default)
+DisPlayer	setResol	func	(int.shortSide)	setResol($0);	DisPlayer · resolution — the short side of the screen becomes that many units · 0 = fit the screen (default)
 DisPlayer	setParent	func	() ("child") as ("parent")	setParent() ("$0") as ("");	DisPlayer · the child moves with its parent (and can still move on its own)
-DisPlayer	setLink	func	("id1", "id2")	setLink("$0", "");	DisPlayer · tie two objects — whichever moves, both move ("" = untie)
-DisPlayer	removeObj	func	("id")	removeObj("$0");	DisPlayer · delete an object (its children stay)
-DisPlayer	cloneObj	func	("원본", "새 id")	cloneObj($0);	DisPlayer · clone an object (shape · tags · collider · parent · its bound code starts fresh)
-DisPlayer	escParent	func	("id")	escParent("$0");	DisPlayer · leave the parent — detach from it
-DisPlayer	splitParent	func	("id")	splitParent("$0");	DisPlayer · break up the family — detach all children
-DisPlayer	setObjLayer	func	("id", int layer)	setObjLayer($0);	DisPlayer · drawing order — higher is on top (default 0)
-DisPlayer	ascendObjLayer	func	("id", int n)	ascendObjLayer("$0", 1);	DisPlayer · raise the layer of the object and its children by n (negative = lower)
-DisPlayer	setTxtContent	func	("id", "content")	setTxtContent("$0", "");	DisPlayer · change a text object's content (same as obj.id.Text = "content";)
-DisPlayer	tagObj	func	("id", "tag")	tagObj($0);	DisPlayer · add a tag → "<tag>" in an id field calls them all
-DisPlayer	setObjCyl	func	([x, y], "id", radius, color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · create or replace a circle object · position is the center
-DisPlayer	setObjPlg	func	([x, y], [x, y], [x, y], [x, y], "id", 색)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · a polygon object from 3 or 4 corners (leave out the 4th for 3)
-DisPlayer	setObjAlpha	func	("id", 0 ~ 255)	setObjAlpha("$0", 128);	DisPlayer · opacity — 0 invisible · 255 opaque
-DisPlayer	setObjRenderable	func	("id")	setObjRenderable("$0");	DisPlayer · renderable anywhere (ready outside the 2× area)
-DisPlayer	setObjRenderableOut	func	("id")	setObjRenderableOut("$0");	DisPlayer · undo setObjRenderable
-DisPlayer	disableObj	func	("id")	disableObj("$0");	DisPlayer · disable — not drawn · doesn't move (children too)
-DisPlayer	enableObj	func	("id")	enableObj("$0");	DisPlayer · enable again
-DisPlayer	setObjColor	func	("id", color)	setObjColor("$0", "#ffffff");	DisPlayer · change the color · gradually with for ms
-DisPlayer	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
-DisPlayer	setGlow	func	("id", color, strength)	setGlow($0);	DisPlayer · glow — that color spreads around the shape (strength = distance · 0 = off)
-DisPlayer	rotateObj	func	("id", angle, ms)	rotateObj("$0", 90, 500);	DisPlayer · rotate by angle (degrees) more from the current angle — counterclockwise + · over ms (0 = at once)
-DisPlayer	setRenderLimit	func	(int radius)	setRenderLimit($0);	DisPlayer · draw only within this radius (screen px) of the main camera · 0 = no limit
-DisPlayer	setTilemap	func	([x, y], "타일맵")	setTilemap($0);	DisPlayer · Place a tilemap (.tl) — the map's [0, 0] point (⌖) goes to [x, y] · colliders automatic (needs colliders)
+DisPlayer	setLink	func	(string.id1, string.id2)	setLink("$0", "");	DisPlayer · tie two objects — whichever moves, both move ("" = untie)
+DisPlayer	removeObj	func	(string.id)	removeObj("$0");	DisPlayer · delete an object (its children stay)
+DisPlayer	cloneObj	func	(string.source, string.newId)	cloneObj($0);	DisPlayer · clone an object (shape · tags · collider · parent · its bound code starts fresh)
+DisPlayer	escParent	func	(string.id)	escParent("$0");	DisPlayer · leave the parent — detach from it
+DisPlayer	splitParent	func	(string.id)	splitParent("$0");	DisPlayer · break up the family — detach all children
+DisPlayer	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	DisPlayer · drawing order — higher is on top (default 0)
+DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPlayer · raise the layer of the object and its children by n (negative = lower)
+DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · change a text object's content (same as obj.id.Text = "content";)
+DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · add a tag → "<tag>" in an id field calls them all
+DisPlayer	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, color.color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · create or replace a circle object · position is the center
+DisPlayer	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · a polygon object from 3 or 4 corners (leave out the 4th for 3)
+DisPlayer	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	DisPlayer · opacity — 0 invisible · 255 opaque
+DisPlayer	setObjRenderable	func	(string.id)	setObjRenderable("$0");	DisPlayer · renderable anywhere (ready outside the 2× area)
+DisPlayer	setObjRenderableOut	func	(string.id)	setObjRenderableOut("$0");	DisPlayer · undo setObjRenderable
+DisPlayer	disableObj	func	(string.id)	disableObj("$0");	DisPlayer · disable — not drawn · doesn't move (children too)
+DisPlayer	enableObj	func	(string.id)	enableObj("$0");	DisPlayer · enable again
+DisPlayer	setObjColor	func	(string.id, color.color)	setObjColor("$0", "#ffffff");	DisPlayer · change the color · gradually with for ms
+DisPlayer	setObjOverlay	func	(string.id, color.color, int.n)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+DisPlayer	setGlow	func	(string.id, color.color, float.strength)	setGlow($0);	DisPlayer · glow — that color spreads around the shape (strength = distance · 0 = off)
+DisPlayer	rotateObj	func	(string.id, float.angle, int.ms)	rotateObj("$0", 90, 500);	DisPlayer · rotate by angle (degrees) more from the current angle — counterclockwise + · over ms (0 = at once)
+DisPlayer	setRenderLimit	func	(int.radius)	setRenderLimit($0);	DisPlayer · draw only within this radius (screen px) of the main camera · 0 = no limit
+DisPlayer	setTilemap	func	([float.posX, float.posY], string.tilemap)	setTilemap($0);	DisPlayer · Place a tilemap (.tl) — the map's [0, 0] point (⌖) goes to [x, y] · colliders automatic (needs colliders)
+DisPlayer	displayX	var	int	displayX	DisPlayer · display width (screen units)
 DisPlayer	displayX	var	int	displayX	DisPlayer · display width (screen units)
 DisPlayer	displayY	var	int	displayY	DisPlayer · display height (screen units)
+DisPlayer	displayY	var	int	displayY	DisPlayer · display height (screen units)
 DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 1 in landscape (width ≥ height) · 0 in portrait
-obJector	setCube	func	([x, y, z], [w, h, d], "id", color)	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · a box (faces id_1 ~ 6 · 1 = top · 2 = x+ · sides counterclockwise · 6 = bottom)
-obJector	setSphere	func	([x, y, z], [diameter], "id", color)	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · a sphere (face id_1)
-obJector	setPlane	func	([x, y, z], [w, 0, d], "id", color)	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · a floor plate (faces up · face id_1)
-obJector	setPanel	func	([x, y, z], [x, y, z], "id", color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · panel (two opposite corners · front id_1 = point 1 bottom-left · point 2 top-right · back id_2)
-obJector	setPolyPanel	func	([x, y], [x, y], [x, y], "id", color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · standing panel with 3 · 4 corners (like dis.setObjPlg)
-obJector	setMesh	func	([x, y, z], [size], "id", vertices, faces, color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · a shape from compounds (id_k per face)
-obJector	setShape	func	([x, y, z], [size], "id", "shape", values, color)	setShape([0, 0, 0], [1, 1, 1], "$0", "cylinder", 24, "#ffffff");	obJector · shape (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · roundbox · smooth shading)
-obJector	setLathe	func	([x, y, z], [size], "id", [[radius, height], …], sides, color)	setLathe([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [0.4, 0.1], [0.3, 0.8], [0, 1]], 24, "#ffffff");	obJector · turns a profile around the y axis (vase · bottle)
-obJector	setBlob	func	([x, y, z], [size], "id", [[x, y, z, radius], …], resolution, color)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · metaballs (balls melt together · negative radius carves · same id again = animation)
-obJector	setSurface	func	([x, y, z], [size], "id", vertices, faces, color)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · your own polygons (3+ vertices per face · smooth shading)
-obJector	setSmooth	func	("id", level)	setSmooth("$0", 1);	obJector · -1 flat · 0 smooth shading · 1 ~ 4 subdivision
-obJector	setFaceCurve	func	("id", face, height, ease)	setFaceCurve("$0", 0, 0.3, 6);	obJector · bulge a face into a curve (face 1 ~ · 0 = all · negative height = dent · ease = moveEase number 0 ~ 6)
-obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · a 3D model .obj · .gltf · .glb · .stl · .ply (face id_k per material)
-obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · model position
-obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · move over ms
-obJector	moveEase	func	("id", [x, y, z], type) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · move with a curve (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
-obJector	setRotation	func	("id", [x, y, z])	setRotation("$0", [0, 0, 0]);	obJector · rotation (degrees · Z → X → Y)
-obJector	rotateModel	func	("id", [x, y, z], ms)	rotateModel("$0", [0, 90, 0], 500);	obJector · rotate more from the current angle
-obJector	setModelScale	func	("id", [x, y, z])	setModelScale("$0", [1, 1, 1]);	obJector · model size
-obJector	orbitCamera	func	(azimuth, elevation, distance)	orbitCamera(35, 25, $0);	obJector · a camera around the look-at point
-obJector	orbitDrag	func	(bit)	orbitDrag(1);$0	obJector · drag to orbit the camera (Blender-style)
-obJector	setCamera	func	([eye], [look-at])	setCamera([0, 2, 6], [0, 0, 0]);$0	obJector · camera position · look-at point
-obJector	setFov	func	(deg)	setFov($0);	obJector · vertical field of view (default 50)
-obJector	setLight	func	([x, y, z], 1)	setLight([-0.4, 1, 0.6], 1);$0	obJector · direction light comes from
-obJector	setAmbient	func	(0 ~ 1)	setAmbient($0);	obJector · ambient light
-obJector	setLight	func	("id", strength, color)	setLight("$0", 1, "#ffd166");	obJector · object's own glow
-obJector	setObjLight	func	("id", strength, color)	setObjLight("$0", 1, "#ffffff");	obJector · object is a light source
-obJector	setPoint	func	("id", [x, y, z])	setPoint("$0", [0, 0, 0]);	obJector · point marker
-obJector	setRenderMode	func	("all" | "range" | "watchable")	setRenderMode("$0");	obJector · what to draw (all · range · watchable)
-obJector	setRenderDistance	func	(n)	setRenderDistance($0);	obJector · draw distance (0 = no limit)
-obJector	setExRender	func	(n)	setExRender($0);	obJector · fade distance — fog · blurred textures beyond it
-obJector	setAntiAliasing	func	(bit)	setAntiAliasing($0);	obJector · anti-aliasing (3D edges)
-obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · inside run{ } · binds this whole file to an object (runs when the object is created)
-obJector	waitF	func	(int frames)	waitF($0);	obJector · wait n display frames (60fps ≈ 16.7ms)
+DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 1 in landscape (width ≥ height) · 0 in portrait
+obJector	setCube	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, color.color)	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · a box (faces id_1 ~ 6 · 1 = top · 2 = x+ · sides counterclockwise · 6 = bottom)
+obJector	setSphere	func	([float.posX, float.posY, float.posZ], [float.diameterX, float.diameterY, float.diameterZ], string.id, color.color)	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · a sphere (face id_1)
+obJector	setPlane	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, color.color)	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · a floor plate (faces up · face id_1)
+obJector	setPanel	func	([float.x1, float.y1, float.z1], [float.x2, float.y2, float.z2], string.id, color.color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · panel (two opposite corners · front id_1 = point 1 bottom-left · point 2 top-right · back id_2)
+obJector	setPolyPanel	func	([float.x1, float.y1], [float.x2, float.y2], [float.x3, float.y3], string.id, color.color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · standing panel with 3 · 4 corners (like dis.setObjPlg)
+obJector	setMesh	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.vertices, compound.faces, color.color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · a shape from compounds (id_k per face)
+obJector	setShape	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, string.shape, list.values, color.color)	setShape([0, 0, 0], [1, 1, 1], "$0", "cylinder", 24, "#ffffff");	obJector · shape (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · roundbox · smooth shading)
+obJector	setLathe	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.radiusHeight, int.sides, color.color)	setLathe([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [0.4, 0.1], [0.3, 0.8], [0, 1]], 24, "#ffffff");	obJector · turns a profile around the y axis (vase · bottle)
+obJector	setBlob	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.xYZRadius, int.resolution, color.color)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · metaballs (balls melt together · negative radius carves · same id again = animation)
+obJector	setSurface	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.vertices, compound.faces, color.color)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · your own polygons (3+ vertices per face · smooth shading)
+obJector	setSmooth	func	(string.id, int.level)	setSmooth("$0", 1);	obJector · -1 flat · 0 smooth shading · 1 ~ 4 subdivision
+obJector	setFaceCurve	func	(string.id, int.face, float.height, int.ease)	setFaceCurve("$0", 0, 0.3, 6);	obJector · bulge a face into a curve (face 1 ~ · 0 = all · negative height = dent · ease = moveEase number 0 ~ 6)
+obJector	setModel	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, string.model)	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · a 3D model .obj · .gltf · .glb · .stl · .ply (face id_k per material)
+obJector	setModelPos	func	(string.id, [float.posX, float.posY, float.posZ])	setModelPos("$0", [0, 0, 0]);	obJector · model position
+obJector	moveModel	func	(string.id, [float.posX, float.posY, float.posZ], int.ms)	moveModel("$0", [0, 0, 0], 500);	obJector · move over ms
+obJector	moveEase	func	(string.id, [float.posX, float.posY, float.posZ], int.type) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · move with a curve (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
+obJector	setRotation	func	(string.id, [float.posX, float.posY, float.posZ])	setRotation("$0", [0, 0, 0]);	obJector · rotation (degrees · Z → X → Y)
+obJector	rotateModel	func	(string.id, [float.rotX, float.rotY, float.rotZ], int.ms)	rotateModel("$0", [0, 90, 0], 500);	obJector · rotate more from the current angle
+obJector	setModelScale	func	(string.id, [float.posX, float.posY, float.posZ])	setModelScale("$0", [1, 1, 1]);	obJector · model size
+obJector	orbitCamera	func	(float.azimuth, float.elevation, float.distance)	orbitCamera(35, 25, $0);	obJector · a camera around the look-at point
+obJector	orbitDrag	func	(bit.on)	orbitDrag(1);$0	obJector · drag to orbit the camera (Blender-style)
+obJector	setCamera	func	([float.posX, float.posY, float.posZ], [float.lookX, float.lookY, float.lookZ])	setCamera([0, 2, 6], [0, 0, 0]);$0	obJector · camera position · look-at point
+obJector	setFov	func	(float.deg)	setFov($0);	obJector · vertical field of view (default 50)
+obJector	setLight	func	([float.posX, float.posY, float.posZ], float.strength)	setLight([-0.4, 1, 0.6], 1);$0	obJector · direction light comes from
+obJector	setAmbient	func	(float.ambient)	setAmbient($0);	obJector · ambient light
+obJector	setLight	func	(string.id, float.strength, color.color)	setLight("$0", 1, "#ffd166");	obJector · object's own glow
+obJector	setObjLight	func	(string.id, float.strength, color.color)	setObjLight("$0", 1, "#ffffff");	obJector · object is a light source
+obJector	setPoint	func	(string.id, [float.posX, float.posY, float.posZ])	setPoint("$0", [0, 0, 0]);	obJector · point marker
+obJector	setRenderMode	func	(string.allRangeWatchable)	setRenderMode("$0");	obJector · what to draw (all · range · watchable)
+obJector	setRenderDistance	func	(int.n)	setRenderDistance($0);	obJector · draw distance (0 = no limit)
+obJector	setExRender	func	(int.n)	setExRender($0);	obJector · fade distance — fog · blurred textures beyond it
+obJector	setAntiAliasing	func	(bit.on)	setAntiAliasing($0);	obJector · anti-aliasing (3D edges)
+obJector	BelongObj	func	(string.id)	BelongObj("$0");	obJector · inside run{ } · binds this whole file to an object (runs when the object is created)
+obJector	waitF	func	(int.frames)	waitF($0);	obJector · wait n display frames (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · open the full-screen display · (0, 0) = bottom left
-obJector	setDisplayColor	func	(string hex)	setDisplayColor("#$0");	obJector · set the display color (e.g. "#1e90ff")
-obJector	setVsync	func	(bit on)	setVsync($0);	obJector · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
-obJector	setParticle	func	([x, y, z], string id, [sx, sy, sz], bit gravity, bit collider, int count, float force, color colour)	setParticle([$0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · burst of particles (sparks · dust) — gravity · count · force · colour
-obJector	setFullscreen	func	(bit on)	setFullscreen($0);	obJector · fullscreen on · off (same as dis.setFullscreen)
-obJector	setFont	func	("path.ttf")	setFont("$0");	obJector · font of text objects (.ttf · a Magellan file name works too)
+obJector	setDisplayColor	func	(string.hex)	setDisplayColor("#$0");	obJector · set the display color (e.g. "#1e90ff")
+obJector	setVsync	func	(bit.on)	setVsync($0);	obJector · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
+obJector	setBright	func	(float.bright)	setBright($0);	obJector · colour grading · brightness (1 = unchanged)
+obJector	setContrast	func	(float.contrast)	setContrast($0);	obJector · colour grading · contrast (1 = unchanged)
+obJector	setSaturation	func	(float.saturation)	setSaturation($0);	obJector · colour grading · saturation (1 = unchanged · 0 = grey)
+obJector	setWarmth	func	(float.warmth)	setWarmth($0);	obJector · colour grading · colour temperature (−1 ~ 1)
+obJector	setGamma	func	(float.gamma)	setGamma($0);	obJector · colour grading · gamma (1 = unchanged)
+obJector	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	obJector · colour grading · colour tint (colour · strength)
+obJector	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	obJector · colour grading · darker edges (strength · start)
+obJector	resetColor	func	()	resetColor();$0	obJector · colour grading · turn all grading off
+obJector	setParticle	func	([float.posX, float.posY, float.posZ], string.id, [float.sx, float.sy, float.sz], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · burst of particles (sparks · dust) — gravity · count · force · colour
+obJector	setFullscreen	func	(bit.on)	setFullscreen($0);	obJector · fullscreen on · off (same as dis.setFullscreen)
+obJector	setFont	func	(string.path)	setFont("$0");	obJector · font of text objects (.ttf · a Magellan file name works too)
 obJector	setupObject	func	()	setupObject();$0	obJector · enable objects in this project
-obJector	setObject	func	([x, y], "id", [width, height], color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · create or replace an object · position is its center
-obJector	setObjScale	func	("id", [width, height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · resize · obj.Xscale / obj.Yscale = current values
-obJector	setObjPos	func	("id", [x, y])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · move · obj.Xpos / obj.Ypos = current values
-obJector	getVar	func	("id", "name") as variable	getVar("$0", "coord") as ;	obJector · read coord · scale · color · "scale[1, 2]" into a variable
-obJector	moveObj	func	("id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · move to [x, y] over ms (waits until done · without for it jumps)
-obJector	setText	func	([x, y], "text", "id", size, outline, color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · text object · change the text with obj.id.Text · outline is true/false
-obJector	nudgeObj	func	("id", [left, up], x gap, y gap)	nudgeObj("$0", [true, true], 16, 16);	obJector · snap to a screen edge · [true, true] = top left, [false, false] = bottom right
-obJector	setTextNudge	func	("id", "anchor")	setTextNudge("$0", "left");	obJector · text position anchor · "center" · "left" · "right" · "top" · "bottom" · "top left" …
-obJector	setObjNudge	func	("id", "anchor")	setObjNudge("$0", "left");	obJector · object position anchor (pivot) · with "left" the left end stays put when the size changes (HP bars …)
+obJector	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · create or replace an object · position is its center
+obJector	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · resize · obj.Xscale / obj.Yscale = current values
+obJector	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · move · obj.Xpos / obj.Ypos = current values
+obJector	getVar	func	(string.id, string.name) as variable	getVar("$0", "coord") as ;	obJector · read coord · scale · color · "scale[1, 2]" into a variable
+obJector	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · move to [x, y] over ms (waits until done · without for it jumps)
+obJector	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · text object · change the text with obj.id.Text · outline is true/false
+obJector	nudgeObj	func	(string.id, [float.left, float.up], float.xGap, float.yGap)	nudgeObj("$0", [true, true], 16, 16);	obJector · snap to a screen edge · [true, true] = top left, [false, false] = bottom right
+obJector	setTextNudge	func	(string.id, string.anchor)	setTextNudge("$0", "left");	obJector · text position anchor · "center" · "left" · "right" · "top" · "bottom" · "top left" …
+obJector	setObjNudge	func	(string.id, string.anchor)	setObjNudge("$0", "left");	obJector · object position anchor (pivot) · with "left" the left end stays put when the size changes (HP bars …)
 obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · show the [screenX, screenY] corner label (default)
 obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · hide the [screenX, screenY] corner label
-obJector	setResol	func	(int 짧은 쪽)	setResol($0);	obJector · resolution — the short side of the screen becomes that many units · 0 = fit the screen (default)
+obJector	setResol	func	(int.shortSide)	setResol($0);	obJector · resolution — the short side of the screen becomes that many units · 0 = fit the screen (default)
 obJector	setParent	func	() ("child") as ("parent")	setParent() ("$0") as ("");	obJector · the child moves with its parent (and can still move on its own)
-obJector	setLink	func	("id1", "id2")	setLink("$0", "");	obJector · tie two objects — whichever moves, both move ("" = untie)
-obJector	removeObj	func	("id")	removeObj("$0");	obJector · delete an object (its children stay)
-obJector	cloneObj	func	("원본", "새 id")	cloneObj($0);	obJector · clone an object (shape · tags · collider · parent · its bound code starts fresh)
-obJector	escParent	func	("id")	escParent("$0");	obJector · leave the parent — detach from it
-obJector	splitParent	func	("id")	splitParent("$0");	obJector · break up the family — detach all children
-obJector	setObjLayer	func	("id", int layer)	setObjLayer($0);	obJector · drawing order — higher is on top (default 0)
-obJector	ascendObjLayer	func	("id", int n)	ascendObjLayer("$0", 1);	obJector · raise the layer of the object and its children by n (negative = lower)
-obJector	setTxtContent	func	("id", "content")	setTxtContent("$0", "");	obJector · change a text object's content (same as obj.id.Text = "content";)
-obJector	tagObj	func	("id", "tag")	tagObj($0);	obJector · add a tag → "<tag>" in an id field calls them all
-obJector	setObjCyl	func	([x, y], "id", radius, color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	obJector · create or replace a circle object · position is the center
-obJector	setObjPlg	func	([x, y], [x, y], [x, y], [x, y], "id", 색)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · a polygon object from 3 or 4 corners (leave out the 4th for 3)
-obJector	setObjAlpha	func	("id", 0 ~ 255)	setObjAlpha("$0", 128);	obJector · opacity — 0 invisible · 255 opaque
-obJector	disableObj	func	("id")	disableObj("$0");	obJector · disable — not drawn · doesn't move (children too)
-obJector	enableObj	func	("id")	enableObj("$0");	obJector · enable again
-obJector	setObjColor	func	("id", color)	setObjColor("$0", "#ffffff");	obJector · change the color · gradually with for ms
-obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
-obJector	setGlow	func	("id", color, strength)	setGlow($0);	obJector · glow — that color spreads around the shape (strength = distance · 0 = off)
-obJector	rotateObj	func	("id", [x, y, z], ms)	rotateObj("$0", [0, 90, 0], 500);	obJector · turn a 3D model further per x · y · z axis (same as rotateModel) · UI takes one angle
-obJector	rotateObj	func	("id", "axis", angle, ease) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · turn a 3D model around one axis (x · y · z) with easing (0 ~ 6) · does not wait
-obJector	setRenderLimit	func	(int radius)	setRenderLimit($0);	obJector · draw only within this radius (screen px) of the main camera · 0 = no limit
+obJector	setLink	func	(string.id1, string.id2)	setLink("$0", "");	obJector · tie two objects — whichever moves, both move ("" = untie)
+obJector	removeObj	func	(string.id)	removeObj("$0");	obJector · delete an object (its children stay)
+obJector	cloneObj	func	(string.source, string.newId)	cloneObj($0);	obJector · clone an object (shape · tags · collider · parent · its bound code starts fresh)
+obJector	escParent	func	(string.id)	escParent("$0");	obJector · leave the parent — detach from it
+obJector	splitParent	func	(string.id)	splitParent("$0");	obJector · break up the family — detach all children
+obJector	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	obJector · drawing order — higher is on top (default 0)
+obJector	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	obJector · raise the layer of the object and its children by n (negative = lower)
+obJector	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	obJector · change a text object's content (same as obj.id.Text = "content";)
+obJector	tagObj	func	(string.id, string.tag)	tagObj($0);	obJector · add a tag → "<tag>" in an id field calls them all
+obJector	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, color.color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	obJector · create or replace a circle object · position is the center
+obJector	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · a polygon object from 3 or 4 corners (leave out the 4th for 3)
+obJector	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	obJector · opacity — 0 invisible · 255 opaque
+obJector	disableObj	func	(string.id)	disableObj("$0");	obJector · disable — not drawn · doesn't move (children too)
+obJector	enableObj	func	(string.id)	enableObj("$0");	obJector · enable again
+obJector	setObjColor	func	(string.id, color.color)	setObjColor("$0", "#ffffff");	obJector · change the color · gradually with for ms
+obJector	setObjOverlay	func	(string.id, color.color, int.n)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setGlow	func	(string.id, color.color, float.strength)	setGlow($0);	obJector · glow — that color spreads around the shape (strength = distance · 0 = off)
+obJector	rotateObj	func	(string.id, string.axis, float.angle, int.ease)	rotateObj("$0", [0, 90, 0], 500);	obJector · turn a 3D model further per x · y · z axis (same as rotateModel) · UI takes one angle
+obJector	rotateObj	func	(string.id, string.axis, float.angle, int.ease) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · turn a 3D model around one axis (x · y · z) with easing (0 ~ 6) · does not wait
+obJector	setRenderLimit	func	(int.radius)	setRenderLimit($0);	obJector · draw only within this radius (screen px) of the main camera · 0 = no limit
+obJector	displayX	var	int	displayX	obJector · display width (screen units)
 obJector	displayX	var	int	displayX	obJector · display width (screen units)
 obJector	displayY	var	int	displayY	obJector · display height (screen units)
+obJector	displayY	var	int	displayY	obJector · display height (screen units)
 obJector	idWidthmode	var	bit	idWidthmode	obJector · 1 in landscape (width ≥ height) · 0 in portrait
-colliders	setVelocity	func	("id", [x, y])	setVelocity("$0", [0, 0]);	colliders · velocity vector (px/s, up is +) · [0, 0] stops
-colliders	setVelocityX	func	("id", 속도)	setVelocityX("$0", 0);	colliders · horizontal velocity only (vertical stays)
-colliders	setVelocityY	func	("id", 속도)	setVelocityY("$0", 0);	colliders · vertical velocity only (horizontal stays · up is +)
-colliders	setAnchor	func	("id", bit)	setAnchor("$0", true);	colliders · anchor (true) / release (false)
-colliders	setCollider	func	([x, y], [가로, 세로], "id", 탄성, 중력)	setCollider([0, 0], [$0, ], "id", 0.5, true);	colliders · create a collider (attaches to object id if it exists)
-colliders	setTrigger	func	([x, y], [가로, 세로], "id", hold)	setTrigger([0, 0], [$0, ], "id", false);	colliders · area with no collision → obj.id.IsTrigged · TriggedId
-colliders	setGravity	func	(f)	setGravity($0);	colliders · gravity scale (1 = 980 px/s², 0 = none, negative = upward)
-colliders	setColliderVisible	func	(bit)	setColliderVisible(true$0);	colliders · show collider outlines (hidden by default)
-colliders	setLink	func	("id1", "id2")	setLink("$0", "");	colliders · tie two objects (same as dis.setLink) — they move together
-colliders	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	colliders · material (friction · density · restitution)
-colliders	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	colliders · apply a material (this form when id is a variable)
-colliders	setCenter	func	("id", [x, y])	setCenter("$0", [0, 0]);	colliders · center of mass (turns on rotation physics)
-colliders	setMassCenter	func	("id", [x, y])	setMassCenter("$0", [0, 0]);	colliders · center of mass (turns on rotation physics)
-colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · angular velocity (deg/s)
-colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · mass (default = density × area ÷ 10000)
-colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · impulse (velocity += impulse / mass)
+obJector	idWidthmode	var	bit	idWidthmode	obJector · 1 in landscape (width ≥ height) · 0 in portrait
+colliders	setVelocity	func	(string.id, [float.velX, float.velY])	setVelocity("$0", [0, 0]);	colliders · velocity vector (px/s, up is +) · [0, 0] stops
+colliders	setVelocityX	func	(string.id, float.speed)	setVelocityX("$0", 0);	colliders · horizontal velocity only (vertical stays)
+colliders	setVelocityY	func	(string.id, float.speed)	setVelocityY("$0", 0);	colliders · vertical velocity only (horizontal stays · up is +)
+colliders	setAnchor	func	(string.id, bit.on)	setAnchor("$0", true);	colliders · anchor (true) / release (false)
+colliders	setCollider	func	([float.posX, float.posY], [float.width, float.height], string.id, float.bounce, bit.gravity)	setCollider([0, 0], [$0, ], "id", 0.5, true);	colliders · create a collider (attaches to object id if it exists)
+colliders	setTrigger	func	([float.posX, float.posY], [float.width, float.height], string.id, bit.hold)	setTrigger([0, 0], [$0, ], "id", false);	colliders · area with no collision → obj.id.IsTrigged · TriggedId
+colliders	setGravity	func	(float.gravity)	setGravity($0);	colliders · gravity scale (1 = 980 px/s², 0 = none, negative = upward)
+colliders	setColliderVisible	func	(bit.on)	setColliderVisible(true$0);	colliders · show collider outlines (hidden by default)
+colliders	setLink	func	(string.id1, string.id2)	setLink("$0", "");	colliders · tie two objects (same as dis.setLink) — they move together
+colliders	setMaterial	func	(string.material, float.friction, float.density, float.bounce)	setMaterial("$0", 0.5, 1, 0.2);	colliders · material (friction · density · restitution)
+colliders	setObjMaterialAs	func	(string.id, string.material)	setObjMaterialAs("$0", "");	colliders · apply a material (this form when id is a variable)
+colliders	setCenter	func	(string.id, [float.posX, float.posY])	setCenter("$0", [0, 0]);	colliders · center of mass (turns on rotation physics)
+colliders	setMassCenter	func	(string.id, [float.posX, float.posY])	setMassCenter("$0", [0, 0]);	colliders · center of mass (turns on rotation physics)
+colliders	setSpin	func	(string.id, float.deg)	setSpin("$0", 0);	colliders · angular velocity (deg/s)
+colliders	setMass	func	(string.id, float.mass)	setMass("$0", 1);	colliders · mass (default = density × area ÷ 10000)
+colliders	push	func	(string.id, [float.forceX, float.forceY])	push("$0", [0, 0]);	colliders · impulse (velocity += impulse / mass)
+colliders	obj	keyword	object	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.n) · collidedPointX/Y(.n) — collision info
 colliders	obj	keyword	object	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.n) · collidedPointX/Y(.n) — collision info
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 1 while the screen is pressed
-Canvas	setUi	func	("id")	setUi("$0");	Canvas · fix an object to the camera (UI · position = screen coordinate)
-Canvas	bindInput	func	("button id") to ("key")	bindInput("$0") to ("");	Canvas · holding the button counts as holding the key (jaw.isKeyInput)
-Canvas	setasButton	func	("id")	setasButton("$0");	Canvas · make the object a button (can.obj.id.IsButtonClicked)
+Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 1 while the screen is pressed
+Canvas	setUi	func	(string.id)	setUi("$0");	Canvas · fix an object to the camera (UI · position = screen coordinate)
+Canvas	bindInput	func	(string.buttonId) to ("key")	bindInput("$0") to ("");	Canvas · holding the button counts as holding the key (jaw.isKeyInput)
+Canvas	setasButton	func	(string.id)	setasButton("$0");	Canvas · make the object a button (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · enable scenes
-Canvas	nameScene	func	("name")	nameScene("$0");	Canvas · name the current scene
-Canvas	setScene	func	("name")	setScene("$0");	Canvas · create a new scene
-Canvas	popupScene	func	("name")	popupScene("$0");	Canvas · freeze this scene and open that one (close with closeScene)
+Canvas	nameScene	func	(string.name)	nameScene("$0");	Canvas · name the current scene
+Canvas	setScene	func	(string.name)	setScene("$0");	Canvas · create a new scene
+Canvas	popupScene	func	(string.name)	popupScene("$0");	Canvas · freeze this scene and open that one (close with closeScene)
 Canvas	closeScene	func	()	closeScene();$0	Canvas · close the popup scene → the frozen scene resumes
-Canvas	sendtoScene	func	("name")	sendtoScene("$0");	Canvas · move to that scene
+Canvas	sendtoScene	func	(string.name)	sendtoScene("$0");	Canvas · move to that scene
 Canvas	SceneName	var	string	SceneName	Canvas · current scene name
-Canvas	BelongScene	func	("scene")	BelongScene("$0");	Canvas · inside run{ } · binds this whole file to a scene (runs when the scene is entered)
+Canvas	SceneName	var	string	SceneName	Canvas · current scene name
+Canvas	BelongScene	func	(string.scene)	BelongScene("$0");	Canvas · inside run{ } · binds this whole file to a scene (runs when the scene is entered)
+Canvas	obj	keyword	object	obj.	can.obj.id.isMouseTouched — 1 while the mouse is over the object
 Canvas	obj	keyword	object	obj.	can.obj.id.isMouseTouched — 1 while the mouse is over the object
 Canvas	MouseX	var	float	MouseX	Canvas · mouse (touch) x — center 0, right +
+Canvas	MouseX	var	float	MouseX	Canvas · mouse (touch) x — center 0, right +
+Canvas	MouseY	var	float	MouseY	Canvas · mouse (touch) y — center 0, up +
 Canvas	MouseY	var	float	MouseY	Canvas · mouse (touch) y — center 0, up +
 Canvas	Wheel	var	float	Wheel	Canvas · wheel · touchpad total (one notch up +1)
+Canvas	Wheel	var	float	Wheel	Canvas · wheel · touchpad total (one notch up +1)
+Canvas	TouchCount	var	int	TouchCount	Canvas · fingers on the screen
 Canvas	TouchCount	var	int	TouchCount	Canvas · fingers on the screen
 Canvas	Touch1X	var	float	Touch1X	Canvas · first finger x
+Canvas	Touch1X	var	float	Touch1X	Canvas · first finger x
+Canvas	Touch1Y	var	float	Touch1Y	Canvas · first finger y
 Canvas	Touch1Y	var	float	Touch1Y	Canvas · first finger y
 Canvas	Touch2X	var	float	Touch2X	Canvas · second finger x
+Canvas	Touch2X	var	float	Touch2X	Canvas · second finger x
 Canvas	Touch2Y	var	float	Touch2Y	Canvas · second finger y
-Magellan	importFolder	func	("경로")	importFolder("$0");	Magellan · name every file in a folder (name = file name without extension)
-Magellan	importFile	func	("path") save as ("id")	importFile("$0") save as ("");	Magellan · give a path a short name (shared by the whole program · nothing is copied)
-Magellan	setasTexture	func	("image name", [x1, y1], [x2, y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · make that part of an image a texture (texture id)
-Magellan	wearTexture	func	("object id", "texture id")	wearTexture("$0", "");	Magellan · put a texture on an object ("" = remove)
-Magellan	rotateTexture	func	("object id", angle)	rotateTexture("$0", 90);	Magellan · rotate only the texture by that angle (counterclockwise +)
-Magellan	setasAnime	func	(["texture", …], ms, "id")	setasAnime(["$0"], 100, "");	Magellan · chain textures every ms into an animation
+Canvas	Touch2Y	var	float	Touch2Y	Canvas · second finger y
+Magellan	importFolder	func	(string.path)	importFolder("$0");	Magellan · name every file in a folder (name = file name without extension)
+Magellan	importFile	func	(string.path) save as ("id")	importFile("$0") save as ("");	Magellan · give a path a short name (shared by the whole program · nothing is copied)
+Magellan	setasTexture	func	(string.imageName, [float.x1, float.y1], [float.x2, float.y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · make that part of an image a texture (texture id)
+Magellan	wearTexture	func	(string.objectId, string.textureId)	wearTexture("$0", "");	Magellan · put a texture on an object ("" = remove)
+Magellan	rotateTexture	func	(string.objectId, float.angle)	rotateTexture("$0", 90);	Magellan · rotate only the texture by that angle (counterclockwise +)
+Magellan	setasAnime	func	(list.texture, int.ms, string.id)	setasAnime(["$0"], 100, "");	Magellan · chain textures every ms into an animation
 Magellan	obj	keyword	object	obj.	mag.obj.id.runAnime("anime", speed) · applyAnime · breakAnime · animeFrame
-Magellan	setObjTexture	func	("id", "image name", [x1, y1], [x2, y2])	setObjTexture("$0", "", [0, 0], [32, 32]);	Magellan · put that part of an image straight on an object (older way)
-soundMaster	setSpeaker	func	("id")	setSpeaker("$0");	soundMaster · make a speaker
-soundMaster	playSfx	func	("speaker", "sound", ms)	playSfx("$0", "", 0);	soundMaster · play once (up to ms · 0 = to the end)
-soundMaster	repeatPart	func	("speaker", "sound", start ms, end ms)	repeatPart("$0", "", 0, -1);	soundMaster · loop the start ~ end part forever (negative end = to the end)
-soundMaster	introPart	func	("speaker", "sound", start ms, end ms)	introPart("$0", "", 0, -1);	soundMaster · 처음부터 재생한 뒤 시작 ~ 끝 구간 무한 반복
-soundMaster	repeatingPlay	func	("speaker", "sound", count)	repeatingPlay("$0", "", 0);	soundMaster · repeat (0 = forever)
-soundMaster	setVol	func	("speaker", 0–255)	setVol("$0", 255);	soundMaster · volume
-soundMaster	break	func	("speaker")	break("$0");	soundMaster · stop the speaker (fade-out)
-soundMaster	break	func	("스피커", true)	break($0);	soundMaster · stop a speaker at once (ignore the fade)
-soundMaster	setFadein	func	("speaker", ms)	setFadein("$0", 300);	soundMaster · fade on start
-soundMaster	setFadeout	func	("speaker", ms)	setFadeout("$0", 300);	soundMaster · fade on stop
+Magellan	obj	keyword	object	obj.	mag.obj.id.runAnime("anime", speed) · applyAnime · breakAnime · animeFrame
+Magellan	setObjTexture	func	(string.id, string.imageName, [float.x1, float.y1], [float.x2, float.y2])	setObjTexture("$0", "", [0, 0], [32, 32]);	Magellan · put that part of an image straight on an object (older way)
+soundMaster	setSpeaker	func	(string.id)	setSpeaker("$0");	soundMaster · make a speaker
+soundMaster	playSfx	func	(string.speaker, string.sound, int.ms)	playSfx("$0", "", 0);	soundMaster · play once (up to ms · 0 = to the end)
+soundMaster	repeatPart	func	(string.speaker, string.sound, int.startMs, int.endMs)	repeatPart("$0", "", 0, -1);	soundMaster · loop the start ~ end part forever (negative end = to the end)
+soundMaster	introPart	func	(string.speaker, string.sound, int.startMs, int.endMs)	introPart("$0", "", 0, -1);	soundMaster · 처음부터 재생한 뒤 시작 ~ 끝 구간 무한 반복
+soundMaster	repeatingPlay	func	(string.speaker, string.sound, int.count)	repeatingPlay("$0", "", 0);	soundMaster · repeat (0 = forever)
+soundMaster	setVol	func	(string.speaker, int.n)	setVol("$0", 255);	soundMaster · volume
+soundMaster	break	func	(string.speaker, bit.now)	break("$0");	soundMaster · stop the speaker (fade-out)
+soundMaster	break	func	(string.speaker, bit.now)	break($0);	soundMaster · stop a speaker at once (ignore the fade)
+soundMaster	setFadein	func	(string.speaker, int.ms)	setFadein("$0", 300);	soundMaster · fade on start
+soundMaster	setFadeout	func	(string.speaker, int.ms)	setFadeout("$0", 300);	soundMaster · fade on stop
+soundMaster	spk	keyword	speaker	spk.	sou.spk.speaker.belongto("object") — spatial sound
 soundMaster	spk	keyword	speaker	spk.	sou.spk.speaker.belongto("object") — spatial sound
 SeongBin	setUpCam	func	()	setUpCam();$0	SeongBin · turn cameras on
-SeongBin	setCam	func	("name")	setCam("$0");	SeongBin · make a camera (id "cam.name")
-SeongBin	setMainCamas	func	("name")	setMainCamas("$0");	SeongBin · main camera of the current scene
+SeongBin	setCam	func	(string.name)	setCam("$0");	SeongBin · make a camera (id "cam.name")
+SeongBin	setMainCamas	func	(string.name)	setMainCamas("$0");	SeongBin · main camera of the current scene
+SeongBin	cam	keyword	camera	cam.	seo.cam.name.setZoom / moveCamto / follow / followOut
 SeongBin	cam	keyword	camera	cam.	seo.cam.name.setZoom / moveCamto / follow / followOut
 YunMint	setUpCam	func	()	setUpCam();$0	YunMint · turn 3D cameras on
-YunMint	setCam	func	("name")	setCam("$0");	YunMint · make a 3D camera
-YunMint	setMainCamas	func	("name")	setMainCamas("$0");	YunMint · main camera
-YunMint	followObj	func	("id")	followObj("$0");	YunMint · main camera keeps looking at that object's pivot · point
+YunMint	setCam	func	(string.name)	setCam("$0");	YunMint · make a 3D camera
+YunMint	setMainCamas	func	(string.name)	setMainCamas("$0");	YunMint · main camera
+YunMint	followObj	func	(string.id)	followObj("$0");	YunMint · main camera keeps looking at that object's pivot · point
 YunMint	followOut	func	()	followOut();$0	YunMint · release followObj · follow
 YunMint	cam	keyword	camera	cam.	yun.cam.name.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
-jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D box body (attach · else a wall)
-jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · ball body
-jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · trigger (no collision)
-jook	setPolygon	func	("id", "hull" | "mesh")	setPolygon("$0", "hull");	jook · static body shaped like the model (hull · mesh)
-jook	setPolyTrigger	func	("id", "hull" | "mesh", bit)	setPolyTrigger("$0", "hull", false);	jook · trigger shaped like the model (hull · mesh)
-jook	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	jook · velocity
-jook	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	jook · x velocity
-jook	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	jook · y velocity
-jook	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	jook · z velocity
-jook	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	jook · impulse (velocity += impulse / mass)
-jook	setMass	func	("id", m)	setMass("$0", 1);	jook · mass
-jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · friction (0.5 · 0 = slippery)
-jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · anchor
-jook	setAnchorObj	func	("id", bit)	setAnchorObj("$0", true);	jook · body moved only by code (pushes others)
-jook	setGravity	func	(f)	setGravity($0);	jook · gravity scale
-jook	setOccludedStatic	func	(bit)	setOccludedStatic(true);	jook · hidden bodies collide with statics only
-jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · show body outlines
-jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · material (friction · density · restitution)
-jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · apply a material (this form when id is a variable)
-jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · center of mass
-jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook · center of mass
-jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · rotation physics on/off (all bodies · off by default)
+YunMint	cam	keyword	camera	cam.	yun.cam.name.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
+jook	setBox	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, float.bounce, bit.on)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D box body (attach · else a wall)
+jook	setBall	func	([float.posX, float.posY, float.posZ], float.radius, string.id, float.bounce, bit.on)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · ball body
+jook	setTrigger	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, bit.on)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · trigger (no collision)
+jook	setPolygon	func	(string.id, string.hullMesh)	setPolygon("$0", "hull");	jook · static body shaped like the model (hull · mesh)
+jook	setPolyTrigger	func	(string.id, string.hullMesh, bit.on)	setPolyTrigger("$0", "hull", false);	jook · trigger shaped like the model (hull · mesh)
+jook	setVelocity	func	(string.id, [float.velX, float.velY, float.velZ])	setVelocity("$0", [0, 0, 0]);	jook · velocity
+jook	setVelocityX	func	(string.id, float.value)	setVelocityX("$0", 0);	jook · x velocity
+jook	setVelocityY	func	(string.id, float.value)	setVelocityY("$0", 0);	jook · y velocity
+jook	setVelocityZ	func	(string.id, float.value)	setVelocityZ("$0", 0);	jook · z velocity
+jook	push	func	(string.id, [float.forceX, float.forceY, float.forceZ])	push("$0", [0, 0, 0]);	jook · impulse (velocity += impulse / mass)
+jook	setMass	func	(string.id, float.mass)	setMass("$0", 1);	jook · mass
+jook	setFriction	func	(string.id, float.friction)	setFriction("$0", 0.5);	jook · friction (0.5 · 0 = slippery)
+jook	setAnchor	func	(string.id, bit.on)	setAnchor("$0", true);	jook · anchor
+jook	setAnchorObj	func	(string.id, bit.on)	setAnchorObj("$0", true);	jook · body moved only by code (pushes others)
+jook	setGravity	func	(float.gravity)	setGravity($0);	jook · gravity scale
+jook	setOccludedStatic	func	(bit.on)	setOccludedStatic(true);	jook · hidden bodies collide with statics only
+jook	setBoxVisible	func	(bit.on)	setBoxVisible($0);	jook · show body outlines
+jook	setMaterial	func	(string.material, float.friction, float.density, float.bounce)	setMaterial("$0", 0.5, 1, 0.2);	jook · material (friction · density · restitution)
+jook	setObjMaterialAs	func	(string.id, string.material)	setObjMaterialAs("$0", "");	jook · apply a material (this form when id is a variable)
+jook	setCenter	func	(string.id, [float.posX, float.posY, float.posZ])	setCenter("$0", [0, 0, 0]);	jook · center of mass
+jook	setMassCenter	func	(string.id, [float.posX, float.posY, float.posZ])	setMassCenter("$0", [0, 0, 0]);	jook · center of mass
+jook	enableColRot	func	(bit.on)	enableColRot(true$0);	jook · rotation physics on/off (all bodies · off by default)
+jook	isColRotEnabled	var	bit	isColRotEnabled	jook · whether rotation physics is on (bit)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · whether rotation physics is on (bit)
 jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · arcade physics (no liquid · volume · wind · rupture forces on bodies · whole program)
 jook	obj	keyword	object	obj.	jook.obj.id.collidedObjId(.n) · collidedPointX/Y/Z(.n) · angle.X/Y/Z · isTouched (mouse over) — touching object · contact point
-jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · angular velocity (deg/s)
-jook	groupizeObj	func	("id", "id", …) as ("group")	groupizeObj("$0", "") as ("");	jook · merge bodies into one (compound rigid body · experimental)
-jook	separateObj	func	("group")	separateObj("$0");	jook · ungroup (one level · experimental)
-wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · press that point (soft object)
-wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · real soft body (3D · the collision shape deforms too) · 0 = rigid again
-wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · a deep dent stays (dodgeball) · 0 = pops back out
-wakppuBall	setDeformable	func	("id", bit)	setDeformable("$0", true);	wakppuBall · deformable body (rigging · rigid collisions · dents stay) · 0 = original shape
-wakppuBall	addBone	func	("id", [x, y, z], r)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · add a bone (vertices within the radius follow it)
-wakppuBall	moveBone	func	("id", n, [dx, dy, dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · move that bone (follows by spring)
-wakppuBall	clearBones	func	("id")	clearBones("$0");	wakppuBall · remove all added bones
-wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · links break past the tension limit [limit, density, connections]
-wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · weak point: Force limit at that point
-wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · Force limit of a lattice point (float)
+jook	obj	keyword	object	obj.	jook.obj.id.collidedObjId(.n) · collidedPointX/Y/Z(.n) · angle.X/Y/Z · isTouched (mouse over) — touching object · contact point
+jook	setSpin	func	(string.id, [float.spinX, float.spinY, float.spinZ])	setSpin("$0", [0, 0, 0]);	jook · angular velocity (deg/s)
+jook	groupizeObj	func	(string.id, string.id2, …) as ("group")	groupizeObj("$0", "") as ("");	jook · merge bodies into one (compound rigid body · experimental)
+jook	separateObj	func	(string.group)	separateObj("$0");	jook · ungroup (one level · experimental)
+wakppuBall	poke	func	(string.id, [float.posX, float.posY, float.posZ], float.force)	poke("$0", [0, 0], 400);	wakppuBall · press that point (soft object)
+wakppuBall	setSoftBody	func	(string.id, bit.on)	setSoftBody("$0", true);	wakppuBall · real soft body (3D · the collision shape deforms too) · 0 = rigid again
+wakppuBall	setSquashable	func	(string.id, bit.on)	setSquashable("$0", true);	wakppuBall · a deep dent stays (dodgeball) · 0 = pops back out
+wakppuBall	setDeformable	func	(string.id, bit.on)	setDeformable("$0", true);	wakppuBall · deformable body (rigging · rigid collisions · dents stay) · 0 = original shape
+wakppuBall	addBone	func	(string.id, [float.posX, float.posY, float.posZ], float.radius)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · add a bone (vertices within the radius follow it)
+wakppuBall	moveBone	func	(string.id, int.n, [float.dx, float.dy, float.dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · move that bone (follows by spring)
+wakppuBall	clearBones	func	(string.id)	clearBones("$0");	wakppuBall · remove all added bones
+wakppuBall	setAdvMate	func	(string.material, bit.on, list.limitDensityConn)	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · links break past the tension limit [limit, density, connections]
+wakppuBall	setVunerable	func	([float.posX, float.posY, float.posZ], float.force, string.id)	setVunerable([$0], 1.0, "");	wakppuBall · weak point: Force limit at that point
+wakppuBall	getVunerable	func	([float.posX, float.posY, float.posZ], string.id) → float	getVunerable([$0], "")	wakppuBall · Force limit of a lattice point (float)
 wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · number of pieces a soft body broke into (read-only)
-wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · Force limit of the whole object (too small = tears under its own weight)
-wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · time until broken-off pieces vanish (0 = never)
-wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · whether broken-off pieces collide (default 1)
-wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · rubber membrane pinned on four edges (3D · bounces dropped balls)
-Fluwery	setLiquid	func	([x, y, z], [w, h, d], "id", color)	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · liquid filling a box (3D particles · same id = refill)
-Fluwery	pour	func	("id", [x, y, z], [vx, vy, vz], n)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · tap — pours particles per second
-Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · stop pouring
-Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · liquid properties for a material (viscosity · tension 0 ~ 1)
-Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · particle spacing for later liquids (default 0.12)
-Fluwery	count	func	("id") → int	count("$0")	Fluwery · number of particles (height · visual = volume ÷ spacing³)
-Fluwery	setMode	func	("id", mode)	setMode("$0", "height");	Fluwery · liquid mode ("height" default · "particle" · "visual")
-Fluwery	setAutoSimplify	func	(["id",] distance)	setAutoSimplify($0);	Fluwery · distance simplification (lighter mode when far · default 25 · 0 = off)
-Fluwery	setClarity	func	("id", distance)	setClarity($0);	Fluwery · fluid transparency (fades to the liquid colour by the length travelled in it · visible distance · 0 = off) + underwater fog
-Fluwery	mode	func	("id") → string	mode("$0")	Fluwery · the mode in use now
-SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · box the smoke lives in (2D [x, y] · 3D [x, y, z] · same id = again)
-SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · cell size for later gases (2D default 8 px · 3D 0.25)
-SteamFunk	emit	func	("id", pos, vel, amount, heat)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · chimney — keeps blowing (amount 0 – 100 · heat 0 – 1)
-SteamFunk	stopEmit	func	("id")	stopEmit("$0");	SteamFunk · stop blowing
-SteamFunk	puff	func	("id", pos, amount, power)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · one burst — spreads and pushes nearby bodies (amount · power)
-SteamFunk	setGasFlow	func	("id", buoy, fade, swirl)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · buoyancy · fade · swirl
-SteamFunk	setWind	func	("id", [vx, vy, vz])	setWind("$0", [1, 0, 0]);	SteamFunk · wind
-SteamFunk	setWind	func	([x1, y1, z1], [x2, y2, z2], [dx, dy, dz], float, int, bit)	setWind([$0], [], [1, 0, 0], 10, 0, true);	SteamFunk · region wind (point1, point2, dir, strength, ms, pass)
-SteamFunk	setHotColor	func	("id", color)	setHotColor("$0", "#ff9a3d");	SteamFunk · colour of hot smoke
-SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · how strongly smoke pushes bodies (0 – 10)
-SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · visible thickness (0 – 10)
-SteamFunk	density	func	("id", pos) → float	density("$0", [0, 0, 0])	SteamFunk · smoke density at that spot
-SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · total amount of smoke
+wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · number of pieces a soft body broke into (read-only)
+wakppuBall	setSelfResist	func	(string.id, float.force)	setSelfResist("$0", 1.0);	wakppuBall · Force limit of the whole object (too small = tears under its own weight)
+wakppuBall	setDebrisLife	func	(string.id, float.ms)	setDebrisLife("$0", 2000);	wakppuBall · time until broken-off pieces vanish (0 = never)
+wakppuBall	setDebrisCollide	func	(string.id, bit.on)	setDebrisCollide("$0", false);	wakppuBall · whether broken-off pieces collide (default 1)
+wakppuBall	setMembrane	func	([float.posX, float.posY, float.posZ], [float.width, float.depth], string.id, float.amount, color.color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · rubber membrane pinned on four edges (3D · bounces dropped balls)
+Fluwery	setLiquid	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, color.color)	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · liquid filling a box (3D particles · same id = refill)
+Fluwery	pour	func	(string.id, [float.posX, float.posY, float.posZ], [float.vx, float.vy, float.vz], float.n)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · tap — pours particles per second
+Fluwery	stopPour	func	(string.id)	stopPour("$0");	Fluwery · stop pouring
+Fluwery	setFluidMate	func	(string.material, float.visc, float.tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · liquid properties for a material (viscosity · tension 0 ~ 1)
+Fluwery	setSpacing	func	(float.spacing)	setSpacing($0);	Fluwery · particle spacing for later liquids (default 0.12)
+Fluwery	count	func	(string.id) → int	count("$0")	Fluwery · number of particles (height · visual = volume ÷ spacing³)
+Fluwery	setMode	func	(string.id, string.mode)	setMode("$0", "height");	Fluwery · liquid mode ("height" default · "particle" · "visual")
+Fluwery	setAutoSimplify	func	(float.idDistance)	setAutoSimplify($0);	Fluwery · distance simplification (lighter mode when far · default 25 · 0 = off)
+Fluwery	setClarity	func	(string.id, float.distance)	setClarity($0);	Fluwery · fluid transparency (fades to the liquid colour by the length travelled in it · visible distance · 0 = off) + underwater fog
+Fluwery	mode	func	(string.id) → string	mode("$0")	Fluwery · the mode in use now
+SteamFunk	setGas	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, color.color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · box the smoke lives in (2D [x, y] · 3D [x, y, z] · same id = again)
+SteamFunk	setCell	func	(float.size)	setCell($0);	SteamFunk · cell size for later gases (2D default 8 px · 3D 0.25)
+SteamFunk	emit	func	(string.id, [float.posX, float.posY, float.posZ], [float.velX, float.velY, float.velZ], float.amount, float.heat)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · chimney — keeps blowing (amount 0 – 100 · heat 0 – 1)
+SteamFunk	stopEmit	func	(string.id)	stopEmit("$0");	SteamFunk · stop blowing
+SteamFunk	puff	func	(string.id, [float.posX, float.posY, float.posZ], float.amount, float.power)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · one burst — spreads and pushes nearby bodies (amount · power)
+SteamFunk	setGasFlow	func	(string.id, float.buoy, float.fade, float.swirl)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · buoyancy · fade · swirl
+SteamFunk	setWind	func	(string.id, [float.vx, float.vy, float.vz])	setWind("$0", [1, 0, 0]);	SteamFunk · wind
+SteamFunk	setWind	func	([float.x1, float.y1, float.z1], [float.x2, float.y2, float.z2], [float.dirX, float.dirY, float.dirZ], float.strength, int.ms, bit.pass)	setWind([$0], [], [1, 0, 0], 10, 0, true);	SteamFunk · region wind (point1, point2, dir, strength, ms, pass)
+SteamFunk	setHotColor	func	(string.id, color.color)	setHotColor("$0", "#ff9a3d");	SteamFunk · colour of hot smoke
+SteamFunk	setPush	func	(string.id, float.strength)	setPush("$0", 1);	SteamFunk · how strongly smoke pushes bodies (0 – 10)
+SteamFunk	setOpacity	func	(string.id, float.thickness)	setOpacity("$0", 1.5);	SteamFunk · visible thickness (0 – 10)
+SteamFunk	density	func	(string.id, [float.posX, float.posY, float.posZ]) → float	density("$0", [0, 0, 0])	SteamFunk · smoke density at that spot
+SteamFunk	total	func	(string.id) → float	total("$0")	SteamFunk · total amount of smoke
 GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the GPU (OpenGL · falls back if unavailable)
 @stmt	if	snippet		if [$0]{\n    \n}	condition
+@stmt	if	snippet		if [$0]{\n    \n}	condition
+@stmt	else	snippet		else{\n    $0\n}	otherwise
 @stmt	else	snippet		else{\n    $0\n}	otherwise
 @stmt	else if	snippet		else if [$0]{\n    \n}	another condition
+@stmt	else if	snippet		else if [$0]{\n    \n}	another condition
+@stmt	loop	snippet		loop [$0]{\n    \n}	repeat while the condition is true
 @stmt	loop	snippet		loop [$0]{\n    \n}	repeat while the condition is true
 @stmt	loop{}	snippet		loop{\n    $0\n}	repeat forever (leave with break)
+@stmt	loop{}	snippet		loop{\n    $0\n}	repeat forever (leave with break)
+@stmt	loop for	snippet		loop [for ($0)]{\n    \n}	repeat a set number of times
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	repeat a set number of times
 @stmt	var	snippet		var $0	declare a variable
+@stmt	var	snippet		var $0	declare a variable
+@stmt	Use	snippet		Use $0	use a library (Use name call alias;)
 @stmt	Use	snippet		Use $0	use a library (Use name call alias;)
 @lib	jawbreaker	lib			
+@lib	jawbreaker	lib			
+@lib	Zerver	lib			
 @lib	Zerver	lib			
 @lib	Store	lib			
+@lib	Store	lib			
+@lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			
+@lib	python	lib			
+@lib	DisPlayer	lib			
 @lib	DisPlayer	lib			
 @lib	obJector	lib			
+@lib	obJector	lib			
+@lib	colliders	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			
+@lib	Canvas	lib			
+@lib	Magellan	lib			
 @lib	Magellan	lib			
 @lib	soundMaster	lib			
+@lib	soundMaster	lib			
+@lib	SeongBin	lib			
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
+@lib	YunMint	lib			
+@lib	jook	lib			
 @lib	jook	lib			
 @lib	wakppuBall	lib			
+@lib	wakppuBall	lib			
+@lib	Fluwery	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	SteamFunk	lib			
+@lib	KefRame	lib			
 @lib	KefRame	lib			
 @lib	GLManager	lib			
+@lib	GLManager	lib			
+@lib	PageJaw	lib			
 @lib	PageJaw	lib			
 @lib	Terra	lib			
+@lib	Terra	lib			
 @lib	optix	lib			
-python	exec	func	("code")	exec("$0");	python · run Python code (read variables with py.get)
-python	eval	func	("expr")	eval("$0")	python · value of a Python expression
-python	set	func	("name", v)	set("$0", 0);	python · set a Python variable
-python	get	func	("name")	get("$0")	python · value of a Python variable
-KefRame	setKeyFrame	func	("id")	setKeyFrame("$0");	KefRame · turns a point into a keyframe
-KefRame	setObjKef	func	(["k1", …], "obj", "route")	setObjKef(["$0"], "obj", "route");	KefRame · binds an object to a keyframe route (keeps its offset from the first keyframe)
-KefRame	outObjKef	func	("route")	outObjKef("$0");	KefRame · releases a route
-KefRame	setObjAnchored	func	("id")	setObjAnchored("$0");	KefRame · anchors — physics neither moves nor affects it
-KefRame	outObjAnchored	func	("id")	outObjAnchored("$0");	KefRame · releases the anchor
-KefRame	setMiddlePoint	func	(["a", "b"], pos, "id")	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · inserts a keyframe between two keyframes
-KefRame	setCurve	func	(["a", "b", "c"], n)	setCurve(["$0", "b", "c"], 1);	KefRame · curve through three keyframes (1 circle · 2+ degree n · −1 rational · decimal irrational)
-KefRame	telePortObj	func	("obj", "kf")	telePortObj("$0", "kf");	KefRame · jumps to that keyframe
-KefRame	moveasKef	func	("obj", "route", speed, ease(, "dest"))	moveasKef("$0", "route", 2, 0);	KefRame · moves along the route (tangent speed · ease 0 ~ 6)
-KefRame	setAnim	func	("obj", "anim")	setAnim("$0", "anim");	KefRame · an animation received by the object
-KefRame	setPoint	func	("point", "anim", ms)	setPoint("$0", "anim", 0);	KefRame · a time point of the animation (ms)
-KefRame	setPointMovement	func	("part", ["p1", "p2"], 1, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 position (absolute)
-KefRame	setPointMovement	func	("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 rotation (axis X/Y/Z · vector id · end angle)
-KefRame	setPointMovement	func	("part", ["p1", "p2"], 3, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 scale (absolute)
-KefRame	setPointMovement	func	("part", ["p1", "p2"], 4, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 pivot (centre of rotation inside the part)
-KefRame	playAnim	func	("obj", "anim")	playAnim("$0", "anim");	KefRame · plays an animation (does not wait)
-KefRame	stopAnim	func	("obj"(, "anim"))	stopAnim("$0");	KefRame · stops (all when anim is omitted)
-KefRame	setSpeed	func	(speed, "anim | part")	setSpeed(1, "$0");	KefRame · speed (anim · part id · negative = reverse)
-KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · same animation for another object (match part ids yourself)
-KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · stores the pose at that time
-KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · blends into the pose (over for ms)
-KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · that part ignores deformable wobble during the animation
-KefRame	setClearMotion	func	("anim")	setClearMotion("$0");	KefRame · (0.9.10) motion cleaning — smooths kinks at keys and jitter (start · end stay)
-KefRame	offClearMotion	func	("anim")	offClearMotion("$0");	KefRame · motion cleaning off
-KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · bone between two pivots (1 rigid · 0 none)
-KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · vector (rotation axis)
-KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · vector from two points
-KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · the part's up · front · right vector
-KefRame	outVector	func	("vid")	outVector("$0");	KefRame · removes a vector
-KefRame	event	func	("obj") → string	event("$0")	KefRame · one passed point · keyframe id ("" when none)
+@lib	optix	lib			
+python	exec	func	(string.code)	exec("$0");	python · run Python code (read variables with py.get)
+python	eval	func	(string.expr)	eval("$0")	python · value of a Python expression
+python	set	func	(string.name, any.value)	set("$0", 0);	python · set a Python variable
+python	get	func	(string.name)	get("$0")	python · value of a Python variable
+KefRame	setKeyFrame	func	(string.id)	setKeyFrame("$0");	KefRame · turns a point into a keyframe
+KefRame	setObjKef	func	(list.k1, string.obj, string.route)	setObjKef(["$0"], "obj", "route");	KefRame · binds an object to a keyframe route (keeps its offset from the first keyframe)
+KefRame	outObjKef	func	(string.route)	outObjKef("$0");	KefRame · releases a route
+KefRame	setObjAnchored	func	(string.id)	setObjAnchored("$0");	KefRame · anchors — physics neither moves nor affects it
+KefRame	outObjAnchored	func	(string.id)	outObjAnchored("$0");	KefRame · releases the anchor
+KefRame	setMiddlePoint	func	(list.aB, [float.posX, float.posY, float.posZ], string.id)	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · inserts a keyframe between two keyframes
+KefRame	setCurve	func	(list.aBC, float.n)	setCurve(["$0", "b", "c"], 1);	KefRame · curve through three keyframes (1 circle · 2+ degree n · −1 rational · decimal irrational)
+KefRame	telePortObj	func	(string.obj, string.kf)	telePortObj("$0", "kf");	KefRame · jumps to that keyframe
+KefRame	moveasKef	func	(string.obj, string.route, float.speed, int.easeDest)	moveasKef("$0", "route", 2, 0);	KefRame · moves along the route (tangent speed · ease 0 ~ 6)
+KefRame	setAnim	func	(string.obj, string.anim)	setAnim("$0", "anim");	KefRame · an animation received by the object
+KefRame	setPoint	func	(string.point, string.anim, int.ms)	setPoint("$0", "anim", 0);	KefRame · a time point of the animation (ms)
+KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 position (absolute)
+KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 rotation (axis X/Y/Z · vector id · end angle)
+KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 scale (absolute)
+KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 pivot (centre of rotation inside the part)
+KefRame	playAnim	func	(string.obj, string.anim)	playAnim("$0", "anim");	KefRame · plays an animation (does not wait)
+KefRame	stopAnim	func	(string.objAnim)	stopAnim("$0");	KefRame · stops (all when anim is omitted)
+KefRame	setSpeed	func	(float.speed, string.animPart)	setSpeed(1, "$0");	KefRame · speed (anim · part id · negative = reverse)
+KefRame	copyAnimTo	func	(string.anim, string.obj)	copyAnimTo("$0", "obj");	KefRame · same animation for another object (match part ids yourself)
+KefRame	setPose	func	(string.obj, string.anim, int.ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · stores the pose at that time
+KefRame	loadPose	func	(string.obj, string.pose) for ms	loadPose("$0", "pose") for 300;	KefRame · blends into the pose (over for ms)
+KefRame	setAnimAnchor	func	(string.obj, string.anim, string.part)	setAnimAnchor("$0", "anim", "part");	KefRame · that part ignores deformable wobble during the animation
+KefRame	setClearMotion	func	(string.anim)	setClearMotion("$0");	KefRame · (0.9.10) motion cleaning — smooths kinks at keys and jitter (start · end stay)
+KefRame	offClearMotion	func	(string.anim)	offClearMotion("$0");	KefRame · motion cleaning off
+KefRame	setBone	func	(string.parent, string.child[, float.strength])	setBone("$0", "child", 1);	KefRame · bone between two pivots (1 rigid · 0 none)
+KefRame	setVector	func	([float.posX, float.posY, float.posZ], string.vid)	setVector([0, 1, 0], "$0");	KefRame · vector (rotation axis)
+KefRame	setVectorBy	func	(list.p1P2, string.vid)	setVectorBy(["$0", "p2"], "vid");	KefRame · vector from two points
+KefRame	setVectorOf	func	(string.part, string.upFrontRight, string.vid)	setVectorOf("$0", "up", "vid");	KefRame · the part's up · front · right vector
+KefRame	outVector	func	(string.vid)	outVector("$0");	KefRame · removes a vector
+KefRame	event	func	(string.obj) → string	event("$0")	KefRame · one passed point · keyframe id ("" when none)
 KefRame	vec	var	float	vec.$0.X	KefRame · a component X · Y · Z of the vector (read-only)
-DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D point (invisible) (KefRame)
-PageJaw	addTitle	builtin	("id", "제목")	addTitle("$0", "");	PageJaw · big heading block
-PageJaw	addText	builtin	("id", "글")	addText("$0", "");	PageJaw · paragraph block
-PageJaw	addImage	builtin	("id", "그림.png", 너비)	addImage("$0", ".png", 0);	PageJaw · image block (width px · 0 = original)
-PageJaw	addLink	builtin	("id", "글", "주소")	addLink("$0", "", "https://");	PageJaw · link block (opens the browser)
-PageJaw	addButton	builtin	("id", "글")	addButton("$0", "");	PageJaw · button block (check with pj.isClicked)
-PageJaw	addSpace	builtin	(높이)	addSpace($0);	PageJaw · empty space (px)
-PageJaw	addCanvas	builtin	("id", [너비, 높이])	addCanvas("$0", [480, 270]);	PageJaw · game screen slot (one per page)
-PageJaw	setText	builtin	("id", "글")	setText("$0", "");	PageJaw · changes a block's text
-PageJaw	setColor	builtin	("id", "#색")	setColor("$0", "#");	PageJaw · text colour (button background)
-PageJaw	removeItem	builtin	("id")	removeItem("$0");	PageJaw · removes a block
+KefRame	vec	var	float	vec.$0.X	KefRame · a component X · Y · Z of the vector (read-only)
+DisPlayer	setPoint	func	([float.posX, float.posY], string.id)	setPoint([0, 0], "$0");	DisPlayer · 2D point (invisible) (KefRame)
+PageJaw	addTitle	builtin	(string.id, string.title)	addTitle("$0", "");	PageJaw · big heading block
+PageJaw	addText	builtin	(string.id, string.text)	addText("$0", "");	PageJaw · paragraph block
+PageJaw	addImage	builtin	(string.id, string.image, int.width)	addImage("$0", ".png", 0);	PageJaw · image block (width px · 0 = original)
+PageJaw	addLink	builtin	(string.id, string.text, string.address)	addLink("$0", "", "https://");	PageJaw · link block (opens the browser)
+PageJaw	addButton	builtin	(string.id, string.text)	addButton("$0", "");	PageJaw · button block (check with pj.isClicked)
+PageJaw	addSpace	builtin	(int.height)	addSpace($0);	PageJaw · empty space (px)
+PageJaw	addCanvas	builtin	(string.id, [float.width, float.height])	addCanvas("$0", [480, 270]);	PageJaw · game screen slot (one per page)
+PageJaw	setText	builtin	(string.id, string.text)	setText("$0", "");	PageJaw · changes a block's text
+PageJaw	setColor	builtin	(string.id, color.color)	setColor("$0", "#");	PageJaw · text colour (button background)
+PageJaw	removeItem	builtin	(string.id)	removeItem("$0");	PageJaw · removes a block
 PageJaw	clearPage	builtin	()	clearPage();	PageJaw · removes everything
-PageJaw	setPageTitle	builtin	("탭 제목")	setPageTitle("$0");	PageJaw · window · tab title
-PageJaw	setPageColor	builtin	("#배경", "#글자")	setPageColor("$0", "#");	PageJaw · page background · text colour
-PageJaw	scrollTo	builtin	("id")	scrollTo("$0");	PageJaw · scrolls to the block
-PageJaw	isClicked	func	("id") → bit	isClicked("$0")	PageJaw · 1 if the button was clicked
+PageJaw	setPageTitle	builtin	(string.tabTitle)	setPageTitle("$0");	PageJaw · window · tab title
+PageJaw	setPageColor	builtin	(color.background, color.text)	setPageColor("$0", "#");	PageJaw · page background · text colour
+PageJaw	scrollTo	builtin	(string.id)	scrollTo("$0");	PageJaw · scrolls to the block
+PageJaw	isClicked	func	(string.id) → bit	isClicked("$0")	PageJaw · 1 if the button was clicked
+PageJaw	viewingX	var	float	viewingX	PageJaw · view position X (one screen = 1)
 PageJaw	viewingX	var	float	viewingX	PageJaw · view position X (one screen = 1)
 PageJaw	viewingY	var	float	viewingY	PageJaw · view position Y (one screen = 1)
+PageJaw	viewingY	var	float	viewingY	PageJaw · view position Y (one screen = 1)
+PageJaw	pcdX	var	int	pcdX	PageJaw · page coordinate X (px)
 PageJaw	pcdX	var	int	pcdX	PageJaw · page coordinate X (px)
 PageJaw	pcdY	var	int	pcdY	PageJaw · page coordinate Y (px)
-Terra	setTerrain	builtin	([x, y, z], [w, h, d], "id", "height.png")	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · terrain from a heightmap (center · size)
-Terra	setTerrainNoise	builtin	([x, y, z], [w, h, d], "id", [nx, nz], seed, rough)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · noise-hill terrain (cells · seed · roughness 0 – 1)
-Terra	setTerrainFlat	builtin	([x, y, z], [w, h, d], "id", [nx, nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · flat terrain (cells)
-Terra	setTerrainLimit	builtin	(n)	setTerrainLimit(1025);	Terra · terrain limit (vertices per side 17 – 4097 · default 1025)
-Terra	raise	builtin	("id", [x, z], r, amount)	raise("$0", [0, 0], 5, 1);	Terra · raise inside the radius (negative = lower)
-Terra	flatten	builtin	("id", [x, z], r, y)	flatten("$0", [0, 0], 5, 0);	Terra · flatten toward world height y
-Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra · average with neighbors (strength 0 – 1)
-Terra	setHeight	builtin	("id", [x, z], y)	setHeight("$0", [0, 0], 0);	Terra · height of the nearest vertex
-Terra	addLayer	builtin	("id", n, "image.png", tile)	addLayer("$0", 1, ".png", 4);	Terra · texture layer (1 – 8 · tile = world units)
-Terra	setLayerRule	builtin	("id", n, [y0, y1], [s0, s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · cover by height · slope (degrees) rule
-Terra	setSplatMap	builtin	("id", "splat.png")	setSplatMap("$0", ".png");	Terra · splat image (R G B A = layers 1 – 4)
-Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra · paint a layer (strength 0 – 1)
-Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · color when there are no layers
-Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · ground height there (world y)
-Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · slope there (degrees)
-Terra	addScatter	builtin	("id", "kind", model, n, seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · scatter plants (built-in pine · oak · bush · rock · model id · file)
-Terra	setScatterRule	builtin	("id", "kind", [y0, y1], [s0, s1], [k0, k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · planting rule (height · slope · scale) → replants
-Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "tree", 1);	Terra · collider of planted items (0 none · 1 simplified · 2 lightly simplified · 3 realistic · 4 hyper-realistic)
-Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · plant one more there
-Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · remove every item of that kind
-Terra	clearArea	builtin	("id", [x, z], r)	clearArea("$0", [0, 0], 10);	Terra · clearing (no trees · grass)
-Terra	polyBrush	builtin	("id", "obj", "seat", [w, v], soft, "smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · shape terrain with an object (cut · fill · seat · stamp · set)
-Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · grass (layer · image "" = built-in · density · height)
-Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · grass wind (direction · strength 0 – 1)
-Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · dense-grass distance (sparser, wider clumps further out)
-Terra	setGrassColor	builtin	("id", layer, color)	setGrassColor("$0", 1, "#8fbf5a");	Terra · grass colour of a layer
-Terra	setGrassHeight	builtin	("id", layer, [h0, h1])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · grass height of a layer (world units)
-Terra	tintGrass	builtin	("id", [x, z], r, color, k)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · grass colour at a spot
-Terra	scaleGrass	builtin	("id", [x, z], r, scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · grass height scale at a spot
-Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · number planted
-Terra	addCave	builtin	("terrain", "id", cell)	addCave("", "$0", 0.5);	Terra · cave (inside a terrain · "" = rock world)
-Terra	addRockCave	builtin	("id", [x, y, z], [w, h, d], cell)	addRockCave("$0", [0, 0, 0], [40, 20, 40], 0.5);	Terra · rock-block cave (rock only inside the box)
-Terra	caveTunnel	builtin	("id", [[x, y, z], …], r, rough)	caveTunnel("$0", [[0, 0, 0], [10, -2, 0]], 1.5, 0.4);	Terra · tunnel through points
-Terra	caveRoom	builtin	("id", [x, y, z], [rx, ry, rz], rough)	caveRoom("$0", [0, 0, 0], [6, 3, 6], 0.4);	Terra · room with a flat floor
-Terra	cavePiece	builtin	("id", "kind", [x, y, z], [w, h, d], rotY)	cavePiece("$0", "hall", [0, 0, 0], [4, 3, 12], 0);	Terra · cave piece (room hall tunnel shaft ramp dome box pillar)
-Terra	caveCarve	builtin	("id", "obj", "cut", soft)	caveCarve("$0", "obj", "cut", 0.5);	Terra · carve / fill in an object's shape
-Terra	caveSystem	builtin	("id", [x, y, z], [w, h, d], seed, [rooms, branches], [rmin, rmax])	caveSystem("$0", [0, 0, 0], [90, 24, 90], 1, [8, 10], [1.6, 2.8]);	Terra · giant cave system (caverns + winding tunnels)
-Terra	caveSpikes	builtin	("id", seed, count, [min, max])	caveSpikes("$0", 1, 100, [0.8, 3]);	Terra · stalactites · stalagmites
-Terra	setCaveTexture	builtin	("id", "wall", "img.png", rep)	setCaveTexture("$0", "wall", "terra/rock.png", 4);	Terra · cave surface texture (wall floor ceiling)
-Terra	saveCave	builtin	("id", "file.cave", [lo], [hi])	saveCave("$0", "terrain/$0.cave", [-50, -50, -50], [50, 50, 50]);	Terra · save a box region
-Terra	dropCave	builtin	("id", [lo], [hi])	dropCave("$0", [-50, -50, -50], [50, 50, 50]);	Terra · unload a box region
-Terra	loadCave	builtin	("id", "file.cave")	loadCave("$0", "terrain/$0.cave");	Terra · load a saved cave
-Terra	caveAt	func	("id", [x, y, z]) → int	caveAt("$0", [0, 0, 0])	Terra · 1 when that point is carved air
-optix	setLight	builtin	([x, y, z], strength, color[, dir|"id", angle])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · light (point · direction + angle = spot)
+PageJaw	pcdY	var	int	pcdY	PageJaw · page coordinate Y (px)
+Terra	setTerrain	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, string.height)	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · terrain from a heightmap (center · size)
+Terra	setTerrainNoise	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz], int.seed, float.roughness)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · noise-hill terrain (cells · seed · roughness 0 – 1)
+Terra	setTerrainFlat	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · flat terrain (cells)
+Terra	setTerrainLimit	builtin	(int.n)	setTerrainLimit(1025);	Terra · terrain limit (vertices per side 17 – 4097 · default 1025)
+Terra	setSquareMode	builtin	(bit.on)	setSquareMode(1);	Terra · layer borders per cell (square tiles · default 0)
+Terra	raise	builtin	(string.id, [float.posX, float.posZ], float.radius, float.amount)	raise("$0", [0, 0], 5, 1);	Terra · raise inside the radius (negative = lower)
+Terra	flatten	builtin	(string.id, [float.posX, float.posZ], float.radius, float.y)	flatten("$0", [0, 0], 5, 0);	Terra · flatten toward world height y
+Terra	smooth	builtin	(string.id, [float.posX, float.posZ], float.radius, float.amount)	smooth("$0", [0, 0], 5, 0.5);	Terra · average with neighbors (strength 0 – 1)
+Terra	setHeight	builtin	(string.id, [float.posX, float.posZ], float.y)	setHeight("$0", [0, 0], 0);	Terra · height of the nearest vertex
+Terra	addLayer	builtin	(string.id, int.n, string.image, float.tile)	addLayer("$0", 1, ".png", 4);	Terra · texture layer (1 – 8 · tile = world units)
+Terra	setLayerRule	builtin	(string.id, int.n, [float.y0, float.y1], [float.s0, float.s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · cover by height · slope (degrees) rule
+Terra	setCliffTexture	builtin	(string.id, string.image, float.slope)	setCliffTexture("$0", "terra/rock.png", 40);	Terra · covers steep places (cliffs · walls) with an image
+Terra	setSplatMap	builtin	(string.id, string.splat)	setSplatMap("$0", ".png");	Terra · splat image (R G B A = layers 1 – 4)
+Terra	paint	builtin	(string.id, int.n, [float.posX, float.posZ], float.radius, float.amount)	paint("$0", 1, [0, 0], 5, 1);	Terra · paint a layer (strength 0 – 1)
+Terra	setTerrainColor	builtin	(string.id, color.rrggbb)	setTerrainColor("$0", "#7a6a50");	Terra · color when there are no layers
+Terra	heightAt	func	(string.id, [float.posX, float.posZ]) → float	heightAt("$0", [0, 0])	Terra · ground height there (world y)
+Terra	slopeAt	func	(string.id, [float.posX, float.posZ]) → float	slopeAt("$0", [0, 0])	Terra · slope there (degrees)
+Terra	addScatter	builtin	(string.id, string.kind, string.model, int.n, int.seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · scatter plants (built-in pine · oak · bush · rock · model id · file)
+Terra	setPoliageMipmap	builtin	(string.kind, int.level, string.image)	setPoliageMipmap("$0", 3, "far.png");	Terra · user image for far mipmap levels (setPMM)
+Terra	setScatterRule	builtin	(string.id, string.kind, [float.y0, float.y1], [float.s0, float.s1], [float.k0, float.k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · planting rule (height · slope · scale) → replants
+Terra	setScatterCollider	builtin	(string.id, string.kind, int.n)	setScatterCollider("$0", "tree", 1);	Terra · collider of planted items (0 none · 1 simplified · 2 lightly simplified · 3 realistic · 4 hyper-realistic)
+Terra	plant	builtin	(string.id, string.kind, [float.posX, float.posZ])	plant("$0", "tree", [0, 0]);	Terra · plant one more there
+Terra	clearScatter	builtin	(string.id, string.kind)	clearScatter("$0", "tree");	Terra · remove every item of that kind
+Terra	clearArea	builtin	(string.id, [float.posX, float.posZ], float.radius)	clearArea("$0", [0, 0], 10);	Terra · clearing (no trees · grass)
+Terra	setSun	builtin	(float.angle, float.radius, float.strength, string.texture)	setSun(60, 2, 1, "");	Terra · sun (angle · radius · strength · image)
+Terra	setMoon	builtin	(float.angle, float.radius, float.strength, string.texture)	setMoon(250, 1.5, 0.3, "");	Terra · moon (angle · radius · strength · image)
+Terra	polyBrush	builtin	(string.id, string.text, string.seat, [float.width, float.v], float.soft, string.smooth)	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · shape terrain with an object (cut · fill · seat · stamp · set)
+Terra	addGrass	builtin	(string.id, int.layer, string.image, float.density, [float.h0, float.h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · grass (layer · image "" = built-in · density · height)
+Terra	setGrassWind	builtin	(string.id, [float.dx, float.dz], float.amount)	setGrassWind("$0", [1, 0], 0.3);	Terra · grass wind (direction · strength 0 – 1)
+Terra	setGrassRange	builtin	(string.id, float.distance)	setGrassRange("$0", 60);	Terra · dense-grass distance (sparser, wider clumps further out)
+Terra	setGrassColor	builtin	(string.id, int.layer, color.color)	setGrassColor("$0", 1, "#8fbf5a");	Terra · grass colour of a layer
+Terra	setGrassHeight	builtin	(string.id, int.layer, [float.h0, float.h1])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · grass height of a layer (world units)
+Terra	tintGrass	builtin	(string.id, [float.posX, float.posZ], float.radius, color.color, float.amount)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · grass colour at a spot
+Terra	scaleGrass	builtin	(string.id, [float.posX, float.posZ], float.radius, float.scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · grass height scale at a spot
+Terra	scatterCount	func	(string.id, string.kind) → int	scatterCount("$0", "tree")	Terra · number planted
+Terra	addCave	builtin	(string.terrain, string.id, float.cell)	addCave("", "$0", 0.5);	Terra · cave (inside a terrain · "" = rock world)
+Terra	addRockCave	builtin	(string.id, [float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], float.cell)	addRockCave("$0", [0, 0, 0], [40, 20, 40], 0.5);	Terra · rock-block cave (rock only inside the box)
+Terra	caveTunnel	builtin	(string.id, [[float.x, float.y, float.z], …], float.radius, float.roughness)	caveTunnel("$0", [[0, 0, 0], [10, -2, 0]], 1.5, 0.4);	Terra · tunnel through points
+Terra	caveRoom	builtin	(string.id, [float.posX, float.posY, float.posZ], [float.rx, float.ry, float.rz], float.roughness)	caveRoom("$0", [0, 0, 0], [6, 3, 6], 0.4);	Terra · room with a flat floor
+Terra	cavePiece	builtin	(string.id, string.kind, [float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], float.rotY)	cavePiece("$0", "hall", [0, 0, 0], [4, 3, 12], 0);	Terra · cave piece (room hall tunnel shaft ramp dome box pillar)
+Terra	caveCarve	builtin	(string.id, string.obj, string.cut, float.soft)	caveCarve("$0", "obj", "cut", 0.5);	Terra · carve / fill in an object's shape
+Terra	caveSystem	builtin	(string.id, [float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], int.seed, [float.rooms, float.branches], [float.rmin, float.rmax])	caveSystem("$0", [0, 0, 0], [90, 24, 90], 1, [8, 10], [1.6, 2.8]);	Terra · giant cave system (caverns + winding tunnels)
+Terra	caveSpikes	builtin	(string.id, int.seed, int.count, [float.min, float.max])	caveSpikes("$0", 1, 100, [0.8, 3]);	Terra · stalactites · stalagmites
+Terra	setCaveTexture	builtin	(string.id, string.wall, string.image, float.repeat)	setCaveTexture("$0", "wall", "terra/rock.png", 4);	Terra · cave surface texture (wall floor ceiling)
+Terra	saveCave	builtin	(string.id, string.file, [float.loX, float.loY, float.loZ], [float.hiX, float.hiY, float.hiZ])	saveCave("$0", "terrain/$0.cave", [-50, -50, -50], [50, 50, 50]);	Terra · save a box region
+Terra	dropCave	builtin	(string.id, [float.loX, float.loY, float.loZ], [float.hiX, float.hiY, float.hiZ])	dropCave("$0", [-50, -50, -50], [50, 50, 50]);	Terra · unload a box region
+Terra	loadCave	builtin	(string.id, string.fileCave)	loadCave("$0", "terrain/$0.cave");	Terra · load a saved cave
+Terra	caveAt	func	(string.id, [float.posX, float.posY, float.posZ]) → int	caveAt("$0", [0, 0, 0])	Terra · 1 when that point is carved air
+optix	setLight	builtin	([float.posX, float.posY, float.posZ], float.strength, color.color[, [float.dirX, float.dirY, float.dirZ] or string.id, float.angle])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · light (point · direction + angle = spot)
 optix	clearLights	builtin	()	clearLights();	optix · remove all lights
-optix	setRayTrace	builtin	(bit)	setRayTrace(true);	optix · shadow rays on / off
-optix	setPixeLight	builtin	(bit)	setPixeLight(true);	optix · per-pixel light on / off
-optix	setRealTransp	builtin	("id", bit)	setRealTransp("id", true);	opx · realistic transparency (absorption · refraction · scattering) on / off
-optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · realistic transparency see-through rate (0 ~ 1)
-optix	setObjRefract	builtin	(string, float)	setObjRefract("id", 1.5);	opx · realistic transparency refractive index (1 ~ 3 · glass 1.5)
-optix	setRefraction	builtin	(bit, string)	setRefraction(false, "id");	opx · refraction on/off ("" = all)
-optix	setShader	builtin	(bit)	setShader(false);	opx · realistic light on / off (default 1)
+optix	setRayTrace	builtin	(bit.on)	setRayTrace(true);	optix · shadow rays on / off
+optix	setPixeLight	builtin	(bit.on)	setPixeLight(true);	optix · per-pixel light on / off
+optix	setRealTransp	builtin	(string.id, bit.on)	setRealTransp("id", true);	opx · realistic transparency (absorption · refraction · scattering) on / off
+optix	setRealTransRate	builtin	(float.rate)	setRealTransRate(0.3);	opx · realistic transparency see-through rate (0 ~ 1)
+optix	setObjRefract	builtin	(string.id, float.ior)	setObjRefract("id", 1.5);	opx · realistic transparency refractive index (1 ~ 3 · glass 1.5)
+optix	setRefraction	builtin	(bit.on, string.id)	setRefraction(false, "id");	opx · refraction on/off ("" = all)
+optix	setShader	builtin	(bit.on)	setShader(false);	opx · realistic light on / off (default 1)
+optix	setBloom	builtin	(bit.on)	setBloom(true);	opx · bloom (bright areas glow)
+optix	setAO	builtin	(bit.on)	setAO(true);	opx · ambient occlusion
+optix	setShadow	builtin	(bit.on)	setShadow(true);	opx · sun shadows
 optix	isShader	var	bit	isShader	opx · realistic light is on (bit)
-optix	setObjMetal	builtin	("id", rate, colour)	setObjMetal("id", 0.9, "#e8b860");	opx · metal (reflect rate · colour)
-optix	setSpark	builtin	([x,y,z], [dir], angle, colour, radius, strength, inMs, outMs)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · spark (glow + lights around)
-optix	setObjBlend	builtin	("id", bit)	setObjBlend("id", true);	opx · additive colour blending
-optix	setObjGlow	builtin	("id", strength, bit)	setObjGlow("id", 0.6, true);	opx · object as a light source (-1 ~ 0 = fluorescent)
+optix	isShader	var	bit	isShader	opx · realistic light is on (bit)
+optix	setObjMetal	builtin	(string.id, float.rate, color.color)	setObjMetal("id", 0.9, "#e8b860");	opx · metal (reflect rate · colour)
+optix	setSpark	builtin	([float.posX, float.posY, float.posZ][, [float.dirX, float.dirY, float.dirZ], float.angle], color.color, float.radius, float.strength, int.inMs, int.outMs)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · spark (glow + lights around)
+optix	setObjBlend	builtin	(string.id, bit.on)	setObjBlend("id", true);	opx · additive colour blending
+optix	setBlendMode	builtin	(int.mode[, string.id])	setBlendMode($0, "id");	opx · blend mode (0 ~ 7 · "" = all)
+optix	setObjGlow	builtin	(string.id, float.strength, bit.on)	setObjGlow("id", 0.6, true);	opx · object as a light source (-1 ~ 0 = fluorescent)
+

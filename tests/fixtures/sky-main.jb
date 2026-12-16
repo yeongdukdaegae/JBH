@@ -1,0 +1,31 @@
+// (0.10.2) 하늘 · 시간대 (tra.setSun / setMoon) + 빛 효과 켜기 (opx.setBloom · setAO · setShadow)
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+Use optix call opx;
+run {
+    oje.setDisplay();
+    oje.setupObject();
+    tra.setTerrainNoise([0, 0, 0], [80, 10, 80], "land", [64, 64], 4, 0.5);
+    oje.setCube([0, 8, 0], [2, 2, 2], "box", "#cc8844");
+    oje.setCamera([0, 15, -30], [0, 5, 0]);
+    tra.setSun(60, 2, 1, "");
+    tra.setMoon(250, 1.5, 0.3);
+    opx.setBloom(true);
+    opx.setAO(true);
+    opx.setShadow(true);
+    jaw.wait(500);
+    print("sky day");
+    tra.setSun(200, 2, 1);
+    jaw.wait(300);
+    print("sky night");
+    tra.setSun();
+    tra.setMoon();
+    opx.setBloom(false);
+    opx.setAO(false);
+    opx.setShadow(false);
+    jaw.wait(300);
+    print("sky ok");
+    jaw.terminate();
+}

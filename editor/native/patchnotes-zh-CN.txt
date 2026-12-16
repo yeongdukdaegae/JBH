@@ -1,5 +1,22 @@
 0.10.2
 新增
+· 近处地面绘制跳过未使用的层 · 软件绘制的三角形填充和内置地形贴图生成更快
+- HTML: opx.setAO 环境光遮蔽 (WebGL2) · tra.setSquareMode(bit) (setSqM) 地形图层边界按格子变成方形瓷砖
+- Terra 近处地面更清晰：内置地形纹理（terra/grass · dirt · rock 等 8 种）改为 1024px · EXE(GL) · HTML(WebGL) 中距相机 80m 内的地面直接绘制原图层纹理细节（绘制的道路 · 悬崖 · 草色保持不变）
+- 列表延迟复制: 赋值 · 传参 · 字段 · 返回时不再立即复制列表，而是共享，只在修改时复制 (大列表更快 · 结果与以前相同 · JDH_NOCOW=1 = 旧方式)
+- jdh build exe: 双击打开窗口游戏 EXE 时不再同时出现黑色控制台窗口 (从控制台运行仍有输出 · --console 照旧)
+- HTML: opx.setShadow 太阳阴影 (WebGL2) · tra.setPoliageMipmap 用户 mipmap
+- Lite: SteamFunk 2D 区域风 (setWind 6 个参数) · 语言修正 ([a and b] · 值中的 not · 浮点位置的整数除法 · returnVal();) 也加入 Lite
+- 悬崖纹理 (Terra): tra.setCliffTexture("id", "图片", 坡度) — 比该坡度更陡的地方用从侧面投影的图片覆盖 (不会拉伸)
+- 远距离 mipmap (Terra): tra.setPoliageMipmap("种类", 级别, "图片") · 简写 setPMM — 散布的草 · 树纹理从该 mipmap 级别起改用自定义图片 (GPU · 软件渲染 · 远处图片树)
+- 自制模型 (模型文件 · setMesh 等模板模型) 散布后也像内置树一样使用图片树 · 级别混合 · GPU 批量绘制 · setMesh 模型也可作为散布模板
+- 语言: 一个 [ ] 内可混用 and · or · not ([a and b]) · not 可用于值计算 · 浮点位置 (float 变量 · 参数) 的整数除法得到小数 (64 / 128 = 0.5) · returnVal(); 可提前结束无返回值的函数 · setObjAlpha 接受 0 ~ 1 小数 (整数仍为 0 ~ 255) · 可读取带 BOM 的 UTF-8 project.jbs
+- 修复: 区块很多的大地形 (山示例等) 中近处地面纹理一直模糊 (32 px) — 烘焙好的图片在使用前被挤出烘焙队列并反复重新烘焙
+- 简写: 10 个字母以上的命令也可写成第一个单词 (set · get · is · add …) + 其余首字母 — oje.setOC = setObjColor · opx.setBM = setBlendMode · 长名称照常可用 (EXE · HTML · Lite)
+- 色彩校正（DisPlayer · obJector）：setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#颜色, 强度) · setVignette(强度, 起点) · resetColor — dis. 作用于 2D 画面，oje. 作用于 3D 画面（GPU · HTML · 默认绘制）
+- 混合方式（optix）：opx.setBlendMode(n, "id") — 0 普通 · 1 相加 · 2 相乘 · 3 滤色 · 4 叠加 · 5 相减 · 6 仅颜色 · 7 仅亮度 · id 为空则全部
+- 光效（optix）：opx.setBloom(bit) 泛光 · opx.setAO(bit) 环境光遮蔽 · opx.setShadow(bit) 太阳阴影贴图（GPU 绘制 · 泛光在 HTML 中也有）
+- 天空 · 时间段（Terra）：tra.setSun(角度, 半径, 强度, "图片") · tra.setMoon(…) — 天空颜色 · 晚霞 · 夜晚星星 · 来自太阳/月亮的光 · 雾色随角度变化 · 不带参数调用即去掉
 - Recorder（Emulator 子插件 · 官方）：工具栏 ⏺ → 选择宏 · 分辨率 · 画质 · fps · 保存位置后「● 录制」— 不在屏幕上显示，按游戏时钟逐帧精确录制 · 直到「■ 停止」· Windows = MP4 (H.264) · Linux = AVI (MJPEG) · 无声音 · 设置保存在 项目/emulator/recorder.json
 - 插件菜单（Recorder · Emulator 存档点 · 速度 · 场景等）也使用与 Dev. 菜单相同的深色主题 · 勾选显示为强调色 ✓ · 子菜单在已打开菜单旁展开（插件 uMenu：行首 Tab）· 打开时当前值（Emulator 为最后保存 · 读取的存档点）所在行已选中
 - 运行器：--record 文件 [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max]（jdh run 也原样传递）
@@ -82,9 +99,16 @@
 · run 最上方的 var private func … — 只有该 run 使用的函数
 · opx.setPixeLight(true) — 按像素计算太阳和 optix 光 (GPU 绘制 · EXE · HTML): 大地面中间的光斑 · 锥形边缘清晰 · 有光时仍保持 GPU 常驻绘制 (最近的 16 个光) · 开启阴影光线时这些光按顶点
 改进
+- 重叠玻璃的双层折射在无 GPU 的基本绘制中也可用 (EXE)
+- opx.setShadow:无 GPU 的基本绘制也会产生太阳阴影 (EXE)
+- opx.setShadow：屏幕外的物体和每帧重绘的物体（setBlob · 软体 · 液体等）也会投下阴影（EXE）
+- 自动补全的参数提示改为以 类型.名称 (float.posX · int.type …) 开头
+- 改进：近处地面绘制跳过未使用的层，软件绘制的三角形填充和内置地形贴图生成更快。
 · Fluwery: 高度场方式 = 浅水方程 (SWE · 水真正流动扩散 · 波速随深度) · 粒子方式 = 涡量约束 (Macklin & Müller PBF) · 落水动量产生波纹 · 水流粗细均匀 · 真实洗手池尺寸示例 (setSpacing 可到 0.01)
 · Styler: 右键节点时其他节点透明度 0.9 · 鼠标悬停不高亮 · 该节点的箭头用强调色加粗显示在其他节点之上
 修复
+- Lite：因 moveEase 缺少说明导致 dis. 自动补全停止的问题已修复
+- 地形纹理模糊糊成一片的问题：按帧时间上传更多大块地形图 · 模糊的块优先 · 提高烘焙分辨率 · 关闭故意多模糊一级的处理
 - jdh build exe: 删除 Windows EXE 旁边残留的 assets.lib (链接器副产物 · 运行不需要)
 - optix: 透过玻璃追踪光线时把从物体后面穿过的光当作击中物体 — 球等物体的像沿折射光方向向后拉长 (深度缓冲没有厚度 · 现在只把表面紧后方算作击中, 更靠后的光继续追踪 · EXE · HTML · 软件绘制)
 - jdh build html: 运行器源码改变后仍复用之前编译的游戏引擎的问题 (只比较了版本号和库)

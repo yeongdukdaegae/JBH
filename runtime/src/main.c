@@ -242,6 +242,7 @@ static void readJbs(const char *pickMain) {
     const char *src = proj_text(jbs);
     int ver = -1, ln = 0;
     const char *p = src;
+    if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;   /* (0.10.2) BOM 있는 UTF-8 (메모장 · PowerShell 이 붙임) */
     while (*p) {
         const char *e = strchr(p, '\n'); if (!e) e = p + strlen(p);
         ln++;
@@ -362,6 +363,11 @@ __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #endif
 int main(int argc, char **argv) {
+#if defined(_WIN32) && defined(JB_HIDECON)
+    {   /* (0.10.2) 창 게임 EXE: 탐색기에서 더블클릭해 콘솔이 이 EXE 혼자의 것이면 닫음 (cmd · PowerShell · Dev. 에서 부르면 그대로 — 출력이 그 창 · 파이프로 감) */
+        DWORD pl[2]; if (!getenv("JDH_KEEPCON") && GetConsoleWindow() && GetConsoleProcessList(pl, 2) == 1) FreeConsole();
+    }
+#endif
     {   /* 실행 파일이 있는 폴더 (기본 글꼴 찾기) */
 #ifndef _WIN32
         char buf[PATH_MAX]; ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);

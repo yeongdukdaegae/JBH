@@ -1,5 +1,5 @@
 /* (0.10.1) Terra 내장 에셋 — "terra/<이름>.png" 을 프로젝트 파일처럼 씀 (프로젝트에 같은 이름의 파일이 있으면 그것이 먼저)
- *   지형: grass · dirt · mud · sand · rock · snow · gravel · forest (낙엽 덮인 숲 바닥)  — 256 × 256 · 이음매 없음
+ *   지형: grass · dirt · mud · sand · rock · snow · gravel · forest (낙엽 덮인 숲 바닥)  — 1024 × 1024 (0.10.2 · 가까이서 흐리지 않게) · 이음매 없음 · 나머지 256
  *   나무: bark · birchbark (줄기 · 가로로 이음매 없음) · leaves · birchleaves · needles (잎 묶음 · 투명 바탕)
  *   풀: blade (풀잎 묶음 · 투명 바탕)
  * 그림은 처음 찾을 때 만들어 PNG 로 메모리에 둠 (파일 없음 · EXE · HTML 같음) */
@@ -11,7 +11,7 @@
 extern unsigned char *stbi_write_png_to_mem(const unsigned char *pixels, int stride_bytes, int x, int y, int n, int *out_len);
 void proj_put(const char *path, const unsigned char *data, size_t len);
 
-#define N 256
+static int N = 256; static double SC = 1;   /* (0.10.2) 그림 크기 · SC = N / 256 (크기 · 개수를 같은 모양으로 늘림) */
 typedef struct { float r, g, b; } C3;
 static unsigned hsh(unsigned x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }
 static unsigned RS;
@@ -19,19 +19,23 @@ static double rnd(void) { RS ^= RS << 13; RS ^= RS >> 17; RS ^= RS << 5; return 
 
 /* 이음매 없는 값 잡음 (0 ~ 1) · f0 = 처음 격자 수 · oct 겹 */
 static void vnoise(float *out, unsigned seed, int f0, int oct, double pers) {
-    memset(out, 0, sizeof(float) * N * N); double amp = 1, tot = 0;
+    memset(out, 0, sizeof(float) * N * N); double amp = 1, tot = 0; oct += (int)(log2(SC) + 0.5);   /* 큰 그림은 잔 겹을 더 (같은 무늬 + 고운 결) */
     for (int o = 0; o < oct; o++) {
         int f = f0 << o; if (f > N) break; double k = (double)N / f;
+        /* (0.10.2) 격자 값 · 칸 안 위치를 먼저 (1024 그림에서 해시를 화소마다 부르지 않음 · 결과 같음) */
+        double *Gt = malloc(sizeof(double) * f * f), *TX = malloc(sizeof(double) * N); int *X0 = malloc(sizeof(int) * N);
+        for (int j = 0; j < f; j++) for (int i = 0; i < f; i++) Gt[j * f + i] = (hsh(seed * 7919u + (unsigned)o * 104729u + (unsigned)j * 4099u + (unsigned)i) & 0xffff) / 65535.0;
+        for (int x = 0; x < N; x++) { double cx = x / k; X0[x] = (int)cx % f; double tx = cx - floor(cx); TX[x] = tx * tx * (3 - 2 * tx); }
         for (int y = 0; y < N; y++) {
             double cy = y / k; int y0 = (int)cy % f, y1 = (y0 + 1) % f; double ty = cy - floor(cy); ty = ty * ty * (3 - 2 * ty);
+            const double *r0 = Gt + y0 * f, *r1 = Gt + y1 * f; float *ow = out + (size_t)y * N;
             for (int x = 0; x < N; x++) {
-                double cx = x / k; int x0 = (int)cx % f, x1 = (x0 + 1) % f; double tx = cx - floor(cx); tx = tx * tx * (3 - 2 * tx);
-                #define G(i, j) ((hsh(seed * 7919u + (unsigned)o * 104729u + (unsigned)(j) * 4099u + (unsigned)(i)) & 0xffff) / 65535.0)
-                double a = G(x0, y0) + (G(x1, y0) - G(x0, y0)) * tx, b = G(x0, y1) + (G(x1, y1) - G(x0, y1)) * tx;
-                #undef G
-                out[y * N + x] += (float)(amp * (a + (b - a) * ty));
+                int x0 = X0[x], x1 = x0 + 1 == f ? 0 : x0 + 1; double tx = TX[x];
+                double a = r0[x0] + (r0[x1] - r0[x0]) * tx, b = r1[x0] + (r1[x1] - r1[x0]) * tx;
+                ow[x] += (float)(amp * (a + (b - a) * ty));
             }
         }
+        free(Gt); free(TX); free(X0);
         tot += amp; amp *= pers;
     }
     float lo = 1e9f, hi = -1e9f; for (int i = 0; i < N * N; i++) { out[i] /= (float)tot; if (out[i] < lo) lo = out[i]; if (out[i] > hi) hi = out[i]; }
@@ -45,31 +49,58 @@ static C3 mul(C3 a, double k) { C3 c = {(float)(a.r * k), (float)(a.g * k), (flo
 static float *IMG;   /* N × N × 4 */
 static int WRAPX = 1, WRAPY = 1;
 static void put(int x, int y, C3 c, double a) {
-    if (WRAPX) x = ((x % N) + N) % N; else if (x < 0 || x >= N) return;
-    if (WRAPY) y = ((y % N) + N) % N; else if (y < 0 || y >= N) return;
-    if (a <= 0) return; if (a > 1) a = 1; float *p = IMG + ((size_t)y * N + x) * 4;
+    if (a <= 0) return;   /* (0.10.2) 먼저 거름 · 범위 안이면 나머지 연산 없음 (결과 같음) */
+    if ((unsigned)x >= (unsigned)N) { if (WRAPX) x = ((x % N) + N) % N; else return; }
+    if ((unsigned)y >= (unsigned)N) { if (WRAPY) y = ((y % N) + N) % N; else return; }
+    if (a > 1) a = 1; float *p = IMG + ((size_t)y * N + x) * 4;
     p[0] += (float)((c.r - p[0]) * a); p[1] += (float)((c.g - p[1]) * a); p[2] += (float)((c.b - p[2]) * a); p[3] = (float)(p[3] + (1 - p[3]) * a);
 }
 static void fill(const float *n, C3 a, C3 b) { for (int i = 0; i < N * N; i++) { C3 c = mix(a, b, n[i]); IMG[i * 4] = c.r; IMG[i * 4 + 1] = c.g; IMG[i * 4 + 2] = c.b; IMG[i * 4 + 3] = 1; } }
+static int SPANOFF;   /* JDH_ASSETSPAN=0 = 예전 (상자 전체) */
 static void line(double x0, double y0, double x1, double y1, double w, C3 c, double a) {   /* 굵기 w · 끝이 둥근 선 (부드러운 가장자리) */
     double mnx = fmin(x0, x1) - w - 1, mxx = fmax(x0, x1) + w + 1, mny = fmin(y0, y1) - w - 1, mxy = fmax(y0, y1) + w + 1, dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
-    for (int y = (int)floor(mny); y <= (int)ceil(mxy); y++) for (int x = (int)floor(mnx); x <= (int)ceil(mxx); x++) {
-        double px = x + 0.5 - x0, py = y + 0.5 - y0, t = L2 > 0 ? clamp01((px * dx + py * dy) / L2) : 0, ex = px - t * dx, ey = py - t * dy, d = sqrt(ex * ex + ey * ey) - w * 0.5;
+    double rq = w * 0.5 + 0.5, Lq = sqrt(L2);
+    for (int y = (int)floor(mny); y <= (int)ceil(mxy); y++) {
+        int xa = (int)floor(mnx), xb = (int)ceil(mxx);
+        if (!SPANOFF) {   /* (0.10.2) 이 줄에서 선 (둥근 끝 포함) 에 닿는 x 범위만 · 판정은 아래 그대로 (여유 1 칸) */
+            double py = y + 0.5 - y0, lo = 1e30, hi = -1e30, e;
+            if (fabs(py) < rq) { e = sqrt(rq * rq - py * py); lo = fmin(lo, -e); hi = fmax(hi, e); }
+            if (fabs(py - dy) < rq) { e = sqrt(rq * rq - (py - dy) * (py - dy)); lo = fmin(lo, dx - e); hi = fmax(hi, dx + e); }
+            if (L2 > 0) { double a0 = -1e30, a1 = 1e30, c, u0, u1;
+                /* t ∈ [0,1]: px·dx ∈ [−py·dy, L2 − py·dy] · 수직 거리: px·dy ∈ [py·dx − rq·L, py·dx + rq·L] */
+                #define IV(k, l0, l1) { c = (k); if (c != 0) { u0 = (l0) / c; u1 = (l1) / c; if (u0 > u1) { double t_ = u0; u0 = u1; u1 = t_; } a0 = fmax(a0, u0); a1 = fmin(a1, u1); } else if ((l0) > 0 || (l1) < 0) a1 = -1e30; }
+                IV(dx, -py * dy, L2 - py * dy) IV(dy, py * dx - rq * Lq, py * dx + rq * Lq)
+                #undef IV
+                if (a0 <= a1) { lo = fmin(lo, a0); hi = fmax(hi, a1); } }
+            if (lo > hi) continue;
+            int v0 = (int)floor(x0 + lo - 0.5) - 1, v1 = (int)ceil(x0 + hi - 0.5) + 1; if (v0 > xa) xa = v0; if (v1 < xb) xb = v1;
+        }
+        for (int x = xa; x <= xb; x++) {
+        double px = x + 0.5 - x0, py = y + 0.5 - y0, t = L2 > 0 ? clamp01((px * dx + py * dy) / L2) : 0, ex = px - t * dx, ey = py - t * dy, e2 = ex * ex + ey * ey, rr = w * 0.5 + 0.5; if (e2 >= rr * rr) continue; double d = sqrt(e2) - w * 0.5;
         put(x, y, c, a * clamp01(0.5 - d));
-    }
+    } }
 }
 static void ellipse(double cx, double cy, double rx, double ry, double ang, C3 c, double a) {
     double R = fmax(rx, ry) + 1, ca = cos(ang), sa = sin(ang);
-    for (int y = (int)floor(cy - R); y <= (int)ceil(cy + R); y++) for (int x = (int)floor(cx - R); x <= (int)ceil(cx + R); x++) {
-        double px = x + 0.5 - cx, py = y + 0.5 - cy, u = (px * ca + py * sa) / rx, v = (-px * sa + py * ca) / ry, d = (sqrt(u * u + v * v) - 1) * fmin(rx, ry);
+    double mr0 = fmin(rx, ry), lm = 1 + 0.5 / mr0, qa = ca * ca / (rx * rx) + sa * sa / (ry * ry), qb0 = 2 * ca * sa * (1 / (rx * rx) - 1 / (ry * ry)), qc0 = sa * sa / (rx * rx) + ca * ca / (ry * ry);
+    for (int y = (int)floor(cy - R); y <= (int)ceil(cy + R); y++) {
+        int xa = (int)floor(cx - R), xb = (int)ceil(cx + R);
+        if (!SPANOFF) {   /* (0.10.2) 이 줄이 타원과 겹치는 x 범위만 (이차식 근 · 여유 1 칸) */
+            double py = y + 0.5 - cy, qb = qb0 * py, qc = qc0 * py * py - lm * lm, D = qb * qb - 4 * qa * qc;
+            if (D < 0) continue;
+            double sD = sqrt(D), r0 = (-qb - sD) / (2 * qa), r1 = (-qb + sD) / (2 * qa);
+            int v0 = (int)floor(cx + r0 - 0.5) - 1, v1 = (int)ceil(cx + r1 - 0.5) + 1; if (v0 > xa) xa = v0; if (v1 < xb) xb = v1;
+        }
+        for (int x = xa; x <= xb; x++) {
+        double px = x + 0.5 - cx, py = y + 0.5 - cy, u = (px * ca + py * sa) / rx, v = (-px * sa + py * ca) / ry, u2 = u * u + v * v, mr = fmin(rx, ry), lim = 1 + 0.5 / mr; if (u2 >= lim * lim) continue; double d = (sqrt(u2) - 1) * mr;
         put(x, y, c, a * clamp01(0.5 - d));
-    }
+    } }
 }
 static void grain(unsigned seed, double amt) { RS = seed | 1; for (int i = 0; i < N * N; i++) { double k = 1 + amt * (rnd() - 0.5) * 2; for (int q = 0; q < 3; q++) IMG[i * 4 + q] *= (float)k; } }
 static void shade(const float *n, double lo, double hi) { for (int i = 0; i < N * N; i++) { double k = lo + (hi - lo) * n[i]; for (int q = 0; q < 3; q++) IMG[i * 4 + q] *= (float)k; } }
 static C3 rgb(int r, int g, int b) { C3 c = {r / 255.f, g / 255.f, b / 255.f}; return c; }
 
-static float A[N * N], B[N * N], Cn[N * N];
+static float *A, *B, *Cn;
 
 static void grass(void) {
     vnoise(A, 11, 2, 5, 0.5); vnoise(B, 12, 8, 4, 0.5);
@@ -77,21 +108,22 @@ static void grass(void) {
     fill(A, rgb(40, 66, 30), rgb(84, 112, 50));
     vnoise(Cn, 13, 4, 4, 0.5); for (int i = 0; i < N * N; i++) { double d = clamp01((Cn[i] - 0.62) * 4) * 0.5; C3 c = mix(rgb((int)(IMG[i*4]*255), (int)(IMG[i*4+1]*255), (int)(IMG[i*4+2]*255)), rgb(128, 128, 64), d); IMG[i*4] = c.r; IMG[i*4+1] = c.g; IMG[i*4+2] = c.b; }
     RS = 14;
-    for (int k = 0; k < 5200; k++) {
-        double x = rnd() * N, y = rnd() * N, L = 3 + rnd() * 7, a = -M_PI / 2 + (rnd() - 0.5) * 1.3, t = rnd();
+    for (int k = 0; k < (int)(5200 * SC * SC); k++) {
+        double x = rnd() * N, y = rnd() * N, L = (3 + rnd() * 7) * SC, a = -M_PI / 2 + (rnd() - 0.5) * 1.3, t = rnd();
         C3 c = rgb((int)(34 + 50 * t + rnd() * 30), (int)(60 + 70 * t), (int)(24 + 26 * t)); double al = (80 + rnd() * 100) / 255;
         if (rnd() < 0.08) { c = rgb(150, 146, 80); al = 0.6; }
         double x1 = x + cos(a) * L * 0.5, y1 = y + sin(a) * L * 0.5, x2 = x + cos(a + 0.25) * L, y2 = y + sin(a + 0.25) * L;
-        line(x, y, x1, y1, 1, c, al); line(x1, y1, x2, y2, 1, c, al);
+        line(x, y, x1, y1, SC, c, al); line(x1, y1, x2, y2, SC, c, al);
     }
     vnoise(A, 15, 32, 2, 0.5); shade(A, 0.9, 1.1);
 }
 static void pebbles(unsigned seed, int n, double r0, double r1, int v0, int v1, C3 tint) {
     RS = seed;
+    n = (int)(n * SC * SC); r0 *= SC; r1 *= SC;
     for (int k = 0; k < n; k++) {
         double x = rnd() * N, y = rnd() * N, w = r0 + rnd() * (r1 - r0), h = w * (0.55 + rnd() * 0.4), an = rnd() * M_PI, v = (v0 + rnd() * (v1 - v0)) / 255;
         C3 c = {(float)(v * tint.r), (float)(v * tint.g), (float)(v * tint.b)};
-        ellipse(x + 1, y + 1.5, w, h, an, rgb(25, 20, 15), 0.45);
+        ellipse(x + SC, y + 1.5 * SC, w, h, an, rgb(25, 20, 15), 0.45);
         ellipse(x, y, w, h, an, c, 1);
         ellipse(x - w * 0.25, y - h * 0.35, w * 0.45, h * 0.35, an, mul(c, 1.35), 0.45);
     }
@@ -106,7 +138,7 @@ static void dirt(void) {
     vnoise(A, 61, 4, 6, 0.55); fill(A, rgb(92, 70, 48), rgb(140, 110, 78));
     vnoise(B, 62, 16, 3, 0.5); shade(B, 0.85, 1.12);
     pebbles(63, 90, 1, 3.2, 90, 150, rgb(255, 240, 220));
-    RS = 64; for (int k = 0; k < 60; k++) { double x = rnd() * N, y = rnd() * N, a = rnd() * M_PI * 2, L = 4 + rnd() * 8; line(x, y, x + cos(a) * L, y + sin(a) * L, 1, rgb(70, 52, 34), 0.5); }   /* 잔뿌리 · 금 */
+    RS = 64; for (int k = 0; k < (int)(60 * SC * SC); k++) { double x = rnd() * N, y = rnd() * N, a = rnd() * M_PI * 2, L = (4 + rnd() * 8) * SC; line(x, y, x + cos(a) * L, y + sin(a) * L, SC, rgb(70, 52, 34), 0.5); }   /* 잔뿌리 · 금 */
     grain(65, 0.08);
 }
 static void sand(void) {
@@ -140,15 +172,15 @@ static void gravel(void) {
 static void forest(void) {   /* 숲 바닥: 짙은 흙 + 갈색 · 주황 · 노란 낙엽 + 잔가지 + 이끼 */
     vnoise(A, 91, 3, 6, 0.5); fill(A, rgb(48, 38, 26), rgb(84, 66, 44));
     RS = 92;
-    for (int k = 0; k < 700; k++) {
-        double x = rnd() * N, y = rnd() * N, s = 2.5 + rnd() * 4.5, an = rnd() * M_PI, t = rnd();
+    for (int k = 0; k < (int)(700 * SC * SC); k++) {
+        double x = rnd() * N, y = rnd() * N, s = (2.5 + rnd() * 4.5) * SC, an = rnd() * M_PI, t = rnd();
         C3 c = t < 0.35 ? rgb(120 + (int)(rnd() * 40), 70 + (int)(rnd() * 30), 30) : t < 0.6 ? rgb(150, 100 + (int)(rnd() * 40), 40) : t < 0.85 ? rgb(96, 72, 44) : rgb(170, 140, 60);
         c = mul(c, 0.7 + rnd() * 0.4);
-        ellipse(x + 0.8, y + 0.8, s, s * 0.45, an, rgb(20, 15, 10), 0.35);
+        ellipse(x + 0.8 * SC, y + 0.8 * SC, s, s * 0.45, an, rgb(20, 15, 10), 0.35);
         ellipse(x, y, s, s * 0.45, an, c, 0.95);
-        line(x - cos(an) * s, y - sin(an) * s, x + cos(an) * s, y + sin(an) * s, 0.6, mul(c, 0.7), 0.6);   /* 잎맥 */
+        line(x - cos(an) * s, y - sin(an) * s, x + cos(an) * s, y + sin(an) * s, 0.6 * SC, mul(c, 0.7), 0.6);   /* 잎맥 */
     }
-    for (int k = 0; k < 40; k++) { double x = rnd() * N, y = rnd() * N, a = rnd() * M_PI * 2, L = 8 + rnd() * 18; line(x, y, x + cos(a) * L, y + sin(a) * L, 1.5, rgb(70, 50, 32), 0.9); }
+    for (int k = 0; k < (int)(40 * SC * SC); k++) { double x = rnd() * N, y = rnd() * N, a = rnd() * M_PI * 2, L = (8 + rnd() * 18) * SC; line(x, y, x + cos(a) * L, y + sin(a) * L, 1.5 * SC, rgb(70, 50, 32), 0.9); }
     vnoise(B, 93, 4, 4, 0.5); for (int i = 0; i < N * N; i++) put(i % N, i / N, rgb(70, 90, 40), clamp01((B[i] - 0.68) * 4) * 0.6);
     grain(94, 0.06);
 }
@@ -217,7 +249,7 @@ static void blade(void) {
 }
 
 /* (0.10.1) 구조물 텍스쳐 — 오두막 · 집 (지형과 같은 방식 · 이음매 없음) */
-static float LG[N * N];
+static float *LG;
 static void logs(void) {   /* 가로 통나무 4 개 (한 칸 64 px) · 둥근 음영 · 결 · 사이 틈 (회색 메움) */
     vnoise(A, 121, 4, 5, 0.55); vnoise(B, 122, 16, 3, 0.5);
     for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
@@ -276,6 +308,24 @@ static void stone(void) {   /* 돌담: 둥근 막돌 (이음매 없는 보로노
     vnoise(B, 154, 4, 5, 0.5); vnoise(Cn, 155, 16, 3, 0.5); for (int i = 0; i < N * N; i++) put(i % N, i / N, rgb(78, 96, 50), clamp01((B[i] - 0.7) * 4) * clamp01((Cn[i] - 0.4) * 3) * 0.6);
     grain(156, 0.07);
 }
+/* (0.10.2) 압축 없는 PNG (deflate 저장 블록) — 어디서 읽어도 보통 PNG */
+static unsigned crcT[256]; static unsigned crc32b(const unsigned char *p, size_t n, unsigned c) { if (!crcT[1]) for (unsigned i = 0; i < 256; i++) { unsigned v = i; for (int k = 0; k < 8; k++) v = v & 1 ? 0xEDB88320u ^ (v >> 1) : v >> 1; crcT[i] = v; }
+    c = ~c; for (size_t i = 0; i < n; i++) c = crcT[(c ^ p[i]) & 255] ^ (c >> 8); return ~c; }
+static unsigned char *pngStored(const unsigned char *px, int w, int h, int *len) {
+    size_t raw = (size_t)(w * 4 + 1) * h, nb = (raw + 65534) / 65535, zl = 2 + raw + nb * 5 + 4, tot = 8 + 25 + 12 + zl + 12;
+    unsigned char *o = jb_alloc(tot), *q = o; static const unsigned char sig[8] = {137, 80, 78, 71, 13, 10, 26, 10}; memcpy(q, sig, 8); q += 8;
+    #define BE(v) do { unsigned v_ = (unsigned)(v); q[0] = v_ >> 24; q[1] = v_ >> 16; q[2] = v_ >> 8; q[3] = v_; q += 4; } while (0)
+    BE(13); unsigned char *c0 = q; memcpy(q, "IHDR", 4); q += 4; BE(w); BE(h); *q++ = 8; *q++ = 6; *q++ = 0; *q++ = 0; *q++ = 0; BE(crc32b(c0, 17, 0));
+    BE(zl); c0 = q; memcpy(q, "IDAT", 4); q += 4; *q++ = 0x78; *q++ = 0x01;
+    unsigned a1 = 1, a2 = 0; size_t done = 0; int row = 0, col = -1;   /* col −1 = 줄 앞 필터 바이트 */
+    while (done < raw) { size_t n = raw - done > 65535 ? 65535 : raw - done; *q++ = done + n == raw; *q++ = n & 255; *q++ = n >> 8; *q++ = ~n & 255; *q++ = (~n >> 8) & 255;
+        for (size_t i = 0; i < n; i++) { unsigned char b; if (col < 0) b = 0; else b = px[(size_t)row * w * 4 + col]; *q++ = b; a1 = (a1 + b) % 65521; a2 = (a2 + a1) % 65521; if (++col == w * 4) { col = -1; row++; } }
+        done += n; }
+    BE((a2 << 16) | a1); BE(crc32b(c0, (size_t)(q - c0), 0));
+    BE(0); c0 = q; memcpy(q, "IEND", 4); q += 4; BE(crc32b(c0, 4, 0));
+    #undef BE
+    *len = (int)(q - o); return o;
+}
 static const char *NAMES[] = {"grass", "dirt", "mud", "sand", "rock", "snow", "gravel", "forest", "bark", "birchbark", "leaves", "birchleaves", "needles", "blade", "logs", "planks", "shingles", "stone", NULL};
 const char *const *jb_asset_names(void) { return NAMES; }
 /* "terra/<이름>.png" 이면 만들어 프로젝트의 메모리 파일로 붙이고 1 · 아니면 0 */
@@ -284,7 +334,9 @@ int jb_asset_make(const char *path) {
     const char *nm = path + 6, *dot = strrchr(nm, '.'); if (!dot || strcmp(dot, ".png")) return 0;
     int ix = -1; for (int i = 0; NAMES[i]; i++) if ((size_t)(dot - nm) == strlen(NAMES[i]) && !strncmp(nm, NAMES[i], dot - nm)) ix = i;
     if (ix < 0) return 0;
-    IMG = jb_calloc(sizeof(float) * N * N * 4);
+    { const char *e = getenv("JDH_ASSETSPAN"); SPANOFF = e && *e == '0'; }
+    N = ix <= 7 && !getenv("JDH_ASSET256") ? 1024 : 256; SC = N / 256.0;   /* (0.10.2) 지형 그림 8 가지만 1024 */
+    IMG = jb_calloc(sizeof(float) * N * N * 4); A = jb_alloc(sizeof(float) * N * N); B = jb_alloc(sizeof(float) * N * N); Cn = jb_alloc(sizeof(float) * N * N); LG = jb_alloc(sizeof(float) * N * N);
     switch (ix) {
         case 0: grass(); break; case 1: dirt(); break; case 2: mud(); break; case 3: sand(); break;
         case 4: rockTex(41, rgb(84, 80, 76), rgb(156, 150, 140), 0.5); break; case 5: snow(); break; case 6: gravel(); break; case 7: forest(); break;
@@ -293,8 +345,8 @@ int jb_asset_make(const char *path) {
     }
     unsigned char *px = jb_alloc((size_t)N * N * 4);
     for (int i = 0; i < N * N * 4; i++) { double v = IMG[i]; px[i] = (unsigned char)(v <= 0 ? 0 : v >= 1 ? 255 : v * 255 + 0.5); }
-    free(IMG); IMG = NULL;
-    int len = 0; unsigned char *png = stbi_write_png_to_mem(px, N * 4, N, N, 4, &len); free(px);
+    free(IMG); IMG = NULL; free(A); free(B); free(Cn); free(LG); A = B = Cn = LG = NULL;
+    int len = 0; unsigned char *png = N > 256 ? pngStored(px, N, N, &len) : stbi_write_png_to_mem(px, N * 4, N, N, 4, &len); free(px);   /* (0.10.2) 1024 그림은 압축 없는 PNG (메모리에만 둠 · 압축이 만들기 시간의 절반) */
     if (!png) return 0;
     proj_put(jb_strdup(path), png, (size_t)len); return 1;
 }

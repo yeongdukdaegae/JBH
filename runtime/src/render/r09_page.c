@@ -82,6 +82,42 @@ static int tileRun(Obj **v, int i, int n, double vx, double vy, double vw, doubl
     tileDraw(E, vx, vy, vw, vh); *drawn = 1;
     return j;
 }
+#ifdef JB_WASM
+__attribute__((import_module("jbwg"), import_name("cg"))) int jbwg_cg(const float *p);
+#else
+static void cgCpu(const ColGrade *C) {   /* (0.10.2) 색 보정 — GPU 가 없을 때: 화면을 읽어 CPU 로 고쳐 다시 그림 */
+    int w = 0, h = 0; SDL_Texture *tg = SDL_GetRenderTarget(ren);
+    if (tg) { if (SDL_QueryTexture(tg, NULL, NULL, &w, &h)) return; } else if (SDL_GetRendererOutputSize(ren, &w, &h)) return;
+    if (w < 1 || h < 1 || (long)w * h > 16L * 1024 * 1024) return;
+    static unsigned char *px; static long cap; static SDL_Texture *tx; static int tw, th;
+    if ((long)w * h * 4 > cap) { cap = (long)w * h * 4; px = jb_realloc(px, (size_t)cap); }
+    float sx = 1, sy = 1; SDL_RenderGetScale(ren, &sx, &sy); SDL_RenderSetScale(ren, 1, 1); SDL_Rect vpo; SDL_RenderGetViewport(ren, &vpo); SDL_RenderSetViewport(ren, NULL);
+    if (SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_ABGR8888, px, w * 4)) goto out;
+    { static float G[1024]; static float lg = -1; if (lg != C->g) { for (int i = 0; i < 1024; i++) G[i] = powf(i / 1023.0f, 1 / C->g); lg = C->g; }
+      float wr = 1 + 0.2f * C->w, wg = 1 + 0.03f * C->w, wb = 1 - 0.2f * C->w, tk = C->tk;
+      for (int y = 0; y < h; y++) { unsigned char *p = px + (size_t)y * w * 4; float vy = (y + 0.5f) / h - 0.5f;
+        for (int x = 0; x < w; x++, p += 4) { float c[3];
+            for (int k = 0; k < 3; k++) c[k] = ((p[k] / 255.0f) * C->b - 0.5f) * C->c + 0.5f;
+            float l = 0.299f * c[0] + 0.587f * c[1] + 0.114f * c[2]; for (int k = 0; k < 3; k++) c[k] = l + (c[k] - l) * C->s;
+            c[0] *= wr; c[1] *= wg; c[2] *= wb;
+            float v = 1; if (C->vk > 0) { float vx = (x + 0.5f) / w - 0.5f, d = sqrtf(vx * vx + vy * vy) * 1.41421f, t = (d - C->vr) / 0.6f; t = t < 0 ? 0 : t > 1 ? 1 : t; v = 1 - C->vk * t * t * (3 - 2 * t); }
+            for (int k = 0; k < 3; k++) { float q = c[k] < 0 ? 0 : c[k] > 1 ? 1 : c[k]; q = G[(int)(q * 1023 + 0.5f)]; q = q + (q * C->t[k] - q) * tk; q *= v; p[k] = (unsigned char)(q < 0 ? 0 : q > 1 ? 255 : q * 255 + 0.5f); } } } }
+    if (!tx || tw != w || th != h) { if (tx) SDL_DestroyTexture(tx); tx = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, w, h); tw = w; th = h; if (tx) SDL_SetTextureBlendMode(tx, SDL_BLENDMODE_NONE); }
+    if (tx && !SDL_UpdateTexture(tx, NULL, px, w * 4)) SDL_RenderCopy(ren, tx, NULL, NULL);
+out:
+    SDL_RenderSetViewport(ren, &vpo); SDL_RenderSetScale(ren, sx, sy);
+}
+#endif
+static void cgApply(const ColGrade *C) {
+    if (!C->on) return;
+    { static int off = -1; if (off < 0) off = getenv("JDH_NOCOLOR") != NULL; if (off) return; }
+#ifdef JB_WASM
+    float p[12] = {C->b, C->c, C->s, C->w, C->g, C->tk, C->vk, C->vr, C->t[0], C->t[1], C->t[2], 0}; jbwg_cg(p);
+#else
+    if (GLON && G.UseProgram && cgGL(C)) return;
+    cgCpu(C);
+#endif
+}
 static double GP_MS[4]; static int GP_N;   /* JDH_R3_STATS: 그리기 목록 · 3D · 나머지 (2D) ms */
 static void gamePaint(void) {
     double gpA = perf_now();
@@ -123,6 +159,7 @@ static void gamePaint(void) {
     if (EMU_CAM_ON && gfx_oje()) emuCamIcons(&camSave);   /* (0.9.8) 카메라 벗어나기: 게임 카메라 = 카메라 모양 아이콘 · 카메라 키프레임 길 */
 #endif
     if (EMU_CAM_ON) CAM3 = camSave;
+    cgApply(&CGR[1]);   /* (0.10.2) oje. 색 보정 = 3D 장면만 (2D · UI 는 그 위) */
     double gs0 = perf_now(); GPS[0] = GPF[2] ? gs0 - GPF[2] : 0;
     int plainTo = 0;   /* 합치지 않기로 한 묶음의 끝 — 그 안은 다시 셈하지 않고 하나씩 그림 */
     for (int i = 0; i < dl.n2; i++) {   /* (0.10.1) 2D 로 그릴 것만 (dl.v2) */
@@ -138,6 +175,7 @@ static void gamePaint(void) {
     ptcDraw2();   /* (0.10.2) dis.setParticle 입자 (오브젝트 위) */
     while (xi < xn) xdraw(XO[xi++], TX_d * TX_z);
     xpaint(XW_OWN, TX_d * TX_z);   /* 자체 층: 오브젝트 위 · UI 아래 */
+    cgApply(&CGR[0]);   /* (0.10.2) dis. 색 보정 = 오브젝트까지 (UI 는 그대로) */
     { double t_ = perf_now(); GPS[1] = t_ - gs0; gs0 = t_; }
     if (anyUi || XN[XW_UI]) {
         setView(1, &dl); vx = 0; vy = 0; vw = w / 2.0 / TX_d; vh = h / 2.0 / TX_d;

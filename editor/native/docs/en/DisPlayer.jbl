@@ -17,6 +17,10 @@
 //   dis.setVsync(bit); turn display-rate sync (vsync) on · off (default true · false = draws at jaw.setFps · HTML keeps the browser rate) · oje.setVsync is the same
 //   dis.setParticle([x, y], "texture id", [size x, size y], gravity bit, collider bit, count, force, "#colour");   burst of particles (sparks · dust · steam) — fly out in all directions at about force, fade after 0.8 ~ 1.4 s (texture "" = soft dot · texture id = made with mag.setasTexture) · collider bit = on: they bounce off colliders (2D = colliders · 3D = jook bodies · terrain)
 //   dis.setFullscreen(bit); turn fullscreen on · off (borderless · default false · same as --fullscreen at launch · HTML: the browser allows it only right after a key press or click) · oje.setFullscreen is the same
+//   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); colour grading — brightness · contrast · saturation (1 = unchanged · 0 ~ 4 · saturation 0 = greyscale)
+//   dis.setWarmth(0.5); colour temperature (−1 cooler ~ 1 warmer · 0 = unchanged) · dis.setGamma(1.2); gamma (0.2 ~ 5 · 1 = unchanged)
+//   dis.setTint("#ff8040", 0.3); colour tint (colour · strength 0 ~ 1) · dis.setVignette(0.6, 0.5); darker edges (strength 0 ~ 1 · start distance 0 = centre ~ 1 = corners)
+//   dis.resetColor(); turns all grading off — dis. grades up to the 2D objects (UI untouched) · oje. grades only the 3D scene (2D · UI on top untouched) · without a GPU (glm.setGL · HTML) it runs on the CPU (slow)
 //   dis.setFont("path.ttf");     change the font of text objects (dis.setText) — all text uses it (.ttf only)
 //                                · add the font with ☰ Open or drag and drop (tap it in the file list to preview)
 //                                · with Magellan, a name from mag.importFile("fonts/a.ttf") save as ("a"); works too: dis.setFont("a");

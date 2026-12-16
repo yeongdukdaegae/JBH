@@ -1,0 +1,13 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+// (0.10.2) tra.setTerrain 다섯째 값 = 칸 크기 (색 그림은 명도로 · 검정 = 바닥 -5 · 빨강 ≈ -0.4 · 파랑 ≈ -2.5)
+Use jook call jook;
+Use Terra call tra;
+run {
+    oje.setDisplay();
+    oje.setupObject();
+    tra.setTerrain([0, 0, 0], [1, 10, 1], "land", "timg-map.png", 2);
+    print("ti h " + round(tra.heightAt("land", [-55, 0]) * 10) + " " + round(tra.heightAt("land", [-13, -1]) * 10) + " " + round(tra.heightAt("land", [41, 3]) * 10));
+    print("ti ok");
+    jaw.terminate();
+}

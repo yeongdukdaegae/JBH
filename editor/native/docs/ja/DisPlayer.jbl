@@ -17,6 +17,10 @@
 //   dis.setVsync(bit); 画面リフレッシュ同期 (vsync) のオン · オフ (既定 true · false = jaw.setFps のぶん描く · HTML はブラウザのリフレッシュレートのまま) · oje.setVsync も同じ
 //   dis.setParticle([x, y], "テクスチャ id", [大きさ x, 大きさ y], 重力 bit, コライダー bit, 個数, 力, "#色");   粒 (火花 · ほこり · 湯気) を一度にまく — 四方へ力のぶん飛び 0.8 ~ 1.4 秒で消える (テクスチャ "" = 丸い点 · テクスチャ id = mag.setasTexture で作ったもの) · コライダー bit = オンでぶつかって跳ねる (2D = colliders · 3D = jook の体 · 地形)
 //   dis.setFullscreen(bit); 全画面のオン · オフ (枠なし全画面 · 既定 false · 起動時の --fullscreen と同じ · HTML はキー · クリック直後のみブラウザが許可) · oje.setFullscreen も同じ
+//   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 色補正 — 明るさ · コントラスト · 彩度 (1 = そのまま · 0 ~ 4 · 彩度 0 = 白黒)
+//   dis.setWarmth(0.5); 色温度 (−1 青く ~ 1 暖かく · 0 = そのまま) · dis.setGamma(1.2); ガンマ (0.2 ~ 5 · 1 = そのまま)
+//   dis.setTint("#ff8040", 0.3); 色を乗せる (色 · 強さ 0 ~ 1) · dis.setVignette(0.6, 0.5); 周辺を暗く (強さ 0 ~ 1 · 開始距離 0 = 中央 ~ 1 = 角)
+//   dis.resetColor(); 色補正をすべてオフ — dis. は 2D オブジェクトまで (UI はそのまま) · oje. は 3D シーンだけ (上の 2D · UI はそのまま) · GPU (glm.setGL · HTML) がないと CPU で処理 (遅い)
 //   dis.setFont("パス.ttf");      文字オブジェクト (dis.setText) のフォントを変える — すべての文字が新しいフォントに (.ttf のみ)
 //                                · フォントは 開く · ドラッグ＆ドロップ でプロジェクトに入れる (ファイル一覧で押すとプレビュー)
 //                                · Magellan を使うなら mag.importFile("fonts/a.ttf") save as ("a"); で付けた名前も可: dis.setFont("a");

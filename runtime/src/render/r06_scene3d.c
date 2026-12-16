@@ -1,6 +1,29 @@
 /* render/r06_scene3d.c — 3D 장면 그리기 (render3dIn — 오브젝트 · 지형 · 동굴 · 투영)
  * render.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
 /* MBBon · MBB · MBBe = r02_tri3d.c (r03 의 거울 그림 가위에서도 씀) */
+static void terStgFrame(void) {   /* (0.10.2 · 「터레인 흐리게 깨짐」) 올림 몫 = 프레임 시간에 비례 (느린 PC 는 한 프레임에 더 올림 · 384 KB 고정이면 3 fps 에서 2048 조각 하나에 1 분) */
+    static double last; double now = perf_now(), dt = last > 0 ? now - last : 16; last = now; if (dt > 250) dt = 250;
+    long base = FR_LATE ? 0 : FR_PRESS ? TER_STG_MAX / 4 : TER_STG_MAX, byT = dt > 16 ? (long)(dt * (24 << 10)) : 0;
+    static int old = -1; if (old < 0) old = getenv("JDH_OLDSTG") != NULL; if (old) byT = 0;
+    TER_STG = base > byT ? base : byT; if (TER_STG > (12L << 20)) TER_STG = 12L << 20;
+    TER_STGB = old ? 0 : (2L << 20) + byT;
+}
+/* (0.10.2) opx.setShadow: 화면 밖 물체도 그림자 지도 범위 (빛 방향으로 본 원기둥) 안이면 그림자만 드리우게 붙박이 항목으로 (sho = 1 · 본 그림에서는 빠짐) · JDH_NOSHOFF=1 끔 */
+static int R3_SHO; static int R3_SHOD = -1;
+static int shCastOff(Obj *o, const Model3 *md, M3 *m, const double *s, const double *P_, double R, int nLO, double frNW, double frNH) {
+    if (!OPX_SHADOW || !GLON || MIRP || !rtOK() || (o->alpha >= 0 && o->alpha < 255)) return 0;
+    if (!shReachView(P_, R, frNW, frNH)) return 0;
+    double L[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return 0; for (int q = 0; q < 3; q++) L[q] /= ll;
+    static double rad = -1; if (rad < 0) { const char *e = getenv("JDH_SHR"); rad = e ? atof(e) : 90; if (rad < 2) rad = 2; }
+    double c[3], d[3]; for (int q = 0; q < 3; q++) { c[q] = C3E[q] + C3F[q] * rad * 0.7; d[q] = P_[q] - c[q]; }
+    double a = dot3(d, L), p2 = dot3(d, d) - a * a; if (p2 > (rad + R) * (rad + R) || a < -R) return 0;   /* 원기둥 밖 · 그림자 범위보다 빛 반대쪽 */
+    int r0 = nRIT, z0 = nRHO; double zmax = RZMAX, zmin = RZMIN; int nm = RT_NM;
+    const Model3 *mm = md->lod && md->lod != md ? md->lod : md;
+    signed char df = T3_DF; T3_DF = 0; int ok = rtModel(o, mm, m, s, P_, nLO, 0); T3_DF = df;
+    if (!ok) { nRIT = r0; nRHO = z0; RZMAX = zmax; RZMIN = zmin; RT_NM = nm; return 0; }
+    for (int q = r0; q < nRIT; q++) RIT[q].sho = 1;
+    nRHO = z0; RZMAX = zmax; RZMIN = zmin; RT_NM = nm; return 1;
+}
 static void render3dIn(DrawList *dl) {
     RT_MTL = 0; RO_N = 0;
     if (!gfx_oje()) return;
@@ -28,16 +51,17 @@ static void render3dIn(DrawList *dl) {
         MBBe = dot3(N, C3E) - N[3];
     }
     if (MIRP) { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_STG = 0; GGEN_MS = 0; }   /* 거울 그림: 프레임 세기 · 굽기 · 올리기 없음 (본 그림 몫) */
-    else { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 640L * 640; frPressure(); TER_STG = FR_LATE ? 0 : FR_PRESS ? TER_STG_MAX / 4 : TER_STG_MAX; GGEN_MS = FR_PRESS ? 0.5 : 2.0; }   /* (0.10.1) 한 프레임에 굽는 양을 나눔 (새 지형에 들어설 때 한 번에 몰려 끊기지 않게) */
+    else { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 640L * 640; frPressure(); terStgFrame(); GGEN_MS = FR_PRESS ? 0.5 : 2.0; }   /* (0.10.1) 한 프레임에 굽는 양을 나눔 (새 지형에 들어설 때 한 번에 몰려 끊기지 않게) */
     WATSH = !getenv("JDH_NOWATSH");
     hexRGB(bgNow, &EXF[0], &EXF[1], &EXF[2]);
+    if (!MIRP) skyFrame();   /* (0.10.2) 하늘: 빛 · 안개색 */
     { extern int flu_waters(double (*w)[9], const Model3 **md, int max); nWAT = flu_waters(WAT, WMD, 8); WUND = -1;
       for (int k = 0; k < nWAT && WUND < 0; k++) if (C3E[0] >= WAT[k][0] && C3E[0] <= WAT[k][1] && C3E[2] >= WAT[k][2] && C3E[2] <= WAT[k][3] && C3E[1] < WAT[k][4]) WUND = k;
       if (WUND >= 0 && !MIRP) {   /* 물속: 배경 = 물색 (조금 어둡게) */
           SDL_SetRenderDrawColor(ren, (Uint8)(WAT[WUND][6] * 0.7), (Uint8)(WAT[WUND][7] * 0.7), (Uint8)(WAT[WUND][8] * 0.7), 255);
           SDL_FRect R = {0, 0, (float)w, (float)h}; SDL_RenderFillRectF(ren, &R);
           for (int q = 0; q < 3; q++) WAT[WUND][6 + q] *= 0.7;
-      } }
+      } else if (!MIRP) skyDraw(); }
     /* (0.9.3) 광원 오브젝트 (oje.setObjLight) — 점광 · 세기 × 색 × max(0, n·l) / (1 + (d/4)²) · 자기 자신은 비추지 않음 */
     Obj *LO[16]; int nLO = 0;
     /* (0.10.1) 목록이 그대로면 (dl->gen) 빛 · 동굴 조각 자리만 기억해 두고 그것만 봄 — 나무 2 만 그루를 매 프레임 세 번 훑던 것 */
@@ -130,7 +154,7 @@ static void render3dIn(DrawList *dl) {
                 double dp = dot3(MPW, P_) - MPW[3]; if ((MBBe > 0 ? dp : -dp) > R) out = 1;
                 else if (cc[2] > R + NEAR3) { double sx = C3W / 2 + C3f * cc[0] / cc[2], sy = C3H / 2 - C3f * cc[1] / cc[2], r = R * C3f / (cc[2] - R) + 2;
                     if (sx + r < MBB[0] || sx - r > MBB[2] || sy + r < MBB[1] || sy - r > MBB[3]) out = 1; } }
-            if (out) { R3_OBJD++; continue; }
+            if (out) { if (shCastOff(o, md, m, s, P_, R, nLO, frNW, frNH)) { R3_SHO++; if (R3_SHOD < 0) R3_SHOD = getenv("JDH_SHODBG") != NULL; if (R3_SHOD) fprintf(stderr, "[sho] %s\n", o->id); } R3_OBJD++; continue; }
             if (cc[2] > NEAR3) T3_PX = R * C3f / cc[2];
             if (md->lod && cc[2] > NEAR3) { double px = R * C3f / cc[2];
                 static int noImp = -1; if (noImp < 0) noImp = getenv("JDH_NOIMP") != NULL;
@@ -232,10 +256,10 @@ static void render3dIn(DrawList *dl) {
 #else
         T3_RTR = (m->rtr || m->metal > 0) && GLON && !MIRP && OPX_SHADER;   /* HTML: WebGL2 (jbw.mjs rt) */
 #endif
-        T3_BL = m->blend ? 1 : 0; if (T3_BL) T3_RTR = 0;
+        T3_BL = M3BM(m); if (T3_BL) T3_RTR = 0;
         { T3_RO = T3_RTR ? (++RO_N & 0xffff) : 0; if (!T3_RO && T3_RTR) T3_RO = ++RO_N; }   /* (0.10.2) 투명체 번호 (겹친 유리 두 겹 나누기) */   /* (0.10.2) opx.setObjBlend = 색 더해 섞기 (발광처럼 · 뒤가 비침) */
         static int skyEnv = -1; if (skyEnv < 0) skyEnv = getenv("JDH_CAVESKY") != NULL;   /* 동굴 하늘빛 어둠 = optix 빛을 쓸 때만 (opx.setLight) · JDH_CAVESKY=1 = 개발용으로 늘 켬 */
-        int skyOn = skyEnv || nOPX > SPK_NL;
+        int skyOn = skyEnv || nOPX > SPK_NL || skyOnNow();   /* (0.10.2) 해 · 달이 있으면 동굴 안은 어두움 */
         static int noLM = -1; if (noLM < 0) noLM = getenv("JDH_NOLMASK") != NULL; OLM = OPM = ~0ull;
         if (!noLM && (nOLV || nOPX)) { double Rr = md->rad * sqrt(fmax(s[0] * s[0], fmax(s[1] * s[1], s[2] * s[2]))) * 1.001 + 1e-6;   /* (0.10.2 · 「빛 강도 일정 이하는 생략」) 물체 둘레 공에서 가장 가까운 거리로 최대 세기를 잡아 1/255 아래면 이 물체는 그 빛을 계산하지 않음 */
             for (int L = 0; L < nOLV && L < 64; L++) { const OLx *O = &OLV[L]; double d[3] = {O->p[0] - P_[0], O->p[1] - P_[1], O->p[2] - P_[2]}, dm = fmax(0, sqrt(dot3(d, d)) - Rr), d2 = dm * dm;

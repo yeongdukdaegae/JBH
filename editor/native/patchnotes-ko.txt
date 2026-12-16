@@ -1,5 +1,22 @@
 0.10.2
 추가
+· 가까운 땅 칠하기가 쓰지 않는 층을 건너뜀 · 기본 그리기의 삼각형 채우기와 내장 지형 그림 만들기가 빨라짐
+- HTML: opx.setAO 둘레 가림 (WebGL2) · tra.setSquareMode(bit) (setSqM) 지형 겹 그림 경계를 칸 단위 네모 타일로
+- Terra 가까운 땅 선명하게: 내장 지형 그림 (terra/grass · dirt · rock 등 8 가지) 1024px · EXE(GL) · HTML(WebGL) 에서 카메라 80m 안의 땅은 원래 겹 그림의 세부를 직접 칠함 (칠한 길 · 절벽 · 풀색은 그대로)
+- 리스트 복사 지연: 대입 · 인자 · 필드 · 반환에서 리스트를 바로 복사하지 않고 같이 쓰다가 고칠 때만 복사 (큰 리스트가 빨라짐 · 결과는 예전과 같음 · JDH_NOCOW=1 = 예전 방식)
+- jdh build exe: 창 게임 EXE 를 두 번 눌러 열면 검은 콘솔 창이 함께 뜨지 않음 (콘솔에서 실행하면 출력은 그대로 · --console 은 예전처럼)
+- HTML: opx.setShadow 해 그림자 (WebGL2) · tra.setPoliageMipmap 사용자 밉맵
+- Lite: SteamFunk 2D 구역 바람 (setWind 6 인자) · 언어 고침 ([a and b] · not 값 · 실수 자리 정수 나눗셈 · returnVal();) 을 Lite 에도
+- 절벽 텍스쳐 (Terra): tra.setCliffTexture("id", "그림", 경사) — 그 경사보다 가파른 곳을 옆에서 투영한 그림으로 덮음 (늘어나지 않음)
+- 먼 거리 밉맵 (Terra): tra.setPoliageMipmap("종류", 단계, "그림") · 준말 setPMM — 흩뿌린 풀 · 나무의 텍스쳐가 그 밉맵 단계부터 사용자 그림으로 (GPU · 기본 그리기 · 먼 그림 나무 모두)
+- 직접 만든 모델 (모델 파일 · setMesh 등 본뜬 모델) 을 흩뿌려도 기본 나무처럼 먼 그림 나무 · 단계 섞기 · GPU 묶음 그리기를 씀 · setMesh 로 만든 모델도 흩뿌리기 본으로 받음
+- 언어: [ ] 안에서 and · or · not 섞어 쓰기 ([a and b]) · not 을 값 계산에도 · 실수 자리 (float 변수 · 인자) 의 정수 나눗셈은 소수로 (64 / 128 = 0.5) · 값 없는 함수를 중간에 끝내는 returnVal(); · setObjAlpha 에 0 ~ 1 소수 (정수는 예전처럼 0 ~ 255) · BOM 붙은 UTF-8 project.jbs 를 읽음
+- 고침: 조각이 많은 큰 지형 (산 예제 등) 에서 가까운 땅 텍스쳐가 흐린 채 (32 px) 머물던 것 — 다 구운 그림이 쓰이기 전에 굽기 큐에서 밀려 버려지고 다시 굽기를 되풀이했음
+- 준말: 10 글자 이상 명령은 첫 낱말(set · get · is · add …) + 나머지 낱말 첫 글자로도 씀 — oje.setOC = setObjColor · opx.setBM = setBlendMode · 긴 이름도 그대로 (EXE · HTML · Lite)
+- 색 보정 (DisPlayer · obJector): setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#색, 세기) · setVignette(세기, 시작) · resetColor — dis. 는 2D 화면, oje. 는 3D 화면에 적용 (GPU · HTML · 기본 그리기)
+- 섞기 방식 (optix): opx.setBlendMode(n, "id") — 0 보통 · 1 더하기 · 2 곱하기 · 3 스크린 · 4 오버레이 · 5 빼기 · 6 색만 · 7 밝기만 · id 를 비우면 전체
+- 빛 효과 (optix): opx.setBloom(bit) 블룸 · opx.setAO(bit) 둘레 가림 · opx.setShadow(bit) 해 그림자 지도 (GPU 그리기 · 블룸은 HTML 도)
+- 하늘 · 시간대 (Terra): tra.setSun(각도, 반지름, 세기, "그림") · tra.setMoon(…) — 하늘색 · 노을 · 밤 별 · 해/달 쪽 빛 · 안개색이 각도를 따름 · 값 없이 부르면 없앰
 - Recorder (Emulator 하위 공식 플러그인): 도구 막대 ⏺ → 매크로 · 해상도 · 화질 · fps · 저장 위치를 고르고 「● 녹화」 — 화면에 보이지 않게 게임 시계로 프레임마다 정확히 녹화 · 「■ 중지」까지 · Windows = MP4 (H.264) · 리눅스 = AVI (MJPEG) · 소리 없음 · 설정은 프로젝트/emulator/recorder.json
 - 플러그인 메뉴 (Recorder · Emulator 지점 · 속도 · 장면 등) 도 Dev. 메뉴와 같은 어두운 테마로 그림 · 체크 표시는 강조색 ✓ · 하위 메뉴는 열린 메뉴 옆에 붙어 펼쳐짐 (플러그인 uMenu: 줄 앞 탭) · 열리면 지금 값 (Emulator 는 마지막으로 저장 · 불러온 지점) 줄이 선택된 상태
 - 실행기: --record 파일 [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max] (jdh run 도 그대로 넘김)
@@ -82,9 +99,16 @@
 · run 안 맨 위 var private func … — 그 run 만 쓰는 함수
 · opx.setPixeLight(true) — 해 · optix 빛을 화소마다 계산 (GPU 그리기 · EXE · HTML): 큰 바닥 한가운데의 빛 웅덩이 · 원뿔 경계가 또렷함 · 빛이 있어도 GPU 상주 그리기를 그대로 씀 (가까운 빛 16 개) · 그림자 광선을 켜면 그 빛은 꼭짓점
 개선
+- 겹친 유리 두 겹 굴절이 GPU 없는 기본 그리기에서도 됨 (EXE)
+- opx.setShadow: GPU 없는 기본 그리기에서도 해 그림자가 생김 (EXE)
+- opx.setShadow: 화면 밖 물체와 매 프레임 새로 그리는 물체 (setBlob · 부드러운 몸 · 액체 등) 도 그림자를 드리움 (EXE)
+- 자동완성 매개변수 도움말이 형식.이름 (float.posX · int.type …) 으로 시작함
+- 가까운 땅 칠하기가 쓰지 않는 층을 건너뛰고, 기본 그리기의 삼각형 채우기와 내장 지형 그림 만들기가 빨라졌습니다.
 · Fluwery: 높이장 방식 = 얕은 물 방정식 (SWE · 물이 실제로 흘러 퍼짐 · 깊이에 맞는 물결 빠르기) · 입자 방식 = 소용돌이 살리기 (Macklin & Müller PBF) · 떨어지는 물의 운동량으로 물결 · 물줄기 굵기 고르게 · 실제 세면대 크기 예제 (setSpacing 0.01 까지)
 · Styler: 노드 우클릭 때 다른 노드는 투명도 0.9 · 마우스를 올려도 강조하지 않음 · 그 노드의 화살표는 강조색 · 굵게 다른 노드 위에
 고침
+- Lite: dis. 자동완성이 moveEase 설명이 없어 멈추던 것 고침
+- 지형 텍스쳐가 흐리게 뭉개지던 문제: 큰 지형 그림을 프레임 시간에 맞춰 더 많이 올림 · 흐린 조각 먼저 · 굽기 해상도 올림 · 일부러 한 단계 흐리게 굽던 것 끔
 - jdh build exe: Windows EXE 옆에 생기던 assets.lib (링커 부산물 · 실행에 필요 없음) 를 지움
 - optix: 유리 너머로 빛을 따라갈 때 물체 뒤로 지나간 빛을 물체에 닿은 것으로 보던 문제 — 공 같은 물체의 상이 꺾인 빛 방향으로 뒤쪽에 늘어나 보였음 (깊이 판에 두께가 없어서 · 이제 물체 바로 뒤만 닿음으로 보고, 더 뒤로 지나가면 계속 따라감 · EXE · HTML · 기본 그리기)
 - jdh build html: 실행기 소스가 바뀌어도 예전에 컴파일한 게임 엔진을 다시 쓰던 문제 (판 번호 · 라이브러리만 비교함)

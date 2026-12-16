@@ -107,23 +107,23 @@ int jaw_call(Node *c, Env *env) {
     }
     if (c->target == M_JAW && !c->notPeer) { int st; if (peer_stmt(c, env, &st)) return st; c->notPeer = 1; }   /* 밖의 프로그램 (백엔드) */
     if (c->target == M_LIST) {
-        Value *L = ev_ref(c->lnode, env);
-        if (!strcmp(n, "add")) { Value v = v_own(chkd(ev(c->args.v[0], env), c->args.v[0])); L = ev_ref(c->lnode, env); list_push(L->u.l, v); return S_OK; }
+        Value *L = ev_refw(c->lnode, env);
+        if (!strcmp(n, "add")) { Value v = v_own(chkd(ev(c->args.v[0], env), c->args.v[0])); L = ev_refw(c->lnode, env); l_mut(L); list_push(L->u.l, v); return S_OK; }
         if (!strcmp(n, "insert")) {
-            double i = chkd(ev(c->args.v[0], env), c->args.v[0]).u.n; L = ev_ref(c->lnode, env);
+            double i = chkd(ev(c->args.v[0], env), c->args.v[0]).u.n; L = ev_refw(c->lnode, env);
             int k = lix(i, L->u.l, c, 1);
-            Value v = v_own(chkd(ev(c->args.v[1], env), c->args.v[1])); L = ev_ref(c->lnode, env);
-            list_push(L->u.l, v_num(0)); if (k > L->u.l->n - 1) k = L->u.l->n - 1;
+            Value v = v_own(chkd(ev(c->args.v[1], env), c->args.v[1])); L = ev_refw(c->lnode, env);
+            l_mut(L); list_push(L->u.l, v_num(0)); if (k > L->u.l->n - 1) k = L->u.l->n - 1;
             memmove(&L->u.l->items[k + 1], &L->u.l->items[k], sizeof(Value) * (L->u.l->n - 1 - k)); L->u.l->items[k] = v;
             return S_OK;
         }
         if (!strcmp(n, "remove")) {
-            double i = chkd(ev(c->args.v[0], env), c->args.v[0]).u.n; L = ev_ref(c->lnode, env);
+            double i = chkd(ev(c->args.v[0], env), c->args.v[0]).u.n; L = ev_refw(c->lnode, env);
             int k = lix(i, L->u.l, c, 0);
-            v_free(&L->u.l->items[k]); memmove(&L->u.l->items[k], &L->u.l->items[k + 1], sizeof(Value) * (L->u.l->n - 1 - k)); L->u.l->n--;
+            l_mut(L); v_free(&L->u.l->items[k]); memmove(&L->u.l->items[k], &L->u.l->items[k + 1], sizeof(Value) * (L->u.l->n - 1 - k)); L->u.l->n--;
             return S_OK;
         }
-        if (!strcmp(n, "clear")) { for (int i = 0; i < L->u.l->n; i++) v_free(&L->u.l->items[i]); L->u.l->n = 0; return S_OK; }
+        if (!strcmp(n, "clear")) { l_mut(L); for (int i = 0; i < L->u.l->n; i++) v_free(&L->u.l->items[i]); L->u.l->n = 0; return S_OK; }
         return S_OK;
     }
     if (!strcmp(n, "log") || !strcmp(n, "print")) {
@@ -260,6 +260,7 @@ int jaw_call(Node *c, Env *env) {
     if (!strcmp(n, "sendto")) { C.send = c->taskPath; return S_SEND; }
     if (!strcmp(n, "goTo")) { C.gotoLine = i32(evn(c->args.v[0], env)); C.gotoFile = c->file; C.gotoAt = c->line; return S_GOTO; }
     if (!strcmp(n, "label")) return S_OK;
+    if (n[0] == '_' && !strcmp(n, "__leave")) { v_free(&C.ret); C.ret = v_num(0); return S_RET; }   /* (0.10.2) returnVal(); */
     if (!strcmp(n, "break") || !strcmp(n, "return")) {
         if (c->ret) { C.ret = dcoD(chkd(ev(c->args.v[0], env), c->args.v[0]), c->retTy, c->retDims); return S_RET; }
         C.jump = c->jump; return !strcmp(n, "break") ? S_BREAK : S_CONT;

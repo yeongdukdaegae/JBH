@@ -1,5 +1,22 @@
 0.10.2
 Added
+· Near-ground detail skips unused layers · software triangle filling and built-in terrain texture generation are faster
+- HTML: opx.setAO ambient occlusion (WebGL2) · tra.setSquareMode(bit) (setSqM) makes terrain layer borders square tiles per cell
+- Sharper near terrain: built-in terrain textures (terra/grass · dirt · rock and 5 more) are 1024 px · in EXE (GL) and HTML (WebGL) ground within 80 m of the camera paints the detail of the original layer textures directly (painted paths · cliffs · grass tint stay)
+- Lazy list copies: assigning, passing, storing in fields and returning a list no longer copies it right away — the copy happens only when one side changes it (big lists are faster · same results · JDH_NOCOW=1 = old way)
+- jdh build exe: a window game EXE opened by double-click no longer shows a black console window (run from a console it still prints · --console as before)
+- HTML: opx.setShadow sun shadows (WebGL2) · tra.setPoliageMipmap user mip levels
+- Lite: SteamFunk 2D region wind (setWind with 6 args) · the language fixes ([a and b] · not in values · integer division in float places · returnVal();)
+- Cliff texture (Terra): tra.setCliffTexture("id", "image", slope) — places steeper than the slope get the image, projected from the side (no stretching)
+- Far mipmaps (Terra): tra.setPoliageMipmap("kind", level, "image") · shorthand setPMM — a scattered grass/tree texture switches to your image from that mipmap level on (GPU · software · far impostors)
+- Hand-made models (model files · template models such as setMesh) planted with addScatter get the built-in trees' optimisations: impostors · level crossfade · GPU batching · setMesh models are accepted as scatter templates
+- Language: and · or · not inside one [ ] ([a and b]) · not in value expressions · integer division in float places (float variables · arguments) gives decimals (64 / 128 = 0.5) · returnVal(); leaves a function that returns no value · setObjAlpha takes 0 – 1 decimals (integers still 0 – 255) · project.jbs saved as UTF-8 with BOM is read
+- Fix: on large terrains with many chunks (mountain example …) the nearby ground texture stayed blurry (32 px) — finished bakes were pushed out of the bake queue before use and baked again and again
+- Shorthand: commands of 10+ letters can also be written as the first word (set · get · is · add …) + initials of the rest — oje.setOC = setObjColor · opx.setBM = setBlendMode · long names still work (EXE · HTML · Lite)
+- Colour grading (DisPlayer · obJector): setBright · setContrast · setSaturation · setWarmth · setGamma · setTint(#colour, strength) · setVignette(strength, start) · resetColor — dis. applies to the 2D screen, oje. to the 3D screen (GPU · HTML · default drawing)
+- Blend modes (optix): opx.setBlendMode(n, "id") — 0 normal · 1 add · 2 multiply · 3 screen · 4 overlay · 5 subtract · 6 colour only · 7 brightness only · empty id = everything
+- Light effects (optix): opx.setBloom(bit) bloom · opx.setAO(bit) ambient occlusion · opx.setShadow(bit) sun shadow map (GPU drawing · bloom also in HTML)
+- Sky · time of day (Terra): tra.setSun(angle, radius, strength, "image") · tra.setMoon(…) — sky colour · sunset · stars at night · light from the sun/moon · fog colour follow the angle · call with no values to remove
 - Recorder (official Emulator sub-plugin): toolbar ⏺ → choose macro · resolution · quality · fps · save location and "● Record" — records off-screen, frame-exact on the game clock, until "■ Stop" · Windows = MP4 (H.264) · Linux = AVI (MJPEG) · no audio · settings in project/emulator/recorder.json
 - Plugin menus (Recorder · Emulator points · speed · scenes …) now use the same dark themed look as Dev. menus · checks drawn as an accent ✓ · submenus cascade beside the open menu (plugin uMenu: leading tab) · on open the current value (in Emulator the last saved or loaded point) is already selected
 - Runner: --record file [--rec-fps · --rec-kbps · --rec-macro · --rec-stop · --rec-status · --rec-max] (passed through by jdh run)
@@ -82,9 +99,16 @@ Added
 · var private func … at the top of a run — a function only that run uses
 · opx.setPixeLight(true) — the sun and optix lights per pixel (GPU drawing · EXE · HTML): light pools in the middle of big floors · sharp cone edges · GPU-resident drawing kept with lights (16 nearest) · with shadow rays on, those lights stay per vertex
 Improved
+- Two overlapping glass objects now refract in two layers in the software renderer too (EXE)
+- opx.setShadow: sun shadows now also work in the software renderer (no GPU · EXE)
+- opx.setShadow: objects outside the screen and objects redrawn every frame (setBlob · soft bodies · liquids …) now cast shadows too (EXE)
+- Autocomplete parameter hints now start with type.name (float.posX · int.type …)
+- near-ground detail skips unused layers; software triangle filling and built-in terrain texture generation are faster.
 · Fluwery: height mode = shallow water equations (SWE · water really flows and spreads · wave speed from depth) · particle mode = vorticity confinement (Macklin & Müller PBF) · waves from the momentum of falling water · even stream thickness · real sink-size example (setSpacing down to 0.01)
 · Styler: right-clicking a node dims the others to 0.9 transparency · no hover highlight · that node's arrows drawn on top, thick, in the accent colour
 Fixed
+- Lite: dis. autocomplete stopped because moveEase had no description
+- Blurry, smeared terrain textures: big terrain images upload faster with frame time · blurry chunks first · higher bake resolution · the extra deliberate blur step is off
 - jdh build exe: removes the assets.lib left next to Windows EXEs (linker leftover · not needed to run)
 - optix: rays traced through glass that passed behind an object counted as hitting it — objects such as balls looked stretched backwards along the refracted light (the depth buffer has no thickness · now only just behind the surface counts, rays further behind keep going · EXE · HTML · software)
 - jdh build html: a previously compiled game engine was reused even after the runner source changed (only the version and libraries were compared)

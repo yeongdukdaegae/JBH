@@ -578,6 +578,18 @@ jobs:
           jdh new project PlantGame && cp tests/fixtures/plant-main.jb PlantGame/main.jb
           (cd PlantGame && timeout 120 jawbreaker . | tee ../plant-out.txt)
           bad=0; for e in 'plant dome [1]' 'plant ramp [1]' 'plant trig 1' 'plant count 30 30 0' 'plant rock [1]' 'plant bush [1]' 'plant real 16' 'plant trunk [1] [1]' 'plant grass ok' 'plant ok'; do grep -qxF "$e" plant-out.txt || { echo "✖ 없음 (Terra 심기): $e"; bad=1; }; done; exit $bad
+      - name: (0.10.2) Terra 자체 그림 + 칸 크기 (setTerrain 값 5개 · 색 그림 명도)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project TimgGame && cp tests/fixtures/timg-main.jb TimgGame/main.jb && cp tests/fixtures/timg-map.png TimgGame/
+          (cd TimgGame && timeout 120 jawbreaker . | tee ../timg-out.txt)
+          bad=0; for e in 'ti h -50 -4 -25' 'ti ok'; do grep -qxF "$e" timg-out.txt || { echo "✖ 없음 (Terra 자체 그림): $e"; bad=1; }; done; exit $bad
+      - name: (0.10.2) Terra 절벽 텍스쳐 · 흩뿌림 밉맵 (setCliffTexture · setPoliageMipmap · 직접 만든 모델 흩뿌리기)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CliffGame && cp tests/fixtures/cliff-main.jb CliffGame/main.jb
+          (cd CliffGame && timeout 120 jawbreaker . | tee ../cliff-out.txt)
+          bad=0; for e in 'cliff posts [1]' 'cliff ok'; do grep -qxF "$e" cliff-out.txt || { echo "✖ 없음 (절벽 · 밉맵): $e"; bad=1; }; done; exit $bad
       - name: (0.10.1) Terra polyBrush (오브젝트 모양으로 깎기 · cut · fill · seat · stamp · 직각 / 비탈)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -597,6 +609,37 @@ jobs:
           jdh new project OpxGame && cp tests/fixtures/opx-main.jb OpxGame/main.jb
           (cd OpxGame && timeout 120 jawbreaker . | tee ../opx-out.txt)
           grep -qxF 'opx rooms 5 at 1 0' opx-out.txt && grep -qxF 'opx ok' opx-out.txt
+      - name: (0.10.2) 하늘 · 시간대 (tra.setSun / setMoon) + 블룸 · AO · 그림자 켜기/끄기
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project SkyGame && cp tests/fixtures/sky-main.jb SkyGame/main.jb
+          (cd SkyGame && timeout 120 jawbreaker . | tee ../sky-out.txt)
+          grep -qxF 'sky day' sky-out.txt && grep -qxF 'sky night' sky-out.txt && grep -qxF 'sky ok' sky-out.txt
+      - name: (0.10.2) 색 보정 · 섞기 방식 (setBright … resetColor · opx.setBlendMode)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project ColGame && cp tests/fixtures/color-main.jb ColGame/main.jb
+          (cd ColGame && timeout 120 jawbreaker . | tee ../col-out.txt)
+          grep -qxF 'color set' col-out.txt && grep -qxF 'color ok' col-out.txt
+      - name: (0.10.2) 준말 (oje.setOC · opx.setBM · jaw.setMC)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project AbbrGame && cp tests/fixtures/abbr-main.jb AbbrGame/main.jb
+          (cd AbbrGame && timeout 120 jawbreaker . | tee ../abbr-out.txt)
+          grep -qxF 'abbr ok' abbr-out.txt
+      - name: (0.10.2) 리스트 복사 지연 (같이 쓰다 고칠 때만 복사 · 결과는 예전과 같음)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CowGame && cp tests/fixtures/cow-main.jb CowGame/main.jb
+          (cd CowGame && timeout 60 jawbreaker . | tee ../cow-out.txt)
+          bad=0; for e in 'cow a [1, 2, 3] b [10, 2, 3, 4]' 'cow c [[1, "x"], [3, "y"]] d [[1, "z"], [3, "y"]]' 'cow arg [1, 2, 3] [1, 2, 3, 99]' 'cow rec 1 ["x"] 5 ["x", "y"]' 'cow f [1, 2, 3] a [8, 2, 3]' 'cow clear [8, 2, 3] []' 'cow sum 1999000' 'cow ok'; do grep -qxF "$e" cow-out.txt || { echo "✖ 없음 (리스트 복사 지연): $e"; bad=1; }; done; exit $bad
+      - name: (0.10.2) 언어 고침 ([a and b] · not 값 · float 자리 정수 나눗셈 · returnVal();)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project LangFix && cp tests/fixtures/langfix-main.jb LangFix/main.jb
+          (cd LangFix && timeout 60 jawbreaker . | tee ../langfix-out.txt)
+          for l in 'lf and 1' 'lf or 1' 'lf under 1' 'lf g 0.5 q 0 nb 1' 'lf ok'; do grep -qxF "$l" langfix-out.txt; done
+          ! grep -qxF 'lf under 5' langfix-out.txt
       - name: (0.10.1) Fluwery 유체 투명도 (setClarity · 물 위 · 물속 · 끄기)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

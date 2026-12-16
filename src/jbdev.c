@@ -6200,7 +6200,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     envSnap();     /* 컴파일러 환경 변수 (플러그인이 바꿔도 자식을 띄울 때 되돌림) */
     { int pre = 0; for (int i = 1; i < argc; i++) if (argv[i][0] != L'-') { DWORD fa = GetFileAttributesW(argv[i]); if (fa != INVALID_FILE_ATTRIBUTES && !(fa & FILE_ATTRIBUTE_DIRECTORY)) pre = 1; }
       if (!pre || SELFTEST) plLoadAll(); }   /* 플러그인 (설정 창에서 켠 것) · 파일 하나만 연 순정 편집기는 플러그인 없이 */
-    autosaveArm(); if (AMBON && !SELFTEST) { if (!ambPlay()) AMBON = 0; }   /* (0.10.0) 자동 저장 · 앰비언트 음악 */
+    if (!SELFTEST) autosaveArm(); if (AMBON && !SELFTEST) { if (!ambPlay()) AMBON = 0; }   /* (0.10.0) 자동 저장 · 앰비언트 음악 */
     if (envGuard()) logLine(L"⚠ 플러그인이 컴파일러 설정 (%ls) 을 바꾸려 해 되돌렸습니다", ENVBAD);
     if (SELFTEST && openArg) {   /* 시험: 시작 창 그림 (최근 목록에 이 프로젝트) */
         wchar_t full[MAX_PATH]; if (GetFullPathNameW(openArg, MAX_PATH, full, NULL)) recentAdd(full);

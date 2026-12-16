@@ -618,7 +618,18 @@ static SDL_Texture *imgTexUp(Img *im) {
 /* oje.setExRender: 멀리 있는 면의 흐린 텍스쳐 — 단계 L (1 ~ 4) = 가로세로 1/2^L 로 평균내어 줄인 뒤 쌍선형으로 다시 키운 그림 (뭉개짐)
  *   작은 그림을 그대로 쓰면 렌더러에 따라 (선형 필터를 안 쓰는 소프트웨어 렌더러 등) 줄무늬가 생기므로 늘 보통 크기 (긴 변 ≤ 512) 로 만듦 */
 static SDL_Texture *pxTexLod(const unsigned char *src, int iw, int ih, int L);
+/* (0.10.2) tra.setPoliageMipmap: 그림 im 의 밉맵 단계 lv 부터 사용자 그림 u 를 씀 (GL = 그 단계 이하를 u 로 채움 · 기본 그리기 = 흐린 단계 대신 u) */
+typedef struct { Img *im, *u; int lv; } UMip; static UMip UMP[64]; static int nUMP, IMP_DIRTY;
+static SDL_Texture *imgTexLod(Img *im, int L);
+static const UMip *umipOf(const Img *im) { for (int i = 0; i < nUMP; i++) if (UMP[i].im == im) return &UMP[i]; return NULL; }
+void rd_user_mip(void *img, int lv, void *user) {
+    Img *im = img, *u = user; if (!im || !u || lv < 1) return; int i = 0; while (i < nUMP && UMP[i].im != im) i++;
+    if (i == nUMP) { if (nUMP >= 64) return; nUMP++; } UMP[i].im = im; UMP[i].u = u; UMP[i].lv = lv;
+    IMP_DIRTY = 1; if (im->tex) MIP_DIRTY(im->tex); if (im->up) MIP_DIRTY(im->up);   /* GL 밉맵 다시 */
+    for (int L = lv; L <= 4; L++) if (im->lod[L - 1]) { SDL_DestroyTexture(im->lod[L - 1]); im->lod[L - 1] = NULL; }
+}
 static SDL_Texture *imgTexLod(Img *im, int L) {
+    { const UMip *q = nUMP ? umipOf(im) : NULL; if (q && L >= q->lv && q->u != im) return imgTexLod(q->u, L - q->lv); }
     if (L < 1) return imgTexUp(im); if (L > 4) L = 4;
     if (im->lod[L - 1]) return im->lod[L - 1];
     if (!imgLoad(im) || !im->px) return imgTexUp(im);
