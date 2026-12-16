@@ -8,6 +8,7 @@
 //   tra.setTerrainNoise(pos, [w, h, d], "id", [cellsX, cellsZ], seed, roughness);   Perlin-noise hills (cells 1 – limit − 1 · roughness 0 – 1 · same seed = same land)
 //   tra.setTerrainFlat(pos, [w, h, d], "id", [cellsX, cellsZ]);      flat ground (height 0 = bottom of the box) — sculpt it with the brushes below
 //   tra.setTerrainLimit(n);                  limit on vertices per side (= heightmap pixels) (17 – 4097 · default 1025 · applies to terrains made afterwards · bigger = more memory and drawing work)
+//   tra.setSquareMode(bit);                layer texture borders per grid cell (1 = one layer per cell, the one with the largest share · unblended square tiles · 0 = smooth blending (default) · all terrains · short form setSqM)
 //
 // ── Sculpting in code ([x, z] = world coordinates · strongest at the center, fading smoothly to the radius) ──
 //   tra.raise("id", [x, z], radius, amount);        raise (negative = lower) · never leaves the box height

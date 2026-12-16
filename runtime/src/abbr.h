@@ -153,6 +153,7 @@ static const char *const JB_ABBR[][3] = {
     {"Terra", "setTL", "setTerrainLimit"},
     {"Terra", "setLR", "setLayerRule"},
     {"Terra", "setSM", "setSplatMap"},
+    {"Terra", "setSqM", "setSquareMode"},
     {"Terra", "setTC", "setTerrainColor"},
     {"Terra", "addS", "addScatter"},
     {"Terra", "setSR", "setScatterRule"},

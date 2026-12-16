@@ -1,5 +1,6 @@
 0.10.2
 추가
+- HTML: opx.setAO 둘레 가림 (WebGL2) · tra.setSquareMode(bit) (setSqM) 지형 겹 그림 경계를 칸 단위 네모 타일로
 - Terra 가까운 땅 선명하게: 내장 지형 그림 (terra/grass · dirt · rock 등 8 가지) 1024px · EXE(GL) · HTML(WebGL) 에서 카메라 80m 안의 땅은 원래 겹 그림의 세부를 직접 칠함 (칠한 길 · 절벽 · 풀색은 그대로)
 - 리스트 복사 지연: 대입 · 인자 · 필드 · 반환에서 리스트를 바로 복사하지 않고 같이 쓰다가 고칠 때만 복사 (큰 리스트가 빨라짐 · 결과는 예전과 같음 · JDH_NOCOW=1 = 예전 방식)
 - jdh build exe: 창 게임 EXE 를 두 번 눌러 열면 검은 콘솔 창이 함께 뜨지 않음 (콘솔에서 실행하면 출력은 그대로 · --console 은 예전처럼)

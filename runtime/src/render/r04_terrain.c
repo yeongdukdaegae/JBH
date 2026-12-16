@@ -9,6 +9,7 @@ void rd_ter_gone_grass(TerGrass *g) { if (g->tex) SDL_DestroyTexture((SDL_Textur
 static void rd_ter_fb_free(Terra *T);
 static void tdDrop(Terra *T) { TDet *D = T->det; if (!D) return; tdFreeGPU(D); free(D->wb[0]); free(D->wb[1]); free(D->cv); free(D); T->det = NULL; }
 /* (0.10.2) 가까운 땅 직접 칠하기: 겹 그림 (불러온 뒤 한 번) · 몫 그림 (카메라 가까운 조각 · 데이터가 바뀐 조각만 · 프레임에 3 ms 까지) */
+extern int TER_SQUARE;   /* terra.c (0.10.2) tra.setSquareMode: 몫 그림에 칸마다 겹 하나 (uTdH.xy < 0 = 칸 가운데 읽기) */
 static TDet *tdPrep(Terra *T) {
     if (TD_ON < 0) TD_ON = getenv("JDH_NOTERDET") == NULL;
     if (!TD_ON || !GLON || T->nx < 2 || T->nz < 2 || T->nx > 2049 || T->nz > 2049 || !T->ch) return NULL;
@@ -23,14 +24,17 @@ static TDet *tdPrep(Terra *T) {
         if (px != D->lpx[k]) { D->lpx[k] = px; if (px) tdLayUp(D, k, L); }
         double tl = L->tile > 1e-9 ? L->tile : 1; D->P[8 + k * 4] = px ? (float)(1 / tl) : 0; D->P[9 + k * 4] = px ? (float)L->w : 0; D->P[10 + k * 4] = D->P[11 + k * 4] = 0; nl += px != NULL; }
     if (!nl) return NULL;
-    D->P[0] = (float)T->lo[0]; D->P[1] = (float)T->lo[2]; D->P[2] = (float)(1 / (T->nx * T->dx)); D->P[3] = (float)(1 / (T->nz * T->dz)); D->P[4] = 0.5f / T->nx; D->P[5] = 0.5f / T->nz; D->P[6] = (float)TD_R; D->P[7] = 0;
+    D->P[0] = (float)T->lo[0]; D->P[1] = (float)T->lo[2]; D->P[2] = (float)(1 / (T->nx * T->dx)); D->P[3] = (float)(1 / (T->nz * T->dz)); D->P[4] = (TER_SQUARE ? -0.5f : 0.5f) / T->nx; D->P[5] = (TER_SQUARE ? -0.5f : 0.5f) / T->nz; D->P[6] = (float)TD_R; D->P[7] = 0;
     double t0 = perf_now();
     for (int cz = 0; cz < T->cnz; cz++) for (int cx = 0; cx < T->cnx; cx++) { int k = cz * T->cnx + cx; TerChunk *C = &T->ch[k]; if (D->cv[k] == C->ver) continue;
         int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH; if (cw <= 0 || chh <= 0) continue;
         double x0 = T->lo[0] + ia * T->dx, x1 = x0 + cw * T->dx, z0 = T->lo[2] + ja * T->dz, z1 = z0 + chh * T->dz, ex = C3E[0] < x0 ? x0 - C3E[0] : C3E[0] > x1 ? C3E[0] - x1 : 0, ez = C3E[2] < z0 ? z0 - C3E[2] : C3E[2] > z1 ? C3E[2] - z1 : 0;
         if (ex * ex + ez * ez > (TD_R + 20) * (TD_R + 20)) continue;
         if (perf_now() - t0 > 3) goto done;
-        for (int j = ja; j <= ja + chh; j++) for (int i = ia; i <= ia + cw; i++) { float w8[8]; ter_weights(T, i, j, w8); unsigned char *a = D->wb[0] + ((size_t)j * D->nx + i) * 4, *b = D->wb[1] + ((size_t)j * D->nx + i) * 4;
+        for (int j = ja; j <= ja + chh; j++) for (int i = ia; i <= ia + cw; i++) { float w8[8];
+            if (TER_SQUARE) { int ci = i < T->nx - 1 ? i : T->nx - 2, cj = j < T->nz - 1 ? j : T->nz - 2; float s8[8] = {0}, t8[8]; for (int q = 0; q < 4; q++) { ter_weights(T, ci + (q & 1), cj + (q >> 1), t8); for (int e = 0; e < 8; e++) s8[e] += t8[e]; }
+                int bk = 0; for (int e = 1; e < 8; e++) if (s8[e] > s8[bk]) bk = e; for (int e = 0; e < 8; e++) w8[e] = e == bk; }
+            else ter_weights(T, i, j, w8); unsigned char *a = D->wb[0] + ((size_t)j * D->nx + i) * 4, *b = D->wb[1] + ((size_t)j * D->nx + i) * 4;
             for (int q = 0; q < 4; q++) { double u = w8[q], v = w8[4 + q]; a[q] = (unsigned char)(u <= 0 ? 0 : u >= 1 ? 255 : u * 255 + 0.5); b[q] = (unsigned char)(v <= 0 ? 0 : v >= 1 ? 255 : v * 255 + 0.5); } }
         tdWUp(D, ia, ja, cw + 1, chh + 1); D->cv[k] = C->ver;
     }

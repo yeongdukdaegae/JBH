@@ -20,6 +20,7 @@ run{
     loop [n < 30]{ oje.waitF(1); n = n + 1; }
     print("cliff posts " + [tra.scatterCount("land", "posts") > 0]);
     tra.setCliffTexture("land", "", 0);
+    tra.setSquareMode(1); tra.setSqM(0);   // (0.10.2) 칸 단위 겹 경계 켜고 끄기 (다시 굽기)
     oje.waitF(2);
     print("cliff ok");
     jaw.terminate();

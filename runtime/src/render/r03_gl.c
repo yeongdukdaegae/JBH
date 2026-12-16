@@ -131,7 +131,7 @@ static int glInit(void) {
         /* (0.10.2) 가까운 땅 직접 칠하기: 원래 겹 그림 ÷ 구운 해상도로 흐린 겹 그림 (몫은 꼭짓점 몫 그림) → 구운 그림에 곱함 · 비탈은 법선 쪽 면에 투영 */
         "vec3 tdet() { vec3 dx = dFdx(vW), dy = dFdy(vW), an = abs(cross(dx, dy)); bool top = an.y >= max(an.x, an.z), sx = an.x > an.z;\n"
         "  vec2 p = top ? vW.xz : (sx ? vec2(vW.z, -vW.y) : vec2(vW.x, -vW.y)), px = top ? dx.xz : (sx ? vec2(dx.z, -dx.y) : vec2(dx.x, -dx.y)), py = top ? dy.xz : (sx ? vec2(dy.z, -dy.y) : vec2(dy.x, -dy.y)); float m2 = max(dot(px, px), dot(py, py));\n"
-        "  float dist = length(vW - uEye); if (dist > uTdH.z) return vec3(1.0); vec2 wu = vec2((vW.x - uTdO.x) * uTdO.z + uTdH.x, (vW.z - uTdO.y) * uTdO.w + uTdH.y); vec4 w0 = texture2D(uTW0, wu), w1 = texture2D(uTW1, wu); vec3 hi = vec3(0.0), lo = vec3(0.0);\n"
+        "  float dist = length(vW - uEye); if (dist > uTdH.z) return vec3(1.0); vec2 wu = vec2((vW.x - uTdO.x) * uTdO.z, (vW.z - uTdO.y) * uTdO.w); if (uTdH.x < 0.0) { vec2 nn = 0.5 / -uTdH.xy; wu = (floor(wu * nn) + 0.5) / nn; } else wu += uTdH.xy; vec4 w0 = texture2D(uTW0, wu), w1 = texture2D(uTW1, wu); vec3 hi = vec3(0.0), lo = vec3(0.0);\n"
         "  #define TL(k, S, W) if (uTdT[k].y > 0.0) { vec2 uv = p * uTdT[k].x; float al = 0.5 * log2(max(m2 * uTdT[k].x * uTdT[k].x * uTdT[k].y * uTdT[k].y, 1e-10)), lb = log2(max(uTdT[k].y * uTdT[k].x / uTdB, 1e-6)); vec3 h = texture2D(S, uv).rgb; hi += W * h; lo += W * (lb > al + 0.2 ? texture2D(S, uv, lb - al).rgb : h); }\n"
         "  TL(0, uTL0, w0.r) TL(1, uTL1, w0.g) TL(2, uTL2, w0.b) TL(3, uTL3, w0.a) TL(4, uTL4, w1.r) TL(5, uTL5, w1.g) TL(6, uTL6, w1.b) TL(7, uTL7, w1.a) \n"
         "  #undef TL\n"
@@ -991,7 +991,8 @@ static void glDraw3(void) {
     rtLightsU(U + 296);   /* (0.10.2) 겉면에 비치는 빛 → U[296 ~ 360] */
     U[362] = MIRON ? 1.0f : 0.0f;   /* (0.10.2) 평면 거울 그림 있음 (jbw.mjs rt.mro) */
     /* (0.10.2) 붙박이: 광원 오브젝트 · 금속은 꼭짓점 빛 (render.c VS2 uVx 와 같음) · 거울 그림은 거울 면 뒤를 버리고 감기는 방향 반대 · 거울 칸만 칠함 */
-    U[367] = OPX_BLOOM && !MIRP && !getenv("JDH_NOBLOOM") ? 1.0f : 0.0f;   /* (0.10.2) opx.setBloom (jbw.mjs bloom) */
+    U[367] = OPX_BLOOM && !MIRP && !getenv("JDH_NOBLOOM") ? 1.0f : 0.0f;
+    if (OPX_AO && !MIRP && !getenv("JDH_NOAO")) { const char *e = getenv("JDH_AOR"), *k = getenv("JDH_AOK"); U[560] = 1; U[561] = (float)((f + n) / (f - n)); U[562] = (float)(-2 * f * n / (f - n)); U[563] = (float)C3f; U[564] = e ? (float)atof(e) : 0.6f; U[565] = k ? (float)atof(k) : 2.0f; }   /* U[512 ~ 540] = 그림자 */   /* (0.10.2) opx.setAO → jbw.mjs aoGL */   /* (0.10.2) opx.setBloom (jbw.mjs bloom) */
     U[364] = (float)nLOU; U[365] = (nLOU > 0 || RT_MTL) ? 1.0f : 0.0f; U[366] = MIRP ? 1.0f : 0.0f;
     if (MIRP) { U[368] = (float)MPW[0]; U[369] = (float)MPW[1]; U[370] = (float)MPW[2]; U[371] = (float)(MPW[3] + 1e-3); } else U[371] = -1e30f;
     { float R12[12]; rtReflU(R12); for (int q = 0; q < 6; q++) U[372 + q] = R12[6 + q]; }

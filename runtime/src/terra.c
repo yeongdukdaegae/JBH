@@ -263,6 +263,7 @@ void ter_grass_far(Terra *T, int cx, int cz, unsigned char *out) {
     }
 }
 typedef struct { double tw, lodK[8]; const float *NZ; Terra *T; int ia, ja, cw, chh, res, r0, g0, b0, anyImg; unsigned char *out; const float *W; double gt[8][4]; int perTx, sg; const float *Wf; double avgL[8], hbD; } BkX;
+int TER_SQUARE;   /* (0.10.2) tra.setSquareMode — 겹 그림 경계를 칸 단위로 (칸마다 몫이 가장 큰 겹 하나 · 섞지 않음) */
 static void bkRows(void *cx_, int y0, int y1) {   /* 굽기: 텍셀 줄 y0 ~ y1 (일꾼 스레드에서 나눠 · 읽기만) */
     BkX *X = cx_; Terra *T = X->T; int ia = X->ia, ja = X->ja, cw = X->cw, chh = X->chh, res = X->res, r0 = X->r0, g0 = X->g0, b0 = X->b0; unsigned char *out = X->out; const float *W = X->W; double (*gt)[4] = X->gt;
     for (int ty = y0; ty < y1; ty++) for (int tx = 0; tx < res; tx++) {
@@ -279,6 +280,7 @@ static void bkRows(void *cx_, int y0, int y1) {   /* 굽기: 텍셀 줄 y0 ~ y1 
             double u2 = gx - i2, v2 = gz - j2; const float *A = X->Wf + ((size_t)j2 * sw + i2) * 8, *B = A + 8, *Cc = A + (size_t)sw * 8, *D = Cc + 8;
             for (int k = 0; k < 8; k++) wt[k] = (float)((A[k] * (1 - u2) + B[k] * u2) * (1 - v2) + (Cc[k] * (1 - u2) + D[k] * u2) * v2); }
         else for (int k = 0; k < 8; k++) wt[k] = (float)((a[k] * (1 - u) + b[k] * u) * (1 - v) + (c[k] * (1 - u) + d[k] * u) * v);
+        if (TER_SQUARE) { int bk = 0; double bw = -1; for (int k = 0; k < 8; k++) { double m = a[k] + b[k] + c[k] + d[k]; if (m > bw) { bw = m; bk = k; } } for (int k = 0; k < 8; k++) wt[k] = k == bk; }   /* 칸 가운데 몫 (네 꼭짓점 평균) 이 가장 큰 겹 */
         double sk[8][3]; int nk = 0, kk[8];
         for (int k = 0; k < 8; k++) {
             double w = wt[k]; if (w < 0.004) continue;

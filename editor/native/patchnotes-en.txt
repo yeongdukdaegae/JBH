@@ -1,5 +1,6 @@
 0.10.2
 Added
+- HTML: opx.setAO ambient occlusion (WebGL2) · tra.setSquareMode(bit) (setSqM) makes terrain layer borders square tiles per cell
 - Sharper near terrain: built-in terrain textures (terra/grass · dirt · rock and 5 more) are 1024 px · in EXE (GL) and HTML (WebGL) ground within 80 m of the camera paints the detail of the original layer textures directly (painted paths · cliffs · grass tint stay)
 - Lazy list copies: assigning, passing, storing in fields and returning a list no longer copies it right away — the copy happens only when one side changes it (big lists are faster · same results · JDH_NOCOW=1 = old way)
 - jdh build exe: a window game EXE opened by double-click no longer shows a black console window (run from a console it still prints · --console as before)
