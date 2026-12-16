@@ -16,6 +16,15 @@ static int ix(double v, int n, const char *w, Node *node) {
     return (int)v - 1;
 }
 static inline int numTy(int t) { return t == TY_INT || t == TY_FLOAT || t == TY_BIT; }
+double evn(Node *e, Env *env);
+/* (0.10.2) 식의 글자 모양 (fmt_val(chkd(ev(n))) 와 같음) — 글자 그대로 · 글자 변수는 복사 없이 (borrow = 1) · *own = 지울 것 (없으면 NULL) */
+static const char *sView(Node *n, Env *env, char **own, int borrow) {
+    *own = NULL;
+    if (!n->chk && n->k == N_STR) return n->str;
+    if (!n->chk && borrow && n->k == N_ID && n->ty == TY_STRING) { Value *r = ev_ref(n, env); if (r && r->k == V_STR) return r->u.s; }
+    if (!n->chk && numTy(n->ty)) { double x = evn(n, env); return *own = fmt_val(v_num(x), n->ty); }
+    Value v = chkd(ev(n, env), n); *own = fmt_val(v, n->ty); v_free(&v); return *own;
+}
 static double binNum(Node *e, double x, double y);
 /* 숫자 식은 값을 만들지 않고 바로 (변수는 복사 없이 읽음) — 결과는 ev 와 같음 */
 double evn(Node *e, Env *env) {
@@ -305,6 +314,14 @@ Value ev(Node *e, Env *env) {
         if (op == '&') { double a = evn(e->a, env); if (a == 0) return v_num(0); return v_num(evn(e->b, env) != 0); }
         if (op == '|') { double a = evn(e->a, env); if (a != 0) return v_num(1); return v_num(evn(e->b, env) != 0); }
         if (numTy(e->a->ty) && numTy(e->b->ty) && !e->a->chk && !e->b->chk) { double x = evn(e->a, env), y = evn(e->b, env); return v_num(binNum(e, x, y)); }   /* 숫자끼리: 복사 없이 */
+        if ((op == '+' && e->ty == TY_STRING) || ((op == 'e' || op == 'n') && e->a->ty == TY_STRING && e->b->ty == TY_STRING)) {   /* (0.10.2) 글자: 변수 · 글자 그대로는 복사 없이 */
+            char *oa, *ob; int safe = e->b->k == N_STR || e->b->k == N_NUM || e->b->k == N_ID;   /* 오른쪽이 왼쪽 변수를 바꿀 수 없을 때만 왼쪽을 빌려 씀 */
+            const char *x = sView(e->a, env, &oa, safe), *y = sView(e->b, env, &ob, 1);
+            Value r;
+            if (op == '+') { size_t lx = strlen(x), ly = strlen(y); char *t = jb_alloc(lx + ly + 1); memcpy(t, x, lx); memcpy(t + lx, y, ly + 1); r = v_strown(t); }
+            else { int q = !strcmp(x, y); r = v_num(op == 'e' ? q : !q); }
+            free(oa); free(ob); return r;
+        }
         Value a = chkd(ev(e->a, env), e->a), b = chkd(ev(e->b, env), e->b);
         int isI = e->ty == TY_INT; Value r;
         if (op == '+' && e->ty == TY_STRING) {

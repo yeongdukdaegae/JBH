@@ -48,6 +48,7 @@ Added
 - Lite: SteamFunk 2D region wind (setWind with 6 args) · the language fixes ([a and b] · not in values · integer division in float places · returnVal();)
 Improved
 - Compiler (stage 3): file and public number variables are read and written directly in C · numeric list[i] and matrix[r, c] items are read and written directly in C (a non-number or out-of-range item re-runs just that statement in the interpreter → same results and errors) · bodies with goTo are compiled too · lighter per-statement gate — loop tests: lists 3.7× and file variables 3.5× faster
+- Faster strings: text + text and text == / != compare without copies · integers turned into text without printf · strLen counts 8 bytes at a time (compare loop about 1.4× · same results)
 - Compiler: builds for another OS (--target) are compiled too (C is generated with a runner for this PC, then built for the target · numbers are written as hex floats so every PC generates the same text)
 - Language: and · or · not inside one [ ] ([a and b]) · not in value expressions · integer division in float places (float variables · arguments) gives decimals (64 / 128 = 0.5) · returnVal(); leaves a function that returns no value · setObjAlpha takes 0 – 1 decimals (integers still 0 – 255) · project.jbs saved as UTF-8 with BOM is read
 - Lazy list copies: assigning, passing, storing in fields and returning a list no longer copies it right away — the copy happens only when one side changes it (big lists are faster · same results · JDH_NOCOW=1 = old way)

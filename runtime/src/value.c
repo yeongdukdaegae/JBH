@@ -183,6 +183,12 @@ char *fmt_float(double x) {
 static char *num_str(double v) {   /* JS String(number) */
     if (isnan(v)) return jb_strdup("NaN");
     if (isinf(v)) return jb_strdup(v < 0 ? "-Infinity" : "Infinity");
+    if (v == trunc(v) && fabs(v) < 9e15) {   /* (0.10.2) 정수는 printf 없이 (글자는 %.0f 와 같음) */
+        char b[24], *q = b + 23; *q = 0; unsigned long long u = (unsigned long long)fabs(v);
+        do { *--q = (char)('0' + u % 10); u /= 10; } while (u);
+        if (v < 0) *--q = '-';
+        return jb_strdup(q);
+    }
     if (v == trunc(v) && fabs(v) < 1e21) { char b[64]; snprintf(b, sizeof b, "%.0f", v); if (!strcmp(b, "-0")) strcpy(b, "0"); return jb_strdup(b); }
     char b[64];
     for (int p = 1; p <= 17; p++) { snprintf(b, sizeof b, "%.*g", p, v); if (strtod(b, NULL) == v) break; }
