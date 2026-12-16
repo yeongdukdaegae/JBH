@@ -1,14 +1,14 @@
 /* render/r06_scene3d.c — 3D 장면 그리기 (render3dIn — 오브젝트 · 지형 · 동굴 · 투영)
  * render.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
 /* MBBon · MBB · MBBe = r02_tri3d.c (r03 의 거울 그림 가위에서도 씀) */
-static void terStgFrame(void) {   /* (0.10.2 · 「터레인 흐리게 깨짐」) 올림 몫 = 프레임 시간에 비례 (느린 PC 는 한 프레임에 더 올림 · 384 KB 고정이면 3 fps 에서 2048 조각 하나에 1 분) */
+static void terStgFrame(void) {   /* 올림 몫 = 프레임 시간에 비례 (느린 PC 는 한 프레임에 더 올림 · 384 KB 고정이면 3 fps 에서 2048 조각 하나에 1 분) */
     static double last; double now = perf_now(), dt = last > 0 ? now - last : 16; last = now; if (dt > 250) dt = 250;
     long base = FR_LATE ? 0 : FR_PRESS ? TER_STG_MAX / 4 : TER_STG_MAX, byT = dt > 16 ? (long)(dt * (24 << 10)) : 0;
     static int old = -1; if (old < 0) old = getenv("JDH_OLDSTG") != NULL; if (old) byT = 0;
     TER_STG = base > byT ? base : byT; if (TER_STG > (12L << 20)) TER_STG = 12L << 20;
     TER_STGB = old ? 0 : (2L << 20) + byT;
 }
-/* (0.10.2) opx.setShadow: 화면 밖 물체도 그림자 지도 범위 (빛 방향으로 본 원기둥) 안이면 그림자만 드리우게 붙박이 항목으로 (sho = 1 · 본 그림에서는 빠짐) · JDH_NOSHOFF=1 끔 */
+/* opx.setShadow: 화면 밖 물체도 그림자 지도 범위 (빛 방향으로 본 원기둥) 안이면 그림자만 드리우게 붙박이 항목으로 (sho = 1 · 본 그림에서는 빠짐) · JDH_NOSHOFF=1 끔 */
 static int R3_SHO; static int R3_SHOD = -1;
 static int shCastOff(Obj *o, const Model3 *md, M3 *m, const double *s, const double *P_, double R, int nLO, double frNW, double frNH) {
     if (!OPX_SHADOW || !GLON || MIRP || !rtOK() || (o->alpha >= 0 && o->alpha < 255)) return 0;
@@ -40,7 +40,7 @@ static void render3dIn(DrawList *dl) {
         const double *N = MPW; double e = dot3(N, C3E) - N[3]; for (int q = 0; q < 3; q++) C3E[q] -= 2 * e * N[q];
         double *A[3] = {C3R, C3U, C3F}; for (int k = 0; k < 3; k++) { double t = dot3(N, A[k]); for (int q = 0; q < 3; q++) A[k][q] -= 2 * t * N[q]; }
         MPC[0] = dot3(N, C3R); MPC[1] = dot3(N, C3U); MPC[2] = dot3(N, C3F); MPC[3] = dot3(N, C3E) - N[3] - 1e-3;
-        /* (0.10.2 · 최적화) 거울이 차지하는 화면 칸 (거울 면 위 점은 비친 눈에서도 같은 자리) — 이 칸 밖이나 거울 뒤쪽 물체는 거울 그림에 안 넣음 */
+        /* (최적화) 거울이 차지하는 화면 칸 (거울 면 위 점은 비친 눈에서도 같은 자리) — 이 칸 밖이나 거울 뒤쪽 물체는 거울 그림에 안 넣음 */
         MBBon = !getenv("JDH_NOMIRCULL"); MBB[0] = MBB[1] = 1e30; MBB[2] = MBB[3] = -1e30;
         for (int k = -1; k < nMIRS && MBBon; k++) { const Obj *mo = k < 0 ? (const Obj *)MIRO : (const Obj *)MIRS[k]; if (!mo || !mo->m3 || !mo->m3->model) { MBBon = 0; break; }
             Model3 *mm = mo->m3->model; if (mm->rad <= 0) { double r = 1e-9; for (int q = 0; q < mm->nv; q++) r = fmax(r, sqrt(dot3(mm->v[q], mm->v[q]))); mm->rad = r; }
@@ -51,10 +51,10 @@ static void render3dIn(DrawList *dl) {
         MBBe = dot3(N, C3E) - N[3];
     }
     if (MIRP) { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_STG = 0; GGEN_MS = 0; }   /* 거울 그림: 프레임 세기 · 굽기 · 올리기 없음 (본 그림 몫) */
-    else { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 640L * 640; frPressure(); terStgFrame(); GGEN_MS = FR_PRESS ? 0.5 : 2.0; }   /* (0.10.1) 한 프레임에 굽는 양을 나눔 (새 지형에 들어설 때 한 번에 몰려 끊기지 않게) */
+    else { nT3B = 0; nH3 = 0; nG3 = 0; nRIT = 0; RZMAX = 0; RZMIN = 1e30; nRHO = 0; T3_BUDGET = 0; TER_FRAME++; TER_BUDGET = 640L * 640; frPressure(); terStgFrame(); GGEN_MS = FR_PRESS ? 0.5 : 2.0; }   /* 한 프레임에 굽는 양을 나눔 (새 지형에 들어설 때 한 번에 몰려 끊기지 않게) */
     WATSH = !getenv("JDH_NOWATSH");
     hexRGB(bgNow, &EXF[0], &EXF[1], &EXF[2]);
-    if (!MIRP) skyFrame();   /* (0.10.2) 하늘: 빛 · 안개색 */
+    if (!MIRP) skyFrame();   /* 하늘: 빛 · 안개색 */
     { extern int flu_waters(double (*w)[9], const Model3 **md, int max); nWAT = flu_waters(WAT, WMD, 8); WUND = -1;
       for (int k = 0; k < nWAT && WUND < 0; k++) if (C3E[0] >= WAT[k][0] && C3E[0] <= WAT[k][1] && C3E[2] >= WAT[k][2] && C3E[2] <= WAT[k][3] && C3E[1] < WAT[k][4]) WUND = k;
       if (WUND >= 0 && !MIRP) {   /* 물속: 배경 = 물색 (조금 어둡게) */
@@ -62,9 +62,9 @@ static void render3dIn(DrawList *dl) {
           SDL_FRect R = {0, 0, (float)w, (float)h}; SDL_RenderFillRectF(ren, &R);
           for (int q = 0; q < 3; q++) WAT[WUND][6 + q] *= 0.7;
       } else if (!MIRP) skyDraw(); }
-    /* (0.9.3) 광원 오브젝트 (oje.setObjLight) — 점광 · 세기 × 색 × max(0, n·l) / (1 + (d/4)²) · 자기 자신은 비추지 않음 */
+    /* 광원 오브젝트 (oje.setObjLight) — 점광 · 세기 × 색 × max(0, n·l) / (1 + (d/4)²) · 자기 자신은 비추지 않음 */
     Obj *LO[16]; int nLO = 0;
-    /* (0.10.1) 목록이 그대로면 (dl->gen) 빛 · 동굴 조각 자리만 기억해 두고 그것만 봄 — 나무 2 만 그루를 매 프레임 세 번 훑던 것 */
+    /* 목록이 그대로면 (dl->gen) 빛 · 동굴 조각 자리만 기억해 두고 그것만 봄 — 나무 2 만 그루를 매 프레임 세 번 훑던 것 */
     static int *SPI, nSPL = -1, nSPC, capSP; static unsigned spGen; static int spN;
     if (!dl->gen || dl->gen != spGen || dl->n != spN || nSPL < 0) {
         if (capSP < dl->n + 1) { capSP = dl->n + 256; SPI = jb_realloc(SPI, sizeof(int) * capSP); }
@@ -89,7 +89,7 @@ static void render3dIn(DrawList *dl) {
         int nv_ = 0; static int *VI; static int viCap; if (dl->n > viCap) { viCap = dl->n + 256; VI = jb_realloc(VI, sizeof(int) * viCap); }
         for (int q = 0; q < nCI; q++) { int i = CI[q]; Obj *o = dl->v[i]; cvOn[i] = 0; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || !o->m3->model->cave) continue; Model3 *md = o->m3->model;
             float *b = cvB[i];
-            if (md->cvBBv != CAVE_VER + 1) {   /* (0.10.1) 조각 상자는 동굴이 바뀔 때만 다시 (전에는 매 프레임 꼭짓점을 다 훑음) */
+            if (md->cvBBv != CAVE_VER + 1) {   /* 조각 상자는 동굴이 바뀔 때만 다시 (전에는 매 프레임 꼭짓점을 다 훑음) */
                 float *q = md->cvBB; q[0] = q[1] = q[2] = 1e30f; q[3] = q[4] = q[5] = -1e30f;
                 for (int k = 0; k < md->ncvs; k++) for (int a = 0; a < 3; a++) { q[a] = fminf(q[a], md->cvs[k][a]); q[3 + a] = fmaxf(q[3 + a], md->cvs[k][a]); }
                 float sp = fmaxf(q[3] - q[0], fmaxf(q[4] - q[1], q[5] - q[2])) * 0.35f + 1; for (int a = 0; a < 3; a++) { q[a] -= sp; q[3 + a] += sp; }
@@ -102,14 +102,14 @@ static void render3dIn(DrawList *dl) {
     R3P[0] = perf_now() - r3p0; r3p0 = perf_now();
     int sgOn = MIRP ? 0 : sgFrame(dl, frNW, frNH);   /* 거울 그림은 칸 가림 캐시를 쓰지 않음 (눈이 달라 캐시가 흐트러짐) */
     R3P[1] = perf_now() - r3p0; r3p0 = perf_now();
-    R3_NOW = perf_now();   /* (0.10.1) 프레임 시각 한 번 (물체마다 시계를 읽던 것 · 숲 나무 수천 그루) */
+    R3_NOW = perf_now();   /* 프레임 시각 한 번 (물체마다 시계를 읽던 것 · 숲 나무 수천 그루) */
     static int ctOn = -1; if (ctOn < 0) ctOn = getenv("JDH_R3_STATS") != NULL; double ctT = ctOn ? perf_now() : 0; int ctC = 0;
-    /* (0.10.1) 그릴 물체 번호 목록 (칸째 시야 밖은 뺌 · 순서는 그대로) — 수만 개를 돌며 건너뛰던 것을 볼 것만 */
+    /* 그릴 물체 번호 목록 (칸째 시야 밖은 뺌 · 순서는 그대로) — 수만 개를 돌며 건너뛰던 것을 볼 것만 */
     static int *VIS; static int capVIS; int nVIS = 0;
     if (capVIS < dl->n + 1) { capVIS = dl->n + 1024; VIS = jb_realloc(VIS, sizeof(int) * capVIS); }
     if (sgOn) { for (int i = 0; i < dl->n; i++) if (!SGskip[i]) VIS[nVIS++] = i; R3_OBJD += dl->n - nVIS; }
     else { for (int i = 0; i < dl->n; i++) VIS[i] = i; nVIS = dl->n; }
-    /* (0.10.1 · 사용자: 「최적화 더」) 동굴 · 터널 안: 붙박이 물체마다 바위 가림 광선 두 개 (가운데 · 꼭대기) — 다시 볼 차례인 것만 모아 일꾼 스레드로 한꺼번에 (결과는 같은 SGcb 에)
+    /* 동굴 · 터널 안: 붙박이 물체마다 바위 가림 광선 두 개 (가운데 · 꼭대기) — 다시 볼 차례인 것만 모아 일꾼 스레드로 한꺼번에 (결과는 같은 SGcb 에)
      *   예전: 그리기 줄에서 하나씩 (달리는 기차가 터널에 들어가면 수백 개가 매 프레임) · JDH_NOCBPAR=1 = 예전 */
     { static int off = -1; if (off < 0) off = getenv("JDH_NOCBPAR") != NULL;
       if (!off && nCAVES && !noCC && CAVE_CAM && sgOn && NOCC_ == 0) {
@@ -123,15 +123,15 @@ static void render3dIn(DrawList *dl) {
       } }
     for (int vq = 0; vq < nVIS; vq++) { int i = VIS[vq];
         if (MIRP && mirIn(dl->v[i])) continue;   /* 거울 그림: 거울 자신은 빼고 */
-        if (vq + 8 < nVIS) { const char *po = (const char *)dl->v[VIS[vq + 8]]; __builtin_prefetch(po); __builtin_prefetch(po + 64); __builtin_prefetch(po + offsetof(Obj, m3)); }   /* (0.10.1) 앞 물체 미리 읽기 */
+        if (vq + 8 < nVIS) { const char *po = (const char *)dl->v[VIS[vq + 8]]; __builtin_prefetch(po); __builtin_prefetch(po + 64); __builtin_prefetch(po + offsetof(Obj, m3)); }   /* 앞 물체 미리 읽기 */
         if (ctOn) { double t_ = perf_now(); CT_MS[ctC] += t_ - ctT; ctT = t_; } ctC = 0; T3_DF = 0;
-        { static int on = -1; if (on < 0) on = getenv("JDH_OBJMS") != NULL; if (on) {   /* (0.10.2) 시험용: 물체마다 CPU ms (240 프레임 평균 · 거울 그림은 한 줄) */ static const char *ln; static double tl, acc[64]; static const char *nm[64]; static int nn, fr; double t_ = perf_now();
+        { static int on = -1; if (on < 0) on = getenv("JDH_OBJMS") != NULL; if (on) {   /* 시험용: 물체마다 CPU ms (240 프레임 평균 · 거울 그림은 한 줄) */ static const char *ln; static double tl, acc[64]; static const char *nm[64]; static int nn, fr; double t_ = perf_now();
             if (ln) { int k; for (k = 0; k < nn && nm[k] != ln; k++); if (k == nn && nn < 64) nm[nn++] = ln; if (k < 64) acc[k] += t_ - tl; }
             ln = MIRP ? "(거울 그림)" : dl->v[i]->id; tl = t_; if (vq == 0 && !MIRP && ++fr % 240 == 0) { for (int k = 0; k < nn; k++) if (acc[k] / 240 > 0.05) fprintf(stderr, "[obj] %s %.2f\n", nm[k], acc[k] / 240); fprintf(stderr, "--\n"); memset(acc, 0, sizeof acc); } } }
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
         if (o->ter && !terVis) continue;
-        if (o->m3->model->cave && !noCC && !cvOn[i]) { R3_OBJD++; continue; }   /* (0.10.1) 바위 뒤 동굴 조각 */
-        if (o->ter) { int t0_ = nT3B; double m0 = perf_now(); DYNON = 1; terDraw(o->ter, o, nLO, LO); T3_GRS = 0; T3_SM = 0; R3_MS[0] += perf_now() - m0; R3_TERT += nT3B - t0_; continue; }   /* (0.10.1) Terra */
+        if (o->m3->model->cave && !noCC && !cvOn[i]) { R3_OBJD++; continue; }   /* 바위 뒤 동굴 조각 */
+        if (o->ter) { int t0_ = nT3B; double m0 = perf_now(); DYNON = 1; terDraw(o->ter, o, nLO, LO); T3_GRS = 0; T3_SM = 0; R3_MS[0] += perf_now() - m0; R3_TERT += nT3B - t0_; continue; }   /* Terra */
         if (o->gas) { if (o->gas->dim == 3 && !o->off) nGasQ++; continue; }   /* SteamFunk 기체 — 물체를 다 넣은 뒤 (아래) */
         Model3 *md = o->m3->model; M3 *m = o->m3; const Soft *sf = o->soft && o->soft->dim == 3 && (!o->soft->idle || o->soft->shaped) && o->soft->model == md ? o->soft : NULL;
         if (sf) md = softMesh(md, sf);
@@ -144,13 +144,13 @@ static void render3dIn(DrawList *dl) {
             if (L >= 0) { if (!LODS[L]) LODS[L] = m3_sphere(SEG[L]); if (LODS[L]->nv < md->nv) md = LODS[L]; }
         }
         const Imp *imp = NULL, *impB = NULL; const Model3 *mdB = NULL; int dq = 0; double lpx = 0; T3_PX = 0;   /* impB · mdB = LOD 디더 전환의 먼 단계 · dq = 가까운 단계가 차지하는 화소 (1 ~ 15 / 16) */
-        if (!sf && md->nv >= 8) {   /* (0.10.1) 둘레 구가 화면 밖 (시야 네 면 · 눈 뒤) 이면 건너뜀 · 1 픽셀보다 작으면 건너뜀 · lod (현실적인 나무 · 바위) 는 작을수록 간단한 판 */
+        if (!sf && md->nv >= 8) {   /* 둘레 구가 화면 밖 (시야 네 면 · 눈 뒤) 이면 건너뜀 · 1 픽셀보다 작으면 건너뜀 · lod (현실적인 나무 · 바위) 는 작을수록 간단한 판 */
             if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
             double d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}, R = md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])));
             double cc[3] = {dot3(d, C3R), dot3(d, C3U), dot3(d, C3F)}; int out = cc[2] < NEAR3 - R;
             for (int k = 0; k < 4 && !out; k++) if (frPlane(k, cc) < -R * (k < 2 ? frNW : frNH)) out = 1;
             if (!out && cc[2] > R && R * C3f / cc[2] < 0.6) out = 1;
-            if (!out && MIRP && MBBon) {   /* (0.10.2 · 최적화) 거울 그림: 거울 뒤쪽 (비친 눈 쪽) 물체 · 거울 칸 밖 물체는 뺌 */
+            if (!out && MIRP && MBBon) {   /* (최적화) 거울 그림: 거울 뒤쪽 (비친 눈 쪽) 물체 · 거울 칸 밖 물체는 뺌 */
                 double dp = dot3(MPW, P_) - MPW[3]; if ((MBBe > 0 ? dp : -dp) > R) out = 1;
                 else if (cc[2] > R + NEAR3) { double sx = C3W / 2 + C3f * cc[0] / cc[2], sy = C3H / 2 - C3f * cc[1] / cc[2], r = R * C3f / (cc[2] - R) + 2;
                     if (sx + r < MBB[0] || sx - r > MBB[2] || sy + r < MBB[1] || sy - r > MBB[3]) out = 1; } }
@@ -159,7 +159,7 @@ static void render3dIn(DrawList *dl) {
             if (md->lod && cc[2] > NEAR3) { double px = R * C3f / cc[2];
                 static int noImp = -1; if (noImp < 0) noImp = getenv("JDH_NOIMP") != NULL;
                 int impOK = !noImp && fabs(m->rot[0]) < 1e-9 && fabs(m->rot[2]) < 1e-9, fade = GLON && !sf && (o->alpha < 0 || o->alpha >= 255); lpx = px;
-                /* (0.10.1) 단계: 0 = 모델 그대로 · 1 = 가운데 (가지 · 잎 판 줄임) · 2 = 그림 (못 쓰면 가장 간단한 모델) — 둘레 ±10 % 는 지금 단계 그대로 (오락가락 않게)
+                /* 단계: 0 = 모델 그대로 · 1 = 가운데 (가지 · 잎 판 줄임) · 2 = 그림 (못 쓰면 가장 간단한 모델) — 둘레 ±10 % 는 지금 단계 그대로 (오락가락 않게)
                  *   GL: 단계가 바뀌면 LOD_FADE 동안 옛 단계와 새 단계를 서로 다른 화소에 나눠 그림 (디더 · 툭 바뀌지 않고 차츰 · 깊이는 둘 다 씀) */
                 double LPX = LOD_PX * LODK, IPX = IMP_PX * LODK;
                 int cur = m->lodCur ? m->lodCur - 1 : px >= LPX ? 0 : px >= IPX ? 1 : 2, tg = cur; double now = R3_NOW;
@@ -187,20 +187,20 @@ static void render3dIn(DrawList *dl) {
                 if (out) continue;
             }
         }
-        if (nCAVES && !md->cave && !noCC && (CAVE_CAM || cave_in(P_[0], P_[1], P_[2]))) {   /* (0.10.1) 동굴 안 물체 · 동굴 안에서 본 물체: 가운데 · 꼭대기가 둘 다 바위에 막히면 건너뜀 */
+        if (nCAVES && !md->cave && !noCC && (CAVE_CAM || cave_in(P_[0], P_[1], P_[2]))) {   /* 동굴 안 물체 · 동굴 안에서 본 물체: 가운데 · 꼭대기가 둘 다 바위에 막히면 건너뜀 */
             if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
-            int ck = sgOn && i < SGcap && SGin[i] && !SGdyn[i] && NOCC_ == 0, hid = 0;   /* (0.10.1) 붙박이 물체: 눈이 거리의 0.5 % (+0.25) 넘게 움직였거나 (가려짐 8 · 보임 4) 프레임 지나야 다시 광선 — 숲 터널에서 나무 수천 개가 매 프레임 광선 두 개씩 쏘던 것 */
+            int ck = sgOn && i < SGcap && SGin[i] && !SGdyn[i] && NOCC_ == 0, hid = 0;   /* 붙박이 물체: 눈이 거리의 0.5 % (+0.25) 넘게 움직였거나 (가려짐 8 · 보임 4) 프레임 지나야 다시 광선 — 숲 터널에서 나무 수천 개가 매 프레임 광선 두 개씩 쏘던 것 */
             if (ck && SGcf[i] > TER_FRAME - (SGcb[i] ? 8 : 4)) { double dx = C3E[0] - SGce[i][0], dy = C3E[1] - SGce[i][1], dz = C3E[2] - SGce[i][2], ex = P_[0] - C3E[0], ez = P_[2] - C3E[2], tl = 0.25 + 0.005 * sqrt(ex * ex + ez * ez);
                 if (dx * dx + dy * dy + dz * dz < tl * tl) hid = SGcb[i]; else ck = 2; } else if (ck) ck = 2;
             if (ck != 1) { double top[3] = {P_[0], P_[1] + md->rad * fabs(s[1]), P_[2]}; hid = cave_blocked(C3E, P_) && cave_blocked(C3E, top);
                 if (ck == 2) { SGcb[i] = (unsigned char)hid; SGcf[i] = TER_FRAME - (i & 3); SGce[i][0] = (float)C3E[0]; SGce[i][1] = (float)C3E[1]; SGce[i][2] = (float)C3E[2]; } }
             if (hid) { R3_OBJD++; continue; }
         }
-        if (nTERS && !GLON) {   /* (0.10.1) 언덕 뒤로 완전히 가려진 모델 — 깊이 버퍼가 없어 지형을 먼저 그리므로 건너뜀 */
+        if (nTERS && !GLON) {   /* 언덕 뒤로 완전히 가려진 모델 — 깊이 버퍼가 없어 지형을 먼저 그리므로 건너뜀 */
             if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); md->rad = r; }
-            if (!md->cave && !(nCAVES && cave_in(P_[0], P_[1], P_[2])) && terHides(P_, md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))))) continue;   /* (0.10.1) 동굴 조각 · 동굴 안 물체는 언덕 가림을 하지 않음 */
+            if (!md->cave && !(nCAVES && cave_in(P_[0], P_[1], P_[2])) && terHides(P_, md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))))) continue;   /* 동굴 조각 · 동굴 안 물체는 언덕 가림을 하지 않음 */
         }
-        if (dq) {   /* (0.10.1) LOD 디더 전환: 먼 단계를 나머지 화소에 먼저 (붙박이로 못 그리면 전환 없이 가운데에서 바꿈) */
+        if (dq) {   /* LOD 디더 전환: 먼 단계를 나머지 화소에 먼저 (붙박이로 못 그리면 전환 없이 가운데에서 바꿈) */
             static int skyEnvD = -1; if (skyEnvD < 0) skyEnvD = getenv("JDH_CAVESKY") != NULL;
             T3_DF = (signed char)-dq;
             if (impB) { double px0 = T3_PX; T3_GROUND = -1; T3_WS = 0; T3_RTR = 0; T3_PX = 0; IMP_M = m; impDraw(impB, P_, s, m->rot[1] * D2R, 255); T3_PX = px0; }
@@ -252,16 +252,16 @@ static void render3dIn(DrawList *dl) {
         /* 바닥: 꼭짓점이 모두 같은 높이인 모델 (setPlane · 평평한 메쉬) 을 눈이 위에서 볼 때 — 깊이 버퍼가 없으므로 바닥은 그 위의 것보다 먼저 그림 (닿은 물체 아랫부분이 가려지지 않게) */
         T3_GROUND = -1; T3_WS = 0; for (int k = 0; k < nWAT; k++) if (WMD[k] == md) T3_WS = 1;
 #ifndef JB_WASM
-        T3_RTR = (m->rtr || m->metal > 0) && (GLON || dbOn()) && !MIRP && OPX_SHADER;   /* (0.10.2) 금속도 이 길로 — 화소마다 반사 (거울) */
+        T3_RTR = (m->rtr || m->metal > 0) && (GLON || dbOn()) && !MIRP && OPX_SHADER;   /* 금속도 이 길로 — 화소마다 반사 (거울) */
 #else
         T3_RTR = (m->rtr || m->metal > 0) && GLON && !MIRP && OPX_SHADER;   /* HTML: WebGL2 (jbw.mjs rt) */
 #endif
         T3_BL = M3BM(m); if (T3_BL) T3_RTR = 0;
-        { T3_RO = T3_RTR ? (++RO_N & 0xffff) : 0; if (!T3_RO && T3_RTR) T3_RO = ++RO_N; }   /* (0.10.2) 투명체 번호 (겹친 유리 두 겹 나누기) */   /* (0.10.2) opx.setObjBlend = 색 더해 섞기 (발광처럼 · 뒤가 비침) */
+        { T3_RO = T3_RTR ? (++RO_N & 0xffff) : 0; if (!T3_RO && T3_RTR) T3_RO = ++RO_N; }   /* 투명체 번호 (겹친 유리 두 겹 나누기) */   /* opx.setObjBlend = 색 더해 섞기 (발광처럼 · 뒤가 비침) */
         static int skyEnv = -1; if (skyEnv < 0) skyEnv = getenv("JDH_CAVESKY") != NULL;   /* 동굴 하늘빛 어둠 = optix 빛을 쓸 때만 (opx.setLight) · JDH_CAVESKY=1 = 개발용으로 늘 켬 */
-        int skyOn = skyEnv || nOPX > SPK_NL || skyOnNow();   /* (0.10.2) 해 · 달이 있으면 동굴 안은 어두움 */
+        int skyOn = skyEnv || nOPX > SPK_NL || skyOnNow();   /* 해 · 달이 있으면 동굴 안은 어두움 */
         static int noLM = -1; if (noLM < 0) noLM = getenv("JDH_NOLMASK") != NULL; OLM = OPM = ~0ull;
-        if (!noLM && (nOLV || nOPX)) { double Rr = md->rad * sqrt(fmax(s[0] * s[0], fmax(s[1] * s[1], s[2] * s[2]))) * 1.001 + 1e-6;   /* (0.10.2 · 「빛 강도 일정 이하는 생략」) 물체 둘레 공에서 가장 가까운 거리로 최대 세기를 잡아 1/255 아래면 이 물체는 그 빛을 계산하지 않음 */
+        if (!noLM && (nOLV || nOPX)) { double Rr = md->rad * sqrt(fmax(s[0] * s[0], fmax(s[1] * s[1], s[2] * s[2]))) * 1.001 + 1e-6;   /* 물체 둘레 공에서 가장 가까운 거리로 최대 세기를 잡아 1/255 아래면 이 물체는 그 빛을 계산하지 않음 */
             for (int L = 0; L < nOLV && L < 64; L++) { const OLx *O = &OLV[L]; double d[3] = {O->p[0] - P_[0], O->p[1] - P_[1], O->p[2] - P_[2]}, dm = fmax(0, sqrt(dot3(d, d)) - Rr), d2 = dm * dm;
                 double k = d2 >= O->r2 ? 0 : 1 - d2 / O->r2, mc = fmax(O->c[0], fmax(O->c[1], O->c[2])), f = O->s > 0 ? 2.4 * O->s / (1 + d2 / (16 * O->s)) * k * k * mc : 0; if (f < 1.0 / 255) OLM &= ~(1ull << L); }
             if (m->metal > 0) { double q = fmax(0, fmin(1, (m->metal - 0.9) / 0.1)), kab = 2.5 * (1 + 5 * q) + 0.4 * (1 - 0.9 * q), mm = fmax(m->metalC[0], fmax(m->metalC[1], m->metalC[2])) * m->metal;
@@ -331,25 +331,25 @@ static void render3dIn(DrawList *dl) {
                                 DBG_PL += m->ndvl; DBG_T[0] += perf_now() - t0d; opl = F; } }
                     } } } }
         float *mdSky = skyOn ? md->sky : NULL;
-        double skyO = !skyOn || md->cave ? 1 : nCAVES ? cave_sky_at(P_[0], P_[1], P_[2]) : 1; if (skyO < 0.04) skyO = 0.04;   /* (0.10.1) 동굴 안 물체: 그 자리의 하늘빛만큼 해 · 둘레 빛 */
+        double skyO = !skyOn || md->cave ? 1 : nCAVES ? cave_sky_at(P_[0], P_[1], P_[2]) : 1; if (skyO < 0.04) skyO = 0.04;   /* 동굴 안 물체: 그 자리의 하늘빛만큼 해 · 둘레 빛 */
         if (md->cave) T3_GROUND = GLON ? -1 : -3;   /* 동굴 = 지형 층 (기본 그리기 · 지형과 깊이로 섞임) */
         else if (md->nv >= 3) {
             double y0 = W[0][1], y1 = y0, x0 = W[0][0], x1 = x0, z0 = W[0][2], z1 = z0;
-            if (!m->rot[0] && !m->rot[1] && !m->rot[2] && !sf && md->bbN == md->nv && md->bbV == (const void *)md->v && !ENVON("JDH_NOBBC")) {   /* (0.10.2 · 최적화) 돌리지 않은 물체: 모델 상자 (캐시) × 크기 + 자리 — 꼭짓점을 매 프레임 다 훑지 않음 */
+            if (!m->rot[0] && !m->rot[1] && !m->rot[2] && !sf && md->bbN == md->nv && md->bbV == (const void *)md->v && !ENVON("JDH_NOBBC")) {   /* (최적화) 돌리지 않은 물체: 모델 상자 (캐시) × 크기 + 자리 — 꼭짓점을 매 프레임 다 훑지 않음 */
                 for (int a = 0; a < 3; a++) { double u = md->bbl[a] * s[a], v = md->bbh[a] * s[a], lo = u < v ? u : v, hi = u < v ? v : u; if (a == 0) { x0 = P_[0] + lo; x1 = P_[0] + hi; } else if (a == 1) { y0 = P_[1] + lo; y1 = P_[1] + hi; } else { z0 = P_[2] + lo; z1 = P_[2] + hi; } } }
             else { for (int k = 1; k < md->nv; k++) { const double *w = W[k]; y0 = w[1] < y0 ? w[1] : y0; y1 = w[1] > y1 ? w[1] : y1; x0 = w[0] < x0 ? w[0] : x0; x1 = w[0] > x1 ? w[0] : x1; z0 = w[2] < z0 ? w[2] : z0; z1 = w[2] > z1 ? w[2] : z1; }
                 if (!sf && md->bbV != (const void *)md->v) { double l[3] = {md->v[0][0], md->v[0][1], md->v[0][2]}, h[3] = {l[0], l[1], l[2]}; for (int k = 1; k < md->nv; k++) for (int a = 0; a < 3; a++) { double q = md->v[k][a]; if (q < l[a]) l[a] = q; if (q > h[a]) h[a] = q; } memcpy(md->bbl, l, sizeof l); memcpy(md->bbh, h, sizeof h); md->bbN = md->nv; md->bbV = (const void *)md->v; } }
-            /* (0.9.8) 얇은 판 (setCube 바닥 · 납작한 그림자 원판) 도 바닥 — 두께가 가로 · 깊이의 2% 이하 · 0.25 이하면 윗면 높이 (y1) 의 바닥으로 */
+            /* 얇은 판 (setCube 바닥 · 납작한 그림자 원판) 도 바닥 — 두께가 가로 · 깊이의 2% 이하 · 0.25 이하면 윗면 높이 (y1) 의 바닥으로 */
             double th = y1 - y0, sp = fmin(x1 - x0, z1 - z0);
             if ((th <= 1e-4 * (1 + fabs(y0)) || (th <= 0.02 * sp && th <= 0.25)) && C3E[1] > y1) {
                 int g = -1; for (int k = 0; k < nG3; k++) if (fabs(G3[k] - y1) <= 1e-4 * (1 + fabs(y1))) g = k;
                 if (g < 0 && nG3 < 64) { G3[nG3] = y1; g = nG3++; }
                 T3_GROUND = g;
             }
-            else if (md->liq && !GLON && C3E[1] > md->liqY) {   /* (0.10.1) 기본 그리기: 입자 액체 = 가장 낮은 입자 높이의 바닥 층 (삼각형은 바닥 아님 · 그 아래 물체가 먼저) */
+            else if (md->liq && !GLON && C3E[1] > md->liqY) {   /* 기본 그리기: 입자 액체 = 가장 낮은 입자 높이의 바닥 층 (삼각형은 바닥 아님 · 그 아래 물체가 먼저) */
                 double lv = md->liqY; int g = -1; for (int k = 0; k < nG3; k++) if (fabs(G3[k] - lv) <= 1e-4 * (1 + fabs(lv))) g = k; if (g < 0 && nG3 < 64) { G3[nG3] = lv; nG3++; }
             }
-            else if (T3_WS && !GLON) {   /* (0.10.1) 기본 그리기: setClarity 액체 = 수면 높이의 바닥 (지형 물가가 수면 위에 그려짐 · 깊이 버퍼가 없으므로) */
+            else if (T3_WS && !GLON) {   /* 기본 그리기: setClarity 액체 = 수면 높이의 바닥 (지형 물가가 수면 위에 그려짐 · 깊이 버퍼가 없으므로) */
                 double lv = 0; for (int k = 0; k < nWAT; k++) if (WMD[k] == md) lv = WAT[k][4];
                 if (C3E[1] > lv) { int g = -1; for (int k = 0; k < nG3; k++) if (fabs(G3[k] - lv) <= 1e-4 * (1 + fabs(lv))) g = k; if (g < 0 && nG3 < 64) { G3[nG3] = lv; g = nG3++; } T3_GROUND = g; }
             }
@@ -366,7 +366,7 @@ static void render3dIn(DrawList *dl) {
                 double li = CAM3.amb + (1 - CAM3.amb) * 0.65; T3_BC[0] = (unsigned char)fmin(255, r * li); T3_BC[1] = (unsigned char)fmin(255, g * li); T3_BC[2] = (unsigned char)fmin(255, b * li); }   /* 산란 색 = 몸 색 × 고른 빛 (면 방향과 상관없이) */
             double uvm[8]; SDL_Texture *tex = md->own ? NULL : faceTex(fo, uvm);
             T3_FR = tex && fo && fo->tex.path && !strncmp(fo->tex.path, "terra/", 6) ? 2 : 0;   /* 내장 텍스쳐 (잎 · 껍질 = 투명 / 불투명뿐) */
-            int smP = m->smo > 0 && pt->nrm && !sf;   /* (0.9.8) 부드러운 음영 (oje.setSmooth · setShape) — 꼭짓점마다 빛을 재서 삼각형 안을 섞음 */
+            int smP = m->smo > 0 && pt->nrm && !sf;   /* 부드러운 음영 (oje.setSmooth · setShape) — 꼭짓점마다 빛을 재서 삼각형 안을 섞음 */
             double pc[3] = {0, 0, 0};   /* 광원은 면 (부분) 가운데에서 잼 — 삼각형마다 재면 같은 면에 금이 보임 */
             if ((nLO || nOLV) && pt->ntri) { for (int ti = 0; ti < pt->ntri; ti++) for (int q = 0; q < 3; q++) for (int a = 0; a < 3; a++) pc[a] += W[pt->t[ti][q]][a]; for (int a = 0; a < 3; a++) pc[a] /= 3.0 * pt->ntri; }
             for (int ti = 0; ti < pt->ntri; ti++) {
@@ -387,11 +387,11 @@ static void render3dIn(DrawList *dl) {
                 cross3(e1, e2, nn);
                 double toE[3] = {C3E[0] - W[ia][0], C3E[1] - W[ia][1], C3E[2] - W[ia][2]};
                 if (dot3(nn, toE) <= 0) {   /* 뒷면 (정규화 전에 — 방향만 봄) */
-                    if (T3_RTR && m->rtr) {   /* (0.10.2) 사실적 투명: 뒷면 = 두께 (빛 계산 없음) · 거울 금속은 앞면만 */
+                    if (T3_RTR && m->rtr) {   /* 사실적 투명: 뒷면 = 두께 (빛 계산 없음) · 거울 금속은 앞면만 */
                         CV A, B, Cv; memset(&A, 0, sizeof A); memset(&B, 0, sizeof B); memset(&Cv, 0, sizeof Cv); memcpy(A.c, Cm[ia], sizeof A.c); memcpy(B.c, Cm[ib], sizeof B.c); memcpy(Cv.c, Cm[ic], sizeof Cv.c);
                         int vn0 = T3_VN; T3_VN = 0;
                         static int flatB = -1; if (flatB < 0) flatB = getenv("JDH_FLATBACK") != NULL;
-                        if (smP && !flatB) {   /* (0.10.2 · 「미세한 깨짐」) 뒷면도 매끈한 법선 (나가는 빛이 삼각형마다 꺾여 렌즈 속에 톱니 · 칸이 생김) */
+                        if (smP && !flatB) {   /* 뒷면도 매끈한 법선 (나가는 빛이 삼각형마다 꺾여 렌즈 속에 톱니 · 칸이 생김) */
                             CV *cvp[3] = {&A, &B, &Cv}; int kk[3] = {0, mirror ? 2 : 1, mirror ? 1 : 2};
                             for (int q = 0; q < 3; q++) { const float *N = pt->nrm[ti] + kk[q] * 3; double x = N[0] / (fabs(s[0]) > 1e-12 ? s[0] : 1e-12), y = N[1] / (fabs(s[1]) > 1e-12 ? s[1] : 1e-12), z = N[2] / (fabs(s[2]) > 1e-12 ? s[2] : 1e-12), t;
                                 t = x * xf.cz - y * xf.sz; y = x * xf.sz + y * xf.cz; x = t; t = y * xf.cx - z * xf.sx; z = y * xf.sx + z * xf.cx; y = t; t = x * xf.cy + z * xf.sy; z = -x * xf.sy + z * xf.cy; x = t;
@@ -427,11 +427,11 @@ static void render3dIn(DrawList *dl) {
                     opxAdd(pc, nn, ovp, lc);
                 }
                 double gk = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glow : m->glow; const double *gc = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glowC : m->glowC;
-                if (m->fluo > 0) for (int q = 0; q < 3; q++) lc[q] = lc[q] * (1 - m->fluo) + m->fluo;   /* (0.10.2) 형광: 빛 · 그늘 없이 제 색 그대로 */
+                if (m->fluo > 0) for (int q = 0; q < 3; q++) lc[q] = lc[q] * (1 - m->fluo) + m->fluo;   /* 형광: 빛 · 그늘 없이 제 색 그대로 */
                 double cr = r * lc[0] + 255 * gk * gc[0], cg = g * lc[1] + 255 * gk * gc[1], cb = b * lc[2] + 255 * gk * gc[2];
                 if (m->metal > 0 && !T3_RTR) { double P3[3] = {(W[ia][0] + W[ib][0] + W[ic][0]) / 3, (W[ia][1] + W[ib][1] + W[ic][1]) / 3, (W[ia][2] + W[ib][2] + W[ic][2]) / 3}, bs[3] = {cr, cg, cb}, mo[3]; metalCol(m, P3, nn, bs, mo); cr = mo[0]; cg = mo[1]; cb = mo[2]; }
                 int alT = al;
-                if (md->wat && WATSH && al < 255) {   /* (0.10.2) 물: 비스듬히 볼수록 덜 비침 (프레넬 · 슐리크) · 거품은 안 비침 */
+                if (md->wat && WATSH && al < 255) {   /* 물: 비스듬히 볼수록 덜 비침 (프레넬 · 슐리크) · 거품은 안 비침 */
                     double vv[3] = {C3E[0] - (W[ia][0] + W[ib][0] + W[ic][0]) / 3, C3E[1] - (W[ia][1] + W[ib][1] + W[ic][1]) / 3, C3E[2] - (W[ia][2] + W[ib][2] + W[ic][2]) / 3}; norm3(vv);
                     double fr = watFres(fabs(dot3(nn, vv)), md->wf0 > 0 ? md->wf0 : 0.02), fo = pt->fm ? fmax(pt->fm[ti][0], fmax(pt->fm[ti][1], pt->fm[ti][2])) : 0; fr = fr + (1 - fr) * 0.5 * fo;
                     alT = (int)(al + (255 - al) * fr);
@@ -448,7 +448,7 @@ static void render3dIn(DrawList *dl) {
                 int ka = mirror ? 0 : 0, kb = mirror ? 2 : 1, kc = mirror ? 1 : 2;
                 if (smP) {   /* 모서리 법선 → 세계 (크기로 나눈 뒤 모델과 같은 차례로 돌림) → 빛 */
                     CV *cvp[3] = {&A, &B, &Cv}; int kk[3] = {ka, kb, kc}, wi[3] = {ia, ib, ic};
-                    /* (0.10.2 · 최적화) 같은 꼭짓점 · 같은 모서리 법선이면 이 물체 안에서 빛을 한 번만 셈 (매끈한 공 = 꼭짓점마다 삼각형 6 개가 나눔) · JDH_NOVLC=1 = 모서리마다 */
+                    /* (최적화) 같은 꼭짓점 · 같은 모서리 법선이면 이 물체 안에서 빛을 한 번만 셈 (매끈한 공 = 꼭짓점마다 삼각형 6 개가 나눔) · JDH_NOVLC=1 = 모서리마다 */
                     static int vlcOff = -1; if (vlcOff < 0) vlcOff = getenv("JDH_NOVLC") != NULL;
                     static float *VLN, *VLL; static unsigned *VLS; static unsigned VLG; static int VLcap;
                     int vlc = !vlcOff && !mdSky && !(md->wat && WATSH);
@@ -474,9 +474,9 @@ static void render3dIn(DrawList *dl) {
                         }
                         if (opl) for (int qq = 0; qq < 3; qq++) l3[qq] += opl[wi[q] * 3 + qq];
                         else if (nOLV) { if (svm) for (int L = 0; L < nOLV; L++) ovis[L] = opxVb(svm, wi[q], L, W[wi[q]]); opxAdd(W[wi[q]], vn, ovp, l3); }
-                        if (md->wat && WATSH) { double fo = pt->fm ? pt->fm[ti][kk[q]] : 0; watShade(md, W[wi[q]], vn, r, g, b, li, fo, l3); cvp[q]->fo = (float)fo; }   /* (0.10.2) 물: 하늘 반사 (프레넬) + 햇빛 반짝임 */
+                        if (md->wat && WATSH) { double fo = pt->fm ? pt->fm[ti][kk[q]] : 0; watShade(md, W[wi[q]], vn, r, g, b, li, fo, l3); cvp[q]->fo = (float)fo; }   /* 물: 하늘 반사 (프레넬) + 햇빛 반짝임 */
                         if (m->metal > 0 && !T3_RTR) { double bs[3] = {r * l3[0], g * l3[1], b * l3[2]}, mo[3]; metalCol(m, W[wi[q]], vn, bs, mo); l3[0] = mo[0] / fmax(r, 1); l3[1] = mo[1] / fmax(g, 1); l3[2] = mo[2] / fmax(b, 1); }   /* 금속 = 꼭짓점마다 */
-                        if (m->fluo > 0) for (int qq = 0; qq < 3; qq++) l3[qq] = l3[qq] * (1 - m->fluo) + m->fluo;   /* (0.10.2) 형광 */
+                        if (m->fluo > 0) for (int qq = 0; qq < 3; qq++) l3[qq] = l3[qq] * (1 - m->fluo) + m->fluo;   /* 형광 */
                         for (int qq = 0; qq < 3; qq++) { cvp[q]->l[qq] = (float)l3[qq]; cvp[q]->wn[qq] = (float)vn[qq]; }
                         if (vlc) { int vi = wi[q]; VLS[vi] = VLG; memcpy(VLN + vi * 3, N, sizeof(float) * 3); for (int qq = 0; qq < 3; qq++) { VLL[vi * 6 + qq] = (float)l3[qq]; VLL[vi * 6 + 3 + qq] = (float)vn[qq]; } }
                     }
@@ -490,7 +490,7 @@ static void render3dIn(DrawList *dl) {
                     CV *z3[3] = {&A, &B, &Cv}; for (int q = 0; q < 3; q++) { z3[q]->u = fmax(0, fmin(1, z3[q]->u - ku)); z3[q]->v = fmax(0, fmin(1, z3[q]->v - kv)); }
                 }
                 T3_YMAX = (float)fmax(W[ia][1], fmax(W[ib][1], W[ic][1]));
-                if (md->cave && tex) { double z = (Cm[ia][2] + Cm[ib][2] + Cm[ic][2]) / 3; T3_PX = z > NEAR3 ? md->prm[pi < 3 ? pi : 0] * C3f / z : 0; }   /* (0.10.1) 동굴 = 삼각형마다 밉맵 (그림 한 장이 화면에서 130 · 60 화소보다 작으면 줄인 그림) */
+                if (md->cave && tex) { double z = (Cm[ia][2] + Cm[ib][2] + Cm[ic][2]) / 3; T3_PX = z > NEAR3 ? md->prm[pi < 3 ? pi : 0] * C3f / z : 0; }   /* 동굴 = 삼각형마다 밉맵 (그림 한 장이 화면에서 130 · 60 화소보다 작으면 줄인 그림) */
                 triEmit(A, B, Cv, col, tex && uv ? tex : NULL, tex && uv ? uvm : NULL);
                 T3_SM = 0; T3_VN = 0;
             }
@@ -509,10 +509,10 @@ static void render3dIn(DrawList *dl) {
             Tri3 *T = &T3B[i];
             if (T->lay == -2) { T->lay = 0x30000000; continue; }   /* 기체 층 = 맨 나중 */
             T->gd = 0;
-            if (GLON) { T->gd = T->lay >= 0; T->lay = 0; continue; }   /* (0.10.1) GL: 깊이 버퍼가 픽셀마다 가림 — 층으로 나누면 물가가 삼각형 모양 (톱니) 이 됨 · 바닥은 조금 뒤로 밀어 (polygon offset) 위에 놓인 것이 이김 */
+            if (GLON) { T->gd = T->lay >= 0; T->lay = 0; continue; }   /* GL: 깊이 버퍼가 픽셀마다 가림 — 층으로 나누면 물가가 삼각형 모양 (톱니) 이 됨 · 바닥은 조금 뒤로 밀어 (polygon offset) 위에 놓인 것이 이김 */
             if (T->lay >= 0) { T->lay = 3 * rank[T->lay] + 1; continue; }
             int n = 0; for (int k = 0; k < nG3; k++) if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
-            T->lay = T->lay == -3 ? 3 * n - 1 : 3 * n;   /* (0.10.1) 지형 삼각형 = 아래 바닥들 다음 · 물체 전 */
+            T->lay = T->lay == -3 ? 3 * n - 1 : 3 * n;   /* 지형 삼각형 = 아래 바닥들 다음 · 물체 전 */
         }
         for (int i = 0; i < nH3; i++) {   /* 누르기도 같은 층 */
             Hit3 *T = &H3[i];
@@ -527,7 +527,7 @@ static void render3dIn(DrawList *dl) {
     { double m0 = perf_now(); triSort(); R3_MS[1] += perf_now() - m0; } (void)0; /* 층 → 깊이 (먼 것 먼저) → 넣은 차례 · 기수 정렬 (88 바이트 구조체 qsort 가 그리기의 절반이었음) */
     if (GLON) { double m0 = perf_now(); glDraw3();
 #ifndef JB_WASM
-        { static int nf = -1; if (nf < 0) nf = getenv("JDH_FRAMELOG_NOFINISH") != NULL; if (FL_ON > 0 && G.Finish && !nf) G.Finish(); }   /* (0.10.1) NOFINISH = GPU 를 기다리지 않고 기록 (실제 흐름 그대로 · GL 칸은 보내는 시간만) */   /* JDH_FRAMELOG: GPU 가 다 그릴 때까지 기다려 GL 시간 = 실제 GPU 시간 */
+        { static int nf = -1; if (nf < 0) nf = getenv("JDH_FRAMELOG_NOFINISH") != NULL; if (FL_ON > 0 && G.Finish && !nf) G.Finish(); }   /* NOFINISH = GPU 를 기다리지 않고 기록 (실제 흐름 그대로 · GL 칸은 보내는 시간만) */   /* JDH_FRAMELOG: GPU 가 다 그릴 때까지 기다려 GL 시간 = 실제 GPU 시간 */
 #endif
         R3_MS[2] += perf_now() - m0; if (nGasQ && !MIRP) gasPass(dl); return; }
 #ifndef JB_WASM

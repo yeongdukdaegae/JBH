@@ -1,4 +1,4 @@
-# obJector 모델 형식 시험 파일을 만듦 (0.9.6a · CI 의 ModelGame) — python3 tests/fixtures/mdl-gen.py
+# obJector 모델 형식 시험 파일을 만듦 (CI 의 ModelGame) — python3 tests/fixtures/mdl-gen.py
 #   mdl-box.gltf + mdl-box.bin (+ data: 버퍼) · mdl-tex.glb (안에 든 PNG) · mdl-cube.stl (바이너리 · "solid" 로 시작) · mdl-tri.ply (ascii · 꼭짓점 색)
 import base64, json, os, struct, zlib
 

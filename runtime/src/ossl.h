@@ -22,7 +22,7 @@ typedef struct {
     void *(*d2i_PKCS12)(void **, const unsigned char **, long); int (*PKCS12_parse)(void *, const char *, void **, void **, void **); void (*PKCS12_free)(void *);
     void (*X509_free)(void *); void (*EVP_PKEY_free)(void *); int (*sk_num)(const void *); void *(*sk_value)(const void *, int); void (*sk_free)(void *);
     void (*ERR_clear)(void);
-    /* libcrypto (0.10.1): PEM (인증서 체인 · 개인 키) */
+    /* libcrypto: PEM (인증서 체인 · 개인 키) */
     void *(*BIO_new_mem_buf)(const void *, int); int (*BIO_free)(void *);
     void *(*PEM_read_bio_X509)(void *, void **, void *, void *); void *(*PEM_read_bio_PrivateKey)(void *, void **, void *, void *);
 } OsslApi;
@@ -148,7 +148,7 @@ static void *tsServerCtx(const unsigned char *pfx, size_t n, const char *pw) {
     OS.ERR_clear();
     return ctx;
 }
-/* (0.10.1) PEM — cert = 서버 인증서 다음에 중간 인증서들 (Let's Encrypt 의 fullchain.pem) · key = 개인 키 (PKCS#8 · RSA · EC · 암호 없음) */
+/* PEM — cert = 서버 인증서 다음에 중간 인증서들 (Let's Encrypt 의 fullchain.pem) · key = 개인 키 (PKCS#8 · RSA · EC · 암호 없음) */
 static void *tsServerCtxPem(const unsigned char *cert, size_t cn, const unsigned char *key, size_t kn) {
     if (!osslLoad() || cn > 0x7fffffff || kn > 0x7fffffff) return NULL;
     void *bc = OS.BIO_new_mem_buf(cert, (int)cn), *bk = OS.BIO_new_mem_buf(key, (int)kn);

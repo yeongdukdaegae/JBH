@@ -1,4 +1,4 @@
-/* (0.10.2) 준말 표 — tools/abbrgen.py 가 tools/abbr.json 에서 만듦 (직접 고치지 말 것) */
+/* 준말 표 — tools/abbrgen.py 가 tools/abbr.json 에서 만듦 (직접 고치지 말 것) */
 static const char *const JB_ABBR[][3] = {
     {"jawbreaker", "setVH", "setVarHouse"},
     {"jawbreaker", "timeSU", "timeSetUtc"},

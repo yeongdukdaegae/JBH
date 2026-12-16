@@ -195,7 +195,7 @@ function keySym(code) {
   m = /^F([0-9]+)$/.exec(code); if (m && +m[1] >= 1 && +m[1] <= 12) return (1 << 30) | (57 + +m[1]);
   return 0;
 }
-// (0.10.0a) PageJaw (page.c) — 위에서 아래로 쌓는 스크롤 페이지를 진짜 HTML 요소로 (글 고르기 · 복사 · 브라우저 스크롤)
+// PageJaw (page.c) — 위에서 아래로 쌓는 스크롤 페이지를 진짜 HTML 요소로 (글 고르기 · 복사 · 브라우저 스크롤)
 //   JSON = [[배경, 글자색, 제목, scrollTo id, scrollTo 차례], [종류, id, 글, 주소, 색, 너비, 높이], ...] · 종류 0 제목 1 글 2 그림 3 링크 4 단추 5 빈칸 6 게임 칸
 //   게임 칸 (addCanvas) = io.canvas 를 그 자리로 옮김 (크기 = CSS px · 그림 크기는 measure 가 따라감) · 칸이 없으면 게임 화면을 숨김
 function makePage(io, files, click, view) {
@@ -261,7 +261,7 @@ function makeGfx(io, memOf, cstr, alloc) {
   const cv = io.canvas || null, doc = typeof document !== 'undefined' ? document : null;
   let gl = null, prog, vb, ib, uRes, uMod, uUse, texs = [null], W = io.size?.[0] || 1280, H = io.size?.[1] || 720, CW = W, CH = H, opened = false, ex = null, offs = [];
   const BV = new Uint8Array(20 * 65536), BI = new Uint16Array(65536 * 3); let nv = 0, ni = 0, bTex = -1, bMod = '';
-  // (0.10.1) glm.setGL(): render.c 의 GL 3D 와 같은 셰이더 (GLSL 300 es) — 꼭짓점 40 바이트 (x y z · rgba · u v · 안개 rgba · 세계 x y z)
+  // glm.setGL: render.c 의 GL 3D 와 같은 셰이더 (GLSL 300 es) — 꼭짓점 40 바이트 (x y z · rgba · u v · 안개 rgba · 세계 x y z)
   const g3 = { v2: false, prog: null, vao: null, vb: null, U: {}, an: 0, ti: [], p2: null, U2: {}, vao2: null, rb: [null] };
   function g3Init() {
     if (g3.prog) return true; if (!gl || !g3.v2) return false;
@@ -302,11 +302,11 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
     gl.useProgram(p); gl.uniform1i(g3.U.uS, 0); gl.uniform1i(g3.U.uRtD, 3); gl.uniform1i(g3.U.uRtM, 0); gl.uniform1i(g3.U.uBd, 7); gl.uniform1i(g3.U.uBm, 0); gl.useProgram(prog);
     const ae = gl.getExtension('EXT_texture_filter_anisotropic'); if (ae) g3.an = Math.min(8, gl.getParameter(ae.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
-    // (0.10.1) 붙박이 지형: 조각 꼭짓점 (세계 자리 · 빛 · 먼 풀밭색 · 28 바이트) 은 GPU 버퍼에 그대로 · 카메라 · 안개는 uniform (render.c glDrawRet 와 같은 식)
+    // 붙박이 지형: 조각 꼭짓점 (세계 자리 · 빛 · 먼 풀밭색 · 28 바이트) 은 GPU 버퍼에 그대로 · 카메라 · 안개는 uniform (render.c glDrawRet 와 같은 식)
     // 붙박이 모델 (uMd 1): 모델 공간 꼭짓점 · aC = 면 법선 · aF = 부드러운 법선 (바이트) · 빛은 여기서 (render.c VS2 와 같은 식)
     const VS2 = '#version 300 es\nlayout(location=0) in vec3 aP; layout(location=1) in vec4 aC; layout(location=2) in vec2 aT; layout(location=3) in vec4 aF; uniform vec2 uVp; uniform vec4 uPj; uniform vec3 uE, uR, uU, uFw; uniform float uFl; uniform vec4 uCol;\n'
       + 'uniform int uMd; uniform mat3 uM; uniform vec3 uMs, uMp, uGl, uLt; uniform float uAmb, uSky, uSm; uniform vec4 uUv, uIm;\n'
-      // (0.10.2) 꼭짓점 빛 (광원 오브젝트 · optix · 거울 속 금속) — render.c VS2 vtxL · vmtl 과 같은 식 (FS 의 uLn 과 정밀도가 달라 이름을 따로)
+      // 꼭짓점 빛 (광원 오브젝트 · optix · 거울 속 금속) — render.c VS2 vtxL · vmtl 과 같은 식 (FS 의 uLn 과 정밀도가 달라 이름을 따로)
       + 'uniform vec4 uMt; uniform int uVLon, uVx, uVLn; uniform vec4 uVLp[16], uVLc[16], uVLd[16], uVLo[16], uVLoC[16]; uniform vec3 uMk, uMg;\n'
       + 'vec3 vtxL(vec3 n, vec3 w) { vec3 lc = vec3(0.0); for (int k = 0; k < 16; k++) { if (k >= uVLn) break; vec3 d = uVLp[k].xyz - w; float dd = dot(d, d); if (dd > uVLp[k].w) continue; float dl = sqrt(dd), f = dl < 1e-6 ? 1.0 : max(0.0, dot(n, d) / dl); if (f <= 0.0) continue;\n'
       + '    float kk = 1.0 - dd / uVLp[k].w; f *= 2.4 * uVLc[k].w / (1.0 + dd / (16.0 * uVLc[k].w)) * kk * kk; if (uVLd[k].w > -1.5 && dl > 1e-6) { float ca = -dot(d, uVLd[k].xyz) / dl, c0 = uVLd[k].w; if (ca <= c0) continue; float c1 = cos(acos(c0) * 0.7); if (ca < c1) { float t = (ca - c0) / (c1 - c0); f *= t * t * (3.0 - 2.0 * t); } } lc += f * uVLc[k].rgb; }\n'
@@ -319,7 +319,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       + 'layout(location=4) in vec3 iM0; layout(location=5) in vec3 iM1; layout(location=6) in vec3 iM2; layout(location=7) in vec3 iS; layout(location=8) in vec3 iP; layout(location=9) in vec4 iC; layout(location=10) in vec4 iG; layout(location=11) in vec4 iU;\n'
       + 'out vec4 vC; out vec2 vT; out vec3 vW; out vec4 vG; out vec3 vL; out float vDf; out vec3 vN; out vec4 vB; out vec4 vK; out float vPx; uniform int uPx;\n'
       + 'void main() { vDf = 0.0; vN = vec3(0.0, 1.0, 0.0); vB = vec4(0.0); vK = vec4(0.0); vPx = 0.0; float iLi = 1.0; vec2 iT = vec2(0.0); mat3 M_ = uM; vec3 S_ = uMs, P_ = uMp, G_ = uGl; vec4 C_ = uCol, U_ = uUv; float K_ = uSky; if (uMd == 3) { M_ = mat3(iM0, iM1, iM2); S_ = iS; P_ = iP; C_ = iC; G_ = iG.rgb; K_ = iG.a; U_ = iU; } vec3 wp = aP; if (uMd == 1 || uMd == 3) wp = M_ * (aP * S_) + P_;\n'
-      // (0.10.1) uMd 4 = 먼 나무 그림 한 번에 (render.c VS2 와 같은 식 · 나무마다 iP 자리 · iS (가로 · 세로 배율 · y 회전) · uIm = 반지름 · 가운데 높이 · 칸 수 · 0 가까운 칸 / 1 이웃 칸)
+      // uMd 4 = 먼 나무 그림 한 번에 (render.c VS2 와 같은 식 · 나무마다 iP 자리 · iS (가로 · 세로 배율 · y 회전) · uIm = 반지름 · 가운데 높이 · 칸 수 · 0 가까운 칸 / 1 이웃 칸)
       + '  if (uMd == 4) { vec3 c = iP + vec3(0.0, uIm.y * iS.y, 0.0); vec3 dw = normalize(uE - c); float cr = cos(iS.z), sr = sin(iS.z);\n'
       + '    vec3 dm = vec3(dw.x * cr - dw.z * sr, dw.y, dw.x * sr + dw.z * cr); float ss = max(abs(dm.x) + max(dm.y, 0.0) + abs(dm.z), 1e-6); vec2 pp = dm.xz / ss;\n'
       + '    vec2 g = clamp((vec2(pp.x + pp.y, pp.x - pp.y) + 1.0) * 0.5 * uIm.z - 0.5, 0.0, uIm.z - 1.0), n = clamp(floor(g + 0.5), 0.0, uIm.z - 1.0), f = g - n, cl = n; float wn = 1.0 - max(abs(f.x), abs(f.y));\n'
@@ -338,12 +338,12 @@ function makeGfx(io, memOf, cstr, alloc) {
       + '  else if (uMd == 4) { vL = vec3(iLi); vC = vec4(min(vec3(iLi) * uCol.rgb, vec3(1.0)), uCol.a); vT = iT; vG = vec4(0.0); }\n'
       + '  else { vL = aC.rgb; vC = vec4(min(aC.rgb * uCol.rgb, vec3(1.0)), uCol.a); vT = aT; vG = uMd == 2 ? vec4(0.0) : vec4(aF.rgb * aF.a, aF.a); if (uPx > 0) { vPx = 2.0; vB = uCol; } } }\n';
     const FS2 = FS.replace('#define DFX 0.0', 'in float vDf;\n#define DFX vDf').replace('in vec4 vF;', 'vec4 vF; uniform vec4 uCp; in vec4 vG; in vec3 vL; uniform float uExr, uGn; uniform vec3 uExf; in vec3 vN; in vec4 vB; in vec4 vK; in float vPx; uniform vec3 uLt; uniform float uAmb; uniform int uLn; uniform vec4 uLp[16], uLc[16], uLd[16]; uniform int uShOn; uniform highp sampler2D uShM; uniform vec3 uShE, uShR, uShU, uShF, uShL, uShC; uniform vec4 uShP, uShQ;').replace('#define CIN vC', 'vec4 C0;\n#define CIN C0').replace('void main() {', 'void shade() {')
-      // (0.10.2) opx.setPixeLight — render.c FSM2 의 pxL · pxLit 와 같은 식
+      // opx.setPixeLight — render.c FSM2 의 pxL · pxLit 와 같은 식
       + 'vec3 pxL(vec3 n) { vec3 lc = vec3(0.0); for (int k = 0; k < 16; k++) { if (k >= uLn) break; vec3 d = uLp[k].xyz - vW; float dd = dot(d, d); if (dd > uLp[k].w) continue;\n'
       + '    float dl = sqrt(dd), f = dl < 1e-6 ? 1.0 : max(0.0, dot(n, d) / dl); if (f <= 0.0) continue; float kk = 1.0 - dd / uLp[k].w; f *= 2.4 * uLc[k].w / (1.0 + dd / (16.0 * uLc[k].w)) * kk * kk;\n'
       + '    if (uLd[k].w > -1.5 && dl > 1e-6) { float ca = -dot(d, uLd[k].xyz) / dl, c0 = uLd[k].w; if (ca <= c0) continue; float c1 = cos(acos(c0) * 0.7); if (ca < c1) { float t = (ca - c0) / (c1 - c0); f *= t * t * (3.0 - 2.0 * t); } }\n'
       + '    lc += f * uLc[k].rgb; } return lc; }\n'
-      // (0.10.2) opx.setShadow — 해 그림자 지도 (render.c shGL 과 같은 식 · 화면 깊이 대신 이 점의 세계 자리 vW 로 바로 비교)
+      // opx.setShadow — 해 그림자 지도 (render.c shGL 과 같은 식 · 화면 깊이 대신 이 점의 세계 자리 vW 로 바로 비교)
       + 'float shF() { vec3 N = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(N, uEye - vW) < 0.0) N = -N; float nl = dot(N, uShL); if (nl <= 0.0) return 1.0;\n'
       + '  vec3 hd = vW - uShC; float ed = smoothstep(0.75, 1.0, length(hd - uShL * dot(hd, uShL)) / uShP.z); if (ed >= 1.0) return 1.0;\n'
       + '  vec3 d = vW - uShE; float cz = dot(d, uShF); vec2 uv = (vec2(dot(d, uShR), dot(d, uShU)) * uShP.y / cz + 0.5 * uShP.x) / uShP.x; if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) return 1.0;\n'
@@ -369,7 +369,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     if (!g3Init() || !g3.p2) return 0; let id = old > 0 && g3.rb[old] ? old : g3.rb.indexOf(null, 1); if (id < 0) id = g3.rb.length; if (!g3.rb[id]) g3.rb[id] = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, g3.rb[id]); gl.bufferData(gl.ARRAY_BUFFER, u8().subarray(p, p + n * 28), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, vb); return id;
   }
-  // (0.10.2) opx.setShadow: 빛 카메라 (U[512 ~ 539] · render.c shCamW) 로 붙박이 목록을 깊이 지도에 한 번 더 그림
+  // opx.setShadow: 빛 카메라 (U[512 ~ 539] · render.c shCamW) 로 붙박이 목록을 깊이 지도에 한 번 더 그림
   function g3Shadow(ip, n, up, F) {
     const S = F[513] | 0; if (S < 16) return false;
     if (!g3.sh || g3.sh.S !== S) { if (g3.sh) { gl.deleteFramebuffer(g3.sh.fb); gl.deleteTexture(g3.sh.t); }
@@ -397,7 +397,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     else { gl.uniform3f(U.uE, F[6], F[7], F[8]); gl.uniform3f(U.uR, F[56], F[57], F[58]); gl.uniform3f(U.uU, F[59], F[60], F[61]); gl.uniform3f(U.uFw, F[62], F[63], F[64]); gl.uniform1f(U.uFl, F[65]); }
     gl.uniform1f(U.uExr, F[66]); gl.uniform3f(U.uExf, F[67], F[68], F[69]); gl.uniform3f(U.uLt, F[70], F[71], F[72]); gl.uniform1f(U.uAmb, F[73]);
     { const ln = F[75] | 0; gl.uniform1i(U.uPx, F[74] | 0); gl.uniform1i(U.uLn, ln); if (ln) { gl.uniform4fv(U.uLp, F.subarray(80, 80 + ln * 4)); gl.uniform4fv(U.uLc, F.subarray(144, 144 + ln * 4)); gl.uniform4fv(U.uLd, F.subarray(208, 208 + ln * 4)); }
-      // (0.10.2) 꼭짓점 빛 (광원 오브젝트 · 금속) · 거울 그림 (면 뒤 버림 · 감기는 방향 반대 · 거울 칸만)
+      // 꼭짓점 빛 (광원 오브젝트 · 금속) · 거울 그림 (면 뒤 버림 · 감기는 방향 반대 · 거울 칸만)
       const vx = F[365] | 0, lon = F[364] | 0; gl.uniform1i(U.uVx, vx); gl.uniform1i(U.uVLn, vx ? ln : 0); gl.uniform1i(U.uVLon, vx ? lon : 0);
       if (vx && ln) { gl.uniform4fv(U.uVLp, F.subarray(80, 80 + ln * 4)); gl.uniform4fv(U.uVLc, F.subarray(144, 144 + ln * 4)); gl.uniform4fv(U.uVLd, F.subarray(208, 208 + ln * 4)); }
       if (vx && lon) { gl.uniform4fv(U.uVLo, F.subarray(384, 384 + lon * 4)); gl.uniform4fv(U.uVLoC, F.subarray(448, 448 + lon * 4)); }
@@ -409,7 +409,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     let tdB = null, tdAny = false; gl.uniform1i(U.uTdN, 0);
     let mtB = 0, bound = -1, cull = -1, bB = null, tmB = -1, mdB = -1, gnB = -1, dfB = -99, skyB = -1, smB = -1;   // (0.10.1) 앞 항목과 같은 것은 다시 보내지 않음 (C 쪽에서 버퍼 · 텍스쳐끼리 정렬)
     const colB = [-1, -1, -1, -1], glB = [-1, -1, -1], uvB = [-9, -9, -9, -9], same = (a, o, k) => { for (let q = 0; q < a.length; q++) if (a[q] !== I[o + q]) { for (let r = 0; r < a.length; r++) a[r] = I[o + r]; return false; } return true; };
-    // (0.10.1) 인스턴싱: 같은 버퍼 · 텍스쳐 · 잘라내기 · 부드럽게 · 거울인 붙박이 모델이 이어지면 (디더 · 반투명 아님) 한 번에 — render.c glDrawRet 과 같음
+    // 인스턴싱: 같은 버퍼 · 텍스쳐 · 잘라내기 · 부드럽게 · 거울인 붙박이 모델이 이어지면 (디더 · 반투명 아님) 한 번에 — render.c glDrawRet 과 같음
     const grp = new Int32Array(n), gof = new Int32Array(n); let nIB = 0;
     for (let i = 0; i < n; ) { const o = i * RIF; let j = i + 1;
       if ((I[o + 8] | 0) === 1 && I[o + 35] === 0 && I[o + 6] >= 0.999 && I[o + 39] === 0) while (j < n) { const q = j * RIF; if ((I[q + 8] | 0) !== 1 || I[q + 39] !== 0 || I[q] !== I[o] || I[q + 2] !== I[o + 2] || I[q + 32] !== I[o + 32] || I[q + 33] !== I[o + 33] || I[q + 34] !== I[o + 34] || I[q + 35] !== 0 || I[q + 6] < 0.999) break; j++; }
@@ -461,7 +461,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     if (scOn) gl.disable(gl.SCISSOR_TEST); if (shOn) { gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.uShOn, 0); }
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H);
   }
-  // (0.10.2) opx.setRealTransp — render.c rtGLFront / rtGLComp 와 같은 식 (WebGL2): 3D 를 장면 판 (색 · 깊이 텍스쳐) 에 그린 뒤 투명체 두께 · 앞면과 합성해 화면에
+  // opx.setRealTransp — render.c rtGLFront / rtGLComp 와 같은 식 (WebGL2): 3D 를 장면 판 (색 · 깊이 텍스쳐) 에 그린 뒤 투명체 두께 · 앞면과 합성해 화면에
   const rt = { ok: -1, w: 0, h: 0, active: false, nf: 0, nb: 0 };
   function rtInit() {
     if (rt.ok >= 0) return rt.ok; rt.ok = 0;
@@ -525,7 +525,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       + ' float tr = max(uTr, 0.02), sk = 0.15 + 0.85 * (1.0 - tr), sa = sg * 0.125 / tr, T = exp(-sa * th), mx = max(B.r, max(B.g, B.b)); vec3 h = mx > 1e-4 ? B.rgb / mx : vec3(1.0); vec3 Tc = exp(-sa * th * (0.4 + 1.2 * (1.0 - h))); vec3 R = Rc;\n'
       + ' float oa = (1.0 - F) * (bg.a * T + (1.0 - T) * sk) + F; o = vec4(min(vec3(oa), (1.0 - F) * (bg.rgb * Tc + B.rgb * (1.0 - T) * sk) + F * R + (op > 0.0 ? 0.0 : 0.08 * clamp(1.0 - th / 0.2, 0.0, 1.0)) * R), oa); }\n';
     rt.pf = mk(VS, FSF); rt.pt = mk(VS, FST); rt.pc = mk(VSQ, FSC);
-    // (0.10.2 · 최적화) 8×8 칸마다 둘레 ±8 화소의 가장 가까운 장면 깊이 — 유리 너머 따라가기가 빈 칸을 크게 건너뜀 (그림은 같음)
+    // (최적화) 8×8 칸마다 둘레 ±8 화소의 가장 가까운 장면 깊이 — 유리 너머 따라가기가 빈 칸을 크게 건너뜀 (그림은 같음)
     rt.ph = mk(VSQ, '#version 300 es\nprecision highp float; uniform highp sampler2D uSD; uniform vec2 uVp, uAB; out vec4 o;\nfloat lz(float d) { return uAB.y / ((2.0 * d - 1.0) - uAB.x); }\n'
       + 'void main() { ivec2 o0 = ivec2(gl_FragCoord.xy) * 8 - 8; ivec2 sz = ivec2(uVp); float m = 1e30; for (int y = 0; y < 24; y++) for (int x = 0; x < 24; x++) { ivec2 p = o0 + ivec2(x, y); if (p.x < 0 || p.y < 0 || p.x >= sz.x || p.y >= sz.y) continue; float d = texelFetch(uSD, p, 0).r; m = min(m, lz(d)); } o = vec4(m, 0.0, 0.0, 1.0); }\n');
     if (!rt.pf || !rt.pt || !rt.pc) return 0;
@@ -569,7 +569,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, rt.t.FN); gl.activeTexture(gl.TEXTURE0);
     rt.active = true; rt.nf = nf; rt.nb = nb; rt.mro = F[362]; rt.F = F.slice(0, 4); rt.tr = F[76]; rt.rf = F.slice(280, 292); rt.lt = F.slice(296, 361); rt.nm = nm; return 1;
   }
-  // (0.10.2) 겹친 유리: 뒤 층 꼭짓점을 받아 둠 (합성 때 먼저 장면에 넣음)
+  // 겹친 유리: 뒤 층 꼭짓점을 받아 둠 (합성 때 먼저 장면에 넣음)
   function g3RtFar(vp, nf, nb, nm) { rt.far = nf > 0 && vp ? { d: u8().slice(vp, vp + (nf + nb + nm) * 40), nf, nb, nm } : null; }
   function rtBufs(data, nf, nb, nm, F, w, h) {   // 앞면 · 뒷면 · 금속 판 (투명체 하나 층)
     gl.bindVertexArray(rt.vao); gl.bindBuffer(gl.ARRAY_BUFFER, rt.vb); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
@@ -612,7 +612,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     for (let i = 4; i < 16; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, rt.t.FN); gl.activeTexture(gl.TEXTURE0);
     rt.active = false;
   }
-  // (0.10.2) 평면 반사: 거울 건너편 카메라로 그리는 동안 이 판에 (색 · 깊이) — 합성에서 거울 화소가 그대로 가져감
+  // 평면 반사: 거울 건너편 카메라로 그리는 동안 이 판에 (색 · 깊이) — 합성에서 거울 화소가 그대로 가져감
   const mr = { fb: null, tc: null, td: null, w: 0, h: 0 };
   function g3Mir(on, r, g, b) {
     flush();
@@ -631,7 +631,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, mr.fb); gl.viewport(0, 0, w, h); gl.clearColor(r / 255, g / 255, b / 255, 1); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     return 1;
   }
-  // (0.10.2) opx.setBloom — 3D 그림을 베껴 밝은 곳만 반 크기로 → 줄이며 번짐 → 키우며 더함 → 화면에 더해 섞음 (네이티브 blGL 과 같은 식)
+  // opx.setBloom — 3D 그림을 베껴 밝은 곳만 반 크기로 → 줄이며 번짐 → 키우며 더함 → 화면에 더해 섞음 (네이티브 blGL 과 같은 식)
   const bl = { ok: null, w: 0, h: 0, L: 0, t: [], fb: null, p: {}, vao: null };
   function blInit() {
     if (bl.ok !== null) return bl.ok; bl.ok = false;
@@ -682,7 +682,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     return 1;
   }
-  // (0.10.2) opx.setAO — 네이티브 aoGL 과 같은 식: 캔버스 깊이를 FBO 로 옮겨 (blit) 반 크기 가림 판 → 4 곳 평균을 곱해 섞음
+  // opx.setAO — 네이티브 aoGL 과 같은 식: 캔버스 깊이를 FBO 로 옮겨 (blit) 반 크기 가림 판 → 4 곳 평균을 곱해 섞음
   const ao = { ok: null, w: 0, h: 0, fbD: null, rbD: null, tD: null, tA: null, fbA: null, pA: null, pC: null, UA: {}, UC: {} };
   function aoInit() {
     if (ao.ok !== null) return ao.ok; ao.ok = false; if (!blInit()) return false;
@@ -896,7 +896,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       const ti = g3.ti[id] || (g3.ti[id] = { w, h, mip: false, lin: false }); ti.w = w; ti.h = h; if (ti.mip) { ti.mip = false; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, ti.lin ? gl.LINEAR : gl.NEAREST); }
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, u8().subarray(p, p + w * h * 4)); },
     tex_scale(id, lin) { if (!gl || !texs[id]) return; flush(); gl.bindTexture(gl.TEXTURE_2D, texs[id]); const f = lin ? gl.LINEAR : gl.NEAREST; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);  const ti = g3.ti[id]; if (ti) { ti.lin = !!lin; if (ti.mip) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); } },
-    // (0.10.2) tra.setPoliageMipmap — 밉맵 단계 L 이하를 사용자 그림으로 (C 에서 줄여 보냄 · generateMipmap 뒤마다 다시 씀)
+    // tra.setPoliageMipmap — 밉맵 단계 L 이하를 사용자 그림으로 (C 에서 줄여 보냄 · generateMipmap 뒤마다 다시 씀)
     umip(id, L, p, w, h) { if (!gl || !texs[id]) return; const ti = g3.ti[id] || (g3.ti[id] = { w: 1, h: 1, mip: false, lin: false }); (ti.um || (ti.um = []))[L] = { w, h, d: u8().slice(p, p + w * h * 4) };
       if (ti.mip) { flush(); gl.bindTexture(gl.TEXTURE_2D, texs[id]); umipPut(ti); } },
     tdl(id, k, lv, nlv, p, w, h) { if (!gl || !g3.v2) return; flush(); const T = tdGet(id); gl.activeTexture(gl.TEXTURE1);

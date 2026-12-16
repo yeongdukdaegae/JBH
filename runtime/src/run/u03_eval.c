@@ -17,7 +17,7 @@ static int ix(double v, int n, const char *w, Node *node) {
 }
 static inline int numTy(int t) { return t == TY_INT || t == TY_FLOAT || t == TY_BIT; }
 double evn(Node *e, Env *env);
-/* (0.10.2) 식의 글자 모양 (fmt_val(chkd(ev(n))) 와 같음) — 글자 그대로 · 글자 변수는 복사 없이 (borrow = 1) · *own = 지울 것 (없으면 NULL) */
+/* 식의 글자 모양 (fmt_val(chkd(ev(n))) 와 같음) — 글자 그대로 · 글자 변수는 복사 없이 (borrow = 1) · *own = 지울 것 (없으면 NULL) */
 static const char *sView(Node *n, Env *env, char **own, int borrow) {
     *own = NULL;
     if (!n->chk && n->k == N_STR) return n->str;
@@ -45,9 +45,9 @@ char *evs(Node *e, Env *env) {
 }
 static Env *envRoot(Env *e) { while (e->p) e = e->p; return e; }
 static Value callValue(Node *c, Env *env);
-/* (0.10.1) 함수 값: 라이브러리 함수는 그 라이브러리 변수 위 · .jb 의 함수는 값을 만든 자리의 파일 (오브젝트) 변수 위 (직접 부른 것과 같음) */
+/* 함수 값: 라이브러리 함수는 그 라이브러리 변수 위 · .jb 의 함수는 값을 만든 자리의 파일 (오브젝트) 변수 위 (직접 부른 것과 같음) */
 static Env *fnEnv(const FnRef *R, Env *caller) { return R->rc > 0 ? (Env *)R->env : R->mod->isLib ? lib_env(R->mod->name) : R->env ? (Env *)R->env : envRoot(caller); }   /* 클로저 = 붙잡은 칸 (그 위 = 파일 · 라이브러리) */
-/* (0.10.1) 클로저 만들기: 붙잡은 칸 = 새 환경 (위 = 파일 · 라이브러리) · 값 복사는 제 칸 · ref 는 바깥 칸을 그대로 (그 환경을 붙잡아 둠) */
+/* 클로저 만들기: 붙잡은 칸 = 새 환경 (위 = 파일 · 라이브러리) · 값 복사는 제 칸 · ref 는 바깥 칸을 그대로 (그 환경을 붙잡아 둠) */
 static Slot *slotWhere(Env *e, const char *n, Env **owner) { for (; e; e = e->p) for (int i = e->n - 1; i >= 0; i--) if (e->s[i]->name == n) { *owner = e; return e->s[i]; } return NULL; }
 static void cloFree(FnRef *r);
 static Value cloMake(Node *e, Env *env) {
@@ -89,7 +89,7 @@ Value *ev_ref(Node *e, Env *env) {
         if (e->lnode || e->target == M_CAN || e->target == M_DIS || e->target == M_EXT || e->target == M_JAW) return NULL;
         if (e->info && e->info->kind == VK_PUBLIC) return &env_get(PUB, e->name)->v;
         { Env *le = lib_env(e->info->mod); Slot *s = le ? env_own(le, e->name) : NULL; return s ? &s->v : NULL; }
-    case N_FIELD: { Value *L = ev_ref(e->a, env); return L ? &L->u.l->items[e->fld] : NULL; }   /* (0.10.1) */
+    case N_FIELD: { Value *L = ev_ref(e->a, env); return L ? &L->u.l->items[e->fld] : NULL; }   /* */
     case N_IDX:
         if (!e->c) {
             Value *L = ev_ref(e->a, env); if (!L) return NULL;
@@ -104,7 +104,7 @@ Value *ev_ref(Node *e, Env *env) {
     }
     return NULL;
 }
-Value *ev_refw(Node *e, Env *env) {   /* (0.10.2) 쓰기용 ev_ref: 지나가는 리스트마다 l_mut (나눠 쓰면 이 변수 것만 복사) */
+Value *ev_refw(Node *e, Env *env) {   /* 쓰기용 ev_ref: 지나가는 리스트마다 l_mut (나눠 쓰면 이 변수 것만 복사) */
     switch (e->k) {
     case N_FIELD: { Value *L = ev_refw(e->a, env); if (!L) return NULL; l_mut(L); return &L->u.l->items[e->fld]; }
     case N_IDX:
@@ -143,7 +143,7 @@ Value ev(Node *e, Env *env) {
     case N_ID: return v_copy(slot_of(e->info, e->name, env, e)->v);
     case N_DPART: {   /* data.이름.getPart(시작, 끝) */
         Slot *sl = slot_of(e->info, e->name, env, e);
-        if (e->str) {   /* (0.10.2) f64 · i32 · u8 · size — 번호 = 몇 번째 값 (바이트 = 번호 × 크기 · 그 기계의 바이트 차례) */
+        if (e->str) {   /* f64 · i32 · u8 · size — 번호 = 몇 번째 값 (바이트 = 번호 × 크기 · 그 기계의 바이트 차례) */
             Data *d = sl->v.u.dt; if (d == HOUSE) house_flush();   /* 집 버퍼를 직접 읽음: 고친 집 변수를 먼저 씀 */
             if (!strcmp(e->str, "size")) return v_num((double)d->n);
             int w = e->str[0] == 'f' ? 8 : e->str[0] == 'i' ? 4 : 1; double ix = dIdx(e->args.v[0], env);
@@ -189,15 +189,15 @@ Value ev(Node *e, Env *env) {
         if (own) v_free(&tmp);
         return v_num(v);
     }
-    case N_FNREF: { if (e->tdef && e->tdef->ncap) return cloMake(e, env);   /* (0.10.1) 클로저 */
-        Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || e->fnObj || !env ? NULL : envRoot(env), e->ty, e->fnObj); return v; }   /* (0.10.1) 함수 이름 = 함수 값 */
-    case N_FIELD: {   /* (0.10.1) 값.필드 */
+    case N_FNREF: { if (e->tdef && e->tdef->ncap) return cloMake(e, env);   /* 클로저 */
+        Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || e->fnObj || !env ? NULL : envRoot(env), e->ty, e->fnObj); return v; }   /* 함수 이름 = 함수 값 */
+    case N_FIELD: {   /* 값.필드 */
         Value *L = ev_ref(e->a, env);
         if (L) return v_copy(L->u.l->items[e->fld]);
         Value t = ev(e->a, env), r; if (t.u.l->rc > 0) r = v_copy(t.u.l->items[e->fld]); else { r = t.u.l->items[e->fld]; t.u.l->items[e->fld] = v_num(0); } v_free(&t); return r;
     }
     case N_CALL: {
-        if (e->recCtor) {   /* (0.10.1) 타입이름(필드 값, …) */
+        if (e->recCtor) {   /* 타입이름(필드 값, …) */
             if (e->strKey) {   /* 타입이름(compound) — [이름, 값] 짝을 이름으로 */
                 Value c = ev(e->args.v[0], env), r;
                 if (!rec_from(c, e->recCtor, &r)) { char *k = kind_txt(c); RT(e, "%s(…) — 이 값으로 %s 을(를) 만들 수 없습니다 (값: %s · 필드 이름과 형식이 맞는 [이름, 값] 짝이 필요)", ty_name(e->recCtor), ty_name(e->recCtor), k); }
@@ -242,12 +242,12 @@ Value ev(Node *e, Env *env) {
             if (v.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, v); v = l; }
             l_mut(&v); v.u.l->comp = 1; return v;
         }
-        if (e->isStrf && !strcmp(e->name, "share")) {   /* (0.10.2) 공유 버퍼 — 0 으로 채운 고정 크기 · 16바이트 맞춤 */
+        if (e->isStrf && !strcmp(e->name, "share")) {   /* 공유 버퍼 — 0 으로 채운 고정 크기 · 16바이트 맞춤 */
             double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1073741824)) RT(e, "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다 (받은 값: %.0f)", n);
             Value v = v_data_own(jb_calloc((size_t)n), (size_t)n); v.u.dt->shared = 1; return v;
         }
-        if (e->isStrf && !strcmp(e->name, "runId")) return v_str(rt_run_self(env));   /* (0.10.1) 지금 run 의 id */
-        if (e->isStrf && !strcmp(e->name, "runState")) {   /* (0.10.1) jaw.runState("id" · "id.오브젝트") — 0 돎 · 1 얼림 · 2 끝남 (끊김 · 끝까지 감 · 아직 시작 안 함) */
+        if (e->isStrf && !strcmp(e->name, "runId")) return v_str(rt_run_self(env));   /* 지금 run 의 id */
+        if (e->isStrf && !strcmp(e->name, "runState")) {   /* jaw.runState("id" · "id.오브젝트") — 0 돎 · 1 얼림 · 2 끝남 (끊김 · 끝까지 감 · 아직 시작 안 함) */
             char *id = evs(e->args.v[0], env);
             if (strchr(id, '.') && !runDisOk(e->file)) { free(id); RT(e, "runState: \"run.오브젝트\" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다"); }
             int r = rt_run_ctl(id, 3);
@@ -285,10 +285,10 @@ Value ev(Node *e, Env *env) {
         if (e->target == M_JAW && e->key >= 100) return rt_debug_value(jb_in(e->lib), e->key - 100);
         if (e->target == M_JAW && e->key == 10) return v_strown(ti_text());   /* jaw.inputText */
         if (e->target == M_JAW && e->key == 11) return v_num(ti_done());     /* jaw.inputDone */
-        if (e->target == M_JAW && e->key >= 14 && e->key <= 17) return v_num(pg_view(e->key - 14));   /* (0.10.0a) pj.viewingX · viewingY · pcdX · pcdY */
-        if (e->target == M_JAW && e->key == 13) return v_str(jaw_lang());   /* (0.10.0) jaw.Lang */
-        if (e->target == M_JAW && e->key == 19) return v_num(OPX_SHADER);   /* (0.10.2) opx.isShader */
-        if (e->target == M_JAW && e->key == 18) { extern int jb_max_core(void); return v_num(jb_max_core()); }   /* (0.10.1) jaw.maxCore */
+        if (e->target == M_JAW && e->key >= 14 && e->key <= 17) return v_num(pg_view(e->key - 14));   /* pj.viewingX · viewingY · pcdX · pcdY */
+        if (e->target == M_JAW && e->key == 13) return v_str(jaw_lang());   /* jaw.Lang */
+        if (e->target == M_JAW && e->key == 19) return v_num(OPX_SHADER);   /* opx.isShader */
+        if (e->target == M_JAW && e->key == 18) { extern int jb_max_core(void); return v_num(jb_max_core()); }   /* jaw.maxCore */
         if (e->target == M_JAW && e->key == 12) { extern int gfx_jook_rot(void); return v_num(gfx_jook_rot()); }   /* jook.isColRotEnabled */
         if (e->target == M_JAW) return v_num(jaw_now(e->key));
         if (e->info && e->info->kind == VK_PUBLIC) return v_copy(env_get(PUB, e->name)->v);
@@ -314,7 +314,7 @@ Value ev(Node *e, Env *env) {
         if (op == '&') { double a = evn(e->a, env); if (a == 0) return v_num(0); return v_num(evn(e->b, env) != 0); }
         if (op == '|') { double a = evn(e->a, env); if (a != 0) return v_num(1); return v_num(evn(e->b, env) != 0); }
         if (numTy(e->a->ty) && numTy(e->b->ty) && !e->a->chk && !e->b->chk) { double x = evn(e->a, env), y = evn(e->b, env); return v_num(binNum(e, x, y)); }   /* 숫자끼리: 복사 없이 */
-        if ((op == '+' && e->ty == TY_STRING) || ((op == 'e' || op == 'n') && e->a->ty == TY_STRING && e->b->ty == TY_STRING)) {   /* (0.10.2) 글자: 변수 · 글자 그대로는 복사 없이 */
+        if ((op == '+' && e->ty == TY_STRING) || ((op == 'e' || op == 'n') && e->a->ty == TY_STRING && e->b->ty == TY_STRING)) {   /* 글자: 변수 · 글자 그대로는 복사 없이 */
             char *oa, *ob; int safe = e->b->k == N_STR || e->b->k == N_NUM || e->b->k == N_ID;   /* 오른쪽이 왼쪽 변수를 바꿀 수 없을 때만 왼쪽을 빌려 씀 */
             const char *x = sView(e->a, env, &oa, safe), *y = sView(e->b, env, &ob, 1);
             Value r;

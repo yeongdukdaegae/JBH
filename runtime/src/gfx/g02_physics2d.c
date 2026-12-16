@@ -295,7 +295,7 @@ static int isActive(Obj *o) { return !o->anchored && (o->vel[0] != 0 || o->vel[1
 static int physOn; static double physLast, tickAcc;
 static void physStart(void) { actDirty = 1; if (physOn) return; physOn = 1; physLast = perf_now(); tickAcc = 0; }
 static void physKick(Obj *o) { actDirty = 1; if (isActive(o)) physStart(); }
-static void fitAllText(void) {   /* (0.10.1) 글자 오브젝트 목록은 오브젝트 목록이 바뀔 때만 다시 (전에는 매 틱 전체를 훑음) */
+static void fitAllText(void) {   /* 글자 오브젝트 목록은 오브젝트 목록이 바뀔 때만 다시 (전에는 매 틱 전체를 훑음) */
     if (nTextObj <= 0) return;
     static Obj **L; static int nL, capL; static unsigned g;
     if (g != OBJ_GEN) { nL = 0; for (int i = 0; i < NORD; i++) if (ORD[i] && ORD[i]->kind == OK_TEXT) { if (nL == capL) { capL = capL ? capL * 2 : 32; L = jb_realloc(L, sizeof(Obj *) * capL); } L[nL++] = ORD[i]; } g = OBJ_GEN; }

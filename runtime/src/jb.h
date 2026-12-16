@@ -29,14 +29,14 @@ typedef struct { int t, line; const char *v; double num; char raw[32]; } Tok;
 Tok *jb_lex(const char *src, const char *file, int *count);
 
 /* ---------- 값 (숫자는 JS 처럼 모두 double · 형식은 검사기가 정함) ---------- */
-enum { V_NUM, V_STR, V_MAT, V_LIST, V_DATA, V_FN };   /* V_FN: (0.10.1) 함수 값 — u.n = JB_FNS 의 번호 (-1 = 빈 함수) */
+enum { V_NUM, V_STR, V_MAT, V_LIST, V_DATA, V_FN };   /* V_FN: 함수 값 — u.n = JB_FNS 의 번호 (-1 = 빈 함수) */
 typedef struct List List;
 typedef struct Mat Mat;
 typedef struct Data Data;
 typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; } u; } Value;
-struct Data { unsigned char *b; size_t n; int rc; int shared; };   /* shared (0.10.2): jaw.share 로 만든 공유 버퍼 — 크기 고정 · 자리가 안 바뀜 · 프로그램이 끝날 때까지 안 지움 · 복사본도 같은 바이트 */   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
+struct Data { unsigned char *b; size_t n; int rc; int shared; };   /* shared: jaw.share 로 만든 공유 버퍼 — 크기 고정 · 자리가 안 바뀜 · 프로그램이 끝날 때까지 안 지움 · 복사본도 같은 바이트 */   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
 struct Mat { int r, c; double *d; };
-struct List { int n, cap; Value *items; int comp; int rec; int rc; };   /* rc (0.10.2): 이 리스트를 나눠 쓰는 다른 값의 수 (복사 지연 · 바꾸기 전에 l_mut) */   /* rec: (0.10.1) 사용자 정의 타입 (TY_REC + 번호 · 0 = 아님) — items = 필드 (선언한 차례) */
+struct List { int n, cap; Value *items; int comp; int rec; int rc; };   /* rc: 이 리스트를 나눠 쓰는 다른 값의 수 (복사 지연 · 바꾸기 전에 l_mut) */   /* rec: 사용자 정의 타입 (TY_REC + 번호 · 0 = 아님) — items = 필드 (선언한 차례) */
 
 Value v_num(double n);
 Value v_str(const char *s);
@@ -44,7 +44,7 @@ Value v_strown(char *s);
 Value v_list(int comp);
 Value v_mat(int r, int c);
 Value v_copy(Value v);          /* 안쪽까지 복사 (JS deepCopy) */
-List *l_mut(Value *v);         /* (0.10.2) 바꾸기 전에: 나눠 쓰는 리스트면 이 값만 따로 복사 (복사 지연) */
+List *l_mut(Value *v);         /* 바꾸기 전에: 나눠 쓰는 리스트면 이 값만 따로 복사 (복사 지연) */
 Value v_own(Value v);           /* 리스트에 넣을 때: ev 가 만든 값을 그대로 가짐 (복사 없음) */
 void v_free(Value *v);
 int v_eq(Value a, Value b);     /* JS: a===b || deepEq */
@@ -69,9 +69,9 @@ enum { TY_NONE, TY_INT, TY_FLOAT, TY_STRING, TY_BIT, TY_MATRIX, TY_LIST, TY_COMP
        TY_MAT12, TY_COLOR, TY_JSON, TY_DATA, TY_MAT13 };   /* 뒤의 셋은 명령 매개변수 전용 */
 const char *ty_name(int ty);
 static inline int isL(int t) { return t == TY_LIST || t == TY_COMPOUND; }
-/* (0.10.1) 사용자 정의 타입: Type 이름{ var 형식 call 필드 (= 기본값); … } — 형식 번호 = TY_REC + 번호 (값은 rec 가 붙은 V_LIST) */
+/* 사용자 정의 타입: Type 이름{ var 형식 call 필드 (= 기본값); … } — 형식 번호 = TY_REC + 번호 (값은 rec 가 붙은 V_LIST) */
 #define TY_REC 64
-#define TY_FN 4096   /* (0.10.1) 함수 형식 func(…) 형식 — TY_FN + 서명 번호 (같은 서명은 같은 번호) */
+#define TY_FN 4096   /* 함수 형식 func(…) 형식 — TY_FN + 서명 번호 (같은 서명은 같은 번호) */
 static inline int isRec(int t) { return t >= TY_REC && t < TY_FN; }
 static inline int isFn(int t) { return t >= TY_FN; }
 typedef struct Node Node;
@@ -82,14 +82,14 @@ extern RecType *JB_RECS; extern int JB_NREC;
 int rec_find(const char *name);              /* 이름 → TY_REC + 번호 (없으면 0) */
 int rec_field(int ty, const char *name);     /* 필드 번호 (없으면 -1) */
 int rec_from(Value v, int ty, Value *out);
-/* (0.10.1) 함수 형식 · 함수 값 (이름 있는 func 만 · 바깥 변수를 잡지 않음) */
+/* 함수 형식 · 함수 값 (이름 있는 func 만 · 바깥 변수를 잡지 않음) */
 typedef struct { int np; int *pt; int (*pd)[2]; int ret; int rd[2]; char *txt; } FnSig;   /* 매개변수 형식 · 행렬 크기 · 돌려주는 형식 (0 = 없음) · 보이는 글자 */
 extern FnSig *JB_SIGS; extern int JB_NSIG;
 int fn_sig(int np, const int *pt, const int (*pd)[2], int ret, const int *rd);   /* → TY_FN + 번호 */
 typedef struct { Node *def; struct Module *mod; void *env; int sig; const char *obj; int rc; void **pins; int npins; } FnRef;   /* rc: (0.10.1 클로저) 0 = 늘 있는 함수 · 1 이상 = 붙잡은 값이 있는 함수 (값이 몇 개 · 0 이 되면 지움) · pins = ref 로 붙잡은 바깥 환경 */   /* env: .jb 의 func 는 만든 자리의 파일 (오브젝트) 변수 · 라이브러리는 NULL · obj: 오브젝트의 메서드 (hero.heal) 면 그 오브젝트 id */
 extern FnRef *JB_FNS; extern int JB_NFNS;
 int fn_ref(Node *def, struct Module *mod, void *env, int sig, const char *obj);
-int fn_clo(Node *def, struct Module *mod, void *env, int sig, void **pins, int npins);   /* (0.10.1) 클로저 → 번호 (rc = 1) */
+int fn_clo(Node *def, struct Module *mod, void *env, int sig, void **pins, int npins);   /* 클로저 → 번호 (rc = 1) */
 void fn_retain(int i); void fn_release(int i);
 extern void (*JB_CLO_FREE)(FnRef *r);   /* 같은 것은 같은 번호 */
 int ty_has_fn(int ty);   /* 함수 형식이거나 함수 필드를 품은 타입 (저장 · 전송 못 함) */   /* 같은 타입 · compound 의 [이름, 값] 짝 → 타입 (안 맞으면 0 · v 는 그대로) */
@@ -100,13 +100,13 @@ enum {
     N_OBJPROP, N_OBJKEEP, N_OBJVAR, N_CANOBJ,
     N_VAR, N_ASSIGN, N_EASSIGN, N_OASSIGN, N_IF, N_LOOP, N_RUN, N_FUNC, N_USE, N_LIB,
     N_DPART, N_DSET,   /* data.이름.getPart(시작, 끝) · data.이름.setPart(시작, 끝, 값); */
-    N_TYPE, N_FIELD, N_FASSIGN,  /* (0.10.1) Type 이름{ … } · 값.필드 · 값.필드 = 식; */
-    N_FNREF,                     /* (0.10.1) 함수 이름을 값으로 (dbl · g.add · hero.heal) — tdef · tmod · fnObj */
-    N_LAMBDA                     /* (0.10.1) 익명 함수 func(int x) int { … } — a = 함수 (N_FUNC · 이름 "") · 검사 뒤 N_FNREF */
+    N_TYPE, N_FIELD, N_FASSIGN,  /* Type 이름{ … } · 값.필드 · 값.필드 = 식; */
+    N_FNREF,                     /* 함수 이름을 값으로 (dbl · g.add · hero.heal) — tdef · tmod · fnObj */
+    N_LAMBDA                     /* 익명 함수 func(int x) int { … } — a = 함수 (N_FUNC · 이름 "") · 검사 뒤 N_FNREF */
 };
 /* 연산자: '+','-','*','/','%','<','>','l'(<=),'g'(>=),'e'(==),'n'(!=),'&'(&&),'|'(||),'!' */
 /* 오브젝트 속성 키 */
-enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR, K_ZPOS, K_ZSCALE, K_ZVEL, K_ANGLE, K_ROTX, K_ROTY, K_ROTZ, K_WSQ, K_WSB, K_WPC, K_WDF, K_COLOID, K_COLPX, K_COLPY, K_COLPZ };   /* K_COLOID · K_COLPX/Y/Z = collidedObjId · collidedPointX/Y/Z (0.9.6 · 닿은 상대 · 접점 · .번호) */   /* K_WDF = wak.obj.id.deformable (가변체 · bit) */   /* K_WSQ · K_WSB = wak.obj.id.squashable · softBody · K_WPC = pieces (조각 수 · 읽기 전용) */
+enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR, K_ZPOS, K_ZSCALE, K_ZVEL, K_ANGLE, K_ROTX, K_ROTY, K_ROTZ, K_WSQ, K_WSB, K_WPC, K_WDF, K_COLOID, K_COLPX, K_COLPY, K_COLPZ };   /* K_COLOID · K_COLPX/Y/Z = collidedObjId · collidedPointX/Y/Z (닿은 상대 · 접점 · .번호) */   /* K_WDF = wak.obj.id.deformable (가변체 · bit) */   /* K_WSQ · K_WSB = wak.obj.id.squashable · softBody · K_WPC = pieces (조각 수 · 읽기 전용) */
 /* 변수 정보 (검사기) */
 enum { VK_PUBLIC = 1, VK_PVAR, VK_GLOBAL, VK_TVAR, VK_RVAR, VK_LOCAL };
 typedef struct Info {
@@ -114,13 +114,13 @@ typedef struct Info {
     int kind; const char *mod; int runK; int param;
     const char *file, *clash; int line; int used;
     int inh;   /* jaw.extends 로 물려받은 파일 변수 (같은 형식으로 다시 선언 가능) */
-    int cap;   /* (0.10.1) 익명 함수가 붙잡은 바깥 변수: 1 = 값 복사 (읽기만) · 2 = ref (함께 씀) */
-    int capd;  /* (0.10.2) 이 변수를 익명 함수가 붙잡음 (컴파일러: C 변수로 올리지 않음 — 클로저가 칸을 읽고 씀) */
+    int cap;   /* 익명 함수가 붙잡은 바깥 변수: 1 = 값 복사 (읽기만) · 2 = ref (함께 씀) */
+    int capd;  /* 이 변수를 익명 함수가 붙잡음 (컴파일러: C 변수로 올리지 않음 — 클로저가 칸을 읽고 씀) */
 } Info;
 /* 명령의 대상 */
-enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH, M_YUN, M_BOX, M_WAK, M_FLW, M_SFK, M_GLM, M_KEF, M_TRA, M_OPX, M_FNV };   /* M_FNV = (0.10.1) 함수 형식 변수로 부르기 f(3) */   /* M_KEF = KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위) */   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
+enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH, M_YUN, M_BOX, M_WAK, M_FLW, M_SFK, M_GLM, M_KEF, M_TRA, M_OPX, M_FNV };   /* M_FNV = 함수 형식 변수로 부르기 f(3) */   /* M_KEF = KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위) */   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
 /* jaw.now… (지금 시각 · 이 컴퓨터의 시간대): 0 년 1 월 2 일 3 요일 (0 = 일) 4 시 5 분 6 초 7 밀리초 8 Unix 초 */
-int jb_core_count(void); void jb_pin_thread(const int *core, int n); void jb_thread_prio(int lv);   /* affin.c (0.10.1) run setCore · setMultiCore */
+int jb_core_count(void); void jb_pin_thread(const int *core, int n); void jb_thread_prio(int lv);   /* affin.c run setCore · setMultiCore */
 #define JAW_NOW_LIST "nowYear, nowMonth, nowDate, nowDay, nowHour, nowMinute, nowSecond, nowMilli, nowTime, nowUtc"
 int jaw_now_key(const char *name);
 double jaw_now(int k);
@@ -162,7 +162,7 @@ struct Node {
     const char *asName; int asLine; Info *asInfo;
     int target; Module *tmod; Node *tdef;   /* 대상 */
     const void *ext; const char *extLib;   /* M_EXT: 사용자 라이브러리 (JDH) 의 명령어 · 값 */
-    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked (0.10.0a) */
+    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */
       /* lm = Use Locmitt 의 명령 · store = Use Store 의 명령 · storeQ = 그 값 (has · count · length) */
     int notPeer;  /* 실행기: peer_stmt 가 아닌 이름 (캐시) */
     int jawJump;  /* 실행기: 0 = 아직 · 1 = break · 2 = return · 3 = 그 밖 */
@@ -178,20 +178,20 @@ struct Node {
     int oje;                          /* obJector 별칭으로 부른 명령 (만든 2D 오브젝트는 UI) */
     int extOk, tagCall;   /* jaw.extends 가 run{ } 맨 위 · <태그>.메서드(…) */
     /* 문장 */
-    const char **capN; char *capRef; int ncap;   /* (0.10.1) 익명 함수가 붙잡는 바깥 변수 (이름 · ref 면 1) — 검사기가 정함 */
-    const char **refN; int nref;                 /* (0.10.1) func(…) 형식 ref(a, b) { } 의 이름들 */
+    const char **capN; char *capRef; int ncap;   /* 익명 함수가 붙잡는 바깥 변수 (이름 · ref 면 1) — 검사기가 정함 */
+    const char **refN; int nref;                 /* func(…) 형식 ref(a, b) { } 의 이름들 */
     Node *expr;                       /* var init · assign · eassign · oassign 값 · if cond · loop cond */
     Node *ms;
     NodeList body, then, els; int hasEls;
     int elseIf;
     int pub;
-    int house;  /* (0.10.2) var house — 변수 집 (jaw.setVarHouse 의 공유 버퍼) 안에 사는 변수 */
-    int priv;   /* (0.10.1) var private — run 안에서만 · obj.id 로 못 읽음 · 같은 run 에서 다시 실행되면 오류 */
+    int house;  /* var house — 변수 집 (jaw.setVarHouse 의 공유 버퍼) 안에 사는 변수 */
+    int priv;   /* var private — run 안에서만 · obj.id 로 못 읽음 · 같은 run 에서 다시 실행되면 오류 */
     Param *params; int nparams;
     const char *alias, *libId, *parent;
-    const char *tyName; int fld, recCtor;   /* (0.10.1) var · func 의 사용자 정의 타입 이름 · N_FIELD 의 필드 번호 · 타입 이름(…) = 만들기 (TY_REC + 번호) */
+    const char *tyName; int fld, recCtor;   /* var · func 의 사용자 정의 타입 이름 · N_FIELD 의 필드 번호 · 타입 이름(…) = 만들기 (TY_REC + 번호) */
     NodeList fields;                        /* N_TYPE: 필드 (N_VAR) */
-    const char *fnObj;                      /* (0.10.1) N_FNREF: 오브젝트의 메서드 값 (hero.heal) 의 오브젝트 id */
+    const char *fnObj;                      /* N_FNREF: 오브젝트의 메서드 값 (hero.heal) 의 오브젝트 id */
 };
 
 typedef struct { const char *alias; const char *lib; } UseEnt;
@@ -227,7 +227,7 @@ typedef struct {
     SrcFile *files; int nfiles;
     Module **libs; int nlibs;
     int oje;                          /* obJector 를 쓰는 프로그램 (3D · 2D 는 UI 로만) */
-    int gl;                           /* (0.9.7) GLManager glm.setGL(); — 3D 를 GPU 로 */
+    int gl;                           /* GLManager glm.setGL; — 3D 를 GPU 로 */
     Module **tasks; int ntasks;
     Info **publics; int npublics;
     Belong *belongs; int nbelongs;            /* 오브젝트 id → 귀속 파일 */
@@ -242,9 +242,9 @@ const char *proj_text(const char *path);
 char *path_resolve(const char *raw, const char *fromFile);
 Module *lib_by_id(const char *id);
 Module *task_by_path(const char *path);
-Module *jb_snippet(const char *src);   /* (0.10.2) JawHelper 의 jawCall */
-int rt_foreign_kind(const char *path);   /* (0.10.2) 1 = .py · 2 = .c · .cpp · 0 = 그 밖 */
-const char *rt_run_id(Node *run, Module *m);   /* (0.10.1 · run.c) run call 이름 · 없으면 파일 경로 + 차례로 만든 고정 16진수 xxxx-xxxx-xxxx-xxxx */
+Module *jb_snippet(const char *src);   /* JawHelper 의 jawCall */
+int rt_foreign_kind(const char *path);   /* 1 = .py · 2 = .c · .cpp · 0 = 그 밖 */
+const char *rt_run_id(Node *run, Module *m);   /* (run.c) run call 이름 · 없으면 파일 경로 + 차례로 만든 고정 16진수 xxxx-xxxx-xxxx-xxxx */
 void jb_build(void);                      /* 불러오기 · 검사 */
 void jb_check(Module *m);
 

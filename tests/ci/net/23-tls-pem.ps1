@@ -1,4 +1,4 @@
-# (0.10.1) zer.hostTls 의 PEM 인증서 (fullchain.pem + privkey.pem · Let's Encrypt 꼴) · 디스크의 인증서가 바뀌면 다시 읽기
+# zer.hostTls 의 PEM 인증서 (fullchain.pem + privkey.pem · Let's Encrypt 꼴) · 디스크의 인증서가 바뀌면 다시 읽기
 #   A = ECDSA P-256 (PKCS#8) · B = RSA 2048 (PKCS#8) — 둘 다 시험용 CA 가 서명 · JB_TLS_RECHECK=1 (1초마다 다시 봄)
 $bad = 0
 $now = [DateTimeOffset]::Now

@@ -35,13 +35,13 @@ for A in $ARCHES; do
   $ZIG cc -target $ZT-linux-gnu.2.28 -shared -fPIC -O0 -w -Wl,-soname,libSDL2-2.0.so.0 -o "$STUB/libSDL2-2.0.so.0" "$STUB/stub.c"
   SRCS=$(ls runtime/src/*.c | grep -v '/wasm')
   $ZIG cc -target $ZT-linux-gnu.2.28 -O2 -s -w -Iruntime/vendor -I"$INC/SDL2" -D_REENTRANT -o "$D/bin/jawbreaker" $SRCS "$STUB/libSDL2-2.0.so.0" -lm -lpthread -ldl
-  # jbdev (0.10.1 · 리눅스 Dev.): X11 을 직접 씀 — libX11 · libXext 는 그 PC 의 것 (링크용은 이름만 · SDL2 와 같은 방법)
+  # jbdev (리눅스 Dev.): X11 을 직접 씀 — libX11 · libXext 는 그 PC 의 것 (링크용은 이름만 · SDL2 와 같은 방법)
   for L in X11:x11 Xext:xext; do n=${L%%:*}; f=${L##*:}
     { echo '/* 링크용 (이름만) */'; sed 's/.*/void &(void) {}/' src/linux/$f.syms; } > "$STUB/$f.c"
     $ZIG cc -target $ZT-linux-gnu.2.28 -shared -fPIC -O0 -w -Wl,-soname,lib$n.so.6 -o "$STUB/lib$n.so.6" "$STUB/$f.c"; done
   $ZIG cc -target $ZT-linux-gnu.2.28 -O2 -s -w -Iruntime/vendor -I"$XINC" -o "$D/bin/jbdev" src/linux/jbdev.c "$STUB/libX11.so.6" "$STUB/libXext.so.6" -lm -ldl
   mkdir -p "$D/share"; cp runtime/win/icon.png "$D/share/jbdev.png"; cp tools/linux/jbdev.desktop "$D/share/jbdev.desktop"
-  # (0.10.2) 공식 플러그인 묶음 — Dev. 가 처음 열 때 ~/.config/jdh/plugins 에 풂 (git 은 켬)
+  # 공식 플러그인 묶음 — Dev. 가 처음 열 때 ~/.config/jdh/plugins 에 풂 (git 은 켬)
   mkdir -p "$D/plugins/git"; $ZIG cc -target $ZT-linux-gnu.2.28 -shared -fPIC -O2 -s -w -Isdk -o "$D/plugins/git/git.so" sdk/plugins/git/git.c
   cp sdk/plugins/git/plugin.json "$D/plugins/git/"; cp -r sdk/plugins/git/lang "$D/plugins/git/"
   # SDK (build-win.bat 과 같은 것 + 리눅스 대상 파일)

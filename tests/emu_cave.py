@@ -1,4 +1,4 @@
-# (0.10.1) Terra 동굴 붓 (Emulator 「지형 붓」 의 동굴 파기 · 메우기) 시험 — cavelist · cavehit · terbrush cavecut / cavefill · tersave (.cave + 코드 줄) → 다시 실행
+# Terra 동굴 붓 (Emulator 「지형 붓」 의 동굴 파기 · 메우기) 시험 — cavelist · cavehit · terbrush cavecut / cavefill · tersave (.cave + 코드 줄) → 다시 실행
 #   python3 tests/emu_cave.py <jawbreaker 실행기> <프로젝트 폴더 (main.jb = tests/fixtures/cave-main.jb)>
 import mmap, os, shutil, struct, subprocess, sys, tempfile, time
 exe, proj = sys.argv[1], sys.argv[2]

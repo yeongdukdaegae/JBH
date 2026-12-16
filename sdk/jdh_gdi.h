@@ -1,4 +1,4 @@
-/* jdh_gdi.h — GDI 그리기를 OS 공통 칸 (cv*) 으로 (0.10.1 · 헤더만 · jdh_plugin.h · jdh_port.h 다음에 include)
+/* jdh_gdi.h — GDI 그리기를 OS 공통 칸 (cv*) 으로 (헤더만 · jdh_plugin.h · jdh_port.h 다음에 include)
  *   Win32 GDI 로 그리던 플러그인을 옮길 때: 그리기 코드 (FillRect · DrawTextW · MoveToEx · Polygon · CreatePen …) 는 그대로 두고
  *   그리기 함수 (JdhDrawFn) 맨 앞에서 jgBegin(h, cv, w, h, 창번호) 만 부르면 됨 — 같은 소스가 Windows · 리눅스에서 cv* 로 그림
  *   되는 것: 붓 · 펜 (색 · 굵기 · 점선) · 글꼴 (CreateFontW → cvFont · 굵게 · 고정폭) · 사각형 · 둥근 사각형 · 타원 · 다각형 · 선 · 호 · 점 · 글 (DrawTextW 의

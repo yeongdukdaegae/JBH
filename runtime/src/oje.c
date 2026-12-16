@@ -1,4 +1,4 @@
-/* obJector 의 모델 (0.9.2) — .obj · .mtl 읽기 · glTF (.gltf · .glb) · STL · PLY (0.9.6a) · 기본 도형 (구 · 평면) · compound 로 만든 메쉬
+/* obJector 의 모델 — .obj · .mtl 읽기 · glTF (.gltf · .glb) · STL · PLY · 기본 도형 (구 · 평면) · compound 로 만든 메쉬
  *   그리기 · 오브젝트는 render.c (render3d) · gfx.c (setCube · setModel …) — 이 파일은 모양만 만듦 (SDL 없음 · wasm 도 같음)
  *   Model3: 꼭짓점 (위치) + 부분 (삼각형 · 삼각형마다 UV 3개 · 기본 색 · 텍스쳐 경로) — 부분 k 가 오브젝트 "id_k" */
 #include "rt.h"
@@ -43,7 +43,7 @@ Model3 *m3_sphere(int seg) {
         if (i < seg - 1) mbTri(&b, P, a, c, c + 1, t1);   /* 남극 줄은 c · c+1 이 한 점 */
         if (i) mbTri(&b, P, a, c + 1, a + 1, t2);          /* 북극 줄은 a · a+1 이 한 점 */
     }
-    for (int pi = 0; pi < m->np; pi++) {   /* (0.10.2 · 사용자: 「저 구 세세하게」) 부드러운 음영용 꼭짓점 법선 = 중심에서 꼭짓점 방향 */
+    for (int pi = 0; pi < m->np; pi++) {   /* 부드러운 음영용 꼭짓점 법선 = 중심에서 꼭짓점 방향 */
         Part3 *pt = &m->p[pi]; if (!pt->ntri || pt->nrm) continue; pt->nrm = jb_alloc(sizeof(float) * 9 * pt->ntri);
         for (int t = 0; t < pt->ntri; t++) for (int k = 0; k < 3; k++) { const double *v = m->v[pt->t[t][k]]; double l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (l < 1e-12) l = 1;
             for (int q = 0; q < 3; q++) pt->nrm[t][k * 3 + q] = (float)(v[q] / l); }
@@ -210,7 +210,7 @@ Model3 *m3_load_obj(const char *path, char *err, int en) {
     if (!m->nv || !m->np) { snprintf(err, en, "'%s' 에 면이 없습니다 (v · f 줄이 필요합니다)", path); return NULL; }
     return m;
 }
-/* ---------- glTF 2.0 (.gltf · .glb) · STL · PLY (0.9.6a) — m3_load 가 확장자로 고름 · 부분은 .obj 처럼 재질마다 ("id_1" …)
+/* ---------- glTF 2.0 (.gltf · .glb) · STL · PLY — m3_load 가 확장자로 고름 · 부분은 .obj 처럼 재질마다 ("id_1" …)
  *   모두 믿을 수 없는 파일: 자리 · 개수 · 번호를 전부 확인하고, 틀리면 NULL + err (멈추지 않음) · 읽는 것은 처음 한 번뿐 (프레임마다 드는 것 없음)
  *   좌표는 그대로 (glTF = Y 위 · 오른손 · +Z 앞 = obJector 와 같음 · STL · PLY 는 정해진 축이 없어 파일 그대로) */
 extern const unsigned char *proj_bytes(const char *path, size_t *len);
@@ -742,7 +742,7 @@ static void isoV(const double *p, const double *q, double a, double b, double is
 static int isoTri(double (*out)[3], int n, int maxTri, const double *a, const double *b, const double *c, const double *in) {
     if (n >= maxTri) return n;
     double u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]}, nr[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
-    const double *d = in;   /* (0.10.1) 안쪽 방향 = 밖 꼭짓점 가운데 → 안 꼭짓점 가운데 (예전: 안 꼭짓점 가운데 − 삼각형 가운데 — 비틀린 사각형의 반쪽은 가끔 거꾸로 → 기본 그리기에서 뒷면으로 빠져 구멍) */
+    const double *d = in;   /* 안쪽 방향 = 밖 꼭짓점 가운데 → 안 꼭짓점 가운데 (예전: 안 꼭짓점 가운데 − 삼각형 가운데 — 비틀린 사각형의 반쪽은 가끔 거꾸로 → 기본 그리기에서 뒷면으로 빠져 구멍) */
     if (nr[0] * nr[0] + nr[1] * nr[1] + nr[2] * nr[2] < 1e-24) return n;
     int flip = nr[0] * d[0] + nr[1] * d[1] + nr[2] * d[2] > 0;   /* 법선이 안쪽을 보면 뒤집음 */
     memcpy(out[n * 3], a, sizeof(double) * 3); memcpy(out[n * 3 + 1], flip ? c : b, sizeof(double) * 3); memcpy(out[n * 3 + 2], flip ? b : c, sizeof(double) * 3);
@@ -780,7 +780,7 @@ int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org,
     return n;
 }
 
-/* ---------- 부드러운 모델링 (0.9.8) — shapes.h (ModelList 미리보기와 같은 코드) ---------- */
+/* ---------- 부드러운 모델링 — shapes.h (ModelList 미리보기와 같은 코드) ---------- */
 #include "shapes.h"
 /* 다각형 메쉬 → 모델 (면 = 부채꼴 삼각형 · 부분 = 면의 부분 번호 · 모서리 법선 = 부드러운 음영용) — pm 은 모델이 가짐 (세분화의 바탕) */
 static Model3 *m3FromPM(ShPM *pm, const char *name) {
@@ -829,7 +829,7 @@ Model3 *m3_shape(const char *kind, const double *prm, int np, char *err, int en)
 Model3 *m3_lathe(const double (*pr)[2], int n, int seg) { ShPM pm; shInit(&pm); shLathe(&pm, pr, n, seg); return m3FromPM(&pm, "lathe"); }
 Model3 *m3_blob(const double (*bl)[4], int n, int res) { ShPM pm; shInit(&pm); shBlob(&pm, bl, n, res); Model3 *m = m3FromPM(&pm, "blob"); m->relive = 1; return m; }
 static void m3_forget(Model3 *base);
-/* (0.9.8) 메타볼 애니메이션: dst 의 내용을 src 로 바꾸고 src 껍데기는 버림 — dst 주소는 그대로 (오브젝트 · 복제본이 같은 것을 가리켜도 안전 · 프레임마다 새 모델이 쌓이지 않음) */
+/* 메타볼 애니메이션: dst 의 내용을 src 로 바꾸고 src 껍데기는 버림 — dst 주소는 그대로 (오브젝트 · 복제본이 같은 것을 가리켜도 안전 · 프레임마다 새 모델이 쌓이지 않음) */
 void m3_refill(Model3 *dst, Model3 *src) {
     for (int i = 0; i < dst->np; i++) { free(dst->p[i].t); free(dst->p[i].uv); free(dst->p[i].nrm); }
     free(dst->p); free(dst->v);
@@ -875,7 +875,7 @@ Model3 *m3_smooth(Model3 *base, int level) {
     SMC = jb_realloc(SMC, sizeof(SmC) * (nSMC + 1)); SMC[nSMC].base = base; SMC[nSMC].level = level; SMC[nSMC].out = m; nSMC++;
     return m;
 }
-/* (0.9.8) oje.setFaceCurve — 바탕에 면 곡선 n 개 (면 · 높이 · 이징) 를 차례로 준 새 모델 (바탕은 그대로 · 다른 오브젝트가 같은 모델을 써도 안전)
+/* oje.setFaceCurve — 바탕에 면 곡선 n 개 (면 · 높이 · 이징) 를 차례로 준 새 모델 (바탕은 그대로 · 다른 오브젝트가 같은 모델을 써도 안전)
  *   coarse = 세분화할 것 (고리 2 · 나눔 1 → 세분화가 둥근 혹으로 폄) · 아니면 촘촘하게 (고리 6 · 나눔 4) · NULL = 면 번호가 없음 (nfaces = 바탕의 면 수) */
 Model3 *m3_bulges(Model3 *base, const float *cv, int n, int coarse, int *nfaces) {
     ShPM pm; m3ToPM(base, &pm); if (nfaces) *nfaces = pm.nf;
@@ -900,7 +900,7 @@ static void m3ToPM(Model3 *base, ShPM *out) {
     *out = pm;
 }
 
-/* ---------- (0.10.1) Terra 흩뿌리기의 기본 모델 — "pine" (침엽수 6) · "oak" (활엽수 5) · "bush" (덤불 1.2) · "rock" (바위 1) · 세계 단위 · 밑동 = y 0 · 부분 1 = 줄기 (바위는 하나) ---------- */
+/* ---------- Terra 흩뿌리기의 기본 모델 — "pine" (침엽수 6) · "oak" (활엽수 5) · "bush" (덤불 1.2) · "rock" (바위 1) · 세계 단위 · 밑동 = y 0 · 부분 1 = 줄기 (바위는 하나) ---------- */
 static double bnz(int seed, int i) { unsigned h = (unsigned)(i * 374761393 + seed * 668265263); h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16; return (h & 0xffff) / 65535.0 * 2 - 1; }
 static void bCyl(MB *b, int P, double y0, double y1, double r0, double r1, int seg) {   /* 원뿔대 옆면 (위 r1 = 0 이면 원뿔) + 아래 뚜껑 */
     int base = b->m->nv;
@@ -943,7 +943,7 @@ static void bIcoN(MB *b, int P, const double *c, double r, double sy, double amp
     }
     for (int f = 0; f < nf; f++) mbTri(b, P, base + F[f][0], base + F[f][1], base + F[f][2], NULL);   /* 바깥에서 볼 때 시계 반대 (cross(b − a, c − a) = 바깥) */
 }
-/* ---------- (0.10.1) 현실적인 나무 — "realoak" · "realbirch" · "realpine" · 가지가 재귀로 갈라지는 줄기 (텍스쳐 terra/bark.png) + 끝가지의 잎 카드 (투명 잎 묶음 · 양면) ---------- */
+/* ---------- 현실적인 나무 — "realoak" · "realbirch" · "realpine" · 가지가 재귀로 갈라지는 줄기 (텍스쳐 terra/bark.png) + 끝가지의 잎 카드 (투명 잎 묶음 · 양면) ---------- */
 typedef struct { MB *b; int PB, PL; unsigned rs; int kind; double card; int maxD, lo; int nst, st[16][2]; } TreeB;   /* st = 줄기 꼭짓점 범위 (부딪힘 모양) */   /* lo = 멀리서 쓰는 간단한 판 */
 static double trR(TreeB *t) { t->rs ^= t->rs << 13; t->rs ^= t->rs >> 17; t->rs ^= t->rs << 5; return (t->rs & 0xffffff) / 16777216.0; }
 static void v3n(double *a) { double L = sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); if (L > 1e-12) { a[0] /= L; a[1] /= L; a[2] /= L; } }
@@ -1087,7 +1087,7 @@ Model3 *m3_builtin(const char *kind) {
             if (det) for (int k = 0; k < 3; k++) bIcoN(&b, L, cl[k], cl[k][3], 0.8, 0.18, 31 + k, det);
             else { double c[3] = {0.03, 0.42, -0.03}; bIcoN(&b, L, c, 0.8, 0.75, 0.15, 31, 0); }
         } else {   /* 바위: 납작하고 울퉁불퉁 · 밑은 조금 묻힘 */
-            int R = mbPart(&b, "#69645d"); double c[3] = {0, 0.12, 0};   /* (0.10.1) 지형 바위와 비슷한 어두운 색 · 반쯤 묻힘 */
+            int R = mbPart(&b, "#69645d"); double c[3] = {0, 0.12, 0};   /* 지형 바위와 비슷한 어두운 색 · 반쯤 묻힘 */
             bIcoN(&b, R, c, 0.6, 0.65, 0.22, 77, det);
         }
         free(b.capt); L3[det] = m;

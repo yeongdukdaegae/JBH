@@ -1,4 +1,4 @@
-/* 클립보드 (0.9.1) — jaw.copyText("글자"); · jaw.pasteText() as ("string 변수");   EXE · HTML · APK 같은 뜻
+/* 클립보드 — jaw.copyText("글자"); · jaw.pasteText as ("string 변수");   EXE · HTML · APK 같은 뜻
  *   EXE (Windows): Win32 클립보드 (CF_UNICODETEXT · UTF-8 ↔ UTF-16)
  *   wasm (HTML · APK): jbw.mjs 의 clip_* — APK 는 실행기 (Java) 의 JBClip (ClipboardManager) · 브라우저는 navigator.clipboard
  *     (읽기는 브라우저가 허락을 물음 · 기다림 10초 · 못 읽으면 "") · 쓰기가 막히면 execCommand("copy")

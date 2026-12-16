@@ -126,7 +126,7 @@ SrcFile *proj_file(const char *path) {
     SrcFile key; key.path = (char*)path;
     SrcFile *f = bsearch(&key, P.files, P.nfiles, sizeof(SrcFile), cmpFile); if (f) return f;
     for (int i = 0; i < nVFILE; i++) if (!strcmp(VFILE[i]->path, path)) return VFILE[i];
-    static int inAsset; extern int jb_asset_make(const char *);   /* (0.10.1) Terra 내장 에셋 "terra/<이름>.png" — 처음 찾을 때 만들어 메모리 파일로 */
+    static int inAsset; extern int jb_asset_make(const char *);   /* Terra 내장 에셋 "terra/<이름>.png" — 처음 찾을 때 만들어 메모리 파일로 */
     if (!inAsset && !strncmp(path, "terra/", 6)) { inAsset = 1; int ok = jb_asset_make(path); inAsset = 0; if (ok) for (int i = 0; i < nVFILE; i++) if (!strcmp(VFILE[i]->path, path)) return VFILE[i]; }
     return NULL;
 }
@@ -242,7 +242,7 @@ static void readJbs(const char *pickMain) {
     const char *src = proj_text(jbs);
     int ver = -1, ln = 0;
     const char *p = src;
-    if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;   /* (0.10.2) BOM 있는 UTF-8 (메모장 · PowerShell 이 붙임) */
+    if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;   /* BOM 있는 UTF-8 (메모장 · PowerShell 이 붙임) */
     while (*p) {
         const char *e = strchr(p, '\n'); if (!e) e = p + strlen(p);
         ln++;
@@ -347,7 +347,7 @@ static void usage(const char *a0) {
         "  --record 파일.mp4 [--rec-fps n --rec-kbps n --rec-macro 키.txt --rec-stop 파일 --rec-status 파일 --rec-max ms]   숨긴 창을 영상으로 (Recorder)\n"
         "  --log             시스템 메시지(귀속 · 장면 등)도 찍음\n", a0);
 }
-/* (0.10.0) Dev. 의 실시간 검사: JB_CHECK_SRC="프로젝트 기준 경로|임시 파일" — 그 파일만 저장하지 않은 글 (임시 파일) 로 바꿔서 검사 */
+/* Dev. 의 실시간 검사: JB_CHECK_SRC="프로젝트 기준 경로|임시 파일" — 그 파일만 저장하지 않은 글 (임시 파일) 로 바꿔서 검사 */
 static void checkSrcOverride(void) {
     const char *e = getenv("JB_CHECK_SRC"); if (!e || !*e || !RT_OPT.checkOnly) return;
     const char *bar = strchr(e, '|'); if (!bar) return;
@@ -358,13 +358,13 @@ static void checkSrcOverride(void) {
     SrcFile *f = proj_file(rel); if (f) { f->text = t; f->len = L; extern const char *JB_CHECK_REL; JB_CHECK_REL = f->path; }
 }
 #ifdef _WIN32
-/* (0.10.1) 노트북 (내장 + 외장 그래픽) 에서 Windows 가 이 EXE 를 내장 그래픽에 두지 않도록 — NVIDIA Optimus · AMD PowerXpress 가 읽는 표시 */
+/* 노트북 (내장 + 외장 그래픽) 에서 Windows 가 이 EXE 를 내장 그래픽에 두지 않도록 — NVIDIA Optimus · AMD PowerXpress 가 읽는 표시 */
 __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #endif
 int main(int argc, char **argv) {
 #if defined(_WIN32) && defined(JB_HIDECON)
-    {   /* (0.10.2) 창 게임 EXE: 탐색기에서 더블클릭해 콘솔이 이 EXE 혼자의 것이면 닫음 (cmd · PowerShell · Dev. 에서 부르면 그대로 — 출력이 그 창 · 파이프로 감) */
+    {   /* 창 게임 EXE: 탐색기에서 더블클릭해 콘솔이 이 EXE 혼자의 것이면 닫음 (cmd · PowerShell · Dev. 에서 부르면 그대로 — 출력이 그 창 · 파이프로 감) */
         DWORD pl[2]; if (!getenv("JDH_KEEPCON") && GetConsoleWindow() && GetConsoleProcessList(pl, 2) == 1) FreeConsole();
     }
 #endif
@@ -392,7 +392,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--shot") && i + 1 < argc) RT_OPT.shot = argv[++i];
         else if (!strcmp(a, "--shot-at") && i + 1 < argc) RT_OPT.shotAt = atof(argv[++i]);
         else if (!strcmp(a, "--keys") && i + 1 < argc) RT_OPT.keys = argv[++i];
-        else if (!strncmp(a, "--rec", 5) && i + 1 < argc && rec_arg(a, argv[i + 1])) i++;   /* (0.10.2) Recorder 녹화 (rec.c) */
+        else if (!strncmp(a, "--rec", 5) && i + 1 < argc && rec_arg(a, argv[i + 1])) i++;   /* Recorder 녹화 (rec.c) */
         else if (!strcmp(a, "--hide")) RT_OPT.hide = 1;   /* 창을 숨긴 채 (--shot 과 함께 · Dev. 의 Emulator 플러그인 미리보기) */
         else if (a[0] == '-') { usage(argv[0]); return 2; }
         else target = a;
@@ -405,7 +405,7 @@ int main(int argc, char **argv) {
     timeBeginPeriod(1);   /* 1ms 타이머 (틱 · 프레임 간격) */
 #endif
     emu_init();   /* Emulator (JDH_RUN_* · 없으면 아무것도 안 함) */
-    rec_init();   /* (0.10.2) --record: 걸음 시계 · 매크로 */
+    rec_init();   /* --record: 걸음 시계 · 매크로 */
     char *exe = selfExe();
     if (!target && exe && loadPayload(exe)) {   /* 편집기에서 EXE 로 변환한 게임 */
         RT_OPT.box = !noBox;

@@ -6,10 +6,10 @@ static void mainTask(void *ud) { (void)ud; rt_run_task_here(P.main); }
 int emu_repaint(void);
 void jb_run(void) {
 #ifndef JB_WASM
-    rt_vcore_set(-2);   /* (0.10.1) 본 루프 (그리기 · 틱) = 엔진 — 코어 몫과 상관없이 늘 먼저 */
+    rt_vcore_set(-2);   /* 본 루프 (그리기 · 틱) = 엔진 — 코어 몫과 상관없이 늘 먼저 */
 #endif
     rt_debug_start();
-    { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; gBase = mBase = gFrozen = 0; }   /* (0.9.6b) 게임 시계 기준도 0 으로 (emu_init 의 빨리 감기 · 배속이 RT_T0 전에 기준을 잡아 시계가 음수로 굳던 것) */
+    { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; gBase = mBase = gFrozen = 0; }   /* 게임 시계 기준도 0 으로 (emu_init 의 빨리 감기 · 배속이 RT_T0 전에 기준을 잡아 시계가 음수로 굳던 것) */
     srand((unsigned)time(NULL));
     gil_lock();
     memset(&C, 0, sizeof C);
@@ -27,7 +27,7 @@ void jb_run(void) {
     /* 메인 스레드: 입력 · 내부 틱 (250 tps) · 화면 (60 fps) */
     double last = perf_now(), nextFrame = perf_now();
     int flr = getenv("JDH_FRAMELOG") && *getenv("JDH_FRAMELOG"); double fq;
-    if (getenv("JDH_DRAWPRIO")) jb_thread_prio(1);   /* (0.10.1) 그리는 (주) 스레드를 높이는 것은 JDH_DRAWPRIO=1 일 때만 — 화면이 vsync 로 기다리지 않으면 (CI · 헤드리스 · 코어 2 개) 스크립트 · 물리 스레드를 굶겨 시간이 크게 튀고 물체가 땅을 뚫음 · 뒤 일 (지형 굽기 · 일꾼) 을 낮추는 것은 그대로 */   /* (0.10.1) JDH_FRAMELOG: 그리기 밖 시간 나눔 → RT_FLR */
+    if (getenv("JDH_DRAWPRIO")) jb_thread_prio(1);   /* 그리는 (주) 스레드를 높이는 것은 JDH_DRAWPRIO=1 일 때만 — 화면이 vsync 로 기다리지 않으면 (CI · 헤드리스 · 코어 2 개) 스크립트 · 물리 스레드를 굶겨 시간이 크게 튀고 물체가 땅을 뚫음 · 뒤 일 (지형 굽기 · 일꾼) 을 낮추는 것은 그대로 */   /* JDH_FRAMELOG: 그리기 밖 시간 나눔 → RT_FLR */
     /* JDH_FRAME_STATS=1: 2 초마다 프레임 수 · 틱 · 그리기 (GIL 안) · 내보내기 평균 ms 를 stderr 로 (성능 재기용) */
     int fst = getenv("JDH_FRAME_STATS") != NULL; double fsT = perf_now(), fsTick = 0, fsPaint = 0, fsPres = 0; int fsN = 0;
     for (;;) {
@@ -45,15 +45,15 @@ void jb_run(void) {
             if (flr) { RT_FLR[6] += perf_now() - fq; fq = perf_now(); }
             if (rd_is_open() && !fast) rd_paint();
             if (flr) RT_FLR[7] += perf_now() - fq;
-            /* (0.10.1 · 사용자: 「165 ↔ 120 널뛰기 · 사막」) vsync 켠 빠른 모니터면 그리는 간격을 모니터 주기보다 짧게 잡지 않음 — jaw.setFps(240) 의 4.2 ms 박자와 165 Hz 의 6.1 ms 가 어긋나 가끔 화면 갱신을 놓치던 것 · JDH_NOVSYNCPACE=1 끔 */
+            /* vsync 켠 빠른 모니터면 그리는 간격을 모니터 주기보다 짧게 잡지 않음 — jaw.setFps(240) 의 4.2 ms 박자와 165 Hz 의 6.1 ms 가 어긋나 가끔 화면 갱신을 놓치던 것 · JDH_NOVSYNCPACE=1 끔 */
             static int vpOff = -1; if (vpOff < 0) vpOff = getenv("JDH_NOVSYNCPACE") != NULL;
             extern double rd_refresh_ms(void); double rms = vpOff ? 0 : rd_refresh_ms(), per = 1000.0 / RT_FPS; if (rms > per) per = rms;
             nextFrame += per; if (nextFrame < now) nextFrame = now + per;
             double p1 = fst ? perf_now() : 0;
             gil_unlock();
-            rt_frame_signal();   /* (0.10.1) 내보내기 (vsync 기다림) 전에 깨움 — run 이 다음 프레임을 계산하는 동안 GPU 는 화면을 냄 */
+            rt_frame_signal();   /* 내보내기 (vsync 기다림) 전에 깨움 — run 이 다음 프레임을 계산하는 동안 GPU 는 화면을 냄 */
             if (rd_is_open() && !fast) { double q0 = perf_now(); rd_present(); double q1 = perf_now();
-                /* (0.10.1 · 사용자: 「그리기랑 화면 내기 겹치게」) vsync 가 박자를 잡는 동안 (jaw.setFps ≥ 모니터 주사율) 은 자체 시계로 쉬지 않고 내보내기가 돌아오면 바로 다음 그림
+                /* vsync 가 박자를 잡는 동안 (jaw.setFps ≥ 모니터 주사율) 은 자체 시계로 쉬지 않고 내보내기가 돌아오면 바로 다음 그림
                  *   — 자체 시계 (1000 / Hz) 와 실제 화면 갱신이 조금씩 어긋나 가끔 갱신을 놓치던 것 (159 ~ 163) · CPU 는 GPU 가 이 프레임을 그리는 동안 다음 프레임을 준비
                  *   내보내기가 실제로 기다리지 않으면 (드라이버가 vsync 를 끔 등 · 간격이 주기의 0.8 배 아래) 예전처럼 시계로 · JDH_NOVSYNCLEAD=1 = 끔 */
                 static int vlOff = -1; static double lastP, emaP; if (vlOff < 0) vlOff = getenv("JDH_NOVSYNCLEAD") != NULL;
@@ -76,13 +76,13 @@ void jb_run(void) {
             fprintf(stderr, "[frame] %.1f fps · 틱 %.2f ms/s · 그리기 %.2f ms · 내보내기 %.2f ms · 주 스레드 CPU %.0f%%\n", fsN * 1000.0 / el, fsTick * 1000.0 / el, fsPaint / nn, fsPres / nn, cpu0 > 0 ? (cpu - cpu0) * 100 / el : 0);
             cpu0 = cpu; fsT = perf_now(); fsTick = fsPaint = fsPres = 0; fsN = 0;
         }
-        if (RT_REC && rec_step()) break;   /* (0.10.2) Recorder: 프레임 시각이면 그려서 영상에 · 중지 · 길이 끝 = 실행 끝 */
+        if (RT_REC && rec_step()) break;   /* Recorder: 프레임 시각이면 그려서 영상에 · 중지 · 길이 끝 = 실행 끝 */
         int done = rt_alive() == 0;
         if (done && !rd_is_open()) break;
         gil_unlock();
         int fastNow = RT_FAST && !RT_PAUSE;
-        if (fastNow) rt_fast_settle();   /* (0.9.7a) 빨리 감기: 실제로 기다리지 않음 — 깨운 run 들이 돈 뒤 바로 다음 걸음 */
-        else { double pn = perf_now(), wait = rd_fast_vsync() ? fmin(4 - (pn - now), nextFrame - pn) : 4 - (pn - now);   /* 진짜 빠른 모니터 (vsync · 90 Hz 이상) 면 다음 프레임 차례까지만 · 아니면 (헤드리스 · vsync 끔 · 60 Hz) 예전처럼 4 ms — 주 스레드가 쉬지 않고 GIL 을 잡으면 스크립트 · 물리 스레드가 굶어 물리가 튐 (Windows CI) */   /* (0.10.1) 다음 프레임 차례까지만 쉼 — 전에는 내보내기 (vsync) 바로 뒤에도 4 ms 를 쉬어 165 Hz (6 ms) 에서 그리기가 2 ms 만 넘어도 다음 화면 갱신을 놓침 (165 ↔ 82 널뛰기) */
+        if (fastNow) rt_fast_settle();   /* 빨리 감기: 실제로 기다리지 않음 — 깨운 run 들이 돈 뒤 바로 다음 걸음 */
+        else { double pn = perf_now(), wait = rd_fast_vsync() ? fmin(4 - (pn - now), nextFrame - pn) : 4 - (pn - now);   /* 진짜 빠른 모니터 (vsync · 90 Hz 이상) 면 다음 프레임 차례까지만 · 아니면 (헤드리스 · vsync 끔 · 60 Hz) 예전처럼 4 ms — 주 스레드가 쉬지 않고 GIL 을 잡으면 스크립트 · 물리 스레드가 굶어 물리가 튐 (Windows CI) */   /* 다음 프레임 차례까지만 쉼 — 전에는 내보내기 (vsync) 바로 뒤에도 4 ms 를 쉬어 165 Hz (6 ms) 에서 그리기가 2 ms 만 넘어도 다음 화면 갱신을 놓침 (165 ↔ 82 널뛰기) */
             if (wait > 0) { if (flr) fq = perf_now(); psleep(wait); if (flr) { double sl = perf_now() - fq; RT_FLR[4] += sl; if (sl - wait > RT_FLR[5]) RT_FLR[5] = sl - wait; } } }
         if (flr) fq = perf_now();
         gil_lock(); if (flr) RT_FLR[3] += perf_now() - fq;
@@ -101,7 +101,7 @@ void jb_run(void) {
 static double STEP_LAST, STEP_NEXT;
 __attribute__((export_name("jbw_start"))) void jbw_start(void) {
     rt_debug_start();
-    { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; gBase = mBase = gFrozen = 0; }   /* (0.9.6b) 게임 시계 기준도 0 으로 (emu_init 의 빨리 감기 · 배속이 RT_T0 전에 기준을 잡아 시계가 음수로 굳던 것) */
+    { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; gBase = mBase = gFrozen = 0; }   /* 게임 시계 기준도 0 으로 (emu_init 의 빨리 감기 · 배속이 RT_T0 전에 기준을 잡아 시계가 음수로 굳던 것) */
     srand((unsigned)time(NULL));
     memset(&C, 0, sizeof C);
     PUB = env_new(NULL);
@@ -123,7 +123,7 @@ __attribute__((export_name("jbw_step"))) int jbw_step(void) {
     rd_poll();
     gfx_tick_loop(now - STEP_LAST); STEP_LAST = now;
     rt_tick_signal();
-    if (now >= STEP_NEXT - fmin(5, 300.0 / RT_FPS)) {   /* (0.10.1) 브라우저는 화면 주사 (60 Hz) 마다 부름 — 정확히 16.67 ms 를 따지면 조금 일찍 온 차례를 건너뛰어 60 · 30 이 섞여 (평균 45) 끊겨 보임 → 5 ms 일찍 와도 그림 */
+    if (now >= STEP_NEXT - fmin(5, 300.0 / RT_FPS)) {   /* 브라우저는 화면 주사 (60 Hz) 마다 부름 — 정확히 16.67 ms 를 따지면 조금 일찍 온 차례를 건너뛰어 60 · 30 이 섞여 (평균 45) 끊겨 보임 → 5 ms 일찍 와도 그림 */
         ext_frame_all(now);
         if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();
         if (rd_is_open()) { rd_paint(); rd_present(); }
@@ -152,7 +152,7 @@ __attribute__((export_name("jbw_end"))) void jbw_end(void) {
 }
 #endif
 
-/* ---------- (0.10.1) 사용자 정의 타입: 기본값 (처음 쓸 때 한 번 계산 · 다른 타입을 품으면 그것부터) ---------- */
+/* ---------- 사용자 정의 타입: 기본값 (처음 쓸 때 한 번 계산 · 다른 타입을 품으면 그것부터) ---------- */
 static void recReady(int ty) {
     RecType *R = &JB_RECS[ty - TY_REC];
     if (R->state == 3) return;

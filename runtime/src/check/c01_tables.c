@@ -34,21 +34,21 @@ static int ext_ty(int t) { return t == JDH_T_BUF ? TY_DATA : t == JDH_T_INT ? TY
 #define MAG_ID "Magellan"
 #define SND_ID "soundMaster"
 #define CAM_ID "SeongBin"
-#define BOX_ID "jook"      /* obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) */
-#define SFK_ID "SteamFunk"   /* 기체 (연기 · 증기 · 불꽃 · 격자 · DisPlayer · obJector 하위 · 이름은 사용자) */
-#define GLM_ID "GLManager"   /* (0.9.7) glm.setGL(); = 프로젝트 전체의 3D 를 GPU (OpenGL) 로 · 안 되는 PC 는 원래 그리기 · 이름은 사용자 */
-#define FLW_ID "Fluwery"     /* 액체 (0.9.3c · 0.10.1 부터 jook 하위 · PBF 입자 · 이름은 사용자) */
+#define BOX_ID "jook"      /* obJector 의 3D 충돌 (colliders 의 3D 판 · 뉴턴 역학) */
+#define SFK_ID "SteamFunk"   /* 기체 (연기 · 증기 · 불꽃 · 격자 · DisPlayer · obJector 하위) */
+#define GLM_ID "GLManager"   /* glm.setGL; = 프로젝트 전체의 3D 를 GPU (OpenGL) 로 · 안 되는 PC 는 원래 그리기 */
+#define FLW_ID "Fluwery"     /* 액체 (0.10.1 부터 jook 하위 · PBF 입자) */
 #define KEF_ID "KefRame"     /* 키프레임 · 애니메이션 · 뼈 (wakppuBall 의 하위 · Use KefRame call kef;) */
-#define WAK_ID "wakppuBall"  /* 말랑함 (0.9.3c · DisPlayer · obJector 하위 · 머티리얼 다섯째 칸을 받게 함) */
-#define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (0.9.2 · SeongBin 대신 · 같은 이름 + 3D) */
-#define OJE_ID "obJector"   /* 3D (0.9.2 · DisPlayer 의 형제 · 둘은 같이 못 씀 · 2D 는 UI 로만) */
+#define WAK_ID "wakppuBall"  /* 말랑함 (DisPlayer · obJector 하위 · 머티리얼 다섯째 칸을 받게 함) */
+#define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (SeongBin 대신 · 같은 이름 + 3D) */
+#define OJE_ID "obJector"   /* 3D (DisPlayer 의 형제 · 둘은 같이 못 씀 · 2D 는 UI 로만) */
 #define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
-#define LM_ID "Locmitt"   /* 같은 게임끼리 주고받기 (0.10.0 · Use Locmitt call lm; · locmitt.c · EXE · HTML · APK) */
-#define OPX_ID "optix"      /* 빛 (0.10.1 · obJector 하위 · 이름은 사용자 · 옛 oje 빛은 레거시) */
-#define TRA_ID "Terra"      /* 지형 (0.10.1 · jook 하위 (obJector → jook → Terra) · terra.c · 이름은 사용자) */
+#define LM_ID "Locmitt"   /* 같은 게임끼리 주고받기 (Use Locmitt call lm; · locmitt.c · EXE · HTML · APK) */
+#define OPX_ID "optix"      /* 빛 (obJector 하위 · 옛 oje 빛은 레거시) */
+#define TRA_ID "Terra"      /* 지형 (0.10.1 · jook 하위 (obJector → jook → Terra) · terra.c) */
 #define TRA_NEED "Terra 는 jook (obJector 하위) 의 하위 라이브러리라 이 파일에 'Use obJector call 별칭;' 과 'Use jook call 별칭;' 도 필요합니다"
 #define FLW_NEED "Fluwery 는 jook (obJector 하위) 의 하위 라이브러리라 이 파일에 'Use obJector call 별칭;' 과 'Use jook call 별칭;' 도 필요합니다"
-#define PJ_ID "PageJaw"   /* 웹페이지 만들기 (0.10.0a · Use PageJaw call pj; · page.c · 이름은 사용자) */
+#define PJ_ID "PageJaw"   /* 웹페이지 만들기 (Use PageJaw call pj; · page.c) */
 #define ZER_ID "Zerver"   /* 네트워크 · 서버 (엔진 1.8 · Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (M_JAW · peer.c) */
 typedef struct { const char *name; int n; int p[8]; } Spec;
 enum { I_ = TY_INT, F_ = TY_FLOAT, S_ = TY_STRING, B_ = TY_BIT, M12 = TY_MAT12, M13 = TY_MAT13, CP = TY_COMPOUND, C_ = TY_COLOR, L_ = TY_LIST, A_ = TY_ANY, J_ = TY_JSON };
@@ -126,7 +126,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
 int is_builtin_lib(const char *l) {
     return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID) || !strcmp(l, OPX_ID);
 }
-static int usesDis(Module *m) { for (int i = 0; m && i < m->nuses; i++) if (!strcmp(m->uses[i].lib, DIS_ID) || !strcmp(m->uses[i].lib, OJE_ID)) return 1; return 0; }   /* (0.10.1) "run.오브젝트" = 오브젝트가 있는 파일만 */
+static int usesDis(Module *m) { for (int i = 0; m && i < m->nuses; i++) if (!strcmp(m->uses[i].lib, DIS_ID) || !strcmp(m->uses[i].lib, OJE_ID)) return 1; return 0; }   /* "run.오브젝트" = 오브젝트가 있는 파일만 */
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
 int mod_uses_lib(Module *m, const char *lib) { for (int i = 0; i < m->nuses; i++) if (!strcmp(m->uses[i].lib, lib)) return 1; return 0; }
 
@@ -139,7 +139,7 @@ static int HEX_ok(const char *v) {
 }
 int jb_hex_ok(const char *v) { return HEX_ok(v); }
 static int assignable(int to, int from) {
-    if (isRec(to) || isRec(from) || isFn(to) || isFn(from)) return to == from;   /* (0.10.1) 타입 · 함수 형식은 같은 것끼리만 (같은 서명 = 같은 번호) */
+    if (isRec(to) || isRec(from) || isFn(to) || isFn(from)) return to == from;   /* 타입 · 함수 형식은 같은 것끼리만 (같은 서명 = 같은 번호) */
     if (to == TY_DATA || from == TY_DATA) return to == from;
     if (to == TY_MATRIX || from == TY_MATRIX || isL(to) || isL(from)) return to == from;
     if (to == TY_STRING) return from == TY_STRING;

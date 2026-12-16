@@ -187,7 +187,7 @@ jobs:
           $p = Start-Process .\GameIcon.exe -RedirectStandardOutput gi-out.txt -RedirectStandardError gi-err.txt -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
           if (-not (Select-String -Path gi-out.txt -SimpleMatch 'count=2' -Quiet)) { Write-Host '✖ 줄인 실행 파일이 제대로 실행되지 않았습니다'; Get-Content gi-err.txt; $bad++ }
-          # 라이브러리의 보이는 글 (0.9.5 · lang/<언어>.json · jdh_t): JDH_LANG=ko → ko.json · ja 에 없는 키는 en → ko → 키
+          # 라이브러리의 보이는 글 (lang/<언어>.json · jdh_t): JDH_LANG=ko → ko.json · ja 에 없는 키는 en → ko → 키
           $env:JDH_LANG = 'ko'
           $p = Start-Process .\Game.exe -RedirectStandardOutput ko-out.txt -RedirectStandardError ko-err.txt -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
@@ -330,7 +330,7 @@ jobs:
           # 지난 릴리스 (이 버전보다 낮고 파일 목록이 붙은 가장 새 것) 의 목록 · 변경 목록 → 파일마다 "마지막으로 바뀐 버전" 을 이어받음
           New-Item -ItemType Directory -Force prev | Out-Null
           $tags = gh release list --limit 40 --json tagName --jq '.[].tagName' 2>$null
-          # 버전 비교 열쇠 (0.8.7 · 0.8.7a 꼴 — 끝 글자 = 같은 번호의 고친 판 · 없음 < a < b)
+          # 버전 비교 열쇠 (0.8.7a 꼴 — 끝 글자 = 같은 번호의 고친 판 · 없음 < a < b)
           function VKey($v) { if ($v -match '^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?([a-z]?)$') { '{0:D5}{1:D5}{2:D5}{3:D5}{4}' -f [int]$matches[1], [int]$matches[2], [int]$matches[3], [int]("0" + $matches[4]), $matches[5] } else { '' } }
           $me = VKey $ver
           $cands = @($tags | Where-Object { $_ -like 'v*' } | ForEach-Object { [pscustomobject]@{ t = $_; k = (VKey $_.Substring(1)) } } | Where-Object { $_.k -and $_.k -lt $me } | Sort-Object k -Descending)
@@ -341,7 +341,7 @@ jobs:
           $global:LASTEXITCODE = 0
           if (Test-Path prev\jdh-manifest.txt) { dist\bin\jdh.exe pack-update dist upd $ver --prev prev } else { Write-Host '지난 릴리스 목록 없음 — 모든 파일을 이번 버전에서 바뀐 것으로 적음'; dist\bin\jdh.exe pack-update dist upd $ver }
           if ($LASTEXITCODE) { exit 1 }
-          # 시험: 지금 것을 "설치본" 으로 복사해 몇 파일을 망가뜨리고, 가짜 새 버전 (99.0.0) 으로 업데이트 — HTTP (Range) 로 받음
+          # 시험: 지금 것을 "설치본" 으로 복사해 몇 파일을 망가뜨리고, 가짜 새 버전 으로 업데이트 — HTTP (Range) 로 받음
           #   99.0.0 은 지금 것을 지난 릴리스로 삼아 만듦 (--prev upd) · 파일 하나 (ac-en.txt) 는 크기를 그대로 두고 내용만 바꿈 → 변경 목록으로만 알 수 있음
           $acf = "$PWD\dist\editor\native\ac-en.txt"; $acb = [IO.File]::ReadAllBytes($acf); $acn = [byte[]]$acb.Clone(); $acn[0] = $acn[0] -bxor 1
           [IO.File]::WriteAllBytes($acf, $acn)

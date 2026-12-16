@@ -1,4 +1,4 @@
-# (0.10.2) Emulator 층 목록 · 장면 보기 시험 — list 의 층 · 장면 칸 · scenes · sceneview (그림만 바뀜 · 멈춤 표시) · layercode (LayerCake 로 넘길 코드)
+# Emulator 층 목록 · 장면 보기 시험 — list 의 층 · 장면 칸 · scenes · sceneview (그림만 바뀜 · 멈춤 표시) · layercode (LayerCake 로 넘길 코드)
 #   python3 tests/emu_layers.py <jawbreaker 실행기> <프로젝트 폴더 (tests/fixtures/emulay-main.jb)> [찍을 png 폴더]
 import mmap, os, struct, subprocess, sys, tempfile, time
 exe, proj = sys.argv[1], sys.argv[2]

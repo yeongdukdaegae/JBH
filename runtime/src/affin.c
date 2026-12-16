@@ -1,4 +1,4 @@
-/* (0.10.1) run setCore(n){ } · run setMultiCore([…]){ } — 지금 스레드 (그 run) 를 정한 코어에 묶음
+/* run setCore(n){ } · run setMultiCore([…]){ } — 지금 스레드 (그 run) 를 정한 코어에 묶음
  *   windows.h 의 이름이 실행기와 겹치지 않게 따로 둔 파일 · HTML (wasm) 은 스레드가 없어 아무것도 하지 않음 (gfx.c) */
 #if !defined(__wasm__) && !defined(__EMSCRIPTEN__)
 #ifdef _WIN32

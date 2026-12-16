@@ -1,4 +1,4 @@
-# Recorder (0.10.2): EXE 로 만든 게임을 --record 로 화면 없이 녹화 — MP4 (Media Foundation · H.264) 이면 ftyp · moov 상자 확인
+# Recorder: EXE 로 만든 게임을 --record 로 화면 없이 녹화 — MP4 (Media Foundation · H.264) 이면 ftyp · moov 상자 확인
 #   이 PC 에 H.264 인코더가 없으면 실행기가 AVI (MJPEG) 로 바꿔 저장 — 그때는 경고만 (RIFF · 프레임 수 확인)
 #   매크로 (--rec-macro) 로 오른쪽 키 → 상자가 움직였는지는 리눅스 시험 (tests/recorder.sh) 에서 봄
 $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'

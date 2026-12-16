@@ -11,17 +11,17 @@ dist\bin\jdh.exe plugin pack sdk\plugins\hello -o hello.jbp; if ($LASTEXITCODE) 
 dist\bin\jdh.exe plugin install hello.jbp --yes; if ($LASTEXITCODE) { Write-Host '✖ .jbp 를 설치하지 못했습니다'; exit 1 }
 if (-not (Test-Path "$env:APPDATA\JDH\plugins\hello\hello.dll")) { Write-Host '✖ plugins\hello\hello.dll 이 없습니다'; exit 1 }
 Set-Content "$env:APPDATA\JDH\plugins.txt" "hello" -Encoding ascii
-# (0.10.1) OS 공통 칸 (u* · cv* · UTF-8) 만 쓰는 cvdemo — 리눅스 Dev. 와 같은 소스 → 도구 창 · 사이드바 · 탭 3 개 · 명령 2 개
+# OS 공통 칸 (u* · cv* · UTF-8) 만 쓰는 cvdemo — 리눅스 Dev. 와 같은 소스 → 도구 창 · 사이드바 · 탭 3 개 · 명령 2 개
 dist\bin\jdh.exe plugin build sdk\plugins\cvdemo; if ($LASTEXITCODE) { Write-Host '✖ cvdemo (OS 공통 예제) 를 빌드하지 못했습니다'; exit 1 }
 dist\bin\jdh.exe plugin pack sdk\plugins\cvdemo -o cvdemo.jbp; if ($LASTEXITCODE) { Write-Host '✖ cvdemo 를 .jbp 로 묶지 못했습니다'; exit 1 }
 dist\bin\jdh.exe plugin install cvdemo.jbp --yes; if ($LASTEXITCODE) { exit 1 }
 Remove-Item cvdemo.jbp -ErrorAction SilentlyContinue
-# (0.9.9) 공식 플러그인 묶음: 설치본 plugins\*.jbp → Dev. 가 열 때 플러그인 폴더에 풂 (켜지는 않음) — forest 로 시험
+# 공식 플러그인 묶음: 설치본 plugins\*.jbp → Dev. 가 열 때 플러그인 폴더에 풂 (켜지는 않음) — forest 로 시험
 dist\bin\jdh.exe plugin build sdk\plugins\forest; if ($LASTEXITCODE) { exit 1 }
 New-Item -ItemType Directory -Force dist\plugins | Out-Null
 dist\bin\jdh.exe plugin pack sdk\plugins\forest -o dist\plugins\forest.jbp; if ($LASTEXITCODE) { exit 1 }
 Remove-Item -Recurse -Force "$env:APPDATA\JDH\plugins\forest", "$env:APPDATA\JDH\plugins\_bundled.txt" -ErrorAction SilentlyContinue
-# (0.10.1) 플러그인 크래시 → 자동 끄기: boom 은 init 에서 일부러 멈춤 → Dev. 가 plugins-crash.txt 에 boom 을 남기고 (시험이면 종료 코드 3)
+# 플러그인 크래시 → 자동 끄기: boom 은 init 에서 일부러 멈춤 → Dev. 가 plugins-crash.txt 에 boom 을 남기고 (시험이면 종료 코드 3)
 #   → 아래 selftest 가 열 때 boom 을 끄고 plugins.txt 에서 뺌 · hello 는 그대로 불러옴
 dist\bin\jdh.exe plugin build tests\plugins\boom; if ($LASTEXITCODE) { Write-Host '✖ 시험 플러그인 boom 을 빌드하지 못했습니다'; exit 1 }
 dist\bin\jdh.exe plugin pack tests\plugins\boom -o boom.jbp; if ($LASTEXITCODE) { exit 1 }

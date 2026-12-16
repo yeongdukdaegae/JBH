@@ -1,4 +1,4 @@
-/* cgen.c — 컴파일러 (docs/design/compiler.md) · 1단계: 값을 돌려주는 함수 (숫자만) 를 C 로 · 2단계: run{ } · 함수 몸통을 C 로 (아래 「2단계」)
+/* cgen.c — 컴파일러 · 1단계: 값을 돌려주는 함수 (숫자만) 를 C 로 · 2단계: run{ } · 함수 몸통을 C 로 (아래 「2단계」)
  *
  *   jawbreaker --cgen 나온파일.c <프로젝트>   : 검사한 뒤 컴파일할 수 있는 func 를 C 로 써서 냄
  *   그 파일을 cfn_none.c 대신 실행기와 함께 컴파일하면, 시작할 때 (cgen_link) 같은 코드인지 확인하고 이어 붙임
@@ -256,7 +256,7 @@ static int genFn(Buf *out, int k) {
     bput(out, "%s", b.b); free(b.b); return 1;
 }
 
-/* ================= 2단계: run{ } · 함수 몸통 (docs/design/compiler.md 7장) =================
+/* ================= 2단계: run{ } · 함수 몸통 =================
  *   몸통 하나 = C 함수 하나 (int jbc_bK(void *env) — seq(몸통, 0, env) 와 같은 신호를 돌려줌)
  *   if · loop · run · 숫자 var · 숫자 대입 은 C 로 · 나머지 문장 (명령 · 문자열 · 리스트 · 오브젝트 …) 은 실행기의 exec 를 그 마디로 부름
  *   숫자 지역 변수는 C 변수로 올림 — 실행기로 넘기는 마디가 그 변수를 하나도 건드리지 않을 때만 (아니면 실행기의 환경에 그대로)
@@ -423,7 +423,7 @@ static int pure2(G2 *g, Node *s);
 static int pureL(G2 *g, NodeList *l) { for (int i = 0; i < l->n; i++) if (!pure2(g, l->v[i])) return 0; return 1; }
 static int pure2(G2 *g, Node *s) {
     switch (s->k) {
-    case N_VAR: { if (s->priv) return 0;   /* (0.10.1) private = 실행기 (다시 실행 검사) */
+    case N_VAR: { if (s->priv) return 0;   /* private = 실행기 (다시 실행 검사) */
         int v = s->pub ? -1 : pidx(g, s->info); return v >= 0 && g->sp[v] != 1; }
     case N_ASSIGN: return (pidx(g, s->info) >= 0 || gvar(g, s) >= 0) && numExpr(s->expr);
     case N_IF: return pureL(g, &s->then) && (!s->hasEls || (s->elseIf ? pure2(g, s->els.v[0]) : pureL(g, &s->els)));

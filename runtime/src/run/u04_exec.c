@@ -204,7 +204,7 @@ static int runLoop(Node *s, Env *env) {
 int exec(Node *s, Env *env) {
     switch (s->k) {
     case N_USE: case N_LIB: case N_FUNC: case N_TYPE: return S_OK;
-    case N_FASSIGN: {   /* (0.10.1) 값.필드 = 식; — 식을 먼저 (식이 변수를 바꿀 수 있음) 그다음 자리를 찾음 */
+    case N_FASSIGN: {   /* 값.필드 = 식; — 식을 먼저 (식이 변수를 바꿀 수 있음) 그다음 자리를 찾음 */
         Value v = dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->a->hasDims ? s->a->dims : NULL);
         Value *p = ev_refw(s->a, env);
         if (!p) { v_free(&v); RT(s, "값을 넣을 수 있는 변수가 아닙니다"); }
@@ -212,7 +212,7 @@ int exec(Node *s, Env *env) {
     }
     case N_VAR:
         if (s->pub) return S_OK;
-        if (s->house) {   /* (0.10.2) var house: 같은 이름 · 같은 형식이면 같은 자리를 다시 씀 (값 그대로 · 초기값은 처음 한 번) */
+        if (s->house) {   /* var house: 같은 이름 · 같은 형식이면 같은 자리를 다시 씀 (값 그대로 · 초기값은 처음 한 번) */
             if (!HOUSE) RT(s, "house 변수 '%s' 을(를) 만들기 전에 jaw.setVarHouse(공유 버퍼); 가 필요합니다", s->name);
             int r = s->ty == TY_MATRIX ? s->dims[0] : 1, c = s->ty == TY_MATRIX ? s->dims[1] : 1, hi = -1;
             for (int i = 0; i < NHV; i++) if (!strcmp(HV[i].name, s->name)) hi = i;
@@ -233,7 +233,7 @@ int exec(Node *s, Env *env) {
             for (int i = 0; i < r * c; i++) { double x = hvGet(&HV[hi], i); HR[NHR - 1].sh[i] = x; slotSetNum(sl, i, x); }
             return S_OK;
         }
-        if (s->priv) {   /* (0.10.1) var private: 같은 run 에서 이 선언이 다시 실행되면 오류 (반복문 · goTo) */
+        if (s->priv) {   /* var private: 같은 run 에서 이 선언이 다시 실행되면 오류 (반복문 · goTo) */
             Tk *t = env->tk; while (t && !t->runId) t = t->up;
             if (t) { for (int q = 0; q < t->nprivDone; q++) if (t->privDone[q] == s) RT(s, "private 변수 '%s' 은(는) 한 run 에서 한 번만 선언합니다 — 이 줄이 다시 실행되었습니다 (반복문 · goTo 밖으로 옮깁니다)", s->name);
                 t->privDone = jb_realloc(t->privDone, sizeof(Node *) * (t->nprivDone + 1)); t->privDone[t->nprivDone++] = s; }
@@ -245,7 +245,7 @@ int exec(Node *s, Env *env) {
         env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
         return S_OK;
     case N_DSET: {   /* data.이름.setPart(시작, 끝, 값); — 장치에 귀속돼 있으면 먼저 풂 (그 순간의 바이트를 고침) */
-        if (s->str) {   /* (0.10.2) setF64 · setI32 · setU8 — 그 자리를 고침 (공유 버퍼면 같이 쓰는 모두가 봄 · 아니면 나눠 쓰는 중일 때 새로 만듦) */
+        if (s->str) {   /* setF64 · setI32 · setU8 — 그 자리를 고침 (공유 버퍼면 같이 쓰는 모두가 봄 · 아니면 나눠 쓰는 중일 때 새로 만듦) */
             Slot *sl = slot_of(s->info, s->name, env, s); Data *d = sl->v.u.dt;
             int w = s->str[3] == 'F' ? 8 : s->str[3] == 'I' ? 4 : 1; double ix = dIdx(s->args.v[0], env);
             if (ix < 0 || (ix + 1) * w > (double)d->n) RT(s, "data.%s.%s(%.0f, …): 번호가 범위 밖입니다 (0 ~ %zu)", s->name, s->str, ix, d->n / w ? d->n / w - 1 : 0);
@@ -418,7 +418,7 @@ static int methCall(Node *c, Env *env, Value *out) {
     free(av); free(ids);
     return r;
 }
-/* (0.10.1) 함수 형식 변수로 부르기 — 문장 (out = NULL · 기다리는 명령 가능) · 식 (out · 값 함수처럼 기다리지 못함) */
+/* 함수 형식 변수로 부르기 — 문장 (out = NULL · 기다리는 명령 가능) · 식 (out · 값 함수처럼 기다리지 못함) */
 static int fnvRun(Node *c, Env *env, Value *out) {
     Slot *sl = slot_of(c->info, c->name, env, c); int fi = sl->v.k == V_FN ? (int)sl->v.u.n : -1;
     if (fi < 0 || fi >= JB_NFNS) RT(c, "'%s' 에 함수가 들어 있지 않습니다", c->name);
@@ -429,7 +429,7 @@ static int fnvRun(Node *c, Env *env, Value *out) {
 }
 /* 함수 값 하나를 부름 — 값은 av (가져감) · 메서드 값은 그 오브젝트 (지금 귀속된 파일의 같은 이름 메서드) 위에서 */
 int rt_fn_invoke(int fi, Node *c, Value *av, int n, Env *env, Value *out) {
-    fn_retain(fi);   /* (0.10.1) 도는 동안 클로저가 지워지지 않게 (몸통이 그 변수를 바꿔도) */
+    fn_retain(fi);   /* 도는 동안 클로저가 지워지지 않게 (몸통이 그 변수를 바꿔도) */
     FnRef R = JB_FNS[fi]; Node *def = R.def; Dc *dc = dcOf(env); Env *base;
     if (dc->n >= 200) RT(c, "함수 호출이 너무 깊습니다 (무한 재귀?)");
     if (R.obj) {
@@ -524,14 +524,14 @@ static char *callDup(const char *fn, const char *args) {   /* → malloc 한 JSO
     char *j = def->retTy ? json_of(res) : jb_strdup("0"); v_free(&res);
     return j;
 }
-/* ---- (0.10.2) JawHelper: C · 파이썬 파일을 .jb 처럼 실행 (jaw.setup · sendto · setUpJaw · sendJaw) ----
+/* ---- JawHelper: C · 파이썬 파일을 .jb 처럼 실행 (jaw.setup · sendto · setUpJaw · sendJaw) ----
  *   흐름 하나 = 스레드 하나 (run 과 같음 · 전역 잠금 아래) · C 는 JAW_MAIN 함수 · 파이썬은 파일 맨 위부터
  *   sendJaw: 이 흐름은 여기서 끝나고 그 파일로 넘어감 (C 는 setjmp · longjmp · 파이썬은 예외) */
 int rt_foreign_kind(const char *p) {
     size_t L = p ? strlen(p) : 0;
     if (L > 3 && !strcmp(p + L - 3, ".py")) return 1;
     if ((L > 2 && !strcmp(p + L - 2, ".c")) || (L > 4 && !strcmp(p + L - 4, ".cpp"))) return 2;
-    if (L > 3 && (!strcmp(p + L - 3, ".js") || !strcmp(p + L - 4, ".mjs"))) return 3;   /* (0.10.2) JS (QuickJS · js.c) */
+    if (L > 3 && (!strcmp(p + L - 3, ".js") || !strcmp(p + L - 4, ".mjs"))) return 3;   /* JS (QuickJS · js.c) */
     return 0;
 }
 static const JdhLib *cflowLib(const char *path) {   /* jdh 가 정한 이름 (src_ + 경로의 영문 · 숫자 밖은 _) */
@@ -649,7 +649,7 @@ __attribute__((export_name("jbw_py_call"))) char *jbw_py_call(const char *fn, co
 }
 __attribute__((export_name("jbw_py_fail"))) char *jbw_py_fail(void) { PY_TRY = 0; callRestore(); return callErr(); }
 #endif
-/* ---- (0.10.2) JawHelper 의 jawCall — C · 파이썬이 엔진 명령을 바로 ("라이브러리.명령", JSON 인자) ----
+/* ---- JawHelper 의 jawCall — C · 파이썬이 엔진 명령을 바로 ("라이브러리.명령", JSON 인자) ----
  *   "DisPlayer.setObjPos" · 별칭 ("dis.setObjPos" — jawUse("DisPlayer", "dis") 로 정한 것)
  *   인자 형식 (JSON 글자에서): 따옴표 = string · true / false = bit · 점 · e 가 없는 숫자 = int · 있으면 float · 숫자 배열 = matrix[1, n] · 숫자 배열의 배열 = matrix[r, c] · 그 밖 = compound
  *   명령 + 인자 형식마다 한 번만 검사 (JB 코드 조각) 하고 다시 씀 — 값을 돌려주는 명령이면 그 값을 JSON 으로 */

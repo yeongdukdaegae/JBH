@@ -1,4 +1,4 @@
-/* jdh_port.h — OS 공통 플러그인 도우미 (0.10.1 · 헤더만 · jdh_plugin.h 다음에 include)
+/* jdh_port.h — OS 공통 플러그인 도우미 (헤더만 · jdh_plugin.h 다음에 include)
  *   OS 마다 다른 것 (파일 · 폴더 · 경로 · wchar_t 크기) 을 한곳에 — 플러그인 코드는 이것만 쓰면 Windows · 리눅스 · 맥에서 같게 돎
  *   글: 플러그인 안에서 wchar_t 로 다루고 싶으면 jpU2W · jpW2U 로 바꿈 (Windows = UTF-16 · 리눅스 · 맥 = UTF-32 를 알아서)
  *   경로: JP_SEP (Windows '\\' · 그 밖 '/') · jpNorm (. · .. 정리 · / \\ 맞춤) · jpExists · jpIsDir

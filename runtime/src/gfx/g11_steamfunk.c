@@ -1,6 +1,6 @@
 /* gfx/g11_steamfunk.c — SteamFunk 기체 · 붙은 상자 묶기 · 상자 물리 명령
  * gfx.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
-/* ---------- SteamFunk (Use SteamFunk call sf; · 기체 · 연기 · 증기 · 불꽃 · 이름은 사용자) ----------
+/* ---------- SteamFunk (Use SteamFunk call sf; · 기체 · 연기 · 증기 · 불꽃) ----------
  *   격자 (Stam 의 stable fluids): 칸마다 밀도 d · 온도 T · 속도 u — 걸음마다 ① 내뿜기 ② 힘 (부력 · 바람 · 소용돌이 살리기) ③ 속도 옮기기 (되짚어 보간)
  *   ④ 압력으로 발산 없앰 (가우스-자이델 · 물체 칸은 막힘 · 상자 가장자리는 열림 = 기체가 빠져나감) ⑤ 밀도 · 온도 옮기기 ⑥ 사라짐 · 식음
  *   2D (DisPlayer · 화소 단위 · colliders 몸) · 3D (obJector · 세계 단위 · jook 몸) — 몸은 기체를 막고 밀며 (몸 속도) · 기체 (바람 · 폭발) 는 움직이는 몸을 밂 (sf.setPush)
@@ -238,7 +238,7 @@ static void gBlast(GasX *G, const double *p, double R, double sp) {
         if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
     }
 }
-/* (0.9.5b) 분출 줄기: 흐름이 한 방향으로 곧은 곳 (둘레 칸 속도의 평균 크기 / 크기의 평균 ≥ 약 0.85 · 빠르기 ≥ 칸 3 개/초) 은
+/* 분출 줄기: 흐름이 한 방향으로 곧은 곳 (둘레 칸 속도의 평균 크기 / 크기의 평균 ≥ 약 0.85 · 빠르기 ≥ 칸 3 개/초) 은
    실제 분출처럼 옆으로 덜 섞임 — 격자 옮기기의 수치 확산을 되돌리듯 흐름에 수직인 축으로만 옅은 칸 → 진한 칸으로 기체를 옮김 (총량 그대로 · 음수 없음)
    → 방출점과 그 경로는 진하고 가는 줄기로 남고, 느려지거나 흩어지면 (방향성이 낮으면) 예전처럼 퍼짐
    · 방출점에서 갓 나온 기체 (J: 나올 때 1 · 함께 옮겨지며 ≈ 0.7 초에 1/e) 에만 — 처마 · 벽에 부딪혀 옆으로 흐르는 묵은 연기는 뭉치지 않고 퍼짐 (실제 분출도 멀어질수록 둘레 공기를 빨아들여 넓어짐) */
@@ -546,7 +546,7 @@ static int segBox(const double *a, const double *b, const double *c, const doubl
         double u = (lo - a[k]) / d, v = (hi - a[k]) / d; if (u > v) { double t = u; u = v; v = t; } if (u > t0) t0 = u; if (v < t1) t1 = v; if (t0 > t1) return 0; }
     return t0 > 1e-6;   /* 눈이 상자 안이면 가리지 않은 것으로 */
 }
-static void jookHidden(Obj **B, int nb) {   /* (0.10.1) jook.setOccludedStatic: 눈 → 몸 가운데 · 윗면이 둘 다 정적 상자 (벽) 나 지형에 막히면 가린 몸 (프레임마다 한 번) */
+static void jookHidden(Obj **B, int nb) {   /* jook.setOccludedStatic: 눈 → 몸 가운데 · 윗면이 둘 다 정적 상자 (벽) 나 지형에 막히면 가린 몸 (프레임마다 한 번) */
     static double (*SB)[6]; static int capS; int ns = 0;
     for (int i = 0; i < nb; i++) { Obj *o = B[i]; if (o->m3->body != 1 || bodyInvM(o) != 0 || o->m3->btrig) continue; if (ns == capS) { capS = capS ? capS * 2 : 32; SB = jb_realloc(SB, sizeof *SB * capS); } rwBodyBox(o, SB[ns], SB[ns] + 3); ns++; }
     for (int i = 0; i < nb; i++) {
@@ -554,7 +554,7 @@ static void jookHidden(Obj **B, int nb) {   /* (0.10.1) jook.setOccludedStatic: 
         double c[3], hf[3]; rwBodyBox(o, c, hf); double tp[3] = {c[0], c[1] + hf[1], c[2]}; const double *P2[2] = {c, tp}; int hid = 1;
         for (int q = 0; q < 2 && hid; q++) {
             int blk = 0; for (int s = 0; s < ns && !blk; s++) blk = segBox(CAM3.eye, P2[q], SB[s], SB[s] + 3);
-            int inC = nCAVES && (cave_in(CAM3.eye[0], CAM3.eye[1], CAM3.eye[2]) || cave_in(P2[q][0], P2[q][1], P2[q][2]));   /* (0.10.1) 동굴 안: 지형 높이 대신 동굴 바위로 */
+            int inC = nCAVES && (cave_in(CAM3.eye[0], CAM3.eye[1], CAM3.eye[2]) || cave_in(P2[q][0], P2[q][1], P2[q][2]));   /* 동굴 안: 지형 높이 대신 동굴 바위로 */
             for (int t = 0; t < nTERS && !blk && !inC; t++) { Terra *T = TERS[t]; if (T->o && !T->o->dead && live(T->o)) blk = ter_occluded(T, CAM3.eye, P2[q]); }
             if (!blk && inC) blk = cave_blocked(CAM3.eye, P2[q]);
             hid = blk;
@@ -567,10 +567,10 @@ static void boxStep(void) {
     double now = perf_now(), dt = (now - boxLast) / 1000, rdt = dt; boxLast = now; if (dt > 0.05) dt = 0.05; if (dt <= 0) return;
     Obj **B = NULL; int nb = 0, cap = 0; static Obj **GS; static int nGS, capGS; nGS = 0;
     static BCt *CT; static int capC; static Obj **PL; static int nPL, capPL; nPL = 0;
-    static Obj **BC; static int nBC, capBC; static unsigned bcGen;   /* (0.10.1) 몸이 있는 오브젝트 목록 — 오브젝트 · 명령이 그대로면 다시 훑지 않음 */
+    static Obj **BC; static int nBC, capBC; static unsigned bcGen;   /* 몸이 있는 오브젝트 목록 — 오브젝트 · 명령이 그대로면 다시 훑지 않음 */
     if (bcGen != OBJ_GEN) { nBC = 0; FOR_OBJ(o) if (o->kind == OK_M3D && o->m3 && o->m3->body) { if (nBC == capBC) { capBC = capBC ? capBC * 2 : 64; BC = jb_realloc(BC, sizeof(Obj *) * capBC); } BC[nBC++] = o; } bcGen = OBJ_GEN; }
     for (int bi = 0; bi < nBC; bi++) { Obj *o = BC[bi]; if (o->dead || !o->m3 || !o->m3->body || !live(o)) continue;
-        if (o->m3->body == 4) { if (o->m3->poly) { if (nPL == capPL) { capPL = capPL ? capPL * 2 : 32; PL = jb_realloc(PL, sizeof(Obj *) * capPL); } polyUpd(o); PL[nPL++] = o; } continue; }   /* (0.10.1) 폴리곤 몸 (움직이지 않음) */
+        if (o->m3->body == 4) { if (o->m3->poly) { if (nPL == capPL) { capPL = capPL ? capPL * 2 : 32; PL = jb_realloc(PL, sizeof(Obj *) * capPL); } polyUpd(o); PL[nPL++] = o; } continue; }   /* 폴리곤 몸 (움직이지 않음) */
         if (o->m3->body == 3) { if (!o->m3->gpar && o->m3->grp) { if (nGS == capGS) { capGS = capGS ? capGS * 2 : 8; GS = jb_realloc(GS, sizeof(Obj *) * capGS); } GS[nGS++] = o; } continue; }   /* 묶음 (맨 위만 움직임) */
         if (nb == cap) { cap = cap ? cap * 2 : 32; B = jb_realloc(B, sizeof(Obj *) * cap); } B[nb++] = o;
     }
@@ -616,7 +616,7 @@ static void boxStep(void) {
             if (P[i]->m3->brot || P[j]->m3->brot) { if (nc == capC) { capC = capC ? capC * 2 : 16; CT = jb_realloc(CT, sizeof(BCt) * capC); } if (bodyPrep(&CT[nc], P[i], P[j], h)) nc++; }
             else bodyResolve(P[i], P[j], h);
         }
-        if (nTERS) for (int i = 0; i < np; i++) {   /* (0.10.1) Terra 지형 */
+        if (nTERS) for (int i = 0; i < np; i++) {   /* Terra 지형 */
             if (fix[i]) continue;
             for (int t = 0; t < nTERS; t++) {
                 Terra *T = TERS[t]; if (!T->o || T->o->dead || !live(T->o)) continue;
@@ -624,7 +624,7 @@ static void boxStep(void) {
                 if (terPrep(&CT[nc], P[i], T, h)) nc++;
             }
         }
-        if (nPL) for (int i = 0; i < np; i++) {   /* (0.10.1) 폴리곤 몸 */
+        if (nPL) for (int i = 0; i < np; i++) {   /* 폴리곤 몸 */
             if (fix[i]) continue;
             for (int t = 0; t < nPL; t++) {
                 if (PL[t]->m3->btrig) continue;
@@ -650,7 +650,7 @@ static void boxStep(void) {
         const char *hit = NULL; for (int j = 0; j < nb; j++) if (j != i && !B[j]->m3->btrig && bodyOverlapAABB(B[i], B[j])) { hit = B[j]->id; break; }
         if (hit) { m->bisTrig = 1; m->btrigId = hit; } else if (!m->bhold) { m->bisTrig = 0; m->btrigId = ""; }
     }
-    for (int t = 0; t < nPL; t++) {   /* (0.10.1) 폴리곤 트리거: 실제 모양과 겹치는 몸 */
+    for (int t = 0; t < nPL; t++) {   /* 폴리곤 트리거: 실제 모양과 겹치는 몸 */
         M3 *m = PL[t]->m3; if (!m->btrig) continue;
         const char *hit = NULL; for (int j = 0; j < nb && !hit; j++) { double n3[3], dp, pp[16][3], pq[16]; if (!B[j]->m3->btrig && polyHit(B[j], PL[t], n3, &dp, pp, pq)) hit = B[j]->id; }
         if (hit) { m->bisTrig = 1; m->btrigId = hit; } else if (!m->bhold) { m->bisTrig = 0; m->btrigId = ""; }
@@ -682,7 +682,7 @@ static Obj *bodyPut(Node *c, Env *env, const char *id, const double *ctr) {
 }
 static int boxCall(Node *c, Env *env, const char *n) {
     if (IS("setArcadePhysics")) { ARCADE = 1; return S_OK; }
-    if (IS("setOccludedStatic")) { JOOK_HID = evn(c->args.v[0], env) != 0; if (!JOOK_HID) FOR_OBJ(o) if (o->kind == OK_M3D && o->m3) o->m3->bhid = 0; return S_OK; }   /* (0.10.1) 카메라에서 벽 · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 (움직이는 몸끼리는 건너뜀 · 처음 켬) */   /* 유체 · 부피 · 바람 · 파열이 콜라이더에 주는 힘을 끔 (프로그램 전체) */
+    if (IS("setOccludedStatic")) { JOOK_HID = evn(c->args.v[0], env) != 0; if (!JOOK_HID) FOR_OBJ(o) if (o->kind == OK_M3D && o->m3) o->m3->bhid = 0; return S_OK; }   /* 카메라에서 벽 · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 (움직이는 몸끼리는 건너뜀 · 처음 켬) */   /* 유체 · 부피 · 바람 · 파열이 콜라이더에 주는 힘을 끔 (프로그램 전체) */
     if (IS("setGravity")) { boxGrav = numArg(c->args.v[0], env); return S_OK; }
     if (IS("enableColRot")) { JOOK_ROT = evn(c->args.v[0], env) != 0; return S_OK; }   /* 모든 jook 몸의 회전 물리 켜기 · 끄기 (처음 끔) */
     if (IS("setBoxVisible")) { BOX_VIS = evn(c->args.v[0], env) != 0; redraw(); return S_OK; }
@@ -705,7 +705,7 @@ static int boxCall(Node *c, Env *env, const char *n) {
         m->body = 2; m->brad = r; m->be = e; m->bgrav = evn(c->args.v[4], env) != 0; m->btrig = 0; if (m->gpar) grpCalcUp(o); redraw(); return S_OK;
     }
     if (IS("setMaterial")) { matSet(c, env); return S_OK; }
-    if (IS("setPolygon") || IS("setPolyTrigger")) {   /* (0.10.1) jook.setPolygon("id", "hull" | "mesh") — 모델 모양 그대로의 움직이지 않는 몸 · setPolyTrigger = 닿음만 알림 */
+    if (IS("setPolygon") || IS("setPolyTrigger")) {   /* jook.setPolygon("id", "hull" | "mesh") — 모델 모양 그대로의 움직이지 않는 몸 · setPolyTrigger = 닿음만 알림 */
         const char *id = idArg(c, 0, env); Obj *o = obj_get(id); if (o && o->kind == OK_F3D && o->m3) o = obj_get(o->m3->owner);
         if (!o || o->kind != OK_M3D || !o->m3 || !o->m3->model || o->ter || o->gas || o->m3->grp || !o->m3->model->nv) RT(c->args.v[0], "'%s' 은(는) 모양이 있는 3D 모델이 아닙니다 (폴리곤 몸은 모델의 꼭짓점 · 삼각형으로 만듦)", id);
         if (o->m3->gpar) RT(c->args.v[0], "'%s' 은(는) 묶음 '%s' 의 부분이라 폴리곤 몸으로 바꿀 수 없습니다 (폴리곤 몸은 움직이지 않음)", o->id, o->m3->gpar->id);
@@ -718,7 +718,7 @@ static int boxCall(Node *c, Env *env, const char *n) {
     }
     if (IS("setObjMaterialAs") && membOf(jb_in(idArg(c, 0, env)))) { membMat(c, env); return S_OK; }   /* 고무막: setAdvMate (촘촘함 · 연결부 수 · 장력 한계) */
     if (IS("setObjMaterialAs") && fluOf(jb_in(idArg(c, 0, env)))) { fluMat(c, env); return S_OK; }   /* Fluwery 액체: 밀도 · 점성 · 표면장력 */
-    if (IS("groupizeObj")) {   /* (0.9.6b) jook.groupizeObj("a", "b", …) as ("묶음") — 한 몸 (복합 강체) 으로 */
+    if (IS("groupizeObj")) {   /* jook.groupizeObj("a", "b", …) as ("묶음") — 한 몸 (복합 강체) 으로 */
         const char *gid = c->asName ? jb_in(c->asName) : NULL;
         if (!gid || !*gid) RT(c, "groupizeObj 는 묶음 id 를 as (\"id\") 로 정합니다 (예: jook.groupizeObj(\"a\", \"b\") as (\"car\");)");
         if (obj_get(gid)) RT(c, "id '%s' 은(는) 이미 있습니다 — 묶음 id 는 새 이름으로 씁니다", gid);
@@ -735,7 +735,7 @@ static int boxCall(Node *c, Env *env, const char *n) {
         }
         grpMake(c, gid, ch, n); return S_OK;
     }
-    if (IS("separateObj")) {   /* (0.9.6b) 묶음 풀기 — 한 겹만 (하위 묶음은 남음) */
+    if (IS("separateObj")) {   /* 묶음 풀기 — 한 겹만 (하위 묶음은 남음) */
         const char *id = idArg(c, 0, env); Obj *g = obj_get(id);
         if (!g || g->kind != OK_M3D || !g->m3 || g->m3->body != 3 || !g->m3->grp) RT(c->args.v[0], "'%s' 은(는) 묶음이 아닙니다 (jook.groupizeObj(…) as (\"id\"); 로 만든 것만 풂)", id);
         grpSplit(g); obj_delete(g->id); redraw(); return S_OK;

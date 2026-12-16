@@ -1,4 +1,4 @@
-# (0.10.1) 함수 값 (func(형식) 형식 · 이름 있는 func 만 · 바깥 변수를 잡지 않음) — 웹 시험과 같은 main.jb · 같은 줄 · 실행 전 검사 오류도 같은 글
+# 함수 값 (func(형식) 형식 · 이름 있는 func 만 · 바깥 변수를 잡지 않음) — 웹 시험과 같은 main.jb · 같은 줄 · 실행 전 검사 오류도 같은 글
 $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
 $bad = 0
 dist\bin\jdh.exe new project FnGame; if ($LASTEXITCODE) { exit 1 }

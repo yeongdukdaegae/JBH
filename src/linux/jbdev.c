@@ -1,4 +1,4 @@
-/* JawBreaker Dev. 리눅스판 — 1단계 뼈대 (docs/design/linux-dev.md)
+/* JawBreaker Dev. 리눅스판 — 1단계 뼈대
  *   X11 직접 (Xlib + MIT-SHM) · 툴킷 없음 · 글꼴 = stb_truetype (mmap) · 코드 칸 = gap buffer
  *   가만히 있으면 잠 (select) · 바뀐 사각형만 화면에 올림
  *   쓰는 법: jbdev [파일.jb | 프로젝트 폴더]      jbdev --selftest [파일]  (그리기 시간 · 메모리를 찍고 끝)
@@ -40,7 +40,7 @@ static int plRightW(void); static void natSync(void); static void plSpawnFds(fd_
 static void plFire(int ev, const char *arg); static void plRunEnvApply(void); static void plAcAppend(void); static void plDocsTree(int *root); static int plCmdRun(int c); static int menuHidden(int cmd);
 static void plMenuCmds(void); static void plMenuPopup(void); static void plAskDone(const char *t); static void plMenuSettings(void); static void plMenuThemes(void); static void plSettingsWrite(FILE *f); static void plSettingsRead(const char *ln); static int plHasCmds(void);
 
-/* (0.10.2) 플러그인 표시: 트리 항목 색 · 글자 (uTreeMark) · 상태 줄 칸 (uStatusSlot) */
+/* 플러그인 표시: 트리 항목 색 · 글자 (uTreeMark) · 상태 줄 칸 (uStatusSlot) */
 typedef struct { char *path; uint32_t col; char badge[8]; } TMark;
 static TMark *TMK; static int NTMK; static char PLSLOT[160];
 static int tmarkOf(const char *p, int dir) {
@@ -428,7 +428,7 @@ static int inBlockAt(int l) {   /* 이 줄이 블록 주석 안에서 시작하�
     cacheL = l; cacheV = in; cacheLen = blen(); return in;
 }
 
-static const char *runIdAt(int l);   /* (0.10.1) 아래 relPath 뒤 */
+static const char *runIdAt(int l);   /* 아래 relPath 뒤 */
 static void drawLine(int l, int row, int *blockIn) {   /* Windows 처럼 줄 번호 칸도 편집기 바탕 · 현재 줄은 번호만 밝게 */
     int y = EY + row * LH, gw = gutW(); int curL = lineOf(CUR); if (y >= EY + EH) return;
     clip(EX, EY, EW, EH);
@@ -487,7 +487,7 @@ static void drawLine(int l, int row, int *blockIn) {   /* Windows 처럼 줄 번
             }
         }
         if (sa != sb && sa <= e && sb > e) fill(x, y, CW / 2, LH, TH.accent2);   /* 줄바꿈까지 골랐음 */
-        { const char *rid = runIdAt(l); if (rid) { int rx = x + 3 * CW; for (const char *c = rid; *c && rx < X1; c++, rx += CW) drawGlyph(rx, y, (uint32_t)(unsigned char)*c, mixT(TH.bg, TH.text, 70), 1, X1, 0); } }   /* (0.10.1) run 의 자동 id */
+        { const char *rid = runIdAt(l); if (rid) { int rx = x + 3 * CW; for (const char *c = rid; *c && rx < X1; c++, rx += CW) drawGlyph(rx, y, (uint32_t)(unsigned char)*c, mixT(TH.bg, TH.text, 70), 1, X1, 0); } }   /* run 의 자동 id */
         *blockIn = in;
     }
     noclip(); damage(EX, y, EW, LH);
@@ -551,7 +551,7 @@ static void docOut(void) { if (CURD < 0) return; Doc *d = &DOCS[CURD]; d->b = B;
 static void docIn(int i) { Doc *d = &DOCS[i]; B = d->b; PATH = d->path; MODIFIED = d->mod; CUR = d->cur; SEL = d->sel; TOP = d->top; WANTCOL = d->wantcol; UN = d->un; NUN = d->nun; UNPOS = d->unpos; UNCAP = d->uncap; UNGROUP = d->ungroup; VER = d->ver; LINTLN = d->lintLn; LINTVER = d->lintVer; memcpy(LINTMSG, d->lintMsg, sizeof LINTMSG); RO = d->ro; CVDOC = d->cv; CURD = i; if (!CVDOC) LINTDUE = nowMs() + 300; }
 static const char *baseName(const char *p) { const char *s = p ? strrchr(p, '/') : NULL; return s ? s + 1 : p ? p : ""; }
 static const char *relPath(const char *p) { size_t n = PROJDIR ? strlen(PROJDIR) : 0; return p && n && !strncmp(p, PROJDIR, n) && p[n] == '/' ? p + n + 1 : baseName(p); }
-/* (0.10.1) 이름 (run call) 이 없는 최상위 run 줄 끝에 자동 id 를 흐리게 — 실행기 rt_run_id 와 같은 값 (Windows Dev. 와 같음) */
+/* 이름 (run call) 이 없는 최상위 run 줄 끝에 자동 id 를 흐리게 — 실행기 rt_run_id 와 같은 값 (Windows Dev. 와 같음) */
 static int NRIDL, RIDL[512]; static char RIDT[512][24]; static unsigned RIDV = ~0u; static const char *RIDP;
 static const char *runIdAt(int l) {
     if (!PATH || !PROJDIR) return NULL;
@@ -755,7 +755,7 @@ static void drawStatus(void) {
     if (CVDOC) { damage(0, y, W, SBH); return; }   /* 플러그인 탭: 줄 · 열 없음 */
     char r[128]; snprintf(r, sizeof r, "줄 %d, 열 %d", lineOf(CUR) + 1, colOf(CUR) + 1);
     int x = W - 14 - textW(FT_UI, "LF"); drawText(FT_UI, x, y, SBH, "LF", TH.dim); x -= 22 + textW(FT_UI, "UTF-8"); drawText(FT_UI, x, y, SBH, "UTF-8", TH.dim); x -= 22 + textW(FT_UI, r); drawText(FT_UI, x, y, SBH, r, TH.dim);
-    if (PLSLOT[0]) { x -= 22 + textW(FT_UI, PLSLOT); drawText(FT_UI, x, y, SBH, PLSLOT, TH.text); }   /* (0.10.2) 플러그인 칸 (Git 브랜치 등) */
+    if (PLSLOT[0]) { x -= 22 + textW(FT_UI, PLSLOT); drawText(FT_UI, x, y, SBH, PLSLOT, TH.text); }   /* 플러그인 칸 (Git 브랜치 등) */
     damage(0, y, W, SBH);
 }
 static void acPaint(void);
@@ -1767,7 +1767,7 @@ int main(int argc, char **argv) {
             case Expose: damage(ev.xexpose.x, ev.xexpose.y, ev.xexpose.width, ev.xexpose.height); break;
             case ConfigureNotify: if (ev.xconfigure.width != W || ev.xconfigure.height != H) { fbMake(ev.xconfigure.width, ev.xconfigure.height); paintAll(); } break;
             case ClientMessage: if ((Atom)ev.xclient.data.l[0] == aDelete) running = 0; break;
-            case FocusIn: if (xic) XSetICFocus(xic); { static double lastF; double nw = nowMs(); if (ev.xfocus.mode == NotifyNormal && nw - lastF > 1500) { lastF = nw; plFire(JDH_EV_FOCUS, ""); } } break;   /* (0.10.2) 돌아옴 (1.5초에 한 번까지) */
+            case FocusIn: if (xic) XSetICFocus(xic); { static double lastF; double nw = nowMs(); if (ev.xfocus.mode == NotifyNormal && nw - lastF > 1500) { lastF = nw; plFire(JDH_EV_FOCUS, ""); } } break;   /* 돌아옴 (1.5초에 한 번까지) */
             case FocusOut: if (xic) XUnsetICFocus(xic); break;
             case ButtonPress: mouseDown(&ev.xbutton, &dragging, &clicks, &lastClick, &lastClickPos); break;
             case ButtonRelease: dragging = 0; cvMouse(JDH_IN_UP, ev.xbutton.x, ev.xbutton.y, (int)ev.xbutton.button, ev.xbutton.state); break;

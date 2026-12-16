@@ -1,6 +1,6 @@
 /* gfx/g10_terra.c — Terra 지형 명령 · 흩뿌리기 · 동굴
  * gfx.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
-/* ---------- Terra (0.10.1 · Use Terra call tra; · 지형 · 데이터와 계산은 terra.c · 그림은 render.c) ---------- */
+/* ---------- Terra (Use Terra call tra; · 지형 · 데이터와 계산은 terra.c · 그림은 render.c) ---------- */
 static Terra *terOf(const char *in) { Obj *o = obj_get(in); if (!o || o->dead) return NULL; for (int i = 0; i < nTERS; i++) if (TERS[i]->id == in && TERS[i]->o == o) return TERS[i]; return NULL; }
 static void terLayerN(Node *c, Env *env, Terra *T, int *k) {
     double n = numArg(c->args.v[1], env); if (!(n >= 1 && n <= 8)) RT(c->args.v[1], "겹 번호는 1 ~ 8 입니다 (받은 값: %g)", n);
@@ -15,7 +15,7 @@ static int scatMipCmd(Node *c, Env *env);
 static int terCall(Node *c, Env *env, const char *n) {
     needObj(c);
     if (IS("setPoliageMipmap")) return scatMipCmd(c, env);
-    if (IS("setSun") || IS("setMoon")) {   /* (0.10.2) 하늘 · 시간대: 각도 (0 = 동쪽 지평선 · 90 = 가장 높이 · 180 = 서쪽 · 그 너머 = 지평선 아래) · 원반 반지름 (각도) · 빛 세기 · 그림 (없어도 됨) · 비우면 없앰 */
+    if (IS("setSun") || IS("setMoon")) {   /* 하늘 · 시간대: 각도 (0 = 동쪽 지평선 · 90 = 가장 높이 · 180 = 서쪽 · 그 너머 = 지평선 아래) · 원반 반지름 (각도) · 빛 세기 · 그림 (없어도 됨) · 비우면 없앰 */
         SkyBody *b = IS("setSun") ? &SKY_SUN : &SKY_MOON;
         if (c->args.n == 0) { b->on = 0; redraw(); return S_OK; }
         double a = numArg(c->args.v[0], env), r = numArg(c->args.v[1], env), s = numArg(c->args.v[2], env);
@@ -26,8 +26,8 @@ static int terCall(Node *c, Env *env, const char *n) {
         if (c->args.n >= 4) { char *p = strArg(c->args.v[3], env); snprintf(b->tex, sizeof b->tex, "%s", p); free(p); }
         b->on = 1; redraw(); return S_OK;
     }
-    if (!(IS("heightAt") || IS("slopeAt") || IS("scatterCount") || IS("caveAt"))) ter_bake_pause();   /* (0.10.1) 지형을 바꾸는 명령: 뒤 스레드 굽기가 끝나길 기다리고 멈춤 (다음 그리기에서 풀림) */
-    if (IS("setSquareMode")) {   /* (0.10.2) tra.setSquareMode(bit) — 겹 그림 경계를 칸 단위 네모로 (전역 · 이미 만든 지형도 다시 구움) */
+    if (!(IS("heightAt") || IS("slopeAt") || IS("scatterCount") || IS("caveAt"))) ter_bake_pause();   /* 지형을 바꾸는 명령: 뒤 스레드 굽기가 끝나길 기다리고 멈춤 (다음 그리기에서 풀림) */
+    if (IS("setSquareMode")) {   /* tra.setSquareMode(bit) — 겹 그림 경계를 칸 단위 네모로 (전역 · 이미 만든 지형도 다시 구움) */
         extern int TER_SQUARE; int v = numArg(c->args.v[0], env) != 0; if (v != TER_SQUARE) { TER_SQUARE = v; for (int i = 0; i < nTERS; i++) ter_retex(TERS[i]); redraw(); } return S_OK;
     }
     if (IS("setTerrainLimit")) {   /* 한 변의 꼭짓점 (= 높이 그림 픽셀) 수 한도 · 기본 1025 · 이미 만든 지형은 그대로 */
@@ -44,7 +44,7 @@ static int terCall(Node *c, Env *env, const char *n) {
             if (!b) { char m[300]; snprintf(m, sizeof m, "%s", path); free(path); RT(c->args.v[3], "높이 그림 '%s' 을(를) 찾을 수 없습니다", m); }
             free(path); int w, h; if (!ter_png_size(b, len, &w, &h)) RT(c->args.v[3], "높이 그림을 읽을 수 없습니다 (PNG · JPG 회색 그림)");
             nx = w > TER_LIM ? TER_LIM : w; nz = h > TER_LIM ? TER_LIM : h;
-            if (cell > 0) { sz[0] = (w > 1 ? w - 1 : 1) * cell; sz[2] = (h > 1 ? h - 1 : 1) * cell; }   /* (0.10.2) 가로 · 깊이 = 그림 크기 × 칸 크기 ([가로, 높이, 깊이] 의 가로 · 깊이는 무시 · 높이 = 흰색일 때 높이) */
+            if (cell > 0) { sz[0] = (w > 1 ? w - 1 : 1) * cell; sz[2] = (h > 1 ? h - 1 : 1) * cell; }   /* 가로 · 깊이 = 그림 크기 × 칸 크기 ([가로, 높이, 깊이] 의 가로 · 깊이는 무시 · 높이 = 흰색일 때 높이) */
         } else {
             double g[2]; mat12(c->args.v[3], env, g);
             for (int a = 0; a < 2; a++) if (!(g[a] >= 1 && g[a] <= TER_LIM - 1)) RT(c->args.v[3], "격자 [칸 x, 칸 z] 는 1 ~ %d 칸입니다 (한도는 tra.setTerrainLimit · 받은 값: %g)", TER_LIM - 1, g[a]);
@@ -59,7 +59,7 @@ static int terCall(Node *c, Env *env, const char *n) {
         if (IS("setTerrainNoise")) ter_noise(T, (int)seed, rough);
         redraw(); return S_OK;
     }
-    if (IS("addCave") || IS("caveTunnel") || IS("caveRoom") || IS("cavePiece") || IS("caveCarve") || IS("setCaveTexture") || IS("loadCave") || IS("caveSystem") || IS("addRockCave") || IS("caveSpikes") || IS("saveCave") || IS("dropCave")) return caveCall(c, env, n);   /* (0.10.1) 동굴 */
+    if (IS("addCave") || IS("caveTunnel") || IS("caveRoom") || IS("cavePiece") || IS("caveCarve") || IS("setCaveTexture") || IS("loadCave") || IS("caveSystem") || IS("addRockCave") || IS("caveSpikes") || IS("saveCave") || IS("dropCave")) return caveCall(c, env, n);   /* 동굴 */
     const char *in = jb_in(idArg(c, 0, env)); Terra *T = terOf(in);
     if (!T) RT(c->args.v[0], "지형 '%s' 이(가) 없습니다 (tra.setTerrain · setTerrainNoise · setTerrainFlat 로 먼저 만드십시오)", in);
     if (IS("raise") || IS("flatten") || IS("smooth")) {
@@ -85,7 +85,7 @@ static int terCall(Node *c, Env *env, const char *n) {
         for (int a = 0; a < 2; a++) if (!(sr[a] >= 0 && sr[a] <= 90)) RT(c->args.v[3], "경사는 0 ~ 90 (도) 입니다 (받은 값: %g)", sr[a]);
         TerLay *L = &T->L[k]; L->rule = 1; L->h0 = hr[0]; L->h1 = hr[1]; L->s0 = sr[0]; L->s1 = sr[1]; ter_retex(T); redraw(); return S_OK;
     }
-    if (IS("setCliffTexture")) {   /* (0.10.2) tra.setCliffTexture("id", "그림", 경사) — 절벽 · 벽 (경사 이상) 에 그 그림 · "" = 끔 */
+    if (IS("setCliffTexture")) {   /* tra.setCliffTexture("id", "그림", 경사) — 절벽 · 벽 (경사 이상) 에 그 그림 · "" = 끔 */
         char *img = strArg(c->args.v[1], env); double sl = numArg(c->args.v[2], env);
         if (!(sl >= 0 && sl <= 90)) { free(img); RT(c->args.v[2], "경사는 0 ~ 90 (도) 입니다 (받은 값: %g)", sl); }
         if (!*img) { if (T->cliff1) { ter_lay_free(&T->L[T->cliff1 - 1]); T->L[T->cliff1 - 1].img = NULL; T->cliff1 = 0; } free(img); ter_retex(T); redraw(); return S_OK; }
@@ -111,7 +111,7 @@ static int terCall(Node *c, Env *env, const char *n) {
         ter_paint(T, k, xz[0], xz[1], r, v); redraw(); return S_OK;
     }
     if (IS("setTerrainColor")) { colorArg(c->args.v[1], env, T->color); ter_retex(T); redraw(); return S_OK; }
-    if (IS("addGrass")) {   /* (0.10.1) tra.addGrass("id", 겹, "풀.png" ("" = 기본 풀잎), 촘촘함, [키 min, max]) — 겹의 몫만큼 자람 · 같은 겹을 또 부르면 바꿈 · 촘촘함 0 = 뺌 */
+    if (IS("addGrass")) {   /* tra.addGrass("id", 겹, "풀.png" ("" = 기본 풀잎), 촘촘함, [키 min, max]) — 겹의 몫만큼 자람 · 같은 겹을 또 부르면 바꿈 · 촘촘함 0 = 뺌 */
         int k; terLayerN(c, env, T, &k); char *img = strArg(c->args.v[2], env); double d = numArg(c->args.v[3], env), hr[2]; mat12(c->args.v[4], env, hr);
         if (*img && !proj_bytes(img, &(size_t){0})) { char m[300]; snprintf(m, sizeof m, "%s", img); free(img); RT(c->args.v[2], "풀 그림 '%s' 을(를) 찾을 수 없습니다 (\"\" = 기본 풀잎)", m); }
         if (!(d >= 0 && d <= 50)) { free(img); RT(c->args.v[3], "촘촘함은 0 ~ 50 입니다 (1 제곱 단위마다 포기 수 · 받은 값: %g)", d); }
@@ -125,14 +125,14 @@ static int terCall(Node *c, Env *env, const char *n) {
     }
     if (IS("setGrassWind")) { double w[2]; mat12(c->args.v[1], env, w); double k = numArg(c->args.v[2], env); if (!(k >= 0 && k <= 1)) RT(c->args.v[2], "바람 세기는 0 ~ 1 입니다 (0 = 멈춤 · 받은 값: %g)", k); T->gwind[0] = w[0]; T->gwind[1] = w[1]; T->gwk = k; redraw(); return S_OK; }
     if (IS("setGrassRange")) { double r = numArg(c->args.v[1], env); if (!(r > 0)) RT(c->args.v[1], "풀이 보이는 거리는 0 보다 큽니다 (받은 값: %g)", r); T->grange = r; redraw(); return S_OK; }
-    if (IS("setGrassColor") || IS("setGrassHeight")) {   /* (0.10.1) 겹 하나의 풀 전체: 색 (곱 · 흰색 = 그림 그대로) · 키 [min, max] */
+    if (IS("setGrassColor") || IS("setGrassHeight")) {   /* 겹 하나의 풀 전체: 색 (곱 · 흰색 = 그림 그대로) · 키 [min, max] */
         int k; terLayerN(c, env, T, &k); TerGrass *G = NULL; for (int g = 0; g < 8; g++) if (T->G[g].dens > 0 && T->G[g].layer == k) G = &T->G[g];
         if (!G) RT(c->args.v[1], "겹 %d 에 풀이 없습니다 (tra.addGrass 로 먼저 심으십시오)", k + 1);
         if (IS("setGrassColor")) { char cl[16]; colorArg(c->args.v[2], env, cl); unsigned r = 255, g = 255, b = 255; sscanf(cl[0] == '#' ? cl + 1 : cl, "%02x%02x%02x", &r, &g, &b); G->tint[0] = (unsigned char)r; G->tint[1] = (unsigned char)g; G->tint[2] = (unsigned char)b; G->tset = 1; ter_retex(T); }
         else { double hr[2]; mat12(c->args.v[2], env, hr); if (!(hr[0] > 0 && hr[1] > 0)) RT(c->args.v[2], "풀 키 [min, max] 는 0 보다 큽니다"); G->h0 = fmin(hr[0], hr[1]); G->h1 = fmax(hr[0], hr[1]); T->gver++; }
         redraw(); return S_OK;
     }
-    if (IS("tintGrass") || IS("scaleGrass")) {   /* (0.10.1) 그 자리 (반지름 · 가장자리는 부드럽게) 의 풀만: 색 쪽으로 세기만큼 · 키 배율 쪽으로 */
+    if (IS("tintGrass") || IS("scaleGrass")) {   /* 그 자리 (반지름 · 가장자리는 부드럽게) 의 풀만: 색 쪽으로 세기만큼 · 키 배율 쪽으로 */
         double xz[2]; mat12(c->args.v[1], env, xz); double r = numArg(c->args.v[2], env); if (!(r > 0)) RT(c->args.v[2], "반지름은 0 보다 큽니다 (받은 값: %g)", r);
         if (IS("tintGrass")) { char cl[16]; colorArg(c->args.v[3], env, cl); unsigned u3[3] = {255, 255, 255}; sscanf(cl[0] == '#' ? cl + 1 : cl, "%02x%02x%02x", &u3[0], &u3[1], &u3[2]); int rgb[3] = {(int)u3[0], (int)u3[1], (int)u3[2]}; double v = numArg(c->args.v[4], env);
             if (!(v >= 0 && v <= 1)) RT(c->args.v[4], "세기는 0 ~ 1 입니다 (받은 값: %g)", v); ter_grass_tint(T, xz[0], xz[1], r, rgb, v); }
@@ -142,17 +142,17 @@ static int terCall(Node *c, Env *env, const char *n) {
     if (IS("polyBrush") || IS("clearArea") || IS("addScatter") || IS("setScatterRule") || IS("setScatterCollider") || IS("plant") || IS("clearScatter")) return scatCall(c, env, n, T);
     RT(c, "Terra 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }
-/* ---- (0.10.1) Terra 흩뿌리기 (나무 · 바위 · 덤불) — 하나하나가 보통 3D 모델 오브젝트 "<지형>_<종류>_<n>" (그림 · 누르기 · obj.id.* 그대로)
+/* ---- Terra 흩뿌리기 (나무 · 바위 · 덤불) — 하나하나가 보통 3D 모델 오브젝트 "<지형>_<종류>_<n>" (그림 · 누르기 · obj.id.* 그대로)
  *   모델 = 기본 ("pine" · "oak" · "bush" · "rock") · 이미 있는 3D 모델 id (그 모양 · 크기 · 면 색 · 텍스쳐를 본뜸) · 모델 파일 · 자리 = 같은 seed 면 늘 같음
  *   규칙 (높이 · 경사 · 크기) 을 바꾸면 그 seed 로 다시 심음 · 콜라이더 = jook 폴리곤 몸 (0 없음 · 1 단순화 · 2 약한 단순화 · 3 사실화 · 4 극사실화) */
 typedef struct TerScat { const char *ter, *kind, *tmpl, *mname; Model3 *md; int builtin; double base[3], ymin, ymax, rad;
-    int count, seed, col, serial, n, cap; double h0, h1, s0, s1, k0, k1; unsigned rs; const char **ids; Model3 *pmd; const char *pmn; Obj ***pv; } TerScat;   /* (0.10.1) pv = 함께 쓰는 면 (색 칸 SCB 개 · 칸마다 md->np 개) */
+    int count, seed, col, serial, n, cap; double h0, h1, s0, s1, k0, k1; unsigned rs; const char **ids; Model3 *pmd; const char *pmn; Obj ***pv; } TerScat;   /* pv = 함께 쓰는 면 (색 칸 SCB 개 · 칸마다 md->np 개) */
 static TerScat **TSC; static int nTSC;
-typedef struct { const char *ter; double x, z, r; } TerClr;   /* (0.10.1) tra.clearArea 공터 — 흩뿌리기가 비워 둠 */
+typedef struct { const char *ter; double x, z, r; } TerClr;   /* tra.clearArea 공터 — 흩뿌리기가 비워 둠 */
 static TerClr *TCL; static int nTCL;
 static int scatInClr(const char *ter, double x, double z, double reach) { for (int i = 0; i < nTCL; i++) if (TCL[i].ter == ter) { double dx = x - TCL[i].x, dz = z - TCL[i].z, m = TCL[i].r + reach; if (dx * dx + dz * dz < m * m) return 1; } return 0; }
 static TerScat *scatOf(const char *ter, const char *kind) { for (int i = 0; i < nTSC; i++) if (TSC[i]->ter == ter && TSC[i]->kind == kind) return TSC[i]; return NULL; }
-/* (0.10.2) 직접 만든 나무 · 풀숲 (모델 파일 · 본뜬 모델) 도 기본 나무처럼: 멀면 그림 나무 (임포스터 · GPU 묶음) · 단계 바뀔 때 섞기 — lod 를 자기 자신으로
+/* 직접 만든 나무 · 풀숲 (모델 파일 · 본뜬 모델) 도 기본 나무처럼: 멀면 그림 나무 (임포스터 · GPU 묶음) · 단계 바뀔 때 섞기 — lod 를 자기 자신으로
  *   본뜬 모델은 면 색 · 텍스쳐가 면 오브젝트에 있어서, 그 색 · 그림을 부분에 옮긴 사본을 씀 (그림 나무를 구울 때 부분 색 · texPath 를 봄) · JDH_NOSCATLOD=1 = 예전 */
 static void scatLod(TerScat *S) {
     static int off = -1; if (off < 0) off = getenv("JDH_NOSCATLOD") != NULL; if (off || S->builtin || !S->md || S->md->lod) return;
@@ -164,7 +164,7 @@ static void scatLod(TerScat *S) {
         snprintf(cp->p[k].color, sizeof cp->p[k].color, "%s", g->color); cp->p[k].texPath = g->hasTex && g->tex.path ? g->tex.path : NULL; }
     cp->lod = cp; S->md = cp;
 }
-/* (0.10.2) tra.setPoliageMipmap("종류 또는 그림", 단계, "그림"): 멀어져 밉맵 단계가 그 이상이 되면 (GL 1 = 가로세로 1/2 · 기본 그리기 = 흐린 단계) 지정한 그림으로 */
+/* tra.setPoliageMipmap("종류 또는 그림", 단계, "그림"): 멀어져 밉맵 단계가 그 이상이 되면 (GL 1 = 가로세로 1/2 · 기본 그리기 = 흐린 단계) 지정한 그림으로 */
 static const char *imgPathOf(const char *s) { const char *p = hm_get(&imgAlias, jb_in(s)); if (p) return p; while (s[0] == '.' && s[1] == '/') s += 2; return jb_in(s); }
 static int scatMipCmd(Node *c, Env *env) {
     char *id = strArg(c->args.v[0], env); double lv = numArg(c->args.v[1], env); char *tx = strArg(c->args.v[2], env);
@@ -208,7 +208,7 @@ static void scatTint(Obj *o, TerScat *S, unsigned *rs) {   /* JDH_SCATFACE=1 (�
 static int JDH_SCATFACE = -1;
 #define SCB_K 32
 #define SCB_Y 16
-/* (0.10.1) 심은 나무의 면 — 나무마다 면 오브젝트 (Obj + M3 ≈ 1.4 KB) 를 만들지 않고, 색 칸 (밝기 32 × 잎 색 16) 마다 한 벌을 만들어 함께 씀 */
+/* 심은 나무의 면 — 나무마다 면 오브젝트 (Obj + M3 ≈ 1.4 KB) 를 만들지 않고, 색 칸 (밝기 32 × 잎 색 16) 마다 한 벌을 만들어 함께 씀 */
 static Obj **scatFaces(TerScat *S, int b, double k, double y, Node *c) {
     if (S->pmd != S->md || S->pmn != S->mname) { S->pv = jb_calloc(sizeof(Obj **) * SCB_K * SCB_Y); S->pmd = S->md; S->pmn = S->mname; }   /* 모델이 바뀜 → 새 벌 (전 벌은 아직 남은 나무가 쓸 수 있어 둠) */
     if (S->pv[b]) return S->pv[b];
@@ -272,7 +272,7 @@ static void scatPlace(Node *c, TerScat *S, Terra *T) {   /* 그 seed 로 처음�
     free(pt); S->rs = rs ^ 0x5bd1e995u; redraw();
 }
 static int scatCall(Node *c, Env *env, const char *n, Terra *T) {
-    if (IS("polyBrush")) {   /* (0.10.1) tra.polyBrush("지형", "오브젝트", "cut | fill | seat | stamp | set", [폭, 값], 부드러움, "곡선") — 오브젝트 모양으로 깎기 */
+    if (IS("polyBrush")) {   /* tra.polyBrush("지형", "오브젝트", "cut | fill | seat | stamp | set", [폭, 값], 부드러움, "곡선") — 오브젝트 모양으로 깎기 */
         char *oid = strArg(c->args.v[1], env), *ty = strArg(c->args.v[2], env), *es = strArg(c->args.v[5], env); const char *ID = jb_in(oid); free(oid);
         static const char *TY[] = {"cut", "fill", "seat", "stamp", "set"}, *EA[] = {"linear", "smooth", "in", "out", "round"}; int t = -1, ea = -1;
         for (int k = 0; k < 5; k++) if (!strcmp(ty, TY[k])) t = k; for (int k = 0; k < 5; k++) if (!strcmp(es, EA[k])) ea = k;
@@ -322,7 +322,7 @@ static int scatCall(Node *c, Env *env, const char *n, Terra *T) {
         const char *kin = jb_in(kind); free(kind);
         TerScat *S = scatOf(ter, kin);
         if (!S) { S = jb_calloc(sizeof(TerScat)); S->ter = ter; S->kind = kin; S->h0 = -1e300; S->h1 = 1e300; S->s0 = 0; S->s1 = 35; S->k0 = 0.8; S->k1 = 1.2; S->col = 1; TSC = jb_realloc(TSC, sizeof(TerScat *) * (nTSC + 1)); TSC[nTSC++] = S; }
-        Obj *t = obj_get(jb_in(mn));   /* (0.10.2) id 는 jb_in 으로 (OIDX 는 같은 포인터로 찾음) — setMesh · setCube 등 직접 만든 모델도 본으로 */
+        Obj *t = obj_get(jb_in(mn));   /* id 는 jb_in 으로 (OIDX 는 같은 포인터로 찾음) — setMesh · setCube 등 직접 만든 모델도 본으로 */
         if (t && t->kind == OK_F3D && t->m3) t = obj_get(t->m3->owner);
         S->tmpl = NULL; S->builtin = 0; S->base[0] = S->base[1] = S->base[2] = 1;
         if (t && t->kind == OK_M3D && t->m3 && t->m3->model && !t->ter && !t->gas && t->m3->model->nv) { S->md = t->m3->model; S->tmpl = t->id; S->base[0] = t->scale[0]; S->base[1] = t->scale[1]; S->base[2] = t->m3->sz; }
@@ -362,7 +362,7 @@ static int scatCall(Node *c, Env *env, const char *n, Terra *T) {
     if (IS("clearScatter")) { scatClear(S); redraw(); return S_OK; }
     return -1;
 }
-/* ---- (0.10.1) Terra 동굴 — tra.addCave · caveTunnel · caveRoom · cavePiece · caveCarve · setCaveTexture · loadCave · caveAt
+/* ---- Terra 동굴 — tra.addCave · caveTunnel · caveRoom · cavePiece · caveCarve · setCaveTexture · loadCave · caveAt
  *   조각마다 3D 모델 오브젝트 "<동굴>_<i>_<j>_<k>" (음수는 m) · 면 = 벽 · 바닥 · 천장 (_1 · _2 · _3) · jook 폴리곤 몸 (삼각형 그대로 · 움직이지 않음) */
 static int terHoleAt(const Terra *T, double x, double z) {
     if (!T->hole) return 0; double fx = (x - T->lo[0]) / T->dx, fz = (z - T->lo[2]) / T->dz; if (!(fx >= 0 && fz >= 0)) return 0;
@@ -401,7 +401,7 @@ static void caveSync(Cave *C, Node *c, int all) {   /* 바뀐 조각: 구멍 →
 }
 typedef struct { double c[3], r; } CBall;
 static double sdBall(const void *u, const double *p) { const CBall *B = u; double d[3] = {p[0] - B->c[0], p[1] - B->c[1], p[2] - B->c[2]}; return B->r - sqrt(dot3g(d, d)); }
-void gfx_cave_brush(const double *p, double r, int fill) {   /* (0.10.1) Emulator 붓 — 그 자리 (지형 안) 의 동굴에 공 모양으로 파기 · 메우기 */
+void gfx_cave_brush(const double *p, double r, int fill) {   /* Emulator 붓 — 그 자리 (지형 안) 의 동굴에 공 모양으로 파기 · 메우기 */
     Cave *C = NULL; for (int n = 0; n < nCAVES; n++) { Cave *K = CAVES[n];
         if (K->solid) { if (cave_base(K, p[0], p[1], p[2]) > -r) { C = K; break; } continue; }   /* 바위 덩어리: 상자 둘레 안 */
         if (!K->T || !K->T->o || K->T->o->dead) continue; Terra *T = K->T;
@@ -668,14 +668,14 @@ static int caveCall(Node *c, Env *env, const char *n) {
     RT(c, "Terra 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }
 Value ter_query(Node *e, Env *env) {   /* tra.heightAt("id", [x, z]) = 세계 y · slopeAt = 경사 (도) — 지형 밖은 가장자리에 맞춤 */
-    if (!strncmp(e->name, "cave.", 5)) {   /* (0.10.1) tra.cave.id.rooms · roomSizes · roomCount — 큰 방 (caveRoom · cavePiece room/hall/dome · caveSystem) */
+    if (!strncmp(e->name, "cave.", 5)) {   /* tra.cave.id.rooms · roomSizes · roomCount — 큰 방 (caveRoom · cavePiece room/hall/dome · caveSystem) */
         char *id = strArg(e->args.v[0], env); Cave *C = cave_of(jb_in(id)); free(id);
         if (!strcmp(e->name, "cave.roomCount")) return v_num(C ? C->nrooms : 0);
         int off = !strcmp(e->name, "cave.roomSizes") ? 3 : 0; Value L = v_list(0);
         for (int i = 0; C && i < C->nrooms; i++) { Value m = v_mat(1, 3); for (int a = 0; a < 3; a++) m.u.m->d[a] = C->rooms[i][off + a]; list_push(L.u.l, m); }
         return L;
     }
-    if (!strcmp(e->name, "caveAt")) {   /* (0.10.1) tra.caveAt("동굴", [x, y, z]) → 1 = 파낸 공기 안 */
+    if (!strcmp(e->name, "caveAt")) {   /* tra.caveAt("동굴", [x, y, z]) → 1 = 파낸 공기 안 */
         char *id = strArg(e->args.v[0], env); Cave *C = cave_of(jb_in(id)); free(id); double p[3]; mat13(e->args.v[1], env, p);
         if (!C || !C->nch) return v_num(0); double cv = cave_val(C, p[0], p[1], p[2]), D = cave_den(C, cave_base(C, p[0], p[1], p[2]), cv);
         return v_num(cv > 0 && D < 0 ? 1 : 0);

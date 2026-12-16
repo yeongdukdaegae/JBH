@@ -58,7 +58,7 @@ static void runThread(void *a) {
 /* run{ } 몸통을 이 스레드에서 끝까지 — sendto 면 그 파일로 넘어감 */
 int rt_run_body_thread(NodeList *body, Env *env) {
     int r = seq(body, 0, env);
-    if (env && env->tk && env->tk->runId) env->tk->ended = 1;   /* (0.10.1) jaw.runState = 2 */
+    if (env && env->tk && env->tk->runId) env->tk->ended = 1;   /* jaw.runState = 2 */
     if (r == S_SEND) {
         const char *p = C.send;
         rt_sys("→ sendto %s", p);
@@ -70,11 +70,11 @@ int rt_run_body_thread(NodeList *body, Env *env) {
 }
 void rt_module_vars(Module *m, Env *env) {
     if (m->ext) rt_module_vars(m->ext, env);   /* 부모 먼저 · 내가 같은 이름을 다시 선언하면 같은 자리에 내 값 */
-    for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_VAR || m->ast.v[i]->k == N_CALL) exec(m->ast.v[i], env);   /* N_CALL = 최상위 jaw.setMaxCore (0.10.1) */
+    for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_VAR || m->ast.v[i]->k == N_CALL) exec(m->ast.v[i], env);   /* N_CALL = 최상위 jaw.setMaxCore */
 }
 static void extThread(void *a) { RunArg r = *(RunArg *)a; free(a); C.selfNow = env_self(r.env); rt_run_body_thread(r.body, r.env); }
 static void spawnRun(NodeList *body, Env *env) { RunArg *a = jb_alloc(sizeof *a); a->body = body; a->env = env; rt_spawn_now(runThread, a); }
-/* ---- (0.10.1) run 의 id · jaw.breakRun · freezeRun · reviveRun ----
+/* ---- run 의 id · jaw.breakRun · freezeRun · reviveRun ----
  *   run call 이름 { } = 그 이름 · 이름이 없으면 파일 경로 (프로젝트 기준) + 그 파일에서 몇 번째 run 인지로 만든 고정 16진수 16자리 (xxxx-xxxx-xxxx-xxxx · 실행할 때마다 같음)
  *   run 마다 제 Tk (up = 바깥 파일 · 오브젝트 · deBug 의 Tk) — 같은 id 의 run 이 여럿 (복제한 오브젝트 · setup 을 두 번) 이면 모두 */
 typedef struct { const char *id; Tk *tk; Env *env; } RunReg;   /* env = 그 run 의 환경 (귀속은 실행 중에도 바뀜 — dis.BelongObj — 그래서 오브젝트는 그때그때 env_self) */
@@ -121,12 +121,12 @@ const char *rt_run_self(Env *env) { for (Tk *t = env ? env->tk : NULL; t; t = t-
 /* 파일 최상위 var 를 만들고 run{ } 들을 차례로 시작 (각 run 은 첫 기다림까지 바로 실행 — 편집기와 같음) */
 static int runForeign(const char *path);
 int rt_run_task_here(const char *path) {
-    if (rt_foreign_kind(path)) return runForeign(path);   /* (0.10.2) .py · .c · .cpp = 그 언어의 흐름 */
+    if (rt_foreign_kind(path)) return runForeign(path);   /* .py · .c · .cpp = 그 언어의 흐름 */
     Module *m = task_by_path(path);
     Env *env = env_new(NULL);
     rt_module_vars(m, env);
     for (int i = 0; i < m->ast.n; i++) {
-        Node *r = m->ast.v[i]; if (r->k != N_RUN || r->str) continue;   /* (0.10.2) run belongObj = 오브젝트가 생길 때만 */
+        Node *r = m->ast.v[i]; if (r->k != N_RUN || r->str) continue;   /* run belongObj = 오브젝트가 생길 때만 */
         Env *renv = rt_run_env(env, r, m); env_add_run(env, renv);
         spawnRun(&r->body, renv);
     }

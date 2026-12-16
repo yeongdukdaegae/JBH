@@ -10,7 +10,7 @@ if [ "$SRC" != "$PREFIX" ]; then
 fi
 mkdir -p "$BIN"
 ln -sf "$PREFIX/bin/jdh" "$BIN/jdh"; ln -sf "$PREFIX/bin/jawbreaker" "$BIN/jawbreaker"
-# 리눅스 Dev. (0.10.1): 명령 jbdev · 바탕화면 메뉴 「JawBreaker Dev.」 (~/.local/share/applications)
+# 리눅스 Dev.: 명령 jbdev · 바탕화면 메뉴 「JawBreaker Dev.」 (~/.local/share/applications)
 if [ -x "$PREFIX/bin/jbdev" ]; then
   ln -sf "$PREFIX/bin/jbdev" "$BIN/jbdev"
   APPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications; mkdir -p "$APPS"

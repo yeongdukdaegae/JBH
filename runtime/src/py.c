@@ -35,7 +35,7 @@ static int hintParam(char *h) {
     if (!strcmp(h, "float")) return JDH_T_FLOAT;
     if (!strcmp(h, "str")) return JDH_T_STRING;
     if (!strcmp(h, "bool")) return JDH_T_BIT;
-    if (!strcmp(h, "memoryview")) return JDH_T_BUF;   /* (0.10.2) 공유 버퍼 (jaw.share) — 같은 메모리 */
+    if (!strcmp(h, "memoryview")) return JDH_T_BUF;   /* 공유 버퍼 (jaw.share) — 같은 메모리 */
     return JDH_T_ANY;
 }
 static int pre(const char *h, const char *p) { size_t n = strlen(p); return !strncmp(h, p, n) && (!h[n] || h[n] == '['); }
@@ -447,7 +447,7 @@ static char *siteDir(void) {
     if (unpackTo("lib/site/", dst)) return dst;
     free(dst); return NULL;
 }
-/* (0.10.2) JawHelper 의 엔진 쪽 */
+/* JawHelper 의 엔진 쪽 */
 static void gil_unlock_ms(double ms) { jdh_jaw_wait(ms); }
 static PyO pyTag(char k, const char *v) { char *t = jb_fmt("%c%s", k, v); PyO o = pStr(t, (ptrdiff_t)strlen(t)); free(t); return o; }
 static const char *flowPathPy(const char *raw) {   /* sendJaw 의 대상 (run.c 의 flowPath 와 같은 검사) — 넘어가기는 파이썬 예외로 */
@@ -464,7 +464,7 @@ static PyO hostFn(PyO self, PyO args) {
     (void)self;
     ptrdiff_t on = 0, an = 0; const char *op = pUtf8(pTupGet(args, 0), &on), *a = pUtf8(pTupGet(args, 1), &an);
     if (!op || !a) return pStr("", 0);
-    if (!strcmp(op, "setup")) { jdh_jaw_setup(a); return pStr("n", 1); }   /* (0.10.2) JawHelper — 틀리면 jb_fail (파이썬 오류가 아니라 게임 오류) */
+    if (!strcmp(op, "setup")) { jdh_jaw_setup(a); return pStr("n", 1); }   /* JawHelper — 틀리면 jb_fail (파이썬 오류가 아니라 게임 오류) */
     if (!strcmp(op, "send")) { const char *p = flowPathPy(a); return pyTag('s', p); }
     if (!strcmp(op, "wait")) { void *ts = pSave(); gil_unlock_ms(strtod(a, NULL)); pRestore(ts); return pStr("n", 1); }   /* 파이썬 잠금을 먼저 놓고 (다른 흐름 · JB 가 파이썬을 부를 수 있게) */
     if (!strcmp(op, "var")) {
@@ -569,7 +569,7 @@ void py_start(void) {
 }
 
 
-/* (0.10.2) 파이썬 파일을 흐름으로 (jaw.setup · sendto · setUpJaw · sendJaw · 시작 파일) — 파일 맨 위부터 · sendJaw 면 그 경로 */
+/* 파이썬 파일을 흐름으로 (jaw.setup · sendto · setUpJaw · sendJaw · 시작 파일) — 파일 맨 위부터 · sendJaw 면 그 경로 */
 const char *py_flow(const char *path) {
     pyEnsure();
     char *r = pyOp("flow", path, "", "");

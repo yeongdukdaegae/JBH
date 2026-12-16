@@ -48,7 +48,7 @@ void jdh_error(const char *text) {
     if (EXT_NODE) jb_fail(EXT_NODE->file, EXT_NODE->line, "라이브러리 '%s': %s", EXT_CUR, text ? text : "");
     jb_fail("", 0, "라이브러리 '%s': %s", EXT_CUR, text ? text : "");
 }
-/* (0.10.0) jaw.Lang — 게임을 켠 사람 (접속한 사람) 의 언어: JDH_LANG (Dev. 에서 띄우면 Dev. 의 언어 · HTML · APK = 브라우저 언어) · 없으면 시스템 언어
+/* jaw.Lang — 게임을 켠 사람 (접속한 사람) 의 언어: JDH_LANG (Dev. 에서 띄우면 Dev. 의 언어 · HTML · APK = 브라우저 언어) · 없으면 시스템 언어
  *   → ko · en · ja · zh-CN · zh-TW · 그 밖은 앞 부분 소문자 (fr · de …) · 모르면 en — Lite 의 jawLang 과 같게 */
 #if !defined(JB_WASM)
 void jb_sys_lang(char *out, int n);
@@ -67,7 +67,7 @@ const char *jaw_lang(void) {
     else snprintf(c, sizeof c, "%s", p);
     return c;
 }
-/* 보이는 글의 언어 (0.9.5 · jdh.h 의 jdh_lang · jdh_tr) — JDH_LANG (Dev. · jdh · 웹은 브라우저 언어) · 없으면 Windows 언어 · 그 밖은 en */
+/* 보이는 글의 언어 (jdh.h 의 jdh_lang · jdh_tr) — JDH_LANG (Dev. · jdh · 웹은 브라우저 언어) · 없으면 Windows 언어 · 그 밖은 en */
 static const char *jdh__langCode(void) {
     static char c[8];
     if (c[0]) return c;
@@ -187,7 +187,7 @@ static void ext_invoke(Node *c, Env *env, Value *ret) {
                     else if (ty == TY_FLOAT || d != d || d - floor(d) != 0 || fabs(d) > 9e15) { j = isfinite(d) ? jb_fmt("%.17g", d) : jb_strdup(d != d ? "NaN" : d > 0 ? "Infinity" : "-Infinity"); if (isfinite(d) && !strpbrk(j, ".eE")) { char *x = jb_fmt("%s.0", j); free(j); j = x; } }
                     else j = jb_fmt("%.0f", d); }
 #ifndef JB_WASM
-                else if (v.k == V_DATA && v.u.dt->shared) j = jb_fmt("{\"\\u0001m\":[%.0f,%d]}", (double)(uintptr_t)v.u.dt->b, (int)v.u.dt->n);   /* (0.10.2) 공유 버퍼 = 같은 메모리 (파이썬 memoryview · JS ArrayBuffer) */
+                else if (v.k == V_DATA && v.u.dt->shared) j = jb_fmt("{\"\\u0001m\":[%.0f,%d]}", (double)(uintptr_t)v.u.dt->b, (int)v.u.dt->n);   /* 공유 버퍼 = 같은 메모리 (파이썬 memoryview · JS ArrayBuffer) */
 #endif
                 else if (v.k == V_DATA) { char *h = data_hex_all(v); j = jb_fmt("{\"\\u0001d\":\"%s\"}", h); free(h); }
                 else j = json_of(v);
@@ -223,7 +223,7 @@ static void ext_invoke(Node *c, Env *env, Value *ret) {
                 a[k++].p = m->d; if (!pt->r) a[k++].i = m->r; if (!pt->c) a[k++].i = m->c;
                 keep[nk++] = v; break;
             }
-            case JDH_T_BUF: {   /* (0.10.2) 공유 버퍼 — C: 주소 · 바이트 수 (복사 없음) · 파이썬: memoryview (꼬리표 JSON 에 주소) */
+            case JDH_T_BUF: {   /* 공유 버퍼 — C: 주소 · 바이트 수 (복사 없음) · 파이썬: memoryview (꼬리표 JSON 에 주소) */
                 if (v.k != V_DATA || !v.u.dt->shared) { char *kt = v.k == V_DATA ? jb_strdup("일반 data (복사본이라 고친 것이 안 보임)") : kind_txt(v); RT(an, "'%s' 의 %d번째 값은 공유 버퍼 (jaw.share 로 만든 data) 여야 합니다 (받은 값: %s)", c->name, i + 1, kt); }
                 if (v.u.dt->n > 2147483647u) RT(an, "'%s' 의 %d번째 공유 버퍼가 2GB 를 넘습니다", c->name, i + 1);
 #ifdef JB_WASM   /* HTML · APK 의 Pyodide: 아직 복사 (bytes) */

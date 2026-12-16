@@ -10,7 +10,7 @@ Copy-Item tests\fixtures\resol-main.jb ResolGame\main.jb -Force
 $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
 $ro = cmd /c "dist\bin\jdh.exe run ResolGame < NUL 2>&1"; $ro
 foreach ($e in @('resol short=360', 'resol back=1')) { if ($ro -notcontains $e) { Write-Host "✖ 없음 (해상도): $e"; $bad++ } }
-# 다각형 텍스쳐 (0.9.2): 꼭짓점 4개 = 그 모양으로 찌그러짐 · 3개 = 그 모양으로 자름 — EXE 화면을 떠서 픽셀로 (가운데 = 화면 가운데 · 1 단위 = 짧은 쪽 / 720)
+# 다각형 텍스쳐: 꼭짓점 4개 = 그 모양으로 찌그러짐 · 3개 = 그 모양으로 자름 — EXE 화면을 떠서 픽셀로 (가운데 = 화면 가운데 · 1 단위 = 짧은 쪽 / 720)
 dist\bin\jdh.exe new project PlgTex > $null; Copy-Item tests\fixtures\plgtex-main.jb PlgTex\main.jb -Force; Copy-Item tests\fixtures\plgtex-grid.png PlgTex\grid.png -Force
 dist\bin\jdh.exe build exe PlgTex -o PlgTex.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ 다각형 텍스쳐 EXE 를 만들지 못했습니다'; $bad++ }
 $p = Start-Process .\PlgTex.exe -ArgumentList '--shot', 'plgtex.png', '--shot-at', '3000' -RedirectStandardOutput plgtex-out.txt -RedirectStandardError plgtex-err.txt -PassThru
@@ -41,7 +41,7 @@ if (Test-Path oje.png) {
   if (-not ($k.B -gt $k.R * 2 -and $k.B -gt 50)) { Write-Host "✖ obJector 큐브의 x+ 면 (파랑) 이 그려지지 않았습니다: $k"; $bad++ }
   $bm.Dispose()
 } else { Write-Host '✖ obJector 화면을 저장하지 못했습니다 (oje.png)'; $bad++ }
-# GLManager (0.9.7): glm.setGL(); — 같은 obJector 시험이 GPU (OpenGL 3.3) 로든 원래 그리기로든 같은 결과 · --log 에 어느 쪽인지 남김 (CI 의 Windows 는 보통 GPU 없음 = 원래 그리기)
+# GLManager: glm.setGL; — 같은 obJector 시험이 GPU (OpenGL 3.3) 로든 원래 그리기로든 같은 결과 · --log 에 어느 쪽인지 남김 (CI 의 Windows 는 보통 GPU 없음 = 원래 그리기)
 dist\bin\jdh.exe new project GlGame > $null; Copy-Item tests\fixtures\gl-main.jb GlGame\main.jb -Force
 Copy-Item tests\fixtures\oje-torus.obj, tests\fixtures\oje-torus.mtl GlGame\ -Force; Copy-Item tests\fixtures\plgtex-grid.png GlGame\oje-grid.png -Force
 dist\bin\jdh.exe build exe GlGame -o GlGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ GLManager EXE 를 만들지 못했습니다'; $bad++ }
@@ -56,7 +56,7 @@ if (Test-Path gl.png) {
   if (-not ($k.B -gt $k.R * 2 -and $k.B -gt 50)) { Write-Host "✖ GLManager: 큐브의 x+ 면 (파랑) 이 그려지지 않았습니다: $k"; $bad++ }
   $bm.Dispose()
 } else { Write-Host '✖ GLManager 화면을 저장하지 못했습니다 (gl.png)'; $bad++ }
-# obJector 모델 형식 (0.9.6a): glTF (.gltf + .bin + data: 버퍼 · 마디 변환 · 띠 · 부채) · .glb (안에 든 PNG 텍스쳐) · STL (바이너리 · "solid" 머리) · PLY (ascii · 꼭짓점 색 평균) — 부분 색 · --log 의 개수 줄 · 화면 가운데 (glb 텍스쳐 = 초록)
+# obJector 모델 형식: glTF (.gltf + .bin + data: 버퍼 · 마디 변환 · 띠 · 부채) · .glb (안에 든 PNG 텍스쳐) · STL (바이너리 · "solid" 머리) · PLY (ascii · 꼭짓점 색 평균) — 부분 색 · --log 의 개수 줄 · 화면 가운데 (glb 텍스쳐 = 초록)
 dist\bin\jdh.exe new project MdlGame > $null; Copy-Item tests\fixtures\mdl-main.jb MdlGame\main.jb -Force
 Copy-Item tests\fixtures\mdl-box.gltf, tests\fixtures\mdl-box.bin, tests\fixtures\mdl-tex.glb, tests\fixtures\mdl-cube.stl, tests\fixtures\mdl-tri.ply MdlGame\ -Force
 dist\bin\jdh.exe build exe MdlGame -o MdlGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ 모델 형식 EXE 를 만들지 못했습니다'; $bad++ }
@@ -120,7 +120,7 @@ foreach ($e in @('sfk3 rise 1 total 1', 'sfk3 push 1', 'sfk3 ok')) { if ($s3 -no
 dist\bin\jdh.exe new project WindGame > $null; Copy-Item tests\fixtures\wind-main.jb WindGame\main.jb -Force
 $wo = cmd /c "dist\bin\jdh.exe run WindGame < NUL 2>&1"; $wo
 foreach ($e in @('wind push 1 shade 1 open 1', 'wind end 1', 'anchorObj ride 1 stay 1', 'wind gas 1', 'wind ok')) { if ($wo -notcontains $e) { Write-Host "✖ 없음 (구역 바람): $e"; $bad++ } }
-# (0.9.6) 닿은 상대 · 접점 (col / jook 의 obj.id.collidedObjId · collidedPointX/Y/Z · .번호 = 접점이 가운데에 가까운 순 · 합친 바닥 타일은 원래 타일로) + jook.setArcadePhysics (그 전에 건 바람도 안 밂 · 건너뛴 명령은 이름마다 알림 한 줄)
+# 닿은 상대 · 접점 (col / jook 의 obj.id.collidedObjId · collidedPointX/Y/Z · .번호 = 접점이 가운데에 가까운 순 · 합친 바닥 타일은 원래 타일로) + jook.setArcadePhysics (그 전에 건 바람도 안 밂 · 건너뛴 명령은 이름마다 알림 한 줄)
 dist\bin\jdh.exe new project ColHit > $null; Copy-Item tests\fixtures\colhit-main.jb ColHit\main.jb -Force; Copy-Item tests\fixtures\colhit-tb.jb ColHit\ -Force
 $ch = cmd /c "dist\bin\jdh.exe run ColHit < NUL 2>&1"; $ch
 foreach ($e in @('colhit c col=1 id=f2 1=f2 2=t 3=[]', 'colhit c p1=0,-20 p2=12.5,20 p3=0', 'colhit t id=c y=-10 f2=c f1=[]', 'colhit bound id=c y=-10 2=[]', 'colhit ok')) { if ($ch -notcontains $e) { Write-Host "✖ 없음 (닿은 상대 · 접점 2D): $e"; $bad++ } }
@@ -158,7 +158,7 @@ if (Test-Path rm.png) {
   if ($g.R + $g.G + $g.B -gt 40) { Write-Host "✖ setRenderDistance(15) 밖의 상자를 그렸습니다: $g"; $bad++ }
   $bm.Dispose()
 } else { Write-Host '✖ 그리기 범위 화면을 저장하지 못했습니다 (rm.png)'; $bad++ }
-# (0.9.8) 부드러운 모델링: setShape 12 종 · setLathe · setSurface · setBlob 을 같은 id 로 200 번 (제자리 바꾸기) · setSmooth — 가운데 빨간 메타볼
+# 부드러운 모델링: setShape 12 종 · setLathe · setSurface · setBlob 을 같은 id 로 200 번 (제자리 바꾸기) · setSmooth — 가운데 빨간 메타볼
 dist\bin\jdh.exe new project ShapeGame > $null; Copy-Item tests\fixtures\shapes-main.jb ShapeGame\main.jb -Force
 dist\bin\jdh.exe build exe ShapeGame -o ShapeGame.exe > $null; if ($LASTEXITCODE) { Write-Host '✖ 도형 EXE 를 만들지 못했습니다'; $bad++ }
 $p = Start-Process .\ShapeGame.exe -ArgumentList '--shot', 'shp.png', '--shot-at', '2500' -RedirectStandardOutput shp-out.txt -RedirectStandardError shp-err.txt -PassThru
@@ -180,7 +180,7 @@ dist\bin\jdh.exe new project PanelGame > $null; Copy-Item tests\fixtures\panel-m
 dist\bin\jdh.exe new project EaseGame > $null; Copy-Item tests\fixtures\ease-main.jb EaseGame\main.jb -Force
 dist\bin\jdh.exe new project Ease3D > $null; Copy-Item tests\fixtures\ease3d-main.jb Ease3D\main.jb -Force
 dist\bin\jdh.exe new project LightGame > $null; Copy-Item tests\fixtures\light-main.jb LightGame\main.jb -Force
-# (0.9.6b · 시범적 기능) jook 묶음: 운동량 보존 · 아령 · 하위 묶음 풀기 · L 자 넘어짐 — 빌드할 때만 켬 (내보낸 EXE 는 막지 않음)
+# (시범적 기능) jook 묶음: 운동량 보존 · 아령 · 하위 묶음 풀기 · L 자 넘어짐 — 빌드할 때만 켬 (내보낸 EXE 는 막지 않음)
 dist\bin\jdh.exe new project GrpGame > $null; Copy-Item tests\fixtures\grp-main.jb GrpGame\main.jb -Force
 $env:JDH_EXPERIMENTAL = '1'
 foreach ($g in @('BoxGame', 'JookRot', 'ColMat', 'PanelGame', 'EaseGame', 'Ease3D', 'LightGame', 'GrpGame')) { dist\bin\jdh.exe build exe $g -o "$g.exe" > $null; if ($LASTEXITCODE) { Write-Host "✖ $g EXE 를 만들지 못했습니다"; $bad++ } }
@@ -205,7 +205,7 @@ if (@($eso | Where-Object { "$_" -match ' mid .*=0' }).Count) {   # 7개를 한�
 $eso; Get-Content EaseGame-err.txt, Ease3D-err.txt -Encoding utf8
 foreach ($e in @('ease mid in slow=1 out fast=1', 'ease a end x=400', 'ease b end x=400', 'ease type 0 x=100', 'ease type 6 x=100', 'ease3d mid sin in slow=1 sin out fast=1', 'ease3d end a=4,0,-2 b=4,-2', 'ease3d ui x=50 y=60')) { if ($eso -notcontains $e) { Write-Host "✖ 없음 (moveEase): $e"; $bad++ } }
 foreach ($e in @('colmat h vx=30 l vx=80', 'colmat push vx=5', 'colmat friction rubber vx=0 plain vx=300', 'colmat tip fell=1 stay upright=1', 'colmat old y=-280 angle=0')) { if ($cmo -notcontains $e) { Write-Host "✖ 없음 (colliders 질량 · 회전): $e"; $bad++ } }
-# (0.9.3) oje.setLight("id", 세기, 색) 발광 · setObjLight 광원 · setPoint 마커 — 왼쪽 판 빨강 (발광) · 가운데 어두움 · 오른쪽 초록 (점 p 의 빛)
+# oje.setLight("id", 세기, 색) 발광 · setObjLight 광원 · setPoint 마커 — 왼쪽 판 빨강 (발광) · 가운데 어두움 · 오른쪽 초록 (점 p 의 빛)
 $lgo = Get-Content LightGame-out.txt -Encoding utf8; $lgo; Get-Content LightGame-err.txt -Encoding utf8
 foreach ($e in @('light p=1.8,0,0.6', 'light ok')) { if ($lgo -notcontains $e) { Write-Host "✖ 없음 (빛): $e"; $bad++ } }
 if (Test-Path LightGame.png) {

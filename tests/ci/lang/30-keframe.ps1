@@ -14,7 +14,7 @@ foreach ($e in @('w0', 'w1', 'w3', 's1', 'k2', 'k3')) { if ($ev -notmatch "\b$e\
 if ($ko -notcontains 'kef done') { Write-Host '✖ 없음: kef done'; $bad++ }
 if ($ko -notcontains 'vec front Z: 1') { Write-Host '✖ 없음: vec front Z: 1 (kef.vec.id.Z)'; $bad++ }
 if ($ko -notcontains 'bone follow: 18 1') { Write-Host '✖ 없음: bone follow: 18 1 (뼈 = 계층 · 코드로 부모를 돌리고 옮기면 자식이 따라옴)'; $bad++ }
-# 카메라 키프레임 (kef.setAnim("cam.default")) · yun.followObj · followOut (0.9.8)
+# 카메라 키프레임 (kef.setAnim("cam.default")) · yun.followObj · followOut
 dist\bin\jdh.exe new project KefCam > $null; Copy-Item tests\fixtures\kefcam-main.jb KefCam\main.jb -Force
 $kc = cmd /c "dist\bin\jdh.exe check KefCam 2>&1"; if ($LASTEXITCODE) { $kc; Write-Host '✖ 카메라 키프레임 시험 파일 검사 실패'; $bad++ }
 dist\bin\jdh.exe build exe KefCam -o KefCam.exe > $null
@@ -22,7 +22,7 @@ if ($LASTEXITCODE) { Write-Host '✖ KefCam EXE 를 만들지 못했습니다'; 
   $p = Start-Process .\KefCam.exe -RedirectStandardOutput kefcam-out.txt -RedirectStandardError kefcam-err.txt -PassThru; if (-not $p.WaitForExit(60000)) { $p.Kill() }
   $co = Get-Content kefcam-out.txt -Encoding utf8; $co; Get-Content kefcam-err.txt -Encoding utf8
   foreach ($w in @('kefcam ev: c0 c1', 'kefcam done')) { if ($co -notcontains $w) { Write-Host "✖ 없음: $w (카메라 키프레임 · followObj)"; $bad++ } } }
-# 모션 클리닝 (0.9.10): kef.setClearMotion · offClearMotion — 꺾이는 키가 부드러워짐 · 처음 · 끝은 그대로 · 끄면 원래대로
+# 모션 클리닝: kef.setClearMotion · offClearMotion — 꺾이는 키가 부드러워짐 · 처음 · 끝은 그대로 · 끄면 원래대로
 dist\bin\jdh.exe new project KefClean > $null; Copy-Item tests\fixtures\kefclean-main.jb KefClean\main.jb -Force
 $kl = cmd /c "dist\bin\jdh.exe check KefClean 2>&1"; if ($LASTEXITCODE) { $kl; Write-Host '✖ 모션 클리닝 시험 파일 검사 실패'; $bad++ }
 dist\bin\jdh.exe build exe KefClean -o KefClean.exe > $null

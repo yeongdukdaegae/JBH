@@ -1,6 +1,6 @@
 /* gfx/g13_dispatch.c — 명령 나눠 보내기 (ojeCall · gfxCallInner)
  * gfx.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
-/* (0.10.2) dis.setParticle([x, y], "텍스쳐 id", [가로, 세로], 중력 bit, 개수, 힘, "#색") · oje.setParticle([x, y, z], "텍스쳐 id", [가로, 세로, 깊이], …)
+/* dis.setParticle([x, y], "텍스쳐 id", [가로, 세로], 중력 bit, 개수, 힘, "#색") · oje.setParticle([x, y, z], "텍스쳐 id", [가로, 세로, 깊이], …)
  *   한 자리에서 개수만큼 사방으로 (힘 = 처음 속도 · 단위/초 · 0.5 ~ 1 배로 흩음) · 중력 1 = 아래로 떨어짐 · 수명 0.8 ~ 1.4 초 · 끝의 40 % 동안 흐려짐
  *   텍스쳐 id = mag.setasTexture 로 만든 이름 · "" = 기본 (부드러운 점) · 색 = 텍스쳐에 곱함 */
 static unsigned PTC_RNG = 0x9e3779b9u;
@@ -35,10 +35,10 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         needObj(c);
         double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
         const char *id = idArg(c, 2, env); char color[8]; colorArg(c->args.v[3], env, color);
-        static Model3 *sph; if (!sph) sph = m3_sphere(32);   /* (0.10.2) 32 칸 — 가까이서도 테두리가 둥글게 */
+        static Model3 *sph; if (!sph) sph = m3_sphere(32);   /* 32 칸 — 가까이서도 테두리가 둥글게 */
         if (IS("setPlane")) size[1] = 1;
         modelPut(id, IS("setSphere") ? sph : m3_plane(), pos, size, color, c);
-        if (IS("setSphere")) { Obj *o = obj_get(jb_in(id)); if (o && o->m3 && !o->m3->smo) o->m3->smo = 1; }   /* (0.10.2) 공은 기본으로 부드러운 음영 (면이 보이지 않게) */
+        if (IS("setSphere")) { Obj *o = obj_get(jb_in(id)); if (o && o->m3 && !o->m3->smo) o->m3->smo = 1; }   /* 공은 기본으로 부드러운 음영 (면이 보이지 않게) */
         return S_OK;
     }
     if (IS("setPanel")) {   /* 판 (양면 · 부분 1 앞 · 2 뒤) — 두 점이 마주 보는 꼭짓점인 직사각형
@@ -95,7 +95,7 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (!md) RT(c, "setMesh: %s", err);
         (void)old; modelPut(id, md, pos, size, color, c); return S_OK;
     }
-    /* (0.9.8) 부드러운 모델링 — 도형 · 회전체 · 메타볼 · 면 (runtime/src/shapes.h · ModelList 미리보기와 같은 코드) · 기본 = 부드러운 음영 (oje.setSmooth("id", -1) = 평평) */
+    /* 부드러운 모델링 — 도형 · 회전체 · 메타볼 · 면 (runtime/src/shapes.h · ModelList 미리보기와 같은 코드) · 기본 = 부드러운 음영 (oje.setSmooth("id", -1) = 평평) */
     if (IS("setShape")) {   /* oje.setShape([위치], [크기], "id", "도형", [값…], 색) */
         needObj(c);
         double pos[3], size[3], prm[4]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
@@ -135,7 +135,7 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (!md) RT(c, "setSurface: %s", err);
         Obj *o = modelPut(id, md, pos, size, color, c); o->m3->smo = 1; o->m3->base = NULL; return S_OK;
     }
-    if (IS("setFaceCurve")) {   /* (0.9.8) oje.setFaceCurve("id", 면, 높이, 이징) — 면 (1 부터 · 0 = 모든 면) 을 바깥 (음수 = 안) 으로 부풀림 · 이징 = moveEase 번호 0 ~ 6 (곡선 모양) · 겹쳐 부를 수 있음 · setSmooth 와 차례 상관없음 */
+    if (IS("setFaceCurve")) {   /* oje.setFaceCurve("id", 면, 높이, 이징) — 면 (1 부터 · 0 = 모든 면) 을 바깥 (음수 = 안) 으로 부풀림 · 이징 = moveEase 번호 0 ~ 6 (곡선 모양) · 겹쳐 부를 수 있음 · setSmooth 와 차례 상관없음 */
         Obj *o = modelOf(c, env); M3 *m = o->m3; int face = (int)numArg(c->args.v[1], env); double h = numArg(c->args.v[2], env); int ease = (int)numArg(c->args.v[3], env);
         if (ease < 0 || ease > 6) RT(c->args.v[3], "이징은 0 ~ 6 입니다 (moveEase 와 같음 · 받은 값: %d)", ease);
         if (m->grp || !m->model) RT(c, "'%s' 은(는) 모양이 없습니다 (묶음은 부분마다)", o->id);
@@ -175,20 +175,20 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (!(d > 0)) RT(c->args.v[2], "거리는 0 보다 커야 합니다"); CAM3.dist = d; CAM3.orbit = 1; camOrbitApply(); redraw(); return S_OK;
     }
     if (IS("orbitDrag")) { CAM3.drag = evn(c->args.v[0], env) != 0; if (CAM3.drag && !CAM3.orbit) { camFromEye(); CAM3.orbit = 1; } return S_OK; }
-    if (IS("setLight") && c->args.n == 3) {   /* (0.9.3) oje.setLight("id", 세기, 색) = 그 오브젝트 (모델 · 면) 자체의 발광 · 0 = 끔 */
+    if (IS("setLight") && c->args.n == 3) {   /* oje.setLight("id", 세기, 색) = 그 오브젝트 (모델 · 면) 자체의 발광 · 0 = 끔 */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o->m3 || (o->kind != OK_M3D && o->kind != OK_F3D)) RT(c, "'%s' 은(는) 3D 오브젝트가 아닙니다 (setLight 의 발광은 3D 모델 · 면만)", o->id);
         double k = numArg(c->args.v[1], env); if (!(k >= 0)) RT(c->args.v[1], "발광 세기는 0 이상입니다 (0 = 끔)");
         char cc[8]; colorArg(c->args.v[2], env, cc); double r, g, b, q[3]; hexRgb(cc, q); r = q[0]; g = q[1]; b = q[2];
         o->m3->glow = k; o->m3->glowC[0] = r / 255.0; o->m3->glowC[1] = g / 255.0; o->m3->glowC[2] = b / 255.0; redraw(); return S_OK;
     }
-    if (IS("setObjLight")) {   /* (0.9.3) oje.setObjLight("id", 세기, 색) = 그 오브젝트가 광원 (점광 · 따라 움직임 · 4 단위에서 절반 · 0 = 끔) — 면이면 그 모델 */
+    if (IS("setObjLight")) {   /* oje.setObjLight("id", 세기, 색) = 그 오브젝트가 광원 (점광 · 따라 움직임 · 4 단위에서 절반 · 0 = 끔) — 면이면 그 모델 */
         Obj *o = objOf(idArg(c, 0, env), c); if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
         if (o->kind != OK_M3D || !o->m3) RT(c, "'%s' 은(는) 3D 오브젝트가 아닙니다 (광원은 3D 모델 · setPoint 마커만)", o->id);
         double k = numArg(c->args.v[1], env); if (!(k >= 0)) RT(c->args.v[1], "빛의 세기는 0 이상입니다 (0 = 끔)");
         char cc[8]; colorArg(c->args.v[2], env, cc); double r, g, b, q[3]; hexRgb(cc, q); r = q[0]; g = q[1]; b = q[2];
         o->m3->lightK = k; o->m3->lightC[0] = r / 255.0; o->m3->lightC[1] = g / 255.0; o->m3->lightC[2] = b / 255.0; redraw(); return S_OK;
     }
-    if (IS("setPoint")) {   /* (0.9.3) oje.setPoint("id", [x, y, z]) = 보이지 않는 점 마커 (위치만 · 다시 쓰면 옮김 · follow · lookAt · setObjLight 에 씀) */
+    if (IS("setPoint")) {   /* oje.setPoint("id", [x, y, z]) = 보이지 않는 점 마커 (위치만 · 다시 쓰면 옮김 · follow · lookAt · setObjLight 에 씀) */
         const char *id = idArg(c, 0, env); double p[3]; mat13(c->args.v[1], env, p);
         if (!*id) RT(c, "오브젝트 id 가 비어 있습니다");
         if (strchr(id, '<') || strchr(id, '>')) RT(c, "id 에 < > 는 쓸 수 없습니다 (태그는 oje.tagObj 로)");
@@ -227,7 +227,7 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         return S_OK;
     }
     if (IS("setRotation")) { Obj *o = modelOf(c, env); double r[3]; mat13(c->args.v[1], env, r); t3Add(o, 1, r, 0); return S_OK; }
-    if (IS("rotateObj") && c->args.n == 4) {   /* (0.9.3) oje.rotateObj("id", "축", 각도, 이징) for ms; — 지금 각도 (도는 중이면 그 목표) 에서 그 축으로 더 돌림 · 기다리지 않음 */
+    if (IS("rotateObj") && c->args.n == 4) {   /* oje.rotateObj("id", "축", 각도, 이징) for ms; — 지금 각도 (도는 중이면 그 목표) 에서 그 축으로 더 돌림 · 기다리지 않음 */
         Obj *o = objOf(idArg(c, 0, env), c); if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
         if (o->kind != OK_M3D) RT(c, "축 · 이징으로 돌리기는 3D 모델 (면이면 그 모델) 에만 씁니다 — UI 오브젝트는 %s.rotateObj(\"id\", 각도, ms);", c->lib);
         char *ax = strArg(c->args.v[1], env); int k = strlen(ax) == 1 ? (ax[0] | 32) - 'x' : -1; free(ax);
@@ -258,14 +258,14 @@ static int OVL2D;   /* 3D 장면에서 2D 층을 쓴 적 있음 */
 static const char *sceneNm(void) { return !sceneOn ? "처음 장면" : curScene < nSceneNames && sceneNames[curScene] && *sceneNames[curScene] ? sceneNames[curScene] : "처음 장면"; }
 static void sceneKind(Node *c, int want) {
     unsigned char *f = skf(SCN); int k = *f & 12;
-    if (k == 8 && want == 4) { OVL2D = 1; return; }   /* (0.10.2 · 2D 층) 3D 장면 위의 2D 층: dis. · colliders · SeongBin 은 2D 장면처럼 (3D 위에 그림) */
+    if (k == 8 && want == 4) { OVL2D = 1; return; }   /* (2D 층) 3D 장면 위의 2D 층: dis. · colliders · SeongBin 은 2D 장면처럼 (3D 위에 그림) */
     if (k && k != want) RT(c, "Brothers Burst — 장면 '%s' 은(는) %s 장면입니다. '%s.%s' 은(는) %s 명령이라 같은 장면에서 쓸 수 없습니다 (DisPlayer 와 obJector 는 형제라 한 장면에 하나만 · 다른 장면에서 쓰세요: can.setScene · can.sendtoScene)",
         sceneNm(), k == 4 ? "2D (DisPlayer)" : "3D (obJector)", c->lib ? c->lib : "", c->name, want == 4 ? "2D" : "3D");
     if (!k) { *f |= (unsigned char)want; if (want == 8) anyOje = 1; }
 }
 ColGrade CGR[2] = {{0, 1, 1, 1, 0, 1, {1, 1, 1}, 0, 0, 0.75f}, {0, 1, 1, 1, 0, 1, {1, 1, 1}, 0, 0, 0.75f}};
 static int cgName(const char *n) { return !strcmp(n, "setBright") || !strcmp(n, "setContrast") || !strcmp(n, "setSaturation") || !strcmp(n, "setWarmth") || !strcmp(n, "setGamma") || !strcmp(n, "setTint") || !strcmp(n, "setVignette") || !strcmp(n, "resetColor"); }
-static int cgCmd(Node *c, Env *env, int k) {   /* (0.10.2) 색 보정 — dis. = 2D 판 (UI 는 그대로) · oje. = 3D 장면 */
+static int cgCmd(Node *c, Env *env, int k) {   /* 색 보정 — dis. = 2D 판 (UI 는 그대로) · oje. = 3D 장면 */
     const char *n = c->name; ColGrade *G = &CGR[k];
 #define CGV(i, lo, hi, what) ({ double v_ = evn(c->args.v[i], env); if (!(v_ >= lo && v_ <= hi)) RT(c->args.v[i], "%s 은(는) %g ~ %g 입니다 (지금 %g)", what, (double)(lo), (double)(hi), v_); (float)v_; })
     if (IS("resetColor")) { ColGrade d = {0, 1, 1, 1, 0, 1, {1, 1, 1}, 0, 0, 0.75f}; *G = d; }
@@ -285,9 +285,9 @@ static int gfxCallInner(Node *c, Env *env) {
     const char *n = c->name; int T_ = c->target;
     if (T_ == M_DIS && cgName(n)) return cgCmd(c, env, c->oje ? 1 : 0);
     if (!(IS("nudgeObj") || IS("moveObj") || IS("setModelPos") || IS("moveModel") || IS("moveEase") || IS("setObjPos") || IS("setObjScale") || IS("setRotation") || IS("rotateObj") || IS("setCamera") || IS("lookAt") || IS("setFov") || IS("setText") || IS("setTextNudge") || IS("waitF")))
-        OBJ_GEN++;   /* (0.10.1) 자리 · 각도 · 시점 · 글자만 바꾸는 명령은 목록 (그리기 · 몸 후보) 을 그대로 둠 — 새 오브젝트는 obj_set, 지우기는 bury 가 따로 올림 */
+        OBJ_GEN++;   /* 자리 · 각도 · 시점 · 글자만 바꾸는 명령은 목록 (그리기 · 몸 후보) 을 그대로 둠 — 새 오브젝트는 obj_set, 지우기는 bury 가 따로 올림 */
     {   /* 장면 종류 검사 (정해진 뒤에만 · 정하는 것은 setDisplay · setupObject) */
-        int want = T_ == M_DIS ? (c->oje ? 8 : (IS("setDisplayColor") || IS("setVsync") || IS("setFullscreen") || IS("setResol") || IS("waitF")) ? 0 : 4) :   /* (0.10.1) 화면 전체 명령 (색 · vsync · 해상도 · 프레임 기다리기) 은 오브젝트를 만들지 않아 3D 장면에서도 dis. 로 씀 */ (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA || T_ == M_OPX) ? 8 : 0;
+        int want = T_ == M_DIS ? (c->oje ? 8 : (IS("setDisplayColor") || IS("setVsync") || IS("setFullscreen") || IS("setResol") || IS("waitF")) ? 0 : 4) :   /* 화면 전체 명령 (색 · vsync · 해상도 · 프레임 기다리기) 은 오브젝트를 만들지 않아 3D 장면에서도 dis. 로 씀 */ (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA || T_ == M_OPX) ? 8 : 0;
         if (want && (*skf(SCN) & 12) && (*skf(SCN) & 12) != want) sceneKind(c, want);
     }
     if (c->oje || (T_ == M_DIS && (*skf(SCN) & 12) == 8 && (IS("setDisplayColor") || IS("setVsync") || IS("setFullscreen") || IS("setResol") || IS("waitF")))) { int r = ojeCall(c, env, n); if (r != -999) return r; }   /* 3D 장면의 dis. 화면 명령 = oje. 와 같게 */
@@ -658,7 +658,7 @@ static int gfxCallInner(Node *c, Env *env) {
     }
     if (IS("setObjAlpha")) {
         Obj *o = objOf(idArg(c, 0, env), c); double av0 = numArg(c->args.v[1], env);
-        if (c->args.v[1]->ty == TY_FLOAT && !c->args.v[1]->anyInt) av0 *= 255;   /* (0.10.2) 소수 = 0 ~ 1 (0.5 = 반투명) · 정수 = 0 ~ 255 (예전 그대로) */
+        if (c->args.v[1]->ty == TY_FLOAT && !c->args.v[1]->anyInt) av0 *= 255;   /* 소수 = 0 ~ 1 (0.5 = 반투명) · 정수 = 0 ~ 255 (예전 그대로) */
         double av = floor(av0 + 0.5); if (!isfinite(av)) av = 0;
         int a = av < 0 ? 0 : av > 255 ? 255 : (int)av; double ms = tweenMs(c, env);
         if (ms > 0) { double to[1] = {a}; return tween(o, 2, to, 1, ms, env, c); }
@@ -768,7 +768,7 @@ static int gfxCallInner(Node *c, Env *env) {
         obj_set(o);
         if (s->kind == OK_M3D && s->m3) {   /* 3D 모델: 면 (id_k) 도 새 id 로 (색 · 투명도 · 텍스쳐 그대로) */
             o->m3 = jb_alloc(sizeof(M3)); *o->m3 = *s->m3; o->m3->fids = jb_alloc(sizeof(char *) * (s->m3->nf ? s->m3->nf : 1));
-            { M3 *m = o->m3; m->svm = NULL; m->svN = 0; m->svKey = 0; m->fco = NULL; m->fcg = 0; m->slc = NULL; m->slcKey = 0; m->dvl = NULL; m->ndvl = m->cdvl = 0; m->dvf = NULL; m->dvKey = 0; m->lodCur = m->lodPrev = 0; }   /* (0.10.1) 빛 · 그림자 캐시는 따로 (같이 쓰면 한쪽이 놓을 때 다른 쪽이 놓인 것을 읽음) */
+            { M3 *m = o->m3; m->svm = NULL; m->svN = 0; m->svKey = 0; m->fco = NULL; m->fcg = 0; m->slc = NULL; m->slcKey = 0; m->dvl = NULL; m->ndvl = m->cdvl = 0; m->dvf = NULL; m->dvKey = 0; m->lodCur = m->lodPrev = 0; }   /* 빛 · 그림자 캐시는 따로 (같이 쓰면 한쪽이 놓을 때 다른 쪽이 놓인 것을 읽음) */
             for (int k = 0; k < s->m3->nf; k++) {
                 char *t = jb_fmt("%s_%d", id, k + 1); o->m3->fids[k] = jb_in(t); free(t);
                 Obj *sf = obj_get(s->m3->fids[k]); Obj *f = faceNew(o, k, sf ? sf->color : s->color, NULL);
@@ -823,7 +823,7 @@ static int gfxCallInner(Node *c, Env *env) {
         gfx_font_changed(); redraw(); free(v); return S_OK;
     }
     if (IS("setVsync")) { rd_set_vsync(evn(c->args.v[0], env) != 0); return S_OK; }
-    if (IS("setFullscreen")) { rd_set_fullscreen(evn(c->args.v[0], env) != 0); return S_OK; }   /* (0.10.1) dis · oje.setFullscreen(bit) */   /* (0.10.1) dis · oje.setVsync(bit) */
+    if (IS("setFullscreen")) { rd_set_fullscreen(evn(c->args.v[0], env) != 0); return S_OK; }   /* dis · oje.setFullscreen(bit) */   /* dis · oje.setVsync(bit) */
     if (IS("setDisplayColor")) {
         char *h = strArg(c->args.v[0], env);
         if (!jb_hex_ok(h)) RT(c, "색은 헥스코드여야 합니다 (예: \"#1e90ff\") — 받은 값: \"%s\"", h);

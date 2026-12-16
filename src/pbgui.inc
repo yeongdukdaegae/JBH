@@ -1,4 +1,4 @@
-/* src/pbgui.inc — PortBreaker.exe 창 (0.10.2 · 콘솔 창 대신 JawBreaker Dev. 와 같은 어두운 창)
+/* src/pbgui.inc — PortBreaker.exe 창 (콘솔 창 대신 JawBreaker Dev. 와 같은 어두운 창)
  *   jdh.c 의 PB_STANDALONE (Windows) 에서만 포함 · 명령은 jdh port 와 같은 함수 (cmdPortCheck · cmdPortOpen …) 를 뒤 스레드에서 돌리고,
  *   그 함수들이 찍는 글 (stdout · stderr) 을 파이프로 받아 아래 기록 칸에 붙임
  *   인자를 주면 (PortBreaker 25565 open …) 예전처럼 명령줄 — 부른 콘솔에 붙어서 글을 찍음 */

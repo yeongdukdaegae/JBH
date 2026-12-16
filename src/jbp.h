@@ -181,8 +181,8 @@ static uint8_t *jbpEnd(JbpOut *o, size_t *len) {
 }
 
 /* ---------- plugin.json (작은 읽기: 맨 바깥 { } 의 "키": "글" / 숫자) ---------- */
-typedef struct { char id[64], name[128], version[32], author[128], desc[512], dll[256], icon[256], parent[64], jdhMin[24], jdhMax[24], so[256], dylib[256]; int api; } JbpInfo;   /* so = 리눅스 Dev. 가 불러올 .so · dylib = 맥 (0.10.1 · 없으면 dll 의 .dll → .so · .dylib) — 한 묶음에 OS 마다 하나씩 */
-/* JbpInfo: parent = 부모 플러그인 id (위계 · 0.9.3 · 없으면 "") · jdhMin · jdhMax = 지원하는 Dev. 판 (0.9.5a · 없으면 제한 없음) */
+typedef struct { char id[64], name[128], version[32], author[128], desc[512], dll[256], icon[256], parent[64], jdhMin[24], jdhMax[24], so[256], dylib[256]; int api; } JbpInfo;   /* so = 리눅스 Dev. 가 불러올 .so · dylib = 맥 (없으면 dll 의 .dll → .so · .dylib) — 한 묶음에 OS 마다 하나씩 */
+/* JbpInfo: parent = 부모 플러그인 id (위계 · 0.9.3 · 없으면 "") · jdhMin · jdhMax = 지원하는 Dev. 판 (없으면 제한 없음) */
 static const char *jbpKey(const char *js, const char *key) {   /* "key" 다음 : 뒤 첫 글자 */
     size_t L = strlen(key);
     for (const char *q = js; (q = strchr(q, '"'));) {
@@ -205,7 +205,7 @@ static int jbpStr(const char *js, const char *key, char *out, int n) {
     }
     out[k] = 0; return 1;
 }
-/* 판 번호 비교 (0.9.5a): "0.9.5" · "0.10" · "0.9.5a" — 수는 수끼리 · 끝 글자 (a · b …) 는 없는 것보다 뒤
+/* 판 번호 비교: "0.9.5" · "0.10" · "0.9.5a" — 수는 수끼리 · 끝 글자 (a · b …) 는 없는 것보다 뒤
  *   prefix = 1 이면 b 에 적힌 자리까지만 견줌 (최대 "0.10" = 0.10.x 모두 · "0.9.5" = 0.9.5a · 0.9.5b 도) */
 static int jbpVerOkStr(const char *v) { int dig = 0; if (!v[0]) return 1; for (const char *q = v; *q; q++) { if (*q >= '0' && *q <= '9') dig = 1; else if (*q == '.') { if (!dig) return 0; dig = 0; } else if (*q >= 'a' && *q <= 'z' && !q[1] && dig) ; else return 0; } return dig || (v[0] && v[strlen(v) - 1] >= 'a'); }
 static int jbpVerCmp(const char *a, const char *b, int prefix) {

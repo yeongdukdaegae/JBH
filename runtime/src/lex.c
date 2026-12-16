@@ -7,7 +7,7 @@
 #include <ctype.h>
 
 static const char *KW[] = {"Use","use","Lib","call","var","public","if","else","loop","while","run","func","true","false","as","obj","cam","spk","to","for",NULL};
-static const char *TY[] = {"int","float","double","string","bit","matrix","list","compound","data",NULL};   /* (0.10.1) double = float 와 같음 (읽을 때 float 로 바꿈) */
+static const char *TY[] = {"int","float","double","string","bit","matrix","list","compound","data",NULL};   /* double = float 와 같음 (읽을 때 float 로 바꿈) */
 
 static int inset(const char **set, const char *s, size_t n) {
     for (int i = 0; set[i]; i++) if (strlen(set[i]) == n && !memcmp(set[i], s, n)) return 1;
@@ -86,7 +86,7 @@ Tok *jb_lex(const char *src, const char *file, int *count) {
         if (idstart(c)) {
             size_t j = i; while (j < len && idchar((unsigned char)src[j])) j++;
             const char *w = jb_intern(src + i, j - i);
-            if (inset(TY, src + i, j - i) && !(j - i == 4 && !memcmp(src + i, "data", 4))) {   /* (0.10.1) 형식 낱말 (int · float · double … · 나중에 더할 것도) 은 이름 자리에서는 그냥 이름
+            if (inset(TY, src + i, j - i) && !(j - i == 4 && !memcmp(src + i, "data", 4))) {   /* 형식 낱말 (int · float · double … · 나중에 더할 것도) 은 이름 자리에서는 그냥 이름
                  — 바로 뒤가 ( (함수 이름 · 부르기) · 바로 앞이 call (변수 이름) 이면 여기서 이름 · 식 · 문장 머리는 parse.c typeName · 새 형식 낱말이 예전 코드의 함수 · 변수 이름을 깨지 않게 (data 는 data.이름 문법이 있어 빼냄) */
                 size_t k = j; while (k < len && (src[k] == ' ' || src[k] == '\t')) k++;
                 int asName = (k < len && src[k] == '(') || (n > 0 && t[n - 1].t == T_KW && !strcmp(t[n - 1].v, "call"));
@@ -119,7 +119,7 @@ Tok *jb_lex(const char *src, const char *file, int *count) {
             size_t e; char *lk = lexLink(src, i, len, file, line, &e);
             if (lk) { PUSH(T_STR, lk, line); snprintf(t[n-1].raw, sizeof t[n-1].raw, "link"); i = e; continue; }
         }
-        static const char *TWO[] = {"==","!=","<=",">=","&&","||","+=","-=","*=","/=",NULL};   /* += -= *= /= = 복합 대입 (0.10.0b) */
+        static const char *TWO[] = {"==","!=","<=",">=","&&","||","+=","-=","*=","/=",NULL};   /* += -= *= /= = 복합 대입 */
         int two = 0;
         for (int q = 0; TWO[q]; q++) if (src[i] == TWO[q][0] && src[i+1] == TWO[q][1]) { PUSH(T_OP, jb_intern(TWO[q], 2), line); i += 2; two = 1; break; }
         if (two) continue;

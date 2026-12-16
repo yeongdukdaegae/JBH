@@ -294,8 +294,8 @@ RECENT REVISION HISTORY:
 // to LDR, assuming gamma 2.2 and an arbitrary scale factor defaulting to 1;
 // both of these constants can be reconfigured through this interface:
 //
-//     stbi_hdr_to_ldr_gamma(2.2f);
-//     stbi_hdr_to_ldr_scale(1.0f);
+//     stbi_hdr_to_ldr_gamma;
+//     stbi_hdr_to_ldr_scale;
 //
 // (note, do not use _inverse_ constants; stbi_image will invert them
 // appropriately).
@@ -309,8 +309,8 @@ RECENT REVISION HISTORY:
 // be promoted to floating point values, run through the inverse of
 // constants corresponding to the above:
 //
-//     stbi_ldr_to_hdr_scale(1.0f);
-//     stbi_ldr_to_hdr_gamma(2.2f);
+//     stbi_ldr_to_hdr_scale;
+//     stbi_ldr_to_hdr_gamma;
 //
 // Finally, given a filename (or an open file or memory block--see header
 // file for details) containing image data, you can query for the "most

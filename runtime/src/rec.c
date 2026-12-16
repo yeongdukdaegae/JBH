@@ -1,4 +1,4 @@
-/* rec.c — (0.10.2) Recorder (Emulator 하위 플러그인) 의 녹화: 숨긴 창에 그린 프레임을 영상 파일로
+/* rec.c — Recorder (Emulator 하위 플러그인) 의 녹화: 숨긴 창에 그린 프레임을 영상 파일로
  *   jdh run <프로젝트> --hide --mute --size WxH --record out.mp4 [--rec-fps 60] [--rec-kbps 8000] [--rec-macro 키.txt]
  *                      [--rec-stop 파일] [--rec-status 파일] [--rec-max ms]
  *   - 게임 시계는 걸음 시계 (빨리 감기와 같은 길 · 실제 시간을 기다리지 않음) — 프레임 시각 (1000 / fps ms 마다) 에 정확히 멈춰 그리고 읽음

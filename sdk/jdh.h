@@ -64,14 +64,14 @@ JDH__IMPORT(error) void jdh_error(const char *text);   /* 오류로 실행을 �
  *   JB 가 부른 명령 · 값 · 함수 안에서만 (같은 스레드) · 그 JB 함수 안에서는 기다리는 명령 (wait · sendto …) 을 못 씀 (값 함수와 같음)
  *     double v = jdh_call_num("util.score", "[3, 4]");    char s[64]; jdh_call("util.name", "[]", s, sizeof s);  → s = "\"lee\"" (JSON) */
 JDH__IMPORT(call) int jdh_call(const char *fn, const char *args_json, char *out, int n);
-/* 보이는 글의 언어 (0.9.5) — 라이브러리 폴더의 lang/<언어>.json (ko · en · ja · zh-CN · zh-TW · {"키": "글", …}) 을 jdh lib build 가 .jbx 에 넣음
+/* 보이는 글의 언어 — 라이브러리 폴더의 lang/<언어>.json (ko · en · ja · zh-CN · zh-TW · {"키": "글", …}) 을 jdh lib build 가 .jbx 에 넣음
  *   jdh_lang: 지금 언어 코드를 out 에 ("ko" · "en" · "ja" · "zh-CN" · "zh-TW" — Dev. 의 언어 · EXE 는 Windows 언어 · 웹은 브라우저 언어) · 돌려주는 것은 길이
  *   jdh_tr: 키의 글을 out 에 (지금 언어 → en → ko → 키 그대로) · 돌려주는 것은 전체 길이 (n 을 넘으면 잘림 · 끝 0)
  *     jdh_log(jdh_t("LOADED"));    →  lang/ko.json {"LOADED": "불러왔습니다"} · lang/en.json {"LOADED": "Loaded"} */
 JDH__IMPORT(lang) int jdh_lang(char *out, int n);
 JDH__IMPORT(tr) int jdh_tr(const char *key, char *out, int n);
 
-/* (0.10.2) JawHelper — C 파일을 .jb 처럼 실행 (흐름) · 다른 파일 실행 · 변수 집 (JawHelper.h 를 include 해도 같음)
+/* JawHelper — C 파일을 .jb 처럼 실행 (흐름) · 다른 파일 실행 · 변수 집 (JawHelper.h 를 include 해도 같음)
  *   JAW_MAIN { … }            jaw.setup("x.c") · jaw.sendto("x.c") · setUpJaw("x.c") · 시작 파일 (project.jbs main = x.c) 로 실행될 때 여기부터
  *   setUpJaw("파일");         그 파일 (.jb · .py · .c · .cpp · 프로젝트 맨 위 기준) 을 같이 실행 — jaw.setup 과 같음
  *   sendJaw("파일");          그 파일로 넘어감 — 이 흐름 (JAW_MAIN) 은 여기서 끝 (돌아오지 않음 · jaw.sendto 와 같음)
@@ -169,7 +169,7 @@ JDH__IMPORT(ws_close) void jdh_ws_close(int id);          /* 닫고 잊음 (닫�
  *   HTTP: 요청 하나 = 번호 하나. jdh_req_respond 로 답하면 그 번호는 끝 (30초 안에 답하지 않으면 엔진이 503 으로 답함 · 연결은 요청마다 닫힘).
  *   WebSocket: jdh_srv_ws 가 준 번호는 jdh_ws_state · send · peek · recv · close 로 씁니다 (클라이언트로 연 것과 같음).
  *   한도: 서버 8개 · 받은 접속 (요청 + WebSocket) 동시에 192개 (WebSocket 은 그중 128개까지) · 요청 머리 64KB · 본문 16MB (Content-Length 가 있는 것만 · chunked 는 411).
- *   보호 (0.8.8): 머리 + 본문은 30초 안에 다 와야 함 (아니면 408) · 받는 중인 접속은 224개까지 (넘으면 바로 끊음) · 받는 중 · 답을 기다리는 본문은 모두 합쳐 256MB 까지 (넘으면 503)
+ *   보호: 머리 + 본문은 30초 안에 다 와야 함 (아니면 408) · 받는 중인 접속은 224개까지 (넘으면 바로 끊음) · 받는 중 · 답을 기다리는 본문은 모두 합쳐 256MB 까지 (넘으면 503)
  *   · 요청 줄 · 머리를 엄격히 읽음 (CRLF 만 · 이름에 빈칸 없음 · Content-Length 는 숫자만 — 틀리면 400 · 긴 경로 414) · jdh_req_respond 의 머리 중 제어 문자 (CR 등) 가 든 줄은 버림
  *   · 서버 WebSocket 은 jdh_ws_send 가 큐에 넣기만 하고 (16MB 를 넘으면 0) 따로 보냄 — 받지 않는 클라이언트가 게임을 멈추지 못함 · 60초 조용하면 ping, 다시 60초면 닫음
  *   · 가리지 않은 틀 · 없는 opcode · 125 바이트를 넘는 제어 틀은 연결을 닫음. */
@@ -239,7 +239,7 @@ typedef const double *jb_floats;
 typedef const char *const *jb_strs;
 typedef const double *jb_matrix;
 typedef const char *jb_json;
-/* (0.10.2) 공유 버퍼: JB 의 jaw.share(바이트 수) 로 만든 data — 복사 없이 같은 메모리 (p = 시작 · n = 바이트 수)
+/* 공유 버퍼: JB 의 jaw.share(바이트 수) 로 만든 data — 복사 없이 같은 메모리 (p = 시작 · n = 바이트 수)
  *   p 는 프로그램이 끝날 때까지 같은 자리라 저장해 두고 다음 호출에서 써도 됨 · 크기는 안 바뀜 */
 typedef struct { void *p; int n; } jb_buf;
 static inline jb_buf jawHouse(int bytes) { jb_buf b; b.p = jdh_jaw_house(bytes, &b.n); return b; }

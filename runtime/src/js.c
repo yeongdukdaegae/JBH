@@ -1,4 +1,4 @@
-/* JS 하위 언어 (0.10.2) — QuickJS (runtime/vendor/quickjs) 를 실행기 안에서
+/* JS 하위 언어 — QuickJS (runtime/vendor/quickjs) 를 실행기 안에서
  *   Use js "lib/x.js" call al;   → al.함수(…) 로 그 파일의 함수 (맨 위 function · export function) 를 부름 (값은 JSON · 파이썬과 같은 꼬리표)
  *   jaw.setup("x.js") · sendto · setUpJaw · sendJaw · 시작 파일 = 흐름 (파일 맨 위부터 · 흐름마다 제 JS 런타임)
  *   JawHelper: import { setUpJaw, sendJaw, jawWait, jawVar, jawHouse, jaw } from "JawHelper";  (· require("JawHelper") · 전역 JawHelper)

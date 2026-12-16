@@ -23,7 +23,7 @@ typedef struct Voice {
     double fi, fo;                      /* 페이드 (장치 프레임) */
     double brkAt, brkLen, brkFrom;      /* break 의 페이드 아웃 */
     int stopped; int pending; double off; struct Voice *next; struct Spk *k; int gen;
-    drmp3 *dec; short *sb; long sbase, sn; short prev[2];   /* (0.10.1) 긴 mp3: 소리마다 풀면서 재생 (4096 프레임씩) · prev = 바로 앞 프레임 (보간) */
+    drmp3 *dec; short *sb; long sbase, sn; short prev[2];   /* 긴 mp3: 소리마다 풀면서 재생 (4096 프레임씩) · prev = 바로 앞 프레임 (보간) */
 } Voice;
 struct Spk { const char *id; double v, vTarget, vRate; int fin, fout; double space, pan; int gen; Voice *voices; };
 static SDL_AudioDeviceID dev; static int auOk, auTried;
@@ -38,7 +38,7 @@ static void decodeOne(Buf *b) {
     if (d) {
         if (!strcmp(e, "wav")) { unsigned int c, r; drwav_uint64 n; pcm = drwav_open_memory_and_read_pcm_frames_s16(d, len, &c, &r, &n, NULL); ch = (int)c; rate = (int)r; frames = (long)n; }
         else if (!strcmp(e, "mp3")) {
-            drmp3 m; int st = 0;   /* (0.10.1) 20 초 넘는 mp3 는 미리 다 풀지 않고 재생하며 풂 (6 분 음악: 약 64 MB → 수십 KB) */
+            drmp3 m; int st = 0;   /* 20 초 넘는 mp3 는 미리 다 풀지 않고 재생하며 풂 (6 분 음악: 약 64 MB → 수십 KB) */
             if (drmp3_init_memory(&m, d, len, NULL)) { drmp3_uint64 nf = drmp3_get_pcm_frame_count(&m); if (m.sampleRate > 0 && nf > 20ull * m.sampleRate) { st = 1; ch = (int)m.channels; rate = (int)m.sampleRate; frames = (long)nf; } drmp3_uninit(&m); }
             if (st) { SDL_LockMutex(mx); b->stream = 1; b->src = d; b->slen = len; b->pcm = NULL; b->frames = frames; b->ch = ch > 2 ? 2 : ch; b->rate = rate; b->state = 1; SDL_UnlockMutex(mx); return; }
             drmp3_config cf; drmp3_uint64 n; pcm = drmp3_open_memory_and_read_pcm_frames_s16(d, len, &cf, &n, NULL); ch = (int)cf.channels; rate = (int)cf.sampleRate; frames = (long)n; }
@@ -96,7 +96,7 @@ static void sFetch(Voice *v, Buf *b, long i, short o[2]) {   /* 긴 mp3 의 프�
     long j = (i - v->sbase) * b->ch; o[0] = v->sb[j]; o[1] = b->ch > 1 ? v->sb[j + 1] : v->sb[j];
 }
 static void voiceFree(Voice *v) { if (v->dec) { drmp3_uninit(v->dec); free(v->dec); } free(v->sb); free(v); }
-static float masterG = 1;   /* (0.10.0) JB_MASTER_VOL */
+static float masterG = 1;   /* JB_MASTER_VOL */
 static void mix(void *u, Uint8 *stream, int bytes) {
     (void)u;
     float *out = (float *)stream; int n = bytes / (int)(sizeof(float) * 2);
@@ -152,7 +152,7 @@ static void mix(void *u, Uint8 *stream, int bytes) {
 }
 void au_init(void) {
     if (auTried) return; auTried = 1;
-    { const char *mv = getenv("JB_MASTER_VOL"); if (mv && *mv) { int v = atoi(mv); masterG = (v < 0 ? 0 : v > 100 ? 100 : v) / 100.0f; } }   /* (0.10.0) Dev. 설정 「프로젝트 볼륨」 (Dev. 에서 띄운 게임만) */
+    { const char *mv = getenv("JB_MASTER_VOL"); if (mv && *mv) { int v = atoi(mv); masterG = (v < 0 ? 0 : v > 100 ? 100 : v) / 100.0f; } }   /* Dev. 설정 「프로젝트 볼륨」 (Dev. 에서 띄운 게임만) */
     mx = SDL_CreateMutex(); decC = SDL_CreateCond();
     if (RT_OPT.mute) return;
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) { fprintf(stderr, "⚠ 소리를 낼 수 없습니다: %s\n", SDL_GetError()); return; }
