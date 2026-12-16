@@ -49,9 +49,10 @@ static C3 mul(C3 a, double k) { C3 c = {(float)(a.r * k), (float)(a.g * k), (flo
 static float *IMG;   /* N × N × 4 */
 static int WRAPX = 1, WRAPY = 1;
 static void put(int x, int y, C3 c, double a) {
-    if (WRAPX) x = ((x % N) + N) % N; else if (x < 0 || x >= N) return;
-    if (WRAPY) y = ((y % N) + N) % N; else if (y < 0 || y >= N) return;
-    if (a <= 0) return; if (a > 1) a = 1; float *p = IMG + ((size_t)y * N + x) * 4;
+    if (a <= 0) return;   /* (0.10.2) 먼저 거름 · 범위 안이면 나머지 연산 없음 (결과 같음) */
+    if ((unsigned)x >= (unsigned)N) { if (WRAPX) x = ((x % N) + N) % N; else return; }
+    if ((unsigned)y >= (unsigned)N) { if (WRAPY) y = ((y % N) + N) % N; else return; }
+    if (a > 1) a = 1; float *p = IMG + ((size_t)y * N + x) * 4;
     p[0] += (float)((c.r - p[0]) * a); p[1] += (float)((c.g - p[1]) * a); p[2] += (float)((c.b - p[2]) * a); p[3] = (float)(p[3] + (1 - p[3]) * a);
 }
 static void fill(const float *n, C3 a, C3 b) { for (int i = 0; i < N * N; i++) { C3 c = mix(a, b, n[i]); IMG[i * 4] = c.r; IMG[i * 4 + 1] = c.g; IMG[i * 4 + 2] = c.b; IMG[i * 4 + 3] = 1; } }
