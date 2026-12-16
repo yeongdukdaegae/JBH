@@ -46,6 +46,9 @@
 - 示例 damascus：大马士革钢刀 — 在波纹图案上叠加反射率 0.5 的钢反射 · 平整刀面映出相机后方的灯箱亮带 (GL) · 给金属贴图时反射叠在图案之上 (默认绘制 · GL · HTML)
 - 示例 mirror：暗室里镜面金属板 (反射率 1) 映出屋里的物品和灯泡 · 方向键 · W S 移动灯泡 · Q E 转动板子 (GL) · 水示例 (fluwery) 改用 GL 绘制
 - Lite: SteamFunk 2D 区域风 (setWind 6 个参数) · 语言修正 ([a and b] · 值中的 not · 浮点位置的整数除法 · returnVal();) 也加入 Lite
+- Mac：jdh build exe --target mac（也可 mac-arm64 · mac-x64）— 生成压缩的 .app（arm64 + x64 合一 · 含 SDL2 · ad-hoc 签名 · 任何系统上都能生成 · 首次打开请右键 → 打开）
+- Mac 版 JDH：jdh · 运行器 · JawBreaker Dev. 应用（.dmg · tar.gz）— Mac 版 Dev. 在 Mac 窗口中显示网页版 Dev.，可打开和保存真实文件夹并导出 EXE · Mac 上 ctrl = Control 或 Command
+- Linux 版 Dev.：直接在 Wayland 上运行（无需 XWayland · 按键重复 · 输入法 · 剪贴板 · 无窗口装饰时自绘窗口按钮）· JBDEV_X11=1 则用 X11
 改进
 - 编译器 (第 3 阶段): 文件变量 · public 变量 (数字) 直接在 C 中读写 · 列表[序号] · 矩阵[行, 列] 的数字项直接在 C 中读写 (不是数字或越界时只把那条语句交给解释器重做 → 结果 · 错误相同) · 含 goTo 的函数体也转成 C · 每条语句的闸门检查更轻 — 循环测试中列表快 3.7 倍 · 文件变量快 3.5 倍
 - 字符串更快: 字符串 + 字符串 · 字符串 == / != 比较不再复制 · 整数转为字符串不用 printf · strLen 每次数 8 个字节 (比较循环约 1.4 倍 · 结果相同)

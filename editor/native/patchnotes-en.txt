@@ -46,6 +46,9 @@ Added
 - Example damascus: a Damascus steel knife — steel reflection at reflectivity 0.5 over a wavy pattern image · the flat blade reflects a softbox behind the camera as a bright band (GL) · textured metal now mixes its reflection over the texture (default drawing · GL · HTML)
 - Example mirror: a mirror-polished metal plate (reflectivity 1) in a dark room reflects the objects and the bulb · arrow keys · W S move the bulb · Q E turn the plate (GL) · the fluwery example now draws with GL
 - Lite: SteamFunk 2D region wind (setWind with 6 args) · the language fixes ([a and b] · not in values · integer division in float places · returnVal();)
+- Mac: jdh build exe --target mac (also mac-arm64 · mac-x64) — a zipped .app (arm64 + x64 in one · SDL2 included · ad-hoc signed · built from any OS · first launch: right-click → Open)
+- JDH for Mac: jdh · runner · JawBreaker Dev. app (.dmg · tar.gz) — the Mac Dev. shows the web Dev. in a Mac window, opens and saves real folders and exports EXEs · on Mac, ctrl = Control or Command
+- Linux Dev.: runs natively on Wayland (no XWayland · key repeat · IME input · clipboard · own window buttons where the compositor draws no decorations) · JBDEV_X11=1 forces X11
 Improved
 - Compiler (stage 3): file and public number variables are read and written directly in C · numeric list[i] and matrix[r, c] items are read and written directly in C (a non-number or out-of-range item re-runs just that statement in the interpreter → same results and errors) · bodies with goTo are compiled too · lighter per-statement gate — loop tests: lists 3.7× and file variables 3.5× faster
 - Faster strings: text + text and text == / != compare without copies · integers turned into text without printf · strLen counts 8 bytes at a time (compare loop about 1.4× · same results)

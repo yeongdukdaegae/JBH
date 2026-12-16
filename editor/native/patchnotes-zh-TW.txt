@@ -46,6 +46,9 @@
 - 範例 damascus：大馬士革鋼刀 — 在波紋圖案上疊加反射率 0.5 的鋼反射 · 平整刀面映出相機後方的燈箱亮帶 (GL) · 給金屬貼圖時反射疊在圖案之上 (預設繪製 · GL · HTML)
 - 範例 mirror：暗室裡鏡面金屬板 (反射率 1) 映出屋裡的物品和燈泡 · 方向鍵 · W S 移動燈泡 · Q E 轉動板子 (GL) · 水範例 (fluwery) 改用 GL 繪製
 - Lite: SteamFunk 2D 區域風 (setWind 6 個參數) · 語言修正 ([a and b] · 值中的 not · 浮點位置的整數除法 · returnVal();) 也加入 Lite
+- Mac：jdh build exe --target mac（也可 mac-arm64 · mac-x64）— 產生壓縮的 .app（arm64 + x64 合一 · 含 SDL2 · ad-hoc 簽章 · 任何系統上都能產生 · 首次開啟請按右鍵 → 打開）
+- Mac 版 JDH：jdh · 執行器 · JawBreaker Dev. 應用程式（.dmg · tar.gz）— Mac 版 Dev. 在 Mac 視窗中顯示網頁版 Dev.，可開啟與儲存真實資料夾並匯出 EXE · Mac 上 ctrl = Control 或 Command
+- Linux 版 Dev.：直接在 Wayland 上執行（不需 XWayland · 按鍵重複 · 輸入法 · 剪貼簿 · 無視窗裝飾時自繪視窗按鈕）· JBDEV_X11=1 則用 X11
 改進
 - 編譯器 (第 3 階段): 檔案變數 · public 變數 (數字) 直接在 C 中讀寫 · 清單[序號] · 矩陣[列, 行] 的數字項直接在 C 中讀寫 (不是數字或超出範圍時只把那條敘述交給直譯器重做 → 結果 · 錯誤相同) · 含 goTo 的函式本體也轉成 C · 每條敘述的閘門檢查更輕 — 迴圈測試中清單快 3.7 倍 · 檔案變數快 3.5 倍
 - 字串更快: 字串 + 字串 · 字串 == / != 比較不再複製 · 整數轉為字串不用 printf · strLen 每次數 8 個位元組 (比較迴圈約 1.4 倍 · 結果相同)
