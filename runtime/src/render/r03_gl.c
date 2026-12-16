@@ -6,7 +6,7 @@
 /* (0.10.1) 붙박이 지형 (Sodium 식): 조각 꼭짓점을 세계 자리로 GPU 버퍼에 한 번 올리고 (LOD · 데이터 · 빛이 바뀔 때만 다시) 매 프레임은 카메라 · 안개만 넘김
  *   CPU 가 매 프레임 지형 삼각형을 투영 · 정렬 · 올리던 것을 없앰 · 동굴 입구 칸 · 빛 오브젝트 · optix 빛 · 반투명 지형은 원래 길 · JDH_NORETAIN=1 이면 끔 */
 typedef struct { float x, y, z; Uint8 l[4]; float u, v; Uint8 g[4]; } RV;
-typedef struct { unsigned buf; int n; SDL_Texture *t; float col[4], gn; int md, cut, smo, mir; float M[9], S[3], P[3], gl[3], sky, uv[4], df, zk; int io, ni; float im[3]; float mt[4]; void *td; float tdb; } RItem;   /* mt = 금속 (색 rgb · 반사율 · 0 = 금속 아님) — 거울 그림의 금속을 GPU 로 (0.10.2) */   /* md 1 = 붙박이 모델 (모델 공간 꼭짓점 · M 회전 · S 크기 · P 자리 · 빛은 셰이더) */
+typedef struct { unsigned buf; int n; SDL_Texture *t; float col[4], gn; int md, cut, smo, mir; float M[9], S[3], P[3], gl[3], sky, uv[4], df, zk; int io, ni; float im[3]; float mt[4]; void *td; float tdb; unsigned char sho; } RItem;   /* mt = 금속 (색 rgb · 반사율 · 0 = 금속 아님) — 거울 그림의 금속을 GPU 로 (0.10.2) */   /* md 1 = 붙박이 모델 (모델 공간 꼭짓점 · M 회전 · S 크기 · P 자리 · 빛은 셰이더) */
 /* (0.10.2 · 「가까운 땅 직접 칠하기」) 지형마다: 겹 그림 (원래 해상도 · 밉맵 · 되풀이) + 겹 몫 그림 2 장 (꼭짓점마다 8 겹) — 가까운 땅은 셰이더가
  *   (원래 겹 그림 ÷ 구운 해상도로 흐린 겹 그림) 을 구운 그림에 곱함 → 구운 그림의 칠 · 절벽 · 풀색은 그대로 두고 잃었던 잔결만 되살림 · JDH_NOTERDET=1 = 끔 */
 typedef struct TDet { int nx, nz, id; const unsigned char *lpx[8]; unsigned lt[8], wt[2]; int *cv, ncv; float P[40]; unsigned char *wb[2]; long used; } TDet;
@@ -719,11 +719,42 @@ static void shTexDepth(GLuint t, int w, int h) {
     G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, 0x884C, GL_NONE);
     G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
+/* (0.10.2) 흘려 그리는 삼각형 (붙박이로 못 올린 물체 · 부드러운 몸 · 액체 등) 을 그림자 지도에 — 불투명만 (유리 · 섞기 · 잘라내는 잎 · 반투명 빼고) · JDH_NOSHSTREAM=1 끔
+   화면 자리 (x, y, cz) 를 본 카메라로 세계 자리로 되돌려 빛 카메라로 그림 */
+static void shDropOnly(void) { int k = 0; for (int i = 0; i < nRIT; i++) if (!RIT[i].sho) { if (k != i) RIT[k] = RIT[i]; k++; } nRIT = k; }
+static GLuint shSP, shSB; static GLint shSpE, shSpR, shSpU, shSpF, shSpP; static float *shSV; static int shSVc;
+static void shStream(const double *E, const double *R, const double *U, const double *F, double f, double W, double H) {
+    static int off = -1; if (off < 0) off = getenv("JDH_NOSHSTREAM") != NULL; if (off || nT3B <= 0) return;
+    if (!shSP) { static int bad; if (bad) return;
+        static const char *VS = "#version 120\nattribute vec3 aP; uniform vec3 uE, uR, uU, uF; uniform vec4 uPj; void main() { vec3 d = aP - uE; float z = dot(d, uF); gl_Position = vec4(dot(d, uR) * uPj.x, dot(d, uU) * uPj.y, z * uPj.z + uPj.w, z); }\n";
+        static const char *FS = "#version 120\nvoid main() { gl_FragColor = vec4(1.0); }\n";
+        shSP = rtProg(VS, FS, 0); if (!shSP) { bad = 1; return; }
+        shSpE = G.GetUniformLocation(shSP, "uE"); shSpR = G.GetUniformLocation(shSP, "uR"); shSpU = G.GetUniformLocation(shSP, "uU"); shSpF = G.GetUniformLocation(shSP, "uF"); shSpP = G.GetUniformLocation(shSP, "uPj");
+        G.GenBuffers(1, &shSB); }
+    int n = 0;
+    for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[T3O[i]];
+        if (T->rt || T->fr == 2 || T->bl || T->df || T->v[0].color.a < 250 || T->v[1].color.a < 250 || T->v[2].color.a < 250) continue;
+        if (shSVc < (n + 1) * 9) { shSVc = (n + 1) * 9 + 9 * 4096; shSV = jb_realloc(shSV, sizeof(float) * shSVc); }
+        float *o = shSV + n * 9; n++;
+        for (int k = 0; k < 3; k++) { double cz = T->cz[k], cx = (T->v[k].position.x - W / 2) * cz / f, cy = (H / 2 - T->v[k].position.y) * cz / f;
+            for (int q = 0; q < 3; q++) o[k * 3 + q] = (float)(E[q] + cx * R[q] + cy * U[q] + cz * F[q]); } }
+    if (!n) return;
+    GLint prog, ab; G.GetIntegerv(GL_CURRENT_PROGRAM, &prog); G.GetIntegerv(GL_ARRAY_BUFFER_BINDING, &ab); GLboolean cf = G.IsEnabled(GL_CULL_FACE);
+    G.UseProgram(shSP);
+    G.Uniform3f(shSpE, (float)shE[0], (float)shE[1], (float)shE[2]); G.Uniform3f(shSpR, (float)shR[0], (float)shR[1], (float)shR[2]);
+    G.Uniform3f(shSpU, (float)shU[0], (float)shU[1], (float)shU[2]); G.Uniform3f(shSpF, (float)shF[0], (float)shF[1], (float)shF[2]);
+    G.Uniform4f(shSpP, (float)(2 * shFl / shS), (float)(2 * shFl / shS), (float)((shFr + shN) / (shFr - shN)), (float)(-2 * shFr * shN / (shFr - shN)));
+    if (cf) G.Disable(GL_CULL_FACE); G.Enable(GL_DEPTH_TEST); G.DepthFunc(GL_LEQUAL); G.DepthMask(GL_TRUE);
+    G.BindBuffer(GL_ARRAY_BUFFER, shSB); G.BufferData(GL_ARRAY_BUFFER, sizeof(float) * 9 * n, shSV, GL_STREAM_DRAW);
+    G.EnableVertexAttribArray(1); G.VertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 12, (void *)0);
+    G.DrawArrays(GL_TRIANGLES, 0, n * 3);
+    G.BindBuffer(GL_ARRAY_BUFFER, (GLuint)ab); G.UseProgram((GLuint)prog); if (cf) G.Enable(GL_CULL_FACE);
+}
 /* 붙박이 목록을 빛 카메라로 한 번 더 그림 (glDrawRet 은 목록을 비우므로 개수를 되돌림) */
 static void shMap(int w, int h) {
     shOn = 0;
-    if (!OPX_SHADOW || MIRP || !nRIT) return;
-    { static int off = -1; if (off < 0) off = getenv("JDH_NOSHADOW") != NULL; if (off) return; }
+    if (!OPX_SHADOW || MIRP || !nRIT) { shDropOnly(); return; }
+    { static int off = -1; if (off < 0) off = getenv("JDH_NOSHADOW") != NULL; if (off) { shDropOnly(); return; } }
     double L[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return; for (int q = 0; q < 3; q++) L[q] /= ll;
     if (!shInit()) return;
     { const char *e = getenv("JDH_SHS"); int S = e ? atoi(e) : 2048; if (S < 256) S = 256; if (S > 8192) S = 8192;
@@ -745,6 +776,8 @@ static void shMap(int w, int h) {
     if (GX.CheckFramebufferStatus(0x8D40) == 0x8CD5) {
         G.Viewport(0, 0, shS, shS); GX.ColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
         { int keep = nRIT; glDrawRet(shS, shS, shN, shFr); nRIT = keep; }
+        shStream(sE, sR, sU, sF, sf, sW, sH);   /* (0.10.2) 매번 흘려 그리는 불투명 삼각형도 그림자를 드리움 */
+        { int k = 0; for (int i = 0; i < nRIT; i++) if (!RIT[i].sho) { if (k != i) RIT[k] = RIT[i]; k++; } nRIT = k; }   /* 그림자만 드리우는 (화면 밖) 항목은 본 그림에서 뺌 */
         GX.ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); shOn = 1;
     }
     GX.BindFramebuffer(0x8D40, (GLuint)of); G.Viewport(0, 0, w, h);

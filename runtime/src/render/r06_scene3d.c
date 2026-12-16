@@ -8,6 +8,22 @@ static void terStgFrame(void) {   /* (0.10.2 · 「터레인 흐리게 깨짐」
     TER_STG = base > byT ? base : byT; if (TER_STG > (12L << 20)) TER_STG = 12L << 20;
     TER_STGB = old ? 0 : (2L << 20) + byT;
 }
+/* (0.10.2) opx.setShadow: 화면 밖 물체도 그림자 지도 범위 (빛 방향으로 본 원기둥) 안이면 그림자만 드리우게 붙박이 항목으로 (sho = 1 · 본 그림에서는 빠짐) · JDH_NOSHOFF=1 끔 */
+static int R3_SHO; static int R3_SHOD = -1;
+static int shCastOff(Obj *o, const Model3 *md, M3 *m, const double *s, const double *P_, double R, int nLO, double frNW, double frNH) {
+    if (!OPX_SHADOW || !GLON || MIRP || !rtOK() || (o->alpha >= 0 && o->alpha < 255)) return 0;
+    if (!shReachView(P_, R, frNW, frNH)) return 0;
+    double L[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return 0; for (int q = 0; q < 3; q++) L[q] /= ll;
+    static double rad = -1; if (rad < 0) { const char *e = getenv("JDH_SHR"); rad = e ? atof(e) : 90; if (rad < 2) rad = 2; }
+    double c[3], d[3]; for (int q = 0; q < 3; q++) { c[q] = C3E[q] + C3F[q] * rad * 0.7; d[q] = P_[q] - c[q]; }
+    double a = dot3(d, L), p2 = dot3(d, d) - a * a; if (p2 > (rad + R) * (rad + R) || a < -R) return 0;   /* 원기둥 밖 · 그림자 범위보다 빛 반대쪽 */
+    int r0 = nRIT, z0 = nRHO; double zmax = RZMAX, zmin = RZMIN; int nm = RT_NM;
+    const Model3 *mm = md->lod && md->lod != md ? md->lod : md;
+    signed char df = T3_DF; T3_DF = 0; int ok = rtModel(o, mm, m, s, P_, nLO, 0); T3_DF = df;
+    if (!ok) { nRIT = r0; nRHO = z0; RZMAX = zmax; RZMIN = zmin; RT_NM = nm; return 0; }
+    for (int q = r0; q < nRIT; q++) RIT[q].sho = 1;
+    nRHO = z0; RZMAX = zmax; RZMIN = zmin; RT_NM = nm; return 1;
+}
 static void render3dIn(DrawList *dl) {
     RT_MTL = 0; RO_N = 0;
     if (!gfx_oje()) return;
@@ -138,7 +154,7 @@ static void render3dIn(DrawList *dl) {
                 double dp = dot3(MPW, P_) - MPW[3]; if ((MBBe > 0 ? dp : -dp) > R) out = 1;
                 else if (cc[2] > R + NEAR3) { double sx = C3W / 2 + C3f * cc[0] / cc[2], sy = C3H / 2 - C3f * cc[1] / cc[2], r = R * C3f / (cc[2] - R) + 2;
                     if (sx + r < MBB[0] || sx - r > MBB[2] || sy + r < MBB[1] || sy - r > MBB[3]) out = 1; } }
-            if (out) { R3_OBJD++; continue; }
+            if (out) { if (shCastOff(o, md, m, s, P_, R, nLO, frNW, frNH)) { R3_SHO++; if (R3_SHOD < 0) R3_SHOD = getenv("JDH_SHODBG") != NULL; if (R3_SHOD) fprintf(stderr, "[sho] %s\n", o->id); } R3_OBJD++; continue; }
             if (cc[2] > NEAR3) T3_PX = R * C3f / cc[2];
             if (md->lod && cc[2] > NEAR3) { double px = R * C3f / cc[2];
                 static int noImp = -1; if (noImp < 0) noImp = getenv("JDH_NOIMP") != NULL;

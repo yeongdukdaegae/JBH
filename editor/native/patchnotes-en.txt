@@ -99,6 +99,7 @@ Added
 · var private func … at the top of a run — a function only that run uses
 · opx.setPixeLight(true) — the sun and optix lights per pixel (GPU drawing · EXE · HTML): light pools in the middle of big floors · sharp cone edges · GPU-resident drawing kept with lights (16 nearest) · with shadow rays on, those lights stay per vertex
 Improved
+- opx.setShadow: objects outside the screen and objects redrawn every frame (setBlob · soft bodies · liquids …) now cast shadows too (EXE)
 - Autocomplete parameter hints now start with type.name (float.posX · int.type …)
 - near-ground detail skips unused layers; software triangle filling and built-in terrain texture generation are faster.
 · Fluwery: height mode = shallow water equations (SWE · water really flows and spreads · wave speed from depth) · particle mode = vorticity confinement (Macklin & Müller PBF) · waves from the momentum of falling water · even stream thickness · real sink-size example (setSpacing down to 0.01)

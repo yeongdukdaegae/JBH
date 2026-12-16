@@ -293,6 +293,23 @@ static void sgImpRec(int i, const Imp *imp, const Obj *o, const double *P) {   /
 /* 이 프레임에 건너뛸 물체 표시 · 0 = 격자 안 씀 */
 static int NOCC_ = -1;   /* JDH_NOCAVECELL = 붙박이 물체 동굴 가림 결과 재사용 끔 */
 static float (*SGce)[3]; static long *SGcf; static unsigned char *SGcb;   /* (0.10.1) 붙박이 물체의 동굴 가림 결과 · 그때 눈 위치 · 프레임 */
+/* (0.10.2) 해 그림자: 화면 밖 물체 (둘레 구 P · R) 의 그림자가 화면에 닿을 수 있는지 — 빛이 가는 쪽으로 구를 밀며 시야 안인지 봄 */
+static int shReachView(const double *P, double R, double frNW, double frNH) {
+#ifdef JB_WASM
+    (void)P; (void)R; (void)frNW; (void)frNH; return 0;   /* HTML: 그림자 패스가 JS 쪽이라 아직 안 함 */
+#endif
+    static int off = -1; if (off < 0) off = getenv("JDH_NOSHOFF") != NULL;
+    if (off || !OPX_SHADOW || !GLON || MIRP) return 0;
+    double T[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}, ll = sqrt(dot3(T, T)); if (ll < 1e-6 || T[1] > -0.05 * ll) return 0; for (int q = 0; q < 3; q++) T[q] /= ll;
+    static double rad = -1; if (rad < 0) { const char *e = getenv("JDH_SHR"); rad = e ? atof(e) : 90; if (rad < 2) rad = 2; }
+    double h = P[1] + R - (C3E[1] - rad), tmax = fmin(2 * rad, h / -T[1]); if (tmax <= 0) return 0;   /* 눈 아래 rad 까지 떨어지는 길이 */
+    int ns = 2 + (int)fmin(14, tmax / fmax(R, 1)); double st = tmax / ns, rr = R + st * 0.5 + 0.5;
+    for (int k = 1; k <= ns; k++) { double t = st * k, d[3]; for (int q = 0; q < 3; q++) d[q] = P[q] + T[q] * t - C3E[q];
+        double cc[3] = {dot3(d, C3R), dot3(d, C3U), dot3(d, C3F)}; if (cc[2] < NEAR3 - rr || cc[2] > rad * 1.6 + rr) continue;
+        int out = 0; for (int j = 0; j < 4 && !out; j++) if (frPlane(j, cc) < -rr * (j < 2 ? frNW : frNH)) out = 1;
+        if (!out) return 1; }
+    return 0;
+}
 static int sgFrame(DrawList *dl, double frNW, double frNH) {
     static int off = -1; if (off < 0) off = getenv("JDH_NOGRID") != NULL; if (off) return 0;
     int n = dl->n, rebuild = n != SGn; static unsigned sgG;
@@ -323,7 +340,8 @@ static int sgFrame(DrawList *dl, double frNW, double frNH) {
         for (int k = 0; k < 4 && !out; k++) if (frPlane(k, cc) < -R * (k < 2 ? frNW : frNH)) out = 1;
         if (!out && OJE_EXR > 0 && sqrt(dot3(d, d)) - R > 2 * OJE_EXR) out = 1;
         if (!out && OJE_RMODE && OJE_RDIST > 0 && sqrt(dot3(d, d)) - R > OJE_RDIST) out = 1;
-        if (!out && occOK) out = sgHidden((SGc *)C, sqrt(dot3(d, d)), R);
+        { int fo = out; if (!out && occOK) out = sgHidden((SGc *)C, sqrt(dot3(d, d)), R);
+          if (fo && shReachView(C->c, R, frNW, frNH)) out = 0; }   /* (0.10.2) 시야 밖이지만 그림자가 화면에 닿는 칸 — 물체 단위로 다시 봄 (그림자만 그림) */
         if (out) { for (int k = C->a; k < C->a + C->n; k++) SGskip[SGix[k]] = 1; continue; }
         sgImpCell((SGc *)C, dl, d, cc, R, frNW, frNH); }
     return 1;
