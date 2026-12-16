@@ -97,7 +97,97 @@ static void dbTri(const DbTri *T, int pass, int ya, int yb) {
         }
     }
 }
-static int DB_PASS;
+static int DB_PASS; static float DB_SX;
+/* (0.10.2) 기본 그리기 해 그림자 (opx.setShadow · GL 없음): 빛 카메라로 불투명 삼각형의 깊이 지도 (CPU · 기본 2048 · JDH_SWSHS) → 불투명을 다 칠한 띠마다
+   화소 깊이로 세계 자리 · 이웃 깊이로 면 방향을 되살려 지도와 비교 (3×3) → 색에 곱함 (GL shGL 과 같은 식) · 화면 밖 물체는 드리우지 않음 · JDH_NOSWSHADOW=1 끔 */
+static float *SWSM; static int SWSS, SWSON; static double swE[3], swR[3], swU[3], swF[3], swFl, swRad, swCc[3], swLd[3], swA, swK; static int SWSTn;
+static float (*SWST)[9]; static int *SWBS, *SWBI, SWBIc, SWBn, SWBin = -1;   /* 띠 (16 줄) 마다 걸치는 삼각형 목록 (JDH_NOSWBIN = 전부 훑음) */   /* 빛 지도 자리 (u, v, z) × 3 */
+static void swShRaster(void *cx, int i0, int i1) {
+    (void)cx; int S = SWSS;
+    for (int it = i0; it < i1; it++) { int ya = it * 16, yb = ya + 15; if (yb > S - 1) yb = S - 1;
+        for (size_t q = (size_t)ya * S, qe = (size_t)(yb + 1) * S; q < qe; q++) SWSM[q] = 1e30f;
+        int ta = SWBin ? SWBS[it] : 0, te = SWBin ? SWBS[it + 1] : SWSTn;
+        for (int ti = ta; ti < te; ti++) { const float *o = SWST[SWBin ? SWBI[ti] : ti];
+            float ymn = fminf(o[1], fminf(o[4], o[7])), ymx = fmaxf(o[1], fmaxf(o[4], o[7])); if (ymx < ya || ymn > yb + 1) continue;
+            float xmn = fminf(o[0], fminf(o[3], o[6])), xmx = fmaxf(o[0], fmaxf(o[3], o[6]));
+            int xa = (int)floorf(xmn), xb = (int)ceilf(xmx), y0 = (int)floorf(ymn), y1 = (int)ceilf(ymx); if (xa < 0) xa = 0; if (xb > S - 1) xb = S - 1; if (y0 < ya) y0 = ya; if (y1 > yb) y1 = yb;
+            float x0 = o[0], Y0 = o[1], x1 = o[3], Y1 = o[4], x2 = o[6], Y2 = o[7], ar = (x1 - x0) * (Y2 - Y0) - (Y1 - Y0) * (x2 - x0); if (fabsf(ar) < 1e-9f) continue; float ia = 1 / ar;
+            float d0 = -(Y2 - Y1) * ia, d1 = -(Y0 - Y2) * ia, dz = d0 * o[2] + d1 * o[5] - (d0 + d1) * o[8];   /* x 로 한 칸 갈 때 늘어나는 값 */
+            for (int y = y0; y <= y1; y++) { float py = y + 0.5f; float *row = SWSM + (size_t)y * S;
+                float px = xa + 0.5f, e0 = ((x2 - x1) * (py - Y1) - (Y2 - Y1) * (px - x1)) * ia, e1 = ((x0 - x2) * (py - Y2) - (Y0 - Y2) * (px - x2)) * ia;
+                int s0 = xa, s1 = xb;   /* 이 줄에서 세 변 안쪽인 x 범위 */
+                { float lo = 0, hi = (float)(xb - xa); float E[3] = {e0, e1, 1 - e0 - e1}, Dd[3] = {d0, d1, -d0 - d1};
+                  for (int k = 0; k < 3; k++) { if (Dd[k] > 1e-9f) { float t = (-1e-4f - E[k]) / Dd[k]; if (t > lo) lo = t; } else if (Dd[k] < -1e-9f) { float t = (-1e-4f - E[k]) / Dd[k]; if (t < hi) hi = t; } else if (E[k] < -1e-4f) { lo = 1; hi = 0; } }
+                  if (lo > hi) continue; s0 = xa + (int)ceilf(lo - 1e-3f); s1 = xa + (int)floorf(hi + 1e-3f); if (s0 < xa) s0 = xa; if (s1 > xb) s1 = xb; }
+                float z = e0 * o[2] + e1 * o[5] + (1 - e0 - e1) * o[8] + dz * (s0 - xa);
+                for (int x = s0; x <= s1; x++, z += dz) if (z < row[x]) row[x] = z; } } }
+}
+static void swShBuild(void) {
+    SWSON = 0;
+    { static int off = -1; if (off < 0) off = getenv("JDH_NOSWSHADOW") != NULL || getenv("JDH_NOSHADOW") != NULL; if (off || !OPX_SHADOW || GLON || MIRP || nT3B <= 0) return; }
+    double L[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return; for (int q = 0; q < 3; q++) L[q] /= ll;
+    { const char *e = getenv("JDH_SWSHS"); int S = e ? atoi(e) : 2048; if (S < 128) S = 128; if (S > 4096) S = 4096; if (S != SWSS) { SWSS = S; SWSM = jb_realloc(SWSM, sizeof(float) * (size_t)S * S); } }
+    { const char *e = getenv("JDH_SHR"); swRad = e ? atof(e) : 90; if (swRad < 2) swRad = 2; }
+    int S = SWSS; const double D = 2000; double up[3] = {0, 1, 0};
+    for (int q = 0; q < 3; q++) { swCc[q] = C3E[q] + C3F[q] * swRad * 0.7; swF[q] = -L[q]; swLd[q] = L[q]; }
+    cross3(swF, up, swR); if (dot3(swR, swR) < 1e-8) { double z[3] = {0, 0, -1}; cross3(swF, z, swR); } norm3(swR); cross3(swR, swF, swU);
+    { double tx = swRad * 2 / S, cr = dot3(swCc, swR), cu = dot3(swCc, swU), dr = floor(cr / tx) * tx - cr, du = floor(cu / tx) * tx - cu; for (int q = 0; q < 3; q++) swCc[q] += swR[q] * dr + swU[q] * du; }
+    for (int q = 0; q < 3; q++) swE[q] = swCc[q] + L[q] * D;
+    swFl = S * 0.5 * D / swRad; swA = CAM3.amb; swK = ll;
+    static int cap; SWSTn = 0;
+    for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[T3O[i]];
+        if (T->rt || T->fr == 2 || T->bl || T->v[0].color.a < 250 || T->v[1].color.a < 250 || T->v[2].color.a < 250) continue;
+        if (SWSTn >= cap) { cap = SWSTn + 4096; SWST = jb_realloc(SWST, sizeof *SWST * (size_t)cap); }
+        float *o = SWST[SWSTn]; int ok = 1;
+        for (int k = 0; k < 3; k++) { double cz = T->cz[k] > 1e-6f ? T->cz[k] : T->depth; if (cz <= 0) { ok = 0; break; }
+            double cx = (T->v[k].position.x - C3W / 2) * cz / C3f, cy = (C3H / 2 - T->v[k].position.y) * cz / C3f, d[3];
+            for (int q = 0; q < 3; q++) d[q] = C3E[q] + cx * C3R[q] + cy * C3U[q] + cz * C3F[q] - swE[q];
+            double lz = dot3(d, swF); if (lz <= 1) { ok = 0; break; }
+            o[k * 3] = (float)(dot3(d, swR) * swFl / lz + S * 0.5); o[k * 3 + 1] = (float)(S * 0.5 - dot3(d, swU) * swFl / lz); o[k * 3 + 2] = (float)lz; }
+        if (ok) SWSTn++; }
+    if (!SWSTn) return;
+    static int tm = -1; if (tm < 0) tm = getenv("JDH_SWSHT") != NULL; double t0 = tm ? perf_now() : 0;
+    if (SWBin < 0) SWBin = getenv("JDH_NOSWBIN") == NULL;
+    if (SWBin) { int nb = (S + 15) / 16; if (nb + 1 > SWBn) { SWBn = nb + 1; SWBS = jb_realloc(SWBS, sizeof(int) * SWBn); } memset(SWBS, 0, sizeof(int) * (nb + 1));
+        for (int t = 0; t < SWSTn; t++) { const float *o = SWST[t]; float ymn = fminf(o[1], fminf(o[4], o[7])), ymx = fmaxf(o[1], fmaxf(o[4], o[7]));
+            int b0 = (int)floorf(ymn) >> 4, b1 = (int)ceilf(ymx) >> 4; if (ymx < 0 || ymn > S) continue; if (b0 < 0) b0 = 0; if (b1 > nb - 1) b1 = nb - 1; for (int b = b0; b <= b1; b++) SWBS[b + 1]++; }
+        for (int b = 0; b < nb; b++) SWBS[b + 1] += SWBS[b];
+        if (SWBS[nb] > SWBIc) { SWBIc = SWBS[nb] + 4096; SWBI = jb_realloc(SWBI, sizeof(int) * SWBIc); }
+        { static int *fp, fpn; if (nb > fpn) { fpn = nb; fp = jb_realloc(fp, sizeof(int) * fpn); } memcpy(fp, SWBS, sizeof(int) * nb);
+          for (int t = 0; t < SWSTn; t++) { const float *o = SWST[t]; float ymn = fminf(o[1], fminf(o[4], o[7])), ymx = fmaxf(o[1], fmaxf(o[4], o[7]));
+              int b0 = (int)floorf(ymn) >> 4, b1 = (int)ceilf(ymx) >> 4; if (ymx < 0 || ymn > S) continue; if (b0 < 0) b0 = 0; if (b1 > nb - 1) b1 = nb - 1; for (int b = b0; b <= b1; b++) SWBI[fp[b]++] = t; } } }
+    jb_pfor((S + 15) / 16, swShRaster, NULL, 1);
+    if (tm) { static double acc; static int nn; acc += perf_now() - t0; if (++nn == 30) { fprintf(stderr, "[swsh] tris %d raster %.2f ms\n", SWSTn, acc / 30); acc = 0; nn = 0; } }
+    SWSON = 1;
+}
+static inline double swShVP(int x, int y, double sx, double *P) {   /* 화면 화소 → 카메라 공간 자리 (0 = 빈 곳) */
+    float w = DBZ[(size_t)y * DBW + x]; if (w <= 0) return 0; double z = 1.0 / w;
+    P[0] = ((x + 0.5) / sx - C3W / 2) * z / C3f; P[1] = (C3H / 2 - (y + 0.5) / sx) * z / C3f; P[2] = z; return z;
+}
+static void swShRows(int ya, int yb) {
+    int S = SWSS; double sx = DB_SX > 0 ? DB_SX : 1, tx = swRad * 2 / S;
+    for (int y = ya; y <= yb; y++) for (int x = 0; x < DBW; x++) { double P[3]; if (!swShVP(x, y, sx, P)) continue;
+        double A[3], B[3], a1[3], a2[3], d[3], n[3]; int ha = x + 1 < DBW && swShVP(x + 1, y, sx, A), hb = x > 0 && swShVP(x - 1, y, sx, B);
+        if (ha && hb) { if (fabs(A[2] - P[2]) < fabs(P[2] - B[2])) for (int q = 0; q < 3; q++) a1[q] = A[q] - P[q]; else for (int q = 0; q < 3; q++) a1[q] = P[q] - B[q]; }
+        else if (ha) for (int q = 0; q < 3; q++) a1[q] = A[q] - P[q]; else if (hb) for (int q = 0; q < 3; q++) a1[q] = P[q] - B[q]; else continue;
+        ha = y + 1 <= yb && swShVP(x, y + 1, sx, A); hb = y - 1 >= ya && swShVP(x, y - 1, sx, B);
+        if (ha && hb) { if (fabs(A[2] - P[2]) < fabs(P[2] - B[2])) for (int q = 0; q < 3; q++) a2[q] = P[q] - A[q]; else for (int q = 0; q < 3; q++) a2[q] = B[q] - P[q]; }
+        else if (ha) for (int q = 0; q < 3; q++) a2[q] = P[q] - A[q]; else if (hb) for (int q = 0; q < 3; q++) a2[q] = B[q] - P[q];
+        else { if (y + 1 < DBH && swShVP(x, y + 1, sx, A)) for (int q = 0; q < 3; q++) a2[q] = P[q] - A[q]; else if (y > 0 && swShVP(x, y - 1, sx, B)) for (int q = 0; q < 3; q++) a2[q] = B[q] - P[q]; else continue; }
+        cross3(a1, a2, n); double nl_ = sqrt(dot3(n, n)); if (nl_ < 1e-12) continue; for (int q = 0; q < 3; q++) n[q] /= nl_; if (n[2] > 0) for (int q = 0; q < 3; q++) n[q] = -n[q];
+        double W[3], N[3]; for (int q = 0; q < 3; q++) { W[q] = C3E[q] + C3R[q] * P[0] + C3U[q] * P[1] + C3F[q] * P[2]; N[q] = C3R[q] * n[0] + C3U[q] * n[1] + C3F[q] * n[2]; }
+        double nl = dot3(N, swLd); if (nl <= 0) continue;
+        double hd[3]; for (int q = 0; q < 3; q++) hd[q] = W[q] - swCc[q]; double hl = dot3(hd, swLd), h2[3]; for (int q = 0; q < 3; q++) h2[q] = hd[q] - swLd[q] * hl;
+        double ed = sqrt(dot3(h2, h2)) / swRad; ed = ed <= 0.75 ? 0 : ed >= 1 ? 1 : (ed - 0.75) / 0.25; ed = ed * ed * (3 - 2 * ed); if (ed >= 1) continue;
+        for (int q = 0; q < 3; q++) d[q] = W[q] - swE[q]; double cz = dot3(d, swF); if (cz <= 1) continue;
+        double u = dot3(d, swR) * swFl / cz + S * 0.5 - 0.5, v = S * 0.5 - dot3(d, swU) * swFl / cz - 0.5; int iu = (int)floor(u), iv = (int)floor(v); double ax = u - iu, ay = v - iv;
+        if (iu < 1 || iv < 1 || iu >= S - 2 || iv >= S - 2) continue;
+        double tn = sqrt(fmax(0, 1 - nl * nl)) / fmax(nl, 0.05), b = tx * (1.5 + fmin(tn, 8.0) * 1.2), vis = 0, wx[4] = {1 - ax, 1, 1, ax}, wy[4] = {1 - ay, 1, 1, ay};
+        for (int j = 0; j < 4; j++) { const float *r = SWSM + (size_t)(iv - 1 + j) * S + iu - 1; double sr = 0; for (int i = 0; i < 4; i++) if (cz - b <= r[i]) sr += wx[i]; vis += sr * wy[j]; }   /* 3×3 쌍선형 (가장자리 계단 없이) */
+        vis = vis / 9 * (1 - ed) + ed; if (vis >= 0.999) continue;
+        double k = swK * nl, f = (swA + (1 - swA) * k * vis) / fmax(1e-3, swA + (1 - swA) * k); if (f > 1) f = 1; if (f < 0) f = 0;
+        unsigned char *c = (unsigned char *)&DBC[(size_t)y * DBW + x]; for (int q = 0; q < 3; q++) c[q] = (unsigned char)(c[q] * f + 0.5); }
+}
 static void dbBand(void *cx, int i0, int i1) {
     (void)cx;
     for (int it = i0; it < i1; it++) {
@@ -113,11 +203,12 @@ static void dbBand(void *cx, int i0, int i1) {
                     dbTri(T, pass, ya, yb);
                 }
             }
+            if (pass == 1 && SWSON) for (int band = it; (band << 3) < DBH; band += DBNI) { int ya = band << 3, yb = ya + 7; if (yb > DBH - 1) yb = DBH - 1; swShRows(ya, yb); }   /* (0.10.2) 불투명을 다 칠한 띠에 해 그림자 */
         }
     }
 }
 /* 투명체 합성: 뒤 (굴절로 비켜 본 배경) × 색별 투과 + 산란 (몸 색) · 프레넬 반사 */
-static float DB_SX, DB_UP[3], DB_L[3], DB_SK[3], DB_GR[3], DB_LT[65];   /* (0.10.2) 반사: 카메라 공간 위 · 해 방향 · 하늘 / 땅 색 (0 ~ 1) */
+static float DB_UP[3], DB_L[3], DB_SK[3], DB_GR[3], DB_LT[65];   /* (0.10.2) 반사: 카메라 공간 위 · 해 방향 · 하늘 / 땅 색 (0 ~ 1) */
 static void dbEnv(const float *r, float *o) {   /* (0.10.2) 화면 밖으로 나간 빛 = 하늘 / 땅 (방향으로) */
     float up = r[0] * DB_UP[0] + r[1] * DB_UP[1] + r[2] * DB_UP[2], t = fmaxf(0, fminf(1, up + 0.6f)); t = t * t * (3 - 2 * t); float hz = 1 - fabsf(up); hz = hz * hz * hz * 0.35f;
     for (int c = 0; c < 3; c++) o[c] = fminf(1, (DB_GR[c] + (DB_SK[c] - DB_GR[c]) * t + hz) * 0.6f);
@@ -373,7 +464,8 @@ static int dbDraw(void) {
             RFc = jb_realloc(RFc, 4 * np); RFb = jb_realloc(RFb, 4 * np); DBC2 = jb_realloc(DBC2, 4 * np); DBZ2 = jb_realloc(DBZ2, 4 * np); RNF = jb_realloc(RNF, np); RNB = jb_realloc(RNB, np); }
         memset(RFw, 0, 4 * np); memset(RMw, 0, 4 * np); memset(RBw, 0, 4 * np); memset(RSF, 0, 4 * np); memset(RSB, 0, 4 * np); memset(RNF, 0, np); memset(RNB, 0, np);
     }
-    QZM = perf_now(); DB_PASS = 1; jb_pfor(DBNI, dbBand, NULL, 1); QZT[0] += perf_now() - QZM; QZM = perf_now();
+    DB_SX = sx; swShBuild();
+    QZM = perf_now(); DB_PASS = 1; jb_pfor(DBNI, dbBand, NULL, 1); SWSON = 0; QZT[0] += perf_now() - QZM; QZM = perf_now();
     if (MIRP) {   /* (0.10.2) 거울 그림: 화면에 내지 않고 MRC 로 (빈 곳 = 배경색) */
         if ((long)np > MRCcap) { MRCcap = (int)np; MRC = jb_realloc(MRC, 4 * np); } MRW = tw; MRH = th;
         int br, bg_, bb; hexRGB(bgNow, &br, &bg_, &bb);

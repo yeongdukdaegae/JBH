@@ -99,6 +99,7 @@
 · run 最上方的 var private func … — 只有该 run 使用的函数
 · opx.setPixeLight(true) — 按像素计算太阳和 optix 光 (GPU 绘制 · EXE · HTML): 大地面中间的光斑 · 锥形边缘清晰 · 有光时仍保持 GPU 常驻绘制 (最近的 16 个光) · 开启阴影光线时这些光按顶点
 改进
+- opx.setShadow:无 GPU 的基本绘制也会产生太阳阴影 (EXE)
 - opx.setShadow：屏幕外的物体和每帧重绘的物体（setBlob · 软体 · 液体等）也会投下阴影（EXE）
 - 自动补全的参数提示改为以 类型.名称 (float.posX · int.type …) 开头
 - 改进：近处地面绘制跳过未使用的层，软件绘制的三角形填充和内置地形贴图生成更快。
