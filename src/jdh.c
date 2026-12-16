@@ -1896,7 +1896,9 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     if (useRtc) printf("  WebRTC (Locmitt 의 코드 교환) 를 같이 붙입니다\n");
     if (TARGET != TG_WIN && useRtc) { free(rtcLibs); rtcLibs = fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\"", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib); }
     char macRp[4200] = "";   /* 맥 jdh run (.app 이 아님): SDK 의 runtime/mac/SDL2.framework 를 찾게 */
+#ifndef _WIN32
     if (IS_MAC(TARGET) && !macOut && !MAC_SLICE) { char ab[4096]; if (realpath(rt, ab)) snprintf(macRp, sizeof macRp, " -Wl,-rpath,\"%s/mac\"", ab); }
+#endif
     char *cmd = TARGET == TG_WIN
         ? fmtdup("%s %s %s -O2 -s %s -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -DSDL_MAIN_HANDLED -o \"%s\"%s \"%s\"%s%s \"%s\"%s -lm -lpthread -lcomdlg32 -lsetupapi -lcfgmgr32 -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luuid -lshell32 -luser32 -ladvapi32 -lwinhttp -lws2_32 -lsecur32 -lcrypt32 -lncrypt",
             zig, anyCpp ? "c++" : "cc", tg, console ? "-mconsole" : "-mwindows", rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, rcarg, sdla, rtcLibs)
