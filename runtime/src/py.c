@@ -12,7 +12,9 @@
  *   · JB 의 GIL 을 쥔 채로 부름 (C 하위 언어와 같음) · 파이썬 GIL 은 부를 때만 쥠 */
 #include "rt.h"
 #include "jdh_native.h"
+#ifndef JB_WASM
 #include <setjmp.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -481,18 +483,20 @@ extern char *jdh__call_safe(const char *fn, const char *args);
 static PyO hostOps(const char *op, const char *a, ptrdiff_t an);
 #ifndef JB_WASM
 extern __thread jmp_buf *JB_CATCH; extern __thread char JB_CATCH_MSG[1024];
-#else
-extern jmp_buf *JB_CATCH; extern char JB_CATCH_MSG[1024];
-#endif
 extern void jdh__save(void); extern void jdh__restore(void);
+#endif
 static PyO hostFn(PyO self, PyO args) {   /* JawHelper 의 엔진 쪽 — 엔진 오류는 "e…" (파이썬 쪽 _hr 이 RuntimeError 로 · 잡지 않으면 그 줄과 함께 게임 오류) */
     (void)self;
     ptrdiff_t on = 0, an = 0; const char *op = pUtf8(pTupGet(args, 0), &on), *a = pUtf8(pTupGet(args, 1), &an);
     if (!op || !a) return pStr("", 0);
     if (!strcmp(op, "wait")) return hostOps(op, a, an);   /* 파이썬 잠금을 놓은 채라 가로채지 않음 */
+#ifdef JB_WASM
+    return hostOps(op, a, an);   /* wasm = 엔진 오류는 JS 예외 (wasm.c) */
+#else
     jmp_buf jb; jmp_buf *prev = JB_CATCH; JB_CATCH = &jb; jdh__save();
     if (setjmp(jb)) { JB_CATCH = prev; jdh__restore(); return pyTag('e', JB_CATCH_MSG); }
     PyO r = hostOps(op, a, an); JB_CATCH = prev; return r;
+#endif
 }
 static PyO hostOps(const char *op, const char *a, ptrdiff_t an) {
     if (!strcmp(op, "setup")) { jdh_jaw_setup(a); return pStr("n", 1); }   /* (0.10.2) JawHelper — 틀리면 jb_fail (파이썬 오류가 아니라 게임 오류) */
