@@ -510,6 +510,7 @@ static void plPopupTick(void) {   /* 메뉴 · 입력 상자를 고르지 않고
     if (ASKWAIT && !INON) { ASKWAIT = 0; ASKFN(NULL, ASKUD); }
 }
 static char *uClipGetL(void) {   /* X 클립보드를 기다려 받음 (0.5 초까지) */
+    if (WL) { size_t n = 0; return wlClipRead(&n); }
     if (XGetSelectionOwner(dpy, aClip) == win) return CLIPTXT ? strndup(CLIPTXT, CLIPN) : NULL;
     Atom prop = XInternAtom(dpy, "JBDEV_PLCLIP", False); XConvertSelection(dpy, aClip, aUtf8, prop, win, CurrentTime); XFlush(dpy);
     double end = nowMs() + 500; XEvent ev;

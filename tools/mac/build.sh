@@ -26,6 +26,8 @@ for A in aarch64 x86_64; do
 done
 python3 tools/mac/lipo.py "$D/bin/jdh" "$B/jdh-aarch64" "$B/jdh-x86_64"
 python3 tools/mac/lipo.py "$D/bin/jawbreaker" "$B/jb-aarch64" "$B/jb-x86_64"
+# x64 조각은 링커 서명이 없음 → 맥이면 통째로 ad-hoc 서명
+if command -v codesign >/dev/null 2>&1; then codesign --force -s - "$D/bin/jdh" "$D/bin/jawbreaker"; fi
 chmod +x "$D/bin/jdh" "$D/bin/jawbreaker"
 cp -r "$MAC/SDL2.framework" "$D/Frameworks/"
 # SDK (리눅스판과 같은 것 + 맥 대상 파일)

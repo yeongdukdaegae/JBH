@@ -1657,7 +1657,7 @@ static void wrBE32(unsigned char *p, uint32_t v) { p[0] = (unsigned char)(v >> 2
 static void macFat(const char *a, const char *x, const char *out) {
     size_t na, nx; unsigned char *A = readAll(a, &na), *X = readAll(x, &nx);
     if (!A || !X || na < 32 || nx < 32 || rdLE32(A) != 0xFEEDFACFu || rdLE32(X) != 0xFEEDFACFu) die("맥 실행기 조각을 읽지 못했습니다");
-    size_t al = 16384, oa = al, ox = (oa + na + al - 1) / al * al;
+    size_t al = 16384, oa = al, ox = (oa + nx + al - 1) / al * al;
     unsigned char h[48] = {0}; wrBE32(h, 0xCAFEBABEu); wrBE32(h + 4, 2);
     unsigned char *e = h + 8;
     wrBE32(e, rdLE32(X + 4)); wrBE32(e + 4, rdLE32(X + 8) & 0x00FFFFFFu); wrBE32(e + 8, (uint32_t)oa); wrBE32(e + 12, (uint32_t)nx); wrBE32(e + 16, 14);
@@ -1666,6 +1666,9 @@ static void macFat(const char *a, const char *x, const char *out) {
     size_t tot = ox + na; unsigned char *o = calloc(1, tot); if (!o) die("메모리가 부족합니다");
     memcpy(o, h, 48); memcpy(o + oa, X, nx); memcpy(o + ox, A, na);
     writeAll(out, o, tot); free(o); free(A); free(X);
+#ifdef __APPLE__
+    { char *c = fmtdup("codesign --force -s - \"%s\" >/dev/null 2>&1", out); if (system(c)) {} free(c); }   /* x64 조각에는 링커 서명이 없음 → 맥에서는 통째로 ad-hoc 서명 */
+#endif
 }
 static void macZipAdd(Bb *body, Bb *cd, int *ne, const char *name, const unsigned char *data, size_t n, unsigned mode) {
     size_t nl = strlen(name); uint32_t crc = data ? crc32b(data, n) : 0, off = (uint32_t)body->n;
@@ -1892,12 +1895,14 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     char *rtcLibs = useRtc ? fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\" -liphlpapi -lbcrypt", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib) : xdup("");
     if (useRtc) printf("  WebRTC (Locmitt 의 코드 교환) 를 같이 붙입니다\n");
     if (TARGET != TG_WIN && useRtc) { free(rtcLibs); rtcLibs = fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\"", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib); }
+    char macRp[4200] = "";   /* 맥 jdh run (.app 이 아님): SDK 의 runtime/mac/SDL2.framework 를 찾게 */
+    if (IS_MAC(TARGET) && !macOut && !MAC_SLICE) { char ab[4096]; if (realpath(rt, ab)) snprintf(macRp, sizeof macRp, " -Wl,-rpath,\"%s/mac\"", ab); }
     char *cmd = TARGET == TG_WIN
         ? fmtdup("%s %s %s -O2 -s %s -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -DSDL_MAIN_HANDLED -o \"%s\"%s \"%s\"%s%s \"%s\"%s -lm -lpthread -lcomdlg32 -lsetupapi -lcfgmgr32 -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luuid -lshell32 -luser32 -ladvapi32 -lwinhttp -lws2_32 -lsecur32 -lcrypt32 -lncrypt",
             zig, anyCpp ? "c++" : "cc", tg, console ? "-mconsole" : "-mwindows", rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, rcarg, sdla, rtcLibs)
         : IS_MAC(TARGET)
-        ? fmtdup("%s %s %s -O2 -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -o \"%s\"%s \"%s\"%s \"%s\"%s -lm -lpthread -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,@executable_path",   /* 맥: SDL2 = .app/Contents/Frameworks · 링커가 ad-hoc 서명 */
-            zig, anyCpp ? "c++" : "cc", tg, rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, sdla, rtcLibs)
+        ? fmtdup("%s %s %s -O2 -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -o \"%s\"%s \"%s\"%s \"%s\"%s -lm -lpthread -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,@executable_path%s",   /* 맥: SDL2 = .app/Contents/Frameworks · 링커가 ad-hoc 서명 */
+            zig, anyCpp ? "c++" : "cc", tg, rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, sdla, rtcLibs, macRp)
         : fmtdup("%s %s %s -O2 -s -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -o \"%s\"%s \"%s\"%s \"%s\"%s -lm -lpthread -ldl",   /* 리눅스: SDL2 · OpenSSL · 파이썬은 실행 때 그 PC 의 것 */
             zig, anyCpp ? "c++" : "cc", tg, rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, sdla, rtcLibs);
     if (run(cmd) || !isFile(cout)) die("실행 파일을 만들지 못했습니다 (위 메시지를 확인하세요)");

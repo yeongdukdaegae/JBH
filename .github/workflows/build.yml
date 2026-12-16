@@ -468,6 +468,18 @@ jobs:
           jbdev --selftest DevT/main.jb 2>&1 | tee devp.txt
           grep -q '^\[mem\] 시험 끝' devp.txt && grep -qx '\[plug\] loaded=2' devp.txt; test ! -s ~/.config/jdh/plugins-crash.txt
           kill $XP
+      - name: 리눅스 Dev. — Wayland 바로 (weston 헤드리스 · 창 · 버퍼 보내기 · 프로토콜 오류 없음)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" LC_ALL=C.UTF-8
+          sudo apt-get install -y -qq --no-install-recommends weston libwayland-client0 libwayland-cursor0 libxkbcommon0 >/dev/null
+          export XDG_RUNTIME_DIR=$(mktemp -d); chmod 700 $XDG_RUNTIME_DIR
+          weston --backend=headless --socket=wl-ci --width=1280 --height=800 >weston.log 2>&1 & WP=$!; sleep 3
+          export WAYLAND_DISPLAY=wl-ci; unset DISPLAY
+          jbdev --selftest DevT/main.jb 2>&1 | tee devw.txt
+          grep -q '(Wayland' devw.txt && grep -q '^\[mem\] 시험 끝' devw.txt
+          (WAYLAND_DEBUG=1 timeout 4 jbdev DevT/main.jb > wl.txt 2>&1 || true)
+          grep -q 'wl_surface@.*attach' wl.txt && ! grep -q 'error(' wl.txt
+          kill $WP
       - name: (0.10.2) Git 플러그인 — 설치본 묶음으로 처음 열 때 켜짐 · 트리 표시 · 스테이지 · Ctrl+Enter 커밋 · 이름 · 이메일 안내
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" LC_ALL=C.UTF-8
