@@ -615,6 +615,13 @@ jobs:
           jdh new project AbbrGame && cp tests/fixtures/abbr-main.jb AbbrGame/main.jb
           (cd AbbrGame && timeout 120 jawbreaker . | tee ../abbr-out.txt)
           grep -qxF 'abbr ok' abbr-out.txt
+      - name: (0.10.2) 언어 고침 ([a and b] · not 값 · float 자리 정수 나눗셈 · returnVal();)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project LangFix && cp tests/fixtures/langfix-main.jb LangFix/main.jb
+          (cd LangFix && timeout 60 jawbreaker . | tee ../langfix-out.txt)
+          for l in 'lf and 1' 'lf or 1' 'lf under 1' 'lf g 0.5 q 0 nb 1' 'lf ok'; do grep -qxF "$l" langfix-out.txt; done
+          ! grep -qxF 'lf under 5' langfix-out.txt
       - name: (0.10.1) Fluwery 유체 투명도 (setClarity · 물 위 · 물속 · 끄기)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

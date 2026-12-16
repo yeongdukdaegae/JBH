@@ -633,7 +633,7 @@ const DIS_FUNCS={waitF:{params:['int']},setDisplay:{params:[]},setDisplayColor:{
   setText:{params:['mat12','string','string','float','bit','color']},nudgeObj:{params:['string','mat12','float','float']},setTextNudge:{params:['string','string']},setObjNudge:{params:['string','string']},
   enableScreenScale:{params:[]},disableScreenScale:{params:[]},setResol:{params:['int']},setParent:{params:[]},setLink:{params:['string','string']},removeObj:{params:['string']},cloneObj:{params:['string','string']},
   escParent:{params:['string']},splitParent:{params:['string']},setObjLayer:{params:['string','int']},ascendObjLayer:{params:['string','int']},setTxtContent:{params:['string','string']},tagObj:{params:['string','string']},
-  setObjCyl:{params:['mat12','string','float','color']},setObjPlg:{params:['mat12','mat12','mat12','mat12','string','color']},setObjAlpha:{params:['string','int']},
+  setObjCyl:{params:['mat12','string','float','color']},setObjPlg:{params:['mat12','mat12','mat12','mat12','string','color']},setObjAlpha:{params:['string','float']},
   disableObj:{params:['string']},enableObj:{params:['string']},setObjColor:{params:['string','color']},setObjOverlay:{params:['string','color','int']},setGlow:{params:['string','color','float']},
   rotateObj:{params:['string','float','int']},setRenderLimit:{params:['int']},setTilemap:{params:['mat12','string']}};
 // 'for ms' 로 시간을 들여 바뀌는 명령 (moveObj 처럼 다 바뀌면 다음 줄)
@@ -990,7 +990,8 @@ function parse(toks,file,kind){
   }
   // data.이름.명령어(…) — data 변수의 일부분 (getPart · setPart)
     // (0.10.1 · 사용자) returnVal(값) = 값을 돌려주는 return(값) 의 새 이름 (return(값) 도 그대로) · 반복 처음으로는 return()
-    function retVal(c){if(c.name==='returnVal'){if(c.args.length!==1)throw E('returnVal 은 값 하나를 돌려줄 때 씁니다 (예: returnVal(x * 2);) — 반복 처음으로 돌아가려면 return() 을 쓰세요',c.line);c.name='return';}return c;}
+    function retVal(c){if(c.name==='returnVal'){if(c.args.length===0){c.name='return';c.leave=true;c.args=[N('num',c.line,{v:0,isFloat:false,raw:'0'})];return c;}   // (0.10.2) returnVal(); = 값 없는 함수를 바로 끝냄
+      if(c.args.length!==1)throw E('returnVal 은 값 하나를 돌려줄 때 씁니다 (예: returnVal(x * 2);) — 값 없이 함수를 끝내려면 returnVal(); · 반복 처음으로 돌아가려면 return() 을 쓰세요',c.line);c.name='return';}return c;}
   function dataRef(){p++;opx('.');const a=ident('data 변수 이름');opx('.');const f=ident('명령어 이름 (getPart · setPart)');
     if(!isOp('('))throw E(`'data.${a.v}.${f.v}' 다음에는 ( ) 가 필요합니다`,f.line);return {a,f,args:args()};}
   // (0.10.1) 값.필드.필드[번호] … — 사용자 정의 타입의 필드 (검사기가 타입인지 봄)
@@ -1060,6 +1061,7 @@ function parse(toks,file,kind){
     throw E(`값(식)이 필요합니다 (현재: ${desc(t)})`);
   }
   function unary(){
+    if(T().t==='id'&&T().v==='not'){const o=toks[p++];const x=(isOp('[')||isOp('('))?condUnit():unary();return N('un',o.line,{op:'!',e:x});}   // (0.10.2) 값 계산의 not — var bit b = not [x > 1];
     if(T().t==='op'&&(T().v==='-'||T().v==='!')){const o=toks[p++];return N('un',o.line,{op:o.v,e:unary()});}
     return primary();
   }
@@ -1099,7 +1101,18 @@ function parse(toks,file,kind){
     let close;
     if(isOp('['))close=']';else if(isOp('('))close=')';
     else throw E(`조건은 [ ] 안에 써야 합니다 (현재: ${desc(T())})`);
-    p++;const e=expr();opx(close);return e;
+    p++;const e=inJoin(0);opx(close);return e;
+  }
+  function inJoin(lv){   // (0.10.2) [ ] 안에서도 and · or · xor · nand · nor · not — if [a and b]{ } = if [a] and [b]{ }
+    if(lv===3){if(LW('not')){const o=toks[p++];return N('un',o.line,{op:'!',e:inJoin(3)});}return expr();}
+    let a=inJoin(lv+1);
+    for(;;){
+      const t=T();if(t.t!=='id')return a;const w=t.v;
+      const ok=lv===0?(w==='or'||w==='nor'):lv===1?w==='xor':(w==='and'||w==='nand');if(!ok)return a;
+      p++;const b=inJoin(lv+1),nb=x=>N('un',t.line,{op:'!',e:N('un',t.line,{op:'!',e:x})});
+      if(lv===1)a=N('bin',t.line,{op:'!=',l:nb(a),r:nb(b)});
+      else{a=N('bin',t.line,{op:lv===2?'&&':'||',l:a,r:b});if(w[0]==='n')a=N('un',t.line,{op:'!',e:a});}
+    }
   }
   const bool=e=>N('un',e.line,{op:'!',e:N('un',e.line,{op:'!',e})});   // 참/거짓 (0 · 1)
   function condJoin(next,words){
@@ -1836,7 +1849,8 @@ function check(mod,prog){
   const isNum=t=>t==='int'||t==='float'||t==='bit';
   // 리스트 항목(any)은 실행할 때 형식을 확인 — 쓰이는 곳의 형식을 e.chk 에 적어 둠
   const isNumA=(e,t,w)=>{if(t==='any'){e.chk=w||'float';return true;}return isNum(t);};
-  const fit=(e,t,to)=>{if(t==='any'){if(to==='matrix')return false;e.chk=to;return true;}if(to==='int'&&t==='float'&&e&&e.anyInt)return true;return assignable(to,t);};   // 리스트 항목으로 계산한 값(l[1] - 1)은 int 에도 넣을 수 있음   // list · compound 도 실행할 때 확인
+  const promoteF=e=>{if(!e||e.ty!=='int')return;if(e.k==='bin'&&'+-*/%'.includes(e.op)&&e.op.length===1){e.ty='float';promoteF(e.l);promoteF(e.r);}else if(e.k==='un'&&e.op==='-'){e.ty='float';promoteF(e.e);}};   // (0.10.2) float 자리의 정수 계산은 소수로 — 64 / 128 = 0.5
+  const fit=(e,t,to)=>{if(to==='float'&&t==='int')promoteF(e);if(t==='any'){if(to==='matrix')return false;e.chk=to;return true;}if(to==='int'&&t==='float'&&e&&e.anyInt)return true;return assignable(to,t);};   // 리스트 항목으로 계산한 값(l[1] - 1)은 int 에도 넣을 수 있음   // list · compound 도 실행할 때 확인
   let curFn=null;   // 지금 검사 중인 함수 (return(값) 용)
   let runK=-1,runN=0;   // 지금 검사 중인 run 이 몇 번째인지
   const listOf=(n,sc)=>{if(hget(mod.uses,n))return null;const i=look(n,sc);return i&&isL(i.ty)?i:null;};
@@ -2455,7 +2469,8 @@ function check(mod,prog){
       }
       else if(al===SFK_ID){   // SteamFunk — 기체 (DisPlayer = 2D · obJector = 3D)
         if(!usesDisp(mod))throw E("SteamFunk 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다",c);
-        const T=Object.values(mod.uses).includes(OJE_ID)?SFK_FUNCS3:SFK_FUNCS2,sp=hget(T,c.name);
+        const T=Object.values(mod.uses).includes(OJE_ID)?SFK_FUNCS3:SFK_FUNCS2;let sp=hget(T,c.name);
+        if(sp&&c.name==='setWind'&&c.args.length===6)sp={params:T===SFK_FUNCS3?['mat13','mat13','mat13','float','int','bit']:['mat12','mat12','mat12','float','int','bit']};   // 구역 바람 (C 엔진 RWIND2/3 와 같음)
         if(!sp)throw E(`SteamFunk 에 '${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(T).map(n=>c.lib+'.'+n).join(', ')} · 값: ${c.lib}.density("id", 자리) · ${c.lib}.total("id"))`,c);
         params=sp.params;target={mod:SFK_ID,name:c.name};
       }
@@ -2490,6 +2505,11 @@ function check(mod,prog){
     }
     c.target=target;
     if(target.mod==='jawbreaker'&&c.name==='extends'&&!c.extOk)throw E('jaw.extends("부모.jb"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다',c);
+    if(target.mod==='jawbreaker'&&target.name==='return'&&c.leave){   // (0.10.2) returnVal();
+      if(!curFn)throw E('returnVal(); 은 함수(func 이름(...) { }) 안에서 그 함수를 끝낼 때 씁니다 — run{ } 하나를 끝내려면 jaw.terminateThis();',c);
+      if(curFn.retTy)throw E('값을 돌려주는 함수는 returnVal(값); 으로 끝냅니다',c);
+      ex(c.args[0],sc);c.ret=true;c.retTy='int';return;
+    }
     if(target.mod==='jawbreaker'&&target.name==='return'&&c.args.length===1){   // return(값);
       if(!curFn)throw E('returnVal(값) 은 값을 돌려주는 함수(func 형식 이름(...) { }) 안에서만 씁니다',c);
       if(!curFn.retTy&&!curFn.name)throw E('이 익명 함수는 값을 돌려주지 않습니다 — func(…) 형식 { } 처럼 ) 뒤에 돌려줄 형식을 쓰세요',c);
@@ -2763,8 +2783,10 @@ function check(mod,prog){
       if(!tg)throw E(`${target.name}() 는 반복문(loop)이나 조건문(if) 안에서만 쓸 수 있습니다`,c);
       c.jump=tg;if(tg.k==='if'){tg.jumpTarget=true;tg[target.name==='break'?'jBreak':'jReturn']=true;}
     }
-    if(target.mod===DIS_ID&&target.name==='setObjAlpha'&&c.args[1].k==='num'&&(c.args[1].v<0||c.args[1].v>255))
-      throw E(`투명도는 0 (안 보임) ~ 255 (불투명) 입니다 (받은 값: ${c.args[1].raw})`,c.args[1]);
+    if(target.mod===DIS_ID&&target.name==='setObjAlpha'&&c.args[1].k==='num'&&c.args[1].isFloat&&(c.args[1].v<0||c.args[1].v>1))
+      throw E(`투명도는 소수면 0 (안 보임) ~ 1 (불투명), 정수면 0 ~ 255 입니다 (받은 값: ${c.args[1].raw})`,c.args[1]);
+    if(target.mod===DIS_ID&&target.name==='setObjAlpha'&&c.args[1].k==='num'&&!c.args[1].isFloat&&(c.args[1].v<0||c.args[1].v>255))
+      throw E(`투명도는 0 (안 보임) ~ 255 (불투명) 입니다 · 소수로 쓰면 0 ~ 1 (받은 값: ${c.args[1].raw})`,c.args[1]);
     if(target.mod===DIS_ID&&target.name==='setObjCyl'&&c.args[2].k==='num'&&c.args[2].v<0)
       throw E(`반지름은 0 이상이어야 합니다 (받은 값: ${c.args[2].raw})`,c.args[2]);
     if(target.mod===DIS_ID&&target.name==='tagObj'&&c.args[1].k==='str'&&(!c.args[1].v||/[<>]/.test(c.args[1].v)))
@@ -4184,6 +4206,7 @@ async function execProgram(prog,io,ctl){
       if(wk){wakSub(B,h);moved=true;}
     }
     if(wk)wakSync(B);
+    if(RW.length&&rwBodies3(B,dt))moved=true;   // 구역 바람 (sf.setWind 여섯 칸)
     if(FLS.length&&fluStep(B,dt))moved=true;   // Fluwery 액체
     if(GSS.length&&gasStep(3,B,dt))moved=true;   // SteamFunk 3D 기체
     for(const o of B){   // 트리거
@@ -4810,6 +4833,7 @@ async function execProgram(prog,io,ctl){
       const dc=d[c];U1[c]+=gk*(bu*(dc<2?dc:2)+3.0*T[c])*dt;
       const f=wk*(dc<0.02?1:0.4);for(let a=0;a<D;a++){const u=G.u[a];u[c]+=(wind[a]-u[c])*f;}
     }
+    if(RW.length&&rwAny(D))rwGas(G,dt);   // 구역 바람
     gSwirl(G,dt);
     const vmax=4*h/dt;for(let a=0;a<D;a++){const u=G.u[a];for(let c=0;c<n;c++){const v=u[c];if(v>vmax)u[c]=vmax;else if(v<-vmax)u[c]=-vmax;}}
     gProject(G);   // 압력은 한 번 (힘 뒤) — 옮기기는 발산 없는 속도로
@@ -4859,6 +4883,62 @@ async function execProgram(prog,io,ctl){
     o.gas=G;G.o=o;redraw();
   }
   const sfkVec=(v,n,D)=>{if(D===3)return mat3(v,n);if(!v||v.r!==1||v.c!==2)throw rt('matrix[1, 2] 행렬 ([x, y]) 이 필요합니다',n);return [v.d[0],v.d[1],0];};
+  // 구역 바람 (sf.setWind 여섯 칸 · C 엔진 g08 RWind 와 같은 식): 바람 빠르기 w = √(2q/1.2) · 힘 = q × 넓이 × (상대 빠르기 / w)² · 통과 false = 앞의 몸이 바람 그늘
+  const RW=[];
+  function rwPrune(){const now=performance.now();for(let i=RW.length-1;i>=0;i--)if(RW[i].until>0&&now>=RW[i].until)RW.splice(i,1);}
+  function rwUp(r,p){let t=1e300;for(let a=0;a<r.dim;a++){const u=-r.d[a];if(u>1e-12)t=Math.min(t,(r.hi[a]-p[a])/u);else if(u<-1e-12)t=Math.min(t,(r.lo[a]-p[a])/u);}return t>0?t:0;}
+  function rwSeg(p,u,tm,c,hf,D){let t0=1e-6,t1=tm;for(let a=0;a<D;a++){const lo=c[a]-hf[a]-p[a],hi=c[a]+hf[a]-p[a];if(Math.abs(u[a])<1e-12){if(lo>0||hi<0)return false;continue;}let ta=lo/u[a],tb=hi/u[a];if(ta>tb){const w=ta;ta=tb;tb=w;}if(ta>t0)t0=ta;if(tb<t1)t1=tb;if(t0>t1)return false;}return true;}
+  function rwFrac(r,c,hf){let f=1;for(let a=0;a<r.dim;a++){const s=2*hf[a];if(s<1e-9){if(c[a]<r.lo[a]||c[a]>r.hi[a])return 0;continue;}const o=Math.min(c[a]+hf[a],r.hi[a])-Math.max(c[a]-hf[a],r.lo[a]);if(o<=0)return 0;f*=Math.min(1,o/s);}return f;}
+  const rwAny=D=>{rwPrune();return RW.some(r=>r.dim===D);};
+  function rwStep2(dt){   // 2D colliders
+    if(!rwAny(2)||dt<=0)return false;if(dt>0.05)dt=0.05;
+    const O=[],C=[],H=[];
+    for(const o of objects.values()){if(!o.col||!live(o)||o.ui)continue;const an=(o.angle||0)*D2R,ca=Math.abs(Math.cos(an)),sa=Math.abs(Math.sin(an)),hx=Math.abs(o.col.size[0])/2,hy=Math.abs(o.col.size[1])/2;O.push(o);C.push([o.pos.d[0]+o.col.off[0],o.pos.d[1]+o.col.off[1],0]);H.push([ca*hx+sa*hy,sa*hx+ca*hy,0]);}
+    let moved=false;
+    for(const r of RW){
+      if(r.dim!==2)continue;const u=[-r.d[0],-r.d[1],0],W=r.w*100;
+      for(let i=0;i<O.length;i++){
+        const o=O[i];if(o.anchored)continue;const im=colInvM(o,1);if(im>=1e11)continue;
+        const f=rwFrac(r,C[i],H[i]);if(f<=0)continue;
+        const vr=W-(o.vel.d[0]*r.d[0]+o.vel.d[1]*r.d[1]);if(vr<=0)continue;
+        if(!r.pass){const tm=rwUp(r,C[i]);let sh=false;for(let j=0;j<O.length&&!sh;j++)if(j!==i)sh=rwSeg(C[i],u,tm,C[j],H[j],2);if(sh)continue;}
+        const L=(Math.abs(r.d[0])*2*H[i][1]+Math.abs(r.d[1])*2*H[i][0])/100,x=vr/W,dv=Math.min(vr,r.q*L*f*x*x*im*dt*100);
+        o.vel={r:1,c:2,d:[o.vel.d[0]+r.d[0]*dv,o.vel.d[1]+r.d[1]*dv]};moved=true;
+      }
+    }
+    return moved;
+  }
+  function rwBodyBox(o){const m=o.m3,c=bodyC(o);if(m.body===2)return [c,[m.brad,m.brad,m.brad]];const h=[m.bsize[0]/2,m.bsize[1]/2,m.bsize[2]/2];
+    if(m.brot&&(m.rot[0]||m.rot[1]||m.rot[2])){const R=rotMat(m.rot),g=k=>R.d?R.d[k]:R[k];return [c,[0,1,2].map(a=>Math.abs(g(a*3))*h[0]+Math.abs(g(a*3+1))*h[1]+Math.abs(g(a*3+2))*h[2])];}return [c,h];}
+  function rwBodies3(B,dt){   // jook 몸
+    if(!rwAny(3)||!B.length)return false;const C=[],H=[];for(const o of B){const [c,h]=rwBodyBox(o);C.push(c);H.push(h);}
+    let moved=false;
+    for(const r of RW){
+      if(r.dim!==3)continue;const u=[-r.d[0],-r.d[1],-r.d[2]];
+      for(let i=0;i<B.length;i++){
+        const o=B[i],m=o.m3,im=bodyInvM(o);if(m.btrig||im<=0||sbOf(o))continue;
+        const f=rwFrac(r,C[i],H[i]);if(f<=0)continue;const bv=bodyV(o);
+        const vr=r.w-(bv[0]*r.d[0]+bv[1]*r.d[1]+bv[2]*r.d[2]);if(vr<=0)continue;
+        if(!r.pass){const tm=rwUp(r,C[i]);let sh=false;for(let j=0;j<B.length&&!sh;j++)if(j!==i&&!B[j].m3.btrig)sh=rwSeg(C[i],u,tm,C[j],H[j],3);if(sh)continue;}
+        const A=m.body===2?Math.PI*m.brad*m.brad:Math.abs(r.d[0])*4*H[i][1]*H[i][2]+Math.abs(r.d[1])*4*H[i][0]*H[i][2]+Math.abs(r.d[2])*4*H[i][0]*H[i][1];
+        const x=vr/r.w,dv=Math.min(vr,r.q*A*f*x*x*im*dt);for(let a=0;a<3;a++)bv[a]+=r.d[a]*dv;moved=true;
+      }
+    }
+    return moved;
+  }
+  function rwGas(G,dt){   // 기체: 구역 안 칸의 속도를 바람 쪽으로 (그늘은 막힌 칸 뒤 한 줄만 — C 엔진보다 단순)
+    const D=G.dim,h=G.cs,N=[G.nx,G.ny,D===3?G.nz:1],kk=1-Math.exp(-4*dt);
+    for(const r of RW){
+      if(r.dim!==D)continue;const lo=[0,0,0],hi=[0,0,0];let empty=false;
+      for(let a=0;a<D;a++){lo[a]=Math.max(0,Math.ceil((r.lo[a]-G.lo[a])/h-0.5));hi[a]=Math.min(N[a]-1,Math.floor((r.hi[a]-G.lo[a])/h-0.5));if(lo[a]>hi[a])empty=true;}
+      if(empty)continue;const W=r.w*(D===2?100:1);
+      for(let k=lo[2];k<=hi[2];k++)for(let j=lo[1];j<=hi[1];j++)for(let i=lo[0];i<=hi[0];i++){
+        const c=i+G.nx*j+G.sxy*k;if(G.sol[c])continue;
+        if(!r.pass){const pi=Math.round(i-r.d[0]),pj=Math.round(j-r.d[1]),pk=D===3?Math.round(k-r.d[2]):k;if(pi>=0&&pj>=0&&pk>=0&&pi<N[0]&&pj<N[1]&&pk<N[2]&&G.sol[pi+G.nx*pj+G.sxy*pk])continue;}
+        for(let a=0;a<D;a++){const u=G.u[a];u[c]+=(W*r.d[a]-u[c])*kk;}
+      }
+    }
+  }
   function sfkCall(c,env,n){
     const A=c.args,num=k=>+ev(A[k],env);
     if(!objOn)throw rt(NOOBJ,c);
@@ -4873,6 +4953,19 @@ async function execProgram(prog,io,ctl){
       const s=num(0);
       if(D===2){if(!(s>=2&&s<=64))throw rt(`2D 칸 크기는 2 ~ 64 (화소) 입니다 (받은 값: ${fmtAny(s)})`,A[0]);SFK_CS2=s;}
       else{if(!(s>=0.02&&s<=4))throw rt(`3D 칸 크기는 0.02 ~ 4 입니다 (받은 값: ${fmtAny(s)})`,A[0]);SFK_CS3=s;}
+      return;
+    }
+    if(n==='setWind'&&A.length===6){   // 구역 바람 (C 엔진 g11 와 같은 규칙)
+      const p1=vec(0),p2=vec(1),d=vec(2),L=Math.hypot(...d),q=num(3),ms=num(4),pass=!!ev(A[5],env);
+      if(!(L>1e-9)||!isFinite(L))throw rt('방향이 0 입니다 (바람이 부는 쪽 벡터)',A[2]);
+      if(!(q>=0&&q<=100000))throw rt(`강도는 0 ~ 100000 (바람의 압력 · 1 넓이에 강도만큼의 힘) 입니다 (받은 값: ${fmtAny(q)})`,A[3]);
+      if(!(ms>=0&&ms<=86400000))throw rt(`지속은 0 ~ 86400000 ms 입니다 (0 = 영원히) (받은 값: ${fmtAny(ms)})`,A[4]);
+      rwPrune();if(q<=0)return;
+      if(RW.length>=64)RW.shift();
+      const r={dim:D,q,w:Math.sqrt(2*q/1.2),pass,until:ms>0?performance.now()+ms:0,lo:[0,0,0],hi:[0,0,0],d:[0,0,0]};
+      for(let a=0;a<D;a++){r.lo[a]=Math.min(p1[a],p2[a]);r.hi[a]=Math.max(p1[a],p2[a]);r.d[a]=d[a]/L;}
+      RW.push(r);
+      if(D===3){if(!boxOn){boxOn=true;boxLast=performance.now();}ojeKick();}else physStart();
       return;
     }
     const id=idArg(c,0,env),G=gasOf(id);
@@ -6282,6 +6375,7 @@ async function execProgram(prog,io,ctl){
       if(cs.length>1&&(moved||st===0)){colH=h;collide(cs);}
       any=any||moved;
     }
+    if(RW.length&&rwStep2(dt)){any=true;active=true;}   // 구역 바람 (2D colliders)
     if(GSS.length){if(gasStep(2,null,dt))any=true;if(gasAny(2))active=true;}   // SteamFunk 2D 기체 (있는 동안 틱이 계속 돎)
     if(camOn&&camFollow()){any=true;active=true;}   // 오브젝트를 따라가는 카메라
     if(any||anims.size)checkTriggers();
@@ -7979,7 +8073,7 @@ async function execProgram(prog,io,ctl){
           camName(id,c);objects.set(id,no);redraw();if(!old)born(no,c);return;
         }
         case 'setObjAlpha':{   // 투명도 0 (안 보임) ~ 255 (불투명) · 범위 밖은 0 · 255 로 맞춤 · for ms 면 천천히
-          const o=objOf(idArg(c,0,env),c),a=Math.max(0,Math.min(255,Math.round(+ev(c.args[1],env))||0)),ms=tweenMs(c,env);
+          const aF=c.args[1].ty==='float'&&!c.args[1].anyInt,o=objOf(idArg(c,0,env),c),a=Math.max(0,Math.min(255,Math.round(+ev(c.args[1],env)*(aF?255:1))||0)),ms=tweenMs(c,env);   // (0.10.2) 소수 = 0 ~ 1
           if(ms>0)return tween(o,'alpha',[a],ms);
           if((o.alpha==null?255:o.alpha)!==a){o.alpha=a;redraw();}
           return;
@@ -8758,11 +8852,11 @@ function genC(prog){
       case 'setObjCyl':return withIds(A[1],L,id=>`jb_setObjCyl(${id}, ${msrc(A[0])}, ${cx(A[2])}, ${colorC(A[3])}, ${ln});`);
       case 'setText':used.ttf=true;return withIds(A[2],L,id=>`jb_setText(${id}, ${msrc(A[0])}, ${cx(A[1])}, ${cx(A[3])}, ${cx(A[4])}, ${colorC(A[5])}, ${ln});`);
       case 'setObjPos':case 'setObjScale':case 'setObjAlpha':case 'setObjColor':case 'setObjOverlay':{
-        const to=t.name==='setObjAlpha'?`(const double[]){ (double)(${cx(A[1])}) }`:t.name==='setObjColor'?`jb_colrgb(${colorC(A[1])})`:t.name==='setObjOverlay'?`jb_ovrgba(${colorC(A[1])}, ${cx(A[2])})`:msrc(A[1]);
+        const aK=t.name==='setObjAlpha'&&A[1].ty==='float'&&!A[1].anyInt?' * 255':'',to=t.name==='setObjAlpha'?`(const double[]){ (double)(${cx(A[1])})${aK} }`:t.name==='setObjColor'?`jb_colrgb(${colorC(A[1])})`:t.name==='setObjOverlay'?`jb_ovrgba(${colorC(A[1])}, ${cx(A[2])})`:msrc(A[1]);
         if(!s.forExpr){
           if(t.name==='setObjPos')return withIds(A[0],L,id=>`jb_setPos(${id}, ${msrc(A[1])}, ${ln});`);
           if(t.name==='setObjScale')return withIds(A[0],L,id=>`jb_setScale(${id}, ${msrc(A[1])}, ${ln});`);
-          if(t.name==='setObjAlpha')return withIds(A[0],L,id=>`jb_setAlpha(${id}, ${cx(A[1])}, ${ln});`);
+          if(t.name==='setObjAlpha')return withIds(A[0],L,id=>`jb_setAlpha(${id}, ${cx(A[1])}${aK}, ${ln});`);
           if(t.name==='setObjOverlay')return withIds(A[0],L,id=>`jb_setOverlay(${id}, ${colorC(A[1])}, ${cx(A[2])}, ${ln});`);
           return withIds(A[0],L,id=>`jb_setcolor(${id}, ${colorC(A[1])}, ${ln});`);
         }
@@ -8799,7 +8893,7 @@ function genC(prog){
       case 'ascendObjLayer':return withIds(A[0],L,id=>`jb_ascendLayer(${id}, ${cx(A[1])}, ${ln});`);
       case 'setTxtContent':return withIds(A[0],L,id=>`jb_settext(${id}, ${cx(A[1])}, ${ln});`);
       case 'tagObj':return withIds(A[0],L,id=>`jb_tagObj(${id}, ${cx(A[1])}, ${ln});`);
-      case 'setObjAlpha':return withIds(A[0],L,id=>`jb_setAlpha(${id}, ${cx(A[1])}, ${ln});`);
+      case 'setObjAlpha':{const aK=A[1].ty==='float'&&!A[1].anyInt?' * 255':'';return withIds(A[0],L,id=>`jb_setAlpha(${id}, (${cx(A[1])})${aK}, ${ln});`);}
       case 'disableObj':case 'enableObj':return withIds(A[0],L,id=>`jb_enableObj(${id}, ${t.name==='enableObj'?1:0}, ${ln});`);
       case 'getVar':{
         const ty=s.asInfo.ty,nm=vname(s.asInfo);
@@ -8934,6 +9028,7 @@ function genC(prog){
           else if(t.name==='goTo')L(`goto jb_go_${cid(s.file)}_${s.args[0].v};${s.gotoLabel?`   /* goTo("${s.gotoLabel.replace(/\*\//g,'')}") */`:''}`);
           else if(t.name==='label')L(`/* label("${String(s.args[0].v).replace(/\*\//g,'')}") */`);
           else if(t.name==='break')L(s.jump.k==='loop'?'break;':`goto jb_ifend_${s.jump.lbl};`);
+          else if(t.name==='return'&&s.leave)L('return;');
           else if(t.name==='return'&&s.ret){
             if(s.retTy==='string'){used.set=true;L(`{ jb_set(jb_o_, ${cx(s.args[0])}); return jb_o_; }`);}
             else if(isL(s.retTy)){L('{');lassign('(*jb_o_)',s.args[0],x=>L('    '+x));L('    return jb_o_;');L('}');}

@@ -1,0 +1,16 @@
+Use jawbreaker call jaw;
+func stopAt(int n){ if [n > 2]{ returnVal(); } print("lf under " + n); }
+run{
+    int a = 3;
+    int b = 5;
+    float g = 64 / 128;
+    int q = 64 / 128;
+    bit nb = not [a > b];
+    if [a > 1 and b > 4]{ print("lf and 1"); }
+    if [a > 9 or not b > 9]{ print("lf or 1"); }
+    stopAt(1);
+    stopAt(5);
+    print("lf g " + g + " q " + q + " nb " + nb);
+    print("lf ok");
+    jaw.terminate();
+}
