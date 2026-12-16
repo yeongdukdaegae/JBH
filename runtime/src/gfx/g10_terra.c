@@ -36,13 +36,15 @@ static int terCall(Node *c, Env *env, const char *n) {
     }
     if (IS("setTerrain") || IS("setTerrainNoise") || IS("setTerrainFlat")) {
         double p[3], sz[3]; mat13(c->args.v[0], env, p); mat13(c->args.v[1], env, sz);
-        if (!(sz[0] > 0 && sz[2] > 0 && sz[1] >= 0)) RT(c->args.v[1], "크기 [가로, 높이, 깊이] 는 가로 · 깊이가 0 보다 크고 높이가 0 이상입니다");
+        double cell = 0; if (IS("setTerrain") && c->args.n >= 5) { cell = numArg(c->args.v[4], env); if (!(cell > 0)) RT(c->args.v[4], "칸 크기는 0 보다 커야 합니다 (그림 픽셀 하나가 덮는 세계 단위 · 받은 값: %g)", cell); }
+        if (!((cell > 0 || (sz[0] > 0 && sz[2] > 0)) && sz[1] >= 0)) RT(c->args.v[1], "크기 [가로, 높이, 깊이] 는 가로 · 깊이가 0 보다 크고 높이가 0 이상입니다");
         const char *in = jb_in(idArg(c, 2, env)); int nx = 2, nz = 2; const unsigned char *b = NULL; size_t len = 0;
         if (IS("setTerrain")) {
             char *path = strArg(c->args.v[3], env); b = proj_bytes(path, &len);
             if (!b) { char m[300]; snprintf(m, sizeof m, "%s", path); free(path); RT(c->args.v[3], "높이 그림 '%s' 을(를) 찾을 수 없습니다", m); }
             free(path); int w, h; if (!ter_png_size(b, len, &w, &h)) RT(c->args.v[3], "높이 그림을 읽을 수 없습니다 (PNG · JPG 회색 그림)");
             nx = w > TER_LIM ? TER_LIM : w; nz = h > TER_LIM ? TER_LIM : h;
+            if (cell > 0) { sz[0] = (w > 1 ? w - 1 : 1) * cell; sz[2] = (h > 1 ? h - 1 : 1) * cell; }   /* (0.10.2) 가로 · 깊이 = 그림 크기 × 칸 크기 ([가로, 높이, 깊이] 의 가로 · 깊이는 무시 · 높이 = 흰색일 때 높이) */
         } else {
             double g[2]; mat12(c->args.v[3], env, g);
             for (int a = 0; a < 2; a++) if (!(g[a] >= 1 && g[a] <= TER_LIM - 1)) RT(c->args.v[3], "격자 [칸 x, 칸 z] 는 1 ~ %d 칸입니다 (한도는 tra.setTerrainLimit · 받은 값: %g)", TER_LIM - 1, g[a]);

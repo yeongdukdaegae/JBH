@@ -5,6 +5,7 @@
 //
 // ── Creating (pos = center of the terrain box · size [width, height, depth] · calling again with the same id recreates it) ──
 //   tra.setTerrain(pos, [w, h, d], "id", "height.png");          grayscale image = heights (black = bottom · white = top) · 8 or 16 bit · image size = grid (shrunk above the limit)
+//   tra.setTerrain(pos, [w, h, d], "id", "image.png", cellSize);   (0.10.2) map from your own image: width · depth = (image pixels − 1) × cell size (w · d ignored) · height = brightness (colour images are read as brightness · white = h)
 //   tra.setTerrainNoise(pos, [w, h, d], "id", [cellsX, cellsZ], seed, roughness);   Perlin-noise hills (cells 1 – limit − 1 · roughness 0 – 1 · same seed = same land)
 //   tra.setTerrainFlat(pos, [w, h, d], "id", [cellsX, cellsZ]);      flat ground (height 0 = bottom of the box) — sculpt it with the brushes below
 //   tra.setTerrainLimit(n);                  limit on vertices per side (= heightmap pixels) (17 – 4097 · default 1025 · applies to terrains made afterwards · bigger = more memory and drawing work)

@@ -1,5 +1,6 @@
 0.10.2
 新增
+- tra.setTerrain 第五個值 = 格子大小：用自己的圖片（彩色按明度）做地圖，一個像素覆蓋的世界單位決定地圖大小
 - HTML: opx.setAO 環境光遮蔽 (WebGL2) · tra.setSquareMode(bit) (setSqM) 地形圖層邊界按格子變成方形磁磚
 - Terra 近處地面更清晰：內建地形紋理（terra/grass · dirt · rock 等 8 種）改為 1024px · EXE(GL) · HTML(WebGL) 中距相機 80m 內的地面直接繪製原圖層紋理細節（繪製的道路 · 懸崖 · 草色保持不變）
 - 清單延遲複製: 指派 · 傳參 · 欄位 · 回傳時不再立即複製清單，而是共用，只在修改時複製 (大清單更快 · 結果與以前相同 · JDH_NOCOW=1 = 舊方式)

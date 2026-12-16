@@ -578,6 +578,12 @@ jobs:
           jdh new project PlantGame && cp tests/fixtures/plant-main.jb PlantGame/main.jb
           (cd PlantGame && timeout 120 jawbreaker . | tee ../plant-out.txt)
           bad=0; for e in 'plant dome [1]' 'plant ramp [1]' 'plant trig 1' 'plant count 30 30 0' 'plant rock [1]' 'plant bush [1]' 'plant real 16' 'plant trunk [1] [1]' 'plant grass ok' 'plant ok'; do grep -qxF "$e" plant-out.txt || { echo "✖ 없음 (Terra 심기): $e"; bad=1; }; done; exit $bad
+      - name: (0.10.2) Terra 자체 그림 + 칸 크기 (setTerrain 값 5개 · 색 그림 명도)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project TimgGame && cp tests/fixtures/timg-main.jb TimgGame/main.jb && cp tests/fixtures/timg-map.png TimgGame/
+          (cd TimgGame && timeout 120 jawbreaker . | tee ../timg-out.txt)
+          bad=0; for e in 'ti h -50 -4 -25' 'ti ok'; do grep -qxF "$e" timg-out.txt || { echo "✖ 없음 (Terra 자체 그림): $e"; bad=1; }; done; exit $bad
       - name: (0.10.2) Terra 절벽 텍스쳐 · 흩뿌림 밉맵 (setCliffTexture · setPoliageMipmap · 직접 만든 모델 흩뿌리기)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
