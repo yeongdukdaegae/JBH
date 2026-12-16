@@ -506,6 +506,16 @@ static void *openLib(char **why) {
     if (lib && *lib) m = dlopen(lib, RTLD_NOW | RTLD_GLOBAL);
     static const char *names[] = {"libpython3.so", "libpython3.14.so.1.0", "libpython3.13.so.1.0", "libpython3.12.so.1.0", "libpython3.11.so.1.0", "libpython3.10.so.1.0", NULL};
     for (int i = 0; !m && names[i]; i++) m = dlopen(names[i], RTLD_NOW | RTLD_GLOBAL);
+#ifdef __APPLE__
+    /* macOS: python.org 설치본 (Python.framework) · Homebrew (Apple 실리콘 /opt/homebrew · 인텔 /usr/local) */
+    for (int v = 14; !m && v >= 10; v--) {
+        const char *pre[] = {"/Library/Frameworks/Python.framework/Versions/3.%d/Python",
+                             "/opt/homebrew/opt/python@3.%d/Frameworks/Python.framework/Versions/3.%d/Python",
+                             "/usr/local/opt/python@3.%d/Frameworks/Python.framework/Versions/3.%d/Python",
+                             "/opt/homebrew/lib/libpython3.%d.dylib", "/usr/local/lib/libpython3.%d.dylib", NULL};
+        for (int k = 0; !m && pre[k]; k++) { char *f = jb_fmt(pre[k], v, v); m = dlopen(f, RTLD_NOW | RTLD_GLOBAL); free(f); }
+    }
+#endif
     if (!m) { *why = jb_fmt("파이썬을 찾지 못했습니다 (libpython3 · JDH_PYLIB)"); return NULL; }
     if (HOME) setenv("PYTHONHOME", HOME, 1);
     return m;
