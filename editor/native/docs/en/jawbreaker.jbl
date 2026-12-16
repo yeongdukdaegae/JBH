@@ -305,8 +305,8 @@
 //     setUpJaw("file") = jaw.setup  ·  sendJaw("file") = jaw.sendto (this flow ends)  ·  jawWait(ms) = jaw.wait (put it in long loops)
 //     jawVar("hp") house variable (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(name, rows, cols) → pointer · Python: .value · matrix = numpy · JS: typed array [0])
 //     jawHouse(bytes) the house (made if missing · when the start file is C · Python · JS)
-//     transmit: transmittToOther("id", "text") · isTransmitted("id") (bit · something unread) · transmittContent("id") (string · the latest text · reading sets isTransmitted to 0 · "" if nothing came)
-//           JB: jaw.transmittToOther("id", "text"); · jaw.isTmed("id") · jaw.TmCn("id") — all languages · all files share one mailbox (the latest text per id)
+//     transmit: transmittToOther("id", value, "type") · isTransmitted("id") (bit · something unread) · transmittType("id") (the type it came as) · transmittContent("id", "type") (the value in that type · reading sets isTransmitted to 0)
+//           JB: jaw.transmittToOther("id", value, type); (value = a variable or expression · no type means string) · jaw.isTmed("id") · jaw.TmCn("id", type) — all languages · all files share one mailbox (the latest per id) · a type mismatch is an error (a catchable exception in Python · JS)
 //     engine commands directly: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (value = JSON) · jawUse("DisPlayer", "dis")
 //                     Python · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("library.command", …)
 //   · each flow has its own thread like a run · only one runs at a time (global lock) · house variables sync when turns change and around C · Python · JS calls

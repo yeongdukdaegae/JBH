@@ -486,6 +486,8 @@ await pg.evaluate(()=>{for(const n of ['debug-bad.jb','debug-idx.jb','debug-loop
  ok(R.d===2,'fix: js error line found without running code: '+R.d);}
 {const L=await run('Use jawbreaker call jaw;\nrun{\n    print(jaw.isTmed("a") + " [" + jaw.TmCn("a") + "]");\n    jaw.transmittToOther("a", "hi");\n    print(jaw.isTmed("a") + " " + jaw.TmCn("a") + " " + jaw.isTmed("a") + " " + jaw.TmCn("a"));\n}\n');
  ok(L.includes('0 []')&&L.includes('1 hi 0 hi'),'transmit: jaw.transmittToOther · isTmed · TmCn (0.10.2): '+L.join('|'));}
+{const L=await run('Use jawbreaker call jaw;\nrun{\n    var int call hp = 70;\n    var matrix[1, 3] call pos = [1.5, 2, 3];\n    jaw.transmittToOther("hp", hp, int);\n    jaw.transmittToOther("pos", pos, matrix[1, 3]);\n    var int call g = jaw.TmCn("hp", int);\n    print(g + 1);\n    print(jaw.TmCn("pos", matrix[1, 3]));\n    print(jaw.TmCn("pos"));\n    var float call bad = jaw.TmCn("hp", float);\n}\n');
+ ok(L.includes('71')&&L.includes('[1.5, 2, 3]')&&L.includes('[1.5,2,3]')&&L.some(x=>x.includes('int 로 왔습니다 (float 로 받으려 함)')),'transmit with types: jaw.transmittToOther("id", 값, 형식) · jaw.TmCn("id", 형식): '+L.join('|'));}
 {await pg.evaluate(()=>{openSettings();});await pg.waitForTimeout(300);
  const t=await pg.evaluate(()=>{const p=document.querySelector('pre.patch');return p?p.textContent:'';});
  ok(/^\d+\.\d+\.\d+/.test(t)&&t.includes("\n0.8.9\n")&&t.includes('deBug')&&t.includes('Zerver')&&t.includes('Store'),'patch notes at the bottom of the settings: '+t.slice(0,40));

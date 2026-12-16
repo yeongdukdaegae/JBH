@@ -26,7 +26,7 @@ extern const int JDH_NLIBS;
 void jdh_log(const char *text);
 void jdh_error(const char *text);
 /* (0.10.2) JawHelper — C · 파이썬 파일이 다른 파일을 실행 · 기다림 · 변수 집 */
-void jdh_jaw_setup(const char *path); void jdh_jaw_send(const char *path); void jdh_jaw_wait(double ms); void jdh_jaw_transmit(const char *id, const char *msg); int jdh_jaw_tmed(const char *id); const char *jdh_jaw_tmcn(const char *id);
+void jdh_jaw_setup(const char *path); void jdh_jaw_send(const char *path); void jdh_jaw_wait(double ms); void jdh_jaw_transmit(const char *id, const char *msg, const char *ty); int jdh_jaw_tmed(const char *id); const char *jdh_jaw_tmcn(const char *id, const char *want); const char *jdh_jaw_tmty(const char *id);
 void *jdh_jaw_var(const char *name, int kind, int rows, int cols); void *jdh_jaw_house(int bytes, int *n);
 int rt_foreign_kind(const char *path);   /* 1 = .py · 2 = .c · .cpp · 0 = 그 밖 (.jb) */
 const char *py_flow(const char *path);   /* py.c — 파이썬 파일을 흐름으로 (sendJaw 면 그 경로 · 끝나면 NULL) */

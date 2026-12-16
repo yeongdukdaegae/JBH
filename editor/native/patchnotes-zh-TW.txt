@@ -6,7 +6,7 @@
 · 變數之家: jaw.setVarHouse(共享緩衝區) · var house 型別 call 名字 — C · Python · JS 依名字原地讀寫家變數
 · JS 子語言: Use js "lib/x.js" call m; (QuickJS · 只放進使用 JS 的遊戲) · js.exec · eval · set · get
 · 執行其他語言的檔案: jaw.setup · sendto 也接受 .py · .js · .c · .cpp (流程) · 也可作起始檔案 · JawHelper (setUpJaw · sendJaw · jawWait · jawVar · jawHouse · JAW_MAIN)
-· 傳送: jaw.transmittToOther("id", "內容") · 接收 jaw.isTmed("id") (bit) · jaw.TmCn("id") (string) — C · Python · JS 透過 JawHelper 的 transmittToOther · isTransmitted · transmittContent 使用同一個郵箱
+· 傳送: jaw.transmittToOther("id", 值, 型別) · 接收 jaw.isTmed("id") (bit) · jaw.TmCn("id", 型別) — 值可為變數 · 運算式 · 型別 int · float · bit · string · list · compound · matrix[r, c] · C · Python · JS 透過 JawHelper 的 transmittToOther · isTransmitted · transmittType · transmittContent 使用同一郵箱 · JawHelper 錯誤在 Python · JS 中可作為例外捕捉
 · 直接呼叫引擎命令: C jawCall · jawGet · jawUse · Python · JS jaw.函式庫.命令(…)
 · 官方外掛 Git (預設開啟): 已改檔案 · 差異 · 暫存 · 提交 (Ctrl+Enter) · Push · Pull · Fetch · 分支 · 連接遠端 · 從 Git 取得 (clone) · 建立儲存庫 · 專案樹顏色 (M · A · U · !) · 狀態列分支 — 使用電腦上安裝的 git
 · 外掛 API 2 新增 (0.10.2): uTreeMark · uStatusSlot · uOpenProject · JDH_EV_FOCUS · Ctrl+Enter 也傳給 cv 視窗

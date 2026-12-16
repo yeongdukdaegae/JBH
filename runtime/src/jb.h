@@ -183,6 +183,7 @@ struct Node {
     NodeList body, then, els; int hasEls;
     int elseIf;
     int pub;
+    int tyLit, tyOk;  /* (0.10.2) 형식 낱말을 값 자리에 (jaw.transmittToOther · jaw.TmCn 의 마지막 값) — str = "int" · "matrix[2, 3]" … */
     int house;  /* (0.10.2) var house — 변수 집 (jaw.setVarHouse 의 공유 버퍼) 안에 사는 변수 */
     int priv;   /* (0.10.1) var private — run 안에서만 · obj.id 로 못 읽음 · 같은 run 에서 다시 실행되면 오류 */
     Param *params; int nparams;

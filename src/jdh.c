@@ -431,7 +431,7 @@ static const char *HOSTFN[][2] = {
     {"ws_open", "network"}, {"ws_state", "network|server"}, {"ws_send", "network|server"}, {"ws_peek", "network|server"}, {"ws_recv", "network|server"}, {"ws_close", "network|server"},   /* | = 둘 중 하나 (서버가 받은 WebSocket 도 같은 함수) */
     {"srv_listen", "server"}, {"srv_listen_tls", "server"}, {"srv_port", "server"}, {"srv_limit", "server"}, {"srv_close", "server"}, {"srv_next", "server"}, {"srv_ws", "server"},
     {"req_info", "server"}, {"req_size", "server"}, {"req_read", "server"}, {"req_respond", "server"},
-    {"jaw_setup", NULL}, {"jaw_send", NULL}, {"jaw_wait", NULL}, {"jaw_var", NULL}, {"jaw_house", NULL}, {"jaw_cmd", NULL}, {"jaw_use", NULL}, {"jaw_transmit", NULL}, {"jaw_tmed", NULL}, {"jaw_tmcn", NULL},   /* (0.10.2) JawHelper */
+    {"jaw_setup", NULL}, {"jaw_send", NULL}, {"jaw_wait", NULL}, {"jaw_var", NULL}, {"jaw_house", NULL}, {"jaw_cmd", NULL}, {"jaw_use", NULL}, {"jaw_transmit", NULL}, {"jaw_tmed", NULL}, {"jaw_tmty", NULL}, {"jaw_tmcn", NULL},   /* (0.10.2) JawHelper */
     {NULL, NULL}
 };
 /* 가져다 쓰는 host 함수가 모두 있는 것이고 그 권한이 선언에 있는지 — 문제마다 msg 를 부름 */

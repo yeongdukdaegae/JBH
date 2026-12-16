@@ -267,6 +267,15 @@ static const char *tyTxt(int t, Node *e) {
     return ty_name(t);
 }
 static int isNumA(Node *e, int t, int w) { if (t == TY_ANY) { e->chk = w ? w : TY_FLOAT; return 1; } return isNum(t); }
+static int fit(Node *e, int t, int to);
+static int tyLitTy(Node *a, int *d, const char *who) {   /* (0.10.2) 전송 형식 */
+    if (!a || a->k != N_STR || !a->tyLit) E(a, "%s 의 마지막 값은 형식입니다 (int · float · bit · string · matrix[행, 열] · list · compound)", who);
+    a->tyOk = 1; const char *s = a->str;
+    if (!strcmp(s, "int")) return TY_INT; if (!strcmp(s, "float") || !strcmp(s, "double")) return TY_FLOAT; if (!strcmp(s, "bit")) return TY_BIT;
+    if (!strcmp(s, "string")) return TY_STRING; if (!strcmp(s, "list")) return TY_LIST; if (!strcmp(s, "compound")) return TY_COMPOUND;
+    if (!strncmp(s, "matrix[", 7) && sscanf(s + 7, "%d, %d", &d[0], &d[1]) == 2) return TY_MATRIX;
+    E(a, "%s 로 보낼 수 있는 형식은 int · float · bit · string · matrix[행, 열] · list · compound 입니다 (받은 형식: %s)", who, s); return 0;
+}
 static int fit(Node *e, int t, int to) {
     if (t == TY_ANY) { if (to == TY_MATRIX) return 0; e->chk = to; return 1; }
     if (to == TY_INT && t == TY_FLOAT && e && e->anyInt) return 1;
@@ -447,7 +456,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     case N_NUM:
         if (!e->isFloat && e->num > 2147483647) E(e, "int 범위(최대 2147483647)를 넘는 숫자입니다");
         return e->ty = e->isFloat ? TY_FLOAT : TY_INT;
-    case N_STR: return e->ty = TY_STRING;
+    case N_STR: if (e->tyLit && !e->tyOk) E(e, "형식 '%s' 은(는) 값 자리에 쓸 수 없습니다 — jaw.transmittToOther(\"id\", 값, 형식) · jaw.TmCn(\"id\", 형식) 의 마지막 값에만 씁니다", e->str); return e->ty = TY_STRING;
     case N_BOOL: return e->ty = TY_BIT;
     case N_DPART: {   /* data.이름.getPart(시작, 끝) → data (0 부터 · 끝은 빠짐) */
         dataVar(e, sc, ns);
@@ -778,7 +787,13 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (e->args.v[0]->k == N_NUM && !(e->args.v[0]->num >= 1 && e->args.v[0]->num <= 1073741824)) E(e->args.v[0], "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다");
             e->isStrf = 1; return e->ty = TY_DATA;
         }
-        if (jaw && (!strcmp(e->name, "isTmed") || !strcmp(e->name, "TmCn"))) {   /* (0.10.2) 전송 받기: jaw.isTmed("id") → bit (새로 온 것이 있음) · jaw.TmCn("id") → string (가장 최근 내용 · 읽음으로 표시) */
+        if (jaw && (!strcmp(e->name, "isTmed") || !strcmp(e->name, "TmCn"))) {   /* (0.10.2) 전송 받기: jaw.isTmed("id") → bit (새로 온 것이 있음) · jaw.TmCn("id"[, 형식]) → 그 형식 (빼면 string · 가장 최근 내용 · 읽음으로 표시) */
+            if (e->name[0] == 'T' && e->args.n == 2) {
+                int t = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], t, TY_STRING)) E(e->args.v[0], "TmCn 의 첫 값은 문자열 (전송 id) 입니다 — 받은 형식: %s", tyTxt(t, e->args.v[0]));
+                int d[2] = {0, 0}; int w = tyLitTy(e->args.v[1], d, "TmCn");
+                if (w == TY_MATRIX) { e->dims[0] = d[0]; e->dims[1] = d[1]; e->hasDims = 1; }
+                e->isStrf = 1; return e->ty = w;
+            }
             if (e->args.n != 1) E(e, "'%s' 은(는) 값 1개 (\"전송 id\") 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             { int t = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], t, TY_STRING)) E(e->args.v[0], "%s 의 값은 문자열 (전송 id) 입니다 — 받은 형식: %s", e->name, tyTxt(t, e->args.v[0])); }
             e->isStrf = 1; return e->ty = e->name[0] == 'i' ? TY_BIT : TY_STRING;
@@ -1192,6 +1207,12 @@ argCheck:;
     int T_ = c->target;
 #define IS(mod, nm) (T_ == (mod) && !strcmp(c->name, nm))
     if (IS(M_JAW, "setVarHouse") && c->args.n == 1) { int t = ex(c->args.v[0], sc, ns); if (t != TY_ANY && t != TY_DATA) E(c->args.v[0], "setVarHouse 에는 공유 버퍼 (var data call 이름 = jaw.share(바이트 수);) 를 넣습니다 — 받은 형식: %s", tyTxt(t, c->args.v[0])); }
+    if (IS(M_JAW, "transmittToOther") && c->args.n == 3) {   /* (0.10.2) jaw.transmittToOther("id", 값, 형식); — 내용 = 변수 · 식 (그 형식이어야 함) */
+        int d[2] = {0, 0}; int w = tyLitTy(c->args.v[2], d, "transmittToOther"); Node *v = c->args.v[1]; int t = ex(v, sc, ns);
+        if (w == TY_MATRIX) { if (t != TY_ANY && (t != TY_MATRIX || (v->hasDims && (v->dims[0] != d[0] || v->dims[1] != d[1])))) E(v, "transmittToOther: 내용은 %s 이어야 합니다 (받은 형식: %s)", c->args.v[2]->str, tyTxt(t, v)); }
+        else if (!fit(v, t, w)) E(v, "transmittToOther: 내용은 %s 이어야 합니다 (받은 형식: %s)", c->args.v[2]->str, tyTxt(t, v));
+        np = 3; params[0] = TY_STRING; params[1] = TY_ANY; params[2] = TY_ANY;
+    }
     if (IS(M_JAW, "extends") && !c->extOk) E(c, "jaw.extends(\"부모.jb\"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다");
     if (IS(M_JAW, "return") && c->args.n == 1) {
         if (!curFn) E(c, "returnVal(값) 은 값을 돌려주는 함수(func 형식 이름(...) { }) 안에서만 씁니다");

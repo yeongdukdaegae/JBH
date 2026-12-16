@@ -1,16 +1,18 @@
 Use jawbreaker call jaw;
 run {
-    jaw.transmittToOther("toC", "JB→C");
-    jaw.transmittToOther("toPy", "JB→파이썬");
+    var int call hp = 70;
+    var matrix[1, 3] call pos = [1.5, 2, 3];
+    jaw.transmittToOther("toC", hp, int);
+    jaw.transmittToOther("toPy", pos, matrix[1, 3]);
     jaw.transmittToOther("toJs", "JB→JS");
     jaw.setup("w.c");
     jaw.setup("w.py");
     jaw.setup("w.js");
     var int call got = 0;
     loop (500) {
-        if (jaw.isTmed("fromC")) { print("JB 받음: " + jaw.TmCn("fromC")); got = got + 1; }
-        if (jaw.isTmed("fromPy")) { print("JB 받음: " + jaw.TmCn("fromPy")); got = got + 1; }
-        if (jaw.isTmed("fromJs")) { print("JB 받음: " + jaw.TmCn("fromJs")); got = got + 1; }
+        if (jaw.isTmed("fromC")) { print("JB 받음 C: " + (jaw.TmCn("fromC", int) + 1)); got = got + 1; }
+        if (jaw.isTmed("fromPy")) { var matrix[1, 2] call q = jaw.TmCn("fromPy", matrix[1, 2]); print("JB 받음 파이썬: " + q); got = got + 1; }
+        if (jaw.isTmed("fromJs")) { print("JB 받음 JS: " + jaw.TmCn("fromJs", bit) + " " + jaw.TmCn("fromJs")); got = got + 1; }
         if (got == 3) { print("끝 " + jaw.isTmed("fromC")); jaw.terminate(); }
         jaw.wait(10);
     }
