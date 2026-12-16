@@ -4,7 +4,7 @@
 /* (0.10.2) 소프트웨어 깊이 버퍼 — GLManager 없이 3D 를 CPU 로 칠함: 화소마다 카메라 깊이를 비교해 가까운 것만 (먼 것부터 칠하는 차례가 틀려 벽 · 물가가 깨지던 것)
  *   원근 보정 (1/z 로 색 · UV 보간) · 텍스쳐 쌍선형 · 반투명은 정렬 차례대로 섞되 깊이를 쓰지 않음 · 같은 깊이 (안개 덧칠) 는 통과
  *   가로 띠 (8 줄) 를 번갈아 일꾼에게 — 같은 화소는 한 일꾼만 칠하므로 차례가 지켜짐 · 결과는 미리 곱한 알파 판 하나로 화면에 */
-typedef struct { float x[3], y[3], w[3], c[3][4], u[3], v[3], n[3], sg, a0; int y0, y1, op, rt, bl, hv; float vn[3][2]; unsigned char bc[3]; const DbMir *m; float ior; } DbTri;
+typedef struct { float x[3], y[3], w[3], c[3][4], u[3], v[3], n[3], sg, a0; int y0, y1, op, rt, bl, hv; float vn[3][2]; unsigned char bc[3]; const DbMir *m; float ior; unsigned char rl; } DbTri;
 static DbTri *DBT_; static int DBTcap, DBTn;
 static float *DBZ; static uint32_t *DBC; static int DBW, DBH, DBcap, DBNI;
 static SDL_Texture *DBTX; static int DBTXW, DBTXH;
@@ -191,12 +191,13 @@ static void swShRows(int ya, int yb) {
 static void dbBand(void *cx, int i0, int i1) {
     (void)cx;
     for (int it = i0; it < i1; it++) {
-        static const int P1[3] = {1, 2, 3}; int np = DB_PASS == 5 ? 1 : (DB_RT ? 3 : 2);
+        static const int P1[3] = {1, 2, 3}, P6[2] = {2, 3}; int np = DB_PASS == 5 ? 1 : DB_PASS == 6 ? 2 : (DB_RT ? (RT_LAYERS ? 2 : 3) : 2);   /* (0.10.2) 두 겹 유리: 1 = 불투명 + 뒤 층 유리 · 6 = 앞 층 유리 + 반투명 */
         for (int pi = 0; pi < np; pi++) {
-            int pass = DB_PASS == 5 ? 5 : (DB_RT ? P1[pi] : (pi ? 3 : 1));
+            int pass = DB_PASS == 5 ? 5 : DB_PASS == 6 ? P6[pi] : (DB_RT ? P1[pi] : (pi ? 3 : 1));
             for (int ti = 0; ti < DBTn; ti++) {
                 const DbTri *T = &DBT_[ti];
-                if (pass == 1 ? ((T->rt && T->sg >= 0) || !T->op) : pass == 2 ? !T->rt : (T->rt || T->op)) continue;   /* 금속 (sg < 0) 은 불투명으로도 (바탕색) */
+                if (pass == 1 ? ((T->rt && T->sg >= 0) || !T->op) : pass == 2 ? !T->rt : (T->rt || T->op)) continue;
+                if (pass == 2 && RT_LAYERS && (T->sg >= 0 ? T->rl != RT_LAYER : RT_LAYER == 0)) continue;   /* 기본 그리기: 금속은 뒤 층 차례에 반사까지 칠함 → 앞 유리가 그 그림을 굴절 */   /* 금속 (sg < 0) 은 불투명으로도 (바탕색) */
                 for (int band = (T->y0 >> 3); (band << 3) <= T->y1; band++) {
                     if (band % DBNI != it) continue;
                     int ya = band << 3, yb = ya + 7; if (ya < T->y0) ya = T->y0; if (yb > T->y1) yb = T->y1;
@@ -422,7 +423,7 @@ static int dbDraw(void) {
     DBW = tw; DBH = th;
     memset(DBZ, 0, sizeof(float) * (size_t)tw * th); memset(DBC, 0, 4 * (size_t)tw * th);
     if (nT3B > DBTcap) { DBTcap = nT3B + 1024; DBT_ = jb_realloc(DBT_, sizeof(DbTri) * DBTcap); }
-    DBTn = 0; int nrt = 0, ngl = 0, nmt = 0;
+    DBTn = 0; int nrt = 0, ngl = 0, nmt = 0; int RLAY = 0; if (!MIRP) { rtLayers(); RLAY = RT_LAYERS; }
     for (int i = 0; i < nT3B; i++) {
         const Tri3 *S = &T3B[T3O[i]]; DbTri *T = &DBT_[DBTn];
         int bad = 0; float ymn = 1e30f, ymx = -1e30f;
@@ -446,7 +447,7 @@ static int dbDraw(void) {
         T->m = NULL;
         if (S->t) { T->m = dbFind(S->t); if (T->m && !T->m->px) T->m = NULL; }
         T->op = S->v[0].color.a == 255 && S->v[1].color.a == 255 && S->v[2].color.a == 255 && S->lay != 0x30000000 && !S->bl;
-        T->rt = S->rt; T->sg = S->sg; T->a0 = S->a0; memcpy(T->bc, S->bc, 3); T->bl = S->bl; T->ior = S->ior;
+        T->rl = S->rl; T->rt = S->rt; T->sg = S->sg; T->a0 = S->a0; memcpy(T->bc, S->bc, 3); T->bl = S->bl; T->ior = S->ior;
         if (T->rt) {   /* 카메라 공간 면 법선 (눈 쪽) */
             float P[3][3]; for (int k = 0; k < 3; k++) { float z = S->cz[k] > 1e-6f ? S->cz[k] : S->depth; P[k][0] = (S->v[k].position.x - C3W / 2) * z / C3f; P[k][1] = -(S->v[k].position.y - C3H / 2) * z / C3f; P[k][2] = z; }
             float a[3] = {P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]}, b[3] = {P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]};
@@ -464,6 +465,8 @@ static int dbDraw(void) {
             RFc = jb_realloc(RFc, 4 * np); RFb = jb_realloc(RFb, 4 * np); DBC2 = jb_realloc(DBC2, 4 * np); DBZ2 = jb_realloc(DBZ2, 4 * np); RNF = jb_realloc(RNF, np); RNB = jb_realloc(RNB, np); }
         memset(RFw, 0, 4 * np); memset(RMw, 0, 4 * np); memset(RBw, 0, 4 * np); memset(RSF, 0, 4 * np); memset(RSB, 0, 4 * np); memset(RNF, 0, np); memset(RNB, 0, np);
     }
+    int ngl0 = ngl; RT_LAYERS = 0; RT_LAYER = 0;
+    if (DB_GLASS && !MIRP && RLAY) { RT_LAYERS = 1; if (RT_LAYERS) { int g1 = 0; ngl0 = 0; for (int i = 0; i < DBTn; i++) if (DBT_[i].rt && DBT_[i].sg >= 0) { if (DBT_[i].rl) g1++; else ngl0++; } if (!g1) RT_LAYERS = 0; else RT_LAYER = 1; } }   /* (0.10.2) 기본 그리기 두 겹 유리 (JDH_NOGLASS2) */
     DB_SX = sx; swShBuild();
     QZM = perf_now(); DB_PASS = 1; jb_pfor(DBNI, dbBand, NULL, 1); SWSON = 0; QZT[0] += perf_now() - QZM; QZM = perf_now();
     if (MIRP) {   /* (0.10.2) 거울 그림: 화면에 내지 않고 MRC 로 (빈 곳 = 배경색) */
@@ -473,7 +476,10 @@ static int dbDraw(void) {
             d[0] = (unsigned char)(c[0] + br * ia / 255); d[1] = (unsigned char)(c[1] + bg_ * ia / 255); d[2] = (unsigned char)(c[2] + bb * ia / 255); d[3] = 255; }
         return 1;
     }
-    if (DB_RT) {
+    if (DB_RT) for (int LY = RT_LAYERS; LY >= 0; LY--) {
+        if (LY < RT_LAYERS) {   /* 앞 층: 뒤 층을 합성한 그림이 바탕 */
+            memset(RFw, 0, 4 * np); memset(RMw, 0, 4 * np); memset(RBw, 0, 4 * np); memset(RSF, 0, 4 * np); memset(RSB, 0, 4 * np); memset(RNF, 0, np); memset(RNB, 0, np);
+            RT_LAYER = 0; DB_GLASS = ngl0 > 0; DB_PASS = 6; jb_pfor(DBNI, dbBand, NULL, 1); }
         memcpy(DBC2, DBC, 4 * np); memcpy(DBZ2, DBZ, 4 * np); DB_SX = sx;
         { float R12[12]; rtReflU(R12); memcpy(DB_UP, R12, 12); memcpy(DB_L, R12 + 3, 12); memcpy(DB_SK, R12 + 6, 12); memcpy(DB_GR, R12 + 9, 12); rtLightsU(DB_LT); }
         DB_MC = 0; if (!DB_GLASS && nmt) { DBPH = 1; jb_pfor(th, dbComp, NULL, 64); DBPH = 0; DB_MC = 1; }   /* (0.10.2) 금속만: 금속에 비친 금속도 반사까지 끝난 색 */
@@ -488,6 +494,7 @@ static int dbDraw(void) {
                     if (RMw[t] > 0 && DBZ2[t] > 0 && fabsf(1 / RMw[t] - 1 / DBZ2[t]) < 0.02f / RMw[t]) c8 = (const unsigned char *)&MCB[t];
                     for (int c = 0; c < 3; c++) { row[c] += c8[c]; SAT[c * pl + (size_t)(y + 1) * SATW + x + 1] = SAT[c * pl + (size_t)y * SATW + x + 1] + row[c]; } } } }   /* (0.10.2) 유리가 있으면 먼저 맨 앞 금속 층의 반사 색 */
         if (DB_GLASS) QZT[3] += perf_now() - QZM; QZM = perf_now(); jb_pfor(th, dbComp, NULL, 64); QZT[4] += perf_now() - QZM;
+        if (LY) continue;
         DB_PASS = 5; jb_pfor(DBNI, dbBand, NULL, 1);
         static int dbtOn = -1; if (dbtOn < 0) dbtOn = getenv("JDH_DBT") != NULL;   /* (0.10.2) JDH_DBT=1 = 사실적 투명 단계별 시간 (8 프레임 평균) */
         if (dbtOn && ++QZN >= 8) { fprintf(stderr, "[dbt] pass1 %.2f mc %.2f trace %.2f sat %.2f comp %.2f ms\n", QZT[0]/8, QZT[1]/8, QZT[2]/8, QZT[3]/8, QZT[4]/8); memset(QZT, 0, sizeof QZT); QZN = 0; }
