@@ -730,7 +730,7 @@ jobs:
           (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')
   mac:
     if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[full-ci]')
-    runs-on: macos-14   # Apple 칩 (arm64) — x64 쪽은 Rosetta 로 같이 돌려 봄
+    runs-on: macos-latest   # Apple 칩 (arm64) — x64 쪽은 Rosetta 로 같이 돌려 봄
     permissions:
       contents: write   # 태그일 때 릴리스에 붙임
     steps:
