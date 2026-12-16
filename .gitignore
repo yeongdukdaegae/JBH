@@ -17,3 +17,4 @@ runtime/linux/include/
 /out/
 docs/design/
 ROADMAP.md
+runtime/mac/

@@ -51,7 +51,9 @@ for A in $ARCHES; do
   for p in hello forest emulator styler modellist layercake git recorder; do mkdir -p "$D/sdk/plugins/$p"; cp sdk/plugins/$p/*.c sdk/plugins/$p/plugin.json "$D/sdk/plugins/$p/"; [ -d sdk/plugins/$p/lang ] && cp -r sdk/plugins/$p/lang "$D/sdk/plugins/$p/"; done
   cp editor/native/apk-tpl.json "$D/sdk/apk/"; cp runtime/wasm/sdl/SDL.h "$D/sdk/runtime/wasm/sdl/"
   cp -r runtime/src runtime/vendor "$D/sdk/runtime/"
-  mkdir -p "$D/sdk/runtime/win"; cp runtime/win/app.manifest runtime/win/icon.ico "$D/sdk/runtime/win/"
+  mkdir -p "$D/sdk/runtime/win"; cp runtime/win/app.manifest runtime/win/icon.ico runtime/win/icon.png "$D/sdk/runtime/win/"
+  [ -f runtime/mac/include/SDL2/SDL.h ] || sh tools/mac/sdl-mac.sh runtime/mac || echo "⚠ 맥용 SDL2 를 받지 못해 --target mac 의 .app 에 SDL2 가 빠집니다"
+  [ -d runtime/mac ] && cp -r runtime/mac "$D/sdk/runtime/mac"   # --target mac 용
   cp runtime/linux/sdl2.syms "$D/sdk/runtime/linux/"; cp -r "$INC" "$D/sdk/runtime/linux/include"
   [ -d build/linux/sdl2-win ] && cp -r build/linux/sdl2-win "$D/sdk/SDL2"   # --target windows 용 (CI 가 받아 둠)
   [ -f runtime/wasm/out/game.html ] && { mkdir -p "$D/sdk/html"; cp runtime/wasm/out/game.html "$D/sdk/html/"; }

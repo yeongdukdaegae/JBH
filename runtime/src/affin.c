@@ -14,6 +14,14 @@ void jb_pin_thread(const int *core, int n) {   /* n = 0 → 묶음을 풂 (모�
 /* (0.10.1 · 사용자 기록: 그리는 스레드가 아무 일도 안 하는데 25 ms 쯤 멈춤 = 굽기 · 일꾼 스레드가 코어를 다 차지해 Windows 가 한 차례 (15 ~ 30 ms) 쉬게 함)
    lv > 0 = 그리는 스레드 (조금 높게) · lv < 0 = 뒤 일 (지형 굽기 · 일꾼 · 조금 낮게) */
 void jb_thread_prio(int lv) { SetThreadPriority(GetCurrentThread(), lv > 0 ? THREAD_PRIORITY_ABOVE_NORMAL : lv < 0 ? THREAD_PRIORITY_BELOW_NORMAL : THREAD_PRIORITY_NORMAL); }
+#elif defined(__APPLE__)
+/* macOS: 코어에 묶기는 지원하지 않음 (커널이 정함) → 묶음은 하지 않고, 뒤 일만 QoS 를 낮춤 */
+#include <pthread.h>
+#include <unistd.h>
+int jb_core_count(void) { long c = sysconf(_SC_NPROCESSORS_ONLN); return c < 1 ? 1 : (int)c; }
+void jb_pin_thread(const int *core, int n) { (void)core; (void)n; }
+int jb_thread_core(void) { return -1; }
+void jb_thread_prio(int lv) { pthread_set_qos_class_self_np(lv > 0 ? QOS_CLASS_USER_INTERACTIVE : lv < 0 ? QOS_CLASS_UTILITY : QOS_CLASS_USER_INITIATED, 0); }
 #else
 #define _GNU_SOURCE
 #include <sched.h>

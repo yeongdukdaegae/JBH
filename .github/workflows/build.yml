@@ -55,6 +55,9 @@ jobs:
         run: python tools/genlang.py --check
       - name: 자동완성 목록 (ac-*.txt — Use 다음 라이브러리 · 검사기의 명령어 · 다섯 언어가 같은지)
         run: python tools/accheck.py
+      - name: 맥 대상용 SDL2 (SDL 공식 맥 판 · --target mac 의 .app 에 넣음)
+        shell: bash
+        run: sh tools/mac/sdl-mac.sh runtime/mac || echo "⚠ 맥용 SDL2 를 받지 못함"
       - name: 빌드
         shell: cmd
         run: build-win.bat
@@ -725,3 +728,53 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh version && jdh new project Hi && (cd Hi && timeout 300 jdh run | tee ../hi.txt) && grep -q 'Hello, Hi' hi.txt
           (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')
+  mac:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[full-ci]')
+    runs-on: macos-14   # Apple 칩 (arm64) — x64 쪽은 Rosetta 로 같이 돌려 봄
+    permissions:
+      contents: write   # 태그일 때 릴리스에 붙임
+    steps:
+      - uses: actions/checkout@v4
+      - name: 도구 (zig · 7z 없이 hdiutil 로 SDL2)
+        run: python3 -m pip install -q --break-system-packages ziglang==0.17.1 -t zig-mac --no-deps
+      - name: 묶기 (tools/mac/build.sh — universal)
+        run: ZIG="$PWD/zig-mac/ziglang/zig" sh tools/mac/build.sh
+      - name: 설치 · 새 프로젝트 · 실행 · .app 내보내기 · 열어 보기
+        run: |
+          set -e; mkdir -p t && tar -C t -xzf out/mac/JDH-mac.tar.gz && sh t/jdh-*/install.sh
+          export PATH="$HOME/.local/bin:$PATH" JDH_ZIG="$PWD/zig-mac/ziglang/zig" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh version; file "$(readlink -f "$(command -v jdh)")"
+          codesign -v "$HOME/Library/Application Support/jdh/bin/jdh" && echo "jdh 서명 ok"
+          jdh new project Hi && (cd Hi && jdh run | tee ../hi.txt)
+          grep -q 'Hello, Hi' hi.txt
+          (cd Hi && jawbreaker . | grep -q 'Hello, Hi')
+          arch -x86_64 jawbreaker Hi | grep -q 'Hello, Hi' && echo "x64 (Rosetta) ok"
+          jdh build exe Hi --target mac -o Hi.zip && unzip -q Hi.zip
+          file Hi.app/Contents/MacOS/Hi | grep -q 'universal'
+          codesign -v Hi.app/Contents/MacOS/Hi && codesign -v Hi.app/Contents/Frameworks/SDL2.framework/Versions/A/SDL2
+          Hi.app/Contents/MacOS/Hi | grep -q 'Hello, Hi'
+          arch -x86_64 Hi.app/Contents/MacOS/Hi | grep -q 'Hello, Hi'
+          jdh build exe Hi -o HiWin.exe --target windows 2>&1 | tail -1 || true
+      - name: 창 게임 (DisPlayer) 화면 저장 · 실제 창 (dummy 아님)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" JDH_ZIG="$PWD/zig-mac/ziglang/zig" SDL_AUDIODRIVER=dummy
+          jdh build exe examples/metals --target mac-arm64 -o Metals.app
+          Metals.app/Contents/MacOS/Metals --shot metals-mac.png --shot-at 4000 || true
+          ls -la metals-mac.png || echo "⚠ 화면 저장 없음 (러너에 화면이 없을 수 있음)"
+          SDL_VIDEODRIVER=dummy Metals.app/Contents/MacOS/Metals --shot metals-dummy.png --shot-at 3000
+          test -s metals-dummy.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: JDH-mac
+          path: |
+            out/mac/*
+            metals-*.png
+          compression-level: 0
+      - name: 릴리스에 붙임 (태그 · Windows 쪽이 릴리스를 만들 때까지 기다림)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 120); do gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break; sleep 30; done
+          gh release upload "$GITHUB_REF_NAME" out/mac/JDH-mac.tar.gz --clobber

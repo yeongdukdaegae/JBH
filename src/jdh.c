@@ -28,6 +28,9 @@
 #define MKDIR(p) _mkdir(p)
 #else
 #include <unistd.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #define MKDIR(p) mkdir(p, 0755)
 #endif
 
@@ -1481,9 +1484,14 @@ static char **jbxUsed(const char *pd, int *count) {
     free(v); *count = m; return o;
 }
 /* 실행 파일의 대상 (jdh build exe --target) — 기본 = jdh 가 도는 운영체제 */
-enum { TG_WIN = 1, TG_LINUX_X64, TG_LINUX_ARM64 };
+enum { TG_WIN = 1, TG_LINUX_X64, TG_LINUX_ARM64, TG_MAC_ARM64, TG_MAC_X64, TG_MAC };   /* TG_MAC = arm64 + x64 를 합친 universal */
+#define IS_MAC(t) ((t) >= TG_MAC_ARM64)
 #ifdef _WIN32
 static int TARGET = TG_WIN;
+#elif defined(__APPLE__) && defined(__aarch64__)
+static int TARGET = TG_MAC_ARM64;
+#elif defined(__APPLE__)
+static int TARGET = TG_MAC_X64;
 #elif defined(__aarch64__)
 static int TARGET = TG_LINUX_ARM64;
 #else
@@ -1493,25 +1501,32 @@ static int targetParse(const char *t) {
     if (!strcmp(t, "windows") || !strcmp(t, "win") || !strcmp(t, "windows-x64")) return TG_WIN;
     if (!strcmp(t, "linux") || !strcmp(t, "linux-x64") || !strcmp(t, "linux-x86_64")) return TG_LINUX_X64;
     if (!strcmp(t, "linux-arm64") || !strcmp(t, "linux-aarch64")) return TG_LINUX_ARM64;
-    die("알 수 없는 대상입니다: %s (windows · linux · linux-arm64)", t); return 0;
+    if (!strcmp(t, "mac") || !strcmp(t, "macos") || !strcmp(t, "mac-universal")) return TG_MAC;
+    if (!strcmp(t, "mac-arm64") || !strcmp(t, "macos-arm64")) return TG_MAC_ARM64;
+    if (!strcmp(t, "mac-x64") || !strcmp(t, "macos-x64") || !strcmp(t, "mac-intel")) return TG_MAC_X64;
+    die("알 수 없는 대상입니다: %s (windows · linux · linux-arm64 · mac · mac-arm64 · mac-x64)", t); return 0;
 }
 static const char *EXT(void) { return TARGET == TG_WIN ? ".exe" : ""; }   /* 실행 파일 끝 */
 static int hostRuns(void) {   /* 만든 실행 파일을 이 PC 에서 바로 돌릴 수 있는지 (jdh run · check) */
 #ifdef _WIN32
     return TARGET == TG_WIN;
+#elif defined(__APPLE__)
+    return IS_MAC(TARGET);   /* Apple Silicon 은 Rosetta 로 x64 도 돎 */
 #elif defined(__aarch64__)
     return TARGET == TG_LINUX_ARM64;
 #else
     return TARGET == TG_LINUX_X64;
 #endif
 }
+static const char *targetName(void) { return TARGET == TG_WIN ? "Windows x64" : TARGET == TG_LINUX_ARM64 ? "리눅스 arm64" : TARGET == TG_LINUX_X64 ? "리눅스 x64" : TARGET == TG_MAC_ARM64 ? "맥 arm64" : TARGET == TG_MAC_X64 ? "맥 x64" : "맥 (arm64 + x64)"; }
 /* 리눅스 대상의 SDL2: 실행 때는 그 PC 의 libSDL2-2.0.so.0 (거의 모든 데스크톱 배포판에 있음) — 링크에는 이름만 있는 빈 판 (stub) 을 그 자리에서 만들어 씀
  *   (어느 운영체제 · CPU 에서든 zig 로 만들 수 있게 · 시스템 SDL2 개발 파일이 없어도 됨) · 함수 이름 = SDK 의 runtime/linux/sdl2.syms */
 static char *linuxSdlStub(const char *zig, const char *tg, const char *rt, const char *bd) {
     char *syms = fmtdup("%s/linux/sdl2.syms", rt); size_t n; char *list = (char *)readAll(syms, &n);
     if (!list) die("SDL2 함수 목록이 없습니다: %s — JDH 를 다시 설치해 주세요", syms);
-    char *dir = fmtdup("%s/sdl-%s", bd, TARGET == TG_LINUX_ARM64 ? "arm64" : "x64"); mkdirs(dir);
-    char *so = fmtdup("%s/libSDL2-2.0.so.0", dir), *kp = fmtdup("%s/key", dir), *key = fmtdup("%s\n%zu\n%s\n", tg, n, JDH_VERSION);
+    int mac = IS_MAC(TARGET);
+    char *dir = fmtdup("%s/sdl-%s%s", bd, mac ? "mac-" : "", TARGET == TG_LINUX_ARM64 || TARGET == TG_MAC_ARM64 ? "arm64" : "x64"); mkdirs(dir);
+    char *so = fmtdup(mac ? "%s/libSDL2-2.0.0.dylib" : "%s/libSDL2-2.0.so.0", dir), *kp = fmtdup("%s/key", dir), *key = fmtdup("%s\n%zu\n%s\n%s", tg, n, JDH_VERSION, mac ? "framework\n" : "");
     size_t kl = 0; unsigned char *kb = isFile(so) && isFile(kp) ? readAll(kp, &kl) : NULL;
     if (!(kb && kl == strlen(key) && !memcmp(kb, key, kl))) {
         char *c = xdup("/* jdh 가 만든 파일 — 링크용 SDL2 (함수 이름만 · 실행 때는 시스템의 libSDL2-2.0.so.0) */\n");
@@ -1521,7 +1536,8 @@ static char *linuxSdlStub(const char *zig, const char *tg, const char *rt, const
             if (L) c = catf(c, "void %.*s(void) {}\n", (int)L, p);
         }
         char *cf = fmtdup("%s/stub.c", dir); writeAll(cf, c, strlen(c));
-        char *cmd = fmtdup("%s cc -target %s -shared -fPIC -O0 -w -Wl,-soname,libSDL2-2.0.so.0 -o \"%s\" \"%s\"", zig, tg, so, cf);
+        char *cmd = mac ? fmtdup("%s cc -target %s -shared -fPIC -O0 -w -Wl,-install_name,@rpath/SDL2.framework/Versions/A/SDL2 -o \"%s\" \"%s\"", zig, tg, so, cf)   /* 맥: 실행 때는 .app/Contents/Frameworks 의 진짜 SDL2 */
+                        : fmtdup("%s cc -target %s -shared -fPIC -O0 -w -Wl,-soname,libSDL2-2.0.so.0 -o \"%s\" \"%s\"", zig, tg, so, cf);
         remove(so);
         if (run(cmd) || !isFile(so)) die("링크용 SDL2 를 만들지 못했습니다 (위 메시지를 확인하세요)");
         writeAll(kp, key, strlen(key)); free(c); free(cf); free(cmd);
@@ -1531,6 +1547,7 @@ static char *linuxSdlStub(const char *zig, const char *tg, const char *rt, const
 }
 /* 리눅스 대상의 SDL2 머리 파일: SDK 의 runtime/linux/include/SDL2 (tools/linux/sdl-headers.sh 가 만든 것) */
 static char *linuxSdlInc(const char *rt) {
+    if (IS_MAC(TARGET)) { char *m = fmtdup("%s/mac/include/SDL2", rt), *mf = fmtdup("%s/SDL.h", m); int ok = isFile(mf); free(mf); if (ok) return m; free(m); }   /* 맥: SDL 공식 맥 판의 머리 파일 */
     char *p = fmtdup("%s/linux/include/SDL2", rt), *f = fmtdup("%s/SDL.h", p); int ok = isFile(f); free(f); if (ok) return p;
     die("SDL2 머리 파일이 없습니다 (%s) — JDH 를 다시 설치해 주세요", p); return NULL;
 }
@@ -1562,6 +1579,10 @@ static char *cfnPrep(const char *pd) {
     int sv = TARGET;
 #ifdef _WIN32
     TARGET = TG_WIN;
+#elif defined(__APPLE__) && defined(__aarch64__)
+    TARGET = TG_MAC_ARM64;
+#elif defined(__APPLE__)
+    TARGET = TG_MAC_X64;
 #elif defined(__aarch64__)
     TARGET = TG_LINUX_ARM64;
 #else
@@ -1612,9 +1633,146 @@ static unsigned char *projIcon(const char *pd, int kind, size_t *len, int *isPng
     }
     *isPng = png; *len = n; return b;
 }
+typedef struct { unsigned char *b; size_t n, cap; } Bb;   /* 바이트 버퍼 */
+static void bbPut(Bb *o, const void *p, size_t n) { if (o->n + n > o->cap) { o->cap = (o->n + n) * 2 + 64; o->b = realloc(o->b, o->cap); if (!o->b) die("메모리가 부족합니다"); } memcpy(o->b + o->n, p, n); o->n += n; }
+static void bbU8(Bb *o, unsigned v) { unsigned char c = (unsigned char)v; bbPut(o, &c, 1); }
+static void bbU16(Bb *o, unsigned v) { unsigned char c[2] = {(unsigned char)v, (unsigned char)(v >> 8)}; bbPut(o, c, 2); }
+static void bbU32(Bb *o, uint32_t v) { unsigned char c[4] = {(unsigned char)v, (unsigned char)(v >> 8), (unsigned char)(v >> 16), (unsigned char)(v >> 24)}; bbPut(o, c, 4); }
+static void bbU64(Bb *o, uint64_t v) { bbU32(o, (uint32_t)v); bbU32(o, (uint32_t)(v >> 32)); }
+static void bbBb(Bb *o, const Bb *x) { bbPut(o, x->b, x->n); }
+static void put32at(unsigned char *p, uint32_t v) { p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8); p[2] = (unsigned char)(v >> 16); p[3] = (unsigned char)(v >> 24); }
+static uint32_t crc32b(const unsigned char *p, size_t n) {
+    static uint32_t T[256]; static int ok;
+    if (!ok) { for (uint32_t i = 0; i < 256; i++) { uint32_t c = i; for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1; T[i] = c; } ok = 1; }
+    uint32_t c = 0xFFFFFFFFu; for (size_t i = 0; i < n; i++) c = T[(c ^ p[i]) & 255] ^ (c >> 8); return c ^ 0xFFFFFFFFu;
+}
+/* ---------- 맥 (.app) ----------
+ *   게임.app/Contents/{Info.plist · MacOS/게임 · Resources/game.jbp · Resources/icon.icns · Frameworks/SDL2.framework}
+ *   프로젝트는 실행 파일 밖 (끝에 붙이면 서명이 깨짐) · 결과 = zip (Windows 에서 만들어도 실행 권한이 들어가게 zip 의 유닉스 속성으로) */
+static int MAC_SLICE;   /* universal 을 만들 때 한 CPU 몫: 실행기만 (프로젝트 · .app 없이) */
+static void macPayloadFile(const char *path, const char *pd) { remove(path); FILE *f = fopen(path, "wb"); if (!f) die("파일을 만들 수 없습니다: %s", path); fclose(f); appendPayload(path, pd); }
+static uint32_t rdLE32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static void wrBE32(unsigned char *p, uint32_t v) { p[0] = (unsigned char)(v >> 24); p[1] = (unsigned char)(v >> 16); p[2] = (unsigned char)(v >> 8); p[3] = (unsigned char)v; }
+/* arm64 + x64 Mach-O 두 개 → fat (universal) — 머리 + 16 KB 맞춘 두 조각 (조각마다 서명은 그대로) */
+static void macFat(const char *a, const char *x, const char *out) {
+    size_t na, nx; unsigned char *A = readAll(a, &na), *X = readAll(x, &nx);
+    if (!A || !X || na < 32 || nx < 32 || rdLE32(A) != 0xFEEDFACFu || rdLE32(X) != 0xFEEDFACFu) die("맥 실행기 조각을 읽지 못했습니다");
+    size_t al = 16384, oa = al, ox = (oa + na + al - 1) / al * al;
+    unsigned char h[48] = {0}; wrBE32(h, 0xCAFEBABEu); wrBE32(h + 4, 2);
+    unsigned char *e = h + 8;
+    wrBE32(e, rdLE32(X + 4)); wrBE32(e + 4, rdLE32(X + 8) & 0x00FFFFFFu); wrBE32(e + 8, (uint32_t)oa); wrBE32(e + 12, (uint32_t)nx); wrBE32(e + 16, 14);
+    e += 20; wrBE32(e, rdLE32(A + 4)); wrBE32(e + 4, rdLE32(A + 8) & 0x00FFFFFFu); wrBE32(e + 8, (uint32_t)ox); wrBE32(e + 12, (uint32_t)na); wrBE32(e + 16, 14);
+    /* x64 먼저 · arm64 뒤 (Apple 의 lipo 와 같은 차례) */
+    size_t tot = ox + na; unsigned char *o = calloc(1, tot); if (!o) die("메모리가 부족합니다");
+    memcpy(o, h, 48); memcpy(o + oa, X, nx); memcpy(o + ox, A, na);
+    writeAll(out, o, tot); free(o); free(A); free(X);
+}
+static void macZipAdd(Bb *body, Bb *cd, int *ne, const char *name, const unsigned char *data, size_t n, unsigned mode) {
+    size_t nl = strlen(name); uint32_t crc = data ? crc32b(data, n) : 0, off = (uint32_t)body->n;
+    bbU32(body, 0x04034b50); bbU16(body, 20); bbU16(body, 0x0800); bbU16(body, 0); bbU16(body, 0); bbU16(body, 0x21);
+    bbU32(body, crc); bbU32(body, (uint32_t)n); bbU32(body, (uint32_t)n); bbU16(body, (unsigned)nl); bbU16(body, 0);
+    bbPut(body, name, nl); if (n) bbPut(body, data, n);
+    bbU32(cd, 0x02014b50); bbU16(cd, 0x0314); bbU16(cd, 20); bbU16(cd, 0x0800); bbU16(cd, 0); bbU16(cd, 0); bbU16(cd, 0x21);   /* 만든 곳 = 유닉스 (3) → 속성 = 권한 */
+    bbU32(cd, crc); bbU32(cd, (uint32_t)n); bbU32(cd, (uint32_t)n); bbU16(cd, (unsigned)nl); bbU16(cd, 0); bbU16(cd, 0); bbU16(cd, 0); bbU16(cd, 0);
+    bbU32(cd, (uint32_t)mode << 16); bbU32(cd, off); bbPut(cd, name, nl); (*ne)++;
+}
+static void plistEsc(char **o, const char *t) { for (; *t; t++) { if (*t == '&') *o = catf(*o, "&amp;"); else if (*t == '<') *o = catf(*o, "&lt;"); else if (*t == '>') *o = catf(*o, "&gt;"); else *o = catf(*o, "%c", *t); } }
+/* bin = 이 대상의 실행기 · out = .zip (기본) 또는 .app 폴더 */
+static void macPackage(const char *pd, const char *rt, const char *bin, const char *outArg) {
+    char *name = projName(pd), *bd = fmtdup("%s/build/jdh/mac", pd); mkdirs(bd);
+    int asApp = endsWith(outArg, ".app");
+    char *app = asApp ? xdup(outArg) : fmtdup("%s/%s.app", bd, name);
+    char *mo = fmtdup("%s/Contents/MacOS", app), *re = fmtdup("%s/Contents/Resources", app), *fw = fmtdup("%s/Contents/Frameworks", app);
+    mkdirs(mo); mkdirs(re); mkdirs(fw);
+    char *exe = fmtdup("%s/%s", mo, name); remove(exe); copyFile(bin, exe);
+#ifndef _WIN32
+    chmod(exe, 0755);
+#endif
+    char *pl = fmtdup("%s/game.jbp", re); macPayloadFile(pl, pd);
+    /* 아이콘: 프로젝트의 icon (PNG · ICO 의 PNG 칸) → icns (PNG 를 그대로 담는 칸) · 없으면 기본 아이콘의 가장 큰 PNG */
+    size_t il = 0; int ipng = 0; char *from = NULL; unsigned char *ib = projIcon(pd, 1, &il, &ipng, &from);
+    if (!ib) { char *dp = fmtdup("%s/win/icon.png", rt); ib = readAll(dp, &il); free(dp); }
+    if (!ib) { char *di = fmtdup("%s/win/icon.ico", rt); size_t n; unsigned char *b = readAll(di, &n);
+        if (b && isIco(b, n)) { int cnt = b[4] | b[5] << 8, bw = -1; size_t bo = 0, bn = 0;
+            for (int i = 0; i < cnt && 6 + 16 * (size_t)(i + 1) <= n; i++) { const unsigned char *e = b + 6 + 16 * i; size_t sz = e[8] | e[9] << 8 | e[10] << 16 | (size_t)e[11] << 24, of = e[12] | e[13] << 8 | e[14] << 16 | (size_t)e[15] << 24; int ew = e[0] ? e[0] : 256;
+                if (of + sz <= n && sz > 8 && !memcmp(b + of, "\x89PNG", 4) && ew > bw) { bw = ew; bo = of; bn = sz; } }
+            if (bw > 0) { ib = malloc(bn); memcpy(ib, b + bo, bn); il = bn; } }
+        free(b); free(di); }
+    int hasIcon = 0;
+    if (ib) { int w, h; if (pngWH(ib, il, &w, &h)) {
+        const char *ty = w >= 1024 ? "ic10" : w >= 512 ? "ic09" : w >= 256 ? "ic08" : "ic07";
+        Bb ic = {0}; unsigned char hd[8]; memcpy(hd, "icns", 4); wrBE32(hd + 4, (uint32_t)(16 + il)); bbPut(&ic, hd, 8);
+        memcpy(hd, ty, 4); wrBE32(hd + 4, (uint32_t)(8 + il)); bbPut(&ic, hd, 8); bbPut(&ic, ib, il);
+        char *ip = fmtdup("%s/icon.icns", re); writeAll(ip, ic.b, ic.n); free(ip); free(ic.b); hasIcon = 1;
+        printf("  아이콘: %s\n", from ? from : "기본 아이콘"); }
+        free(ib); }
+    /* SDL2: SDK 의 runtime/mac/SDL2.framework (SDL 공식 맥 판 그대로 · arm64 + x64 · 서명 보존) — 없으면 넣지 않고 알림 */
+    const char *se = getenv("JDH_SDL_MAC"); char *sdl = se && *se ? xdup(se) : fmtdup("%s/mac/SDL2.framework/Versions/A/SDL2", rt);
+    char *fwd = fmtdup("%s/SDL2.framework/Versions/A/Resources", fw); mkdirs(fwd);
+    char *fsdl = fmtdup("%s/SDL2.framework/Versions/A/SDL2", fw), *fpl = fmtdup("%s/Info.plist", fwd), *spl = xdup(sdl); remove(fsdl);
+    { char *sl = strrchr(spl, '/'); if (sl) { *sl = 0; char *t = fmtdup("%s/Resources/Info.plist", spl); free(spl); spl = t; } }
+    int hasSdl = isFile(sdl), hasSpl = hasSdl && isFile(spl); if (hasSpl) copyFile(spl, fpl);
+    if (hasSdl) { copyFile(sdl, fsdl);
+#ifndef _WIN32
+        chmod(fsdl, 0755);
+#endif
+    } else printf("  ⚠ 맥용 SDL2 가 없어 (%s) .app 에 넣지 못했습니다 — 이대로는 맥에서 열리지 않습니다 (JDH 를 다시 설치하거나 JDH_SDL_MAC)\n", sdl);
+    /* Info.plist */
+    char *bid = xdup("com.jawbreaker."); for (const char *q = name; *q; q++) { unsigned char c = (unsigned char)*q; bid = catf(bid, "%c", isalnum(c) ? c : '-'); }
+    char *ver = projField(pd, "version"); if (!ver || !*ver) { free(ver); ver = xdup("1.0"); }
+    char *ip = xdup("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n");
+    ip = catf(ip, "  <key>CFBundleExecutable</key><string>"); plistEsc(&ip, name); ip = catf(ip, "</string>\n");
+    ip = catf(ip, "  <key>CFBundleName</key><string>"); plistEsc(&ip, name); ip = catf(ip, "</string>\n");
+    ip = catf(ip, "  <key>CFBundleDisplayName</key><string>"); plistEsc(&ip, name); ip = catf(ip, "</string>\n");
+    ip = catf(ip, "  <key>CFBundleIdentifier</key><string>%s</string>\n", bid);
+    ip = catf(ip, "  <key>CFBundleShortVersionString</key><string>"); plistEsc(&ip, ver); ip = catf(ip, "</string>\n  <key>CFBundleVersion</key><string>"); plistEsc(&ip, ver); ip = catf(ip, "</string>\n");
+    ip = catf(ip, "  <key>CFBundlePackageType</key><string>APPL</string>\n  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>\n");
+    ip = catf(ip, "  <key>LSMinimumSystemVersion</key><string>11.0</string>\n  <key>NSHighResolutionCapable</key><true/>\n  <key>LSApplicationCategoryType</key><string>public.app-category.games</string>\n");
+    if (hasIcon) ip = catf(ip, "  <key>CFBundleIconFile</key><string>icon</string>\n");
+    ip = catf(ip, "</dict>\n</plist>\n");
+    char *ipf = fmtdup("%s/Contents/Info.plist", app); writeAll(ipf, ip, strlen(ip));
+    if (asApp) printf("✔ 만들었습니다: %s (%s)\n", app, targetName());
+    else {
+        char *out = endsWith(outArg, ".zip") ? xdup(outArg) : fmtdup("%s-mac.zip", outArg);
+        Bb body = {0}, cd = {0}, eo = {0}; int ne = 0;
+        const char *dirs[] = {"", "/Contents", "/Contents/MacOS", "/Contents/Resources", "/Contents/Frameworks", "/Contents/Frameworks/SDL2.framework", "/Contents/Frameworks/SDL2.framework/Versions", "/Contents/Frameworks/SDL2.framework/Versions/A", "/Contents/Frameworks/SDL2.framework/Versions/A/Resources"};
+        for (int i = 0; i < (hasSdl ? 9 : 5); i++) { char *d = fmtdup("%s.app%s/", name, dirs[i]); macZipAdd(&body, &cd, &ne, d, NULL, 0, 040755); free(d); }
+        struct { const char *src, *rel; unsigned mode; } F[] = {{ipf, "Contents/Info.plist", 0100644}, {exe, NULL, 0100755}, {pl, "Contents/Resources/game.jbp", 0100644},
+            {hasIcon ? "icon" : NULL, "Contents/Resources/icon.icns", 0100644}, {hasSdl ? fsdl : NULL, "Contents/Frameworks/SDL2.framework/Versions/A/SDL2", 0100755},
+            {hasSpl ? fpl : NULL, "Contents/Frameworks/SDL2.framework/Versions/A/Resources/Info.plist", 0100644}};
+        for (int i = 0; i < 6; i++) {
+            if (!F[i].src) continue;
+            char *src = i == 3 ? fmtdup("%s/icon.icns", re) : xdup(F[i].src);
+            char *rel = F[i].rel ? fmtdup("%s.app/%s", name, F[i].rel) : fmtdup("%s.app/Contents/MacOS/%s", name, name);
+            size_t n; unsigned char *b = readAll(src, &n); if (!b) die("파일을 읽을 수 없습니다: %s", src);
+            macZipAdd(&body, &cd, &ne, rel, b, n, F[i].mode); free(b); free(src); free(rel);
+        }
+        bbU32(&eo, 0x06054b50); bbU16(&eo, 0); bbU16(&eo, 0); bbU16(&eo, (unsigned)ne); bbU16(&eo, (unsigned)ne);
+        bbU32(&eo, (uint32_t)cd.n); bbU32(&eo, (uint32_t)body.n); bbU16(&eo, 0);
+        FILE *f = fopen(out, "wb"); if (!f) die("파일을 만들 수 없습니다: %s", out);
+        fwrite(body.b, 1, body.n, f); fwrite(cd.b, 1, cd.n, f); fwrite(eo.b, 1, eo.n, f); if (fclose(f)) die("파일을 쓰다가 실패했습니다: %s", out);
+        printf("✔ 만들었습니다: %s (%.1f MB · %s · %s.app)\n", out, (body.n + cd.n + eo.n) / 1048576.0, targetName(), name);
+        printf("  맥에서 처음 열 때 「확인되지 않은 개발자」 경고가 나오면: 시스템 설정 › 개인정보 보호 및 보안 › 「그래도 열기」 (터미널: xattr -cr %s.app)\n", name);
+        free(body.b); free(cd.b); free(eo.b); free(out);
+    }
+    free(name); free(bd); free(app); free(mo); free(re); free(fw); free(exe); free(pl); free(sdl); free(fsdl); free(fwd); free(fpl); free(spl); free(bid); free(ver); free(ip); free(ipf);
+}
 static int hasBytes(const unsigned char *b, size_t n, const char *k) { size_t m = strlen(k); for (size_t i = 0; i + m <= n; i++) if (b[i] == (unsigned char)k[0] && !memcmp(b + i, k, m)) return 1; return 0; }
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
+    if (TARGET == TG_MAC && !MAC_SLICE) {   /* universal: arm64 · x64 를 따로 컴파일 → fat 하나로 → .app */
+        char *bdm = fmtdup("%s/build/jdh/mac", pd); mkdirs(bdm);
+        char *a = fmtdup("%s/slice-arm64", bdm), *x = fmtdup("%s/slice-x64", bdm), *u = fmtdup("%s/universal", bdm);
+        MAC_SLICE = 1;
+        printf("  맥 universal — arm64 (Apple 칩) 부터\n"); TARGET = TG_MAC_ARM64; cmdBuildExe(projArg, a, console, NULL);
+        printf("  맥 universal — x64 (인텔)\n"); TARGET = TG_MAC_X64; cmdBuildExe(projArg, x, console, NULL);
+        MAC_SLICE = 0; TARGET = TG_MAC;
+        macFat(a, x, u);
+        const char *ra = getenv("JDH_RUNTIME"); char *sdk0 = sdkDir(); char *rt0 = ra && *ra ? xdup(ra) : fmtdup("%s/runtime", sdk0 ? sdk0 : ".");
+        char *nm = projName(pd), *o = outArg ? xdup(outArg) : fmtdup("%s/%s-mac.zip", pd, nm);
+        macPackage(pd, rt0, u, o);
+        free(a); free(x); free(u); free(bdm); free(nm); free(o); free(rt0); return 0;
+    }
     char *home = homeDir(), *sdk = sdkDir();
     if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
     const char *rte = getenv("JDH_RUNTIME"), *sdle = getenv("JDH_SDL");
@@ -1631,7 +1789,8 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     /* Locmitt 의 코드 교환 (WebRTC): 프로젝트가 Use Locmitt 을 쓰면 SDK 의 runtime/rtc (libdatachannel · libjuice · usrsctp · mbedTLS) 를 붙임 */
     int useRtc = 0; char *rtcInc = fmtdup("%s/rtc/include", rt), *rtcLib = fmtdup("%s/rtc/lib", rt);
     if (TARGET != TG_WIN) { free(rtcLib); rtcLib = fmtdup("%s/rtc/lib-%s", rt, TARGET == TG_LINUX_ARM64 ? "linux-arm64" : "linux-x64"); }   /* 대상마다 따로 컴파일한 것 */
-    if (codeUsesLocmitt(pd)) {
+    if (codeUsesLocmitt(pd) && IS_MAC(TARGET)) { if (!MAC_SLICE || TARGET == TG_MAC_ARM64) printf("  ⚠ 맥 판에는 아직 WebRTC 라이브러리가 없어 Locmitt 의 코드 교환 (lm.offer · answer · accept) 을 쓸 수 없습니다 — 일련번호 (lm.host · join) 는 됨\n"); }
+    else if (codeUsesLocmitt(pd)) {
         char *probe = fmtdup("%s/libdatachannel.a", rtcLib); useRtc = isFile(probe); free(probe);
         if (!useRtc) printf("  ⚠ WebRTC 라이브러리가 없어 (%s) 이 EXE 에서는 Locmitt 의 코드 교환 (lm.offer · answer · accept) 을 쓸 수 없습니다 — 일련번호 (lm.host · join) 는 됨\n", rtcLib);
     }
@@ -1642,6 +1801,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
         for (int i = 0; i < PY_MODS.n; i++) printf("    · %s\n", PY_MODS.path[i]);
         char *pyd = fmtdup("%s/python", sdk);
         if (!isDir(pyd)) printf("  ⚠ 파이썬이 없어 (%s) Use python 이 실행 때 「파이썬을 찾지 못했습니다」 오류가 납니다 — JDH 를 다시 설치해 주세요\n", pyd);
+        else if (IS_MAC(TARGET)) printf("  Use python — 맥 실행 파일은 그 맥의 파이썬 (libpython3 · python.org 또는 Homebrew) 을 씁니다\n");
         else if (TARGET != TG_WIN) printf("  Use python — 리눅스 실행 파일은 그 PC 의 파이썬 (libpython3) 을 씁니다\n");
         else if (!base) { PY_BUNDLE = pyd; printf("  Use python — SDK 의 파이썬을 EXE 에 같이 넣습니다\n"); }
         else {
@@ -1667,7 +1827,8 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
         unsigned char *kb = isFile(kp) && isFile(base) ? readAll(kp, &kl) : NULL;
         if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) {
             char *out = outArg ? xdup(outArg) : fmtdup("%s/%s%s", pd, projName(pd), EXT());
-            remove(out); copyFile(base, out); appendPayload(out, pd);
+            remove(out); copyFile(base, out);
+            if (IS_MAC(TARGET)) { char *jp = fmtdup("%s.jbp", out); macPayloadFile(jp, pd); free(jp); } else appendPayload(out, pd);
 #ifndef _WIN32
             chmod(out, 0755);
 #endif
@@ -1682,7 +1843,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     if (getenv("JDH_GEN_ONLY")) { printf("✔ 표를 만들었습니다: %s\n", genp); return 0; }
     /* 2. 컴파일: 라이브러리 C (라이브러리마다 이름을 구분) → 실행기 + 표 + 라이브러리 */
     char *zig = zigCmd();
-    const char *tgn = TARGET == TG_WIN ? "x86_64-windows-gnu" : TARGET == TG_LINUX_ARM64 ? "aarch64-linux-gnu.2.28" : "x86_64-linux-gnu.2.28";   /* glibc 2.28 = Debian 10 · Ubuntu 18.10 · RHEL 8 부터 */
+    const char *tgn = TARGET == TG_WIN ? "x86_64-windows-gnu" : TARGET == TG_MAC_ARM64 ? "aarch64-macos.11.0" : TARGET == TG_MAC_X64 ? "x86_64-macos.11.0" : TARGET == TG_LINUX_ARM64 ? "aarch64-linux-gnu.2.28" : "x86_64-linux-gnu.2.28";   /* glibc 2.28 = Debian 10 · Ubuntu 18.10 · RHEL 8 부터 */
     char *tgs = fmtdup("-target %s", tgn); const char *tg = tgs;
     char *objs = xdup("");
     for (int q = 0; q < nobj; q++) {
@@ -1693,6 +1854,8 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     }
     char *name = projName(pd);
     char *out = outArg ? xdup(outArg) : fmtdup("%s/%s%s", pd, name, EXT());
+    char *macOut = NULL;   /* 맥: 실행기만 여기 컴파일 → .app 으로 묶음 (base · 조각 빼고) */
+    if (IS_MAC(TARGET) && !MAC_SLICE && !base) { macOut = outArg ? xdup(outArg) : fmtdup("%s/%s-mac.zip", pd, name); free(out); char *md = fmtdup("%s/mac", bd); mkdirs(md); out = fmtdup("%s/runner", md); free(md); }
     char *srcs = xdup(""); DIR *sd = opendir(rtsrc); struct dirent *se; int nrt = 0;
     while (sd && (se = readdir(sd))) if (endsWith(se->d_name, ".c") && strcmp(se->d_name, "ext_none.c") && strncmp(se->d_name, "wasm", 4) && !(CFN_PATH && !strcmp(se->d_name, "cfn_none.c")))   /* wasm*.c = HTML · APK 판 (runtime/wasm) */ { srcs = catf(srcs, " \"%s/%s\"", rtsrc, se->d_name); nrt++; }
     if (sd) closedir(sd);
@@ -1732,6 +1895,9 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     char *cmd = TARGET == TG_WIN
         ? fmtdup("%s %s %s -O2 -s %s -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -DSDL_MAIN_HANDLED -o \"%s\"%s \"%s\"%s%s \"%s\"%s -lm -lpthread -lcomdlg32 -lsetupapi -lcfgmgr32 -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luuid -lshell32 -luser32 -ladvapi32 -lwinhttp -lws2_32 -lsecur32 -lcrypt32 -lncrypt",
             zig, anyCpp ? "c++" : "cc", tg, console ? "-mconsole" : "-mwindows", rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, rcarg, sdla, rtcLibs)
+        : IS_MAC(TARGET)
+        ? fmtdup("%s %s %s -O2 -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -o \"%s\"%s \"%s\"%s \"%s\"%s -lm -lpthread -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,@executable_path",   /* 맥: SDL2 = .app/Contents/Frameworks · 링커가 ad-hoc 서명 */
+            zig, anyCpp ? "c++" : "cc", tg, rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, sdla, rtcLibs)
         : fmtdup("%s %s %s -O2 -s -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -o \"%s\"%s \"%s\"%s \"%s\"%s -lm -lpthread -ldl",   /* 리눅스: SDL2 · OpenSSL · 파이썬은 실행 때 그 PC 의 것 */
             zig, anyCpp ? "c++" : "cc", tg, rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, sdla, rtcLibs);
     if (run(cmd) || !isFile(cout)) die("실행 파일을 만들지 못했습니다 (위 메시지를 확인하세요)");
@@ -1743,13 +1909,22 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
                 free(lb); if (imp) remove(lp); free(lp); } closedir(d); }
         free(dir); }
     if (base) { char *kp = fmtdup("%s.key", base); writeAll(kp, key, strlen(key)); free(kp); copyFile(base, out); }
+    if (IS_MAC(TARGET)) {   /* 맥: 프로젝트는 실행 파일 밖 (서명 보존) */
+#ifndef _WIN32
+        chmod(out, 0755);
+#endif
+        if (MAC_SLICE) return 0;
+        if (macOut) { macPackage(pd, rt, out, macOut); return 0; }
+        char *jp = fmtdup("%s.jbp", out); macPayloadFile(jp, pd); free(jp);
+        printf("✔ 만들었습니다: %s (%s)\n", out, targetName()); return 0;
+    }
     /* 3. 프로젝트 붙이기 */
     appendPayload(out, pd);
 #ifndef _WIN32
     chmod(out, 0755);
 #endif
     size_t total; unsigned char *b = readAll(out, &total); free(b);
-    printf("✔ 만들었습니다: %s (%.1f MB · %s)\n", out, total / 1048576.0, TARGET == TG_WIN ? "Windows x64" : TARGET == TG_LINUX_ARM64 ? "리눅스 arm64" : "리눅스 x64");
+    printf("✔ 만들었습니다: %s (%.1f MB · %s)\n", out, total / 1048576.0, targetName());
     if (TARGET == TG_WIN) csCopyDlls(out);
     return 0;
 }
@@ -2523,14 +2698,6 @@ static void walkAll(const char *root, const char *rel, PList *pl) {
  *   서명 키: {"pkcs8": base64, "cert": base64, "made": ms} — 웹 판의 「키 내보내기」 파일과 같은 꼴 (서로 가져올 수 있음)
  *     기본 자리 = %APPDATA%\JDH\apk-key.json (그 밖: ~/.config/jdh/apk-key.json) · JDH_APK_KEY 로 바꿈 · 없으면 새로 만듦
  *   RSA: Windows 는 CNG (NCrypt) · 그 밖 (시험용) 은 openssl 명령 */
-typedef struct { unsigned char *b; size_t n, cap; } Bb;   /* 바이트 버퍼 */
-static void bbPut(Bb *o, const void *p, size_t n) { if (o->n + n > o->cap) { o->cap = (o->n + n) * 2 + 64; o->b = realloc(o->b, o->cap); if (!o->b) die("메모리가 부족합니다"); } memcpy(o->b + o->n, p, n); o->n += n; }
-static void bbU8(Bb *o, unsigned v) { unsigned char c = (unsigned char)v; bbPut(o, &c, 1); }
-static void bbU16(Bb *o, unsigned v) { unsigned char c[2] = {(unsigned char)v, (unsigned char)(v >> 8)}; bbPut(o, c, 2); }
-static void bbU32(Bb *o, uint32_t v) { unsigned char c[4] = {(unsigned char)v, (unsigned char)(v >> 8), (unsigned char)(v >> 16), (unsigned char)(v >> 24)}; bbPut(o, c, 4); }
-static void bbU64(Bb *o, uint64_t v) { bbU32(o, (uint32_t)v); bbU32(o, (uint32_t)(v >> 32)); }
-static void bbBb(Bb *o, const Bb *x) { bbPut(o, x->b, x->n); }
-static void put32at(unsigned char *p, uint32_t v) { p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8); p[2] = (unsigned char)(v >> 16); p[3] = (unsigned char)(v >> 24); }
 static unsigned char *unb64(const char *s, size_t *n) {
     size_t L = strlen(s); unsigned char *o = xalloc(L / 4 * 3 + 4); size_t k = 0; unsigned v = 0; int bits = 0;
     for (const char *p = s; *p; p++) {
@@ -2543,11 +2710,6 @@ static unsigned char *unb64(const char *s, size_t *n) {
 static void sha256raw(const unsigned char *p, size_t n, unsigned char out[32]) {
     Sha s; shaInit(&s); shaAdd(&s, p, n); char hx[65]; shaHex(&s, hx);
     for (int i = 0; i < 32; i++) { unsigned v; sscanf(hx + 2 * i, "%2x", &v); out[i] = (unsigned char)v; }
-}
-static uint32_t crc32b(const unsigned char *p, size_t n) {
-    static uint32_t T[256]; static int ok;
-    if (!ok) { for (uint32_t i = 0; i < 256; i++) { uint32_t c = i; for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1; T[i] = c; } ok = 1; }
-    uint32_t c = 0xFFFFFFFFu; for (size_t i = 0; i < n; i++) c = T[(c ^ p[i]) & 255] ^ (c >> 8); return c ^ 0xFFFFFFFFu;
 }
 /* ----- 바이너리 XML (AndroidManifest.xml) ----- */
 typedef struct { const char *name; uint32_t id; int ns; int type; const char *s; uint32_t v; } AxAttr;   /* type: 3 문자열 · 0x10 정수 · 0x11 16진 · 0x12 참거짓 · 1 참조 */
@@ -3953,6 +4115,8 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
     SetConsoleOutputCP(65001);
     { char me[MAX_PATH]; DWORD mn = GetModuleFileNameA(NULL, me, MAX_PATH); if (mn && mn < MAX_PATH) { char *sl = strrchr(me, '\\'); if (sl) { *sl = 0; EXEDIR = xdup(me); } } }
+#elif defined(__APPLE__)
+    { char me0[4096], me[4096]; uint32_t sz = sizeof me0; if (!_NSGetExecutablePath(me0, &sz) && realpath(me0, me)) { char *sl = strrchr(me, '/'); if (sl) { *sl = 0; EXEDIR = xdup(me); } } }
 #else
     { char me[4096]; ssize_t mn = readlink("/proc/self/exe", me, sizeof me - 1); if (mn > 0) { me[mn] = 0; char *sl = strrchr(me, '/'); if (sl) { *sl = 0; EXEDIR = xdup(me); } } }
 #endif

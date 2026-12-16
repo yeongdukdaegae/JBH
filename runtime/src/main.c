@@ -2,6 +2,9 @@
  *   사용법: jawbreaker [옵션] <프로젝트 폴더 | 파일.jb>
  */
 #define _GNU_SOURCE
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #include "jb.h"
 #include "rt.h"
 #include <stdio.h>
@@ -183,10 +186,26 @@ static char *selfExe(void) {
     WideCharToMultiByte(CP_UTF8, 0, w, -1, r, L, NULL, NULL);
     for (char *q = r; *q; q++) if (*q == '\\') *q = '/';
     return r;
+#elif defined(__APPLE__)
+    char buf[PATH_MAX]; uint32_t sz = sizeof buf; if (_NSGetExecutablePath(buf, &sz)) return NULL;
+    char *r = realpath(buf, NULL); if (!r) return jb_strdup(buf); char *o = jb_strdup(r); free(r); return o;
 #else
     char buf[PATH_MAX]; ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
     if (n <= 0) return NULL; buf[n] = 0; return jb_strdup(buf);
 #endif
+}
+/* 맥: 게임.app/Contents/MacOS/게임 → 프로젝트는 실행 파일 밖 ../Resources/game.jbp (끝에 붙이면 서명이 깨짐) */
+static char *macPayload(const char *exe) {
+#ifdef __APPLE__
+    const char *sl = strrchr(exe, '/'); if (!sl) return NULL;
+    char *p = jb_fmt("%.*s/../Resources/game.jbp", (int)(sl - exe), exe);
+    FILE *f = fopen(p, "rb"); if (f) { fclose(f); return p; } free(p);
+    p = jb_fmt("%s.jbp", exe);   /* jdh run 이 실행기 옆에 둔 것 */
+    f = fopen(p, "rb"); if (f) { fclose(f); return p; } free(p);
+#else
+    (void)exe;
+#endif
+    return NULL;
 }
 static uint32_t rd32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static int loadPayload(const char *exe) {
@@ -370,8 +389,8 @@ int main(int argc, char **argv) {
 #endif
     {   /* 실행 파일이 있는 폴더 (기본 글꼴 찾기) */
 #ifndef _WIN32
-        char buf[PATH_MAX]; ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
-        if (n > 0) { buf[n] = 0; char *sl = strrchr(buf, '/'); if (sl) { *sl = 0; JB_EXE_DIR = jb_strdup(buf); } }
+        char *se = selfExe();
+        if (se) { char *sl = strrchr(se, '/'); if (sl) { *sl = 0; JB_EXE_DIR = se; } else free(se); }
 #endif
         if (!strcmp(JB_EXE_DIR, ".") && strchr(argv[0], '/')) { char *d = jb_strdup(argv[0]); *strrchr(d, '/') = 0; JB_EXE_DIR = d; }
     }
@@ -406,12 +425,16 @@ int main(int argc, char **argv) {
 #endif
     emu_init();   /* Emulator (JDH_RUN_* · 없으면 아무것도 안 함) */
     rec_init();   /* --record: 걸음 시계 · 매크로 */
-    char *exe = selfExe();
-    if (!target && exe && loadPayload(exe)) {   /* 편집기에서 EXE 로 변환한 게임 */
+    char *exe = selfExe(), *mpl = exe && !target ? macPayload(exe) : NULL;
+    if (!target && exe && loadPayload(mpl ? mpl : exe)) {   /* 편집기에서 EXE 로 변환한 게임 */
         RT_OPT.box = !noBox;
         char *dir = jb_strdup(exe); char *sl = strrchr(dir, '/'); if (sl) *sl = 0; JB_EXE_DIR = dir;
         char *base = sl ? sl + 1 : exe; size_t bl = strlen(base); if (bl > 4 && (!strcmp(base + bl - 4, ".exe") || !strcmp(base + bl - 4, ".EXE"))) bl -= 4;
         P.root = jb_fmt("%s/%.*s_data", dir, (int)bl, base);
+        if (mpl && strstr(mpl, "/Resources/game.jbp")) {   /* .app 안은 쓰면 서명이 깨짐 → ~/Library/Application Support/<이름> */
+            const char *h = getenv("HOME"); char *as = jb_fmt("%s/Library/Application Support", h && *h ? h : "/tmp"); mkdir(as, 0755);
+            P.root = jb_fmt("%s/%.*s", as, (int)bl, base);
+        }
         if (emu_data_dir()) { P.root = jb_strdup(emu_data_dir()); for (char *q = P.root; *q; q++) if (*q == '\\') *q = '/'; }   /* Emulator 지점마다 따로 */
         mkdir(P.root, 0755);
         { const char *sn = getenv("JDH_RUN_SNAP"); if (sn && *sn) emu_copy_tree(P.root, sn); }   /* 지점의 처음 파일 상태 */

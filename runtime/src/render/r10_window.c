@@ -336,6 +336,9 @@ static void keyNames(SDL_Keysym ks, char out[4][24], int *n) {
             else if (k > 32 && k < 127) { b[0] = (char)k; b[1] = 0; nm = b; }
     }
     if (nm) snprintf(out[(*n)++], 24, "%s", nm);
+#ifdef __APPLE__
+    if (k == SDLK_LGUI || k == SDLK_RGUI) { snprintf(out[(*n)++], 24, "ctrl"); snprintf(out[(*n)++], 24, "cmd"); }   /* 맥: Command 도 ctrl (Control 과 둘 다) */
+#endif
     /* e.code 쪽 이름 (Comma → "comma" 등) */
     static const struct { SDL_Keycode k; const char *n; } CODE[] = {{',', "comma"},{'.', "period"},{'/', "slash"},{';', "semicolon"},{'\'', "quote"},{'[', "bracketleft"},{']', "bracketright"},{'\\', "backslash"},{'-', "minus"},{'=', "equal"},{'`', "backquote"},{0, NULL}};
     for (int i = 0; CODE[i].n; i++) if (CODE[i].k == k && *n < 4) snprintf(out[(*n)++], 24, "%s", CODE[i].n);
