@@ -754,6 +754,11 @@ jobs:
           codesign -v Hi.app/Contents/MacOS/Hi && codesign -v Hi.app/Contents/Frameworks/SDL2.framework/Versions/A/SDL2
           Hi.app/Contents/MacOS/Hi | grep -q 'Hello, Hi'
           arch -x86_64 Hi.app/Contents/MacOS/Hi | grep -q 'Hello, Hi'
+          # 맥 Dev. 앱: 묶음에 있는지 · 서명 · 띄워서 5초 동안 살아 있는지
+          D="$HOME/Library/Application Support/jdh/JawBreaker Dev.app"
+          test -f "$D/Contents/Resources/jbdev.html" && codesign -v "$D" && file "$D/Contents/MacOS/JawBreaker Dev" | grep -q universal
+          "$D/Contents/MacOS/JawBreaker Dev" & DP=$!; sleep 5; kill -0 $DP && echo "Dev. 앱 ok"; kill $DP || true
+          test -s out/mac/JDH-mac.dmg
           jdh build exe Hi -o HiWin.exe --target windows 2>&1 | tail -1 || true
       - name: 창 게임 (DisPlayer) 화면 저장 · 실제 창 (dummy 아님)
         run: |
@@ -768,7 +773,8 @@ jobs:
         with:
           name: JDH-mac
           path: |
-            out/mac/*
+            out/mac/*.tar.gz
+            out/mac/*.dmg
             metals-*.png
           compression-level: 0
       - name: 릴리스에 붙임 (태그 · Windows 쪽이 릴리스를 만들 때까지 기다림)
@@ -777,4 +783,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 120); do gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break; sleep 30; done
-          gh release upload "$GITHUB_REF_NAME" out/mac/JDH-mac.tar.gz --clobber
+          gh release upload "$GITHUB_REF_NAME" out/mac/JDH-mac.tar.gz out/mac/JDH-mac.dmg --clobber

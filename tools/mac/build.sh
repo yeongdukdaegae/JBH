@@ -43,5 +43,11 @@ cp runtime/linux/sdl2.syms "$D/sdk/runtime/linux/"; cp -r "$MAC" "$D/sdk/runtime
 cp -r editor/native/docs "$D/editor/native/"; cp editor/native/ac-*.txt editor/native/patchnotes-*.txt "$D/editor/native/"
 cp tools/mac/install.sh tools/mac/uninstall.sh "$D/"; chmod +x "$D/install.sh" "$D/uninstall.sh"
 cp LICENSE NOTICE "$D/" 2>/dev/null || true
+# 맥 Dev. 앱 (Swift 셸 + 웹 Dev.) — swiftc 가 있는 곳 (맥) 에서만
+if command -v swiftc >/dev/null 2>&1; then sh tools/mac/devapp/build.sh "$D"; else echo "⚠ swiftc 가 없어 JawBreaker Dev.app 은 넣지 않았습니다 (맥에서 만드십시오)"; fi
 tar -C "$B" -czf "$OUT/JDH-mac.tar.gz" "jdh-$VER"
 echo "✔ $OUT/JDH-mac.tar.gz ($(du -h "$OUT/JDH-mac.tar.gz" | cut -f1))"
+# .dmg (맥에서만 · hdiutil): 열면 jdh-<버전> 폴더 → install.sh
+if command -v hdiutil >/dev/null 2>&1; then
+  rm -f "$OUT/JDH-mac.dmg"; hdiutil create -quiet -volname "JDH $VER" -srcfolder "$D" -format UDZO "$OUT/JDH-mac.dmg" && echo "✔ $OUT/JDH-mac.dmg"
+fi
