@@ -7,7 +7,37 @@
 static long TER_FRAME; static long TER_BUDGET;
 void rd_ter_gone_grass(TerGrass *g) { if (g->tex) SDL_DestroyTexture((SDL_Texture *)g->tex); g->tex = NULL; for (int k = 0; k < 3; k++) { if (g->texL[k]) SDL_DestroyTexture((SDL_Texture *)g->texL[k]); g->texL[k] = NULL; } }
 static void rd_ter_fb_free(Terra *T);
-void rd_ter_gone(Terra *T) { rd_ter_fb_free(T); for (int k = 0; k < T->cnx * T->cnz; k++) { if (T->ch[k].rb) rtDel(T->ch[k].rb); T->ch[k].rb = 0; for (int g = 0; g < 8; g++) { if (T->ch[k].grb[g]) rtDel(T->ch[k].grb[g]); T->ch[k].grb[g] = 0; T->ch[k].grn[g] = 0; } T->ch[k].grk = 0; if (T->ch[k].tex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].tex); T->ch[k].tex = NULL; if (T->ch[k].otex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].otex); T->ch[k].otex = NULL; if (T->ch[k].ntex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].ntex); T->ch[k].ntex = NULL; free(T->ch[k].npx); T->ch[k].npx = NULL; } for (int g = 0; g < 8; g++) { if (T->G[g].tex) SDL_DestroyTexture((SDL_Texture *)T->G[g].tex); T->G[g].tex = NULL; } }
+static void tdDrop(Terra *T) { TDet *D = T->det; if (!D) return; tdFreeGPU(D); free(D->wb[0]); free(D->wb[1]); free(D->cv); free(D); T->det = NULL; }
+/* (0.10.2) 가까운 땅 직접 칠하기: 겹 그림 (불러온 뒤 한 번) · 몫 그림 (카메라 가까운 조각 · 데이터가 바뀐 조각만 · 프레임에 3 ms 까지) */
+static TDet *tdPrep(Terra *T) {
+    if (TD_ON < 0) TD_ON = getenv("JDH_NOTERDET") == NULL;
+    if (!TD_ON || !GLON || T->nx < 2 || T->nz < 2 || T->nx > 2049 || T->nz > 2049 || !T->ch) return NULL;
+    TDet *D = T->det;
+    if (D && (D->nx != T->nx || D->nz != T->nz || D->ncv != T->cnx * T->cnz)) { tdDrop(T); D = NULL; }
+    if (!D) { static int ids; D = T->det = jb_calloc(sizeof *D); D->id = ++ids; D->nx = T->nx; D->nz = T->nz; D->ncv = T->cnx * T->cnz;
+        D->wb[0] = jb_calloc((size_t)D->nx * D->nz * 4); D->wb[1] = jb_calloc((size_t)D->nx * D->nz * 4); D->cv = jb_alloc(sizeof(int) * D->ncv); for (int k = 0; k < D->ncv; k++) D->cv[k] = -1; }
+    int nl = 0;
+    for (int k = 0; k < 8; k++) { const TerLay *L = &T->L[k]; int full = 0;
+        if (L->px && L->w > 0 && L->h > 0) { int m = L->w > L->h ? L->w : L->h, lv = 1; while (m > 1 && lv < 12) { m >>= 1; lv++; } full = L->nm >= lv && L->mp[0] == L->px; }   /* 밉맵이 다 만들어진 뒤에만 (굽는 스레드가 만드는 중일 수 있음) */
+        const unsigned char *px = full ? L->px : NULL;
+        if (px != D->lpx[k]) { D->lpx[k] = px; if (px) tdLayUp(D, k, L); }
+        double tl = L->tile > 1e-9 ? L->tile : 1; D->P[8 + k * 4] = px ? (float)(1 / tl) : 0; D->P[9 + k * 4] = px ? (float)L->w : 0; D->P[10 + k * 4] = D->P[11 + k * 4] = 0; nl += px != NULL; }
+    if (!nl) return NULL;
+    D->P[0] = (float)T->lo[0]; D->P[1] = (float)T->lo[2]; D->P[2] = (float)(1 / (T->nx * T->dx)); D->P[3] = (float)(1 / (T->nz * T->dz)); D->P[4] = 0.5f / T->nx; D->P[5] = 0.5f / T->nz; D->P[6] = (float)TD_R; D->P[7] = 0;
+    double t0 = perf_now();
+    for (int cz = 0; cz < T->cnz; cz++) for (int cx = 0; cx < T->cnx; cx++) { int k = cz * T->cnx + cx; TerChunk *C = &T->ch[k]; if (D->cv[k] == C->ver) continue;
+        int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH; if (cw <= 0 || chh <= 0) continue;
+        double x0 = T->lo[0] + ia * T->dx, x1 = x0 + cw * T->dx, z0 = T->lo[2] + ja * T->dz, z1 = z0 + chh * T->dz, ex = C3E[0] < x0 ? x0 - C3E[0] : C3E[0] > x1 ? C3E[0] - x1 : 0, ez = C3E[2] < z0 ? z0 - C3E[2] : C3E[2] > z1 ? C3E[2] - z1 : 0;
+        if (ex * ex + ez * ez > (TD_R + 20) * (TD_R + 20)) continue;
+        if (perf_now() - t0 > 3) goto done;
+        for (int j = ja; j <= ja + chh; j++) for (int i = ia; i <= ia + cw; i++) { float w8[8]; ter_weights(T, i, j, w8); unsigned char *a = D->wb[0] + ((size_t)j * D->nx + i) * 4, *b = D->wb[1] + ((size_t)j * D->nx + i) * 4;
+            for (int q = 0; q < 4; q++) { double u = w8[q], v = w8[4 + q]; a[q] = (unsigned char)(u <= 0 ? 0 : u >= 1 ? 255 : u * 255 + 0.5); b[q] = (unsigned char)(v <= 0 ? 0 : v >= 1 ? 255 : v * 255 + 0.5); } }
+        tdWUp(D, ia, ja, cw + 1, chh + 1); D->cv[k] = C->ver;
+    }
+  done:
+    tdPar(D); return D;
+}
+void rd_ter_gone(Terra *T) { tdDrop(T); rd_ter_fb_free(T); for (int k = 0; k < T->cnx * T->cnz; k++) { if (T->ch[k].rb) rtDel(T->ch[k].rb); T->ch[k].rb = 0; for (int g = 0; g < 8; g++) { if (T->ch[k].grb[g]) rtDel(T->ch[k].grb[g]); T->ch[k].grb[g] = 0; T->ch[k].grn[g] = 0; } T->ch[k].grk = 0; if (T->ch[k].tex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].tex); T->ch[k].tex = NULL; if (T->ch[k].otex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].otex); T->ch[k].otex = NULL; if (T->ch[k].ntex) SDL_DestroyTexture((SDL_Texture *)T->ch[k].ntex); T->ch[k].ntex = NULL; free(T->ch[k].npx); T->ch[k].npx = NULL; } for (int g = 0; g < 8; g++) { if (T->G[g].tex) SDL_DestroyTexture((SDL_Texture *)T->G[g].tex); T->G[g].tex = NULL; } }
 static double GGEN_MS = 2.0;   /* (0.10.1) 프레임에 여유가 없으면 줄임 (frPressure) */
 static double R3P[4], GPF[3], GPS[3];   /* GPS = 2D 나눔 (JDH_FRAMELOG): 3D 위 표시 · 2D 물체 · UI */   /* GPF = 그리기 앞 (지우기 · 목록 · 시야) · 3D 뒤 (2D · UI) */   /* JDH_FRAMELOG: 3D CPU 나눔 — 0 준비 (빛 · 붙박이 목록 · 동굴) · 1 격자 고르기 · 2 물체 돌기 · 3 층 */
 static double SPK[4]; static long SPKN[4]; static double TT[6];   /* JDH_CPULOG: 0 rtBuild · 1 굽기 준비 · 2 terTex · 3 붙박이 메쉬 · 4 풀 · 5 먼 묶음 */   /* JDH_R3_STATS 끊김 분석: 0 굽기 · 1 풀 만들기 · 2 먼 풀색 · 3 그림 나무 */
@@ -615,7 +645,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
     }
     double gNear = 0; if (T->ng) { gNear = T->grange > 0 ? T->grange : 50; if (T->gr0 > 0) gNear = fmin(gNear, T->gr0); }
     static CV *VB; static double (*WP)[3]; static int capV; int MV = (TER_CH + 1) * (TER_CH + 1); if (capV < MV) { capV = MV; VB = jb_realloc(VB, sizeof(CV) * MV); WP = jb_realloc(WP, sizeof(double) * 3 * MV); }
-    int rtOn = rtOK() && !nLO && !OLVX && al == 255; static RV *RG, *RB; static int capRB;
+    int rtOn = rtOK() && !nLO && !OLVX && al == 255; static RV *RG, *RB; static int capRB; TDet *TDD = rtOn && textured ? tdPrep(T) : NULL;
     if (rtOn && !RG) { RG = jb_alloc(sizeof(RV) * MV); capRB = TER_CH * TER_CH * 6 + 4 * (TER_CH + 1) * 6 + 64; RB = jb_alloc(sizeof(RV) * capRB); }
     /* (0.10.1) 먼 조각 묶음: 4 × 4 조각이 모두 보이고 · 멀어서 그림이 작으면 (≤ 64) 그림 16 장을 한 장으로 이어 붙이고 꼭짓점도 버퍼 하나로 → 그리기 호출 1 번
      *   (조각마다 그리던 먼 땅이 호출 수백 번이던 것) · 이어 붙인 그림은 이웃 조각이 실제로도 이웃이라 이음매 없음 · JDH_NOFARB=1 이면 끔 */
@@ -733,6 +763,9 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
                 }
                 if (nRIT >= capRIT) { capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
                 RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = C->rb; R->n = C->rbn; R->t = tex; R->gn = (float)gNear;
+                if (tex && TDD && TDD->cv[k] == C->ver) {   /* (0.10.2) 가까운 조각만 직접 칠하기 (몫 그림이 올라간 뒤) */
+                    double x0 = T->lo[0] + ia * T->dx, x1 = x0 + cw * T->dx, z0 = T->lo[2] + ja * T->dz, z1 = z0 + chh * T->dz, ex = C3E[0] < x0 ? x0 - C3E[0] : C3E[0] > x1 ? C3E[0] - x1 : 0, ez = C3E[2] < z0 ? z0 - C3E[2] : C3E[2] > z1 ? C3E[2] - z1 : 0;
+                    if (ex * ex + ez * ez < TD_R * TD_R) { R->td = TDD; R->tdb = (float)((tr - 1) / fmax(cw * T->dx, 1e-6)); } }
                 if (tex) { R->col[0] = R->col[1] = R->col[2] = 1; } else { R->col[0] = r0 / 255.0f; R->col[1] = g0 / 255.0f; R->col[2] = b0 / 255.0f; } R->col[3] = (float)fmax(0.004, fmin(1, fk));
                 for (int q = 0; q < 8; q++) { double wq[3] = {T->lo[0] + (ia + (q & 1 ? cw : 0)) * T->dx, T->lo[1] + (q & 2 ? C->ymax : C->ymin), T->lo[2] + (ja + (q & 4 ? chh : 0)) * T->dz};
                     double d[3] = {wq[0] - C3E[0], wq[1] - C3E[1], wq[2] - C3E[2]}, zf = dot3(d, C3F); if (zf > RZMAX) RZMAX = zf; { static double b0_[3]; if (q == 0) memcpy(b0_, wq, sizeof b0_); else if (q == 7) rzBox(b0_, wq); } }

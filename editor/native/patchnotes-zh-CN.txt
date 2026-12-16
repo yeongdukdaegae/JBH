@@ -1,5 +1,6 @@
 0.10.2
 新增
+- Terra 近处地面更清晰：内置地形纹理（terra/grass · dirt · rock 等 8 种）改为 1024px · EXE(GL) · HTML(WebGL) 中距相机 80m 内的地面直接绘制原图层纹理细节（绘制的道路 · 悬崖 · 草色保持不变）
 - 列表延迟复制: 赋值 · 传参 · 字段 · 返回时不再立即复制列表，而是共享，只在修改时复制 (大列表更快 · 结果与以前相同 · JDH_NOCOW=1 = 旧方式)
 - jdh build exe: 双击打开窗口游戏 EXE 时不再同时出现黑色控制台窗口 (从控制台运行仍有输出 · --console 照旧)
 - HTML: opx.setShadow 太阳阴影 (WebGL2) · tra.setPoliageMipmap 用户 mipmap
