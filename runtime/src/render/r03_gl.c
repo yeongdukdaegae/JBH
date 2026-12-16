@@ -890,6 +890,23 @@ static void rtDel(unsigned b) { RT_BGEN++; if (b) jbwg_rdel((int)b); }
 static int glInit(void) { int ok = jbwg_gl3ok(); if (ok) rt_sys("GLManager: 3D 를 GPU 로 그립니다 (WebGL2)"); else rt_sys("GLManager: WebGL2 가 없어 원래 그리기로 그립니다"); return ok; }
 static void impFlushGpu(void); static float *IMPI; static int nIMPI;
 __attribute__((import_module("jbwg"), import_name("umip"))) void jbwg_umip(int id, int L, const void *p, int w, int h);
+/* (0.10.2) opx.setShadow (HTML): 빛 카메라만 계산해 U[512 ~ 539] 로 (render.c shMap 과 같은 식) → jbw.mjs g3Ret 이 붙박이 목록을 깊이 지도로 한 번 더 그리고 FS2 에서 비교 */
+static void shCamW(float *o) {
+    if (!OPX_SHADOW || MIRP || !nRIT) return;
+    { static int off = -1; if (off < 0) off = getenv("JDH_NOSHADOW") != NULL; if (off) return; }
+    double L[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return; for (int q = 0; q < 3; q++) L[q] /= ll;
+    const char *e = getenv("JDH_SHS"); int S = e ? atoi(e) : 2048; if (S < 256) S = 256; if (S > 4096) S = 4096;
+    e = getenv("JDH_SHR"); double rad = e ? atof(e) : 90; if (rad < 2) rad = 2;
+    const double D = 2000; double up[3] = {0, 1, 0}, Cc[3], F[3], R[3], Uu[3], E[3];
+    for (int q = 0; q < 3; q++) { Cc[q] = C3E[q] + C3F[q] * rad * 0.7; F[q] = -L[q]; }
+    cross3(F, up, R); if (dot3(R, R) < 1e-8) { double z[3] = {0, 0, -1}; cross3(F, z, R); } norm3(R); cross3(R, F, Uu);
+    { double tx = rad * 2 / S, cr = dot3(Cc, R), cu = dot3(Cc, Uu), dr = floor(cr / tx) * tx - cr, du = floor(cu / tx) * tx - cu; for (int q = 0; q < 3; q++) Cc[q] += R[q] * dr + Uu[q] * du; }
+    for (int q = 0; q < 3; q++) E[q] = Cc[q] + L[q] * D;
+    double fl = S * 0.5 * D / rad, n = D - 1000, f = D + 1500;
+    o[0] = 1; o[1] = (float)S; o[2] = (float)rad; o[3] = (float)fl; o[4] = (float)((f + n) / (f - n)); o[5] = (float)(-2 * f * n / (f - n)); o[6] = (float)CAM3.amb; o[7] = (float)ll; o[26] = (float)(rad * 2 / S);
+    for (int q = 0; q < 3; q++) { o[8 + q] = (float)E[q]; o[11 + q] = (float)R[q]; o[14 + q] = (float)Uu[q]; o[17 + q] = (float)F[q]; o[20 + q] = (float)Cc[q]; o[23 + q] = (float)L[q]; }
+    { const char *d = getenv("JDH_SHDBG"); o[27] = d ? (float)atof(d) : 0; }
+}
 void jbw_tex_size(SDL_Texture *t, int *w, int *h);
 static void umipWasm(void) {   /* (0.10.2) tra.setPoliageMipmap (HTML): 텍스쳐 id 가 바뀐 것만 단계별로 줄여 JS 에 (r03 umipApply 와 같은 상자 평균) */
     static int sent[64][2];
@@ -910,7 +927,7 @@ static void glDraw3(void) {
     float zmax = 1, zmin = 1e30f;
     for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[T3O[i]]; GLV *o = &VB[i * 3]; for (int k = 0; k < 3; k++) { o[k].x = T->v[k].position.x; o[k].y = T->v[k].position.y; o[k].z = T->cz[k]; memcpy(o[k].c, &T->v[k].color, 4); o[k].u = T->v[k].tex_coord.x; o[k].v = T->v[k].tex_coord.y; memcpy(o[k].f, T->fg[k], 4); o[k].wx = o[k].wy = o[k].wz = 0; if (nWAT) { double cx = (o[k].x - C3W / 2) * T->cz[k] / C3f, cy = (C3H / 2 - o[k].y) * T->cz[k] / C3f, cz = T->cz[k]; o[k].wx = (float)(C3E[0] + cx * C3R[0] + cy * C3U[0] + cz * C3F[0]); o[k].wy = (float)(C3E[1] + cx * C3R[1] + cy * C3U[1] + cz * C3F[1]); o[k].wz = (float)(C3E[2] + cx * C3R[2] + cy * C3U[2] + cz * C3F[2]); } if (T->cz[k] > zmax) zmax = T->cz[k]; if (T->cz[k] < zmin) zmin = T->cz[k]; } }
     if (nRIT && RZMAX > zmax) zmax = (float)RZMAX;
-    float U[512]; memset(U, 0, sizeof U);
+    float U[576]; memset(U, 0, sizeof U);
     double n = glNear(zmin), f = zmax * 1.05 + 1;
     U[0] = (float)C3W; U[1] = (float)C3H; U[2] = (float)((f + n) / (f - n)); U[3] = (float)(-2 * f * n / (f - n));
     int nw = nWAT > 4 ? 4 : nWAT; U[4] = (float)nw; U[5] = (float)(WUND < 4 ? WUND : -1); U[6] = (float)C3E[0]; U[7] = (float)C3E[1]; U[8] = (float)C3E[2];
@@ -969,6 +986,7 @@ static void glDraw3(void) {
             if (R->md == 4) { o[9] = R->im[0]; o[10] = R->im[1]; o[11] = R->im[2]; o[12] = (float)R->io; o[13] = (float)R->ni; }   /* 먼 나무 한 번에 */
             R3_BAT++; }
         if (nIMPI) jbwg_gl3i(IMPI, nIMPI);
+        shCamW(U + 512);
         jbwg_gl3r(IT, nRIT, U); FL_RIT = nRIT; nRIT = 0;
     }
     if (nT3B) jbwg_gl3(VB, n3, BT, nb, U);
