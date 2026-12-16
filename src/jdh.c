@@ -1701,7 +1701,8 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     printf("  실행기를 컴파일합니다 (처음에는 1분쯤 걸릴 수 있습니다)…\n");
     int anyCpp = useRtc; for (int q = 0; q < nobj; q++) if (endsWith(objsrc[q], ".cpp")) anyCpp = 1;   /* C++ 가 있으면 libc++ 와 같이 링크 (libdatachannel 도 C++) */
     char *rtcArg = useRtc ? fmtdup(" -DJB_RTC -I\"%s\"", rtcInc) : xdup("");
-    if (useJs) rtcArg = catf(rtcArg, " -DJB_JS");   /* (0.10.2) js.c · qjs_*.c (QuickJS) */
+    if (useJs) rtcArg = catf(rtcArg, " -DJB_JS");
+    if (TARGET == TG_WIN && !console) rtcArg = catf(rtcArg, " -DJB_HIDECON");   /* (0.10.2) zig 가 -mwindows 를 무시해 콘솔 EXE 가 됨 → 혼자 쓰는 콘솔 (더블클릭) 이면 실행기가 바로 닫음 */   /* (0.10.2) js.c · qjs_*.c (QuickJS) */
     char *rtcLibs = useRtc ? fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\" -liphlpapi -lbcrypt", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib) : xdup("");
     if (useRtc) printf("  WebRTC (Locmitt 의 코드 교환) 를 같이 붙입니다\n");
     if (TARGET != TG_WIN && useRtc) { free(rtcLibs); rtcLibs = fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\"", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib); }
