@@ -1,5 +1,9 @@
 0.10.2
 新增
+- 列表延迟复制: 赋值 · 传参 · 字段 · 返回时不再立即复制列表，而是共享，只在修改时复制 (大列表更快 · 结果与以前相同 · JDH_NOCOW=1 = 旧方式)
+- jdh build exe: 双击打开窗口游戏 EXE 时不再同时出现黑色控制台窗口 (从控制台运行仍有输出 · --console 照旧)
+- HTML: opx.setShadow 太阳阴影 (WebGL2) · tra.setPoliageMipmap 用户 mipmap
+- Lite: SteamFunk 2D 区域风 (setWind 6 个参数) · 语言修正 ([a and b] · 值中的 not · 浮点位置的整数除法 · returnVal();) 也加入 Lite
 - 悬崖纹理 (Terra): tra.setCliffTexture("id", "图片", 坡度) — 比该坡度更陡的地方用从侧面投影的图片覆盖 (不会拉伸)
 - 远距离 mipmap (Terra): tra.setPoliageMipmap("种类", 级别, "图片") · 简写 setPMM — 散布的草 · 树纹理从该 mipmap 级别起改用自定义图片 (GPU · 软件渲染 · 远处图片树)
 - 自制模型 (模型文件 · setMesh 等模板模型) 散布后也像内置树一样使用图片树 · 级别混合 · GPU 批量绘制 · setMesh 模型也可作为散布模板

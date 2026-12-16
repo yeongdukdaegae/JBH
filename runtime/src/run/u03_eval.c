@@ -95,6 +95,23 @@ Value *ev_ref(Node *e, Env *env) {
     }
     return NULL;
 }
+Value *ev_refw(Node *e, Env *env) {   /* (0.10.2) 쓰기용 ev_ref: 지나가는 리스트마다 l_mut (나눠 쓰면 이 변수 것만 복사) */
+    switch (e->k) {
+    case N_FIELD: { Value *L = ev_refw(e->a, env); if (!L) return NULL; l_mut(L); return &L->u.l->items[e->fld]; }
+    case N_IDX:
+        if (!e->c) {
+            Value *L = ev_refw(e->a, env); if (!L) return NULL;
+            if (e->anyBase && L->k != V_LIST) { char *k = kind_txt(*L); RT(e, "[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: %s)", k); }
+            if (e->chk) return NULL;
+            if (e->strKey) { char *k = evs(e->b, env); L = ev_refw(e->a, env); l_mut(L); Value *r = keyNeed(L->u.l, k, e); free(k); return r; }
+            double i = evn(e->b, env);
+            L = ev_refw(e->a, env); l_mut(L);
+            return &L->u.l->items[lix(i, L->u.l, e, 0)];
+        }
+        return NULL;
+    default: return ev_ref(e, env);
+    }
+}
 /* 숫자 두 개의 계산 — ev 의 N_BIN 아래쪽과 같은 규칙 (== · != 는 v_eq 의 숫자 비교와 같음) */
 static double binNum(Node *e, double x, double y) {
     int isI = e->ty == TY_INT;
@@ -168,7 +185,7 @@ Value ev(Node *e, Env *env) {
     case N_FIELD: {   /* (0.10.1) 값.필드 */
         Value *L = ev_ref(e->a, env);
         if (L) return v_copy(L->u.l->items[e->fld]);
-        Value t = ev(e->a, env), r = t.u.l->items[e->fld]; t.u.l->items[e->fld] = v_num(0); v_free(&t); return r;
+        Value t = ev(e->a, env), r; if (t.u.l->rc > 0) r = v_copy(t.u.l->items[e->fld]); else { r = t.u.l->items[e->fld]; t.u.l->items[e->fld] = v_num(0); } v_free(&t); return r;
     }
     case N_CALL: {
         if (e->recCtor) {   /* (0.10.1) 타입이름(필드 값, …) */
@@ -214,7 +231,7 @@ Value ev(Node *e, Env *env) {
             if (!ok) { char sh[48]; snprintf(sh, sizeof sh, "%.40s", t); RT(e, "fromJson: JSON 이 아닙니다 (\"%s\")", sh); }
             free(t);
             if (v.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, v); v = l; }
-            v.u.l->comp = 1; return v;
+            l_mut(&v); v.u.l->comp = 1; return v;
         }
         if (e->isStrf && !strcmp(e->name, "share")) {   /* (0.10.2) 공유 버퍼 — 0 으로 채운 고정 크기 · 16바이트 맞춤 */
             double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1073741824)) RT(e, "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다 (받은 값: %.0f)", n);

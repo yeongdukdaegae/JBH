@@ -146,7 +146,7 @@ int exec(Node *s, Env *env) {
     case N_USE: case N_LIB: case N_FUNC: case N_TYPE: return S_OK;
     case N_FASSIGN: {   /* (0.10.1) 값.필드 = 식; — 식을 먼저 (식이 변수를 바꿀 수 있음) 그다음 자리를 찾음 */
         Value v = dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->a->hasDims ? s->a->dims : NULL);
-        Value *p = ev_ref(s->a, env);
+        Value *p = ev_refw(s->a, env);
         if (!p) { v_free(&v); RT(s, "값을 넣을 수 있는 변수가 아닙니다"); }
         v_free(p); *p = v; return S_OK;
     }
@@ -254,27 +254,28 @@ int exec(Node *s, Env *env) {
     }
     case N_EASSIGN: {
         if (s->isList) {
-            Value *L = ev_ref(s->a, env); Value tmp; int own = 0;
+            Value *L = ev_refw(s->a, env); Value tmp; int own = 0;
             if (!L) { tmp = ev(s->a, env); L = &tmp; own = 1; }
             if (s->anyBase && L->k != V_LIST) { char *k = kind_txt(*L); RT(s, "[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: %s)", k); }
             if (s->strKey) {   /* c["이름"] = 값; — 있으면 바꾸고 없으면 [이름, 값] 을 덧붙임 */
                 char *k = evs(s->b, env); Value v = chkd(ev(s->expr, env), s->expr);
-                if (!own) L = ev_ref(s->a, env);
-                Value *p = keyOf(L->u.l, k);
+                if (!own) L = ev_refw(s->a, env);
+                l_mut(L); Value *p = keyOf(L->u.l, k);
                 if (p) { v_free(p); *p = v; }
                 else { Value pr = v_list(1); list_push(pr.u.l, v_str(k)); list_push(pr.u.l, v); list_push(L->u.l, pr); }
                 free(k); if (own) v_free(&tmp); return S_OK;
             }
             double i = chkd(ev(s->b, env), s->b).u.n;
             if (!(i >= 1) || !isfinite(i)) { char *t = fmt_any(v_num(i)); RT(s->b, "리스트 번호는 1 이상이어야 합니다 (받은 값: %s)", t); }
-            if (!own) L = ev_ref(s->a, env);
+            if (!own) L = ev_refw(s->a, env);
             if (i > L->u.l->n && i > 1e6) { char *t = fmt_any(v_num(i)); RT(s->b, "리스트 번호 %s 이(가) 너무 큽니다 (최대 1000000)", t); }
-            while (L->u.l->n < (int)trunc(i)) list_push(L->u.l, v_num(0));
+            l_mut(L); while (L->u.l->n < (int)trunc(i)) list_push(L->u.l, v_num(0));
             int k = lix(i, L->u.l, s, 0);
             Value v = chkd(ev(s->expr, env), s->expr);
-            if (!own) L = ev_ref(s->a, env);
+            if (!own) L = ev_refw(s->a, env);
             if (!L->u.l->comp && (v.k == V_LIST || v.k == V_MAT)) { char *kt = kind_txt(v); RT(s->expr, "리스트에는 숫자나 문자열만 넣을 수 있습니다 (받은 값: %s) — compound 를 쓰세요", kt); }
             if (k >= L->u.l->n) k = L->u.l->n - 1;
+            l_mut(L);
             v_free(&L->u.l->items[k]); L->u.l->items[k] = v;
             if (own) v_free(&tmp);
             return S_OK;
@@ -283,14 +284,14 @@ int exec(Node *s, Env *env) {
         Value *m = NULL;
         if (s->a->k == N_OBJPROP) d = gfx_objmat(s->a, env, &r, &cc);
         else {
-            m = ev_ref(s->a, env);
+            m = ev_refw(s->a, env);
             if (!m) RT(s, "값을 넣을 수 있는 변수가 아닙니다");
             if (s->anyMat && m->k != V_MAT) { char *k = kind_txt(*m); RT(s, "[행, 열] 은 행렬에만 쓸 수 있습니다 (값: %s)", k); }
             d = m->u.m->d; r = m->u.m->r; cc = m->u.m->c;
         }
         double vi = evn(s->b, env), vj = evn(s->c, env);
         double v = chkd(ev(s->expr, env), s->expr).u.n;
-        if (s->a->k == N_OBJPROP) d = gfx_objmat(s->a, env, &r, &cc); else { m = ev_ref(s->a, env); d = m->u.m->d; }
+        if (s->a->k == N_OBJPROP) d = gfx_objmat(s->a, env, &r, &cc); else { m = ev_refw(s->a, env); d = m->u.m->d; }
         int k = ix(vi, r, "행", s) * cc + ix(vj, cc, "열", s);
         if (d[k] == v) return S_OK;
         double old = d[k]; d[k] = v;
@@ -449,7 +450,7 @@ static char *callDup(const char *fn, const char *args) {   /* → malloc 한 JSO
         Value x = v_copy(a.u.l->items[i]); int ty = def->params[i].ty;
         int okt = ty == TY_STRING ? x.k == V_STR : (ty == TY_INT || ty == TY_FLOAT || ty == TY_BIT) ? x.k == V_NUM : (ty == TY_LIST || ty == TY_COMPOUND) ? x.k == V_LIST : ty == TY_DATA || ty == TY_ANY;
         if (!okt) { char *j = json_of(x); RT(at, "jdh_call: '%s' 의 %d번째 값 %s 은(는) %s 형식이 아닙니다", fn, i + 1, j, ty_name(ty)); }
-        if (x.k == V_LIST) x.u.l->comp = ty == TY_COMPOUND;
+        if (x.k == V_LIST) { l_mut(&x); x.u.l->comp = ty == TY_COMPOUND; }
         env_def(fenv, def->params[i].name, ty, def->params[i].dims, dcoD(x, ty, def->params[i].dims));
     }
     v_free(&a);

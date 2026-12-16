@@ -131,7 +131,7 @@ static int snapLoad(Col *k, const char *t, Node *c) {   /* 1 = 읽음 · 0 = 깨
     int ok = v.k == V_LIST && (v.u.l->n == 2 || v.u.l->n == 3) && v.u.l->items[0].k == V_LIST && v.u.l->items[1].k == V_LIST && isPairs(v.u.l->items[0]) && (v.u.l->n == 2 || v.u.l->items[2].k == V_NUM);
     if (ok) {
         v_free(&k->pairs); v_free(&k->items); k->pairs = v_copy(v.u.l->items[0]); k->items = v_copy(v.u.l->items[1]);
-        k->pairs.u.l->comp = 1; k->items.u.l->comp = 1; k->seq = v.u.l->n == 3 ? (long long)v.u.l->items[2].u.n : 0;
+        l_mut(&k->pairs); l_mut(&k->items); k->pairs.u.l->comp = 1; k->items.u.l->comp = 1; k->seq = v.u.l->n == 3 ? (long long)v.u.l->items[2].u.n : 0;
     }
     v_free(&v); (void)c; return ok;
 }
@@ -146,7 +146,7 @@ static int logApply(Col *k, const char *ln) {   /* 1 = 넣음 (또는 이미 스
         if (ok && sq > k->seq) {
             if (op == 's') opSet(k, a[0].u.s, v_copy(a[1]));
             else if (op == 'r') opRemove(k, a[0].u.s);
-            else if (op == 'a') { Value x = v_copy(a[0]); if (x.k == V_LIST) x.u.l->comp = 1; list_push(k->items.u.l, x); }
+            else if (op == 'a') { Value x = v_copy(a[0]); if (x.k == V_LIST) { l_mut(&x); x.u.l->comp = 1; } list_push(k->items.u.l, x); }
             else opUpdate(k, a[0].u.s, a[1].u.s, v_copy(a[2]));
             k->seq = sq;
         }
@@ -220,6 +220,7 @@ static void persist(Col *k, Value line, Node *c) {
     char *txt = snapText(k); int ok = jbw_store_set(k->name, txt); free(txt);
     if (!ok) RT(c, "저장하지 못했습니다: data/%s.json (쓸 수 없는 폴더이거나 디스크가 가득 참)", k->name);
 #else
+    l_mut(&line);
     Value full = v_list(1); list_push(full.u.l, v_num((double)k->seq));
     for (int i = 0; i < line.u.l->n; i++) list_push(full.u.l, line.u.l->items[i]);
     line.u.l->n = 0; v_free(&line);
@@ -239,11 +240,11 @@ static Value defOf(int ty) { if (isRec(ty)) return rec_new(ty); return ty == TY_
 static Value asType(Value v, Info *info, Node *c) {   /* 꺼낸 값 → 받는 변수의 형식 (zer.ask 의 답과 같은 규칙) */
     int ty = info->ty;
     if (isRec(ty)) { Value r; if (rec_from(v, ty, &r)) { v_free(&v); return r; } char *j = json_of(v); RT(c, "저장된 값 %s 은(는) %s 이(가) 아니라 변수 '%s' 에 넣을 수 없습니다 (필드 이름과 형식이 맞아야 함)", j, ty_name(ty), c->asName); }   /* (0.10.1) */
-    if (ty == TY_COMPOUND) { if (v.k == V_LIST) { v.u.l->comp = 1; return v; } Value l = v_list(1); list_push(l.u.l, v); return l; }
+    if (ty == TY_COMPOUND) { if (v.k == V_LIST) { l_mut(&v); v.u.l->comp = 1; return v; } Value l = v_list(1); list_push(l.u.l, v); return l; }
     if (ty == TY_LIST) {
         if (v.k != V_LIST) { Value l = v_list(0); list_push(l.u.l, v); return l; }
         for (int i = 0; i < v.u.l->n; i++) if (v.u.l->items[i].k == V_LIST) { char *j = json_of(v); RT(c, "저장된 값 %s 은(는) 안에 목록이 있어 list 변수에 넣을 수 없습니다 — compound 를 쓰십시오", j); }
-        v.u.l->comp = 0; return v;
+        l_mut(&v); v.u.l->comp = 0; return v;
     }
     if (ty == TY_STRING) { if (v.k != V_STR) { char *j = json_of(v); RT(c, "저장된 값 %s 은(는) 문자열이 아니라 string 변수 '%s' 에 넣을 수 없습니다", j, c->asName); } return v; }
     if (v.k != V_NUM) { char *j = json_of(v); RT(c, "저장된 값 %s 은(는) 숫자가 아니라 %s 변수 '%s' 에 넣을 수 없습니다", j, ty_name(ty), c->asName); }
@@ -253,7 +254,7 @@ static Value asType(Value v, Info *info, Node *c) {   /* 꺼낸 값 → 받는 �
 }
 static void norm(Value *v) {   /* JSON 으로 한 번 돌림 — 행렬 → 목록 · data → 16진수 글자 (웹의 storeNorm 과 같게) */
     char *j = json_of(*v), *o = jb_obj_pairs(j); Value w; if (json_parse(o ? o : j, &w) > 0) { v_free(v); *v = w; } free(o); free(j);   /* (0.10.1) 타입 ({ }) → [이름, 값] 짝 */
-    if (v->k == V_LIST) v->u.l->comp = 1;
+    if (v->k == V_LIST) { l_mut(v); v->u.l->comp = 1; }
 }
 static void putAs(Node *c, Env *env, Value v) { Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v; }
 static int rangeStart(long long start, int n, Node *c) {   /* 1 부터 · 음수 = 뒤에서 (-1 = 마지막) → 0 부터의 자리 (앞으로 넘치면 0) */

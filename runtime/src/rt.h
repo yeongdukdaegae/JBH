@@ -69,6 +69,7 @@ void jb_pfor(int n, void (*fn)(void *, int, int), void *cx, int mn);   /* gfx.c 
 int cgen_write(const char *path); void cgen_link(void);   /* cgen.c — 컴파일러 1단계 */
 #define RT(n, ...) jb_fail((n)->file, (n)->line, __VA_ARGS__)
 Value ev(Node *e, Env *env);
+Value *ev_refw(Node *e, Env *env);        /* (0.10.2) 바꾸려고 찾음 — 길의 리스트를 혼자 쓰게 (복사 지연) */
 Value *ev_ref(Node *e, Env *env);         /* 복사하지 않고 읽음 (없으면 NULL) */
 double evn(Node *e, Env *env);            /* 숫자 */
 char *evs(Node *e, Env *env);             /* String(값) — malloc */

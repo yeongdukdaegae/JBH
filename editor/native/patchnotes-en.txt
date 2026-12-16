@@ -1,5 +1,9 @@
 0.10.2
 Added
+- Lazy list copies: assigning, passing, storing in fields and returning a list no longer copies it right away — the copy happens only when one side changes it (big lists are faster · same results · JDH_NOCOW=1 = old way)
+- jdh build exe: a window game EXE opened by double-click no longer shows a black console window (run from a console it still prints · --console as before)
+- HTML: opx.setShadow sun shadows (WebGL2) · tra.setPoliageMipmap user mip levels
+- Lite: SteamFunk 2D region wind (setWind with 6 args) · the language fixes ([a and b] · not in values · integer division in float places · returnVal();)
 - Cliff texture (Terra): tra.setCliffTexture("id", "image", slope) — places steeper than the slope get the image, projected from the side (no stretching)
 - Far mipmaps (Terra): tra.setPoliageMipmap("kind", level, "image") · shorthand setPMM — a scattered grass/tree texture switches to your image from that mipmap level on (GPU · software · far impostors)
 - Hand-made models (model files · template models such as setMesh) planted with addScatter get the built-in trees' optimisations: impostors · level crossfade · GPU batching · setMesh models are accepted as scatter templates

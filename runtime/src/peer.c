@@ -240,11 +240,11 @@ static Peer *peerOf(const char *nm, Node *c) { Peer *P = peerFind(nm); if (!P) R
 static Value peerVal(Value v, Info *info, Node *c) {
     int ty = info->ty;
     if (isRec(ty)) { Value r; if (rec_from(v, ty, &r)) { v_free(&v); return r; } char *j = json_of(v); RT(c, "답 %s 은(는) %s 이(가) 아니라 변수 '%s' 에 넣을 수 없습니다 (필드 이름과 형식이 맞아야 함)", j, ty_name(ty), c->asName); }   /* (0.10.1) */
-    if (ty == TY_COMPOUND) { if (v.k == V_LIST) { v.u.l->comp = 1; return v; } Value l = v_list(1); list_push(l.u.l, v); return l; }
+    if (ty == TY_COMPOUND) { if (v.k == V_LIST) { l_mut(&v); v.u.l->comp = 1; return v; } Value l = v_list(1); list_push(l.u.l, v); return l; }
     if (ty == TY_LIST) {
         if (v.k != V_LIST) { Value l = v_list(0); list_push(l.u.l, v); return l; }
         for (int i = 0; i < v.u.l->n; i++) if (v.u.l->items[i].k == V_LIST) { char *j = json_of(v); RT(c, "답 %s 은(는) 안에 목록이 있어 list 변수에 넣을 수 없습니다 — compound 를 쓰십시오", j); }
-        v.u.l->comp = 0; return v;
+        l_mut(&v); v.u.l->comp = 0; return v;
     }
     if (ty == TY_STRING) { if (v.k != V_STR) { char *j = json_of(v); RT(c, "답 %s 은(는) 문자열이 아니라 string 변수 '%s' 에 넣을 수 없습니다", j, c->asName); } return v; }
     if (v.k != V_NUM) { char *j = json_of(v); RT(c, "답 %s 은(는) 숫자가 아니라 %s 변수 '%s' 에 넣을 수 없습니다", j, ty_name(ty), c->asName); }

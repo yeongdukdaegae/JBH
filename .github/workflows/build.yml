@@ -621,6 +621,12 @@ jobs:
           jdh new project AbbrGame && cp tests/fixtures/abbr-main.jb AbbrGame/main.jb
           (cd AbbrGame && timeout 120 jawbreaker . | tee ../abbr-out.txt)
           grep -qxF 'abbr ok' abbr-out.txt
+      - name: (0.10.2) 리스트 복사 지연 (같이 쓰다 고칠 때만 복사 · 결과는 예전과 같음)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CowGame && cp tests/fixtures/cow-main.jb CowGame/main.jb
+          (cd CowGame && timeout 60 jawbreaker . | tee ../cow-out.txt)
+          bad=0; for e in 'cow a [1, 2, 3] b [10, 2, 3, 4]' 'cow c [[1, "x"], [3, "y"]] d [[1, "z"], [3, "y"]]' 'cow arg [1, 2, 3] [1, 2, 3, 99]' 'cow rec 1 ["x"] 5 ["x", "y"]' 'cow f [1, 2, 3] a [8, 2, 3]' 'cow clear [8, 2, 3] []' 'cow sum 1999000' 'cow ok'; do grep -qxF "$e" cow-out.txt || { echo "✖ 없음 (리스트 복사 지연): $e"; bad=1; }; done; exit $bad
       - name: (0.10.2) 언어 고침 ([a and b] · not 값 · float 자리 정수 나눗셈 · returnVal();)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

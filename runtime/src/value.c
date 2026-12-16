@@ -15,6 +15,16 @@ void list_push(List *l, Value v) {
     if (l->n == l->cap) { l->cap = l->cap ? l->cap * 2 : 4; l->items = jb_realloc(l->items, sizeof(Value) * l->cap); }
     l->items[l->n++] = v;
 }
+static int COW_OFF = -1;
+static int cowOff(void) { if (COW_OFF < 0) COW_OFF = getenv("JDH_NOCOW") != NULL; return COW_OFF; }
+List *l_mut(Value *v) {   /* (0.10.2) 복사 지연: 나눠 쓰는 리스트를 바꾸기 전에 이 값만 한 겹 복사 (안쪽 리스트는 다시 나눠 씀) */
+    if (v->k != V_LIST) return NULL;
+    List *o = v->u.l; if (o->rc <= 0) return o;
+    Value l = v_list(o->comp); l.u.l->rec = o->rec;
+    l.u.l->cap = o->n ? o->n : 1; l.u.l->items = jb_alloc(sizeof(Value) * l.u.l->cap);
+    for (int i = 0; i < o->n; i++) l.u.l->items[i] = v_copy(o->items[i]);
+    l.u.l->n = o->n; o->rc--; v->u.l = l.u.l; return l.u.l;
+}
 Value v_copy(Value v) {
     switch (v.k) {
     case V_DATA: v.u.dt->rc++; return v;   /* 바이트는 바뀌지 않으므로 나눠 씀 (setPart 는 rc 를 보고 새로 만듦) */
@@ -22,6 +32,7 @@ Value v_copy(Value v) {
     case V_STR: return v_str(v.u.s);
     case V_MAT: { Value m = v_mat(v.u.m->r, v.u.m->c); memcpy(m.u.m->d, v.u.m->d, sizeof(double) * v.u.m->r * v.u.m->c); return m; }
     case V_LIST: {
+        if (!cowOff()) { v.u.l->rc++; return v; }   /* (0.10.2) 나눠 씀 — 바꿀 때 l_mut 이 복사 */
         Value l = v_list(v.u.l->comp); l.u.l->rec = v.u.l->rec;
         l.u.l->cap = v.u.l->n ? v.u.l->n : 1; l.u.l->items = jb_alloc(sizeof(Value) * l.u.l->cap);
         for (int i = 0; i < v.u.l->n; i++) l.u.l->items[i] = v_copy(v.u.l->items[i]);
@@ -44,7 +55,7 @@ void v_free(Value *v) {
     case V_DATA: if (--v->u.dt->rc <= 0 && !v->u.dt->shared) { free(v->u.dt->b); free(v->u.dt); } break;   /* 공유 버퍼는 C · 파이썬이 포인터를 들고 있을 수 있어 안 지움 */
     case V_FN: fn_release((int)v->u.n); break;   /* (0.10.1) 클로저: 마지막이면 붙잡은 값을 놓음 */
     case V_MAT: free(v->u.m->d); free(v->u.m); break;
-    case V_LIST: for (int i = 0; i < v->u.l->n; i++) v_free(&v->u.l->items[i]); free(v->u.l->items); free(v->u.l); break;
+    case V_LIST: if (v->u.l->rc > 0) { v->u.l->rc--; break; } for (int i = 0; i < v->u.l->n; i++) v_free(&v->u.l->items[i]); free(v->u.l->items); free(v->u.l); break;
     }
     v->k = V_NUM; v->u.n = 0;
 }
