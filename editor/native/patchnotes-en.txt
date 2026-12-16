@@ -99,12 +99,12 @@ Added
 · var private func … at the top of a run — a function only that run uses
 · opx.setPixeLight(true) — the sun and optix lights per pixel (GPU drawing · EXE · HTML): light pools in the middle of big floors · sharp cone edges · GPU-resident drawing kept with lights (16 nearest) · with shadow rays on, those lights stay per vertex
 Improved
-· Autocomplete parameter hints now start with type.name (float.posX · int.type …)
+- Autocomplete parameter hints now start with type.name (float.posX · int.type …)
 - near-ground detail skips unused layers; software triangle filling and built-in terrain texture generation are faster.
 · Fluwery: height mode = shallow water equations (SWE · water really flows and spreads · wave speed from depth) · particle mode = vorticity confinement (Macklin & Müller PBF) · waves from the momentum of falling water · even stream thickness · real sink-size example (setSpacing down to 0.01)
 · Styler: right-clicking a node dims the others to 0.9 transparency · no hover highlight · that node's arrows drawn on top, thick, in the accent colour
 Fixed
-· Lite: dis. autocomplete stopped because moveEase had no description
+- Lite: dis. autocomplete stopped because moveEase had no description
 - Blurry, smeared terrain textures: big terrain images upload faster with frame time · blurry chunks first · higher bake resolution · the extra deliberate blur step is off
 - jdh build exe: removes the assets.lib left next to Windows EXEs (linker leftover · not needed to run)
 - optix: rays traced through glass that passed behind an object counted as hitting it — objects such as balls looked stretched backwards along the refracted light (the depth buffer has no thickness · now only just behind the surface counts, rays further behind keep going · EXE · HTML · software)
