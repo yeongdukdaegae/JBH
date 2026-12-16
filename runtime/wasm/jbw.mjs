@@ -347,6 +347,7 @@ function makeGfx(io, memOf, cstr, alloc) {
         gl.useProgram(p2); gl.uniform1i(g3.U2.uS, 0); gl.useProgram(prog); g3.p2 = p2; g3.vao2 = gl.createVertexArray(); } else console.warn('GLManager 링크 (지형):', gl.getProgramInfoLog(p2)); }
     g3.prog = p; return true;
   }
+  function umipPut(ti) { if (!ti || !ti.um) return; for (let L = 1; L < ti.um.length; L++) { const q = ti.um[L]; if (q) gl.texImage2D(gl.TEXTURE_2D, L, gl.RGBA, q.w, q.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, q.d); } }
   function g3Buf(old, p, n) {   // 붙박이 버퍼 만들기 · 바꾸기 → id
     if (!g3Init() || !g3.p2) return 0; let id = old > 0 && g3.rb[old] ? old : g3.rb.indexOf(null, 1); if (id < 0) id = g3.rb.length; if (!g3.rb[id]) g3.rb[id] = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, g3.rb[id]); gl.bufferData(gl.ARRAY_BUFFER, u8().subarray(p, p + n * 28), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, vb); return id;
@@ -387,7 +388,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       if (b !== bB) { gl.bindBuffer(gl.ARRAY_BUFFER, b); bB = b;
         gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 28, 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 28, 24); }
       if (t && tid !== bound) { gl.bindTexture(gl.TEXTURE_2D, t); bound = tid; const ti = g3.ti[tid] || (g3.ti[tid] = { w: 1, h: 1, mip: false, lin: false });
-        if (!ti.mip) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (g3.an > 0) gl.texParameterf(gl.TEXTURE_2D, 0x84FE, g3.an); ti.mip = true; }
+        if (!ti.mip) { gl.generateMipmap(gl.TEXTURE_2D); umipPut(ti); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (g3.an > 0) gl.texParameterf(gl.TEXTURE_2D, 0x84FE, g3.an); ti.mip = true; }
         gl.uniform2f(U.uTz, ti.w, ti.h); }
       { const tm = t ? (I[o + 32] ? 2 : 1) : 0; if (tm !== tmB) { gl.uniform1i(U.uTex, tm); tmB = tm; } }
       if (!same(colB, o + 3)) gl.uniform4f(U.uCol, I[o + 3], I[o + 4], I[o + 5], I[o + 6]);
@@ -685,7 +686,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       const t = tid > 0 ? texs[tid] : null;
       if (t && tid !== bound) {
         gl.bindTexture(gl.TEXTURE_2D, t); bound = tid; const ti = g3.ti[tid] || (g3.ti[tid] = { w: 1, h: 1, mip: false, lin: false });
-        if (!ti.mip) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (g3.an > 0) gl.texParameterf(gl.TEXTURE_2D, 0x84FE, g3.an); ti.mip = true; }
+        if (!ti.mip) { gl.generateMipmap(gl.TEXTURE_2D); umipPut(ti); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (g3.an > 0) gl.texParameterf(gl.TEXTURE_2D, 0x84FE, g3.an); ti.mip = true; }
         gl.uniform2f(U.uTz, ti.w, ti.h);
       }
       gl.uniform1i(U.uTex, t ? ((fl & 2) ? 2 : 1) : 0); gl.uniform1f(U.uDf, (((fl >> 4) & 31) - 16) / 16);   // (0.10.1) LOD 디더 전환
@@ -803,6 +804,9 @@ function makeGfx(io, memOf, cstr, alloc) {
       const ti = g3.ti[id] || (g3.ti[id] = { w, h, mip: false, lin: false }); ti.w = w; ti.h = h; if (ti.mip) { ti.mip = false; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, ti.lin ? gl.LINEAR : gl.NEAREST); }
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, u8().subarray(p, p + w * h * 4)); },
     tex_scale(id, lin) { if (!gl || !texs[id]) return; flush(); gl.bindTexture(gl.TEXTURE_2D, texs[id]); const f = lin ? gl.LINEAR : gl.NEAREST; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);  const ti = g3.ti[id]; if (ti) { ti.lin = !!lin; if (ti.mip) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); } },
+    // (0.10.2) tra.setPoliageMipmap — 밉맵 단계 L 이하를 사용자 그림으로 (C 에서 줄여 보냄 · generateMipmap 뒤마다 다시 씀)
+    umip(id, L, p, w, h) { if (!gl || !texs[id]) return; const ti = g3.ti[id] || (g3.ti[id] = { w: 1, h: 1, mip: false, lin: false }); (ti.um || (ti.um = []))[L] = { w, h, d: u8().slice(p, p + w * h * 4) };
+      if (ti.mip) { flush(); gl.bindTexture(gl.TEXTURE_2D, texs[id]); umipPut(ti); } },
     tex_del(id) { if (!gl || !texs[id]) return; flush(); gl.deleteTexture(texs[id]); texs[id] = null; g3.ti[id] = null; },
     gl3ok() { return g3Init() ? 1 : 0; },
     cg(p) { return cgPass(p); },

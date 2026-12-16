@@ -889,8 +889,21 @@ static unsigned rtUp(unsigned old, const RV *v, int n) { if (old) RT_BGEN++; ret
 static void rtDel(unsigned b) { RT_BGEN++; if (b) jbwg_rdel((int)b); }
 static int glInit(void) { int ok = jbwg_gl3ok(); if (ok) rt_sys("GLManager: 3D 를 GPU 로 그립니다 (WebGL2)"); else rt_sys("GLManager: WebGL2 가 없어 원래 그리기로 그립니다"); return ok; }
 static void impFlushGpu(void); static float *IMPI; static int nIMPI;
+__attribute__((import_module("jbwg"), import_name("umip"))) void jbwg_umip(int id, int L, const void *p, int w, int h);
+void jbw_tex_size(SDL_Texture *t, int *w, int *h);
+static void umipWasm(void) {   /* (0.10.2) tra.setPoliageMipmap (HTML): 텍스쳐 id 가 바뀐 것만 단계별로 줄여 JS 에 (r03 umipApply 와 같은 상자 평균) */
+    static int sent[64][2];
+    for (int i = 0; i < nUMP; i++) { Img *im = UMP[i].im, *u = UMP[i].u; SDL_Texture *ts[2] = {im->tex, im->up};
+        for (int k = 0; k < 2; k++) { SDL_Texture *t = ts[k]; int id = t ? jbw_tex_id(t) : 0; if (!id || sent[i][k] == id * 64 + UMP[i].lv || !imgLoad(u) || !u->px) continue; sent[i][k] = id * 64 + UMP[i].lv;
+            int W = 0, H = 0; jbw_tex_size(t, &W, &H); if (W < 1 || H < 1) continue;
+            for (int L = UMP[i].lv; ; L++) { int w = W >> L, h = H >> L; if (w < 1) w = 1; if (h < 1) h = 1; unsigned char *b = jb_alloc((size_t)w * h * 4);
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int x0 = x * u->w / w, x1 = (x + 1) * u->w / w, y0 = y * u->h / h, y1 = (y + 1) * u->h / h; if (x1 <= x0) x1 = x0 + 1; if (y1 <= y0) y1 = y0 + 1;
+                    double sm[4] = {0, 0, 0, 0}; int n = 0; for (int yy = y0; yy < y1 && yy < u->h; yy++) for (int xx = x0; xx < x1 && xx < u->w; xx++) { const unsigned char *c = u->px + ((size_t)yy * u->w + xx) * 4; double a = c[3]; sm[0] += c[0] * a; sm[1] += c[1] * a; sm[2] += c[2] * a; sm[3] += a; n++; }
+                    unsigned char *d = b + ((size_t)y * w + x) * 4; for (int q = 0; q < 3; q++) d[q] = (unsigned char)(sm[3] > 0 ? sm[q] / sm[3] + 0.5 : 0); d[3] = (unsigned char)(n ? sm[3] / n + 0.5 : 0); }
+                jbwg_umip(id, L, b, w, h); free(b); if (w == 1 && h == 1) break; } } }
+}
 static void glDraw3(void) {
-    impFlushGpu();
+    impFlushGpu(); if (nUMP) umipWasm();
     static GLV *VB; static int cap, *BT, bcap; int n3 = nT3B * 3;
     if (!nT3B && !nRIT) return;
     if (cap < n3) { cap = n3 + 3072; VB = jb_realloc(VB, sizeof(GLV) * cap); }

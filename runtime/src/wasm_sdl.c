@@ -28,6 +28,7 @@ struct SDL_Renderer { SDL_Color draw; };
 struct SDL_Texture { int id, w, h; Uint8 r, g, b, a; };
 static SDL_Window WIN; static SDL_Renderer REN;
 int jbw_tex_id(SDL_Texture *t) { return t ? t->id : 0; }
+void jbw_tex_size(SDL_Texture *t, int *w, int *h) { *w = t ? t->w : 0; *h = t ? t->h : 0; }   /* (0.10.2) r03 umipWasm */
 
 void SDL_SetMainReady(void) {}
 int SDL_SetHint(const char *n, const char *v) { (void)n; (void)v; return 1; }
